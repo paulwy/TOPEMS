@@ -782,7 +782,7 @@ const GisContent: React.FC = () => {
                   height: 500,
                   border: 1,
                   borderColor: 'divider',
-                  borderRadius: 1.5,
+                  borderRadius: 'var(--radius-md, 8px)',
                 }}
               >
                 <CircularProgress sx={{ color: 'info.700' }} />
@@ -793,7 +793,7 @@ const GisContent: React.FC = () => {
                   height: 500,
                   border: 1,
                   borderColor: 'divider',
-                  borderRadius: 1.5,
+                  borderRadius: 'var(--radius-md, 8px)',
                   overflow: 'hidden',
                 }}
               >

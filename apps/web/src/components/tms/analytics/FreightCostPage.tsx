@@ -118,7 +118,7 @@ export default function FreightCostPage() {
         {t('tms.freight_cost_page.k20')}
       </Alert>
 
-      <Paper sx={{ p: 3, borderRadius: 3, mb: 3 }}>
+      <Paper sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)', mb: 3 }}>
         <Typography
           variant='subtitle1'
           sx={{ fontWeight: 600, mb: 2 }}
@@ -153,7 +153,7 @@ export default function FreightCostPage() {
         </ResponsiveContainer>
       </Paper>
 
-      <Paper sx={{ p: 3, borderRadius: 3 }}>
+      <Paper sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)' }}>
         <Typography
           variant='subtitle1'
           sx={{ fontWeight: 600, mb: 2 }}

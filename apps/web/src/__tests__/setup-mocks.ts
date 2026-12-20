@@ -398,7 +398,10 @@ vi.mock('@tanstack/react-query', () => {
       onSettledRef.current = onSettled;
     });
 
-    const mutate = React.useCallback(async (vars: any) => {
+    // 与真实 react-query 语义一致：`mutate` 不向外抛（错误交给 onError），
+    // `mutateAsync` 必须向外抛。否则调用方 fire-and-forget 地 mutate 时，
+    // 失败会变成测试进程级的 unhandled rejection。
+    const runMutation = React.useCallback(async (vars: any, rethrow: boolean) => {
       setIsPending(true);
       setIsError(false);
       setError(null);
@@ -429,17 +432,22 @@ vi.mock('@tanstack/react-query', () => {
         setStatus('error');
         if (onErrorRef.current) onErrorRef.current(err, vars, context);
         if (onSettledRef.current) onSettledRef.current(undefined, err, vars, context);
-        throw err;
+        if (rethrow) throw err;
+        return undefined;
       } finally {
         setIsPending(false);
       }
     }, []);
 
+    const mutate = React.useCallback((vars: any) => {
+      void runMutation(vars, false);
+    }, []);
+
     const mutateAsync = React.useCallback(
       async (vars: any) => {
-        return mutate(vars);
+        return runMutation(vars, true);
       },
-      [mutate]
+      [runMutation]
     );
 
     const reset = React.useCallback(() => {
@@ -1121,6 +1129,7 @@ const __listPageTemplate = ({
   columns,
   data: dataProp,
   loading: propLoading,
+  error: propError,
   emptyMessage,
   actions,
   rowActions,
@@ -1133,7 +1142,7 @@ const __listPageTemplate = ({
   const [state, setState] = React.useState<any>({
     loading: propLoading ?? hasCrud,
     data: dataProp ?? [],
-    error: null,
+    error: propError ?? null,
     formOpen: false,
     formValues: {},
   });
@@ -1146,6 +1155,10 @@ const __listPageTemplate = ({
     if (hasCrud) return;
     setState((s: any) => ({ ...s, loading: propLoading ?? false }));
   }, [propLoading]);
+  React.useEffect(() => {
+    if (hasCrud) return;
+    setState((s: any) => ({ ...s, error: propError ?? null }));
+  }, [propError]);
   React.useEffect(() => {
     if (!api) return;
     let active = true;

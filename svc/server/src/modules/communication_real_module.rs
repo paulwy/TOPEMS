@@ -71,86 +71,34 @@ async fn comm_stub() -> impl axum::response::IntoResponse {
 // （线上 10 条 OpenAPI 路径 404 的根因）。
 // 已由本文件真实 handler 覆盖的路径（deliveries/*、preferences/*、subscriptions/*、
 // event-types 等）不再登记：axum 同方法同路径重复注册会在启动期 panic。
-const NOTIF_STUB_GET: &[&str] = &[
+const NOTIF_STUB_GET: &[
     "/notification-templates/{id}/variables",
     "/notification-templates/{id}/versions",
-    "/digests",
-    "/digests/summary",
-    "/digests/{id}",
-    "/digests/{id}/history",
-    "/groups",
-    "/groups/{id}",
-    "/groups/{id}/members",
-    "/groups/{id}/topics",
-    "/my-scheduled",
-    "/my-topics",
-    "/provider-types",
-    "/providers",
-    "/providers/{id}",
-    "/scheduled",
-    "/scheduled/{id}",
-    "/topics",
-    "/topics/{id}",
-    "/webhooks",
-    "/webhooks/events/{id}/deliveries",
-    "/webhooks/{id}",
-    "/webhooks/{id}/events",
     "/notifications/bulk-progress/{id}",
     "/notifications/health/detailed",
     "/push-config/channels",
     "/push-config/preferences",
-];
-const NOTIF_STUB_POST: &[&str] = &[
+]];
+const NOTIF_STUB_POST: &[
     "/notification-templates/{id}/clone",
     "/notification-templates/{id}/test",
-    "/digests",
-    "/digests/{id}/send",
-    "/groups",
-    "/groups/{id}/broadcast",
-    "/groups/{id}/members",
-    "/providers",
     "/providers/{id}/test",
-    "/scheduled",
-    "/scheduled/{id}/cancel",
-    "/scheduled/{id}/send",
-    "/topics",
-    "/topics/{id}/subscribe",
-    "/webhooks",
-    "/webhooks/{id}/disable",
-    "/webhooks/{id}/enable",
-    "/webhooks/{id}/rotate-secret",
-    "/webhooks/{id}/test",
     "/notify/broadcast-with-template",
     "/push-config/channels",
-];
-const NOTIF_STUB_PUT: &[&str] = &[
+]];
+const NOTIF_STUB_PUT: &[
     "/notification-templates/{id}/status",
-    "/digests/{id}",
-    "/groups/{id}",
-    "/groups/{id}/members/{sub}",
-    "/providers/{id}",
-    "/scheduled/{id}",
-    "/topics/{id}",
-    "/webhooks/{id}",
     "/push-config",
     "/push-config/channels/{id}",
     "/push-config/channels/{id}/disable",
     "/push-config/channels/{id}/enable",
     "/push-config/preferences",
     "/push-config/quiet-hours",
-];
-const NOTIF_STUB_DELETE: &[&str] = &[
-    "/digests/{id}",
-    "/groups/{id}",
-    "/groups/{id}/members/{sub}",
-    "/providers/{id}",
-    "/scheduled/{id}",
-    "/topics/{id}",
-    "/topics/{id}/subscribe",
-    "/webhooks/{id}",
+]];
+const NOTIF_STUB_DELETE: &[
     "/push-config/channels/{id}",
     "/push-config/quiet-hours",
-];
+]];
 // ===== IM 子域兜底路径 =====
 const IM_STUB_GET: &[&str] = &["/contact-groups/{id}", "/health"];
 const IM_STUB_POST: &[&str] = &[

@@ -466,7 +466,11 @@
       "k50": "Continue",
       "k51": "Start",
       "k52": "Inbound Order Detail",
-      "k53": "Outbound Order Detail"
+      "k53": "Outbound Order Detail",
+      "qualified": "Qualified",
+      "unqualified": "Non-Conforming",
+      "pending_quality": "Pending Quality Inspection",
+      "status_unknown": "Unknown Status"
     },
     "scanner_view": {
       "k1": "Image",

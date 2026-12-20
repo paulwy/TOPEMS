@@ -477,8 +477,8 @@ const CrmForecastAlgorithmPage: React.FC = () => {
                     alignItems: 'center',
                     gap: 1.5,
                     p: 1,
-                    borderRadius: 1,
-                    bgcolor: 'grey.50',
+                    borderRadius: 'var(--radius-sm, 4px)',
+                    bgcolor: 'var(--surface-2)',
                   }}
                 >
                   <Activity

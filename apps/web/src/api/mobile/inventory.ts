@@ -22,7 +22,15 @@
 import apiClient from '../client';
 import type { ApiResponse, PaginatedResponse } from '../client';
 
-export type InventoryStatus = 'normal' | 'low_stock' | 'out_of_stock' | 'frozen';
+export type InventoryStatus =
+  | 'normal'
+  | 'low_stock'
+  | 'out_of_stock'
+  | 'frozen'
+  | 'qualified'
+  | 'unqualified'
+  | 'pending_quality'
+  | (string & {});
 export type StocktakeStatus = 'pending' | 'in_progress' | 'completed' | 'cancelled';
 export type InventoryMovementStatus =
   'pending' | 'in_progress' | 'confirmed' | 'completed' | 'cancelled';
@@ -31,14 +39,21 @@ export interface InventoryItem {
   id: string;
   sku: string;
   name: string;
-  category: string;
+  category?: string;
   quantity: number;
   unit: string;
-  location: string;
+  location?: string;
+  location_name?: string | null;
+  location_code?: string | null;
+  location_id?: string | null;
+  warehouse_id?: string | null;
+  available_quantity?: number;
   batch_no?: string;
   expiry_date?: string;
   status: InventoryStatus;
-  last_updated: string;
+  last_updated?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface StocktakeTask {

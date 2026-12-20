@@ -271,7 +271,7 @@ export default function ContractQuotaDialog({ open, onClose }: ContractQuotaDial
                                     variant='determinate'
                                     color={LEVEL_BAR[c.level]}
                                     value={Math.min(c.usagePct, 100)}
-                                    sx={{ height: 6, borderRadius: 3 }}
+                                    sx={{ height: 6, borderRadius: 'var(--radius-lg, 12px)' }}
                                   />
                                   <Typography variant='caption'>{c.usagePct}%</Typography>
                                 </Stack>

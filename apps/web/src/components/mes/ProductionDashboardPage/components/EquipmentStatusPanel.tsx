@@ -19,7 +19,7 @@ const EquipmentStatusPanel: React.FC<{
       elevation={0}
       sx={{
         p: 2.5,
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         border: '1px solid',
         borderColor: 'grey.200',
         height: '100%',

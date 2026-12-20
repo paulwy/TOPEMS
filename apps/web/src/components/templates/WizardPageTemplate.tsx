@@ -253,7 +253,7 @@ export const WizardPageTemplate: React.FC<WizardPageTemplateProps> = ({
           variant='determinate'
           value={progress}
           color={progress === 100 ? 'success' : 'primary'}
-          sx={{ borderRadius: 1, height: 8 }}
+          sx={{ borderRadius: 'var(--radius-sm, 4px)', height: 8 }}
         />
       </Box>
     );
@@ -310,7 +310,7 @@ export const WizardPageTemplate: React.FC<WizardPageTemplateProps> = ({
     if (isMobile) return null;
 
     return (
-      <Paper sx={{ borderRadius: 2, p: 4 }}>
+      <Paper sx={{ borderRadius: 'var(--radius-md, 8px)', p: 4 }}>
         <Box sx={{ mb: 3 }}>
           <Typography
             variant='h6'
@@ -343,7 +343,7 @@ export const WizardPageTemplate: React.FC<WizardPageTemplateProps> = ({
       <Paper
         sx={{
           p: 2,
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',

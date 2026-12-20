@@ -121,7 +121,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({ showMenu = true })
               sx: {
                 minWidth: 220,
                 mt: 1.5,
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
               },
             },
           }}

@@ -311,7 +311,7 @@ const AddMembersDialog: React.FC<AddMembersDialogProps> = ({
               overflow: 'auto',
               border: 1,
               borderColor: 'divider',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             {candidates.map((f) => {
@@ -490,7 +490,7 @@ export const ContactGroupsPanel: React.FC<{ notify: Notify }> = ({ notify }) => 
             sx={{
               border: 1,
               borderColor: 'divider',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               maxHeight: 480,
               overflow: 'auto',
             }}
@@ -608,7 +608,7 @@ export const ContactGroupsPanel: React.FC<{ notify: Notify }> = ({ notify }) => 
             ) : (
               <List
                 disablePadding
-                sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}
+                sx={{ border: 1, borderColor: 'divider', borderRadius: 'var(--radius-sm, 4px)' }}
               >
                 {members.map((f) => (
                   <ListItem

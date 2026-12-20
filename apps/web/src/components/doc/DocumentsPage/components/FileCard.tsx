@@ -82,7 +82,7 @@ const FileCard: React.FC<FileCardProps> = ({
             sx={{
               width: 56,
               height: 56,
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               bgcolor: 'secondary.100',
               display: 'flex',
               alignItems: 'center',
@@ -169,7 +169,7 @@ const FileCard: React.FC<FileCardProps> = ({
         sx={{
           px: 3,
           py: 1.5,
-          bgcolor: 'grey.50',
+          bgcolor: 'var(--surface-2)',
           borderTop: 1,
           borderColor: 'divider',
           display: 'flex',

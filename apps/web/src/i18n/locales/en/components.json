@@ -822,7 +822,6 @@
       "url_10": "URL Format",
       "k11": "Phone Number Format"
     },
-
     "quick_search": {
       "k0": "Search...",
       "k1": "Suggestion",
@@ -1709,6 +1708,7 @@
   "components.file_upload.size_limit_error": "File size cannot exceed {{maxSize}}MB",
   "components.file_upload.type_error": "Unsupported file type",
   "components.file_upload.upload_failed": "Upload failed",
+  "components.file_upload.pending": "Pending submit",
   "components.file_upload.supported_formats": "Supported formats: {{accept}}",
   "components.file_upload.max_size_hint": "Each file up to {{maxSize}}MB",
   "components.file_upload.remove": "Remove {{name}}",
@@ -1766,5 +1766,7 @@
   "components.dashboard_editor.link_same_widget": "Source and target widgets must differ",
   "components.dashboard_editor.link_field_too_long": "Link field must be at most 64 characters",
   "components.dashboard_editor.link_duplicated": "The same link rule already exists",
-  "components.dashboard_editor.link_limit": "At most 50 link rules"
+  "components.dashboard_editor.link_limit": "At most 50 link rules",
+  "components.export_button.pdf_unsupported": "PDF export is not supported yet in the client; please use Excel or CSV",
+  "components.export_modal.pdf_unsupported": "Not supported yet: choose Excel or CSV"
 }

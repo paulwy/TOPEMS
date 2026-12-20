@@ -189,7 +189,7 @@ const HrmContractDetailPage: React.FC = () => {
             sx={{
               mb: 3,
               p: 2,
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               bgcolor:
                 daysRemaining < 30
                   ? 'error.light'
