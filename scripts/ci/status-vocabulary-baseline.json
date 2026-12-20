@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T18:40:59.801Z",
+  "generated_at": "2026-12-20T07:12:28.604Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -961,8 +961,8 @@
       "note": ""
     },
     "erp": {
-      "value_count": 28,
-      "occurrences": 63,
+      "value_count": 24,
+      "occurrences": 60,
       "values": [
         {
           "value": "success",
@@ -976,12 +976,12 @@
         },
         {
           "value": "draft",
-          "count": 8,
+          "count": 7,
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/AnnouncementPage.tsx:31",
             "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:75",
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:79"
+            "apps/web/src/components/erp/ReceivablePayablePage.tsx:88"
           ]
         },
         {
@@ -996,22 +996,22 @@
         },
         {
           "value": "approved",
-          "count": 4,
+          "count": 5,
           "covered": true,
           "samples": [
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:629",
-            "apps/web/src/components/erp/components/VoucherTable.tsx:207",
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:214"
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:518",
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:184",
+            "apps/web/src/components/erp/components/VoucherTable.tsx:207"
           ]
         },
         {
           "value": "pending",
-          "count": 3,
+          "count": 4,
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/BudgetManagementPage.tsx:173",
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:186",
-            "apps/web/src/components/erp/ReceivablePayablePage.tsx:88"
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:518",
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:183"
           ]
         },
         {
@@ -1074,12 +1074,13 @@
           ]
         },
         {
-          "value": "pending_approval",
+          "value": "cancelled",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:265",
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:610"
+            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:316",
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:185",
+            "svc/erp/src/models/meeting_room.rs:221"
           ]
         },
         {
@@ -1141,16 +1142,6 @@
           ]
         },
         {
-          "value": "cancelled",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:316",
-            "svc/erp/src/models/meeting_room.rs:221",
-            "svc/erp/src/models/production_order.rs:161"
-          ]
-        },
-        {
           "value": "delivered",
           "count": 1,
           "covered": false,
@@ -1166,30 +1157,6 @@
             "apps/web/src/components/erp/MaterialManagementPage.tsx:32",
             "svc/erp/src/models/consolidation.rs:521",
             "svc/erp/src/models/consolidation.rs:702"
-          ]
-        },
-        {
-          "value": "partially_received",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:188"
-          ]
-        },
-        {
-          "value": "received",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:267"
-          ]
-        },
-        {
-          "value": "ordered",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:640"
           ]
         },
         {
@@ -1231,7 +1198,7 @@
           ]
         }
       ],
-      "uncovered_count": 21,
+      "uncovered_count": 17,
       "note": ""
     },
     "finance": {
@@ -4344,7 +4311,7 @@
     },
     "web-shared": {
       "value_count": 64,
-      "occurrences": 418,
+      "occurrences": 417,
       "values": [
         {
           "value": "online",
@@ -4388,7 +4355,7 @@
         },
         {
           "value": "draft",
-          "count": 25,
+          "count": 24,
           "covered": false,
           "samples": [
             "apps/web/src/api/ai/businessIntelligence.ts:91",
@@ -6162,8 +6129,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/BudgetManagementPage.tsx:173",
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:186",
-            "apps/web/src/components/erp/ReceivablePayablePage.tsx:88"
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:518",
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:183"
           ]
         },
         {
@@ -6173,7 +6140,7 @@
           "samples": [
             "apps/web/src/components/erp/AnnouncementPage.tsx:31",
             "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:75",
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:79"
+            "apps/web/src/components/erp/ReceivablePayablePage.tsx:88"
           ]
         },
         {
@@ -6191,9 +6158,9 @@
           "count": 11,
           "covered": true,
           "samples": [
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:629",
-            "apps/web/src/components/erp/components/VoucherTable.tsx:207",
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:214"
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:518",
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:184",
+            "apps/web/src/components/erp/components/VoucherTable.tsx:207"
           ]
         },
         {
@@ -6212,8 +6179,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:316",
-            "svc/erp/src/models/meeting_room.rs:221",
-            "svc/erp/src/models/production_order.rs:161"
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:185",
+            "svc/erp/src/models/meeting_room.rs:221"
           ]
         },
         {
@@ -11867,9 +11834,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 29,
-    "frontend_values": 521,
+    "frontend_values": 517,
     "backend_values": 706,
-    "uncovered_values": 867,
+    "uncovered_values": 863,
     "db_constrained_columns": 174
   }
 }
