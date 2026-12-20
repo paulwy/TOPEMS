@@ -36,6 +36,9 @@ pub struct QualityIssueWithWorkflow {
     #[serde(flatten)]
     pub issue: QualityIssue,
     pub approval_workflow_id: Option<String>,
+    /// 关联的 Flow 审批实例 id（qms.qa_quality_issues.approval_instance_id 的对外投影）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approval_instance_id: Option<String>,
     pub approval_status: Option<String>,
 }
 
@@ -121,6 +124,7 @@ mod tests {
                 updated_at: None,
             },
             approval_workflow_id: None,
+            approval_instance_id: None,
             approval_status: None,
         });
     }
@@ -203,6 +207,7 @@ mod tests {
                 updated_at: DateTime::from_timestamp(1704067200, 0),
             },
             approval_workflow_id: Some("wf1".to_string()),
+            approval_instance_id: Some("inst1".to_string()),
             approval_status: Some("pending".to_string()),
         });
     }
