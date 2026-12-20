@@ -345,18 +345,9 @@ async fn main() -> anyhow::Result<()> {
             "/lims/instruments/{id}/calibration",
             post(modules::instrument::calibrate),
         )
-        // `/calibration-records` 由 modules::instrument::create_routes() 提供（同一 handler），
-        // 这里再挂一次会让 Router::merge 撞同名 method+path（API 唯一性门禁判红：
-        // [lims] POST /calibration-records 重复 2 次）。前端 `apiClient.lims.post('/calibration-records')`
-        // 打到的是模块路由那条，删掉这条重复不改变行为。
-        .route(
-            "/calibration-schedules",
-            get(modules::instrument::get_calibration_schedule),
-        )
-        .route(
-            "/calibrations/overdue",
-            get(modules::instrument::get_overdue_calibrations),
-        )
+        // /calibration-schedules、/calibrations/overdue 已收敛到
+        // modules::instrument::create_routes()（单体 embed 也走同一份），此处不再重复注册，
+        // 否则 axum 同路径重复注册会在启动期 panic。
         // Reagent
         .route(
             "/lims/reagents",

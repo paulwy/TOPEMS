@@ -6,7 +6,7 @@
 |------|------|------|----------------|----------|------|
 | `com.topems.patrol-migration-drift` | xingzhai | 1800s | 迁移插队 + 状态词表 | `scripts/ci/patrol-launchd-wrapper.sh` | `ops/patrol/` |
 | `com.topems.ledger-drift-watch` | xingzhai | 3600s | 生产账本 checksum ↔ 仓库字节 | `scripts/ci/ledger-drift-launchd-wrapper.sh` | `ops/ledger/` |
-| `com.topems.qnap-mount` | xingzhai | 300s | QNAP SMB 共享断线/死挂载自愈 | `scripts/ops/qnap-mount.sh` | `ops/qnap-mount.{state,log,root}` |
+| `com.topems.qnap-mount` | xingzhai | 300s | QNAP SMB 共享断线/死挂载自愈 | `scripts/ops/qnap-mount.sh` | `ops/qnap-mount.{state,log,root}`、`ops/qnap-keychain.state` |
 | `com.topems.backup-hourly` | xingzhai | 每小时 :17 | 小时级逻辑 pg_dump（留 24） | `backup-hourly.sh` | `~/topems/backups-hourly/` |
 | `com.topems.pg-wal-offsite` | xingzhai | 900s | WAL 增量同步到 QNAP/TC 异机副本 | `scripts/ops/pg-wal-offsite-sync.sh` | `~/topems/pg-wal-archive/`（含 `offsite.state`） |
 | `com.topems.pg-basebackup` | xingzhai | 周日 04:30 | 物理基础备份 + `pg_verifybackup`；按可用容量动态保留（目标 8 份，先 prune 再备份）；默认写 TC SMB 卷，未挂载即失败不写系统盘 | `scripts/ops/pg-basebackup.sh` | `~/mnt/TC/topems-basebackups/`（launchd 日志在 `~/topems/logs/`） |
@@ -89,6 +89,7 @@ launchctl load  ~/Library/LaunchAgents/com.topems.qnap-mount.plist
 # 4) 真实触发一次（不要只在终端手工 mount 验证，那不会经过 launchd 环境）
 launchctl kickstart -k gui/$(id -u)/com.topems.qnap-mount
 cat ops/qnap-mount.state        # 期望 mounted <挂载点>；mount-failed 需查日志
+cat ops/qnap-keychain.state     # 仅 --install-keychain 后更新：installed / keychain-install-failed
 tail -n 50 ops/qnap-mount.log
 ```
 

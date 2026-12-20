@@ -12,7 +12,7 @@ use sqlx::Row;
 use std::collections::HashMap;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
-use topems_shared_core::response::ApiResponse;
+use topems_shared_core::response::{ApiResponse, PaginatedResponse};
 use topems_shared_core::TopemsError;
 
 use crate::shared::{tenant_write_scope, AppState};
@@ -122,7 +122,7 @@ pub fn is_valid_lifecycle_transition(from: &str, to: &str) -> bool {
 
 // ==================== 元数据管理：数据结构 ====================
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum MetadataObjectType {
     Table,
@@ -131,7 +131,7 @@ pub enum MetadataObjectType {
     Model,
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct MetadataObject {
     pub id: String,
     pub name: String,
@@ -376,7 +376,14 @@ pub struct AddTagRequest {
 
 #[derive(Debug, Deserialize)]
 pub struct ListMetadataQuery {
+    /// 对象类型过滤（table / field / entity / model）
     pub object_type: Option<String>,
+    /// 关键字检索，命中名称或描述（不区分大小写）
+    pub q: Option<String>,
+    /// 页码，从 1 开始，缺省 1
+    pub page: Option<i64>,
+    /// 每页条数，缺省 20，上限 200
+    pub page_size: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -668,8 +675,14 @@ pub async fn get_metadata(
     get,
     security(("BearerAuth" = ["master_data:metadata:read"])),
     path = "/mdm-v60/metadata",
+    params(
+        ("object_type" = Option<String>, Query, description = "对象类型过滤：table / field / entity / model"),
+        ("q" = Option<String>, Query, description = "关键字检索，命中名称或描述（不区分大小写）"),
+        ("page" = Option<i64>, Query, description = "页码，从 1 开始，缺省 1"),
+        ("page_size" = Option<i64>, Query, description = "每页条数，缺省 20，上限 200")
+    ),
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 200, description = "分页元数据对象列表", body = PaginatedResponse<MetadataObject>),
         (status = 500, description = "Internal server error")
     ),
     tag = "metadata_v60"
@@ -678,7 +691,7 @@ pub async fn list_metadata(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(params): Query<ListMetadataQuery>,
-) -> ApiResponse<Vec<MetadataObject>> {
+) -> ApiResponse<PaginatedResponse<MetadataObject>> {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("缺少请求事务上下文".to_string()));
@@ -690,21 +703,65 @@ pub async fn list_metadata(
             return ApiResponse::from(TopemsError::Internal("数据库上下文初始化失败".to_string()));
         }
     };
-    // K1：真表读取，可选 object_type 过滤。
+    let page = params.page.unwrap_or(1).max(1);
+    let page_size = params.page_size.unwrap_or(20).clamp(1, 200);
+    let offset = (page - 1).saturating_mul(page_size);
+    let pattern = params
+        .q
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("%{s}%"));
+
+    // K1：真表读取，支持 object_type 过滤 + 名称/描述关键字检索 + 分页。
+    let total: i64 = sqlx::query_scalar(
+        r#"SELECT COUNT(*) FROM master_data.mdm_metadata_objects
+           WHERE ($1::text IS NULL OR object_type = $1)
+             AND ($2::text IS NULL OR name ILIKE $2 OR description ILIKE $2)"#,
+    )
+    .bind(params.object_type.as_deref())
+    .bind(pattern.as_deref())
+    .fetch_one(&mut db_scope)
+    .await
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, "统计元数据对象总数失败，按 0 继续");
+        0
+    });
+
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {METADATA_COLS} FROM master_data.mdm_metadata_objects
              WHERE ($1::text IS NULL OR object_type = $1)
-             ORDER BY updated_at DESC"
+               AND ($2::text IS NULL OR name ILIKE $2 OR description ILIKE $2)
+             ORDER BY updated_at DESC
+             LIMIT $3 OFFSET $4"
     )))
     .bind(params.object_type.as_deref())
+    .bind(pattern.as_deref())
+    .bind(page_size)
+    .bind(offset)
     .fetch_all(&mut db_scope)
     .await
     .unwrap_or_else(|e| {
         tracing::error!(error = %e, "查询元数据对象列表失败，按空列表继续");
         Vec::new()
     });
+
     let list: Vec<MetadataObject> = rows.iter().map(metadata_from_row).collect();
-    ApiResponse::success(list, "元数据对象列表")
+    let total_pages = if total == 0 {
+        0
+    } else {
+        (total + page_size - 1) / page_size
+    };
+    ApiResponse::success(
+        PaginatedResponse {
+            items: list,
+            total,
+            page,
+            page_size,
+            total_pages,
+        },
+        "元数据对象分页列表",
+    )
 }
 
 #[utoipa::path(

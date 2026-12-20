@@ -1001,6 +1001,15 @@ pre-commit:
       glob: '{scripts/**/*.sh,scripts/**/*.py,scripts/**/*.cjs,scripts/**/*.mjs,lefthook.yml,.github/workflows/*.yml}'
       run: python3 scripts/ci/check-cargo-pkg-names.py
 
+    # [Gate EOL] 字节敏感资产的行尾必须是 LF（2026-12-14 接入，2026-12-19 重建）。
+    # 清单唯一来源 scripts/ci/eol-policy.json；判据读**索引 blob**（git show :<path>），
+    # 不读工作区——`git add` 之后又编辑文件时，判工作区会放过真正要提交的内容。
+    # glob 限住字节敏感目录，纯文档提交不启动 node 进程。
+    eol-normalized:
+      tags: ci format
+      glob: '{*.sh,scripts/**/*.sh,database/**,scripts/ci/*.json,docs/database/**,.github/workflows/*}'
+      run: node scripts/ci/check-eol.mjs --staged
+
     # [Gate NBLOCK] continue-on-error 只能用来「跑完全部子门禁再统一判定」，不能用来把红变绿。
     # 判据：非阻断步骤必须有 id 且被同 job 的汇总步骤引用（steps.<id>.outcome）；
     # 汇总步骤必须 if: always()，否则前置跳过时汇总自身也被跳过；确实要放行的写

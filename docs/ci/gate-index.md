@@ -39,6 +39,10 @@
 
 - `node-version-pinned` — `python3 scripts/ci/check-node-version-pin.py`
 
+### ci format（1 条）
+
+- `eol-normalized` — `node scripts/ci/check-eol.mjs --staged`
+
 ### ci gates（1 条）
 
 - `nonblocking-aggregation` — `node scripts/ci/check-nonblocking-aggregation.mjs`
