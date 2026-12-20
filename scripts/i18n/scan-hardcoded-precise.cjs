@@ -92,12 +92,15 @@ function isMockFile(relPath) {
   return name.includes('mock') || name.includes('_mock') || dir.includes('mock');
 }
 
+// 块注释状态跨行延续：JSX 的 {/* ... */} 与普通 /* ... */ 都可能跨行，
+// 逐行重置会把注释块第 2 行起的中文当 UI 文本误报（#1898 实测 3 条假阳性）。
+let blockCommentCarry = false;
 function stripComments(line) {
   let result = '';
   let inSingleQuote = false,
     inDoubleQuote = false,
     inBacktick = false,
-    inBlockComment = false;
+    inBlockComment = blockCommentCarry;
   for (let i = 0; i < line.length; i++) {
     const ch = line[i],
       next = line[i + 1];
@@ -121,6 +124,7 @@ function stripComments(line) {
     else if (ch === '`' && !inSingleQuote && !inDoubleQuote) inBacktick = !inBacktick;
     result += ch;
   }
+  blockCommentCarry = inBlockComment;
   return result;
 }
 
@@ -154,12 +158,16 @@ function scanFile(filePath) {
 
   const content = fs.readFileSync(filePath, 'utf8');
   const lines = content.split('\n');
+  blockCommentCarry = false;
   for (let i = 0; i < lines.length; i++) {
     const rawLine = lines[i];
+    // 每行都必须推进注释状态机：纯 ASCII 的注释起始行若被提前 skip，
+    // 后续中文行就丢失 "当前在注释内" 的上下文，从而误报。
+    const stripped = stripComments(rawLine);
     if (!CJK.test(rawLine)) continue;
     if (rawLine.trim() === '') continue;
 
-    const line = stripComments(rawLine);
+    const line = stripped;
     if (!CJK.test(line)) continue;
     const trimmed = line.trim();
     if (trimmed === '') continue;
