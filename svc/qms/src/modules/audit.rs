@@ -369,7 +369,7 @@ pub async fn update_audit_plan(
         }
     }
 
-    let plan = sqlx::query_as::<_, AuditPlan>(only_own_schema_query!("qms", r#"UPDATE qms.qa_audit_plans SET title = COALESCE($3, title), audit_type = COALESCE($4, audit_type), scope = COALESCE($5, scope), standard_id = COALESCE($6::uuid, standard_id), scheduled_start = COALESCE($7, scheduled_start), scheduled_end = COALESCE($8, scheduled_end), updated_at = NOW() WHERE id = $1 AND tenant_id = $2 AND status = $9 RETURNING id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT, status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT, created_by, created_at, updated_at"#))
+    let plan = sqlx::query_as::<_, AuditPlan>(only_own_schema_query!("qms", r#"UPDATE qms.qa_audit_plans SET title = COALESCE($3, title), audit_type = COALESCE($4, audit_type), scope = COALESCE($5, scope), standard_id = COALESCE($6::uuid, standard_id), scheduled_start = COALESCE($7::timestamptz, scheduled_start), scheduled_end = COALESCE($8::timestamptz, scheduled_end), updated_at = NOW() WHERE id = $1 AND tenant_id = $2 AND status = $9 RETURNING id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT, status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT, created_by, created_at, updated_at"#))
         .bind(id)
         .bind(tenant_id)
         .bind(req.title)
