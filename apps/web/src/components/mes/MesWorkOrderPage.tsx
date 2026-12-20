@@ -37,7 +37,16 @@ import {
 import type { DataTableColumn, Toast, UploadFile, DateRange } from '@/components/ui';
 import { useOptionalPermission } from '@/hooks/useOptionalPermission';
 import { mesApi } from '@/api/mes';
-import type { WorkOrder as ApiWorkOrder } from '@/api/mes/types';
+import type { WorkOrder as ApiWorkOrder, CreateWorkOrderRequest } from '@/api/mes/types';
+import { uploadAndResolveUrl } from '@/api/file';
+import { getErrorMessage } from '@/utils/errors';
+import {
+  FIELD_LABEL_KEY,
+  buildCreateWorkOrderPayload,
+  emptyWorkOrderCreateForm,
+  suggestWorkOrderNo,
+  type WorkOrderCreateForm,
+} from './workOrderForm';
 import { useTranslation } from 'react-i18next';
 
 import '@/theme/redesign-tokens.css';
@@ -166,6 +175,8 @@ const MesWorkOrderPage: React.FC = () => {
   const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<WorkOrder | null>(null);
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [createForm, setCreateForm] = useState<WorkOrderCreateForm>(emptyWorkOrderCreateForm);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [attachments, setAttachments] = useState<UploadFile[]>([]);
   // 批 12：写操作权限（操作列 + 开工/完工按钮）
@@ -196,6 +207,26 @@ const MesWorkOrderPage: React.FC = () => {
     staleTime: 5 * 60 * 1000,
   });
   const stationOptions = stationData ?? [];
+
+  // 新建工单的「工位」下拉要的是 uuid（POST 的 work_station_id），
+  // 与上面筛选用的「工位名称」值域不是同一份数据，所以单独取工作站列表。
+  const { data: workStationData } = useQuery({
+    queryKey: ['mes', 'workstations', 'options'],
+    queryFn: async () => {
+      const response = await mesApi.workstations.list({
+        page: 1,
+        page_size: 200,
+        status: 'active',
+      });
+      if (!response.success) {
+        throw new Error(response.message || t('mes.work_order_page.error_load_stations'));
+      }
+      return response.data?.workstations ?? [];
+    },
+    enabled: createModalOpen,
+    staleTime: 5 * 60 * 1000,
+  });
+  const workStationList = workStationData ?? [];
 
   const pageCursor = cursorStack[currentPage - 1] ?? null;
 
@@ -302,6 +333,76 @@ const MesWorkOrderPage: React.FC = () => {
       );
     },
   });
+
+  // 新建工单：2026-12-18 前「创建工单」只 pushToast 不发请求、表单无状态，
+  // 现在真调 POST /api/mes/work-orders，附件在建单成功后按 mes_work_order 挂到新 id。
+  const createMutation = useMutation({
+    mutationFn: async (payload: CreateWorkOrderRequest) => {
+      const response = await mesApi.workOrders.create(payload);
+      if (!response.success || !response.data) {
+        throw new Error(response.message || t('mes.work_order_page.toast_create_failed'));
+      }
+      return response.data;
+    },
+  });
+
+  const openCreateModal = () => {
+    setCreateForm({ ...emptyWorkOrderCreateForm(), workOrderNo: suggestWorkOrderNo() });
+    setAttachments([]);
+    setCreateError(null);
+    setCreateModalOpen(true);
+  };
+
+  const closeCreateModal = () => {
+    if (createMutation.isPending) return;
+    setCreateModalOpen(false);
+    setCreateError(null);
+  };
+
+  const handleCreateWorkOrder = async () => {
+    const built = buildCreateWorkOrderPayload(createForm);
+    if (!built.ok) {
+      setCreateError(
+        t('mes.work_order_page.validation_required', {
+          fields: built.missing.map((field) => t(FIELD_LABEL_KEY[field])).join('、'),
+        })
+      );
+      return;
+    }
+    setCreateError(null);
+    try {
+      const created = await createMutation.mutateAsync(built.payload);
+      let failed = 0;
+      if (attachments.length > 0) {
+        const results = await Promise.allSettled(
+          attachments.map((item) =>
+            uploadAndResolveUrl(item.file, {
+              entity_type: 'mes_work_order',
+              entity_id: created.id,
+            })
+          )
+        );
+        failed = results.filter((r) => r.status === 'rejected').length;
+      }
+      queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+      if (failed > 0) {
+        pushToast(
+          'warning',
+          t('mes.work_order_page.toast_attachment_partial', {
+            failed,
+            total: attachments.length,
+          })
+        );
+      } else {
+        pushToast('success', t('mes.work_order_page.toast_created'));
+      }
+      setCreateModalOpen(false);
+      setCreateForm(emptyWorkOrderCreateForm());
+      setAttachments([]);
+    } catch (err) {
+      setCreateError(getErrorMessage(err));
+    }
+  };
 
   // 记录每页起点游标：满页且后端给了 next_cursor，才把下一页起点写入栈；末页截断后续缓存
   //
@@ -428,7 +529,7 @@ const MesWorkOrderPage: React.FC = () => {
                     : row.status === 'in_progress'
                       ? 'var(--accent-primary)'
                       : 'var(--text-secondary)',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 transition: 'width 0.3s',
               }}
             />
@@ -591,7 +692,7 @@ const MesWorkOrderPage: React.FC = () => {
               <Button
                 variant='primary'
                 leftIcon={<Plus size={16} />}
-                onClick={() => setCreateModalOpen(true)}
+                onClick={openCreateModal}
               >
                 {t('mes.work_order_page.btn_new')}
               </Button>
@@ -721,7 +822,7 @@ const MesWorkOrderPage: React.FC = () => {
                           : selectedOrder.status === 'in_progress'
                             ? 'var(--accent-primary)'
                             : 'var(--text-secondary)',
-                      borderRadius: 5,
+                      borderRadius: 'var(--radius-full, 9999px)',
                       transition: 'width 0.3s',
                     }}
                   />
@@ -858,31 +959,48 @@ const MesWorkOrderPage: React.FC = () => {
       {/* 新建工单弹窗 */}
       <Modal
         open={createModalOpen}
-        onClose={() => setCreateModalOpen(false)}
+        onClose={closeCreateModal}
         title={t('mes.work_order_page.btn_new')}
         size='lg'
         footer={
           <>
             <Button
               variant='ghost'
-              onClick={() => setCreateModalOpen(false)}
+              onClick={closeCreateModal}
+              disabled={createMutation.isPending}
             >
               {t('mes.work_order_page.btn_cancel')}
             </Button>
             <Button
               variant='primary'
-              onClick={() => {
-                setCreateModalOpen(false);
-                pushToast('success', t('mes.work_order_page.toast_created'));
-              }}
+              onClick={handleCreateWorkOrder}
+              disabled={createMutation.isPending}
             >
-              {t('mes.work_order_page.btn_create_order')}
+              {createMutation.isPending
+                ? t('mes.work_order_page.btn_creating')
+                : t('mes.work_order_page.btn_create_order')}
             </Button>
           </>
         }
       >
         <div style={styles.columnStack}>
           <div className={css.il33}>
+            <div>
+              <label
+                htmlFor='wo-order-no'
+                style={styles.fieldLabel}
+              >
+                {t('mes.work_order_page.work_order_no')} *
+              </label>
+              <Input
+                id='wo-order-no'
+                value={createForm.workOrderNo}
+                onChange={(e) =>
+                  setCreateForm((prev) => ({ ...prev, workOrderNo: e.target.value }))
+                }
+                placeholder={t('mes.work_order_page.ph_work_order_no')}
+              />
+            </div>
             <div>
               <label
                 htmlFor='wo-product-name'
@@ -892,6 +1010,10 @@ const MesWorkOrderPage: React.FC = () => {
               </label>
               <Input
                 id='wo-product-name'
+                value={createForm.productName}
+                onChange={(e) =>
+                  setCreateForm((prev) => ({ ...prev, productName: e.target.value }))
+                }
                 placeholder={t('mes.work_order_page.ph_product_name')}
               />
             </div>
@@ -904,6 +1026,10 @@ const MesWorkOrderPage: React.FC = () => {
               </label>
               <Input
                 id='wo-product-code'
+                value={createForm.productCode}
+                onChange={(e) =>
+                  setCreateForm((prev) => ({ ...prev, productCode: e.target.value }))
+                }
                 placeholder={t('mes.work_order_page.ph_product_code')}
               />
             </div>
@@ -917,6 +1043,11 @@ const MesWorkOrderPage: React.FC = () => {
               <Input
                 id='wo-quantity'
                 type='number'
+                min='0'
+                value={createForm.plannedQuantity}
+                onChange={(e) =>
+                  setCreateForm((prev) => ({ ...prev, plannedQuantity: e.target.value }))
+                }
                 placeholder={t('mes.work_order_page.ph_quantity')}
               />
             </div>
@@ -929,7 +1060,13 @@ const MesWorkOrderPage: React.FC = () => {
               </label>
               <Select
                 id='wo-priority'
-                defaultValue='medium'
+                value={createForm.priority}
+                onChange={(e) =>
+                  setCreateForm((prev) => ({
+                    ...prev,
+                    priority: e.target.value as WorkOrderCreateForm['priority'],
+                  }))
+                }
                 options={[
                   { value: 'high', label: t('mes.work_order_page.priority_high') },
                   { value: 'medium', label: t('mes.work_order_page.priority_medium') },
@@ -939,53 +1076,26 @@ const MesWorkOrderPage: React.FC = () => {
             </div>
             <div>
               <label
-                htmlFor='wo-workshop'
+                htmlFor='wo-work-station'
                 style={styles.fieldLabel}
               >
-                {t('mes.work_order_page.workshop')}
+                {t('mes.work_order_page.work_station')}
               </label>
               <Select
-                id='wo-workshop'
-                defaultValue={t('mes.work_order_page.workshop_1')}
+                id='wo-work-station'
+                value={createForm.workStationId}
+                onChange={(e) =>
+                  setCreateForm((prev) => ({ ...prev, workStationId: e.target.value }))
+                }
                 options={[
-                  {
-                    value: t('mes.work_order_page.workshop_1'),
-                    label: t('mes.work_order_page.workshop_1'),
-                  },
-                  {
-                    value: t('mes.work_order_page.workshop_2'),
-                    label: t('mes.work_order_page.workshop_2'),
-                  },
-                  {
-                    value: t('mes.work_order_page.workshop_3'),
-                    label: t('mes.work_order_page.workshop_3'),
-                  },
-                ]}
-              />
-            </div>
-            <div>
-              <label
-                htmlFor='wo-line'
-                style={styles.fieldLabel}
-              >
-                {t('mes.work_order_page.line')}
-              </label>
-              <Select
-                id='wo-line'
-                defaultValue={t('mes.work_order_page.line_a')}
-                options={[
-                  {
-                    value: t('mes.work_order_page.line_a'),
-                    label: t('mes.work_order_page.line_a'),
-                  },
-                  {
-                    value: t('mes.work_order_page.line_b'),
-                    label: t('mes.work_order_page.line_b'),
-                  },
-                  {
-                    value: t('mes.work_order_page.line_c'),
-                    label: t('mes.work_order_page.line_c'),
-                  },
+                  { value: '', label: t('mes.work_order_page.work_station_none') },
+                  ...workStationList.map((station) => ({
+                    value: station.id,
+                    label:
+                      station.station_no || station.code
+                        ? `${station.name} (${station.station_no || station.code})`
+                        : station.name,
+                  })),
                 ]}
               />
             </div>
@@ -1000,6 +1110,8 @@ const MesWorkOrderPage: React.FC = () => {
             <textarea
               id='wo-remark'
               rows={3}
+              value={createForm.remark}
+              onChange={(e) => setCreateForm((prev) => ({ ...prev, remark: e.target.value }))}
               placeholder={t('mes.work_order_page.ph_remark')}
               className={css.il34}
             />
@@ -1019,8 +1131,17 @@ const MesWorkOrderPage: React.FC = () => {
               maxSize={20}
               accept='.pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.dwg,.zip'
               hint={t('mes.work_order_page.attachment_hint')}
+              deferredUpload
             />
           </div>
+          {createError && (
+            <div
+              role='alert'
+              style={{ color: 'var(--error-text)', fontSize: 13 }}
+            >
+              {createError}
+            </div>
+          )}
         </div>
       </Modal>
 

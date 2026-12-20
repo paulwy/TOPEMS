@@ -25,7 +25,7 @@ const DetailsPanel: React.FC<DetailsPanelProps> = ({ selectedItem, onClose }) =>
         left: 16,
         width: '320px',
         backgroundColor: 'background.paper',
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         boxShadow: designTokens.shadows.xl,
         overflow: 'hidden',
         border: '1px solid var(--divider)',
@@ -53,7 +53,7 @@ const DetailsPanel: React.FC<DetailsPanelProps> = ({ selectedItem, onClose }) =>
             '&:hover': {
               backgroundColor: 'action.disabledBackground',
             },
-            borderRadius: 1,
+            borderRadius: 'var(--radius-sm, 4px)',
           }}
           aria-label={i18n.t('gis.details_panel.k0')}
         >

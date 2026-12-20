@@ -289,7 +289,7 @@ const PdmProjectPage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'primary.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
@@ -311,7 +311,7 @@ const PdmProjectPage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'success.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
@@ -333,7 +333,7 @@ const PdmProjectPage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'warning.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
@@ -375,7 +375,7 @@ const PdmProjectPage: React.FC = () => {
           <Box
             sx={{
               p: 2,
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               bgcolor: 'background.paper',
               border: 1,
               borderColor: 'divider',
@@ -448,7 +448,7 @@ const PdmProjectPage: React.FC = () => {
           <Box
             sx={{
               p: 2,
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               bgcolor: 'background.paper',
               border: 1,
               borderColor: 'divider',
@@ -469,8 +469,8 @@ const PdmProjectPage: React.FC = () => {
                     alignItems: 'center',
                     gap: 2,
                     p: 1.5,
-                    bgcolor: 'grey.50',
-                    borderRadius: 1,
+                    bgcolor: 'var(--surface-2)',
+                    borderRadius: 'var(--radius-sm, 4px)',
                   }}
                 >
                   <Chip

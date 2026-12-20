@@ -25,7 +25,7 @@ export const PluginCard: React.FC<PluginCardProps> = ({ plugin, healthStatus, on
         flexDirection: 'column',
         '&:hover': { boxShadow: 4 },
         transition: 'box-shadow 0.3s ease',
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
       }}
     >
       <CardContent sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -37,7 +37,7 @@ export const PluginCard: React.FC<PluginCardProps> = ({ plugin, healthStatus, on
               sx={{
                 width: 48,
                 height: 48,
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 background: `linear-gradient(135deg, ${designTokens.colors.primary.main} 0%, ${designTokens.colors.primary.main} 100%)`,
                 display: 'flex',
                 alignItems: 'center',

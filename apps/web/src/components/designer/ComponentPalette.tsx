@@ -77,7 +77,7 @@ export function ComponentPalette({ onDragStart, onDragEnd }: ComponentPalettePro
         height: '100%',
         overflow: 'auto',
         p: 1.5,
-        borderRadius: 2,
+        borderRadius: 'var(--radius-md, 8px)',
       }}
     >
       <Typography
@@ -120,7 +120,7 @@ export function ComponentPalette({ onDragStart, onDragEnd }: ComponentPalettePro
                       onDragStart={(e) => handleDragStart(e, comp)}
                       onDragEnd={handleDragEnd}
                       sx={{
-                        borderRadius: 1,
+                        borderRadius: 'var(--radius-sm, 4px)',
                         py: 0.5,
                         cursor: 'grab',
                         '&:hover': { bgcolor: 'action.hover' },

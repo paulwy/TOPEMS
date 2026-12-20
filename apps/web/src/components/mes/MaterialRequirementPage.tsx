@@ -169,7 +169,7 @@ const MaterialRequirementPage: React.FC = () => {
           mb: 3,
         }}
       >
-        <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 3 }}>
+        <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)' }}>
           <Typography
             variant='body2'
             sx={{ color: 'text.secondary' }}
@@ -183,7 +183,7 @@ const MaterialRequirementPage: React.FC = () => {
             {total}
           </Typography>
         </Box>
-        <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 3 }}>
+        <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)' }}>
           <Typography
             variant='body2'
             sx={{ color: 'text.secondary' }}
@@ -197,7 +197,7 @@ const MaterialRequirementPage: React.FC = () => {
             {draft}
           </Typography>
         </Box>
-        <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 3 }}>
+        <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 'var(--radius-lg, 12px)' }}>
           <Typography
             variant='body2'
             sx={{ color: 'text.secondary' }}
@@ -217,7 +217,7 @@ const MaterialRequirementPage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'warning.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
@@ -233,7 +233,13 @@ const MaterialRequirementPage: React.FC = () => {
             {released}
           </Typography>
         </Box>
-        <Box sx={{ p: 2, bgcolor: theme.palette.secondary[100], borderRadius: 3 }}>
+        <Box
+          sx={{
+            p: 2,
+            bgcolor: theme.palette.secondary[100],
+            borderRadius: 'var(--radius-lg, 12px)',
+          }}
+        >
           <Typography
             variant='body2'
             sx={{ color: 'text.secondary' }}

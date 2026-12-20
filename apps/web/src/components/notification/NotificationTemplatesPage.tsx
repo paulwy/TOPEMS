@@ -266,7 +266,7 @@ const NotificationTemplatesPage: React.FC = () => {
               sx={{
                 p: 2,
                 bgcolor: 'primary.50',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 2,
@@ -277,7 +277,7 @@ const NotificationTemplatesPage: React.FC = () => {
                   width: 48,
                   height: 48,
                   bgcolor: 'primary.main',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -309,7 +309,7 @@ const NotificationTemplatesPage: React.FC = () => {
               sx={{
                 p: 2,
                 bgcolor: 'success.50',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 2,
@@ -320,7 +320,7 @@ const NotificationTemplatesPage: React.FC = () => {
                   width: 48,
                   height: 48,
                   bgcolor: 'success.main',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -351,8 +351,8 @@ const NotificationTemplatesPage: React.FC = () => {
             <Box
               sx={{
                 p: 2,
-                bgcolor: 'grey.100',
-                borderRadius: 3,
+                bgcolor: 'var(--surface-2)',
+                borderRadius: 'var(--radius-lg, 12px)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 2,
@@ -363,7 +363,7 @@ const NotificationTemplatesPage: React.FC = () => {
                   width: 48,
                   height: 48,
                   bgcolor: 'text.secondary',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -395,7 +395,7 @@ const NotificationTemplatesPage: React.FC = () => {
               sx={{
                 p: 2,
                 bgcolor: 'warning.50',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 2,
@@ -406,7 +406,7 @@ const NotificationTemplatesPage: React.FC = () => {
                   width: 48,
                   height: 48,
                   bgcolor: 'warning.main',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -504,8 +504,8 @@ const NotificationTemplatesPage: React.FC = () => {
                 <Box
                   sx={{
                     p: 2,
-                    bgcolor: 'grey.50',
-                    borderRadius: 1,
+                    bgcolor: 'var(--surface-2)',
+                    borderRadius: 'var(--radius-sm, 4px)',
                     border: 1,
                     borderColor: 'divider',
                   }}
@@ -530,8 +530,8 @@ const NotificationTemplatesPage: React.FC = () => {
                 <Box
                   sx={{
                     p: 2,
-                    bgcolor: 'grey.50',
-                    borderRadius: 1,
+                    bgcolor: 'var(--surface-2)',
+                    borderRadius: 'var(--radius-sm, 4px)',
                     border: 1,
                     borderColor: 'divider',
                     minHeight: 100,

@@ -158,7 +158,13 @@ const MaterialBOMPage: React.FC = () => {
           mb: 3,
         }}
       >
-        <Box sx={{ p: 2, bgcolor: theme.palette.secondary[100], borderRadius: 3 }}>
+        <Box
+          sx={{
+            p: 2,
+            bgcolor: theme.palette.secondary[100],
+            borderRadius: 'var(--radius-lg, 12px)',
+          }}
+        >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
             <Package
               size={18}
@@ -184,7 +190,7 @@ const MaterialBOMPage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'success.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
@@ -206,7 +212,7 @@ const MaterialBOMPage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'warning.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
@@ -222,7 +228,7 @@ const MaterialBOMPage: React.FC = () => {
             {boms.filter((b) => b.status === 'inactive').length}
           </Typography>
         </Box>
-        <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 3 }}>
+        <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)' }}>
           <Typography
             variant='body2'
             sx={{ color: 'text.secondary', mb: 1 }}

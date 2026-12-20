@@ -39,14 +39,12 @@ const samples = {
     {
       id: 'st1',
       stock_take_number: 'ST-20261015-001',
+      take_no: 'ST-20261015-001',
+      stock_take_no: 'ST-20261015-001',
+      warehouse_id: 'w1',
       status: 'completed',
-      warehouse_name: '主仓',
-      location_code: 'A-01-01',
-      total_items: 100,
-      counted_items: 100,
-      discrepancy_items: 0,
-      planned_date: '2026-10-15T08:00:00Z',
-      actual_date: '2026-10-15T10:00:00Z',
+      warehouse: '主仓',
+      created_at: '2026-10-15T08:00:00Z',
     },
   ],
   location: [
@@ -143,17 +141,23 @@ vi.mock('@/api/wms/inventory', () => ({
 }));
 vi.mock('@/api/wms/stocktake', () => ({
   stockTakeApi: {
+    // 页面读 res.data.stock_takes / res.data.total（不是裸数组），mock 必须同形，
+    // 否则 listQuery 恒为空、页面停在「暂无盘点」，测试反而变成假阳性陷阱。
     list: vi.fn(async () => ({
       success: true,
-      data: {
-        stock_takes: samples.stocktake,
-        total: samples.stocktake.length,
-        page: 1,
-        page_size: samples.stocktake.length,
-      },
+      data: { stock_takes: samples.stocktake, total: samples.stocktake.length },
     })),
+    listItems: vi.fn(async () => ({ success: true, data: [] })),
     create: vi.fn(),
     update: vi.fn(),
+  },
+}));
+vi.mock('@/api/wms/warehouse', () => ({
+  warehouseApi: {
+    list: vi.fn(async () => ({
+      success: true,
+      data: { items: [{ id: 'w1', name: '主仓', code: 'WH-001' }] },
+    })),
   },
 }));
 vi.mock('@/api/wms/location', () => ({
@@ -175,14 +179,11 @@ vi.mock('@/api/qms/eightD', () => ({
 }));
 vi.mock('@/api/qms/audit', () => ({
   auditApi: {
+    // listAuditPlans 的真实返回是 ApiResponse<{plans,total,page,page_size}>，
+    // 不是裸数组；mock 若给裸数组，页面读 res.data.plans 会直接抛 TypeError。
     listAuditPlans: vi.fn(async () => ({
       success: true,
-      data: {
-        plans: samples.audit,
-        total: samples.audit.length,
-        page: 1,
-        page_size: samples.audit.length,
-      },
+      data: { plans: samples.audit, total: samples.audit.length, page: 1, page_size: 20 },
     })),
     createAuditPlan: vi.fn(),
     startAuditPlan: vi.fn(),

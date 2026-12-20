@@ -452,7 +452,7 @@ const TemplateManagementPage: React.FC = () => {
           <Card
             key={template.id}
             sx={{
-              bgcolor: 'grey.50',
+              bgcolor: 'var(--surface-2)',
               '&:hover': { boxShadow: 3 },
             }}
           >
@@ -470,7 +470,7 @@ const TemplateManagementPage: React.FC = () => {
                     width: 48,
                     height: 48,
                     bgcolor: 'primary.100',
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -976,7 +976,7 @@ const TemplatePreviewModal: React.FC<TemplatePreviewModalProps> = ({ template, o
           )}
         </Box>
 
-        <Card sx={{ bgcolor: 'grey.50', p: 2, mb: 3 }}>
+        <Card sx={{ bgcolor: 'var(--surface-2)', p: 2, mb: 3 }}>
           <Typography sx={{ fontWeight: 'semibold', mb: 1 }}>
             {i18n.t('pages.template_management_page.k59')}
           </Typography>
@@ -1007,8 +1007,8 @@ const TemplatePreviewModal: React.FC<TemplatePreviewModalProps> = ({ template, o
                     alignItems: 'center',
                     gap: 2,
                     p: 1.5,
-                    bgcolor: 'grey.50',
-                    borderRadius: 1,
+                    bgcolor: 'var(--surface-2)',
+                    borderRadius: 'var(--radius-sm, 4px)',
                   }}
                 >
                   <Typography

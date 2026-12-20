@@ -227,7 +227,7 @@ const MonitorAlertRulesPage: React.FC = () => {
               sx={{
                 width: 36,
                 height: 36,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 bgcolor: 'primary.50',
                 display: 'flex',
                 alignItems: 'center',
@@ -410,7 +410,7 @@ const MonitorAlertRulesPage: React.FC = () => {
           mb: 3,
         }}
       >
-        <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 3 }}>
+        <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 'var(--radius-lg, 12px)' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
             <Settings
               size={18}
@@ -436,7 +436,7 @@ const MonitorAlertRulesPage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'success.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
@@ -458,7 +458,7 @@ const MonitorAlertRulesPage: React.FC = () => {
             {enabledCount}
           </Typography>
         </Box>
-        <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 3 }}>
+        <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
             <PowerOff
               size={18}
@@ -484,7 +484,7 @@ const MonitorAlertRulesPage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'warning.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>

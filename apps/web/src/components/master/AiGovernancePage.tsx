@@ -437,7 +437,7 @@ const AiGovernancePage: React.FC = () => {
                       p: 1,
                       border: '1px solid',
                       borderColor: 'grey.200',
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                     }}
                   >
                     <Chip
@@ -515,7 +515,7 @@ const AiGovernancePage: React.FC = () => {
                 <TableContainer>
                   <Table size='small'>
                     <TableHead>
-                      <TableRow sx={{ backgroundColor: 'grey.100' }}>
+                      <TableRow sx={{ backgroundColor: 'var(--surface-2)' }}>
                         <TableCell sx={{ fontWeight: 600 }}>{t('model_name')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('model_domain')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('model_accuracy')}</TableCell>
@@ -690,7 +690,7 @@ const AiGovernancePage: React.FC = () => {
                 <TableContainer>
                   <Table size='small'>
                     <TableHead>
-                      <TableRow sx={{ backgroundColor: 'grey.100' }}>
+                      <TableRow sx={{ backgroundColor: 'var(--surface-2)' }}>
                         <TableCell sx={{ fontWeight: 600 }}>{t('source_id')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('target_id')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('match_score')}</TableCell>
@@ -766,7 +766,7 @@ const AiGovernancePage: React.FC = () => {
                 <TableContainer sx={{ mb: 2 }}>
                   <Table size='small'>
                     <TableHead>
-                      <TableRow sx={{ backgroundColor: 'grey.100' }}>
+                      <TableRow sx={{ backgroundColor: 'var(--surface-2)' }}>
                         <TableCell sx={{ fontWeight: 600 }}>{t('rule_name')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('rule_type')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('threshold')}</TableCell>
@@ -956,7 +956,7 @@ const AiGovernancePage: React.FC = () => {
                 <TableContainer>
                   <Table size='small'>
                     <TableHead>
-                      <TableRow sx={{ backgroundColor: 'grey.100' }}>
+                      <TableRow sx={{ backgroundColor: 'var(--surface-2)' }}>
                         <TableCell sx={{ fontWeight: 600 }}>{t('classifier_name')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('entity_type')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('categories')}</TableCell>
