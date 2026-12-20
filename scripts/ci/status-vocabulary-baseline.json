@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T11:57:31.097Z",
+  "generated_at": "2026-12-20T13:24:34.353Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1977,7 +1977,7 @@
       "note": "该 schema 无任何 status 约束"
     },
     "mes": {
-      "value_count": 36,
+      "value_count": 37,
       "occurrences": 119,
       "values": [
         {
@@ -2021,13 +2021,13 @@
           ]
         },
         {
-          "value": "maintenance",
+          "value": "inactive",
           "count": 5,
-          "covered": false,
+          "covered": true,
           "samples": [
-            "apps/web/src/components/mes/EquipmentManagementPage.tsx:207",
-            "apps/web/src/components/mes/ProductionDashboardPage/components/EquipmentStatusPanel.tsx:14",
-            "apps/web/src/components/mes/ProductionKanbanPage.tsx:482"
+            "apps/web/src/components/mes/MaterialBOMPage.tsx:228",
+            "apps/web/src/components/mes/ProcessFlowPage.tsx:395",
+            "apps/web/src/components/mes/ProductionProcessPage.tsx:22"
           ]
         },
         {
@@ -2051,23 +2051,13 @@
           ]
         },
         {
-          "value": "idle",
+          "value": "maintenance",
           "count": 4,
           "covered": false,
           "samples": [
-            "apps/web/src/components/mes/EquipmentManagementPage.tsx:179",
-            "apps/web/src/components/mes/ProductionKanbanPage.tsx:480",
-            "apps/web/src/components/mes/ProductionKanbanPage.tsx:488"
-          ]
-        },
-        {
-          "value": "inactive",
-          "count": 4,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/mes/MaterialBOMPage.tsx:228",
-            "apps/web/src/components/mes/ProcessFlowPage.tsx:395",
-            "apps/web/src/components/mes/ProductionProcessPage.tsx:22"
+            "apps/web/src/components/mes/EquipmentManagementPage.tsx:207",
+            "apps/web/src/components/mes/ProductionDashboardPage/components/EquipmentStatusPanel.tsx:14",
+            "apps/web/src/components/mes/ProductionKanbanPage.tsx:482"
           ]
         },
         {
@@ -2098,6 +2088,16 @@
             "apps/web/src/components/mes/ProductionDashboardPage/components/EquipmentStatusPanel.tsx:15",
             "apps/web/src/components/mes/ProductionDashboardPage/index.tsx:180",
             "apps/web/src/components/mes/ProductionDashboardPage/index.tsx:411"
+          ]
+        },
+        {
+          "value": "idle",
+          "count": 3,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/mes/EquipmentManagementPage.tsx:179",
+            "apps/web/src/components/mes/ProductionKanbanPage.tsx:480",
+            "apps/web/src/components/mes/ProductionKanbanPage.tsx:488"
           ]
         },
         {
@@ -2323,6 +2323,16 @@
           "samples": [
             "apps/web/src/components/mes/QualityInspectionPage.tsx:186",
             "svc/mes/src/modules/quality_management/inspection_status.rs:37"
+          ]
+        },
+        {
+          "value": "available",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/mes/WorkStationPage.tsx:24",
+            "svc/mes/src/modules/capacity.rs:693",
+            "svc/mes/src/modules/capacity.rs:1002"
           ]
         }
       ],
@@ -8405,9 +8415,9 @@
           "count": 4,
           "covered": true,
           "samples": [
+            "apps/web/src/components/mes/WorkStationPage.tsx:24",
             "svc/mes/src/modules/capacity.rs:693",
-            "svc/mes/src/modules/capacity.rs:1002",
-            "svc/mes/src/modules/capacity_status.rs:43"
+            "svc/mes/src/modules/capacity.rs:1002"
           ]
         },
         {
@@ -11829,7 +11839,7 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 29,
-    "frontend_values": 517,
+    "frontend_values": 518,
     "backend_values": 706,
     "uncovered_values": 865,
     "db_constrained_columns": 174
