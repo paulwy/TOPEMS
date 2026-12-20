@@ -178,6 +178,10 @@ run "原生绑定齐全性（rolldown 缺则重链）" node scripts/ci/ensure-na
 
 run "tag 账本 attestation 复验（缺块/过期/坏结构）" bash scripts/ci/tag-ledger-attestation.sh --selftest
 
+# pnpm install 的 store 自愈包装：ci.yml 里 7 处 install 都走它。判据写错的后果是
+# 「把业务红重试成绿」或「该自愈的照样红」，两种都得在这里先证一遍。
+run "pnpm store 自愈（坏 store 重试一次 / 业务红不重试）" bash scripts/ci/pnpm-install-retry.sh --selftest
+
 # 外部 mutation 抽查：selftest 夹具与实现同源时可能一起绿；这里用独立构造的坏输入再验一遍 red 支
 run "mutation 抽查（23 类外部坏输入）" python3 scripts/ci/mutation-spot-check.py
 
