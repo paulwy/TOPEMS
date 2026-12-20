@@ -94,6 +94,16 @@ pub struct SerialNumberQueryParams {
     pub warranty_warning: Option<bool>,
 }
 
+/// 序列号移库（`POST /serial-numbers/{id}/transfer-location`）。
+///
+/// 此前 handler 用 `Json<serde_json::Value>` 手抠字段，OpenAPI 里没有 requestBody
+/// schema，前端传什么都「成功」；现在收敛为唯一必填字段 `to_location_id`。
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
+pub struct TransferLocationRequest {
+    /// 目标库位 ID，必须与序列号同仓库、启用且未冻结
+    pub to_location_id: Uuid,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct SerialNumberStatistics {
     pub total_serials: i64,
