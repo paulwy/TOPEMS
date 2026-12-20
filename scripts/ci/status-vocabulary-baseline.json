@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T16:09:18.650Z",
+  "generated_at": "2026-12-20T21:29:27.495Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -4893,8 +4893,8 @@
       "note": "该 schema 无任何 status 约束"
     },
     "wms": {
-      "value_count": 14,
-      "occurrences": 56,
+      "value_count": 16,
+      "occurrences": 58,
       "values": [
         {
           "value": "pending",
@@ -5021,6 +5021,26 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/wms/InboundPage.tsx:240"
+          ]
+        },
+        {
+          "value": "active",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/wms/SerialNumberPage.tsx:164",
+            "svc/wms/src/models/batch.rs:154",
+            "svc/wms/src/models/inventory.rs:70"
+          ]
+        },
+        {
+          "value": "approved",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/wms/SerialNumberPage.tsx:164",
+            "svc/wms/src/modules/data_sync.rs:402",
+            "svc/wms/src/modules/discrepancy_status.rs:51"
           ]
         },
         {
@@ -11462,9 +11482,9 @@
           "count": 30,
           "covered": true,
           "samples": [
+            "apps/web/src/components/wms/SerialNumberPage.tsx:164",
             "svc/wms/src/models/batch.rs:154",
-            "svc/wms/src/models/inventory.rs:70",
-            "svc/wms/src/models/warehouse.rs:57"
+            "svc/wms/src/models/inventory.rs:70"
           ]
         },
         {
@@ -11562,7 +11582,7 @@
           "count": 5,
           "covered": false,
           "samples": [
-            "svc/wms/src/models/serial_number.rs:134",
+            "svc/wms/src/models/serial_number.rs:144",
             "svc/wms/src/modules/batch_status.rs:27",
             "svc/wms/src/modules/serial_number.rs:729"
           ]
@@ -11582,7 +11602,7 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "svc/wms/src/models/serial_number.rs:234",
+            "svc/wms/src/models/serial_number.rs:244",
             "svc/wms/src/modules/batch_status.rs:29",
             "svc/wms/src/modules/serial_number.rs:792"
           ]
@@ -11652,9 +11672,9 @@
           "count": 3,
           "covered": true,
           "samples": [
+            "apps/web/src/components/wms/SerialNumberPage.tsx:164",
             "svc/wms/src/modules/data_sync.rs:402",
-            "svc/wms/src/modules/discrepancy_status.rs:51",
-            "svc/wms/src/modules/stock_take_status.rs:97"
+            "svc/wms/src/modules/discrepancy_status.rs:51"
           ]
         },
         {
@@ -11847,7 +11867,7 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 29,
-    "frontend_values": 517,
+    "frontend_values": 519,
     "backend_values": 708,
     "uncovered_values": 865,
     "db_constrained_columns": 176
