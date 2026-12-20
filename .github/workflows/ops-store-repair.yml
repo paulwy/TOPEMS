@@ -1,0 +1,37 @@
+name: ops-store-repair
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repair:
+    name: repair pnpm store
+    runs-on: [self-hosted, ws09-03]
+    timeout-minutes: 10
+    steps:
+      - name: Inspect
+        shell: bash
+        run: |
+          hostname; id -un
+          for d in /opt/gh/runner-3/*/.pnpm-store /opt/gh/runner-3/.pnpm-store; do
+            [ -d "$d" ] && echo "FOUND $d $(du -sh "$d" | cut -f1)"
+          done
+      - name: Remove corrupt pnpm store
+        shell: bash
+        run: |
+          set -euo pipefail
+          n=0
+          for d in /opt/gh/runner-3/*/.pnpm-store /opt/gh/runner-3/.pnpm-store; do
+            if [ -d "$d" ]; then rm -rf "$d"; n=$((n+1)); echo "removed $d"; fi
+          done
+          echo "removed_count=$n"
+      - name: Verify
+        shell: bash
+        run: |
+          for d in /opt/gh/runner-3/*/.pnpm-store /opt/gh/runner-3/.pnpm-store; do
+            [ -d "$d" ] && echo "STILL THERE $d" || true
+          done
+          echo "store cleared"
