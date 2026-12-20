@@ -479,9 +479,9 @@ const AuditLogPage = () => {
           row.details ? (
             <Box
               sx={{
-                bgcolor: 'grey.50',
+                bgcolor: 'var(--surface-2)',
                 p: 2,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 m: 1,
               }}
             >

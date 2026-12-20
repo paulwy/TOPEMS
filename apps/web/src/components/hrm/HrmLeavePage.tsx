@@ -111,7 +111,7 @@ const HrmLeavePage: React.FC = () => {
         customRowActions={customRowActions}
         headerContent={() => {
           return (
-            <Card sx={{ mb: 3, borderRadius: 3 }}>
+            <Card sx={{ mb: 3, borderRadius: 'var(--radius-lg, 12px)' }}>
               <CardContent sx={{ p: 2 }}>
                 <StatCardGroup
                   stats={[

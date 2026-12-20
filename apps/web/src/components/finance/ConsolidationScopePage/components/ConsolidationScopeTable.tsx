@@ -20,7 +20,7 @@ const getChipSx = (colorClass: string): object => {
       color: 'success.700',
     },
     'bg-gray-100 text-gray-800': {
-      backgroundColor: 'grey.100',
+      backgroundColor: 'var(--surface-2)',
       color: 'grey.700',
     },
     'bg-yellow-100 text-yellow-800': {
@@ -44,7 +44,7 @@ const getChipSx = (colorClass: string): object => {
       color: 'warning.700',
     },
   };
-  return colorMap[colorClass] || { backgroundColor: 'grey.100', color: 'grey.700' };
+  return colorMap[colorClass] || { backgroundColor: 'var(--surface-2)', color: 'grey.700' };
 };
 
 interface ConsolidationCompanyTableProps {

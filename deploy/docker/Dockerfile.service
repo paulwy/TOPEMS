@@ -84,6 +84,12 @@ ENV PROTOC_INCLUDE=/usr/include
 ENV SWAGGER_UI_DOWNLOAD_URL=file:///app/vendor/swagger-ui-v5.32.6.zip
 
 # 构建指定服务（仅编译该 crate，加速构建）
+# 构建身份：镜像里没有 .git，lib/shared-core/build.rs 靠这两个 ARG 取得提交号；
+# 不传时构建直接失败（假提交号会让发布脚本的自证失效，比没有更危险）。
+ARG GIT_SHA=""
+ARG GIT_REF=""
+ENV TOPEMS_BUILD_SHA=${GIT_SHA} \
+    TOPEMS_BUILD_REF=${GIT_REF}
 RUN --mount=type=cache,target=/root/.cargo/registry \
     --mount=type=cache,target=/app/target \
     cargo build --release -p ${SERVICE_NAME} && \

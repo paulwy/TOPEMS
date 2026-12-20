@@ -323,7 +323,7 @@ const PluginDetailPage: React.FC = () => {
             key={version.id}
             expanded={expandedVersion === version.id}
             onChange={() => setExpandedVersion(expandedVersion === version.id ? null : version.id)}
-            sx={{ mb: 2, borderRadius: 3 }}
+            sx={{ mb: 2, borderRadius: 'var(--radius-lg, 12px)' }}
           >
             <AccordionSummary
               expandIcon={expandedVersion === version.id ? <ChevronUp /> : <ChevronDown />}
@@ -702,8 +702,8 @@ const PluginDetailPage: React.FC = () => {
                   sx={{
                     flexGrow: 1,
                     height: 8,
-                    bgcolor: 'grey.200',
-                    borderRadius: 4,
+                    bgcolor: 'var(--surface-3)',
+                    borderRadius: 'var(--radius-xl, 16px)',
                     overflow: 'hidden',
                   }}
                 >
@@ -712,7 +712,7 @@ const PluginDetailPage: React.FC = () => {
                       width: `${percent}%`,
                       height: '100%',
                       bgcolor: 'warning.main',
-                      borderRadius: 4,
+                      borderRadius: 'var(--radius-xl, 16px)',
                       transition: 'width 0.3s ease',
                     }}
                   />
@@ -745,7 +745,7 @@ const PluginDetailPage: React.FC = () => {
             sx={{
               width: '100%',
               height: '100%',
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               background: `linear-gradient(135deg, ${theme.palette.primary.light} 0%, ${theme.palette.primary.main} 100%)`,
               display: 'flex',
               alignItems: 'center',

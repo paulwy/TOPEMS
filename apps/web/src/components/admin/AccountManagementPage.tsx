@@ -33,9 +33,11 @@ const AccountManagementPage: React.FC = () => {
           page_size: pageSize,
         };
         if (search) queryParams.keyword = search;
-        if (typeFilter && typeFilter !== 'all') queryParams.category = typeFilter;
+        // 后端 account_type 是枚举列（asset/liability/...），category 是另一列文本；
+        // 界面上的「科目类别」筛的是 account_type。
+        if (typeFilter && typeFilter !== 'all') queryParams.accountType = typeFilter;
         if (isDetailFilter && isDetailFilter !== 'all') {
-          queryParams.status = isDetailFilter === 'detail' ? 'detail' : 'summary';
+          queryParams.isDetail = isDetailFilter === 'detail';
         }
         const response = await accountApi.list(queryParams);
         if (!response.success || !response.data) {
@@ -173,7 +175,7 @@ const AccountManagementPage: React.FC = () => {
               style={{
                 display: 'inline-block',
                 padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
-                borderRadius: 12,
+                borderRadius: 'var(--radius-lg, 12px)',
                 fontSize: 12,
                 fontWeight: 500,
                 backgroundColor: bgColor,
@@ -208,7 +210,7 @@ const AccountManagementPage: React.FC = () => {
               style={{
                 display: 'inline-block',
                 padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
-                borderRadius: 12,
+                borderRadius: 'var(--radius-lg, 12px)',
                 fontSize: 12,
                 fontWeight: 500,
                 backgroundColor: bgColor,
@@ -231,7 +233,7 @@ const AccountManagementPage: React.FC = () => {
               style={{
                 display: 'inline-block',
                 padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
-                borderRadius: 12,
+                borderRadius: 'var(--radius-lg, 12px)',
                 fontSize: 12,
                 fontWeight: 500,
                 border: `1px solid ${isDetail ? `var(--color-primary-main, ${theme.palette.primary[700]}` : `var(--color-divider, ${theme.palette.action.selected}`}`,
@@ -267,7 +269,7 @@ const AccountManagementPage: React.FC = () => {
                 alignItems: 'center',
                 gap: 4,
                 padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
-                borderRadius: 12,
+                borderRadius: 'var(--radius-lg, 12px)',
                 fontSize: 12,
                 fontWeight: 500,
                 backgroundColor: bgColor,
@@ -362,7 +364,7 @@ const AccountManagementPage: React.FC = () => {
               sx={{
                 // 暗色下白底会和 text.secondary 的浅字同色，改用主题纸面色
                 bgcolor: 'background.paper',
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 p: 3,
               }}
             >

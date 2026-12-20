@@ -411,6 +411,20 @@ describe('LIMS Module API Tests', () => {
       });
     });
 
+    it('list should preserve the backend array response contract', async () => {
+      const { recordApi } = await import('../inspection');
+      const { apiClient } = await import('../../client');
+      const records = [{ id: 'record-1', task_id: 'task-1', conclusion: 'qualified' }];
+      (apiClient.lims.get as vi.Mock).mockResolvedValue({ success: true, data: records });
+
+      const response = await recordApi.list({ page: 1, page_size: 10 });
+
+      expect(apiClient.lims.get).toHaveBeenCalledWith('/records', {
+        params: { page: 1, page_size: 10 },
+      });
+      expect(response.data).toEqual(records);
+    });
+
     it('getRecord should call GET /records/:id', async () => {
       const { recordApi } = await import('../inspection');
       const { apiClient } = await import('../../client');

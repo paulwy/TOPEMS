@@ -292,16 +292,12 @@ const FileUpload: React.FC<FileUploadProps> = ({
         }
 
         if (!validateFileType(file)) {
-          logger.warn(
-            `${i18n.t('components.file_upload.k0')}${file.name}${i18n.t('components.file_upload.k1')}`
-          );
+          logger.warn(i18n.t('shared.file_upload.type_error', { name: file.name }));
           return;
         }
 
         if (file.size > maxSize * 1024 * 1024) {
-          logger.warn(
-            `${i18n.t('components.file_upload.k2')}${file.name}${i18n.t('components.file_upload.k3')}${maxSize}MB`
-          );
+          logger.warn(i18n.t('shared.file_upload.size_error', { name: file.name, maxSize }));
           return;
         }
 
@@ -422,9 +418,11 @@ const FileUpload: React.FC<FileUploadProps> = ({
           color='text.secondary'
           sx={{ mt: 0.5 }}
         >
-          {i18n.t('components.file_upload.k0')} {maxCount} {i18n.t('components.file_upload.k1')}{' '}
-          {maxSize}
-          {i18n.t('components.file_upload.mb_2')} {maxTotalSize}MB
+          {i18n.t('shared.file_upload.limit_hint', {
+            maxCount,
+            maxSize,
+            maxTotal: maxTotalSize,
+          })}
         </Typography>
         {accept.length > 0 && (
           <Box
@@ -466,7 +464,7 @@ const FileUpload: React.FC<FileUploadProps> = ({
             '& .MuiListItem-root': {
               border: '1px solid',
               borderColor: 'divider',
-              borderRadius: 8,
+              borderRadius: 'var(--radius-md, 8px)',
               mb: 1,
               p: `${designTokens.spacing.sm} 12px`,
             },
@@ -481,7 +479,7 @@ const FileUpload: React.FC<FileUploadProps> = ({
                 p: 1,
                 border: '1px solid',
                 borderColor: 'divider',
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 mt: 1,
               }}
             >
@@ -502,7 +500,7 @@ const FileUpload: React.FC<FileUploadProps> = ({
                         variant='caption'
                         color='success.700'
                       >
-                        {i18n.t('components.file_upload.k0')}
+                        {i18n.t('shared.file_upload.done')}
                       </Typography>
                     )}
                     {file.status === 'error' && (

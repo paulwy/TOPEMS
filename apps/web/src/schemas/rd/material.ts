@@ -159,7 +159,7 @@ export const materialSchema: EntitySchema = {
       type: 'number',
       sortable: true,
       listWidth: 100,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const value = row.stock_quantity;
         if (
           value === null ||
@@ -246,7 +246,7 @@ export const materialSchema: EntitySchema = {
       label: i18n.t('rd.material.k20'),
       type: 'text',
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const location = String(row.location ?? '').trim();
         return location || '-';
       },

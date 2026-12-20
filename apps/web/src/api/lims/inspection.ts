@@ -6,6 +6,7 @@ import type {
   InspectionTask,
   CreateInspectionTaskRequest,
   InspectionRecord,
+  InspectionRecordListData,
   CreateInspectionRecordRequest,
   ListParams,
 } from './types';
@@ -60,7 +61,12 @@ export const taskApi = {
 export const recordApi = {
   ...createCrudApi<InspectionRecord>('/records'),
 
-  listRecords: (params?: ListParams) => createCrudApi<InspectionRecord>('/records').list(params),
+  // 后端当前返回裸数组；保留分页信封联合类型，避免契约切换时再次静默失败。
+  list: (params?: ListParams): Promise<ApiResponse<InspectionRecordListData>> =>
+    apiClient.lims.get<InspectionRecordListData>('/records', { params }),
+
+  listRecords: (params?: ListParams): Promise<ApiResponse<InspectionRecordListData>> =>
+    apiClient.lims.get<InspectionRecordListData>('/records', { params }),
 
   getRecord: (id: string) => createCrudApi<InspectionRecord>('/records').get(id),
 

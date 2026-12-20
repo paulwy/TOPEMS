@@ -45,7 +45,7 @@ function Field({ label, value }: { label: string; value: string }) {
   return (
     <Paper
       variant='outlined'
-      sx={{ p: 2, borderRadius: 2 }}
+      sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)' }}
     >
       <Typography
         variant='caption'
@@ -266,7 +266,7 @@ export default function QmsApqpProjectDetailPage() {
             <Grid size={{ xs: 12, md: 6 }}>
               <Paper
                 variant='outlined'
-                sx={{ p: 2, borderRadius: 2 }}
+                sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)' }}
               >
                 <Typography
                   variant='subtitle2'
@@ -297,7 +297,7 @@ export default function QmsApqpProjectDetailPage() {
             <Grid size={{ xs: 12, md: 6 }}>
               <Paper
                 variant='outlined'
-                sx={{ p: 2, borderRadius: 2 }}
+                sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)' }}
               >
                 <Typography
                   variant='subtitle2'
@@ -310,7 +310,7 @@ export default function QmsApqpProjectDetailPage() {
                     <Paper
                       key={p.id}
                       variant='outlined'
-                      sx={{ p: 2, borderRadius: 2 }}
+                      sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)' }}
                     >
                       <Box
                         sx={{
@@ -333,7 +333,7 @@ export default function QmsApqpProjectDetailPage() {
                       <LinearProgress
                         variant='determinate'
                         value={p.progress ?? 0}
-                        sx={{ height: 8, borderRadius: 1 }}
+                        sx={{ height: 8, borderRadius: 'var(--radius-sm, 4px)' }}
                       />
                       <Typography
                         variant='caption'
@@ -357,7 +357,7 @@ export default function QmsApqpProjectDetailPage() {
       content: (
         <Paper
           variant='outlined'
-          sx={{ p: 2, borderRadius: 2 }}
+          sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)' }}
         >
           <Typography
             variant='subtitle2'
@@ -407,7 +407,7 @@ export default function QmsApqpProjectDetailPage() {
       content: (
         <Paper
           variant='outlined'
-          sx={{ p: 2, borderRadius: 2 }}
+          sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)' }}
         >
           <Typography
             variant='subtitle2'
@@ -459,7 +459,7 @@ export default function QmsApqpProjectDetailPage() {
       content: (
         <Paper
           variant='outlined'
-          sx={{ p: 2, borderRadius: 2 }}
+          sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)' }}
         >
           <Typography
             variant='subtitle2'

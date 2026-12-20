@@ -922,7 +922,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
             <FormControl
               key={filter.id}
               size='small'
-              sx={{ minWidth: 160 }}
+              sx={{ minWidth: { xs: '100%', sm: 160 }, flex: { xs: '1 1 100%', sm: '0 0 auto' } }}
             >
               <InputLabel id={`${filter.id}-label`}>{filter.label}</InputLabel>
               <Select
@@ -958,7 +958,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
           alignItems: 'center',
           p: 1.5,
           bgcolor: 'action.selected',
-          borderRadius: 1,
+          borderRadius: 'var(--radius-sm, 4px)',
         }}
       >
         <Chip
@@ -1034,7 +1034,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                   mb: 2,
                   border: 1,
                   borderColor: 'divider',
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   overflow: 'hidden',
                   width: 'fit-content',
                 }}

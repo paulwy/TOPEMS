@@ -1,6 +1,6 @@
 use axum::{
     extract::{Request, State},
-    http::{HeaderValue, Uri},
+    http::{HeaderMap, HeaderValue, Uri},
     middleware::{self, Next},
     response::IntoResponse,
     routing::get,
@@ -17,11 +17,68 @@ pub struct ApiVersionInfo {
     pub sunset_date: Option<String>,
 }
 
+/// 构建身份：让运行中的进程自报「我是哪个提交、什么时候、用什么目标编出来的」。
+///
+/// 取值由 `lib/shared-core/build.rs` 在编译期注入，运行时零成本。
+/// 发布脚本（`scripts/release/install-release.sh`）用 `short_sha` 与包内 `VERSION:commit`
+/// 比对，不一致即回滚——这是「新版到底有没有上线」唯一的机器可判根据。
+///
+/// 三种状态必须分清，不许互相冒充：
+/// - 有身份：`build` 存在，字段齐全；
+/// - 本次编译拿不到提交号：`build` 整个缺席（`current()` 返回 `None`）；
+/// - 老二进制根本没有这套东西：JSON 里同样没有 `build` 字段。
+/// 后两者在 `/api/info` 上不可区分，所以**判据不能只看 JSON**：安装自证要求拿到
+/// `build.sha` 才算通过，拿不到按「不可验证」处理（见 install-release.sh）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BuildInfo {
+    /// 完整提交号（构建期注入；拿不到时整个 `BuildInfo` 缺席，不会出现空值或 `unknown`）
+    pub sha: String,
+    /// 提交号前 9 位，与 `ops/release-ledger.jsonl` 里 `commit` 的宽度一致
+    pub short_sha: String,
+    /// 构建来源：精确匹配的 tag → 分支名 → 空串（detached 且未注入）
+    #[serde(rename = "ref")]
+    pub ref_name: String,
+    /// UTC 构建时间（RFC3339，秒精度）；`SOURCE_DATE_EPOCH` 存在时取该值
+    pub built_at: String,
+    /// 工作树有未提交改动时为 true；发布脚本拒绝安装 dirty 包
+    pub dirty: bool,
+    /// 软件版本（workspace 版本），区别于 `latest_version` 那个 **API** 版本
+    pub version: String,
+    pub profile: String,
+    pub target: String,
+}
+
+impl BuildInfo {
+    /// 当前二进制的构建身份（编译期常量，无运行时开销）。
+    ///
+    /// 本次编译没有拿到提交号时返回 `None`——宁可让调用方少一个字段，也不编一个假值。
+    pub fn current() -> Option<Self> {
+        let sha = env!("TOPEMS_BUILD_SHA");
+        if sha.is_empty() {
+            return None;
+        }
+        Some(Self {
+            sha: sha.to_string(),
+            short_sha: env!("TOPEMS_BUILD_SHORT_SHA").to_string(),
+            ref_name: env!("TOPEMS_BUILD_REF").to_string(),
+            built_at: env!("TOPEMS_BUILD_TIME").to_string(),
+            dirty: env!("TOPEMS_BUILD_DIRTY") == "1",
+            version: env!("TOPEMS_BUILD_VERSION").to_string(),
+            profile: env!("TOPEMS_BUILD_PROFILE").to_string(),
+            target: env!("TOPEMS_BUILD_TARGET").to_string(),
+        })
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiInfo {
     pub service_name: String,
     pub versions: Vec<ApiVersionInfo>,
     pub latest_version: String,
+    /// 构建身份。老服务不返回该字段时为 `None`——**不要**用本地默认值替它编一个，
+    /// 那会把「对方没说」伪装成「对方是自己这个提交」。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build: Option<BuildInfo>,
 }
 
 /// 创建一个版本化路由前缀
@@ -58,13 +115,38 @@ pub fn create_api_info(service_name: &str) -> ApiInfo {
             sunset_date: None,
         }],
         latest_version: "v1".to_string(),
+        build: BuildInfo::current(),
     }
 }
 
+/// 响应头名：让 nginx / 网关 / `curl -D-` 不解析 JSON 也能读到构建号
+pub const BUILD_HEADER: &str = "X-Topems-Build";
+
 /// API 信息路由处理函数（无状态版本）
+///
+/// 除了 body 里的 `build`，同时打 `X-Topems-Build: <short_sha>` 响应头——发布脚本与
+/// 外部探针取头即可，不必依赖 JSON 结构稳定。
 pub async fn get_api_info_handler(service_name: &'static str) -> impl IntoResponse {
     let api_info = create_api_info(service_name);
-    axum::Json(api_info)
+    let mut headers = HeaderMap::new();
+    if let Some(build) = api_info.build.as_ref() {
+        match HeaderValue::from_bytes(build.short_sha.as_bytes()) {
+            Ok(v) => {
+                headers.insert(BUILD_HEADER, v);
+            }
+            Err(e) => {
+                // 不静默：短号是构建期注入的十六进制串，构造失败说明注入值坏了，
+                // 发布脚本比对会因此拿不到头，需要能从这里查出来。
+                tracing::warn!(
+                    target: "build_identity",
+                    short_sha = %build.short_sha,
+                    error = %e,
+                    "X-Topems-Build 响应头构造失败"
+                );
+            }
+        }
+    }
+    (headers, axum::Json(api_info))
 }
 
 /// 创建 API 信息路由（无状态版本，适合合并到有状态路由）
@@ -539,6 +621,7 @@ mod tests {
                 sunset_date: None,
             }],
             latest_version: "v1".to_string(),
+            build: None,
         };
         let json = serde_json::to_string(&info).unwrap();
         let back: ApiInfo = serde_json::from_str(&json).unwrap();
@@ -546,6 +629,8 @@ mod tests {
         assert_eq!(back.versions.len(), 1);
         assert_eq!(back.latest_version, "v1");
         assert!(back.versions[0].deprecated);
+        // 老服务/旧报文不含 build → 反序列化必须是 None，不能被本地默认值冒充
+        assert!(back.build.is_none());
     }
 
     #[test]
@@ -555,6 +640,127 @@ mod tests {
         assert_eq!(info.service_name, cloned.service_name);
         assert_eq!(info.versions.len(), cloned.versions.len());
         assert_eq!(info.latest_version, cloned.latest_version);
+    }
+
+    // ===== 构建身份（2026-12-19）：/api/info 自报提交号 =====
+
+    /// 身份要么完整、要么整个缺席；不存在「有 sha 没 short_sha」这种半截状态。
+    #[test]
+    fn build_identity_is_all_or_nothing() {
+        match BuildInfo::current() {
+            None => assert!(
+                env!("TOPEMS_BUILD_SHORT_SHA").is_empty(),
+                "sha 缺席时 short_sha 也必须为空，不能留半截身份"
+            ),
+            Some(b) => {
+                assert!(
+                    b.sha.chars().count() >= 7 && b.sha.chars().all(|c| c.is_ascii_hexdigit()),
+                    "提交号必须是 7 位以上十六进制，实际 {:?}",
+                    b.sha
+                );
+                assert_ne!(b.sha, "unknown", "构建期不允许写 unknown");
+                assert!(
+                    b.sha.starts_with(&b.short_sha),
+                    "short_sha 必须是 sha 的前缀：{:?} / {:?}",
+                    b.short_sha,
+                    b.sha
+                );
+                assert_eq!(b.short_sha.chars().count(), 9, "short_sha 定宽 9 位");
+                assert_eq!(
+                    b.built_at.chars().count(),
+                    20,
+                    "built_at 必须是 20 字符 RFC3339（秒精度 UTC），实际 {:?}",
+                    b.built_at
+                );
+                assert!(b.built_at.ends_with('Z'));
+                assert!(!b.version.is_empty(), "version 不能为空");
+            }
+        }
+    }
+
+    #[test]
+    fn build_info_serializes_ref_field_name() {
+        let Some(b) = BuildInfo::current() else {
+            // 本次编译无身份：没有结构可验，上面的 all-or-nothing 已覆盖该分支
+            return;
+        };
+        let v = serde_json::to_value(&b).unwrap();
+        assert!(v.get("ref").is_some(), "对外字段名必须是 ref");
+        assert!(
+            v.get("ref_name").is_none(),
+            "不要把 Rust 字段名直接暴露出去"
+        );
+        assert_eq!(
+            v.get("sha").and_then(serde_json::Value::as_str),
+            Some(b.sha.as_str())
+        );
+    }
+
+    #[test]
+    fn api_info_omits_build_when_identity_absent() {
+        // 无身份时 JSON 里必须完全不出现 build 键，而不是出现一个空对象
+        let info = ApiInfo {
+            service_name: "svc".to_string(),
+            versions: Vec::new(),
+            latest_version: "v1".to_string(),
+            build: None,
+        };
+        let json = serde_json::to_value(&info).unwrap();
+        assert!(
+            json.get("build").is_none(),
+            "build 为 None 时必须跳过序列化，实际 {json}"
+        );
+    }
+
+    #[tokio::test]
+    async fn api_info_router_serves_build_identity() {
+        use axum::body::{to_bytes, Body};
+        use axum::http::StatusCode;
+        use tower::ServiceExt;
+
+        let app: Router = create_api_info_router::<()>("topems-test");
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/info")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+
+        let header = resp
+            .headers()
+            .get(BUILD_HEADER)
+            .map(|v| v.to_str().unwrap().to_string());
+        let bytes = to_bytes(resp.into_body(), 1 << 20).await.unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            body.get("service_name").and_then(serde_json::Value::as_str),
+            Some("topems-test")
+        );
+
+        match BuildInfo::current() {
+            Some(b) => {
+                assert_eq!(
+                    header.as_deref(),
+                    Some(b.short_sha.as_str()),
+                    "响应头必须等于构建期注入的 short_sha"
+                );
+                assert_eq!(
+                    body.get("build")
+                        .and_then(|v| v.get("short_sha"))
+                        .and_then(serde_json::Value::as_str),
+                    Some(b.short_sha.as_str()),
+                    "body.build.short_sha 必须与响应头一致"
+                );
+            }
+            None => {
+                assert!(header.is_none(), "无身份时不许打 X-Topems-Build 头");
+                assert!(body.get("build").is_none(), "无身份时不许出现 build 字段");
+            }
+        }
     }
 
     #[test]

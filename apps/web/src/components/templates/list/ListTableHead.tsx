@@ -87,7 +87,7 @@ export function ListTableHead<T>({
               position: 'sticky',
               left: 0,
               zIndex: (theme) => theme.zIndex.stickyHeader,
-              bgcolor: theme.palette.mode === 'dark' ? 'glass.bgLight' : 'grey.50',
+              bgcolor: theme.palette.mode === 'dark' ? 'glass.bgLight' : 'var(--surface-2)',
             }}
           >
             <Checkbox
@@ -107,7 +107,7 @@ export function ListTableHead<T>({
               position: 'sticky',
               left: 0,
               zIndex: (theme) => theme.zIndex.stickyHeader,
-              bgcolor: theme.palette.mode === 'dark' ? 'glass.bgLight' : 'grey.50',
+              bgcolor: theme.palette.mode === 'dark' ? 'glass.bgLight' : 'var(--surface-2)',
             }}
           >
             <Checkbox
@@ -124,7 +124,7 @@ export function ListTableHead<T>({
               position: selectable ? 'sticky' : 'relative',
               left: selectable ? 48 : 0,
               zIndex: (theme) => theme.zIndex.stickyHeader,
-              bgcolor: theme.palette.mode === 'dark' ? 'glass.bgLight' : 'grey.50',
+              bgcolor: theme.palette.mode === 'dark' ? 'glass.bgLight' : 'var(--surface-2)',
             }}
           >
             #
@@ -159,7 +159,7 @@ export function ListTableHead<T>({
                 left: column.fixed === 'left' ? leftPos : undefined,
                 right: column.fixed === 'right' ? rightPos : undefined,
                 zIndex: isFixed ? 2 : 1,
-                bgcolor: theme.palette.mode === 'dark' ? 'glass.bgLight' : 'grey.50',
+                bgcolor: theme.palette.mode === 'dark' ? 'glass.bgLight' : 'var(--surface-2)',
               }}
             >
               <Box

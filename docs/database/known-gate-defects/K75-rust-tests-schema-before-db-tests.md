@@ -1,0 +1,10 @@
+# K75 PR 上的 `Rust Tests` 第 16 步在 schema 初始化前跑 `*_db_tests` → 7 条 finance 用例必红 — 已修（2026-12-13 登记）
+
+- **状态**：RESOLVED
+- **登记日期**：2026-12-14
+- **现象**：`#1598` 的 run `49155543836`（head `3b70b54dc`）里 `Rust Tests` 挂在 **`Run unit tests with nextest (no database required)`**（第 16 步）：`Summary 6366/24389 tests run: 6359 passed, 7 failed, 398 skipped`，7 条全在 `topems-finance event_handlers::prepayment_voucher_db_tests`（`received_*` / `applied_*` / `refunded_*` / `missing_*`），每条 0.03 秒即 panic 在 `svc/finance/src/event_handlers/mod.rs:1890` 的 `SELECT finance.bootstrap_defaults($1)`（「播种默认科目失败」）。后端 17/18 两步 `Initialize test schema`、`Run integration tests` 全 `skipped`。
+- **根因**：第 16 步名字叫「no database required」，但 job 挂了 postgres service，命令走 `--workspace`，于是 `*_db_tests` 一并执行；而建表/播种函数所在的 `Initialize test schema (baseline + forward)` 排在第 17 步——库是空的，`finance.bootstrap_defaults` 不存在。不是某个 finance 改动的回归：另一个无关分支 `fix/mobile-kpi-window` 的 run `49139910149` 同样 `Rust Tests=failure`。
+- **为什么长期没被发现**：`rust-test` 的 `if` 只要 `pull_request` / `schedule` / `workflow_dispatch`，**main push 上是 `skipped`**（main 的 `49138607465`/`49134288147`/`49132525285` 三条皆 skipped）。所以这条红只在 PR 上出现，一直被当成「这个 PR 自己的红」，谁也没去看它其实是全仓恒红。
+- **判定法**：`Rust Tests` 第 16 步失败、失败集合恰好是 `topems-finance ... prepayment_voucher_db_tests::*`、耗时 0.0x 秒、报错文案含「播种默认科目失败」→ 本条。真回归会在断言处给出业务值差异，且不会像这样 7 条同时以 0.03 秒齐崩。
+- **处置（2026-12-14 定稿：过滤而非提前回放）**：在无库单元步骤的两条 `cargo nextest run`（PR 收窄 `$ARGS` 与全量 `--workspace`）统一加 `-E 'not test(/_db_tests/)'`，把直连库用例排除在 schema 初始化之前；它们仍在其后的集成步骤（`Initialize test schema` 已回放、`Run integration tests`）执行，覆盖不丢，`--no-run` 编译阶段也不受影响。同时纠正旧注释：cargo 下 `--workspace` 已选中整个 workspace，`-p` 不会收窄（实测 `--workspace -p a` 会连 b 一起跑），故删除 `--workspace -p topems-crm -p topems-qms` 这种“看似收窄、实则全量”的写法。曾尝试把 schema 提前到首次 nextest 之前（run `49167986741` 实测回放 **173 秒**、整 job 56.2 分钟），但纯单测失败也会先付回放、且 `_db_tests` 在单元/集成两步重复执行，故最终改为过滤方案。
+- **边界**：过滤依赖命名约定——直连库的单元测试模块统一以 `_db_tests` 结尾（当前 20 个文件）；`tests/*/integration_tests.rs` 等独立集成目标由 `db-tests` feature job 负责，不在默认 nextest 集合。若未来出现不带 `_db_tests` 后缀但需要 schema 的单元用例，需同步扩充过滤表达式或改走集成步骤。真正的隐患仍是「main push 跳过 Rust Tests」，这条链在 main 上无人跑；夜间 schedule 全量覆盖是否足够另议。

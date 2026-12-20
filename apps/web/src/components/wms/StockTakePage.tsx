@@ -303,10 +303,10 @@ const StockTakePage: React.FC = () => {
 
         const response = await wmsApi.stockTakes.list(wmsParams);
         if (response.success && response.data) {
-          let items = response.data.items || [];
+          let items: StockTake[] = response.data.stock_takes ?? [];
           items = items.map((item) => ({
             ...item,
-            warehouse_name: getWarehouseName(item.warehouse_id),
+            warehouse_name: getWarehouseName(item.warehouse_id ?? ''),
           }));
           return {
             data: items as unknown as Record<string, unknown>[],
@@ -320,7 +320,7 @@ const StockTakePage: React.FC = () => {
         if (res.success && res.data) {
           return {
             ...res.data,
-            warehouse_name: getWarehouseName(res.data.warehouse_id),
+            warehouse_name: getWarehouseName(res.data.warehouse_id ?? ''),
           } as unknown as Record<string, unknown>;
         }
         throw new Error(res.message || i18n.t('pages.stock_take_page.k0'));
@@ -388,7 +388,9 @@ const StockTakePage: React.FC = () => {
         <DialogContent sx={{ maxHeight: '80vh', overflow: 'auto' }}>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 2 }}>
-              <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+              >
                 <Typography
                   variant='caption'
                   color='text.secondary'
@@ -399,10 +401,12 @@ const StockTakePage: React.FC = () => {
                   variant='body1'
                   sx={{ fontWeight: 500 }}
                 >
-                  {getWarehouseName(selectedStockTake.warehouse_id)}
+                  {getWarehouseName(selectedStockTake.warehouse_id ?? '')}
                 </Typography>
               </Box>
-              <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+              >
                 <Typography
                   variant='caption'
                   color='text.secondary'
@@ -411,7 +415,9 @@ const StockTakePage: React.FC = () => {
                 </Typography>
                 <Box sx={{ mt: 0.5 }}>{getStatusBadge(selectedStockTake.status)}</Box>
               </Box>
-              <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+              >
                 <Typography
                   variant='caption'
                   color='text.secondary'
@@ -425,7 +431,9 @@ const StockTakePage: React.FC = () => {
                   {`${formatNumber(selectedStockTake.accuracy_rate, 1)}%`}
                 </Typography>
               </Box>
-              <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+              >
                 <Typography
                   variant='caption'
                   color='text.secondary'
@@ -479,8 +487,8 @@ const StockTakePage: React.FC = () => {
                       gridTemplateColumns: 'repeat(10, 1fr)',
                       gap: 1,
                       p: 1,
-                      bgcolor: 'grey.200',
-                      borderRadius: 1,
+                      bgcolor: 'var(--surface-3)',
+                      borderRadius: 'var(--radius-sm, 4px)',
                     }}
                   >
                     <Typography
@@ -539,7 +547,7 @@ const StockTakePage: React.FC = () => {
                     </Typography>
                   </Box>
                   {stockTakeItems.length === 0 ? (
-                    <Box sx={{ p: 3, textAlign: 'center', bgcolor: 'grey.50' }}>
+                    <Box sx={{ p: 3, textAlign: 'center', bgcolor: 'var(--surface-2)' }}>
                       <Typography
                         variant='body2'
                         color='text.secondary'
@@ -655,8 +663,8 @@ const StockTakePage: React.FC = () => {
                 gridTemplateColumns: 'repeat(6, 1fr)',
                 gap: 1,
                 p: 1,
-                bgcolor: 'grey.200',
-                borderRadius: 1,
+                bgcolor: 'var(--surface-3)',
+                borderRadius: 'var(--radius-sm, 4px)',
                 mb: 1,
               }}
             >

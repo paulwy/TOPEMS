@@ -183,7 +183,7 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
       <Box
         sx={{
           bgcolor: 'background.paper',
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           width: '100%',
           maxWidth: 1152,
           maxHeight: '90vh',
@@ -229,7 +229,7 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
                 p: 1,
                 color: 'common.white',
                 '&:hover': { bgcolor: 'action.disabledBackground' },
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 minWidth: 'auto',
               }}
             >
@@ -241,7 +241,7 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
         {/* Meta Info */}
         <Box
           sx={{
-            bgcolor: 'grey.100',
+            bgcolor: 'var(--surface-2)',
             px: 3,
             py: 2,
             borderBottom: 1,
@@ -291,7 +291,7 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
                 variant='contained'
                 color='success'
                 startIcon={<Download sx={{ width: 16, height: 16 }} />}
-                sx={{ borderRadius: 3, textTransform: 'none' }}
+                sx={{ borderRadius: 'var(--radius-lg, 12px)', textTransform: 'none' }}
               >
                 {i18n.t('pages.report_viewer.csv_3')}
               </Button>
@@ -301,7 +301,7 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
                 variant='contained'
                 color='secondary'
                 startIcon={<Download sx={{ width: 16, height: 16 }} />}
-                sx={{ borderRadius: 3, textTransform: 'none' }}
+                sx={{ borderRadius: 'var(--radius-lg, 12px)', textTransform: 'none' }}
               >
                 {i18n.t('pages.report_viewer.json_4')}
               </Button>
@@ -311,7 +311,7 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
                 variant='contained'
                 color='inherit'
                 startIcon={<Printer sx={{ width: 16, height: 16 }} />}
-                sx={{ borderRadius: 3, textTransform: 'none' }}
+                sx={{ borderRadius: 'var(--radius-lg, 12px)', textTransform: 'none' }}
               >
                 {i18n.t('pages.report_viewer.k5')}
               </Button>
@@ -343,7 +343,10 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
                   setCurrentPage(1);
                 }}
                 placeholder={i18n.t('pages.report_viewer.k6')}
-                sx={{ pl: 5, '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
+                sx={{
+                  pl: 5,
+                  '& .MuiOutlinedInput-root': { borderRadius: 'var(--radius-lg, 12px)' },
+                }}
               />
             </Box>
             <Button
@@ -351,7 +354,7 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
               size='small'
               variant='outlined'
               startIcon={<Eye sx={{ width: 16, height: 16 }} />}
-              sx={{ borderRadius: 3, textTransform: 'none' }}
+              sx={{ borderRadius: 'var(--radius-lg, 12px)', textTransform: 'none' }}
             >
               {showAllColumns ? i18n.t('pages.report_viewer.k3') : i18n.t('pages.report_viewer.k2')}
             </Button>
@@ -387,7 +390,7 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
                 sx={{ minWidth: '100%' }}
                 size='small'
               >
-                <TableHead sx={{ bgcolor: 'grey.100' }}>
+                <TableHead sx={{ bgcolor: 'var(--surface-2)' }}>
                   <TableRow>
                     <TableCell sx={{ width: 64, fontWeight: 600, color: 'grey.600' }}>#</TableCell>
                     {displayColumns.map((column) => (
@@ -408,7 +411,7 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
                   {paginatedData.map((row, idx) => (
                     <TableRow
                       key={idx}
-                      sx={{ '&:hover': { bgcolor: 'grey.50' } }}
+                      sx={{ '&:hover': { bgcolor: 'var(--surface-2)' } }}
                     >
                       <TableCell sx={{ color: 'grey.600' }}>
                         {(currentPage - 1) * itemsPerPage + idx + 1}
@@ -469,7 +472,7 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
                   sx={{
                     border: 1,
                     borderColor: 'grey.200',
-                    '&:hover': { bgcolor: 'grey.50' },
+                    '&:hover': { bgcolor: 'var(--surface-2)' },
                     '&.Mui-disabled': { opacity: 0.5 },
                   }}
                   aria-label={i18n.t('pages.report_viewer.k5')}
@@ -493,7 +496,7 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
                       onClick={() => setCurrentPage(pageNum)}
                       size='small'
                       variant={currentPage === pageNum ? 'contained' : 'outlined'}
-                      sx={{ minWidth: 'auto', px: 1.5, borderRadius: 1 }}
+                      sx={{ minWidth: 'auto', px: 1.5, borderRadius: 'var(--radius-sm, 4px)' }}
                     >
                       {pageNum}
                     </Button>
@@ -506,7 +509,7 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
                   sx={{
                     border: 1,
                     borderColor: 'grey.200',
-                    '&:hover': { bgcolor: 'grey.50' },
+                    '&:hover': { bgcolor: 'var(--surface-2)' },
                     '&.Mui-disabled': { opacity: 0.5 },
                   }}
                   aria-label={i18n.t('pages.report_viewer.k6')}
@@ -522,7 +525,7 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
         {report.config.date_range && (
           <Box
             sx={{
-              bgcolor: 'grey.100',
+              bgcolor: 'var(--surface-2)',
               px: 3,
               py: 1.5,
               borderTop: 1,

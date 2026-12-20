@@ -8,7 +8,7 @@ import {
   RefreshCw,
   Eye,
   Edit2,
-  Trash2,
+  Ban,
   ClipboardCheck,
   Clock,
   CheckCircle,
@@ -33,6 +33,7 @@ import {
 import type { DataTableColumn, Toast } from '@/components/ui';
 import { formatDateTime } from '@/utils/format';
 import { auditApi } from '@/api/qms/audit';
+import { ensureApiSuccess } from '@/utils/apiResult';
 import type { AuditPlan as ApiAuditPlan } from '@/api/qms/types';
 
 import '@/theme/redesign-tokens.css';
@@ -44,10 +45,6 @@ const QUERY_KEY = ['qms', 'audit'];
 const detailLabel: React.CSSProperties = {
   fontSize: 'var(--text-xs)',
   color: 'var(--text-secondary)',
-};
-const detailValue: React.CSSProperties = {
-  fontSize: 'var(--text-sm)',
-  fontWeight: 'var(--font-medium)',
 };
 const rowGap2: React.CSSProperties = { display: 'flex', gap: 'var(--space-2)' };
 const colGap4: React.CSSProperties = {
@@ -69,8 +66,7 @@ interface AuditPlan {
   audit_type: 'internal' | 'external' | 'system' | 'process' | 'product' | 'supplier';
   status: 'planned' | 'in_progress' | 'completed' | 'cancelled';
   scope: string;
-  auditor: string;
-  auditee: string;
+  /** 计划排期日：取后端 scheduled_start */
   plan_date: string;
   actual_date?: string;
   findings: number;
@@ -105,9 +101,7 @@ const mapApiAuditPlans = (apiPlans: ApiAuditPlanCompat[]): AuditPlan[] => {
     title: p.title || p.name || '-',
     audit_type: (p.audit_type as AuditPlan['audit_type']) || 'internal',
     status: (p.status as AuditPlan['status']) || 'planned',
-    auditor: p.auditor || p.auditorName || '-',
-    auditee: p.auditee || p.auditeeName || '-',
-    plan_date: p.plan_date || p.planned_date || p.plannedDate || '-',
+    plan_date: p.scheduled_start || p.plan_date || p.planned_date || p.plannedDate || '-',
     scope: p.scope || '-',
     findings: p.findings || 0,
     created_at: p.created_at || new Date().toISOString(),
@@ -175,44 +169,21 @@ const QmsAuditRedesignPage: React.FC = () => {
   }, [searchQuery]);
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: [...QUERY_KEY, currentPage, pageSize, debouncedSearch, typeFilter],
+    queryKey: [...QUERY_KEY, currentPage, pageSize, debouncedSearch, typeFilter, activeTab],
     queryFn: async () => {
       try {
-        // 尝试调用真实 API（服务端分页）
-        const params: { page: number; pageSize: number; search?: string; type?: string } = {
+        // 服务端分页/检索：page / page_size / search / audit_type / status 全部交给后端
+        const res = await auditApi.listAuditPlans({
           page: currentPage,
-          pageSize,
+          page_size: pageSize,
+          search: debouncedSearch || undefined,
+          audit_type: typeFilter !== 'all' ? typeFilter : undefined,
+          status: activeTab !== 'all' ? activeTab : undefined,
+        });
+        return {
+          audits: mapApiAuditPlans(res.data.plans as unknown as ApiAuditPlan[]),
+          total: res.data.total,
         };
-        if (debouncedSearch) {
-          params.search = debouncedSearch;
-        }
-        if (typeFilter !== 'all') {
-          params.type = typeFilter;
-        }
-        const res = await auditApi.listAuditPlans();
-        const resData = res as unknown as
-          | { data?: ApiAuditPlan[]; list?: ApiAuditPlan[]; items?: ApiAuditPlan[]; total?: number }
-          | ApiAuditPlan[];
-        let apiPlans: ApiAuditPlan[] = [];
-        let total = 0;
-        if (Array.isArray(resData)) {
-          apiPlans = resData;
-          total = resData.length;
-        } else if (resData.data) {
-          const dataObj = resData as {
-            list?: ApiAuditPlan[];
-            items?: ApiAuditPlan[];
-            total?: number;
-          };
-          apiPlans = Array.isArray(resData.data)
-            ? resData.data
-            : dataObj.list || dataObj.items || [];
-          total = dataObj.total || apiPlans.length;
-        }
-        if (Array.isArray(apiPlans)) {
-          return { audits: mapApiAuditPlans(apiPlans), total };
-        }
-        throw new Error(t('qms.audit_redesign.list_unexpected_shape', '审核计划列表返回格式异常'));
       } catch (e) {
         console.error('[QMS Audit] List API failed:', e);
         throw e instanceof Error
@@ -230,32 +201,47 @@ const QmsAuditRedesignPage: React.FC = () => {
     setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 3000);
   };
 
-  const deleteMutation = useMutation({
+  /**
+   * 取消计划（不是删除）：审核计划是质量审计留痕，不提供删除。
+   * 此前这里是 setTimeout 假成功，记录仍在；改走 POST /audit-plans/{id}/cancel，
+   * 由后端 FSM 判 draft/scheduled/in_progress → cancelled，终态返回 409。
+   */
+  const cancelMutation = useMutation({
     mutationFn: async (id: string) => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      ensureApiSuccess(
+        await auditApi.cancelAuditPlan(id),
+        t('qms.audit_redesign.toast_cancel_fail')
+      );
       return id;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEY });
       setDeleteTarget(null);
-      pushToast('success', t('qms.audit_redesign.toast_delete_success'));
+      pushToast('success', t('qms.audit_redesign.toast_cancel_success'));
     },
-    onError: () => {
-      pushToast('error', t('qms.audit_redesign.toast_delete_fail'));
+    onError: (error: unknown) => {
+      pushToast(
+        'error',
+        error instanceof Error && error.message
+          ? error.message
+          : t('qms.audit_redesign.toast_cancel_fail')
+      );
     },
   });
 
   const createMutation = useMutation({
     mutationFn: async (data: Partial<AuditPlan>) => {
-      await auditApi.createAuditPlan({
-        audit_no: data.audit_no,
-        title: data.title,
-        audit_type: data.audit_type,
-        scope: data.scope,
-        auditor: data.auditor,
-        auditee: data.auditee,
-        plan_date: data.plan_date,
-      } as unknown as Omit<ApiAuditPlan, 'id' | 'created_at' | 'updated_at'>);
+      // 只提交后端 CreateAuditPlanRequest 接收的字段：此前额外传 audit_no/auditor/auditee
+      // 会被 serde 静默丢弃（plan_no 由后端生成、审计员属任务层），表单看起来填了却没存。
+      ensureApiSuccess(
+        await auditApi.createAuditPlan({
+          title: data.title || '',
+          audit_type: data.audit_type || 'internal',
+          scope: data.scope || undefined,
+          scheduled_start: data.plan_date || undefined,
+        }),
+        t('qms.audit_redesign.toast_create_fail')
+      );
       return data;
     },
     onSuccess: () => {
@@ -270,10 +256,27 @@ const QmsAuditRedesignPage: React.FC = () => {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<AuditPlan> }) => {
+      // 状态推进走专门端点（有 FSM 前置条件），基本信息走 PUT（仅 draft 可改）。
       if (data.status === 'completed') {
-        await auditApi.completeAuditPlan(id);
+        ensureApiSuccess(
+          await auditApi.completeAuditPlan(id),
+          t('qms.audit_redesign.toast_update_fail')
+        );
       } else if (data.status === 'in_progress') {
-        await auditApi.startAuditPlan(id);
+        ensureApiSuccess(
+          await auditApi.startAuditPlan(id),
+          t('qms.audit_redesign.toast_update_fail')
+        );
+      } else {
+        ensureApiSuccess(
+          await auditApi.updateAuditPlan(id, {
+            title: data.title || undefined,
+            audit_type: data.audit_type || undefined,
+            scope: data.scope || undefined,
+            scheduled_start: data.plan_date || undefined,
+          }),
+          t('qms.audit_redesign.toast_update_fail')
+        );
       }
       return { id, data };
     },
@@ -297,15 +300,39 @@ const QmsAuditRedesignPage: React.FC = () => {
     setCurrentPage(1);
   }, [activeTab, typeFilter, debouncedSearch]);
 
+  // 角标需要全量计数：按状态各取 1 条只为拿 total（后端 COUNT，不拉数据）
+  const { data: statusCounts } = useQuery({
+    queryKey: [...QUERY_KEY, 'status-counts', debouncedSearch, typeFilter],
+    queryFn: async () => {
+      const base = {
+        page: 1,
+        page_size: 1,
+        search: debouncedSearch || undefined,
+        audit_type: typeFilter !== 'all' ? typeFilter : undefined,
+      };
+      const [all, planned, inProgress, completed] = await Promise.all([
+        auditApi.listAuditPlans(base),
+        auditApi.listAuditPlans({ ...base, status: 'planned' }),
+        auditApi.listAuditPlans({ ...base, status: 'in_progress' }),
+        auditApi.listAuditPlans({ ...base, status: 'completed' }),
+      ]);
+      return {
+        total: all.data.total,
+        planned: planned.data.total,
+        inProgress: inProgress.data.total,
+        completed: completed.data.total,
+      };
+    },
+  });
+
   const stats = useMemo(() => {
     return {
-      total: audits.length,
-      planned: audits.filter((a) => a.status === 'planned').length,
-      inProgress: audits.filter((a) => a.status === 'in_progress').length,
-      completed: audits.filter((a) => a.status === 'completed').length,
-      totalFindings: audits.reduce((sum, a) => sum + a.findings, 0),
+      total: statusCounts?.total ?? 0,
+      planned: statusCounts?.planned ?? 0,
+      inProgress: statusCounts?.inProgress ?? 0,
+      completed: statusCounts?.completed ?? 0,
     };
-  }, [audits]);
+  }, [statusCounts]);
 
   const tabsConfig = useMemo(
     () => [
@@ -347,14 +374,6 @@ const QmsAuditRedesignPage: React.FC = () => {
           const config = typeConfig[row.audit_type] || typeConfig.internal;
           return <Badge variant={config.variant}>{config.label}</Badge>;
         },
-      },
-      {
-        key: 'auditor',
-        header: t('qms.audit_redesign.col_auditor'),
-      },
-      {
-        key: 'auditee',
-        header: t('qms.audit_redesign.col_auditee'),
       },
       {
         key: 'plan_date',
@@ -411,14 +430,16 @@ const QmsAuditRedesignPage: React.FC = () => {
             >
               {t('qms.audit_redesign.action_edit')}
             </Button>
-            <Button
-              variant='ghost'
-              size='sm'
-              leftIcon={<Trash2 size={14} />}
-              onClick={() => setDeleteTarget(row)}
-            >
-              {t('qms.audit_redesign.action_delete')}
-            </Button>
+            {(row.status === 'planned' || row.status === 'in_progress') && (
+              <Button
+                variant='ghost'
+                size='sm'
+                leftIcon={<Ban size={14} />}
+                onClick={() => setDeleteTarget(row)}
+              >
+                {t('qms.audit_redesign.action_cancel')}
+              </Button>
+            )}
           </div>
         ),
       },
@@ -519,13 +540,6 @@ const QmsAuditRedesignPage: React.FC = () => {
               icon={Clock}
               accent='warning'
             />
-            <StatTile
-              loading={isLoading}
-              label={t('qms.audit_redesign.stat_findings')}
-              value={stats.totalFindings}
-              icon={AlertTriangle}
-              accent='success'
-            />
           </div>
         }
       >
@@ -590,14 +604,6 @@ const QmsAuditRedesignPage: React.FC = () => {
             <Card title={t('qms.audit_redesign.card_basic_info')}>
               <div className={styles.il13}>
                 <div>
-                  <div style={detailLabel}>{t('qms.audit_redesign.col_auditor')}</div>
-                  <div style={detailValue}>{selectedAudit.auditor}</div>
-                </div>
-                <div>
-                  <div style={detailLabel}>{t('qms.audit_redesign.col_auditee')}</div>
-                  <div style={detailValue}>{selectedAudit.auditee}</div>
-                </div>
-                <div>
                   <div style={detailLabel}>{t('qms.audit_redesign.col_plan_date')}</div>
                   <div className={styles.il14}>{selectedAudit.plan_date}</div>
                 </div>
@@ -641,13 +647,12 @@ const QmsAuditRedesignPage: React.FC = () => {
               variant='primary'
               onClick={() => {
                 const formData: Partial<AuditPlan> = {
-                  audit_no: '',
                   title: (document.getElementById('field-1') as HTMLInputElement)?.value || '',
                   audit_type:
                     ((document.getElementById('field-2') as HTMLSelectElement)
                       ?.value as AuditPlan['audit_type']) || 'internal',
-                  auditor: (document.getElementById('field-3') as HTMLInputElement)?.value || '',
                   plan_date: (document.getElementById('field-5') as HTMLInputElement)?.value || '',
+                  scope: (document.getElementById('field-6') as HTMLInputElement)?.value || '',
                 };
                 if (selectedAudit) {
                   updateMutation.mutate({ id: selectedAudit.id, data: formData });
@@ -699,32 +704,6 @@ const QmsAuditRedesignPage: React.FC = () => {
             </div>
             <div>
               <label
-                htmlFor='field-3'
-                style={sectionTitle}
-              >
-                {t('qms.audit_redesign.col_auditor')}
-              </label>
-              <Input
-                id='field-3'
-                placeholder={t('qms.audit_redesign.field_auditor_placeholder')}
-                defaultValue={selectedAudit?.auditor}
-              />
-            </div>
-            <div>
-              <label
-                htmlFor='field-4'
-                style={sectionTitle}
-              >
-                {t('qms.audit_redesign.col_auditee')}
-              </label>
-              <Input
-                id='field-4'
-                placeholder={t('qms.audit_redesign.field_auditee_placeholder')}
-                defaultValue={selectedAudit?.auditee}
-              />
-            </div>
-            <div>
-              <label
                 htmlFor='field-5'
                 style={sectionTitle}
               >
@@ -753,11 +732,11 @@ const QmsAuditRedesignPage: React.FC = () => {
         </div>
       </Modal>
 
-      {/* 删除确认弹窗 */}
+      {/* 取消确认弹窗（审核计划是审计留痕，不做删除） */}
       <Modal
         open={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
-        title={t('qms.audit_redesign.delete_title')}
+        title={t('qms.audit_redesign.cancel_title')}
         size='sm'
         footer={
           <>
@@ -769,16 +748,16 @@ const QmsAuditRedesignPage: React.FC = () => {
             </Button>
             <Button
               variant='danger'
-              loading={deleteMutation.isPending}
-              onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+              loading={cancelMutation.isPending}
+              onClick={() => deleteTarget && cancelMutation.mutate(deleteTarget.id)}
             >
-              {t('qms.audit_redesign.delete_confirm')}
+              {t('qms.audit_redesign.cancel_confirm')}
             </Button>
           </>
         }
       >
         <p className={styles.il19}>
-          {t('qms.audit_redesign.delete_message', { audit_no: deleteTarget?.audit_no })}
+          {t('qms.audit_redesign.cancel_message', { audit_no: deleteTarget?.audit_no })}
         </p>
       </Modal>
 

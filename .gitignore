@@ -284,6 +284,7 @@ tmp/
 # Coverage reports
 coverage_report.html
 coverage/
+coverage-raw/
 # i18n script intermediate outputs and scan reports
 # glossary.csv / hrm_refine.js / finance_refine.js / apply_glossary.js 是正式交付物，不忽略
 scripts/i18n/*.json

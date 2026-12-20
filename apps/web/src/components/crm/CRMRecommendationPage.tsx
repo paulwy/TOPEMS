@@ -169,7 +169,7 @@ const CRMRecommendationPage: React.FC = () => {
           <LinearProgress
             variant='determinate'
             value={row.confidence * 100}
-            sx={{ width: 100, height: 6, borderRadius: 3 }}
+            sx={{ width: 100, height: 6, borderRadius: 'var(--radius-lg, 12px)' }}
             color={getConfidenceColor(row.confidence)}
           />
           <Typography
@@ -218,7 +218,7 @@ const CRMRecommendationPage: React.FC = () => {
             spacing={2}
           >
             <Grid size={12}>
-              <Paper sx={{ p: 2, bgcolor: 'grey.50' }}>
+              <Paper sx={{ p: 2, bgcolor: 'var(--surface-2)' }}>
                 <Typography
                   variant='subtitle2'
                   gutterBottom
@@ -364,7 +364,7 @@ const CRMRecommendationPage: React.FC = () => {
                 <LinearProgress
                   variant='determinate'
                   value={Math.round(row.avg_confidence * 100)}
-                  sx={{ height: 6, borderRadius: 3, mt: 0.5 }}
+                  sx={{ height: 6, borderRadius: 'var(--radius-lg, 12px)', mt: 0.5 }}
                 />
               </Paper>
             </Grid>
@@ -406,7 +406,7 @@ const CRMRecommendationPage: React.FC = () => {
                     variant='determinate'
                     value={Math.round(row.confidence * 100)}
                     color={getConfidenceColor(row.confidence)}
-                    sx={{ height: 6, borderRadius: 3 }}
+                    sx={{ height: 6, borderRadius: 'var(--radius-lg, 12px)' }}
                   />
                 </Box>
                 <Typography
