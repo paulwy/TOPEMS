@@ -15,7 +15,8 @@ import { useNotificationStore } from '../../store';
 import { StatsPageTemplate, type StatsStatCard } from '@/components/templates';
 import type { ChartConfig } from '@/components/templates/StatsPageTemplate';
 import { PageContainer } from '@/components/common';
-import { crmAnalyticsApi, type FunnelStageRow } from '@/api/crm';
+import { crmAnalyticsApi, type FunnelStageRow, type Period } from '@/api/crm';
+import CrmPeriodSelector, { CRM_PERIOD_DEFAULT } from './CrmPeriodSelector';
 import i18n from '@/i18n';
 import { formatCompactMoney } from '@/utils/format';
 
@@ -36,6 +37,7 @@ const CRMSalesFunnelPage: React.FC = () => {
   const { t } = useTranslation();
   const addNotification = useNotificationStore((state) => state.addNotification);
   const [viewMode, setViewMode] = useState<FunnelViewMode>('count');
+  const [period, setPeriod] = useState<Period>(CRM_PERIOD_DEFAULT);
 
   const stageLabelMap = useMemo<Record<string, string>>(
     () => ({
@@ -54,12 +56,10 @@ const CRMSalesFunnelPage: React.FC = () => {
 
   // 真实聚合：GET /api/crm/analytics/funnel → { stages: [{stage,count,total_value,weighted_value}] }
   // 后端不返回独立 metrics envelope，指标在前端由 stages 聚合；无单阶段 probability。
-  // 口径：漏斗看的是「当前在跟的全部商机」的阶段分布，与时间范围无关；
-  // 后端 /analytics/funnel 也不吃 period（`Query(_p)` 未使用），故不再向前端暴露时间范围选择器，
-  // 避免一个点了没反应的假控件。
+  // 口径：后端分析窗口改造后真正按 period 收窗（ALL 表示「当前在跟的全部商机」），故控件重新可用。
   const funnelQuery = useQuery({
-    queryKey: ['crm-analytics-funnel'],
-    queryFn: () => crmAnalyticsApi.getFunnel(),
+    queryKey: ['crm-analytics-funnel', period],
+    queryFn: () => crmAnalyticsApi.getFunnel(period),
     staleTime: 5 * 60 * 1000,
   });
 
@@ -160,6 +160,10 @@ const CRMSalesFunnelPage: React.FC = () => {
       autoBreadcrumbs
       headerActions={
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <CrmPeriodSelector
+            period={period}
+            onChange={setPeriod}
+          />
           <ToggleButtonGroup
             value={viewMode}
             exclusive
@@ -259,7 +263,7 @@ const CRMSalesFunnelPage: React.FC = () => {
                   <LinearProgress
                     variant='determinate'
                     value={progressValue}
-                    sx={{ height: 6, borderRadius: 3 }}
+                    sx={{ height: 6, borderRadius: 'var(--radius-lg, 12px)' }}
                   />
                 </CardContent>
               </Card>

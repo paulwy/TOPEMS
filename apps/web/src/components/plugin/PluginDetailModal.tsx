@@ -96,7 +96,7 @@ export const PluginDetailModal: React.FC<PluginDetailModalProps> = ({ plugin, on
       onClose={onClose}
       maxWidth='lg'
       fullWidth
-      sx={{ borderRadius: 3 }}
+      sx={{ borderRadius: 'var(--radius-lg, 12px)' }}
     >
       <DialogTitle className='flex items-center justify-between'>
         <div className='flex items-center gap-3'>

@@ -32,7 +32,7 @@ const StatCard: React.FC<StatCardProps> = ({
   <Box
     sx={{
       bgcolor: 'background.paper',
-      borderRadius: 3,
+      borderRadius: 'var(--radius-lg, 12px)',
       boxShadow: 1,
       p: 3,
     }}

@@ -688,6 +688,24 @@
     },
     {
       "schema": "communication",
+      "table": "notification_archive_config",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "communication",
       "table": "notification_channels",
       "rls_enabled": true,
       "force_rls": true,
@@ -918,6 +936,16 @@
       "rls_enabled": true,
       "force_rls": true,
       "policies": [
+        {
+          "name": "pol_audit_logs_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
+        },
         {
           "name": "rls_tenant_isolation",
           "cmd": "ALL",
@@ -2467,6 +2495,16 @@
       "force_rls": true,
       "policies": [
         {
+          "name": "pol_audit_logs_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
+        },
+        {
           "name": "rls_tenant_isolation",
           "cmd": "ALL",
           "permissive": true,
@@ -2541,6 +2579,16 @@
           ],
           "using": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (parent_company_id = erp.current_company_id()))",
           "with_check": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (parent_company_id = erp.current_company_id()))"
+        },
+        {
+          "name": "pol_company_relations_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
         }
       ]
     },
@@ -2589,6 +2637,16 @@
           ],
           "using": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) OR (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text))",
           "with_check": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) OR (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text))"
+        },
+        {
+          "name": "pol_consolidation_account_mapping_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
         }
       ]
     },
@@ -2637,6 +2695,16 @@
           ],
           "using": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (company_id = erp.current_company_id()))",
           "with_check": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (company_id = erp.current_company_id()))"
+        },
+        {
+          "name": "pol_consolidation_report_lines_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
         }
       ]
     },
@@ -2685,6 +2753,16 @@
           ],
           "using": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (company_id = erp.current_company_id()))",
           "with_check": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (company_id = erp.current_company_id()))"
+        },
+        {
+          "name": "pol_consolidation_reports_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
         }
       ]
     },
@@ -2733,6 +2811,16 @@
           ],
           "using": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (company_id = erp.current_company_id()))",
           "with_check": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (company_id = erp.current_company_id()))"
+        },
+        {
+          "name": "pol_consolidation_scope_companies_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
         }
       ]
     },
@@ -2781,6 +2869,16 @@
           ],
           "using": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (company_id = erp.current_company_id()))",
           "with_check": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (company_id = erp.current_company_id()))"
+        },
+        {
+          "name": "pol_consolidation_scopes_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
         }
       ]
     },
@@ -2901,6 +2999,16 @@
           ],
           "using": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND ((from_company_id = erp.current_company_id()) OR (to_company_id = erp.current_company_id())))",
           "with_check": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND ((from_company_id = erp.current_company_id()) OR (to_company_id = erp.current_company_id())))"
+        },
+        {
+          "name": "pol_elimination_candidates_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
         }
       ]
     },
@@ -2949,6 +3057,16 @@
           ],
           "using": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (company_id = erp.current_company_id()))",
           "with_check": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (company_id = erp.current_company_id()))"
+        },
+        {
+          "name": "pol_elimination_rules_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
         }
       ]
     },
@@ -3133,6 +3251,16 @@
           ],
           "using": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND ((from_company_id = erp.current_company_id()) OR (to_company_id = erp.current_company_id())))",
           "with_check": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND ((from_company_id = erp.current_company_id()) OR (to_company_id = erp.current_company_id())))"
+        },
+        {
+          "name": "pol_internal_transactions_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
         }
       ]
     },
@@ -3269,6 +3397,16 @@
       "force_rls": true,
       "policies": [
         {
+          "name": "pol_purchase_orders_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
+        },
+        {
           "name": "purchase_orders_company_read",
           "cmd": "SELECT",
           "permissive": true,
@@ -3342,6 +3480,16 @@
       "rls_enabled": true,
       "force_rls": true,
       "policies": [
+        {
+          "name": "pol_sales_orders_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
+        },
         {
           "name": "sales_orders_company_read",
           "cmd": "SELECT",
@@ -6047,6 +6195,16 @@
       "force_rls": true,
       "policies": [
         {
+          "name": "pol_audit_logs_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
+        },
+        {
           "name": "rls_tenant_isolation",
           "cmd": "ALL",
           "permissive": true,
@@ -6661,6 +6819,16 @@
           ],
           "using": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND ((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR ((company_id IS NULL) AND (COALESCE(current_setting('app.actor_is_parent'::text, true), 'off'::text) = 'on'::text)) OR ((company_id IS NOT NULL) AND (company_id = erp.current_company_id()))))",
           "with_check": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND ((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR ((company_id IS NULL) AND (COALESCE(current_setting('app.actor_is_parent'::text, true), 'off'::text) = 'on'::text)) OR ((company_id IS NOT NULL) AND (company_id = erp.current_company_id()))))"
+        },
+        {
+          "name": "pol_core_inter_module_sync_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
         }
       ]
     },
@@ -12661,6 +12829,16 @@
       "force_rls": true,
       "policies": [
         {
+          "name": "pol_core_login_logs_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
+        },
+        {
           "name": "rls_system_only",
           "cmd": "ALL",
           "permissive": true,
@@ -12817,13 +12995,23 @@
       "force_rls": true,
       "policies": [
         {
+          "name": "pol_core_migration_history_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
+        },
+        {
           "name": "rls_platform_read",
           "cmd": "SELECT",
           "permissive": true,
           "roles": [
             "public"
           ],
-          "using": "true",
+          "using": "(COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text)",
           "with_check": ""
         },
         {
@@ -13043,6 +13231,16 @@
       "force_rls": true,
       "policies": [
         {
+          "name": "pol_core_refresh_tokens_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
+        },
+        {
           "name": "rls_system_only",
           "cmd": "ALL",
           "permissive": true,
@@ -13125,6 +13323,16 @@
       "force_rls": true,
       "policies": [
         {
+          "name": "pol_core_sessions_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
+        },
+        {
           "name": "rls_system_only",
           "cmd": "ALL",
           "permissive": true,
@@ -13181,6 +13389,16 @@
           ],
           "using": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (((company_id IS NULL) AND ((COALESCE(current_setting('app.actor_is_parent'::text, true), 'off'::text) = 'on'::text) OR (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text))) OR ((company_id IS NOT NULL) AND (company_id = erp.current_company_id()))))",
           "with_check": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (((company_id IS NULL) AND ((COALESCE(current_setting('app.actor_is_parent'::text, true), 'off'::text) = 'on'::text) OR (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text))) OR ((company_id IS NOT NULL) AND (company_id = erp.current_company_id()))))"
+        },
+        {
+          "name": "pol_core_tenant_modules_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
         }
       ]
     },
@@ -13473,6 +13691,16 @@
           ],
           "using": "((tenant_id IS NULL) AND (company_id IS NULL) AND (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text))",
           "with_check": "((tenant_id IS NULL) AND (company_id IS NULL) AND (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text))"
+        },
+        {
+          "name": "pol_monitor_settings_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
         }
       ]
     },
@@ -13521,6 +13749,16 @@
           ],
           "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
           "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        },
+        {
+          "name": "pol_monitor_thresholds_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
         },
         {
           "name": "rls_tenant_isolation",
@@ -13749,6 +13987,16 @@
       "force_rls": true,
       "policies": [
         {
+          "name": "pol_search_entity_projections_v2_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
+        },
+        {
           "name": "search_entity_projections_v2_company_read",
           "cmd": "SELECT",
           "permissive": true,
@@ -13858,6 +14106,16 @@
       "rls_enabled": true,
       "force_rls": true,
       "policies": [
+        {
+          "name": "pol_system_settings_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
+        },
         {
           "name": "system_settings_company_delete",
           "cmd": "DELETE",
@@ -15500,6 +15758,16 @@
       "rls_enabled": true,
       "force_rls": false,
       "policies": [
+        {
+          "name": "pol_schema_defense_ledger_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
+        },
         {
           "name": "rls_tenant_isolation",
           "cmd": "ALL",

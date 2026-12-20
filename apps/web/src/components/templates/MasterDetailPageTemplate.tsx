@@ -400,8 +400,8 @@ export function MasterDetailPageTemplate<T>({
         fullWidth
         sx={{
           '& .MuiOutlinedInput-root': {
-            borderRadius: 1.5,
-            bgcolor: 'grey.50',
+            borderRadius: 'var(--radius-md, 8px)',
+            bgcolor: 'var(--surface-2)',
           },
         }}
         slotProps={{
@@ -635,7 +635,7 @@ export function MasterDetailPageTemplate<T>({
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
-        bgcolor: isMobile ? 'background.paper' : 'grey.50',
+        bgcolor: isMobile ? 'background.paper' : 'var(--surface-2)',
       }}
     >
       {renderMasterHeader()}
@@ -649,7 +649,7 @@ export function MasterDetailPageTemplate<T>({
           '&::-webkit-scrollbar': { width: 4 },
           '&::-webkit-scrollbar-thumb': {
             bgcolor: 'grey.300',
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
           },
         }}
       >
@@ -659,7 +659,7 @@ export function MasterDetailPageTemplate<T>({
               <Skeleton
                 key={i}
                 height={56}
-                sx={{ mb: 1, borderRadius: 1 }}
+                sx={{ mb: 1, borderRadius: 'var(--radius-sm, 4px)' }}
               />
             ))}
           </Box>
@@ -690,7 +690,7 @@ export function MasterDetailPageTemplate<T>({
                   py: 1,
                   borderBottom: 1,
                   borderColor: 'divider',
-                  bgcolor: 'grey.100',
+                  bgcolor: 'var(--surface-2)',
                 }}
               >
                 {columns.map((col) => (
@@ -927,7 +927,9 @@ export function MasterDetailPageTemplate<T>({
         )}
 
         {/* 列表 */}
-        <Paper sx={{ borderRadius: 2, mx: 2, overflow: 'hidden' }}>{renderMasterList()}</Paper>
+        <Paper sx={{ borderRadius: 'var(--radius-md, 8px)', mx: 2, overflow: 'hidden' }}>
+          {renderMasterList()}
+        </Paper>
 
         {/* 移动端 Drawer 详情 */}
         <Drawer
@@ -976,12 +978,14 @@ export function MasterDetailPageTemplate<T>({
         )}
 
         {/* 移动端：选中项在列表下方展示 */}
-        <Paper sx={{ borderRadius: 2, mx: 2, overflow: 'hidden', mb: 2 }}>
+        <Paper sx={{ borderRadius: 'var(--radius-md, 8px)', mx: 2, overflow: 'hidden', mb: 2 }}>
           {renderMasterList()}
         </Paper>
 
         {selectedItem && (
-          <Paper sx={{ borderRadius: 2, mx: 2, overflow: 'hidden' }}>{renderDetailPanel()}</Paper>
+          <Paper sx={{ borderRadius: 'var(--radius-md, 8px)', mx: 2, overflow: 'hidden' }}>
+            {renderDetailPanel()}
+          </Paper>
         )}
       </Box>
     );
@@ -1002,7 +1006,7 @@ export function MasterDetailPageTemplate<T>({
 
       <Paper
         sx={{
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           overflow: 'hidden',
           display: 'flex',
           minHeight: `calc(100vh - 200px)`,

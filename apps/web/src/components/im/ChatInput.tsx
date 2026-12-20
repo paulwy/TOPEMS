@@ -105,7 +105,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 marginBottom: 8,
                 width: 192,
                 backgroundColor: 'var(--bg-elevated)',
-                borderRadius: 8,
+                borderRadius: 'var(--radius-md, 8px)',
                 boxShadow: designTokens.shadows['2xl'],
                 border: '1px solid var(--divider)',
                 padding: 4,

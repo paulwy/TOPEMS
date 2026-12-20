@@ -308,7 +308,7 @@ const SchemaRegistryPage: React.FC = () => {
           <TableContainer>
             <Table size='small'>
               <TableHead>
-                <TableRow sx={{ backgroundColor: 'grey.100' }}>
+                <TableRow sx={{ backgroundColor: 'var(--surface-2)' }}>
                   <TableCell sx={{ fontWeight: 600 }}>{t('col_name')}</TableCell>
                   <TableCell sx={{ fontWeight: 600 }}>{t('col_title')}</TableCell>
                   <TableCell sx={{ fontWeight: 600 }}>{t('col_version')}</TableCell>
@@ -544,7 +544,7 @@ const SchemaRegistryPage: React.FC = () => {
                           p: 1,
                           border: '1px solid',
                           borderColor: 'grey.200',
-                          borderRadius: 1,
+                          borderRadius: 'var(--radius-sm, 4px)',
                         }}
                       >
                         <Typography

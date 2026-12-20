@@ -186,14 +186,14 @@ export const GuidePage: React.FC = () => {
           </Button>
         </Box>
 
-        <Card sx={{ mb: 6, borderRadius: 2 }}>
+        <Card sx={{ mb: 6, borderRadius: 'var(--radius-md, 8px)' }}>
           <CardContent>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, mb: 4 }}>
               <Box
                 sx={{
                   width: 64,
                   height: 64,
-                  borderRadius: 2,
+                  borderRadius: 'var(--radius-md, 8px)',
                   bgcolor: 'primary.50',
                   display: 'flex',
                   alignItems: 'center',
@@ -236,7 +236,7 @@ export const GuidePage: React.FC = () => {
               <LinearProgress
                 variant='determinate'
                 value={totalProgress}
-                sx={{ height: 8, borderRadius: 4 }}
+                sx={{ height: 8, borderRadius: 'var(--radius-xl, 16px)' }}
               />
             </Box>
           </CardContent>
@@ -307,7 +307,7 @@ export const GuidePage: React.FC = () => {
               key={guide.id}
               sx={{
                 height: '100%',
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 transition: 'transform 0.2s, box-shadow 0.2s',
                 '&:hover': { transform: 'translateY(-2px)', boxShadow: theme.shadows[3] },
               }}
@@ -318,7 +318,7 @@ export const GuidePage: React.FC = () => {
                     sx={{
                       width: 48,
                       height: 48,
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                       bgcolor: guide.is_active ? 'success.50' : 'primary.50',
                       display: 'flex',
                       alignItems: 'center',
@@ -413,7 +413,7 @@ export const GuidePage: React.FC = () => {
                     <LinearProgress
                       variant='determinate'
                       value={0}
-                      sx={{ height: 4, borderRadius: 2 }}
+                      sx={{ height: 4, borderRadius: 'var(--radius-md, 8px)' }}
                     />
                   </Box>
                 )}
@@ -422,7 +422,7 @@ export const GuidePage: React.FC = () => {
                   <Button
                     fullWidth
                     variant={guide.is_active ? 'outlined' : 'contained'}
-                    sx={{ textTransform: 'none', borderRadius: 1 }}
+                    sx={{ textTransform: 'none', borderRadius: 'var(--radius-sm, 4px)' }}
                   >
                     {guide.is_active ? i18n.t('help.guide_page.k7') : i18n.t('help.guide_page.k6')}
                     <ChevronRight size={16} />
@@ -440,7 +440,7 @@ export const GuidePage: React.FC = () => {
   const footerContent = useMemo(
     () => (
       <Box sx={{ mt: 8 }}>
-        <Card sx={{ borderRadius: 2 }}>
+        <Card sx={{ borderRadius: 'var(--radius-md, 8px)' }}>
           <CardContent>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 4 }}>
               <Lightbulb

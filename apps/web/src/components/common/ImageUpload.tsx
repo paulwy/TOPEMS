@@ -160,7 +160,7 @@ const cropToBlob = async (
   const isPng = /^image\/png/i.test(src) || src.startsWith('blob:');
   if (!isPng) {
     // JPEG 无透明通道，先铺白底，否则透明区域会变黑
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = 'white';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
@@ -645,7 +645,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
             position: 'relative',
             width: 100,
             height: 100,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             overflow: 'hidden',
             '& img': {
               width: '100%',
@@ -804,8 +804,8 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
               justifyContent: 'center',
               alignItems: 'center',
               minHeight: 300,
-              bgcolor: 'grey.100',
-              borderRadius: 2,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-md, 8px)',
               overflow: 'hidden',
             }}
           >

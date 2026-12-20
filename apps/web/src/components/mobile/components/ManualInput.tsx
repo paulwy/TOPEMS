@@ -22,7 +22,7 @@ const ManualInput: React.FC<ManualInputProps> = ({
         elevation={0}
         sx={{
           p: 3,
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           border: 1,
           borderColor: 'divider',
         }}

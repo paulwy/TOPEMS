@@ -1,7 +1,27 @@
 *.sh text eol=lf
 
-# Windows 默认 core.autocrlf=true 会把检出内容改成 CRLF：
-# - *.sql 由 bash/psql 直接执行，统一 LF；
-# - database/baseline 下的产物被 sha256 断言校验，禁止任何换行转换（含 .sql.gz 等二进制）。
+# ─── 行尾策略：字节敏感资产固定 LF ─────────────────────────────────────────────
+# 清单唯一来源 scripts/ci/eol-policy.json（check-eol.mjs 与 normalize-eol.py 都读它）。
+# 本文件必须覆盖它点名的每一类；`node scripts/ci/check-eol.mjs --policy-check`
+# 用 git check-attr 逐条探针校验，少一条就红——不靠「记得同步」。
+# 起因：Windows 默认 core.autocrlf=true 把 database/checksums.txt 写成 CRLF，
+# 账本路径键带 \r 后 gen-manifest 的 565 条登记全部匹配失败（本机红、Linux CI 绿）。
+# 本文件允许比策略更宽（*.sql 全仓统一是既有规则），但不得更窄。
 *.sql text eol=lf
+database/**/*.txt text eol=lf
+database/**/*.yaml text eol=lf
+database/**/*.yml text eol=lf
+database/**/*.json text eol=lf
+scripts/ci/*.json text eol=lf
+docs/database/**/*.json text eol=lf
+docs/database/**/*.md text eol=lf
+.github/workflows/*.yml text eol=lf
+.github/workflows/*.yaml text eol=lf
+
+# 基线产物按 sha256 断言校验（含 .gz 等二进制），必须排在上面之后：禁止任何换行转换
 database/baseline/** -text
+
+# 追加型审计清单：多个 PR 都在文末新增章节，默认三路合并必冲突（每次都要手工并集）。
+# union 驱动把两侧新增行都保留，实测见 PR 说明。
+# 只用于「只追加、不回头改」的清单；可编辑文档不要放进来——改既有段落会被重复保留。
+docs/audit/**/遗留问题总清单*.md merge=union
