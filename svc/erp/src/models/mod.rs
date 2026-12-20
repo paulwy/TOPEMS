@@ -17,9 +17,7 @@ pub mod uuid_helpers;
 pub mod vehicle;
 
 pub use announcement::{Announcement, CreateAnnouncementRequest, UpdateAnnouncementRequest};
-pub use asset::{
-    Asset, AssetTransfer, CreateAssetRequest, CreateAssetTransferRequest, UpdateAssetRequest,
-};
+pub use asset::{Asset, CreateAssetRequest, UpdateAssetRequest};
 pub use audit_log::AuditLog;
 pub use dict::{
     CreateDictItemRequest, CreateDictTypeRequest, DictItem, DictType, UpdateDictItemRequest,
