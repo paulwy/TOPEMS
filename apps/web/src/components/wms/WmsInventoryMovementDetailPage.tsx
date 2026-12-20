@@ -47,7 +47,7 @@ function MovementRouteCard({ move }: { move: ExtendedMovement }) {
             sx={{
               textAlign: 'center',
               p: 3,
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               bgcolor: 'warning.50',
               border: 1,
               borderColor: 'warning.200',
@@ -84,7 +84,7 @@ function MovementRouteCard({ move }: { move: ExtendedMovement }) {
             sx={{
               textAlign: 'center',
               p: 3,
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               bgcolor: 'info.50',
               border: 1,
               borderColor: 'info.200',

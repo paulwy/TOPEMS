@@ -8,6 +8,8 @@ import type {
   AuditFinding,
   AuditTaskCreatePayload,
   AuditFindingCreatePayload,
+  AuditPlanCreatePayload,
+  AuditPlanUpdatePayload,
 } from './types';
 
 export const auditApi = {
@@ -96,10 +98,20 @@ export const auditApi = {
     return { ...response, data: arr };
   },
 
-  createAuditPlan: async (
-    data: Omit<AuditPlan, 'id' | 'created_at' | 'updated_at'>
-  ): Promise<ApiResponse<AuditPlan>> => {
+  createAuditPlan: async (data: AuditPlanCreatePayload): Promise<ApiResponse<AuditPlan>> => {
     const response = await apiClient.qms.post<AuditPlan>('/audit-plans', data);
+    return response;
+  },
+
+  /**
+   * 编辑计划（仅 draft）：PUT /audit-plans/{id}。后端 COALESCE 语义，未传字段保持原值。
+   * 此前「编辑」只把 status 变化映射成 start/complete，标题/类型/范围改了不落库。
+   */
+  updateAuditPlan: async (
+    id: string,
+    data: AuditPlanUpdatePayload
+  ): Promise<ApiResponse<AuditPlan>> => {
+    const response = await apiClient.qms.put<AuditPlan>(`/audit-plans/${id}`, data);
     return response;
   },
 
@@ -120,6 +132,16 @@ export const auditApi = {
     const response = await apiClient.qms.post<AuditPlan>(`/audit-plans/${id}/complete`, {
       operator,
     });
+    return response;
+  },
+
+  /**
+   * 取消计划：draft/scheduled/in_progress → cancelled（终态不可再变）。
+   * 审核计划是审计留痕，不做删除；误建/中止走取消，状态迁移由后端 FSM 判定，
+   * 已完成或已取消的计划会返回 409。
+   */
+  cancelAuditPlan: async (id: string): Promise<ApiResponse<AuditPlan>> => {
+    const response = await apiClient.qms.post<AuditPlan>(`/audit-plans/${id}/cancel`);
     return response;
   },
 

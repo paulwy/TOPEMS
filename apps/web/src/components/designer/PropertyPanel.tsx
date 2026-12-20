@@ -39,7 +39,7 @@ export function PropertyPanel({ node, onUpdateProp, onUpdateLabel }: PropertyPan
           width: 280,
           height: '100%',
           p: 2,
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -194,7 +194,7 @@ export function PropertyPanel({ node, onUpdateProp, onUpdateLabel }: PropertyPan
         height: '100%',
         overflow: 'auto',
         p: 2,
-        borderRadius: 2,
+        borderRadius: 'var(--radius-md, 8px)',
       }}
     >
       <Typography

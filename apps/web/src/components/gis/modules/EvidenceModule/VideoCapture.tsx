@@ -351,7 +351,7 @@ const VideoCapture: React.FC<VideoCaptureProps> = ({
                   px: 16,
                   py: 8,
                   bgcolor: 'grey.700',
-                  borderRadius: 8,
+                  borderRadius: 'var(--radius-md, 8px)',
                   color: 'common.white',
                   '&:hover': { bgcolor: 'text.secondary' },
                 }}
@@ -452,7 +452,7 @@ const VideoCapture: React.FC<VideoCaptureProps> = ({
                 px: 16,
                 py: 8,
                 bgcolor: 'grey.700',
-                borderRadius: 8,
+                borderRadius: 'var(--radius-md, 8px)',
                 color: 'common.white',
                 '&:hover': { bgcolor: 'text.secondary' },
               }}
@@ -466,7 +466,7 @@ const VideoCapture: React.FC<VideoCaptureProps> = ({
                 px: 16,
                 py: 8,
                 bgcolor: 'success.dark',
-                borderRadius: 8,
+                borderRadius: 'var(--radius-md, 8px)',
                 color: 'common.white',
                 '&:hover': { bgcolor: 'success.dark' },
               }}

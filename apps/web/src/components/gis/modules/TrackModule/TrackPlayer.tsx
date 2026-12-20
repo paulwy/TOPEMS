@@ -86,8 +86,8 @@ const TrackPlayer: React.FC<TrackPlayerProps> = ({
           alignItems: 'center',
           justifyContent: 'center',
           height: 64,
-          bgcolor: 'grey.50',
-          borderRadius: 2,
+          bgcolor: 'var(--surface-2)',
+          borderRadius: 'var(--radius-md, 8px)',
         }}
       >
         <Typography
@@ -105,7 +105,7 @@ const TrackPlayer: React.FC<TrackPlayerProps> = ({
   const progress = track.points.length > 1 ? (currentIndex / (track.points.length - 1)) * 100 : 0;
 
   return (
-    <Paper sx={{ borderRadius: 2, boxShadow: 2, p: 4 }}>
+    <Paper sx={{ borderRadius: 'var(--radius-md, 8px)', boxShadow: 2, p: 4 }}>
       {/* Track Info */}
       <Box sx={{ mb: 4 }}>
         <Typography
@@ -127,7 +127,7 @@ const TrackPlayer: React.FC<TrackPlayerProps> = ({
       <Box
         sx={{
           height: 8,
-          bgcolor: 'grey.200',
+          bgcolor: 'var(--surface-3)',
           borderRadius: '50%',
           cursor: 'pointer',
           mb: 4,
@@ -156,7 +156,7 @@ const TrackPlayer: React.FC<TrackPlayerProps> = ({
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <IconButton
             onClick={() => setCurrentIndex(0)}
-            sx={{ p: 2, '&:hover': { bgcolor: 'grey.100' } }}
+            sx={{ p: 2, '&:hover': { bgcolor: 'var(--surface-2)' } }}
             aria-label={i18n.t('gis.track_player.k0')}
             title={i18n.t('gis.track_player.k1')}
           >
@@ -180,7 +180,7 @@ const TrackPlayer: React.FC<TrackPlayerProps> = ({
           </IconButton>
           <IconButton
             onClick={onStop}
-            sx={{ p: 2, '&:hover': { bgcolor: 'grey.100' } }}
+            sx={{ p: 2, '&:hover': { bgcolor: 'var(--surface-2)' } }}
             aria-label={i18n.t('gis.track_player.k6')}
             title={i18n.t('gis.track_player.k7')}
           >
@@ -191,7 +191,7 @@ const TrackPlayer: React.FC<TrackPlayerProps> = ({
           </IconButton>
           <IconButton
             onClick={() => setCurrentIndex(track.points.length - 1)}
-            sx={{ p: 2, '&:hover': { bgcolor: 'grey.100' } }}
+            sx={{ p: 2, '&:hover': { bgcolor: 'var(--surface-2)' } }}
             aria-label={i18n.t('gis.track_player.k8')}
             title={i18n.t('gis.track_player.k9')}
           >
@@ -218,7 +218,7 @@ const TrackPlayer: React.FC<TrackPlayerProps> = ({
                 px: 2,
                 py: 1,
                 fontSize: designTokens.typography.fontSize.scale['0.875rem'],
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 bgcolor: playbackSpeed === speed ? 'primary.dark' : 'grey.100',
                 color:
                   playbackSpeed === speed ? 'var(--color-primary-foreground)' : 'text.secondary',

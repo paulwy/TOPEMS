@@ -499,7 +499,7 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
                 flex: statCardDirection === 'row' ? 1 : undefined,
                 minWidth: statCardDirection === 'row' ? 200 : '100%',
                 p: 2.5,
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 background: grad,
                 bgcolor: grad ? undefined : stat.bgColor || 'background.paper',
                 color: grad ? gradFg : 'inherit',
@@ -519,7 +519,7 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
                     sx={{
                       width: 48,
                       height: 48,
-                      borderRadius: 1.5,
+                      borderRadius: 'var(--radius-md, 8px)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -624,7 +624,7 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
                           ? 'success.100'
                           : down
                             ? 'error.100'
-                            : 'grey.100',
+                            : 'var(--surface-2)',
                       color: grad
                         ? 'var(--color-primary-foreground)'
                         : up
@@ -676,7 +676,7 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
               key={chart.id}
               sx={{
                 p: 3,
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 minHeight: chartMinHeight,
               }}
             >
@@ -695,8 +695,8 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    bgcolor: 'grey.50',
-                    borderRadius: 1,
+                    bgcolor: 'var(--surface-2)',
+                    borderRadius: 'var(--radius-sm, 4px)',
                   }}
                 >
                   <Typography color='text.secondary'>
@@ -733,7 +733,7 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
             key={table.id}
             sx={{
               p: 3,
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               mb: 2,
             }}
           >
@@ -760,7 +760,7 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
                   },
                   '& th': {
                     fontWeight: 600,
-                    bgcolor: 'grey.50',
+                    bgcolor: 'var(--surface-2)',
                     color: 'text.secondary',
                     fontSize: designTokens.typography.fontSize.scale['0.875rem'],
                   },
@@ -873,7 +873,7 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
             <Skeleton
               key={i}
               height={120}
-              sx={{ borderRadius: 3 }}
+              sx={{ borderRadius: 'var(--radius-lg, 12px)' }}
             />
           ))}
         </Box>
@@ -890,7 +890,7 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
             <Skeleton
               key={i}
               height={300}
-              sx={{ borderRadius: 3 }}
+              sx={{ borderRadius: 'var(--radius-lg, 12px)' }}
             />
           ))}
         </Box>
@@ -1003,7 +1003,7 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
 
       {/* 标签页 */}
       {tabs.length > 0 && (
-        <Paper sx={{ mb: 3, borderRadius: 3 }}>
+        <Paper sx={{ mb: 3, borderRadius: 'var(--radius-lg, 12px)' }}>
           <Tabs
             value={activeTabValue}
             onChange={handleTabChange}
@@ -1030,7 +1030,7 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
 
       {/* 筛选工具栏 */}
       {showFilterToolbar && (
-        <Paper sx={{ mb: 3, p: 2, borderRadius: 3 }}>
+        <Paper sx={{ mb: 3, p: 2, borderRadius: 'var(--radius-lg, 12px)' }}>
           <Box
             sx={{
               display: 'flex',

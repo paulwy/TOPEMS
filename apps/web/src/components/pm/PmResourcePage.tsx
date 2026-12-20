@@ -38,7 +38,7 @@ const StatCard: React.FC<StatCardProps> = ({
   <Box
     sx={{
       bgcolor: 'background.paper',
-      borderRadius: 3,
+      borderRadius: 'var(--radius-lg, 12px)',
       boxShadow: 1,
       p: 3,
     }}
@@ -263,7 +263,7 @@ const PmResourcePage: React.FC = () => {
             textAlign: 'center',
             color: 'text.secondary',
             bgcolor: 'background.paper',
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
           }}
         >
           <Typography variant='body1'>{i18n.t('pm.pm_resource_page.k14')}</Typography>

@@ -145,7 +145,7 @@ const ContractExecutionDialog: React.FC<ContractExecutionDialogProps> = ({
                     flex: 1,
                     border: '1px solid',
                     borderColor: 'divider',
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                   }}
                 >
                   <Box sx={{ color: 'text.secondary', fontSize: 13 }}>{m.label}</Box>

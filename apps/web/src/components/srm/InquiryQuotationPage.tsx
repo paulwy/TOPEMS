@@ -235,7 +235,7 @@ const InquiryQuotationPage: React.FC = () => {
             key={stat.label}
             sx={{
               p: 2,
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               bgcolor: 'var(--surface-2)',
               borderLeft: `3px solid ${STAT_ACCENTS[stat.color] ?? 'var(--text-tertiary)'}`,
               minWidth: 120,

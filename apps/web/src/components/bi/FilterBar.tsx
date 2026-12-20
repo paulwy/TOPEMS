@@ -110,7 +110,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
         mb: 3,
         border: '1px solid',
         borderColor: 'divider',
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
       }}
     >
       <Box

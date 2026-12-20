@@ -196,7 +196,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                       spacing={1}
                       sx={{
                         p: 0.5,
-                        borderRadius: 1,
+                        borderRadius: 'var(--radius-sm, 4px)',
                         cursor: 'pointer',
                         alignItems: 'center',
                         '&:hover': { bgcolor: 'action.hover' },

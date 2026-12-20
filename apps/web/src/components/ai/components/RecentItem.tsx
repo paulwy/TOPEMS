@@ -33,7 +33,7 @@ export const RecentItem: React.FC<RecentItemData> = ({
         alignItems: 'center',
         gap: 2,
         p: 2,
-        borderRadius: 1.5,
+        borderRadius: 'var(--radius-md, 8px)',
         border: 1,
         borderColor: 'divider',
         cursor: 'pointer',
@@ -49,7 +49,7 @@ export const RecentItem: React.FC<RecentItemData> = ({
         sx={{
           width: 36,
           height: 36,
-          borderRadius: 1,
+          borderRadius: 'var(--radius-sm, 4px)',
           bgcolor: 'primary.50',
           display: 'flex',
           alignItems: 'center',

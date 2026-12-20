@@ -303,11 +303,11 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
             key={stat.id}
             sx={{
               p: 2,
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               background: stat.gradient
                 ? `linear-gradient(135deg, ${stat.gradient[0]}, ${stat.gradient[1]})`
                 : undefined,
-              bgcolor: stat.gradient ? undefined : 'grey.50',
+              bgcolor: stat.gradient ? undefined : 'var(--surface-2)',
               color: stat.gradient ? 'var(--color-primary-foreground)' : 'inherit',
               position: 'relative',
               overflow: 'hidden',
@@ -319,7 +319,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
                   sx={{
                     width: 48,
                     height: 48,
-                    borderRadius: 1.5,
+                    borderRadius: 'var(--radius-md, 8px)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -378,7 +378,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
                         ? stat.gradient
                           ? 'glass.topLight'
                           : 'error.light'
-                        : 'grey.200',
+                        : 'var(--surface-3)',
                   color: stat.gradient
                     ? 'var(--color-primary-foreground)'
                     : stat.trend.direction === 'up'
@@ -484,7 +484,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
 
     if (showFilterCollapse) {
       return (
-        <Paper sx={{ mb: 2, p: 2, borderRadius: 3 }}>
+        <Paper sx={{ mb: 2, p: 2, borderRadius: 'var(--radius-lg, 12px)' }}>
           <Box
             sx={{
               display: 'flex',
@@ -520,7 +520,9 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
       );
     }
 
-    return <Paper sx={{ mb: 2, p: 2, borderRadius: 3 }}>{filterContent}</Paper>;
+    return (
+      <Paper sx={{ mb: 2, p: 2, borderRadius: 'var(--radius-lg, 12px)' }}>{filterContent}</Paper>
+    );
   };
 
   // 渲染单个卡片
@@ -561,7 +563,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
       <Paper
         key={(item.id as string | number) || index}
         sx={{
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           overflow: 'hidden',
           cursor: onCardClick ? 'pointer' : 'default',
           transition: 'all 0.2s ease',
@@ -592,7 +594,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
                 sx={{
                   width: 48,
                   height: 48,
-                  borderRadius: 1.5,
+                  borderRadius: 'var(--radius-md, 8px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -718,7 +720,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
                     size='small'
                     label={tagConfig?.label || tagValue}
                     sx={{
-                      bgcolor: tagConfig?.color || 'grey.100',
+                      bgcolor: tagConfig?.color || 'var(--surface-2)',
                       color: tagConfig?.color
                         ? `${tagConfig.color}.contrastText`
                         : 'text.secondary',
@@ -744,7 +746,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
               bgcolor:
                 theme.palette.mode === 'dark'
                   ? `${alpha(theme.palette.common.white, 0.03)}`
-                  : 'grey.50',
+                  : 'var(--surface-2)',
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -847,8 +849,8 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
             <Box
               sx={{
                 display: 'flex',
-                bgcolor: theme.palette.mode === 'dark' ? 'glass.bgLight' : 'grey.100',
-                borderRadius: 1,
+                bgcolor: theme.palette.mode === 'dark' ? 'glass.bgLight' : 'var(--surface-2)',
+                borderRadius: 'var(--radius-sm, 4px)',
                 p: 0.5,
               }}
             >
@@ -920,7 +922,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
         <>
           {/* 统计概览 */}
           {showStatsOverview && metricStats.length > 0 && (
-            <Paper sx={{ mb: 3, p: 2, borderRadius: 3 }}>
+            <Paper sx={{ mb: 3, p: 2, borderRadius: 'var(--radius-lg, 12px)' }}>
               <Box
                 sx={{
                   display: 'flex',
@@ -956,7 +958,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
           {renderFilters()}
 
           {/* 卡片列表 */}
-          <Paper sx={{ borderRadius: 3 }}>
+          <Paper sx={{ borderRadius: 'var(--radius-lg, 12px)' }}>
             {loading ? (
               <Box
                 sx={{
@@ -976,7 +978,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
                   <Skeleton
                     key={i}
                     height={200}
-                    sx={{ borderRadius: 3 }}
+                    sx={{ borderRadius: 'var(--radius-lg, 12px)' }}
                   />
                 ))}
               </Box>
