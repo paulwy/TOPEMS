@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T09:48:12.431Z",
+  "generated_at": "2026-12-20T10:35:58.543Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -961,17 +961,17 @@
       "note": ""
     },
     "erp": {
-      "value_count": 24,
-      "occurrences": 48,
+      "value_count": 28,
+      "occurrences": 53,
       "values": [
         {
           "value": "draft",
-          "count": 7,
+          "count": 8,
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/AnnouncementPage.tsx:31",
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:79",
-            "apps/web/src/components/erp/ReceivablePayablePage.tsx:88"
+            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:75",
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:79"
           ]
         },
         {
@@ -1120,6 +1120,44 @@
           ]
         },
         {
+          "value": "confirmed",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:313",
+            "svc/erp/src/models/material.rs:910",
+            "svc/erp/src/models/meeting_room.rs:175"
+          ]
+        },
+        {
+          "value": "shipped",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:314",
+            "svc/erp/src/models/material.rs:977",
+            "svc/erp/src/modules/sales_order_status.rs:58"
+          ]
+        },
+        {
+          "value": "cancelled",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:316",
+            "svc/erp/src/models/meeting_room.rs:221",
+            "svc/erp/src/models/production_order.rs:161"
+          ]
+        },
+        {
+          "value": "delivered",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:333"
+          ]
+        },
+        {
           "value": "inactive",
           "count": 1,
           "covered": true,
@@ -1192,7 +1230,7 @@
           ]
         }
       ],
-      "uncovered_count": 19,
+      "uncovered_count": 21,
       "note": ""
     },
     "finance": {
@@ -3005,9 +3043,19 @@
       "note": ""
     },
     "qms": {
-      "value_count": 28,
-      "occurrences": 131,
+      "value_count": 27,
+      "occurrences": 134,
       "values": [
+        {
+          "value": "cancelled",
+          "count": 22,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/qms/FSMActionButtons.tsx:48",
+            "apps/web/src/components/qms/FSMActionButtons.tsx:53",
+            "apps/web/src/components/qms/FSMActionButtons.tsx:67"
+          ]
+        },
         {
           "value": "completed",
           "count": 19,
@@ -3019,18 +3067,8 @@
           ]
         },
         {
-          "value": "cancelled",
-          "count": 19,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/qms/FSMActionButtons.tsx:48",
-            "apps/web/src/components/qms/FSMActionButtons.tsx:53",
-            "apps/web/src/components/qms/FSMActionButtons.tsx:67"
-          ]
-        },
-        {
           "value": "in_progress",
-          "count": 17,
+          "count": 18,
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:27",
@@ -3040,7 +3078,7 @@
         },
         {
           "value": "closed",
-          "count": 14,
+          "count": 13,
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:57",
@@ -3095,7 +3133,7 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:38",
             "apps/web/src/components/qms/QmsInspectionDetailPage.tsx:127",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:331"
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:348"
           ]
         },
         {
@@ -3104,8 +3142,18 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:71",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:328",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:80"
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:345",
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:81"
+          ]
+        },
+        {
+          "value": "planned",
+          "count": 3,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/qms/QmsAuditRedesignPage.tsx:433",
+            "apps/web/src/components/qms/QmsAuditRedesignPage.tsx:67",
+            "apps/web/src/components/qms/QmsAuditRedesignPage.tsx:315"
           ]
         },
         {
@@ -3135,7 +3183,7 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:85",
             "apps/web/src/components/qms/QmsAuditPlanDetailPage.tsx:198",
-            "svc/qms/src/models/audit.rs:284"
+            "svc/qms/src/models/audit.rs:295"
           ]
         },
         {
@@ -3175,15 +3223,6 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:159",
             "apps/web/src/components/qms/QmsApqpProjectDetailPage.tsx:202"
-          ]
-        },
-        {
-          "value": "planned",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/qms/QmsAuditRedesignPage.tsx:70",
-            "apps/web/src/components/qms/QmsAuditRedesignPage.tsx:289"
           ]
         },
         {
@@ -3258,14 +3297,6 @@
           ]
         },
         {
-          "value": "d1",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/qms/QmsEightDRedesignPage.tsx:71"
-          ]
-        },
-        {
           "value": "contained",
           "count": 1,
           "covered": false,
@@ -3274,7 +3305,7 @@
           ]
         }
       ],
-      "uncovered_count": 13,
+      "uncovered_count": 12,
       "note": ""
     },
     "rd": {
@@ -4316,7 +4347,7 @@
     },
     "web-shared": {
       "value_count": 64,
-      "occurrences": 412,
+      "occurrences": 413,
       "values": [
         {
           "value": "online",
@@ -4360,7 +4391,7 @@
         },
         {
           "value": "draft",
-          "count": 24,
+          "count": 25,
           "covered": false,
           "samples": [
             "apps/web/src/api/ai/businessIntelligence.ts:91",
@@ -4423,7 +4454,7 @@
           "count": 8,
           "covered": false,
           "samples": [
-            "apps/web/src/api/qms/audit.ts:143",
+            "apps/web/src/api/qms/audit.ts:165",
             "apps/web/src/api/qms/index.ts:246",
             "apps/web/src/api/qms/index.ts:274"
           ]
@@ -6143,8 +6174,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/AnnouncementPage.tsx:31",
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:79",
-            "apps/web/src/components/erp/ReceivablePayablePage.tsx:88"
+            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:75",
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:79"
           ]
         },
         {
@@ -6172,9 +6203,9 @@
           "count": 8,
           "covered": true,
           "samples": [
+            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:313",
             "svc/erp/src/models/material.rs:910",
-            "svc/erp/src/models/meeting_room.rs:175",
-            "svc/erp/src/modules/consolidation/elimination_flow.rs:561"
+            "svc/erp/src/models/meeting_room.rs:175"
           ]
         },
         {
@@ -6182,9 +6213,9 @@
           "count": 8,
           "covered": true,
           "samples": [
+            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:316",
             "svc/erp/src/models/meeting_room.rs:221",
-            "svc/erp/src/models/production_order.rs:161",
-            "svc/erp/src/modules/consolidation_report_approval_status.rs:47"
+            "svc/erp/src/models/production_order.rs:161"
           ]
         },
         {
@@ -6350,6 +6381,7 @@
           "count": 2,
           "covered": false,
           "samples": [
+            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:314",
             "svc/erp/src/models/material.rs:977",
             "svc/erp/src/modules/sales_order_status.rs:58"
           ]
@@ -9831,8 +9863,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:71",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:328",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:80"
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:345",
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:81"
           ]
         },
         {
@@ -9872,7 +9904,7 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:38",
             "apps/web/src/components/qms/QmsInspectionDetailPage.tsx:127",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:331"
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:348"
           ]
         },
         {
@@ -9952,7 +9984,7 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:85",
             "apps/web/src/components/qms/QmsAuditPlanDetailPage.tsx:198",
-            "svc/qms/src/models/audit.rs:284"
+            "svc/qms/src/models/audit.rs:295"
           ]
         },
         {
@@ -11836,9 +11868,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 29,
-    "frontend_values": 518,
+    "frontend_values": 521,
     "backend_values": 706,
-    "uncovered_values": 866,
+    "uncovered_values": 867,
     "db_constrained_columns": 174
   }
 }

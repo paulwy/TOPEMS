@@ -58,7 +58,7 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ card, onClick }) => {
       onClick={onClick}
       sx={{
         p: 2,
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         cursor: 'pointer',
         transition: 'transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out',
         '&:hover': {

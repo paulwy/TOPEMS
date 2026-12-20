@@ -247,7 +247,7 @@ const BarcodePage: React.FC = () => {
                     width: 40,
                     height: 40,
                     bgcolor: card.bg,
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -335,7 +335,7 @@ const BarcodePage: React.FC = () => {
               sx={{
                 px: 1,
                 py: 0.25,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 fontSize: designTokens.typography.fontSize.scale['0.75rem'],
                 fontWeight: 500,
                 bgcolor: bg,

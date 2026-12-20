@@ -101,8 +101,8 @@ const SystemManagementPage: React.FC<SystemManagementPageProps> = ({ onNavigate:
                 onClick={() => navigate(DASHBOARD_PATHS.dashboard)}
                 sx={{
                   p: 1,
-                  borderRadius: 1,
-                  '&:hover': { bgcolor: 'grey.100' },
+                  borderRadius: 'var(--radius-sm, 4px)',
+                  '&:hover': { bgcolor: 'var(--surface-2)' },
                   border: 'none',
                   bgcolor: 'transparent',
                   cursor: 'pointer',
@@ -117,7 +117,7 @@ const SystemManagementPage: React.FC<SystemManagementPageProps> = ({ onNavigate:
                     width: 40,
                     height: 40,
                     background: `linear-gradient(to bottom right, ${theme.palette.grey[600]}, ${theme.palette.grey[600]})`,
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -173,7 +173,7 @@ const SystemManagementPage: React.FC<SystemManagementPageProps> = ({ onNavigate:
                   onClick={() => navigate(feature.path)}
                   sx={{
                     bgcolor: 'background.paper',
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                     boxShadow: 1,
                     '&:hover': { boxShadow: 3 },
                     cursor: 'pointer',
@@ -194,7 +194,7 @@ const SystemManagementPage: React.FC<SystemManagementPageProps> = ({ onNavigate:
                           width: 48,
                           height: 48,
                           bgcolor: feature.color.replace('bg-', ''),
-                          borderRadius: 3,
+                          borderRadius: 'var(--radius-lg, 12px)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',

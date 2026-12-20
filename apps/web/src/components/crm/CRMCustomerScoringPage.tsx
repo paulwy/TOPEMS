@@ -87,7 +87,7 @@ const StatCard: React.FC<StatCardProps> = ({ label, value, color, bgColor: _bgCo
       bgcolor: 'var(--surface-2)',
       borderLeft: '3px solid',
       borderColor: color,
-      borderRadius: 3,
+      borderRadius: 'var(--radius-lg, 12px)',
       p: 3,
     }}
   >
@@ -187,7 +187,7 @@ const CRMCustomerScoringPage: React.FC = () => {
             sx={{
               width: 36,
               height: 36,
-              bgcolor: 'grey.100',
+              bgcolor: 'var(--surface-2)',
               borderRadius: '50%',
               display: 'flex',
               alignItems: 'center',
@@ -458,7 +458,7 @@ const CRMCustomerScoringPage: React.FC = () => {
           {(score.factors as ScoreFactor[]).map((factor, index) => (
             <Paper
               key={index}
-              sx={{ p: 2, bgcolor: 'grey.100' }}
+              sx={{ p: 2, bgcolor: 'var(--surface-2)' }}
             >
               <Box
                 sx={{
@@ -487,7 +487,7 @@ const CRMCustomerScoringPage: React.FC = () => {
                     value={(factor.score / factor.max_score) * 100}
                     sx={{
                       height: 8,
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                       bgcolor: 'grey.300',
                     }}
                   />

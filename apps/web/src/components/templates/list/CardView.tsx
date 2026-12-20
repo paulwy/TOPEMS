@@ -161,7 +161,7 @@ export const CardView = React.memo(function CardView<T = unknown>({
   const renderSkeleton = (idx: number) => (
     <Card
       key={`skeleton-${idx}`}
-      sx={{ borderRadius: 3 }}
+      sx={{ borderRadius: 'var(--radius-lg, 12px)' }}
     >
       <CardContent sx={{ p: 2 }}>
         <Box
@@ -215,7 +215,7 @@ export const CardView = React.memo(function CardView<T = unknown>({
             <Card
               key={getRowId(row) ?? idx}
               sx={{
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 cursor: onClick ? 'pointer' : 'default',
                 transition: 'box-shadow 0.2s',
                 '&:hover': { boxShadow: onClick ? 4 : 1 },

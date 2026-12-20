@@ -290,7 +290,7 @@ export const NotificationListPage: React.FC = () => {
                 gap: 2,
                 p: 2,
                 bgcolor: `${stat.color}.50`,
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
               }}
             >
               <Box

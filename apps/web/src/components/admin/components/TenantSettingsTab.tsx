@@ -41,7 +41,7 @@ const TenantSettingsTab: React.FC<TenantSettingsTabProps> = ({ tenant }) => {
                 sx={{
                   width: 32,
                   height: 32,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   bgcolor: tenant.settings.branding.primary_color,
                 }}
               />
@@ -56,7 +56,7 @@ const TenantSettingsTab: React.FC<TenantSettingsTabProps> = ({ tenant }) => {
                 sx={{
                   width: 32,
                   height: 32,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   bgcolor: tenant.settings.branding.secondary_color,
                 }}
               />

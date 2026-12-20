@@ -175,7 +175,7 @@ const AccountManagementPage: React.FC = () => {
               style={{
                 display: 'inline-block',
                 padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
-                borderRadius: 12,
+                borderRadius: 'var(--radius-lg, 12px)',
                 fontSize: 12,
                 fontWeight: 500,
                 backgroundColor: bgColor,
@@ -210,7 +210,7 @@ const AccountManagementPage: React.FC = () => {
               style={{
                 display: 'inline-block',
                 padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
-                borderRadius: 12,
+                borderRadius: 'var(--radius-lg, 12px)',
                 fontSize: 12,
                 fontWeight: 500,
                 backgroundColor: bgColor,
@@ -233,7 +233,7 @@ const AccountManagementPage: React.FC = () => {
               style={{
                 display: 'inline-block',
                 padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
-                borderRadius: 12,
+                borderRadius: 'var(--radius-lg, 12px)',
                 fontSize: 12,
                 fontWeight: 500,
                 border: `1px solid ${isDetail ? `var(--color-primary-main, ${theme.palette.primary[700]}` : `var(--color-divider, ${theme.palette.action.selected}`}`,
@@ -269,7 +269,7 @@ const AccountManagementPage: React.FC = () => {
                 alignItems: 'center',
                 gap: 4,
                 padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
-                borderRadius: 12,
+                borderRadius: 'var(--radius-lg, 12px)',
                 fontSize: 12,
                 fontWeight: 500,
                 backgroundColor: bgColor,
@@ -364,7 +364,7 @@ const AccountManagementPage: React.FC = () => {
               sx={{
                 // 暗色下白底会和 text.secondary 的浅字同色，改用主题纸面色
                 bgcolor: 'background.paper',
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 p: 3,
               }}
             >

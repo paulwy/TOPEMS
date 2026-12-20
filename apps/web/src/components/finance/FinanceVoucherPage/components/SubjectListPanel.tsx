@@ -41,7 +41,7 @@ const SubjectListPanel: React.FC<SubjectListPanelProps> = ({ subjects, subjectSt
               transition: 'box-shadow 0.3s',
               border: 1,
               borderColor: 'divider',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               p: 3,
             }}
           >

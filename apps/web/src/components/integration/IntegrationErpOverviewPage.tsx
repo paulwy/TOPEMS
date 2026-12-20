@@ -336,7 +336,7 @@ export const IntegrationErpOverviewPage: React.FC = () => {
                       <LinearProgress
                         variant='determinate'
                         value={task.progress}
-                        sx={{ height: 4, borderRadius: 3 }}
+                        sx={{ height: 4, borderRadius: 'var(--radius-lg, 12px)' }}
                       />
                     </Box>
                   )}
@@ -415,7 +415,14 @@ export const IntegrationErpOverviewPage: React.FC = () => {
             </Typography>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
               <Box sx={{ flex: 1, minWidth: 'calc(50% - 8px)' }}>
-                <Box sx={{ textAlign: 'center', p: 1, bgcolor: 'success.50', borderRadius: 1 }}>
+                <Box
+                  sx={{
+                    textAlign: 'center',
+                    p: 1,
+                    bgcolor: 'success.50',
+                    borderRadius: 'var(--radius-sm, 4px)',
+                  }}
+                >
                   <Typography
                     variant='h5'
                     sx={{ fontWeight: 600, color: 'success.700' }}
@@ -431,7 +438,14 @@ export const IntegrationErpOverviewPage: React.FC = () => {
                 </Box>
               </Box>
               <Box sx={{ flex: 1, minWidth: 'calc(50% - 8px)' }}>
-                <Box sx={{ textAlign: 'center', p: 1, bgcolor: 'primary.50', borderRadius: 1 }}>
+                <Box
+                  sx={{
+                    textAlign: 'center',
+                    p: 1,
+                    bgcolor: 'primary.50',
+                    borderRadius: 'var(--radius-sm, 4px)',
+                  }}
+                >
                   <Typography
                     variant='h5'
                     sx={{ fontWeight: 600, color: 'primary.main' }}
@@ -447,7 +461,14 @@ export const IntegrationErpOverviewPage: React.FC = () => {
                 </Box>
               </Box>
               <Box sx={{ flex: 1, minWidth: 'calc(50% - 8px)' }}>
-                <Box sx={{ textAlign: 'center', p: 1, bgcolor: 'warning.50', borderRadius: 1 }}>
+                <Box
+                  sx={{
+                    textAlign: 'center',
+                    p: 1,
+                    bgcolor: 'warning.50',
+                    borderRadius: 'var(--radius-sm, 4px)',
+                  }}
+                >
                   <Typography
                     variant='h5'
                     sx={{ fontWeight: 600, color: 'warning.700' }}
@@ -463,7 +484,14 @@ export const IntegrationErpOverviewPage: React.FC = () => {
                 </Box>
               </Box>
               <Box sx={{ flex: 1, minWidth: 'calc(50% - 8px)' }}>
-                <Box sx={{ textAlign: 'center', p: 1, bgcolor: 'info.50', borderRadius: 1 }}>
+                <Box
+                  sx={{
+                    textAlign: 'center',
+                    p: 1,
+                    bgcolor: 'info.50',
+                    borderRadius: 'var(--radius-sm, 4px)',
+                  }}
+                >
                   <Typography
                     variant='h5'
                     sx={{ fontWeight: 600, color: 'info.700' }}

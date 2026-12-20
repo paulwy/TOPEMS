@@ -191,7 +191,7 @@ const RsReviewPage: React.FC = () => {
             </Typography>
           ) : null}
         </Stack>
-        <Paper sx={{ p: 2, mt: 3, bgcolor: 'grey.100' }}>
+        <Paper sx={{ p: 2, mt: 3, bgcolor: 'var(--surface-2)' }}>
           <Typography
             variant='body2'
             color='text.secondary'

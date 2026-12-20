@@ -53,7 +53,7 @@ export const ListBatchActions = <T,>({
         mb: 2,
         p: 2,
         bgcolor: theme.palette.mode === 'dark' ? 'background.selectedDark' : 'primary.50',
-        borderRadius: 1,
+        borderRadius: 'var(--radius-sm, 4px)',
         border: '1px solid',
         borderColor:
           theme.palette.mode === 'dark'
