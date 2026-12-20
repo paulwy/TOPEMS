@@ -11,20 +11,20 @@ import { ASSET_PATHS } from '@/module-configs/asset/config';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useNotificationStore } from '@/store';
-import { assetApi, assetTransferApi } from '@/api/asset/asset';
+import { assetApi } from '@/api/asset/asset';
+import { assetTransferApi } from '@/api/asset/transfer';
 import { departmentApi } from '@/api/hrm/department';
-import type { CreateAssetTransferRequest } from '@/api/erp/types';
+import { employeeApi } from '@/api/hrm/employee';
 
 import { useTranslation } from 'react-i18next';
 
 type TransferFormData = {
   asset_id: string;
-  asset_name?: string;
-  from_department: string;
+  from_department?: string;
   to_department: string;
   from_location?: string;
   to_location?: string;
-  responsible_person?: string;
+  to_responsible_id?: string;
   transfer_date: string;
   reason: string;
   description?: string;
@@ -40,12 +40,12 @@ const TransferPage: React.FC = () => {
     () =>
       z.object({
         asset_id: z.string().min(1, t('asset:transfer.validation_select_asset')),
-        asset_name: z.string().optional(),
-        from_department: z.string().min(1, t('asset:transfer.validation_select_from_dept')),
+        // 调出侧可留空：留空由后端取资产当前部门/位置（不会写出空白「从哪来」）
+        from_department: z.string().optional(),
         to_department: z.string().min(1, t('asset:transfer.validation_select_to_dept')),
         from_location: z.string().optional(),
         to_location: z.string().optional(),
-        responsible_person: z.string().optional(),
+        to_responsible_id: z.string().optional(),
         transfer_date: z.string().min(1, t('asset:transfer.validation_select_date')),
         reason: z.string().min(1, t('asset:transfer.validation_fill_reason')),
         description: z.string().optional(),
@@ -53,7 +53,7 @@ const TransferPage: React.FC = () => {
     [t]
   );
 
-  // 资产下拉：真实 /assets（取资产编号+名称）。
+  // 资产下拉：真实 /assets（调拨的 asset_id 必须是库里存在的 UUID）
   const assetsQuery = useQuery({
     queryKey: [...QUERY_KEYS.ERP.ASSETS, 'transfer-options'],
     queryFn: async () => {
@@ -68,7 +68,7 @@ const TransferPage: React.FC = () => {
     staleTime: 5 * 60 * 1000,
   });
 
-  // 部门下拉：真实 HRM 部门。
+  // 部门下拉：真实 HRM 部门（此前是硬编码 6 个码值，选出来的 id 库里不存在）
   const departmentsQuery = useQuery({
     queryKey: ['hrm', 'departments', 'transfer-options'],
     queryFn: async () => {
@@ -77,6 +77,21 @@ const TransferPage: React.FC = () => {
         return res.data?.items ?? [];
       } catch (error) {
         logger.error('Failed to load departments for transfer:', error);
+        return [];
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
+  // 调入责任人：真实员工（后端只认 to_responsible_id 这个 uuid，填姓名无处落库）
+  const employeesQuery = useQuery({
+    queryKey: ['hrm', 'employees', 'transfer-options'],
+    queryFn: async () => {
+      try {
+        const res = await employeeApi.list({ page: 1, page_size: 500 });
+        return res.data?.items ?? [];
+      } catch (error) {
+        logger.error('Failed to load employees for transfer:', error);
         return [];
       }
     },
@@ -101,6 +116,15 @@ const TransferPage: React.FC = () => {
     [departmentsQuery.data]
   );
 
+  const employeeOptions = useMemo(
+    () =>
+      (employeesQuery.data ?? []).map((emp) => ({
+        value: emp.id,
+        label: emp.name || emp.employee_no || emp.id,
+      })),
+    [employeesQuery.data]
+  );
+
   const departmentNameById = useCallback(
     (id?: string): string | undefined => {
       if (!id) return undefined;
@@ -111,22 +135,22 @@ const TransferPage: React.FC = () => {
 
   const createMutation = useMutation({
     mutationFn: async (data: TransferFormData) => {
-      const payload: CreateAssetTransferRequest = {
+      const res = await assetTransferApi.create({
         asset_id: data.asset_id,
         from_department_id: data.from_department || undefined,
         from_department: departmentNameById(data.from_department),
         from_location: data.from_location?.trim() || undefined,
-        to_department_id: data.to_department || undefined,
+        to_department_id: data.to_department,
         to_department: departmentNameById(data.to_department),
         to_location: data.to_location?.trim() || undefined,
-        responsible_person: data.responsible_person?.trim() || undefined,
+        to_responsible_id: data.to_responsible_id || undefined,
         transfer_date: data.transfer_date,
         reason: data.reason.trim(),
         description: data.description?.trim() || undefined,
-      };
-      const res = await assetTransferApi.create(payload);
+      });
+      // 后端 success:false 不能当成功（此前页面只弹通知、从不看返回值）
       if (!res.success) {
-        throw new Error(res.message || 'transfer failed');
+        throw new Error(res.message || t('asset.transfer_page.fail'));
       }
       return res.data;
     },
@@ -141,14 +165,15 @@ const TransferPage: React.FC = () => {
         exact: false,
         refetchType: 'active',
       });
-      navigate(ASSET_PATHS.list);
+      queryClient.invalidateQueries({ queryKey: ['asset-transfers'], exact: false });
+      navigate(ASSET_PATHS.transfers);
     },
-    onError: (error) => {
+    onError: (error: unknown) => {
       logger.error('Failed to create transfer:', error);
       addNotification({
         type: 'error',
         title: t('asset.transfer_page.fail'),
-        message: t('asset.transfer_page.submit_1'),
+        message: error instanceof Error ? error.message : t('asset.transfer_page.submit_1'),
       });
     },
   });
@@ -159,6 +184,7 @@ const TransferPage: React.FC = () => {
       try {
         await createMutation.mutateAsync(formData);
       } catch (err: unknown) {
+        // onError 已弹通知；这里只记日志，避免重复提示
         logger.error('Failed to submit transfer:', err);
       }
     },
@@ -200,9 +226,9 @@ const TransferPage: React.FC = () => {
           name: 'from_department',
           label: t('asset.transfer_page.transfer_out_dept'),
           type: 'select',
+          // 可留空：留空由后端按资产当前部门回填（空选项即 placeholder，不再重复一项）
           options: departmentOptions,
-          required: true,
-          placeholder: t('asset.transfer_page.please_select_1'),
+          placeholder: t('asset.transfer_page.from_optional'),
         },
         {
           name: 'to_department',
@@ -216,7 +242,7 @@ const TransferPage: React.FC = () => {
           name: 'from_location',
           label: t('asset.transfer_page.transfer_out_location'),
           type: 'text',
-          placeholder: t('asset.transfer_page.please_input'),
+          placeholder: t('asset.transfer_page.from_optional'),
         },
         {
           name: 'to_location',
@@ -241,10 +267,11 @@ const TransferPage: React.FC = () => {
           required: true,
         },
         {
-          name: 'responsible_person',
-          label: t('asset.transfer_page.responsible_person_1'),
-          type: 'text',
-          placeholder: t('asset.transfer_page.please_input_2'),
+          name: 'to_responsible_id',
+          label: t('asset.transfer_page.to_responsible'),
+          type: 'select',
+          options: employeeOptions,
+          placeholder: t('asset.transfer_page.please_select_responsible'),
         },
         {
           name: 'reason',

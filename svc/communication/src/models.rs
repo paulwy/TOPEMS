@@ -67,10 +67,18 @@ pub struct Notification {
     pub content: Option<String>,
     pub notification_type: String,
     pub is_read: bool,
+    /// 用户自选星标（重要）。后端列 core_notifications.is_starred。
+    pub is_starred: bool,
     pub priority: i32,
     pub data: Option<serde_json::Value>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub read_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+/// 单个通知星标/取消星标（幂等 set 语义）
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct StarNotificationRequest {
+    pub starred: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -516,6 +524,7 @@ mod tests {
             content: None,
             notification_type: "info".to_string(),
             is_read: false,
+            is_starred: false,
             priority: 0,
             data: None,
             created_at: chrono::Utc::now(),
@@ -524,6 +533,7 @@ mod tests {
         let v = serde_json::to_value(&n).unwrap();
         assert_eq!(v["title"], "t");
         assert_eq!(v["is_read"], false);
+        assert_eq!(v["is_starred"], false);
         assert_eq!(v["priority"], 0);
         assert!(v["content"].is_null());
         assert!(v["read_at"].is_null());
@@ -538,6 +548,7 @@ mod tests {
             content: Some("c".to_string()),
             notification_type: "warning".to_string(),
             is_read: true,
+            is_starred: true,
             priority: 5,
             data: Some(serde_json::json!({"a": 1})),
             created_at: chrono::Utc::now(),

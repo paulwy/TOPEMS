@@ -11,6 +11,11 @@ cd "$ROOT_DIR" || exit 1
 
 RELEVANT_RE='^(database/(migrations|baseline)/|svc/[^/]+/migrations/|migrations/|scripts/migration/check-insert-column-shape|scripts/ci/check-migration-insert-shape)'
 
+# 与 check-ledger-ddl-drift.sh 共用推送范围基线的解析：新分支首推没有 @{u} 时
+# 走目标分支的 merge-base，不再把全史文件当成本次改动。
+# shellcheck source=scripts/lib/git-push-base.sh
+. "$ROOT_DIR/scripts/lib/git-push-base.sh"
+
 # --selftest：既跑真实检查器的自测，也证「本 wrapper 的路径判据」不哑不误拦。
 # 历史上这里踩过 `git diff | grep -q` 在 pipefail 下被 SIGPIPE 判成「无改动」→ 恒 SKIP，
 # 所以自测用 here-string 直接喂路径，不经过管道。
@@ -35,6 +40,13 @@ if [ "${1:-}" = "--selftest" ]; then
   check_path "migrations/local/x.sql" hit
   check_path "apps/web/src/pages/dashboard.tsx" miss
   check_path "svc/srm/src/lib.rs" miss
+  # 只改文档的 PR 不该被判「涉及迁移」
+  check_path "AGENTS.md" miss
+  check_path "docs/developer/git-workflow.md" miss
+  if ! bash "$ROOT_DIR/scripts/lib/git-push-base.sh" --selftest; then
+    echo "[Gate INSERT] SELFTEST FAIL：推送范围基线解析未通过自测"
+    fail=1
+  fi
   if [ "$fail" -ne 0 ]; then exit 1; fi
   echo "[Gate INSERT] SELFTEST PASS：检查器自测 + 路径判据（迁移命中 / 业务代码不误拦）"
   exit 0
@@ -42,14 +54,7 @@ fi
 
 if [ -z "${MIGRATION_INSERT_SHAPE_FORCE:-}" ]; then
   upstream="$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)"
-  if [ -n "$upstream" ]; then
-    base="$(git merge-base HEAD "$upstream" 2>/dev/null || true)"
-  else
-    base=""
-  fi
-  if [ -z "${base:-}" ]; then
-    base="$(git rev-list --max-parents=0 HEAD | tail -n 1)"
-  fi
+  base="$(resolve_push_base "$upstream")"
 
   # 同 check-ledger-ddl-drift.sh：`git diff | grep -Eq` 在 set -o pipefail 下会被 SIGPIPE
   # 判成失败（grep -q 命中即退出 → git 141），导致「有迁移改动」被读成「没改动」→ 恒 SKIP。

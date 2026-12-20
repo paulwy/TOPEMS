@@ -133,23 +133,31 @@ export interface AssetCatalogDashboard {
 
 // ============ Request Types ============
 
-interface CreateDataAssetRequest {
+/**
+ * 后端 `/mdm-v60/metadata` 的对象类型（metadata_v60.rs 的 MetadataObjectType，
+ * serde snake_case）。前端更宽的 AssetType 只能部分映射，见 mapAssetTypeToObjectType。
+ */
+export type MetadataObjectTypeV60 = 'table' | 'field' | 'entity' | 'model';
+
+export const V60_OBJECT_TYPES: MetadataObjectTypeV60[] = ['table', 'field', 'entity', 'model'];
+
+/** 创建请求：与后端 CreateMetadataRequest 逐字段对齐（不臆造后端未接收的字段）。 */
+export interface CreateDataAssetRequest {
   name: string;
-  display_name?: string;
-  type: AssetType;
+  object_type: MetadataObjectTypeV60;
   description?: string;
-  owner?: string;
-  owner_team?: string;
-  database?: string;
-  schema?: string;
-  table_name?: string;
-  url?: string;
-  sensitivity?: AssetSensitivity;
+  /** 后端必填；缺失会 400 */
+  owner: string;
   tags?: string[];
-  category?: string;
-  sub_category?: string;
-  update_frequency?: string;
-  data_source?: string;
+}
+
+/**
+ * 前端 AssetType → 后端 object_type。
+ * 后端只有 table/field/entity/model 四类，其余类型无法表达，返回 undefined 表示不做类型过滤
+ * （避免「选了 view 却按 table 过滤」这类静默错配）。
+ */
+function mapAssetTypeToObjectType(type?: AssetType): MetadataObjectTypeV60 | undefined {
+  return type === 'table' ? 'table' : undefined;
 }
 
 interface UpdateDataAssetRequest {
@@ -166,18 +174,10 @@ interface UpdateDataAssetRequest {
   update_frequency?: string;
 }
 
+/** 列表查询：只保留后端 `/mdm-v60/metadata` 真正支持的参数。 */
 interface CatalogAssetParams {
   type?: AssetType;
-  status?: AssetStatus;
-  sensitivity?: AssetSensitivity;
-  owner?: string;
-  owner_team?: string;
-  database?: string;
-  category?: string;
-  tags?: string[];
   search?: string;
-  has_lineage?: boolean;
-  has_owner?: boolean;
   page?: number;
   pageSize?: number;
 }
@@ -450,19 +450,11 @@ export const dataAssetCatalogApiV66 = {
     params?: CatalogAssetParams
   ): Promise<ApiResponse<{ items: DataAsset[]; total: number }>> {
     const qs = new URLSearchParams();
-    if (params?.type) qs.set('type', params.type);
-    if (params?.status) qs.set('status', params.status);
-    if (params?.sensitivity) qs.set('sensitivity', params.sensitivity);
-    if (params?.owner) qs.set('owner', params.owner);
-    if (params?.owner_team) qs.set('owner_team', params.owner_team);
-    if (params?.database) qs.set('database', params.database);
-    if (params?.category) qs.set('category', params.category);
-    if (params?.tags) qs.set('tags', params.tags.join(','));
+    const objectType = mapAssetTypeToObjectType(params?.type);
+    if (objectType) qs.set('object_type', objectType);
     if (params?.search) qs.set('q', params.search);
-    if (params?.has_lineage !== undefined) qs.set('has_lineage', String(params.has_lineage));
-    if (params?.has_owner !== undefined) qs.set('has_owner', String(params.has_owner));
-    if (params?.page !== undefined) qs.set('page', String(params.page));
-    if (params?.pageSize !== undefined) qs.set('page_size', String(params.pageSize));
+    qs.set('page', String(params?.page ?? 1));
+    qs.set('page_size', String(params?.pageSize ?? 20));
     const s = qs.toString();
     const res = await apiClient.masterData.get<{ items: V60MetadataObject[]; total: number }>(
       `/mdm-v60/metadata${s ? `?${s}` : ''}`

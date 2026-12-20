@@ -63,11 +63,15 @@ else bad "本地 26h 内无 topems_prod dump"; fi
 snap_age() { # $1=repo → 秒；失败返回空
   # `--latest 1` 是按 (host, paths) 分组各取最新，备份路径集变化后会返回多组，
   # 因此这里取所有返回快照中 time 最大者，而不是 d[0]（否则会读到旧路径组的快照，误报 >26h）。
+  # 时区：restic 的 time 是 RFC3339 UTC（...Z，带纳秒）。`date -j -f` 按本地时区解析，
+  # 直接算会让 age 偏大 8 小时（快照 6h 一轮时不误报，但备份失败累计到 18h 就会被算成
+  # 26h+ 报红）。这里先剥掉小数与尾随 Z，再用 TZ=UTC 解析，保证与 restic 同一时间基准。
   RESTIC_REPOSITORY="$1" RESTIC_PASSWORD_FILE="$BASE/.secrets/restic-pass" \
     restic snapshots --latest 1 --json 2>/dev/null \
     | python3 -c 'import sys,json;d=json.load(sys.stdin);print(max((s["time"] for s in d), default=""))' 2>/dev/null \
     | { read -r t; [ -n "$t" ] || exit 1
-        E=$(date -j -f '%Y-%m-%dT%H:%M:%S' "${t%%.*}" +%s 2>/dev/null) || exit 1
+        t2=$(printf '%s' "$t" | sed -E 's/\.[0-9]+//; s/Z$//')
+        E=$(TZ=UTC date -j -f '%Y-%m-%dT%H:%M:%S' "$t2" +%s 2>/dev/null) || exit 1
         echo $(( $(date +%s) - E )); }
 }
 
