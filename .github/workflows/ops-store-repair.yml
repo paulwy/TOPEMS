@@ -3,7 +3,6 @@ name: ops-store-repair
 on:
   push:
     branches: [ops/store-repair]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,12 +18,12 @@ jobs:
         run: |
           hostname; id -un
           for d in /opt/gh/runner-3/*/.pnpm-store /opt/gh/runner-3/.pnpm-store; do
-            [ -d "$d" ] && echo "FOUND $d $(du -sh "$d" | cut -f1)"
+            if [ -d "$d" ]; then echo "FOUND $d $(du -sh "$d" | cut -f1)"; fi
           done
+          echo inspect-done
       - name: Remove corrupt pnpm store
         shell: bash
         run: |
-          set -euo pipefail
           n=0
           for d in /opt/gh/runner-3/*/.pnpm-store /opt/gh/runner-3/.pnpm-store; do
             if [ -d "$d" ]; then rm -rf "$d"; n=$((n+1)); echo "removed $d"; fi
@@ -33,7 +32,8 @@ jobs:
       - name: Verify
         shell: bash
         run: |
+          left=0
           for d in /opt/gh/runner-3/*/.pnpm-store /opt/gh/runner-3/.pnpm-store; do
-            [ -d "$d" ] && echo "STILL THERE $d" || true
+            if [ -d "$d" ]; then echo "STILL THERE $d"; left=$((left+1)); fi
           done
-          echo "store cleared"
+          echo "left=$left"
