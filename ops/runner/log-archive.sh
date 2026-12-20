@@ -1,21 +1,33 @@
 #!/bin/bash
-# TOPEMS 运行日志本地归档（WS04 控制面）
-#   目的：GitHub Actions 日志只保留 90 天（实测 1-90 天窗口全部 200，90 天外 404 BlobNotFound），
-#        且取日志必须 GET 跟随 302（HEAD 恒 401）。把「失败/取消」的 run 日志落在本地，
-#        排障时不依赖 GitHub 留存期与网络。
+# TOPEMS 运行日志本地归档（WS04 控制面）v2
+#   为什么存在：GitHub Actions 日志只留 90 天（实测 1–90 天窗口全 200，90 天外 404 BlobNotFound），
+#   且取日志必须 GET 跟随 302（HEAD 恒 401）。把失败 run 的日志提前落到本地，排障不依赖 GitHub 留存期。
 #   用法：
-#     topems-log-archive.sh              # 常规：扫最近 7 天失败/取消 run，缺什么补什么
-#     topems-log-archive.sh --run <id>   # 按需：拉任意一个 run（成功也拉）
-#   产物：/home/tykj/gh-log-archive/YYYY-MM/<run_id>-<conclusion>.zip
-#        状态：/home/tykj/.local/state/log-archive.tsv（run_id \t conclusion \t 文件 \t 字节）
+#     topems-log-archive.sh                     # 常规轮：最近 7 天失败/取消 run，缺什么补什么
+#     topems-log-archive.sh --run <id> [--force]  # 按需拉任意 run；--force 覆盖已归档的
+#   产物：/home/tykj/gh-log-archive/YYYY-MM/<run_id>-<conclusion>.zip   逐 job 全量日志
+#         /home/tykj/gh-log-archive/YYYY-MM/<run_id>-failed.txt      仅失败 job（翻起来快）
+#   状态：/home/tykj/.local/state/log-archive.tsv / .fail.count
 set -uo pipefail
 REPO=paulwy/TOPEMS
 ROOT=/home/tykj/gh-log-archive
 STATE=/home/tykj/.local/state/log-archive.tsv
+FAILN=/home/tykj/.local/state/log-archive.failcount
 LOG=/home/tykj/.local/state/log-archive.log
+ENVF=/home/tykj/.config/topems-webhook.env
 KEEP_DAYS=60
 MIN_FREE_GB=5
+FAIL_ALERT=3          # 连续几轮下载失败才叫人（避免 GitHub 抖动时刷屏）
 say(){ echo "$(date '+%F %T') $*" >> "$LOG"; }
+notify(){             # notify <文本>：读 env 文件里的 TOPEMS_WEBHOOK，没有就只记日志
+  local hook=""
+  [ -r "$ENVF" ] && hook=$(grep -m1 '^TOPEMS_WEBHOOK=' "$ENVF" 2>/dev/null | cut -d= -f2-)
+  hook=${hook:-${TOPEMS_WEBHOOK:-}}
+  [ -z "$hook" ] && return 0
+  curl -s -m 8 -H 'Content-Type: application/json' \
+    -d "{\"msg_type\":\"text\",\"content\":{\"text\":\"[TOPEMS CI][log-archive@$(hostname -s)] $1\"}}" \
+    "$hook" >/dev/null 2>&1 || say "webhook 发送失败"
+}
 mkdir -p "$ROOT" "$(dirname "$STATE")"; touch "$STATE" "$LOG"
 
 free_gb=$(df -BG --output=avail "$ROOT" 2>/dev/null | tail -1 | tr -dc '0-9')
@@ -25,19 +37,30 @@ if [ "$free_gb" -lt "$MIN_FREE_GB" ]; then
   exit 0
 fi
 
-fetch(){                     # fetch <run_id> <conclusion>
-  local id=$1 concl=$2 ym file tmp n
-  if grep -q "^$id	" "$STATE" 2>/dev/null; then return 0; fi
+done_ok(){
+  local id=$1
+  grep -q "^$id	" "$STATE" 2>/dev/null
+}
+
+fetch(){                     # fetch <run_id> <conclusion> <force 0|1>
+  local id=$1 concl=$2 force=${3:-0} ym file tmp n
+  if [ "$force" != "1" ] && done_ok "$id"; then return 0; fi
   ym=$(date '+%Y-%m'); file="$ROOT/$ym/$id-$concl.zip"
   mkdir -p "$ROOT/$ym"; tmp="$file.part"
   for n in 1 2 3; do
-    if curl -sL --fail -m 120 -o "$tmp" \
+    if curl -sL --fail -m 180 -o "$tmp" \
          -H "Authorization: Bearer $(gh auth token)" \
          "https://api.github.com/repos/$REPO/actions/runs/$id/logs" 2>/dev/null && [ -s "$tmp" ]; then
       mv -f "$tmp" "$file"
+      # 只留失败 job 的日志，单独一份 txt：解 zip 翻 20 个 job 太慢
+      : > "$ROOT/$ym/$id-failed.txt"
+      timeout 120 gh run view "$id" --repo "$REPO" --log-failed > "$ROOT/$ym/$id-failed.txt" 2>/dev/null
+      [ -s "$ROOT/$ym/$id-failed.txt" ] || rm -f "$ROOT/$ym/$id-failed.txt"
+      # 同一 run 重复归档时先剔旧行，避免状态表堆重复
+      grep -v "^$id	" "$STATE" > "$STATE.tmp" 2>/dev/null; mv -f "$STATE.tmp" "$STATE" 2>/dev/null || true
       printf '%s\t%s\t%s\t%s\n' "$id" "$concl" "$file" "$(stat -c %s "$file")" >> "$STATE"
-      say "OK   $id ($concl) → $file $(stat -c %s "$file")B"
-      return 0
+      say "OK   $id ($concl) → $file $(stat -c %s "$file")B$([ -f "$ROOT/$ym/$id-failed.txt" ] && echo " +failed.txt $(stat -c %s "$ROOT/$ym/$id-failed.txt")B")"
+      echo 0 > "$FAILN"; return 0
     fi
     sleep $((n*5))
   done
@@ -47,23 +70,35 @@ fetch(){                     # fetch <run_id> <conclusion>
 }
 
 if [ "${1:-}" = "--run" ] && [ -n "${2:-}" ]; then
+  force=0; [ "${3:-}" = "--force" ] && force=1
   concl=$(gh api "repos/$REPO/actions/runs/$2" --jq .conclusion 2>/dev/null); concl=${concl:-unknown}
-  fetch "$2" "$concl"; rc=$?
-  say "on-demand run=$2 rc=$rc"; exit $rc
+  fetch "$2" "$concl" "$force"; rc=$?
+  say "on-demand run=$2 force=$force rc=$rc"; exit $rc
 fi
 
 # 常规轮：最近 7 天、结论为 failure/cancelled/timed_out/startup_failure
 since=$(date -u -d '7 days ago' '+%Y-%m-%dT%H:%M:%SZ')
-tot=0; new=0
+tot=0; new=0; fail=0
 while IFS=$'\t' read -r id concl; do
   [ -z "${id:-}" ] && continue
   tot=$((tot+1))
-  if grep -q "^$id	" "$STATE" 2>/dev/null; then continue; fi   # 已归档，跳过且不计入 new
-  fetch "$id" "$concl" && new=$((new+1))
+  done_ok "$id" && continue                      # 已归档：跳过且不计入 new
+  if fetch "$id" "$concl" 0; then new=$((new+1)); else fail=$((fail+1)); fi
 done < <(gh api "repos/$REPO/actions/runs?per_page=100&created=>=$since" \
            --jq '.workflow_runs[] | select(.status=="completed") | select(.conclusion=="failure" or .conclusion=="cancelled" or .conclusion=="timed_out" or .conclusion=="startup_failure") | "\(.id)\t\(.conclusion)"' 2>/dev/null)
 
+# 连续失败告警：token 过期 / 网络断时不能静默
+if [ "$fail" -gt 0 ]; then
+  c=$(cat "$FAILN" 2>/dev/null || echo 0); c=$((c+1)); echo "$c" > "$FAILN"
+  if [ "$c" -ge "$FAIL_ALERT" ]; then
+    notify "日志归档连续 ${c} 轮下载失败，最近一轮失败 ${fail} 个 run，检查 gh token / 网络"
+    say "ALERT 连续 ${c} 轮失败，已发飞书"; echo 0 > "$FAILN"
+  fi
+elif [ "$tot" -gt 0 ]; then
+  echo 0 > "$FAILN"
+fi
+
 # 清理超期归档
-find "$ROOT" -type f -name '*.zip' -mtime +"$KEEP_DAYS" -delete 2>/dev/null
-say "round done: failure_runs=$tot new=$new keep=${KEEP_DAYS}d free=${free_gb}G size=$(du -sh "$ROOT" 2>/dev/null | cut -f1)"
+find "$ROOT" -type f \( -name '*.zip' -o -name '*-failed.txt' \) -mtime +"$KEEP_DAYS" -delete 2>/dev/null
+say "round done: failure_runs=$tot new=$new fail=$fail keep=${KEEP_DAYS}d free=${free_gb}G size=$(du -sh "$ROOT" 2>/dev/null | cut -f1)"
 exit 0

@@ -650,3 +650,24 @@ self-check 时发现两处「配好了但没管住」：
 顺带澄清一处我自己说错的话：**main 上的 ShellCheck 是 `skipped`，不是 `failed`**（这道门只对 PR 跑）。
 所以 #1947 合并**没有**把 main 弄红；真实风险是「下一个动 `ops/runner/*.sh` 的 PR 会被 SC1090 拦住」。
 #1950 的作用就是这个，别把它当成救火。
+### 13.6 五项收口（2026-12-20 下午）
+
+| # | 做了什么 | 关键数字 / 依据 |
+| --- | --- | --- |
+| 1 | 归档节奏 **15min → 2min** | 我现在是「分钟级近似事件驱动」，不是真事件：真事件（`workflow_run completed`）要在自托管 lane 上跑，得给 ws04 加 host 级标签，还会跟 CI 抢 lane，收益不抵复杂度。2 分钟一轮的代价只是每轮 1 次列表 API（`new=0` 时 0 次下载），实测 09:38 / 09:40 两轮均 `failure_runs=9 new=0 fail=0` |
+| 2 | 归档器加 `--run <id> --force`，并额外存 `--log-failed` 摘要 | 同一个 run：zip 115 KB、失败摘要 **48 KB**——排障先看 txt，需要细节再解 zip |
+| 3 | 归档连续失败 **≥3 轮**发飞书 | `/home/tykj/.local/state/log-archive.failcount` 计数，成功即归零。此前 token 过期只会写 `FAIL` 日志，没人看得见 |
+| 4 | 看门狗阈值**分档**：默认 `150/240`，heavy 宿主（ws10/ws09）`180/300` | 依据是今天真实数据：正常 job 跑过 **92 / 95 / 97 / 114 / 119 分钟**。旧的 `WARN 90 / KILL 120` 意味着**119 分钟那条差 1 分钟就被 KILL**——这是会误杀正常 gate 的 |
+| 5 | webhook 走 systemd **EnvironmentFile** | `/etc/topems-webhook.env`（`0600 root:root`）+ 看门狗 unit drop-in `10-webhook.conf`；`/etc/topems-runner-watchdog.conf` 里的 `WEBHOOK=` 行已删（口令不再躺在会被备份/复制的配置文件里）。控制面侧对应 `~/.config/topems-webhook.env`（`0600 tykj`） |
+
+验收（8 台一致，实测）：
+
+```
+env=600 envkey=1 dropin=yes conf_hook=0 envfiles=/etc/topems-webhook.env
+watchdog md5=9179f446…（8 台同）
+systemd-run --property=EnvironmentFile=… → have_webhook=yes（证明 systemd 上下文真读到了）
+控制面合成 ALERT → #1951 建单，日志 0 条 webhook 失败
+阈值分档：WS04/WS03 → 150/240，WS10/WS09 → 180/300
+```
+
+脚本版本：`runner-watchdog.sh` v3、`lane-reconcile.sh` v7、`log-archive.sh` v2、`webhook-rollout.sh` v2。
