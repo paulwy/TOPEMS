@@ -2232,15 +2232,28 @@ pub async fn revoke_all_sessions(
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /iam/auth/password-policy"), (status = 500, description = "服务内部错误")),
 )]
-pub async fn get_password_policy() -> Json<serde_json::Value> {
+pub async fn get_password_policy(State(state): State<crate::AppState>) -> Json<serde_json::Value> {
+    // P2：从 core_tenant_settings 读取，缺失时回退代码默认（与 seed 同一定义）。
+    let min_length = crate::system_settings::get_u32(
+        &state.db,
+        "security.password_min_length",
+        crate::system_settings::DEFAULT_PASSWORD_MIN_LENGTH,
+    )
+    .await;
+    let require_complexity = crate::system_settings::get_bool(
+        &state.db,
+        "security.password_require_complexity",
+        crate::system_settings::DEFAULT_PASSWORD_REQUIRE_COMPLEXITY,
+    )
+    .await;
     Json(serde_json::json!({
         "code": 200, "success": true,
         "data": {
-            "min_length": 8,
+            "min_length": min_length,
             "max_length": 64,
-            "require_uppercase": true,
-            "require_lowercase": true,
-            "require_digit": true,
+            "require_uppercase": require_complexity,
+            "require_lowercase": require_complexity,
+            "require_digit": require_complexity,
             "require_special_char": false,
             "password_expiry_days": 90,
             "cannot_reuse_last": 5
@@ -2257,11 +2270,21 @@ pub async fn get_password_policy() -> Json<serde_json::Value> {
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /iam/auth/security-settings"), (status = 500, description = "服务内部错误")),
 )]
-pub async fn get_security_settings() -> Json<serde_json::Value> {
+pub async fn get_security_settings(
+    State(state): State<crate::AppState>,
+) -> Json<serde_json::Value> {
+    // P2：会话超时以 core_tenant_settings 为准，默认 60（与 seed 及
+    // SecuritySettings::default 一致）。历史上这里硬编码 120，与 seed 分叉。
+    let session_timeout_minutes = crate::system_settings::get_u32(
+        &state.db,
+        "security.session_timeout_minutes",
+        crate::system_settings::DEFAULT_SESSION_TIMEOUT_MINUTES,
+    )
+    .await;
     Json(serde_json::json!({
         "code": 200, "success": true,
         "data": {
-            "session_timeout_minutes": 120,
+            "session_timeout_minutes": session_timeout_minutes,
             "refresh_token_rotation": true,
             "mfa_enabled": false,
             "login_attempt_limit": 5,

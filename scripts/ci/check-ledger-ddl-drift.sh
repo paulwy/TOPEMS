@@ -11,6 +11,11 @@ cd "$ROOT_DIR" || exit 1
 
 RELEVANT_RE='^(database/(migrations|baseline|postgres|init)/|database/checksums\.txt|database/migration_drift_assertions\.json|scripts/migration/|scripts/ci/check-ledger-ddl-drift)'
 
+# 推送范围基线统一走 scripts/lib/git-push-base.sh：新分支首推时没有 @{u}，
+# 直接回退首提交会把全史文件都算成本次改动（#1813 只改两个 .md 也被判「涉及迁移」而强制连库）。
+# shellcheck source=scripts/lib/git-push-base.sh
+. "$ROOT_DIR/scripts/lib/git-push-base.sh"
+
 # --selftest：跑检查器自测 + 验本 wrapper 的路径判据。用 here-string 而非管道，
 # 避免 `git diff | grep -q` 在 pipefail 下被 SIGPIPE 判成「无改动」（恒 SKIP 的老病）。
 if [ "${1:-}" = "--selftest" ]; then
@@ -33,6 +38,13 @@ if [ "${1:-}" = "--selftest" ]; then
   expect_path "scripts/migration/check-ledger-ddl-drift.mjs" hit
   expect_path "apps/web/src/pages/orders.tsx" miss
   expect_path "svc/srm/src/lib.rs" miss
+  # 只改文档的 PR 不该被判「涉及迁移」（#1813 误触发的现场就是这种改动面）
+  expect_path "AGENTS.md" miss
+  expect_path "docs/developer/git-workflow.md" miss
+  if ! bash "$ROOT_DIR/scripts/lib/git-push-base.sh" --selftest; then
+    echo "[Gate DRIFT] SELFTEST FAIL：推送范围基线解析未通过自测"
+    fail=1
+  fi
   if [ "$fail" -ne 0 ]; then exit 1; fi
   echo "[Gate DRIFT] SELFTEST PASS：检查器判据 12 态 + 路径过滤（迁移/清单命中，业务代码不误拦）"
   exit 0
@@ -40,14 +52,7 @@ fi
 
 if [ -z "${MIGRATION_DRIFT_FORCE:-}" ]; then
   upstream="$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)"
-  if [ -n "$upstream" ]; then
-    base="$(git merge-base HEAD "$upstream" 2>/dev/null || true)"
-  else
-    base=""
-  fi
-  if [ -z "${base:-}" ]; then
-    base="$(git rev-list --max-parents=0 HEAD | tail -n 1)"
-  fi
+  base="$(resolve_push_base "$upstream")"
 
   # 注意：不能写成 `git diff ... | grep -Eq`。本脚本开了 set -o pipefail，
   # grep -q 命中即退出会让 git 收到 SIGPIPE（退出码 141），整条管道判失败，

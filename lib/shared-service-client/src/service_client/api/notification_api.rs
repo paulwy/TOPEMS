@@ -97,6 +97,11 @@ impl TypedServiceClient<NotificationApi> {
         self.delete(&self.build_path(&path)).await
     }
 
+    /// 删除本人已读通知（移动端「清空已读」）
+    pub async fn delete_read_notifications(&self) -> ServiceClientResult<serde_json::Value> {
+        self.delete(&self.build_path("/notifications/read")).await
+    }
+
     /// 获取通知统计
     pub async fn get_stats(&self) -> ServiceClientResult<serde_json::Value> {
         self.get(&self.build_path("/notifications/stats/me")).await

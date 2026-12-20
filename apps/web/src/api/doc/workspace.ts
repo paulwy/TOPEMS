@@ -23,20 +23,22 @@
 import apiClient from '../client';
 import type { ApiResponse, PaginatedResponse } from '../client';
 
+/**
+ * 工作区。字段与后端一一对应——**不写库里没有的东西**：
+ * `type` / `icon` / `is_default` / `storage_limit` / `member_count` 在
+ * `public.core_doc_workspaces` 里没有落点，此前是前端单方面虚构，
+ * 拿到的永远是 `undefined`，故一并删除；条目数用 `item_count`，
+ * 文档数与占用空间由后端按 `workspace_items → documents` 真实聚合。
+ */
 export interface DocWorkspace {
   id: string;
   name: string;
   description?: string;
-  icon?: string;
   color?: string;
-  type: 'personal' | 'team' | 'organization' | 'project';
-  member_count: number;
+  owner?: string;
+  item_count: number;
   document_count: number;
   storage_used: number;
-  storage_limit?: number;
-  is_default: boolean;
-  created_by: string;
-  created_by_name?: string;
   created_at: string;
   updated_at: string;
 }
@@ -44,18 +46,13 @@ export interface DocWorkspace {
 export interface CreateWorkspaceRequest {
   name: string;
   description?: string;
-  icon?: string;
   color?: string;
-  type?: 'personal' | 'team' | 'organization' | 'project';
-  member_ids?: string[];
 }
 
 export interface UpdateWorkspaceRequest {
   name?: string;
   description?: string;
-  icon?: string;
   color?: string;
-  member_ids?: string[];
 }
 
 export interface DocTreeNode {
@@ -96,20 +93,15 @@ export interface WorkspaceStats {
   total_documents: number;
   total_folders: number;
   total_size: number;
-  total_members: number;
   recently_modified: number;
-  storage_percentage: number;
   by_type: Array<{ type: string; count: number; size: number }>;
 }
 
 export const docWorkspaceApi = {
   // ==================== 工作区管理 ====================
 
-  listWorkspaces: async (params?: {
-    type?: DocWorkspace['type'];
-    include_personal?: boolean;
-  }): Promise<ApiResponse<DocWorkspace[]>> => {
-    return apiClient.doc.get('/workspaces', { params });
+  listWorkspaces: async (): Promise<ApiResponse<DocWorkspace[]>> => {
+    return apiClient.doc.get('/workspaces');
   },
 
   getWorkspace: async (id: string): Promise<ApiResponse<DocWorkspace>> => {

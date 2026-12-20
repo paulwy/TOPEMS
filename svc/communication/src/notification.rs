@@ -20,8 +20,8 @@ use crate::models::{
     CategoryPreferenceUpdate, ChannelMetrics, ChannelQuery, CreateChannelRequest,
     CreateSubscriptionRequest, CreateTemplateRequest, DeliveryQuery, DeliveryStatsQuery,
     GlobalMuteRequest, NotificationChannel, NotificationQuery, PreferencesUpdate, QuietHoursUpdate,
-    SendNotificationRequest, SubscriptionQuery, UpdateChannelRequest, UpdateSubscriptionRequest,
-    UpdateTemplateRequest,
+    SendNotificationRequest, StarNotificationRequest, SubscriptionQuery, UpdateChannelRequest,
+    UpdateSubscriptionRequest, UpdateTemplateRequest,
 };
 
 /// 通知优先级枚举
@@ -249,7 +249,7 @@ pub async fn send_notification(
         only_own_schema_query!("public", r#"
         INSERT INTO public.core_notifications (id, user_id, title, content, notification_type, priority, data, tenant_id, created_at)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
-        RETURNING id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at
+        RETURNING id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at, COALESCE(is_starred, false) AS is_starred
         "#),
     )
     .bind(id)
@@ -277,6 +277,7 @@ pub async fn send_notification(
                 "channels": channels,
                 "created_at": row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
                 "read_at": row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("read_at"),
+                "is_starred": row.get::<bool, _>("is_starred"),
             });
 
             // 如果需要同时发送邮件
@@ -616,7 +617,7 @@ pub async fn list_notifications(
 
     let result = sqlx::query(
         only_own_schema_query!("public", r#"
-        SELECT id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at, archived_at
+        SELECT id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at, archived_at, COALESCE(is_starred, false) AS is_starred
         FROM public.core_notifications
         WHERE user_id = $1
           AND deleted_at IS NULL
@@ -655,6 +656,7 @@ pub async fn list_notifications(
                         "created_at": row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
                         "read_at": row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("read_at"),
                         "archived_at": row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("archived_at"),
+                        "is_starred": row.get::<bool, _>("is_starred"),
                     })
                 })
                 .collect();
@@ -1187,7 +1189,7 @@ pub async fn get_unread_notifications(
 
     let result = sqlx::query(
         only_own_schema_query!("public", r#"
-        SELECT id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at, archived_at
+        SELECT id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at, archived_at, COALESCE(is_starred, false) AS is_starred
         FROM public.core_notifications
         WHERE user_id = $1
           AND deleted_at IS NULL
@@ -1225,6 +1227,7 @@ pub async fn get_unread_notifications(
                         "created_at": row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
                         "read_at": row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("read_at"),
                         "archived_at": row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("archived_at"),
+                        "is_starred": row.get::<bool, _>("is_starred"),
                     })
                 })
                 .collect();
@@ -1486,6 +1489,110 @@ pub async fn delete_all_notifications(
     }
 }
 
+/// 删除当前用户已读的通知（移动端「清空已读」）
+///
+/// 上游长期没有这个语义：`DELETE /notification/notifications/{id}` 会把字面量 `read`
+/// 当成 id 解析成 400，移动端只能返回「成功空操作」，用户点完清空、刷新后已读通知还在。
+/// 这里补真实查询：只清 `is_read = TRUE` 且未软删的本人通知。
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["communication:notification:write"])),
+    path = "/notification/notifications/read",
+    // 与 mobile 的同名 handler 撞 operationId；显式给新端点加域后缀，
+    // 避免生成器去重时把「已文档化」的 mobile 端点改名。
+    operation_id = "delete_read_notifications_communication",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "notification"
+)]
+pub async fn delete_read_notifications(
+    State(db): State<Db>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+) -> Response {
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        tracing::error!("rls txn missing: RLS 事务中间件未注入");
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
+    };
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 RLS 事务作用域失败: {}", e);
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
+        }
+    };
+
+    let user_id = match Uuid::parse_str(&claims.sub) {
+        Ok(id) => id,
+        Err(e) => {
+            tracing::error!("Invalid user ID: {}", e);
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
+        }
+    };
+
+    tracing::info!("Deleting read notifications for user: {}", claims.username);
+
+    let result = sqlx::query(only_own_schema_query!(
+        "public",
+        "UPDATE public.core_notifications SET deleted_at = NOW() \
+         WHERE user_id = $1 AND is_read = TRUE AND deleted_at IS NULL"
+    ))
+    .bind(user_id)
+    .execute(&mut scope)
+    .await;
+
+    match result {
+        Ok(r) => Json(serde_json::json!({
+            "success": true,
+            "message": format!("Deleted {} read notifications", r.rows_affected()),
+            "data": {
+                "deleted_count": r.rows_affected()
+            }
+        }))
+        .into_response(),
+        Err(e) => {
+            tracing::error!("Failed to delete read notifications: {}", e);
+            err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": format!("Failed to delete read notifications: {}", e),
+                    "data": null,
+                    "code": 500
+                }),
+            )
+        }
+    }
+}
+
 /// 获取单个通知详情
 #[utoipa::path(
     get,
@@ -1557,7 +1664,7 @@ pub async fn get_notification(
 
     let result = sqlx::query(
         only_own_schema_query!("public", r#"
-        SELECT id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at
+        SELECT id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at, COALESCE(is_starred, false) AS is_starred
         FROM public.core_notifications
         WHERE id = $1 AND user_id = $2
         "#),
@@ -1580,6 +1687,7 @@ pub async fn get_notification(
                 "data": row.get::<Option<serde_json::Value>, _>("data"),
                 "created_at": row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
                 "read_at": row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("read_at"),
+                "is_starred": row.get::<bool, _>("is_starred"),
             });
 
             Json(serde_json::json!({
@@ -1751,6 +1859,128 @@ pub async fn mark_as_unread(
                 "data": null
             }))
             .into_response()
+        }
+    }
+}
+
+/// 星标 / 取消星标（幂等 set 语义：重复调用同一 starred 值结果一致）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["communication:notification:write"])),
+    path = "/notification/notifications/{id}/star",
+    params(
+        ("id" = String, Path, description = "Notification ID")
+    ),
+    request_body = StarNotificationRequest,
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 403, description = "权限不足"),
+        (status = 404, description = "通知不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "notification"
+)]
+pub async fn set_notification_starred(
+    State(db): State<Db>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    Json(body): Json<StarNotificationRequest>,
+) -> Response {
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        tracing::error!("rls txn missing: RLS 事务中间件未注入");
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
+    };
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 RLS 事务作用域失败: {}", e);
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
+        }
+    };
+
+    let user_id = match Uuid::parse_str(&claims.sub) {
+        Ok(id) => id,
+        Err(e) => {
+            tracing::error!("Invalid user ID: {}", e);
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
+        }
+    };
+
+    // 归属校验与更新合并为一条 UPDATE（WHERE 同时限定 id + user_id + 未删除），
+    // 不做「先查再改」的 TOCTOU 窗口；0 行即不存在或不属于当前用户。
+    let result = sqlx::query(only_own_schema_query!(
+        "public",
+        r#"
+        UPDATE public.core_notifications
+        SET is_starred = $3
+        WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
+        RETURNING is_starred
+        "#
+    ))
+    .bind(id)
+    .bind(user_id)
+    .bind(body.starred)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match result {
+        Ok(Some(row)) => {
+            let starred = row.get::<bool, _>("is_starred");
+            Json(serde_json::json!({
+                "success": true,
+                "message": if starred { "Notification starred" } else { "Notification unstarred" },
+                "data": { "id": id, "is_starred": starred }
+            }))
+            .into_response()
+        }
+        Ok(None) => err_body(
+            404,
+            serde_json::json!({
+                "success": false,
+                "message": "Notification not found",
+                "data": null,
+                "code": 404
+            }),
+        ),
+        Err(e) => {
+            tracing::error!("Failed to set notification starred: {}", e);
+            err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": format!("Failed to set notification starred: {}", e),
+                    "data": null,
+                    "code": 500
+                }),
+            )
         }
     }
 }
@@ -2525,7 +2755,7 @@ pub async fn list_archived_notifications(
 
     let result = sqlx::query(
         only_own_schema_query!("public", r#"
-        SELECT id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at, archived_at
+        SELECT id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at, archived_at, COALESCE(is_starred, false) AS is_starred
         FROM public.core_notifications
         WHERE user_id = $1
           AND deleted_at IS NULL
@@ -2565,6 +2795,7 @@ pub async fn list_archived_notifications(
                         "created_at": row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
                         "read_at": row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("read_at"),
                         "archived_at": row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("archived_at"),
+                        "is_starred": row.get::<bool, _>("is_starred"),
                     })
                 })
                 .collect();

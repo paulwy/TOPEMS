@@ -368,16 +368,21 @@ export interface AssetTransfer {
   updated_at: string;
 }
 
+/**
+ * 资产调拨单创建请求：与 `svc/erp/src/modules/asset_transfer.rs::CreateAssetTransferRequest`
+ * 逐字段对齐。`responsible_id` / `responsible_person` 后端从未接收（列也不存在），
+ * 传入只会被静默丢弃，故删除；责任人改走 `to_responsible_id`（HRM 员工 uuid）。
+ */
 export interface CreateAssetTransferRequest {
   asset_id: string;
-  from_department_id?: string;
   from_department?: string;
+  from_department_id?: string;
   from_location?: string;
-  to_department_id?: string;
+  from_responsible_id?: string;
   to_department?: string;
+  to_department_id?: string;
   to_location?: string;
-  responsible_id?: string;
-  responsible_person?: string;
+  to_responsible_id?: string;
   transfer_date: string;
   reason: string;
   description?: string;
