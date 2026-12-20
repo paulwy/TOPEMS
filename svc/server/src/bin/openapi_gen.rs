@@ -52,6 +52,31 @@ fn normalize_path(path: &str, domain: &str) -> String {
 
 static REFRESH_META: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// `--refresh-contract`：把「代码事实」字段（requestBody / responses）改为以注解为准。
+/// 默认关闭以保持历史产出稳定；开启后 base 只保留注解没声明的键。
+static REFRESH_CONTRACT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// 契约字段变动明细（仅 `--refresh-contract` 下写入，退出前统一打印）。
+static CONTRACT_LOG: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// 明细去重集合：同一 path+method 会被多个域 ApiDoc 重复登记（`/plugins/health`
+/// 等被多个服务同时收录），不去重会把同一处变动记十几遍、把计数放大成噪音。
+static CONTRACT_SEEN: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+    std::sync::OnceLock::new();
+
+fn contract_log(msg: String) {
+    let seen_cell =
+        CONTRACT_SEEN.get_or_init(|| std::sync::Mutex::new(std::collections::HashSet::new()));
+    if let Ok(mut seen) = seen_cell.lock() {
+        if !seen.insert(msg.clone()) {
+            return;
+        }
+    }
+    if let Ok(mut g) = CONTRACT_LOG.lock() {
+        g.push(msg);
+    }
+}
+
 fn is_shadow_operation_id(s: &str) -> bool {
     s.trim().is_empty() || s.contains("_doc_") || s.starts_with("_doc")
 }
@@ -173,6 +198,147 @@ fn path_slug(path: &str) -> String {
     }
 }
 
+/// 对比 base 与注解的 responses 状态码集合。
+///
+/// 返回 `(注解独有码, base 独有码)`。纯函数，便于对账测试。
+fn diff_response_codes(
+    base: Option<&Map<String, Value>>,
+    doc: &Map<String, Value>,
+) -> (Vec<String>, Vec<String>) {
+    let mut doc_only: Vec<String> = Vec::new();
+    let mut base_only: Vec<String> = Vec::new();
+    for code in doc.keys() {
+        if base.is_none_or(|b| !b.contains_key(code)) {
+            doc_only.push(code.clone());
+        }
+    }
+    if let Some(b) = base {
+        for code in b.keys() {
+            if !doc.contains_key(code) {
+                base_only.push(code.clone());
+            }
+        }
+    }
+    doc_only.sort();
+    base_only.sort();
+    (doc_only, base_only)
+}
+
+/// 未进 spec 的契约缺口计数（默认模式下只统计不改写，退出前提示）。
+static MISSING_CONTRACT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static MISSING_SAMPLES: std::sync::OnceLock<std::sync::Mutex<Vec<String>>> =
+    std::sync::OnceLock::new();
+/// 缺口去重集合：同一 path+method 会被多域 ApiDoc 重复登记，不去重会把 300 报成几千。
+static MISSING_SEEN: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+    std::sync::OnceLock::new();
+
+fn note_missing_contract(msg: String) {
+    let seen = MISSING_SEEN.get_or_init(|| std::sync::Mutex::new(std::collections::HashSet::new()));
+    if let Ok(mut seen) = seen.lock() {
+        if !seen.insert(msg.clone()) {
+            return;
+        }
+    }
+    MISSING_CONTRACT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let cell = MISSING_SAMPLES.get_or_init(|| std::sync::Mutex::new(Vec::new()));
+    if let Ok(mut g) = cell.lock() {
+        if g.len() < 10 {
+            g.push(msg);
+        }
+    }
+}
+
+/// 合并单个操作的「代码事实」字段：`requestBody` 与 `responses`。
+///
+/// 两类信息规则不同：
+/// - **结构/事实**（requestBody、responses 的状态码与 schema）来自真实 handler，
+///   注解是唯一可靠来源；手工 base 里的同名字段只是历史快照。
+/// - **文案**（summary / description / operationId / tags）是人工精修资产，
+///   仍由 base 优先（见 `REFRESH_META` 分支，只替换影子模板）。
+///
+/// `refresh = false`（默认）保持历史产出不变：requestBody 只在 base 缺时补，
+/// responses 一个字节都不动 —— 这既是历史行为，也是「给已有端点新增状态码、
+/// 重跑生成器仍不生效」的成因。此时**只统计**注解有、base 没有的状态码，
+/// 退出前以一行提示报出缺口规模，让缺口不再静默。
+///
+/// `refresh = true`（`--refresh-contract`）时：
+/// - requestBody：注解有就覆盖（代码删了请求体也能落地）；
+/// - responses：**按状态码逐码合并** —— 注解声明的码以注解为准，注解没声明的码
+///   保留 base。401/403/500 这类通用错误码多由中间件产生、注解通常不写，
+///   整段替换会把它们抹掉；逐码合并既能让新增的 400/409 进来，也不误删通用码。
+fn merge_operation_contract(
+    existing: &mut Map<String, Value>,
+    op: &Value,
+    path: &str,
+    method: &str,
+    refresh: bool,
+) {
+    // ---- requestBody ----
+    if let Some(rb) = op.get("requestBody") {
+        match existing.get("requestBody") {
+            None => {
+                existing.insert("requestBody".to_string(), rb.clone());
+            }
+            Some(cur) if refresh => {
+                if cur != rb {
+                    existing.insert("requestBody".to_string(), rb.clone());
+                    contract_log(format!("~ {method} {path} requestBody 以注解为准"));
+                }
+            }
+            Some(_) => {}
+        }
+    }
+
+    // ---- responses ----
+    let Some(doc_resp) = op.get("responses").and_then(|v| v.as_object()) else {
+        return;
+    };
+    let base_resp_snapshot = existing
+        .get("responses")
+        .and_then(|v| v.as_object())
+        .cloned();
+
+    if !refresh {
+        let (doc_only, _) = diff_response_codes(base_resp_snapshot.as_ref(), doc_resp);
+        for code in doc_only {
+            note_missing_contract(format!("{method} {path} responses[{code}]"));
+        }
+        return;
+    }
+
+    let entry = existing
+        .entry("responses".to_string())
+        .or_insert_with(|| Value::Object(Map::new()));
+    if !entry.is_object() {
+        *entry = Value::Object(Map::new());
+    }
+    let Some(base_resp) = entry.as_object_mut() else {
+        return;
+    };
+    let (doc_only, base_only) = diff_response_codes(Some(base_resp), doc_resp);
+    for code in &doc_only {
+        contract_log(format!("+ {method} {path} responses[{code}] 注解新增"));
+    }
+    // 注解未声明、仅 base 有的码：保留并登记，便于人工判断是否为幽灵码。
+    for code in &base_only {
+        contract_log(format!(
+            "· {method} {path} responses[{code}] 仅 base 有（保留，请人工确认是否幽灵码）"
+        ));
+    }
+    for (code, spec) in doc_resp {
+        match base_resp.get(code) {
+            Some(cur) if cur == spec => {}
+            Some(_) => {
+                contract_log(format!("~ {method} {path} responses[{code}] 以注解为准"));
+                base_resp.insert(code.clone(), spec.clone());
+            }
+            None => {
+                base_resp.insert(code.clone(), spec.clone());
+            }
+        }
+    }
+}
+
 fn merge_paths(
     base: &mut Map<String, Value>,
     doc_paths: Option<&Map<String, Value>>,
@@ -185,17 +351,20 @@ fn merge_paths(
             // 此前"base 优先整体跳过"会吞掉给已有路径补的新 method（如 POST /tickets/{id}/sla）
             // 已有 method 仍以 base 为准，但 requestBody 缺失时用注解补齐：
             // 否则补了 request_body 注解重跑生成器，契约里依旧没有请求体。
+            let path_for_log = final_path.clone();
             base.entry(final_path)
                 .and_modify(|v| {
                     if let (Some(b), Some(d)) = (v.as_object_mut(), ops.as_object()) {
                         for (m, op) in d {
                             match b.get_mut(m) {
                                 Some(Value::Object(existing)) => {
-                                    if let Some(rb) = op.get("requestBody") {
-                                        existing
-                                            .entry("requestBody".to_string())
-                                            .or_insert_with(|| rb.clone());
-                                    }
+                                    merge_operation_contract(
+                                        existing,
+                                        op,
+                                        &path_for_log,
+                                        m,
+                                        REFRESH_CONTRACT.load(std::sync::atomic::Ordering::Relaxed),
+                                    );
                                     if REFRESH_META.load(std::sync::atomic::Ordering::Relaxed) {
                                         // 仅替换"影子/空"operationId，保持既有手工/历史命名稳定
                                         let cur_oid = existing
@@ -453,6 +622,9 @@ fn main() {
     // base 为空或仍是「文档用：」影子模板时替换，保留人工精选描述。
     // --no-dedupe-operation-ids：关闭 operationId 去重（默认开启，OpenAPI 要求全局唯一）
     let dedupe = !args.iter().any(|a| a == "--no-dedupe-operation-ids");
+    // --refresh-contract：requestBody / responses 以注解为准（默认关闭，历史产出不变）
+    let refresh_contract = args.iter().any(|a| a == "--refresh-contract");
+    REFRESH_CONTRACT.store(refresh_contract, std::sync::atomic::Ordering::Relaxed);
     REFRESH_META.store(
         args.iter().any(|a| a == "--refresh-meta"),
         std::sync::atomic::Ordering::Relaxed,
@@ -776,5 +948,153 @@ fn main() {
     for k in &added {
         println!("  + {k}");
     }
+    if !refresh_contract {
+        let missing = MISSING_CONTRACT.load(std::sync::atomic::Ordering::Relaxed);
+        if missing > 0 {
+            println!(
+                "提示：{missing} 处 responses 状态码仅存在于注解、未进 spec（要落地跑 --refresh-contract）"
+            );
+            if let Some(samples) = MISSING_SAMPLES.get() {
+                if let Ok(g) = samples.lock() {
+                    for m in g.iter() {
+                        println!("  ? {m}");
+                    }
+                }
+            }
+        }
+    }
+    if refresh_contract {
+        let entries = CONTRACT_LOG.lock().map(|g| g.clone()).unwrap_or_default();
+        let (added, replaced) = entries.iter().fold((0usize, 0usize), |(a, r), l| {
+            if l.starts_with("+ ") {
+                (a + 1, r)
+            } else if l.starts_with("~ ") {
+                (a, r + 1)
+            } else {
+                (a, r)
+            }
+        });
+        let base_only = entries.iter().filter(|l| l.starts_with("· ")).count();
+        println!(
+            "契约字段刷新（--refresh-contract）：注解新增 {} 处、覆盖 {} 处、仅 base 保留 {} 处",
+            added, replaced, base_only
+        );
+        for l in entries.iter().take(200) {
+            println!("  {l}");
+        }
+        if entries.len() > 200 {
+            println!("  ...（另有 {} 处未展开）", entries.len() - 200);
+        }
+    }
     println!("已写入 {out_path}");
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
+mod contract_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn obj(v: serde_json::Value) -> Map<String, Value> {
+        v.as_object().cloned().unwrap()
+    }
+
+    #[test]
+    fn default_mode_leaves_existing_responses_untouched() {
+        let mut existing = obj(json!({"responses": {"200": {"description": "base 旧"}}}));
+        let op =
+            json!({"responses": {"200": {"description": "注解新"}, "400": {"description": "bad"}}});
+        merge_operation_contract(&mut existing, &op, "/api/x", "post", false);
+        assert_eq!(
+            existing["responses"],
+            json!({"200": {"description": "base 旧"}})
+        );
+    }
+
+    #[test]
+    fn default_mode_still_backfills_missing_request_body() {
+        let mut existing = obj(json!({"responses": {}}));
+        let op = json!({"requestBody": {"required": true}});
+        merge_operation_contract(&mut existing, &op, "/api/x", "post", false);
+        assert_eq!(existing["requestBody"], json!({"required": true}));
+    }
+
+    #[test]
+    fn refresh_adds_codes_declared_only_in_annotations() {
+        let mut existing = obj(json!({"responses": {"200": {"description": "ok"}}}));
+        let op = json!({"responses": {"200": {"description": "ok"}, "400": {"description": "invalid status"}}});
+        merge_operation_contract(&mut existing, &op, "/api/x", "post", true);
+        let codes: Vec<&String> = existing["responses"].as_object().unwrap().keys().collect();
+        assert!(
+            codes.contains(&&"400".to_string()),
+            "缺少注解新增的 400：{codes:?}"
+        );
+    }
+
+    #[test]
+    fn refresh_overrides_same_code_but_keeps_base_only_codes() {
+        let mut existing = obj(json!({
+            "responses": {
+                "200": {"description": "旧描述"},
+                "401": {"description": "未认证（中间件产生，注解不写）"},
+                "500": {"description": "兜底"}
+            }
+        }));
+        let op = json!({"responses": {"200": {"description": "新描述"}, "409": {"description": "冲突"}}});
+        merge_operation_contract(&mut existing, &op, "/api/x", "put", true);
+        let resp = existing["responses"].as_object().unwrap();
+        assert_eq!(
+            resp["200"]["description"],
+            json!("新描述"),
+            "同码应以注解为准"
+        );
+        assert!(resp.contains_key("409"), "注解新增码应并入");
+        assert!(resp.contains_key("401"), "仅 base 有的通用码不得被抹掉");
+        assert!(resp.contains_key("500"), "仅 base 有的兜底码不得被抹掉");
+    }
+
+    #[test]
+    fn refresh_overrides_request_body_so_code_deletion_lands() {
+        let mut existing = obj(json!({"requestBody": {"required": true, "old": true}}));
+        let op = json!({"requestBody": {"required": false}});
+        merge_operation_contract(&mut existing, &op, "/api/x", "post", true);
+        assert_eq!(existing["requestBody"], json!({"required": false}));
+    }
+
+    #[test]
+    fn diff_response_codes_separates_doc_only_and_base_only() {
+        let doc = obj(json!({"200": {}, "400": {}}));
+        let base = obj(json!({"200": {}, "401": {}}));
+        let (doc_only, base_only) = diff_response_codes(Some(&base), &doc);
+        assert_eq!(doc_only, vec!["400".to_string()]);
+        assert_eq!(base_only, vec!["401".to_string()]);
+    }
+
+    #[test]
+    fn diff_response_codes_without_base_reports_all_as_doc_only() {
+        let doc = obj(json!({"200": {}, "500": {}}));
+        let (doc_only, base_only) = diff_response_codes(None, &doc);
+        assert_eq!(doc_only, vec!["200".to_string(), "500".to_string()]);
+        assert!(base_only.is_empty());
+    }
+
+    #[test]
+    fn contract_log_dedupes_repeated_entries() {
+        // 同一 operation 被多域 ApiDoc 重复登记时只应记一条
+        let msg = "~ get /api/__dedupe_probe responses[200] 以注解为准".to_string();
+        contract_log(msg.clone());
+        contract_log(msg.clone());
+        contract_log(msg.clone());
+        let entries = CONTRACT_LOG.lock().unwrap();
+        let hits = entries.iter().filter(|e| **e == msg).count();
+        assert_eq!(hits, 1, "同一变动应只登记一条，实际 {hits}");
+    }
+
+    #[test]
+    fn refresh_without_annotation_responses_keeps_base_intact() {
+        let mut existing = obj(json!({"responses": {"200": {"description": "ok"}}}));
+        let op = json!({"summary": "没有 responses 注解"});
+        merge_operation_contract(&mut existing, &op, "/api/x", "get", true);
+        assert_eq!(existing["responses"], json!({"200": {"description": "ok"}}));
+    }
 }

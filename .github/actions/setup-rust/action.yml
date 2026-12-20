@@ -105,7 +105,16 @@ runs:
               ;;
           esac
         fi
-        protoc --version
+        # 降级路径不能再用 `protoc --version` 判死：上面「双源都挂 → 跳过安装」是刻意
+        # 降级（K54 补），但这一步无条件跑 `protoc --version`，bash -e 下 127 直接把整个
+        # job 判红，等于把降级决定又撤销了——2026-12-14 的 W6-C（153336322490）就是这样
+        # 在 setup 阶段死的，跟 PR 改了什么毫无关系。改成「有就报版本，没有就留痕继续」。
+        if command -v protoc >/dev/null 2>&1; then
+          protoc --version
+        else
+          echo "WARN: 本 job 无 protoc（宿主未预装且下载失败）。依赖 protoc 的 crate 会在编译期自己报错；自建宿主请预装：sudo apt-get install -y protobuf-compiler" >&2
+          echo "protoc_skipped=1" >> "$GITHUB_ENV"
+        fi
 
     - name: Install sccache（GitHub 托管 runner：走 action 下载）
       if: ${{ inputs.enable-sccache == 'true' && runner.environment != 'self-hosted' }}

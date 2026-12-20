@@ -400,7 +400,7 @@ const PmProjectDetailPage: React.FC = () => {
                   phases.map((phase: ProjectPhase) => (
                     <TableRow
                       key={phase.id}
-                      sx={{ '&:hover': { bgcolor: 'grey.50' } }}
+                      sx={{ '&:hover': { bgcolor: 'var(--surface-2)' } }}
                     >
                       <TableCell>
                         <Box>
@@ -546,7 +546,7 @@ const PmProjectDetailPage: React.FC = () => {
                   milestones.map((milestone: ProjectMilestone) => (
                     <TableRow
                       key={milestone.id}
-                      sx={{ '&:hover': { bgcolor: 'grey.50' } }}
+                      sx={{ '&:hover': { bgcolor: 'var(--surface-2)' } }}
                     >
                       <TableCell>
                         <Box>
@@ -889,7 +889,7 @@ const PmProjectDetailPage: React.FC = () => {
                   bgcolor: 'var(--surface-2)',
                   borderLeft: '3px solid',
                   borderColor: 'primary.main',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                 }}
               >
                 <Typography
@@ -911,7 +911,7 @@ const PmProjectDetailPage: React.FC = () => {
                   bgcolor: 'var(--surface-2)',
                   borderLeft: '3px solid',
                   borderColor: 'success.main',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                 }}
               >
                 <Typography
@@ -933,7 +933,7 @@ const PmProjectDetailPage: React.FC = () => {
                   bgcolor: 'var(--surface-2)',
                   borderLeft: '3px solid',
                   borderColor: 'warning.main',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                 }}
               >
                 <Typography
@@ -955,7 +955,7 @@ const PmProjectDetailPage: React.FC = () => {
                   bgcolor: 'var(--surface-2)',
                   borderLeft: '3px solid',
                   borderColor: 'secondary.main',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                 }}
               >
                 <Typography
@@ -971,7 +971,9 @@ const PmProjectDetailPage: React.FC = () => {
                   -
                 </Typography>
               </Box>
-              <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 3 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)' }}
+              >
                 <Typography
                   variant='body2'
                   sx={{ color: 'text.secondary', mb: 0.5 }}

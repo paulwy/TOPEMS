@@ -181,7 +181,7 @@ const AdvancedFilterPanel = <T extends Record<string, unknown>>({
                       gap: 1,
                       p: 1,
                       bgcolor: 'action.hover',
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                     }}
                   >
                     <FormControl

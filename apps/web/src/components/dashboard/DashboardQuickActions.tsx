@@ -59,7 +59,7 @@ export const DashboardQuickActions: React.FC<DashboardQuickActionsProps> = ({
               justifyContent: 'center',
               gap: 1,
               padding: 2,
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               backgroundColor: action.bgColor,
               transition: 'all 0.3s ease',
               '&:hover': {
@@ -76,7 +76,7 @@ export const DashboardQuickActions: React.FC<DashboardQuickActionsProps> = ({
               sx={{
                 width: 48,
                 height: 48,
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 backgroundColor: 'background.paper',
                 display: 'flex',
                 alignItems: 'center',

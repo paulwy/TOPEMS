@@ -124,7 +124,7 @@ const MonitorThresholdsPage: React.FC = () => {
               sx={{
                 width: 34,
                 height: 34,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 bgcolor: row.scope === 'platform' ? 'warning.50' : 'primary.50',
                 display: 'flex',
                 alignItems: 'center',
@@ -227,7 +227,14 @@ const MonitorThresholdsPage: React.FC = () => {
 
   const headerContent = (
     <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 2 }}>
-      <Box sx={{ flex: '1 1 180px', p: 2, bgcolor: 'var(--surface-2)', borderRadius: 3 }}>
+      <Box
+        sx={{
+          flex: '1 1 180px',
+          p: 2,
+          bgcolor: 'var(--surface-2)',
+          borderRadius: 'var(--radius-lg, 12px)',
+        }}
+      >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
           <Activity size={16} />
           <Typography
@@ -244,7 +251,14 @@ const MonitorThresholdsPage: React.FC = () => {
           {rows.length}
         </Typography>
       </Box>
-      <Box sx={{ flex: '1 1 180px', p: 2, bgcolor: 'var(--surface-2)', borderRadius: 3 }}>
+      <Box
+        sx={{
+          flex: '1 1 180px',
+          p: 2,
+          bgcolor: 'var(--surface-2)',
+          borderRadius: 'var(--radius-lg, 12px)',
+        }}
+      >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
           <Globe size={16} />
           <Typography
@@ -261,7 +275,14 @@ const MonitorThresholdsPage: React.FC = () => {
           {platformCount}
         </Typography>
       </Box>
-      <Box sx={{ flex: '1 1 180px', p: 2, bgcolor: 'var(--surface-2)', borderRadius: 3 }}>
+      <Box
+        sx={{
+          flex: '1 1 180px',
+          p: 2,
+          bgcolor: 'var(--surface-2)',
+          borderRadius: 'var(--radius-lg, 12px)',
+        }}
+      >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
           <Server size={16} />
           <Typography

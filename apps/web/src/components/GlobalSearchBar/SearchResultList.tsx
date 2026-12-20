@@ -108,7 +108,7 @@ const HighlightText: React.FC<HighlightTextProps> = ({ text, highlight, theme })
               fontWeight: 600,
               backgroundColor: alpha(theme.palette.primary.main, isDark ? 0.2 : 0.1),
               px: 0.5,
-              borderRadius: 0.5,
+              borderRadius: 'var(--radius-xs, 2px)',
             }}
           >
             {part}

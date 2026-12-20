@@ -6,6 +6,8 @@ import { getNotificationSchema } from '@/schemas/notification';
 import {
   getNotifications,
   markAsRead,
+  markAsUnread,
+  setNotificationStarred,
   deleteNotification,
   bulkMarkAsRead,
   type Notification,
@@ -95,6 +97,37 @@ export const NotificationListPage: React.FC = () => {
       });
     },
   });
+  const markUnreadMutation = useMutation({
+    mutationFn: (id: string) => markAsUnread(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.AD_HOC.NOTIFICATION_BASE,
+        exact: false,
+        refetchType: 'active',
+      });
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.AD_HOC.NOTIFICATIONS_ALL_BASE,
+        exact: false,
+        refetchType: 'active',
+      });
+    },
+  });
+  const starMutation = useMutation({
+    mutationFn: ({ id, starred }: { id: string; starred: boolean }) =>
+      setNotificationStarred(id, starred),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.AD_HOC.NOTIFICATION_BASE,
+        exact: false,
+        refetchType: 'active',
+      });
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.AD_HOC.NOTIFICATIONS_ALL_BASE,
+        exact: false,
+        refetchType: 'active',
+      });
+    },
+  });
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteNotification(id),
     onSuccess: () => {
@@ -163,9 +196,7 @@ export const NotificationListPage: React.FC = () => {
             notifications = notifications.filter((n) => n.is_read);
             break;
           case 'important':
-            notifications = notifications.filter(
-              (n) => (n as Notification & { important?: boolean }).important
-            );
+            notifications = notifications.filter((n) => n.is_starred === true);
             break;
         }
         if (search) {
@@ -176,9 +207,7 @@ export const NotificationListPage: React.FC = () => {
         }
         if (importantFilter !== 'all') {
           notifications = notifications.filter((n) =>
-            importantFilter === 'important'
-              ? (n as Notification & { important?: boolean }).important
-              : !(n as Notification & { important?: boolean }).important
+            importantFilter === 'important' ? n.is_starred === true : n.is_starred !== true
           );
         }
         total = notifications.length;
@@ -213,24 +242,48 @@ export const NotificationListPage: React.FC = () => {
     [addNotification, markAsReadMutation]
   );
   const handleMarkAsUnread = useCallback(
-    (_row: Record<string, unknown>) => {
-      addNotification({
-        title: i18n.t('notification.notification_list_page.k8'),
-        message: i18n.t('notification.notification_list_page.k9'),
-        type: 'info',
-      });
+    async (row: Record<string, unknown>) => {
+      try {
+        await markUnreadMutation.mutateAsync(row.id as string);
+        addNotification({
+          title: i18n.t('notification.notification_list_page.k8'),
+          message: i18n.t('notification.notification_list_page.k9'),
+          type: 'success',
+        });
+      } catch (err) {
+        addNotification({
+          title: i18n.t('notification.notification_list_page.k10'),
+          message: extractErrorMessage(err, i18n.t('notification.notification_list_page.k11')),
+          type: 'error',
+        });
+      }
     },
-    [addNotification]
+    [addNotification, markUnreadMutation]
   );
   const handleToggleImportant = useCallback(
-    (_row: Record<string, unknown>) => {
-      addNotification({
-        title: i18n.t('notification.notification_list_page.k10'),
-        message: i18n.t('notification.notification_list_page.k11'),
-        type: 'info',
-      });
+    async (row: Record<string, unknown>) => {
+      const starred = (row as { is_starred?: boolean }).is_starred === true;
+      try {
+        await starMutation.mutateAsync({ id: row.id as string, starred: !starred });
+        addNotification({
+          title: i18n.t('notification.notification_list_page.k12'),
+          message: starred
+            ? i18n.t('notification.notification_list_page.starred_removed')
+            : i18n.t('notification.notification_list_page.starred_added'),
+          type: 'success',
+        });
+      } catch (err) {
+        addNotification({
+          title: i18n.t('notification.notification_list_page.star_toggle_failed'),
+          message: extractErrorMessage(
+            err,
+            i18n.t('notification.notification_list_page.star_toggle_failed_fallback')
+          ),
+          type: 'error',
+        });
+      }
     },
-    [addNotification]
+    [addNotification, starMutation]
   );
   const handleBulkMarkRead = useCallback(
     async (selectedIds: string[]) => {
@@ -290,7 +343,7 @@ export const NotificationListPage: React.FC = () => {
                 gap: 2,
                 p: 2,
                 bgcolor: `${stat.color}.50`,
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
               }}
             >
               <Box

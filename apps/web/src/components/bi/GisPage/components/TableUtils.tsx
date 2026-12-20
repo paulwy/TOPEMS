@@ -14,7 +14,7 @@ import type { GisEntity } from '../types';
 import i18n from '@/i18n';
 
 export const getStatusStyle = (status: string) => {
-  if (!status) return { bgcolor: 'grey.100', color: 'grey.600' };
+  if (!status) return { bgcolor: 'var(--surface-2)', color: 'grey.600' };
   const s = status.toLowerCase();
   if (s.includes('active') || s.includes(i18n.t('bi.gis_page_components__table_utils.active')))
     return { bgcolor: 'success.50', color: 'var(--success-text)' };
@@ -25,7 +25,7 @@ export const getStatusStyle = (status: string) => {
     s.includes(i18n.t('bi.gis_page_components__table_utils.disabled_filter'))
   )
     return { bgcolor: 'error.50', color: 'error.700' };
-  return { bgcolor: 'grey.100', color: 'grey.600' };
+  return { bgcolor: 'var(--surface-2)', color: 'grey.600' };
 };
 export const StatusChip: React.FC<{ status: string }> = ({ status }) => {
   const style = getStatusStyle(status);

@@ -309,6 +309,12 @@
     },
     {
       "domain": "web-shared",
+      "value": "all",
+      "category": "filter_meta",
+      "reason": "调拨单台账的「全部」筛选哨兵，只在前端不进 query（status=all 时不带参数），不是业务状态"
+    },
+    {
+      "domain": "web-shared",
       "value": "compliant",
       "category": "backend_gap",
       "reason": "合规评价档（compliant/non_compliant）；后端未见该档位"

@@ -112,7 +112,7 @@
 .il22 {
   margin: 0;
   color: var(--text-secondary);
-  line-height: 1.6px;
+  line-height: 1.6;
 }
 
 .il23 {
@@ -231,4 +231,19 @@
   font-size: var(--text-base);
   color: var(--text-primary);
   font-weight: 500;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr auto;
+  gap: var(--space-2);
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.lineAmount {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  text-align: right;
+  white-space: nowrap;
 }

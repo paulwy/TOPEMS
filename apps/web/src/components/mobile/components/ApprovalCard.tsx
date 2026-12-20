@@ -67,7 +67,7 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
                 sx={{
                   width: 36,
                   height: 36,
-                  borderRadius: 1.5,
+                  borderRadius: 'var(--radius-md, 8px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
