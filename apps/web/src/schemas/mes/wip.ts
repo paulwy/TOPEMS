@@ -193,8 +193,8 @@ export const wipSchema: EntitySchema = {
         'current_work_station_name',
         'operator',
         'status',
-        'inbound_time',
-        'outbound_time',
+        'start_time',
+        'last_transfer_time',
       ],
     },
     {
