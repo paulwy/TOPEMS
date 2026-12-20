@@ -383,7 +383,7 @@ const DataAssetCatalogPage: React.FC = () => {
         <TableContainer>
           <Table size='small'>
             <TableHead>
-              <TableRow sx={{ backgroundColor: 'grey.100' }}>
+              <TableRow sx={{ backgroundColor: 'var(--surface-2)' }}>
                 <TableCell sx={{ fontWeight: 600 }}>
                   {i18n.t('master.data_asset_catalog.col_name')}
                 </TableCell>

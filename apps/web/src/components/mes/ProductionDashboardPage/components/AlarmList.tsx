@@ -17,7 +17,7 @@ const AlarmList: React.FC<{ alarms: RealtimeAlarm[]; loading?: boolean }> = ({
       elevation={0}
       sx={{
         p: 2.5,
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         border: '1px solid',
         borderColor: 'grey.200',
         height: '100%',
@@ -90,13 +90,13 @@ const AlarmList: React.FC<{ alarms: RealtimeAlarm[]; loading?: boolean }> = ({
                     display: 'flex',
                     gap: 1.5,
                     p: 1.25,
-                    borderRadius: 1.5,
-                    backgroundColor: 'grey.50',
+                    borderRadius: 'var(--radius-md, 8px)',
+                    backgroundColor: 'var(--surface-2)',
                     border: '1px solid',
                     borderColor: 'grey.100',
                     transition: 'all 0.2s',
                     '&:hover': {
-                      backgroundColor: 'grey.100',
+                      backgroundColor: 'var(--surface-2)',
                       transform: 'translateX(2px)',
                     },
                   }}
@@ -105,7 +105,7 @@ const AlarmList: React.FC<{ alarms: RealtimeAlarm[]; loading?: boolean }> = ({
                     sx={{
                       flexShrink: 0,
                       width: 6,
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                       backgroundColor: meta.bg,
                     }}
                   />

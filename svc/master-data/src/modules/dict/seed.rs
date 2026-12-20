@@ -59,7 +59,7 @@ pub async fn seed_dict_data(pool: &PgPool) -> Result<(), sqlx::Error> {
         let type_id: uuid::Uuid = sqlx::query_scalar(
             r#"INSERT INTO public.core_dict_types (code, name, category, description, tenant_id)
                VALUES ($1, $2, 'system', $3, $4)
-               ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name
+               ON CONFLICT (tenant_id, code) WHERE deleted_at IS NULL DO UPDATE SET name = EXCLUDED.name
                RETURNING id"#,
         )
         .bind(type_code)
@@ -74,7 +74,8 @@ pub async fn seed_dict_data(pool: &PgPool) -> Result<(), sqlx::Error> {
             sqlx::query(
                 r#"INSERT INTO public.core_dict_items (dict_type_id, code, name, value, sort_order, tenant_id)
                    VALUES ($1, $2, $3, $4, $5, $6)
-                   ON CONFLICT (dict_type_id, code) DO UPDATE SET name = EXCLUDED.name, value = EXCLUDED.value"#,
+                   ON CONFLICT (dict_type_id, code) WHERE deleted_at IS NULL
+                   DO UPDATE SET name = EXCLUDED.name, value = EXCLUDED.value"#,
             )
             .bind(type_id)
             .bind(code)

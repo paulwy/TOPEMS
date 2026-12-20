@@ -1,4 +1,4 @@
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 
 use serde::{Deserialize, Serialize};
@@ -450,57 +450,4 @@ mod tests {
         let v = serde_json::to_value(&w).unwrap();
         assert_eq!(v["rid"], json!(null));
     }
-}
-
-/// 固定资产调拨台账（QA-0025）。一行 = 一次调拨，追加式、无审批状态机。
-#[derive(Debug, Clone, FromRow, Serialize, Deserialize, ToSchema)]
-pub struct AssetTransfer {
-    pub id: Uuid,
-    pub tenant_id: Option<Uuid>,
-    pub company_id: Option<Uuid>,
-    pub asset_id: Uuid,
-    pub asset_number: Option<String>,
-    pub asset_name: Option<String>,
-    pub from_department_id: Option<Uuid>,
-    pub from_department_name: Option<String>,
-    pub from_location: Option<String>,
-    pub to_department_id: Option<Uuid>,
-    pub to_department_name: Option<String>,
-    pub to_location: Option<String>,
-    pub responsible_id: Option<Uuid>,
-    pub responsible_name: Option<String>,
-    pub transfer_date: NaiveDate,
-    pub reason: String,
-    pub description: Option<String>,
-    pub applicant_id: Option<Uuid>,
-    pub applicant_name: Option<String>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-    pub deleted_at: Option<DateTime<Utc>>,
-}
-
-/// 创建调拨申请。from_* 可空：为空时由后端从资产当前值回填；
-/// to_department_name 与 to_department_id 至少给一个（前端同时给）。
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct CreateAssetTransferRequest {
-    pub asset_id: Uuid,
-
-    #[serde(default, with = "option_uuid")]
-    pub from_department_id: Option<Uuid>,
-    pub from_department: Option<String>,
-    pub from_location: Option<String>,
-
-    #[serde(default, with = "option_uuid")]
-    pub to_department_id: Option<Uuid>,
-    pub to_department: Option<String>,
-    pub to_location: Option<String>,
-
-    #[serde(default, with = "option_uuid")]
-    pub responsible_id: Option<Uuid>,
-    /// 经办人姓名（前端允许只填文本，不强制关联用户）。
-    pub responsible_person: Option<String>,
-
-    pub transfer_date: NaiveDate,
-    pub reason: String,
-    pub description: Option<String>,
 }

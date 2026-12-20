@@ -237,7 +237,7 @@ const TenantDetailPage: React.FC = () => {
                     sx={{
                       width: 48,
                       height: 48,
-                      borderRadius: 3,
+                      borderRadius: 'var(--radius-lg, 12px)',
                       bgcolor: `${stat.color}.main10`,
                       display: 'flex',
                       alignItems: 'center',
@@ -409,7 +409,7 @@ const TenantDetailPage: React.FC = () => {
                   sx={{
                     width: 32,
                     height: 32,
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                     bgcolor: tenant.settings.branding.primary_color,
                   }}
                 />
@@ -424,7 +424,7 @@ const TenantDetailPage: React.FC = () => {
                   sx={{
                     width: 32,
                     height: 32,
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                     bgcolor: tenant.settings.branding.secondary_color,
                   }}
                 />
@@ -628,7 +628,7 @@ const TenantDetailPage: React.FC = () => {
           sx={{
             width: 72,
             height: 72,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             bgcolor: `${tenant.settings.branding.primary_color}20`,
             display: 'flex',
             alignItems: 'center',

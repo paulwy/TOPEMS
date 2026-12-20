@@ -34,7 +34,14 @@ const PmReportBudgetCard: React.FC<PmReportBudgetCardProps> = ({ stats, budgetUt
           sx={{ height: 16 }}
         />
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 2, mt: 1 }}>
-          <Box sx={{ textAlign: 'center', p: 2, bgcolor: 'blue.50', borderRadius: 1 }}>
+          <Box
+            sx={{
+              textAlign: 'center',
+              p: 2,
+              bgcolor: 'blue.50',
+              borderRadius: 'var(--radius-sm, 4px)',
+            }}
+          >
             <Typography
               variant='body2'
               sx={{ color: 'blue.600' }}
@@ -48,7 +55,14 @@ const PmReportBudgetCard: React.FC<PmReportBudgetCardProps> = ({ stats, budgetUt
               {stats.total_budget.toLocaleString()}
             </Typography>
           </Box>
-          <Box sx={{ textAlign: 'center', p: 2, bgcolor: 'green.50', borderRadius: 1 }}>
+          <Box
+            sx={{
+              textAlign: 'center',
+              p: 2,
+              bgcolor: 'green.50',
+              borderRadius: 'var(--radius-sm, 4px)',
+            }}
+          >
             <Typography
               variant='body2'
               sx={{ color: 'green.600' }}
@@ -62,7 +76,14 @@ const PmReportBudgetCard: React.FC<PmReportBudgetCardProps> = ({ stats, budgetUt
               {stats.spent_budget.toLocaleString()}
             </Typography>
           </Box>
-          <Box sx={{ textAlign: 'center', p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+          <Box
+            sx={{
+              textAlign: 'center',
+              p: 2,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
+            }}
+          >
             <Typography
               variant='body2'
               sx={{ color: 'grey.600' }}

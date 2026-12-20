@@ -40,6 +40,8 @@ const ignoredPathParts = [
   '/theme/theme.',
   // redesign 体系令牌定义源（V215 同规：定义层不计偏差）
   '/theme/redesign-tokens.css',
+  // 语义表面令牌定义源（--surface-* 等，与 redesign-tokens 同性质）
+  '/theme/semantic-surfaces.css',
   '/theme/redesign-global.css',
   // GIS 热力色带：canvas 动态 alpha 数据可视化色带（功能映射非主题色）
   '/components/gis/',

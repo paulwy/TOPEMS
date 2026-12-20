@@ -1708,6 +1708,7 @@
   "components.file_upload.size_limit_error": "File size cannot exceed {{maxSize}}MB",
   "components.file_upload.type_error": "Unsupported file type",
   "components.file_upload.upload_failed": "Upload failed",
+  "components.file_upload.pending": "Pending submit",
   "components.file_upload.supported_formats": "Supported formats: {{accept}}",
   "components.file_upload.max_size_hint": "Each file up to {{maxSize}}MB",
   "components.file_upload.remove": "Remove {{name}}",

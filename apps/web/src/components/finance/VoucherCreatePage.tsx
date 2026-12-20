@@ -511,7 +511,7 @@ const VoucherCreatePage: React.FC = () => {
         >
           <Table>
             <TableHead>
-              <TableRow sx={{ bgcolor: 'grey.100' }}>
+              <TableRow sx={{ bgcolor: 'var(--surface-2)' }}>
                 <TableCell sx={{ fontWeight: 600, width: 80 }}>
                   {t('finance.voucher_create_page.k0')}
                 </TableCell>

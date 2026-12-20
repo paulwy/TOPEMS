@@ -3,6 +3,7 @@ import type { ApiResponse } from '../../client';
 import type {
   PaginationParams,
   SalesOrder,
+  SalesOrderStats,
   CreateSalesOrderRequest,
   UpdateSalesOrderRequest,
 } from './types';
@@ -48,6 +49,11 @@ export const salesOrderApi = {
         page_size: data.page_size ?? params?.pageSize ?? 10,
       },
     };
+  },
+
+  /** 服务端统计：总单数 / 按状态分布 / 各阶段金额（GET /erp/sales-orders/stats） */
+  async stats(): Promise<ApiResponse<SalesOrderStats>> {
+    return apiClient.erp.get('/sales-orders/stats');
   },
 
   async get(id: string): Promise<ApiResponse<SalesOrder>> {

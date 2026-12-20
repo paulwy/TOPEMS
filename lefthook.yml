@@ -236,7 +236,15 @@ pre-commit:
           printf '\033[33m[Gate RNA] SKIP\033[0m 本机未构建 route-graph（CI 侧 --strict 会跑）\n'
           exit 0
         fi
-        python3 scripts/ci/check-route-annotation-paths.py
+        # 两个注解门禁共用一次全仓 AST 扫描：各扫一遍会把钩子从 ~5 分钟拖到 ~15 分钟
+        # （2026-12-12 首次提交实测 openapi-gate 512s + route-annotation-gate 852s）。
+        BIN=target/release/route-graph
+        [ -x "$BIN" ] || BIN=target/debug/route-graph
+        "$BIN" --repo . --out target/route-graph-live.csv || exit 1
+        python3 scripts/ci/check-route-annotation-paths.py --live-csv target/route-graph-live.csv || exit 1
+        # 注解 security 码 vs 真实路由权限门（route-graph 新增 perm 列）；
+        # 按文件计数基线只降不升，见 docs/api/annotation-gate-baseline.json。
+        python3 scripts/ci/check-annotation-gate-consistency.py --live-csv target/route-graph-live.csv --strict || exit 1
 
     # [Gate A11Y] aria-label 覆盖率（W6-D，2026-11-07 接线）
     # 存量 47 条 / 17 文件已冻结在 scripts/ci/a11y-baseline.json，
@@ -993,6 +1001,15 @@ pre-commit:
       glob: '{scripts/**/*.sh,scripts/**/*.py,scripts/**/*.cjs,scripts/**/*.mjs,lefthook.yml,.github/workflows/*.yml}'
       run: python3 scripts/ci/check-cargo-pkg-names.py
 
+    # [Gate EOL] 字节敏感资产的行尾必须是 LF（2026-12-14 接入，2026-12-19 重建）。
+    # 清单唯一来源 scripts/ci/eol-policy.json；判据读**索引 blob**（git show :<path>），
+    # 不读工作区——`git add` 之后又编辑文件时，判工作区会放过真正要提交的内容。
+    # glob 限住字节敏感目录，纯文档提交不启动 node 进程。
+    eol-normalized:
+      tags: ci format
+      glob: '{*.sh,scripts/**/*.sh,database/**,scripts/ci/*.json,docs/database/**,.github/workflows/*}'
+      run: node scripts/ci/check-eol.mjs --staged
+
     # [Gate NBLOCK] continue-on-error 只能用来「跑完全部子门禁再统一判定」，不能用来把红变绿。
     # 判据：非阻断步骤必须有 id 且被同 job 的汇总步骤引用（steps.<id>.outcome）；
     # 汇总步骤必须 if: always()，否则前置跳过时汇总自身也被跳过；确实要放行的写
@@ -1011,6 +1028,12 @@ pre-push:
   #       产物，冷缓存/全量场景显著提速）；未装时静默跳过，不影响门禁语义。
   parallel: false
   commands:
+    # [Gate PUSHURL] 推送 URL 不得内嵌凭证：token 拼进命令行会被本机任何进程（ps）读到，
+    # 也会落进 shell 历史/CI 日志（2026-12-20 实测一次）。纯本地毫秒级，置于所有重门禁之前。
+    push-url-credentials:
+      tags: security
+      run: bash scripts/ci/check-push-url.sh {1} {2}
+
     # [Gate SC] Shellcheck 全量防线（秒级，置于 cargo 门禁前快速失败）
     # P1-1 清零 195→0 后固化：任何脚本改动带告警，push 直接阻断，
     # 不浪费后续 cargo check/clippy/test 数分钟时间。

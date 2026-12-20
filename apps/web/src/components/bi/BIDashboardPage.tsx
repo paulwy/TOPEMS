@@ -789,7 +789,7 @@ const BIDashboardPage = () => {
             <Box
               sx={{
                 border: `1px solid ${theme.palette.action.selected}`,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 p: 2,
               }}
             >
@@ -808,7 +808,7 @@ const BIDashboardPage = () => {
                       alignItems: 'center',
                       gap: 2,
                       p: 2,
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                       cursor: 'pointer',
                       backgroundColor:
                         createDialog.selectedTemplateId === template.id
@@ -1027,7 +1027,7 @@ const BIDashboardPage = () => {
                     justifyContent: 'space-between',
                     gap: 2,
                     border: `1px solid ${theme.palette.action.selected}`,
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                     px: 1.5,
                     py: 1,
                   }}

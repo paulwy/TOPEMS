@@ -735,7 +735,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
               sx={{
                 width: 40,
                 height: 40,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 bgcolor: 'secondary.main',
                 display: 'flex',
                 alignItems: 'center',
@@ -797,7 +797,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                 gap: 1.5,
                 p: 2,
                 bgcolor: 'info.50',
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
               }}
             >
               <Box
@@ -844,7 +844,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                 gap: 1.5,
                 p: 2,
                 bgcolor: 'secondary.50',
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
               }}
             >
               <Box
@@ -891,7 +891,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                 gap: 1.5,
                 p: 2,
                 bgcolor: 'success.50',
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
               }}
             >
               <Box
@@ -1348,9 +1348,9 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                       whiteSpace: 'pre-wrap',
                       fontFamily: 'inherit',
                       color: 'grey.700',
-                      bgcolor: 'grey.50',
+                      bgcolor: 'var(--surface-2)',
                       p: 2,
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                       minHeight: 300,
                     }}
                   >
@@ -1381,8 +1381,8 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                           alignItems: 'center',
                           justifyContent: 'space-between',
                           p: 1,
-                          bgcolor: 'grey.50',
-                          borderRadius: 1,
+                          bgcolor: 'var(--surface-2)',
+                          borderRadius: 'var(--radius-sm, 4px)',
                         }}
                       >
                         <Typography

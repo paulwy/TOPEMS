@@ -24,7 +24,7 @@
 #   授权（--with-netauth），security_authtrampoline 因 setuid 无法作为 -T 目标。
 #   改完用 launchctl kickstart 真实触发并核对 state。
 #
-# 状态：ops/qnap-mount.state；实际挂载点：ops/qnap-mount.root
+# 状态：ops/qnap-mount.state（挂载）；ops/qnap-keychain.state（钥匙串导入）；实际挂载点：ops/qnap-mount.root
 # 设计与 tc-mount.sh 一致：ping 可达性、SMB 内核态挂起限时探测、死挂载强制卸载。
 set -u
 
@@ -34,10 +34,15 @@ LOG="$BASE/ops/qnap-mount.log"
 STATE="$BASE/ops/qnap-mount.state"
 ROOTF="$BASE/ops/qnap-mount.root"
 LOCKDIR="$BASE/ops/qnap-mount.lock.d"
+# 钥匙串导入是独立的一次性动作，结果不能写进 $STATE（挂载状态）——否则一次失败的
+# --install-keychain 会把正常的 "mounted ..." 覆盖成失败态，health-gate/巡检读到的
+# 挂载状态就与真实挂载不一致。单独落 qnap-keychain.state。
+KSTATE="$BASE/ops/qnap-keychain.state"
 
 mkdir -p "$BASE/ops"
 log()  { printf '%s %s\n' "$(date '+%F %T')" "$*" >>"$LOG"; }
 state(){ printf '%s %s\n' "$(date '+%F %T')" "$*" >"$STATE"; }
+kstate(){ printf '%s %s\n' "$(date '+%F %T')" "$*" >"$KSTATE"; }
 
 # 单实例锁：5 分钟 timer 与后台 umount 叠加时，后到者直接退出。
 # macOS 无 flock，用 mkdir 原子锁；锁目录内写 pid/started（对齐 release-lock.sh）。
@@ -151,7 +156,8 @@ unset _cand
 #     仅 --with-netauth 时加入；security_authtrampoline 无法作为 -T 目标（见上）。
 #   - 已存在条目一律用 -U 原地更新，绝不先 delete；只有显式 --rebuild 才删除重建。
 #   - add 失败重试一次；若带 NetAuth 失败（授权框被取消），自动退回安全集合重试。
-#   - 最终失败写 keychain-install-failed；默认路径下旧条目保持不动，可直接重跑。
+#   - 最终失败写 ops/qnap-keychain.state=keychain-install-failed；成功写 installed，
+#     绝不碰 ops/qnap-mount.state。默认路径下旧条目保持不动，可直接重跑。
 install_keychain() {
   local rebuild=0 with_netauth=0 a
   for a in "$@"; do
@@ -214,6 +220,7 @@ install_keychain() {
     rc=$?
     if [ "$rc" -eq 0 ]; then
       log "已写入/更新钥匙串 SMB 凭据 ${USER_NAME}@${HOST}（授权：${readers_desc}）"
+      kstate "installed ${USER_NAME}@${HOST} path=${SHARE}"
       echo "OK: 已写入钥匙串 ${USER_NAME}@${HOST} (smb)，授权读取者：${readers_desc}"
       echo "下一步：launchctl kickstart -k gui/$(id -u)/com.topems.qnap-mount 后检查 $STATE"
       return 0
@@ -228,7 +235,7 @@ install_keychain() {
     [ "$attempt" -eq 1 ] && sleep 2
   done
 
-  state "keychain-install-failed"
+  kstate "keychain-install-failed"
   if [ "$rebuild" -eq 1 ]; then
     log "ERROR 写入钥匙串失败 ${USER_NAME}@${HOST}（--rebuild 已删除旧条目；QNAP_PASS 仍在 ${ENVF}，可重跑）"
     echo "ERROR: security add-internet-password 失败；旧条目已被 --rebuild 删除，QNAP_PASS 仍在 $ENVF" >&2
@@ -258,7 +265,7 @@ usage: $0 [--install-keychain [--rebuild] [--with-netauth]]
                       auto(默认) 有 QNAP_PASS 走 env URL，否则钥匙串 -N
                       url        仅 env URL（缺 QNAP_PASS 即失败）
                       keychain   先钥匙串 -N，失败回退 env URL
-  --install-keychain  可选：从 $ENVF 的 QNAP_PASS 写入/更新钥匙串（path=$SHARE，
+  --install-keychain  可选：从 $ENVF 的 QNAP_PASS 写入/更新钥匙串（path=${SHARE}，
                       默认不删除既有条目）；无头 -N 不保证可用，QNAP_PASS 仍需保留
     --rebuild       显式删除该 share 路径条目后重建（仅在 ACL 确实需要重置时使用）
     --with-netauth  额外授权 NetAuthSysAgent（需在交互终端运行，可能弹钥匙串授权）
@@ -323,9 +330,12 @@ fi
 
 USER_ENC=$(python3 -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=''))" "$USER_NAME")
 SHARE_ENC=$(python3 -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=''))" "$SHARE")
+# 口令走 stdin，不进 argv：`python3 -c ... "$QNAP_PASS"` 会让明文在 python3 进程的
+# argv 里停留数十毫秒（ps/spindump 可读），而 URL 内嵌口令的窗口只在 mount_smbfs
+# 一次调用内。用户名/共享名不敏感，仍走 argv。
 PW_ENC=""
 if [ -n "${QNAP_PASS:-}" ]; then
-  PW_ENC=$(python3 -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=''))" "$QNAP_PASS")
+  PW_ENC=$(printf '%s' "$QNAP_PASS" | python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.stdin.read(),safe=""))')
 fi
 
 # 5) 挂载候选。统一用 $MOUNT_SMBFS_BIN 绝对路径（回应 hbtykj 阻断 1）。

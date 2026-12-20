@@ -49,7 +49,7 @@ function Field({ label, value }: { label: string; value: string }) {
   return (
     <Paper
       variant='outlined'
-      sx={{ p: 2, borderRadius: 2 }}
+      sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)' }}
     >
       <Typography
         variant='caption'
@@ -103,7 +103,7 @@ function SummaryFooter({ maxRpn, avgRpn }: { maxRpn: number; avgRpn: number }) {
   return (
     <Paper
       variant='outlined'
-      sx={{ p: 2, borderRadius: 2, mt: 3 }}
+      sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)', mt: 3 }}
     >
       <Typography variant='body2'>
         {i18n.t('qms:qms_fmea_detail_page.rpn_1')}
@@ -322,7 +322,7 @@ export default function QmsFmeaDetailPage() {
             <Grid size={{ xs: 12 }}>
               <Paper
                 variant='outlined'
-                sx={{ p: 2, borderRadius: 2 }}
+                sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)' }}
               >
                 <Typography
                   variant='caption'
@@ -355,7 +355,7 @@ export default function QmsFmeaDetailPage() {
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           <Paper
             variant='outlined'
-            sx={{ p: 2, borderRadius: 2 }}
+            sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)' }}
           >
             <Typography
               variant='subtitle2'
@@ -425,7 +425,7 @@ export default function QmsFmeaDetailPage() {
             <Grid size={{ xs: 12, md: 6 }}>
               <Paper
                 variant='outlined'
-                sx={{ p: 2, borderRadius: 2 }}
+                sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)' }}
               >
                 <Typography
                   variant='subtitle2'
@@ -461,7 +461,7 @@ export default function QmsFmeaDetailPage() {
             <Grid size={{ xs: 12, md: 6 }}>
               <Paper
                 variant='outlined'
-                sx={{ p: 2, borderRadius: 2 }}
+                sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)' }}
               >
                 <Typography
                   variant='subtitle2'

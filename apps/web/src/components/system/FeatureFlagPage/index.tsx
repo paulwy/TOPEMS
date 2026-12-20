@@ -91,7 +91,7 @@ const FeatureFlagPage: React.FC = () => {
               bgcolor: 'action.hover',
               px: 1,
               py: 0.5,
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               display: 'inline-block',
             }}
           >

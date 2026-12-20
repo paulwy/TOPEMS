@@ -99,7 +99,7 @@ export default function ProductPage() {
           <Box
             sx={{
               p: 2,
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               bgcolor: 'background.paper',
               border: 1,
               borderColor: 'divider',
@@ -127,7 +127,7 @@ export default function ProductPage() {
           <Box
             sx={{
               p: 2,
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               bgcolor: 'background.paper',
               border: 1,
               borderColor: 'divider',
@@ -156,7 +156,7 @@ export default function ProductPage() {
           <Box
             sx={{
               p: 2,
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               bgcolor: 'background.paper',
               border: 1,
               borderColor: 'divider',
