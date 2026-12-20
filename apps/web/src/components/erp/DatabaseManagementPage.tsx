@@ -2,7 +2,16 @@ import { designTokens } from '@topems/tokens';
 import styles from './DatabaseManagementPage.module.css';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Database, Table as TableIcon, RefreshCw, Eye, Settings, History } from 'lucide-react';
+import {
+  Table,
+  RefreshCw,
+  Download,
+  Eye,
+  Info,
+  Settings,
+  History,
+  Database,
+} from 'lucide-react';
 import i18n from '@/i18n';
 import { useNotificationStore } from '@/store';
 import { apiLogger } from '@/utils/logger';
@@ -26,6 +35,7 @@ import {
   TableRow,
   Paper,
   Chip,
+  Alert,
   Dialog,
   DialogTitle,
   DialogContent,
@@ -34,16 +44,6 @@ import {
   Tab,
   Tooltip,
 } from '@mui/material';
-
-/**
- * 数据库管理页
- *
- * 2026-12-15 修正：原「备份管理」标签页整块是演示数据 —— 5 条 2024 年的假备份记录、
- * 「立即备份」用 `for (i=0..100) await setTimeout(300)` 刷进度条后伪造一条成功记录、
- * 「恢复」「删除」只弹通知，后端从来没有备份/恢复接口（备份属于部署与运维域，
- * 不该由业务前端假装完成）。这块已整体移除，替换为「变更记录」：读真实
- * `GET /api/erp/db/changes`（`public.sys_db_changes`，DDL 变更审计），分页由服务端出。
- */
 
 type TableInfoRow = TableInfo & { id: string };
 
@@ -144,7 +144,7 @@ const DatabaseManagementPage: React.FC = () => {
 
   useEffect(() => {
     if (changesQuery.isError) {
-      apiLogger.error('Failed to load database change log', changesQuery.error);
+      apiLogger.error(i18n.t('pages.database_management_page.e20'), changesQuery.error);
       addNotification({
         title: i18n.t('pages.database_management_page.e20'),
         message: extractErrorMessage(
@@ -175,10 +175,7 @@ const DatabaseManagementPage: React.FC = () => {
   }, []);
 
   const stats = useMemo(
-    () => ({
-      tableCount: tableRows.length,
-      changeCount: changeTotal,
-    }),
+    () => ({ tableCount: tableRows.length, changeCount: changeTotal }),
     [tableRows.length, changeTotal]
   );
 
@@ -192,13 +189,19 @@ const DatabaseManagementPage: React.FC = () => {
         <Tab
           value='tables'
           label={i18n.t('pages.database_management_page.k29')}
-          icon={<TableIcon size={16} />}
+          icon={<Table size={16} />}
           iconPosition='start'
         />
         <Tab
           value='changes'
-          label={i18n.t('pages.database_management_page.k30')}
+          label={i18n.t('pages.database_management_page.e32')}
           icon={<History size={16} />}
+          iconPosition='start'
+        />
+        <Tab
+          value='backup'
+          label={i18n.t('pages.database_management_page.k30')}
+          icon={<Download size={16} />}
           iconPosition='start'
         />
       </Tabs>
@@ -211,7 +214,7 @@ const DatabaseManagementPage: React.FC = () => {
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' },
+          gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' },
           gap: 2,
           mb: 3,
         }}
@@ -220,7 +223,7 @@ const DatabaseManagementPage: React.FC = () => {
           {
             label: i18n.t('pages.database_management_page.k27'),
             value: stats.tableCount,
-            icon: <TableIcon size={20} />,
+            icon: <Table size={20} />,
             color: 'primary',
             bg: 'primary.100',
           },
@@ -285,6 +288,37 @@ const DatabaseManagementPage: React.FC = () => {
     [statsCards, tabs]
   );
 
+  // 备份不在平台内执行：不提供任何「点了就成功」的假按钮，只说明真实分工。
+  const backupHeaderContent = useMemo(
+    () => (
+      <>
+        {headerContent}
+        <Alert
+          severity='info'
+          icon={<Info size={20} />}
+          sx={{ mt: 2 }}
+        >
+          <Typography
+            variant='subtitle2'
+            sx={{ fontWeight: 600, mb: 0.5 }}
+          >
+            {i18n.t('pages.database_management_page.backup_external_title')}
+          </Typography>
+          <Typography variant='body2'>
+            {i18n.t('pages.database_management_page.backup_external_body')}
+          </Typography>
+          <Typography
+            variant='body2'
+            sx={{ mt: 0.5, color: 'text.secondary' }}
+          >
+            {i18n.t('pages.database_management_page.backup_external_hint')}
+          </Typography>
+        </Alert>
+      </>
+    ),
+    [headerContent]
+  );
+
   const tablesColumns: ColumnDef<TableInfoRow>[] = useMemo(
     () => [
       {
@@ -292,7 +326,7 @@ const DatabaseManagementPage: React.FC = () => {
         label: i18n.t('pages.database_management_page.k36'),
         render: (row) => (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <TableIcon
+            <Table
               size={16}
               className={styles.il1}
             />
@@ -369,7 +403,7 @@ const DatabaseManagementPage: React.FC = () => {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Database
               size={16}
-              className={styles.il2}
+              className={styles.il1}
             />
             <Typography
               sx={{
@@ -516,6 +550,19 @@ const DatabaseManagementPage: React.FC = () => {
         />
       )}
 
+      {activeTab === 'backup' && (
+        <ListPageTemplate<{ id: string }>
+          title={i18n.t('pages.database_management_page.k23')}
+          subtitle={i18n.t('pages.database_management_page.k24')}
+          backButton={{ onClick: () => navigate(ERP_PATHS.dashboard) }}
+          columns={[]}
+          data={[]}
+          loading={false}
+          headerContent={backupHeaderContent}
+          emptyMessage={i18n.t('pages.database_management_page.backup_external_empty')}
+        />
+      )}
+
       <Dialog
         open={showStructureModal}
         onClose={() => setShowStructureModal(false)}
@@ -643,25 +690,7 @@ const DatabaseManagementPage: React.FC = () => {
                             {col.column_default || '-'}
                           </Typography>
                         </TableCell>
-                        <TableCell>
-                          {tableDetailQuery.isLoading ? (
-                            <Typography
-                              variant='body2'
-                              color='text.secondary'
-                            >
-                              {i18n.t('pages.database_management_page.e30')}
-                            </Typography>
-                          ) : tableDetailQuery.isError ? (
-                            <Typography
-                              variant='body2'
-                              color='error.main'
-                            >
-                              {i18n.t('pages.database_management_page.e31')}
-                            </Typography>
-                          ) : (
-                            '-'
-                          )}
-                        </TableCell>
+                        <TableCell>-</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

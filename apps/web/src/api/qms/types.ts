@@ -391,6 +391,23 @@ export interface AuditPlan {
   updated_at: string;
 }
 
+/** 审核计划列表查询：与后端 AuditPlanQuery 逐字段对齐（page/page_size/status/audit_type/search） */
+export interface AuditPlanListQuery {
+  page?: number;
+  page_size?: number;
+  status?: string;
+  audit_type?: string;
+  search?: string;
+}
+
+/** 审核计划列表结果：后端返回 `{ plans, total, page, page_size }`，前端统一归一为此结构 */
+export interface AuditPlanListResult {
+  plans: AuditPlan[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
 /** 审核任务：字段与后端 qms::models::AuditTask 对齐（qa_audit_tasks） */
 export interface AuditTask {
   id: string;
