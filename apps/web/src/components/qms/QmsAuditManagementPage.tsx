@@ -15,8 +15,7 @@ const apiAdapter: CrudApiAdapter<AuditPlan> = {
     if (!res.success) {
       throw new Error(res.message || i18n.t('qms.qms_audit_management_page.k0'));
     }
-    const data = res.data || [];
-    return { data, total: data.length };
+    return { data: res.data.plans, total: res.data.total };
   },
   create: async (data) => {
     const res = await apiClient.qms.post<AuditPlan>('/audit-plans', {

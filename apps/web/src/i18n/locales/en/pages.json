@@ -1427,7 +1427,11 @@
       "k69": "Copy Remark",
       "k70": "Optional, copy Description",
       "k71": "Cancel",
-      "k73": "Are you sure you want to delete this backup file?Action Undo."
+      "k73": "Are you sure you want to delete this backup file?Action Undo.",
+      "backup_external_title": "Database backup and restore are not executed inside the platform",
+      "backup_external_body": "To avoid accidental operations on the production database, the platform provides no online backup or restore entry. Backups are performed by the DBA or ops team on the database side (pg_dump or a scheduled backup job); restores must go through change review first.",
+      "backup_external_hint": "Available here: table list and table structure (with row counts); structure change history is under \"Database Changes\".",
+      "backup_external_empty": "No backup records are kept in the platform"
     },
     "toolbar": {
       "k8": "Enabled",
@@ -4742,5 +4746,16 @@
   "pages.srm_contract_detail_page.terms_remove_row": "Remove row",
   "pages.srm_contract_detail_page.terms_submit": "Submit",
   "pages.srm_contract_detail_page.terms_cancel": "Cancel",
-  "pages.srm_contract_detail_page.terms_added": "Terms added"
+  "pages.srm_contract_detail_page.terms_added": "Terms added",
+  "pages.dashboard_page.upload_success": "Uploaded: ",
+  "pages.dashboard_page.upload_failed": "Upload failed, please retry",
+  "pages.dashboard_page.folder_create_success": "Folder created",
+  "pages.dashboard_page.folder_create_failed": "Failed to create folder, please retry",
+  "pages.dashboard_page.folder_name_label": "Folder name",
+  "pages.dashboard_page.folder_name_hint": "Will be created in the root directory",
+  "pages.dashboard_page.btn_create": "Create",
+  "pages.dashboard_page.btn_creating": "Creating…",
+  "pages.dashboard_page.btn_cancel": "Cancel",
+  "pages.dashboard_page.template_needs_workspace": "Open a workspace first, then use Templates",
+  "pages.dashboard_page.trash_needs_workspace": "Trash is per workspace; open it inside a workspace"
 }

@@ -84,7 +84,11 @@ vi.mock('@/api/qms/qualityCost', () => ({
 
 vi.mock('@/api/qms/audit', () => ({
   auditApi: {
-    listAuditPlans: vi.fn().mockResolvedValue({ data: [], code: 0, message: 'ok' }),
+    listAuditPlans: vi.fn().mockResolvedValue({
+      data: { plans: [], total: 0, page: 1, page_size: 200 },
+      code: 0,
+      message: 'ok',
+    }),
     listAuditTasks: vi.fn().mockResolvedValue({ data: [], code: 0, message: 'ok' }),
     listAuditFindings: vi.fn().mockResolvedValue({ data: [], code: 0, message: 'ok' }),
   },

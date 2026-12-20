@@ -5231,12 +5231,13 @@ backfilled_legacy_versions:
     effect: "补 9 条全局菜单行（tenant_id NULL）：finance-report-subscriptions、gis-sync、monitor-suppression、pm-report-templates、qms-quality-tasks、qms-alerts、rd-ai-analysis、ticket-automation-rules、ticket-knowledge-articles；按 code JOIN core_menu_groups 取 group_id，sort_order 取组内 max + 序号，permissions 引已在库的 11 个权限码。单条 INSERT ... SELECT，按 code NOT EXISTS 幂等。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 1 条 INSERT ... SELECT（NOT EXISTS 幂等）。无显式事务块。"
     note: "2026-12-09 Menu Health Gate orphan_FE=9 收口：前端 nav 与真实页面组件都在，缺的只是库内菜单行。"
-  - version: "20261210180000"
-    file: "database/migrations/20261210180000_drop_dead_plugin_registry_codes.sql"
-    status: pending
+  - version: "20261218200700"
+    file: "database/migrations/20261218200700_drop_dead_plugin_registry_codes.sql"
+    status: applied
+    ledger_evidence: "2026-12-18 21:20:01.825187+08 生产 topems_prod success（_sqlx_migrations installed_on）；账本 sha384=b141350baeafde6353f2814be3e871bdf765abf92f97c81c8b9af28981541b6459af89b17b7e2ebc9683c4267b942af6，与本文件 shasum -a 384 逐字一致。预演/实删：core_role_permissions 6 行授权（create/delete/update 各 2）、core_permissions 3 行字典；同族 plugin-registry:plugin:read 的 2 条授权与字典行保留。应用前已 pg_dump 备份两表至 /tmp/topems-destructive-backup-20261218/。"
     effect: "删除三条死码 plugin-registry:plugin:{create,delete,update}：先按 permission_id 回收其上的历史授权，再删 core_permissions 三行；同族的 read 有 17 处 security 注解在用，保留。"
     destructive_scan: "2 条 DELETE ON public.core_role_permissions（max-rows 200）与 public.core_permissions（max-rows 3），均带 destructive-gate/ticket/expires/backup 注释；无 TRUNCATE/DROP；文件内先 set_config 注入 RLS 上下文（FORCE RLS）。"
-    note: "证据（2026-12-11, main 4c572df831）：svc/** 无 security 注解引用这三个码，前端仅 apps/web/src/config/permissions.ts 静态清单；字典来源是 20261202000005 由 plugin:plugin:* 改名。应用需 --allow-destructive=20261210180000 且 PROD_CHANGE_TICKET=IAM-PERM-20261211。"
+    note: "改号承接：原 20261210180000 合入 main 后未在生产应用，账本 max 已到 20261214133900，旧号落入插队区间，按规范改号到 20261218200700（>账本 max），SQL 语义逐字未改。证据（2026-12-11, main 4c572df831）：svc/** 无 security 注解引用这三个码，前端仅 apps/web/src/config/permissions.ts 静态清单；字典来源是 20261202000005 由 plugin:plugin:* 改名。应用票据 IAM-PERM-20261211，--allow-destructive=20261218200700。"
   - version: "20261212051240"
     file: "database/migrations/20261212051240_drop_plugin_finance_accounting_subjects.sql"
     status: applied
@@ -5258,3 +5259,17 @@ backfilled_legacy_versions:
     effect: "新增 erp.asset_transfers 固定资产调拨追加式台账（一行一次调拨，无 status 状态机/审批流）：asset_id 外键（不级联删除，保留历史）、资产编号/名称快照、调出与调入部门 id+名称快照、调出/调入位置、责任人 id+姓名快照、transfer_date/reason/description、申请人 id+姓名、tenant/company 与时间戳/软删；3 个部分索引（asset、tenant+created_at、transfer_date），ENABLE RLS 并建 rls_tenant_isolation 策略（仿 erp.assets canonical 表达式，未 FORCE），表/列 COMMENT。后端 create_asset_transfer 在同一事务内 SELECT ... FOR UPDATE 锁资产、INSERT 台账后 UPDATE erp.assets 的 department/department_id/location/responsible_id（COALESCE 仅在传入时覆盖，空值保留原值），保证台账与资产当前归属一致；from_* 未传时用资产当前值回填。"
     destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 CREATE TABLE/INDEX/POLICY（均 IF NOT EXISTS / DROP POLICY IF EXISTS 幂等）、ALTER TABLE ENABLE ROW LEVEL SECURITY、COMMENT，以及同事务 1 条 UPDATE erp.assets（department/department_id/location/responsible_id，WHERE id=? AND deleted_at IS NULL，COALESCE 不置空、不删行）。回滚 database/rollback/20261214133900_erp_asset_transfers.rollback.sql 仅 DROP TABLE（索引/策略级联）；资产当前归属的 UPDATE 不自动回滚，需按台账 from_* 快照人工/脚本回写。"
     note: "QA-0025（固定资产调拨假提交）：前端 TransferPage 原硬编码 6 部门+AST-001~008 资产、setTimeout 假成功，改为拉取真实资产/部门并 POST /erp/assets/transfers，成功后失效资产列表并跳转；后端复用 AssetWrite（erp:write）权限，未新增权限枚举，前端菜单码 asset:transfer:read 维持。审批流/调拨列表页不在本单（路由当前仅表单）；responsible_name 为自由文本姓名快照（未接员工选择器）；erp.assets 列表未返回 department_name/responsible_person 是既有缺口，不在本 PR。部署耦合：须先/同波次部署 svc/erp（新表+新路由），旧 erp 对新前端 POST 返回 404；迁移在生产 apply 前不影响旧二进制（旧代码不查新表）。应用后回填本条目 ledger_evidence 与 checksums（checksums.txt 已随提交登记）。"
+  - version: "20261219043118"
+    file: "database/migrations/20261219043118_notification_archive_config.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261209120000）；本迁移随通知归档闭环 PR 首次提交，尚未在任何环境 apply，应用后须回填生产/预发 ledger_evidence 与 sha384。"
+    effect: "1) public.core_notifications 新增 archived_at timestamptz（可空），存量已归档行以 created_at 回填，并建部分索引 (user_id, archived_at) WHERE is_archived AND NOT deleted；2) 新建 communication.notification_archive_config（一租户一行：enabled、auto_archive_days 1..3650、retention_days 1..3650、updated_by、时间戳），唯一索引 (tenant_id)，ENABLE+FORCE RLS + tenant_isolation 策略（与 core_notifications 同形状）。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 1 条 UPDATE public.core_notifications（SET archived_at = COALESCE(archived_at, created_at)，WHERE is_archived AND archived_at IS NULL，只填空值、不改 is_archived/deleted_at），以及 CREATE TABLE/INDEX/POLICY/COMMENT（均 IF NOT EXISTS / DROP POLICY IF EXISTS 幂等）。回滚 database/rollback/20261219043118_notification_archive_config.rollback.sql：DROP TABLE + DROP INDEX + DROP COLUMN。"
+    note: "通知归档闭环：此前 GET/PUT /notifications/archive/config 恒 501（配置表在 20260908000012 死表清理中被删），前端归档设置弹窗不可达；run_auto_archive 归档与软删除同用 30 天窗口，刚归档的通知会在同一次执行里被软删除。本迁移补配置表与归档时间列，后端据此按「未读超 auto_archive_days 归档 / 归档满 retention_days 软删」执行，并给归档列表补 keyword 服务端检索与 archived_at 字段。前端页面文案与入口在后续 PR 收口。应用后回填 ledger_evidence 与 sha384。"
+  - version: "20261219130000"
+    file: "database/migrations/20261219130000_notification_archive_config_rls_strict.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261209120000）；本迁移随 RLS 形态收紧 PR 首次提交，仅本地门禁库 topems_gate_v4 已应用（账本 1169），生产与预发尚未 apply，应用后须回填 ledger_evidence 与 sha384。"
+    effect: "只改策略：删除 tenant_isolation_notification_archive_config，按规范化范式建 rls_tenant_isolation（AS PERMISSIVE FOR ALL，系统通道 app.rls_system=on 或租户列等于会话租户），幂等重述 ENABLE+FORCE RLS。不动表结构与数据。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 DROP POLICY IF EXISTS 两条 + CREATE POLICY + 幂等 ALTER TABLE ENABLE/FORCE RLS。回滚 database/rollback/20261219130000_notification_archive_config_rls_strict.rollback.sql：删新策略、重建 20261219043118 原策略。"
+    note: "20261219043118 的策略复制的是 core_notifications 规范化前的 legacy 形状（空串租户、未设租户、空租户列、全零 UUID 都放行），check-rls-policy-shape.sh 判红，且会在下一个改动迁移的 PR 上暴露。本迁移按 20261119131000 规范化后的范式收紧；旧文件加入 RLS_SHAPE_REMEDIATED 白名单（已 remediation）。生产未 apply，应用后回填 ledger_evidence 与 sha384。"

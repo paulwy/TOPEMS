@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import styles from './DocumentPage.module.css';
 import {
   Box,
@@ -36,6 +36,7 @@ import CrudPage from '@/components/templates/CrudPage';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { documentSchema } from '@/schemas/pdm';
 import { documentApi } from '@/api/pdm/document';
+import { pickCurrentVersion, isPreviewable, openDocumentUrl } from './documentFile';
 import type {
   PdmDocument as Document,
   DocumentVersion,
@@ -44,6 +45,7 @@ import type {
 import { PageContainer } from '@/components/common';
 import { designTokens } from '@/theme/tokens';
 import { useNotificationStore } from '@/store';
+import { extractErrorMessage } from '@/utils/errors';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useTranslation } from 'react-i18next';
@@ -104,6 +106,9 @@ export const DocumentPage: React.FC = () => {
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
   const [versionDialogOpen, setVersionDialogOpen] = useState(false);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+  // 上传入口：版本对话框内「上传新版本」与「上传文档」对话框各一个隐藏 input
+  const versionUploadInputRef = useRef<HTMLInputElement>(null);
+  const uploadDialogInputRef = useRef<HTMLInputElement>(null);
 
   const { data: docsResp } = useQuery({
     queryKey: QUERY_KEYS.PDM.DOCUMENTS,
@@ -181,6 +186,138 @@ export const DocumentPage: React.FC = () => {
     },
   });
 
+  const uploadVersionMutation = useMutation({
+    mutationFn: ({ documentId, file }: { documentId: string; file: File }) =>
+      documentApi.upload(documentId, file),
+    onSuccess: (_res, vars) => {
+      addNotification({
+        title: i18n.t('pdm.document_page.k12'),
+        message: i18n.t('pdm.document_page.upload_success'),
+        type: 'success',
+      });
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.PDM.DOCUMENT_VERSIONS(vars.documentId),
+        exact: false,
+        refetchType: 'active',
+      });
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.PDM.DOCUMENTS,
+        exact: false,
+        refetchType: 'active',
+      });
+      setUploadDialogOpen(false);
+    },
+    onError: () => {
+      addNotification({
+        title: i18n.t('pdm.document_page.k14'),
+        message: i18n.t('pdm.document_page.upload_failed'),
+        type: 'error',
+      });
+    },
+  });
+
+  /** 取某个版本的可用下载地址（后端优先 file_url，否则 data:base64） */
+  const resolveVersionUrl = async (
+    documentId: string,
+    version: DocumentVersion
+  ): Promise<string | null> => {
+    const response = await documentApi.downloadVersion(documentId, version.id);
+    const url = typeof response?.data === 'string' ? response.data : '';
+    return response?.success && url ? url : null;
+  };
+
+  const handlePreviewDocument = async (doc: Document) => {
+    try {
+      const versionsResp = await documentApi.listVersions(doc.id);
+      const list = (versionsResp?.data ?? []) as DocumentVersion[];
+      const version = pickCurrentVersion(list, doc.current_version);
+      if (!version) {
+        addNotification({
+          title: i18n.t('pdm.document_page.k22'),
+          message: i18n.t('pdm.document_page.download_no_file'),
+          type: 'warning',
+        });
+        return;
+      }
+      const url = await resolveVersionUrl(doc.id, version);
+      if (!url) {
+        addNotification({
+          title: i18n.t('pdm.document_page.k22'),
+          message: i18n.t('pdm.document_page.download_no_file'),
+          type: 'warning',
+        });
+        return;
+      }
+      if (!isPreviewable(version.file_type, url)) {
+        addNotification({
+          title: i18n.t('pdm.document_page.k22'),
+          message: i18n.t('pdm.document_page.preview_unsupported'),
+          type: 'info',
+        });
+        return;
+      }
+      openDocumentUrl(url, `${doc.document_no}_v${version.version_number}`, true);
+    } catch (err) {
+      addNotification({
+        title: i18n.t('pdm.document_page.k25'),
+        message: extractErrorMessage(err, i18n.t('pdm.document_page.preview_failed')),
+        type: 'error',
+      });
+    }
+  };
+
+  const handleDownloadDocument = async (doc: Document, version?: DocumentVersion) => {
+    try {
+      let target = version;
+      if (!target) {
+        const versionsResp = await documentApi.listVersions(doc.id);
+        target =
+          pickCurrentVersion(
+            (versionsResp?.data ?? []) as DocumentVersion[],
+            doc.current_version
+          ) ?? undefined;
+      }
+      if (!target) {
+        addNotification({
+          title: i18n.t('pdm.document_page.k25'),
+          message: i18n.t('pdm.document_page.download_no_file'),
+          type: 'warning',
+        });
+        return;
+      }
+      const url = await resolveVersionUrl(doc.id, target);
+      if (!url) {
+        addNotification({
+          title: i18n.t('pdm.document_page.k25'),
+          message: i18n.t('pdm.document_page.download_no_file'),
+          type: 'warning',
+        });
+        return;
+      }
+      openDocumentUrl(url, `${doc.document_no}_v${target.version_number}`, false);
+    } catch (err) {
+      addNotification({
+        title: i18n.t('pdm.document_page.k25'),
+        message: extractErrorMessage(err, i18n.t('pdm.document_page.download_failed')),
+        type: 'error',
+      });
+    }
+  };
+
+  const handleVersionFilePicked = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !selectedDocId) return;
+    uploadVersionMutation.mutate({ documentId: selectedDocId, file });
+  };
+
+  const handleUploadDialogFilePicked = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !selectedDocId) return;
+    uploadVersionMutation.mutate({ documentId: selectedDocId, file });
+  };
+
   const customRowActions = [
     {
       label: t('pdm.document_page.k19'),
@@ -196,24 +333,26 @@ export const DocumentPage: React.FC = () => {
       label: t('pdm.document_page.k20'),
       icon: <Eye size={16} />,
       color: 'primary' as const,
-      onClick: (_row: Record<string, unknown>) => {
-        addNotification({
-          title: t('pdm.document_page.k22'),
-          message: t('pdm.document_page.k21'),
-          type: 'info',
-        });
+      onClick: (row: Record<string, unknown>) => {
+        void handlePreviewDocument(row as unknown as Document);
+      },
+    },
+    {
+      label: t('pdm.document_page.k39'),
+      icon: <Upload size={16} />,
+      color: 'info' as const,
+      onClick: (row: Record<string, unknown>) => {
+        const doc = row as unknown as Document;
+        setSelectedDocId(doc.id);
+        setUploadDialogOpen(true);
       },
     },
     {
       label: t('pdm.document_page.k23'),
       icon: <Download size={16} />,
       color: 'success' as const,
-      onClick: (_row: Record<string, unknown>) => {
-        addNotification({
-          title: t('pdm.document_page.k25'),
-          message: t('pdm.document_page.k24'),
-          type: 'info',
-        });
+      onClick: (row: Record<string, unknown>) => {
+        void handleDownloadDocument(row as unknown as Document);
       },
     },
     {
@@ -563,6 +702,10 @@ export const DocumentPage: React.FC = () => {
                         <IconButton
                           size='small'
                           aria-label={t('pdm.document_page.k31')}
+                          onClick={() => {
+                            if (!selectedDoc) return;
+                            void handleDownloadDocument(selectedDoc, version);
+                          }}
                         >
                           <Download size={16} />
                         </IconButton>
@@ -571,6 +714,32 @@ export const DocumentPage: React.FC = () => {
                         <IconButton
                           size='small'
                           aria-label={t('pdm.document_page.k33')}
+                          onClick={() => {
+                            if (!selectedDoc) return;
+                            if (!isPreviewable(version.file_type, version.file_url)) {
+                              addNotification({
+                                title: i18n.t('pdm.document_page.k22'),
+                                message: i18n.t('pdm.document_page.preview_unsupported'),
+                                type: 'info',
+                              });
+                              return;
+                            }
+                            void resolveVersionUrl(selectedDoc.id, version).then((url) => {
+                              if (url) {
+                                openDocumentUrl(
+                                  url,
+                                  `${selectedDoc.document_no}_v${version.version_number}`,
+                                  true
+                                );
+                              } else {
+                                addNotification({
+                                  title: i18n.t('pdm.document_page.k22'),
+                                  message: i18n.t('pdm.document_page.download_no_file'),
+                                  type: 'warning',
+                                });
+                              }
+                            });
+                          }}
                         >
                           <Eye size={16} />
                         </IconButton>
@@ -638,16 +807,19 @@ export const DocumentPage: React.FC = () => {
           <Button
             variant='outlined'
             startIcon={<Plus size={16} />}
-            onClick={() => {
-              addNotification({
-                title: t('pdm.document_page.k38'),
-                message: t('pdm.document_page.k37'),
-                type: 'info',
-              });
-            }}
+            disabled={uploadVersionMutation.isPending || !selectedDocId}
+            onClick={() => versionUploadInputRef.current?.click()}
           >
-            {t('pdm.document_page.e14')}
+            {uploadVersionMutation.isPending
+              ? t('pdm.document_page.uploading')
+              : t('pdm.document_page.e14')}
           </Button>
+          <input
+            ref={versionUploadInputRef}
+            type='file'
+            hidden
+            onChange={handleVersionFilePicked}
+          />
         </DialogActions>
       </Dialog>
 
@@ -657,7 +829,10 @@ export const DocumentPage: React.FC = () => {
         maxWidth='sm'
         fullWidth
       >
-        <DialogTitle>{t('pdm.document_page.k39')}</DialogTitle>
+        <DialogTitle>
+          {t('pdm.document_page.k39')}
+          {selectedDoc ? ` - ${selectedDoc.name}` : ''}
+        </DialogTitle>
         <DialogContent>
           <Box
             sx={{
@@ -673,13 +848,7 @@ export const DocumentPage: React.FC = () => {
                 backgroundColor: 'action.hover',
               },
             }}
-            onClick={() => {
-              addNotification({
-                title: t('pdm.document_page.k41'),
-                message: t('pdm.document_page.k40'),
-                type: 'info',
-              });
-            }}
+            onClick={() => uploadDialogInputRef.current?.click()}
           >
             <Upload
               size={32}
@@ -697,10 +866,19 @@ export const DocumentPage: React.FC = () => {
           <Button onClick={() => setUploadDialogOpen(false)}>{t('pdm.document_page.k42')}</Button>
           <Button
             variant='contained'
-            disabled
+            disabled={uploadVersionMutation.isPending || !selectedDocId}
+            onClick={() => uploadDialogInputRef.current?.click()}
           >
-            {t('pdm.document_page.e16')}
+            {uploadVersionMutation.isPending
+              ? t('pdm.document_page.uploading')
+              : t('pdm.document_page.e16')}
           </Button>
+          <input
+            ref={uploadDialogInputRef}
+            type='file'
+            hidden
+            onChange={handleUploadDialogFilePicked}
+          />
         </DialogActions>
       </Dialog>
     </PageContainer>
