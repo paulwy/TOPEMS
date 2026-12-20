@@ -37,7 +37,7 @@ export const AttendanceClockTab: React.FC<AttendanceClockTabProps> = ({
         elevation={0}
         sx={{
           p: 3,
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           mb: 3,
           textAlign: 'center',
           background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
@@ -134,7 +134,7 @@ export const AttendanceClockTab: React.FC<AttendanceClockTabProps> = ({
         elevation={0}
         sx={{
           p: 2,
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           mb: 3,
           border: 1,
           borderColor: 'divider',
@@ -168,7 +168,7 @@ export const AttendanceClockTab: React.FC<AttendanceClockTabProps> = ({
       <Paper
         elevation={0}
         sx={{
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           border: 1,
           borderColor: 'divider',
           overflow: 'hidden',

@@ -170,7 +170,7 @@ export const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
         flexDirection: 'column',
         height: '100vh',
         width: '100%',
-        backgroundColor: 'grey.100',
+        backgroundColor: 'var(--surface-2)',
       }}
     >
       <Box
@@ -271,7 +271,7 @@ export const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
         <Box
           sx={{
             flex: 1,
-            backgroundColor: 'grey.100',
+            backgroundColor: 'var(--surface-2)',
             position: 'relative',
             cursor: 'move',
           }}
@@ -474,7 +474,7 @@ export const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     disabled
                     sx={{
                       marginTop: 1,
-                      backgroundColor: 'grey.100',
+                      backgroundColor: 'var(--surface-2)',
                     }}
                     fullWidth
                   />
@@ -488,8 +488,8 @@ export const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                       marginTop: 1,
                       fontSize: 14,
                       padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
-                      borderRadius: 1,
-                      backgroundColor: 'grey.100',
+                      borderRadius: 'var(--radius-sm, 4px)',
+                      backgroundColor: 'var(--surface-2)',
                     }}
                   >
                     {selectedNode.type}

@@ -75,7 +75,8 @@
 | `frontend-lint` | frontend | ESLint |
 | `frontend-typecheck` | frontend | tsc --noEmit |
 | `frontend-test` | frontend | Vitest (9 shards) |
-| `frontend-coverage` | frontend | 覆盖率检查 |
+| `frontend-coverage` | frontend | 覆盖率检查（unit + shard-1..5 分片跑，各出 artifact） |
+| `frontend-coverage-merge` | frontend | 合并 6 片 coverage + V65 阈值门禁 |
 | `frontend-build` | frontend | Bundle 大小检查 |
 | `design-system-check` | frontend | 设计 token 偏差检查 |
 | `frontend-audit` | frontend | V64 前端审计 |

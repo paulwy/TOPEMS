@@ -99,7 +99,14 @@ const PmProjectListPage: React.FC = () => {
             mb: 2,
           }}
         >
-          <Box sx={{ bgcolor: 'background.paper', borderRadius: 2, boxShadow: 1, p: 2 }}>
+          <Box
+            sx={{
+              bgcolor: 'background.paper',
+              borderRadius: 'var(--radius-md, 8px)',
+              boxShadow: 1,
+              p: 2,
+            }}
+          >
             <Box
               sx={{
                 fontSize: designTokens.typography.fontSize.scale['0.875rem'],
@@ -114,7 +121,14 @@ const PmProjectListPage: React.FC = () => {
               {rows.length}
             </Box>
           </Box>
-          <Box sx={{ bgcolor: 'background.paper', borderRadius: 2, boxShadow: 1, p: 2 }}>
+          <Box
+            sx={{
+              bgcolor: 'background.paper',
+              borderRadius: 'var(--radius-md, 8px)',
+              boxShadow: 1,
+              p: 2,
+            }}
+          >
             <Box
               sx={{
                 fontSize: designTokens.typography.fontSize.scale['0.875rem'],
@@ -133,7 +147,14 @@ const PmProjectListPage: React.FC = () => {
               {activeCount}
             </Box>
           </Box>
-          <Box sx={{ bgcolor: 'background.paper', borderRadius: 2, boxShadow: 1, p: 2 }}>
+          <Box
+            sx={{
+              bgcolor: 'background.paper',
+              borderRadius: 'var(--radius-md, 8px)',
+              boxShadow: 1,
+              p: 2,
+            }}
+          >
             <Box
               sx={{
                 fontSize: designTokens.typography.fontSize.scale['0.875rem'],
@@ -152,7 +173,14 @@ const PmProjectListPage: React.FC = () => {
               {pendingCount}
             </Box>
           </Box>
-          <Box sx={{ bgcolor: 'background.paper', borderRadius: 2, boxShadow: 1, p: 2 }}>
+          <Box
+            sx={{
+              bgcolor: 'background.paper',
+              borderRadius: 'var(--radius-md, 8px)',
+              boxShadow: 1,
+              p: 2,
+            }}
+          >
             <Box
               sx={{
                 fontSize: designTokens.typography.fontSize.scale['0.875rem'],

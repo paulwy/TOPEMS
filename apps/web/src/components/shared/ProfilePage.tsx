@@ -432,7 +432,7 @@ const ProfilePage: React.FC = () => {
       <Box
         sx={{
           minHeight: '100vh',
-          bgcolor: 'grey.50',
+          bgcolor: 'var(--surface-2)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -448,7 +448,7 @@ const ProfilePage: React.FC = () => {
       <Box
         sx={{
           minHeight: '100vh',
-          bgcolor: 'grey.50',
+          bgcolor: 'var(--surface-2)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',

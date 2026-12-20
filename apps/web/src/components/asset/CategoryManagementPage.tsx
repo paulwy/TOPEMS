@@ -94,7 +94,7 @@ const TreeItem: React.FC<{
           sx={{
             pl: level * 2 + 1,
             minHeight: 40,
-            borderRadius: 1,
+            borderRadius: 'var(--radius-sm, 4px)',
             '&.Mui-selected': {
               backgroundColor: 'primary.50',
               '&:hover': {
@@ -229,7 +229,7 @@ export const CategoryManagementPage: React.FC = () => {
             alignItems: 'center',
             gap: 1,
             p: 1,
-            borderRadius: 1,
+            borderRadius: 'var(--radius-sm, 4px)',
             cursor: 'pointer',
             bgcolor: selectedCategoryId === null ? 'primary.50' : 'transparent',
             '&:hover': { bgcolor: 'action.hover' },
@@ -308,7 +308,7 @@ export const CategoryManagementPage: React.FC = () => {
               position: 'relative',
               border: 1,
               borderColor: 'divider',
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               height: 'auto',
               minHeight: 600,
             },

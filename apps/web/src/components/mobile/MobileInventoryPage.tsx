@@ -294,7 +294,7 @@ const MobileInventoryPage: React.FC = () => {
             sx={{
               mb: 2,
               '& .MuiOutlinedInput-root': {
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 minHeight: 44,
               },
             }}
@@ -440,7 +440,7 @@ const MobileInventoryPage: React.FC = () => {
                         mx: 2,
                         my: 1,
                         p: 2,
-                        borderRadius: 2,
+                        borderRadius: 'var(--radius-md, 8px)',
                         border: 1,
                         borderColor: 'divider',
                       }}
@@ -522,8 +522,8 @@ const MobileInventoryPage: React.FC = () => {
                           sx={{
                             width: '100%',
                             height: 6,
-                            bgcolor: 'grey.200',
-                            borderRadius: 3,
+                            bgcolor: 'var(--surface-3)',
+                            borderRadius: 'var(--radius-lg, 12px)',
                             overflow: 'hidden',
                           }}
                         >
@@ -532,7 +532,7 @@ const MobileInventoryPage: React.FC = () => {
                               width: `${(task.counted_items / task.total_items) * 100}%`,
                               height: '100%',
                               bgcolor: 'primary.main',
-                              borderRadius: 3,
+                              borderRadius: 'var(--radius-lg, 12px)',
                               transition: 'width 0.3s',
                             }}
                           />

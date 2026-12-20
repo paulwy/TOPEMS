@@ -113,7 +113,7 @@ export const PageContainer: React.FC<PageContainerProps> = ({
     ? {
         elevation: 0,
         sx: {
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           ...contentSx,
         },
       }
@@ -153,12 +153,12 @@ export const PageContainer: React.FC<PageContainerProps> = ({
             <Skeleton
               variant='rectangular'
               height={200}
-              sx={{ borderRadius: 1 }}
+              sx={{ borderRadius: 'var(--radius-sm, 4px)' }}
             />
             <Skeleton
               variant='rectangular'
               height={300}
-              sx={{ borderRadius: 1 }}
+              sx={{ borderRadius: 'var(--radius-sm, 4px)' }}
             />
           </Box>
         ) : (

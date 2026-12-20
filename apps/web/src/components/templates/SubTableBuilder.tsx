@@ -514,7 +514,7 @@ export function SubTableBuilder<T extends Record<string, unknown> = Record<strin
   return (
     <Paper
       variant='outlined'
-      sx={{ borderRadius: 2, overflow: 'hidden' }}
+      sx={{ borderRadius: 'var(--radius-md, 8px)', overflow: 'hidden' }}
     >
       {/* 标题栏 */}
       {(config.title || allowAdd) && (
@@ -525,7 +525,7 @@ export function SubTableBuilder<T extends Record<string, unknown> = Record<strin
             alignItems: 'center',
             px: 2,
             py: 1.5,
-            bgcolor: 'grey.50',
+            bgcolor: 'var(--surface-2)',
             borderBottom: 1,
             borderColor: 'divider',
           }}
@@ -615,7 +615,7 @@ export function SubTableBuilder<T extends Record<string, unknown> = Record<strin
                   key={col.id}
                   sx={{
                     fontWeight: 600,
-                    bgcolor: 'grey.50',
+                    bgcolor: 'var(--surface-2)',
                     width: col.width,
                     minWidth: col.minWidth,
                   }}
@@ -626,7 +626,7 @@ export function SubTableBuilder<T extends Record<string, unknown> = Record<strin
               ))}
               {!readOnly && (allowEdit || allowDelete) && (
                 <TableCell
-                  sx={{ fontWeight: 600, bgcolor: 'grey.50', width: 80 }}
+                  sx={{ fontWeight: 600, bgcolor: 'var(--surface-2)', width: 80 }}
                   align='center'
                 >
                   {i18n.t('components.sub_table_builder.k1')}

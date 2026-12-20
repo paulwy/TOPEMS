@@ -175,8 +175,8 @@ const ProductionKanbanPage: React.FC = () => {
                         key={order.order_id}
                         sx={{
                           p: 2,
-                          bgcolor: 'grey.50',
-                          borderRadius: 2,
+                          bgcolor: 'var(--surface-2)',
+                          borderRadius: 'var(--radius-md, 8px)',
                         }}
                       >
                         <Box
@@ -237,8 +237,8 @@ const ProductionKanbanPage: React.FC = () => {
                               value={order.progress}
                               sx={{
                                 height: 1,
-                                borderRadius: 9999,
-                                bgcolor: 'grey.200',
+                                borderRadius: 'var(--radius-full, 9999px)',
+                                bgcolor: 'var(--surface-3)',
                                 '& .MuiLinearProgress-bar': {
                                   bgcolor: order.progress >= 100 ? 'success.main' : 'primary.main',
                                 },
@@ -293,7 +293,7 @@ const ProductionKanbanPage: React.FC = () => {
                           p: 1.5,
                           border: 1,
                           borderColor: 'grey.200',
-                          borderRadius: 2,
+                          borderRadius: 'var(--radius-md, 8px)',
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center',
@@ -317,7 +317,7 @@ const ProductionKanbanPage: React.FC = () => {
                           sx={{
                             width: 12,
                             height: 12,
-                            borderRadius: 9999,
+                            borderRadius: 'var(--radius-full, 9999px)',
                             bgcolor: getStatusColor(ws.status),
                           }}
                         />
@@ -351,7 +351,7 @@ const ProductionKanbanPage: React.FC = () => {
               >
                 <Table size='small'>
                   <TableHead>
-                    <TableRow sx={{ bgcolor: 'grey.50' }}>
+                    <TableRow sx={{ bgcolor: 'var(--surface-2)' }}>
                       <TableCell>{i18n.t('mes.production_kanban_page.col_date')}</TableCell>
                       <TableCell align='right'>
                         {i18n.t('mes.production_kanban_page.col_total_output')}
@@ -438,7 +438,7 @@ const ProductionKanbanPage: React.FC = () => {
               >
                 <Table size='small'>
                   <TableHead>
-                    <TableRow sx={{ bgcolor: 'grey.50' }}>
+                    <TableRow sx={{ bgcolor: 'var(--surface-2)' }}>
                       <TableCell>
                         {i18n.t('mes.production_kanban_page.col_equipment_code')}
                       </TableCell>

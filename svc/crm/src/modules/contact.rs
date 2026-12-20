@@ -777,30 +777,24 @@ pub async fn start_contact_approval(
         .map(|v| v.as_db_str())
         .collect();
 
-    let workflow_client = state.workflow_client.clone();
-    let id_str = id.to_string();
-    let req_workflow_id = req.workflow_id;
-    let initiator_id = Uuid::parse_str(&claims.sub).ok();
-    let wf_tenant_id = Some(contact.tenant_id);
-    tokio::spawn(async move {
-        let request = topems_shared_service_client::service_client::CreateInstanceRequest {
-            workflow_id: req_workflow_id,
-            initiator_id,
-            tenant_id: wf_tenant_id,
-            title: format!("联系人审批 - {}", id_str),
-            variables: Some(serde_json::json!({
-                "contact_id": id_str,
-            })),
-        };
-        match workflow_client.create_instance(request).await {
-            Ok(instance) => {
-                tracing::info!("[crm] 联系人审批流程启动成功 - instance_id={}", instance.id);
-            }
-            Err(e) => {
-                tracing::warn!("[crm] 联系人审批流程启动失败: {}", e);
-            }
+    // 先建流程实例再推进审批状态：顺序反了会出现「状态已 pending、审批单不存在」。
+    let request = topems_shared_service_client::service_client::CreateInstanceRequest {
+        workflow_id: req.workflow_id,
+        initiator_id: Uuid::parse_str(&claims.sub).ok(),
+        tenant_id: Some(contact.tenant_id),
+        title: format!("联系人审批 - {}", id),
+        variables: Some(serde_json::json!({
+            "contact_id": id.to_string(),
+        })),
+    };
+    let instance = match state.workflow_client.create_instance(request).await {
+        Ok(i) => i,
+        Err(e) => {
+            tracing::error!("[crm] 联系人审批流程启动失败: {}", e);
+            return ApiResponse::server_error("审批流程启动失败，审批状态未变更");
         }
-    });
+    };
+    tracing::info!("[crm] 联系人审批流程启动成功 - instance_id={}", instance.id);
 
     let update = sqlx::query(
         "UPDATE crm.contacts SET approval_status = $2, updated_at = NOW() WHERE id = $1 AND approval_status = ANY($3::text[]) AND deleted_at IS NULL",
