@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T11:14:40.809Z",
+  "generated_at": "2026-12-20T21:46:29.501Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -391,8 +391,8 @@
       "note": "该 schema 无任何 status 约束"
     },
     "asset": {
-      "value_count": 4,
-      "occurrences": 8,
+      "value_count": 5,
+      "occurrences": 9,
       "values": [
         {
           "value": "in_use",
@@ -429,9 +429,17 @@
           "samples": [
             "apps/web/src/components/asset/AssetListPage.tsx:154"
           ]
+        },
+        {
+          "value": "pending",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/asset/AssetTransferLedgerPage.tsx:366"
+          ]
         }
       ],
-      "uncovered_count": 4,
+      "uncovered_count": 5,
       "note": "该 schema 无任何 status 约束"
     },
     "automation": {
@@ -595,8 +603,8 @@
           "count": 4,
           "covered": true,
           "samples": [
-            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:125",
-            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:217",
+            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:127",
+            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:219",
             "apps/web/src/components/crm/CrmContractRedesignPage.tsx:306"
           ]
         },
@@ -684,7 +692,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:219",
+            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:221",
             "svc/crm/src/modules/sales_forecast_status.rs:38"
           ]
         },
@@ -889,13 +897,13 @@
           "samples": [
             "apps/web/src/components/ehs/EhsHazardDetailPage.tsx:323",
             "svc/ehs/src/modules/data_sync.rs:534",
-            "svc/ehs/src/modules/hazard.rs:448"
+            "svc/ehs/src/modules/hazard.rs:440"
           ]
         },
         {
           "value": "reported",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:67",
             "svc/ehs/src/modules/accident_status.rs:23",
@@ -905,7 +913,7 @@
         {
           "value": "rectifying",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:68",
             "svc/ehs/src/modules/hazard_status.rs:107",
@@ -915,7 +923,7 @@
         {
           "value": "pending_verification",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:69",
             "svc/ehs/src/modules/hazard_status.rs:108",
@@ -925,7 +933,7 @@
         {
           "value": "closed",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:71",
             "svc/ehs/src/modules/accident_status.rs:24",
@@ -957,21 +965,21 @@
           ]
         }
       ],
-      "uncovered_count": 14,
+      "uncovered_count": 10,
       "note": ""
     },
     "erp": {
-      "value_count": 28,
-      "occurrences": 53,
+      "value_count": 21,
+      "occurrences": 45,
       "values": [
         {
           "value": "draft",
-          "count": 8,
+          "count": 6,
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/AnnouncementPage.tsx:31",
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:75",
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:79"
+            "apps/web/src/components/erp/ReceivablePayablePage.tsx:88",
+            "apps/web/src/components/erp/components/VoucherTable.tsx:184"
           ]
         },
         {
@@ -986,22 +994,22 @@
         },
         {
           "value": "approved",
-          "count": 4,
+          "count": 5,
           "covered": true,
           "samples": [
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:629",
-            "apps/web/src/components/erp/components/VoucherTable.tsx:207",
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:214"
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:518",
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:184",
+            "apps/web/src/components/erp/components/VoucherTable.tsx:207"
           ]
         },
         {
           "value": "pending",
-          "count": 3,
+          "count": 4,
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/BudgetManagementPage.tsx:173",
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:186",
-            "apps/web/src/components/erp/ReceivablePayablePage.tsx:88"
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:518",
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:183"
           ]
         },
         {
@@ -1054,15 +1062,6 @@
           ]
         },
         {
-          "value": "pending_approval",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:265",
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:610"
-          ]
-        },
-        {
           "value": "posted",
           "count": 2,
           "covered": false,
@@ -1088,8 +1087,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/erp/AuditLogPage.tsx:241",
-            "svc/erp/src/modules/asset.rs:876",
-            "svc/erp/src/modules/dict.rs:1298"
+            "svc/erp/src/modules/asset_transfer.rs:461",
+            "svc/erp/src/modules/asset_transfer.rs:715"
           ]
         },
         {
@@ -1120,44 +1119,6 @@
           ]
         },
         {
-          "value": "confirmed",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:313",
-            "svc/erp/src/models/material.rs:910",
-            "svc/erp/src/models/meeting_room.rs:175"
-          ]
-        },
-        {
-          "value": "shipped",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:314",
-            "svc/erp/src/models/material.rs:977",
-            "svc/erp/src/modules/sales_order_status.rs:58"
-          ]
-        },
-        {
-          "value": "cancelled",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:316",
-            "svc/erp/src/models/meeting_room.rs:221",
-            "svc/erp/src/models/production_order.rs:161"
-          ]
-        },
-        {
-          "value": "delivered",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:333"
-          ]
-        },
-        {
           "value": "inactive",
           "count": 1,
           "covered": true,
@@ -1168,27 +1129,13 @@
           ]
         },
         {
-          "value": "partially_received",
+          "value": "cancelled",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:188"
-          ]
-        },
-        {
-          "value": "received",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:267"
-          ]
-        },
-        {
-          "value": "ordered",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:640"
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:185",
+            "svc/erp/src/models/meeting_room.rs:221",
+            "svc/erp/src/models/production_order.rs:161"
           ]
         },
         {
@@ -1230,7 +1177,7 @@
           ]
         }
       ],
-      "uncovered_count": 21,
+      "uncovered_count": 15,
       "note": ""
     },
     "finance": {
@@ -1330,7 +1277,7 @@
         {
           "value": "disabled",
           "count": 2,
-          "covered": true,
+          "covered": false,
           "samples": [
             "apps/web/src/components/finance/FinanceAssetPage.tsx:220",
             "apps/web/src/components/finance/FinanceAssetPage.tsx:168"
@@ -1490,7 +1437,7 @@
           ]
         }
       ],
-      "uncovered_count": 10,
+      "uncovered_count": 11,
       "note": ""
     },
     "gis": {
@@ -1810,7 +1757,7 @@
         {
           "value": "completed",
           "count": 6,
-          "covered": true,
+          "covered": false,
           "samples": [
             "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:232",
             "apps/web/src/components/lims/LimsSampleDetailPage.tsx:317",
@@ -1894,7 +1841,7 @@
         {
           "value": "calculating",
           "count": 1,
-          "covered": true,
+          "covered": false,
           "samples": [
             "apps/web/src/components/lims/LimsUncertaintyPage.tsx:157"
           ]
@@ -1918,7 +1865,7 @@
           ]
         }
       ],
-      "uncovered_count": 8,
+      "uncovered_count": 10,
       "note": ""
     },
     "master": {
@@ -2015,7 +1962,7 @@
       "note": "该 schema 无任何 status 约束"
     },
     "mes": {
-      "value_count": 36,
+      "value_count": 37,
       "occurrences": 119,
       "values": [
         {
@@ -2059,13 +2006,13 @@
           ]
         },
         {
-          "value": "maintenance",
+          "value": "inactive",
           "count": 5,
-          "covered": false,
+          "covered": true,
           "samples": [
-            "apps/web/src/components/mes/EquipmentManagementPage.tsx:207",
-            "apps/web/src/components/mes/ProductionDashboardPage/components/EquipmentStatusPanel.tsx:14",
-            "apps/web/src/components/mes/ProductionKanbanPage.tsx:482"
+            "apps/web/src/components/mes/MaterialBOMPage.tsx:228",
+            "apps/web/src/components/mes/ProcessFlowPage.tsx:395",
+            "apps/web/src/components/mes/ProductionProcessPage.tsx:22"
           ]
         },
         {
@@ -2089,23 +2036,13 @@
           ]
         },
         {
-          "value": "idle",
+          "value": "maintenance",
           "count": 4,
           "covered": false,
           "samples": [
-            "apps/web/src/components/mes/EquipmentManagementPage.tsx:179",
-            "apps/web/src/components/mes/ProductionKanbanPage.tsx:480",
-            "apps/web/src/components/mes/ProductionKanbanPage.tsx:488"
-          ]
-        },
-        {
-          "value": "inactive",
-          "count": 4,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/mes/MaterialBOMPage.tsx:228",
-            "apps/web/src/components/mes/ProcessFlowPage.tsx:395",
-            "apps/web/src/components/mes/ProductionProcessPage.tsx:22"
+            "apps/web/src/components/mes/EquipmentManagementPage.tsx:207",
+            "apps/web/src/components/mes/ProductionDashboardPage/components/EquipmentStatusPanel.tsx:14",
+            "apps/web/src/components/mes/ProductionKanbanPage.tsx:482"
           ]
         },
         {
@@ -2131,11 +2068,21 @@
         {
           "value": "error",
           "count": 4,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/mes/ProductionDashboardPage/components/EquipmentStatusPanel.tsx:15",
             "apps/web/src/components/mes/ProductionDashboardPage/index.tsx:180",
             "apps/web/src/components/mes/ProductionDashboardPage/index.tsx:411"
+          ]
+        },
+        {
+          "value": "idle",
+          "count": 3,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/mes/EquipmentManagementPage.tsx:179",
+            "apps/web/src/components/mes/ProductionKanbanPage.tsx:480",
+            "apps/web/src/components/mes/ProductionKanbanPage.tsx:488"
           ]
         },
         {
@@ -2362,9 +2309,19 @@
             "apps/web/src/components/mes/QualityInspectionPage.tsx:186",
             "svc/mes/src/modules/quality_management/inspection_status.rs:37"
           ]
+        },
+        {
+          "value": "available",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/mes/WorkStationPage.tsx:24",
+            "svc/mes/src/modules/capacity.rs:693",
+            "svc/mes/src/modules/capacity.rs:1002"
+          ]
         }
       ],
-      "uncovered_count": 24,
+      "uncovered_count": 23,
       "note": ""
     },
     "mobile": {
@@ -3650,7 +3607,7 @@
         {
           "value": "failed",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/scm/ScmIncomingInspectionPage.tsx:267",
             "svc/scm/src/modules/dashboard_kpi.rs:208",
@@ -3698,7 +3655,7 @@
           ]
         }
       ],
-      "uncovered_count": 19,
+      "uncovered_count": 18,
       "note": ""
     },
     "shared": {
@@ -4346,8 +4303,8 @@
       "note": "该 schema 无任何 status 约束"
     },
     "web-shared": {
-      "value_count": 64,
-      "occurrences": 413,
+      "value_count": 65,
+      "occurrences": 412,
       "values": [
         {
           "value": "online",
@@ -4391,7 +4348,7 @@
         },
         {
           "value": "draft",
-          "count": 25,
+          "count": 23,
           "covered": false,
           "samples": [
             "apps/web/src/api/ai/businessIntelligence.ts:91",
@@ -4708,6 +4665,14 @@
           ]
         },
         {
+          "value": "all",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/api/asset/transfer.ts:85"
+          ]
+        },
+        {
           "value": "identified",
           "count": 1,
           "covered": false,
@@ -4924,12 +4889,12 @@
           ]
         }
       ],
-      "uncovered_count": 64,
+      "uncovered_count": 65,
       "note": "该 schema 无任何 status 约束"
     },
     "wms": {
-      "value_count": 14,
-      "occurrences": 56,
+      "value_count": 16,
+      "occurrences": 58,
       "values": [
         {
           "value": "pending",
@@ -5056,6 +5021,26 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/wms/InboundPage.tsx:240"
+          ]
+        },
+        {
+          "value": "active",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/wms/SerialNumberPage.tsx:164",
+            "svc/wms/src/models/batch.rs:154",
+            "svc/wms/src/models/inventory.rs:70"
+          ]
+        },
+        {
+          "value": "approved",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/wms/SerialNumberPage.tsx:164",
+            "svc/wms/src/modules/data_sync.rs:402",
+            "svc/wms/src/modules/discrepancy_status.rs:51"
           ]
         },
         {
@@ -5451,7 +5436,7 @@
           "samples": [
             "svc/communication/src/im_location.rs:483",
             "svc/communication/src/im_location.rs:690",
-            "svc/communication/src/notification.rs:7557"
+            "svc/communication/src/notification.rs:7684"
           ]
         },
         {
@@ -5521,7 +5506,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/communication/src/notification.rs:6565"
+            "svc/communication/src/notification.rs:6692"
           ]
         },
         {
@@ -5529,7 +5514,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification.rs:7556"
+            "svc/communication/src/notification.rs:7683"
           ]
         },
         {
@@ -5537,7 +5522,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification.rs:7558"
+            "svc/communication/src/notification.rs:7685"
           ]
         },
         {
@@ -5581,7 +5566,7 @@
           "samples": [
             "svc/crm/src/modules/audit.rs:361",
             "svc/crm/src/modules/audit.rs:384",
-            "svc/crm/src/modules/contact.rs:855"
+            "svc/crm/src/modules/contact.rs:849"
           ]
         },
         {
@@ -5589,8 +5574,8 @@
           "count": 11,
           "covered": true,
           "samples": [
-            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:125",
-            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:217",
+            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:127",
+            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:219",
             "apps/web/src/components/crm/CrmContractRedesignPage.tsx:306"
           ]
         },
@@ -5766,7 +5751,7 @@
         {
           "value": "deleted",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/crm/src/modules/master_data_ref_status.rs:45"
           ]
@@ -5810,7 +5795,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:219",
+            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:221",
             "svc/crm/src/modules/sales_forecast_status.rs:38"
           ]
         },
@@ -5831,7 +5816,7 @@
           ]
         }
       ],
-      "uncovered_count": 17,
+      "uncovered_count": 16,
       "note": ""
     },
     "ehs": {
@@ -5855,7 +5840,7 @@
           "samples": [
             "apps/web/src/components/ehs/EhsHazardDetailPage.tsx:323",
             "svc/ehs/src/modules/data_sync.rs:534",
-            "svc/ehs/src/modules/hazard.rs:448"
+            "svc/ehs/src/modules/hazard.rs:440"
           ]
         },
         {
@@ -5891,7 +5876,7 @@
         {
           "value": "reported",
           "count": 4,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:67",
             "svc/ehs/src/modules/accident_status.rs:23",
@@ -5901,7 +5886,7 @@
         {
           "value": "closed",
           "count": 4,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:71",
             "svc/ehs/src/modules/accident_status.rs:24",
@@ -5911,7 +5896,7 @@
         {
           "value": "verified",
           "count": 3,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/ehs/src/modules/hazard_status.rs:109",
             "svc/ehs/src/modules/incident_action_status.rs:30",
@@ -5977,7 +5962,7 @@
         {
           "value": "pending_approval",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/ehs/src/modules/hazard_status.rs:106",
             "svc/ehs/src/modules/safety_hazard_status.rs:54"
@@ -5986,7 +5971,7 @@
         {
           "value": "rectifying",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:68",
             "svc/ehs/src/modules/hazard_status.rs:107",
@@ -5996,7 +5981,7 @@
         {
           "value": "pending_verification",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:69",
             "svc/ehs/src/modules/hazard_status.rs:108",
@@ -6006,7 +5991,7 @@
         {
           "value": "rejected",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/ehs/src/modules/hazard_status.rs:111",
             "svc/ehs/src/modules/safety_hazard_status.rs:59"
@@ -6015,7 +6000,7 @@
         {
           "value": "resolved",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/ehs/src/modules/hazard_status.rs:112",
             "svc/ehs/src/modules/safety_hazard_status.rs:60"
@@ -6141,12 +6126,12 @@
           ]
         }
       ],
-      "uncovered_count": 25,
+      "uncovered_count": 17,
       "note": ""
     },
     "erp": {
       "value_count": 62,
-      "occurrences": 248,
+      "occurrences": 262,
       "values": [
         {
           "value": "active",
@@ -6160,12 +6145,12 @@
         },
         {
           "value": "pending",
-          "count": 22,
+          "count": 27,
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/BudgetManagementPage.tsx:173",
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:186",
-            "apps/web/src/components/erp/ReceivablePayablePage.tsx:88"
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:518",
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:183"
           ]
         },
         {
@@ -6174,8 +6159,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/AnnouncementPage.tsx:31",
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:75",
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:79"
+            "apps/web/src/components/erp/ReceivablePayablePage.tsx:88",
+            "apps/web/src/components/erp/components/VoucherTable.tsx:184"
           ]
         },
         {
@@ -6190,12 +6175,32 @@
         },
         {
           "value": "approved",
-          "count": 11,
+          "count": 13,
           "covered": true,
           "samples": [
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:629",
-            "apps/web/src/components/erp/components/VoucherTable.tsx:207",
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:214"
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:518",
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:184",
+            "apps/web/src/components/erp/components/VoucherTable.tsx:207"
+          ]
+        },
+        {
+          "value": "cancelled",
+          "count": 10,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:185",
+            "svc/erp/src/models/meeting_room.rs:221",
+            "svc/erp/src/models/production_order.rs:161"
+          ]
+        },
+        {
+          "value": "success",
+          "count": 9,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/erp/AuditLogPage.tsx:241",
+            "svc/erp/src/modules/asset_transfer.rs:461",
+            "svc/erp/src/modules/asset_transfer.rs:715"
           ]
         },
         {
@@ -6203,19 +6208,9 @@
           "count": 8,
           "covered": true,
           "samples": [
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:313",
             "svc/erp/src/models/material.rs:910",
-            "svc/erp/src/models/meeting_room.rs:175"
-          ]
-        },
-        {
-          "value": "cancelled",
-          "count": 8,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:316",
-            "svc/erp/src/models/meeting_room.rs:221",
-            "svc/erp/src/models/production_order.rs:161"
+            "svc/erp/src/models/meeting_room.rs:175",
+            "svc/erp/src/modules/consolidation/elimination_flow.rs:561"
           ]
         },
         {
@@ -6239,6 +6234,16 @@
           ]
         },
         {
+          "value": "rejected",
+          "count": 7,
+          "covered": true,
+          "samples": [
+            "svc/erp/src/models/vehicle.rs:282",
+            "svc/erp/src/modules/asset_transfer.rs:793",
+            "svc/erp/src/modules/consolidation_report_approval_status.rs:46"
+          ]
+        },
+        {
           "value": "available",
           "count": 6,
           "covered": false,
@@ -6249,16 +6254,6 @@
           ]
         },
         {
-          "value": "success",
-          "count": 6,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/erp/AuditLogPage.tsx:241",
-            "svc/erp/src/modules/asset.rs:876",
-            "svc/erp/src/modules/dict.rs:1298"
-          ]
-        },
-        {
           "value": "maintenance",
           "count": 5,
           "covered": false,
@@ -6266,16 +6261,6 @@
             "apps/web/src/components/erp/VehiclePage.tsx:29",
             "svc/erp/src/models/meeting_room.rs:106",
             "svc/erp/src/models/vehicle.rs:148"
-          ]
-        },
-        {
-          "value": "rejected",
-          "count": 5,
-          "covered": true,
-          "samples": [
-            "svc/erp/src/models/vehicle.rs:282",
-            "svc/erp/src/modules/consolidation_report_approval_status.rs:46",
-            "svc/erp/src/modules/leave_request_status.rs:53"
           ]
         },
         {
@@ -6381,7 +6366,6 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:314",
             "svc/erp/src/models/material.rs:977",
             "svc/erp/src/modules/sales_order_status.rs:58"
           ]
@@ -7709,7 +7693,7 @@
         {
           "value": "completed",
           "count": 8,
-          "covered": true,
+          "covered": false,
           "samples": [
             "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:232",
             "apps/web/src/components/lims/LimsSampleDetailPage.tsx:317",
@@ -7818,8 +7802,8 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/lims/src/modules/instrument.rs:537",
-            "svc/lims/src/modules/instrument.rs:968"
+            "svc/lims/src/modules/instrument.rs:542",
+            "svc/lims/src/modules/instrument.rs:973"
           ]
         },
         {
@@ -7973,7 +7957,7 @@
           ]
         }
       ],
-      "uncovered_count": 16,
+      "uncovered_count": 17,
       "note": ""
     },
     "master-data": {
@@ -8444,9 +8428,9 @@
           "count": 4,
           "covered": true,
           "samples": [
+            "apps/web/src/components/mes/WorkStationPage.tsx:24",
             "svc/mes/src/modules/capacity.rs:693",
-            "svc/mes/src/modules/capacity.rs:1002",
-            "svc/mes/src/modules/capacity_status.rs:43"
+            "svc/mes/src/modules/capacity.rs:1002"
           ]
         },
         {
@@ -8682,7 +8666,7 @@
         {
           "value": "closed",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/mes/src/modules/production_order_status.rs:69"
           ]
@@ -8690,7 +8674,7 @@
         {
           "value": "planned",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/mes/src/modules/production_order_status.rs:71"
           ]
@@ -8748,7 +8732,7 @@
         {
           "value": "unknown",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/mes/src/modules/quality_traceability.rs:369"
           ]
@@ -8847,7 +8831,7 @@
           ]
         }
       ],
-      "uncovered_count": 42,
+      "uncovered_count": 39,
       "note": ""
     },
     "mobile": {
@@ -9834,8 +9818,8 @@
       "note": "该 schema 无任何 status 约束"
     },
     "qms": {
-      "value_count": 23,
-      "occurrences": 117,
+      "value_count": 25,
+      "occurrences": 119,
       "values": [
         {
           "value": "in_progress",
@@ -9918,6 +9902,16 @@
           ]
         },
         {
+          "value": "cancelled",
+          "count": 4,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/qms/FSMActionButtons.tsx:48",
+            "apps/web/src/components/qms/FSMActionButtons.tsx:53",
+            "apps/web/src/components/qms/FSMActionButtons.tsx:67"
+          ]
+        },
+        {
           "value": "containment",
           "count": 3,
           "covered": true,
@@ -9938,16 +9932,6 @@
           ]
         },
         {
-          "value": "approved",
-          "count": 3,
-          "covered": true,
-          "samples": [
-            "svc/qms/src/modules/apqp_approval_status.rs:21",
-            "svc/qms/src/modules/qms_status.rs:89",
-            "svc/qms/src/modules/quality_issue.rs:724"
-          ]
-        },
-        {
           "value": "verified",
           "count": 3,
           "covered": true,
@@ -9955,16 +9939,6 @@
             "apps/web/src/components/qms/FSMActionButtons.tsx:76",
             "apps/web/src/components/qms/FSMActionButtons.tsx:104",
             "apps/web/src/components/qms/FSMActionButtons.tsx:134"
-          ]
-        },
-        {
-          "value": "cancelled",
-          "count": 3,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/qms/FSMActionButtons.tsx:48",
-            "apps/web/src/components/qms/FSMActionButtons.tsx:53",
-            "apps/web/src/components/qms/FSMActionButtons.tsx:67"
           ]
         },
         {
@@ -9994,6 +9968,15 @@
           "samples": [
             "svc/qms/src/models/quality_standard.rs:238",
             "svc/qms/src/modules/quality_dashboard.rs:878"
+          ]
+        },
+        {
+          "value": "approved",
+          "count": 2,
+          "covered": true,
+          "samples": [
+            "svc/qms/src/modules/apqp_approval_status.rs:21",
+            "svc/qms/src/modules/qms_status.rs:89"
           ]
         },
         {
@@ -10056,9 +10039,25 @@
           "samples": [
             "svc/qms/src/modules/qms_plugin.rs:245"
           ]
+        },
+        {
+          "value": "error",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "svc/qms/src/modules/quality_issue.rs:40"
+          ]
+        },
+        {
+          "value": "unknown",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "svc/qms/src/modules/quality_issue.rs:41"
+          ]
         }
       ],
-      "uncovered_count": 8,
+      "uncovered_count": 10,
       "note": ""
     },
     "rd": {
@@ -10412,7 +10411,7 @@
         {
           "value": "failed",
           "count": 15,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/scm/ScmIncomingInspectionPage.tsx:267",
             "svc/scm/src/modules/dashboard_kpi.rs:208",
@@ -10628,7 +10627,7 @@
         {
           "value": "success",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/scm/src/modules/data_sync.rs:1825",
             "svc/scm/src/modules/sync_log_status.rs:24"
@@ -10770,7 +10769,7 @@
           ]
         }
       ],
-      "uncovered_count": 34,
+      "uncovered_count": 32,
       "note": ""
     },
     "search": {
@@ -10868,7 +10867,7 @@
         {
           "value": "success",
           "count": 5,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/srm/src/modules/data_sync.rs:1005",
             "svc/srm/src/services/audit.rs:230",
@@ -11002,7 +11001,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/srm/src/modules/supplier.rs:1549"
+            "svc/srm/src/modules/supplier.rs:1546"
           ]
         },
         {
@@ -11010,7 +11009,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/srm/src/modules/supplier.rs:1682"
+            "svc/srm/src/modules/supplier.rs:1694"
           ]
         },
         {
@@ -11024,13 +11023,13 @@
         {
           "value": "failed",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/srm/src/services/audit.rs:264"
           ]
         }
       ],
-      "uncovered_count": 8,
+      "uncovered_count": 6,
       "note": ""
     },
     "ticket": {
@@ -11223,8 +11222,8 @@
           "covered": false,
           "samples": [
             "svc/unified-core/src/middleware/versioning.rs:830",
-            "svc/unified-core/src/modules/doc/services/governance.rs:364",
-            "svc/unified-core/src/modules/doc/services/governance.rs:473"
+            "svc/unified-core/src/modules/doc/services/governance.rs:443",
+            "svc/unified-core/src/modules/doc/services/governance.rs:552"
           ]
         },
         {
@@ -11232,7 +11231,7 @@
           "count": 21,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/doc/services/governance.rs:684",
+            "svc/unified-core/src/modules/doc/services/governance.rs:763",
             "svc/unified-core/src/modules/flow/approval.rs:364",
             "svc/unified-core/src/modules/flow/approval.rs:487"
           ]
@@ -11353,7 +11352,7 @@
           "covered": false,
           "samples": [
             "svc/unified-core/src/modules/automation/mod.rs:1098",
-            "svc/unified-core/src/modules/doc/services/governance.rs:834",
+            "svc/unified-core/src/modules/doc/services/governance.rs:913",
             "svc/unified-core/src/modules/flow/workflow_instance_status.rs:39"
           ]
         },
@@ -11381,7 +11380,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/doc/services/governance.rs:472",
+            "svc/unified-core/src/modules/doc/services/governance.rs:551",
             "svc/unified-core/src/modules/menu/menu_status.rs:21"
           ]
         },
@@ -11449,7 +11448,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/tenant/handlers.rs:1782"
+            "svc/unified-core/src/modules/tenant/handlers.rs:1786"
           ]
         },
         {
@@ -11483,9 +11482,9 @@
           "count": 30,
           "covered": true,
           "samples": [
+            "apps/web/src/components/wms/SerialNumberPage.tsx:164",
             "svc/wms/src/models/batch.rs:154",
-            "svc/wms/src/models/inventory.rs:70",
-            "svc/wms/src/models/warehouse.rs:57"
+            "svc/wms/src/models/inventory.rs:70"
           ]
         },
         {
@@ -11583,7 +11582,7 @@
           "count": 5,
           "covered": false,
           "samples": [
-            "svc/wms/src/models/serial_number.rs:134",
+            "svc/wms/src/models/serial_number.rs:144",
             "svc/wms/src/modules/batch_status.rs:27",
             "svc/wms/src/modules/serial_number.rs:729"
           ]
@@ -11603,7 +11602,7 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "svc/wms/src/models/serial_number.rs:234",
+            "svc/wms/src/models/serial_number.rs:244",
             "svc/wms/src/modules/batch_status.rs:29",
             "svc/wms/src/modules/serial_number.rs:792"
           ]
@@ -11673,9 +11672,9 @@
           "count": 3,
           "covered": true,
           "samples": [
+            "apps/web/src/components/wms/SerialNumberPage.tsx:164",
             "svc/wms/src/modules/data_sync.rs:402",
-            "svc/wms/src/modules/discrepancy_status.rs:51",
-            "svc/wms/src/modules/stock_take_status.rs:97"
+            "svc/wms/src/modules/discrepancy_status.rs:51"
           ]
         },
         {
@@ -11754,7 +11753,7 @@
         {
           "value": "success",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/wms/src/modules/sync_records.rs:543",
             "svc/wms/src/modules/sync_status.rs:69"
@@ -11821,7 +11820,7 @@
         {
           "value": "failed",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/wms/src/modules/sync_status.rs:70"
           ]
@@ -11861,16 +11860,16 @@
           ]
         }
       ],
-      "uncovered_count": 31,
+      "uncovered_count": 29,
       "note": ""
     }
   },
   "summary": {
     "frontend_domains": 41,
     "backend_services": 29,
-    "frontend_values": 521,
-    "backend_values": 706,
-    "uncovered_values": 867,
-    "db_constrained_columns": 174
+    "frontend_values": 519,
+    "backend_values": 708,
+    "uncovered_values": 845,
+    "db_constrained_columns": 171
   }
 }
