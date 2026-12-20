@@ -64,34 +64,68 @@ export interface UpdatePurchaseOrderRequest {
   remark?: string;
 }
 
+/** 销售订单状态：与后端 `erp::modules::sales_order_status::SalesOrderStatus::DB_VALUES` 一致 */
+export type SalesOrderStatus =
+  'draft' | 'pending' | 'approved' | 'shipped' | 'completed' | 'cancelled';
+
+/**
+ * 销售订单：字段与后端 `erp::models::SalesOrder`（erp.sales_orders）逐字段对齐。
+ * 无 product_name / quantity / unit_price / salesperson 列——明细在 sales_order_items。
+ */
 export interface SalesOrder {
   id: string;
-  order_number: string;
+  order_no: string;
   customer_id: string;
   customer_name: string;
-  total_amount: number;
-  currency?: string;
   order_date: string;
   delivery_date?: string;
-  actual_delivery_date?: string;
-  status:
-    'draft' | 'pending' | 'approved' | 'partially_shipped' | 'shipped' | 'completed' | 'cancelled';
+  total_amount: number;
+  tax_amount: number;
+  discount_amount: number;
+  payable_amount: number;
+  status: SalesOrderStatus;
   remark?: string;
   created_at: string;
   updated_at: string;
-  created_by?: string;
 }
 
+/** 创建请求：与后端 CreateSalesOrderRequest 对齐（order_no 必填、customer_id 必填） */
 export interface CreateSalesOrderRequest {
-  order_number: string;
+  order_no: string;
   customer_id: string;
-  customer_name: string;
-  total_amount: number;
-  currency?: string;
-  order_date: string;
+  order_date?: string;
   delivery_date?: string;
+  total_amount?: number;
+  tax_amount?: number;
+  discount_amount?: number;
+  payable_amount?: number;
+  /** 仅 draft / pending 可作为初始态 */
+  status?: 'draft' | 'pending';
   remark?: string;
   items?: CreateSalesOrderItemRequest[];
+}
+
+/** 更新请求：状态变更只走 /approve /ship /complete /cancel，此处 status 仅允许原值回传 */
+export interface UpdateSalesOrderRequest {
+  customer_id?: string;
+  delivery_date?: string;
+  total_amount?: number;
+  tax_amount?: number;
+  discount_amount?: number;
+  payable_amount?: number;
+  status?: SalesOrderStatus;
+  remark?: string;
+  items?: CreateSalesOrderItemRequest[];
+}
+
+/** 统计响应：GET /erp/sales-orders/stats */
+export interface SalesOrderStats {
+  total: number;
+  by_status: Array<{ status: SalesOrderStatus; count: number }>;
+  by_customer: Array<{ customer_id: string; customer_name: string; total: number }>;
+  pending_total_amount: number;
+  shipped_total_amount: number;
+  completed_total_amount: number;
 }
 
 export interface CreateSalesOrderItemRequest {
@@ -103,18 +137,6 @@ export interface CreateSalesOrderItemRequest {
   quantity: number;
   unit_price: number;
   remark?: string;
-}
-
-export interface UpdateSalesOrderRequest {
-  customer_id?: string;
-  customer_name?: string;
-  total_amount?: number;
-  currency?: string;
-  delivery_date?: string;
-  actual_delivery_date?: string;
-  status?: string;
-  remark?: string;
-  items?: CreateSalesOrderItemRequest[];
 }
 
 export interface Inventory {
