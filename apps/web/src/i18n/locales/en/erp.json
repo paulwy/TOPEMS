@@ -493,18 +493,10 @@
       "form": {
         "remark": "Remarks"
       },
-      "status": {
-        "pending": "Pending Approval"
-      },
-      "tab": {
-        "pending": "Pending Approval"
-      },
-      "stat": {
-        "pending": "Pending Approval"
-      },
-      "delete": {
-        "confirm": "Confirm Delete"
-      }
+      "status": {},
+      "tab": {},
+      "stat": {},
+      "delete": {}
     },
     "nav": {
       "erp-dictionaries": "Data Dictionaries",
