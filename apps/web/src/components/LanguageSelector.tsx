@@ -90,8 +90,8 @@ const LanguageSelector: React.FC = () => {
                   justifyContent: 'center',
                   fontSize: 12,
                   fontWeight: 'bold',
-                  backgroundColor: 'grey.100',
-                  borderRadius: 0.5,
+                  backgroundColor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-xs, 2px)',
                 }}
               >
                 {lang.flag}

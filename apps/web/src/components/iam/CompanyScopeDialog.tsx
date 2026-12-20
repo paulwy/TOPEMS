@@ -182,7 +182,13 @@ const CompanyScopeDialog: React.FC<CompanyScopeDialogProps> = ({
             <CircularProgress size={26} />
           </Box>
         ) : (
-          <TableContainer sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
+          <TableContainer
+            sx={{
+              border: '1px solid',
+              borderColor: 'divider',
+              borderRadius: 'var(--radius-sm, 4px)',
+            }}
+          >
             <Table size='small'>
               <TableHead>
                 <TableRow>

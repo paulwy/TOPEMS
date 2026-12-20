@@ -135,7 +135,7 @@ const CategoryStats: React.FC<{ rows: SupplierCategory[] }> = ({ rows }) => {
                   width: 40,
                   height: 40,
                   bgcolor: card.bgColor,
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',

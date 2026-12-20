@@ -471,6 +471,33 @@
     },
     {
       "schema": "erp",
+      "table": "asset_transfers",
+      "constraint": "ck_asset_transfers_reject_reason",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "rejected"
+      ],
+      "definition": "CHECK ((((status)::text <> 'rejected'::text) OR (reject_reason IS NOT NULL)))"
+    },
+    {
+      "schema": "erp",
+      "table": "asset_transfers",
+      "constraint": "ck_asset_transfers_status",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "approved",
+        "cancelled",
+        "pending",
+        "rejected"
+      ],
+      "definition": "CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying, 'cancelled'::character varying])::text[])))"
+    },
+    {
+      "schema": "erp",
       "table": "consolidation_reports",
       "constraint": "ck_consolidation_reports_approval_status_sc",
       "columns": [

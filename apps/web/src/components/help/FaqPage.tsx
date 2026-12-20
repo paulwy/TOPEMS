@@ -184,7 +184,7 @@ export const FaqPage: React.FC = () => {
         {data.map((faq) => (
           <Accordion
             key={faq.id}
-            sx={{ borderRadius: 1, '&:before': { display: 'none' } }}
+            sx={{ borderRadius: 'var(--radius-sm, 4px)', '&:before': { display: 'none' } }}
           >
             <AccordionSummary
               expandIcon={<ChevronDown sx={{ color: theme.palette.text.disabled }} />}

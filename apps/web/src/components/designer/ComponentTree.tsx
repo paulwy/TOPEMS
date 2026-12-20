@@ -30,7 +30,7 @@ export function ComponentTree({ nodes, selectedNodeId, onSelectNode }: Component
           width: 200,
           height: '100%',
           p: 1.5,
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -85,7 +85,7 @@ export function ComponentTree({ nodes, selectedNodeId, onSelectNode }: Component
         height: '100%',
         overflow: 'auto',
         p: 1.5,
-        borderRadius: 2,
+        borderRadius: 'var(--radius-md, 8px)',
       }}
     >
       <Typography

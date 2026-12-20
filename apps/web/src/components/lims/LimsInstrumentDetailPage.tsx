@@ -107,11 +107,11 @@ function SimpleTable<T extends { id: string }>({
     <TableContainer
       component={Paper}
       variant='outlined'
-      sx={{ borderRadius: 1.5 }}
+      sx={{ borderRadius: 'var(--radius-md, 8px)' }}
     >
       <Table size='small'>
         <TableHead>
-          <TableRow sx={{ bgcolor: 'grey.50' }}>
+          <TableRow sx={{ bgcolor: 'var(--surface-2)' }}>
             {columns.map((col) => (
               <TableCell
                 key={col.id}
@@ -179,8 +179,8 @@ function InfoGrid({ instrument }: { instrument: Instrument }) {
         gridTemplateColumns: { xs: '1fr 1fr', md: '1fr 1fr 1fr' },
         gap: 2.5,
         p: 2,
-        bgcolor: 'grey.50',
-        borderRadius: 1.5,
+        bgcolor: 'var(--surface-2)',
+        borderRadius: 'var(--radius-md, 8px)',
       }}
     >
       {fields.map((field) => (
@@ -251,7 +251,7 @@ function SidebarTasks({
             return (
               <Card
                 key={task.id}
-                sx={{ cursor: 'pointer', '&:hover': { bgcolor: 'grey.50' } }}
+                sx={{ cursor: 'pointer', '&:hover': { bgcolor: 'var(--surface-2)' } }}
                 onClick={() => navigate(`${LIMS_PATHS.taskDetail}?id=${task.id}`)}
               >
                 <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>

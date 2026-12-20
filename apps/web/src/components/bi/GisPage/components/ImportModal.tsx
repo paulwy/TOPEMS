@@ -49,7 +49,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
       onClose={onClose}
       maxWidth='sm'
       fullWidth
-      slotProps={{ paper: { sx: { borderRadius: 2 } } }}
+      slotProps={{ paper: { sx: { borderRadius: 'var(--radius-md, 8px)' } } }}
     >
       <DialogTitle>
         <Stack
@@ -88,7 +88,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 border: 2,
                 borderStyle: 'dashed',
                 borderColor: 'divider',
-                borderRadius: 1.5,
+                borderRadius: 'var(--radius-md, 8px)',
                 p: 4,
                 textAlign: 'center',
                 cursor: 'pointer',
@@ -120,7 +120,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             </Box>
           </Box>
           {importFile && (
-            <Paper sx={{ p: 1.5, bgcolor: 'grey.50', borderRadius: 1.5 }}>
+            <Paper
+              sx={{ p: 1.5, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-md, 8px)' }}
+            >
               <Stack
                 direction='row'
                 sx={{ justifyContent: 'space-between', alignItems: 'center' }}
@@ -170,7 +172,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               <TableContainer
                 component={Paper}
                 variant='outlined'
-                sx={{ maxHeight: 192, borderRadius: 1.5 }}
+                sx={{ maxHeight: 192, borderRadius: 'var(--radius-md, 8px)' }}
               >
                 <Table
                   size='small'
@@ -181,7 +183,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                       {importPreview[0]?.map((header, index) => (
                         <TableCell
                           key={index}
-                          sx={{ fontWeight: 500, bgcolor: 'grey.50' }}
+                          sx={{ fontWeight: 500, bgcolor: 'var(--surface-2)' }}
                         >
                           {header}
                         </TableCell>

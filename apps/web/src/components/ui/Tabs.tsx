@@ -113,7 +113,7 @@ export const TabGroup: React.FC<TabGroupProps> = ({
             height: 36,
             px: 1.5,
             border: 'none',
-            borderRadius: 1,
+            borderRadius: 'var(--radius-sm, 4px)',
             cursor: item.disabled ? 'not-allowed' : 'pointer',
             fontFamily: 'inherit',
             fontSize: tabTheme.typography.body2.fontSize ?? '0.875rem',

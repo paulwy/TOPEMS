@@ -587,7 +587,7 @@ ${content
         </MuiAlert>
       )}
 
-      <Paper sx={{ borderRadius: 2, overflow: 'hidden' }}>
+      <Paper sx={{ borderRadius: 'var(--radius-md, 8px)', overflow: 'hidden' }}>
         <Box
           sx={{
             p: 2,
@@ -666,7 +666,7 @@ ${content
               alignItems: 'center',
               gap: 0.5,
               flexWrap: 'wrap',
-              backgroundColor: theme.palette.grey[50],
+              backgroundColor: 'var(--surface-2)',
             }}
           >
             {toolbarActions.map((action) => {
@@ -745,7 +745,7 @@ ${content
           )}
 
           {(tabValue === 1 || readOnly) && (
-            <Box sx={{ flex: 1, p: 4, overflow: 'auto', backgroundColor: theme.palette.grey[50] }}>
+            <Box sx={{ flex: 1, p: 4, overflow: 'auto', backgroundColor: 'var(--surface-2)' }}>
               {content.trim() === '' ? (
                 <Box
                   sx={{

@@ -34,7 +34,7 @@ const RateLimitDimensionCard: React.FC<RateLimitDimensionCardProps> = ({
               sx={{
                 width: 36,
                 height: 36,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

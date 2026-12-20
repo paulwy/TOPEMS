@@ -207,7 +207,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
         sx={{
           width: { xs: '100%', sm: 280 },
           '& .MuiOutlinedInput-root': {
-            borderRadius: 1,
+            borderRadius: 'var(--radius-sm, 4px)',
           },
         }}
       />
@@ -360,7 +360,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
             elevation={0}
             sx={{
               background: banner.gradient,
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               height: banner.height || 80,
               mb: 2,
               display: 'flex',
@@ -385,7 +385,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                   label={banner.chip}
                   size='small'
                   sx={{
-                    bgcolor: 'action.disabledBackground',
+                    bgcolor: 'var(--surface-on-accent)',
                     color: 'common.white',
                     fontWeight: 600,
                     ml: 2,
@@ -396,9 +396,8 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                 <Typography
                   variant='body2'
                   sx={{
-                    opacity: 0.9,
                     ml: 2,
-                    color: 'common.white',
+                    color: 'var(--text-on-accent-muted)',
                   }}
                 >
                   {banner.summary}
@@ -422,7 +421,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                       borderColor: 'common.white',
                       '&:hover': {
                         borderColor: 'common.white',
-                        bgcolor: 'action.disabledBackground',
+                        bgcolor: 'var(--surface-on-accent)',
                       },
                     }}
                   >
@@ -460,7 +459,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                   sx={{
                     width: compact ? 32 : 40,
                     height: compact ? 32 : 40,
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',

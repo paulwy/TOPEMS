@@ -388,8 +388,8 @@ export const QuickSearch: React.FC<QuickSearchProps> = ({
                 alignItems: 'center',
                 gap: 0.25,
                 p: `${designTokens.spacing.xs} 6px`,
-                bgcolor: 'grey.200',
-                borderRadius: 4,
+                bgcolor: 'var(--surface-3)',
+                borderRadius: 'var(--radius-xl, 16px)',
                 fontSize: designTokens.typography.fontSize.scale['0.75rem'],
                 color: 'text.secondary',
               }}
