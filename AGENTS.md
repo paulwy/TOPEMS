@@ -16,8 +16,8 @@ Rust 模块化单体（Cargo workspace 43 个 crate，`svc/` 下 28 个服务）
 - `.cargo/config.toml` 已配 sccache（`rustc-wrapper`）、sparse registry、`target-dir=target`、`SQLX_OFFLINE=true`。改这几项前先读文件内的注释，都是踩过坑的结果。
 - 前端 `pnpm@9.15.9`，工作区定义见根 `package.json`。
 - 数据库默认离线。需要连库时显式 `SQLX_OFFLINE=false`，且只连测试库（`TEST_DATABASE_URL`）；DSN 指向 `*_prod` 一律拒绝。
-- `.github/workflows/` 的写入默认走 SSH push（`git push`）；本机两个 gh token（`topmap163` / `paulwy`）自 2026-12-18 起都带 `workflow` scope，`gh api` / HTTPS 写 workflow 文件不再被 404 挡。换机器、换 token 或新建 PAT 时先确认 scope 里有 `workflow`——缺它时 GitHub 对这类文件统一返回 404，会把真实原因藏起来。远端是否可达先实测（`git ls-remote origin HEAD` / `gh api rate_limit`）再下结论，不要凭一次失败断言「不可达」。
-- **本机（`air`）的 GitHub 身份是协作账号 `topmap163`**：gh 活跃账号 `topmap163`（`paulwy` 虽已登录但 inactive），SSH 私钥 `~/.ssh/id_ed25519_topmap163_v2`（`github.com` 经 `ssh.github.com` 转发，仓库 `core.sshCommand` 已固定该私钥），提交身份 `topmap163 <topmap163@users.noreply.github.com>`。对 `paulwy/TOPEMS` 有 push、无 admin（改不了分支保护）；两个 token 都含 `workflow` scope。本机没有 paulwy 私钥，`paulwy` 作者的分支用本机推送会触发「作者 ≠ 最后推送者」的审批互锁（见 `docs/developer/git-workflow.md`）。
+- `.github/workflows/` 的写入按账号区分（2026-12-20 实测 `X-Oauth-Scopes`）：`paulwy` token 含 `workflow`（`gist, read:org, repo, workflow`），可用 `gh api` / HTTPS 写 workflow 文件；`topmap163` token **不含** `workflow`（`admin:public_key, gist, read:org, repo`），这类文件在 air 上必须走 SSH push，或先给该 token 补 `workflow` 授权。缺 `workflow` 时 GitHub 对这类文件统一返回 404，会把真实原因藏起来。换机器、换 token 或新建 PAT 时先确认 scope 里有 `workflow`；远端是否可达先实测（`git ls-remote origin HEAD` / `gh api rate_limit`）再下结论，不要凭一次失败断言「不可达」。
+- **本机（`air`）的 GitHub 身份是协作账号 `topmap163`**：gh 活跃账号 `topmap163`（`paulwy` 虽已登录但 inactive），SSH 私钥 `~/.ssh/id_ed25519_topmap163_v2`（`github.com` 经 `ssh.github.com` 转发，仓库 `core.sshCommand` 已固定该私钥），提交身份 `topmap163 <topmap163@users.noreply.github.com>`。对 `paulwy/TOPEMS` 有 push、无 admin（改不了分支保护）；`topmap163` token 不含 `workflow` scope（`paulwy` 含），故 air 上改 `.github/**` 只能走 SSH push。本机没有 paulwy 私钥，`paulwy` 作者的分支用本机推送会触发「作者 ≠ 最后推送者」的审批互锁（见 `docs/developer/git-workflow.md`）。
 
 ## 命令粒度：默认窄，全量只在合并前
 
