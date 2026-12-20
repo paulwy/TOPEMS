@@ -76,16 +76,31 @@ if [ "${1:-}" = "--run" ] && [ -n "${2:-}" ]; then
   say "on-demand run=$2 force=$force rc=$rc"; exit $rc
 fi
 
-# 常规轮：最近 7 天、结论为 failure/cancelled/timed_out/startup_failure
-since=$(date -u -d '7 days ago' '+%Y-%m-%dT%H:%M:%SZ')
-tot=0; new=0; fail=0
-while IFS=$'\t' read -r id concl; do
-  [ -z "${id:-}" ] && continue
-  tot=$((tot+1))
-  done_ok "$id" && continue                      # 已归档：跳过且不计入 new
-  if fetch "$id" "$concl" 0; then new=$((new+1)); else fail=$((fail+1)); fi
-done < <(gh api "repos/$REPO/actions/runs?per_page=100&created=>=$since" \
-           --jq '.workflow_runs[] | select(.status=="completed") | select(.conclusion=="failure" or .conclusion=="cancelled" or .conclusion=="timed_out" or .conclusion=="startup_failure") | "\(.id)\t\(.conclusion)"' 2>/dev/null)
+# 常规轮：最近 7 天，按天切片扫。/actions/runs 翻页上限 1000，7 天 2500+ 个 run，
+# 单次 per_page=100 只能拿到最新 100 个（≈3 小时），必须按天 --paginate 才覆盖 7 天。
+tot=0; new=0; fail=0; list_fail=0
+for d in 6 5 4 3 2 1 0; do
+  day_from=$(date -u -d "$d days ago" '+%Y-%m-%dT00:00:00Z')
+  day_to=$(date -u -d "$((d-1)) days ago" '+%Y-%m-%dT00:00:00Z')
+  if ! runs=$(gh api --paginate "repos/$REPO/actions/runs?per_page=100&created=$day_from..$day_to" \
+        --jq '.workflow_runs[] | select(.status=="completed") | select(.conclusion=="failure" or .conclusion=="cancelled" or .conclusion=="timed_out" or .conclusion=="startup_failure") | "\(.id)\t\(.conclusion)"' 2>/dev/null); then
+    say "FAIL 列表拉取失败 $day_from..$day_to（gh token / 网络）"
+    list_fail=1; break
+  fi
+  while IFS=$'\t' read -r id concl; do
+    [ -z "${id:-}" ] && continue
+    tot=$((tot+1))
+    done_ok "$id" && continue                    # 已归档：跳过且不计入 new
+    if fetch "$id" "$concl" 0; then new=$((new+1)); else fail=$((fail+1)); fi
+  done <<< "$runs"
+done
+
+# 列表拉不到（token 过期 / 网络断）必须留个红点：没人盯的时候 systemctl status 是唯一线索
+if [ "$list_fail" -eq 1 ]; then
+  c=$(cat "$FAILN" 2>/dev/null || echo 0); c=$((c+1)); echo "$c" > "$FAILN"
+  notify "日志归档列表拉取失败（gh token / 网络），本轮中断，连续第 ${c} 轮"
+  say "ALERT 列表拉取失败，已发飞书，exit 1"; exit 1
+fi
 
 # 连续失败告警：token 过期 / 网络断时不能静默
 if [ "$fail" -gt 0 ]; then
