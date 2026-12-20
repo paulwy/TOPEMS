@@ -291,7 +291,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
       sx={{
         position: 'relative',
         backgroundColor: 'background.paper',
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         padding: 3,
         border: '1px solid',
         borderColor: 'divider',
@@ -426,7 +426,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
             sx={{
               width: 52,
               height: 52,
-              borderRadius: 1.5,
+              borderRadius: 'var(--radius-md, 8px)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -441,7 +441,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
               sx={{
                 width: '100%',
                 height: '100%',
-                borderRadius: 1.5,
+                borderRadius: 'var(--radius-md, 8px)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

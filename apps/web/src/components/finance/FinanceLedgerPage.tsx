@@ -164,7 +164,7 @@ const LedgerStats: React.FC = () => {
                   width: 40,
                   height: 40,
                   bgcolor: alpha(resolveColor(card.color), 0.14),
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',

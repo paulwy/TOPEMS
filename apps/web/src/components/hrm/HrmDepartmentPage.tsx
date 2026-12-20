@@ -148,7 +148,7 @@ const HrmDepartmentPage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'primary.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
@@ -170,7 +170,7 @@ const HrmDepartmentPage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'success.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
@@ -192,7 +192,7 @@ const HrmDepartmentPage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'warning.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
@@ -214,7 +214,7 @@ const HrmDepartmentPage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'info.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
@@ -273,8 +273,8 @@ const HrmDepartmentPage: React.FC = () => {
                   alignItems: 'center',
                   gap: 2,
                   p: 2,
-                  bgcolor: 'grey.50',
-                  borderRadius: 3,
+                  bgcolor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-lg, 12px)',
                 }}
               >
                 <Avatar sx={{ bgcolor: 'primary.main', width: 36, height: 36 }}>

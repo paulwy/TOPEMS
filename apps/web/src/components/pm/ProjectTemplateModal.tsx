@@ -90,7 +90,7 @@ const ProjectTemplateModal: React.FC<ProjectTemplateModalProps> = ({
             value={template.name}
             disabled
             size='small'
-            sx={{ bgcolor: 'grey.100' }}
+            sx={{ bgcolor: 'var(--surface-2)' }}
           />
 
           <Typography
@@ -177,8 +177,8 @@ const ProjectTemplateModal: React.FC<ProjectTemplateModalProps> = ({
               justifyContent: 'center',
               gap: 4,
               py: 3,
-              bgcolor: 'grey.100',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Box sx={{ textAlign: 'center' }}>

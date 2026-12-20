@@ -476,7 +476,7 @@ const ApsSchedulingPage: React.FC = () => {
                     sx={{
                       width: 60,
                       height: 1,
-                      borderRadius: 9999,
+                      borderRadius: 'var(--radius-full, 9999px)',
                     }}
                   />
                   <Typography variant='caption'>{Number(value).toFixed(0)}%</Typography>
@@ -702,7 +702,7 @@ const ApsSchedulingPage: React.FC = () => {
               textAlign: 'center',
               py: 8,
               bgcolor: 'background.paper',
-              borderRadius: 4,
+              borderRadius: 'var(--radius-xl, 16px)',
             }}
           >
             <Brain

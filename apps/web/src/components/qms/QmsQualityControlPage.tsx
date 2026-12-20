@@ -94,7 +94,7 @@ function StatsCards({ stats }: { stats: QualityControlStats }) {
                   width: 40,
                   height: 40,
                   bgcolor: card.iconBg,
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',

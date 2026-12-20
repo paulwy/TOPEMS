@@ -48,8 +48,8 @@ export const IntegrationSettings: React.FC<IntegrationSettingsProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 2,
-              bgcolor: 'grey.50',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Box>
@@ -127,8 +127,8 @@ export const IntegrationSettings: React.FC<IntegrationSettingsProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 2,
-              bgcolor: 'grey.50',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Box>
@@ -191,8 +191,8 @@ export const IntegrationSettings: React.FC<IntegrationSettingsProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 2,
-              bgcolor: 'grey.50',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Typography
@@ -256,8 +256,8 @@ export const IntegrationSettings: React.FC<IntegrationSettingsProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 2,
-              bgcolor: 'grey.50',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Box>

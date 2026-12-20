@@ -458,7 +458,7 @@ const MapView: React.FC<MapViewProps> = ({
             top: 16,
             left: 128,
             backgroundColor: 'background.paper',
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             boxShadow: designTokens.shadows.md,
             padding: `${designTokens.spacing.sm} ${designTokens.spacing.md}px`,
           }}
@@ -480,7 +480,7 @@ const MapView: React.FC<MapViewProps> = ({
             left: 16,
             backgroundColor: ct.warning[100],
             border: `1px solid ${ct.warning[200]}`,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             padding: `${designTokens.spacing.sm} ${designTokens.spacing.md}px`,
           }}
         >
@@ -510,10 +510,10 @@ const MapView: React.FC<MapViewProps> = ({
           sx={{
             padding: 1,
             backgroundColor: 'background.paper',
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             boxShadow: designTokens.shadows.md,
             '&:hover': {
-              backgroundColor: 'grey.50',
+              backgroundColor: 'var(--surface-2)',
             },
           }}
         >
@@ -529,10 +529,10 @@ const MapView: React.FC<MapViewProps> = ({
           sx={{
             padding: 1,
             backgroundColor: 'background.paper',
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             boxShadow: designTokens.shadows.md,
             '&:hover': {
-              backgroundColor: 'grey.50',
+              backgroundColor: 'var(--surface-2)',
             },
           }}
         >
@@ -586,7 +586,7 @@ const MapView: React.FC<MapViewProps> = ({
           <Paper
             sx={{
               backgroundColor: 'background.paper',
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               boxShadow: designTokens.shadows['2xl'],
               width: '90%',
               maxWidth: '1024px',
@@ -624,7 +624,7 @@ const MapView: React.FC<MapViewProps> = ({
           <Paper
             sx={{
               backgroundColor: 'background.paper',
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               boxShadow: designTokens.shadows['2xl'],
               width: '95%',
               maxWidth: '1536px',

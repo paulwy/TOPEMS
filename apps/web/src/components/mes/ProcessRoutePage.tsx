@@ -176,8 +176,8 @@ const ProcessRoutePage: React.FC = () => {
                   alignItems: 'center',
                   gap: 2,
                   p: 2,
-                  bgcolor: 'grey.50',
-                  borderRadius: 1,
+                  bgcolor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-sm, 4px)',
                 }}
               >
                 <Box
