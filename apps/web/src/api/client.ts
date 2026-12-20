@@ -31,6 +31,23 @@ import { handleApiError, type AppError } from '../utils/errors';
 const logger = createLogger('ApiClient');
 
 export type ApiResponse<T = unknown> = SharedApiResponse<T>;
+
+/**
+ * 断言后端业务成功，失败即抛出（供 react-query `mutationFn` 走 `onError`）。
+ *
+ * 后端以 **HTTP 200 + `success:false`** 表达业务失败（权限不足、状态冲突、未实现等）；
+ * 不判 `success` 直接把 200 当成功，界面就会「假成功」——提示成功而数据未变。
+ * HTTP 4xx/5xx 已由 axios 拦截器 reject，无需在此重复判断。
+ */
+export function assertApiSuccess(
+  res: { success?: boolean; message?: string; code?: string | number } | null | undefined
+): void {
+  if (res && res.success === false) {
+    const error = new Error(res.message || 'request failed') as Error & { code?: string | number };
+    error.code = res.code;
+    throw error;
+  }
+}
 export type PaginatedResponse<T = unknown> = SharedPaginatedResponse<T>;
 export type { PaginatedResult } from '@topems/shared-types';
 /**
