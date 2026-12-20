@@ -1,9 +1,10 @@
 #!/bin/bash
-# TOPEMS 运行日志本地归档（WS04 控制面）v2
+# TOPEMS 运行日志本地归档（WS04 控制面）v3
 #   为什么存在：GitHub Actions 日志只留 90 天（实测 1–90 天窗口全 200，90 天外 404 BlobNotFound），
 #   且取日志必须 GET 跟随 302（HEAD 恒 401）。把失败 run 的日志提前落到本地，排障不依赖 GitHub 留存期。
 #   用法：
 #     topems-log-archive.sh                     # 常规轮：最近 7 天失败/取消 run，缺什么补什么
+#     MAX_NEW=200 topems-log-archive.sh         # 放宽单轮新下载上限（默认 60，首次全量回填用）
 #     topems-log-archive.sh --run <id> [--force]  # 按需拉任意 run；--force 覆盖已归档的
 #   产物：/home/tykj/gh-log-archive/YYYY-MM/<run_id>-<conclusion>.zip   逐 job 全量日志
 #         /home/tykj/gh-log-archive/YYYY-MM/<run_id>-failed.txt      仅失败 job（翻起来快）
@@ -18,6 +19,7 @@ ENVF=/home/tykj/.config/topems-webhook.env
 KEEP_DAYS=60
 MIN_FREE_GB=5
 FAIL_ALERT=3          # 连续几轮下载失败才叫人（避免 GitHub 抖动时刷屏）
+MAX_NEW=${MAX_NEW:-60}  # 每轮最多新下载几个 run：7 天全量回填 ~950 个，一轮干完会跑几十倍于 timer 周期
 say(){ echo "$(date '+%F %T') $*" >> "$LOG"; }
 notify(){             # notify <文本>：读 env 文件里的 TOPEMS_WEBHOOK，没有就只记日志
   local hook=""
@@ -29,6 +31,11 @@ notify(){             # notify <文本>：读 env 文件里的 TOPEMS_WEBHOOK，
     "$hook" >/dev/null 2>&1 || say "webhook 发送失败"
 }
 mkdir -p "$ROOT" "$(dirname "$STATE")"; touch "$STATE" "$LOG"
+
+# 单实例锁：timer、手动 --run、排障时手敲，三者并发会把同一个 run 写两遍（本轮实测过）
+LOCK=/home/tykj/.local/state/log-archive.lock
+exec 9>"$LOCK"
+flock -n 9 || { echo "$(date '+%F %T') SKIP 已有实例在跑（$LOCK）" >> "$LOG"; exit 0; }
 
 free_gb=$(df -BG --output=avail "$ROOT" 2>/dev/null | tail -1 | tr -dc '0-9')
 free_gb=${free_gb:-999}
@@ -51,6 +58,15 @@ fetch(){                     # fetch <run_id> <conclusion> <force 0|1>
     if curl -sL --fail -m 180 -o "$tmp" \
          -H "Authorization: Bearer $(gh auth token)" \
          "https://api.github.com/repos/$REPO/actions/runs/$id/logs" 2>/dev/null && [ -s "$tmp" ]; then
+      sz=$(stat -c %s "$tmp" 2>/dev/null || echo 0)
+      if [ "$sz" -lt 1024 ]; then     # 空 zip = 这个 run 没有 job 日志，别留个假文件
+        rm -f "$tmp"
+        printf 'no job logs (run %s, %s)\n' "$id" "$concl" > "$ROOT/$ym/$id-empty.txt"
+        grep -v "^$id	" "$STATE" > "$STATE.tmp" 2>/dev/null; mv -f "$STATE.tmp" "$STATE" 2>/dev/null || true
+        printf '%s\t%s\t%s\t%s\n' "$id" "$concl" "$ROOT/$ym/$id-empty.txt" 0 >> "$STATE"
+        say "EMPTY $id ($concl) 无 job 日志（${sz}B），记 -empty 标记"
+        echo 0 > "$FAILN"; return 3
+      fi
       mv -f "$tmp" "$file"
       # 只留失败 job 的日志，单独一份 txt：解 zip 翻 20 个 job 太慢
       : > "$ROOT/$ym/$id-failed.txt"
@@ -78,7 +94,7 @@ fi
 
 # 常规轮：最近 7 天，按天切片扫。/actions/runs 翻页上限 1000，7 天 2500+ 个 run，
 # 单次 per_page=100 只能拿到最新 100 个（≈3 小时），必须按天 --paginate 才覆盖 7 天。
-tot=0; new=0; fail=0; list_fail=0
+tot=0; new=0; empty=0; fail=0; list_fail=0; capped=0
 for d in 6 5 4 3 2 1 0; do
   day_from=$(date -u -d "$d days ago" '+%Y-%m-%dT00:00:00Z')
   day_to=$(date -u -d "$((d-1)) days ago" '+%Y-%m-%dT00:00:00Z')
@@ -91,8 +107,15 @@ for d in 6 5 4 3 2 1 0; do
     [ -z "${id:-}" ] && continue
     tot=$((tot+1))
     done_ok "$id" && continue                    # 已归档：跳过且不计入 new
-    if fetch "$id" "$concl" 0; then new=$((new+1)); else fail=$((fail+1)); fi
+    if [ $((new + empty)) -ge "$MAX_NEW" ]; then capped=1; break; fi
+    fetch "$id" "$concl" 0; rc=$?
+    case $rc in
+      0) new=$((new+1)) ;;                       # 归档成功
+      3) empty=$((empty+1)) ;;                   # 无 job 日志，记 -empty
+      *) fail=$((fail+1)) ;;                     # 下载失败，下一轮重试
+    esac
   done <<< "$runs"
+  [ "$capped" -eq 1 ] && break
 done
 
 # 列表拉不到（token 过期 / 网络断）必须留个红点：没人盯的时候 systemctl status 是唯一线索
@@ -114,6 +137,6 @@ elif [ "$tot" -gt 0 ]; then
 fi
 
 # 清理超期归档
-find "$ROOT" -type f \( -name '*.zip' -o -name '*-failed.txt' \) -mtime +"$KEEP_DAYS" -delete 2>/dev/null
-say "round done: failure_runs=$tot new=$new fail=$fail keep=${KEEP_DAYS}d free=${free_gb}G size=$(du -sh "$ROOT" 2>/dev/null | cut -f1)"
+find "$ROOT" -type f \( -name '*.zip' -o -name '*-failed.txt' -o -name '*-empty.txt' \) -mtime +"$KEEP_DAYS" -delete 2>/dev/null
+say "round done: failure_runs=$tot new=$new empty=$empty fail=$fail capped=$capped keep=${KEEP_DAYS}d free=${free_gb}G size=$(du -sh "$ROOT" 2>/dev/null | cut -f1)"
 exit 0

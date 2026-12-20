@@ -736,3 +736,23 @@ timer active，09:55 之后无新增切换日志
 | ws01 | 1 | 25 | 0 | 1 |
 
 结论：**分工是按「lane 数 ∝ 机器能力」配的，实际接单比例也基本对得上**（ws10 40 job/14 lane、ws04 17/9、ws09 13/6，单 lane 接单 2–3 个；小机 1–1），没有单机压死或单机空转。真问题不是均衡，是**总量太小**：70% 的 job 还跑在 GitHub 托管机上，pool 整体利用率不到 1%。
+
+### 13.9 归档器 v3：并发锁 / 每轮上限 / 空日志标记（2026-12-20 晚）
+
+7 天切片上线后暴露三个操作面问题，都在 `log-archive.sh` 里修掉：
+
+| # | 问题（实测证据） | 修法 |
+| --- | --- | --- |
+| 1 | **并发写同一个 run**：`Type=oneshot` 只防 systemd 自己重入，手动 `--run` / 手敲会与 timer 撞车。本轮实测同一 run 连续两条 OK（`49347993141`），`+failed.txt` 1.8MB 写了两遍 | 脚本内 `flock -n`（`~/.local/state/log-archive.lock`），拿不到锁就 `SKIP 已有实例在跑` 退出 |
+| 2 | **首次回填无界**：7 天失败/取消 run ≈ **950 个**（单日实测 136~175），一轮干完远超 2 分钟 timer 周期，期间 timer 空转、排障看不到进度 | `MAX_NEW`（默认 60，可环境变量覆盖）限制每轮新下载数，打满就 `capped=1` 收尾，下一轮接着补 |
+| 3 | **空日志留假文件**：`cancelled` 且无 job 日志的 run，GitHub 返回 **22 字节**空 zip，落盘后状态表记成「已归档」，等于永远不再重试也永远没内容（已发现 5 个） | 尺寸 <1KB 判为空日志：删 zip、落 `<id>-empty.txt` 说明、状态表记 0 字节、返回码 3 单独计数 `empty=` |
+
+冒烟（隔离 ROOT/STATE，不碰线上数据）：
+
+```
+T1 flock：同时起两个 → 第二个 SKIP 已有实例在跑
+T2 上限：MAX_NEW=2  → round done: failure_runs=4 new=2 empty=0 fail=0 capped=1
+T3 空日志：--run 49347380932 --force → EMPTY ... (22B)，落 49347380932-empty.txt 41B，rc=3
+```
+
+`bash -n` + `shellcheck -S warning` 干净；`round done` 行新增 `empty=` / `capped=` 两个字段，便于看回填进度。
