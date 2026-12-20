@@ -52,6 +52,10 @@ const config: RuntimeConfig = {
     // 直接被 abort 成“请求失败/超时”，页面停在骨架或空表。
     // 统一放宽到 15s；确实更久的导出/AI 请求各自用 timeout 覆盖。
     timeout: getEnvNumber('VITE_API_TIMEOUT', 15000),
+    // 登录单独放宽到 60s：iam 登录在冷启动/首次命中时实测 50s+ 才返回，
+    // 套用全局 15s 会让"首次登录"稳定超时（生产实测 2026-12-14：54.5s）。
+    // 热态后续请求 1.8~12.8s，因此 60s 只兜住冷启动，不会拖慢正常登录。
+    authLoginTimeout: getEnvNumber('VITE_AUTH_LOGIN_TIMEOUT', 60000),
   },
   ws: {
     reconnectInterval: getEnvNumber('VITE_WS_RECONNECT_INTERVAL', WS_TIMEOUT.RECONNECT_DELAY),

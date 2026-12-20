@@ -57,7 +57,7 @@ pub async fn list_pipelines(
     let offset = (page - 1) * page_size;
 
     let result = sqlx::query_as::<_, Pipeline>(
-        only_own_schema_query!("gis", "SELECT id, tenant_id, map_id, name, code, pipeline_type, path, properties, status, created_at, updated_at FROM gis.pipelines ORDER BY created_at DESC LIMIT $1 OFFSET $2"),
+        only_own_schema_query!("gis", "SELECT id, tenant_id, map_id, name, code, pipeline_type, path, properties, status, created_at, updated_at FROM gis.pipelines WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT $1 OFFSET $2"),
     )
     .bind(page_size)
     .bind(offset)

@@ -45,8 +45,11 @@ OUT_JSON = ROOT / 'docs/database/status-dead-columns-2026-11-30.json'
 # pg_constraint 中已校验的 `*_sc` 约束。谁的本机快照旧，就会看到「判定漂移」的假红——而且
 # 方向可能是反的（基线是 landed、算出来 code_ready_param），很容易被误当成代码退化。
 # 因此加两件事：目标可覆盖 + 跑之前先断言目标库不落后于仓库迁移 head。
-DSN = os.environ.get('STATUS_DEAD_COLUMNS_DSN') or 'dbname=topems_prod'
-DSN_SOURCE = 'STATUS_DEAD_COLUMNS_DSN' if os.environ.get('STATUS_DEAD_COLUMNS_DSN') else '默认(dbname=topems_prod)'
+# 门禁统一变量 TOPEMS_DSN 也认，避免同一批脚本两套开关。
+_DSN_ENV = os.environ.get('STATUS_DEAD_COLUMNS_DSN') or os.environ.get('TOPEMS_DSN')
+DSN = _DSN_ENV or 'dbname=topems_prod'
+DSN_SOURCE = ('STATUS_DEAD_COLUMNS_DSN' if os.environ.get('STATUS_DEAD_COLUMNS_DSN')
+              else 'TOPEMS_DSN' if os.environ.get('TOPEMS_DSN') else '默认(dbname=topems_prod)')
 STALE_DB_HINT = ''
 WEB = ROOT / 'apps/web/src'
 

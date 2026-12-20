@@ -303,10 +303,10 @@ const StockTakePage: React.FC = () => {
 
         const response = await wmsApi.stockTakes.list(wmsParams);
         if (response.success && response.data) {
-          let items = response.data.items || [];
+          let items: StockTake[] = response.data.stock_takes ?? [];
           items = items.map((item) => ({
             ...item,
-            warehouse_name: getWarehouseName(item.warehouse_id),
+            warehouse_name: getWarehouseName(item.warehouse_id ?? ''),
           }));
           return {
             data: items as unknown as Record<string, unknown>[],
@@ -320,7 +320,7 @@ const StockTakePage: React.FC = () => {
         if (res.success && res.data) {
           return {
             ...res.data,
-            warehouse_name: getWarehouseName(res.data.warehouse_id),
+            warehouse_name: getWarehouseName(res.data.warehouse_id ?? ''),
           } as unknown as Record<string, unknown>;
         }
         throw new Error(res.message || i18n.t('pages.stock_take_page.k0'));
@@ -399,7 +399,7 @@ const StockTakePage: React.FC = () => {
                   variant='body1'
                   sx={{ fontWeight: 500 }}
                 >
-                  {getWarehouseName(selectedStockTake.warehouse_id)}
+                  {getWarehouseName(selectedStockTake.warehouse_id ?? '')}
                 </Typography>
               </Box>
               <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>

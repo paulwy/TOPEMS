@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.topems.pg-wal-offsite</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/xingzhai/TOPEMS/scripts/ops/pg-wal-offsite-sync.sh</string>
+  </array>
+
+  <!-- 每 15 分钟增量同步一次 WAL；脚本自带单实例锁与挂载预检 -->
+  <key>StartInterval</key>
+  <integer>900</integer>
+
+  <key>RunAtLoad</key>
+  <false/>
+
+  <key>StandardOutPath</key>
+  <string>/Users/xingzhai/topems/pg-wal-archive/offsite.launchd.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/xingzhai/topems/pg-wal-archive/offsite.launchd.err.log</string>
+</dict>
+</plist>
