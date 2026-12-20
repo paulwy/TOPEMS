@@ -1,28 +1,24 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import WmsStocktakePage from '../wms/WmsStocktakePage';
 import { stockTakeApi } from '@/api/wms/stocktake';
+import { warehouseApi } from '@/api/wms/warehouse';
 
-// WmsStocktakePage：redesign 组件库形态（38 hooks）——useQuery（服务端分页，data.orders）
-// + 3 mutations（delete 调 DELETE /stock-takes/{id}；create/update 调 stockTakeApi）
-// + ListPageTemplate（header/toolbar/footer 4 StatTile）+ Tabs + Modal（创建/删除确认）+ Drawer
+// 第208批：盘点页按后端真实契约渲染与提交。
+// 后端 `list_stock_takes` 返回 { stock_takes, total, page, page_size }，
+// 状态值域 planned/in_progress/completed/cancelled，创建必填 stock_take_number + warehouse_id。
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string) => key,
-    i18n: { language: 'zh-CN' },
-  }),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'zh-CN' } }),
 }));
 
 vi.mock('@/utils/i18n', () => ({
-  localizedName: (zh: string, _en?: string) => zh,
+  localizedName: (zh: string) => zh,
 }));
 
 const mockListPage = vi.hoisted(() => vi.fn());
 const mockInvalidate = vi.hoisted(() => vi.fn());
 
-// redesign 组件库：ListPageTemplate 记录 props；StatTile label:value；Tabs 可点击；
-// Modal open 渲染 children+footer；Drawer open 渲染；ToastContainer 渲染 toasts
 vi.mock('@/components/ui', () => {
   const StatTileMock = (p: { label: string; value: unknown }) => (
     <div data-testid='stat-tile'>
@@ -42,14 +38,23 @@ vi.mock('@/components/ui', () => {
           onClick={() => p.onChange(tab.id)}
         >
           {tab.label}
-          {typeof tab.badge === 'number' ? `(${tab.badge})` : ''}
         </button>
       ))}
     </div>
   );
-  const ListPageTemplateMock = (p: { children?: React.ReactNode }) => {
+  const ListPageTemplateMock = (p: {
+    children?: React.ReactNode;
+    toolbar?: React.ReactNode;
+    footer?: React.ReactNode;
+  }) => {
     mockListPage(p);
-    return <div data-testid='list-page-template'>{p.children}</div>;
+    return (
+      <div data-testid='list-page-template'>
+        {p.toolbar}
+        {p.children}
+        {p.footer}
+      </div>
+    );
   };
   const ModalMock = (p: {
     open?: boolean;
@@ -65,27 +70,31 @@ vi.mock('@/components/ui', () => {
   const DrawerMock = (p: { open?: boolean; children?: React.ReactNode }) =>
     p.open ? <div data-testid='drawer'>{p.children}</div> : null;
   const InputMock = (p: {
+    id?: string;
     value?: string;
     onChange?: (e: { target: { value: string } }) => void;
     placeholder?: string;
   }) => (
     <input
-      data-testid='search-input'
+      data-testid={p.id ? `input-${p.id}` : 'search-input'}
       value={p.value}
       placeholder={p.placeholder}
       onChange={p.onChange as () => void}
     />
   );
   const SelectMock = (p: {
+    id?: string;
     value?: string;
     onChange?: (e: { target: { value: string } }) => void;
     options?: { value: string; label: string }[];
+    placeholder?: string;
   }) => (
     <select
-      data-testid='level-select'
+      data-testid={p.id ? `select-${p.id}` : 'warehouse-filter'}
       value={p.value}
       onChange={p.onChange as () => void}
     >
+      {p.placeholder ? <option value=''>{p.placeholder}</option> : null}
       {(p.options ?? []).map((o) => (
         <option
           key={o.value}
@@ -100,17 +109,17 @@ vi.mock('@/components/ui', () => {
     <button onClick={p.onClick}>{p.children}</button>
   );
   const BadgeMock = (p: { children?: React.ReactNode }) => <span>{p.children}</span>;
-  const TagMock = (p: { children?: React.ReactNode }) => <span>{p.children}</span>;
-  const CardMock = (p: { children?: React.ReactNode }) => <div>{p.children}</div>;
-  const PaginationMock = (p: { current?: number; total?: number }) => (
-    <div data-testid='pagination'>
-      pagination {p.current}/{p.total}
+  const CardMock = (p: { children?: React.ReactNode; title?: React.ReactNode }) => (
+    <div>
+      {p.title}
+      {p.children}
     </div>
   );
+  const PaginationMock = () => <div data-testid='pagination' />;
   const ToastContainerMock = (p: { toasts?: { id: string; message: string }[] }) => (
     <div data-testid='toast-container'>
-      {(p.toasts ?? []).map((t) => (
-        <div key={t.id}>{t.message}</div>
+      {(p.toasts ?? []).map((x) => (
+        <div key={x.id}>{x.message}</div>
       ))}
     </div>
   );
@@ -126,197 +135,261 @@ vi.mock('@/components/ui', () => {
     Select: SelectMock,
     StatTile: StatTileMock,
     Tabs: TabsMock,
-    Tag: TagMock,
     ToastContainer: ToastContainerMock,
   };
 });
 
-vi.mock('@/module-configs/wms/config', () => ({
-  WMS_PATHS: { root: '/wms' },
-}));
+vi.mock('@/module-configs/wms/config', () => ({ WMS_PATHS: { root: '/wms' } }));
 
-const mockOrders = vi.hoisted(() => [
+const mockRows = vi.hoisted(() => [
   {
     id: 'st-1',
-    order_no: 'ST20261001',
-    title: '十月盘点',
-    warehouse: '原料仓',
-    type: 'full',
-    status: 'in_progress',
-    counted_items: 80,
+    stock_take_number: 'ST-20261219-0900',
+    warehouse_id: 'wh-1',
+    warehouse_name: '原料仓',
+    location_code: 'A-01',
+    status: 'planned',
     total_items: 100,
-    discrepancy_items: 2,
-    creator: '张三',
-    start_date: '2026-10-01',
+    counted_items: 0,
+    discrepancy_items: 0,
+    planned_date: '2026-12-19T01:00:00Z',
+    created_at: '2026-12-19T00:00:00Z',
   },
   {
     id: 'st-2',
-    order_no: 'ST20261002',
-    title: '成品盘点',
-    warehouse: '成品仓',
-    type: 'cycle',
+    stock_take_number: 'ST-20261218-0900',
+    warehouse_id: 'wh-2',
+    warehouse_name: '成品仓',
+    location_code: 'B-02',
     status: 'completed',
-    counted_items: 100,
-    total_items: 100,
-    discrepancy_items: 0,
-    creator: '李四',
-    start_date: '2026-10-05',
+    total_items: 50,
+    counted_items: 50,
+    discrepancy_items: 3,
+    actual_date: '2026-12-18T09:00:00Z',
+    created_at: '2026-12-18T00:00:00Z',
   },
 ]);
 
 vi.mock('@/api/wms/stocktake', () => ({
   stockTakeApi: {
-    list: vi.fn().mockResolvedValue({ success: true, data: { list: mockOrders, total: 2 } }),
+    list: vi.fn().mockResolvedValue({
+      success: true,
+      data: { stock_takes: mockRows, total: 2, page: 1, page_size: 20 },
+    }),
     create: vi.fn().mockResolvedValue({ success: true }),
     update: vi.fn().mockResolvedValue({ success: true }),
     delete: vi.fn().mockResolvedValue({ success: true }),
+    start: vi.fn().mockResolvedValue({ success: true }),
+    complete: vi.fn().mockResolvedValue({ success: true }),
+    cancel: vi.fn().mockResolvedValue({ success: true }),
+    adjust: vi.fn().mockResolvedValue({ success: true }),
+    listItems: vi.fn().mockResolvedValue({
+      success: true,
+      data: { items: [], total: 0, completed_count: 0, discrepancy_count: 0 },
+    }),
   },
 }));
 
-const mutationCalls = vi.hoisted(() => ({ delete: 0, create: 0, update: 0 }));
+vi.mock('@/api/wms/warehouse', () => ({
+  warehouseApi: {
+    list: vi.fn().mockResolvedValue({
+      success: true,
+      data: { items: [{ id: 'wh-1', code: 'WH01', name: '原料仓' }], total: 1 },
+    }),
+  },
+}));
 
-// 全 mock react-query：useQuery 直返 data（{orders,total}）；useMutation 执行 mutationFn+onSuccess
-vi.mock('@tanstack/react-query', () => ({
-  useQuery: () => ({
-    data: { orders: mockOrders, total: 2 },
+const statics = {
+  list: { data: { rows: mockRows, total: 2 }, isLoading: false, error: null, refetch: vi.fn() },
+  stats: {
+    data: { all: 2, planned: 1, inProgress: 0, completed: 1 },
     isLoading: false,
     error: null,
     refetch: vi.fn(),
-  }),
+  },
+  warehouses: {
+    data: [{ id: 'wh-1', code: 'WH01', name: '原料仓' }],
+    isLoading: false,
+    error: null,
+  },
+  items: { data: { items: [], total: 0 }, isLoading: false, error: null },
+};
+
+vi.mock('@tanstack/react-query', () => ({
+  useQuery: (opts: {
+    queryKey: unknown[];
+    queryFn?: () => Promise<unknown>;
+    enabled?: boolean;
+  }) => {
+    const kind = String(opts.queryKey[2]);
+    if (opts.queryFn && kind !== 'items') {
+      // 真实执行 queryFn，用于断言下推参数
+      void opts.queryFn().catch(() => {});
+    }
+    if (kind === 'list') return statics.list;
+    if (kind === 'stats') return statics.stats;
+    if (kind === 'warehouses') return statics.warehouses;
+    return statics.items;
+  },
   useMutation: (opts: {
     mutationFn: (arg: unknown) => Promise<unknown>;
-    onSuccess?: (r: unknown) => void;
+    onSuccess?: (r: unknown, vars: unknown) => void;
+    onError?: (e: unknown) => void;
   }) => ({
     mutate: (arg: unknown) => {
       opts
         .mutationFn(arg)
-        .then((r) => opts.onSuccess?.(r))
-        .catch(() => {});
+        .then((r) => opts.onSuccess?.(r, arg))
+        .catch((e) => opts.onError?.(e));
     },
     isPending: false,
   }),
   useQueryClient: () => ({ invalidateQueries: mockInvalidate }),
 }));
 
-describe('WmsStocktakePage（redesign 形态：ListPageTemplate + 4 StatTile + Tabs + 删除确认闭环）', () => {
+const lastProps = () => mockListPage.mock.calls.at(-1)[0];
+const columnOf = (key: string) => lastProps().columns.find((c: { key: string }) => c.key === key);
+
+describe('WmsStocktakePage（第208批：真实契约 + 状态动作闭环）', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockListPage.mockClear();
     mockInvalidate.mockClear();
-    mutationCalls.delete = 0;
-    mutationCalls.create = 0;
-    mutationCalls.update = 0;
   });
 
-  it('渲染 ListPageTemplate（header 3 层 breadcrumbs + data 2 行 + rowKey id）', async () => {
+  it('列表按后端 stock_takes 形状渲染（单号/仓库/项数/状态）', async () => {
     render(<WmsStocktakePage />);
     await screen.findByTestId('list-page-template');
 
-    const props = mockListPage.mock.calls.at(-1)[0];
-    expect(props.header.title).toBe('wms.stocktake_page.title');
-    expect(props.header.breadcrumbs).toHaveLength(3);
-    expect(props.header.breadcrumbs[0].href).toBe('/dashboard');
+    const props = lastProps();
     expect(props.data).toHaveLength(2);
     expect(props.rowKey).toBe('id');
-    expect(props.loading).toBe(false);
-  });
 
-  it('footer 4 个 StatTile（total/in_progress/completed/discrepancy）', async () => {
-    render(<WmsStocktakePage />);
-    await screen.findByTestId('list-page-template');
+    const noCol = columnOf('stock_take_number');
+    const { getByText } = render(<>{noCol.render(mockRows[0])}</>);
+    expect(getByText('ST-20261219-0900')).toBeInTheDocument();
 
-    const props = mockListPage.mock.calls.at(-1)[0];
-    const { getByText } = render(<>{props.footer}</>);
-    expect(getByText('wms.stocktake_page.stat_total:2')).toBeInTheDocument();
-    expect(getByText('wms.stocktake_page.status_in_progress:1')).toBeInTheDocument();
-    expect(getByText('wms.stocktake_page.status_completed:1')).toBeInTheDocument();
-    expect(getByText('wms.stocktake_page.stat_discrepancy:2')).toBeInTheDocument();
-  });
+    const whCol = columnOf('warehouse_name');
+    expect(whCol.render(mockRows[0])).toBe('原料仓');
 
-  it('列渲染（order_no/title/warehouse/type/status/actions）', async () => {
-    render(<WmsStocktakePage />);
-    await screen.findByTestId('list-page-template');
-
-    const props = mockListPage.mock.calls.at(-1)[0];
-    expect(props.columns.length).toBeGreaterThan(5);
-    const orderNoCol = props.columns.find((c: { key: string }) => c.key === 'order_no');
-    expect(orderNoCol.render({ order_no: 'ST20261001' })).not.toBeNull();
-    const warehouseCol = props.columns.find((c: { key: string }) => c.key === 'warehouse');
-    expect(warehouseCol.render({ warehouse: '原料仓' })).not.toBeNull();
-    const statusCol = props.columns.find((c: { key: string }) => c.key === 'status');
+    const statusCol = columnOf('status');
     expect(statusCol.render({ status: 'completed' })).not.toBeNull();
-    const actionCol = props.columns.find((c: { key: string }) => c.key === 'actions');
-    const actions = actionCol.render({ id: 'st-1', status: 'draft' });
-    expect(actions.props.children).toHaveLength(4);
+    expect(statusCol.render({ status: 'cancelled' })).not.toBeNull();
   });
 
-  it('Tabs 渲染（all/draft/in_progress/completed + badges）', async () => {
+  it('列表参数下推到服务端（page/page_size），切 tab 后带 status', async () => {
     render(<WmsStocktakePage />);
     await screen.findByTestId('list-page-template');
 
-    expect(screen.getByText(/wms.stocktake_page.tab_all/)).toBeInTheDocument();
-    // draft badge 0 / in_progress badge 1 / completed badge 1
-    expect(screen.getByText(/wms.stocktake_page.status_draft/)).toBeInTheDocument();
-    expect(screen.getByText('wms.stocktake_page.status_in_progress(1)')).toBeInTheDocument();
-    expect(screen.getByText('wms.stocktake_page.status_completed(1)')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(stockTakeApi.list).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1, page_size: 20 })
+      );
+    });
+
+    fireEvent.click(screen.getByText('wms.stocktake_page.status_completed'));
+    await waitFor(() => {
+      expect(stockTakeApi.list).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1, page_size: 20, status: 'completed' })
+      );
+    });
   });
 
-  it('toolbar 渲染（refresh/new 按钮）', async () => {
+  it('统计走服务端 COUNT（4 次 page_size=1 的 list）', async () => {
     render(<WmsStocktakePage />);
     await screen.findByTestId('list-page-template');
 
-    const props = mockListPage.mock.calls.at(-1)[0];
-    const { getByText } = render(<>{props.toolbar}</>);
-    expect(getByText('wms.stocktake_page.action_refresh')).toBeInTheDocument();
-    expect(getByText('wms.stocktake_page.action_new')).toBeInTheDocument();
+    await waitFor(() => {
+      const statsCalls = vi
+        .mocked(stockTakeApi.list)
+        .mock.calls.filter((c) => (c[0] as { page_size?: number })?.page_size === 1);
+      expect(statsCalls).toHaveLength(4);
+    });
   });
 
-  it('删除确认闭环：确认后调用 DELETE /stock-takes/{id} + invalidate + toast', async () => {
+  it('新建提交真实字段（stock_take_number + warehouse_id），不再送 order_no/status', async () => {
     render(<WmsStocktakePage />);
     await screen.findByTestId('list-page-template');
 
-    const props = mockListPage.mock.calls.at(-1)[0];
-    const actionCol = props.columns.find((c: { key: string }) => c.key === 'actions');
-    const actions = actionCol.render({ id: 'st-1', status: 'draft' });
-    // 删除按钮（detail/start/edit/delete——delete 为第 4 个）
-    const deleteBtn = actions.props.children[3];
-    act(() => deleteBtn.props.onClick());
-    expect(screen.getAllByTestId('modal').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByText('wms.stocktake_page.action_new'));
+    fireEvent.change(screen.getByTestId('select-stocktake-warehouse'), {
+      target: { value: 'wh-1' },
+    });
+    fireEvent.click(screen.getByText('wms.stocktake_page.button_create'));
+
+    await waitFor(() => {
+      expect(stockTakeApi.create).toHaveBeenCalledTimes(1);
+    });
+    const body = vi.mocked(stockTakeApi.create).mock.calls[0][0];
+    expect(body.warehouse_id).toBe('wh-1');
+    expect(body.stock_take_number).toMatch(/^ST-\d{8}-\d{4}$/);
+    expect(body).not.toHaveProperty('order_no');
+    expect(body).not.toHaveProperty('status');
+    expect(mockInvalidate).toHaveBeenCalled();
+  });
+
+  it('开始盘点调用 POST /start 并刷新', async () => {
+    render(<WmsStocktakePage />);
+    await screen.findByTestId('list-page-template');
+
+    const actions = render(<>{columnOf('actions').render(mockRows[0])}</>);
+    fireEvent.click(actions.getByText('wms.stocktake_page.action_start'));
+    fireEvent.click(screen.getByText('wms.stocktake_page.confirm'));
+
+    await waitFor(() => {
+      expect(stockTakeApi.start).toHaveBeenCalledWith('st-1');
+      expect(mockInvalidate).toHaveBeenCalled();
+    });
+    await waitFor(() => {
+      expect(screen.getByText('wms.stocktake_page.toast_start_success')).toBeInTheDocument();
+    });
+  });
+
+  it('业务失败（success:false）不刷新、不报成功', async () => {
+    vi.mocked(stockTakeApi.start).mockResolvedValueOnce({
+      success: false,
+      message: '盘点单当前状态不允许开始',
+    } as never);
+
+    render(<WmsStocktakePage />);
+    await screen.findByTestId('list-page-template');
+
+    const actions = render(<>{columnOf('actions').render(mockRows[0])}</>);
+    fireEvent.click(actions.getByText('wms.stocktake_page.action_start'));
+    fireEvent.click(screen.getByText('wms.stocktake_page.confirm'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('toast-container').textContent).toContain(
+        'wms.stocktake_page.toast_action_error'
+      );
+    });
+    expect(mockInvalidate).not.toHaveBeenCalled();
+  });
+
+  it('删除仅对 planned/cancelled 可见，确认后调用 DELETE', async () => {
+    render(<WmsStocktakePage />);
+    await screen.findByTestId('list-page-template');
+
+    const plannedActions = render(<>{columnOf('actions').render(mockRows[0])}</>);
+    fireEvent.click(within(plannedActions.container).getByText('wms.stocktake_page.action_delete'));
     fireEvent.click(screen.getByText('wms.stocktake_page.button_confirm_delete'));
+
     await waitFor(() => {
       expect(stockTakeApi.delete).toHaveBeenCalledWith('st-1');
-      expect(mockInvalidate).toHaveBeenCalled();
     });
-    await waitFor(() => {
-      expect(screen.getByText('wms.stocktake_page.toast_delete_success')).toBeInTheDocument();
-    });
+
+    const completedActions = render(<>{columnOf('actions').render(mockRows[1])}</>);
+    expect(
+      within(completedActions.container).queryByText('wms.stocktake_page.action_delete')
+    ).toBeNull();
   });
 
-  it('详情 Drawer：点击 detail 渲染订单信息', async () => {
+  it('仓库下拉来自真实仓库接口', async () => {
     render(<WmsStocktakePage />);
     await screen.findByTestId('list-page-template');
 
-    const props = mockListPage.mock.calls.at(-1)[0];
-    const actionCol = props.columns.find((c: { key: string }) => c.key === 'actions');
-    const actions = actionCol.render({ id: 'st-1', status: 'in_progress' });
-    act(() => actions.props.children[0].props.onClick());
-    expect(screen.getByTestId('drawer')).toBeInTheDocument();
-  });
-
-  it('create Modal：新建后调 stockTakeApi.create + invalidate', async () => {
-    render(<WmsStocktakePage />);
-    await screen.findByTestId('list-page-template');
-
-    // 打开新建 Modal（toolbar new 按钮）
-    const props = mockListPage.mock.calls.at(-1)[0];
-    const { getByText } = render(<>{props.toolbar}</>);
-    fireEvent.click(getByText('wms.stocktake_page.action_new'));
-    expect(screen.getAllByTestId('modal').length).toBeGreaterThan(0);
-    // Modal footer 内创建按钮
-    fireEvent.click(screen.getByText('wms.stocktake_page.button_create'));
-    await waitFor(() => {
-      expect(stockTakeApi.create).toHaveBeenCalled();
-      expect(mockInvalidate).toHaveBeenCalled();
-    });
+    expect(warehouseApi.list).toHaveBeenCalled();
+    const filter = screen.getByTestId('warehouse-filter');
+    expect(filter.textContent).toContain('WH01 · 原料仓');
   });
 });
