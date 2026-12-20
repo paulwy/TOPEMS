@@ -11,10 +11,18 @@
 
 ## 怎么加一条
 
-1. 在 `docs/database/known-gate-defects/` 下新建 `K<编号>-<短横线英文 slug>.md`，例如 `K69-pnpm-store-per-instance.md`；
-2. 编号取两边已用最大值 +1（`node scripts/ci/check-gate-defect-entries.mjs --next` 直接给出来）；
-3. 正文按 [_TEMPLATE.md](./_TEMPLATE.md) 的字段写，`状态：` 只能是 `OPEN` / `RESOLVED` / `MITIGATED`；
-4. 提交时 `gate-defect-entries` 钩子会校验：文件名格式、编号不重、不撞历史编号、状态行与登记日期齐全。
+1. 直接建骨架（编号与登记日期由脚本填，**不要手填编号**）：
+
+   ```bash
+   node scripts/ci/check-gate-defect-entries.mjs --new pnpm-store-per-instance
+   # ✅ 已建 docs/database/known-gate-defects/K79-pnpm-store-per-instance.md（K79）
+   ```
+
+   它按「两边已用最大值 +1」取号，并拒绝「同 slug 已有条目」；只想看号用 `--next`。
+2. 正文按 [_TEMPLATE.md](./_TEMPLATE.md) 的字段写，`状态：` 只能是 `OPEN` / `RESOLVED` / `MITIGATED`；
+3. 提交时 `gate-defect-entries` 钩子会校验：文件名格式、编号不重、不撞历史编号、状态行与登记日期齐全。
+
+> 关于「为什么不让手填号」：K72 被 `#1946`、`#1598` 各手填撞过一次，两次都是只查了在途 PR 没查目录已有条目。入口取号之后，撞号要么不可能发生，要么在 `--new` 这一步就被拒。
 
 ## 不要做的事
 
