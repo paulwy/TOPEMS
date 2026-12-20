@@ -421,6 +421,27 @@ gh api repos/paulwy/TOPEMS/actions/jobs/<job>/logs | grep -E "sccache-action|pre
 
 运维脚本与文档一律用 `~/.ssh/config` 里的主机别名（如 `RUNNER_SSH_HOST=ws04`），不要写死 IP；别名的 `HostName` 已更新，旧 IP 以注释保留在配置中。2026-12-11/14 的历史方案文档（`Runner优化方案-*.md`、`WS04-compact-runbook-*.md`）里的 110 地址只代表当时拓扑，不再作为现行连接信息。
 
+### 10.1 密钥归属：日常运维从 ws04 起，air 只留备用
+
+2026-12-20 从 ws04 的 WSL（用户 `tykj`）逐台实测，8 台全通：
+
+```
+ssh -i ~/.ssh/id_ed25519_topems -o StrictHostKeyChecking=no admin@<ip> hostname
+192.168.130.10→WS01  130.8→WS03  130.6→WS04  130.5→WS06
+192.168.130.9 →WS07  130.11→WS08 130.3→WS09  130.4→WS10
+```
+
+- ws04（WSL `tykj`）持有 `~/.ssh/id_ed25519_topems`、`~/.ssh/id_ws_pool`、`~/.ssh/id_topems_pool`，已足以覆盖全机群；`ops/runner/lane-reconcile.sh:119` 用的就是 `id_ws_pool`。**机群运维的入口是 ws04，不是开发机。**
+- ws04 的 WSL **没有 `id_ed25519` 默认身份**，`~/.ssh/config` 里也只有 `ws10` 一条带 `IdentityFile`：不带 `-i` 直接 `ssh admin@<ip>` 会 `Permission denied`。新写的脚本和手工命令都要显式 `-i`。
+- 迁网段后 130 段的宿主键没补进 `known_hosts`（`ws10` 别名已设 `StrictHostKeyChecking no`，其余没有）：不关主机键校验会整片失败。第一次批量探测就栽在这两条上——报的是 `FAIL`，实际是主机键校验 + 缺 `-i`，不是授权问题，排查时先分清。
+- air（开发机）的 `~/Documents/ws09_for_mac`（mac-to-ws09）退为**备用**通道，不再作为日常入口。从 air 临时运维走跳板：
+
+  ```
+  ssh ws04 'wsl.exe -d Ubuntu -e bash -lc "ssh -i ~/.ssh/id_ed25519_topems admin@<ip> <cmd>"'
+  ```
+
+- 屏幕共享与本条无关：macOS 屏幕共享走系统账号 + Bonjour，Windows 侧是 RDP，都不经过 SSH 私钥；air 上也没有任何端口转发/跳板配置（`~/.ssh/config` 无 `LocalForward`/`ProxyJump`）能把屏幕共享挂到 SSH 上。
+
 ## 十一、多 lane 复用一台机：rustc 内存超订会伪装成 SIGSEGV / ICE
 
 **形态**：`Gate L · cargo check --workspace --all-targets` 在自建宿主上突然红成一片，
