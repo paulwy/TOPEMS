@@ -477,3 +477,163 @@ free -g; nproc
 grep -c SIGSEGV "$JOB_LOG"                        # >0 且同机多 job 同时红 → 先算账
 journalctl -k | grep -i 'oom\|killed process'     # 内核 OOM killer 记录（可能为空）
 ```
+
+## 十二、告警通道与冷备（2026-12-20）
+
+看门狗、控制面、告警这三样以前**只活在机器上，仓库里没有副本**——正是 §七「宿主侧副本会静默漂移」那类问题。
+本轮把它们入库（`ops/runner/{runner-watchdog,lane-reconcile,alert-test}.sh`）并顺手修掉三处真故障。
+
+### 链路
+
+```
+8 台 /usr/local/sbin/topems-runner-watchdog.sh   (systemd timer, 5min, root)
+      └─ 日志 /var/log/topems-runner-watchdog.log （0644，跨机可读）
+            └─ ws04 /home/tykj/.local/bin/topems-lane-reconcile.sh (timer, 5min, User=tykj, 有 gh + token)
+                  ├─ GitHub Issue（标签 ci-alert）：一事故一张单，1 小时最多追加一条评论
+                  └─ 可选：飞书群机器人（WEBHOOK）
+```
+
+**为什么凭据只在 ws04**：7 台宿主只写日志，不落任何 token。Issue 通道自带通知、时间线与可审计性，
+比往 8 台扩散 PAT 安全得多。飞书是**可选**第二路，留空完全不影响告警送达。
+
+### 本轮修掉的三处
+
+1. **ws01 的看门狗根本起不来**：`systemd` oneshot 在 ws01 上没有 `HOME`，脚本 `set -u` 下走到
+   `"$HOME"/actions-runner-*` 直接 `HOME: unbound variable` → `status=1/FAILURE`，那台机器等于**无监控**。
+   修法：脚本改 `${HOME:-/root}`，8 台 unit 统一补 `Environment=HOME=/root`。
+2. **ws01 不在汇聚名单里**：`collect_host_alerts` 的循环是 `ws04 ws03 ws06 ws07 ws08 ws09 ws10`，
+   8 台里唯独 ws01 不被收集。已补。
+3. **ws06/ws08 走 `sshpass -p 123456`**：明文密码写在脚本里。池私钥本来就能连这两台（本轮所有下发都是 key），
+   已改成 `$KEY`，密码不再出现在任何脚本里。
+
+附带：日志 `chmod 0644`（否则跨机 `tail` 会因属主 root 读不到，被误报成「不可达」）；
+「无日志或不可达」改成「无告警行（日志为空或不可达）」——0 字节通常只是这台机器没告警，不是失联。
+
+### 飞书 webhook 怎么开
+
+```bash
+topems-alert-test.sh                       # 看当前通道状态
+topems-alert-test.sh https://open.feishu.cn/open-apis/bot/v2/hook/<id>
+```
+
+第二条会**先发一条真实测试消息**（群里有反应才算成功），再把 URL 写进
+`/etc/topems-runner-watchdog.conf` 与 `/home/tykj/.config/topems-lane-reconcile.conf` 两处。
+没有 URL 就不填，Issue 通道照常工作。
+
+### ws09 冷备
+
+ws09 已装 `gh` + `topems-lane-reconcile.sh`（`STANDBY=1`：同一缺口持续 15 分钟才动手），timer 每 5 分钟跑。
+**token 槽故意留空**：`/home/tykj/.config/topems-gh-token.env`（0600）。
+
+留空是为了防**脑裂**——两个控制面同时补建 lane 会重复注册。缺 token 时脚本只输出
+`gh api 失败，本轮跳过`，不影响 ws04 主控。
+
+接管（ws04 不可用时）：
+
+```bash
+# 1) 在 ws09 上填 token（repo 范围即可：开 issue + 生成 runner 注册 token 都用它）
+printf 'GH_TOKEN=%s\n' '<pat>' | sudo tee /home/tykj/.config/topems-gh-token.env
+sudo chown tykj:tykj /home/tykj/.config/topems-gh-token.env && sudo chmod 600 $_
+# 2) 立刻跑一轮，确认拿到 online/need
+sudo systemctl start topems-lane-reconcile.service
+tail -5 /home/tykj/.local/state/topems-lane-reconcile.log
+```
+
+ws09 无 token 也能做的：读公开 API（仓库是 public，实测 0.73s）、本地全量镜像服务、
+codeload 缓存、看门狗——即「看」不需要凭据，「动手」才需要。
+## 十三、运行日志留存与本地归档（2026-12-20）
+
+起因：排障时抓一条一小时前的 job 日志，拿到 `BlobNotFound`，据此怀疑「日志只留 47 分钟」。查完发现**结论是错的**，
+但真正的坑在别处（抓取姿势 + 无本地副本），这一节把两件事都定死。
+
+### 13.1 先证伪：留存不是 47 分钟
+
+三个坑要按顺序绕开，否则取证本身就是错的：
+
+1. **`HEAD` 打日志接口恒 401**。`/actions/jobs/<id>/logs` 是靠 `302` 跳到签名 blob 的，
+   `HEAD` 不带跳转体，一律 401——用 HEAD 探活会得出「日志全没了」的假结论。必须
+   `curl -sL`（GET + 跟随重定向）。
+2. **`run` 级 zip 和 `job` 级日志是两个端点**，`runs/<id>/logs` 200 不代表 `jobs/<id>/logs` 也可用，
+   反之亦然。两个都要测。
+3. `gh api` 返回的 `logs_url` 字段并不总是存在，拼 URL 时用
+   `https://api.github.com/repos/<repo>/actions/jobs/<job_id>/logs` 最稳。
+
+实测（2026-12-20，仓库 `paulwy/TOPEMS`）：
+
+| 样本 | 结果 |
+| --- | --- |
+| 最近 24h 已完成 run，199 个，逐个 GET run zip | 200 × 199，0 失败 |
+| 按龄分层（<1h / 1–6h / 6–24h） | 21 / 50 / 128，全 200 |
+| 1–3d、3–7d、7–14d、14–30d、30–60d、60–90d，每窗 6 个 | 36 个全 200 |
+| 90d+（2026-09-21 的 run `35669436477`） | **404 BlobNotFound** |
+| 刚结束 6–7 分钟的 run（run zip + job log） | 200（不是「还在打包」） |
+
+结论：**保留期就是 GitHub 默认的 90 天**，不存在「47 分钟就没了」。那次 `BlobNotFound` 是单次抓取
+（大概率用了 HEAD，或那一个 job 的 blob 当时异常），**不是留存策略问题**——所以对策不是去调留存
+（public 仓库上限就是 90 天，且 `repos/<repo>/actions/permissions` 这类接口用普通 token 直接 403），
+而是**别把排障的唯一副本放在 GitHub 上**。
+
+### 13.2 落地：失败 run 的日志落本地
+
+```bash
+topems-log-archive.sh              # 常规轮：最近 7 天 failure/cancelled/timed_out/startup_failure，缺什么补什么
+topems-log-archive.sh --run <id>   # 按需：任意一个 run（成功也拉），排障时手动补
+```
+
+- 脚本 `ops/runner/log-archive.sh` → 宿主 `/home/tykj/.local/bin/topems-log-archive.sh`
+- 定时 `topems-log-archive.timer`（`OnBootSec=5min`，`OnUnitActiveSec=15min`，`User=tykj`，`Environment=HOME=/home/tykj`）
+- 产物 `/home/tykj/gh-log-archive/YYYY-MM/<run_id>-<conclusion>.zip`（run zip 内含每个 job 的 `.txt`）
+- 状态 `/home/tykj/.local/state/log-archive.tsv`（`run_id \t conclusion \t 文件 \t 字节`），已归档的不重复下载
+- 日志 `/home/tykj/.local/state/log-archive.log`
+- 保留 **60 天**（`find -mtime +60 -delete`），比 GitHub 短是有意的：本地的价值是「出事那几天随时能翻」，
+  不是长期仓库；60 天到期后 GitHub 那份仍在（仍在其 90 天窗口内）
+- 磁盘守卫：可用空间 `< 5G` 时本轮直接跳过并记 `SKIP`，不参与把盘写满
+- 只归档失败类 run：成功的 run 没有排障价值，全量归档一天就是几百 MB
+
+首轮实测：最近 7 天 12 个失败/取消 run 全部落地，合计 **4.5 MB**（单个 12 KB – 1.0 MB），
+`--run 50557780171` 按需拉取 8.6 KB，`unzip -l` 可见 `0_...txt`、`1_Quality Gate.txt`、`7_ci-fast.txt` 等逐 job 日志。
+
+### 13.3 复核
+
+```bash
+systemctl is-active topems-log-archive.timer
+tail -3 /home/tykj/.local/state/log-archive.log
+du -sh /home/tykj/gh-log-archive; find /home/tykj/gh-log-archive -name '*.zip' | wc -l
+topems-log-archive.sh --run <失败的 run_id>     # 想立刻拿某一次
+```
+
+取日志的正确姿势（排障时直接抄）：
+
+```bash
+TOK=$(gh auth token)
+curl -sL -H "Authorization: Bearer $TOK" \
+  "https://api.github.com/repos/paulwy/TOPEMS/actions/runs/<run_id>/logs" -o run.zip
+curl -sL -H "Authorization: Bearer $TOK" \
+  "https://api.github.com/repos/paulwy/TOPEMS/actions/jobs/<job_id>/logs" -o job.txt
+```
+### 13.4 踩坑：脚本下发时「脚本 + 负载同走 stdin」会吞字节
+
+本轮把修好的脚本推 8 台时先用了这种写法：
+
+```bash
+cat a.sh b.sh | ssh host 'bash -s'   # 想让远端顺序落两个文件 —— 错
+# 或者
+ssh host 'bash -s' < script.sh < payload.sh   # 两次重定向，后一个覆盖前一个 —— 更错
+```
+
+后果：`bash -s` 先把 stdin 当脚本解析，脚本里的 `cat > /tmp/x.sh` 又去读同一根管道，
+两边抢同一个流 → 一边拿到「两个文件连在一起」（ws04 的 watchdog 被写成 14920B 的合并体），
+另一边拿到空文件（ws04 的 `lane-reconcile` 变成 0 字节）。`bash -n` 对空文件是**通过**的，
+所以语法校验也拦不住。远端还报 `need + : syntax error`——那是合并体被当脚本来解析的副作用。
+
+正确姿势，二选一：
+
+1. **负载走 scp，stdin 只喂脚本**：`scp x.sh admin@host:C:/Temp/x.sh` 再 `ssh host 'bash -s' < install.sh`；
+2. **stdin 直接就是文件内容**：`ssh host 'bash -c "cat > /tmp/x; sudo -n install -m0755 /tmp/x <目标>"' < x.sh`。
+
+验收不能只看 `bash -n`，要**比对 md5 + 字节数**：本轮 8 台最终都是
+`8270e05c4217478a9b2365edaf5652a6 / 3629B`，与仓库副本逐字节一致。
+
+顺带一条：这类事故的发现成本远高于预防成本——ws04 被写坏后 3 分钟内就自查出来了（控制面跑一轮
+`run online=42 need=42`，看门狗 `rc=0`），但这个窗口里 ws04 是**没有 lane 补建和看门狗**的。
+所以下发脚本必须**先落新版到临时路径、校验、再原子替换**，并且下发后立刻跑一轮冒烟。
