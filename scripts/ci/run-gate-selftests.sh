@@ -14,6 +14,19 @@ set -uo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
 
+# 判据里有一批本身就是 python（依赖 PyYAML 等第三方包）。CI 上依赖齐全，本机系统
+# python3 却常常没有：2026-12-20 实测裸跑，142 项里 2 项报 ModuleNotFoundError
+# （自证覆盖率基线、迁移台账结构），把「环境缺包」伪装成门禁红，噪音会盖住真失败。
+# 所以有仓库 .venv 且能 import yaml 时，把它前置到 PATH 与 CI 拉齐；没有就维持原样。
+if [ -x .venv/bin/python ]; then
+    if .venv/bin/python -c 'import yaml' >/dev/null 2>&1; then
+        export PATH="$PWD/.venv/bin:$PATH"
+        echo "── 环境：python3 → $(command -v python3)（仓库 .venv）"
+    else
+        echo "⚠️  .venv/bin/python 缺 PyYAML，沿用系统 python3；依赖 YAML 的判据可能假红"
+    fi
+fi
+
 fails=0
 total=0
 # 自证标记：自证输出必须自己声明是自证，否则「静默忽略 --selftest、rc=0」的空转项
