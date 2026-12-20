@@ -328,7 +328,7 @@ export const AiKnowledgeBasePage: React.FC = () => {
         },
       }}
       leftPanel={
-        <Paper sx={{ borderRadius: 3, p: 3, height: '100%' }}>
+        <Paper sx={{ borderRadius: 'var(--radius-lg, 12px)', p: 3, height: '100%' }}>
           <Box
             sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}
           >
@@ -444,10 +444,10 @@ export const AiKnowledgeBasePage: React.FC = () => {
                   key={doc.id}
                   onClick={() => handleSelectDocument(doc.id)}
                   sx={{
-                    borderRadius: 2,
+                    borderRadius: 'var(--radius-md, 8px)',
                     mb: 1,
                     bgcolor: selectedDocs.includes(doc.id) ? 'primary.light' : undefined,
-                    '&:hover': { bgcolor: 'grey.100' },
+                    '&:hover': { bgcolor: 'var(--surface-2)' },
                   }}
                 >
                   <ListItemIcon>{getTypeIcon(doc.type)}</ListItemIcon>
@@ -545,7 +545,7 @@ export const AiKnowledgeBasePage: React.FC = () => {
                   justifyContent: 'center',
                   border: '1px dashed',
                   borderColor: 'divider',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                 }}
               >
                 <HelpCircle

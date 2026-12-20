@@ -365,7 +365,7 @@ export const AiCodeAssistantPage: React.FC = () => {
         },
       }}
     >
-      <Paper sx={{ borderRadius: 3, overflow: 'hidden' }}>
+      <Paper sx={{ borderRadius: 'var(--radius-lg, 12px)', overflow: 'hidden' }}>
         {/* 标签页 */}
         <Box
           sx={{
@@ -628,7 +628,12 @@ export const AiCodeAssistantPage: React.FC = () => {
                 <Box sx={{ mb: 2 }}>
                   <Paper
                     variant='outlined'
-                    sx={{ p: 3, borderRadius: 3, mb: 2, textAlign: 'center' }}
+                    sx={{
+                      p: 3,
+                      borderRadius: 'var(--radius-lg, 12px)',
+                      mb: 2,
+                      textAlign: 'center',
+                    }}
                   >
                     <Typography
                       variant='h3'
@@ -729,10 +734,10 @@ export const AiCodeAssistantPage: React.FC = () => {
                   variant='outlined'
                   sx={{
                     p: 2,
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                     maxHeight: 500,
                     overflow: 'auto',
-                    bgcolor: 'grey.50',
+                    bgcolor: 'var(--surface-2)',
                   }}
                 >
                   <pre className={styles.il2}>{result}</pre>
@@ -750,7 +755,7 @@ export const AiCodeAssistantPage: React.FC = () => {
                     justifyContent: 'center',
                     border: '1px dashed',
                     borderColor: 'divider',
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                   }}
                 >
                   <Code2
@@ -777,7 +782,7 @@ export const AiCodeAssistantPage: React.FC = () => {
                     justifyContent: 'center',
                     border: '1px dashed',
                     borderColor: 'divider',
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                   }}
                 >
                   <RefreshCw

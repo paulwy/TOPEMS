@@ -255,7 +255,9 @@ function TeamManagementPage() {
                 mb: 3,
               }}
             >
-              <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 3 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)' }}
+              >
                 <Typography
                   variant='body2'
                   sx={{ color: 'text.secondary' }}
@@ -275,7 +277,7 @@ function TeamManagementPage() {
                   bgcolor: 'var(--surface-2)',
                   borderLeft: '3px solid',
                   borderColor: 'success.main',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                 }}
               >
                 <Typography
@@ -291,7 +293,9 @@ function TeamManagementPage() {
                   {active}
                 </Typography>
               </Box>
-              <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 3 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)' }}
+              >
                 <Typography
                   variant='body2'
                   sx={{ color: 'text.secondary' }}
@@ -305,7 +309,13 @@ function TeamManagementPage() {
                   {inactive}
                 </Typography>
               </Box>
-              <Box sx={{ p: 2, bgcolor: theme.palette.secondary[100], borderRadius: 3 }}>
+              <Box
+                sx={{
+                  p: 2,
+                  bgcolor: theme.palette.secondary[100],
+                  borderRadius: 'var(--radius-lg, 12px)',
+                }}
+              >
                 <Typography
                   variant='body2'
                   sx={{ color: 'text.secondary' }}

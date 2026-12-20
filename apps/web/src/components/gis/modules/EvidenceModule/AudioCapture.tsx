@@ -173,7 +173,7 @@ const AudioCapture: React.FC<AudioCaptureProps> = ({
         </Typography>
         <IconButton
           onClick={onCancel}
-          sx={{ borderRadius: 4, '&:hover': { bgcolor: 'grey.800' } }}
+          sx={{ borderRadius: 'var(--radius-xl, 16px)', '&:hover': { bgcolor: 'grey.800' } }}
           aria-label={i18n.t('gis.audio_capture.k2')}
         >
           <X
@@ -202,7 +202,7 @@ const AudioCapture: React.FC<AudioCaptureProps> = ({
               bgcolor: 'background.paper',
               border: 1,
               borderColor: 'error.main',
-              borderRadius: 8,
+              borderRadius: 'var(--radius-md, 8px)',
             }}
           >
             <Typography
@@ -315,7 +315,7 @@ const AudioCapture: React.FC<AudioCaptureProps> = ({
                   px: 16,
                   py: 8,
                   bgcolor: 'grey.700',
-                  borderRadius: 8,
+                  borderRadius: 'var(--radius-md, 8px)',
                   color: 'common.white',
                   '&:hover': { bgcolor: 'text.secondary' },
                 }}
@@ -329,7 +329,7 @@ const AudioCapture: React.FC<AudioCaptureProps> = ({
                   px: 16,
                   py: 8,
                   bgcolor: 'success.dark',
-                  borderRadius: 8,
+                  borderRadius: 'var(--radius-md, 8px)',
                   color: 'common.white',
                   '&:hover': { bgcolor: 'success.dark' },
                 }}

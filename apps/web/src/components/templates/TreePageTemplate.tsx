@@ -347,7 +347,7 @@ export const TreePageTemplate: React.FC<TreePageTemplateProps> = ({
               gap: 1,
               px: 2,
               py: 1.5,
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               cursor: node.disabled ? 'not-allowed' : 'pointer',
               pl: `${level * 16 + 12}px`,
               bgcolor: isSelected ? selectedBg : 'transparent',
@@ -390,11 +390,11 @@ export const TreePageTemplate: React.FC<TreePageTemplateProps> = ({
                 sx={{
                   width: 28,
                   height: 28,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  bgcolor: isSelected ? selectedBg : 'grey.100',
+                  bgcolor: isSelected ? selectedBg : 'var(--surface-2)',
                 }}
               >
                 {node.type === 'folder' ? (
@@ -439,7 +439,7 @@ export const TreePageTemplate: React.FC<TreePageTemplateProps> = ({
                 sx={{
                   height: 20,
                   fontSize: designTokens.typography.fontSize.scale['0.75rem'],
-                  bgcolor: isSelected ? nodeAccentColor || 'primary.main' : 'grey.200',
+                  bgcolor: isSelected ? nodeAccentColor || 'primary.main' : 'var(--surface-3)',
                   color: isSelected ? 'var(--color-primary-foreground)' : 'text.secondary',
                 }}
               />
@@ -470,7 +470,7 @@ export const TreePageTemplate: React.FC<TreePageTemplateProps> = ({
     if (!stats || stats.length === 0) return null;
 
     return (
-      <Paper sx={{ mb: 3, p: 2, borderRadius: 3 }}>
+      <Paper sx={{ mb: 3, p: 2, borderRadius: 'var(--radius-lg, 12px)' }}>
         <Box
           sx={{
             display: 'grid',
@@ -489,8 +489,8 @@ export const TreePageTemplate: React.FC<TreePageTemplateProps> = ({
                 alignItems: 'center',
                 gap: 2,
                 p: 2,
-                bgcolor: 'grey.50',
-                borderRadius: 3,
+                bgcolor: 'var(--surface-2)',
+                borderRadius: 'var(--radius-lg, 12px)',
               }}
             >
               {stat.icon && (
@@ -623,7 +623,7 @@ export const TreePageTemplate: React.FC<TreePageTemplateProps> = ({
       {customToolbar && <Box sx={{ mb: 2 }}>{customToolbar}</Box>}
 
       {/* 主内容区 - 树形+详情 */}
-      <Paper sx={{ borderRadius: 3, overflow: 'hidden' }}>
+      <Paper sx={{ borderRadius: 'var(--radius-lg, 12px)', overflow: 'hidden' }}>
         <Box
           sx={{
             display: 'grid',
@@ -639,7 +639,7 @@ export const TreePageTemplate: React.FC<TreePageTemplateProps> = ({
             sx={{
               borderRight: 1,
               borderColor: 'divider',
-              bgcolor: 'grey.50',
+              bgcolor: 'var(--surface-2)',
               display: 'flex',
               flexDirection: 'column',
             }}
