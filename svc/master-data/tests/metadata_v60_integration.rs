@@ -61,7 +61,7 @@ async fn test_list_metadata() {
 
     assert_eq!(status, 200);
     assert!(resp["success"].as_bool().unwrap_or(false));
-    assert!(resp["data"].is_array(), "data 应为数组");
+    assert!(resp["data"]["items"].is_array(), "data.items 应为数组");
 }
 
 /// 3. 获取单个元数据
@@ -307,5 +307,6 @@ async fn test_list_metadata_by_type() {
 
     assert_eq!(status, 200);
     assert!(resp["success"].as_bool().unwrap_or(false));
-    assert!(resp["data"].is_array());
+    assert!(resp["data"]["items"].is_array());
+    assert!(resp["data"]["total"].is_number());
 }
