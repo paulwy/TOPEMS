@@ -13,3 +13,16 @@
 
 | 合入时间 (UTC) | PR | 操作身份 | 为什么不能等绿 | 合并 commit |
 | --- | --- | --- | --- | --- |
+| 2026-12-20T15:23:03Z | #1892 | paulwy（owner · admin token） | 更早一轮批量收口：`gh pr merge --admin` 对该支返回 mergeable=false（GitHub 无法构造 merge commit），改「本地三方合并 + 直推 main」；合入瞬间该 sha 上 ci-fast 尚未出结论 | `6152c92b90` |
+| 2026-12-20T15:31:28Z | #1844 | paulwy（owner · admin token） | 同上：审批链三段重挂 main，193 文件规模，`--admin` 返回 mergeable=false；本地合并后直推，ci-fast 未出结论即合入 | `b0bc145214` |
+| 2026-12-20T21:36:28Z | #1750 | paulwy（owner · admin token） | 本轮批量收口第 1 支：CRM 分析页周期控件。`--admin` 返回 mergeable=false；7 支串行推送，合入瞬间 ci-fast 还在排队 | `1499b329eb` |
+| 2026-12-20T21:36:34Z | #1752 | paulwy（owner · admin token） | 第 2 支：行尾归一到 LF + CRLF 守卫。同一批串行推送，ci-fast 未出结论 | `77fd13578c` |
+| 2026-12-20T21:36:41Z | #1593 | paulwy（owner · admin token） | 第 3 支：PR 分支头搬入镜像。同一批串行推送，ci-fast 未出结论 | `3cfe6610d3` |
+| 2026-12-20T21:36:47Z | #1600 | paulwy（owner · admin token） | 第 4 支：文档评论列表/删评论改真账。同一批串行推送，ci-fast 未出结论 | `c1a1c6c53e` |
+| 2026-12-20T21:36:53Z | #1944 | paulwy（owner · admin token） | 第 5 支：gate-selftest fetch-depth 0→50。同一批串行推送，ci-fast 未出结论 | `08ec3191ab` |
+| 2026-12-20T21:37:00Z | #1677 | paulwy（owner · admin token） | 第 6 支：sccache 缓存目录搬出 checkout。同一批串行推送，ci-fast 未出结论 | `988bd88b64` |
+| 2026-12-20T21:40:11Z | #1786 | paulwy（owner · admin token） | 第 7 支：资产调拨单台账与审批流真实化。`--admin` 返回 mergeable=false，本地合并直推；ci-fast 未出结论 | `72c88d5eb4` |
+| 2026-12-20T22:02:47Z | #1896 | paulwy（owner · admin token） | **合入时 required 为红**：BI 报表导出/执行停止的假成功修复。该支 ci-fast 红，红因属上游 gate 抖动（与本支改动无关，本支只动 biome 前后端两处 mutation 判失）；等它自己绿会把已实测通过的修复继续挂在队列里 | `da86229d47` |
+| 2026-12-20T22:09:02Z | #1788 | paulwy（owner · admin token） | 台账/归档类 md 不再触发 OpenAPI 契约门（docs-code 路径过滤）。本地合并直推，合入时 ci-fast 未出结论 | `c49f60b4ec` |
+| 2026-12-20T22:18:16Z | #1898 | paulwy（owner · admin token） | **合入时 required 为红**：插件提交向导真调后端。红因是 `scripts/i18n/scan-hardcoded-precise.cjs` 跨行注释误报（把 `{/* */}` 第 2 行起的中文当 UI 文本），本支已同步修复该扫描器并本地实测 0 条误报；若不先合入修好的扫描器，这条红会自锁 | `6555c71be2` |
+| 2026-12-20T22:25:09Z | #1782 | paulwy（owner · admin token） | **合入时 required 为红**：契约尺子补四处盲区并挂门禁。`run-gate-selftests.sh` 与 main 新增自证项是并列关系，需 union 而非二选一；本地 union 后 `run-gate-selftests.sh` 128 项自证 PASS 才合入，届时 ci-fast 仍红（其红由上游 openapi 缺口导致，随后由 1540976a8c 修掉） | `d72f67634a` |
