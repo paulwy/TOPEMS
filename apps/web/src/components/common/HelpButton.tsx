@@ -83,7 +83,7 @@ export const HelpButton: React.FC<HelpButtonProps> = ({
         slotProps={{
           paper: {
             sx: {
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
             },
           },
         }}

@@ -188,7 +188,7 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
                   variant='determinate'
                   value={data?.score ?? 0}
                   color={scoreColor}
-                  sx={{ height: 8, borderRadius: 1 }}
+                  sx={{ height: 8, borderRadius: 'var(--radius-sm, 4px)' }}
                 />
                 <Typography
                   variant='caption'

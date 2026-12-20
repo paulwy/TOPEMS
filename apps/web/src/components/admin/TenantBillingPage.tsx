@@ -297,7 +297,7 @@ const TenantBillingPage: React.FC = () => {
                 <LinearProgress
                   variant='determinate'
                   value={Math.min(((usage?.users_count || 0) / tenant.quota_users) * 100, 100)}
-                  sx={{ height: 8, borderRadius: 4 }}
+                  sx={{ height: 8, borderRadius: 'var(--radius-xl, 16px)' }}
                 />
               </CardContent>
             </Card>
@@ -340,7 +340,7 @@ const TenantBillingPage: React.FC = () => {
                     ((usage?.storage_used_gb || 0) / (tenant.quota_storage_gb || 1)) * 100,
                     100
                   )}
-                  sx={{ height: 8, borderRadius: 4 }}
+                  sx={{ height: 8, borderRadius: 'var(--radius-xl, 16px)' }}
                 />
               </CardContent>
             </Card>
@@ -385,7 +385,7 @@ const TenantBillingPage: React.FC = () => {
                     ((usage?.api_requests_today || 0) / (tenant.quota_api_calls || 1)) * 100,
                     100
                   )}
-                  sx={{ height: 8, borderRadius: 4 }}
+                  sx={{ height: 8, borderRadius: 'var(--radius-xl, 16px)' }}
                 />
               </CardContent>
             </Card>
@@ -567,7 +567,7 @@ const TenantBillingPage: React.FC = () => {
                   sx={{
                     border: 1,
                     borderColor: 'divider',
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                     p: 2,
                     display: 'flex',
                     alignItems: 'center',

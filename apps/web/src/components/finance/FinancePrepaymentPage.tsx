@@ -342,7 +342,7 @@ export default function FinancePrepaymentPage() {
           <Typography variant='subtitle2'>{i18n.t('finance.prepayment.k27')}</Typography>
           <Table size='small'>
             <TableHead>
-              <TableRow sx={{ bgcolor: 'grey.100' }}>
+              <TableRow sx={{ bgcolor: 'var(--surface-2)' }}>
                 <TableCell sx={{ fontWeight: 600 }}>{i18n.t('finance.prepayment.k28')}</TableCell>
                 <TableCell sx={{ fontWeight: 600 }}>{i18n.t('finance.prepayment.k29')}</TableCell>
                 <TableCell sx={{ fontWeight: 600 }}>{i18n.t('finance.prepayment.k30')}</TableCell>

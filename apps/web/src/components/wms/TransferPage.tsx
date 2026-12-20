@@ -79,7 +79,7 @@ const TransferStats: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: card.color,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography

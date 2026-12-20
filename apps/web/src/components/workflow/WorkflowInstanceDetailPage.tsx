@@ -226,9 +226,9 @@ const FlowInstanceDetailPage: React.FC = () => {
                 <Box
                   component='pre'
                   sx={{
-                    bgcolor: 'grey.50',
+                    bgcolor: 'var(--surface-2)',
                     p: 1.5,
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                     fontSize: 12,
                     overflow: 'auto',
                   }}
@@ -266,7 +266,12 @@ const FlowInstanceDetailPage: React.FC = () => {
                 {approvals.map((approval, index) => (
                   <Box
                     key={approval.id}
-                    sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 2 }}
+                    sx={{
+                      border: 1,
+                      borderColor: 'divider',
+                      borderRadius: 'var(--radius-sm, 4px)',
+                      p: 2,
+                    }}
                   >
                     <Stack
                       direction='row'

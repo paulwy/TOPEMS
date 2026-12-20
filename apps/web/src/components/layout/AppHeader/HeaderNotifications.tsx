@@ -148,7 +148,7 @@ export const HeaderNotifications: React.FC = () => {
             sx: {
               width: 360,
               maxHeight: 480,
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               mt: 1.5,
             },
           },

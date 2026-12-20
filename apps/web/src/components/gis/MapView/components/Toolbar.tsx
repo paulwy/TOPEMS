@@ -64,7 +64,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
         top: 16,
         left: 16,
         backgroundColor: 'background.paper',
-        borderRadius: 2,
+        borderRadius: 'var(--radius-md, 8px)',
         boxShadow: designTokens.shadows.md,
         overflow: 'hidden',
       }}
@@ -90,7 +90,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           onClick={() => setTool('select')}
           sx={{
             padding: 1,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             display: 'flex',
             alignItems: 'center',
             gap: 1,
@@ -109,7 +109,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
               width: 16,
               height: 16,
               border: '2px solid var(--border-active)',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           />
           {i18n.t('components.toolbar.k1')}
@@ -119,7 +119,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           onClick={() => setTool('measure-distance')}
           sx={{
             padding: 1,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             display: 'flex',
             alignItems: 'center',
             gap: 1,
@@ -141,7 +141,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           onClick={() => setTool('measure-area')}
           sx={{
             padding: 1,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             display: 'flex',
             alignItems: 'center',
             gap: 1,
@@ -164,7 +164,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           onClick={() => setTool('draw-point')}
           sx={{
             padding: 1,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             display: 'flex',
             alignItems: 'center',
             gap: 1,
@@ -186,7 +186,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           onClick={() => setTool('draw-line')}
           sx={{
             padding: 1,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             display: 'flex',
             alignItems: 'center',
             gap: 1,
@@ -208,7 +208,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           onClick={() => setTool('draw-polygon')}
           sx={{
             padding: 1,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             display: 'flex',
             alignItems: 'center',
             gap: 1,
@@ -232,14 +232,14 @@ const Toolbar: React.FC<ToolbarProps> = ({
             onClick={clearMeasure}
             sx={{
               padding: 1,
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               display: 'flex',
               alignItems: 'center',
               gap: 1,
-              backgroundColor: 'grey.100',
+              backgroundColor: 'var(--surface-2)',
               color: 'grey.700',
               '&:hover': {
-                backgroundColor: 'grey.200',
+                backgroundColor: 'var(--surface-3)',
               },
               fontSize: designTokens.typography.fontSize.scale['0.75rem'],
             }}
@@ -255,7 +255,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
             onClick={clearDrawings}
             sx={{
               padding: 1,
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               display: 'flex',
               alignItems: 'center',
               gap: 1,
@@ -278,7 +278,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
             onClick={finishDrawing}
             sx={{
               padding: 1,
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               display: 'flex',
               alignItems: 'center',
               gap: 1,
@@ -303,7 +303,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           }}
           sx={{
             padding: 1,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             display: 'flex',
             alignItems: 'center',
             gap: 1,
@@ -325,7 +325,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           onClick={() => exportGeoJSON()}
           sx={{
             padding: 1,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             display: 'flex',
             alignItems: 'center',
             gap: 1,
@@ -346,7 +346,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           onClick={() => exportGeoJSON(true)}
           sx={{
             padding: 1,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             display: 'flex',
             alignItems: 'center',
             gap: 1,
@@ -368,7 +368,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           onClick={() => handleSetMapType(mapType === 'osm' ? 'amap' : 'osm')}
           sx={{
             padding: 1,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             display: 'flex',
             alignItems: 'center',
             gap: 1,
@@ -393,7 +393,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           onClick={() => setShowHeatmap(!showHeatmap)}
           sx={{
             padding: 1,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             display: 'flex',
             alignItems: 'center',
             gap: 1,
@@ -423,7 +423,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
               onClick={() => setHeatmapMode('density')}
               sx={{
                 padding: 1.5,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 textAlign: 'left',
                 backgroundColor: heatmapMode === 'density' ? 'error.50' : 'transparent',
                 color: heatmapMode === 'density' ? 'error.700' : 'text.secondary',
@@ -440,7 +440,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
               onClick={() => setHeatmapMode('status')}
               sx={{
                 padding: 1.5,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 textAlign: 'left',
                 backgroundColor: heatmapMode === 'status' ? 'error.50' : 'transparent',
                 color: heatmapMode === 'status' ? 'error.700' : 'text.secondary',
@@ -462,7 +462,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           }}
           sx={{
             padding: 1,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             display: 'flex',
             alignItems: 'center',
             gap: 1,

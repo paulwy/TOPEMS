@@ -181,7 +181,7 @@ function ProcessFlowDetailContent({ row }: { row: Record<string, unknown> }) {
                 bgcolor: 'var(--surface-2)',
                 borderLeft: '3px solid',
                 borderColor: 'primary.main',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
               }}
             >
               <Typography
@@ -197,7 +197,7 @@ function ProcessFlowDetailContent({ row }: { row: Record<string, unknown> }) {
                 {capacity.theoretical_capacity}
               </Typography>
             </Box>
-            <Box sx={{ p: 2, bgcolor: 'success.main', borderRadius: 3 }}>
+            <Box sx={{ p: 2, bgcolor: 'success.main', borderRadius: 'var(--radius-lg, 12px)' }}>
               <Typography
                 variant='body2'
                 color='var(--color-primary-foreground)'
@@ -211,7 +211,7 @@ function ProcessFlowDetailContent({ row }: { row: Record<string, unknown> }) {
                 {capacity.effective_capacity}
               </Typography>
             </Box>
-            <Box sx={{ p: 2, bgcolor: 'warning.main', borderRadius: 3 }}>
+            <Box sx={{ p: 2, bgcolor: 'warning.main', borderRadius: 'var(--radius-lg, 12px)' }}>
               <Typography
                 variant='body2'
                 color='var(--color-primary-foreground)'
@@ -245,8 +245,8 @@ function ProcessFlowDetailContent({ row }: { row: Record<string, unknown> }) {
                 alignItems: 'center',
                 gap: 2,
                 p: 2,
-                bgcolor: 'grey.50',
-                borderRadius: 1,
+                bgcolor: 'var(--surface-2)',
+                borderRadius: 'var(--radius-sm, 4px)',
               }}
             >
               <Box
@@ -323,7 +323,7 @@ function ProcessFlowPage() {
               mb: 3,
             }}
           >
-            <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 3 }}>
+            <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)' }}>
               <Typography
                 variant='body2'
                 sx={{ color: 'text.secondary' }}
@@ -343,7 +343,7 @@ function ProcessFlowPage() {
                 bgcolor: 'var(--surface-2)',
                 borderLeft: '3px solid',
                 borderColor: 'success.main',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
               }}
             >
               <Typography
@@ -365,7 +365,7 @@ function ProcessFlowPage() {
                 bgcolor: 'var(--surface-2)',
                 borderLeft: '3px solid',
                 borderColor: 'warning.main',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
               }}
             >
               <Typography
@@ -381,7 +381,7 @@ function ProcessFlowPage() {
                 {rows.filter((r) => r.status === 'draft').length}
               </Typography>
             </Box>
-            <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 3 }}>
+            <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)' }}>
               <Typography
                 variant='body2'
                 sx={{ color: 'text.secondary' }}

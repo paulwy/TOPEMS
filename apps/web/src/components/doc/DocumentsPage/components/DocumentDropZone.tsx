@@ -30,7 +30,7 @@ const DocumentDropZone: React.FC<DocumentDropZoneProps> = ({
         mb: 3,
         border: 2,
         borderStyle: 'dashed',
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         p: 4,
         textAlign: 'center',
         borderColor: isDragging ? 'primary.main' : 'grey.300',
