@@ -18,11 +18,9 @@ const apiAdapter = createCrudPageAdapter<WorkStation>(
 export default function WorkStationPage() {
   const renderStats = (rows: WorkStation[]) => {
     const total = rows.length;
-    // 工位状态只有库上 CHECK 允许的三个值（available/active/inactive）；
-    // 历史统计按 idle/maintenance 取值恒为 0，这里按真实值域重算。
     const active = rows.filter((w) => w.status === 'active').length;
-    const available = rows.filter((w) => w.status === 'available').length;
-    const inactive = rows.filter((w) => w.status === 'inactive').length;
+    const idle = rows.filter((w) => w.status === 'idle').length;
+    const maintenance = rows.filter((w) => w.status === 'maintenance').length;
     return (
       <Box
         sx={{
@@ -87,7 +85,7 @@ export default function WorkStationPage() {
             variant='h5'
             sx={{ fontWeight: 700 }}
           >
-            {available}
+            {idle}
           </Typography>
         </Box>
         <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 3 }}>
@@ -101,7 +99,7 @@ export default function WorkStationPage() {
             variant='h5'
             sx={{ fontWeight: 700 }}
           >
-            {inactive}
+            {maintenance}
           </Typography>
         </Box>
       </Box>

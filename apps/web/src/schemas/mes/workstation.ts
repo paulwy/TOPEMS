@@ -24,14 +24,12 @@ export const workstationSchema: EntitySchema = {
       validation: [{ type: 'maxLength', value: 128 }],
     },
     {
-      name: 'station_no',
+      name: 'code',
       label: i18n.t('mes.workstation.k3'),
       type: 'text',
-      // 留空由后端生成 WS+日期+4 位；创建后不可改（update 不接收该字段）
-      placeholder: i18n.t('mes.workstation.k30'),
+      required: true,
       readonlyOnEdit: true,
-      validation: [{ type: 'maxLength', value: 64 }],
-      listWidth: 140,
+      listWidth: 120,
     },
     {
       name: 'location',
@@ -47,18 +45,23 @@ export const workstationSchema: EntitySchema = {
       listWidth: 80,
     },
     {
+      name: 'supervisor',
+      label: i18n.t('mes.workstation.k6'),
+      type: 'text',
+      listWidth: 120,
+    },
+    {
       name: 'status',
       label: i18n.t('mes.workstation.k7'),
       type: 'select',
-      // 与 mes.work_stations 的 CHECK (available|active|inactive) 同源；
-      // 历史选项 idle/maintenance/offline 写入即 500
-      defaultValue: 'active',
+      defaultValue: 'idle',
       options: {
         type: 'static',
         options: [
-          { value: 'available', label: i18n.t('mes.workstation.k8') },
-          { value: 'active', label: i18n.t('mes.workstation.k9') },
-          { value: 'inactive', label: i18n.t('mes.workstation.k10') },
+          { value: 'active', label: i18n.t('mes.workstation.k8') },
+          { value: 'idle', label: i18n.t('mes.workstation.k9') },
+          { value: 'maintenance', label: i18n.t('mes.workstation.k10') },
+          { value: 'offline', label: i18n.t('mes.workstation.k11') },
         ],
       },
       listWidth: 100,
@@ -83,20 +86,22 @@ export const workstationSchema: EntitySchema = {
   ],
 
   list: {
-    columns: ['name', 'station_no', 'location', 'capacity', 'status'],
-    searchFields: ['name', 'station_no'],
+    columns: ['name', 'code', 'location', 'capacity', 'supervisor', 'status'],
+    searchFields: ['name', 'code'],
     pageSize: 20,
     statusBadge: {
       field: 'status',
       colorMap: {
-        available: 'success',
-        active: 'info',
-        inactive: 'default',
+        active: 'success',
+        idle: 'warning',
+        maintenance: 'info',
+        offline: 'error',
       },
       labelMap: {
-        available: i18n.t('mes.workstation.k14'),
-        active: i18n.t('mes.workstation.k15'),
-        inactive: i18n.t('mes.workstation.k16'),
+        active: i18n.t('mes.workstation.k14'),
+        idle: i18n.t('mes.workstation.k15'),
+        maintenance: i18n.t('mes.workstation.k16'),
+        offline: i18n.t('mes.workstation.k17'),
       },
     },
     filters: [
@@ -106,9 +111,10 @@ export const workstationSchema: EntitySchema = {
         type: 'select',
         options: [
           { label: i18n.t('mes.workstation.k19'), value: '' },
-          { label: i18n.t('mes.workstation.k20'), value: 'available' },
-          { label: i18n.t('mes.workstation.k21'), value: 'active' },
-          { label: i18n.t('mes.workstation.k22'), value: 'inactive' },
+          { label: i18n.t('mes.workstation.k20'), value: 'active' },
+          { label: i18n.t('mes.workstation.k21'), value: 'idle' },
+          { label: i18n.t('mes.workstation.k22'), value: 'maintenance' },
+          { label: i18n.t('mes.workstation.k23'), value: 'offline' },
         ],
       },
     ],
@@ -119,11 +125,11 @@ export const workstationSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('mes.workstation.k24'),
-      fields: ['name', 'station_no', 'location'],
+      fields: ['name', 'code', 'location'],
     },
     {
       title: i18n.t('mes.workstation.k25'),
-      fields: ['capacity'],
+      fields: ['capacity', 'supervisor'],
     },
     {
       title: i18n.t('mes.workstation.k26'),

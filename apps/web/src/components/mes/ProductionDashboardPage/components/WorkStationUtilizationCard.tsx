@@ -103,7 +103,7 @@ const WorkStationUtilizationCard: React.FC<{
                       </Typography>
                       <Chip
                         size='small'
-                        label={item.workStation.station_no || item.workStation.status}
+                        label={item.workStation.code || item.workStation.status}
                         variant='outlined'
                         sx={{
                           height: 18,
