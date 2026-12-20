@@ -1091,7 +1091,6 @@
   "ai.model_settings.model.ernie": "文心",
   "ai.model_settings.model.qwen": "通义千问",
   "prompt_library.button.new_template": "新建模板",
-  "prompt_library.message.coming_soon": "功能即将上线",
   "prompt_library.message.no_results": "未找到匹配的模板",
   "prompt_library.placeholder.search": "搜索模板…",
   "prompt_library.view.all_templates": "全部模板",
