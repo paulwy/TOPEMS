@@ -298,7 +298,7 @@ export const AiDocumentAnalysisPage: React.FC = () => {
       }}
       leftPanel={
         <>
-          <Paper sx={{ p: 3, borderRadius: 3, mb: 3 }}>
+          <Paper sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)', mb: 3 }}>
             <Typography
               variant='subtitle1'
               sx={{ fontWeight: 600, mb: 2 }}
@@ -309,7 +309,7 @@ export const AiDocumentAnalysisPage: React.FC = () => {
               sx={{
                 border: '2px dashed',
                 borderColor: 'divider',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 p: 3,
                 textAlign: 'center',
                 cursor: 'pointer',
@@ -357,7 +357,7 @@ export const AiDocumentAnalysisPage: React.FC = () => {
                 sx={{
                   p: 2,
                   bgcolor: 'primary.50',
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   mb: 2,
                   display: 'flex',
                   alignItems: 'center',
@@ -413,7 +413,7 @@ export const AiDocumentAnalysisPage: React.FC = () => {
             </Button>
           </Paper>
 
-          <Paper sx={{ p: 3, borderRadius: 3 }}>
+          <Paper sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)' }}>
             <Typography
               variant='subtitle1'
               sx={{ fontWeight: 600, mb: 2 }}
@@ -470,10 +470,10 @@ export const AiDocumentAnalysisPage: React.FC = () => {
                     sx={{
                       px: 1,
                       mb: 1,
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                       cursor: 'pointer',
                       bgcolor: selectedDocument === doc.id ? 'primary.50' : 'transparent',
-                      '&:hover': { bgcolor: 'grey.50' },
+                      '&:hover': { bgcolor: 'var(--surface-2)' },
                     }}
                     onClick={() => {
                       setSelectedDocument(doc.id);
@@ -635,7 +635,7 @@ export const AiDocumentAnalysisPage: React.FC = () => {
                   {summary ? (
                     <Paper
                       variant='outlined'
-                      sx={{ p: 3, borderRadius: 3, mb: 3 }}
+                      sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)', mb: 3 }}
                     >
                       <Typography
                         variant='body1'
@@ -753,7 +753,7 @@ export const AiDocumentAnalysisPage: React.FC = () => {
                   </Box>
                   <Paper
                     variant='outlined'
-                    sx={{ p: 3, borderRadius: 3, minHeight: 300 }}
+                    sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)', minHeight: 300 }}
                   >
                     {translatedText ? (
                       <Box>

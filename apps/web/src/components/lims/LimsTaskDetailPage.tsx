@@ -258,7 +258,7 @@ const LimsTaskDetailPage: React.FC = () => {
               sx={{
                 height: 12,
                 backgroundColor: 'border.default',
-                borderRadius: 999,
+                borderRadius: 'var(--radius-full, 9999px)',
                 overflow: 'hidden',
               }}
             >
@@ -301,7 +301,7 @@ const LimsTaskDetailPage: React.FC = () => {
                         alignItems: 'center',
                         gap: 1.5,
                         p: 1,
-                        borderRadius: 1,
+                        borderRadius: 'var(--radius-sm, 4px)',
                         bgcolor: isCompleted ? 'success.light' : 'grey.50',
                       }}
                     >
@@ -606,7 +606,7 @@ const LimsTaskDetailPage: React.FC = () => {
                   mt: 2,
                   p: 2,
                   backgroundColor: 'warning.50',
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 1,

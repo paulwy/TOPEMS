@@ -1463,6 +1463,7 @@
   "components.file_upload.size_limit_error": "文件大小不能超过 {{maxSize}}MB",
   "components.file_upload.type_error": "不支持的文件类型",
   "components.file_upload.upload_failed": "上传失败",
+  "components.file_upload.pending": "待提交",
   "components.file_upload.supported_formats": "支持格式：{{accept}}",
   "components.file_upload.max_size_hint": "单个文件不超过 {{maxSize}}MB",
   "components.file_upload.remove": "删除 {{name}}",

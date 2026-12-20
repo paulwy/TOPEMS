@@ -59,7 +59,7 @@ export const AICopilotRecommendations: React.FC<AICopilotRecommendationsProps> =
         onClick={() => onSelect(item)}
         sx={{
           p: compact ? 1.25 : 1.5,
-          borderRadius: 1.5,
+          borderRadius: 'var(--radius-md, 8px)',
           border: 1,
           borderColor: 'divider',
           cursor: 'pointer',
@@ -75,7 +75,7 @@ export const AICopilotRecommendations: React.FC<AICopilotRecommendationsProps> =
             sx={{
               width: 30,
               height: 30,
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               bgcolor: 'primary.50',
               color: 'primary.main',
               display: 'flex',

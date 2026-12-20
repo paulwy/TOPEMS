@@ -108,6 +108,17 @@ pub struct CreateAuditPlanRequest {
     pub created_by: Option<String>,
 }
 
+/// 编辑审核计划（仅 draft 可改）。未传的字段保持原值。
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct UpdateAuditPlanRequest {
+    pub title: Option<String>,
+    pub audit_type: Option<String>,
+    pub scope: Option<String>,
+    pub standard_id: Option<String>,
+    pub scheduled_start: Option<String>,
+    pub scheduled_end: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct CreateAuditTaskRequest {
     pub title: String,

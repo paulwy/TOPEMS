@@ -41,7 +41,7 @@ const VoucherDetailModal: React.FC<VoucherDetailModalProps> = ({
               gap: 2,
             }}
           >
-            <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+            <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}>
               <Typography
                 variant='body2'
                 sx={{ color: 'text.secondary' }}
@@ -55,7 +55,7 @@ const VoucherDetailModal: React.FC<VoucherDetailModalProps> = ({
                 {currentVoucher.voucher_no || currentVoucher.voucher_number}
               </Typography>
             </Box>
-            <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+            <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}>
               <Typography
                 variant='body2'
                 sx={{ color: 'text.secondary' }}
@@ -69,7 +69,7 @@ const VoucherDetailModal: React.FC<VoucherDetailModalProps> = ({
                 {currentVoucher.voucher_date?.split('T')[0]}
               </Typography>
             </Box>
-            <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+            <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}>
               <Typography
                 variant='body2'
                 sx={{ color: 'text.secondary' }}
@@ -83,7 +83,7 @@ const VoucherDetailModal: React.FC<VoucherDetailModalProps> = ({
                 {currentVoucher.period}
               </Typography>
             </Box>
-            <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+            <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}>
               <Typography
                 variant='body2'
                 sx={{ color: 'text.secondary' }}
@@ -93,7 +93,7 @@ const VoucherDetailModal: React.FC<VoucherDetailModalProps> = ({
               {getStatusBadge(currentVoucher.status)}
             </Box>
           </Box>
-          <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+          <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}>
             <Typography
               variant='body2'
               sx={{ color: 'text.secondary' }}
@@ -114,7 +114,7 @@ const VoucherDetailModal: React.FC<VoucherDetailModalProps> = ({
               gap: 2,
             }}
           >
-            <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+            <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}>
               <Typography
                 variant='body2'
                 sx={{ color: 'text.secondary' }}
@@ -128,7 +128,7 @@ const VoucherDetailModal: React.FC<VoucherDetailModalProps> = ({
                 {currentVoucher.maker_name || '-'}
               </Typography>
             </Box>
-            <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+            <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}>
               <Typography
                 variant='body2'
                 sx={{ color: 'text.secondary' }}
@@ -159,8 +159,8 @@ const VoucherDetailModal: React.FC<VoucherDetailModalProps> = ({
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     p: 1.5,
-                    bgcolor: 'grey.50',
-                    borderRadius: 1,
+                    bgcolor: 'var(--surface-2)',
+                    borderRadius: 'var(--radius-sm, 4px)',
                   }}
                 >
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>

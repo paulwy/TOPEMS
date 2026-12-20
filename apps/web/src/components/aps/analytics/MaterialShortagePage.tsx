@@ -178,7 +178,7 @@ export default function MaterialShortagePage() {
       showRefresh={false}
       showCharts={false}
     >
-      <Paper sx={{ p: 3, borderRadius: 3, mb: 3 }}>
+      <Paper sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)', mb: 3 }}>
         <Typography
           variant='subtitle1'
           sx={{ fontWeight: 600, mb: 2 }}

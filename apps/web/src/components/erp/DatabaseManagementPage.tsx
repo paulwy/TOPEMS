@@ -2,14 +2,15 @@ import { designTokens } from '@topems/tokens';
 import styles from './DatabaseManagementPage.module.css';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Table, RefreshCw, Download, Eye, Info, Settings } from 'lucide-react';
+import { Table, RefreshCw, Download, Eye, Info, Settings, History, Database } from 'lucide-react';
 import i18n from '@/i18n';
 import { useNotificationStore } from '@/store';
 import { apiLogger } from '@/utils/logger';
 import { useNavigate } from 'react-router-dom';
 import { ERP_PATHS } from '@/module-configs/erp/config';
-import { databaseApi, type TableInfo, type TableDetail } from '@/api/erp/database';
+import { databaseApi, type TableInfo, type TableDetail, type DbChange } from '@/api/erp/database';
 import { extractErrorMessage } from '@/utils/errors';
+import { formatDateTime } from '@/utils/date';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { ListPageTemplate } from '@/components/templates';
 import type { ColumnDef, RowAction } from '@/components/templates/list/types';
@@ -32,6 +33,7 @@ import {
   DialogActions,
   Tabs,
   Tab,
+  Tooltip,
 } from '@mui/material';
 
 type TableInfoRow = TableInfo & { id: string };
@@ -42,9 +44,13 @@ const DatabaseManagementPage: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState('tables');
   const [searchQuery, setSearchQuery] = useState('');
+  const [changeTableFilter, setChangeTableFilter] = useState('');
 
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
+
+  const [changePage, setChangePage] = useState(0);
+  const [changePageSize, setChangePageSize] = useState(20);
 
   const [showStructureModal, setShowStructureModal] = useState(false);
   const [currentTable, setCurrentTable] = useState<TableInfo | null>(null);
@@ -78,6 +84,27 @@ const DatabaseManagementPage: React.FC = () => {
   const tableColumns = tableDetailQuery.data?.columns ?? [];
   const tableRowCount = tableDetailQuery.data?.row_count ?? null;
 
+  const changesQuery = useQuery({
+    queryKey: [
+      ...QUERY_KEYS.AD_HOC.ERP_DATABASE_CHANGES_BASE,
+      changePage,
+      changePageSize,
+      changeTableFilter,
+    ],
+    queryFn: async () => {
+      const res = await databaseApi.listDbChanges({
+        page: changePage + 1,
+        page_size: changePageSize,
+        table_name: changeTableFilter || undefined,
+      });
+      return res.data ?? { items: [], total: 0, page: 1, page_size: changePageSize };
+    },
+    enabled: activeTab === 'changes',
+    staleTime: 60 * 1000,
+  });
+  const changeRows = changesQuery.data?.items ?? [];
+  const changeTotal = changesQuery.data?.total ?? 0;
+
   useEffect(() => {
     if (tablesQuery.isError) {
       apiLogger.error(i18n.t('pages.database_management_page.k0'), tablesQuery.error);
@@ -106,6 +133,20 @@ const DatabaseManagementPage: React.FC = () => {
     }
   }, [tableDetailQuery.isError, tableDetailQuery.error, addNotification]);
 
+  useEffect(() => {
+    if (changesQuery.isError) {
+      apiLogger.error(i18n.t('pages.database_management_page.e20'), changesQuery.error);
+      addNotification({
+        title: i18n.t('pages.database_management_page.e20'),
+        message: extractErrorMessage(
+          changesQuery.error,
+          i18n.t('pages.database_management_page.e21')
+        ),
+        type: 'error',
+      });
+    }
+  }, [changesQuery.isError, changesQuery.error, addNotification]);
+
   const filteredTables = useMemo(() => {
     return tableRows.filter((table) => {
       const matchesSearch =
@@ -124,9 +165,10 @@ const DatabaseManagementPage: React.FC = () => {
     setShowStructureModal(true);
   }, []);
 
-  const stats = useMemo(() => {
-    return { tableCount: tableRows.length };
-  }, [tableRows]);
+  const stats = useMemo(
+    () => ({ tableCount: tableRows.length, changeCount: changeTotal }),
+    [tableRows.length, changeTotal]
+  );
 
   const tabs = useMemo(
     () => (
@@ -139,6 +181,12 @@ const DatabaseManagementPage: React.FC = () => {
           value='tables'
           label={i18n.t('pages.database_management_page.k29')}
           icon={<Table size={16} />}
+          iconPosition='start'
+        />
+        <Tab
+          value='changes'
+          label={i18n.t('pages.database_management_page.e32')}
+          icon={<History size={16} />}
           iconPosition='start'
         />
         <Tab
@@ -157,7 +205,7 @@ const DatabaseManagementPage: React.FC = () => {
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' },
+          gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' },
           gap: 2,
           mb: 3,
         }}
@@ -170,13 +218,20 @@ const DatabaseManagementPage: React.FC = () => {
             color: 'primary',
             bg: 'primary.100',
           },
+          {
+            label: i18n.t('pages.database_management_page.k28'),
+            value: stats.changeCount,
+            icon: <History size={20} />,
+            color: 'info',
+            bg: 'info.100',
+          },
         ].map((stat) => (
           <Box
             key={stat.label}
             sx={{
               p: 2.5,
               bgcolor: 'background.paper',
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               boxShadow: 1,
               display: 'flex',
               alignItems: 'center',
@@ -186,7 +241,7 @@ const DatabaseManagementPage: React.FC = () => {
             <Box
               sx={{
                 p: 1.5,
-                borderRadius: 1.5,
+                borderRadius: 'var(--radius-md, 8px)',
                 bgcolor: stat.bg,
                 color: `${stat.color}.main`,
               }}
@@ -318,6 +373,107 @@ const DatabaseManagementPage: React.FC = () => {
     [tablesQuery]
   );
 
+  const changesColumns: ColumnDef<DbChange & { id: string }>[] = useMemo(
+    () => [
+      {
+        id: 'change_type',
+        label: i18n.t('pages.database_management_page.e22'),
+        render: (row) => (
+          <Chip
+            label={row.change_type}
+            size='small'
+            variant='outlined'
+            color='primary'
+          />
+        ),
+      },
+      {
+        id: 'table_name',
+        label: i18n.t('pages.database_management_page.k36'),
+        render: (row) => (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Database
+              size={16}
+              className={styles.il1}
+            />
+            <Typography
+              sx={{
+                fontWeight: 500,
+                fontFamily: 'monospace',
+                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              }}
+            >
+              {row.table_name}
+            </Typography>
+          </Box>
+        ),
+      },
+      {
+        id: 'column_name',
+        label: i18n.t('pages.database_management_page.e23'),
+        render: (row) => (
+          <Typography sx={{ fontFamily: 'monospace' }}>{row.column_name || '—'}</Typography>
+        ),
+      },
+      {
+        id: 'sql_statement',
+        label: i18n.t('pages.database_management_page.e24'),
+        render: (row) => (
+          <Tooltip title={row.sql_statement || ''}>
+            <Typography
+              sx={{
+                maxWidth: 320,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                fontFamily: 'monospace',
+                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                color: 'text.secondary',
+              }}
+            >
+              {row.sql_statement || '—'}
+            </Typography>
+          </Tooltip>
+        ),
+      },
+      {
+        id: 'executed_by',
+        label: i18n.t('pages.database_management_page.e25'),
+        render: (row) => <Typography>{row.executed_by || '—'}</Typography>,
+      },
+      {
+        id: 'executed_at',
+        label: i18n.t('pages.database_management_page.e26'),
+        render: (row) => (
+          <Typography
+            variant='body2'
+            sx={{ color: 'text.secondary' }}
+          >
+            {formatDateTime(row.executed_at)}
+          </Typography>
+        ),
+      },
+    ],
+    []
+  );
+
+  const changeRowsWithId = useMemo(
+    () => changeRows.map((row) => ({ ...row, id: row.id })),
+    [changeRows]
+  );
+
+  const changesActions = useMemo(
+    () => [
+      {
+        label: i18n.t('pages.database_management_page.k25'),
+        icon: <RefreshCw size={16} />,
+        onClick: () => changesQuery.refetch(),
+        variant: 'outlined' as const,
+      },
+    ],
+    [changesQuery]
+  );
+
   return (
     <>
       {activeTab === 'tables' && (
@@ -350,6 +506,38 @@ const DatabaseManagementPage: React.FC = () => {
           }}
           headerContent={headerContent}
           emptyMessage={i18n.t('pages.database_management_page.k5')}
+        />
+      )}
+
+      {activeTab === 'changes' && (
+        <ListPageTemplate<DbChange & { id: string }>
+          title={i18n.t('pages.database_management_page.k23')}
+          subtitle={i18n.t('pages.database_management_page.e27')}
+          backButton={{ onClick: () => navigate(ERP_PATHS.dashboard) }}
+          columns={changesColumns}
+          data={changeRowsWithId}
+          loading={changesQuery.isLoading}
+          actions={changesActions}
+          searchable
+          searchPlaceholder={i18n.t('pages.database_management_page.e28')}
+          searchValue={changeTableFilter}
+          onSearch={(value) => {
+            setChangeTableFilter(value);
+            setChangePage(0);
+          }}
+          pagination={{
+            page: changePage,
+            pageSize: changePageSize,
+            total: changeTotal,
+            pageBase: 0,
+            onPageChange: setChangePage,
+            onPageSizeChange: (newPageSize) => {
+              setChangePageSize(newPageSize);
+              setChangePage(0);
+            },
+          }}
+          headerContent={headerContent}
+          emptyMessage={i18n.t('pages.database_management_page.e29')}
         />
       )}
 
@@ -388,7 +576,12 @@ const DatabaseManagementPage: React.FC = () => {
                   gap: 2,
                 }}
               >
-                <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                <Box
+                  sx={{
+                    p: 2,
+                    borderRadius: 'var(--radius-sm, 4px)',
+                  }}
+                >
                   <Typography
                     variant='body2'
                     sx={{ color: 'text.secondary', mb: 0.5 }}
@@ -399,7 +592,12 @@ const DatabaseManagementPage: React.FC = () => {
                     {currentTable.table_name}
                   </Typography>
                 </Box>
-                <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                <Box
+                  sx={{
+                    p: 2,
+                    borderRadius: 'var(--radius-sm, 4px)',
+                  }}
+                >
                   <Typography
                     variant='body2'
                     sx={{ color: 'text.secondary', mb: 0.5 }}
@@ -408,7 +606,12 @@ const DatabaseManagementPage: React.FC = () => {
                   </Typography>
                   <Typography sx={{ fontWeight: 500 }}>{currentTable.table_type}</Typography>
                 </Box>
-                <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                <Box
+                  sx={{
+                    p: 2,
+                    borderRadius: 'var(--radius-sm, 4px)',
+                  }}
+                >
                   <Typography
                     variant='body2'
                     sx={{ color: 'text.secondary', mb: 0.5 }}
@@ -434,7 +637,7 @@ const DatabaseManagementPage: React.FC = () => {
               >
                 <MuiTable size='small'>
                   <TableHead>
-                    <TableRow sx={{ bgcolor: 'grey.50' }}>
+                    <TableRow sx={{ bgcolor: 'var(--surface-2)' }}>
                       <TableCell sx={{ fontWeight: 'bold' }}>
                         {i18n.t('pages.database_management_page.k56')}
                       </TableCell>

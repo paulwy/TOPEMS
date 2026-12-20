@@ -224,7 +224,7 @@ const SpatialAnalysisPage: React.FC = () => {
               m: 0,
               p: 1.5,
               bgcolor: 'action.hover',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               maxHeight: 420,
               overflow: 'auto',
               fontSize: 12,

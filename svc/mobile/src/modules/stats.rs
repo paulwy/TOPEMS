@@ -761,7 +761,6 @@ pub async fn get_dashboard_kpis(
             return (StatusCode::BAD_REQUEST, ApiResponse::bad_request(&msg));
         }
     };
-    let window = KpiWindow::for_period(period, chrono::Utc::now().date_naive());
     // 数据库作用域（事务级 search_path）。
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -791,6 +790,24 @@ pub async fn get_dashboard_kpis(
             );
         }
     };
+
+    // 「今天」由数据库会话时区决定（生产会话 TZ=Asia/Shanghai），与同模块其它
+    // 统计的 CURRENT_DATE 口径一致；Rust 侧按 UTC 取日期会在 UTC+8 的
+    // 00:00-08:00 期间把窗口错算到前一天。
+    let today: chrono::NaiveDate = match sqlx::query_scalar("SELECT CURRENT_DATE")
+        .fetch_one(&mut scope)
+        .await
+    {
+        Ok(d) => d,
+        Err(e) => {
+            tracing::error!("CURRENT_DATE 查询失败: {}", e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("查询统计数据失败"),
+            );
+        }
+    };
+    let window = KpiWindow::for_period(period, today);
 
     // 当期与上一等长窗口的计数一次取回（FILTER 聚合），失败直接 500，
     // 不再把「查询失败」显示成 0。
@@ -973,7 +990,20 @@ pub async fn get_dashboard_charts(
         }
     };
 
-    let today = chrono::Utc::now().date_naive();
+    // 同上：日界按数据库会话时区，避免 UTC 与 Asia/Shanghai 错开 8 小时。
+    let today: chrono::NaiveDate = match sqlx::query_scalar("SELECT CURRENT_DATE")
+        .fetch_one(&mut scope)
+        .await
+    {
+        Ok(d) => d,
+        Err(e) => {
+            tracing::error!("CURRENT_DATE 查询失败: {}", e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("查询统计数据失败"),
+            );
+        }
+    };
     let start = today - chrono::Duration::days(window.days() - 1);
     let end = today + chrono::Duration::days(1);
 

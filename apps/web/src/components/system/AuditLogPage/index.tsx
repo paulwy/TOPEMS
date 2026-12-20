@@ -371,7 +371,7 @@ const AuditLogPage: React.FC = () => {
                     height: 40,
                     bgcolor: stat.bg,
                     color: `${stat.color}.main`,
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',

@@ -141,11 +141,11 @@ const DocumentKnowledgeBasePage: React.FC = () => {
           sx={{
             width: 28,
             height: 28,
-            borderRadius: 1,
+            borderRadius: 'var(--radius-sm, 4px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            bgcolor: 'grey.50',
+            bgcolor: 'var(--surface-2)',
           }}
         >
           <FileText
@@ -172,7 +172,7 @@ const DocumentKnowledgeBasePage: React.FC = () => {
             sx={{
               width: 28,
               height: 28,
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -202,11 +202,11 @@ const DocumentKnowledgeBasePage: React.FC = () => {
             sx={{
               width: 28,
               height: 28,
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              bgcolor: 'grey.100',
+              bgcolor: 'var(--surface-2)',
             }}
           >
             <FolderOpen sx={{ width: 16, height: 16, color: 'text.secondary' }} />
@@ -330,7 +330,7 @@ const DocumentKnowledgeBasePage: React.FC = () => {
                 sx={{
                   width: 36,
                   height: 36,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
