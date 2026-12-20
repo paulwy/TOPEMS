@@ -1474,7 +1474,7 @@ jobs:
 
       - name: Build mcp-stdio binary
         # svc/ai/tests/mcp_stdio_integration.rs 用运行期解析二进制：`cargo nextest` 不设置
-        # CARGO_BIN_EXE_*，只能回落到 profile 目录里已构建的 bin 产物，必须显式构建（K54）。
+        # CARGO_BIN_EXE_*，只能回落到 profile 目录里已构建的 bin 产物，必须显式构建。
         run: cargo build -p topems-ai --bin mcp-stdio
 
       - name: Build tests with nextest
@@ -2702,7 +2702,7 @@ jobs:
         env:
           # 托管 runner 只有 4 vCPU，默认每核一个 fork 会把单 worker 的堆顶到上限
           # （`FATAL ERROR: Reached heap limit`）。vitest.config.ts 的 maxWorkers 只读
-          # 这个变量，不在这里注入就等于没限流（K54）。
+          # 这个变量，不在这里注入就等于没限流。
           TOPEMS_VITEST_MAX_WORKERS: "2"
         run: pnpm --filter topems-portal ${{ matrix.cmd }}
 
