@@ -103,6 +103,7 @@ export const STATUS_CONSTRAINTS = {
     'pending_destruction',
     'rejected',
   ],
+  'erp.asset_transfers.status': ['approved', 'cancelled', 'pending', 'rejected'],
   'erp.consolidation_reports.approval_status': ['approved', 'cancelled', 'draft', 'pending', 'rejected'],
   'erp.elimination_candidates.status': ['accepted', 'pending', 'rejected'],
   'erp.erp_master_data_refs.status': ['active', 'archived', 'destroyed', 'inactive', 'pending_destruction'],

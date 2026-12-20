@@ -39,6 +39,8 @@ pub const WRITE_SCOPES: &[(&str, &str)] = &[
     ("/suppliers", "supplier"),
     // 资产 / 资金
     ("/asset-categories", "asset"),
+    // 调拨单台账：与资产同域，写门要求 asset 写权（审批/驳回/撤回都是写动作）
+    ("/asset-transfers", "asset"),
     ("/assets", "asset"),
     ("/fixed-assets", "asset"),
     ("/bank-accounts", "bank_account"),
