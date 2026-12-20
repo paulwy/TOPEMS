@@ -237,12 +237,9 @@ const ErpSalesOrderRedesignPage: React.FC = () => {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      try {
-        await salesOrderApi.delete(id);
-      } catch (e) {
-        console.warn('[ERP Sales Orders] Delete API unavailable, using mock delete:', e);
-      }
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      // 删除失败必须冒泡给 onError：此前 catch 掉异常再 setTimeout 假成功，
+      // 行没删但列表刷新后"看起来删了"（invalidate 又把行拉回来则更迷惑）。
+      await salesOrderApi.delete(id);
       return id;
     },
     onSuccess: () => {
