@@ -1,5 +1,5 @@
 import apiClient from '../client';
-import type { ApiResponse, PaginatedResponse } from '../client';
+import type { ApiResponse } from '../client';
 import type {
   StockTake,
   StockTakeItem,
@@ -10,7 +10,15 @@ import type {
 } from './types';
 
 export const stockTakeApi = {
-  list: async (params?: PaginationParams): Promise<ApiResponse<PaginatedResponse<StockTake>>> => {
+  /**
+   * 盘点列表：后端 `list_stock_takes` 返回 `{ stock_takes, total, page, page_size }`
+   * （不是 `PaginatedResponse` 的 `items`），此前按 `items` 取值导致列表恒空。
+   */
+  list: async (
+    params?: PaginationParams
+  ): Promise<
+    ApiResponse<{ stock_takes: StockTake[]; total: number; page: number; page_size: number }>
+  > => {
     return apiClient.wms.get('/stock-takes', { params });
   },
 

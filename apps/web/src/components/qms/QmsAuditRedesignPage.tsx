@@ -175,44 +175,21 @@ const QmsAuditRedesignPage: React.FC = () => {
   }, [searchQuery]);
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: [...QUERY_KEY, currentPage, pageSize, debouncedSearch, typeFilter],
+    queryKey: [...QUERY_KEY, currentPage, pageSize, debouncedSearch, typeFilter, activeTab],
     queryFn: async () => {
       try {
-        // 尝试调用真实 API（服务端分页）
-        const params: { page: number; pageSize: number; search?: string; type?: string } = {
+        // 服务端分页/检索：page / page_size / search / audit_type / status 全部交给后端
+        const res = await auditApi.listAuditPlans({
           page: currentPage,
-          pageSize,
+          page_size: pageSize,
+          search: debouncedSearch || undefined,
+          audit_type: typeFilter !== 'all' ? typeFilter : undefined,
+          status: activeTab !== 'all' ? activeTab : undefined,
+        });
+        return {
+          audits: mapApiAuditPlans(res.data.plans as unknown as ApiAuditPlan[]),
+          total: res.data.total,
         };
-        if (debouncedSearch) {
-          params.search = debouncedSearch;
-        }
-        if (typeFilter !== 'all') {
-          params.type = typeFilter;
-        }
-        const res = await auditApi.listAuditPlans();
-        const resData = res as unknown as
-          | { data?: ApiAuditPlan[]; list?: ApiAuditPlan[]; items?: ApiAuditPlan[]; total?: number }
-          | ApiAuditPlan[];
-        let apiPlans: ApiAuditPlan[] = [];
-        let total = 0;
-        if (Array.isArray(resData)) {
-          apiPlans = resData;
-          total = resData.length;
-        } else if (resData.data) {
-          const dataObj = resData as {
-            list?: ApiAuditPlan[];
-            items?: ApiAuditPlan[];
-            total?: number;
-          };
-          apiPlans = Array.isArray(resData.data)
-            ? resData.data
-            : dataObj.list || dataObj.items || [];
-          total = dataObj.total || apiPlans.length;
-        }
-        if (Array.isArray(apiPlans)) {
-          return { audits: mapApiAuditPlans(apiPlans), total };
-        }
-        throw new Error(t('qms.audit_redesign.list_unexpected_shape', '审核计划列表返回格式异常'));
       } catch (e) {
         console.error('[QMS Audit] List API failed:', e);
         throw e instanceof Error
@@ -297,15 +274,39 @@ const QmsAuditRedesignPage: React.FC = () => {
     setCurrentPage(1);
   }, [activeTab, typeFilter, debouncedSearch]);
 
+  // 角标需要全量计数：按状态各取 1 条只为拿 total（后端 COUNT，不拉数据）
+  const { data: statusCounts } = useQuery({
+    queryKey: [...QUERY_KEY, 'status-counts', debouncedSearch, typeFilter],
+    queryFn: async () => {
+      const base = {
+        page: 1,
+        page_size: 1,
+        search: debouncedSearch || undefined,
+        audit_type: typeFilter !== 'all' ? typeFilter : undefined,
+      };
+      const [all, planned, inProgress, completed] = await Promise.all([
+        auditApi.listAuditPlans(base),
+        auditApi.listAuditPlans({ ...base, status: 'planned' }),
+        auditApi.listAuditPlans({ ...base, status: 'in_progress' }),
+        auditApi.listAuditPlans({ ...base, status: 'completed' }),
+      ]);
+      return {
+        total: all.data.total,
+        planned: planned.data.total,
+        inProgress: inProgress.data.total,
+        completed: completed.data.total,
+      };
+    },
+  });
+
   const stats = useMemo(() => {
     return {
-      total: audits.length,
-      planned: audits.filter((a) => a.status === 'planned').length,
-      inProgress: audits.filter((a) => a.status === 'in_progress').length,
-      completed: audits.filter((a) => a.status === 'completed').length,
-      totalFindings: audits.reduce((sum, a) => sum + a.findings, 0),
+      total: statusCounts?.total ?? 0,
+      planned: statusCounts?.planned ?? 0,
+      inProgress: statusCounts?.inProgress ?? 0,
+      completed: statusCounts?.completed ?? 0,
     };
-  }, [audits]);
+  }, [statusCounts]);
 
   const tabsConfig = useMemo(
     () => [
@@ -518,13 +519,6 @@ const QmsAuditRedesignPage: React.FC = () => {
               value={stats.inProgress}
               icon={Clock}
               accent='warning'
-            />
-            <StatTile
-              loading={isLoading}
-              label={t('qms.audit_redesign.stat_findings')}
-              value={stats.totalFindings}
-              icon={AlertTriangle}
-              accent='success'
             />
           </div>
         }

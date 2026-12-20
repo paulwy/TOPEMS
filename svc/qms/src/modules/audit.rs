@@ -21,8 +21,16 @@ use topems_shared_core::response::ApiResponse;
     get,
     security(("BearerAuth" = ["qms:audit:read"])),
     path = "/audit-plans",
+    params(
+        ("page" = Option<i64>, Query, description = "页码，默认 1"),
+        ("page_size" = Option<i64>, Query, description = "每页条数，默认 10"),
+        ("status" = Option<String>, Query, description = "状态过滤"),
+        ("audit_type" = Option<String>, Query, description = "审核类型过滤"),
+        ("search" = Option<String>, Query, description = "关键字：计划编号 / 标题 / 审核范围")
+    ),
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 200, description = "OK", body = ListAuditPlansResponse),
+        (status = 400, description = "参数错误"),
         (status = 500, description = "Internal server error")
     ),
     tag = "quality_audit"
@@ -33,7 +41,7 @@ pub async fn list_audit_plans(
     Extension(claims): Extension<Claims>,
     headers: axum::http::HeaderMap,
     axum::extract::Query(query): axum::extract::Query<AuditPlanQuery>,
-) -> ApiResponse<Vec<AuditPlan>> {
+) -> ApiResponse<ListAuditPlansResponse> {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失");
@@ -45,10 +53,11 @@ pub async fn list_audit_plans(
             return ApiResponse::server_error("获取审核计划列表失败");
         }
     };
-    let _tenant_id = get_tenant_id(&claims, &headers);
-    let page = query.page.unwrap_or(1);
-    let page_size = query.page_size.unwrap_or(10);
+    let tenant_id = get_tenant_id(&claims, &headers);
+    let page = query.page.unwrap_or(1).max(1);
+    let page_size = query.page_size.unwrap_or(10).clamp(1, 200);
     let offset = (page - 1) * page_size;
+
     let status_filter = match query.status.as_deref() {
         None => None,
         Some(raw) => match AuditPlanStatus::parse_filter(raw) {
@@ -56,30 +65,80 @@ pub async fn list_audit_plans(
             None => return ApiResponse::bad_request("无效的审核计划状态"),
         },
     };
-    let audit_type = query.audit_type;
 
-    let plans = match (status_filter.as_deref(), audit_type.as_deref()) {
-        (Some(st), Some(at)) => sqlx::query_as::<_, AuditPlan>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT, status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT, created_by, created_at, updated_at FROM qms.qa_audit_plans WHERE status = $1 AND audit_type = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"#)).bind(st).bind(at).bind(page_size).bind(offset)
-        .fetch_all(&mut scope)
-        .await,
-        (Some(st), None) => sqlx::query_as::<_, AuditPlan>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT, status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT, created_by, created_at, updated_at FROM qms.qa_audit_plans WHERE status = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(st).bind(page_size).bind(offset)
-        .fetch_all(&mut scope)
-        .await,
-        (None, Some(at)) => sqlx::query_as::<_, AuditPlan>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT, status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT, created_by, created_at, updated_at FROM qms.qa_audit_plans WHERE audit_type = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(at).bind(page_size).bind(offset)
-        .fetch_all(&mut scope)
-        .await,
-        (None, None) => sqlx::query_as::<_, AuditPlan>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT, status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT, created_by, created_at, updated_at FROM qms.qa_audit_plans ORDER BY created_at DESC LIMIT $1 OFFSET $2"#)).bind(page_size).bind(offset)
-        .fetch_all(&mut scope)
-        .await,
+    // 与 qms 其他列表（8D / 检验）一致：非超级用户显式按租户过滤，条件参数化拼接
+    let mut params: Vec<String> = Vec::new();
+    let mut where_clause = String::from(" WHERE 1=1");
+    if !claims.is_superuser {
+        where_clause.push_str(" AND tenant_id = $1::uuid");
+        params.push(tenant_id.to_string());
+    }
+    if let Some(st) = status_filter.as_deref() {
+        where_clause.push_str(&format!(" AND status = ${}", params.len() + 1));
+        params.push(st.to_string());
+    }
+    if let Some(at) = query.audit_type.as_deref().filter(|v| !v.trim().is_empty()) {
+        where_clause.push_str(&format!(" AND audit_type = ${}", params.len() + 1));
+        params.push(at.to_string());
+    }
+    if let Some(search) = query.search.as_deref().filter(|v| !v.trim().is_empty()) {
+        let idx = params.len() + 1;
+        where_clause.push_str(&format!(
+            " AND (plan_no ILIKE ${idx} OR title ILIKE ${idx} OR COALESCE(scope, '') ILIKE ${idx})"
+        ));
+        params.push(format!("%{}%", search.trim()));
+    }
+
+    let count_sql = format!("SELECT COUNT(*) FROM qms.qa_audit_plans{}", where_clause);
+    let mut count_query = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(count_sql));
+    for p in &params {
+        count_query = count_query.bind(p.clone());
+    }
+    let total = match count_query.fetch_one(&mut scope).await {
+        Ok(c) => c,
+        Err(e) => {
+            tracing::error!("Failed to count audit plans: {}", e);
+            return ApiResponse::server_error("获取审核计划列表失败");
+        }
     };
 
-    match plans {
-        Ok(data) => ApiResponse::success(data, "获取审核计划列表成功"),
+    let fetch_sql = format!(
+        r#"SELECT id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT,
+            status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT,
+            created_by, created_at, updated_at
+        FROM qms.qa_audit_plans{}
+        ORDER BY created_at DESC
+        LIMIT ${} OFFSET ${}"#,
+        where_clause,
+        params.len() + 1,
+        params.len() + 2
+    );
+    let mut fetch_query = sqlx::query_as::<_, AuditPlan>(sqlx::AssertSqlSafe(fetch_sql));
+    for p in &params {
+        fetch_query = fetch_query.bind(p.clone());
+    }
+    let plans = match fetch_query
+        .bind(page_size)
+        .bind(offset)
+        .fetch_all(&mut scope)
+        .await
+    {
+        Ok(rows) => rows,
         Err(e) => {
             tracing::error!("Failed to fetch audit plans: {}", e);
-            ApiResponse::server_error("获取审核计划列表失败")
+            return ApiResponse::server_error("获取审核计划列表失败");
         }
-    }
+    };
+
+    ApiResponse::success(
+        ListAuditPlansResponse {
+            plans,
+            total,
+            page,
+            page_size,
+        },
+        "获取审核计划列表成功",
+    )
 }
 
 #[utoipa::path(

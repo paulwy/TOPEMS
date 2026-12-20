@@ -92,16 +92,20 @@ export default function WmsStockTakeDetailPage() {
     if (!id) return;
     setActionLoading(true);
     try {
+      // 后端业务失败以 200 + success:false 返回，必须显式判断，否则界面会「假成功」后刷新。
+      const assertOk = (res: { success?: boolean; message?: string }) => {
+        if (res && res.success === false) throw new Error(res.message || 'action failed');
+      };
       switch (action) {
         case 'start':
-          await stockTakeApi.start(id);
+          assertOk(await stockTakeApi.start(id));
           break;
         case 'complete':
-          await stockTakeApi.complete(id);
+          assertOk(await stockTakeApi.complete(id));
           break;
         case 'cancel':
           // 必须走 POST /stock-takes/{id}/cancel：PUT update 对改状态直接 400
-          await stockTakeApi.cancel(id);
+          assertOk(await stockTakeApi.cancel(id));
           break;
         default:
           console.warn(`Unknown action: ${action}`);
@@ -119,12 +123,12 @@ export default function WmsStockTakeDetailPage() {
 
   const diffSummary = useMemo(() => {
     // 优先使用 API 返回的真实统计数据
-    if (task && task.totalitems) {
+    if (task && task.total_items !== undefined) {
       return {
-        over: task.discrepancyitems ?? 0,
+        over: task.discrepancy_items ?? 0,
         under: 0,
-        ok: task.counteditems ?? 0,
-        total: task.totalitems,
+        ok: task.counted_items ?? 0,
+        total: task.total_items,
         accuracy: task.accuracy_rate ?? 0,
       };
     }
