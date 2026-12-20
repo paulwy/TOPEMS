@@ -162,7 +162,7 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
                 border: 2,
                 borderStyle: 'dashed',
                 borderColor: 'grey.300',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 textAlign: 'center',
               }}
             >

@@ -24,10 +24,10 @@ const FitBoundsControl: React.FC<{
       sx={{
         padding: 1,
         backgroundColor: 'background.paper',
-        borderRadius: 2,
+        borderRadius: 'var(--radius-md, 8px)',
         boxShadow: designTokens.shadows.md,
         '&:hover': {
-          backgroundColor: 'grey.50',
+          backgroundColor: 'var(--surface-2)',
         },
         transition: 'background-color 0.2s',
       }}

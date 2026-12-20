@@ -219,7 +219,7 @@ const HeatmapLayer: React.FC<HeatmapLayerProps> = ({
 
 export const HeatmapLegend: React.FC<{ mode: 'density' | 'status' }> = ({ mode }) => {
   return (
-    <Paper sx={{ p: 3, borderRadius: 3, boxShadow: 2 }}>
+    <Paper sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)', boxShadow: 2 }}>
       <Typography
         variant='caption'
         sx={{ fontWeight: 500, color: 'text.secondary', mb: 2 }}
@@ -231,7 +231,7 @@ export const HeatmapLegend: React.FC<{ mode: 'density' | 'status' }> = ({ mode }
           sx={{
             width: 128,
             height: 12,
-            borderRadius: 1,
+            borderRadius: 'var(--radius-sm, 4px)',
             background:
               'linear-gradient(to right, rgba(0, 255, 0, 0.3), rgba(0, 255, 0, 0.5), rgba(255, 255, 0, 0.7), rgba(255, 128, 0, 0.8), rgba(255, 0, 0, 1))',
           }}
@@ -258,7 +258,7 @@ export const HeatmapLegend: React.FC<{ mode: 'density' | 'status' }> = ({ mode }
               sx={{
                 width: 12,
                 height: 12,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 bgcolor: 'background.paper',
               }}
             />
@@ -274,7 +274,7 @@ export const HeatmapLegend: React.FC<{ mode: 'density' | 'status' }> = ({ mode }
               sx={{
                 width: 12,
                 height: 12,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 bgcolor: 'background.paper',
               }}
             />
@@ -290,7 +290,7 @@ export const HeatmapLegend: React.FC<{ mode: 'density' | 'status' }> = ({ mode }
               sx={{
                 width: 12,
                 height: 12,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 bgcolor: 'background.paper',
               }}
             />

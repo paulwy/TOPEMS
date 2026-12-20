@@ -273,7 +273,7 @@ export default function QmsEightDDetailPage() {
             >
               <Paper
                 variant='outlined'
-                sx={{ p: 2, borderRadius: 2 }}
+                sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)' }}
               >
                 <Typography
                   variant='caption'
@@ -360,7 +360,7 @@ export default function QmsEightDDetailPage() {
                   variant='outlined'
                   sx={{
                     p: 2,
-                    borderRadius: 2,
+                    borderRadius: 'var(--radius-md, 8px)',
                     borderColor: isCurrent ? theme.palette.primary.main : undefined,
                     bgcolor: isCurrent ? theme.palette.primary[50] : undefined,
                   }}

@@ -95,7 +95,7 @@ const ChatMessageList: React.FC<ChatMessageListProps> = ({
                           bg: 'grey.900',
                           color: 'common.white',
                           p: 2,
-                          borderRadius: 1,
+                          borderRadius: 'var(--radius-sm, 4px)',
                           fontFamily: 'monospace',
                         }}
                       >

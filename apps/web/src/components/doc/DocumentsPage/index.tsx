@@ -579,8 +579,8 @@ const DocumentsPage: React.FC = () => {
                 sx={{
                   display: 'flex',
                   alignItems: 'center',
-                  bgcolor: 'grey.200',
-                  borderRadius: 3,
+                  bgcolor: 'var(--surface-3)',
+                  borderRadius: 'var(--radius-lg, 12px)',
                   p: 0.5,
                 }}
               >
@@ -655,7 +655,7 @@ const DocumentsPage: React.FC = () => {
                   style={{
                     backgroundColor: 'transparent',
                     border: 'none',
-                    borderRadius: 8,
+                    borderRadius: 'var(--radius-md, 8px)',
                     padding: '6px 12px',
                     fontSize: designTokens.typography.fontSize.scale['0.875rem'],
                   }}

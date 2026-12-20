@@ -758,6 +758,7 @@ pub async fn get_work_order(
     request_body = CreateWorkOrderRequest,
     responses(
         (status = 200, description = "工单创建成功", body = ApiResponse<WorkOrderResponse>),
+        (status = 400, description = "必填项缺失或数量非法"),
         (status = 500, description = "服务器内部错误"),
     ),
 )]
@@ -777,6 +778,23 @@ pub async fn create_work_order(
         Ok(t) => t,
         Err((_code, msg)) => return ApiResponse::bad_request(&msg),
     };
+    // 必填项在服务端兜底校验：库里 work_order_no 只有 UNIQUE，空串照样能落库，
+    // 前端校验可被绕过，所以这里先拦住「空工单号 / 空产品 / 非正数量」。
+    let work_order_no = body.work_order_no.trim();
+    if work_order_no.is_empty() {
+        return ApiResponse::bad_request("工单号不能为空");
+    }
+    let product_code = body.product_code.trim();
+    if product_code.is_empty() {
+        return ApiResponse::bad_request("产品编码不能为空");
+    }
+    let product_name = body.product_name.trim();
+    if product_name.is_empty() {
+        return ApiResponse::bad_request("产品名称不能为空");
+    }
+    if !body.planned_quantity.is_finite() || body.planned_quantity <= 0.0 {
+        return ApiResponse::bad_request("计划数量必须大于 0");
+    }
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -827,11 +845,11 @@ pub async fn create_work_order(
             created_at, updated_at
         "#,
     )
-    .bind(&body.work_order_no)
+    .bind(work_order_no)
     .bind(order_id)
     .bind(&body.order_no)
-    .bind(&body.product_code)
-    .bind(&body.product_name)
+    .bind(product_code)
+    .bind(product_name)
     .bind(work_station_id)
     .bind(process_id)
     .bind(planned_quantity)

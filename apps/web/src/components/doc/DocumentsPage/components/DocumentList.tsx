@@ -166,7 +166,7 @@ const DocumentList: React.FC<DocumentListProps> = ({
           mb: 3,
           border: 2,
           borderStyle: 'dashed',
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           p: 4,
           textAlign: 'center',
           borderColor: isDragging ? 'primary.main' : 'grey.300',
@@ -251,7 +251,7 @@ const DocumentList: React.FC<DocumentListProps> = ({
                       sx={{
                         width: 56,
                         height: 56,
-                        borderRadius: 3,
+                        borderRadius: 'var(--radius-lg, 12px)',
                         bgcolor: 'primary.100',
                         display: 'flex',
                         alignItems: 'center',
@@ -333,7 +333,7 @@ const DocumentList: React.FC<DocumentListProps> = ({
               >
                 <Box
                   component='thead'
-                  sx={{ bgcolor: 'grey.100' }}
+                  sx={{ bgcolor: 'var(--surface-2)' }}
                 >
                   <tr>
                     <th

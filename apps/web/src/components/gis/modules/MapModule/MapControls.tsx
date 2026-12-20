@@ -35,7 +35,7 @@ const MapControls: React.FC<MapControlsProps> = ({
         sx={{
           p: 2,
           bgcolor: 'background.paper',
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           boxShadow: 2,
           '&:hover': { bgcolor: 'action.hover' },
         }}
@@ -52,7 +52,7 @@ const MapControls: React.FC<MapControlsProps> = ({
         sx={{
           p: 2,
           bgcolor: 'background.paper',
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           boxShadow: 2,
           '&:hover': { bgcolor: 'action.hover' },
         }}
@@ -70,7 +70,7 @@ const MapControls: React.FC<MapControlsProps> = ({
           sx={{
             p: 2,
             bgcolor: 'background.paper',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             boxShadow: 2,
             '&:hover': { bgcolor: 'action.hover' },
           }}

@@ -469,9 +469,23 @@ export const SettingsPageTemplate: React.FC<SettingsPageTemplateProps> = ({
       <Paper
         key={section.id}
         className='settings-page-section'
-        sx={{ borderRadius: 3, mb: 2, overflow: 'hidden' }}
+        sx={{ borderRadius: 'var(--radius-lg, 12px)', mb: 2, overflow: 'hidden' }}
       >
         <Box
+          role={section.collapsible ? 'button' : undefined}
+          tabIndex={section.collapsible ? 0 : undefined}
+          aria-expanded={section.collapsible ? isExpanded : undefined}
+          aria-label={section.collapsible ? section.title : undefined}
+          onKeyDown={
+            section.collapsible
+              ? (event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    toggleSection(section.id);
+                  }
+                }
+              : undefined
+          }
           sx={{
             p: 2,
             borderBottom: 1,
@@ -481,6 +495,10 @@ export const SettingsPageTemplate: React.FC<SettingsPageTemplateProps> = ({
             justifyContent: 'space-between',
             cursor: section.collapsible ? 'pointer' : 'default',
             bgcolor: section.color ? `${section.color}.50` : 'inherit',
+            '&:focus-visible': {
+              outline: '2px solid var(--color-primary)',
+              outlineOffset: -2,
+            },
           }}
           onClick={() => section.collapsible && toggleSection(section.id)}
         >
@@ -489,7 +507,7 @@ export const SettingsPageTemplate: React.FC<SettingsPageTemplateProps> = ({
               sx={{
                 width: 36,
                 height: 36,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -539,7 +557,7 @@ export const SettingsPageTemplate: React.FC<SettingsPageTemplateProps> = ({
                 key={index}
                 variant='rectangular'
                 height={48}
-                sx={{ borderRadius: 1.5, mb: 2 }}
+                sx={{ borderRadius: 'var(--radius-md, 8px)', mb: 2 }}
               />
             ))
           ) : section.content ? (
@@ -592,7 +610,7 @@ export const SettingsPageTemplate: React.FC<SettingsPageTemplateProps> = ({
       <Paper
         sx={{
           p: 2,
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
