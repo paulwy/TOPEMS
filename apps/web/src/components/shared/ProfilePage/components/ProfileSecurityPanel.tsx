@@ -54,8 +54,8 @@ const ProfileSecurityPanel: React.FC<ProfileSecurityPanelProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             p: 2,
-            bgcolor: 'grey.100',
-            borderRadius: 1,
+            bgcolor: 'var(--surface-2)',
+            borderRadius: 'var(--radius-sm, 4px)',
           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -92,8 +92,8 @@ const ProfileSecurityPanel: React.FC<ProfileSecurityPanelProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             p: 2,
-            bgcolor: 'grey.100',
-            borderRadius: 1,
+            bgcolor: 'var(--surface-2)',
+            borderRadius: 'var(--radius-sm, 4px)',
           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -128,8 +128,8 @@ const ProfileSecurityPanel: React.FC<ProfileSecurityPanelProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             p: 2,
-            bgcolor: 'grey.100',
-            borderRadius: 1,
+            bgcolor: 'var(--surface-2)',
+            borderRadius: 'var(--radius-sm, 4px)',
           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>

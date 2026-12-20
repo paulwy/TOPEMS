@@ -36,7 +36,7 @@ const LayerPanel: React.FC<LayerPanelProps> = ({
         top: 16,
         right: 16,
         backgroundColor: 'background.paper',
-        borderRadius: 2,
+        borderRadius: 'var(--radius-md, 8px)',
         boxShadow: designTokens.shadows.md,
         overflow: 'hidden',
       }}
@@ -50,7 +50,7 @@ const LayerPanel: React.FC<LayerPanelProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           '&:hover': {
-            backgroundColor: 'grey.50',
+            backgroundColor: 'var(--surface-2)',
           },
         }}
       >

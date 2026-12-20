@@ -22,6 +22,8 @@
 | 获取未读数量 | /api/communication/notification/notifications/unread-count | GET |
 | 标记已读 | /api/communication/notification/notifications/{id}/read | PUT |
 | 全部标记已读 | /api/communication/notification/notifications/read-all | PUT |
+| 标记未读 | /api/communication/notification/notifications/{id}/unread | PUT |
+| 星标 / 取消星标 | /api/communication/notification/notifications/{id}/star | PUT |
 | 删除通知 | /api/communication/notification/notifications/{id} | DELETE |
 | 创建通知 | /api/communication/notification/notifications | POST |
 | 健康检查 | /health | GET |
@@ -56,6 +58,7 @@
   "total": 50,
   "page": 1,
   "pageSize": 20,
+  "is_starred": false,
   "unreadCount": 5
 }
 ```
@@ -293,7 +296,35 @@ curl -X PUT http://localhost:8084/api/communication/notification/notifications/n
 
 ---
 
-### 3.5 全部标记已读
+### 3.5 标记未读 / 星标
+
+**端点**:
+- `PUT /api/communication/notification/notifications/{id}/unread` — 置 `is_read=false`、`read_at=NULL`
+- `PUT /api/communication/notification/notifications/{id}/star` — 幂等 set `is_starred`
+
+**认证**: 需要（`communication:notification:write`，且只能操作本人通知）
+
+**星标请求体**:
+
+```json
+{ "starred": true }
+```
+
+**星标成功响应** (200 OK):
+
+```json
+{
+  "success": true,
+  "message": "Notification starred",
+  "data": { "id": "notif-001", "is_starred": true }
+}
+```
+
+`starred=false` 即取消星标；重复调用同一值结果一致（幂等）。通知不存在或不属于当前用户返回 404。
+
+---
+
+### 3.6 全部标记已读
 
 **端点**: `PUT /api/communication/notification/notifications/read-all`
 
@@ -322,7 +353,7 @@ curl -X PUT http://localhost:8084/api/communication/notification/notifications/r
 
 ---
 
-### 3.6 删除通知
+### 3.7 删除通知
 
 **端点**: `DELETE /api/communication/notification/notifications/{id}`
 
@@ -356,7 +387,7 @@ curl -X DELETE http://localhost:8084/api/communication/notification/notification
 
 ---
 
-### 3.7 创建通知
+### 3.8 创建通知
 
 **端点**: `POST /api/communication/notification/notifications`
 

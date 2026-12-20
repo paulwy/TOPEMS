@@ -134,7 +134,7 @@ const QmsDashboardPage: React.FC = () => {
                       width: 20,
                       height: `${(item.passRate / 100) * 200}px`,
                       bgcolor: 'primary.main',
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                       minWidth: 20,
                     }}
                   />

@@ -20,40 +20,33 @@ use topems_shared_core::TopemsError;
 
 /// 生成移动单号: MV-YYYYMMDD-6位序列号
 /// 暴露为 pub 供集成测试验证编号规则（tests/inventory_movement_numbering.rs）。
+///
+/// 2026-12-15：改用 `topems_shared_db::document_no`（advisory 锁 + 当天最大号 +1）。
+/// 原实现是 `COUNT(*)+1`，删过行就重号；查询失败还会返回 `-000001`，直接产重号。
+/// 现在失败即抛错，由 handler 拒绝写入。
 #[doc(hidden)]
 pub async fn generate_movement_no(
     db: &topems_shared_db::scope::Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     tenant_id: Uuid,
-) -> String {
+) -> Result<String, TopemsError> {
+    let _ = db;
     let today = Utc::now().format("%Y%m%d").to_string();
     let prefix = format!("MV-{}", today);
 
-    let mut scope = match db.scope_with(txn).await {
-        Ok(scope) => scope,
-        Err(e) => {
-            tracing::warn!(error = %e, "生成库存流水号建立作用域失败，按 000001 兜底");
-            return format!("{}-000001", prefix);
-        }
-    };
-
-    let seq: i64 = sqlx::query_scalar(only_own_schema_query!(
-        "wms",
-        r#"
-        SELECT COUNT(*) FROM wms.inventory_movements
-        WHERE tenant_id = $1 AND movement_no LIKE $2
-        "#
-    ))
-    .bind(tenant_id)
-    .bind(format!("{}%", prefix))
-    .fetch_one(&mut scope)
+    topems_shared_db::document_no::next_daily_serial(
+        &mut *txn,
+        "wms.inventory_movements",
+        "movement_no",
+        &prefix,
+        tenant_id,
+        6,
+    )
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "seq 统计失败，按 0 展示");
-        0
-    });
-
-    format!("{}-{:06}", prefix, seq + 1)
+    .map_err(|e| {
+        tracing::error!(error = %e, "生成库存流水号失败，拒绝写入");
+        TopemsError::DatabaseQuery(format!("生成库存流水号失败: {e}"))
+    })
 }
 
 pub fn create_routes<S>() -> Router<S>
@@ -218,12 +211,16 @@ async fn create_inventory_movement(
 
     let now = Utc::now();
     let id = Uuid::new_v4();
-    let movement_no = generate_movement_no(
+    let movement_no = match generate_movement_no(
         &crate::shared::scope::wms_db(&state.db),
         &mut *txn,
         tenant_id,
     )
-    .await;
+    .await
+    {
+        Ok(no) => no,
+        Err(e) => return ApiResponse::from(e),
+    };
     let operator_id = Uuid::parse_str(&claims.sub).ok();
 
     let result = sqlx::query_as::<_, InventoryMovement>(only_own_schema_query!(

@@ -206,7 +206,7 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
         sx={{
           p: 3,
           mb: 3,
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           background: gradientBg,
           color: 'common.white',
         }}
@@ -217,9 +217,10 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
               sx={{
                 width: 80,
                 height: 80,
-                borderRadius: 2,
+                // 头像刻意比容器更圆：主卡/侧栏统一 md(8px)，头像保留 lg(12px)
+                borderRadius: 'var(--radius-lg, 12px)',
                 overflow: 'hidden',
-                bgcolor: 'action.disabledBackground',
+                bgcolor: 'var(--surface-on-accent)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -234,12 +235,12 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
                 <Skeleton
                   width={150}
                   height={32}
-                  sx={{ bgcolor: 'action.disabledBackground' }}
+                  sx={{ bgcolor: 'var(--surface-on-accent)' }}
                 />
                 <Skeleton
                   width={100}
                   height={20}
-                  sx={{ bgcolor: 'action.disabledBackground' }}
+                  sx={{ bgcolor: 'var(--surface-on-accent)' }}
                 />
               </>
             ) : (
@@ -254,7 +255,7 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
                     <Chip
                       label={moduleChip}
                       sx={{
-                        bgcolor: 'action.disabledBackground',
+                        bgcolor: 'var(--surface-on-accent)',
                         color: 'common.white',
                         fontWeight: 600,
                         ml: 1,
@@ -266,7 +267,7 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
                 {infoCard.subtitle && (
                   <Typography
                     variant='body2'
-                    sx={{ opacity: 0.9 }}
+                    sx={{ color: 'var(--text-on-accent-muted)' }}
                   >
                     {infoCard.subtitle}
                   </Typography>
@@ -279,7 +280,7 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
                         label={tag}
                         size='small'
                         sx={{
-                          bgcolor: 'action.disabledBackground',
+                          bgcolor: 'var(--surface-on-accent)',
                           color: 'common.white',
                           fontSize: designTokens.typography.fontSize.scale['0.75rem'],
                         }}
@@ -305,7 +306,7 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
                   </Typography>
                   <Typography
                     variant='caption'
-                    sx={{ opacity: 0.8 }}
+                    sx={{ color: 'var(--text-on-accent-muted)' }}
                   >
                     {stat.label}
                   </Typography>
@@ -323,7 +324,7 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
     if (!tabs || tabs.length === 0) return null;
 
     return (
-      <Paper sx={{ borderRadius: 2, mb: 3 }}>
+      <Paper sx={{ borderRadius: 'var(--radius-md, 8px)', mb: 3 }}>
         <Tabs
           value={activeTab}
           onChange={(_, value) => setActiveTab(value)}
@@ -374,7 +375,7 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
     return sections.map((section, index) => (
       <Paper
         key={section.id || index}
-        sx={{ borderRadius: 2, mb: 3 }}
+        sx={{ borderRadius: 'var(--radius-md, 8px)', mb: 3 }}
       >
         {section.title && (
           <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}>
@@ -404,16 +405,16 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
     if (!sidebar) return null;
 
     if (isMobile) {
-      return <Paper sx={{ borderRadius: 2, mb: 3, p: 3 }}>{sidebar}</Paper>;
+      return <Paper sx={{ borderRadius: 'var(--radius-md, 8px)', mb: 3, p: 3 }}>{sidebar}</Paper>;
     }
 
     return (
       <Paper
         sx={{
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           p: 3,
           position: 'sticky',
-          top: 80,
+          top: 'var(--layout-sticky-top, 80px)',
           width: sidebarWidth,
           flexShrink: 0,
         }}

@@ -3,9 +3,17 @@ import type { ApiResponse } from '../client';
 import type {
   PaginationParams,
   WorkStation,
+  WorkStationStatus,
   CreateWorkStationRequest,
   UpdateWorkStationRequest,
 } from './types';
+
+/** 工位状态唯一集合（与 `mes.work_stations` 的 CHECK 约束同源） */
+export const WORK_STATION_STATUSES: readonly WorkStationStatus[] = [
+  'available',
+  'active',
+  'inactive',
+];
 
 export const workStationApi = {
   async list(params?: PaginationParams): Promise<

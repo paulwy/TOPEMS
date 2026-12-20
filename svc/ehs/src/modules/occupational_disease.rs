@@ -2519,6 +2519,9 @@ fn ods_today() -> String {
 }
 
 /// 生成 `<前缀>-<日期>-<当天序号>`，序号取当天最大已有号 +1，避免与历史数据撞号。
+///
+/// 2026-12-15：与 `occupational_health::next_serial` 合并到同一实现
+/// （`ScopedTxn::next_daily_serial`，含 advisory 锁），不再各抄一份。
 async fn ods_next_serial(
     scope: &mut topems_shared_db::scope::ScopedTxn<'_>,
     table: &str,
@@ -2526,23 +2529,15 @@ async fn ods_next_serial(
     prefix: &str,
     tenant: Uuid,
 ) -> Option<String> {
-    let like = format!("{}-{}-%", prefix, ods_today());
-    let sql = format!(
-        "SELECT COALESCE(MAX(NULLIF(regexp_replace({column}, '^.*-', ''), '')::int), 0) \
-         FROM {table} WHERE tenant_id = $1 AND {column} LIKE $2"
-    );
-    match sqlx::query_scalar::<_, i32>(sqlx::AssertSqlSafe(sql))
-        .bind(tenant)
-        .bind(&like)
-        .fetch_one(&mut *scope)
+    let full_prefix = format!("{}-{}", prefix, ods_today());
+    scope
+        .next_daily_serial(table, column, &full_prefix, tenant, 3)
         .await
-    {
-        Ok(max) => Some(format!("{}-{}-{:03}", prefix, ods_today(), max + 1)),
-        Err(e) => {
-            tracing::error!(error = %e, table = %table, column = %column, "职业病流水号查询失败，拒绝生成单号");
-            None
-        }
-    }
+        .map_err(|e| {
+            tracing::error!(error = %e, table = %table, column = %column, "职业病流水号生成失败，拒绝写入");
+            e
+        })
+        .ok()
 }
 
 /// 日期字符串归一化：空串与非法值返回 None，`2026-01-02T00:00:00` 截成 `2026-01-02`。

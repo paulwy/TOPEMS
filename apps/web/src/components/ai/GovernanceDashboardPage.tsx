@@ -376,7 +376,7 @@ const GovernanceDashboardPage: React.FC = () => {
                             ? 'warning'
                             : 'error'
                       }
-                      sx={{ mt: 1, height: 8, borderRadius: 4 }}
+                      sx={{ mt: 1, height: 8, borderRadius: 'var(--radius-xl, 16px)' }}
                     />
                   </Box>
                 </Stack>
@@ -537,7 +537,7 @@ const GovernanceDashboardPage: React.FC = () => {
                             ? 'warning'
                             : 'error'
                       }
-                      sx={{ mt: 1, height: 8, borderRadius: 4 }}
+                      sx={{ mt: 1, height: 8, borderRadius: 'var(--radius-xl, 16px)' }}
                     />
                   </Box>
                 </Stack>

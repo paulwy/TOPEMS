@@ -334,7 +334,7 @@ const MonitorLogsPage: React.FC = () => {
                             theme.palette.mode === 'dark'
                               ? theme.palette[stat.color as 'primary'].light
                               : theme.palette[stat.color as 'primary'].dark,
-                          borderRadius: 3,
+                          borderRadius: 'var(--radius-lg, 12px)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',

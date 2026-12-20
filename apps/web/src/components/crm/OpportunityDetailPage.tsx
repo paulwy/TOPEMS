@@ -182,7 +182,7 @@ const OpportunityDetailPage: React.FC = () => {
           <LinearProgress
             variant='determinate'
             value={opportunity.win_rate || 0}
-            sx={{ flex: 1, height: 10, borderRadius: 5 }}
+            sx={{ flex: 1, height: 10, borderRadius: 'var(--radius-full, 9999px)' }}
           />
           <Typography
             variant='h6'
@@ -221,7 +221,7 @@ const OpportunityDetailPage: React.FC = () => {
             gap: 2,
           }}
         >
-          <Box sx={{ bgcolor: 'grey.100', borderRadius: 3, p: 2 }}>
+          <Box sx={{ bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)', p: 2 }}>
             <Typography
               variant='body2'
               color='text.secondary'
@@ -232,7 +232,7 @@ const OpportunityDetailPage: React.FC = () => {
               {formatDateTime(opportunity.created_at)}
             </Typography>
           </Box>
-          <Box sx={{ bgcolor: 'grey.100', borderRadius: 3, p: 2 }}>
+          <Box sx={{ bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)', p: 2 }}>
             <Typography
               variant='body2'
               color='text.secondary'
@@ -243,7 +243,7 @@ const OpportunityDetailPage: React.FC = () => {
               {formatDateTime(opportunity.updated_at)}
             </Typography>
           </Box>
-          <Box sx={{ bgcolor: 'grey.100', borderRadius: 3, p: 2 }}>
+          <Box sx={{ bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)', p: 2 }}>
             <Typography
               variant='body2'
               color='text.secondary'
