@@ -118,7 +118,8 @@ pub async fn list_versions(
         SELECT id, tenant_id, version_no, target_type, target_id, target_name, version_label,
                description, status, created_by, created_at, updated_at
         FROM pdm.pdm_versions
-        WHERE tenant_id = $1
+        WHERE deleted_at IS NULL
+          AND tenant_id = $1
           AND ($2::text IS NULL OR version_no ILIKE $2 OR target_name ILIKE $2)
           AND ($3::text IS NULL OR status = $3)
           AND ($4::text IS NULL OR target_type = $4)

@@ -126,7 +126,7 @@ export const barcodeSchema: EntitySchema = {
       label: i18n.t('lims.barcode.k27'),
       type: 'number',
       listWidth: 90,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const count = Number(row.print_count ?? 0);
         return Number.isFinite(count) ? String(count) : '0';
       },

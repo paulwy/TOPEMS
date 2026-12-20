@@ -33,9 +33,11 @@ const AccountManagementPage: React.FC = () => {
           page_size: pageSize,
         };
         if (search) queryParams.keyword = search;
-        if (typeFilter && typeFilter !== 'all') queryParams.category = typeFilter;
+        // 后端 account_type 是枚举列（asset/liability/...），category 是另一列文本；
+        // 界面上的「科目类别」筛的是 account_type。
+        if (typeFilter && typeFilter !== 'all') queryParams.accountType = typeFilter;
         if (isDetailFilter && isDetailFilter !== 'all') {
-          queryParams.status = isDetailFilter === 'detail' ? 'detail' : 'summary';
+          queryParams.isDetail = isDetailFilter === 'detail';
         }
         const response = await accountApi.list(queryParams);
         if (!response.success || !response.data) {

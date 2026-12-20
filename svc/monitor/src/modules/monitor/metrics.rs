@@ -291,6 +291,175 @@ pub struct PerformanceQueryParams {
     pub period: Option<String>,
 }
 
+/// 本服务固定上报名；`/performance/trend` 目前只有本进程采样，
+/// 请求其它服务名时返回空数组而不是把本服务曲线改名冒充。
+const TREND_SERVICE_NAME: &str = "topems-monitor";
+
+/// 趋势聚合粒度。默认按分钟（采样本身就是 60s 一次）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TrendPeriod {
+    Minute,
+    FiveMinutes,
+    FifteenMinutes,
+    Hour,
+    Day,
+}
+
+impl TrendPeriod {
+    fn parse(raw: Option<&str>) -> Option<Self> {
+        let key = raw.unwrap_or("").trim().to_ascii_lowercase();
+        match key.as_str() {
+            "" | "1m" | "m" | "min" | "minute" => Some(Self::Minute),
+            "5m" | "5min" => Some(Self::FiveMinutes),
+            "15m" | "15min" => Some(Self::FifteenMinutes),
+            "1h" | "h" | "hour" => Some(Self::Hour),
+            "1d" | "d" | "day" => Some(Self::Day),
+            _ => None,
+        }
+    }
+
+    const fn seconds(self) -> i64 {
+        match self {
+            Self::Minute => 60,
+            Self::FiveMinutes => 300,
+            Self::FifteenMinutes => 900,
+            Self::Hour => 3600,
+            Self::Day => 86_400,
+        }
+    }
+}
+
+/// 趋势查询条件：服务名、时间窗口（左闭右开）与聚合粒度。
+#[derive(Debug, Clone)]
+struct TrendQuery {
+    service_name: Option<String>,
+    start: Option<chrono::DateTime<chrono::Utc>>,
+    end: Option<chrono::DateTime<chrono::Utc>>,
+    period: TrendPeriod,
+}
+
+impl TrendQuery {
+    fn parse(params: &PerformanceQueryParams) -> Result<Self, String> {
+        let period = TrendPeriod::parse(params.period.as_deref()).ok_or_else(|| {
+            format!(
+                "period 只支持 1m/5m/15m/1h/1d，收到 {:?}",
+                params.period.as_deref().unwrap_or("")
+            )
+        })?;
+        let start = parse_trend_time(params.start_time.as_deref(), false)?;
+        let end = parse_trend_time(params.end_time.as_deref(), true)?;
+        if let (Some(s), Some(e)) = (start, end) {
+            if s >= e {
+                return Err("start_time 必须早于 end_time".to_string());
+            }
+        }
+        let service_name = params
+            .service_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .map(str::to_string);
+        Ok(Self {
+            service_name,
+            start,
+            end,
+            period,
+        })
+    }
+}
+
+/// `YYYY-MM-DD` 按整天处理：start 取当天 00:00:00，end 取当天 23:59:59，
+/// 这样 `start=2026-12-01&end=2026-12-01` 是「这一天」而不是空区间。
+/// 也接受 RFC3339（该情况下按精确时刻比较）。
+fn parse_trend_time(
+    raw: Option<&str>,
+    is_end: bool,
+) -> Result<Option<chrono::DateTime<chrono::Utc>>, String> {
+    let Some(text) = raw.map(str::trim).filter(|v| !v.is_empty()) else {
+        return Ok(None);
+    };
+    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(text) {
+        return Ok(Some(dt.with_timezone(&chrono::Utc)));
+    }
+    if let Ok(date) = chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d") {
+        let time = if is_end {
+            chrono::NaiveTime::from_hms_opt(23, 59, 59)
+        } else {
+            chrono::NaiveTime::from_hms_opt(0, 0, 0)
+        };
+        let Some(time) = time else {
+            return Err(format!("无法解析时间 {:?}", text));
+        };
+        return Ok(date.and_time(time).and_utc().into());
+    }
+    Err(format!(
+        "时间格式不符合要求（YYYY-MM-DD 或 RFC3339）：{:?}",
+        text
+    ))
+}
+
+/// 按查询条件过滤并按粒度聚合。纯函数，便于测试。
+///
+/// 采样点只有「每分钟请求数」和「错误率」两个真实量，聚合规则：
+/// - `request_count` 取桶内每分钟速率的均值（速率不能求和）；
+/// - `error_rate` 以请求数为权重的加权均值，无请求时退化为算术均值；
+/// - 三个时延字段保持 `None`（无采集源，不编造）。
+fn shape_trends(trends: Vec<PerformanceTrend>, query: &TrendQuery) -> Vec<PerformanceTrend> {
+    if let Some(name) = query.service_name.as_deref() {
+        if name != TREND_SERVICE_NAME {
+            return Vec::new();
+        }
+    }
+    let mut buckets: std::collections::BTreeMap<i64, (i64, f64, f64, i64)> =
+        std::collections::BTreeMap::new();
+    let step = query.period.seconds().max(1);
+    for point in trends {
+        let ts = point.timestamp;
+        if query.start.is_some_and(|s| ts < s) || query.end.is_some_and(|e| ts >= e) {
+            continue;
+        }
+        let bucket = ts.timestamp().div_euclid(step) * step;
+        let entry = buckets.entry(bucket).or_insert((0_i64, 0.0, 0.0, 0_i64));
+        entry.0 += 1;
+        entry.1 += num_traits::cast::<i64, f64>(point.request_count).unwrap_or(0.0);
+        entry.2 +=
+            point.error_rate * num_traits::cast::<i64, f64>(point.request_count).unwrap_or(0.0);
+        entry.3 += point.request_count;
+    }
+    buckets
+        .into_iter()
+        .filter_map(
+            |(bucket, (n, sum_requests, weighted_error, request_total))| {
+                let timestamp = chrono::DateTime::from_timestamp(bucket, 0)?;
+                let count = if n == 0 { 0 } else { n };
+                let request_count = if count == 0 {
+                    0
+                } else {
+                    num_traits::cast::<f64, i64>(
+                        (sum_requests / num_traits::cast::<i64, f64>(count).unwrap_or(1.0)).round(),
+                    )
+                    .unwrap_or(0)
+                };
+                let error_rate = if request_total > 0 {
+                    weighted_error / num_traits::cast::<i64, f64>(request_total).unwrap_or(1.0)
+                } else if count == 0 {
+                    0.0
+                } else {
+                    weighted_error / num_traits::cast::<i64, f64>(count).unwrap_or(1.0)
+                };
+                Some(PerformanceTrend {
+                    timestamp,
+                    avg_response_time: None,
+                    request_count,
+                    error_rate,
+                    p95_response_time: None,
+                    p99_response_time: None,
+                })
+            },
+        )
+        .collect()
+}
+
 // ==================== 纯函数（无副作用，便于单元测试） ====================
 
 /// 指标聚合类型。
@@ -1007,10 +1176,18 @@ pub async fn get_api_performance(
 pub async fn get_performance_trend(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-    Query(_params): Query<PerformanceQueryParams>,
+    Query(params): Query<PerformanceQueryParams>,
 ) -> ApiResponse<Vec<PerformanceTrend>> {
     // 趋势点来自本进程每分钟采样差分（请求数/错误率真实）；时延无采集源，字段为 null。
-    let trends = trend_series();
+    let query = match TrendQuery::parse(&params) {
+        Ok(q) => q,
+        Err(msg) => {
+            return ApiResponse::from(topems_shared_core::error::TopemsError::ValidationFailed(
+                msg,
+            ));
+        }
+    };
+    let trends = shape_trends(trend_series(), &query);
 
     ApiResponse::success(trends, "获取性能趋势成功")
 }
@@ -1524,5 +1701,145 @@ axum_http_requests_duration_seconds_count{method="GET",status="200",endpoint="/a
         let (name, url) = item.split_once('=').unwrap();
         assert_eq!(name, "topems-core");
         assert_eq!(url, "http://127.0.0.1:8000/metrics");
+    }
+}
+
+#[cfg(test)]
+mod trend_window_tests {
+    use super::{
+        shape_trends, PerformanceQueryParams, PerformanceTrend, TrendPeriod, TrendQuery,
+        TREND_SERVICE_NAME,
+    };
+
+    fn params(
+        service: Option<&str>,
+        start: Option<&str>,
+        end: Option<&str>,
+        period: Option<&str>,
+    ) -> PerformanceQueryParams {
+        PerformanceQueryParams {
+            service_name: service.map(str::to_string),
+            start_time: start.map(str::to_string),
+            end_time: end.map(str::to_string),
+            period: period.map(str::to_string),
+        }
+    }
+
+    fn point(at: &str, requests: i64, error_rate: f64) -> PerformanceTrend {
+        PerformanceTrend {
+            timestamp: chrono::DateTime::parse_from_rfc3339(at)
+                .map(|dt| dt.with_timezone(&chrono::Utc))
+                .unwrap_or_default(),
+            avg_response_time: None,
+            request_count: requests,
+            error_rate,
+            p95_response_time: None,
+            p99_response_time: None,
+        }
+    }
+
+    fn sample_series() -> Vec<PerformanceTrend> {
+        vec![
+            point("2026-12-01T00:00:30Z", 60, 1.0),
+            point("2026-12-01T00:01:30Z", 120, 2.0),
+            point("2026-12-01T01:00:30Z", 30, 4.0),
+        ]
+    }
+
+    #[test]
+    fn default_query_keeps_every_sample_in_minute_buckets() {
+        let q = TrendQuery::parse(&params(None, None, None, None));
+        let q = match q {
+            Ok(v) => v,
+            Err(e) => panic!("默认参数应当合法: {e}"),
+        };
+        assert_eq!(q.period, TrendPeriod::Minute);
+        assert_eq!(shape_trends(sample_series(), &q).len(), 3);
+    }
+
+    #[test]
+    fn window_filters_out_points_outside_range() {
+        let q = TrendQuery::parse(&params(
+            None,
+            Some("2026-12-01T00:00:00Z"),
+            Some("2026-12-01T00:30:00Z"),
+            None,
+        ));
+        let q = match q {
+            Ok(v) => v,
+            Err(e) => panic!("窗口参数应当合法: {e}"),
+        };
+        let out = shape_trends(sample_series(), &q);
+        assert_eq!(out.len(), 2);
+        assert_eq!(out.first().map(|p| p.request_count), Some(60));
+    }
+
+    #[test]
+    fn date_only_range_covers_whole_day() {
+        let q = TrendQuery::parse(&params(
+            None,
+            Some("2026-12-01"),
+            Some("2026-12-01"),
+            Some("1d"),
+        ));
+        let q = match q {
+            Ok(v) => v,
+            Err(e) => panic!("同日窗口应当合法: {e}"),
+        };
+        let out = shape_trends(sample_series(), &q);
+        assert_eq!(out.len(), 1, "同一天应聚合成一个桶");
+        // 均值： (60 + 120 + 30) / 3 = 70
+        assert_eq!(out.first().map(|p| p.request_count), Some(70));
+        // 加权错误率： (1%*60 + 2%*120 + 4%*30) / (60+120+30) = 2%
+        let rate = out.first().map(|p| p.error_rate).unwrap_or(0.0);
+        assert!((rate - 2.0).abs() < 1e-9, "实际 {rate}");
+    }
+
+    #[test]
+    fn hourly_bucket_merges_minutes() {
+        let q = TrendQuery::parse(&params(None, None, None, Some("1h")));
+        let q = match q {
+            Ok(v) => v,
+            Err(e) => panic!("hourly 应当合法: {e}"),
+        };
+        let out = shape_trends(sample_series(), &q);
+        assert_eq!(out.len(), 2);
+        assert_eq!(out.first().map(|p| p.request_count), Some(90));
+    }
+
+    #[test]
+    fn unknown_service_returns_empty_instead_of_relabelled_curve() {
+        let q = TrendQuery::parse(&params(Some("crm"), None, None, None));
+        let q = match q {
+            Ok(v) => v,
+            Err(e) => panic!("服务名不应报错: {e}"),
+        };
+        assert!(shape_trends(sample_series(), &q).is_empty());
+
+        let own = TrendQuery::parse(&params(Some(TREND_SERVICE_NAME), None, None, None));
+        let own = match own {
+            Ok(v) => v,
+            Err(e) => panic!("服务名不应报错: {e}"),
+        };
+        assert_eq!(shape_trends(sample_series(), &own).len(), 3);
+    }
+
+    #[test]
+    fn invalid_inputs_are_rejected() {
+        assert!(TrendQuery::parse(&params(None, None, None, Some("weekly"))).is_err());
+        assert!(TrendQuery::parse(&params(None, Some("2026-13-01"), None, None)).is_err());
+        assert!(
+            TrendQuery::parse(&params(None, Some("2026-12-02"), Some("2026-12-01"), None)).is_err()
+        );
+    }
+
+    #[test]
+    fn empty_series_stays_empty() {
+        let q = TrendQuery::parse(&params(None, None, None, Some("5m")));
+        let q = match q {
+            Ok(v) => v,
+            Err(e) => panic!("参数应当合法: {e}"),
+        };
+        assert!(shape_trends(Vec::new(), &q).is_empty());
     }
 }

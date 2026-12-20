@@ -481,6 +481,17 @@
       ],
       "evidence": "重放前 data-only 备份 ~/backups/topems_prod-perms-pre-rls-replay-20261209-074301.data.sql（6308 行）与 .ledger.csv（旧 sha384 83949b5c…/bb08e0e1…）；回滚事务 DELETE 14/4/2 后账本 max 回到 20261208530000；apply-forward --prod --anchor 20261208530000 --only 20261209000000,20261209120000 成功；重放后账本 sha384=52ce5cdc88d86d4ac52c4deb04c11483b127809dfa0449f8703ab322dffc28fbc7c7570791bbc88ac868ee08f5b72ee2（000000）/798e0e6b7f3b7fc841ed5c34fa13869db6650f4db509b1d98de3094c18e1c018491247970c19a630a5a8d30587ed92cc（120000），与磁盘一致；4 码 resource/action/level 正确，14 条授权（erp/ticket 8、analytics 6）无重复，账本 max=20261209120000。validate.sh --check Errors=0/Checksum errors=0，check-rls-grant-context PASS，regen-derived PASS；manifest 两条 ledger_evidence 已补回滚重放链。PR 合并前由 paulwy 复核本豁免与生产重放记录。",
       "approved": true
+    },
+    {
+      "id": "B20261219-043118-destructive-marker",
+      "date": "2026-12-19",
+      "committer": "paulwy",
+      "reason": "20261219043118 由 #1903 引入、尚未在任何环境 apply（manifest to_apply），其存量回填 UPDATE 缺 destructive-SQL 豁免标记，导致 check-destructive-sql.mjs 在首个改动迁移的 PR 上阻断（该文件不满足 isGrandfathorable：to_apply 版本禁止进基线）。属「未应用迁移」的受控内容修正：只补标记注释，不改 SQL 语义、不动表结构与数据；checksums.txt 仅更新该文件一行。",
+      "files": [
+        "20261219043118_notification_archive_config.sql"
+      ],
+      "evidence": "本地门禁库 topems_gate_v4 账本 1169 已含 version 20261219043118（apply-forward 成功）；补标记后 node scripts/ci/check-destructive-sql.mjs 全程 PASS（0 阻断），bash scripts/migration/validate.sh --check Errors 0，gen-manifest.sh --check 无漂移。",
+      "approved": true
     }
   ]
 }

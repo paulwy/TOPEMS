@@ -39,8 +39,12 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
+        # 池上必须跳过：宿主 /usr/local/bin/node 已是 22.23.5，池上没有 tool cache，
+        # 真跑只会报 "Unable to find Node version '22.23.5'"（run 49365668992）。
+        # 托管 runner 上不指定 mirror：npmmirror 的 index.json 落后于正式发布，
+        # 精确版本号会解析不到（2026-12-18 Glossary Gate 实跑）。
+        if: runner.environment == 'github-hosted'
         with:
-          mirror: https://npmmirror.com/mirrors/node
           # 必须写精确版本：LTS 别名（'20'）要先查 manifest 才能解析，
           # 而池上这个 IP 的 GitHub API 配额会被同池作业一起打满，manifest
           # 拉不到时别名直接报 "Unable to find Node version '20'"（#1156 实跑）。

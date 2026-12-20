@@ -24,7 +24,9 @@ const ledgerApiAdapter: CrudApiAdapter = {
 
     const response = await accountApi.list({
       keyword: search || undefined,
-      category: category && category !== 'all' ? category : undefined,
+      // 界面上的「类别」取的是 Account.category，而它由后端 account_type 适配而来，
+      // 因此筛选要走 accountType；category 是库里另一列文本。
+      accountType: category && category !== 'all' ? category : undefined,
       status: status && status !== 'all' ? status : undefined,
       page: page + 1,
       page_size: pageSize,
@@ -34,7 +36,7 @@ const ledgerApiAdapter: CrudApiAdapter = {
       return { data: [], total: 0 };
     }
 
-    // 后端 list_accounts 返回裸 Vec<Account>（data 为数组），与 {items} 信封兼容归一化，避免数组误读 .items 恒空
+    // 后端 list_accounts 返回 PaginatedResponse（data 为 {items,total,...}），normalizeListResponse 兼容裸数组
     const { items, total } = normalizeListResponse<Account>(response);
     return { data: items as unknown as Record<string, unknown>[], total };
   },

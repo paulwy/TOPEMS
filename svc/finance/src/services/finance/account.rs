@@ -93,9 +93,12 @@ impl FinanceService {
         Ok(account)
     }
 
+    /// 科目列表。`filter` 里每个字段都对应一条真实 SQL 谓词（见 `AccountFilter`）：
+    /// 声明了就必须生效，避免「传了筛选恒返回全量」。
     pub async fn list_accounts(
         &self,
         tenant_id: Uuid,
+        filter: &AccountFilter,
         locale: &str,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     ) -> Result<Vec<Account>, TopemsError> {
@@ -103,14 +106,85 @@ impl FinanceService {
         let mut scope = self.read_scope(txn).await?;
 
         let accounts = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, code, CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, parent_id, account_type, level, currency, is_enabled, description, name_en, full_name, balance_direction, type, parent_code, haschildren, is_cash_flow, enable_quantity, unit, enable_foreign_currency, default_currency, is_detail, status, created_by, updated_by, created_at, updated_at FROM finance.core_finance_accounts WHERE (tenant_id = $1::uuid) ORDER BY code"),
+            only_own_schema_query!("finance", "SELECT id, tenant_id, code, CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, parent_id, account_type, level, currency, is_enabled, description, name_en, full_name, balance_direction, type, parent_code, haschildren, is_cash_flow, enable_quantity, unit, enable_foreign_currency, default_currency, is_detail, status, created_by, updated_by, created_at, updated_at FROM finance.core_finance_accounts WHERE (tenant_id = $1::uuid) AND ($3::uuid IS NULL OR parent_id = $3::uuid) AND ($4::text IS NULL OR account_type::text = $4) AND ($5::text IS NULL OR category = $5) AND ($6::int IS NULL OR level = $6) AND ($7::text IS NULL OR status = $7) AND ($8::bool IS NULL OR is_detail = $8) AND ($9::text IS NULL OR code ILIKE '%' || $9 || '%' OR name ILIKE '%' || $9 || '%' OR COALESCE(name_en, '') ILIKE '%' || $9 || '%') ORDER BY code LIMIT $10 OFFSET $11"),
         )
         .bind(tenant_id)
         .bind(locale)
+        .bind(filter.parent_id)
+        .bind(filter.account_type.as_deref())
+        .bind(filter.category.as_deref())
+        .bind(filter.level)
+        .bind(filter.status.as_deref())
+        .bind(filter.is_detail)
+        .bind(filter.keyword.as_deref())
+        .bind(filter.limit())
+        .bind(filter.offset())
         .fetch_all(&mut scope)
         .await?;
 
         Ok(accounts)
+    }
+
+    /// 与 [`Self::list_accounts`] 同一组谓词的计数，供分页信封返回 `total`。
+    pub async fn count_accounts(
+        &self,
+        tenant_id: Uuid,
+        filter: &AccountFilter,
+        txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    ) -> Result<i64, TopemsError> {
+        let tenant_id = super::require_tenant(tenant_id)?;
+        let mut scope = self.read_scope(txn).await?;
+
+        let total: i64 = sqlx::query_scalar(
+            only_own_schema_query!("finance", "SELECT COUNT(*) FROM finance.core_finance_accounts WHERE (tenant_id = $1::uuid) AND ($2::uuid IS NULL OR parent_id = $2::uuid) AND ($3::text IS NULL OR account_type::text = $3) AND ($4::text IS NULL OR category = $4) AND ($5::int IS NULL OR level = $5) AND ($6::text IS NULL OR status = $6) AND ($7::bool IS NULL OR is_detail = $7) AND ($8::text IS NULL OR code ILIKE '%' || $8 || '%' OR name ILIKE '%' || $8 || '%' OR COALESCE(name_en, '') ILIKE '%' || $8 || '%')"),
+        )
+        .bind(tenant_id)
+        .bind(filter.parent_id)
+        .bind(filter.account_type.as_deref())
+        .bind(filter.category.as_deref())
+        .bind(filter.level)
+        .bind(filter.status.as_deref())
+        .bind(filter.is_detail)
+        .bind(filter.keyword.as_deref())
+        .fetch_one(&mut scope)
+        .await?;
+
+        Ok(total)
+    }
+}
+
+/// 会计科目列表筛选项。每个字段都是可选的真实谓词，`page`/`page_size` 走默认值
+/// （默认 1000 条：科目表规模小，避免默认分页把科目截断）。
+#[derive(Debug, Clone, Default)]
+pub struct AccountFilter {
+    pub parent_id: Option<Uuid>,
+    /// 对应 `account_type` 枚举列（asset / liability / equity / cost / income / expense）。
+    pub account_type: Option<String>,
+    /// 对应 `category` 文本列，语义与前端「科目类别」一致。
+    pub category: Option<String>,
+    pub level: Option<i32>,
+    pub status: Option<String>,
+    pub is_detail: Option<bool>,
+    /// 编码 / 中文名 / 英文名 模糊匹配。
+    pub keyword: Option<String>,
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+}
+
+/// 分页上限：与 `PaginationParams` 的 100 不同，科目表需要一次取全量，
+/// 因此默认值与上限都放宽到 1000（超出部分由调用方按 `total` 翻页）。
+pub const ACCOUNT_PAGE_SIZE_DEFAULT: i64 = 1000;
+pub const ACCOUNT_PAGE_SIZE_MAX: i64 = 1000;
+
+impl AccountFilter {
+    pub fn limit(&self) -> i64 {
+        self.page_size
+            .unwrap_or(ACCOUNT_PAGE_SIZE_DEFAULT)
+            .clamp(1, ACCOUNT_PAGE_SIZE_MAX)
+    }
+
+    pub fn offset(&self) -> i64 {
+        (self.page.unwrap_or(1).max(1) - 1) * self.limit()
     }
 }
 
@@ -273,6 +347,209 @@ mod b3_account_db_tests {
         cleanup_accounts(&db, tenant).await;
     }
 
+    /// `parent_id` 过滤：只返回该父科目的直接下级，不返回父科目本身与其它分支。
+    #[tokio::test]
+    async fn list_accounts_filters_by_parent_id() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_accounts_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let parent = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .create_account(
+                    tenant,
+                    leaf_req("1122", "应收账款", AccountType::Asset),
+                    &mut txn,
+                )
+                .await
+                .expect("建父科目");
+            txn.commit().await.unwrap();
+            out
+        })
+        .await;
+
+        for (code, name) in [("112201", "应收-甲"), ("112202", "应收-乙")] {
+            let req = CreateAccountRequest {
+                code: code.to_string(),
+                name: name.to_string(),
+                parent_id: Some(parent.id),
+                account_type: Some(AccountType::Asset),
+                currency: "CNY".to_string(),
+                description: None,
+                name_en: None,
+            };
+            scope_request_tenant(ctx, async {
+                let mut txn = pool.begin().await.unwrap();
+                svc.create_account(tenant, req, &mut txn)
+                    .await
+                    .expect("建子科目");
+                txn.commit().await.unwrap();
+            })
+            .await;
+        }
+        // 另建一个不带父级的一级科目，确认过滤后不出现。
+        scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            svc.create_account(
+                tenant,
+                leaf_req("1001", "库存现金", AccountType::Asset),
+                &mut txn,
+            )
+            .await
+            .expect("建一级科目");
+            txn.commit().await.unwrap();
+        })
+        .await;
+
+        let children = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .list_accounts(
+                    tenant,
+                    &AccountFilter {
+                        parent_id: Some(parent.id),
+                        ..Default::default()
+                    },
+                    "zh",
+                    &mut txn,
+                )
+                .await
+                .expect("按父科目列表");
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+        let codes: Vec<&str> = children.iter().map(|a| a.code.as_str()).collect();
+        assert_eq!(codes, vec!["112201", "112202"], "只返回该父科目的直接下级");
+
+        let all = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .list_accounts(tenant, &AccountFilter::default(), "zh", &mut txn)
+                .await
+                .expect("全量列表");
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+        assert_eq!(all.len(), 4, "不给 parent_id 时仍应返回全部科目");
+
+        cleanup_accounts(&db, tenant).await;
+    }
+
+    /// 关键词 / 类型 过滤与分页：谓词真生效，`count_accounts` 与列表同口径。
+    #[tokio::test]
+    async fn list_accounts_filters_by_keyword_type_and_pages() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_accounts_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let rows = [
+            ("1001", "库存现金", AccountType::Asset),
+            ("1002", "银行存款", AccountType::Asset),
+            ("2202", "应付账款", AccountType::Liability),
+        ];
+        for (code, name, ty) in rows {
+            scope_request_tenant(ctx, async {
+                let mut txn = pool.begin().await.unwrap();
+                svc.create_account(tenant, leaf_req(code, name, ty), &mut txn)
+                    .await
+                    .expect("建科目");
+                txn.commit().await.unwrap();
+            })
+            .await;
+        }
+
+        // 关键词只命中「库存现金」
+        let filter = AccountFilter {
+            keyword: Some("现金".to_string()),
+            ..Default::default()
+        };
+        let (hits, total) = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let items = svc
+                .list_accounts(tenant, &filter, "zh", &mut txn)
+                .await
+                .expect("关键词过滤");
+            let total = svc
+                .count_accounts(tenant, &filter, &mut txn)
+                .await
+                .expect("计数");
+            txn.rollback().await.unwrap();
+            (items, total)
+        })
+        .await;
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].code, "1001");
+        assert_eq!(total, 1);
+
+        // account_type 过滤：资产两条
+        let filter_type = AccountFilter {
+            account_type: Some("asset".to_string()),
+            ..Default::default()
+        };
+        let assets = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let items = svc
+                .list_accounts(tenant, &filter_type, "zh", &mut txn)
+                .await
+                .expect("类型过滤");
+            txn.rollback().await.unwrap();
+            items
+        })
+        .await;
+        assert_eq!(assets.len(), 2, "asset 只应命中 1001/1002");
+
+        // 分页：page_size=2 取第二页只剩 1 条，total 仍是 3
+        let filter_page = AccountFilter {
+            page: Some(2),
+            page_size: Some(2),
+            ..Default::default()
+        };
+        let (second, total_all) = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let items = svc
+                .list_accounts(tenant, &filter_page, "zh", &mut txn)
+                .await
+                .expect("分页");
+            let total = svc
+                .count_accounts(tenant, &filter_page, &mut txn)
+                .await
+                .expect("计数");
+            txn.rollback().await.unwrap();
+            (items, total)
+        })
+        .await;
+        assert_eq!(second.len(), 1, "第二页只剩 1 条");
+        assert_eq!(second[0].code, "2202", "按 code 升序的第二页");
+        assert_eq!(total_all, 3, "total 是全量而非当前页");
+
+        cleanup_accounts(&db, tenant).await;
+    }
+
     /// 按 code 查询：en 优先取 name_en，zh 取 name。
     #[tokio::test]
     async fn get_account_by_code_locale_en_prefers_name_en() {
@@ -377,7 +654,7 @@ mod b3_account_db_tests {
             async {
                 let mut txn = pool.begin().await.unwrap();
                 let out = svc
-                    .list_accounts(tenant_a, "zh", &mut txn)
+                    .list_accounts(tenant_a, &AccountFilter::default(), "zh", &mut txn)
                     .await
                     .expect("列表 A");
                 txn.rollback().await.unwrap();
@@ -393,7 +670,7 @@ mod b3_account_db_tests {
             async {
                 let mut txn = pool.begin().await.unwrap();
                 let out = svc
-                    .list_accounts(tenant_b, "zh", &mut txn)
+                    .list_accounts(tenant_b, &AccountFilter::default(), "zh", &mut txn)
                     .await
                     .expect("列表 B");
                 txn.rollback().await.unwrap();

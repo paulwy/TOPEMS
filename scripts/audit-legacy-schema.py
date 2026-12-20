@@ -36,7 +36,19 @@ DSN = os.environ.get('TOPEMS_AUDIT_DSN') or 'dbname=topems_prod'
 
 # plugin_finance：表与 finance.accounting_subjects 同构、0 行，但
 # lib/shared-boundary/tests/basic.rs 拿它做跨 schema 边界测试，删它要先改测试。
-PLUGIN_ALLOW = {'plugin_finance'}
+#
+# 2026-12-12：白名单原来只有 plugin_finance，而 database/migrations/000_create_schemas.sql
+# 一次就 CREATE SCHEMA IF NOT EXISTS 了 20 个 plugin_*。结果是「凡是由迁移链建出来的库必然判红」
+# （本地 topems / gate_v4 各 15 个红；生产快照里只剩 plugin_finance，所以生产侥幸绿）。
+# 本门禁的目的是「不许再长出新的一次性 schema」，不是让基线迁移自己犯规：
+# 基线创建的那 20 个按历史遗留登记，后续新增仍照拦——要加就得改这里、走评审。
+PLUGIN_ALLOW_BASELINE = {
+    'plugin_ai', 'plugin_bi', 'plugin_crm', 'plugin_ehs', 'plugin_erp', 'plugin_finance',
+    'plugin_gis', 'plugin_hrm', 'plugin_integration', 'plugin_lims', 'plugin_mes',
+    'plugin_mobile', 'plugin_pdm', 'plugin_pm', 'plugin_portal', 'plugin_qms',
+    'plugin_report', 'plugin_rs', 'plugin_scm', 'plugin_wms',
+}
+PLUGIN_ALLOW = PLUGIN_ALLOW_BASELINE
 
 # lims 里还在用的旧表（非 qa_ 前缀、未归档）：有真实引用，逐表另议。
 LIMS_SERVING = {'lims_inspection_records', 'lims_safety_tasks', 'maintenance_records'}

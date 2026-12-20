@@ -5,11 +5,22 @@
 # JWT_SECRET、JWT_REFRESH_SECRET、ENCRYPTION_KEY、ENCRYPTION_MASTER_KEY、SMTP_PASSWORD
 # 全部明文写在 EnvironmentVariables 里。已迁到 macOS System Keychain，
 # 由 scripts/deploy/launch-with-keychain.sh 启动时注入。
+# 2026-12-15：INTERNAL_API_TOKEN 同值迁入 login Keychain（account=topems）并加入
+# TOPEMS_KEYCHAIN_KEYS，本门禁同步覆盖该键，防止以后再把服务间 token 写回 plist。
 #
 # 本门禁防止后续手改把密钥又写回 plist（Keychain 锁定时排查问题很容易这么干）。
 #
 # 用法：bash scripts/ci/check-launchd-secrets.sh
 # 退出码：0=合规 1=发现明文密钥 0=跳过（目录不存在时）
+#
+# 开发/临时单元豁免口径（hbtykj 建议）：
+#   - 本门禁只扫描 GATE_LAUNCHD_DIR（默认 ~/Library/LaunchAgents）下匹配 com.topems*.plist
+#     的【已安装 launchd 单元】。刻意不提供“行内忽略标记”，因为那会成为明文密钥的绕过口。
+#   - 本地开发/临时调试若确需明文 token：不要把它放进 LaunchAgents 下的 com.topems*.plist；
+#     改用环境变量注入、非 com.topems 前缀的临时文件名，或用 GATE_LAUNCHD_DIR 指向独立夹具
+#     目录（本脚本 --selftest 即如此）。临时单元用完即删，不要长期留在 LaunchAgents。
+#   - 新增敏感键时，除在下方正则登记外，还要同步 launch-with-keychain.sh 的键名、
+#     secret-rotation.md 的键清单，以及本文件 selftest 的正/反例。
 
 set -uo pipefail
 
@@ -39,14 +50,29 @@ EOP
 <key>EnvironmentVariables</key>
 <dict>
   <key>TOPEMS_KEYCHAIN_KEYS</key>
-  <string>DATABASE_URL,JWT_SECRET</string>
+  <string>DATABASE_URL JWT_SECRET INTERNAL_API_TOKEN</string>
 </dict>
 EOP
   if GATE_LAUNCHD_DIR="$tmp/plist" bash "$0" >/dev/null 2>&1; then
-    echo "  ok   Keychain 引用 → 放行"
+    echo "  ok   Keychain 引用（含 INTERNAL_API_TOKEN 键名）→ 放行"
   else
     echo "  FAIL Keychain 引用被误拦"
     fails=$((fails + 1))
+  fi
+
+  # INTERNAL_API_TOKEN 明文内联必须被拦（2026-12-15 迁移后补的回归用例）。
+  cat >"$tmp/plist/com.topems.server.plist" <<'EOP'
+<key>EnvironmentVariables</key>
+<dict>
+  <key>INTERNAL_API_TOKEN</key>
+  <string>internal-token-fixture-0123456789</string>
+</dict>
+EOP
+  if GATE_LAUNCHD_DIR="$tmp/plist" bash "$0" >/dev/null 2>&1; then
+    echo "  FAIL 明文 INTERNAL_API_TOKEN 未被拦截（rc=0）"
+    fails=$((fails + 1))
+  else
+    echo "  ok   明文 INTERNAL_API_TOKEN → 拦截"
   fi
 
   rm -rf "$tmp/plist"
@@ -89,7 +115,7 @@ for f in $files; do
   # 1) 连接串内嵌口令：scheme://user:pass@
   dsn="$(grep -nE '://[^<:@/ ]+:[^<@/ ]{6,}@' "$f" 2>/dev/null || true)"
   # 2) 敏感键的值非空（值在下一行 <string>...</string>）
-  keys="$(grep -nA1 -E '<key>(DATABASE_URL|MIGRATE_URL|JWT_SECRET|JWT_REFRESH_SECRET|ENCRYPTION_KEY|ENCRYPTION_MASTER_KEY|SMTP_PASSWORD)</key>' "$f" 2>/dev/null \
+  keys="$(grep -nA1 -E '<key>(DATABASE_URL|MIGRATE_URL|JWT_SECRET|JWT_REFRESH_SECRET|ENCRYPTION_KEY|ENCRYPTION_MASTER_KEY|SMTP_PASSWORD|INTERNAL_API_TOKEN)</key>' "$f" 2>/dev/null \
     | grep -E '<string>.+</string>' || true)"
   if [ -n "$dsn" ] || [ -n "$keys" ]; then
     issues="${issues}
