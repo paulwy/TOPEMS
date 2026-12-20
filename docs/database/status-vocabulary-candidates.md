@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-20T20:49:28.110Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-20T21:29:21.183Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,7 +8,7 @@
 
 ## 汇总
 
-- 前端：41 个域、515 个不同值
+- 前端：41 个域、517 个不同值
 - 后端：29 个服务、708 个不同值
 - 代码用到但库内无任何约束覆盖的值：863 个（前端+后端合计）
 
@@ -55,7 +55,7 @@
 | tms | 14 | 38 | 8 |
 | ui | 7 | 27 | 7（该 schema 无任何 status 约束） |
 | web-shared | 64 | 411 | 64（该 schema 无任何 status 约束） |
-| wms | 14 | 56 | 11 |
+| wms | 16 | 58 | 11 |
 | workflow | 12 | 38 | 12（该 schema 无任何 status 约束） |
 
 <details><summary>展开明细</summary>
@@ -218,7 +218,7 @@ active(8)、**cancelled**(6)、**pending**(4)、**in_transit**(4)、inactive(3)�
 
 ### wms
 
-pending(9)、completed(8)、**planned**(6)、**confirmed**(5)、**received**(5)、**shipped**(4)、in_progress(4)、**cancelled**(4)、**picking**(3)、**receiving**(2)、**picked**(2)、**packing**(2)、**quality_check**(1)、**created**(1)
+pending(9)、completed(8)、**planned**(6)、**confirmed**(5)、**received**(5)、**shipped**(4)、in_progress(4)、**cancelled**(4)、**picking**(3)、**receiving**(2)、**picked**(2)、**packing**(2)、**quality_check**(1)、active(1)、approved(1)、**created**(1)
 
 ### workflow
 

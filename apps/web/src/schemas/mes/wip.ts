@@ -30,7 +30,7 @@ export const wipSchema: EntitySchema = {
       listWidth: 140,
     },
     {
-      name: 'order_number',
+      name: 'order_no',
       label: i18n.t('mes.wip.k3'),
       type: 'text',
       readonly: true,
@@ -41,17 +41,19 @@ export const wipSchema: EntitySchema = {
       label: i18n.t('mes.wip.k4'),
       type: 'text',
       showInList: false,
+      // 后端 UpdateWipRequest 不接受产品信息，编辑态只读
+      readonlyOnEdit: true,
       validation: [{ type: 'maxLength', value: 256 }],
     },
     {
-      name: 'process_name',
+      name: 'current_process_name',
       label: i18n.t('mes.wip.k5'),
       type: 'text',
       readonly: true,
       listWidth: 120,
     },
     {
-      name: 'work_station_name',
+      name: 'current_work_station_name',
       label: i18n.t('mes.wip.k6'),
       type: 'text',
       readonly: true,
@@ -66,24 +68,11 @@ export const wipSchema: EntitySchema = {
       listWidth: 100,
     },
     {
-      name: 'completed_quantity',
-      label: i18n.t('mes.wip.k8'),
-      type: 'number',
-      align: 'right',
-      showInList: false,
-    },
-    {
-      name: 'wip_quantity',
-      label: i18n.t('mes.wip.k9'),
-      type: 'number',
-      align: 'right',
-      showInList: false,
-    },
-    {
       name: 'unit',
       label: i18n.t('mes.wip.k10'),
       type: 'text',
       showInList: false,
+      readonlyOnEdit: true,
     },
     {
       name: 'batch_no',
@@ -97,6 +86,7 @@ export const wipSchema: EntitySchema = {
       label: i18n.t('mes.wip.k12'),
       type: 'text',
       listWidth: 100,
+      readonlyOnEdit: true,
       validation: [{ type: 'maxLength', value: 128 }],
     },
     {
@@ -117,13 +107,13 @@ export const wipSchema: EntitySchema = {
       validation: [{ type: 'maxLength', value: 32 }],
     },
     {
-      name: 'inbound_time',
+      name: 'start_time',
       label: i18n.t('mes.wip.k18'),
       type: 'datetime',
       showInList: false,
     },
     {
-      name: 'outbound_time',
+      name: 'last_transfer_time',
       label: i18n.t('mes.wip.k19'),
       type: 'datetime',
       showInList: false,
@@ -138,7 +128,7 @@ export const wipSchema: EntitySchema = {
         row.created_at ? new Date(row.created_at as string).toLocaleString('zh-CN') : '-',
     },
     {
-      name: 'remarks',
+      name: 'notes',
       label: i18n.t('mes.wip.k21'),
       type: 'textarea',
       showInList: false,
@@ -147,16 +137,16 @@ export const wipSchema: EntitySchema = {
 
   list: {
     columns: [
-      'order_number',
-      'process_name',
-      'work_station_name',
+      'order_no',
+      'current_process_name',
+      'current_work_station_name',
       'quantity',
       'batch_no',
       'operator',
       'status',
       'created_at',
     ],
-    searchFields: ['order_number', 'batch_no', 'operator'],
+    searchFields: ['order_no', 'batch_no', 'operator'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
@@ -194,30 +184,22 @@ export const wipSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('mes.wip.k32'),
-      fields: [
-        'order_id',
-        'product_name',
-        'quantity',
-        'completed_quantity',
-        'wip_quantity',
-        'unit',
-        'batch_no',
-      ],
+      fields: ['order_id', 'product_name', 'quantity', 'unit', 'batch_no'],
     },
     {
       title: i18n.t('mes.wip.k33'),
       fields: [
-        'process_name',
-        'work_station_name',
+        'current_process_name',
+        'current_work_station_name',
         'operator',
         'status',
-        'inbound_time',
-        'outbound_time',
+        'start_time',
+        'last_transfer_time',
       ],
     },
     {
       title: i18n.t('mes.wip.k34'),
-      fields: ['order_number', 'created_at', 'remarks'],
+      fields: ['order_no', 'created_at', 'notes'],
     },
   ],
 
