@@ -137,7 +137,7 @@ concurrency:
   # 同一分支再从零重跑。push 侧改为只靠 `scripts/ci/sweep-stale-runs.py` 清「已被更新 sha
   # 取代的 queued/pending run」（它不碰 in_progress），这样每条跑起来的 run 都能跑完
   # 并给出结论，过期排队由 15 分钟一次的清扫器收敛。
-  # [K57 · 2026-12-19] PR 侧改为 cancel-in-progress: true。K39 当初的取舍前提是「槽位有限、
+  # [K72 · 2026-12-19] PR 侧改为 cancel-in-progress: true。K39 当初的取舍前提是「槽位有限、
   # 被砍的重活白烧」，但 2026-12-19 实测到了它的反面代价：一个 45 分钟上限的活（Rust Tests）
   # 卡在 lane 上时，同分支新 push 的 run 会一直 pending —— 先是 50 分钟不动（旧 head c9ab5e8c8
   # 的 Rust Tests 占着 lane，cancel 无效），
@@ -2045,6 +2045,14 @@ jobs:
         # 必须等于 route-graph 抽到的挂载路径（含 nest 前缀）。
         # 复用上一步的抽取产物，不再自行重跑抽取器。
         run: python3 scripts/ci/check-route-annotation-paths.py --strict --live-csv "$ROUTE_GRAPH_CSV"
+
+      - name: Run annotation gate consistency（注解权限码 vs 真实路由权限门）
+        # 前一步只验 path 存在、security 棘轮只数数量，都发现不了「码合法但不是这条
+        # handler 实际经过的门」（#1553 list_templates 写成 workflow:read、真实挂 doc:read）。
+        # route-graph 额外输出 perm 列（.layer(require_permission(..)) / from_fn_with_state(..)
+        # / require_any_permission / guarded(..) / admin_only / require_module_*），本步逐条比对注解
+        # security 码与真实门；存量按文件计数基线只降不升（docs/api/annotation-gate-baseline.json）。
+        run: python3 scripts/ci/check-annotation-gate-consistency.py --strict --live-csv "$ROUTE_GRAPH_CSV"
 
       - name: Run OpenAPI spec floor gate（防并集被覆盖回退）
         # docs/api/openapi.json 是多源并集产物：只跑 openapi-gen 就覆盖提交会整片抹掉
