@@ -279,7 +279,7 @@ const ReportResult: React.FC<{ result: ReportAssistantResponse }> = ({ result })
       )}
       {result.sql && (
         <Paper
-          sx={{ p: 1.5, mb: 2, bgcolor: 'grey.50' }}
+          sx={{ p: 1.5, mb: 2, bgcolor: 'var(--surface-2)' }}
           variant='outlined'
         >
           <Typography

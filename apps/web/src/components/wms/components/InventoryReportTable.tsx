@@ -49,7 +49,7 @@ export const InventoryReportABCTable: React.FC<InventoryReportABCTableProps> = (
         <TableContainer>
           <Table size='small'>
             <TableHead>
-              <TableRow sx={{ bgcolor: 'grey.100' }}>
+              <TableRow sx={{ bgcolor: 'var(--surface-2)' }}>
                 <TableCell>{t('wms.inventory_report_page.col_category')}</TableCell>
                 <TableCell align='right'>{t('wms.inventory_report_page.col_sku_count')}</TableCell>
                 <TableCell align='right'>
@@ -135,7 +135,7 @@ export const InventoryReportTurnoverTable: React.FC<InventoryReportTurnoverTable
         <TableContainer>
           <Table size='small'>
             <TableHead>
-              <TableRow sx={{ bgcolor: 'grey.100' }}>
+              <TableRow sx={{ bgcolor: 'var(--surface-2)' }}>
                 <TableCell>{t('wms.inventory_report_page.col_period')}</TableCell>
                 <TableCell align='right'>
                   {t('wms.inventory_report_page.col_turnover_rate')}
@@ -199,7 +199,7 @@ export const InventoryReportValueByWarehouseTable: React.FC<
         <TableContainer>
           <Table size='small'>
             <TableHead>
-              <TableRow sx={{ bgcolor: 'grey.100' }}>
+              <TableRow sx={{ bgcolor: 'var(--surface-2)' }}>
                 <TableCell>{t('wms.inventory_report_page.col_warehouse')}</TableCell>
                 <TableCell align='right'>{t('wms.inventory_report_page.col_sku_count')}</TableCell>
                 <TableCell align='right'>{t('wms.inventory_report_page.col_quantity')}</TableCell>

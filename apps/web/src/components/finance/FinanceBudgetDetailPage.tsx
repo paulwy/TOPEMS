@@ -151,7 +151,14 @@ const FinanceBudgetDetailPage: React.FC = () => {
             mb: 3,
           }}
         >
-          <Box sx={{ bgcolor: 'grey.50', borderRadius: 3, p: 3, textAlign: 'center' }}>
+          <Box
+            sx={{
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-lg, 12px)',
+              p: 3,
+              textAlign: 'center',
+            }}
+          >
             <DollarSign sx={{ width: 32, height: 32, color: 'primary.main', mb: 1 }} />
             <Typography
               variant='h4'
@@ -166,7 +173,14 @@ const FinanceBudgetDetailPage: React.FC = () => {
               {t('finance.finance_budget_detail_page.e2')}
             </Typography>
           </Box>
-          <Box sx={{ bgcolor: 'grey.50', borderRadius: 3, p: 3, textAlign: 'center' }}>
+          <Box
+            sx={{
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-lg, 12px)',
+              p: 3,
+              textAlign: 'center',
+            }}
+          >
             <TrendingUp sx={{ width: 32, height: 32, color: 'warning.700', mb: 1 }} />
             <Typography
               variant='h4'
@@ -181,7 +195,14 @@ const FinanceBudgetDetailPage: React.FC = () => {
               {t('finance.finance_budget_detail_page.e3')}
             </Typography>
           </Box>
-          <Box sx={{ bgcolor: 'grey.50', borderRadius: 3, p: 3, textAlign: 'center' }}>
+          <Box
+            sx={{
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-lg, 12px)',
+              p: 3,
+              textAlign: 'center',
+            }}
+          >
             <CheckCircle2 sx={{ width: 32, height: 32, color: 'success.700', mb: 1 }} />
             <Typography
               variant='h4'
@@ -196,7 +217,14 @@ const FinanceBudgetDetailPage: React.FC = () => {
               {t('finance.finance_budget_detail_page.e4')}
             </Typography>
           </Box>
-          <Box sx={{ bgcolor: 'grey.50', borderRadius: 3, p: 3, textAlign: 'center' }}>
+          <Box
+            sx={{
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-lg, 12px)',
+              p: 3,
+              textAlign: 'center',
+            }}
+          >
             <Chip
               label={statusConfig.label}
               color={statusConfig.color}
@@ -207,7 +235,7 @@ const FinanceBudgetDetailPage: React.FC = () => {
               <LinearProgress
                 variant='determinate'
                 value={budget.usageRate}
-                sx={{ height: 8, borderRadius: 1, mb: 1 }}
+                sx={{ height: 8, borderRadius: 'var(--radius-sm, 4px)', mb: 1 }}
               />
               <Typography variant='body2'>
                 {t('finance.finance_budget_detail_page.l1')} <strong>{budget.usageRate}%</strong>
@@ -280,7 +308,7 @@ const FinanceBudgetDetailPage: React.FC = () => {
       <Box
         sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: 3 }}
       >
-        <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+        <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
             <Typography
               variant='body2'
@@ -298,7 +326,7 @@ const FinanceBudgetDetailPage: React.FC = () => {
           <LinearProgress
             variant='determinate'
             value={50}
-            sx={{ height: 8, borderRadius: 1 }}
+            sx={{ height: 8, borderRadius: 'var(--radius-sm, 4px)' }}
           />
           <Typography
             variant='caption'
@@ -308,7 +336,7 @@ const FinanceBudgetDetailPage: React.FC = () => {
             {t('finance.finance_budget_detail_page.e8')}
           </Typography>
         </Box>
-        <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+        <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
             <Typography
               variant='body2'
@@ -327,7 +355,7 @@ const FinanceBudgetDetailPage: React.FC = () => {
             variant='determinate'
             value={budget.usageRate}
             color={budget.usageRate > 80 ? 'error' : 'primary'}
-            sx={{ height: 8, borderRadius: 1 }}
+            sx={{ height: 8, borderRadius: 'var(--radius-sm, 4px)' }}
           />
           <Typography
             variant='caption'
@@ -339,7 +367,7 @@ const FinanceBudgetDetailPage: React.FC = () => {
               : t('finance.finance_budget_detail_page.normal_1')}
           </Typography>
         </Box>
-        <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+        <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
             <Typography
               variant='body2'
@@ -357,7 +385,7 @@ const FinanceBudgetDetailPage: React.FC = () => {
           <LinearProgress
             variant='determinate'
             value={65}
-            sx={{ height: 8, borderRadius: 1 }}
+            sx={{ height: 8, borderRadius: 'var(--radius-sm, 4px)' }}
           />
           <Typography
             variant='caption'
@@ -460,7 +488,7 @@ const FinanceBudgetDetailPage: React.FC = () => {
               mb: 3,
             }}
           >
-            <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>
+            <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}>
               <AlertCircle sx={{ width: 24, height: 24, color: 'warning.700', mb: 1 }} />
               <Typography
                 variant='subtitle2'
@@ -479,7 +507,7 @@ const FinanceBudgetDetailPage: React.FC = () => {
                 {t('finance.finance_budget_detail_page.e1')}
               </Typography>
             </Box>
-            <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>
+            <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}>
               <CheckCircle2 sx={{ width: 24, height: 24, color: 'success.700', mb: 1 }} />
               <Typography
                 variant='subtitle2'

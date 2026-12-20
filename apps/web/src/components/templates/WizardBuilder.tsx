@@ -202,7 +202,7 @@ export function WizardBuilder({
           variant='determinate'
           value={progress}
           color={progress === 100 ? 'success' : 'primary'}
-          sx={{ borderRadius: 1, height: 8 }}
+          sx={{ borderRadius: 'var(--radius-sm, 4px)', height: 8 }}
         />
       </Box>
     );
@@ -257,7 +257,7 @@ export function WizardBuilder({
         nestedTables,
       };
       return (
-        <Paper sx={{ borderRadius: 2, p: 4 }}>
+        <Paper sx={{ borderRadius: 'var(--radius-md, 8px)', p: 4 }}>
           <Box sx={{ mb: 3 }}>
             <Typography
               variant='h6'
@@ -285,7 +285,7 @@ export function WizardBuilder({
     const stepNestedTables = nestedTables.filter((nt) => step.fields.includes(nt.field));
 
     return (
-      <Paper sx={{ borderRadius: 2, p: 4 }}>
+      <Paper sx={{ borderRadius: 'var(--radius-md, 8px)', p: 4 }}>
         <Box sx={{ mb: 3 }}>
           <Typography
             variant='h6'
@@ -375,7 +375,12 @@ export function WizardBuilder({
             return (
               <Box
                 key={field.name}
-                sx={{ p: 1, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}
+                sx={{
+                  p: 1,
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  borderRadius: 'var(--radius-sm, 4px)',
+                }}
               >
                 <Typography
                   variant='caption'
@@ -416,7 +421,7 @@ export function WizardBuilder({
     <Paper
       sx={{
         p: 2,
-        borderRadius: 2,
+        borderRadius: 'var(--radius-md, 8px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',

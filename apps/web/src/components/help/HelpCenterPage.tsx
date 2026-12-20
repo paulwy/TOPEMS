@@ -313,7 +313,7 @@ export const HelpCenterPage: React.FC = () => {
                     <Card
                       key={faq.id}
                       sx={{
-                        borderRadius: 1,
+                        borderRadius: 'var(--radius-sm, 4px)',
                         cursor: 'pointer',
                         transition: 'box-shadow 0.2s',
                         '&:hover': { boxShadow: theme.shadows[2] },
@@ -393,14 +393,14 @@ export const HelpCenterPage: React.FC = () => {
               ))}
             </Stack>
 
-            <Card sx={{ mt: 6, borderRadius: 2 }}>
+            <Card sx={{ mt: 6, borderRadius: 'var(--radius-md, 8px)' }}>
               <CardContent>
                 <Box sx={{ display: 'flex', gap: 3, mb: 3 }}>
                   <Box
                     sx={{
                       width: 48,
                       height: 48,
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                       bgcolor: 'primary.50',
                       display: 'flex',
                       alignItems: 'center',
@@ -427,7 +427,7 @@ export const HelpCenterPage: React.FC = () => {
                 <Button
                   fullWidth
                   variant='contained'
-                  sx={{ textTransform: 'none', borderRadius: 1 }}
+                  sx={{ textTransform: 'none', borderRadius: 'var(--radius-sm, 4px)' }}
                 >
                   {i18n.t('pages.help_center_page.k3')}
                 </Button>
@@ -444,7 +444,7 @@ export const HelpCenterPage: React.FC = () => {
         </Grid>
 
         <Box sx={{ mt: 8 }}>
-          <Card sx={{ borderRadius: 2 }}>
+          <Card sx={{ borderRadius: 'var(--radius-md, 8px)' }}>
             <CardContent>
               <Grid
                 container

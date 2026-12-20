@@ -78,7 +78,7 @@ export default function MesCapacityUtilizationPage() {
                   display: 'inline-block',
                   px: 1,
                   py: 0.5,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   fontSize: designTokens.typography.fontSize.scale['0.75rem'],
                   bgcolor: isBottleneck ? theme.palette.error[100] : theme.palette.success[100],
                   color: isBottleneck ? theme.palette.error[700] : theme.palette.success[700],

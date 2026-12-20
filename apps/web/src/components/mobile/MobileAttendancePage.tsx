@@ -484,7 +484,7 @@ const MobileAttendancePage: React.FC = () => {
                   elevation={0}
                   sx={{
                     p: 3,
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                     mb: 3,
                     textAlign: 'center',
                     background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
@@ -598,7 +598,7 @@ const MobileAttendancePage: React.FC = () => {
                   elevation={0}
                   sx={{
                     p: 2,
-                    borderRadius: 2,
+                    borderRadius: 'var(--radius-md, 8px)',
                     mb: 3,
                     border: 1,
                     borderColor: 'divider',
@@ -620,7 +620,7 @@ const MobileAttendancePage: React.FC = () => {
                 <Paper
                   elevation={0}
                   sx={{
-                    borderRadius: 2,
+                    borderRadius: 'var(--radius-md, 8px)',
                     border: 1,
                     borderColor: 'divider',
                     overflow: 'hidden',
@@ -782,7 +782,7 @@ const MobileAttendancePage: React.FC = () => {
                         width: 64,
                         height: 64,
                         borderRadius: '50%',
-                        bgcolor: 'grey.100',
+                        bgcolor: 'var(--surface-2)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -817,7 +817,7 @@ const MobileAttendancePage: React.FC = () => {
                             mx: 2,
                             mb: 2,
                             p: 2,
-                            borderRadius: 2,
+                            borderRadius: 'var(--radius-md, 8px)',
                             border: 1,
                             borderColor: 'divider',
                           }}

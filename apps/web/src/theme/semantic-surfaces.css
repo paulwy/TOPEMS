@@ -1,0 +1,53 @@
+/**
+ * 语义表面令牌（全局入口）
+ *
+ * 为什么单独一个文件：
+ *   `redesign-tokens.css` 只被 28 个组件 *局部 import*，而这些组件全部走
+ *   createSafeLazy / 动态 import → 对应的 CSS 只在那些 chunk 加载后才有值。
+ *   业务组件里大量 `var(--surface-2)` / `var(--surface-3)` 一旦在没有加载到这些
+ *   chunk 的路由上求值，变量未定义 → background-color 在计算值阶段失效，回落到
+ *   初始值 transparent（不是回落成灰色），面板底色会直接消失。
+ *
+ *   因此把「被全局组件依赖」的表面色与渐变前景令牌提到这里，由 `src/index.css`
+ *   在入口统一 import，保证任何路由下都有值。`redesign-tokens.css` 转而
+ *   @import 本文件，避免两处各写一份、取值漂移。
+ *
+ * ⚠ 改取值时同时看 `theme.ts` 里 MUI palette 的 background.paper / default，
+ *   两边视觉要对得上（暗色 #111113 系，亮色 #ffffff 系）。
+ */
+
+:root {
+  /* 表面层：1=卡片 2=面板 3=更高一层 4=浮层 */
+  --surface-1: #111113;
+  --surface-2: #1a1a1d;
+  --surface-3: #232326;
+  --surface-4: #2c2c30;
+
+  /* 渐变/实体色块上的前景（不随主题翻转，Banner 本身是有色渐变） */
+  --surface-on-accent: rgba(255, 255, 255, 0.14);
+  --text-on-accent-muted: rgba(255, 255, 255, 0.86);
+
+  /* 顶部吸顶偏移（PageHeader + 全局 topbar 高度） */
+  --layout-sticky-top: 80px;
+}
+
+/* 浅色模式 */
+[data-theme='light'],
+.redesign-light {
+  --surface-1: #ffffff;
+  --surface-2: #f4f4f5;
+  --surface-3: #e4e4e7;
+  --surface-4: #d4d4d8;
+}
+
+/* 兜底：html 上没有 data-theme 时（首屏脚本未执行、微前端内嵌、单测环境），
+   按系统偏好解析，与 MUI 自身的 @media (prefers-color-scheme) 保持一致。
+   ⚠ 取值需与上面 [data-theme='light'] 块保持同步。 */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    --surface-1: #ffffff;
+    --surface-2: #f4f4f5;
+    --surface-3: #e4e4e7;
+    --surface-4: #d4d4d8;
+  }
+}

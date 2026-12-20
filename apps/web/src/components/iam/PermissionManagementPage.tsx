@@ -38,7 +38,7 @@ const headerContent = (
       bgcolor: 'var(--surface-2)',
       borderLeft: '3px solid',
       borderColor: 'info.main',
-      borderRadius: 1,
+      borderRadius: 'var(--radius-sm, 4px)',
       p: 2,
     }}
   >

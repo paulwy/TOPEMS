@@ -44,7 +44,7 @@ const ConfigDebugPage: React.FC = () => {
       showResetButton={false}
     >
       <Box sx={{ mt: 2 }}>
-        <Paper sx={{ borderRadius: 3, mb: 3, overflow: 'hidden' }}>
+        <Paper sx={{ borderRadius: 'var(--radius-lg, 12px)', mb: 3, overflow: 'hidden' }}>
           <CardHeader
             title={
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -52,7 +52,7 @@ const ConfigDebugPage: React.FC = () => {
                   sx={{
                     width: 36,
                     height: 36,
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -84,7 +84,7 @@ const ConfigDebugPage: React.FC = () => {
                 backgroundColor: theme.palette.grey[900],
                 color: theme.palette.grey[200],
                 padding: 16,
-                borderRadius: 8,
+                borderRadius: 'var(--radius-md, 8px)',
                 overflow: 'auto',
                 fontSize: 14,
               }}
@@ -93,7 +93,7 @@ const ConfigDebugPage: React.FC = () => {
             </pre>
           </CardContent>
         </Paper>
-        <Paper sx={{ borderRadius: 3, mb: 3, overflow: 'hidden' }}>
+        <Paper sx={{ borderRadius: 'var(--radius-lg, 12px)', mb: 3, overflow: 'hidden' }}>
           <CardHeader
             title={
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -101,7 +101,7 @@ const ConfigDebugPage: React.FC = () => {
                   sx={{
                     width: 36,
                     height: 36,
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -133,7 +133,7 @@ const ConfigDebugPage: React.FC = () => {
                 backgroundColor: theme.palette.grey[900],
                 color: theme.palette.grey[200],
                 padding: 16,
-                borderRadius: 8,
+                borderRadius: 'var(--radius-md, 8px)',
                 overflow: 'auto',
                 fontSize: 14,
               }}
@@ -142,7 +142,7 @@ const ConfigDebugPage: React.FC = () => {
             </pre>
           </CardContent>
         </Paper>
-        <Paper sx={{ borderRadius: 3, overflow: 'hidden' }}>
+        <Paper sx={{ borderRadius: 'var(--radius-lg, 12px)', overflow: 'hidden' }}>
           <CardHeader
             title={
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -150,7 +150,7 @@ const ConfigDebugPage: React.FC = () => {
                   sx={{
                     width: 36,
                     height: 36,
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -182,7 +182,7 @@ const ConfigDebugPage: React.FC = () => {
                 backgroundColor: theme.palette.grey[900],
                 color: theme.palette.grey[200],
                 padding: 16,
-                borderRadius: 8,
+                borderRadius: 'var(--radius-md, 8px)',
                 overflow: 'auto',
                 fontSize: 14,
                 fontFamily: 'monospace',

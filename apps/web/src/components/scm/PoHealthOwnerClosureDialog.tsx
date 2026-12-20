@@ -218,7 +218,7 @@ export default function PoHealthOwnerClosureDialog({
                                 variant='determinate'
                                 value={Math.min(100, r.closureRate)}
                                 color={unassigned ? 'warning' : 'primary'}
-                                sx={{ flex: 1, height: 6, borderRadius: 3 }}
+                                sx={{ flex: 1, height: 6, borderRadius: 'var(--radius-lg, 12px)' }}
                               />
                               <Typography
                                 variant='caption'

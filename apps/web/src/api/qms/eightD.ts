@@ -57,6 +57,7 @@ export const eightDApi = {
       problem_description: data.problemDescription,
       d2_problem_description: data.problemDescription,
       severity: data.severity,
+      priority: data.priority,
       source: data.source,
       product_id: data.productId,
       product_name: data.productName,

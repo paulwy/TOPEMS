@@ -284,7 +284,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
               p: 1,
               color: 'common.white',
               '&:hover': { bgcolor: 'action.disabledBackground' },
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               minWidth: 'auto',
             }}
           >
@@ -345,7 +345,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
             error={!!errors.title}
             sx={{
               '& .MuiOutlinedInput-root': {
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 '&.Mui-error': { borderColor: 'error.main' },
               },
             }}
@@ -386,7 +386,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
               }))
             }
             placeholder={i18n.t('pages.report_builder.k91')}
-            sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
+            sx={{ '& .MuiOutlinedInput-root': { borderRadius: 'var(--radius-lg, 12px)' } }}
           />
         </Box>
       </Box>
@@ -426,7 +426,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
               sx={{
                 p: 2,
                 border: 2,
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 cursor: 'pointer',
                 borderColor: formData.reportType === type.type ? 'primary.main' : 'grey.200',
                 bgcolor: formData.reportType === type.type ? 'primary.light' : 'transparent',
@@ -490,7 +490,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
                   startDate: e.target.value,
                 }))
               }
-              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 'var(--radius-lg, 12px)' } }}
             />
           </Box>
           <Box>
@@ -511,7 +511,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
                   endDate: e.target.value,
                 }))
               }
-              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 'var(--radius-lg, 12px)' } }}
             />
           </Box>
         </Box>
@@ -573,7 +573,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
                 size='small'
                 sx={{
                   color: 'grey.700',
-                  '&:hover': { bgcolor: 'grey.100' },
+                  '&:hover': { bgcolor: 'var(--surface-2)' },
                 }}
               >
                 {i18n.t('pages.report_builder.k8')}
@@ -601,10 +601,10 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
                   alignItems: 'center',
                   p: 2,
                   border: 1,
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                   borderColor: 'grey.200',
                   cursor: 'pointer',
-                  '&:hover': { bgcolor: 'grey.50' },
+                  '&:hover': { bgcolor: 'var(--surface-2)' },
                 }}
               >
                 <Checkbox
@@ -668,7 +668,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
               sx={{
                 p: 2,
                 border: 2,
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 cursor: 'pointer',
                 borderColor: formData.format === format ? 'primary.main' : 'grey.200',
                 bgcolor: formData.format === format ? 'var(--surface-3)' : 'transparent',
@@ -707,7 +707,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
   const renderFooter = () => (
     <Box
       sx={{
-        bgcolor: 'grey.100',
+        bgcolor: 'var(--surface-2)',
         px: 3,
         py: 2,
         borderTop: 1,
@@ -753,10 +753,10 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
               disabled={submitting}
               variant='outlined'
               sx={{
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 borderColor: 'grey.300',
                 color: 'grey.700',
-                '&:hover': { bgcolor: 'grey.100' },
+                '&:hover': { bgcolor: 'var(--surface-2)' },
               }}
             >
               {i18n.t('pages.report_builder.k10')}
@@ -779,7 +779,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
                 <FileText sx={{ width: 16, height: 16 }} />
               )
             }
-            sx={{ borderRadius: 3 }}
+            sx={{ borderRadius: 'var(--radius-lg, 12px)' }}
           >
             {submitting ? i18n.t('pages.report_builder.k5') : i18n.t('pages.report_builder.k92')}
           </Button>
@@ -824,7 +824,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
         <Box
           sx={{
             bgcolor: 'background.paper',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             width: '100%',
             maxWidth: 896,
             maxHeight: '90vh',

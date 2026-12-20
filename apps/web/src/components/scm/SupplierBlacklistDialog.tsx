@@ -496,7 +496,14 @@ export default function SupplierBlacklistDialog({
           </TableContainer>
 
           {releaseTarget ? (
-            <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
+            <Box
+              sx={{
+                border: 1,
+                borderColor: 'divider',
+                borderRadius: 'var(--radius-sm, 4px)',
+                p: 1.5,
+              }}
+            >
               <Stack
                 direction='row'
                 spacing={1.5}

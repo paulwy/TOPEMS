@@ -16,7 +16,7 @@ const NotificationToast: React.FC<NotificationToastProps> = ({ type, message }) 
         right: 16,
         zIndex: (theme) => theme.zIndex.overlay,
         p: 2,
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         boxShadow: 2,
         bgcolor: type === 'success' ? 'success.main' : 'error.main',
         color: 'common.white',
