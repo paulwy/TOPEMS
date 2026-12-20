@@ -28,7 +28,7 @@ const StatCard = ({
           sx={{
             width: 48,
             height: 48,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             bgcolor: `${color}.50`,
             display: 'flex',
             alignItems: 'center',

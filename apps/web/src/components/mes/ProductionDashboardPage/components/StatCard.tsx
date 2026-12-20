@@ -20,7 +20,7 @@ const StatCard: React.FC<{
       elevation={0}
       sx={{
         p: 2.5,
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         border: '1px solid',
         borderColor: 'grey.200',
         backgroundColor: 'background.paper',
@@ -77,7 +77,7 @@ const StatCard: React.FC<{
           sx={{
             width: 44,
             height: 44,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',

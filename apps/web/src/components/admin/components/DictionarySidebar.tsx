@@ -98,7 +98,7 @@ const DictionarySidebar: React.FC<DictionarySidebarProps> = ({
                         onClick={() => onSelectType(type)}
                         sx={{
                           p: 1.5,
-                          borderRadius: 1,
+                          borderRadius: 'var(--radius-sm, 4px)',
                           cursor: 'pointer',
                           transition: 'all 0.2s',
                           border: 1,

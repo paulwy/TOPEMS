@@ -103,8 +103,8 @@ function GanttView() {
                 sx={{
                   position: 'relative',
                   height: 40,
-                  bgcolor: 'grey.50',
-                  borderRadius: 1,
+                  bgcolor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-sm, 4px)',
                   overflow: 'hidden',
                 }}
               >
@@ -135,7 +135,7 @@ function GanttView() {
                             top: 4,
                             bottom: 4,
                             bgcolor: bgColor,
-                            borderRadius: 0.5,
+                            borderRadius: 'var(--radius-xs, 2px)',
                             cursor: 'pointer',
                             display: 'flex',
                             alignItems: 'center',
@@ -279,7 +279,13 @@ const ProductionSchedulePage: React.FC = () => {
                 mb: 3,
               }}
             >
-              <Box sx={{ p: 2, bgcolor: theme.palette.secondary[100], borderRadius: 3 }}>
+              <Box
+                sx={{
+                  p: 2,
+                  bgcolor: theme.palette.secondary[100],
+                  borderRadius: 'var(--radius-lg, 12px)',
+                }}
+              >
                 <Typography
                   variant='body2'
                   sx={{ color: 'text.secondary' }}
@@ -293,7 +299,7 @@ const ProductionSchedulePage: React.FC = () => {
                   {scheduled}
                 </Typography>
               </Box>
-              <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 3 }}>
+              <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 'var(--radius-lg, 12px)' }}>
                 <Typography
                   variant='body2'
                   sx={{ color: 'text.secondary' }}
@@ -313,7 +319,7 @@ const ProductionSchedulePage: React.FC = () => {
                   bgcolor: 'var(--surface-2)',
                   borderLeft: '3px solid',
                   borderColor: 'success.main',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                 }}
               >
                 <Typography
@@ -335,7 +341,7 @@ const ProductionSchedulePage: React.FC = () => {
                   bgcolor: 'var(--surface-2)',
                   borderLeft: '3px solid',
                   borderColor: 'error.main',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                 }}
               >
                 <Typography
@@ -351,7 +357,9 @@ const ProductionSchedulePage: React.FC = () => {
                   {cancelled}
                 </Typography>
               </Box>
-              <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 3 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)' }}
+              >
                 <Typography
                   variant='body2'
                   sx={{ color: 'text.secondary' }}

@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-20T09:44:47.073Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-20T10:35:58.543Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,9 +8,9 @@
 
 ## 汇总
 
-- 前端：41 个域、523 个不同值
+- 前端：41 个域、521 个不同值
 - 后端：29 个服务、706 个不同值
-- 代码用到但库内无任何约束覆盖的值：868 个（前端+后端合计）
+- 代码用到但库内无任何约束覆盖的值：867 个（前端+后端合计）
 
 ## 前端词表
 
@@ -36,14 +36,14 @@
 | integration | 7 | 22 | 4 |
 | lims | 12 | 27 | 8 |
 | master | 10 | 15 | 10（该 schema 无任何 status 约束） |
-| mes | 37 | 119 | 24 |
+| mes | 36 | 119 | 24 |
 | mobile | 12 | 62 | 6 |
 | monitor | 9 | 27 | 9（该 schema 无任何 status 约束） |
 | notification | 4 | 6 | 4（该 schema 无任何 status 约束） |
 | oa | 4 | 5 | 4（该 schema 无任何 status 约束） |
 | pdm | 16 | 51 | 12 |
 | pm | 21 | 79 | 20 |
-| qms | 28 | 131 | 13 |
+| qms | 27 | 134 | 12 |
 | rd | 5 | 8 | 3 |
 | report | 3 | 7 | 3（2026-12-09 补登：bi 报表调度启用/暂停与看板导入（#985）、gauge 服务端生成（#988）、报表模板管理页（#975）新增 active/paused；仅改本域，不做全量重生。） |
 | scm | 30 | 145 | 19 |
@@ -142,7 +142,7 @@ completed(6)、**all**(5)、**in_progress**(4)、active(2)、**pending**(2)、**
 
 ### mes
 
-in_progress(13)、active(11)、completed(11)、pending(10)、inactive(5)、**fulfilled**(5)、running(4)、**maintenance**(4)、**draft**(4)、released(4)、**error**(4)、**idle**(3)、**approved**(3)、paused(3)、**loading**(3)、**submitted**(3)、**fault**(2)、**processing**(2)、**connected**(2)、**connecting**(2)、**reconnecting**(2)、**qualified**(2)、**all**(2)、cancelled(2)、**normal**(1)、**warning**(1)、**issued**(1)、**confirmed**(1)、**returned**(1)、**rejected**(1)、**in_use**(1)、**abnormal**(1)、**delayed**(1)、scheduled(1)、passed(1)、failed(1)、available(1)
+in_progress(13)、active(11)、completed(11)、pending(10)、**maintenance**(5)、**fulfilled**(5)、running(4)、**idle**(4)、inactive(4)、**draft**(4)、released(4)、**error**(4)、**approved**(3)、paused(3)、**loading**(3)、**submitted**(3)、**fault**(2)、**processing**(2)、**connected**(2)、**connecting**(2)、**reconnecting**(2)、**qualified**(2)、**all**(2)、cancelled(2)、**normal**(1)、**warning**(1)、**issued**(1)、**confirmed**(1)、**returned**(1)、**rejected**(1)、**in_use**(1)、**abnormal**(1)、**delayed**(1)、scheduled(1)、passed(1)、failed(1)
 
 ### mobile
 
@@ -170,7 +170,7 @@ active(11)、draft(5)、**completed**(5)、**approved**(4)、**all**(4)、**in_p
 
 ### qms
 
-completed(19)、cancelled(19)、in_progress(17)、closed(14)、open(7)、verified(6)、active(6)、**resolved**(5)、rejected(3)、pending(3)、**all**(3)、**pending_audit**(2)、**scheduled**(2)、containment(2)、root_cause(2)、permanent_action(2)、in_production(2)、**planned**(2)、**info**(2)、**default**(2)、**investigating**(2)、**draft**(2)、**rectified**(2)、in_design(1)、in_pilot(1)、**warning**(1)、**d1**(1)、**contained**(1)
+cancelled(22)、completed(19)、in_progress(18)、closed(13)、open(7)、verified(6)、active(6)、**resolved**(5)、rejected(3)、pending(3)、**planned**(3)、**all**(3)、**pending_audit**(2)、**scheduled**(2)、containment(2)、root_cause(2)、permanent_action(2)、in_production(2)、**info**(2)、**default**(2)、**investigating**(2)、**draft**(2)、**rectified**(2)、in_design(1)、in_pilot(1)、**warning**(1)、**contained**(1)
 
 ### rd
 

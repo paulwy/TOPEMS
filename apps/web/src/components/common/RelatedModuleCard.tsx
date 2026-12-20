@@ -62,7 +62,7 @@ const RelatedModuleCardInner: React.FC<RelatedModuleCardProps> = ({
     <Card
       variant='outlined'
       sx={{
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         border: '1px solid',
         borderColor: 'divider',
         ...sx,
@@ -102,7 +102,7 @@ const RelatedModuleCardInner: React.FC<RelatedModuleCardProps> = ({
               <Skeleton
                 key={i}
                 height={28}
-                sx={{ borderRadius: 1 }}
+                sx={{ borderRadius: 'var(--radius-sm, 4px)' }}
               />
             ))}
           </Box>

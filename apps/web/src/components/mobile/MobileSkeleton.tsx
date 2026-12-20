@@ -71,7 +71,7 @@ export const MobileSkeleton: React.FC<MobileSkeletonProps> = ({
               key={colIndex}
               sx={{
                 flex: 1,
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 overflow: 'hidden',
                 backgroundColor: theme.palette.background.paper,
               }}
@@ -113,7 +113,7 @@ export const MobileSkeleton: React.FC<MobileSkeletonProps> = ({
         variant='rectangular'
         width='100%'
         height={200}
-        sx={{ borderRadius: 2, mb: 2 }}
+        sx={{ borderRadius: 'var(--radius-md, 8px)', mb: 2 }}
       />
       {Array.from({ length: count }).map((_, index) => (
         <Box
@@ -130,7 +130,7 @@ export const MobileSkeleton: React.FC<MobileSkeletonProps> = ({
             variant='rectangular'
             width='100%'
             height={44}
-            sx={{ borderRadius: 1 }}
+            sx={{ borderRadius: 'var(--radius-sm, 4px)' }}
           />
         </Box>
       ))}
@@ -146,7 +146,7 @@ export const MobileSkeleton: React.FC<MobileSkeletonProps> = ({
             sx={{
               flex: 1,
               p: 2,
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               backgroundColor: theme.palette.background.paper,
             }}
           >
@@ -171,7 +171,7 @@ export const MobileSkeleton: React.FC<MobileSkeletonProps> = ({
             sx={{
               flex: 1,
               p: 2,
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               backgroundColor: theme.palette.background.paper,
             }}
           >
@@ -193,13 +193,13 @@ export const MobileSkeleton: React.FC<MobileSkeletonProps> = ({
         variant='rectangular'
         width='100%'
         height={180}
-        sx={{ borderRadius: 2, mb: 2 }}
+        sx={{ borderRadius: 'var(--radius-md, 8px)', mb: 2 }}
       />
       <Skeleton
         variant='rectangular'
         width='100%'
         height={150}
-        sx={{ borderRadius: 2 }}
+        sx={{ borderRadius: 'var(--radius-md, 8px)' }}
       />
     </Box>
   );

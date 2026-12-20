@@ -280,7 +280,7 @@ const DeviceTrackPanel: React.FC<DeviceTrackPanelProps> = ({ devicePoints, onClo
                 />
               }
               sx={{
-                bgcolor: 'grey.100',
+                bgcolor: 'var(--surface-2)',
                 '&:hover': { bgcolor: 'border.default' },
                 textTransform: 'none',
                 color: 'grey.700',
@@ -335,8 +335,8 @@ const DeviceTrackPanel: React.FC<DeviceTrackPanelProps> = ({ devicePoints, onClo
               endIcon={showStatistics ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
               sx={{
                 width: '100%',
-                bgcolor: 'grey.50',
-                '&:hover': { bgcolor: 'grey.100' },
+                bgcolor: 'var(--surface-2)',
+                '&:hover': { bgcolor: 'var(--surface-2)' },
                 textTransform: 'none',
                 py: 2,
               }}
@@ -360,7 +360,7 @@ const DeviceTrackPanel: React.FC<DeviceTrackPanelProps> = ({ devicePoints, onClo
                       bgcolor: 'var(--surface-2)',
                       borderLeft: '3px solid',
                       borderColor: 'primary.main',
-                      borderRadius: 3,
+                      borderRadius: 'var(--radius-lg, 12px)',
                       p: 3,
                     }}
                   >
@@ -392,7 +392,7 @@ const DeviceTrackPanel: React.FC<DeviceTrackPanelProps> = ({ devicePoints, onClo
                       bgcolor: 'var(--surface-2)',
                       borderLeft: '3px solid',
                       borderColor: 'success.main',
-                      borderRadius: 3,
+                      borderRadius: 'var(--radius-lg, 12px)',
                       p: 3,
                     }}
                   >
@@ -419,7 +419,7 @@ const DeviceTrackPanel: React.FC<DeviceTrackPanelProps> = ({ devicePoints, onClo
                   </Paper>
                 </Grid>
                 <Grid size={4}>
-                  <Paper sx={{ bgcolor: 'white7ed', borderRadius: 3, p: 3 }}>
+                  <Paper sx={{ bgcolor: 'white7ed', borderRadius: 'var(--radius-lg, 12px)', p: 3 }}>
                     <Box
                       sx={{
                         display: 'flex',
@@ -448,7 +448,7 @@ const DeviceTrackPanel: React.FC<DeviceTrackPanelProps> = ({ devicePoints, onClo
                       bgcolor: 'var(--surface-2)',
                       borderLeft: '3px solid',
                       borderColor: 'secondary.main',
-                      borderRadius: 3,
+                      borderRadius: 'var(--radius-lg, 12px)',
                       p: 3,
                     }}
                   >
@@ -475,7 +475,13 @@ const DeviceTrackPanel: React.FC<DeviceTrackPanelProps> = ({ devicePoints, onClo
                   </Paper>
                 </Grid>
                 <Grid size={4}>
-                  <Paper sx={{ bgcolor: 'grey.50', borderRadius: 3, p: 3 }}>
+                  <Paper
+                    sx={{
+                      bgcolor: 'var(--surface-2)',
+                      borderRadius: 'var(--radius-lg, 12px)',
+                      p: 3,
+                    }}
+                  >
                     <Box
                       sx={{
                         display: 'flex',
@@ -499,7 +505,13 @@ const DeviceTrackPanel: React.FC<DeviceTrackPanelProps> = ({ devicePoints, onClo
                   </Paper>
                 </Grid>
                 <Grid size={4}>
-                  <Paper sx={{ bgcolor: 'grey.50', borderRadius: 3, p: 3 }}>
+                  <Paper
+                    sx={{
+                      bgcolor: 'var(--surface-2)',
+                      borderRadius: 'var(--radius-lg, 12px)',
+                      p: 3,
+                    }}
+                  >
                     <Box
                       sx={{
                         display: 'flex',
@@ -525,7 +537,9 @@ const DeviceTrackPanel: React.FC<DeviceTrackPanelProps> = ({ devicePoints, onClo
               </Grid>
             )}
 
-            <Paper sx={{ bgcolor: 'grey.50', borderRadius: 3, p: 4 }}>
+            <Paper
+              sx={{ bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)', p: 4 }}
+            >
               <Typography
                 variant='body2'
                 sx={{ fontWeight: 500, color: 'grey.700', mb: 2 }}
@@ -651,7 +665,7 @@ const DeviceTrackPanel: React.FC<DeviceTrackPanelProps> = ({ devicePoints, onClo
             <Box
               sx={{
                 height: 256,
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 overflow: 'hidden',
                 border: 1,
                 borderColor: 'grey.200',

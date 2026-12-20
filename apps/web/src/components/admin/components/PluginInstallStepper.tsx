@@ -65,7 +65,15 @@ const PluginInstallStepper: React.FC<PluginInstallStepperProps> = ({
           >
             {i18n.t('admin.plugin_management_page.confirm_plugin_info_perms')}
           </Typography>
-          <Box sx={{ p: 2, mb: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+          <Box
+            sx={{
+              p: 2,
+              mb: 2,
+              border: 1,
+              borderColor: 'divider',
+              borderRadius: 'var(--radius-sm, 4px)',
+            }}
+          >
             <Typography
               variant='subtitle1'
               sx={{ fontWeight: 600 }}

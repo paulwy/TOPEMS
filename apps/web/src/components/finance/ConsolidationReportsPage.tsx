@@ -492,7 +492,9 @@ export default function ConsolidationReportsPage() {
           <DialogContent dividers>
             {selectedReport.total_assets && (
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 2, mb: 3 }}>
-                <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>
+                <Box
+                  sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+                >
                   <Typography
                     variant='body2'
                     color='text.secondary'
@@ -507,7 +509,13 @@ export default function ConsolidationReportsPage() {
                   </Typography>
                 </Box>
                 {selectedReport.total_liabilities && (
-                  <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>
+                  <Box
+                    sx={{
+                      p: 2,
+                      bgcolor: 'var(--surface-2)',
+                      borderRadius: 'var(--radius-sm, 4px)',
+                    }}
+                  >
                     <Typography
                       variant='body2'
                       color='text.secondary'
@@ -523,7 +531,13 @@ export default function ConsolidationReportsPage() {
                   </Box>
                 )}
                 {selectedReport.total_equity && (
-                  <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>
+                  <Box
+                    sx={{
+                      p: 2,
+                      bgcolor: 'var(--surface-2)',
+                      borderRadius: 'var(--radius-sm, 4px)',
+                    }}
+                  >
                     <Typography
                       variant='body2'
                       color='text.secondary'
@@ -539,7 +553,13 @@ export default function ConsolidationReportsPage() {
                   </Box>
                 )}
                 {selectedReport.net_profit && (
-                  <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>
+                  <Box
+                    sx={{
+                      p: 2,
+                      bgcolor: 'var(--surface-2)',
+                      borderRadius: 'var(--radius-sm, 4px)',
+                    }}
+                  >
                     <Typography
                       variant='body2'
                       color='text.secondary'

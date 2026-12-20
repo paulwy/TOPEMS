@@ -21,7 +21,7 @@ export const PreviewContent: React.FC<PreviewContentProps> = ({
     if (visibleFields.length === 0) return null;
 
     return (
-      <Paper sx={{ borderRadius: 1, overflow: 'hidden' }}>
+      <Paper sx={{ borderRadius: 'var(--radius-sm, 4px)', overflow: 'hidden' }}>
         {layout.showHeader && (
           <Box
             sx={{
@@ -29,7 +29,7 @@ export const PreviewContent: React.FC<PreviewContentProps> = ({
               gridTemplateColumns: visibleFields.map(() => '1fr').join(' '),
               px: 2,
               py: 1.5,
-              bgcolor: 'grey.100',
+              bgcolor: 'var(--surface-2)',
               fontWeight: 600,
             }}
           >
@@ -57,7 +57,7 @@ export const PreviewContent: React.FC<PreviewContentProps> = ({
                   py: 1.5,
                   borderBottom: idx < previewData.length - 1 ? 1 : 0,
                   borderColor: 'divider',
-                  '&:hover': { bgcolor: 'grey.50' },
+                  '&:hover': { bgcolor: 'var(--surface-2)' },
                 }}
               >
                 {visibleFields.map((field) => (
@@ -72,7 +72,7 @@ export const PreviewContent: React.FC<PreviewContentProps> = ({
             ))}
         </Box>
         {layout.showFooter && (
-          <Box sx={{ px: 2, py: 1.5, bgcolor: 'grey.50', textAlign: 'right' }}>
+          <Box sx={{ px: 2, py: 1.5, bgcolor: 'var(--surface-2)', textAlign: 'right' }}>
             <Typography
               variant='caption'
               sx={{ color: 'text.secondary' }}
@@ -94,7 +94,14 @@ export const PreviewContent: React.FC<PreviewContentProps> = ({
 
     if (!xField || yFields.length === 0) {
       return (
-        <Box sx={{ p: 6, textAlign: 'center', bgcolor: 'grey.50', borderRadius: 1 }}>
+        <Box
+          sx={{
+            p: 6,
+            textAlign: 'center',
+            bgcolor: 'var(--surface-2)',
+            borderRadius: 'var(--radius-sm, 4px)',
+          }}
+        >
           <BarChart3 sx={{ width: 48, height: 48, color: 'grey.300', mx: 'auto', mb: 2 }} />
           <Typography
             variant='body1'
@@ -115,7 +122,7 @@ export const PreviewContent: React.FC<PreviewContentProps> = ({
     ];
 
     return (
-      <Paper sx={{ p: 3, borderRadius: 1 }}>
+      <Paper sx={{ p: 3, borderRadius: 'var(--radius-sm, 4px)' }}>
         <Box
           sx={{
             height: 300,
@@ -183,7 +190,7 @@ export const PreviewContent: React.FC<PreviewContentProps> = ({
                     width: 12,
                     height: 12,
                     bgcolor: chartColors[idx % chartColors.length],
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                   }}
                 />
                 <Typography variant='caption'>{yField.label}</Typography>
@@ -212,7 +219,7 @@ export const PreviewContent: React.FC<PreviewContentProps> = ({
           .map((row, idx) => (
             <Paper
               key={idx}
-              sx={{ p: 2, borderRadius: 1 }}
+              sx={{ p: 2, borderRadius: 'var(--radius-sm, 4px)' }}
             >
               {visibleFields.map((field) => (
                 <Box

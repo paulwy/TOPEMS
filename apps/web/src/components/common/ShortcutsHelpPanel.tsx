@@ -34,7 +34,7 @@ const ShortcutsHelpPanel = ({ isOpen, onClose }: ShortcutsHelpPanelProps) => {
             sx={{
               width: 40,
               height: 40,
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               bgcolor: 'primary.50',
               display: 'flex',
               alignItems: 'center',
@@ -83,7 +83,7 @@ const ShortcutsHelpPanel = ({ isOpen, onClose }: ShortcutsHelpPanelProps) => {
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         p: 1.5,
-                        borderRadius: 0.5,
+                        borderRadius: 'var(--radius-xs, 2px)',
                         bgcolor: 'background.default',
                       }}
                     >

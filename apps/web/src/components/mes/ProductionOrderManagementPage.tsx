@@ -212,7 +212,7 @@ const ProductionOrderManagementPage: React.FC = () => {
                   bgcolor: 'action.hover',
                   borderLeft: '3px solid',
                   borderLeftColor: 'warning.main',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                 }}
               >
                 <Typography
@@ -234,7 +234,7 @@ const ProductionOrderManagementPage: React.FC = () => {
                   bgcolor: 'action.hover',
                   borderLeft: '3px solid',
                   borderLeftColor: 'secondary.main',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                 }}
               >
                 <Typography
@@ -256,7 +256,7 @@ const ProductionOrderManagementPage: React.FC = () => {
                   bgcolor: 'action.hover',
                   borderLeft: '3px solid',
                   borderLeftColor: 'primary.main',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                 }}
               >
                 <Typography
@@ -278,7 +278,7 @@ const ProductionOrderManagementPage: React.FC = () => {
                   bgcolor: 'action.hover',
                   borderLeft: '3px solid',
                   borderLeftColor: 'success.main',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                 }}
               >
                 <Typography
@@ -300,7 +300,7 @@ const ProductionOrderManagementPage: React.FC = () => {
                   bgcolor: 'action.hover',
                   borderLeft: '3px solid',
                   borderLeftColor: 'grey.500',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                 }}
               >
                 <Typography

@@ -356,7 +356,7 @@ const MobileTaskListPage: React.FC = () => {
           sx={{
             mb: 2,
             '& .MuiOutlinedInput-root': {
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               minHeight: 44,
             },
           }}
@@ -424,7 +424,7 @@ const MobileTaskListPage: React.FC = () => {
                 width: 64,
                 height: 64,
                 borderRadius: '50%',
-                bgcolor: 'grey.100',
+                bgcolor: 'var(--surface-2)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

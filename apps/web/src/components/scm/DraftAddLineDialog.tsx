@@ -171,7 +171,12 @@ export default function DraftAddLineDialog({
         </Stack>
 
         <TableContainer
-          sx={{ maxHeight: 300, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}
+          sx={{
+            maxHeight: 300,
+            border: '1px solid',
+            borderColor: 'divider',
+            borderRadius: 'var(--radius-sm, 4px)',
+          }}
         >
           <Table
             size='small'

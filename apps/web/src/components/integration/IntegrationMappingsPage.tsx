@@ -162,14 +162,14 @@ const renderStatsCards = (rows: Record<string, unknown>[]) => {
             display: 'flex',
             alignItems: 'center',
             gap: 2,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
           }}
         >
           <Box
             sx={{
               width: 44,
               height: 44,
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               ...semanticTileSx(s.color),
               display: 'flex',
               alignItems: 'center',
