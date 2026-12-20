@@ -431,7 +431,6 @@ jobs:
   # 与 lane-2 上的门禁互斥，避免两条重作业在同一台机器上互相拖死；其余 job 走通用池。
   # 池构成、fork PR 行为、回滚方式见 docs/ci/runner-policy.md。
   # ──────────────────────────────────────────────────────────────────────────
-
   rust-lint:
     name: Rust Lint
     needs: changes
@@ -563,7 +562,6 @@ jobs:
   # skipping，脚本改动完全没过 shell 检查。ops 单独一个 filter/output，只并进本
   # job，不并进 ci——否则一条 ops 改动会把 rust-smoke / cargo-check 一整串拉起来。
   # ──────────────────────────────────────────────────────────────────────────
-
   shellcheck:
     name: ShellCheck 回归防线
     needs: changes
@@ -600,7 +598,6 @@ jobs:
   # 语义：每条保留自己的 step 级 if（与原 job 完全一致），所有 step 用
   #       continue-on-error + 末尾汇总，任一红即本 job 红，且一条红不掩盖其余条。
   # ──────────────────────────────────────────────────────────────────────────
-
   gate-static-lite:
     name: Gate · 静态检查合并组（配置一致性 / OpenAPI 空 security / 日期类型 / nullable / schema 漂移）
     needs: changes
@@ -861,7 +858,6 @@ jobs:
   #   - 快照与仓库 database/migrations 字节漂移 → 红
   # 非 tag 事件跳过，PR 不阻塞。
   # ──────────────────────────────────────────────────────────────────────────
-
   prod-ledger-gate:
     name: Gate · 生产账本 attestation 复验（tag 发布硬闸）
     if: (github.ref_type == 'tag') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -897,7 +893,6 @@ jobs:
   # 实测依据（run 49167986741 / #1663 一类 Rust PR）：本 job `--workspace` 约 29–31 分钟，
   # 是单个 PR 里仅次于 Rust Tests（35 分钟测试构建）的第二大占用；收窄后按受影响包
   # 通常落在 8–12 分钟，省下的 lane 时间直接换成队列吞吐。
-
   cargo-check:
     name: Gate L · cargo check --all-targets -D warnings
     needs: changes
@@ -943,7 +938,6 @@ jobs:
   #       → SQLX_OFFLINE=false 在线解析 → 断言 0 error
   # 规则：mes 结构变更后必须同步快照；任何 Option/Value 倒退、遮蔽漂移将在此红
   # ──────────────────────────────────────────────────────────────────────────
-
   mes-online-check:
     name: Gate · mes online compile (real schema snapshot)
     needs: changes
@@ -992,7 +986,6 @@ jobs:
   # 只有本 job / 本地 `cargo test -p <crate> --features db-tests` 才实跑。
   # 用超管账号起库：sqlx::test 需要 CREATEDB，每个用例自动建独立库。
   # ──────────────────────────────────────────────────────────────────────────
-
   db-tests:
     name: Gate · DB integration tests (db-tests feature)
     needs: changes
@@ -1178,7 +1171,6 @@ jobs:
   # [2026-10-13 Phase2] 由 6 crate 升级为 --all 全量 29 crate（367 HARD 清零后全绿，
   #                     其余 23 crate 的回归也纳入 CI 守门，防止再现漏网）
   # ──────────────────────────────────────────────────────────────────────────
-
   runtime-sql-contract-gate:
     name: Gate · runtime SQL contract (all 29 crates)
     needs: changes
@@ -1238,7 +1230,6 @@ jobs:
   #       scripts/ci/seed-quality-baseline.json（只减不增）。
   # 本地复现：node scripts/ci/check-seed-quality.mjs
   # ──────────────────────────────────────────────────────────────────────────
-
   seed-quality:
     name: Gate · seed-quality (transaction/idempotency/prod-guard)
     needs: changes
@@ -1269,7 +1260,6 @@ jobs:
   # 事故：20261208400000_menu_backfill_orphan_fe 迁移 success 但零菜单落库。
   # 本地复现：node scripts/ci/check-core-menu-tenant.mjs --gate
   # ──────────────────────────────────────────────────────────────────────────
-
   core-menu-tenant-gate:
     name: Gate · core-menu global tenant (IS NULL)
     needs: changes
@@ -1293,7 +1283,6 @@ jobs:
   # `cargo test --workspace` execution. V247 keeps continue-on-error: true;
   # will switch to blocking after N consecutive green runs.
   # ──────────────────────────────────────────────────────────────────────────
-
   cargo-test:
     # 保留 job id/name 以兼容既有分支保护；口径已收敛为 doctest（见下方步骤注释）。
     name: Cargo Test (V251 blocking)
@@ -1771,7 +1760,6 @@ jobs:
   # 却各自 checkout 一遍仓库、各占一个自托管槽。合并后共享一次安装，
   # 6 项检查仍逐条执行、逐条判定（continue-on-error + 末尾汇总）。
   # ──────────────────────────────────────────────────────────────────────────
-
   frontend-gate:
     name: Frontend Gate (lint + design tokens)
     needs: changes
@@ -1946,7 +1934,6 @@ jobs:
   # 防止 --no-verify 绕过 + 覆盖 check-nav-route / compare-api-modules /
   # check-api-coverage 三个 pre-commit 未覆盖的脚本。
   # ──────────────────────────────────────────────────────────────────────────
-
   frontend-audit:
     name: Frontend Audit (V64)
     needs: changes
@@ -2003,7 +1990,6 @@ jobs:
   #         - scripts/ci/openapi-aggregated-baseline.json（聚合产物棘轮，3788 / 735）
   # 重生成入口：./scripts/openapi/generate.sh --extract
   # ──────────────────────────────────────────────────────────────────────────
-
   openapi-gate:
     name: OpenAPI Contract Gate（W6-C）
     needs: changes
@@ -2111,7 +2097,6 @@ jobs:
   #           glossary.csv 61 条 TopN 术语 Phase-2 强制对齐完成。
   #           此门禁负责防止回退。
   # ──────────────────────────────────────────────────────────────────────────
-
   i18n-quality-gate:
     name: i18n Quality Gate（fake-en · key-alignment · mixed-structure · glossary）
     needs: changes
@@ -2317,7 +2302,6 @@ jobs:
   # Guardian Vitest also runs R1≤0/R2≤0/R3≤0 in frontend-test job as
   # Layer-2 never-rebound safety net (R1/R2/R3 三项清零后永久 0 容忍基线).
   # ──────────────────────────────────────────────────────────────────────────
-
   permission-matrix-gate:
     name: Permission Matrix 3-Way Gate (Perm-Gate)
     needs: changes
@@ -2442,7 +2426,6 @@ jobs:
   # CI 默认 DRY-RUN 不阻断 + 生成 JSON summary 写入 Step Summary；
   # --fail-fast 在基线阈值(T1/T2/P1/R3=0)上判定超限时 exit=1 → CI red。
   # ──────────────────────────────────────────────────────────────────────────
-
   menu-health-gate:
     name: Menu Health Gate (37 modules · Route×NavItem 2-way)
     needs: changes
@@ -2550,7 +2533,6 @@ jobs:
   # CI 默认 DRY-RUN 不阻断 + 生成 JSON summary 写入 Step Summary；
   # --fail-fast 在基线阈值(p6.red=0, p7.not_legal=0, p7.mismatch=0)上判定超限时 exit=1 → CI red。
   # ──────────────────────────────────────────────────────────────────────────
-
   api-audit-gate:
     name: API Audit Gate (P6 Page→API + P7 RBAC)
     needs: changes
@@ -2655,7 +2637,6 @@ jobs:
   #
   # 覆盖率和构建拆为独立 job，与测试并行执行。
   # ──────────────────────────────────────────────────────────────────────────
-
   frontend-test:
     name: Frontend Tests (${{ matrix.name }})
     needs: [changes, frontend-gate]
@@ -2731,7 +2712,6 @@ jobs:
   # 运行全量测试并收集覆盖率。由于测试已修复 OOM 根因（useGlobalSearch mock），
   # 单进程运行稳定。NODE_OPTIONS=--max-old-space-size=4096 防止边缘 OOM。
   # ──────────────────────────────────────────────────────────────────────────
-
   frontend-coverage:
     name: Frontend Coverage (${{ matrix.name }})
     needs: [changes, frontend-gate]
@@ -2818,7 +2798,6 @@ jobs:
   # 必须合并：unit 片单跑 statements 约 40%、component 片单跑约 10%，
   # 真正的全量约 50%+，只看单片会把阈值判成「严重退化」。
   # ──────────────────────────────────────────────────────────────────────────
-
   frontend-coverage-merge:
     name: Frontend Coverage (merge + 阈值)
     needs: [changes, frontend-gate, frontend-coverage]
@@ -2926,7 +2905,6 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   # Frontend Build — 独立 job，与测试并行
   # ──────────────────────────────────────────────────────────────────────────
-
   frontend-build:
     name: Frontend Build & Bundle Check
     needs: [changes, frontend-gate]
@@ -3126,7 +3104,6 @@ jobs:
   #   - console.log check
   #   - allow(dead_code) baseline regression check
   # ==========================================================================
-
   code-quality:
     name: Code Quality (API paths · naming · console.log · allow_baseline)
     needs: changes
@@ -3170,7 +3147,6 @@ jobs:
   # 2026-12-19：策略形态门禁原本只在 migration-test 内、而该 job 只跑 PR/定时，
   # main 上新增的 fail-open 策略（20261219043118）因此静默进主干，直到下一个改迁移的
   # PR 才炸。抽成独立轻量 job：托管 runner、无服务依赖，PR 与 main push 都跑。
-
   rls-shape:
     name: RLS 策略形态（静态）
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -3420,7 +3396,6 @@ jobs:
   #   五步推进、非默认租户、完成不回退、回退续走、非法输入 400、并发首存。
   #   依赖基线重建脚本恢复参考数据并注入演练闸门 GUC。
   # ==========================================================================
-
   hrm-setup-smoke:
     name: Gate · HRM setup API smoke (baseline rebuild)
     needs: changes
@@ -3527,7 +3502,6 @@ jobs:
   # Desktop Build (P2-5: merged from desktop-build.yml)
   #   - Cross-platform Tauri desktop app build (ubuntu, windows, macos)
   # ==========================================================================
-
   desktop-build:
     name: Desktop Build (${{ matrix.os }})
     needs: changes
@@ -3632,7 +3606,6 @@ jobs:
   # 本地自查等价命令：node scripts/ci/check-error-handling.cjs
   #                    node scripts/ci/check-silent-fallback.mjs
   # ──────────────────────────────────────────────────────────────────────────
-
   error-silent-gate:
     name: Gate TS · 统一错误出口 + 查询静默归零
     if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !(github.event_name == 'push' && github.ref_type == 'branch')
@@ -3718,7 +3691,6 @@ jobs:
   #
   # 本地等价：bash scripts/ci/run-gate-selftests.sh
   # ──────────────────────────────────────────────────────────────────────────
-
   gate-selftest:
     name: Gate ST · 门禁自证（6 条 --selftest + 覆盖率基线）
     if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !(github.event_name == 'push' && github.ref_type == 'branch')
@@ -4037,7 +4009,6 @@ jobs:
   # 防噪：手动触发 / PR / push 失败不通知（仅 schedule）；每日最多一条
   # 权限：仅本 job 开放 issues: write（不全局放开 GITHUB_TOKEN）
   # ──────────────────────────────────────────────────────────────────────────
-
   nightly-failure-notify:
     name: Nightly Failure Notify (schedule only)
     needs: [cargo-check, cargo-test, rust-test, mes-online-check]
@@ -4094,7 +4065,6 @@ jobs:
   # 注意：若升级 rust-toolchain.toml 的 channel，本 job 的断言需同步修改。
   # 触发：ci.yml/lefthook.yml 等配置变更 或 夜间调度（全量）
   # ──────────────────────────────────────────────────────────────────────────
-
   environment-check:
     name: Gate · environment consistency check
     needs: changes
@@ -4189,7 +4159,6 @@ jobs:
   # 重活（cargo-check / test / coverage / e2e / migration drill）留在 PR 上照常跑，
   # 但不进 required，避免单池排队把合并卡成小时级；它们仍会在 main 与 nightly 上做权威判定。
   # 命名（= check context）被分支保护引用，改动需同步 gh api 分支保护设置。
-
   ci-fast:
     name: ci-fast
     if: (always()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -4285,6 +4254,7 @@ jobs:
     if: (always()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     needs:
       - changes
+      - rls-shape
       - rust-smoke
       - rust-lint
       - connection-governance
