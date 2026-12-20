@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T03:30:19.657Z",
+  "generated_at": "2026-12-20T10:35:58.543Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -962,18 +962,8 @@
     },
     "erp": {
       "value_count": 28,
-      "occurrences": 63,
+      "occurrences": 53,
       "values": [
-        {
-          "value": "success",
-          "count": 10,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/erp/AuditLogPage.tsx:241",
-            "apps/web/src/components/erp/DatabaseManagementPage.tsx:342",
-            "apps/web/src/components/erp/DatabaseManagementPage.tsx:611"
-          ]
-        },
         {
           "value": "draft",
           "count": 8,
@@ -1035,16 +1025,6 @@
           ]
         },
         {
-          "value": "failed",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/erp/AuditLogPage.tsx:242",
-            "apps/web/src/components/erp/DatabaseManagementPage.tsx:118",
-            "svc/erp/src/modules/master_data_sync.rs:43"
-          ]
-        },
-        {
           "value": "all",
           "count": 2,
           "covered": false,
@@ -1100,6 +1080,25 @@
             "apps/web/src/components/erp/AnnouncementPage.tsx:30",
             "svc/erp/src/models/announcement.rs:72",
             "svc/erp/src/modules/announcement.rs:565"
+          ]
+        },
+        {
+          "value": "success",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/erp/AuditLogPage.tsx:241",
+            "svc/erp/src/modules/asset.rs:876",
+            "svc/erp/src/modules/dict.rs:1298"
+          ]
+        },
+        {
+          "value": "failed",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/erp/AuditLogPage.tsx:242",
+            "svc/erp/src/modules/master_data_sync.rs:43"
           ]
         },
         {
@@ -2016,17 +2015,27 @@
       "note": "该 schema 无任何 status 约束"
     },
     "mes": {
-      "value_count": 35,
-      "occurrences": 117,
+      "value_count": 36,
+      "occurrences": 119,
       "values": [
         {
           "value": "in_progress",
           "count": 13,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:344",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:428",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:721"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:445",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:529",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:822"
+          ]
+        },
+        {
+          "value": "active",
+          "count": 11,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/mes/CapacityPage.tsx:206",
+            "apps/web/src/components/mes/EnergyManagementPage.tsx:512",
+            "apps/web/src/components/mes/MaterialBOMPage.tsx:200"
           ]
         },
         {
@@ -2034,19 +2043,9 @@
           "count": 11,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:345",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:426",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:719"
-          ]
-        },
-        {
-          "value": "active",
-          "count": 10,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/mes/CapacityPage.tsx:206",
-            "apps/web/src/components/mes/EnergyManagementPage.tsx:512",
-            "apps/web/src/components/mes/MaterialBOMPage.tsx:200"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:446",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:527",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:820"
           ]
         },
         {
@@ -2056,7 +2055,7 @@
           "samples": [
             "apps/web/src/components/mes/MaterialIssuePage.tsx:157",
             "apps/web/src/components/mes/MaterialReturnPage.tsx:157",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:346"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:447"
           ]
         },
         {
@@ -2154,7 +2153,7 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:840",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:941",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:137",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:154"
           ]
@@ -2301,6 +2300,16 @@
           ]
         },
         {
+          "value": "rejected",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:385",
+            "svc/mes/src/modules/anomaly_detection.rs:1228",
+            "svc/mes/src/modules/anomaly_detection.rs:1536"
+          ]
+        },
+        {
           "value": "in_use",
           "count": 1,
           "covered": false,
@@ -2355,7 +2364,7 @@
           ]
         }
       ],
-      "uncovered_count": 23,
+      "uncovered_count": 24,
       "note": ""
     },
     "mobile": {
@@ -3034,9 +3043,19 @@
       "note": ""
     },
     "qms": {
-      "value_count": 28,
-      "occurrences": 131,
+      "value_count": 27,
+      "occurrences": 134,
       "values": [
+        {
+          "value": "cancelled",
+          "count": 22,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/qms/FSMActionButtons.tsx:48",
+            "apps/web/src/components/qms/FSMActionButtons.tsx:53",
+            "apps/web/src/components/qms/FSMActionButtons.tsx:67"
+          ]
+        },
         {
           "value": "completed",
           "count": 19,
@@ -3048,18 +3067,8 @@
           ]
         },
         {
-          "value": "cancelled",
-          "count": 19,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/qms/FSMActionButtons.tsx:48",
-            "apps/web/src/components/qms/FSMActionButtons.tsx:53",
-            "apps/web/src/components/qms/FSMActionButtons.tsx:67"
-          ]
-        },
-        {
           "value": "in_progress",
-          "count": 17,
+          "count": 18,
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:27",
@@ -3069,7 +3078,7 @@
         },
         {
           "value": "closed",
-          "count": 14,
+          "count": 13,
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:57",
@@ -3124,7 +3133,7 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:38",
             "apps/web/src/components/qms/QmsInspectionDetailPage.tsx:127",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:331"
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:348"
           ]
         },
         {
@@ -3133,8 +3142,18 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:71",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:328",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:80"
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:345",
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:81"
+          ]
+        },
+        {
+          "value": "planned",
+          "count": 3,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/qms/QmsAuditRedesignPage.tsx:433",
+            "apps/web/src/components/qms/QmsAuditRedesignPage.tsx:67",
+            "apps/web/src/components/qms/QmsAuditRedesignPage.tsx:315"
           ]
         },
         {
@@ -3164,7 +3183,7 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:85",
             "apps/web/src/components/qms/QmsAuditPlanDetailPage.tsx:198",
-            "svc/qms/src/models/audit.rs:284"
+            "svc/qms/src/models/audit.rs:295"
           ]
         },
         {
@@ -3204,15 +3223,6 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:159",
             "apps/web/src/components/qms/QmsApqpProjectDetailPage.tsx:202"
-          ]
-        },
-        {
-          "value": "planned",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/qms/QmsAuditRedesignPage.tsx:70",
-            "apps/web/src/components/qms/QmsAuditRedesignPage.tsx:289"
           ]
         },
         {
@@ -3287,14 +3297,6 @@
           ]
         },
         {
-          "value": "d1",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/qms/QmsEightDRedesignPage.tsx:71"
-          ]
-        },
-        {
           "value": "contained",
           "count": 1,
           "covered": false,
@@ -3303,7 +3305,7 @@
           ]
         }
       ],
-      "uncovered_count": 13,
+      "uncovered_count": 12,
       "note": ""
     },
     "rd": {
@@ -4272,7 +4274,7 @@
     },
     "ui": {
       "value_count": 7,
-      "occurrences": 26,
+      "occurrences": 27,
       "values": [
         {
           "value": "running",
@@ -4289,9 +4291,9 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "apps/web/src/components/ui/primitives/FileUpload.tsx:306",
-            "apps/web/src/components/ui/primitives/FileUpload.tsx:322",
-            "apps/web/src/components/ui/primitives/FileUpload.tsx:328"
+            "apps/web/src/components/ui/primitives/FileUpload.tsx:324",
+            "apps/web/src/components/ui/primitives/FileUpload.tsx:340",
+            "apps/web/src/components/ui/primitives/FileUpload.tsx:346"
           ]
         },
         {
@@ -4318,16 +4320,17 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/ui/primitives/FileUpload.tsx:134",
-            "apps/web/src/components/ui/primitives/FileUpload.tsx:154"
+            "apps/web/src/components/ui/primitives/FileUpload.tsx:152",
+            "apps/web/src/components/ui/primitives/FileUpload.tsx:173"
           ]
         },
         {
           "value": "pending",
-          "count": 1,
+          "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/ui/primitives/FileUpload.tsx:13"
+            "apps/web/src/components/ui/primitives/FileUpload.tsx:319",
+            "apps/web/src/components/ui/primitives/FileUpload.tsx:16"
           ]
         },
         {
@@ -4335,7 +4338,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/ui/primitives/FileUpload.tsx:145"
+            "apps/web/src/components/ui/primitives/FileUpload.tsx:164"
           ]
         }
       ],
@@ -4451,7 +4454,7 @@
           "count": 8,
           "covered": false,
           "samples": [
-            "apps/web/src/api/qms/audit.ts:143",
+            "apps/web/src/api/qms/audit.ts:165",
             "apps/web/src/api/qms/index.ts:246",
             "apps/web/src/api/qms/index.ts:274"
           ]
@@ -5446,8 +5449,8 @@
           "count": 6,
           "covered": true,
           "samples": [
-            "svc/communication/src/im_location.rs:477",
-            "svc/communication/src/im_location.rs:684",
+            "svc/communication/src/im_location.rs:483",
+            "svc/communication/src/im_location.rs:690",
             "svc/communication/src/notification.rs:7557"
           ]
         },
@@ -5457,8 +5460,8 @@
           "covered": true,
           "samples": [
             "svc/communication/src/im_location.rs:294",
-            "svc/communication/src/im_location.rs:1068",
-            "svc/communication/src/im_location.rs:1189"
+            "svc/communication/src/im_location.rs:1074",
+            "svc/communication/src/im_location.rs:1195"
           ]
         },
         {
@@ -5484,8 +5487,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/communication/src/im_location.rs:454",
-            "svc/communication/src/im_location.rs:676"
+            "svc/communication/src/im_location.rs:460",
+            "svc/communication/src/im_location.rs:682"
           ]
         },
         {
@@ -6251,8 +6254,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/erp/AuditLogPage.tsx:241",
-            "apps/web/src/components/erp/DatabaseManagementPage.tsx:342",
-            "apps/web/src/components/erp/DatabaseManagementPage.tsx:611"
+            "svc/erp/src/modules/asset.rs:876",
+            "svc/erp/src/modules/dict.rs:1298"
           ]
         },
         {
@@ -6642,7 +6645,6 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/erp/AuditLogPage.tsx:242",
-            "apps/web/src/components/erp/DatabaseManagementPage.tsx:118",
             "svc/erp/src/modules/master_data_sync.rs:43"
           ]
         },
@@ -8302,9 +8304,9 @@
           "count": 23,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:345",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:426",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:719"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:446",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:527",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:820"
           ]
         },
         {
@@ -8312,9 +8314,9 @@
           "count": 22,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:344",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:428",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:721"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:445",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:529",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:822"
           ]
         },
         {
@@ -8334,7 +8336,7 @@
           "samples": [
             "apps/web/src/components/mes/MaterialIssuePage.tsx:157",
             "apps/web/src/components/mes/MaterialReturnPage.tsx:157",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:346"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:447"
           ]
         },
         {
@@ -8422,9 +8424,9 @@
           "count": 4,
           "covered": false,
           "samples": [
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:385",
             "svc/mes/src/modules/anomaly_detection.rs:1228",
-            "svc/mes/src/modules/anomaly_detection.rs:1536",
-            "svc/mes/src/modules/quality_traceability_status.rs:19"
+            "svc/mes/src/modules/anomaly_detection.rs:1536"
           ]
         },
         {
@@ -8502,7 +8504,7 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:840",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:941",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:137",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:154"
           ]
@@ -9861,8 +9863,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:71",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:328",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:80"
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:345",
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:81"
           ]
         },
         {
@@ -9902,7 +9904,7 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:38",
             "apps/web/src/components/qms/QmsInspectionDetailPage.tsx:127",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:331"
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:348"
           ]
         },
         {
@@ -9982,7 +9984,7 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:85",
             "apps/web/src/components/qms/QmsAuditPlanDetailPage.tsx:198",
-            "svc/qms/src/models/audit.rs:284"
+            "svc/qms/src/models/audit.rs:295"
           ]
         },
         {

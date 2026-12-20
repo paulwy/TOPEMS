@@ -159,7 +159,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
       <div
         style={{
           backgroundColor: theme.palette.common.white,
-          borderRadius: 8,
+          borderRadius: 'var(--radius-md, 8px)',
           boxShadow: designTokens.shadows.sm,
           padding: 6,
           minHeight: '200px',
@@ -220,7 +220,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
     <div
       style={{
         backgroundColor: theme.palette.common.white,
-        borderRadius: 8,
+        borderRadius: 'var(--radius-md, 8px)',
         boxShadow: designTokens.shadows.sm,
         padding: 6,
       }}
@@ -295,7 +295,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
               padding: '6px 12px',
               borderRadius: 6,
               border: `1px solid ${theme.palette.divider}`,
-              backgroundColor: theme.palette.grey[50],
+              backgroundColor: 'var(--surface-2)',
               fontSize: 12,
               cursor: 'pointer',
               outline: 'none',
@@ -323,7 +323,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
                 padding: 6,
                 borderRadius: 6,
                 border: `1px solid ${theme.palette.divider}`,
-                backgroundColor: theme.palette.grey[50],
+                backgroundColor: 'var(--surface-2)',
                 color: theme.palette.grey[600],
                 cursor: 'pointer',
               }}
@@ -339,7 +339,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
                 padding: 6,
                 borderRadius: 6,
                 border: `1px solid ${theme.palette.divider}`,
-                backgroundColor: theme.palette.grey[50],
+                backgroundColor: 'var(--surface-2)',
                 color: theme.palette.grey[600],
                 cursor: 'pointer',
               }}
@@ -356,8 +356,8 @@ export const PivotTable: React.FC<PivotConfig> = ({
           style={{
             marginBottom: 4,
             padding: 3,
-            backgroundColor: theme.palette.grey[50],
-            borderRadius: 8,
+            backgroundColor: 'var(--surface-2)',
+            borderRadius: 'var(--radius-md, 8px)',
             border: `1px solid ${theme.palette.divider}`,
           }}
         >
@@ -378,7 +378,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
                 <select
                   style={{
                     padding: 4,
-                    borderRadius: 4,
+                    borderRadius: 'var(--radius-xl, 16px)',
                     border: `1px solid ${theme.palette.divider}`,
                     fontSize: 12,
                   }}
@@ -401,7 +401,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
                 <select
                   style={{
                     padding: 4,
-                    borderRadius: 4,
+                    borderRadius: 'var(--radius-xl, 16px)',
                     border: `1px solid ${theme.palette.divider}`,
                     fontSize: 12,
                   }}
@@ -428,7 +428,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
             <tr>
               <th
                 style={{
-                  backgroundColor: theme.palette.grey[50],
+                  backgroundColor: 'var(--surface-2)',
                   padding: `12px ${designTokens.spacing.md}px`,
                   textAlign: 'left',
                   fontWeight: 600,
@@ -443,7 +443,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
                 <th
                   key={String(col)}
                   style={{
-                    backgroundColor: theme.palette.grey[50],
+                    backgroundColor: 'var(--surface-2)',
                     padding: `12px ${designTokens.spacing.md}px`,
                     textAlign: 'right',
                     fontWeight: 600,
@@ -460,7 +460,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
               ))}
               <th
                 style={{
-                  backgroundColor: theme.palette.grey[100],
+                  backgroundColor: 'var(--surface-2)',
                   padding: `12px ${designTokens.spacing.md}px`,
                   textAlign: 'right',
                   fontWeight: 600,
@@ -539,7 +539,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
                       textAlign: 'right',
                       fontWeight: 600,
                       color: theme.palette.text.primary,
-                      backgroundColor: theme.palette.grey[50],
+                      backgroundColor: 'var(--surface-2)',
                     }}
                   >
                     {typeof rowTotals[row as string] === 'number'

@@ -5,7 +5,11 @@
 // 后续可逐步在各模块中添加 #[derive(ToSchema)] 并在此注册 schemas。
 use utoipa::OpenApi;
 
-use crate::models::audit::ListAuditPlansResponse;
+use crate::models::audit::{
+    AuditFinding, AuditFindingQuery, AuditPlan, AuditPlanQuery, AuditTask, AuditTaskQuery,
+    CreateAuditFindingRequest, CreateAuditPlanRequest, CreateAuditTaskRequest,
+    ListAuditPlansResponse, UpdateAuditPlanRequest,
+};
 use crate::models::quality_cost::{
     CostCategorySummary, CostDepartmentSummary, CostTrendItem, CreateQualityCostRequest,
     ListQualityCostsResponse, QualityCost, QualityCostQuery, QualityCostStatistics,
@@ -59,6 +63,18 @@ fn _detailed_health() {}
             QualityIssueWithWorkflow,
             CreateIssueRequest,
             UpdateIssueRequest,
+            // quality_audit（此前 paths 引用了 AuditPlan 但 components 未注册，
+            // spec 里没有对应 schema，前端只能靠手写类型猜字段）
+            AuditPlan,
+            AuditTask,
+            AuditFinding,
+            AuditPlanQuery,
+            AuditTaskQuery,
+            AuditFindingQuery,
+            CreateAuditPlanRequest,
+            UpdateAuditPlanRequest,
+            CreateAuditTaskRequest,
+            CreateAuditFindingRequest,
             // quality_cost
             QualityCost,
             QualityCostQuery,
@@ -111,9 +127,11 @@ fn _detailed_health() {}
         crate::modules::audit::list_audit_plans,
         crate::modules::audit::create_audit_plan,
         crate::modules::audit::get_audit_plan,
+        crate::modules::audit::update_audit_plan,
         crate::modules::audit::schedule_audit_plan,
         crate::modules::audit::start_audit_plan,
         crate::modules::audit::complete_audit_plan,
+        crate::modules::audit::cancel_audit_plan,
         crate::modules::audit::list_audit_tasks,
         crate::modules::audit::create_audit_task,
         crate::modules::audit::complete_audit_task,

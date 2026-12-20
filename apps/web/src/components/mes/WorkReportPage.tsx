@@ -128,7 +128,9 @@ const WorkReportPage: React.FC = () => {
                 mb: 3,
               }}
             >
-              <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 3 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)' }}
+              >
                 <Typography
                   variant='body2'
                   sx={{ color: 'text.secondary' }}
@@ -148,7 +150,7 @@ const WorkReportPage: React.FC = () => {
                   bgcolor: 'var(--surface-2)',
                   borderLeft: '3px solid',
                   borderColor: 'warning.main',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                 }}
               >
                 <Typography
@@ -164,7 +166,7 @@ const WorkReportPage: React.FC = () => {
                   {draft}
                 </Typography>
               </Box>
-              <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 3 }}>
+              <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 'var(--radius-lg, 12px)' }}>
                 <Typography
                   variant='body2'
                   sx={{ color: 'text.secondary' }}
@@ -184,7 +186,7 @@ const WorkReportPage: React.FC = () => {
                   bgcolor: 'var(--surface-2)',
                   borderLeft: '3px solid',
                   borderColor: 'success.main',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                 }}
               >
                 <Typography
@@ -200,7 +202,13 @@ const WorkReportPage: React.FC = () => {
                   {approved}
                 </Typography>
               </Box>
-              <Box sx={{ p: 2, bgcolor: theme.palette.secondary[100], borderRadius: 3 }}>
+              <Box
+                sx={{
+                  p: 2,
+                  bgcolor: theme.palette.secondary[100],
+                  borderRadius: 'var(--radius-lg, 12px)',
+                }}
+              >
                 <Typography
                   variant='body2'
                   sx={{ color: 'text.secondary' }}
