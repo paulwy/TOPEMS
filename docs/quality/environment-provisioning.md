@@ -694,7 +694,7 @@ HEAD」，不是策略或约束缺失。17/23 两库皆 PASS（锚点库 1072 �
   `20261208480000` 的数据守卫处中止前向重放，这类库不能靠 apply-forward 追平，
   只能整库重建。
 
-## 9. Windows / WSL 本机供给实测（2026-12-14）
+## 13. Windows / WSL 本机供给实测（2026-12-14）
 
 一次真实重建的完整记录：Windows WS04 + WSL2 Ubuntu，PostgreSQL 18 原生安装，`127.0.0.1:5432`。
 
@@ -707,7 +707,7 @@ bash scripts/db/provision-env.sh --env dev \
 `max(version)=20261213114426`、参考数据 10 表 4740 行、`topems_app` 授权并连接自检通过。
 全流程约 13 分钟。
 
-### 9.1 三个 Windows 专有坑（已修/已规避）
+### 13.1 三个 Windows 专有坑（已修/已规避）
 
 1. **CRLF 破坏基线 sha256 断言**。Git for Windows 系统级 `core.autocrlf=true` 会把
    `database/baseline/*.sql` 检出成 CRLF，`prod_ledger_*.sql` 的 sha256 与
@@ -730,7 +730,7 @@ bash scripts/db/provision-env.sh --env dev \
    在需要 scram 口令的机器上停到交互式口令提示，进程无限阻塞（实测挂 20 分钟零输出）。
    修复：账号相同时复用 `.env` 凭据并只改写库名；回落分支加 `-w`，缺凭据立即失败而不是挂住。
 
-### 9.2 供给后必查
+### 13.2 供给后必查
 
 ```sql
 -- 属主应收敛到 topems_owner（扩展相关对象可能仍在 postgres 名下，属正常）

@@ -2,6 +2,8 @@ import apiClient from '../client';
 import type { ApiResponse } from '../client';
 import type {
   AuditPlan,
+  AuditPlanListQuery,
+  AuditPlanListResult,
   AuditTask,
   AuditFinding,
   AuditTaskCreatePayload,
@@ -9,18 +11,54 @@ import type {
 } from './types';
 
 export const auditApi = {
-  listAuditPlans: async (): Promise<ApiResponse<AuditPlan[]>> => {
+  /**
+   * 审核计划列表（服务端分页/检索）。
+   * 后端 GET /audit-plans 返回 `{ plans, total, page, page_size }`；对历史裸数组做兼容归一。
+   */
+  listAuditPlans: async (
+    params?: AuditPlanListQuery
+  ): Promise<ApiResponse<AuditPlanListResult>> => {
     const response = await apiClient.qms.get<
-      AuditPlan[] | { plans?: AuditPlan[]; list?: AuditPlan[]; items?: AuditPlan[] }
-    >('/audit-plans');
+      | AuditPlan[]
+      | {
+          plans?: AuditPlan[];
+          list?: AuditPlan[];
+          items?: AuditPlan[];
+          total?: number;
+          page?: number;
+          page_size?: number;
+        }
+    >('/audit-plans', params ? { params } : undefined);
     const d = response.data as unknown;
-    const arr = Array.isArray(d)
-      ? (d as AuditPlan[])
-      : ((d as { plans?: AuditPlan[]; list?: AuditPlan[]; items?: AuditPlan[] })?.plans ??
-        (d as { list?: AuditPlan[] })?.list ??
-        (d as { items?: AuditPlan[] })?.items ??
-        []);
-    return { ...response, data: arr };
+    if (Array.isArray(d)) {
+      return {
+        ...response,
+        data: {
+          plans: d as AuditPlan[],
+          total: d.length,
+          page: params?.page ?? 1,
+          page_size: params?.page_size ?? d.length,
+        },
+      };
+    }
+    const obj = d as {
+      plans?: AuditPlan[];
+      list?: AuditPlan[];
+      items?: AuditPlan[];
+      total?: number;
+      page?: number;
+      page_size?: number;
+    };
+    const plans = obj?.plans ?? obj?.list ?? obj?.items ?? [];
+    return {
+      ...response,
+      data: {
+        plans,
+        total: obj?.total ?? plans.length,
+        page: obj?.page ?? params?.page ?? 1,
+        page_size: obj?.page_size ?? params?.page_size ?? plans.length,
+      },
+    };
   },
 
   getAuditPlan: async (id: string): Promise<ApiResponse<AuditPlan>> => {

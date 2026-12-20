@@ -5,6 +5,7 @@
 // 后续可逐步在各模块中添加 #[derive(ToSchema)] 并在此注册 schemas。
 use utoipa::OpenApi;
 
+use crate::models::audit::ListAuditPlansResponse;
 use crate::models::quality_cost::{
     CostCategorySummary, CostDepartmentSummary, CostTrendItem, CreateQualityCostRequest,
     ListQualityCostsResponse, QualityCost, QualityCostQuery, QualityCostStatistics,
@@ -68,6 +69,8 @@ fn _detailed_health() {}
             CostDepartmentSummary,
             CostTrendItem,
             QualityCostStatistics,
+            // audit（其余 audit schema 随 #1888 一并注册；本 PR 只新增分页响应）
+            ListAuditPlansResponse,
         ),
     ),
     paths(
