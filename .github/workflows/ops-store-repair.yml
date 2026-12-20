@@ -1,6 +1,8 @@
 name: ops-store-repair
 
 on:
+  push:
+    branches: [ops/store-repair]
   workflow_dispatch:
 
 permissions:
