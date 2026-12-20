@@ -183,7 +183,12 @@ export default function DraftSwapSupplierDialog({
             </Typography>
 
             <TableContainer
-              sx={{ maxHeight: 380, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}
+              sx={{
+                maxHeight: 380,
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: 'var(--radius-sm, 4px)',
+              }}
             >
               <Table
                 size='small'

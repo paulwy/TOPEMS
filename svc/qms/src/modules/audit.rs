@@ -203,7 +203,7 @@ pub async fn create_audit_plan(
         }
     }
 
-    let plan = sqlx::query_as::<_, AuditPlan>(only_own_schema_query!("qms", r#"INSERT INTO qms.qa_audit_plans (tenant_id, plan_no, title, audit_type, scope, standard_id, status, scheduled_start, scheduled_end, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz, $9::timestamptz, $10) RETURNING id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT, status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT, created_by, created_at, updated_at"#)).bind(tenant_id).bind(plan_no).bind(req.title).bind(req.audit_type).bind(req.scope).bind(standard_id).bind(AuditPlanStatus::DEFAULT.as_db_str()).bind(req.scheduled_start).bind(req.scheduled_end).bind(req.created_by)
+    let plan = sqlx::query_as::<_, AuditPlan>(only_own_schema_query!("qms", r#"INSERT INTO qms.qa_audit_plans (tenant_id, plan_no, title, audit_type, scope, standard_id, status, scheduled_start, scheduled_end, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT, status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT, created_by, created_at, updated_at"#)).bind(tenant_id).bind(plan_no).bind(req.title).bind(req.audit_type).bind(req.scope).bind(standard_id).bind(AuditPlanStatus::DEFAULT.as_db_str()).bind(req.scheduled_start).bind(req.scheduled_end).bind(req.created_by)
     .fetch_one(&mut scope)
     .await;
 
@@ -270,6 +270,130 @@ pub async fn get_audit_plan(
         Err(e) => {
             tracing::error!("Failed to fetch audit plan: {}", e);
             ApiResponse::server_error("获取审核计划失败")
+        }
+    }
+}
+
+/// PUT /audit-plans/{id} — 编辑审核计划（仅 draft）
+///
+/// 此前前端「编辑」只把 status 变化映射成 start/complete，标题/类型/范围改了不落库，
+/// 却提示「保存成功」。这里补上真正的编辑端点：只在 draft 允许改基本信息，
+/// 已排期/进行中/终态一律 409，避免绕过状态机改口径。
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["qms:audit:write"])),
+    path = "/audit-plans/{id}",
+    params(
+        ("id" = String, Path, description = "审核计划ID")
+    ),
+    request_body = UpdateAuditPlanRequest,
+    responses(
+        (status = 200, description = "已保存", body = AuditPlan),
+        (status = 400, description = "参数错误"),
+        (status = 404, description = "计划不存在"),
+        (status = 409, description = "仅草稿状态的计划可以编辑"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "quality_audit"
+)]
+pub async fn update_audit_plan(
+    State(state): State<crate::AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    headers: axum::http::HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(req): Json<UpdateAuditPlanRequest>,
+) -> ApiResponse<AuditPlan> {
+    let tenant_id = match require_tenant(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+    let id = match Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的计划ID"),
+    };
+
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("开启审核计划编辑事务失败: {}", e);
+            return ApiResponse::server_error("审核计划保存失败");
+        }
+    };
+
+    let current = match sqlx::query_scalar::<_, Option<String>>(only_own_schema_query!(
+        "qms",
+        "SELECT status FROM qms.qa_audit_plans WHERE id = $1 AND tenant_id = $2"
+    ))
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await
+    {
+        Ok(Some(Some(status))) => status,
+        Ok(Some(None)) => return ApiResponse::conflict("计划状态为空，需人工核对"),
+        Ok(None) => return ApiResponse::not_found("计划不存在"),
+        Err(e) => {
+            tracing::error!("Failed to read audit plan status: {}", e);
+            return ApiResponse::server_error("审核计划保存失败");
+        }
+    };
+    if AuditPlanStatus::from_db_str(&current) != Some(AuditPlanStatus::Draft) {
+        return ApiResponse::conflict("只有草稿状态的审核计划可以编辑");
+    }
+
+    if let Some(sid) = req.standard_id.as_deref().filter(|v| !v.trim().is_empty()) {
+        let standard_id = match Uuid::parse_str(sid) {
+            Ok(u) => u,
+            Err(_) => return ApiResponse::bad_request("无效的检验标准ID"),
+        };
+        match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+            "qms",
+            "SELECT COUNT(*) FROM qms.qa_standards WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+        ))
+        .bind(standard_id)
+        .bind(tenant_id)
+        .fetch_one(&mut scope)
+        .await
+        {
+            Ok(0) => return ApiResponse::bad_request("检验标准不存在或不属于当前租户"),
+            Ok(_) => {}
+            Err(e) => {
+                tracing::error!("Failed to validate standard: {}", e);
+                return ApiResponse::server_error("审核计划保存失败");
+            }
+        }
+    }
+
+    let plan = sqlx::query_as::<_, AuditPlan>(only_own_schema_query!("qms", r#"UPDATE qms.qa_audit_plans SET title = COALESCE($3, title), audit_type = COALESCE($4, audit_type), scope = COALESCE($5, scope), standard_id = COALESCE($6::uuid, standard_id), scheduled_start = COALESCE($7, scheduled_start), scheduled_end = COALESCE($8, scheduled_end), updated_at = NOW() WHERE id = $1 AND tenant_id = $2 AND status = $9 RETURNING id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT, status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT, created_by, created_at, updated_at"#))
+        .bind(id)
+        .bind(tenant_id)
+        .bind(req.title)
+        .bind(req.audit_type)
+        .bind(req.scope)
+        .bind(req.standard_id.as_deref().filter(|v| !v.trim().is_empty()))
+        .bind(req.scheduled_start)
+        .bind(req.scheduled_end)
+        .bind(AuditPlanStatus::Draft.as_db_str())
+        .fetch_one(&mut scope)
+        .await;
+
+    match plan {
+        Ok(data) => {
+            if let Err(e) = scope.commit().await {
+                tracing::error!("提交审核计划编辑事务失败: {}", e);
+                return ApiResponse::server_error("审核计划保存失败");
+            }
+            ApiResponse::success(data, "审核计划已保存")
+        }
+        Err(sqlx::Error::RowNotFound) => ApiResponse::conflict("计划不存在或已不是草稿状态"),
+        Err(e) => {
+            tracing::error!("Failed to update audit plan: {}", e);
+            ApiResponse::server_error("审核计划保存失败")
         }
     }
 }
@@ -528,6 +652,107 @@ pub async fn complete_audit_plan(
         Err(e) => {
             tracing::error!("Failed to complete audit plan: {}", e);
             ApiResponse::server_error("审核计划完成失败")
+        }
+    }
+}
+
+/// POST /audit-plans/{id}/cancel — 取消审核计划（draft/scheduled/in_progress → cancelled）
+///
+/// 语义：审核计划是质量审计留痕，**不提供物理/软删除**；误建或中止的计划走取消，
+/// 终态（completed/cancelled）不可再变。状态迁移由 `shared::fsm::AUDIT_PLAN` 判定，
+/// 与 `AuditPlanStatus::DB_VALUES` 同源，避免出现「状态词有 cancelled、却没有入口」的缺口。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["qms:audit:write"])),
+    path = "/audit-plans/{id}/cancel",
+    params(
+        ("id" = String, Path, description = "审核计划ID")
+    ),
+    responses(
+        (status = 200, description = "已取消", body = AuditPlan),
+        (status = 400, description = "参数错误"),
+        (status = 409, description = "当前状态不允许取消（已完成/已取消）"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "quality_audit"
+)]
+pub async fn cancel_audit_plan(
+    State(state): State<crate::AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    headers: axum::http::HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<AuditPlan> {
+    let tenant_id = match require_tenant(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+    let id = match Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的计划ID"),
+    };
+
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("开启审核计划取消事务失败: {}", e);
+            return ApiResponse::server_error("审核计划取消失败");
+        }
+    };
+
+    let current = match sqlx::query_scalar::<_, Option<String>>(only_own_schema_query!(
+        "qms",
+        "SELECT status FROM qms.qa_audit_plans WHERE id = $1 AND tenant_id = $2"
+    ))
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await
+    {
+        Ok(Some(Some(status))) => status,
+        Ok(Some(None)) => return ApiResponse::conflict("计划状态为空，需人工核对"),
+        Ok(None) => return ApiResponse::conflict("计划不存在或状态已变更"),
+        Err(e) => {
+            tracing::error!("Failed to read audit plan status: {}", e);
+            return ApiResponse::server_error("审核计划取消失败");
+        }
+    };
+    if AuditPlanStatus::from_db_str(&current).is_none() {
+        return ApiResponse::conflict("计划状态非法，请先修正数据");
+    }
+    // 与 FSM 同口径：completed/cancelled 是终态，不允许再取消
+    if let Err(e) = crate::shared::fsm::audit_plan_can_transition(
+        &current,
+        AuditPlanStatus::Cancelled.as_db_str(),
+    ) {
+        let _ = e;
+        return ApiResponse::conflict("已完成或已取消的审核计划不能再次取消");
+    }
+
+    let plan = sqlx::query_as::<_, AuditPlan>(only_own_schema_query!("qms", r#"UPDATE qms.qa_audit_plans SET status = $3, updated_at = NOW() WHERE id = $1 AND tenant_id = $2 AND status = $4 RETURNING id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT, status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT, created_by, created_at, updated_at"#))
+        .bind(id)
+        .bind(tenant_id)
+        .bind(AuditPlanStatus::Cancelled.as_db_str())
+        .bind(&current)
+        .fetch_one(&mut scope)
+        .await;
+
+    match plan {
+        Ok(data) => {
+            if let Err(e) = scope.commit().await {
+                tracing::error!("提交审核计划取消事务失败: {}", e);
+                return ApiResponse::server_error("审核计划取消失败");
+            }
+            ApiResponse::success(data, "审核计划已取消")
+        }
+        Err(sqlx::Error::RowNotFound) => ApiResponse::conflict("计划不存在或状态已变更"),
+        Err(e) => {
+            tracing::error!("Failed to cancel audit plan: {}", e);
+            ApiResponse::server_error("审核计划取消失败")
         }
     }
 }
@@ -1005,10 +1230,14 @@ pub fn create_routes() -> Router<crate::AppState> {
     Router::new()
         .route("/audit-plans", get(list_audit_plans))
         .route("/audit-plans", post(create_audit_plan))
-        .route("/audit-plans/{id}", get(get_audit_plan))
+        .route(
+            "/audit-plans/{id}",
+            get(get_audit_plan).put(update_audit_plan),
+        )
         .route("/audit-plans/{id}/schedule", post(schedule_audit_plan))
         .route("/audit-plans/{id}/start", post(start_audit_plan))
         .route("/audit-plans/{id}/complete", post(complete_audit_plan))
+        .route("/audit-plans/{id}/cancel", post(cancel_audit_plan))
         .route("/audit-tasks", get(list_audit_tasks))
         .route("/audit-plans/{plan_id}/tasks", post(create_audit_task))
         .route("/audit-tasks/{id}/complete", put(complete_audit_task))

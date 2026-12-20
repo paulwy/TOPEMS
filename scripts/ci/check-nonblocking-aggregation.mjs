@@ -84,6 +84,10 @@ function parseWorkflow(text) {
       step = { indent: stepHead[1].length, line: i + 1, id: '', name: '', coe: false, coeLine: 0, always: false, body: [line] };
       const nm = /^\s*-?\s*name:\s*(.*)$/.exec(line.trim());
       if (nm) step.name = nm[1].trim().replace(/^["']|["']$/g, '');
+      // 头部行本身也可能是 `- id: x` / `- continue-on-error: true`：
+      // 只解析 body 会把 `- id:` 写在首行的步骤误判成「缺 id」（R1 假红）。
+      applyStepFields(step, line.replace(/^\s*-\s*/, ''), i, lines);
+      if (/^\s*-?\s*(run|with|env):\s*[|>]/.test(line)) blockScalarIndent = stepHead[1].length;
       continue;
     }
 
@@ -93,29 +97,33 @@ function parseWorkflow(text) {
     if (line.trim() !== '' && indent < step.indent) { pushStep(); continue; }
 
     step.body.push(line);
-
-    if (/^\s*id:\s*\S+/.test(line)) {
-      step.id = /^\s*id:\s*(\S+)/.exec(line)[1].replace(/^["']|["']$/g, '');
-    }
-    if (/^\s*continue-on-error:\s*(true|\$\{\{)/.test(line)) {
-      step.coe = true;
-      step.coeLine = i + 1;
-      // 同行尾注释 / 上一行注释里的免检指令
-      const inline = /nonblocking-ok:\s*(.*)$/.exec(line);
-      const prev = (lines[i - 1] || '').match(/^\s*#\s*nonblocking-ok:\s*(.*)$/);
-      if (inline) step.allow = inline[1].trim();
-      else if (prev) step.allow = prev[1].trim();
-    }
-    if (/^\s*if:\s*always\(\)/.test(line)) step.always = true;
-    const ifm = /^\s*if:\s*(.+)$/.exec(line);
-    if (ifm && !step.ifExpr) {
-      step.ifExpr = ifm[1];
-      step.ifFlags = [...ifm[1].matchAll(/needs\.changes\.outputs\.([A-Za-z0-9_]+)/g)].map((m) => m[1]);
-    }
+    applyStepFields(step, line, i, lines);
     if (/^\s*-?\s*(run|with|env):\s*[|>]/.test(line)) blockScalarIndent = indent;
   }
   closeJob();
   return jobs;
+}
+
+/** 逐行解析一个 step 的 id / continue-on-error / always / if，头部行与 body 行共用。 */
+function applyStepFields(step, line, i, lines) {
+  if (/^\s*id:\s*\S+/.test(line)) {
+    step.id = /^\s*id:\s*(\S+)/.exec(line)[1].replace(/^["']|["']$/g, '');
+  }
+  if (/^\s*continue-on-error:\s*(true|\$\{\{)/.test(line)) {
+    step.coe = true;
+    step.coeLine = i + 1;
+    // 同行尾注释 / 上一行注释里的免检指令
+    const inline = /nonblocking-ok:\s*(.*)$/.exec(line);
+    const prev = (lines[i - 1] || '').match(/^\s*#\s*nonblocking-ok:\s*(.*)$/);
+    if (inline) step.allow = inline[1].trim();
+    else if (prev) step.allow = prev[1].trim();
+  }
+  if (/^\s*if:\s*always\(\)/.test(line)) step.always = true;
+  const ifm = /^\s*if:\s*(.+)$/.exec(line);
+  if (ifm && !step.ifExpr) {
+    step.ifExpr = ifm[1];
+    step.ifFlags = [...ifm[1].matchAll(/needs\.changes\.outputs\.([A-Za-z0-9_]+)/g)].map((m) => m[1]);
+  }
 }
 
 function checkFile(file, text) {
@@ -261,6 +269,21 @@ function selftest() {
       ].join('\n'),
       expect: 1,
       rule: 'R1',
+    },
+    {
+      name: '`- id:` 写在 step 首行（合法写法）→ 必绿，不许误判 R1',
+      yaml: [
+        'jobs:',
+        '  g:',
+        '    steps:',
+        '      - id: gate_a',
+        '        continue-on-error: true',
+        '        run: node a.mjs',
+        '      - name: 汇总',
+        '        if: always()',
+        '        run: echo "${{ steps.gate_a.outcome }}"',
+      ].join('\n'),
+      expect: 0,
     },
     {
       name: 'R4 显式免检（有理由）→ 必绿',

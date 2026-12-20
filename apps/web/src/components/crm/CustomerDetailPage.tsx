@@ -287,7 +287,9 @@ const CustomerDetailPage: React.FC = () => {
           gap: 3,
         }}
       >
-        <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+        <Box
+          sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 'var(--radius-sm, 4px)' }}
+        >
           <Typography
             variant='subtitle1'
             sx={{ fontWeight: 600, mb: 2 }}
@@ -346,7 +348,9 @@ const CustomerDetailPage: React.FC = () => {
           </Box>
         </Box>
 
-        <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+        <Box
+          sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 'var(--radius-sm, 4px)' }}
+        >
           <Typography
             variant='subtitle1'
             sx={{ fontWeight: 600, mb: 2 }}
@@ -412,7 +416,9 @@ const CustomerDetailPage: React.FC = () => {
           </Box>
         </Box>
 
-        <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+        <Box
+          sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 'var(--radius-sm, 4px)' }}
+        >
           <Typography
             variant='subtitle1'
             sx={{ fontWeight: 600, mb: 2 }}
@@ -461,7 +467,9 @@ const CustomerDetailPage: React.FC = () => {
           </Box>
         </Box>
 
-        <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+        <Box
+          sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 'var(--radius-sm, 4px)' }}
+        >
           <Typography
             variant='subtitle1'
             sx={{ fontWeight: 600, mb: 2 }}
@@ -577,7 +585,7 @@ const CustomerDetailPage: React.FC = () => {
                   p: 1.5,
                   border: 1,
                   borderColor: 'divider',
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   alignItems: 'center',
                 }}
               >
@@ -719,7 +727,7 @@ const CustomerDetailPage: React.FC = () => {
                   p: 1.5,
                   border: 1,
                   borderColor: 'divider',
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   alignItems: 'center',
                 }}
               >
@@ -785,7 +793,7 @@ const CustomerDetailPage: React.FC = () => {
             gap: 2,
           }}
         >
-          <Box sx={{ bgcolor: 'grey.100', borderRadius: 3, p: 2 }}>
+          <Box sx={{ bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)', p: 2 }}>
             <Typography
               variant='body2'
               color='text.secondary'
@@ -796,7 +804,7 @@ const CustomerDetailPage: React.FC = () => {
               {new Date(customer.created_at).toLocaleString()}
             </Typography>
           </Box>
-          <Box sx={{ bgcolor: 'grey.100', borderRadius: 3, p: 2 }}>
+          <Box sx={{ bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)', p: 2 }}>
             <Typography
               variant='body2'
               color='text.secondary'
@@ -807,7 +815,7 @@ const CustomerDetailPage: React.FC = () => {
               {new Date(customer.updated_at).toLocaleString()}
             </Typography>
           </Box>
-          <Box sx={{ bgcolor: 'grey.100', borderRadius: 3, p: 2 }}>
+          <Box sx={{ bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)', p: 2 }}>
             <Typography
               variant='body2'
               color='text.secondary'
@@ -825,7 +833,7 @@ const CustomerDetailPage: React.FC = () => {
               {customer.id.substring(0, 8)}...
             </Typography>
           </Box>
-          <Box sx={{ bgcolor: 'grey.100', borderRadius: 3, p: 2 }}>
+          <Box sx={{ bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)', p: 2 }}>
             <Typography
               variant='body2'
               color='text.secondary'

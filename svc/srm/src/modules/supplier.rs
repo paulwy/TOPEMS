@@ -1522,27 +1522,24 @@ pub async fn start_supplier_approval(
         req.workflow_id
     );
 
-    let workflow_client = state.workflow_client.clone();
-    let id_str = id.to_string();
-    tokio::spawn(async move {
-        let request = CreateInstanceRequest {
-            workflow_id: req.workflow_id,
-            initiator_id: user_id,
-            tenant_id: Some(tenant_id),
-            title: format!("供应商准入审批 - {}", id_str),
-            variables: Some(serde_json::json!({
-                "supplier_id": id_str,
-            })),
-        };
-        match workflow_client.create_instance(request).await {
-            Ok(instance) => {
-                tracing::info!("[srm] 供应商审批流程启动成功 - instance_id={}", instance.id);
-            }
-            Err(e) => {
-                tracing::warn!("[srm] 供应商审批流程启动失败（graceful fallback）: {}", e);
-            }
+    // 先建流程实例再改供应商状态：失败直接返回，避免「状态已待审批、审批单不存在」。
+    let request = CreateInstanceRequest {
+        workflow_id: req.workflow_id,
+        initiator_id: user_id,
+        tenant_id: Some(tenant_id),
+        title: format!("供应商准入审批 - {}", id),
+        variables: Some(serde_json::json!({
+            "supplier_id": id.to_string(),
+        })),
+    };
+    let instance = match state.workflow_client.create_instance(request).await {
+        Ok(i) => i,
+        Err(e) => {
+            tracing::error!("[srm] 供应商审批流程启动失败: {}", e);
+            return ApiResponse::server_error("审批流程启动失败，供应商状态未变更");
         }
-    });
+    };
+    tracing::info!("[srm] 供应商审批流程启动成功 - instance_id={}", instance.id);
 
     let result = sqlx::query(only_own_schema_query!(
         "srm",
@@ -1552,6 +1549,19 @@ pub async fn start_supplier_approval(
     .bind(id)
     .execute(&mut **txn)
     .await;
+
+    // 0 行受影响 = 供应商已被并发改走/软删；此时审批单已建，必须作废，否则没人能处理它。
+    let updated = match &result {
+        Ok(r) => r.rows_affected() > 0,
+        Err(e) => {
+            tracing::error!("[srm] 供应商状态推进失败: {}", e);
+            false
+        }
+    };
+    if !updated {
+        compensate_cancel(&state.workflow_client, instance.id).await;
+        return ApiResponse::server_error("供应商状态更新失败，审批单已作废");
+    }
 
     if result.is_ok() {
         state.supplier_cache.clear_l1();
@@ -1611,7 +1621,9 @@ pub async fn start_supplier_approval(
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
             tracing::error!("事务提交失败: {}", e);
-            return ApiResponse::server_error("事务提交失败");
+            // 状态没提交成功，审批单同样要作废（否则实例指向一个仍是 draft 的供应商）。
+            compensate_cancel(&state.workflow_client, instance.id).await;
+            return ApiResponse::server_error("事务提交失败，审批单已作废");
         }
     }
     ApiResponse::success(
@@ -1993,6 +2005,21 @@ pub fn is_qualification_valid(expiry: NaiveDate, today: NaiveDate, warn_days: i6
 
 pub fn blacklist_eligible(years_since_incident: f64, threshold_years: f64) -> bool {
     years_since_incident >= threshold_years
+}
+
+/// 业务状态没能落库时作废刚建好的审批单；失败只记录，不掩盖原始错误。
+async fn compensate_cancel(client: &TypedServiceClient<WorkflowApi>, instance_id: Uuid) {
+    match client.cancel_instance(instance_id).await {
+        Ok(_) => tracing::warn!(
+            "[srm] 审批实例已作废（供应商状态未落库）- instance_id={}",
+            instance_id
+        ),
+        Err(e) => tracing::error!(
+            "[srm] 审批实例作废失败，需人工清理 - instance_id={}, error={}",
+            instance_id,
+            e
+        ),
+    }
 }
 
 #[cfg(test)]

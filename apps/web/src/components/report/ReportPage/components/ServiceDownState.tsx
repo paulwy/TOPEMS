@@ -26,7 +26,7 @@ const ServiceDownState: React.FC = () => {
           mx: 'auto',
           p: 4,
           bgcolor: 'background.paper',
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           boxShadow: 2,
         }}
       >
@@ -57,7 +57,7 @@ const ServiceDownState: React.FC = () => {
         <Button
           onClick={() => navigate(DASHBOARD_PATHS.dashboard)}
           variant='contained'
-          sx={{ px: 3, py: 1, borderRadius: 3 }}
+          sx={{ px: 3, py: 1, borderRadius: 'var(--radius-lg, 12px)' }}
         >
           {i18n.t('pages.service_down_state.k2')}
         </Button>

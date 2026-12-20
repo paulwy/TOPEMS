@@ -48,7 +48,7 @@ const WIPPage: React.FC = () => {
           sx={{
             flex: 1,
             p: 2,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             bgcolor: 'background.paper',
             border: `1px solid ${ct.border.light}`,
           }}
@@ -73,7 +73,7 @@ const WIPPage: React.FC = () => {
           sx={{
             flex: 1,
             p: 2,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             bgcolor: 'background.paper',
             border: `1px solid ${ct.border.light}`,
           }}

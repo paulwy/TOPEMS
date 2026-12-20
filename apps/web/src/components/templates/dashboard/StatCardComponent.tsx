@@ -82,7 +82,7 @@ export const StatCardComponent: React.FC<StatCardType & { loading?: boolean }> =
     <Card
       variant={variant}
       sx={{
-        borderRadius: 2,
+        borderRadius: 'var(--radius-md, 8px)',
         cursor: onClick ? 'pointer' : 'default',
         transition: 'transform 0.2s, box-shadow 0.2s',
         '&:hover': onClick ? { transform: 'translateY(-2px)', boxShadow: 4 } : {},
@@ -207,8 +207,8 @@ export const StatCardComponent: React.FC<StatCardType & { loading?: boolean }> =
                       sx={{
                         width: '100%',
                         height: 6,
-                        bgcolor: 'grey.200',
-                        borderRadius: 3,
+                        bgcolor: 'var(--surface-3)',
+                        borderRadius: 'var(--radius-lg, 12px)',
                         overflow: 'hidden',
                       }}
                     >
@@ -234,7 +234,7 @@ export const StatCardComponent: React.FC<StatCardType & { loading?: boolean }> =
               sx={{
                 width: currentSize.iconSize,
                 height: currentSize.iconSize,
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 ...(customGradient
                   ? {
                       background: customGradient,

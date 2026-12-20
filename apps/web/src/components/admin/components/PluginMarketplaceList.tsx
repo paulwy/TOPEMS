@@ -77,7 +77,12 @@ const PluginMarketplaceList: React.FC<PluginMarketplaceListProps> = ({
           return (
             <ListItem
               key={plugin.code}
-              sx={{ border: 1, borderColor: 'divider', borderRadius: 1, mb: 1 }}
+              sx={{
+                border: 1,
+                borderColor: 'divider',
+                borderRadius: 'var(--radius-sm, 4px)',
+                mb: 1,
+              }}
               secondaryAction={
                 isInstalled ? (
                   <Chip

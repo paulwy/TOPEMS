@@ -1007,5 +1007,12 @@
   "pdm.drawing.saveSuccess": "Saved successfully",
   "pdm.drawing.saveFailed": "Failed to save",
   "pdm.drawing.deleteSuccess": "Deleted successfully",
-  "pdm.drawing.deleteFailed": "Delete failed"
+  "pdm.drawing.deleteFailed": "Delete failed",
+  "pdm.document_page.preview_unsupported": "This file type cannot be previewed in the browser, please download it",
+  "pdm.document_page.preview_failed": "Preview failed, please retry",
+  "pdm.document_page.download_failed": "Download failed, please retry",
+  "pdm.document_page.download_no_file": "No file available for this document",
+  "pdm.document_page.upload_success": "File uploaded and a new version was created",
+  "pdm.document_page.upload_failed": "Upload failed, please retry",
+  "pdm.document_page.uploading": "Uploading…"
 }
