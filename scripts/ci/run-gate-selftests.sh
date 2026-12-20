@@ -176,7 +176,7 @@ run "status 写入值对齐（反证）" python3 scripts/audit-status-code-vs-ch
 run "status 生成型判据（mutation 反证）" python3 scripts/ci/selftest-status-generators.py
 run "status 候选应用器" python3 scripts/apply-status-candidates.py --selftest
 run "菜单全局租户键（零 UUID vs NULL）" node scripts/ci/check-core-menu-tenant.mjs --selftest
-run "K 缺陷登记条目结构（重号/撞编号/缺状态）" node scripts/ci/check-gate-defect-entries.mjs --selftest
+run "K 缺陷登记条目结构（重号/撞编号/缺状态/--new 自动取号）" node scripts/ci/check-gate-defect-entries.mjs --selftest
 # 构建身份链路：判据跨 Rust/Dockerfile/发布脚本三段，必须验「改坏也能判红」
 run "构建身份链路（漏注入/写 unknown/丢 ARG/不注入 sha）" node scripts/ci/check-build-identity.mjs --selftest
 

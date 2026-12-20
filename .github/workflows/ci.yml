@@ -625,7 +625,7 @@ jobs:
   #       continue-on-error + 末尾汇总，任一红即本 job 红，且一条红不掩盖其余条。
   # ──────────────────────────────────────────────────────────────────────────
   gate-static-lite:
-    name: Gate · 静态检查合并组（配置一致性 / OpenAPI 空 security / 日期类型 / nullable / schema 漂移）
+    name: Gate · 静态检查合并组（配置一致性 / OpenAPI 空 security / 日期类型 / nullable / schema 漂移 / K 台账）
     needs: changes
     if: ((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.skip_rust != true || (github.event_name != 'push' && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true')))) && !(github.event_name == 'push' && github.ref_type == 'branch')
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
@@ -815,6 +815,17 @@ jobs:
             exit 1
           fi
 
+      # [K78 · 2026-12-21] K 台账结构校验从「只有本地 pre-commit」挪到 CI 可见面。
+      # K72 被 #1946、#1598 各手填撞号一次，两次都是「网页端 Merge 不跑任何本地钩子」
+      # 直接进 main，main 上 git-defect-entries 恒红而没人看见，只在别人下一次本地提交时
+      # 才拦一下。本步纯静态（读归档 md + 一条一文件目录），秒级，不连库、不编译。
+      # 口径注意：`main-protect` ruleset 目前没有 required_status_checks，本步的红是
+      # 「可见 + PR 页面有据可查」，不是硬闸；要真阻断需把 ci-fast 加进 required_status_checks。
+      - name: Run K defect ledger structure gate (dedupe / status / date)
+        id: k_entries
+        continue-on-error: true
+        run: node scripts/ci/check-gate-defect-entries.mjs --check
+
       - name: 汇总判定（任一子门禁红即本 job 红）
         if: always()
         run: |
@@ -839,6 +850,7 @@ jobs:
           add "status-vocabulary" "${{ steps.status_vocab.outcome }}"
           add "schema-boundary-py"   "${{ steps.schema_boundary_py.outcome }}"
           add "schema-boundary-node" "${{ steps.schema_boundary_node.outcome }}"
+          add "k-entries"            "${{ steps.k_entries.outcome }}"
           # ── R5：changed-only 子门禁「该跑却 skipped」必须判红 ─────────────────
           # 11 个子门禁按 needs.changes.outputs 决定跑不跑；上面的 add() 只把
           # failure/timed_out 判红。于是 changes 一旦判错（例如 rust 改动没识别出来），

@@ -710,16 +710,6 @@
 - **边界**：脚本读 PR/check-run 需要 `checks: read` + `pull-requests: read`；读不到时退出码 2 记 SKIP，SKIP 不等于绿。它只做事后判定，拦不住合并动作本身——要拦得靠 `enforce_admins` + 不给自动化 admin token。挂进 `ci-fast`/`ci-converge` 的 `needs` 后，main push 的 required 链路多了一个「GitHub API + 网络」依赖：拿不到 token 或 API 5xx 会让 main 红，这是有意的（宁可红也别静默放行），10 分钟超时兜底。
 - **job 跑在托管 runner 上，但 checkout 压薄**：自托管共享出口 IP 只有 60 次/小时 API 配额，本 job 每次 20+ 次调用放自托管更糟；托管侧在本仓偶发 9 分 25 秒 checkout（K39/K43），所以 `fetch-depth: 1` + `sparse-checkout`（`scripts/ci`、`docs/audit`），只拉脚本与台账。
 
-## K72 `Rust Tests` 在 PR 上必然超时成假红（60 分钟线卡在第 11 步）— 已调（2026-12-13 登记）
-
-- **现象**：`#1598` 的 `ci.yml` run `49121459428`（head `bbc6f5bae`）里 `Rust Tests` 连续两次被判失败，但失败点都是同一个 `completed/cancelled` 的步骤，不是编译错误也不是测试失败：
-  - a1：`started_at=16:58:16Z`、`completed_at=17:58:42Z`，第 11 步 `Verify sqlx offline cache consistency` 记 `cancelled`，其后 12~18 步全部 `skipped`（下一步 `Quick check` 没开始）。
-  - a2：`18:25Z` 起跑，`19:20Z` 同样的第 11 步 `cancelled`。
-- **根因（不是 flaky）**：`rust-test` 的 `if` 只允许 `pull_request` / `schedule` / `workflow_dispatch`，**main push 上这个 job 是 `skipped`**（实测 main 的 `49138607465`/`49134288147`/`49132525285` 三条都是 `skipped`）。也就是说它只在 PR 上跑，sccache 里几乎没有它要的那批产物；而第 11 步本质是 `cargo sqlx prepare --check`，要整仓编译一遍。实测两次都在第 59~60 分钟被 `timeout-minutes: 60` 掐在最后一段，GitHub 把正在跑的步骤记成 `cancelled`、job 记成 `failure`。
-- **判定法**：job `failure` 但失败步骤是 `Verify sqlx offline cache consistency` 且结论 `cancelled`、`started_at` 到 `completed_at` 恰好 ≈60 分钟 → 本条。对照：真编译失败会有 `error[E…]` / `error: could not compile`，真测试失败会落在 `Run unit tests with nextest` 或 `Run integration tests with nextest`。
-- **处置**：`timeout-minutes` 60 → 120（本条目随 `ci.yml` 一起改）。它不是 required check（required 只有 `ci-fast`），但它的假红会污染 `reviewDecision`、`pr-merge.sh --ci-state` 的 `state`（`failure` → 红）与 run 终态，等于把「基础设施慢」记到 PR 作者头上。
-- **边界**：调时限只是止血。真正的修法是让 PR 侧不再重编整仓（把 `sqlx prepare --check` 挪到有缓存维护的 lane，或改成只校验 diff 涉及的 crate），这条留着待评估；另外 sccache 已顶到 32G 上限、`Cache errors=4`，缓存驱逐也会放大耗时（见 K65 的宿主侧问题）。
-
 ## K71 `Frontend Coverage` 恒有 1~2 条 30s 超时，红项每次不同 —— RESOLVED（2026-12-14 登记）
 
 - **现象**：`Frontend Coverage` 随机红，失败用例每次不同（`BIComparisonPage`、`MesAnalyticsNoFakeData`、`im DashboardPage`、`extended-pages-data` smoke 的 HRM 绩效列表…），报错统一为 `Error: Test timed out in 30000ms`。同一个 commit 上重跑往往转绿，`Frontend Tests (shard-N)` 分片 job 却常常是绿的。
