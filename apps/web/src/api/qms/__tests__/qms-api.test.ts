@@ -403,4 +403,53 @@ describe('QMS Module API Tests', () => {
       expect(apiClient.qms.delete).toHaveBeenCalledWith('/actions/imp-001');
     });
   });
+
+  describe('auditApi.listAuditPlans（服务端分页契约）', () => {
+    it('透传 page/page_size/search/audit_type/status 并归一 {plans,total}', async () => {
+      const { auditApi } = await import('../audit');
+      const { apiClient } = await import('../../client');
+      (apiClient.qms.get as vi.Mock).mockResolvedValue({
+        data: {
+          plans: [{ id: 'p1', plan_no: 'AP-1', title: '内审', audit_type: 'internal' }],
+          total: 42,
+          page: 2,
+          page_size: 20,
+        },
+      });
+
+      const res = await auditApi.listAuditPlans({
+        page: 2,
+        page_size: 20,
+        search: '内审',
+        audit_type: 'internal',
+        status: 'planned',
+      });
+
+      expect(apiClient.qms.get).toHaveBeenCalledWith('/audit-plans', {
+        params: {
+          page: 2,
+          page_size: 20,
+          search: '内审',
+          audit_type: 'internal',
+          status: 'planned',
+        },
+      });
+      expect(res.data.total).toBe(42);
+      expect(res.data.plans).toHaveLength(1);
+      expect(res.data.page).toBe(2);
+      expect(res.data.page_size).toBe(20);
+    });
+
+    it('后端旧形态裸数组时归一为 {plans,total}', async () => {
+      const { auditApi } = await import('../audit');
+      const { apiClient } = await import('../../client');
+      (apiClient.qms.get as vi.Mock).mockResolvedValue({
+        data: [{ id: 'p1' }, { id: 'p2' }],
+      });
+
+      const res = await auditApi.listAuditPlans({ page: 1, page_size: 10 });
+      expect(res.data.plans).toHaveLength(2);
+      expect(res.data.total).toBe(2);
+    });
+  });
 });

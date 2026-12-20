@@ -47,6 +47,15 @@ COPY vendor/ ./vendor/
 # 编译期使用 .sqlx 缓存，不连数据库（迁移由运行时/独立任务执行）
 ENV SQLX_OFFLINE=true
 
+# 构建身份：镜像里没有 .git，lib/shared-core/build.rs 靠这两个 ARG 取得提交号。
+# 不传（或传空）时 build.rs 会直接编译失败 —— 宁可构建不出来，也不要产出一个
+# 报着假提交号的镜像（发布脚本会拿它和包内 VERSION 对账，假值比没有更危险）。
+#   docker build --build-arg GIT_SHA=$(git rev-parse HEAD) ...
+ARG GIT_SHA=""
+ARG GIT_REF=""
+ENV TOPEMS_BUILD_SHA=${GIT_SHA} \
+    TOPEMS_BUILD_REF=${GIT_REF}
+
 # 编译模块化单体二进制（release，stripped 由运行时处理）
 RUN cargo build --release -p topems-server --bin topems-server
 
