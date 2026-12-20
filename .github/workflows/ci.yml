@@ -776,6 +776,23 @@ jobs:
         continue-on-error: true
         run: node scripts/ci/check-schema-boundary.cjs
 
+      # 行尾守卫（2026-12-19 重建）：本地 pre-commit 只查暂存区，一次 --no-verify 就绕过去了，
+      # 而 Linux CI 本来就绿、没人兜底。这里每 PR 全仓扫一遍；顺带校验 .gitattributes 与
+      # scripts/ci/eol-policy.json 是否一致（--policy-check 用 git check-attr 逐条探针问 git，
+      # 不解析 .gitattributes 文本）。判据靠字节不靠 grep，CRLF 与裸 CR 都拦。
+      - name: Check line endings of byte-sensitive assets (EOL + policy)
+        id: eol_check
+        if: inputs.skip_rust != true
+        continue-on-error: true
+        run: |
+          set +e
+          node scripts/ci/check-eol.mjs; eol=$?
+          node scripts/ci/check-eol.mjs --policy-check; pol=$?
+          if [ "$eol" -ne 0 ] || [ "$pol" -ne 0 ]; then
+            echo "✗ EOL 守卫：扫描 exit=$eol，策略一致性 exit=$pol" >&2
+            exit 1
+          fi
+
       - name: 汇总判定（任一子门禁红即本 job 红）
         if: always()
         run: |
@@ -787,6 +804,7 @@ jobs:
           add "config-sources"     "${{ steps.cfg_sources.outcome }}"
           add "manifest-drift"     "${{ steps.cfg_manifest.outcome }}"
           add "module-service-map" "${{ steps.cfg_module_map.outcome }}"
+          add "eol-policy"         "${{ steps.eol_check.outcome }}"
           add "openapi-security"   "${{ steps.oas_ratchet.outcome }}"
           add "date-type-audit"    "${{ steps.date_type.outcome }}"
           add "schema-drift"       "${{ steps.schema_drift.outcome }}"
