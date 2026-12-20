@@ -224,11 +224,6 @@ fn _health() {}
         (name = "sms",          description = "短信发送渠道 API"),
         (name = "wechat",       description = "企业微信/钉钉 IM 渠道 API")
     ),
-    components(
-        schemas(
-            crate::models::ArchiveConfig,
-        )
-    ),
     info(
         title       = "TOPEMS Communication API",
         version     = "1.0.0",

@@ -492,6 +492,18 @@
       },
       "form": {
         "remark": "Remarks"
+      },
+      "status": {
+        "pending": "Pending Approval"
+      },
+      "tab": {
+        "pending": "Pending Approval"
+      },
+      "stat": {
+        "pending": "Pending Approval"
+      },
+      "delete": {
+        "confirm": "Confirm Delete"
       }
     },
     "nav": {
@@ -840,10 +852,10 @@
   "erp.mdm_gateway_page.route_ok": "Route request completed",
   "erp.mdm_gateway_page.batch_ok": "Batch request completed",
   "erp.mdm_gateway_page.invalid_json": "Body is not valid JSON",
-  "erp.purchase_order.status.pending": "Pending approval",
-  "erp.purchase_order.tab.pending": "Pending",
+  "erp.purchase_order.status.pending": "Pending Approval",
+  "erp.purchase_order.tab.pending": "Pending Approval",
   "erp.purchase_order.tab.cancelled": "Cancelled",
-  "erp.purchase_order.stat.pending": "Pending",
+  "erp.purchase_order.stat.pending": "Pending Approval",
   "erp.purchase_order.stat.approved": "Approved",
   "erp.purchase_order.stat.cancelled": "Cancelled",
   "erp.purchase_order.column.order_date": "Order date",
@@ -873,6 +885,6 @@
   "erp.purchase_order.validation.supplier_required": "Please select a supplier",
   "erp.purchase_order.validation.items_required": "Add at least one valid line (material + quantity)",
   "erp.purchase_order.delete.title": "Delete purchase order",
-  "erp.purchase_order.delete.confirm": "Delete",
+  "erp.purchase_order.delete.confirm": "Confirm Delete",
   "erp.purchase_order.delete.body": "Delete purchase order {order_no}? This cannot be undone."
 }

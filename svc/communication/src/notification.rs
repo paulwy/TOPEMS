@@ -15,7 +15,7 @@ use uuid::Uuid;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 
 use crate::models::{
-    ArchiveConfig, BatchSubscribeRequest, BatchUnsubscribeRequest, BroadcastNotificationRequest,
+    BatchSubscribeRequest, BatchUnsubscribeRequest, BroadcastNotificationRequest,
     BulkConditionRequest, BulkIdsRequest, BulkIdsV2Request, BulkTemplateStatusRequest,
     CategoryPreferenceUpdate, ChannelMetrics, ChannelQuery, CreateChannelRequest,
     CreateSubscriptionRequest, CreateTemplateRequest, DeliveryQuery, DeliveryStatsQuery,
@@ -590,13 +590,6 @@ pub async fn list_notifications(
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
-    // 空串/纯空白等同于不检索，避免 LIKE '%%' 让查询计划退化
-    let keyword = params
-        .keyword
-        .as_deref()
-        .map(str::trim)
-        .filter(|k| !k.is_empty())
-        .map(str::to_string);
 
     let user_id = match Uuid::parse_str(&claims.sub) {
         Ok(id) => id,
@@ -616,15 +609,12 @@ pub async fn list_notifications(
 
     let result = sqlx::query(
         only_own_schema_query!("public", r#"
-        SELECT id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at, archived_at
+        SELECT id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at
         FROM public.core_notifications
         WHERE user_id = $1
           AND deleted_at IS NULL
           AND ($2::boolean IS NULL OR is_read = $2)
           AND ($3::text IS NULL OR notification_type = $3)
-          AND ($6::text IS NULL
-               OR title ILIKE '%' || $6 || '%'
-               OR COALESCE(content, '') ILIKE '%' || $6 || '%')
         ORDER BY priority DESC, created_at DESC
         LIMIT $4 OFFSET $5
         "#),
@@ -634,7 +624,6 @@ pub async fn list_notifications(
     .bind(&params.notification_type)
     .bind(page_size)
     .bind(offset)
-    .bind(keyword.as_deref())
     .fetch_all(&mut scope)
     .await;
 
@@ -654,7 +643,6 @@ pub async fn list_notifications(
                         "data": row.get::<Option<serde_json::Value>, _>("data"),
                         "created_at": row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
                         "read_at": row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("read_at"),
-                        "archived_at": row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("archived_at"),
                     })
                 })
                 .collect();
@@ -666,15 +654,11 @@ pub async fn list_notifications(
                 WHERE deleted_at IS NULL AND user_id = $1
                   AND ($2::boolean IS NULL OR is_read = $2)
                   AND ($3::text IS NULL OR notification_type = $3)
-                  AND ($4::text IS NULL
-                       OR title ILIKE '%' || $4 || '%'
-                       OR COALESCE(content, '') ILIKE '%' || $4 || '%')
                 "#
             ))
             .bind(user_id)
             .bind(params.is_read)
             .bind(&params.notification_type)
-            .bind(keyword.as_deref())
             .fetch_one(&mut scope)
             .await;
 
@@ -1161,13 +1145,6 @@ pub async fn get_unread_notifications(
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
-    // 空串/纯空白等同于不检索，避免 LIKE '%%' 让查询计划退化
-    let keyword = params
-        .keyword
-        .as_deref()
-        .map(str::trim)
-        .filter(|k| !k.is_empty())
-        .map(str::to_string);
 
     let user_id = match Uuid::parse_str(&claims.sub) {
         Ok(id) => id,
@@ -1187,15 +1164,12 @@ pub async fn get_unread_notifications(
 
     let result = sqlx::query(
         only_own_schema_query!("public", r#"
-        SELECT id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at, archived_at
+        SELECT id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at
         FROM public.core_notifications
         WHERE user_id = $1
           AND deleted_at IS NULL
           AND is_read = FALSE
           AND ($2::text IS NULL OR notification_type = $2)
-          AND ($5::text IS NULL
-               OR title ILIKE '%' || $5 || '%'
-               OR COALESCE(content, '') ILIKE '%' || $5 || '%')
         ORDER BY priority DESC, created_at DESC
         LIMIT $3 OFFSET $4
         "#),
@@ -1204,7 +1178,6 @@ pub async fn get_unread_notifications(
     .bind(&params.notification_type)
     .bind(page_size)
     .bind(offset)
-    .bind(keyword.as_deref())
     .fetch_all(&mut scope)
     .await;
 
@@ -1224,7 +1197,6 @@ pub async fn get_unread_notifications(
                         "data": row.get::<Option<serde_json::Value>, _>("data"),
                         "created_at": row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
                         "read_at": row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("read_at"),
-                        "archived_at": row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("archived_at"),
                     })
                 })
                 .collect();
@@ -2259,8 +2231,7 @@ pub async fn archive_notification(
         "public",
         r#"
         UPDATE public.core_notifications
-        SET is_archived = TRUE,
-            archived_at = COALESCE(archived_at, NOW())
+        SET is_archived = TRUE
         WHERE id = $1 AND user_id = $2
         "#
     ))
@@ -2408,8 +2379,7 @@ pub async fn unarchive_notification(
         "public",
         r#"
         UPDATE public.core_notifications
-        SET is_archived = FALSE,
-            archived_at = NULL
+        SET is_archived = FALSE
         WHERE id = $1 AND user_id = $2
         "#
     ))
@@ -2499,13 +2469,6 @@ pub async fn list_archived_notifications(
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
-    // 空串/纯空白等同于不检索，避免 LIKE '%%' 让查询计划退化
-    let keyword = params
-        .keyword
-        .as_deref()
-        .map(str::trim)
-        .filter(|k| !k.is_empty())
-        .map(str::to_string);
 
     let user_id = match Uuid::parse_str(&claims.sub) {
         Ok(id) => id,
@@ -2525,17 +2488,14 @@ pub async fn list_archived_notifications(
 
     let result = sqlx::query(
         only_own_schema_query!("public", r#"
-        SELECT id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at, archived_at
+        SELECT id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at
         FROM public.core_notifications
         WHERE user_id = $1
           AND deleted_at IS NULL
           AND is_archived = TRUE
           AND ($2::boolean IS NULL OR is_read = $2)
           AND ($3::text IS NULL OR notification_type = $3)
-          AND ($6::text IS NULL
-               OR title ILIKE '%' || $6 || '%'
-               OR COALESCE(content, '') ILIKE '%' || $6 || '%')
-        ORDER BY COALESCE(archived_at, created_at) DESC
+        ORDER BY created_at DESC
         LIMIT $4 OFFSET $5
         "#),
     )
@@ -2544,7 +2504,6 @@ pub async fn list_archived_notifications(
     .bind(&params.notification_type)
     .bind(page_size)
     .bind(offset)
-    .bind(keyword.as_deref())
     .fetch_all(&mut scope)
     .await;
 
@@ -2564,7 +2523,6 @@ pub async fn list_archived_notifications(
                         "data": row.get::<Option<serde_json::Value>, _>("data"),
                         "created_at": row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
                         "read_at": row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("read_at"),
-                        "archived_at": row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("archived_at"),
                     })
                 })
                 .collect();
@@ -2577,15 +2535,11 @@ pub async fn list_archived_notifications(
                   AND is_archived = TRUE
                   AND ($2::boolean IS NULL OR is_read = $2)
                   AND ($3::text IS NULL OR notification_type = $3)
-                  AND ($4::text IS NULL
-                       OR title ILIKE '%' || $4 || '%'
-                       OR COALESCE(content, '') ILIKE '%' || $4 || '%')
                 "#
             ))
             .bind(user_id)
             .bind(params.is_read)
             .bind(&params.notification_type)
-            .bind(keyword.as_deref())
             .fetch_one(&mut scope)
             .await;
 
@@ -2615,207 +2569,48 @@ pub async fn list_archived_notifications(
     }
 }
 
-/// 归档配置所属租户：按 claims 的 tenant_id 归一。
-///
-/// 迁移里 tenant_id 为 NOT NULL 且策略对空租户放行，所以无租户/非法租户时统一落到
-/// nil UUID（平台行），既不 400 也不跨租户串写。
-fn archive_config_tenant(claims: &Claims) -> Uuid {
-    claims
-        .tenant_id
-        .as_deref()
-        .and_then(|t| Uuid::parse_str(t).ok())
-        .filter(|t| !t.is_nil())
-        .unwrap_or_else(Uuid::nil)
-}
-
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/notifications/archive/config",
+
+
     responses(
-        (status = 200, description = "OK", body = ArchiveConfig),
-        (status = 500, description = "服务内部错误"),
+        (status = 501, description = "归档配置尚未持久化（配置表已在死表清理中删除）"),
     ),
     tag = "notification"
 )]
 pub async fn get_archive_config(
-    State(db): State<Db>,
-    Extension(txn_arc): Extension<RlsTxnCell>,
-    Extension(claims): Extension<Claims>,
+    State(_db): State<Db>,
+    Extension(_claims): Extension<Claims>,
 ) -> Response {
-    let mut txn_guard = txn_arc.lock().await;
-    let Some(txn) = txn_guard.as_mut() else {
-        tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return err_body(
-            500,
-            serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }),
-        );
-    };
-    let mut scope = match db.scope_with(txn).await {
-        Ok(scope) => scope,
-        Err(e) => {
-            tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return err_body(
-                500,
-                serde_json::json!({
-                    "success": false,
-                    "message": "数据库事务不可用",
-                    "data": null,
-                    "code": 500
-                }),
-            );
-        }
-    };
-    let tenant_id = archive_config_tenant(&claims);
-
-    let row: Result<Option<(bool, i32, i32)>, _> = sqlx::query_as(only_own_schema_query!(
-        "communication",
-        "SELECT enabled, auto_archive_days, retention_days \
-             FROM communication.notification_archive_config WHERE tenant_id = $1"
-    ))
-    .bind(tenant_id)
-    .fetch_optional(&mut scope)
-    .await;
-
-    match row {
-        // 未建行 = 从未配置过：返回默认值（未启用），不冒充「已配置」
-        Ok(None) => Json(serde_json::json!({
-            "success": true,
-            "message": "使用默认归档配置（尚未保存过）",
-            "data": ArchiveConfig::default(),
-            "code": 0
-        }))
-        .into_response(),
-        Ok(Some((enabled, auto_archive_days, retention_days))) => Json(serde_json::json!({
-            "success": true,
-            "message": "Get archive config success",
-            "data": ArchiveConfig { enabled, auto_archive_days, retention_days },
-            "code": 0
-        }))
-        .into_response(),
-        Err(e) => {
-            tracing::error!("读取归档配置失败: {}", e);
-            err_body(
-                500,
-                serde_json::json!({
-                    "success": false,
-                    "message": "读取归档配置失败",
-                    "data": null,
-                    "code": 500
-                }),
-            )
-        }
-    }
+    // 归档配置从未真正持久化：`notification.archive_config` 已在死表清理
+    // （`database/migrations/20260908000012_dead_tables_cleanup.sql:47`）中删除，
+    // 这里此前返回一组写死的默认值，前端改配置保存后也不落库。
+    // 没有数据源就不冒充「已读取配置」——诚实 501。
+    not_implemented("通知归档配置尚未持久化（配置表已在死表清理中删除），当前无可读取的配置")
 }
 
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/notifications/archive/config",
-    request_body = ArchiveConfig,
+
+
     responses(
-        (status = 200, description = "OK", body = ArchiveConfig),
-        (status = 400, description = "请求参数错误"),
-        (status = 500, description = "服务内部错误"),
+        (status = 501, description = "归档配置尚未持久化（配置表已在死表清理中删除）"),
     ),
     tag = "notification"
 )]
 pub async fn update_archive_config(
-    State(db): State<Db>,
-    Extension(txn_arc): Extension<RlsTxnCell>,
-    Extension(claims): Extension<Claims>,
-    Json(req): Json<ArchiveConfig>,
+    State(_db): State<Db>,
+    Extension(_claims): Extension<Claims>,
+    // 用 Bytes 而非 Json<T>：避免请求体不合法时由提取器先回 422，
+    // 与「本接口恒 501」的契约不一致。
+    _body: axum::body::Bytes,
 ) -> Response {
-    if let Err(msg) = req.validate() {
-        return err_body(
-            400,
-            serde_json::json!({
-                "success": false,
-                "message": msg,
-                "data": null,
-                "code": 400
-            }),
-        );
-    }
-
-    let mut txn_guard = txn_arc.lock().await;
-    let Some(txn) = txn_guard.as_mut() else {
-        tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return err_body(
-            500,
-            serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }),
-        );
-    };
-    let mut scope = match db.scope_with(txn).await {
-        Ok(scope) => scope,
-        Err(e) => {
-            tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return err_body(
-                500,
-                serde_json::json!({
-                    "success": false,
-                    "message": "数据库事务不可用",
-                    "data": null,
-                    "code": 500
-                }),
-            );
-        }
-    };
-    let tenant_id = archive_config_tenant(&claims);
-    let updated_by = claims.username.clone();
-
-    let result: Result<(), _> = sqlx::query(only_own_schema_query!(
-        "communication",
-        "INSERT INTO communication.notification_archive_config \
-                 (tenant_id, enabled, auto_archive_days, retention_days, updated_by, updated_at) \
-             VALUES ($1, $2, $3, $4, $5, NOW()) \
-             ON CONFLICT (tenant_id) DO UPDATE \
-             SET enabled = EXCLUDED.enabled, \
-                 auto_archive_days = EXCLUDED.auto_archive_days, \
-                 retention_days = EXCLUDED.retention_days, \
-                 updated_by = EXCLUDED.updated_by, \
-                 updated_at = NOW()"
-    ))
-    .bind(tenant_id)
-    .bind(req.enabled)
-    .bind(req.auto_archive_days)
-    .bind(req.retention_days)
-    .bind(&updated_by)
-    .execute(&mut scope)
-    .await
-    .map(|_| ());
-
-    match result {
-        Ok(()) => Json(serde_json::json!({
-            "success": true,
-            "message": "归档配置已保存",
-            "data": req,
-            "code": 0
-        }))
-        .into_response(),
-        Err(e) => {
-            tracing::error!("保存归档配置失败: {}", e);
-            err_body(
-                500,
-                serde_json::json!({
-                    "success": false,
-                    "message": "保存归档配置失败",
-                    "data": null,
-                    "code": 500
-                }),
-            )
-        }
-    }
+    // 同上：此前把请求体原样回显并报「Archive config updated」，实际什么都没存。
+    not_implemented("通知归档配置尚未持久化（配置表已在死表清理中删除），本次配置未保存")
 }
 
 // gate: admin-only
@@ -2879,70 +2674,18 @@ pub async fn run_auto_archive(
         );
     };
 
-    // 配置来自 communication.notification_archive_config；未建行即默认（未启用）。
-    let tenant_id = archive_config_tenant(&claims);
-    let config_row: Result<Option<(bool, i32, i32)>, _> = sqlx::query_as(only_own_schema_query!(
-        "communication",
-        "SELECT enabled, auto_archive_days, retention_days \
-             FROM communication.notification_archive_config WHERE tenant_id = $1"
-    ))
-    .bind(tenant_id)
-    .fetch_optional(&mut scope)
-    .await;
-
-    let config = match config_row {
-        Ok(Some((enabled, auto_archive_days, retention_days))) => ArchiveConfig {
-            enabled,
-            auto_archive_days,
-            retention_days,
-        },
-        Ok(None) => ArchiveConfig::default(),
-        Err(e) => {
-            tracing::error!("读取归档配置失败: {}", e);
-            return err_body(
-                500,
-                serde_json::json!({
-                    "success": false,
-                    "message": "自动归档失败：读取归档配置出错",
-                    "data": null,
-                    "code": 500
-                }),
-            );
-        }
-    };
-
-    // 未启用时明确回「未执行」，而不是跑一遍默认窗口让调用方误以为已按配置归档
-    if !config.enabled {
-        return Json(serde_json::json!({
-            "success": true,
-            "message": "自动归档未启用，本次未执行",
-            "data": { "archived_count": 0, "deleted_count": 0, "enabled": false },
-            "code": 0
-        }))
-        .into_response();
-    }
-
-    // 口径（2026-12-19 修正）：
-    //   * 归档：未读 + 创建超过 auto_archive_days；
-    //   * 软删除：已归档 + 归档时间超过 retention_days（与归档窗口解耦，
-    //     否则同一次执行里刚归档的通知会被立刻删掉）。
     let archived_count: i64 = sqlx::query_scalar(only_own_schema_query!(
         "public",
         r#"
         WITH archived AS (
             UPDATE public.core_notifications
-            SET is_archived = true,
-                archived_at = NOW()
-            WHERE created_at < NOW() - ($1 * INTERVAL '1 day')
-              AND is_archived = false
-              AND is_read = false
-              AND deleted_at IS NULL
+            SET is_archived = true
+            WHERE created_at < NOW() - INTERVAL '30 days' AND is_archived = false AND deleted_at IS NULL
             RETURNING 1
         )
         SELECT COUNT(*) FROM archived
         "#
     ))
-    .bind(config.auto_archive_days)
     .fetch_one(&mut scope)
     .await
     .unwrap_or_else(|_| -1);
@@ -2966,15 +2709,12 @@ pub async fn run_auto_archive(
         WITH soft_deleted AS (
             UPDATE public.core_notifications
             SET deleted_at = NOW()
-            WHERE is_archived = true
-              AND COALESCE(archived_at, created_at) < NOW() - ($1 * INTERVAL '1 day')
-              AND deleted_at IS NULL
+            WHERE created_at < NOW() - INTERVAL '30 days' AND deleted_at IS NULL
             RETURNING 1
         )
         SELECT COUNT(*) FROM soft_deleted
         "#
     ))
-    .bind(config.retention_days)
     .fetch_one(&mut scope)
     .await
     .unwrap_or_else(|_| -1);
@@ -2992,17 +2732,12 @@ pub async fn run_auto_archive(
         );
     }
 
+    let count: i64 = archived_count + deleted_count;
+
     Json(serde_json::json!({
         "success": true,
-        "message": format!(
-            "Auto archive completed: {} archived, {} deleted",
-            archived_count, deleted_count
-        ),
-        "data": {
-            "archived_count": archived_count,
-            "deleted_count": deleted_count,
-            "enabled": true
-        },
+        "message": format!("Auto archive completed, {} notifications archived", count),
+        "data": { "archived_count": count },
         "code": 0
     }))
     .into_response()
@@ -4803,9 +4538,7 @@ pub async fn bulk_archive(
     let result = sqlx::query(only_own_schema_query!(
         "public",
         r#"
-        UPDATE public.core_notifications
-        SET is_archived = TRUE,
-            archived_at = COALESCE(archived_at, NOW())
+        UPDATE public.core_notifications SET is_archived = TRUE
         WHERE user_id = $1 AND is_archived = FALSE
           AND ($2::uuid[] IS NULL OR id = ANY($2))
           AND ($3::int IS NULL OR created_at < NOW() - ($3 * INTERVAL '1 day'))
@@ -4906,7 +4639,7 @@ pub async fn bulk_unarchive(
     }
     let result = sqlx::query(only_own_schema_query!(
         "public",
-        "UPDATE public.core_notifications SET is_archived = FALSE, archived_at = NULL WHERE user_id = $1 AND id = ANY($2)"
+        "UPDATE public.core_notifications SET is_archived = FALSE WHERE user_id = $1 AND id = ANY($2)"
     ))
     .bind(user_id)
     .bind(&payload.ids)
@@ -8179,58 +7912,43 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_get_archive_config_no_txn_returns_500() {
-        // RLS 事务上下文缺失时必须 500，不能回默认值冒充「已读取配置」。
+    async fn test_get_archive_config_not_implemented() {
+        // 配置表已在死表清理中删除，接口必须诚实 501，不再返回写死的默认值冒充已读取。
         let pool = lazy_pool();
         let claims = sample_claims();
-        let res =
-            get_archive_config(State(pool), Extension(test_txn_cell()), Extension(claims)).await;
+        let res = get_archive_config(State(pool), Extension(claims)).await;
         let status = res.status();
         let v = response_json(res).await;
-        assert_eq!(status, axum::http::StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(status, axum::http::StatusCode::NOT_IMPLEMENTED);
         assert_eq!(v["success"], false);
-        assert_eq!(v["code"], 500);
-        assert!(v["data"].is_null());
+        assert_eq!(v["data"], serde_json::Value::Null);
+        assert_eq!(v["code"], 501);
+        assert!(v["message"].as_str().unwrap_or("").contains("尚未持久化"));
+        assert!(v["data"].get("retention_days").is_none());
     }
 
     #[tokio::test]
-    async fn test_update_archive_config_rejects_out_of_range() {
-        // 取值域校验在触达数据库之前完成：越界直接 400，不依赖连接。
+    async fn test_update_archive_config_not_implemented() {
+        // 不落库就不回显「已保存」：返回 501 且不回显请求体。
         let pool = lazy_pool();
         let claims = sample_claims();
         let cfg = crate::models::ArchiveConfig {
             enabled: true,
-            auto_archive_days: 0,
-            retention_days: 90,
+            retention_days: 7,
+            auto_archive_enabled: true,
+            auto_archive_interval_days: 2,
+            auto_archive_days: 3,
         };
-        let res = update_archive_config(
-            State(pool),
-            Extension(test_txn_cell()),
-            Extension(claims),
-            Json(cfg),
-        )
-        .await;
+        // 提取器是 Bytes（不经 Json<T>），非法体也不会先 422
+        let body = axum::body::Bytes::from(serde_json::to_vec(&cfg).unwrap());
+        let res = update_archive_config(State(pool), Extension(claims), body).await;
         let status = res.status();
         let v = response_json(res).await;
-        assert_eq!(status, axum::http::StatusCode::BAD_REQUEST);
+        assert_eq!(status, axum::http::StatusCode::NOT_IMPLEMENTED);
         assert_eq!(v["success"], false);
-        assert_eq!(v["code"], 400);
-        assert!(v["message"].as_str().unwrap_or("").contains("自动归档天数"));
-    }
-
-    #[test]
-    fn test_archive_config_tenant_normalizes() {
-        // 无租户/非法租户统一落到 nil 平台行，不 400 也不串租户
-        let mut claims = sample_claims();
-        claims.tenant_id = None;
-        assert!(archive_config_tenant(&claims).is_nil());
-        claims.tenant_id = Some("not-a-uuid".to_string());
-        assert!(archive_config_tenant(&claims).is_nil());
-        claims.tenant_id = Some("123e4567-e89b-12d3-a456-426614174000".to_string());
-        assert_eq!(
-            archive_config_tenant(&claims).to_string(),
-            "123e4567-e89b-12d3-a456-426614174000"
-        );
+        assert_eq!(v["code"], 501);
+        assert_eq!(v["data"], serde_json::Value::Null);
+        assert!(v["message"].as_str().unwrap_or("").contains("未保存"));
     }
 
     #[tokio::test]

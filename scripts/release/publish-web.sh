@@ -55,7 +55,7 @@ SHA=""
 VIA="publish-web"
 TS="$(date +%Y%m%d-%H%M%S)"
 # 脚本能力版本：fastlane 远程预检据此判断生产工作树里的 publish-web.sh 是否足够新。
-PUBLISH_WEB_VERSION="1.2.0"
+PUBLISH_WEB_VERSION="1.1.0"
 # 本脚本真正实现的能力集合（单一事实源）。--self-check 打印，fastlane 解析比对；
 # 不再 grep 源码里的 case 字符串——注释中出现 “--via)” 也会被误判为已支持。
 CAPS="--prebuilt --sha --keep --via"
@@ -170,8 +170,6 @@ if [ "$WANT_VERSION" = 1 ]; then echo "publish-web $PUBLISH_WEB_VERSION"; exit 0
 # 本脚本自身 sha256 只算一次（预检比对与 OK 输出共用）。
 # 先把 $0 解析成绝对路径，避免调用方在脚本运行期间改变工作目录导致相对路径失效。
 SELF_PATH="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/$(basename "$0")"
-SCRIPT_DIR="$(cd "$(dirname "$SELF_PATH")" && pwd)"
-SWITCH_LINK="$SCRIPT_DIR/switch-web-link.sh"
 SELF_SHA="$(sha256_of "$SELF_PATH")"
 
 # ── 远程预检（fastlane 调用）：不执行真实发布，只验证脚本版本/能力/完整性/目标可写 ──
@@ -284,10 +282,14 @@ else
   log "[dry-run] 会落盘到 ${TARGET}（来源 ${SRC:-apps/web/dist}）"
 fi
 
-# ── 切 current（唯一写入口：switch-web-link.sh；本脚本已持发布锁）──
+# ── 切 current ──
 PREV="$(readlink "$DIST_ROOT/current" 2>/dev/null || true)"
 if [ "$DRY" -eq 0 ]; then
-  bash "$SWITCH_LINK" "$NAME" --reason "publish-web $NAME"
+  ln -sfn "$NAME" "$DIST_ROOT/.current.new"
+  mv -fh "$DIST_ROOT/.current.new" "$DIST_ROOT/current"
+  CUR="$(readlink "$DIST_ROOT/current")"
+  [ "$CUR" = "$NAME" ] || { err "current 未指向新版本（现在 ${CUR}）"; exit 1; }
+  log "current -> $CUR (prev=${PREV:-无})"
 else
   log "[dry-run] 会把 current 从 ${PREV:-无} 切到 $NAME"
 fi
@@ -301,7 +303,7 @@ if [ "$DRY" -eq 0 ]; then
   elif grep -qs "dist/current" "${NGINX_CONFS[@]}" 2>/dev/null; then
     bash "$REPO/scripts/verify-nginx-config.sh" --require >/dev/null 2>&1 || {
       err "nginx 配置校验失败，回滚 current"
-      [ -n "$PREV" ] && bash "$SWITCH_LINK" "$PREV" --reason "nginx-config-rollback" --force || true
+      [ -n "$PREV" ] && { ln -sfn "$PREV" "$DIST_ROOT/.current.new"; mv -fh "$DIST_ROOT/.current.new" "$DIST_ROOT/current"; }
       exit 1; }
     "$NGINX" -s reload
     log "nginx reloaded"
@@ -318,7 +320,7 @@ elif [ "$DRY" -eq 0 ]; then
   if [ "$CODE" != "200" ] || ! cmp -s /tmp/publish-web-index.html "$TARGET/web/index.html"; then
     err "线上核对失败 code=${CODE}，回滚 current 到 ${PREV:-无}"
     if [ -n "$PREV" ]; then
-      bash "$SWITCH_LINK" "$PREV" --reason "verify-failed-rollback" --force || true
+      ln -sfn "$PREV" "$DIST_ROOT/.current.new"; mv -fh "$DIST_ROOT/.current.new" "$DIST_ROOT/current"
       "$NGINX" -s reload || true
     fi
     exit 1

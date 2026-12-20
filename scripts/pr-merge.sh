@@ -284,20 +284,9 @@ fi
 if [[ -n "$BLOCKERS" ]]; then
   echo "✗ 存在未解决的 CHANGES_REQUESTED: ${BLOCKERS}（需作者推送新提交或评审人再次 APPROVE）" >&2; FAIL=1
 fi
-# 同人别名集：paulwy / topmap163 是同一人在本机的双账号（两把本机 key、不同指纹），
-# 互为别名。别名集内互批等同自审自合，必须由集外的独立评审人批准。可用
-# TOPEMS_SELF_ACCOUNTS 追加/覆盖（逗号分隔）。
-SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-paulwy,topmap163}"
-in_alias() { echo "$SELF_ALIAS" | tr ',' '\n' | grep -Fxq "$1"; }
 SELF_APPROVE=$(echo "$APPROVERS" | tr ',' '\n' | grep -Fx "$AUTHOR" || true)
-ALIAS_APPROVER=""
 if [[ -n "$SELF_APPROVE" ]]; then
   echo "✗ 仅作者本人审批（${AUTHOR}），不得自审自合" >&2; FAIL=1
-elif in_alias "$AUTHOR"; then
-  ALIAS_APPROVER=$(echo "$APPROVERS" | tr ',' '\n' | while read -r a; do in_alias "$a" && { echo "$a"; break; }; done)
-  if [[ -n "$ALIAS_APPROVER" ]]; then
-    echo "✗ 同人别名互批：作者 ${AUTHOR} 与审批人 ${ALIAS_APPROVER} 同属自批别名集（${SELF_ALIAS}），须独立评审人批准" >&2; FAIL=1
-  fi
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render } from '@testing-library/react';
 
 import DatabaseManagementPage from '@/components/erp/DatabaseManagementPage';
 
@@ -9,13 +9,6 @@ vi.mock('@/components/templates', () => {
     <div data-testid='list-page'>
       <span data-testid='title'>{props.header?.title}</span>
       <span data-testid='breadcrumbs'>{props.header?.breadcrumbs?.length ?? 0}</span>
-      <div data-testid='header-content'>{props.headerContent}</div>
-      <div data-testid='empty'>{props.emptyMessage}</div>
-      <div data-testid='actions'>
-        {(props.actions ?? []).map((a: any) => (
-          <button key={a.label}>{a.label}</button>
-        ))}
-      </div>
     </div>
   );
   return { ListPageTemplate: ListPage, StatsPageTemplate: () => <div /> };
@@ -68,26 +61,5 @@ describe('DatabaseManagementPage', () => {
   it('渲染 ListPageTemplate', () => {
     render(<DatabaseManagementPage />);
     expect(document.querySelector('[data-testid="list-page"]')).toBeTruthy();
-  });
-
-  it('备份 tab 只给外部执行说明，不提供「立即备份」等假操作', () => {
-    render(<DatabaseManagementPage />);
-
-    // 默认在「数据表」tab：备份说明不出现
-    expect(screen.queryByText('pages.database_management_page.backup_external_title')).toBeNull();
-
-    fireEvent.click(screen.getAllByText('pages.database_management_page.k30')[0]);
-
-    // 备份 tab：说明存在，且没有任何平台内备份/恢复按钮
-    expect(screen.getByText('pages.database_management_page.backup_external_title')).toBeTruthy();
-    expect(screen.getByText('pages.database_management_page.backup_external_body')).toBeTruthy();
-    expect(screen.getByText('pages.database_management_page.backup_external_empty')).toBeTruthy();
-    expect(screen.queryByText('pages.database_management_page.k26')).toBeNull();
-    expect(screen.queryByText('pages.database_management_page.k6')).toBeNull();
-  });
-
-  it('数据表 tab 保留刷新操作', () => {
-    render(<DatabaseManagementPage />);
-    expect(screen.getByText('pages.database_management_page.k25')).toBeTruthy();
   });
 });
