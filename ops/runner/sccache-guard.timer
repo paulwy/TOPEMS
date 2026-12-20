@@ -1,0 +1,7 @@
+[Unit]
+Description=pin SCCACHE_DIR to a job-stable path every 1min
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+[Install]
+WantedBy=timers.target

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T21:29:23.871Z",
+  "generated_at": "2026-12-20T21:40:19.074Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -391,8 +391,8 @@
       "note": "该 schema 无任何 status 约束"
     },
     "asset": {
-      "value_count": 4,
-      "occurrences": 8,
+      "value_count": 5,
+      "occurrences": 9,
       "values": [
         {
           "value": "in_use",
@@ -429,9 +429,17 @@
           "samples": [
             "apps/web/src/components/asset/AssetListPage.tsx:154"
           ]
+        },
+        {
+          "value": "pending",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/asset/AssetTransferLedgerPage.tsx:366"
+          ]
         }
       ],
-      "uncovered_count": 4,
+      "uncovered_count": 5,
       "note": "该 schema 无任何 status 约束"
     },
     "automation": {
@@ -595,8 +603,8 @@
           "count": 4,
           "covered": true,
           "samples": [
-            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:125",
-            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:217",
+            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:127",
+            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:219",
             "apps/web/src/components/crm/CrmContractRedesignPage.tsx:306"
           ]
         },
@@ -684,7 +692,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:219",
+            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:221",
             "svc/crm/src/modules/sales_forecast_status.rs:38"
           ]
         },
@@ -1079,8 +1087,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/erp/AuditLogPage.tsx:241",
-            "svc/erp/src/modules/asset.rs:876",
-            "svc/erp/src/modules/dict.rs:1298"
+            "svc/erp/src/modules/asset_transfer.rs:461",
+            "svc/erp/src/modules/asset_transfer.rs:715"
           ]
         },
         {
@@ -4295,8 +4303,8 @@
       "note": "该 schema 无任何 status 约束"
     },
     "web-shared": {
-      "value_count": 64,
-      "occurrences": 411,
+      "value_count": 65,
+      "occurrences": 412,
       "values": [
         {
           "value": "online",
@@ -4657,6 +4665,14 @@
           ]
         },
         {
+          "value": "all",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/api/asset/transfer.ts:85"
+          ]
+        },
+        {
           "value": "identified",
           "count": 1,
           "covered": false,
@@ -4873,7 +4889,7 @@
           ]
         }
       ],
-      "uncovered_count": 64,
+      "uncovered_count": 65,
       "note": "该 schema 无任何 status 约束"
     },
     "wms": {
@@ -5558,8 +5574,8 @@
           "count": 11,
           "covered": true,
           "samples": [
-            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:125",
-            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:217",
+            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:127",
+            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:219",
             "apps/web/src/components/crm/CrmContractRedesignPage.tsx:306"
           ]
         },
@@ -5779,7 +5795,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:219",
+            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:221",
             "svc/crm/src/modules/sales_forecast_status.rs:38"
           ]
         },
@@ -6115,7 +6131,7 @@
     },
     "erp": {
       "value_count": 62,
-      "occurrences": 248,
+      "occurrences": 262,
       "values": [
         {
           "value": "active",
@@ -6129,7 +6145,7 @@
         },
         {
           "value": "pending",
-          "count": 22,
+          "count": 27,
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/BudgetManagementPage.tsx:173",
@@ -6159,12 +6175,32 @@
         },
         {
           "value": "approved",
-          "count": 11,
+          "count": 13,
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/PurchaseOrderPage.tsx:518",
             "apps/web/src/components/erp/PurchaseOrderPage.tsx:184",
             "apps/web/src/components/erp/components/VoucherTable.tsx:207"
+          ]
+        },
+        {
+          "value": "cancelled",
+          "count": 10,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:185",
+            "svc/erp/src/models/meeting_room.rs:221",
+            "svc/erp/src/models/production_order.rs:161"
+          ]
+        },
+        {
+          "value": "success",
+          "count": 9,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/erp/AuditLogPage.tsx:241",
+            "svc/erp/src/modules/asset_transfer.rs:461",
+            "svc/erp/src/modules/asset_transfer.rs:715"
           ]
         },
         {
@@ -6175,16 +6211,6 @@
             "svc/erp/src/models/material.rs:910",
             "svc/erp/src/models/meeting_room.rs:175",
             "svc/erp/src/modules/consolidation/elimination_flow.rs:561"
-          ]
-        },
-        {
-          "value": "cancelled",
-          "count": 8,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:185",
-            "svc/erp/src/models/meeting_room.rs:221",
-            "svc/erp/src/models/production_order.rs:161"
           ]
         },
         {
@@ -6208,6 +6234,16 @@
           ]
         },
         {
+          "value": "rejected",
+          "count": 7,
+          "covered": true,
+          "samples": [
+            "svc/erp/src/models/vehicle.rs:282",
+            "svc/erp/src/modules/asset_transfer.rs:793",
+            "svc/erp/src/modules/consolidation_report_approval_status.rs:46"
+          ]
+        },
+        {
           "value": "available",
           "count": 6,
           "covered": false,
@@ -6218,16 +6254,6 @@
           ]
         },
         {
-          "value": "success",
-          "count": 6,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/erp/AuditLogPage.tsx:241",
-            "svc/erp/src/modules/asset.rs:876",
-            "svc/erp/src/modules/dict.rs:1298"
-          ]
-        },
-        {
           "value": "maintenance",
           "count": 5,
           "covered": false,
@@ -6235,16 +6261,6 @@
             "apps/web/src/components/erp/VehiclePage.tsx:29",
             "svc/erp/src/models/meeting_room.rs:106",
             "svc/erp/src/models/vehicle.rs:148"
-          ]
-        },
-        {
-          "value": "rejected",
-          "count": 5,
-          "covered": true,
-          "samples": [
-            "svc/erp/src/models/vehicle.rs:282",
-            "svc/erp/src/modules/consolidation_report_approval_status.rs:46",
-            "svc/erp/src/modules/leave_request_status.rs:53"
           ]
         },
         {
@@ -11851,9 +11867,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 29,
-    "frontend_values": 517,
+    "frontend_values": 519,
     "backend_values": 708,
-    "uncovered_values": 863,
-    "db_constrained_columns": 174
+    "uncovered_values": 865,
+    "db_constrained_columns": 176
   }
 }
