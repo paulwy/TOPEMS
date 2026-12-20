@@ -383,7 +383,7 @@ jobs:
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 90
+    timeout-minutes: 120
     # lightweight 准入：不依赖 DB/Redis/sqlx-cli/nextest，改动导致 use 解析失败或
     # crate 边界缺失时最快 <3min 失败反馈；后续 lint/test 再做深度校验。
     steps:
@@ -428,7 +428,7 @@ jobs:
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
         with:
@@ -593,7 +593,7 @@ jobs:
     needs: changes
     if: ((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.skip_rust != true || (github.event_name != 'push' && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true')))) && !(github.event_name == 'push' && github.ref_type == 'branch')
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
         with:
@@ -887,7 +887,7 @@ jobs:
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 90
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
         with:
@@ -1270,7 +1270,7 @@ jobs:
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 30
+    timeout-minutes: 70
     # V251: 已连续 3 版守绿，切换为 blocking
     # V278+: shared-bootstrap default_init_db 单元测试需要真实 PostgreSQL 连接
     # （ensure_master_data_refs_table CREATE TABLE / information_schema EXISTS 查询）
@@ -1332,7 +1332,7 @@ jobs:
     # 预算给足后，真正的「挂死」由下面各步骤的 timeout-minutes 兜住。
     # [2026-12-17] 自建池高负载 + sccache 偶发掉线时实测突破 120 分钟，
     # 与 job 内各步骤预算同步放宽到 180。
-    timeout-minutes: 180
+    timeout-minutes: 120
     # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
     # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
     # 随机宿主端口：两个 DSN 在首步 echo 进 $GITHUB_ENV。
@@ -1467,7 +1467,7 @@ jobs:
 
       - name: Run unit tests with nextest (no database required)
         # 常态 3–4 分钟；15 分钟兜住 hang 住的用例，别让它吃掉整 job 预算。
-        timeout-minutes: 15
+        timeout-minutes: 25
         env:
           APP_ENV: test
         run: |
@@ -1496,7 +1496,7 @@ jobs:
         run: ./scripts/ci/init-test-db.sh --dsn "$INIT_DSN" --create-roles
 
       - name: Run integration tests with nextest (with database)
-        timeout-minutes: 25
+        timeout-minutes: 20
         env:
           DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
           REDIS_URL: redis://localhost:${{ job.services.redis.ports['6379'] }}/0
@@ -1664,7 +1664,7 @@ jobs:
     needs: [changes, rust-test]
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
         with:

@@ -291,11 +291,16 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          # 构建身份（GIT_SHA/GIT_REF）：镜像里没有 .git，lib/shared-core/build.rs 靠这两个值
+          # 报出 /api/info 的 build.sha；不传则构建直接失败（见 deploy/docker/Dockerfile.*）。
+          # 注意 build-args 是字面量块，里面不能写 # 注释，会被当成参数行。
           build-args: |
             SERVICE_NAME=${{ matrix.binary }}
             SERVICE_PORT=${{ matrix.port }}
             PORT_ENV_VAR=${{ matrix.env_var }}
             SERVICE_DIR=${{ matrix.dir }}
+            GIT_SHA=${{ github.sha }}
+            GIT_REF=${{ github.ref_name }}
 
       - name: Generate SBOM
         if: github.event_name != 'pull_request'
