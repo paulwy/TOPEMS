@@ -637,3 +637,16 @@ ssh host 'bash -s' < script.sh < payload.sh   # 两次重定向，后一个覆�
 顺带一条：这类事故的发现成本远高于预防成本——ws04 被写坏后 3 分钟内就自查出来了（控制面跑一轮
 `run online=42 need=42`，看门狗 `rc=0`），但这个窗口里 ws04 是**没有 lane 补建和看门狗**的。
 所以下发脚本必须**先落新版到临时路径、校验、再原子替换**，并且下发后立刻跑一轮冒烟。
+### 13.5 权限面：webhook 等同口令，别再放 /tmp
+
+self-check 时发现两处「配好了但没管住」：
+
+| 位置 | 原来的样子 | 现在 |
+| --- | --- | --- |
+| `/tmp/webhook_push.sh`、`/tmp/ws09_webhook.sh` | 明文 webhook，`0644`，**本机任何用户可读**（等于把群机器人发言权放出去） | 已删；下发脚本改成运行时传参，不再把 URL 写进临时文件 |
+| ws04 `~/.config/topems-lane-reconcile.conf` | `0644 tykj:tykj`（同机任意用户可读） | `0600 tykj:tykj` |
+| 8 台 `/etc/topems-runner-watchdog.conf` | 已 `0640 root:root` | 不变（root 运行，tykj 读不到） |
+
+顺带澄清一处我自己说错的话：**main 上的 ShellCheck 是 `skipped`，不是 `failed`**（这道门只对 PR 跑）。
+所以 #1947 合并**没有**把 main 弄红；真实风险是「下一个动 `ops/runner/*.sh` 的 PR 会被 SC1090 拦住」。
+#1950 的作用就是这个，别把它当成救火。
