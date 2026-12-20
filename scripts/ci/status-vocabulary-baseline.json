@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T21:44:53.673Z",
+  "generated_at": "2026-12-20T21:46:29.501Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -6696,7 +6696,7 @@
     },
     "finance": {
       "value_count": 51,
-      "occurrences": 254,
+      "occurrences": 246,
       "values": [
         {
           "value": "approved",
@@ -6736,16 +6736,6 @@
             "apps/web/src/components/finance/BankAccountManagementPage.tsx:144",
             "apps/web/src/components/finance/ConsolidationScopePage/hooks/useConsolidationScope.ts:188",
             "apps/web/src/components/finance/ConsolidationScopePage/hooks/useConsolidationScope.ts:51"
-          ]
-        },
-        {
-          "value": "unpaid",
-          "count": 13,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/finance/FinancePrepaymentPage.tsx:133",
-            "apps/web/src/components/finance/FinanceReceiptPage.tsx:108",
-            "svc/finance/src/modules/mod.rs:245"
           ]
         },
         {
@@ -6869,6 +6859,26 @@
           ]
         },
         {
+          "value": "paid",
+          "count": 4,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/finance/FinanceReceivablePayablePage.tsx:64",
+            "svc/finance/src/modules/expense_status.rs:162",
+            "svc/finance/src/modules/sales_invoice.rs:65"
+          ]
+        },
+        {
+          "value": "unpaid",
+          "count": 4,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/finance/FinancePrepaymentPage.tsx:133",
+            "apps/web/src/components/finance/FinanceReceiptPage.tsx:108",
+            "svc/finance/src/modules/mod.rs:245"
+          ]
+        },
+        {
           "value": "unmatched",
           "count": 4,
           "covered": true,
@@ -6896,16 +6906,6 @@
             "svc/finance/src/modules/budget_status.rs:86",
             "svc/finance/src/services/finance/erp_ar_ap_status.rs:21",
             "svc/finance/src/services/finance/payment_record.rs:27"
-          ]
-        },
-        {
-          "value": "paid",
-          "count": 3,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/finance/FinanceReceivablePayablePage.tsx:64",
-            "svc/finance/src/modules/expense_status.rs:162",
-            "svc/finance/src/modules/sales_invoice.rs:65"
           ]
         },
         {
@@ -7802,8 +7802,8 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/lims/src/modules/instrument.rs:537",
-            "svc/lims/src/modules/instrument.rs:968"
+            "svc/lims/src/modules/instrument.rs:542",
+            "svc/lims/src/modules/instrument.rs:973"
           ]
         },
         {

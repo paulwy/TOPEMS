@@ -266,37 +266,45 @@ impl FinanceService {
         Ok(())
     }
 
+    /// 应收账龄（按逾期天数分桶）。
+    ///
+    /// `as_of` 为账龄基准日，缺省取当天。桶边界按「逾期天数」定义：
+    /// 只有 `due_date < as_of`（已过到期日）的未结应收才进入账龄桶，
+    /// 未到期的不计入 —— 否则「逾期金额」会把未到期的钱算成逾期。
     pub async fn get_receivable_aging(
         &self,
         tenant_id: Uuid,
+        as_of: Option<chrono::NaiveDate>,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     ) -> Result<Value, TopemsError> {
         let tenant_id = super::require_tenant(tenant_id)?;
+        let as_of = as_of.unwrap_or_else(|| chrono::Utc::now().date_naive());
         let mut scope = self.read_scope(txn).await?;
 
         let rows = sqlx::query(
             only_own_schema_query!("finance", "SELECT
                 '0-30天' as bucket,
-                COALESCE(SUM(CASE WHEN due_date >= CURRENT_DATE - 30 AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0) as amount,
-                COUNT(*) FILTER (WHERE due_date >= CURRENT_DATE - 30 AND settlement_status IN ('unpaid', 'partial')) as cnt
+                COALESCE(SUM(CASE WHEN due_date::date < $2::date AND due_date::date >= $2::date - 30 AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0) as amount,
+                COUNT(*) FILTER (WHERE due_date::date < $2::date AND due_date::date >= $2::date - 30 AND settlement_status IN ('unpaid', 'partial')) as cnt
              FROM finance.erp_receivables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)
              UNION ALL
              SELECT '31-60天',
-                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - 30 AND due_date >= CURRENT_DATE - 60 AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0),
-                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - 30 AND due_date >= CURRENT_DATE - 60 AND settlement_status IN ('unpaid', 'partial'))
+                COALESCE(SUM(CASE WHEN due_date::date < $2::date - 30 AND due_date::date >= $2::date - 60 AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0),
+                COUNT(*) FILTER (WHERE due_date::date < $2::date - 30 AND due_date::date >= $2::date - 60 AND settlement_status IN ('unpaid', 'partial'))
              FROM finance.erp_receivables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)
              UNION ALL
              SELECT '61-90天',
-                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - 60 AND due_date >= CURRENT_DATE - 90 AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0),
-                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - 60 AND due_date >= CURRENT_DATE - 90 AND settlement_status IN ('unpaid', 'partial'))
+                COALESCE(SUM(CASE WHEN due_date::date < $2::date - 60 AND due_date::date >= $2::date - 90 AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0),
+                COUNT(*) FILTER (WHERE due_date::date < $2::date - 60 AND due_date::date >= $2::date - 90 AND settlement_status IN ('unpaid', 'partial'))
              FROM finance.erp_receivables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)
              UNION ALL
              SELECT '90天以上',
-                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - 90 AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0),
-                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - 90 AND settlement_status IN ('unpaid', 'partial'))
+                COALESCE(SUM(CASE WHEN due_date::date < $2::date - 90 AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0),
+                COUNT(*) FILTER (WHERE due_date::date < $2::date - 90 AND settlement_status IN ('unpaid', 'partial'))
              FROM finance.erp_receivables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)"),
         )
         .bind(tenant_id)
+        .bind(as_of)
         .fetch_all(&mut scope)
         .await?;
 
@@ -990,7 +998,7 @@ mod b3_db_tests {
         let aging = scope_request_tenant(ctx, async {
             let mut txn = pool.begin().await.unwrap();
             let out = svc
-                .get_receivable_aging(tenant, &mut txn)
+                .get_receivable_aging(tenant, None, &mut txn)
                 .await
                 .expect("账龄查询");
             txn.rollback().await.unwrap();
