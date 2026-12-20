@@ -217,6 +217,7 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
               sx={{
                 width: 80,
                 height: 80,
+                // 头像刻意比容器更圆：主卡/侧栏统一 md(8px)，头像保留 lg(12px)
                 borderRadius: 'var(--radius-lg, 12px)',
                 overflow: 'hidden',
                 bgcolor: 'var(--surface-on-accent)',
@@ -410,7 +411,7 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
     return (
       <Paper
         sx={{
-          borderRadius: 'var(--radius-lg, 12px)',
+          borderRadius: 'var(--radius-md, 8px)',
           p: 3,
           position: 'sticky',
           top: 'var(--layout-sticky-top, 80px)',
