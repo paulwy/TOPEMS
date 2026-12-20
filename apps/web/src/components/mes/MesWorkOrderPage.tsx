@@ -428,7 +428,7 @@ const MesWorkOrderPage: React.FC = () => {
                     : row.status === 'in_progress'
                       ? 'var(--accent-primary)'
                       : 'var(--text-secondary)',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 transition: 'width 0.3s',
               }}
             />
@@ -721,7 +721,7 @@ const MesWorkOrderPage: React.FC = () => {
                           : selectedOrder.status === 'in_progress'
                             ? 'var(--accent-primary)'
                             : 'var(--text-secondary)',
-                      borderRadius: 5,
+                      borderRadius: 'var(--radius-full, 9999px)',
                       transition: 'width 0.3s',
                     }}
                   />

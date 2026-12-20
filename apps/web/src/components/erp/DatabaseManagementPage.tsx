@@ -231,7 +231,7 @@ const DatabaseManagementPage: React.FC = () => {
             sx={{
               p: 2.5,
               bgcolor: 'background.paper',
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               boxShadow: 1,
               display: 'flex',
               alignItems: 'center',
@@ -241,7 +241,7 @@ const DatabaseManagementPage: React.FC = () => {
             <Box
               sx={{
                 p: 1.5,
-                borderRadius: 1.5,
+                borderRadius: 'var(--radius-md, 8px)',
                 bgcolor: stat.bg,
                 color: `${stat.color}.main`,
               }}
@@ -576,7 +576,12 @@ const DatabaseManagementPage: React.FC = () => {
                   gap: 2,
                 }}
               >
-                <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                <Box
+                  sx={{
+                    p: 2,
+                    borderRadius: 'var(--radius-sm, 4px)',
+                  }}
+                >
                   <Typography
                     variant='body2'
                     sx={{ color: 'text.secondary', mb: 0.5 }}
@@ -587,7 +592,12 @@ const DatabaseManagementPage: React.FC = () => {
                     {currentTable.table_name}
                   </Typography>
                 </Box>
-                <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                <Box
+                  sx={{
+                    p: 2,
+                    borderRadius: 'var(--radius-sm, 4px)',
+                  }}
+                >
                   <Typography
                     variant='body2'
                     sx={{ color: 'text.secondary', mb: 0.5 }}
@@ -596,7 +606,12 @@ const DatabaseManagementPage: React.FC = () => {
                   </Typography>
                   <Typography sx={{ fontWeight: 500 }}>{currentTable.table_type}</Typography>
                 </Box>
-                <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                <Box
+                  sx={{
+                    p: 2,
+                    borderRadius: 'var(--radius-sm, 4px)',
+                  }}
+                >
                   <Typography
                     variant='body2'
                     sx={{ color: 'text.secondary', mb: 0.5 }}
@@ -622,7 +637,7 @@ const DatabaseManagementPage: React.FC = () => {
               >
                 <MuiTable size='small'>
                   <TableHead>
-                    <TableRow sx={{ bgcolor: 'grey.50' }}>
+                    <TableRow sx={{ bgcolor: 'var(--surface-2)' }}>
                       <TableCell sx={{ fontWeight: 'bold' }}>
                         {i18n.t('pages.database_management_page.k56')}
                       </TableCell>

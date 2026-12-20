@@ -41,7 +41,7 @@ export const ApprovalDetail: React.FC<ApprovalDetailProps> = ({
         elevation={0}
         sx={{
           p: 2.5,
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           mb: 2,
           border: 1,
           borderColor: 'divider',
@@ -52,7 +52,7 @@ export const ApprovalDetail: React.FC<ApprovalDetailProps> = ({
             sx={{
               width: sizeTokens.inputHeightLg,
               height: sizeTokens.inputHeightLg,
-              borderRadius: 1.5,
+              borderRadius: 'var(--radius-md, 8px)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -117,7 +117,7 @@ export const ApprovalDetail: React.FC<ApprovalDetailProps> = ({
         elevation={0}
         sx={{
           p: 2,
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           mb: 2,
           border: 1,
           borderColor: 'divider',
@@ -164,7 +164,7 @@ export const ApprovalDetail: React.FC<ApprovalDetailProps> = ({
         elevation={0}
         sx={{
           p: 2,
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           mb: 2,
           border: 1,
           borderColor: 'divider',
@@ -187,7 +187,7 @@ export const ApprovalDetail: React.FC<ApprovalDetailProps> = ({
         elevation={0}
         sx={{
           p: 2,
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           mb: 2,
           border: 1,
           borderColor: 'divider',
@@ -293,7 +293,7 @@ export const ApprovalDetail: React.FC<ApprovalDetailProps> = ({
         elevation={0}
         sx={{
           p: 2,
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           mb: 3,
           border: 1,
           borderColor: 'divider',
@@ -314,7 +314,7 @@ export const ApprovalDetail: React.FC<ApprovalDetailProps> = ({
           onChange={(e) => onCommentChange(e.target.value)}
           sx={{
             '& .MuiOutlinedInput-root': {
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
             },
           }}
         />

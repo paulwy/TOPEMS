@@ -638,7 +638,7 @@ const DocumentCenterPage: React.FC = () => {
                 onClick={() => setCurrentPath([...currentPath, folder.name])}
                 sx={{
                   bgcolor: 'background.paper',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                   p: 2,
                   border: 1,
                   borderColor: 'grey.200',
@@ -717,7 +717,7 @@ const DocumentCenterPage: React.FC = () => {
               sx={{
                 border: 2,
                 borderStyle: 'dashed',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 p: 6,
                 textAlign: 'center',
                 borderColor: 'grey.300',
@@ -773,8 +773,8 @@ const DocumentCenterPage: React.FC = () => {
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       p: 1.5,
-                      bgcolor: 'grey.50',
-                      borderRadius: 3,
+                      bgcolor: 'var(--surface-2)',
+                      borderRadius: 'var(--radius-lg, 12px)',
                     }}
                   >
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -872,7 +872,7 @@ const DocumentCenterPage: React.FC = () => {
                     p: 2,
                     border: 1,
                     borderColor: index === 0 ? 'primary.main' : 'divider',
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                     bgcolor: index === 0 ? 'primary.50' : 'transparent',
                   }}
                 >
@@ -1015,8 +1015,8 @@ const DocumentCenterPage: React.FC = () => {
               sx={{
                 m: 0,
                 p: 2,
-                bgcolor: 'grey.50',
-                borderRadius: 2,
+                bgcolor: 'var(--surface-2)',
+                borderRadius: 'var(--radius-md, 8px)',
                 fontFamily: 'monospace',
                 fontSize: designTokens.typography.fontSize.scale['0.8rem'],
                 whiteSpace: 'pre-wrap',

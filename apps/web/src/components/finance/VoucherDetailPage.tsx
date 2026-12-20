@@ -461,7 +461,7 @@ const VoucherDetailPage: React.FC = () => {
         >
           <Table>
             <TableHead>
-              <TableRow sx={{ bgcolor: 'grey.100' }}>
+              <TableRow sx={{ bgcolor: 'var(--surface-2)' }}>
                 <TableCell sx={{ fontWeight: 600, width: 80 }}>
                   {t('finance.voucher_detail_page.k0')}
                 </TableCell>
@@ -578,8 +578,8 @@ const VoucherDetailPage: React.FC = () => {
               alignItems: 'flex-start',
               gap: 2,
               p: 2,
-              bgcolor: 'grey.50',
-              borderRadius: 3,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-lg, 12px)',
             }}
           >
             <Box
@@ -618,8 +618,8 @@ const VoucherDetailPage: React.FC = () => {
                 alignItems: 'flex-start',
                 gap: 2,
                 p: 2,
-                bgcolor: 'grey.50',
-                borderRadius: 3,
+                bgcolor: 'var(--surface-2)',
+                borderRadius: 'var(--radius-lg, 12px)',
               }}
             >
               <Box
@@ -659,8 +659,8 @@ const VoucherDetailPage: React.FC = () => {
                 alignItems: 'flex-start',
                 gap: 2,
                 p: 2,
-                bgcolor: 'grey.50',
-                borderRadius: 3,
+                bgcolor: 'var(--surface-2)',
+                borderRadius: 'var(--radius-lg, 12px)',
               }}
             >
               <Box

@@ -256,7 +256,7 @@ function Cell({ label, value, tone }: { label: string; value: string | number; t
         p: 1.5,
         border: '1px solid',
         borderColor: 'divider',
-        borderRadius: 2,
+        borderRadius: 'var(--radius-md, 8px)',
       }}
     >
       <Box sx={{ color: 'text.secondary', fontSize: 13 }}>{label}</Box>

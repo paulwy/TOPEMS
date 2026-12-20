@@ -185,7 +185,7 @@ const TrackPanel: React.FC<TrackPanelProps> = ({ devicePoints, onClose }) => {
         <IconButton
           onClick={onClose}
           aria-label={i18n.t('components.track_panel.k0')}
-          sx={{ p: 1, '&:hover': { bgcolor: 'grey.100' } }}
+          sx={{ p: 1, '&:hover': { bgcolor: 'var(--surface-2)' } }}
         >
           <svg
             width={20}
@@ -253,7 +253,7 @@ const TrackPanel: React.FC<TrackPanelProps> = ({ devicePoints, onClose }) => {
                   borderBottom: 1,
                   borderColor: 'grey.200',
                   bgcolor: selectedDevice?.id === device.id ? 'primary.light' : 'transparent',
-                  '&:hover': { bgcolor: 'grey.50' },
+                  '&:hover': { bgcolor: 'var(--surface-2)' },
                   textTransform: 'none',
                 }}
               >
@@ -345,7 +345,7 @@ const TrackPanel: React.FC<TrackPanelProps> = ({ devicePoints, onClose }) => {
                     overflowY: 'auto',
                     border: 1,
                     borderColor: 'grey.200',
-                    borderRadius: 2,
+                    borderRadius: 'var(--radius-md, 8px)',
                   }}
                 >
                   <table
@@ -356,7 +356,7 @@ const TrackPanel: React.FC<TrackPanelProps> = ({ devicePoints, onClose }) => {
                   >
                     <thead
                       style={{
-                        backgroundColor: theme.palette.grey[50],
+                        backgroundColor: 'var(--surface-2)',
                         position: 'sticky',
                         top: 0,
                       }}
@@ -456,7 +456,7 @@ const TrackPanel: React.FC<TrackPanelProps> = ({ devicePoints, onClose }) => {
                         textAlign: 'center',
                         fontSize: designTokens.typography.fontSize.scale['0.75rem'],
                         color: 'text.secondary',
-                        bgcolor: 'grey.50',
+                        bgcolor: 'var(--surface-2)',
                       }}
                     >
                       {i18n.t('components.track_panel.50_0')} {currentTrack.points.length}{' '}

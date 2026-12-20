@@ -18,7 +18,7 @@ const InitChecklistPanel: React.FC<{ data: InitProgressResponse | null }> = ({ d
   return (
     <Paper
       sx={{
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         p: 3,
         mb: 3,
         border: (theme) => `1px solid ${theme.palette.warning.light}`,
@@ -57,7 +57,7 @@ const InitChecklistPanel: React.FC<{ data: InitProgressResponse | null }> = ({ d
       <LinearProgress
         variant='determinate'
         value={percent}
-        sx={{ height: 6, borderRadius: 3, mb: 2 }}
+        sx={{ height: 6, borderRadius: 'var(--radius-lg, 12px)', mb: 2 }}
       />
 
       <Box

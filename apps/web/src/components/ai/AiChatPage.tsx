@@ -398,7 +398,7 @@ export const AiChatPage: React.FC = () => {
               p: 1.5,
               m: 1,
               cursor: 'pointer',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               border: 1,
               borderColor: selectedSessionId === session.id ? 'primary.main' : 'transparent',
               bgcolor: selectedSessionId === session.id ? 'primary.50' : 'transparent',
@@ -411,7 +411,7 @@ export const AiChatPage: React.FC = () => {
                 sx={{
                   width: 24,
                   height: 24,
-                  borderRadius: 0.5,
+                  borderRadius: 'var(--radius-xs, 2px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -652,7 +652,7 @@ export const AiChatPage: React.FC = () => {
                           bg: 'grey.900',
                           color: 'common.white',
                           p: 2,
-                          borderRadius: 1,
+                          borderRadius: 'var(--radius-sm, 4px)',
                           fontFamily: 'monospace',
                         }}
                       >

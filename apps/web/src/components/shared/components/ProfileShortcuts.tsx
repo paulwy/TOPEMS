@@ -122,7 +122,7 @@ const ProfileShortcuts: React.FC<ProfileShortcutsProps> = ({ profile }) => {
               }
               sx={{
                 p: 2,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 cursor: 'pointer',
                 transition: 'all 0.2s',
                 border: 2,
@@ -145,7 +145,7 @@ const ProfileShortcuts: React.FC<ProfileShortcutsProps> = ({ profile }) => {
                   sx={{
                     width: 48,
                     height: 48,
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',

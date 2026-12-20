@@ -119,7 +119,7 @@ const StatCard: React.FC<{ label: string; value: string; hint?: string; color?: 
     sx={{
       px: 2,
       py: 1.25,
-      borderRadius: 2,
+      borderRadius: 'var(--radius-md, 8px)',
       border: '1px solid',
       borderColor: 'divider',
       minWidth: 150,

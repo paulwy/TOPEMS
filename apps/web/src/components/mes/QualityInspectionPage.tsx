@@ -198,7 +198,9 @@ const QualityInspectionPage: React.FC = () => {
                 mb: 3,
               }}
             >
-              <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 3 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)' }}
+              >
                 <Typography
                   variant='body2'
                   sx={{ color: 'text.secondary' }}
@@ -218,7 +220,7 @@ const QualityInspectionPage: React.FC = () => {
                   bgcolor: 'var(--surface-2)',
                   borderLeft: '3px solid',
                   borderColor: 'warning.main',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                 }}
               >
                 <Typography
@@ -240,7 +242,7 @@ const QualityInspectionPage: React.FC = () => {
                   bgcolor: 'var(--surface-2)',
                   borderLeft: '3px solid',
                   borderColor: 'success.main',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                 }}
               >
                 <Typography
@@ -262,7 +264,7 @@ const QualityInspectionPage: React.FC = () => {
                   bgcolor: 'var(--surface-2)',
                   borderLeft: '3px solid',
                   borderColor: 'error.main',
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                 }}
               >
                 <Typography
@@ -282,7 +284,7 @@ const QualityInspectionPage: React.FC = () => {
                 sx={{
                   p: 2,
                   bgcolor: theme.palette.secondary[100],
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                   cursor: 'pointer',
                 }}
                 onClick={() => handleStatsExport(rows)}

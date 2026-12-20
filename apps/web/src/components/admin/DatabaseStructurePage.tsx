@@ -420,7 +420,7 @@ const DatabaseStructurePage: React.FC = () => {
                         bgcolor: 'primary.dark',
                         '&:hover': { bgcolor: 'primary.dark' },
                         textTransform: 'none',
-                        borderRadius: 1.5,
+                        borderRadius: 'var(--radius-md, 8px)',
                       }}
                     >
                       {i18n.t('admin.database_structure_page.add_column')}
@@ -511,7 +511,7 @@ const DatabaseStructurePage: React.FC = () => {
                               <TableRow
                                 key={col.column_name}
                                 sx={{
-                                  '&:hover': { bgcolor: 'grey.50' },
+                                  '&:hover': { bgcolor: 'var(--surface-2)' },
                                 }}
                               >
                                 <TableCell
@@ -675,7 +675,7 @@ const DatabaseStructurePage: React.FC = () => {
                               <TableRow
                                 key={change.id}
                                 sx={{
-                                  '&:hover': { bgcolor: 'grey.50' },
+                                  '&:hover': { bgcolor: 'var(--surface-2)' },
                                 }}
                               >
                                 <TableCell
@@ -837,7 +837,7 @@ const DatabaseStructurePage: React.FC = () => {
             sx={{
               textTransform: 'none',
               color: 'text.secondary',
-              bgcolor: 'grey.100',
+              bgcolor: 'var(--surface-2)',
               '&:hover': { bgcolor: 'border.default' },
             }}
           >
@@ -893,7 +893,7 @@ const DatabaseStructurePage: React.FC = () => {
             sx={{
               bgcolor: 'grey.900',
               p: 2,
-              borderRadius: 1.5,
+              borderRadius: 'var(--radius-md, 8px)',
               mb: 2,
               overflow: 'auto',
               maxHeight: 320,
@@ -938,7 +938,7 @@ const DatabaseStructurePage: React.FC = () => {
             sx={{
               textTransform: 'none',
               color: 'text.secondary',
-              bgcolor: 'grey.100',
+              bgcolor: 'var(--surface-2)',
               '&:hover': { bgcolor: 'border.default' },
             }}
           >
@@ -997,7 +997,7 @@ const DatabaseStructurePage: React.FC = () => {
             sx={{
               bgcolor: 'grey.900',
               p: 2,
-              borderRadius: 1.5,
+              borderRadius: 'var(--radius-md, 8px)',
               mb: 2,
               overflow: 'auto',
               maxHeight: 320,
@@ -1024,7 +1024,7 @@ const DatabaseStructurePage: React.FC = () => {
             sx={{
               textTransform: 'none',
               color: 'text.secondary',
-              bgcolor: 'grey.100',
+              bgcolor: 'var(--surface-2)',
               '&:hover': { bgcolor: 'border.default' },
             }}
           >
@@ -1055,7 +1055,7 @@ const DatabaseStructurePage: React.FC = () => {
           onClose={handleNotificationClose}
           severity={notification?.type || 'info'}
           variant='filled'
-          sx={{ borderRadius: 1.5 }}
+          sx={{ borderRadius: 'var(--radius-md, 8px)' }}
         >
           {notification?.message}
         </Alert>
