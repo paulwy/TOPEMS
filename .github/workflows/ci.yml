@@ -4246,7 +4246,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: Run api-contract (selftest + fail-on-missing + fail-on-stale)
