@@ -57,7 +57,9 @@ since=$(date -u -d '7 days ago' '+%Y-%m-%dT%H:%M:%SZ')
 tot=0; new=0
 while IFS=$'\t' read -r id concl; do
   [ -z "${id:-}" ] && continue
-  tot=$((tot+1)); fetch "$id" "$concl" && new=$((new+1))
+  tot=$((tot+1))
+  if grep -q "^$id	" "$STATE" 2>/dev/null; then continue; fi   # 已归档，跳过且不计入 new
+  fetch "$id" "$concl" && new=$((new+1))
 done < <(gh api "repos/$REPO/actions/runs?per_page=100&created=>=$since" \
            --jq '.workflow_runs[] | select(.status=="completed") | select(.conclusion=="failure" or .conclusion=="cancelled" or .conclusion=="timed_out" or .conclusion=="startup_failure") | "\(.id)\t\(.conclusion)"' 2>/dev/null)
 

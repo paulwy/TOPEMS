@@ -19,6 +19,7 @@ CURSOR=/home/tykj/.local/state/alert-cursor.tsv
 THROTTLE=/home/tykj/.local/state/issue-throttle.tsv
 REGISTRY=/home/tykj/.local/state/alert-issues.tsv
 # shellcheck source=/dev/null  # 配置文件路径运行时决定（宿主各机不同），壳层无法静态跟随
+# shellcheck source=/dev/null  # 配置文件路径运行时决定（宿主各机不同），壳层无法静态跟随
 [ -r "$CONF" ] && . "$CONF"
 WEBHOOK=${WEBHOOK:-}
 mkdir -p "$(dirname "$LOG")"; touch "$LOG" "$CURSOR" "$THROTTLE" "$REGISTRY"
