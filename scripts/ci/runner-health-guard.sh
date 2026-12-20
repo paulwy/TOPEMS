@@ -8,7 +8,7 @@
 # 用法：
 #   bash scripts/ci/runner-health-guard.sh                 # 只巡检，掉线即退出 1
 #   bash scripts/ci/runner-health-guard.sh --quiet         # 只在异常时输出
-#   RUNNER_SSH_HOST=admin@192.168.110.127 \
+#   RUNNER_SSH_HOST=ws04 \
 #     bash scripts/ci/runner-health-guard.sh --restart    # 对离线单元执行 systemctl restart
 #
 # 依赖：gh（已登录）、ssh（--restart 时需要）。
@@ -49,7 +49,7 @@ echo "OFFLINE: $offline" >&2
 if [ "$RESTART" -eq 1 ]; then
   host="${RUNNER_SSH_HOST:-}"
   if [ -z "$host" ]; then
-    echo "--restart 需要 RUNNER_SSH_HOST（如 admin@192.168.110.127）" >&2
+    echo "--restart 需要 RUNNER_SSH_HOST（如 ws04，SSH 别名见 ~/.ssh/config）" >&2
     exit 1
   fi
   for name in $offline; do

@@ -79,7 +79,7 @@ jobs:
           --health-cmd pg_isready
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 18
       redis:
         image: redis:7-alpine
         ports:
@@ -88,7 +88,7 @@ jobs:
           --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 18
 
     steps:
       - name: Resolve postgres DSN（宿主随机端口）

@@ -98,6 +98,17 @@ pre-commit:
         [ -z "$STAGED" ] && exit 0
         node scripts/ci/check-gate-defect-entries.mjs --check
 
+    # [Gate BUILD-ID] 构建身份链路（2026-12-19）：/api/info 自报提交号，install-release
+    # 用它与包内 VERSION 对账。这条链横跨 build.rs / 两个 Dockerfile / docker-build.yml /
+    # fastlane / install-release，断了**不会**让编译失败，只会让生产静默不报身份，
+    # 与「老二进制」外观完全一样。所以对链路两端任何改动都跑一遍静态一致性检查。
+    build-identity:
+      tags: release build
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(lib/shared-core/(build\.rs|src/api_version\.rs)|deploy/docker/Dockerfile|scripts/release/(fastlane|install)-release\.sh|scripts/ops/remote-release\.sh|\.github/workflows/docker-build\.yml)' || true)
+        [ -z "$STAGED" ] && exit 0
+        node scripts/ci/check-build-identity.mjs
+
     # [Gate MANIFEST-DRIFT-PRECOMMIT] 迁移登记前置到 commit 时：
     # 2026-12-07 一天内两次「作者新加迁移没登记 manifest/checksums → 合进 main 后
     # 所有人推送都被 manifest-drift 拦」。pre-push 才拦太晚（作者已合、主干预热），
@@ -225,7 +236,15 @@ pre-commit:
           printf '\033[33m[Gate RNA] SKIP\033[0m 本机未构建 route-graph（CI 侧 --strict 会跑）\n'
           exit 0
         fi
-        python3 scripts/ci/check-route-annotation-paths.py
+        # 两个注解门禁共用一次全仓 AST 扫描：各扫一遍会把钩子从 ~5 分钟拖到 ~15 分钟
+        # （2026-12-12 首次提交实测 openapi-gate 512s + route-annotation-gate 852s）。
+        BIN=target/release/route-graph
+        [ -x "$BIN" ] || BIN=target/debug/route-graph
+        "$BIN" --repo . --out target/route-graph-live.csv || exit 1
+        python3 scripts/ci/check-route-annotation-paths.py --live-csv target/route-graph-live.csv || exit 1
+        # 注解 security 码 vs 真实路由权限门（route-graph 新增 perm 列）；
+        # 按文件计数基线只降不升，见 docs/api/annotation-gate-baseline.json。
+        python3 scripts/ci/check-annotation-gate-consistency.py --live-csv target/route-graph-live.csv --strict || exit 1
 
     # [Gate A11Y] aria-label 覆盖率（W6-D，2026-11-07 接线）
     # 存量 47 条 / 17 文件已冻结在 scripts/ci/a11y-baseline.json，
@@ -423,7 +442,7 @@ pre-commit:
     rls-permissions:
       tags: database rls security
       run: |
-        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E "^scripts/db/|^database/migrations/" || true)
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^scripts/db/|^database/migrations/' || true)
         [ -z "$STAGED" ] && exit 0
         # 不再从 MIGRATE_URL 隐式派生 DATABASE_URL：.env 的 MIGRATE_URL 已指向本地开发库，
         # 生产窗口期由调用方显式注入；脚本自身也会拒绝任何命中生产特征的连接串。
@@ -471,7 +490,7 @@ pre-commit:
       tags: database migrations
       run: |
         set -e
-        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E "^database/migrations/.*\.sql$|^database/checksums\.txt$" || true)
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^database/migrations/.*\.sql$|^database/checksums\.txt$' || true)
         [ -z "$STAGED" ] && exit 0
         node scripts/check-migration-names.mjs --strict
         node scripts/check-migrations.mjs
@@ -484,7 +503,7 @@ pre-commit:
       tags: database migrations
       run: |
         set -e
-        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E "^database/migrations/.*\.sql$|^database/migration_manifest\.yaml$|^scripts/ci/check-(directed|destructive)-sql\.mjs$|^scripts/ci/destructive-sql-baseline\.json$" || true)
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^database/migrations/.*\.sql$|^database/migration_manifest\.yaml$|^scripts/ci/check-(directed|destructive)-sql\.mjs$|^scripts/ci/destructive-sql-baseline\.json$' || true)
         [ -z "$STAGED" ] && exit 0
         node scripts/ci/check-directed-migrations.mjs --changed-only
         node scripts/ci/check-destructive-sql.mjs
@@ -621,6 +640,15 @@ pre-commit:
     node-version-pinned:
       tags: ci config
       run: python3 scripts/ci/check-node-version-pin.py
+
+    # [Gate B64] 整文件被 base64 覆盖（2026-12-14 PR #1725：lefthook.yml 被写成单行
+    # base64 → 本地钩子全失效、Gate ST 必红；内容对、形态坏，肉眼极难发现）
+    base64-payload:
+      tags: hygiene ci
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM || true)
+        [ -z "$STAGED" ] && exit 0
+        python3 scripts/ci/check-base64-payload.py $STAGED
 
     # [Gate PASSWD] 硬编码管理员/默认口令常量扫描（代码/配置，测试夹具与文档除外）
     hardcoded-passwords:
@@ -921,10 +949,25 @@ pre-commit:
         STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/api/|apps/web/src/utils/apiPath.ts|svc/server/src/|lib/shared-service-client/src/)' || true)
         [ -z "$STAGED" ] && exit 0
         export WEB_SMOKE_ENV="${WEB_SMOKE_ENV:-local}"
-        if [ -n "${WEB_BFF_URL:-}" ]; then
-          python3 scripts/web_contract_smoke.py > /tmp/web_smoke_precommit.log 2>&1
+        # 收敛口径（2026-12-12）：全量 4622 端点实测 30 分钟以上，改一个域等半小时不合理。
+        # 暂存集全是 apps/web/src/api/<dir>/*.ts 时用 --files 只跑这些文件产出的端点；
+        # 一旦碰到共享/全局文件（svc/server、shared-service-client、apiPath.ts、api 根级 *.ts），
+        # 影响面就是全量，退回全量执行。收敛只能变快，不能变漏。
+        GLOBAL_CHANGED=$(printf '%s\n' "$STAGED" | grep -E '^(svc/server/src/|lib/shared-service-client/src/|apps/web/src/utils/apiPath\.ts$|apps/web/src/api/[^/]+\.ts$)' || true)
+        API_FILES=""
+        if [ -z "$GLOBAL_CHANGED" ]; then
+          API_FILES=$(printf '%s\n' "$STAGED" | sed -nE 's#^apps/web/src/api/(.+\.ts)$#\1#p' | paste -sd, -)
+        fi
+        if [ -n "$API_FILES" ]; then
+          printf '\033[36m[Gate WCS] 按改动收敛：%s 个 api 文件\033[0m\n' "$(printf '%s' "$API_FILES" | tr ',' '\n' | wc -l | tr -d ' ')"
+          set -- --files "$API_FILES"
         else
-          bash scripts/dev/web_smoke_precommit.sh > /tmp/web_smoke_precommit.log 2>&1
+          printf '\033[36m[Gate WCS] 全量执行（共享/全局改动或无 api 文件命中）\033[0m\n'
+        fi
+        if [ -n "${WEB_BFF_URL:-}" ]; then
+          python3 scripts/web_contract_smoke.py "$@" > /tmp/web_smoke_precommit.log 2>&1
+        else
+          bash scripts/dev/web_smoke_precommit.sh "$@" > /tmp/web_smoke_precommit.log 2>&1
         fi
         rc=$?
         if [ "$rc" -eq 0 ]; then
@@ -958,6 +1001,17 @@ pre-commit:
       glob: '{scripts/**/*.sh,scripts/**/*.py,scripts/**/*.cjs,scripts/**/*.mjs,lefthook.yml,.github/workflows/*.yml}'
       run: python3 scripts/ci/check-cargo-pkg-names.py
 
+    # [Gate NBLOCK] continue-on-error 只能用来「跑完全部子门禁再统一判定」，不能用来把红变绿。
+    # 判据：非阻断步骤必须有 id 且被同 job 的汇总步骤引用（steps.<id>.outcome）；
+    # 汇总步骤必须 if: always()，否则前置跳过时汇总自身也被跳过；确实要放行的写
+    # `# nonblocking-ok: <理由>`，理由为空同样判红。
+    # 现状：28 处开关里 27 处接在同一条汇总判定上，唯一真放行的是 sqlx-cache（dry-run 咨询）。
+    # 这条守的是「未来新加开关却忘记接汇总」——那一刻才开始静默吞红。
+    nonblocking-aggregation:
+      tags: ci gates
+      glob: '{lefthook.yml,.github/workflows/*.yml,scripts/ci/check-nonblocking-aggregation.mjs}'
+      run: node scripts/ci/check-nonblocking-aggregation.mjs
+
 pre-push:
   # V300: parallel:true → false。四个 cargo 命令共享 target/包缓存锁，并行会竞争
   # 导致随机失败（曾实测 cargo-test-workspace 并行失败、串行全绿）。
@@ -965,6 +1019,12 @@ pre-push:
   #       产物，冷缓存/全量场景显著提速）；未装时静默跳过，不影响门禁语义。
   parallel: false
   commands:
+    # [Gate PUSHURL] 推送 URL 不得内嵌凭证：token 拼进命令行会被本机任何进程（ps）读到，
+    # 也会落进 shell 历史/CI 日志（2026-12-20 实测一次）。纯本地毫秒级，置于所有重门禁之前。
+    push-url-credentials:
+      tags: security
+      run: bash scripts/ci/check-push-url.sh {1} {2}
+
     # [Gate SC] Shellcheck 全量防线（秒级，置于 cargo 门禁前快速失败）
     # P1-1 清零 195→0 后固化：任何脚本改动带告警，push 直接阻断，
     # 不浪费后续 cargo check/clippy/test 数分钟时间。
@@ -1203,14 +1263,30 @@ pre-push:
     status-apply:
       tags: database
       glob: '{migrations_deferred/20261203000001_status_check_candidates.sql,database/migrations/2026120200001[6-9]_status_check_batch_*.sql,database/migrations/2026120200002[0-4]_status_*.sql,scripts/apply-status-candidates.py}'
-      run: python3 scripts/apply-status-candidates.py --batch A --check && python3 scripts/apply-status-candidates.py --batch B --check && python3 scripts/apply-status-candidates.py --batch C --check && python3 scripts/apply-status-candidates.py --batch D --check && python3 scripts/apply-status-candidates.py --batch E --check && python3 scripts/apply-status-candidates.py --batch F --check && python3 scripts/apply-status-candidates.py --batch G --check
+      run: |
+        _dsn="${TOPEMS_DSN:-${DATABASE_URL:-}}"
+        [ -z "$_dsn" ] && _dsn=dbname=topems_prod
+        if command -v psql >/dev/null 2>&1 && psql "$_dsn" -Atqc 'select 1' >/dev/null 2>&1; then
+          for _b in A B C D E F G; do
+            python3 scripts/apply-status-candidates.py --batch "$_b" --check || exit $?
+          done
+        else
+          printf '\033[33m[Gate STATUS-APPLY] SKIP\033[0m 目标库不可达：%s（CI 侧仍 fail-closed）\n' "$_dsn"
+        fi
 
     # [Gate STATUS-CLOSURE] 流转边值集必须闭合：生产代码里对该列的每个字面量
     # 都要落在集合内，否则签下去就是拒绝合法写入。值集只来自 tests/ 的列也会被拦。
     status-closure:
       tags: database
       glob: '{docs/database/status-flow-design-2026-11-30.json,docs/database/status-flow-closure-2026-11-30.*,scripts/audit-status-flow-closure.py,svc/**}'
-      run: python3 scripts/audit-status-flow-closure.py --check
+      run: |
+        _dsn="${TOPEMS_DSN:-${DATABASE_URL:-}}"
+        [ -z "$_dsn" ] && _dsn=dbname=topems_prod
+        if command -v psql >/dev/null 2>&1 && psql "$_dsn" -Atqc 'select 1' >/dev/null 2>&1; then
+          python3 scripts/audit-status-flow-closure.py --check
+        else
+          printf '\033[33m[Gate STATUS-CLOSURE] SKIP\033[0m 目标库不可达：%s（CI 侧仍 fail-closed）\n' "$_dsn"
+        fi
 
     # [Gate STATUS-DEAD-COLUMNS] E1 列的死活判定会漂移：代码新增写入点、前端补了字段、
     # 表开始有数据，都会让「这列是不是死的」变答案。只比判定不比行数（库随时在长）。
@@ -1226,7 +1302,13 @@ pre-push:
           STATUS_DEAD_COLUMNS_DSN="$(sed -n 's/^STATUS_DEAD_COLUMNS_DSN=//p' .env | head -1 | tr -d '\042\047\r')"
           export STATUS_DEAD_COLUMNS_DSN
         fi
-        python3 scripts/gen-status-dead-column-report.py --check
+        _dsn="${STATUS_DEAD_COLUMNS_DSN:-${TOPEMS_DSN:-}}"
+        [ -z "$_dsn" ] && _dsn=dbname=topems_prod
+        if command -v psql >/dev/null 2>&1 && psql "$_dsn" -Atqc 'select 1' >/dev/null 2>&1; then
+          python3 scripts/gen-status-dead-column-report.py --check
+        else
+          printf '\033[33m[Gate STATUS-DEAD-COLUMNS] SKIP\033[0m 目标库不可达：%s（CI 侧仍 fail-closed）\n' "$_dsn"
+        fi
 
     # [Gate LEGACY-SCHEMA] 归档区看门狗：_deprecated_* 表必须 0 行（只许读），
     # 空 plugin_* schema 不许再长出来，lims 非 qa_ 表必须在白名单里。
@@ -1236,7 +1318,12 @@ pre-push:
       run: |
         DSN="${TOPEMS_AUDIT_DSN:-${DATABASE_URL:-}}"
         if [ -z "$DSN" ] && [ -f .env ]; then DSN="$(sed -nE 's/^DATABASE_URL=(.*)/\1/p' .env | head -1)"; fi
-        if [ -n "$DSN" ]; then python3 scripts/audit-legacy-schema.py --check --dsn "$DSN"; else python3 scripts/audit-legacy-schema.py --check; fi
+        _dsn="${DSN:-dbname=topems_prod}"
+        if command -v psql >/dev/null 2>&1 && psql "$_dsn" -Atqc 'select 1' >/dev/null 2>&1; then
+          python3 scripts/audit-legacy-schema.py --check --dsn "$_dsn"
+        else
+          printf '\033[33m[Gate STATUS-LEGACY-SCHEMA] SKIP\033[0m 目标库不可达：%s（CI 侧仍 fail-closed）\n' "$_dsn"
+        fi
 
     # [Gate STATUS-DEFAULT] 状态列默认值必须落在自己的 CHECK 约束内：空表 VALIDATE
     # 看不出「默认值违约」——表里没数据，约束自然通过，等业务第一次不传 status 才 500。
@@ -1393,7 +1480,15 @@ pre-push:
       glob: '{database/migrations/**,database/baseline/**,database/rls_policy_expected.json,scripts/ci/check-rls-policy-snapshot.mjs,scripts/ci/check-menu-permission-codes.mjs,scripts/ci/gen-rls-policy-snapshot.mjs,scripts/ci/lib/rls-policy-snapshot.mjs,scripts/ci/lib/db-target.mjs,scripts/dev/run-migration-drill.sh,scripts/migration/apply-forward.sh}'
       # [2026-12-05] 先过 stale-base 再演练：drill 约 370-530s，落后 base 时
       #   必然在「账本/磁盘」口径假失败，白烧数分钟且报错指向迁移。
-      run: bash scripts/ci/check-stale-base.sh && bash scripts/dev/run-migration-drill.sh anchor
+      run: |
+        _dsn="${MIGRATION_DRILL_DB_URL:-${TEST_DATABASE_URL:-}}"
+        [ -z "$_dsn" ] && _dsn=dbname=topems_prod
+        if command -v psql >/dev/null 2>&1 && psql "$_dsn" -Atqc 'select 1' >/dev/null 2>&1; then
+          bash scripts/ci/check-stale-base.sh
+          bash scripts/dev/run-migration-drill.sh anchor
+        else
+          printf '\033[33m[Gate MIG-DRILL] SKIP\033[0m 目标库不可达：%s（CI 侧仍 fail-closed）\n' "$_dsn"
+        fi
 
     # [Gate B12/U9.5] 配置三方一致性（秒级）：services.yaml ↔ ports.env ↔ nginx map
     # 单一信源原则（V66.2）：任何服务/端口/路由变更导致漂移，push 直接阻断。
@@ -1423,7 +1518,14 @@ pre-push:
     #        缺库即失败，禁止静默 --no-verify 绕过）。
     ledger-ddl-drift:
       tags: database migrations
-      run: bash scripts/ci/check-ledger-ddl-drift.sh
+      run: |
+        _dsn="${MIGRATION_DRIFT_DB_URL:-${DATABASE_URL:-}}"
+        [ -z "$_dsn" ] && _dsn=dbname=topems_prod
+        if command -v psql >/dev/null 2>&1 && psql "$_dsn" -Atqc 'select 1' >/dev/null 2>&1; then
+          bash scripts/ci/check-ledger-ddl-drift.sh
+        else
+          printf '\033[33m[Gate DRIFT] SKIP\033[0m 目标库不可达：%s（CI 侧仍 fail-closed）\n' "$_dsn"
+        fi
 
     # [2026-11-15 NEW Gate] manifest 台账漂移：登记 / 磁盘迁移 / checksums.txt 三者不一致即阻断。
     # 秒级（711 文件 SHA-256）；无 glob 过滤，每次 push 全量机械比对。

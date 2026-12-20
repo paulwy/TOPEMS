@@ -267,7 +267,7 @@ pub struct ShortlistResult {
     security(("BearerAuth" = ["scm:supplier:read"])),
     path = "/suppliers/{id}/switch-candidates",
     tag = "scm",
-    responses((status = 200, description = "OK"))
+    responses((status = 200, description = "OK"), (status = 500, description = "加载供应商冻结状态或拦截记录失败"))
 )]
 pub async fn candidates(
     State(_state): State<ApiState>,
@@ -362,14 +362,22 @@ pub async fn candidates(
         }
     };
 
-    let frozen_map = load_frozen_map(txn).await.unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
-        Default::default()
-    });
-    let blocked_map = load_blocked_map(txn).await.unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
-        Default::default()
-    });
+    // 冻结/被拦状态查不到 ≠ 这些候选都干净：降级成空表会让被冻、被拦的供应商
+    // 在推荐排序里排到前面，直接换来一个不能用的接管方。
+    let frozen_map = match load_frozen_map(txn).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "加载供应商冻结状态失败");
+            return ApiResponse::server_error("加载供应商冻结状态失败");
+        }
+    };
+    let blocked_map = match load_blocked_map(txn).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "加载供应商拦截记录失败");
+            return ApiResponse::server_error("加载供应商拦截记录失败");
+        }
+    };
 
     let rows = if codes.is_empty() {
         Vec::new()
