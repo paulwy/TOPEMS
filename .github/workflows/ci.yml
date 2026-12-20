@@ -815,10 +815,12 @@ jobs:
             exit 1
           fi
 
-      # [K79 · 2026-12-21] K 台账结构校验从「只有本地 pre-commit」挪进必过链路。
+      # [K78 · 2026-12-21] K 台账结构校验从「只有本地 pre-commit」挪到 CI 可见面。
       # K72 被 #1946、#1598 各手填撞号一次，两次都是「网页端 Merge 不跑任何本地钩子」
       # 直接进 main，main 上 git-defect-entries 恒红而没人看见，只在别人下一次本地提交时
       # 才拦一下。本步纯静态（读归档 md + 一条一文件目录），秒级，不连库、不编译。
+      # 口径注意：`main-protect` ruleset 目前没有 required_status_checks，本步的红是
+      # 「可见 + PR 页面有据可查」，不是硬闸；要真阻断需把 ci-fast 加进 required_status_checks。
       - name: Run K defect ledger structure gate (dedupe / status / date)
         id: k_entries
         continue-on-error: true
