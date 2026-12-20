@@ -55,7 +55,7 @@ export const ModuleCard: React.FC<ModuleCardProps> = ({ item, onClick, size = 'm
       sx={[
         {
           bgcolor: 'background.paper',
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           border: 1,
           borderColor: 'divider',
           cursor: 'pointer',

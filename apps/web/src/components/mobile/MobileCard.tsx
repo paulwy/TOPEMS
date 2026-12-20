@@ -44,7 +44,7 @@ export const MobileCard: React.FC<MobileCardProps> = ({
           sx={{
             width: 40,
             height: 40,
-            borderRadius: 1.5,
+            borderRadius: 'var(--radius-md, 8px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',

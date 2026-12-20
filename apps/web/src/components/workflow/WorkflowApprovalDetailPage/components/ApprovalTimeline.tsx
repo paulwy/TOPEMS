@@ -150,7 +150,7 @@ export const TimelineTabContent: React.FC<{
               top: 0,
               bottom: 0,
               width: 2,
-              bgcolor: 'grey.200',
+              bgcolor: 'var(--surface-3)',
             }}
           />
           <Stack spacing={3}>
@@ -278,7 +278,7 @@ export const TimelineTabContent: React.FC<{
                           mt: 1,
                           p: 1,
                           bgcolor: 'background.paper',
-                          borderRadius: 1,
+                          borderRadius: 'var(--radius-sm, 4px)',
                           borderLeft: 2,
                           borderColor: isApproved ? 'success.main' : 'error.main',
                         }}
@@ -369,8 +369,8 @@ export const FormDataTabContent: React.FC<{ approval: Approval | null; theme: Th
               key={key}
               sx={{
                 p: 2,
-                bgcolor: 'grey.50',
-                borderRadius: 1,
+                bgcolor: 'var(--surface-2)',
+                borderRadius: 'var(--radius-sm, 4px)',
                 border: 1,
                 borderColor: 'divider',
               }}

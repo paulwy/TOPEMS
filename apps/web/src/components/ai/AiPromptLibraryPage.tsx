@@ -389,7 +389,7 @@ export const AiPromptLibraryPage: React.FC = () => {
               variant='outlined'
               sx={{
                 height: '100%',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 transition: 'all 0.2s',
                 '&:hover': {
                   boxShadow: 2,
@@ -556,7 +556,7 @@ export const AiPromptLibraryPage: React.FC = () => {
             xs={12}
             md={2}
           >
-            <Paper sx={{ p: 2, borderRadius: 3 }}>
+            <Paper sx={{ p: 2, borderRadius: 'var(--radius-lg, 12px)' }}>
               <Box sx={{ mb: 2 }}>
                 <Typography
                   variant='subtitle2'
@@ -572,11 +572,11 @@ export const AiPromptLibraryPage: React.FC = () => {
                     <ListItem
                       key={cat.id}
                       sx={{
-                        borderRadius: 1,
+                        borderRadius: 'var(--radius-sm, 4px)',
                         mb: 0.5,
                         cursor: 'pointer',
                         bgcolor: activeCategory === cat.id ? 'primary.50' : 'transparent',
-                        '&:hover': { bgcolor: 'grey.50' },
+                        '&:hover': { bgcolor: 'var(--surface-2)' },
                       }}
                       onClick={() => setActiveCategory(cat.id as PromptCategory)}
                     >
@@ -763,7 +763,7 @@ export const AiPromptLibraryPage: React.FC = () => {
                 minHeight: 200,
                 maxHeight: 300,
                 overflowY: 'auto',
-                bgcolor: 'grey.50',
+                bgcolor: 'var(--surface-2)',
               }}
             >
               {generating ? (

@@ -24,7 +24,7 @@ function Stat({ label, value, tone }: { label: string; value: React.ReactNode; t
         flex: '1 1 150px',
         border: '1px solid',
         borderColor: 'divider',
-        borderRadius: 2,
+        borderRadius: 'var(--radius-md, 8px)',
         p: 1.5,
       }}
     >

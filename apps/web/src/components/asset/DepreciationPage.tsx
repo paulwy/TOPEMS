@@ -187,7 +187,7 @@ const DepreciationPage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'primary.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
@@ -215,7 +215,7 @@ const DepreciationPage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'success.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
@@ -243,7 +243,7 @@ const DepreciationPage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'warning.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
@@ -271,7 +271,7 @@ const DepreciationPage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'info.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>

@@ -359,7 +359,7 @@ const SupplierPortalPage: React.FC = () => {
       statCards={statCards}
     >
       <Box sx={{ mb: 4 }}>
-        <Card sx={{ borderRadius: 3, overflow: 'hidden' }}>
+        <Card sx={{ borderRadius: 'var(--radius-lg, 12px)', overflow: 'hidden' }}>
           <CardContent sx={{ p: 3 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
               <Avatar
@@ -412,7 +412,7 @@ const SupplierPortalPage: React.FC = () => {
         spacing={3}
       >
         <Grid size={{ xs: 12, md: 8 }}>
-          <Card sx={{ borderRadius: 3 }}>
+          <Card sx={{ borderRadius: 'var(--radius-lg, 12px)' }}>
             <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
               <Tabs
                 value={activeTab}
@@ -587,7 +587,7 @@ const SupplierPortalPage: React.FC = () => {
         </Grid>
 
         <Grid size={{ xs: 12, md: 4 }}>
-          <Card sx={{ borderRadius: 3, mb: 3 }}>
+          <Card sx={{ borderRadius: 'var(--radius-lg, 12px)', mb: 3 }}>
             <CardContent>
               <Typography
                 variant='subtitle1'
@@ -610,7 +610,7 @@ const SupplierPortalPage: React.FC = () => {
                 <LinearProgress
                   variant='determinate'
                   value={stats?.quality_score || 92.3}
-                  sx={{ height: 8, borderRadius: 4 }}
+                  sx={{ height: 8, borderRadius: 'var(--radius-xl, 16px)' }}
                   color='success'
                 />
               </Box>
@@ -629,7 +629,7 @@ const SupplierPortalPage: React.FC = () => {
                 <LinearProgress
                   variant='determinate'
                   value={stats?.on_time_delivery_rate || 95.6}
-                  sx={{ height: 8, borderRadius: 4 }}
+                  sx={{ height: 8, borderRadius: 'var(--radius-xl, 16px)' }}
                   color='primary'
                 />
               </Box>
@@ -648,14 +648,14 @@ const SupplierPortalPage: React.FC = () => {
                 <LinearProgress
                   variant='determinate'
                   value={85}
-                  sx={{ height: 8, borderRadius: 4 }}
+                  sx={{ height: 8, borderRadius: 'var(--radius-xl, 16px)' }}
                   color='warning'
                 />
               </Box>
             </CardContent>
           </Card>
 
-          <Card sx={{ borderRadius: 3 }}>
+          <Card sx={{ borderRadius: 'var(--radius-lg, 12px)' }}>
             <CardContent>
               <Typography
                 variant='subtitle1'
@@ -689,7 +689,7 @@ const SupplierPortalPage: React.FC = () => {
                         alignItems: 'center',
                         gap: 1,
                         p: 2,
-                        borderRadius: 3,
+                        borderRadius: 'var(--radius-lg, 12px)',
                         bgcolor: 'action.hover',
                         cursor: 'pointer',
                         transition: 'all 0.2s',

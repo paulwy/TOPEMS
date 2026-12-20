@@ -162,7 +162,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
             sx={{
               mt: 1,
               height: 4,
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               bgcolor: `${color}20`,
               '& .MuiLinearProgress-bar': { bgcolor: color },
             }}
@@ -180,7 +180,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
         sx={{
           p: 3,
           mb: 3,
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           background: `linear-gradient(135deg, ${getScoreColor(data.overall_score)}15 0%, ${theme.palette.background.paper} 100%)`,
         }}
       >
@@ -380,7 +380,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
                     value={data.risk_assessment.risk_score}
                     sx={{
                       height: 6,
-                      borderRadius: 3,
+                      borderRadius: 'var(--radius-lg, 12px)',
                       bgcolor: `${getRiskColor(data.risk_assessment.overall_risk_level)}20`,
                       '& .MuiLinearProgress-bar': {
                         bgcolor: getRiskColor(data.risk_assessment.overall_risk_level),
@@ -406,7 +406,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
                     <Paper
                       key={item.risk_id}
                       variant='outlined'
-                      sx={{ p: 1.5, borderRadius: 1 }}
+                      sx={{ p: 1.5, borderRadius: 'var(--radius-sm, 4px)' }}
                     >
                       <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
                         <XCircle
@@ -485,7 +485,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
                         value={data.compliance_status.overall_compliance_rate}
                         sx={(theme) => ({
                           height: 8,
-                          borderRadius: 4,
+                          borderRadius: 'var(--radius-xl, 16px)',
                           bgcolor: `${theme.palette.primary.main}20`,
                           '& .MuiLinearProgress-bar': { bgcolor: theme.palette.primary.main },
                         })}
@@ -500,7 +500,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
                     <Grid xs={4}>
                       <Paper
                         variant='outlined'
-                        sx={{ p: 1, textAlign: 'center', borderRadius: 1 }}
+                        sx={{ p: 1, textAlign: 'center', borderRadius: 'var(--radius-sm, 4px)' }}
                       >
                         <Typography
                           variant='h6'
@@ -522,7 +522,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
                         sx={(theme) => ({
                           p: 1,
                           textAlign: 'center',
-                          borderRadius: 1,
+                          borderRadius: 'var(--radius-sm, 4px)',
                           borderColor: `${theme.palette.success[800]}50`,
                         })}
                       >
@@ -546,7 +546,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
                         sx={(theme) => ({
                           p: 1,
                           textAlign: 'center',
-                          borderRadius: 1,
+                          borderRadius: 'var(--radius-sm, 4px)',
                           borderColor: `${theme.palette.error[800]}50`,
                         })}
                       >
@@ -661,7 +661,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
                       value={Math.min(data.cost_analysis.budget_usage.usage_percent, 100)}
                       sx={{
                         height: 6,
-                        borderRadius: 3,
+                        borderRadius: 'var(--radius-lg, 12px)',
                         bgcolor: data.cost_analysis.budget_usage.is_over_budget
                           ? `${theme.palette.error[800]}20`
                           : `${theme.palette.success[700]}20`,

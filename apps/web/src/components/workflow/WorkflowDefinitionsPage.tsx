@@ -248,7 +248,7 @@ export const WorkflowDefinitionsPage: React.FC = () => {
                 mb: 3,
               }}
             >
-              <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 2 }}>
+              <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 'var(--radius-md, 8px)' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
                   <Layers size={18} />
                   <Typography
@@ -265,7 +265,7 @@ export const WorkflowDefinitionsPage: React.FC = () => {
                   {total}
                 </Typography>
               </Box>
-              <Box sx={{ p: 2, bgcolor: 'success.100', borderRadius: 2 }}>
+              <Box sx={{ p: 2, bgcolor: 'success.100', borderRadius: 'var(--radius-md, 8px)' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
                   <FileCode size={18} />
                   <Typography
@@ -282,7 +282,7 @@ export const WorkflowDefinitionsPage: React.FC = () => {
                   {activeCount}
                 </Typography>
               </Box>
-              <Box sx={{ p: 2, bgcolor: 'info.100', borderRadius: 2 }}>
+              <Box sx={{ p: 2, bgcolor: 'info.100', borderRadius: 'var(--radius-md, 8px)' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
                   <Play size={18} />
                   <Typography

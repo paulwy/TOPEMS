@@ -435,7 +435,7 @@ export default function SupplierCertificateDialog({
                       sx={{
                         border: '1px solid',
                         borderColor: 'divider',
-                        borderRadius: 1,
+                        borderRadius: 'var(--radius-sm, 4px)',
                         px: 2,
                         py: 1.25,
                         minWidth: 150,

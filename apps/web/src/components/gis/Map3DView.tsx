@@ -396,7 +396,7 @@ const Map3DView: React.FC<Map3DViewProps> = ({
             left: 16,
             bgcolor: 'action.active',
             backdropFilter: 'blur(8px)',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             p: 4,
             color: 'common.white',
           }}
@@ -421,7 +421,7 @@ const Map3DView: React.FC<Map3DViewProps> = ({
                 sx={{
                   width: 12,
                   height: 12,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   bgcolor: 'warning.main',
                 }}
               />
@@ -454,7 +454,7 @@ const Map3DView: React.FC<Map3DViewProps> = ({
             right: 16,
             bgcolor: 'action.active',
             backdropFilter: 'blur(8px)',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             p: 3,
             color: 'common.white',
           }}

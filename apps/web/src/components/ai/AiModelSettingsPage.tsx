@@ -368,7 +368,7 @@ export const AiModelSettingsPage: React.FC = () => {
                     <Card
                       variant='outlined'
                       sx={{
-                        borderRadius: 3,
+                        borderRadius: 'var(--radius-lg, 12px)',
                         borderColor: selectedModel?.id === model.id ? 'primary.main' : 'divider',
                         cursor: 'pointer',
                         transition: 'all 0.2s',
@@ -522,7 +522,7 @@ export const AiModelSettingsPage: React.FC = () => {
               >
                 <Paper
                   variant='outlined'
-                  sx={{ p: 3, borderRadius: 3 }}
+                  sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)' }}
                 >
                   <Typography
                     variant='h6'
@@ -685,7 +685,7 @@ export const AiModelSettingsPage: React.FC = () => {
               >
                 <Paper
                   variant='outlined'
-                  sx={{ p: 3, borderRadius: 3 }}
+                  sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)' }}
                 >
                   <Typography
                     variant='subtitle1'
@@ -757,7 +757,7 @@ export const AiModelSettingsPage: React.FC = () => {
                   xs={12}
                   sm={4}
                 >
-                  <Paper sx={{ p: 2.5, borderRadius: 3 }}>
+                  <Paper sx={{ p: 2.5, borderRadius: 'var(--radius-lg, 12px)' }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                       <Avatar sx={{ bgcolor: 'primary.50', color: 'primary.main' }}>
                         <Zap size={22} />
@@ -784,7 +784,7 @@ export const AiModelSettingsPage: React.FC = () => {
                   xs={12}
                   sm={4}
                 >
-                  <Paper sx={{ p: 2.5, borderRadius: 3 }}>
+                  <Paper sx={{ p: 2.5, borderRadius: 'var(--radius-lg, 12px)' }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                       <Avatar sx={{ bgcolor: 'success.50', color: 'success.main' }}>
                         <TrendingUp size={22} />
@@ -811,7 +811,7 @@ export const AiModelSettingsPage: React.FC = () => {
                   xs={12}
                   sm={4}
                 >
-                  <Paper sx={{ p: 2.5, borderRadius: 3 }}>
+                  <Paper sx={{ p: 2.5, borderRadius: 'var(--radius-lg, 12px)' }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                       <Avatar sx={{ bgcolor: 'warning.50', color: 'warning.main' }}>
                         <DollarSign size={22} />
@@ -846,7 +846,7 @@ export const AiModelSettingsPage: React.FC = () => {
                 >
                   <Paper
                     variant='outlined'
-                    sx={{ p: 3, borderRadius: 3 }}
+                    sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)' }}
                   >
                     <Typography
                       variant='subtitle1'
@@ -889,7 +889,7 @@ export const AiModelSettingsPage: React.FC = () => {
                 >
                   <Paper
                     variant='outlined'
-                    sx={{ p: 3, borderRadius: 3 }}
+                    sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)' }}
                   >
                     <Typography
                       variant='subtitle1'
@@ -928,7 +928,7 @@ export const AiModelSettingsPage: React.FC = () => {
               <Box sx={{ mt: 3 }}>
                 <Paper
                   variant='outlined'
-                  sx={{ borderRadius: 3, overflow: 'hidden' }}
+                  sx={{ borderRadius: 'var(--radius-lg, 12px)', overflow: 'hidden' }}
                 >
                   <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}>
                     <Typography
@@ -996,7 +996,7 @@ export const AiModelSettingsPage: React.FC = () => {
             <Box>
               <Paper
                 variant='outlined'
-                sx={{ p: 3, borderRadius: 3, mb: 3 }}
+                sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)', mb: 3 }}
               >
                 <Typography
                   variant='subtitle1'
@@ -1014,7 +1014,7 @@ export const AiModelSettingsPage: React.FC = () => {
 
               <Paper
                 variant='outlined'
-                sx={{ p: 3, borderRadius: 3 }}
+                sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)' }}
               >
                 <Typography
                   variant='subtitle1'

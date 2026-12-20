@@ -113,7 +113,7 @@ const NotFoundPage: React.FC = () => {
             size='large'
             startIcon={<Home />}
             onClick={() => navigate(DASHBOARD_PATHS.dashboard)}
-            sx={{ borderRadius: 2, px: 3, py: 1.25 }}
+            sx={{ borderRadius: 'var(--radius-md, 8px)', px: 3, py: 1.25 }}
           >
             {i18n.t('pages.not_found_page.k2')}
           </Button>
@@ -122,7 +122,7 @@ const NotFoundPage: React.FC = () => {
             size='large'
             startIcon={<Search />}
             onClick={() => navigate(DASHBOARD_PATHS.modules)}
-            sx={{ borderRadius: 2, px: 3, py: 1.25 }}
+            sx={{ borderRadius: 'var(--radius-md, 8px)', px: 3, py: 1.25 }}
           >
             {i18n.t('pages.not_found_page.k3')}
           </Button>
@@ -130,7 +130,7 @@ const NotFoundPage: React.FC = () => {
             variant='text'
             size='large'
             onClick={() => navigate(-1)}
-            sx={{ borderRadius: 2, px: 3, py: 1.25 }}
+            sx={{ borderRadius: 'var(--radius-md, 8px)', px: 3, py: 1.25 }}
           >
             {i18n.t('pages.not_found_page.k4')}
           </Button>
@@ -171,7 +171,7 @@ const NotFoundPage: React.FC = () => {
                       elevation={0}
                       sx={{
                         p: 2,
-                        borderRadius: 2,
+                        borderRadius: 'var(--radius-md, 8px)',
                         border: 1,
                         borderColor: 'divider',
                         display: 'flex',
@@ -192,7 +192,7 @@ const NotFoundPage: React.FC = () => {
                         sx={{
                           width: 36,
                           height: 36,
-                          borderRadius: 1.5,
+                          borderRadius: 'var(--radius-md, 8px)',
                           bgcolor: 'primary.50',
                           color: 'primary.main',
                           display: 'flex',

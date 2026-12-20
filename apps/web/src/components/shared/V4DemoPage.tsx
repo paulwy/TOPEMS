@@ -163,7 +163,7 @@ const V4DemoPage: React.FC = () => {
           <Box sx={{ flex: 1, minWidth: { xs: '100%', md: 'calc(33.333% - 8px)' } }}>
             <Paper
               elevation={0}
-              sx={{ borderRadius: 3, border: 1, borderColor: 'divider' }}
+              sx={{ borderRadius: 'var(--radius-lg, 12px)', border: 1, borderColor: 'divider' }}
             >
               <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}>
                 <Typography
@@ -188,7 +188,12 @@ const V4DemoPage: React.FC = () => {
           <Box sx={{ flex: 1, minWidth: { xs: '100%', md: 'calc(66.666% - 8px)' } }}>
             <Paper
               elevation={0}
-              sx={{ p: 3, borderRadius: 3, border: 1, borderColor: 'divider' }}
+              sx={{
+                p: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
+                border: 1,
+                borderColor: 'divider',
+              }}
             >
               <Typography
                 variant='subtitle2'
@@ -203,7 +208,7 @@ const V4DemoPage: React.FC = () => {
                     component='button'
                     onClick={() => setSelectedPath(item.path)}
                     sx={{
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                       mb: 0.5,
                       bgcolor: selectedPath === item.path ? 'action.selected' : 'transparent',
                     }}
@@ -251,7 +256,12 @@ const V4DemoPage: React.FC = () => {
           <Box sx={{ width: '100%' }}>
             <Paper
               elevation={0}
-              sx={{ p: 3, borderRadius: 3, border: 1, borderColor: 'divider' }}
+              sx={{
+                p: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
+                border: 1,
+                borderColor: 'divider',
+              }}
             >
               <Typography
                 variant='subtitle2'
@@ -267,7 +277,7 @@ const V4DemoPage: React.FC = () => {
                   mb: 3,
                   p: 2,
                   bgcolor: 'background.default',
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                 }}
               >
                 {navHierarchy.map((item, index) => (
@@ -299,7 +309,12 @@ const V4DemoPage: React.FC = () => {
           <Box sx={{ width: '100%' }}>
             <Paper
               elevation={0}
-              sx={{ p: 3, borderRadius: 3, border: 1, borderColor: 'divider' }}
+              sx={{
+                p: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
+                border: 1,
+                borderColor: 'divider',
+              }}
             >
               <Typography
                 variant='subtitle2'
@@ -389,7 +404,12 @@ const V4DemoPage: React.FC = () => {
           <Box sx={{ flex: 1, minWidth: { xs: '100%', md: 'calc(50% - 8px)' } }}>
             <Paper
               elevation={0}
-              sx={{ p: 3, borderRadius: 3, border: 1, borderColor: 'divider' }}
+              sx={{
+                p: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
+                border: 1,
+                borderColor: 'divider',
+              }}
             >
               <Typography
                 variant='subtitle2'
@@ -400,9 +420,9 @@ const V4DemoPage: React.FC = () => {
               <Box
                 component='pre'
                 sx={{
-                  bgcolor: 'grey.50',
+                  bgcolor: 'var(--surface-2)',
                   p: 2,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   fontSize: designTokens.typography.fontSize.scale['0.75rem'],
                   overflowX: 'auto',
                 }}
@@ -429,7 +449,12 @@ const V4DemoPage: React.FC = () => {
           <Box sx={{ flex: 1, minWidth: { xs: '100%', md: 'calc(50% - 8px)' } }}>
             <Paper
               elevation={0}
-              sx={{ p: 3, borderRadius: 3, border: 1, borderColor: 'divider' }}
+              sx={{
+                p: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
+                border: 1,
+                borderColor: 'divider',
+              }}
             >
               <Typography
                 variant='subtitle2'
@@ -469,7 +494,12 @@ const V4DemoPage: React.FC = () => {
           <Box sx={{ width: '100%' }}>
             <Paper
               elevation={0}
-              sx={{ p: 3, borderRadius: 3, border: 1, borderColor: 'divider' }}
+              sx={{
+                p: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
+                border: 1,
+                borderColor: 'divider',
+              }}
             >
               <Typography
                 variant='subtitle2'
@@ -534,7 +564,11 @@ const V4DemoPage: React.FC = () => {
                   >
                     <Card
                       elevation={0}
-                      sx={{ border: 1, borderColor: 'divider', borderRadius: 3 }}
+                      sx={{
+                        border: 1,
+                        borderColor: 'divider',
+                        borderRadius: 'var(--radius-lg, 12px)',
+                      }}
                     >
                       <CardContent>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
