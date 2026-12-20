@@ -1001,6 +1001,15 @@ pre-commit:
       glob: '{scripts/**/*.sh,scripts/**/*.py,scripts/**/*.cjs,scripts/**/*.mjs,lefthook.yml,.github/workflows/*.yml}'
       run: python3 scripts/ci/check-cargo-pkg-names.py
 
+    # [Gate EOL] 字节敏感资产的行尾必须是 LF（2026-12-14 接入，2026-12-19 重建）。
+    # 清单唯一来源 scripts/ci/eol-policy.json；判据读**索引 blob**（git show :<path>），
+    # 不读工作区——`git add` 之后又编辑文件时，判工作区会放过真正要提交的内容。
+    # glob 限住字节敏感目录，纯文档提交不启动 node 进程。
+    eol-normalized:
+      tags: ci format
+      glob: '{*.sh,scripts/**/*.sh,database/**,scripts/ci/*.json,docs/database/**,.github/workflows/*}'
+      run: node scripts/ci/check-eol.mjs --staged
+
     # [Gate NBLOCK] continue-on-error 只能用来「跑完全部子门禁再统一判定」，不能用来把红变绿。
     # 判据：非阻断步骤必须有 id 且被同 job 的汇总步骤引用（steps.<id>.outcome）；
     # 汇总步骤必须 if: always()，否则前置跳过时汇总自身也被跳过；确实要放行的写
@@ -1678,6 +1687,19 @@ pre-push:
           exit 0
         fi
         bash scripts/dev/domain-probe.sh
+
+    # [Gate AC] 前端调用 ↔ OpenAPI spec 对账（秒级、离线）
+    # contract-gate 对的是「后端 live 路由」，本门禁对的是「文档承诺」：两者分开，
+    # 因为路由存在但 spec 没收录同样会让前端照着文档写出 404。
+    # 2026-12-14 起判据补三处静默失效：
+    #   ① runtime.ts 用 kebab-case（master-data）、apiClient 属性是 camelCase（masterData），
+    #      缺别名时 256 条调用在 `if (!prefix) continue` 处被整块跳过；现在解析不到即判红。
+    #   ② 缺口台账（api-contract-missing-allowlist.json）登记过却不再命中 → 判红，修好即删条目。
+    #   ③ 尺子自身带 --selftest（gate-selftest-coverage 要求）。
+    api-contract:
+      tags: contract api gates
+      glob: '{apps/web/src/api/**,apps/web/src/config/runtime.ts,docs/api/openapi.json,scripts/ci/api-contract*.mjs,scripts/ci/openapi-known-stubs.json}'
+      run: node scripts/ci/api-contract.mjs --fail-on-missing --fail-on-stale
 
     # [Gate DC] decode 契约扫描（W6-D）：交叉比对列目录与 Rust 动态解码类型
     # 输入优先级：PROD_COLS_CATALOG（显式覆盖，可指向 /tmp）> 仓库快照

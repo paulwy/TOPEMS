@@ -10,6 +10,7 @@ pub mod data_governance;
 pub mod database;
 pub mod datetime_text;
 pub mod decimal;
+pub mod document_no;
 pub mod master_data_refs;
 pub mod metrics;
 pub mod query_optimizer;
@@ -41,6 +42,7 @@ pub use database::{
     check_pool_health, create_database_pool, ensure_master_data_refs_table,
     test_database_connection, HealthCheckResult, ReadWriteConfig, ReadWritePool,
 };
+pub use document_no::next_daily_serial;
 pub mod scope;
 pub mod tenant_sweep;
 pub use database::budget::{

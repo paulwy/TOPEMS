@@ -126,53 +126,6 @@ pgrep -fc actions-runner-3/bin          # 只有 2（Listener×2）说明没在�
 
 确认是「真幽灵」才 `sudo -n systemctl restart <unit>`；一次只重启一个，重启后等 60s 再看 `busy`。`runner-health-guard.sh` 对此只做信息展示（`busy=N`），不做自动处置。
 
-### 原生绑定：`pnpm install` 成功 ≠ 装上了
-
-**症状**：`pnpm install --frozen-lockfile` 打印 `Done in 7.9s`，紧接着 vitest 启动就 `Cannot find native binding`，提示里只有一句「npm 有 optional 依赖的 bug」+ `@rolldown/binding-linux-x64-gnu`，看不出是哪台机器的问题。2026-12-14 WS03（`topems-ws03-03`）上 `Frontend Tests (shard-2/5)` 就是这么红的，30~40 秒结束，看上去像测试失败。
-
-**根因（两条，都在这台机器上打过）**：
-
-1. **宿主 node 太旧**——`@rolldown/binding-*` 的 `engines` 是 `^20.19.0 || >=22.12.0`，pnpm 会**按 engines 静默跳过**这些 optionalDependencies。WS03 上 `node v22.11.0` 一个绑定都不装（`pnpm install` 只装 3 个包，`Done in 940ms`）；把宿主 node 升到 `v22.23.5` 后同一份 lockfile 立刻装上 `@rolldown+binding-linux-x64-gnu@1.1.5`。`ci.yml` 里 `setup-node` 带 `if: runner.environment == 'github-hosted'`，自建宿主不参与这一步，于是 CI 直接用宿主 node —— 宿主 node 就是 CI 的 node。
-2. **`node_modules` 自认为装过**——`.modules.yaml` 记着「已装」而虚拟 store 里那条是残的时候，`pnpm install` 是 no-op，缺的绑定永远不补。
-
-**修法**：装完立刻自证一次，缺了强制重链一次，再缺就带主机名报错——`scripts/ci/ensure-native-bindings.mjs`，已接在 `Frontend Tests` 与 `Frontend Coverage` 两个 job 的 `Install dependencies` 之后：
-
-```bash
-node scripts/ci/ensure-native-bindings.mjs   # 0=齐全或已自愈；1=重链后仍缺（附 host/platform）
-```
-
-自愈后仍缺时，脚本会打印处置命令（`rm -rf node_modules && pnpm install --frozen-lockfile`）。**别把它当测试失败排查**，看到 `[native-bindings] ✗` 就是宿主依赖树坏了，与改动无关。
-
-### 宿主基线：一台机器一份，别靠记忆
-
-上面这条根因的源头不在仓库里，而在**每台宿主各自的 node**。同一天里 WS03（node 22.11.0，太旧）和 WS07（**根本没装 node**）各踩一次，说明这类缺口必须能一次查全、一次补全：
-
-```bash
-ops/runner/host-baseline.sh --check     # 只读体检，有缺口退 1
-ops/runner/host-baseline.sh --apply     # 补齐，可重复执行
-```
-
-覆盖四件事（都是 `--check` 直读现状，不看声明）：
-
-| 项 | 判据 | 缺了的后果 |
-|----|------|------------|
-| node | `>= TOPEMS_NODE_MIN`（默认 22.12.0），建议对齐 `ci.yml` 的 `NODE_VERSION` | pnpm 按 `engines` 静默跳过 `@rolldown/binding-*`，或直接 `node: command not found` |
-| git | `http.version=HTTP/1.1`、`postBuffer=524288000`、`lowSpeedLimit=0`、`lowSpeedTime=999999` | 弱链路上 checkout 报 `RPC failed; curl 92/56 … early EOF`，job 死在 `git checkout`，与代码无关 |
-| cc / gcc | 至少 `cc` 或 `gcc` 之一在 PATH；`ld`、`pkg-config` 同步检查 | Rust job 编第一个 build script 就 `error: linker \`cc\` not found`，Rust Lint / Gate L / Rust Smoke 一起红，看上去像代码编不过 |
-| protoc | 有则打印版本，无则给 apt 命令（不算硬缺口） | `setup-rust` 走降级分支，个别契约门禁会缺 protoc |
-
-`--apply` 只做幂等动作：从镜像装 node 到 `/usr/local/lib/nodejs/node-v<ver>-linux-x64` 并把 `node/npm/npx/corepack` 软链到 `/usr/local/bin`（旧 node 备份为 `node.bak-old`），缺编译器时装 `build-essential pkg-config`，再写四条 git 配置；不动 systemd 单元、不重启 runner。
-
-2026-12-14 实测（同一天里三台各缺一样，正好说明为什么要一条命令查全）：
-
-| 宿主 | 开工前 | 处理后 |
-|------|--------|--------|
-| WS03 | node 22.11.0（pnpm 跳过原生绑定） | node 22.23.5，其余本就齐 |
-| WS07 | **无 node**、**无 cc**、无 protoc | node 22.23.5 + `build-essential`(gcc 15.2.0) + `protobuf-compiler 3.21.12` |
-| WS09 / WS10 | 整机不在网 | 恢复后跑 `--apply` 复核 |
-
-两台 `--check` 现均全绿；`cc` 缺的后果在 #1773 那轮 `OpenAPI Contract Gate（W6-C）` 上直接可见（`exit code 101` + `linker cc not found`）。
-
 ## 四、巡检与远程重启
 
 ```bash
@@ -824,32 +777,21 @@ T3 空日志：--run 49347380932 --force → EMPTY ... (22B)，落 49347380932-e
 ```
 
 `bash -n` + `shellcheck -S warning` 干净；`round done` 行新增 `empty=` / `capped=` 两个字段，便于看回填进度。
-## 十、健康兜底按单元名枚举，别写死 lane 数
+## 十二、自建宿主预装 protoc：别让 setup 阶段去连 GitHub
 
-ws10 从 8 条 lane 扩到 12 条（`ws10-09..12`）时，宿主上的 `/opt/gh/runner-health.sh` 还停在 `for i in 1..8`：多出来的 4 条死了没人救，现象是「某条 lane 长时间不出队」，日志里没有任何报错。仓库侧同一份脚本因此改为按 `systemctl list-units` 的前缀枚举（`ops/runner/runner-health.sh`），单元增删不用再改脚本。
+`.github/actions/setup-rust` 的 `Install protoc` 步骤会在 `protoc` 不在 PATH 时从 `ghfast.top` / GitHub release 下载 zip。自建 lane 的出口对这两处都不稳（2026-12-14 实测 `curl: (92) HTTP/2 stream ... INTERNAL_ERROR` 后直连 8 秒超时），于是这一步走降级分支。
 
-同一条兜底的三条纪律：
+**降级本身是设计**（K54 补：宿主缺 protoc 不该把整条 CI 前置拖红）。但降级之后仍然无条件跑 `protoc --version`，`bash -e` 下 127 直接把 job 判死——等于把降级撤销了。2026-12-14 的 `OpenAPI Contract Gate（W6-C）` 就是这样在 setup 阶段死的，跟 PR 改了什么完全无关，看上去像「这条红阴魂不散」。
 
-1. **只救 `is-active` 为假的单元。** 对运行中的单元 `systemctl restart` 会 SIGTERM 掉正在跑的作业，GitHub 侧记成 `cancelled`；聚合门禁把「过半 cancelled」判红，一轮批量重启等于给整机所有 PR 同时记一笔假红。
-2. **一轮最多救 1 条**（`RUNNER_HEALTH_MAX_PER_RUN`），其余留给下一轮（timer 5 分钟）。整机同时重启的代价见下条。
-3. **单元数变化后先数一遍**：`systemctl list-units 'actions.runner.paulwy-TOPEMS.*' --no-legend | wc -l`。脚本匹配不到任何单元时会写一条 `WARN`，那通常意味着前缀写错，而不是「全健康」。
+现在两处都收口：
 
-2026-12-14 的现场：`journalctl -u 'actions.runner.paulwy-TOPEMS.*'` 里 `06:09` 有 12 条 `Starting Runner listener` 同一分钟出现，跑在该批次上的 job 全部 `cancelled`（`The runner has received a shutdown signal`）。整机级重启不会写进 PR 的红，但会让队列看起来「怎么老是红」——排查顺序应是先看这条时间线，再去看 PR 自己的日志。
+1. **脚本侧**：缺 protoc 时只写 `WARN` + `protoc_skipped=1` 继续，不再 127；
+2. **宿主侧**：预装 protobuf-compiler，让下载分支根本不进。
 
-## 十一、补启动同样按目录枚举：`for i in 1..8` 会漏掉 9 条以后的 lane
+```bash
+# 在每台自建宿主（ws10 / ws04 / ws09 …）的 WSL/宿主里各跑一次
+sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler
+protoc --version   # 期望 libprotoc 3.21.x 或更高
+```
 
-§十 修的是「单元退出了没人 restart」。宿主上还有第二条兜底路径：`/etc/cron.d/topems-ws10-keepalive` 每分钟跑 `/opt/gh/keepalive.sh`，在**监听进程不在**时直接 `setsid nohup ./run.sh` 把 lane 拉起来（systemd 仍以为单元活着、进程被 OOM/kill 掉这种情形，就靠它）。它同样写死了 `for i in 1 2 3 4 5 6 7 8`，ws10 扩到 12 条之后 `runner-9..12` 掉进程没人补。
-
-两条路径的分工要写清楚，否则会互相打架：
-
-| 现象 | 谁管 | 动作 |
-|------|------|------|
-| 单元 `is-active` 为假 | `runner-health.sh`（timer 5min） | `systemctl restart`，一轮最多 1 条 |
-| 单元 active 但 `Runner.Listener` 进程不在 | `runner-start-missing.sh`（cron 1min） | `setsid nohup ./run.sh`，只补缺的 |
-| 单元 active、进程也在 | 都不动 | — |
-
-脚本：`ops/runner/runner-start-missing.sh`（`RUNNER_ROOT` 默认 `/opt/gh`，按 `runner-*` 目录枚举）。宿主侧把 `/opt/gh/keepalive.sh` 改成一行 `exec /opt/gh/runner-start-missing.sh "$@"` 的兼容入口，原脚本留 `.bak-1to8`。
-
-实测（2026-12-14，ws10）：装好后 `--dry-run` 输出 `0 条缺监听进程`，正式跑输出 `[ok] 全部 lane 都有监听进程，未做改动`——12 条全在跑时不产生任何副作用。
-
-**判定顺序**：某条 lane「长时间不出队、日志没报错」时，先 `ls -d /opt/gh/runner-*` 与 `systemctl list-units 'actions.runner.paulwy-TOPEMS.*' --no-legend | wc -l` 比数量；两个数不一致，或者数量比 lane 少，就是这一节的坑。
+判定：job 日志里出现 `WARN: 本 job 无 protoc` 就是宿主没装；出现 `protoc 源不可用，换下一个` 说明在联网下载，正常路径本不该走到这里。

@@ -18,7 +18,7 @@ impl FinanceService {
         tenant_id: Uuid,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     ) -> Result<Value, TopemsError> {
-        self.get_receivable_aging(tenant_id, txn).await
+        self.get_receivable_aging(tenant_id, None, txn).await
     }
 
     pub async fn calculate_payable_aging(
@@ -26,7 +26,7 @@ impl FinanceService {
         tenant_id: Uuid,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     ) -> Result<Value, TopemsError> {
-        self.get_payable_aging(tenant_id, txn).await
+        self.get_payable_aging(tenant_id, None, txn).await
     }
 
     pub async fn get_aging_summary(
@@ -34,8 +34,8 @@ impl FinanceService {
         tenant_id: Uuid,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     ) -> Result<Value, TopemsError> {
-        let receivable_aging = self.get_receivable_aging(tenant_id, txn).await?;
-        let payable_aging = self.get_payable_aging(tenant_id, txn).await?;
+        let receivable_aging = self.get_receivable_aging(tenant_id, None, txn).await?;
+        let payable_aging = self.get_payable_aging(tenant_id, None, txn).await?;
 
         let receivable_total = value_amount_decimal(
             receivable_aging
@@ -250,6 +250,7 @@ mod b3_aging_db_tests {
                 currency TEXT,
                 paid_amount NUMERIC DEFAULT 0,
                 status TEXT DEFAULT 'active',
+                settlement_status TEXT NOT NULL DEFAULT 'unpaid',
                 due_date TIMESTAMPTZ,
                 deleted_at TIMESTAMPTZ,
                 created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -263,6 +264,7 @@ mod b3_aging_db_tests {
             "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS settlement_status TEXT NOT NULL DEFAULT 'unpaid'",
             "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS due_date TIMESTAMPTZ",
             "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ",
+            "ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS settlement_status TEXT NOT NULL DEFAULT 'unpaid'",
             "ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS due_date TIMESTAMPTZ",
             "ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ",
         ] {
@@ -321,8 +323,8 @@ mod b3_aging_db_tests {
             .expect("到期日换算");
         sqlx::query(
             r#"INSERT INTO finance.erp_payables
-               (id, tenant_id, amount, currency, paid_amount, status, due_date)
-               VALUES ($1,$2,$3,'CNY',0,$4,$5)"#,
+               (id, tenant_id, amount, currency, paid_amount, status, settlement_status, due_date)
+               VALUES ($1,$2,$3,'CNY',0,'active',$4,$5)"#,
         )
         .bind(id)
         .bind(tenant)
@@ -394,8 +396,8 @@ mod b3_aging_db_tests {
         let created_at = created_at.unwrap_or_else(Utc::now);
         sqlx::query(
             r#"INSERT INTO finance.erp_payables
-               (id, tenant_id, amount, currency, paid_amount, status, supplier_name, due_date, created_at)
-               VALUES ($1,$2,$3,'CNY',0,$4,$5,$6,$7)"#,
+               (id, tenant_id, amount, currency, paid_amount, status, settlement_status, supplier_name, due_date, created_at)
+               VALUES ($1,$2,$3,'CNY',0,$4,'unpaid',$5,$6,$7)"#,
         )
         .bind(id)
         .bind(tenant)
@@ -472,7 +474,7 @@ mod b3_aging_db_tests {
         let out = scope_request_tenant(ctx, async {
             let mut txn = pool.begin().await.unwrap();
             let out = svc
-                .get_receivable_aging(tenant, &mut txn)
+                .get_receivable_aging(tenant, None, &mut txn)
                 .await
                 .expect("应收账龄聚合");
             txn.rollback().await.unwrap();
@@ -490,7 +492,8 @@ mod b3_aging_db_tests {
         cleanup_aging(&db, tenant).await;
     }
 
-    /// 应付账龄：沿用既有 SQL 口径筛 status='unpaid'，按 due_date 落桶；台账态 active 排除。
+    /// 应付账龄：口径与应收一致（`settlement_status IN ('unpaid','partial')` + 已过到期日），
+    /// 台账态（`status`）不参与过滤。
     #[tokio::test]
     async fn payable_aging_buckets_split_by_due_date() {
         let pool = sqlx::PgPool::connect(
@@ -506,8 +509,8 @@ mod b3_aging_db_tests {
         seed_payable(&db, tenant, Uuid::new_v4(), 10, "unpaid", 15).await;
         seed_payable(&db, tenant, Uuid::new_v4(), 20, "unpaid", 45).await;
         seed_payable(&db, tenant, Uuid::new_v4(), 30, "unpaid", 120).await;
-        // 排除：台账态 active，不匹配既有账龄口径 status='unpaid'
-        seed_payable(&db, tenant, Uuid::new_v4(), 40, "active", 20).await;
+        // 排除：已结清（settlement_status='paid'）不计入账龄
+        seed_payable(&db, tenant, Uuid::new_v4(), 40, "paid", 20).await;
 
         let svc = test_service(db.clone());
         let ctx = RlsRequestTenant {
@@ -518,7 +521,7 @@ mod b3_aging_db_tests {
         let out = scope_request_tenant(ctx, async {
             let mut txn = pool.begin().await.unwrap();
             let out = svc
-                .get_payable_aging(tenant, &mut txn)
+                .get_payable_aging(tenant, None, &mut txn)
                 .await
                 .expect("应付账龄聚合");
             txn.rollback().await.unwrap();

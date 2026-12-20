@@ -9,6 +9,7 @@ pub mod permission;
 pub mod route_gate_ratchet;
 pub mod routes;
 pub mod shared;
+pub mod system_settings;
 
 pub use modules::openapi::IamApiDoc as ApiDoc;
 pub use shared::{AppState, CoreResponse};

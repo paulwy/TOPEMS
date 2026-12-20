@@ -12,6 +12,39 @@ use uuid::Uuid;
 
 pub struct DocGovernanceService;
 
+/// 回收站保留期：`GET .../trash` 用它推导 `expires_at`。到期清理由巡检脚本负责，
+/// 不做「读时顺手删」——读接口不写库。
+const TRASH_RETENTION_DAYS: i64 = 30;
+
+#[derive(Debug)]
+pub enum MoveOutcome {
+    Moved(i64),
+    WorkspaceNotFound,
+    TargetNotFound,
+    Cycle,
+}
+
+#[derive(Debug)]
+pub enum CopyOutcome {
+    Copied(i64),
+    WorkspaceNotFound,
+    TargetNotFound,
+}
+
+#[derive(Debug)]
+pub enum SortOutcome {
+    Sorted(u64),
+    InvalidParam(&'static str),
+    WorkspaceNotFound,
+}
+
+#[derive(Debug)]
+pub enum PurgeOutcome {
+    Purged,
+    NotFound,
+    FolderNotEmpty,
+}
+
 #[derive(Debug)]
 pub enum DecideOutcome {
     Decided(serde_json::Value),
@@ -55,11 +88,22 @@ impl DocGovernanceService {
             DateTime<Utc>,
             DateTime<Utc>,
             i64,
+            i64,
+            i64,
         )> = sqlx::query_as(
             r#"
                 SELECT w.id, w.name, w.description, w.owner, w.color, w.created_at, w.updated_at,
                        (SELECT COUNT(*) FROM public.core_doc_workspace_items i
-                         WHERE i.workspace_id = w.id AND i.deleted_at IS NULL) AS item_count
+                         WHERE i.workspace_id = w.id AND i.deleted_at IS NULL) AS item_count,
+                       (SELECT COUNT(*) FROM public.core_doc_workspace_items i
+                          JOIN public.core_doc_documents d
+                            ON i.item_type = 'document' AND d.id = i.item_id AND d.deleted_at IS NULL
+                         WHERE i.workspace_id = w.id AND i.deleted_at IS NULL) AS document_count,
+                       (SELECT COALESCE(SUM(d.file_size), 0)::bigint
+                          FROM public.core_doc_workspace_items i
+                          JOIN public.core_doc_documents d
+                            ON i.item_type = 'document' AND d.id = i.item_id AND d.deleted_at IS NULL
+                         WHERE i.workspace_id = w.id AND i.deleted_at IS NULL) AS storage_used
                   FROM public.core_doc_workspaces w
                  WHERE w.deleted_at IS NULL
                  ORDER BY w.created_at DESC
@@ -70,10 +114,22 @@ impl DocGovernanceService {
         Ok(rows
             .into_iter()
             .map(
-                |(id, name, description, owner, color, created_at, updated_at, item_count)| {
+                |(
+                    id,
+                    name,
+                    description,
+                    owner,
+                    color,
+                    created_at,
+                    updated_at,
+                    item_count,
+                    document_count,
+                    storage_used,
+                )| {
                     serde_json::json!({
                         "id": id, "name": name, "description": description, "owner": owner,
-                        "color": color, "item_count": item_count,
+                        "color": color, "item_count": item_count, "document_count": document_count,
+                        "storage_used": storage_used,
                         "created_at": created_at, "updated_at": updated_at,
                     })
                 },
@@ -205,40 +261,63 @@ impl DocGovernanceService {
     pub async fn restore_workspace_item(
         &self,
         txn: &mut Transaction<'static, Postgres>,
-        _tenant_id: Uuid,
+        tenant_id: Uuid,
         workspace_id: Uuid,
         item_id: Uuid,
     ) -> Result<Option<serde_json::Value>> {
-        let row: Option<(String, Uuid)> = sqlx::query_as(
-            r#"
-            UPDATE public.core_doc_workspace_items
-               SET deleted_at = NULL
-             WHERE workspace_id = $1 AND item_id = $2 AND deleted_at IS NOT NULL
-            RETURNING item_type, item_id
-            "#,
+        // 回收站真源是 documents/folders 的 deleted_at；items 行只表示归属。
+        // 三种情形都要能恢复：①只是移出了工作区；②只是进了回收站；③两者都发生。
+        let doc: Option<Uuid> = sqlx::query_scalar(
+            "UPDATE public.core_doc_documents SET deleted_at = NULL, updated_at = NOW() \
+             WHERE id = $1 AND deleted_at IS NOT NULL RETURNING id",
+        )
+        .bind(item_id)
+        .fetch_optional(txn.as_mut())
+        .await?;
+        let folder: Option<Uuid> = if doc.is_some() {
+            None
+        } else {
+            sqlx::query_scalar(
+                "UPDATE public.core_doc_folders SET deleted_at = NULL, updated_at = NOW() \
+                 WHERE id = $1 AND deleted_at IS NOT NULL RETURNING id",
+            )
+            .bind(item_id)
+            .fetch_optional(txn.as_mut())
+            .await?
+        };
+        let item: Option<(String, Uuid)> = sqlx::query_as(
+            "UPDATE public.core_doc_workspace_items SET deleted_at = NULL \
+             WHERE workspace_id = $1 AND item_id = $2 RETURNING item_type, item_id",
         )
         .bind(workspace_id)
         .bind(item_id)
         .fetch_optional(txn.as_mut())
         .await?;
-        if let Some((item_type, id)) = &row {
-            if item_type == "document" {
-                sqlx::query(
-                    "UPDATE public.core_doc_documents SET deleted_at = NULL, updated_at = NOW() WHERE id = $1",
-                )
-                .bind(id)
-                .execute(txn.as_mut())
-                .await?;
-            }
+
+        let item_type = match (&doc, &folder, &item) {
+            (Some(_), _, _) => "document",
+            (_, Some(_), _) => "folder",
+            (_, _, Some((kind, _))) => kind.as_str(),
+            _ => return Ok(None),
+        };
+        if item.is_none() {
+            sqlx::query(
+                "INSERT INTO public.core_doc_workspace_items (tenant_id, workspace_id, item_type, item_id) \
+                 VALUES ($1, $2, $3, $4) ON CONFLICT (workspace_id, item_type, item_id) DO NOTHING",
+            )
+            .bind(tenant_id)
+            .bind(workspace_id)
+            .bind(item_type)
+            .bind(item_id)
+            .execute(txn.as_mut())
+            .await?;
         }
-        Ok(row.map(|(item_type, item_id)| {
-            serde_json::json!({
-                "workspace_id": workspace_id,
-                "item_type": item_type,
-                "item_id": item_id,
-                "restored": true,
-            })
-        }))
+        Ok(Some(serde_json::json!({
+            "workspace_id": workspace_id,
+            "item_type": item_type,
+            "item_id": item_id,
+            "restored": true,
+        })))
     }
 
     // ---------- 模板版本 ----------
@@ -1173,5 +1252,775 @@ impl DocGovernanceService {
         Ok(row.map(|(id, name, enabled)| {
             serde_json::json!({ "id": id, "name": name, "is_enabled": enabled })
         }))
+    }
+    // ---------- 工作区：删除 / 目录树 / 移动 / 复制 / 排序 / 回收站 / 搜索 / 统计 ----------
+    //
+    // 口径（与 migration 20261213152141 一致）：
+    // - 文档/文件夹的 `deleted_at` 是「进回收站」的唯一真源；
+    //   `workspace_items.deleted_at` 只表示「移出工作区」，两者不混用。
+    // - 工作区只决定「哪些条目被这个视图引用」，不复制文档所有权。
+
+    async fn workspace_visible(
+        txn: &mut Transaction<'static, Postgres>,
+        workspace_id: Uuid,
+    ) -> Result<bool> {
+        let hit: Option<Uuid> = sqlx::query_scalar(
+            "SELECT id FROM public.core_doc_workspaces WHERE id = $1 AND deleted_at IS NULL",
+        )
+        .bind(workspace_id)
+        .fetch_optional(txn.as_mut())
+        .await?;
+        Ok(hit.is_some())
+    }
+
+    /// 工作区软删 + 级联软删条目归属行（文档本身不动，属主仍是原文档）。
+    pub async fn delete_workspace(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
+        workspace_id: Uuid,
+    ) -> Result<bool> {
+        let row: Option<Uuid> = sqlx::query_scalar(
+            "UPDATE public.core_doc_workspaces SET deleted_at = NOW(), updated_at = NOW() \
+             WHERE id = $1 AND deleted_at IS NULL RETURNING id",
+        )
+        .bind(workspace_id)
+        .fetch_optional(txn.as_mut())
+        .await?;
+        if row.is_none() {
+            return Ok(false);
+        }
+        sqlx::query(
+            "UPDATE public.core_doc_workspace_items SET deleted_at = NOW() \
+             WHERE workspace_id = $1 AND deleted_at IS NULL",
+        )
+        .bind(workspace_id)
+        .execute(txn.as_mut())
+        .await?;
+        Ok(true)
+    }
+
+    /// 目录树：根由「parent 不在本工作区条目集合内」决定，层级来自 documents.folder_id / folders.parent_id。
+    pub async fn workspace_tree(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        workspace_id: Uuid,
+        depth: i32,
+        include_trashed: bool,
+    ) -> Result<Option<Vec<serde_json::Value>>> {
+        if !Self::workspace_visible(txn, workspace_id).await? {
+            return Ok(None);
+        }
+        let rows: Vec<(
+            String,
+            Uuid,
+            Option<String>,
+            Option<Uuid>,
+            Option<DateTime<Utc>>,
+            Option<i64>,
+            Option<String>,
+        )> = sqlx::query_as(
+            r#"
+            SELECT i.item_type,
+                   i.item_id,
+                   COALESCE(d.title, f.name),
+                   COALESCE(d.folder_id, f.parent_id),
+                   COALESCE(d.updated_at, f.updated_at),
+                   d.file_size,
+                   d.mime_type
+              FROM public.core_doc_workspace_items i
+              LEFT JOIN public.core_doc_documents d
+                     ON i.item_type = 'document' AND d.id = i.item_id
+                    AND ($2 OR d.deleted_at IS NULL)
+              LEFT JOIN public.core_doc_folders f
+                     ON i.item_type = 'folder' AND f.id = i.item_id
+                    AND ($2 OR f.deleted_at IS NULL)
+             WHERE i.workspace_id = $1 AND i.deleted_at IS NULL
+               AND (d.id IS NOT NULL OR f.id IS NOT NULL)
+             ORDER BY i.sort_order, i.created_at
+            "#,
+        )
+        .bind(workspace_id)
+        .bind(include_trashed)
+        .fetch_all(txn.as_mut())
+        .await?;
+
+        // 先建 node 表，再按 parent_id 挂子节点；parent 不在集合内的视为根。
+        use std::collections::HashMap;
+        let mut nodes: HashMap<Uuid, serde_json::Value> = HashMap::new();
+        let mut parents: HashMap<Uuid, Option<Uuid>> = HashMap::new();
+        for (item_type, id, name, parent_id, updated_at, file_size, mime_type) in rows {
+            nodes.insert(
+                id,
+                serde_json::json!({
+                    "id": id,
+                    "name": name,
+                    "type": if item_type == "folder" { "folder" } else { "document" },
+                    "parent_id": parent_id,
+                    "children": [],
+                    "metadata": {
+                        "size": file_size,
+                        "mime_type": mime_type,
+                        "updated_at": updated_at,
+                    },
+                }),
+            );
+            parents.insert(id, parent_id);
+        }
+        let known: Vec<Uuid> = nodes.keys().copied().collect();
+        let mut roots: Vec<Uuid> = Vec::new();
+        for id in &known {
+            match parents.get(id).copied().flatten() {
+                Some(parent) if nodes.contains_key(&parent) => {}
+                _ => roots.push(*id),
+            }
+        }
+        // 子节点倒序挂载，保证顺序稳定
+        let mut ordered: Vec<(Option<Uuid>, Uuid)> = known
+            .iter()
+            .map(|id| (parents.get(id).copied().flatten(), *id))
+            .collect();
+        ordered.sort_by_key(|(_, id)| *id);
+        let mut children: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
+        for (parent, id) in ordered {
+            if let Some(parent) = parent {
+                if nodes.contains_key(&parent) {
+                    children.entry(parent).or_default().push(id);
+                }
+            }
+        }
+
+        fn build(
+            id: Uuid,
+            nodes: &mut HashMap<Uuid, serde_json::Value>,
+            children: &HashMap<Uuid, Vec<Uuid>>,
+            level: i32,
+            max_depth: i32,
+        ) -> serde_json::Value {
+            let mut node = nodes.remove(&id).unwrap_or(serde_json::Value::Null);
+            if level < max_depth {
+                let kids: Vec<serde_json::Value> = children
+                    .get(&id)
+                    .map(|ids| {
+                        ids.iter()
+                            .map(|child| build(*child, nodes, children, level + 1, max_depth))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                if let Some(obj) = node.as_object_mut() {
+                    obj.insert("children".to_string(), serde_json::Value::Array(kids));
+                }
+            }
+            node
+        }
+
+        let max_depth = depth.clamp(1, 10);
+        roots.sort();
+        let tree = roots
+            .into_iter()
+            .map(|id| build(id, &mut nodes, &children, 1, max_depth))
+            .collect();
+        Ok(Some(tree))
+    }
+
+    /// 移动条目：文档改 `folder_id`，文件夹改 `parent_id`（禁止移入自身子树）。
+    pub async fn move_items(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        tenant_id: Uuid,
+        workspace_id: Uuid,
+        item_ids: &[Uuid],
+        target_folder_id: Option<Uuid>,
+    ) -> Result<MoveOutcome> {
+        if !Self::workspace_visible(txn, workspace_id).await? {
+            return Ok(MoveOutcome::WorkspaceNotFound);
+        }
+        if let Some(folder_id) = target_folder_id {
+            let hit: Option<Uuid> = sqlx::query_scalar(
+                "SELECT id FROM public.core_doc_folders WHERE id = $1 AND deleted_at IS NULL",
+            )
+            .bind(folder_id)
+            .fetch_optional(txn.as_mut())
+            .await?;
+            if hit.is_none() {
+                return Ok(MoveOutcome::TargetNotFound);
+            }
+        }
+        let mut moved = 0i64;
+        for item_id in item_ids {
+            let doc: Option<Uuid> = sqlx::query_scalar(
+                "UPDATE public.core_doc_documents SET folder_id = $2, updated_at = NOW() \
+                 WHERE id = $1 AND deleted_at IS NULL RETURNING id",
+            )
+            .bind(item_id)
+            .bind(target_folder_id)
+            .fetch_optional(txn.as_mut())
+            .await?;
+            let (item_type, hit) = match doc {
+                Some(_) => ("document", true),
+                None => {
+                    if let Some(target) = target_folder_id {
+                        // 目标不能是「被移动文件夹」自己或它的子孙
+                        let cycle: Option<i32> = sqlx::query_scalar(
+                            r#"
+                            WITH RECURSIVE sub AS (
+                                SELECT id FROM public.core_doc_folders WHERE id = $1
+                                UNION ALL
+                                SELECT f.id FROM public.core_doc_folders f
+                                  JOIN sub s ON f.parent_id = s.id
+                            )
+                            SELECT 1 FROM sub WHERE id = $2
+                            "#,
+                        )
+                        .bind(target)
+                        .bind(item_id)
+                        .fetch_optional(txn.as_mut())
+                        .await?;
+                        if cycle.is_some() {
+                            return Ok(MoveOutcome::Cycle);
+                        }
+                    }
+                    let folder: Option<Uuid> = sqlx::query_scalar(
+                        "UPDATE public.core_doc_folders SET parent_id = $2, updated_at = NOW() \
+                         WHERE id = $1 AND deleted_at IS NULL RETURNING id",
+                    )
+                    .bind(item_id)
+                    .bind(target_folder_id)
+                    .fetch_optional(txn.as_mut())
+                    .await?;
+                    ("folder", folder.is_some())
+                }
+            };
+            if hit {
+                moved += 1;
+                sqlx::query(
+                    r#"
+                    INSERT INTO public.core_doc_workspace_items (tenant_id, workspace_id, item_type, item_id)
+                    VALUES ($1, $2, $3, $4)
+                    ON CONFLICT (workspace_id, item_type, item_id)
+                    DO UPDATE SET deleted_at = NULL
+                    "#,
+                )
+                .bind(tenant_id)
+                .bind(workspace_id)
+                .bind(item_type)
+                .bind(item_id)
+                .execute(txn.as_mut())
+                .await?;
+            }
+        }
+        Ok(MoveOutcome::Moved(moved))
+    }
+
+    /// 复制条目：文档复制一行（内容不动），文件夹按层级重建并连同其下文档一起复制。
+    pub async fn copy_items(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        tenant_id: Uuid,
+        workspace_id: Uuid,
+        item_ids: &[Uuid],
+        target_folder_id: Option<Uuid>,
+    ) -> Result<CopyOutcome> {
+        if !Self::workspace_visible(txn, workspace_id).await? {
+            return Ok(CopyOutcome::WorkspaceNotFound);
+        }
+        if let Some(folder_id) = target_folder_id {
+            let hit: Option<Uuid> = sqlx::query_scalar(
+                "SELECT id FROM public.core_doc_folders WHERE id = $1 AND deleted_at IS NULL",
+            )
+            .bind(folder_id)
+            .fetch_optional(txn.as_mut())
+            .await?;
+            if hit.is_none() {
+                return Ok(CopyOutcome::TargetNotFound);
+            }
+        }
+        let mut copied = 0i64;
+        for item_id in item_ids {
+            // 文档
+            let new_doc: Option<Uuid> = sqlx::query_scalar(
+                r#"
+                INSERT INTO public.core_doc_documents
+                    (tenant_id, title, folder_id, content, content_type, status, version,
+                     tags, description, file_name, file_path, file_size, mime_type,
+                     created_by, created_at, updated_at)
+                SELECT d.tenant_id, d.title || ' (副本)', $2, d.content, d.content_type,
+                       COALESCE(d.status, 'draft'), 1, d.tags, d.description,
+                       d.file_name, d.file_path, d.file_size, d.mime_type,
+                       d.created_by, NOW(), NOW()
+                  FROM public.core_doc_documents d
+                 WHERE d.id = $1 AND d.deleted_at IS NULL
+                RETURNING id
+                "#,
+            )
+            .bind(item_id)
+            .bind(target_folder_id)
+            .fetch_optional(txn.as_mut())
+            .await?;
+            if let Some(doc_id) = new_doc {
+                copied += 1;
+                sqlx::query(
+                    "INSERT INTO public.core_doc_workspace_items (tenant_id, workspace_id, item_type, item_id) \
+                     VALUES ($1, $2, 'document', $3) ON CONFLICT DO NOTHING",
+                )
+                .bind(tenant_id)
+                .bind(workspace_id)
+                .bind(doc_id)
+                .execute(txn.as_mut())
+                .await?;
+                continue;
+            }
+
+            // 文件夹：先取子树（含自身），按 depth 升序重建
+            let folders: Vec<(Uuid, Option<Uuid>, String, Option<String>, i32)> = sqlx::query_as(
+                r#"
+                WITH RECURSIVE sub AS (
+                    SELECT id, parent_id, name, description, 0 AS depth
+                      FROM public.core_doc_folders
+                     WHERE id = $1 AND deleted_at IS NULL
+                    UNION ALL
+                    SELECT f.id, f.parent_id, f.name, f.description, s.depth + 1
+                      FROM public.core_doc_folders f
+                      JOIN sub s ON f.parent_id = s.id
+                     WHERE f.deleted_at IS NULL AND s.depth < 20
+                )
+                SELECT id, parent_id, name, description, depth FROM sub ORDER BY depth
+                "#,
+            )
+            .bind(item_id)
+            .fetch_all(txn.as_mut())
+            .await?;
+            if folders.is_empty() {
+                continue;
+            }
+            let mut mapping: std::collections::HashMap<Uuid, Uuid> =
+                std::collections::HashMap::new();
+            for (old_id, _parent, name, description, depth) in &folders {
+                let parent = if *depth == 0 {
+                    target_folder_id
+                } else {
+                    mapping.get(&_parent.unwrap_or(*old_id)).copied()
+                };
+                let new_id: Uuid = sqlx::query_scalar(
+                    "INSERT INTO public.core_doc_folders (tenant_id, name, parent_id, description, created_by, created_at, updated_at) \
+                     SELECT tenant_id, $2, $3, $4, created_by, NOW(), NOW() FROM public.core_doc_folders WHERE id = $1 \
+                     RETURNING id",
+                )
+                .bind(old_id)
+                .bind(format!("{name} (副本)"))
+                .bind(parent)
+                .bind(description)
+                .fetch_one(txn.as_mut())
+                .await?;
+                mapping.insert(*old_id, new_id);
+                copied += 1;
+                sqlx::query(
+                    "INSERT INTO public.core_doc_workspace_items (tenant_id, workspace_id, item_type, item_id) \
+                     VALUES ($1, $2, 'folder', $3) ON CONFLICT DO NOTHING",
+                )
+                .bind(tenant_id)
+                .bind(workspace_id)
+                .bind(new_id)
+                .execute(txn.as_mut())
+                .await?;
+
+                // 该层文件夹下的文档一并复制
+                let docs: Vec<Uuid> = sqlx::query_scalar(
+                    "INSERT INTO public.core_doc_documents \
+                        (tenant_id, title, folder_id, content, content_type, status, version, tags, \
+                         description, file_name, file_path, file_size, mime_type, created_by, created_at, updated_at) \
+                     SELECT d.tenant_id, d.title, $2, d.content, d.content_type, COALESCE(d.status,'draft'), 1, \
+                            d.tags, d.description, d.file_name, d.file_path, d.file_size, d.mime_type, \
+                            d.created_by, NOW(), NOW() \
+                       FROM public.core_doc_documents d \
+                      WHERE d.folder_id = $1 AND d.deleted_at IS NULL \
+                     RETURNING id",
+                )
+                .bind(old_id)
+                .bind(new_id)
+                .fetch_all(txn.as_mut())
+                .await?;
+                for doc_id in docs {
+                    copied += 1;
+                    sqlx::query(
+                        "INSERT INTO public.core_doc_workspace_items (tenant_id, workspace_id, item_type, item_id) \
+                         VALUES ($1, $2, 'document', $3) ON CONFLICT DO NOTHING",
+                    )
+                    .bind(tenant_id)
+                    .bind(workspace_id)
+                    .bind(doc_id)
+                    .execute(txn.as_mut())
+                    .await?;
+                }
+            }
+        }
+        Ok(CopyOutcome::Copied(copied))
+    }
+
+    /// 排序：按 sort_by 计算名次并整体写回 `sort_order`，刷新后顺序保持。
+    pub async fn sort_items(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        workspace_id: Uuid,
+        sort_by: &str,
+        order: &str,
+    ) -> Result<SortOutcome> {
+        let key = match sort_by {
+            "name" => "COALESCE(d.title, f.name)",
+            "date" => "COALESCE(d.updated_at, f.updated_at)",
+            "size" => "d.file_size",
+            "type" => "i.item_type",
+            _ => return Ok(SortOutcome::InvalidParam("sort_by")),
+        };
+        let dir = match order {
+            "asc" => "ASC",
+            "desc" => "DESC",
+            _ => return Ok(SortOutcome::InvalidParam("order")),
+        };
+        if !Self::workspace_visible(txn, workspace_id).await? {
+            return Ok(SortOutcome::WorkspaceNotFound);
+        }
+        let sql = format!(
+            r#"
+            WITH ranked AS (
+                SELECT i.id,
+                       ROW_NUMBER() OVER (ORDER BY {key} {dir} NULLS LAST, i.created_at) AS rn
+                  FROM public.core_doc_workspace_items i
+                  LEFT JOIN public.core_doc_documents d
+                         ON i.item_type = 'document' AND d.id = i.item_id
+                  LEFT JOIN public.core_doc_folders f
+                         ON i.item_type = 'folder' AND f.id = i.item_id
+                 WHERE i.workspace_id = $1 AND i.deleted_at IS NULL
+            )
+            UPDATE public.core_doc_workspace_items w
+               SET sort_order = r.rn
+              FROM ranked r
+             WHERE w.id = r.id
+            "#
+        );
+        let affected = sqlx::query(sqlx::AssertSqlSafe(sql))
+            .bind(workspace_id)
+            .execute(txn.as_mut())
+            .await?
+            .rows_affected();
+        Ok(SortOutcome::Sorted(affected))
+    }
+
+    /// 回收站列表：工作区引用 + 文档/文件夹已软删；`expires_at` 由保留期常量推导。
+    pub async fn list_trash(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        workspace_id: Uuid,
+        item_type: Option<&str>,
+        page: i64,
+        page_size: i64,
+    ) -> Result<Option<(Vec<serde_json::Value>, i64)>> {
+        if !Self::workspace_visible(txn, workspace_id).await? {
+            return Ok(None);
+        }
+        let rows: Vec<(
+            Uuid,
+            String,
+            String,
+            DateTime<Utc>,
+            Option<i64>,
+            Option<Uuid>,
+            i64,
+        )> = sqlx::query_as(
+            r#"
+            WITH trashed AS (
+                SELECT i.item_id AS id, d.title AS name, 'document'::text AS item_type,
+                       d.deleted_at, d.file_size AS size, d.folder_id AS parent_id
+                  FROM public.core_doc_workspace_items i
+                  JOIN public.core_doc_documents d
+                    ON i.item_type = 'document' AND d.id = i.item_id
+                 WHERE i.workspace_id = $1 AND i.deleted_at IS NULL AND d.deleted_at IS NOT NULL
+                UNION ALL
+                SELECT i.item_id, f.name, 'folder'::text, f.deleted_at, NULL::bigint, f.parent_id
+                  FROM public.core_doc_workspace_items i
+                  JOIN public.core_doc_folders f
+                    ON i.item_type = 'folder' AND f.id = i.item_id
+                 WHERE i.workspace_id = $1 AND i.deleted_at IS NULL AND f.deleted_at IS NOT NULL
+            ), filtered AS (
+                SELECT * FROM trashed WHERE ($2::text IS NULL OR item_type = $2)
+            )
+            SELECT id, name, item_type, deleted_at, size, parent_id, COUNT(*) OVER () AS total
+              FROM filtered
+             ORDER BY deleted_at DESC
+             LIMIT $3 OFFSET $4
+            "#,
+        )
+        .bind(workspace_id)
+        .bind(item_type)
+        .bind(page_size)
+        .bind((page - 1).max(0) * page_size)
+        .fetch_all(txn.as_mut())
+        .await?;
+        let total = rows.first().map(|r| r.6).unwrap_or(0);
+        let values = rows
+            .into_iter()
+            .map(|(id, name, item_type, deleted_at, size, parent_id, _)| {
+                serde_json::json!({
+                    "id": id,
+                    "name": name,
+                    "item_type": item_type,
+                    "deleted_at": deleted_at,
+                    "deleted_by": serde_json::Value::Null,
+                    "expires_at": deleted_at + chrono::Duration::days(TRASH_RETENTION_DAYS),
+                    "original_path": parent_id,
+                    "size": size,
+                })
+            })
+            .collect();
+        Ok(Some((values, total)))
+    }
+
+    /// 彻底删除一条回收站条目。非空文件夹拒绝（否则其下文档会变成孤儿）。
+    pub async fn purge_trash_item(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        workspace_id: Uuid,
+        item_id: Uuid,
+    ) -> Result<PurgeOutcome> {
+        if !Self::workspace_visible(txn, workspace_id).await? {
+            return Ok(PurgeOutcome::NotFound);
+        }
+        let doc: Option<Uuid> = sqlx::query_scalar(
+            r#"
+            DELETE FROM public.core_doc_documents d
+             USING public.core_doc_workspace_items i
+             WHERE i.workspace_id = $1 AND i.item_type = 'document' AND i.item_id = d.id
+               AND d.id = $2 AND d.deleted_at IS NOT NULL
+            RETURNING d.id
+            "#,
+        )
+        .bind(workspace_id)
+        .bind(item_id)
+        .fetch_optional(txn.as_mut())
+        .await?;
+        if doc.is_some() {
+            return Ok(PurgeOutcome::Purged);
+        }
+        let non_empty: Option<i32> = sqlx::query_scalar(
+            "SELECT 1 FROM public.core_doc_documents WHERE folder_id = $1 AND deleted_at IS NULL LIMIT 1",
+        )
+        .bind(item_id)
+        .fetch_optional(txn.as_mut())
+        .await?;
+        if non_empty.is_some() {
+            return Ok(PurgeOutcome::FolderNotEmpty);
+        }
+        let folder: Option<Uuid> = sqlx::query_scalar(
+            r#"
+            DELETE FROM public.core_doc_folders f
+             USING public.core_doc_workspace_items i
+             WHERE i.workspace_id = $1 AND i.item_type = 'folder' AND i.item_id = f.id
+               AND f.id = $2 AND f.deleted_at IS NOT NULL
+            RETURNING f.id
+            "#,
+        )
+        .bind(workspace_id)
+        .bind(item_id)
+        .fetch_optional(txn.as_mut())
+        .await?;
+        Ok(if folder.is_some() {
+            PurgeOutcome::Purged
+        } else {
+            PurgeOutcome::NotFound
+        })
+    }
+
+    /// 清空回收站：先删文档，再自底向上删文件夹（一次只删「子层已空」的）。
+    pub async fn empty_trash(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        workspace_id: Uuid,
+    ) -> Result<Option<i64>> {
+        if !Self::workspace_visible(txn, workspace_id).await? {
+            return Ok(None);
+        }
+        let docs = sqlx::query(
+            r#"
+            DELETE FROM public.core_doc_documents d
+             USING public.core_doc_workspace_items i
+             WHERE i.workspace_id = $1 AND i.item_type = 'document' AND i.item_id = d.id
+               AND d.deleted_at IS NOT NULL
+            "#,
+        )
+        .bind(workspace_id)
+        .execute(txn.as_mut())
+        .await?
+        .rows_affected();
+        let mut deleted = docs.cast_signed();
+        for _ in 0..10 {
+            let folders = sqlx::query(
+                r#"
+                DELETE FROM public.core_doc_folders f
+                 USING public.core_doc_workspace_items i
+                 WHERE i.workspace_id = $1 AND i.item_type = 'folder' AND i.item_id = f.id
+                   AND f.deleted_at IS NOT NULL
+                   AND NOT EXISTS (
+                       SELECT 1 FROM public.core_doc_folders c
+                        WHERE c.parent_id = f.id AND c.deleted_at IS NULL
+                   )
+                   AND NOT EXISTS (
+                       SELECT 1 FROM public.core_doc_documents c
+                        WHERE c.folder_id = f.id AND c.deleted_at IS NULL
+                   )
+                "#,
+            )
+            .bind(workspace_id)
+            .execute(txn.as_mut())
+            .await?
+            .rows_affected();
+            deleted += folders.cast_signed();
+            if folders == 0 {
+                break;
+            }
+        }
+        Ok(Some(deleted))
+    }
+
+    /// 工作区内搜索：范围由 `workspace_items` 决定，按标题匹配（不扫 content 大字段）。
+    pub async fn search_workspace(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        workspace_id: Uuid,
+        keyword: Option<&str>,
+        item_type: Option<&str>,
+        page: i64,
+        page_size: i64,
+    ) -> Result<Option<(Vec<serde_json::Value>, i64)>> {
+        if !Self::workspace_visible(txn, workspace_id).await? {
+            return Ok(None);
+        }
+        let rows: Vec<(
+            Uuid,
+            String,
+            String,
+            Option<Uuid>,
+            Option<DateTime<Utc>>,
+            Option<i64>,
+            i64,
+        )> = sqlx::query_as(
+            r#"
+            WITH scoped AS (
+                SELECT d.id, d.title AS name, 'document'::text AS item_type,
+                       d.folder_id AS parent_id, d.updated_at, d.file_size
+                  FROM public.core_doc_workspace_items i
+                  JOIN public.core_doc_documents d
+                    ON i.item_type = 'document' AND d.id = i.item_id
+                 WHERE i.workspace_id = $1 AND i.deleted_at IS NULL AND d.deleted_at IS NULL
+                UNION ALL
+                SELECT f.id, f.name, 'folder'::text, f.parent_id, f.updated_at, NULL::bigint
+                  FROM public.core_doc_workspace_items i
+                  JOIN public.core_doc_folders f
+                    ON i.item_type = 'folder' AND f.id = i.item_id
+                 WHERE i.workspace_id = $1 AND i.deleted_at IS NULL AND f.deleted_at IS NULL
+            ), filtered AS (
+                SELECT * FROM scoped
+                 WHERE ($2::text IS NULL OR name ILIKE '%' || $2 || '%')
+                   AND ($3::text IS NULL OR item_type = $3)
+            )
+            SELECT id, name, item_type, parent_id, updated_at, file_size, COUNT(*) OVER () AS total
+              FROM filtered
+             ORDER BY updated_at DESC
+             LIMIT $4 OFFSET $5
+            "#,
+        )
+        .bind(workspace_id)
+        .bind(keyword)
+        .bind(item_type)
+        .bind(page_size)
+        .bind((page - 1).max(0) * page_size)
+        .fetch_all(txn.as_mut())
+        .await?;
+        let total = rows.first().map(|r| r.6).unwrap_or(0);
+        let values = rows
+            .into_iter()
+            .map(|(id, name, item_type, parent_id, updated_at, size, _)| {
+                serde_json::json!({
+                    "id": id, "name": name, "type": item_type, "parent_id": parent_id,
+                    "metadata": { "size": size, "updated_at": updated_at },
+                })
+            })
+            .collect();
+        Ok(Some((values, total)))
+    }
+
+    /// 工作区统计：全部由真实行聚合；没有来源的字段（成员数、存储上限）不再出现在响应里。
+    pub async fn workspace_stats(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        workspace_id: Uuid,
+    ) -> Result<Option<serde_json::Value>> {
+        if !Self::workspace_visible(txn, workspace_id).await? {
+            return Ok(None);
+        }
+        let docs: (i64, i64, i64) = sqlx::query_as(
+            r#"
+            SELECT COUNT(*),
+                   COALESCE(SUM(d.file_size), 0)::bigint,
+                   COUNT(*) FILTER (WHERE d.updated_at > NOW() - INTERVAL '7 days')
+              FROM public.core_doc_workspace_items i
+              JOIN public.core_doc_documents d
+                ON i.item_type = 'document' AND d.id = i.item_id
+             WHERE i.workspace_id = $1 AND i.deleted_at IS NULL AND d.deleted_at IS NULL
+            "#,
+        )
+        .bind(workspace_id)
+        .fetch_one(txn.as_mut())
+        .await?;
+        let folders: i64 = sqlx::query_scalar(
+            r#"
+            SELECT COUNT(*)
+              FROM public.core_doc_workspace_items i
+              JOIN public.core_doc_folders f
+                ON i.item_type = 'folder' AND f.id = i.item_id
+             WHERE i.workspace_id = $1 AND i.deleted_at IS NULL AND f.deleted_at IS NULL
+            "#,
+        )
+        .bind(workspace_id)
+        .fetch_one(txn.as_mut())
+        .await?;
+        let by_type: Vec<(String, i64, i64)> = sqlx::query_as(
+            r#"
+            SELECT CASE
+                     WHEN d.mime_type IS NULL OR d.mime_type = '' THEN 'other'
+                     WHEN d.mime_type LIKE 'image/%' THEN 'image'
+                     WHEN d.mime_type LIKE 'video/%' THEN 'video'
+                     WHEN d.mime_type LIKE 'audio/%' THEN 'audio'
+                     WHEN d.mime_type = 'application/pdf' THEN 'pdf'
+                     WHEN d.mime_type LIKE '%word%' OR d.mime_type LIKE '%msword%' THEN 'word'
+                     WHEN d.mime_type LIKE '%excel%' OR d.mime_type LIKE '%spreadsheet%' THEN 'sheet'
+                     WHEN d.mime_type LIKE '%powerpoint%' OR d.mime_type LIKE '%presentation%' THEN 'slide'
+                     WHEN d.mime_type LIKE 'text/%' THEN 'text'
+                     ELSE 'other'
+                   END AS bucket,
+                   COUNT(*),
+                   COALESCE(SUM(d.file_size), 0)::bigint
+              FROM public.core_doc_workspace_items i
+              JOIN public.core_doc_documents d
+                ON i.item_type = 'document' AND d.id = i.item_id
+             WHERE i.workspace_id = $1 AND i.deleted_at IS NULL AND d.deleted_at IS NULL
+             GROUP BY bucket
+             ORDER BY COUNT(*) DESC
+            "#,
+        )
+        .bind(workspace_id)
+        .fetch_all(txn.as_mut())
+        .await?;
+        Ok(Some(serde_json::json!({
+            "total_documents": docs.0,
+            "total_folders": folders,
+            "total_size": docs.1,
+            "recently_modified": docs.2,
+            "by_type": by_type
+                .into_iter()
+                .map(|(bucket, count, size)| serde_json::json!({
+                    "type": bucket, "count": count, "size": size,
+                }))
+                .collect::<Vec<_>>(),
+        })))
     }
 }

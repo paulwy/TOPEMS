@@ -132,7 +132,7 @@ pub async fn register_plugin(
         r#"
         INSERT INTO core.core_plugins (code, name, description, version, plugin_type, is_published, dependencies, category, tenant_id)
         VALUES ($1, $2, $3, $4, 'business', true, $5, $6, NULLIF(current_setting('app.tenant_id', true), '')::UUID)
-        ON CONFLICT (code) DO UPDATE SET
+        ON CONFLICT (code) WHERE deleted_at IS NULL DO UPDATE SET
             name = $2, description = $3, version = $4, dependencies = $5, category = $6
         RETURNING *
         "#,

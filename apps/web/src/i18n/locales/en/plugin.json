@@ -164,7 +164,7 @@
     },
     "notification": {
       "submit_success_title": "Submission Successful",
-      "submit_success_message": "Plugin {{name}} has been submitted for review. We will process it as soon as possible.",
+      "submit_success_message": "{{name}} was created as an unpublished draft",
       "submit_failed_title": "Submission Failed",
       "submit_failed_message": "Submission failed, please try again later"
     },
@@ -387,7 +387,7 @@
       },
       "notification": {
         "submit_success_title": "Submission Successful",
-        "submit_success_message": "Plugin {{name}} has been submitted for review. We will process it as soon as possible.",
+        "submit_success_message": "{{name}} was created as an unpublished draft",
         "submit_failed_title": "Submission Failed",
         "submit_failed_message": "Submission failed, please try again later"
       },
@@ -480,5 +480,8 @@
   "plugin.field.description": "Description",
   "plugin.field.status": "Status",
   "plugin.field.tags": "Tags",
-  "plugin.field.price": "Price (CNY)"
+  "plugin.field.price": "Price (CNY)",
+  "plugin.upload_page.validation.price_invalid": "Enter a valid amount (non-negative, at most 2 decimals)",
+  "plugin.upload_page.upload.not_supported_here": "This page only creates the plugin metadata draft; the package and screenshots are added through “Publish version” in plugin management (the backend /dev/plugins/{code}/versions requires download_url, checksum and file_size).",
+  "plugin.upload_page.success.code": "Plugin code: {{code}}"
 }

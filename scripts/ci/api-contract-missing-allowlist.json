@@ -1,15 +1,4 @@
 {
-  "$comment": "已知缺口台账。2026-12-02 T145 收口：原 25 条（19 条真实未实现 + 6 条 master-data suppliers 解析器误报）全部落地——19 条补上后端实现与 utoipa 注解（core doc 共享/签出、core flow due-soon、ehs 危化品 search/inventory/movements/msds、erp audit 导出、erp catalog/popular、monitor alerts 导出/测试、mobile 审批 my-approvals/my-requests/stats/batch），6 条随解析器修复后自动命中。当前缺口为 0，此后新增缺口必须逐条登记原因，不允许用别名糊过去。2026-12-05：补登 2 条 doc checkout（POST/DELETE）——后端已实现、spec 按 spec-undelivered 剔除（迁移待生产部署）。",
-  "knownGaps": [
-    {
-      "method": "POST",
-      "path": "/api/core/doc/documents/{document_id}/checkout",
-      "reason": "spec 按 docs/api/spec-undelivered.json 主动剔除：后端已实现（svc/unified-core doc handlers checkout_document / release_checkout，迁移 20261203170000 建 public.core_doc_document_checkouts），但该迁移尚未在生产部署，故暂不进 spec 以免文档承诺不存在接口。部署完成后删掉 undelivered 条目与本条台账，重跑 openapi-gen 即回归。"
-    },
-    {
-      "method": "DELETE",
-      "path": "/api/core/doc/documents/{document_id}/checkout",
-      "reason": "spec 按 docs/api/spec-undelivered.json 主动剔除：后端已实现（svc/unified-core doc handlers checkout_document / release_checkout，迁移 20261203170000 建 public.core_doc_document_checkouts），但该迁移尚未在生产部署，故暂不进 spec 以免文档承诺不存在接口。部署完成后删掉 undelivered 条目与本条台账，重跑 openapi-gen 即回归。"
-    }
-  ]
+  "$comment": "已知缺口台账。2026-12-02 T145 收口：原 25 条（19 条真实未实现 + 6 条 master-data suppliers 解析器误报）全部落地——19 条补上后端实现与 utoipa 注解（core doc 共享/签出、core flow due-soon、ehs 危化品 search/inventory/movements/msds、erp audit 导出、erp catalog/popular、monitor alerts 导出/测试、mobile 审批 my-approvals/my-requests/stats/batch），6 条随解析器修复后自动命中。2026-12-05 补登的 2 条 doc checkout（POST/DELETE）已于 2026-12-14 删除：迁移 20261203170000 生产已部署（svc/unified-core doc handlers checkout_document / release_checkout），openapi-gen 重新收录该路径，本台账随 --fail-on-stale 判据一起清空。此后新增缺口必须逐条登记原因，不允许用别名糊过去；条目一旦不再命中会被 --fail-on-stale 判红，修好即删。",
+  "knownGaps": []
 }

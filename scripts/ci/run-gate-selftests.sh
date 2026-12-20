@@ -57,6 +57,7 @@ run() {
 }
 
 run "base64 覆盖判定（判红/放行）" python3 scripts/ci/check-base64-payload.py --selftest
+run "合并绕过台账（带红合入必须留痕）" node scripts/ci/check-merge-bypass-ledger.mjs --selftest
 run "自证覆盖率基线（不得回退）" python3 scripts/ci/gate-selftest-coverage.py --check
 run "CI 测试库初始化（参数契约 / 锚点资产 / 角色标识符）" bash scripts/ci/init-test-db.sh --selftest
 run "请求事务内写入后返回非 2xx（日志文案/注释不算写、别名 UPDATE 算写）" python3 scripts/ci/check-txn-write-non2xx.py --selftest
@@ -194,6 +195,13 @@ run "tag 账本 attestation 复验（缺块/过期/坏结构）" bash scripts/ci
 # pnpm install 的 store 自愈包装：ci.yml 里 7 处 install 都走它。判据写错的后果是
 # 「把业务红重试成绿」或「该自愈的照样红」，两种都得在这里先证一遍。
 run "pnpm store 自愈（坏 store 重试一次 / 业务红不重试）" bash scripts/ci/pnpm-install-retry.sh --selftest
+
+# 前端契约尺子：它的三层判据（路径归一 / 命名空间解析 / 台账失效）错了都不会报错，
+# 只会「一条都不缺」地放行，必须自证。
+run "前端调用 ↔ OpenAPI 对账尺子" node scripts/ci/api-contract.mjs --selftest
+# 行尾门禁：--staged 必须按索引 blob 判定（autocrlf 下「索引 LF / 工作区 CRLF」不得误判），
+# 策略与 .gitattributes 必须一致。两条都是「静默放行」高发点，夹具进 CI 才作数。
+run "行尾策略与索引语义（索引/工作区分开判）" node scripts/ci/check-eol.mjs --selftest
 
 # 外部 mutation 抽查：selftest 夹具与实现同源时可能一起绿；这里用独立构造的坏输入再验一遍 red 支
 run "mutation 抽查（23 类外部坏输入）" python3 scripts/ci/mutation-spot-check.py

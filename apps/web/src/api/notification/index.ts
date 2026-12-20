@@ -52,6 +52,8 @@ export interface Notification {
   content: string;
   data?: Record<string, unknown>;
   is_read: boolean;
+  /** 用户自选星标（重要）；后端 core_notifications.is_starred */
+  is_starred: boolean;
   priority: number;
   link_url?: string;
   created_at: string;
@@ -230,6 +232,22 @@ export const markAsRead = async (id: string): Promise<ApiResponse<Notification>>
   return await apiClient.notification.put<Notification>(`/notifications/${id}`);
 };
 
+/** 标记未读（PUT /notifications/{id}/unread，后端置 is_read=false、read_at=NULL） */
+export const markAsUnread = async (id: string): Promise<ApiResponse<Notification>> => {
+  return await apiClient.notification.put<Notification>(`/notifications/${id}/unread`);
+};
+
+/** 星标/取消星标（PUT /notifications/{id}/star，幂等 set 语义） */
+export const setNotificationStarred = async (
+  id: string,
+  starred: boolean
+): Promise<ApiResponse<{ id: string; is_starred: boolean }>> => {
+  return await apiClient.notification.put<{ id: string; is_starred: boolean }>(
+    `/notifications/${id}/star`,
+    { starred }
+  );
+};
+
 export const markAllAsRead = async (): Promise<ApiResponse<number>> => {
   return await apiClient.notification.put<number>('/notifications/read-all');
 };
@@ -402,9 +420,7 @@ export const notificationApi = {
   markRead: async (id: string): Promise<ApiResponse<Notification>> => {
     return await apiClient.notification.put<Notification>(`/notifications/${id}`);
   },
-  markUnread: async (id: string): Promise<ApiResponse<Notification>> => {
-    return await apiClient.notification.put<Notification>(`/notifications/${id}/unread`);
-  },
+  markUnread: markAsUnread,
 
   // 模板子域
   listTemplates: templateApi.listTemplates,
@@ -436,11 +452,6 @@ export const notificationApi = {
 
   // 推送配置子域
   getPushConfig: pushConfigApi.getConfig,
-  updatePushConfig: pushConfigApi.updateConfig,
-  listPushChannels: pushConfigApi.listChannels,
-  createPushChannel: pushConfigApi.createChannel,
-  updatePushChannel: pushConfigApi.updateChannel,
-  deletePushChannel: pushConfigApi.deleteChannel,
   getPushPreferences: pushConfigApi.getPreferences,
   updatePushPreferences: pushConfigApi.updatePreferences,
   testPush: pushConfigApi.testPush,

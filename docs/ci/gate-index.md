@@ -39,6 +39,10 @@
 
 - `node-version-pinned` — `python3 scripts/ci/check-node-version-pin.py`
 
+### ci format（1 条）
+
+- `eol-normalized` — `node scripts/ci/check-eol.mjs --staged`
+
 ### ci gates（1 条）
 
 - `nonblocking-aggregation` — `node scripts/ci/check-nonblocking-aggregation.mjs`
@@ -330,6 +334,10 @@
 ### config docker（1 条）
 
 - `docker-build-context` — `python3 scripts/ci/check-docker-build-context.py`
+
+### contract api gates（1 条）
+
+- `api-contract` — `node scripts/ci/api-contract.mjs --fail-on-missing --fail-on-stale`
 
 ### database（10 条）
 
