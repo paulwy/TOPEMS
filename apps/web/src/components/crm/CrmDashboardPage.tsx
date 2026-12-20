@@ -10,40 +10,13 @@ import type {
 import { PageContainer } from '@/components/common';
 import { useTranslation } from 'react-i18next';
 import { crmAnalyticsApi, type Period } from '@/api/crm';
-import { Box, MenuItem, Select, type SelectChangeEvent } from '@mui/material';
+import { Box } from '@mui/material';
+import CrmPeriodSelector, { CRM_PERIOD_DEFAULT } from './CrmPeriodSelector';
 import i18n from '@/i18n';
-
-const PeriodSelector: React.FC<{
-  period: Period;
-  onChange: (p: Period) => void;
-}> = ({ period, onChange }) => {
-  const { t } = useTranslation();
-  return (
-    <Select
-      value={period}
-      size='small'
-      onChange={(e: SelectChangeEvent<Period>) => onChange(e.target.value as Period)}
-      sx={{ minWidth: 140 }}
-    >
-      <MenuItem value='MTD'>
-        {t('crm.period.mtd') || i18n.t('pages.crm_dashboard_page.k1')}
-      </MenuItem>
-      <MenuItem value='QTD'>
-        {t('crm.period.qtd') || i18n.t('pages.crm_dashboard_page.k2')}
-      </MenuItem>
-      <MenuItem value='YTD'>
-        {t('crm.period.ytd') || i18n.t('pages.crm_dashboard_page.k3')}
-      </MenuItem>
-      <MenuItem value='ROLLING_12M'>
-        {t('crm.period.r12') || i18n.t('pages.crm_dashboard_page.12_4')}
-      </MenuItem>
-    </Select>
-  );
-};
 
 const CrmDashboardPage: React.FC = () => {
   const { t } = useTranslation();
-  const [period, setPeriod] = useState<Period>('MTD');
+  const [period, setPeriod] = useState<Period>(CRM_PERIOD_DEFAULT);
 
   // 真实聚合：GET /api/crm/dashboard/overview（meta.mock_enabled 恒 false，不再有本地 mock 兜底）
   const overviewQuery = useQuery({
@@ -151,7 +124,7 @@ const CrmDashboardPage: React.FC = () => {
       autoBreadcrumbs
       headerActions={
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <PeriodSelector
+          <CrmPeriodSelector
             period={period}
             onChange={setPeriod}
           />

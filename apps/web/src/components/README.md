@@ -148,7 +148,6 @@ src/components/
 
 | 组件                | 说明         |
 | ------------------- | ------------ |
-| EnhancedExportModal | 增强导出弹窗 |
 | ExportButton        | 导出按钮     |
 | ExportModal         | 导出弹窗     |
 | ImportExportModal   | 导入导出弹窗 |

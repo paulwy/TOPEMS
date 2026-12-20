@@ -441,6 +441,23 @@ impl ScopedTxn<'_> {
         &self.search_path
     }
 
+    /// 生成业务单据号（唯一实现见 [`crate::document_no::next_daily_serial`]）。
+    ///
+    /// 走 advisory 事务锁 + 当天最大号 +1，失败向上抛错；调用方不得再拼兜底号。
+    /// `table` 需 schema 限定（如 `wms.inventory_movements`），`prefix` 由调用方拼好
+    /// （通常含业务日期），`width` 为零填充宽度。
+    pub async fn next_daily_serial(
+        &mut self,
+        table: &str,
+        column: &str,
+        prefix: &str,
+        tenant: Uuid,
+        width: usize,
+    ) -> sqlx::Result<String> {
+        crate::document_no::next_daily_serial(self.conn_mut(), table, column, prefix, tenant, width)
+            .await
+    }
+
     /// 当前作用域的连接（仅在本类型内部使用，不对外暴露）。
     fn conn_mut(&mut self) -> &mut PgConnection {
         match &mut self.inner {

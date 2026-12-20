@@ -182,7 +182,7 @@ const CommentList: React.FC<CommentListProps> = ({
   }, [newComment, onAddComment]);
 
   return (
-    <Paper sx={{ borderRadius: 3, overflow: 'hidden' }}>
+    <Paper sx={{ borderRadius: 'var(--radius-lg, 12px)', overflow: 'hidden' }}>
       {allowAdd && (
         <Box sx={{ p: 3, borderBottom: 1, borderColor: 'divider' }}>
           <Typography

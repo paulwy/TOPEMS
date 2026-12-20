@@ -5,8 +5,15 @@
  * via `pnpm generate:tokens`. Do not edit generated-tokens.css manually.
  * 
  * Import chain: main.tsx -> index.css -> theme/generated-tokens.css
+ *                                        -> theme/semantic-surfaces.css
+ *                                        -> theme/interactions.css
+ *
+ * semantic-surfaces.css 必须在入口加载：它提供 --surface-* 等被全局组件引用的
+ * 语义变量。这些变量原先只存在于 redesign-tokens.css，而后者只被懒加载组件
+ * 局部 import，未加载对应 chunk 的路由上 var(--surface-2) 会失效为 transparent。
  */
 @import './theme/generated-tokens.css';
+@import './theme/semantic-surfaces.css';
 @import './theme/interactions.css';
 
 /* ============================================================

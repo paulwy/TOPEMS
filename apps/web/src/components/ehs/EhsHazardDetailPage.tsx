@@ -429,7 +429,9 @@ const EhsHazardDetailPage: React.FC = () => {
     const riskInfo = calculateRiskLevel(hazard.severity || 'medium', hazard.likelihood || 'medium');
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-        <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+        <Box
+          sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 'var(--radius-sm, 4px)' }}
+        >
           <Typography
             variant='subtitle1'
             sx={{ fontWeight: 600, mb: 2 }}
@@ -452,7 +454,7 @@ const EhsHazardDetailPage: React.FC = () => {
                   mt: 0.5,
                   px: 2,
                   py: 1,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   bgcolor: riskInfo.bgColor,
                   color: riskInfo.color,
                   display: 'inline-block',
@@ -496,7 +498,7 @@ const EhsHazardDetailPage: React.FC = () => {
               bgcolor: 'var(--surface-2)',
               borderLeft: '3px solid',
               borderColor: 'error.main',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Typography sx={{ color: 'error.700', fontSize: 12 }}>
@@ -517,7 +519,7 @@ const EhsHazardDetailPage: React.FC = () => {
               bgcolor: 'var(--surface-2)',
               borderLeft: '3px solid',
               borderColor: 'warning.main',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Typography sx={{ color: theme.palette.yellow[600], fontSize: 12 }}>
@@ -538,7 +540,7 @@ const EhsHazardDetailPage: React.FC = () => {
               bgcolor: 'var(--surface-2)',
               borderLeft: '3px solid',
               borderColor: 'primary.main',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Typography sx={{ color: 'primary.700', fontSize: 12 }}>

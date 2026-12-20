@@ -30,7 +30,9 @@ export const FieldSelector: React.FC<FieldSelectorProps> = ({
         >
           {i18n.t('components.field_selector.k0')}
         </Typography>
-        <Paper sx={{ p: 1, maxHeight: 300, overflowY: 'auto', borderRadius: 1 }}>
+        <Paper
+          sx={{ p: 1, maxHeight: 300, overflowY: 'auto', borderRadius: 'var(--radius-sm, 4px)' }}
+        >
           {unselectedFields.length === 0 ? (
             <Typography
               variant='caption'
@@ -47,8 +49,8 @@ export const FieldSelector: React.FC<FieldSelectorProps> = ({
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   p: 1.5,
-                  borderRadius: 1,
-                  '&:hover': { bgcolor: 'grey.50' },
+                  borderRadius: 'var(--radius-sm, 4px)',
+                  '&:hover': { bgcolor: 'var(--surface-2)' },
                 }}
               >
                 <Box>
@@ -95,7 +97,9 @@ export const FieldSelector: React.FC<FieldSelectorProps> = ({
             {i18n.t('components.field_selector.k2')}
           </Typography>
         </Box>
-        <Paper sx={{ p: 1, maxHeight: 300, overflowY: 'auto', borderRadius: 1 }}>
+        <Paper
+          sx={{ p: 1, maxHeight: 300, overflowY: 'auto', borderRadius: 'var(--radius-sm, 4px)' }}
+        >
           {selectedFields.length === 0 ? (
             <Typography
               variant='caption'
@@ -128,9 +132,9 @@ export const FieldSelector: React.FC<FieldSelectorProps> = ({
                   alignItems: 'center',
                   gap: 1,
                   p: 1,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   mb: 0.5,
-                  bgcolor: 'grey.50',
+                  bgcolor: 'var(--surface-2)',
                   cursor: 'grab',
                   '&:active': { cursor: 'grabbing' },
                 }}
@@ -152,7 +156,10 @@ export const FieldSelector: React.FC<FieldSelectorProps> = ({
                     size='small'
                     value={field.label}
                     onChange={(e) => handleFieldUpdate(field.fieldId, { label: e.target.value })}
-                    sx={{ width: '100%', '& .MuiOutlinedInput-root': { borderRadius: 1 } }}
+                    sx={{
+                      width: '100%',
+                      '& .MuiOutlinedInput-root': { borderRadius: 'var(--radius-sm, 4px)' },
+                    }}
                   />
                 </Box>
                 <IconButton

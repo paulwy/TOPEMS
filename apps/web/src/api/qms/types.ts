@@ -377,18 +377,54 @@ export interface AuditPlan {
   id: string;
   plan_no: string;
   title: string;
+  /** 后端 qms::models::AuditPlan 无此列，历史字段仅作履约兼容，勿新增使用 */
   description?: string;
   audit_type: string;
   status: string;
-  auditor: string;
-  auditors: string[];
-  start_date: string;
-  end_date: string;
-  departments: string[];
-  planned_date: string;
   scope?: string;
+  standard_id?: string;
+  /** 计划开始/结束（后端真实列，日期字符串） */
+  scheduled_start?: string;
+  scheduled_end?: string;
+  actual_start?: string;
+  actual_end?: string;
+  created_by?: string;
   created_at: string;
-  updated_at: string;
+  updated_at?: string;
+  tenant_id?: string;
+  /** @deprecated 后端 qms.qa_audit_plans 无 auditor/auditors/start_date 等列，取到的永远是空值 */
+  auditor?: string;
+  /** @deprecated 同上 */
+  auditors?: string[];
+  /** @deprecated 同上 */
+  start_date?: string;
+  /** @deprecated 同上 */
+  end_date?: string;
+  /** @deprecated 同上 */
+  departments?: string[];
+  /** @deprecated 同上 */
+  planned_date?: string;
+}
+
+/** 建审核计划（POST /audit-plans）：与后端 CreateAuditPlanRequest 逐字段对齐 */
+export interface AuditPlanCreatePayload {
+  title: string;
+  audit_type: string;
+  scope?: string;
+  standard_id?: string;
+  scheduled_start?: string;
+  scheduled_end?: string;
+  created_by?: string;
+}
+
+/** 编辑审核计划（PUT /audit-plans/{id}，仅 draft）：与后端 UpdateAuditPlanRequest 逐字段对齐 */
+export interface AuditPlanUpdatePayload {
+  title?: string;
+  audit_type?: string;
+  scope?: string;
+  standard_id?: string;
+  scheduled_start?: string;
+  scheduled_end?: string;
 }
 
 /** 审核计划列表查询：与后端 AuditPlanQuery 逐字段对齐（page/page_size/status/audit_type/search） */
@@ -1035,7 +1071,9 @@ export interface CreateEightDReportRequestBackend {
   /** 后端 create 契约字段（d2_problem_description）；problem_description 仅为前端兼容 */
   problem_description?: string;
   d2_problem_description?: string;
-  severity: string;
+  severity?: string;
+  /** 后端 CreateEightDRequest.priority */
+  priority?: string;
   source?: string;
   related_issue_id?: string;
   product_id?: string;
@@ -1052,6 +1090,7 @@ export interface UpdateEightDReportRequestBackend {
   problem_description?: string;
   d2_problem_description?: string;
   severity?: string;
+  priority?: string;
   source?: string;
   product_id?: string;
   product_name?: string;
@@ -1157,6 +1196,8 @@ export interface CreateEightDReportRequest {
   title: string;
   problemDescription: string;
   severity: string;
+  /** 后端 CreateEightDRequest.priority（qms.qa_eightd_reports.priority 真实列） */
+  priority?: string;
   source?: string;
   relatedIssueId?: string;
   productId?: string;

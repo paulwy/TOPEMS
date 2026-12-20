@@ -35,7 +35,7 @@ const NotificationSettings: React.FC = () => {
               height: 24,
               width: 44,
               alignItems: 'center',
-              borderRadius: 9999,
+              borderRadius: 'var(--radius-full, 9999px)',
               transition: 'background-color 0.15s',
               backgroundColor: settings.enableDesktop
                 ? 'var(--accent-primary-active)'
@@ -75,7 +75,7 @@ const NotificationSettings: React.FC = () => {
               height: 24,
               width: 44,
               alignItems: 'center',
-              borderRadius: 9999,
+              borderRadius: 'var(--radius-full, 9999px)',
               transition: 'background-color 0.15s',
               backgroundColor: settings.enableSound
                 ? 'var(--accent-primary-active)'
@@ -111,7 +111,7 @@ const NotificationSettings: React.FC = () => {
               height: 24,
               width: 44,
               alignItems: 'center',
-              borderRadius: 9999,
+              borderRadius: 'var(--radius-full, 9999px)',
               transition: 'background-color 0.15s',
               backgroundColor: settings.enableMobilePush
                 ? 'var(--accent-primary-active)'
@@ -173,7 +173,7 @@ const NotificationSettings: React.FC = () => {
                     height: 20,
                     width: 36,
                     alignItems: 'center',
-                    borderRadius: 9999,
+                    borderRadius: 'var(--radius-full, 9999px)',
                     transition: 'background-color 0.15s',
                     backgroundColor: enabled ? 'var(--accent-primary-active)' : 'var(--surface-3)',
                     border: 'none',
@@ -213,7 +213,7 @@ const NotificationSettings: React.FC = () => {
                 height: 20,
                 width: 36,
                 alignItems: 'center',
-                borderRadius: 9999,
+                borderRadius: 'var(--radius-full, 9999px)',
                 transition: 'background-color 0.15s',
                 backgroundColor: settings.quietHours.enabled
                   ? 'var(--accent-primary-active)'
@@ -247,7 +247,7 @@ const NotificationSettings: React.FC = () => {
                   padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
                   fontSize: 12,
                   border: '1px solid var(--border-default)',
-                  borderRadius: 4,
+                  borderRadius: 'var(--radius-xl, 16px)',
                   outline: 'none',
                 }}
               />
@@ -261,7 +261,7 @@ const NotificationSettings: React.FC = () => {
                   padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
                   fontSize: 12,
                   border: '1px solid var(--border-default)',
-                  borderRadius: 4,
+                  borderRadius: 'var(--radius-xl, 16px)',
                   outline: 'none',
                 }}
               />
