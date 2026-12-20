@@ -14,6 +14,19 @@ set -uo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
 
+# 判据里有一批本身就是 python（依赖 PyYAML 等第三方包）。CI 上依赖齐全，本机系统
+# python3 却常常没有：2026-12-20 实测裸跑，142 项里 2 项报 ModuleNotFoundError
+# （自证覆盖率基线、迁移台账结构），把「环境缺包」伪装成门禁红，噪音会盖住真失败。
+# 所以有仓库 .venv 且能 import yaml 时，把它前置到 PATH 与 CI 拉齐；没有就维持原样。
+if [ -x .venv/bin/python ]; then
+    if .venv/bin/python -c 'import yaml' >/dev/null 2>&1; then
+        export PATH="$PWD/.venv/bin:$PATH"
+        echo "── 环境：python3 → $(command -v python3)（仓库 .venv）"
+    else
+        echo "⚠️  .venv/bin/python 缺 PyYAML，沿用系统 python3；依赖 YAML 的判据可能假红"
+    fi
+fi
+
 fails=0
 total=0
 # 自证标记：自证输出必须自己声明是自证，否则「静默忽略 --selftest、rc=0」的空转项
@@ -177,6 +190,14 @@ run "模块服务映射（反证）" node scripts/generate-module-service-map.mj
 run "原生绑定齐全性（rolldown 缺则重链）" node scripts/ci/ensure-native-bindings.mjs --selftest
 
 run "tag 账本 attestation 复验（缺块/过期/坏结构）" bash scripts/ci/tag-ledger-attestation.sh --selftest
+
+# pnpm install 的 store 自愈包装：ci.yml 里 7 处 install 都走它。判据写错的后果是
+# 「把业务红重试成绿」或「该自愈的照样红」，两种都得在这里先证一遍。
+run "pnpm store 自愈（坏 store 重试一次 / 业务红不重试）" bash scripts/ci/pnpm-install-retry.sh --selftest
+
+# 行尾门禁：--staged 必须按索引 blob 判定（autocrlf 下「索引 LF / 工作区 CRLF」不得误判），
+# 策略与 .gitattributes 必须一致。两条都是「静默放行」高发点，夹具进 CI 才作数。
+run "行尾策略与索引语义（索引/工作区分开判）" node scripts/ci/check-eol.mjs --selftest
 
 # 外部 mutation 抽查：selftest 夹具与实现同源时可能一起绿；这里用独立构造的坏输入再验一遍 red 支
 run "mutation 抽查（23 类外部坏输入）" python3 scripts/ci/mutation-spot-check.py

@@ -433,6 +433,53 @@ gh api repos/paulwy/TOPEMS/actions/jobs/<job>/logs | grep -E "sccache-action|pre
 - 有 `failed to create directory .*preprocessor.* Permission denied` → 坑 B。
 
 **排查顺手要看的**：`pgrep -u $(id -u) -x sccache` 拿到 PID 后，`tr '\0' '\n' < /proc/<pid>/environ | grep SCCACHE_DIR` 看现役服务端到底在用哪个目录 —— 这一条比任何日志都直接。
+## 八、sccache 是宿主级单例：缓存目录不能落在 checkout 里
+
+**症状**：同一台宿主上的 Rust 作业随机在 1 分钟级失败，换台机器就绿。日志里只有一句
+
+```
+warning: aws-lc-sys@0.45.0: sccache: error: failed to execute compile
+##[error]Process completed with exit code 101.
+```
+
+看起来像 C 工具链问题（出错的总是一条 `.S` 汇编），其实是缓存目录不见了。
+
+**根因**：sccache 在一台宿主机上**只有一个 server**，固定监听 `127.0.0.1:4226`，由第一个用它的 job
+拉起来后一直复用。而 workflow 曾经写 `SCCACHE_DIR: ${{ github.workspace }}/.sccache` —— 这个目录在
+checkout 里面，下一个 job 的 `git clean -ffdx` 一跑就没了；server 还活着，但它的缓存目录已经是空洞，
+之后每次编译都回 `failed to execute compile`，直到有人把 server 杀掉。
+
+**判别**（30 秒）：
+
+```bash
+ss -ltnp | grep 4226                 # 全机只有一个 sccache server，看它属于哪个 lane
+head -3 /usr/local/bin/sccache       # 入口是否已经把 SCCACHE_DIR 钉到稳定目录
+ps -eo pid,etime,args | grep '[s]ccache.real$'   # server 的启动者与存活时长
+```
+
+如果 `ss` 显示 server 只监听一个端口、且 `SCCACHE_DIR` 指向某个 `_work-N/TOPEMS/TOPEMS/.sccache`，
+就是这个坑。
+
+**修法**（两侧都要）：
+
+1. **workflow 不再指定 `SCCACHE_DIR`**：留空即用 `~/.cache/sccache`，那是宿主上的稳定路径，
+   跨 job、跨 lane 复用，也不在 checkout 里。`SCCACHE_CACHE_SIZE` 保留。
+2. **宿主侧把入口归一**：`ops/runner/sccache-guard.sh` 把 `/usr/local/bin/sccache` 与各 lane 的
+   `_tool/sccache/*/x64/sccache` 包一层，`SCCACHE_DIR` 钉到 `/opt/gh/sccache`；配
+   `ops/runner/sccache-guard.{service,timer}` 每分钟跑一次，新自举出来的 lane 也会被纠正。
+   装好后 `systemctl daemon-reload && systemctl enable --now sccache-guard.timer`。
+
+**还有一半：别让单个 job 把共用 server 停掉**。`mozilla-actions/sccache-action` 的 post 步骤会调
+`sccache --stop-server` 收尾。server 是宿主级的，这一停会把**同宿主其它 lane 正在编译**的任务一起打断，
+日志表现为某条 lane 卡住几分钟后同样报 `failed to execute compile`（实测 server 存活时间只有几分钟、
+pid 一直在变，就是被各 job 轮流停掉的）。所以 `sccache-guard.sh` 生成的 wrapper 会把 `--stop-server`
+直接吞掉：共用 server 只允许人手工停。
+
+**换完要杀一次旧 server**：现有 server 还绑在已经消失的目录上，`pkill -f 'sccache.real$'` 让它按新
+目录重启（客户端会自动拉起，不需要手工 `--start-server`）。
+
+**验收**：同一条 PR 重跑 `Rust Lint`，日志里 `Cache hits` 增长、不再出现 `failed to execute compile`；
+`ss -ltnp | grep 4226` 的 server 启动时间早于最近若干 job，说明它跨 job 稳定复用。
 
 ## 九、验收
 
@@ -824,3 +871,32 @@ T3 空日志：--run 49347380932 --force → EMPTY ... (22B)，落 49347380932-e
 ```
 
 `bash -n` + `shellcheck -S warning` 干净；`round done` 行新增 `empty=` / `capped=` 两个字段，便于看回填进度。
+## 十、健康兜底按单元名枚举，别写死 lane 数
+
+ws10 从 8 条 lane 扩到 12 条（`ws10-09..12`）时，宿主上的 `/opt/gh/runner-health.sh` 还停在 `for i in 1..8`：多出来的 4 条死了没人救，现象是「某条 lane 长时间不出队」，日志里没有任何报错。仓库侧同一份脚本因此改为按 `systemctl list-units` 的前缀枚举（`ops/runner/runner-health.sh`），单元增删不用再改脚本。
+
+同一条兜底的三条纪律：
+
+1. **只救 `is-active` 为假的单元。** 对运行中的单元 `systemctl restart` 会 SIGTERM 掉正在跑的作业，GitHub 侧记成 `cancelled`；聚合门禁把「过半 cancelled」判红，一轮批量重启等于给整机所有 PR 同时记一笔假红。
+2. **一轮最多救 1 条**（`RUNNER_HEALTH_MAX_PER_RUN`），其余留给下一轮（timer 5 分钟）。整机同时重启的代价见下条。
+3. **单元数变化后先数一遍**：`systemctl list-units 'actions.runner.paulwy-TOPEMS.*' --no-legend | wc -l`。脚本匹配不到任何单元时会写一条 `WARN`，那通常意味着前缀写错，而不是「全健康」。
+
+2026-12-14 的现场：`journalctl -u 'actions.runner.paulwy-TOPEMS.*'` 里 `06:09` 有 12 条 `Starting Runner listener` 同一分钟出现，跑在该批次上的 job 全部 `cancelled`（`The runner has received a shutdown signal`）。整机级重启不会写进 PR 的红，但会让队列看起来「怎么老是红」——排查顺序应是先看这条时间线，再去看 PR 自己的日志。
+
+## 十一、补启动同样按目录枚举：`for i in 1..8` 会漏掉 9 条以后的 lane
+
+§十 修的是「单元退出了没人 restart」。宿主上还有第二条兜底路径：`/etc/cron.d/topems-ws10-keepalive` 每分钟跑 `/opt/gh/keepalive.sh`，在**监听进程不在**时直接 `setsid nohup ./run.sh` 把 lane 拉起来（systemd 仍以为单元活着、进程被 OOM/kill 掉这种情形，就靠它）。它同样写死了 `for i in 1 2 3 4 5 6 7 8`，ws10 扩到 12 条之后 `runner-9..12` 掉进程没人补。
+
+两条路径的分工要写清楚，否则会互相打架：
+
+| 现象 | 谁管 | 动作 |
+|------|------|------|
+| 单元 `is-active` 为假 | `runner-health.sh`（timer 5min） | `systemctl restart`，一轮最多 1 条 |
+| 单元 active 但 `Runner.Listener` 进程不在 | `runner-start-missing.sh`（cron 1min） | `setsid nohup ./run.sh`，只补缺的 |
+| 单元 active、进程也在 | 都不动 | — |
+
+脚本：`ops/runner/runner-start-missing.sh`（`RUNNER_ROOT` 默认 `/opt/gh`，按 `runner-*` 目录枚举）。宿主侧把 `/opt/gh/keepalive.sh` 改成一行 `exec /opt/gh/runner-start-missing.sh "$@"` 的兼容入口，原脚本留 `.bak-1to8`。
+
+实测（2026-12-14，ws10）：装好后 `--dry-run` 输出 `0 条缺监听进程`，正式跑输出 `[ok] 全部 lane 都有监听进程，未做改动`——12 条全在跑时不产生任何副作用。
+
+**判定顺序**：某条 lane「长时间不出队、日志没报错」时，先 `ls -d /opt/gh/runner-*` 与 `systemctl list-units 'actions.runner.paulwy-TOPEMS.*' --no-legend | wc -l` 比数量；两个数不一致，或者数量比 lane 少，就是这一节的坑。

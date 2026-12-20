@@ -1136,7 +1136,6 @@
   "ai.model_settings.model.ernie": "ERNIE",
   "ai.model_settings.model.qwen": "Qwen",
   "prompt_library.button.new_template": "New Template",
-  "prompt_library.message.coming_soon": "Coming soon",
   "prompt_library.message.no_results": "No matching templates",
   "prompt_library.placeholder.search": "Search templates...",
   "prompt_library.view.all_templates": "All Templates",

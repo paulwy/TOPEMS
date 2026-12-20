@@ -138,6 +138,49 @@ impl AssetCategory {
     }
 }
 
+/// 资产调拨单状态（与迁移 20261214215515 的 ck_asset_transfers_status 同源）
+///
+/// 状态机：Pending → Approved | Rejected；Pending → Cancelled（申请人撤回）。
+/// 三个终态不可再变，`asset_transfer` 模块的每个写操作都带 `AND status = 'pending'`
+/// 作为并发兜底
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AssetTransferStatus {
+    Pending,
+    Approved,
+    Rejected,
+    Cancelled,
+}
+
+impl AssetTransferStatus {
+    pub const DB_VALUES: [&'static str; 4] = ["pending", "approved", "rejected", "cancelled"];
+
+    pub const DEFAULT: Self = Self::Pending;
+
+    pub fn from_db_str(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "pending" => Some(Self::Pending),
+            "approved" => Some(Self::Approved),
+            "rejected" => Some(Self::Rejected),
+            "cancelled" | "canceled" => Some(Self::Cancelled),
+            _ => None,
+        }
+    }
+
+    pub fn as_db_str(&self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Approved => "approved",
+            Self::Rejected => "rejected",
+            Self::Cancelled => "cancelled",
+        }
+    }
+
+    /// 是否终态（终态不可回退到 pending）
+    pub fn is_terminal(&self) -> bool {
+        !matches!(self, Self::Pending)
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
@@ -187,5 +230,24 @@ mod tests {
         );
         assert_eq!(AssetStatus::from_db_str("bogus"), None);
         assert_eq!(AssetStatus::from_db_str("IN_USE"), Some(AssetStatus::InUse));
+    }
+
+    #[test]
+    fn asset_transfer_status_roundtrip() {
+        for s in AssetTransferStatus::DB_VALUES {
+            assert_eq!(
+                AssetTransferStatus::from_db_str(s).map(|v| v.as_db_str()),
+                Some(s)
+            );
+        }
+        assert_eq!(AssetTransferStatus::DEFAULT.as_db_str(), "pending");
+        assert_eq!(
+            AssetTransferStatus::from_db_str("canceled"),
+            Some(AssetTransferStatus::Cancelled),
+            "美式拼写按 cancelled 兼容"
+        );
+        assert_eq!(AssetTransferStatus::from_db_str("bogus"), None);
+        assert!(!AssetTransferStatus::Pending.is_terminal());
+        assert!(AssetTransferStatus::Approved.is_terminal());
     }
 }
