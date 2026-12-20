@@ -6,6 +6,10 @@
 # 共享 store 会放大这个概率（多个 runner 同时写同一份），所以这里补一层：
 # 失败且输出命中 store 损坏特征 → 清空 store（纯缓存，可重建）→ 重试一次。
 #
+# 第二种失败：共享 store 目录不可写（跨机属主不一致，例如 /opt/gh/pnpm-store
+# 属 root:root 而 job 以 tykj 跑）→ 清 store 无用，改为降级到 runner 私有
+# store（$RUNNER_TEMP/pnpm-store）重试一次，让环境问题不再把业务 PR 判红。
+#
 # 用法：pnpm-install-retry.sh [pnpm install 的参数...]
 #   bash scripts/ci/pnpm-install-retry.sh --frozen-lockfile
 #   bash scripts/ci/pnpm-install-retry.sh --selftest   # Gate ST 自证
@@ -14,9 +18,10 @@
 set -uo pipefail
 
 # ── 自证（scripts/ci/run-gate-selftests.sh 调用）────────────────────────────
-# 用假 pnpm 造两条支路，验「该重试的会重试、不该重试的不会被重试掩盖」：
+# 用假 pnpm 造三条支路，验「该重试的会重试、不该重试的不会被重试掩盖」：
 #   A) 首次报 ERR_PNPM_READ_FROM_STORE → 清 store 后第二次成功 → rc=0
 #   B) 业务错误（TS2307）             → 不重试，rc=1 原样返回
+#   C) 共享 store 不可写（EACCES）     → 降级私有 store 后第二次成功 → rc=0
 if [ "${1:-}" = "--selftest" ]; then
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
@@ -34,6 +39,11 @@ case "$(cat "$st/mode" 2>/dev/null || echo ok)" in
       echo " ERR_PNPM_READ_FROM_STORE  Unexpected end of JSON input" >&2; exit 1
     fi
     echo "deps ok"; exit 0 ;;
+  perm)   # 第 1 次不可写；降级到私有 store 后（第 2 次）恢复
+    if [ "$n" -le 1 ]; then
+      echo "pnpm: EACCES: permission denied, mkdir '/opt/gh/pnpm-store/v3'" >&2; exit 243
+    fi
+    echo "deps ok store=${npm_config_store_dir:-unset}"; exit 0 ;;
   biz)
     echo "src/x.ts(1,1): error TS2307: Cannot find module 'y'" >&2; exit 1 ;;
 esac
@@ -64,6 +74,20 @@ FAKE
     fails=$((fails + 1))
   fi
 
+  mkdir -p "$tmp/st3" "$tmp/runner-temp"; echo perm > "$tmp/st3/mode"
+  out=$(PATH="$tmp/bin:$PATH" FAKE_PNPM_STATE="$tmp/st3" FAKE_PNPM_STORE="$tmp/store" \
+        RUNNER_TEMP="$tmp/runner-temp" \
+        bash "$self" --frozen-lockfile 2>&1); rc=$?
+  calls=$(cat "$tmp/st3/calls" 2>/dev/null || echo 0)
+  if [ "$rc" -eq 0 ] && [ "$calls" -eq 2 ] \
+     && grep -q '共享 store 不可写' <<<"$out" \
+     && grep -q "store=$tmp/runner-temp/pnpm-store" <<<"$out"; then
+    echo "[selftest] 探针C 共享 store 不可写（EACCES）→ 降级私有 store 重试成功 rc=0 calls=2 ✓"
+  else
+    echo "[selftest] 探针C 失败 rc=$rc calls=$calls" >&2; printf '%s\n' "$out" | tail -5 >&2
+    fails=$((fails + 1))
+  fi
+
   [ "$fails" -eq 0 ] && echo "[selftest] 判红双向验证通过（该自愈的绿、不该自愈的红）"
   exit "$([ "$fails" -eq 0 ] && echo 0 || echo 1)"
 fi
@@ -71,6 +95,7 @@ fi
 ARGS=("$@")
 LOG="$(mktemp -t pnpm-install-XXXXXX.log)"
 trap 'rm -f "$LOG"' EXIT
+ORIG_STORE_DIR="${npm_config_store_dir:-}"
 
 run_install() {
   pnpm install "${ARGS[@]}" 2>&1 | tee "$LOG"
@@ -83,7 +108,20 @@ if [ "$rc" -eq 0 ]; then
   exit 0
 fi
 
-# 只有「store 坏了」这一类才自愈；业务/依赖解析失败必须原样红，不能重试掩盖。
+# 分支 1：共享 store 不可写（权限/只读）。清 store 无用，降级到私有 store 重试。
+if grep -qE 'EACCES|EPERM|EROFS|read-only file system' "$LOG" \
+   && grep -q 'pnpm-store' "$LOG"; then
+  PRIV="${RUNNER_TEMP:-/tmp}/pnpm-store"
+  echo "[store-selfheal] 共享 store 不可写（rc=$rc），降级到私有 store=$PRIV 重试一次" >&2
+  mkdir -p "$PRIV" 2>/dev/null || true
+  export npm_config_store_dir="$PRIV"
+  run_install
+  rc2=$?
+  [ "$rc2" -eq 0 ] && echo "[store-selfheal] 降级后成功（上游 store 权限需修：chown job 用户 /opt/gh/pnpm-store）" >&2
+  exit "$rc2"
+fi
+
+# 分支 2：只有「store 坏了」这一类才自愈；业务/依赖解析失败必须原样红，不能重试掩盖。
 if ! grep -qE 'ERR_PNPM_READ_FROM_STORE|Unexpected end of JSON input|ERR_PNPM_BAD_PM_VERSION|ERR_PNPM_UNEXPECTED_STORE' "$LOG"; then
   echo "[store-selfheal] 失败与 store 无关，按原样返回 rc=$rc" >&2
   exit "$rc"
@@ -94,6 +132,7 @@ echo "[store-selfheal] 检测到 pnpm store 损坏（rc=$rc），store=${STORE:-
 if [ -n "$STORE" ] && [ -d "$STORE" ]; then
   rm -rf -- "$STORE" 2>/dev/null || sudo -n rm -rf -- "$STORE" 2>/dev/null || true
 fi
+[ -n "$ORIG_STORE_DIR" ] && export npm_config_store_dir="$ORIG_STORE_DIR"
 
 run_install
 exit $?
