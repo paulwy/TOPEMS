@@ -67,7 +67,7 @@ const MaterialStats: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: stat.color,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography

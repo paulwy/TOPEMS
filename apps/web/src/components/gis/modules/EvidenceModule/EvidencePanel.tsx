@@ -195,7 +195,10 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
         </Typography>
         <IconButton
           onClick={onClose}
-          sx={{ borderRadius: 4, '&:hover': { bgcolor: 'grey.100' } }}
+          sx={{
+            borderRadius: 'var(--radius-xl, 16px)',
+            '&:hover': { bgcolor: 'var(--surface-2)' },
+          }}
           aria-label={i18n.t('components.evidence_panel.k0')}
         >
           <X
@@ -211,7 +214,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
           p: 16,
           borderBottom: 1,
           borderColor: 'grey.200',
-          bgcolor: 'grey.50',
+          bgcolor: 'var(--surface-2)',
         }}
       >
         <Typography
@@ -236,7 +239,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
               bgcolor: 'background.paper',
               border: 1,
               borderColor: 'divider',
-              borderRadius: 8,
+              borderRadius: 'var(--radius-md, 8px)',
               '&:hover': { bgcolor: 'primary.50', borderColor: 'primary.light' },
               textTransform: 'none',
             }}
@@ -269,7 +272,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
               bgcolor: 'background.paper',
               border: 1,
               borderColor: 'divider',
-              borderRadius: 8,
+              borderRadius: 'var(--radius-md, 8px)',
               '&:hover': { bgcolor: 'success.50', borderColor: 'success.light' },
               textTransform: 'none',
             }}
@@ -302,7 +305,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
               bgcolor: 'background.paper',
               border: 1,
               borderColor: 'divider',
-              borderRadius: 8,
+              borderRadius: 'var(--radius-md, 8px)',
               '&:hover': { bgcolor: 'secondary.50', borderColor: 'secondary.light' },
               textTransform: 'none',
             }}
@@ -399,15 +402,15 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
           sx={{
             display: 'flex',
             gap: 4,
-            bgcolor: 'grey.100',
-            borderRadius: 8,
+            bgcolor: 'var(--surface-2)',
+            borderRadius: 'var(--radius-md, 8px)',
             p: 4,
           }}
         >
           <IconButton
             onClick={() => setViewMode('grid')}
             sx={{
-              borderRadius: 4,
+              borderRadius: 'var(--radius-xl, 16px)',
               bgcolor: viewMode === 'grid' ? 'background.paper' : 'transparent',
               boxShadow: viewMode === 'grid' ? 1 : 0,
               '&:hover': { bgcolor: viewMode === 'grid' ? 'background.paper' : 'action.hover' },
@@ -422,7 +425,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
           <IconButton
             onClick={() => setViewMode('list')}
             sx={{
-              borderRadius: 4,
+              borderRadius: 'var(--radius-xl, 16px)',
               bgcolor: viewMode === 'list' ? 'background.paper' : 'transparent',
               boxShadow: viewMode === 'list' ? 1 : 0,
               '&:hover': { bgcolor: viewMode === 'list' ? 'background.paper' : 'action.hover' },
@@ -472,7 +475,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
                   sx={{
                     border: 1,
                     borderColor: 'grey.200',
-                    borderRadius: 8,
+                    borderRadius: 'var(--radius-md, 8px)',
                     overflow: 'hidden',
                     cursor: 'pointer',
                     '&:hover': { boxShadow: 2 },
@@ -490,7 +493,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
                       sx={{
                         width: '100%',
                         height: 96,
-                        bgcolor: 'grey.100',
+                        bgcolor: 'var(--surface-2)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -559,9 +562,9 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
                   p: 12,
                   border: 1,
                   borderColor: 'grey.200',
-                  borderRadius: 8,
+                  borderRadius: 'var(--radius-md, 8px)',
                   cursor: 'pointer',
-                  '&:hover': { bgcolor: 'grey.50' },
+                  '&:hover': { bgcolor: 'var(--surface-2)' },
                 }}
               >
                 {record.thumbnail_url ? (
@@ -573,7 +576,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
                       width: 48,
                       height: 48,
                       objectFit: 'cover',
-                      borderRadius: 4,
+                      borderRadius: 'var(--radius-xl, 16px)',
                     }}
                   />
                 ) : (
@@ -581,8 +584,8 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
                     sx={{
                       width: 48,
                       height: 48,
-                      bgcolor: 'grey.100',
-                      borderRadius: 4,
+                      bgcolor: 'var(--surface-2)',
+                      borderRadius: 'var(--radius-xl, 16px)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',

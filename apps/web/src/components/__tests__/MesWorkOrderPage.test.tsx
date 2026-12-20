@@ -208,8 +208,10 @@ const mockQueryOptions = vi.hoisted(() => ({
 }));
 vi.mock('@tanstack/react-query', () => ({
   useQuery: (opts: { queryKey?: unknown[]; queryFn?: () => Promise<unknown> }) => {
-    // 工位值域请求（页面第二个 useQuery）返回空列表，不覆盖主列表断言
-    if ((opts.queryKey ?? []).includes('work-stations')) {
+    // 两个工位值域查询（筛选下拉 work-stations / 新建弹窗 options-workstations）
+    // 返回空列表，不覆盖主列表断言；漏短路会落到主列表分支拿到 { orders, total } 对象
+    const queryKey = (opts.queryKey ?? []).join('|');
+    if (queryKey.includes('work-stations') || queryKey.includes('workstations')) {
       return { data: [], isLoading: false, error: null, refetch: vi.fn() };
     }
     mockQueryOptions.current = opts;

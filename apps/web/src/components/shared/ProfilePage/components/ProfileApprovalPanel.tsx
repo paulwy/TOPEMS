@@ -127,8 +127,8 @@ const ProfileApprovalPanel: React.FC<ProfileApprovalPanelProps> = ({
                   alignItems: 'flex-start',
                   gap: 1.5,
                   p: 1.5,
-                  bgcolor: 'grey.100',
-                  borderRadius: 1,
+                  bgcolor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-sm, 4px)',
                 }}
               >
                 <Box
@@ -239,8 +239,8 @@ const ProfileApprovalPanel: React.FC<ProfileApprovalPanelProps> = ({
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 p: 2,
-                bgcolor: 'grey.100',
-                borderRadius: 1,
+                bgcolor: 'var(--surface-2)',
+                borderRadius: 'var(--radius-sm, 4px)',
               }}
             >
               <Box
@@ -371,7 +371,7 @@ const ProfileApprovalPanel: React.FC<ProfileApprovalPanelProps> = ({
                 }
                 sx={{
                   p: 2,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   cursor: 'pointer',
                   transition: 'all 0.2s',
                   border: 2,
@@ -394,7 +394,7 @@ const ProfileApprovalPanel: React.FC<ProfileApprovalPanelProps> = ({
                     sx={{
                       width: 48,
                       height: 48,
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',

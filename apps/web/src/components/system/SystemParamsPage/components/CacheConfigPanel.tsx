@@ -74,7 +74,7 @@ const CacheConfigPanel: React.FC<CacheConfigPanelProps> = ({
                 sx={{
                   width: 36,
                   height: 36,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -131,8 +131,8 @@ const CacheConfigPanel: React.FC<CacheConfigPanelProps> = ({
                   <Box
                     sx={{
                       p: 3,
-                      borderRadius: 2,
-                      bgcolor: 'grey.50',
+                      borderRadius: 'var(--radius-md, 8px)',
+                      bgcolor: 'var(--surface-2)',
                       textAlign: 'center',
                     }}
                   >
@@ -157,8 +157,8 @@ const CacheConfigPanel: React.FC<CacheConfigPanelProps> = ({
                   <Box
                     sx={{
                       p: 3,
-                      borderRadius: 2,
-                      bgcolor: 'grey.50',
+                      borderRadius: 'var(--radius-md, 8px)',
+                      bgcolor: 'var(--surface-2)',
                       textAlign: 'center',
                     }}
                   >
@@ -192,8 +192,8 @@ const CacheConfigPanel: React.FC<CacheConfigPanelProps> = ({
                   <Box
                     sx={{
                       p: 3,
-                      borderRadius: 2,
-                      bgcolor: 'grey.50',
+                      borderRadius: 'var(--radius-md, 8px)',
+                      bgcolor: 'var(--surface-2)',
                       textAlign: 'center',
                     }}
                   >
@@ -238,7 +238,7 @@ const CacheConfigPanel: React.FC<CacheConfigPanelProps> = ({
                 sx={{
                   width: 36,
                   height: 36,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',

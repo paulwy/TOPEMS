@@ -61,7 +61,7 @@ const TenantOverviewTab: React.FC<TenantOverviewTabProps> = ({ tenant, stats }) 
                   sx={{
                     width: 48,
                     height: 48,
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                     bgcolor: `${stat.color}.main10`,
                     display: 'flex',
                     alignItems: 'center',

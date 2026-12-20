@@ -158,7 +158,7 @@ export default function SupplierProfile360Dialog({
   );
 
   const card = (title: string, cells: { label: string; value: string }[]) => (
-    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
+    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 'var(--radius-sm, 4px)', p: 1.5 }}>
       <Typography
         variant='subtitle2'
         sx={{ mb: 1 }}
@@ -251,7 +251,7 @@ export default function SupplierProfile360Dialog({
     rows: (string | number)[][],
     onRowClick?: (idx: number) => void
   ) => (
-    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
+    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 'var(--radius-sm, 4px)', p: 1.5 }}>
       <Stack
         direction='row'
         spacing={1}

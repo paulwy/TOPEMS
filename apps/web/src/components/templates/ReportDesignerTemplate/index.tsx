@@ -367,7 +367,7 @@ export const ReportDesignerTemplate: React.FC<ReportDesignerTemplateProps> = ({
         )}
       </Box>
 
-      <Paper sx={{ p: 2, mb: 3, borderRadius: 3 }}>
+      <Paper sx={{ p: 2, mb: 3, borderRadius: 'var(--radius-lg, 12px)' }}>
         <TextField
           fullWidth
           label={i18n.t('templates.index.k11')}
@@ -385,7 +385,7 @@ export const ReportDesignerTemplate: React.FC<ReportDesignerTemplateProps> = ({
         />
       </Paper>
 
-      <Paper sx={{ p: 3, mb: 3, borderRadius: 3 }}>
+      <Paper sx={{ p: 3, mb: 3, borderRadius: 'var(--radius-lg, 12px)' }}>
         <DataSourcePanel
           dataSource={state.dataSource}
           showDataSourcePanel={showDataSourcePanel}
@@ -399,7 +399,7 @@ export const ReportDesignerTemplate: React.FC<ReportDesignerTemplateProps> = ({
         />
       </Paper>
 
-      <Paper sx={{ p: 3, borderRadius: 3 }}>
+      <Paper sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)' }}>
         <Tabs
           value={activeTab}
           onChange={(_, newValue) => setActiveTab(newValue)}
@@ -489,7 +489,7 @@ export const ReportDesignerTemplate: React.FC<ReportDesignerTemplateProps> = ({
           variant='outlined'
           startIcon={<Eye sx={{ width: 16, height: 16 }} />}
           onClick={handlePreview}
-          sx={{ borderRadius: 1 }}
+          sx={{ borderRadius: 'var(--radius-sm, 4px)' }}
         >
           {i18n.t('components.index.k1')}
         </Button>
@@ -497,7 +497,7 @@ export const ReportDesignerTemplate: React.FC<ReportDesignerTemplateProps> = ({
           variant='outlined'
           startIcon={<Download sx={{ width: 16, height: 16 }} />}
           onClick={() => handleExport('excel')}
-          sx={{ borderRadius: 1 }}
+          sx={{ borderRadius: 'var(--radius-sm, 4px)' }}
         >
           {i18n.t('components.index.k2')}
         </Button>
@@ -505,7 +505,7 @@ export const ReportDesignerTemplate: React.FC<ReportDesignerTemplateProps> = ({
           variant='contained'
           startIcon={<Save sx={{ width: 16, height: 16 }} />}
           onClick={handleSave}
-          sx={{ borderRadius: 1 }}
+          sx={{ borderRadius: 'var(--radius-sm, 4px)' }}
         >
           {i18n.t('components.index.k3')}
         </Button>

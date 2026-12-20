@@ -79,24 +79,9 @@ export type WorkOrderStatus =
   | 'completed'
   | 'cancelled';
 
-export interface CreateWorkOrderRequest {
-  order_id: string;
-  product_name: string;
-  product_code: string;
-  quantity: number;
-  equipment_id?: string | null;
-  station_id?: string | null;
-  planned_start_time?: string | null;
-  planned_end_time?: string | null;
-}
-
-export interface UpdateWorkOrderRequest {
-  quantity?: number;
-  equipment_id?: string | null;
-  station_id?: string | null;
-  planned_start_time?: string | null;
-  planned_end_time?: string | null;
-}
+// 工单创建/更新入参的唯一事实来源是 `@/api/mes/types`（与后端 handler 逐字段对齐）。
+// 这里曾有一份按已废弃 `svc/mes/src/models/work_order.rs` 复制的 `CreateWorkOrderRequest`
+// （order_id + quantity），与真实契约不符，已删除，避免再被误用。
 
 // ==================== E-3 WorkReport ====================
 export interface WorkReport {

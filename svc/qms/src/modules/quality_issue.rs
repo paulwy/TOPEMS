@@ -27,6 +27,42 @@ const STATUS_CLOSED: &str = "closed";
 const STATUS_IN_PROGRESS: &str = "in_progress";
 const STATUS_CANCELLED: &str = "cancelled";
 
+/// Flow 实例状态 → 对外审批状态词。
+///
+/// QMS 不落库审批状态（唯一真源是 `core_workflow_instances.status`），只在响应里
+/// 把实例状态翻译成前端约定的词。未知值原样降级为 `unknown`，不猜。
+fn approval_status_from_instance(status: &str) -> &'static str {
+    match status {
+        "pending" | "running" | "suspended" => "pending",
+        "approved" | "completed" => "approved",
+        "rejected" => "rejected",
+        "cancelled" => "cancelled",
+        "error" => "error",
+        _ => "unknown",
+    }
+}
+
+#[cfg(test)]
+mod approval_status_tests {
+    use super::approval_status_from_instance;
+
+    #[test]
+    fn maps_flow_instance_states_to_approval_words() {
+        // 在办（Flow 的 pending / running / suspended 都是「还没结论」）
+        assert_eq!(approval_status_from_instance("pending"), "pending");
+        assert_eq!(approval_status_from_instance("running"), "pending");
+        assert_eq!(approval_status_from_instance("suspended"), "pending");
+        // 终局
+        assert_eq!(approval_status_from_instance("approved"), "approved");
+        assert_eq!(approval_status_from_instance("completed"), "approved");
+        assert_eq!(approval_status_from_instance("rejected"), "rejected");
+        assert_eq!(approval_status_from_instance("cancelled"), "cancelled");
+        // 异常与未知不猜成通过
+        assert_eq!(approval_status_from_instance("error"), "error");
+        assert_eq!(approval_status_from_instance("weird"), "unknown");
+    }
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["qms:read"])),
@@ -610,70 +646,160 @@ pub async fn start_issue_approval(
         req.workflow_id
     );
 
-    let workflow_client = state.workflow_client.clone();
-    let id_clone = id.clone();
-    let initiator_id = Uuid::parse_str(&claims.sub).ok();
-    tokio::spawn(async move {
-        let request = CreateInstanceRequest {
-            workflow_id: req.workflow_id,
-            initiator_id,
-            tenant_id: Some(tenant_id),
-            title: format!("质量问题审批 - {}", id_clone),
-            variables: Some(serde_json::json!({
-                "issue_id": id_clone,
-            })),
+    // 读作用域单独成块：出块即释放事务锁，后面跨服务调用不占数据库连接。
+    let (issue_result, pointer_result) = {
+        let mut txn_guard = txn_arc.lock().await;
+        let Some(txn) = txn_guard.as_mut() else {
+            return ApiResponse::server_error("数据库事务上下文缺失");
         };
-        match workflow_client.create_instance(request).await {
-            Ok(instance) => {
-                tracing::info!(
-                    "[qms] 质量问题审批流程启动成功 - instance_id={}",
-                    instance.id
-                );
-            }
+        let mut scope = match state.db.scope_with(txn).await {
+            Ok(s) => s,
             Err(e) => {
-                tracing::warn!("[qms] 质量问题审批流程启动失败: {}", e);
+                tracing::error!("Failed to open tenant read scope: {}", e);
+                return ApiResponse::server_error("获取质量问题失败");
             }
-        }
-    });
-
-    let mut txn_guard = txn_arc.lock().await;
-    let Some(txn) = txn_guard.as_mut() else {
-        return ApiResponse::server_error("数据库事务上下文缺失");
-    };
-    let mut scope = match state.db.scope_with(txn).await {
-        Ok(s) => s,
-        Err(e) => {
-            tracing::error!("Failed to open tenant read scope: {}", e);
-            return ApiResponse::server_error("获取质量问题失败");
-        }
-    };
-    let locale = Locale::from_headers(&headers).as_sql();
-    let cols = issue_select_cols("$3");
-    let issue = sqlx::query_as::<_, QualityIssue>(sqlx::AssertSqlSafe(format!(
-        "SELECT {} FROM qms.qa_quality_issues WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2",
-        cols
-    )))
+        };
+        let locale = Locale::from_headers(&headers).as_sql();
+        let cols = issue_select_cols("$3");
+        let issue = sqlx::query_as::<_, QualityIssue>(sqlx::AssertSqlSafe(format!(
+            "SELECT {} FROM qms.qa_quality_issues WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2",
+            cols
+        )))
         .bind(issue_id)
         .bind(tenant_id)
         .bind(locale)
         .fetch_one(&mut scope)
         .await;
+        // 已发起过的审批单指针：一个问题同时只允许一张在办审批，重复发起要么是误操作、
+        // 要么会留下第二张没人认领的实例，所以先读后拒。
+        let pointer = sqlx::query_scalar::<_, Option<String>>(only_own_schema_query!(
+            "qms",
+            "SELECT approval_instance_id::TEXT FROM qms.qa_quality_issues WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2"
+        ))
+        .bind(issue_id)
+        .bind(tenant_id)
+        .fetch_optional(&mut scope)
+        .await;
+        (issue, pointer)
+    };
 
-    match issue {
-        Ok(data) => ApiResponse::success(
-            QualityIssueWithWorkflow {
-                issue: data,
-                approval_workflow_id: Some(req.workflow_id.to_string()),
-                approval_status: Some("pending".to_string()),
-            },
-            "质量问题审批流程已启动",
-        ),
-        Err(sqlx::Error::RowNotFound) => ApiResponse::not_found("质量问题不存在"),
+    let issue = match issue_result {
+        Ok(v) => v,
+        Err(sqlx::Error::RowNotFound) => return ApiResponse::not_found("质量问题不存在"),
         Err(e) => {
             tracing::error!("Failed to fetch issue: {}", e);
-            ApiResponse::server_error("获取质量问题失败")
+            return ApiResponse::server_error("获取质量问题失败");
+        }
+    };
+    let existing_pointer = match pointer_result {
+        Ok(v) => v.flatten(),
+        Err(e) => {
+            tracing::error!("Failed to read approval pointer: {}", e);
+            return ApiResponse::server_error("获取质量问题失败");
+        }
+    };
+    if let Some(existing) = existing_pointer {
+        return ApiResponse::conflict(&format!(
+            "该问题已发起审批（实例 {existing}），请先完成或取消后再发起"
+        ));
+    }
+
+    let request = CreateInstanceRequest {
+        workflow_id: req.workflow_id,
+        initiator_id: Uuid::parse_str(&claims.sub).ok(),
+        tenant_id: Some(tenant_id),
+        title: format!("质量问题审批 - {}", id),
+        variables: Some(serde_json::json!({
+            "issue_id": id,
+        })),
+    };
+    let instance = match state.workflow_client.create_instance(request).await {
+        Ok(i) => i,
+        Err(e) => {
+            // 不再把发起失败洗成「已启动」：审批单没建起来，调用方必须知道。
+            tracing::error!("[qms] 质量问题审批流程启动失败: {}", e);
+            return ApiResponse::server_error("审批流程启动失败，未创建审批单");
+        }
+    };
+    tracing::info!(
+        "[qms] 质量问题审批流程启动成功 - instance_id={}",
+        instance.id
+    );
+
+    // 落指针。谓词带 `approval_instance_id IS NULL`：并发两次发起时只有一条能写进指针，
+    // 另一条把自己刚建的实例作废后回 409，不会出现「实例在、问题指向另一个」的错位。
+    let link_result: Result<u64, &'static str> = {
+        let mut txn_guard = txn_arc.lock().await;
+        let Some(txn) = txn_guard.as_mut() else {
+            return ApiResponse::server_error("数据库事务上下文缺失");
+        };
+        let mut scope = match state.db.scope_with(txn).await {
+            Ok(s) => s,
+            Err(e) => {
+                tracing::error!("Failed to open tenant write scope: {}", e);
+                return ApiResponse::server_error("写入审批实例指针失败");
+            }
+        };
+        let res = sqlx::query(only_own_schema_query!(
+            "qms",
+            "UPDATE qms.qa_quality_issues SET approval_instance_id = $3, updated_at = NOW() WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL AND approval_instance_id IS NULL"
+        ))
+        .bind(issue_id)
+        .bind(tenant_id)
+        .bind(instance.id)
+        .execute(&mut scope)
+        .await;
+        match res {
+            Ok(r) => {
+                let rows = r.rows_affected();
+                if let Err(e) = scope.commit().await {
+                    tracing::error!("Failed to commit approval pointer: {}", e);
+                    Err("commit")
+                } else {
+                    Ok(rows)
+                }
+            }
+            Err(e) => {
+                tracing::error!("Failed to write approval pointer: {}", e);
+                Err("update")
+            }
+        }
+    };
+
+    match link_result {
+        Ok(1) => {}
+        Ok(_) => {
+            // 指针被别人先写走了：本请求建的实例没有任何业务引用，作废掉再回冲突。
+            if let Err(e) = state.workflow_client.cancel_instance(instance.id).await {
+                tracing::error!(
+                    "[qms] 审批实例 {} 未被引用且作废失败，需人工清理: {}",
+                    instance.id,
+                    e
+                );
+            }
+            return ApiResponse::conflict("该问题已发起审批，请先完成或取消后再发起");
+        }
+        Err(_) => {
+            if let Err(e) = state.workflow_client.cancel_instance(instance.id).await {
+                tracing::error!(
+                    "[qms] 审批实例 {} 未落指针且作废失败，需人工清理: {}",
+                    instance.id,
+                    e
+                );
+            }
+            return ApiResponse::server_error("写入审批实例指针失败，已回滚审批单");
         }
     }
+
+    ApiResponse::success(
+        QualityIssueWithWorkflow {
+            issue,
+            approval_workflow_id: Some(instance.workflow_id.to_string()),
+            approval_instance_id: Some(instance.id.to_string()),
+            approval_status: Some(approval_status_from_instance(&instance.status).to_string()),
+        },
+        "质量问题审批流程已启动",
+    )
 }
 
 #[utoipa::path(
@@ -695,7 +821,7 @@ pub async fn approve_issue(
     Extension(claims): Extension<Claims>,
     axum::extract::Path(id): axum::extract::Path<String>,
     headers: axum::http::HeaderMap,
-    Json(_req): Json<ApprovalActionRequest>,
+    Json(req): Json<ApprovalActionRequest>,
 ) -> ApiResponse<QualityIssueWithWorkflow> {
     let tenant_id = match require_tenant(&claims, &headers) {
         Ok(t) => t,
@@ -708,65 +834,100 @@ pub async fn approve_issue(
 
     tracing::info!("Approving issue {}", id);
 
-    let mut txn_guard = txn_arc.lock().await;
-    let Some(txn) = txn_guard.as_mut() else {
-        return ApiResponse::server_error("数据库事务上下文缺失");
+    // 先取审批实例指针（读作用域出块即释放，跨服务决策不占数据库连接）。
+    let pointer = {
+        let mut txn_guard = txn_arc.lock().await;
+        let Some(txn) = txn_guard.as_mut() else {
+            return ApiResponse::server_error("数据库事务上下文缺失");
+        };
+        let mut scope = match state.db.scope_with(txn).await {
+            Ok(s) => s,
+            Err(e) => {
+                tracing::error!("Failed to open tenant read scope: {}", e);
+                return ApiResponse::server_error("质量问题审批失败");
+            }
+        };
+        sqlx::query_scalar::<_, Option<String>>(only_own_schema_query!(
+            "qms",
+            "SELECT approval_instance_id::TEXT FROM qms.qa_quality_issues WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2"
+        ))
+        .bind(issue_id)
+        .bind(tenant_id)
+        .fetch_optional(&mut scope)
+        .await
     };
-    let mut scope = match state.db.scope_with(txn).await {
-        Ok(s) => s,
+    let instance_id = match pointer {
+        Ok(None) => return ApiResponse::not_found("质量问题不存在"),
+        Ok(Some(None)) => {
+            return ApiResponse::conflict("该问题尚未发起审批，请先调用 approval/start")
+        }
+        Ok(Some(Some(raw))) => match Uuid::parse_str(&raw) {
+            Ok(u) => u,
+            Err(_) => {
+                tracing::error!("[qms] 问题 {} 的审批实例指针非法: {}", issue_id, raw);
+                return ApiResponse::server_error("审批实例指针损坏，请联系管理员");
+            }
+        },
         Err(e) => {
-            tracing::error!("Failed to open tenant write scope: {}", e);
+            tracing::error!("Failed to read approval pointer: {}", e);
             return ApiResponse::server_error("质量问题审批失败");
         }
     };
-    let updated = sqlx::query(only_own_schema_query!(
-        "qms",
-        "UPDATE qms.qa_quality_issues SET status = 'approved', updated_at = NOW() WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL AND status IS DISTINCT FROM 'approved'"
-    ))
-    .bind(issue_id)
-    .bind(tenant_id)
-    .execute(&mut scope)
-    .await;
 
-    match updated {
-        Ok(r) if r.rows_affected() == 0 => ApiResponse::conflict("当前状态不允许审批通过"),
-        Ok(_) => {
-            let locale = Locale::from_headers(&headers).as_sql();
-            match sqlx::query_as::<_, QualityIssue>(sqlx::AssertSqlSafe(format!(
-                "SELECT {} FROM qms.qa_quality_issues WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2",
-                issue_select_cols("$3")
-            )))
-            .bind(issue_id)
-            .bind(tenant_id)
-            .bind(locale)
-            .fetch_one(&mut scope)
-            .await
-            {
-                Ok(data) => {
-                    if let Err(e) = scope.commit().await {
-                        tracing::error!("Failed to commit issue approve: {}", e);
-                        return ApiResponse::server_error("质量问题审批失败");
-                    }
-                    ApiResponse::success(
-                        QualityIssueWithWorkflow {
-                            issue: data,
-                            approval_workflow_id: None,
-                            approval_status: Some("approved".to_string()),
-                        },
-                        "质量问题审批通过",
-                    )
-                }
-                Err(e) => {
-                    tracing::error!("Failed to reload issue: {}", e);
-                    ApiResponse::server_error("质量问题审批失败")
-                }
-            }
-        }
+    // 决策交给 Flow：审批的权威状态机在那边，QMS 不自己编一个「已通过」。
+    let instance = match state
+        .workflow_client
+        .approve_instance(instance_id, req.comment.clone())
+        .await
+    {
+        Ok(i) => i,
         Err(e) => {
-            tracing::error!("Failed to approve issue: {}", e);
-            ApiResponse::server_error("质量问题审批失败")
+            tracing::error!("[qms] 审批实例 {} 决策失败: {}", instance_id, e);
+            return ApiResponse::server_error("审批决策提交失败，请稍后重试");
         }
-    }
+    };
+
+    let locale = Locale::from_headers(&headers).as_sql();
+    let issue = {
+        let mut txn_guard = txn_arc.lock().await;
+        let Some(txn) = txn_guard.as_mut() else {
+            return ApiResponse::server_error("数据库事务上下文缺失");
+        };
+        let mut scope = match state.db.scope_with(txn).await {
+            Ok(s) => s,
+            Err(e) => {
+                tracing::error!("Failed to open tenant read scope: {}", e);
+                return ApiResponse::server_error("质量问题审批失败");
+            }
+        };
+        let cols = issue_select_cols("$3");
+        sqlx::query_as::<_, QualityIssue>(sqlx::AssertSqlSafe(format!(
+            "SELECT {} FROM qms.qa_quality_issues WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2",
+            cols
+        )))
+        .bind(issue_id)
+        .bind(tenant_id)
+        .bind(locale)
+        .fetch_one(&mut scope)
+        .await
+    };
+    let issue = match issue {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("Failed to reload issue: {}", e);
+            return ApiResponse::server_error("质量问题审批失败");
+        }
+    };
+
+    ApiResponse::success(
+        QualityIssueWithWorkflow {
+            issue,
+            approval_workflow_id: Some(instance.workflow_id.to_string()),
+            approval_instance_id: Some(instance.id.to_string()),
+            approval_status: Some(approval_status_from_instance(&instance.status).to_string()),
+        },
+        "质量问题审批通过",
+    )
 }
 
 #[utoipa::path(
@@ -788,7 +949,7 @@ pub async fn reject_issue(
     Extension(claims): Extension<Claims>,
     axum::extract::Path(id): axum::extract::Path<String>,
     headers: axum::http::HeaderMap,
-    Json(_req): Json<ApprovalActionRequest>,
+    Json(req): Json<ApprovalActionRequest>,
 ) -> ApiResponse<QualityIssueWithWorkflow> {
     let tenant_id = match require_tenant(&claims, &headers) {
         Ok(t) => t,
@@ -801,65 +962,100 @@ pub async fn reject_issue(
 
     tracing::info!("Rejecting issue {}", id);
 
-    let mut txn_guard = txn_arc.lock().await;
-    let Some(txn) = txn_guard.as_mut() else {
-        return ApiResponse::server_error("数据库事务上下文缺失");
-    };
-    let mut scope = match state.db.scope_with(txn).await {
-        Ok(s) => s,
-        Err(e) => {
-            tracing::error!("Failed to open tenant write scope: {}", e);
-            return ApiResponse::server_error("质量问题审批驳回失败");
-        }
-    };
-    let updated = sqlx::query(only_own_schema_query!(
-        "qms",
-        "UPDATE qms.qa_quality_issues SET status = 'rejected', updated_at = NOW() WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL AND status IS DISTINCT FROM 'rejected'"
-    ))
-    .bind(issue_id)
-    .bind(tenant_id)
-    .execute(&mut scope)
-    .await;
-
-    match updated {
-        Ok(r) if r.rows_affected() == 0 => ApiResponse::conflict("当前状态不允许驳回"),
-        Ok(_) => {
-            let locale = Locale::from_headers(&headers).as_sql();
-            match sqlx::query_as::<_, QualityIssue>(sqlx::AssertSqlSafe(format!(
-                "SELECT {} FROM qms.qa_quality_issues WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2",
-                issue_select_cols("$3")
-            )))
-            .bind(issue_id)
-            .bind(tenant_id)
-            .bind(locale)
-            .fetch_one(&mut scope)
-            .await
-            {
-                Ok(data) => {
-                    if let Err(e) = scope.commit().await {
-                        tracing::error!("Failed to commit issue reject: {}", e);
-                        return ApiResponse::server_error("质量问题审批驳回失败");
-                    }
-                    ApiResponse::success(
-                        QualityIssueWithWorkflow {
-                            issue: data,
-                            approval_workflow_id: None,
-                            approval_status: Some("rejected".to_string()),
-                        },
-                        "质量问题审批已驳回",
-                    )
-                }
-                Err(e) => {
-                    tracing::error!("Failed to reload issue: {}", e);
-                    ApiResponse::server_error("质量问题审批驳回失败")
-                }
+    // 先取审批实例指针（读作用域出块即释放，跨服务决策不占数据库连接）。
+    let pointer = {
+        let mut txn_guard = txn_arc.lock().await;
+        let Some(txn) = txn_guard.as_mut() else {
+            return ApiResponse::server_error("数据库事务上下文缺失");
+        };
+        let mut scope = match state.db.scope_with(txn).await {
+            Ok(s) => s,
+            Err(e) => {
+                tracing::error!("Failed to open tenant read scope: {}", e);
+                return ApiResponse::server_error("质量问题审批失败");
             }
+        };
+        sqlx::query_scalar::<_, Option<String>>(only_own_schema_query!(
+            "qms",
+            "SELECT approval_instance_id::TEXT FROM qms.qa_quality_issues WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2"
+        ))
+        .bind(issue_id)
+        .bind(tenant_id)
+        .fetch_optional(&mut scope)
+        .await
+    };
+    let instance_id = match pointer {
+        Ok(None) => return ApiResponse::not_found("质量问题不存在"),
+        Ok(Some(None)) => {
+            return ApiResponse::conflict("该问题尚未发起审批，请先调用 approval/start")
         }
+        Ok(Some(Some(raw))) => match Uuid::parse_str(&raw) {
+            Ok(u) => u,
+            Err(_) => {
+                tracing::error!("[qms] 问题 {} 的审批实例指针非法: {}", issue_id, raw);
+                return ApiResponse::server_error("审批实例指针损坏，请联系管理员");
+            }
+        },
         Err(e) => {
-            tracing::error!("Failed to reject issue: {}", e);
-            ApiResponse::server_error("质量问题审批驳回失败")
+            tracing::error!("Failed to read approval pointer: {}", e);
+            return ApiResponse::server_error("质量问题审批失败");
         }
-    }
+    };
+
+    // 决策交给 Flow：审批的权威状态机在那边，QMS 不自己编一个「已通过」。
+    let instance = match state
+        .workflow_client
+        .reject_instance(instance_id, req.comment.clone())
+        .await
+    {
+        Ok(i) => i,
+        Err(e) => {
+            tracing::error!("[qms] 审批实例 {} 决策失败: {}", instance_id, e);
+            return ApiResponse::server_error("审批决策提交失败，请稍后重试");
+        }
+    };
+
+    let locale = Locale::from_headers(&headers).as_sql();
+    let issue = {
+        let mut txn_guard = txn_arc.lock().await;
+        let Some(txn) = txn_guard.as_mut() else {
+            return ApiResponse::server_error("数据库事务上下文缺失");
+        };
+        let mut scope = match state.db.scope_with(txn).await {
+            Ok(s) => s,
+            Err(e) => {
+                tracing::error!("Failed to open tenant read scope: {}", e);
+                return ApiResponse::server_error("质量问题审批失败");
+            }
+        };
+        let cols = issue_select_cols("$3");
+        sqlx::query_as::<_, QualityIssue>(sqlx::AssertSqlSafe(format!(
+            "SELECT {} FROM qms.qa_quality_issues WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2",
+            cols
+        )))
+        .bind(issue_id)
+        .bind(tenant_id)
+        .bind(locale)
+        .fetch_one(&mut scope)
+        .await
+    };
+    let issue = match issue {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("Failed to reload issue: {}", e);
+            return ApiResponse::server_error("质量问题审批失败");
+        }
+    };
+
+    ApiResponse::success(
+        QualityIssueWithWorkflow {
+            issue,
+            approval_workflow_id: Some(instance.workflow_id.to_string()),
+            approval_instance_id: Some(instance.id.to_string()),
+            approval_status: Some(approval_status_from_instance(&instance.status).to_string()),
+        },
+        "质量问题审批已驳回",
+    )
 }
 
 /// APV-2 审批请求体
@@ -1050,7 +1246,7 @@ pub async fn reject_issue_status(
             }
             let updated = sqlx::query(only_own_schema_query!(
                 "qms",
-                "UPDATE qms.qa_quality_issues SET status = $3, updated_at = NOW() WHERE id = $1 AND tenant_id = $2 AND status = $4"
+                "UPDATE qms.qa_quality_issues SET status = $3, approval_instance_id = NULL, updated_at = NOW() WHERE id = $1 AND tenant_id = $2 AND status = $4"
             ))
             .bind(id).bind(tenant_id).bind(STATUS_IN_PROGRESS).bind(&current_status)
             .execute(&mut scope).await;
@@ -1151,12 +1347,15 @@ pub async fn cancel_issue(
         }
     };
 
-    let current = sqlx::query(only_own_schema_query!("qms", "SELECT status FROM qms.qa_quality_issues WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2"))
+    let current = sqlx::query(only_own_schema_query!("qms", "SELECT status, approval_instance_id::TEXT AS approval_instance_id FROM qms.qa_quality_issues WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2"))
         .bind(id).bind(tenant_id).fetch_one(&mut scope).await;
 
     match current {
         Ok(row) => {
             let current_status = row.get::<Option<String>, _>("status").unwrap_or_default();
+            let pending_instance: Option<Uuid> = row
+                .get::<Option<String>, _>("approval_instance_id")
+                .and_then(|raw| Uuid::parse_str(&raw).ok());
             if issue_can_transition(&current_status, STATUS_CANCELLED).is_err() {
                 return ApiResponse::bad_request("当前状态不允许取消");
             }
@@ -1198,6 +1397,19 @@ pub async fn cancel_issue(
                             if let Err(e) = scope.commit().await {
                                 tracing::error!("Failed to commit issue cancel: {}", e);
                                 return ApiResponse::server_error("取消失败");
+                            }
+                            // 问题已取消，它挂着的在办审批单也必须一起作废，否则审批人还能批一个
+                            // 已取消的问题。指针已在上面的 UPDATE 里清空；实例作废失败只记日志——
+                            // 取消本身已提交，不能再回滚成「取消失败」，遗留实例由 Flow 侧孤儿回收兜。
+                            if let Some(instance_id) = pending_instance {
+                                if let Err(e) = state.workflow_client.cancel_instance(instance_id).await {
+                                    tracing::error!(
+                                        "[qms] 问题 {} 已取消，但审批实例 {} 作废失败，需人工清理: {}",
+                                        id,
+                                        instance_id,
+                                        e
+                                    );
+                                }
                             }
                             ApiResponse::success(data, "质量问题已取消")
                         }

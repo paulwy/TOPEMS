@@ -35,7 +35,7 @@ export default function ProductionProcessPage() {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'cyan.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
@@ -57,7 +57,7 @@ export default function ProductionProcessPage() {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'success.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
@@ -79,7 +79,7 @@ export default function ProductionProcessPage() {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'error.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
