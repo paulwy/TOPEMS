@@ -41,6 +41,14 @@ COMMENT ON COLUMN public.core_notifications.archived_at IS
     '归档时间：is_archived 置 true 时写入，取消归档时清空；自动清理按此列计算保留期';
 
 -- 存量已归档行：没有更准确的依据，用创建时间回填（只回填一次，非破坏性）
+-- destructive-gate: allow
+-- destructive-kind: UPDATE
+-- destructive-reason: 存量已归档通知只回填 archived_at 空值，不动 is_archived 与 deleted_at
+-- destructive-owner: communication
+-- destructive-ticket: IAM-PERM-20261211
+-- destructive-expires: 2027-06-10
+-- destructive-max-rows: 200000
+-- destructive-backup: 应用前 pg_dump -t public.core_notifications
 UPDATE public.core_notifications
 SET archived_at = COALESCE(archived_at, created_at)
 WHERE is_archived = TRUE
