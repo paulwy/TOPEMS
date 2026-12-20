@@ -57,6 +57,7 @@ run() {
 }
 
 run "base64 覆盖判定（判红/放行）" python3 scripts/ci/check-base64-payload.py --selftest
+run "合并绕过台账（带红合入必须留痕）" node scripts/ci/check-merge-bypass-ledger.mjs --selftest
 run "自证覆盖率基线（不得回退）" python3 scripts/ci/gate-selftest-coverage.py --check
 run "CI 测试库初始化（参数契约 / 锚点资产 / 角色标识符）" bash scripts/ci/init-test-db.sh --selftest
 run "请求事务内写入后返回非 2xx（日志文案/注释不算写、别名 UPDATE 算写）" python3 scripts/ci/check-txn-write-non2xx.py --selftest

@@ -4227,6 +4227,32 @@ jobs:
   # 重活（cargo-check / test / coverage / e2e / migration drill）留在 PR 上照常跑，
   # 但不进 required，避免单池排队把合并卡成小时级；它们仍会在 main 与 nightly 上做权威判定。
   # 命名（= check context）被分支保护引用，改动需同步 gh api 分支保护设置。
+  merge-bypass-ledger:
+    name: 合并绕过台账（带红合入必须留痕）
+    # 只在 main 上判：它查的是「已经合进来的 PR」，PR 上下文里没有意义。
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
+    steps:
+      # [K39/K43] 托管 checkout 在本仓实测偶发 9 分 25 秒（early EOF / disconnect），
+      # timeout 只有 10 分钟；这里只需要脚本和台账两份文件，别拉整棵树。
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            scripts/ci
+            docs/audit
+
+      - name: 最近合入的 PR：required 未绿必须留痕
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # 窗口是脚本现算的近 48 小时滚动窗口（不传 --since）；--limit 只是安全上限（默认 300），不是条数筛选。
+        run: node scripts/ci/check-merge-bypass-ledger.mjs
+
   ci-fast:
     name: ci-fast
     if: (always()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -4241,6 +4267,7 @@ jobs:
       - error-silent-gate
       - gate-selftest
       - environment-check
+      - merge-bypass-ledger
     # [2026-12-11] 挪到托管 runner：ci-fast 是分支保护的 required check，是整条 run 的
     # 收敛锚点，必须永远能拿到槽。实测（2026-12-11 03:00）92 条 queued run 平均只剩
     # 3.4 个 job 未完成，卡住的稳定是 ci-fast / Quality Gate / CI Converge 三个聚合 job：
@@ -4365,6 +4392,7 @@ jobs:
       - ci-fast
       - core-menu-tenant-gate
       - prod-ledger-gate
+      - merge-bypass-ledger
     steps:
       - name: Report convergence (non-blocking)
         run: |
