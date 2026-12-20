@@ -205,7 +205,7 @@ const LimsProcessPage: React.FC = () => {
             maxWidth: 480,
             width: '100%',
             textAlign: 'center',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Avatar

@@ -174,7 +174,7 @@ function SectionCard({ section, onOpen }: { section: AnomalySection; onOpen: () 
               onClick={onOpen}
               sx={{
                 cursor: 'pointer',
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 px: 0.75,
                 py: 0.5,
                 '&:hover': { backgroundColor: theme.palette.action.hover },

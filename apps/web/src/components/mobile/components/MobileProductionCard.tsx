@@ -94,7 +94,7 @@ export const MobileProductionCard: React.FC<MobileProductionCardProps> = ({
                     mx: 2,
                     my: 1,
                     p: 2,
-                    borderRadius: 2,
+                    borderRadius: 'var(--radius-md, 8px)',
                     border: 1,
                     borderColor: 'divider',
                   }}
@@ -185,8 +185,8 @@ export const MobileProductionCard: React.FC<MobileProductionCardProps> = ({
                       sx={{
                         width: '100%',
                         height: 6,
-                        bgcolor: 'grey.200',
-                        borderRadius: 3,
+                        bgcolor: 'var(--surface-3)',
+                        borderRadius: 'var(--radius-lg, 12px)',
                         overflow: 'hidden',
                       }}
                     >
@@ -195,7 +195,7 @@ export const MobileProductionCard: React.FC<MobileProductionCardProps> = ({
                           width: `${progress}%`,
                           height: '100%',
                           bgcolor: order.status === 'completed' ? 'success.main' : 'primary.main',
-                          borderRadius: 3,
+                          borderRadius: 'var(--radius-lg, 12px)',
                           transition: 'width 0.3s',
                         }}
                       />

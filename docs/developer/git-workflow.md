@@ -38,11 +38,11 @@ git config --global core.editor "vim"  # 或 "code --wait"
 # 启用彩色输出
 git config --global color.ui auto
 
-# 设置换行符处理
-# macOS/Linux
-git config --global core.autocrlf input
-# Windows
-git config --global core.autocrlf true
+# 换行符：一律 false，交给仓库里的 .gitattributes 决定
+# autocrlf=true 会在检出时把文本文件写成 CRLF，而本仓的迁移账本与门禁基线是按字节
+# 校验的（行尾变一下 sha256 就变）。.gitattributes 已对字节敏感资产锁 eol=lf，
+# 全局再开 autocrlf 只会和它打架：本机门禁红、Linux CI 绿。
+git config --global core.autocrlf false
 
 # 设置拉取策略（推荐 rebase）
 git config --global pull.rebase true
@@ -299,6 +299,13 @@ git commit -m "docs(readme): 更新安装说明
 - **可编译提交**：每个提交都应该能通过编译和测试
 - **频繁提交**：不要积攒大量变更后才提交
 - **合理拆分**：大的功能拆分成多个小提交
+
+### 迁移文件与行尾（硬规则）
+
+- **迁移版本号只能由脚本分配**：`bash scripts/migration/new.sh <slug>` 取「磁盘最大值 / 当前时间」的较大者并原子占位。手排时间戳必然撞号——2026-12-09 菜单回填与 #1124 撞在 `20261209230000`；2026-12-10 `20261210120000` 同时挂 `erp_consolidation_account_mapping` 与 `rls_form_tables`，靠改号 + 重生 checksums 才收场。
+- **行尾固定 LF，清单只有一份**：哪些文件算「字节敏感」写在 `scripts/ci/eol-policy.json`，`scripts/ci/check-eol.mjs` 与 `scripts/dev/normalize-eol.py` 都读它。`.gitattributes` 是第二份表达，必须覆盖策略点名的每一类；`node scripts/ci/check-eol.mjs --policy-check` 用 `git check-attr` 逐条探针校验，少一条或写宽一条都判红——不靠「记得同步」。
+- **本机已被写成 CRLF**：`python scripts/dev/normalize-eol.py --apply` 修工作区（Windows 上通常没有 `python3`）；`node scripts/ci/check-eol.mjs` 全仓巡检，pre-commit 的 `eol-normalized` 只查暂存增量，CI 的 `gate-static-lite` 再全仓兜底。全部判断都读**索引 blob**，不读工作区——`git add` 之后又编辑文件时，判工作区会放过真正要提交的内容。
+- **别直接改 `.gitattributes` 就完事**：它是契约的一半。加一类文件要先改 `eol-policy.json`，再对齐 `.gitattributes`，两条门禁会告诉你有没有对不上。
 
 ---
 
@@ -924,6 +931,29 @@ git commit
 
 # 或中止合并
 git merge --abort
+```
+
+#### 三个必冲突的生成物/追加物
+
+这三处冲突**不是**「谁写错了」，是文件形态决定的，按下面处理，不要手工抠 `<<<<<<<`：
+
+**`docs/api/openapi.json`** —— `openapi-gen` 生成的单行 JSON。任何两个加端点的 PR 都会整文件冲突，块内是 2.5MB 不可读内容。按三方语义合并，再跑覆盖门禁复验：
+
+```bash
+python3 scripts/ci/merge-openapi-conflict.py     # 逐 path/operation 取「只有一侧改」的那侧
+node scripts/ci/check-openapi-coverage.cjs      # 必须 PASS：missing/extra 均不超出基线
+git add docs/api/openapi.json
+```
+
+脚本打印 `真冲突点 = N`：为 0 才能 `git add`；非 0 说明两侧改了同一处注解，只能重新生成（`bash scripts/ci/regen-derived.sh --with-openapi`）再比较，不能硬合并。
+
+**`docs/audit/**/遗留问题总清单*.md`** —— 只追加的清单，所有人都在文末加一节。`.gitattributes` 已挂 `merge=union`（两侧新增行都保留），正常情况下不会再报冲突；如果仍然报了，说明两侧改了同一段**既有**内容，那要人工判断保留哪边。
+
+**`docs/audit/README.md` / `docs/quality/README.md`** —— 索引文件，由 `scripts/generate-docs-index.mjs` 生成（文件头写着「勿手改」）。加一份审计报告就会改它，所以两个带审计报告的 PR 必冲突。不要手工合并条目，直接重生：
+
+```bash
+node scripts/generate-docs-index.mjs   # 会覆盖两个 README，条目取磁盘真实文件
+git add docs/audit/README.md docs/quality/README.md
 ```
 
 ### 同步上游仓库

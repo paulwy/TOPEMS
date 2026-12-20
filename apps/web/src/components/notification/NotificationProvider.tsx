@@ -164,7 +164,7 @@ const Toast = ({ id, title, message, type, duration, action, removeNotification 
               textTransform: 'none',
               color: styles.titleColor,
               border: '1px solid currentColor',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               '&:hover': { backgroundColor: 'action.hover' },
             }}
           >

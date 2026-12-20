@@ -39,7 +39,7 @@ const ProjectTemplateCard: React.FC<ProjectTemplateCardProps> = ({ template, onS
             style={{
               width: 48,
               height: 48,
-              borderRadius: 12,
+              borderRadius: 'var(--radius-lg, 12px)',
               background: `linear-gradient(135deg, ${designTokens.colors.primary.main} 0%, ${designTokens.colors.primary.dark} 100%)`,
               display: 'flex',
               alignItems: 'center',

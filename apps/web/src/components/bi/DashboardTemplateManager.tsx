@@ -305,7 +305,7 @@ export const DashboardTemplateManager: React.FC<{
                     sx={{
                       width: 40,
                       height: 40,
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                       bgcolor: template.isactive ? 'primary.lightest' : 'grey.100',
                       display: 'flex',
                       alignItems: 'center',

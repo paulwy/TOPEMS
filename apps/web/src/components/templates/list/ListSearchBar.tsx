@@ -90,7 +90,7 @@ export const ListSearchBar: React.FC<ListSearchBarProps> = ({
           <FormControl
             key={filter.id}
             size='small'
-            sx={{ minWidth: 180 }}
+            sx={{ minWidth: { xs: '100%', sm: 180 }, flex: { xs: '1 1 100%', sm: '0 0 auto' } }}
           >
             <InputLabel>{filter.label}</InputLabel>
             <Select

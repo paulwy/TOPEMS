@@ -126,7 +126,7 @@ const AuditLogStats: React.FC<AuditLogStatsProps> = ({ stats }) => {
                   width: 40,
                   height: 40,
                   bgcolor: card.bgColor,
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -583,7 +583,9 @@ const AuditLogPage: React.FC = () => {
                   gap: 2,
                 }}
               >
-                <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                <Box
+                  sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+                >
                   <Typography
                     variant='body2'
                     sx={{ color: 'text.secondary', mb: 0.5 }}
@@ -592,7 +594,9 @@ const AuditLogPage: React.FC = () => {
                   </Typography>
                   <Typography sx={{ fontWeight: 500 }}>{currentLog.user_name || '-'}</Typography>
                 </Box>
-                <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                <Box
+                  sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+                >
                   <Typography
                     variant='body2'
                     sx={{ color: 'text.secondary', mb: 0.5 }}
@@ -609,7 +613,9 @@ const AuditLogPage: React.FC = () => {
                   gap: 2,
                 }}
               >
-                <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                <Box
+                  sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+                >
                   <Typography
                     variant='body2'
                     sx={{ color: 'text.secondary', mb: 0.5 }}
@@ -618,7 +624,9 @@ const AuditLogPage: React.FC = () => {
                   </Typography>
                   <Typography sx={{ fontWeight: 500 }}>{currentLog.entity_type}</Typography>
                 </Box>
-                <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                <Box
+                  sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+                >
                   <Typography
                     variant='body2'
                     sx={{ color: 'text.secondary', mb: 0.5 }}
@@ -628,7 +636,9 @@ const AuditLogPage: React.FC = () => {
                   <Box sx={{ mt: 0.5 }}>{getTypeChip(currentLog.action)}</Box>
                 </Box>
               </Box>
-              <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+              >
                 <Typography
                   variant='body2'
                   sx={{ color: 'text.secondary', mb: 0.5 }}
@@ -646,7 +656,9 @@ const AuditLogPage: React.FC = () => {
                   gap: 2,
                 }}
               >
-                <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                <Box
+                  sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+                >
                   <Typography
                     variant='body2'
                     sx={{ color: 'text.secondary', mb: 0.5 }}
@@ -657,7 +669,9 @@ const AuditLogPage: React.FC = () => {
                     {currentLog.ip_address || '-'}
                   </Typography>
                 </Box>
-                <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                <Box
+                  sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+                >
                   <Typography
                     variant='body2'
                     sx={{ color: 'text.secondary', mb: 0.5 }}
@@ -667,7 +681,9 @@ const AuditLogPage: React.FC = () => {
                   <Typography>{formatDateTime(currentLog.created_at)}</Typography>
                 </Box>
               </Box>
-              <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+              >
                 <Typography
                   variant='body2'
                   sx={{ color: 'text.secondary', mb: 0.5 }}

@@ -34,6 +34,7 @@ import {
 import type { DataTableColumn, Toast } from '@/components/ui';
 import { formatDateTime } from '@/utils/format';
 import { inspectionApi } from '@/api/qms/inspection';
+import { ensureApiSuccess } from '@/utils/apiResult';
 import type {
   QualityCheck as ApiQualityCheck,
   CreateQualityCheckRequest,
@@ -258,7 +259,12 @@ const QmsInspectionPage: React.FC = () => {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      // 真实软删（DELETE /qms/checks/{id}）：此前是 setTimeout 后直接返回 id，
+      // 弹「删除成功」但记录仍在，刷新即复现。
+      ensureApiSuccess(
+        await inspectionApi.deleteCheck(id),
+        t('qms.inspection_redesign.toast_delete_fail')
+      );
       return id;
     },
     onSuccess: () => {
@@ -266,20 +272,28 @@ const QmsInspectionPage: React.FC = () => {
       setDeleteTarget(null);
       pushToast('success', t('qms.inspection_redesign.toast_delete_success'));
     },
-    onError: () => {
-      pushToast('error', t('qms.inspection_redesign.toast_delete_fail'));
+    onError: (error: unknown) => {
+      pushToast(
+        'error',
+        error instanceof Error && error.message
+          ? error.message
+          : t('qms.inspection_redesign.toast_delete_fail')
+      );
     },
   });
 
   const createMutation = useMutation({
     mutationFn: async (data: Partial<Inspection>) => {
-      await inspectionApi.createCheck({
-        inspection_type: data.inspection_type ?? 'incoming',
-        product_name: data.product_name,
-        standard_id: data.standard_id,
-        quantity: Number(data.quantity ?? 100),
-        created_by: data.created_by,
-      } as CreateQualityCheckRequest);
+      ensureApiSuccess(
+        await inspectionApi.createCheck({
+          inspection_type: data.inspection_type ?? 'incoming',
+          product_name: data.product_name,
+          standard_id: data.standard_id,
+          quantity: Number(data.quantity ?? 100),
+          created_by: data.created_by,
+        } as CreateQualityCheckRequest),
+        t('qms.inspection_redesign.toast_create_fail')
+      );
       return data;
     },
     onSuccess: () => {
@@ -294,12 +308,15 @@ const QmsInspectionPage: React.FC = () => {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<Inspection> }) => {
-      await inspectionApi.updateCheck(id, {
-        inspection_type: data.inspection_type,
-        product_name: data.product_name,
-        standard_id: data.standard_id,
-        quantity: data.quantity !== undefined ? Number(data.quantity) : undefined,
-      } as CreateQualityCheckRequest);
+      ensureApiSuccess(
+        await inspectionApi.updateCheck(id, {
+          inspection_type: data.inspection_type,
+          product_name: data.product_name,
+          standard_id: data.standard_id,
+          quantity: data.quantity !== undefined ? Number(data.quantity) : undefined,
+        } as CreateQualityCheckRequest),
+        t('qms.inspection_redesign.toast_update_fail')
+      );
       return { id, data };
     },
     onSuccess: () => {

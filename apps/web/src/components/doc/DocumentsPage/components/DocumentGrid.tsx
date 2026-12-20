@@ -67,7 +67,7 @@ const DocumentGrid: React.FC<DocumentGridProps> = ({
                   sx={{
                     width: 56,
                     height: 56,
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                     bgcolor: 'primary.100',
                     display: 'flex',
                     alignItems: 'center',

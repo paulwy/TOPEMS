@@ -695,6 +695,30 @@
 - **额外加固（因果未证，仅作同宿主隔离）**：9 个 runner 原本共用 `ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE=/home/tykj/action-archive`，本次改成一实例一目录 `/home/tykj/action-archive-N`。这与 `#1597` 的 pnpm store 按实例隔离属同一类风险（同宿主多实例写同一可写缓存）。回滚方式：把各 `.env` 改回单行共享路径并重启对应服务。
 - **实测（2026-12-13 11:30–11:47Z）**：`win-10` 处置后连续两个 job `Quality Gate`、`Detect Changes` 均 `Succeeded`（此前 6 小时 7 次 `Failed`）；`win-11` 处置后接到的 `ci-fast` 39 秒失败，属同轮调度尾巴，暂无第二个样本可判断是否已干净。`win-01` 处置时仍有一个自 11:10Z 起的长 job 在跑，未打断，其缓存清理待该 job 结束。
 - **边界**：本条只覆盖「扁平 `_work-N` 漏扫」这一条路径。根治靠 `tool-perm-guard.sh` 每次落在宿主的 guard 都跑一遍；root 手工操作仍可能再造脏条目，所以判定法要留着当兜底。
+## K66 合并硬门可以被「拆保护 → 合 → 装回」绕过，而且没人记账 —— 检测已建立（2026-12-13 登记）
+
+- **现象**：`#1590` 在 `ci-fast` 为红（ws10 宿主侧写坏，见 K65；该红由 #1597 修）时被合进 main：`topmap163` 20:23:48Z 批准、`paulwy` 20:24:04Z 合并，而台账 `docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md` 当时并不存在。
+- **根因**：`enforce_admins=true` 只约束「走 GitHub 合并按钮 / 走 `pr-merge.sh`」的人。持 admin token 的进程可以直接 `DELETE .../protection/enforce_admins` → `gh pr merge` → `POST ...` 装回，三步做完不留任何痕迹；`pr-merge.sh` 的台账只在它自己被调用时才写。
+- **处置**：新增 `scripts/ci/check-merge-bypass-ledger.mjs`（25 条离线自证），按**合入时刻**取当时最近一次 `ci-fast`，分成 green / recorded / unrecorded / early / absent / unknown 六类；非绿或未出结论**且台账无记录**即判红——留痕即放行，`early`（合入时还在跑 / 合完才起跑）在有表格行时归 `recorded` 而不是判红，否则「补了台账照样红」，历史那批「合入时未出结论」的案例永远补不绿。挂 `ci.yml` 的 main push（job `merge-bypass-ledger`，并入 `ci-fast` 与 `ci-converge` 的 needs）。**效果是「硬合之后 main 的那次 push 立刻红，并一直红到补台账的提交合进 main」**——不是只红一次，也不是 flaky。
+- **窗口 = 滚动的近 48 小时，且有生效下限**：`SINCE_HOURS=48` 每次运行现算，起点取 `max(now-48h, SINCE_FLOOR)`，`SINCE_FLOOR=2026-12-15T00:00:00Z`（本 PR 合入后的次日零点，UTC）；`--since` 只用于手动补账/审计。**不能用写死的固定基线**（初版 `2026-12-13T03:00:00Z`）：合入速率实测 ~75 条/天，固定基线让窗口无限拉长，约 3 天顶到 `--limit` 就 `exit 2`，此后每次 main push 都红；加了下限后窗口宽度恒定 ≤ 48 小时，过了生效时刻 48 小时即纯滚动。**也不追认生效前的历史**：实测同一窗口内已有 11 条「合入时 non-green」+ 21 条「合入时 required 未出结论」，追溯等于让 main 在启用瞬间常红。列表按 `updated` 倒序扫、扫到 `updated < since` 即停（`updated >= merged_at` 恒成立），**不是**先取 N 条再按时间过滤——那样窗口外/内的旧合入会互相挤，实测 20 条约等于 9.5 小时，够藏下一次带红合入。`--limit` 只是安全上限（默认 300，撞上限 `exit 2`），不参与筛选；48 小时 ≈ 150 个合入，离上限有一倍余量。
+- **check-runs 必须翻页取全**：本仓 head 的 check-run 实测已破 100 条，只取第一页时 `ci-fast` 一旦落在尾部就会被读成「该 sha 没有 ci-fast」→ `absent` → 默认 WARN 放行，正好放过要抓的场景。现在按 `total_count` 翻页，取不全的 sha 判 `unknown`（红），并在文案里区分「取数缺陷」与「留痕缺陷」。
+- **判据顺序最容易错**：check-run 的 `conclusion` 是**当前**值，不是合入那一刻的值。必须先用 `completedAt <= mergedAt` 确认「合入前已出结论」，再判 success=green；只按 conclusion 判会把「合入时还在跑、合完才变绿」记成 green——那恰好是本台账要抓的东西。`unknown`（读不到 mergedAt / check-runs 截断）同样判红，不能按「基线前」静默放掉。比较时间用 `Date.parse`，不用字符串序。
+- **台账匹配只认表格行的第 2 列**（`^\s*\|[^|]*\|\s*#N`）：只认「行首是 `|` 且 `#N` 落在第 2 格」，否则「现象」段或别行「原因」里写一句「依赖 #1590 的修复」就会替 `#1590` 留痕。台账不存在时脚本单独提示（`ENOENT` 与空文件区分），FAIL 文案不再指向一个 404 文件——本 PR 已提交标题 + 表头的空台账。
+- **基线盘点（`--since 2026-01-01`，全窗口扫）**：`#1576`/`#1581`/`#1595`/`#1606` 是「合入时 ci-fast=failure」，`#1583`/`#1573`/`#1584`/`#1585`/`#1591` 是「合入时尚未出结论」，`#1590` 是「head sha 上根本没有 ci-fast」，`#1582`/`#1586` 正常绿。这些没有一条进了台账——「带红合并」在这个仓是常态而不是意外。基线之前的只统计不判红：不追认，也不假装没发生。
+- **absent 的边界**：`absent` 只 WARN，因为纯文档 PR（K51：`paths-ignore` 让整条 workflow 不触发）本来就不会有 `ci-fast`。代价是「真该有却完全没跑」的也只会告警；要收紧就加 `--strict-absent`，暂不默认开。
+- **基线数字为什么是 67/23**：`scripts/ci/gate-selftest-coverage-baseline.json` 在 main 上本身就落后两条——`--write-baseline` 在 `origin/main` 上算出 `ci_total=66`、`mutation=23`（多出 #1573 的 `check-cargo-pkg-names.py`），而提交里存的是 64/22；`--check` 是只降不增的棘轮所以一直没红。本 PR 在真实值上再加自己这一条：`ci_total` 66→67、`mutation` 23 不变、`total` 70 不动（新增脚本只在 `run-gate-selftests.sh` 注册，进 `ci_total` 不进 lefthook 口径的 `total`）。所以这份 diff 里那 +3/+1 有一部分是在收 #1573 的漂移，不是本 PR 自己涨的。
+- **边界**：脚本读 PR/check-run 需要 `checks: read` + `pull-requests: read`；读不到时退出码 2 记 SKIP，SKIP 不等于绿。它只做事后判定，拦不住合并动作本身——要拦得靠 `enforce_admins` + 不给自动化 admin token。挂进 `ci-fast`/`ci-converge` 的 `needs` 后，main push 的 required 链路多了一个「GitHub API + 网络」依赖：拿不到 token 或 API 5xx 会让 main 红，这是有意的（宁可红也别静默放行），10 分钟超时兜底。
+- **job 跑在托管 runner 上，但 checkout 压薄**：自托管共享出口 IP 只有 60 次/小时 API 配额，本 job 每次 20+ 次调用放自托管更糟；托管侧在本仓偶发 9 分 25 秒 checkout（K39/K43），所以 `fetch-depth: 1` + `sparse-checkout`（`scripts/ci`、`docs/audit`），只拉脚本与台账。
+
+## K72 `Rust Tests` 在 PR 上必然超时成假红（60 分钟线卡在第 11 步）— 已调（2026-12-13 登记）
+
+- **现象**：`#1598` 的 `ci.yml` run `49121459428`（head `bbc6f5bae`）里 `Rust Tests` 连续两次被判失败，但失败点都是同一个 `completed/cancelled` 的步骤，不是编译错误也不是测试失败：
+  - a1：`started_at=16:58:16Z`、`completed_at=17:58:42Z`，第 11 步 `Verify sqlx offline cache consistency` 记 `cancelled`，其后 12~18 步全部 `skipped`（下一步 `Quick check` 没开始）。
+  - a2：`18:25Z` 起跑，`19:20Z` 同样的第 11 步 `cancelled`。
+- **根因（不是 flaky）**：`rust-test` 的 `if` 只允许 `pull_request` / `schedule` / `workflow_dispatch`，**main push 上这个 job 是 `skipped`**（实测 main 的 `49138607465`/`49134288147`/`49132525285` 三条都是 `skipped`）。也就是说它只在 PR 上跑，sccache 里几乎没有它要的那批产物；而第 11 步本质是 `cargo sqlx prepare --check`，要整仓编译一遍。实测两次都在第 59~60 分钟被 `timeout-minutes: 60` 掐在最后一段，GitHub 把正在跑的步骤记成 `cancelled`、job 记成 `failure`。
+- **判定法**：job `failure` 但失败步骤是 `Verify sqlx offline cache consistency` 且结论 `cancelled`、`started_at` 到 `completed_at` 恰好 ≈60 分钟 → 本条。对照：真编译失败会有 `error[E…]` / `error: could not compile`，真测试失败会落在 `Run unit tests with nextest` 或 `Run integration tests with nextest`。
+- **处置**：`timeout-minutes` 60 → 120（本条目随 `ci.yml` 一起改）。它不是 required check（required 只有 `ci-fast`），但它的假红会污染 `reviewDecision`、`pr-merge.sh --ci-state` 的 `state`（`failure` → 红）与 run 终态，等于把「基础设施慢」记到 PR 作者头上。
+- **边界**：调时限只是止血。真正的修法是让 PR 侧不再重编整仓（把 `sqlx prepare --check` 挪到有缓存维护的 lane，或改成只校验 diff 涉及的 crate），这条留着待评估；另外 sccache 已顶到 32G 上限、`Cache errors=4`，缓存驱逐也会放大耗时（见 K65 的宿主侧问题）。
 
 ## K71 `Frontend Coverage` 恒有 1~2 条 30s 超时，红项每次不同 —— RESOLVED（2026-12-14 登记）
 
@@ -703,12 +727,3 @@
 - **为什么不能靠 rerun**：红项随机、`Quality Gate` 是透传，rerun 会让队列看起来一直有红；且 rerun 打在 in-flight run 上会把正在跑的 job 掐掉（表现为 `route-graph … died with <Signals.SIGTERM: 15>`），把别的门禁也一起弄红。
 - **修法**：`apps/web/vitest.config.ts` 的超时按环境分档——CI 下 `testTimeout`/`hookTimeout` 放宽到 60s，本地仍 30s。不掩盖断言失败，只给被抢占的机器留余量；本地回路不受影响。
 - **边界**：这不是性能修复。真正的根治是别把 12 条重 lane 和前端 job 挤在同一台宿主的同一批 CPU 上（lane 亲和/并发上限），本条只保证共租现状下门禁不再随机红。
-## K72 同一 PR 的新 push 被上一条 run 冻结到小时级：`concurrency` 一律不取消的反面代价 — 已修复（2026-12-19，`#1937`）
-
-- **现象**：同分支再推一个 commit，新 run 长时间停在 `pending`，`/jobs` 里 job 全是 `queued`，池子里却有大量空闲 lane。最坏一次：`#1933` 旧 head `c9ab5e8c8` 的 `Rust Tests` 在 `topems-ws09-02` 上跑了 **50 分钟**，这期间该分支新 head 的 run 一直 `pending`；`gh run cancel` 与 `POST /runs/{id}/force-cancel` 都退不掉那条 run，最后只能 `systemctl restart` 该 lane 单元，它才转 `cancelled`，新 run 立刻起跑。
-- **根因**：`ci.yml` 的 `concurrency` 在 K39 里被设成 `cancel-in-progress: false`（理由是「不砍已经跑了 10~20 分钟的重活」），组内只允许 1 running + 1 pending，新 run 会把**排队中**的那条顶掉，但**在跑的那条必须自己结束**。一旦在跑的是长活（`Rust Tests` / `db-tests` / `Migration Up-Down-Up`），同分支的反馈延迟就退化成「长活的剩余时长」，实测到小时级。`sweep-stale-runs.py` 只清 `queued/pending`，对这一层无效。
-- **判定法**：`gh api repos/<o>/<r>/actions/runs/<id> --jq '{status,conclusion,run_attempt}'` 显示 `pending`/`in_progress` 且 `updated_at` 长期不动；同组内另有一条 run 处于 `in_progress`，其 job 落在某条 lane 上且 `started_at` 已久。**不要**先怀疑容量或 GitHub 调度（K67）：K67 是「0 job 的 pending」，本条是「job 齐、只是被组挡住」。
-- **修法**：`cancel-in-progress: ${{ github.event_name == 'pull_request' }}`。组名本来就带 `-${{ github.event_name }}`，PR 组（`pr-{head.repo.full_name}-{head.ref}`）与 push 组（`github.ref`）永不互相取消，因此只对 PR 生效。
-- **为什么现在敢砍**：`#1933` 已给 44 个 job 全部补上 `timeout-minutes`，被砍的损失从「无限」变成「最长 75 分钟」；而 PR 上旧 run 的结论本来就没人要（作者已推新 commit）。
-- **边界**：① push 到 main 的 run 仍然不取消（发布门禁要留档），过期排队继续交给 `scripts/ci/sweep-stale-runs.py`；② 取消会中断长活，被中断的 job 留下的测试库/lane 残留由宿主侧 `topems-ci-clean`、`topems-clean-runner-work` 两条 cron 收；③ 聚合门禁（K60）对 `cancelled` 的判定不变，旧 commit 上 cancelled 会变多，属预期噪声；④ fork PR 暂无样本（本仓 PR 均来自本仓分支）。
-- **回退**：把该行改回 `false` 即可，无其它耦合。

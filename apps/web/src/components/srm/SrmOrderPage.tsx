@@ -121,7 +121,7 @@ const SrmOrderStats: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: stat.color,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -130,7 +130,7 @@ const SrmOrderStats: React.FC = () => {
                 width: 40,
                 height: 40,
                 bgcolor: 'action.hover',
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

@@ -46,8 +46,8 @@ export const NotificationSettings: React.FC<NotificationSettingsProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 2,
-              bgcolor: 'grey.50',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Box>
@@ -81,8 +81,8 @@ export const NotificationSettings: React.FC<NotificationSettingsProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 2,
-              bgcolor: 'grey.50',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Box>
@@ -116,8 +116,8 @@ export const NotificationSettings: React.FC<NotificationSettingsProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 2,
-              bgcolor: 'grey.50',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Box>
@@ -151,8 +151,8 @@ export const NotificationSettings: React.FC<NotificationSettingsProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 2,
-              bgcolor: 'grey.50',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Box>
@@ -197,8 +197,8 @@ export const NotificationSettings: React.FC<NotificationSettingsProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 2,
-              bgcolor: 'grey.50',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Typography variant='body2'>{i18n.t('workflow.notification_settings.k0')}</Typography>
@@ -219,8 +219,8 @@ export const NotificationSettings: React.FC<NotificationSettingsProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 2,
-              bgcolor: 'grey.50',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Typography variant='body2'>{i18n.t('workflow.notification_settings.k1')}</Typography>
@@ -241,8 +241,8 @@ export const NotificationSettings: React.FC<NotificationSettingsProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 2,
-              bgcolor: 'grey.50',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Typography variant='body2'>{i18n.t('workflow.notification_settings.k2')}</Typography>
@@ -263,8 +263,8 @@ export const NotificationSettings: React.FC<NotificationSettingsProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 2,
-              bgcolor: 'grey.50',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Typography variant='body2'>{i18n.t('workflow.notification_settings.k3')}</Typography>

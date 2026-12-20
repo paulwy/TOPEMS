@@ -90,7 +90,14 @@ const EquipmentOEEPage: React.FC = () => {
             gap: 2,
           }}
         >
-          <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 3, textAlign: 'center' }}>
+          <Box
+            sx={{
+              p: 2,
+              bgcolor: 'primary.100',
+              borderRadius: 'var(--radius-lg, 12px)',
+              textAlign: 'center',
+            }}
+          >
             <Typography
               variant='body2'
               sx={{ color: 'text.secondary', mb: 0.5 }}
@@ -108,7 +115,12 @@ const EquipmentOEEPage: React.FC = () => {
             </Typography>
           </Box>
           <Box
-            sx={{ p: 2, bgcolor: theme.palette.success[100], borderRadius: 3, textAlign: 'center' }}
+            sx={{
+              p: 2,
+              bgcolor: theme.palette.success[100],
+              borderRadius: 'var(--radius-lg, 12px)',
+              textAlign: 'center',
+            }}
           >
             <Typography
               variant='body2'
@@ -123,7 +135,14 @@ const EquipmentOEEPage: React.FC = () => {
               {`${formatNumber(record.availability, 1)}%`}
             </Typography>
           </Box>
-          <Box sx={{ p: 2, bgcolor: 'warning.100', borderRadius: 3, textAlign: 'center' }}>
+          <Box
+            sx={{
+              p: 2,
+              bgcolor: 'warning.100',
+              borderRadius: 'var(--radius-lg, 12px)',
+              textAlign: 'center',
+            }}
+          >
             <Typography
               variant='body2'
               sx={{ color: 'text.secondary', mb: 0.5 }}
@@ -141,7 +160,7 @@ const EquipmentOEEPage: React.FC = () => {
             sx={{
               p: 2,
               bgcolor: theme.palette.secondary[100],
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               textAlign: 'center',
             }}
           >
@@ -251,7 +270,7 @@ const EquipmentOEEPage: React.FC = () => {
         mb: 3,
       }}
     >
-      <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 3 }}>
+      <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 'var(--radius-lg, 12px)' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
           <Activity
             size={18}
@@ -276,11 +295,13 @@ const EquipmentOEEPage: React.FC = () => {
         <LinearProgress
           variant='determinate'
           value={statistics?.avg_oee || 0}
-          sx={{ mt: 1, height: 6, borderRadius: 3 }}
+          sx={{ mt: 1, height: 6, borderRadius: 'var(--radius-lg, 12px)' }}
           color={statistics ? getOEEColor(statistics.avg_oee) : 'primary'}
         />
       </Box>
-      <Box sx={{ p: 2, bgcolor: theme.palette.success[100], borderRadius: 3 }}>
+      <Box
+        sx={{ p: 2, bgcolor: theme.palette.success[100], borderRadius: 'var(--radius-lg, 12px)' }}
+      >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
           <Gauge
             size={18}
@@ -302,11 +323,11 @@ const EquipmentOEEPage: React.FC = () => {
         <LinearProgress
           variant='determinate'
           value={statistics?.avg_availability || 0}
-          sx={{ mt: 1, height: 6, borderRadius: 3 }}
+          sx={{ mt: 1, height: 6, borderRadius: 'var(--radius-lg, 12px)' }}
           color='success'
         />
       </Box>
-      <Box sx={{ p: 2, bgcolor: 'warning.100', borderRadius: 3 }}>
+      <Box sx={{ p: 2, bgcolor: 'warning.100', borderRadius: 'var(--radius-lg, 12px)' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
           <TrendingUp
             size={18}
@@ -328,11 +349,13 @@ const EquipmentOEEPage: React.FC = () => {
         <LinearProgress
           variant='determinate'
           value={statistics?.avg_performance || 0}
-          sx={{ mt: 1, height: 6, borderRadius: 3 }}
+          sx={{ mt: 1, height: 6, borderRadius: 'var(--radius-lg, 12px)' }}
           color='warning'
         />
       </Box>
-      <Box sx={{ p: 2, bgcolor: theme.palette.secondary[100], borderRadius: 3 }}>
+      <Box
+        sx={{ p: 2, bgcolor: theme.palette.secondary[100], borderRadius: 'var(--radius-lg, 12px)' }}
+      >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
           <CheckCircle2
             size={18}
@@ -354,7 +377,7 @@ const EquipmentOEEPage: React.FC = () => {
         <LinearProgress
           variant='determinate'
           value={statistics?.avg_quality || 0}
-          sx={{ mt: 1, height: 6, borderRadius: 3 }}
+          sx={{ mt: 1, height: 6, borderRadius: 'var(--radius-lg, 12px)' }}
           color='primary'
         />
       </Box>

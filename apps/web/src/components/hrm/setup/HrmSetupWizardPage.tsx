@@ -603,7 +603,7 @@ const HrmSetupWizardPage: React.FC = () => {
                 mb: 1.5,
                 border: 1,
                 borderColor: 'divider',
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
               }}
             >
               <TextField
@@ -692,7 +692,7 @@ const HrmSetupWizardPage: React.FC = () => {
                 mb: 1.5,
                 border: 1,
                 borderColor: 'divider',
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
               }}
             >
               <TextField

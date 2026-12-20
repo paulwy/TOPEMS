@@ -240,7 +240,13 @@ const MdmGatewayPage: React.FC = () => {
                 </Typography>
                 <Box
                   component='pre'
-                  sx={{ mt: 1, p: 2, bgcolor: 'action.hover', borderRadius: 1, overflow: 'auto' }}
+                  sx={{
+                    mt: 1,
+                    p: 2,
+                    bgcolor: 'action.hover',
+                    borderRadius: 'var(--radius-sm, 4px)',
+                    overflow: 'auto',
+                  }}
                 >
                   {JSON.stringify(singleResult.body, null, 2)}
                 </Box>
