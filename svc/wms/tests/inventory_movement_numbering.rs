@@ -46,7 +46,7 @@ async fn empty_table_yields_first_sequence(pool: PgPool) {
         },
         async {
             let mut txn = pool.begin().await.unwrap();
-            let no = generate_movement_no(&db, &mut txn, tenant).await;
+            let no = generate_movement_no(&db, &mut txn, tenant).await.unwrap();
             txn.rollback().await.unwrap();
             no
         },
@@ -70,7 +70,7 @@ async fn sequence_increments_within_tenant(pool: PgPool) {
         },
         async {
             let mut txn = pool.begin().await.unwrap();
-            let no1 = generate_movement_no(&db, &mut txn, tenant).await;
+            let no1 = generate_movement_no(&db, &mut txn, tenant).await.unwrap();
             sqlx::query(
                 "INSERT INTO wms.inventory_movements (id, movement_no, tenant_id) VALUES ($1, $2, $3)",
             )
@@ -80,7 +80,7 @@ async fn sequence_increments_within_tenant(pool: PgPool) {
             .execute(&mut *txn)
             .await
             .unwrap();
-            let no2 = generate_movement_no(&db, &mut txn, tenant).await;
+            let no2 = generate_movement_no(&db, &mut txn, tenant).await.unwrap();
             txn.rollback().await.unwrap();
             (no1, no2)
         },
@@ -106,7 +106,7 @@ async fn sequence_is_isolated_per_tenant(pool: PgPool) {
         },
         async {
             let mut txn = pool.begin().await.unwrap();
-            let no_a = generate_movement_no(&db, &mut txn, tenant_a).await;
+            let no_a = generate_movement_no(&db, &mut txn, tenant_a).await.unwrap();
             sqlx::query(
                 "INSERT INTO wms.inventory_movements (id, movement_no, tenant_id) VALUES ($1, $2, $3)",
             )
@@ -121,7 +121,7 @@ async fn sequence_is_isolated_per_tenant(pool: PgPool) {
                     tenant: tenant_b,
                     system: false,
                 },
-                async { generate_movement_no(&db, &mut txn, tenant_b).await },
+                async { generate_movement_no(&db, &mut txn, tenant_b).await.unwrap() },
             )
             .await;
             txn.rollback().await.unwrap();

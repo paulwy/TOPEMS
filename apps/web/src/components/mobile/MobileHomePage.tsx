@@ -337,7 +337,7 @@ export const MobileHomePage: React.FC = () => {
                     sx={{
                       width: 4,
                       height: 40,
-                      borderRadius: 3,
+                      borderRadius: 'var(--radius-lg, 12px)',
                       bgcolor: row.id === 'approvals' ? 'warning.main' : 'primary.main',
                     }}
                   />

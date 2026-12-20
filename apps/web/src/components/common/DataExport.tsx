@@ -539,7 +539,7 @@ const DataExport: React.FC<DataExportProps> = ({
                 overflow: 'auto',
                 border: '1px solid',
                 borderColor: 'divider',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 '& .MuiListItem-root': {
                   borderBottom: '1px solid',
                   borderColor: 'divider',

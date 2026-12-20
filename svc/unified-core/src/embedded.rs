@@ -100,7 +100,18 @@ async fn build_router_inner(
         topems_shared_core::compression::CompressionMiddleware::new(compression_config),
     );
 
-    let body_limit_config = topems_shared_auth::security::BodyLimitConfig::default();
+    // P2：与独立部署一致，上传大小上限读 core_tenant_settings（file.upload_max_size_mb），
+    // 缺失时回退代码默认；表启用 RLS（FORCE），走系统作用域句柄。
+    // scope-exempt: no-request-txn —— 启动期读取系统级默认参数，此时尚无请求上下文
+    let settings_db = topems_shared_db::scope::Db::new(ctx.db.clone(), "public, shared");
+    let upload_max_size_mb = crate::system_settings::get_u64(
+        &settings_db,
+        "file.upload_max_size_mb",
+        crate::system_settings::DEFAULT_UPLOAD_MAX_SIZE_MB,
+    )
+    .await;
+    let mut body_limit_config = topems_shared_auth::security::BodyLimitConfig::default();
+    body_limit_config.max_size_bytes = upload_max_size_mb.saturating_mul(1024 * 1024);
     let body_limit_mw = std::sync::Arc::new(
         topems_shared_auth::security::BodyLimitMiddleware::new(body_limit_config),
     );

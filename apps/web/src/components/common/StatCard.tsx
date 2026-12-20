@@ -455,7 +455,7 @@ export const StatCardBase: React.FC<StatCardBaseProps> = ({
       sx={{
         position: 'relative',
         backgroundColor: 'background.paper',
-        borderRadius: 2,
+        borderRadius: 'var(--radius-md, 8px)',
         p: 3,
         border: '1px solid',
         borderColor: 'divider',
@@ -589,7 +589,7 @@ export const StatCardBase: React.FC<StatCardBaseProps> = ({
               sx={{
                 width: 52,
                 height: 52,
-                borderRadius: 1.5,
+                borderRadius: 'var(--radius-md, 8px)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -777,11 +777,11 @@ export const MetricCard: React.FC<MetricCardProps> = ({
                 value={targetProgress}
                 sx={{
                   height: 6,
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                   bgcolor: colorInfo.light,
                   '& .MuiLinearProgress-bar': {
                     background: iconGradient,
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                   },
                 }}
               />
@@ -916,8 +916,8 @@ export const ChartCard: React.FC<ChartCardProps> = ({
                 sx={{
                   display: 'flex',
                   alignItems: 'center',
-                  bgcolor: 'grey.100',
-                  borderRadius: 1,
+                  bgcolor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-sm, 4px)',
                   p: 0.5,
                 }}
               >
@@ -928,7 +928,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
                     onClick={() => onChartTypeChange?.(type)}
                     aria-label={type}
                     sx={{
-                      borderRadius: 0.5,
+                      borderRadius: 'var(--radius-xs, 2px)',
                       bgcolor: activeChartType === type ? 'background.paper' : 'transparent',
                       color: activeChartType === type ? 'primary.main' : 'text.secondary',
                       boxShadow: activeChartType === type ? 1 : 0,
@@ -968,7 +968,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
         {loading ? (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Skeleton sx={{ width: '33%', height: 16 }} />
-            <Skeleton sx={{ width: '100%', height, borderRadius: 2 }} />
+            <Skeleton sx={{ width: '100%', height, borderRadius: 'var(--radius-md, 8px)' }} />
           </Box>
         ) : error ? (
           <Box

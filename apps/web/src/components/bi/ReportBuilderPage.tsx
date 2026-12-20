@@ -18,7 +18,15 @@ import {
   Select,
   Grid,
   useTheme,
+  Snackbar,
+  Alert,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogContentText,
+  DialogActions,
 } from '@mui/material';
+import { assertApiSuccess } from '@/api/client';
 import i18n from '@/i18n';
 import { PageContainer } from '@/components/common';
 import {
@@ -52,6 +60,11 @@ const ReportBuilderPage = () => {
   const [scheduleFrequency, setScheduleFrequency] = useState('daily');
   const [scheduleTime, setScheduleTime] = useState('08:00');
   const [scheduleEmail, setScheduleEmail] = useState('');
+  const [feedback, setFeedback] = useState<{
+    severity: 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Report | null>(null);
   const [formData, setFormData] = useState<Partial<Report>>({
     name: '',
     description: '',
@@ -73,6 +86,10 @@ const ReportBuilderPage = () => {
     staleTime: 5 * 60 * 1000,
   });
   const reports = reportsQuery.data ?? [];
+  const describeError = (error: unknown): string => {
+    const message = error instanceof Error ? error.message : '';
+    return message ? `: ${message}` : '';
+  };
   const loading = reportsQuery.isLoading;
   useEffect(() => {
     if (reportsQuery.isError) {
@@ -105,16 +122,27 @@ const ReportBuilderPage = () => {
     setBuilderTab(0);
   };
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => deleteReport(id),
+    mutationFn: async (id: string) => {
+      assertApiSuccess(await deleteReport(id));
+      return id;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.AD_HOC.BI_REPORTS_BASE,
         exact: false,
         refetchType: 'active',
       });
+      setFeedback({
+        severity: 'success',
+        message: i18n.t('bi.report_builder_page.feedback_delete_success'),
+      });
     },
     onError: (error: unknown) => {
       logger.error('Failed to delete report:', error);
+      setFeedback({
+        severity: 'error',
+        message: `${i18n.t('bi.report_builder_page.feedback_delete_failed')}${describeError(error)}`,
+      });
     },
   });
   const saveMutation = useMutation({
@@ -125,10 +153,11 @@ const ReportBuilderPage = () => {
       selectedReport: Report | null;
       formData: Partial<Report>;
     }) => {
-      if (selectedReport) {
-        return await updateReport(selectedReport.id, formData);
-      }
-      return await createReport(formData);
+      const res = selectedReport
+        ? await updateReport(selectedReport.id, formData)
+        : await createReport(formData);
+      assertApiSuccess(res);
+      return res;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
@@ -137,31 +166,51 @@ const ReportBuilderPage = () => {
         refetchType: 'active',
       });
       setViewMode('list');
+      setFeedback({
+        severity: 'success',
+        message: i18n.t('bi.report_builder_page.feedback_save_success'),
+      });
     },
     onError: (error: unknown) => {
+      // 保存失败不能关掉编辑器：用户填的表单要留着改。
       logger.error('Failed to save report:', error);
-      setViewMode('list');
+      setFeedback({
+        severity: 'error',
+        message: `${i18n.t('bi.report_builder_page.feedback_save_failed')}${describeError(error)}`,
+      });
     },
   });
   const exportMutation = useMutation({
-    mutationFn: ({ id, format }: { id: string; format: 'pdf' | 'excel' | 'csv' | 'word' }) =>
-      exportReport(id, format),
+    mutationFn: async ({
+      id,
+      format,
+    }: {
+      id: string;
+      format: 'pdf' | 'excel' | 'csv' | 'word';
+    }) => {
+      const res = await exportReport(id, format);
+      assertApiSuccess(res);
+      return res;
+    },
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.AD_HOC.BI_REPORTS_BASE,
-        exact: false,
-        refetchType: 'active',
-      });
-      alert(i18n.t('bi.report_builder_page.k12'));
+      // 导出不改变报表本身，不需要刷新列表。
+      setFeedback({ severity: 'success', message: i18n.t('bi.report_builder_page.k12') });
     },
     onError: (error: unknown) => {
       logger.error('Failed to export report:', error);
-      alert(i18n.t('bi.report_builder_page.k13'));
+      setFeedback({
+        severity: 'error',
+        message: `${i18n.t('bi.report_builder_page.feedback_export_failed')}${describeError(error)}`,
+      });
     },
   });
-  const handleDelete = (id: string) => {
-    if (!confirm(i18n.t('bi.report_builder_page.confirm'))) return;
-    deleteMutation.mutate(id);
+  const handleDelete = (report: Report) => {
+    setPendingDelete(report);
+  };
+  const confirmDelete = () => {
+    if (!pendingDelete) return;
+    deleteMutation.mutate(pendingDelete.id);
+    setPendingDelete(null);
   };
   const handleSave = () => {
     saveMutation.mutate({ selectedReport, formData });
@@ -207,7 +256,7 @@ const ReportBuilderPage = () => {
               sx={{
                 width: 40,
                 height: 40,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 backgroundColor: theme.palette.warning[50],
                 display: 'flex',
                 alignItems: 'center',
@@ -284,7 +333,7 @@ const ReportBuilderPage = () => {
         label: i18n.t('bi.report_builder_page.delete'),
         icon: <Trash2 size={16} />,
         color: 'error',
-        onClick: (report) => handleDelete(report.id),
+        onClick: (report) => handleDelete(report),
       },
     ];
     return (
@@ -376,6 +425,8 @@ const ReportBuilderPage = () => {
           <Button
             variant='outlined'
             startIcon={<Eye size={16} />}
+            disabled
+            title={i18n.t('bi.report_builder_page.preview_unavailable')}
           >
             {i18n.t('pages.report_builder_page.k5')}
           </Button>
@@ -530,8 +581,8 @@ const ReportBuilderPage = () => {
                         <Box
                           sx={{
                             height: 100,
-                            backgroundColor: theme.palette.grey[50],
-                            borderRadius: 1,
+                            backgroundColor: 'var(--surface-2)',
+                            borderRadius: 'var(--radius-sm, 4px)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -585,7 +636,14 @@ const ReportBuilderPage = () => {
                   <MenuItem value='ds-003'>{i18n.t('bi.report_builder_page.k38')}</MenuItem>
                 </Select>
               </FormControl>
-              <Box sx={{ mt: 3, p: 3, backgroundColor: theme.palette.grey[50], borderRadius: 1 }}>
+              <Box
+                sx={{
+                  mt: 3,
+                  p: 3,
+                  backgroundColor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-sm, 4px)',
+                }}
+              >
                 <Typography
                   variant='body2'
                   color='text.secondary'
@@ -635,7 +693,14 @@ const ReportBuilderPage = () => {
                 onChange={(e) => setScheduleEmail(e.target.value)}
                 sx={{ mb: 3 }}
               />
-              <Box sx={{ mt: 3, p: 3, backgroundColor: theme.palette.grey[50], borderRadius: 1 }}>
+              <Box
+                sx={{
+                  mt: 3,
+                  p: 3,
+                  backgroundColor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-sm, 4px)',
+                }}
+              >
                 <Typography
                   variant='body2'
                   color='text.secondary'
@@ -670,7 +735,47 @@ const ReportBuilderPage = () => {
           { label: i18n.t('bi.report_builder_page.report_tab') },
         ]}
       >
-        {viewMode === 'list' ? renderListView() : renderBuilderView()}
+        <>
+          {viewMode === 'list' ? renderListView() : renderBuilderView()}
+          <Snackbar
+            open={!!feedback}
+            autoHideDuration={feedback?.severity === 'error' ? 8000 : 4000}
+            onClose={() => setFeedback(null)}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+          >
+            <Alert
+              severity={feedback?.severity ?? 'info'}
+              variant='filled'
+              onClose={() => setFeedback(null)}
+            >
+              {feedback?.message}
+            </Alert>
+          </Snackbar>
+          <Dialog
+            open={!!pendingDelete}
+            onClose={() => setPendingDelete(null)}
+          >
+            <DialogTitle>{i18n.t('bi.report_builder_page.confirm_delete_title')}</DialogTitle>
+            <DialogContent>
+              <DialogContentText>
+                {i18n.t('bi.report_builder_page.confirm_delete_body')}
+                {pendingDelete ? `（${pendingDelete.name}）` : ''}
+              </DialogContentText>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setPendingDelete(null)}>
+                {i18n.t('bi.report_builder_page.button_cancel')}
+              </Button>
+              <Button
+                color='error'
+                variant='contained'
+                onClick={confirmDelete}
+              >
+                {i18n.t('bi.report_builder_page.button_confirm')}
+              </Button>
+            </DialogActions>
+          </Dialog>
+        </>
       </DashboardTemplate>
     </PageContainer>
   );

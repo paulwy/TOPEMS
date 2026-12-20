@@ -59,7 +59,7 @@ export const MobileProductionFilters: React.FC<MobileProductionFiltersProps> = (
             sx={{
               mb: 2,
               '& .MuiOutlinedInput-root': {
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 minHeight: 44,
               },
             }}

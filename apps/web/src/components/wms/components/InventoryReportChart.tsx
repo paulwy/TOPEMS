@@ -60,7 +60,7 @@ export const InventoryReportABCOverview: React.FC<InventoryReportABCOverviewProp
                 bgcolor: 'var(--surface-2)',
                 borderLeft: '3px solid',
                 borderColor: 'error.main',
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
               }}
             >
               <Typography
@@ -85,7 +85,7 @@ export const InventoryReportABCOverview: React.FC<InventoryReportABCOverviewProp
                 bgcolor: 'var(--surface-2)',
                 borderLeft: '3px solid',
                 borderColor: 'warning.main',
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
               }}
             >
               <Typography
@@ -110,7 +110,7 @@ export const InventoryReportABCOverview: React.FC<InventoryReportABCOverviewProp
                 bgcolor: 'var(--surface-2)',
                 borderLeft: '3px solid',
                 borderColor: 'success.main',
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
               }}
             >
               <Typography
@@ -128,7 +128,14 @@ export const InventoryReportABCOverview: React.FC<InventoryReportABCOverviewProp
             </Box>
           </Grid>
           <Grid size={{ xs: 6, md: 3 }}>
-            <Box sx={{ textAlign: 'center', p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>
+            <Box
+              sx={{
+                textAlign: 'center',
+                p: 2,
+                bgcolor: 'var(--surface-2)',
+                borderRadius: 'var(--radius-sm, 4px)',
+              }}
+            >
               <Typography
                 variant='h4'
                 sx={{ fontWeight: 700 }}
@@ -174,7 +181,14 @@ export const InventoryReportTurnoverSummary: React.FC<InventoryReportTurnoverSum
           spacing={2}
         >
           <Grid size={{ xs: 12, md: 4 }}>
-            <Box sx={{ textAlign: 'center', p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+            <Box
+              sx={{
+                textAlign: 'center',
+                p: 2,
+                bgcolor: 'var(--surface-2)',
+                borderRadius: 'var(--radius-sm, 4px)',
+              }}
+            >
               <Typography
                 variant='h4'
                 sx={{ fontWeight: 700 }}
@@ -190,7 +204,14 @@ export const InventoryReportTurnoverSummary: React.FC<InventoryReportTurnoverSum
             </Box>
           </Grid>
           <Grid size={{ xs: 12, md: 4 }}>
-            <Box sx={{ textAlign: 'center', p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+            <Box
+              sx={{
+                textAlign: 'center',
+                p: 2,
+                bgcolor: 'var(--surface-2)',
+                borderRadius: 'var(--radius-sm, 4px)',
+              }}
+            >
               <Typography
                 variant='h4'
                 sx={{ fontWeight: 700 }}
@@ -206,7 +227,14 @@ export const InventoryReportTurnoverSummary: React.FC<InventoryReportTurnoverSum
             </Box>
           </Grid>
           <Grid size={{ xs: 12, md: 4 }}>
-            <Box sx={{ textAlign: 'center', p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+            <Box
+              sx={{
+                textAlign: 'center',
+                p: 2,
+                bgcolor: 'var(--surface-2)',
+                borderRadius: 'var(--radius-sm, 4px)',
+              }}
+            >
               <Typography
                 variant='h4'
                 sx={{ fontWeight: 700 }}
@@ -267,7 +295,9 @@ export const InventoryReportValueDistribution: React.FC<InventoryReportValueDist
                 size={{ xs: 12 }}
                 key={index}
               >
-                <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                <Box
+                  sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+                >
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
                     <Typography variant='body1'>{item.warehouse_name}</Typography>
                     <Typography variant='body1'>
@@ -277,8 +307,8 @@ export const InventoryReportValueDistribution: React.FC<InventoryReportValueDist
                   <Box
                     sx={{
                       height: 8,
-                      bgcolor: 'grey.200',
-                      borderRadius: 1,
+                      bgcolor: 'var(--surface-3)',
+                      borderRadius: 'var(--radius-sm, 4px)',
                       overflow: 'hidden',
                     }}
                   >
@@ -292,7 +322,7 @@ export const InventoryReportValueDistribution: React.FC<InventoryReportValueDist
                             : index === 1
                               ? 'secondary.main'
                               : 'grey.500',
-                        borderRadius: 1,
+                        borderRadius: 'var(--radius-sm, 4px)',
                       }}
                     />
                   </Box>

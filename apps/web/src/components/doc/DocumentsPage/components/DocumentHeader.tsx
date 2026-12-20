@@ -121,8 +121,8 @@ const DocumentHeader: React.FC<DocumentHeaderProps> = ({
               sx={{
                 display: 'flex',
                 alignItems: 'center',
-                bgcolor: 'grey.200',
-                borderRadius: 3,
+                bgcolor: 'var(--surface-3)',
+                borderRadius: 'var(--radius-lg, 12px)',
                 p: 0.5,
               }}
             >

@@ -188,7 +188,7 @@ export default function QmsFmeaRiskMatrixPage() {
           {t('qms.qms_fmea_risk_matrix_page.load_failed', { error: String(error) })}
         </Alert>
       )}
-      <Paper sx={{ p: 3, borderRadius: 3, mb: 3 }}>
+      <Paper sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)', mb: 3 }}>
         <Typography
           variant='subtitle1'
           sx={{ fontWeight: 600, mb: 2 }}
@@ -286,7 +286,7 @@ export default function QmsFmeaRiskMatrixPage() {
         </Box>
       </Paper>
 
-      <Paper sx={{ p: 3, borderRadius: 3 }}>
+      <Paper sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)' }}>
         <Typography
           variant='subtitle1'
           sx={{ fontWeight: 600, mb: 2 }}

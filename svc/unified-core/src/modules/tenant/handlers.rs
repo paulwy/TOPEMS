@@ -415,13 +415,11 @@ pub async fn create_tenant(
 /// freshly created tenant. Runs inside the caller's transaction so the whole
 /// onboarding is atomic.
 ///
-/// MVP note: `core_roles.name` has a GLOBAL UNIQUE constraint (see
-/// `database/init/03_init_permissions.sql`), so per-tenant role cloning with
-/// identical names is not possible without a schema migration. We therefore
-/// reuse the global `superadmin` role template (which already carries all
-/// permissions via `core_role_permissions`) and mark the admin as
-/// `is_superuser = true`. Per-tenant role cloning is deferred pending a
-/// schema change to make `core_roles.(name, tenant_id)` the unique key.
+/// 租户管理员**不是**平台超管：只授 `tenant_admin`（码集唯一来源
+/// `public.fn_tenant_admin_default_codes()`），`iam.users.is_superuser` 恒为
+/// FALSE。平台运营身份由 `core_platform_admins` 口径单独授予，不随租户开通产生。
+/// 因此 `ensure_tenant_admin_default_codes` 必须在建档**之前**调用（角色要先存在），
+/// 否则角色赋值会因 `core_roles.name` 上找不到 `tenant_admin` 而失败。
 async fn seed_tenant_defaults(
     tx: &mut topems_shared_db::scope::ScopedTxn<'_>,
     tenant_id: Uuid,
@@ -432,6 +430,9 @@ async fn seed_tenant_defaults(
     default_department_name: &str,
     default_department_description: Option<&str>,
 ) -> Result<Uuid, TopemsError> {
+    // 0. 先保证 `tenant_admin` 角色与默认码集在位（后续第 4 步要引用它）。
+    ensure_tenant_admin_default_codes(tx).await?;
+
     // 1. Hash the admin password with bcrypt (same cost as IAM create_user).
     let password_hash = bcrypt::hash(admin_password, bcrypt::DEFAULT_COST)
         .map_err(|e| TopemsError::BusinessLogic(format!("Failed to hash admin password: {}", e)))?;
@@ -456,7 +457,7 @@ async fn seed_tenant_defaults(
     let admin_user_id: Uuid = sqlx::query_scalar(
         r#"
         INSERT INTO iam.users (username, email, password_hash, full_name, status, is_superuser)
-        VALUES ($1, $2, $3, $4, 'active', TRUE)
+        VALUES ($1, $2, $3, $4, 'active', FALSE)
         RETURNING id
         "#,
     )
@@ -472,7 +473,7 @@ async fn seed_tenant_defaults(
     sqlx::query(
         r#"
         INSERT INTO public.core_tenant_users (tenant_id, user_id, email, role, status)
-        VALUES ($1, $2, $3, 'superadmin', 'active')
+        VALUES ($1, $2, $3, 'tenant_admin', 'active')
         "#,
     )
     .bind(tenant_id)
@@ -484,18 +485,20 @@ async fn seed_tenant_defaults(
         TopemsError::DatabaseQuery(format!("Failed to create tenant membership: {}", e))
     })?;
 
-    // 5. Assign the admin to the global superadmin role (carries all perms).
+    // 5. 授 `tenant_admin`（租户内全部非平台码），不授平台 `superadmin`。
     sqlx::query(
         r#"
         INSERT INTO public.core_user_roles (user_id, role_id)
-        SELECT $1, r.id FROM public.core_roles r WHERE r.name = 'superadmin'
+        SELECT $1, r.id FROM public.core_roles r WHERE r.name = 'tenant_admin'
         ON CONFLICT DO NOTHING
         "#,
     )
     .bind(admin_user_id)
     .execute(&mut *tx)
     .await
-    .map_err(|e| TopemsError::DatabaseQuery(format!("Failed to assign superadmin role: {}", e)))?;
+    .map_err(|e| {
+        TopemsError::DatabaseQuery(format!("Failed to assign tenant_admin role: {}", e))
+    })?;
 
     // 6. Persist the default department as a tenant setting (for the HRM
     //    module to pick up when it provisions the org tree).
@@ -519,11 +522,12 @@ async fn seed_tenant_defaults(
     // 7. P1：0 公司租户供给时自动建一个默认法人主体，保证主体范围校验有落点。
     ensure_default_company(&mut *tx, tenant_id, tenant_name).await?;
 
-    // 8. tenant_admin 默认码集：唯一来源是 public.fn_tenant_admin_default_codes()。
-    //    角色本身复用全局模板（core_roles.name 全局唯一，见函数头 note），因此这里
-    //    做的是「缺则建角色、缺则补授权」，对存量租户同样幂等。
-    //    断言用「默认码集条数 == 实授条数」而不是差集：差集容易把平台码算漏。
-    ensure_tenant_admin_default_codes(tx).await?;
+    // 8. 字典供给：从平台租户模板复制激活字典（唯一实现在 DB 函数，应用层不再拼 SQL）。
+    sqlx::query("SELECT public.fn_seed_tenant_dicts($1)")
+        .bind(tenant_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| TopemsError::DatabaseQuery(format!("Failed to seed tenant dicts: {}", e)))?;
 
     Ok(admin_user_id)
 }
@@ -1611,7 +1615,7 @@ pub async fn get_tenant_users(
         match (params.search, params.role, params.status) {
         (Some(s), Some(r), Some(st)) => {
             sqlx::query_as(
-                "SELECT id, tenant_id, user_id, email, role, status, created_at, last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND email ILIKE $2 AND role = $3 AND status = $4 ORDER BY created_at DESC LIMIT $5 OFFSET $6"
+                "SELECT id, tenant_id, user_id, COALESCE(email, '') AS email, COALESCE(role, 'member') AS role, COALESCE(status, 'active') AS status, created_at::timestamptz AS created_at, last_login::timestamptz AS last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND email ILIKE $2 AND role = $3 AND status = $4 ORDER BY created_at DESC LIMIT $5 OFFSET $6"
             )
             .bind(tenant_id)
             .bind(format!("%{}%", s))
@@ -1624,7 +1628,7 @@ pub async fn get_tenant_users(
         }
         (Some(s), Some(r), None) => {
             sqlx::query_as(
-                "SELECT id, tenant_id, user_id, email, role, status, created_at, last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND email ILIKE $2 AND role = $3 ORDER BY created_at DESC LIMIT $4 OFFSET $5"
+                "SELECT id, tenant_id, user_id, COALESCE(email, '') AS email, COALESCE(role, 'member') AS role, COALESCE(status, 'active') AS status, created_at::timestamptz AS created_at, last_login::timestamptz AS last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND email ILIKE $2 AND role = $3 ORDER BY created_at DESC LIMIT $4 OFFSET $5"
             )
             .bind(tenant_id)
             .bind(format!("%{}%", s))
@@ -1636,7 +1640,7 @@ pub async fn get_tenant_users(
         }
         (Some(s), None, Some(st)) => {
             sqlx::query_as(
-                "SELECT id, tenant_id, user_id, email, role, status, created_at, last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND email ILIKE $2 AND status = $3 ORDER BY created_at DESC LIMIT $4 OFFSET $5"
+                "SELECT id, tenant_id, user_id, COALESCE(email, '') AS email, COALESCE(role, 'member') AS role, COALESCE(status, 'active') AS status, created_at::timestamptz AS created_at, last_login::timestamptz AS last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND email ILIKE $2 AND status = $3 ORDER BY created_at DESC LIMIT $4 OFFSET $5"
             )
             .bind(tenant_id)
             .bind(format!("%{}%", s))
@@ -1648,7 +1652,7 @@ pub async fn get_tenant_users(
         }
         (None, Some(r), Some(st)) => {
             sqlx::query_as(
-                "SELECT id, tenant_id, user_id, email, role, status, created_at, last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND role = $2 AND status = $3 ORDER BY created_at DESC LIMIT $4 OFFSET $5"
+                "SELECT id, tenant_id, user_id, COALESCE(email, '') AS email, COALESCE(role, 'member') AS role, COALESCE(status, 'active') AS status, created_at::timestamptz AS created_at, last_login::timestamptz AS last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND role = $2 AND status = $3 ORDER BY created_at DESC LIMIT $4 OFFSET $5"
             )
             .bind(tenant_id)
             .bind(r)
@@ -1660,7 +1664,7 @@ pub async fn get_tenant_users(
         }
         (Some(s), None, None) => {
             sqlx::query_as(
-                "SELECT id, tenant_id, user_id, email, role, status, created_at, last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND email ILIKE $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"
+                "SELECT id, tenant_id, user_id, COALESCE(email, '') AS email, COALESCE(role, 'member') AS role, COALESCE(status, 'active') AS status, created_at::timestamptz AS created_at, last_login::timestamptz AS last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND email ILIKE $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"
             )
             .bind(tenant_id)
             .bind(format!("%{}%", s))
@@ -1671,7 +1675,7 @@ pub async fn get_tenant_users(
         }
         (None, Some(r), None) => {
             sqlx::query_as(
-                "SELECT id, tenant_id, user_id, email, role, status, created_at, last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND role = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"
+                "SELECT id, tenant_id, user_id, COALESCE(email, '') AS email, COALESCE(role, 'member') AS role, COALESCE(status, 'active') AS status, created_at::timestamptz AS created_at, last_login::timestamptz AS last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND role = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"
             )
             .bind(tenant_id)
             .bind(r)
@@ -1682,7 +1686,7 @@ pub async fn get_tenant_users(
         }
         (None, None, Some(st)) => {
             sqlx::query_as(
-                "SELECT id, tenant_id, user_id, email, role, status, created_at, last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND status = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"
+                "SELECT id, tenant_id, user_id, COALESCE(email, '') AS email, COALESCE(role, 'member') AS role, COALESCE(status, 'active') AS status, created_at::timestamptz AS created_at, last_login::timestamptz AS last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND status = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"
             )
             .bind(tenant_id)
             .bind(st)
@@ -1693,7 +1697,7 @@ pub async fn get_tenant_users(
         }
         (None, None, None) => {
             sqlx::query_as(
-                "SELECT id, tenant_id, user_id, email, role, status, created_at, last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) ORDER BY created_at DESC LIMIT $2 OFFSET $3"
+                "SELECT id, tenant_id, user_id, COALESCE(email, '') AS email, COALESCE(role, 'member') AS role, COALESCE(status, 'active') AS status, created_at::timestamptz AS created_at, last_login::timestamptz AS last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) ORDER BY created_at DESC LIMIT $2 OFFSET $3"
             )
             .bind(tenant_id)
             .bind(page_size)
@@ -2079,7 +2083,7 @@ pub async fn get_tenant_stats(
     };
     let api_requests_today: i64 = match sqlx::query_scalar(
         r#"
-        SELECT COALESCE(SUM(api_calls_count), 0) 
+        SELECT COALESCE(SUM(api_calls_count), 0)::bigint 
         FROM public.core_tenant_usage 
         WHERE ($1::uuid IS NULL OR tenant_id = $1) AND period_start <= CURRENT_DATE AND period_end >= CURRENT_DATE
         "#,
@@ -2189,7 +2193,7 @@ pub async fn get_usage_metrics(
     };
     let api_requests_today: i64 = match sqlx::query_scalar(
         r#"
-        SELECT COALESCE(SUM(api_calls_count), 0) 
+        SELECT COALESCE(SUM(api_calls_count), 0)::bigint 
         FROM public.core_tenant_usage 
         WHERE ($1::uuid IS NULL OR tenant_id = $1) AND period_start <= CURRENT_DATE AND period_end >= CURRENT_DATE
         "#,

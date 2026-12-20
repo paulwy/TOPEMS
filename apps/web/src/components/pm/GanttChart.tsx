@@ -104,7 +104,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
     <Paper
       sx={{
         backgroundColor: 'background.paper',
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         border: '1px solid var(--divider)',
         overflow: 'hidden',
       }}
@@ -116,7 +116,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
           justifyContent: 'space-between',
           px: 4,
           py: 3,
-          backgroundColor: 'grey.50',
+          backgroundColor: 'var(--surface-2)',
           borderBottom: '1px solid var(--divider)',
         }}
       >
@@ -125,8 +125,8 @@ const GanttChart: React.FC<GanttChartProps> = ({
             onClick={() => scroll('left')}
             sx={{
               p: 1.5,
-              borderRadius: 1,
-              '&:hover': { backgroundColor: 'grey.200' },
+              borderRadius: 'var(--radius-sm, 4px)',
+              '&:hover': { backgroundColor: 'var(--surface-3)' },
             }}
             aria-label={i18n.t('components.gantt_chart.k0')}
           >
@@ -136,8 +136,8 @@ const GanttChart: React.FC<GanttChartProps> = ({
             onClick={() => scroll('right')}
             sx={{
               p: 1.5,
-              borderRadius: 1,
-              '&:hover': { backgroundColor: 'grey.200' },
+              borderRadius: 'var(--radius-sm, 4px)',
+              '&:hover': { backgroundColor: 'var(--surface-3)' },
             }}
             aria-label={i18n.t('components.gantt_chart.k1')}
           >
@@ -149,8 +149,8 @@ const GanttChart: React.FC<GanttChartProps> = ({
             onClick={() => handleZoom(-10)}
             sx={{
               p: 1.5,
-              borderRadius: 1,
-              '&:hover': { backgroundColor: 'grey.200' },
+              borderRadius: 'var(--radius-sm, 4px)',
+              '&:hover': { backgroundColor: 'var(--surface-3)' },
             }}
             aria-label={i18n.t('components.gantt_chart.k2')}
             title={i18n.t('components.gantt_chart.k3')}
@@ -169,8 +169,8 @@ const GanttChart: React.FC<GanttChartProps> = ({
             onClick={() => handleZoom(10)}
             sx={{
               p: 1.5,
-              borderRadius: 1,
-              '&:hover': { backgroundColor: 'grey.200' },
+              borderRadius: 'var(--radius-sm, 4px)',
+              '&:hover': { backgroundColor: 'var(--surface-3)' },
             }}
             aria-label={i18n.t('components.gantt_chart.k4')}
             title={i18n.t('components.gantt_chart.k5')}
@@ -187,7 +187,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
               height: 64,
               px: 3,
               py: 2,
-              backgroundColor: 'grey.50',
+              backgroundColor: 'var(--surface-2)',
               borderBottom: '1px solid var(--divider)',
               display: 'flex',
               alignItems: 'center',
@@ -214,7 +214,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
                   borderBottom: '1px solid var(--divider)',
                   display: 'flex',
                   alignItems: 'center',
-                  '&:hover': { backgroundColor: 'grey.50' },
+                  '&:hover': { backgroundColor: 'var(--surface-2)' },
                 }}
               >
                 <Box sx={{ overflow: 'hidden' }}>
@@ -267,7 +267,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
                     key={index}
                     sx={{
                       position: 'absolute',
-                      backgroundColor: 'grey.50',
+                      backgroundColor: 'var(--surface-2)',
                       px: 2,
                       py: 1,
                       fontSize: designTokens.typography.fontSize.scale['0.75rem'],
@@ -316,7 +316,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
                     sx={{
                       position: 'absolute',
                       top: 8,
-                      borderRadius: 3,
+                      borderRadius: 'var(--radius-lg, 12px)',
                       height: 32,
                       display: 'flex',
                       alignItems: 'center',
@@ -389,7 +389,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
         sx={{
           px: 4,
           py: 3,
-          backgroundColor: 'grey.50',
+          backgroundColor: 'var(--surface-2)',
           borderTop: '1px solid var(--divider)',
           display: 'flex',
           alignItems: 'center',
@@ -401,7 +401,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
             sx={{
               width: 12,
               height: 12,
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               backgroundColor: 'primary.main',
             }}
           />
@@ -419,7 +419,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
             sx={{
               width: 12,
               height: 12,
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               backgroundColor: 'success.dark',
             }}
           />
@@ -456,7 +456,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
             sx={{
               width: 12,
               height: 12,
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               backgroundColor: 'text.disabled',
             }}
           />

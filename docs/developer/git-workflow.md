@@ -38,11 +38,11 @@ git config --global core.editor "vim"  # 或 "code --wait"
 # 启用彩色输出
 git config --global color.ui auto
 
-# 设置换行符处理
-# macOS/Linux
-git config --global core.autocrlf input
-# Windows
-git config --global core.autocrlf true
+# 换行符：一律 false，交给仓库里的 .gitattributes 决定
+# autocrlf=true 会在检出时把文本文件写成 CRLF，而本仓的迁移账本与门禁基线是按字节
+# 校验的（行尾变一下 sha256 就变）。.gitattributes 已对字节敏感资产锁 eol=lf，
+# 全局再开 autocrlf 只会和它打架：本机门禁红、Linux CI 绿。
+git config --global core.autocrlf false
 
 # 设置拉取策略（推荐 rebase）
 git config --global pull.rebase true
@@ -300,6 +300,13 @@ git commit -m "docs(readme): 更新安装说明
 - **频繁提交**：不要积攒大量变更后才提交
 - **合理拆分**：大的功能拆分成多个小提交
 
+### 迁移文件与行尾（硬规则）
+
+- **迁移版本号只能由脚本分配**：`bash scripts/migration/new.sh <slug>` 取「磁盘最大值 / 当前时间」的较大者并原子占位。手排时间戳必然撞号——2026-12-09 菜单回填与 #1124 撞在 `20261209230000`；2026-12-10 `20261210120000` 同时挂 `erp_consolidation_account_mapping` 与 `rls_form_tables`，靠改号 + 重生 checksums 才收场。
+- **行尾固定 LF，清单只有一份**：哪些文件算「字节敏感」写在 `scripts/ci/eol-policy.json`，`scripts/ci/check-eol.mjs` 与 `scripts/dev/normalize-eol.py` 都读它。`.gitattributes` 是第二份表达，必须覆盖策略点名的每一类；`node scripts/ci/check-eol.mjs --policy-check` 用 `git check-attr` 逐条探针校验，少一条或写宽一条都判红——不靠「记得同步」。
+- **本机已被写成 CRLF**：`python scripts/dev/normalize-eol.py --apply` 修工作区（Windows 上通常没有 `python3`）；`node scripts/ci/check-eol.mjs` 全仓巡检，pre-commit 的 `eol-normalized` 只查暂存增量，CI 的 `gate-static-lite` 再全仓兜底。全部判断都读**索引 blob**，不读工作区——`git add` 之后又编辑文件时，判工作区会放过真正要提交的内容。
+- **别直接改 `.gitattributes` 就完事**：它是契约的一半。加一类文件要先改 `eol-policy.json`，再对齐 `.gitattributes`，两条门禁会告诉你有没有对不上。
+
 ---
 
 ## 工作流程
@@ -432,7 +439,7 @@ node scripts/ci/check-merge-protection.mjs  # 核对 main 的保护没被放松�
 - 要拿本地门禁替代，必须显式 `--allow-local-gates`，且该 head 最近一条 check-run 已满 60 分钟（`TOPEMS_LOCAL_GATE_MINUTES` 可调，见上面的「唯一例外」）。合并成功后脚本自动在 PR 留逐条门禁与结果的评论——没有这条评论的合并，事后无法区分「等过」和「跳过」。
 - **保护侧硬门**：main 的 `enforce_admins=true`。admin 身份也不能用 `gh pr merge --admin` 绕过红 check；`--admin` 紧急放行改成「临时关闭 `enforce_admins` → 合并 → 无论成败恢复」，并强制写放行台账。设置本身由 `scripts/ci/check-merge-protection.mjs` 核对（required 含 `ci-fast`、`enforce_admins=true`、审批数 ≥1、CODEOWNERS、必须解决评论、禁强推），改 `pr-merge.sh` 时 `preflight` 会顺手跑一遍。
 
-- 审批闸：从未有 APPROVED（零审批）；任一评审人的最新结论仍是 CHANGES_REQUESTED；唯一审批人就是作者本人（自审自合）。
+- 审批闸：从未有 APPROVED（零审批）；任一评审人的最新结论仍是 CHANGES_REQUESTED；审批人是作者本人，或与作者同属同人别名集（`paulwy`/`topmap163`，见 CODEOWNERS 归属约定）——均视为自审自合，拒绝合并。
 - CI 闸：**只有 `state=green` 才自动合并**。head 上出现失败检查 → 拒绝；仍停在 queued/pending/cancelled（runner 掉线、并发组掐轮）→ 视为「未判定」，本轮不合并，下一轮重判；不允许在没有结论的情况下裸合，也不允许拿本地等价门禁替代 CI 结论（见下面的唯一例外）。
 - **`cancelled` 是「未判定」，不是「红」**：runner 掉线/重启、或并发组掐掉整轮时，该轮全部 job 都记成 `cancelled`，`gh pr checks` 把它显示成 `fail`。按红处理会把同一 head sha 永久钉在「已判不合入」，重试也没用（2026-12-11 #1364 就这么躺了 6 小时）。自动化不要解析 `gh pr checks` 文本，直接读 `--ci-state` 的 `state=` 字段；`cancelled` 与 `pending` 同级处理：都算「未判定」，本轮只记「等 CI」，不批准、不合并，也不用本地门禁替代放行——按绿放行等于无 CI 合入，按红处理等于永久钉死，两头都错。
 - 只有 `state=red` 才允许记「不合入」结论；`state=error` 是状态未知，同样不合入并在 PR 留评论。`cancelled`/`pending`/`empty` 属环境未判定，不得进入「同 sha 不重复处理」的去重，下一轮必须重判。
@@ -579,6 +586,8 @@ git push origin develop
 - 新增或收窄路径前先读 `.github/CODEOWNERS`，确认目标 pattern 已有 ≥2 个 handle；不足就同一条 PR 里把对侧账号补上，再提交。
 - 生产执行类脚本（`scripts/ops/`）的风险在「被执行」而非「被改」：合并前由非作者一侧给出证据（`bash -n`、`shellcheck`、目标脚本只读试跑或 `--dry-run` 输出），缺证据直接 request changes。
 - 推送身份与作者一致：`paulwy` 作者的分支必须以 `paulwy` 身份推送，否则最近一次 push 的审批要求会让「作者」与「最后推送者」互锁。
+- **同人别名互批不计审批**：`paulwy`（WangYu）与 `topmap163`（topmap@163.com）是同一人在本机的双账号——两把本机私钥、不同指纹（`paulwy@macmini-topems` / `topmap163@xingzhai`），但都在这台机器上操作。别名集内互相 APPROVE 等同自审自合，闸门（`scripts/pr-merge.sh`）直接拒绝；别名集可用 `TOPEMS_SELF_ACCOUNTS` 覆盖。
+- **独立第三方评审人 = `hbtykj`**：作者与推送者之外、不在上述别名集内的账号。涉及生产执行类脚本（`scripts/ops/`、`scripts/release/`）、发布/重启/数据库变更的改动，必须经 `hbtykj` 批准；别名集内的批准只算自查，不构成复核。
 - 切换身份的封装 `topems-push-as-author <branch>` **只在装有 `paulwy` 私钥的机器上可用**，不要假设每台机器都有。它没有进仓库 `scripts/`，是机器级命令：先 `type topems-push-as-author` 确认，报 not found 就说明本机没装。
 - 本机 `air` 只有 `topmap163` 私钥（见 `AGENTS.md` 环境前提），没有 `paulwy` 私钥，所以本机**无法**以 `paulwy` 身份推送。口径是：在 `air` 上提交与推送都用 `topmap163`（`git log -1 --format='%an <%ae>'` 自查署名）；接手别人的 `paulwy` 分支时，要么换到有该私钥的机器上推，要么先确认 PR 作者与最后推送者已同为人，别在本机硬推。
 
@@ -922,6 +931,29 @@ git commit
 
 # 或中止合并
 git merge --abort
+```
+
+#### 三个必冲突的生成物/追加物
+
+这三处冲突**不是**「谁写错了」，是文件形态决定的，按下面处理，不要手工抠 `<<<<<<<`：
+
+**`docs/api/openapi.json`** —— `openapi-gen` 生成的单行 JSON。任何两个加端点的 PR 都会整文件冲突，块内是 2.5MB 不可读内容。按三方语义合并，再跑覆盖门禁复验：
+
+```bash
+python3 scripts/ci/merge-openapi-conflict.py     # 逐 path/operation 取「只有一侧改」的那侧
+node scripts/ci/check-openapi-coverage.cjs      # 必须 PASS：missing/extra 均不超出基线
+git add docs/api/openapi.json
+```
+
+脚本打印 `真冲突点 = N`：为 0 才能 `git add`；非 0 说明两侧改了同一处注解，只能重新生成（`bash scripts/ci/regen-derived.sh --with-openapi`）再比较，不能硬合并。
+
+**`docs/audit/**/遗留问题总清单*.md`** —— 只追加的清单，所有人都在文末加一节。`.gitattributes` 已挂 `merge=union`（两侧新增行都保留），正常情况下不会再报冲突；如果仍然报了，说明两侧改了同一段**既有**内容，那要人工判断保留哪边。
+
+**`docs/audit/README.md` / `docs/quality/README.md`** —— 索引文件，由 `scripts/generate-docs-index.mjs` 生成（文件头写着「勿手改」）。加一份审计报告就会改它，所以两个带审计报告的 PR 必冲突。不要手工合并条目，直接重生：
+
+```bash
+node scripts/generate-docs-index.mjs   # 会覆盖两个 README，条目取磁盘真实文件
+git add docs/audit/README.md docs/quality/README.md
 ```
 
 ### 同步上游仓库

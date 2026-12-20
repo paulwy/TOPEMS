@@ -333,7 +333,7 @@ const MobileWorkbenchPage: React.FC = () => {
           elevation={0}
           sx={{
             p: 2.5,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             mb: 3,
             background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
             color: 'common.white',
@@ -402,7 +402,7 @@ const MobileWorkbenchPage: React.FC = () => {
                     elevation={0}
                     sx={{
                       p: 2,
-                      borderRadius: 2,
+                      borderRadius: 'var(--radius-md, 8px)',
                       border: 1,
                       borderColor: 'divider',
                       position: 'relative',
@@ -413,7 +413,7 @@ const MobileWorkbenchPage: React.FC = () => {
                         sx={{
                           width: 36,
                           height: 36,
-                          borderRadius: 1.5,
+                          borderRadius: 'var(--radius-md, 8px)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -443,7 +443,7 @@ const MobileWorkbenchPage: React.FC = () => {
               elevation={0}
               sx={{
                 p: 2,
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 mb: 3,
                 border: 1,
                 borderColor: 'divider',
@@ -502,7 +502,7 @@ const MobileWorkbenchPage: React.FC = () => {
                           sx={{
                             width: 48,
                             height: 48,
-                            borderRadius: 2,
+                            borderRadius: 'var(--radius-md, 8px)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -526,7 +526,7 @@ const MobileWorkbenchPage: React.FC = () => {
             <Paper
               elevation={0}
               sx={{
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 border: 1,
                 borderColor: 'divider',
                 overflow: 'hidden',

@@ -5,7 +5,7 @@
 # 复刻 CI frontend-test（unit + 5 分片）与 frontend-coverage 两个 job：
 #   1. pnpm --filter topems-portal test:unit
 #   2. pnpm --filter topems-portal test:shard:1..5
-#   3. pnpm --filter topems-portal test:coverage（vitest.config.ts 内置覆盖率阈值）
+#   3. unit + shard-1..5 各跑一次 --coverage，再用 scripts/merge-coverage.mjs 合并
 #
 # 注意：apps/web 的 test:all 用 `;` 串联，分片失败不会短路，不能作为门禁；
 #       这里用 `&&` 显式串联，任一失败立即非 0。
@@ -55,8 +55,14 @@ for i in 1 2 3 4 5; do
     step_end "shard $i"
 done
 
-step "覆盖率（阈值来自 apps/web/vitest.config.ts）"
-pnpm --filter topems-portal test:coverage
+step "覆盖率（与 CI 同构：unit + 5 分片，逐片出报告后合并）"
+COV_DIR="apps/web/coverage-raw"
+rm -rf "$COV_DIR" apps/web/coverage
+pnpm --filter topems-portal exec vitest run --project unit --coverage --coverage.reportsDirectory="$COV_DIR/unit"
+for i in 1 2 3 4 5; do
+    pnpm --filter topems-portal exec vitest run --project component --shard="$i/5" --coverage --coverage.reportsDirectory="$COV_DIR/shard-$i"
+done
+node scripts/merge-coverage.mjs --in "$COV_DIR" --out apps/web/coverage
 step_end "coverage"
 
 echo "PASS: 前端全量验证通过（总耗时 $(( $(date +%s) - TOTAL_START ))s）"

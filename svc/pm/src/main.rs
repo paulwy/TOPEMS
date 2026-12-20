@@ -77,9 +77,15 @@ async fn main() -> Result<()> {
     let workflow_url =
         std::env::var("WORKFLOW_SERVICE_URL").unwrap_or_else(|_| "http://localhost:8000".into());
     let jwt_secret = ctx.auth_state.jwt_secret.clone();
-    let workflow_client = match TypedServiceClient::<WorkflowApi>::from_env_default()
-        .and_then(|c| c.with_service_token(&jwt_secret, "pm-service", &["workflow:read"]))
-    {
+    let workflow_client = match TypedServiceClient::<WorkflowApi>::from_env_default().and_then(
+        |c| {
+            c.with_service_token(
+                &jwt_secret,
+                "pm-service",
+                &["workflow:read", "workflow:write"],
+            )
+        },
+    ) {
         Ok(client) => {
             tracing::info!(
                 "🔗 工作流服务客户端初始化成功（service token）: {}",
