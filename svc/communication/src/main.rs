@@ -193,6 +193,10 @@ async fn main() -> anyhow::Result<()> {
             post(notification::unarchive_notification),
         )
         .route(
+            "/notification/notifications/read",
+            delete(notification::delete_read_notifications),
+        )
+        .route(
             "/notification/notifications/{id}",
             delete(notification::delete_notification),
         )

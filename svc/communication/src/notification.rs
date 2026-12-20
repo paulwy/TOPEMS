@@ -1489,6 +1489,110 @@ pub async fn delete_all_notifications(
     }
 }
 
+/// 删除当前用户已读的通知（移动端「清空已读」）
+///
+/// 上游长期没有这个语义：`DELETE /notification/notifications/{id}` 会把字面量 `read`
+/// 当成 id 解析成 400，移动端只能返回「成功空操作」，用户点完清空、刷新后已读通知还在。
+/// 这里补真实查询：只清 `is_read = TRUE` 且未软删的本人通知。
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["communication:notification:write"])),
+    path = "/notification/notifications/read",
+    // 与 mobile 的同名 handler 撞 operationId；显式给新端点加域后缀，
+    // 避免生成器去重时把「已文档化」的 mobile 端点改名。
+    operation_id = "delete_read_notifications_communication",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "notification"
+)]
+pub async fn delete_read_notifications(
+    State(db): State<Db>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+) -> Response {
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        tracing::error!("rls txn missing: RLS 事务中间件未注入");
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
+    };
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 RLS 事务作用域失败: {}", e);
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
+        }
+    };
+
+    let user_id = match Uuid::parse_str(&claims.sub) {
+        Ok(id) => id,
+        Err(e) => {
+            tracing::error!("Invalid user ID: {}", e);
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
+        }
+    };
+
+    tracing::info!("Deleting read notifications for user: {}", claims.username);
+
+    let result = sqlx::query(only_own_schema_query!(
+        "public",
+        "UPDATE public.core_notifications SET deleted_at = NOW() \
+         WHERE user_id = $1 AND is_read = TRUE AND deleted_at IS NULL"
+    ))
+    .bind(user_id)
+    .execute(&mut scope)
+    .await;
+
+    match result {
+        Ok(r) => Json(serde_json::json!({
+            "success": true,
+            "message": format!("Deleted {} read notifications", r.rows_affected()),
+            "data": {
+                "deleted_count": r.rows_affected()
+            }
+        }))
+        .into_response(),
+        Err(e) => {
+            tracing::error!("Failed to delete read notifications: {}", e);
+            err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": format!("Failed to delete read notifications: {}", e),
+                    "data": null,
+                    "code": 500
+                }),
+            )
+        }
+    }
+}
+
 /// 获取单个通知详情
 #[utoipa::path(
     get,

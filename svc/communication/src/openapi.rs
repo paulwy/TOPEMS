@@ -195,6 +195,7 @@ fn _health() {}
         crate::notification::archive_notification,
         crate::notification::unarchive_notification,
         crate::notification::delete_all_notifications,
+        crate::notification::delete_read_notifications,
         crate::notification::update_archive_config,
         crate::notification::run_auto_archive,
         crate::notification::create_template,
