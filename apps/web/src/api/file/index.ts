@@ -39,6 +39,32 @@ export interface AttachmentListParams {
   entity_id?: string;
 }
 
+/** 上传响应里的文件引用（不同场景字段名有 url / path 两种） */
+export interface UploadedFileRef {
+  url?: string;
+  path?: string;
+}
+
+/**
+ * 上传单个文件并解析出可持久化的地址：优先 `url`，回落 `path`。
+ *
+ * 用于所有「表单要存一个地址」的场景——不要再把 `URL.createObjectURL(file)`
+ * 或空 Blob 的地址写进业务字段（那是浏览器会话内死链）。
+ * 解析不出地址时抛错，让调用方按失败处理，而不是静默落一个空字符串。
+ */
+export async function uploadAndResolveUrl(
+  file: File,
+  options: UploadOptions = {}
+): Promise<string> {
+  const response = await fileApi.upload<{ files?: UploadedFileRef[] }>(file, options);
+  const uploaded = response.data?.files?.[0];
+  const url = uploaded?.url || uploaded?.path;
+  if (!url) {
+    throw new Error(response.message || '');
+  }
+  return url;
+}
+
 export const fileApi = {
   /**
    * 上传。返回值形状取决于调用场景（业务附件是 `Attachment`，文档中心是

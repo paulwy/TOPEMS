@@ -80,10 +80,21 @@ function psql(url, sql) {
 function extractValues(definition) {
   const values = [];
   const re = /'((?:[^']|'')*)'/g;
+  // `ANY(string_to_array('a,b,c', ','))` 的字面量是「一整串 + 分隔符」两个引号片段，
+  // 直接取值会把 `active,inactive` 和 `,` 当成两个候选值（伪值），与词表口径分叉。
+  // 这里按 string_to_array 的语义把 payload 再切开。
+  const isStringToArray = /string_to_array/i.test(definition);
   let m;
   while ((m = re.exec(definition)) !== null) {
     const v = m[1].replaceAll("''", "'");
-    const parts = v.startsWith("{") && v.endsWith("}") ? v.slice(1, -1).split(",") : [v];
+    // string_to_array 的第二个字面量是分隔符本身（',' 等），不是候选值。
+    if (isStringToArray && /^[^A-Za-z0-9_]+$/.test(v)) continue;
+    const parts =
+      isStringToArray && v.includes(",") && v !== ","
+        ? v.split(",")
+        : v.startsWith("{") && v.endsWith("}")
+          ? v.slice(1, -1).split(",")
+          : [v];
     for (const part of parts.map((x) => x.trim()).filter(Boolean)) {
       if (!values.includes(part)) values.push(part);
     }
@@ -110,6 +121,11 @@ function buildCatalog(url) {
       join pg_namespace n on n.oid = c.relnamespace
       where con.contype = 'c'
         and n.nspname not in ('pg_catalog', 'information_schema')
+        -- 归档与废弃表不参与状态词表基线：它们只读、不再演进，
+        -- 混进来会把 drop_/deprecated 的历史约束当成现行口径。
+        and n.nspname not like 'archive%'
+        and c.relname not like '\\_deprecated\\_%'
+        and c.relname not like 'drop\\_%'
         and exists (
           select 1
           from unnest(con.conkey) k
@@ -157,6 +173,9 @@ function buildCatalog(url) {
         and ty.typtype <> 'e'
         and ty.typname not in ('json', 'jsonb')
         and n.nspname not in ('pg_catalog', 'information_schema')
+        and n.nspname not like 'archive%'
+        and c.relname not like '\\_deprecated\\_%'
+        and c.relname not like 'drop\\_%'
         and not exists (
           select 1 from pg_constraint con
           where con.conrelid = c.oid and con.contype = 'c'

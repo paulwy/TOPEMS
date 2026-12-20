@@ -90,7 +90,7 @@ export const StatisticsCards: React.FC<StatisticsCardsProps> = ({
         <Paper
           key={index}
           sx={{
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             p: 4,
             boxShadow: 1,
             border: 1,
@@ -102,7 +102,7 @@ export const StatisticsCards: React.FC<StatisticsCardsProps> = ({
               sx={{
                 width: 40,
                 height: 40,
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 ...semanticTileSx(card.key, 0.14),
                 display: 'flex',
                 alignItems: 'center',

@@ -100,18 +100,37 @@ vi.mock('@/api/qms/inspection', () => ({
 }));
 vi.mock('@/api/crm/customer', () => ({
   customerApi: {
-    list: vi.fn(async () => samples.crm),
-    create: vi.fn(async () => ({})),
-    update: vi.fn(async () => ({})),
-    delete: vi.fn(async () => ({})),
+    // 页面读 res.data.customers（PaginatedResponse），裸数组会让下拉为空、列表页崩在 data 上。
+    list: vi.fn(async () => ({
+      success: true,
+      data: { customers: samples.crm, total: samples.crm.length, items: samples.crm },
+    })),
+    create: vi.fn(async () => ({ success: true, data: {} })),
+    update: vi.fn(async () => ({ success: true, data: {} })),
+    delete: vi.fn(async () => ({ success: true, data: {} })),
   },
 }));
 vi.mock('@/api/erp/core/salesOrder', () => ({
   salesOrderApi: {
-    list: vi.fn(async () => samples.erp),
-    create: vi.fn(async () => ({})),
-    update: vi.fn(async () => ({})),
-    delete: vi.fn(async () => ({})),
+    // 页面读 res.data.orders / res.data.total，且另有 stats() 取服务端分状态计数。
+    list: vi.fn(async () => ({
+      success: true,
+      data: { orders: samples.erp, total: samples.erp.length },
+    })),
+    stats: vi.fn(async () => ({
+      success: true,
+      data: {
+        by_status: [{ status: 'confirmed', count: samples.erp.length }],
+        total: samples.erp.length,
+      },
+    })),
+    create: vi.fn(async () => ({ success: true, data: {} })),
+    update: vi.fn(async () => ({ success: true, data: {} })),
+    delete: vi.fn(async () => ({ success: true, data: {} })),
+    approve: vi.fn(async () => ({ success: true, data: {} })),
+    ship: vi.fn(async () => ({ success: true, data: {} })),
+    complete: vi.fn(async () => ({ success: true, data: {} })),
+    cancel: vi.fn(async () => ({ success: true, data: {} })),
   },
 }));
 vi.mock('@/api/wms/inbound', () => ({

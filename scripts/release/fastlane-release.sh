@@ -306,7 +306,12 @@ fi
 
 stage "6/10 构建 topems-server（release）"
 build_start="$(date +%s)"
-( cd "$WT" && CARGO_TARGET_DIR="$HOME/cargo-target/topems" cargo build --release --locked -p topems-server ) >>"$LOG" 2>&1
+# 构建身份必须显式注入：这里是在 `git worktree add --detach` 出来的树上编，HEAD 处于
+# detached 状态，`ref` 只能来自这里的 TOPEMS_BUILD_REF；提交号也以 MAIN_SHA 为准，
+# 免得 build.rs 拿工作树的 HEAD 或者（在无 .git 环境里）什么都拿不到。
+# 少了这个 export，产物就不带身份，install-release.sh 的自证会判「不可验证」。
+( cd "$WT" && TOPEMS_BUILD_SHA="$MAIN_SHA" TOPEMS_BUILD_REF="main" \
+    CARGO_TARGET_DIR="$HOME/cargo-target/topems" cargo build --release --locked -p topems-server ) >>"$LOG" 2>&1
 rc=$?
 BUILD_SECS=$(( $(date +%s) - build_start ))
 if [ "$rc" -ne 0 ]; then

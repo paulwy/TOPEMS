@@ -77,7 +77,7 @@ export const DesignerCanvas: React.FC<DesignerCanvasProps> = ({
         position: 'relative',
         height: 600,
         overflow: 'auto',
-        bgcolor: 'grey.50',
+        bgcolor: 'var(--surface-2)',
         backgroundImage: `radial-gradient(circle, ${theme.palette.grey['300']} 1px, transparent 1px)`,
         backgroundSize: `${20 * canvasZoom}px ${20 * canvasZoom}px`,
       }}
@@ -235,7 +235,7 @@ export const DesignerCanvas: React.FC<DesignerCanvasProps> = ({
           alignItems: 'center',
           px: 0.5,
           py: 0.25,
-          borderRadius: 1,
+          borderRadius: 'var(--radius-sm, 4px)',
           bgcolor: designTokens.colors.common.white,
           boxShadow: 1,
           zIndex: (theme) => theme.zIndex.contentLayer,

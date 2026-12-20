@@ -344,7 +344,7 @@ export default function QmsInspectionDetailPage() {
             >
               <Paper
                 variant='outlined'
-                sx={{ p: 2, borderRadius: 2 }}
+                sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)' }}
               >
                 <Typography
                   variant='caption'
@@ -372,7 +372,7 @@ export default function QmsInspectionDetailPage() {
         <>
           <Paper
             variant='outlined'
-            sx={{ p: 2, borderRadius: 2 }}
+            sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)' }}
           >
             <Stack
               sx={{
@@ -623,7 +623,7 @@ export default function QmsInspectionDetailPage() {
       content: (
         <Paper
           variant='outlined'
-          sx={{ p: 2, borderRadius: 2 }}
+          sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)' }}
         >
           <Typography
             variant='subtitle2'

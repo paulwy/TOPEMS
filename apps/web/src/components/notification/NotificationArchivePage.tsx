@@ -137,7 +137,7 @@ const NotificationArchivePage: React.FC = () => {
       <Box
         sx={(t) => ({
           bgcolor: 'warning.50',
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           p: 2,
           mb: 2,
           border: 1,
@@ -304,7 +304,7 @@ const ArchiveConfigModal: React.FC<ArchiveConfigModalProps> = ({ config, onClose
                 padding: `${designTokens.spacing.sm} 12px`,
                 border: '1px solid',
                 borderColor: theme.palette.grey[300],
-                borderRadius: 8,
+                borderRadius: 'var(--radius-md, 8px)',
                 outline: 'none',
               }}
             />
@@ -337,7 +337,7 @@ const ArchiveConfigModal: React.FC<ArchiveConfigModalProps> = ({ config, onClose
                 padding: `${designTokens.spacing.sm} 12px`,
                 border: '1px solid',
                 borderColor: theme.palette.grey[300],
-                borderRadius: 8,
+                borderRadius: 'var(--radius-md, 8px)',
                 outline: 'none',
               }}
             />

@@ -63,7 +63,7 @@ export const RadarChart: React.FC<RadarChartProps> = ({
             contentStyle={{
               backgroundColor: chartTheme.tooltipBg,
               border: `1px solid ${chartTheme.borderColor}`,
-              borderRadius: 8,
+              borderRadius: 'var(--radius-md, 8px)',
               boxShadow: designTokens.shadows.md,
             }}
           />

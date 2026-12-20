@@ -164,7 +164,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   backgroundColor: 'var(--surface-2)',
-                  borderRadius: 8,
+                  borderRadius: 'var(--radius-md, 8px)',
                   padding: 2,
                 }}
               >
@@ -273,7 +273,9 @@ export const ChartCard: React.FC<ChartCardProps> = ({
         {loading ? (
           <div className={styles.il6}>
             <Skeleton sx={{ width: '33%', height: 16 }} />
-            <Skeleton sx={{ width: '100%', height: height - 40, borderRadius: 8 }} />
+            <Skeleton
+              sx={{ width: '100%', height: height - 40, borderRadius: 'var(--radius-md, 8px)' }}
+            />
           </div>
         ) : error ? (
           <div className={styles.il7}>

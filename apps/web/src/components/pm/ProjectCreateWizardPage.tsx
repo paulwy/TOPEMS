@@ -18,7 +18,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
 const PaperInfo: React.FC<{ title: string; value: string }> = ({ title, value }) => (
-  <Box sx={{ p: 2, bgcolor: 'background.default', borderRadius: 1 }}>
+  <Box sx={{ p: 2, bgcolor: 'background.default', borderRadius: 'var(--radius-sm, 4px)' }}>
     <Typography
       variant='caption'
       color='text.secondary'

@@ -1,6 +1,6 @@
 #!/bin/bash
 # =====================================================================
-# install-release.sh — xingzhai 侧安装（校验 → 备份 → 替换 → 重启 → 探针 → 留痕）
+# install-release.sh — xingzhai 侧安装（校验 → 备份 → 替换 → 重启 → 探针 → 构建号自证 → 留痕）
 # =====================================================================
 # 用法: ./install-release.sh <pkg.tar.gz>
 # 替换之后的任何失败都会自动回滚到 bin/topems-server.prev 并重启，然后 exit 1。
@@ -40,6 +40,45 @@ probe_nginx() { curl -sk -o /dev/null -w '%{http_code}' --max-time 5 https://loc
 probe_menu()  { ( cd "$REPO" && python3 scripts/audit_menu_consistency.py >/tmp/menu-gate.log 2>&1 ); echo $?; }
 restart()     { launchctl kickstart -k "gui/$uid/$LABEL" >/dev/null 2>&1 || true; }
 
+# 运行中进程自报的构建身份：输出「完整 sha<TAB>dirty」。
+# 拿不到时输出明确的成因标记，不许把三种情况混成一句「没有」：
+#   <absent>      /api/info 通了但 JSON 里没有 build.sha（二进制不带身份）
+#   <unreachable> 两个入口都取不到可解析的 JSON（进程/nginx 有问题，或路由不通）
+# 2026-12-19 新增：此前「新版到底有没有上线」只能靠业务数字反推——账本里的 commit
+# 来自包内 VERSION（air 认为它打了什么），从来没和进程实际在跑的东西对过账。
+# 现在二进制自带 build.sha（lib/shared-core/build.rs 编译期注入），这里直接比对。
+# 两个入口都试：nginx(443) 是外部真实路径；BFF(8099) 直连进程，绕开 nginx 也能判。
+runtime_build() {
+  local url body parsed
+  for url in "https://localhost/api/info" "http://127.0.0.1:8099/api/info"; do
+    body="$(curl -sk --max-time 5 "$url" 2>/dev/null || true)"
+    [ -n "$body" ] || continue
+    parsed="$(printf '%s' "$body" | /usr/bin/python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    print("<unreachable>")
+    raise SystemExit(0)
+if not isinstance(d, dict):
+    print("<unreachable>")
+    raise SystemExit(0)
+b = d.get("build") or {}
+sha = b.get("sha") or ""
+print("%s\t%d" % (sha, 1 if b.get("dirty") else 0) if sha else "<absent>")
+' 2>/dev/null || true)"
+    # <unreachable> 只是这个入口不可用（nginx 未起、路由挡了），继续试下一个入口；
+    # 只有真拿到 JSON 结论（sha 或 <absent>）才据此下判断。
+    case "$parsed" in
+      ""|"<unreachable>") continue ;;
+      *) printf '%s' "$parsed"; return 0 ;;
+    esac
+  done
+  printf '%s' "<unreachable>"
+  return 1
+}
+short9() { printf '%s' "$1" | cut -c1-9; }
+
 installed=0
 rollback() {
   log "!! 回滚：恢复 .prev 并重启"
@@ -63,7 +102,7 @@ fail() {
 expected="$(awk '{print $1}' "$pkg.sha256")"
 actual="$(shasum -a 256 "$pkg" | awk '{print $1}')"
 [ "$expected" = "$actual" ] || die "sha256 不匹配：期望 $expected 实际 $actual"
-log "[1/6] sha256 校验通过: $actual"
+log "[1/7] sha256 校验通过: $actual"
 
 # ---------- 2 解包校验 ----------
 name="$(basename "$pkg" .tar.gz)"
@@ -72,7 +111,7 @@ rm -rf "$stage"
 tar xzf "$pkg" -C "$RELEASES"
 [ -x "$stage/topems-server" ] || fail "包内缺 topems-server"
 file "$stage/topems-server" | grep -q arm64 || fail "架构不是 arm64"
-log "[2/6] 解包: $stage"
+log "[2/7] 解包: $stage"
 log "      $(grep -E '^(commit|toolchain)=' "$stage/VERSION" | tr '\n' ' ')"
 # ---------- 2.5 包来源校验（2026-12-08 新增，2026-12-11 改为硬校验）----------
 # 目的：拦住「在别的机器/本地分支构建、commit 根本不在 origin/main」的包。
@@ -122,7 +161,7 @@ fi
 
 # ---------- 3 备份当前二进制 ----------
 cp -p "$BIN" "$PREV"
-log "[3/6] 已备份 → $PREV"
+log "[3/7] 已备份 → $PREV"
 
 # ---------- 4 替换 + 重启 ----------
 installed=1
@@ -196,7 +235,7 @@ else
   log "      DSN 断言通过：$(mask_dsn "${dsn%%\?*}")"
 fi
 
-log "[4/6] 已替换并重启 $LABEL"
+log "[4/7] 已替换并重启 $LABEL"
 
 # ---------- 5 探针 ----------
 # 窗口 120s：kickstart -k 先等旧进程优雅停机（实测 ~13s），新进程再初始化
@@ -210,39 +249,80 @@ done
 [ "$ok" = "1" ] || fail "BFF /health 未在 120s 内恢复"
 
 bff="$(probe_bff)"; ngx="$(probe_nginx)"; menu="$(probe_menu)"
-log "[5/6] 探针: BFF=$bff nginx=$ngx menu-gate-exit=$menu"
+log "[5/7] 探针: BFF=$bff nginx=$ngx menu-gate-exit=$menu"
 [ "$bff" = "200" ] || fail "BFF 探针异常"
 [ "$ngx" = "200" ] || fail "nginx 探针异常"
 [ "$menu" = "0" ]   || fail "菜单门禁未通过（详见 /tmp/menu-gate.log）"
 
-# ---------- 6 留痕 ----------
+# ---------- 6 构建号自证（2026-12-19 新增）----------
+# 判据：进程自报的 build.sha 必须等于包内 VERSION 的 commit（前 9 位比对，与账本
+# commit 宽度一致）。这一条不通就说明「刚装进去的东西」和「正在跑的东西」不是一个
+# 提交——要么被另一路发布覆盖，要么包装的根本不是它说的那个构建，两种都必须回滚。
+# 逃生门 TOPEMS_ALLOW_NO_BUILD_IDENTITY=1：仅用于回滚到带身份之前的旧包时手工放行。
 commit="$(grep '^commit=' "$stage/VERSION" | cut -d= -f2)"
+probe_build_id() {
+  local reported
+  reported="$(runtime_build || true)"
+  reported_sha="$(printf '%s' "$reported" | cut -f1)"
+  reported_dirty="$(printf '%s' "$reported" | cut -f2)"
+  case "$reported_sha" in
+    "<absent>"|"<unreachable>"|"")
+      if [ "${TOPEMS_ALLOW_NO_BUILD_IDENTITY:-0}" = "1" ]; then
+        echo "警告：/api/info 未报 build.sha（${reported_sha:-<empty>}），按 TOPEMS_ALLOW_NO_BUILD_IDENTITY=1 放行（生产 commit 无法机器核对）" >&2
+        verified="absent-allowed"
+        reported_sha=""
+        return 0
+      fi
+      if [ "$reported_sha" = "<unreachable>" ]; then
+        fail "构建号自证失败：https://localhost/api/info 与 http://127.0.0.1:8099/api/info 都取不到可解析的 JSON —— 这不是「没身份」，是 /api/info 本身不可用（先查 nginx 与进程）"
+      fi
+      fail "构建号自证失败：/api/info 里没有 build.sha，无法证明生产在跑 ${commit}（二进制未带构建身份；确认 fastlane 是否注入了 TOPEMS_BUILD_SHA）"
+      ;;
+  esac
+  if [ "$(short9 "$reported_sha")" != "$(short9 "$commit")" ]; then
+    fail "构建号自证失败：进程自报 ${reported_sha}，包内 VERSION 声明 ${commit} —— 生产跑的不是这个包（另有发布覆盖？）"
+  fi
+  if [ "$reported_dirty" = "1" ]; then
+    fail "构建号自证失败：产物标记 dirty=1（工作树有未提交改动），发布不接受 dirty 包"
+  fi
+  verified="yes"
+  log "[6/7] 构建号自证通过：进程=$(short9 "$reported_sha") 包=$(short9 "$commit")"
+}
+verified="no"; reported_sha=""; reported_dirty=""
+probe_build_id
+
+# ---------- 7 留痕 ----------
 {
   echo "## $(date '+%Y-%m-%d %H:%M:%S') ${commit}"
   echo "- 包: $(basename "$pkg")"
   echo "- sha256: ${actual}"
   echo "- 探针: BFF=${bff} nginx=${ngx} menu=${menu}"
+  echo "- 构建号自证: verified=${verified} 进程自报=${reported_sha:-<无>}"
   echo "- 回滚锚点: bin/topems-server.prev（$(stat -f '%Sm' -t '%Y-%m-%d %H:%M:%S' "$PREV")）"
   echo ""
 } >> "$RELEASES/RELEASES.md"
 
-# 发布账本：记录"哪一份二进制真的在跑"，供 health-gate 比对未留痕替换
-/usr/bin/python3 - "$REPO/ops/release-ledger.jsonl" "$BIN" "$commit" "$(basename "$pkg")" <<'PY'
+# 发布账本：记录"哪一份二进制真的在跑"，供 health-gate 比对未留痕替换。
+# reported_sha / verified 是「进程自己说的」与「有没有对上账」，与 commit（包内声明）
+# 分开存：只有这两列才反映生产实际，出问题时可一眼看出是包装错了还是被覆盖了。
+/usr/bin/python3 - "$REPO/ops/release-ledger.jsonl" "$BIN" "$commit" "$(basename "$pkg")" "$reported_sha" "$verified" <<'PY'
 import hashlib, json, sys, datetime, os
-path, binp, commit, pkg = sys.argv[1:5]
+path, binp, commit, pkg, reported_sha, verified = sys.argv[1:7]
 h = hashlib.sha256(open(binp, "rb").read()).hexdigest()
 os.makedirs(os.path.dirname(path), exist_ok=True)
 rec = {"installed_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
-       "bin_sha256": h, "size": os.path.getsize(binp), "commit": commit, "pkg": pkg, "via": "install-release.sh"}
+       "bin_sha256": h, "size": os.path.getsize(binp), "commit": commit, "pkg": pkg,
+       "via": "install-release.sh",
+       "reported_sha": reported_sha or None, "verified": verified}
 open(path, "a", encoding="utf-8").write(json.dumps(rec, ensure_ascii=False) + "\n")
 PY
 # 落盘当前二进制的 sha，供人工核对（此前只有旧 installer 写这个文件，长期不同步）
 shasum -a 256 "$BIN" | awk '{print $1"  topems-server"}' > "$REPO/bin/topems-server.sha256"
 
 installed=0
-log "[6/6] 发布完成，记录已写入 $RELEASES/RELEASES.md"
+log "[7/7] 发布完成，记录已写入 $RELEASES/RELEASES.md"
 
-# ---------- 7 保留策略 ----------
+# ---------- 8 保留策略 ----------
 # 只装不清会让 releases/ 无限膨胀：2026-12-11 一天装了 5 次，从 810M 涨到 2.0G。
 # 默认留最近 3 份（目录 + tar.gz + sha256 成组），并始终保留账本里正在跑的那份。
 # 保留策略失败不影响本次发布——发布已经成功落地，清理是后续动作。

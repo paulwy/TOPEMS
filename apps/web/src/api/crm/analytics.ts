@@ -5,7 +5,17 @@
  */
 import { apiClient } from '../client';
 
-export type Period = 'MTD' | 'QTD' | 'YTD' | 'ROLLING_12M';
+/**
+ * 统计周期：与后端 `svc/crm/src/modules/analytics.rs` 的 `SUPPORTED_PERIODS` 逐字一致。
+ * 后端对非法值返回 400 并列出可选值；`ALL`（或不传）表示不设下界。
+ */
+export type Period = 'ALL' | 'WTD' | 'MTD' | 'QTD' | 'YTD' | '7D' | '30D' | '90D' | '12M';
+
+/** 响应里回带的窗口信息（后端自 2026-12 的分析窗口改造起会给出实际生效的 period 与窗口起点）。 */
+export interface AnalyticsWindowMeta {
+  period?: Period | string;
+  window_start?: string | null;
+}
 
 export interface AnalyticsMeta {
   mock_enabled: boolean;

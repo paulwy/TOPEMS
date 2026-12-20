@@ -284,7 +284,7 @@ const MobileSettingsPage: React.FC = () => {
             gap: 3,
             p: 2.5,
             mb: 3,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             bgcolor: theme.palette.background.paper,
             border: 1,
             borderColor: 'divider',
@@ -344,7 +344,7 @@ const MobileSettingsPage: React.FC = () => {
             <Paper
               elevation={0}
               sx={{
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 border: 1,
                 borderColor: 'divider',
                 overflow: 'hidden',

@@ -915,7 +915,7 @@ export const GisFencePage: React.FC = () => {
                       key={idx}
                       sx={{
                         p: 2,
-                        borderRadius: 1,
+                        borderRadius: 'var(--radius-sm, 4px)',
                         backgroundColor:
                           alert.type === t('gis.gis_fence_page.k44') ? 'warning.50' : 'info.50',
                       }}

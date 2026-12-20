@@ -344,7 +344,7 @@ const DictManagementPage: React.FC = () => {
                   sx={{
                     p: 1.5,
                     cursor: 'pointer',
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                     mb: 0.5,
                     bgcolor: selectedType?.id === type.id ? 'action.selected' : 'transparent',
                     '&:hover': { bgcolor: 'action.hover' },
@@ -426,7 +426,7 @@ const DictManagementPage: React.FC = () => {
                     sx={{
                       px: 1,
                       py: 0.25,
-                      borderRadius: 2,
+                      borderRadius: 'var(--radius-md, 8px)',
                       bgcolor: 'action.hover',
                     }}
                   >

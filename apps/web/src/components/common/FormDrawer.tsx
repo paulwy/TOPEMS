@@ -95,7 +95,7 @@ export const FormDrawer = React.memo(function FormDrawer({
         disabled={loading}
         style={{
           padding: `${designTokens.spacing.sm} ${designTokens.spacing.md}px`,
-          borderRadius: 4,
+          borderRadius: 'var(--radius-xl, 16px)',
           border: `1px solid ${designTokens.colors.grey[300]}`,
           backgroundColor: 'var(--bg-elevated)',
           cursor: loading ? 'not-allowed' : 'pointer',
@@ -111,7 +111,7 @@ export const FormDrawer = React.memo(function FormDrawer({
         disabled={loading || disableSubmit}
         style={{
           padding: `${designTokens.spacing.sm} ${designTokens.spacing.md}px`,
-          borderRadius: 4,
+          borderRadius: 'var(--radius-xl, 16px)',
           border: 'none',
           backgroundColor:
             loading || disableSubmit

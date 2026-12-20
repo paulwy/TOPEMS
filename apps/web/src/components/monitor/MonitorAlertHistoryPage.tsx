@@ -129,7 +129,7 @@ const renderStatsCards = (rows: Record<string, unknown>[], total: number): React
                 sx={{
                   width: 40,
                   height: 40,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   ...semanticTileSx(item.color),
                   display: 'flex',
                   alignItems: 'center',

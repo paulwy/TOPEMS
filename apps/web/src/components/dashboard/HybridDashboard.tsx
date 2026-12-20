@@ -95,8 +95,8 @@ const PersonalInfoCard: React.FC = () => {
   return (
     <Box
       sx={{
-        bgcolor: 'grey.50',
-        borderRadius: 3,
+        bgcolor: 'var(--surface-2)',
+        borderRadius: 'var(--radius-lg, 12px)',
         p: 2.5,
         display: 'flex',
         alignItems: 'center',
@@ -148,8 +148,8 @@ const PersonalInfoCard: React.FC = () => {
             sx={{
               px: 2,
               py: 1,
-              bgcolor: 'grey.100',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
               display: 'flex',
               alignItems: 'center',
             }}
@@ -177,7 +177,7 @@ const CompactHero: React.FC = () => {
       sx={{
         position: 'relative',
         background: `linear-gradient(135deg, ${designTokens.colors.primary.main} 0%, ${designTokens.colors.primary.dark} 50%, ${designTokens.colors.secondary.main} 100%)`,
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         p: 2.5,
         color: 'common.white',
         overflow: 'hidden',
@@ -219,7 +219,7 @@ const CompactHero: React.FC = () => {
             fontWeight: 600,
             textTransform: 'none',
             px: 2,
-            '&:hover': { bgcolor: 'grey.100' },
+            '&:hover': { bgcolor: 'var(--surface-2)' },
           }}
           onClick={() => navigate(DASHBOARD_PATHS.dashboard)}
         >
@@ -235,7 +235,7 @@ const TodoList: React.FC<{ items: TodoItem[]; isLoading: boolean }> = ({ items, 
   const navigate = useNavigate();
 
   return (
-    <Paper sx={{ borderRadius: 3, p: 2 }}>
+    <Paper sx={{ borderRadius: 'var(--radius-lg, 12px)', p: 2 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
         <Typography
           variant='subtitle2'
@@ -330,7 +330,7 @@ const RecentActivities: React.FC<{ items: ActivityItem[]; isLoading: boolean }> 
   return (
     <Paper
       className='recent-activities'
-      sx={{ borderRadius: 3, p: 2 }}
+      sx={{ borderRadius: 'var(--radius-lg, 12px)', p: 2 }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
         <Typography
@@ -418,7 +418,7 @@ const FrequentContacts: React.FC<{ items: ContactItem[]; isLoading: boolean }> =
   const navigate = useNavigate();
 
   return (
-    <Paper sx={{ borderRadius: 3, p: 2 }}>
+    <Paper sx={{ borderRadius: 'var(--radius-lg, 12px)', p: 2 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
         <Typography
           variant='subtitle2'
