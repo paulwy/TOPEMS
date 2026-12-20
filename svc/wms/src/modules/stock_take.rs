@@ -1270,13 +1270,14 @@ pub async fn create_stock_take_item(
                                           material_name, specification, batch_number, location_id,
                                           system_quantity, counted_quantity, discrepancy_quantity,
                                           discrepancy_type, status, adjustment_status,
-                                          quality_status, unit, unit_price::float8,
+                                          quality_status, unit, unit_price,
                                           notes, created_at, updated_at, tenant_id, org_id)
-        VALUES ($1, $18, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $20, $21, $22, $12, $13, $14, $15, $16, $17, $18, $19)
-        RETURNING id, stock_take_id, material_code, material_name, specification, batch_number,
-                  system_quantity::float8, counted_quantity::float8, discrepancy_quantity::float8, discrepancy_value::float8, discrepancy_type,
-                  status, quality_status, adjustment_status,
-                  unit, unit_price::float8, notes as remarks,
+        VALUES ($1, $17, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $19, $20, $21, $12, $13, $14, $15, $16, $17, $18)
+        RETURNING id, stock_take_id, line_number, material_code, material_name, specification,
+                  batch_number, location_id, system_quantity::float8, counted_quantity::float8,
+                  discrepancy_quantity::float8, discrepancy_value::float8, discrepancy_type,
+                  discrepancy_reason, status, quality_status, adjustment_status,
+                  unit, unit_price::float8, notes as remarks
         "#),
     )
     .bind(item_id)
@@ -1291,7 +1292,6 @@ pub async fn create_stock_take_item(
     .bind(variance)
     .bind(discrepancy_type)
     .bind("")
-    .bind(None::<f64>)
     .bind(None::<f64>)
     .bind(&req.remarks)
     .bind(now)
@@ -1735,10 +1735,11 @@ pub async fn update_stock_take_item(
             quality_status = COALESCE($11, quality_status)
         WHERE stock_take_id = $7 AND id = $8 AND tenant_id = $9::uuid
           AND status = $10 AND deleted_at IS NULL
-        RETURNING id, stock_take_id, material_code, material_name, specification, batch_number,
-                  system_quantity::float8, counted_quantity::float8, discrepancy_quantity::float8, discrepancy_value::float8, discrepancy_type,
-                  status, quality_status, adjustment_status,
-                  unit, unit_price::float8, notes as remarks,
+        RETURNING id, stock_take_id, line_number, material_code, material_name, specification,
+                  batch_number, location_id, system_quantity::float8, counted_quantity::float8,
+                  discrepancy_quantity::float8, discrepancy_value::float8, discrepancy_type,
+                  discrepancy_reason, status, quality_status, adjustment_status,
+                  unit, unit_price::float8, notes as remarks
         "#
     ))
     .bind(actual_quantity)

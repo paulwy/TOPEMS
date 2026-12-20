@@ -226,12 +226,24 @@ fi
 
 # 8) 前端发布来源：dist/current 必须是 publish-web.sh 发的（有 VERSION + 发布日志）
 #    2026-12-11 两次手工 ln -sfn 切 current，既无 VERSION 也无日志，线上跑哪份代码查无凭据。
+#    不合规时先自愈：rollback-web.sh 切回上一份验真通过的脚本发布版本；
+#    TOPEMS_WEB_AUTO_HEAL=0 关闭自愈（只告警不切换）。
 VERIFY_WEB="$BASE/scripts/release/verify-web-release.sh"
+ROLLBACK_WEB="$BASE/scripts/release/rollback-web.sh"
 if [ -x "$VERIFY_WEB" ]; then
   if WEBOUT="$(bash "$VERIFY_WEB" 2>&1)"; then
     ok "前端发布来源合规（${WEBOUT#OK }）"
   else
-    bad "前端 current 不是脚本发布：${WEBOUT#FAIL: }"
+    BADWEB="${WEBOUT#FAIL: }"
+    if [ "${TOPEMS_WEB_AUTO_HEAL:-1}" != "0" ] && [ -x "$ROLLBACK_WEB" ]; then
+      if ROUT="$(bash "$ROLLBACK_WEB" --quiet 2>&1)"; then
+        ok "前端 current 不合规，已自愈回滚：${ROUT#OK }"
+      else
+        bad "前端 current 不合规，自愈失败：${BADWEB}；${ROUT#FAIL: }"
+      fi
+    else
+      bad "前端 current 不是脚本发布：$BADWEB"
+    fi
   fi
 else
   warn "缺 scripts/release/verify-web-release.sh，跳过前端发布来源校验"

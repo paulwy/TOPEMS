@@ -1,6 +1,6 @@
 # 模块 ↔ 服务 ↔ API 前缀 ↔ 主表 映射（自动生成，勿手改）
 # 生成器：scripts/generate-module-service-map.mjs --write
-# 生成日期：2026-12-15
+# 生成日期：2026-12-18
 # 说明：模块→服务 由「组件实际 import 的 @/api 目录 → 客户端 → /api 前缀」推导；
 #       服务→schema 取 scripts/schema_boundary.json；表数取迁移里的 CREATE TABLE 计数。
 version: 1
@@ -26,7 +26,7 @@ services:
     service_dir: communication
     schemas: [communication, public, iam]
     api_prefixes: [/api/communication/im, /api/communication/mail, /api/communication/notification]
-    table_count: 293
+    table_count: 294
   - name: crm
     group: collaboration
     port: 8029
@@ -351,7 +351,7 @@ modules:
     api_prefixes: [/api/communication/im, /api/communication/mail]
     services: [communication]
     schemas: [communication, iam, public]
-    primary_tables: [communication.notification_push_subscriptions]
+    primary_tables: [communication.notification_archive_config, communication.notification_push_subscriptions]
     unmatched_resources: [contact-groups, contacts, emails, friend-requests, locations, messages, online-status, project-groups, rooms]
   - name: integration
     route_prefix: /integration
@@ -396,7 +396,7 @@ modules:
     api_prefixes: [/api/communication/mail, /api/communication/notification, /api/core/flow, /api/mobile]
     services: [communication, mobile, unified-core]
     schemas: [communication, hrm, iam, mobile, public]
-    primary_tables: [mobile.devices, mobile.push_config, mobile.shortcuts, public.approvals, public.devices, public.shortcuts, iam.users, communication.notification_push_subscriptions, hrm.attendance_records, hrm.performance_goals]
+    primary_tables: [mobile.devices, mobile.push_config, mobile.shortcuts, public.approvals, public.devices, public.shortcuts, iam.users, communication.notification_archive_config, communication.notification_push_subscriptions, hrm.attendance_records]
     unmatched_resources: [approval-tasks, categories, delegates, form-definitions, form-instances, history, instances, monitor, notification-templates, records, rules, tasks, templates, variables, workflows]
   - name: monitor
     route_prefix: /monitor
@@ -414,7 +414,7 @@ modules:
     api_prefixes: [/api/communication/mail, /api/communication/notification]
     services: [communication]
     schemas: [communication, iam, public]
-    primary_tables: [communication.notification_push_subscriptions]
+    primary_tables: [communication.notification_archive_config, communication.notification_push_subscriptions]
     unmatched_resources: [notification-templates, push-config]
   - name: oa
     route_prefix: /oa
