@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T15:30:18.587Z",
+  "generated_at": "2026-12-20T16:20:34.240Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -5400,7 +5400,7 @@
           "samples": [
             "svc/communication/src/im_location.rs:483",
             "svc/communication/src/im_location.rs:690",
-            "svc/communication/src/notification.rs:7557"
+            "svc/communication/src/notification.rs:7684"
           ]
         },
         {
@@ -5470,7 +5470,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/communication/src/notification.rs:6565"
+            "svc/communication/src/notification.rs:6692"
           ]
         },
         {
@@ -5478,7 +5478,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification.rs:7556"
+            "svc/communication/src/notification.rs:7683"
           ]
         },
         {
@@ -5486,7 +5486,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification.rs:7558"
+            "svc/communication/src/notification.rs:7685"
           ]
         },
         {
