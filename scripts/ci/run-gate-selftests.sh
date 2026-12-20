@@ -88,6 +88,7 @@ run "prod 迁移入口" node scripts/ci/check-prod-migration-entry.mjs --selftes
 run "OpenAPI 空 security 棘轮" python3 scripts/ci/check-openapi-security-ratchet.py --selftest
 run "注解路径↔挂载" python3 scripts/ci/check-route-annotation-paths.py --selftest
 run "cargo -p 包名" python3 scripts/ci/check-cargo-pkg-names.py --selftest
+run "注解权限码↔真实门" python3 scripts/ci/check-annotation-gate-consistency.py --selftest
 run "legacy 清单差额" node scripts/ci/spec-legacy-check.mjs --selftest
 run "_doc_ 占位清单" node scripts/ci/spec-doc-placeholder-check.mjs --selftest
 run "operationId 唯一性" node scripts/ci/spec-operation-id-check.mjs --selftest
@@ -118,6 +119,7 @@ run "仓库层 nil 租户绑定" node scripts/ci/check-repo-tenant-nil-bind.cjs 
 run "账本核销（owner/超期/陈旧键）" node scripts/ci/check-ledger-staleness.mjs --selftest
 run "launchd 明文密钥" bash scripts/ci/check-launchd-secrets.sh --selftest
 run "本机 pg_hba 认证策略" bash scripts/ci/check-pg-auth-hardening.sh --selftest
+run "推送 URL 明文凭证" bash scripts/ci/check-push-url.sh --selftest
 run "菜单前后端对账" python3 scripts/audit_menu_consistency.py --selftest
 run "上游重复依赖" python3 scripts/ci/check-duplicate-upstream.py --selftest
 run "docker 构建上下文" python3 scripts/ci/check-docker-build-context.py --selftest
@@ -137,6 +139,9 @@ run "RLS grant 上下文" node scripts/ci/check-rls-grant-context.cjs --selftest
 run "复用路由前缀" python3 scripts/ci/check-reused-route-prefix.py --selftest
 run "迁移顺序" python3 scripts/ci/check-migration-order.py --selftest
 run "workflow 禁止注入 git 镜像地址" python3 scripts/ci/check-no-git-mirror-env.py --selftest
+# #1953 只修了解析器（`- id:` 首行、重试阶梯），但这个判据此前没有任何执行入口：
+# 不跑的 gate 等于没有，故接进 Gate ST。
+run "continue-on-error 聚合判定（缺 id / 无汇总 / 无 always）" node scripts/ci/check-nonblocking-aggregation.mjs --selftest
 run "501 契约⇄实现" python3 scripts/ci/check-501-contract-coverage.py --selftest
 run "P6 页面→API 声明解析" node scripts/p6-api-audit-v5.cjs --selftest
 run "decode 契约" node scripts/ci/check-decode-contract.mjs --selftest
@@ -158,12 +163,18 @@ run "status 生成型判据（mutation 反证）" python3 scripts/ci/selftest-st
 run "status 候选应用器" python3 scripts/apply-status-candidates.py --selftest
 run "菜单全局租户键（零 UUID vs NULL）" node scripts/ci/check-core-menu-tenant.mjs --selftest
 run "K 缺陷登记条目结构（重号/撞编号/缺状态）" node scripts/ci/check-gate-defect-entries.mjs --selftest
+# 构建身份链路：判据跨 Rust/Dockerfile/发布脚本三段，必须验「改坏也能判红」
+run "构建身份链路（漏注入/写 unknown/丢 ARG/不注入 sha）" node scripts/ci/check-build-identity.mjs --selftest
 
 # 合并判定脚本：它决定「能不能合」，自证必须进 CI。判定只读 state=，退出码不承载结论；
 # 自证本身失败才返回非 0（rc=1），所以这里可以用退出码直接判红。
 run "合并脚本 CI 四分类（cancelled≠红 / 读不到算 error）" bash scripts/pr-merge.sh 0 --selftest
 
 run "模块服务映射（反证）" node scripts/generate-module-service-map.mjs --selftest
+
+# 原生绑定自证：前端 job 在 Install dependencies 之后都要跑它；它若自己判断错了，
+# 要么把好机器判红、要么把坏机器放过去，所以基线判据必须在 CI 里证一遍。
+run "原生绑定齐全性（rolldown 缺则重链）" node scripts/ci/ensure-native-bindings.mjs --selftest
 
 run "tag 账本 attestation 复验（缺块/过期/坏结构）" bash scripts/ci/tag-ledger-attestation.sh --selftest
 
