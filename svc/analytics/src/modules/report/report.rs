@@ -477,52 +477,24 @@ pub async fn delete_report(
         (status = 200, description = "OK"),
         (status = 404, description = "资源不存在"),
         (status = 500, description = "服务内部错误"),
+        (status = 501, description = "未实现：导出引擎与文件存储尚未接入"),
     ),
 )]
 pub async fn export_report(
-    Extension(txn_cell): Extension<RlsTxnCell>,
+    Extension(_txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
-    info!("Exporting report: {}", id);
-
-    let mut txn_guard = txn_cell.lock().await;
-    let mut tx = match txn_guard.take() {
-        Some(tx) => tx,
-        None => return err_json(500, "请求级 RLS 事务不可用"),
-    };
-
-    let report = sqlx::query(
-        r#"
-        SELECT name, report_type, config, output_format
-        FROM bi.reports
-        WHERE id = $1
-        "#,
+    // 无真实导出引擎：不存在文件生成/落盘与下载通道。此前返回 success + 报表元数据
+    // 冒充「导出完成」（前端据此弹「导出成功」），属假成功；与 reports-center/export、
+    // list_export_jobs、download_export 保持同一裁决：诚实 501。
+    info!(
+        "Report export requested but export engine is not connected: {}",
+        id
+    );
+    ApiResponse::<serde_json::Value>::not_implemented(
+        "报表导出未接入：导出引擎与文件存储尚未实现，已停止返回伪造的导出结果",
     )
-    .bind(id)
-    .fetch_optional(&mut *tx)
-    .await;
-
-    match report {
-        Ok(Some(row)) => {
-            let r_name: String = row.get("name");
-            let r_report_type: String = row.get("report_type");
-            let r_config: serde_json::Value = row.get("config");
-            let r_output_format: Option<String> = row.get("output_format");
-            Json(serde_json::json!({
-                "success": true,
-                "message": "Export report",
-                "data": {
-                    "id": id,
-                    "name": r_name,
-                    "report_type": r_report_type,
-                    "output_format": r_config.as_object().and_then(|c| c.get("output_format").and_then(|v| v.as_str())).unwrap_or(&r_output_format.unwrap_or_else(|| "pdf".to_string()))
-                }
-            }))
-            .into_response()
-        }
-        Ok(None) => err_json(404, "Report not found"),
-        Err(e) => err_json(500, &format!("Failed to export report: {}", e)),
-    }
+    .into_response()
 }
 
 #[utoipa::path(
@@ -578,42 +550,22 @@ pub async fn download_export(Path(_job_id): Path<Uuid>) -> ApiResponse<serde_jso
     responses(
         (status = 200, description = "OK"),
         (status = 500, description = "服务内部错误"),
+        (status = 501, description = "未实现：报表执行引擎尚未接入"),
     ),
 )]
 pub async fn run_report(
-    Extension(txn_cell): Extension<RlsTxnCell>,
+    Extension(_txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
-    info!("Running report: {}", id);
-
-    let mut txn_guard = txn_cell.lock().await;
-    let mut tx = match txn_guard.take() {
-        Some(tx) => tx,
-        None => return err_json(500, "请求级 RLS 事务不可用"),
-    };
-
-    let result = sqlx::query(
-        r#"
-        UPDATE bi.reports
-        SET last_run_at = $1
-        WHERE id = $2
-        "#,
+    // 只 UPDATE last_run_at 并回 success 会把「点了运行」记成「已运行」：没有任何
+    // 报表生成/快照落库，last_run_at 因此是伪造的运行记录。执行引擎未接入前诚实 501，
+    // 且不写 last_run_at（不制造假运行痕迹）。
+    info!(
+        "Report run requested but execution engine is not connected: {}",
+        id
+    );
+    ApiResponse::<serde_json::Value>::not_implemented(
+        "报表执行未接入：报表生成与快照落库尚未实现，已停止伪造 last_run_at 与运行成功",
     )
-    .bind(chrono::Utc::now())
-    .bind(id)
-    .execute(&mut *tx)
-    .await;
-
-    match result {
-        Ok(_) => match tx.commit().await {
-            Ok(()) => Json(serde_json::json!({
-                "success": true,
-                "message": "Report is running",
-                "data": id
-            }))
-            .into_response(),
-            Err(e) => err_json(500, &format!("Failed to commit report: {}", e)),
-        },
-        Err(e) => err_json(500, &format!("Failed to run report: {}", e)),
-    }
+    .into_response()
 }

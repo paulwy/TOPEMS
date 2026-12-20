@@ -468,7 +468,7 @@
   "bi.report_builder_page.k10": "每月人力资源数据报表，包含入职、离职、人员结构等",
   "bi.report_builder_page.k11": "赵六",
   "bi.report_builder_page.k12": "报表导出成功！",
-  "bi.report_builder_page.k13": "报表导出成功！（模拟）",
+  "bi.report_builder_page.k13": "报表导出失败",
   "bi.report_builder_page.k15": "点击上方按钮创建您的第一个报表",
   "bi.report_builder_page.k16": "报表名称",
   "bi.report_builder_page.k17": "类型",
@@ -1014,5 +1014,15 @@
   "bi.bi_visualization_page.realtime_refresh": "刷新实时数据",
   "bi.bi_visualization_page.realtime_loading": "加载中…",
   "bi.bi_visualization_page.realtime_cached": "缓存命中",
-  "bi.bi_visualization_page.realtime_failed": "实时数据加载失败"
+  "bi.bi_visualization_page.realtime_failed": "实时数据加载失败",
+  "bi.report_builder_page.feedback_export_failed": "报表导出失败",
+  "bi.report_builder_page.feedback_delete_failed": "报表删除失败",
+  "bi.report_builder_page.feedback_delete_success": "报表已删除",
+  "bi.report_builder_page.feedback_save_failed": "报表保存失败",
+  "bi.report_builder_page.feedback_save_success": "报表已保存",
+  "bi.report_builder_page.confirm_delete_title": "删除报表",
+  "bi.report_builder_page.confirm_delete_body": "删除后不可恢复，确认删除该报表？",
+  "bi.report_builder_page.button_confirm": "确认删除",
+  "bi.report_builder_page.button_cancel": "取消",
+  "bi.report_builder_page.preview_unavailable": "预览未接入：需报表执行引擎生成数据后再启用"
 }

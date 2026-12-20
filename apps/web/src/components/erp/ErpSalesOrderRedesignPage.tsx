@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import styles from './ErpSalesOrderRedesignPage.module.css';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -12,7 +12,8 @@ import {
   DollarSign,
   Truck,
   Clock,
-  User,
+  CheckCircle2,
+  XCircle,
 } from 'lucide-react';
 
 import {
@@ -32,8 +33,10 @@ import {
 import type { DataTableColumn, Toast } from '@/components/ui';
 import { useTranslation } from 'react-i18next';
 import { salesOrderApi } from '@/api/erp/core/salesOrder';
+import { customerApi } from '@/api/erp/core/customer';
 import type {
-  SalesOrder as ApiSalesOrder,
+  SalesOrder,
+  SalesOrderStatus,
   CreateSalesOrderRequest,
   UpdateSalesOrderRequest,
 } from '@/api/erp/core/types';
@@ -64,109 +67,103 @@ const sectionTitle: React.CSSProperties = {
   fontWeight: 500,
 };
 
-interface SalesOrder {
-  id: string;
+/** tab 值直接就是后端 status 值域（all 表示不过滤） */
+type SalesOrderTab = 'all' | 'pending' | 'approved' | 'shipped' | 'completed';
+
+type OrderAction = 'approve' | 'ship' | 'complete' | 'cancel';
+
+/** App 契约里 success:false 也会返回 HTTP 200，必须显式判失败，否则「点了就成功」 */
+const ensureSuccess = (res: { success: boolean; message?: string }): void => {
+  if (!res.success) {
+    throw new Error(res.message || 'request failed');
+  }
+};
+
+interface OrderFormState {
   order_no: string;
-  customer_name: string;
-  product_name: string;
-  quantity: number;
-  unit_price: number;
-  total_amount: number;
-  status: 'draft' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
+  customer_id: string;
   order_date: string;
   delivery_date: string;
-  salesperson: string;
-  created_at: string;
+  total_amount: string;
+  remark: string;
 }
 
-// 将 API 返回的 SalesOrder 类型映射为页面使用的 SalesOrder 类型。
-// 部分历史接口使用驼峰别名，收窄为可选字段（ApiSalesOrderCompat），避免 `as any`。
-type SalesOrderTab = 'all' | 'confirmed' | 'shipped' | 'delivered';
-type ApiSalesOrderCompat = ApiSalesOrder & {
-  order_no?: string;
-  orderNo?: string;
-  customerName?: string;
-  product_name?: string;
-  productName?: string;
-  product?: string;
-  quantity?: number;
-  unit_price?: number;
-  total_amount?: number;
-  unitPrice?: number;
-  amount?: number;
-  status?: string;
-  order_date?: string;
-  delivery_date?: string;
-  orderDate?: string;
-  deliveryDate?: string;
-  salesperson?: string;
-  salesPerson?: string;
-};
+const toDateInput = (value?: string) => (value ? String(value).slice(0, 10) : '');
 
-const mapApiSalesOrders = (apiOrders: ApiSalesOrderCompat[]): SalesOrder[] => {
-  return apiOrders.map((o, index) => ({
-    id: o.id,
-    order_no: o.order_no || o.orderNo || `SO2026${String(index + 1).padStart(5, '0')}`,
-    customer_name: o.customer_name || o.customerName || '-',
-    product_name: o.product_name || o.productName || o.product || '-',
-    quantity: o.quantity || 0,
-    unit_price: o.unit_price || o.unitPrice || 0,
-    total_amount: o.total_amount || o.amount || (o.quantity || 0) * (o.unit_price || 0),
-    status: (o.status as SalesOrder['status']) || 'draft',
-    order_date: o.order_date || o.orderDate || '-',
-    delivery_date: o.delivery_date || o.deliveryDate || '-',
-    salesperson: o.salesperson || o.salesPerson || '-',
-    created_at: o.created_at || new Date().toISOString(),
-  }));
-};
+const todayInput = () => new Date().toISOString().slice(0, 10);
+
+const emptyForm = (): OrderFormState => ({
+  order_no: '',
+  customer_id: '',
+  order_date: todayInput(),
+  delivery_date: '',
+  total_amount: '',
+  remark: '',
+});
 
 const ErpSalesOrderRedesignPage: React.FC = () => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
   // 金额格式化（含"万"单位，需 t() 取数，故置于组件内）
-  const formatAmount = (value: number) => {
-    if (value >= 10000) {
-      return t('erp.erp_sales_order_redesign.format.amount_wan', {
-        v0: (value / 10000).toFixed(1),
-      });
-    }
-    return `¥${value.toLocaleString('zh-CN')}`;
-  };
+  const formatAmount = useCallback(
+    (value: number) => {
+      if (!Number.isFinite(value)) return '¥0';
+      if (value >= 10000) {
+        return t('erp.erp_sales_order_redesign.format.amount_wan', {
+          v0: (value / 10000).toFixed(1),
+        });
+      }
+      return `¥${value.toLocaleString('zh-CN')}`;
+    },
+    [t]
+  );
 
   const statusConfig = useMemo(
-    () => ({
-      draft: { label: t('erp.erp_sales_order_redesign.status.draft'), variant: 'default' as const },
-      confirmed: {
-        label: t('erp.erp_sales_order_redesign.status.confirmed'),
-        variant: 'info' as const,
-      },
-      shipped: {
-        label: t('erp.erp_sales_order_redesign.status.shipped'),
-        variant: 'warning' as const,
-      },
-      delivered: {
-        label: t('erp.erp_sales_order_redesign.status.delivered'),
-        variant: 'success' as const,
-      },
-      cancelled: {
-        label: t('erp.erp_sales_order_redesign.status.cancelled'),
-        variant: 'error' as const,
-      },
-    }),
+    () =>
+      ({
+        draft: {
+          label: t('erp.erp_sales_order_redesign.status.draft'),
+          variant: 'default' as const,
+        },
+        pending: {
+          label: t('erp.erp_sales_order_redesign.status.pending'),
+          variant: 'info' as const,
+        },
+        approved: {
+          label: t('erp.erp_sales_order_redesign.status.approved'),
+          variant: 'info' as const,
+        },
+        shipped: {
+          label: t('erp.erp_sales_order_redesign.status.shipped'),
+          variant: 'warning' as const,
+        },
+        completed: {
+          label: t('erp.erp_sales_order_redesign.status.completed'),
+          variant: 'success' as const,
+        },
+        cancelled: {
+          label: t('erp.erp_sales_order_redesign.status.cancelled'),
+          variant: 'error' as const,
+        },
+      }) as Record<
+        SalesOrderStatus,
+        { label: string; variant: 'default' | 'info' | 'warning' | 'success' | 'error' }
+      >,
     [t]
   );
 
   const [activeTab, setActiveTab] = useState<SalesOrderTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
   const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<SalesOrder | null>(null);
-  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [formModalOpen, setFormModalOpen] = useState(false);
+  const [editingOrder, setEditingOrder] = useState<SalesOrder | null>(null);
+  const [formState, setFormState] = useState<OrderFormState>(emptyForm);
   const [deleteTarget, setDeleteTarget] = useState<SalesOrder | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
@@ -175,162 +172,242 @@ const ErpSalesOrderRedesignPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey: [...QUERY_KEY, currentPage, pageSize, debouncedSearch, statusFilter],
-    queryFn: async () => {
-      try {
-        // 尝试调用真实 API（服务端分页）
-        const params: { page: number; pageSize: number; search?: string; status?: string } = {
-          page: currentPage,
-          pageSize,
-        };
-        if (debouncedSearch) {
-          params.search = debouncedSearch;
-        }
-        if (statusFilter !== 'all') {
-          params.status = statusFilter;
-        }
-        const res = await salesOrderApi.list(params);
-        const resData = res as unknown as {
-          data?:
-            { orders?: ApiSalesOrder[]; items?: ApiSalesOrder[]; total?: number } | ApiSalesOrder[];
-        };
-        let apiOrders: ApiSalesOrder[] = [];
-        let total = 0;
-        if (Array.isArray(resData)) {
-          apiOrders = resData;
-          total = resData.length;
-        } else if (resData.data) {
-          const dataObj = resData.data as {
-            orders?: ApiSalesOrder[];
-            items?: ApiSalesOrder[];
-            list?: ApiSalesOrder[];
-            total?: number;
-          };
-          apiOrders = Array.isArray(resData.data)
-            ? resData.data
-            : dataObj.orders || dataObj.items || [];
-          total = dataObj.total || apiOrders.length;
-        }
-        if (Array.isArray(apiOrders)) {
-          return { orders: mapApiSalesOrders(apiOrders), total };
-        }
-        throw new Error(
-          t('erp.erp_sales_order_redesign.list_unexpected_shape', '销售订单列表返回格式异常')
-        );
-      } catch (e) {
-        console.error('[ERP Sales Orders] List API failed:', e);
-        throw e instanceof Error
-          ? e
-          : new Error(t('erp.erp_sales_order_redesign.toast.list_failed', '销售订单加载失败'));
-      }
-    },
-  });
-
-  const orders = data?.orders || [];
-
-  const pushToast = (type: Toast['variant'], message: string) => {
+  const pushToast = useCallback((type: Toast['variant'], message: string) => {
     const id = Date.now().toString();
     setToasts((prev) => [...prev, { id, variant: type, message }]);
-    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 3000);
-  };
+    setTimeout(() => setToasts((prev) => prev.filter((x) => x.id !== id)), 3000);
+  }, []);
 
-  const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      // 删除失败必须冒泡给 onError：此前 catch 掉异常再 setTimeout 假成功，
-      // 行没删但列表刷新后"看起来删了"（invalidate 又把行拉回来则更迷惑）。
-      await salesOrderApi.delete(id);
-      return id;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-      setDeleteTarget(null);
-      pushToast('success', t('erp.erp_sales_order_redesign.toast.delete_success'));
-    },
-    onError: () => {
-      pushToast('error', t('erp.erp_sales_order_redesign.toast.delete_failed'));
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: [...QUERY_KEY, currentPage, pageSize, debouncedSearch, activeTab],
+    queryFn: async () => {
+      const res = await salesOrderApi.list({
+        page: currentPage,
+        pageSize,
+        search: debouncedSearch || undefined,
+        status: activeTab !== 'all' ? activeTab : undefined,
+      });
+      return { orders: res.data.orders, total: res.data.total };
     },
   });
 
+  const orders = data?.orders ?? [];
+  const totalItems = data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+
+  // 服务端统计：角标与汇总金额不再用当前页求和
+  const { data: statsData } = useQuery({
+    queryKey: [...QUERY_KEY, 'stats'],
+    queryFn: async () => {
+      const res = await salesOrderApi.stats();
+      return res.success ? res.data : null;
+    },
+  });
+
+  const countByStatus = useCallback(
+    (status: SalesOrderStatus) =>
+      statsData?.by_status?.find((item) => item.status === status)?.count ?? 0,
+    [statsData]
+  );
+
+  // 客户下拉：真实 /erp/customers（PaginatedResponse.items 已在 api 层归一）
+  const { data: customerOptions } = useQuery({
+    queryKey: ['erp', 'customers', 'sales-order-options'],
+    queryFn: async () => {
+      const res = await customerApi.list({ page: 1, pageSize: 200 });
+      return (res.data?.customers ?? []).map((c) => ({
+        value: c.id,
+        label: [c.customer_code, c.customer_name].filter(Boolean).join(' - ') || c.customer_name,
+      }));
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeTab, debouncedSearch]);
+
+  const invalidateAll = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+  }, [queryClient]);
+
   const createMutation = useMutation({
-    mutationFn: async (data: Partial<SalesOrder>) => {
-      await salesOrderApi.create({
-        order_no: data.order_no,
-        customer_name: data.customer_name,
-        total_amount: data.total_amount,
-        status: data.status,
-        order_date: data.order_date,
-        delivery_date: data.delivery_date,
-        salesperson: data.salesperson,
-      } as unknown as CreateSalesOrderRequest);
-      return data;
+    mutationFn: async (form: OrderFormState) => {
+      const payload: CreateSalesOrderRequest = {
+        order_no: form.order_no.trim(),
+        customer_id: form.customer_id,
+        order_date: form.order_date || undefined,
+        delivery_date: form.delivery_date || undefined,
+        total_amount: form.total_amount ? Number(form.total_amount) : undefined,
+        remark: form.remark.trim() || undefined,
+      };
+      const res = await salesOrderApi.create(payload);
+      ensureSuccess(res);
+      return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-      setCreateModalOpen(false);
+      invalidateAll();
+      setFormModalOpen(false);
       pushToast('success', t('erp.erp_sales_order_redesign.toast.create_success'));
     },
-    onError: () => {
-      pushToast('error', t('erp.erp_sales_order_redesign.toast.create_failed'));
+    onError: (e: Error) => {
+      pushToast('error', e.message || t('erp.erp_sales_order_redesign.toast.create_failed'));
     },
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: Partial<SalesOrder> }) => {
-      await salesOrderApi.update(id, {
-        customer_name: data.customer_name,
-        total_amount: data.total_amount,
-        status: data.status,
-        delivery_date: data.delivery_date,
-      } as unknown as UpdateSalesOrderRequest);
-      return { id, data };
+    mutationFn: async ({ id, form }: { id: string; form: OrderFormState }) => {
+      // 状态变更只走 /approve /ship /complete /cancel，此处不提交 status
+      const payload: UpdateSalesOrderRequest = {
+        customer_id: form.customer_id || undefined,
+        delivery_date: form.delivery_date || undefined,
+        total_amount: form.total_amount ? Number(form.total_amount) : undefined,
+        remark: form.remark.trim() || undefined,
+      };
+      const res = await salesOrderApi.update(id, payload);
+      ensureSuccess(res);
+      return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-      setCreateModalOpen(false);
+      invalidateAll();
+      setFormModalOpen(false);
+      setEditingOrder(null);
       pushToast('success', t('erp.erp_sales_order_redesign.toast.update_success'));
     },
-    onError: () => {
-      pushToast('error', t('erp.erp_sales_order_redesign.toast.update_failed'));
+    onError: (e: Error) => {
+      pushToast('error', e.message || t('erp.erp_sales_order_redesign.toast.update_failed'));
     },
   });
 
-  // 服务端分页：直接使用 API 返回的数据，不再本地筛选和分页
-  const filteredOrders = orders;
-  const totalItems = data?.total || 0;
-  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-  const pagedOrders = filteredOrders;
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await salesOrderApi.delete(id);
+      ensureSuccess(res);
+      return id;
+    },
+    onSuccess: () => {
+      invalidateAll();
+      setDeleteTarget(null);
+      pushToast('success', t('erp.erp_sales_order_redesign.toast.delete_success'));
+    },
+    onError: (e: Error) => {
+      pushToast('error', e.message || t('erp.erp_sales_order_redesign.toast.delete_failed'));
+    },
+  });
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [activeTab, statusFilter, debouncedSearch]);
+  const statusMutation = useMutation({
+    mutationFn: async ({ id, action }: { id: string; action: OrderAction }) => {
+      const res = await {
+        approve: () => salesOrderApi.approve(id),
+        ship: () => salesOrderApi.ship(id),
+        complete: () => salesOrderApi.complete(id),
+        cancel: () => salesOrderApi.cancel(id),
+      }[action]();
+      ensureSuccess(res);
+      return res.data;
+    },
+    onSuccess: () => {
+      invalidateAll();
+      setDetailDrawerOpen(false);
+      setSelectedOrder(null);
+      pushToast('success', t('erp.erp_sales_order_redesign.toast.action_success'));
+    },
+    onError: (e: Error) => {
+      pushToast('error', e.message || t('erp.erp_sales_order_redesign.toast.action_failed'));
+    },
+  });
 
-  const stats = useMemo(() => {
-    const total = orders.length;
-    const confirmed = orders.filter((o) => o.status === 'confirmed').length;
-    const shipped = orders.filter((o) => o.status === 'shipped').length;
-    const totalAmount = orders
-      .filter((o) => o.status !== 'cancelled')
-      .reduce((sum, o) => sum + o.total_amount, 0);
-    return { total, confirmed, shipped, totalAmount };
-  }, [orders]);
+  const openCreateModal = useCallback(() => {
+    setEditingOrder(null);
+    setFormState(emptyForm());
+    setFormModalOpen(true);
+  }, []);
+
+  const openEditModal = useCallback((order: SalesOrder) => {
+    setEditingOrder(order);
+    setFormState({
+      order_no: order.order_no,
+      customer_id: order.customer_id,
+      order_date: toDateInput(order.order_date),
+      delivery_date: toDateInput(order.delivery_date),
+      total_amount: order.total_amount != null ? String(order.total_amount) : '',
+      remark: order.remark ?? '',
+    });
+    setFormModalOpen(true);
+  }, []);
+
+  const submitForm = useCallback(() => {
+    if (!formState.customer_id) {
+      pushToast('error', t('erp.erp_sales_order_redesign.toast.validation_customer'));
+      return;
+    }
+    if (!editingOrder && !formState.order_no.trim()) {
+      pushToast('error', t('erp.erp_sales_order_redesign.toast.validation_order_no'));
+      return;
+    }
+    if (editingOrder) {
+      updateMutation.mutate({ id: editingOrder.id, form: formState });
+    } else {
+      createMutation.mutate(formState);
+    }
+  }, [createMutation, editingOrder, formState, pushToast, t, updateMutation]);
+
+  /** 当前状态允许的动作：与后端 SalesOrderStatus::allowed_from 口径一致 */
+  const availableActions = useCallback((status: SalesOrderStatus): OrderAction[] => {
+    switch (status) {
+      case 'draft':
+      case 'pending':
+        return ['approve', 'cancel'];
+      case 'approved':
+        return ['ship', 'cancel'];
+      case 'shipped':
+        return ['complete'];
+      default:
+        return [];
+    }
+  }, []);
+
+  const actionLabel = useCallback(
+    (action: OrderAction) => {
+      switch (action) {
+        case 'approve':
+          return t('erp.erp_sales_order_redesign.action.approve');
+        case 'ship':
+          return t('erp.erp_sales_order_redesign.action.ship');
+        case 'complete':
+          return t('erp.erp_sales_order_redesign.action.complete');
+        default:
+          return t('erp.erp_sales_order_redesign.action.cancel');
+      }
+    },
+    [t]
+  );
 
   const tabsConfig = useMemo(
     () => [
       { id: 'all', label: t('erp.erp_sales_order_redesign.tab.all') },
       {
-        id: 'confirmed',
-        label: t('erp.erp_sales_order_redesign.tab.confirmed'),
-        badge: stats.confirmed,
+        id: 'pending',
+        label: t('erp.erp_sales_order_redesign.tab.pending'),
+        badge: countByStatus('pending'),
       },
-      { id: 'shipped', label: t('erp.erp_sales_order_redesign.tab.shipped'), badge: stats.shipped },
       {
-        id: 'delivered',
-        label: t('erp.erp_sales_order_redesign.tab.delivered'),
-        badge: orders.filter((o) => o.status === 'delivered').length,
+        id: 'approved',
+        label: t('erp.erp_sales_order_redesign.tab.approved'),
+        badge: countByStatus('approved'),
+      },
+      {
+        id: 'shipped',
+        label: t('erp.erp_sales_order_redesign.tab.shipped'),
+        badge: countByStatus('shipped'),
+      },
+      {
+        id: 'completed',
+        label: t('erp.erp_sales_order_redesign.tab.completed'),
+        badge: countByStatus('completed'),
       },
     ],
-    [t, stats, orders]
+    [countByStatus, t]
   );
 
   const columns: DataTableColumn<SalesOrder>[] = useMemo(
@@ -344,13 +421,7 @@ const ErpSalesOrderRedesignPage: React.FC = () => {
       {
         key: 'customer_name',
         header: t('erp.erp_sales_order_redesign.column.customer_name'),
-        render: (row) => <div className={styles.il2}>{row.customer_name}</div>,
-      },
-      {
-        key: 'quantity',
-        header: t('erp.erp_sales_order_redesign.column.quantity'),
-        align: 'center',
-        render: (row) => <span className={styles.il3}>{row.quantity}</span>,
+        render: (row) => <div className={styles.il2}>{row.customer_name || '-'}</div>,
       },
       {
         key: 'total_amount',
@@ -363,32 +434,25 @@ const ErpSalesOrderRedesignPage: React.FC = () => {
         key: 'order_date',
         header: t('erp.erp_sales_order_redesign.column.order_date'),
         sortable: true,
+        render: (row) => <span>{toDateInput(row.order_date) || '-'}</span>,
       },
       {
         key: 'delivery_date',
         header: t('erp.erp_sales_order_redesign.column.delivery_date'),
         sortable: true,
-      },
-      {
-        key: 'salesperson',
-        header: t('erp.erp_sales_order_redesign.column.salesperson'),
-        render: (row) => (
-          <div className={styles.il5}>
-            <User
-              size={14}
-              className={styles.il6}
-            />
-            <span>{row.salesperson}</span>
-          </div>
-        ),
+        render: (row) => <span>{toDateInput(row.delivery_date) || '-'}</span>,
       },
       {
         key: 'status',
         header: t('erp.erp_sales_order_redesign.column.status'),
         align: 'center',
         render: (row) => {
-          const config = statusConfig[row.status] || statusConfig.draft;
-          return <Badge variant={config.variant}>{config.label}</Badge>;
+          const config = statusConfig[row.status];
+          return (
+            <Badge variant={config?.variant ?? 'default'}>
+              {config?.label ?? t('erp.erp_sales_order_redesign.status.unknown')}
+            </Badge>
+          );
         },
       },
       {
@@ -412,10 +476,7 @@ const ErpSalesOrderRedesignPage: React.FC = () => {
               variant='ghost'
               size='sm'
               leftIcon={<Edit2 size={14} />}
-              onClick={() => {
-                setSelectedOrder(row);
-                setCreateModalOpen(true);
-              }}
+              onClick={() => openEditModal(row)}
             >
               {t('erp.erp_sales_order_redesign.action.edit')}
             </Button>
@@ -431,7 +492,7 @@ const ErpSalesOrderRedesignPage: React.FC = () => {
         ),
       },
     ],
-    [setSelectedOrder, setDetailDrawerOpen, setCreateModalOpen, setDeleteTarget]
+    [formatAmount, openEditModal, statusConfig, t]
   );
 
   return (
@@ -456,19 +517,6 @@ const ErpSalesOrderRedesignPage: React.FC = () => {
                 leftIcon={<Search size={16} />}
                 className={styles.il9}
               />
-              <Select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                options={[
-                  { value: 'all', label: t('erp.erp_sales_order_redesign.filter.all_status') },
-                  { value: 'draft', label: t('erp.erp_sales_order_redesign.status.draft') },
-                  { value: 'confirmed', label: t('erp.erp_sales_order_redesign.status.confirmed') },
-                  { value: 'shipped', label: t('erp.erp_sales_order_redesign.status.shipped') },
-                  { value: 'delivered', label: t('erp.erp_sales_order_redesign.status.delivered') },
-                  { value: 'cancelled', label: t('erp.erp_sales_order_redesign.status.cancelled') },
-                ]}
-                className={styles.il10}
-              />
             </div>
             <div className={styles.il11}>
               <Button
@@ -481,10 +529,7 @@ const ErpSalesOrderRedesignPage: React.FC = () => {
               <Button
                 variant='primary'
                 leftIcon={<Plus size={16} />}
-                onClick={() => {
-                  setSelectedOrder(null);
-                  setCreateModalOpen(true);
-                }}
+                onClick={openCreateModal}
               >
                 {t('erp.erp_sales_order_redesign.button.create_order')}
               </Button>
@@ -492,7 +537,7 @@ const ErpSalesOrderRedesignPage: React.FC = () => {
           </>
         }
         columns={columns}
-        data={pagedOrders}
+        data={orders}
         rowKey='id'
         loading={isLoading}
         error={error ? (error as Error).message : null}
@@ -509,28 +554,28 @@ const ErpSalesOrderRedesignPage: React.FC = () => {
             <StatTile
               loading={isLoading}
               label={t('erp.erp_sales_order_redesign.stat.total')}
-              value={stats.total}
+              value={statsData?.total ?? 0}
               icon={FileText}
               accent='cyan'
             />
             <StatTile
               loading={isLoading}
-              label={t('erp.erp_sales_order_redesign.stat.confirmed')}
-              value={stats.confirmed}
+              label={t('erp.erp_sales_order_redesign.stat.pending')}
+              value={countByStatus('pending')}
               icon={Clock}
               accent='warning'
             />
             <StatTile
               loading={isLoading}
               label={t('erp.erp_sales_order_redesign.stat.shipped')}
-              value={stats.shipped}
+              value={countByStatus('shipped')}
               icon={Truck}
               accent='amber'
             />
             <StatTile
               loading={isLoading}
-              label={t('erp.erp_sales_order_redesign.stat.total_amount')}
-              value={formatAmount(stats.totalAmount)}
+              label={t('erp.erp_sales_order_redesign.stat.completed_amount')}
+              value={formatAmount(statsData?.completed_total_amount ?? 0)}
               icon={DollarSign}
               accent='success'
             />
@@ -578,17 +623,15 @@ const ErpSalesOrderRedesignPage: React.FC = () => {
               <div className={styles.il13}>
                 <div>
                   <div style={detailLabel}>{selectedOrder.order_no}</div>
-                  <div className={styles.il14}>{selectedOrder.customer_name}</div>
-                  <div className={styles.il15}>{selectedOrder.product_name}</div>
+                  <div className={styles.il14}>{selectedOrder.customer_name || '-'}</div>
                 </div>
-                <Badge variant={statusConfig[selectedOrder.status]?.variant || 'default'}>
-                  {statusConfig[selectedOrder.status]?.label ||
+                <Badge variant={statusConfig[selectedOrder.status]?.variant ?? 'default'}>
+                  {statusConfig[selectedOrder.status]?.label ??
                     t('erp.erp_sales_order_redesign.status.unknown')}
                 </Badge>
               </div>
             </Card>
 
-            {/* 订单金额大字体 */}
             <Card title={t('erp.erp_sales_order_redesign.card.total_amount')}>
               <div className={styles.il16}>{formatAmount(selectedOrder.total_amount)}</div>
             </Card>
@@ -597,54 +640,70 @@ const ErpSalesOrderRedesignPage: React.FC = () => {
               <div className={styles.il17}>
                 <div>
                   <div style={detailLabel}>
-                    {t('erp.erp_sales_order_redesign.field.product_name')}
+                    {t('erp.erp_sales_order_redesign.field.customer_name')}
                   </div>
-                  <div style={detailValue}>{selectedOrder.product_name}</div>
-                </div>
-                <div>
-                  <div style={detailLabel}>{t('erp.erp_sales_order_redesign.field.quantity')}</div>
-                  <div className={styles.il18}>
-                    {selectedOrder.quantity} {t('erp.erp_sales_order_redesign.field.piece_unit')}
-                  </div>
+                  <div style={detailValue}>{selectedOrder.customer_name || '-'}</div>
                 </div>
                 <div>
                   <div style={detailLabel}>
-                    {t('erp.erp_sales_order_redesign.field.unit_price')}
+                    {t('erp.erp_sales_order_redesign.field.payable_amount')}
                   </div>
-                  <div className={styles.il19}>
-                    ¥{selectedOrder.unit_price.toLocaleString('zh-CN')}
-                  </div>
-                </div>
-                <div>
-                  <div style={detailLabel}>
-                    {t('erp.erp_sales_order_redesign.field.salesperson')}
-                  </div>
-                  <div style={detailValue}>{selectedOrder.salesperson}</div>
+                  <div style={detailValue}>{formatAmount(selectedOrder.payable_amount)}</div>
                 </div>
                 <div>
                   <div style={detailLabel}>
                     {t('erp.erp_sales_order_redesign.field.order_date')}
                   </div>
-                  <div className={styles.il20}>{selectedOrder.order_date}</div>
+                  <div className={styles.il20}>{toDateInput(selectedOrder.order_date) || '-'}</div>
                 </div>
                 <div>
                   <div style={detailLabel}>
                     {t('erp.erp_sales_order_redesign.field.delivery_date')}
                   </div>
-                  <div className={styles.il21}>{selectedOrder.delivery_date}</div>
+                  <div className={styles.il21}>
+                    {toDateInput(selectedOrder.delivery_date) || '-'}
+                  </div>
+                </div>
+                <div>
+                  <div style={detailLabel}>{t('erp.erp_sales_order_redesign.field.remark')}</div>
+                  <div style={detailValue}>{selectedOrder.remark || '-'}</div>
                 </div>
               </div>
             </Card>
+
+            {availableActions(selectedOrder.status).length > 0 && (
+              <Card>
+                <div className={styles.il7}>
+                  {availableActions(selectedOrder.status).map((action) => (
+                    <Button
+                      key={action}
+                      variant={action === 'cancel' ? 'danger' : 'primary'}
+                      size='sm'
+                      loading={statusMutation.isPending}
+                      leftIcon={
+                        action === 'cancel' ? <XCircle size={14} /> : <CheckCircle2 size={14} />
+                      }
+                      onClick={() => statusMutation.mutate({ id: selectedOrder.id, action })}
+                    >
+                      {actionLabel(action)}
+                    </Button>
+                  ))}
+                </div>
+              </Card>
+            )}
           </div>
         )}
       </Drawer>
 
       {/* 新建/编辑订单弹窗 */}
       <Modal
-        open={createModalOpen}
-        onClose={() => setCreateModalOpen(false)}
+        open={formModalOpen}
+        onClose={() => {
+          setFormModalOpen(false);
+          setEditingOrder(null);
+        }}
         title={
-          selectedOrder
+          editingOrder
             ? t('erp.erp_sales_order_redesign.modal.edit_title')
             : t('erp.erp_sales_order_redesign.modal.create_title')
         }
@@ -653,38 +712,19 @@ const ErpSalesOrderRedesignPage: React.FC = () => {
           <>
             <Button
               variant='ghost'
-              onClick={() => setCreateModalOpen(false)}
+              onClick={() => {
+                setFormModalOpen(false);
+                setEditingOrder(null);
+              }}
             >
               {t('erp.erp_sales_order_redesign.button.cancel')}
             </Button>
             <Button
               variant='primary'
-              onClick={() => {
-                const formData: Partial<SalesOrder> = {
-                  customer_name:
-                    (
-                      document.querySelector(
-                        `input[placeholder*="${t('erp.erp_sales_order_redesign.form.customer_name')}"]`
-                      ) as HTMLInputElement
-                    )?.value || '',
-                  total_amount: Number(
-                    (document.querySelector('input[type="number"]') as HTMLInputElement)?.value || 0
-                  ),
-                  order_date:
-                    (document.querySelectorAll('input[type="date"]')[0] as HTMLInputElement)
-                      ?.value || '',
-                  delivery_date:
-                    (document.querySelectorAll('input[type="date"]')[1] as HTMLInputElement)
-                      ?.value || '',
-                };
-                if (selectedOrder) {
-                  updateMutation.mutate({ id: selectedOrder.id, data: formData });
-                } else {
-                  createMutation.mutate(formData);
-                }
-              }}
+              loading={createMutation.isPending || updateMutation.isPending}
+              onClick={submitForm}
             >
-              {selectedOrder
+              {editingOrder
                 ? t('erp.erp_sales_order_redesign.modal.save_changes')
                 : t('erp.erp_sales_order_redesign.modal.create')}
             </Button>
@@ -695,121 +735,92 @@ const ErpSalesOrderRedesignPage: React.FC = () => {
           <div className={styles.il22}>
             <div>
               <label
-                htmlFor='field-1'
+                htmlFor='so-order-no'
+                style={sectionTitle}
+              >
+                {t('erp.erp_sales_order_redesign.form.order_no')} *
+              </label>
+              <Input
+                id='so-order-no'
+                value={formState.order_no}
+                disabled={!!editingOrder}
+                placeholder={t('erp.erp_sales_order_redesign.form.order_no_placeholder')}
+                onChange={(e) => setFormState((s) => ({ ...s, order_no: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label
+                htmlFor='so-customer'
                 style={sectionTitle}
               >
                 {t('erp.erp_sales_order_redesign.form.customer_name')} *
               </label>
               <Select
-                id='field-1'
-                defaultValue={selectedOrder?.customer_name || ''}
-                placeholder={t('erp.erp_sales_order_redesign.form.customer_name_placeholder')}
+                id='so-customer'
+                value={formState.customer_id}
                 options={[
-                  { value: t('erp.demo.company_a_name'), label: t('erp.demo.company_a_name') },
-                  { value: t('erp.demo.company_b_name'), label: t('erp.demo.company_b_name') },
-                  { value: t('erp.demo.company_c_name'), label: t('erp.demo.company_c_name') },
-                  { value: t('erp.demo.company_d_name'), label: t('erp.demo.company_d_name') },
-                  { value: t('erp.demo.company_e_name'), label: t('erp.demo.company_e_name') },
+                  {
+                    value: '',
+                    label: t('erp.erp_sales_order_redesign.form.customer_name_placeholder'),
+                  },
+                  ...(customerOptions ?? []),
                 ]}
+                onChange={(e) => setFormState((s) => ({ ...s, customer_id: e.target.value }))}
               />
             </div>
             <div>
               <label
-                htmlFor='field-2'
-                style={sectionTitle}
-              >
-                {t('erp.erp_sales_order_redesign.form.product_name')} *
-              </label>
-              <Input
-                id='field-2'
-                placeholder={t('erp.erp_sales_order_redesign.form.product_name_placeholder')}
-                defaultValue={selectedOrder?.product_name}
-              />
-            </div>
-            <div>
-              <label
-                htmlFor='field-3'
-                style={sectionTitle}
-              >
-                {t('erp.erp_sales_order_redesign.form.quantity')}
-              </label>
-              <Input
-                id='field-3'
-                type='number'
-                placeholder={t('erp.erp_sales_order_redesign.form.quantity_placeholder')}
-                defaultValue={selectedOrder?.quantity ?? ''}
-              />
-            </div>
-            <div>
-              <label
-                htmlFor='field-4'
-                style={sectionTitle}
-              >
-                {t('erp.erp_sales_order_redesign.form.unit_price')}
-              </label>
-              <Input
-                id='field-4'
-                type='number'
-                placeholder={t('erp.erp_sales_order_redesign.form.unit_price_placeholder')}
-                defaultValue={selectedOrder?.unit_price ?? ''}
-              />
-            </div>
-            <div>
-              <label
-                htmlFor='field-5'
+                htmlFor='so-order-date'
                 style={sectionTitle}
               >
                 {t('erp.erp_sales_order_redesign.form.order_date')}
               </label>
               <Input
-                id='field-5'
+                id='so-order-date'
                 type='date'
-                defaultValue={selectedOrder?.order_date || ''}
+                value={formState.order_date}
+                onChange={(e) => setFormState((s) => ({ ...s, order_date: e.target.value }))}
               />
             </div>
             <div>
               <label
-                htmlFor='field-6'
+                htmlFor='so-delivery-date'
                 style={sectionTitle}
               >
                 {t('erp.erp_sales_order_redesign.form.delivery_date')}
               </label>
               <Input
-                id='field-6'
+                id='so-delivery-date'
                 type='date'
-                defaultValue={selectedOrder?.delivery_date || ''}
+                value={formState.delivery_date}
+                onChange={(e) => setFormState((s) => ({ ...s, delivery_date: e.target.value }))}
               />
             </div>
             <div>
               <label
-                htmlFor='field-7'
+                htmlFor='so-total-amount'
                 style={sectionTitle}
               >
-                {t('erp.erp_sales_order_redesign.form.salesperson')}
+                {t('erp.erp_sales_order_redesign.form.total_amount')}
               </label>
               <Input
-                id='field-7'
-                placeholder={t('erp.erp_sales_order_redesign.form.salesperson_placeholder')}
-                defaultValue={selectedOrder?.salesperson || ''}
+                id='so-total-amount'
+                type='number'
+                value={formState.total_amount}
+                onChange={(e) => setFormState((s) => ({ ...s, total_amount: e.target.value }))}
               />
             </div>
             <div>
               <label
-                htmlFor='field-8'
+                htmlFor='so-remark'
                 style={sectionTitle}
               >
-                {t('erp.erp_sales_order_redesign.form.status')}
+                {t('erp.erp_sales_order_redesign.form.remark')}
               </label>
-              <Select
-                id='field-8'
-                defaultValue={selectedOrder?.status || 'draft'}
-                options={[
-                  { value: 'draft', label: t('erp.erp_sales_order_redesign.status.draft') },
-                  { value: 'confirmed', label: t('erp.erp_sales_order_redesign.status.confirmed') },
-                  { value: 'shipped', label: t('erp.erp_sales_order_redesign.status.shipped') },
-                  { value: 'delivered', label: t('erp.erp_sales_order_redesign.status.delivered') },
-                  { value: 'cancelled', label: t('erp.erp_sales_order_redesign.status.cancelled') },
-                ]}
+              <Input
+                id='so-remark'
+                value={formState.remark}
+                onChange={(e) => setFormState((s) => ({ ...s, remark: e.target.value }))}
               />
             </div>
           </div>
@@ -849,7 +860,7 @@ const ErpSalesOrderRedesignPage: React.FC = () => {
 
       <ToastContainer
         toasts={toasts}
-        onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+        onDismiss={(id) => setToasts((prev) => prev.filter((x) => x.id !== id))}
       />
     </>
   );

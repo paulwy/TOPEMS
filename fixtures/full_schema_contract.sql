@@ -17654,7 +17654,8 @@ CREATE TABLE public.core_doc_workspace_items (
     item_type character varying(16) DEFAULT 'document'::character varying NOT NULL,
     item_id uuid NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp with time zone
+    deleted_at timestamp with time zone,
+    sort_order integer DEFAULT 0 NOT NULL
 );
 
 ALTER TABLE ONLY public.core_doc_workspace_items FORCE ROW LEVEL SECURITY;

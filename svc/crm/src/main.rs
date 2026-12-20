@@ -306,9 +306,15 @@ async fn main() -> Result<()> {
     // U10 降级治理（FCRM-07）：与 erp/wms 客户端一致，令牌签发/构建失败时不再 .expect panic，
     // 降级为同地址 tokenless 客户端并告警；下游 unified-core(workflow) 不可达仅影响工作流相关
     // 接口，主服务 /health 与核心功能继续可用；仅 reqwest HTTP 栈异常时才 fail-fast。
-    let workflow_client = match TypedServiceClient::<WorkflowApi>::from_env_default()
-        .and_then(|c| c.with_service_token(&jwt_secret, "crm-service", &["workflow:read"]))
-    {
+    let workflow_client = match TypedServiceClient::<WorkflowApi>::from_env_default().and_then(
+        |c| {
+            c.with_service_token(
+                &jwt_secret,
+                "crm-service",
+                &["workflow:read", "workflow:write"],
+            )
+        },
+    ) {
         Ok(client) => {
             tracing::info!(
                 "🔗 工作流服务客户端初始化成功（service token）: {}",

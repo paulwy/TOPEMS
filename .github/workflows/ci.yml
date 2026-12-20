@@ -191,7 +191,11 @@ env:
   # Windows runner 默认 cp1252，prepare 脚本输出中文会触发 UnicodeEncodeError
   PYTHONIOENCODING: utf-8
   RUSTC_WRAPPER: sccache
-  SCCACHE_DIR: ${{ github.workspace }}/.sccache
+  # 不要给 SCCACHE_DIR 指 github.workspace：一台宿主机只有一个 sccache server（固定监听
+  # 127.0.0.1:4226），目录一旦落在 checkout 里，下一个 job 的 checkout 清理就把它删了，
+  # 之后所有编译报 `sccache: error: failed to execute compile`（#1593 那轮 Rust Lint 实测）。
+  # 留空即用 ~/.cache/sccache——宿主上的稳定路径，跨 job、跨 lane 复用；ws* 宿主侧 shim
+  # 会再把它钉到 /opt/gh/sccache（见 ops/runner/sccache-guard.sh）。
   SCCACHE_CACHE_SIZE: "50G"
   # CI 禁用增量编译：避免 fingerprint 对 mtime 敏感导致 restore 后大面积失效
   # 详见 docs/architecture/a2-build-cache.md §1.3
@@ -225,6 +229,7 @@ jobs:
       frontend: ${{ steps.decide.outputs.frontend }}
       i18n: ${{ steps.decide.outputs.i18n }}
       docs: ${{ steps.decide.outputs.docs }}
+      docs_contract: ${{ steps.decide.outputs.docs_contract }}
       ci: ${{ steps.decide.outputs.ci }}
       # [K69] ops/** 是运维脚本（含以 root 运行的 runner 守卫），只并进 shellcheck，
       # 不并进 ci：ci 会连带拉起 rust-smoke / cargo-check 一整串，得不偿失。
@@ -304,6 +309,20 @@ jobs:
             docs:
               - 'docs/**'
               - '**/*.md'
+            # docs_contract 只供 OpenAPI 契约门使用：audit/archive/reports/changelog
+            # 与 database 下的 md 台账是纯元数据，不是 HTTP 契约权威源，改它们不再触发
+            # self-hosted lane-2 的 OpenAPI 全量编译（#1621 曾因一条台账 md 触发）。
+            # 注意 docs/** 仍匹配这些目录下的非 md（.sql/.json 等），否定只排除 md；
+            # 若团队习惯在任意 md 中更新接口契约，需把对应目录移出否定列表（见 PR 描述）。
+            docs_contract:
+              - 'docs/**'
+              - '**/*.md'
+              - '!docs/audit/**'
+              - '!docs/archive/**'
+              - '!docs/reports/**'
+              - '!docs/changelog/**'
+              - '!docs/database/**/*.md'
+              - '!CHANGELOG.md'
             ci:
               - '.github/**'
               - 'scripts/**'
@@ -354,6 +373,7 @@ jobs:
             echo "menu=true" >> $GITHUB_OUTPUT
             echo "api_audit=true" >> $GITHUB_OUTPUT
             echo "docs=true" >> $GITHUB_OUTPUT
+            echo "docs_contract=true" >> $GITHUB_OUTPUT
             echo "ci=true" >> $GITHUB_OUTPUT
             echo "ops=true" >> $GITHUB_OUTPUT
             echo "migration=true" >> $GITHUB_OUTPUT
@@ -373,6 +393,7 @@ jobs:
             echo "menu=${{ steps.filter.outputs.menu }}" >> $GITHUB_OUTPUT
             echo "api_audit=${{ steps.filter.outputs.api_audit }}" >> $GITHUB_OUTPUT
             echo "docs=${{ steps.filter.outputs.docs }}" >> $GITHUB_OUTPUT
+            echo "docs_contract=${{ steps.filter.outputs.docs_contract }}" >> $GITHUB_OUTPUT
             echo "hrm=${{ steps.filter.outputs.hrm }}" >> $GITHUB_OUTPUT
             echo "desktop=${{ steps.filter.outputs.desktop }}" >> $GITHUB_OUTPUT
           else
@@ -383,6 +404,7 @@ jobs:
             echo "menu=${{ steps.filter.outputs.menu }}" >> $GITHUB_OUTPUT
             echo "api_audit=${{ steps.filter.outputs.api_audit }}" >> $GITHUB_OUTPUT
             echo "docs=${{ steps.filter.outputs.docs }}" >> $GITHUB_OUTPUT
+            echo "docs_contract=${{ steps.filter.outputs.docs_contract }}" >> $GITHUB_OUTPUT
             echo "ci=${{ steps.filter.outputs.ci }}" >> $GITHUB_OUTPUT
             echo "ops=${{ steps.filter.outputs.ops }}" >> $GITHUB_OUTPUT
             echo "migration=${{ steps.filter.outputs.migration }}" >> $GITHUB_OUTPUT
@@ -776,6 +798,23 @@ jobs:
         continue-on-error: true
         run: node scripts/ci/check-schema-boundary.cjs
 
+      # 行尾守卫（2026-12-19 重建）：本地 pre-commit 只查暂存区，一次 --no-verify 就绕过去了，
+      # 而 Linux CI 本来就绿、没人兜底。这里每 PR 全仓扫一遍；顺带校验 .gitattributes 与
+      # scripts/ci/eol-policy.json 是否一致（--policy-check 用 git check-attr 逐条探针问 git，
+      # 不解析 .gitattributes 文本）。判据靠字节不靠 grep，CRLF 与裸 CR 都拦。
+      - name: Check line endings of byte-sensitive assets (EOL + policy)
+        id: eol_check
+        if: inputs.skip_rust != true
+        continue-on-error: true
+        run: |
+          set +e
+          node scripts/ci/check-eol.mjs; eol=$?
+          node scripts/ci/check-eol.mjs --policy-check; pol=$?
+          if [ "$eol" -ne 0 ] || [ "$pol" -ne 0 ]; then
+            echo "✗ EOL 守卫：扫描 exit=$eol，策略一致性 exit=$pol" >&2
+            exit 1
+          fi
+
       - name: 汇总判定（任一子门禁红即本 job 红）
         if: always()
         run: |
@@ -787,6 +826,7 @@ jobs:
           add "config-sources"     "${{ steps.cfg_sources.outcome }}"
           add "manifest-drift"     "${{ steps.cfg_manifest.outcome }}"
           add "module-service-map" "${{ steps.cfg_module_map.outcome }}"
+          add "eol-policy"         "${{ steps.eol_check.outcome }}"
           add "openapi-security"   "${{ steps.oas_ratchet.outcome }}"
           add "date-type-audit"    "${{ steps.date_type.outcome }}"
           add "schema-drift"       "${{ steps.schema_drift.outcome }}"
@@ -1997,7 +2037,7 @@ jobs:
   openapi-gate:
     name: OpenAPI Contract Gate（W6-C）
     needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs_contract == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]
     timeout-minutes: 70
     steps:
@@ -3710,8 +3750,16 @@ jobs:
         # nonblocking-ok: checkout 重试阶梯——失败由 attempt-2/3 兜底，三次全失败时 attempt-3 无 continue-on-error 直接判红，红不会被吞
         continue-on-error: true
         with:
-          # 自证要跑 git 相关分支（gitleaks 自测扫最近提交），并读 lefthook.yml
-          fetch-depth: 0
+          # 自证只用「最近提交」（gitleaks 自测扫 HEAD~1..HEAD，见 check-gitleaks-full.sh:
+          # 它甚至专门处理了 depth=1 没有 HEAD~1 的情况），并读 lefthook.yml。
+          # [K73 · 2026-12-19] 从 0 改为 50：局域网镜像 git://192.168.110.61/TOPEMS.git
+          # 本身是**浅克隆（实测只有 12 个提交）**，`git fetch --unshallow` 在服务端
+          # 0.1s 内被掐断（"the remote end hung up unexpectedly"），shim 只能回退
+          # 直连 github 拉 409MB / 12151 提交；本 job timeout-minutes=20，于是三次
+          # checkout 重试把 20 分钟耗尽，job 被 cancelled（run 50491281935 / 50491889602
+          # 实测 20m12s~20m19s 全红，日志里 GnuTLS recv error (-110) + early EOF）。
+          # 50 个提交足以覆盖自证需要，且镜像能正常供数（不足时按镜像实际深度给）。
+          fetch-depth: 50
           # [K44] 同 error-silent-gate：不检出 refs/pull/<n>/merge（镜像里不存在），
           # 固定到 PR head sha。
           ref: ${{ github.event.pull_request.head.sha || github.ref }}
@@ -3725,8 +3773,16 @@ jobs:
         # nonblocking-ok: 同上，重试阶梯的第 2 级；末级 attempt-3 失败即整步判红
         continue-on-error: true
         with:
-          # 自证要跑 git 相关分支（gitleaks 自测扫最近提交），并读 lefthook.yml
-          fetch-depth: 0
+          # 自证只用「最近提交」（gitleaks 自测扫 HEAD~1..HEAD，见 check-gitleaks-full.sh:
+          # 它甚至专门处理了 depth=1 没有 HEAD~1 的情况），并读 lefthook.yml。
+          # [K73 · 2026-12-19] 从 0 改为 50：局域网镜像 git://192.168.110.61/TOPEMS.git
+          # 本身是**浅克隆（实测只有 12 个提交）**，`git fetch --unshallow` 在服务端
+          # 0.1s 内被掐断（"the remote end hung up unexpectedly"），shim 只能回退
+          # 直连 github 拉 409MB / 12151 提交；本 job timeout-minutes=20，于是三次
+          # checkout 重试把 20 分钟耗尽，job 被 cancelled（run 50491281935 / 50491889602
+          # 实测 20m12s~20m19s 全红，日志里 GnuTLS recv error (-110) + early EOF）。
+          # 50 个提交足以覆盖自证需要，且镜像能正常供数（不足时按镜像实际深度给）。
+          fetch-depth: 50
           # [K44] 同 error-silent-gate：不检出 refs/pull/<n>/merge（镜像里不存在），
           # 固定到 PR head sha。
           ref: ${{ github.event.pull_request.head.sha || github.ref }}
@@ -3738,8 +3794,16 @@ jobs:
         if: steps.checkout-attempt-1.outcome == 'failure' && steps.checkout-attempt-2.outcome == 'failure'
         uses: actions/checkout@v5
         with:
-          # 自证要跑 git 相关分支（gitleaks 自测扫最近提交），并读 lefthook.yml
-          fetch-depth: 0
+          # 自证只用「最近提交」（gitleaks 自测扫 HEAD~1..HEAD，见 check-gitleaks-full.sh:
+          # 它甚至专门处理了 depth=1 没有 HEAD~1 的情况），并读 lefthook.yml。
+          # [K73 · 2026-12-19] 从 0 改为 50：局域网镜像 git://192.168.110.61/TOPEMS.git
+          # 本身是**浅克隆（实测只有 12 个提交）**，`git fetch --unshallow` 在服务端
+          # 0.1s 内被掐断（"the remote end hung up unexpectedly"），shim 只能回退
+          # 直连 github 拉 409MB / 12151 提交；本 job timeout-minutes=20，于是三次
+          # checkout 重试把 20 分钟耗尽，job 被 cancelled（run 50491281935 / 50491889602
+          # 实测 20m12s~20m19s 全红，日志里 GnuTLS recv error (-110) + early EOF）。
+          # 50 个提交足以覆盖自证需要，且镜像能正常供数（不足时按镜像实际深度给）。
+          fetch-depth: 50
           # [K44] 同 error-silent-gate：不检出 refs/pull/<n>/merge（镜像里不存在），
           # 固定到 PR head sha。
           ref: ${{ github.event.pull_request.head.sha || github.ref }}
