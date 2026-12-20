@@ -14,6 +14,7 @@ import i18n from '@/i18n';
 import type { ReportData, ExportFormat } from '@/api/bi/report';
 import { logger } from '@/utils/logger';
 import { designTokens } from '@topems/tokens';
+import { exportRowsAsCsv, exportRowsAsXlsx } from '@/utils/exportFile';
 
 interface ExportModalProps {
   report: ReportData;
@@ -43,10 +44,12 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
       value: 'pdf' as ExportFormat,
       label: 'PDF (.pdf)',
       icon: File,
-      description: i18n.t('components.export_modal.k1'),
+      // 客户端没有 PDF 生成能力（未引入 pdf 库），选它只会产出打不开的文件
+      description: i18n.t('components.export_modal.pdf_unsupported'),
       color: 'error.700',
       bgColor: 'error.light',
       borderColor: 'error.light',
+      disabled: true,
     },
     {
       value: 'csv' as ExportFormat,
@@ -66,20 +69,25 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
     return `${reportName}_${timestamp}`;
   };
 
-  const handleExport = async () => {
+  /** 真正的本地导出：CSV 文本 / xlsx 工作簿；PDF 分支不可达（选项已禁用） */
+  const handleExport = () => {
+    setExportError(null);
     try {
       setExporting(true);
-      setExportProgress(0);
-      setExportError(null);
-
-      for (let i = 0; i <= 100; i += 10) {
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        setExportProgress(i);
+      setExportProgress(60);
+      if (format === 'excel') {
+        exportRowsAsXlsx(
+          report.data,
+          report.config.columns,
+          generateFilename(),
+          report.config.title
+        );
+      } else if (format === 'csv') {
+        exportRowsAsCsv(report.data, report.config.columns, generateFilename(), { includeHeaders });
+      } else {
+        throw new Error(i18n.t('components.export_modal.pdf_unsupported'));
       }
-
-      const exportData = generateExportData();
-      downloadFile(exportData, generateFilename(), format);
-
+      setExportProgress(100);
       setExportComplete(true);
       setTimeout(() => {
         onClose();
@@ -90,90 +98,6 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
     } finally {
       setExporting(false);
     }
-  };
-
-  const generateExportData = () => {
-    const data = report.data;
-    const columns = report.config.columns;
-
-    switch (format) {
-      case 'csv':
-        return generateCSV(data, columns);
-      case 'excel':
-        return generateExcelData(data, columns);
-      case 'pdf':
-        return generatePDFData(data, columns);
-      default:
-        return generateCSV(data, columns);
-    }
-  };
-
-  const generateCSV = (data: Record<string, unknown>[], columns: string[]) => {
-    const headers = columns.join(',');
-    const rows = data.map((row) =>
-      columns
-        .map((col) => {
-          const value = row[col];
-          if (value === undefined || value === null) return '';
-          const str = String(value);
-          if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-            return `"${str.replace(/"/g, '""')}"`;
-          }
-          return str;
-        })
-        .join(',')
-    );
-    return [headers, ...rows].join('\n');
-  };
-
-  const generateExcelData = (data: Record<string, unknown>[], columns: string[]) => {
-    return {
-      type: 'excel',
-      headers: columns,
-      rows: data.map((row) => columns.map((col) => row[col] ?? '')),
-    };
-  };
-
-  const generatePDFData = (data: Record<string, unknown>[], columns: string[]) => {
-    return {
-      type: 'pdf',
-      title: report.config.title,
-      headers: columns,
-      rows: data.map((row) => columns.map((col) => row[col] ?? '')),
-    };
-  };
-
-  const downloadFile = (
-    data: string | { type: string; headers: string[]; rows: unknown[][] },
-    filename: string,
-    format: ExportFormat
-  ) => {
-    let content: string | Blob;
-    let mimeType: string;
-
-    if (format === 'csv') {
-      const BOM = '\uFEFF';
-      content = BOM + data;
-      mimeType = 'text/csv;charset=utf-8';
-    } else if (format === 'excel') {
-      const csvContent = generateCSV(report.data, report.config.columns);
-      const BOM = '\uFEFF';
-      content = BOM + csvContent;
-      mimeType = 'application/vnd.ms-excel;charset=utf-8';
-    } else {
-      content = JSON.stringify(data, null, 2);
-      mimeType = 'application/json';
-    }
-
-    const blob = new Blob([content], { type: mimeType });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${filename}.${format === 'excel' ? 'csv' : format}`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
   };
 
   return (
@@ -270,10 +194,14 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
                   {formatOptions.map((option) => {
                     const Icon = option.icon;
                     const isSelected = format === option.value;
+                    const isDisabled = 'disabled' in option && option.disabled === true;
                     return (
                       <Box
                         key={option.value}
-                        onClick={() => setFormat(option.value)}
+                        onClick={() => {
+                          if (!isDisabled) setFormat(option.value);
+                        }}
+                        aria-disabled={isDisabled}
                         sx={{
                           padding: 3,
                           borderRadius: '0.5rem',
@@ -281,9 +209,10 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
                             ? '2px solid primary.dark'
                             : `2px solid ${option.borderColor}`,
                           backgroundColor: isSelected ? 'primary.light' : option.bgColor,
-                          cursor: 'pointer',
+                          cursor: isDisabled ? 'not-allowed' : 'pointer',
+                          opacity: isDisabled ? 0.55 : 1,
                           transition: 'all 0.2s',
-                          '&:hover': { transform: 'scale(1.02)' },
+                          '&:hover': isDisabled ? {} : { transform: 'scale(1.02)' },
                         }}
                       >
                         <Box
@@ -453,7 +382,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
                     }}
                   >
                     • {i18n.t('components.export_modal.k6')}
-                    {generateFilename()}.{format === 'excel' ? 'csv' : format}
+                    {generateFilename()}.{format === 'excel' ? 'xlsx' : format}
                   </Typography>
                 </Box>
               </Box>

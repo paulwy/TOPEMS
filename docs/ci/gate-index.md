@@ -8,7 +8,7 @@
 
 标记：⛁ 表示需要数据库 DSN（`TOPEMS_AUDIT_DSN` 或 `.env` 里的 `DATABASE_URL`）。
 
-## pre-commit（88 条）
+## pre-commit（91 条）
 
 ### api boundary frontend（1 条）
 
@@ -240,6 +240,10 @@
 - `perm-matrix` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(rs|ts|tsx)$' || true)`
 - `perm-3way` — `python3 scripts/audit_permission_consistency.py --gate`
 
+### release build（1 条）
+
+- `build-identity` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(lib/shared-core/(build\.rs|src/api_version\.rs)|deploy/docker/Dockerfile|scripts/release/(fastlane|install)-release\.sh|scripts/ops/remote-release\.sh`
+
 ### rust api（1 条）
 
 - `query-param-discard` — `node scripts/ci/check-query-param-discard.cjs --changed-only`
@@ -286,7 +290,7 @@
 
 - `web-contract-smoke` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/api/|apps/web/src/utils/apiPath.ts|svc/server/src/|lib/shared-service-client/src/)' || true)`
 
-## pre-push（70 条）
+## pre-push（71 条）
 
 ### architecture（1 条）
 
@@ -329,8 +333,8 @@
 
 ### database（10 条）
 
-- `status-apply` — `python3 scripts/apply-status-candidates.py --batch A --check && python3 scripts/apply-status-candidates.py --batch B --check && python3 scripts/apply-status-candidates.py --batch C --check && python3 scripts/apply-status`
-- `status-closure` — `python3 scripts/audit-status-flow-closure.py --check`
+- `status-apply` ⛁ — `_dsn="${TOPEMS_DSN:-${DATABASE_URL:-}}"`
+- `status-closure` ⛁ — `_dsn="${TOPEMS_DSN:-${DATABASE_URL:-}}"`
 - `status-dead-columns` — `if [ -z "$STATUS_DEAD_COLUMNS_DSN" ] && [ -f .env ]; then`
 - `status-legacy-schema` ⛁ — `DSN="${TOPEMS_AUDIT_DSN:-${DATABASE_URL:-}}"`
 - `status-default-conflict` — `python3 scripts/audit-status-default-conflict.py --check`
@@ -369,9 +373,9 @@
 - `resource-read-gaps` ⛁ — `if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then`
 - `shadow-copies` ⛁ — `if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then`
 - `rls-coverage` ⛁ — `if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then`
-- `migration-drill-anchor` — `bash scripts/ci/check-stale-base.sh && bash scripts/dev/run-migration-drill.sh anchor`
+- `migration-drill-anchor` ⛁ — `_dsn="${MIGRATION_DRILL_DB_URL:-${TEST_DATABASE_URL:-}}"`
 - `schema-defense-check` — `node scripts/migration/check-schema-defense.mjs`
-- `ledger-ddl-drift` — `bash scripts/ci/check-ledger-ddl-drift.sh`
+- `ledger-ddl-drift` ⛁ — `_dsn="${MIGRATION_DRIFT_DB_URL:-${DATABASE_URL:-}}"`
 - `manifest-drift` — `if bash scripts/migration/gen-manifest.sh --check; then exit 0; fi`
 - `migration-insert-shape` — `bash scripts/ci/check-migration-insert-shape.sh`
 - `migration-txn-blocks` — `python3 scripts/ci/check-migration-txn-blocks.py`
@@ -444,8 +448,9 @@
 
 - `cargo-test-workspace` — `if [ -z "${TOPEMS_PUSH_TEST:-}" ]; then`
 
-### security（2 条）
+### security（3 条）
 
+- `push-url-credentials` — `bash scripts/ci/check-push-url.sh {1} {2}`
 - `rust-audit-invariants` — `python3 scripts/ci/check-rust-audit-invariants.py`
 - `plugin-token-enforce` — `python3 scripts/audit-plugin-token-enforce.py --readiness`
 

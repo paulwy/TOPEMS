@@ -91,8 +91,13 @@ if [[ $WITH_RUST -eq 1 ]]; then
     # shellcheck source=/dev/null
     source scripts/lib/crate-pkg.sh
     for c in $crates; do
-      pkg="$(crate_pkg_name "$c")" || pkg="${c#*/}"
-      step "clippy -p $pkg" bash -c "cargo clippy -p '$pkg' --all-targets -- -D warnings"
+      if crate_is_standalone_ws "$c"; then
+        manifest="$(crate_manifest_path "$c")"
+        step "clippy（独立 ws）$c" bash -c "cargo clippy --manifest-path '$manifest' --all-targets -- -D warnings"
+      else
+        pkg="$(crate_pkg_name "$c")" || pkg="${c#*/}"
+        step "clippy -p $pkg" bash -c "cargo clippy -p '$pkg' --all-targets -- -D warnings"
+      fi
     done
   fi
 fi
