@@ -1808,10 +1808,10 @@
       "k15": "Disable Process"
     },
     "work_station_page": {
-      "k3": "Under Maintenance",
       "k0": "Workstation Total Count",
-      "k1": "Running",
-      "k2": "Idle"
+      "k1": "Active",
+      "k2": "Available",
+      "k3": "Inactive"
     },
     "pm_contract_detail_page": {
       "k0": "Basic Info",
