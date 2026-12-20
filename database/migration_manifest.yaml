@@ -5231,13 +5231,6 @@ backfilled_legacy_versions:
     effect: "补 9 条全局菜单行（tenant_id NULL）：finance-report-subscriptions、gis-sync、monitor-suppression、pm-report-templates、qms-quality-tasks、qms-alerts、rd-ai-analysis、ticket-automation-rules、ticket-knowledge-articles；按 code JOIN core_menu_groups 取 group_id，sort_order 取组内 max + 序号，permissions 引已在库的 11 个权限码。单条 INSERT ... SELECT，按 code NOT EXISTS 幂等。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 1 条 INSERT ... SELECT（NOT EXISTS 幂等）。无显式事务块。"
     note: "2026-12-09 Menu Health Gate orphan_FE=9 收口：前端 nav 与真实页面组件都在，缺的只是库内菜单行。"
-  - version: "20261213220613"
-    file: "database/migrations/20261213220613_qms_issue_approval_link.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261209120000）；本迁移随审批链三段重挂（#1844）首次提交，尚未在任何环境 apply，应用后须回填生产 ledger_evidence 与复核记录。"
-    effect: "qms.qa_quality_issues 增 approval_instance_id uuid（关联 public.core_workflow_instances.id）：解决 POST /issues/{id}/approval/start 建完 Flow 实例后不落指针、approve/reject 返回编造 approval_status 的问题。设计上不复制状态——审批权威态在 Flow 的 core_workflow_instances.status，QMS 只存指针，读侧需要状态时向 Flow 取；NULL 表示从未发起，取消审批即清空指针并作废实例。配一个部分索引 idx_qa_quality_issues_approval_instance（WHERE approval_instance_id IS NOT NULL）供补偿/对账反查。"
-    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ALTER TABLE ADD COLUMN IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / COMMENT，可安全重放。"
-    note: "2026-12-16：随 #1844（审批链三段重挂 main）补登记。空值语义与幂等性由迁移内注释固化；不加 approval_status 列是为了避免与 Flow 两处状态各写各的。"
   - version: "20261218200700"
     file: "database/migrations/20261218200700_drop_dead_plugin_registry_codes.sql"
     status: applied
@@ -5280,3 +5273,10 @@ backfilled_legacy_versions:
     effect: "只改策略：删除 tenant_isolation_notification_archive_config，按规范化范式建 rls_tenant_isolation（AS PERMISSIVE FOR ALL，系统通道 app.rls_system=on 或租户列等于会话租户），幂等重述 ENABLE+FORCE RLS。不动表结构与数据。"
     destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 DROP POLICY IF EXISTS 两条 + CREATE POLICY + 幂等 ALTER TABLE ENABLE/FORCE RLS。回滚 database/rollback/20261219130000_notification_archive_config_rls_strict.rollback.sql：删新策略、重建 20261219043118 原策略。"
     note: "20261219043118 的策略复制的是 core_notifications 规范化前的 legacy 形状（空串租户、未设租户、空租户列、全零 UUID 都放行），check-rls-policy-shape.sh 判红，且会在下一个改动迁移的 PR 上暴露。本迁移按 20261119131000 规范化后的范式收紧；旧文件加入 RLS_SHAPE_REMEDIATED 白名单（已 remediation）。生产未 apply，应用后回填 ledger_evidence 与 sha384。"
+  - version: "20261220161239"
+    file: "database/migrations/20261220161239_archive_schema_readonly_grant.sql"
+    status: to_apply
+    ledger_evidence: "待应用（2026-12-13 新增，2026-12-20 由 20261213175447 改号而来——原号小于账本最大 20261219130000，被 migration-order 判插队）。授权类迁移，不改任何表结构；本地 BEGIN;\\i;ROLLBACK; 演练两条路径：角色缺失走 NOTICE 跳过；用 topems_app 代入时 archive 349 张表全部 has_table_privilege(SELECT)=true，回滚后无残留。"
+    effect: "把 archive schema 现有表的 SELECT 授予审计角色 topems_readonly，并用 ALTER DEFAULT PRIVILEGES 固化（以后新建归档表自动可读）。让 lefthook status-legacy-schema（scripts/audit-legacy-schema.py）能真正按行数判定归档区是否被写脏，而不是把读不到当干净。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 GRANT SELECT 与 ALTER DEFAULT PRIVILEGES GRANT SELECT，不授写权限。"
+    note: "schema 或角色不存在时整段 NOTICE 跳过（测试库/CI 无 topems_readonly），可安全重放。属「让门禁能判」而非放宽门禁。"

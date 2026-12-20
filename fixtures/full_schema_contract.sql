@@ -46438,16 +46438,5 @@ ALTER TABLE erp.asset_transfers FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_tenant_isolation ON erp.asset_transfers USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 
---
--- Name: qms.qa_quality_issues.approval_instance_id (migration 20261213220613)
---
-
-ALTER TABLE ONLY qms.qa_quality_issues
-    ADD COLUMN IF NOT EXISTS approval_instance_id uuid;
-
-CREATE INDEX IF NOT EXISTS idx_qa_quality_issues_approval_instance ON qms.qa_quality_issues USING btree (approval_instance_id) WHERE (approval_instance_id IS NOT NULL);
-
-
-
 -- PostgreSQL database dump complete
 
