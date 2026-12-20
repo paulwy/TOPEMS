@@ -2,16 +2,7 @@ import { designTokens } from '@topems/tokens';
 import styles from './DatabaseManagementPage.module.css';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Table,
-  RefreshCw,
-  Download,
-  Eye,
-  Info,
-  Settings,
-  History,
-  Database,
-} from 'lucide-react';
+import { Table, RefreshCw, Download, Eye, Info, Settings, History, Database } from 'lucide-react';
 import i18n from '@/i18n';
 import { useNotificationStore } from '@/store';
 import { apiLogger } from '@/utils/logger';
