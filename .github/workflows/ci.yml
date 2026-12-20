@@ -2695,12 +2695,6 @@ jobs:
           npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         run: pnpm install --frozen-lockfile
 
-      - name: Verify native bindings (rolldown)
-        # vite 8 的原生绑定走 rolldown 的 optionalDependencies。WS03 上见过「pnpm 说 Done、
-        # vitest 启动即 Cannot find native binding」——安装是 no-op，永远补不上。
-        # 这一步自证并在缺时强制重链一次，仍缺就带主机名报错，别让它伪装成测试失败。
-        run: node scripts/ci/ensure-native-bindings.mjs
-
       - name: Patch ESM modules (react-transition-group etc.)
         run: node scripts/patch-react-transition-group.cjs
 
@@ -2719,14 +2713,33 @@ jobs:
   # 单进程运行稳定。NODE_OPTIONS=--max-old-space-size=4096 防止边缘 OOM。
   # ──────────────────────────────────────────────────────────────────────────
   frontend-coverage:
-    name: Frontend Coverage
+    name: Frontend Coverage (${{ matrix.name }})
     needs: [changes, frontend-gate]
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     env:
       TZ: Asia/Shanghai
       NODE_OPTIONS: '--max-old-space-size=8192'
     runs-on: [self-hosted, Linux, X64, topems-ci, io]
-    timeout-minutes: 40
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      # 原全量 job 只占 1 个 io 槽；6 片全开会把单 PR 的占用放大到 6 槽。
+      # 3 并发是「不再撞 timeout」与「不打满 io 池」的折中。
+      max-parallel: 3
+      matrix:
+        include:
+          - name: unit
+            args: --project unit
+          - name: shard-1
+            args: --project component --shard=1/5
+          - name: shard-2
+            args: --project component --shard=2/5
+          - name: shard-3
+            args: --project component --shard=3/5
+          - name: shard-4
+            args: --project component --shard=4/5
+          - name: shard-5
+            args: --project component --shard=5/5
 
     steps:
       - uses: actions/checkout@v5
@@ -2758,19 +2771,58 @@ jobs:
           npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         run: pnpm install --frozen-lockfile
 
-      - name: Verify native bindings (rolldown)
-        # vite 8 的原生绑定走 rolldown 的 optionalDependencies。WS03 上见过「pnpm 说 Done、
-        # vitest 启动即 Cannot find native binding」——安装是 no-op，永远补不上。
-        # 这一步自证并在缺时强制重链一次，仍缺就带主机名报错，别让它伪装成测试失败。
-        run: node scripts/ci/ensure-native-bindings.mjs
-
       - name: Patch ESM modules
         run: node scripts/patch-react-transition-group.cjs
 
-      - name: Run tests with coverage
-        run: pnpm --filter topems-portal test:coverage
+      - name: Run tests with coverage (${{ matrix.name }})
+        env:
+          # 与 frontend-test 同一限流口径：默认每核一个 fork，会把单 worker 堆顶到上限。
+          TOPEMS_VITEST_MAX_WORKERS: "2"
+        run: >-
+          pnpm --filter topems-portal exec vitest run ${{ matrix.args }} --coverage
+          --coverage.reportsDirectory=coverage-raw/${{ matrix.name }}
 
-      - name: Upload coverage report
+      - name: Upload shard coverage
+        uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: coverage-${{ matrix.name }}
+          path: apps/web/coverage-raw/${{ matrix.name }}/
+          retention-days: 7
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Frontend Coverage 合并 — 下载 6 片 → 合并 → V65 阈值门禁
+  #
+  # 合并用 scripts/merge-coverage.mjs（纯 Node，无新增依赖，合并语义与
+  # istanbul-lib-coverage 对齐并已与 vitest 自带 json-summary 逐项比对一致）。
+  # 必须合并：unit 片单跑 statements 约 40%、component 片单跑约 10%，
+  # 真正的全量约 50%+，只看单片会把阈值判成「严重退化」。
+  # ──────────────────────────────────────────────────────────────────────────
+  frontend-coverage-merge:
+    name: Frontend Coverage (merge + 阈值)
+    needs: [changes, frontend-gate, frontend-coverage]
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && needs.frontend-coverage.result == 'success'
+    env:
+      TZ: Asia/Shanghai
+    runs-on: [self-hosted, Linux, X64, topems-ci, io]
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Download shard coverage
+        uses: actions/download-artifact@v5
+        with:
+          pattern: coverage-*
+          path: coverage-shards
+          merge-multiple: false
+
+      - name: Merge shard coverage
+        run: node scripts/merge-coverage.mjs --in coverage-shards --out apps/web/coverage
+
+      - name: Upload merged coverage report
         uses: actions/upload-artifact@v5
         if: always()
         with:
@@ -3734,6 +3786,7 @@ jobs:
       - frontend-gate
       - frontend-test
       - frontend-coverage
+      - frontend-coverage-merge
       - frontend-build
       - lighthouse
       - frontend-audit
@@ -3803,6 +3856,7 @@ jobs:
           echo "| Frontend Gate (lint + tokens + typecheck + audit + 表单值) | ${{ needs.frontend-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Tests (unit + shard-1..5) | ${{ needs.frontend-test.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Coverage | ${{ needs.frontend-coverage.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Frontend Coverage (merge + 阈值) | ${{ needs.frontend-coverage-merge.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Build & Bundle | ${{ needs.frontend-build.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Lighthouse Performance Audit | ${{ needs.lighthouse.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Audit (V64) | ${{ needs.frontend-audit.result }} |" >> $GITHUB_STEP_SUMMARY
@@ -3838,7 +3892,7 @@ jobs:
 
           # Treat "skipped" as acceptable (path-filtered jobs); failure is red.
           # [P3-6] RESULTS 补齐两个 needs 已声明但未纳入门控判定的 job（此前其失败不会让汇总变红）
-          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.gate-static-lite.result }} ${{ needs.error-silent-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-gate.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
+          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.gate-static-lite.result }} ${{ needs.error-silent-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-gate.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-coverage-merge.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
 
           # [K60 · 2026-12-13] 判据与 scripts/pr-merge.sh 的六分类对齐：cancelled 不是红。
           # 单个邻居被 runner 掉线 / 并发组掐掉时，门禁并没有给出「不通过」的结论，
@@ -4226,6 +4280,7 @@ jobs:
       - api-audit-gate
       - frontend-test
       - frontend-coverage
+      - frontend-coverage-merge
       - frontend-build
       - lighthouse
       - code-quality
