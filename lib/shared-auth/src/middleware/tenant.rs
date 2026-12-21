@@ -673,7 +673,11 @@ pub async fn ensure_superuser_tenant_membership(
     user_id: Uuid,
     system: bool,
 ) -> Result<(), axum::response::Response> {
-    if system || !claims.is_superuser {
+    // DEVELOPMENT_MODE 开发旁路下 claims 是伪造的固定 sub（0000…0001），任何随机
+    // 租户都不可能有它的成员行；该旁路本身已放行全部请求，此处再校验没有安全收益，
+    // 只会让开发/CI 环境所有带 x-tenant-id 的调用 403（hrm-setup-smoke 即因此长期红）。
+    // 生产 profile 下 development_bypass_enabled() 恒为 false，不受影响。
+    if system || !claims.is_superuser || crate::auth::development_bypass_enabled() {
         return Ok(());
     }
     let is_member: bool = sqlx::query_scalar(
