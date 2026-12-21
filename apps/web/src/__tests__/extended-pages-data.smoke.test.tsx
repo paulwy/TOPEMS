@@ -105,11 +105,14 @@ const samples = {
   ],
   performance: [
     {
+      // 字段按后端 PerformanceReview 命名：考核周期是 review_period，评分是 overall_rating
+      // （页面读 r.review_period，写成 period 会被静默映射成 '-'）
       id: 'pr1',
+      employee_id: 'e1',
       employee_name: '李四',
-      period: '2026-Q3',
+      review_period: '2026-Q3',
       status: 'completed',
-      score: 88,
+      overall_rating: 88,
       created_at: '2026-10-15T08:00:00Z',
     },
   ],

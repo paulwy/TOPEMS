@@ -308,7 +308,8 @@ describe('ProductionDashboard components', () => {
         workStation: {
           id: 'ws-1',
           name: '灌装工站',
-          code: 'WS-01',
+          // #1878 起编码字段与后端对齐为 station_no（原 code 已废弃，后端不再返回）
+          station_no: 'WS-01',
           status: 'running',
         },
         utilization: 0.756,
