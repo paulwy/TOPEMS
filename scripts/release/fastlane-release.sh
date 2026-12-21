@@ -528,8 +528,8 @@ web_preflight() {
     case " $caps " in *" $c "*) ;; *) missing="$missing $c" ;; esac
   done
   if [ -n "$missing" ]; then
-    log "生产 publish-web.sh 预检缺少能力:$missing（caps=$caps）"
-    WEB_PREFLIGHT_REASON="生产脚本缺少能力:$missing（caps=$caps）"
+    log "生产 publish-web.sh 预检缺少能力:${missing}（caps=${caps}）"
+    WEB_PREFLIGHT_REASON="生产脚本缺少能力:${missing}（caps=${caps}）"
     return 1
   fi
   WEB_PREFLIGHT_SHA="$sha"
@@ -551,7 +551,7 @@ web_preflight_note_failure() {
   printf '%s\n' "$n" > "$WEB_PREFLIGHT_SKIP_FILE" 2>/dev/null || true
   if [ "$n" -eq 1 ] || { [ "$n" -ge "$WEB_PREFLIGHT_SKIP_ESCALATE" ] \
       && [ $((n % WEB_PREFLIGHT_SKIP_ESCALATE)) -eq 0 ]; }; then
-    notify "前端发布预检连续 ${n} 次失败（${reason}）：请更新生产工作树 publish-web.sh（详见 $LOG）"
+    notify "前端发布预检连续 ${n} 次失败（${reason}）：请更新生产工作树 publish-web.sh（详见 ${LOG}）"
   fi
 }
 

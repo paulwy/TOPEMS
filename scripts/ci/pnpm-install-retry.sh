@@ -112,7 +112,7 @@ fi
 if grep -qE 'EACCES|EPERM|EROFS|read-only file system' "$LOG" \
    && grep -q 'pnpm-store' "$LOG"; then
   PRIV="${RUNNER_TEMP:-/tmp}/pnpm-store"
-  echo "[store-selfheal] 共享 store 不可写（rc=$rc），降级到私有 store=$PRIV 重试一次" >&2
+  echo "[store-selfheal] 共享 store 不可写（rc=${rc}），降级到私有 store=$PRIV 重试一次" >&2
   mkdir -p "$PRIV" 2>/dev/null || true
   export npm_config_store_dir="$PRIV"
   run_install
@@ -128,7 +128,7 @@ if ! grep -qE 'ERR_PNPM_READ_FROM_STORE|Unexpected end of JSON input|ERR_PNPM_BA
 fi
 
 STORE="$(pnpm store path 2>/dev/null || true)"
-echo "[store-selfheal] 检测到 pnpm store 损坏（rc=$rc），store=${STORE:-未知}，清空后重试一次" >&2
+echo "[store-selfheal] 检测到 pnpm store 损坏（rc=${rc}），store=${STORE:-未知}，清空后重试一次" >&2
 if [ -n "$STORE" ] && [ -d "$STORE" ]; then
   rm -rf -- "$STORE" 2>/dev/null || sudo -n rm -rf -- "$STORE" 2>/dev/null || true
 fi

@@ -177,7 +177,7 @@ else:
     valid_name "$NAME" || die "非法包名: $NAME"
     if [ -n "$SHA" ]; then valid_sha "$SHA" || die "sha256 必须是 64 位十六进制"; fi
     [[ "$MAX_BYTES" =~ ^[0-9]+$ && "$RESERVE_BYTES" =~ ^[0-9]+$ ]] \
-      || die "容量配置非法：MAX_BYTES=$MAX_BYTES RESERVE_BYTES=$RESERVE_BYTES（须为非负整数）"
+      || die "容量配置非法：MAX_BYTES=$MAX_BYTES RESERVE_BYTES=${RESERVE_BYTES}（须为非负整数）"
 
     # 串行化并发上传：把“余量检查→落盘”相对其它 upload 原子化，避免两个 2GiB
     # 流各自通过预检后合计写穿数据卷。锁复用 release-lock.sh（含陈旧回收），
