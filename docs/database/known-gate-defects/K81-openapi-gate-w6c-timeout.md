@@ -64,11 +64,34 @@
   | spec | `156816430557` | ws04-03 | **12.0s** | `Build openapi-gen` **3289s（54:52）** | 5 门全部 `skipped` | **cancelled 55:25** | 55m |
   | AST | `156816430291` | ws07-03 | 73.0s | 抽取 8:43 + 构建 24s | 3 门 6s | 10:58 success | 35m |
 
-  run `50813164487`（head `341dba1d`）。spec 支 checkout 12s、`setup-rust` 2s，时间全部落在 build 一步——与机器无关，是 sccache 未命中时 `topems-server`（29 个 svc）冷编本身超过 55 分钟。旁证：该 PR 只改 `.gitignore` 与 md，`changes.outputs.ci` 仍为 true，所以纯 ignore 规则也会把 W6-C 拉起来。
+  run `50813164487`（head `341dba1d`）。spec 支 checkout 12s、`setup-rust` 2s，时间全部落在 build 一步——与机器无关，是 sccache 未命中时 `topems-server`（29 个 svc）冷编本身超过 55 分钟。旁证：该 PR 只改 `.gitignore` 与 md，把 W6-C 拉起来的其实是 `changes.outputs.docs_contract=true`，**不是 `ci`**——同一 run 的 `Detect Changes`（job `156816254313`）日志原文是 `rust=false, docs=true, docs_contract=true, ci=false`。`docs_contract` 的 6 条 `!` 否定当时一条都没生效（`.gitignore` 也被判为命中），触发面本身是坏的，见下方「处置四」。
 
-  处置：`openapi-spec-gate.timeout-minutes` 55 → **75**，`docs/ci/runner-policy.md` 预算表同步。`ci-fast` 是唯一 required check，故 #1996 合入（13:46:28Z）没被这条卡住——合入时 spec 支仍在跑。
+  处置：`openapi-spec-gate.timeout-minutes` 55 → **75**，`docs/ci/runner-policy.md` 预算表同步。**`ci-fast` 是服务端唯一 required check**，所以 #1996 才能在 spec 支还在跑时（13:46:28Z）就合入——W6-C 不是 required，红或被 cancel 都不阻塞合并。这是**两层保护并存、取并集**：
+  - classic branch protection（`GET /branches/main/protection`）：`required_status_checks.contexts = ["ci-fast"]`、`enforce_admins.enabled = true`；
+  - ruleset `main-protect`（`28758341`）：rules 为 `deletion` / `non_fast_forward` / `pull_request`，管审批人数 / dismiss stale / last-push 审批 / 禁止删除与非快进，**不含** `required_status_checks`。
+
+  **坑（2026-12-22 踩过，勿重犯）**：非 admin token 读 `GET /branches/main/protection` 返回的是 **404 而不是 403**，很容易据此断言「没有 classic 保护、服务端没有 required check」。本文件初稿就是这么写错的，后由 paulwy 用 admin 身份回读纠正（`contexts=["ci-fast"]`、`enforce_admins=true`）。判这条一律以 admin 身份回读为准；`ci-fast` 同时也是 `scripts/pr-merge.sh` 的本地约定。
 
   这条同时修正「处置二」的耗时口径：main push 多约 **20 分钟**只在 warm 下成立；冷缓存时是 55 分钟量级，main push 也会因此变红。
+
+- **处置四（2026-12-22，`docs_contract` 改白名单）**：处置三的旁证暴露出真正的浪费源不是预算，而是触发面——「只改文档也会白烧一支 lane-2」。
+
+  `docs_contract` 原写法是「`docs/**` + `**/*.md` 全量，再减 6 条 `!` 例外」。实测（run `50813164487` / job `156816254313`）该写法在 `dorny/paths-filter@v4`（`predicate-quantifier: some`、`list-files: none`）下不成立：
+
+  | 实测 | 结果 |
+  |---|---|
+  | 变更文件 | `.gitignore`、`docs/database/known-gate-defects/K81-openapi-gate-w6c-timeout.md` |
+  | `Filter docs` | `true`，`Matching files` 只有那条 md |
+  | `Filter docs_contract` | **`true`**，`Matching files` 把 `.gitignore` 也列了进去 |
+  | `Filter ci` | `false` |
+
+  没有否定列表的 `docs` filter 判定正常，带 6 条 `!` 的 `docs_contract` 判定异常 → 否定列表在这个版本下没按 YAML 写的语义生效。`docs_contract` 只被 W6-C 两支的 `if:` 消费（`ci.yml` 内除输出映射外无其它消费者），所以改成白名单是安全且更省的：
+
+  - 改 `docs/api` 下的 **json / yaml / yml**（`openapi.json`、`openapi.yaml`、`spec-legacy-paths.json`、`doc-placeholders.json`、`annotation-gate-baseline.json`、`route-annotation-allowlist.json`、`route-graph-known-gaps.json`、`openapi-baseline-gaps.json`、`spec-undelivered.json`、`stub-routes.json`）→ 触发 W6-C 两支；`yml` 也收进白名单，避免 `.yml`/`.yaml` 混用导致静默漏检；
+  - 改其它 docs（`docs/api` 下的 md 与派生的 `index.html`、数据库台账 md、架构文档、audit/archive/reports/changelog）→ 不再触发；契约产物若换位置或换扩展名，必须同批改白名单；
+  - 改源码 → 仍由 `rust` filter 触发，不受影响。
+
+  判据：以后再动这块，改完必须看 `Detect Changes` 日志里的 `Filter docs_contract = ?` 与 `Matching files` 两行，别只看 `docs=true` —— `docs` 与 `docs_contract` 是两个 filter，前者不等于后者。
 
 - **后续判据**（#1991 合入后补登，供下一个调预算的人照做，勿凭记忆）：
 

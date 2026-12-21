@@ -309,20 +309,29 @@ jobs:
             docs:
               - 'docs/**'
               - '**/*.md'
-            # docs_contract 只供 OpenAPI 契约门使用：audit/archive/reports/changelog
-            # 与 database 下的 md 台账是纯元数据，不是 HTTP 契约权威源，改它们不再触发
-            # self-hosted lane-2 的 OpenAPI 全量编译（#1621 曾因一条台账 md 触发）。
-            # 注意 docs/** 仍匹配这些目录下的非 md（.sql/.json 等），否定只排除 md；
-            # 若团队习惯在任意 md 中更新接口契约，需把对应目录移出否定列表（见 PR 描述）。
+            # docs_contract 只供 OpenAPI 契约门（W6-C 两支）使用：权威源是 docs/api 下的机器可读契约，
+            # 即 openapi.json / openapi.yaml / spec-legacy-paths.json / doc-placeholders.json /
+            # annotation-gate-baseline.json / route-annotation-allowlist.json / route-graph-known-gaps.json
+            # / openapi-baseline-gaps.json / spec-undelivered.json / stub-routes.json（全部是 json/yaml，
+            # 所以白名单只认这两类扩展名；docs/api 下的 .md 是说明文档，不参与任何 spec 门判定）。
+            # 注意 spec-floor.json 在 scripts/ci/ 下（走 ci filter），不在 docs/api。
+            # 2026-12-21 实测（run 50813164487 / job 156816254313）：原写法「docs/** + **/*.md
+            # 全量 + 6 条 ! 否定」在 dorny/paths-filter@v4（predicate-quantifier: some、
+            # list-files: none）下失效——只改 `.gitignore` 与一条 docs/database 台账 md 的 PR
+            # 仍判 docs_contract=true，`Matching files` 里连 `.gitignore` 都在，而同一份配置里
+            # 没有否定列表的 docs filter 只命中那条 md。判定与这里写的规则对不上，白烧一支
+            # lane-2（当时 55m，现 75m）。故否定列表整体删除，改白名单：
+            # 只有 docs/api 下的 json/yaml 变更算契约变更；其它 docs（含 docs/api 的 md、数据库台账 md、
+            # 架构文档）不再触发 W6-C。新增契约产物若落在 docs/api 且不是 json/yaml，必须显式加进来。
+            # docs/api/index.html 是从 openapi.json 派生的预览页，不是契约源、不被任何门禁读取，
+            # 故不进白名单（改它不触发 W6-C 是有意的）。
+            # 扩展名同时收 json / yaml / yml：当前契约源只有 json+yaml，但仓库内 .yml/.yaml 混用，
+            # 少写一类就会出现「契约变了却没触发」的静默漏检。
+            # 改完照做：看 `Detect Changes` 的 `Filter docs_contract = ?` 与 `Matching files` 两行。
             docs_contract:
-              - 'docs/**'
-              - '**/*.md'
-              - '!docs/audit/**'
-              - '!docs/archive/**'
-              - '!docs/reports/**'
-              - '!docs/changelog/**'
-              - '!docs/database/**/*.md'
-              - '!CHANGELOG.md'
+              - 'docs/api/**/*.json'
+              - 'docs/api/**/*.yaml'
+              - 'docs/api/**/*.yml'
             ci:
               - '.github/**'
               - 'scripts/**'
