@@ -120,7 +120,7 @@ PR 侧按 `head.ref` 分组（#1295），push 侧按 `github.ref` 分组。**`ca
 | `rust-test` | 60 | 含 `#[sqlx::test]` |
 | `rust-smoke` / `cargo-check` / `db-tests` / `runtime-sql-contract-gate` | 45 | 实测 836s / 394s / — / — |
 | `mes-online-check` | 55 | 实测 820s |
-| `openapi-spec-gate` | 55 | 实测 1222s（warm，冷缓存另留余量） |
+| `openapi-spec-gate` | 75 | warm 实测 1222s；2026-12-21 冷编单步 build 3289s 撑满 55m 被 cancel（K81 处置三），故按冷编上限提到 75 |
 | `openapi-ast-gate` | 35 | 实测 829s |
 | `rust-lint` / `cargo-test` / `rust-audit` / `migration-test` / `hrm-setup-smoke` / `frontend-gate` | 30 | 实测 262s 及其余无实测 |
 | `frontend-typecheck` / `frontend-coverage` | 25 | 无实测 |
