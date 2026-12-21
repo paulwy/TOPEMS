@@ -13,7 +13,15 @@ import {
 // 后端对非法值返回 400，前端选项一旦多/少一项就是一次 400，故用测试钉住这份清单。
 const BACKEND_SUPPORTED_PERIODS = ['ALL', 'WTD', 'MTD', 'QTD', 'YTD', '7D', '30D', '90D', '12M'];
 
+/**
+ * 与运行时同口径取文案：locale JSON 允许扁平点号 key（`"crm.period.mtd": "本月至今"`），
+ * `@/i18n` 的 flattenToNested 会在加载时把它展开成嵌套结构。只查嵌套会把这类
+ * 合法文案判成缺失（zh 的 mtd/qtd/ytd 正是扁平写法），故先按原样 key 命中，再逐层下探。
+ */
 function lookup(source: unknown, key: string): unknown {
+  if (source && typeof source === 'object' && key in (source as Record<string, unknown>)) {
+    return (source as Record<string, unknown>)[key];
+  }
   return key.split('.').reduce<unknown>((acc, part) => {
     if (acc && typeof acc === 'object' && part in (acc as Record<string, unknown>)) {
       return (acc as Record<string, unknown>)[part];
