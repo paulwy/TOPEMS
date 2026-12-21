@@ -288,17 +288,24 @@ def _probe_relation_counts(dsn: str, table: str) -> tuple[dict[str, int], str | 
            f"where c.relkind in ('r', 'p') and c.relname = '{table}' "
            f"and n.nspname in ({', '.join(repr(s) for s in SCHEMA_CANDIDATES)}) "
            'order by 1')
-    out = subprocess.run(['psql', dsn, '-Atc', sql], capture_output=True, text=True, timeout=60)
+    try:
+        out = subprocess.run(['psql', dsn, '-Atc', sql], capture_output=True, text=True, timeout=60)
+    except (FileNotFoundError, OSError) as exc:
+        # psql 不在 PATH 时不能裸 traceback（契约里「要求连库但拿不到结论」是 rc=2）
+        return {}, f'psql 不可用：{exc}'
     if out.returncode != 0:
         return {}, out.stderr.strip()[:400]
     counts: dict[str, int] = {}
     for schema in (line.strip() for line in out.stdout.splitlines()):
         if schema not in SCHEMA_CANDIDATES:
             continue
-        cnt = subprocess.run(
-            ['psql', dsn, '-Atc', f'select count(*) from {schema}.{table}'],
-            capture_output=True, text=True, timeout=60,
-        )
+        try:
+            cnt = subprocess.run(
+                ['psql', dsn, '-Atc', f'select count(*) from {schema}.{table}'],
+                capture_output=True, text=True, timeout=60,
+            )
+        except (FileNotFoundError, OSError) as exc:
+            return {}, f'psql 不可用：{exc}'
         if cnt.returncode != 0:
             return {}, f'{schema}.{table} 不可读：{cnt.stderr.strip()[:300]}'
         try:
@@ -310,10 +317,13 @@ def _probe_relation_counts(dsn: str, table: str) -> tuple[dict[str, int], str | 
 
 def _probe_relation_codes(dsn: str, schema: str, table: str) -> tuple[set[str] | None, str | None]:
     """取某一份表的 code 集合，用于「行数相同但码集不同」的判定。读不到就报错，不回退。"""
-    out = subprocess.run(
-        ['psql', dsn, '-Atc', f'select code from {schema}.{table} order by 1'],
-        capture_output=True, text=True, timeout=60,
-    )
+    try:
+        out = subprocess.run(
+            ['psql', dsn, '-Atc', f'select code from {schema}.{table} order by 1'],
+            capture_output=True, text=True, timeout=60,
+        )
+    except (FileNotFoundError, OSError) as exc:
+        return None, f'psql 不可用：{exc}'
     if out.returncode != 0:
         return None, f'{schema}.{table} 不可读：{out.stderr.strip()[:300]}'
     return {line.strip() for line in out.stdout.splitlines() if line.strip()}, None
@@ -345,8 +355,10 @@ def load_db_codes(dsn: str | None, force_schema: str | None = None) -> tuple[set
     if probe_err:
         return set(), probe_err, 'error', None
     # 两份都在时先把码集取出来：「同数不同码」只有比码集才看得见
+    # 两份都在、且行数相同才值得再取码集：行数不同已经能判冲突，省掉两次往返
+    # （pre-push 的 perm-3way-db 要等这几次 psql）。
     code_sets: dict[str, set[str]] = {}
-    if len(counts) > 1:
+    if len(counts) > 1 and len(set(counts.values())) == 1:
         for s in sorted(counts):
             got, err = _probe_relation_codes(dsn, s, 'core_permissions')
             if err:
@@ -370,16 +382,22 @@ def load_db_codes(dsn: str | None, force_schema: str | None = None) -> tuple[set
             _db_schema_label(schema, note, False))
 
 
-def load_menu_permissions(dsn: str) -> tuple[set, str | None]:
-    counts, probe_err = _probe_relation_counts(dsn, 'core_menus')
-    if probe_err:
-        return set(), probe_err
-    schema, schema_err, _ = resolve_relation_schema('core_menus', counts)
-    if schema_err or not schema:
-        return set(), schema_err
+def load_menu_permissions(dsn: str, force_schema: str | None = None) -> tuple[set, str | None]:
+    if force_schema:
+        schema = force_schema
+    else:
+        counts, probe_err = _probe_relation_counts(dsn, 'core_menus')
+        if probe_err:
+            return set(), probe_err
+        schema, schema_err, _ = resolve_relation_schema('core_menus', counts)
+        if schema_err or not schema:
+            return set(), schema_err
     sql = (f"select distinct permissions->>'permission' from {schema}.core_menus "
            "where deleted_at is null and coalesce(permissions->>'permission','') <> ''")
-    out = subprocess.run(['psql', dsn, '-Atc', sql], capture_output=True, text=True, timeout=60)
+    try:
+        out = subprocess.run(['psql', dsn, '-Atc', sql], capture_output=True, text=True, timeout=60)
+    except (FileNotFoundError, OSError) as exc:
+        return set(), f'psql 不可用：{exc}'
     if out.returncode != 0:
         return set(), out.stderr.strip()[:400]
     return {line.strip() for line in out.stdout.splitlines() if line.strip()}, None
@@ -477,7 +495,7 @@ def audit(dsn: str | None, force_schema: str | None = None) -> dict:
         if out.returncode == 0:
             report['gaps']['write_without_read'] = [x for x in out.stdout.split() if x]
 
-        menus, menu_err = load_menu_permissions(dsn)
+        menus, menu_err = load_menu_permissions(dsn, force_schema)
         if menu_err:
             report['menu_error'] = menu_err
         else:
@@ -557,6 +575,9 @@ def print_report(r: dict) -> None:
     print(f'{tag} 计数: 权威 {c["authority"]} / BE 生产 {c["be_prod"]} / BE 测试 {c["be_test"]}'
           f' / FE 声明 {c["fe_declared"]}'
           + (f' / 菜单权限 {c["menu_permissions"]}' if 'menu_permissions' in c else ''))
+    # 菜单维度没跑成时不能静默：否则「菜单引用了不存在的权限码」整个维度消失，报告还照样 PASS
+    if r.get('menu_error'):
+        print(f'{tag} 菜单维度未校验：{r["menu_error"]}')
     g = r['gaps']
     keys = [
         ('be_missing_in_authority', 'BE 用了但库里没有（非超管恒 403，最高危）'),
@@ -736,7 +757,14 @@ def main() -> int:
         return 0
 
     if r['db_state'] == 'error':
-        print(f'\n[GATE] FAIL: 连库失败：{r["db_error"]}', file=sys.stderr)
+        err = r['db_error'] or ''
+        # rc=2 = 「要求连库但拿不到有效结论」：既含连不上，也含「权威归属未定」（双份冲突）。
+        # 分开说，免得值班看到「连库失败」先去查网络口令，真因却是裁决没结论。
+        kind = '权威判定失败（非连库）' if ('禁止静默选一' in err or '无法判定权威' in err) else '连库失败'
+        print(f'\n[GATE] FAIL: {kind}：{err}', file=sys.stderr)
+        return 2
+    if r.get('menu_error'):
+        print(f'\n[GATE] FAIL: 菜单维度未校验：{r["menu_error"]}', file=sys.stderr)
         return 2
 
     blocking = []
