@@ -187,6 +187,25 @@ local_gate_allowed() { # local_gate_allowed <场景说明>
   return 0
 }
 
+# 同人别名集：paulwy / topmap163 是同一人在本机的双账号（两把本机 key、不同指纹），
+# 互为别名。别名集内互批等同自审自合，必须由集外的独立评审人批准。可用
+# TOPEMS_SELF_ACCOUNTS 追加/覆盖（逗号分隔）。
+SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-paulwy,topmap163}"
+in_alias() { echo "$SELF_ALIAS" | tr ',' '\n' | grep -Fxq "$1"; }
+
+# 找出「集内审批人」中的第一个；没有就输出空。恒返回 0 ——
+# 2026-12-21 踩过：原来写成 `$(… while read …; do in_alias && {…}; done)`，
+# while 的最后一个 body 命令未命中时返回 1，配合 set -e 会让整个脚本**静默 exit 1**
+# （只打了「✓ 审批人: hbtykj」就退出，什么错都不报），正常被集外评审人批准的 PR 全合不了。
+alias_approver() {
+  local a
+  local IFS=','
+  for a in $1; do
+    if in_alias "$a"; then echo "$a"; return 0; fi
+  done
+  return 0
+}
+
 if [[ "$SELFTEST" -eq 1 ]]; then
   # 反证九条：cancelled 不得判红、真红不得被 cancelled 掩盖、pending 优先于 cancelled、超时算红、
   # 空集不算绿、全绿放行、读不到 check-run 算 error 而非 empty、
@@ -246,11 +265,25 @@ if [[ "$SELFTEST" -eq 1 ]]; then
   st_gate "无 check-run 时间戳不放行" deny 1 -1
   st_gate "--require-ci 一律拒绝替代" deny 1 300 1
   ALLOW_LOCAL=0; REQUIRE_CI=0; CI_AGE_MIN=-1
+  # 审批别名集：集外评审人批准是**正常路径**，不得因未命中而静默退出（2026-12-21 事故）
+  st_alias() {  # st_alias <名称> <审批人csv> <期望输出>
+    local got rc_ok=1
+    got=$(alias_approver "$2") || rc_ok=0
+    if [[ "$got" == "$3" && "$rc_ok" -eq 1 ]]; then
+      printf '  ✓ %-28s → 「%s」\n' "$1" "$got"
+    else
+      printf '  ✗ %-28s → 「%s」rc_ok=%s（期望「%s」且 rc=0）\n' "$1" "$got" "$rc_ok" "$3"
+      ST_FAIL=1
+    fi
+  }
+  st_alias "集外评审人（正常路径）" "hbtykj" ""
+  st_alias "集内评审人 → 报出来" "paulwy" "paulwy"
+  st_alias "混排只取集内" "hbtykj,topmap163" "topmap163"
   if [[ "$ST_FAIL" -ne 0 ]]; then
-    echo "SELFTEST FAIL：CI 判据或放行门禁不成立" >&2
+    echo "SELFTEST FAIL：CI 判据、放行门禁或审批别名集不成立" >&2
     exit 1
   fi
-  echo "SELFTEST PASS：14 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / 缺 required / required skipped / error + 放行门禁 5 条）"
+  echo "SELFTEST PASS：17 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / 缺 required / required skipped / error + 放行门禁 5 条 + 审批别名集 3 条）"
   exit 0
 fi
 
@@ -284,17 +317,13 @@ fi
 if [[ -n "$BLOCKERS" ]]; then
   echo "✗ 存在未解决的 CHANGES_REQUESTED: ${BLOCKERS}（需作者推送新提交或评审人再次 APPROVE）" >&2; FAIL=1
 fi
-# 同人别名集：paulwy / topmap163 是同一人在本机的双账号（两把本机 key、不同指纹），
-# 互为别名。别名集内互批等同自审自合，必须由集外的独立评审人批准。可用
-# TOPEMS_SELF_ACCOUNTS 追加/覆盖（逗号分隔）。
-SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-paulwy,topmap163}"
-in_alias() { echo "$SELF_ALIAS" | tr ',' '\n' | grep -Fxq "$1"; }
+# 同人别名集的定义与 alias_approver() 已上移到 selftest 之前（自证要用）。
 SELF_APPROVE=$(echo "$APPROVERS" | tr ',' '\n' | grep -Fx "$AUTHOR" || true)
 ALIAS_APPROVER=""
 if [[ -n "$SELF_APPROVE" ]]; then
   echo "✗ 仅作者本人审批（${AUTHOR}），不得自审自合" >&2; FAIL=1
 elif in_alias "$AUTHOR"; then
-  ALIAS_APPROVER=$(echo "$APPROVERS" | tr ',' '\n' | while read -r a; do in_alias "$a" && { echo "$a"; break; }; done)
+  ALIAS_APPROVER=$(alias_approver "$APPROVERS")
   if [[ -n "$ALIAS_APPROVER" ]]; then
     echo "✗ 同人别名互批：作者 ${AUTHOR} 与审批人 ${ALIAS_APPROVER} 同属自批别名集（${SELF_ALIAS}），须独立评审人批准" >&2; FAIL=1
   fi
