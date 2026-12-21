@@ -101,7 +101,7 @@ fn edges_of(definition: &Value) -> Map<String, Value> {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:definition:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/workflows/{id}/compare/{v1}/{v2}",
     tag = "Flow-Definition",
     params(
@@ -232,7 +232,7 @@ pub async fn compare_versions(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["workflow:definition:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/workflows/{id}/copy",
     tag = "Flow-Definition",
     params(("id" = String, Path, description = "源流程 ID")),
@@ -306,7 +306,7 @@ pub async fn copy_workflow(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:definition:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/workflows/{id}/export",
     tag = "Flow-Definition",
     params(("id" = String, Path, description = "流程 ID")),

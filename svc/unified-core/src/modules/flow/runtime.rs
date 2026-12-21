@@ -49,7 +49,7 @@ macro_rules! with_scope {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:monitor:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/health",
     tag = "Flow-Runtime",
     responses((status = 200, description = "OK", body = serde_json::Value))
@@ -100,7 +100,7 @@ pub async fn flow_health(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:monitor:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/performance",
     tag = "Flow-Runtime",
     responses((status = 200, description = "OK", body = serde_json::Value))
@@ -162,7 +162,7 @@ pub async fn flow_performance(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["workflow:monitor:update"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/performance/reset",
     tag = "Flow-Runtime",
     responses((status = 200, description = "OK", body = serde_json::Value))
@@ -292,7 +292,7 @@ fn evaluate(cond: &Value, data: &Value, trace: &mut Vec<Value>) -> bool {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["workflow:monitor:update"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/rules/{id}/test",
     tag = "Flow-Rule",
     params(("id" = String, Path, description = "规则 ID")),
