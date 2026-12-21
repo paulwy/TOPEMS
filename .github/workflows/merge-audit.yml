@@ -33,7 +33,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       issues: write
-      pull-requests: read
+      # PR 留言走 issues.createComment，但目标是个 PR —— GitHub 只认 pull-requests: write。
+      # 2026-12-22 #2010 实测：只有 issues: write 时开单成功、PR 留言 403
+      # `Resource not accessible by integration`，整个 job 被判红，红的原因还不对（看着像审计失败）。
+      pull-requests: write
     env:
       # 与 scripts/pr-merge.sh 的 SELF_ALIAS 同源；仓库变量可覆盖
       SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'paulwy,topmap163,sqchc2' }}
@@ -140,8 +143,20 @@ jobs:
             const issue = await github.rest.issues.create({
               owner, repo, title, body, labels: ['audit:bypass'],
             });
-            await github.rest.issues.createComment({
-              owner, repo, issue_number: pr.number,
-              body: `⚠️ 合并审计未通过：${reason}\n\n已开单 #${issue.data.number} 跟踪。`,
-            });
+            // 单已经开出 = 痕迹已经留下。PR 留言只是便利，权限再出问题不该把整个 job 判红
+            // （2026-12-22 #2010：缺 pull-requests: write 时这里抛 403，job 以「审计失败」收场，
+            //  真实结论却已经写在 #2013 里，读日志的人只会看到一条 HttpError）。
+            try {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: pr.number,
+                body: `⚠️ 合并审计未通过：${reason}\n\n已开单 #${issue.data.number} 跟踪。`,
+              });
+            } catch (e) {
+              core.warning(`PR #${pr.number} 留言失败（${e.status || e.message}），结论已写入 #${issue.data.number}`);
+            }
             core.info(`已开单 #${issue.data.number}：${reason}`);
+            await core.summary
+              .addHeading('合并审计未通过')
+              .addRaw(`PR #${pr.number}　作者 \`${author}\`　合并者 \`${mergedBy}\`\n\n` +
+                      `判据：${reason}\n\n跟踪单：#${issue.data.number}`)
+              .write();
