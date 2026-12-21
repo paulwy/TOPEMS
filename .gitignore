@@ -370,6 +370,8 @@ config/keys/*.pem
 /shared/lib/Cargo.lock
 /svc/migration-sdk/Cargo.lock
 backups/
+# 小时级逻辑备份（WAL/PITR 上线前的过渡 RPO，留 24 份 dump + 日志；运行态产物）
+backups-hourly/
 
 # 生产构建产物（TOPEMS/bin 与部署目录 /Users/xingzhai/topems/bin 同一目录；releases/ 为构建包。
 # 防止 180MB 二进制与构建包误入库；2026-10-30 统一基线补充）
@@ -381,6 +383,9 @@ scripts/audit/type-only-*.json
 _shots/
 # 本地调试截图/提交文案临时目录（2026-12 误提交 105 个文件，从索引移除）
 .shots/
+# QA 扫掠产物（截图/CSV/缺陷草稿记录）与本地表格导出，不入库
+qa-runs/
+sheets/
 
 # swagger-ui 离线包：v5.32.6 已入库（无 GitHub/离线环境靠它确定性构建，sha256 由
 # scripts/lib/swagger-ui.sh 校验）；其他版本仍不提交，放本地即可。
@@ -410,6 +415,8 @@ ops/*.err
 ops/*.out
 ops/*.root
 ops/*.state
+ops/*.lock
+ops/*.prev
 ops/logs/
 # launchd 巡检的运行态目录（日志/上次退出码，由 wrapper 写入）
 ops/patrol/
