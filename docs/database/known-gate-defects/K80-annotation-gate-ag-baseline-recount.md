@@ -55,9 +55,9 @@
     - 结果：`check-openapi-security-ratchet.py` 报「未登记 0」。
   - **T2 仍 OPEN**：`doc/governance_handlers.rs` 的端点决定去留——补挂载（挂 `doc:read`/`doc:write`）或从 `openapi.rs` 摘掉。实测该文件 38 条 `#[utoipa::path]` 对应 33 个唯一 path，**全部已在 `docs/api/openapi.json` 里，且一条都没挂载**（`routes/` 下没有它的挂载点）。因此「补挂载会让 spec 多路径」不成立：spec 侧已经多出 33 条线上不可达的路径，只能在「补挂载让它们真的可达」与「注解与 spec 一并摘掉（需同步 `spec-floor-check` 的 floor）」之间二选一。#1985 只把其中 3 条破坏性操作从 `doc:write` 改成 `doc:admin`，**没有**动挂载与 spec 归属，所以本条照旧。
   - **T3 ✅ 已收口（#1985 / `50a3b9f9c9`）**：`tools/route-graph` 的 `perm_marks()` 新增 `require_permission_rw(read, write)` 分支，`rate_limit_config` 这类读写分流 router 不再被判「无门」；该文件 5 条注解同时由 `system:read/write` 改成 `system:rate-limit:read/write`。
-  - **T4 仍 OPEN，已被 K81 认领为边界**：`openapi-gate`（W6-C）在 main 的 push 上被 path filter 跳过。K81 把该 job 拆成 `openapi-spec-gate` / `openapi-ast-gate` 两支并行后才有余量改 `if:`，所以不在 K80 内做。
+  - **T4 CLOSED（2026-12-21，K81 处置二）**：`openapi-gate`（W6-C）此前在 main 的 push 上被 path filter 跳过。K81 先把该 job 拆成 `openapi-spec-gate` / `openapi-ast-gate` 两支并行（#1991），再在后续改动里把两支 `if:` 首段改为 `(github.event_name != 'push' || github.ref_type != 'branch' || github.ref == 'refs/heads/main')`，main push 纳入执行，feature 分支 push 仍跳过。代价：main 每次 push 多约 20 分钟（两支并行墙钟）。
   - **T5 新增（本轮不做）**：基线「可下调 5」的核销——按新实测下调 `docs/api/annotation-gate-baseline.json` 的 `total` / `per_file`。脚本提示的 5 个文件（notification 56、doc/handlers 11、iam/permission 4、iam/user/batch 3、permission_api 10）当前值已等于基线，下调属棘轮收紧，会让后续同类改动更容易红，单独一条 PR 做并写清 `reviewed_at`。
 
 - **边界**：本条**不**判定这 8 条为「可接受的技术债」——它们是待收敛项，只是收敛路径被脚本自身的棘轮规则卡住。本条也不覆盖「Gate AG 判据是否应改成按总量而非按文件」这个设计问题；改成总量判定会放宽「A 文件修 3 条、B 文件新增 3 条」的漏洞，属独立改动，需原作者（#1563）确认。
 
-- **关联**：`scripts/ci/check-annotation-gate-consistency.py`（判定与 `--update-baseline`）、`docs/api/annotation-gate-baseline.json`（本次重算）、#1563（门禁引入）、#1900 / #1902（notification 增量来源）、`1ce7967881`（governance 死代码来源）、`tools/route-graph`（T3 目标）、#1985 / `50a3b9f9c9`（T1、T3 的收口提交）、K81（T4 的承接方）
+- **关联**：`scripts/ci/check-annotation-gate-consistency.py`（判定与 `--update-baseline`）、`docs/api/annotation-gate-baseline.json`（本次重算）、#1563（门禁引入）、#1900 / #1902（notification 增量来源）、`1ce7967881`（governance 死代码来源）、`tools/route-graph`（T3 目标）、#1985 / `50a3b9f9c9`（T1、T3 的收口提交）、K81（T4 的承接方，已收口）

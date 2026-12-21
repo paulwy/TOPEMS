@@ -46,6 +46,17 @@
   - `OPENAPI_GEN_BIN` 生效的直接证据：`spec-legacy` 从 1328s 变 **1.0s**，5 个 spec 门合计 2 秒。
   - **checkout 慢不是 ws07-02 独有**：这次 AST 支落在 ws03-02，checkout **209s**（同 run 内 ws09-05 只要 10.0s）。所以子项 3 的范围应从「ws07-02 单实例」扩到「部分 runner 的 checkout 明显偏慢」，但仍不是全网问题。
 
+- **处置二（2026-12-21，K80-T4 收口）**：`openapi-spec-gate` / `openapi-ast-gate` 两支的 `if:` 首段由
+  `!(github.event_name == 'push' && github.ref_type == 'branch')`
+  改为
+  `(github.event_name != 'push' || github.ref_type != 'branch' || github.ref == 'refs/heads/main')`。
+
+  等价改写（De Morgan）：原式在**任何** branch-push（含 main）上一律 false，所以 main 合入后这两支永远 skipped；改后只排除「非 main 的 branch push」，main push 纳入执行，PR / tag push / workflow_dispatch 行为不变。选这个写法而不是直接删掉首段，是为了保住「feature 分支 push 不跑 W6-C」——那是当初设这道守卫的唯一目的（分支 push 上跑 20 分钟纯浪费）。
+
+  代价按用户口径：main 每次 push 多约 **20 分钟**（并行墙钟 = max(spec 20:22, AST 13:49)）。收益是 main 上也能拦住 openapi 契约回归，不再依赖 PR 阶段的那一次。
+
+  同文件内另有 25 处同款 `!(event_name == 'push' && ref_type == 'branch')` 守卫（`rust-smoke` / `cargo-test` / `frontend-test` / `code-quality` 等），**本次一律不改**——它们不在 T4 范围内，且各自的重活成本与收益需要单独评估。
+
 - **后续判据**（#1991 合入后补登，供下一个调预算的人照做，勿凭记忆）：
 
   1. **并行收益的前提是 `lane-2` 有 ≥2 台空闲实例**。只有一台时两支只能串行排队，墙钟回到 20:22 + 13:49 ≈ **30min**——仍优于 44:07，但拿不到 54%。不要把 ~20min 当无条件基线；判断方法看两支 job 的 `runner_name` 是否同一台。
@@ -53,10 +64,11 @@
   3. **两支 `cache-prefix` 含登记日期**（`openapi-w6c-spec-2026-12-21` / `openapi-w6c-ast-2026-12-21`）。换名 = 整片冷启（本表 1181s / 559s 已是首次成本），所以换 prefix 必须与预算调整同批做，并在本表补一行实测；只想改名而不想付冷启，就别动。
   4. **spec 支已无 `Setup Node.js`**：5 个 spec 门全部是 `node ...`，依赖自建 runner 自带 node（实测合计 2s）。若将来把任一支迁到 github-hosted，必须把该 step 与 `if: runner.environment == 'github-hosted'` 一起补回来，否则会在第一步门禁上因缺 node 失败。
 
-- **边界**：本条**不**处置以下三项——
-  - ws07-02 的 checkout 616s（需要上机看磁盘/workspace 残留，当前没有该机 ssh 凭据）；
-  - `topems-ws09-06` 的反复卡死（同上）；
-  - `openapi-gate` 在 main push 上被 path filter 跳过（K80-T4 已登记，需单独改 `if:`，且拆分后才有余量接这个改动）。
+- **边界**：本条**不**处置以下两项——
+  - ws07-02 的 checkout 616s（2026-12-21 已打通全机 ssh 通道，待上机查磁盘/workspace 残留；本条只记录现象与判定法）；
+  - `topems-ws09-0x` 的反复长耗时（2026-12-21 上机实测：ws09 单机 6 个 runner 并发跑 cargo 编译，load average 13.75/11.16/9.68，sccache `--show-stats` 命中率 73%（2835/3875）、进程正常，**不是死锁**，是单机并发过载；处置方向是压并发或给 Rust job 限流，不在本条内做）。
+
+  main push 跳过一项已由上「处置二」收口，不再列为边界。
   本条也**不**改变任何门禁判据：`spec-floor` / `spec-legacy` / `spec-operation-id` / `annotation-gate-consistency` / `check-openapi-coverage` 的阈值、基线、豁免清单全部原样。
 
-- **关联**：`.github/workflows/ci.yml`（`openapi-spec-gate` / `openapi-ast-gate` / `ci-converge.needs`）、`scripts/ci/spec-legacy-check.mjs`（`resolveGen()` 的 `OPENAPI_GEN_BIN` 分支）、K80-T4（main push 未跑）、run `50756254540` / job `156627428984`（44:07 实测）、`docs/ci/runner-hardening.md`（runner 侧体检）
+- **关联**：`.github/workflows/ci.yml`（`openapi-spec-gate` / `openapi-ast-gate` / `ci-converge.needs`）、`scripts/ci/spec-legacy-check.mjs`（`resolveGen()` 的 `OPENAPI_GEN_BIN` 分支）、K80-T4（main push 未跑，已由处置二收口）、run `50756254540` / job `156627428984`（44:07 实测）、`docs/ci/runner-hardening.md`（runner 侧体检）
