@@ -6,6 +6,7 @@
     "database/migrations/20261201050000_scm_po_inbound_demo.sql": "演示采购单 PO-INB-T57-*，已应用；由 purge 迁移删除",
     "database/migrations/20261201060000_scm_inbound_receipt_demo.sql": "演示订单明细/入库数量校正，已应用；随 T57 订单一并清退",
     "database/migrations/20261202000032_scm_delivery_receipt_demo.sql": "演示采购单+送货预约 PO/DA-DEMO-T60，已应用；由 purge 迁移删除",
-    "database/migrations/20261202000035_scm_supplier_quota_demo.sql": "演示供应商报价 SP-Q-T63-*，已应用；由 purge 迁移删除"
+    "database/migrations/20261202000035_scm_supplier_quota_demo.sql": "演示供应商报价 SP-Q-T63-*，已应用；由 purge 迁移删除",
+    "database/migrations/20261219183328_scm_demo_purge_unconditional.sql": "演示数据【清退】迁移（非播种）：按固定 UUID + *-DEMO-* 指纹无条件删除；生产库名实为 topems，旧的 current_database() ~* 'prod' 嗅探恒为 false，等于清退从未生效（2026-12-19 血案）。故显式去掉库名判定，属设计取舍，不是漏加守卫。来源 392ab2008b / database/hardening/2026-12-15/30_purge_demo.sql"
   }
 }
