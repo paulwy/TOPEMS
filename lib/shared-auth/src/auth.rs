@@ -871,6 +871,32 @@ fn is_plugin_public_path(path: &str, method: &str) -> bool {
     false
 }
 
+/// DEVELOPMENT_MODE 开发旁路是否生效（含生产 profile 保护）。
+///
+/// 该判定有两个消费者，必须同源：
+/// - `auth_middleware`：旁路生效时伪造 superuser claims 放行全部请求；
+/// - `tenant_middleware` 的 `ensure_superuser_tenant_membership`：旁路生效时跳过
+///   「超管切租户须有 `core_tenant_users` 成员行」校验——旁路伪造的 sub 是固定
+///   `0000…0001`，任何随机租户都不可能有它的成员行，不豁免则开发/CI 环境所有
+///   带 `x-tenant-id` 的调用一律 403。
+///
+/// 注：`auth_middleware` 内目前内联实现了同一判定（需区分 `dev_mode_requested`
+/// 与 `is_prod_profile` 以打印不同告警），改动任一处务必同步另一处。
+pub(crate) fn development_bypass_enabled() -> bool {
+    let dev_mode_requested = std::env::var("DEVELOPMENT_MODE")
+        .map(|v| v.eq_ignore_ascii_case("true") || v == "1")
+        .unwrap_or(false);
+    let is_prod_profile = ["PROFILE", "RUST_ENV", "ENV"].iter().any(|k| {
+        std::env::var(k)
+            .map(|v| {
+                let v = v.to_lowercase();
+                v == "prod" || v == "production"
+            })
+            .unwrap_or(false)
+    });
+    dev_mode_requested && !is_prod_profile
+}
+
 pub async fn auth_middleware(
     State(auth_state): State<AuthState>,
     req: Request<Body>,
