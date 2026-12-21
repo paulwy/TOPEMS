@@ -32,7 +32,7 @@
 
   `cache-prefix` 两支拆分：spec 支 `openapi-w6c-spec-2026-12-21`、AST 支 `openapi-w6c-ast-2026-12-21`。actions/cache 的 key 含 prefix + Cargo.lock hash；同 prefix 并发恢复是读操作安全，但收尾保存时两支抢同一 key 后存的一支会报 `cache already exists`（失败但无害），拆后缀消掉这个噪音。
 
-- **实测**（run `50798822582` / PR #1991，head `51cd9fa463`，2026-12-21 12:18Z）：
+- **实测**（run `50798821822` / PR #1991，head `51cd9fa463`，2026-12-21 12:18Z；job `156767597363` spec / `156767597409` AST）：
 
   | 支 | runner | checkout | 重活 | 门 | 总计 | 预算 | 余量 |
   |---|---|---|---|---|---|---|---|
@@ -41,10 +41,17 @@
 
   两支 **completed/success**。并行墙钟 = max(20:22, 13:49) = **20:22**，对比原单 job 的 **44:07**，省 **23:45（54%）**。
 
-  两个副产物信息：
+  三个副产物信息：
   - `Build openapi-gen` 从 1328s 降到 **1181s**：去掉 `cargo run` 的元数据解析开销，换来 2.5 分钟。
   - `OPENAPI_GEN_BIN` 生效的直接证据：`spec-legacy` 从 1328s 变 **1.0s**，5 个 spec 门合计 2 秒。
   - **checkout 慢不是 ws07-02 独有**：这次 AST 支落在 ws03-02，checkout **209s**（同 run 内 ws09-05 只要 10.0s）。所以子项 3 的范围应从「ws07-02 单实例」扩到「部分 runner 的 checkout 明显偏慢」，但仍不是全网问题。
+
+- **后续判据**（#1991 合入后补登，供下一个调预算的人照做，勿凭记忆）：
+
+  1. **并行收益的前提是 `lane-2` 有 ≥2 台空闲实例**。只有一台时两支只能串行排队，墙钟回到 20:22 + 13:49 ≈ **30min**——仍优于 44:07，但拿不到 54%。不要把 ~20min 当无条件基线；判断方法看两支 job 的 `runner_name` 是否同一台。
+  2. **spec 支的预算按 `Build openapi-gen` 单步实测定**：该步 > **35min**（2100s）即视为冷缓存已吃掉大半余量（warm 1181s，冷编会更长），此时按 55 → 75 调 `timeout-minutes`，不要等 cancel 之后再倒推。
+  3. **两支 `cache-prefix` 含登记日期**（`openapi-w6c-spec-2026-12-21` / `openapi-w6c-ast-2026-12-21`）。换名 = 整片冷启（本表 1181s / 559s 已是首次成本），所以换 prefix 必须与预算调整同批做，并在本表补一行实测；只想改名而不想付冷启，就别动。
+  4. **spec 支已无 `Setup Node.js`**：5 个 spec 门全部是 `node ...`，依赖自建 runner 自带 node（实测合计 2s）。若将来把任一支迁到 github-hosted，必须把该 step 与 `if: runner.environment == 'github-hosted'` 一起补回来，否则会在第一步门禁上因缺 node 失败。
 
 - **边界**：本条**不**处置以下三项——
   - ws07-02 的 checkout 616s（需要上机看磁盘/workspace 残留，当前没有该机 ssh 凭据）；
