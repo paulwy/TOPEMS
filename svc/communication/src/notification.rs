@@ -1496,7 +1496,7 @@ pub async fn delete_all_notifications(
 /// 这里补真实查询：只清 `is_read = TRUE` 且未软删的本人通知。
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["communication:notification:write"])),
+    security(("BearerAuth" = [])),
     path = "/notification/notifications/read",
     // 与 mobile 的同名 handler 撞 operationId；显式给新端点加域后缀，
     // 避免生成器去重时把「已文档化」的 mobile 端点改名。
@@ -1866,7 +1866,7 @@ pub async fn mark_as_unread(
 /// 星标 / 取消星标（幂等 set 语义：重复调用同一 starred 值结果一致）
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["communication:notification:write"])),
+    security(("BearerAuth" = [])),
     path = "/notification/notifications/{id}/star",
     params(
         ("id" = String, Path, description = "Notification ID")

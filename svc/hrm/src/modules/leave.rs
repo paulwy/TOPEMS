@@ -180,7 +180,7 @@ pub fn create_routes() -> Router<ApiState> {
         (status = 200, description = "获取请假记录列表成功", body = serde_json::Value),
         (status = 500, description = "服务器错误")
     ),
-    security(("bearerAuth" = []))
+    security(("BearerAuth" = ["hrm:leave:read"])),
 )]
 pub async fn list_leaves(
     State(state): State<ApiState>,
@@ -320,7 +320,7 @@ pub async fn list_leaves(
         (status = 200, description = "请假统计成功", body = serde_json::Value),
         (status = 500, description = "服务器错误")
     ),
-    security(("bearerAuth" = []))
+    security(("BearerAuth" = ["hrm:leave:read"])),
 )]
 /// 请假统计卡：租户级聚合，不随列表分页/筛选变化
 pub async fn leave_summary(
@@ -389,7 +389,7 @@ pub async fn leave_summary(
         (status = 403, description = "权限不足"),
         (status = 500, description = "服务器错误")
     ),
-    security(("bearerAuth" = []))
+    security(("BearerAuth" = ["hrm:leave:create"])),
 )]
 pub async fn create_leave(
     State(state): State<ApiState>,
@@ -516,7 +516,7 @@ pub async fn create_leave(
         (status = 404, description = "请假记录不存在"),
         (status = 500, description = "服务器错误")
     ),
-    security(("bearerAuth" = []))
+    security(("BearerAuth" = ["hrm:leave:read"])),
 )]
 pub async fn get_leave(
     State(_state): State<ApiState>,
@@ -556,7 +556,7 @@ pub async fn get_leave(
         (status = 404, description = "请假记录不存在"),
         (status = 500, description = "服务器错误")
     ),
-    security(("bearerAuth" = []))
+    security(("BearerAuth" = ["hrm:leave:update"])),
 )]
 pub async fn update_leave(
     State(_state): State<ApiState>,
@@ -625,7 +625,7 @@ pub async fn update_leave(
         (status = 404, description = "请假记录不存在"),
         (status = 500, description = "服务器错误")
     ),
-    security(("bearerAuth" = []))
+    security(("BearerAuth" = ["hrm:leave:delete"])),
 )]
 pub async fn delete_leave(
     State(state): State<ApiState>,
@@ -703,7 +703,7 @@ pub async fn delete_leave(
 
 #[utoipa::path(
     put,
-    security(("bearerAuth" = [])),
+    security(("BearerAuth" = ["hrm:leave:update"])),
     path = "/leaves/{id}/approve",
     params(
 ("id" = String, Path, description = "id")
@@ -771,7 +771,7 @@ pub async fn approve_leave(
 
 #[utoipa::path(
     put,
-    security(("bearerAuth" = [])),
+    security(("BearerAuth" = ["hrm:leave:update"])),
     path = "/leaves/{id}/reject",
     params(
 ("id" = String, Path, description = "id")
