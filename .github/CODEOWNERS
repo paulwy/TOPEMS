@@ -1,29 +1,37 @@
 # 代码所有权（配合 main 分支保护：PR + 1 复审 + CODEOWNERS 复审）
 # 规则：最后匹配的模式优先；下面按"全局兜底 -> 重点模块"顺序书写。
 #
-# 注意：owner 全部落在「同人别名集」（paulwy / topmap163 / sqchc2，见 scripts/pr-merge.sh
-# 的 SELF_ALIAS）内。owner 复审只负责「这块代码有人认领」，不构成独立评审；
-# 独立评审由集外账号（hbtykj）给出，两者缺一不可。
+# 2026-12-22 收敛：owner 只保留集外评审人 @hbtykj。
+#
+# 背景：#2005 / #2006 / #2010 三次合入证明，当 owner 全部落在「同人别名集」
+# （paulwy / topmap163 / sqchc2，见 scripts/pr-merge.sh 的 SELF_ALIAS）内时，
+# GitHub 的 require_code_owner_reviews 会被集内账号自我满足——平台层等于没有独立评审，
+# 只能靠 pr-merge.sh 与 merge-audit 事后兜底。把 owner 收敛为集外账号之后，
+# 「独立评审」升级为平台强制，脚本与审计退为第二、第三道网。
+#
+# 认领语义改由 PR label 承担（lane:web、lock:sqchc2 等），不再用 owner 表达：
+# owner 只表示「谁必须批」，不表示「谁负责这块代码」。
 
 # 全局兜底：未被下列模块规则覆盖的改动
-*  @paulwy @topmap163
+*  @hbtykj
 
-# 前端车道（sqchc2 的修复车道，2026-12-22 起）
-/apps/web/  @paulwy @topmap163 @sqchc2
-/apps/mobile/  @paulwy @topmap163 @sqchc2
+# 前端车道（sqchc2 的修复车道，2026-12-22 起）：认领用 lane:web，复审仍为集外评审人
+/apps/web/  @hbtykj
+/apps/mobile/  @hbtykj
 
 # 财务模块（原 feat/b3-ar-collection-writeback 写作链路的归属地）
-/svc/finance/  @paulwy @topmap163
+/svc/finance/  @hbtykj
 
 # ERP 主模块
-/svc/erp/  @paulwy @topmap163
+/svc/erp/  @hbtykj
 
-# 线上发布链路与门禁脚本
-/scripts/release/  @paulwy @topmap163
-/scripts/ops/  @paulwy @topmap163
+# 门禁脚本（含 pr-merge.sh / pr-web-lane.sh 等治理入口）
+/scripts/  @hbtykj
+/scripts/release/  @hbtykj
+/scripts/ops/  @hbtykj
 
 # 数据库迁移与清单
-/database/  @paulwy @topmap163
+/database/  @hbtykj
 
-# CI 门禁
-/.github/  @paulwy @topmap163
+# CI 门禁与工作流
+/.github/  @hbtykj
