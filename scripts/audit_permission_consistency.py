@@ -4,10 +4,14 @@
 背景
 ----
 权限码在本仓有三个落点：
-  1) DB   public.core_permissions.code        —— 运行时权威（RBAC 判定读它）
+  1) DB   public.core_permissions.code        —— 运行时权威（RBAC 判定读它；
+          生产库实测 public 1636 行 / iam 0 行，代码里 40 处只读 public.*，
+          治理迁移 20261027200000_core_schema_duplicates_cleanup.sql 也明文定义 public 为权威。
+          `iam` 侧的同名表是早期归位尝试留下的副本：脚本按「空副本 vs 有数据」裁决，
+          两份都非空且行数不同时判红，要求先用 --db-schema 指认权威）
   2) BE   svc/lib 里的 require_permission / check_permission / has_permission 字面量
   3) FE   apps/web/src/config/permissions.ts 的 generated 块（由迁移生成）
-          + core_menus.permissions->>'permission'（菜单可见性依赖它）
+          + public.core_menus.permissions->>'permission'（菜单可见性依赖它）
 
 已有工具只覆盖其中两段：
   - scripts/ci/gen-permissions.mjs       迁移 ↔ FE 常量（--check 已接入 lefthook）
@@ -23,6 +27,7 @@ BE 从不校验，则是"配了权限但拦不住"。这两类都只能靠集合
   python3 scripts/audit_permission_consistency.py --verify-db --dsn "dbname=topems_prod"
   python3 scripts/audit_permission_consistency.py --gate           # 门禁（有 BE 缺失即 exit 1）
   python3 scripts/audit_permission_consistency.py --json
+  python3 scripts/audit_permission_consistency.py --dsn <dsn> --db-schema iam   # 手工指定权威 schema
 
 退出码：0 通过 / 1 门禁失败 / 2 要求连库但连不上
 """
@@ -212,25 +217,187 @@ def load_fe_declared() -> set:
     return {c for c in re.findall(r"'([a-z][a-z0-9_:\-]+)'", block) if CODE_RE.match(c)}
 
 
-def load_db_codes(dsn: str | None) -> tuple[set, str | None, str]:
-    if not dsn:
-        return set(), None, 'none'
+# 权威 schema 是 `public`（2026-12-13 生产库只读实测：public.core_permissions 1636 行、
+# iam.core_permissions 0 行；public.core_menus 509 行、iam.core_menus 表不存在）。
+# `iam` 侧是早期归位尝试留下的副本，可能是空表。裁决分三档，不静默选：
+#   只有一份存在 → 用它；一份空副本 + 一份有数据 → 用有数据的那份并标注；
+#   两份都非空且行数不同（真漂移）→ 落 error，要求人工确认后用 --db-schema 指权威。
+SCHEMA_CANDIDATES = ('iam', 'public')
+AUTHORITATIVE_SCHEMA = 'public'
+
+
+def resolve_relation_schema(table: str, counts: dict[str, int],
+                            code_sets: dict[str, set[str]] | None = None) -> tuple[str | None, str | None, str]:
+    """裁决同名表的权威 schema。
+
+    counts = {schema: 行数}，只含「实际存在且可读」的表；code_sets 可选，{schema: 码集合}，
+    只有带 code 列的表才提供。
+    返回 (schema, error, note)：
+      - 只有一份存在且非空 → (该份, None, 'unique')；
+      - 只有一份存在但 0 行 → (None, 错误文本, 'empty_tables')，不把空表当权威；
+      - 一份 0 行（空副本）+ 另一份有数据 → (有数据的一份, None, 'dual_copy' / 'dual_copy_fallback')；
+      - 两份都非空且行数不同 → (None, 错误文本, 'dual_copy_conflict')；
+      - 两份都非空、行数相同但码集合不同 → (None, 错误文本, 'dual_copy_conflict')；
+        影子表最常见的就是「补 N 条又删 N 条」，count 不动而码集不同，只比行数会把影子码集当权威；
+      - 两份都为空 → (None, 错误文本, 'empty_tables')；
+      - 两份同数同码 → (public, None, 'ambiguous_same_rows')。
+    dual_copy_conflict 一律落 error，不得回退到任何一份——脚本无权替人挑权威。
+    已人工确认权威时用 --db-schema 强制指定，直接绕过本裁决。
+    """
+    if not counts:
+        return None, f'{table} 在 {"/".join(SCHEMA_CANDIDATES)} 均不存在或不可读', 'missing'
+    if len(counts) == 1:
+        only = next(iter(counts))
+        if counts[only] == 0:
+            # 只剩一份且是空表：报 ok 的话下游会把全部 BE 码算成「权威里没有」，红得看不出真因
+            return None, f'{table} 只有 {only} 一份且是空表（{only}=0），无法判定权威', 'empty_tables'
+        return only, None, 'unique'
+    detail = ' / '.join(f'{s}={n}' for s, n in sorted(counts.items()))
+    nonzero = [s for s, n in counts.items() if n > 0]
+    if len(nonzero) == 1:
+        # 一份为空副本、另一份有数据（2026-12-13 生产库形态 iam=0 / public=1636）
+        pick = nonzero[0]
+        kind = 'dual_copy' if pick == AUTHORITATIVE_SCHEMA else 'dual_copy_fallback'
+        return pick, None, f'{kind}({detail})'
+    if not nonzero:
+        return None, f'{table} 在 {"/".join(SCHEMA_CANDIDATES)} 两份都是空表（{detail}），无法判定权威', 'empty_tables'
+    if len(set(counts.values())) > 1:
+        return None, (
+            f'{table} 在 {"/".join(SCHEMA_CANDIDATES)} 两份都非空且行数不同（{detail}），'
+            '禁止静默选一；请先确认权威 schema，再以 --db-schema 显式指定'
+        ), 'dual_copy_conflict'
+    # 行数相同还不够：影子表最常见的形态是「补 N 条又删 N 条」，count 不动而码集不同。
+    # 只看行数会把影子表的码集当权威，再据此把错的 annotation 基线写出去。
+    if code_sets and all(s in code_sets for s in counts):
+        left, right = (code_sets[s] for s in sorted(counts))
+        if left != right:
+            return None, (
+                f'{table} 在 {"/".join(SCHEMA_CANDIDATES)} 行数相同（{detail}）但码集合不同'
+                f'（各自独有 {len(left - right)} / {len(right - left)} 条），'
+                '禁止静默选一；请先确认权威 schema，再以 --db-schema 显式指定'
+            ), 'dual_copy_conflict'
+    return AUTHORITATIVE_SCHEMA, None, f'ambiguous_same_rows({detail})'
+
+
+def _probe_relation_counts(dsn: str, table: str) -> tuple[dict[str, int], str | None]:
+    """探测 table 在 iam / public 下的存在性与行数。
+
+    行数取不到的 schema 直接报错——「无权读」不能当成「不存在」，否则又回到静默取一份。
+    """
+    sql = ("select n.nspname from pg_class c join pg_namespace n on n.oid = c.relnamespace "
+           f"where c.relkind in ('r', 'p') and c.relname = '{table}' "
+           f"and n.nspname in ({', '.join(repr(s) for s in SCHEMA_CANDIDATES)}) "
+           'order by 1')
+    try:
+        out = subprocess.run(['psql', dsn, '-Atc', sql], capture_output=True, text=True, timeout=60)
+    except (FileNotFoundError, OSError) as exc:
+        # psql 不在 PATH 时不能裸 traceback（契约里「要求连库但拿不到结论」是 rc=2）
+        return {}, f'psql 不可用：{exc}'
+    if out.returncode != 0:
+        return {}, out.stderr.strip()[:400]
+    counts: dict[str, int] = {}
+    for schema in (line.strip() for line in out.stdout.splitlines()):
+        if schema not in SCHEMA_CANDIDATES:
+            continue
+        try:
+            cnt = subprocess.run(
+                ['psql', dsn, '-Atc', f'select count(*) from {schema}.{table}'],
+                capture_output=True, text=True, timeout=60,
+            )
+        except (FileNotFoundError, OSError) as exc:
+            return {}, f'psql 不可用：{exc}'
+        if cnt.returncode != 0:
+            return {}, f'{schema}.{table} 不可读：{cnt.stderr.strip()[:300]}'
+        try:
+            counts[schema] = int(cnt.stdout.strip())
+        except ValueError:
+            return {}, f'{schema}.{table} count 输出无法解析：{cnt.stdout.strip()[:120]!r}'
+    return counts, None
+
+
+def _probe_relation_codes(dsn: str, schema: str, table: str) -> tuple[set[str] | None, str | None]:
+    """取某一份表的 code 集合，用于「行数相同但码集不同」的判定。读不到就报错，不回退。"""
     try:
         out = subprocess.run(
-            ['psql', dsn, '-Atc', 'select code from public.core_permissions order by 1'],
+            ['psql', dsn, '-Atc', f'select code from {schema}.{table} order by 1'],
+            capture_output=True, text=True, timeout=60,
+        )
+    except (FileNotFoundError, OSError) as exc:
+        return None, f'psql 不可用：{exc}'
+    if out.returncode != 0:
+        return None, f'{schema}.{table} 不可读：{out.stderr.strip()[:300]}'
+    return {line.strip() for line in out.stdout.splitlines() if line.strip()}, None
+
+
+def _db_schema_label(schema: str, note: str, forced: bool) -> str:
+    if forced:
+        return f'{schema}(强制)'
+    return schema if note == 'unique' else f'{schema}({note})'
+
+
+def load_db_codes(dsn: str | None, force_schema: str | None = None) -> tuple[set, str | None, str, str | None]:
+    """返回 (codes, error, state, schema_label)。"""
+    if not dsn:
+        return set(), None, 'none', None
+    if force_schema:
+        try:
+            out = subprocess.run(
+                ['psql', dsn, '-Atc', f'select code from {force_schema}.core_permissions order by 1'],
+                capture_output=True, text=True, timeout=60,
+            )
+        except Exception as exc:  # noqa: BLE001
+            return set(), str(exc), 'error', None
+        if out.returncode != 0:
+            return set(), out.stderr.strip()[:400], 'error', None
+        return ({line.strip() for line in out.stdout.splitlines() if line.strip()}, None, 'ok',
+                _db_schema_label(force_schema, 'unique', True))
+    counts, probe_err = _probe_relation_counts(dsn, 'core_permissions')
+    if probe_err:
+        return set(), probe_err, 'error', None
+    # 两份都在时先把码集取出来：「同数不同码」只有比码集才看得见
+    # 两份都在、且行数相同才值得再取码集：行数不同已经能判冲突，省掉两次往返
+    # （pre-push 的 perm-3way-db 要等这几次 psql）。
+    code_sets: dict[str, set[str]] = {}
+    if len(counts) > 1 and len(set(counts.values())) == 1:
+        for s in sorted(counts):
+            got, err = _probe_relation_codes(dsn, s, 'core_permissions')
+            if err:
+                return set(), err, 'error', None
+            code_sets[s] = got
+    schema, schema_err, note = resolve_relation_schema('core_permissions', counts, code_sets or None)
+    if schema_err or not schema:
+        return set(), schema_err, 'error', None
+    if schema in code_sets:
+        return code_sets[schema], None, 'ok', _db_schema_label(schema, note, False)
+    try:
+        out = subprocess.run(
+            ['psql', dsn, '-Atc', f'select code from {schema}.core_permissions order by 1'],
             capture_output=True, text=True, timeout=60,
         )
     except Exception as exc:  # noqa: BLE001
-        return set(), str(exc), 'error'
+        return set(), str(exc), 'error', None
     if out.returncode != 0:
-        return set(), out.stderr.strip()[:400], 'error'
-    return {line.strip() for line in out.stdout.splitlines() if line.strip()}, None, 'ok'
+        return set(), out.stderr.strip()[:400], 'error', None
+    return ({line.strip() for line in out.stdout.splitlines() if line.strip()}, None, 'ok',
+            _db_schema_label(schema, note, False))
 
 
-def load_menu_permissions(dsn: str) -> tuple[set, str | None]:
-    sql = ("select distinct permissions->>'permission' from public.core_menus "
+def load_menu_permissions(dsn: str, force_schema: str | None = None) -> tuple[set, str | None]:
+    if force_schema:
+        schema = force_schema
+    else:
+        counts, probe_err = _probe_relation_counts(dsn, 'core_menus')
+        if probe_err:
+            return set(), probe_err
+        schema, schema_err, _ = resolve_relation_schema('core_menus', counts)
+        if schema_err or not schema:
+            return set(), schema_err
+    sql = (f"select distinct permissions->>'permission' from {schema}.core_menus "
            "where deleted_at is null and coalesce(permissions->>'permission','') <> ''")
-    out = subprocess.run(['psql', dsn, '-Atc', sql], capture_output=True, text=True, timeout=60)
+    try:
+        out = subprocess.run(['psql', dsn, '-Atc', sql], capture_output=True, text=True, timeout=60)
+    except (FileNotFoundError, OSError) as exc:
+        return set(), f'psql 不可用：{exc}'
     if out.returncode != 0:
         return set(), out.stderr.strip()[:400]
     return {line.strip() for line in out.stdout.splitlines() if line.strip()}, None
@@ -265,10 +432,10 @@ def pending_migration_versions(dsn: str | None) -> list[str]:
             if m and int(m.group(1)) > applied_max]
 
 
-def audit(dsn: str | None) -> dict:
+def audit(dsn: str | None, force_schema: str | None = None) -> dict:
     be = scan_backend()
     fe = load_fe_declared()
-    db, db_err, db_state = load_db_codes(dsn)
+    db, db_err, db_state, db_schema = load_db_codes(dsn, force_schema)
 
     # 离线：拿 FE 生成块当权威代理（它 ≡ 迁移）
     authority = db if db_state == 'ok' else fe
@@ -279,6 +446,7 @@ def audit(dsn: str | None) -> dict:
         'authority': authority_label,
         'db_state': db_state,
         'db_error': db_err,
+        'db_schema': db_schema,
         'counts': {
             'authority': len(authority),
             'be_prod': len(be_codes),
@@ -327,7 +495,7 @@ def audit(dsn: str | None) -> dict:
         if out.returncode == 0:
             report['gaps']['write_without_read'] = [x for x in out.stdout.split() if x]
 
-        menus, menu_err = load_menu_permissions(dsn)
+        menus, menu_err = load_menu_permissions(dsn, force_schema)
         if menu_err:
             report['menu_error'] = menu_err
         else:
@@ -401,10 +569,15 @@ def classify_annotation_drift(code: str, authority: set[str]) -> str:
 def print_report(r: dict) -> None:
     tag = '[PERM]'
     print(f'{tag} 权威口径 = {r["authority"]}')
+    if r.get('db_schema'):
+        print(f'{tag} DB schema = {r["db_schema"]}')
     c = r['counts']
     print(f'{tag} 计数: 权威 {c["authority"]} / BE 生产 {c["be_prod"]} / BE 测试 {c["be_test"]}'
           f' / FE 声明 {c["fe_declared"]}'
           + (f' / 菜单权限 {c["menu_permissions"]}' if 'menu_permissions' in c else ''))
+    # 菜单维度没跑成时不能静默：否则「菜单引用了不存在的权限码」整个维度消失，报告还照样 PASS
+    if r.get('menu_error'):
+        print(f'{tag} 菜单维度未校验：{r["menu_error"]}')
     g = r['gaps']
     keys = [
         ('be_missing_in_authority', 'BE 用了但库里没有（非超管恒 403，最高危）'),
@@ -482,12 +655,48 @@ def selftest() -> int:
     if CODE_RE.match('not-a-code'):
         bad.append('未带冒号的字符串被判成权限码')
 
+    _S = {'core:read', 'erp:read'}
+    schema_cases = [
+        ({'iam': 1636}, None, ('iam', None, 'unique')),
+        ({'public': 1636}, None, ('public', None, 'unique')),
+        ({}, None, (None, 'err', 'missing')),
+        # 只剩一份但是空表：不把空表当权威（否则全部 BE 码被算成「权威里没有」）
+        ({'public': 0}, None, (None, 'err', 'empty_tables')),
+        # 同数同码才是真·双份：取权威 public
+        ({'iam': 1636, 'public': 1636}, {'iam': _S, 'public': _S}, ('public', None, 'ambiguous_same_rows')),
+        # 反证：同数但码集不同（影子表补 N 删 N，count 不动）→ 必须报错，禁止静默取 public
+        ({'iam': 1636, 'public': 1636},
+         {'iam': {'core:read', 'erp:read', 'wms:read'}, 'public': _S}, (None, 'err', 'dual_copy_conflict')),
+        # 反证：iam 是空副本、public 有数据（2026-12-13 生产库实测形态）→ 取 public 且不报错
+        ({'iam': 0, 'public': 1636}, None, ('public', None, 'dual_copy')),
+        # 反向：public 空、iam 有数据 → 取 iam（有数据的一份），档位要能看出不是正常态
+        ({'iam': 1636, 'public': 0}, None, ('iam', None, 'dual_copy_fallback')),
+        # 两份都为空：不假装选了一份，落 error
+        ({'iam': 0, 'public': 0}, None, (None, 'err', 'empty_tables')),
+        # 反证：两份都非空且行数不同（真漂移）→ 必须报错，禁止静默选大
+        ({'iam': 1635, 'public': 1636}, None, (None, 'err', 'dual_copy_conflict')),
+        ({'iam': 1636, 'public': 1635}, None, (None, 'err', 'dual_copy_conflict')),
+    ]
+    for counts, code_sets, (want_schema, want_err, want_kind) in schema_cases:
+        got_schema, got_err, kind = resolve_relation_schema('core_permissions', counts, code_sets)
+        if got_schema != want_schema:
+            bad.append(f'schema 裁决错误 {counts}：得到 {got_schema}，期望 {want_schema}')
+        if (got_err is None) != (want_err is None):
+            bad.append(f'schema 报错口径错误 {counts}：得到 {got_err}')
+        if want_kind not in kind:
+            bad.append(f'schema 裁决档位错误 {counts}：{kind} vs {want_kind}')
+        if want_kind == 'dual_copy_conflict':
+            if not (got_err and '禁止静默选一' in got_err and '--db-schema' in got_err):
+                bad.append(f'真漂移错误文本不合格 {counts}：{got_err!r}（要求写明禁止静默选一 + --db-schema）')
+
     if bad:
         print('[PERM] SELFTEST FAIL', file=sys.stderr)
         for b in bad:
             print(f'  - {b}', file=sys.stderr)
         return 1
-    print('[PERM] SELFTEST PASS：调用体括号配平 / 定义跳过 / cfg(test) 剥离 / 注解与码形态')
+    print('[PERM] SELFTEST PASS：调用体括号配平 / 定义跳过 / cfg(test) 剥离 / 注解与码形态'
+          ' / schema 裁决（唯一·唯一空表报错·空副本取有数据一份·同数同码取 public'
+          '·同数不同码报错·双非空不同数报错·两空报错）')
     return 0
 
 
@@ -495,6 +704,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--dsn')
     ap.add_argument('--verify-db', action='store_true', help='要求连库（无 DSN 即失败）')
+    ap.add_argument('--db-schema', choices=SCHEMA_CANDIDATES,
+                    help='显式指定 core_* 表所在 schema（人工确认真实权威后使用，跳过探测）')
     ap.add_argument('--gate', action='store_true')
     ap.add_argument('--json', action='store_true')
     ap.add_argument('--update-annotation-baseline', action='store_true',
@@ -506,13 +717,15 @@ def main() -> int:
         print('[PERM] FAIL: 要求连库但没有 DSN（--dsn / TOPEMS_AUDIT_DSN）', file=sys.stderr)
         return 2
 
-    r = audit(dsn)
+    r = audit(dsn, args.db_schema)
 
     if args.update_annotation_baseline:
         authority_note = r['authority']
         drift = r['gaps'].get('annotations_missing_in_authority') or []
         # 分类需要权威码集合，这里重建一次（audit 内部已算过，但不外传，成本可接受）
-        codes = load_db_codes(dsn)[0] if r['db_state'] == 'ok' else load_fe_declared()
+        # 必须带上 --db-schema：否则「双份冲突 → 用 --db-schema 指权威」这条逃生口
+        # 会在写基线时又裸探测一次、再冲突，把 codes 变成空集，全部码被归成「库里没有」。
+        codes = load_db_codes(dsn, args.db_schema)[0] if r['db_state'] == 'ok' else load_fe_declared()
         by_reason: dict[str, list[str]] = {}
         for c in drift:
             by_reason.setdefault(classify_annotation_drift(c, codes), []).append(c)
@@ -544,7 +757,14 @@ def main() -> int:
         return 0
 
     if r['db_state'] == 'error':
-        print(f'\n[GATE] FAIL: 连库失败：{r["db_error"]}', file=sys.stderr)
+        err = r['db_error'] or ''
+        # rc=2 = 「要求连库但拿不到有效结论」：既含连不上，也含「权威归属未定」（双份冲突）。
+        # 分开说，免得值班看到「连库失败」先去查网络口令，真因却是裁决没结论。
+        kind = '权威判定失败（非连库）' if ('禁止静默选一' in err or '无法判定权威' in err) else '连库失败'
+        print(f'\n[GATE] FAIL: {kind}：{err}', file=sys.stderr)
+        return 2
+    if r.get('menu_error'):
+        print(f'\n[GATE] FAIL: 菜单维度未校验：{r["menu_error"]}', file=sys.stderr)
         return 2
 
     blocking = []
