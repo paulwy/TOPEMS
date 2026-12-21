@@ -9,8 +9,9 @@
 - **怎么开**：`TOPEMS_MERGE_BYPASS="原因（≥10 字）" TOPEMS_ALLOW_RULESET_BYPASS=1 \
   scripts/pr-merge.sh <PR号> --admin`。三个条件缺一不可：显式开关、作者 ≠ 当前 token 用户、
   脚本自己临时关 `enforce_admins` 并把规则集 `bypass_actors` 写回快照。
-- **怎么关**：脚本 `restore_admin_hatch` 在正常结束与被中断（INT/TERM）两条路径上都复原；
-  被中断时以 130/143 退出、复原失败以 66 退出。看到 66 必须人工核对 `enforce_admins` 与
+- **怎么关**：脚本 `restore_admin_hatch` 挂在 `trap ... EXIT INT TERM` 上，正常结束与被中断
+  （INT/TERM）两条路径都会复原；**复原失败以 66 退出**（这是唯一需要在事故里关心的退出码），
+  其余路径不额外改写退出码，所以看到任何非 0 都先核对 `enforce_admins` 是否为 true、
   `bypass_actors` 是否回到快照，再继续任何合并。
 - **怎么记**：在 `docs/audit/<年-月>/<日期>-merge-bypass-ledger.md` 的表格补一行，字段为
   `合入时间(UTC) | PR | 操作身份 | 为什么不能等绿 | 合并 commit`；`scripts/ci/check-merge-bypass-ledger.mjs`
