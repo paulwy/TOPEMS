@@ -2066,7 +2066,7 @@ jobs:
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs_contract == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]
-    timeout-minutes: 45
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v5
         with:
@@ -2074,7 +2074,7 @@ jobs:
 
       - uses: ./.github/actions/setup-rust
         with:
-          cache-prefix: "openapi-w6c-2026-12-21"
+          cache-prefix: "openapi-w6c-spec-2026-12-21"
 
       - name: Build openapi-gen（供 spec-legacy 复用，避免门禁内部隐式长构建）
         # 这一步就是原先藏在上限里的 1328s。独立成 step 后：① 超时能定位到它而不是
@@ -2126,7 +2126,7 @@ jobs:
 
       - uses: ./.github/actions/setup-rust
         with:
-          cache-prefix: "openapi-w6c-2026-12-21"
+          cache-prefix: "openapi-w6c-ast-2026-12-21"
 
       - name: Build AST route extractor (avoid regex-fallback false positives)
         # 正则抽取器假阳性 ~3.4%，会把 /api/communication/* 等正确路径判成 missing，

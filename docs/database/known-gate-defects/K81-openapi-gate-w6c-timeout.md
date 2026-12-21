@@ -25,18 +25,18 @@
 - **判定法**：看 `gh api repos/paulwy/TOPEMS/actions/jobs/<job_id>` 的 `steps[]` 时间差。若 `Run OpenAPI legacy registry gate` 单项 > 1000s 且 `Extract route graph once` > 500s，就是本条；若只有 checkout 一项 > 60s，是 ws07-02 那台机器的问题（子项 3）。
 
 - **处置**（本 PR）：把单 job 拆成两支并行，`if:` 条件、`needs: changes`、runner 标签完全不变，**job id 从 `openapi-gate` 改为 `openapi-spec-gate` / `openapi-ast-gate`**，`ci-converge` 的 `needs` 同步：
-  - **spec 支**（`timeout-minutes: 45`）：checkout → setup-rust → **`cargo build -p topems-server --bin openapi-gen`（独立 step）** → `spec-floor` → `spec-legacy`（`env: OPENAPI_GEN_BIN: target/debug/openapi-gen`）→ `spec-doc-placeholder` → `spec-operation-id` → `aggregated-ratchet`。它只依赖源码注解与 `docs/api/openapi.json`，不需要 route-graph 产物。
+  - **spec 支**（`timeout-minutes: 55`）：checkout → setup-rust → **`cargo build -p topems-server --bin openapi-gen`（独立 step）** → `spec-floor` → `spec-legacy`（`env: OPENAPI_GEN_BIN: target/debug/openapi-gen`）→ `spec-doc-placeholder` → `spec-operation-id` → `aggregated-ratchet`。它只依赖源码注解与 `docs/api/openapi.json`，不需要 route-graph 产物。预算 55m 按冷缓存前提留量：warm 实测构建 1181s，sccache 被 LRU 淘汰或首编时该段会拉长，45m 会与本条 70m cancel 同形。
   - **AST 支**（`timeout-minutes: 35`）：checkout → setup-rust → `cargo build --release route-graph` → 抽取一次 → `coverage` / `route-annotation-paths` / `annotation-gate-consistency`（三者的 `--live-csv` 共用同一份 `$RUNNER_TEMP/route-graph.csv`）。
 
   为什么显式传 `OPENAPI_GEN_BIN` 不违反 2026-12-04 的结论：那次事故的前提是「二进制由**别的 worktree / 别的分支**构建留下」，mtime 无法证明同源。现在二进制由**同一个 job 的上一步**在**同一个 workspace** 里构建，源码即当前 checkout 的树，不存在跨树陈旧。脚本自身的注释也写明「正确性由调用方负责」，这里调用方就是刚构建它的那一步。
 
-  `cache-prefix` 两支统一为 `openapi-w6c-2026-12-21`：actions/cache 的 key 含 prefix + Cargo.lock hash，同 prefix 同 lock 就是同一份缓存，两支并发恢复是读操作，安全。
+  `cache-prefix` 两支拆分：spec 支 `openapi-w6c-spec-2026-12-21`、AST 支 `openapi-w6c-ast-2026-12-21`。actions/cache 的 key 含 prefix + Cargo.lock hash；同 prefix 并发恢复是读操作安全，但收尾保存时两支抢同一 key 后存的一支会报 `cache already exists`（失败但无害），拆后缀消掉这个噪音。
 
 - **实测**（run `50798822582` / PR #1991，head `51cd9fa463`，2026-12-21 12:18Z）：
 
   | 支 | runner | checkout | 重活 | 门 | 总计 | 预算 | 余量 |
   |---|---|---|---|---|---|---|---|
-  | spec | ws09-05 | **10.0s** | `Build openapi-gen` **1181s** | 5 门共 2s | **20:22** | 45m | 24.6m |
+  | spec | ws09-05 | **10.0s** | `Build openapi-gen` **1181s** | 5 门共 2s | **20:22** | 55m | 34.6m |
   | AST | ws03-02 | 209.0s | 构建 20s + 抽取 ~600s | 3 门 | **13:49** | 35m | 21.2m |
 
   两支 **completed/success**。并行墙钟 = max(20:22, 13:49) = **20:22**，对比原单 job 的 **44:07**，省 **23:45（54%）**。
