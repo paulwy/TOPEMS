@@ -83,6 +83,9 @@ pub struct Permission {
             MonthlyData,
             ApprovalTask,
             ApprovalTaskListResponse,
+            crate::modules::flow::instance_orphans::OrphanCandidate,
+            crate::modules::flow::instance_orphans::OrphanSweepRequest,
+            crate::modules::flow::instance_orphans::OrphanSweepResult,
         ),
     ),
     paths(
@@ -606,6 +609,8 @@ pub struct Permission {
         crate::modules::flow::instance::resume_instance,
         crate::modules::flow::instance::suspend_instance,
         crate::modules::flow::instance::get_instance_details,
+        crate::modules::flow::instance_orphans::list_orphan_instances,
+        crate::modules::flow::instance_orphans::sweep_orphan_instances,
         // ===== Flow module - approval =====
         crate::modules::flow::approval::list_approval_tasks,
         crate::modules::flow::approval::get_approval_task,
