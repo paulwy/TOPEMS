@@ -471,7 +471,10 @@ jobs:
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 45
+    # [2026-12-22] 45 → 75：与 OpenAPI spec 支同一口径（K81 冷编 54:52 实测）。
+    # 45 分钟本身偏紧，同宿主机被重 IO 抢占时会撞上限，把一个"宿主被抢"误报成"代码不通"。
+    # 真正的隔离靠 ops/runner/gh-mirror-sync.sh 的 worker 判据 + ionice，不靠这个上限兜底。
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
         with:
@@ -517,11 +520,37 @@ jobs:
           echo "args=$ARGS" >> "$GITHUB_OUTPUT"
           echo "[rust-affected] $ARGS"
 
+      # [2026-12-22] 排障前置快照：Job 被 timeout 掐掉时，GitHub 不再执行后续步骤，
+      # 所以在跑 clippy **之前**先把宿主状态留在日志里。下次超时能直接看出是不是
+      # 「开始时宿主已经有 N 个 worker / load 已经很高」，而不是再靠猜 sccache 是否失效。
+      - name: Pre-flight snapshot (host / sccache)
+        run: |
+          echo "### rust-lint pre-flight"
+          echo "host=$(hostname)  nproc=$(nproc)"
+          echo "loadavg=$(cat /proc/loadavg)"
+          free -h | awk '/^Mem:/{print "mem used/total="$3"/"$2}'
+          echo "active Runner.Worker=$(pgrep -c Runner.Worker 2>/dev/null || echo 0)"
+          echo "concurrent github-actions jobs on host: $(ps -eo args 2>/dev/null | grep -c "[R]unner.Worker")"
+          sccache --show-stats 2>/dev/null | egrep 'Compile requests|Cache hits|Cache misses|hits rate' || echo "sccache: 不可用"
+          df -h . | tail -1
       - name: Run Clippy
         run: |
           ARGS="${{ steps.affected.outputs.args }}"
           [ -n "$ARGS" ] || ARGS="--workspace"
           cargo clippy $ARGS --all-targets -- -D warnings
+
+      # 只在真的失败时再打一次，附 IO 采样；超时场景此步不会执行，preflight 已兜底。
+      - name: Diagnose on failure (host / sccache / io)
+        if: failure()
+        run: |
+          echo "### rust-lint failure diagnosis"
+          echo "loadavg=$(cat /proc/loadavg)"
+          echo "active Runner.Worker=$(pgrep -c Runner.Worker 2>/dev/null || echo 0)"
+          sccache --show-stats 2>/dev/null | head -20 || true
+          echo "--- iostat (3s)"
+          iostat -x 1 3 2>/dev/null | tail -20 || echo "iostat 不可用"
+          echo "--- top CPU"
+          ps -eo pcpu,rss,comm --sort=-pcpu 2>/dev/null | head -6 || true
 
   # ──────────────────────────────────────────────────────────────────────────
   # [Gate FV] 表单值门禁：不允许把翻译后的文案当值提交

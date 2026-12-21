@@ -1,0 +1,62 @@
+# ops/runner — 自托管 runner 集群运维脚本
+
+这里的脚本**必须**与机器上实际运行的那份保持一致。机器上 `/home/tykj/bin/` 下的文件
+不是权威副本，本目录才是。
+
+## gh-mirror-sync.sh
+
+本地 git 镜像的定时同步器。部署在 7 台 runner 宿主的 `/home/tykj/bin/gh-mirror-sync.sh`，
+由 `/etc/cron.d/topems-gh-mirror` 每 3 分钟以 `tykj` 身份调用。
+
+镜像路径统一 `/home/tykj/gh-mirror/TOPEMS.git`，由
+`git daemon --base-path=/home/tykj/gh-mirror --export-all --listen=127.0.0.1 --port=9418`
+对外提供，`/usr/bin/git`（topems-git-shim）指向它。
+
+### 它解决的两个历史故障
+
+| 故障 | 现象 | 根因 |
+|---|---|---|
+| ws03 checkout 卡死 616 秒 | `Frontend Gate` / `OpenAPI AST` steps=0、整 job 616s | 镜像攒到 58 个 pack / 8286 loose，`clone --depth=1` 从 3s 退化到 39s |
+| Rust Lint 45 分钟超时 | `timeout-minutes: 45` 被触发、PR 显示 UNSTABLE | 全量 repack 把同宿主 runner 的 IO 打满，clippy 链接阶段被拖死 |
+
+### 三道保护
+
+1. **compact 自愈** — pack 数 > 20 且距上次 compact 超 1 小时，才做一次 `repack -a -d`。
+   稳态 pack 数 ≤ 20，测试实测 25 pack → 1 pack / 1s。
+2. **与 CI 互斥** — compact 前先数宿主上的 `Runner.Worker`，> 0 就跳过本轮
+   （写 `compact deferred` 到日志，3 分钟后 cron 自然重试）。这是硬隔离，不是降优先级。
+3. **最低优先级** — `ionice -c3 nice -n 19`。即使开跑，也不抢 CI 的 IO/CPU。
+
+### 部署
+
+```bash
+bash ops/runner/deploy-mirror-sync.sh            # 全部 7 台
+bash ops/runner/deploy-mirror-sync.sh ws03 ws09  # 指定主机
+```
+
+脚本会先 `bash -n` 校验、备份旧版为 `.bak-YYYYmmdd`、`install -o tykj -g tykj`，
+最后逐台比对 md5，不一致即非零退出。目录属主为 root 的机器（ws04）会自动走
+`sudo -n install`。
+
+### 验证
+
+```bash
+# 镜像布局
+git -C /home/tykj/gh-mirror/TOPEMS.git count-objects -v | egrep '^(count|packs):'
+
+# 同步与 compact 日志
+tail -5 /home/tykj/gh-mirror/sync.log
+# 正常:    [..] ok via https://ghfast.top/... <sha>
+# compact: [..] compact ok packs=25 -> 1 1s
+# 让路:    [..] compact deferred: packs=25 active_workers=3
+
+# clone / 完整 sha 直取耗时（应 < 5s / < 300ms）
+git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
+```
+
+### 已知边界
+
+- `uploadpack.allowAnySHA1InWant=true` 必须手工打开一次（daemon 需重启才生效）；
+  打开后只能按**完整 40 位 sha** 取对象，短 sha 会走 ref 名解析、必然 `couldn't find remote ref`。
+- 脚本不负责重启 daemon。daemon 必须由 `tykj` 启动 —— 用 root 启动会因
+  `detected dubious ownership` 拒绝服务（2026-12-22 踩过）。
