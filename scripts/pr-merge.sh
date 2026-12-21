@@ -3,6 +3,8 @@
 # 用法：scripts/pr-merge.sh <PR号> [--squash|--merge|--rebase] [--repo owner/name] [--require-ci] [--allow-local-gates] [--check-only]
 #       scripts/pr-merge.sh <PR号> --ci-state [--from-file <check-runs.json>]   # 只输出 CI 判定，不做任何合并动作
 # 紧急放行：TOPEMS_MERGE_BYPASS="原因（≥10 字）" scripts/pr-merge.sh <PR号> --admin
+#   2026-12-22 起需 admin 身份才能真正生效：脚本会临时关掉 legacy 的 enforce_admins、
+#   临时加回规则集 main-protect 的 Repository admin 豁免，合并后无论成败都复原。
 #
 # CI 语义（四分类，`--ci-state` 打印同一判定，供守望等自动化直接用，不要再用 `gh pr checks` 的文本猜）：
 #   - red       有 completed 且 conclusion ∉ {success, skipped, neutral, cancelled} → 拒绝
@@ -518,6 +520,9 @@ run_local_gates() {
 # ─────────────────────────────────────────────────────────────────────────────
 # 分支保护的 enforce_admins 开关：--admin 放行必须临时关掉再恢复，
 # 否则 2026-12-12 起 main 上 enforce_admins=true 会让 `gh pr merge --admin` 直接报错。
+# 2026-12-22 起两道锁并存：legacy 保护（enforce_admins=true）+ 规则集 main-protect。
+# 规则集的 bypass_actors 已清空，Repository admin 不再拥有 always 豁免；
+# 只关 legacy 的 enforce_admins 已经不够，必须同时临时加回规则集豁免（见 ruleset_set_admin_bypass）。
 protection_enforce_admins() {
   gh api "repos/$REPO/branches/$BASE_REF/protection" --jq '.enforce_admins.enabled' 2>/dev/null || echo "unknown"
 }
@@ -529,6 +534,43 @@ protection_set_enforce_admins() { # protection_set_enforce_admins true|false
   else
     gh api -X DELETE "repos/$REPO/branches/$BASE_REF/protection/enforce_admins" >/dev/null 2>&1
   fi
+}
+
+# 规则集豁免开关：2026-12-22 清空 main-protect 的 bypass_actors 之后，
+# Repository admin 不再拥有 always 豁免，`gh pr merge --admin` 会被规则集直接拒绝。
+# 所以紧急放行的语义和 legacy 的 enforce_admins 一样：临时加回 → 合并 → 无论成败都移除。
+# 读—改—写必须整包回写（PUT 是整体替换），只动 bypass_actors，其余字段原样带回。
+RULESET_NAME="${TOPEMS_MAIN_RULESET:-main-protect}"
+ruleset_id() {
+  gh api "repos/$REPO/rulesets" --jq "[.[] | select(.name == \"${RULESET_NAME}\")][0].id" 2>/dev/null || true
+}
+ruleset_set_admin_bypass() { # ruleset_set_admin_bypass on|off
+  local id actors body rc
+  id=$(ruleset_id)
+  if [[ -z "$id" || "$id" == "null" ]]; then
+    echo "✗ 读不到规则集 ${RULESET_NAME}（需要 admin 权限，write 身份一律 404）" >&2
+    return 1
+  fi
+  if [[ "$1" == "on" ]]; then
+    actors='[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]'
+  else
+    actors='[]'
+  fi
+  body=$(mktemp "${TMPDIR:-/tmp}/topems-ruleset-XXXXXX")
+  if ! gh api "repos/$REPO/rulesets/${id}" 2>/dev/null | jq --argjson a "$actors" \
+      'del(.id, .source, .source_type, .created_at, .updated_at, .current_user_can_bypass) | .bypass_actors = $a' > "$body"; then
+    echo "✗ 构造规则集请求体失败" >&2
+    rm -f "$body"
+    return 1
+  fi
+  rc=0
+  gh api -X PUT "repos/$REPO/rulesets/${id}" --input "$body" >/dev/null 2>&1 || rc=$?
+  rm -f "$body"
+  if [[ "$rc" -ne 0 ]]; then
+    echo "✗ 更新规则集 ${id} 失败（rc=${rc}），配置未改动" >&2
+    return 1
+  fi
+  return 0
 }
 
 ci_load
@@ -585,33 +627,55 @@ if [[ "$FAIL" -ne 0 ]]; then
     [[ -f "$LEDGER" ]] || { echo "# 合并放行留痕（2026-12）" > "$LEDGER"; echo "" >> "$LEDGER"; echo "| 时间 | PR | 身份 | 原因 | 合并 commit |" >> "$LEDGER"; echo "| --- | --- | --- | --- | --- |" >> "$LEDGER"; }
     echo "| $(date -u +%Y-%m-%dT%H:%M:%SZ) | #$PR | $(gh api user --jq .login) | $REASON | 待补 |" >> "$LEDGER"
     echo "→ 已写入 ${LEDGER}，合完请补 commit 并提交该文件" >&2
-    # enforce_admins=true 时 --admin 会被 GitHub 拒（Cannot merge because admin enforcement
-    # is enabled）。放行语义改成：先临时关掉 → 合并 → 无论成败都恢复，避免「关掉了忘了开」。
+    # 两道锁必须同时临时打开：legacy 的 enforce_admins=true 会让 --admin 报
+    # 「admin enforcement is enabled」；规则集无豁免则直接被拒。任一步失败都不合并。
     prot_was=$(protection_enforce_admins)
     if [[ "$prot_was" == "unknown" ]]; then
       echo "✗ 读不到 $REPO 的分支保护（无 admin 权限？），拒绝放行" >&2; exit 65
     fi
     RESTORE_PROT=0
+    RESTORE_RULESET=0
+    restore_admin_hatch() {
+      local bad=0
+      if [[ "${RESTORE_RULESET}" -eq 1 ]]; then
+        if ruleset_set_admin_bypass off; then
+          RESTORE_RULESET=0
+          echo "→ 规则集 admin 豁免已移除" >&2
+        else
+          echo "✗ 规则集 admin 豁免移除失败！立即手工移除并记进台账" >&2
+          bad=1
+        fi
+      fi
+      if [[ "${RESTORE_PROT}" -eq 1 ]]; then
+        if protection_set_enforce_admins true; then
+          RESTORE_PROT=0
+          echo "→ enforce_admins 已恢复为 true" >&2
+        else
+          echo "✗ enforce_admins 未恢复为 true，立即手工恢复并记进台账" >&2
+          bad=1
+        fi
+      fi
+      return "$bad"
+    }
+    trap 'restore_admin_hatch' EXIT INT TERM
     if [[ "$prot_was" == "true" ]]; then
       protection_set_enforce_admins false || { echo "✗ 临时关闭 enforce_admins 失败，未合并" >&2; exit 65; }
       RESTORE_PROT=1
-      trap 'if [[ "${RESTORE_PROT:-0}" -eq 1 ]]; then protection_set_enforce_admins true || echo "⚠ enforce_admins 未恢复为 true，立即手工恢复并记进台账" >&2; fi' EXIT INT TERM
       echo "⚠ 已临时关闭 enforce_admins（合并后自动恢复）" >&2
     fi
+    ruleset_set_admin_bypass on || { echo "✗ 临时加回规则集 admin 豁免失败，未合并" >&2; exit 65; }
+    RESTORE_RULESET=1
+    echo "⚠ 已临时加回规则集 admin 豁免（合并后自动移除）" >&2
     set +e
     gh pr merge "$PR" "$METHOD" --admin --delete-branch=false ${REPO_ARGS[@]+"${REPO_ARGS[@]}"}
     MERGE_RC=$?
     set -e
-    if [[ "$RESTORE_PROT" -eq 1 ]]; then
-      if protection_set_enforce_admins true; then
-        RESTORE_PROT=0; trap - EXIT INT TERM
-        echo "→ enforce_admins 已恢复为 true" >&2
-      else
-        echo "✗ enforce_admins 恢复失败！立即手工 PATCH 回去，并记进台账" >&2
-        RESTORE_PROT=0   # 避免 trap 重复尝试；此处必须人工介入
-        exit 66
-      fi
+    if ! restore_admin_hatch; then
+      trap - EXIT INT TERM
+      echo "✗ 收尾失败：合并 rc=${MERGE_RC}，但权限或豁免未完全复原，务必人工核对后再继续" >&2
+      exit 66
     fi
+    trap - EXIT INT TERM
     exit "$MERGE_RC"
   fi
   echo "拒绝合并（审批或门禁未过）。若确属基础设施阻塞，使用：TOPEMS_MERGE_BYPASS=\"原因\" scripts/pr-merge.sh $PR --admin" >&2
