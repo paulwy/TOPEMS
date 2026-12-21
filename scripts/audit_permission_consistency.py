@@ -226,23 +226,32 @@ SCHEMA_CANDIDATES = ('iam', 'public')
 AUTHORITATIVE_SCHEMA = 'public'
 
 
-def resolve_relation_schema(table: str, counts: dict[str, int]) -> tuple[str | None, str | None, str]:
+def resolve_relation_schema(table: str, counts: dict[str, int],
+                            code_sets: dict[str, set[str]] | None = None) -> tuple[str | None, str | None, str]:
     """裁决同名表的权威 schema。
 
-    counts = {schema: 行数}，只含「实际存在且可读」的表。
+    counts = {schema: 行数}，只含「实际存在且可读」的表；code_sets 可选，{schema: 码集合}，
+    只有带 code 列的表才提供。
     返回 (schema, error, note)：
-      - 只有一份存在 → (该份, None, 'unique')；
+      - 只有一份存在且非空 → (该份, None, 'unique')；
+      - 只有一份存在但 0 行 → (None, 错误文本, 'empty_tables')，不把空表当权威；
       - 一份 0 行（空副本）+ 另一份有数据 → (有数据的一份, None, 'dual_copy' / 'dual_copy_fallback')；
-      - 两份都非空且行数不同 → (None, 错误文本, 'dual_copy_conflict')，调用方必须落 db_state=error，
-        不得回退到任何一份——这种情况是真实漂移，脚本无权替人挑权威；
+      - 两份都非空且行数不同 → (None, 错误文本, 'dual_copy_conflict')；
+      - 两份都非空、行数相同但码集合不同 → (None, 错误文本, 'dual_copy_conflict')；
+        影子表最常见的就是「补 N 条又删 N 条」，count 不动而码集不同，只比行数会把影子码集当权威；
       - 两份都为空 → (None, 错误文本, 'empty_tables')；
-      - 两份同数 → (public, None, 'ambiguous_same_rows')。
+      - 两份同数同码 → (public, None, 'ambiguous_same_rows')。
+    dual_copy_conflict 一律落 error，不得回退到任何一份——脚本无权替人挑权威。
     已人工确认权威时用 --db-schema 强制指定，直接绕过本裁决。
     """
     if not counts:
         return None, f'{table} 在 {"/".join(SCHEMA_CANDIDATES)} 均不存在或不可读', 'missing'
     if len(counts) == 1:
-        return next(iter(counts)), None, 'unique'
+        only = next(iter(counts))
+        if counts[only] == 0:
+            # 只剩一份且是空表：报 ok 的话下游会把全部 BE 码算成「权威里没有」，红得看不出真因
+            return None, f'{table} 只有 {only} 一份且是空表（{only}=0），无法判定权威', 'empty_tables'
+        return only, None, 'unique'
     detail = ' / '.join(f'{s}={n}' for s, n in sorted(counts.items()))
     nonzero = [s for s, n in counts.items() if n > 0]
     if len(nonzero) == 1:
@@ -257,6 +266,16 @@ def resolve_relation_schema(table: str, counts: dict[str, int]) -> tuple[str | N
             f'{table} 在 {"/".join(SCHEMA_CANDIDATES)} 两份都非空且行数不同（{detail}），'
             '禁止静默选一；请先确认权威 schema，再以 --db-schema 显式指定'
         ), 'dual_copy_conflict'
+    # 行数相同还不够：影子表最常见的形态是「补 N 条又删 N 条」，count 不动而码集不同。
+    # 只看行数会把影子表的码集当权威，再据此把错的 annotation 基线写出去。
+    if code_sets and all(s in code_sets for s in counts):
+        left, right = (code_sets[s] for s in sorted(counts))
+        if left != right:
+            return None, (
+                f'{table} 在 {"/".join(SCHEMA_CANDIDATES)} 行数相同（{detail}）但码集合不同'
+                f'（各自独有 {len(left - right)} / {len(right - left)} 条），'
+                '禁止静默选一；请先确认权威 schema，再以 --db-schema 显式指定'
+            ), 'dual_copy_conflict'
     return AUTHORITATIVE_SCHEMA, None, f'ambiguous_same_rows({detail})'
 
 
@@ -289,6 +308,17 @@ def _probe_relation_counts(dsn: str, table: str) -> tuple[dict[str, int], str | 
     return counts, None
 
 
+def _probe_relation_codes(dsn: str, schema: str, table: str) -> tuple[set[str] | None, str | None]:
+    """取某一份表的 code 集合，用于「行数相同但码集不同」的判定。读不到就报错，不回退。"""
+    out = subprocess.run(
+        ['psql', dsn, '-Atc', f'select code from {schema}.{table} order by 1'],
+        capture_output=True, text=True, timeout=60,
+    )
+    if out.returncode != 0:
+        return None, f'{schema}.{table} 不可读：{out.stderr.strip()[:300]}'
+    return {line.strip() for line in out.stdout.splitlines() if line.strip()}, None
+
+
 def _db_schema_label(schema: str, note: str, forced: bool) -> str:
     if forced:
         return f'{schema}(强制)'
@@ -314,9 +344,19 @@ def load_db_codes(dsn: str | None, force_schema: str | None = None) -> tuple[set
     counts, probe_err = _probe_relation_counts(dsn, 'core_permissions')
     if probe_err:
         return set(), probe_err, 'error', None
-    schema, schema_err, note = resolve_relation_schema('core_permissions', counts)
+    # 两份都在时先把码集取出来：「同数不同码」只有比码集才看得见
+    code_sets: dict[str, set[str]] = {}
+    if len(counts) > 1:
+        for s in sorted(counts):
+            got, err = _probe_relation_codes(dsn, s, 'core_permissions')
+            if err:
+                return set(), err, 'error', None
+            code_sets[s] = got
+    schema, schema_err, note = resolve_relation_schema('core_permissions', counts, code_sets or None)
     if schema_err or not schema:
         return set(), schema_err, 'error', None
+    if schema in code_sets:
+        return code_sets[schema], None, 'ok', _db_schema_label(schema, note, False)
     try:
         out = subprocess.run(
             ['psql', dsn, '-Atc', f'select code from {schema}.core_permissions order by 1'],
@@ -594,24 +634,30 @@ def selftest() -> int:
     if CODE_RE.match('not-a-code'):
         bad.append('未带冒号的字符串被判成权限码')
 
+    _S = {'core:read', 'erp:read'}
     schema_cases = [
-        ({'iam': 1636}, ('iam', None, 'unique')),
-        ({'public': 1636}, ('public', None, 'unique')),
-        ({}, (None, 'err', 'missing')),
-        # 真·双份（行数相同）：取权威 public，并在报告里标注
-        ({'iam': 1636, 'public': 1636}, ('public', None, 'ambiguous_same_rows')),
+        ({'iam': 1636}, None, ('iam', None, 'unique')),
+        ({'public': 1636}, None, ('public', None, 'unique')),
+        ({}, None, (None, 'err', 'missing')),
+        # 只剩一份但是空表：不把空表当权威（否则全部 BE 码被算成「权威里没有」）
+        ({'public': 0}, None, (None, 'err', 'empty_tables')),
+        # 同数同码才是真·双份：取权威 public
+        ({'iam': 1636, 'public': 1636}, {'iam': _S, 'public': _S}, ('public', None, 'ambiguous_same_rows')),
+        # 反证：同数但码集不同（影子表补 N 删 N，count 不动）→ 必须报错，禁止静默取 public
+        ({'iam': 1636, 'public': 1636},
+         {'iam': {'core:read', 'erp:read', 'wms:read'}, 'public': _S}, (None, 'err', 'dual_copy_conflict')),
         # 反证：iam 是空副本、public 有数据（2026-12-13 生产库实测形态）→ 取 public 且不报错
-        ({'iam': 0, 'public': 1636}, ('public', None, 'dual_copy')),
+        ({'iam': 0, 'public': 1636}, None, ('public', None, 'dual_copy')),
         # 反向：public 空、iam 有数据 → 取 iam（有数据的一份），档位要能看出不是正常态
-        ({'iam': 1636, 'public': 0}, ('iam', None, 'dual_copy_fallback')),
+        ({'iam': 1636, 'public': 0}, None, ('iam', None, 'dual_copy_fallback')),
         # 两份都为空：不假装选了一份，落 error
-        ({'iam': 0, 'public': 0}, (None, 'err', 'empty_tables')),
+        ({'iam': 0, 'public': 0}, None, (None, 'err', 'empty_tables')),
         # 反证：两份都非空且行数不同（真漂移）→ 必须报错，禁止静默选大
-        ({'iam': 1635, 'public': 1636}, (None, 'err', 'dual_copy_conflict')),
-        ({'iam': 1636, 'public': 1635}, (None, 'err', 'dual_copy_conflict')),
+        ({'iam': 1635, 'public': 1636}, None, (None, 'err', 'dual_copy_conflict')),
+        ({'iam': 1636, 'public': 1635}, None, (None, 'err', 'dual_copy_conflict')),
     ]
-    for counts, (want_schema, want_err, want_kind) in schema_cases:
-        got_schema, got_err, kind = resolve_relation_schema('core_permissions', counts)
+    for counts, code_sets, (want_schema, want_err, want_kind) in schema_cases:
+        got_schema, got_err, kind = resolve_relation_schema('core_permissions', counts, code_sets)
         if got_schema != want_schema:
             bad.append(f'schema 裁决错误 {counts}：得到 {got_schema}，期望 {want_schema}')
         if (got_err is None) != (want_err is None):
@@ -628,7 +674,8 @@ def selftest() -> int:
             print(f'  - {b}', file=sys.stderr)
         return 1
     print('[PERM] SELFTEST PASS：调用体括号配平 / 定义跳过 / cfg(test) 剥离 / 注解与码形态'
-          ' / schema 裁决（唯一·空副本取有数据一份·同数取 public·双非空不同数报错·两空报错）')
+          ' / schema 裁决（唯一·唯一空表报错·空副本取有数据一份·同数同码取 public'
+          '·同数不同码报错·双非空不同数报错·两空报错）')
     return 0
 
 
@@ -655,7 +702,9 @@ def main() -> int:
         authority_note = r['authority']
         drift = r['gaps'].get('annotations_missing_in_authority') or []
         # 分类需要权威码集合，这里重建一次（audit 内部已算过，但不外传，成本可接受）
-        codes = load_db_codes(dsn)[0] if r['db_state'] == 'ok' else load_fe_declared()
+        # 必须带上 --db-schema：否则「双份冲突 → 用 --db-schema 指权威」这条逃生口
+        # 会在写基线时又裸探测一次、再冲突，把 codes 变成空集，全部码被归成「库里没有」。
+        codes = load_db_codes(dsn, args.db_schema)[0] if r['db_state'] == 'ok' else load_fe_declared()
         by_reason: dict[str, list[str]] = {}
         for c in drift:
             by_reason.setdefault(classify_annotation_drift(c, codes), []).append(c)
