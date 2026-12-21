@@ -2,7 +2,12 @@
 # 合并闸门：拒绝「零审批」「存在未解决 CHANGES_REQUESTED」「CI 红」「CI 未完成且本地等价门禁未过」的 PR 进入 main。
 # 用法：scripts/pr-merge.sh <PR号> [--squash|--merge|--rebase] [--repo owner/name] [--require-ci] [--allow-local-gates] [--check-only]
 #       scripts/pr-merge.sh <PR号> --ci-state [--from-file <check-runs.json>]   # 只输出 CI 判定，不做任何合并动作
-# 紧急放行：TOPEMS_MERGE_BYPASS="原因（≥10 字）" scripts/pr-merge.sh <PR号> --admin
+# 紧急放行（三道闸缺一不可）：
+#   TOPEMS_MERGE_BYPASS="原因（≥10 字）" TOPEMS_ALLOW_RULESET_BYPASS=1 scripts/pr-merge.sh <PR号> --admin
+#   1) 规则集豁免通路默认关闭，必须显式 TOPEMS_ALLOW_RULESET_BYPASS=1；
+#   2) PR 作者必须 ≠ 当前 token 用户（自己作者的 PR 一律拒绝放行，见 #2005/#2006）；
+#   3) 脚本临时关 legacy 的 enforce_admins、临时加回规则集 main-protect 的 admin 豁免，
+#      合并后无论成败都把 bypass_actors 写回开跑前快照；成功后自动回填台账 commit。
 #
 # CI 语义（四分类，`--ci-state` 打印同一判定，供守望等自动化直接用，不要再用 `gh pr checks` 的文本猜）：
 #   - red       有 completed 且 conclusion ∉ {success, skipped, neutral, cancelled} → 拒绝
@@ -229,6 +234,38 @@ independent_approvers() {  # independent_approvers <审批人csv>
   return 0
 }
 
+# 规则集通路的两个纯函数放在 --selftest 之前，自证直接用 fixture 反证（不碰网络/不碰 gh）
+ruleset_put_body() { # stdin=规则集 GET json；$1=要写入的 bypass_actors json
+  jq --argjson a "$1" '{
+    name: .name,
+    target: .target,
+    enforcement: .enforcement,
+    conditions: .conditions,
+    rules: .rules,
+    bypass_actors: $a
+  }'
+}
+
+ruleset_next_actors() { # ruleset_next_actors on|off <current_actors_json> [<snapshot_json>]
+  # 退出码：0=ok（stdout 为新 actors）；2=on 时原值非空（拒绝叠加）；3=off 时无快照（拒绝写空）
+  local mode="$1" current="$2" snapshot="${3-}"
+  case "$mode" in
+    on)
+      if [[ -n "$current" && "$current" != "[]" && "$current" != "null" ]]; then
+        return 2
+      fi
+      printf '%s' '[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]'
+      ;;
+    off)
+      if [[ -z "$snapshot" ]]; then
+        return 3
+      fi
+      printf '%s' "$snapshot"
+      ;;
+    *) return 4 ;;
+  esac
+}
+
 if [[ "$SELFTEST" -eq 1 ]]; then
   # 反证九条：cancelled 不得判红、真红不得被 cancelled 掩盖、pending 优先于 cancelled、超时算红、
   # 空集不算绿、全绿放行、读不到 check-run 算 error 而非 empty、
@@ -317,11 +354,33 @@ if [[ "$SELFTEST" -eq 1 ]]; then
   st_indep "集内全不计数（应拒）" "paulwy,topmap163" ""
   st_indep "混排只留集外" "topmap163,hbtykj" "hbtykj"
   st_indep "sqchc2 也计入集内" "sqchc2,paulwy" ""
+
+  # 规则集通路反证（#2010 评审三点）：白名单体 / 快照写回 / 非空拒绝 / 无快照拒绝
+  st_rs() {  # st_rs <名称> <ok|fail> <实际> <期望>
+    if [[ "$2" == "ok" && "$3" == "$4" ]] || [[ "$2" == "fail" && "$3" != "0" ]]; then
+      printf '  ✓ %-30s → %s\n' "$1" "$3"
+    else
+      printf '  ✗ %-30s → %s（期望 %s）\n' "$1" "$3" "$4"
+      ST_FAIL=1
+    fi
+  }
+  rs_fixture='{"id":28758341,"node_id":"RRS_x","source":"paulwy/TOPEMS","source_type":"Repository","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z","current_user_can_bypass":"never","_links":{"self":{"href":"u"}},"name":"main-protect","target":"branch","enforcement":"active","conditions":{"ref_name":{"include":["refs/heads/main"],"exclude":[]}},"rules":[{"type":"pull_request"}],"bypass_actors":[]}'
+  rs_keys=$(printf '%s' "$rs_fixture" | ruleset_put_body '[]' | jq -r 'keys | sort | join(",")')
+  st_rs "PUT body 只带白名单字段" ok "$rs_keys" "bypass_actors,conditions,enforcement,name,rules,target"
+  rs_on=$(ruleset_next_actors on '[]' '')
+  st_rs "on 写入 admin always 豁免" ok "$(jq -r '.[0]|[.actor_id,.actor_type,.bypass_mode]|join("/")' <<<"$rs_on")" "5/RepositoryRole/always"
+  if ruleset_next_actors on '[{"actor_id":7,"actor_type":"Team"}]' '' >/dev/null 2>&1; then rc_busy=0; else rc_busy=$?; fi
+  st_rs "on 遇既有豁免必须拒绝" fail "$rc_busy" "2"
+  rs_off=$(ruleset_next_actors off '[]' '[{"actor_id":7,"actor_type":"Team"}]')
+  st_rs "off 写回开跑前快照" ok "$rs_off" '[{"actor_id":7,"actor_type":"Team"}]'
+  if ruleset_next_actors off '[]' '' >/dev/null 2>&1; then rc_nosnap=0; else rc_nosnap=$?; fi
+  st_rs "off 无快照必须拒绝" fail "$rc_nosnap" "3"
+
   if [[ "$ST_FAIL" -ne 0 ]]; then
-    echo "SELFTEST FAIL：CI 判据、放行门禁、审批别名集或独立评审集不成立" >&2
+    echo "SELFTEST FAIL：CI 判据、放行门禁、审批别名集、独立评审集或规则集通路不成立" >&2
     exit 1
   fi
-  echo "SELFTEST PASS：21 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / 缺 required / required skipped / error + 放行门禁 5 条 + 审批别名集 4 条 + 独立评审集 3 条）"
+  echo "SELFTEST PASS：26 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / 缺 required / required skipped / error + 放行门禁 5 条 + 审批别名集 4 条 + 独立评审集 3 条 + 规则集通路 5 条）"
   exit 0
 fi
 
@@ -518,6 +577,9 @@ run_local_gates() {
 # ─────────────────────────────────────────────────────────────────────────────
 # 分支保护的 enforce_admins 开关：--admin 放行必须临时关掉再恢复，
 # 否则 2026-12-12 起 main 上 enforce_admins=true 会让 `gh pr merge --admin` 直接报错。
+# 2026-12-22 起两道锁并存：legacy 保护（enforce_admins=true）+ 规则集 main-protect。
+# 规则集的 bypass_actors 已清空，Repository admin 不再拥有 always 豁免；
+# 只关 legacy 的 enforce_admins 已经不够，必须同时临时加回规则集豁免（见 ruleset_set_admin_bypass）。
 protection_enforce_admins() {
   gh api "repos/$REPO/branches/$BASE_REF/protection" --jq '.enforce_admins.enabled' 2>/dev/null || echo "unknown"
 }
@@ -529,6 +591,75 @@ protection_set_enforce_admins() { # protection_set_enforce_admins true|false
   else
     gh api -X DELETE "repos/$REPO/branches/$BASE_REF/protection/enforce_admins" >/dev/null 2>&1
   fi
+}
+
+# 规则集豁免开关：2026-12-22 清空 main-protect 的 bypass_actors 之后，
+# Repository admin 不再拥有 always 豁免，`gh pr merge --admin` 会被规则集直接拒绝。
+# 所以紧急放行的语义和 legacy 的 enforce_admins 一样：临时加回 → 合并 → 无论成败都移除。
+# 读—改—写必须整包回写（PUT 是整体替换），只动 bypass_actors，其余字段原样带回。
+RULESET_NAME="${TOPEMS_MAIN_RULESET:-main-protect}"
+RULESET_ID_LOCK="${TOPEMS_MAIN_RULESET_ID:-}"
+RULESET_ID=""
+RULESET_JSON=""
+RULESET_ACTORS_BEFORE=""
+
+ruleset_fetch() { # 读规则集详情并缓存；name + target=branch 双校验
+  local list_json id json name target
+  if [[ -n "$RULESET_ID_LOCK" ]]; then
+    json=$(gh api "repos/$REPO/rulesets/${RULESET_ID_LOCK}" 2>/dev/null || true)
+    [[ -n "$json" ]] || { echo "✗ 读不到规则集 id=${RULESET_ID_LOCK}（需要 admin 权限，write 身份一律 404）" >&2; return 1; }
+    name=$(jq -r '.name // ""' <<<"$json")
+    target=$(jq -r '.target // ""' <<<"$json")
+    if [[ "$name" != "$RULESET_NAME" || "$target" != "branch" ]]; then
+      echo "✗ 规则集 id=${RULESET_ID_LOCK} 实测 name=${name} target=${target}，与期望 ${RULESET_NAME}/branch 不符，拒绝改动" >&2
+      return 1
+    fi
+    RULESET_ID="$RULESET_ID_LOCK"; RULESET_JSON="$json"; return 0
+  fi
+  list_json=$(gh api "repos/$REPO/rulesets" 2>/dev/null || true)
+  [[ -n "$list_json" ]] || { echo "✗ 读不到规则集列表（需要 admin 权限，write 身份一律 404）" >&2; return 1; }
+  id=$(jq -r --arg n "$RULESET_NAME" '[.[] | select(.name == $n and .target == "branch")][0].id // ""' <<<"$list_json")
+  if [[ -z "$id" || "$id" == "null" ]]; then
+    echo "✗ 找不到名为 ${RULESET_NAME} 且 target=branch 的规则集，拒绝改动" >&2
+    return 1
+  fi
+  json=$(gh api "repos/$REPO/rulesets/${id}" 2>/dev/null || true)
+  name=$(jq -r '.name // ""' <<<"${json:-{}}")
+  target=$(jq -r '.target // ""' <<<"${json:-{}}")
+  if [[ "$name" != "$RULESET_NAME" || "$target" != "branch" ]]; then
+    echo "✗ 规则集 id=${id} 实测 name=${name} target=${target}，与期望 ${RULESET_NAME}/branch 不符，拒绝改动" >&2
+    return 1
+  fi
+  RULESET_ID="$id"; RULESET_JSON="$json"; return 0
+}
+
+ruleset_set_admin_bypass() { # ruleset_set_admin_bypass on|off
+  local mode="$1" current actors body rc
+  ruleset_fetch || return 1
+  current=$(jq -c '.bypass_actors // []' <<<"$RULESET_JSON")
+  if ! actors=$(ruleset_next_actors "$mode" "$current" "$RULESET_ACTORS_BEFORE"); then
+    case "$?" in
+      2) echo "✗ 规则集 ${RULESET_ID} 现存 bypass_actors 非空：${current}" >&2
+         echo "  拒绝叠加临时豁免（会与既有 Team/DeployKey 语义混淆）；请先人工确认应保留哪一份" >&2 ;;
+      3) echo "✗ 没有开跑前的 bypass_actors 快照，拒绝写回（防止把原有豁免清成 []）" >&2 ;;
+      *) echo "✗ 非法模式：${mode}（只接受 on|off）" >&2 ;;
+    esac
+    return 1
+  fi
+  if [[ "$mode" == "on" ]]; then RULESET_ACTORS_BEFORE="$current"; fi
+  body=$(mktemp "${TMPDIR:-/tmp}/topems-ruleset-XXXXXX")
+  # 白名单构造：只保留 PUT 接受的字段，GitHub 以后新增只读字段也不会把这条通路再打挂
+  if ! ruleset_put_body "$actors" <<<"$RULESET_JSON" > "$body"; then
+    echo "✗ 构造规则集请求体失败" >&2; rm -f "$body"; return 1
+  fi
+  rc=0
+  gh api -X PUT "repos/$REPO/rulesets/${RULESET_ID}" --input "$body" >/dev/null 2>&1 || rc=$?
+  rm -f "$body"
+  if [[ "$rc" -ne 0 ]]; then
+    echo "✗ 更新规则集 ${RULESET_ID} 失败（rc=${rc}），配置未改动" >&2
+    return 1
+  fi
+  return 0
 }
 
 ci_load
@@ -580,36 +711,91 @@ esac
 if [[ "$FAIL" -ne 0 ]]; then
   REASON="${TOPEMS_MERGE_BYPASS:-}"
   if [[ "$ADMIN" -eq 1 && ${#REASON} -ge 10 ]]; then
-    echo "⚠ 走紧急放行，原因: $REASON" >&2
+    # 闸门 A：规则集豁免通路默认关闭，必须显式开
+    if [[ "${TOPEMS_ALLOW_RULESET_BYPASS:-0}" != "1" ]]; then
+      echo "✗ --admin 需要临时加回规则集豁免，该通路默认关闭。" >&2
+      echo "  确属基础设施阻塞且已人工拍板时，显式设 TOPEMS_ALLOW_RULESET_BYPASS=1 再执行。" >&2
+      exit 65
+    fi
+    # 闸门 B：禁止给「自己作者的 PR」放行（#2005/#2006 的形态）
+    BYPASS_ME=$(gh api user --jq .login 2>/dev/null || true)
+    BYPASS_AUTHOR=$(gh pr view "$PR" --json author --jq .author.login ${REPO_ARGS[@]+"${REPO_ARGS[@]}"} 2>/dev/null || true)
+    if [[ -z "$BYPASS_ME" || -z "$BYPASS_AUTHOR" ]]; then
+      echo "✗ 读不到当前身份或 PR 作者，无法判定是否自审自合，拒绝放行" >&2
+      exit 65
+    fi
+    if [[ "$BYPASS_ME" == "$BYPASS_AUTHOR" ]]; then
+      echo "✗ 拒绝放行：PR 作者与当前身份同为 ${BYPASS_ME}（自审自合）。请换他人复核后再合。" >&2
+      exit 65
+    fi
+    echo "⚠ 走紧急放行，原因: ${REASON}（作者 ${BYPASS_AUTHOR} ≠ 放行人 ${BYPASS_ME}）" >&2
     LEDGER="docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md"
     [[ -f "$LEDGER" ]] || { echo "# 合并放行留痕（2026-12）" > "$LEDGER"; echo "" >> "$LEDGER"; echo "| 时间 | PR | 身份 | 原因 | 合并 commit |" >> "$LEDGER"; echo "| --- | --- | --- | --- | --- |" >> "$LEDGER"; }
     echo "| $(date -u +%Y-%m-%dT%H:%M:%SZ) | #$PR | $(gh api user --jq .login) | $REASON | 待补 |" >> "$LEDGER"
     echo "→ 已写入 ${LEDGER}，合完请补 commit 并提交该文件" >&2
-    # enforce_admins=true 时 --admin 会被 GitHub 拒（Cannot merge because admin enforcement
-    # is enabled）。放行语义改成：先临时关掉 → 合并 → 无论成败都恢复，避免「关掉了忘了开」。
+    # 两道锁必须同时临时打开：legacy 的 enforce_admins=true 会让 --admin 报
+    # 「admin enforcement is enabled」；规则集无豁免则直接被拒。任一步失败都不合并。
     prot_was=$(protection_enforce_admins)
     if [[ "$prot_was" == "unknown" ]]; then
       echo "✗ 读不到 $REPO 的分支保护（无 admin 权限？），拒绝放行" >&2; exit 65
     fi
     RESTORE_PROT=0
+    RESTORE_RULESET=0
+    restore_admin_hatch() {
+      local bad=0
+      if [[ "${RESTORE_RULESET}" -eq 1 ]]; then
+        if ruleset_set_admin_bypass off; then
+          RESTORE_RULESET=0
+          echo "→ 规则集 bypass_actors 已写回开跑前快照（${RULESET_ACTORS_BEFORE}）" >&2
+        else
+          echo "✗ 规则集 bypass_actors 写回失败！立即手工恢复为 ${RULESET_ACTORS_BEFORE} 并记进台账" >&2
+          bad=1
+        fi
+      fi
+      if [[ "${RESTORE_PROT}" -eq 1 ]]; then
+        if protection_set_enforce_admins true; then
+          RESTORE_PROT=0
+          echo "→ enforce_admins 已恢复为 true" >&2
+        else
+          echo "✗ enforce_admins 未恢复为 true，立即手工恢复并记进台账" >&2
+          bad=1
+        fi
+      fi
+      return "$bad"
+    }
+    trap 'restore_admin_hatch' EXIT INT TERM
     if [[ "$prot_was" == "true" ]]; then
       protection_set_enforce_admins false || { echo "✗ 临时关闭 enforce_admins 失败，未合并" >&2; exit 65; }
       RESTORE_PROT=1
-      trap 'if [[ "${RESTORE_PROT:-0}" -eq 1 ]]; then protection_set_enforce_admins true || echo "⚠ enforce_admins 未恢复为 true，立即手工恢复并记进台账" >&2; fi' EXIT INT TERM
       echo "⚠ 已临时关闭 enforce_admins（合并后自动恢复）" >&2
     fi
+    ruleset_set_admin_bypass on || { echo "✗ 临时加回规则集 admin 豁免失败，未合并" >&2; exit 65; }
+    RESTORE_RULESET=1
+    echo "⚠ 已临时加回规则集 admin 豁免（合并后自动移除）" >&2
     set +e
     gh pr merge "$PR" "$METHOD" --admin --delete-branch=false ${REPO_ARGS[@]+"${REPO_ARGS[@]}"}
     MERGE_RC=$?
     set -e
-    if [[ "$RESTORE_PROT" -eq 1 ]]; then
-      if protection_set_enforce_admins true; then
-        RESTORE_PROT=0; trap - EXIT INT TERM
-        echo "→ enforce_admins 已恢复为 true" >&2
+    if ! restore_admin_hatch; then
+      trap - EXIT INT TERM
+      echo "✗ 收尾失败：合并 rc=${MERGE_RC}，但权限或豁免未完全复原，务必人工核对后再继续" >&2
+      exit 66
+    fi
+    trap - EXIT INT TERM
+    # 合并成功就把台账本行的「待补」换成真实 sha，少一步人工回填就少一次漏记
+    if [[ "$MERGE_RC" -eq 0 ]]; then
+      MERGED_SHA=$(gh pr view "$PR" --json mergeCommit --jq '.mergeCommit.oid // ""' ${REPO_ARGS[@]+"${REPO_ARGS[@]}"} 2>/dev/null || true)
+      if [[ -n "$MERGED_SHA" ]]; then
+        awk -v pr="#$PR" -v sha="$MERGED_SHA" '
+          index($0, "| " pr " |") > 0 && $0 ~ /待补/ {
+            n = split($0, f, "|"); f[n-1] = " " sha " ";
+            line = f[1]; for (i = 2; i <= n; i++) line = line "|" f[i]; $0 = line
+          }
+          { print }
+        ' "$LEDGER" > "${LEDGER}.tmp" && mv "${LEDGER}.tmp" "$LEDGER"
+        echo "→ 台账已回填合并 commit ${MERGED_SHA:0:9}，请连同 ${LEDGER} 一起提交" >&2
       else
-        echo "✗ enforce_admins 恢复失败！立即手工 PATCH 回去，并记进台账" >&2
-        RESTORE_PROT=0   # 避免 trap 重复尝试；此处必须人工介入
-        exit 66
+        echo "⚠ 读不到合并 commit，台账仍是「待补」，请手工回填" >&2
       fi
     fi
     exit "$MERGE_RC"

@@ -450,7 +450,13 @@ node scripts/ci/check-merge-protection.mjs  # 核对 main 的保护没被放松�
 - `--ci-state` 退出码恒 0（red/error 都是 0）：判定只能读 `state=` 字段，不要拿退出码当结论。
 - 本地等价门禁的覆盖面是有边界的：只对 `docs/`、`database` 迁移台账、`apps/web/src/i18n/`、`svc|lib` 的 Rust 源码生效。触及业务前端、`packages/`、`scripts/`、`.github/`、`Cargo.toml` 等路径的 PR 一律拒绝替代——这些只有 CI 能给出结论。
 - 本地门禁在 `git worktree add` 出来的干净 head 上执行，不跑评审人的工作区；迁移类门禁需要带 PyYAML 的 python，可用 `TOPEMS_PYTHON` 指定解释器。
-- 确属基础设施阻塞（例如 mac/linux required checks 无 runner 可用）时才允许紧急放行：`TOPEMS_MERGE_BYPASS="原因" scripts/pr-merge.sh <PR号> --admin`。放行会写一行到 `docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md`，合并后必须提交该文件，否则等于没有留痕。
+- 确属基础设施阻塞（例如 mac/linux required checks 无 runner 可用）时才允许紧急放行，且必须同时满足三道闸：
+  1. `TOPEMS_MERGE_BYPASS="原因（≥10 字）"`；
+  2. `TOPEMS_ALLOW_RULESET_BYPASS=1` —— 规则集豁免通路默认关闭，`--admin` 现在要临时加回 `main-protect` 的 `bypass_actors`，只有显式开这条通路才放行；
+  3. **PR 作者 ≠ 当前 token 用户** —— 脚本用 `gh api user` 与 PR author 比对，自己作者的 PR 一律拒绝放行（#2005/#2006 零审批就是这条路走出来的）。
+
+  放行会写一行到 `docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md`；合并成功后脚本自动把这行的「待补」换成真实 merge commit，仍需人工提交该文件，否则等于没有留痕。
+- 规则集豁免的写回语义：`on` 前先取 `bypass_actors` 快照，`off` 时**写回快照**而不是 `[]`；原值非空（例如将来加了 Team/DeployKey 豁免）时 `on` 直接拒绝，避免叠加或误清。PUT body 按白名单构造（`name/target/enforcement/conditions/rules/bypass_actors`），不要用 `del` 黑名单 —— GitHub GET 会带 `_links`/`node_id` 等只读字段，漏一个就 422。这些判据由 `pr-merge.sh --selftest` 的「规则集通路 5 条」反证。
 - 放行是例外而非常态；同一个原因连续出现三次，先修 runner 或收敛 required checks，不要继续放行。
 
 #### 10. 清理本地分支
