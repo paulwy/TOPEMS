@@ -72,7 +72,7 @@ on:
 #     config-registry-gate / openapi-security-ratchet / date-type-audit /
 #     nullable-nonoption-gate / schema-defense-drift 不再单独占槽）。
 #     其余 job（rust-smoke、shellcheck、mes-online-check、db-tests、
-#     seed-quality、cargo-test、rust-audit、cargo-deny、frontend-audit、openapi-gate、
+#     seed-quality、cargo-test、rust-audit、cargo-deny、frontend-audit、openapi-spec-gate / openapi-ast-gate、
 #     i18n-quality-gate、permission-matrix-gate、menu-health-gate、api-audit-gate、
 #     frontend-coverage、frontend-build、lighthouse、code-quality、
 #     migration-test、hrm-setup-smoke、desktop-build、slow-db-startup-test、
@@ -2049,28 +2049,84 @@ jobs:
   #         - scripts/ci/openapi-aggregated-baseline.json（聚合产物棘轮，3788 / 735）
   # 重生成入口：./scripts/openapi/generate.sh --extract
   # ──────────────────────────────────────────────────────────────────────────
-  openapi-gate:
-    name: OpenAPI Contract Gate（W6-C）
+  # ── W6-C 拆成两支并行（2026-12-21，K81 收口）─────────────────────────────
+  # 原单 job 实测 44:07（run 50756254540 / job 156627428984）：
+  #   checkout                                        616s  ← ws07-02 磁盘病态，同宿主 ws07-03 仅 25s
+  #   Extract route graph once                        613s  ← 固定成本（已由 3 次抽取并为 1 次）
+  #   Run OpenAPI legacy registry gate               1328s  ← 内部 cargo run 现编 openapi-gen（29 个 svc）
+  # 三段串行叠加，sccache 冷或被 LRU 淘汰时必撞 70 分钟上限（K81 多次实测 1h10m2x 被 cancel）。
+  # 按依赖拆开，两支并行、互不阻塞：
+  #   · spec 支：只依赖源码注解 + docs/api/openapi.json，不需要 route-graph 产物
+  #   · AST  支：只依赖 route-graph 抽取产物
+  # spec 支把 openapi-gen 的构建提成独立 step 并显式传 OPENAPI_GEN_BIN：
+  #   spec-legacy-check.mjs 官方支持该变量（"正确性由调用方负责"），同一 job 内刚构建
+  #   必然同源，不存在脚本注释里 2026-12-04 那次「预构建二进制编自旧源码」的风险。
+  openapi-spec-gate:
+    name: OpenAPI Contract Gate（W6-C · spec）
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs_contract == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]
-    timeout-minutes: 70
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        if: runner.environment == 'github-hosted'
+      - uses: ./.github/actions/setup-rust
         with:
-          mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION_HOSTED }}
-          package-manager-cache: false
+          cache-prefix: "openapi-w6c-spec-2026-12-21"
+
+      - name: Build openapi-gen（供 spec-legacy 复用，避免门禁内部隐式长构建）
+        # 这一步就是原先藏在上限里的 1328s。独立成 step 后：① 超时能定位到它而不是
+        # 笼统的 job cancel；② 去掉 cargo run 每次的元数据开销；③ 便于按耗时换机器/加 lane。
+        run: cargo build -p topems-server --bin openapi-gen
+
+      - name: Run OpenAPI spec floor gate（防并集被覆盖回退）
+        # docs/api/openapi.json 是多源并集产物：只跑 openapi-gen 就覆盖提交会整片抹掉
+        # 其他分支刚补的路径（2026-11-29 SCM 询价单 5 paths/9 ops 事故）。
+        # 低于 scripts/ci/spec-floor.json 记录的地板线即失败。
+        run: node scripts/ci/spec-floor-check.mjs
+
+      - name: Run OpenAPI legacy registry gate（防绕过登记手改 spec）
+        # openapi-gen 默认 prune：只保留「注解集 ∪ SERVER_OWNED ∪ legacy 清单」。
+        # 本步重新算一遍纯注解集，断言 spec - 注解集 正好等于
+        # docs/api/spec-legacy-paths.json，任何绕过登记直接手改 spec 的新路径都会红。
+        env:
+          OPENAPI_GEN_BIN: target/debug/openapi-gen
+        run: node scripts/ci/spec-legacy-check.mjs
+
+      - name: Run OpenAPI doc placeholder gate（_doc_* 占位一致性）
+        # 仓库里有 650 个 `fn _doc_xxx() {}` 空函数，只为挂 #[utoipa::path] 让路径进 spec，
+        # 不挂在真实 handler 上：handler 下线/改路径时不会自动同步，是长期维护债。
+        # 本步校验「源码占位 ↔ docs/api/doc-placeholders.json 快照 ↔ spec」三方一致：
+        # 死占位、未登记新增、已删未清理都会 FAIL，必须重跑 --update 显式确认。
+        run: node scripts/ci/spec-doc-placeholder-check.mjs
+
+      - name: Run OpenAPI operationId uniqueness gate（operationId 全局唯一）
+        # OpenAPI 要求 operationId 全局唯一，但同一 service 内同名 handler（classify/generate/history）
+        # 会挂多条路径。openapi-gen 已默认做「重名项 → <id>__<path 派生后缀>」去重，
+        # 本步兜底断言，防止手改 spec 或绕过生成器把重名 id 提回来。
+        run: node scripts/ci/spec-operation-id-check.mjs
+
+      - name: Run aggregated OpenAPI ratchet gate
+        # 聚合产物自 2026-11-19 起不再入库，由 openapi-aggregated.yml 生成并校验；
+        # 主 CI 无产物时跳过，避免每次 rust/docs 变更必红。
+        run: node scripts/ci/check-openapi-aggregated.cjs --allow-missing
+
+  openapi-ast-gate:
+    name: OpenAPI Contract Gate（W6-C · AST）
+    needs: changes
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs_contract == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: ./.github/actions/setup-rust
         with:
-          cache-prefix: "route-graph-ast-2026-12"
+          cache-prefix: "openapi-w6c-ast-2026-12-21"
 
       - name: Build AST route extractor (avoid regex-fallback false positives)
         # 正则抽取器假阳性 ~3.4%，会把 /api/communication/* 等正确路径判成 missing，
@@ -2112,36 +2168,6 @@ jobs:
         # / require_any_permission / guarded(..) / admin_only / require_module_*），本步逐条比对注解
         # security 码与真实门；存量按文件计数基线只降不升（docs/api/annotation-gate-baseline.json）。
         run: python3 scripts/ci/check-annotation-gate-consistency.py --strict --live-csv "$ROUTE_GRAPH_CSV"
-
-      - name: Run OpenAPI spec floor gate（防并集被覆盖回退）
-        # docs/api/openapi.json 是多源并集产物：只跑 openapi-gen 就覆盖提交会整片抹掉
-        # 其他分支刚补的路径（2026-11-29 SCM 询价单 5 paths/9 ops 事故）。
-        # 低于 scripts/ci/spec-floor.json 记录的地板线即失败。
-        run: node scripts/ci/spec-floor-check.mjs
-
-      - name: Run OpenAPI legacy registry gate（防绕过登记手改 spec）
-        # openapi-gen 默认 prune：只保留「注解集 ∪ SERVER_OWNED ∪ legacy 清单」。
-        # 本步重新算一遍纯注解集，断言 spec - 注解集 正好等于
-        # docs/api/spec-legacy-paths.json，任何绕过登记直接手改 spec 的新路径都会红。
-        run: node scripts/ci/spec-legacy-check.mjs
-
-      - name: Run OpenAPI doc placeholder gate（_doc_* 占位一致性）
-        # 仓库里有 650 个 `fn _doc_xxx() {}` 空函数，只为挂 #[utoipa::path] 让路径进 spec，
-        # 不挂在真实 handler 上：handler 下线/改路径时不会自动同步，是长期维护债。
-        # 本步校验「源码占位 ↔ docs/api/doc-placeholders.json 快照 ↔ spec」三方一致：
-        # 死占位、未登记新增、已删未清理都会 FAIL，必须重跑 --update 显式确认。
-        run: node scripts/ci/spec-doc-placeholder-check.mjs
-
-      - name: Run OpenAPI operationId uniqueness gate（operationId 全局唯一）
-        # OpenAPI 要求 operationId 全局唯一，但同一 service 内同名 handler（classify/generate/history）
-        # 会挂多条路径。openapi-gen 已默认做「重名项 → <id>__<path 派生后缀>」去重，
-        # 本步兜底断言，防止手改 spec 或绕过生成器把重名 id 提回来。
-        run: node scripts/ci/spec-operation-id-check.mjs
-
-      - name: Run aggregated OpenAPI ratchet gate
-        # 聚合产物自 2026-11-19 起不再入库，由 openapi-aggregated.yml 生成并校验；
-        # 主 CI 无产物时跳过，避免每次 rust/docs 变更必红。
-        run: node scripts/ci/check-openapi-aggregated.cjs --allow-missing
 
   # ──────────────────────────────────────────────────────────────────────────
   # i18n 质量门禁（R11 Z-P1 固化）
@@ -4415,7 +4441,8 @@ jobs:
       - cargo-deny
       - frontend-gate
       - frontend-audit
-      - openapi-gate
+      - openapi-spec-gate
+      - openapi-ast-gate
       - i18n-quality-gate
       - permission-matrix-gate
       - menu-health-gate

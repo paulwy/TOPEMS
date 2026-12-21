@@ -1,0 +1,55 @@
+# K81 W6-C 单 job 串行三段，sccache 冷时必撞 70 分钟上限 — MITIGATED（2026-12-21 登记）
+
+- **状态**：MITIGATED
+- **登记日期**：2026-12-21
+- **现象**：`OpenAPI Contract Gate（W6-C）` 在 `Rust Tests` / `Cargo Test` 类 PR 上反复以 `The job has exceeded the maximum execution time of 70m0s` 被 cancel。2026-12-21 凌晨一轮 `Rust Tests` 卡在 `topems-ws09-06` 55 分钟，同日 `Rust Tests`(job `156649635014`) 再落该机并超时。最近一次完整跑通的是 run `50756254540` / job `156627428984`（`topems-ws07-02`），**总 44:07**：
+
+  ```
+     7.0s  Set up job
+   616.0s  Run actions/checkout@v5                ← ws07-02 磁盘病态
+     3.0s  Run ./.github/actions/setup-rust
+    33.0s  Build AST route extractor
+   613.0s  Extract route graph once                ← 固定成本
+  1328.0s  Run OpenAPI legacy registry gate        ← 内部 cargo run 现编 openapi-gen
+   ~20s    其余 9 个门 + 收尾
+  ```
+
+- **根因**：三段重活串在一个 job 里，彼此没有依赖却只能顺序执行：
+
+  1. **`spec-legacy-check.mjs` 的 `cargo run -q -p topems-server --bin openapi-gen`**（1328s）：编 29 个 svc 的 `topems-server` crate。脚本注释里 2026-12-04 的事故（mtime 判新鲜不可靠导致 6 条假红）让默认路径改回 `cargo run`，于是每次 CI 都重新走一遍 cargo 元数据解析 + 增量链接。
+  2. **route-graph 抽取 613s**：全仓 AST 解析，已经是「三条门禁共用一次抽取」优化后的固定成本。
+  3. **checkout 616s**：`ws07-02` 单实例异常。同 run 内 `Gate L`(ws08-01) 4.0s、`Cargo Test`(ws04-07) 4.0s、`Rust Lint`(ws10-09) 2.0s、`HRM smoke`(ws07-03) 25.0s——同为 ws07 宿主的 03 实例只要 25s，说明不是全网问题，是 ws07-02 自身（workspace 残留 / 磁盘 / GitHub 链路）。
+
+  sccache（`SCCACHE_DIR=$HOME/.cache/sccache`，全机共享、`SCCACHE_CACHE_SIZE=50G`）被 LRU 淘汰或该 crate 首次编时，1328s 会进一步拉长，于是 44 分钟轻松变 70+。
+
+- **判定法**：看 `gh api repos/paulwy/TOPEMS/actions/jobs/<job_id>` 的 `steps[]` 时间差。若 `Run OpenAPI legacy registry gate` 单项 > 1000s 且 `Extract route graph once` > 500s，就是本条；若只有 checkout 一项 > 60s，是 ws07-02 那台机器的问题（子项 3）。
+
+- **处置**（本 PR）：把单 job 拆成两支并行，`if:` 条件、`needs: changes`、runner 标签完全不变，**job id 从 `openapi-gate` 改为 `openapi-spec-gate` / `openapi-ast-gate`**，`ci-converge` 的 `needs` 同步：
+  - **spec 支**（`timeout-minutes: 55`）：checkout → setup-rust → **`cargo build -p topems-server --bin openapi-gen`（独立 step）** → `spec-floor` → `spec-legacy`（`env: OPENAPI_GEN_BIN: target/debug/openapi-gen`）→ `spec-doc-placeholder` → `spec-operation-id` → `aggregated-ratchet`。它只依赖源码注解与 `docs/api/openapi.json`，不需要 route-graph 产物。预算 55m 按冷缓存前提留量：warm 实测构建 1181s，sccache 被 LRU 淘汰或首编时该段会拉长，45m 会与本条 70m cancel 同形。
+  - **AST 支**（`timeout-minutes: 35`）：checkout → setup-rust → `cargo build --release route-graph` → 抽取一次 → `coverage` / `route-annotation-paths` / `annotation-gate-consistency`（三者的 `--live-csv` 共用同一份 `$RUNNER_TEMP/route-graph.csv`）。
+
+  为什么显式传 `OPENAPI_GEN_BIN` 不违反 2026-12-04 的结论：那次事故的前提是「二进制由**别的 worktree / 别的分支**构建留下」，mtime 无法证明同源。现在二进制由**同一个 job 的上一步**在**同一个 workspace** 里构建，源码即当前 checkout 的树，不存在跨树陈旧。脚本自身的注释也写明「正确性由调用方负责」，这里调用方就是刚构建它的那一步。
+
+  `cache-prefix` 两支拆分：spec 支 `openapi-w6c-spec-2026-12-21`、AST 支 `openapi-w6c-ast-2026-12-21`。actions/cache 的 key 含 prefix + Cargo.lock hash；同 prefix 并发恢复是读操作安全，但收尾保存时两支抢同一 key 后存的一支会报 `cache already exists`（失败但无害），拆后缀消掉这个噪音。
+
+- **实测**（run `50798822582` / PR #1991，head `51cd9fa463`，2026-12-21 12:18Z）：
+
+  | 支 | runner | checkout | 重活 | 门 | 总计 | 预算 | 余量 |
+  |---|---|---|---|---|---|---|---|
+  | spec | ws09-05 | **10.0s** | `Build openapi-gen` **1181s** | 5 门共 2s | **20:22** | 55m | 34.6m |
+  | AST | ws03-02 | 209.0s | 构建 20s + 抽取 ~600s | 3 门 | **13:49** | 35m | 21.2m |
+
+  两支 **completed/success**。并行墙钟 = max(20:22, 13:49) = **20:22**，对比原单 job 的 **44:07**，省 **23:45（54%）**。
+
+  两个副产物信息：
+  - `Build openapi-gen` 从 1328s 降到 **1181s**：去掉 `cargo run` 的元数据解析开销，换来 2.5 分钟。
+  - `OPENAPI_GEN_BIN` 生效的直接证据：`spec-legacy` 从 1328s 变 **1.0s**，5 个 spec 门合计 2 秒。
+  - **checkout 慢不是 ws07-02 独有**：这次 AST 支落在 ws03-02，checkout **209s**（同 run 内 ws09-05 只要 10.0s）。所以子项 3 的范围应从「ws07-02 单实例」扩到「部分 runner 的 checkout 明显偏慢」，但仍不是全网问题。
+
+- **边界**：本条**不**处置以下三项——
+  - ws07-02 的 checkout 616s（需要上机看磁盘/workspace 残留，当前没有该机 ssh 凭据）；
+  - `topems-ws09-06` 的反复卡死（同上）；
+  - `openapi-gate` 在 main push 上被 path filter 跳过（K80-T4 已登记，需单独改 `if:`，且拆分后才有余量接这个改动）。
+  本条也**不**改变任何门禁判据：`spec-floor` / `spec-legacy` / `spec-operation-id` / `annotation-gate-consistency` / `check-openapi-coverage` 的阈值、基线、豁免清单全部原样。
+
+- **关联**：`.github/workflows/ci.yml`（`openapi-spec-gate` / `openapi-ast-gate` / `ci-converge.needs`）、`scripts/ci/spec-legacy-check.mjs`（`resolveGen()` 的 `OPENAPI_GEN_BIN` 分支）、K80-T4（main push 未跑）、run `50756254540` / job `156627428984`（44:07 实测）、`docs/ci/runner-hardening.md`（runner 侧体检）

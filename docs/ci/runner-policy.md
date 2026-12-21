@@ -38,7 +38,7 @@
 ## 2. 分流规则
 
 - **PR 事件分层，push 全上池**。`#1139` 曾取消「PR 留 hosted」，2026-12-12 的 K56 又把它分层（见 `ci.yml` 顶部 `concurrency` 上方的注释块）：
-  - **重型（`io` / `heavy`，外加 `openapi-gate`、`runtime-sql-contract-gate`、`seed-quality`、`core-menu-tenant-gate`、`gate-selftest`）PR 也走自建 lane**，吃本地常驻缓存与工具链。
+  - **重型（`io` / `heavy`，外加 `openapi-spec-gate` / `openapi-ast-gate`、`runtime-sql-contract-gate`、`seed-quality`、`core-menu-tenant-gate`、`gate-selftest`）PR 也走自建 lane**，吃本地常驻缓存与工具链。
   - **托管保留**：`changes`（最先跑、必须最快）、`lane-1` / `lane-2` 的分钟级静态门禁（17 个）、`tail` 收尾（`ci-fast` / `quality-gate`）、`ci-converge`——即「监控池子的 job 不能依赖池子可用」。
   - 落到 `ci.yml` 的写法：这 20 个 job 的 `runs-on` 是 `${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('[...]') }}`，PR 走托管、push 走池；其余 24 个自托管 job 直接写死标签。
 - 同仓守卫 `head.repo.full_name == github.repository` 仍在（`ci.yml` 里 44 处），fork PR 的作业直接跳过，既不进自托管，也不回落 hosted。这是有意的：自托管机器长期在线、复用凭据，不适合跑外部贡献者的代码。
@@ -81,7 +81,7 @@ PR 走托管、push 上池：`environment-check`、`frontend-audit`、`nightly-f
 
 ### 4.2 `lane-2` 的 15 条
 
-固定上池：`gate-selftest`、`openapi-gate`。
+固定上池：`gate-selftest`、`openapi-spec-gate` / `openapi-ast-gate`。
 PR 走托管、push 上池：`api-audit-gate`、`cargo-deny`、`changelog-gate`、`code-quality`、`connection-governance`、`error-silent-gate`、`gate-static-lite`、`i18n-quality-gate`、`menu-health-gate`、`permission-matrix-gate`、`prod-ledger-gate`、`rust-audit`、`shellcheck`。
 
 判据与 lane-1 方向相反：这些作业要么本身 30 秒到几分钟、要么必须 `pnpm install` 之后才能跑。钉 lane-2 是为了别让它们抢 lane-1 的槽。
@@ -119,7 +119,9 @@ PR 侧按 `head.ref` 分组（#1295），push 侧按 `github.ref` 分组。**`ca
 | `rust-coverage` | 110 | llvm-cov 全量插桩，最贵 |
 | `rust-test` | 60 | 含 `#[sqlx::test]` |
 | `rust-smoke` / `cargo-check` / `db-tests` / `runtime-sql-contract-gate` | 45 | 实测 836s / 394s / — / — |
-| `mes-online-check` / `openapi-gate` | 40 | — / 实测 820s |
+| `mes-online-check` | 55 | 实测 820s |
+| `openapi-spec-gate` | 55 | 实测 1222s（warm，冷缓存另留余量） |
+| `openapi-ast-gate` | 35 | 实测 829s |
 | `rust-lint` / `cargo-test` / `rust-audit` / `migration-test` / `hrm-setup-smoke` / `frontend-gate` | 30 | 实测 262s 及其余无实测 |
 | `frontend-typecheck` / `frontend-coverage` | 25 | 无实测 |
 | `cargo-deny` / `security-scan` / `gate-selftest` / `error-silent-gate` / `gate-static-lite` / `quality-gate` | 20 | — |
