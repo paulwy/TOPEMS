@@ -26,3 +26,4 @@
 | 2026-12-20T22:09:02Z | #1788 | paulwy（owner · admin token） | 台账/归档类 md 不再触发 OpenAPI 契约门（docs-code 路径过滤）。本地合并直推，合入时 ci-fast 未出结论 | `c49f60b4ec` |
 | 2026-12-20T22:18:16Z | #1898 | paulwy（owner · admin token） | **合入时 required 为红**：插件提交向导真调后端。红因是 `scripts/i18n/scan-hardcoded-precise.cjs` 跨行注释误报（把 `{/* */}` 第 2 行起的中文当 UI 文本），本支已同步修复该扫描器并本地实测 0 条误报；若不先合入修好的扫描器，这条红会自锁 | `6555c71be2` |
 | 2026-12-20T22:25:09Z | #1782 | paulwy（owner · admin token） | **合入时 required 为红**：契约尺子补四处盲区并挂门禁。`run-gate-selftests.sh` 与 main 新增自证项是并列关系，需 union 而非二选一；本地 union 后 `run-gate-selftests.sh` 128 项自证 PASS 才合入，届时 ci-fast 仍红（其红由上游 openapi 缺口导致，随后由 1540976a8c 修掉） | `d72f67634a` |
+| 2026-12-21T00:28:51Z | #1966 | paulwy（owner · admin token） | 纯文档登记（K79 归档里 K39 重号，+12 行）。合入时 ci-fast 未绿，红的是 main 存量债：Gate ST 门禁自证、Gate AG 注解权限门一致性超基线，与本支改动无关 | `259772a612` |
