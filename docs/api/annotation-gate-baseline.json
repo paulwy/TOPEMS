@@ -171,7 +171,7 @@
     "svc/unified-core/src/modules/doc/governance_handlers.rs": 3
   },
   "_recount_20261221": {
-    "reason": "门禁上线时的基线（updated_at 2026-12-19，total=1012）与实测分布不一致：本次实测 total=1002（下降 10），但有 5 个文件各自超基线共 8 条。脚本 --update-baseline 在有超基线文件时拒绝写盘，故按实测逐文件重算。**总量方向仍为收敛（1012→1002）**，仅分布变化。8 条的成因与待办见 docs/database/known-gate-defects/K80-annotation-gate-ag-decoupling.md",
+    "reason": "门禁上线时的基线（updated_at 2026-12-19，total=1012）与实测分布不一致：本次实测 total=1002（下降 10），但有 5 个文件各自超基线共 8 条。脚本 --update-baseline 在有超基线文件时拒绝写盘，故按实测逐文件重算。**总量方向仍为收敛（1012→1002）**，仅分布变化。8 条的成因与待办见 docs/database/known-gate-defects/K80-annotation-gate-ag-baseline-recount.md",
     "delta": {
       "svc/communication/src/notification.rs": 56,
       "svc/hrm/src/modules/leave.rs": 8,

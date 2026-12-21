@@ -1,4 +1,4 @@
-# K80 Gate AG 基线（2026-12-19）与实测分布不一致，5 个文件共超 8 条 — OPEN（2026-12-21 登记）
+# K80 Gate AG 基线（2026-12-19）与实测分布不一致，5 个文件共超 8 条 — OPEN（2026-12-21 登记；T1/T3 同日由 #1985 收口）
 
 - **状态**：OPEN
 - **登记日期**：2026-12-21
@@ -15,6 +15,15 @@
   ```
 
   关键点：**总量在收敛**（1012 → 1002，下降 10），只是分布变了。而脚本的判据是「任一文件当前数 > 基线即红」，`--update-baseline` 在有超基线文件时拒绝写盘，CI 环境又一律禁 `--update-baseline` —— 三条规则叠加后，这个状态**无法用脚本自身收敛**。main 上 `openapi-gate` 被 path filter 跳过，所以 main 一直绿，只有 PR 会红，于是所有 PR 的 `W6-C` 都堵在这里。
+
+- **2026-12-21 更新（#1985 合入 `50a3b9f9c9` 后）**：上面那段判红已不再复现，5 个文件全部回落到基线内：
+
+  ```
+  基线 2026-12-21：total=1002（当前 911）；超基线文件 0；可下调文件 5
+  [Gate AG] PASS（strict）
+  ```
+
+  实测 911 < 基线 1002，说明「注解谎报」与「抽取器缺口」两类存量都已被清掉（做法见下方 T1 / T3）；基线本身还没按新实测下调，见 T5。
 
 - **8 条的成因分三类（都不是新增越权）**
 
@@ -39,12 +48,16 @@
   - 脚本自证 `--selftest` 保持 PASS（一致放行 / 码错·无门声明·公开声明 三类置红 / handler 内校验与 admin-only 降级）。
   - 重算后 `len(hard)=1002` 与 `total=1002` 相等、任一文件都不超基线 → `--strict` 恢复绿。
 
-- **待办（本轮未做，逐条可独立收口）**
-  - **T1**：notification / leave / payroll 三处的增量（4 条）注解改 `[]` + `openapi-security-exemptions.json` 登记 `jwt_only`（`class: personal-self`），并同步 `docs/api/openapi.json` 对应路径的 `security`。
-  - **T2**：`doc/governance_handlers.rs` 的 10 个端点决定去留——补挂载（挂 `doc:read`/`doc:write`）或从 `openapi.rs` 摘掉。这 10 条若挂载，spec 会多 10 条路径，需与 `spec-floor-check` 的 floor 一起调。
-  - **T3**：`tools/route-graph` 支持 `require_permission_rw(read, write)` 形态抽取，让 `rate_limit_config` 这类读写分流 router 不再误报。需要 cargo，且会让多个文件计数下降（可再下调基线）。
-  - **T4**：`openapi-gate`（W6-C）在 main 的 push 上也应跑（现在被 path filter 跳过），否则「main 绿、PR 红」这类债只能等下一次 PR 才暴露。
+- **待办（逐条可独立收口）**
+  - **T1 ✅ 已收口（#1985 / `50a3b9f9c9`）**：4 条增量的实际修法与本文最初处方不同，以实测为准——
+    - `svc/communication/src/notification.rs` 两条（`delete_read_notifications` / `set_notification_starred`）改 `security(("BearerAuth" = []))`，并在 `config/openapi-security-exemptions.json` 的 `jwt_only` 按 method+path 登记 `class: personal-self`；
+    - `svc/hrm/src/modules/leave.rs`(8) / `payroll.rs`(10) **没有**退成 `[]`，改为真实模块码 `hrm:leave:read|create|update|delete`、`hrm:payroll:read|write|update|create`（与既有 `hrm:role:*` / `hrm:training:*` 同族，走脚本的 family 判据）。空 scope 会让 spec 读作「登录即可」，与 `require_scope_write("hrm", WRITE_SCOPES)` + `require_module_access("hrm")` 的真实门不符。
+    - 结果：`check-openapi-security-ratchet.py` 报「未登记 0」。
+  - **T2 仍 OPEN**：`doc/governance_handlers.rs` 的 10 个端点决定去留——补挂载（挂 `doc:read`/`doc:write`）或从 `openapi.rs` 摘掉。这 10 条若挂载，spec 会多 10 条路径，需与 `spec-floor-check` 的 floor 一起调。#1985 只把其中 3 条破坏性操作从 `doc:write` 改成 `doc:admin`，**没有**动挂载与 spec 归属，所以本条照旧。
+  - **T3 ✅ 已收口（#1985 / `50a3b9f9c9`）**：`tools/route-graph` 的 `perm_marks()` 新增 `require_permission_rw(read, write)` 分支，`rate_limit_config` 这类读写分流 router 不再被判「无门」；该文件 5 条注解同时由 `system:read/write` 改成 `system:rate-limit:read/write`。
+  - **T4 仍 OPEN，已被 K81 认领为边界**：`openapi-gate`（W6-C）在 main 的 push 上被 path filter 跳过。K81 把该 job 拆成 `openapi-spec-gate` / `openapi-ast-gate` 两支并行后才有余量改 `if:`，所以不在 K80 内做。
+  - **T5 新增（本轮不做）**：基线「可下调 5」的核销——按新实测下调 `docs/api/annotation-gate-baseline.json` 的 `total` / `per_file`。脚本提示的 5 个文件（notification 56、doc/handlers 11、iam/permission 4、iam/user/batch 3、permission_api 10）当前值已等于基线，下调属棘轮收紧，会让后续同类改动更容易红，单独一条 PR 做并写清 `reviewed_at`。
 
 - **边界**：本条**不**判定这 8 条为「可接受的技术债」——它们是待收敛项，只是收敛路径被脚本自身的棘轮规则卡住。本条也不覆盖「Gate AG 判据是否应改成按总量而非按文件」这个设计问题；改成总量判定会放宽「A 文件修 3 条、B 文件新增 3 条」的漏洞，属独立改动，需原作者（#1563）确认。
 
-- **关联**：`scripts/ci/check-annotation-gate-consistency.py`（判定与 `--update-baseline`）、`docs/api/annotation-gate-baseline.json`（本次重算）、#1563（门禁引入）、#1900 / #1902（notification 增量来源）、`1ce7967881`（governance 死代码来源）、`tools/route-graph`（T3 目标）
+- **关联**：`scripts/ci/check-annotation-gate-consistency.py`（判定与 `--update-baseline`）、`docs/api/annotation-gate-baseline.json`（本次重算）、#1563（门禁引入）、#1900 / #1902（notification 增量来源）、`1ce7967881`（governance 死代码来源）、`tools/route-graph`（T3 目标）、#1985 / `50a3b9f9c9`（T1、T3 的收口提交）、K81（T4 的承接方）
