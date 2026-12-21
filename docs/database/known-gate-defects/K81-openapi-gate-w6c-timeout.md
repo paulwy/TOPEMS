@@ -25,7 +25,7 @@
 - **判定法**：看 `gh api repos/paulwy/TOPEMS/actions/jobs/<job_id>` 的 `steps[]` 时间差。若 `Run OpenAPI legacy registry gate` 单项 > 1000s 且 `Extract route graph once` > 500s，就是本条；若只有 checkout 一项 > 60s，是 ws07-02 那台机器的问题（子项 3）。
 
 - **处置**（本 PR）：把单 job 拆成两支并行，`if:` 条件、`needs: changes`、runner 标签完全不变，**job id 从 `openapi-gate` 改为 `openapi-spec-gate` / `openapi-ast-gate`**，`ci-converge` 的 `needs` 同步：
-  - **spec 支**（`timeout-minutes: 55`）：checkout → setup-rust → **`cargo build -p topems-server --bin openapi-gen`（独立 step）** → `spec-floor` → `spec-legacy`（`env: OPENAPI_GEN_BIN: target/debug/openapi-gen`）→ `spec-doc-placeholder` → `spec-operation-id` → `aggregated-ratchet`。它只依赖源码注解与 `docs/api/openapi.json`，不需要 route-graph 产物。预算 55m 按冷缓存前提留量：warm 实测构建 1181s，sccache 被 LRU 淘汰或首编时该段会拉长，45m 会与本条 70m cancel 同形。
+  - **spec 支**（`timeout-minutes: 75`，原 55，见处置三）：checkout → setup-rust → **`cargo build -p topems-server --bin openapi-gen`（独立 step）** → `spec-floor` → `spec-legacy`（`env: OPENAPI_GEN_BIN: target/debug/openapi-gen`）→ `spec-doc-placeholder` → `spec-operation-id` → `aggregated-ratchet`。它只依赖源码注解与 `docs/api/openapi.json`，不需要 route-graph 产物。预算按冷缓存上限留量：warm 实测构建 1181s，sccache 被 LRU 淘汰或首编时该段会拉长，45m / 55m 都会与本条 70m cancel 同形（55m 已于 2026-12-21 实测爆掉，见处置三）。
   - **AST 支**（`timeout-minutes: 35`）：checkout → setup-rust → `cargo build --release route-graph` → 抽取一次 → `coverage` / `route-annotation-paths` / `annotation-gate-consistency`（三者的 `--live-csv` 共用同一份 `$RUNNER_TEMP/route-graph.csv`）。
 
   为什么显式传 `OPENAPI_GEN_BIN` 不违反 2026-12-04 的结论：那次事故的前提是「二进制由**别的 worktree / 别的分支**构建留下」，mtime 无法证明同源。现在二进制由**同一个 job 的上一步**在**同一个 workspace** 里构建，源码即当前 checkout 的树，不存在跨树陈旧。脚本自身的注释也写明「正确性由调用方负责」，这里调用方就是刚构建它的那一步。
@@ -57,10 +57,23 @@
 
   同文件内另有 25 处同款 `!(event_name == 'push' && ref_type == 'branch')` 守卫（`rust-smoke` / `cargo-test` / `frontend-test` / `code-quality` 等），**本次一律不改**——它们不在 T4 范围内，且各自的重活成本与收益需要单独评估。
 
+- **处置三（2026-12-22，spec 支预算 55 → 75）**：PR #1996（只改 `.gitignore` + 本文件）触发的 W6-C 实测，把「冷缓存」从推断变成了事实：
+
+  | 支 | job | runner | checkout | 长杆步骤 | 门 | 总计 | 预算 |
+  |---|---|---|---|---|---|---|---|
+  | spec | `156816430557` | ws04-03 | **12.0s** | `Build openapi-gen` **3289s（54:52）** | 5 门全部 `skipped` | **cancelled 55:25** | 55m |
+  | AST | `156816430291` | ws07-03 | 73.0s | 抽取 8:43 + 构建 24s | 3 门 6s | 10:58 success | 35m |
+
+  run `50813164487`（head `341dba1d`）。spec 支 checkout 12s、`setup-rust` 2s，时间全部落在 build 一步——与机器无关，是 sccache 未命中时 `topems-server`（29 个 svc）冷编本身超过 55 分钟。旁证：该 PR 只改 `.gitignore` 与 md，`changes.outputs.ci` 仍为 true，所以纯 ignore 规则也会把 W6-C 拉起来。
+
+  处置：`openapi-spec-gate.timeout-minutes` 55 → **75**，`docs/ci/runner-policy.md` 预算表同步。`ci-fast` 是唯一 required check，故 #1996 合入（13:46:28Z）没被这条卡住——合入时 spec 支仍在跑。
+
+  这条同时修正「处置二」的耗时口径：main push 多约 **20 分钟**只在 warm 下成立；冷缓存时是 55 分钟量级，main push 也会因此变红。
+
 - **后续判据**（#1991 合入后补登，供下一个调预算的人照做，勿凭记忆）：
 
   1. **并行收益的前提是 `lane-2` 有 ≥2 台空闲实例**。只有一台时两支只能串行排队，墙钟回到 20:22 + 13:49 ≈ **30min**——仍优于 44:07，但拿不到 54%。不要把 ~20min 当无条件基线；判断方法看两支 job 的 `runner_name` 是否同一台。
-  2. **spec 支的预算按 `Build openapi-gen` 单步实测定**：该步 > **35min**（2100s）即视为冷缓存已吃掉大半余量（warm 1181s，冷编会更长），此时按 55 → 75 调 `timeout-minutes`，不要等 cancel 之后再倒推。
+  2. **spec 支预算的现行值与下一道线**：现行 75m（处置三）。若 `Build openapi-gen` 单步再 > **60min**（3600s）、或整支再次被 75m cancel，说明冷编已超出「加预算能解决」的范围，处置方向改成拆独立预热 job / 固定 warm 机 / 复用构建产物，**不要继续往上加 `timeout-minutes`**。
   3. **两支 `cache-prefix` 含登记日期**（`openapi-w6c-spec-2026-12-21` / `openapi-w6c-ast-2026-12-21`）。换名 = 整片冷启（本表 1181s / 559s 已是首次成本），所以换 prefix 必须与预算调整同批做，并在本表补一行实测；只想改名而不想付冷启，就别动。
   4. **spec 支已无 `Setup Node.js`**：5 个 spec 门全部是 `node ...`，依赖自建 runner 自带 node（实测合计 2s）。若将来把任一支迁到 github-hosted，必须把该 step 与 `if: runner.environment == 'github-hosted'` 一起补回来，否则会在第一步门禁上因缺 node 失败。
 
@@ -71,4 +84,4 @@
   main push 跳过一项已由上「处置二」收口，不再列为边界。
   本条也**不**改变任何门禁判据：`spec-floor` / `spec-legacy` / `spec-operation-id` / `annotation-gate-consistency` / `check-openapi-coverage` 的阈值、基线、豁免清单全部原样。
 
-- **关联**：`.github/workflows/ci.yml`（`openapi-spec-gate` / `openapi-ast-gate` / `ci-converge.needs`）、`scripts/ci/spec-legacy-check.mjs`（`resolveGen()` 的 `OPENAPI_GEN_BIN` 分支）、K80-T4（main push 未跑，已由处置二收口）、run `50756254540` / job `156627428984`（44:07 实测）、`docs/ci/runner-hardening.md`（runner 侧体检）
+- **关联**：`.github/workflows/ci.yml`（`openapi-spec-gate` / `openapi-ast-gate` / `ci-converge.needs`）、`scripts/ci/spec-legacy-check.mjs`（`resolveGen()` 的 `OPENAPI_GEN_BIN` 分支）、K80-T4（main push 未跑，已由处置二收口）、run `50756254540` / job `156627428984`（44:07 实测）、run `50813164487`（冷编爆预算实测）、`docs/ci/runner-policy.md`（预算表）、`docs/ci/runner-hardening.md`（runner 侧体检）
