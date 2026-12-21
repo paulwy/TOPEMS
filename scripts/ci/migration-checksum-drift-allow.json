@@ -1,6 +1,11 @@
 {
-  "_comment": "已应用迁移 checksum 漂移的登记表（过渡用）。entries: {版本: {ticket, reason, expires}}，expires 过期即重新判红。首选修法是回滚文件内容；豁免标记属于 scripts/ci/destructive-sql-baseline.json，不属于迁移本体。2026-12-09 登记：下列 11 条生产已按原始字节应用、其后被受控改写（FORCE RLS/去事务/幂等化/破坏性注释），业务豁免 B 编号在登记时误判为未应用；经生产只读账本复核后在此补 I3 技术漂移登记。",
+  "_comment": "已应用迁移 checksum 漂移的登记表（过渡用）。entries: {版本: {ticket, reason, expires}}，expires 过期即重新判红。首选修法是回滚文件内容；豁免标记属于 scripts/ci/destructive-sql-baseline.json，不属于迁移本体。2026-12-09 登记：下列 11 条生产已按原始字节应用、其后被受控改写（FORCE RLS/去事务/幂等化/破坏性注释），业务豁免 B 编号在登记时误判为未应用；经生产只读账本复核后在此补 I3 技术漂移登记。2026-12-21 增补 20261007000012：测试库 topems_test_runner 按改前字节建库，其业务豁免 B20261119-20261007000012-iam-tables-reauthority 只被 migration-state-db 认，migration-immutability 不认该清单，故补 I3 技术漂移登记。",
   "entries": {
+    "20261007000012": {
+      "ticket": "B20261119-20261007000012-iam-tables-reauthority",
+      "reason": "2026-12-21 只读复核测试库 topems_test_runner：_sqlx_migrations 记录 version=20261007000012 按改前字节应用（sha384 79d1bb1d0efb2b20a847699e36d5192e7c3becb685439acac2dc067a6ec6ac179d406818034e4583c7a4aeab8af67fc1），现文件 sha384 ace9d6be17946df511e1be593855b7fe3f1a5eca61380a6bff2003fe946fe9fd3c691917feb64832691c11491dc629d9。该改写属 database/migration-exemptions.json 的 B20261119-20261007000012-iam-tables-reauthority（a8be0d01f4）：原文件第 20-21 行 DROP TABLE iam.tool_permissions / iam.tenant_permissions 改为 CREATE TABLE IF NOT EXISTS，否则空库重建链会在更晚的 20261102220000 处因缺表中断，故不回退已应用字节。dev 库 topems 记录的是改后字节、无漂移，本条只覆盖按改前字节建库的测试库实例；到期前以测试库按 main 迁移链干净重建核销。",
+      "expires": "2027-01-31"
+    },
     "20261207160000": {
       "ticket": "#431",
       "reason": "生产 2026-12-07 16:38 按原始字节应用（sha384 c0922ada8860bc5a25b512129b989f52f7a1eeceb6d4226392f3a1c5852816a3c38bdacb2648323a48253e5964ca460e）；#431（d9f133b160，17:30）仅补第二条 destructive 注释块，SQL 语义未变。业务豁免 B20261207160000-destructive-markers 登记时仅查 dev 账本、误判为未应用。注释改动不能回退（回退会使 destructive 门禁重新变红），故登记 I3 技术漂移。 生产发布走 scripts/db/apply-pending.sh（按 version 跳过、不校验 checksum），不中断；但直接 sqlx migrate run 会在首个漂移版本报 previously applied but modified 中止。到期前以生产基线重建或 sqlx 全量校验核销；若需前向收敛应新增增量迁移，不得回退已应用字节。",
