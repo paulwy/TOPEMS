@@ -1,8 +1,16 @@
 # 代码所有权（配合 main 分支保护：PR + 1 复审 + CODEOWNERS 复审）
 # 规则：最后匹配的模式优先；下面按"全局兜底 -> 重点模块"顺序书写。
+#
+# 注意：owner 全部落在「同人别名集」（paulwy / topmap163 / sqchc2，见 scripts/pr-merge.sh
+# 的 SELF_ALIAS）内。owner 复审只负责「这块代码有人认领」，不构成独立评审；
+# 独立评审由集外账号（hbtykj）给出，两者缺一不可。
 
 # 全局兜底：未被下列模块规则覆盖的改动
 *  @paulwy @topmap163
+
+# 前端车道（sqchc2 的修复车道，2026-12-22 起）
+/apps/web/  @paulwy @topmap163 @sqchc2
+/apps/mobile/  @paulwy @topmap163 @sqchc2
 
 # 财务模块（原 feat/b3-ar-collection-writeback 写作链路的归属地）
 /svc/finance/  @paulwy @topmap163

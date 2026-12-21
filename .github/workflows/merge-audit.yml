@@ -1,0 +1,147 @@
+name: Merge Audit
+
+# ────────────────────────────────────────────────────────────────────────────
+# 目的：main 上每一次合入都要留下「有效审批」的判据。
+#
+# 背景（2026-12-22）：main 的 ruleset 已经要求 PR + 1 审批 + CODEOWNERS 复审，
+# 但它挡不住仓库 owner —— #2000 就是在 reviewDecision=REVIEW_REQUIRED 的状态下由
+# paulwy 直接合入的（该 PR 本身的内容，正是为 #1991 那次绕过补台账行）。也就是说
+# 「禁止 admin 绕过」只写在纪律层面，实际靠人事后想起来补一行。
+#
+# 本 workflow 不做阻断（合都合了），只做可见性：合入后立刻复核审批构成，
+# 不合规就开单 + 在 PR 上留言 + 打 audit:bypass 标签，把「不该发生」变成
+# 「发生了必然留下痕迹」。撤销由人做——本 workflow 不回滚、不改 main。
+#
+# 判定口径与 scripts/pr-merge.sh 保持一致：
+#   - 同人别名集（paulwy / topmap163 / sqchc2）内的批准不计数，只作留痕；
+#   - 作者属别名集时，必须至少有一条集外独立评审（当前为 hbtykj）；
+#   - 作者非别名集时，任意非本人的批准即可。
+# 两边口径若漂移，以 scripts/pr-merge.sh 为准并同步改这里。
+# ────────────────────────────────────────────────────────────────────────────
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Audit approvals on merge
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: read
+    env:
+      # 与 scripts/pr-merge.sh 的 SELF_ALIAS 同源；仓库变量可覆盖
+      SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'paulwy,topmap163,sqchc2' }}
+    steps:
+      - name: Audit（合规静默，不合规开单）
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const pr = context.payload.pull_request;
+            const sha8 = (pr.merge_commit_sha || '').slice(0, 8);
+
+            const aliasSet = String(process.env.SELF_ALIAS || '')
+              .split(',').map(s => s.trim()).filter(Boolean).map(s => s.toLowerCase());
+            const inAlias = (login) => aliasSet.includes(String(login || '').toLowerCase());
+
+            const author = pr.user && pr.user.login || 'unknown';
+            const mergedBy = pr.merged_by && pr.merged_by.login || 'unknown';
+
+            // 取每条 review 的最新状态，且只认合并时间点之前提交的
+            const reviews = await github.paginate(github.rest.pulls.listReviews, {
+              owner, repo, pull_number: pr.number, per_page: 100,
+            });
+            const mergedAt = new Date(pr.merged_at).getTime();
+            const latest = new Map();
+            for (const r of reviews) {
+              if (!r.submitted_at) continue;
+              if (new Date(r.submitted_at).getTime() > mergedAt) continue;
+              const login = r.user && r.user.login;
+              if (!login) continue;
+              const prev = latest.get(login);
+              if (!prev || new Date(r.submitted_at) >= new Date(prev.submitted_at)) latest.set(login, r);
+            }
+            const approved = [...latest.values()].filter(r => r.state === 'APPROVED').map(r => r.user.login);
+            const aliasApprovers = approved.filter(inAlias);
+            const independent = approved.filter(l => l !== author && (!inAlias(author) || !inAlias(l)));
+
+            const violations = [];
+            if (approved.length === 0) violations.push('零审批合入（该 PR 从未有过 APPROVED）');
+            else if (inAlias(author) && independent.length === 0) {
+              violations.push(`仅集内互批（作者 ${author} 属别名集 ${aliasSet.join('/')}，无集外独立评审）`);
+            }
+            if (violations.length === 0) {
+              core.info(`✓ #${pr.number} 审批构成合规：approved=[${approved.join(',')}] independent=[${independent.join(',')}]`);
+              return;
+            }
+
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner, repo, pull_number: pr.number, per_page: 100,
+            });
+
+            const reason = violations.join('；');
+            const title = `[合并审计] #${pr.number} ${violations[0].split('（')[0]} (${sha8})`;
+
+            // 幂等：同标题的开放单已存在则只追加评论，不重复开单
+            const existing = await github.rest.search.issuesAndPullRequests({
+              q: `repo:${owner}/${repo} is:issue is:open in:title "${title}"`,
+            });
+
+            const body = [
+              `## 合并审计：未通过审批口径`,
+              ``,
+              `- PR: #${pr.number} ${pr.title}`,
+              `- 作者: \`${author}\`　合并者: \`${mergedBy}\``,
+              `- 合并时间: ${pr.merged_at}`,
+              `- merge commit: \`${pr.merge_commit_sha || '-'}\``,
+              `- 审批明细: ${approved.length ? approved.map(l => (inAlias(l) ? `\`${l}\`（集内，不计数）` : `\`${l}\``)).join('、') : '无'}`,
+              `- 集外独立评审: ${independent.length ? independent.join('、') : '**无**'}`,
+              `- 改动文件: ${files.length} 个`,
+              ``,
+              `**判据**: ${reason}`,
+              ``,
+              `### 处置（由人执行，本 workflow 不回滚）`,
+              `1. 若是正常双签但独立评审缺失 → 补一次集外评审不现实（已合入），按「事后审计放行」记入台账并注明理由；`,
+              `2. 若是 admin 绕过 → 在该 PR 下留一条说明，并在台账补一行；`,
+              `3. 若发现内容本身有问题 → 按回滚流程处理。`,
+              ``,
+              `> 口径来源：\`.github/workflows/merge-audit.yml\` + \`scripts/pr-merge.sh\` 的 SELF_ALIAS。`,
+            ].join('\n');
+
+            if (existing.data.total_count > 0) {
+              const issue = existing.data.items[0];
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: issue.number,
+                body: `重复触发（同一 merge commit 再次判定）。\n\n${body}`,
+              });
+              core.info(`已追加评论到既有单 #${issue.number}`);
+              return;
+            }
+
+            // 标签不存在时先建，避免 createIssue 422
+            try {
+              await github.rest.issues.getLabel({ owner, repo, name: 'audit:bypass' });
+            } catch (e) {
+              if (e.status === 404) {
+                await github.rest.issues.createLabel({
+                  owner, repo, name: 'audit:bypass', color: 'b60205',
+                  description: '合入未留下有效审批，需人工补台账',
+                });
+              }
+            }
+
+            const issue = await github.rest.issues.create({
+              owner, repo, title, body, labels: ['audit:bypass'],
+            });
+            await github.rest.issues.createComment({
+              owner, repo, issue_number: pr.number,
+              body: `⚠️ 合并审计未通过：${reason}\n\n已开单 #${issue.data.number} 跟踪。`,
+            });
+            core.info(`已开单 #${issue.data.number}：${reason}`);
