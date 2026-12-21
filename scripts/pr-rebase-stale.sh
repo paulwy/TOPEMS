@@ -27,7 +27,9 @@ done
 cd "$(git rev-parse --show-toplevel)" || exit 1
 git fetch --quiet origin main || { echo "fetch origin/main 失败" >&2; exit 1; }
 
-ALLOWED='^(paulwy|topmap163|hbtykj|Sqchc|sqchc2)$'
+# 只处理本仓自建分支（不碰 fork PR）。登录名按 GitHub 规范大小写返回，
+# 正则大小写敏感 —— 旧版这里写过一条 `Sqchc`，永远匹配不上，属死条目，2026-12-22 清掉。
+ALLOWED='^(paulwy|topmap163|hbtykj|sqchc2)$'
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/pr-rebase-stale-XXXXXX")
 trap 'rm -rf "$tmpdir"' EXIT
 

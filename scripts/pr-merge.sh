@@ -187,10 +187,19 @@ local_gate_allowed() { # local_gate_allowed <场景说明>
   return 0
 }
 
-# 同人别名集：paulwy / topmap163 是同一人在本机的双账号（两把本机 key、不同指纹），
-# 互为别名。别名集内互批等同自审自合，必须由集外的独立评审人批准。可用
-# TOPEMS_SELF_ACCOUNTS 追加/覆盖（逗号分隔）。
-SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-paulwy,topmap163}"
+# 同人别名集：paulwy / topmap163 / sqchc2 是同一人在多台机器上的账号（多把本机 key、
+# 不同指纹；sqchc2 与 sqchc 同属 sqchc@sohu.com），互为别名。
+#
+# 语义（2026-12-22 收敛）：集内互批**不计入审批**，只作留痕。判定「有无独立评审」
+# 时一律跳过集内账号，所以作者属集内时，每次合入必须有至少一条集外评审（当前 hbtykj）。
+#
+# 为什么不是「集内一出现就判死」：main 上 `require_code_owner_review` 仍在，而 CODEOWNERS
+# 的 owner 恰好都在集内。若集内批准一出现就整单判死，正常双签（集内 owner 确认 + 集外
+# 独立评审）反而过不了门禁，只能被迫走 admin 绕过 —— #1991/#2000 就是这么来的。
+# 判「不计数」而不是「判死」，门禁才和实际流程同向。
+#
+# 可用 TOPEMS_SELF_ACCOUNTS 覆盖（逗号分隔）。
+SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-paulwy,topmap163,sqchc2}"
 in_alias() { echo "$SELF_ALIAS" | tr ',' '\n' | grep -Fxq "$1"; }
 
 # 找出「集内审批人」中的第一个；没有就输出空。恒返回 0 ——
@@ -203,6 +212,20 @@ alias_approver() {
   for a in $1; do
     if in_alias "$a"; then echo "$a"; return 0; fi
   done
+  return 0
+}
+
+# 集外独立审批人（逗号分隔）。恒返回 0，理由同上：命令替换里返回 1 会被 set -e
+# 吞成静默退出，得到「没批也算批」的反向事故。
+independent_approvers() {  # independent_approvers <审批人csv>
+  local a out=""
+  local IFS=','
+  for a in $1; do
+    [[ -n "$a" ]] || continue
+    if in_alias "$a"; then continue; fi
+    out="${out:+$out,}$a"
+  done
+  echo "$out"
   return 0
 }
 
@@ -279,11 +302,26 @@ if [[ "$SELFTEST" -eq 1 ]]; then
   st_alias "集外评审人（正常路径）" "hbtykj" ""
   st_alias "集内评审人 → 报出来" "paulwy" "paulwy"
   st_alias "混排只取集内" "hbtykj,topmap163" "topmap163"
+  st_alias "sqchc2 计入集内" "sqchc2,hbtykj" "sqchc2"
+  # 独立评审集：集内批准不计数，必须留出一条集外的
+  st_indep() {  # st_indep <名称> <审批人csv> <期望独立人csv>
+    local got rc_ok=1
+    got=$(independent_approvers "$2") || rc_ok=0
+    if [[ "$got" == "$3" && "$rc_ok" -eq 1 ]]; then
+      printf '  ✓ %-28s → 「%s」\n' "$1" "$got"
+    else
+      printf '  ✗ %-28s → 「%s」rc_ok=%s（期望「%s」且 rc=0）\n' "$1" "$got" "$rc_ok" "$3"
+      ST_FAIL=1
+    fi
+  }
+  st_indep "集内全不计数（应拒）" "paulwy,topmap163" ""
+  st_indep "混排只留集外" "topmap163,hbtykj" "hbtykj"
+  st_indep "sqchc2 也计入集内" "sqchc2,paulwy" ""
   if [[ "$ST_FAIL" -ne 0 ]]; then
-    echo "SELFTEST FAIL：CI 判据、放行门禁或审批别名集不成立" >&2
+    echo "SELFTEST FAIL：CI 判据、放行门禁、审批别名集或独立评审集不成立" >&2
     exit 1
   fi
-  echo "SELFTEST PASS：17 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / 缺 required / required skipped / error + 放行门禁 5 条 + 审批别名集 3 条）"
+  echo "SELFTEST PASS：21 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / 缺 required / required skipped / error + 放行门禁 5 条 + 审批别名集 4 条 + 独立评审集 3 条）"
   exit 0
 fi
 
@@ -319,13 +357,20 @@ if [[ -n "$BLOCKERS" ]]; then
 fi
 # 同人别名集的定义与 alias_approver() 已上移到 selftest 之前（自证要用）。
 SELF_APPROVE=$(echo "$APPROVERS" | tr ',' '\n' | grep -Fx "$AUTHOR" || true)
-ALIAS_APPROVER=""
 if [[ -n "$SELF_APPROVE" ]]; then
-  echo "✗ 仅作者本人审批（${AUTHOR}），不得自审自合" >&2; FAIL=1
-elif in_alias "$AUTHOR"; then
+  echo "✗ 作者本人审批（${AUTHOR}），不得自审自合" >&2; FAIL=1
+fi
+if in_alias "$AUTHOR"; then
   ALIAS_APPROVER=$(alias_approver "$APPROVERS")
   if [[ -n "$ALIAS_APPROVER" ]]; then
-    echo "✗ 同人别名互批：作者 ${AUTHOR} 与审批人 ${ALIAS_APPROVER} 同属自批别名集（${SELF_ALIAS}），须独立评审人批准" >&2; FAIL=1
+    echo "· 集内批准（不计入审批，仅留痕）: ${ALIAS_APPROVER}（别名集 ${SELF_ALIAS}）"
+  fi
+  INDEPENDENT=$(independent_approvers "$APPROVERS")
+  if [[ -z "$INDEPENDENT" ]]; then
+    echo "✗ 无集外独立评审：作者 ${AUTHOR} 属自批别名集（${SELF_ALIAS}），集内互批不计数，须由集外评审人（如 hbtykj）批准" >&2
+    FAIL=1
+  else
+    echo "✓ 独立评审人: ${INDEPENDENT}"
   fi
 fi
 
