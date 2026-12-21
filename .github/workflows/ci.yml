@@ -323,10 +323,15 @@ jobs:
             # lane-2（当时 55m，现 75m）。故否定列表整体删除，改白名单：
             # 只有 docs/api 下的 json/yaml 变更算契约变更；其它 docs（含 docs/api 的 md、数据库台账 md、
             # 架构文档）不再触发 W6-C。新增契约产物若落在 docs/api 且不是 json/yaml，必须显式加进来。
+            # docs/api/index.html 是从 openapi.json 派生的预览页，不是契约源、不被任何门禁读取，
+            # 故不进白名单（改它不触发 W6-C 是有意的）。
+            # 扩展名同时收 json / yaml / yml：当前契约源只有 json+yaml，但仓库内 .yml/.yaml 混用，
+            # 少写一类就会出现「契约变了却没触发」的静默漏检。
             # 改完照做：看 `Detect Changes` 的 `Filter docs_contract = ?` 与 `Matching files` 两行。
             docs_contract:
               - 'docs/api/**/*.json'
               - 'docs/api/**/*.yaml'
+              - 'docs/api/**/*.yml'
             ci:
               - '.github/**'
               - 'scripts/**'
