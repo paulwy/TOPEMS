@@ -134,7 +134,14 @@ function check(file) {
   const src = fs.readFileSync(file, 'utf8');
   const upper = src.toUpperCase();
   const isDemo = /demo/i.test(name);
-  const exempt = Object.prototype.hasOwnProperty.call(baseline, r);
+  // baseline 豁免匹配：先按完整相对路径精确命中；未命中时再做一次「忽略时间戳前缀」的
+  // 回退匹配。迁移文件按仓库规范会被改号（如 #1999 把 8 条待应用迁移整体挪到
+  // 20261221205000..07），而改号不改变文件内容与语义，按全路径精确匹配会让已登记的
+  // 豁免整体失配、把清退型迁移重新判红。回退匹配只对**不含时间戳的键**生效：
+  // 带 14 位时间戳的键仍走精确匹配，避免两条不同迁移去戳后同名造成误放行。
+  const stripStamp = (s) => s.replace(/\/\d{14}_/, '/');
+  const exempt = Object.prototype.hasOwnProperty.call(baseline, r)
+    || Object.keys(baseline).some((k) => !/\/\d{14}_/.test(k) && stripStamp(r) === k);
 
   if (isSeed(file)) {
     if (!upper.includes('BEGIN;') || !upper.includes('COMMIT;')) {

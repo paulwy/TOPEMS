@@ -1,12 +1,12 @@
 {
-  "_comment": "seed 质量门禁豁免清单：仅登记“已作为前向迁移应用、不可再改文件”的历史演示迁移。清退由 20261202000100_scm_purge_demo_seed_data.sql 在生产库执行。新增演示数据一律写 database/seeds 并自带生产库守卫，禁止再进本清单。",
+  "_comment": "seed 质量门禁豁免清单：仅登记“已作为前向迁移应用、不可再改文件”的历史演示迁移。清退由 20261202000100_scm_purge_demo_seed_data.sql 在生产库执行。新增演示数据一律写 database/seeds 并自带生产库守卫，禁止再进本清单。键名统一为不含 14 位时间戳的形态（如 database/migrations/scm_demo_purge_unconditional.sql）：迁移改号（#1999 把 8 条待应用迁移挪到 20261221205000..07）不该让豁免失配。带时间戳的键仍按全路径精确匹配。",
   "allow": {
-    "database/migrations/20261202000049_scm_inventory_demo_seed.sql": "演示库存快照+流水，已应用；由 purge 迁移按 SKU/仓库/快照日指纹清退",
-    "database/migrations/20261201040000_scm_contract_execution_demo.sql": "演示合同 HT-DEMO-T56，已应用；由 purge 迁移解除订单挂接并删除",
-    "database/migrations/20261201050000_scm_po_inbound_demo.sql": "演示采购单 PO-INB-T57-*，已应用；由 purge 迁移删除",
-    "database/migrations/20261201060000_scm_inbound_receipt_demo.sql": "演示订单明细/入库数量校正，已应用；随 T57 订单一并清退",
-    "database/migrations/20261202000032_scm_delivery_receipt_demo.sql": "演示采购单+送货预约 PO/DA-DEMO-T60，已应用；由 purge 迁移删除",
-    "database/migrations/20261202000035_scm_supplier_quota_demo.sql": "演示供应商报价 SP-Q-T63-*，已应用；由 purge 迁移删除",
-    "database/migrations/20261219183328_scm_demo_purge_unconditional.sql": "演示数据【清退】迁移（非播种）：按固定 UUID + *-DEMO-* 指纹无条件删除；生产库名实为 topems，旧的 current_database() ~* 'prod' 嗅探恒为 false，等于清退从未生效（2026-12-19 血案）。故显式去掉库名判定，属设计取舍，不是漏加守卫。来源 392ab2008b / database/hardening/2026-12-15/30_purge_demo.sql"
+    "database/migrations/scm_contract_execution_demo.sql": "演示合同 HT-DEMO-T56，已应用；由 purge 迁移解除订单挂接并删除",
+    "database/migrations/scm_delivery_receipt_demo.sql": "演示采购单+送货预约 PO/DA-DEMO-T60，已应用；由 purge 迁移删除",
+    "database/migrations/scm_demo_purge_unconditional.sql": "演示数据【清退】迁移（非播种）：按固定 UUID + *-DEMO-* 指纹无条件删除；生产库名实为 topems，旧的 current_database() ~* 'prod' 嗅探恒为 false，等于清退从未生效（2026-12-19 血案）。故显式去掉库名判定，属设计取舍，不是漏加守卫。来源 392ab2008b / database/hardening/2026-12-15/30_purge_demo.sql",
+    "database/migrations/scm_inbound_receipt_demo.sql": "演示订单明细/入库数量校正，已应用；随 T57 订单一并清退",
+    "database/migrations/scm_inventory_demo_seed.sql": "演示库存快照+流水，已应用；由 purge 迁移按 SKU/仓库/快照日指纹清退",
+    "database/migrations/scm_po_inbound_demo.sql": "演示采购单 PO-INB-T57-*，已应用；由 purge 迁移删除",
+    "database/migrations/scm_supplier_quota_demo.sql": "演示供应商报价 SP-Q-T63-*，已应用；由 purge 迁移删除"
   }
 }
