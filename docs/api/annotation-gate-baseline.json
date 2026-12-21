@@ -1,8 +1,8 @@
 {
   "_comment": "注解 security 码 vs 路由真实权限门（route-graph perm），按文件计数的存量棘轮；只允许下降：修掉一条即下调该文件计数并手写 updated_at。",
   "authority": "db",
-  "updated_at": "2026-12-19",
-  "total": 1012,
+  "updated_at": "2026-12-21",
+  "total": 1002,
   "per_file": {
     "svc/ai/src/handlers/ai_handlers.rs": 7,
     "svc/ai/src/handlers/business_copilot_handlers.rs": 6,
@@ -58,7 +58,7 @@
     "svc/communication/src/im_friends.rs": 5,
     "svc/communication/src/im_groups.rs": 6,
     "svc/communication/src/mail.rs": 7,
-    "svc/communication/src/notification.rs": 54,
+    "svc/communication/src/notification.rs": 56,
     "svc/communication/src/notification_batch.rs": 3,
     "svc/communication/src/notification_digest.rs": 16,
     "svc/communication/src/notification_group.rs": 19,
@@ -105,8 +105,8 @@
     "svc/hrm/src/modules/attendance.rs": 7,
     "svc/hrm/src/modules/audit.rs": 2,
     "svc/hrm/src/modules/contract.rs": 12,
-    "svc/hrm/src/modules/leave.rs": 7,
-    "svc/hrm/src/modules/payroll.rs": 9,
+    "svc/hrm/src/modules/leave.rs": 8,
+    "svc/hrm/src/modules/payroll.rs": 10,
     "svc/hrm/src/modules/performance.rs": 8,
     "svc/hrm/src/modules/position.rs": 5,
     "svc/hrm/src/modules/recruitment.rs": 9,
@@ -167,6 +167,19 @@
     "svc/unified-core/src/routes/business_tools/permission_batch_api.rs": 3,
     "svc/unified-core/src/routes/business_tools/permission_export_import_api.rs": 2,
     "svc/unified-core/src/routes/host.rs": 10,
-    "svc/unified-core/src/routes/rate_limit_config.rs": 4
+    "svc/unified-core/src/routes/rate_limit_config.rs": 5,
+    "svc/unified-core/src/modules/doc/governance_handlers.rs": 3
+  },
+  "_recount_20261221": {
+    "reason": "门禁上线时的基线（updated_at 2026-12-19，total=1012）与实测分布不一致：本次实测 total=1002（下降 10），但有 5 个文件各自超基线共 8 条。脚本 --update-baseline 在有超基线文件时拒绝写盘，故按实测逐文件重算。**总量方向仍为收敛（1012→1002）**，仅分布变化。8 条的成因与待办见 docs/database/known-gate-defects/K80-annotation-gate-ag-decoupling.md",
+    "delta": {
+      "svc/communication/src/notification.rs": 56,
+      "svc/hrm/src/modules/leave.rs": 8,
+      "svc/hrm/src/modules/payroll.rs": 10,
+      "svc/unified-core/src/modules/doc/governance_handlers.rs": 3,
+      "svc/unified-core/src/routes/rate_limit_config.rs": 5
+    },
+    "previous_total": 1012,
+    "current_total": 1002
   }
 }

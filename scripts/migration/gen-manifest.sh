@@ -33,6 +33,9 @@
 #   missing_on_disk       manifest 登记的版本在磁盘上找不到文件
 #   file_mismatch         同一版本在 manifest 与磁盘上的文件名不一致
 #   checksum_mismatch     已登记文件的 SHA-256 与 database/checksums.txt 不一致
+#   checksum_drift_registered  同上，但该版本已登记在
+#                         scripts/ci/migration-checksum-drift-allow.json 且未过期
+#                         （与 check-migration-immutability.py 的 I3 同口径）→ 只 WARN 不判失败
 #   checksum_missing      已登记文件在 database/checksums.txt 中无记录
 #   duplicate             同一版本在 manifest 中被登记多次
 #   unregistered_pending  磁盘上 version > 锚点、但未在 manifest 任何段落登记
@@ -48,6 +51,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 MIG_DIR="$ROOT/database/migrations"
 MANIFEST="$ROOT/database/migration_manifest.yaml"
 CHECKSUMS="$ROOT/database/checksums.txt"
+# I3 漂移登记表（与 check-migration-immutability.py 共用同一份）
+DRIFT_ALLOW="$ROOT/scripts/ci/migration-checksum-drift-allow.json"
 
 MODE="diff"
 FORCE=0
@@ -61,6 +66,7 @@ while [[ $# -gt 0 ]]; do
     --manifest) MANIFEST="$2"; shift 2 ;;
     --migrations-dir) MIG_DIR="$2"; shift 2 ;;
     --checksums) CHECKSUMS="$2"; shift 2 ;;
+    --allow-json) DRIFT_ALLOW="$2"; shift 2 ;;
     --selftest) MODE="selftest"; shift ;;
     -h|--help) sed -n '2,44p' "$0"; exit 0 ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
@@ -92,6 +98,7 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 DISK_TSV="$TMP_DIR/disk.tsv"
 REG_TSV="$TMP_DIR/reg.tsv"
 SUM_TSV="$TMP_DIR/sums.tsv"
+ALLOW_TSV="$TMP_DIR/driftallow.tsv"
 
 # --selftest：用临时 fixture 反证漂移判据。这条门禁只读文本、不连库，所以能造小世界；
 # 但它的判定对象是「已登记 vs 磁盘 vs checksums 三方」的交集，任何一角写错都会静默通过。
@@ -117,12 +124,13 @@ ledger_evidence:
 EOF
     printf '%s  database/migrations/20260101000001_a.sql\n' \
       "$(sha256_file "$d/mig/20260101000001_a.sql")" > "$d/checksums.txt"
+    printf '{"entries":{}}\n' > "$d/allow.json"
   }
 
   st_case() { # $1=名 $2=目录 $3=期望rc $4=期望输出片段
     local rc=0
     bash "$0" --check --manifest "$2/manifest.yaml" --migrations-dir "$2/mig" \
-      --checksums "$2/checksums.txt" > "$2/out.txt" 2>&1 || rc=$?
+      --checksums "$2/checksums.txt" --allow-json "$2/allow.json" > "$2/out.txt" 2>&1 || rc=$?
     if [[ "$rc" != "$3" ]]; then
       echo "[Gate MANIFEST] SELFTEST FAIL：$1 rc=$rc 期望 $3" >&2
       st_fail=1
@@ -147,6 +155,22 @@ EOF
   printf '%s  database/migrations/20260101000001_a.sql\n' \
     "0000000000000000000000000000000000000000000000000000000000000000" > "$st_root/sum/checksums.txt"
   st_case "checksum 不符" "$st_root/sum" 1 "checksum_mismatch=1"
+
+  # 3b) checksum 不符但已在 I3 漂移登记表登记且未过期 → 只 WARN，不判红
+  st_setup "$st_root/sumallow" "20260101000009"
+  printf '%s  database/migrations/20260101000001_a.sql\n' \
+    "0000000000000000000000000000000000000000000000000000000000000000" > "$st_root/sumallow/checksums.txt"
+  printf '{"entries":{"20260101000001":{"ticket":"#1","reason":"fixture","expires":"2999-12-31"}}}\n' \
+    > "$st_root/sumallow/allow.json"
+  st_case "checksum 漂移已登记放行" "$st_root/sumallow" 0 "checksum_drift_registered=1"
+
+  # 3c) 反证：登记已过期 → 重新判红（不给永久免死金牌）
+  st_setup "$st_root/sumexpire" "20260101000009"
+  printf '%s  database/migrations/20260101000001_a.sql\n' \
+    "0000000000000000000000000000000000000000000000000000000000000000" > "$st_root/sumexpire/checksums.txt"
+  printf '{"entries":{"20260101000001":{"ticket":"#1","reason":"fixture","expires":"2000-01-01"}}}\n' \
+    > "$st_root/sumexpire/allow.json"
+  st_case "登记过期仍判红" "$st_root/sumexpire" 1 "checksum_mismatch=1"
 
   # 4) checksums.txt 里没有这条记录
   : > "$st_root/sum/miss_checksums.txt" 2>/dev/null || true
@@ -213,7 +237,7 @@ PYEOF
   fi
 
   if [[ "$st_fail" -ne 0 ]]; then exit 1; fi
-  echo "[Gate MANIFEST] SELFTEST PASS：干净放行 / 缺文件 / checksum 不符或缺记录 / 未登记待应用 / 重复登记 / 退役归档 / 定向排除 / 退役不误放行 / 补投遗留段放行 十态"
+  echo "[Gate MANIFEST] SELFTEST PASS：干净放行 / 缺文件 / checksum 不符或缺记录 / 已登记漂移放行 / 登记过期仍红 / 未登记待应用 / 重复登记 / 退役归档 / 定向排除 / 退役不误放行 / 补投遗留段放行 十二态"
   exit 0
 fi
 
@@ -278,6 +302,24 @@ if [[ -f "$CHECKSUMS" ]]; then
     [[ -z "${hash:-}" || "$hash" =~ ^# || -z "${rel:-}" ]] && continue
     printf '%s\t%s\n' "$rel" "$hash" >> "$SUM_TSV"
   done < "$CHECKSUMS"
+fi
+
+# --- 3b) I3 漂移登记表：只取未过期条目（与 check-migration-immutability.py 同口径） --
+: > "$ALLOW_TSV"
+if [[ -f "$DRIFT_ALLOW" ]]; then
+  python3 - "$DRIFT_ALLOW" "$(date +%F)" > "$ALLOW_TSV" <<'PYEOF' || true
+import json, sys
+path, today = sys.argv[1], sys.argv[2]
+try:
+    d = json.load(open(path, encoding='utf-8'))
+except Exception:
+    sys.exit(0)
+for ver, meta in (d.get('entries') or {}).items():
+    exp = (meta or {}).get('expires') or ''
+    # expires 缺失或已过期都不算有效登记：缺失等于没有期限承诺，按未登记处理
+    if exp and exp >= today:
+        print(ver)
+PYEOF
 fi
 
 # --- 4) 生成投影（确定性：无时间戳，按版本号排序） ----------------------------
@@ -350,13 +392,18 @@ awk -F'\t' -v anchor="$ANCHOR" '
     av[$1] = $2
     next
   }
+  FILENAME == ARGV[5] {
+    # I3 漂移登记表里未过期的版本
+    allowv[$1] = 1
+    next
+  }
   {
     dv[++dn] = $1; dfile[$1] = $2; dhash[$1] = $3
   }
   END {
     missing = 0; mism = 0; sumbad = 0; summiss = 0; dups = 0; sumdup = 0
     archived = 0; excluded = 0
-    unp = 0; unapplied = 0
+    unp = 0; unapplied = 0; driftreg = 0
     # checksums.txt 同一路径出现多行 = 被外部重复追加；生成器本身为截断重写，不会产生
     for (i = 1; i <= sn; i++) {
       r = sorder[i]
@@ -380,7 +427,9 @@ awk -F'\t' -v anchor="$ANCHOR" '
       }
       if (!(rfile[v] in chk)) { printf "checksum_missing\t%s\t%s\n", v, rfile[v]; summiss++ }
       else if (chk[rfile[v]] != dhash[v]) {
-        printf "checksum_mismatch\t%s\t%s\n", v, rfile[v]; sumbad++
+        # 已在 I3 漂移登记表登记且未过期 → 只 WARN；否则阻断
+        if (v in allowv) { printf "checksum_drift_registered\t%s\t%s\n", v, rfile[v]; driftreg++ }
+        else { printf "checksum_mismatch\t%s\t%s\n", v, rfile[v]; sumbad++ }
       }
     }
     for (i = 1; i <= dn; i++) {
@@ -389,18 +438,26 @@ awk -F'\t' -v anchor="$ANCHOR" '
       if ((v + 0) > (anchor + 0)) { printf "unregistered_pending\t%s\tdatabase/migrations/%s\n", v, dfile[v]; unp++ }
       else { unapplied++ }
     }
-    printf "#SUMMARY\tregistered=%d\tdisk=%d\tanchor=%s\tmissing_on_disk=%d\tretired_archived=%d\texcluded_absent=%d\tfile_mismatch=%d\tchecksum_mismatch=%d\tchecksum_missing=%d\tchecksum_duplicate=%d\tduplicate=%d\tunregistered_pending=%d\timplicit_applied=%d\n", \
-      rn, dn, anchor, missing, archived, excluded, mism, sumbad, summiss, sumdup, dups, unp, unapplied
+    printf "#SUMMARY\tregistered=%d\tdisk=%d\tanchor=%s\tmissing_on_disk=%d\tretired_archived=%d\texcluded_absent=%d\tfile_mismatch=%d\tchecksum_mismatch=%d\tchecksum_drift_registered=%d\tchecksum_missing=%d\tchecksum_duplicate=%d\tduplicate=%d\tunregistered_pending=%d\timplicit_applied=%d\n", \
+      rn, dn, anchor, missing, archived, excluded, mism, sumbad, driftreg, summiss, sumdup, dups, unp, unapplied
   }
-' "$REG_TSV" "$SUM_TSV" "$DISK_TSV" "$ARCH_TSV" > "$TMP_DIR/drift.tsv"
+' "$REG_TSV" "$SUM_TSV" "$DISK_TSV" "$ARCH_TSV" "$ALLOW_TSV" > "$TMP_DIR/drift.tsv"
 
-DRIFT_ITEMS="$(grep -v '^#SUMMARY' "$TMP_DIR/drift.tsv" | grep -c . || true)"
+# 阻断项不计「已登记漂移」（后者只 WARN）
+DRIFT_ITEMS="$(grep -v '^#SUMMARY' "$TMP_DIR/drift.tsv" | grep -v '^checksum_drift_registered' | grep -c . || true)"
+DRIFT_WARN="$(grep '^checksum_drift_registered' "$TMP_DIR/drift.tsv" | grep -c . || true)"
 SUMMARY="$(grep '^#SUMMARY' "$TMP_DIR/drift.tsv" | sed 's/^#SUMMARY\t//')"
 
 log_info "manifest: $MANIFEST"
 log_info "迁移目录: ${MIG_DIR}（14 位版本号 .sql）"
 echo "统计: $SUMMARY"
 echo ""
+
+if (( ${DRIFT_WARN:-0} > 0 )); then
+  echo ""
+  echo "[WARN] checksum_drift_registered：${DRIFT_WARN} 条（在 I3 漂移登记表内且未过期，不阻断）"
+  awk -F'\t' '$1 == "checksum_drift_registered" { printf "  %s  %s\n", $2, $3 }' "$TMP_DIR/drift.tsv"
+fi
 
 if (( DRIFT_ITEMS == 0 )); then
   log_ok "无漂移：manifest 登记、磁盘文件、checksums.txt 三者一致"

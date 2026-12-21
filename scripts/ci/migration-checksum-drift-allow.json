@@ -31,6 +31,11 @@
       "reason": "生产 2026-12-08 06:53 按原始字节应用（sha384 6265246908683e290b8aaa69354fe723499e3a636f9202bc47a532072786c6fea6acdd6d77d19c5cf48ffefa4ec1eeb4）；其后 B20261208-batch-txn-strip-unapplied 删除顶层事务，#903 补 FORCE RLS。B20261209-notification-force-rls-unapplied 误判未应用。不回退，登记 I3。 生产发布走 scripts/db/apply-pending.sh（按 version 跳过、不校验 checksum），不中断；但直接 sqlx migrate run 会在首个漂移版本报 previously applied but modified 中止。到期前以生产基线重建或 sqlx 全量校验核销；若需前向收敛应新增增量迁移，不得回退已应用字节。",
       "expires": "2026-12-31"
     },
+    "20261208350000": {
+      "ticket": "#1973",
+      "reason": "该版本在锚点 20261209120000 之下、按原始字节已应用（sha256 153658607dea88af5358021986099c7be9fccc8566b9cd270931fb5656b64c88）；#1972 只把该迁移的 `-- destructive-expires` 从 2026-12-20 续期到 2027-03-31：2026-12-20 到期后 destructive 门禁按 fail-closed 收回豁免，所有 PR 的 migration-test 立刻全红（main 因 changes.migrations=false 跳过分支，看不见）。SQL 语义未变，仍是幂等菜单 INSERT/UPDATE。不回退：回退会让 destructive 门禁重新变红。 生产发布走 scripts/db/apply-pending.sh（按 version 跳过、不校验 checksum），不中断；但直接 sqlx migrate run 会在该版本报 previously applied but modified 中止。到期前以生产基线重建或 sqlx 全量校验核销；若需前向收敛应新增增量迁移，不得回退已应用字节。",
+      "expires": "2027-03-31"
+    },
     "20261208490000": {
       "ticket": "#987",
       "reason": "生产 2026-12-09 01:03:14 按原始 PR 字节应用（sha384 965934424e4b0b66798dd5e77d03be301ca4be7ee83ac72b7a950aba3757c3520ca4db1e5fa9b55a51457fa1604048be）；#987（eb748c32fb，06:28）移除存量越界 RAISE、ADD CONSTRAINT 改 DO 块判存在，服务全新空库/CI 重放。B20261209-codevalue-unblock-490-530 登记时误判未应用。不回退（回退会重新阻断含历史中文值的空库重放），登记 I3。 生产发布走 scripts/db/apply-pending.sh（按 version 跳过、不校验 checksum），不中断；但直接 sqlx migrate run 会在首个漂移版本报 previously applied but modified 中止。到期前以生产基线重建或 sqlx 全量校验核销；若需前向收敛应新增增量迁移，不得回退已应用字节。",
