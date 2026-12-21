@@ -35,7 +35,7 @@
   2. **未挂载的死代码（3 条）**：`svc/unified-core/src/modules/doc/governance_handlers.rs` 0 → 3（来自 `1ce7967881`，文档工作区 10 个端点改真账）。
      - 这些 handler 只在 `svc/unified-core/src/modules/openapi.rs:510+` 注册了 openapi 文档，**没有**在 `svc/unified-core/src/routes/doc.rs` 挂任何路由（该文件里搜不到 workspace / governance 路由）。
      - 没有路由 → route-graph 抽不到门 → 注解里的 `doc:read` / `doc:write` 全部计入 `annotated_no_gate`。
-     - 修法是二选一：给 `doc.rs` 补挂载并挂 `require_permission("doc:read"/"doc:write")`，或把这 10 个端点从 `openapi.rs` 的 `paths(...)` 里移除（未挂载的端点不该进 spec）。
+     - 修法是二选一：给 `doc.rs` 补挂载并挂 `require_permission("doc:read"/"doc:write")`，或把该文件在 `openapi.rs` 的 `paths(...)` 条目移除。注意范围不止那 10 个：实测该文件现有 38 条注解 / 33 个唯一 path，全部已在 spec 且全部未挂载（未挂载的端点不该进 spec）。
 
   3. **route-graph 抽不到的形态（1 条，假阳性）**：`svc/unified-core/src/routes/rate_limit_config.rs` 4 → 5。
      - 该 router **有门**：`.layer(require_permission_rw("system:rate-limit:read", "system:rate-limit:write"))`（读写按方法分流，B2-1b 引入）。
@@ -51,9 +51,9 @@
 - **待办（逐条可独立收口）**
   - **T1 ✅ 已收口（#1985 / `50a3b9f9c9`）**：4 条增量的实际修法与本文最初处方不同，以实测为准——
     - `svc/communication/src/notification.rs` 两条（`delete_read_notifications` / `set_notification_starred`）改 `security(("BearerAuth" = []))`，并在 `config/openapi-security-exemptions.json` 的 `jwt_only` 按 method+path 登记 `class: personal-self`；
-    - `svc/hrm/src/modules/leave.rs`(8) / `payroll.rs`(10) **没有**退成 `[]`，改为真实模块码 `hrm:leave:read|create|update|delete`、`hrm:payroll:read|write|update|create`（与既有 `hrm:role:*` / `hrm:training:*` 同族，走脚本的 family 判据）。空 scope 会让 spec 读作「登录即可」，与 `require_scope_write("hrm", WRITE_SCOPES)` + `require_module_access("hrm")` 的真实门不符。
+    - `svc/hrm/src/modules/leave.rs`(8) / `payroll.rs`(13：12 条 `hrm:payroll:*`、1 条 `hrm:write`) **没有**退成 `[]`，改为真实模块码 `hrm:leave:read|create|update|delete`、`hrm:payroll:read|write|update|create`（与既有 `hrm:role:*` / `hrm:training:*` 同族，走脚本的 family 判据）。空 scope 会让 spec 读作「登录即可」，与 `require_scope_write("hrm", WRITE_SCOPES)` + `require_module_access("hrm")` 的真实门不符。合计 #1985 在 hrm 两个文件补了 21 条 security（细码 20 条 + `hrm:write` 1 条）。
     - 结果：`check-openapi-security-ratchet.py` 报「未登记 0」。
-  - **T2 仍 OPEN**：`doc/governance_handlers.rs` 的 10 个端点决定去留——补挂载（挂 `doc:read`/`doc:write`）或从 `openapi.rs` 摘掉。这 10 条若挂载，spec 会多 10 条路径，需与 `spec-floor-check` 的 floor 一起调。#1985 只把其中 3 条破坏性操作从 `doc:write` 改成 `doc:admin`，**没有**动挂载与 spec 归属，所以本条照旧。
+  - **T2 仍 OPEN**：`doc/governance_handlers.rs` 的端点决定去留——补挂载（挂 `doc:read`/`doc:write`）或从 `openapi.rs` 摘掉。实测该文件 38 条 `#[utoipa::path]` 对应 33 个唯一 path，**全部已在 `docs/api/openapi.json` 里，且一条都没挂载**（`routes/` 下没有它的挂载点）。因此「补挂载会让 spec 多路径」不成立：spec 侧已经多出 33 条线上不可达的路径，只能在「补挂载让它们真的可达」与「注解与 spec 一并摘掉（需同步 `spec-floor-check` 的 floor）」之间二选一。#1985 只把其中 3 条破坏性操作从 `doc:write` 改成 `doc:admin`，**没有**动挂载与 spec 归属，所以本条照旧。
   - **T3 ✅ 已收口（#1985 / `50a3b9f9c9`）**：`tools/route-graph` 的 `perm_marks()` 新增 `require_permission_rw(read, write)` 分支，`rate_limit_config` 这类读写分流 router 不再被判「无门」；该文件 5 条注解同时由 `system:read/write` 改成 `system:rate-limit:read/write`。
   - **T4 仍 OPEN，已被 K81 认领为边界**：`openapi-gate`（W6-C）在 main 的 push 上被 path filter 跳过。K81 把该 job 拆成 `openapi-spec-gate` / `openapi-ast-gate` 两支并行后才有余量改 `if:`，所以不在 K80 内做。
   - **T5 新增（本轮不做）**：基线「可下调 5」的核销——按新实测下调 `docs/api/annotation-gate-baseline.json` 的 `total` / `per_file`。脚本提示的 5 个文件（notification 56、doc/handlers 11、iam/permission 4、iam/user/batch 3、permission_api 10）当前值已等于基线，下调属棘轮收紧，会让后续同类改动更容易红，单独一条 PR 做并写清 `reviewed_at`。
