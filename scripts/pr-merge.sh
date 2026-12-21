@@ -530,7 +530,12 @@ run_local_gates() {
 
   echo "→ 建立干净 worktree（head ${HEAD_SHA:0:9}）执行本地等价门禁"
   WORKTREE=$(mktemp -d "${TMPDIR:-/tmp}/topems-merge-XXXXXX")
-  trap cleanup EXIT INT TERM
+  # [2026-12-22] INT/TERM 的 handler 返回后 bash 会继续往下执行：先 cleanup 再照常跑门禁，
+  # 等于在已删除的 worktree 里继续执行，失败会被误读成「门禁红」。两类信号改为「清理 → 解除
+  # EXIT 陷阱 → 退出」，既不会双清理，也不会在被删目录里继续跑。
+  trap cleanup EXIT
+  trap 'cleanup; trap - EXIT; exit 130' INT
+  trap 'cleanup; trap - EXIT; exit 143' TERM
   git -C "$ROOT" fetch --no-tags --quiet origin "refs/pull/$PR/head" >/dev/null 2>&1 || true
   local wt_err=""
   if ! wt_err=$(git -C "$ROOT" worktree add --detach --quiet "$WORKTREE" "$HEAD_SHA" 2>&1); then
@@ -607,7 +612,9 @@ ruleset_fetch() { # 读规则集详情并缓存；name + target=branch 双校验
   local list_json id json name target
   if [[ -n "$RULESET_ID_LOCK" ]]; then
     json=$(gh api "repos/$REPO/rulesets/${RULESET_ID_LOCK}" 2>/dev/null || true)
-    [[ -n "$json" ]] || { echo "✗ 读不到规则集 id=${RULESET_ID_LOCK}（需要 admin 权限，write 身份一律 404）" >&2; return 1; }
+    # 读规则集对 write 身份通常是 200（2026-12-22 实测），只有写才是 admin；
+    # 真正「非 admin 读会 404」的是 legacy GET /branches/main/protection（见 K81 的 404 坑）。
+    [[ -n "$json" ]] || { echo "✗ 读不到规则集 id=${RULESET_ID_LOCK}（写需要 admin；读一般可读，此处多为权限或网络异常，勿据此断言无规则集）" >&2; return 1; }
     name=$(jq -r '.name // ""' <<<"$json")
     target=$(jq -r '.target // ""' <<<"$json")
     if [[ "$name" != "$RULESET_NAME" || "$target" != "branch" ]]; then
@@ -617,7 +624,7 @@ ruleset_fetch() { # 读规则集详情并缓存；name + target=branch 双校验
     RULESET_ID="$RULESET_ID_LOCK"; RULESET_JSON="$json"; return 0
   fi
   list_json=$(gh api "repos/$REPO/rulesets" 2>/dev/null || true)
-  [[ -n "$list_json" ]] || { echo "✗ 读不到规则集列表（需要 admin 权限，write 身份一律 404）" >&2; return 1; }
+  [[ -n "$list_json" ]] || { echo "✗ 读不到规则集列表（读一般可读，此处多为权限或网络异常，勿据此断言规则集不存在）" >&2; return 1; }
   id=$(jq -r --arg n "$RULESET_NAME" '[.[] | select(.name == $n and .target == "branch")][0].id // ""' <<<"$list_json")
   if [[ -z "$id" || "$id" == "null" ]]; then
     echo "✗ 找不到名为 ${RULESET_NAME} 且 target=branch 的规则集，拒绝改动" >&2
@@ -763,7 +770,26 @@ if [[ "$FAIL" -ne 0 ]]; then
       fi
       return "$bad"
     }
-    trap 'restore_admin_hatch' EXIT INT TERM
+    # [2026-12-22] 原来一行 `trap 'restore_admin_hatch' EXIT INT TERM` 有个洞：bash 的
+    # INT/TERM handler 返回后**不会退出**，而是从被中断处继续。于是 Ctrl-C / kill 的形态是
+    # 「先把 enforce_admins 与 bypass_actors 复原，然后照样执行 gh pr merge」——台账里已经写了
+    # 一行「临时开豁免」，但豁免其实已被撤掉，落下的是假痕迹（比缺行更危险）。
+    # 现在：EXIT 只负责正常收尾；INT/TERM 走 admin_hatch_abort，复原后显式退出，并解除 EXIT
+    # 陷阱避免二次复原。
+    admin_hatch_abort() { # $1=信号对应的退出码（130=INT 143=TERM）
+      trap - INT TERM
+      if ! restore_admin_hatch; then
+        trap - EXIT
+        echo "✗ 被中断且收尾失败：权限或豁免未完全复原，务必人工核对后再继续" >&2
+        exit 66
+      fi
+      trap - EXIT
+      echo "✗ 被中断，已复原权限与豁免后退出（未合并）" >&2
+      exit "$1"
+    }
+    trap 'restore_admin_hatch' EXIT
+    trap 'admin_hatch_abort 130' INT
+    trap 'admin_hatch_abort 143' TERM
     if [[ "$prot_was" == "true" ]]; then
       protection_set_enforce_admins false || { echo "✗ 临时关闭 enforce_admins 失败，未合并" >&2; exit 65; }
       RESTORE_PROT=1
