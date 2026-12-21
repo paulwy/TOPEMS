@@ -198,10 +198,17 @@ local_gate_allowed() { # local_gate_allowed <场景说明>
 # 语义（2026-12-22 收敛）：集内互批**不计入审批**，只作留痕。判定「有无独立评审」
 # 时一律跳过集内账号，所以作者属集内时，每次合入必须有至少一条集外评审（当前 hbtykj）。
 #
-# 为什么不是「集内一出现就判死」：main 上 `require_code_owner_review` 仍在，而 CODEOWNERS
-# 的 owner 恰好都在集内。若集内批准一出现就整单判死，正常双签（集内 owner 确认 + 集外
-# 独立评审）反而过不了门禁，只能被迫走 admin 绕过 —— #1991/#2000 就是这么来的。
-# 判「不计数」而不是「判死」，门禁才和实际流程同向。
+# 为什么不是「集内一出现就判死」：main 上 `require_code_owner_review` 仍在。若集内批准一出现
+# 就整单判死，正常双签（集内确认 + 集外独立评审）反而过不了门禁，只能被迫走 admin 绕过 ——
+# #1991/#2000 就是这么来的。判「不计数」而不是「判死」，门禁才和实际流程同向。
+#
+# [2026-12-22 #2017 后] 上一段的前提「CODEOWNERS 的 owner 恰好都在集内」已不成立：owner 收敛为
+# 集外账号 @hbtykj。由此多出一条口径分叉，读脚本时务必知道：**作者是集外账号（如 hbtykj）时，
+# 下面的 `if in_alias "$AUTHOR"` 整段不执行，脚本对「有无独立评审」不做任何判定**，而平台侧
+# require_code_owner_reviews 仍会卡（作者本人批准不计入）。所以这类 PR 必须走 §bypass 双锁并
+# 回填台账（见 .github/CODEOWNERS 顶部与 docs/ci/merge-bypass-runbook.md），
+# 自动化调用本脚本时也**不得**把「脚本放行」当成「已有独立评审」。
+# 将来若集外评审人增加到 2 人以上，判定应改为「按 owner 集合算」，而不是只看作者是否在集内。
 #
 # 可用 TOPEMS_SELF_ACCOUNTS 覆盖（逗号分隔）。
 SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-paulwy,topmap163,sqchc2}"
@@ -419,6 +426,9 @@ SELF_APPROVE=$(echo "$APPROVERS" | tr ',' '\n' | grep -Fx "$AUTHOR" || true)
 if [[ -n "$SELF_APPROVE" ]]; then
   echo "✗ 作者本人审批（${AUTHOR}），不得自审自合" >&2; FAIL=1
 fi
+# [2026-12-22 #2017] 本段只在「作者属集内」时执行。作者是集外账号（如 hbtykj）时，脚本对独立
+# 评审不做任何判定，平台侧的 require_code_owner_reviews 才兜——该账号作作者时自批不计，必须他人
+# 批准。所以集外作者的 PR 走 §bypass 双锁并回填台账，不要因为这里没报错就认为评审已满足。
 if in_alias "$AUTHOR"; then
   ALIAS_APPROVER=$(alias_approver "$APPROVERS")
   if [[ -n "$ALIAS_APPROVER" ]]; then
