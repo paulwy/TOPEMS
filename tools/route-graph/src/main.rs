@@ -472,6 +472,16 @@ fn perm_marks(e: &Expr, out: &mut Vec<String>) {
                         out.push(format!("{kind}:{v}"));
                     }
                 }
+                // 方法分流门：`require_permission_rw(read, write)`（读走第一个码、写走第二个）。
+                // 不识别它时整块路由的 perm 为空，Gate AG 会把「注解有码、真实有门」的路由
+                // 全判成 annotated_no_gate（rate_limit_config.rs 5 条即此形态）。
+                "require_permission_rw" => {
+                    for a in &c.args {
+                        if let Some(v) = lit_str(a) {
+                            out.push(v);
+                        }
+                    }
+                }
                 "require_mobile_write" => out.push("module-write:mobile".into()),
                 "admin_only" | "require_admin" => out.push("admin-only".into()),
                 "guarded" => {

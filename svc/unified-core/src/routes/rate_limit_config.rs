@@ -43,7 +43,7 @@ pub fn rate_limit_config_routes(state: &AppState) -> Router<AppState> {
     get,
     path = "/iam/v1/rate-limit/config",
     tag = "Core-System",
-    security(("BearerAuth" = ["system:read"])),
+    security(("BearerAuth" = ["system:rate-limit:read"])),
     responses(
         (status = 200, description = "查询多维度限流配置"),
         (status = 500, description = "服务内部错误")
@@ -58,7 +58,7 @@ pub async fn get_rate_limit_config(State(state): State<AppState>) -> ApiResponse
     put,
     path = "/iam/v1/rate-limit/config",
     tag = "Core-System",
-    security(("BearerAuth" = ["system:write"])),
+    security(("BearerAuth" = ["system:rate-limit:write"])),
     responses(
         (status = 200, description = "更新多维度限流配置"),
         (status = 500, description = "服务内部错误")
@@ -88,7 +88,9 @@ pub async fn update_rate_limit_config(
     post,
     path = "/iam/v1/rate-limit/config/reset",
     tag = "Core-System",
-    security(("BearerAuth" = ["system:write"])),
+    // 真实门在 create_routes() 的 require_permission_rw：读走 system:rate-limit:read、
+    // 写走 system:rate-limit:write。原来这里写 system:write，与挂载门不一致（Gate AG 4→5）。
+    security(("BearerAuth" = ["system:rate-limit:write"])),
     responses(
         (status = 200, description = "恢复默认限流配置并返回生效值"),
         (status = 500, description = "服务内部错误")
@@ -108,7 +110,7 @@ pub async fn reset_rate_limit_config(
     get,
     path = "/iam/v1/rate-limit/config/anti-replay",
     tag = "Core-System",
-    security(("BearerAuth" = ["system:read"])),
+    security(("BearerAuth" = ["system:rate-limit:read"])),
     responses(
         (status = 200, description = "查询非重放配置"),
         (status = 500, description = "服务内部错误")
@@ -125,7 +127,7 @@ pub async fn get_anti_replay_config(
     put,
     path = "/iam/v1/rate-limit/config/anti-replay",
     tag = "Core-System",
-    security(("BearerAuth" = ["system:write"])),
+    security(("BearerAuth" = ["system:rate-limit:write"])),
     responses(
         (status = 200, description = "更新非重放配置"),
         (status = 500, description = "服务内部错误")

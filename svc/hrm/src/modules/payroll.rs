@@ -170,7 +170,7 @@ pub fn create_routes() -> Router<ApiState> {
         (status = 200, description = "薪资周期统计成功", body = serde_json::Value),
         (status = 500, description = "服务器错误")
     ),
-    security(("bearerAuth" = []))
+    security(("BearerAuth" = []))
 )]
 /// 薪资首页统计卡：租户级聚合，不随列表分页/筛选变化
 pub async fn payroll_run_summary(
@@ -255,7 +255,7 @@ pub async fn payroll_run_summary(
         (status = 200, description = "获取薪资发放列表成功", body = serde_json::Value),
         (status = 500, description = "服务器错误")
     ),
-    security(("bearerAuth" = []))
+    security(("BearerAuth" = []))
 )]
 pub async fn list_payroll_runs(
     State(_state): State<ApiState>,
@@ -422,7 +422,7 @@ pub async fn create_payroll_run(
 
 #[utoipa::path(
     get,
-    security(("bearerAuth" = [])),
+    security(("BearerAuth" = [])),
     path = "/payroll-runs/{id}",
     params(
 ("id" = String, Path, description = "id")
@@ -577,7 +577,7 @@ struct PayrollSourceEmployee {
 
 #[utoipa::path(
     put,
-    security(("bearerAuth" = [])),
+    security(("BearerAuth" = [])),
     path = "/payroll-runs/{id}/calculate",
     params(
 ("id" = String, Path, description = "id")
@@ -734,7 +734,7 @@ pub async fn calculate_payroll_run(
 
 #[utoipa::path(
     put,
-    security(("bearerAuth" = [])),
+    security(("BearerAuth" = [])),
     path = "/payroll-runs/{id}/pay",
     params(
 ("id" = String, Path, description = "id")
@@ -835,7 +835,7 @@ pub async fn pay_payroll_run(
 
 #[utoipa::path(
     get,
-    security(("bearerAuth" = [])),
+    security(("BearerAuth" = [])),
     path = "/payroll-items",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -918,7 +918,7 @@ pub async fn list_payroll_items(
 
 #[utoipa::path(
     get,
-    security(("bearerAuth" = [])),
+    security(("BearerAuth" = [])),
     path = "/payroll-items/{id}",
     params(
 ("id" = String, Path, description = "id")
@@ -977,7 +977,7 @@ pub async fn get_payroll_item(
 
 #[utoipa::path(
     get,
-    security(("bearerAuth" = [])),
+    security(("BearerAuth" = [])),
     path = "/payroll-details",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1105,7 +1105,7 @@ pub async fn create_payroll_detail(
 /// 根据薪资发放记录生成财务凭证
 #[utoipa::path(
     post,
-    security(("bearerAuth" = [])),
+    security(("BearerAuth" = [])),
     path = "/payroll-runs/{id}/generate-voucher",
     params(
 ("id" = String, Path, description = "id")
@@ -1322,7 +1322,7 @@ pub struct PayrollSlip {
 
 #[utoipa::path(
     get,
-    security(("bearerAuth" = [])),
+    security(("BearerAuth" = [])),
     path = "/payroll-slips",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),

@@ -1209,7 +1209,7 @@ fn page_params(page: Option<i64>, page_size: Option<i64>) -> (i64, i64) {
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["doc:write"])),
+    security(("BearerAuth" = ["doc:admin"])),
     path = "/api/core/doc/workspaces/{workspace_id}",
     tag = "Doc",
     params(("workspace_id" = Uuid, Path, description = "工作区ID")),
@@ -1470,7 +1470,7 @@ pub async fn list_trash(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["doc:write"])),
+    security(("BearerAuth" = ["doc:admin"])),
     path = "/api/core/doc/workspaces/{workspace_id}/trash/{item_id}",
     tag = "Doc",
     params(
@@ -1506,7 +1506,7 @@ pub async fn delete_from_trash(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["doc:write"])),
+    security(("BearerAuth" = ["doc:admin"])),
     path = "/api/core/doc/workspaces/{workspace_id}/empty-trash",
     tag = "Doc",
     params(("workspace_id" = Uuid, Path, description = "工作区ID")),
