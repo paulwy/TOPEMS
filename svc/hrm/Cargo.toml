@@ -8,6 +8,9 @@ description = "TOPEMS-HRM 人力资源管理系统"
 
 [features]
 http-tests = []
+# 需要真实 PostgreSQL 的测试（发薪基数口径 / handler 分支）；默认关闭，
+# CI 的 db-tests job 起共享测试库后开启，本地手动跑：TEST_DATABASE_URL=... cargo test -p topems-hrm --features db-tests
+db-tests = []
 http_endpoint_tests = []
 
 [dependencies]
@@ -35,6 +38,7 @@ rand.workspace = true
 
 [dev-dependencies]
 reqwest = { workspace = true, features = ["json"] }
+topems-test-support = { path = "../../lib/test-support" }
 
 [[bin]]
 name = "topems-hrm"
