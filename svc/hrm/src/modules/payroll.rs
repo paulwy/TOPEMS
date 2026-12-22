@@ -624,16 +624,18 @@ pub async fn calculate_payroll_run(
         return ApiResponse::<PayrollRun>::not_found("薪资周期不存在或状态不正确");
     }
 
-    // 2) 真实聚合：active 员工 JOIN 最新 active 合同薪资（>0），无合同薪资者不参与发薪（不编造）
+    // 2) 真实聚合：发薪基数取「最新生效合同薪资」，没有生效合同则回退员工档案月薪
+    //    （`hrm.employees.monthly_salary`，与 /employees/stats 的月度薪资合计同源），
+    //    两者都为空/为 0 的员工不参与发薪——不做任何估算。
     let employees = sqlx::query_as::<_, PayrollSourceEmployee>(only_own_schema_query!(
         "hrm",
         r#"
         SELECT e.id AS employee_id,
                e.tenant_id AS tenant_id,
                e.bank_account AS bank_account,
-               c.salary AS gross_salary
+               COALESCE(c.salary, e.monthly_salary) AS gross_salary
         FROM hrm.employees e
-        JOIN LATERAL (
+        LEFT JOIN LATERAL (
             SELECT c.salary
             FROM hrm.contracts c
             WHERE c.employee_id = e.id
@@ -646,6 +648,8 @@ pub async fn calculate_payroll_run(
         ) c ON TRUE
         WHERE e.status = 'active'
           AND e.deleted_at IS NULL
+          AND COALESCE(c.salary, e.monthly_salary) IS NOT NULL
+          AND COALESCE(c.salary, e.monthly_salary) > 0
         "#
     ))
     .fetch_all(&mut **txn)
@@ -658,6 +662,14 @@ pub async fn calculate_payroll_run(
             return ApiResponse::<PayrollRun>::server_error("聚合在职员工薪资失败");
         }
     };
+
+    // 2.1) 空集合是业务可解释的状态，必须明确告知，而不是静默生成 0 元 0 人的薪资周期
+    if employees.is_empty() {
+        return ApiResponse::<PayrollRun>::error(
+            400,
+            "没有可参与发薪的员工：需要员工在职，且存在生效合同薪资或员工档案月薪（>0）",
+        );
+    }
 
     // 3) 逐条用真实法定计算引擎生成明细并落库（错误向上返回，不再 let _ = 吞错）
     let mut total_gross = BigDecimal::from(0);
