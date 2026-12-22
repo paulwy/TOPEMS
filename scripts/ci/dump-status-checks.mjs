@@ -128,6 +128,7 @@ function buildCatalog(url) {
         and n.nspname not like 'archive%'
         and c.relname not like '\\_deprecated\\_%'
         and c.relname not like 'drop\\_%'
+        and c.relname not like '\\_archive\\_%'
         and exists (
           select 1
           from unnest(con.conkey) k
@@ -178,6 +179,7 @@ function buildCatalog(url) {
         and n.nspname not like 'archive%'
         and c.relname not like '\\_deprecated\\_%'
         and c.relname not like 'drop\\_%'
+        and c.relname not like '\\_archive\\_%'
         and not exists (
           select 1 from pg_constraint con
           where con.conrelid = c.oid and con.contype = 'c'
