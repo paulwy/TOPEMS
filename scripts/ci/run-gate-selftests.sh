@@ -119,6 +119,7 @@ run "池直连+系统身份" python3 scripts/ci/check-pool-direct-system-scope.p
 run "依赖审计" node scripts/ci/check-dependency-audit.cjs --selftest
 run "OpenAPI 覆盖率" node scripts/ci/check-openapi-coverage.cjs --selftest
 run "RLS 策略形态" bash scripts/ci/check-rls-policy-shape.sh --selftest
+run "状态目录（CHECK 值解析 + 漂移判据双向）" node scripts/ci/dump-status-checks.mjs --selftest
 run "菜单权限码" node scripts/ci/check-menu-permission-codes.mjs --selftest
 run "test-ignore 必须写原因" node scripts/ci/check-test-ignore-reason.mjs --selftest
 run "search_path 必须带 env" node scripts/ci/check-search-path-env.mjs --selftest
