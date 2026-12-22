@@ -1453,7 +1453,6 @@ mod b3_collection_db_tests {
         .await
         .unwrap();
         tx.commit().await.expect("DDL 事务提交");
-
     }
 
     fn test_service(db: Db) -> FinanceService {
