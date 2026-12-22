@@ -88,14 +88,15 @@ async fn body_of(pool: sqlx::PgPool, status: Option<String>) -> Value {
 async fn insert_wave(pool: &sqlx::PgPool, number: &str, status: &str) {
     let tid = uuid::Uuid::new_v4();
     sqlx::query(
-        "INSERT INTO wms.wave_picks (id, org_id, tenant_id, wave_pick_number, wave_pick_type, warehouse_id, status, total_items, picked_items, total_quantity, picked_quantity) VALUES ($1, $2, $6, $3, 'standard', $4, $5, 10, 4, 100.5, 40.25)",
+        "INSERT INTO wms.wave_picks (id, org_id, tenant_id, wave_pick_number, wave_pick_type, warehouse_id, status, total_items, picked_items, total_quantity, picked_quantity) VALUES ($1, $2, $3, $4, 'standard', $5, $6, 10, 4, 100.5, 40.25)",
     )
+
     .bind(uuid::Uuid::new_v4())
     .bind(tid)
+    .bind(test_tenant())
     .bind(number)
     .bind(uuid::Uuid::new_v4())
     .bind(status)
-    .bind(test_tenant())
     .execute(pool)
     .await
     .unwrap();

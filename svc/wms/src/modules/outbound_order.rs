@@ -310,13 +310,10 @@ pub async fn create_outbound_order(
                                         customer_id, order_date, expected_ship_date, total_value,
                                         status, picking_status, packing_status, shipping_status,
                                         notes, created_at, updated_at, tenant_id, org_id)
-        VALUES ($1, $11, $2, 'sales', $3, $4, $5,
-               CASE WHEN $6::timestamptz IS NULL THEN NULL
+        VALUES ($1, $2, $3, 'sales', $4, $5, $6, CASE WHEN $6::timestamptz IS NULL THEN NULL
                     ELSE date_trunc('day', $6::timestamptz AT TIME ZONE 'Asia/Shanghai')
                          AT TIME ZONE 'Asia/Shanghai'
-               END,
-               $7,
-               $13, $14, $14, $14, $8, $9, $10, $11, $12)
+               END, $7, $8, $9, $9, $9, $10, $11, $12, $13, $14)
         RETURNING id, organization_id as tenant_id, order_number, warehouse_id, warehouse_name,
                   customer_id, customer_name, created_at as order_date, 
                   expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
@@ -327,20 +324,21 @@ pub async fn create_outbound_order(
                   created_at, updated_at
         "#
     ))
+
     .bind(id)
+    .bind(tenant_id)
     .bind(&req.order_number)
     .bind(warehouse_id)
     .bind(req.customer_id)
     .bind(req.order_date)
-    .bind(req.expected_delivery)
     .bind(req.total_amount)
+    .bind(OutboundStatus::DEFAULT.as_db_str())
+    .bind(crate::modules::outbound_execution_status::OutboundExecutionStatus::DEFAULT.as_db_str())
     .bind(&req.remarks)
     .bind(now)
     .bind(now)
     .bind(tenant_id)
     .bind(org_id)
-    .bind(OutboundStatus::DEFAULT.as_db_str())
-    .bind(crate::modules::outbound_execution_status::OutboundExecutionStatus::DEFAULT.as_db_str())
     .fetch_one(&mut **txn)
     .await;
 
@@ -940,8 +938,7 @@ pub async fn create_outbound_order_item(
                                               specification, batch_number, lot_number, serial_number,
                                               requested_quantity, unit, source_location_id, unit_price,
                                               total_value, notes, created_at, updated_at, tenant_id, org_id)
-        VALUES ($1, $19, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-                $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
         RETURNING id, line_number, material_code, material_name, specification, batch_number,
                   requested_quantity::float8, reserved_quantity, picked_quantity, packed_quantity, shipped_quantity, unit,
                   source_location_id, source_location_code, destination_location_id, destination_location_code,
@@ -949,7 +946,9 @@ pub async fn create_outbound_order_item(
                   created_at, updated_at
         "#),
     )
+
     .bind(item_id)
+    .bind(tenant_id)
     .bind(id)
     .bind(req.line_number)
     .bind(&req.material_code)

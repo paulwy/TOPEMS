@@ -91,7 +91,7 @@ async fn insert_shift(pool: &sqlx::PgPool, user_name: &str, status: &str) {
     sqlx::query(
         r#"INSERT INTO wms.labor_shifts
            (id, organization_id, tenant_id, user_id, user_name, shift_date, status, org_id)
-           VALUES ($1, $2, $3, $4, $5, CURRENT_DATE, $6, $2)"#,
+           VALUES ($1, $2, $3, $4, $5, CURRENT_DATE, $6, $7)"#,
     )
     .bind(uuid::Uuid::new_v4())
     .bind(uuid::Uuid::new_v4())
@@ -99,6 +99,7 @@ async fn insert_shift(pool: &sqlx::PgPool, user_name: &str, status: &str) {
     .bind(uuid::Uuid::new_v4())
     .bind(user_name)
     .bind(status)
+    .bind(uuid::Uuid::new_v4())
     .execute(pool)
     .await
     .unwrap();
