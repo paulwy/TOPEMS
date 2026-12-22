@@ -37,12 +37,16 @@ while [[ $# -gt 0 ]]; do
 done
 
 # 基础设施特征串。宁可漏判（落到 unknown，需要人看）也不要错判成 infra。
-# 2026-12-22 补：Set up job 阶段的 action 解析超时、编译产物 0 字节写入失败、
-# artifact 上传被重置，这三种都不在代码里，日志特征见 docs/ci/pr-backlog-and-gate-hygiene-2026-12-14.md。
-# 通用 Node 错误串（ECONNRESET / socket hang up）**不许裸写**：前端 job 的真红同样会打
-# `Error: socket hang up`（mock server 被改动弄成提前断连），裸串会把真回归判成 infra 去重跑。
-# 只有和 artifact/上传语境同行出现才认；artifact 服务侧的 RPC 名 CreateArtifact 本身已够特异。
-INFRA_PATTERN='download has timed out|Failed to download archive|Failed to resolve action download info|HTTP request timed out after 00:|failed to map object file|CreateArtifact|upload-artifact.*(ECONNRESET|socket hang up)|sccache.*(Connection reset|Failed to send data|server failed to start)|The runner has received a shutdown|runner lost communication|No space left on device|The self-hosted runner lost communication'
+# 2026-12-22 补：Set up job 阶段的 action 解析超时（`Failed to resolve action download info`）、
+# 编译产物 0 字节写入失败（`failed to map object file`），这两类都不在代码里，
+# 日志特征见 docs/ci/pr-backlog-and-gate-hygiene-2026-12-14.md。
+# 通用 Node 错误串（ECONNRESET / socket hang up）**不许写**，也不做「同 artifact 语境才认」的窄化：
+# 前端 job 的真红同样会打 `Error: socket hang up`（mock server 被改动弄成提前断连），
+# 而且 upload-artifact 那条分支至今没有实测样本——没有样本兜底的正则就是下次误判的第一个嫌疑人。
+# artifact 服务侧的 RPC 名 CreateArtifact 本身已够特异，足以覆盖这一类。
+# 同理删掉过宽的 `HTTP request timed out after 00:`：它与 `Failed to resolve action download info`
+# 是同一次失败的两条注解，单独留着会把前端测试里真打出来的 .NET / Azure SDK 形态超时判成 infra。
+INFRA_PATTERN='download has timed out|Failed to download archive|Failed to resolve action download info|failed to map object file|CreateArtifact|sccache.*(Connection reset|Failed to send data|server failed to start)|The runner has received a shutdown|runner lost communication|No space left on device|The self-hosted runner lost communication'
 AGGREGATORS='ci-fast|Quality Gate|quality-gate'
 
 # 判据唯一的实现：主循环与 --selftest 都只调 decide_kind()，
