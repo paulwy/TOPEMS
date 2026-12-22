@@ -241,6 +241,48 @@ System.IO.IOException: Unable to read data from the transport connection: Operat
 3. 读某一实例 `_diag/Runner_*.log` 结尾确认是 `Operation canceled` 还是别的异常。
 4. 宿主 `ping` + WSL `ping` 同一目标对比，判断丢包在宿主之外还是 WSL NAT 之内。
 
+## 5.8 2026-12-22 K82：`ci-fast` 对「零 step / ≈600s」的掉线按 infra-error 处置，不算代码红
+
+**症状**（#2014）：自托管 job 一个 step 都没跑（`steps=0`）、整 job 卡 **600s±**、GitHub 记
+`conclusion=failure`，`_diag` 日志也拿不到。它和「门禁跑了并判不通过」在 `needs` 结果里
+长得一模一样：`failure`。于是 `ci-fast` 把整轮打成红，required check 变红，PR 卡死。
+
+**实测**（#2023，2026-12-22 06:00 前后）：
+
+| job | runner | steps | 墙钟 |
+|---|---|---|---|
+| `Gate ST · 门禁自证`（`157402003004`） | `topems-ws03-03` | **0** | 05:53:45→06:03:49 = **604s** |
+| `Frontend Build & Bundle Check`（`157387454824`） | `topems-ws03-03` | 1（checkout） | 05:24:29→05:39:48 = **919s**，后被取消 |
+
+同一条 run 其余 9 条 need 全绿，`ci-fast` 唯独因 `gate-selftest=failure` 判红——当时
+`#2023` 已 APPROVED，只差这一条 check。
+
+**处置口径**（写进 `ci.yml` 的 `ci-fast`「汇总上游轻量门禁结论」步骤）：三条**同时**成立才豁免。
+
+1. 本 run 里该 need 对应 job 的 `conclusion=failure`；
+2. 该 job 的 `steps` 数组长度为 **0**（真门禁红必然跑过 checkout + 判定，`steps>0`）；
+3. 该 job 墙钟时长落在 **[540, 720] s**（≈600s 的 runner 心跳/退出超时带）。
+
+且只对 `INFRA_RED_ALLOW` **白名单**生效（默认 `gate-selftest`，不自动扩大）。命中时：
+
+- 日志打 `INFRA：…` + `::warning title=infra-red::…`，并写进 Step Summary；
+- 该 need 从「未知结论」里剔除，其余 need 照原 K60 口径判（有别的真红仍然红）；
+- **fail-closed**：权限缺失、API 失败、时长/`steps` 读不到 → 不豁免，仍按红处理。
+
+实现约束：
+
+- 数据源 = `GET /repos/{repo}/actions/runs/{run_id}/jobs?per_page=100`，故 `ci-fast` job 需要
+  `permissions: {contents: read, actions: read}`（原来没有 job 级 permissions）。
+- need 的键是 YAML job id，API 里是 `name:`，映射**现读 `.github/workflows/ci.yml`**，不硬编码表。
+- 写成 `run: |` 里的内联 python，**不新增** `scripts/ci/*.py`：`gate-selftest-coverage.py --check`
+  会把 `ci.yml` 引用的 `scripts/*` 计入自证覆盖率分母，加一个无 `--selftest` 的脚本会把覆盖率
+  打下基线、反而制造 Gate ST 红。
+- 离线夹具：`CI_FAST_JOBS_JSON` 指向 jobs JSON（`{"jobs":[…]}` 或裸数组均可），用于本机断言；
+  生产环境不设该变量，直接查 API。
+
+**边界**：这条豁免只解决「红得莫名其妙且没跑过任何 step」的那一类。`steps>0` 的真红、超过
+720s 的长跑红、非白名单 job 的红，全部不受影响。豁免命中后**仍应重跑该 job** 取得真实结论
+（重跑由 `scripts/pr-merge.sh` / 人工触发，豁免本身不代替门禁）。
 
 ## 6. 仍然守 hosted 的作业，以及理由
 
@@ -351,3 +393,4 @@ PY
 | 2026-12-16 | 定论：WS10 出口是 100 Mbps 的 `以太网 5`（10G 那块无网关不可用），broker 长轮询 `Operation canceled` → 重试耗尽 → Listener 退出、job 记 Canceled；停 6 个空闲实例后丢包不变，问题在宿主出口而非实例数 | 本节 §5.7 |
 | 2026-12-20 | #1838 同步 main 后只保留 3 处仍高于 main 的阈值（`mes-online-check` 40→55、`runtime-sql-contract-gate` 45→60、`migration-test` 30→45）。其余 10 个 job main 已更宽（`db-tests` 120、`rust-smoke` 75、`cargo-check` 75、`cargo-test` 60、`openapi-gate` 70、`rust-lint` 45、`hrm-setup-smoke` 45、`lighthouse` 25、`ci-fast` 20、`frontend-build` 15），整包合入会反向收窄、重新制造「跑满阈值被 cancel」 | #1838（维护者代做） |
 | 2026-12-22 | K82：`rust-lint` 45→75（预算表同步改），依据 `openapi-spec-gate` 冷编 54:52；同时给 `rust-lint` 加 preflight/failure 两段宿主快照（loadavg / Runner.Worker / sccache / df / iostat），并把 `pgrep -c … \|\| echo 0` 的「打两行」写法统一为 `ps -eo args \| grep -c '[R]unner.Worker'`，另计「并发 job 工作区数」 | #2023 |
+| 2026-12-22 | K82：`ci-fast` 聚合加「零 step / 540–720s 判 infra-error 不算代码红」口径（白名单默认只 `gate-selftest`，读本 run 的 jobs 判定，fail-closed），依据 #2014 的 `steps=0 / 604s` 两例；`ci-fast` 因此新增 `permissions: contents: read, actions: read` | 本文 §5.8 / #2014 |
