@@ -795,3 +795,30 @@ protoc --version   # 期望 libprotoc 3.21.x 或更高
 ```
 
 判定：job 日志里出现 `WARN: 本 job 无 protoc` 就是宿主没装；出现 `protoc 源不可用，换下一个` 说明在联网下载，正常路径本不该走到这里。
+
+## 十四、job「无日志红」：控制面 renewjob 超时，先重跑再查（2026-12-22）
+
+**现象**：`Gate ST` 在 `topems-ws07-02` 上「跑了 12 分钟才红」，但 `steps` 为空、attempt 的日志 zip 里没有这个 job。看着像卡住，其实是**一个 step 都没跑**——job 在「消息下发」阶段被服务端撤销了。同机重跑 attempt 2 只用 8m54s 就绿。
+
+**判据**（与 K82 同一口径，三条同时成立才算）：
+
+```bash
+# 1) job 判红但 steps 空 / 全 skipped
+gh run view <run_id> --json jobs --jq '.jobs[] | select(.name|test("Gate ST")) | {conclusion, steps: [.steps[]|.conclusion]}'
+# 2) 该 attempt 的日志 zip 里没有这个 job 的目录（其余 job 都在）
+gh api repos/paulwy/TOPEMS/actions/runs/<run_id>/attempts/<n>/logs > a.zip && unzip -l a.zip | grep 'Gate ST' || echo "无该 job 日志"
+# 3) 到 job 落的那台宿主 WSL 里看 diag：出现 renewjob 超时 + kill running worker + exit 137
+grep -a 'renewjob timed out\|kill running worker\|exit code 137' /opt/gh/runner-<n>/_diag/Runner_*.log | tail
+```
+
+`/opt/gh/runner-<n>` 与 `topems-wsXX-0n` 的对应用 `grep agentName /opt/gh/runner-<n>/.runner` 核（ws07 是 runner-2 = `topems-ws07-02`）。
+
+**处置**：这类红**直接 `gh run rerun --failed`**，不要查 diff、不要加 `timeout-minutes`（job 没进入执行，超时参数不参与）。同时按 lane 记数观察出口质量：
+
+```bash
+for i in 1 2 3 4; do printf 'runner-%s %s\n' "$i" "$(cat /opt/gh/runner-$i/_diag/Runner_*.log | grep -ac 'renewjob timed out')"; done
+```
+
+2026-12-19~22 三天基线：r1=6 / r2=19 / r3=1 / r4=3。r2 明显偏高，若一周内再现 ≥3 次，再查 `192.168.130.0/24` → `run-actions-*.actions.githubusercontent.com` 的链路质量（同 §13.7 的「出口不稳」家族，端点不同）。
+
+**不要混判**：日志里有 `The runner has received a shutdown signal` 的是 §七 的 WSL 会话回收；有 step 日志且 `Run gate selftests` 自己非 0 的才是内容性失败。前者见 §七，后者不是本条。详见 K82。
