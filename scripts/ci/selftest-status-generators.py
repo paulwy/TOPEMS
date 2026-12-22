@@ -172,9 +172,17 @@ def run(cmd):
 
 
 def db_reachable() -> bool:
-    """CI 的 Gate ST job 不带 Postgres；候选 SQL 判据需要读库内枚举。"""
-    r = subprocess.run(['psql', DSN, '-tAc', 'select 1'],
-                       capture_output=True, text=True, timeout=30)
+    """CI 的 Gate ST job 不带 Postgres；候选 SQL 判据需要读库内枚举。
+
+    2026-12-22：机器上连 psql 客户端都没有时，subprocess.run 抛
+    FileNotFoundError，整个自证以 traceback 收场（Gate ST 在 main 上常驻红的
+    一半原因）。客户端缺失等价于「库不可达」，按 SKIP 口径返回 False。
+    """
+    try:
+        r = subprocess.run(['psql', DSN, '-tAc', 'select 1'],
+                           capture_output=True, text=True, timeout=30)
+    except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
+        return False
     return r.returncode == 0
 
 

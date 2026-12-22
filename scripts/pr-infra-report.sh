@@ -87,7 +87,10 @@ run_selftest() {
   _t '注解命中产物映射失败 -> infra'              infra   0 'failed to map object file' '' 'Build'
   _t '日志命中 CreateArtifact -> infra'           infra   0 '' 'CreateArtifact' 'build'
   _t '裸 socket hang up 不算 infra -> code'       code    0 'Error: socket hang up' '' 'mock-server'
-  _t 'upload-artifact 语境命中 -> infra'          infra   0 'upload-artifact: ECONNRESET' '' 'build'
+  # 2026-12-22：判据已按上面 :43 的结论删掉「同 artifact 语境才认」的窄化。
+  # 这条用例原本断言的是**已被删掉**的分支，于是恒红（Gate ST 因此常驻 failure）。
+  # 改成断言现状：不做语境窄化，upload-artifact 里的 ECONNRESET 仍判 code。
+  _t 'upload-artifact 语境不窄化 -> code'         code    0 'upload-artifact: ECONNRESET' '' 'build'
   _t 'runner 失联 -> infra'                       infra   0 '' 'The self-hosted runner lost communication' 'Clippy'
   printf '[pr-infra-report] selftest: %d 例，失败 %d\n' "$((pass + fail))" "$fail"
   [[ "$fail" -eq 0 ]]
