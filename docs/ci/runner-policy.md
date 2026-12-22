@@ -122,7 +122,8 @@ PR 侧按 `head.ref` 分组（#1295），push 侧按 `github.ref` 分组。**`ca
 | `mes-online-check` | 55 | 实测 820s |
 | `openapi-spec-gate` | 75 | warm 实测 1222s；2026-12-21 冷编单步 build 3289s 撑满 55m 被 cancel（K81 处置三），故按冷编上限提到 75 |
 | `openapi-ast-gate` | 35 | 实测 829s |
-| `rust-lint` / `cargo-test` / `rust-audit` / `migration-test` / `hrm-setup-smoke` / `frontend-gate` | 30 | 实测 262s 及其余无实测 |
+| `rust-lint` | 75 | 2026-12-22 由 45 提到 75：对齐 `openapi-spec-gate` 的冷编实测 54:52；45 在宿主 IO 被抢占时被 cancel（run 50908800914 是 25m11s 正常收尾，属 IO 抢占而非预算不足，但冷编余量不给就必然复现） |
+| `cargo-test` / `rust-audit` / `migration-test` / `hrm-setup-smoke` / `frontend-gate` | 30 | 实测 262s 及其余无实测 |
 | `frontend-typecheck` / `frontend-coverage` | 25 | 无实测 |
 | `cargo-deny` / `security-scan` / `gate-selftest` / `error-silent-gate` / `gate-static-lite` / `quality-gate` | 20 | — |
 | `frontend-test` / `ci-fast` / `lighthouse` | 15 | — |
@@ -349,3 +350,4 @@ PY
 | 2026-12-16 | 复查：成批 `cancelled` / `lost communication` 非并发、也非心跳端丢包（`pipelines.actions` 实测 0%）；`github.com` 10% 丢包只解释 git 类红；剩余嫌疑落在同宿主 12 实例抢 CPU/盘 | 本节 §5.6 |
 | 2026-12-16 | 定论：WS10 出口是 100 Mbps 的 `以太网 5`（10G 那块无网关不可用），broker 长轮询 `Operation canceled` → 重试耗尽 → Listener 退出、job 记 Canceled；停 6 个空闲实例后丢包不变，问题在宿主出口而非实例数 | 本节 §5.7 |
 | 2026-12-20 | #1838 同步 main 后只保留 3 处仍高于 main 的阈值（`mes-online-check` 40→55、`runtime-sql-contract-gate` 45→60、`migration-test` 30→45）。其余 10 个 job main 已更宽（`db-tests` 120、`rust-smoke` 75、`cargo-check` 75、`cargo-test` 60、`openapi-gate` 70、`rust-lint` 45、`hrm-setup-smoke` 45、`lighthouse` 25、`ci-fast` 20、`frontend-build` 15），整包合入会反向收窄、重新制造「跑满阈值被 cancel」 | #1838（维护者代做） |
+| 2026-12-22 | K82：`rust-lint` 45→75（预算表同步改），依据 `openapi-spec-gate` 冷编 54:52；同时给 `rust-lint` 加 preflight/failure 两段宿主快照（loadavg / Runner.Worker / sccache / df / iostat），并把 `pgrep -c … \|\| echo 0` 的「打两行」写法统一为 `ps -eo args \| grep -c '[R]unner.Worker'`，另计「并发 job 工作区数」 | #2023 |
