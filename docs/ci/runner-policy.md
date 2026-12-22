@@ -263,7 +263,8 @@ System.IO.IOException: Unable to read data from the transport connection: Operat
 2. 该 job 的 `steps` 数组长度为 **0**（真门禁红必然跑过 checkout + 判定，`steps>0`）；
 3. 该 job 墙钟时长落在 **[540, 720] s**（≈600s 的 runner 心跳/退出超时带）。
 
-且只对 `INFRA_RED_ALLOW` **白名单**生效（默认 `gate-selftest`，不自动扩大）。命中时：
+且只对 `INFRA_RED_ALLOW` **白名单**生效（默认 `gate-selftest,frontend-gate`——这两条都有实测的
+600s 带零 step 掉线；不自动扩大，加新项要带现场证据）。命中时：
 
 - 日志打 `INFRA：…` + `::warning title=infra-red::…`，并写进 Step Summary；
 - 该 need 从「未知结论」里剔除，其余 need 照原 K60 口径判（有别的真红仍然红）；
