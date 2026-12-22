@@ -44,6 +44,23 @@ const ReplenishmentPage: React.FC = () => {
   });
   const statistics = statisticsQuery.data;
 
+  // 后端 statistics 仅聚合建议维度；订单总数/完成数由订单列表接口单独统计
+  const orderStatsQuery = useQuery({
+    queryKey: [...QUERY_KEYS.AD_HOC.WMS_REPLENISHMENT_STATISTICS_BASE, 'orders'],
+    queryFn: async () => {
+      const [all, done] = await Promise.all([
+        wmsApi.smartReplenishment.listOrders({ page: 1, page_size: 1 }),
+        wmsApi.smartReplenishment.listOrders({ page: 1, page_size: 1, status: 'completed' }),
+      ]);
+      return {
+        total: all.data?.total ?? 0,
+        completed: done.data?.total ?? 0,
+      };
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+  const orderStats = orderStatsQuery.data;
+
   const confirmOrderMutation = useMutation({
     mutationFn: (id: string) => wmsApi.smartReplenishment.confirmOrder(id),
     onSuccess: () => {
@@ -333,7 +350,7 @@ const ReplenishmentPage: React.FC = () => {
           variant='body2'
           sx={{ color: 'text.secondary' }}
         >
-          {i18n.t('pages.replenishment_page.k0')}
+          {i18n.t('pages.replenishment_page.card_suggestion_total')}
         </Typography>
         <Typography
           variant='h5'
@@ -364,14 +381,14 @@ const ReplenishmentPage: React.FC = () => {
             variant='body2'
             sx={{ color: 'text.secondary' }}
           >
-            {i18n.t('pages.replenishment_page.k1')}
+            {i18n.t('pages.replenishment_page.card_active_suggestion')}
           </Typography>
         </Stack>
         <Typography
           variant='h5'
           sx={{ fontWeight: 700, color: 'var(--warning-text)' }}
         >
-          {statistics?.pending_suggestions || 0}
+          {statistics?.active_count || 0}
         </Typography>
       </Box>
       <Box
@@ -387,13 +404,13 @@ const ReplenishmentPage: React.FC = () => {
           variant='body2'
           sx={{ color: 'text.secondary' }}
         >
-          {i18n.t('pages.replenishment_page.k2')}
+          {i18n.t('pages.replenishment_page.card_order_total')}
         </Typography>
         <Typography
           variant='h5'
           sx={{ fontWeight: 700, color: 'var(--info-text)' }}
         >
-          {statistics?.total_orders || 0}
+          {orderStats?.total || 0}
         </Typography>
       </Box>
       <Box
@@ -409,13 +426,13 @@ const ReplenishmentPage: React.FC = () => {
           variant='body2'
           sx={{ color: 'text.secondary' }}
         >
-          {i18n.t('pages.replenishment_page.k3')}
+          {i18n.t('pages.replenishment_page.card_completed_order')}
         </Typography>
         <Typography
           variant='h5'
           sx={{ fontWeight: 700, color: 'var(--success-text)' }}
         >
-          {statistics?.completed_orders || 0}
+          {orderStats?.completed || 0}
         </Typography>
       </Box>
     </Box>

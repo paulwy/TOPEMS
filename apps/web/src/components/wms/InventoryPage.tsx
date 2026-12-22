@@ -12,26 +12,26 @@ import i18n from '@/i18n';
 
 const InventoryStats: React.FC = () => {
   const theme = useTheme();
-  const { data: stats } = useQuery({
+  const { data: summary } = useQuery({
     queryKey: QUERY_KEYS.AD_HOC.WMS_INVENTORY_ALERT_STATS_BASE,
     queryFn: async () => {
       const response = await wmsApi.inventoryAlerts.getStatistics();
-      if (response.success && response.data) {
-        return response.data;
+      if (response.success && response.data?.summary) {
+        return response.data.summary;
       }
       return null;
     },
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: inventory = [] } = useQuery({
+  const { data: inventoryTotal = 0 } = useQuery({
     queryKey: QUERY_KEYS.WMS.INVENTORY,
     queryFn: async () => {
       const response = await wmsApi.inventory.list({ page: 1, page_size: 1 });
       if (response.success && response.data) {
-        return response.data.items || [];
+        return response.data.total ?? 0;
       }
-      return [];
+      return 0;
     },
     staleTime: 5 * 60 * 1000,
   });
@@ -39,7 +39,7 @@ const InventoryStats: React.FC = () => {
   const statCards = [
     {
       label: i18n.t('pages.inventory_page.k0'),
-      value: stats?.total_alerts || inventory.length,
+      value: inventoryTotal,
       color: theme.palette.info[700],
       bgColor: 'grey.100',
       icon: (
@@ -51,7 +51,7 @@ const InventoryStats: React.FC = () => {
     },
     {
       label: i18n.t('pages.inventory_page.k1'),
-      value: stats?.low_stock_count || 0,
+      value: summary?.below_min_count || 0,
       color: 'warning.700',
       bgColor: 'warning.light',
       icon: (
@@ -62,8 +62,8 @@ const InventoryStats: React.FC = () => {
       ),
     },
     {
-      label: i18n.t('pages.inventory_page.k2'),
-      value: stats?.pending_alerts || 0,
+      label: i18n.t('pages.inventory_page.card_out_of_stock'),
+      value: summary?.out_of_stock_count || 0,
       color: 'error.main',
       bgColor: theme.palette.error[50],
       icon: (
@@ -75,7 +75,7 @@ const InventoryStats: React.FC = () => {
     },
     {
       label: i18n.t('pages.inventory_page.k3'),
-      value: stats?.total_alerts || 0,
+      value: summary?.total_alerts || 0,
       color: 'success.700',
       bgColor: 'success.50',
       icon: (

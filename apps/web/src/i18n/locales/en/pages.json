@@ -2118,6 +2118,7 @@
       "k1": "Low Inventory Early Warning",
       "k2": "Pending Early Warning",
       "k3": "Early Warning Total Count",
+      "card_out_of_stock": "Out-of-stock Warning",
       "k8": "Inventory Management"
     },
     "location_page": {
@@ -2164,7 +2165,11 @@
       "k3": "Suggestion Not Supported Delete",
       "k4": "Suggestion",
       "k5": "Replenishment Order",
-      "k6": "Replenishment Order"
+      "k6": "Replenishment Order",
+      "card_suggestion_total": "Total Suggestions",
+      "card_active_suggestion": "Active Suggestions",
+      "card_order_total": "Replenishment Orders",
+      "card_completed_order": "Completed Orders"
     },
     "supplier_detail_page": {
       "k0": "Supplier Details"

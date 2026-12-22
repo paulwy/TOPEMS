@@ -515,16 +515,35 @@ export interface InventoryAlertRecord {
   updated_at: string;
 }
 
-export interface InventoryAlertStatistics {
+/** 预警汇总字段（与后端 wms.inventory_alert AlertSummary 对齐） */
+export interface InventoryAlertStatisticsSummary {
   total_alerts: number;
-  pending_alerts: number;
-  confirmed_alerts: number;
-  low_stock_count: number;
-  over_stock_count: number;
-  expiry_count: number;
   critical_count: number;
   warning_count: number;
   info_count: number;
+  below_min_count: number;
+  above_max_count: number;
+  reorder_count: number;
+  expiry_count: number;
+  out_of_stock_count: number;
+}
+
+/**
+ * 预警统计：后端 GET /api/wms/inventory-alerts/statistics 返回嵌套结构
+ * `{ summary, alerts_by_warehouse, alerts_by_material }`，不是扁平字段。
+ */
+export interface InventoryAlertStatistics {
+  summary: InventoryAlertStatisticsSummary;
+  alerts_by_warehouse: Array<{
+    warehouse_id?: string;
+    warehouse_name?: string;
+    alert_count: number;
+  }>;
+  alerts_by_material: Array<{
+    material_code: string;
+    material_name: string;
+    alert_count: number;
+  }>;
 }
 
 export interface AlertPaginationParams extends PaginationParams {
@@ -621,17 +640,18 @@ export interface SafetyStockSetting {
   updated_at: string;
 }
 
+/**
+ * 补货建议统计：后端 GET /api/wms/smart-replenishment/statistics 仅聚合建议维度，
+ * 不含补货订单数量；订单总数/完成数由订单列表接口单独统计。
+ */
 export interface ReplenishmentStatistics {
   total_suggestions: number;
-  pending_suggestions: number;
-  processed_suggestions: number;
-  total_orders: number;
-  pending_orders: number;
-  in_progress_orders: number;
-  completed_orders: number;
-  total_cost?: number;
-  low_stockitems: number;
-  safety_stockitems: number;
+  draft_count: number;
+  active_count: number;
+  confirmed_count: number;
+  urgent_count: number;
+  high_count: number;
+  total_suggested_quantity: number;
 }
 
 export interface CreateReplenishmentOrderRequest {
