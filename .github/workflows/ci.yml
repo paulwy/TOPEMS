@@ -4441,36 +4441,54 @@ jobs:
     # 通用标签下永远排在新 run 的重作业之后，收尾专用 lane 才能让 run 按时收敛。
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","tail"]') }}
     timeout-minutes: 20
+    # [K82 · 2026-12-22] 归类要读 PR 的 check-runs（checks: read）、job 的步骤明细
+    # （actions: read）和 PR 的 head（pull-requests: read）。缺权限时
+    # scripts/pr-infra-report.sh 会落到 unknown，本步骤随之按红——fail-closed，不静默放行。
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: 汇总上游轻量门禁结论
+        id: ci-fast-summary
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # 归类只认一个源头：scripts/pr-infra-report.sh（判据见该脚本头部与 K82 台账）。
+          # 本步骤不内联第二套判据——要改「什么算 infra」，先改那个脚本。
+          # 默认 true：归类为 infra 时放行（此时并未取得该门禁结论，合并前必须 rerun）。
+          # 仓库变量置 false 则退回「有红一律红」，用于临时收紧。
+          TOPEMS_INFRA_ALLOW_GREEN: ${{ vars.CI_FAST_INFRA_ALLOW_GREEN || 'true' }}
         run: |
-          set -e
-          echo '${{ toJSON(needs) }}' > ${RUNNER_TEMP:-/tmp}/ci-fast-needs.json
+          set -uo pipefail
+          NEEDS_JSON="${RUNNER_TEMP:-/tmp}/ci-fast-needs.json"
+          echo '${{ toJSON(needs) }}' > "$NEEDS_JSON"
           python3 - <<'PYEOF'
           import json, os, sys
+
           _tmp = os.environ.get('RUNNER_TEMP') or '/tmp'
           needs = json.load(open(os.path.join(_tmp, 'ci-fast-needs.json')))
           # [K60 · 2026-12-13] cancelled 不是红：与 scripts/pr-merge.sh 的六分类对齐。
           # runner 掉线 / 服务重启 / 被并发组掐掉单个邻居，GitHub 把该 job 记成 cancelled，
           # 而门禁本身并没有判「不通过」。#1558、#1562 都因此把 ci-fast 打成红：整轮明明
           # 只差兄弟项没跑完，却让 required check 变成红，重跑又把整轮再取消一次。
-          # 判据：failure → 红；cancelled 少量 → WARN 放行（真正的判定交给重跑与
-          # pr-merge.sh 的 `state=cancelled`）；cancelled 过半 → 红（整轮报废，不能代表跑过）。
+          # 判据：failure → 红（下一步再按 pr-infra-report.sh 归类）；cancelled 少量 → WARN 放行；
+          # cancelled 过半 → 红（整轮报废，不能代表跑过）。
+          # [K82 · 2026-12-22] 本段不再自己判「零 step / 墙钟」——那是 infra 归类，
+          # 唯一源头是 scripts/pr-infra-report.sh（见 K82 台账轨一/轨二）。
+          # 退出码约定：0=全绿；1=硬红（判据根缺失 / 未知结论 / 过半取消）；2=有 failure，待归类。
           results = {name: (info or {}).get('result') for name, info in needs.items()}
           for name, r in results.items():
               print(f'  {name}: {r}')
-          bad = [f'{n}={r}' for n, r in results.items() if r == 'failure']
+          failed = [n for n, r in results.items() if r == 'failure']
           cancelled = [n for n, r in results.items() if r == 'cancelled']
           total = len(results)
           if total == 0:
               print('FAIL：读不到任何上游结论（判据根缺失，不能当绿）')
-              sys.exit(1)
-          if bad:
-              print('FAIL：轻量门禁有红 -> ' + ', '.join(bad))
               sys.exit(1)
           if cancelled and len(cancelled) * 2 >= total:
               print('FAIL：轻量门禁过半被取消（整轮未判定，不能当绿）-> '
@@ -4481,13 +4499,69 @@ jobs:
                     + ', '.join(cancelled))
               print('      合并闸门仍由 scripts/pr-merge.sh 的 cancelled 语义把关，'
                     'main / nightly 会重跑这批门禁。')
-          elif any(r not in ('success', 'skipped') for r in results.values()):
-              print('FAIL：轻量门禁存在未知结论 -> '
-                    + ', '.join(f'{n}={r}' for n, r in results.items()
-                                if r not in ('success', 'skipped')))
+          unexpected = [f'{n}={r}' for n, r in results.items()
+                        if r not in ('success', 'skipped', 'cancelled', 'failure')]
+          if unexpected:
+              print('FAIL：轻量门禁存在未知结论 -> ' + ', '.join(unexpected))
               sys.exit(1)
+          if failed:
+              print('有红：' + ', '.join(f'{n}=failure' for n in failed)
+                    + '（交给 scripts/pr-infra-report.sh 归类：infra / cascade / code / unknown）')
+              sys.exit(2)
           print('PASS：轻量门禁汇总无红（skipped 视作未触发，cancelled 视作未判定）')
+          sys.exit(0)
           PYEOF
+          rc=$?
+
+          if [ "$rc" -eq 0 ]; then
+            exit 0
+          fi
+          if [ "$rc" -eq 1 ]; then
+            echo 'FAIL：轻量门禁汇总未通过（见上方逐项结论）'
+            exit 1
+          fi
+
+          # rc=2：确有 failure。按唯一源头归类，区分「job 没进入执行」和「代码红」。
+          PR="${{ github.event.pull_request.number }}"
+          if [ -z "$PR" ]; then
+            echo 'FAIL：轻量门禁有红（非 PR 事件无 PR 号可归类，按红处理）'
+            exit 1
+          fi
+
+          set +e
+          report=$(bash scripts/pr-infra-report.sh "$PR" --repo "$GITHUB_REPOSITORY" --json 2>/dev/null)
+          set -e
+          verdict=$(printf '%s' "$report" | tr -d '\n' \
+            | sed -n 's/.*"verdict"[[:space:]]*:[[:space:]]*"\([a-z]*\)".*/\1/p')
+          [ -n "$verdict" ] || verdict=unknown
+          echo "归类（scripts/pr-infra-report.sh）：$verdict"
+
+          if [ "$verdict" = 'infra' ] && [ "${TOPEMS_INFRA_ALLOW_GREEN:-true}" = 'true' ]; then
+            echo 'INFRA：本轮的红全部是基础设施故障（job 未进入执行 / 只结算了 Set up job 后掉线），'
+            echo '       这些门禁在本 commit 上没有产生任何结论——不是代码红，也不是「跑过」。'
+            echo '       按 K82：先 gh run rerun --failed 取真实结论，不要按内容失败去查 diff。'
+            echo '::warning title=infra-red::ci-fast 因基础设施故障放行：未取得门禁结论，合并前必须 rerun'
+            {
+              echo '### ci-fast：放行依据是 infra，不是门禁结论'
+              echo
+              echo '| need | 归类 |'
+              echo '|---|---|'
+              printf '%s' "$report" | tr -d '\n' \
+                | grep -o '{"name":"[^"]*","kind":"[a-z]*"}' \
+                | sed 's/{"name":"\([^"]*\)","kind":"\([a-z]*\)"}/| \1 | \2 |/'
+              echo
+              echo '> 这些 job 一个已结算步骤都没有（或只结算了 `Set up job`），'
+              echo '> 门禁没有跑过。**合并前必须 `gh run rerun --failed` 拿到真实结论。**'
+            } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+            if [ -n "${GITHUB_OUTPUT:-}" ]; then
+              echo 'infra_red=1' >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+
+          echo "FAIL：轻量门禁有红（归类=$verdict，不满足 infra 放行条件）"
+          exit 1
+
 
       - name: 迁移台账与 checksums 无漂移（只读）
         run: |

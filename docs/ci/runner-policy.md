@@ -241,6 +241,61 @@ System.IO.IOException: Unable to read data from the transport connection: Operat
 3. 读某一实例 `_diag/Runner_*.log` 结尾确认是 `Operation canceled` 还是别的异常。
 4. 宿主 `ping` + WSL `ping` 同一目标对比，判断丢包在宿主之外还是 WSL NAT 之内。
 
+## 5.8 2026-12-22 K82：`ci-fast` 按 `pr-infra-report.sh` 归类，把「没跑过的红」与「代码红」分开
+
+**症状**（#2014 / K82）：自托管 job 在「job 消息下发」阶段被服务端取消——**一个已结算步骤都没有**
+（`steps=[]`），或只结算到 `Set up job`，GitHub 仍记 `conclusion=failure`，日志 zip 里连该 job 的
+目录都没有。它和「门禁跑了并判不通过」在 `needs` 里长得一模一样：`failure`。于是 `ci-fast` 把整轮
+打成红，required check 变红，PR 卡死。
+
+**实测**（2026-12-22，同一 fingerprint）：
+
+| job | runner | steps | 墙钟 | 结论 |
+|---|---|---|---|---|
+| `Gate ST · 门禁自证`（`157402003004`，#2023） | `topems-ws03-03` | **0** | 604s | failure |
+| `Frontend Gate (lint + design tokens)`（`157445261428`，#2043） | `topems-ws03-02` | **0** | 610s | failure |
+| `Gate · HRM setup API smoke`（`157457403955`，#2043） | `topems-ws03-03` | **0** | 604s | failure |
+| `Gate · DB integration tests`（`157442827699`，#2042） | `topems-ws03-04` | **0** | 604s | failure |
+| `OpenAPI Contract Gate（W6-C · spec）`（`157442827828`，#2042） | `topems-ws03-03` | **0** | 603s | failure |
+| `Gate ST`（`157351525305`，#2022） | `topems-ws07-02` | 拿不到 | **719s** | failure |
+
+根因见 K82 台账与 `#2014`：AAD 取 token 从 0.7s 抖到 4.5~31.3s，`acknowledge` 的 POST 被 cancel，
+worker 从没 spawn。**墙钟不是判据**（上表 603~719s 都有），`steps` 才是。
+
+**处置拆两条轨**（与 `#2058` 台账口径一致）：
+
+- **轨一 · 判 infra**：只认结构证据，且判据**只有一个源头**——`scripts/pr-infra-report.sh`
+  （`VERDICT=infra|code|unknown|none`）。规则：`failure` 且（已结算步骤为空 **或** 只剩 `Set up job`）
+  → `infra`；注解/日志命中基础设施特征串 → `infra`；步骤读不到 → `unknown`（**无证据，不判 infra**）；
+  其余 → `code`。
+- **轨二 · 必须 rerun**：判 infra 只说明「这是基础设施故障」，**不产生该门禁的结论**。命中后
+  `ci-fast` 会在日志、annotation（`title=infra-red`）和 Step Summary 里写明「未取得门禁结论」，
+  并要求 `gh run rerun --failed`；rerun 绿了才算跑过。
+
+`ci.yml` 的 `ci-fast` 汇总步骤因此拆成两段职责：
+
+1. 内联 python 只做 K60 的结论汇总（`failure` / `cancelled` / 未知结论），返回 0=全绿、1=硬红、
+   2=有 failure 待归类。**不判 infra**，不再有第二套「零 step / 墙钟」判据。
+2. shell 段在 rc=2 时调 `bash scripts/pr-infra-report.sh "$PR" --repo "$GITHUB_REPOSITORY" --json`，
+   取 `verdict`：`infra` 且仓库变量 `CI_FAST_INFRA_ALLOW_GREEN`（默认 `true`）未被关掉 → 放行并打标；
+   其余（`code` / `unknown` / 归类读不到 / 非 PR 事件）→ 红。
+
+**放行的边界与代价**（必须有人知道）：
+
+- 放行时该门禁**没有跑过**，`ci-fast` 的绿不等于门禁通过；`::warning title=infra-red::` 和
+  Step Summary 都留了痕，`job outputs` 里也写了 `infra_red=1`。
+- 想临时收紧：把仓库变量 `CI_FAST_INFRA_ALLOW_GREEN` 置 `false`，`ci-fast` 立刻回到「有红一律红」。
+- 归类是对**整个 PR 已完成的 check**做（`pr-infra-report.sh` 的既有口径）：只要有一个 `code`，
+  就一律判红——比按 need 逐条放行更保守。
+
+**实现约束**：
+
+- 权限：`ci-fast` 需要 job 级 `permissions: {contents: read, actions: read, checks: read,
+  pull-requests: read}`；缺权限时脚本落到 `unknown`，本步骤随之按红（fail-closed）。
+- **不新增** `scripts/ci/*.py`：`gate-selftest-coverage.py --check` 会把 `ci.yml` 引用的
+  `scripts/*` 计入自证覆盖率分母；判据继续放在已被引用的 `scripts/pr-infra-report.sh` 里，
+  覆盖率基线不受影响（当前 72/72）。
+- 只看 PR 事件：push 场景没有 PR 号，归类跳过、按红处理。
 
 ## 6. 仍然守 hosted 的作业，以及理由
 
@@ -351,3 +406,4 @@ PY
 | 2026-12-16 | 定论：WS10 出口是 100 Mbps 的 `以太网 5`（10G 那块无网关不可用），broker 长轮询 `Operation canceled` → 重试耗尽 → Listener 退出、job 记 Canceled；停 6 个空闲实例后丢包不变，问题在宿主出口而非实例数 | 本节 §5.7 |
 | 2026-12-20 | #1838 同步 main 后只保留 3 处仍高于 main 的阈值（`mes-online-check` 40→55、`runtime-sql-contract-gate` 45→60、`migration-test` 30→45）。其余 10 个 job main 已更宽（`db-tests` 120、`rust-smoke` 75、`cargo-check` 75、`cargo-test` 60、`openapi-gate` 70、`rust-lint` 45、`hrm-setup-smoke` 45、`lighthouse` 25、`ci-fast` 20、`frontend-build` 15），整包合入会反向收窄、重新制造「跑满阈值被 cancel」 | #1838（维护者代做） |
 | 2026-12-22 | K82：`rust-lint` 45→75（预算表同步改），依据 `openapi-spec-gate` 冷编 54:52；同时给 `rust-lint` 加 preflight/failure 两段宿主快照（loadavg / Runner.Worker / sccache / df / iostat），并把 `pgrep -c … \|\| echo 0` 的「打两行」写法统一为 `ps -eo args \| grep -c '[R]unner.Worker'`，另计「并发 job 工作区数」 | #2023 |
+| 2026-12-22 | K82：`ci-fast` 汇总步骤拆两段——内联 python 只判 K60 结论，rc=2 时由 `scripts/pr-infra-report.sh` 归类（infra / cascade / code / unknown，判据唯一源头），`infra` 且 `CI_FAST_INFRA_ALLOW_GREEN` 未关时放行并打 `infra-red` 标记、写 `infra_red=1`，其余一律红；不带墙钟带、不带 job 白名单。`ci-fast` 权限补到 `contents/actions/checks/pull-requests: read` | 本文 §5.8 / #2043 / K82 台账 |

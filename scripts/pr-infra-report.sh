@@ -6,6 +6,7 @@
 # 同一份代码就再也不会被重试（2026-12-13 #1663/#1664/#1665/#1680/#1687 都踩过）。
 #
 # 用法：scripts/pr-infra-report.sh <PR号> [--repo owner/name] [--json]
+#       scripts/pr-infra-report.sh --selftest      # 判据自证（不碰网络）
 # 输出：每个失败一行分类，最后一行 VERDICT=infra|code|unknown|none
 # 退出码恒 0，判定只读 VERDICT（与 pr-merge.sh --ci-state 同一约定）。
 #
@@ -43,6 +44,55 @@ done
 # 只有和 artifact/上传语境同行出现才认；artifact 服务侧的 RPC 名 CreateArtifact 本身已够特异。
 INFRA_PATTERN='download has timed out|Failed to download archive|Failed to resolve action download info|HTTP request timed out after 00:|failed to map object file|CreateArtifact|upload-artifact.*(ECONNRESET|socket hang up)|sccache.*(Connection reset|Failed to send data|server failed to start)|The runner has received a shutdown|runner lost communication|No space left on device|The self-hosted runner lost communication'
 AGGREGATORS='ci-fast|Quality Gate|quality-gate'
+
+# 判据唯一的实现：主循环与 --selftest 都只调 decide_kind()，
+# 否则「自证」测的就不是线上那段代码。
+#   is_agg 1=汇总 job；text=注解拼串；loghit=日志命中的特征串；
+#   steps 已结算步骤名用 | 连接；空串=一个已结算步骤都没有；? =读不到
+decide_kind() {
+  local is_agg="$1" text="$2" loghit="$3" steps="$4"
+  if [[ "$is_agg" -eq 1 ]]; then printf 'cascade'; return 0; fi
+  if printf '%s' "$text" | grep -Eqi "$INFRA_PATTERN" || [[ -n "$loghit" ]] \
+     || [[ -z "$steps" || "$steps" == "Set up job" ]]; then
+    printf 'infra'; return 0
+  fi
+  if [[ -z "$text" && -z "$loghit" && "$steps" == "?" ]]; then
+    printf 'unknown'; return 0
+  fi
+  printf 'code'
+}
+
+run_selftest() {
+  local pass=0 fail=0
+  _t() { # name want is_agg text loghit steps
+    local name="$1" want="$2" got
+    got=$(decide_kind "$3" "$4" "$5" "$6")
+    if [[ "$got" == "$want" ]]; then
+      pass=$((pass + 1)); printf '  [ok]   %-46s %s\n' "$name" "$got"
+    else
+      fail=$((fail + 1)); printf '  [FAIL] %-46s %s (want %s)\n' "$name" "$got" "$want"
+    fi
+  }
+  _t '汇总 job -> cascade'                        cascade 1 'Process completed with exit code 1' '' 'Build|Test'
+  _t '零已结算步骤 -> infra'                      infra   0 'Process completed with exit code 1' '' ''
+  _t '只结算 Set up job -> infra'                 infra   0 '' '' 'Set up job'
+  _t '既无证据又零步骤 -> infra（零步骤优先）'    infra   0 '' '' ''
+  _t '注解/日志/步骤三处全读不到 -> unknown'      unknown 0 '' '' '?'
+  _t '读不到步骤但有代码注解 -> code'             code    0 'src/a.ts:12 error TS2322' '' '?'
+  _t '正常步骤 + 非零退出 -> code'                code    0 'Process completed with exit code 2' '' 'lint|test'
+  _t '注解命中产物映射失败 -> infra'              infra   0 'failed to map object file' '' 'Build'
+  _t '日志命中 CreateArtifact -> infra'           infra   0 '' 'CreateArtifact' 'build'
+  _t '裸 socket hang up 不算 infra -> code'       code    0 'Error: socket hang up' '' 'mock-server'
+  _t 'upload-artifact 语境命中 -> infra'          infra   0 'upload-artifact: ECONNRESET' '' 'build'
+  _t 'runner 失联 -> infra'                       infra   0 '' 'The self-hosted runner lost communication' 'Clippy'
+  printf '[pr-infra-report] selftest: %d 例，失败 %d\n' "$((pass + fail))" "$fail"
+  [[ "$fail" -eq 0 ]]
+}
+
+# 自证必须在读 PR head 之前分派（--selftest 不碰网络）。
+case "$PR" in
+  --selftest) run_selftest; exit $? ;;
+esac
 
 HEAD_SHA=$(gh api "repos/$REPO/pulls/$PR" --jq '.head.sha' 2>/dev/null) || {
   echo "读不到 PR #$PR 的 head sha" >&2; exit 0;
@@ -82,15 +132,14 @@ while IFS=$'\t' read -r cid cname; do
     steps="?"
     echo "⚠ 读不到 job ${cid}（${cname}）的步骤详情：不按「未跑任何步骤」判 infra（token 缺 actions:read？）" >&2
   fi
-  if printf '%s' "$text" | grep -Eqi "$INFRA_PATTERN" || [[ -n "$loghit" ]] \
-     || [[ -z "$steps" || "$steps" == "Set up job" ]]; then
-    infra=$((infra + 1)); ROWS+="$cname"$'\t'"infra"$'\n'
-  elif [[ -z "$text" && -z "$loghit" && "$steps" == "?" ]]; then
-    # 注解、日志、步骤三处都读不到：这是「没证据」，不是「有代码证据」。
-    unknown=$((unknown + 1)); ROWS+="$cname"$'\t'"unknown"$'\n'
-  else
-    code=$((code + 1)); ROWS+="$cname"$'\t'"code"$'\n'
-  fi
+  # 归类只调 decide_kind：这里不再写第二套 if，要改判据只改那个函数。
+  kind=$(decide_kind 0 "$text" "$loghit" "$steps")
+  case "$kind" in
+    infra)   infra=$((infra + 1)) ;;
+    unknown) unknown=$((unknown + 1)) ;;   # 三处全读不到：没证据，不是代码证据
+    *)       code=$((code + 1)) ;;
+  esac
+  ROWS+="$cname"$'\t'"$kind"$'\n'
 done < <(printf '%s' "$CHECKS" | jq -r '.[] | "\(.id)\t\(.name)"')
 
 if [[ "$code" -gt 0 ]]; then verdict=code

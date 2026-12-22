@@ -184,6 +184,7 @@ run "构建身份链路（漏注入/写 unknown/丢 ARG/不注入 sha）" node s
 # 合并判定脚本：它决定「能不能合」，自证必须进 CI。判定只读 state=，退出码不承载结论；
 # 自证本身失败才返回非 0（rc=1），所以这里可以用退出码直接判红。
 run "合并脚本 CI 四分类（cancelled≠红 / 读不到算 error）" bash scripts/pr-merge.sh 0 --selftest
+run "PR 失败归类（infra / cascade / code / unknown；零 step 与只结算 Set up job 都算未进入执行）" bash scripts/pr-infra-report.sh --selftest
 
 run "模块服务映射（反证）" node scripts/generate-module-service-map.mjs --selftest
 
