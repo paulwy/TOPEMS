@@ -26,10 +26,13 @@ check-sql-insert-param-order.py — 运行时 SQL 的「INSERT 列清单 ↔ 占
 同序之后列位与绑定位置一一对应，这类错位在结构上不可能再出现。
 
 判据口径（刻意收窄，不制造假红）
-  * 只判 `INSERT INTO <表> (列清单) VALUES (<一行>)`；
-  * 列数与占位符个数不等、占位符有重复（作者显式复用一个值，如 `($1,$2,$2)`）、
-    占位符超过列数（多行 VALUES / 子查询）→ 一律跳过，不判红；
-  * 序号严格递增 → 通过。
+  * 只判 `INSERT INTO <表> (列清单) VALUES (...)[, (...)]*`；多行 VALUES **逐行判**，
+    任一行回退即判红（错误信息带行号）；
+  * 参数位 = 「整格就是一个 `$n`」的格子（允许 `$3::uuid` 这类显式 cast）；
+    字面量、函数（`now()`、`0`、`'x'`）、`COALESCE($n, ...)` 这类夹参数的格子不占位；
+  * 一行的**格子数（含字面量/函数格）≠ 列数** → 该行跳过，不判红（列清单可能省略了
+    带默认值的列，这类无法按列位对位）。参数位可以少于列数 —— `now()`、`'x'` 只是占了格子；
+  * 参数序号左到右**非降序**（允许复用同一值，如 `($1,$2,$2)`）→ 通过；出现回退 → 判红。
 历史遗留（迁入本判据前就存在）冻结在 `scripts/ci/sql-insert-param-order-baseline.json`，
 只减不增：新写的错位必红，存量逐步收敛。
 
@@ -151,9 +154,9 @@ def _norm(sql: str) -> str:
     return re.sub(r"\s+", " ", sql).strip()
 
 
-def baseline_key(relpath: str, sql: str) -> str:
+def baseline_key(relpath: str, sql: str, table: str = "", row: int = 1) -> str:
     digest = hashlib.sha1(_norm(sql).encode("utf-8")).hexdigest()[:16]
-    return f"{relpath}::{digest}"
+    return f"{relpath}::{digest}::{table}#{row}"
 
 
 def _balanced_tuple(text: str, start: int) -> str | None:
@@ -200,13 +203,33 @@ def split_top_level(inner: str) -> list[str]:
     return parts
 
 
-def find_violations(sql: str) -> list[dict]:
-    """返回该 SQL 字面量里的错位 INSERT（同一条字面量里可能有多个语句）。
+def _values_rows(sql: str, start: int) -> list[str]:
+    """从 VALUES 之后读全部元组：`(...)`、`(...), (...)`、直到换行后的非逗号位置。"""
+    rows, pos = [], start
+    while True:
+        while pos < len(sql) and sql[pos] in " \t\r\n":
+            pos += 1
+        tup = _balanced_tuple(sql, pos)
+        if not tup:
+            break
+        rows.append(tup)
+        pos += len(tup)
+        while pos < len(sql) and sql[pos] in " \t\r\n":
+            pos += 1
+        if pos >= len(sql) or sql[pos] != ",":
+            break
+        pos += 1
+    return rows
 
-    判据口径：VALUES 里左到右的占位符序号必须「不下降」。
+
+def find_violations(sql: str) -> list[dict]:
+    """返回该 SQL 字面量里的错位 INSERT（同一条字面量里可能有多个语句、多行 VALUES）。
+
+    判据口径：每个 VALUES 元组里，左到右的参数位序号必须「不下降」。
       * 复用同一个值（`($1,$2,$2)`）是非降序 → 合法，不判红；
       * 出现 `$8, $10, $9` 这种回退 → 第 i 列拿到了本该属于后面某列的绑定，判红；
-      * 列清单缺失（无法对位）、多行 VALUES 只取第一行（其余行各自再判）。
+      * 格子数与列数不等 → 该行跳过（无法用列位对位），不判红；参数位可以少于列数；
+      * 多行 VALUES 逐行判，`row` 记录第几行（从 1 起）。
     """
     found = []
     for m in INSERT_RE.finditer(sql):
@@ -214,28 +237,36 @@ def find_violations(sql: str) -> list[dict]:
         cols = [c.strip().strip('"') for c in cols_raw.split(",")]
         if not cols or any(not c for c in cols):
             continue
-        vals = _balanced_tuple(sql, m.end())
-        if not vals:
+        rows = _values_rows(sql, m.end())
+        if not rows:
             continue
-        exprs = split_top_level(vals[1:-1])
-        # 逐列对位：只有整格就是一个 $n 的位置才算绑定，字面量/函数（now()、0、'x'）不占位
-        col_of_ph: list[tuple[int, int]] = []  # (列序号, 占位符号)
-        for idx, expr in enumerate(exprs):
-            mm = PH_ONLY_RE.match(expr)
-            if mm:
-                col_of_ph.append((idx, int(mm.group(1))))
-        ph = [p for _, p in col_of_ph]
-        if len(ph) < 2 or ph == sorted(ph):
-            continue
-        drops = [i for i in range(len(ph) - 1) if ph[i] > ph[i + 1]]
-        found.append({
-            "table": m.group("tbl"),
-            "columns": cols,
-            "exprs": exprs,
-            "col_of_ph": col_of_ph,
-            "placeholders": ph,
-            "drops": drops,
-        })
+        for row_no, vals in enumerate(rows, start=1):
+            exprs = split_top_level(vals[1:-1])
+            # 逐列对位：只有整格就是一个 $n 的位置才算绑定，字面量/函数不占位
+            col_of_ph: list[tuple[int, int]] = []  # (列序号, 占位符号)
+            for idx, expr in enumerate(exprs):
+                mm = PH_ONLY_RE.match(expr)
+                if mm:
+                    col_of_ph.append((idx, int(mm.group(1))))
+            ph = [p for _, p in col_of_ph]
+            if len(exprs) != len(cols):
+                # 格子数与列数不等（列清单省略了带默认值的列 / 整行复用同一组参数）→ 无法按列位对位
+                continue
+            if len(ph) < 2:
+                continue
+            if ph == sorted(ph):
+                continue
+            drops = [i for i in range(len(ph) - 1) if ph[i] > ph[i + 1]]
+            found.append({
+                "table": m.group("tbl"),
+                "columns": cols,
+                "exprs": exprs,
+                "col_of_ph": col_of_ph,
+                "placeholders": ph,
+                "drops": drops,
+                "row": row_no,
+                "rows_total": len(rows),
+            })
     return found
 
 
@@ -285,9 +316,21 @@ def scan(changed_only: bool = False) -> list[dict]:
                     rel = f.relative_to(ROOT).as_posix()
                     v["file"] = rel
                     v["line"] = line
-                    v["key"] = baseline_key(rel, sql)
+                    v["key"] = baseline_key(rel, sql, v["table"], v["row"])
                     hits.append(v)
     return hits
+
+
+def head_baseline_count() -> int | None:
+    """取 HEAD 版本基线的条数；不在 git 仓库 / 无该文件时返回 None（不判）。"""
+    import subprocess
+    rel = BASELINE.relative_to(ROOT).as_posix()
+    try:
+        out = subprocess.run(["git", "show", f"HEAD:{rel}"], cwd=ROOT,
+                             capture_output=True, text=True, check=True).stdout
+        return len(json.loads(out).get("entries", {}))
+    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError):
+        return None
 
 
 def load_baseline() -> dict:
@@ -352,7 +395,8 @@ def audit(baseline: dict, hits: list[dict], with_binds: bool = False) -> None:
     for f, items in sorted(by_file.items()):
         print(f"\n{f}")
         for h in sorted(items, key=lambda x: x["line"]):
-            print(f"  L{h['line']}  {h['table']}  {h['placeholders']}  {_swap_text(h)}")
+            row = f"  第{h['row']}行" if h.get("rows_total", 1) > 1 else ""
+            print(f"  L{h['line']}  {h['table']}{row}  {h['placeholders']}  {_swap_text(h)}")
             if with_binds:
                 binds = extract_binds(h.get("_src", ""), h.get("_end", 0))
                 pairs = []
@@ -373,7 +417,9 @@ def describe(h: dict) -> str:
         lcol = h["columns"][lc] if lc < len(h["columns"]) else f"第{lc+1}位"
         rcol = h["columns"][rc] if rc < len(h["columns"]) else f"第{rc+1}位"
         bits.append(f"{lcol}$ <- ${left}，{rcol}$ <- ${right}（回退）")
-    return (f"{h['file']}:{h['line']}  INSERT {h['table']}"
+    where = h['table'] + (f"（第 {h['row']}/{h.get('rows_total', 1)} 行 VALUES）"
+                          if h.get('rows_total', 1) > 1 else "")
+    return (f"{h['file']}:{h['line']}  INSERT {where}"
             f"\n    占位符 {h['placeholders']}"
             f"\n    " + "；".join(bits))
 
@@ -395,6 +441,10 @@ SELFTEST_CASES = [
     ('insert into "shared"."audit_log" ("id", "tenant_id") values ($2,$1)', "带引号列名同样判红", True),
     # 混在别的语句里
     ("select 1; insert into t (a,b) values ($2,$1)", "一条字面量多语句", True),
+    # 多行 VALUES：第二行回退同样必须判红
+    ("insert into t (a,b,c) values ($1,$2,$3), ($1,$3,$2)", "多行 VALUES 第二行回退 → 判红", True),
+    # 格子数与列数不等 → 跳过
+    ("insert into t (a,b,c) values ($2,$1)", "格子数与列数不等 → 跳过", False),
     # 单参数
     ("insert into t (a) values ($3)", "只有一个占位符谈不上错位", False),
 ]
@@ -444,6 +494,10 @@ def main() -> int:
         audit(baseline, hits, with_binds=args.binds)
         return 0
     new = [h for h in hits if h["key"] not in baseline]
+    grown = None
+    head_n = head_baseline_count()
+    if head_n is not None and len(baseline) > head_n:
+        grown = (len(baseline), head_n)
     # 暂存区模式只扫一部分文件，「预算里不复现」不代表基线过期，不报 stale
     stale = [] if args.changed_only else [k for k in baseline if k not in {h["key"] for h in hits}]
 
@@ -465,7 +519,11 @@ def main() -> int:
             for k in stale[:10]:
                 print(f"      {baseline[k]['file']}:{baseline[k]['line']}")
 
-    if new:
+    if grown:
+        print(f"    ✗ HARD 冻结清单变大了：当前 {grown[0]} 条 > HEAD {grown[1]} 条。"
+              "\n      基线只减不增——新增条目等于给新错位开白名单，请把该 INSERT 改成同序而不是加基线。",
+              file=sys.stderr)
+    if new or grown:
         print("\n判据：INSERT 的 VALUES 占位符必须与列清单同序（$1→第1列 … $n→第n列）。"
               "\n非升序等于「按列位手填序号」，写错一位就是列位串型（hrm.payroll_items 的 500 即此类）。"
               "\n修法：把占位符改成 $1..$n 顺排，并同步调整 .bind() 顺序。", file=sys.stderr)
