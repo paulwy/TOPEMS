@@ -89,6 +89,24 @@ fn extract_refresh_token(headers: &HeaderMap, payload: &serde_json::Value) -> Op
         .filter(|s| !s.is_empty())
 }
 
+/// 解析可选 JSON 请求体，兼容「无 body / 无 Content-Type」的 Cookie 优先调用。
+///
+/// refresh / logout 是 HttpOnly Cookie 优先、body 降级的双轨端点：纯 Cookie 模式下客户端
+/// 不带 body，Axios 因此也不会发送 `Content-Type: application/json`。axum 的 `Json` 提取器
+/// 遇到缺失或非 JSON 的 Content-Type 会直接回 415，与双轨设计冲突。这里手动读取原始 body：
+/// - 空 body 回落 `Value::Null`（等价 body 降级未命中）；
+/// - 非空但 JSON 解析失败返回 `Err`，由调用方回 400，避免坏 body 被静默吞成「缺少 refresh_token」。
+///
+/// 安全依赖：去掉 `Json` 提取器后，这两个端点不再有 Content-Type 这层 CSRF 缓冲，跨站请求
+/// 只能靠 refresh Cookie 的 `SameSite=Lax`（见 `build_refresh_token_cookie`）挡住；不要把该
+/// Cookie 的 SameSite 改成 `None`，否则会同时打开 CSRF 面。
+fn optional_json_payload(body: &[u8]) -> Result<serde_json::Value, serde_json::Error> {
+    if body.is_empty() {
+        return Ok(serde_json::Value::Null);
+    }
+    serde_json::from_slice::<serde_json::Value>(body)
+}
+
 /// #18：构造 refresh_token HttpOnly Cookie（Set-Cookie 头值）
 ///
 /// - HttpOnly：JS 不可读（缓解 XSS 窃取）
@@ -830,9 +848,22 @@ fn refresh_user_is_allowed(
 pub async fn refresh_token(
     State(state): State<crate::AppState>,
     headers: HeaderMap,
-    Json(payload): Json<serde_json::Value>,
+    body: axum::body::Bytes,
 ) -> impl IntoResponse {
-    // #18：HttpOnly Cookie 优先，body 降级（双轨兼容）
+    // #18：HttpOnly Cookie 优先，body 降级（双轨兼容）；允许无 body / 无 Content-Type（见 optional_json_payload）
+    let payload = match optional_json_payload(&body) {
+        Ok(p) => p,
+        Err(_) => {
+            return (
+                axum::http::StatusCode::BAD_REQUEST,
+                Json(topems_shared_core::response::error_value(
+                    400,
+                    "请求体不是合法的 JSON",
+                )),
+            )
+                .into_response();
+        }
+    };
     let refresh_token = extract_refresh_token(&headers, &payload).unwrap_or_default();
 
     tracing::info!("IAM auth refresh_token called");
@@ -1222,9 +1253,22 @@ pub async fn refresh_token(
 pub async fn logout(
     State(state): State<crate::AppState>,
     headers: HeaderMap,
-    Json(payload): Json<serde_json::Value>,
+    body: axum::body::Bytes,
 ) -> impl IntoResponse {
-    // #18：HttpOnly Cookie 优先，body 降级（双轨兼容）
+    // #18：HttpOnly Cookie 优先，body 降级（双轨兼容）；允许无 body / 无 Content-Type（见 optional_json_payload）
+    let payload = match optional_json_payload(&body) {
+        Ok(p) => p,
+        Err(_) => {
+            return (
+                axum::http::StatusCode::BAD_REQUEST,
+                Json(topems_shared_core::response::error_value(
+                    400,
+                    "请求体不是合法的 JSON",
+                )),
+            )
+                .into_response();
+        }
+    };
     let refresh_token = extract_refresh_token(&headers, &payload).unwrap_or_default();
 
     let refresh_token = match refresh_token.as_str() {
@@ -2492,6 +2536,31 @@ pub fn verify_password(password: &str, password_hash: &str) -> bool {
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_optional_json_payload_empty_body_is_null() {
+        // 纯 Cookie 模式下客户端不带 body，不得回 415，body 降级视为空。
+        assert_eq!(
+            optional_json_payload(&[]).expect("empty body 不应报错"),
+            serde_json::Value::Null
+        );
+    }
+
+    #[test]
+    fn test_optional_json_payload_valid_json_parsed() {
+        let payload =
+            optional_json_payload(br#"{"refresh_token":"abc"}"#).expect("合法 JSON 不应报错");
+        assert_eq!(
+            payload.get("refresh_token").and_then(|v| v.as_str()),
+            Some("abc")
+        );
+    }
+
+    #[test]
+    fn test_optional_json_payload_invalid_nonempty_json_err() {
+        // 非空但坏 JSON 必须上抛 Err，由调用方回 400，不能静默吞成缺少 refresh_token。
+        assert!(optional_json_payload(b"not-json{").is_err());
+    }
 
     #[test]
     fn test_refresh_user_allowed_active_not_deleted() {
