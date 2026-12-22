@@ -63,7 +63,11 @@ compact_if_needed() {
 
   now=$(date +%s)
   last=$(cat "$M/.last-compact" 2>/dev/null || echo 0)
+  last_try=$(cat "$M/.last-attempt" 2>/dev/null || echo 0)
+  # 成功与失败都要退避。repack 被 timeout 300 打断时最需要退避：3 分钟的 cron
+  # 会让它每轮重新起跑，占空比 5/6，正好把本脚本要保护的 CI IO 占满。
   [ $((now - last)) -gt "$COOLDOWN" ] || return 0
+  [ $((now - last_try)) -gt "$COOLDOWN" ] || return 0
 
   # 保护 2：宿主正被 CI 重压时让路（3 分钟后 cron 自然重试）。
   workers=$(active_workers)
@@ -90,7 +94,9 @@ compact_if_needed() {
     pck2=$("$GIT" -C "$M" count-objects -v 2>/dev/null | awk '/^packs:/{print $2}')
     echo "[$(date -Is)] compact ok packs=$pck -> ${pck2:-?} $(( $(date +%s) - t0 ))s workers=$workers load=$load_raw" >> "$LOG"
   else
-    echo "[$(date -Is)] compact FAILED packs=$pck workers=$workers load=$load_raw" >> "$LOG"
+    # 记失败时间戳，否则下一轮 cron（3 分钟后）会立刻重放一次 300 秒的 repack。
+    echo "$now" > "$M/.last-attempt"
+    echo "[$(date -Is)] compact FAILED packs=$pck workers=$workers load=$load_raw（${COOLDOWN}s 内不再重试）" >> "$LOG"
   fi
 }
 

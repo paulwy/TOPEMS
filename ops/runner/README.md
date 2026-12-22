@@ -21,10 +21,15 @@
 
 ### 三道保护
 
-1. **compact 自愈** — pack 数 > 20 且距上次 compact 超 1 小时，才做一次 `repack -a -d`。
-   稳态 pack 数 ≤ 20，测试实测 25 pack → 1 pack / 1s。
-2. **与 CI 互斥** — compact 前先数宿主上的 `Runner.Worker`，> 0 就跳过本轮
-   （写 `compact deferred` 到日志，3 分钟后 cron 自然重试）。这是硬隔离，不是降优先级。
+1. **compact 自愈** — pack 数 > 20 且距上次 compact（成功或失败）超 1 小时，才做一次
+   `repack -a -d`。稳态 pack 数 ≤ 20，测试实测 25 pack → 1 pack / 1s。失败也退避：
+   否则 `timeout 300` 打断的 repack 会被 3 分钟 cron 每轮重放，占空比 5/6。
+2. **与 CI 互斥（忙时让路 + 超期保底）** — compact 前先数宿主上的 `Runner.Worker`。
+   只有「有 worker」**且**「load1 > 核数 × 70%」**且**「距上次 compact 不足 12 小时」
+   三个条件同时成立，才跳过本轮（写 `compact deferred`，3 分钟后 cron 自然重试）；
+   超过 12 小时则无条件做一次（仍走 ionice），否则多 runner 宿主 24 小时都有 job 时
+   compact 会被永久饿死（2026-12-22 实测：WSL 常驻 8 个 worker，首版判据一次都没跑到）。
+   所以说它是「忙时让路」而不是硬隔离：worker>0 本身不足以让它停手。
 3. **最低优先级** — `ionice -c3 nice -n 19`。即使开跑，也不抢 CI 的 IO/CPU。
 
 ### 部署
