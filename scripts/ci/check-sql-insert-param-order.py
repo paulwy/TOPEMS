@@ -101,14 +101,48 @@ def _read_literal(content: str, start_idx: int, token: str) -> str | None:
     return "".join(buf)
 
 
-def extract_sql(text: str) -> list[tuple[str, int]]:
-    out: list[tuple[str, int]] = []
+def extract_sql(text: str) -> list[tuple[str, int, int]]:
+    """返回 (sql, 起始行号, 字面量结束位置)；结束位置供 --binds 顺藤摸 .bind() 链。"""
+    out: list[tuple[str, int, int]] = []
     for regex in (CALL_RE, OOSQ_RE):
         for m in regex.finditer(text):
-            sql = _read_literal(text, m.start("sql"), m.group("sql"))
+            token = m.group("sql")
+            start = m.start("sql") + len(token)
+            sql = _read_literal(text, m.start("sql"), token)
             if sql and SQL_START.match(sql):
-                out.append((sql, text.count("\n", 0, m.start()) + 1))
+                end = text.find(sql, start) + len(sql) if text.find(sql, start) != -1 else start
+                out.append((sql, text.count("\n", 0, m.start()) + 1, end))
     return out
+
+
+def extract_binds(text: str, start: int, limit: int = 4000) -> list[str]:
+    """从字面量结束处往后收 .bind(...) 实参，直到遇到 `;`（语句结束）。"""
+    chunk = text[start:start + limit]
+    stop = chunk.find(";")
+    if stop != -1:
+        chunk = chunk[:stop]
+    binds = []
+    i = 0
+    while True:
+        j = chunk.find(".bind(", i)
+        if j == -1:
+            break
+        k = j + len(".bind(")
+        depth = 1
+        buf = []
+        while k < len(chunk) and depth:
+            ch = chunk[k]
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+            buf.append(ch)
+            k += 1
+        binds.append(" ".join("".join(buf).split()))
+        i = k
+    return binds
 
 
 def _norm(sql: str) -> str:
@@ -204,8 +238,10 @@ def scan(changed_only: bool = False) -> list[dict]:
                 text = f.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 continue
-            for sql, line in extract_sql(text):
+            for sql, line, end in extract_sql(text):
                 for v in find_violations(sql):
+                    v["_end"] = end
+                    v["_src"] = f.read_text(encoding="utf-8", errors="replace")
                     rel = f.relative_to(ROOT).as_posix()
                     v["file"] = rel
                     v["line"] = line
@@ -263,7 +299,7 @@ def write_baseline(hits: list[dict]) -> None:
     print(f"基线已写入 {BASELINE.relative_to(ROOT)}（{len(entries)} 条）")
 
 
-def audit(baseline: dict, hits: list[dict]) -> None:
+def audit(baseline: dict, hits: list[dict], with_binds: bool = False) -> None:
     """列出存量里「回退位置涉及不同列」的语句，供人工逐一对照 .bind() 裁决。"""
     by_file: dict[str, list[dict]] = {}
     for h in hits:
@@ -274,6 +310,11 @@ def audit(baseline: dict, hits: list[dict]) -> None:
         print(f"\n{f}")
         for h in sorted(items, key=lambda x: x["line"]):
             print(f"  L{h['line']}  {h['table']}  {h['placeholders']}  {_swap_text(h)}")
+            if with_binds:
+                cols = h["columns"]
+                print("      列: " + ", ".join(f"{i+1}.{c}" for i, c in enumerate(cols)))
+                binds = extract_binds(h.get("_src", ""), h.get("_end", 0))
+                print("      绑定: " + " | ".join(f"${i+1}={b[:60]}" for i, b in enumerate(binds)))
 
 
 def describe(h: dict) -> str:
@@ -337,6 +378,7 @@ def main() -> int:
     ap.add_argument("--write-baseline", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--audit", action="store_true", help="列出基线存量的回退位置，供人工裁决")
+    ap.add_argument("--binds", action="store_true", help="--audit 时同时打印 .bind() 顺序（逐条裁决用）")
     ap.add_argument("--changed-only", action="store_true", help="只扫暂存区的 .rs（pre-commit 用）")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
@@ -351,7 +393,7 @@ def main() -> int:
 
     baseline = load_baseline()["entries"]
     if args.audit:
-        audit(baseline, hits)
+        audit(baseline, hits, with_binds=args.binds)
         return 0
     new = [h for h in hits if h["key"] not in baseline]
     # 暂存区模式只扫一部分文件，「预算里不复现」不代表基线过期，不报 stale

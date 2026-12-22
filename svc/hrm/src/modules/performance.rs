@@ -309,7 +309,7 @@ pub async fn create_review(
     let result = sqlx::query_as::<_, PerformanceReview>(
         only_own_schema_query!("hrm", r#"
         INSERT INTO hrm.performance_reviews (id, tenant_id, employee_id, review_period, reviewer_id, status, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $8, $6, $7)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
         RETURNING id, employee_id, review_period, reviewer_id, status, overall_rating, self_rating, manager_rating, final_rating, comments, created_at, updated_at
         "#)
     )
@@ -318,9 +318,9 @@ pub async fn create_review(
     .bind(req.employee_id)
     .bind(&req.review_period)
     .bind(req.reviewer_id)
-    .bind(now)
-    .bind(now)
     .bind(PerformanceReviewStatus::DEFAULT.as_db_str())
+    .bind(now)
+    .bind(now)
     .fetch_one(&mut **txn)
     .await;
 
@@ -798,7 +798,7 @@ pub async fn create_goal(
     let result = sqlx::query_as::<_, PerformanceGoal>(
         only_own_schema_query!("hrm", r#"
         INSERT INTO hrm.performance_goals (id, tenant_id, employee_id, title, description, target, weight, status, due_date, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $11, $8, $9, $10)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         RETURNING id, employee_id, title, description, target, weight, achieved, status, due_date, created_at, updated_at
         "#)
     )
@@ -809,10 +809,10 @@ pub async fn create_goal(
     .bind(&req.description)
     .bind(&req.target)
     .bind(&req.weight)
+    .bind(PerformanceGoalStatus::DEFAULT.as_db_str())
     .bind(req.due_date)
     .bind(now)
     .bind(now)
-    .bind(PerformanceGoalStatus::DEFAULT.as_db_str())
     .fetch_one(&mut **txn)
     .await;
 
