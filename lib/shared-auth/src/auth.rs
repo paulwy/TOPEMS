@@ -793,6 +793,15 @@ pub(crate) fn is_public_path(path: &str) -> bool {
     let public_paths = [
         "/",
         "/health",
+        // 构建身份端点（`get_api_info_handler`：service_name / versions / build.sha +
+        // `X-Topems-Build` 响应头）。发布自证 `scripts/release/install-release.sh` 用匿名
+        // GET 读它比对 commit，2026-12-20 起被本表的「未登记即需认证」挡成 401，
+        // 连续两轮安装自证失败并回滚（生产停留在 12-19 的 8c8e9fbec）。
+        // 内容只有构建身份，无租户数据、无权限位，公开读取是设计意图。
+        // 必须两段都在：portal 模块把 api_info 路由器合并到根，`/api` 与 `/api/info`
+        // 是同一 handler 的两个入口，只放行其中一个仍会让另一半 401。
+        "/api",
+        "/api/info",
         "/api/core/iam/auth/login",
         "/api/core/iam/auth/refresh",
         "/api/core/iam/auth/register",
@@ -1469,6 +1478,9 @@ mod tests {
     fn test_is_public_path() {
         assert!(is_public_path("/"));
         assert!(is_public_path("/health"));
+        // 构建身份端点必须匿名可读：发布自证拿不到 build.sha 就会回滚已装好的包。
+        assert!(is_public_path("/api"));
+        assert!(is_public_path("/api/info"));
         assert!(is_public_path("/api/core/iam/auth/login"));
         assert!(is_public_path("/api/v1/core/iam/auth/login"));
         assert!(is_public_path("/api/v1/core/iam/auth/refresh"));
@@ -1476,6 +1488,9 @@ mod tests {
         assert!(is_public_path("/api/v1/core/iam/auth/logout"));
         assert!(!is_public_path("/api/core/iam/users"));
         assert!(!is_public_path("/api/v1/core/iam/users"));
+        // 只放行精确路径：不能让 `/api/*` 整段裸奔。
+        assert!(!is_public_path("/api/info/../core/iam/users"));
+        assert!(!is_public_path("/api/orders"));
     }
 
     #[test]
