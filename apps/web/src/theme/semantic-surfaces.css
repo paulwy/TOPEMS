@@ -29,6 +29,10 @@
 
   /* 顶部吸顶偏移（PageHeader + 全局 topbar 高度） */
   --layout-sticky-top: 80px;
+
+  /* 页面纵向节奏：模块之间 24px，模块内相邻区块 16px */
+  --layout-section-gap: var(--space-6);
+  --layout-block-gap: var(--space-4);
 }
 
 /* 浅色模式 */

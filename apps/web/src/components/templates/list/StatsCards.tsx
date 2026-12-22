@@ -22,7 +22,7 @@ export const StatsCards: React.FC<StatsCardsProps> = ({ cards }) => {
   if (!cards || cards.length === 0) return null;
 
   return (
-    <Box sx={{ ...pagePadXSx, pt: 2, pb: 1 }}>
+    <Box sx={{ ...pagePadXSx, pt: 'var(--space-4)', pb: 'var(--space-2)' }}>
       <Box
         sx={{
           display: 'grid',

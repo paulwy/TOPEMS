@@ -20,7 +20,7 @@ import { analyzeGradient } from '@/theme/gradientAnalysis';
 import { ChevronRight, RefreshCw, MoreHorizontal } from 'lucide-react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { BackButton } from '@topems/shared-components';
-import { pagePadXSx } from '../sharedSx';
+import { pagePadXSx, sectionGapSx } from '../sharedSx';
 
 export interface BreadcrumbItem {
   label: string;
@@ -340,7 +340,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
         borderRadius: 0,
         borderBottom: showDivider ? 1 : 0,
         borderColor: 'divider',
-        mb: 3,
+        ...sectionGapSx,
         ...(compact && { py: 1 }),
       }}
     >
@@ -553,16 +553,18 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
         )}
 
         {/* 移动端搜索 */}
-        {search && isMobile && <Box sx={{ mt: 2 }}>{renderSearch()}</Box>}
+        {search && isMobile && <Box sx={{ mt: 'var(--layout-block-gap)' }}>{renderSearch()}</Box>}
 
         {/* 统计信息 */}
-        {stats && stats.length > 0 && !loading && <Box sx={{ mt: 2 }}>{renderStats()}</Box>}
+        {stats && stats.length > 0 && !loading && (
+          <Box sx={{ mt: 'var(--layout-block-gap)' }}>{renderStats()}</Box>
+        )}
 
         {/* 标签页 */}
         {tabs && renderTabs()}
 
         {/* 额外内容 */}
-        {children && <Box sx={{ mt: 2 }}>{children}</Box>}
+        {children && <Box sx={{ mt: 'var(--layout-block-gap)' }}>{children}</Box>}
       </Box>
     </Paper>
   );

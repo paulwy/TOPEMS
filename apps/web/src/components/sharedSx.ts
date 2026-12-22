@@ -9,3 +9,14 @@
 export const pagePadXSx = {
   px: { xs: 'var(--space-4)', sm: 'var(--space-6)' },
 } as const;
+
+/**
+ * P1-3：页面纵向节奏。模板里页面模块之间的间距此前 16px / 24px 混用
+ * （PageHeader 之下 `mt: 2`=16px、DetailPageTemplate 各段 `mb: 3`=24px），
+ * 导致同一套模板在不同页面上下留白不一致。统一两档：
+ *
+ * - `sectionGapSx`：页面模块之间（头部 / 统计卡 / 工具栏 / 内容区之间）= 24px
+ * - `blockGapSx`：模块内部相邻区块之间 = 16px
+ */
+export const sectionGapSx = { mb: 'var(--layout-section-gap)' } as const;
+export const blockGapSx = { mb: 'var(--layout-block-gap)' } as const;

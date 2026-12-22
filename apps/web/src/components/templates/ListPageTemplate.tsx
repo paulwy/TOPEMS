@@ -84,7 +84,7 @@ import { ListTableHead } from './list/ListTableHead';
 import { ListTableBody } from './list/ListTableBody';
 import { ListMobileCardView } from './list/ListMobileCardView';
 import { ListSummaryRow } from './list/ListSummaryRow';
-import { pagePadXSx } from '../sharedSx';
+import { blockGapSx, pagePadXSx } from '../sharedSx';
 // ============ 列表页模板组件 ============
 /**
  * 列表页模板组件
@@ -2016,7 +2016,7 @@ export function ListPageTemplate<
 
       {/* 统计卡片 */}
       {resolvedStatsCards && resolvedStatsCards.length > 0 && (
-        <Box sx={{ ...pagePadXSx, pt: 2, pb: 1 }}>
+        <Box sx={{ ...pagePadXSx, pt: 'var(--layout-section-gap)', pb: 'var(--space-2)' }}>
           <Box
             sx={{
               display: 'grid',
@@ -2098,7 +2098,7 @@ export function ListPageTemplate<
 
       {/* 视图切换工具栏（仅当有多种视图模式时显示） */}
       {effectiveViewModes.length > 1 && (
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', ...blockGapSx }}>
           <Box
             sx={{
               display: 'inline-flex',
