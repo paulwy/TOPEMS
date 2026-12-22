@@ -1710,6 +1710,12 @@ mod tests {
 /// 列名 / 类型 / `LATERAL` 回退写错只会在线上 500 才暴露，因此在这里对真库跑一遍语义。
 ///
 /// 只认 `TEST_DATABASE_URL`，未设置时整组跳过；所有写入都落在同一事务里，结束回滚，不留数据。
+///
+/// **覆盖边界**：本用例只验「基数口径」（合同优先 / 回退 / 排除），**不验租户隔离**。
+/// `set_config('app.tenant_id', ...)` 只为与运行时上下文一致；测试角色若是超管或表属主，
+/// RLS 会被绕过，结果集里可能含其他租户的在职员工，因此断言一律按「本次种子的 employee_id
+/// 在不在、等于多少」做，不做任何全集合断言（如 `values().all(...)`）。
+/// 租户隔离由 `rls-coverage` / `check-tenant-context` 等门禁覆盖。
 #[cfg(test)]
 mod payroll_source_db_tests {
     use super::*;
@@ -1784,7 +1790,7 @@ mod payroll_source_db_tests {
                 start_date, salary, status, deleted_at, created_at, updated_at
             )
             VALUES ($1, $2, $3, $4, 'labor', DATE '2026-01-05', $5, $6,
-                    CASE WHEN $9 THEN NOW() ELSE NULL END,
+                    CASE WHEN $8 THEN NOW() ELSE NULL END,
                     NOW() + make_interval(days => $7), NOW())
             RETURNING id
             "#,
@@ -1796,7 +1802,6 @@ mod payroll_source_db_tests {
         .bind(salary)
         .bind(status)
         .bind(created_offset_days)
-        .bind(Option::<String>::None)
         .bind(deleted)
         .fetch_one(&mut *conn)
         .await
@@ -1964,8 +1969,21 @@ mod payroll_source_db_tests {
             );
         }
 
-        // 全员都有明确基数：没有一条 gross_salary 缺失
-        assert!(got.values().all(|v| *v > bd("0")), "基数必须为正");
+        // 只断言本次种子的员工：测试角色可能绕过 RLS，结果集里还有库里其他员工。
+        for included in [
+            contract_only,
+            two_contracts,
+            no_contract,
+            zero_contract,
+            null_contract,
+            soft_deleted_contract,
+            terminated_contract,
+        ] {
+            assert!(
+                got.get(&included).is_some_and(|v| *v > bd("0")),
+                "种子员工基数必须为正且在场：{included}"
+            );
+        }
 
         txn.rollback().await.expect("回滚测试数据");
     }
