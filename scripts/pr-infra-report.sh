@@ -12,7 +12,8 @@
 # 判定规则：
 #   infra    失败 job 命中以下任一：注解/日志含基础设施特征串（action 解析超时、sccache 连接断、
 #            runner 失联、磁盘写满、artifact 上传重置、产物 0 字节映射失败）；
-#            或 job 一步都没跑（步骤数 0，说明挂在 Set up job）
+#            或 job 只结算了 Set up job（挂在上游 action 解析 / runner 准备），
+#            或一个已结算步骤都没有
 #   cascade  汇总 job（ci-fast / Quality Gate）的失败；它本身不产生代码结论
 #   code     其余失败（注解、日志、步骤三处至少读到一处）
 #   unknown  注解、日志、步骤三处全读不到（无证据，不是代码证据）
@@ -70,19 +71,21 @@ while IFS=$'\t' read -r cid cname; do
   text=$(gh api "repos/$REPO/check-runs/$cid/annotations" \
     --jq '[.[] | "\(.path // "") \(.message // "")"] | join(" | ")' 2>/dev/null || true)
   loghit=$(gh api "repos/$REPO/actions/jobs/$cid/logs" 2>/dev/null | grep -Eoi "$INFRA_PATTERN" | head -1 || true)
-  # 步骤数为 0 = job 在 Set up job 阶段就挂了（action 解析超时、runner 准备失败）。
-  # 这种 job 连日志都可能取不到（BlobNotFound），只能按「一步都没跑」这条证据判 infra。
-  # 读不到步骤详情（token 缺 actions:read 会 401）必须留 warn：否则「没读到」会被当成
-  # 「读到 0 步」去判 infra，或静默退化成 code，正好是本脚本要消灭的那种错判。
-  steps=""
+  # 步骤判定：读不到 = "?"（无证据）；"" = 一个已结算步骤都没有；其余是已结算步骤名（`|` 连接）。
+  # GitHub 把 set-up 阶段本身记成一个 step，所以「挂在 Set up job」在 API 里的形态是
+  # steps == "Set up job"（实测 job 157348070628：steps=1，唯一一条 `Set up job`），
+  # 按「条数 == 0」判永远不命中——这正是 #2021 那条漏判的来源。
+  # 读不到（token 缺 actions:read 会 401）必须留 warn：否则「没读到」会被当成「读到 0 步」去判 infra。
+  steps="?"
   if ! steps=$(gh api "repos/$REPO/actions/jobs/$cid" \
-      --jq '[.steps[]? | select(.conclusion != null and .conclusion != "skipped")] | length' 2>/dev/null); then
-    steps=""
-    echo "⚠ 读不到 job ${cid}（${cname}）的步骤详情：该 job 不按「0 步」判 infra（token 缺 actions:read？）" >&2
+      --jq '[.steps[]? | select(.conclusion != null and .conclusion != "skipped") | .name] | join("|")' 2>/dev/null); then
+    steps="?"
+    echo "⚠ 读不到 job ${cid}（${cname}）的步骤详情：不按「未跑任何步骤」判 infra（token 缺 actions:read？）" >&2
   fi
-  if printf '%s' "$text" | grep -Eqi "$INFRA_PATTERN" || [[ -n "$loghit" ]] || [[ "$steps" == "0" ]]; then
+  if printf '%s' "$text" | grep -Eqi "$INFRA_PATTERN" || [[ -n "$loghit" ]] \
+     || [[ -z "$steps" || "$steps" == "Set up job" ]]; then
     infra=$((infra + 1)); ROWS+="$cname"$'\t'"infra"$'\n'
-  elif [[ -z "$text" && -z "$loghit" && -z "$steps" ]]; then
+  elif [[ -z "$text" && -z "$loghit" && "$steps" == "?" ]]; then
     # 注解、日志、步骤三处都读不到：这是「没证据」，不是「有代码证据」。
     unknown=$((unknown + 1)); ROWS+="$cname"$'\t'"unknown"$'\n'
   else
