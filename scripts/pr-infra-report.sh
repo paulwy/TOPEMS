@@ -6,10 +6,9 @@
 # 同一份代码就再也不会被重试（2026-12-13 #1663/#1664/#1665/#1680/#1687 都踩过）。
 #
 # 用法：scripts/pr-infra-report.sh <PR号> [--repo owner/name] [--json]
-#       scripts/pr-infra-report.sh --selftest    # 只跑分类判据的自证（不碰网络）
+#       scripts/pr-infra-report.sh --selftest      # 判据自证（不碰网络）
 # 输出：每个失败一行分类，最后一行 VERDICT=infra|code|unknown|none
 # 退出码恒 0，判定只读 VERDICT（与 pr-merge.sh --ci-state 同一约定）。
-# --selftest 例外：自证失败时 exit 1。
 #
 # 判定规则：
 #   infra    失败 job 命中以下任一：注解/日志含基础设施特征串（action 解析超时、sccache 连接断、
@@ -25,62 +24,6 @@
 #   VERDICT=none    没有失败
 set -uo pipefail
 
-PR="${1:?用法: scripts/pr-infra-report.sh <PR号> [--repo owner/name] [--json] | --selftest}"; shift || true
-REPO="paulwy/TOPEMS"
-AS_JSON=0
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --repo) REPO="$2"; shift 2 ;;
-    --json) AS_JSON=1; shift ;;
-    --selftest) run_selftest; exit $? ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
-    *) echo "未知参数: $1" >&2; exit 64 ;;
-  esac
-done
-
-# 分类判据的唯一实现：主循环与 --selftest 都走这里。
-# $1=是否汇总 job(0/1) $2=注解文本 $3=日志命中串 $4=已结算步骤名（"|" 连接；"?" = 读不到）
-# 优先级与文件头部规则一致：cascade → infra → unknown → code。
-decide_kind() {
-  local is_agg="$1" text="$2" loghit="$3" steps="$4"
-  if [[ "$is_agg" -eq 1 ]]; then printf 'cascade\n'; return 0; fi
-  if printf '%s' "$text" | grep -Eqi "$INFRA_PATTERN" || [[ -n "$loghit" ]] \
-     || [[ -z "$steps" || "$steps" == "Set up job" ]]; then
-    printf 'infra\n'; return 0
-  fi
-  if [[ -z "$text" && -z "$loghit" && "$steps" == "?" ]]; then
-    printf 'unknown\n'; return 0
-  fi
-  printf 'code\n'
-}
-
-run_selftest() {
-  local fail=0 n=0 kind
-  case_expect() {  # $1=名称 $2=期望 $3=is_agg $4=text $5=loghit $6=steps
-    kind=$(decide_kind "$3" "$4" "$5" "$6")
-    n=$((n + 1))
-    if [[ "$kind" == "$2" ]]; then
-      printf '  [ok]   %-52s -> %s\n' "$1" "$kind"
-    else
-      printf '  [FAIL] %-52s -> %s（期望 %s）\n' "$1" "$kind" "$2"; fail=$((fail + 1))
-    fi
-  }
-  case_expect '汇总 job 一律 cascade'            cascade 1 '' '' ''
-  case_expect '零已结算步骤（steps="")'          infra   0 '' '' ''
-  case_expect '只结算 Set up job'                infra   0 '' '' 'Set up job'
-  case_expect 'Set up job + 真跑过一步'           code    0 '' '' 'Set up job|Run gate selftests'
-  case_expect '三步全跑过、无 infra 特征'         code    0 'Process completed with exit code 1' '' 'a|b|c'
-  case_expect '步骤读不到 + 三处无证据'           unknown 0 '' '' '?'
-  case_expect '步骤读不到但有注解证据'            code    0 'error: unused variable' '' '?'
-  case_expect '注解命中 runner 失联'              infra   0 'The self-hosted runner lost communication' '' 'a|b'
-  case_expect '日志命中磁盘写满'                  infra   0 '' 'No space left on device' 'a|b'
-  case_expect '日志命中 sccache 断连'             infra   0 '' 'sccache: Connection reset' 'a|b'
-  case_expect '注解带 artifact 上传重置'          infra   0 'upload-artifact failed: socket hang up' '' 'a'
-  case_expect '裸 ECONNRESET 不算 infra'          code    0 'Error: socket hang up' '' 'a|b'
-  printf '[pr-infra-report] selftest: %d 例，失败 %d\n' "$n" "$fail"
-  [[ "$fail" -eq 0 ]]
-}
-
 # 基础设施特征串。宁可漏判（落到 unknown，需要人看）也不要错判成 infra。
 # 2026-12-22 补：Set up job 阶段的 action 解析超时、编译产物 0 字节写入失败、
 # artifact 上传被重置，这三种都不在代码里，日志特征见 docs/ci/pr-backlog-and-gate-hygiene-2026-12-14.md。
@@ -88,10 +31,69 @@ run_selftest() {
 # `Error: socket hang up`（mock server 被改动弄成提前断连），裸串会把真回归判成 infra 去重跑。
 # 只有和 artifact/上传语境同行出现才认；artifact 服务侧的 RPC 名 CreateArtifact 本身已够特异。
 INFRA_PATTERN='download has timed out|Failed to download archive|Failed to resolve action download info|HTTP request timed out after 00:|failed to map object file|CreateArtifact|upload-artifact.*(ECONNRESET|socket hang up)|sccache.*(Connection reset|Failed to send data|server failed to start)|The runner has received a shutdown|runner lost communication|No space left on device|The self-hosted runner lost communication'
-AGGREGATORS='ci-fast|Quality Gate|quality-gate'
 
-# --selftest 不碰网络：run_selftest 已在上方定义，这里直接分派。
-if [[ "$PR" == "--selftest" ]]; then run_selftest; exit $?; fi
+# 判据只有一个实现：decide_kind()。主循环与 --selftest 走同一条路径，
+# 否则「自证」测的就不是线上那段代码。
+#   is_agg 1=汇总 job；text=注解拼串；loghit=日志命中的特征串；
+#   steps=已结算步骤名（用 | 连接）；"" 表示一个已结算步骤都没有；"?" 表示读不到
+decide_kind() {
+  local is_agg="$1" text="$2" loghit="$3" steps="$4"
+  if [[ "$is_agg" -eq 1 ]]; then printf 'cascade'; return 0; fi
+  if printf '%s' "$text" | grep -Eqi "$INFRA_PATTERN" || [[ -n "$loghit" ]] \
+     || [[ -z "$steps" || "$steps" == "Set up job" ]]; then
+    printf 'infra'; return 0
+  fi
+  if [[ -z "$text" && -z "$loghit" && "$steps" == "?" ]]; then
+    printf 'unknown'; return 0
+  fi
+  printf 'code'
+}
+
+run_selftest() {
+  local pass=0 fail=0
+  _t() { # name want is_agg text loghit steps
+    local name="$1" want="$2" got
+    got=$(decide_kind "$3" "$4" "$5" "$6")
+    if [[ "$got" == "$want" ]]; then
+      pass=$((pass + 1)); printf '  [ok]   %-46s %s\n' "$name" "$got"
+    else
+      fail=$((fail + 1)); printf '  [FAIL] %-46s %s (want %s)\n' "$name" "$got" "$want"
+    fi
+  }
+  _t '汇总 job -> cascade'                        cascade 1 'Process completed with exit code 1' '' 'Build|Test'
+  _t '零已结算步骤 -> infra'                      infra   0 'Process completed with exit code 1' '' ''
+  _t '只结算 Set up job -> infra'                 infra   0 '' '' 'Set up job'
+  _t '既无证据又零步骤 -> infra（零步骤优先）'    infra   0 '' '' ''
+  _t '注解/日志/步骤三处全读不到 -> unknown'      unknown 0 '' '' '?'
+  _t '读不到步骤但有代码注解 -> code'             code    0 'src/a.ts:12 error TS2322' '' '?'
+  _t '正常步骤 + 非零退出 -> code'                code    0 'Process completed with exit code 2' '' 'lint|test'
+  _t '注解命中产物映射失败 -> infra'              infra   0 'failed to map object file' '' 'Build'
+  _t '日志命中 CreateArtifact -> infra'           infra   0 '' 'CreateArtifact' 'build'
+  _t '裸 socket hang up 不算 infra -> code'       code    0 'Error: socket hang up' '' 'mock-server'
+  _t 'upload-artifact 语境命中 -> infra'          infra   0 'upload-artifact: ECONNRESET' '' 'build'
+  _t 'runner 失联 -> infra'                       infra   0 '' 'The self-hosted runner lost communication' 'Clippy'
+  printf '[pr-infra-report] selftest: %d 例，失败 %d\n' "$((pass + fail))" "$fail"
+  [[ "$fail" -eq 0 ]]
+}
+
+# 自证必须在读 PR head 之前分派：--selftest 不碰网络。
+case "${1:-}" in
+  --selftest) run_selftest; exit $? ;;
+esac
+
+PR="${1:?用法: scripts/pr-infra-report.sh <PR号> [--repo owner/name] [--json]}"; shift || true
+REPO="paulwy/TOPEMS"
+AS_JSON=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --repo) REPO="$2"; shift 2 ;;
+    --json) AS_JSON=1; shift ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    *) echo "未知参数: $1" >&2; exit 64 ;;
+  esac
+done
+
+AGGREGATORS='ci-fast|Quality Gate|quality-gate'
 
 HEAD_SHA=$(gh api "repos/$REPO/pulls/$PR" --jq '.head.sha' 2>/dev/null) || {
   echo "读不到 PR #$PR 的 head sha" >&2; exit 0;
@@ -131,14 +133,14 @@ while IFS=$'\t' read -r cid cname; do
     steps="?"
     echo "⚠ 读不到 job ${cid}（${cname}）的步骤详情：不按「未跑任何步骤」判 infra（token 缺 actions:read？）" >&2
   fi
-  # 判定走 decide_kind（唯一实现，--selftest 覆盖的就是这条路径）。
-  case "$(decide_kind 0 "$text" "$loghit" "$steps")" in
-    infra)   infra=$((infra + 1)); ROWS+="$cname"$'\t'"infra"$'\n' ;;
-    unknown)
-      # 注解、日志、步骤三处都读不到：这是「没证据」，不是「有代码证据」。
-      unknown=$((unknown + 1)); ROWS+="$cname"$'\t'"unknown"$'\n' ;;
-    *)       code=$((code + 1)); ROWS+="$cname"$'\t'"code"$'\n' ;;
+  # 归类只调 decide_kind：这里不再写第二套 if，要改判据只改那个函数。
+  kind=$(decide_kind 0 "$text" "$loghit" "$steps")
+  case "$kind" in
+    infra)   infra=$((infra + 1)) ;;
+    unknown) unknown=$((unknown + 1)) ;;   # 三处全读不到：没证据，不是代码证据
+    *)       code=$((code + 1)) ;;
   esac
+  ROWS+="$cname"$'\t'"$kind"$'\n'
 done < <(printf '%s' "$CHECKS" | jq -r '.[] | "\(.id)\t\(.name)"')
 
 if [[ "$code" -gt 0 ]]; then verdict=code
