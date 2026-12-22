@@ -37,7 +37,10 @@ done
 # 基础设施特征串。宁可漏判（落到 unknown，需要人看）也不要错判成 infra。
 # 2026-12-22 补：Set up job 阶段的 action 解析超时、编译产物 0 字节写入失败、
 # artifact 上传被重置，这三种都不在代码里，日志特征见 docs/ci/pr-backlog-and-gate-hygiene-2026-12-14.md。
-INFRA_PATTERN='download has timed out|Failed to download archive|Failed to resolve action download info|HTTP request timed out after 00:01:|failed to map object file|CreateArtifact|ECONNRESET|socket hang up|sccache.*(Connection reset|Failed to send data|server failed to start)|The runner has received a shutdown|runner lost communication|No space left on device|The self-hosted runner lost communication'
+# 通用 Node 错误串（ECONNRESET / socket hang up）**不许裸写**：前端 job 的真红同样会打
+# `Error: socket hang up`（mock server 被改动弄成提前断连），裸串会把真回归判成 infra 去重跑。
+# 只有和 artifact/上传语境同行出现才认；artifact 服务侧的 RPC 名 CreateArtifact 本身已够特异。
+INFRA_PATTERN='download has timed out|Failed to download archive|Failed to resolve action download info|HTTP request timed out after 00:|failed to map object file|CreateArtifact|upload-artifact.*(ECONNRESET|socket hang up)|sccache.*(Connection reset|Failed to send data|server failed to start)|The runner has received a shutdown|runner lost communication|No space left on device|The self-hosted runner lost communication'
 AGGREGATORS='ci-fast|Quality Gate|quality-gate'
 
 HEAD_SHA=$(gh api "repos/$REPO/pulls/$PR" --jq '.head.sha' 2>/dev/null) || {
@@ -69,8 +72,14 @@ while IFS=$'\t' read -r cid cname; do
   loghit=$(gh api "repos/$REPO/actions/jobs/$cid/logs" 2>/dev/null | grep -Eoi "$INFRA_PATTERN" | head -1 || true)
   # 步骤数为 0 = job 在 Set up job 阶段就挂了（action 解析超时、runner 准备失败）。
   # 这种 job 连日志都可能取不到（BlobNotFound），只能按「一步都没跑」这条证据判 infra。
-  steps=$(gh api "repos/$REPO/actions/jobs/$cid" \
-    --jq '[.steps[]? | select(.conclusion != null and .conclusion != "skipped")] | length' 2>/dev/null) || steps=""
+  # 读不到步骤详情（token 缺 actions:read 会 401）必须留 warn：否则「没读到」会被当成
+  # 「读到 0 步」去判 infra，或静默退化成 code，正好是本脚本要消灭的那种错判。
+  steps=""
+  if ! steps=$(gh api "repos/$REPO/actions/jobs/$cid" \
+      --jq '[.steps[]? | select(.conclusion != null and .conclusion != "skipped")] | length' 2>/dev/null); then
+    steps=""
+    echo "⚠ 读不到 job ${cid}（${cname}）的步骤详情：该 job 不按「0 步」判 infra（token 缺 actions:read？）" >&2
+  fi
   if printf '%s' "$text" | grep -Eqi "$INFRA_PATTERN" || [[ -n "$loghit" ]] || [[ "$steps" == "0" ]]; then
     infra=$((infra + 1)); ROWS+="$cname"$'\t'"infra"$'\n'
   elif [[ -z "$text" && -z "$loghit" && -z "$steps" ]]; then
