@@ -11,10 +11,10 @@
   脚本自己临时关 `enforce_admins` 并把规则集 `bypass_actors` 写回快照。
 - **怎么关**：`restore_admin_hatch` 只挂 `trap ... EXIT`；INT/TERM 走 `admin_hatch_abort` —— 先复原、
   再显式退出（**130=INT / 143=TERM**），避免「豁免已撤却继续合并」的假台账行（#2018 起）。
-  **复原失败统一 66**，这是唯一需要在事故里停下来人工核对的码：看到 66 必须确认 `enforce_admins`
-  为 true、`bypass_actors` 已回到开跑前快照，再继续任何合并。看到 130/143 表示这次没有合并、复原已执行。
-  （本行按 main 上 #2018 合入后的脚本写；各分支上若 `pr-merge.sh` 还是旧的
-  `trap 'restore_admin_hatch' EXIT INT TERM`，则不存在 130/143 这条路径。）
+  **复原失败统一 66**。**看到 130/143 只说明脚本已复原权限并停止，不等于没合上**：`gh pr merge` 在
+  脚本中段执行，此后到进程结束前收到信号同样是 130/143。所以任何非 0 退出码之后，都先回查
+  `gh pr view <PR号> --json state,mergedAt` 判断是否已合，再核对 `enforce_admins` 是否为 true、
+  `bypass_actors` 是否回到开跑前快照（66 必查；130/143 也要查，因为合并可能已经提交）。
 - **怎么记**：在 `docs/audit/<年-月>/<日期>-merge-bypass-ledger.md` 的表格补一行，字段为
   `合入时间(UTC) | PR | 操作身份 | 为什么不能等绿 | 合并 commit`；`scripts/ci/check-merge-bypass-ledger.mjs`
   在 main push 上按 48 小时窗口校验「required 非绿且无记录」即判红（它是 `ci-fast` 的 needs）。
