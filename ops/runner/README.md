@@ -5,7 +5,8 @@
 
 ## gh-mirror-sync.sh
 
-本地 git 镜像的定时同步器。部署在 8 台 runner 宿主（含 ws01）的 `/home/tykj/bin/gh-mirror-sync.sh`，
+本地 git 镜像的定时同步器。实际部署在 **7 台** runner 宿主（ws03/04/06/07/08/09/10）的
+`/home/tykj/bin/gh-mirror-sync.sh`；ws01 见下方「为什么 ws01 不在部署面」。
 由 `/etc/cron.d/topems-gh-mirror` 每 3 分钟以 `tykj` 身份调用。
 
 镜像路径统一 `/home/tykj/gh-mirror/TOPEMS.git`，由
@@ -35,9 +36,22 @@
 ### 部署
 
 ```bash
-bash ops/runner/deploy-mirror-sync.sh            # 全部 8 台
+bash ops/runner/deploy-mirror-sync.sh            # 全部（ws01 打 SKIP，实际 7 台）
 bash ops/runner/deploy-mirror-sync.sh ws03 ws09  # 指定主机
 ```
+
+### 为什么 ws01 不在部署面
+
+`docs/ci/lan-mirror.md` 记的是 8 台宿主，但 ws01 装不了这个脚本，原因是环境限制而非配置：
+
+- ws01（Win10 19044）上 `wsl.exe` **在 ssh 会话里直接返回「拒绝访问。」**——`-d Ubuntu`、
+  `-u root`、`--exec` 三种形式与 `wsl.exe -l -q` 全是同一句；
+- 注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss` 里 `Ubuntu` 发行版**确实存在**，
+  所以不是发行版名写错；
+- 结论：WSL 需要交互登录会话才能从 sshd 的会话拉起（2026-12-22 实测）。
+
+保留在 `ALL_HOSTS` 里、由 `KNOWN_SKIP_HOSTS` 标记为 SKIP：将来若解开该限制，
+去掉 SKIP 条目即自动纳入，无需改循环。部署脚本因此对 ws01 打 SKIP 而不是红。
 
 脚本会先 `bash -n` 校验、备份旧版为 `.bak-YYYYmmdd`、`install -o tykj -g tykj`，
 最后逐台比对 md5，不一致即非零退出。目录属主为 root 的机器（ws04）会自动走

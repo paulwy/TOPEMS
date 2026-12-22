@@ -20,7 +20,7 @@ INST="$HERE/install-mirror-sync.sh"
 
 # 主机名:IP:WSL 发行版
 ALL_HOSTS=(
-  "ws01:192.168.130.10:Ubuntu"
+  "ws01:192.168.130.10:Ubuntu"   # 已知 SKIP，见 KNOWN_SKIP_HOSTS
   "ws03:192.168.130.8:Ubuntu-26.04"
   "ws04:192.168.130.6:Ubuntu"
   "ws06:192.168.130.5:Ubuntu"
@@ -28,6 +28,18 @@ ALL_HOSTS=(
   "ws08:192.168.130.11:Ubuntu"
   "ws09:192.168.130.3:Ubuntu"
   "ws10:192.168.130.4:Ubuntu"
+)
+
+# 已知无法经 SSH 部署的宿主：保留在 ALL_HOSTS 里（便于解封后自动生效），但按 SKIP 处理、
+# 不计入失败。
+#
+# ws01（Win10 19044）：`wsl.exe` 在该机的 ssh 会话里直接返回「拒绝访问。」——
+# 三种形式（`-d Ubuntu`、`-u root`、`--exec`）与 `wsl.exe -l -q` 全是同一句；
+# 注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss` 里 Ubuntu 发行版确实存在，
+# 属「WSL 需要交互登录会话」的环境限制，不是路径或发行版名写错。
+# 2026-12-22 实测：8 台部署时只有 ws01 红，其余 7 台 md5 全部一致。
+KNOWN_SKIP_HOSTS=(
+  "ws01:wsl.exe 经 SSH 返回「拒绝访问」，需交互登录会话"
 )
 
 [ -f "$SRC" ] || { echo "源文件不存在: $SRC"; exit 1; }
@@ -45,7 +57,16 @@ for entry in "${ALL_HOSTS[@]}"; do
     [ "$match" = 1 ] || continue
   fi
 
+  skip_reason=""
+  for e in "${KNOWN_SKIP_HOSTS[@]:-}"; do
+    [ "${e%%:*}" = "$name" ] && skip_reason="${e#*:}"
+  done
+
   echo "########## $name ($ip, $distro)"
+  if [ -n "$skip_reason" ]; then
+    echo "  ⏭ SKIP 已知限制：$skip_reason"
+    continue
+  fi
   $SCP "$SRC"  "admin@$ip:C:/Windows/Temp/gh-mirror-sync.new.sh" >/dev/null 2>&1 || { echo "  scp 失败"; FAILED=$((FAILED+1)); continue; }
   $SCP "$INST" "admin@$ip:C:/Windows/Temp/install-mirror-sync.sh" >/dev/null 2>&1 || { echo "  scp(installer) 失败"; FAILED=$((FAILED+1)); continue; }
 
