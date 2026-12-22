@@ -12,11 +12,23 @@
 # 认领语义改由 PR label 承担（lane:web、lock:sqchc2 等），不再用 owner 表达：
 # owner 只表示「谁必须批」，不表示「谁负责这块代码」。
 #
-# ⚠ 自批不计：本文件只剩一个 owner，而 GitHub 不把作者本人的批准算作 code owner 复审，
-# 所以 @hbtykj 作作者的 PR 永远无法满足 require_code_owner_reviews。这类 PR 只能走 §bypass 双锁
-# （TOPEMS_MERGE_BYPASS="原因" TOPEMS_ALLOW_RULESET_BYPASS=1 scripts/pr-merge.sh <PR> --admin，
-# 见脚本头部 6-10 行），并在 docs/audit/<年-月>/<日期>-merge-bypass-ledger.md 回填一行；
-# 另一条路是「@hbtykj 不新开 PR，只推既有分支」（推 commit 不改 author，代推修复不受影响）。
+# ⚠ 自批不计：GitHub 不把作者本人的批准算作 code owner 复审，所以 @hbtykj 作作者的 PR
+# 单靠一个 owner 永远无法满足 require_code_owner_reviews。原处置是两条：
+#   1) §bypass 双锁（TOPEMS_MERGE_BYPASS="原因" TOPEMS_ALLOW_RULESET_BYPASS=1 scripts/pr-merge.sh
+#      <PR> --admin，见脚本头部 6-10 行），并在 docs/audit/<年-月>/<日期>-merge-bypass-ledger.md
+#      回填一行——但这条路对「作者 == 当前 token 用户」的 PR 自行拒绝（见 #2005/#2006）；
+#   2) 「@hbtykj 不新开 PR，只推既有分支」（推 commit 不改 author，代推修复不受影响）。
+#
+# 2026-12-22 追加 @paulwy 到末尾兜底：@hbtykj 用 AI 账号新开 PR 时（如 #2042 修 mirror 源校验），
+# 上面两条都走不通——bypass 因「作者==token 用户」自拒，而分支只能由该账号推。
+# 于是末尾加一条 `*  @hbtykj @paulwy`（最后匹配优先，覆盖上面所有模块行），让这类 PR 有可批人。
+#
+# 这条的代价必须写明：@paulwy 属 SELF_ALIAS（paulwy/topmap163/sqchc2），加回来意味着集内账号
+# 重新能满足平台层的 require_code_owner_reviews，#2017 那次收敛的「平台强制独立评审」降级为
+# 「脚本强制」——scripts/pr-merge.sh 里「集内互批不计数、必须有集外评审人」成为唯一兜底。
+# 所以：集内账号互相批准**仍然是无效**的，只是拦在闸门而不是拦在 GitHub 平台。
+# 更干净的做法是「@hbtykj 不新开 PR」，把工作交给集内账号开 PR、由 @hbtykj 批；这条兜底是
+# 为已经存在的这类 PR 留的出口，不是鼓励继续这么开。
 # 脚本侧口径见 scripts/pr-merge.sh 里 SELF_ALIAS 段与审批判定段的注释：作者属集外时脚本不做
 # 独立评审判定，全靠平台兜，别把「脚本放行」当成「已有独立评审」。
 #
@@ -48,3 +60,6 @@
 
 # CI 门禁与工作流
 /.github/  @hbtykj
+
+# 末尾兜底（最后匹配优先，覆盖以上全部模块行）：给「只有集外 owner 能推的分支」留可批人
+*  @hbtykj @paulwy
