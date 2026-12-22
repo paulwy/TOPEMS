@@ -174,7 +174,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
                     onClick={() => onChartTypeChange?.(type)}
                     style={{
                       padding: 6,
-                      borderRadius: 6,
+                      borderRadius: 'var(--radius-sm)',
                       border: 'none',
                       backgroundColor:
                         activeChartType === type

@@ -74,7 +74,7 @@ export const V51DevExPanel: React.FC<{
           maxWidth: 1600,
           height: '95vh',
           bgcolor: 'background.paper',
-          borderRadius: 2,
+          borderRadius: 'var(--radius-xl)',
           overflow: 'hidden',
           boxShadow: designTokens.darkShadows.xl,
           display: 'flex',
@@ -374,7 +374,7 @@ const ComponentTreeTab: React.FC = () => {
             gap: 1,
             py: 0.5,
             px: 1,
-            borderRadius: 1,
+            borderRadius: 'var(--radius-md)',
             cursor: 'pointer',
             bgcolor: selected?.id === node.id ? 'action.selected' : 'transparent',
             '&:hover': { bgcolor: 'action.hover' },
@@ -610,7 +610,7 @@ const PerformanceMonitorTab: React.FC = () => {
             sx={{ mb: 2 }}
           >
             <Grid size={{ xs: 6, md: 3 }}>
-              <Paper sx={{ p: 2, borderRadius: 2, textAlign: 'center' }}>
+              <Paper sx={{ p: 2, borderRadius: 'var(--radius-xl)', textAlign: 'center' }}>
                 <Typography
                   variant='h4'
                   sx={{
@@ -629,7 +629,7 @@ const PerformanceMonitorTab: React.FC = () => {
               </Paper>
             </Grid>
             <Grid size={{ xs: 6, md: 3 }}>
-              <Paper sx={{ p: 2, borderRadius: 2, textAlign: 'center' }}>
+              <Paper sx={{ p: 2, borderRadius: 'var(--radius-xl)', textAlign: 'center' }}>
                 <Typography
                   variant='h4'
                   sx={{ fontWeight: 700 }}
@@ -645,7 +645,7 @@ const PerformanceMonitorTab: React.FC = () => {
               </Paper>
             </Grid>
             <Grid size={{ xs: 6, md: 3 }}>
-              <Paper sx={{ p: 2, borderRadius: 2, textAlign: 'center' }}>
+              <Paper sx={{ p: 2, borderRadius: 'var(--radius-xl)', textAlign: 'center' }}>
                 <Typography
                   variant='h4'
                   sx={{ fontWeight: 700 }}
@@ -661,7 +661,7 @@ const PerformanceMonitorTab: React.FC = () => {
               </Paper>
             </Grid>
             <Grid size={{ xs: 6, md: 3 }}>
-              <Paper sx={{ p: 2, borderRadius: 2, textAlign: 'center' }}>
+              <Paper sx={{ p: 2, borderRadius: 'var(--radius-xl)', textAlign: 'center' }}>
                 <Typography
                   variant='h4'
                   sx={{ fontWeight: 700 }}
@@ -693,7 +693,7 @@ const PerformanceMonitorTab: React.FC = () => {
                     size={{ xs: 6, md: 4 }}
                     key={vital.name}
                   >
-                    <Paper sx={{ p: 2, borderRadius: 2 }}>
+                    <Paper sx={{ p: 2, borderRadius: 'var(--radius-xl)' }}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
                         <Typography variant='h6'>{getVitalIcon(vital.name)}</Typography>
                         <Typography
@@ -738,7 +738,7 @@ const PerformanceMonitorTab: React.FC = () => {
                   {report.recommendations.map((rec, idx) => (
                     <Paper
                       key={idx}
-                      sx={{ p: 1.5, borderRadius: 1, bgcolor: 'grey.50' }}
+                      sx={{ p: 1.5, borderRadius: 'var(--radius-md)', bgcolor: 'grey.50' }}
                     >
                       <Typography variant='body2'>{rec}</Typography>
                     </Paper>
@@ -1303,7 +1303,7 @@ const DebugSessionsTab: React.FC = () => {
                   style={{
                     border: '1px solid',
                     borderColor: 'divider',
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-md)',
                     padding: `${designTokens.spacing.xs}px ${designTokens.spacing.sm}px`,
                     fontSize: 14,
                     outline: 'none',

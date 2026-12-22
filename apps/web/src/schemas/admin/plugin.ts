@@ -102,7 +102,7 @@ export const pluginSchema: EntitySchema = {
                 {
                   style: {
                     padding: `${designTokens.spacing.xs} 6px`,
-                    borderRadius: 12,
+                    borderRadius: 'var(--radius-lg)',
                     fontSize: 11,
                     backgroundColor: `var(--color-success-lighter)`,
                     color: `var(--color-success-main, ${designTokens.colors.success.dark})`,
@@ -136,7 +136,7 @@ export const pluginSchema: EntitySchema = {
             style: {
               display: 'inline-block',
               padding: `${designTokens.spacing.xs} 8px`,
-              borderRadius: 12,
+              borderRadius: 'var(--radius-lg)',
               fontSize: 12,
               fontWeight: 500,
               border: `1px solid var(--color-divider, ${designTokens.colors.action.selected})`,
@@ -174,7 +174,7 @@ export const pluginSchema: EntitySchema = {
               alignItems: 'center',
               gap: 4,
               padding: `${designTokens.spacing.xs} 8px`,
-              borderRadius: 12,
+              borderRadius: 'var(--radius-lg)',
               fontSize: 12,
               fontWeight: 500,
               backgroundColor: bgColorMap[color],

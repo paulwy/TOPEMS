@@ -91,7 +91,7 @@ const renderBadge = (
       style: {
         display: 'inline-block',
         padding: `${designTokens.spacing.xs} 8px`,
-        borderRadius: 12,
+        borderRadius: 'var(--radius-lg)',
         fontSize: 12,
         fontWeight: 500,
         backgroundColor: bgColorMap[color],
@@ -214,7 +214,7 @@ export const getAccountSchema = (): EntitySchema => ({
             style: {
               display: 'inline-block',
               padding: `${designTokens.spacing.xs} 8px`,
-              borderRadius: 12,
+              borderRadius: 'var(--radius-lg)',
               fontSize: 12,
               fontWeight: 500,
               border: `1px solid ${isDetail ? `var(--color-primary-main, ${designTokens.colors.primary[700]}` : `var(--color-divider, ${designTokens.colors.action.selected}`}`,
@@ -252,7 +252,7 @@ export const getAccountSchema = (): EntitySchema => ({
               alignItems: 'center',
               gap: 4,
               padding: `${designTokens.spacing.xs} 8px`,
-              borderRadius: 12,
+              borderRadius: 'var(--radius-lg)',
               fontSize: 12,
               fontWeight: 500,
               backgroundColor: bgColorMap[isActive ? 'success' : 'default'],

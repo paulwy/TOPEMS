@@ -133,7 +133,7 @@ export const projectSchema: EntitySchema = {
             React.createElement(LinearProgress, {
               variant: 'determinate',
               value: val,
-              sx: { height: 8, borderRadius: 4 },
+              sx: { height: 8, borderRadius: 'var(--radius-full)' },
             })
           ),
           React.createElement(

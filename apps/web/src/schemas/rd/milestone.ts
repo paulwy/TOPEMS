@@ -67,7 +67,7 @@ export const getMilestoneSchema = (): EntitySchema => {
             React.createElement(LinearProgress, {
               variant: 'determinate',
               value: val,
-              sx: { flex: 1, height: 8, borderRadius: 4 },
+              sx: { flex: 1, height: 8, borderRadius: 'var(--radius-full)' },
             }),
             React.createElement(Typography, { variant: 'caption' }, `${val}%`)
           );
@@ -175,7 +175,7 @@ export const getMilestoneSchema = (): EntitySchema => {
             React.createElement(LinearProgress, {
               variant: 'determinate',
               value: progress,
-              sx: { flex: 1, height: 10, borderRadius: 4 },
+              sx: { flex: 1, height: 10, borderRadius: 'var(--radius-full)' },
             }),
             React.createElement(
               Typography,

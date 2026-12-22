@@ -850,7 +850,8 @@ export const createCustomTheme = (): Theme => {
               fontWeight: designTokens.typography.fontWeight.semibold,
               minWidth: 18,
               height: 18,
-              borderRadius: 9,
+              // 18×18 的徽标本就是药丸：radius 9 等于高度一半，统一用 full
+              borderRadius: designTokens.borderRadius.full,
               padding: '0 5px',
             },
           },

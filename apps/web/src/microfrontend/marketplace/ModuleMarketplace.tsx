@@ -518,7 +518,7 @@ const ModuleDetailDialog: React.FC<{
 
         {activeTab === 2 && (
           <Box>
-            <Box sx={{ mb: 3, p: 2, bgcolor: 'action.hover', borderRadius: 2 }}>
+            <Box sx={{ mb: 3, p: 2, bgcolor: 'action.hover', borderRadius: 'var(--radius-xl)' }}>
               <Typography
                 variant='subtitle2'
                 sx={{ mb: 1 }}
@@ -793,7 +793,7 @@ const ModuleMarketplace: React.FC<ModuleMarketplaceProps> = ({ onClose }) => {
             <ListItemButton
               selected={!selectedCategory}
               onClick={() => setSelectedCategory('')}
-              sx={{ borderRadius: 1, mb: 0.5 }}
+              sx={{ borderRadius: 'var(--radius-md)', mb: 0.5 }}
             >
               <FolderIcon
                 size={18}
@@ -809,7 +809,7 @@ const ModuleMarketplace: React.FC<ModuleMarketplaceProps> = ({ onClose }) => {
                 key={cat.id}
                 selected={selectedCategory === cat.id}
                 onClick={() => setSelectedCategory(cat.id)}
-                sx={{ borderRadius: 1, mb: 0.5 }}
+                sx={{ borderRadius: 'var(--radius-md)', mb: 0.5 }}
               >
                 {getCategoryIcon(cat.icon)}
                 <Box sx={{ ml: 2, flex: 1 }}>

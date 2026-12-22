@@ -117,7 +117,15 @@ const StatCard: React.FC<{
             </Typography>
           )}
         </Box>
-        <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: `${color}15`, color, flexShrink: 0 }}>
+        <Box
+          sx={{
+            p: 1.5,
+            borderRadius: 'var(--radius-xl)',
+            bgcolor: `${color}15`,
+            color,
+            flexShrink: 0,
+          }}
+        >
           {icon}
         </Box>
       </Box>
@@ -465,7 +473,7 @@ const AIOpsPanel: React.FC<AIOpsPanelProps> = ({ onClose, refreshInterval = 3000
                       sx={{
                         width: '100%',
                         bgcolor: getSeverityColor(sev),
-                        borderRadius: 1,
+                        borderRadius: 'var(--radius-md)',
                         transition: 'height 0.5s ease',
                         minHeight: 4,
                       }}
@@ -522,7 +530,7 @@ const AIOpsPanel: React.FC<AIOpsPanelProps> = ({ onClose, refreshInterval = 3000
                     <LinearProgress
                       variant='determinate'
                       value={Math.min((count / (alertStats?.total || 1)) * 100, 100)}
-                      sx={{ height: 6, borderRadius: 3, bgcolor: 'action.hover' }}
+                      sx={{ height: 6, borderRadius: 'var(--radius-3xl)', bgcolor: 'action.hover' }}
                       color={
                         status === 'firing'
                           ? 'error'
@@ -952,7 +960,7 @@ const AIOpsPanel: React.FC<AIOpsPanelProps> = ({ onClose, refreshInterval = 3000
                     <LinearProgress
                       variant='determinate'
                       value={50}
-                      sx={{ height: 4, borderRadius: 2, bgcolor: 'action.hover' }}
+                      sx={{ height: 4, borderRadius: 'var(--radius-xl)', bgcolor: 'action.hover' }}
                     />
                     <Box
                       sx={{
@@ -1007,7 +1015,7 @@ const AIOpsPanel: React.FC<AIOpsPanelProps> = ({ onClose, refreshInterval = 3000
                         <LinearProgress
                           variant='determinate'
                           value={(count / max) * 100}
-                          sx={{ height: 6, borderRadius: 3 }}
+                          sx={{ height: 6, borderRadius: 'var(--radius-3xl)' }}
                         />
                       </Box>
                     );

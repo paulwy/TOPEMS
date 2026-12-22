@@ -117,7 +117,7 @@ const ObservabilityPanel: React.FC = () => {
             onClick={() => setIsExpanded(true)}
             sx={{
               bgcolor: 'info.700',
-              borderRadius: 2,
+              borderRadius: 'var(--radius-xl)',
               textTransform: 'none',
               boxShadow: `0 4px 12px ${alpha(theme.palette.primary.main, 0.4)}`,
               '&:hover': {
@@ -159,7 +159,7 @@ const ObservabilityPanel: React.FC = () => {
             width: 480,
             maxHeight: '80vh',
             bgcolor: 'background.paper',
-            borderRadius: 2,
+            borderRadius: 'var(--radius-xl)',
             boxShadow: `0 8px 32px ${designTokens.colors.cyber.glass.divider}`,
             overflow: 'hidden',
             display: 'flex',
@@ -248,7 +248,7 @@ const ObservabilityPanel: React.FC = () => {
                           p: 1.5,
                           bgcolor:
                             m.totalLoadTime > SLOW_MODULE_THRESHOLD ? 'warning.50' : 'action.hover',
-                          borderRadius: 1,
+                          borderRadius: 'var(--radius-md)',
                         }}
                       >
                         <Box
@@ -358,7 +358,7 @@ const ObservabilityPanel: React.FC = () => {
                         justifyContent: 'space-around',
                         p: 1.5,
                         bgcolor: 'error.50',
-                        borderRadius: 1,
+                        borderRadius: 'var(--radius-md)',
                       }}
                     >
                       <Box sx={{ textAlign: 'center' }}>
@@ -482,7 +482,7 @@ const ObservabilityPanel: React.FC = () => {
                         sx={{
                           p: 1.5,
                           bgcolor: 'action.hover',
-                          borderRadius: 1,
+                          borderRadius: 'var(--radius-md)',
                         }}
                       >
                         <Box
@@ -556,7 +556,7 @@ const ObservabilityPanel: React.FC = () => {
                   bgcolor: 'warning.50',
                   border: 1,
                   borderColor: 'warning.light',
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-md)',
                 }}
               >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>

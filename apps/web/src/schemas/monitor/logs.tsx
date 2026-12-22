@@ -95,7 +95,7 @@ const highlightText = (text: string, keyword: string): React.ReactNode => {
       {text.slice(0, index)}
       <Box
         component='span'
-        sx={{ bgcolor: 'warning.50', px: 0.25, borderRadius: 0.5 }}
+        sx={{ bgcolor: 'warning.50', px: 0.25, borderRadius: 'var(--radius-xs)' }}
       >
         {text.slice(index, index + keyword.length)}
       </Box>

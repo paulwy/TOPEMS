@@ -97,7 +97,7 @@ export const permissionSchema: EntitySchema = {
                 width: 36,
                 height: 36,
                 bgcolor: 'purple.100',
-                borderRadius: 1,
+                borderRadius: 'var(--radius-md)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

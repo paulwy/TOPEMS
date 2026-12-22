@@ -164,7 +164,9 @@ const ObservabilityDashboard: React.FC<DashboardProps> = ({ onClose, refreshInte
               </Typography>
             )}
           </Box>
-          <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: `${color}15`, color }}>{icon}</Box>
+          <Box sx={{ p: 1.5, borderRadius: 'var(--radius-xl)', bgcolor: `${color}15`, color }}>
+            {icon}
+          </Box>
         </Box>
       </CardContent>
     </Card>
@@ -193,7 +195,7 @@ const ObservabilityDashboard: React.FC<DashboardProps> = ({ onClose, refreshInte
               sx={{
                 width: '100%',
                 bgcolor: d.color || 'primary.main',
-                borderRadius: 1,
+                borderRadius: 'var(--radius-md)',
                 transition: 'height 0.3s ease',
                 minHeight: 4,
               }}
@@ -555,7 +557,7 @@ const ObservabilityDashboard: React.FC<DashboardProps> = ({ onClose, refreshInte
                       <LinearProgress
                         variant='determinate'
                         value={Math.min((m.remoteEntryLoadTime / m.totalLoadTime) * 100, 100)}
-                        sx={{ height: 6, borderRadius: 3 }}
+                        sx={{ height: 6, borderRadius: 'var(--radius-3xl)' }}
                       />
                     </Box>
                     <Box>
@@ -569,7 +571,7 @@ const ObservabilityDashboard: React.FC<DashboardProps> = ({ onClose, refreshInte
                         variant='determinate'
                         value={Math.min((m.chunkLoadTime / m.totalLoadTime) * 100, 100)}
                         color='secondary'
-                        sx={{ height: 6, borderRadius: 3 }}
+                        sx={{ height: 6, borderRadius: 'var(--radius-3xl)' }}
                       />
                     </Box>
                     <Box>
@@ -585,7 +587,7 @@ const ObservabilityDashboard: React.FC<DashboardProps> = ({ onClose, refreshInte
                         variant='determinate'
                         value={Math.min((m.firstScreenRenderTime / m.totalLoadTime) * 100, 100)}
                         color='warning'
-                        sx={{ height: 6, borderRadius: 3 }}
+                        sx={{ height: 6, borderRadius: 'var(--radius-3xl)' }}
                       />
                     </Box>
                   </Box>
@@ -1011,7 +1013,7 @@ const ObservabilityDashboard: React.FC<DashboardProps> = ({ onClose, refreshInte
                         <LinearProgress
                           variant='determinate'
                           value={100}
-                          sx={{ height: 4, borderRadius: 2 }}
+                          sx={{ height: 4, borderRadius: 'var(--radius-xl)' }}
                         />
                       </Paper>
                       <Paper
@@ -1033,7 +1035,7 @@ const ObservabilityDashboard: React.FC<DashboardProps> = ({ onClose, refreshInte
                           variant='determinate'
                           value={Math.min((perf.whiteScreenTime / perf.totalLoadTime) * 100, 100)}
                           color='primary'
-                          sx={{ height: 4, borderRadius: 2 }}
+                          sx={{ height: 4, borderRadius: 'var(--radius-xl)' }}
                         />
                       </Paper>
                       <Paper
@@ -1053,7 +1055,7 @@ const ObservabilityDashboard: React.FC<DashboardProps> = ({ onClose, refreshInte
                           variant='determinate'
                           value={Math.min((perf.fcp / perf.totalLoadTime) * 100, 100)}
                           color='secondary'
-                          sx={{ height: 4, borderRadius: 2 }}
+                          sx={{ height: 4, borderRadius: 'var(--radius-xl)' }}
                         />
                       </Paper>
                       <Paper
@@ -1073,7 +1075,7 @@ const ObservabilityDashboard: React.FC<DashboardProps> = ({ onClose, refreshInte
                           variant='determinate'
                           value={Math.min((perf.tti / perf.totalLoadTime) * 100, 100)}
                           color='warning'
-                          sx={{ height: 4, borderRadius: 2 }}
+                          sx={{ height: 4, borderRadius: 'var(--radius-xl)' }}
                         />
                       </Paper>
                     </Box>

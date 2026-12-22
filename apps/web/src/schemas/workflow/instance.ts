@@ -69,7 +69,7 @@ export const workflowInstanceSchema: EntitySchema = {
               sx: {
                 width: 36,
                 height: 36,
-                borderRadius: 1.5,
+                borderRadius: 'var(--radius-lg)',
                 bgcolor: 'primary.50',
                 display: 'flex',
                 alignItems: 'center',

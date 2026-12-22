@@ -42,7 +42,7 @@ const renderBadge = (
       style: {
         display: 'inline-block',
         padding: `${designTokens.spacing.xs} 8px`,
-        borderRadius: 12,
+        borderRadius: 'var(--radius-lg)',
         fontSize: 12,
         fontWeight: 500,
         backgroundColor: bgColorMap[color],

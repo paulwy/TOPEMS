@@ -122,7 +122,7 @@ export const documentSchema: EntitySchema = {
               sx={{
                 width: 36,
                 height: 36,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-md)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
