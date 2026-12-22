@@ -1714,30 +1714,29 @@ mod tests {
 ///
 /// 只认 `TEST_DATABASE_URL`，未设置时整组跳过；所有写入都落在同一事务里，结束回滚，不留数据。
 ///
-/// **覆盖边界**：本用例只验「基数口径」（合同优先 / 回退 / 排除），**不验租户隔离**。
-/// `set_config('app.tenant_id', ...)` 只为与运行时上下文一致；测试角色若是超管或表属主，
-/// RLS 会被绕过，结果集里可能含其他租户的在职员工，因此断言一律按「本次种子的 employee_id
-/// 在不在、等于多少」做，不做任何全集合断言（如 `values().all(...)`）。
-/// 租户隔离由 `rls-coverage` / `check-tenant-context` 等门禁覆盖。
-#[cfg(test)]
+/// **覆盖边界**：本用例只验「基数口径」（合同优先 / 回退 / 排除），**不验租户隔离**；
+/// 隔离由 `rls-coverage` / `check-tenant-context` 覆盖，两处用例共用这一句声明（本条是唯一出处）。
+/// `set_config('app.tenant_id', ...)` 只为与运行时上下文一致；测试角色若是超管或表属主，RLS 会被
+/// 绕过，结果集里可能含其他租户的在职员工，因此断言一律按「本次种子的 employee_id 在不在、等于多少」做，
+/// 不做任何全集合断言（如 `values().all(...)`）。
+///
+/// 跑法：`TEST_DATABASE_URL=... cargo test -p topems-hrm --features db-tests --lib`（CI 的 db-tests job 会跑）。
+#[cfg(all(test, feature = "db-tests"))]
 mod payroll_source_db_tests {
     use super::*;
     use sqlx::PgPool;
 
+    /// DSN 走 `topems-test-support`：未设置返回 None（整组跳过），并带生产库特征拦截。
     async fn test_pool() -> Option<PgPool> {
-        match std::env::var("TEST_DATABASE_URL") {
-            Ok(dsn) if !dsn.trim().is_empty() => Some(
-                PgPool::connect(&dsn)
-                    .await
-                    .expect("[db-tests] 测试库连接失败"),
-            ),
-            _ => {
-                eprintln!(
-                    "[SKIP] TEST_DATABASE_URL 未设置，payroll 发薪基数口径 DB 用例跳过（cargo test 无需 DB）"
-                );
-                None
-            }
-        }
+        let Some(dsn) = topems_test_support::try_test_database_url() else {
+            eprintln!("[SKIP] TEST_DATABASE_URL 未设置，payroll 发薪基数口径 DB 用例跳过");
+            return None;
+        };
+        Some(
+            PgPool::connect(&dsn)
+                .await
+                .expect("[db-tests] 测试库连接失败"),
+        )
     }
 
     fn bd(s: &str) -> BigDecimal {
