@@ -5,7 +5,7 @@
 
 ## gh-mirror-sync.sh
 
-本地 git 镜像的定时同步器。部署在 7 台 runner 宿主的 `/home/tykj/bin/gh-mirror-sync.sh`，
+本地 git 镜像的定时同步器。部署在 8 台 runner 宿主（含 ws01）的 `/home/tykj/bin/gh-mirror-sync.sh`，
 由 `/etc/cron.d/topems-gh-mirror` 每 3 分钟以 `tykj` 身份调用。
 
 镜像路径统一 `/home/tykj/gh-mirror/TOPEMS.git`，由
@@ -35,7 +35,7 @@
 ### 部署
 
 ```bash
-bash ops/runner/deploy-mirror-sync.sh            # 全部 7 台
+bash ops/runner/deploy-mirror-sync.sh            # 全部 8 台
 bash ops/runner/deploy-mirror-sync.sh ws03 ws09  # 指定主机
 ```
 

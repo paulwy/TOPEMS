@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# deploy-mirror-sync.sh — 把 gh-mirror-sync.sh 铺到 runner 集群（7 台 WSL 宿主）
+# deploy-mirror-sync.sh — 把 gh-mirror-sync.sh 铺到 runner 集群（8 台 WSL 宿主）
 #
 # 用法（在控制机 WSL 内跑，需要能 ssh 到各台 admin）：
-#   bash ops/runner/deploy-mirror-sync.sh              # 全部 7 台
+#   bash ops/runner/deploy-mirror-sync.sh              # 全部 8 台
 #   bash ops/runner/deploy-mirror-sync.sh ws03 ws09    # 只推指定主机
 #
 # 做法：scp 两个文件（新版脚本 + 远端安装器）到 C:/Windows/Temp/，
@@ -12,13 +12,15 @@ set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 KEY="${TOPEMS_SSH_KEY:-$HOME/.ssh/id_ed25519_topems}"
-SSH="ssh -o ConnectTimeout=8 -o StrictHostKeyChecking=no -i $KEY"
-SCP="scp -o ConnectTimeout=8 -o StrictHostKeyChecking=no -i $KEY"
+# accept-new：首次连接自动收指纹，之后的指纹变更会被拒绝（原来的 no 等于彻底放弃 MITM 防线）
+SSH="ssh -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new -i $KEY"
+SCP="scp -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new -i $KEY"
 SRC="$HERE/gh-mirror-sync.sh"
 INST="$HERE/install-mirror-sync.sh"
 
 # 主机名:IP:WSL 发行版
 ALL_HOSTS=(
+  "ws01:192.168.130.10:Ubuntu"
   "ws03:192.168.130.8:Ubuntu-26.04"
   "ws04:192.168.130.6:Ubuntu"
   "ws06:192.168.130.5:Ubuntu"
@@ -51,7 +53,7 @@ for entry in "${ALL_HOSTS[@]}"; do
         | tr -d '\r\0' | grep -avE 'WARNING|post-quantum|decrypt later|openssh.com')
 
   echo "$out" | sed 's/^/  /'
-  if echo "$out" | grep -q "$EXPECT_MD5"; then
+  if grep -q "$EXPECT_MD5" <<<"$out"; then
     echo "  ✅ md5 一致"
   else
     echo "  ❌ 失败"
