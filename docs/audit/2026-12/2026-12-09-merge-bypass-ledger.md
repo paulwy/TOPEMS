@@ -5,11 +5,23 @@
 （见 `docs/database/known-gate-defects.md` K59 / K66）。此表用于事后补记：**凡是 required check（`ci-fast`）
 在合入那一刻不是 success 的合入，都要在这里留一行**。
 
+另含「required **已绿** 但评审由集内账号构成」的**集内互批行**（#1994 / #2010 / #2017），用于归案审计单。
+这类行不改变 `check-merge-bypass-ledger.mjs` 的判定（绿 + 有行仍判 `green`），其「为什么不能等绿」一列
+一律填「不适用」，理由见该列说明。
+
 判定与登记由 `scripts/ci/check-merge-bypass-ledger.mjs` 在 `main` 的 push 上执行
 （job `merge-bypass-ledger`，同时是 `ci-fast` 的 needs）。窗口由脚本的 `--since` 决定；
 窗口内出现「非绿且本表无记录」即判红。
 
 ## 登记表
+
+列说明（不对应下方表格，避免第二个表头干扰解析）：
+
+- **合入时间 (UTC)**：PR 的 `merged_at`。
+- **PR**：编号。判定只认这一列——正文里提到编号不算留痕。
+- **操作身份**：执行合并的账号及其仓库角色。
+- **为什么不能等绿**：「不能等」的具体原因。**集内互批行填「不适用」**：那类行的 required 已绿，记的是评审构成，没有「等不了绿」这回事。
+- **合并 commit**：合并后的 `main` sha（squash 后）。
 
 | 合入时间 (UTC) | PR | 操作身份 | 为什么不能等绿 | 合并 commit |
 | --- | --- | --- | --- | --- |
@@ -32,4 +44,6 @@
 | 2026-12-21T06:49:00Z | #1703 | topmap163（maintainer） | 孤儿审批实例可预览可回收。合入时 4 个重活 job 仍 pending（Rust Tests / Gate · DB integration tests / Cargo Test / Rust Smoke），W6-C 超时属 K81 已登记的 sccache 冷缓存 + CARGO_BUILD_JOBS=1 叠加问题；approve 前已在本机实测 spec-floor 4277 paths / 5807 ops（地板线 4258/5785）、operationId 5807 唯一、spec-legacy rc=0、openapi-coverage 零新漂移、Gate AG strict PASS | `c5dd038e78` |
 | 2026-12-21T19:13:54Z | #2005 | paulwy（owner · admin token） | **零审批直推**：清理 4 条 NTFS 非法路径。当时 ruleset `main-protect` 的 `bypass_actors` 含 `RepositoryRole(5)/always`，admin 身份对规则集永久豁免，legacy 保护的 `enforce_admins=true` 因此被架空；审批仅 topmap163 `COMMENTED`（不计批准）。合并后由 Merge Audit 开出 #2007，2026-12-22 已移除该豁免 | `e87545e0` |
 | 2026-12-21T19:18:08Z | #2006 | paulwy（owner · admin token） | **零审批直推**：seed 门禁 baseline 忽略时间戳前缀。同上一条同一根因（ruleset admin always 豁免）；该 PR 的 Migration Up-Down-Up 红因是自托管 runner 的 `fetching ref refs/remotes/origin/main` 冲突（reference already exists），非代码问题。合并后由 Merge Audit 开出 #2008 | `3f8ac8e7` |
-| 2026-12-21T13:18:17Z | #1994 | paulwy（owner · admin token） | **集内互批、缺集外独立评审**：作者 `topmap163`，批准人 `paulwy` 同属别名集（`paulwy,topmap163,sqchc2`），按口径集内互批不计审批；`hbtykj` 仅 COMMENTED。合入时 ci-fast 已 success（required 未绕过）；内容纯文档（K80 状态更新 + 基线 json 文件名引用修正，无代码/迁移/行为变更），低风险不回滚。平台侧强制独立评审由开放 PR #2017 承接 | `b52a6d79f5` |
+| 2026-12-21T13:18:17Z | #1994 | paulwy（owner · admin token） | 不适用：required 已绿，本行记的是评审集内构成 —— **集内互批、缺集外独立评审**：作者 `topmap163`，批准人 `paulwy` 同属别名集（`paulwy,topmap163,sqchc2`），按口径集内互批不计审批；`hbtykj` 仅 COMMENTED。合入时 ci-fast 已 success（required 未绕过）；内容纯文档（K80 状态更新 + 基线 json 文件名引用修正，无代码/迁移/行为变更），低风险不回滚。平台侧强制独立评审由开放 PR #2017 承接 | `b52a6d79f5` |
+| 2026-12-21T20:52:38Z | #2010 | paulwy（owner · admin token） | 不适用：required 已绿，本行记的是评审集内构成 —— **集内互批、缺集外独立评审**：作者 `topmap163`，批准人 `paulwy` 属别名集（`APPROVED` @20:48:56）；`hbtykj` 仅 `COMMENTED`。合入时点的 `reviewDecision` 为 `APPROVED` 属**推断**（否则无法普通合并），当前 GraphQL 实测读数为 `REVIEW_REQUIRED`——#2017 换掉 CODEOWNERS 后 GitHub 按新规则重算，见末行说明。合入前 head `636c4346` 上 `ci-fast` 20:51:11→20:52:06 success，20:52:38 合入，无豁免痕迹（**GitHub 不记录某次合并是否带 `--admin`，该项不可自证**）。改动 4 个文件：`scripts/pr-merge.sh` +200/−14（§bypass 双锁通路 `ruleset_set_admin_bypass` + `restore_admin_hatch`）、`docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md` +2（#2005/#2006 两行）、`docs/audit/README.md` +3/−2（索引重生成）、`docs/developer/git-workflow.md` +7/−1。Merge Audit 开出 #2013 | `f681cf00` |
+| 2026-12-21T21:52:27Z | #2017 | paulwy（owner · admin token） | 不适用：required 已绿，本行记的是评审集内构成 —— **集内互批（切换前最后一次）**：CODEOWNERS 收敛为只认 `@hbtykj`，但 code owner 判定按 base(`57ff8bd8`) 的旧文件计算（`* @paulwy @topmap163`），owner 仍是集内账号，故只能由集内账号满足 code owner —— 批准人 `paulwy`（`APPROVED` @21:48:47）；作者 `topmap163` 不自批。评审为三态：`hbtykj` 在 `83ff5f5b` 判 `CHANGES_REQUESTED`（21:15:40，1 条阻断）→ 推 `0ecc0f5b`（21:20:18）补上 → `hbtykj` 批准（21:22:55）→ 再推 `f8c18f3a`（21:39:55，修正 runbook 退出码断言）后被 `dismiss_stale` 冲成 `DISMISSED`。合入前 head `f8c18f3a` 上 `ci-fast` 21:51:12→21:52:00 success，21:52:27 合入，无豁免痕迹（`--admin` 与否则不可自证）。合入后集内账号不再具备 code owner 复审资格；Merge Audit 开出 #2020 | `f78d1deaa8` |
