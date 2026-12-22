@@ -445,8 +445,18 @@ def selftest() -> int:
     # Gate ST 的 CI job 不带 Postgres；没有库时 `--check` 拿不到 enum 值集，
     # 同步分支必然红，属于环境缺失而不是判据失灵。显式 SKIP，避免把「没库」
     # 误报成「自证失败」。
-    probe = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', 'select 1'],
-                           capture_output=True, text=True)
+    #
+    # 2026-12-22：机器上连 psql 客户端都没有时，subprocess.run 抛
+    # FileNotFoundError 而不是返回非零——SKIP 分支根本没走到，整条自证以 traceback
+    # 收场（Gate ST 在 main 上常驻红就是这么来的）。客户端缺失等价于「无库可用」，
+    # 归到同一个 SKIP。
+    try:
+        probe = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', 'select 1'],
+                               capture_output=True, text=True)
+    except (FileNotFoundError, OSError) as exc:
+        print(f'[selftest] SKIP：本机没有可用的 psql 客户端（{exc.__class__.__name__}），'
+              '按无库口径跳过同步分支')
+        return 0
     if probe.returncode != 0:
         print('[selftest] SKIP：本机无 topems_prod 连接（Gate ST 无数据库服务）')
         return 0
