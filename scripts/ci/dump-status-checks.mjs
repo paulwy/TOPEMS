@@ -35,13 +35,14 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const DEFAULT_OUT = path.join(ROOT, "docs/database/status-check-catalog.json");
 
 function parseArgs(argv) {
-  const out = { dsn: null, out: DEFAULT_OUT, check: false, changedOnly: false };
+  const out = { dsn: null, out: DEFAULT_OUT, check: false, changedOnly: false, selftest: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--dsn") out.dsn = argv[++i];
     else if (arg === "--out") out.out = path.resolve(argv[++i]);
     else if (arg === "--check") out.check = true;
     else if (arg === "--changed-only") out.changedOnly = true;
+    else if (arg === "--selftest") out.selftest = true;
     else if (arg === "--help" || arg === "-h") {
       console.log(
         [
@@ -51,6 +52,7 @@ function parseArgs(argv) {
           "  --out <file>      输出路径（默认 docs/database/status-check-catalog.json）",
           "  --check           与已提交目录逐项比对（默认全量）",
           "  --changed-only    只校验本次改动迁移涉及的表；解析不到表时回退全量",
+          "  --selftest        只跑门禁自证（离线，不连库；Gate ST 用）",
           "",
           "定期全量（建议每周或发布前）：node scripts/ci/dump-status-checks.mjs --check",
           "校验库解析：--dsn > STATUS_CATALOG_DB_URL > RLS_POLICY_DB_URL > MIGRATION_DRIFT_DB_URL > DATABASE_URL > .env MIGRATE_URL > TEST_DATABASE_URL",
@@ -384,8 +386,113 @@ function resolveCatalogDbUrl(explicitDsn) {
   return { url: target.urlWithPassword, source: target.source };
 }
 
+// ── 门禁自证（Gate ST）──────────────────────────────────────────────────
+// 本判据的两种失效都是**静默**的：解析器漏收状态值（目录少收值，真实漂移检不出来），
+// 或 fullDiff 判据写宽了（缺表/多表一律放行）。两者都不报错，只会在下一次真实漂移时
+// 「一条都不缺」地通过 —— 正是 #1927 里手工补 rls/status 产物的那类坑。
+// 夹具全部离线，只测纯函数，--selftest 不连任何库。
+function runSelftest() {
+  let fails = 0;
+  const eq = (name, got, want) => {
+    const g = JSON.stringify(got);
+    const w = JSON.stringify(want);
+    if (g !== w) {
+      console.error(`${TAG} selftest FAIL: ${name}\n    期望 ${w}\n    实际 ${g}`);
+      fails += 1;
+    }
+  };
+  const red = (name, problems) => {
+    if (problems.length === 0) {
+      console.error(`${TAG} selftest FAIL: ${name}（应判红却放行了）`);
+      fails += 1;
+    }
+  };
+
+  // 1) extractValues：pg_get_constraintdef 的真实渲染形态（含 17/18 两种）
+  eq(
+    "CHECK … ANY (ARRAY['…'::character varying])",
+    extractValues(
+      "CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'active'::character varying, 'archived'::character varying])::text[])))",
+    ),
+    ["active", "archived", "draft"],
+  );
+  eq(
+    "CHECK … ANY (ARRAY['…'::text])",
+    extractValues("CHECK (((state)::text = ANY ((ARRAY['pending'::text, 'paid'::text])::text[])))"),
+    ["paid", "pending"],
+  );
+  // string_to_array 的第二段字面量是分隔符本身，不能当成候选状态值
+  eq(
+    "CHECK … ANY (string_to_array('a,b', ','))",
+    extractValues("CHECK (((status)::text = ANY (string_to_array('active,inactive'::text, ','::text))))"),
+    ["active", "inactive"],
+  );
+  // PG 数组字面量写法 '{a,b}'
+  eq(
+    "CHECK … ANY ('{a,b}'::text[])",
+    extractValues("CHECK (((level)::text = ANY ('{low,high}'::text[])))"),
+    ["high", "low"],
+  );
+  // 单值 + 转义引号
+  eq("CHECK (kind = 'it''s')", extractValues("CHECK (((kind)::text = 'it''s'::text))"), ["it's"]);
+
+  // 2) normalizeTable：带引号/带空格的限定名必须归一到同一键
+  eq("normalizeTable 带引号", normalizeTable('"Public" . "Core_Menu"'), "public.core_menu");
+  eq("normalizeTable 裸名", normalizeTable("CORE.CORE_MENU"), "core.core_menu");
+
+  // 3) fullDiff：三种漂移必须判红，一致与「仅 definition 渲染差异」必须放行
+  const base = {
+    constraints: [
+      { schema: "core", table: "t", constraint: "t_status_check", columns: ["status"], values: ["a", "b"], definition: "x" },
+    ],
+    enum_types: [],
+    uncovered: [],
+  };
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  eq("fullDiff 一致", fullDiff(clone(base), clone(base)), []);
+  red("fullDiff 目录有库中无", fullDiff(clone(base), { ...clone(base), constraints: [] }));
+  red(
+    "fullDiff 库中有目录无",
+    fullDiff(clone(base), {
+      ...clone(base),
+      constraints: [
+        ...clone(base).constraints,
+        { schema: "core", table: "t2", constraint: "t2_status_check", columns: ["status"], values: ["c"], definition: "y" },
+      ],
+    }),
+  );
+  red(
+    "fullDiff values 变化",
+    fullDiff(clone(base), {
+      ...clone(base),
+      constraints: [{ ...clone(base).constraints[0], values: ["a", "b", "c"] }],
+    }),
+  );
+  // 反向：definition 文本形态不同（PG 版本渲染差异）不得判红
+  eq(
+    "fullDiff 仅 definition 差异放行",
+    fullDiff(clone(base), {
+      ...clone(base),
+      constraints: [{ ...clone(base).constraints[0], definition: "different-rendering" }],
+    }),
+    [],
+  );
+  // 无约束列/枚举类型同样按结构判
+  red("fullDiff 无约束列缺失", fullDiff({ ...clone(base), uncovered: [{ schema: "core", table: "t", column: "kind" }] }, clone(base)));
+
+  if (fails > 0) {
+    console.error(`${TAG} selftest FAIL（${fails} 项）`);
+    process.exit(1);
+  }
+  console.log(`${TAG} selftest OK（13 条夹具：状态值解析 5 / 表名归一 2 / 漂移判据双向 6；离线，未连库）`);
+}
+
 function main() {
   const args = parseArgs(process.argv.slice(2));
+  if (args.selftest) {
+    runSelftest();
+    return;
+  }
   const { url, source } = resolveCatalogDbUrl(args.dsn);
   if (!url) {
     console.error(
