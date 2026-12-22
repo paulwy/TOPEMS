@@ -299,6 +299,18 @@ function selftest() {
   const base = { ledger: '' };
 
   probe('ci-fast 绿 → 放行', { prs: [pr], checks: { [sha]: [at('3', 'success')] }, ...base }, {}, 0, 'PASS');
+  // 夹具回归（评审 #2021 建议 5）：补记行（集内互批）不得把「required 已绿」误判成 early / unrecorded。
+  // 这两条守着 ledgerHasPr 的正则性质：谁改动它把补记行算成 unrecorded，这里立刻红。
+  probe('required 已绿 + 台账有补记行 → 仍放行（补记行不改写绿判定）', {
+    prs: [pr],
+    checks: { [sha]: [at('3', 'success')] },
+    ledger: '| 2026-12-13T04:00:00Z | #100 | paulwy | 不适用：required 已绿，本行记的是评审集内构成 | abc |',
+  }, {}, 0, 'PASS');
+  probe('required 已绿 + 台账行指向别的 PR → 仍放行（绿不依赖台账命中）', {
+    prs: [pr],
+    checks: { [sha]: [at('3', 'success')] },
+    ledger: '| 2026-12-13T04:00:00Z | #101 | paulwy | 别的单 | def |',
+  }, {}, 0, 'PASS');
   probe('非绿 + 台账有记录 → 放行', { prs: [pr], checks: { [sha]: [at('3', 'failure')] }, ledger: '| 2026-12-13 | #100 | paulwy | 宿主 checkout 超时 | abc |' }, {}, 0, 'PASS');
   probe('非绿 + 台账无记录 → 判红', { prs: [pr], checks: { [sha]: [at('3', 'failure')] }, ...base }, {}, 1, '台账无记录');
   probe('合入时还在跑（未出结论）→ 判红', { prs: [pr], checks: { [sha]: [{ name: 'ci-fast', status: 'in_progress', conclusion: null, startedAt: '2026-12-13T03:50:00Z', completedAt: null }] }, ...base }, {}, 1, '未出结论');
