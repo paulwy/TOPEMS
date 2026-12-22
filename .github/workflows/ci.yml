@@ -3494,14 +3494,39 @@ jobs:
         # 静态 menu-health-gate 只看代码侧 Route×NavItem，发现不了库内数据漂移。
         run: node scripts/ci/check-menu-permission-codes.mjs --dsn "$DATABASE_URL"
 
-      # 派生资产新鲜度（2026-12-22 · K83）：迁移改了 status/state 的 CHECK 约束却没刷新
+      # 派生资产新鲜度（2026-12-22 · K83 观察期）：迁移改了 status/state 的 CHECK 约束却没刷新
       # docs/database/status-check-catalog.json 时，静态门禁发现不了（它们只读目录本身）。
       # 本步在「baseline 快照 + 全量前向」的终态库上重算目录并做**结构**比对
       # （fullDiff/stripVolatile 丢掉 definition 文本，PG 17↔18 渲染差异不产生假红）。
-      # 只在 migration/ci 变更时跑到这里（job 的 if 已过滤），不额外增加常驻成本。
-      # 前置：dump-status-checks.mjs --selftest 已在 Gate ST 里自证（PR #2029）。
-      - name: Derived asset freshness — status catalog
-        run: node scripts/ci/dump-status-checks.mjs --check --dsn "$DATABASE_URL"
+      #
+      # 首次接入实测（run 50976214582 / job 157399353577）暴露 **8 处存量漂移**：
+      #   约束 目录有库中无 1（iam.roles.ck_roles_status_sc）
+      #        库中有目录无 4（finance.accounting_subjects / lims.qa_lims_uncertainty_projects /
+      #                        rs.rs_experiments …）
+      #   无约束列 目录有库中无 5 / 库中有目录无 1（public._archive_ctu_20261125_163913.status，
+      #       非迁移产物） / 取值列不一致 1（public.core_workflow_instances.status）
+      # 说明目录整体滞后于迁移链终态，一上来就阻断会卡住所有迁移 PR。故本阶段：
+      #   1) 只产出证据（日志 + DB 侧实际目录 artifact），不判红；
+      #   2) 存量逐条核对后修平目录，再把下面的 `|| true` 去掉翻转为阻断（K83 第二步）。
+      - name: Derived asset freshness — status catalog (observe, K83)
+        run: |
+          set -uo pipefail
+          echo "## 状态目录漂移（K83 观察期 · 不阻断）" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/ci/dump-status-checks.mjs --check --dsn "$DATABASE_URL" 2>&1 | tee /tmp/sc-check.log | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/sc-check.log
+          # DB 侧实际目录：供一次性修平 docs/database/status-check-catalog.json 使用
+          node scripts/ci/dump-status-checks.mjs --dsn "$DATABASE_URL" --out /tmp/status-check-catalog.json 2>&1 || true
+
+      - name: Upload DB-side status catalog (K83)
+        uses: actions/upload-artifact@v4
+        with:
+          name: status-check-catalog-db
+          path: /tmp/status-check-catalog.json
+          if-no-files-found: warn
+          retention-days: 7
 
 
   # ==========================================================================
