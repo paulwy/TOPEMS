@@ -10,6 +10,7 @@ import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { leaveSchema } from '@/schemas/hrm';
 import { leaveApi, type LeaveSummary } from '@/api/hrm';
 import { useNotificationStore } from '@/store';
+import { extractErrorMessage } from '@/utils/errors';
 
 const leaveApiAdapter = createCrudPageAdapter(leaveApi);
 const QUERY_KEY = ['hrm', 'leave'] as const;
@@ -45,11 +46,11 @@ const HrmLeavePage: React.FC = () => {
             message: t('hrm.hrm_leave_page.approved_val'),
           });
         }
-      } catch {
+      } catch (error) {
         addNotification({
           type: 'error',
           title: t('common.fail'),
-          message: t('hrm.hrm_leave_page.operation_failed'),
+          message: extractErrorMessage(error, t('hrm.hrm_leave_page.operation_failed')),
         });
       }
     },
@@ -69,11 +70,11 @@ const HrmLeavePage: React.FC = () => {
             message: t('hrm.hrm_leave_page.rejected'),
           });
         }
-      } catch {
+      } catch (error) {
         addNotification({
           type: 'error',
           title: t('common.fail'),
-          message: t('hrm.hrm_leave_page.operation_failed'),
+          message: extractErrorMessage(error, t('hrm.hrm_leave_page.operation_failed')),
         });
       }
     },
