@@ -4456,8 +4456,9 @@ jobs:
         env:
           # 只读本 run 的 jobs；缺权限或网络失败时脚本 fail-closed（仍按红处理）。
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # 零 step 豁免的白名单（逗号分隔）：默认只有 gate-selftest，不自动扩大。
-          INFRA_RED_ALLOW: gate-selftest
+          # 零 step 豁免的白名单（逗号分隔）：gate-selftest / frontend-gate——两条都实测过
+          # 600s 带零 step 掉线（#2023 / #2043）。不自动扩大，加新项要带现场证据。
+          INFRA_RED_ALLOW: gate-selftest,frontend-gate
         run: |
           set -e
           echo '${{ toJSON(needs) }}' > ${RUNNER_TEMP:-/tmp}/ci-fast-needs.json
@@ -4492,7 +4493,7 @@ jobs:
           #   1) 本 run 里同名 job 的 conclusion=failure；
           #   2) 该 job 的 steps 数为 0（真门禁红必然跑过 checkout + 判定，steps>0）；
           #   3) 该 job 墙钟时长落在 [540, 720] 秒（≈600s 的 runner 心跳/退出超时）。
-          # 任一条读不到 → 不豁免（fail-closed），仍按红处理；白名单默认只有 gate-selftest。
+          # 任一条读不到 → 不豁免（fail-closed），仍按红处理；白名单见 INFRA_RED_ALLOW。
           INFRA_ALLOW = [x.strip() for x in (os.environ.get('INFRA_RED_ALLOW') or '').split(',')
                          if x.strip()]
           INFRA_MIN_SEC, INFRA_MAX_SEC = 540, 720
