@@ -746,7 +746,10 @@ if [[ "$FAIL" -ne 0 ]]; then
       exit 65
     fi
     echo "⚠ 走紧急放行，原因: ${REASON}（作者 ${BYPASS_AUTHOR} ≠ 放行人 ${BYPASS_ME}）" >&2
-    LEDGER="docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md"
+    # [2026-12-22] 必须用 $ROOT 拼绝对路径。--allow-local-gates 路径在 :559 `cd "$WORKTREE"`
+    # 之后不再回到仓库根，相对路径会把台账整行写进临时 worktree，退出时随
+    # `git worktree remove --force` 一起消失——豁免已临时开过、PR 也合了，却查不到留痕。
+    LEDGER="$ROOT/docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md"
     [[ -f "$LEDGER" ]] || { echo "# 合并放行留痕（2026-12）" > "$LEDGER"; echo "" >> "$LEDGER"; echo "| 时间 | PR | 身份 | 原因 | 合并 commit |" >> "$LEDGER"; echo "| --- | --- | --- | --- | --- |" >> "$LEDGER"; }
     echo "| $(date -u +%Y-%m-%dT%H:%M:%SZ) | #$PR | $(gh api user --jq .login) | $REASON | 待补 |" >> "$LEDGER"
     echo "→ 已写入 ${LEDGER}，合完请补 commit 并提交该文件" >&2
