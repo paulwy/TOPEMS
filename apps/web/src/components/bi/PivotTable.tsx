@@ -256,7 +256,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
               onChange={(e) => setFilterText(e.target.value)}
               style={{
                 padding: `6px 12px 6px ${designTokens.spacing.xl}px`,
-                borderRadius: 6,
+                borderRadius: 'var(--radius-sm)',
                 border: `1px solid ${theme.palette.divider}`,
                 fontSize: 14,
                 outline: 'none',
@@ -275,7 +275,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
             onClick={() => setShowFilters(!showFilters)}
             style={{
               padding: 6,
-              borderRadius: 6,
+              borderRadius: 'var(--radius-sm)',
               border: `1px solid ${theme.palette.divider}`,
               backgroundColor: showFilters ? theme.palette.primary.light : theme.palette.grey[50],
               color: showFilters ? theme.palette.primary.light : theme.palette.grey[600],
@@ -293,7 +293,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
             onChange={(e) => setActiveAggregator(e.target.value as typeof activeAggregator)}
             style={{
               padding: '6px 12px',
-              borderRadius: 6,
+              borderRadius: 'var(--radius-sm)',
               border: `1px solid ${theme.palette.divider}`,
               backgroundColor: 'var(--surface-2)',
               fontSize: 12,
@@ -321,7 +321,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
               onClick={onRefresh}
               style={{
                 padding: 6,
-                borderRadius: 6,
+                borderRadius: 'var(--radius-sm)',
                 border: `1px solid ${theme.palette.divider}`,
                 backgroundColor: 'var(--surface-2)',
                 color: theme.palette.grey[600],
@@ -337,7 +337,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
               onClick={onExport}
               style={{
                 padding: 6,
-                borderRadius: 6,
+                borderRadius: 'var(--radius-sm)',
                 border: `1px solid ${theme.palette.divider}`,
                 backgroundColor: 'var(--surface-2)',
                 color: theme.palette.grey[600],

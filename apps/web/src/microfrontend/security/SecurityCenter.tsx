@@ -125,7 +125,15 @@ const StatCard: React.FC<{
             {value}
           </Typography>
         </Box>
-        <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: `${color}15`, color, flexShrink: 0 }}>
+        <Box
+          sx={{
+            p: 1.5,
+            borderRadius: 'var(--radius-xl)',
+            bgcolor: `${color}15`,
+            color,
+            flexShrink: 0,
+          }}
+        >
           {icon}
         </Box>
       </Box>
@@ -235,7 +243,7 @@ const IssueItem: React.FC<{
         <Box
           sx={{
             p: 1,
-            borderRadius: 1,
+            borderRadius: 'var(--radius-md)',
             bgcolor: `${severityColors[issue.severity]}15`,
             color: severityColors[issue.severity],
             flexShrink: 0,

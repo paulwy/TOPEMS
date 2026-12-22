@@ -330,7 +330,7 @@ export const buildSchema: EntitySchema = {
                   mt: 1,
                   p: 2,
                   bgcolor: 'action.hover',
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-md)',
                   fontFamily: 'monospace',
                   fontSize: designTokens.typography.fontSize.scale['0.75rem'],
                   maxHeight: 200,

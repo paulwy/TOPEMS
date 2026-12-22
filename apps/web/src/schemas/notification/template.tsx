@@ -76,7 +76,7 @@ export const notificationTemplateSchema: EntitySchema = {
                 width: 40,
                 height: 40,
                 bgcolor: `${TYPE_COLORS[type] || 'primary'}.100`,
-                borderRadius: 3,
+                borderRadius: 'var(--radius-3xl)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

@@ -818,7 +818,7 @@ const CrossFrameworkTab: React.FC = () => {
               minHeight: 80,
               border: '2px dashed',
               borderColor: frameworkColors[selectedFramework],
-              borderRadius: 1,
+              borderRadius: 'var(--radius-md)',
               p: 1,
               bgcolor: 'grey.50',
             }}
@@ -1059,7 +1059,7 @@ const DesignSystemTab: React.FC = () => {
                 sx={{
                   p: 1.5,
                   bgcolor: theme.background,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-md)',
                   border: 1,
                   borderColor: 'divider',
                 }}
@@ -1218,7 +1218,7 @@ const DesignSystemTab: React.FC = () => {
                           sx={{
                             width: 24,
                             height: 24,
-                            borderRadius: 0.5,
+                            borderRadius: 'var(--radius-xs)',
                             bgcolor: String(token.value),
                             border: 1,
                             borderColor: 'divider',
@@ -1230,7 +1230,7 @@ const DesignSystemTab: React.FC = () => {
                             width: String(token.value),
                             height: 16,
                             bgcolor: 'secondary.600',
-                            borderRadius: 0.5,
+                            borderRadius: 'var(--radius-xs)',
                           }}
                         />
                       ) : (
@@ -1265,7 +1265,7 @@ const DesignSystemTab: React.FC = () => {
               bgcolor: 'text.primary',
               color: 'primary.300',
               p: 2,
-              borderRadius: 1,
+              borderRadius: 'var(--radius-md)',
               fontFamily: 'monospace',
               fontSize: 12,
               maxHeight: 250,

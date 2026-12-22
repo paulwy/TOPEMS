@@ -95,7 +95,15 @@ const StatCard: React.FC<{
             </Typography>
           )}
         </Box>
-        <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: `${color}15`, color, flexShrink: 0 }}>
+        <Box
+          sx={{
+            p: 1.5,
+            borderRadius: 'var(--radius-xl)',
+            bgcolor: `${color}15`,
+            color,
+            flexShrink: 0,
+          }}
+        >
           {icon}
         </Box>
       </Box>
@@ -250,7 +258,9 @@ const DependencyGraphVisualization: React.FC<{ graph: DependencyGraph }> = ({ gr
       </Box>
       <Box sx={{ display: 'flex', gap: 2, mt: 2, flexWrap: 'wrap' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Box sx={{ width: 12, height: 12, borderRadius: 2, bgcolor: 'info.600' }} />
+          <Box
+            sx={{ width: 12, height: 12, borderRadius: 'var(--radius-xl)', bgcolor: 'info.600' }}
+          />
           <Typography
             variant='caption'
             color='text.secondary'
@@ -259,7 +269,9 @@ const DependencyGraphVisualization: React.FC<{ graph: DependencyGraph }> = ({ gr
           </Typography>
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Box sx={{ width: 12, height: 12, borderRadius: 2, bgcolor: 'success.700' }} />
+          <Box
+            sx={{ width: 12, height: 12, borderRadius: 'var(--radius-xl)', bgcolor: 'success.700' }}
+          />
           <Typography
             variant='caption'
             color='text.secondary'
@@ -268,7 +280,9 @@ const DependencyGraphVisualization: React.FC<{ graph: DependencyGraph }> = ({ gr
           </Typography>
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Box sx={{ width: 12, height: 12, borderRadius: 2, bgcolor: 'orange.500' }} />
+          <Box
+            sx={{ width: 12, height: 12, borderRadius: 'var(--radius-xl)', bgcolor: 'orange.500' }}
+          />
           <Typography
             variant='caption'
             color='text.secondary'
@@ -432,7 +446,9 @@ const UpgradeSuggestionItem: React.FC<{ suggestion: VersionUpgradeSuggestion }> 
 }) => (
   <Paper sx={{ p: 2, mb: 2 }}>
     <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
-      <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'teal.500', color: 'teal.500' }}>
+      <Box
+        sx={{ p: 1.5, borderRadius: 'var(--radius-xl)', bgcolor: 'teal.500', color: 'teal.500' }}
+      >
         <TrendingUpIcon size={24} />
       </Box>
       <Box sx={{ flex: 1 }}>
@@ -806,7 +822,7 @@ const LicenseCompliancePanel: React.FC = () => {
           <Box
             sx={{
               p: 2,
-              borderRadius: 2,
+              borderRadius: 'var(--radius-xl)',
               bgcolor: licenseCheck.compliant
                 ? `${designTokens.colors.success.dark}15`
                 : `${designTokens.colors.error.main}15`,

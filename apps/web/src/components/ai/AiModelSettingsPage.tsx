@@ -333,7 +333,7 @@ export const AiModelSettingsPage: React.FC = () => {
               {models.length === 0 && (
                 <Paper
                   variant='outlined'
-                  sx={{ p: 4, borderRadius: 3, textAlign: 'center' }}
+                  sx={{ p: 4, borderRadius: 'var(--radius-3xl)', textAlign: 'center' }}
                 >
                   <Typography
                     variant='subtitle1'

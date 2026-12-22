@@ -149,7 +149,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
         sx={{
           mt: 1.5,
           '& .MuiMenu-paper': {
-            borderRadius: 2,
+            borderRadius: 'var(--radius-xl)',
             minWidth: 240,
           },
         }}
@@ -278,7 +278,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
                     bgcolor: 'action.hover',
                     px: 0.75,
                     py: 0.25,
-                    borderRadius: 0.5,
+                    borderRadius: 'var(--radius-xs)',
                     ml: 2,
                   }}
                 >
@@ -325,7 +325,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
         aria-describedby='logout-confirm-dialog-description'
         sx={{
           '& .MuiDialog-paper': {
-            borderRadius: 3,
+            borderRadius: 'var(--radius-3xl)',
             minWidth: 360,
           },
         }}
@@ -378,7 +378,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
             color='inherit'
             sx={{
               textTransform: 'none',
-              borderRadius: 1.5,
+              borderRadius: 'var(--radius-lg)',
               px: 2.5,
             }}
           >

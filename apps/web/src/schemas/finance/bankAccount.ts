@@ -177,7 +177,7 @@ export const bankAccountSchema: EntitySchema = {
               alignItems: 'center',
               gap: 4,
               padding: `${designTokens.spacing.xs} 8px`,
-              borderRadius: 12,
+              borderRadius: 'var(--radius-lg)',
               fontSize: 12,
               fontWeight: 500,
               backgroundColor: bgColorMap[color],
@@ -210,7 +210,7 @@ export const bankAccountSchema: EntitySchema = {
             style: {
               display: 'inline-block',
               padding: `${designTokens.spacing.xs} 8px`,
-              borderRadius: 12,
+              borderRadius: 'var(--radius-lg)',
               fontSize: 12,
               fontWeight: 500,
               backgroundColor: `var(--color-warning-lighter)`,
