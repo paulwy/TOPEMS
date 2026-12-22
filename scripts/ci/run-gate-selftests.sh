@@ -185,6 +185,11 @@ run "构建身份链路（漏注入/写 unknown/丢 ARG/不注入 sha）" node s
 # 自证本身失败才返回非 0（rc=1），所以这里可以用退出码直接判红。
 run "合并脚本 CI 四分类（cancelled≠红 / 读不到算 error）" bash scripts/pr-merge.sh 0 --selftest
 
+# 假红分类器：pr-merge.sh 与两条 PR 守望任务都吃它的 VERDICT。判错方向的代价是双向的——
+# 判成 infra 会把真红重试掉，判成 code 会往别人 PR 上贴错误的代码结论。三处证据
+# （注解 / 日志 / 步骤）的「读不到 vs 读到空」哨兵语义必须有夹具守着。
+run "假红分类（注解/日志/步骤三处哨兵 + 裸错误串不判 infra）" bash scripts/pr-infra-report.sh --selftest
+
 run "模块服务映射（反证）" node scripts/generate-module-service-map.mjs --selftest
 
 # 原生绑定自证：前端 job 在 Install dependencies 之后都要跑它；它若自己判断错了，
