@@ -756,6 +756,16 @@ jobs:
         continue-on-error: true
         run: node scripts/ci/check-gate-defect-entries.mjs --check
 
+      # [Gate SQLORD] 运行时 SQL 的 INSERT 占位符必须与列清单同序（2026-12-22，PR #2040 复盘）
+      # hrm.payroll_items 的 INSERT 把 $10(tenant uuid) 填在 status 位、$9(text) 填在 tenant_id 位，
+      # 只要名册上有可发薪员工，calculate 必 500。PREPARE 型契约门禁（PG 自己反推参数类型）
+      # 与「只校验列名」的静态检查都看不见这一类，故单独立一条纯静态判据。
+      # 存量 86 处冻结在 scripts/ci/sql-insert-param-order-baseline.json（只减不增）。
+      - name: SQL INSERT placeholder order (列位 ↔ 参数位同序)
+        id: sql_param_order
+        continue-on-error: true
+        run: python3 scripts/ci/check-sql-insert-param-order.py
+
       - name: 汇总判定（任一子门禁红即本 job 红）
         if: always()
         run: |
@@ -783,6 +793,7 @@ jobs:
           add "k-entries"            "${{ steps.k_entries.outcome }}"
           add "concurrency-policy"  "${{ steps.concurrency_policy.outcome }}"
           add "runner-label"        "${{ steps.runner_label.outcome }}"
+          add "sql-param-order"     "${{ steps.sql_param_order.outcome }}"
           # ── R5：changed-only 子门禁「该跑却 skipped」必须判红 ─────────────────
           # 11 个子门禁按 needs.changes.outputs 决定跑不跑；上面的 add() 只把
           # failure/timed_out 判红。于是 changes 一旦判错（例如 rust 改动没识别出来），

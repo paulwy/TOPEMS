@@ -48,6 +48,15 @@ pre-commit:
     # 身份权威表是 iam.users；public.core_users 自 2026-10-28 收敛后废弃。
     # 脚本里出现「SQL 动词 + 裸 core_users」即阻断——裸引用按 search_path 解析，
     # 本机落到 47 行旧镜像、生产 0 行，改完看似成功但服务读的不是这张表。
+    # [Gate SQLORD] 运行时 SQL 的 INSERT 占位符必须与列清单同序（2026-12-22，PR #2040 复盘）
+    # hrm.payroll_items 把 $10(tenant uuid) 填在 status 位、$9(text) 填在 tenant_id 位，
+    # 只要名册上有可发薪员工，calculate 必 500；而 check-runtime-sql-contract 用 PREPARE
+    # 让 PG 反推参数类型，错位在服务端看仍然合法，静态门禁又只校验列名，整条链路漏过。
+    # 判据只认「VALUES 里占位符左到右不下降」这一条可判定的形态：按列位手填序号正是错位来源。
+    # 存量 86 处冻结在 scripts/ci/sql-insert-param-order-baseline.json（只减不增）。
+    sql-insert-param-order:
+      tags: database
+      run: python3 scripts/ci/check-sql-insert-param-order.py --changed-only
     bare-user-table:
       tags: database
       run: python3 scripts/ci/check-bare-user-table.py --changed-only

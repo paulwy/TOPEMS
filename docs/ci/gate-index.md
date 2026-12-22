@@ -8,7 +8,7 @@
 
 标记：⛁ 表示需要数据库 DSN（`TOPEMS_AUDIT_DSN` 或 `.env` 里的 `DATABASE_URL`）。
 
-## pre-commit（91 条）
+## pre-commit（93 条）
 
 ### api boundary frontend（1 条）
 
@@ -76,8 +76,9 @@
 
 - `crm-contract` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(rs|ts|tsx)$' || true)`
 
-### database（4 条）
+### database（5 条）
 
+- `sql-insert-param-order` — `python3 scripts/ci/check-sql-insert-param-order.py --changed-only`
 - `bare-user-table` — `python3 scripts/ci/check-bare-user-table.py --changed-only`
 - `iam-legacy-rbac` — `python3 scripts/ci/check-iam-legacy-rbac.py --changed-only`
 - `migration-deletion` — `python3 scripts/ci/check-migration-deletion.py --changed-only`
@@ -294,7 +295,7 @@
 
 - `web-contract-smoke` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/api/|apps/web/src/utils/apiPath.ts|svc/server/src/|lib/shared-service-client/src/)' || true)`
 
-## pre-push（71 条）
+## pre-push（72 条）
 
 ### architecture（1 条）
 
