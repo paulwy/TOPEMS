@@ -3537,24 +3537,23 @@ jobs:
       # 说明目录整体滞后于迁移链终态，一上来就阻断会卡住所有迁移 PR。故本阶段：
       #   1) 只产出证据（日志 + DB 侧实际目录 artifact），不判红；
       #   2) 存量逐条核对后修平目录，再把下面的 `|| true` 去掉翻转为阻断（K83 第二步）。
-      - name: Derived asset freshness — status catalog (observe, K83)
+      - name: Derived asset freshness — status catalog (K83)
+        # 库内 CHECK 约束是状态值集的唯一权威；目录与库逐字不一致即红。
+        # 校验库 = migration-test 终态库（baseline 快照 + 全量前向迁移），
+        # 即「新环境真实路径」的终态，目录必须与它一致。
         run: |
-          set -uo pipefail
-          echo "## 状态目录漂移（K83 观察期 · 不阻断）" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          node scripts/ci/dump-status-checks.mjs --check --dsn "$DATABASE_URL" 2>&1 | tee /tmp/sc-check.log | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY" || true
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          cat /tmp/sc-check.log
-          # DB 侧实际目录：供一次性修平 docs/database/status-check-catalog.json 使用
-          node scripts/ci/dump-status-checks.mjs --dsn "$DATABASE_URL" --out /tmp/status-check-catalog.json 2>&1 || true
+          set -euo pipefail
+          # 先落一份 DB 侧实际目录：失败时供直接对比，成功时作为凭证回溯
+          node scripts/ci/dump-status-checks.mjs --dsn "$DATABASE_URL" --out /tmp/status-check-catalog.json
+          node scripts/ci/dump-status-checks.mjs --check --dsn "$DATABASE_URL"
 
       - name: Upload DB-side status catalog (K83)
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: status-check-catalog-db
           path: /tmp/status-check-catalog.json
-          if-no-files-found: warn
+          if-no-files-found: ignore
           retention-days: 7
 
 
