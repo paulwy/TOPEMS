@@ -14,7 +14,7 @@
 | sccache | 32 G（命中率 90%+） | 在用，**保留不清** |
 | `_work-*` 工作区 | 约 45 G | runner 工作副本/临时残留，处置口径见 §7 |
 | D 盘可用 | 约 223.4 G | compact 可能产生临时占用，动手前再核余量 |
-| C / E 盘可用 | C 约 42.5 G、E 约 413.2 G | 仅作参照，vhdx 不在这两盘 |
+| C / E 盘可用 | C 约 42 G、E 盘随数据波动大 | 仅作参照，vhdx 不在这两盘；数值以停机前现场 `Get-CimInstance Win32_LogicalDisk` 实测为准 |
 
 **原理**：WSL2 动态 vhdx 只增不减。文件在内部删除后，宿主侧体积不会自动下降，必须停机后 compact 才把未用块归还宿主。
 
@@ -44,7 +44,7 @@
 
 ```powershell
 wsl --shutdown
-wsl --list --running    # 应为空，确认 VM 已退出、vhdx 锁已释放
+wsl -l -v    # 状态应为 Stopped（等价 `wsl --list --running` 应为空），确认 VM 已退出、vhdx 锁已释放
 ```
 
 ### 4.2 确认 vhdx 已解锁（可选）
@@ -88,6 +88,8 @@ Optimize-VHD -Path "D:\WSL\Ubuntu\ext4.vhdx" -Mode Full
 wsl -d Ubuntu
 ```
 
+> `wsl -d Ubuntu` 不带命令时，会话进入该发行版交互式 shell；本机远程登录或断开后 VM 可能按 WSL 空闲策略再被回收。runner 单元由本机 systemd/计划任务在 VM 起来后自动拉起。
+
 进 WSL 后确认 9 个单元的 Listener 正常拉起；回到 GitHub 侧确认 9 台 runner 回到 Idle / Online。
 
 ## 5. 事后复核
@@ -111,13 +113,15 @@ wsl -d Ubuntu
 | `~/work` | **保留** | 含未推送的本地分支独有提交，清前必须先推送/备份 |
 | `~/TOPEMS-sparse`、`~/snapshots` | 保留 | 稀疏检出与快照，非任务残留 |
 | `~/_work-*/_temp`、`~/_work-*/_actions` | 可清 | 任务临时/动作残留，runner 会重建 |
-| `~/_work-*/TOPEMS` 工作副本 | 空闲时可清 | 各任务检出副本与构建产物；**须在 W=0、无 Worker 在用时清理**，在用工作区跳过 |
+| `~/_work-*/TOPEMS` 工作副本 | 空闲时可清 | 各任务检出副本与构建产物；**须在 W=0、无 Worker 在用时清理**，在用工作区跳过；各副本无 `.git` 元数据，不能按分支判陈旧度 |
 | `~/_work-*/_tool` | 保留 | runner 工具缓存，跨任务复用 |
+
+> 编号映射：`_work-N` 与 runner 单元编号**非一一对应**，清理前须逐个确认目录当前未被占用；`_work-N` 与在用工作区的对应关系以现场 `ps`/目录锁为准。
 
 > 内部清理属于删文件操作，不在只读巡检范围内；清理后再 compact，回收更彻底。
 
 ## 8. 关联
 
 - 只读巡检：定时任务「WS04 compact 窗口只读巡检」，每小时第 7 分跑；判定口径为 W=0、9 Listener、无并行外部会话、CI 无 in_progress/queued；锁状态仅记录，不参与运行态阻断。
-- 体积轨迹与历史回收记录：巡检日志 `patrol-ws04.log`（工作区）。
+- 体积轨迹与历史回收记录：巡检日志 `patrol-ws04.log`（定时任务本地工作区，不入版本库）。
 - 长期治理：按宿主 vhdx 体积阈值或每周低峰安排定期 compact；为 `_work`、sccache 设上限与自动轮转。
