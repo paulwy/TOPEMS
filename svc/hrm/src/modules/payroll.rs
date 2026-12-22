@@ -700,7 +700,10 @@ pub async fn calculate_payroll_run(
                 id, payroll_run_id, employee_id, gross_amount, net_amount,
                 deductions, taxes, status, bank_account, created_at, updated_at, tenant_id
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $10, $8, NOW(), NOW(), $9)
+            -- 占位符按「列顺序 = 绑定顺序」对齐：$8 status(varchar) / $9 bank_account / $10 tenant_id(uuid)。
+            -- 历史上这里写成 $10/$8/$9 错位，导致 status 收到 uuid、tenant_id 收到 text，
+            -- 任何真正有可发薪员工的请求都会在「写入薪资明细」处 500。
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW(), $10)
             "#
         ))
         .bind(item_id)
