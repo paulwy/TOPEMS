@@ -24,6 +24,18 @@
 #   VERDICT=none    没有失败
 set -uo pipefail
 
+PR="${1:?用法: scripts/pr-infra-report.sh <PR号> [--repo owner/name] [--json]}"; shift || true
+REPO="paulwy/TOPEMS"
+AS_JSON=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --repo) REPO="$2"; shift 2 ;;
+    --json) AS_JSON=1; shift ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    *) echo "未知参数: $1" >&2; exit 64 ;;
+  esac
+done
+
 # 基础设施特征串。宁可漏判（落到 unknown，需要人看）也不要错判成 infra。
 # 2026-12-22 补：Set up job 阶段的 action 解析超时、编译产物 0 字节写入失败、
 # artifact 上传被重置，这三种都不在代码里，日志特征见 docs/ci/pr-backlog-and-gate-hygiene-2026-12-14.md。
@@ -31,11 +43,12 @@ set -uo pipefail
 # `Error: socket hang up`（mock server 被改动弄成提前断连），裸串会把真回归判成 infra 去重跑。
 # 只有和 artifact/上传语境同行出现才认；artifact 服务侧的 RPC 名 CreateArtifact 本身已够特异。
 INFRA_PATTERN='download has timed out|Failed to download archive|Failed to resolve action download info|HTTP request timed out after 00:|failed to map object file|CreateArtifact|upload-artifact.*(ECONNRESET|socket hang up)|sccache.*(Connection reset|Failed to send data|server failed to start)|The runner has received a shutdown|runner lost communication|No space left on device|The self-hosted runner lost communication'
+AGGREGATORS='ci-fast|Quality Gate|quality-gate'
 
-# 判据只有一个实现：decide_kind()。主循环与 --selftest 走同一条路径，
+# 判据唯一的实现：主循环与 --selftest 都只调 decide_kind()，
 # 否则「自证」测的就不是线上那段代码。
 #   is_agg 1=汇总 job；text=注解拼串；loghit=日志命中的特征串；
-#   steps=已结算步骤名（用 | 连接）；"" 表示一个已结算步骤都没有；"?" 表示读不到
+#   steps 已结算步骤名用 | 连接；空串=一个已结算步骤都没有；? =读不到
 decide_kind() {
   local is_agg="$1" text="$2" loghit="$3" steps="$4"
   if [[ "$is_agg" -eq 1 ]]; then printf 'cascade'; return 0; fi
@@ -76,24 +89,10 @@ run_selftest() {
   [[ "$fail" -eq 0 ]]
 }
 
-# 自证必须在读 PR head 之前分派：--selftest 不碰网络。
-case "${1:-}" in
+# 自证必须在读 PR head 之前分派（--selftest 不碰网络）。
+case "$PR" in
   --selftest) run_selftest; exit $? ;;
 esac
-
-PR="${1:?用法: scripts/pr-infra-report.sh <PR号> [--repo owner/name] [--json]}"; shift || true
-REPO="paulwy/TOPEMS"
-AS_JSON=0
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --repo) REPO="$2"; shift 2 ;;
-    --json) AS_JSON=1; shift ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
-    *) echo "未知参数: $1" >&2; exit 64 ;;
-  esac
-done
-
-AGGREGATORS='ci-fast|Quality Gate|quality-gate'
 
 HEAD_SHA=$(gh api "repos/$REPO/pulls/$PR" --jq '.head.sha' 2>/dev/null) || {
   echo "读不到 PR #$PR 的 head sha" >&2; exit 0;
