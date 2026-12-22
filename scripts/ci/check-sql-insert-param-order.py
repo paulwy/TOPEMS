@@ -74,6 +74,9 @@ SQL_START = re.compile(
 # 只到 `VALUES` 为止：值元组里可能含 `now()` / `gen_random_uuid()` 这类带括号的表达式，
 # 正则的 `[^()]*` 会断在函数括号上（PR #2040 的真身 SQL 正是 `now(),now()`），
 # 所以元组边界由 _balanced_tuple() 按括号配对扫，不交给正则。
+# 列清单用 `\([^()]*\)`：不支持列名里带括号（`"a(b)"`）、列清单里带 `generated always as (...)`
+# 这类表达式——命中不了就整条跳过（宁可漏判，也不按错的列位判红）。当前仓库存量里没有这种写法；
+# 真要支持，得把列清单也换成括号配对扫描。
 INSERT_RE = re.compile(
     r"\binsert\s+into\s+(?P<tbl>[A-Za-z0-9_.\"]+)\s*(?P<cols>\([^()]*\))\s*values\s*",
     re.IGNORECASE | re.DOTALL,
