@@ -5,6 +5,7 @@ import { BackButton } from '@topems/shared-components';
 import type { BatchAction } from './types';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
+import { pagePadXSx } from '../../sharedSx';
 
 export interface PageAction {
   label: string;
@@ -77,7 +78,7 @@ export function PageHeader<T = unknown>({
   return (
     <Box
       sx={{
-        px: { xs: 2, sm: 3 },
+        ...pagePadXSx,
         py: 2,
         borderBottom: 1,
         borderColor: 'divider',

@@ -84,6 +84,7 @@ import { ListTableHead } from './list/ListTableHead';
 import { ListTableBody } from './list/ListTableBody';
 import { ListMobileCardView } from './list/ListMobileCardView';
 import { ListSummaryRow } from './list/ListSummaryRow';
+import { pagePadXSx } from '../sharedSx';
 // ============ 列表页模板组件 ============
 /**
  * 列表页模板组件
@@ -1715,7 +1716,7 @@ export function ListPageTemplate<
         (effectiveActions && effectiveActions.length > 0)) && (
         <Box
           sx={{
-            px: { xs: 2, sm: 3 },
+            ...pagePadXSx,
             py: 2,
             borderBottom: 1,
             borderColor: 'divider',
@@ -1896,7 +1897,10 @@ export function ListPageTemplate<
                   return (
                     <>
                       {visibleActions.map((action, index) => {
-                        const isTruncated =
+                        // P1-1：移动端不再用 slice(0, 4) 截断业务文案——切掉的正是语义
+                        // （「批量导出报表」会变成「批量导出」）。现在保留完整文案，
+                        // 容器自适应宽度，完整文案同时留在 Tooltip 与 aria-label。
+                        const needsTooltip =
                           isMobile && Boolean(action.label) && action.label.length > 4;
                         const button = (
                           <Button
@@ -1909,14 +1913,10 @@ export function ListPageTemplate<
                             aria-label={action.label}
                             sx={{ whiteSpace: 'nowrap' }}
                           >
-                            {!isMobile
-                              ? action.label
-                              : isTruncated
-                                ? action.label.slice(0, 4)
-                                : action.label}
+                            {action.label}
                           </Button>
                         );
-                        return isTruncated ? (
+                        return needsTooltip ? (
                           <Tooltip
                             key={index}
                             title={action.label}
@@ -2016,7 +2016,7 @@ export function ListPageTemplate<
 
       {/* 统计卡片 */}
       {resolvedStatsCards && resolvedStatsCards.length > 0 && (
-        <Box sx={{ px: { xs: 2, sm: 3 }, pt: 2, pb: 1 }}>
+        <Box sx={{ ...pagePadXSx, pt: 2, pb: 1 }}>
           <Box
             sx={{
               display: 'grid',
