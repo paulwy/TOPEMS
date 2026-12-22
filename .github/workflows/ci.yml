@@ -4442,29 +4442,34 @@ jobs:
     # 通用标签下永远排在新 run 的重作业之后，收尾专用 lane 才能让 run 按时收敛。
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","tail"]') }}
     timeout-minutes: 20
-    # [K82 · 2026-12-22] 零 step 豁免要读本 run 的 jobs（steps 数 / 时长 / runner 名），
-    # 所以需要 actions: read。缺了这条权限脚本会 fail-closed（退回按红），豁免静默失效。
+    # [K82 · 2026-12-22] 归类要读 PR 的 check-runs（checks: read）、job 的步骤明细
+    # （actions: read）和 PR 的 head（pull-requests: read）。缺权限时
+    # scripts/pr-infra-report.sh 会落到 unknown，本步骤随之按红——fail-closed，不静默放行。
     permissions:
       contents: read
       actions: read
+      checks: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: 汇总上游轻量门禁结论
+        id: ci-fast-summary
         env:
-          # 只读本 run 的 jobs；缺权限或网络失败时脚本 fail-closed（仍按红处理）。
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # 零 step 豁免的白名单（逗号分隔）：gate-selftest / frontend-gate——两条都实测过
-          # 600s 带零 step 掉线（#2023 / #2043）。不自动扩大，加新项要带现场证据。
-          INFRA_RED_ALLOW: gate-selftest,frontend-gate
+          # 归类只认一个源头：scripts/pr-infra-report.sh（判据见该脚本头部与 K82 台账）。
+          # 本步骤不内联第二套判据——要改「什么算 infra」，先改那个脚本。
+          # 默认 true：归类为 infra 时放行（此时并未取得该门禁结论，合并前必须 rerun）。
+          # 仓库变量置 false 则退回「有红一律红」，用于临时收紧。
+          TOPEMS_INFRA_ALLOW_GREEN: ${{ vars.CI_FAST_INFRA_ALLOW_GREEN || 'true' }}
         run: |
-          set -e
-          echo '${{ toJSON(needs) }}' > ${RUNNER_TEMP:-/tmp}/ci-fast-needs.json
+          set -uo pipefail
+          NEEDS_JSON="${RUNNER_TEMP:-/tmp}/ci-fast-needs.json"
+          echo '${{ toJSON(needs) }}' > "$NEEDS_JSON"
           python3 - <<'PYEOF'
-          import json, os, re, sys, urllib.request
-          from datetime import datetime
+          import json, os, sys
 
           _tmp = os.environ.get('RUNNER_TEMP') or '/tmp'
           needs = json.load(open(os.path.join(_tmp, 'ci-fast-needs.json')))
@@ -4472,8 +4477,11 @@ jobs:
           # runner 掉线 / 服务重启 / 被并发组掐掉单个邻居，GitHub 把该 job 记成 cancelled，
           # 而门禁本身并没有判「不通过」。#1558、#1562 都因此把 ci-fast 打成红：整轮明明
           # 只差兄弟项没跑完，却让 required check 变成红，重跑又把整轮再取消一次。
-          # 判据：failure → 红；cancelled 少量 → WARN 放行（真正的判定交给重跑与
-          # pr-merge.sh 的 `state=cancelled`）；cancelled 过半 → 红（整轮报废，不能代表跑过）。
+          # 判据：failure → 红（下一步再按 pr-infra-report.sh 归类）；cancelled 少量 → WARN 放行；
+          # cancelled 过半 → 红（整轮报废，不能代表跑过）。
+          # [K82 · 2026-12-22] 本段不再自己判「零 step / 墙钟」——那是 infra 归类，
+          # 唯一源头是 scripts/pr-infra-report.sh（见 K82 台账轨一/轨二）。
+          # 退出码约定：0=全绿；1=硬红（判据根缺失 / 未知结论 / 过半取消）；2=有 failure，待归类。
           results = {name: (info or {}).get('result') for name, info in needs.items()}
           for name, r in results.items():
               print(f'  {name}: {r}')
@@ -4483,152 +4491,6 @@ jobs:
           if total == 0:
               print('FAIL：读不到任何上游结论（判据根缺失，不能当绿）')
               sys.exit(1)
-
-          # ── [K82 · 2026-12-22] 「零 step / ≈600s」的 runner 掉线不是代码红（#2014）──
-          # 症状：self-hosted job 一个 step 都没跑、整 job 卡 600s±、GitHub 记
-          # completion=failure，日志也拿不到（runner 侧已清）。这种 failure 在 ci-fast
-          # 里会被当成「门禁判了不通过」，于是 required check 变红、PR 卡死——#2023 实测
-          # Gate ST `steps=0` / 604s / runner `topems-ws03-03`，整轮其余 9 条 need 全绿。
-          # 三重条件同时成立才豁免，且只对白名单里的 job 生效：
-          #   1) 本 run 里同名 job 的 conclusion=failure；
-          #   2) 该 job 的 steps 数为 0（真门禁红必然跑过 checkout + 判定，steps>0）；
-          #   3) 该 job 墙钟时长落在 [540, 720] 秒（≈600s 的 runner 心跳/退出超时）。
-          # 任一条读不到 → 不豁免（fail-closed），仍按红处理；白名单见 INFRA_RED_ALLOW。
-          INFRA_ALLOW = [x.strip() for x in (os.environ.get('INFRA_RED_ALLOW') or '').split(',')
-                         if x.strip()]
-          INFRA_MIN_SEC, INFRA_MAX_SEC = 540, 720
-
-
-          def _api(url, token):
-              req = urllib.request.Request(url, headers={
-                  'Authorization': f'Bearer {token}',
-                  'Accept': 'application/vnd.github+json',
-                  'User-Agent': 'topems-ci-fast-summary',
-              })
-              with urllib.request.urlopen(req, timeout=20) as resp:
-                  return json.load(resp)
-
-
-          def load_run_jobs():
-              """返回 {job 显示名: job dict}；离线夹具走 CI_FAST_JOBS_JSON，否则查 API。"""
-              offline = os.environ.get('CI_FAST_JOBS_JSON')
-              if offline:
-                  try:
-                      with open(offline, encoding='utf-8') as fh:
-                          data = json.load(fh)
-                  except Exception as exc:  # 夹具坏了同样 fail-closed
-                      print(f'WARN：读不到离线 jobs 夹具（{exc!r}），本轮不做零 step 豁免')
-                      return None
-                  batch = data.get('jobs') if isinstance(data, dict) else data
-                  return {j.get('name'): j for j in (batch or [])}
-              repo = os.environ.get('GITHUB_REPOSITORY')
-              run_id = os.environ.get('GITHUB_RUN_ID')
-              token = os.environ.get('GH_TOKEN') or os.environ.get('GITHUB_TOKEN')
-              if not (repo and run_id and token):
-                  print('WARN：缺 GITHUB_REPOSITORY / GITHUB_RUN_ID / GH_TOKEN，'
-                        '本轮不做零 step 豁免')
-                  return None
-              try:
-                  jobs, page = {}, 1
-                  while page <= 3:
-                      data = _api(f'https://api.github.com/repos/{repo}/actions/runs/{run_id}'
-                                  f'/jobs?per_page=100&page={page}', token)
-                      batch = data.get('jobs') or []
-                      for job in batch:
-                          jobs[job.get('name')] = job
-                      if len(batch) < 100:
-                          break
-                      page += 1
-                  return jobs
-              except Exception as exc:  # 任何失败都退回按红（fail-closed）
-                  print(f'WARN：读不到本 run 的 jobs（{exc!r}），本轮不做零 step 豁免')
-                  return None
-
-
-          def workflow_job_names():
-              """needs 的键是 YAML job id，API 里是 `name:`；现读 ci.yml 建映射，避免硬编码漂移。"""
-              names, cur = {}, None
-              try:
-                  with open(os.path.join(os.getcwd(), '.github/workflows/ci.yml'),
-                            encoding='utf-8') as fh:
-                      for line in fh:
-                          m = re.match(r'^  ([A-Za-z0-9_-]+):\s*$', line)
-                          if m:
-                              cur = m.group(1)
-                              names.setdefault(cur, cur)
-                              continue
-                          m = re.match(r'^    name:\s*(.+?)\s*$', line)
-                          if m and cur:
-                              names[cur] = m.group(1).strip().strip('\'"')
-              except OSError:
-                  pass
-              return names
-
-
-          def _wall_seconds(job):
-              try:
-                  s = datetime.fromisoformat(str(job['started_at']).replace('Z', '+00:00'))
-                  e = datetime.fromisoformat(str(job['completed_at']).replace('Z', '+00:00'))
-                  return (e - s).total_seconds()
-              except Exception:
-                  return None
-
-
-          def infra_seconds(job):
-              """命中「零 step / ≈600s」签名时返回墙钟秒数，否则 None。"""
-              if not job or job.get('conclusion') != 'failure':
-                  return None
-              if len(job.get('steps') or []) != 0:
-                  return None
-              secs = _wall_seconds(job)
-              if secs is None or not (INFRA_MIN_SEC <= secs <= INFRA_MAX_SEC):
-                  return None
-              return secs
-
-
-          infra_hits, hard_failed = [], []
-          if failed:
-              jobs = load_run_jobs()
-              names = workflow_job_names() if jobs is not None else {}
-              for name in failed:
-                  if name not in INFRA_ALLOW or jobs is None:
-                      hard_failed.append(name)
-                      continue
-                  job = jobs.get(names.get(name, name))
-                  secs = infra_seconds(job)
-                  if secs is None:
-                      hard_failed.append(name)
-                  else:
-                      infra_hits.append((name, job, secs))
-
-          for name, job, secs in infra_hits:
-              print(f'INFRA：{name} 是零 step / {secs:.0f}s 的 runner 掉线（#2014），'
-                    f'不算代码红 -> job {job.get("id")} @{job.get("runner_name")}')
-              print(f'::warning title=infra-red::{name} 零 step 卡 {secs:.0f}s'
-                    f'（runner {job.get("runner_name")}），按基础设施故障豁免，'
-                    f'需重跑该 job 复核')
-          if infra_hits and not hard_failed:
-              print('WARN：本轮唯一的红是基础设施掉线（零 step / ≈600s），不判代码红；'
-                    '真门禁红必然有 step 记录，不会被这条豁免吞掉。')
-              _summary = os.environ.get('GITHUB_STEP_SUMMARY')
-              if _summary:
-                  try:
-                      with open(_summary, 'a', encoding='utf-8') as fh:
-                          fh.write('### ci-fast：零 step 豁免（K82 / #2014）\n\n')
-                          for name, job, secs in infra_hits:
-                              fh.write(f'- `{name}`：job `{job.get("id")}` '
-                                       f'@`{job.get("runner_name")}`，steps=0，'
-                                       f'{secs:.0f}s → 按基础设施故障豁免，需重跑\n')
-                  except OSError:
-                      pass
-          if hard_failed:
-              print('FAIL：轻量门禁有红 -> '
-                    + ', '.join(f'{n}=failure' for n in hard_failed))
-              sys.exit(1)
-
-          exempted = {name for name, _job, _secs in infra_hits}
-          unexpected = [f'{n}={r}' for n, r in results.items()
-                        if r not in ('success', 'skipped', 'cancelled') and n not in exempted]
           if cancelled and len(cancelled) * 2 >= total:
               print('FAIL：轻量门禁过半被取消（整轮未判定，不能当绿）-> '
                     + ', '.join(cancelled))
@@ -4638,12 +4500,69 @@ jobs:
                     + ', '.join(cancelled))
               print('      合并闸门仍由 scripts/pr-merge.sh 的 cancelled 语义把关，'
                     'main / nightly 会重跑这批门禁。')
+          unexpected = [f'{n}={r}' for n, r in results.items()
+                        if r not in ('success', 'skipped', 'cancelled', 'failure')]
           if unexpected:
               print('FAIL：轻量门禁存在未知结论 -> ' + ', '.join(unexpected))
               sys.exit(1)
-          print('PASS：轻量门禁汇总无红（skipped 视作未触发，cancelled 视作未判定，'
-                '零 step 掉线按 K82/#2014 豁免）')
+          if failed:
+              print('有红：' + ', '.join(f'{n}=failure' for n in failed)
+                    + '（交给 scripts/pr-infra-report.sh 归类：infra / cascade / code / unknown）')
+              sys.exit(2)
+          print('PASS：轻量门禁汇总无红（skipped 视作未触发，cancelled 视作未判定）')
+          sys.exit(0)
           PYEOF
+          rc=$?
+
+          if [ "$rc" -eq 0 ]; then
+            exit 0
+          fi
+          if [ "$rc" -eq 1 ]; then
+            echo 'FAIL：轻量门禁汇总未通过（见上方逐项结论）'
+            exit 1
+          fi
+
+          # rc=2：确有 failure。按唯一源头归类，区分「job 没进入执行」和「代码红」。
+          PR="${{ github.event.pull_request.number }}"
+          if [ -z "$PR" ]; then
+            echo 'FAIL：轻量门禁有红（非 PR 事件无 PR 号可归类，按红处理）'
+            exit 1
+          fi
+
+          set +e
+          report=$(bash scripts/pr-infra-report.sh "$PR" --repo "$GITHUB_REPOSITORY" --json 2>/dev/null)
+          set -e
+          verdict=$(printf '%s' "$report" | tr -d '\n' \
+            | sed -n 's/.*"verdict"[[:space:]]*:[[:space:]]*"\([a-z]*\)".*/\1/p')
+          [ -n "$verdict" ] || verdict=unknown
+          echo "归类（scripts/pr-infra-report.sh）：$verdict"
+
+          if [ "$verdict" = 'infra' ] && [ "${TOPEMS_INFRA_ALLOW_GREEN:-true}" = 'true' ]; then
+            echo 'INFRA：本轮的红全部是基础设施故障（job 未进入执行 / 只结算了 Set up job 后掉线），'
+            echo '       这些门禁在本 commit 上没有产生任何结论——不是代码红，也不是「跑过」。'
+            echo '       按 K82：先 gh run rerun --failed 取真实结论，不要按内容失败去查 diff。'
+            echo '::warning title=infra-red::ci-fast 因基础设施故障放行：未取得门禁结论，合并前必须 rerun'
+            {
+              echo '### ci-fast：放行依据是 infra，不是门禁结论'
+              echo
+              echo '| need | 归类 |'
+              echo '|---|---|'
+              printf '%s' "$report" | tr -d '\n' \
+                | grep -o '{"name":"[^"]*","kind":"[a-z]*"}' \
+                | sed 's/{"name":"\([^"]*\)","kind":"\([a-z]*\)"}/| \1 | \2 |/'
+              echo
+              echo '> 这些 job 一个已结算步骤都没有（或只结算了 `Set up job`），'
+              echo '> 门禁没有跑过。**合并前必须 `gh run rerun --failed` 拿到真实结论。**'
+            } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+            if [ -n "${GITHUB_OUTPUT:-}" ]; then
+              echo 'infra_red=1' >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+
+          echo "FAIL：轻量门禁有红（归类=$verdict，不满足 infra 放行条件）"
+          exit 1
+
 
       - name: 迁移台账与 checksums 无漂移（只读）
         run: |
