@@ -267,7 +267,9 @@ function report({ rows, scoped, unrecorded, early, absent, unknown, counts, fail
 function selftest() {
   let fails = 0;
   let cases = 0;
-  const probe = (name, data, opts, expectRc, needle) => {
+  // expectKinds：断言每行最终归到哪个 kind。绿 + 台账有行的用例 rc 恒为 0，
+  // 只看 rc 无法区分「绿优先」和「先判 recorded 再回落绿」，必须断言 kind。
+  const probe = (name, data, opts, expectRc, needle, expectKinds) => {
     cases += 1;
     const o = { since: '2026-01-01T00:00:00Z', strictAbsent: false, ...opts };
     const res = evaluate(data, o);
@@ -279,6 +281,12 @@ function selftest() {
     const out = buf.join('\n');
     let bad = rc !== expectRc;
     if (!bad && needle && !out.includes(needle)) bad = true;
+    if (!bad && expectKinds) {
+      for (const [k, want] of Object.entries(expectKinds)) {
+        const got = (res.rows.find((x) => String(x.number) === String(k)) || {}).kind;
+        if (got !== want) { bad = true; console.log(`[merge-bypass-ledger selftest] ✗ ${name}: #${k} kind=${got}，期望 ${want}`); }
+      }
+    }
     if (bad) {
       fails += 1;
       console.log(`[merge-bypass-ledger selftest] ✗ ${name}（rc=${rc}, 期望 ${expectRc}）`);
@@ -299,6 +307,25 @@ function selftest() {
   const base = { ledger: '' };
 
   probe('ci-fast 绿 → 放行', { prs: [pr], checks: { [sha]: [at('3', 'success')] }, ...base }, {}, 0, 'PASS');
+  // 夹具回归（评审 #2021 建议 5）：补记行（集内互批）不得把「required 已绿」误判成 early / unrecorded。
+  // 这两条必须断言 kind：绿 + 台账有行时 rc 恒为 0，只看 rc 对 classify 的顺序改动零区分力
+  //（把 recorded 判到 green 之前，rc 仍是 0，但 kind 会从 green 变 recorded，线上语义已改）。
+  probe('required 已绿 + 台账有补记行 → kind 仍是 green（绿判定不被台账改写）', {
+    prs: [pr],
+    checks: { [sha]: [at('3', 'success')] },
+    ledger: '| 2026-12-13T04:00:00Z | #100 | paulwy | 不适用：required 已绿，本行记的是评审集内构成 | abc |',
+  }, {}, 0, 'PASS', { 100: 'green' });
+  probe('required 已绿 + 台账行指向别的 PR → kind 仍是 green（绿不依赖台账命中）', {
+    prs: [pr],
+    checks: { [sha]: [at('3', 'success')] },
+    ledger: '| 2026-12-13T04:00:00Z | #101 | paulwy | 别的单 | def |',
+  }, {}, 0, 'PASS', { 100: 'green' });
+  // 反向：绿 + 台账空 与 绿 + 台账有行 的 kind 必须一致，否则说明台账参与了绿判定。
+  probe('台账表格行 #1000（第 2 列同前缀四位数）不能顶 #100 → 判红', {
+    prs: [pr],
+    checks: { [sha]: [at('3', 'failure')] },
+    ledger: '| 2026-12-13 | #1000 | paulwy | 另一个 PR 的补记 | abc |',
+  }, {}, 1, '台账无记录', { 100: 'unrecorded' });
   probe('非绿 + 台账有记录 → 放行', { prs: [pr], checks: { [sha]: [at('3', 'failure')] }, ledger: '| 2026-12-13 | #100 | paulwy | 宿主 checkout 超时 | abc |' }, {}, 0, 'PASS');
   probe('非绿 + 台账无记录 → 判红', { prs: [pr], checks: { [sha]: [at('3', 'failure')] }, ...base }, {}, 1, '台账无记录');
   probe('合入时还在跑（未出结论）→ 判红', { prs: [pr], checks: { [sha]: [{ name: 'ci-fast', status: 'in_progress', conclusion: null, startedAt: '2026-12-13T03:50:00Z', completedAt: null }] }, ...base }, {}, 1, '未出结论');
@@ -370,7 +397,7 @@ function selftest() {
   }
   if (fails) { console.log(`[merge-bypass-ledger selftest] SELFTEST FAIL（${fails}/${cases} 项）`); return 1; }
   // 条数由 probe() 计数得出，不写死：写死过一次（15 vs 实际 17），评审据此判「自证与描述不符」。
-  console.log(`[merge-bypass-ledger selftest] SELFTEST PASS：${cases} 条判据（绿 / 留痕放行 / 无记录判红 / 合入时未出结论判红 / 合完才出现判红 / 合入前起跑但合后才绿判红 / 合入前已绿放行 / mergedAt 缺失判红 / 台账非表格行不算留痕 / 表格行算留痕 / 合入后变化不回溯 / absent WARN / strict-absent 判红 / 窗口外只统计 / 编号不串 / check-runs 截断判红 / 台账只认第 2 列 / 非绿+有记录放行）`);
+  console.log(`[merge-bypass-ledger selftest] SELFTEST PASS：${cases} 条判据（绿 / 绿时 kind 不被台账改写 / 留痕放行 / 无记录判红 / 合入时未出结论判红 / 合完才出现判红 / 合入前起跑但合后才绿判红 / 合入前已绿放行 / mergedAt 缺失判红 / 台账非表格行不算留痕 / 表格行算留痕 / 表格内 #1000 不串 #100 / 合入后变化不回溯 / absent WARN / strict-absent 判红 / 窗口外只统计 / 编号不串 / check-runs 截断判红 / 台账只认第 2 列 / 非绿+有记录放行）`);
   return 0;
 }
 
