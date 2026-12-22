@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T22:29:57.772Z",
+  "generated_at": "2026-12-22T06:50:48.794Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1277,7 +1277,7 @@
         {
           "value": "disabled",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/finance/FinanceAssetPage.tsx:220",
             "apps/web/src/components/finance/FinanceAssetPage.tsx:168"
@@ -1437,7 +1437,7 @@
           ]
         }
       ],
-      "uncovered_count": 11,
+      "uncovered_count": 10,
       "note": ""
     },
     "gis": {
@@ -1477,8 +1477,8 @@
           "count": 6,
           "covered": true,
           "samples": [
-            "apps/web/src/components/hrm/HrmLeavePage.tsx:89",
-            "apps/web/src/components/hrm/HrmLeavePage.tsx:96",
+            "apps/web/src/components/hrm/HrmLeavePage.tsx:90",
+            "apps/web/src/components/hrm/HrmLeavePage.tsx:97",
             "apps/web/src/components/hrm/HrmOverviewPage.tsx:73"
           ]
         },
@@ -1544,9 +1544,9 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/hrm/HrmPayrollPage.tsx:218",
-            "svc/hrm/src/modules/payroll.rs:1466",
-            "svc/hrm/src/modules/payroll.rs:1650"
+            "apps/web/src/components/hrm/HrmPayrollPage.tsx:219",
+            "svc/hrm/src/modules/payroll.rs:1478",
+            "svc/hrm/src/modules/payroll.rs:1662"
           ]
         },
         {
@@ -1554,8 +1554,8 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/hrm/HrmPayrollPage.tsx:226",
-            "svc/hrm/src/modules/payroll.rs:1667",
+            "apps/web/src/components/hrm/HrmPayrollPage.tsx:227",
+            "svc/hrm/src/modules/payroll.rs:1679",
             "svc/hrm/src/modules/payroll.rs:216"
           ]
         },
@@ -1727,7 +1727,7 @@
         {
           "value": "completed",
           "count": 6,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:232",
             "apps/web/src/components/lims/LimsSampleDetailPage.tsx:317",
@@ -1811,7 +1811,7 @@
         {
           "value": "calculating",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/lims/LimsUncertaintyPage.tsx:157"
           ]
@@ -1835,7 +1835,7 @@
           ]
         }
       ],
-      "uncovered_count": 10,
+      "uncovered_count": 8,
       "note": ""
     },
     "master": {
@@ -7213,11 +7213,11 @@
     },
     "hrm": {
       "value_count": 35,
-      "occurrences": 155,
+      "occurrences": 162,
       "values": [
         {
           "value": "active",
-          "count": 37,
+          "count": 43,
           "covered": true,
           "samples": [
             "apps/web/src/components/hrm/HrmCompanyPage.tsx:121",
@@ -7230,14 +7230,14 @@
           "count": 14,
           "covered": true,
           "samples": [
-            "apps/web/src/components/hrm/HrmLeavePage.tsx:89",
-            "apps/web/src/components/hrm/HrmLeavePage.tsx:96",
+            "apps/web/src/components/hrm/HrmLeavePage.tsx:90",
+            "apps/web/src/components/hrm/HrmLeavePage.tsx:97",
             "apps/web/src/components/hrm/HrmOverviewPage.tsx:73"
           ]
         },
         {
           "value": "approved",
-          "count": 13,
+          "count": 14,
           "covered": true,
           "samples": [
             "svc/hrm/src/models/salary_adjustment.rs:97",
@@ -7250,9 +7250,9 @@
           "count": 11,
           "covered": false,
           "samples": [
-            "apps/web/src/components/hrm/HrmPayrollPage.tsx:218",
-            "svc/hrm/src/modules/payroll.rs:1466",
-            "svc/hrm/src/modules/payroll.rs:1650"
+            "apps/web/src/components/hrm/HrmPayrollPage.tsx:219",
+            "svc/hrm/src/modules/payroll.rs:1478",
+            "svc/hrm/src/modules/payroll.rs:1662"
           ]
         },
         {
@@ -7280,9 +7280,9 @@
           "count": 9,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/payroll.rs:1480",
-            "svc/hrm/src/modules/payroll.rs:1517",
-            "svc/hrm/src/modules/payroll.rs:1634"
+            "svc/hrm/src/modules/payroll.rs:1492",
+            "svc/hrm/src/modules/payroll.rs:1529",
+            "svc/hrm/src/modules/payroll.rs:1646"
           ]
         },
         {
@@ -7300,8 +7300,8 @@
           "count": 5,
           "covered": false,
           "samples": [
-            "apps/web/src/components/hrm/HrmPayrollPage.tsx:226",
-            "svc/hrm/src/modules/payroll.rs:1667",
+            "apps/web/src/components/hrm/HrmPayrollPage.tsx:227",
+            "svc/hrm/src/modules/payroll.rs:1679",
             "svc/hrm/src/modules/payroll.rs:216"
           ]
         },
@@ -7664,7 +7664,7 @@
         {
           "value": "completed",
           "count": 8,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:232",
             "apps/web/src/components/lims/LimsSampleDetailPage.tsx:317",
@@ -7928,7 +7928,7 @@
           ]
         }
       ],
-      "uncovered_count": 17,
+      "uncovered_count": 16,
       "note": ""
     },
     "master-data": {
@@ -11185,7 +11185,7 @@
     },
     "unified-core": {
       "value_count": 26,
-      "occurrences": 189,
+      "occurrences": 193,
       "values": [
         {
           "value": "active",
@@ -11219,7 +11219,7 @@
         },
         {
           "value": "running",
-          "count": 15,
+          "count": 19,
           "covered": false,
           "samples": [
             "svc/unified-core/src/embedded.rs:414",
@@ -11840,7 +11840,7 @@
     "backend_services": 29,
     "frontend_values": 516,
     "backend_values": 708,
-    "uncovered_values": 844,
-    "db_constrained_columns": 171
+    "uncovered_values": 840,
+    "db_constrained_columns": 174
   }
 }

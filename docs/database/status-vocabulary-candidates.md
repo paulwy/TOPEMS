@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-20T22:29:57.772Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-22T06:50:48.794Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -10,7 +10,7 @@
 
 - 前端：41 个域、516 个不同值
 - 后端：29 个服务、708 个不同值
-- 代码用到但库内无任何约束覆盖的值：844 个（前端+后端合计）
+- 代码用到但库内无任何约束覆盖的值：840 个（前端+后端合计）
 
 ## 前端词表
 
@@ -28,13 +28,13 @@
 | doc | 1 | 1 | 1（该 schema 无任何 status 约束） |
 | ehs | 19 | 31 | 10 |
 | erp | 21 | 45 | 15 |
-| finance | 27 | 83 | 11 |
+| finance | 27 | 83 | 10 |
 | gis | 1 | 11 | 0 |
 | hrm | 13 | 35 | 5 |
 | iam | 1 | 2 | 0 |
 | im | 4 | 4 | 4（该 schema 无任何 status 约束） |
 | integration | 7 | 22 | 4 |
-| lims | 12 | 27 | 10 |
+| lims | 12 | 27 | 8 |
 | master | 10 | 15 | 10（该 schema 无任何 status 约束） |
 | mes | 37 | 119 | 23 |
 | mobile | 12 | 62 | 6 |
@@ -110,7 +110,7 @@ draft(6)、active(5)、approved(5)、pending(4)、**in_stock**(3)、**submitted*
 
 ### finance
 
-active(14)、pending(14)、approved(6)、draft(5)、confirmed(5)、open(4)、completed(4)、**all**(3)、**posted**(3)、**disabled**(2)、unpaid(2)、partial(2)、**received**(2)、overdue(2)、**fulfilled**(2)、submitted(2)、**calculating**(1)、**published**(1)、disbursed(1)、repaying(1)、closed(1)、**closing**(1)、settled(1)、paid(1)、**partial_received**(1)、**eliminated**(1)、**unknown**(1)
+active(14)、pending(14)、approved(6)、draft(5)、confirmed(5)、open(4)、completed(4)、**all**(3)、**posted**(3)、disabled(2)、unpaid(2)、partial(2)、**received**(2)、overdue(2)、**fulfilled**(2)、submitted(2)、**calculating**(1)、**published**(1)、disbursed(1)、repaying(1)、closed(1)、**closing**(1)、settled(1)、paid(1)、**partial_received**(1)、**eliminated**(1)、**unknown**(1)
 
 ### gis
 
@@ -134,7 +134,7 @@ success(5)、failed(5)、**error**(4)、active(4)、**syncing**(2)、**synced**(
 
 ### lims
 
-**completed**(6)、**all**(5)、**in_progress**(4)、active(2)、**pending**(2)、**failed**(2)、**rejected**(1)、**fulfilled**(1)、draft(1)、**calculating**(1)、**received**(1)、**confirmed**(1)
+completed(6)、**all**(5)、**in_progress**(4)、active(2)、**pending**(2)、**failed**(2)、**rejected**(1)、**fulfilled**(1)、draft(1)、calculating(1)、**received**(1)、**confirmed**(1)
 
 ### master
 
@@ -238,9 +238,9 @@ pending(9)、completed(8)、**planned**(6)、**confirmed**(5)、**received**(5)�
 | erp | 62 | 262 | 48 |
 | finance | 51 | 246 | 17 |
 | gis | 7 | 17 | 5 |
-| hrm | 35 | 155 | 21 |
+| hrm | 35 | 162 | 21 |
 | integration | 12 | 76 | 5 |
-| lims | 30 | 64 | 17 |
+| lims | 30 | 64 | 16 |
 | master-data | 36 | 74 | 36（该 schema 无任何 status 约束） |
 | mes | 60 | 229 | 39 |
 | mobile | 22 | 69 | 13 |
@@ -257,7 +257,7 @@ pending(9)、completed(8)、**planned**(6)、**confirmed**(5)、**received**(5)�
 | srm | 22 | 98 | 6 |
 | ticket | 6 | 17 | 0 |
 | tms | 11 | 26 | 5 |
-| unified-core | 26 | 189 | 26（该 schema 无任何 status 约束） |
+| unified-core | 26 | 193 | 26（该 schema 无任何 status 约束） |
 | wms | 42 | 215 | 29 |
 
 <details><summary>展开明细</summary>
@@ -296,7 +296,7 @@ active(9)、inactive(2)、**online**(2)、**published**(1)、**processed**(1)、
 
 ### hrm
 
-active(37)、pending(14)、approved(13)、**draft**(11)、completed(10)、inactive(9)、**paid**(9)、rejected(8)、**calculated**(5)、**late**(4)、**submitted**(3)、in_progress(3)、**absent**(2)、**early_leave**(2)、**normal**(2)、cancelled(2)、**scheduled**(2)、**published**(2)、**present**(1)、**left_early**(1)、**executed**(1)、expired(1)、terminated(1)、**open**(1)、**applied**(1)、**interview**(1)、**closed**(1)、**on_time**(1)、registered(1)、attended(1)、failed(1)、archived(1)、**probation**(1)、**resigned**(1)、**healthy**(1)
+active(43)、pending(14)、approved(14)、**draft**(11)、completed(10)、inactive(9)、**paid**(9)、rejected(8)、**calculated**(5)、**late**(4)、**submitted**(3)、in_progress(3)、**absent**(2)、**early_leave**(2)、**normal**(2)、cancelled(2)、**scheduled**(2)、**published**(2)、**present**(1)、**left_early**(1)、**executed**(1)、expired(1)、terminated(1)、**open**(1)、**applied**(1)、**interview**(1)、**closed**(1)、**on_time**(1)、registered(1)、attended(1)、failed(1)、archived(1)、**probation**(1)、**resigned**(1)、**healthy**(1)
 
 ### integration
 
@@ -304,7 +304,7 @@ failed(25)、pending(13)、active(11)、success(6)、**retrying**(5)、**in_prog
 
 ### lims
 
-**completed**(8)、testing(5)、**pending**(5)、**received**(4)、**cancelled**(3)、**in_progress**(3)、normal(3)、disabled(3)、success(2)、**calibration**(2)、maintenance(2)、calibrated(2)、active(2)、sample_received(2)、evaluated(2)、**destroyed**(2)、**pass**(1)、**parsed**(1)、**parse_failed**(1)、**collected**(1)、**healthy**(1)、planning(1)、**approved**(1)、draft(1)、assigned(1)、unused(1)、**registered**(1)、**stored**(1)、**retrieved**(1)、**disposed**(1)
+completed(8)、testing(5)、**pending**(5)、**received**(4)、**cancelled**(3)、**in_progress**(3)、normal(3)、disabled(3)、success(2)、**calibration**(2)、maintenance(2)、calibrated(2)、active(2)、sample_received(2)、evaluated(2)、**destroyed**(2)、**pass**(1)、**parsed**(1)、**parse_failed**(1)、**collected**(1)、**healthy**(1)、planning(1)、**approved**(1)、draft(1)、assigned(1)、unused(1)、**registered**(1)、**stored**(1)、**retrieved**(1)、**disposed**(1)
 
 ### master-data
 
@@ -372,7 +372,7 @@ active(9)、**delivered**(4)、**cancelled**(2)、**in_transit**(2)、**pending*
 
 ### unified-core
 
-**active**(44)、**pending**(21)、**completed**(20)、**running**(15)、**success**(15)、**error**(12)、**rejected**(11)、**draft**(6)、**suspended**(6)、**offline**(5)、**failed**(4)、**published**(4)、**inactive**(4)、**cancelled**(3)、**terminated**(3)、**enabled**(2)、**archived**(2)、**claimed**(2)、**submitted**(2)、**approved**(2)、**deprecated**(1)、**sunset**(1)、**deployed**(1)、**delegated**(1)、**invited**(1)、**trial**(1)
+**active**(44)、**pending**(21)、**completed**(20)、**running**(19)、**success**(15)、**error**(12)、**rejected**(11)、**draft**(6)、**suspended**(6)、**offline**(5)、**failed**(4)、**published**(4)、**inactive**(4)、**cancelled**(3)、**terminated**(3)、**enabled**(2)、**archived**(2)、**claimed**(2)、**submitted**(2)、**approved**(2)、**deprecated**(1)、**sunset**(1)、**deployed**(1)、**delegated**(1)、**invited**(1)、**trial**(1)
 
 ### wms
 

@@ -1,6 +1,6 @@
 {
   "description": "状态值集分类（机器生成，勿手改）：按「等值映射」规则由 check-status-enums.mjs --update-classification 重算——值集与某基元的值完全一致才归该基元，否则 primitive=null（业务专用，不提炼、不新造基元）。一个基元只能对应一个值集。",
-  "set_count": 109,
+  "set_count": 111,
   "sets": {
     "accepted|active|approved|archived|cancelled|completed|error|failed|inactive|not_found|paid|pending|processing|rejected|success|unknown": {
       "primitive": null,
@@ -195,7 +195,6 @@
       "primitive": "LIFECYCLE",
       "tables": [
         "ehs.health_records.status",
-        "iam.roles.status",
         "iam.users.status",
         "scm.suppliers.status"
       ]
@@ -262,6 +261,7 @@
     "active|disabled": {
       "primitive": null,
       "tables": [
+        "finance.accounting_subjects.status",
         "lims.qa_lims_sample_barcodes.status"
       ]
     },
@@ -307,6 +307,12 @@
         "ai.ai_models.status"
       ]
     },
+    "active|inactive|pending": {
+      "primitive": null,
+      "tables": [
+        "srm.supplier_products.status"
+      ]
+    },
     "active|paused": {
       "primitive": null,
       "tables": [
@@ -334,6 +340,7 @@
     "approved|cancelled|pending|rejected": {
       "primitive": null,
       "tables": [
+        "erp.asset_transfers.status",
         "public.approvals.status"
       ]
     },
@@ -415,6 +422,12 @@
       "primitive": null,
       "tables": [
         "scm.mrp_plans.status"
+      ]
+    },
+    "calculating|completed|draft": {
+      "primitive": null,
+      "tables": [
+        "lims.qa_lims_uncertainty_projects.status"
       ]
     },
     "calibrated|calibrating|disabled|maintenance|normal": {
@@ -528,7 +541,8 @@
     "completed|failed|in_progress|paused|planned": {
       "primitive": null,
       "tables": [
-        "rs.experiments.status"
+        "rs.experiments.status",
+        "rs.rs_experiments.status"
       ]
     },
     "completed|failed|ongoing": {
