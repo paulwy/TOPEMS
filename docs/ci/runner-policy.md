@@ -288,6 +288,11 @@ worker 从没 spawn。**墙钟不是判据**（上表 603~719s 都有），`step
 - 归类是对**整个 PR 已完成的 check**做（`pr-infra-report.sh` 的既有口径）：只要有一个 `code`，
   就一律判红——比按 need 逐条放行更保守。
 
+- **自动合并会拦**（#2066）：`scripts/pr-merge.sh` 在 `ci-fast` 全绿之后会再按 check-run id 读一次
+  注解，命中 `title=infra-red` 就把 CI 状态判成 `infra-red`（未判定）并拒绝合并，逼出
+  `gh run rerun --failed`；注解读不到按 `error` 处理（fail-closed）。要立刻合仍须 `--admin`
+  双锁 + 台账，与其它非绿态同一条通路。
+
 **实现约束**：
 
 - 权限：`ci-fast` 需要 job 级 `permissions: {contents: read, actions: read, checks: read,
