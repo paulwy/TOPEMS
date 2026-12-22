@@ -6,6 +6,7 @@ import { useNavHierarchy, useCurrentNavItem } from '@/lib/navigation/hooks';
 import { findRouteByPathSync } from '@/routes/v2';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { pagePadXSx } from '../sharedSx';
 
 interface PageContainerProps {
   children: React.ReactNode;
@@ -144,7 +145,7 @@ export const PageContainer: React.FC<PageContainerProps> = ({
         sx={{
           ...(maxWidth && { maxWidth }),
           mx: 'auto',
-          px: padding ? { xs: 2, sm: 3 } : 0,
+          ...(padding ? pagePadXSx : { px: 0 }),
           pb: padding ? 4 : 0,
         }}
       >

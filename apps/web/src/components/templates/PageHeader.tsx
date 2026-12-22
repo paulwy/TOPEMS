@@ -20,6 +20,7 @@ import { analyzeGradient } from '@/theme/gradientAnalysis';
 import { ChevronRight, RefreshCw, MoreHorizontal } from 'lucide-react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { BackButton } from '@topems/shared-components';
+import { pagePadXSx } from '../sharedSx';
 
 export interface BreadcrumbItem {
   label: string;
@@ -347,7 +348,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
         sx={{
           maxWidth: maxWidth || false,
           mx: 'auto',
-          px: { xs: 2, sm: 3 },
+          ...pagePadXSx,
           py: compact ? 1.5 : 3,
         }}
       >

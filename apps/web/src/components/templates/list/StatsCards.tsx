@@ -1,5 +1,6 @@
 import React from 'react';
 import { Box, Paper, Typography } from '@mui/material';
+import { pagePadXSx } from '../../sharedSx';
 
 interface StatsCardItem {
   key: string;
@@ -21,7 +22,7 @@ export const StatsCards: React.FC<StatsCardsProps> = ({ cards }) => {
   if (!cards || cards.length === 0) return null;
 
   return (
-    <Box sx={{ px: { xs: 2, sm: 3 }, pt: 2, pb: 1 }}>
+    <Box sx={{ ...pagePadXSx, pt: 2, pb: 1 }}>
       <Box
         sx={{
           display: 'grid',
