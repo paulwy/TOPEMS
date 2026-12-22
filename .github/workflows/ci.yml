@@ -3494,6 +3494,15 @@ jobs:
         # 静态 menu-health-gate 只看代码侧 Route×NavItem，发现不了库内数据漂移。
         run: node scripts/ci/check-menu-permission-codes.mjs --dsn "$DATABASE_URL"
 
+      # 派生资产新鲜度（2026-12-22 · K83）：迁移改了 status/state 的 CHECK 约束却没刷新
+      # docs/database/status-check-catalog.json 时，静态门禁发现不了（它们只读目录本身）。
+      # 本步在「baseline 快照 + 全量前向」的终态库上重算目录并做**结构**比对
+      # （fullDiff/stripVolatile 丢掉 definition 文本，PG 17↔18 渲染差异不产生假红）。
+      # 只在 migration/ci 变更时跑到这里（job 的 if 已过滤），不额外增加常驻成本。
+      # 前置：dump-status-checks.mjs --selftest 已在 Gate ST 里自证（PR #2029）。
+      - name: Derived asset freshness — status catalog
+        run: node scripts/ci/dump-status-checks.mjs --check --dsn "$DATABASE_URL"
+
 
   # ==========================================================================
   # HRM setup API smoke (P3-7)
