@@ -22,6 +22,7 @@ import { MuiStatCard as StatCard } from '@/components';
 import { StatsChart } from '@/components/bi/StatsChart';
 import { PageContainer } from '@/components/common';
 import { useNotificationStore } from '@/store';
+import { extractErrorMessage } from '@/utils/errors';
 import {
   payrollApi,
   salaryAdjustmentApi,
@@ -67,11 +68,11 @@ const HrmPayrollPage: React.FC = () => {
             refetchType: 'active',
           });
           queryClient.invalidateQueries({ queryKey: [...QUERY_KEYS.HRM.PAYROLL, 'summary'] });
-        } catch {
+        } catch (error) {
           addNotification({
             type: 'error',
             title: t('hrm.hrm_payroll_page.fail'),
-            message: t('hrm.hrm_payroll_page.fail'),
+            message: extractErrorMessage(error, t('hrm.hrm_payroll_page.fail')),
           });
         }
       },
@@ -95,11 +96,11 @@ const HrmPayrollPage: React.FC = () => {
             refetchType: 'active',
           });
           queryClient.invalidateQueries({ queryKey: [...QUERY_KEYS.HRM.PAYROLL, 'summary'] });
-        } catch {
+        } catch (error) {
           addNotification({
             type: 'error',
             title: t('hrm.hrm_payroll_page.fail_1'),
-            message: t('hrm.hrm_payroll_page.fail_1'),
+            message: extractErrorMessage(error, t('hrm.hrm_payroll_page.fail_1')),
           });
         }
       },
