@@ -31,9 +31,11 @@
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
 
-export type SuggestionStatus = 'pending' | 'confirmed' | 'rejected';
+/** 与后端 wms.replenishment_suggestions.status DB_VALUES 对齐：draft / active / confirmed */
+export type SuggestionStatus = 'draft' | 'active' | 'confirmed';
 type RuleType = 'reorder_point' | 'safety_stock' | 'eoq' | 'periodic';
-export type OrderStatus = 'draft' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled';
+/** 与后端 wms.replenishment_orders.status DB_VALUES 对齐：pending / confirmed / completed */
+export type OrderStatus = 'pending' | 'confirmed' | 'completed';
 type OrderType = 'purchase' | 'transfer' | 'production';
 
 export interface ReplenishmentSuggestion {
@@ -162,16 +164,15 @@ interface SafetyStockListResponse {
   page_size: number;
 }
 
+/** 与后端 GET /api/wms/smart-replenishment/statistics 对齐（建议维度聚合，不含订单数量） */
 export interface ReplenishmentStatistics {
   total_suggestions: number;
-  pending_suggestions: number;
-  confirmed_suggestions: number;
-  total_orders: number;
-  completed_orders: number;
-  pending_orders: number;
-  total_quantity_ordered: number;
-  byMaterial: Array<{ material_code: string; material_name: string; count: number }>;
-  byWarehouse: Array<{ warehouse_id: string; warehouse_name: string; count: number }>;
+  draft_count: number;
+  active_count: number;
+  confirmed_count: number;
+  urgent_count: number;
+  high_count: number;
+  total_suggested_quantity: number;
 }
 
 interface CreateReplenishmentRuleRequest {
