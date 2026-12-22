@@ -76,6 +76,8 @@ INSERT_RE = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 PH_RE = re.compile(r"\$(\d+)")
+# 整格就是一个占位符（允许显式 cast，如 `$3::uuid`）
+PH_ONLY_RE = re.compile(r"^\$(\d+)(?:\s*::\s*[A-Za-z_][A-Za-z0-9_ .\[\]]*)?$")
 
 
 def _read_literal(content: str, start_idx: int, token: str) -> str | None:
@@ -169,6 +171,35 @@ def _balanced_tuple(text: str, start: int) -> str | None:
     return None
 
 
+def split_top_level(inner: str) -> list[str]:
+    """按顶层逗号切 VALUES(...) 内部，尊重括号配对与单引号字符串。"""
+    parts, buf, depth, quote = [], [], 0, False
+    i = 0
+    while i < len(inner):
+        ch = inner[i]
+        if quote:
+            buf.append(ch)
+            if ch == "'":
+                if i + 1 < len(inner) and inner[i + 1] == "'":
+                    buf.append("'"); i += 2; continue
+                quote = False
+            i += 1; continue
+        if ch == "'":
+            quote = True; buf.append(ch); i += 1; continue
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append("".join(buf).strip()); buf = []
+        else:
+            buf.append(ch)
+        i += 1
+    if buf:
+        parts.append("".join(buf).strip())
+    return parts
+
+
 def find_violations(sql: str) -> list[dict]:
     """返回该 SQL 字面量里的错位 INSERT（同一条字面量里可能有多个语句）。
 
@@ -186,13 +217,22 @@ def find_violations(sql: str) -> list[dict]:
         vals = _balanced_tuple(sql, m.end())
         if not vals:
             continue
-        ph = [int(x) for x in PH_RE.findall(vals)]
+        exprs = split_top_level(vals[1:-1])
+        # 逐列对位：只有整格就是一个 $n 的位置才算绑定，字面量/函数（now()、0、'x'）不占位
+        col_of_ph: list[tuple[int, int]] = []  # (列序号, 占位符号)
+        for idx, expr in enumerate(exprs):
+            mm = PH_ONLY_RE.match(expr)
+            if mm:
+                col_of_ph.append((idx, int(mm.group(1))))
+        ph = [p for _, p in col_of_ph]
         if len(ph) < 2 or ph == sorted(ph):
             continue
         drops = [i for i in range(len(ph) - 1) if ph[i] > ph[i + 1]]
         found.append({
             "table": m.group("tbl"),
             "columns": cols,
+            "exprs": exprs,
+            "col_of_ph": col_of_ph,
             "placeholders": ph,
             "drops": drops,
         })
@@ -263,11 +303,14 @@ def load_baseline() -> dict:
 
 
 def _swap_text(h: dict) -> str:
-    return "; ".join(
-        f"{h['columns'][d] if d < len(h['columns']) else f'第{d+1}位'}<-${h['placeholders'][d]},"
-        f"{h['columns'][d+1] if d + 1 < len(h['columns']) else f'第{d+2}位'}<-${h['placeholders'][d+1]}"
-        for d in h["drops"]
-    )
+    out = []
+    for d in h["drops"]:
+        lc = h["col_of_ph"][d][0]
+        rc = h["col_of_ph"][d + 1][0]
+        lcol = h["columns"][lc] if lc < len(h["columns"]) else f"第{lc+1}位"
+        rcol = h["columns"][rc] if rc < len(h["columns"]) else f"第{rc+1}位"
+        out.append(f"{lcol}<-${h['placeholders'][d]},{rcol}<-${h['placeholders'][d+1]}")
+    return "; ".join(out)
 
 
 def write_baseline(hits: list[dict]) -> None:
@@ -311,10 +354,13 @@ def audit(baseline: dict, hits: list[dict], with_binds: bool = False) -> None:
         for h in sorted(items, key=lambda x: x["line"]):
             print(f"  L{h['line']}  {h['table']}  {h['placeholders']}  {_swap_text(h)}")
             if with_binds:
-                cols = h["columns"]
-                print("      列: " + ", ".join(f"{i+1}.{c}" for i, c in enumerate(cols)))
                 binds = extract_binds(h.get("_src", ""), h.get("_end", 0))
-                print("      绑定: " + " | ".join(f"${i+1}={b[:60]}" for i, b in enumerate(binds)))
+                pairs = []
+                for col_idx, ph_no in h["col_of_ph"]:
+                    col = h["columns"][col_idx] if col_idx < len(h["columns"]) else f"#{col_idx+1}"
+                    bind = binds[ph_no - 1][:52] if ph_no - 1 < len(binds) else "?"
+                    pairs.append(f"{col}<-${ph_no}({bind})")
+                print("      列↔绑定: " + " | ".join(pairs))
 
 
 def describe(h: dict) -> str:
@@ -322,8 +368,10 @@ def describe(h: dict) -> str:
     for d in h["drops"]:
         left = h["placeholders"][d]
         right = h["placeholders"][d + 1]
-        lcol = h["columns"][d] if d < len(h["columns"]) else f"第{d+1}位"
-        rcol = h["columns"][d + 1] if d + 1 < len(h["columns"]) else f"第{d+2}位"
+        lc = h["col_of_ph"][d][0]
+        rc = h["col_of_ph"][d + 1][0]
+        lcol = h["columns"][lc] if lc < len(h["columns"]) else f"第{lc+1}位"
+        rcol = h["columns"][rc] if rc < len(h["columns"]) else f"第{rc+1}位"
         bits.append(f"{lcol}$ <- ${left}，{rcol}$ <- ${right}（回退）")
     return (f"{h['file']}:{h['line']}  INSERT {h['table']}"
             f"\n    占位符 {h['placeholders']}"
