@@ -44,8 +44,12 @@ if [ "$installed" = 0 ]; then
   fi
 fi
 
-# lock 放宽到 666：让 root 登录的机器（ws07/ws09）也能手工触发同步做排障
-chmod 666 /tmp/gh-mirror-sync.lock 2>/dev/null && echo "lock chmod 666" || true
+# lock 用 660（owner tykj:tykj）而不是 666：
+# cron 里的 `flock -n 9 || exit 0` 是**静默跳过**，若任何用户都能预先创建并持锁，
+# 同步会停止且日志里什么都没有。root 不受文件权限限制，ws07/ws09 手工排障照样能跑。
+touch /tmp/gh-mirror-sync.lock 2>/dev/null || true
+chown tykj:tykj /tmp/gh-mirror-sync.lock 2>/dev/null || true
+chmod 660 /tmp/gh-mirror-sync.lock 2>/dev/null && echo "lock chmod 660" || true
 
 ls -l "$TGT"
 md5sum "$TGT" /tmp/gh-mirror-sync.new.sh

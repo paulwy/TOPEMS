@@ -13,38 +13,87 @@
 //! 用法：在包含 `#[sqlx::test]` 的测试文件模块级调用一次
 //! `topems_test_support::sqlx_dsn_guard!();`。
 
-use std::sync::{Once, OnceLock};
-
-use tokio::sync::Mutex;
+use std::fs::{File, OpenOptions};
+use std::sync::Once;
 
 const ENV_KEY: &str = "TEST_DATABASE_URL";
 const SOURCE: &str = "进程环境变量 TEST_DATABASE_URL";
 
 static INIT: Once = Once::new();
 
-/// 夹具建表串行锁（**仅进程内有效**）。
+/// 夹具 DDL 的跨进程串行锁键（PG 侧 advisory lock 与文件锁共用同一语义）。
 ///
-/// 多套 DB 测试夹具在同一测试二进制内并行冷启动时，并发 `CREATE TABLE IF NOT EXISTS`
-/// 会争抢系统目录索引，撞 `pg_type_typname_nsp_index` 23505（v2.41 观察项）。
-/// 各 `ensure_*_tables` 在建表段前取此锁串行执行；表已存在后 `IF NOT EXISTS`
-/// 走只读路径，不抢系统目录。
-///
-/// # 对 nextest 无效（2026-12-22 定论）
-///
-/// nextest 把**每个用例放进独立进程**，本锁是 `tokio::sync::Mutex`，只在单进程内互斥，
-/// 跨进程不起任何作用。因此依赖它防 `CREATE ... IF NOT EXISTS` 并发抢建是错的：
-/// CI run 50908800914 的 `b3_collection_db_tests` 就因此在 4 线程并发下撞
-/// `pg_namespace_nspname_index` / `pg_type_typname_nsp_index` 23505
-/// （本地 8 并发复现 7/8 失败，加 locks 后 0/8）。
-///
-/// 需要跨进程串行化时，必须改用 PG 事务级 advisory lock：
-/// `BEGIN; SELECT pg_advisory_xact_lock(<常量>); <DDL...>; COMMIT;`
-/// —— 事务提交自动释放，且 DDL 可随事务回滚。
-static FIXTURE_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+/// `0x746f70656d73_0001` = ASCII `"topems"` + 序号 1，避免与仓库其他 advisory key 相撞。
+pub const FIXTURE_DDL_LOCK_KEY: i64 = 0x746f_7065_6d73_0001;
 
-/// 返回进程级夹具建表锁，供测试夹具 `let _guard = fixture_lock().lock().await;` 使用。
-pub fn fixture_lock() -> &'static Mutex<()> {
-    FIXTURE_LOCK.get_or_init(|| Mutex::new(()))
+/// 夹具建表串行锁（**跨进程**，2026-12-22 起改用 `flock(2)` 文件锁）。
+///
+/// 背景：多套 DB 测试夹具冷启动时会并发 `CREATE SCHEMA/TABLE IF NOT EXISTS`，
+/// 争抢系统目录唯一索引（`pg_namespace_nspname_index` / `pg_type_typname_nsp_index`），
+/// 撞 23505。`IF NOT EXISTS` 在并发下并不可重入：存在性检查与目录插入之间有竞态。
+///
+/// nextest 把**每个用例放进独立进程**，进程内的 `tokio::sync::Mutex` 因此完全失效
+/// （CI run 50908800914 的 `b3_collection_db_tests` 就是这样 3/24334 失败）。
+/// 本锁改为跨进程文件锁：
+///
+/// - 锁文件默认 `/tmp/topems-fixture-ddl.lock`，可用环境变量 `TOPEMS_FIXTURE_LOCK` 覆盖；
+/// - `File::lock()` 底层是 `flock` 独占锁，**进程退出或句柄 Drop 时由内核自动释放**，
+///   不会像「创建标记文件」方案那样在进程被 kill 后留下死锁残留；
+/// - 同一宿主上的所有 nextest 进程（以及 `cargo test` 的多线程）由此串行执行建表段；
+///   表建好后 `IF NOT EXISTS` 走只读路径，不再抢系统目录。
+///
+/// 调用方写法保持不变：
+/// `let _fixture_guard = topems_test_support::fixture_lock().lock().await;`
+///
+/// 第二层（可选）：需要 PG 侧也串行时，在事务里
+/// `SELECT pg_advisory_xact_lock($1)` 绑定 [`FIXTURE_DDL_LOCK_KEY`]，事务提交自动释放。
+/// `svc/finance/src/services/finance/collection.rs` 的 `ensure_tables` 两层都用了。
+///
+/// # 注意
+///
+/// 锁不可重入：同一任务内嵌套调用 `lock()` 会自锁死（与此前的进程内 Mutex 行为一致）。
+pub struct FixtureLock;
+
+/// [`FixtureLock::lock`] 返回的守卫；Drop 时释放 flock。
+#[derive(Debug)]
+#[must_use = "锁守卫要绑定到变量、并在建表段结束后才 Drop，否则锁立即释放"]
+pub struct FixtureLockGuard {
+    _file: File,
+}
+
+/// 返回夹具建表锁句柄，用法：`let _guard = fixture_lock().lock().await;`
+pub fn fixture_lock() -> FixtureLock {
+    FixtureLock
+}
+
+impl FixtureLock {
+    /// 取跨进程独占锁，阻塞直到拿到为止。
+    ///
+    /// 阻塞等待放到 `spawn_blocking`，不占用 async worker 线程。
+    pub async fn lock(&self) -> FixtureLockGuard {
+        let path = std::env::var("TOPEMS_FIXTURE_LOCK")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| "/tmp/topems-fixture-ddl.lock".to_string());
+
+        let file = tokio::task::spawn_blocking(move || {
+            let f = OpenOptions::new()
+                .create(true)
+                .read(true)
+                .write(true)
+                .truncate(false)
+                .open(&path)
+                .unwrap_or_else(|e| panic!("[fixture-lock] 打不开锁文件 {path}: {e}"));
+            f.lock()
+                .unwrap_or_else(|e| panic!("[fixture-lock] 对 {path} 加 flock 失败: {e}"));
+            f
+        })
+        .await
+        .expect("[fixture-lock] spawn_blocking 任务失败（panic 或 runtime 已关闭）");
+
+        FixtureLockGuard { _file: file }
+    }
 }
 
 /// 解析后的测试 DSN 关键字段。
@@ -274,5 +323,48 @@ mod tests {
         let out = mask_dsn("postgres://topems:topems_secret@localhost:5432/topems");
         assert!(!out.contains("topems_secret"));
         assert!(out.contains("topems:***@localhost:5432/topems"));
+    }
+}
+
+#[cfg(test)]
+mod fixture_lock_tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    use super::{fixture_lock, FIXTURE_DDL_LOCK_KEY};
+
+    /// 同一锁文件上的并发取锁必须互斥（这是 nextest 跨进程串行的进程内等价验证）。
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn fixture_lock_serializes_concurrent_tasks() {
+        let active = Arc::new(AtomicUsize::new(0));
+        let max_seen = Arc::new(AtomicUsize::new(0));
+        let mut handles = Vec::new();
+
+        for _ in 0..6 {
+            let active = Arc::clone(&active);
+            let max_seen = Arc::clone(&max_seen);
+            handles.push(tokio::spawn(async move {
+                let _guard = fixture_lock().lock().await;
+                let now = active.fetch_add(1, Ordering::SeqCst) + 1;
+                max_seen.fetch_max(now, Ordering::SeqCst);
+                tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+                active.fetch_sub(1, Ordering::SeqCst);
+            }));
+        }
+
+        for h in handles {
+            h.await.expect("并发取锁任务不应 panic");
+        }
+        assert_eq!(
+            max_seen.load(Ordering::SeqCst),
+            1,
+            "同一锁文件必须互斥：任何时刻只允许 1 个持有者"
+        );
+    }
+
+    /// 锁键是跨模块/跨层共享的契约值，改动会同时影响 PG 侧 advisory lock。
+    #[test]
+    fn fixture_ddl_lock_key_is_stable() {
+        assert_eq!(FIXTURE_DDL_LOCK_KEY, 0x746f_7065_6d73_0001);
     }
 }

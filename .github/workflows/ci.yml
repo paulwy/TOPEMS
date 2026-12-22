@@ -529,8 +529,8 @@ jobs:
           echo "host=$(hostname)  nproc=$(nproc)"
           echo "loadavg=$(cat /proc/loadavg)"
           free -h | awk '/^Mem:/{print "mem used/total="$3"/"$2}'
-          echo "active Runner.Worker=$(pgrep -c Runner.Worker 2>/dev/null || echo 0)"
-          echo "concurrent github-actions jobs on host: $(ps -eo args 2>/dev/null | grep -c "[R]unner.Worker")"
+          echo "Runner.Worker 进程数=$(ps -eo args 2>/dev/null | grep -c "[R]unner.Worker")"
+          echo "并发 job 工作区数=$(ps -eo args 2>/dev/null | grep -o "/_work/[^/]*/" | sort -u | wc -l)"
           sccache --show-stats 2>/dev/null | egrep 'Compile requests|Cache hits|Cache misses|hits rate' || echo "sccache: 不可用"
           df -h . | tail -1
       - name: Run Clippy
@@ -545,7 +545,7 @@ jobs:
         run: |
           echo "### rust-lint failure diagnosis"
           echo "loadavg=$(cat /proc/loadavg)"
-          echo "active Runner.Worker=$(pgrep -c Runner.Worker 2>/dev/null || echo 0)"
+          echo "Runner.Worker 进程数=$(ps -eo args 2>/dev/null | grep -c "[R]unner.Worker")"
           sccache --show-stats 2>/dev/null | head -20 || true
           echo "--- iostat (3s)"
           iostat -x 1 3 2>/dev/null | tail -20 || echo "iostat 不可用"

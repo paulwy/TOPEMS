@@ -1364,14 +1364,13 @@ mod b3_collection_db_tests {
     topems_test_support::sqlx_dsn_guard!();
 
     async fn ensure_tables(pool: &sqlx::PgPool) {
-        // [2026-12-22] 进程内 `fixture_lock()` 对 nextest 无效：nextest 每个用例跑在
-        // 独立进程里，`tokio::sync::Mutex` 只在单进程内互斥，跨进程照样并发执行
-        // `CREATE ... IF NOT EXISTS`，撞系统目录唯一索引 23505
-        // （pg_namespace_nspname_index / pg_type_typname_nsp_index）。
-        // 改用 PG 事务级 advisory lock：事务提交自动释放，跨进程串行化整段 DDL。
+        // [2026-12-22] 两层串行保护：
+        // 1) 外层 `fixture_lock()` 已改为跨进程 flock 文件锁，覆盖仓库全部 19 处夹具；
+        // 2) 这里再叠一层 PG 事务级 advisory lock：事务提交自动释放，DDL 可随事务回滚，
+        //    即使锁文件不可用也仍由 PG 侧串行化。两处共用 FIXTURE_DDL_LOCK_KEY。
         let mut tx = pool.begin().await.expect("DDL 事务开启");
         sqlx::query("SELECT pg_advisory_xact_lock($1)")
-            .bind(0x746f70656d730001_i64)
+            .bind(topems_test_support::FIXTURE_DDL_LOCK_KEY)
             .execute(&mut *tx)
             .await
             .expect("DDL advisory lock 获取");
