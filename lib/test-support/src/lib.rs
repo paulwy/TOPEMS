@@ -47,7 +47,9 @@ pub const FIXTURE_DDL_LOCK_KEY: i64 = 0x746f_7065_6d73_0001;
 ///
 /// 第二层（可选）：需要 PG 侧也串行时，在事务里
 /// `SELECT pg_advisory_xact_lock($1)` 绑定 [`FIXTURE_DDL_LOCK_KEY`]，事务提交自动释放。
-/// `svc/finance/src/services/finance/collection.rs` 的 `ensure_tables` 两层都用了。
+/// `svc/finance/src/services/finance/collection.rs` 的 `ensure_tables` 两层都用了：
+/// 先 `fixture_lock()`，再在事务里 `pg_advisory_xact_lock`。两层缺一不可——只用 PG 层
+/// 时，这一处与其余只持文件锁的夹具不互斥，共享系统目录索引上的竞态仍在。
 ///
 /// # 注意
 ///

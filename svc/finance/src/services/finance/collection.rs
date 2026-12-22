@@ -1364,10 +1364,16 @@ mod b3_collection_db_tests {
     topems_test_support::sqlx_dsn_guard!();
 
     async fn ensure_tables(pool: &sqlx::PgPool) {
-        // [2026-12-22] 两层串行保护：
-        // 1) 外层 `fixture_lock()` 已改为跨进程 flock 文件锁，覆盖仓库全部 19 处夹具；
-        // 2) 这里再叠一层 PG 事务级 advisory lock：事务提交自动释放，DDL 可随事务回滚，
-        //    即使锁文件不可用也仍由 PG 侧串行化。两处共用 FIXTURE_DDL_LOCK_KEY。
+        // [2026-12-22] 两层串行保护（两层都真的在这里，缺一层就是单层）：
+        // 1) 外层 `fixture_lock()`：跨进程 flock 文件锁，与仓库其余夹具**同一把锁**。
+        //    必须保留——只用 PG advisory lock 的话，这一处与其余 21 个夹具分属两个
+        //    锁宇宙、互不阻塞，而 23505 撞的是 `pg_namespace_nspname_index` /
+        //    `pg_type_typname_nsp_index` 这类**共享系统目录索引**，不是各自的表
+        //    （同文件的 `ensure_b1_tables` 就持这把锁，两者都建 finance.erp_receivables）。
+        // 2) 内层 PG 事务级 advisory lock：事务提交自动释放，DDL 可随事务回滚，
+        //    即使锁文件不可用（只读 /tmp、容器内无同宿主）也仍由 PG 侧串行化。
+        // 顺序固定 flock → advisory，其余调用点只取 flock，不会形成反向加锁。
+        let _fixture_guard = topems_test_support::fixture_lock().lock().await;
         let mut tx = pool.begin().await.expect("DDL 事务开启");
         sqlx::query("SELECT pg_advisory_xact_lock($1)")
             .bind(topems_test_support::FIXTURE_DDL_LOCK_KEY)

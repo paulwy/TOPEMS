@@ -34,10 +34,26 @@ prod: /Users/xingzhai/mirror/TOPEMS.git  (git daemon :9418, --export-all)
 | 组件 | 位置与要点 |
 |---|---|
 | 全量裸镜像 | `/home/tykj/gh-mirror/TOPEMS.git`（bare，412M；`refs/heads/main` 侧 12157 提交、217 tags、含 `refs/pull/*` 1505 条、**非浅**）；`/home/tykj/gh-mirror/TOPEMS` 是指向它的软链 |
-| 增量同步 | `/home/tykj/bin/gh-mirror-sync.sh`：`flock -n 9` 互斥、`timeout 240`、三镜像轮换 `ghfast.top → ghproxy.net → gh-proxy.com`、用 `/usr/bin/git.real`（**必须绕开 shim**，否则自己改写自己）；日志 `/home/tykj/gh-mirror/sync.log` |
+| 增量同步 | `/home/tykj/bin/gh-mirror-sync.sh`：`flock -n 9` 互斥、`timeout 240`、三镜像轮换 `ghfast.top → ghproxy.net → gh-proxy.com`、用 `/usr/bin/git.real`（**必须绕开 shim**，否则自己改写自己）；日志 `/home/tykj/gh-mirror/sync.log`；**fetch 后做源校验**（见下节），不通过就回滚本次 refs |
 | cron | `/etc/cron.d/topems-gh-mirror`：ws04 `*/2`，其余 7 台 `*/3` |
 | daemon | `topems-git-daemon.service`：`User=tykj`、`Restart=always`、`git daemon --reuseaddr --base-path=/home/tykj/gh-mirror --export-all --listen=127.0.0.1 --port=9418 --informative-errors` |
 | shim 默认改写 | `/usr/bin/git`（topems-git-shim **v10**，源文件 `ops/runner/git-shim.sh`，`install -m 0755` 部署）默认 `MIRROR=git://127.0.0.1/TOPEMS.git`；可用 `TOPEMS_GIT_MIRROR` / `TOPEMS_GIT_PROXY` / `TOPEMS_GIT_FALLBACKS` / `TOPEMS_GITHUB_TOKEN` 覆盖，`TOPEMS_GIT_MIRROR=""` 关闭改写；部署前 `ops/runner/git-shim.sh --selftest` |
+
+**源校验（决策 D2，2026-12-22）**：三代理是第三方通道，而这份镜像就是 runner 的检出源。
+`git fetch` 不校验签名，代理方可以把某个 commit 换成另一份**合法**历史，CI 照样检出、编译、发产物；
+`git fsck` 只查对象损坏，查不出「换成另一份合法内容」。所以 `gh-mirror-sync.sh` 在 fetch 之后做
+**哈希对账**，模式由 `TOPEMS_MIRROR_VERIFY` 控制：
+
+| 模式 | 判据 | 适用 |
+|---|---|---|
+| `quorum`（默认） | 直连 `github.com` 的 `ls-remote --heads` 与落地 refs 逐条比对；直连不通时，改要求**两个不同代理**给出的 heads 完全一致 | 日常（直接网络不稳时仍可用） |
+| `strict` | 只认直连，直连不通就不更新镜像 | 安全优先、可接受同步暂停 |
+| `off` | 不校验，日志留 `WARN source-verify off` | 仅排障 |
+
+校验不通过 → `rollback_refs` 把 `refs/heads/*` 恢复到 fetch 前的快照、删掉本次凭空多出的分支，
+镜像保留上一版可用内容并记 `ALERT source-mismatch`，本轮不再重试。
+分支级差异的判定口径：**内容被替换**或**镜像多出权威没有的分支**算篡改；**权威有而镜像还没同步到**不算。
+自证：`bash gh-mirror-sync.sh --selftest`（6 条离线用例，用 `file://` 当权威源，不碰网络）。
 
 **为什么是每台各自起 daemon，而不是共用一台**：8 台宿主都是 WSL NAT（`172.x`），彼此不可达；
 `git daemon` 只监听 `127.0.0.1`，不占 LAN 端口、不需要 Windows `portproxy`、不用提权。
