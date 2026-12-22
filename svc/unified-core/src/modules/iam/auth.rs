@@ -89,6 +89,19 @@ fn extract_refresh_token(headers: &HeaderMap, payload: &serde_json::Value) -> Op
         .filter(|s| !s.is_empty())
 }
 
+/// 解析可选 JSON 请求体，兼容「无 body / 无 Content-Type」的 Cookie 优先调用。
+///
+/// refresh / logout 是 HttpOnly Cookie 优先、body 降级的双轨端点：纯 Cookie 模式下客户端
+/// 不带 body，Axios 因此也不会发送 `Content-Type: application/json`。axum 的 `Json` 提取器
+/// 遇到缺失或非 JSON 的 Content-Type 会直接回 415，与双轨设计冲突。这里手动读取原始 body：
+/// 空 body 或 JSON 解析失败一律回落 `Value::Null`（等价于 body 降级未命中），不再触发 415。
+fn optional_json_payload(body: &[u8]) -> serde_json::Value {
+    if body.is_empty() {
+        return serde_json::Value::Null;
+    }
+    serde_json::from_slice::<serde_json::Value>(body).unwrap_or(serde_json::Value::Null)
+}
+
 /// #18：构造 refresh_token HttpOnly Cookie（Set-Cookie 头值）
 ///
 /// - HttpOnly：JS 不可读（缓解 XSS 窃取）
@@ -830,9 +843,10 @@ fn refresh_user_is_allowed(
 pub async fn refresh_token(
     State(state): State<crate::AppState>,
     headers: HeaderMap,
-    Json(payload): Json<serde_json::Value>,
+    body: axum::body::Bytes,
 ) -> impl IntoResponse {
-    // #18：HttpOnly Cookie 优先，body 降级（双轨兼容）
+    // #18：HttpOnly Cookie 优先，body 降级（双轨兼容）；允许无 body / 无 Content-Type（见 optional_json_payload）
+    let payload = optional_json_payload(&body);
     let refresh_token = extract_refresh_token(&headers, &payload).unwrap_or_default();
 
     tracing::info!("IAM auth refresh_token called");
@@ -1222,9 +1236,10 @@ pub async fn refresh_token(
 pub async fn logout(
     State(state): State<crate::AppState>,
     headers: HeaderMap,
-    Json(payload): Json<serde_json::Value>,
+    body: axum::body::Bytes,
 ) -> impl IntoResponse {
-    // #18：HttpOnly Cookie 优先，body 降级（双轨兼容）
+    // #18：HttpOnly Cookie 优先，body 降级（双轨兼容）；允许无 body / 无 Content-Type（见 optional_json_payload）
+    let payload = optional_json_payload(&body);
     let refresh_token = extract_refresh_token(&headers, &payload).unwrap_or_default();
 
     let refresh_token = match refresh_token.as_str() {
@@ -2492,6 +2507,26 @@ pub fn verify_password(password: &str, password_hash: &str) -> bool {
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_optional_json_payload_empty_body_is_null() {
+        // 纯 Cookie 模式下客户端不带 body，不得回 415，body 降级视为空。
+        assert_eq!(optional_json_payload(&[]), serde_json::Value::Null);
+    }
+
+    #[test]
+    fn test_optional_json_payload_valid_json_parsed() {
+        let payload = optional_json_payload(br#"{"refresh_token":"abc"}"#);
+        assert_eq!(
+            payload.get("refresh_token").and_then(|v| v.as_str()),
+            Some("abc")
+        );
+    }
+
+    #[test]
+    fn test_optional_json_payload_invalid_json_is_null() {
+        assert_eq!(optional_json_payload(b"not-json{"), serde_json::Value::Null);
+    }
 
     #[test]
     fn test_refresh_user_allowed_active_not_deleted() {
