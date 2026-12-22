@@ -18,6 +18,9 @@
 #                `gh pr checks` 把它显示成 fail；据此判红会让同一 sha 永久卡在「已判不合入」）
 #   - green     全部完成且绿，且 required context（默认 ci-fast，可被 TOPEMS_REQUIRED_CONTEXTS 覆盖）
 #               真的跑过并成功 → 放行
+#   - infra-red 全绿，但 required context（默认 ci-fast）上挂着 title=infra-red 的注解：
+#              那是「因基础设施故障放行、门禁在本 commit 上没有结论」的自述。绿 ≠ 跑过，
+#              按未判定处理（#2043 / #2066）。
 #   - incomplete 无失败、无未完成，但缺 required context（最常见：ci.yml 因 paths 过滤没触发，
 #               只剩 Gitleaks/Glossary 几条旁路检查）。分支保护会以 BLOCKED 拒绝合并，
 #               所以它和 empty 一样是「未判定」，不许当绿（#1468 就曾被判成 green 却合不了）
@@ -105,13 +108,32 @@ CI_PENDING=0
 CI_CANCELLED=0
 CI_SOURCE="api"
 CI_MISSING=""
+CI_INFRA=""
 CI_AGE_MIN=-1
+
+# [K82 #2066] ci-fast 因 infra 放行时会打一条 title=infra-red 的 warning 注解
+# （见 .github/workflows/ci.yml 的「汇总上游轻量门禁结论」与 docs/ci/runner-policy.md §5.8）。
+# 那条注解的含义是「ci-fast 绿了，但它放行的理由是本轮的红全是基础设施故障」——
+# 绿 ≠ 跑过。自动合并必须在这里停一步，逼出一次 rerun，否则「没跑过的门禁」直接换到绿。
+# 注解只能按 check-run id 读（run/job id 都不行），读不到按状态未知处理，fail-closed。
+ANNOTATION_FIXTURE_DIR="${TOPEMS_ANNOTATION_FIXTURE_DIR:-}"
+annotation_titles() { # <check_run_id> → 注解 title，一行一条；读不到返回 1
+  local id="$1"
+  if [[ -n "$ANNOTATION_FIXTURE_DIR" ]]; then
+    cat "$ANNOTATION_FIXTURE_DIR/$id.titles" 2>/dev/null || return 1
+    return 0
+  fi
+  gh api "repos/$REPO/check-runs/$id/annotations?per_page=100" \
+    --jq '[.[] | .title // ""] | .[]' 2>/dev/null || return 1
+}
+
 ci_load() {
   CI_FAILS=""
   CI_TOTAL=0
   CI_PENDING=0
   CI_CANCELLED=0
   CI_MISSING=""
+  CI_INFRA=""
   if [[ -n "$CI_FROM_FILE" ]]; then
     CI_SOURCE="fixture"
     [[ -f "$CI_FROM_FILE" ]] || { echo "✗ --from-file 不存在: $CI_FROM_FILE" >&2; exit 64; }
@@ -120,7 +142,7 @@ ci_load() {
     CI_SOURCE="api"
     # 查询失败必须与「真的没有 check-run」区分开：前者是状态未知，不能当成 empty 继续走本地门禁
     if ! CI_JSON=$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" \
-      --jq '[.check_runs[] | {name:.name, status:.status, conclusion:(.conclusion // ""), created_at:(.created_at // null)}]' 2>/dev/null); then
+      --jq '[.check_runs[] | {id:(.id // null), name:.name, status:.status, conclusion:(.conclusion // ""), created_at:(.created_at // null)}]' 2>/dev/null); then
       CI_STATE="error"
       CI_SOURCE="api-error"
       return 0
@@ -162,6 +184,24 @@ ci_load() {
       CI_STATE="incomplete"
     else
       CI_STATE="green"
+      # 绿了不等于跑过：required context 上挂着 infra-red 注解时降级成 infra-red。
+      # --from-file 且没给注解 fixture 时不联网（离线复核要能离线），此时不做这一步。
+      if [[ -z "$CI_FROM_FILE" || -n "$ANNOTATION_FIXTURE_DIR" ]]; then
+        local c id titles
+        while IFS= read -r c; do
+          [[ -n "$c" ]] || continue
+          id=$(printf '%s' "$CI_JSON" | jq -r --arg n "$c" '[.[] | select(.name == $n)] | last | .id // empty' 2>/dev/null)
+          [[ -n "$id" && "$id" != "null" ]] || continue
+          if ! titles=$(annotation_titles "$id"); then
+            echo "✗ 读不到 check-run ${id}（${c}）的注解：无法判定是否 infra-red 放行，按状态未知处理" >&2
+            CI_STATE="error"; CI_SOURCE="${CI_SOURCE}-annotations"; return 0
+          fi
+          if printf '%s\n' "$titles" | grep -qx 'infra-red'; then
+            CI_INFRA="${CI_INFRA:+$CI_INFRA,}$c"
+          fi
+        done < <(required_contexts)
+        if [[ -n "$CI_INFRA" ]]; then CI_STATE="infra-red"; fi
+      fi
     fi
   fi
 }
@@ -316,6 +356,17 @@ if [[ "$SELFTEST" -eq 1 ]]; then
     "ci-fast"
   st_case "读不到/非 JSON 算 error" error \
     'not-a-json'
+  # [K82 #2066] infra-red 注解：绿 ≠ 跑过
+  mkdir -p "$st_tmp/ann"
+  printf 'infra-red\n' > "$st_tmp/ann/4242.titles"
+  printf 'nothing\n' > "$st_tmp/ann/4243.titles"
+  ANNOTATION_FIXTURE_DIR="$st_tmp/ann"
+  st_case "ci-fast 挂着 infra-red 注解" infra-red \
+    '[{"id":4242,"name":"ci-fast","status":"completed","conclusion":"success"},{"name":"E2E","status":"completed","conclusion":"skipped"}]'
+  st_case "ci-fast 无 infra-red 注解" green \
+    '[{"id":4243,"name":"ci-fast","status":"completed","conclusion":"success"}]'
+  st_case "注解读不到算 error" error \
+    '[{"id":9999,"name":"ci-fast","status":"completed","conclusion":"success"}]'
   # 放行门禁的收紧判据（非绿态默认拒绝，本地替代要显式开关 + 满 60 分钟）
   st_gate() {  # st_gate <名称> <期望 pass|deny> <ALLOW_LOCAL> <AGE_MIN> [REQUIRE_CI]
     ALLOW_LOCAL="$3"; CI_AGE_MIN="$4"; REQUIRE_CI="${5:-0}"
@@ -387,7 +438,7 @@ if [[ "$SELFTEST" -eq 1 ]]; then
     echo "SELFTEST FAIL：CI 判据、放行门禁、审批别名集、独立评审集或规则集通路不成立" >&2
     exit 1
   fi
-  echo "SELFTEST PASS：26 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / 缺 required / required skipped / error + 放行门禁 5 条 + 审批别名集 4 条 + 独立评审集 3 条 + 规则集通路 5 条）"
+  echo "SELFTEST PASS：29 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / 缺 required / required skipped / error / infra-red 3 条 + 放行门禁 5 条 + 审批别名集 4 条 + 独立评审集 3 条 + 规则集通路 5 条）"
   exit 0
 fi
 
@@ -692,6 +743,12 @@ case "$CI_STATE" in
     else
       FAIL=1
     fi
+    ;;
+  infra-red)
+    echo "⚠ ${CI_INFRA} 全绿，但挂着 infra-red 注解：本轮的红全是基础设施故障，这些门禁在本 commit 上没有结论" >&2
+    echo "  绿 ≠ 跑过。按 K82 轨二先补一轮：gh run rerun --failed，rerun 绿了才算真的跑过" >&2
+    echo "  确属需要立即放行，才走上面 §紧急放行（--admin + TOPEMS_MERGE_BYPASS 双锁）" >&2
+    FAIL=1
     ;;
   incomplete)
     echo "✗ CI 检查全绿，但缺 required context：$CI_MISSING" >&2

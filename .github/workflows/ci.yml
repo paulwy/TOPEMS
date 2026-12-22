@@ -4467,6 +4467,11 @@ jobs:
           set -uo pipefail
           NEEDS_JSON="${RUNNER_TEMP:-/tmp}/ci-fast-needs.json"
           echo '${{ toJSON(needs) }}' > "$NEEDS_JSON"
+          # [K82 · 2026-12-22] 必须显式 `set +e`：GitHub 的 run: 默认 `bash -e -o pipefail`，
+          # 不关 -e 时 python 按上面约定 `sys.exit(2)` 会当场打断步骤，下面的归类整段是死代码。
+          # 实测 #2091 的 ci-fast（job 157563639953）：步骤只报「Process completed with exit code 2」，
+          # 「归类（scripts/pr-infra-report.sh）」一行都没有——infra 放行与拒绝都没生效。
+          set +e
           python3 - <<'PYEOF'
           import json, os, sys
 
@@ -4528,9 +4533,7 @@ jobs:
             exit 1
           fi
 
-          set +e
           report=$(bash scripts/pr-infra-report.sh "$PR" --repo "$GITHUB_REPOSITORY" --json 2>/dev/null)
-          set -e
           verdict=$(printf '%s' "$report" | tr -d '\n' \
             | sed -n 's/.*"verdict"[[:space:]]*:[[:space:]]*"\([a-z]*\)".*/\1/p')
           [ -n "$verdict" ] || verdict=unknown
