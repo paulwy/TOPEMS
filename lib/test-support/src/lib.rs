@@ -22,12 +22,24 @@ const SOURCE: &str = "进程环境变量 TEST_DATABASE_URL";
 
 static INIT: Once = Once::new();
 
-/// 夹具建表串行锁。
+/// 夹具建表串行锁（**仅进程内有效**）。
 ///
 /// 多套 DB 测试夹具在同一测试二进制内并行冷启动时，并发 `CREATE TABLE IF NOT EXISTS`
 /// 会争抢系统目录索引，撞 `pg_type_typname_nsp_index` 23505（v2.41 观察项）。
 /// 各 `ensure_*_tables` 在建表段前取此锁串行执行；表已存在后 `IF NOT EXISTS`
 /// 走只读路径，不抢系统目录。
+///
+/// # 对 nextest 无效（2026-12-22 定论）
+///
+/// nextest 把**每个用例放进独立进程**，本锁是 `tokio::sync::Mutex`，只在单进程内互斥，
+/// 跨进程不起任何作用。因此依赖它防 `CREATE ... IF NOT EXISTS` 并发抢建是错的：
+/// CI run 50908800914 的 `b3_collection_db_tests` 就因此在 4 线程并发下撞
+/// `pg_namespace_nspname_index` / `pg_type_typname_nsp_index` 23505
+/// （本地 8 并发复现 7/8 失败，加 locks 后 0/8）。
+///
+/// 需要跨进程串行化时，必须改用 PG 事务级 advisory lock：
+/// `BEGIN; SELECT pg_advisory_xact_lock(<常量>); <DDL...>; COMMIT;`
+/// —— 事务提交自动释放，且 DDL 可随事务回滚。
 static FIXTURE_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 
 /// 返回进程级夹具建表锁，供测试夹具 `let _guard = fixture_lock().lock().await;` 使用。

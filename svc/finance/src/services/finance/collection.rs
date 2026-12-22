@@ -1355,7 +1355,7 @@ impl FinanceService {
 }
 
 #[cfg(test)]
-mod b3_collection_tests {
+mod b3_collection_db_tests {
     use super::*;
     use topems_shared_auth::middleware::tenant::{scope_request_tenant, RlsRequestTenant};
     use topems_shared_db::scope::Db;
@@ -1364,9 +1364,19 @@ mod b3_collection_tests {
     topems_test_support::sqlx_dsn_guard!();
 
     async fn ensure_tables(pool: &sqlx::PgPool) {
-        let _fixture_guard = topems_test_support::fixture_lock().lock().await;
+        // [2026-12-22] 进程内 `fixture_lock()` 对 nextest 无效：nextest 每个用例跑在
+        // 独立进程里，`tokio::sync::Mutex` 只在单进程内互斥，跨进程照样并发执行
+        // `CREATE ... IF NOT EXISTS`，撞系统目录唯一索引 23505
+        // （pg_namespace_nspname_index / pg_type_typname_nsp_index）。
+        // 改用 PG 事务级 advisory lock：事务提交自动释放，跨进程串行化整段 DDL。
+        let mut tx = pool.begin().await.expect("DDL 事务开启");
+        sqlx::query("SELECT pg_advisory_xact_lock($1)")
+            .bind(0x746f70656d730001_i64)
+            .execute(&mut *tx)
+            .await
+            .expect("DDL advisory lock 获取");
         sqlx::query("CREATE SCHEMA IF NOT EXISTS finance")
-            .execute(pool)
+            .execute(&mut *tx)
             .await
             .unwrap();
         sqlx::query(
@@ -1378,55 +1388,55 @@ mod b3_collection_tests {
                 updated_at TIMESTAMPTZ DEFAULT NOW()
             )"#,
         )
-        .execute(pool)
+        .execute(&mut *tx)
         .await
         .unwrap();
         sqlx::query(
             "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS customer_id UUID",
         )
-        .execute(pool)
+        .execute(&mut *tx)
         .await
         .unwrap();
         sqlx::query(
             "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS customer_name TEXT",
         )
-        .execute(pool)
+        .execute(&mut *tx)
         .await
         .unwrap();
         sqlx::query("ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS invoice_no TEXT")
-            .execute(pool)
+            .execute(&mut *tx)
             .await
             .unwrap();
         sqlx::query(
             "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS receivable_no TEXT",
         )
-        .execute(pool)
+        .execute(&mut *tx)
         .await
         .unwrap();
         sqlx::query(
             "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS invoice_date TIMESTAMPTZ",
         )
-        .execute(pool)
+        .execute(&mut *tx)
         .await
         .unwrap();
         sqlx::query(
             "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS due_date TIMESTAMPTZ",
         )
-        .execute(pool)
+        .execute(&mut *tx)
         .await
         .unwrap();
         sqlx::query("ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS currency TEXT")
-            .execute(pool)
+            .execute(&mut *tx)
             .await
             .unwrap();
         sqlx::query(
             "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS description TEXT",
         )
-        .execute(pool)
+        .execute(&mut *tx)
         .await
         .unwrap();
         sqlx::query("ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS created_by UUID")
-            .execute(pool)
+            .execute(&mut *tx)
             .await
             .unwrap();
         sqlx::query(
@@ -1439,9 +1449,11 @@ mod b3_collection_tests {
                 created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW()
             )"#,
         )
-        .execute(pool)
+        .execute(&mut *tx)
         .await
         .unwrap();
+        tx.commit().await.expect("DDL 事务提交");
+
     }
 
     fn test_service(db: Db) -> FinanceService {
