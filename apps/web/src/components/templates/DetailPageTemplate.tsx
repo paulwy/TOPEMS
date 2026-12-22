@@ -1,4 +1,5 @@
 import { designTokens } from '@topems/tokens';
+import { sectionGapSx } from '../sharedSx';
 import { iconMd } from '../sharedStyles';
 import React, { useState } from 'react';
 import type { BoxProps } from '@mui/material';
@@ -205,7 +206,7 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
       <Paper
         sx={{
           p: 3,
-          mb: 3,
+          ...sectionGapSx,
           borderRadius: 'var(--radius-md, 8px)',
           background: gradientBg,
           color: 'common.white',
@@ -324,7 +325,7 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
     if (!tabs || tabs.length === 0) return null;
 
     return (
-      <Paper sx={{ borderRadius: 'var(--radius-md, 8px)', mb: 3 }}>
+      <Paper sx={{ borderRadius: 'var(--radius-md, 8px)', ...sectionGapSx }}>
         <Tabs
           value={activeTab}
           onChange={(_, value) => setActiveTab(value)}
@@ -375,7 +376,7 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
     return sections.map((section, index) => (
       <Paper
         key={section.id || index}
-        sx={{ borderRadius: 'var(--radius-md, 8px)', mb: 3 }}
+        sx={{ borderRadius: 'var(--radius-md, 8px)', ...sectionGapSx }}
       >
         {section.title && (
           <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}>
@@ -405,7 +406,11 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
     if (!sidebar) return null;
 
     if (isMobile) {
-      return <Paper sx={{ borderRadius: 'var(--radius-md, 8px)', mb: 3, p: 3 }}>{sidebar}</Paper>;
+      return (
+        <Paper sx={{ borderRadius: 'var(--radius-md, 8px)', ...sectionGapSx, p: 3 }}>
+          {sidebar}
+        </Paper>
+      );
     }
 
     return (

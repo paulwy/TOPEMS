@@ -46,12 +46,13 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
 
 import { ListPageTemplate } from './ListPageTemplate';
+import { blockGapSx } from '../sharedSx';
 import { hasRenderableTabContent, renderTabContent } from './crudTabContent';
 import type { ColumnDef, RowAction } from './list/types';
 import { useOptionalPermission } from '@/hooks/useOptionalPermission';
 import { resolveCrudPermissionCodes } from './crudPermissions';
 
-import type { EntitySchema, BatchActionConfig, SchemaField } from '@/schema-dsl';
+import type { EntitySchema, BatchActionConfig, SchemaField, DictionaryOptions } from '@/schema-dsl';
 import type {
   SchemaExtensions,
   WizardConfig,
@@ -59,7 +60,6 @@ import type {
   TreeConfig,
 } from '@/schema-dsl/schemaExtensions';
 import { applyDictionaryLabels, getColumns, getFormFields, getFilterParams } from '@/schema-dsl';
-import type { DictionaryOptions } from '@/schema-dsl';
 import { useDynamicOptions, mergeDynamicOptions } from '@/hooks/useDynamicOptions';
 import { toApiPayload, coerceNumberFields } from '@/utils/apiPayload';
 import { SubTableBuilder } from './SubTableBuilder';
@@ -903,7 +903,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
         sx={{
           display: 'flex',
           gap: 2,
-          mb: 2,
+          ...blockGapSx,
           flexWrap: 'wrap',
           alignItems: 'center',
         }}
@@ -954,7 +954,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
         sx={{
           display: 'flex',
           gap: 1,
-          mb: 2,
+          ...blockGapSx,
           alignItems: 'center',
           p: 1.5,
           bgcolor: 'action.selected',
@@ -992,7 +992,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
           value={resolvedActiveTabId}
           onChange={(_, v: string) => setActiveTab(v)}
           sx={{
-            mb: 2,
+            ...blockGapSx,
             borderBottom: 1,
             borderColor: 'divider',
           }}
@@ -1012,7 +1012,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
 
       {/* Tab 内容（仅当当前 Tab 自带可渲染内容时渲染） */}
       {hasTabs && activeTabHasOwnContent ? (
-        <Box sx={{ mb: 2 }}>{renderTabContent(activeTabDef)}</Box>
+        <Box sx={{ ...blockGapSx }}>{renderTabContent(activeTabDef)}</Box>
       ) : null}
 
       {/* 主内容区（没有 Tabs，或当前 Tab 未自带内容时渲染） */}
@@ -1031,7 +1031,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                 sx={{
                   display: 'flex',
                   gap: 0.5,
-                  mb: 2,
+                  ...blockGapSx,
                   border: 1,
                   borderColor: 'divider',
                   borderRadius: 'var(--radius-sm, 4px)',
