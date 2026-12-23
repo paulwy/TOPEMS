@@ -5,7 +5,6 @@ import { ArrowRight, MapPin } from 'lucide-react';
 import { inventoryMovementApi } from '@/api/wms/inventoryMovement';
 import type { InventoryMovement } from '@/api/wms/inventoryMovement';
 import { WmsStatusBadge } from '@/components/wms';
-import { PageContainer } from '@/components/common';
 import { DetailPageTemplate } from '@/components/templates';
 import i18n from '@/i18n';
 import { formatDate, formatDateTime } from '@/utils/date';
@@ -246,35 +245,25 @@ export default function WmsInventoryMovementDetailPage() {
 
   if (loading) {
     return (
-      <PageContainer
-        autoTitle
-        autoBreadcrumbs
-      >
+      <Box sx={{ p: 3 }}>
         <Typography>{i18n.t('common.loading')}</Typography>
-      </PageContainer>
+      </Box>
     );
   }
 
   if (error || !move) {
     return (
-      <PageContainer
-        autoTitle
-        autoBreadcrumbs
-      >
+      <Box sx={{ p: 3 }}>
         <Typography color='error'>
           {error ?? i18n.t('pages.wms_inventory_movement_detail_page.k0')}
         </Typography>
-      </PageContainer>
+      </Box>
     );
   }
 
   const matCode = move.material_code ?? 'SKU-1000';
   return (
-    <PageContainer
-      autoTitle
-      autoBreadcrumbs
-    >
-      <DetailPageTemplate
+    <DetailPageTemplate
         emptyState={{ show: !loading && !move }}
         title={i18n.t('wms:wms_inventory_movement_detail_page.v0_5', {
           v0: move.movement_number ?? move.movement_no,
@@ -338,6 +327,5 @@ export default function WmsInventoryMovementDetailPage() {
           },
         ]}
       />
-    </PageContainer>
   );
 }

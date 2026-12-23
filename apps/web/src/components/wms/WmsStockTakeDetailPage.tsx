@@ -5,7 +5,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { stockTakeApi } from '@/api/wms/stocktake';
 import type { StockTake, StockTakeItem } from '@/api/wms/types';
 import { WmsFSMActionButtons, WmsStatusBadge } from '@/components/wms';
-import { DataTable, PageContainer } from '@/components/common';
+import { DataTable } from '@/components/common';
 import { DetailPageTemplate } from '@/components/templates';
 import i18n from '@/i18n';
 
@@ -218,34 +218,24 @@ export default function WmsStockTakeDetailPage() {
 
   if (loading) {
     return (
-      <PageContainer
-        autoTitle
-        autoBreadcrumbs
-      >
+      <Box sx={{ p: 3 }}>
         <Typography>{i18n.t('common.loading')}</Typography>
-      </PageContainer>
+      </Box>
     );
   }
 
   if (error || !task) {
     return (
-      <PageContainer
-        autoTitle
-        autoBreadcrumbs
-      >
+      <Box sx={{ p: 3 }}>
         <Typography color='error'>
           {error ?? i18n.t('pages.wms_stock_take_detail_page.k1')}
         </Typography>
-      </PageContainer>
+      </Box>
     );
   }
 
   return (
-    <PageContainer
-      autoTitle
-      autoBreadcrumbs
-    >
-      <DetailPageTemplate
+    <DetailPageTemplate
         emptyState={{ show: !loading && !task }}
         title={`${i18n.t('wms.stockTakeDetail.k0')} ${task.stock_take_number}`}
         subtitle={`${i18n.t('pages.wms_stock_take_detail_page.k2')}${
@@ -309,6 +299,5 @@ export default function WmsStockTakeDetailPage() {
           },
         ]}
       />
-    </PageContainer>
   );
 }

@@ -26,7 +26,6 @@ import {
 } from 'lucide-react';
 import { scmApi } from '@/api/scm';
 import { DetailPageTemplate, type TabConfig, type SectionConfig } from '@/components/templates';
-import { PageContainer } from '@/components/common';
 import { SCM_PATHS } from '@/module-configs/scm/config';
 import { useQuery } from '@tanstack/react-query';
 
@@ -453,13 +452,9 @@ const SupplierDetailPage: React.FC = () => {
   }
 
   return (
-    <PageContainer
+    <DetailPageTemplate
       title={t('wms.supplier_detail_page.title')}
       subtitle={t('wms.supplier_detail_page.subtitle')}
-    >
-      <DetailPageTemplate
-        title=''
-        subtitle=''
         detailItemName={
           supplier?.name ||
           supplier?.short_name ||
@@ -489,7 +484,6 @@ const SupplierDetailPage: React.FC = () => {
         }
         tabs={tabs}
       />
-    </PageContainer>
   );
 };
 

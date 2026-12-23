@@ -4,7 +4,6 @@ import { Box, Chip, LinearProgress, Typography } from '@mui/material';
 import { outboundOrderApi } from '@/api/wms/outbound';
 import type { OutboundOrder } from '@/api/wms/types';
 import { WmsStatusBadge, WmsFSMActionButtons } from '@/components/wms';
-import { PageContainer } from '@/components/common';
 import { DetailPageTemplate } from '@/components/templates';
 import i18n from '@/i18n';
 
@@ -161,34 +160,24 @@ export default function WmsOutboundDetailPage() {
 
   if (loading) {
     return (
-      <PageContainer
-        autoTitle
-        autoBreadcrumbs
-      >
+      <Box sx={{ p: 3 }}>
         <Typography>{i18n.t('common.loading')}</Typography>
-      </PageContainer>
+      </Box>
     );
   }
 
   if (error || !order) {
     return (
-      <PageContainer
-        autoTitle
-        autoBreadcrumbs
-      >
+      <Box sx={{ p: 3 }}>
         <Typography color='error'>
           {error ?? i18n.t('pages.wms_outbound_detail_page.k0')}
         </Typography>
-      </PageContainer>
+      </Box>
     );
   }
 
   return (
-    <PageContainer
-      autoTitle
-      autoBreadcrumbs
-    >
-      <DetailPageTemplate
+    <DetailPageTemplate
         emptyState={{ show: !loading && !order }}
         title={i18n.t('wms:wms_outbound_detail_page.v0_3', { v0: order.order_number })}
         subtitle={i18n.t('wms:wms_outbound_detail_page.v0_2', { v0: order.customer_name ?? '-' })}
@@ -238,6 +227,5 @@ export default function WmsOutboundDetailPage() {
           },
         ]}
       />
-    </PageContainer>
   );
 }

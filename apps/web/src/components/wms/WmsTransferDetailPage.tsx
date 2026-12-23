@@ -5,7 +5,6 @@ import { Truck, ArrowLeftRight, MapPin, Package, CheckCircle2 } from 'lucide-rea
 import { transferApi } from '@/api/wms/transfer';
 import type { TransferOrder } from '@/api/wms/types';
 import { WmsStatusBadge, WmsFSMActionButtons } from '@/components/wms';
-import { PageContainer } from '@/components/common';
 import { DetailPageTemplate } from '@/components/templates';
 import i18n from '@/i18n';
 import { formatDate, formatDateTime } from '@/utils/date';
@@ -226,34 +225,24 @@ export default function WmsTransferDetailPage() {
 
   if (loading) {
     return (
-      <PageContainer
-        autoTitle
-        autoBreadcrumbs
-      >
+      <Box sx={{ p: 3 }}>
         <Typography>{i18n.t('common.loading')}</Typography>
-      </PageContainer>
+      </Box>
     );
   }
 
   if (error || !transfer) {
     return (
-      <PageContainer
-        autoTitle
-        autoBreadcrumbs
-      >
+      <Box sx={{ p: 3 }}>
         <Typography color='error'>
           {error ?? i18n.t('pages.wms_transfer_detail_page.k0')}
         </Typography>
-      </PageContainer>
+      </Box>
     );
   }
 
   return (
-    <PageContainer
-      autoTitle
-      autoBreadcrumbs
-    >
-      <DetailPageTemplate
+    <DetailPageTemplate
         emptyState={{ show: !loading && !transfer }}
         title={i18n.t('wms:wms_transfer_detail_page.v0_4', { v0: transfer.order_number })}
         subtitle={i18n.t('wms:wms_transfer_detail_page.v0_3', {
@@ -308,6 +297,5 @@ export default function WmsTransferDetailPage() {
           },
         ]}
       />
-    </PageContainer>
   );
 }

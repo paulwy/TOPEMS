@@ -6,7 +6,7 @@ import type { InboundOrder, InboundOrderItem } from '@/api/wms/types';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { TimelineItem } from '@/components/common/StatusTimeline';
 import { WmsStatusBadge, WmsFSMActionButtons } from '@/components/wms';
-import { DataTable, PageContainer } from '@/components/common';
+import { DataTable } from '@/components/common';
 import StatusTimeline from '@/components/common/StatusTimeline';
 import { DetailPageTemplate } from '@/components/templates';
 import i18n from '@/i18n';
@@ -224,32 +224,22 @@ export default function WmsInboundDetailPage() {
 
   if (loading) {
     return (
-      <PageContainer
-        autoTitle
-        autoBreadcrumbs
-      >
+      <Box sx={{ p: 3 }}>
         <Typography>{i18n.t('common.loading')}</Typography>
-      </PageContainer>
+      </Box>
     );
   }
 
   if (error || !order) {
     return (
-      <PageContainer
-        autoTitle
-        autoBreadcrumbs
-      >
+      <Box sx={{ p: 3 }}>
         <Typography color='error'>{error ?? i18n.t('pages.wms_inbound_detail_page.k0')}</Typography>
-      </PageContainer>
+      </Box>
     );
   }
 
   return (
-    <PageContainer
-      autoTitle
-      autoBreadcrumbs
-    >
-      <DetailPageTemplate
+    <DetailPageTemplate
         emptyState={{ show: !loading && !order }}
         title={i18n.t('wms:wms_inbound_detail_page.v0_3', { v0: order.order_number })}
         subtitle={i18n.t('wms:wms_inbound_detail_page.v0_2', {
@@ -310,6 +300,5 @@ export default function WmsInboundDetailPage() {
           },
         ]}
       />
-    </PageContainer>
   );
 }

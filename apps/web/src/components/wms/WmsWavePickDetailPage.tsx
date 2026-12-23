@@ -5,7 +5,7 @@ import { wavePickApi } from '@/api/wms/wavePick';
 import type { WavePick, WavePickItem } from '@/api/wms/types';
 import type { ColumnDef } from '@tanstack/react-table';
 import { WmsStatusBadge } from '@/components/wms';
-import { DataTable, PageContainer } from '@/components/common';
+import { DataTable } from '@/components/common';
 import { DetailPageTemplate } from '@/components/templates';
 import i18n from '@/i18n';
 import { formatDate } from '@/utils/date';
@@ -220,25 +220,19 @@ export default function WmsWavePickDetailPage() {
 
   if (loading) {
     return (
-      <PageContainer
-        autoTitle
-        autoBreadcrumbs
-      >
+      <Box sx={{ p: 3 }}>
         <Typography>{i18n.t('common.loading')}</Typography>
-      </PageContainer>
+      </Box>
     );
   }
 
   if (error || !wave) {
     return (
-      <PageContainer
-        autoTitle
-        autoBreadcrumbs
-      >
+      <Box sx={{ p: 3 }}>
         <Typography color='error'>
           {error ?? i18n.t('pages.wms_wave_pick_detail_page.k1')}
         </Typography>
-      </PageContainer>
+      </Box>
     );
   }
 
@@ -248,11 +242,7 @@ export default function WmsWavePickDetailPage() {
     i18n.t('pages.wms_wave_pick_detail_page.k5');
 
   return (
-    <PageContainer
-      autoTitle
-      autoBreadcrumbs
-    >
-      <DetailPageTemplate
+    <DetailPageTemplate
         emptyState={{ show: !loading && !wave }}
         title={i18n.t('wms:wms_wave_pick_detail_page.v0_0', { v0: wave.wave_pick_number })}
         subtitle={i18n.t('wms:wms_wave_pick_detail_page.v0_1', {
@@ -337,6 +327,5 @@ export default function WmsWavePickDetailPage() {
           },
         ]}
       />
-    </PageContainer>
   );
 }
