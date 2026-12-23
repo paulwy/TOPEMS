@@ -1,6 +1,6 @@
 # §bypass 双锁 runbook（合并豁免怎么开、怎么关、怎么记）
 
-触发场景：`ci-fast` 绿但 `require_code_owner_reviews` 卡住（CODEOWNERS 按路径登记 owner：后端 / 服务 / 部署 / 运维 / 数据库 / 门禁为 `@hbtykj`，前端与兜底为 `@hbtykj @sqchc2`；作者本人批准不计入），或基础设施阻塞导致 required 长时间拿不到结论。
+触发场景：`ci-fast` 绿但 `require_code_owner_reviews` 卡住（CODEOWNERS 扁平互审，兜底复审人为 `@hbtykj @topmap163`；作者本人批准不计入），或基础设施阻塞导致 required 长时间拿不到结论。
 
 - **谁有权限**：仓库 admin 为 `paulwy`（owner 身份，token 与 `topmap163` 不同源）。本机协作账号
   `topmap163` 有 push、无 admin，读 `GET /branches/main/protection` 会 404 —— 404 不等于没有保护，
