@@ -74,6 +74,21 @@ GIT255_PAT="The process '/usr/bin/git' failed with exit code 255"
 INFRA_PATTERN+='|One or more containers failed to start|Failed to initialize container'
 AGGREGATORS='ci-fast|Quality Gate|quality-gate'
 
+# 日志通道能力探测（2026-12-23 本机 gh 2.107.0 实测）：
+# `gh api .../actions/jobs/<id>/logs` 在响应**含终端转义序列**时默认 rc=1，只吐一行
+# 「the response contains terminal escape sequences; pass --allow-escape-sequences」。
+# cargo / clippy / sccache 这类带颜色的失败日志正好都命中——也就是本脚本最该看的那批日志，
+# 于是 `loghit` 恒空：日志类判据（含 `failed to map object file`）在这些 job 上从未生效，
+# 而且因为原实现是 `2>/dev/null`，连「读不到」都看不见。
+# 老版本 gh 不认这个 flag（加了会 unknown flag 直接失败），所以先探 `gh api --help`。
+# 纯函数便于自证：入参是 help 文本，输出要追加的 flag（不支持则输出空）。
+log_api_flags() {
+  local help_text="$1"
+  if grep -q -- '--allow-escape-sequences' <<<"$help_text"; then
+    printf -- '--allow-escape-sequences'
+  fi
+}
+
 # 判据唯一的实现：主循环与 --selftest 都只调 decide_kind()，
 # 否则「自证」测的就不是线上那段代码。
 #   is_agg 1=汇总 job；text=注解拼串；loghit=日志命中的特征串；
@@ -83,7 +98,7 @@ decide_kind() {
   local is_agg="$1" text="$2" loghit="$3" steps="$4" co_hit="${5:-0}"
   if [[ "$is_agg" -eq 1 ]]; then printf 'cascade'; return 0; fi
   if [[ "$co_hit" -eq 1 ]] \
-     || printf '%s' "$text" | grep -Eqi "$INFRA_PATTERN" || [[ -n "$loghit" ]] \
+     || grep -Eqi "$INFRA_PATTERN" <<<"$text" || [[ -n "$loghit" ]] \
      || [[ -z "$steps" || "$steps" == "Set up job" ]]; then
     printf 'infra'; return 0
   fi
@@ -138,6 +153,25 @@ run_selftest() {
   _t '容器起来了但连不上 -> code'                  code  0 \
     'connection to server at "localhost", port 5432 failed: Connection refused' '' \
     'Initialize containers|Run pytest'
+  # 2026-12-23：日志通道能力探测的夹具。gh 2.107.0 在响应含终端转义序列时拒绝输出日志，
+  # 不追加 --allow-escape-sequences 就等于「日志判断从未生效」；老 gh 没有该 flag，加了会红。
+  _f() { # name help_text want
+    local got
+    got=$(log_api_flags "$2")
+    if [[ "$got" == "$3" ]]; then
+      pass=$((pass + 1)); printf '  [ok]   %-46s %s\n' "$1" "${got:-（空）}"
+    else
+      fail=$((fail + 1)); printf '  [FAIL] %-46s %s (want %s)\n' "$1" "${got:-（空）}" "${3:-（空）}"
+    fi
+  }
+  _f 'help 里有转义序列 flag -> 追加' \
+    'FLAGS
+      --allow-escape-sequences[=true|false]   Allow printing terminal escape sequences' \
+    '--allow-escape-sequences'
+  _f 'help 里无该 flag（老 gh）-> 不追加' \
+    'FLAGS
+  -i, --include[=true|false]                   Include HTTP response status line' \
+    ''
   printf '[pr-infra-report] selftest: %d 例，失败 %d\n' "$((pass + fail))" "$fail"
   [[ "$fail" -eq 0 ]]
 }
@@ -146,6 +180,9 @@ run_selftest() {
 case "$PR" in
   --selftest) run_selftest; exit $? ;;
 esac
+
+# 只在确认当前 gh 支持时才追加该 flag（老版本加了会 unknown flag，整个日志通道变成读不到）。
+LOG_API_FLAG=$(log_api_flags "$(gh api --help 2>&1 || true)")
 
 HEAD_SHA=$(gh api "repos/$REPO/pulls/$PR" --jq '.head.sha' 2>/dev/null) || {
   echo "读不到 PR #$PR 的 head sha" >&2; exit 0;
@@ -185,11 +222,21 @@ while IFS=$'\t' read -r cid cname; do
     --jq '[.[] | select(.annotation_level == "failure")] | length' 2>/dev/null || echo 0)
   co_hit=0
   if [[ "${nfail:-0}" -eq 1 ]] \
-     && printf '%s' "$textfail" | grep -Fq "$GIT255_PAT" \
-     && printf '%s' "$text" | grep -Eqi "$CHECKOUT_PAT"; then
+     && grep -Fq "$GIT255_PAT" <<<"$textfail" \
+     && grep -Eqi "$CHECKOUT_PAT" <<<"$text"; then
     co_hit=1
   fi
-  loghit=$(gh api "repos/$REPO/actions/jobs/$cid/logs" 2>/dev/null | grep -Eoi "$INFRA_PATTERN" | head -1 || true)
+  # 日志是「下载超时 / sccache 崩溃 / 产物映射失败」这类整段失败的唯一证据来源。
+  # 读失败必须留 warn：原实现 `2>/dev/null | grep || true` 会把「读不到」变成「没命中」，
+  # 于是 job 被静默判成 code（或 infra 靠步骤兜底），假红/漏判都无从察觉。
+  # 实测（2026-12-23）：不带 --allow-escape-sequences 时，凡是带 ANSI 颜色的失败日志都会
+  # rc=1 只回一行提示；追加后同样 job 能拿到完整日志。
+  loghit=""
+  if lograw=$(gh api "repos/$REPO/actions/jobs/$cid/logs" ${LOG_API_FLAG:+"$LOG_API_FLAG"} 2>/dev/null); then
+    loghit=$(printf '%s' "$lograw" | grep -Eoi "$INFRA_PATTERN" | head -1 || true)
+  else
+    echo "⚠ 读不到 job ${cid}（${cname}）的日志：不按「日志无命中」处理（gh 版本过老 / 响应含转义序列 / token 缺 actions:read？）" >&2
+  fi
   # 步骤判定：读不到 = "?"（无证据）；"" = 一个已结算步骤都没有；其余是已结算步骤名（`|` 连接）。
   # GitHub 把 set-up 阶段本身记成一个 step，所以「挂在 Set up job」在 API 里的形态是
   # steps == "Set up job"（实测 job 157348070628：steps=1，唯一一条 `Set up job`），
