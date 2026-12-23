@@ -58,6 +58,6 @@ gh api --method DELETE repos/paulwy/TOPEMS/rulesets/28758341
 
 ## 2026-12-23 补记：引入第二位 code owner，上条风险部分缓解（风险条目保留）
 
-- 上条「换个身份点一下」的风险**继续成立**：`paulwy` 与 `topmap163` 仍是同一人的本机双账号，两者互批由 `scripts/pr-merge.sh` 的 `SELF_ALIAS`（默认 `paulwy,topmap163`）拒绝。
+- 上条「换个身份点一下」的风险按 owner 2026-12-23 的归属认定解除：四个账号互不为同人，`SELF_ALIAS` 清空为空，`paulwy` 与 `topmap163` 互批计入独立评审。**这条解除依赖于归属认定本身的可复核性**（`topmap163` 背后操作者的仓内确认 + `hbtykj`、`sqchc2` 各一条批准，见 `docs/developer/git-workflow.md` 身份段）；认定被推翻时把 `paulwy,topmap163` 登记回 `SELF_ALIAS`，本行风险即恢复。
 - 缓解措施：`@sqchc2`（CHI 个人机）于 2026-12-23 由 owner 做归属核实，作为第二位集外 code owner 接入 `.github/CODEOWNERS`（全局兜底与 `apps/web`、`apps/mobile` 双 owner）。此后前端 / 文档 / 测试面至少存在一个非本人身份的必需批准。
 - 缓解的边界（不要当成已解决）：① 后端 / 服务 / 部署 / 运维 / 数据库 / 门禁仍是单 owner `@hbtykj`（既有债），这些路径的同人自批问题只能靠 §bypass 双锁 + 台账约束；② `sqchc2` 的独立性目前是 owner 背书 + 本人在相关 PR 的声明，缺本人声明时不构成第三方复核；③ 本补记不追溯修改 2026-12-11 的记录。

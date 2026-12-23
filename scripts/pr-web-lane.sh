@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # 前端车道守望：sqchc2 只负责 apps/web、apps/mobile 的修复 PR。
 #
-# 定位（2026-12-23 口径更新）：sqchc2 于 2026-12-23 由 owner 做归属核实、从同人别名集
-# （默认 paulwy,topmap163 —— 同一人的双账号）中剥离，成为前端车道的 code owner 之一
-# （与 hbtykj 并列，见 .github/CODEOWNERS）。它的独立性依据含「本人在相关 PR 的声明」，
-# 该声明缺失或与 owner 核实不一致时，本车道回到旧口径：它的批准不构成独立评审。
+# 定位（2026-12-23 口径更新）：sqchc2 由 owner 做归属核实后成为前端车道的 code owner 之一
+# （与 hbtykj 并列，见 .github/CODEOWNERS），别名集为空、四账号互不为同人。它的独立性
+# 另需「本人在相关 PR 的声明」，该声明缺失时本车道回到旧口径：它的批准不构成独立评审。
 # 本车道本身仍只干两件事、不投票：
 #   1) 车道内的 PR 落后 main（BEHIND）就变基，别让评审去分辨「这条红是不是旧基线」；
 #   2) 出门道边界（改到 .github / scripts / database / 迁移等）立刻标 need-human 交人看。

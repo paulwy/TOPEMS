@@ -233,27 +233,28 @@ local_gate_allowed() { # local_gate_allowed <场景说明>
   return 0
 }
 
-# 同人别名集：paulwy / topmap163 是同一人在本机的双账号（两把本机 key、不同指纹，
-# 都在自己机器上操作），互为别名——集内互批等同自审自合。
+# 同人别名集：按 owner 2026-12-23 的归属认定，本仓四个 GitHub 账号（paulwy / topmap163 /
+# hbtykj / sqchc2）互不为同人，别名集为空——不存在「集内互批不计」的账号，任一非作者、
+# 非末推者的批准都是独立评审。
 #
-# 集外独立评审人当前两名：hbtykj（runner 侧）、sqchc2（CHI 个人机；2026-12-23 由 owner
-# 归属核实为独立自然人，见 .github/CODEOWNERS 顶部口径与 docs/developer/git-workflow.md）。
-# sqchc2 的独立性依据含「本人在相关 PR 下的声明」，缺这条时不要把它当第三方复核。
+# 这条认定必须能复核，缺依据时不要把本行留空（改动影响的是所有人的评审义务）：
+#   a. owner 归属认定（2026-12-23，见 docs/developer/git-workflow.md 身份段）；
+#   b. topmap163 背后操作者在仓内留一条自己的确认（PR 评论即可，不能只写「仓外台账」）——
+#      本机 `gh auth status` 同一 keyring 同时登录 topmap163 与 paulwy、仓库里 `paulwy`
+#      的 token 也代管在本机，这条可观测事实是清空别名集的**举证对象**，不是它的依据；
+#   c. hbtykj 与 sqchc2 各一条批准：清空别名集会解除他们「集内互批不计」的约束，属影响
+#      自身评审义务的改动，不能由受益方单方授权。
+# 上面任一条件不成立，就把 paulwy,topmap163 登记回本行，并同批改 merge-audit.yml 与文档。
 #
-# 语义：集内互批**不计入审批**，只作留痕；判定「有无独立评审」时跳过集内账号，所以作者
-# 属集内时，每次合入必须有至少一条集外评审。判「不计数」而不是「判死」：main 上
-# require_code_owner_review 仍在，若集内批准一出现就整单判死，正常双签（集内确认 +
-# 集外独立评审）反而过不了闸，只能被迫走 admin 绕过（#1991/#2000 就是这么来的）。
+# 语义（机制保留，供将来确有同人双账号时用）：集内互批**不计入审批**，只作留痕；判定
+# 「有无独立评审」时跳过集内账号。判「不计数」而不是「判死」：main 上 require_code_owner_review
+# 仍在，若集内批准一出现就整单判死，正常双签（集内确认 + 集外独立评审）反而过不了闸，
+# 只能被迫走 admin 绕过（#1991/#2000 就是这么来的）。
 #
-# 作者是集外账号（如 hbtykj / sqchc2）时，下面的 `if in_alias "$AUTHOR"` 整段不执行，
-# 脚本对「有无独立评审」不做任何判定，平台侧 require_code_owner_reviews 才兜。这类 PR 必须
-# 走 §bypass 双锁并回填台账（见 .github/CODEOWNERS 顶部与 docs/ci/merge-bypass-runbook.md），
-# 自动化调用本脚本时也**不得**把「脚本放行」当成「已有独立评审」。
-#
-# 作者本人自批与别名集无关，由下方 SELF_APPROVE 单独拦截。
+# 作者本人自批由下方 SELF_APPROVE 单独拦截，与别名集无关。
 # 可用 TOPEMS_SELF_ACCOUNTS 覆盖（逗号分隔）；两份默认值（本文件与 merge-audit.yml）由
 # scripts/ci/check-codeowners-paths.mjs 断言一致。
-SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-paulwy,topmap163}"
+SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-}"
 in_alias() { local __list; __list=$(tr ',' '\n' <<<"$SELF_ALIAS"); grep -Fxq "$1" <<<"$__list"; }
 
 # 找出「集内审批人」中的第一个；没有就输出空。恒返回 0 ——
@@ -397,10 +398,10 @@ if [[ "$SELFTEST" -eq 1 ]]; then
     fi
   }
   st_alias "集外评审人（正常路径）" "hbtykj" ""
-  st_alias "集内评审人 → 报出来" "paulwy" "paulwy"
-  st_alias "混排只取集内" "hbtykj,topmap163" "topmap163"
-  st_alias "sqchc2 已剥离为集外" "sqchc2,hbtykj" ""
-  # 独立评审集：集内批准不计数，必须留出一条集外的
+  st_alias "paulwy 亦为集外（别名集为空）" "paulwy" ""
+  st_alias "混排全为集外" "hbtykj,topmap163" ""
+  st_alias "空审批人" "" ""
+  # 独立评审集：别名集为空，所有非空审批人都计入独立
   st_indep() {  # st_indep <名称> <审批人csv> <期望独立人csv>
     local got rc_ok=1
     got=$(independent_approvers "$2") || rc_ok=0
@@ -411,14 +412,16 @@ if [[ "$SELFTEST" -eq 1 ]]; then
       ST_FAIL=1
     fi
   }
-  st_indep "集内全不计数（应拒）" "paulwy,topmap163" ""
-  st_indep "混排只留集外" "topmap163,hbtykj" "hbtykj"
-  st_indep "sqchc2 剥离后计入集外" "sqchc2,paulwy" "sqchc2"
-  # 空集回归（#2145 评审）：将来若把别名集清空（或登记成空串），上面三条会整体失效。
-  # 用行内覆盖模拟空集，断言「空集下所有非空审批人都算独立」，跑完还原。
-  __sa_saved="$SELF_ALIAS"; SELF_ALIAS=""
-  st_alias "空集·不报集内审批人" "paulwy" ""
-  st_indep "空集·所有审批人都计入独立" "paulwy,topmap163" "paulwy,topmap163"
+  st_indep "所有非空审批人都计入独立" "paulwy,topmap163" "paulwy,topmap163"
+  st_indep "集外混排" "sqchc2,hbtykj" "sqchc2,hbtykj"
+  # 非空集回归（#2145 评审）：这四条钉住「一旦把同人账号登记回 SELF_ALIAS，集内互批必须
+  # 立刻不计数」。将来有人改回 paulwy,topmap163、或把 in_alias 改坏，这里先炸。
+  # 用行内覆盖模拟非空集，跑完还原，不影响上面的空集口径。
+  __sa_saved="$SELF_ALIAS"; SELF_ALIAS="paulwy,topmap163"
+  st_alias "非空集·集内 → 报出来" "paulwy" "paulwy"
+  st_alias "非空集·混排只取集内" "hbtykj,topmap163" "topmap163"
+  st_indep "非空集·集内全不计数（应拒）" "paulwy,topmap163" ""
+  st_indep "非空集·混排只留集外" "topmap163,hbtykj" "hbtykj"
   SELF_ALIAS="$__sa_saved"
 
   # 规则集通路反证（#2010 评审三点）：白名单体 / 快照写回 / 非空拒绝 / 无快照拒绝
@@ -446,7 +449,7 @@ if [[ "$SELFTEST" -eq 1 ]]; then
     echo "SELFTEST FAIL：CI 判据、放行门禁、审批别名集、独立评审集或规则集通路不成立" >&2
     exit 1
   fi
-  echo "SELFTEST PASS：32 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / 缺 required / required skipped / error / infra-red 3 条 + 放行门禁 5 条 + 审批别名集 6 条（4 默认 + 2 空集回归） + 独立评审集 5 条（3 默认 + 2 空集回归） + 规则集通路 5 条）"
+  echo "SELFTEST PASS：32 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / 缺 required / required skipped / error / infra-red 3 条 + 放行门禁 5 条 + 审批别名集 6 条（4 默认空集 + 2 非空集回归） + 独立评审集 4 条（2 默认 + 2 非空集回归） + 规则集通路 5 条）"
   exit 0
 fi
 
@@ -485,10 +488,10 @@ SELF_APPROVE=$(echo "$APPROVERS" | tr ',' '\n' | grep -Fx "$AUTHOR" || true)
 if [[ -n "$SELF_APPROVE" ]]; then
   echo "✗ 作者本人审批（${AUTHOR}），不得自审自合" >&2; FAIL=1
 fi
-# 本段只在「作者属同人别名集」时执行。作者是集外账号（hbtykj / sqchc2）时，脚本对独立
-# 评审不做任何判定，平台侧 require_code_owner_reviews 按 .github/CODEOWNERS 的路径 owner
-# 集合兜——作者本人批准不计，须由该路径 owner 中的他人批准。走 §bypass 双锁并回填台账时，
-# 不要因为这里没报错就认为评审已满足。
+# 本段只在「作者属同人别名集」时执行。别名集为空（四账号皆独立）时整段不触发：脚本对
+# 「有无独立评审」不做任何判定，平台侧 require_code_owner_reviews 按 .github/CODEOWNERS 的
+# 路径 owner 集合兜——作者本人批准不计，须由该路径 owner 中的他人批准。走 §bypass 双锁并
+# 回填台账时，不要因为这里没报错就认为评审已满足。
 if in_alias "$AUTHOR"; then
   ALIAS_APPROVER=$(alias_approver "$APPROVERS")
   if [[ -n "$ALIAS_APPROVER" ]]; then

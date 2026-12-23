@@ -256,7 +256,7 @@ function checkAliasDefaults(mergeShText, auditYmlText) {
   const accounts = only ? only.split(',').map((s) => s.trim()).filter(Boolean) : [];
   if (accounts.length) {
     warnings.push(
-      `别名默认值非空「${only}」：这是同人账号集合（当前 = paulwy / topmap163 同一人的本机双账号），` +
+      `别名默认值非空「${only}」：这是同人账号集合（当前口径为空 = 四账号互不为同人），` +
         `脚本注释与 docs/developer/git-workflow.md 身份段必须一致；改动须同批说明依据`,
     );
   }

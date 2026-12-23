@@ -1,14 +1,18 @@
 # 代码所有权（配合 main 分支保护：PR + 1 复审 + CODEOWNERS 复审）
 # 规则：最后匹配的模式优先；下面按"全局兜底 -> 重点模块"顺序书写。
 #
-# 身份口径（2026-12-23）：
-#   - `paulwy`（WangYu，xingzhai 库所有人 / admin）与 `topmap163`（air，topmap@163.com）
-#     **是同一人的本机双账号**——两把本机私钥、不同指纹，都在自己机器上操作。两者互批
-#     等同自审自合，由 `scripts/pr-merge.sh` 的 `SELF_ALIAS`（默认 `paulwy,topmap163`）拦。
-#   - `@hbtykj`（runner 侧）与 `@sqchc2`（CHI 个人机，2026-12-23 由 owner 归属核实）为
-#     集外独立账号，二者的批准计入集外独立评审。
-#   - `sqchc2` 的独立性依据是 owner 背书 + 本人在相关 PR 下的声明；缺少本人声明时不把
-#     其批准当作第三方复核（见 `docs/developer/git-workflow.md` 身份段）。
+# 身份口径（2026-12-23，owner 归属认定）：`paulwy`（xingzhai，库所有人 / admin）与
+# `topmap163`（air，topmap@163.com）、`@hbtykj`（runner 侧）、`@sqchc2`（CHI 个人机）为四个
+# 独立账号，互不为同人——`scripts/pr-merge.sh` 的 `SELF_ALIAS` 因此为空，任一作者之外的批准
+# 都是独立评审。
+#
+# 这条认定有前置依据（缺一条就把 `paulwy,topmap163` 登记回 `SELF_ALIAS`）：
+#   a. owner 归属认定；
+#   b. `topmap163` 背后操作者在仓内的自我确认（PR 评论即可）——本机同一 keyring 同时登录两个
+#      账号、`paulwy` 的 token 也代管在本机，这是需要被解释的举证对象，不能当作「不是同人」的证据；
+#   c. `hbtykj` 与 `sqchc2` 各一条批准。
+# 细节与边界见 `docs/developer/git-workflow.md` 身份段；`sqchc2` 另需本人声明，否则其批准
+# 不构成第三方复核。
 #
 # CODEOWNERS 只登记各路径的复审 owner；认领归属由 PR label（lane:web、lock:* 等）承担，
 # owner 只表示「谁必须批」，不表示「谁负责这块代码」。
