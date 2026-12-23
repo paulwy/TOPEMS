@@ -9,7 +9,7 @@ export function normalizeTmsListEnvelope<T>(
   response: ApiResponse<PaginatedResponse<T>>,
   pluralKey: string
 ): ApiResponse<PaginatedResponse<T>> {
-  const raw = response.data as Record<string, unknown> | undefined;
+  const raw = response.data as unknown as Record<string, unknown> | undefined;
   if (!raw || Array.isArray(raw)) return response;
   if (Array.isArray(raw.items)) return response;
   const list = raw[pluralKey];
