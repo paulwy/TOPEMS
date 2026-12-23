@@ -485,29 +485,29 @@ const FlowInstanceDetailPage: React.FC = () => {
   return (
     <DetailPageTemplate
       title={i18n.t('workflow.workflow_instance_detail_page.k16')}
-        subtitle={details?.instance.id}
-        detailItemName={
-          localizedName(
-            details?.instance?.workflow_name ?? details?.instance?.name,
-            details?.instance?.workflow_name_en
-          ) ||
-          details?.instance?.id ||
-          i18n.t('workflow.workflow_instance_detail_page.k17')
-        }
-        loading={loading}
-        error={error}
-        backHref={WORKFLOW_PATHS.instances}
-        tabs={tabs}
-        infoCard={
-          details?.instance
-            ? {
-                title: `${i18n.t('pages.workflow_instance_detail_page.k1')}${details.instance.id.substring(0, 8)}...`,
-                subtitle: getStatusText(details.instance.status),
-                tags: [getStatusText(details.instance.status)],
-              }
-            : undefined
-        }
-      />
+      subtitle={details?.instance.id}
+      detailItemName={
+        localizedName(
+          details?.instance?.workflow_name ?? details?.instance?.name,
+          details?.instance?.workflow_name_en
+        ) ||
+        details?.instance?.id ||
+        i18n.t('workflow.workflow_instance_detail_page.k17')
+      }
+      loading={loading}
+      error={error}
+      backHref={WORKFLOW_PATHS.instances}
+      tabs={tabs}
+      infoCard={
+        details?.instance
+          ? {
+              title: `${i18n.t('pages.workflow_instance_detail_page.k1')}${details.instance.id.substring(0, 8)}...`,
+              subtitle: getStatusText(details.instance.status),
+              tags: [getStatusText(details.instance.status)],
+            }
+          : undefined
+      }
+    />
   );
 };
 export default FlowInstanceDetailPage;

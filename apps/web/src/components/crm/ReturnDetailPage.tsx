@@ -655,8 +655,7 @@ const ReturnDetailPage: React.FC = () => {
           label: confirmAction?.label || t('crm.returnDetail.dialog_confirm_default_label'),
         })}
         message={t('crm.returnDetail.dialog_confirm_message', {
-          label:
-            confirmAction?.label || t('crm.returnDetail.dialog_confirm_default_message_label'),
+          label: confirmAction?.label || t('crm.returnDetail.dialog_confirm_default_message_label'),
         })}
       />
     </>

@@ -337,6 +337,8 @@ const EquipmentDetailPage: React.FC = () => {
   return (
     <>
       <DetailPageTemplate
+        title=''
+        subtitle=''
         pageIcon={<Wrench className={styles.il1} />}
         pageGradient={`linear-gradient(135deg, ${theme.palette.warning.main} 0%, ${theme.palette.warning.dark} 100%)`}
         detailItemName={

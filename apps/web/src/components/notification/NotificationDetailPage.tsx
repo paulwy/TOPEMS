@@ -383,19 +383,19 @@ const NotificationDetailPage: React.FC = () => {
       title={i18n.t('notification.notification_detail_page.k40')}
       subtitle={i18n.t('notification.notification_detail_page.k41')}
       detailItemName={notification?.title || i18n.t('notification.notification_detail_page.k42')}
-        backHref={NOTIFICATION_PATHS.root}
-        loading={loading}
-        error={errorMessage}
-        infoCard={infoCard}
-        tabs={tabs}
-        actions={[
-          {
-            label: i18n.t('notification.notification_detail_page.k43'),
-            icon: <Clock className={styles.il1} />,
-            onClick: handleMarkUnread,
-          },
-        ]}
-      />
+      backHref={NOTIFICATION_PATHS.root}
+      loading={loading}
+      error={errorMessage}
+      infoCard={infoCard}
+      tabs={tabs}
+      actions={[
+        {
+          label: i18n.t('notification.notification_detail_page.k43'),
+          icon: <Clock className={styles.il1} />,
+          onClick: handleMarkUnread,
+        },
+      ]}
+    />
   );
 };
 export default NotificationDetailPage;

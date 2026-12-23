@@ -270,16 +270,16 @@ const SrmSupplierDetailPage: React.FC = () => {
     <DetailPageTemplate
       title={i18n.t('pages.srm_supplier_detail_page.k26')}
       detailItemName={
-          localizedName(supplier?.name, supplier?.name_en) ||
-          supplier?.id ||
-          i18n.t('pages.srm_supplier_detail_page.k27')
-        }
-        backHref={SRM_PATHS.supplier}
-        loading={loading}
-        error={error || undefined}
-        infoCard={infoCard}
-        sections={[contactSection, basicInfoSection]}
-      />
+        localizedName(supplier?.name, supplier?.name_en) ||
+        supplier?.id ||
+        i18n.t('pages.srm_supplier_detail_page.k27')
+      }
+      backHref={SRM_PATHS.supplier}
+      loading={loading}
+      error={error || undefined}
+      infoCard={infoCard}
+      sections={[contactSection, basicInfoSection]}
+    />
   );
 };
 

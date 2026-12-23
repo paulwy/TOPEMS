@@ -423,13 +423,13 @@ const RsProjectDetailPage: React.FC = () => {
           : ''
       }
       backHref={RD_PATHS.project}
-        detailItemName={project?.name || project?.code || i18n.t('rd.rs_project_detail_page.k45')}
-        infoCard={infoCard}
-        tabs={tabContents}
-        defaultTab='phases'
-        actions={actions}
-        loading={loading}
-      />
+      detailItemName={project?.name || project?.code || i18n.t('rd.rs_project_detail_page.k45')}
+      infoCard={infoCard}
+      tabs={tabContents}
+      defaultTab='phases'
+      actions={actions}
+      loading={loading}
+    />
   );
 };
 export default RsProjectDetailPage;

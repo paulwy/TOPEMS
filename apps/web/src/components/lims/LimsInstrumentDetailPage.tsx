@@ -570,6 +570,8 @@ const LimsInstrumentDetailPage: React.FC = () => {
   return (
     <>
       <DetailPageTemplate
+        title=''
+        subtitle=''
         pageIcon={<Settings className={styles.il1} />}
         pageGradient={`linear-gradient(135deg, ${theme.palette.teal[400]} 0%, ${theme.palette.teal[600]} 100%)`}
         detailItemName={

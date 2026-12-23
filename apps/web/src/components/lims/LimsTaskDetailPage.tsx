@@ -450,190 +450,187 @@ const LimsTaskDetailPage: React.FC = () => {
       subtitle={i18n.t('pages.lims_task_detail_page.k25')}
       emptyState={{ show: !loading && !detailData }}
       detailItemName={
-          task?.task_no ||
-          task?.sample_name ||
-          task?.id ||
-          i18n.t('pages.lims_task_detail_page.k26')
-        }
-        breadcrumbs={[
-          { label: i18n.t('pages.lims_task_detail_page.k27'), href: '/dashboard' },
-          { label: 'LIMS', href: LIMS_PATHS.root },
-          { label: i18n.t('pages.lims_task_detail_page.k28') },
-        ]}
-        backHref={LIMS_PATHS.root}
-        loading={loading}
-        infoCard={{
-          avatar: <ClipboardCheck sx={{ fontSize: 40, color: 'secondary.700' }} />,
-          title: task.task_no || task.id,
-          subtitle: task.sample_name || i18n.t('pages.lims_task_detail_page.k29'),
-          tags: [task.status],
-          stats: [
-            {
-              label: i18n.t('pages.lims_task_detail_page.k30'),
-              value: `${completedSteps}/${totalSteps}`,
-            },
-            {
-              label: i18n.t('pages.lims_task_detail_page.k31'),
-              value: `${Math.round(progressPercent)}%`,
-            },
-          ],
-        }}
-        sidebar={sidebarContent}
-        sections={sections}
-        actions={
-          isTaskCompleted
-            ? []
-            : [
-                {
-                  label: i18n.t('pages.lims_task_detail_page.k32'),
-                  icon: <Plus className={styles.il3} />,
-                  onClick: () => setShowRecordModal(true),
-                  variant: 'outlined',
-                },
-                {
-                  label: i18n.t('pages.lims_task_detail_page.k33'),
-                  icon: <Play className={styles.il4} />,
-                  onClick: () => setShowCompleteModal(true),
-                  variant: 'contained',
-                  color: 'success',
-                },
-              ]
-        }
+        task?.task_no || task?.sample_name || task?.id || i18n.t('pages.lims_task_detail_page.k26')
+      }
+      breadcrumbs={[
+        { label: i18n.t('pages.lims_task_detail_page.k27'), href: '/dashboard' },
+        { label: 'LIMS', href: LIMS_PATHS.root },
+        { label: i18n.t('pages.lims_task_detail_page.k28') },
+      ]}
+      backHref={LIMS_PATHS.root}
+      loading={loading}
+      infoCard={{
+        avatar: <ClipboardCheck sx={{ fontSize: 40, color: 'secondary.700' }} />,
+        title: task.task_no || task.id,
+        subtitle: task.sample_name || i18n.t('pages.lims_task_detail_page.k29'),
+        tags: [task.status],
+        stats: [
+          {
+            label: i18n.t('pages.lims_task_detail_page.k30'),
+            value: `${completedSteps}/${totalSteps}`,
+          },
+          {
+            label: i18n.t('pages.lims_task_detail_page.k31'),
+            value: `${Math.round(progressPercent)}%`,
+          },
+        ],
+      }}
+      sidebar={sidebarContent}
+      sections={sections}
+      actions={
+        isTaskCompleted
+          ? []
+          : [
+              {
+                label: i18n.t('pages.lims_task_detail_page.k32'),
+                icon: <Plus className={styles.il3} />,
+                onClick: () => setShowRecordModal(true),
+                variant: 'outlined',
+              },
+              {
+                label: i18n.t('pages.lims_task_detail_page.k33'),
+                icon: <Play className={styles.il4} />,
+                onClick: () => setShowCompleteModal(true),
+                variant: 'contained',
+                color: 'success',
+              },
+            ]
+      }
+    >
+      <Dialog
+        open={showRecordModal}
+        onClose={() => setShowRecordModal(false)}
+        maxWidth='sm'
+        fullWidth
       >
-        <Dialog
-          open={showRecordModal}
-          onClose={() => setShowRecordModal(false)}
-          maxWidth='sm'
-          fullWidth
-        >
-          <DialogTitle>{i18n.t('pages.lims_task_detail_page.k34')}</DialogTitle>
-          <DialogContent>
-            <Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <TextField
-                label={i18n.t('pages.lims_task_detail_page.k9')}
-                value={recordForm.step_name}
-                onChange={(e) =>
-                  setRecordForm((prev) => ({
-                    ...prev,
-                    step_name: e.target.value,
-                  }))
-                }
-                fullWidth
-                size='small'
-                placeholder={i18n.t('pages.lims_task_detail_page.k35')}
-              />
-              <TextField
-                label={i18n.t('pages.lims_task_detail_page.k10')}
-                value={recordForm.inspector}
-                onChange={(e) =>
-                  setRecordForm((prev) => ({
-                    ...prev,
-                    inspector: e.target.value,
-                  }))
-                }
-                fullWidth
-                size='small'
-                placeholder={i18n.t('pages.lims_task_detail_page.k36')}
-              />
-              <TextField
-                label={i18n.t('pages.lims_task_detail_page.k11')}
-                value={recordForm.result}
-                onChange={(e) => setRecordForm((prev) => ({ ...prev, result: e.target.value }))}
-                fullWidth
-                multiline
-                rows={4}
-                placeholder={i18n.t('pages.lims_task_detail_page.k12')}
-              />
-              <TextField
-                select
-                label={i18n.t('pages.lims_task_detail_page.k37')}
-                value={recordForm.conclusion}
-                onChange={(e) =>
-                  setRecordForm((prev) => ({
-                    ...prev,
-                    conclusion: e.target.value,
-                  }))
-                }
-                fullWidth
-                size='small'
-              >
-                {buildConclusionOptions(i18n.t('pages.lims_task_detail_page.k38')).map((opt) => (
-                  <MenuItem
-                    key={opt.value || 'none'}
-                    value={opt.value}
-                  >
-                    {opt.label}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Box>
-          </DialogContent>
-          <DialogActions>
-            <Button
-              variant='outlined'
-              onClick={() => setShowRecordModal(false)}
+        <DialogTitle>{i18n.t('pages.lims_task_detail_page.k34')}</DialogTitle>
+        <DialogContent>
+          <Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <TextField
+              label={i18n.t('pages.lims_task_detail_page.k9')}
+              value={recordForm.step_name}
+              onChange={(e) =>
+                setRecordForm((prev) => ({
+                  ...prev,
+                  step_name: e.target.value,
+                }))
+              }
+              fullWidth
+              size='small'
+              placeholder={i18n.t('pages.lims_task_detail_page.k35')}
+            />
+            <TextField
+              label={i18n.t('pages.lims_task_detail_page.k10')}
+              value={recordForm.inspector}
+              onChange={(e) =>
+                setRecordForm((prev) => ({
+                  ...prev,
+                  inspector: e.target.value,
+                }))
+              }
+              fullWidth
+              size='small'
+              placeholder={i18n.t('pages.lims_task_detail_page.k36')}
+            />
+            <TextField
+              label={i18n.t('pages.lims_task_detail_page.k11')}
+              value={recordForm.result}
+              onChange={(e) => setRecordForm((prev) => ({ ...prev, result: e.target.value }))}
+              fullWidth
+              multiline
+              rows={4}
+              placeholder={i18n.t('pages.lims_task_detail_page.k12')}
+            />
+            <TextField
+              select
+              label={i18n.t('pages.lims_task_detail_page.k37')}
+              value={recordForm.conclusion}
+              onChange={(e) =>
+                setRecordForm((prev) => ({
+                  ...prev,
+                  conclusion: e.target.value,
+                }))
+              }
+              fullWidth
+              size='small'
             >
-              {i18n.t('pages.lims_task_detail_page.k13')}
-            </Button>
-            <Button
-              variant='contained'
-              onClick={handleCompleteStep}
-            >
-              {i18n.t('pages.lims_task_detail_page.k14')}
-            </Button>
-          </DialogActions>
-        </Dialog>
+              {buildConclusionOptions(i18n.t('pages.lims_task_detail_page.k38')).map((opt) => (
+                <MenuItem
+                  key={opt.value || 'none'}
+                  value={opt.value}
+                >
+                  {opt.label}
+                </MenuItem>
+              ))}
+            </TextField>
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            variant='outlined'
+            onClick={() => setShowRecordModal(false)}
+          >
+            {i18n.t('pages.lims_task_detail_page.k13')}
+          </Button>
+          <Button
+            variant='contained'
+            onClick={handleCompleteStep}
+          >
+            {i18n.t('pages.lims_task_detail_page.k14')}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
-        <Dialog
-          open={showCompleteModal}
-          onClose={() => setShowCompleteModal(false)}
-          maxWidth='sm'
-          fullWidth
-        >
-          <DialogTitle>{i18n.t('pages.lims_task_detail_page.k45')}</DialogTitle>
-          <DialogContent>
-            <Box sx={{ py: 2 }}>
-              <Typography sx={{ color: 'text.secondary' }}>
-                {i18n.t('pages.lims_task_detail_page.k15')}
-              </Typography>
-              <Box
-                sx={{
-                  mt: 2,
-                  p: 2,
-                  backgroundColor: 'warning.50',
-                  borderRadius: 'var(--radius-sm, 4px)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 1,
-                  color: theme.palette.yellow[800],
-                }}
-              >
-                <AlertCircle sx={{ width: 20, height: 20 }} />
-                <span style={{ fontSize: designTokens.typography.fontSize.scale['0.875rem'] }}>
-                  {i18n.t('pages.lims_task_detail_page.k0')}
-                </span>
-              </Box>
-            </Box>
-          </DialogContent>
-          <DialogActions>
-            <Button
-              variant='outlined'
-              onClick={() => setShowCompleteModal(false)}
-            >
-              {i18n.t('pages.lims_task_detail_page.k16')}
-            </Button>
-            <Button
-              variant='contained'
-              onClick={() => setShowCompleteModal(false)}
+      <Dialog
+        open={showCompleteModal}
+        onClose={() => setShowCompleteModal(false)}
+        maxWidth='sm'
+        fullWidth
+      >
+        <DialogTitle>{i18n.t('pages.lims_task_detail_page.k45')}</DialogTitle>
+        <DialogContent>
+          <Box sx={{ py: 2 }}>
+            <Typography sx={{ color: 'text.secondary' }}>
+              {i18n.t('pages.lims_task_detail_page.k15')}
+            </Typography>
+            <Box
               sx={{
-                backgroundColor: 'success.dark',
-                '&:hover': { backgroundColor: 'success.700' },
+                mt: 2,
+                p: 2,
+                backgroundColor: 'warning.50',
+                borderRadius: 'var(--radius-sm, 4px)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1,
+                color: theme.palette.yellow[800],
               }}
             >
-              {i18n.t('pages.lims_task_detail_page.k17')}
-            </Button>
-          </DialogActions>
-        </Dialog>
+              <AlertCircle sx={{ width: 20, height: 20 }} />
+              <span style={{ fontSize: designTokens.typography.fontSize.scale['0.875rem'] }}>
+                {i18n.t('pages.lims_task_detail_page.k0')}
+              </span>
+            </Box>
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            variant='outlined'
+            onClick={() => setShowCompleteModal(false)}
+          >
+            {i18n.t('pages.lims_task_detail_page.k16')}
+          </Button>
+          <Button
+            variant='contained'
+            onClick={() => setShowCompleteModal(false)}
+            sx={{
+              backgroundColor: 'success.dark',
+              '&:hover': { backgroundColor: 'success.700' },
+            }}
+          >
+            {i18n.t('pages.lims_task_detail_page.k17')}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </DetailPageTemplate>
   );
 };

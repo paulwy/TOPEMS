@@ -710,6 +710,7 @@ const EhsHazardDetailPage: React.FC = () => {
   return (
     <>
       <DetailPageTemplate
+        title=''
         pageIcon={<AlertTriangle sx={{ width: 20, height: 20 }} />}
         pageGradient={`linear-gradient(135deg, ${theme.palette.orange[500]} 0%, ${theme.palette.orange[600]} 100%)`}
         detailItemName={hazard?.name || hazard?.id || t('ehs.ehs_hazard_detail_page.k9')}

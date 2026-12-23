@@ -291,12 +291,12 @@ const RsFormulaDetailPage: React.FC = () => {
       title={formula.name}
       subtitle={`${i18n.t('pages.rs_formula_detail_page.k3')}${formula.code}`}
       backHref={RD_PATHS.formula}
-        detailItemName={formula?.name || formula?.code || i18n.t('rd.rs_formula_detail_page.k35')}
-        infoCard={infoCard}
-        sections={sections}
-        sidebar={sidebar}
-        actions={actions}
-      />
+      detailItemName={formula?.name || formula?.code || i18n.t('rd.rs_formula_detail_page.k35')}
+      infoCard={infoCard}
+      sections={sections}
+      sidebar={sidebar}
+      actions={actions}
+    />
   );
 };
 export default RsFormulaDetailPage;

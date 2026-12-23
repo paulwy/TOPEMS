@@ -570,21 +570,23 @@ const ProductionOrderDetailPage: React.FC = () => {
   );
   return (
     <DetailPageTemplate
+      title=''
+      subtitle=''
       pageIcon={<Package className={styles.il1} />}
       pageGradient={`linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`}
       detailItemName={
-          order?.product_name ||
-          order?.order_no ||
-          order?.id ||
-          i18n.t('mes.production_order_detail_page.k27')
-        }
-        backHref={MES_PATHS.productionOrders}
-        loading={loading}
-        emptyState={{ show: !loading && !order }}
-        error={errorMessage}
-        infoCard={infoCard}
-        tabs={tabs}
-      />
+        order?.product_name ||
+        order?.order_no ||
+        order?.id ||
+        i18n.t('mes.production_order_detail_page.k27')
+      }
+      backHref={MES_PATHS.productionOrders}
+      loading={loading}
+      emptyState={{ show: !loading && !order }}
+      error={errorMessage}
+      infoCard={infoCard}
+      tabs={tabs}
+    />
   );
 };
 export default ProductionOrderDetailPage;

@@ -618,165 +618,166 @@ const LimsSampleDetailPage: React.FC = () => {
 
   return (
     <DetailPageTemplate
+      title=''
+      subtitle=''
       pageIcon={<Package className={styles.il3} />}
       pageGradient={`linear-gradient(135deg, ${theme.palette.teal[400]} 0%, ${theme.palette.teal[600]} 100%)`}
       emptyState={{ show: !loading && !detailData }}
-        subtitle=''
-        detailItemName={
-          sample?.name ||
-          sample?.sample_no ||
-          sample?.id ||
-          i18n.t('pages.lims_sample_detail_page.k49')
-        }
-        breadcrumbs={[
-          { label: i18n.t('pages.lims_sample_detail_page.k50'), href: '/dashboard' },
-          { label: 'LIMS', href: LIMS_PATHS.root },
-          { label: i18n.t('pages.lims_sample_detail_page.k51') },
-        ]}
-        backHref={LIMS_PATHS.root}
-        loading={loading}
-        onEdit={() => setShowEditModal(true)}
-        onDelete={handleDelete}
-        infoCard={{
-          avatar: <Package sx={{ fontSize: 40, color: 'secondary.main' }} />,
-          title: sample.name,
-          subtitle: sample.sample_no || sample.id,
-          tags: [sample.status],
-          stats: [
-            { label: i18n.t('pages.lims_sample_detail_page.k52'), value: tasks.length },
-            { label: i18n.t('pages.lims_sample_detail_page.k53'), value: records.length },
-          ],
-        }}
-        sidebar={sidebarContent}
-        sections={sections}
+      detailItemName={
+        sample?.name ||
+        sample?.sample_no ||
+        sample?.id ||
+        i18n.t('pages.lims_sample_detail_page.k49')
+      }
+      breadcrumbs={[
+        { label: i18n.t('pages.lims_sample_detail_page.k50'), href: '/dashboard' },
+        { label: 'LIMS', href: LIMS_PATHS.root },
+        { label: i18n.t('pages.lims_sample_detail_page.k51') },
+      ]}
+      backHref={LIMS_PATHS.root}
+      loading={loading}
+      onEdit={() => setShowEditModal(true)}
+      onDelete={handleDelete}
+      infoCard={{
+        avatar: <Package sx={{ fontSize: 40, color: 'secondary.main' }} />,
+        title: sample.name,
+        subtitle: sample.sample_no || sample.id,
+        tags: [sample.status],
+        stats: [
+          { label: i18n.t('pages.lims_sample_detail_page.k52'), value: tasks.length },
+          { label: i18n.t('pages.lims_sample_detail_page.k53'), value: records.length },
+        ],
+      }}
+      sidebar={sidebarContent}
+      sections={sections}
+    >
+      <Dialog
+        open={showEditModal}
+        onClose={() => setShowEditModal(false)}
+        maxWidth='sm'
+        fullWidth
       >
-        <Dialog
-          open={showEditModal}
-          onClose={() => setShowEditModal(false)}
-          maxWidth='sm'
-          fullWidth
-        >
-          <DialogTitle>{i18n.t('pages.lims_sample_detail_page.k54')}</DialogTitle>
-          <DialogContent>
-            <Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <TextField
-                label={i18n.t('pages.lims_sample_detail_page.k16')}
-                value={formData.name}
-                onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-                fullWidth
-                size='small'
-                placeholder={i18n.t('pages.lims_sample_detail_page.k55')}
-              />
-              <TextField
-                label={i18n.t('pages.lims_sample_detail_page.k56')}
-                value={formData.description}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    description: e.target.value,
-                  }))
-                }
-                fullWidth
-                multiline
-                rows={3}
-                placeholder={i18n.t('pages.lims_sample_detail_page.k57')}
-              />
-              <TextField
-                select
-                label={i18n.t('pages.lims_sample_detail_page.k58')}
-                value={formData.status}
-                onChange={(e) => setFormData((prev) => ({ ...prev, status: e.target.value }))}
-                fullWidth
-                size='small'
-              >
-                {/* 值与后端 LabSampleStatus 对齐（码值），文案走词条 */}
-                <MenuItem value='received'>{i18n.t('lims.sample.k31')}</MenuItem>
-                <MenuItem value='testing'>{i18n.t('lims.sample.k34')}</MenuItem>
-                <MenuItem value='completed'>{i18n.t('lims.sample.k35')}</MenuItem>
-                <MenuItem value='disposed'>{i18n.t('lims.sample.status_disposed')}</MenuItem>
-              </TextField>
-            </Box>
-          </DialogContent>
-          <DialogActions>
-            <Button
-              variant='outlined'
-              onClick={() => setShowEditModal(false)}
+        <DialogTitle>{i18n.t('pages.lims_sample_detail_page.k54')}</DialogTitle>
+        <DialogContent>
+          <Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <TextField
+              label={i18n.t('pages.lims_sample_detail_page.k16')}
+              value={formData.name}
+              onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
+              fullWidth
+              size='small'
+              placeholder={i18n.t('pages.lims_sample_detail_page.k55')}
+            />
+            <TextField
+              label={i18n.t('pages.lims_sample_detail_page.k56')}
+              value={formData.description}
+              onChange={(e) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  description: e.target.value,
+                }))
+              }
+              fullWidth
+              multiline
+              rows={3}
+              placeholder={i18n.t('pages.lims_sample_detail_page.k57')}
+            />
+            <TextField
+              select
+              label={i18n.t('pages.lims_sample_detail_page.k58')}
+              value={formData.status}
+              onChange={(e) => setFormData((prev) => ({ ...prev, status: e.target.value }))}
+              fullWidth
+              size='small'
             >
-              {i18n.t('pages.lims_sample_detail_page.k17')}
-            </Button>
-            <Button
-              variant='contained'
-              onClick={handleEdit}
-              disabled={updateMutation.isPending}
-            >
-              {updateMutation.isPending
-                ? i18n.t('pages.lims_sample_detail_page.k18')
-                : i18n.t('pages.lims_sample_detail_page.k67')}
-            </Button>
-          </DialogActions>
-        </Dialog>
+              {/* 值与后端 LabSampleStatus 对齐（码值），文案走词条 */}
+              <MenuItem value='received'>{i18n.t('lims.sample.k31')}</MenuItem>
+              <MenuItem value='testing'>{i18n.t('lims.sample.k34')}</MenuItem>
+              <MenuItem value='completed'>{i18n.t('lims.sample.k35')}</MenuItem>
+              <MenuItem value='disposed'>{i18n.t('lims.sample.status_disposed')}</MenuItem>
+            </TextField>
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            variant='outlined'
+            onClick={() => setShowEditModal(false)}
+          >
+            {i18n.t('pages.lims_sample_detail_page.k17')}
+          </Button>
+          <Button
+            variant='contained'
+            onClick={handleEdit}
+            disabled={updateMutation.isPending}
+          >
+            {updateMutation.isPending
+              ? i18n.t('pages.lims_sample_detail_page.k18')
+              : i18n.t('pages.lims_sample_detail_page.k67')}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
-        <Dialog
-          open={showRecordModal}
-          onClose={() => setShowRecordModal(false)}
-          maxWidth='sm'
-          fullWidth
-        >
-          <DialogTitle>{i18n.t('pages.lims_sample_detail_page.k68')}</DialogTitle>
-          <DialogContent>
-            <Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <TextField
-                label={i18n.t('pages.lims_sample_detail_page.k69')}
-                fullWidth
-                size='small'
-                placeholder={i18n.t('pages.lims_sample_detail_page.k70')}
-              />
-              <TextField
-                label={i18n.t('pages.lims_sample_detail_page.k71')}
-                fullWidth
-                size='small'
-                placeholder={i18n.t('pages.lims_sample_detail_page.k72')}
-              />
-              <TextField
-                label={i18n.t('pages.lims_sample_detail_page.k73')}
-                fullWidth
-                multiline
-                rows={3}
-                placeholder={i18n.t('pages.lims_sample_detail_page.k74')}
-              />
-              <TextField
-                select
-                label={i18n.t('pages.lims_sample_detail_page.k75')}
-                fullWidth
-                size='small'
-              >
-                {buildConclusionOptions(i18n.t('pages.lims_sample_detail_page.k77')).map((opt) => (
-                  <MenuItem
-                    key={opt.value || 'none'}
-                    value={opt.value}
-                  >
-                    {opt.label}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Box>
-          </DialogContent>
-          <DialogActions>
-            <Button
-              variant='outlined'
-              onClick={() => setShowRecordModal(false)}
+      <Dialog
+        open={showRecordModal}
+        onClose={() => setShowRecordModal(false)}
+        maxWidth='sm'
+        fullWidth
+      >
+        <DialogTitle>{i18n.t('pages.lims_sample_detail_page.k68')}</DialogTitle>
+        <DialogContent>
+          <Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <TextField
+              label={i18n.t('pages.lims_sample_detail_page.k69')}
+              fullWidth
+              size='small'
+              placeholder={i18n.t('pages.lims_sample_detail_page.k70')}
+            />
+            <TextField
+              label={i18n.t('pages.lims_sample_detail_page.k71')}
+              fullWidth
+              size='small'
+              placeholder={i18n.t('pages.lims_sample_detail_page.k72')}
+            />
+            <TextField
+              label={i18n.t('pages.lims_sample_detail_page.k73')}
+              fullWidth
+              multiline
+              rows={3}
+              placeholder={i18n.t('pages.lims_sample_detail_page.k74')}
+            />
+            <TextField
+              select
+              label={i18n.t('pages.lims_sample_detail_page.k75')}
+              fullWidth
+              size='small'
             >
-              {i18n.t('pages.lims_sample_detail_page.k19')}
-            </Button>
-            <Button
-              variant='contained'
-              onClick={() => setShowRecordModal(false)}
-            >
-              {i18n.t('pages.lims_sample_detail_page.k20')}
-            </Button>
-          </DialogActions>
-        </Dialog>
-      </DetailPageTemplate>
+              {buildConclusionOptions(i18n.t('pages.lims_sample_detail_page.k77')).map((opt) => (
+                <MenuItem
+                  key={opt.value || 'none'}
+                  value={opt.value}
+                >
+                  {opt.label}
+                </MenuItem>
+              ))}
+            </TextField>
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            variant='outlined'
+            onClick={() => setShowRecordModal(false)}
+          >
+            {i18n.t('pages.lims_sample_detail_page.k19')}
+          </Button>
+          <Button
+            variant='contained'
+            onClick={() => setShowRecordModal(false)}
+          >
+            {i18n.t('pages.lims_sample_detail_page.k20')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </DetailPageTemplate>
   );
 };
 
