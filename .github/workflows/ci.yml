@@ -1532,22 +1532,19 @@ jobs:
             cargo install sqlx-cli --no-default-features --features postgres,rustls
           fi
 
-      - name: Quality gate (offline cargo check, sqlx cache + swagger 预置)
-        # 2026-12-23 合并：原先是两步——`sqlx-prepare.sh --check` 后接 `cargo check --workspace`。
-        # 前者实现对 27 个包逐个 `cargo check -p`（scripts/dev/sqlx-prepare.sh:201 起），
-        # 等于在同一个 job 里把 workspace 编译 27 遍，实测独占 28.6 分钟
-        # （run 51240209391 / Rust Tests job 158287518768：04:09:21 → 04:37:57），
-        # 而紧随其后的 `cargo check --workspace` 只要 5.8 分钟——产物已被前一步编好。
-        # 语义完全等价：--check 的判据就是「根 .sqlx/ 缺缓存 → sqlx 宏编译报错」，
-        # 一次全量 `cargo check --workspace`（SQLX_OFFLINE=true）即可覆盖，
-        # 还顺带保留了 swagger-ui 归档预置（原 --check 分支内的副作用，后续步骤依赖）。
-        # 收益：Rust Tests 单 job 墙钟约 -28 分钟；27 次逐包 check 不再重复烧机时。
-        env:
-          SQLX_OFFLINE: "true"
+      - name: Prepare swagger-ui archive
+        # 2026-12-23 二次收敛：本 job 原先有两道编译前门禁——
+        #   ① `sqlx-prepare.sh --check`（对 27 个包逐个 `cargo check -p`，实测 28.6 分钟）
+        #   ② `cargo check --workspace`（5.8 分钟，产物已被 ① 编好）
+        # ① 已删除：它的判据（根 .sqlx 缺缓存 → sqlx 宏编译报错）由 workspace 级
+        #   `cargo check` 等价覆盖。而 ② 也与 needs 前置的 Gate L 重复——Gate L 跑的是
+        #   `cargo check --all-targets -D warnings`（更严格，且必须绿了才轮到本 job）。
+        # 故这里只保留原 ① 的副作用：预置 swagger-ui 归档（后续 Build mcp-stdio /
+        #   Build tests 依赖该归档存在），不再重复编译。
+        # 累计收益：Rust Tests 单 job 墙钟约 -34 分钟（28.6 + 5.8）。
         run: |
           source scripts/lib/swagger-ui.sh
           topems_ensure_swagger_ui_archive
-          cargo check --workspace
 
       - name: Resolve affected crates (PR only)
         # [K36] PR 只跑受影响包 + 反向依赖闭包；`cargo check --workspace` 仍是全局兜底，
