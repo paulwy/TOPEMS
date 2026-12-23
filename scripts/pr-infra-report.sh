@@ -14,7 +14,8 @@
 #   infra    失败 job 命中以下任一：注解/日志含基础设施特征串（action 解析超时、sccache 连接断、
 #            runner 失联、磁盘写满、artifact 上传重置、产物 0 字节映射失败）；
 #            或 job 只结算了 Set up job（挂在上游 action 解析 / runner 准备），
-#            或一个已结算步骤都没有
+#            或一个已结算步骤都没有，
+#            或挂在 actions/checkout 的收尾（删 `.extraheader` 失败、关不上 git 自动 gc）
 #   cascade  汇总 job（ci-fast / Quality Gate）的失败；它本身不产生代码结论
 #   code     其余失败（注解、日志、步骤三处至少读到一处）
 #   unknown  注解、日志、步骤三处全读不到（无证据，不是代码证据）
@@ -47,6 +48,13 @@ done
 # 同理删掉过宽的 `HTTP request timed out after 00:`：它与 `Failed to resolve action download info`
 # 是同一次失败的两条注解，单独留着会把前端测试里真打出来的 .NET / Azure SDK 形态超时判成 infra。
 INFRA_PATTERN='download has timed out|Failed to download archive|Failed to resolve action download info|failed to map object file|CreateArtifact|sccache.*(Connection reset|Failed to send data|server failed to start)|The runner has received a shutdown|runner lost communication|No space left on device|The self-hosted runner lost communication'
+# [2026-12-23 #2143] actions/checkout 的收尾步骤：runner 上 git 配置写不进去时会报
+#   Failed to remove 'http.https://github.com/.extraheader' from the git config
+#   Unable to turn off git automatic garbage collection
+# 这时 job 已经结算了若干业务步骤（不是零 step），原来一律落 code，让 ci-fast 判红、PR 卡死。
+# 现场：#2143 的 158247730494 / 158247730885 / 158247730965 / 158247730971 四个 job，
+# 注解只有这两串 + `/usr/bin/git` exit 255，业务步骤根本没跑出结论。
+INFRA_PATTERN+='|extraheader.{0,40}from the git config|Unable to turn off git automatic garbage collection'
 AGGREGATORS='ci-fast|Quality Gate|quality-gate'
 
 # 判据唯一的实现：主循环与 --selftest 都只调 decide_kind()，
@@ -92,6 +100,13 @@ run_selftest() {
   # 改成断言现状：不做语境窄化，upload-artifact 里的 ECONNRESET 仍判 code。
   _t 'upload-artifact 语境不窄化 -> code'         code    0 'upload-artifact: ECONNRESET' '' 'build'
   _t 'runner 失联 -> infra'                       infra   0 '' 'The self-hosted runner lost communication' 'Clippy'
+  # 2026-12-23 #2143：业务步骤结算了、但崩在 checkout 收尾（runner 侧 git 配置）——判 infra。
+  # 反例守住边界：同样 exit 255、但没有上面两串，仍按 code。
+  _t 'checkout 收尾删 extraheader 失败 -> infra'   infra 0 \
+    "Failed to remove 'http.https://github.com/.extraheader' from the git config | The process '/usr/bin/git' failed with exit code 255" '' \
+    'Run actions/checkout@v5|Clippy'
+  _t 'git exit 255 但无 infra 特征 -> code'         code  0 \
+    'error: could not write object: Permission denied (exit 255)' '' 'Clippy'
   printf '[pr-infra-report] selftest: %d 例，失败 %d\n' "$((pass + fail))" "$fail"
   [[ "$fail" -eq 0 ]]
 }
