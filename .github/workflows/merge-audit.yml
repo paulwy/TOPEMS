@@ -13,9 +13,10 @@ name: Merge Audit
 # 「发生了必然留下痕迹」。撤销由人做——本 workflow 不回滚、不改 main。
 #
 # 判定口径与 scripts/pr-merge.sh 保持一致：
-#   - 同人别名集（paulwy / topmap163 / sqchc2）内的批准不计数，只作留痕；
-#   - 作者属别名集时，必须至少有一条集外独立评审（当前为 hbtykj）；
-#   - 作者非别名集时，任意非本人的批准即可。
+#   - 同人别名集（paulwy / topmap163，同一人的本机双账号）内的批准不计数，只作留痕；
+#   - 作者属别名集时，必须至少有一条集外独立评审（hbtykj / sqchc2，后者见本文件顶部的归属口径）；
+#   - 作者非别名集时，任意非本人的批准即可；
+#   - 作者本人批准一律不计；路径 owner 集合以 .github/CODEOWNERS 为准。
 # 两边口径若漂移，以 scripts/pr-merge.sh 为准并同步改这里。
 # ────────────────────────────────────────────────────────────────────────────
 
@@ -38,8 +39,9 @@ jobs:
       # `Resource not accessible by integration`，整个 job 被判红，红的原因还不对（看着像审计失败）。
       pull-requests: write
     env:
-      # 与 scripts/pr-merge.sh 的 SELF_ALIAS 同源；仓库变量可覆盖
-      SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'paulwy,topmap163,sqchc2' }}
+      # 与 scripts/pr-merge.sh 的 SELF_ALIAS 同源；仓库变量可覆盖。两份默认值必须一致，
+      # 由 scripts/ci/check-codeowners-paths.mjs 断言（不一致直接红）。
+      SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'paulwy,topmap163' }}
     steps:
       - name: Audit（合规静默，不合规开单）
         uses: actions/github-script@v7

@@ -29,6 +29,9 @@ git fetch --quiet origin main || { echo "fetch origin/main 失败" >&2; exit 1; 
 
 # 只处理本仓自建分支（不碰 fork PR）。登录名按 GitHub 规范大小写返回，
 # 正则大小写敏感 —— 旧版这里写过一条 `Sqchc`，永远匹配不上，属死条目，2026-12-22 清掉。
+# 这是「本仓分支作者」白名单，不是同人别名集：paulwy / topmap163 同为一人但都在内，
+# hbtykj / sqchc2 为集外账号。别名集只影响审批计数（scripts/pr-merge.sh 的 SELF_ALIAS），
+# 与「谁的分支可以自动变基」无关。
 ALLOWED='^(paulwy|topmap163|hbtykj|sqchc2)$'
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/pr-rebase-stale-XXXXXX")
 trap 'rm -rf "$tmpdir"' EXIT

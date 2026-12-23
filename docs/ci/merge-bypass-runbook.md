@@ -1,9 +1,8 @@
 # §bypass 双锁 runbook（合并豁免怎么开、怎么关、怎么记）
 
-触发场景：`ci-fast` 绿但 `require_code_owner_reviews` 卡住（CODEOWNERS 只有集外账号 @hbtykj，
-作者本人批准不计入），或基础设施阻塞导致 required 长时间拿不到结论。
+触发场景：`ci-fast` 绿但 `require_code_owner_reviews` 卡住（CODEOWNERS 按路径登记 owner：后端 / 服务 / 部署 / 运维 / 数据库 / 门禁为 `@hbtykj`，前端与兜底为 `@hbtykj @sqchc2`；作者本人批准不计入），或基础设施阻塞导致 required 长时间拿不到结论。
 
-- **谁有权限**：仓库 admin 为 `paulwy`（owner 身份，token 与 `topmap163` 不同源）。本机协作账号
+- **谁有权限**：仓库 admin 为 `paulwy`（owner 身份）。`paulwy` 与 `topmap163` 是同一个人在本机的两个账号（token 不同但同属一人，互批不计审批，见 `docs/developer/git-workflow.md` 身份段）。本机协作账号
   `topmap163` 有 push、无 admin，读 `GET /branches/main/protection` 会 404 —— 404 不等于没有保护，
   required 只有 `ci-fast`，用 `GET /branches/main` 可读到（见 K81）。
 - **怎么开**：`TOPEMS_MERGE_BYPASS="原因（≥10 字）" TOPEMS_ALLOW_RULESET_BYPASS=1 \

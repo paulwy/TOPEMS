@@ -55,3 +55,9 @@ gh api --method DELETE repos/paulwy/TOPEMS/rulesets/28758341
 - 处理：把 `bypass_actors` 恢复为 `{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}`（`RepositoryRole` 5 = admin）。规则本体未动：`deletion`、`non_fast_forward`、`pull_request`（1 approval + require_code_owner_review + require_last_push_approval + required_review_thread_resolution）。
 - 口径：日常仍走 PR + 评审；admin 绕过只用于「评审人离线且必须立刻落 main」的窗口，用过之后必须在本文件补记一条。
 - 遗留风险：`paulwy` 与 `topmap163` 同属一人，code-owner review 实质是「换个身份点一下」，不是第三方复核。真正的第三方评审尚未引入，这条在引入前一直成立。
+
+## 2026-12-23 补记：引入第二位 code owner，上条风险部分缓解（风险条目保留）
+
+- 上条「换个身份点一下」的风险**继续成立**：`paulwy` 与 `topmap163` 仍是同一人的本机双账号，两者互批由 `scripts/pr-merge.sh` 的 `SELF_ALIAS`（默认 `paulwy,topmap163`）拒绝。
+- 缓解措施：`@sqchc2`（CHI 个人机）于 2026-12-23 由 owner 做归属核实，作为第二位集外 code owner 接入 `.github/CODEOWNERS`（全局兜底与 `apps/web`、`apps/mobile` 双 owner）。此后前端 / 文档 / 测试面至少存在一个非本人身份的必需批准。
+- 缓解的边界（不要当成已解决）：① 后端 / 服务 / 部署 / 运维 / 数据库 / 门禁仍是单 owner `@hbtykj`（既有债），这些路径的同人自批问题只能靠 §bypass 双锁 + 台账约束；② `sqchc2` 的独立性目前是 owner 背书 + 本人在相关 PR 的声明，缺本人声明时不构成第三方复核；③ 本补记不追溯修改 2026-12-11 的记录。
