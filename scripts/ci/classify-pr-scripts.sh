@@ -20,6 +20,12 @@
 # 另外 run-gate-selftests.sh 里挂着它的 `--selftest`，把它放进降级名单会形成
 # 「用降级判据给自己放行」的循环。
 #
+# 覆盖边界（评审建议 1 的答复）：light 分支只能由「base 为 main、改动只含 OPS_ALLOW
+# 里的 .sh」的 PR 触发。本 PR 自身改了 .github/workflows/ci.yml，恒判 full —— 而 base
+# 不是 main 的 PR 又不触发这条 workflow（on.pull_request.branches 只收 main/develop），
+# 所以判据上线前在 CI 里造不出这条记录。可信的替代证据是 --selftest 12 例（分类本身）
+# 与 decide 步骤对真实改动清单的实跑；上线后第一份「只改运维脚本」的 PR 即真实执行记录。
+#
 # 用法：
 #   bash scripts/ci/classify-pr-scripts.sh --pr 2051 [--repo owner/name]
 #   bash scripts/ci/classify-pr-scripts.sh --changed-list <文件>   # 每行一个路径，"-" 读 stdin
@@ -166,6 +172,15 @@ if [[ "$MODE" == "pr" ]]; then
   if ! files=$(gh api --paginate "$api" --jq '.[].filename' 2>/dev/null); then
     echo "读取 PR #$INPUT 的改动文件失败（token 缺 pull-requests:read？调用方应退回 full）" >&2
     exit 2
+  fi
+  # GitHub 单个 PR 的 files API 上限 3000 条，超出部分直接不返回（不是报错）。
+  # 截断意味着「没看到的那些文件」不参与判定，方向是漏——一律判 full 并告警。
+  n_files=$(printf '%s\n' "$files" | grep -c . || true)
+  if [[ "${n_files:-0}" -ge 3000 ]]; then
+    echo "::warning::PR #$INPUT 改动文件 ≥3000（GitHub API 上限，清单可能被截断），退回全量"
+    echo "  清单   被截断的改动不参与判定，宁多跑不漏跑"
+    echo "VERDICT=full"
+    exit 0
   fi
   printf '%s\n' "$files" | classify
   exit 0
