@@ -15,8 +15,10 @@
 #
 # 白名单只收 .sh（脚本启动时校验）：降级路径的唯一校验是 shellcheck，它只覆盖 .sh。
 # .py / .mjs / .cjs / .js 一律不降级，这样不存在「零校验」的路径。
-# scripts/pr-merge.sh 刻意不在名单内：scripts/ci/run-gate-selftests.sh 挂它的
-# `--selftest`，只改它时必须跑 gate-selftests（合入门禁自身的改动不能失去自证）。
+# scripts/pr-merge.sh 刻意不在名单内：它不是「被门禁调用」的运维工具，而是合并判定本体
+# （读 check-runs 的六分类决定能否合入），改它等于改「门禁怎么判绿」，只能走全量；
+# 另外 run-gate-selftests.sh 里挂着它的 `--selftest`，把它放进降级名单会形成
+# 「用降级判据给自己放行」的循环。
 #
 # 用法：
 #   bash scripts/ci/classify-pr-scripts.sh --pr 2051 [--repo owner/name]
@@ -148,7 +150,7 @@ esac
 # 白名单只许收 .sh：否则会出现「降级后零校验」的路径（shellcheck 不扫 py/mjs）。
 for p in "${OPS_ALLOW[@]}"; do
   if [[ "$p" != *.sh ]]; then
-    echo "OPS_ALLOW 只许收 .sh（当前 $p）：降级路径只有 shellcheck 覆盖" >&2
+    echo "OPS_ALLOW 只许收 .sh（当前 ${p}）：降级路径只有 shellcheck 覆盖" >&2
     exit 2
   fi
 done
