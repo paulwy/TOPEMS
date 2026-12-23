@@ -18,10 +18,14 @@ name: Merge Audit
 #   - 同人别名集当前为空（paulwy / topmap163 / hbtykj / sqchc2 四者皆独立自然人，2026-12-23 owner 拍板），
 #     不存在集内互批不计的账号；空集下作者之外的批准即独立评审。机制保留，将来非空登记同人账号后才生效。
 #   - 作者本人批准不计；路径 owner 集合以 .github/CODEOWNERS 为准。
+# 台账对账（待办 C 轻量口径）：作者集外、缺独立评审时，先查 merge-bypass 台账——已登记视为
+# §bypass 双锁合规旁路（单 owner 路径作者本人无第二 code owner 可批，走双锁留痕），备注不开单；
+# 未登记才开单。零审批 / 自批 / 集内互批是硬违规，台账登记也不免。台账编号口径与
+# scripts/ci/check-merge-bypass-ledger.mjs 一致：只认表格行第 2 列 `#编号`，正文引用不算。
 # 注意：本审计是合入后的事后复核，覆盖面刻意宽于 pr-merge.sh（脚本仅在作者属别名集时判独立评审，
 # 作者集外交由平台 CODEOWNERS 兜）。independent 的定义不得以「与脚本保持一致」为由回退；两侧都要放宽
 # 判据时，以本文件为准并同步改 pr-merge.sh。
-# 判据纯函数的可测副本：scripts/ci/merge-audit-criteria.mjs（--selftest 固化 8 条组合 + 归一化契约）；
+# 判据纯函数的可测副本：scripts/ci/merge-audit-criteria.mjs（--selftest 固化分类夹具 + 归一化 + 台账正则契约）；
 # 改动本文件的分类/文案时必须同步该模块与夹具，离线反证口径不漂移。
 # ────────────────────────────────────────────────────────────────────────────
 
@@ -60,6 +64,15 @@ jobs:
               .split(',').map(s => s.trim()).filter(Boolean).map(s => s.toLowerCase());
             const inAlias = (login) => aliasSet.includes(String(login || '').toLowerCase());
 
+            // bypass 台账路径与 scripts/ci/check-merge-bypass-ledger.mjs 的 LEDGER 常量同源。
+            const LEDGER_PATH = 'docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md';
+            // 只认 markdown 表格行（行首 `|`）第 2 列 `#编号`；正文/原因里随口引用不算。
+            const ledgerHasPr = (text, number) => {
+              if (!text || number == null) return false;
+              const row = new RegExp(`^[ \\t]*\\|[^|\\n]*\\|[ \\t]*#${number}(?![0-9])`, 'm');
+              return row.test(text);
+            };
+
             const author = pr.user && pr.user.login || 'unknown';
             const mergedBy = pr.merged_by && pr.merged_by.login || 'unknown';
 
@@ -83,16 +96,47 @@ jobs:
             const independent = approved.filter(l => l !== author && !inAlias(l));
             const others = approved.filter(l => l !== author);
 
+            // 台账对账：读 main 上的 bypass 台账，查本 PR 是否已登记。读不到按未登记（保守照抓）。
+            let recorded = false;
+            try {
+              const c = await github.rest.repos.getContent({ owner, repo, path: LEDGER_PATH });
+              if (c.data && c.data.content) {
+                const text = Buffer.from(c.data.content, 'base64').toString('utf8');
+                recorded = ledgerHasPr(text, pr.number);
+              }
+            } catch (e) {
+              core.warning(`台账 ${LEDGER_PATH} 读取失败（${e.status || e.message}），按未登记处理`);
+              recorded = false;
+            }
+
             const violations = [];
-            if (approved.length === 0) violations.push('零审批合入（该 PR 从未有过 APPROVED）');
-            else if (independent.length === 0) {
+            let kind = 'compliant';
+            if (approved.length === 0) {
+              violations.push('零审批合入（该 PR 从未有过 APPROVED）');
+              kind = 'zero-approval';
+            } else if (independent.length === 0) {
               if (inAlias(author)) {
                 violations.push(`仅集内互批（作者 ${author} 属别名集 ${aliasSet.join('/')}，无集外独立评审）`);
+                kind = 'alias-mutual';
               } else if (others.length === 0) {
                 violations.push(`仅作者自批（${author}，无他人批准）`);
+                kind = 'self-only';
+              } else if (recorded) {
+                // 集外作者、缺独立评审，但已走 §bypass 双锁并回填台账：合规旁路，备注不开单。
+                kind = 'compliant-bypass';
               } else {
-                violations.push(`批准人均属别名集 ${aliasSet.join('/')}（作者 ${author} 集外），无独立评审`);
+                violations.push(`批准人均非独立评审（作者 ${author} 集外），且未登记 bypass 台账`);
+                kind = 'alias-chain';
               }
+            }
+            if (kind === 'compliant-bypass') {
+              // 已登记 bypass 台账的合规旁路：留备注，不开单、不打标签、不打扰 PR。
+              core.info(`✓ #${pr.number} 已登记 bypass 台账，合规旁路（approved=[${approved.join(',')}]，无集外独立评审）`);
+              await core.summary
+                .addHeading('合并审计：合规旁路（已留台账）')
+                .addRaw(`PR #${pr.number}　作者 \`${author}\`　合并者 \`${mergedBy}\`\n\n已在 merge-bypass 台账登记，缺独立评审属 §bypass 双锁豁免，未开单。`)
+                .write();
+              return;
             }
             if (violations.length === 0) {
               core.info(`✓ #${pr.number} 审批构成合规：approved=[${approved.join(',')}] independent=[${independent.join(',')}]`);
