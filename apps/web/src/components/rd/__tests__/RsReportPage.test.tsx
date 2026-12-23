@@ -85,7 +85,7 @@ describe('RsReportPage', () => {
   });
 
   it('renders phase counts, percentages and monthly trend rows', async () => {
-    mockEndpoints([3, 1, 0], [{ period: '2026-12', project_count: 2 }]);
+    mockEndpoints([3, 1, 0], [{ date: '2026-12', project_count: 2 }]);
     renderWithProviders(<RsReportPage />);
 
     await waitFor(() => {
