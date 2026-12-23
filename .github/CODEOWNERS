@@ -1,46 +1,24 @@
 # 代码所有权（配合 main 分支保护：PR + 1 复审 + CODEOWNERS 复审）
-# 规则：最后匹配的模式优先；下面按"全局兜底 -> 重点模块"顺序书写。
 #
 # 2026-12-23 owner 口径：四个 GitHub 账号均为独立自然人，互不为同人——
-#   paulwy（xingzhai，库所有人 / 第一人，admin）、topmap163（air）、
+#   paulwy（xingzhai，库所有人 / 第一人，admin）、topmap163（air，topmap@163.com）、
 #   hbtykj（runner 8 台）、sqchc2（CHI 个人机）。
-# CODEOWNERS 只登记各路径的复审 owner；认领归属由 PR label（lane:web、lock:* 等）承担，
-# owner 只表示「谁必须批」，不表示「谁负责这块代码」。
 #
-# 路径 owner 划分：
-#   - 后端 / 服务 / 部署 / 运维 / 数据库 / 门禁：@hbtykj（sqchc2 未参与这些模块）；
-#   - 前端 apps/web、apps/mobile：@hbtykj @sqchc2；
-#   - 其余未单列面（docs / examples / tests / 根级配置等）走全局兜底。
+# 扁平互审（2026-12-23 拍板）：不按前后端 / 路径细分 owner。团队小、提交交叉全栈
+# （hbtykj 既改后端也改前端，topmap163 改后端 / 门禁 / CI），按目录把人钉成「前端 owner /
+# 后端 owner」既脱离真实贡献面，又会给单 owner 路径留下结构债。因此全仓只留一条兜底，
+# 列两个集外独立复审人 @hbtykj @topmap163：任何路径的 PR，由这两人中作者之外的一方批准。
+#
+# 语义解耦：CODEOWNERS 只登记「谁必须批」，不表示「谁负责这块代码」；认领 / 分工归属由
+# PR label（lane:web、lock:* 等）与车道守望脚本承担，不在本文件表达。
 #
 # 自批不计：作者本人 approve 既不算 required_approving_review_count，也不算 code-owner
-# 复审。某路径只有 1 个 owner 时，该作者作作者的 PR 结构上永远满足不了 code-owner 复审，
-# 只能走 §bypass 双锁（TOPEMS_MERGE_BYPASS="原因" TOPEMS_ALLOW_RULESET_BYPASS=1
-# scripts/pr-merge.sh <PR> --admin，见 docs/ci/merge-bypass-runbook.md）并回填台账。
+# 复审。兜底列 ≥2 个不同账号，作者本人被剔除后仍有另一方可批，不会出现单 owner 路径
+# 结构上凑不齐复审的情况。若确实无人可批，只能走 §bypass 双锁（TOPEMS_MERGE_BYPASS="原因"
+# TOPEMS_ALLOW_RULESET_BYPASS=1 scripts/pr-merge.sh <PR> --admin，见
+# docs/ci/merge-bypass-runbook.md）并回填台账。
 #
-# 既有债（有意保留，非疏漏）：后端 / 门禁 / 数据库条目仍单 owner @hbtykj，规范要求每条
-# pattern ≥2 个不同 owner；第二位后端 owner 到位前，这些条目按豁免处理——该路径作者自批
-# 结构上满足不了 code-owner 复审，只能走 §bypass 双锁并回填台账，不把 sqchc2 强加给其后端模块。
-#
-# 全局兜底：文档 / 示例 / 测试 / 根级配置等未单列的非生产面。注意这半边与后端收窄是**有意
-# 置换**：后端/部署/运维面从兜底剥离、只认 @hbtykj；兜底本身由 @hbtykj @sqchc2 双 owner 复审。
-*  @hbtykj @sqchc2
+# 未进兜底的账号：paulwy 为 admin（库所有人），不列入以避免 owner 自审张力；sqchc2 的前端
+# 车道守望另由 label / scripts/pr-web-lane.sh 承担，不参与本复审兜底。
 
-# ── 后端 / 服务 / 部署 / 运维 / 数据库 / 门禁（单 owner @hbtykj）──
-/svc/                 @hbtykj
-/deploy/              @hbtykj
-/ops/                 @hbtykj
-/config/              @hbtykj
-/database/            @hbtykj
-/migrations_deferred/ @hbtykj
-/patches/             @hbtykj
-/vendor/              @hbtykj
-/scripts/             @hbtykj
-/scripts/release/     @hbtykj
-/scripts/ops/         @hbtykj
-/.github/             @hbtykj
-# 根级生产备份 / 运维脚本
-/*.sh                 @hbtykj
-
-# ── 前端车道（sqchc2 认领 apps/web、apps/mobile；复审 hbtykj + sqchc2）──
-/apps/web/            @hbtykj @sqchc2
-/apps/mobile/         @hbtykj @sqchc2
+*  @hbtykj @topmap163

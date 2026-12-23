@@ -1,17 +1,16 @@
 #!/usr/bin/env node
 /**
- * CODEOWNERS 路径归属与别名默认值防回归断言（离线，毫秒级，不联网）。
+ * CODEOWNERS 兜底 owner 集合与别名默认值防回归断言（离线，毫秒级，不联网）。
  *
- * 背景（2026-12-23）：PR #2145 评审指出 `*` 兜底若覆盖后端 / 部署 / 运维面，会让
- * 前端 owner 一人满足后端模块的 code-owner 复审，与 owner 划分自相矛盾。本脚本把下列
- * 口径固化成可回归的断言，避免下次改 CODEOWNERS 时悄悄把兜底放宽：
+ * 背景（2026-12-23）：CODEOWNERS 改为扁平互审——不按前后端 / 路径细分，全仓只留一条
+ * 兜底 `*`，列两个集外独立复审人 `@hbtykj @topmap163`。本脚本把下列口径固化成可回归
+ * 断言，避免下次改 CODEOWNERS 时悄悄退回单 owner 结构债或错配复审人：
  *
- *   1. 样本路径 owner 集合：最后匹配的 pattern 决定 owner；断言 14 条样本落在预期集合上。
- *      样本必须**逐条覆盖 CODEOWNERS 里所有单 owner `@hbtykj` 的目录 pattern**
- *      （svc / deploy / scripts / database / config / ops / .github / vendor / patches /
- *      migrations_deferred / 根 *.sh），否则删掉这些行后路径回落到 `*`（放宽）也判不出来——
- *      2026-12-23 #2145 评审实测过：删 7 行后旧 7 条样本仍 exit=0。
- *   2. 别名默认值一致：scripts/pr-merge.sh 与 .github/workflows/merge-audit.yml 的
+ *   1. 兜底 owner 集合：`*` pattern 必须恰好是预期的两个不同账号；单人兜底（结构上凑不齐
+ *      复审）或错配成其他账号都判红。
+ *   2. 样本路径 owner 集合：最后匹配的 pattern 决定 owner；断言 16 条样本（覆盖后端 / 前端 /
+ *      脚本 / 部署 / DB / 配置 / 运维 / CI / 文档 / 示例）都落在兜底两人集合上。
+ *   3. 别名默认值一致：scripts/pr-merge.sh 与 .github/workflows/merge-audit.yml 的
  *      SELF_ALIAS 默认值必须同源；两份不一致是硬红，非空只提示（非空代表已登记同人，
  *      须同步注释与台账依据）。当前四账号 paulwy / topmap163 / hbtykj / sqchc2 皆独立，
  *      两份默认值应为空。
@@ -84,24 +83,27 @@ function parseCodeowners(text) {
   return entries;
 }
 
-/** 样本断言表：路径 → 期望 owner 集合（排序后比较）。每条单 owner pattern 必须至少一条样本。 */
+/** 扁平互审兜底的预期复审人（排序后比较）。作者被剔除后另一人可批，≥2 个不同账号。 */
+const EXPECTED_OWNERS = ['hbtykj', 'topmap163'];
+
+/** 样本断言表：路径 → 期望 owner 集合（排序后比较）。覆盖后端/前端/脚本/部署/DB/配置/运维/CI/文档/示例。 */
 const SAMPLES = [
-  ['svc/hrm/src/employee.rs', ['hbtykj']],
-  ['deploy/k8s/topems.yaml', ['hbtykj']],
-  ['scripts/ci/check-x.sh', ['hbtykj']],
-  ['scripts/release/bump.sh', ['hbtykj']],
-  ['backup-topems.sh', ['hbtykj']],
-  ['database/migrations/0001_init.sql', ['hbtykj']],
-  ['config/default.toml', ['hbtykj']],
-  ['ops/runbooks/deploy.md', ['hbtykj']],
-  ['.github/workflows/ci.yml', ['hbtykj']],
-  ['vendor/README.lock', ['hbtykj']],
-  ['patches/0001-fix.patch', ['hbtykj']],
-  ['migrations_deferred/x.sql', ['hbtykj']],
-  ['apps/web/src/App.tsx', ['hbtykj', 'sqchc2']],
-  ['apps/mobile/src/main.ts', ['hbtykj', 'sqchc2']],
-  ['docs/developer/git-workflow.md', ['hbtykj', 'sqchc2']],
-  ['examples/demo/README.md', ['hbtykj', 'sqchc2']],
+  ['svc/hrm/src/employee.rs', EXPECTED_OWNERS],
+  ['deploy/k8s/topems.yaml', EXPECTED_OWNERS],
+  ['scripts/ci/check-x.sh', EXPECTED_OWNERS],
+  ['scripts/release/bump.sh', EXPECTED_OWNERS],
+  ['backup-topems.sh', EXPECTED_OWNERS],
+  ['database/migrations/0001_init.sql', EXPECTED_OWNERS],
+  ['config/default.toml', EXPECTED_OWNERS],
+  ['ops/runbooks/deploy.md', EXPECTED_OWNERS],
+  ['.github/workflows/ci.yml', EXPECTED_OWNERS],
+  ['vendor/README.lock', EXPECTED_OWNERS],
+  ['patches/0001-fix.patch', EXPECTED_OWNERS],
+  ['migrations_deferred/x.sql', EXPECTED_OWNERS],
+  ['apps/web/src/App.tsx', EXPECTED_OWNERS],
+  ['apps/mobile/src/main.ts', EXPECTED_OWNERS],
+  ['docs/developer/git-workflow.md', EXPECTED_OWNERS],
+  ['examples/demo/README.md', EXPECTED_OWNERS],
 ];
 
 function checkSamples(entries) {
@@ -112,6 +114,24 @@ function checkSamples(entries) {
     if (JSON.stringify(got) !== JSON.stringify(wantSorted)) {
       failures.push(`${path} → owner {${got.join(',')}}，期望 {${wantSorted.join(',')}}`);
     }
+  }
+  return failures;
+}
+
+/** 兜底 `*` 行必须恰好是预期的两个复审人；单人兜底（结构债）或缺兜底行都判红。 */
+function checkFallbackOwners(entries) {
+  const failures = [];
+  const fallback = entries.find((e) => e.pattern === '*');
+  if (!fallback) {
+    failures.push('缺少全局兜底 `*` CODEOWNERS 行');
+    return failures;
+  }
+  const got = [...new Set(fallback.owners)].sort();
+  const want = [...EXPECTED_OWNERS].sort();
+  if (got.length < 2) {
+    failures.push(`兜底仅 ${got.length} 个 owner {${got.join(',')}}：作者自批不计，单人兜底结构上凑不齐复审`);
+  } else if (JSON.stringify(got) !== JSON.stringify(want)) {
+    failures.push(`兜底 owner {${got.join(',')}}，期望 {${want.join(',')}}`);
   }
   return failures;
 }
@@ -160,41 +180,19 @@ function checkAliasDefaults(mergeShText, auditYmlText) {
 function runAgainst(entries, mergeShText, auditYmlText) {
   const alias = checkAliasDefaults(mergeShText, auditYmlText);
   return {
-    failures: [...checkSamples(entries), ...alias.failures],
+    failures: [...checkFallbackOwners(entries), ...checkSamples(entries), ...alias.failures],
     warnings: alias.warnings,
   };
 }
 
 if (SELFTEST) {
-  // 夹具必须与真实 CODEOWNERS 同形：样本表逐条覆盖单 owner pattern，夹具缺一条就会误报。
-  const goodLines = [
-    '# 兜底',
-    '*  @hbtykj @sqchc2',
-    '/svc/  @hbtykj',
-    '/deploy/  @hbtykj',
-    '/ops/  @hbtykj',
-    '/config/  @hbtykj',
-    '/database/  @hbtykj',
-    '/migrations_deferred/  @hbtykj',
-    '/patches/  @hbtykj',
-    '/vendor/  @hbtykj',
-    '/scripts/  @hbtykj',
-    '/scripts/release/  @hbtykj',
-    '/.github/  @hbtykj',
-    '/*.sh  @hbtykj',
-    '/apps/web/  @hbtykj @sqchc2',
-    '/apps/mobile/  @hbtykj @sqchc2',
-  ];
-  const goodText = goodLines.join('\n');
-  const badText = [
-    '# 兜底越权：后端路径被兜底吞掉',
-    '*  @hbtykj @sqchc2',
+  // 夹具必须与真实 CODEOWNERS 同形：扁平兜底两人，样本表覆盖各类路径。
+  const goodText = [
+    '# 扁平互审兜底',
+    '*  @hbtykj @topmap163',
   ].join('\n');
-  // 回归夹具：#2145 前 7 条单 owner pattern 没有任何样本，删掉后路径回落 `*`（放宽）仍判绿。
-  // 这条夹具把「删掉这些行必须红」钉住，样本表被谁裁短都会在这里先炸。
-  const droppedText = goodLines
-    .filter((l) => !/^\/(ops|config|database|migrations_deferred|patches|vendor)\/|^\/\.github\//.test(l))
-    .join('\n');
+  const badSingleText = '*  @hbtykj';
+  const badMismatchText = '*  @hbtykj @sqchc2';
   const goodSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-}"';
   const goodYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || '' }}";
   const staleSh = "SELF_ALIAS=\"${TOPEMS_SELF_ACCOUNTS:-paulwy,topmap163}\"";
@@ -202,9 +200,9 @@ if (SELFTEST) {
   const pairedYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'paulwy,topmap163' }}";
 
   const cases = [
-    ['合规 CODEOWNERS + 空别名默认值', goodText, goodSh, goodYml, 0],
-    ['兜底越权吞后端路径', badText, goodSh, goodYml, 1],
-    ['删掉单 owner pattern（回落兜底放宽）必须红', droppedText, goodSh, goodYml, 1],
+    ['合规扁平兜底 + 空别名默认值', goodText, goodSh, goodYml, 0],
+    ['兜底单人（结构债）必须红', badSingleText, goodSh, goodYml, 1],
+    ['兜底错配复审人必须红', badMismatchText, goodSh, goodYml, 1],
     ['两份别名默认值不一致', goodText, staleSh, goodYml, 1],
     ['两份一致地登记同人（仅 warning，不阻断）', goodText, pairedSh, pairedYml, 0],
   ];
@@ -216,7 +214,7 @@ if (SELFTEST) {
     if (!ok) { fail = 1; failures.forEach((f) => console.log(`      - ${f}`)); }
   }
   if (fail) { console.error('SELFTEST FAIL：判据不成立'); process.exit(1); }
-  console.log(`SELFTEST PASS：${cases.length} 条夹具（合规 / 兜底越权 / 单 owner 被删 / 一致性失配 / 同人登记仅提示）`);
+  console.log(`SELFTEST PASS：${cases.length} 条夹具（合规兜底 / 单人兜底 / 错配复审人 / 一致性失配 / 同人登记仅提示）`);
   process.exit(0);
 }
 
