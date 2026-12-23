@@ -1,10 +1,12 @@
 import apiClient from '../client';
 import type { ApiResponse, PaginatedResponse } from '../client';
 import type { Route, CreateRouteRequest, UpdateRouteRequest, PaginationParams } from './types';
+import { normalizeTmsListEnvelope } from './listEnvelope';
 
 export const routeApi = {
   list: async (params?: PaginationParams): Promise<ApiResponse<PaginatedResponse<Route>>> => {
-    return apiClient.tms.get('/routes', { params });
+    const res = await apiClient.tms.get('/routes', { params });
+    return normalizeTmsListEnvelope<Route>(res, 'routes');
   },
 
   get: async (id: string): Promise<ApiResponse<Route>> => {

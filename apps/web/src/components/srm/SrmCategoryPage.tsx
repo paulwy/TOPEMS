@@ -4,6 +4,7 @@ import type { CrudApiAdapter } from '@/components/templates/CrudPage';
 import { categorySchema } from '@/schemas/srm';
 import { supplierCategoryApi } from '@/api/srm';
 import type { SupplierCategory as ApiSupplierCategory } from '@/api/srm/supplierCategory';
+import { unwrapList } from './unwrapList';
 import { Box, Card, CardContent, Typography, useTheme } from '@mui/material';
 import { FolderTree } from 'lucide-react';
 import { designTokens } from '@/theme/tokens';
@@ -43,7 +44,7 @@ const categoryApiAdapter: CrudApiAdapter = {
       page_size: pageSize,
       search,
     });
-    const items = res.data?.items || [];
+    const items = unwrapList<ApiSupplierCategory>(res.data, 'categories');
     return {
       data: items.map(toPageModel) as unknown as Record<string, unknown>[],
       total: res.data?.total ?? items.length,

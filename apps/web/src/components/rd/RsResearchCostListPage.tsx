@@ -53,7 +53,8 @@ const RsResearchCostListPage: React.FC = () => {
           page: params?.page as number | undefined,
           page_size: params?.pageSize as number | undefined,
         });
-        const items = res.data?.items ?? [];
+        const d = res.data as { costs?: ResearchCost[]; items?: ResearchCost[] } | undefined;
+        const items = d?.costs ?? d?.items ?? [];
         return { data: items, total: res.data?.total ?? items.length };
       },
       get: async (id) => {

@@ -8,10 +8,12 @@ import type {
   ApprovalResponse,
   PaginationParams,
 } from './types';
+import { normalizeTmsListEnvelope } from './listEnvelope';
 
 export const vehicleApi = {
   list: async (params?: PaginationParams): Promise<ApiResponse<PaginatedResponse<Vehicle>>> => {
-    return apiClient.tms.get('/vehicles', { params });
+    const res = await apiClient.tms.get('/vehicles', { params });
+    return normalizeTmsListEnvelope<Vehicle>(res, 'vehicles');
   },
 
   get: async (id: string): Promise<ApiResponse<Vehicle>> => {
