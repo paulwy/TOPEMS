@@ -795,6 +795,18 @@ pre-commit:
         [ -z "$STAGED" ] && exit 0
         node scripts/ci/check-silent-fallback.mjs --staged
 
+    # [Gate SC] 兜底路由与真 handler 的启动期 panic 守卫（2026-12-22 发布事故）：
+    # `notification_extra_router` 合进 `notification_router` 后四组 NOTIF_STUB_* 没剪枝，
+    # axum 同方法同路径重复注册 → 进程直接 panic，只能靠快车道冒烟挡住，白烧一轮 30 分钟构建。
+    # 判据：同一 Router 树（.merge 进来的算同树）内 STUB 与真路由归一化({x}→{})后交集必须为 0；
+    # 常量改名/结构解析不出时判据失效置红，不静默放行。
+    stub-route-collision:
+      tags: rust axum routes
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^svc/server/src/modules/.*\.rs$|^scripts/ci/check-notification-stub-collision\.mjs$' || true)
+        [ -z "$STAGED" ] && exit 0
+        node scripts/ci/check-notification-stub-collision.mjs
+
     # [Gate RT] 请求事务门禁（§17.2）：bare_txn / own_txn 按服务只减不增
     request-txn:
       tags: database rust transaction
