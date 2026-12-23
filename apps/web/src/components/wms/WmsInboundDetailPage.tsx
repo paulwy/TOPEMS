@@ -240,65 +240,65 @@ export default function WmsInboundDetailPage() {
 
   return (
     <DetailPageTemplate
-        emptyState={{ show: !loading && !order }}
-        title={i18n.t('wms:wms_inbound_detail_page.v0_3', { v0: order.order_number })}
-        subtitle={i18n.t('wms:wms_inbound_detail_page.v0_2', {
+      emptyState={{ show: !loading && !order }}
+      title={i18n.t('wms:wms_inbound_detail_page.v0_3', { v0: order.order_number })}
+      subtitle={i18n.t('wms:wms_inbound_detail_page.v0_2', {
+        v0: formatDate(order.created_at),
+      })}
+      detailItemName={order.order_number}
+      headerContent={
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <WmsStatusBadge
+            fsm='inbound'
+            status={order.status}
+          />
+          <WmsFSMActionButtons
+            fsm='inbound'
+            currentStatus={order.status}
+            onAction={handleAction}
+            disabled={actionLoading}
+          />
+        </Box>
+      }
+      infoCard={{
+        title: order.order_number,
+        subtitle: i18n.t('wms:wms_inbound_detail_page.v0_2', {
           v0: formatDate(order.created_at),
-        })}
-        detailItemName={order.order_number}
-        headerContent={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <WmsStatusBadge
-              fsm='inbound'
-              status={order.status}
-            />
-            <WmsFSMActionButtons
-              fsm='inbound'
-              currentStatus={order.status}
-              onAction={handleAction}
-              disabled={actionLoading}
-            />
-          </Box>
-        }
-        infoCard={{
-          title: order.order_number,
-          subtitle: i18n.t('wms:wms_inbound_detail_page.v0_2', {
-            v0: formatDate(order.created_at),
-          }),
-          tags: [order.warehouse_name ?? '-', order.supplier_name ?? '-'],
-          stats: [
-            {
-              label: i18n.t('pages.wms_inbound_detail_page.k8'),
-              value: `¥${(order.total_amount ?? 0).toLocaleString()}`,
-            },
-            {
-              label: i18n.t('wms:wms_inbound_detail_page.k1'),
-              value: `${order.total_quantity ?? 0} / ${order.received_quantity ?? 0}`,
-            },
-          ],
-        }}
-        sections={[
+        }),
+        tags: [order.warehouse_name ?? '-', order.supplier_name ?? '-'],
+        stats: [
           {
-            id: 'summary',
-            title: i18n.t('pages.wms_inbound_detail_page.k9'),
-            content: (
-              <DataTable
-                columns={columns}
-                data={itemsData}
-                searchKey='material_name'
-                showSearch={false}
-                showExport={false}
-                enablePagination={false}
-                striped
-              />
-            ),
+            label: i18n.t('pages.wms_inbound_detail_page.k8'),
+            value: `¥${(order.total_amount ?? 0).toLocaleString()}`,
           },
           {
-            id: 'timeline',
-            title: i18n.t('pages.wms_inbound_detail_page.k19'),
-            content: <StatusTimeline items={timelineItems} />,
+            label: i18n.t('wms:wms_inbound_detail_page.k1'),
+            value: `${order.total_quantity ?? 0} / ${order.received_quantity ?? 0}`,
           },
-        ]}
-      />
+        ],
+      }}
+      sections={[
+        {
+          id: 'summary',
+          title: i18n.t('pages.wms_inbound_detail_page.k9'),
+          content: (
+            <DataTable
+              columns={columns}
+              data={itemsData}
+              searchKey='material_name'
+              showSearch={false}
+              showExport={false}
+              enablePagination={false}
+              striped
+            />
+          ),
+        },
+        {
+          id: 'timeline',
+          title: i18n.t('pages.wms_inbound_detail_page.k19'),
+          content: <StatusTimeline items={timelineItems} />,
+        },
+      ]}
+    />
   );
 }

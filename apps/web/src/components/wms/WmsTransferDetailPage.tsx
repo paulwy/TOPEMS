@@ -243,59 +243,59 @@ export default function WmsTransferDetailPage() {
 
   return (
     <DetailPageTemplate
-        emptyState={{ show: !loading && !transfer }}
-        title={i18n.t('wms:wms_transfer_detail_page.v0_4', { v0: transfer.order_number })}
-        subtitle={i18n.t('wms:wms_transfer_detail_page.v0_3', {
+      emptyState={{ show: !loading && !transfer }}
+      title={i18n.t('wms:wms_transfer_detail_page.v0_4', { v0: transfer.order_number })}
+      subtitle={i18n.t('wms:wms_transfer_detail_page.v0_3', {
+        v0: formatDate(transfer.created_at),
+      })}
+      detailItemName={transfer.order_number}
+      headerContent={
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <WmsStatusBadge
+            fsm='transfer'
+            status={transfer.status}
+          />
+          <WmsFSMActionButtons
+            fsm='transfer'
+            currentStatus={transfer.status}
+            onAction={handleAction}
+            disabled={actionLoading}
+          />
+        </Box>
+      }
+      infoCard={{
+        title: transfer.order_number,
+        subtitle: i18n.t('wms:wms_transfer_detail_page.v0_3', {
           v0: formatDate(transfer.created_at),
-        })}
-        detailItemName={transfer.order_number}
-        headerContent={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <WmsStatusBadge
-              fsm='transfer'
-              status={transfer.status}
-            />
-            <WmsFSMActionButtons
-              fsm='transfer'
-              currentStatus={transfer.status}
-              onAction={handleAction}
-              disabled={actionLoading}
-            />
-          </Box>
-        }
-        infoCard={{
-          title: transfer.order_number,
-          subtitle: i18n.t('wms:wms_transfer_detail_page.v0_3', {
-            v0: formatDate(transfer.created_at),
-          }),
-          tags: [transfer.from_warehouse_name ?? '-', transfer.to_warehouse_name ?? '-'],
-          stats: [
-            {
-              label: i18n.t('wms:wms_transfer_detail_page.k2'),
-              value: transfer.transfer_type ?? i18n.t('pages.wms_transfer_detail_page.k2'),
-            },
-            {
-              label: i18n.t('wms:wms_transfer_detail_page.k1'),
-              value: `${transfer.transporter ?? '-'} / ${transfer.tracking_number ?? '-'}`,
-            },
-            {
-              label: i18n.t('wms:wms_transfer_detail_page.k0'),
-              value: `${transfer.total_quantity ?? 0} · ${transfer.planned_date?.slice(0, 10) ?? '-'}`,
-            },
-          ],
-        }}
-        sections={[
+        }),
+        tags: [transfer.from_warehouse_name ?? '-', transfer.to_warehouse_name ?? '-'],
+        stats: [
           {
-            id: 'route',
-            title: i18n.t('pages.wms_transfer_detail_page.k8'),
-            content: <TransferRouteCard transfer={transfer} />,
+            label: i18n.t('wms:wms_transfer_detail_page.k2'),
+            value: transfer.transfer_type ?? i18n.t('pages.wms_transfer_detail_page.k2'),
           },
           {
-            id: 'details',
-            title: i18n.t('pages.wms_transfer_detail_page.k3'),
-            content: <TransferDetails transfer={transfer} />,
+            label: i18n.t('wms:wms_transfer_detail_page.k1'),
+            value: `${transfer.transporter ?? '-'} / ${transfer.tracking_number ?? '-'}`,
           },
-        ]}
-      />
+          {
+            label: i18n.t('wms:wms_transfer_detail_page.k0'),
+            value: `${transfer.total_quantity ?? 0} · ${transfer.planned_date?.slice(0, 10) ?? '-'}`,
+          },
+        ],
+      }}
+      sections={[
+        {
+          id: 'route',
+          title: i18n.t('pages.wms_transfer_detail_page.k8'),
+          content: <TransferRouteCard transfer={transfer} />,
+        },
+        {
+          id: 'details',
+          title: i18n.t('pages.wms_transfer_detail_page.k3'),
+          content: <TransferDetails transfer={transfer} />,
+        },
+      ]}
+    />
   );
 }

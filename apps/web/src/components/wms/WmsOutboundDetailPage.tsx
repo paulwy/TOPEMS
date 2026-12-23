@@ -178,54 +178,54 @@ export default function WmsOutboundDetailPage() {
 
   return (
     <DetailPageTemplate
-        emptyState={{ show: !loading && !order }}
-        title={i18n.t('wms:wms_outbound_detail_page.v0_3', { v0: order.order_number })}
-        subtitle={i18n.t('wms:wms_outbound_detail_page.v0_2', { v0: order.customer_name ?? '-' })}
-        detailItemName={order.order_number}
-        headerContent={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <WmsStatusBadge
-              fsm='outbound'
-              status={order.status}
-            />
-            <WmsFSMActionButtons
-              fsm='outbound'
-              currentStatus={order.status}
-              onAction={handleAction}
-              disabled={actionLoading}
-            />
-          </Box>
-        }
-        infoCard={{
-          title: order.order_number,
-          subtitle: i18n.t('wms:wms_outbound_detail_page.v0_2', { v0: order.customer_name ?? '-' }),
-          tags: [order.warehouse_name ?? '-', order.carrier ?? '-'],
-          stats: [
-            {
-              label: i18n.t('pages.wms_outbound_detail_page.k7'),
-              value: order.warehouse_name ?? '-',
-            },
-            {
-              label: i18n.t('wms:wms_outbound_detail_page.k1'),
-              value: `${order.carrier ?? '-'} / ${order.tracking_number ?? '-'}`,
-            },
-            {
-              label: i18n.t('wms:wms_outbound_detail_page.k0'),
-              value: `${order.picked_quantity ?? 0} / ${order.shipped_quantity ?? 0}`,
-            },
-            {
-              label: i18n.t('pages.wms_outbound_detail_page.k8'),
-              value: `¥${(order.total_amount ?? 0).toLocaleString()}`,
-            },
-          ],
-        }}
-        sections={[
+      emptyState={{ show: !loading && !order }}
+      title={i18n.t('wms:wms_outbound_detail_page.v0_3', { v0: order.order_number })}
+      subtitle={i18n.t('wms:wms_outbound_detail_page.v0_2', { v0: order.customer_name ?? '-' })}
+      detailItemName={order.order_number}
+      headerContent={
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <WmsStatusBadge
+            fsm='outbound'
+            status={order.status}
+          />
+          <WmsFSMActionButtons
+            fsm='outbound'
+            currentStatus={order.status}
+            onAction={handleAction}
+            disabled={actionLoading}
+          />
+        </Box>
+      }
+      infoCard={{
+        title: order.order_number,
+        subtitle: i18n.t('wms:wms_outbound_detail_page.v0_2', { v0: order.customer_name ?? '-' }),
+        tags: [order.warehouse_name ?? '-', order.carrier ?? '-'],
+        stats: [
           {
-            id: 'progress',
-            title: i18n.t('pages.wms_outbound_detail_page.k6'),
-            content: <StageProgress stageIndex={stageIndex} />,
+            label: i18n.t('pages.wms_outbound_detail_page.k7'),
+            value: order.warehouse_name ?? '-',
           },
-        ]}
-      />
+          {
+            label: i18n.t('wms:wms_outbound_detail_page.k1'),
+            value: `${order.carrier ?? '-'} / ${order.tracking_number ?? '-'}`,
+          },
+          {
+            label: i18n.t('wms:wms_outbound_detail_page.k0'),
+            value: `${order.picked_quantity ?? 0} / ${order.shipped_quantity ?? 0}`,
+          },
+          {
+            label: i18n.t('pages.wms_outbound_detail_page.k8'),
+            value: `¥${(order.total_amount ?? 0).toLocaleString()}`,
+          },
+        ],
+      }}
+      sections={[
+        {
+          id: 'progress',
+          title: i18n.t('pages.wms_outbound_detail_page.k6'),
+          content: <StageProgress stageIndex={stageIndex} />,
+        },
+      ]}
+    />
   );
 }

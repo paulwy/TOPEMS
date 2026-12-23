@@ -264,68 +264,68 @@ export default function WmsInventoryMovementDetailPage() {
   const matCode = move.material_code ?? 'SKU-1000';
   return (
     <DetailPageTemplate
-        emptyState={{ show: !loading && !move }}
-        title={i18n.t('wms:wms_inventory_movement_detail_page.v0_5', {
-          v0: move.movement_number ?? move.movement_no,
-        })}
-        subtitle={i18n.t('wms:wms_inventory_movement_detail_page.k4', {
+      emptyState={{ show: !loading && !move }}
+      title={i18n.t('wms:wms_inventory_movement_detail_page.v0_5', {
+        v0: move.movement_number ?? move.movement_no,
+      })}
+      subtitle={i18n.t('wms:wms_inventory_movement_detail_page.k4', {
+        v0: i18n.t('pages.wms_inventory_movement_detail_page.k1'),
+        v1: move.movement_type ?? i18n.t('pages.wms_inventory_movement_detail_page.k0'),
+        v2: formatDate(move.created_at),
+      })}
+      detailItemName={move.movement_number ?? move.movement_no}
+      headerContent={
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <WmsStatusBadge
+            fsm='movement'
+            status={move.status}
+          />
+        </Box>
+      }
+      infoCard={{
+        title: move.movement_number ?? move.movement_no,
+        subtitle: i18n.t('wms:wms_inventory_movement_detail_page.k4', {
           v0: i18n.t('pages.wms_inventory_movement_detail_page.k1'),
           v1: move.movement_type ?? i18n.t('pages.wms_inventory_movement_detail_page.k0'),
           v2: formatDate(move.created_at),
-        })}
-        detailItemName={move.movement_number ?? move.movement_no}
-        headerContent={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <WmsStatusBadge
-              fsm='movement'
-              status={move.status}
-            />
-          </Box>
-        }
-        infoCard={{
-          title: move.movement_number ?? move.movement_no,
-          subtitle: i18n.t('wms:wms_inventory_movement_detail_page.k4', {
-            v0: i18n.t('pages.wms_inventory_movement_detail_page.k1'),
-            v1: move.movement_type ?? i18n.t('pages.wms_inventory_movement_detail_page.k0'),
-            v2: formatDate(move.created_at),
-          }),
-          tags: [move.warehouse_name ?? '-'],
-          stats: [
-            {
-              label: i18n.t('wms:wms_inventory_movement_detail_page.k1'),
-              value: matCode,
-            },
-            {
-              label: i18n.t('pages.wms_inventory_movement_detail_page.k3'),
-              value: String(move.quantity ?? move.total_quantity ?? 0),
-            },
-            {
-              label: i18n.t('pages.wms_inventory_movement_detail_page.k4'),
-              value: move.batch_number ?? 'B202410-001',
-            },
-            {
-              label: i18n.t('pages.wms_inventory_movement_detail_page.k5'),
-              value: String(serials.length),
-            },
-          ],
-        }}
-        sections={[
+        }),
+        tags: [move.warehouse_name ?? '-'],
+        stats: [
           {
-            id: 'route',
-            title: i18n.t('pages.wms_inventory_movement_detail_page.k0'),
-            content: <MovementRouteCard move={move} />,
+            label: i18n.t('wms:wms_inventory_movement_detail_page.k1'),
+            value: matCode,
           },
           {
-            id: 'serials',
-            title: i18n.t('pages.wms_inventory_movement_detail_page.k6'),
-            content: <SerialNumbers serials={serials} />,
+            label: i18n.t('pages.wms_inventory_movement_detail_page.k3'),
+            value: String(move.quantity ?? move.total_quantity ?? 0),
           },
           {
-            id: 'timeline',
-            title: i18n.t('pages.wms_inventory_movement_detail_page.k7'),
-            content: <OperationTimeline move={move} />,
+            label: i18n.t('pages.wms_inventory_movement_detail_page.k4'),
+            value: move.batch_number ?? 'B202410-001',
           },
-        ]}
-      />
+          {
+            label: i18n.t('pages.wms_inventory_movement_detail_page.k5'),
+            value: String(serials.length),
+          },
+        ],
+      }}
+      sections={[
+        {
+          id: 'route',
+          title: i18n.t('pages.wms_inventory_movement_detail_page.k0'),
+          content: <MovementRouteCard move={move} />,
+        },
+        {
+          id: 'serials',
+          title: i18n.t('pages.wms_inventory_movement_detail_page.k6'),
+          content: <SerialNumbers serials={serials} />,
+        },
+        {
+          id: 'timeline',
+          title: i18n.t('pages.wms_inventory_movement_detail_page.k7'),
+          content: <OperationTimeline move={move} />,
+        },
+      ]}
+    />
   );
 }

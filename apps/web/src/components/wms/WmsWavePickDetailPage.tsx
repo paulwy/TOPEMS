@@ -243,89 +243,89 @@ export default function WmsWavePickDetailPage() {
 
   return (
     <DetailPageTemplate
-        emptyState={{ show: !loading && !wave }}
-        title={i18n.t('wms:wms_wave_pick_detail_page.v0_0', { v0: wave.wave_pick_number })}
-        subtitle={i18n.t('wms:wms_wave_pick_detail_page.v0_1', {
+      emptyState={{ show: !loading && !wave }}
+      title={i18n.t('wms:wms_wave_pick_detail_page.v0_0', { v0: wave.wave_pick_number })}
+      subtitle={i18n.t('wms:wms_wave_pick_detail_page.v0_1', {
+        v0: formatDate(wave.created_at),
+      })}
+      detailItemName={wave.wave_pick_number}
+      headerContent={
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <WmsStatusBadge
+            fsm='wavepick'
+            status={wave.status}
+          />
+        </Box>
+      }
+      infoCard={{
+        title: wave.wave_pick_number,
+        subtitle: i18n.t('wms:wms_wave_pick_detail_page.v0_1', {
           v0: formatDate(wave.created_at),
-        })}
-        detailItemName={wave.wave_pick_number}
-        headerContent={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <WmsStatusBadge
-              fsm='wavepick'
-              status={wave.status}
-            />
-          </Box>
-        }
-        infoCard={{
-          title: wave.wave_pick_number,
-          subtitle: i18n.t('wms:wms_wave_pick_detail_page.v0_1', {
-            v0: formatDate(wave.created_at),
-          }),
-          tags: [picker],
-          stats: [
-            {
-              label: i18n.t('pages.wms_wave_pick_detail_page.k7'),
-              value: picker,
-            },
-            {
-              label: i18n.t('pages.wms_wave_pick_detail_page.k8'),
-              value: String(orders.length),
-            },
-            {
-              label: i18n.t('wms.wavePickDetail.k2'),
-              value: `${progress.picked} / ${progress.total}`,
-            },
-            {
-              label: i18n.t('pages.wms_wave_pick_detail_page.k9'),
-              value: `${progress.pct}%`,
-            },
-          ],
-        }}
-        sections={[
+        }),
+        tags: [picker],
+        stats: [
           {
-            id: 'progress',
-            title: i18n.t('pages.wms_wave_pick_detail_page.k10'),
-            content: (
-              <Box>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                  <Typography
-                    variant='body2'
-                    sx={{ fontWeight: 500 }}
-                  >
-                    {i18n.t('pages.wms_wave_pick_detail_page.k10')}
-                  </Typography>
-                  <Typography
-                    variant='body2'
-                    color='text.secondary'
-                  >
-                    {progress.picked} / {progress.total}（{progress.pct}%）
-                  </Typography>
-                </Box>
-                <LinearProgress
-                  variant='determinate'
-                  value={progress.pct}
-                  sx={{ height: 12, borderRadius: 'var(--radius-md, 8px)' }}
-                />
+            label: i18n.t('pages.wms_wave_pick_detail_page.k7'),
+            value: picker,
+          },
+          {
+            label: i18n.t('pages.wms_wave_pick_detail_page.k8'),
+            value: String(orders.length),
+          },
+          {
+            label: i18n.t('wms.wavePickDetail.k2'),
+            value: `${progress.picked} / ${progress.total}`,
+          },
+          {
+            label: i18n.t('pages.wms_wave_pick_detail_page.k9'),
+            value: `${progress.pct}%`,
+          },
+        ],
+      }}
+      sections={[
+        {
+          id: 'progress',
+          title: i18n.t('pages.wms_wave_pick_detail_page.k10'),
+          content: (
+            <Box>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+                <Typography
+                  variant='body2'
+                  sx={{ fontWeight: 500 }}
+                >
+                  {i18n.t('pages.wms_wave_pick_detail_page.k10')}
+                </Typography>
+                <Typography
+                  variant='body2'
+                  color='text.secondary'
+                >
+                  {progress.picked} / {progress.total}（{progress.pct}%）
+                </Typography>
               </Box>
-            ),
-          },
-          {
-            id: 'orders',
-            title: i18n.t('pages.wms_wave_pick_detail_page.k11'),
-            content: (
-              <DataTable
-                columns={columns}
-                data={ordersData}
-                enablePagination={false}
-                showSearch={false}
-                showExport={false}
-                showCreate={false}
-                showSelection={false}
+              <LinearProgress
+                variant='determinate'
+                value={progress.pct}
+                sx={{ height: 12, borderRadius: 'var(--radius-md, 8px)' }}
               />
-            ),
-          },
-        ]}
-      />
+            </Box>
+          ),
+        },
+        {
+          id: 'orders',
+          title: i18n.t('pages.wms_wave_pick_detail_page.k11'),
+          content: (
+            <DataTable
+              columns={columns}
+              data={ordersData}
+              enablePagination={false}
+              showSearch={false}
+              showExport={false}
+              showCreate={false}
+              showSelection={false}
+            />
+          ),
+        },
+      ]}
+    />
   );
 }
