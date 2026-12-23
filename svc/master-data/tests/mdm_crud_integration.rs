@@ -1,6 +1,10 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 //! MDM 主数据 CRUD 集成测试
 //!
+//! [2026-12-23] 说明修正：本文件的 quality_* 用例已接真表（quality_v51 handler），
+//! 必须在 schema 回放之后运行；ci.yml 无库步骤以 DB_FILTER 排除本模块（见 #2165），
+//! 之后在「with database」集成步骤照常执行，验证不丢失。
+//!
 //! 测试 Master Data 服务的关键业务路径：
 //! - 质量规则 CRUD 操作 (create/read/update/delete)
 //! - 质量检查执行逻辑
