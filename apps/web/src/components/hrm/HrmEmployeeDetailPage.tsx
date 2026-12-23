@@ -10,7 +10,6 @@ import { HRM_PATHS } from '@/module-configs/hrm/config';
 import { DetailPageTemplate, type TabConfig } from '@/components/templates';
 import { StatusBadge } from '@topems/shared-components';
 import { Dialog } from '@/components/common/Dialog';
-import { PageContainer } from '@/components/common';
 
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
@@ -395,14 +394,11 @@ const HrmEmployeeDetailPage: React.FC = () => {
   );
 
   return (
-    <PageContainer
-      title={t('hrm.hrm_employee_detail_page.detail_2')}
-      subtitle={t('hrm.hrm_employee_detail_page.view')}
-    >
+    <>
       <DetailPageTemplate
-        title=''
+        title={t('hrm.hrm_employee_detail_page.detail_2')}
+        subtitle={t('hrm.hrm_employee_detail_page.view')}
         emptyState={{ show: !loading && !employee }}
-        subtitle=''
         detailItemName={
           employee?.name ||
           employee?.employee_no ||
@@ -454,7 +450,7 @@ const HrmEmployeeDetailPage: React.FC = () => {
           </Typography>
         </Box>
       </Dialog>
-    </PageContainer>
+    </>
   );
 };
 

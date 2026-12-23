@@ -8,7 +8,6 @@ import { apiLogger } from '@/utils/logger';
 import { DetailPageTemplate, type TabConfig, type SectionConfig } from '@/components/templates';
 import { ConfirmDialog } from '@topems/shared-components';
 import { CRM_PATHS } from '@/module-configs/crm/config';
-import { PageContainer } from '@/components/common';
 import { designTokens } from '@/theme/tokens';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { formatMoney } from '@/utils/format';
@@ -322,15 +321,10 @@ const OpportunityDetailPage: React.FC = () => {
   };
 
   return (
-    <PageContainer
-      title={t('crm.opportunityDetail.title')}
-      subtitle={t('crm.opportunityDetail.subtitle')}
-      autoTitle
-      autoBreadcrumbs
-    >
+    <>
       <DetailPageTemplate
-        title=''
-        subtitle=''
+        title={t('crm.opportunityDetail.title')}
+        subtitle={t('crm.opportunityDetail.subtitle')}
         detailItemName={opportunity?.name || opportunity?.id || t('crm.opportunity_detail_page.k0')}
         backHref={CRM_PATHS.opportunities}
         loading={loading}
@@ -350,7 +344,7 @@ const OpportunityDetailPage: React.FC = () => {
         message={t('crm.opportunityDetail.dialog_delete_message')}
         danger
       />
-    </PageContainer>
+    </>
   );
 };
 

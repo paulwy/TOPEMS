@@ -12,7 +12,6 @@ import { apiLogger } from '@/utils/logger';
 import { designTokens } from '@/theme/tokens';
 import { DetailPageTemplate, type TabConfig, type SectionConfig } from '@/components/templates';
 import { ConfirmDialog } from '@topems/shared-components';
-import { PageContainer } from '@/components/common';
 import { MES_PATHS } from '@/module-configs/mes/config';
 import i18n from '@/i18n';
 import { getChipStatusColor as getStatusColor } from '@/utils/status';
@@ -336,17 +335,12 @@ const EquipmentDetailPage: React.FC = () => {
     [equipment]
   );
   return (
-    <PageContainer
-      autoTitle
-      autoBreadcrumbs
-      headerProps={{
-        pageIcon: <Wrench className={styles.il1} />,
-        pageGradient: `linear-gradient(135deg, ${theme.palette.warning.main} 0%, ${theme.palette.warning.dark} 100%)`,
-      }}
-    >
+    <>
       <DetailPageTemplate
         title=''
         subtitle=''
+        pageIcon={<Wrench className={styles.il1} />}
+        pageGradient={`linear-gradient(135deg, ${theme.palette.warning.main} 0%, ${theme.palette.warning.dark} 100%)`}
         detailItemName={
           equipment?.name ||
           equipment?.code ||
@@ -372,7 +366,7 @@ const EquipmentDetailPage: React.FC = () => {
         message={i18n.t('mes.equipment_detail_page.dialog_delete_message')}
         danger
       />
-    </PageContainer>
+    </>
   );
 };
 export default EquipmentDetailPage;

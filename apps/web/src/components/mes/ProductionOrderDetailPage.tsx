@@ -15,7 +15,6 @@ import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
 import { Package, CheckCircle, AlertCircle, TrendingUp } from 'lucide-react';
-import { PageContainer } from '@/components/common';
 import { DetailPageTemplate, type TabConfig } from '@/components/templates';
 import { mesApi } from '@/api/mes';
 import type { ProductionOrder, QualityRecord } from '@/api/mes';
@@ -570,32 +569,24 @@ const ProductionOrderDetailPage: React.FC = () => {
     [order]
   );
   return (
-    <PageContainer
-      backButton={{ href: MES_PATHS.productionOrders }}
-      autoTitle
-      autoBreadcrumbs
-      headerProps={{
-        pageIcon: <Package className={styles.il1} />,
-        pageGradient: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
-      }}
-    >
-      <DetailPageTemplate
-        title=''
-        subtitle=''
-        detailItemName={
-          order?.product_name ||
-          order?.order_no ||
-          order?.id ||
-          i18n.t('mes.production_order_detail_page.k27')
-        }
-        backHref={MES_PATHS.productionOrders}
-        loading={loading}
-        emptyState={{ show: !loading && !order }}
-        error={errorMessage}
-        infoCard={infoCard}
-        tabs={tabs}
-      />
-    </PageContainer>
+    <DetailPageTemplate
+      title=''
+      subtitle=''
+      pageIcon={<Package className={styles.il1} />}
+      pageGradient={`linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`}
+      detailItemName={
+        order?.product_name ||
+        order?.order_no ||
+        order?.id ||
+        i18n.t('mes.production_order_detail_page.k27')
+      }
+      backHref={MES_PATHS.productionOrders}
+      loading={loading}
+      emptyState={{ show: !loading && !order }}
+      error={errorMessage}
+      infoCard={infoCard}
+      tabs={tabs}
+    />
   );
 };
 export default ProductionOrderDetailPage;

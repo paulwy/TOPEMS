@@ -22,7 +22,6 @@ import { useParams } from 'react-router-dom';
 import { budgetApi } from '@/api/finance';
 import { useNotification } from '@/hooks/useNotification';
 import { DetailPageTemplate, type TabConfig } from '@/components/templates';
-import { PageContainer } from '@/components/common';
 import { formatMoney } from '@/utils/format';
 
 import { useTranslation } from 'react-i18next';
@@ -444,13 +443,10 @@ const FinanceBudgetDetailPage: React.FC = () => {
   );
 
   return (
-    <PageContainer
-      title={t('finance.finance_budget_detail_page.detail_2')}
-      subtitle={t('finance.finance_budget_detail_page.view')}
-    >
+    <>
       <DetailPageTemplate
-        title=''
-        subtitle=''
+        title={t('finance.finance_budget_detail_page.detail_2')}
+        subtitle={t('finance.finance_budget_detail_page.view')}
         detailItemName={budget?.name || budget?.id || t('finance.finance_budget_detail_page.k13')}
         backHref={FINANCE_PATHS.budget}
         loading={loading}
@@ -550,7 +546,7 @@ const FinanceBudgetDetailPage: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
-    </PageContainer>
+    </>
   );
 };
 

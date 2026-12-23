@@ -713,12 +713,9 @@ const TenantDetailPage: React.FC = () => {
   }
 
   return (
-    <PageContainer
-      headerProps={{
-        pageIcon: <Building2 size={20} />,
-      }}
-    >
+    <>
       <DetailPageTemplate
+        pageIcon={<Building2 size={20} />}
         title={tenant.name}
         subtitle={tenant.slug}
         detailItemName={tenant?.name || tenant?.slug || i18n.t('pages.tenant_detail_page.k36')}
@@ -789,7 +786,7 @@ const TenantDetailPage: React.FC = () => {
           onClose={setConfirmDialogClosed}
         />
       )}
-    </PageContainer>
+    </>
   );
 };
 

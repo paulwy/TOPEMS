@@ -8,7 +8,6 @@ import { useNotificationStore, useAuthStore } from '@/store';
 import { apiLogger } from '@/utils/logger';
 import { DetailPageTemplate } from '@/components/templates/DetailPageTemplate';
 import type { TabConfig } from '@/components/templates/DetailPageTemplate';
-import { PageContainer } from '@/components/common';
 import { WORKFLOW_PATHS } from '@/module-configs/workflow/config';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import ApprovalHeader, { getStatusText } from './components/ApprovalHeader';
@@ -243,10 +242,7 @@ const FlowApprovalDetailPage: React.FC = () => {
     [approval]
   );
   return (
-    <PageContainer
-      padding={false}
-      maxWidth={false}
-    >
+    <>
       <DetailPageTemplate
         title={i18n.t('workflow.index.k19')}
         subtitle={approval?.task_name}
@@ -286,7 +282,7 @@ const FlowApprovalDetailPage: React.FC = () => {
         onDelegate={handleDelegate}
         addNotification={addNotification}
       />
-    </PageContainer>
+    </>
   );
 };
 export default FlowApprovalDetailPage;

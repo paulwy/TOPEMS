@@ -21,7 +21,6 @@ import { useNotificationStore } from '../../store';
 import { apiLogger } from '@/utils/logger';
 import { DetailPageTemplate } from '@/components/templates/DetailPageTemplate';
 import type { TabConfig } from '@/components/templates/DetailPageTemplate';
-import { PageContainer } from '@/components/common';
 import { WORKFLOW_PATHS } from '@/module-configs/workflow/config';
 import { useQuery } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/lib/reactQuery';
@@ -484,36 +483,31 @@ const FlowInstanceDetailPage: React.FC = () => {
     ];
   }, [details, theme.palette.grey, theme.palette.text.secondary]);
   return (
-    <PageContainer
-      padding={false}
-      maxWidth={false}
-    >
-      <DetailPageTemplate
-        title={i18n.t('workflow.workflow_instance_detail_page.k16')}
-        subtitle={details?.instance.id}
-        detailItemName={
-          localizedName(
-            details?.instance?.workflow_name ?? details?.instance?.name,
-            details?.instance?.workflow_name_en
-          ) ||
-          details?.instance?.id ||
-          i18n.t('workflow.workflow_instance_detail_page.k17')
-        }
-        loading={loading}
-        error={error}
-        backHref={WORKFLOW_PATHS.instances}
-        tabs={tabs}
-        infoCard={
-          details?.instance
-            ? {
-                title: `${i18n.t('pages.workflow_instance_detail_page.k1')}${details.instance.id.substring(0, 8)}...`,
-                subtitle: getStatusText(details.instance.status),
-                tags: [getStatusText(details.instance.status)],
-              }
-            : undefined
-        }
-      />
-    </PageContainer>
+    <DetailPageTemplate
+      title={i18n.t('workflow.workflow_instance_detail_page.k16')}
+      subtitle={details?.instance.id}
+      detailItemName={
+        localizedName(
+          details?.instance?.workflow_name ?? details?.instance?.name,
+          details?.instance?.workflow_name_en
+        ) ||
+        details?.instance?.id ||
+        i18n.t('workflow.workflow_instance_detail_page.k17')
+      }
+      loading={loading}
+      error={error}
+      backHref={WORKFLOW_PATHS.instances}
+      tabs={tabs}
+      infoCard={
+        details?.instance
+          ? {
+              title: `${i18n.t('pages.workflow_instance_detail_page.k1')}${details.instance.id.substring(0, 8)}...`,
+              subtitle: getStatusText(details.instance.status),
+              tags: [getStatusText(details.instance.status)],
+            }
+          : undefined
+      }
+    />
   );
 };
 export default FlowInstanceDetailPage;
