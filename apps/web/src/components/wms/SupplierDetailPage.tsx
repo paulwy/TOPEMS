@@ -26,7 +26,6 @@ import {
 } from 'lucide-react';
 import { scmApi } from '@/api/scm';
 import { DetailPageTemplate, type TabConfig, type SectionConfig } from '@/components/templates';
-import { PageContainer } from '@/components/common';
 import { SCM_PATHS } from '@/module-configs/scm/config';
 import { useQuery } from '@tanstack/react-query';
 
@@ -453,43 +452,38 @@ const SupplierDetailPage: React.FC = () => {
   }
 
   return (
-    <PageContainer
+    <DetailPageTemplate
       title={t('wms.supplier_detail_page.title')}
       subtitle={t('wms.supplier_detail_page.subtitle')}
-    >
-      <DetailPageTemplate
-        title=''
-        subtitle=''
-        detailItemName={
-          supplier?.name ||
-          supplier?.short_name ||
-          supplier?.id ||
-          i18n.t('pages.supplier_detail_page.k0')
-        }
-        loading={loading}
-        emptyState={{ show: !loading && !supplier }}
-        backHref={SCM_PATHS.suppliers}
-        onBack={() => navigate(SCM_PATHS.suppliers)}
-        onEdit={() => setIsEditing(!isEditing)}
-        infoCard={
-          supplier
-            ? {
-                avatar: <Truck sx={{ width: 32, height: 32 }} />,
-                title: supplier.name,
-                subtitle: supplier.short_name,
-                tags: [supplier.contact_name, supplier.contact_phone, supplier.email].filter(
-                  (tag): tag is string => Boolean(tag)
-                ),
-                stats: statsData.map((stat) => ({
-                  label: stat.label,
-                  value: stat.value,
-                })),
-              }
-            : undefined
-        }
-        tabs={tabs}
-      />
-    </PageContainer>
+      detailItemName={
+        supplier?.name ||
+        supplier?.short_name ||
+        supplier?.id ||
+        i18n.t('pages.supplier_detail_page.k0')
+      }
+      loading={loading}
+      emptyState={{ show: !loading && !supplier }}
+      backHref={SCM_PATHS.suppliers}
+      onBack={() => navigate(SCM_PATHS.suppliers)}
+      onEdit={() => setIsEditing(!isEditing)}
+      infoCard={
+        supplier
+          ? {
+              avatar: <Truck sx={{ width: 32, height: 32 }} />,
+              title: supplier.name,
+              subtitle: supplier.short_name,
+              tags: [supplier.contact_name, supplier.contact_phone, supplier.email].filter(
+                (tag): tag is string => Boolean(tag)
+              ),
+              stats: statsData.map((stat) => ({
+                label: stat.label,
+                value: stat.value,
+              })),
+            }
+          : undefined
+      }
+      tabs={tabs}
+    />
   );
 };
 
