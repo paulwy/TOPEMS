@@ -13,8 +13,10 @@ name: Merge Audit
 # 「发生了必然留下痕迹」。撤销由人做——本 workflow 不回滚、不改 main。
 #
 # 判定口径与 scripts/pr-merge.sh 保持一致：
+#   - 独立评审人 = 非作者本人、且不在别名集内；与作者是否属集内无关：
+#     集内账号对集外作者同样不独立（#2018 漏抓分叉：旧口径作者集外时把集内批准误算独立）。
 #   - 同人别名集当前为空（paulwy / topmap163 / hbtykj / sqchc2 四者皆独立自然人，2026-12-23 owner 拍板），
-#     不存在集内互批不计的账号；作者之外的批准即独立评审；
+#     不存在集内互批不计的账号；空集下作者之外的批准即独立评审。机制保留，将来非空登记同人账号后才生效。
 #   - 作者本人批准不计；路径 owner 集合以 .github/CODEOWNERS 为准。
 # 两边口径若漂移，以 scripts/pr-merge.sh 为准并同步改这里。
 # ────────────────────────────────────────────────────────────────────────────
@@ -73,12 +75,18 @@ jobs:
             }
             const approved = [...latest.values()].filter(r => r.state === 'APPROVED').map(r => r.user.login);
             const aliasApprovers = approved.filter(inAlias);
-            const independent = approved.filter(l => l !== author && (!inAlias(author) || !inAlias(l)));
+            // 独立评审人：非作者本人、且不在别名集内。与作者是否属集内无关——
+            // 集内账号对集外作者同样不独立（#2018 漏抓分叉：旧口径作者集外时把集内批准误算独立）。
+            const independent = approved.filter(l => l !== author && !inAlias(l));
 
             const violations = [];
             if (approved.length === 0) violations.push('零审批合入（该 PR 从未有过 APPROVED）');
-            else if (inAlias(author) && independent.length === 0) {
-              violations.push(`仅集内互批（作者 ${author} 属别名集 ${aliasSet.join('/')}，无集外独立评审）`);
+            else if (independent.length === 0) {
+              if (inAlias(author)) {
+                violations.push(`仅集内互批（作者 ${author} 属别名集 ${aliasSet.join('/')}，无集外独立评审）`);
+              } else {
+                violations.push(`集内账号构成审批链（作者 ${author} 集外，批准人均属别名集 ${aliasSet.join('/')}，无独立评审）`);
+              }
             }
             if (violations.length === 0) {
               core.info(`✓ #${pr.number} 审批构成合规：approved=[${approved.join(',')}] independent=[${independent.join(',')}]`);
