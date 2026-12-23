@@ -232,25 +232,24 @@ local_gate_allowed() { # local_gate_allowed <场景说明>
   return 0
 }
 
-# 同人别名集：paulwy / topmap163 是同一人在本机的双账号（两把本机 key、不同指纹），
-# 互为别名。sqchc2 于 2026-12-23 经归属核实为独立自然人，已从本集剥离，归入集外独立
-# owner（与 hbtykj 并列），见 .github/CODEOWNERS。
+# 同人别名集：2026-12-23 经 owner 拍板，本仓四个 GitHub 账号确认为四个独立自然人，
+# 互不为同人——
+#   paulwy     = xingzhai（库所有人 / 第一人，admin）
+#   topmap163  = air（MacBook Air 移动开发）
+#   hbtykj     = runner 8 台机器侧
+#   sqchc2     = CHI 个人机
+# 因此别名集当前为空：不存在「集内互批不计」的同人账号，任一非作者、非末推者的
+# 批准都是独立评审。
 #
-# 语义（2026-12-22 收敛）：集内互批**不计入审批**，只作留痕。判定「有无独立评审」
-# 时一律跳过集内账号，所以作者属集内时，每次合入必须有至少一条集外评审（hbtykj / sqchc2）。
+# 语义：将来若再次出现同一自然人的多账号（双钥匙 / 多设备），把登录名登记进
+# SELF_ALIAS（或用 TOPEMS_SELF_ACCOUNTS 覆盖），集内互批即不计入审批、只作留痕；
+# 判定「有无独立评审」时跳过集内账号。机制保留，默认空。
 #
-# 为什么不是「集内一出现就判死」：main 上 `require_code_owner_review` 仍在。若集内批准一出现
-# 就整单判死，正常双签（集内确认 + 集外独立评审）反而过不了门禁，只能被迫走 admin 绕过 ——
-# #1991/#2000 就是这么来的。判「不计数」而不是「判死」，门禁才和实际流程同向。
-#
-# [2026-12-23] owner 已扩为两名集外独立账号：@hbtykj 与 @sqchc2。作者是集外账号时，
-# 下面的 `if in_alias "$AUTHOR"` 整段不执行，脚本对「有无独立评审」不做任何判定，而平台侧
-# require_code_owner_reviews 仍会卡（作者本人批准不计入）。这类 PR 必须走 §bypass 双锁并
-# 回填台账（见 .github/CODEOWNERS 顶部与 docs/ci/merge-bypass-runbook.md），自动化调用本
-# 脚本时也**不得**把「脚本放行」当成「已有独立评审」。
+# 作者本人自批与别名集无关，由下方 SELF_APPROVE 单独拦截；平台侧
+# require_code_owner_reviews 仍按 .github/CODEOWNERS 的路径 owner 集合兜。
 #
 # 可用 TOPEMS_SELF_ACCOUNTS 覆盖（逗号分隔）。
-SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-paulwy,topmap163}"
+SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-}"
 in_alias() { echo "$SELF_ALIAS" | tr ',' '\n' | grep -Fxq "$1"; }
 
 # 找出「集内审批人」中的第一个；没有就输出空。恒返回 0 ——
@@ -393,11 +392,10 @@ if [[ "$SELFTEST" -eq 1 ]]; then
       ST_FAIL=1
     fi
   }
-  st_alias "集外评审人（正常路径）" "hbtykj" ""
-  st_alias "集内评审人 → 报出来" "paulwy" "paulwy"
-  st_alias "混排只取集内" "hbtykj,topmap163" "topmap163"
-  st_alias "sqchc2 已剥离为集外" "sqchc2,hbtykj" ""
-  # 独立评审集：集内批准不计数，必须留出一条集外的
+  st_alias "单人不在集内 → 不报集内" "hbtykj" ""
+  st_alias "多人均不在集内" "hbtykj,topmap163" ""
+  st_alias "空审批人" "" ""
+  # 独立评审集：别名集为空，所有非空审批人都计入独立评审
   st_indep() {  # st_indep <名称> <审批人csv> <期望独立人csv>
     local got rc_ok=1
     got=$(independent_approvers "$2") || rc_ok=0
@@ -408,9 +406,9 @@ if [[ "$SELFTEST" -eq 1 ]]; then
       ST_FAIL=1
     fi
   }
-  st_indep "集内全不计数（应拒）" "paulwy,topmap163" ""
-  st_indep "混排只留集外" "topmap163,hbtykj" "hbtykj"
-  st_indep "sqchc2 剥离后计入集外" "sqchc2,paulwy" "sqchc2"
+  st_indep "单人计入独立" "hbtykj" "hbtykj"
+  st_indep "混排全部计入独立" "topmap163,hbtykj" "topmap163,hbtykj"
+  st_indep "四账号皆独立" "sqchc2,paulwy" "sqchc2,paulwy"
 
   # 规则集通路反证（#2010 评审三点）：白名单体 / 快照写回 / 非空拒绝 / 无快照拒绝
   st_rs() {  # st_rs <名称> <ok|fail> <实际> <期望>
@@ -476,9 +474,11 @@ SELF_APPROVE=$(echo "$APPROVERS" | tr ',' '\n' | grep -Fx "$AUTHOR" || true)
 if [[ -n "$SELF_APPROVE" ]]; then
   echo "✗ 作者本人审批（${AUTHOR}），不得自审自合" >&2; FAIL=1
 fi
-# [2026-12-23] 本段只在「作者属集内」时执行。作者是集外账号（如 hbtykj / sqchc2）时，脚本对独立
-# 评审不做任何判定，平台侧的 require_code_owner_reviews 才兜——该账号作作者时自批不计，必须他人
-# 批准。所以集外作者的 PR 走 §bypass 双锁并回填台账，不要因为这里没报错就认为评审已满足。
+# 本段只在「作者属同人别名集」时执行。当前别名集为空（四账号皆独立），本段不触发；
+# 将来用 TOPEMS_SELF_ACCOUNTS 登记同人账号后才生效。非别名集作者的 PR，脚本对独立
+# 评审不做额外判定，平台侧 require_code_owner_reviews 按 .github/CODEOWNERS 的路径
+# owner 集合兜——作者本人批准不计，须由该路径 owner 中的他人批准。走 §bypass 双锁并
+# 回填台账时，不要因为这里没报错就认为评审已满足。
 if in_alias "$AUTHOR"; then
   ALIAS_APPROVER=$(alias_approver "$APPROVERS")
   if [[ -n "$ALIAS_APPROVER" ]]; then
@@ -486,7 +486,7 @@ if in_alias "$AUTHOR"; then
   fi
   INDEPENDENT=$(independent_approvers "$APPROVERS")
   if [[ -z "$INDEPENDENT" ]]; then
-    echo "✗ 无集外独立评审：作者 ${AUTHOR} 属自批别名集（${SELF_ALIAS}），集内互批不计数，须由集外评审人（hbtykj / sqchc2）批准" >&2
+    echo "✗ 无独立评审：作者 ${AUTHOR} 属同人别名集（${SELF_ALIAS}），集内互批不计数，须由改动路径的 code owner（见 .github/CODEOWNERS）批准" >&2
     FAIL=1
   else
     echo "✓ 独立评审人: ${INDEPENDENT}"

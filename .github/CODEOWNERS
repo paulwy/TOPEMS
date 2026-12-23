@@ -1,50 +1,44 @@
 # 代码所有权（配合 main 分支保护：PR + 1 复审 + CODEOWNERS 复审）
 # 规则：最后匹配的模式优先；下面按"全局兜底 -> 重点模块"顺序书写。
 #
-# 2026-12-23 收敛：集外独立 owner 扩为两名 —— @hbtykj 与 @sqchc2。sqchc2 经归属核实为
-# 独立自然人，已从同人别名集（paulwy / topmap163）剥离，与 hbtykj 并列第二 code owner。
-#
-# 背景：#2005 / #2006 / #2010 三次合入证明，当 owner 全部落在「同人别名集」
-# （paulwy / topmap163，见 scripts/pr-merge.sh 的 SELF_ALIAS）内时，
-# GitHub 的 require_code_owner_reviews 会被集内账号自我满足——平台层等于没有独立评审，
-# 只能靠 pr-merge.sh 与 merge-audit 事后兜底。owner 收敛为集外账号之后，
-# 「独立评审」升级为平台强制，脚本与审计退为第二、第三道网。
-#
-# 认领语义改由 PR label 承担（lane:web、lock:sqchc2 等），不再用 owner 表达：
+# 2026-12-23 owner 口径：四个 GitHub 账号均为独立自然人，互不为同人——
+#   paulwy（xingzhai，库所有人 / 第一人，admin）、topmap163（air）、
+#   hbtykj（runner 8 台）、sqchc2（CHI 个人机）。
+# CODEOWNERS 只登记各路径的复审 owner；认领归属由 PR label（lane:web、lock:* 等）承担，
 # owner 只表示「谁必须批」，不表示「谁负责这块代码」。
 #
-# ⚠ 自批不计：GitHub 不把作者本人的批准算作 code owner 复审。任一 owner 作作者的 PR 都无法
-# 满足 require_code_owner_reviews，这类 PR 只能走 §bypass 双锁（TOPEMS_MERGE_BYPASS="原因"
-# TOPEMS_ALLOW_RULESET_BYPASS=1 scripts/pr-merge.sh <PR> --admin，见脚本头部 6-10 行），
-# 并在 docs/audit/<年-月>/<日期>-merge-bypass-ledger.md 回填一行；另一条路是「该 owner 不新开
-# PR，只推既有分支」（推 commit 不改 author，代推修复不受影响）。
-# 脚本侧口径见 scripts/pr-merge.sh 里 SELF_ALIAS 段与审批判定段的注释：作者属集外时脚本不做
-# 独立评审判定，全靠平台兜，别把「脚本放行」当成「已有独立评审」。
+# 路径 owner 划分：
+#   - 后端 / 服务 / 部署 / 运维 / 数据库 / 门禁：@hbtykj（sqchc2 未参与这些模块）；
+#   - 前端 apps/web、apps/mobile：@hbtykj @sqchc2；
+#   - 其余未单列面（docs / examples / tests / 根级配置等）走全局兜底。
 #
-# 既有债（本轮未扩张）：后端 / 门禁 / 数据库条目（finance、erp、scripts、database、.github）
-# 暂仍单 owner @hbtykj，待补第二位后端 owner；本轮第二 owner @sqchc2 只覆盖全局兜底与前端车道，
-# 不把它强加给不熟悉的后端模块。
+# 自批不计：作者本人 approve 既不算 required_approving_review_count，也不算 code-owner
+# 复审。某路径只有 1 个 owner 时，该作者作作者的 PR 结构上永远满足不了 code-owner 复审，
+# 只能走 §bypass 双锁（TOPEMS_MERGE_BYPASS="原因" TOPEMS_ALLOW_RULESET_BYPASS=1
+# scripts/pr-merge.sh <PR> --admin，见 docs/ci/merge-bypass-runbook.md）并回填台账。
+#
+# 既有债（本轮未补）：后端 / 门禁 / 数据库条目仍单 owner @hbtykj，规范要求每条 pattern
+# ≥2 个不同 owner；待补第二位后端 owner 后再扩，本轮不把 sqchc2 强加给不熟悉的后端模块。
 
-# 全局兜底：未被下列模块规则覆盖的改动
+# 全局兜底：文档 / 示例 / 测试 / 根级配置等未单列的非生产面
 *  @hbtykj @sqchc2
 
-# 前端车道（sqchc2 认领 apps/web、apps/mobile；复审仍为集外独立 owner）
-/apps/web/  @hbtykj @sqchc2
-/apps/mobile/  @hbtykj @sqchc2
+# ── 后端 / 服务 / 部署 / 运维 / 数据库 / 门禁（单 owner @hbtykj）──
+/svc/                 @hbtykj
+/deploy/              @hbtykj
+/ops/                 @hbtykj
+/config/              @hbtykj
+/database/            @hbtykj
+/migrations_deferred/ @hbtykj
+/patches/             @hbtykj
+/vendor/              @hbtykj
+/scripts/             @hbtykj
+/scripts/release/     @hbtykj
+/scripts/ops/         @hbtykj
+/.github/             @hbtykj
+# 根级生产备份 / 运维脚本
+/*.sh                 @hbtykj
 
-# 财务模块（原 feat/b3-ar-collection-writeback 写作链路的归属地）
-/svc/finance/  @hbtykj
-
-# ERP 主模块
-/svc/erp/  @hbtykj
-
-# 门禁脚本（含 pr-merge.sh / pr-web-lane.sh 等治理入口）
-/scripts/  @hbtykj
-/scripts/release/  @hbtykj
-/scripts/ops/  @hbtykj
-
-# 数据库迁移与清单
-/database/  @hbtykj
-
-# CI 门禁与工作流
-/.github/  @hbtykj
+# ── 前端车道（sqchc2 认领 apps/web、apps/mobile；复审 hbtykj + sqchc2）──
+/apps/web/            @hbtykj @sqchc2
+/apps/mobile/         @hbtykj @sqchc2

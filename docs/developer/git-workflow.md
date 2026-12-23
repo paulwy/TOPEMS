@@ -439,7 +439,7 @@ node scripts/ci/check-merge-protection.mjs  # 核对 main 的保护没被放松�
 - 要拿本地门禁替代，必须显式 `--allow-local-gates`，且该 head 最近一条 check-run 已满 60 分钟（`TOPEMS_LOCAL_GATE_MINUTES` 可调，见上面的「唯一例外」）。合并成功后脚本自动在 PR 留逐条门禁与结果的评论——没有这条评论的合并，事后无法区分「等过」和「跳过」。
 - **保护侧硬门**：main 的 `enforce_admins=true`。admin 身份也不能用 `gh pr merge --admin` 绕过红 check；`--admin` 紧急放行改成「临时关闭 `enforce_admins` → 合并 → 无论成败恢复」，并强制写放行台账。设置本身由 `scripts/ci/check-merge-protection.mjs` 核对（required 含 `ci-fast`、`enforce_admins=true`、审批数 ≥1、CODEOWNERS、必须解决评论、禁强推），改 `pr-merge.sh` 时 `preflight` 会顺手跑一遍。
 
-- 审批闸：从未有 APPROVED（零审批）；任一评审人的最新结论仍是 CHANGES_REQUESTED；审批人是作者本人，或与作者同属同人别名集（`paulwy`/`topmap163`，见 CODEOWNERS 归属约定）——均视为自审自合，拒绝合并。
+- 审批闸：从未有 APPROVED（零审批）；任一评审人的最新结论仍是 CHANGES_REQUESTED；审批人是作者本人，或（将来别名集登记同人账号后）与作者同属同人别名集——均视为自审自合，拒绝合并。当前四账号皆独立，别名集为空，作者之外的批准即独立评审（见 CODEOWNERS 归属约定）。
 - CI 闸：**只有 `state=green` 才自动合并**。head 上出现失败检查 → 拒绝；仍停在 queued/pending/cancelled（runner 掉线、并发组掐轮）→ 视为「未判定」，本轮不合并，下一轮重判；不允许在没有结论的情况下裸合，也不允许拿本地等价门禁替代 CI 结论（见下面的唯一例外）。
 - **`cancelled` 是「未判定」，不是「红」**：runner 掉线/重启、或并发组掐掉整轮时，该轮全部 job 都记成 `cancelled`，`gh pr checks` 把它显示成 `fail`。按红处理会把同一 head sha 永久钉在「已判不合入」，重试也没用（2026-12-11 #1364 就这么躺了 6 小时）。自动化不要解析 `gh pr checks` 文本，直接读 `--ci-state` 的 `state=` 字段；`cancelled` 与 `pending` 同级处理：都算「未判定」，本轮只记「等 CI」，不批准、不合并，也不用本地门禁替代放行——按绿放行等于无 CI 合入，按红处理等于永久钉死，两头都错。
 - 只有 `state=red` 才允许记「不合入」结论；`state=error` 是状态未知，同样不合入并在 PR 留评论。`cancelled`/`pending`/`empty` 属环境未判定，不得进入「同 sha 不重复处理」的去重，下一轮必须重判。
@@ -592,8 +592,8 @@ git push origin develop
 - 新增或收窄路径前先读 `.github/CODEOWNERS`，确认目标 pattern 已有 ≥2 个 handle；不足就同一条 PR 里把对侧账号补上，再提交。
 - 生产执行类脚本（`scripts/ops/`）的风险在「被执行」而非「被改」：合并前由非作者一侧给出证据（`bash -n`、`shellcheck`、目标脚本只读试跑或 `--dry-run` 输出），缺证据直接 request changes。
 - 推送身份与作者一致：`paulwy` 作者的分支必须以 `paulwy` 身份推送，否则最近一次 push 的审批要求会让「作者」与「最后推送者」互锁。
-- **同人别名互批不计审批**：`paulwy`（WangYu）与 `topmap163`（topmap@163.com）是同一人在本机的双账号——两把本机私钥、不同指纹（`paulwy@macmini-topems` / `topmap163@xingzhai`），但都在这台机器上操作。别名集内互相 APPROVE 等同自审自合，闸门（`scripts/pr-merge.sh`）直接拒绝；别名集可用 `TOPEMS_SELF_ACCOUNTS` 覆盖。
-- **独立第三方评审人 = `hbtykj` / `sqchc2`**：作者与推送者之外、不在上述别名集内的账号。`sqchc2` 于 2026-12-23 核实为独立自然人，从别名集剥离，与 hbtykj 并列第二 code owner（见 `.github/CODEOWNERS`）。涉及生产执行类脚本（`scripts/ops/`、`scripts/release/`）、发布/重启/数据库变更的改动，必须经集外 owner 批准；别名集内的批准只算自查，不构成复核。
+- **四个账号均为独立自然人（2026-12-23 owner 拍板）**：`paulwy`（xingzhai，库所有人 / 第一人，admin）、`topmap163`（air，topmap@163.com）、`hbtykj`（runner 8 台）、`sqchc2`（CHI 个人机），互不为同人，各自的批准都是独立评审。脚本里的别名集 `SELF_ALIAS` 当前为空；「集内互批不计」的机制保留，将来确有同人双账号时再用 `TOPEMS_SELF_ACCOUNTS` 登记。作者本人自批由 `SELF_APPROVE` 单独拦截，与别名集无关。
+- **独立评审人 = 上述四账号中作者与推送者之外的任一方**。CODEOWNERS 按路径登记复审 owner：后端 / 服务 / 部署 / 运维 / 数据库 / 门禁为 `@hbtykj`，前端 `apps/web`、`apps/mobile` 为 `@hbtykj @sqchc2`，其余未单列面走全局兜底（见 `.github/CODEOWNERS`）。涉及生产执行类脚本（`scripts/ops/`、`scripts/release/`）、发布 / 重启 / 数据库变更的改动，必须经对应路径的 code owner 批准；作者自批不构成复核。
 - 切换身份的封装 `topems-push-as-author <branch>` **只在装有 `paulwy` 私钥的机器上可用**，不要假设每台机器都有。它没有进仓库 `scripts/`，是机器级命令：先 `type topems-push-as-author` 确认，报 not found 就说明本机没装。
 - 本机 `air` 只有 `topmap163` 私钥（见 `AGENTS.md` 环境前提），没有 `paulwy` 私钥，所以本机**无法**以 `paulwy` 身份推送。口径是：在 `air` 上提交与推送都用 `topmap163`（`git log -1 --format='%an <%ae>'` 自查署名）；接手别人的 `paulwy` 分支时，要么换到有该私钥的机器上推，要么先确认 PR 作者与最后推送者已同为人，别在本机硬推。
 

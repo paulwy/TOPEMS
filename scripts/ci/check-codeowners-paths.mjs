@@ -1,0 +1,194 @@
+#!/usr/bin/env node
+/**
+ * CODEOWNERS 路径归属与别名默认值防回归断言（离线，毫秒级，不联网）。
+ *
+ * 背景（2026-12-23）：PR #2145 评审指出 `*` 兜底若覆盖后端 / 部署 / 运维面，会让
+ * 前端 owner 一人满足后端模块的 code-owner 复审，与 owner 划分自相矛盾。本脚本把下列
+ * 口径固化成可回归的断言，避免下次改 CODEOWNERS 时悄悄把兜底放宽：
+ *
+ *   1. 样本路径 owner 集合：最后匹配的 pattern 决定 owner；断言四个代表性路径落在
+ *      预期集合上（后端 / 部署 → {hbtykj}；前端 / 文档兜底 → {hbtykj,sqchc2}）。
+ *   2. 别名默认值一致：scripts/pr-merge.sh 与 .github/workflows/merge-audit.yml 的
+ *      SELF_ALIAS 默认值都必须为空（四个账号 paulwy / topmap163 / hbtykj / sqchc2
+ *      均为独立自然人）；不得再写死旧的同人别名 `paulwy,topmap163`。
+ *
+ * 用法：
+ *   node scripts/ci/check-codeowners-paths.mjs            # 读仓库文件
+ *   node scripts/ci/check-codeowners-paths.mjs --selftest # 夹具自证，不读文件
+ *
+ * 退出码：0 通过 / 1 有漂移。
+ */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+
+const args = process.argv.slice(2);
+const SELFTEST = args.includes('--selftest');
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(here, '../..');
+
+/** 解析一行 CODEOWNERS：pattern + owners；注释 / 空行返回 null。 */
+function parseLine(line) {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith('#')) return null;
+  const parts = trimmed.split(/\s+/);
+  const pattern = parts[0];
+  const owners = parts.slice(1).filter((o) => o.startsWith('@')).map((o) => o.slice(1));
+  if (!pattern || owners.length === 0) return null;
+  return { pattern, owners };
+}
+
+/** 路径是否被某 pattern 覆盖（GitHub CODEOWNERS 子集语义：目录前缀 / 锚定根文件 / 通配扩展名 / 兜底）。 */
+function patternMatches(pattern, path) {
+  if (pattern === '*') return true;
+  let p = pattern;
+  const anchoredRoot = p.startsWith('/');
+  if (anchoredRoot) p = p.slice(1);
+
+  if (p.endsWith('/')) {
+    const dir = p.slice(0, -1);
+    return path === dir || path.startsWith(dir + '/');
+  }
+  if (p.startsWith('*.')) {
+    const ext = p.slice(1); // .sh
+    if (anchoredRoot) {
+      const base = path.split('/').pop();
+      return !path.includes('/') && base.endsWith(ext);
+    }
+    return path.split('/').pop().endsWith(ext);
+  }
+  if (anchoredRoot) return path === p;
+  return path === p || path.endsWith('/' + p);
+}
+
+/** 取路径的 owner 集合：最后匹配优先（与 GitHub 一致）。 */
+function ownersFor(entries, path) {
+  let owners = [];
+  for (const e of entries) {
+    if (patternMatches(e.pattern, path)) owners = e.owners;
+  }
+  return [...new Set(owners)].sort();
+}
+
+function parseCodeowners(text) {
+  const entries = [];
+  for (const line of text.split('\n')) {
+    const parsed = parseLine(line);
+    if (parsed) entries.push(parsed);
+  }
+  return entries;
+}
+
+/** 样本断言表：路径 → 期望 owner 集合（排序后比较）。 */
+const SAMPLES = [
+  ['svc/hrm/src/employee.rs', ['hbtykj']],
+  ['deploy/k8s/topems.yaml', ['hbtykj']],
+  ['scripts/ci/check-x.sh', ['hbtykj']],
+  ['backup-topems.sh', ['hbtykj']],
+  ['apps/web/src/App.tsx', ['hbtykj', 'sqchc2']],
+  ['apps/mobile/src/main.ts', ['hbtykj', 'sqchc2']],
+  ['docs/developer/git-workflow.md', ['hbtykj', 'sqchc2']],
+];
+
+function checkSamples(entries) {
+  const failures = [];
+  for (const [path, want] of SAMPLES) {
+    const got = ownersFor(entries, path);
+    const wantSorted = [...want].sort();
+    if (JSON.stringify(got) !== JSON.stringify(wantSorted)) {
+      failures.push(`${path} → owner {${got.join(',')}}，期望 {${wantSorted.join(',')}}`);
+    }
+  }
+  return failures;
+}
+
+/** 从脚本 / 工作流文本里取 SELF_ALIAS 默认值；返回默认字符串（未覆盖部分）。 */
+function aliasDefaultsFromText(text) {
+  const out = [];
+  for (const line of text.split('\n')) {
+    let m = line.match(/SELF_ALIAS="\$\{TOPEMS_SELF_ACCOUNTS:-([^}]*)\}"/);
+    if (m) { out.push({ src: 'pr-merge.sh', def: m[1] }); continue; }
+    m = line.match(/SELF_ALIAS:\s*\$\{\{\s*vars\.TOPEMS_SELF_ACCOUNTS\s*\|\|\s*'([^']*)'\s*\}\}/);
+    if (m) { out.push({ src: 'merge-audit.yml', def: m[1] }); }
+  }
+  return out;
+}
+
+function checkAliasDefaults(mergeShText, auditYmlText) {
+  const failures = [];
+  const defs = [
+    ...aliasDefaultsFromText(mergeShText),
+    ...aliasDefaultsFromText(auditYmlText),
+  ];
+  if (defs.length !== 2) {
+    failures.push(`解析到 ${defs.length} 处 SELF_ALIAS 默认值（期望 2：pr-merge.sh + merge-audit.yml）`);
+    return failures;
+  }
+  const defVals = defs.map((d) => d.def);
+  if (new Set(defVals).size !== 1) {
+    failures.push(`两份默认值不一致：${defs.map((d) => `${d.src}="${d.def}"`).join('、')}`);
+  }
+  for (const d of defs) {
+    if (/paulwy|topmap163|hbtykj|sqchc2/.test(d.def)) {
+      failures.push(`${d.src} 别名默认值仍写死账号「${d.def}」；四账号皆独立，别名集应为空`);
+    }
+  }
+  return failures;
+}
+
+function runAgainst(entries, mergeShText, auditYmlText) {
+  return [
+    ...checkSamples(entries),
+    ...checkAliasDefaults(mergeShText, auditYmlText),
+  ];
+}
+
+if (SELFTEST) {
+  const goodText = [
+    '# 兜底',
+    '*  @hbtykj @sqchc2',
+    '/svc/  @hbtykj',
+    '/deploy/  @hbtykj',
+    '/scripts/  @hbtykj',
+    '/*.sh  @hbtykj',
+    '/apps/web/  @hbtykj @sqchc2',
+    '/apps/mobile/  @hbtykj @sqchc2',
+  ].join('\n');
+  const badText = [
+    '# 兜底越权：后端路径被兜底吞掉',
+    '*  @hbtykj @sqchc2',
+  ].join('\n');
+  const goodSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-}"';
+  const goodYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || '' }}";
+  const staleSh = "SELF_ALIAS=\"${TOPEMS_SELF_ACCOUNTS:-paulwy,topmap163}\"";
+
+  const cases = [
+    ['合规 CODEOWNERS + 空别名默认值', goodText, goodSh, goodYml, 0],
+    ['兜底越权吞后端路径', badText, goodSh, goodYml, 1],
+    ['别名默认值写死旧同人', goodText, staleSh, goodYml, 1],
+  ];
+  let fail = 0;
+  for (const [name, text, sh, yml, wantBad] of cases) {
+    const failures = runAgainst(parseCodeowners(text), sh, yml);
+    const ok = (failures.length > 0 ? 1 : 0) === wantBad;
+    console.log(`  ${ok ? '✓' : '✗'} ${name} → ${failures.length} 条不符${ok ? '' : `（期望 ${wantBad}）`}`);
+    if (!ok) { fail = 1; failures.forEach((f) => console.log(`      - ${f}`)); }
+  }
+  if (fail) { console.error('SELFTEST FAIL：判据不成立'); process.exit(1); }
+  console.log(`SELFTEST PASS：${cases.length} 条夹具（合规 / 兜底越权 / 别名写死）`);
+  process.exit(0);
+}
+
+const codeownersText = readFileSync(resolve(repoRoot, '.github/CODEOWNERS'), 'utf8');
+const mergeShText = readFileSync(resolve(repoRoot, 'scripts/pr-merge.sh'), 'utf8');
+const auditYmlText = readFileSync(resolve(repoRoot, '.github/workflows/merge-audit.yml'), 'utf8');
+
+const failures = runAgainst(parseCodeowners(codeownersText), mergeShText, auditYmlText);
+if (failures.length > 0) {
+  console.error(`✗ CODEOWNERS 归属 / 别名默认值有 ${failures.length} 条漂移：`);
+  failures.forEach((f) => console.error(`  - ${f}`));
+  process.exit(1);
+}
+console.log('✓ CODEOWNERS 路径 owner 集合与别名默认值一致（样本 + 两份 SELF_ALIAS）');
+process.exit(0);
