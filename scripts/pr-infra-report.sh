@@ -14,7 +14,10 @@
 #   infra    失败 job 命中以下任一：注解/日志含基础设施特征串（action 解析超时、sccache 连接断、
 #            runner 失联、磁盘写满、artifact 上传重置、产物 0 字节映射失败）；
 #            或 job 只结算了 Set up job（挂在上游 action 解析 / runner 准备），
-#            或一个已结算步骤都没有
+#            或一个已结算步骤都没有，
+#            或挂在 actions/checkout 的收尾（删 `.extraheader` 失败、关不上 git 自动 gc）
+#            或 service 容器没起来（`One or more containers failed to start` /
+#               `Failed to initialize container <image>`）
 #   cascade  汇总 job（ci-fast / Quality Gate）的失败；它本身不产生代码结论
 #   code     其余失败（注解、日志、步骤三处至少读到一处）
 #   unknown  注解、日志、步骤三处全读不到（无证据，不是代码证据）
@@ -47,16 +50,40 @@ done
 # 同理删掉过宽的 `HTTP request timed out after 00:`：它与 `Failed to resolve action download info`
 # 是同一次失败的两条注解，单独留着会把前端测试里真打出来的 .NET / Azure SDK 形态超时判成 infra。
 INFRA_PATTERN='download has timed out|Failed to download archive|Failed to resolve action download info|failed to map object file|CreateArtifact|sccache.*(Connection reset|Failed to send data|server failed to start)|The runner has received a shutdown|runner lost communication|No space left on device|The self-hosted runner lost communication'
+# [2026-12-23 #2143] actions/checkout 的收尾步骤：runner 上 git 配置写不进去时会报
+#   Failed to remove 'http.https://github.com/.extraheader' from the git config
+#   Unable to turn off git automatic garbage collection
+# 这时 job 已经结算了若干业务步骤（不是零 step），原来一律落 code，让 ci-fast 判红、PR 卡死。
+# 现场：#2143 的 158247730494 / 158247730885 / 158247730965 / 158247730971 四个 job，
+# 注解只有这两串 + `/usr/bin/git` exit 255，业务步骤根本没跑出结论。
+#
+# 但这串**不能**直接进 INFRA_PATTERN：这两个注解在健康 job 上也常以 warning 级别出现
+# （checkout 收尾清配置失败不影响业务步骤），一旦并进通用模式，一个「真代码红 + 顺带一条
+# checkout 收尾 warning」的 job 就会被判成 infra 放行。所以单独成对：
+#   必须在 **failure 级别**注解里同时出现「checkout 收尾特征」与「git 退出码 255」，
+#   两者缺一即落 code（见 CHECKOUT_PAT / GIT255_PAT 与 decide_kind 的 co_hit 参数）。
+CHECKOUT_PAT='extraheader.{0,40}from the git config|Unable to turn off git automatic garbage collection'
+GIT255_PAT="The process '/usr/bin/git' failed with exit code 255"
+# [2026-12-23 #2143/#2145/#2147] service 容器在 Initialize containers 阶段起不来：
+#   One or more containers failed to start.
+#   Failed to initialize container pgvector/pgvector:pg18
+# 与代码无关（镜像拉取、宿主 disk / 内存 / 端口冲突），job 已结算若干步骤，原来落 code。
+# 这两串只会出现在 failure 级（健康 job 不会带，与上面 checkout 收尾那两串 warning 不同），
+# 所以直接并入通用模式；`connection ... port 5432 failed` 这种「容器起来了、代码侧连不上」
+# 仍判 code，见自证反例。
+INFRA_PATTERN+='|One or more containers failed to start|Failed to initialize container'
 AGGREGATORS='ci-fast|Quality Gate|quality-gate'
 
 # 判据唯一的实现：主循环与 --selftest 都只调 decide_kind()，
 # 否则「自证」测的就不是线上那段代码。
 #   is_agg 1=汇总 job；text=注解拼串；loghit=日志命中的特征串；
 #   steps 已结算步骤名用 | 连接；空串=一个已结算步骤都没有；? =读不到
+#   co_hit 1=failure 级注解里同时有 checkout 收尾特征与 git exit 255（checkout 收尾崩）
 decide_kind() {
-  local is_agg="$1" text="$2" loghit="$3" steps="$4"
+  local is_agg="$1" text="$2" loghit="$3" steps="$4" co_hit="${5:-0}"
   if [[ "$is_agg" -eq 1 ]]; then printf 'cascade'; return 0; fi
-  if printf '%s' "$text" | grep -Eqi "$INFRA_PATTERN" || [[ -n "$loghit" ]] \
+  if [[ "$co_hit" -eq 1 ]] \
+     || printf '%s' "$text" | grep -Eqi "$INFRA_PATTERN" || [[ -n "$loghit" ]] \
      || [[ -z "$steps" || "$steps" == "Set up job" ]]; then
     printf 'infra'; return 0
   fi
@@ -68,9 +95,9 @@ decide_kind() {
 
 run_selftest() {
   local pass=0 fail=0
-  _t() { # name want is_agg text loghit steps
+  _t() { # name want is_agg text loghit steps [co_hit]
     local name="$1" want="$2" got
-    got=$(decide_kind "$3" "$4" "$5" "$6")
+    got=$(decide_kind "$3" "$4" "$5" "$6" "${7:-0}")
     if [[ "$got" == "$want" ]]; then
       pass=$((pass + 1)); printf '  [ok]   %-46s %s\n' "$name" "$got"
     else
@@ -92,6 +119,25 @@ run_selftest() {
   # 改成断言现状：不做语境窄化，upload-artifact 里的 ECONNRESET 仍判 code。
   _t 'upload-artifact 语境不窄化 -> code'         code    0 'upload-artifact: ECONNRESET' '' 'build'
   _t 'runner 失联 -> infra'                       infra   0 '' 'The self-hosted runner lost communication' 'Clippy'
+  # 2026-12-23 #2143：业务步骤结算了、但崩在 checkout 收尾（runner 侧 git 配置）——判 infra。
+  # 反例守住边界：
+  #   1) 同样 exit 255、但没有 checkout 收尾特征 -> code；
+  #   2) 两串都在、但只是 warning 级注解（co_hit=0）、同一 job 还有真代码错 -> code。
+  _t 'checkout 收尾删 extraheader 失败 -> infra'   infra 0 \
+    "Failed to remove 'http.https://github.com/.extraheader' from the git config | The process '/usr/bin/git' failed with exit code 255" '' \
+    'Run actions/checkout@v5|Clippy' 1
+  _t 'git exit 255 但无 infra 特征 -> code'         code  0 \
+    'error: could not write object: Permission denied (exit 255)' '' 'Clippy'
+  _t 'extraheader 只是 warning + 真代码错 -> code'  code  0 \
+    "Failed to remove 'http.https://github.com/.extraheader' from the git config | src/a.ts:12 error TS2322" '' \
+    'Build|Clippy' 0
+  # 2026-12-23 #2143/#2145/#2147：`Gate · runtime SQL contract` 反复挂在容器初始化。
+  _t 'service 容器起不来 -> infra'                infra 0 \
+    'One or more containers failed to start. | Failed to initialize container pgvector/pgvector:pg18' '' \
+    'Initialize containers|Run actions/checkout@v5'
+  _t '容器起来了但连不上 -> code'                  code  0 \
+    'connection to server at "localhost", port 5432 failed: Connection refused' '' \
+    'Initialize containers|Run pytest'
   printf '[pr-infra-report] selftest: %d 例，失败 %d\n' "$((pass + fail))" "$fail"
   [[ "$fail" -eq 0 ]]
 }
@@ -127,6 +173,22 @@ while IFS=$'\t' read -r cid cname; do
   # 所以两处都查：注解用于路径类证据，日志用于下载超时 / sccache 崩溃这类整段失败。
   text=$(gh api "repos/$REPO/check-runs/$cid/annotations" \
     --jq '[.[] | "\(.path // "") \(.message // "")"] | join(" | ")' 2>/dev/null || true)
+  # checkout 收尾崩：warning 级注解**不能**单独当证据（健康 job 也常带那两串 warning，
+  # 真代码红常常只有一条 exit code 注解，若按 warning 放行就会把红判成 infra）。
+  # 因此要求三件事同时成立：
+  #   1) failure 级注解**只有一条**（没有别的失败证据）；
+  #   2) 这条就是 `git failed with exit code 255`；
+  #   3) 注解里（任意级别）出现 checkout 收尾特征串。
+  textfail=$(gh api "repos/$REPO/check-runs/$cid/annotations" \
+    --jq '[.[] | select(.annotation_level == "failure") | "\(.path // "") \(.message // "")"] | join(" | ")' 2>/dev/null || true)
+  nfail=$(gh api "repos/$REPO/check-runs/$cid/annotations" \
+    --jq '[.[] | select(.annotation_level == "failure")] | length' 2>/dev/null || echo 0)
+  co_hit=0
+  if [[ "${nfail:-0}" -eq 1 ]] \
+     && printf '%s' "$textfail" | grep -Fq "$GIT255_PAT" \
+     && printf '%s' "$text" | grep -Eqi "$CHECKOUT_PAT"; then
+    co_hit=1
+  fi
   loghit=$(gh api "repos/$REPO/actions/jobs/$cid/logs" 2>/dev/null | grep -Eoi "$INFRA_PATTERN" | head -1 || true)
   # 步骤判定：读不到 = "?"（无证据）；"" = 一个已结算步骤都没有；其余是已结算步骤名（`|` 连接）。
   # GitHub 把 set-up 阶段本身记成一个 step，所以「挂在 Set up job」在 API 里的形态是
@@ -140,7 +202,7 @@ while IFS=$'\t' read -r cid cname; do
     echo "⚠ 读不到 job ${cid}（${cname}）的步骤详情：不按「未跑任何步骤」判 infra（token 缺 actions:read？）" >&2
   fi
   # 归类只调 decide_kind：这里不再写第二套 if，要改判据只改那个函数。
-  kind=$(decide_kind 0 "$text" "$loghit" "$steps")
+  kind=$(decide_kind 0 "$text" "$loghit" "$steps" "$co_hit")
   case "$kind" in
     infra)   infra=$((infra + 1)) ;;
     unknown) unknown=$((unknown + 1)) ;;   # 三处全读不到：没证据，不是代码证据

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # 前端车道守望：sqchc2 只负责 apps/web、apps/mobile 的修复 PR。
 #
-# 定位（2026-12-22）：sqchc2 与 paulwy / topmap163 / sqchc 同属一人（同一邮箱
-# sqchc@sohu.com），它的批准**不构成独立评审** —— 见 scripts/pr-merge.sh 的 SELF_ALIAS。
-# 所以这条车道只干两件事，不投票：
+# 定位（2026-12-23 口径更新）：四个账号 paulwy / topmap163 / hbtykj / sqchc2 均为独立自然人，
+# sqchc2 是前端车道的 code owner 之一（与 hbtykj 并列，见 .github/CODEOWNERS）。本车道仍只干
+# 两件事、不投票：
 #   1) 车道内的 PR 落后 main（BEHIND）就变基，别让评审去分辨「这条红是不是旧基线」；
 #   2) 出门道边界（改到 .github / scripts / database / 迁移等）立刻标 need-human 交人看。
 #
