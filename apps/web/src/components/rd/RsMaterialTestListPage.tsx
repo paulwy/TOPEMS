@@ -61,7 +61,9 @@ const RsMaterialTestListPage: React.FC = () => {
           page: params?.page as number | undefined,
           page_size: params?.pageSize as number | undefined,
         });
-        const items = res.data?.items ?? [];
+        const d = res.data as
+          { material_tests?: MaterialTest[]; items?: MaterialTest[] } | undefined;
+        const items = d?.material_tests ?? d?.items ?? [];
         return { data: items, total: res.data?.total ?? items.length };
       },
       get: async (id) => {

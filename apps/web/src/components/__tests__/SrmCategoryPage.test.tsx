@@ -49,7 +49,7 @@ vi.mock('@/api/srm', () => ({
     listCategories: vi.fn().mockResolvedValue({
       success: true,
       data: {
-        items: [
+        categories: [
           {
             id: 'cat-1',
             code: 'CAT-01',
