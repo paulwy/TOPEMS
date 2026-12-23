@@ -149,17 +149,21 @@ export const inspectionApi = {
   },
 
   getCheckResults: async (id: string): Promise<ApiResponse<InspectionResult[]>> => {
-    const response = await apiClient.qms.get<{ results?: InspectionResult[] }>(
+    const response = await apiClient.qms.get<InspectionResult[] | { results?: InspectionResult[] }>(
       `/checks/${id}/results`
     );
-    return { ...response, data: response.data?.results || [] };
+    const raw = response.data;
+    const arr = Array.isArray(raw) ? raw : (raw?.results ?? []);
+    return { ...response, data: arr };
   },
 
   getCheckAudits: async (id: string): Promise<ApiResponse<InspectionAudit[]>> => {
-    const response = await apiClient.qms.get<{ audits?: InspectionAudit[] }>(
+    const response = await apiClient.qms.get<InspectionAudit[] | { audits?: InspectionAudit[] }>(
       `/checks/${id}/audits`
     );
-    return { ...response, data: response.data?.audits || [] };
+    const raw = response.data;
+    const arr = Array.isArray(raw) ? raw : (raw?.audits ?? []);
+    return { ...response, data: arr };
   },
 
   // ── v74 to_bind 补绑（2026-10-29）──

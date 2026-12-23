@@ -131,10 +131,12 @@ export const correctiveActionApi = {
   },
 
   getActionItems: async (actionId: string): Promise<ApiResponse<ActionItem[]>> => {
-    const response = await apiClient.qms.get<{ items?: ActionItemBackend[] }>(
+    const response = await apiClient.qms.get<ActionItemBackend[] | { items?: ActionItemBackend[] }>(
       `/actions/${actionId}/items`
     );
-    const adaptedData = (response.data?.items || []).map(adaptActionItemToFrontend);
+    const raw = response.data;
+    const arr = Array.isArray(raw) ? raw : (raw?.items ?? []);
+    const adaptedData = arr.map(adaptActionItemToFrontend);
     return { ...response, data: adaptedData };
   },
 };

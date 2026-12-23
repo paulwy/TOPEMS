@@ -86,17 +86,18 @@ export const qualityCostApi = {
     endDate?: string;
     period?: string;
   }): Promise<ApiResponse<CostTrendItem[]>> => {
-    const response = await apiClient.qms.get<{ trend?: CostTrendItemBackend[] }>(
-      '/quality-costs/trend',
-      {
-        params: {
-          start_date: params?.startDate,
-          end_date: params?.endDate,
-          period: params?.period,
-        },
-      }
-    );
-    const adaptedData = (response.data?.trend || []).map(adaptCostTrendItemToFrontend);
+    const response = await apiClient.qms.get<
+      CostTrendItemBackend[] | { trend?: CostTrendItemBackend[] }
+    >('/quality-costs/trend', {
+      params: {
+        start_date: params?.startDate,
+        end_date: params?.endDate,
+        period: params?.period,
+      },
+    });
+    const raw = response.data;
+    const arr = Array.isArray(raw) ? raw : (raw?.trend ?? []);
+    const adaptedData = arr.map(adaptCostTrendItemToFrontend);
     return { ...response, data: adaptedData };
   },
 };
