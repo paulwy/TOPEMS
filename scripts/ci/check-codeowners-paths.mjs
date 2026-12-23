@@ -6,11 +6,15 @@
  * 前端 owner 一人满足后端模块的 code-owner 复审，与 owner 划分自相矛盾。本脚本把下列
  * 口径固化成可回归的断言，避免下次改 CODEOWNERS 时悄悄把兜底放宽：
  *
- *   1. 样本路径 owner 集合：最后匹配的 pattern 决定 owner；断言四个代表性路径落在
- *      预期集合上（后端 / 部署 → {hbtykj}；前端 / 文档兜底 → {hbtykj,sqchc2}）。
+ *   1. 样本路径 owner 集合：最后匹配的 pattern 决定 owner；断言 14 条样本落在预期集合上。
+ *      样本必须**逐条覆盖 CODEOWNERS 里所有单 owner `@hbtykj` 的目录 pattern**
+ *      （svc / deploy / scripts / database / config / ops / .github / vendor / patches /
+ *      migrations_deferred / 根 *.sh），否则删掉这些行后路径回落到 `*`（放宽）也判不出来——
+ *      2026-12-23 #2145 评审实测过：删 7 行后旧 7 条样本仍 exit=0。
  *   2. 别名默认值一致：scripts/pr-merge.sh 与 .github/workflows/merge-audit.yml 的
- *      SELF_ALIAS 默认值都必须为空（四个账号 paulwy / topmap163 / hbtykj / sqchc2
- *      均为独立自然人）；不得再写死旧的同人别名 `paulwy,topmap163`。
+ *      SELF_ALIAS 默认值必须同源；两份不一致是硬红，非空只提示（非空代表已登记同人，
+ *      须同步注释与台账依据）。当前四账号 paulwy / topmap163 / hbtykj / sqchc2 皆独立，
+ *      两份默认值应为空。
  *
  * 用法：
  *   node scripts/ci/check-codeowners-paths.mjs            # 读仓库文件
@@ -80,15 +84,24 @@ function parseCodeowners(text) {
   return entries;
 }
 
-/** 样本断言表：路径 → 期望 owner 集合（排序后比较）。 */
+/** 样本断言表：路径 → 期望 owner 集合（排序后比较）。每条单 owner pattern 必须至少一条样本。 */
 const SAMPLES = [
   ['svc/hrm/src/employee.rs', ['hbtykj']],
   ['deploy/k8s/topems.yaml', ['hbtykj']],
   ['scripts/ci/check-x.sh', ['hbtykj']],
+  ['scripts/release/bump.sh', ['hbtykj']],
   ['backup-topems.sh', ['hbtykj']],
+  ['database/migrations/0001_init.sql', ['hbtykj']],
+  ['config/default.toml', ['hbtykj']],
+  ['ops/runbooks/deploy.md', ['hbtykj']],
+  ['.github/workflows/ci.yml', ['hbtykj']],
+  ['vendor/README.lock', ['hbtykj']],
+  ['patches/0001-fix.patch', ['hbtykj']],
+  ['migrations_deferred/x.sql', ['hbtykj']],
   ['apps/web/src/App.tsx', ['hbtykj', 'sqchc2']],
   ['apps/mobile/src/main.ts', ['hbtykj', 'sqchc2']],
   ['docs/developer/git-workflow.md', ['hbtykj', 'sqchc2']],
+  ['examples/demo/README.md', ['hbtykj', 'sqchc2']],
 ];
 
 function checkSamples(entries) {
@@ -153,20 +166,35 @@ function runAgainst(entries, mergeShText, auditYmlText) {
 }
 
 if (SELFTEST) {
-  const goodText = [
+  // 夹具必须与真实 CODEOWNERS 同形：样本表逐条覆盖单 owner pattern，夹具缺一条就会误报。
+  const goodLines = [
     '# 兜底',
     '*  @hbtykj @sqchc2',
     '/svc/  @hbtykj',
     '/deploy/  @hbtykj',
+    '/ops/  @hbtykj',
+    '/config/  @hbtykj',
+    '/database/  @hbtykj',
+    '/migrations_deferred/  @hbtykj',
+    '/patches/  @hbtykj',
+    '/vendor/  @hbtykj',
     '/scripts/  @hbtykj',
+    '/scripts/release/  @hbtykj',
+    '/.github/  @hbtykj',
     '/*.sh  @hbtykj',
     '/apps/web/  @hbtykj @sqchc2',
     '/apps/mobile/  @hbtykj @sqchc2',
-  ].join('\n');
+  ];
+  const goodText = goodLines.join('\n');
   const badText = [
     '# 兜底越权：后端路径被兜底吞掉',
     '*  @hbtykj @sqchc2',
   ].join('\n');
+  // 回归夹具：#2145 前 7 条单 owner pattern 没有任何样本，删掉后路径回落 `*`（放宽）仍判绿。
+  // 这条夹具把「删掉这些行必须红」钉住，样本表被谁裁短都会在这里先炸。
+  const droppedText = goodLines
+    .filter((l) => !/^\/(ops|config|database|migrations_deferred|patches|vendor)\/|^\/\.github\//.test(l))
+    .join('\n');
   const goodSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-}"';
   const goodYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || '' }}";
   const staleSh = "SELF_ALIAS=\"${TOPEMS_SELF_ACCOUNTS:-paulwy,topmap163}\"";
@@ -176,6 +204,7 @@ if (SELFTEST) {
   const cases = [
     ['合规 CODEOWNERS + 空别名默认值', goodText, goodSh, goodYml, 0],
     ['兜底越权吞后端路径', badText, goodSh, goodYml, 1],
+    ['删掉单 owner pattern（回落兜底放宽）必须红', droppedText, goodSh, goodYml, 1],
     ['两份别名默认值不一致', goodText, staleSh, goodYml, 1],
     ['两份一致地登记同人（仅 warning，不阻断）', goodText, pairedSh, pairedYml, 0],
   ];
@@ -187,7 +216,7 @@ if (SELFTEST) {
     if (!ok) { fail = 1; failures.forEach((f) => console.log(`      - ${f}`)); }
   }
   if (fail) { console.error('SELFTEST FAIL：判据不成立'); process.exit(1); }
-  console.log(`SELFTEST PASS：${cases.length} 条夹具（合规 / 兜底越权 / 一致性失配 / 同人登记仅提示）`);
+  console.log(`SELFTEST PASS：${cases.length} 条夹具（合规 / 兜底越权 / 单 owner 被删 / 一致性失配 / 同人登记仅提示）`);
   process.exit(0);
 }
 

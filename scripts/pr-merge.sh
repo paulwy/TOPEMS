@@ -196,7 +196,8 @@ ci_load() {
             echo "✗ 读不到 check-run ${id}（${c}）的注解：无法判定是否 infra-red 放行，按状态未知处理" >&2
             CI_STATE="error"; CI_SOURCE="${CI_SOURCE}-annotations"; return 0
           fi
-          if printf '%s\n' "$titles" | grep -qx 'infra-red'; then
+          # 不用 `printf | grep -q`：pipefail 下 grep 命中即退出会给 printf 送 SIGPIPE（SC2337）
+          if grep -qx 'infra-red' <<<"$titles"; then
             CI_INFRA="${CI_INFRA:+$CI_INFRA,}$c"
           fi
         done < <(required_contexts)
@@ -250,7 +251,7 @@ local_gate_allowed() { # local_gate_allowed <场景说明>
 #
 # 可用 TOPEMS_SELF_ACCOUNTS 覆盖（逗号分隔）。
 SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-}"
-in_alias() { echo "$SELF_ALIAS" | tr ',' '\n' | grep -Fxq "$1"; }
+in_alias() { local __list; __list=$(tr ',' '\n' <<<"$SELF_ALIAS"); grep -Fxq "$1" <<<"$__list"; }
 
 # 找出「集内审批人」中的第一个；没有就输出空。恒返回 0 ——
 # 2026-12-21 踩过：原来写成 `$(… while read …; do in_alias && {…}; done)`，
@@ -409,6 +410,15 @@ if [[ "$SELFTEST" -eq 1 ]]; then
   st_indep "单人计入独立" "hbtykj" "hbtykj"
   st_indep "混排全部计入独立" "topmap163,hbtykj" "topmap163,hbtykj"
   st_indep "四账号皆独立" "sqchc2,paulwy" "sqchc2,paulwy"
+  # 非空别名集回归（#2145 评审）：口径改成空集后不能把旧用例整体删掉——将来有人用
+  # TOPEMS_SELF_ACCOUNTS 登记同人、或把 in_alias 改坏时，这四条是唯一的回归防线。
+  # 用行内覆盖模拟非空集，跑完还原，不影响上面的空集口径。
+  __sa_saved="$SELF_ALIAS"; SELF_ALIAS="paulwy,topmap163,sqchc2"
+  st_alias "非空集·集内评审人 → 报出来" "paulwy" "paulwy"
+  st_alias "非空集·混排只取集内" "hbtykj,topmap163" "topmap163"
+  st_indep "非空集·集内全不计数（应拒）" "paulwy,topmap163" ""
+  st_indep "非空集·混排只留集外" "topmap163,hbtykj" "hbtykj"
+  SELF_ALIAS="$__sa_saved"
 
   # 规则集通路反证（#2010 评审三点）：白名单体 / 快照写回 / 非空拒绝 / 无快照拒绝
   st_rs() {  # st_rs <名称> <ok|fail> <实际> <期望>
@@ -435,7 +445,7 @@ if [[ "$SELFTEST" -eq 1 ]]; then
     echo "SELFTEST FAIL：CI 判据、放行门禁、审批别名集、独立评审集或规则集通路不成立" >&2
     exit 1
   fi
-  echo "SELFTEST PASS：29 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / 缺 required / required skipped / error / infra-red 3 条 + 放行门禁 5 条 + 审批别名集 4 条 + 独立评审集 3 条 + 规则集通路 5 条）"
+  echo "SELFTEST PASS：33 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / 缺 required / required skipped / error / infra-red 3 条 + 放行门禁 5 条 + 审批别名集 6 条（3 空集 + 3 非空集回归） + 独立评审集 5 条（3 空集 + 2 非空集回归） + 规则集通路 5 条）"
   exit 0
 fi
 
