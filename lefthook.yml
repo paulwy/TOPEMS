@@ -1054,6 +1054,13 @@ pre-push:
       tags: ci allowlist
       run: node scripts/ci/check-allowlist-integrity.mjs --gate
 
+    # [Gate CODEOWNERS] 路径 owner 集合 + 别名默认值防回归（离线毫秒级）：防止兜底 `*` 又吞掉
+    # 后端 / 部署 / 运维面，或两份 SELF_ALIAS 默认值漂移回旧同人别名。见脚本 --selftest。
+    codeowners-paths:
+      tags: ci ownership
+      glob: '{.github/CODEOWNERS,scripts/pr-merge.sh,.github/workflows/merge-audit.yml,scripts/ci/check-codeowners-paths.mjs}'
+      run: node scripts/ci/check-codeowners-paths.mjs
+
     # [Gate DT] Design Token 全量复核（与 pre-commit 的暂存文件检查互补：
     # 防止绕过钩子或跨文件累积的偏差漏网；基线 0，全量必须 0）
     design-tokens-all:

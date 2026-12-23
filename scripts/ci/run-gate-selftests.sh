@@ -64,6 +64,7 @@ run "请求事务内写入后返回非 2xx（日志文案/注释不算写、别�
 run "租户上下文 R2（受守卫 Db 池豁免 / 裸池仍判红）" node scripts/ci/check-tenant-context.cjs --selftest
 run "i18n 硬编码中文扫描器" node scripts/ci/check-i18n.cjs --selftest
 run "allow 名单防腐化" node scripts/ci/check-allowlist-integrity.mjs --selftest
+run "CODEOWNERS 路径 owner 集合 + 别名默认值一致性" node scripts/ci/check-codeowners-paths.mjs --selftest
 run "shellcheck 回归防线" bash scripts/ci/check-shellcheck.sh --selftest
 run "gitleaks 全历史守卫" bash scripts/ci/check-gitleaks-full.sh --selftest
 run "业务域运行态探活" bash scripts/dev/domain-probe.sh --selftest
