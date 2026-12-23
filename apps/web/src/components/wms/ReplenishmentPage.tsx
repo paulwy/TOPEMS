@@ -319,7 +319,7 @@ const ReplenishmentPage: React.FC = () => {
           throw new Error('Failed to fetch replenishment suggestions');
         }
         return {
-          data: response.data.items,
+          data: response.data.suggestions,
           total: response.data.total,
         };
       },

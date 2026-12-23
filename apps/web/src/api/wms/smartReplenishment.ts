@@ -146,7 +146,7 @@ interface RuleListResponse {
 }
 
 interface OrderListResponse {
-  orders: ReplenishmentOrder[];
+  items: ReplenishmentOrder[];
   total: number;
   page: number;
   page_size: number;
