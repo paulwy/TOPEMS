@@ -13,6 +13,12 @@
 # 默认所有 scripts/ 改动都算门禁，只有 OPS_ALLOW 里逐条列出的运维脚本才允许降级。
 # 漏列一个运维工具只会多跑一次全量，不会漏跑门禁。
 #
+# 唯一判据：**本次改动的每一个文件**都在 OPS_ALLOW 里，才允许降级。任何一条不在名单内
+# （门禁脚本、workflow、deny.toml、前端/后端代码、新增的未知路径）一律退回全量。
+# 这样不需要维护「ci.yml 的 ci 过滤器」的第二份副本：早年版本按 ci 过滤器把无关路径
+# 排除在判定之外，一旦 ci.yml 新增一条路径而脚本没同步，那条路径上的改动就会被忽略、
+# 整条 PR 被误降级（评审建议 2）。现在没有副本，也就没有漂移。
+#
 # 白名单只收 .sh（脚本启动时校验）：降级路径的唯一校验是 shellcheck，它只覆盖 .sh。
 # .py / .mjs / .cjs / .js 一律不降级，这样不存在「零校验」的路径。
 # scripts/pr-merge.sh 刻意不在名单内：它不是「被门禁调用」的运维工具，而是合并判定本体
@@ -23,8 +29,8 @@
 # 覆盖边界（评审建议 1 的答复）：light 分支只能由「base 为 main、改动只含 OPS_ALLOW
 # 里的 .sh」的 PR 触发。本 PR 自身改了 .github/workflows/ci.yml，恒判 full —— 而 base
 # 不是 main 的 PR 又不触发这条 workflow（on.pull_request.branches 只收 main/develop），
-# 所以判据上线前在 CI 里造不出这条记录。可信的替代证据是 --selftest 12 例（分类本身）
-# 与 decide 步骤对真实改动清单的实跑；上线后第一份「只改运维脚本」的 PR 即真实执行记录。
+# 所以判据上线前在 CI 里造不出这条记录。可信的替代证据是 --selftest（分类本身）与
+# decide 步骤对真实改动清单的实跑；上线后第一份「只改运维脚本」的 PR 即真实执行记录。
 #
 # 用法：
 #   bash scripts/ci/classify-pr-scripts.sh --pr 2051 [--repo owner/name]
@@ -66,24 +72,12 @@ is_ops_allowed() {
   return 1
 }
 
-# 与 ci.yml 的 ci 过滤器同一口径：只有这些路径会点亮 ci 这一维。
-# 其它改动（apps/**、svc/**、docs/** 等）不参与本判定，它们各自的门自己有过滤器。
-is_ci_relevant() {
-  case "$1" in
-    .github/*|scripts/*|deploy/docker/*|deny.toml)
-      return 0 ;;
-    docs/database/status-vocabulary-candidates.md)
-      return 0 ;;
-    *)
-      return 1 ;;
-  esac
-}
-
+# 判定只看「每个改动路径是否在名单里」，不再复制 ci.yml 的路径过滤器：
+# 副本一旦与 ci.yml 漂移，新增路径上的改动会被忽略而误降级（漏门禁方向）。
 classify() { # stdin：每行一个改动路径
   local f verdict=light ops_hit=0
   while IFS= read -r f; do
     [[ -n "$f" ]] || continue
-    is_ci_relevant "$f" || continue
     if is_ops_allowed "$f"; then
       ops_hit=1
       printf '  ops   %s\n' "$f"
@@ -123,7 +117,8 @@ selftest() {
   _t '只改门禁脚本 -> full'                        full  scripts/ci/check-shellcheck.sh
   _t '只改 pr-merge.sh -> full（自证挂它，评审点 2）' full  scripts/pr-merge.sh
   _t '运维 .sh + workflow -> full'                 full  scripts/pr-infra-report.sh .github/workflows/ci.yml
-  _t '运维 .sh + 前端改动 -> light（与 ci 无关不参与）' light scripts/pr-infra-report.sh apps/web/src/a.tsx
+  _t '运维 .sh + 前端改动 -> full（不再复制 ci 过滤器，评审建议 2）' full scripts/pr-infra-report.sh apps/web/src/a.tsx
+  _t '运维 .sh + 新增的未知路径 -> full（副本漂移不再可误降级）' full scripts/pr-infra-report.sh deploy/k8s/app.yaml
   _t '运维 .sh + 候选清单 -> full'                 full  scripts/pr-infra-report.sh docs/database/status-vocabulary-candidates.md
   _t '运维 .sh + deny.toml -> full'                full  scripts/pr-infra-report.sh deny.toml
   _t '运维 .sh + deploy/docker -> full'            full  scripts/pr-infra-report.sh deploy/docker/app.Dockerfile
