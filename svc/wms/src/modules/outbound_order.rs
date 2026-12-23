@@ -310,10 +310,10 @@ pub async fn create_outbound_order(
                                         customer_id, order_date, expected_ship_date, total_value,
                                         status, picking_status, packing_status, shipping_status,
                                         notes, created_at, updated_at, tenant_id, org_id)
-        VALUES ($1, $2, $3, 'sales', $4, $5, $6, CASE WHEN $6::timestamptz IS NULL THEN NULL
-                    ELSE date_trunc('day', $6::timestamptz AT TIME ZONE 'Asia/Shanghai')
+        VALUES ($1, $2, $3, 'sales', $4, $5, $6, CASE WHEN $7::timestamptz IS NULL THEN NULL
+                    ELSE date_trunc('day', $7::timestamptz AT TIME ZONE 'Asia/Shanghai')
                          AT TIME ZONE 'Asia/Shanghai'
-               END, $7, $8, $9, $9, $9, $10, $11, $12, $13, $14)
+               END, $8, $9, $10, $10, $10, $11, $12, $13, $14, $15)
         RETURNING id, organization_id as tenant_id, order_number, warehouse_id, warehouse_name,
                   customer_id, customer_name, created_at as order_date, 
                   expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
@@ -331,6 +331,7 @@ pub async fn create_outbound_order(
     .bind(warehouse_id)
     .bind(req.customer_id)
     .bind(req.order_date)
+    .bind(req.expected_delivery)
     .bind(req.total_amount)
     .bind(OutboundStatus::DEFAULT.as_db_str())
     .bind(crate::modules::outbound_execution_status::OutboundExecutionStatus::DEFAULT.as_db_str())

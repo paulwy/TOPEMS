@@ -59,6 +59,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 BASELINE = ROOT / "scripts/ci/sql-insert-param-order-baseline.json"
 SCAN_ROOTS = ("svc", "lib")
+# 「基线只减不增」对比用的 base 分支。CI 的 PR 事件里 checkout 的是含本 PR 的 merge
+# commit，只能拿 base 分支做参照；本地默认同一条（先 git fetch origin）。
+DEFAULT_BASELINE_REF = "origin/main"
 
 # ── 提取运行时 SQL 字面量（与 scripts/dev/check-runtime-sql-contract.py 同口径） ──
 CALL_RE = re.compile(
@@ -324,12 +327,19 @@ def scan(changed_only: bool = False) -> list[dict]:
     return hits
 
 
-def head_baseline_count() -> int | None:
-    """取 HEAD 版本基线的条数；不在 git 仓库 / 无该文件时返回 None（不判）。"""
+def baseline_count_at(ref: str | None) -> int | None:
+    """取某个 git ref 上基线的条数；ref 为空 / 不在 git 仓库 / 无该文件时返回 None。
+
+    为什么不能只跟 HEAD 比：CI 的 PR 事件 checkout 出来的是**含本 PR 的** merge commit，
+    HEAD 里就带着本 PR 改过的基线文件，两者恒等 → 「新增一条错位 INSERT + 顺手往基线
+    加一条」永远判不出来（2026-12-23 评审阻断 2）。所以要跟 base 分支（默认 origin/main）比。
+    """
+    if not ref:
+        return None
     import subprocess
     rel = BASELINE.relative_to(ROOT).as_posix()
     try:
-        out = subprocess.run(["git", "show", f"HEAD:{rel}"], cwd=ROOT,
+        out = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=ROOT,
                              capture_output=True, text=True, check=True).stdout
         return len(json.loads(out).get("entries", {}))
     except (OSError, subprocess.CalledProcessError, json.JSONDecodeError):
@@ -469,7 +479,19 @@ def selftest() -> int:
     print(f"{'✓' if ok else '✗'} selftest: 提取器只吃 SQL 字面量（expect=1 got={len(extracted)}）")
     if not ok:
         bad += 1
-    print(f"selftest: {len(SELFTEST_CASES)+1-bad}/{len(SELFTEST_CASES)+1} passed")
+    # 基线增长校验的两侧：ref 存在必须读到条数；不存在的 ref 必须 None（不假装判过）。
+    # 这条保护曾经恒不触发（跟 HEAD 比），所以它自己也要被反证。
+    n = baseline_count_at("HEAD")
+    ok = n is not None and n > 0
+    print(f"{'✓' if ok else '✗'} selftest: HEAD 版基线条数可读（git show 路径解析；got={n}）")
+    if not ok:
+        bad += 1
+    ok = baseline_count_at("refs/heads/topems-no-such-ref") is None
+    print(f"{'✓' if ok else '✗'} selftest: 不存在的 ref → None（退回 HEAD 并 WARN，不静默判过）")
+    if not ok:
+        bad += 1
+    total = len(SELFTEST_CASES) + 3
+    print(f"selftest: {total - bad}/{total} passed")
     return 0 if bad == 0 else 1
 
 
@@ -478,6 +500,9 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="判据模式（默认）")
     ap.add_argument("--write-baseline", action="store_true")
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--baseline-ref", default=None, metavar="REF",
+                    help=f"基线增长校验对比的 git ref（默认 {DEFAULT_BASELINE_REF}；"
+                         "CI 传 origin/<base_ref>）")
     ap.add_argument("--audit", action="store_true", help="列出基线存量的回退位置，供人工裁决")
     ap.add_argument("--binds", action="store_true", help="--audit 时同时打印 .bind() 顺序（逐条裁决用）")
     ap.add_argument("--changed-only", action="store_true", help="只扫暂存区的 .rs（pre-commit 用）")
@@ -498,9 +523,19 @@ def main() -> int:
         return 0
     new = [h for h in hits if h["key"] not in baseline]
     grown = None
-    head_n = head_baseline_count()
-    if head_n is not None and len(baseline) > head_n:
-        grown = (len(baseline), head_n)
+    # 基线只减不增：与 base 分支比（CI 传 --baseline-ref origin/<base_ref>）。
+    # 读不到 base 时退回 HEAD，但 CI 里 HEAD 已含本 PR 的基线，这条退回等于不判 ——
+    # 所以必须打 WARN，不能静默（评审阻断 2 就是「宣称的保护层实际没生效」）。
+    base_ref = args.baseline_ref or DEFAULT_BASELINE_REF
+    base_n = baseline_count_at(base_ref)
+    if base_n is None:
+        base_n = baseline_count_at("HEAD")
+        if base_n is not None:
+            print(f"[sql-insert-param-order] WARN 读不到 base ref「{base_ref}」，"
+                  "基线增长校验退回 HEAD（CI 里恒不触发；本地请先 git fetch origin）",
+                  file=sys.stderr)
+    if base_n is not None and len(baseline) > base_n:
+        grown = (len(baseline), base_n)
     # 暂存区模式只扫一部分文件，「预算里不复现」不代表基线过期，不报 stale
     stale = [] if args.changed_only else [k for k in baseline if k not in {h["key"] for h in hits}]
 
@@ -523,7 +558,7 @@ def main() -> int:
                 print(f"      {baseline[k]['file']}:{baseline[k]['line']}")
 
     if grown:
-        print(f"    ✗ HARD 冻结清单变大了：当前 {grown[0]} 条 > HEAD {grown[1]} 条。"
+        print(f"    ✗ HARD 冻结清单变大了：当前 {grown[0]} 条 > base 分支 {grown[1]} 条。"
               "\n      基线只减不增——新增条目等于给新错位开白名单，请把该 INSERT 改成同序而不是加基线。",
               file=sys.stderr)
     if new or grown:

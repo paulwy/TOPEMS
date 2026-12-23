@@ -88,18 +88,23 @@ async fn setup_schema(pool: &sqlx::PgPool) {
 }
 
 async fn insert_shift(pool: &sqlx::PgPool, user_name: &str, status: &str) {
+    // org_id 与 organization_id 必须是同一个值（base 版本用 `$2` 复用同一个占位符）。
+    // 「列位↔参数位同序」判据要求占位符左到右非降序，尾位复用 `$2` 会被判成回退，
+    // 所以这里改成两个占位符（$2/$7）绑**同一个变量**——语义与 base 完全一致，
+    // 不会退化成「另一个随机 uuid」把按 org 过滤的断言放宽（2026-12-23 评审建议 2）。
+    let org_id = uuid::Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO wms.labor_shifts
            (id, organization_id, tenant_id, user_id, user_name, shift_date, status, org_id)
            VALUES ($1, $2, $3, $4, $5, CURRENT_DATE, $6, $7)"#,
     )
     .bind(uuid::Uuid::new_v4())
-    .bind(uuid::Uuid::new_v4())
+    .bind(org_id)
     .bind(uuid::Uuid::new_v4())
     .bind(uuid::Uuid::new_v4())
     .bind(user_name)
     .bind(status)
-    .bind(uuid::Uuid::new_v4())
+    .bind(org_id)
     .execute(pool)
     .await
     .unwrap();

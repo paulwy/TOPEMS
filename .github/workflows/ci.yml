@@ -760,11 +760,26 @@ jobs:
       # hrm.payroll_items 的 INSERT 把 $10(tenant uuid) 填在 status 位、$9(text) 填在 tenant_id 位，
       # 只要名册上有可发薪员工，calculate 必 500。PREPARE 型契约门禁（PG 自己反推参数类型）
       # 与「只校验列名」的静态检查都看不见这一类，故单独立一条纯静态判据。
-      # 存量 86 处冻结在 scripts/ci/sql-insert-param-order-baseline.json（只减不增）。
+      # 存量 46 处冻结在 scripts/ci/sql-insert-param-order-baseline.json（只减不增）。
+      # 「只减不增」必须与 **base 分支**比：PR 事件 checkout 的是含本 PR 的 merge commit，
+      # 与 HEAD 比恒等 → 这条保护恒不触发（2026-12-23 评审阻断 2）。所以先取 base 分支
+      # 的 tip 再传 --baseline-ref；取不到就判红，不允许静默降级。
       - name: SQL INSERT placeholder order (列位 ↔ 参数位同序)
         id: sql_param_order
         continue-on-error: true
-        run: python3 scripts/ci/check-sql-insert-param-order.py
+        run: |
+          set -uo pipefail
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            if ! git fetch --no-tags --depth=1 origin \
+                  "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"; then
+              echo "::error::取不到 base 分支 ${{ github.base_ref }}，基线只减不增无法校验"
+              exit 1
+            fi
+            python3 scripts/ci/check-sql-insert-param-order.py \
+              --baseline-ref "origin/${{ github.base_ref }}"
+          else
+            python3 scripts/ci/check-sql-insert-param-order.py
+          fi
 
       - name: 汇总判定（任一子门禁红即本 job 红）
         if: always()
