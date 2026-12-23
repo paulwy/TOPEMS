@@ -817,7 +817,9 @@ if [[ "$FAIL" -ne 0 ]]; then
     # `git worktree remove --force` 一起消失——豁免已临时开过、PR 也合了，却查不到留痕。
     LEDGER="$ROOT/docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md"
     [[ -f "$LEDGER" ]] || { echo "# 合并放行留痕（2026-12）" > "$LEDGER"; echo "" >> "$LEDGER"; echo "| 时间 | PR | 身份 | 原因 | 合并 commit |" >> "$LEDGER"; echo "| --- | --- | --- | --- | --- |" >> "$LEDGER"; }
-    echo "| $(date -u +%Y-%m-%dT%H:%M:%SZ) | #$PR | $(gh api user --jq .login) | $REASON | 待补 |" >> "$LEDGER"
+    # 原因列前缀 §bypass 双锁 标记：审计侧（merge-audit.yml / merge-audit-criteria.mjs）
+    # 只把带该标记的行认作评审/权限豁免；CI 排队补的非绿留痕行不带标记，不替缺独立评审免单。
+    echo "| $(date -u +%Y-%m-%dT%H:%M:%SZ) | #$PR | $(gh api user --jq .login) | §bypass 双锁：$REASON | 待补 |" >> "$LEDGER"
     echo "→ 已写入 ${LEDGER}，合完请补 commit 并提交该文件" >&2
     # 两道锁必须同时临时打开：legacy 的 enforce_admins=true 会让 --admin 报
     # 「admin enforcement is enabled」；规则集无豁免则直接被拒。任一步失败都不合并。

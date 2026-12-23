@@ -18,10 +18,11 @@ name: Merge Audit
 #   - 同人别名集当前为空（paulwy / topmap163 / hbtykj / sqchc2 四者皆独立自然人，2026-12-23 owner 拍板），
 #     不存在集内互批不计的账号；空集下作者之外的批准即独立评审。机制保留，将来非空登记同人账号后才生效。
 #   - 作者本人批准不计；路径 owner 集合以 .github/CODEOWNERS 为准。
-# 台账对账（待办 C 轻量口径）：作者集外、缺独立评审时，先查 merge-bypass 台账——已登记视为
-# §bypass 双锁合规旁路（单 owner 路径作者本人无第二 code owner 可批，走双锁留痕），备注不开单；
-# 未登记才开单。零审批 / 自批 / 集内互批是硬违规，台账登记也不免。台账编号口径与
-# scripts/ci/check-merge-bypass-ledger.mjs 一致：只认表格行第 2 列 `#编号`，正文引用不算。
+# 台账对账（待办 C 轻量口径）：作者集外、缺独立评审时，先查 merge-bypass 台账——原因列带
+# §bypass 双锁标记的登记行视为合规旁路（单 owner 路径作者本人无第二 code owner 可批，走双锁
+# 留痕），备注不开单；未登记（或 CI 补账行无标记）才开单。零审批 / 自批 / 集内互批是硬违规，
+# 台账登记也不免。台账编号口径：只认表格行第 2 列 `#编号`，正文引用不算。当前空别名集下
+# compliant-bypass 分支不可达，标记校验将来非空集登记同人账号后才生效。
 # 注意：本审计是合入后的事后复核，覆盖面刻意宽于 pr-merge.sh（脚本仅在作者属别名集时判独立评审，
 # 作者集外交由平台 CODEOWNERS 兜）。independent 的定义不得以「与脚本保持一致」为由回退；两侧都要放宽
 # 判据时，以本文件为准并同步改 pr-merge.sh。
@@ -42,6 +43,11 @@ jobs:
     if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     permissions:
+      # 读 bypass 台账（repos.getContent）必须显式列 contents: read：job 级权限会把未列出的
+      # scope 置 none，顶层 `contents: read` 不继承到本 job（2026-12-23 hbtykj CR 指出：缺它
+      # 台账读取必然 403，合规旁路 recorded 恒 false，永不生效）。仓内先例见 ci.yml
+      # merge-bypass-ledger / ci-fast job 的 permissions。
+      contents: read
       issues: write
       # PR 留言走 issues.createComment，但目标是个 PR —— GitHub 只认 pull-requests: write。
       # 2026-12-22 #2010 实测：只有 issues: write 时开单成功、PR 留言 403
@@ -66,11 +72,22 @@ jobs:
 
             // bypass 台账路径与 scripts/ci/check-merge-bypass-ledger.mjs 的 LEDGER 常量同源。
             const LEDGER_PATH = 'docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md';
-            // 只认 markdown 表格行（行首 `|`）第 2 列 `#编号`；正文/原因里随口引用不算。
+            // 评审旁路标记：原因列（第 4 列）含此词才算 §bypass 双锁放行行；CI 排队补账行
+            // 不带标记，不能替「缺独立评审」免单。与 merge-audit-criteria.mjs REVIEW_BYPASS_MARK 同源。
+            const REVIEW_BYPASS_MARK = '§bypass';
+            // 只认 markdown 表格行（行首 `|`）第 2 列 `#编号`；正文/原因里随口引用不算；
+            // 且原因列必须带 REVIEW_BYPASS_MARK（无标记的 CI 补账行不视为评审豁免）。
             const ledgerHasPr = (text, number) => {
               if (!text || number == null) return false;
-              const row = new RegExp(`^[ \\t]*\\|[^|\\n]*\\|[ \\t]*#${number}(?![0-9])`, 'm');
-              return row.test(text);
+              for (const line of text.split('\n')) {
+                if (!/^\s*\|/.test(line)) continue;
+                const cells = line.split('|').map((c) => c.trim());
+                if (cells.length < 6) continue;
+                const prCell = cells[2] || '';
+                if (!new RegExp(`^#${number}(?![0-9])`).test(prCell)) continue;
+                return (cells[4] || '').includes(REVIEW_BYPASS_MARK);
+              }
+              return false;
             };
 
             const author = pr.user && pr.user.login || 'unknown';
