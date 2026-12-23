@@ -51,9 +51,9 @@ const InboundStats: React.FC = () => {
   const stats = React.useMemo(
     () => ({
       total: orders.length,
-      pending: orders.filter((o: { status: string }) => o.status === 'pending').length,
+      pending: orders.filter((o: { status: string }) => o.status === 'created').length,
       receiving: orders.filter(
-        (o: { status: string }) => o.status === 'receiving' || o.status === 'confirmed'
+        (o: { status: string }) => o.status === 'confirmed' || o.status === 'received'
       ).length,
       completed: orders.filter((o: { status: string }) => o.status === 'completed').length,
     }),
@@ -230,14 +230,14 @@ export default function InboundPage() {
         icon: <Check size={16} />,
         onClick: (row) => handleConfirm(row.id as string),
         color: 'info',
-        show: (row) => row.status === 'pending',
+        show: (row) => row.status === 'created',
       },
       {
         label: i18n.t('pages.inbound_page.k17'),
         icon: <ClipboardCheck size={16} />,
         onClick: (row) => handleComplete(row.id as string),
         color: 'success',
-        show: (row) => row.status === 'receiving' || row.status === 'quality_check',
+        show: (row) => row.status === 'received',
       },
     ],
     [handleConfirm, handleComplete]
