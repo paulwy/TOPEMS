@@ -30,7 +30,6 @@ import { EHSStatusBadge, EHSMeasureTypeBadge, calculateRiskLevel } from '@/compo
 import { useNotification } from '@/hooks/useNotification';
 import { DetailPageTemplate, type TabConfig } from '@/components/templates';
 import { ConfirmDialog } from '@topems/shared-components';
-import { PageContainer } from '@/components/common';
 import { EHS_PATHS } from '@/module-configs/ehs/config';
 
 import { useTranslation } from 'react-i18next';
@@ -709,16 +708,11 @@ const EhsHazardDetailPage: React.FC = () => {
   }, [hazard, t]);
 
   return (
-    <PageContainer
-      headerProps={{
-        pageIcon: <AlertTriangle sx={{ width: 20, height: 20 }} />,
-        pageGradient: `linear-gradient(135deg, ${theme.palette.orange[500]} 0%, ${theme.palette.orange[600]} 100%)`,
-      }}
-      backButton={{ href: EHS_PATHS.hazard }}
-      maxWidth='xl'
-    >
+    <>
       <DetailPageTemplate
         title=''
+        pageIcon={<AlertTriangle sx={{ width: 20, height: 20 }} />}
+        pageGradient={`linear-gradient(135deg, ${theme.palette.orange[500]} 0%, ${theme.palette.orange[600]} 100%)`}
         detailItemName={hazard?.name || hazard?.id || t('ehs.ehs_hazard_detail_page.k9')}
         backHref={EHS_PATHS.hazard}
         loading={loading}
@@ -1078,7 +1072,7 @@ const EhsHazardDetailPage: React.FC = () => {
         message={t('ehs.ehs_hazard_detail_page.confirm')}
         danger
       />
-    </PageContainer>
+    </>
   );
 };
 

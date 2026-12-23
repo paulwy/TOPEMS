@@ -107,6 +107,13 @@ export interface DetailPageTemplateProps extends BoxProps {
   /** 模块名称标签（如 "HRM", "CRM"） */
   moduleChip?: string;
 
+  /** 头部页面图标（显式传入时渲染，对齐 PageContainer 头部图标） */
+  pageIcon?: React.ReactNode;
+  /** 头部图标底色令牌 */
+  pageColor?: string;
+  /** 头部图标渐变背景 */
+  pageGradient?: string;
+
   /** 详情对象名，用于面包屑末端展示 */
   detailItemName?: string;
 
@@ -139,6 +146,9 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
   infoCard,
   moduleGradient,
   moduleChip,
+  pageIcon,
+  pageColor,
+  pageGradient,
   detailItemName,
   headerContent,
   children,
@@ -467,6 +477,9 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
         }}
         loading={loading}
         detailItemName={detailItemName}
+        pageIcon={pageIcon}
+        pageColor={pageColor}
+        pageGradient={pageGradient}
       >
         {headerContent}
       </PageHeader>

@@ -10,7 +10,9 @@ export const syncApi = {
     sourceSystem?: string;
     targetSystem?: string;
   }): Promise<ApiResponse<SyncRecord[]>> => {
-    const response = await apiClient.qms.get<{ records?: SyncRecordBackend[] }>('/sync-records', {
+    const response = await apiClient.qms.get<
+      SyncRecordBackend[] | { records?: SyncRecordBackend[] }
+    >('/sync-records', {
       params: {
         sync_type: params?.syncType,
         status: params?.status,
@@ -18,7 +20,9 @@ export const syncApi = {
         target_system: params?.targetSystem,
       },
     });
-    const adaptedData = (response.data?.records || []).map(adaptSyncRecordToFrontend);
+    const raw = response.data;
+    const arr = Array.isArray(raw) ? raw : (raw?.records ?? []);
+    const adaptedData = arr.map(adaptSyncRecordToFrontend);
     return { ...response, data: adaptedData };
   },
 

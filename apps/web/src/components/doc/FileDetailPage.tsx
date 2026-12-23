@@ -8,7 +8,6 @@ import { useNotification } from '@/hooks/useNotification';
 import { apiLogger } from '@/utils/logger';
 import { DetailPageTemplate, type TabConfig, type SectionConfig } from '@/components/templates';
 import { ConfirmDialog } from '@topems/shared-components';
-import { PageContainer } from '@/components/common';
 import { designTokens } from '@/theme/tokens';
 import { DOC_PATHS } from '@/module-configs/doc/config';
 
@@ -260,13 +259,10 @@ const DocsFileDetailPage: React.FC = () => {
   );
 
   return (
-    <PageContainer
-      title={i18n.t('pages.file_detail_page.k18')}
-      subtitle={i18n.t('pages.file_detail_page.k19')}
-    >
+    <>
       <DetailPageTemplate
-        title=''
-        subtitle=''
+        title={i18n.t('pages.file_detail_page.k18')}
+        subtitle={i18n.t('pages.file_detail_page.k19')}
         detailItemName={file?.name || i18n.t('pages.file_detail_page.k20')}
         backHref={DOC_PATHS.documents}
         loading={loading}
@@ -288,7 +284,7 @@ const DocsFileDetailPage: React.FC = () => {
         message={i18n.t('pages.file_detail_page.k23')}
         danger
       />
-    </PageContainer>
+    </>
   );
 };
 

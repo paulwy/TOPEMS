@@ -18,7 +18,6 @@ import i18n from '@/i18n';
 import type { ContractMilestone, ContractPaymentSchedule } from '@/api/pm';
 import { pmApi } from '@/api/pm';
 import { DetailPageTemplate, type TabConfig } from '@/components/templates';
-import { PageContainer } from '@/components/common';
 import { designTokens } from '@/theme/tokens';
 import { PM_PATHS } from '@/module-configs/pm/config';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -513,33 +512,28 @@ const PmContractDetailPage: React.FC = () => {
     });
   };
   return (
-    <PageContainer
+    <DetailPageTemplate
       title={contract?.contract_name || i18n.t('pm.pm_contract_detail_page.k37')}
       subtitle={contract?.contractNo}
-    >
-      <DetailPageTemplate
-        title=''
-        emptyState={{ show: !loading && !contract }}
-        subtitle=''
-        detailItemName={
-          contract?.name || contract?.contractNo || i18n.t('pm.pm_contract_detail_page.k38')
-        }
-        breadcrumbs={[
-          { label: i18n.t('pm.pm_contract_detail_page.k39'), href: '/dashboard' },
-          { label: i18n.t('pm.pm_contract_detail_page.k40'), href: PM_PATHS.projects },
-          { label: i18n.t('pm.pm_contract_detail_page.k41'), href: PM_PATHS.contracts },
-          { label: i18n.t('pm.pm_contract_detail_page.k42') },
-        ]}
-        loading={loading}
-        error={error ? (error as Error).message : ''}
-        backHref={PM_PATHS.contracts}
-        onEdit={() => id && navigate(`${PM_PATHS.contracts}/${id}`)}
-        tabs={tabs}
-        defaultTab='overview'
-        infoCard={infoCard}
-        onRefresh={handleRefresh}
-      />
-    </PageContainer>
+      emptyState={{ show: !loading && !contract }}
+      detailItemName={
+        contract?.name || contract?.contractNo || i18n.t('pm.pm_contract_detail_page.k38')
+      }
+      breadcrumbs={[
+        { label: i18n.t('pm.pm_contract_detail_page.k39'), href: '/dashboard' },
+        { label: i18n.t('pm.pm_contract_detail_page.k40'), href: PM_PATHS.projects },
+        { label: i18n.t('pm.pm_contract_detail_page.k41'), href: PM_PATHS.contracts },
+        { label: i18n.t('pm.pm_contract_detail_page.k42') },
+      ]}
+      loading={loading}
+      error={error ? (error as Error).message : ''}
+      backHref={PM_PATHS.contracts}
+      onEdit={() => id && navigate(`${PM_PATHS.contracts}/${id}`)}
+      tabs={tabs}
+      defaultTab='overview'
+      infoCard={infoCard}
+      onRefresh={handleRefresh}
+    />
   );
 };
 export default PmContractDetailPage;

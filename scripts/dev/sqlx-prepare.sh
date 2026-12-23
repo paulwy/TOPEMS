@@ -215,6 +215,7 @@ if [ "$MODE" == "check" ]; then
   fi
   set +e
   FAIL_CHECK=()
+  ACTIVE_PKGS=()
   for p in "${CHECK_PKGS[@]}"; do
     skip=0
     for s in "${SKIP_LIST[@]}"; do
@@ -222,20 +223,34 @@ if [ "$MODE" == "check" ]; then
     done
     [ $skip -eq 1 ] && continue
     pkg_exists "$p" || continue
-    log "  offline-check $p"
-    (
-      unset DATABASE_URL
-      export SQLX_OFFLINE=true
-      cargo check -p "$p" --message-format=short >/tmp/sqlx-check-"$p".log 2>&1
-    )
-    rc=$?
-    if [ $rc -ne 0 ]; then
-      tail -n 15 "/tmp/sqlx-check-$p.log" >&2
-      FAIL_CHECK+=("$p")
-    else
-      ok "  $p OK"
-    fi
+    ACTIVE_PKGS+=("$p")
   done
+  ARGS=(); for p in "${ACTIVE_PKGS[@]}"; do ARGS+=(-p "$p"); done
+  log "  单次 offline-check ${#ACTIVE_PKGS[@]} 个包（shared dep graph）"
+  (
+    unset DATABASE_URL
+    export SQLX_OFFLINE=true
+    cargo check "${ARGS[@]}" --locked --message-format=short >/tmp/sqlx-check-all.log 2>&1
+  )
+  rc=$?
+  if [ $rc -eq 0 ]; then
+    ok "全部 ${#ACTIVE_PKGS[@]} 个包 offline-check 通过（单次编译）"
+  else
+    warn "单次编译失败，回退逐包定位…"
+    for p in "${ACTIVE_PKGS[@]}"; do
+      ( unset DATABASE_URL; export SQLX_OFFLINE=true
+        cargo check -p "$p" --locked --message-format=short >/tmp/sqlx-check-"$p".log 2>&1 )
+      if [ $? -ne 0 ]; then
+        tail -n 15 "/tmp/sqlx-check-$p.log" >&2
+        FAIL_CHECK+=("$p")
+      else
+        ok "  $p OK"
+      fi
+    done
+    if [ "${#FAIL_CHECK[@]}" -eq 0 ]; then
+      warn "单次编译失败由特性统一引起，逐包全部通过，按通过处理"
+    fi
+  fi
   if [ "${#FAIL_CHECK[@]}" -gt 0 ]; then
     # 区分 sccache 环境性故障（macOS 长驻 daemon 间歇 spawn 失败，重启即恢复）与真实 .sqlx/ 缓存缺失
     if grep -q "No such file or directory (os error 2)" /tmp/sqlx-check-*.log 2>/dev/null; then

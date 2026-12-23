@@ -21,7 +21,7 @@ import GanttChart from '@/components/pm/GanttChart';
 import { pmApi } from '@/api/pm';
 import type { ProjectPhase, ProjectMilestone, GanttPhase, GanttMilestone } from '@/api/pm';
 import { DetailPageTemplate, type TabConfig, type SectionConfig } from '@/components/templates';
-import { ActionButton, StatusBadge, PageContainer } from '@/components/common';
+import { ActionButton, StatusBadge } from '@/components/common';
 import PmSettlementPanel from './PmSettlementPanel';
 import PmAcceptancePanel from './PmAcceptancePanel';
 import PmDefectPanel from './PmDefectPanel';
@@ -1287,30 +1287,25 @@ const PmProjectDetailPage: React.FC = () => {
   };
 
   return (
-    <PageContainer
+    <DetailPageTemplate
       title={project?.name || t('pm.project_detail.project_detail_title')}
       subtitle={project?.code}
-    >
-      <DetailPageTemplate
-        title=''
-        emptyState={{ show: !loading && !project }}
-        subtitle=''
-        detailItemName={project?.name || project?.code || t('pm.pm_project_detail_page.k28')}
-        breadcrumbs={[
-          { label: t('pm.project_detail.home'), href: '/dashboard' },
-          { label: t('pm.project_detail.project_management'), href: PM_PATHS.projects },
-          { label: t('pm.project_detail.project_detail_title') },
-        ]}
-        loading={loading}
-        error={error ? (error as Error).message : ''}
-        backHref={PM_PATHS.projects}
-        onEdit={() => id && navigate(`${PM_PATHS.projects}/${id}/edit`)}
-        tabs={tabs}
-        defaultTab='overview'
-        infoCard={infoCard}
-        onRefresh={handleRefresh}
-      />
-    </PageContainer>
+      emptyState={{ show: !loading && !project }}
+      detailItemName={project?.name || project?.code || t('pm.pm_project_detail_page.k28')}
+      breadcrumbs={[
+        { label: t('pm.project_detail.home'), href: '/dashboard' },
+        { label: t('pm.project_detail.project_management'), href: PM_PATHS.projects },
+        { label: t('pm.project_detail.project_detail_title') },
+      ]}
+      loading={loading}
+      error={error ? (error as Error).message : ''}
+      backHref={PM_PATHS.projects}
+      onEdit={() => id && navigate(`${PM_PATHS.projects}/${id}/edit`)}
+      tabs={tabs}
+      defaultTab='overview'
+      infoCard={infoCard}
+      onRefresh={handleRefresh}
+    />
   );
 };
 

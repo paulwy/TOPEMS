@@ -71,6 +71,13 @@ async fn comm_stub() -> impl axum::response::IntoResponse {
 // （线上 10 条 OpenAPI 路径 404 的根因）。
 // 已由本文件真实 handler 覆盖的路径（deliveries/*、preferences/*、subscriptions/*、
 // event-types 等）不再登记：axum 同方法同路径重复注册会在启动期 panic。
+//
+// 比对口径（务必按这个走）：路径参数一律视为同一形态，`{id}` / `{event_id}` / `{sub}`
+// 是同一个占位符。2026-12-22 修 panic 时按字面 diff，漏掉了
+// `/webhooks/events/{id}/deliveries` vs `{event_id}` 与 `/groups/{id}/members/{sub}`
+// vs `{user_id}` 这三条，最后靠归一化（`{x}`→`{}`）才补齐。
+// 判据已固化为 `scripts/ci/check-notification-stub-collision.mjs`（pre-commit + Gate ST）：
+// 同一 Router 树（`.merge()` 进来的算同树）内 STUB 与真路由归一化后交集必须为 0。
 const NOTIF_STUB_GET: &[&str] = &[
     "/notification-templates/{id}/variables",
     "/notification-templates/{id}/versions",

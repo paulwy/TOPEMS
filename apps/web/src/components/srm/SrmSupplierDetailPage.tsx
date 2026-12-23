@@ -267,26 +267,19 @@ const SrmSupplierDetailPage: React.FC = () => {
   }
 
   return (
-    <PageContainer
+    <DetailPageTemplate
       title={i18n.t('pages.srm_supplier_detail_page.k26')}
-      autoTitle
-      autoBreadcrumbs
-    >
-      <DetailPageTemplate
-        title=''
-        subtitle=''
-        detailItemName={
-          localizedName(supplier?.name, supplier?.name_en) ||
-          supplier?.id ||
-          i18n.t('pages.srm_supplier_detail_page.k27')
-        }
-        backHref={SRM_PATHS.supplier}
-        loading={loading}
-        error={error || undefined}
-        infoCard={infoCard}
-        sections={[contactSection, basicInfoSection]}
-      />
-    </PageContainer>
+      detailItemName={
+        localizedName(supplier?.name, supplier?.name_en) ||
+        supplier?.id ||
+        i18n.t('pages.srm_supplier_detail_page.k27')
+      }
+      backHref={SRM_PATHS.supplier}
+      loading={loading}
+      error={error || undefined}
+      infoCard={infoCard}
+      sections={[contactSection, basicInfoSection]}
+    />
   );
 };
 

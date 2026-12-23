@@ -370,14 +370,9 @@ const SrmContractDetailPage: React.FC = () => {
   }
 
   return (
-    <PageContainer
-      title={i18n.t('pages.srm_contract_detail_page.k25')}
-      autoTitle
-      autoBreadcrumbs
-    >
+    <>
       <DetailPageTemplate
-        title=''
-        subtitle=''
+        title={i18n.t('pages.srm_contract_detail_page.k25')}
         detailItemName={
           contract?.title ||
           contract?.contractNo ||
@@ -493,7 +488,7 @@ const SrmContractDetailPage: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
-    </PageContainer>
+    </>
   );
 };
 

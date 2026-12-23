@@ -63,9 +63,11 @@ export const standardApi = {
   },
 
   listRevisions: async (standardId: string): Promise<ApiResponse<StandardRevision[]>> => {
-    const response = await apiClient.qms.get<{
-      revisions?: StandardRevision[];
-    }>(`/standards/${standardId}/revisions`);
-    return { ...response, data: response.data?.revisions || [] };
+    const response = await apiClient.qms.get<
+      StandardRevision[] | { revisions?: StandardRevision[] }
+    >(`/standards/${standardId}/revisions`);
+    const raw = response.data;
+    const arr = Array.isArray(raw) ? raw : (raw?.revisions ?? []);
+    return { ...response, data: arr };
   },
 };

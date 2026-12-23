@@ -9,7 +9,6 @@ import { apiLogger } from '@/utils/logger';
 import { DetailPageTemplate, type TabConfig, type SectionConfig } from '@/components/templates';
 import { ConfirmDialog } from '@topems/shared-components';
 import { CRM_PATHS } from '@/module-configs/crm/config';
-import { PageContainer } from '@/components/common';
 import { designTokens } from '@/theme/tokens';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
@@ -319,15 +318,10 @@ const ContactDetailPage: React.FC = () => {
   };
 
   return (
-    <PageContainer
-      title={t('crm.contactDetail.title')}
-      subtitle={t('crm.contactDetail.subtitle')}
-      autoTitle
-      autoBreadcrumbs
-    >
+    <>
       <DetailPageTemplate
-        title=''
-        subtitle=''
+        title={t('crm.contactDetail.title')}
+        subtitle={t('crm.contactDetail.subtitle')}
         detailItemName={
           (contact?.last_name ? `${contact.last_name}${contact.first_name || ''}` : '') ||
           contact?.id ||
@@ -351,7 +345,7 @@ const ContactDetailPage: React.FC = () => {
         message={t('crm.contactDetail.dialog_delete_message')}
         danger
       />
-    </PageContainer>
+    </>
   );
 };
 

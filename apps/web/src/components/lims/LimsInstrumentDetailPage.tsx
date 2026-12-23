@@ -35,7 +35,6 @@ import {
   useTheme,
 } from '@mui/material';
 import i18n from '@/i18n';
-import { PageContainer } from '@/components/common';
 import { DetailPageTemplate, type SectionConfig } from '@/components/templates';
 import { limsApi } from '@/api/lims';
 import type { Instrument, CalibrationRecord, MaintenanceRecord, InspectionTask } from '@/api/lims';
@@ -569,17 +568,12 @@ const LimsInstrumentDetailPage: React.FC = () => {
     );
   }
   return (
-    <PageContainer
-      padding={false}
-      maxWidth={false}
-      headerProps={{
-        pageIcon: <Settings className={styles.il1} />,
-        pageGradient: `linear-gradient(135deg, ${theme.palette.teal[400]} 0%, ${theme.palette.teal[600]} 100%)`,
-      }}
-    >
+    <>
       <DetailPageTemplate
         title=''
         subtitle=''
+        pageIcon={<Settings className={styles.il1} />}
+        pageGradient={`linear-gradient(135deg, ${theme.palette.teal[400]} 0%, ${theme.palette.teal[600]} 100%)`}
         detailItemName={
           instrument?.name || instrument?.code || i18n.t('lims.lims_instrument_detail_page.k39')
         }
@@ -698,7 +692,7 @@ const LimsInstrumentDetailPage: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
-    </PageContainer>
+    </>
   );
 };
 export default LimsInstrumentDetailPage;

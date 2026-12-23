@@ -20,7 +20,6 @@ import i18n from '@/i18n';
 import { DetailPageTemplate } from '@/components/templates';
 import CrudPage from '@/components/templates/CrudPage';
 import { standardRevisionSchema } from '@/schemas/qms';
-import { PageContainer } from '@/components/common';
 import { qmsApi } from '@/api/qms';
 import type { QualityStandard, StandardRevision, CreateQualityStandardRequest } from '@/api/qms';
 import { useCrudMutations } from '@/hooks';
@@ -301,13 +300,10 @@ const QmsStandardDetailPage: React.FC = () => {
   }
 
   return (
-    <PageContainer
-      title={i18n.t('pages.qms_standard_detail_page.k16')}
-      subtitle={i18n.t('pages.qms_standard_detail_page.k16')}
-    >
+    <>
       <DetailPageTemplate
-        title=''
-        subtitle=''
+        title={i18n.t('pages.qms_standard_detail_page.k16')}
+        subtitle={i18n.t('pages.qms_standard_detail_page.k16')}
         detailItemName={
           standard?.title ||
           standard?.name ||
@@ -777,7 +773,7 @@ const QmsStandardDetailPage: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
-    </PageContainer>
+    </>
   );
 };
 

@@ -99,7 +99,7 @@ const RsReportPage: React.FC = () => {
         },
         monthlyProgress: trends
           .map((row) => ({
-            month: String(row.period ?? '').slice(0, 7),
+            month: String(row.date ?? row.period ?? '').slice(0, 7),
             projects: Number(row.project_count ?? 0),
           }))
           .filter((row) => row.month),

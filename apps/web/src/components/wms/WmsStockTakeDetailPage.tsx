@@ -5,7 +5,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { stockTakeApi } from '@/api/wms/stocktake';
 import type { StockTake, StockTakeItem } from '@/api/wms/types';
 import { WmsFSMActionButtons, WmsStatusBadge } from '@/components/wms';
-import { DataTable, PageContainer } from '@/components/common';
+import { DataTable } from '@/components/common';
 import { DetailPageTemplate } from '@/components/templates';
 import i18n from '@/i18n';
 
@@ -218,97 +218,86 @@ export default function WmsStockTakeDetailPage() {
 
   if (loading) {
     return (
-      <PageContainer
-        autoTitle
-        autoBreadcrumbs
-      >
+      <Box sx={{ p: 3 }}>
         <Typography>{i18n.t('common.loading')}</Typography>
-      </PageContainer>
+      </Box>
     );
   }
 
   if (error || !task) {
     return (
-      <PageContainer
-        autoTitle
-        autoBreadcrumbs
-      >
+      <Box sx={{ p: 3 }}>
         <Typography color='error'>
           {error ?? i18n.t('pages.wms_stock_take_detail_page.k1')}
         </Typography>
-      </PageContainer>
+      </Box>
     );
   }
 
   return (
-    <PageContainer
-      autoTitle
-      autoBreadcrumbs
-    >
-      <DetailPageTemplate
-        emptyState={{ show: !loading && !task }}
-        title={`${i18n.t('wms.stockTakeDetail.k0')} ${task.stock_take_number}`}
-        subtitle={`${i18n.t('pages.wms_stock_take_detail_page.k2')}${
+    <DetailPageTemplate
+      emptyState={{ show: !loading && !task }}
+      title={`${i18n.t('wms.stockTakeDetail.k0')} ${task.stock_take_number}`}
+      subtitle={`${i18n.t('pages.wms_stock_take_detail_page.k2')}${
+        task.stock_take_type ?? i18n.t('pages.wms_stock_take_detail_page.k3')
+      } ${i18n.t('wms.stockTakeDetail.k1')}${task.warehouse_name ?? '-'}`}
+      detailItemName={task.stock_take_number}
+      headerContent={
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <WmsStatusBadge
+            fsm='stocktake'
+            status={task.status}
+          />
+          <WmsFSMActionButtons
+            fsm='stocktake'
+            currentStatus={task.status}
+            onAction={handleAction}
+            disabled={actionLoading}
+          />
+        </Box>
+      }
+      infoCard={{
+        title: task.stock_take_number,
+        subtitle: `${i18n.t('pages.wms_stock_take_detail_page.k2')}${
           task.stock_take_type ?? i18n.t('pages.wms_stock_take_detail_page.k3')
-        } ${i18n.t('wms.stockTakeDetail.k1')}${task.warehouse_name ?? '-'}`}
-        detailItemName={task.stock_take_number}
-        headerContent={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <WmsStatusBadge
-              fsm='stocktake'
-              status={task.status}
-            />
-            <WmsFSMActionButtons
-              fsm='stocktake'
-              currentStatus={task.status}
-              onAction={handleAction}
-              disabled={actionLoading}
-            />
-          </Box>
-        }
-        infoCard={{
-          title: task.stock_take_number,
-          subtitle: `${i18n.t('pages.wms_stock_take_detail_page.k2')}${
-            task.stock_take_type ?? i18n.t('pages.wms_stock_take_detail_page.k3')
-          }`,
-          tags: [task.warehouse_name ?? '-'],
-          stats: [
-            {
-              label: i18n.t('pages.wms_stock_take_detail_page.k4'),
-              value: String(diffSummary.ok),
-            },
-            {
-              label: i18n.t('pages.wms_stock_take_detail_page.k5'),
-              value: String(diffSummary.over),
-            },
-            {
-              label: i18n.t('pages.wms_stock_take_detail_page.k6'),
-              value: String(diffSummary.under),
-            },
-            {
-              label: i18n.t('pages.wms_stock_take_detail_page.k7'),
-              value: `${diffSummary.accuracy}%`,
-            },
-          ],
-        }}
-        sections={[
+        }`,
+        tags: [task.warehouse_name ?? '-'],
+        stats: [
           {
-            id: 'items',
-            title: i18n.t('wms.stockTakeDetail.k2'),
-            content: (
-              <DataTable
-                columns={columns}
-                data={itemsData}
-                enablePagination={false}
-                showSearch={false}
-                showExport={false}
-                showCreate={false}
-                showSelection={false}
-              />
-            ),
+            label: i18n.t('pages.wms_stock_take_detail_page.k4'),
+            value: String(diffSummary.ok),
           },
-        ]}
-      />
-    </PageContainer>
+          {
+            label: i18n.t('pages.wms_stock_take_detail_page.k5'),
+            value: String(diffSummary.over),
+          },
+          {
+            label: i18n.t('pages.wms_stock_take_detail_page.k6'),
+            value: String(diffSummary.under),
+          },
+          {
+            label: i18n.t('pages.wms_stock_take_detail_page.k7'),
+            value: `${diffSummary.accuracy}%`,
+          },
+        ],
+      }}
+      sections={[
+        {
+          id: 'items',
+          title: i18n.t('wms.stockTakeDetail.k2'),
+          content: (
+            <DataTable
+              columns={columns}
+              data={itemsData}
+              enablePagination={false}
+              showSearch={false}
+              showExport={false}
+              showCreate={false}
+              showSelection={false}
+            />
+          ),
+        },
+      ]}
+    />
   );
 }
