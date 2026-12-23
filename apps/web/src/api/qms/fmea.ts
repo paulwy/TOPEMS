@@ -22,8 +22,12 @@ import {
 
 export const fmeaApi = {
   listFmeaAnalyses: async (): Promise<ApiResponse<FmeaAnalysis[]>> => {
-    const response = await apiClient.qms.get<{ fmeas?: FmeaAnalysisBackend[] }>('/fmea');
-    const adaptedData = (response.data?.fmeas || []).map(adaptFmeaAnalysisToFrontend);
+    const response = await apiClient.qms.get<
+      FmeaAnalysisBackend[] | { fmeas?: FmeaAnalysisBackend[]; items?: FmeaAnalysisBackend[] }
+    >('/fmea');
+    const raw = response.data;
+    const arr = Array.isArray(raw) ? raw : (raw?.fmeas ?? raw?.items ?? []);
+    const adaptedData = arr.map(adaptFmeaAnalysisToFrontend);
     return { ...response, data: adaptedData };
   },
 
@@ -84,10 +88,12 @@ export const fmeaApi = {
   },
 
   listFmeaItems: async (fmeaId: string): Promise<ApiResponse<FmeaItem[]>> => {
-    const response = await apiClient.qms.get<{ items?: FmeaItemBackend[] }>(
+    const response = await apiClient.qms.get<FmeaItemBackend[] | { items?: FmeaItemBackend[] }>(
       `/fmea-items?fmea_id=${fmeaId}`
     );
-    const adaptedData = (response.data?.items || []).map(adaptFmeaItemToFrontend);
+    const raw = response.data;
+    const arr = Array.isArray(raw) ? raw : (raw?.items ?? []);
+    const adaptedData = arr.map(adaptFmeaItemToFrontend);
     return { ...response, data: adaptedData };
   },
 

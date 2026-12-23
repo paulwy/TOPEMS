@@ -179,10 +179,12 @@ export const eightDApi = {
   },
 
   getEightDAuditLogs: async (id: string): Promise<ApiResponse<EightDAuditLog[]>> => {
-    const response = await apiClient.qms.get<{ logs?: EightDAuditLogBackend[] }>(
-      `/eightd/${id}/audit-logs`
-    );
-    const adaptedData = (response.data?.logs || []).map(adaptEightDAuditLogToFrontend);
+    const response = await apiClient.qms.get<
+      EightDAuditLogBackend[] | { logs?: EightDAuditLogBackend[] }
+    >(`/eightd/${id}/audit-logs`);
+    const raw = response.data;
+    const arr = Array.isArray(raw) ? raw : (raw?.logs ?? []);
+    const adaptedData = arr.map(adaptEightDAuditLogToFrontend);
     return { ...response, data: adaptedData };
   },
 
