@@ -127,9 +127,11 @@ pub async fn employee_summary(
     .fetch_one(&mut **txn)
     .await;
 
+    // 员工状态合法集合为 active/probation/resigned；非在职即离职（resigned），
+    // 此前误用不存在的 'inactive' 取值，导致离职计数恒为 0。
     let inactive_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.employees WHERE deleted_at IS NULL AND status = 'inactive'"#
+        r#"SELECT COUNT(*) FROM hrm.employees WHERE deleted_at IS NULL AND status = 'resigned'"#
     ))
     .fetch_one(&mut **txn)
     .await;
@@ -178,7 +180,7 @@ pub async fn employee_summary(
         r#"
         SELECT COUNT(*) FROM hrm.employees
         WHERE deleted_at IS NULL
-          AND status = 'inactive'
+          AND status = 'resigned'
           AND TO_CHAR(updated_at, 'YYYY-MM') = $1
         "#
     ))
@@ -459,9 +461,11 @@ pub async fn training_summary(
     .fetch_one(&mut **txn)
     .await;
 
+    // 培训记录完成态落在 completion_status 列（in_progress/completed/failed），
+    // 此前误用冗余的 status 列，导致已完成记录计数恒为 0。
     let completed_records_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.training_records WHERE deleted_at IS NULL AND status = 'completed'"#
+        r#"SELECT COUNT(*) FROM hrm.training_records WHERE deleted_at IS NULL AND completion_status = 'completed'"#
     ))
     .fetch_one(&mut **txn)
     .await;
@@ -545,8 +549,10 @@ pub async fn attendance_summary(
     .fetch_one(&mut **txn)
     .await;
 
+    // 考勤状态合法集合为 normal/active/late/early_leave；"准时" 即正常出勤与已打卡兜底
+    // （normal/active），此前误用不存在的 'on_time'，导致准时计数恒为 0。
     let on_time_result = sqlx::query_scalar::<_, i64>(
-        only_own_schema_query!("hrm", r#"SELECT COUNT(*) FROM hrm.attendance_records WHERE deleted_at IS NULL AND date BETWEEN $1::DATE AND $2::DATE AND status = 'on_time'"#),
+        only_own_schema_query!("hrm", r#"SELECT COUNT(*) FROM hrm.attendance_records WHERE deleted_at IS NULL AND date BETWEEN $1::DATE AND $2::DATE AND status IN ('normal', 'active')"#),
     )
     .bind(&start_date)
     .bind(&end_date)
