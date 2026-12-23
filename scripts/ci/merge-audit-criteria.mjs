@@ -22,8 +22,9 @@
  *       compliant          存在集外独立评审，合规
  *
  * 台账对账（待办 C 轻量口径）：缺独立评审的「集外作者」分支，先查 bypass 台账——
- * 原因列带 §bypass 双锁标记的登记行视为合规旁路（结构债：单 owner 路径作者本人无第二
- * code owner 可批，走双锁留痕）；未登记（或 CI 补账行无标记）才开单。零审批 / 自批 /
+ * 原因列带评审类 §bypass 双锁标记（`§bypass 双锁（评审）`）的登记行视为合规旁路
+ * （结构债：单 owner 路径作者本人无第二 code owner 可批，走双锁留痕）；CI 类双锁行
+ * （`§bypass 双锁（CI）`）与无标记补账行不豁免；未登记才开单。零审批 / 自批 /
  * 集内互批不接受台账豁免。空别名集下 compliant-bypass 分支不可达，标记校验将来非空集才生效。
  *
  * 用法：
@@ -43,16 +44,26 @@ export function parseAliasSet(aliasStr) {
 }
 
 /**
- * 评审旁路标记：台账原因列（第 4 列）含此词，才视为 §bypass 双锁放行行（评审 / 权限豁免）。
- * CI 排队 / 卡住补的非绿留痕行不带标记，不能替「缺独立评审」的违规评审链免单。
- * 与 scripts/pr-merge.sh 追加台账行时写入的前缀同源。
+ * 评审旁路标记：台账原因列（第 4 列）含此词，才视为「评审 / 权限豁免」放行行。
+ * 与 scripts/pr-merge.sh 追加台账行时写入的评审类前缀同源。
+ *
+ * 标记按 FAIL 来源分类（2026-12-23 hbtykj CR #2033 待补 1）：
+ *   - 评审类：零审批 / CHANGES_REQUESTED / 自批 / 无独立评审 走的双锁放行，用本标记；
+ *   - CI 类：CI 红 / pending / cancelled / 缺 required 走的双锁放行，前缀为
+ *     `§bypass 双锁（CI）：`，**不视为评审豁免**——CI 紧急放行不能替「缺独立评审」的
+ *     违规评审链免单。两类标记同属 §bypass 家族，审计侧只认评审类。
  */
-export const REVIEW_BYPASS_MARK = '§bypass';
+export const REVIEW_BYPASS_MARK = '§bypass 双锁（评审）';
+/** CI 类双锁前缀：登记在案但不豁免评审缺口（与上面评审类区分用，不参与命中判定）。 */
+export const CI_BYPASS_MARK = '§bypass 双锁（CI）';
 
 /**
  * 台账是否已登记该 PR 的「评审旁路」留痕。
- * 口径：markdown 表格行（行首 `|`）第 2 列 `#编号` 命中，且原因列（第 4 列）含 REVIEW_BYPASS_MARK。
+ * 口径：markdown 表格行（行首 `|`）第 2 列 `#编号` 命中，且**存在任一**匹配行的原因列
+ * （第 4 列）含 REVIEW_BYPASS_MARK。
  * 只认第 2 列，正文 / 原因里随口引用的编号不算；原因列无标记的 CI 补账行不视为评审豁免。
+ * 多行遍历（待补 2）：同一 PR 在台账里可能有多行（先 CI 补账、后补 §bypass），命中第一条
+ * 就 return 会被行序误导；改为扫完全部匹配行，任一带评审标记即 true。
  * 注意：本判据是审计侧专用；check-merge-bypass-ledger.mjs 的 recorded 语义是「非绿留痕」，
  * 不要求此标记，两边口径不同，勿混用。
  * @param {string} ledgerText 台账 markdown 全文
@@ -60,15 +71,15 @@ export const REVIEW_BYPASS_MARK = '§bypass';
  */
 export function ledgerHasPr(ledgerText, number) {
   if (!ledgerText || number == null) return false;
+  const re = new RegExp(`^\\*{0,2}#${number}(?![0-9])\\*{0,2}$`);
   for (const line of ledgerText.split('\n')) {
     if (!/^\s*\|/.test(line)) continue;
     const cells = line.split('|').map((c) => c.trim());
     // cells: ['', 时间, PR, 身份, 原因, 合并 commit, '']；原因列是第 4 列（index 4）。
     if (cells.length < 6) continue;
     const prCell = cells[2] || '';
-    if (!new RegExp(`^#${number}(?![0-9])`).test(prCell)) continue;
-    const reasonCell = cells[4] || '';
-    return reasonCell.includes(REVIEW_BYPASS_MARK);
+    if (!re.test(prCell)) continue;
+    if ((cells[4] || '').includes(REVIEW_BYPASS_MARK)) return true;
   }
   return false;
 }
@@ -177,25 +188,30 @@ function selftest() {
     console.error(`  ✗ 别名集解析归一化失效：${JSON.stringify(parsed)}`);
   }
 
-  // 台账正则契约：表格第 2 列命中 + 原因列带 §bypass 标记才算评审旁路；正文/原因随口引用
-  // 不算；#1590 不误匹配 #159；CI 补账行（原因无标记）即使第 2 列命中也不豁免。
+  // 台账正则契约：表格第 2 列命中 + 原因列带**评审类**标记才算评审旁路；正文/原因随口引用
+  // 不算；#1590 不误匹配 #159；CI 补账行（无标记 / CI 类标记）即使第 2 列命中也不豁免；
+  // 多行时任一行带评审标记即 true（顺序无关）；PR 单元格写成粗体 `**#N**` 也放宽匹配。
   const ledgerText = [
     '| 时间 | PR | 身份 | 原因 | commit |',
     '| --- | --- | --- | --- | --- |',
-    '| 2026-12-21T13:18:16Z | #2018 | paulwy | §bypass 双锁：单 owner 路径无第二 code owner 可批，见 #2017 说明 | `5d85acac77` |',
-    '| 2026-12-20T22:09:02Z | #1788 | paulwy | ci-fast 排队未出结论（CI 补账行，无标记），原因段提到 #1590 | `c49f60b4ec` |',
+    '| 2026-12-21T13:18:16Z | #2018 | paulwy | §bypass 双锁（评审）：单 owner 路径无第二 code owner 可批，见 #2017 说明 | `5d85acac77` |',
+    '| 2026-12-20T22:09:02Z | #1788 | paulwy | §bypass 双锁（CI）：ci-fast 排队未出结论，原因段提到 #1590 | `c49f60b4ec` |',
+    '| 2026-12-19T10:00:00Z | #1789 | paulwy | ci-fast 红（CI 补账行，无任何标记） | `aaa` |',
+    '| 2026-12-19T11:00:00Z | **#1789** | paulwy | §bypass 双锁（评审）：后补评审豁免留痕 | `bbb` |',
   ].join('\n');
-  if (!ledgerHasPr(ledgerText, 2018)) { fail += 1; console.error('  ✗ 台账表格第 2 列 #2018（带双锁标记）未识别'); }
-  if (ledgerHasPr(ledgerText, 1788)) { fail += 1; console.error('  ✗ CI 补账行（原因无 §bypass 标记）被误判为评审豁免'); }
+  if (!ledgerHasPr(ledgerText, 2018)) { fail += 1; console.error('  ✗ 台账表格第 2 列 #2018（评审类标记）未识别'); }
+  if (ledgerHasPr(ledgerText, 1788)) { fail += 1; console.error('  ✗ CI 类标记被误判为评审豁免'); }
   if (ledgerHasPr(ledgerText, 2017)) { fail += 1; console.error('  ✗ 正文引用 #2017 被误判为登记'); }
   if (ledgerHasPr(ledgerText, 1590)) { fail += 1; console.error('  ✗ 原因段引用 #1590 被误判为登记'); }
   if (ledgerHasPr(ledgerText, 159)) { fail += 1; console.error('  ✗ 编号前缀 #1590 误匹配 #159'); }
+  // 多行顺序无关：#1789 先一行无标记、后一行评审标记，必须判 true（不能被首行误导）。
+  if (!ledgerHasPr(ledgerText, 1789)) { fail += 1; console.error('  ✗ 多行（首行无标记、次行评审标记）被行序误导，漏判评审旁路'); }
 
   if (fail) {
     console.error(`❌ selftest 失败 ${fail} 组`);
     process.exit(1);
   }
-  console.log(`✅ selftest 通过 ${cases.length + 2 + 5}/${cases.length + 2 + 5}（分类夹具 ${cases.length} + 归一化 2 + 台账正则 5）`);
+  console.log(`✅ selftest 通过 ${cases.length + 2 + 6}/${cases.length + 2 + 6}（分类夹具 ${cases.length} + 归一化 2 + 台账正则 6）`);
   process.exit(0);
 }
 

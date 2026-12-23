@@ -72,20 +72,21 @@ jobs:
 
             // bypass 台账路径与 scripts/ci/check-merge-bypass-ledger.mjs 的 LEDGER 常量同源。
             const LEDGER_PATH = 'docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md';
-            // 评审旁路标记：原因列（第 4 列）含此词才算 §bypass 双锁放行行；CI 排队补账行
-            // 不带标记，不能替「缺独立评审」免单。与 merge-audit-criteria.mjs REVIEW_BYPASS_MARK 同源。
-            const REVIEW_BYPASS_MARK = '§bypass';
-            // 只认 markdown 表格行（行首 `|`）第 2 列 `#编号`；正文/原因里随口引用不算；
-            // 且原因列必须带 REVIEW_BYPASS_MARK（无标记的 CI 补账行不视为评审豁免）。
+            // 评审旁路标记：原因列（第 4 列）含此词才算「评审/权限豁免」放行行；CI 类双锁
+            // 前缀 `§bypass 双锁（CI）` 与无标记补账行不豁免。与 merge-audit-criteria.mjs
+            // REVIEW_BYPASS_MARK 同源。标记按 FAIL 来源分评审/CI 两类（2026-12-23 CR #2033）。
+            const REVIEW_BYPASS_MARK = '§bypass 双锁（评审）';
+            // 只认 markdown 表格行（行首 `|`）第 2 列 `#编号`（兼容粗体 `**#N**`）；正文/原因
+            // 里随口引用不算；扫完全部匹配行，任一带评审标记即 true（多行顺序无关）。
             const ledgerHasPr = (text, number) => {
               if (!text || number == null) return false;
+              const re = new RegExp(`^\\*{0,2}#${number}(?![0-9])\\*{0,2}$`);
               for (const line of text.split('\n')) {
                 if (!/^\s*\|/.test(line)) continue;
                 const cells = line.split('|').map((c) => c.trim());
                 if (cells.length < 6) continue;
-                const prCell = cells[2] || '';
-                if (!new RegExp(`^#${number}(?![0-9])`).test(prCell)) continue;
-                return (cells[4] || '').includes(REVIEW_BYPASS_MARK);
+                if (!re.test(cells[2] || '')) continue;
+                if ((cells[4] || '').includes(REVIEW_BYPASS_MARK)) return true;
               }
               return false;
             };
