@@ -13,11 +13,17 @@
  *     集内账号对集外作者同样不独立（#2018 漏抓分叉：旧口径作者集外时把集内批准误算独立）。
  *   - 作者本人批准不计；除作者外的批准人记为 `others`。
  *   - 违规分类（kind）：
- *       zero-approval  从未有过 APPROVED
- *       self-only      仅作者自批（无他人批准）
- *       alias-mutual   作者属别名集，仅集内互批（无集外独立评审）
- *       alias-chain    作者集外，批准人均属别名集，无独立评审
- *       compliant      存在集外独立评审，合规
+ *       zero-approval      从未有过 APPROVED（硬违规，台账登记也不免）
+ *       self-only          仅作者自批（硬违规，台账登记也不免）
+ *       alias-mutual       作者属别名集，仅集内互批（无集外独立评审）
+ *       alias-chain        作者集外，批准人均非独立，且台账未登记 bypass
+ *       compliant-bypass   作者集外、缺独立评审，但已在 merge-bypass 台账登记
+ *                          （§bypass 双锁合规留痕，备注不开单）
+ *       compliant          存在集外独立评审，合规
+ *
+ * 台账对账（待办 C 轻量口径）：缺独立评审的「集外作者」分支，先查 bypass 台账——
+ * 已登记视为合规旁路（结构债：单 owner 路径作者本人无第二 code owner 可批，走双锁留痕）；
+ * 未登记才开单。零审批 / 自批 / 集内互批不接受台账豁免。
  *
  * 用法：
  *   node scripts/ci/merge-audit-criteria.mjs --selftest  # 夹具自证，不读文件
@@ -36,12 +42,25 @@ export function parseAliasSet(aliasStr) {
 }
 
 /**
+ * 台账是否已登记该 PR。口径与 check-merge-bypass-ledger.mjs 的 ledgerHasPr 一致：
+ * 只认 markdown 表格行（行首 `|`）的第 2 列 `#编号`，正文/原因里随口引用的编号不算。
+ * @param {string} ledgerText 台账 markdown 全文
+ * @param {number|string} number PR 编号
+ */
+export function ledgerHasPr(ledgerText, number) {
+  if (!ledgerText || number == null) return false;
+  const row = new RegExp(`^[ \\t]*\\|[^|\\n]*\\|[ \\t]*#${number}(?![0-9])`, 'm');
+  return row.test(ledgerText);
+}
+
+/**
  * 判定审批构成。
- * @param {{author: string, approved: string[], aliasSet: string[]}} input
+ * @param {{author: string, approved: string[], aliasSet: string[], recorded?: boolean}} input
+ *   `recorded` 该 PR 是否已在 merge-bypass 台账登记（集外缺独立评审分支的豁免依据）。
  * @returns {{author:string, approvedCount:number, independent:string[], others:string[],
  *            violations:string[], kind:string}}
  */
-export function classifyApproval({ author, approved = [], aliasSet = [] }) {
+export function classifyApproval({ author, approved = [], aliasSet = [], recorded = false }) {
   const set = parseAliasSet(aliasSet.join(','));
   const inAlias = (login) => set.includes(String(login || '').toLowerCase());
   const authorLogin = String(author || 'unknown');
@@ -64,9 +83,12 @@ export function classifyApproval({ author, approved = [], aliasSet = [] }) {
     } else if (others.length === 0) {
       violations.push(`仅作者自批（${authorLogin}，无他人批准）`);
       kind = 'self-only';
+    } else if (recorded) {
+      // 集外作者、缺独立评审，但已走 §bypass 双锁并回填台账：合规旁路，备注不开单。
+      kind = 'compliant-bypass';
     } else {
       violations.push(
-        `批准人均属别名集 ${set.join('/')}（作者 ${authorLogin} 集外），无独立评审`,
+        `批准人均非独立评审（作者 ${authorLogin} 集外），且未登记 bypass 台账`,
       );
       kind = 'alias-chain';
     }
@@ -92,26 +114,31 @@ function selftest() {
   const aliased = ['paulwy', 'topmap163'];
 
   /**
-   * 夹具表：[名称, author, approved, aliasSet, 期望 kind, 期望 independent 长度]。
-   * 覆盖评审点名的四类（作者集内/集外 × 批准人均集内/含集外）+ 零审批 + 仅自批 + 空集 + 混批合规。
+   * 夹具表：[名称, author, approved, aliasSet, recorded, 期望 kind, 期望 independent 长度, 期望 violations 为空]。
+   * 覆盖评审点名的四类（作者集内/集外 × 批准人均集内/含集外）+ 零审批 + 仅自批 + 空集 + 混批合规，
+   * 外加台账对账两态：集外缺独立评审已登记→合规旁路；零审批/自批即使登记也不免。
    */
   const cases = [
-    ['空集 · 零审批', 'paulwy', [], empty, 'zero-approval', 0],
-    ['空集 · 仅作者自批', 'paulwy', ['paulwy'], empty, 'self-only', 0],
-    ['空集 · 作者 + 集外他人批准（合规）', 'paulwy', ['paulwy', 'hbtykj'], empty, 'compliant', 1],
-    ['非空集 · 集外作者 + 集内批准（集内链）', 'hbtykj', ['paulwy'], aliased, 'alias-chain', 0],
-    ['非空集 · 集内作者 + 集内批准（仅集内互批）', 'paulwy', ['topmap163'], aliased, 'alias-mutual', 0],
-    ['非空集 · 集内作者自批（优先集内互批支）', 'paulwy', ['paulwy'], aliased, 'alias-mutual', 0],
-    ['非空集 · 集外作者 + 集外批准（合规）', 'hbtykj', ['sqchc2'], aliased, 'compliant', 1],
-    ['非空集 · 集外作者 + 集内/集外混批（含集外独立，合规）', 'hbtykj', ['paulwy', 'sqchc2'], aliased, 'compliant', 1],
+    ['空集 · 零审批', 'paulwy', [], empty, false, 'zero-approval', 0, false],
+    ['空集 · 仅作者自批', 'paulwy', ['paulwy'], empty, false, 'self-only', 0, false],
+    ['空集 · 作者 + 集外他人批准（合规）', 'paulwy', ['paulwy', 'hbtykj'], empty, false, 'compliant', 1, true],
+    ['非空集 · 集外作者 + 集内批准（未登记台账→开单）', 'hbtykj', ['paulwy'], aliased, false, 'alias-chain', 0, false],
+    ['非空集 · 集内作者 + 集内批准（仅集内互批）', 'paulwy', ['topmap163'], aliased, false, 'alias-mutual', 0, false],
+    ['非空集 · 集内作者自批（优先集内互批支）', 'paulwy', ['paulwy'], aliased, false, 'alias-mutual', 0, false],
+    ['非空集 · 集外作者 + 集外批准（合规）', 'hbtykj', ['sqchc2'], aliased, false, 'compliant', 1, true],
+    ['非空集 · 集外作者 + 集内/集外混批（含集外独立，合规）', 'hbtykj', ['paulwy', 'sqchc2'], aliased, false, 'compliant', 1, true],
+    ['集外缺独立评审 · 已登记台账（合规旁路，不开单）', 'hbtykj', ['paulwy'], aliased, true, 'compliant-bypass', 0, true],
+    ['零审批 · 即使登记台账也不免（硬违规）', 'paulwy', [], empty, true, 'zero-approval', 0, false],
+    ['仅自批 · 即使登记台账也不免（硬违规）', 'paulwy', ['paulwy'], empty, true, 'self-only', 0, false],
   ];
 
   let fail = 0;
-  for (const [name, author, approved, aliasSet, wantKind, wantIndep] of cases) {
-    const r = classifyApproval({ author, approved, aliasSet });
-    const ok = r.kind === wantKind && r.independent.length === wantIndep;
-    const detail = `kind=${r.kind} independent=[${r.independent.join(',')}]`;
-    console.log(`  ${ok ? '✓' : '✗'} ${name} → ${detail}${ok ? '' : `（期望 ${wantKind} / independent=${wantIndep}）`}`);
+  for (const [name, author, approved, aliasSet, recorded, wantKind, wantIndep, wantClean] of cases) {
+    const r = classifyApproval({ author, approved, aliasSet, recorded });
+    const clean = r.violations.length === 0;
+    const ok = r.kind === wantKind && r.independent.length === wantIndep && clean === wantClean;
+    const detail = `kind=${r.kind} independent=[${r.independent.join(',')}] violations=${r.violations.length}`;
+    console.log(`  ${ok ? '✓' : '✗'} ${name} → ${detail}${ok ? '' : `（期望 ${wantKind} / independent=${wantIndep} / clean=${wantClean}）`}`);
     if (!ok) {
       fail += 1;
       r.violations.forEach((v) => console.log(`      - ${v}`));
@@ -130,11 +157,23 @@ function selftest() {
     console.error(`  ✗ 别名集解析归一化失效：${JSON.stringify(parsed)}`);
   }
 
+  // 台账正则契约：表格第 2 列命中；正文/原因里随口引用不算；#1590 不误匹配 #159。
+  const ledgerText = [
+    '| 时间 | PR | 身份 | 原因 | commit |',
+    '| --- | --- | --- | --- | --- |',
+    '| 2026-12-21T13:18:16Z | #2018 | paulwy | 不适用，见 #2017 说明 | `5d85acac77` |',
+    '| 2026-12-20T22:09:02Z | #1788 | paulwy | 原因段提到 #1590 不算登记 | `c49f60b4ec` |',
+  ].join('\n');
+  if (!ledgerHasPr(ledgerText, 2018)) { fail += 1; console.error('  ✗ 台账表格第 2 列 #2018 未识别'); }
+  if (ledgerHasPr(ledgerText, 2017)) { fail += 1; console.error('  ✗ 正文引用 #2017 被误判为登记'); }
+  if (ledgerHasPr(ledgerText, 1590)) { fail += 1; console.error('  ✗ 原因段引用 #1590 被误判为登记'); }
+  if (ledgerHasPr(ledgerText, 159)) { fail += 1; console.error('  ✗ 编号前缀 #1590 误匹配 #159'); }
+
   if (fail) {
     console.error(`❌ selftest 失败 ${fail} 组`);
     process.exit(1);
   }
-  console.log(`✅ selftest 通过 ${cases.length + 2}/${cases.length + 2}（判红 5、判绿 3 + 归一化契约 2）`);
+  console.log(`✅ selftest 通过 ${cases.length + 2 + 4}/${cases.length + 2 + 4}（分类夹具 ${cases.length} + 归一化 2 + 台账正则 4）`);
   process.exit(0);
 }
 
