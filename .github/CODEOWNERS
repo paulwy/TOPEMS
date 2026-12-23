@@ -17,10 +17,12 @@
 # 只能走 §bypass 双锁（TOPEMS_MERGE_BYPASS="原因" TOPEMS_ALLOW_RULESET_BYPASS=1
 # scripts/pr-merge.sh <PR> --admin，见 docs/ci/merge-bypass-runbook.md）并回填台账。
 #
-# 既有债（本轮未补）：后端 / 门禁 / 数据库条目仍单 owner @hbtykj，规范要求每条 pattern
-# ≥2 个不同 owner；待补第二位后端 owner 后再扩，本轮不把 sqchc2 强加给不熟悉的后端模块。
-
-# 全局兜底：文档 / 示例 / 测试 / 根级配置等未单列的非生产面
+# 既有债（有意保留，非疏漏）：后端 / 门禁 / 数据库条目仍单 owner @hbtykj，规范要求每条
+# pattern ≥2 个不同 owner；第二位后端 owner 到位前，这些条目按豁免处理——该路径作者自批
+# 结构上满足不了 code-owner 复审，只能走 §bypass 双锁并回填台账，不把 sqchc2 强加给其后端模块。
+#
+# 全局兜底：文档 / 示例 / 测试 / 根级配置等未单列的非生产面。注意这半边与后端收窄是**有意
+# 置换**：后端/部署/运维面从兜底剥离、只认 @hbtykj；兜底本身由 @hbtykj @sqchc2 双 owner 复审。
 *  @hbtykj @sqchc2
 
 # ── 后端 / 服务 / 部署 / 运维 / 数据库 / 门禁（单 owner @hbtykj）──

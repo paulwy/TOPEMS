@@ -589,7 +589,7 @@ git push origin develop
 `main` 保护同时开了 `Require review from Code Owners` 与 `Require approval of the most recent reviewable push`，因此**每条 CODEOWNERS pattern 至少要有 2 个不同 owner**：
 
 - 作者本人的 approve 既不算 `required_approving_review_count`，也不算 code-owner 复审。某条路径只有 1 个 owner 时，一旦该作者就是 PR 作者，这条 PR 结构上永远合不进去（#1234、#1236 都撞在这里）。
-- 新增或收窄路径前先读 `.github/CODEOWNERS`，确认目标 pattern 已有 ≥2 个 handle；不足就同一条 PR 里把对侧账号补上，再提交。
+- 新增或收窄路径前先读 `.github/CODEOWNERS`，确认目标 pattern 已有 ≥2 个 handle；不足就同一条 PR 里把对侧账号补上，再提交。后端 / 门禁 / 数据库条目当前为有意单 owner 豁免（见 CODEOWNERS 既有债注释），待补第二位后端 owner，不视为疏漏。
 - 生产执行类脚本（`scripts/ops/`）的风险在「被执行」而非「被改」：合并前由非作者一侧给出证据（`bash -n`、`shellcheck`、目标脚本只读试跑或 `--dry-run` 输出），缺证据直接 request changes。
 - 推送身份与作者一致：`paulwy` 作者的分支必须以 `paulwy` 身份推送，否则最近一次 push 的审批要求会让「作者」与「最后推送者」互锁。
 - **四个账号均为独立自然人（2026-12-23 owner 拍板）**：`paulwy`（xingzhai，库所有人 / 第一人，admin）、`topmap163`（air，topmap@163.com）、`hbtykj`（runner 8 台）、`sqchc2`（CHI 个人机），互不为同人，各自的批准都是独立评审。脚本里的别名集 `SELF_ALIAS` 当前为空；「集内互批不计」的机制保留，将来确有同人双账号时再用 `TOPEMS_SELF_ACCOUNTS` 登记。作者本人自批由 `SELF_APPROVE` 单独拦截，与别名集无关。

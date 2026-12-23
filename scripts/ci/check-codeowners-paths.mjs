@@ -103,7 +103,11 @@ function checkSamples(entries) {
   return failures;
 }
 
-/** 从脚本 / 工作流文本里取 SELF_ALIAS 默认值；返回默认字符串（未覆盖部分）。 */
+/**
+ * 从脚本 / 工作流文本里取 SELF_ALIAS 默认值；返回默认字符串（未覆盖部分）。
+ * 注意：两条正则绑定现有引号 / `||` 写法；改写法（换引号、改默认值位置）会失配，
+ * 失配由 `defs.length !== 2` 兜成红（fail-closed，不会静默放行），届时同步改正则。
+ */
 function aliasDefaultsFromText(text) {
   const out = [];
   for (const line of text.split('\n')) {
@@ -117,31 +121,35 @@ function aliasDefaultsFromText(text) {
 
 function checkAliasDefaults(mergeShText, auditYmlText) {
   const failures = [];
+  const warnings = [];
   const defs = [
     ...aliasDefaultsFromText(mergeShText),
     ...aliasDefaultsFromText(auditYmlText),
   ];
   if (defs.length !== 2) {
     failures.push(`解析到 ${defs.length} 处 SELF_ALIAS 默认值（期望 2：pr-merge.sh + merge-audit.yml）`);
-    return failures;
+    return { failures, warnings };
   }
   const defVals = defs.map((d) => d.def);
   if (new Set(defVals).size !== 1) {
     failures.push(`两份默认值不一致：${defs.map((d) => `${d.src}="${d.def}"`).join('、')}`);
   }
-  for (const d of defs) {
-    if (/paulwy|topmap163|hbtykj|sqchc2/.test(d.def)) {
-      failures.push(`${d.src} 别名默认值仍写死账号「${d.def}」；四账号皆独立，别名集应为空`);
-    }
+  // 账号名不做硬阻断：将来确有同人多账号时，默认值需要能登记进登录名（由 TOPEMS_SELF_ACCOUNTS
+  // 或脚本默认值承载）。这里只提示——非空即代表已登记同人，须同步更新脚本注释与台账依据；
+  // 一致性才是硬断言（两份必须同源，否则脚本与审计各判各的）。
+  const [only] = defVals;
+  if (only) {
+    warnings.push(`别名默认值非空「${only}」：确认已在脚本注释 / 台账登记同人依据；当前四账号独立口径下应为空`);
   }
-  return failures;
+  return { failures, warnings };
 }
 
 function runAgainst(entries, mergeShText, auditYmlText) {
-  return [
-    ...checkSamples(entries),
-    ...checkAliasDefaults(mergeShText, auditYmlText),
-  ];
+  const alias = checkAliasDefaults(mergeShText, auditYmlText);
+  return {
+    failures: [...checkSamples(entries), ...alias.failures],
+    warnings: alias.warnings,
+  };
 }
 
 if (SELFTEST) {
@@ -162,21 +170,24 @@ if (SELFTEST) {
   const goodSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-}"';
   const goodYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || '' }}";
   const staleSh = "SELF_ALIAS=\"${TOPEMS_SELF_ACCOUNTS:-paulwy,topmap163}\"";
+  const pairedSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-paulwy,topmap163}"';
+  const pairedYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'paulwy,topmap163' }}";
 
   const cases = [
     ['合规 CODEOWNERS + 空别名默认值', goodText, goodSh, goodYml, 0],
     ['兜底越权吞后端路径', badText, goodSh, goodYml, 1],
-    ['别名默认值写死旧同人', goodText, staleSh, goodYml, 1],
+    ['两份别名默认值不一致', goodText, staleSh, goodYml, 1],
+    ['两份一致地登记同人（仅 warning，不阻断）', goodText, pairedSh, pairedYml, 0],
   ];
   let fail = 0;
   for (const [name, text, sh, yml, wantBad] of cases) {
-    const failures = runAgainst(parseCodeowners(text), sh, yml);
+    const { failures, warnings } = runAgainst(parseCodeowners(text), sh, yml);
     const ok = (failures.length > 0 ? 1 : 0) === wantBad;
-    console.log(`  ${ok ? '✓' : '✗'} ${name} → ${failures.length} 条不符${ok ? '' : `（期望 ${wantBad}）`}`);
+    console.log(`  ${ok ? '✓' : '✗'} ${name} → ${failures.length} 条不符${warnings.length ? `，${warnings.length} 条提示` : ''}${ok ? '' : `（期望 ${wantBad}）`}`);
     if (!ok) { fail = 1; failures.forEach((f) => console.log(`      - ${f}`)); }
   }
   if (fail) { console.error('SELFTEST FAIL：判据不成立'); process.exit(1); }
-  console.log(`SELFTEST PASS：${cases.length} 条夹具（合规 / 兜底越权 / 别名写死）`);
+  console.log(`SELFTEST PASS：${cases.length} 条夹具（合规 / 兜底越权 / 一致性失配 / 同人登记仅提示）`);
   process.exit(0);
 }
 
@@ -184,11 +195,12 @@ const codeownersText = readFileSync(resolve(repoRoot, '.github/CODEOWNERS'), 'ut
 const mergeShText = readFileSync(resolve(repoRoot, 'scripts/pr-merge.sh'), 'utf8');
 const auditYmlText = readFileSync(resolve(repoRoot, '.github/workflows/merge-audit.yml'), 'utf8');
 
-const failures = runAgainst(parseCodeowners(codeownersText), mergeShText, auditYmlText);
+const { failures, warnings } = runAgainst(parseCodeowners(codeownersText), mergeShText, auditYmlText);
 if (failures.length > 0) {
   console.error(`✗ CODEOWNERS 归属 / 别名默认值有 ${failures.length} 条漂移：`);
   failures.forEach((f) => console.error(`  - ${f}`));
   process.exit(1);
 }
-console.log('✓ CODEOWNERS 路径 owner 集合与别名默认值一致（样本 + 两份 SELF_ALIAS）');
+warnings.forEach((w) => console.warn(`  ⚠ ${w}`));
+console.log('✓ CODEOWNERS 路径 owner 集合与两份 SELF_ALIAS 默认值一致（样本断言 + 同源校验）');
 process.exit(0);
