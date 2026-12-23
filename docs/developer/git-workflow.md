@@ -593,7 +593,7 @@ git push origin develop
 - 生产执行类脚本（`scripts/ops/`）的风险在「被执行」而非「被改」：合并前由非作者一侧给出证据（`bash -n`、`shellcheck`、目标脚本只读试跑或 `--dry-run` 输出），缺证据直接 request changes。
 - 推送身份与作者一致：`paulwy` 作者的分支必须以 `paulwy` 身份推送，否则最近一次 push 的审批要求会让「作者」与「最后推送者」互锁。
 - **同人别名互批不计审批**：`paulwy`（WangYu）与 `topmap163`（topmap@163.com）是同一人在本机的双账号——两把本机私钥、不同指纹（`paulwy@macmini-topems` / `topmap163@xingzhai`），但都在这台机器上操作。别名集内互相 APPROVE 等同自审自合，闸门（`scripts/pr-merge.sh`）直接拒绝；别名集可用 `TOPEMS_SELF_ACCOUNTS` 覆盖。
-- **独立第三方评审人 = `hbtykj`**：作者与推送者之外、不在上述别名集内的账号。涉及生产执行类脚本（`scripts/ops/`、`scripts/release/`）、发布/重启/数据库变更的改动，必须经 `hbtykj` 批准；别名集内的批准只算自查，不构成复核。
+- **独立第三方评审人 = `hbtykj` / `sqchc2`**：作者与推送者之外、不在上述别名集内的账号。`sqchc2` 于 2026-12-23 核实为独立自然人，从别名集剥离，与 hbtykj 并列第二 code owner（见 `.github/CODEOWNERS`）。涉及生产执行类脚本（`scripts/ops/`、`scripts/release/`）、发布/重启/数据库变更的改动，必须经集外 owner 批准；别名集内的批准只算自查，不构成复核。
 - 切换身份的封装 `topems-push-as-author <branch>` **只在装有 `paulwy` 私钥的机器上可用**，不要假设每台机器都有。它没有进仓库 `scripts/`，是机器级命令：先 `type topems-push-as-author` 确认，报 not found 就说明本机没装。
 - 本机 `air` 只有 `topmap163` 私钥（见 `AGENTS.md` 环境前提），没有 `paulwy` 私钥，所以本机**无法**以 `paulwy` 身份推送。口径是：在 `air` 上提交与推送都用 `topmap163`（`git log -1 --format='%an <%ae>'` 自查署名）；接手别人的 `paulwy` 分支时，要么换到有该私钥的机器上推，要么先确认 PR 作者与最后推送者已同为人，别在本机硬推。
 

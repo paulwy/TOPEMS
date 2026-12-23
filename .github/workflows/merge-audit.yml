@@ -13,8 +13,8 @@ name: Merge Audit
 # 「发生了必然留下痕迹」。撤销由人做——本 workflow 不回滚、不改 main。
 #
 # 判定口径与 scripts/pr-merge.sh 保持一致：
-#   - 同人别名集（paulwy / topmap163 / sqchc2）内的批准不计数，只作留痕；
-#   - 作者属别名集时，必须至少有一条集外独立评审（当前为 hbtykj）；
+#   - 同人别名集（paulwy / topmap163）内的批准不计数，只作留痕；sqchc2 已剥离为集外独立 owner；
+#   - 作者属别名集时，必须至少有一条集外独立评审（hbtykj / sqchc2）；
 #   - 作者非别名集时，任意非本人的批准即可。
 # 两边口径若漂移，以 scripts/pr-merge.sh 为准并同步改这里。
 # ────────────────────────────────────────────────────────────────────────────
@@ -39,7 +39,7 @@ jobs:
       pull-requests: write
     env:
       # 与 scripts/pr-merge.sh 的 SELF_ALIAS 同源；仓库变量可覆盖
-      SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'paulwy,topmap163,sqchc2' }}
+      SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'paulwy,topmap163' }}
     steps:
       - name: Audit（合规静默，不合规开单）
         uses: actions/github-script@v7
