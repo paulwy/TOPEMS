@@ -1599,7 +1599,10 @@ jobs:
           # （模块名统一以 `_db_tests` 结尾，如 prepayment_voucher_db_tests）都必须排除，
           # 否则首条 INSERT 即 42P01（relation "public.core_tenants" does not exist）。
           # 它们统一在后面的集成步骤（schema 已初始化）执行；`--no-run` 编译阶段不受影响。
-          DB_FILTER='not test(/_db_tests/)'
+          # [2026-12-23] mdm_crud_integration 也直连库（quality_v51 handler 已接真表），
+          # 但模块名不以 _db_tests 结尾，漏出过滤网 → 在 schema 回放前首查即 42P01，
+          # 被 handler 转成 500，导致 11 个 quality_* 用例每轮必红、每个 PR 多烧一轮。
+          DB_FILTER='not test(/(_db_tests|mdm_crud_integration)/)'
           if [ -n "$ARGS" ]; then
             # PR 收窄：只跑受影响包（本 job 虽挂 postgres/redis service，但 schema 尚未初始化）
             cargo nextest run $ARGS -E "$DB_FILTER"
