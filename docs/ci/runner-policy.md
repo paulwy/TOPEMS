@@ -12,16 +12,16 @@
 
 | 标签 | label 写法 | 台数 | 承接 |
 |---|---|---|---|
-| `io` | `[self-hosted, linux, x64, topems-ci, io]` | 46 | 10 个 IO / 服务型作业（§3.1） |
-| `heavy` | `[self-hosted, linux, x64, topems-ci, heavy]` | 28 | 6 个 Rust / 编译型作业（§3.2） |
+| `io` | `[self-hosted, linux, x64, topems-ci, io]` | 37 | 10 个 IO / 服务型作业（§3.1） |
+| `heavy` | `[self-hosted, linux, x64, topems-ci, heavy]` | 9 | 6 个 Rust / 编译型作业（§3.2） |
 | `rust` | `[self-hosted, linux, x64, topems-ci, rust]` | 4 | 1 个最长作业：`rust-test`（§3.2.1） |
 | `tail` | `[self-hosted, linux, x64, topems-ci, tail]` | 14 | 2 个收尾作业：`ci-fast`、`quality-gate`（§3.3） |
 | `lane-1` | `[self-hosted, linux, x64, topems-ci, lane-1]` | 10 | 7 个长静态门禁（§4.1） |
 | `lane-2` | `[self-hosted, linux, x64, topems-ci, lane-2]` | 10 | 17 个分钟级静态门禁（§4.2） |
 
-标签组合并不整齐：`ws10` 整组（14 台）带 `tail`，收尾作业优先落这里；`ws03` 8 台与 `ws07` 4 台、`ws09` 6 台没有 `heavy`；`lane-1` / `lane-2` 只剩 `ws03` 8 台 + `ws10-01…06` 共 10 台。**并发上限不是固定值，而是「那一刻同时在线、且带该标签的机器数」——`io` 46、`heavy` 28、`rust` 4、`tail` 14、`lane-1` / `lane-2` 各 10。** 一台机器同一时刻只跑一个 job，所以池的总并发天花板是 46，重作业的实际天花板是 28。不要拿池 API 的 `status=offline` 判断可用性，它和作业能不能派发是脱钩的，看作业记录（`runner_name` 与 `busy`）才准。
+标签按**核密度**分层，不按宿主分：`heavy` 只给「核数 ÷ lane 数 ≥ 6」的 9 台（`ws01-01`、`ws06-01/02`、`ws07-01..04`、`ws08-01/02`）；`ws04`（20 核 / 9 lane = 2.2 核/job）、`ws10`（24 核 / 14 lane = 1.7 核/job）、`ws03`（3.0）、`ws09`（4.0）一律不带 `heavy`，只接 `io` / `tail` / `lane-1` / `lane-2` 这些轻活。`ws10` 整组（14 台）带 `tail`，`lane-1` / `lane-2` 是 `ws03` 8 台 + `ws10-01…06` 共 10 台。这 9 台高配机同时摘掉 `io`，否则 `Frontend Coverage` 这类只用 1 核的作业会把 20 核 / 2 lane 的机器占住（2026-12-23 实测就是这样）。**并发上限不是固定值，而是「那一刻同时在线、且带该标签的机器数」——`io` 37、`heavy` 9、`rust` 4、`tail` 14、`lane-1` / `lane-2` 各 10。** 一台机器同一时刻只跑一个 job，所以池的总并发天花板是 46，重作业的实际天花板是 9。不要拿池 API 的 `status=offline` 判断可用性，它和作业能不能派发是脱钩的，看作业记录（`runner_name` 与 `busy`）才准。
 
-`rust` 是 2026-12-23 新增的定向标签，只有 `ws06-01` / `ws06-02` / `ws08-01` / `ws08-02` 四台（各 20 核、`CPUQuota` 800%）带，专供 `rust-test`。这四台**同时仍带 `heavy`**，所以 `heavy` 的台数仍是 28（不是减 4），变的只是 `heavy` 的作业清单从 7 条减到 6 条。
+`rust` 是 2026-12-23 新增的定向标签，只有 `ws06-01` / `ws06-02` / `ws08-01` / `ws08-02` 四台（各 20 核、`CPUQuota` 800%）带，专供 `rust-test`。这四台**同时仍带 `heavy`**，这 4 台就是 9 台 `heavy` 里最强的 4 台（每 job 10 核），`rust-test` 占用其中 1 台后还有 8 台给其余 6 条重作业。
 
 改标签用 `PUT /repos/{owner}/{repo}/actions/runners/{runner_id}/labels`（2026-12-13 实测可用）：只替换自定义标签，`self-hosted` / `Linux` / `X64` 三个只读标签保留，runner 不重启、正在跑的 job 不中断，**不需要 `config.sh remove` + 重新注册**。
 
@@ -55,7 +55,7 @@
 
 `db-tests`、`frontend-build`、`frontend-coverage`、`frontend-coverage-merge`、`frontend-gate`、`frontend-test`、`hrm-setup-smoke`、`lighthouse`、`migration-test`、`slow-db-startup-test`。
 
-判据：要么起 `services:` 容器（pg 类，见 `runner-hardening.md` 第一节），要么必须完整 `pnpm install` / browser 依赖，要么是扫描器。共同点是**重 IO、轻 CPU**，跑在 46 台带 `io` 的机器上，不会挤占 Rust 编译的 CPU。
+判据：要么起 `services:` 容器（pg 类，见 `runner-hardening.md` 第一节），要么必须完整 `pnpm install` / browser 依赖，要么是扫描器。共同点是**重 IO、轻 CPU**，跑在 37 台带 `io` 的机器上，不会挤占 Rust 编译的 CPU。
 
 ### 3.2 `heavy` 的 6 条
 
@@ -63,7 +63,7 @@
 
 原来这里的第七个作业 `rust-test` 自 2026-12-23 起迁到 `rust` 组（§3.2.1），不再由 `heavy` 承接。
 
-判据：Rust 编译 / llvm-cov 插桩，单条峰值 8–10 GB 内存、吃满多核。28 台带 `heavy`（`ws01-01` 1 + `ws04` 9 + `ws06` 2 + `ws08` 2 + `ws10` 14），**仍是全池最紧的一档**：`ws03` 8 台、`ws07` 4 台、`ws09` 6 台共 18 台没有 `heavy` 标签。加 `heavy` 作业前先确认这 28 台扛得住。
+判据：Rust 编译 / llvm-cov 插桩，单条峰值 8–10 GB 内存、吃满多核。9 台带 `heavy`：`ws01-01`（24 核 / 1 lane）、`ws06-01/02`（20 核 / 2 lane，`CPUQuota` 800%）、`ws07-01..04`（24 核 / 4 lane，650%）、`ws08-01/02`（20 核 / 2 lane，800%），每 job 6–10 核。**选机判据是「核数 ÷ lane 数 ≥ 6」**：2026-12-23 之前 `ws04` 9 台（2.2 核/job）和 `ws10` 14 台（1.7 核/job）也带 `heavy`，实测 `Gate L · cargo check` 在 `ws04-04` 冷编译 30 分钟、`Rust Smoke` 14 分钟起——重活压在分母大的宿主上等于自己拖慢自己。`ws03`（3.0 核、47G）和 `ws09`（4.0 核、45G）同样不进 `heavy`：`rust-coverage` 这类 llvm-cov 作业单 job 8–10G，这两台按 lane 摊下来每 job 只有 5.9–7.5G，容易 OOM。加 `heavy` 作业前先确认这 9 台扛得住。
 
 ### 3.2.1 `rust` 的 1 条（2026-12-23 新增）
 
@@ -426,5 +426,6 @@ PY
 | 2026-12-20 | #1838 同步 main 后只保留 3 处仍高于 main 的阈值（`mes-online-check` 40→55、`runtime-sql-contract-gate` 45→60、`migration-test` 30→45）。其余 10 个 job main 已更宽（`db-tests` 120、`rust-smoke` 75、`cargo-check` 75、`cargo-test` 60、`openapi-gate` 70、`rust-lint` 45、`hrm-setup-smoke` 45、`lighthouse` 25、`ci-fast` 20、`frontend-build` 15），整包合入会反向收窄、重新制造「跑满阈值被 cancel」 | #1838（维护者代做） |
 | 2026-12-22 | K82：`rust-lint` 45→75（预算表同步改），依据 `openapi-spec-gate` 冷编 54:52；同时给 `rust-lint` 加 preflight/failure 两段宿主快照（loadavg / Runner.Worker / sccache / df / iostat），并把 `pgrep -c … \|\| echo 0` 的「打两行」写法统一为 `ps -eo args \| grep -c '[R]unner.Worker'`，另计「并发 job 工作区数」 | #2023 |
 | 2026-12-23 | `rust-test` 从 `heavy` 拆到新增 `rust` 标签（`ws06-01/02`、`ws08-01/02` 四台，各 20 核 / `CPUQuota` 800%，同时保留 `heavy`）：`heavy` 作业 7→6、新增 `rust` 1；`ci.yml` 只改 `rust-test` 的 `runs-on` | #2143 |
+| 2026-12-23 | heavy 按核密度重分层：只留「核/lane ≥ 6」的 9 台（`ws01-01`、`ws06-01/02`、`ws07-01..04`、`ws08-01/02`）；`ws04` 9 台（2.2 核/job）、`ws10` 14 台（1.7 核/job）摘 `heavy` 转专做轻活；`ws07` 4 台补 `heavy` 且 `CPUQuota` 500%→650%，`ws06-02` 收到 800%，`ws09` 6 台收到 400%（原 `infinity`）；这 9 台同时摘 `io`，避免轻活占住高配机。`io` 46→37、`heavy` 28→9 | 本文 §1 / §3.2 |
 | 2026-12-23 | 同批按池 API 与 `ci.yml` 实测重算全部数字：池 46 台 / 8 宿主，`io` 46、`heavy` 28、`rust` 4、`tail` 14、`lane-1` / `lane-2` 各 10；job 数 48（`ubuntu-latest` 3、`io` 10、`heavy` 6、`rust` 1、`lane-1` 7、`lane-2` 17、`tail` 2、通用 1、`matrix.os` 1），§8 期望输出同步为实测值 | #2143 |
 | 2026-12-22 | K82：`ci-fast` 汇总步骤拆两段——内联 python 只判 K60 结论，rc=2 时由 `scripts/pr-infra-report.sh` 归类（infra / cascade / code / unknown，判据唯一源头），`infra` 且 `CI_FAST_INFRA_ALLOW_GREEN` 未关时放行并打 `infra-red` 标记、写 `infra_red=1`，其余一律红；不带墙钟带、不带 job 白名单。`ci-fast` 权限补到 `contents/actions/checks/pull-requests: read` | 本文 §5.8 / #2043 / K82 台账 |
