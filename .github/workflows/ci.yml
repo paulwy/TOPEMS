@@ -1445,7 +1445,10 @@ jobs:
     name: Rust Tests
     needs: [changes, rust-lint, cargo-check]
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
-    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
+    # [2026-12-23] Rust Tests 定向 rust 标签：只落 ws06/ws08 的 5 台 10 核/job 机器
+    # （原 heavy 池含 ws07 4 台 6 核/job、ws09 6 台 4 核/job，Rust Tests 落到那里会把
+    #  35 分钟的活拖到 80 分钟以上，且挤占 Gate L / Rust Lint 的槽位）。
+    runs-on: [self-hosted, Linux, X64, topems-ci, rust]
     # [2026-12-13] 60 → 120：同一 sha 上冷编译要到 ~50 分钟才走完「Build tests」，
     # 之后还要跑「Initialize test schema」+ 集成用例，60 分钟预算连续两轮被 cancel
     # （run 49082413401 / 49095135345）。只加预算，不改任何判定口径。
