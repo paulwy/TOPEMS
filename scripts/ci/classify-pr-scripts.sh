@@ -1,0 +1,180 @@
+#!/bin/bash
+# ──────────────────────────────────────────────────────────────────────────
+# PR 改动能否走「只跑 shellcheck」的降级路径（K87）。
+#
+# 为什么单独成脚本：这条判据判错的方向是「少跑门禁」，比多跑危险得多，必须能反证。
+# 2026-12-23 评审实测：上一版把门禁脚本枚举进 ci_scripts 白名单（6 条目录模式），
+# ci.yml 引用的 135 个 scripts/* 里有 28 个不在名单内，其中至少 12 个是真门禁
+# （check-design-tokens.mjs、audit_permission_codes.py、generate-module-service-map.mjs …）。
+# 后果是「改这个门禁的 PR 恰恰不被它校验」：frontend-gate 的门是
+# `frontend || ci`，ci 被降级成 false 后整个 job 跳过。
+#
+# 枚举制默认「不在名单里的不算门禁」，方向就是漏；这里反过来：
+# 默认所有 scripts/ 改动都算门禁，只有 OPS_ALLOW 里逐条列出的运维脚本才允许降级。
+# 漏列一个运维工具只会多跑一次全量，不会漏跑门禁。
+#
+# 白名单只收 .sh（脚本启动时校验）：降级路径的唯一校验是 shellcheck，它只覆盖 .sh。
+# .py / .mjs / .cjs / .js 一律不降级，这样不存在「零校验」的路径。
+# scripts/pr-merge.sh 刻意不在名单内：scripts/ci/run-gate-selftests.sh 挂它的
+# `--selftest`，只改它时必须跑 gate-selftests（合入门禁自身的改动不能失去自证）。
+#
+# 用法：
+#   bash scripts/ci/classify-pr-scripts.sh --pr 2051 [--repo owner/name]
+#   bash scripts/ci/classify-pr-scripts.sh --changed-list <文件>   # 每行一个路径，"-" 读 stdin
+#   bash scripts/ci/classify-pr-scripts.sh --selftest              # 反证分类规则
+#
+# 输出：每个参与判定的路径一行，末行 VERDICT=light|full（只有 light 允许降级）
+# 退出码：0 判定成立；2 用法/输入错误（调用方必须退回 full）
+# ──────────────────────────────────────────────────────────────────────────
+set -uo pipefail
+
+OPS_ALLOW=(
+  scripts/pr-infra-report.sh
+  scripts/pr-rebase-stale.sh
+  scripts/release.sh
+  scripts/sync_base.sh
+  scripts/topems.sh
+)
+
+MODE=""
+INPUT=""
+REPO=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --pr) MODE="pr"; INPUT="${2:-}"; shift 2 ;;
+    --changed-list) MODE="list"; INPUT="${2:-}"; shift 2 ;;
+    --repo) REPO="${2:-}"; shift 2 ;;
+    --selftest) MODE="selftest"; shift ;;
+    -h|--help) sed -n '2,40p' "$0"; exit 0 ;;
+    *) echo "未知参数: $1" >&2; exit 2 ;;
+  esac
+done
+
+is_ops_allowed() {
+  local f="$1" p
+  for p in "${OPS_ALLOW[@]}"; do
+    [[ "$f" == "$p" ]] && return 0
+  done
+  return 1
+}
+
+# 与 ci.yml 的 ci 过滤器同一口径：只有这些路径会点亮 ci 这一维。
+# 其它改动（apps/**、svc/**、docs/** 等）不参与本判定，它们各自的门自己有过滤器。
+is_ci_relevant() {
+  case "$1" in
+    .github/*|scripts/*|deploy/docker/*|deny.toml)
+      return 0 ;;
+    docs/database/status-vocabulary-candidates.md)
+      return 0 ;;
+    *)
+      return 1 ;;
+  esac
+}
+
+classify() { # stdin：每行一个改动路径
+  local f verdict=light ops_hit=0
+  while IFS= read -r f; do
+    [[ -n "$f" ]] || continue
+    is_ci_relevant "$f" || continue
+    if is_ops_allowed "$f"; then
+      ops_hit=1
+      printf '  ops   %s\n' "$f"
+    else
+      verdict=full
+      printf '  gate  %s\n' "$f"
+    fi
+  done
+  if [[ "$ops_hit" -eq 0 ]]; then
+    printf '  --    %s\n' "未命中白名单运维脚本，不降级"
+    verdict=full
+  fi
+  echo "VERDICT=$verdict"
+}
+
+selftest() {
+  local fails=0 total=0 tmp
+  tmp="$(mktemp -d -t topems-classify-pr.XXXXXX)"
+
+  _t() { # name want 路径...
+    local name="$1" want="$2" got
+    shift 2
+    total=$((total + 1))
+    printf '%s\n' "$@" > "$tmp/list.txt"
+    got=$(bash "$0" --changed-list "$tmp/list.txt" 2>/dev/null | sed -n 's/^VERDICT=//p')
+    if [[ "$got" == "$want" ]]; then
+      printf '  [ok]   %-52s %s\n' "$name" "$got"
+    else
+      fails=$((fails + 1))
+      printf '  [FAIL] %-52s %s (want %s)\n' "$name" "$got" "$want"
+    fi
+  }
+
+  # 反证两侧：该降级的必须降，不该降级的必须挡住（后者才是这次评审的阻断点）。
+  _t '只改运维 .sh -> light'                       light scripts/pr-infra-report.sh
+  _t '运维 .sh + 真门禁脚本 -> full（评审点 1）'    full  scripts/pr-infra-report.sh scripts/check-design-tokens.mjs
+  _t '只改门禁脚本 -> full'                        full  scripts/ci/check-shellcheck.sh
+  _t '只改 pr-merge.sh -> full（自证挂它，评审点 2）' full  scripts/pr-merge.sh
+  _t '运维 .sh + workflow -> full'                 full  scripts/pr-infra-report.sh .github/workflows/ci.yml
+  _t '运维 .sh + 前端改动 -> light（与 ci 无关不参与）' light scripts/pr-infra-report.sh apps/web/src/a.tsx
+  _t '运维 .sh + 候选清单 -> full'                 full  scripts/pr-infra-report.sh docs/database/status-vocabulary-candidates.md
+  _t '运维 .sh + deny.toml -> full'                full  scripts/pr-infra-report.sh deny.toml
+  _t '运维 .sh + deploy/docker -> full'            full  scripts/pr-infra-report.sh deploy/docker/app.Dockerfile
+  # 评审点 3 的反证：白名单只收 .sh。同名的 .mjs/.py 必须落 full（降级路径只有 shellcheck）。
+  _t '同名非 .sh 脚本 -> full（评审点 3）'          full  scripts/pr-infra-report.mjs
+  _t '只改 python 运维脚本 -> full'                 full  scripts/audit_permission_codes.py
+  _t '空清单 -> full（读不到改动不降级）'           full  ""
+
+  rm -rf "$tmp"
+  if [[ "$fails" -ne 0 ]]; then
+    printf '[classify-pr] SELFTEST FAIL（%d/%d 项）\n' "$fails" "$total" >&2
+    return 1
+  fi
+  printf '[classify-pr] SELFTEST PASS：%d 例（该降级降级 / 门禁脚本与非 .sh 一律 full）\n' "$total"
+  return 0
+}
+
+case "$MODE" in
+  selftest)
+    selftest
+    exit $?
+    ;;
+  list|pr) ;;
+  *)
+    echo "用法: $0 --pr <PR号> [--repo owner/name] | --changed-list <文件|-> | --selftest" >&2
+    exit 2
+    ;;
+esac
+
+# 白名单只许收 .sh：否则会出现「降级后零校验」的路径（shellcheck 不扫 py/mjs）。
+for p in "${OPS_ALLOW[@]}"; do
+  if [[ "$p" != *.sh ]]; then
+    echo "OPS_ALLOW 只许收 .sh（当前 $p）：降级路径只有 shellcheck 覆盖" >&2
+    exit 2
+  fi
+done
+
+if [[ "$MODE" == "pr" ]]; then
+  if [[ -z "$INPUT" || ! "$INPUT" =~ ^[0-9]+$ ]]; then
+    echo "--pr 需要一个 PR 号" >&2
+    exit 2
+  fi
+  command -v gh >/dev/null 2>&1 || { echo "缺 gh 命令，读不到 PR 改动（调用方应退回 full）" >&2; exit 2; }
+  api="pulls/$INPUT/files?per_page=100"
+  [[ -n "$REPO" ]] && api="repos/$REPO/$api"
+  if ! files=$(gh api --paginate "$api" --jq '.[].filename' 2>/dev/null); then
+    echo "读取 PR #$INPUT 的改动文件失败（token 缺 pull-requests:read？调用方应退回 full）" >&2
+    exit 2
+  fi
+  printf '%s\n' "$files" | classify
+  exit 0
+fi
+
+if [[ "$INPUT" == "-" ]]; then
+  classify
+  exit 0
+fi
+if [[ ! -r "$INPUT" ]]; then
+  echo "改清单读不到：$INPUT" >&2
+  exit 2
+fi
+classify < "$INPUT"

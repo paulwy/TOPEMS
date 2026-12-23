@@ -247,8 +247,9 @@ jobs:
       # [K69] ops/** 是运维脚本（含以 root 运行的 runner 守卫），只并进 shellcheck，
       # 不并进 ci：ci 会连带拉起 rust-smoke / cargo-check 一整串，得不偿失。
       ops: ${{ steps.decide.outputs.ops }}
-      # [K87] 纯工具脚本（scripts/ 下非门禁目录）改动：ci 降级为 false，
+      # [K87] 纯工具脚本（OPS_ALLOW 白名单里的运维 .sh）改动：ci 降级为 false，
       # 只为这份改动点亮 shellcheck，不再拉起 cargo / 前端 / db-tests 整串。
+      # 判据在 scripts/ci/classify-pr-scripts.sh（默认全算门禁，白名单只收 .sh）。
       scripts_light: ${{ steps.decide.outputs.scripts_light }}
       permission: ${{ steps.decide.outputs.permission }}
       menu: ${{ steps.decide.outputs.menu }}
@@ -351,31 +352,18 @@ jobs:
             ci:
               - '.github/**'
               - 'scripts/**'
-              # status-vocab 候选清单是生成物，纯 md 刷新也要跑新鲜度校验
+              # status-vocab 候选清单是生成物，纯 md 刷新也要跑新鲜度校验：
+              # 它由脚本派生，索引过期就是「文档与候选表不一致」，只能靠这条门禁发现。
               - 'docs/database/status-vocabulary-candidates.md'
               - 'deploy/docker/**'
               # 安全/许可证策略变更必须触发 Rust 链路与 cargo-deny
               - 'deny.toml'
-            # [K87 · 2026-12-22] ci 拆两维，把「纯工具脚本」与「真门禁配置」分开。
-            # 事故背景：#2051 只改 scripts/pr-infra-report.sh（一个运维小工具），
-            # ci=true 把 cargo check / 10 个前端 job / db-tests / 迁移演练全部点亮，
-            # 60+ job 吃满 21 台在线 runner，同批 6 个 PR 的 check 集体排队 50 分钟。
-            # ci_heavy：真门禁配置（workflow 本体、docker、策略、候选清单）。
-            # ci_scripts：门禁判定链上的脚本目录（门禁实现/自证/迁移/前端打包/baseline）。
-            # 两个都为 false 且只命中 scripts/ 时，decide 把 ci 降级、只保留 shellcheck。
-            # 新增门禁脚本请落在 ci_scripts 覆盖的目录内，否则自证不会被触发。
-            ci_heavy:
-              - '.github/**'
-              - 'deploy/docker/**'
-              - 'deny.toml'
-              - 'docs/database/status-vocabulary-candidates.md'
-            ci_scripts:
-              - 'scripts/ci/**'
-              - 'scripts/migration/**'
-              - 'scripts/db/**'
-              - 'scripts/i18n/**'
-              - 'scripts/check-migrat*'
-              - 'scripts/bundle-check.sh'
+            # [K87 · 2026-12-22] 「纯工具脚本」降级不改这一维，改由 decide 判
+            # （scripts/ci/classify-pr-scripts.sh）。原因：过滤器只能回答「命中了什么」，
+            # 回答不了「只命中了什么」，用 ci_scripts 枚举门禁脚本等于默认「不在名单里的
+            # 都不算门禁」——改 scripts/check-design-tokens.mjs 这类真门禁会被静默跳过
+            # （2026-12-23 评审实测：ci.yml 引用的 135 个 scripts/* 里 28 个不在名单内）。
+            # 现在反向白名单：默认全算门禁，只有 OPS_ALLOW 里的运维 .sh 才允许降级。
             # 运维脚本独立一类：只驱动 shellcheck（免检会漏掉以 root 跑的脚本）
             ops:
               - 'ops/**'
@@ -406,6 +394,9 @@ jobs:
 
       - name: Decide job execution
         id: decide
+        env:
+          # classify-pr-scripts.sh 读 PR 改动清单用（与 paths-filter 同一条 API 与权限）
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # schedule / workflow_dispatch / tag → 全量运行
           if [[ "${{ github.event_name }}" == "schedule" || \
@@ -450,17 +441,27 @@ jobs:
             echo "api_audit=${{ steps.filter.outputs.api_audit }}" >> $GITHUB_OUTPUT
             echo "docs=${{ steps.filter.outputs.docs }}" >> $GITHUB_OUTPUT
             echo "docs_contract=${{ steps.filter.outputs.docs_contract }}" >> $GITHUB_OUTPUT
-            # [K87] 纯工具脚本降级：只在 PR 上生效（main push / tag / nightly
-            # 本来就走全量分支，不受影响）。判据是「ci 命中，但 ci_heavy 与 ci_scripts
-            # 都没命中」，即改动只落在 scripts/ 下非门禁目录（pr-merge.sh /
-            # pr-infra-report.sh / pr-rebase-stale.sh 这类运维工具）。降级后只留 shellcheck。
+            # [K87] 纯工具脚本降级：只在 PR 上生效（main push / tag / nightly 走上面的
+            # 全量分支，不受影响）。判据由 scripts/ci/classify-pr-scripts.sh 给出，
+            # 它的 --selftest（Gate ST）两侧都反证：默认所有 scripts/ 改动都算门禁，
+            # 只有逐条列在 OPS_ALLOW 里的运维 .sh 才允许降级；读不到改动清单或判据
+            # 自身报错时退回全量。降级后唯一的校验是 shellcheck —— 所以白名单只收 .sh。
             ci_raw="${{ steps.filter.outputs.ci }}"
-            if [[ "$ci_raw" == "true" && "${{ steps.filter.outputs.ci_heavy }}" != "true" && \
-                  "${{ steps.filter.outputs.ci_scripts }}" != "true" && \
-                  "${{ github.event_name }}" == "pull_request" ]]; then
+            verdict=full
+            if [[ "$ci_raw" == "true" && "${{ github.event_name }}" == "pull_request" ]]; then
+              if diff_out=$(bash scripts/ci/classify-pr-scripts.sh \
+                    --pr "${{ github.event.number }}" --repo "${{ github.repository }}" 2>&1); then
+                printf '%s\n' "$diff_out"
+                verdict=$(printf '%s\n' "$diff_out" | sed -n 's/^VERDICT=//p')
+              else
+                printf '%s\n' "$diff_out"
+                echo "::warning::降级判定失败，本次按全量跑（宁多跑不漏跑）"
+              fi
+            fi
+            if [[ "$verdict" == "light" ]]; then
               echo "ci=false" >> "$GITHUB_OUTPUT"
               echo "scripts_light=true" >> "$GITHUB_OUTPUT"
-              echo "::notice::纯工具脚本改动（scripts/ 非门禁目录）：ci 降级，只跑 shellcheck"
+              echo "::notice::只改运维脚本（OPS_ALLOW 白名单）：ci 降级，只跑 shellcheck"
             else
               echo "ci=$ci_raw" >> "$GITHUB_OUTPUT"
               echo "scripts_light=false" >> "$GITHUB_OUTPUT"
