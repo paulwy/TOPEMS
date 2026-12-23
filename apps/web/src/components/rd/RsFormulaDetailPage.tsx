@@ -21,7 +21,6 @@ import i18n from '@/i18n';
 import { Edit, CheckCircle } from 'lucide-react';
 import { DetailPageTemplate, type SectionConfig, type PageAction } from '@/components/templates';
 import { formulaApi } from '@/api/rd';
-import { PageContainer } from '@/components/common';
 import { useNotificationStore } from '@/store';
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
 import { logger } from '@/utils/logger';
@@ -288,21 +287,16 @@ const RsFormulaDetailPage: React.FC = () => {
     },
   ].filter(Boolean) as PageAction[];
   return (
-    <PageContainer
+    <DetailPageTemplate
       title={formula.name}
       subtitle={`${i18n.t('pages.rs_formula_detail_page.k3')}${formula.code}`}
-    >
-      <DetailPageTemplate
-        title=''
-        subtitle=''
-        backHref={RD_PATHS.formula}
+      backHref={RD_PATHS.formula}
         detailItemName={formula?.name || formula?.code || i18n.t('rd.rs_formula_detail_page.k35')}
         infoCard={infoCard}
         sections={sections}
         sidebar={sidebar}
         actions={actions}
       />
-    </PageContainer>
   );
 };
 export default RsFormulaDetailPage;

@@ -267,15 +267,9 @@ const SrmSupplierDetailPage: React.FC = () => {
   }
 
   return (
-    <PageContainer
+    <DetailPageTemplate
       title={i18n.t('pages.srm_supplier_detail_page.k26')}
-      autoTitle
-      autoBreadcrumbs
-    >
-      <DetailPageTemplate
-        title=''
-        subtitle=''
-        detailItemName={
+      detailItemName={
           localizedName(supplier?.name, supplier?.name_en) ||
           supplier?.id ||
           i18n.t('pages.srm_supplier_detail_page.k27')
@@ -286,7 +280,6 @@ const SrmSupplierDetailPage: React.FC = () => {
         infoCard={infoCard}
         sections={[contactSection, basicInfoSection]}
       />
-    </PageContainer>
   );
 };
 

@@ -6,7 +6,6 @@ import { RotateCcw, CheckCircle, XCircle, Package, CircleDot, Ban } from 'lucide
 import { useTranslation } from 'react-i18next';
 import { crmApi } from '@/api/crm';
 import type { ReturnRecord, ReturnStatus, ReturnType, ReturnItem } from '@/api/crm';
-import { PageContainer } from '@/components/common';
 import { DetailPageTemplate, type SectionConfig } from '@/components/templates';
 import { ConfirmDialog } from '@topems/shared-components';
 import { CRM_PATHS } from '@/module-configs/crm/config';
@@ -612,63 +611,55 @@ const ReturnDetailPage: React.FC = () => {
   }, [record, id, deleteMutation, handleAction, t]);
 
   return (
-    <PageContainer
-      title={
-        record
-          ? t('crm.returnDetail.title_with_no', { no: record.return_no })
-          : t('crm.returnDetail.title_default')
-      }
-      subtitle={record ? statusLabelMap[record.status] : ''}
-      autoTitle
-      autoBreadcrumbs
-      headerProps={{
-        pageIcon: <RotateCcw className={styles.il2} />,
-        pageGradient: `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark})`,
-      }}
-    >
-      <>
-        {actionButtons}
+    <>
+      {actionButtons}
 
-        <DetailPageTemplate
-          title={record?.return_no || ''}
-          detailItemName={record?.return_no || record?.id || t('crm.return_detail_page.k0')}
-          backHref={CRM_PATHS.returns}
-          loading={loading}
-          emptyState={{ show: !loading && !record }}
-          error={returnQuery.isError ? t('crm.returnDetail.error_load') : undefined}
-          sections={sections}
-          headerContent={
-            record ? (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                <Typography
-                  variant='h6'
-                  sx={{ fontFamily: 'monospace', fontWeight: 700 }}
-                >
-                  {record.return_no}
-                </Typography>
-                {getStatusChip(record.status)}
-              </Box>
-            ) : undefined
-          }
-        />
+      <DetailPageTemplate
+        title={
+          record
+            ? t('crm.returnDetail.title_with_no', { no: record.return_no })
+            : t('crm.returnDetail.title_default')
+        }
+        subtitle={record ? statusLabelMap[record.status] : ''}
+        pageIcon={<RotateCcw className={styles.il2} />}
+        pageGradient={`linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark})`}
+        detailItemName={record?.return_no || record?.id || t('crm.return_detail_page.k0')}
+        backHref={CRM_PATHS.returns}
+        loading={loading}
+        emptyState={{ show: !loading && !record }}
+        error={returnQuery.isError ? t('crm.returnDetail.error_load') : undefined}
+        sections={sections}
+        headerContent={
+          record ? (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <Typography
+                variant='h6'
+                sx={{ fontFamily: 'monospace', fontWeight: 700 }}
+              >
+                {record.return_no}
+              </Typography>
+              {getStatusChip(record.status)}
+            </Box>
+          ) : undefined
+        }
+      />
 
-        <ConfirmDialog
-          isOpen={!!confirmAction}
-          onClose={() => setConfirmAction(null)}
-          onConfirm={() => {
-            confirmAction?.fn();
-            setConfirmAction(null);
-          }}
-          title={t('crm.returnDetail.dialog_confirm_title', {
-            label: confirmAction?.label || t('crm.returnDetail.dialog_confirm_default_label'),
-          })}
-          message={t('crm.returnDetail.dialog_confirm_message', {
-            label:
-              confirmAction?.label || t('crm.returnDetail.dialog_confirm_default_message_label'),
-          })}
-        />
-      </>
-    </PageContainer>
+      <ConfirmDialog
+        isOpen={!!confirmAction}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={() => {
+          confirmAction?.fn();
+          setConfirmAction(null);
+        }}
+        title={t('crm.returnDetail.dialog_confirm_title', {
+          label: confirmAction?.label || t('crm.returnDetail.dialog_confirm_default_label'),
+        })}
+        message={t('crm.returnDetail.dialog_confirm_message', {
+          label:
+            confirmAction?.label || t('crm.returnDetail.dialog_confirm_default_message_label'),
+        })}
+      />
+    </>
   );
 };
 

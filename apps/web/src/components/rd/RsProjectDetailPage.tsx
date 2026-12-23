@@ -42,7 +42,6 @@ import {
 } from 'lucide-react';
 import { DetailPageTemplate, type TabConfig } from '@/components/templates';
 import { rdApi } from '@/api/rd';
-import { PageContainer } from '@/components/common';
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
 
 const RsProjectDetailPage: React.FC = () => {
@@ -416,18 +415,14 @@ const RsProjectDetailPage: React.FC = () => {
     },
   ];
   return (
-    <PageContainer
+    <DetailPageTemplate
       title={project?.name || i18n.t('rd.rs_project_detail_page.k44')}
       subtitle={
         project
           ? `${i18n.t('pages.rs_project_detail_page.k7')}${project.code}${i18n.t('pages.rs_project_detail_page.k8')}${project.project_type}${i18n.t('pages.rs_project_detail_page.k9')}${project.leader}`
           : ''
       }
-    >
-      <DetailPageTemplate
-        title=''
-        subtitle=''
-        backHref={RD_PATHS.project}
+      backHref={RD_PATHS.project}
         detailItemName={project?.name || project?.code || i18n.t('rd.rs_project_detail_page.k45')}
         infoCard={infoCard}
         tabs={tabContents}
@@ -435,7 +430,6 @@ const RsProjectDetailPage: React.FC = () => {
         actions={actions}
         loading={loading}
       />
-    </PageContainer>
   );
 };
 export default RsProjectDetailPage;

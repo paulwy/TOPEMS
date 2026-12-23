@@ -8,7 +8,6 @@ import { notificationApi } from '@/api/notification';
 import { useNotification } from '@/hooks/useNotification';
 import { apiLogger } from '@/utils/logger';
 import { DetailPageTemplate, type TabConfig } from '@/components/templates';
-import { PageContainer } from '@/components/common';
 import { designTokens } from '@/theme/tokens';
 import { NOTIFICATION_PATHS } from '@/module-configs/notification/config';
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
@@ -380,14 +379,10 @@ const NotificationDetailPage: React.FC = () => {
     [notification]
   );
   return (
-    <PageContainer
+    <DetailPageTemplate
       title={i18n.t('notification.notification_detail_page.k40')}
       subtitle={i18n.t('notification.notification_detail_page.k41')}
-    >
-      <DetailPageTemplate
-        title=''
-        subtitle=''
-        detailItemName={notification?.title || i18n.t('notification.notification_detail_page.k42')}
+      detailItemName={notification?.title || i18n.t('notification.notification_detail_page.k42')}
         backHref={NOTIFICATION_PATHS.root}
         loading={loading}
         error={errorMessage}
@@ -401,7 +396,6 @@ const NotificationDetailPage: React.FC = () => {
           },
         ]}
       />
-    </PageContainer>
   );
 };
 export default NotificationDetailPage;

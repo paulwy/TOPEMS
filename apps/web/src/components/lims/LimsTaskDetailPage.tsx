@@ -33,7 +33,6 @@ import type {
 import { logger } from '@/utils/logger';
 import { useNotificationStore } from '@/store';
 import { DetailPageTemplate, type SectionConfig } from '@/components/templates';
-import { PageContainer } from '@/components/common';
 import { designTokens } from '@/theme/tokens';
 import { LIMS_PATHS } from '@/module-configs/lims/config';
 import { buildConclusionOptions, conclusionLabel } from '@/schemas/lims/conclusion';
@@ -446,15 +445,11 @@ const LimsTaskDetailPage: React.FC = () => {
     task.status === 'completed' || task.status === i18n.t('pages.lims_task_detail_page.k24');
 
   return (
-    <PageContainer
+    <DetailPageTemplate
       title={i18n.t('pages.lims_task_detail_page.k25')}
       subtitle={i18n.t('pages.lims_task_detail_page.k25')}
-    >
-      <DetailPageTemplate
-        title=''
-        emptyState={{ show: !loading && !detailData }}
-        subtitle=''
-        detailItemName={
+      emptyState={{ show: !loading && !detailData }}
+      detailItemName={
           task?.task_no ||
           task?.sample_name ||
           task?.id ||
@@ -639,8 +634,7 @@ const LimsTaskDetailPage: React.FC = () => {
             </Button>
           </DialogActions>
         </Dialog>
-      </DetailPageTemplate>
-    </PageContainer>
+    </DetailPageTemplate>
   );
 };
 

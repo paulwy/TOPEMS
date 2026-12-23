@@ -22,7 +22,6 @@ import {
 import i18n from '@/i18n';
 
 import { DataTable } from '@/components/common/DataTable';
-import { PageContainer } from '@/components/common';
 import type { ColumnDef } from '@tanstack/react-table';
 import { limsApi } from '@/api/lims';
 import type { Sample, InspectionTask, InspectionRecord } from '@/api/lims';
@@ -618,17 +617,10 @@ const LimsSampleDetailPage: React.FC = () => {
   }
 
   return (
-    <PageContainer
-      padding={false}
-      maxWidth={false}
-      headerProps={{
-        pageIcon: <Package className={styles.il3} />,
-        pageGradient: `linear-gradient(135deg, ${theme.palette.teal[400]} 0%, ${theme.palette.teal[600]} 100%)`,
-      }}
-    >
-      <DetailPageTemplate
-        title=''
-        emptyState={{ show: !loading && !detailData }}
+    <DetailPageTemplate
+      pageIcon={<Package className={styles.il3} />}
+      pageGradient={`linear-gradient(135deg, ${theme.palette.teal[400]} 0%, ${theme.palette.teal[600]} 100%)`}
+      emptyState={{ show: !loading && !detailData }}
         subtitle=''
         detailItemName={
           sample?.name ||
@@ -785,7 +777,6 @@ const LimsSampleDetailPage: React.FC = () => {
           </DialogActions>
         </Dialog>
       </DetailPageTemplate>
-    </PageContainer>
   );
 };
 

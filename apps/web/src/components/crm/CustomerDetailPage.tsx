@@ -34,7 +34,6 @@ import {
 import type { SalesInvoice } from '@/api/finance/crmFinance';
 import type { CollectionRecord } from '@/types/finance';
 import { DetailPageTemplate, type TabConfig, type SectionConfig } from '@/components/templates';
-import { PageContainer } from '@/components/common';
 import { CRM_PATHS } from '@/module-configs/crm/config';
 import { useQuery } from '@tanstack/react-query';
 import { formatDate } from '@/utils/date';
@@ -1062,13 +1061,10 @@ const CustomerDetailPage: React.FC = () => {
   const sections = useMemo<SectionConfig[]>(() => [footerSection], [footerSection]);
 
   return (
-    <PageContainer
-      title={t('crm.customerDetail.title')}
-      subtitle={t('crm.customerDetail.subtitle')}
-    >
+    <>
       <DetailPageTemplate
-        title=''
-        subtitle=''
+        title={t('crm.customerDetail.title')}
+        subtitle={t('crm.customerDetail.subtitle')}
         detailItemName={customer?.name || customer?.code || t('crm.customer_detail_page.k0')}
         backHref={CRM_PATHS.customers}
         loading={loading}
@@ -1083,7 +1079,7 @@ const CustomerDetailPage: React.FC = () => {
       {invoiceDialog}
       {collectionDialog}
       {redFlushDialog}
-    </PageContainer>
+    </>
   );
 };
 

@@ -21,7 +21,6 @@ import { useNotificationStore } from '../../store';
 import { apiLogger } from '@/utils/logger';
 import { DetailPageTemplate } from '@/components/templates/DetailPageTemplate';
 import type { TabConfig } from '@/components/templates/DetailPageTemplate';
-import { PageContainer } from '@/components/common';
 import { WORKFLOW_PATHS } from '@/module-configs/workflow/config';
 import { useQuery } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/lib/reactQuery';
@@ -484,12 +483,8 @@ const FlowInstanceDetailPage: React.FC = () => {
     ];
   }, [details, theme.palette.grey, theme.palette.text.secondary]);
   return (
-    <PageContainer
-      padding={false}
-      maxWidth={false}
-    >
-      <DetailPageTemplate
-        title={i18n.t('workflow.workflow_instance_detail_page.k16')}
+    <DetailPageTemplate
+      title={i18n.t('workflow.workflow_instance_detail_page.k16')}
         subtitle={details?.instance.id}
         detailItemName={
           localizedName(
@@ -513,7 +508,6 @@ const FlowInstanceDetailPage: React.FC = () => {
             : undefined
         }
       />
-    </PageContainer>
   );
 };
 export default FlowInstanceDetailPage;
