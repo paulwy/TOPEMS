@@ -17,7 +17,7 @@ Rust 模块化单体（Cargo workspace 43 个 crate，`svc/` 下 28 个服务）
 - 前端 `pnpm@9.15.9`，工作区定义见根 `package.json`。
 - 数据库默认离线。需要连库时显式 `SQLX_OFFLINE=false`，且只连测试库（`TEST_DATABASE_URL`）；DSN 指向 `*_prod` 一律拒绝。
 - `.github/workflows/` 的写入只走 SSH push（`git push`），不走 token 的 API/HTTPS：缺 `workflow` scope 时 GitHub 对这类文件统一返回 404，会把真实原因藏起来。远端是否可达先实测（`git ls-remote origin HEAD` / `gh api rate_limit`）再下结论，不要凭一次失败断言「不可达」。
-- **本机（`air`）的 GitHub 身份是协作账号 `topmap163`**：gh 活跃账号 `topmap163`（`paulwy` 虽已登录但 inactive），SSH 私钥 `~/.ssh/id_ed25519_topmap163_v2`（`github.com` 经 `ssh.github.com` 转发，仓库 `core.sshCommand` 已固定该私钥），提交身份 `topmap163 <topmap163@users.noreply.github.com>`。对 `paulwy/TOPEMS` 有 push、无 admin（改不了分支保护）；token 含 `workflow` scope，`paulwy` 的不含。本机没有 paulwy 私钥，`paulwy` 作者的分支用本机推送会触发「作者 ≠ 最后推送者」的审批互锁（见 `docs/developer/git-workflow.md`）。
+- **本机（`air`）的 GitHub 身份是协作账号 `topmap163`**：gh 活跃账号 `topmap163`（`paulwy` 虽已登录但 inactive），SSH 私钥 `~/.ssh/id_ed25519_topmap163_v2`（`github.com` 经 `ssh.github.com` 转发，仓库 `core.sshCommand` 已固定该私钥），提交身份 `topmap163 <topmap163@users.noreply.github.com>`。对 `paulwy/TOPEMS` 有 push、无 admin（改不了分支保护）；token 含 `workflow` scope，`paulwy` 的不含；`paulwy` 的 token 由本机代管，只供 §bypass 双锁窗口用，不代表本机操作者身份。按 2026-12-23 owner 归属认定，`paulwy` / `topmap163` / `hbtykj` / `sqchc2` 为四个独立账号，`scripts/pr-merge.sh` 的 `SELF_ALIAS` 为空——因此本机这两个登录态**不再**互为同人别名，谁批谁按普通独立评审计（认定依据与边界见 `docs/developer/git-workflow.md` 身份段）。本机没有 paulwy 私钥，`paulwy` 作者的分支用本机推送会触发「作者 ≠ 最后推送者」的审批互锁（见 `docs/developer/git-workflow.md`）。
 
 ## 命令粒度：默认窄，全量只在合并前
 
