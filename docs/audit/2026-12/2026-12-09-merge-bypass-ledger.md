@@ -9,6 +9,10 @@
 这类行不改变 `check-merge-bypass-ledger.mjs` 的判定（绿 + 有行仍判 `green`），其「为什么不能等绿」一列
 一律填「不适用」，理由见该列说明。
 
+> **口径更正（2026-12-23，#2145）**：自 #2145 起四个 GitHub 账号 `paulwy` / `topmap163` / `hbtykj` /
+> `sqchc2` 确认为**独立自然人**，脚本与审计的 `SELF_ALIAS` 默认值已清空。下方 #1994 / #2010 / #2017 /
+> #2018 四行的「集内互批」按**旧口径**留痕，不再作为当前判据；历史行不改写，读到时以本注记为准。
+
 判定与登记由 `scripts/ci/check-merge-bypass-ledger.mjs` 在 `main` 的 push 上执行
 （job `merge-bypass-ledger`，同时是 `ci-fast` 的 needs）。窗口由脚本的 `--since` 决定；
 窗口内出现「非绿且本表无记录」即判红。

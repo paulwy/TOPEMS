@@ -9,6 +9,8 @@
 
 ## 一、设计定稿：账号 = 机器身份
 
+> **口径更正（2026-12-23 owner 拍板）**：本节「同一人用两个 GitHub 账号 / machine user / 一人一免费账号政策」为 2026-12-05 旧判断，已作废。现行口径：`paulwy` / `topmap163` / `hbtykj` / `sqchc2` 四者皆独立自然人，互不为同人；`topmap163` 是 air 机专用开发账号、背后为独立自然人。本节作为当时隔离方案与身份归位的历史留痕，评审/别名口径以 `docs/developer/git-workflow.md` 身份段为准。
+
 同一人用两个 GitHub 账号，不是"两个身份"，而是"两台机器的身份"，换来跨机互审与权限闸门。
 
 | 维度 | xingzhai（Mac mini） | air（MacBook Air） |

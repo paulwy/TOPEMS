@@ -29,6 +29,7 @@ git fetch --quiet origin main || { echo "fetch origin/main 失败" >&2; exit 1; 
 
 # 只处理本仓自建分支（不碰 fork PR）。登录名按 GitHub 规范大小写返回，
 # 正则大小写敏感 —— 旧版这里写过一条 `Sqchc`，永远匹配不上，属死条目，2026-12-22 清掉。
+# 这是「本仓分支作者」白名单，不是同人别名集：四个账号均为独立自然人，各自的自建分支都在内。
 ALLOWED='^(paulwy|topmap163|hbtykj|sqchc2)$'
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/pr-rebase-stale-XXXXXX")
 trap 'rm -rf "$tmpdir"' EXIT

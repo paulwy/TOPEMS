@@ -137,6 +137,7 @@
 | **GitHub 身份** | paulwy=owner/作者/推送；topmap163=air 机器账号 | 按 `topems-push-as-author` 推送；CODEOWNERS 评审 | 作者/最后推送者自审自合；admin 绕过保护（`enforce_admins=true` 已禁止） |
 
 > 12-05 文档中“xingzhai=开发主力、air=随身开发、`enforce_admins=false`、air 连本地库”等结论已被现状取代，仅作历史依据。
+> **身份口径更正（2026-12-23 owner 拍板）**：上表「topmap163=air 机器账号」按旧隔离方案记为机器身份；现行口径四账号（paulwy/topmap163/hbtykj/sqchc2）皆独立自然人，`topmap163` 即 air 机专用开发账号、背后为独立自然人，凭证分离可核验。评审口径以 `docs/developer/git-workflow.md` 身份段为准。
 
 ---
 

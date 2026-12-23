@@ -55,3 +55,4 @@ gh api --method DELETE repos/paulwy/TOPEMS/rulesets/28758341
 - 处理：把 `bypass_actors` 恢复为 `{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}`（`RepositoryRole` 5 = admin）。规则本体未动：`deletion`、`non_fast_forward`、`pull_request`（1 approval + require_code_owner_review + require_last_push_approval + required_review_thread_resolution）。
 - 口径：日常仍走 PR + 评审；admin 绕过只用于「评审人离线且必须立刻落 main」的窗口，用过之后必须在本文件补记一条。
 - 遗留风险：`paulwy` 与 `topmap163` 同属一人，code-owner review 实质是「换个身份点一下」，不是第三方复核。真正的第三方评审尚未引入，这条在引入前一直成立。
+- **口径更正（2026-12-23 owner 拍板）**：上一条「同属一人」为 2026-12-04 旧判断，已作废——`paulwy` / `topmap163` / `hbtykj` / `sqchc2` 四者皆独立自然人，互不为同人；别名集 `SELF_ALIAS` 已清空。本条风险描述留作历史留痕，现行评审口径以 `docs/developer/git-workflow.md` 身份段为准。
