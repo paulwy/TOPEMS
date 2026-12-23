@@ -1445,7 +1445,7 @@ jobs:
     name: Rust Tests
     needs: [changes, rust-lint, cargo-check]
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
-    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
+    runs-on: [self-hosted, Linux, X64, topems-ci, rust]
     # [2026-12-13] 60 → 120：同一 sha 上冷编译要到 ~50 分钟才走完「Build tests」，
     # 之后还要跑「Initialize test schema」+ 集成用例，60 分钟预算连续两轮被 cancel
     # （run 49082413401 / 49095135345）。只加预算，不改任何判定口径。
@@ -1602,7 +1602,7 @@ jobs:
           # [2026-12-23] mdm_crud_integration 也直连库（quality_v51 handler 已接真表），
           # 但模块名不以 _db_tests 结尾，漏出过滤网 → 在 schema 回放前首查即 42P01，
           # 被 handler 转成 500，导致 11 个 quality_* 用例每轮必红、每个 PR 多烧一轮。
-          DB_FILTER='not test(/(_db_tests|mdm_crud_integration)/)'
+          DB_FILTER='not (test(/_db_tests/) | binary(/mdm_crud_integration/))'
           if [ -n "$ARGS" ]; then
             # PR 收窄：只跑受影响包（本 job 虽挂 postgres/redis service，但 schema 尚未初始化）
             cargo nextest run $ARGS -E "$DB_FILTER"
