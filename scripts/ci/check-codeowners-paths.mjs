@@ -14,6 +14,8 @@
  *      SELF_ALIAS 默认值必须同源；两份不一致是硬红，非空只提示（非空代表已登记同人，
  *      须同步注释与台账依据）。当前四账号 paulwy / topmap163 / hbtykj / sqchc2 皆独立，
  *      两份默认值应为空。
+ *   4. 别名集不相交：SELF_ALIAS 登记的同人账号不得出现在 CODEOWNERS owner 位——
+ *      「必须批」与「批了不计数」不能落在同一账号；当前别名集为空，校验无对象，将来登记后生效。
  *
  * 用法：
  *   node scripts/ci/check-codeowners-paths.mjs            # 读仓库文件
@@ -161,7 +163,7 @@ function checkAliasDefaults(mergeShText, auditYmlText) {
   ];
   if (defs.length !== 2) {
     failures.push(`解析到 ${defs.length} 处 SELF_ALIAS 默认值（期望 2：pr-merge.sh + merge-audit.yml）`);
-    return { failures, warnings };
+    return { failures, warnings, accounts: [] };
   }
   const defVals = defs.map((d) => d.def);
   if (new Set(defVals).size !== 1) {
@@ -171,16 +173,42 @@ function checkAliasDefaults(mergeShText, auditYmlText) {
   // 或脚本默认值承载）。这里只提示——非空即代表已登记同人，须同步更新脚本注释与台账依据；
   // 一致性才是硬断言（两份必须同源，否则脚本与审计各判各的）。
   const [only] = defVals;
+  const accounts = only ? only.split(',').map((s) => s.trim()).filter(Boolean) : [];
   if (only) {
     warnings.push(`别名默认值非空「${only}」：确认已在脚本注释 / 台账登记同人依据；当前四账号独立口径下应为空`);
   }
-  return { failures, warnings };
+  return { failures, warnings, accounts };
+}
+
+/**
+ * 别名集（同人双账号）不得出现在 CODEOWNERS owner 位：「必须批」与「批了不计数」不能落在
+ * 同一个账号上。当前四独立口径别名集为空，此校验无对象；将来登记同人账号后自动生效。
+ */
+function checkAliasOwnerIntersection(entries, aliasAccounts) {
+  const failures = [];
+  if (aliasAccounts.length === 0) return failures;
+  for (const e of entries) {
+    for (const o of e.owners) {
+      if (aliasAccounts.includes(o)) {
+        failures.push(
+          `pattern「${e.pattern}」把同人别名集账号 @${o} 登记为 owner：它与别名集内账号互批不计数，` +
+            `登记成 owner 会让该路径只能走 §bypass。要么把它从 SELF_ALIAS 摘出（须本人声明 + owner 背书），要么别登记它`,
+        );
+      }
+    }
+  }
+  return failures;
 }
 
 function runAgainst(entries, mergeShText, auditYmlText) {
   const alias = checkAliasDefaults(mergeShText, auditYmlText);
   return {
-    failures: [...checkFallbackOwners(entries), ...checkSamples(entries), ...alias.failures],
+    failures: [
+      ...checkFallbackOwners(entries),
+      ...checkSamples(entries),
+      ...checkAliasOwnerIntersection(entries, alias.accounts),
+      ...alias.failures,
+    ],
     warnings: alias.warnings,
   };
 }
@@ -193,17 +221,20 @@ if (SELFTEST) {
   ].join('\n');
   const badSingleText = '*  @hbtykj';
   const badMismatchText = '*  @hbtykj @sqchc2';
+  // 别名集取不出现在兜底 owner 的两个账号，避免「同人登记」合规用例触发相交校验。
+  const aliasOwnerText = '*  @hbtykj @paulwy'; // paulwy 落在别名集内，必须红
   const goodSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-}"';
   const goodYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || '' }}";
-  const staleSh = "SELF_ALIAS=\"${TOPEMS_SELF_ACCOUNTS:-paulwy,topmap163}\"";
-  const pairedSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-paulwy,topmap163}"';
-  const pairedYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'paulwy,topmap163' }}";
+  const staleSh = "SELF_ALIAS=\"${TOPEMS_SELF_ACCOUNTS:-paulwy,sqchc2}\"";
+  const pairedSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-paulwy,sqchc2}"';
+  const pairedYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'paulwy,sqchc2' }}";
 
   const cases = [
     ['合规扁平兜底 + 空别名默认值', goodText, goodSh, goodYml, 0],
     ['兜底单人（结构债）必须红', badSingleText, goodSh, goodYml, 1],
     ['兜底错配复审人必须红', badMismatchText, goodSh, goodYml, 1],
     ['两份别名默认值不一致', goodText, staleSh, goodYml, 1],
+    ['别名集账号被登记成 owner 必须红', aliasOwnerText, pairedSh, pairedYml, 1],
     ['两份一致地登记同人（仅 warning，不阻断）', goodText, pairedSh, pairedYml, 0],
   ];
   let fail = 0;
@@ -214,7 +245,7 @@ if (SELFTEST) {
     if (!ok) { fail = 1; failures.forEach((f) => console.log(`      - ${f}`)); }
   }
   if (fail) { console.error('SELFTEST FAIL：判据不成立'); process.exit(1); }
-  console.log(`SELFTEST PASS：${cases.length} 条夹具（合规兜底 / 单人兜底 / 错配复审人 / 一致性失配 / 同人登记仅提示）`);
+  console.log(`SELFTEST PASS：${cases.length} 条夹具（合规兜底 / 单人兜底 / 错配复审人 / 一致性失配 / 别名不相交 / 同人登记仅提示）`);
   process.exit(0);
 }
 
