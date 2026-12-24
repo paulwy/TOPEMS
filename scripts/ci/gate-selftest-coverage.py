@@ -34,6 +34,13 @@ ROOT = os.environ.get("GATE_COV_ROOT") or os.path.dirname(
 )
 LEFTHOOK = os.path.join(ROOT, "lefthook.yml")
 CI_YML = os.path.join(ROOT, ".github/workflows/ci.yml")
+# [2026-12-24] 长跑作业迁到 ci-heavy.yml 后，只读 ci.yml 会让被迁走的门禁脚本从 CI scope
+# 里整体消失（实测 ci_total 75 → 72，低于基线直接 FAIL）。那不是「覆盖变差」，是统计口径
+# 漏了一整个 workflow。拆分子 workflow 与主 workflow 同等扫描。
+CI_WORKFLOWS = [
+    os.path.join(ROOT, ".github/workflows/ci.yml"),
+    os.path.join(ROOT, ".github/workflows/ci-heavy.yml"),
+]
 BASELINE = os.path.join(ROOT, "scripts/ci/gate-selftest-coverage-baseline.json")
 PROXY = "scripts/ci/selftest-status-generators.py"
 
@@ -189,24 +196,29 @@ def has_probe(script: str, proxy_src: str) -> tuple[bool, str]:
 
 
 def ci_scripts() -> list[str]:
-    """收集 ci.yml 各 job `run:` 步骤里调用的 scripts/ci 脚本（去重，排除工具类）。"""
+    """收集各 CI workflow 的 job `run:` 步骤里调用的 scripts/ci 脚本（去重，排除工具类）。"""
     import yaml
 
-    with open(CI_YML, encoding="utf-8") as fh:
-        data = yaml.safe_load(fh)
     seen: list[str] = []
-    for job in (data.get("jobs") or {}).values():
-        for step in job.get("steps") or []:
-            run = step.get("run") if isinstance(step, dict) else None
-            if not run:
+    for wf in CI_WORKFLOWS:
+        if not os.path.exists(wf):
+            continue
+        with open(wf, encoding="utf-8") as fh:
+            data = yaml.safe_load(fh) or {}
+        for job in (data.get("jobs") or {}).values():
+            if not isinstance(job, dict):
                 continue
-            for p in scripts_of(run):
-                if not p.startswith("scripts/ci/"):
+            for step in job.get("steps") or []:
+                run = step.get("run") if isinstance(step, dict) else None
+                if not run:
                     continue
-                if p in CI_SCOPE_EXCLUDE:
-                    continue
-                if p not in seen:
-                    seen.append(p)
+                for p in scripts_of(run):
+                    if not p.startswith("scripts/ci/"):
+                        continue
+                    if p in CI_SCOPE_EXCLUDE:
+                        continue
+                    if p not in seen:
+                        seen.append(p)
     return seen
 
 

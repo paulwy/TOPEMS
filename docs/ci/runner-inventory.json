@@ -1,0 +1,498 @@
+{
+  "_comment": [
+    "runner 池的声明式基线。机器可读，供 scripts/ci/check-runner-labels.py 校验。",
+    "改机器标签时：先改这里，再改 runner 侧，process 见 docs/ci/runner-label-contract.md。",
+    "本文件的每一次变更都必须在 PR 里说明为什么动池子（加机器/换标签/下线）。"
+  ],
+  "generated_from": "GET /repos/paulwy/TOPEMS/actions/runners?per_page=100",
+  "generated_at": "2026-12-24T09:16:20Z",
+  "total_count": 47,
+  "base_labels": [
+    "self-hosted",
+    "Linux",
+    "X64",
+    "topems-ci"
+  ],
+  "pool_labels": {
+    "io": {
+      "count": 31,
+      "hosts": [
+        "topems-ws03",
+        "topems-ws04",
+        "topems-ws10"
+      ],
+      "required": true
+    },
+    "heavy": {
+      "count": 14,
+      "hosts": [
+        "topems-ws06",
+        "topems-ws07",
+        "topems-ws08",
+        "topems-ws09"
+      ],
+      "required": true
+    },
+    "tail": {
+      "count": 14,
+      "hosts": [
+        "topems-ws10"
+      ],
+      "required": true
+    },
+    "lane-1": {
+      "count": 10,
+      "hosts": [
+        "topems-ws03",
+        "topems-ws10"
+      ],
+      "required": true
+    },
+    "lane-2": {
+      "count": 10,
+      "hosts": [
+        "topems-ws03",
+        "topems-ws10"
+      ],
+      "required": true
+    },
+    "rust": {
+      "count": 6,
+      "hosts": [
+        "topems-ws01",
+        "topems-ws06",
+        "topems-ws08"
+      ],
+      "required": false,
+      "note": "预留：当前无任何 workflow 引用（见 RL-3 豁免）"
+    }
+  },
+  "runners": [
+    {
+      "name": "topems-ws01-01",
+      "host": "topems-ws01",
+      "labels": [
+        "rust",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws01-02",
+      "host": "topems-ws01",
+      "labels": [
+        "rust",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws03-01",
+      "host": "topems-ws03",
+      "labels": [
+        "io",
+        "lane-1",
+        "lane-2",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws03-02",
+      "host": "topems-ws03",
+      "labels": [
+        "io",
+        "lane-1",
+        "lane-2",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws03-03",
+      "host": "topems-ws03",
+      "labels": [
+        "io",
+        "lane-1",
+        "lane-2",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws03-04",
+      "host": "topems-ws03",
+      "labels": [
+        "io",
+        "lane-1",
+        "lane-2",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws03-05",
+      "host": "topems-ws03",
+      "labels": [
+        "io",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws03-06",
+      "host": "topems-ws03",
+      "labels": [
+        "io",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws03-07",
+      "host": "topems-ws03",
+      "labels": [
+        "io",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws03-08",
+      "host": "topems-ws03",
+      "labels": [
+        "io",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws04-01",
+      "host": "topems-ws04",
+      "labels": [
+        "io",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws04-02",
+      "host": "topems-ws04",
+      "labels": [
+        "io",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws04-03",
+      "host": "topems-ws04",
+      "labels": [
+        "io",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws04-04",
+      "host": "topems-ws04",
+      "labels": [
+        "io",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws04-05",
+      "host": "topems-ws04",
+      "labels": [
+        "io",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws04-06",
+      "host": "topems-ws04",
+      "labels": [
+        "io",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws04-07",
+      "host": "topems-ws04",
+      "labels": [
+        "io",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws04-08",
+      "host": "topems-ws04",
+      "labels": [
+        "io",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws04-09",
+      "host": "topems-ws04",
+      "labels": [
+        "io",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws06-01",
+      "host": "topems-ws06",
+      "labels": [
+        "heavy",
+        "rust",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws06-02",
+      "host": "topems-ws06",
+      "labels": [
+        "heavy",
+        "rust",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws07-01",
+      "host": "topems-ws07",
+      "labels": [
+        "heavy",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws07-02",
+      "host": "topems-ws07",
+      "labels": [
+        "heavy",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws07-03",
+      "host": "topems-ws07",
+      "labels": [
+        "heavy",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws07-04",
+      "host": "topems-ws07",
+      "labels": [
+        "heavy",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws08-01",
+      "host": "topems-ws08",
+      "labels": [
+        "heavy",
+        "rust",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws08-02",
+      "host": "topems-ws08",
+      "labels": [
+        "heavy",
+        "rust",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws09-01",
+      "host": "topems-ws09",
+      "labels": [
+        "heavy",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws09-02",
+      "host": "topems-ws09",
+      "labels": [
+        "heavy",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws09-03",
+      "host": "topems-ws09",
+      "labels": [
+        "heavy",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws09-04",
+      "host": "topems-ws09",
+      "labels": [
+        "heavy",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws09-05",
+      "host": "topems-ws09",
+      "labels": [
+        "heavy",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws09-06",
+      "host": "topems-ws09",
+      "labels": [
+        "heavy",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws10-01",
+      "host": "topems-ws10",
+      "labels": [
+        "io",
+        "lane-1",
+        "lane-2",
+        "tail",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws10-02",
+      "host": "topems-ws10",
+      "labels": [
+        "io",
+        "lane-1",
+        "lane-2",
+        "tail",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws10-03",
+      "host": "topems-ws10",
+      "labels": [
+        "io",
+        "lane-1",
+        "lane-2",
+        "tail",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws10-04",
+      "host": "topems-ws10",
+      "labels": [
+        "io",
+        "lane-1",
+        "lane-2",
+        "tail",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws10-05",
+      "host": "topems-ws10",
+      "labels": [
+        "io",
+        "lane-1",
+        "lane-2",
+        "tail",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws10-06",
+      "host": "topems-ws10",
+      "labels": [
+        "io",
+        "lane-1",
+        "lane-2",
+        "tail",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws10-07",
+      "host": "topems-ws10",
+      "labels": [
+        "io",
+        "tail",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws10-08",
+      "host": "topems-ws10",
+      "labels": [
+        "io",
+        "tail",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws10-09",
+      "host": "topems-ws10",
+      "labels": [
+        "io",
+        "tail",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws10-10",
+      "host": "topems-ws10",
+      "labels": [
+        "io",
+        "tail",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws10-11",
+      "host": "topems-ws10",
+      "labels": [
+        "io",
+        "tail",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws10-12",
+      "host": "topems-ws10",
+      "labels": [
+        "io",
+        "tail",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws10-13",
+      "host": "topems-ws10",
+      "labels": [
+        "io",
+        "tail",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws10-14",
+      "host": "topems-ws10",
+      "labels": [
+        "io",
+        "tail",
+        "topems-ci"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "rule": "RL-3",
+      "subject": "rust",
+      "reason": "rust 标签已发放给 6 台但还没有 workflow 接它；等 Rust 作业显式指定 rust 后删掉本条"
+    },
+    {
+      "rule": "RL-5",
+      "subject": "lane-1==lane-2",
+      "reason": "lane-1 与 lane-2 覆盖完全相同的 10 台（ws03-01..04 + ws10-01..06）。是有意共池还是标签漏摘尚未确认，暂豁免以免接入当天判红；确认后应当二选一"
+    }
+  ]
+}

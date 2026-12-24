@@ -5,6 +5,7 @@ name: CI
 #
 # 1. push 到 main/develop 分支          → 阻塞子集（ci-fast 的 needs 在分支 push 上的可用子集
 #                                       + quality-gate / ci-converge 两个汇总锚点）
+#                                       ※ 长跑 Rust 链在 ci-heavy.yml，用同样的触发条件单独跑
 # 2. PR 目标为 main/develop             → 全量 CI（含路径过滤跳过无关变更）
 # 3. push v* 标签                       → 发布前验证（CI 全量 + 不取消）
 # 4. 每日 02:00 UTC (10:00 北京时间)     → 夜间全量回归
@@ -150,6 +151,18 @@ concurrency:
   # 要当发布门禁，仍不取消。分组已按 event_name 拆开，两者互不影响。
   # 保留 `sweep-stale-runs.py` 清 push 侧的过期排队。
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# [2026-12-24] 长跑作业已迁到 ci-heavy.yml。原因是取消是 **run 级**的：PR 每 push 一次
+# （含自动 rebase 的 force-push）都会取消整条 run，Rust Tests(120min) / Rust Coverage(110min)
+# 这类作业因此从未拿到结论（采样 6 条 Rust Tests：3 cancelled + 3 skipped、0 条跑完），
+# 而它们又是 quality-gate / ci-converge 的 needs，导致 PR 的 run 永不收敛。
+#
+# 本文件现在只装「短作业 + 分钟级门禁」：changes / 静态门禁 / 前端组 / lane 门禁 /
+# ci-fast / quality-gate（前端+静态总账）/ ci-converge（收敛锚点）。
+# 长跑（rust-* / cargo-* / mes-online-check / nightly-failure-notify）在 ci-heavy.yml，
+# 那边是 cancel-in-progress: false，同一组最多 1 running + 1 pending（新 pending 替换旧
+# pending，不打断 running）——即「跑完当前，只跑最新」。
+# 判据：scripts/ci/check-concurrency-policy.py（R1 对本文件报 WARN，迁完后可 --strict）。
 
 # [K38 · 2026-12-11，已被 K56 取代] 曾把 PR 事件整体押到托管 ubuntu-latest，根因是自建 lane 上
 # actions/checkout 取 refs/pull/N/merge 持续 `upload-pack: not our ref`（09:16–09:22 连续 7 failure / 2 success）。
@@ -421,152 +434,6 @@ jobs:
             echo "desktop=${{ steps.filter.outputs.desktop }}" >> $GITHUB_OUTPUT
           fi
 
-  rust-smoke:
-    name: Rust Smoke (Phase 1.0 — 5 standalone services)
-    needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 75
-    # lightweight 准入：不依赖 DB/Redis/sqlx-cli/nextest，改动导致 use 解析失败或
-    # crate 边界缺失时最快 <3min 失败反馈；后续 lint/test 再做深度校验。
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - uses: ./.github/actions/setup-rust
-        with:
-          cache-prefix: "rust-smoke-nightly-2026-07-01"
-
-      - name: Run 5-service smoke tests
-        env:
-          SQLX_OFFLINE: "true"
-        run: |
-          cargo test \
-            -p topems-monitor \
-            -p topems-plugin-registry \
-            -p topems-master-data \
-            -p topems-portal \
-            -p topems-unified-core \
-            --test smoke
-
-      # scm 的 `.route(...)` 与 `modules/openapi.rs::paths()` 是两处独立维护的清单，
-      # 2026-11~12 期间漏注册复发 9 次，每次都等到 check-openapi-coverage 才暴露。
-      # 该棘轮把差集变成硬断言：扫 src/modules/*.rs 的 .route 路径，要求都在
-      # ScmApiDoc 里，漏一条即红。不依赖 DB，只需 SQLX_OFFLINE 编译。
-      - name: OpenAPI route parity ratchet (scm)
-        env:
-          SQLX_OFFLINE: "true"
-        run: cargo test -p topems-scm --test openapi_route_parity
-
-  # ──────────────────────────────────────────────────────────────────────────
-  # [lane-1 独占 · 2026-12-09 / #1139] 下列 9 条重作业钉在 lane-1：
-  # rust-smoke / rust-lint / cargo-check(Gate L) / cargo-test / rust-test /
-  # rust-coverage / db-tests / frontend-build / migration-test。它们吃满 CPU 或长跑，
-  # 与 lane-2 上的门禁互斥，避免两条重作业在同一台机器上互相拖死；其余 job 走通用池。
-  # 池构成、fork PR 行为、回滚方式见 docs/ci/runner-policy.md。
-  # ──────────────────────────────────────────────────────────────────────────
-  rust-lint:
-    name: Rust Lint
-    needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
-    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    # [2026-12-22] 45 → 75：与 OpenAPI spec 支同一口径（K81 冷编 54:52 实测）。
-    # 45 分钟本身偏紧，同宿主机被重 IO 抢占时会撞上限，把一个"宿主被抢"误报成"代码不通"。
-    # 真正的隔离靠 ops/runner/gh-mirror-sync.sh 的 worker 判据 + ionice，不靠这个上限兜底。
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - uses: ./.github/actions/setup-rust
-        with:
-          components: rustfmt, clippy
-          cache-prefix: "rust-lint-nightly-2026-07-01"
-
-      - name: Verify swagger-ui vendor archive
-        run: bash scripts/ci/check-swagger-ui-vendor.sh
-
-      - name: Test ignore reason gate
-        run: node scripts/ci/check-test-ignore-reason.mjs
-
-      - name: Check code format
-        run: cargo fmt --check --all
-
-      - name: Resolve affected crates (PR only)
-        # [K36] 只有 PR 收窄；push/schedule/dispatch 一律全量。
-        # 解析失败、base 不可达、改动落在全局文件（Cargo.toml / lib/** 扩圈到过半）时
-        # 脚本自身回落 --workspace，见 scripts/ci/rust-affected.mjs 的判定规则。
-        id: affected
-        if: github.event_name == 'pull_request'
-        run: |
-          # [K41] 两点差分：HEAD 是 refs/pull/N/merge（base + 本 PR 的合并结果），
-          # 浅仓里只有它与刚 fetch 的 base 两个对象，`git diff <base> HEAD` 不需要
-          # merge-base。原先的 `<base>...HEAD` 三点差分要 merge-base，深度1浅仓下
-          # 必然 `no merge base`，被脚本 catch 兜成 --workspace，收窄从未生效。
-          # fetch 与取值串成一条链：fetch 失败就不读 FETCH_HEAD（actions/checkout
-          # 自己写过它，可能残留 merge ref，会把 base 指到错误的提交）。
-          BASE="$(git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}" >/dev/null 2>&1 && git rev-parse FETCH_HEAD || true)"
-          if [ -z "$BASE" ]; then
-            ARGS="--workspace"
-          elif out="$(node scripts/ci/rust-affected.mjs --base "$BASE")"; then
-            ARGS="$out"
-          else
-            # 脚本非零退出时可能已经打印了半截内容，不能拼进 ARGS
-            ARGS="--workspace"
-          fi
-          [ -n "$ARGS" ] || ARGS="--workspace"
-          echo "args=$ARGS" >> "$GITHUB_OUTPUT"
-          echo "[rust-affected] $ARGS"
-
-      # [2026-12-22] 排障前置快照：Job 被 timeout 掐掉时，GitHub 不再执行后续步骤，
-      # 所以在跑 clippy **之前**先把宿主状态留在日志里。下次超时能直接看出是不是
-      # 「开始时宿主已经有 N 个 worker / load 已经很高」，而不是再靠猜 sccache 是否失效。
-      - name: Pre-flight snapshot (host / sccache)
-        run: |
-          echo "### rust-lint pre-flight"
-          echo "host=$(hostname)  nproc=$(nproc)"
-          echo "loadavg=$(cat /proc/loadavg)"
-          free -h | awk '/^Mem:/{print "mem used/total="$3"/"$2}'
-          echo "Runner.Worker 进程数=$(ps -eo args 2>/dev/null | grep -c "[R]unner.Worker")"
-          echo "并发 job 工作区数=$(ps -eo args 2>/dev/null | grep -o "/_work/[^/]*/" | sort -u | wc -l)"
-          sccache --show-stats 2>/dev/null | egrep 'Compile requests|Cache hits|Cache misses|hits rate' || echo "sccache: 不可用"
-          df -h . | tail -1
-      - name: Run Clippy
-        run: |
-          ARGS="${{ steps.affected.outputs.args }}"
-          [ -n "$ARGS" ] || ARGS="--workspace"
-          cargo clippy $ARGS --all-targets -- -D warnings
-
-      # 只在真的失败时再打一次，附 IO 采样；超时场景此步不会执行，preflight 已兜底。
-      - name: Diagnose on failure (host / sccache / io)
-        if: failure()
-        run: |
-          echo "### rust-lint failure diagnosis"
-          echo "loadavg=$(cat /proc/loadavg)"
-          echo "Runner.Worker 进程数=$(ps -eo args 2>/dev/null | grep -c "[R]unner.Worker")"
-          sccache --show-stats 2>/dev/null | head -20 || true
-          echo "--- iostat (3s)"
-          iostat -x 1 3 2>/dev/null | tail -20 || echo "iostat 不可用"
-          echo "--- top CPU"
-          ps -eo pcpu,rss,comm --sort=-pcpu 2>/dev/null | head -6 || true
-
-  # ──────────────────────────────────────────────────────────────────────────
-  # [Gate FV] 表单值门禁：不允许把翻译后的文案当值提交
-  #   FV-1: <MenuItem value={t('key')}> 全量扫描，基线已清零，新增即红
-  #   FV-2: schema DSL 静态选项的同类欠账按总数棘轮，只许降不许升
-  # ──────────────────────────────────────────────────────────────────────────
-  #   （2026-12-15 该 job 已并入 frontend-gate，此处仅保留规则说明）
-  # ──────────────────────────────────────────────────────────────────────────
-  # [Gate SP/PA] 连接治理门禁（全量扫描，纯静态、秒级、无需 DB）
-  #   SP: 模块 SQL 必须显式 schema.table（不依赖 search_path；同名表跨 schema 最危险）
-  #   PA: svc/ 下禁止直接 pool.acquire（白名单在 scripts/ci/pool-acquire-baseline.json）
-  # 既存违规按基线放行；新增文件/新表名/新 acquire 阻断。规则见
-  # docs/database/connection-governance.md「C. schema 前缀规则」。
-  # 触发：rust 或 scripts 变更（基线/脚本本身改动也需要重新校验）。
-  # ──────────────────────────────────────────────────────────────────────────
-
   connection-governance:
     name: 连接治理门禁（schema 前缀 / 绕过池）
     needs: changes
@@ -694,6 +561,28 @@ jobs:
           python3 -c "import yaml" 2>/dev/null && { echo "PyYAML installed via pip"; exit 0; }
           echo "✗ PyYAML 不可用：请在该 runner 上预装 python3-yaml 或 pip" >&2
           exit 1
+
+      # [2026-12-24] 并发策略判据：长跑作业（timeout ≥ 40min）不得待在「会被取消」的
+      # workflow 里。背景：cancel-in-progress 是 run 级的，PR 每次 push（含自动 rebase 的
+      # force-push）都会取消整条 run，Rust Tests / DB Tests 这类 110~120 分钟作业因此从未
+      # 给出结论（2026-12-24 采样 6 条 Rust Tests：3 cancelled + 3 skipped、0 条跑完）。
+      # R1 眼下只报 WARN（长跑仍在 ci.yml；迁到 ci-heavy.yml 后开 --strict 收紧），
+      # R2/R3（分片 workflow 必须 cancel-in-progress: false、作业必须声明 timeout）立即判红。
+      - name: "Gate — 并发策略（长跑作业不得被 cancel / 分片必须不取消）"
+        id: concurrency_policy
+        # 依赖 PyYAML，与 Ensure PyYAML 共用同一个 skip_rust 开关
+        if: inputs.skip_rust != true
+        continue-on-error: true
+        run: python3 scripts/ci/check-concurrency-policy.py --check
+
+      # [2026-12-24] runner 标签契约：标签是 workflow 与物理机之间唯一的接口，
+      # 写错一个名字（lane2 / hevy）不会报错，只会永远 queued——表现为「CI 很慢」
+      # 而不是「CI 坏了」。文件级校验只读 docs/ci/runner-inventory.json + workflows，
+      # 不需要任何凭据；API 级漂移对比在每日定时任务里做（需 repo admin token）。
+      - name: "Gate — runner 标签契约（inventory ↔ workflow 引用）"
+        id: runner_label
+        continue-on-error: true
+        run: python3 scripts/ci/check-runner-labels.py --check
 
       - name: Check workspace registry consistency
         id: cfg_registry
@@ -892,6 +781,8 @@ jobs:
           add "schema-boundary-py"   "${{ steps.schema_boundary_py.outcome }}"
           add "schema-boundary-node" "${{ steps.schema_boundary_node.outcome }}"
           add "k-entries"            "${{ steps.k_entries.outcome }}"
+          add "concurrency-policy"  "${{ steps.concurrency_policy.outcome }}"
+          add "runner-label"        "${{ steps.runner_label.outcome }}"
           # ── R5：changed-only 子门禁「该跑却 skipped」必须判红 ─────────────────
           # 11 个子门禁按 needs.changes.outputs 决定跑不跑；上面的 add() 只把
           # failure/timed_out 判红。于是 changes 一旦判错（例如 rust 改动没识别出来），
@@ -990,99 +881,6 @@ jobs:
   # 实测依据（run 49167986741 / #1663 一类 Rust PR）：本 job `--workspace` 约 29–31 分钟，
   # 是单个 PR 里仅次于 Rust Tests（35 分钟测试构建）的第二大占用；收窄后按受影响包
   # 通常落在 8–12 分钟，省下的 lane 时间直接换成队列吞吐。
-  cargo-check:
-    name: Gate L · cargo check --all-targets -D warnings
-    needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
-    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - uses: ./.github/actions/setup-rust
-        with:
-          cache-prefix: "cargo-check-nightly-2026-07-01"
-
-      - name: Resolve affected crates (PR only)
-        # 与 rust-lint / rust-test 对齐：两点差分 base..HEAD；取不到 base 或脚本非零
-        # 一律回落 --workspace（宁可全量，不可漏检）。根因与用法见脚本头注释。
-        id: affected
-        if: github.event_name == 'pull_request'
-        run: |
-          BASE="$(git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}" >/dev/null 2>&1 && git rev-parse FETCH_HEAD || true)"
-          if [ -z "$BASE" ]; then
-            ARGS="--workspace"
-          elif out="$(node scripts/ci/rust-affected.mjs --base "$BASE")"; then
-            ARGS="$out"
-          else
-            ARGS="--workspace"
-          fi
-          [ -n "$ARGS" ] || ARGS="--workspace"
-          echo "args=$ARGS" >> "$GITHUB_OUTPUT"
-          echo "[rust-affected] $ARGS"
-
-      - name: Run cargo check (all targets)
-        run: |
-          ARGS="${{ steps.affected.outputs.args }}"
-          [ -n "$ARGS" ] || ARGS="--workspace"
-          RUSTFLAGS="-D warnings" SQLX_OFFLINE="true" cargo check $ARGS --all-targets --message-format=short
-
-  # ──────────────────────────────────────────────────────────────────────────
-  # mes-online-check：mes 真实 schema 在线编译门禁（防漂移 / 防倒退）
-  # 流程：导入 fixtures/mes_compile_schema.sql 快照（mes_guard.sh --sync-snapshot 生成）
-  #       → SQLX_OFFLINE=false 在线解析 → 断言 0 error
-  # 规则：mes 结构变更后必须同步快照；任何 Option/Value 倒退、遮蔽漂移将在此红
-  # ──────────────────────────────────────────────────────────────────────────
-  mes-online-check:
-    name: Gate · mes online compile (real schema snapshot)
-    needs: changes
-    if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 55
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_DB: topems
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - "5432"
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 18
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - uses: ./.github/actions/setup-rust
-        with:
-          cache-prefix: "mes-online-check-snapshot-2026-09-22"
-
-      - name: Install postgresql-client (psql)
-        run: command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
-
-      - name: Import mes compile schema snapshot
-        run: |
-          psql "postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems" \
-            -v ON_ERROR_STOP=1 -q -f fixtures/mes_compile_schema.sql
-
-      - name: Run mes_guard (online compile, 0-error assert)
-        run: |
-          bash scripts/mes_guard.sh \
-            --db-url "postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems?options=-csearch_path=mes,public"
-
-  # ──────────────────────────────────────────────────────────────────────────
-  # db-tests：需要真实 PostgreSQL 的集成测试（显式 opt-in feature）
-  # 默认 cargo test 不编译这些用例（sqlx DSN 守卫会在进程启动即 panic）；
-  # 只有本 job / 本地 `cargo test -p <crate> --features db-tests` 才实跑。
-  # 用超管账号起库：sqlx::test 需要 CREATEDB，每个用例自动建独立库。
-  # ──────────────────────────────────────────────────────────────────────────
   db-tests:
     name: Gate · DB integration tests (db-tests feature)
     needs: changes
@@ -1385,483 +1183,6 @@ jobs:
   # Goal: upgrade from `cargo test --workspace --no-run` (compile-only) to full
   # `cargo test --workspace` execution. V247 keeps continue-on-error: true;
   # will switch to blocking after N consecutive green runs.
-  # ──────────────────────────────────────────────────────────────────────────
-  cargo-test:
-    # 保留 job id/name 以兼容既有分支保护；口径已收敛为 doctest（见下方步骤注释）。
-    name: Cargo Test (V251 blocking)
-    needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 60
-    # V251: 已连续 3 版守绿，切换为 blocking
-    # V278+: shared-bootstrap default_init_db 单元测试需要真实 PostgreSQL 连接
-    # （ensure_master_data_refs_table CREATE TABLE / information_schema EXISTS 查询）
-    env:
-      POSTGRES_VERSION: '16'
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_USER: topems_test
-          POSTGRES_PASSWORD: topems_test_secret
-          POSTGRES_DB: topems_test
-        ports:
-          - "5432"
-        options: >-
-          --health-cmd "pg_isready -U topems_test -d topems_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 18
-    steps:
-      - name: Resolve postgres DSN（宿主随机端口）
-        run: |
-          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: ./.github/actions/setup-rust
-        with:
-          enable-sccache: 'false'
-      - name: Wait for PostgreSQL
-        # 双保险：service health check 通过后，再显式等待 user/db 就绪
-        # 避免 cargo test 启动时 DB 进程在但 user/db 未初始化完成的 race
-        run: |
-          until pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U topems_test; do
-            sleep 1
-          done
-      - name: Run doctests only
-        # C4: workspace 的单元/集成用例由 rust-test（nextest）单一路径覆盖；
-        # nextest 不执行 doctest，故本 job 收敛为 doctest 专用，避免全量重复跑。
-        # V278: topems-shared-core testing 模块写 tmp/openapi/*.json 到 workspace 根；
-        # topems-shared-bootstrap default_init_db 依赖 DATABASE_URL 真实验收。
-        run: cargo test --workspace --doc 2>&1 | tee ${RUNNER_TEMP:-/tmp}/cargo-test-output.log
-      - name: Test summary
-        if: always()
-        run: |
-          echo "## Cargo Test Summary" >> $GITHUB_STEP_SUMMARY
-          echo "$(grep -E '^test result:' ${RUNNER_TEMP:-/tmp}/cargo-test-output.log | tail -1)" >> $GITHUB_STEP_SUMMARY
-
-  rust-test:
-    name: Rust Tests
-    needs: [changes, rust-lint, cargo-check]
-    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
-    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    # [2026-12-13] 60 → 120：同一 sha 上冷编译要到 ~50 分钟才走完「Build tests」，
-    # 之后还要跑「Initialize test schema」+ 集成用例，60 分钟预算连续两轮被 cancel
-    # （run 49082413401 / 49095135345）。只加预算，不改任何判定口径。
-    # [2026-12-14] 常态各步骤实测（run 49167986741）：sqlx 539s + Quick check 241s
-    # + mcp-stdio 37s + 测试构建 2117s + init schema 173s + 跑测试 202s ≈ 56 分钟。
-    # 预算给足后，真正的「挂死」由下面各步骤的 timeout-minutes 兜住。
-    timeout-minutes: 120
-    # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
-    # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
-    # 随机宿主端口：两个 DSN 在首步 echo 进 $GITHUB_ENV。
-    services:
-      postgres:
-        image: pgvector/pgvector:pg18
-        env:
-          POSTGRES_USER: topems_test
-          POSTGRES_PASSWORD: topems_test_secret
-          POSTGRES_DB: topems_test
-        ports:
-          - "5432"
-        options: >-
-          --health-cmd "pg_isready -U topems_test -d topems_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 18
-
-      redis:
-        image: redis:7-alpine
-        ports:
-          - "6379"
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 18
-
-    steps:
-      - name: Resolve postgres DSN（宿主随机端口）
-        run: |
-          echo "TEST_DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
-          echo "TOPEMS_TEST_DSN=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - uses: ./.github/actions/setup-rust
-        with:
-          cache-prefix: "rust-test-nightly-2026-07-01"
-
-      - name: Install cargo-nextest
-        shell: bash
-        run: |
-          set -o pipefail
-          BIN_DIR="${CARGO_HOME:-$HOME/.cargo}/bin"
-          if [ -x "$BIN_DIR/cargo-nextest" ]; then
-            echo "$BIN_DIR" >> "$GITHUB_PATH"
-            echo "cargo-nextest already installed, skip download: $("$BIN_DIR/cargo-nextest" --version)"
-            exit 0
-          fi
-          echo "cargo-nextest not found locally, downloading from get.nexte.st"
-          mkdir -p "$BIN_DIR"
-          curl -LsSf --retry 3 --connect-timeout 15 --max-time 300 https://get.nexte.st/latest/linux | tar zxf - -C "$BIN_DIR"
-          "$BIN_DIR/cargo-nextest" --version
-
-      - name: Cache nextest
-        uses: actions/cache@v5
-        with:
-          path: ~/.cache/nextest
-          key: nextest-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: nextest-${{ runner.os }}-
-
-      - name: Install PostgreSQL client
-        run: command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
-
-      - name: Wait for PostgreSQL
-        run: |
-          until pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U topems_test; do
-            sleep 1
-          done
-
-      - name: Install sqlx-cli
-        # 自托管 runner 的 CARGO_HOME 是持久目录：上一轮已装过 sqlx 时再 `cargo install`
-        # 会以 `binary \`sqlx\` already exists in destination` 退出 101，映射成红项
-        # 「Migration Up-Down-Up Test」——与本 PR 的迁移无关（2026-12-15 #1772 实测）。
-        run: |
-          if command -v sqlx >/dev/null 2>&1; then
-            echo "sqlx 已存在，跳过安装：$(sqlx --version)"
-          else
-            cargo install sqlx-cli --no-default-features --features postgres,rustls
-          fi
-
-      - name: Verify sqlx offline cache consistency
-        # 仅校验"有 query! 宏且当前代码可编译"的 package 的 .sqlx 缓存与源码是否一致
-        # 失败时提示用户本地执行 `./scripts/dev/sqlx-prepare.sh -p <FAIL_PKGS>` 刷新
-        env:
-          DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
-        run: ./scripts/dev/sqlx-prepare.sh --check
-
-      - name: Quick check (quality gate, SQLX_OFFLINE=true)
-        # CI 默认完全离线：只用仓库中的 .sqlx/，不需要临时起 DB 做宏检查
-        # 这样即便后续 PostgreSQL/Redis 服务延迟，也不会阻断前期质量门禁
-        env:
-          SQLX_OFFLINE: "true"
-        run: cargo check --workspace
-
-      - name: Resolve affected crates (PR only)
-        # [K36] PR 只跑受影响包 + 反向依赖闭包；`cargo check --workspace` 仍是全局兜底，
-        # 跨 crate 破坏不会漏到 main。脚本回落逻辑见 scripts/ci/rust-affected.mjs。
-        id: affected
-        if: github.event_name == 'pull_request'
-        run: |
-          # [K41] 两点差分：HEAD 是 refs/pull/N/merge（base + 本 PR 的合并结果），
-          # 浅仓里只有它与刚 fetch 的 base 两个对象，`git diff <base> HEAD` 不需要
-          # merge-base。原先的 `<base>...HEAD` 三点差分要 merge-base，深度1浅仓下
-          # 必然 `no merge base`，被脚本 catch 兜成 --workspace，收窄从未生效。
-          # fetch 与取值串成一条链：fetch 失败就不读 FETCH_HEAD（actions/checkout
-          # 自己写过它，可能残留 merge ref，会把 base 指到错误的提交）。
-          BASE="$(git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}" >/dev/null 2>&1 && git rev-parse FETCH_HEAD || true)"
-          if [ -z "$BASE" ]; then
-            ARGS="--workspace"
-          elif out="$(node scripts/ci/rust-affected.mjs --base "$BASE")"; then
-            ARGS="$out"
-          else
-            # 脚本非零退出时可能已经打印了半截内容，不能拼进 ARGS
-            ARGS="--workspace"
-          fi
-          [ -n "$ARGS" ] || ARGS="--workspace"
-          echo "args=$ARGS" >> "$GITHUB_OUTPUT"
-          echo "[rust-affected] $ARGS"
-
-      - name: Build mcp-stdio binary
-        # svc/ai/tests/mcp_stdio_integration.rs 用运行期解析二进制：`cargo nextest` 不设置
-        # CARGO_BIN_EXE_*，只能回落到 profile 目录里已构建的 bin 产物，必须显式构建。
-        run: cargo build -p topems-ai --bin mcp-stdio
-
-      - name: Build tests with nextest
-        # 热 cache 35 分钟、冷编译 ~50 分钟（见 job 注释）；60 分钟只用来分「挂死」和「慢」。
-        timeout-minutes: 60
-        run: |
-          ARGS="${{ steps.affected.outputs.args }}"
-          [ -n "$ARGS" ] || ARGS="--workspace"
-          cargo nextest run $ARGS --no-run
-
-      - name: Run unit tests with nextest (no database required)
-        # 常态 3–4 分钟；15 分钟兜住 hang 住的用例，别让它吃掉整 job 预算。
-        timeout-minutes: 15
-        env:
-          APP_ENV: test
-        run: |
-          ARGS="${{ steps.affected.outputs.args }}"
-          # 本步骤在 `Initialize test schema` 之前执行，业务表尚未回放：凡直连库的用例
-          # （模块名统一以 `_db_tests` 结尾，如 prepayment_voucher_db_tests）都必须排除，
-          # 否则首条 INSERT 即 42P01（relation "public.core_tenants" does not exist）。
-          # 它们统一在后面的集成步骤（schema 已初始化）执行；`--no-run` 编译阶段不受影响。
-          DB_FILTER='not test(/_db_tests/)'
-          if [ -n "$ARGS" ]; then
-            # PR 收窄：只跑受影响包（本 job 虽挂 postgres/redis service，但 schema 尚未初始化）
-            cargo nextest run $ARGS -E "$DB_FILTER"
-          else
-            # 全量路径：`--workspace` 已选中整个 workspace，`-p` 不会收窄（实测
-            # `--workspace -p a` 会连 b 一起跑），旧注释“-p 覆盖 --workspace”有误，
-            # 故不再保留 `--workspace -p crm -p qms` 这种看似收窄、实则全量的写法。
-            cargo nextest run --workspace -E "$DB_FILTER"
-          fi
-
-      - name: Initialize test schema (baseline + forward)
-        timeout-minutes: 25  # 8 分钟在机械盘 runner 上会把 baseline+forward 回放打断（run 50260423668 实测超时）；job 预算 120 分钟够。
-        # 同 rust-coverage：直连库用例假定业务 schema 与参考数据已存在，不预置就 42P01。
-        # 只在真正跑「带数据库」的集成测试前初始化，编译/校验失败时不浪费回放时间。
-        env:
-          INIT_DSN: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
-        run: ./scripts/ci/init-test-db.sh --dsn "$INIT_DSN" --create-roles
-
-      - name: Run integration tests with nextest (with database)
-        timeout-minutes: 25
-        env:
-          DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
-          REDIS_URL: redis://localhost:${{ job.services.redis.ports['6379'] }}/0
-          # master Redis 网络级消费测试：用独立 DB 隔离（该测试会 DEL mat 域 stream，
-          # 与并行测试共用的 /0 冲突）
-          TEST_REDIS_URL: redis://localhost:${{ job.services.redis.ports['6379'] }}/1
-          JWT_SECRET: test-jwt-secret-key-for-testing-only-32chars
-          APP_ENV: test
-        # --no-fail-fast：一次性枚举全部失败，避免每轮 60 分钟编译后只看到第一个失败
-        run: |
-          ARGS="${{ steps.affected.outputs.args }}"
-          [ -n "$ARGS" ] || ARGS="--workspace"
-          cargo nextest run $ARGS --test-threads=4 --no-fail-fast
-
-  rust-coverage:
-    name: Rust Coverage
-    # 覆盖率单独成 job：完整 workspace 的 llvm-cov 需要重新插桩编译，
-    # 与 Rust Tests 串行会超过单 job 时间上限；拆开后两条链路并行且各自可解释。
-    needs: [changes, rust-lint, cargo-check]
-    # 2026-12-07：push 上跳过 Coverage（最贵的全量插桩），把 push 的结论锁定在
-    # lint / gates / cargo check / Rust Tests；Coverage 由 PR、夜间 schedule、手动 dispatch 覆盖。
-    # [K39] Coverage 从 PR 上撤掉：llvm-cov 全量插桩单次 83 分钟（2026-11 实测
-    # ws09 日志 03:58→05:21），占 17 个槽里的 1 个整整一小时四十分钟；而 PR 每 push
-    # 都会触发一次，等于把最贵的作业放在最容易重复消费的位置。正确性由 cargo-check /
-    # Rust Tests / db-tests 在 PR 上守，覆盖率回归交给夜间 schedule + 手动 dispatch。
-    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))
-    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 110
-    services:
-      postgres:
-        image: pgvector/pgvector:pg18
-        env:
-          POSTGRES_USER: topems_test
-          POSTGRES_PASSWORD: topems_test_secret
-          POSTGRES_DB: topems_test
-        ports:
-          - "5432"
-        options: >-
-          --health-cmd "pg_isready -U topems_test -d topems_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 18
-
-      redis:
-        image: redis:7-alpine
-        ports:
-          - "6379"
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 18
-
-    steps:
-      - name: Resolve postgres DSN（宿主随机端口）
-        run: |
-          echo "TEST_DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
-          echo "TOPEMS_TEST_DSN=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - uses: ./.github/actions/setup-rust
-        with:
-          cache-prefix: "rust-coverage-nightly-2026-07-01"
-
-      - name: Install PostgreSQL client
-        run: command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
-
-      - name: Wait for PostgreSQL
-        run: |
-          until pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U topems_test; do
-            sleep 1
-          done
-
-      - name: Initialize test schema (baseline + forward)
-        # 覆盖跑的是 workspace 全量测试，其中含直连库用例（如 svc/finance 的
-        # prepayment_voucher_db_tests，读 TEST_DATABASE_URL 并对 public.core_tenants 播种）。
-        # 不打基础 schema 时它们首条 INSERT 就以 42P01 失败（2026-12-12 夜间 94 条红）。
-        # 与 db-tests 同一套 baseline+forward 口径，脚本见 scripts/ci/init-test-db.sh。
-        env:
-          INIT_DSN: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
-        run: ./scripts/ci/init-test-db.sh --dsn "$INIT_DSN" --create-roles
-
-      - name: Install cargo-llvm-cov
-        run: cargo install cargo-llvm-cov
-
-      - name: Run coverage (workspace)
-        env:
-          APP_ENV: test
-          DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
-          REDIS_URL: redis://localhost:${{ job.services.redis.ports['6379'] }}/0
-          TEST_REDIS_URL: redis://localhost:${{ job.services.redis.ports['6379'] }}/1
-          JWT_SECRET: test-jwt-secret-key-for-testing-only-32chars
-        run: cargo llvm-cov test --workspace --no-fail-fast --html --output-dir target/llvm-cov-report -- --test-threads=4
-
-      - name: Upload Rust coverage report
-        uses: actions/upload-artifact@v5
-        if: always()
-        with:
-          name: rust-coverage
-          path: target/llvm-cov-report/
-          retention-days: 7
-
-      - name: Check Rust coverage thresholds
-        run: |
-          cargo llvm-cov report --lcov --output-path target/lcov.info
-
-          TOTAL_LINE=$(cargo llvm-cov report --summary-only 2>/dev/null | awk '/^TOTAL/ {print $9}' | tr -d '%')
-          TOTAL_FUNC=$(cargo llvm-cov report --summary-only 2>/dev/null | awk '/^TOTAL/ {print $6}' | tr -d '%')
-
-          echo "## Rust Coverage Report (workspace)" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Metric | Coverage | Threshold | Status |" >> $GITHUB_STEP_SUMMARY
-          echo "|--------|----------|-----------|--------|" >> $GITHUB_STEP_SUMMARY
-
-          CHECKS_PASSED=true
-
-          # Total line coverage ≥ 25% (P4 sprint: raised from 20%)
-          if (( $(echo "${TOTAL_LINE:-0} >= 25" | bc -l) )); then
-            echo "| **Workspace Line** | ${TOTAL_LINE:-0}% | 25% | ✅ |" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "| **Workspace Line** | ${TOTAL_LINE:-0}% | 25% | ❌ |" >> $GITHUB_STEP_SUMMARY
-            CHECKS_PASSED=false
-          fi
-
-          # Core + service crates — P4 tightened thresholds (2026-08-16)
-          for item in \
-            "topems-shared:80" \
-            "topems-mes:50" \
-            "topems-qms:60" \
-            "topems-erp:55" \
-            "topems-finance:40" \
-            "topems-hrm:30" \
-            "topems-scm:35" \
-            "topems-wms:60" \
-            "topems-tms:70"; do
-            pkg="${item%%:*}"
-            threshold="${item##*:}"
-            cov=$(cargo llvm-cov report --summary-only -p "$pkg" 2>/dev/null | grep "$pkg" | awk '{print $9}' | tr -d '%')
-            if [ -z "$cov" ]; then cov="N/A"; fi
-            if [ "$cov" = "N/A" ]; then
-              echo "| $pkg | $cov | ${threshold}% | ⏭️ |" >> $GITHUB_STEP_SUMMARY
-            elif (( $(echo "${cov} >= ${threshold}" | bc -l) )); then
-              echo "| $pkg | ${cov}% | ${threshold}% | ✅ |" >> $GITHUB_STEP_SUMMARY
-            else
-              echo "| $pkg | ${cov}% | ${threshold}% | ❌ |" >> $GITHUB_STEP_SUMMARY
-              CHECKS_PASSED=false
-            fi
-          done
-
-          echo "" >> $GITHUB_STEP_SUMMARY
-          if [ "$CHECKS_PASSED" = false ]; then
-            echo "❌ **Coverage thresholds not met!**" >> $GITHUB_STEP_SUMMARY
-            exit 1
-          else
-            echo "✅ **All coverage thresholds met.**" >> $GITHUB_STEP_SUMMARY
-          fi
-
-  rust-audit:
-    # 本作业不安装 sccache，必须清空全局 RUSTC_WRAPPER，否则 cargo install 直接失败。
-    env:
-      RUSTC_WRAPPER: ''
-    name: Rust Security Audit
-    needs: [changes, rust-test]
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - uses: ./.github/actions/setup-rust
-        with:
-          enable-sccache: 'false'
-          cache-prefix: "rust-audit-nightly-2026-07-01"
-
-      - name: Install cargo-audit
-        run: cargo install cargo-audit --locked
-
-      # 豁免前提的机械校验：放在 cargo audit 之前（<1s，纯静态）。
-      # 没有这一步，ignore 会腐化——代码里一旦出现 ES256 或启用 sqlite 特性，
-      # cargo audit 仍因 ignore 而全绿，豁免变成"永久静音"。
-      - name: Verify audit-ignore invariants
-        run: python3 scripts/ci/check-rust-audit-invariants.py
-
-      - name: Run cargo audit (security scan)
-        run: |
-          echo "## Rust Security Audit (cargo-audit)" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Scanning Cargo.lock for known Rust Security Advisory (RLSA) vulnerabilities..." >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          # `cargo audit` exits non-zero when known RLSA vulnerabilities are found,
-          # failing this job and the downstream quality gate.
-          cargo audit
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| cargo audit | ✅ No known vulnerabilities |" >> $GITHUB_STEP_SUMMARY
-
-  cargo-deny:
-    # 本作业不安装 sccache，必须清空全局 RUSTC_WRAPPER，否则 cargo install 直接失败。
-    env:
-      RUSTC_WRAPPER: ''
-    name: Cargo Deny (License + Security + Bans)
-    needs: [changes, rust-test]
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - uses: ./.github/actions/setup-rust
-        with:
-          enable-sccache: 'false'
-          cache-prefix: "cargo-deny-nightly-2026-07-01"
-
-      - name: Install cargo-deny
-        run: cargo install cargo-deny
-
-      - name: Run cargo deny check
-        run: |
-          echo "## Cargo Deny (License + Security + Bans + Sources)" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Running 4 checks: advisories, bans, licenses, sources..." >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          cargo deny check advisories bans licenses sources 2>&1 | tee ${RUNNER_TEMP:-/tmp}/deny-output.txt
-          DENY_EXIT=${PIPESTATUS[0]}
-          if [ $DENY_EXIT -ne 0 ]; then
-            echo "❌ cargo-deny found issues — see output above" >> $GITHUB_STEP_SUMMARY
-            exit 1
-          fi
-          echo "| cargo-deny | ✅ All 4 checks passed |" >> $GITHUB_STEP_SUMMARY
-
-  # ──────────────────────────────────────────────────────────────────────────
-  # Frontend Gate — lint 与设计令牌检查合并为一个 job（2026-12-10）
-  #
-  # 原 frontend-lint / design-system-check 两个 job 的 runs-on、if、前置步骤
-  # （checkout → Install pnpm → Setup Node(hosted) → pnpm install）逐字相同，
-  # 却各自 checkout 一遍仓库、各占一个自托管槽。合并后共享一次安装，
-  # 6 项检查仍逐条执行、逐条判定（continue-on-error + 末尾汇总）。
   # ──────────────────────────────────────────────────────────────────────────
   frontend-gate:
     name: Frontend Gate (lint + design tokens)
@@ -3903,10 +3224,14 @@ jobs:
   # 本地等价：bash scripts/ci/run-gate-selftests.sh
   # ──────────────────────────────────────────────────────────────────────────
   gate-selftest:
-    name: Gate ST · 门禁自证（6 条 --selftest + 覆盖率基线）
+    name: Gate ST · 门禁自证（全部 --selftest + 覆盖率基线）
     if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !(github.event_name == 'push' && github.ref_type == 'branch')
     runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]
-    timeout-minutes: 20
+    # [2026-12-24] 20 → 30：131 项 --selftest 加上前端依赖安装，20 分钟预算实测不够——
+    # run 51534821225 的 Gate ST 07:38:20 起来、07:58:45 被掐，正好 20 分 25 秒，
+    # "Run gate selftests" 一步没跑完就 cancelled。这正是「门禁自己静默失效」的另一种形态：
+    # 不是判据错，是预算不够，而 cancelled 又被下游当「未判定」放行。
+    timeout-minutes: 30
     env:
       # [K38] 本 job 不安装 sccache；全局 RUSTC_WRAPPER=sccache 会让 rust-affected 的
       # 自证在托管 runner 上直接 `could not execute process sccache ... (os error 2)`。
@@ -4008,16 +3333,14 @@ jobs:
     # 本 job 在 run `48693008307` 的 `Checkout（for SQLx cache freshness check）` 也是
     # 两次 `early EOF`。自托管 repo 常驻、增量 fetch 秒级；队列积压已由 K36/K37 的清扫器压下。
 # [K43] 钉到 tail 专用 lane：ws09-01 / ws10-01 只带 topems-ci+tail，不接 lane-1/2 重活。
-    # 它是 28 个上游作业之后的收尾位，2026-12-11 实测等槽 2 小时 28 分，每条 run 卡在 46/48；
+    # [2026-12-24] 本 job 不再覆盖 Rust：rust-lint / cargo-check / rust-test / rust-coverage /
+    # rust-audit / cargo-deny 已迁 ci-heavy.yml，由那边的 `Heavy Verdict` 汇总（口径同本 job：
+    # failure/timed_out 判红、cancelled 不过半放行）。本 job 现在是「前端 + 静态 + lane 门禁」总账。
+    # 它是这些上游作业之后的收尾位，2026-12-11 实测等槽 2 小时 28 分，每条 run 卡在 46/48；
     # 通用标签下永远排在新 run 的重作业之后，收尾专用 lane 才能让 run 按时收敛。
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","tail"]') }}
     timeout-minutes: 20
     needs:
-      - rust-lint
-      - rust-test
-      - rust-coverage
-      - rust-audit
-      - cargo-deny
       - frontend-gate
       - frontend-test
       - frontend-coverage
@@ -4082,11 +3405,11 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Check | Status |" >> $GITHUB_STEP_SUMMARY
           echo "|-------|--------|" >> $GITHUB_STEP_SUMMARY
-          echo "| Rust Lint (fmt + clippy) | ${{ needs.rust-lint.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Rust Tests | ${{ needs.rust-test.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Rust Coverage | ${{ needs.rust-coverage.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Rust Security Audit | ${{ needs.rust-audit.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Cargo Deny (License + Security + Bans) | ${{ needs.cargo-deny.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Rust Lint (fmt + clippy) | |" >> $GITHUB_STEP_SUMMARY
+          echo "| Rust Tests | |" >> $GITHUB_STEP_SUMMARY
+          echo "| Rust Coverage | |" >> $GITHUB_STEP_SUMMARY
+          echo "| Rust Security Audit | |" >> $GITHUB_STEP_SUMMARY
+          echo "| Cargo Deny (License + Security + Bans) | |" >> $GITHUB_STEP_SUMMARY
           echo "| Schema Defense Gate（运行期 DDL 零新增） | ${{ needs.schema-defense-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Slow DB Startup Test (regression · V278) | ${{ needs.slow-db-startup-test.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Gate (lint + tokens + typecheck + audit + 表单值) | ${{ needs.frontend-gate.result }} |" >> $GITHUB_STEP_SUMMARY
@@ -4128,7 +3451,7 @@ jobs:
 
           # Treat "skipped" as acceptable (path-filtered jobs); failure is red.
           # [P3-6] RESULTS 补齐两个 needs 已声明但未纳入门控判定的 job（此前其失败不会让汇总变红）
-          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.gate-static-lite.result }} ${{ needs.error-silent-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-gate.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-coverage-merge.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
+          RESULTS="${{ needs.schema-defense-gate.result }} ${{ needs.gate-static-lite.result }} ${{ needs.error-silent-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-gate.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-coverage-merge.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
 
           # [K60 · 2026-12-13] 判据与 scripts/pr-merge.sh 的六分类对齐：cancelled 不是红。
           # 单个邻居被 runner 掉线 / 并发组掐掉时，门禁并没有给出「不通过」的结论，
@@ -4244,62 +3567,6 @@ jobs:
   # 动作：创建 GitHub Issue（失败 job 列表 + run 链接 + 复现提示）
   # 防噪：手动触发 / PR / push 失败不通知（仅 schedule）；每日最多一条
   # 权限：仅本 job 开放 issues: write（不全局放开 GITHUB_TOKEN）
-  # ──────────────────────────────────────────────────────────────────────────
-  nightly-failure-notify:
-    name: Nightly Failure Notify (schedule only)
-    needs: [cargo-check, cargo-test, rust-test, mes-online-check]
-    if: (github.event_name == 'schedule' && failure()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-1"]') }}
-    timeout-minutes: 30
-    permissions:
-      issues: write
-    steps:
-      - name: Open failure issue
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const gateResults = {
-              'cargo-check (Gate L · all-targets)': '${{ needs.cargo-check.result }}',
-              'cargo-test (V251 blocking)': '${{ needs.cargo-test.result }}',
-              'rust-test': '${{ needs.rust-test.result }}',
-              'mes-online-check': '${{ needs.mes-online-check.result }}',
-            };
-            const failed = Object.entries(gateResults)
-              .filter(([, r]) => r === 'failure')
-              .map(([n]) => `\`${n}\``);
-            if (failed.length === 0) {
-              console.log('No failed gates; skip opening issue.');
-              return;
-            }
-            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const today = new Date().toISOString().slice(0, 10);
-            const body = [
-              '## 夜间回归失败（schedule · 02:00 UTC）',
-              '',
-              `**失败门禁：** ${failed.join('、')}`,
-              '',
-              `**Run：** ${runUrl}`,
-              '',
-              '**本地复现建议：**',
-              '```bash',
-              'bash scripts/sync_base.sh   # fetch → rebase --no-fork-point → cargo check --all-targets',
-              '```',
-              '',
-              '> 本 Issue 由 CI 自动创建（L4 防线），修复后请手动关闭。',
-            ].join('\n');
-            await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title: `[CI Nightly] ${today} 夜间回归失败 — ${failed.length} 个门禁`,
-              body,
-            });
-
-  # ──────────────────────────────────────────────────────────────────────────
-  # [2026-10-02 L4-B] environment-check：多机环境一致性自检（远端暴露漂移）
-  # 验证：YAML 语法（ci/lefthook）、rust-toolchain 锁定、.cargo 相对 target-dir、
-  #       关键门禁脚本存在——任何漂移在此红，配合夜间通知自动开 Issue。
-  # 注意：若升级 rust-toolchain.toml 的 channel，本 job 的断言需同步修改。
-  # 触发：ci.yml/lefthook.yml 等配置变更 或 夜间调度（全量）
   # ──────────────────────────────────────────────────────────────────────────
   environment-check:
     name: Gate · environment consistency check
@@ -4481,7 +3748,10 @@ jobs:
     # 仓大 + 托管到 github.com 的链路不稳，托管 checkout 既慢又截断，故回到自托管
     # （repo 常驻、增量 fetch 秒级）；排队问题已由 K36/K37 的清扫器把队列压下来。
 # [K43] 钉到 tail 专用 lane：ws09-01 / ws10-01 只带 topems-ci+tail，不接 lane-1/2 重活。
-    # 它是 28 个上游作业之后的收尾位，2026-12-11 实测等槽 2 小时 28 分，每条 run 卡在 46/48；
+    # [2026-12-24] 本 job 不再覆盖 Rust：rust-lint / cargo-check / rust-test / rust-coverage /
+    # rust-audit / cargo-deny 已迁 ci-heavy.yml，由那边的 `Heavy Verdict` 汇总（口径同本 job：
+    # failure/timed_out 判红、cancelled 不过半放行）。本 job 现在是「前端 + 静态 + lane 门禁」总账。
+    # 它是这些上游作业之后的收尾位，2026-12-11 实测等槽 2 小时 28 分，每条 run 卡在 46/48；
     # 通用标签下永远排在新 run 的重作业之后，收尾专用 lane 才能让 run 按时收敛。
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","tail"]') }}
     timeout-minutes: 20
@@ -4626,22 +3896,13 @@ jobs:
     needs:
       - changes
       - rls-shape
-      - rust-smoke
-      - rust-lint
       - connection-governance
       - shellcheck
       - gate-static-lite
       - changelog-gate
-      - cargo-check
-      - mes-online-check
       - db-tests
       - runtime-sql-contract-gate
       - seed-quality
-      - cargo-test
-      - rust-test
-      - rust-coverage
-      - rust-audit
-      - cargo-deny
       - frontend-gate
       - frontend-audit
       - openapi-spec-gate
@@ -4664,7 +3925,6 @@ jobs:
       - quality-gate
       - schema-defense-gate
       - slow-db-startup-test
-      - nightly-failure-notify
       - environment-check
       - api-contract-gate
       - ci-fast
@@ -4677,7 +3937,7 @@ jobs:
           {
             echo '## CI Converge · run 收敛锚点（K25）'
             echo ''
-            echo '本 job 覆盖 ci.yml 全部其它 job，`if: always()` 保证上游 success / skipped / failure'
+            echo '本 job 覆盖 ci.yml 其余 job（长跑已迁 ci-heavy.yml，链路见内），`if: always()` 保证上游 success / skipped / failure'
             echo '任一情况下都会最后执行并正常结束，使 run 必然收敛为 `completed`，不再长期占并发槽。'
             echo ''
             echo '**恒绿不等于门禁通过**：门禁判定仍在 `Quality Gate` 与各命令自身。'

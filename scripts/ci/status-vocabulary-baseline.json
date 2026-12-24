@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T07:46:44.408Z",
+  "generated_at": "2026-12-24T16:49:24.751Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1459,8 +1459,8 @@
       "note": ""
     },
     "hrm": {
-      "value_count": 13,
-      "occurrences": 35,
+      "value_count": 12,
+      "occurrences": 34,
       "values": [
         {
           "value": "active",
@@ -1497,7 +1497,7 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:342",
+            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:350",
             "apps/web/src/components/hrm/initChecklistRows.ts:38",
             "svc/hrm/src/models/training.rs:186"
           ]
@@ -1517,7 +1517,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/hrm/DashboardPage.tsx:119",
+            "apps/web/src/components/hrm/DashboardPage.tsx:121",
             "svc/hrm/src/modules/attendance_status.rs:50",
             "svc/hrm/tests/hrm_tests.rs:227"
           ]
@@ -1560,14 +1560,6 @@
           ]
         },
         {
-          "value": "in_review",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:363"
-          ]
-        },
-        {
           "value": "registered",
           "count": 1,
           "covered": true,
@@ -1586,7 +1578,7 @@
           ]
         }
       ],
-      "uncovered_count": 5,
+      "uncovered_count": 4,
       "note": ""
     },
     "iam": {
@@ -4983,7 +4975,7 @@
           "samples": [
             "apps/web/src/components/wms/OutboundPage.tsx:58",
             "svc/wms/src/models/wave_pick.rs:113",
-            "svc/wms/src/modules/outbound_status.rs:67"
+            "svc/wms/src/modules/outbound_order.rs:819"
           ]
         },
         {
@@ -4992,6 +4984,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/wms/OutboundPage.tsx:58",
+            "svc/wms/src/modules/outbound_order.rs:818",
             "svc/wms/src/modules/outbound_status.rs:68"
           ]
         },
@@ -7242,7 +7235,7 @@
           "count": 10,
           "covered": true,
           "samples": [
-            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:342",
+            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:350",
             "apps/web/src/components/hrm/initChecklistRows.ts:38",
             "svc/hrm/src/models/training.rs:186"
           ]
@@ -7340,7 +7333,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/hrm/DashboardPage.tsx:119",
+            "apps/web/src/components/hrm/DashboardPage.tsx:121",
             "svc/hrm/src/modules/attendance_status.rs:50",
             "svc/hrm/tests/hrm_tests.rs:227"
           ]
@@ -11418,7 +11411,7 @@
     },
     "wms": {
       "value_count": 42,
-      "occurrences": 215,
+      "occurrences": 217,
       "values": [
         {
           "value": "pending",
@@ -11541,6 +11534,16 @@
           ]
         },
         {
+          "value": "picking",
+          "count": 5,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/wms/OutboundPage.tsx:58",
+            "svc/wms/src/models/wave_pick.rs:113",
+            "svc/wms/src/modules/outbound_order.rs:819"
+          ]
+        },
+        {
           "value": "qualified",
           "count": 5,
           "covered": true,
@@ -11558,16 +11561,6 @@
             "svc/wms/src/models/serial_number.rs:244",
             "svc/wms/src/modules/batch_status.rs:29",
             "svc/wms/src/modules/serial_number.rs:792"
-          ]
-        },
-        {
-          "value": "picking",
-          "count": 4,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/wms/OutboundPage.tsx:58",
-            "svc/wms/src/models/wave_pick.rs:113",
-            "svc/wms/src/modules/outbound_status.rs:67"
           ]
         },
         {
@@ -11705,6 +11698,16 @@
           ]
         },
         {
+          "value": "packing",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/wms/OutboundPage.tsx:58",
+            "svc/wms/src/modules/outbound_order.rs:818",
+            "svc/wms/src/modules/outbound_status.rs:68"
+          ]
+        },
+        {
           "value": "success",
           "count": 2,
           "covered": true,
@@ -11743,15 +11746,6 @@
           "covered": false,
           "samples": [
             "svc/wms/src/modules/analytics.rs:1265"
-          ]
-        },
-        {
-          "value": "packing",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/wms/OutboundPage.tsx:58",
-            "svc/wms/src/modules/outbound_status.rs:68"
           ]
         },
         {
@@ -11818,9 +11812,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 29,
-    "frontend_values": 514,
+    "frontend_values": 513,
     "backend_values": 708,
-    "uncovered_values": 838,
+    "uncovered_values": 837,
     "db_constrained_columns": 174
   }
 }
