@@ -97,6 +97,7 @@ where
             "/outbound-orders/{id}/approval/reject",
             post(reject_outbound),
         )
+        .route("/outbound-orders/{id}/cancel", post(cancel_outbound_order))
 }
 
 #[utoipa::path(
@@ -2579,6 +2580,162 @@ pub async fn reject_outbound(
             ApiResponse::not_found("出库单不存在")
         }
     }
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["wms:outbound:write"])),
+    path = "/api/wms/outbound-orders/{id}/cancel",
+    tag = "WMS - Outbound",
+    responses(
+        (status = 200, description = "取消成功"),
+        (status = 404, description = "出库单不存在"),
+        (status = 409, description = "当前状态不允许取消")
+    )
+)]
+/// 取消出库单。
+///
+/// 前端「取消」按钮此前调的是通用更新（`PUT /outbound-orders/{id}` 带 `status`），
+/// 而通用更新明确拒绝改状态，所以取消必然 400，且全仓没有其它取消出库单的入口。
+/// 允许的起始状态由出库 FSM 派生（能转到 cancelled 的那些），不在这里硬编码。
+pub async fn cancel_outbound_order(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    match check_permission(&state.db, &claims, &ModulePermission::OutboundWrite).await {
+        Ok(_) => {}
+        Err(e) => return e.0,
+    }
+    let tenant_id = match require_tenant(&claims, &headers) {
+        Ok(tenant) => tenant,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+
+    // 先取当前状态：用来判是否可取消，也用来把 status_from 记对（取消后就只剩 cancelled 了）
+    let current = sqlx::query_scalar::<_, String>(only_own_schema_query!(
+        "wms",
+        "SELECT status FROM wms.outbound_orders \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    ))
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    let current_status = match current {
+        Ok(Some(status)) => status,
+        Ok(None) => return ApiResponse::not_found("出库单不存在"),
+        Err(e) => {
+            tracing::error!("查询出库单状态失败: {}", e);
+            return ApiResponse::server_error("取消出库单失败");
+        }
+    };
+
+    let cancellable_now = OutboundStatus::from_db_str(&current_status)
+        .map(|status| status.can_transition_to(OutboundStatus::Cancelled).is_ok())
+        .unwrap_or(false);
+    if !cancellable_now {
+        return ApiResponse::conflict(&format!("当前状态不允许取消出库单: {}", current_status));
+    }
+
+    let result = sqlx::query_as::<_, OutboundOrder>(only_own_schema_query!(
+        "wms",
+        r#"
+        UPDATE wms.outbound_orders SET status = $3, updated_at = NOW()
+        WHERE id = $1 AND tenant_id = $2 AND status = $4 AND deleted_at IS NULL
+        RETURNING id, organization_id as tenant_id, order_number, warehouse_id, warehouse_name,
+                  customer_id, customer_name, created_at as order_date,
+                  expected_ship_date as expected_delivery, actual_ship_date as actual_delivery,
+                  total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
+                  sales_order_id, sales_order_number, carrier, tracking_number,
+                  picked_quantity, packed_quantity, shipped_quantity,
+                  created_by, approved_by, approved_at,
+                  created_at, updated_at
+        "#
+    ))
+    .bind(id)
+    .bind(tenant_id)
+    .bind(OutboundStatus::Cancelled.as_db_str())
+    .bind(&current_status)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    let (response, status_str, error_msg) = match &result {
+        Ok(Some(_order)) => {
+            let event = serde_json::json!({
+                "id": id,
+                "status": OutboundStatus::Cancelled.as_db_str(),
+            });
+            if let Err(e) = crate::models::audit_log::log_approval_event(
+                &mut **txn,
+                &tenant_id.to_string(),
+                "outbound_order",
+                &id.to_string(),
+                "cancel",
+                claims.username.as_str(),
+                &current_status,
+                OutboundStatus::Cancelled.as_db_str(),
+                None,
+            )
+            .await
+            {
+                tracing::warn!("审批事件写入失败: {}", e);
+            }
+            (ApiResponse::success(event, "出库单已取消"), "success", None)
+        }
+        Ok(None) => (
+            ApiResponse::conflict("当前状态不允许取消出库单"),
+            "conflict",
+            None,
+        ),
+        Err(e) => {
+            tracing::error!("取消出库单失败: {}", e);
+            (
+                ApiResponse::from(TopemsError::Internal("取消出库单失败".to_string())),
+                "error",
+                Some(e.to_string()),
+            )
+        }
+    };
+
+    log_audit_event(
+        &state.db,
+        "update".to_string(),
+        "outbound_order".to_string(),
+        Some(id),
+        None,
+        None,
+        None,
+        None,
+        result
+            .as_ref()
+            .ok()
+            .and_then(|order| order.as_ref())
+            .map(|order| serde_json::json!({"status": order.status})),
+        status_str.to_string(),
+        error_msg,
+        &headers,
+    )
+    .await;
+
+    if result.is_ok() {
+        if let Some(t) = guard.take() {
+            if let Err(e) = t.commit().await {
+                tracing::error!("事务提交失败: {}", e);
+                return ApiResponse::server_error("事务提交失败");
+            }
+        }
+    }
+
+    response
 }
 
 #[cfg(test)]

@@ -138,6 +138,7 @@ pub struct OutboundOrder {
         crate::modules::outbound_order::pack_outbound_order,
         crate::modules::outbound_order::ship_outbound_order,
         crate::modules::outbound_order::complete_outbound_order,
+        crate::modules::outbound_order::cancel_outbound_order,
         crate::modules::serial_number::list_serial_numbers,
         crate::modules::serial_number::create_serial_number,
         crate::modules::serial_number::bulk_create_serial_numbers,
