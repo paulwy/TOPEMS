@@ -3,13 +3,14 @@
  * CODEOWNERS 兜底 owner 集合与别名默认值防回归断言（离线，毫秒级，不联网）。
  *
  * 背景（2026-12-23）：CODEOWNERS 改为扁平互审——不按前后端 / 路径细分，全仓只留一条
- * 兜底 `*`，列两个集外独立复审人 `@hbtykj @topmap163`。本脚本把下列口径固化成可回归
+ * 兜底 `*`，列三个集外独立复审人 `@hbtykj @topmap163 @paulwy`（2026-12-24 加 paulwy
+ * 破 hbtykj 作者 PR 的审批结构死锁，2026-12-25 同步本脚本断言）。本脚本把下列口径固化成可回归
  * 断言，避免下次改 CODEOWNERS 时悄悄退回单 owner 结构债或错配复审人：
  *
- *   1. 兜底 owner 集合：`*` pattern 必须恰好是预期的两个不同账号；单人兜底（结构上凑不齐
+ *   1. 兜底 owner 集合：`*` pattern 必须恰好是预期的三个不同账号；单人兜底（结构上凑不齐
  *      复审）或错配成其他账号都判红。
  *   2. 样本路径 owner 集合：最后匹配的 pattern 决定 owner；断言 16 条样本（覆盖后端 / 前端 /
- *      脚本 / 部署 / DB / 配置 / 运维 / CI / 文档 / 示例）都落在兜底两人集合上。
+ *      脚本 / 部署 / DB / 配置 / 运维 / CI / 文档 / 示例）都落在兜底三人集合上。
  *   3. 别名默认值一致：scripts/pr-merge.sh 与 .github/workflows/merge-audit.yml 的
  *      SELF_ALIAS 默认值必须同源；两份不一致是硬红，非空只提示（非空代表已登记同人，
  *      须同步注释与台账依据）。当前四账号 paulwy / topmap163 / hbtykj / sqchc2 皆独立，
@@ -86,7 +87,7 @@ function parseCodeowners(text) {
 }
 
 /** 扁平互审兜底的预期复审人（排序后比较）。作者被剔除后另一人可批，≥2 个不同账号。 */
-const EXPECTED_OWNERS = ['hbtykj', 'topmap163'];
+const EXPECTED_OWNERS = ['hbtykj', 'paulwy', 'topmap163'];
 
 /** 样本断言表：路径 → 期望 owner 集合（排序后比较）。覆盖后端/前端/脚本/部署/DB/配置/运维/CI/文档/示例。 */
 const SAMPLES = [
@@ -120,7 +121,7 @@ function checkSamples(entries) {
   return failures;
 }
 
-/** 兜底 `*` 行必须恰好是预期的两个复审人；单人兜底（结构债）或缺兜底行都判红。 */
+/** 兜底 `*` 行必须恰好是预期的三个复审人；单人兜底（结构债）或缺兜底行都判红。 */
 function checkFallbackOwners(entries) {
   const failures = [];
   const fallback = entries.find((e) => e.pattern === '*');
@@ -214,20 +215,24 @@ function runAgainst(entries, mergeShText, auditYmlText) {
 }
 
 if (SELFTEST) {
-  // 夹具必须与真实 CODEOWNERS 同形：扁平兜底两人，样本表覆盖各类路径。
+  // 夹具必须与真实 CODEOWNERS 同形：扁平兜底三人，样本表覆盖各类路径。
   const goodText = [
     '# 扁平互审兜底',
-    '*  @hbtykj @topmap163',
+    '*  @hbtykj @topmap163 @paulwy',
   ].join('\n');
   const badSingleText = '*  @hbtykj';
   const badMismatchText = '*  @hbtykj @sqchc2';
-  // 别名集取不出现在兜底 owner 的两个账号，避免「同人登记」合规用例触发相交校验。
-  const aliasOwnerText = '*  @hbtykj @paulwy'; // paulwy 落在别名集内，必须红
+  // 别名集取不出现在兜底 owner 的账号，避免「同人登记」合规用例触发相交校验：
+  //   - 相交用例用 paulwy（真实兜底三人之一落在别名集内）；
+  //   - 仅告警用例用 sqchc2/legacybot（都不在兜底集合里）。
+  const aliasOwnerText = '*  @hbtykj @topmap163 @paulwy'; // paulwy 落在别名集内，必须红
   const goodSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-}"';
   const goodYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || '' }}";
   const staleSh = "SELF_ALIAS=\"${TOPEMS_SELF_ACCOUNTS:-paulwy,sqchc2}\"";
   const pairedSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-paulwy,sqchc2}"';
   const pairedYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'paulwy,sqchc2' }}";
+  const neutralSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-sqchc2,legacybot}"';
+  const neutralYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'sqchc2,legacybot' }}";
 
   const cases = [
     ['合规扁平兜底 + 空别名默认值', goodText, goodSh, goodYml, 0],
@@ -235,7 +240,7 @@ if (SELFTEST) {
     ['兜底错配复审人必须红', badMismatchText, goodSh, goodYml, 1],
     ['两份别名默认值不一致', goodText, staleSh, goodYml, 1],
     ['别名集账号被登记成 owner 必须红', aliasOwnerText, pairedSh, pairedYml, 1],
-    ['两份一致地登记同人（仅 warning，不阻断）', goodText, pairedSh, pairedYml, 0],
+    ['两份一致地登记同人（仅 warning，不阻断）', goodText, neutralSh, neutralYml, 0],
   ];
   let fail = 0;
   for (const [name, text, sh, yml, wantBad] of cases) {
