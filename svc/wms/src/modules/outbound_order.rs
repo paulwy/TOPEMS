@@ -801,14 +801,28 @@ pub async fn list_outbound_order_items(
     }
     let result = sqlx::query(
         only_own_schema_query!("wms", r#"
-        SELECT id, line_number, material_code, material_name, specification, batch_number,
-               requested_quantity::float8, reserved_quantity, picked_quantity, packed_quantity, shipped_quantity::float8, unit, 
-               source_location_id, source_location_code, destination_location_id, destination_location_code,
-               unit_price, total_value, picking_status, packing_status, notes as remarks,
-               created_at, updated_at
-        FROM wms.outbound_order_items
-        WHERE order_id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid
-        ORDER BY line_number ASC
+        SELECT i.id, i.line_number, i.material_code, i.material_name, i.specification, i.batch_number,
+               i.requested_quantity::float8, i.reserved_quantity, i.picked_quantity::float8,
+               i.packed_quantity::float8, i.shipped_quantity::float8, i.unit,
+               i.source_location_id, i.source_location_code, i.destination_location_id, i.destination_location_code,
+               i.unit_price, i.total_value, i.picking_status, i.packing_status, i.notes as remarks,
+               i.created_at, i.updated_at,
+               -- 明细没有自己的 status 列：`picking_status` / `packing_status` 全仓没有写入点，
+               -- 一直是 NULL。这里按「已发量 → 已包量 → 已拣量 → 单据所处阶段」组合出一个
+               -- 可展示的明细状态，口径写在 docs 里，避免前端再各自猜。
+               CASE
+                   WHEN COALESCE(i.shipped_quantity, 0) >= i.requested_quantity THEN 'shipped'
+                   WHEN COALESCE(i.shipped_quantity, 0) > 0 THEN 'partially_shipped'
+                   WHEN COALESCE(i.packed_quantity, 0) >= i.requested_quantity THEN 'packed'
+                   WHEN COALESCE(i.picked_quantity, 0) >= i.requested_quantity THEN 'picked'
+                   WHEN o.status = 'packing' THEN 'packing'
+                   WHEN o.status = 'picking' THEN 'picking'
+                   ELSE 'pending'
+               END AS status
+        FROM wms.outbound_order_items i
+        JOIN wms.outbound_orders o ON o.id = i.order_id
+        WHERE i.order_id = $1 AND i.deleted_at IS NULL AND i.tenant_id = $2::uuid
+        ORDER BY i.line_number ASC
         "#),
     )
     .bind(id)
@@ -841,8 +855,12 @@ pub async fn list_outbound_order_items(
                         "specification": row.try_get::<Option<String>, _>("specification").ok(),
                         "batch_number": row.try_get::<Option<String>, _>("batch_number").ok(),
                         "requested_quantity": row.try_get::<Option<f64>, _>("requested_quantity").ok().flatten(),
+                        "picked_quantity": row.try_get::<Option<f64>, _>("picked_quantity").ok().flatten(),
+                        "packed_quantity": row.try_get::<Option<f64>, _>("packed_quantity").ok().flatten(),
                         "shipped_quantity": row.try_get::<Option<f64>, _>("shipped_quantity").ok().flatten(),
                         "unit": row.try_get::<Option<String>, _>("unit").ok().flatten(),
+                        "picking_status": row.try_get::<Option<String>, _>("picking_status").ok().flatten(),
+                        "packing_status": row.try_get::<Option<String>, _>("packing_status").ok().flatten(),
                         "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
                     })
                 })
@@ -1063,7 +1081,7 @@ pub async fn update_outbound_order_item(
             shipped_quantity = $1, notes = $2, updated_at = $3
         WHERE order_id = $4 AND id = $5 AND deleted_at IS NULL
         RETURNING id, line_number, material_code, material_name, specification, batch_number,
-                  requested_quantity, reserved_quantity, picked_quantity, packed_quantity, shipped_quantity::float8, unit, 
+                  requested_quantity::float8, reserved_quantity, picked_quantity::float8, packed_quantity::float8, shipped_quantity::float8, unit, 
                   source_location_id, source_location_code, destination_location_id, destination_location_code,
                   unit_price, total_value, picking_status, packing_status, notes as remarks,
                   created_at, updated_at
