@@ -12,10 +12,18 @@ import type {
   PaginationParams,
 } from './types';
 
+/** 与后端 GET /smart-replenishment/suggestions 对齐：列表字段名为 suggestions 而非 items */
+export interface SuggestionListResponse {
+  suggestions: ReplenishmentSuggestion[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
 export const smartReplenishmentApi = {
   listSuggestions: async (
     params?: AlertPaginationParams & { priority?: string; status?: string }
-  ): Promise<ApiResponse<PaginatedResponse<ReplenishmentSuggestion>>> => {
+  ): Promise<ApiResponse<SuggestionListResponse>> => {
     return apiClient.wms.get('/smart-replenishment/suggestions', { params });
   },
 
