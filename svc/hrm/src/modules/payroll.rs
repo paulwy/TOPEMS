@@ -575,6 +575,48 @@ struct PayrollSourceEmployee {
     gross_salary: BigDecimal,
 }
 
+/// 发薪基数口径：取「最新一份生效合同的薪资」；没有生效合同则回退员工档案月薪
+/// （`hrm.employees.monthly_salary`，与 `/employees/stats` 的月度薪资合计同源）；
+/// 两者都为空或 `<= 0` 的员工不参与发薪，不做任何估算。
+///
+/// 注意 `LEFT JOIN LATERAL` 内层已带 `c.salary > 0`：合同薪资为 0 时 lateral 不出行，
+/// `c.salary` 为 NULL，`COALESCE` 直接落到档案月薪——即「合同薪资 0」等同「没有生效合同」，
+/// 不要在外层再叠 `NULLIF(c.salary, 0)`。
+///
+/// 抽成独立函数是为了让 `payroll_source_db_tests` 能在真库上直接验证这套回退口径
+/// （原先是内联在 handler 里的运行时 SQL，`sqlx` 无编译期校验，写错只会在线上 500 才暴露）。
+async fn load_payroll_sources(
+    conn: &mut sqlx::PgConnection,
+) -> Result<Vec<PayrollSourceEmployee>, sqlx::Error> {
+    sqlx::query_as::<_, PayrollSourceEmployee>(only_own_schema_query!(
+        "hrm",
+        r#"
+        SELECT e.id AS employee_id,
+               e.tenant_id AS tenant_id,
+               e.bank_account AS bank_account,
+               COALESCE(c.salary, e.monthly_salary) AS gross_salary
+        FROM hrm.employees e
+        LEFT JOIN LATERAL (
+            SELECT c.salary
+            FROM hrm.contracts c
+            WHERE c.employee_id = e.id
+              AND c.status = 'active'
+              AND c.deleted_at IS NULL
+              AND c.salary IS NOT NULL
+              AND c.salary > 0
+            ORDER BY c.created_at DESC
+            LIMIT 1
+        ) c ON TRUE
+        WHERE e.status = 'active'
+          AND e.deleted_at IS NULL
+          AND COALESCE(c.salary, e.monthly_salary) IS NOT NULL
+          AND COALESCE(c.salary, e.monthly_salary) > 0
+        "#
+    ))
+    .fetch_all(conn)
+    .await
+}
+
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["hrm:payroll:update"])),
@@ -627,33 +669,7 @@ pub async fn calculate_payroll_run(
     // 2) 真实聚合：发薪基数取「最新生效合同薪资」，没有生效合同则回退员工档案月薪
     //    （`hrm.employees.monthly_salary`，与 /employees/stats 的月度薪资合计同源），
     //    两者都为空/为 0 的员工不参与发薪——不做任何估算。
-    let employees = sqlx::query_as::<_, PayrollSourceEmployee>(only_own_schema_query!(
-        "hrm",
-        r#"
-        SELECT e.id AS employee_id,
-               e.tenant_id AS tenant_id,
-               e.bank_account AS bank_account,
-               COALESCE(c.salary, e.monthly_salary) AS gross_salary
-        FROM hrm.employees e
-        LEFT JOIN LATERAL (
-            SELECT c.salary
-            FROM hrm.contracts c
-            WHERE c.employee_id = e.id
-              AND c.status = 'active'
-              AND c.deleted_at IS NULL
-              AND c.salary IS NOT NULL
-              AND c.salary > 0
-            ORDER BY c.created_at DESC
-            LIMIT 1
-        ) c ON TRUE
-        WHERE e.status = 'active'
-          AND e.deleted_at IS NULL
-          AND COALESCE(c.salary, e.monthly_salary) IS NOT NULL
-          AND COALESCE(c.salary, e.monthly_salary) > 0
-        "#
-    ))
-    .fetch_all(&mut **txn)
-    .await;
+    let employees = load_payroll_sources(&mut **txn).await;
 
     let employees = match employees {
         Ok(rows) => rows,
@@ -684,7 +700,10 @@ pub async fn calculate_payroll_run(
                 id, payroll_run_id, employee_id, gross_amount, net_amount,
                 deductions, taxes, status, bank_account, created_at, updated_at, tenant_id
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $10, $8, NOW(), NOW(), $9)
+            -- 占位符按「列顺序 = 绑定顺序」对齐：$8 status(varchar) / $9 bank_account / $10 tenant_id(uuid)。
+            -- 历史上这里写成 $10/$8/$9 错位，导致 status 收到 uuid、tenant_id 收到 text，
+            -- 任何真正有可发薪员工的请求都会在「写入薪资明细」处 500。
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW(), $10)
             "#
         ))
         .bind(item_id)
@@ -1687,5 +1706,287 @@ mod tests {
         assert_eq!(run.id, cloned.id);
         assert_eq!(run.pay_period, cloned.pay_period);
         assert_eq!(run.status, cloned.status);
+    }
+}
+
+/// 发薪基数口径的真库用例：`load_payroll_sources` 里是运行时 SQL（`sqlx` 无编译期校验），
+/// 列名 / 类型 / `LATERAL` 回退写错只会在线上 500 才暴露，因此在这里对真库跑一遍语义。
+///
+/// 只认 `TEST_DATABASE_URL`，未设置时整组跳过；所有写入都落在同一事务里，结束回滚，不留数据。
+///
+/// **覆盖边界**：本用例只验「基数口径」（合同优先 / 回退 / 排除），**不验租户隔离**；
+/// 隔离由 `rls-coverage` / `check-tenant-context` 覆盖，两处用例共用这一句声明（本条是唯一出处）。
+/// `set_config('app.tenant_id', ...)` 只为与运行时上下文一致；测试角色若是超管或表属主，RLS 会被
+/// 绕过，结果集里可能含其他租户的在职员工，因此断言一律按「本次种子的 employee_id 在不在、等于多少」做，
+/// 不做任何全集合断言（如 `values().all(...)`）。
+///
+/// 跑法：`TEST_DATABASE_URL=... cargo test -p topems-hrm --features db-tests --lib`（CI 的 db-tests job 会跑）。
+#[cfg(all(test, feature = "db-tests"))]
+mod payroll_source_db_tests {
+    use super::*;
+    use sqlx::PgPool;
+
+    /// DSN 走 `topems-test-support`：未设置返回 None（整组跳过），并带生产库特征拦截。
+    async fn test_pool() -> Option<PgPool> {
+        let Some(dsn) = topems_test_support::try_test_database_url() else {
+            eprintln!("[SKIP] TEST_DATABASE_URL 未设置，payroll 发薪基数口径 DB 用例跳过");
+            return None;
+        };
+        Some(
+            PgPool::connect(&dsn)
+                .await
+                .expect("[db-tests] 测试库连接失败"),
+        )
+    }
+
+    fn bd(s: &str) -> BigDecimal {
+        BigDecimal::from_str(s).expect("金额字面量")
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn seed_employee(
+        conn: &mut sqlx::PgConnection,
+        tenant: Uuid,
+        employee_number: &str,
+        status: &str,
+        monthly_salary: Option<BigDecimal>,
+        deleted: bool,
+    ) -> Uuid {
+        sqlx::query_scalar(
+            r#"
+            INSERT INTO hrm.employees (
+                id, tenant_id, employee_number, name, status, hire_date,
+                monthly_salary, bank_account, deleted_at, created_at, updated_at
+            )
+            VALUES ($1, $2, $3, $4, $5, DATE '2026-01-05', $6, $7,
+                    CASE WHEN $8 THEN NOW() ELSE NULL END, NOW(), NOW())
+            RETURNING id
+            "#,
+        )
+        .bind(Uuid::new_v4())
+        .bind(tenant)
+        .bind(employee_number)
+        .bind(format!("DB 用例 {employee_number}"))
+        .bind(status)
+        .bind(monthly_salary)
+        .bind(Option::<String>::None)
+        .bind(deleted)
+        .fetch_one(&mut *conn)
+        .await
+        .expect("种子员工")
+    }
+
+    async fn seed_contract(
+        conn: &mut sqlx::PgConnection,
+        tenant: Uuid,
+        employee_id: Uuid,
+        salary: Option<BigDecimal>,
+        status: &str,
+        created_offset_days: i32,
+        deleted: bool,
+    ) -> Uuid {
+        sqlx::query_scalar(
+            r#"
+            INSERT INTO hrm.contracts (
+                id, employee_id, tenant_id, organization_id, contract_type,
+                start_date, salary, status, deleted_at, created_at, updated_at
+            )
+            VALUES ($1, $2, $3, $4, 'labor', DATE '2026-01-05', $5, $6,
+                    CASE WHEN $8 THEN NOW() ELSE NULL END,
+                    NOW() + make_interval(days => $7), NOW())
+            RETURNING id
+            "#,
+        )
+        .bind(Uuid::new_v4())
+        .bind(employee_id)
+        .bind(tenant)
+        .bind(Uuid::new_v4())
+        .bind(salary)
+        .bind(status)
+        .bind(created_offset_days)
+        .bind(deleted)
+        .fetch_one(&mut *conn)
+        .await
+        .expect("种子合同")
+    }
+
+    /// 一条用例覆盖回退/优先级/排除三类口径：
+    /// - 有生效合同 → 取合同薪资（多份生效取 `created_at` 最新）
+    /// - 无生效合同 / 合同薪资为 0 / 合同薪资为空 / 合同已软删 → 回退档案月薪
+    /// - 非在职 / 员工已软删 / 两类薪资都缺或 `<= 0` → 不参与发薪
+    #[tokio::test]
+    async fn payroll_source_fallback_caliber() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let tenant = Uuid::new_v4();
+        let mut txn = pool.begin().await.expect("开启事务");
+        // `set_config(..., is_local=true)` 等价于 `SET LOCAL`，但能走绑定参数，避免拼串。
+        sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
+            .bind(tenant.to_string())
+            .execute(&mut *txn)
+            .await
+            .expect("设置租户上下文");
+
+        let conn: &mut sqlx::PgConnection = &mut txn;
+
+        // 1) 有生效合同：取合同薪资
+        let contract_only =
+            seed_employee(conn, tenant, "T-01", "active", Some(bd("3000")), false).await;
+        seed_contract(
+            conn,
+            tenant,
+            contract_only,
+            Some(bd("8000")),
+            "active",
+            0,
+            false,
+        )
+        .await;
+
+        // 2) 两份生效合同：取 created_at 最新的一份
+        let two_contracts =
+            seed_employee(conn, tenant, "T-02", "active", Some(bd("3000")), false).await;
+        seed_contract(
+            conn,
+            tenant,
+            two_contracts,
+            Some(bd("7000")),
+            "active",
+            -30,
+            false,
+        )
+        .await;
+        seed_contract(
+            conn,
+            tenant,
+            two_contracts,
+            Some(bd("9000")),
+            "active",
+            0,
+            false,
+        )
+        .await;
+
+        // 3) 没有生效合同：回退档案月薪
+        let no_contract =
+            seed_employee(conn, tenant, "T-03", "active", Some(bd("5000")), false).await;
+
+        // 4) 合同薪资为 0：等同没有生效合同，回退档案月薪（lateral 内层 salary > 0 挡住）
+        let zero_contract =
+            seed_employee(conn, tenant, "T-04", "active", Some(bd("5100")), false).await;
+        seed_contract(
+            conn,
+            tenant,
+            zero_contract,
+            Some(bd("0")),
+            "active",
+            0,
+            false,
+        )
+        .await;
+
+        // 5) 合同薪资为空：回退档案月薪
+        let null_contract =
+            seed_employee(conn, tenant, "T-05", "active", Some(bd("5200")), false).await;
+        seed_contract(conn, tenant, null_contract, None, "active", 0, false).await;
+
+        // 6) 合同已软删 / 已终止：回退档案月薪
+        let soft_deleted_contract =
+            seed_employee(conn, tenant, "T-06", "active", Some(bd("5300")), false).await;
+        seed_contract(
+            conn,
+            tenant,
+            soft_deleted_contract,
+            Some(bd("8800")),
+            "active",
+            0,
+            true,
+        )
+        .await;
+        let terminated_contract =
+            seed_employee(conn, tenant, "T-07", "active", Some(bd("5400")), false).await;
+        seed_contract(
+            conn,
+            tenant,
+            terminated_contract,
+            Some(bd("8900")),
+            "terminated",
+            0,
+            false,
+        )
+        .await;
+
+        // 7) 非在职 / 员工已软删：不参与发薪
+        let not_active =
+            seed_employee(conn, tenant, "T-08", "terminated", Some(bd("6000")), false).await;
+        let soft_deleted_employee =
+            seed_employee(conn, tenant, "T-09", "active", Some(bd("6100")), true).await;
+
+        // 8) 两类薪资都缺 / 都 <= 0：不参与发薪
+        let no_salary = seed_employee(conn, tenant, "T-10", "active", None, false).await;
+        let zero_salary = seed_employee(conn, tenant, "T-11", "active", Some(bd("0")), false).await;
+
+        let rows = load_payroll_sources(conn).await.expect("聚合发薪基数");
+        let got: std::collections::HashMap<Uuid, BigDecimal> = rows
+            .into_iter()
+            .map(|r| (r.employee_id, r.gross_salary))
+            .collect();
+
+        assert_eq!(got.get(&contract_only), Some(&bd("8000")), "生效合同优先");
+        assert_eq!(
+            got.get(&two_contracts),
+            Some(&bd("9000")),
+            "多份生效合同取最新"
+        );
+        assert_eq!(
+            got.get(&no_contract),
+            Some(&bd("5000")),
+            "无生效合同回退档案月薪"
+        );
+        assert_eq!(
+            got.get(&zero_contract),
+            Some(&bd("5100")),
+            "合同薪资 0 视为无生效合同"
+        );
+        assert_eq!(
+            got.get(&null_contract),
+            Some(&bd("5200")),
+            "合同薪资为空回退档案月薪"
+        );
+        assert_eq!(
+            got.get(&soft_deleted_contract),
+            Some(&bd("5300")),
+            "软删合同不参与"
+        );
+        assert_eq!(
+            got.get(&terminated_contract),
+            Some(&bd("5400")),
+            "非 active 合同不参与"
+        );
+        for excluded in [not_active, soft_deleted_employee, no_salary, zero_salary] {
+            assert!(
+                !got.contains_key(&excluded),
+                "不该参与发薪的员工被纳入：{excluded}"
+            );
+        }
+
+        // 只断言本次种子的员工：测试角色可能绕过 RLS，结果集里还有库里其他员工。
+        for included in [
+            contract_only,
+            two_contracts,
+            no_contract,
+            zero_contract,
+            null_contract,
+            soft_deleted_contract,
+            terminated_contract,
+        ] {
+            assert!(
+                got.get(&included).is_some_and(|v| *v > bd("0")),
+                "种子员工基数必须为正且在场：{included}"
+            );
+        }
+
+        txn.rollback().await.expect("回滚测试数据");
     }
 }

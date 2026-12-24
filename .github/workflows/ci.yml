@@ -1238,8 +1238,14 @@ jobs:
             -p topems-erp \
             -p topems-finance \
             -p topems-unified-core \
-            --features topems-shared-auth/db-tests,topems-crm/db-tests,topems-scm/db-tests,topems-wms/db-tests,topems-mes/db-tests,topems-erp/db-tests,topems-finance/db-tests,topems-unified-core/db-tests \
+            -p topems-hrm \
+            --features topems-shared-auth/db-tests,topems-crm/db-tests,topems-scm/db-tests,topems-wms/db-tests,topems-mes/db-tests,topems-erp/db-tests,topems-finance/db-tests,topems-unified-core/db-tests,topems-hrm/db-tests \
             --lib -- --test-threads=4
+          # hrm 的发薪 handler 分支用例是集成测试文件（tests/），--lib 跑不到，单独一次：
+          # 只编译 hrm 的 test target，公共依赖复用上一步（同 feature 集合）。
+          cargo test -p topems-hrm \
+            --features topems-hrm/db-tests \
+            --test payroll_calculate_db_tests -- --test-threads=4
           # 共享认证的 RLS 端到端文件使用 sqlx::test 临时库，单独跑，仍以非超级用户连接。
           cargo test -p topems-shared-auth \
             --features topems-shared-auth/db-tests \

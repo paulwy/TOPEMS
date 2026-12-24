@@ -5889,6 +5889,7 @@ dependencies = [
  "topems-shared-core",
  "topems-shared-db",
  "topems-shared-event",
+ "topems-test-support",
  "tracing",
  "utoipa",
  "uuid",
