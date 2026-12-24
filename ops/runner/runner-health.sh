@@ -17,10 +17,14 @@
 #      剩下的下一轮（timer 每 5 分钟）继续。
 #   3) flock 串行，timer 与手工触发撞车时直接退出。
 #   4) 日志留在 /var/log/runner-health.log，超过 2000 行只留尾部 500 行。
-#   5) 顺带做**宿主基线体检**（2026-12-24 加）：每轮以 runner 用户身份跑一次
+#   5) 幽灵单元（unit 文件已删、LoadState=not-found）直接跳过（2026-12-24 加）：
+#      WS10 残留 4 条旧零填充命名（`topems-ws10-010/011/012/014`），`is-active` 恒假、
+#      `restart` 恒失败。MAX_PER_RUN=1 时它们会吃掉本轮唯一名额，日志只剩
+#      `restart FAILED`，真正掉线的 lane 永远轮不到。
+#   6) 顺带做**宿主基线体检**（2026-12-24 加）：每轮以 runner 用户身份跑一次
 #      `host-baseline.sh --check`，把缺口写进日志。基线漂移（node 版本掉了、
-#      git 传输参数被别的脚本覆盖）过去只能等 job 判红才发现，实测 8 台里
-#      5 台的 `http.version` 早就没了、7 台的 `http.lowSpeed*` 被改过而无人知晓。
+#      git 传输参数被别的脚本覆盖）过去只能等 job 判红才发现：实测 WS06/WS07/
+#      WS08/WS09 的 `http.version` 早就没了，而没人知道。
 #      体检只写日志、不动手；修不修由人按日志决定。
 #
 # 安装：/usr/local/bin/runner-health.sh + runner-health.{service,timer}（每 5 分钟）。
@@ -53,8 +57,17 @@ flock -n 9 || exit 0
 
 fixed=0
 seen=0
+ghosts=0
 for svc in $(units); do
   [ -n "$svc" ] || continue
+  # 幽灵单元：unit 文件已删、但 systemd 里还留着 not-found 的加载项（改名/缩容的残留）。
+  # WS10 实测有 4 条（`topems-ws10-010/011/012/014`，旧零填充命名），它们的 `is-active`
+  # 恒为假、`restart` 恒失败；MAX_PER_RUN=1 时第一条幽灵就把本轮唯一的救援名额吃掉，
+  # 日志每 5 分钟只留一行 `restart FAILED`，真正的掉线 lane 一次也救不到。
+  if [ "$(systemctl show -p LoadState --value "$svc" 2>/dev/null)" != "loaded" ]; then
+    ghosts=$((ghosts + 1))
+    continue
+  fi
   seen=$((seen + 1))
   systemctl is-active --quiet "$svc" && continue
   if [ "$fixed" -ge "$MAX_PER_RUN" ]; then
@@ -71,6 +84,7 @@ done
 
 # 一条单元都没看到 = 前缀配错或 systemd 没起来，比「全健康」更值得记一笔
 [ "$seen" -eq 0 ] && log "WARN 未匹配到任何单元（prefix=$PREFIX）"
+[ "$ghosts" -gt 0 ] && log "skip $ghosts 个幽灵单元（LoadState!=loaded，单元文件已删）"
 
 # 宿主基线体检：只记录、不修。
 # 必须以 runner 用户（tykj）身份跑 —— git 的四条键写在 /home/tykj/.gitconfig 里，
