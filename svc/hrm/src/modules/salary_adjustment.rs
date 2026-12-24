@@ -252,6 +252,25 @@ pub async fn create_salary_adjustment(
         _ => None,
     };
 
+    // 先确认员工存在：tenant_id 子查询在员工不存在时取到 NULL，会撞非空约束变成 500
+    let employee_tenant = sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
+        "hrm",
+        "SELECT tenant_id FROM hrm.employees WHERE id = $1 AND deleted_at IS NULL"
+    ))
+    .bind(req.employee_id)
+    .fetch_optional(&mut **txn)
+    .await;
+    match employee_tenant {
+        Ok(None) | Ok(Some(None)) => {
+            return ApiResponse::<SalaryAdjustment>::not_found("员工不存在")
+        }
+        Ok(Some(Some(_))) => {}
+        Err(e) => {
+            tracing::error!("校验薪资调整员工失败: {}", e);
+            return ApiResponse::<SalaryAdjustment>::server_error("校验员工失败");
+        }
+    }
+
     let id = Uuid::new_v4();
 
     let result = sqlx::query_as::<_, SalaryAdjustment>(only_own_schema_query!(
