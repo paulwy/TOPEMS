@@ -401,7 +401,7 @@ gh api repos/paulwy/TOPEMS/actions/jobs/<job>/logs | grep -E "sccache-action|pre
 
 **缓存目录口径**：不搞一次性迁移。默认 `/opt/gh/sccache`；哪台宿主的热缓存本来就在 `~/.cache/sccache`（WS03/WS04/WS06/WS08，31–51G），就在 `/etc/topems/sccache-guard.env` 里写 `SCCACHE_GUARD_DIR=/home/tykj/.cache/sccache` 沿用，靠 `sccache-guard.service` 的 `EnvironmentFile=-/etc/topems/sccache-guard.env` 生效。迁移目录等于把 50G 热缓存作废、给所有 Rust job 换成冷编译，收益为零。
 
-**部署面（2026-12-24）**：WS03/WS04/WS06/WS07/WS08/WS09/WS10 七台全部 `guard=5056B`（v5，含坑 D 的幂等 + 原子写修复）、`wrapper` 含 `--stop-server`、`sccache-guard.timer=active`、`_tool` 副本 100% 已包裹（WS03 4/4、WS06 1/1、WS08 1/1、WS07 2/2、WS09 6/6、WS10 10/10、WS04 5/5）。**WS01 仍在覆盖外**（`wsl.exe` 需交互桌面会话，远程不可驱动），它上面 1 条 lane 只能等一次 RDP 登录手工装。
+**部署面（2026-12-24）**：WS03/WS04/WS06/WS07/WS08/WS09/WS10 七台全部 `guard=5625B`（v5，含坑 D 的幂等 + 原子写修复）、`wrapper` 含 `--stop-server`、`sccache-guard.timer=active`、`_tool` 副本 100% 已包裹（WS03 4/4、WS06 1/1、WS08 1/1、WS07 2/2、WS09 6/6、WS10 10/10、WS04 5/5）。**WS01 仍在覆盖外**（`wsl.exe` 需交互桌面会话，远程不可驱动），它上面 1 条 lane 只能等一次 RDP 登录手工装。
 
 **坑 D｜guard 自己每分钟重写 wrapper，把 `exec sccache` 打成 `Text file busy`。** 这是 v4（只补盲区）自带的回归，2026-12-24 当晚被新加的 `Diagnose on failure` 步骤当场抓到：
 
