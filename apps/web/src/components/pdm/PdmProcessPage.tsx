@@ -4,12 +4,15 @@ import { processSchema } from '@/schemas/pdm';
 import { pdmApi } from '@/api/pdm';
 import { useTranslation } from 'react-i18next';
 
-const apiAdapter = createCrudPageAdapter({
-  list: pdmApi.listProcesses,
-  create: pdmApi.createProcess,
-  update: pdmApi.updateProcess,
-  delete: pdmApi.deleteProcess,
-});
+const apiAdapter = createCrudPageAdapter(
+  {
+    list: pdmApi.listProcesses,
+    create: pdmApi.createProcess,
+    update: pdmApi.updateProcess,
+    delete: pdmApi.deleteProcess,
+  },
+  { itemsField: 'processes' }
+);
 
 export default function PdmProcessPage() {
   const { t } = useTranslation('pdm');
