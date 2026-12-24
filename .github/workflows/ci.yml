@@ -3917,10 +3917,14 @@ jobs:
   # 本地等价：bash scripts/ci/run-gate-selftests.sh
   # ──────────────────────────────────────────────────────────────────────────
   gate-selftest:
-    name: Gate ST · 门禁自证（6 条 --selftest + 覆盖率基线）
+    name: Gate ST · 门禁自证（全部 --selftest + 覆盖率基线）
     if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !(github.event_name == 'push' && github.ref_type == 'branch')
     runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]
-    timeout-minutes: 20
+    # [2026-12-24] 20 → 30：131 项 --selftest 加上前端依赖安装，20 分钟预算实测不够——
+    # run 51534821225 的 Gate ST 07:38:20 起来、07:58:45 被掐，正好 20 分 25 秒，
+    # "Run gate selftests" 一步没跑完就 cancelled。这正是「门禁自己静默失效」的另一种形态：
+    # 不是判据错，是预算不够，而 cancelled 又被下游当「未判定」放行。
+    timeout-minutes: 30
     env:
       # [K38] 本 job 不安装 sccache；全局 RUSTC_WRAPPER=sccache 会让 rust-affected 的
       # 自证在托管 runner 上直接 `could not execute process sccache ... (os error 2)`。
