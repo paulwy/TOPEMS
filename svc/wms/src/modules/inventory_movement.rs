@@ -75,7 +75,7 @@ where
 async fn list_inventory_movements(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
-    _headers: HeaderMap,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(params): Query<InventoryMovementQueryParams>,
 ) -> ApiResponse<serde_json::Value> {
@@ -89,6 +89,10 @@ async fn list_inventory_movements(
     }
 
     // 租户严格解析（超管已由中间件写入 claims.tenant_id），不再降级为 NULL。
+    let tenant_id = match crate::shared::scope::tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).min(100);
@@ -106,13 +110,14 @@ async fn list_inventory_movements(
                from_location_id, to_location_id, from_warehouse_id, to_warehouse_id,
                status, performed_by, performed_at, notes, created_at, updated_at
         FROM wms.inventory_movements
-          WHERE ($1::text IS NULL OR movement_type = $1)
+          WHERE tenant_id = $6::uuid
+          AND ($1::text IS NULL OR movement_type = $1)
           AND ($2::text IS NULL OR status = $2)
           AND ($3::text IS NULL OR reference_id = $3)
           AND ($4::text IS NULL OR reference_type = $4)
           AND ($5::uuid IS NULL OR material_id = $5)
         ORDER BY created_at DESC
-        LIMIT $6 OFFSET $7
+        LIMIT $7 OFFSET $8
         "#
     ))
     .bind(&params.movement_type)
@@ -120,6 +125,7 @@ async fn list_inventory_movements(
     .bind(&reference_filter)
     .bind(&reference_type_filter)
     .bind(params.material_id)
+    .bind(tenant_id)
     .bind(page_size)
     .bind(offset)
     .fetch_all(&mut **txn)
@@ -131,7 +137,8 @@ async fn list_inventory_movements(
                 "wms",
                 r#"
                 SELECT COUNT(*) FROM wms.inventory_movements
-                  WHERE ($1::text IS NULL OR movement_type = $1)
+                  WHERE tenant_id = $6::uuid
+                  AND ($1::text IS NULL OR movement_type = $1)
                   AND ($2::text IS NULL OR status = $2)
                   AND ($3::text IS NULL OR reference_id = $3)
                   AND ($4::text IS NULL OR reference_type = $4)
@@ -143,6 +150,7 @@ async fn list_inventory_movements(
             .bind(&reference_filter)
             .bind(&reference_type_filter)
             .bind(params.material_id)
+            .bind(tenant_id)
             .fetch_one(&mut **txn)
             .await
             .unwrap_or_else(|e| {
@@ -296,7 +304,7 @@ async fn get_inventory_movement(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-    _headers: HeaderMap,
+    headers: HeaderMap,
 ) -> ApiResponse<InventoryMovement> {
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -308,6 +316,10 @@ async fn get_inventory_movement(
     }
 
     // 租户严格解析（超管已由中间件写入 claims.tenant_id），不再降级为 NULL。
+    let tenant_id = match crate::shared::scope::tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     let result = sqlx::query_as::<_, InventoryMovement>(only_own_schema_query!(
         "wms",
@@ -317,10 +329,11 @@ async fn get_inventory_movement(
                from_location_id, to_location_id, from_warehouse_id, to_warehouse_id,
                status, performed_by, performed_at, notes, created_at, updated_at
         FROM wms.inventory_movements
-        WHERE id = $1
+        WHERE id = $1 AND tenant_id = $2
         "#
     ))
     .bind(id)
+    .bind(tenant_id)
     .fetch_optional(&mut **txn)
     .await;
 

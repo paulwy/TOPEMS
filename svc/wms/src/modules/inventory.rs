@@ -90,6 +90,7 @@ where
 pub async fn get_wms_dashboard(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
@@ -101,14 +102,19 @@ pub async fn get_wms_dashboard(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     let scalar_i64 =
         |row: &sqlx::postgres::PgRow, col: &str| -> i64 { row.try_get::<i64, _>(col).unwrap_or(0) };
 
     let total_inventory: i64 = sqlx::query_scalar(only_own_schema_query!(
         "wms",
-        "SELECT COUNT(*) FROM wms.inventory WHERE deleted_at IS NULL"
+        "SELECT COUNT(*) FROM wms.inventory WHERE tenant_id = $1::uuid AND deleted_at IS NULL"
     ))
+    .bind(tenant_id)
     .fetch_one(&mut **txn)
     .await
     .unwrap_or_else(|e| {
@@ -118,8 +124,9 @@ pub async fn get_wms_dashboard(
 
     let pending_inbound: i64 = sqlx::query_scalar(only_own_schema_query!(
         "wms",
-        "SELECT COUNT(*) FROM wms.inbound_orders WHERE deleted_at IS NULL AND status IN ('created','received')"
+        "SELECT COUNT(*) FROM wms.inbound_orders WHERE tenant_id = $1::uuid AND deleted_at IS NULL AND status IN ('created','received')"
     ))
+    .bind(tenant_id)
     .fetch_one(&mut **txn)
     .await
     .unwrap_or_else(|e| {
@@ -129,8 +136,9 @@ pub async fn get_wms_dashboard(
 
     let pending_outbound: i64 = sqlx::query_scalar(only_own_schema_query!(
         "wms",
-        "SELECT COUNT(*) FROM wms.outbound_orders WHERE deleted_at IS NULL AND status IN ('created','confirmed','picking','packing','shipping')"
+        "SELECT COUNT(*) FROM wms.outbound_orders WHERE tenant_id = $1::uuid AND deleted_at IS NULL AND status IN ('created','confirmed','picking','packing','shipping')"
     ))
+    .bind(tenant_id)
     .fetch_one(&mut **txn)
     .await
     .unwrap_or_else(|e| {
@@ -141,8 +149,9 @@ pub async fn get_wms_dashboard(
     // 库位利用率：取仓库存量利用率均值（无数据则 0）
     let utilization_row = sqlx::query(only_own_schema_query!(
         "wms",
-        "SELECT AVG(utilization_rate)::float8 AS avg_util FROM wms.warehouses WHERE deleted_at IS NULL"
+        "SELECT AVG(utilization_rate)::float8 AS avg_util FROM wms.warehouses WHERE tenant_id = $1::uuid AND deleted_at IS NULL"
     ))
+    .bind(tenant_id)
     .fetch_one(&mut **txn)
     .await;
     let location_utilization: f64 = utilization_row
@@ -158,10 +167,11 @@ pub async fn get_wms_dashboard(
         r#"
         SELECT to_char(created_at, 'MM-DD') AS day, COUNT(*) AS cnt
         FROM wms.inbound_orders
-        WHERE deleted_at IS NULL AND created_at >= CURRENT_DATE - INTERVAL '7 days'
+        WHERE tenant_id = $1::uuid AND deleted_at IS NULL AND created_at >= CURRENT_DATE - INTERVAL '7 days'
         GROUP BY 1 ORDER BY 1
         "#
     ))
+    .bind(tenant_id)
     .fetch_all(&mut **txn)
     .await
     {
@@ -186,10 +196,11 @@ pub async fn get_wms_dashboard(
         r#"
         SELECT to_char(created_at, 'MM-DD') AS day, COUNT(*) AS cnt
         FROM wms.outbound_orders
-        WHERE deleted_at IS NULL AND created_at >= CURRENT_DATE - INTERVAL '7 days'
+        WHERE tenant_id = $1::uuid AND deleted_at IS NULL AND created_at >= CURRENT_DATE - INTERVAL '7 days'
         GROUP BY 1 ORDER BY 1
         "#
     ))
+    .bind(tenant_id)
     .fetch_all(&mut **txn)
     .await
     {
@@ -233,6 +244,7 @@ pub async fn get_wms_dashboard(
 pub async fn list_inventory(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Query(params): Query<InventoryPaginationParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<ListResponse<serde_json::Value>> {
@@ -245,10 +257,13 @@ pub async fn list_inventory(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
-
     let search_pattern = params.search.as_deref().map(|s| format!("%{}%", s));
     let status_filter = match params.status.as_deref() {
         Some(raw) if raw != "all" && !raw.trim().is_empty() => {
@@ -274,7 +289,8 @@ pub async fn list_inventory(
                batch_number, lot_number, expiry_date, supplier_name, total_value,
                created_at, updated_at
         FROM wms.inventory
-        WHERE ($1::text IS NULL OR material_name ILIKE $1 OR material_code ILIKE $1)
+        WHERE tenant_id = $7::uuid
+          AND ($1::text IS NULL OR material_name ILIKE $1 OR material_code ILIKE $1)
           AND ($2::text IS NULL OR quality_status = $2)
           AND quality_status = ANY($6::text[])
           AND ($3::uuid IS NULL OR warehouse_id = $3)
@@ -289,6 +305,7 @@ pub async fn list_inventory(
     .bind(page_size)
     .bind(offset)
     .bind(&canonical_statuses)
+    .bind(tenant_id)
     .fetch_all(&mut **txn)
     .await;
 
@@ -298,7 +315,8 @@ pub async fn list_inventory(
                 "wms",
                 r#"
                 SELECT COUNT(*) FROM wms.inventory
-                WHERE ($1::text IS NULL OR material_name ILIKE $1 OR material_code ILIKE $1)
+                WHERE tenant_id = $5::uuid
+                  AND ($1::text IS NULL OR material_name ILIKE $1 OR material_code ILIKE $1)
                   AND ($2::text IS NULL OR quality_status = $2)
                   AND quality_status = ANY($4::text[])
                   AND ($3::uuid IS NULL OR warehouse_id = $3)
@@ -309,6 +327,7 @@ pub async fn list_inventory(
             .bind(status_filter)
             .bind(warehouse_id)
             .bind(&canonical_statuses)
+            .bind(tenant_id)
             .fetch_one(&mut **txn)
             .await;
 
@@ -468,6 +487,7 @@ pub async fn create_inventory(
 pub async fn get_inventory(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
@@ -480,6 +500,10 @@ pub async fn get_inventory(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let canonical_statuses: Vec<String> = InventoryQualityStatus::DB_VALUES
         .iter()
         .map(|value| (*value).to_string())
@@ -493,11 +517,12 @@ pub async fn get_inventory(
                batch_number, lot_number, expiry_date, supplier_name, supplier_code, 
                purchase_price, total_value, last_movement_date, last_movement_type,
                created_at, updated_at
-        FROM wms.inventory WHERE id = $1 AND quality_status = ANY($2::text[]) AND deleted_at IS NULL
+        FROM wms.inventory WHERE id = $1 AND tenant_id = $3 AND quality_status = ANY($2::text[]) AND deleted_at IS NULL
         "#
     ))
     .bind(id)
     .bind(&canonical_statuses)
+    .bind(tenant_id)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -929,6 +954,7 @@ pub async fn delete_inventory(
 pub async fn list_low_stock_inventory(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
@@ -940,6 +966,10 @@ pub async fn list_low_stock_inventory(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
@@ -947,7 +977,8 @@ pub async fn list_low_stock_inventory(
                available_quantity, min_quantity, max_quantity, reorder_point, warehouse_id, location_id,
                quality_status as status, created_at, updated_at
         FROM wms.inventory
-        WHERE deleted_at IS NULL
+        WHERE tenant_id = $1::uuid
+          AND deleted_at IS NULL
           AND (
                 (min_quantity IS NOT NULL AND quantity <= min_quantity)
              OR (reorder_point IS NOT NULL AND available_quantity <= reorder_point)
@@ -955,6 +986,7 @@ pub async fn list_low_stock_inventory(
         ORDER BY quantity ASC
         "#
     ))
+    .bind(tenant_id)
     .fetch_all(&mut **txn)
     .await;
 
@@ -992,6 +1024,7 @@ pub async fn list_low_stock_inventory(
 pub async fn list_inventory_by_warehouse(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Path(warehouse_id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
@@ -1004,6 +1037,10 @@ pub async fn list_inventory_by_warehouse(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
@@ -1012,11 +1049,12 @@ pub async fn list_inventory_by_warehouse(
                quality_status as status, batch_number, expiry_date, total_value,
                quantity::float8 AS quantity_f8, total_value::float8 AS total_value_f8
         FROM wms.inventory
-        WHERE warehouse_id = $1 AND deleted_at IS NULL
+        WHERE tenant_id = $2::uuid AND warehouse_id = $1 AND deleted_at IS NULL
         ORDER BY material_code ASC
         "#
     ))
     .bind(warehouse_id)
+    .bind(tenant_id)
     .fetch_all(&mut **txn)
     .await;
 
@@ -1090,6 +1128,7 @@ fn round2(value: f64) -> f64 {
 pub async fn get_inventory_statistics(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Query(params): Query<InventoryPaginationParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
@@ -1104,6 +1143,10 @@ pub async fn get_inventory_statistics(
     }
 
     let warehouse_id = params.warehouse_id;
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     // 口径说明（与 wms 报表页字段一一对应，避免前端读不到键而永远显示 0）：
     // - total_items      库存行数；total_sku_count 物料去重数；warehouse_count / location_count 覆盖范围
@@ -1133,7 +1176,8 @@ pub async fn get_inventory_statistics(
                     WHERE max_quantity IS NOT NULL AND quantity > max_quantity
                 )::bigint AS over_stock_count
             FROM wms.inventory
-            WHERE ($1::uuid IS NULL OR warehouse_id = $1)
+            WHERE tenant_id = $2::uuid
+              AND ($1::uuid IS NULL OR warehouse_id = $1)
               AND deleted_at IS NULL
         ),
         flow AS (
@@ -1143,7 +1187,8 @@ pub async fn get_inventory_statistics(
                 COALESCE(SUM(quantity) FILTER (WHERE movement_type = 'outbound'), 0)::float8
                     AS outbound_quantity
             FROM wms.inventory_movements
-            WHERE status = 'completed'
+            WHERE tenant_id = $2::uuid
+              AND status = 'completed'
               AND performed_at >= NOW() - INTERVAL '12 months'
               AND ($1::uuid IS NULL OR from_warehouse_id = $1 OR to_warehouse_id = $1)
         )
@@ -1152,6 +1197,7 @@ pub async fn get_inventory_statistics(
         "#
     ))
     .bind(warehouse_id)
+    .bind(tenant_id)
     .fetch_one(&mut **txn)
     .await;
 
@@ -1237,6 +1283,7 @@ pub async fn get_inventory_statistics(
 pub async fn get_abc_analysis(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
@@ -1248,6 +1295,10 @@ pub async fn get_abc_analysis(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     let result = sqlx::query(only_own_schema_query!(
         "wms",
@@ -1257,11 +1308,13 @@ pub async fn get_abc_analysis(
             material_name,
             SUM(total_value) as value
         FROM wms.inventory
-        WHERE deleted_at IS NULL
+        WHERE tenant_id = $1::uuid
+          AND deleted_at IS NULL
         GROUP BY material_code, material_name
         ORDER BY value DESC
         "#
     ))
+    .bind(tenant_id)
     .fetch_all(&mut **txn)
     .await;
 
@@ -1345,6 +1398,7 @@ pub async fn get_abc_analysis(
 pub async fn get_turnover(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
@@ -1356,6 +1410,10 @@ pub async fn get_turnover(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     let result = sqlx::query(only_own_schema_query!(
         "wms",
@@ -1365,12 +1423,14 @@ pub async fn get_turnover(
             COUNT(*) as transaction_count,
             SUM(quantity) as total_quantity
         FROM wms.inventory
-        WHERE deleted_at IS NULL
+        WHERE tenant_id = $1::uuid
+          AND deleted_at IS NULL
           AND created_at >= NOW() - INTERVAL '6 months'
         GROUP BY DATE_TRUNC('month', created_at)
         ORDER BY period ASC
         "#
     ))
+    .bind(tenant_id)
     .fetch_all(&mut **txn)
     .await;
 
@@ -1423,6 +1483,7 @@ pub async fn get_turnover(
 pub async fn get_value_by_warehouse(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
@@ -1434,6 +1495,10 @@ pub async fn get_value_by_warehouse(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     let result = sqlx::query(only_own_schema_query!(
         "wms",
@@ -1445,11 +1510,13 @@ pub async fn get_value_by_warehouse(
             COUNT(*) as item_count
         FROM wms.inventory i
         LEFT JOIN wms.warehouses w ON i.warehouse_id = w.id
-        WHERE i.deleted_at IS NULL
+        WHERE i.tenant_id = $1::uuid
+          AND i.deleted_at IS NULL
         GROUP BY i.warehouse_id, w.name
         ORDER BY total_value DESC
         "#
     ))
+    .bind(tenant_id)
     .fetch_all(&mut **txn)
     .await;
 
