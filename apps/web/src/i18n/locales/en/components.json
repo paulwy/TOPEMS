@@ -698,7 +698,14 @@
       "k46": "Cancel",
       "k47": "Project Complete",
       "k48": "Cancel",
-      "k49": "(Approval)"
+      "k49": "(Approval)",
+      "k50": "Confirm Order",
+      "k51": "Start Picking",
+      "k52": "Start Packing",
+      "k53": "Back to Picking",
+      "k54": "Ship",
+      "k55": "Complete Order",
+      "k56": "Cancel Order"
     },
     "protected_route": {
       "k0": "Loading...",

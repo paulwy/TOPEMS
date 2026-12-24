@@ -5,6 +5,7 @@ import { outboundOrderApi } from '@/api/wms/outbound';
 import type { OutboundOrder } from '@/api/wms/types';
 import { WmsStatusBadge, WmsFSMActionButtons } from '@/components/wms';
 import { DetailPageTemplate } from '@/components/templates';
+import { useAuth } from '@/hooks/useAuth';
 import i18n from '@/i18n';
 
 const OUTBOUND_STAGES = ['created', 'confirmed', 'picking', 'packing', 'shipping', 'completed'];
@@ -86,6 +87,8 @@ function StageProgress({ stageIndex }: { stageIndex: number }) {
 
 export default function WmsOutboundDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
+  const operator = user?.username ?? 'unknown';
   const [order, setOrder] = useState<OutboundOrder | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -126,11 +129,18 @@ export default function WmsOutboundDetailPage() {
           await outboundOrderApi.pick(id);
           break;
         case 'start_pack':
-          // pack 状态通过 update 或专用接口，暂用 update
-          await outboundOrderApi.update(id, { status: 'packing' });
+          // 打包必须走 /pack：通用更新明确拒绝改状态，之前传 status 必 400
+          await outboundOrderApi.pack(id);
+          break;
+        case 'start_approval':
+          await outboundOrderApi.startApproval(id, { operator });
+          break;
+        case 'approve':
+          await outboundOrderApi.approve(id, { operator });
           break;
         case 'reject_pack':
-          await outboundOrderApi.update(id, { status: 'picking' });
+          // packing → picking 是审批驳回回流，只能经审批接口
+          await outboundOrderApi.reject(id, { operator });
           break;
         case 'start_ship': {
           // 发货必须带明细：空数组会被后端拒绝，也会让单据「发货成功但库存不动」。
@@ -153,7 +163,8 @@ export default function WmsOutboundDetailPage() {
           await outboundOrderApi.complete(id);
           break;
         case 'cancel':
-          await outboundOrderApi.update(id, { status: 'cancelled' });
+          // 取消走专用接口，通用更新不带状态
+          await outboundOrderApi.cancel(id);
           break;
         default:
           console.warn(`Unknown action: ${action}`);

@@ -84,6 +84,16 @@ vi.mock('@/api/wms', () => ({
       delete: vi.fn().mockResolvedValue({ success: true }),
       confirm: vi.fn().mockResolvedValue({ success: true }),
       pick: vi.fn().mockResolvedValue({ success: true }),
+      listItems: vi.fn().mockResolvedValue({
+        success: true,
+        data: {
+          items: [
+            { id: 'it-1', requested_quantity: 5, shipped_quantity: 2 },
+            { id: 'it-2', requested_quantity: 3, shipped_quantity: 3 },
+          ],
+          total: 2,
+        },
+      }),
       ship: vi.fn().mockResolvedValue({ success: true }),
       complete: vi.fn().mockResolvedValue({ success: true }),
     },
@@ -163,7 +173,7 @@ describe('OutboundPage（ListPageTemplate 手写形态：统计卡 + crud 委托
     const confirmAction = props.crud.rowActions.find((a: { label: string }) =>
       a.label.includes('pages.outbound_page.k24')
     );
-    expect(confirmAction.show({ status: 'pending' })).toBe(true);
+    expect(confirmAction.show({ status: 'created' })).toBe(true);
     expect(confirmAction.show({ status: 'picking' })).toBe(false);
 
     await act(async () => {
@@ -187,7 +197,7 @@ describe('OutboundPage（ListPageTemplate 手写形态：统计卡 + crud 委托
       a.label.includes('pages.outbound_page.k25')
     );
     expect(pickAction.show({ status: 'confirmed' })).toBe(true);
-    expect(pickAction.show({ status: 'picking' })).toBe(true);
+    expect(pickAction.show({ status: 'picking' })).toBe(false);
 
     await act(async () => {
       pickAction.onClick({ id: 'ob-2' });
@@ -198,7 +208,7 @@ describe('OutboundPage（ListPageTemplate 手写形态：统计卡 + crud 委托
     });
   });
 
-  it('rowActions ship（picked/packing 行）→ wmsApi.ship(id, [])', async () => {
+  it('rowActions ship（shipping 行）→ 先拉明细再按剩余量发货', async () => {
     render(<OutboundPage />);
     await screen.findByTestId('list-page-template');
 
@@ -206,19 +216,23 @@ describe('OutboundPage（ListPageTemplate 手写形态：统计卡 + crud 委托
     const shipAction = props.crud.rowActions.find((a: { label: string }) =>
       a.label.includes('pages.outbound_page.k26')
     );
-    expect(shipAction.show({ status: 'picked' })).toBe(true);
-    expect(shipAction.show({ status: 'packing' })).toBe(true);
+    expect(shipAction.show({ status: 'shipping' })).toBe(true);
+    expect(shipAction.show({ status: 'packing' })).toBe(false);
 
     await act(async () => {
       shipAction.onClick({ id: 'ob-3' });
     });
     await waitFor(() => {
-      expect(wmsApi.outboundOrders.ship).toHaveBeenCalledWith('ob-3', []);
+      expect(wmsApi.outboundOrders.listItems).toHaveBeenCalledWith('ob-3');
+      // 只提交还有剩余量的行：it-1 剩余 3，it-2 已发满被过滤掉
+      expect(wmsApi.outboundOrders.ship).toHaveBeenCalledWith('ob-3', [
+        { item_id: 'it-1', shipped_quantity: 3 },
+      ]);
       expect(mockInvalidate).toHaveBeenCalled();
     });
   });
 
-  it('rowActions complete（shipped 行）→ wmsApi.complete + toast', async () => {
+  it('rowActions complete（shipping 行）→ wmsApi.complete + toast', async () => {
     render(<OutboundPage />);
     await screen.findByTestId('list-page-template');
 
@@ -226,7 +240,7 @@ describe('OutboundPage（ListPageTemplate 手写形态：统计卡 + crud 委托
     const completeAction = props.crud.rowActions.find((a: { label: string }) =>
       a.label.includes('pages.outbound_page.k27')
     );
-    expect(completeAction.show({ status: 'shipped' })).toBe(true);
+    expect(completeAction.show({ status: 'shipping' })).toBe(true);
     expect(completeAction.show({ status: 'pending' })).toBe(false);
 
     await act(async () => {

@@ -228,7 +228,20 @@ export default function OutboundPage() {
   const handleShip = React.useCallback(
     async (id: string) => {
       try {
-        const response = await wmsApi.outboundOrders.ship(id, []);
+        // 发货必须带明细：空数组会被后端拒绝（也会让单据「发货成功但库存不动」）。
+        // 列表页没有明细上下文，先拉明细再按剩余未发量整批提交，与详情页口径一致。
+        const itemsRes = await wmsApi.outboundOrders.listItems(id);
+        const shipItems = (itemsRes.data?.items ?? [])
+          .map((item) => ({
+            item_id: item.id,
+            shipped_quantity:
+              Number(item.requested_quantity) - Number(item.shipped_quantity ?? 0),
+          }))
+          .filter((item) => item.shipped_quantity > 0);
+        if (shipItems.length === 0) {
+          throw new Error(i18n.t('pages.wms_outbound_detail_page.ship_nothing_pending'));
+        }
+        const response = await wmsApi.outboundOrders.ship(id, shipItems);
         if (response.success) {
           addNotification({
             type: 'success',
@@ -286,28 +299,32 @@ export default function OutboundPage() {
         icon: <Check size={16} />,
         onClick: (row) => handleConfirm(row.id as string),
         color: 'info',
-        show: (row) => row.status === 'pending',
+        // 出库单初始态是 created，pending 不是合法状态，之前这个按钮永远不显示
+        show: (row) => row.status === 'created',
       },
       {
         label: i18n.t('pages.outbound_page.k25'),
         icon: <ClipboardList size={16} />,
         onClick: (row) => handlePick(row.id as string),
         color: 'info',
-        show: (row) => row.status === 'confirmed' || row.status === 'picking',
+        // /pick 只接受 confirmed 起始态；picking 时再点会 409
+        show: (row) => row.status === 'confirmed',
       },
       {
         label: i18n.t('pages.outbound_page.k26'),
         icon: <Truck size={16} />,
         onClick: (row) => handleShip(row.id as string),
         color: 'warning',
-        show: (row) => row.status === 'picked' || row.status === 'packing',
+        // 发货前置状态是 shipping（审批通过后）。picked/packing 都不是合法状态值
+        show: (row) => row.status === 'shipping',
       },
       {
         label: i18n.t('pages.outbound_page.k27'),
         icon: <Package size={16} />,
         onClick: (row) => handleComplete(row.id as string),
         color: 'success',
-        show: (row) => row.status === 'shipped',
+        // 完成同样从 shipping 起；后端会拦「还有明细未发货」的情况
+        show: (row) => row.status === 'shipping',
       },
     ],
     [handleConfirm, handlePick, handleShip, handleComplete]

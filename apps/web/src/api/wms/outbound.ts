@@ -76,6 +76,33 @@ export const outboundOrderApi = {
   complete: async (id: string): Promise<ApiResponse<OutboundOrder>> => {
     return apiClient.wms.post(`/outbound-orders/${id}/complete`);
   },
+
+  // 取消必须走专用接口：PUT /outbound-orders/{id} 带 status 会被后端拒绝
+  cancel: async (id: string): Promise<ApiResponse<{ id: string; status: string }>> => {
+    return apiClient.wms.post(`/outbound-orders/${id}/cancel`);
+  },
+
+  // packing → shipping 是审批迁移，只能经审批接口，不能直接改状态
+  startApproval: async (
+    id: string,
+    data: { operator: string; comment?: string }
+  ): Promise<ApiResponse<{ status: string; approval_started: boolean }>> => {
+    return apiClient.wms.post(`/outbound-orders/${id}/approval/start`, data);
+  },
+
+  approve: async (
+    id: string,
+    data: { operator: string; comment?: string }
+  ): Promise<ApiResponse<{ id: string; status: string }>> => {
+    return apiClient.wms.post(`/outbound-orders/${id}/approval/approve`, data);
+  },
+
+  reject: async (
+    id: string,
+    data: { operator: string; comment?: string }
+  ): Promise<ApiResponse<{ id: string; status: string }>> => {
+    return apiClient.wms.post(`/outbound-orders/${id}/approval/reject`, data);
+  },
 };
 
 export async function listOutboundOrders(
