@@ -387,6 +387,22 @@ gh api repos/paulwy/TOPEMS/actions/jobs/<job>/logs | grep -E "sccache-action|pre
 
 **排查顺手要看的**：`pgrep -u $(id -u) -x sccache` 拿到 PID 后，`tr '\0' '\n' < /proc/<pid>/environ | grep SCCACHE_DIR` 看现役服务端到底在用哪个目录 —— 这一条比任何日志都直接。
 
+**坑 C｜`sccache-guard.sh` 的覆盖盲区：`_tool` 副本还在用原始二进制。** guard 的职责是给宿主上每个 sccache 入口包一层（钉 `SCCACHE_DIR` + 吞 `--stop-server`），漏掉一个入口就等于没做。2026-12-24 实测三个漏点：
+
+| 漏点 | 后果 | 实测样本 |
+| --- | --- | --- |
+| glob 只写 `/opt/gh/runner-*/_work-*`，漏掉 `_work`（无序号） | WS03 四个 lane 的 `_tool/sccache` 保持 23242944B 原始二进制 | WS03 4/4 未包裹 |
+| glob 只扫 `/opt/gh`，漏掉 `/home/<user>/actions-runner-*` | WS04/WS06/WS08 的 `_tool` 副本未包裹 | WS06 `_tool` = 23242944B |
+| 「已归位」判据只看 `SCCACHE_DIR=…` 一行 | 宿主机手写的旧 wrapper（374B，还带 `SCCACHE_CACHE_SIZE=20G`）被当成已完成，`--stop-server` 永远没人挡 | WS04 五个 lane 全中 |
+
+现役 glob 用 `_work*`（同时匹配 `_work` 与 `_work-1`）+ 两个根，判据改成「目录对**且**已含 `--stop-server`」。另外加了自调用保护：`_tool` 里的入口若已是脚本而旁边没有 `sccache.real`，不再 `mv`（否则新 wrapper exec 旧 wrapper、旧 wrapper 再 exec 自己，死循环）。
+
+**坑 C 的临床表现不是报错，是「静默挂住」**：job 159201369344（`Rust Tests`，`topems-ws06-01`，2026-12-24T05:04Z）在 `Build tests with nextest` 里 05:21–05:31 正常逐个编译 svc crate，编到 `topems-server` 之后 **42 分钟零输出**，最后撞 step 级 `timeout-minutes: 60`，报 `The action 'Build tests with nextest' has timed out after 60 minutes.`，收尾时残留 8 对 rustc+sccache 孤儿进程。同一时间该宿主只有 2 条 lane、内存 58G 富余、无 OOM、盘速 963MB/s —— 不是资源不足，是共用 server 被别的入口停掉后，在编请求挂在已失效的连接上。**看到「超时」先查 guard 覆盖，别急着加预算。**
+
+**缓存目录口径**：不搞一次性迁移。默认 `/opt/gh/sccache`；哪台宿主的热缓存本来就在 `~/.cache/sccache`（WS03/WS04/WS06/WS08，31–51G），就在 `/etc/topems/sccache-guard.env` 里写 `SCCACHE_GUARD_DIR=/home/tykj/.cache/sccache` 沿用，靠 `sccache-guard.service` 的 `EnvironmentFile=-/etc/topems/sccache-guard.env` 生效。迁移目录等于把 50G 热缓存作废、给所有 Rust job 换成冷编译，收益为零。
+
+**部署面（2026-12-24）**：WS03/WS04/WS06/WS07/WS08/WS09/WS10 七台全部 `guard=3902B`、`wrapper` 含 `--stop-server`、`sccache-guard.timer=active`、`_tool` 副本 100% 已包裹（WS03 4/4、WS06 1/1、WS08 1/1、WS07 2/2、WS09 6/6、WS10 10/10、WS04 5/5）。**WS01 仍在覆盖外**（`wsl.exe` 需交互桌面会话，远程不可驱动），它上面 1 条 lane 只能等一次 RDP 登录手工装。
+
 ## 九、验收
 
 - 同一宿主并发 2 个以上 pg service job，连续 3 轮无 `port is already allocated`；

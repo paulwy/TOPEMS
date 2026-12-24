@@ -39,11 +39,33 @@ if [ -f /usr/local/bin/sccache.real ]; then
 fi
 
 # 2) 各 lane 的 _tool 副本（actions 按 lane 下载的 sccache）
-for bin in /opt/gh/runner-*/_work-*/_tool/sccache/*/x64/sccache; do
+# 三种布局都要扫：runner 装在 /opt/gh/runner-* 且 work 目录带序号（_work-1，WS07/09/10）、
+# 装在 /opt/gh/runner-* 但 work 目录不带序号（_work，WS03）、以及 work 目录挂在
+# /home/<user>/actions-runner-*/（WS04/WS06/WS08）。只按其中一种写 glob，另外两种的
+# _tool 副本就会保持原始二进制（23242944B），job 从那里调 `sccache --stop-server`
+# 就能真把同宿主共用 server 停掉，打挂其它 lane 正在跑的编译（2026-12-24 ws06 实测：
+# 「Build tests with nextest」在 topems-server 之后静默 42 分钟，到 60 分钟 step 上限
+# 被杀，残留 8 对 rustc+sccache 孤儿进程）。`_work*` 同时匹配 _work 与 _work-1。
+for bin in /opt/gh/runner-*/_work*/_tool/sccache/*/x64/sccache \
+           /home/*/actions-runner-*/_work*/_tool/sccache/*/x64/sccache; do
   [ -f "$bin" ] || continue
   d=$(dirname "$bin")
-  grep -q "SCCACHE_DIR=$CACHE_DIR" "$bin" 2>/dev/null && continue
-  [ -f "$d/sccache.real" ] || mv "$bin" "$d/sccache.real" 2>/dev/null || continue
+  # 只有「目录对 + 已经过滤 --stop-server」两件都满足才算已归位。早先宿主机上手写的
+  # 旧 wrapper 只钉了 SCCACHE_DIR（WS04 的 _tool 副本就是 374B 那种，还带 20G 的
+  # SCCACHE_CACHE_SIZE），只按目录串判断会把它们当成已完成，--stop-server 永远没人挡。
+  if grep -q "SCCACHE_DIR=$CACHE_DIR" "$bin" 2>/dev/null && grep -q -- "--stop-server" "$bin" 2>/dev/null; then
+    continue
+  fi
+  # 只在「当前是真正的二进制」时才把它改名成 sccache.real。如果它已经是个脚本
+  # （旧 wrapper）而旁边又没有 sccache.real，直接 mv 会让新 wrapper 去 exec 旧
+  # wrapper、旧 wrapper 又 exec 自己，变成自调用死循环。那种情况宁可跳过并在
+  # timer 日志里留不下痕迹，也不制造无限递归。
+  if [ ! -f "$d/sccache.real" ]; then
+    if [ "$(head -c 2 "$bin" 2>/dev/null)" = "#!" ]; then
+      continue
+    fi
+    mv "$bin" "$d/sccache.real" 2>/dev/null || continue
+  fi
   [ -f "$d/sccache.real" ] || continue
   mk_wrapper "$bin" "$d/sccache.real"
 done

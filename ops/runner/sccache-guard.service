@@ -2,4 +2,8 @@
 Description=sccache cache dir guard (host-wide single server)
 [Service]
 Type=oneshot
+# 缓存目录按宿主既有位置固定：默认 /opt/gh/sccache；宿主想沿用 ~/.cache/sccache
+# 就在 /etc/topems/sccache-guard.env 里写 SCCACHE_GUARD_DIR=...，不做一次性迁移
+# （迁移等于把 30–50G 热缓存作废、给所有 Rust job 换成冷编译）。
+EnvironmentFile=-/etc/topems/sccache-guard.env
 ExecStart=/usr/local/bin/sccache-guard.sh

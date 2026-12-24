@@ -737,11 +737,56 @@ jobs:
 
       - name: Build tests with nextest
         # 热 cache 35 分钟、冷编译 ~50 分钟（见 job 注释）；60 分钟只用来分「挂死」和「慢」。
+        # 2026-12-24 补记：这条上限同时是**静默挂住**的分界。job 159201369344（ws06-01）
+        # 编到 topems-server 之后 42 分钟零输出、残留 8 对 rustc+sccache 孤儿进程，最后撞
+        # 的就是这条 60 分钟，而宿主内存/盘速/并发都富余 —— 真因是宿主 sccache 入口没被
+        # guard 包全，共用 server 被别的 lane 停掉（见 docs/ci/runner-hardening.md 坑 C）。
+        # 所以撞到这里先看下面的「Snapshot」与「Diagnose」两步，别先加预算。
         timeout-minutes: 60
         run: |
           ARGS="${{ steps.affected.outputs.args }}"
           [ -n "$ARGS" ] || ARGS="--workspace"
           cargo nextest run $ARGS --no-run
+
+      - name: Snapshot sccache after build
+        # 只记录不判定：命中率个位数基本等于「这台机器绕过了缓存」（目录漂移 / server 被
+        # 重启），与 runner-hardening 的坑 B/C 对应。放在构建之后，和前后的 Pre-flight 对照。
+        # 故意不用 continue-on-error：这条只是 echo，取不到就 echo 取不到，末行 true 收口，
+        # 不需要也不该进汇总判定。
+        if: always()
+        run: |
+          set +e
+          echo "== sccache after build =="
+          sccache --show-stats 2>/dev/null | \
+            grep -E 'Compile requests|Compile requests executed|Cache hits |Cache misses |Cache hits rate|Cache location|Max cache size' || \
+            echo "sccache --show-stats 取不到（server 可能已被停）"
+          true
+
+      - name: Diagnose on failure (host / sccache / ps)
+        # 只在失败/超时后跑：把「当时这台机器什么样」一次性钉进日志，避免下次又靠猜。
+        # 关键三项：现役 server 的 SCCACHE_DIR（有没有被漂移）、wrapper 有没有吞
+        # --stop-server（guard 覆盖）、以及残活的 rustc/sccache 进程数（是不是挂在编译上）。
+        if: failure()
+        run: |
+          set +e
+          echo "== host =="; date -u; uptime; nproc; free -h; df -h /
+          echo "== sccache stats =="; sccache --show-stats 2>&1 | head -30
+          echo "== sccache server =="
+          pid=$(pgrep -u "$(id -u)" -x sccache 2>/dev/null | head -1)
+          [ -n "$pid" ] || pid=$(pgrep -u "$(id -u)" -f 'sccache.*--start-server' 2>/dev/null | head -1)
+          if [ -n "$pid" ]; then
+            echo "pid=$pid"
+            tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -E '^(SCCACHE_DIR|SCCACHE_CACHE_SIZE)=' || echo "读不到 server 环境"
+          else
+            echo "没有在跑的 sccache server（被 --stop-server 停过？）"
+          fi
+          echo "== wrapper =="
+          head -6 "$(command -v sccache)" 2>/dev/null
+          echo "== 进程 =="
+          echo "rustc=$(pgrep -c -x rustc) sccache=$(pgrep -c -f sccache | tr -d '\n')"
+          ps -eo etimes,pcpu,pmem,comm --sort=-pcpu 2>/dev/null | head -12
+          echo "== 内核尾部 =="; (dmesg -T 2>/dev/null || true) | tail -15
+          true
 
       - name: Run unit tests with nextest (no database required)
         # 常态 3–4 分钟；15 分钟兜住 hang 住的用例，别让它吃掉整 job 预算。
