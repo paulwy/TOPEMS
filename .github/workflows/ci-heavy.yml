@@ -599,7 +599,16 @@ jobs:
   rust-test:
     name: Rust Tests
     needs: [changes, rust-lint, cargo-check]
-    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    # [2026-12-24] 从「rust 或 ci 有改动」收窄成「rust 有改动」。
+    # 起因：本 PR 只动 ops/runner/*.sh + .github/workflows/ci-heavy.yml + docs，
+    # `ci == 'true'` 就把这条作业拉起来，而 `rust-affected.mjs` 对「没有 Rust 文件变更」
+    # 的输入回落到 `--workspace`，于是 `cargo nextest run --workspace --no-run`
+    # 在一条 CPUQuota=400%（4 核）的 lane 上从头编了整仓 29 个 crate 的测试目标，
+    # 45 分钟才编完 lib、之后的测试目标编不完，连续两轮撞 60 分钟 step 上限
+    # （job 159606542446 / topems-ws09-03，Diagnose 实测 nproc=4、sccache 0 error）。
+    # 编译正确性本来就由 Gate L（cargo check --all-targets -D warnings）与 Rust Lint
+    # 在 ci 改动时兜住，这里再把整仓测试目标编一遍纯属浪费；真跑用例留给 rust 改动。
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     # [2026-12-13] 60 → 120：同一 sha 上冷编译要到 ~50 分钟才走完「Build tests」，
     # 之后还要跑「Initialize test schema」+ 集成用例，60 分钟预算连续两轮被 cancel
@@ -737,11 +746,56 @@ jobs:
 
       - name: Build tests with nextest
         # 热 cache 35 分钟、冷编译 ~50 分钟（见 job 注释）；60 分钟只用来分「挂死」和「慢」。
+        # 2026-12-24 补记：这条上限同时是**静默挂住**的分界。job 159201369344（ws06-01）
+        # 编到 topems-server 之后 42 分钟零输出、残留 8 对 rustc+sccache 孤儿进程，最后撞
+        # 的就是这条 60 分钟，而宿主内存/盘速/并发都富余 —— 真因是宿主 sccache 入口没被
+        # guard 包全，共用 server 被别的 lane 停掉（见 docs/ci/runner-hardening.md 坑 C）。
+        # 所以撞到这里先看下面的「Snapshot」与「Diagnose」两步，别先加预算。
         timeout-minutes: 60
         run: |
           ARGS="${{ steps.affected.outputs.args }}"
           [ -n "$ARGS" ] || ARGS="--workspace"
           cargo nextest run $ARGS --no-run
+
+      - name: Snapshot sccache after build
+        # 只记录不判定：命中率个位数基本等于「这台机器绕过了缓存」（目录漂移 / server 被
+        # 重启），与 runner-hardening 的坑 B/C 对应。放在构建之后，和前后的 Pre-flight 对照。
+        # 故意不用 continue-on-error：这条只是 echo，取不到就 echo 取不到，末行 true 收口，
+        # 不需要也不该进汇总判定。
+        if: always()
+        run: |
+          set +e
+          echo "== sccache after build =="
+          sccache --show-stats 2>/dev/null | \
+            grep -E 'Compile requests|Compile requests executed|Cache hits |Cache misses |Cache hits rate|Cache location|Max cache size' || \
+            echo "sccache --show-stats 取不到（server 可能已被停）"
+          true
+
+      - name: Diagnose on failure (host / sccache / ps)
+        # 只在失败/超时后跑：把「当时这台机器什么样」一次性钉进日志，避免下次又靠猜。
+        # 关键三项：现役 server 的 SCCACHE_DIR（有没有被漂移）、wrapper 有没有吞
+        # --stop-server（guard 覆盖）、以及残活的 rustc/sccache 进程数（是不是挂在编译上）。
+        if: failure()
+        run: |
+          set +e
+          echo "== host =="; date -u; uptime; nproc; free -h; df -h /
+          echo "== sccache stats =="; sccache --show-stats 2>&1 | head -30
+          echo "== sccache server =="
+          pid=$(pgrep -u "$(id -u)" -x sccache 2>/dev/null | head -1)
+          [ -n "$pid" ] || pid=$(pgrep -u "$(id -u)" -f 'sccache.*--start-server' 2>/dev/null | head -1)
+          if [ -n "$pid" ]; then
+            echo "pid=$pid"
+            tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -E '^(SCCACHE_DIR|SCCACHE_CACHE_SIZE)=' || echo "读不到 server 环境"
+          else
+            echo "没有在跑的 sccache server（被 --stop-server 停过？）"
+          fi
+          echo "== wrapper =="
+          head -6 "$(command -v sccache)" 2>/dev/null
+          echo "== 进程 =="
+          echo "rustc=$(pgrep -c -x rustc) sccache=$(pgrep -c -f sccache | tr -d '\n')"
+          ps -eo etimes,pcpu,pmem,comm --sort=-pcpu 2>/dev/null | head -12
+          echo "== 内核尾部 =="; (dmesg -T 2>/dev/null || true) | tail -15
+          true
 
       - name: Run unit tests with nextest (no database required)
         # 常态 3–4 分钟；15 分钟兜住 hang 住的用例，别让它吃掉整 job 预算。
@@ -1088,6 +1142,29 @@ jobs:
         run: |
           set -uo pipefail
           RESULTS="${{ needs.rust-smoke.result }} ${{ needs.rust-lint.result }} ${{ needs.cargo-check.result }} ${{ needs.mes-online-check.result }} ${{ needs.cargo-test.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }}"
+          # 本轮「本该真跑」的长跑作业：changes 判定有相关改动、且没显式 skip_rust、
+          # 且不是 push 到分支（push 分支上这批作业按条件整组跳过，不构成假绿）。
+          # 2026-12-24 实测的洞：Rust Lint 撞 75 分钟 job 上限被记成 cancelled（1/9），
+          # 按「cancelled 过半才判红」的旧口径直接放行，而 needs 它才启动的 Rust Tests
+          # 变成 skipped —— 整条 Rust 链一行没跑，`Heavy Verdict · 长跑汇总` 却是绿的。
+          # 长跑门禁的汇总绝不能比被它汇总的作业更宽松：本该跑的核心作业只要不是 success
+          # （含 skipped / cancelled / failure / timed_out），就判红，宁可重跑一次。
+          #
+          # 核心集合按改动类别分档，与各作业自己的 if 对齐（别把「按设计跳过」也判红）：
+          #   rust 有改动 → rust-smoke / rust-lint / cargo-check / rust-test 全要 success
+          #   只有 ci 改动 → rust-smoke / rust-lint / cargo-check（rust-test 按设计不跑）
+          PUSHED_BRANCH="${{ github.event_name == 'push' && github.ref_type == 'branch' }}"
+          SKIP_RUST="${{ inputs.skip_rust == true }}"
+          RUST_CHANGED="${{ needs.changes.outputs.rust == 'true' }}"
+          CI_CHANGED="${{ needs.changes.outputs.ci == 'true' }}"
+          CORE_RESULTS=""
+          if [ "$PUSHED_BRANCH" != "true" ] && [ "$SKIP_RUST" != "true" ]; then
+            if [ "$RUST_CHANGED" = "true" ]; then
+              CORE_RESULTS="${{ needs.rust-smoke.result }} ${{ needs.rust-lint.result }} ${{ needs.cargo-check.result }} ${{ needs.rust-test.result }}"
+            elif [ "$CI_CHANGED" = "true" ]; then
+              CORE_RESULTS="${{ needs.rust-smoke.result }} ${{ needs.rust-lint.result }} ${{ needs.cargo-check.result }}"
+            fi
+          fi
           FAILED=false
           CANCELLED=0
           TOTAL=0
@@ -1097,6 +1174,10 @@ jobs:
               failure|timed_out) FAILED=true ;;
               cancelled) CANCELLED=$((CANCELLED + 1)) ;;
             esac
+          done
+          CORE_BAD=""
+          for r in $CORE_RESULTS; do
+            [ "$r" = "success" ] || CORE_BAD="$CORE_BAD $r"
           done
           {
             echo "## CI Heavy · 长跑汇总"
@@ -1113,10 +1194,16 @@ jobs:
             echo "| Rust Audit | ${{ needs.rust-audit.result }} |"
             echo "| Cargo Deny | ${{ needs.cargo-deny.result }} |"
             echo ""
+            echo "本该真跑的核心作业：${CORE_RESULTS:-（无 —— push 到分支 / skip_rust / 无 rust·ci 改动）}"
+            [ -z "$CORE_BAD" ] || echo "未通过的核心作业：${CORE_BAD}"
             echo "本 workflow 为 cancel-in-progress: false —— PR 上不会被新 push 打断。"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$FAILED" = "true" ]; then
             echo "❌ 长跑门禁有失败" >&2
+            exit 1
+          fi
+          if [ -n "$CORE_BAD" ]; then
+            echo "❌ 核心长跑作业未成功（不能当绿）：${CORE_BAD}" >&2
             exit 1
           fi
           if [ "$CANCELLED" -gt 0 ] && [ $((CANCELLED * 2)) -ge "$TOTAL" ]; then
