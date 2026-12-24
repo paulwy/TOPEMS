@@ -17,24 +17,52 @@
 # sccache-guard.timer 每分钟跑一次，新自举出来的 lane 也会被纠正。
 set -u
 
+# 宿主自己的缓存目录口径写在 /etc/topems/sccache-guard.env（systemd 用 EnvironmentFile 读）。
+# 这里再读一次，是为了让「人手工 bash sccache-guard.sh」与 timer 跑出口径一致——
+# 2026-12-24 ws04 实测：手工跑不带 env 时 CACHE_DIR 落回 /opt/gh/sccache，
+# 于是把钉在 ~/.cache/sccache 的 wrapper 全部翻成 /opt，下一分钟 timer 又翻回来，来回抖。
+if [ -z "${SCCACHE_GUARD_DIR:-}" ] && [ -r /etc/topems/sccache-guard.env ]; then
+  # shellcheck disable=SC1091
+  . /etc/topems/sccache-guard.env
+fi
+
 CACHE_DIR="${SCCACHE_GUARD_DIR:-/opt/gh/sccache}"
 CACHE_SIZE="${SCCACHE_GUARD_SIZE:-50G}"
 
 mkdir -p "$CACHE_DIR"
 
 mk_wrapper() { # $1=wrapper 路径  $2=真实二进制路径
+  # 必须原子落盘：timer 每分钟跑一次，而 cargo 随时可能 exec 这个路径。
+  # 直接 `> "$1"` 会在文件被截断/重写的瞬间让并发 exec 拿到
+  #   could not execute process `sccache ...` (never executed): Text file busy (os error 26)
+  # 2026-12-24 ws07 实测：Rust Tests 的 `Build tests with nextest` 就是被这一下打成
+  # 硬失败的（不是超时）。写同目录临时文件 + rename 是原子替换，exec 要么看到旧 inode
+  # 要么看到新 inode，不存在半写窗口。
+  local tmp="$1.tmp.$$"
   printf '%s\n' \
     '#!/usr/bin/env bash' \
     "export SCCACHE_DIR=$CACHE_DIR" \
     "export SCCACHE_CACHE_SIZE=$CACHE_SIZE" \
     '# 共用 server 不允许被单个 job 停掉（会连带打断同宿主其它 lane 的在编任务）' \
     'for a in "$@"; do [ "$a" = "--stop-server" ] && exit 0; done' \
-    "exec $2 \"\$@\"" > "$1"
-  chmod +x "$1"
+    "exec $2 \"\$@\"" > "$tmp" || return 1
+  chmod +x "$tmp" || { rm -f "$tmp"; return 1; }
+  mv -f "$tmp" "$1"
+}
+
+# 已归位判据：目录钉对了（SCCACHE_DIR=$CACHE_DIR）且 --stop-server 被过滤。
+# 两件都满足就不要重写——重写本身是有代价的（见 mk_wrapper 的原子写注释）。
+is_wrapped() { # $1=wrapper 路径
+  [ -f "$1" ] || return 1
+  grep -q "SCCACHE_DIR=$CACHE_DIR" "$1" 2>/dev/null || return 1
+  grep -q -- "--stop-server" "$1" 2>/dev/null || return 1
+  return 0
 }
 
 # 1) 系统 PATH 里的入口
-if [ -f /usr/local/bin/sccache.real ]; then
+# 2026-12-24 教训：这一段原先无条件 mk_wrapper，等于每分钟重写一次
+# /usr/local/bin/sccache，把「wrapper 本身」变成宿主机上最脆的一环。
+if [ -f /usr/local/bin/sccache.real ] && ! is_wrapped /usr/local/bin/sccache; then
   mk_wrapper /usr/local/bin/sccache /usr/local/bin/sccache.real
 fi
 
@@ -53,7 +81,7 @@ for bin in /opt/gh/runner-*/_work*/_tool/sccache/*/x64/sccache \
   # 只有「目录对 + 已经过滤 --stop-server」两件都满足才算已归位。早先宿主机上手写的
   # 旧 wrapper 只钉了 SCCACHE_DIR（WS04 的 _tool 副本就是 374B 那种，还带 20G 的
   # SCCACHE_CACHE_SIZE），只按目录串判断会把它们当成已完成，--stop-server 永远没人挡。
-  if grep -q "SCCACHE_DIR=$CACHE_DIR" "$bin" 2>/dev/null && grep -q -- "--stop-server" "$bin" 2>/dev/null; then
+  if is_wrapped "$bin"; then
     continue
   fi
   # 只在「当前是真正的二进制」时才把它改名成 sccache.real。如果它已经是个脚本

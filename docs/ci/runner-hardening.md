@@ -401,7 +401,21 @@ gh api repos/paulwy/TOPEMS/actions/jobs/<job>/logs | grep -E "sccache-action|pre
 
 **缓存目录口径**：不搞一次性迁移。默认 `/opt/gh/sccache`；哪台宿主的热缓存本来就在 `~/.cache/sccache`（WS03/WS04/WS06/WS08，31–51G），就在 `/etc/topems/sccache-guard.env` 里写 `SCCACHE_GUARD_DIR=/home/tykj/.cache/sccache` 沿用，靠 `sccache-guard.service` 的 `EnvironmentFile=-/etc/topems/sccache-guard.env` 生效。迁移目录等于把 50G 热缓存作废、给所有 Rust job 换成冷编译，收益为零。
 
-**部署面（2026-12-24）**：WS03/WS04/WS06/WS07/WS08/WS09/WS10 七台全部 `guard=3902B`、`wrapper` 含 `--stop-server`、`sccache-guard.timer=active`、`_tool` 副本 100% 已包裹（WS03 4/4、WS06 1/1、WS08 1/1、WS07 2/2、WS09 6/6、WS10 10/10、WS04 5/5）。**WS01 仍在覆盖外**（`wsl.exe` 需交互桌面会话，远程不可驱动），它上面 1 条 lane 只能等一次 RDP 登录手工装。
+**部署面（2026-12-24）**：WS03/WS04/WS06/WS07/WS08/WS09/WS10 七台全部 `guard=5056B`（v5，含坑 D 的幂等 + 原子写修复）、`wrapper` 含 `--stop-server`、`sccache-guard.timer=active`、`_tool` 副本 100% 已包裹（WS03 4/4、WS06 1/1、WS08 1/1、WS07 2/2、WS09 6/6、WS10 10/10、WS04 5/5）。**WS01 仍在覆盖外**（`wsl.exe` 需交互桌面会话，远程不可驱动），它上面 1 条 lane 只能等一次 RDP 登录手工装。
+
+**坑 D｜guard 自己每分钟重写 wrapper，把 `exec sccache` 打成 `Text file busy`。** 这是 v4（只补盲区）自带的回归，2026-12-24 当晚被新加的 `Diagnose on failure` 步骤当场抓到：
+
+```
+error: could not compile `topems-hrm` (test "payroll_calculate_db_tests")
+Caused by: could not execute process `sccache .../rustc ...` (never executed)
+Caused by: Text file busy (os error 26)
+```
+
+- 现场：job `159528595936`（`Rust Tests`，`topems-ws07-02`，2026-12-24T15:15Z）。这次**不是超时**，是硬失败；同一份诊断里 `sccache server = 没有在跑的 sccache server`，而 `stat /usr/local/bin/sccache` 的 mtime 是「刚刚」——每分钟变一次。
+- 根因：v4 的 `mk_wrapper` 对 `/usr/local/bin/sccache` 这一段是**无条件**调用（`_tool` 副本那段有幂等判据，这段漏了），而落盘用的是 `> "$1"` 原地截断重写。timer 每 60 秒跑一次，于是每分钟都有一小段「文件正在被写」的窗口，cargo 恰好在这一瞬 `exec sccache` 就吃到 `ETXTBSY`。宿主机上最稳的入口，被 guard 自己变成了最脆的一环。
+- 修法（v5）：① 给 `/usr/local/bin` 段补上同一套幂等判据（目录对**且**含 `--stop-server` 才跳过）；② 落盘改「同目录临时文件 + `chmod +x` + `mv -f`」，rename 是原子替换，`exec` 要么看到旧 inode、要么看到新 inode，不存在半写窗口；③ 脚本自己读 `/etc/topems/sccache-guard.env`，避免「人手工 `bash sccache-guard.sh`」与 timer 口径不一致把 wrapper 在 `/opt` 与 `~/.cache` 之间来回翻。
+- 判别口诀：**`stat -c %y /usr/local/bin/sccache` 每分钟都在变 = 坑 D**；正常应长期不变。验收要看「跨一个 timer 周期 mtime 完全不变」，而不是「看文件内容对不对」。
+- 与坑 C 的关系：坑 C 是「有入口没包住，`--stop-server` 保留真语义」→ 表现为静默挂住/60 分钟超时；坑 D 是「包得过头，每分钟重写」→ 表现为瞬时 `ETXTBSY` 硬失败。两者都指向同一句：**`sccache` 的宿主侧入口既不能漏，也不能抖动。**
 
 ## 九、验收
 
