@@ -125,6 +125,10 @@ selftest() {
   # 评审点 3 的反证：白名单只收 .sh。同名的 .mjs/.py 必须落 full（降级路径只有 shellcheck）。
   _t '同名非 .sh 脚本 -> full（评审点 3）'          full  scripts/pr-infra-report.mjs
   _t '只改 python 运维脚本 -> full'                 full  scripts/audit_permission_codes.py
+  # 评审阻断（2026-12-24）：改名把旧路径藏进 previous_filename 时，只读 filename 会让
+  # 「门禁改名成白名单名」判 light。--pr 模式已把 (.previous_filename // empty) 一并送进来，
+  # 这里用两条路径等价复现该模式：旧门禁名 + 新白名单名 → 必须 full。
+  _t '改名对（门禁旧名 + 白名单新名）-> full'        full  scripts/check-design-tokens.mjs scripts/topems.sh
   _t '空清单 -> full（读不到改动不降级）'           full  ""
 
   rm -rf "$tmp"
@@ -164,7 +168,12 @@ if [[ "$MODE" == "pr" ]]; then
   command -v gh >/dev/null 2>&1 || { echo "缺 gh 命令，读不到 PR 改动（调用方应退回 full）" >&2; exit 2; }
   api="pulls/$INPUT/files?per_page=100"
   [[ -n "$REPO" ]] && api="repos/$REPO/$api"
-  if ! files=$(gh api --paginate "$api" --jq '.[].filename' 2>/dev/null); then
+  # 改名必须把**旧路径**也送进判定（2026-12-24 评审阻断）：files API 的 `filename`
+  # 只有新路径，被改掉的原路径在 `previous_filename`。只读 filename 时
+  # `git mv scripts/check-design-tokens.mjs scripts/topems.sh` 只看得到白名单里的新名，
+  # 于是判 light → 重活全跳过，而那个真门禁再也不会在自己的 PR 上被校验。
+  # 旧路径几乎不可能落在 OPS_ALLOW 里，自然退回 full。
+  if ! files=$(gh api --paginate "$api" --jq '.[] | .filename, (.previous_filename // empty)' 2>/dev/null); then
     echo "读取 PR #$INPUT 的改动文件失败（token 缺 pull-requests:read？调用方应退回 full）" >&2
     exit 2
   fi
@@ -173,7 +182,7 @@ if [[ "$MODE" == "pr" ]]; then
   n_files=$(printf '%s\n' "$files" | grep -c . || true)
   if [[ "${n_files:-0}" -ge 3000 ]]; then
     echo "::warning::PR #$INPUT 改动文件 ≥3000（GitHub API 上限，清单可能被截断），退回全量"
-    echo "  清单   被截断的改动不参与判定，宁多跑不漏跑"
+    echo "  清单   取到 ${n_files} 行（含改名旧路径），被截断的改动不参与判定，宁多跑不漏跑"
     echo "VERDICT=full"
     exit 0
   fi

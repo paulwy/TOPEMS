@@ -449,14 +449,20 @@ jobs:
             ci_raw="${{ steps.filter.outputs.ci }}"
             verdict=full
             if [[ "$ci_raw" == "true" && "${{ github.event_name }}" == "pull_request" ]]; then
+              # VERDICT 只从 stdout 取（2> 单独落日志）：判据出错时若 stderr 里恰好带
+              # "VERDICT=" 字样，2>&1 合并会让它被当成结论（评审建议 4）。
+              err_log="$(mktemp)"
               if diff_out=$(bash scripts/ci/classify-pr-scripts.sh \
-                    --pr "${{ github.event.number }}" --repo "${{ github.repository }}" 2>&1); then
+                    --pr "${{ github.event.number }}" --repo "${{ github.repository }}" 2>"$err_log"); then
                 printf '%s\n' "$diff_out"
+                [[ -s "$err_log" ]] && sed 's/^/  stderr: /' "$err_log"
                 verdict=$(printf '%s\n' "$diff_out" | sed -n 's/^VERDICT=//p')
               else
                 printf '%s\n' "$diff_out"
+                [[ -s "$err_log" ]] && sed 's/^/  stderr: /' "$err_log"
                 echo "::warning::降级判定失败，本次按全量跑（宁多跑不漏跑）"
               fi
+              rm -f "$err_log"
             fi
             if [[ "$verdict" == "light" ]]; then
               echo "ci=false" >> "$GITHUB_OUTPUT"
