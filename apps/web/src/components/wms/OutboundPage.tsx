@@ -51,12 +51,14 @@ const OutboundStats: React.FC = () => {
   const stats = React.useMemo(
     () => ({
       total: orders.length,
-      pending: orders.filter((o: { status: string }) => o.status === 'pending').length,
+      pending: orders.filter(
+        (o: { status: string }) => o.status === 'created' || o.status === 'confirmed'
+      ).length,
       picking: orders.filter(
-        (o: { status: string }) => o.status === 'picking' || o.status === 'picked'
+        (o: { status: string }) => o.status === 'picking' || o.status === 'packing'
       ).length,
       completed: orders.filter(
-        (o: { status: string }) => o.status === 'completed' || o.status === 'shipped'
+        (o: { status: string }) => o.status === 'shipping' || o.status === 'completed'
       ).length,
     }),
     [orders]

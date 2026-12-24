@@ -70,10 +70,10 @@ vi.mock('@/store', () => ({
 }));
 
 const mockOrders = vi.hoisted(() => [
-  { id: 'ib-1', order_no: 'IB001', status: 'pending' },
-  { id: 'ib-2', order_no: 'IB002', status: 'receiving' },
+  { id: 'ib-1', order_no: 'IB001', status: 'created' },
+  { id: 'ib-2', order_no: 'IB002', status: 'received' },
   { id: 'ib-3', order_no: 'IB003', status: 'completed' },
-  { id: 'ib-4', order_no: 'IB004', status: 'draft' },
+  { id: 'ib-4', order_no: 'IB004', status: 'cancelled' },
 ]);
 
 vi.mock('@/api/wms', () => ({
@@ -137,7 +137,7 @@ describe('InboundPage（ListPageTemplate 手写形态：headerContent 统计卡 
 
     const props = mockListPage.mock.calls.at(-1)[0];
     const { getByText, getAllByText } = render(<>{props.headerContent}</>);
-    // useQuery 直返 mockOrders → total 4 / pending 1 / receiving 1 / completed 1
+    // useQuery 直返 mockOrders → total 4 / pending(created) 1 / receiving(confirmed|received) 1 / completed 1
     expect(getByText('pages.inbound_page.k0')).toBeInTheDocument();
     expect(getByText('4')).toBeInTheDocument();
     expect(getByText('pages.inbound_page.k1')).toBeInTheDocument();
@@ -160,7 +160,7 @@ describe('InboundPage（ListPageTemplate 手写形态：headerContent 统计卡 
     expect(wmsApi.inboundOrders.delete).toHaveBeenCalledWith('ib-1');
   });
 
-  it('rowActions confirm（pending 行）→ wmsApi.confirm + invalidate + toast', async () => {
+  it('rowActions confirm（created 行）→ wmsApi.confirm + invalidate + toast', async () => {
     render(<InboundPage />);
     await screen.findByTestId('list-page-template');
 
@@ -168,7 +168,7 @@ describe('InboundPage（ListPageTemplate 手写形态：headerContent 统计卡 
     const confirmAction = props.crud.rowActions.find((a: { label: string }) =>
       a.label.includes('pages.inbound_page.k16')
     );
-    expect(confirmAction.show({ status: 'pending' })).toBe(true);
+    expect(confirmAction.show({ status: 'created' })).toBe(true);
     expect(confirmAction.show({ status: 'completed' })).toBe(false);
 
     await act(async () => {
@@ -183,7 +183,7 @@ describe('InboundPage（ListPageTemplate 手写形态：headerContent 统计卡 
     });
   });
 
-  it('rowActions complete（receiving 行）→ wmsApi.complete + invalidate + toast', async () => {
+  it('rowActions complete（received 行）→ wmsApi.complete + invalidate + toast', async () => {
     render(<InboundPage />);
     await screen.findByTestId('list-page-template');
 
@@ -191,9 +191,9 @@ describe('InboundPage（ListPageTemplate 手写形态：headerContent 统计卡 
     const completeAction = props.crud.rowActions.find((a: { label: string }) =>
       a.label.includes('pages.inbound_page.k17')
     );
-    expect(completeAction.show({ status: 'receiving' })).toBe(true);
-    expect(completeAction.show({ status: 'quality_check' })).toBe(true);
-    expect(completeAction.show({ status: 'pending' })).toBe(false);
+    expect(completeAction.show({ status: 'received' })).toBe(true);
+    expect(completeAction.show({ status: 'confirmed' })).toBe(false);
+    expect(completeAction.show({ status: 'created' })).toBe(false);
 
     await act(async () => {
       completeAction.onClick({ id: 'ib-2' });

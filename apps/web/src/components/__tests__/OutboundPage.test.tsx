@@ -68,10 +68,10 @@ vi.mock('@/store', () => ({
 }));
 
 const mockOrders = vi.hoisted(() => [
-  { id: 'ob-1', order_no: 'OB001', status: 'pending' },
+  { id: 'ob-1', order_no: 'OB001', status: 'created' },
   { id: 'ob-2', order_no: 'OB002', status: 'picking' },
-  { id: 'ob-3', order_no: 'OB003', status: 'shipped' },
-  { id: 'ob-4', order_no: 'OB004', status: 'draft' },
+  { id: 'ob-3', order_no: 'OB003', status: 'shipping' },
+  { id: 'ob-4', order_no: 'OB004', status: 'cancelled' },
 ]);
 
 vi.mock('@/api/wms', () => ({
@@ -159,13 +159,13 @@ describe('OutboundPage（ListPageTemplate 手写形态：统计卡 + crud 委托
     const props = mockListPage.mock.calls.at(-1)[0];
     await props.crud.api.create({ order_no: 'OB009' });
     expect(wmsApi.outboundOrders.create).toHaveBeenCalledWith({ order_no: 'OB009' });
-    await props.crud.api.update('ob-1', { status: 'shipped' });
-    expect(wmsApi.outboundOrders.update).toHaveBeenCalledWith('ob-1', { status: 'shipped' });
+    await props.crud.api.update('ob-1', { status: 'shipping' });
+    expect(wmsApi.outboundOrders.update).toHaveBeenCalledWith('ob-1', { status: 'shipping' });
     await props.crud.api.delete('ob-1');
     expect(wmsApi.outboundOrders.delete).toHaveBeenCalledWith('ob-1');
   });
 
-  it('rowActions confirm（pending 行）→ wmsApi.confirm + invalidate + toast', async () => {
+  it('rowActions confirm（created 行）→ wmsApi.confirm + invalidate + toast', async () => {
     render(<OutboundPage />);
     await screen.findByTestId('list-page-template');
 
@@ -188,7 +188,7 @@ describe('OutboundPage（ListPageTemplate 手写形态：统计卡 + crud 委托
     });
   });
 
-  it('rowActions pick（confirmed/picking 行）→ wmsApi.pick', async () => {
+  it('rowActions pick（confirmed 行）→ wmsApi.pick', async () => {
     render(<OutboundPage />);
     await screen.findByTestId('list-page-template');
 
@@ -208,7 +208,7 @@ describe('OutboundPage（ListPageTemplate 手写形态：统计卡 + crud 委托
     });
   });
 
-  it('rowActions ship（shipping 行）→ 先拉明细再按剩余量发货', async () => {
+it('rowActions ship（shipping 行）→ 先拉明细再按剩余量发货', async () => {
     render(<OutboundPage />);
     await screen.findByTestId('list-page-template');
 
@@ -216,7 +216,7 @@ describe('OutboundPage（ListPageTemplate 手写形态：统计卡 + crud 委托
     const shipAction = props.crud.rowActions.find((a: { label: string }) =>
       a.label.includes('pages.outbound_page.k26')
     );
-    expect(shipAction.show({ status: 'shipping' })).toBe(true);
+expect(shipAction.show({ status: 'shipping' })).toBe(true);
     expect(shipAction.show({ status: 'packing' })).toBe(false);
 
     await act(async () => {
@@ -241,7 +241,7 @@ describe('OutboundPage（ListPageTemplate 手写形态：统计卡 + crud 委托
       a.label.includes('pages.outbound_page.k27')
     );
     expect(completeAction.show({ status: 'shipping' })).toBe(true);
-    expect(completeAction.show({ status: 'pending' })).toBe(false);
+expect(completeAction.show({ status: 'created' })).toBe(false);
 
     await act(async () => {
       completeAction.onClick({ id: 'ob-3' });
