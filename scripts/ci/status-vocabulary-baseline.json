@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T03:23:49.935Z",
+  "generated_at": "2026-12-24T04:13:30.773Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -7213,7 +7213,7 @@
     },
     "hrm": {
       "value_count": 35,
-      "occurrences": 165,
+      "occurrences": 164,
       "values": [
         {
           "value": "active",
@@ -7316,16 +7316,6 @@
           ]
         },
         {
-          "value": "absent",
-          "count": 3,
-          "covered": false,
-          "samples": [
-            "svc/hrm/src/models/attendance.rs:203",
-            "svc/hrm/src/modules/reports.rs:565",
-            "svc/hrm/src/modules/training.rs:1604"
-          ]
-        },
-        {
           "value": "cancelled",
           "count": 3,
           "covered": true,
@@ -7353,6 +7343,15 @@
             "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:597",
             "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:137",
             "svc/hrm/src/modules/performance.rs:1237"
+          ]
+        },
+        {
+          "value": "absent",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "svc/hrm/src/models/attendance.rs:203",
+            "svc/hrm/src/modules/reports.rs:565"
           ]
         },
         {

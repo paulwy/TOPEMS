@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-24T03:23:49.935Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-24T04:13:30.773Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -238,7 +238,7 @@ pending(9)、completed(9)、**planned**(6)、**confirmed**(5)、**received**(5)�
 | erp | 62 | 262 | 48 |
 | finance | 51 | 246 | 17 |
 | gis | 7 | 17 | 5 |
-| hrm | 35 | 165 | 21 |
+| hrm | 35 | 164 | 21 |
 | integration | 12 | 76 | 5 |
 | lims | 30 | 64 | 16 |
 | master-data | 36 | 74 | 36（该 schema 无任何 status 约束） |
@@ -296,7 +296,7 @@ active(9)、inactive(2)、**online**(2)、**published**(1)、**processed**(1)、
 
 ### hrm
 
-active(44)、pending(14)、approved(14)、**draft**(11)、completed(10)、inactive(9)、**paid**(9)、rejected(8)、**calculated**(5)、**late**(4)、**absent**(3)、cancelled(3)、**submitted**(3)、in_progress(3)、**early_leave**(2)、**normal**(2)、**scheduled**(2)、**published**(2)、**present**(1)、**left_early**(1)、**executed**(1)、expired(1)、terminated(1)、**open**(1)、**applied**(1)、**interview**(1)、**closed**(1)、**on_time**(1)、registered(1)、attended(1)、failed(1)、archived(1)、**probation**(1)、**resigned**(1)、**healthy**(1)
+active(44)、pending(14)、approved(14)、**draft**(11)、completed(10)、inactive(9)、**paid**(9)、rejected(8)、**calculated**(5)、**late**(4)、cancelled(3)、**submitted**(3)、in_progress(3)、**absent**(2)、**early_leave**(2)、**normal**(2)、**scheduled**(2)、**published**(2)、**present**(1)、**left_early**(1)、**executed**(1)、expired(1)、terminated(1)、**open**(1)、**applied**(1)、**interview**(1)、**closed**(1)、**on_time**(1)、registered(1)、attended(1)、failed(1)、archived(1)、**probation**(1)、**resigned**(1)、**healthy**(1)
 
 ### integration
 
