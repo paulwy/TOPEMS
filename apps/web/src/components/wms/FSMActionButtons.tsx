@@ -342,6 +342,12 @@ interface WmsFSMActionButtonsProps {
   currentStatus: string;
   onAction: (action: string, from: string, to: string) => void;
   disabled?: boolean;
+  /**
+   * 需要隐藏的动作名。用于按业务状态（如「已在审批中」不能再提交审批）
+   * 或按权限（无审批权不显示「审批通过」）过滤按钮，
+   * 避免让用户点了才吃到 403/409。
+   */
+  hiddenActions?: string[];
 }
 
 export function WmsFSMActionButtons({
@@ -349,9 +355,14 @@ export function WmsFSMActionButtons({
   currentStatus,
   onAction,
   disabled,
+  hiddenActions,
 }: WmsFSMActionButtonsProps) {
   const statusLower = currentStatus?.toLowerCase() ?? '';
-  const transitions = ALLOWED_TRANSITIONS[fsm]?.filter((t) => t.from === statusLower) ?? [];
+  const hidden = hiddenActions ?? [];
+  const transitions =
+    ALLOWED_TRANSITIONS[fsm]?.filter(
+      (t) => t.from === statusLower && !hidden.includes(t.action)
+    ) ?? [];
 
   if (transitions.length === 0) {
     return null;
@@ -375,7 +386,9 @@ export function WmsFSMActionButtons({
             }
           >
             {t.label}
-            {requiresApproval && i18n.t('components.fsm_action_buttons.k43')}
+            {/* 审批后缀以前误用 k43（zh=「进入试点」/en="Enter"），审批按钮会显示成
+                「审批通过进入试点」；k49 才是 " (审批)" */}
+            {requiresApproval && i18n.t('components.fsm_action_buttons.k49')}
           </button>
         );
       })}

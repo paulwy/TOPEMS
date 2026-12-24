@@ -2272,7 +2272,8 @@
       "k6": "Outbound Progress",
       "k7": "Warehouse",
       "k8": "Total Amount",
-      "ship_nothing_pending": "Nothing left to ship"
+      "ship_nothing_pending": "Nothing left to ship",
+      "approval_pending": "In Approval"
     },
     "wms_stock_take_detail_page": {
       "k0": "Inventory Loss(Loss)",

@@ -420,6 +420,7 @@
   "pages.database_management_page.k8": "错误",
   "pages.wms_outbound_detail_page.k6": "出库进度",
   "pages.wms_outbound_detail_page.ship_nothing_pending": "没有待发货数量，无法提交发货",
+  "pages.wms_outbound_detail_page.approval_pending": "审批中",
   "pages.srm_supplier_detail_page.k24": "供应商详情",
   "pages.toolbar.k1": "状态",
   "pages.route_efficiency_page.h_15": "平均时长(h)",

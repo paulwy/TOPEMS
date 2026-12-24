@@ -82,11 +82,26 @@ export const outboundOrderApi = {
     return apiClient.wms.post(`/outbound-orders/${id}/cancel`);
   },
 
+  // 审批状态无法从单据字段推出（packing + in_progress 既可能是「待提交」也可能是「审批中」），
+  // 由后端按审批事件派生
+  getApproval: async (
+    id: string
+  ): Promise<
+    ApiResponse<{
+      order_id: string;
+      approval_state: 'none' | 'pending';
+      submitted_count: number;
+      resolved_count: number;
+    }>
+  > => {
+    return apiClient.wms.get(`/outbound-orders/${id}/approval`);
+  },
+
   // packing → shipping 是审批迁移，只能经审批接口，不能直接改状态
   startApproval: async (
     id: string,
     data: { operator: string; comment?: string }
-  ): Promise<ApiResponse<{ status: string; approval_started: boolean }>> => {
+  ): Promise<ApiResponse<{ status: string; approval_state: string }>> => {
     return apiClient.wms.post(`/outbound-orders/${id}/approval/start`, data);
   },
 

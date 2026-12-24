@@ -87,9 +87,10 @@ function StageProgress({ stageIndex }: { stageIndex: number }) {
 
 export default function WmsOutboundDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const operator = user?.username ?? 'unknown';
   const [order, setOrder] = useState<OutboundOrder | null>(null);
+  const [approvalState, setApprovalState] = useState<'none' | 'pending'>('none');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
@@ -97,10 +98,15 @@ export default function WmsOutboundDetailPage() {
   const loadOrder = (orderId: string) => {
     setLoading(true);
     setError(null);
-    outboundOrderApi
-      .get(orderId)
-      .then((res) => {
+    // 审批状态不在单据字段里（packing + in_progress 既可能是「待提交」也可能是「审批中」），
+    // 由后端按审批事件派生；拿不到时按「未提交」处理，不阻塞详情页
+    Promise.all([
+      outboundOrderApi.get(orderId),
+      outboundOrderApi.getApproval(orderId).catch(() => null),
+    ])
+      .then(([res, approval]) => {
         setOrder(res.data ?? null);
+        setApprovalState(approval?.data?.approval_state ?? 'none');
         setLoading(false);
       })
       .catch((err) => {
@@ -183,6 +189,25 @@ export default function WmsOutboundDetailPage() {
     return i < 0 ? 0 : i;
   }, [order]);
 
+  // 审批权在后端是 WmsPermission::OutboundApprove → wms:admin（没有更细的审批码），
+  // 前端按同一口径判断，避免无审批权的人看到按钮、点了才 403
+  const canApprove = hasPermission('wms:admin');
+
+  const hiddenActions = useMemo(() => {
+    const hidden: string[] = [];
+    if (approvalState === 'pending') {
+      // 已在审批中：不能再提交一次（后端 409），保留「审批通过 / 驳回」给审批人
+      hidden.push('start_approval');
+    } else {
+      // 未提交审批：没有可审批的单据，通过/驳回都不该出现
+      hidden.push('approve', 'reject_pack');
+    }
+    if (!canApprove) {
+      hidden.push('approve', 'reject_pack');
+    }
+    return hidden;
+  }, [approvalState, canApprove]);
+
   if (loading) {
     return (
       <Box sx={{ p: 3 }}>
@@ -213,11 +238,20 @@ export default function WmsOutboundDetailPage() {
             fsm='outbound'
             status={order.status}
           />
+          {approvalState === 'pending' && (
+            <Chip
+              size='small'
+              color='warning'
+              variant='outlined'
+              label={i18n.t('pages.wms_outbound_detail_page.approval_pending')}
+            />
+          )}
           <WmsFSMActionButtons
             fsm='outbound'
             currentStatus={order.status}
             onAction={handleAction}
             disabled={actionLoading}
+            hiddenActions={hiddenActions}
           />
         </Box>
       }

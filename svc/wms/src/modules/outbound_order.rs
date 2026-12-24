@@ -85,6 +85,7 @@ where
             "/outbound-orders/{id}/complete",
             post(complete_outbound_order),
         )
+        .route("/outbound-orders/{id}/approval", get(get_outbound_approval))
         .route(
             "/outbound-orders/{id}/approval/start",
             post(start_outbound_approval),
@@ -2320,6 +2321,112 @@ pub struct ApprovalRequest {
     pub comment: Option<String>,
 }
 
+#[derive(Debug, serde::Serialize, ToSchema)]
+pub struct OutboundApprovalState {
+    pub order_id: Uuid,
+    /// none（未提交/已终结）| pending（已提交待审批）
+    pub approval_state: String,
+    /// 提交审批的次数与已处理次数，便于排查「重复提交」
+    pub submitted_count: i64,
+    pub resolved_count: i64,
+}
+
+/// 判定出库单是否处于「审批中」。
+///
+/// `wms.wms_approval_events` 没有 created_at 列（审计事件本身无法按时间排序，已在缺陷
+/// 清单记为独立缺口），因此不取「最后一条事件」，改用**事件计数**判定：
+/// 提交数 > 已处理数 即为待审批。该判定与事件顺序无关，且与状态机一致——
+/// 通过/驳回都会让单据离开 packing（分别去 shipping / picking），
+/// 所以「状态不是 packing」时一律视为无待审批，避免残留事件造成假阳性。
+async fn outbound_approval_is_pending(
+    txn: &mut sqlx::PgConnection,
+    tenant_id: Uuid,
+    id: Uuid,
+    current_status: &str,
+) -> Result<(bool, i64, i64), sqlx::Error> {
+    let row = sqlx::query(only_own_schema_query!(
+        "wms",
+        r#"SELECT COUNT(*) FILTER (WHERE action = 'start_approval')          AS submitted,
+                  COUNT(*) FILTER (WHERE action IN ('approve', 'reject'))    AS resolved
+             FROM wms.wms_approval_events
+            WHERE tenant_id = $1 AND entity_type = 'outbound_order' AND entity_id = $2"#
+    ))
+    .bind(tenant_id)
+    .bind(id)
+    .fetch_one(&mut *txn)
+    .await?;
+    let submitted: i64 = row.get("submitted");
+    let resolved: i64 = row.get("resolved");
+    let pending = current_status == OutboundStatus::Packing.as_db_str() && submitted > resolved;
+    Ok((pending, submitted, resolved))
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["wms:outbound:read"])),
+    path = "/api/wms/outbound-orders/{id}/approval",
+    tag = "WMS - Outbound",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "出库单不存在"),
+    ),
+)]
+pub async fn get_outbound_approval(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<OutboundApprovalState> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    match check_permission(&state.db, &claims, &ModulePermission::OutboundRead).await {
+        Ok(_) => {}
+        Err(e) => return e.0,
+    }
+    let tenant_id = match require_tenant(&claims, &headers) {
+        Ok(tenant) => tenant,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+
+    let current = sqlx::query(only_own_schema_query!(
+        "wms",
+        "SELECT status FROM wms.outbound_orders WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2"
+    ))
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    let current_status = match current {
+        Ok(Some(row)) => row.get::<Option<String>, _>("status").unwrap_or_default(),
+        Ok(None) => return ApiResponse::not_found("出库单不存在"),
+        Err(e) => {
+            tracing::error!("查询出库单审批状态失败: {}", e);
+            return ApiResponse::server_error("查询审批状态失败");
+        }
+    };
+
+    match outbound_approval_is_pending(&mut **txn, tenant_id, id, &current_status).await {
+        Ok((pending, submitted, resolved)) => ApiResponse::success(
+            OutboundApprovalState {
+                order_id: id,
+                approval_state: if pending { "pending" } else { "none" }.to_string(),
+                submitted_count: submitted,
+                resolved_count: resolved,
+            },
+            "OK",
+        ),
+        Err(e) => {
+            tracing::error!("查询出库单审批事件失败: {}", e);
+            ApiResponse::server_error("查询审批状态失败")
+        }
+    }
+}
+
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:outbound:write"])),
@@ -2341,7 +2448,9 @@ pub async fn start_outbound_approval(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::OutboundApprove).await {
+    // 提交审批是业务操作（与 utoipa 声明的 wms:outbound:write 一致），
+    // 之前要求 OutboundApprove（= wms:admin），仓管员点「提交审批」必 403
+    match check_permission(&state.db, &claims, &ModulePermission::OutboundWrite).await {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -2364,6 +2473,18 @@ pub async fn start_outbound_approval(
             if !crate::shared::fsm::outbound_order_requires_approval(&current_status, "shipping") {
                 return ApiResponse::bad_request("当前状态无需审批");
             }
+            // 重复提交会让审批人看到多条待办、也会把计数判定搞乱，直接拒掉
+            match outbound_approval_is_pending(&mut **txn, tenant_id, id, &current_status).await {
+                Ok((true, _, _)) => {
+                    return ApiResponse::conflict("该出库单已在审批中，请等待审批结果");
+                }
+                Ok((false, _, _)) => {}
+                Err(e) => {
+                    tracing::error!("查询出库单审批状态失败: {}", e);
+                    return ApiResponse::server_error("提交审批失败");
+                }
+            }
+            // 审批状态完全由审批事件派生，事件写不进去就不能报成功，否则单据再也无法审批
             if let Err(e) = crate::models::audit_log::log_approval_event(
                 &mut **txn,
                 &tenant_id.to_string(),
@@ -2372,15 +2493,22 @@ pub async fn start_outbound_approval(
                 "start_approval",
                 &req.operator,
                 &current_status,
-                &current_status,
+                "shipping",
                 req.comment.as_deref(),
             )
             .await
             {
-                tracing::warn!("审计日志写入失败: {}", e);
+                tracing::error!("写审批事件失败: {}", e);
+                return ApiResponse::server_error("提交审批失败");
+            }
+            if let Some(t) = guard.take() {
+                if let Err(e) = t.commit().await {
+                    tracing::error!("事务提交失败: {}", e);
+                    return ApiResponse::server_error("事务提交失败");
+                }
             }
             ApiResponse::success(
-                serde_json::json!({"status": current_status, "approval_started": true}),
+                serde_json::json!({"status": current_status, "approval_state": "pending"}),
                 "审批启动成功",
             )
         }
@@ -2437,6 +2565,18 @@ pub async fn approve_outbound(
                     .is_err()
             {
                 return ApiResponse::bad_request("当前状态不允许审批通过");
+            }
+            // 审批通过必须以「已提交审批」为前提，否则 packing 可直接跳过提审进 shipping，
+            // 审批环节形同虚设
+            match outbound_approval_is_pending(&mut **txn, tenant_id, id, &current_status).await {
+                Ok((false, _, _)) => {
+                    return ApiResponse::conflict("该出库单当前不在审批中，无法审批通过");
+                }
+                Ok((true, _, _)) => {}
+                Err(e) => {
+                    tracing::error!("查询出库单审批状态失败: {}", e);
+                    return ApiResponse::server_error("审批失败");
+                }
             }
             let result = sqlx::query(only_own_schema_query!(
                 "wms",
@@ -2545,6 +2685,17 @@ pub async fn reject_outbound(
                 .is_err()
             {
                 return ApiResponse::bad_request("当前状态不允许驳回回流");
+            }
+            // 驳回同样以「审批中」为前提：没有提审就没有可驳的单据
+            match outbound_approval_is_pending(&mut **txn, tenant_id, id, &current_status).await {
+                Ok((false, _, _)) => {
+                    return ApiResponse::conflict("该出库单当前不在审批中，无法驳回");
+                }
+                Ok((true, _, _)) => {}
+                Err(e) => {
+                    tracing::error!("查询出库单审批状态失败: {}", e);
+                    return ApiResponse::server_error("驳回失败");
+                }
             }
             let result = sqlx::query(only_own_schema_query!(
                 "wms",
