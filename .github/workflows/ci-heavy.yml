@@ -609,7 +609,10 @@ jobs:
     # 编译正确性本来就由 Gate L（cargo check --all-targets -D warnings）与 Rust Lint
     # 在 ci 改动时兜住，这里再把整仓测试目标编一遍纯属浪费；真跑用例留给 rust 改动。
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
-    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
+    # [2026-12-24 #2205] heavy → rust：本作业要编整仓测试目标，落 heavy 池会与长跑作业抢槽、
+    # 并可能被分到 4 核 lane（job 159606542446 / ws09-03 即 4 核实测）；rust 池是 16–24 核
+    # 内存富余的专职编译机。标签口径见 docs/ci/runner-policy.md。
+    runs-on: [self-hosted, Linux, X64, topems-ci, rust]
     # [2026-12-13] 60 → 120：同一 sha 上冷编译要到 ~50 分钟才走完「Build tests」，
     # 之后还要跑「Initialize test schema」+ 集成用例，60 分钟预算连续两轮被 cancel
     # （run 49082413401 / 49095135345）。只加预算，不改任何判定口径。
@@ -751,7 +754,11 @@ jobs:
         # 的就是这条 60 分钟，而宿主内存/盘速/并发都富余 —— 真因是宿主 sccache 入口没被
         # guard 包全，共用 server 被别的 lane 停掉（见 docs/ci/runner-hardening.md 坑 C）。
         # 所以撞到这里先看下面的「Snapshot」与「Diagnose」两步，别先加预算。
-        timeout-minutes: 60
+        # [2026-12-24 #2205] 60 → 90：sccache 入口覆盖已由 #2198 补齐（三类 _tool 布局），
+        # 上面那条「静默挂住」的成因已消除；剩下的冷编译实测 ~50 分钟，叠加 rust 池同机并发
+        # 抖动会贴近 60 分钟，把「慢」误判成「挂死」会白丢一次完整构建。
+        # 真挂死仍由本步上限兜住，且「Snapshot sccache」与「Diagnose」两步照旧取证。
+        timeout-minutes: 90
         run: |
           ARGS="${{ steps.affected.outputs.args }}"
           [ -n "$ARGS" ] || ARGS="--workspace"
