@@ -1628,10 +1628,12 @@ pub async fn ship_outbound_order(
     }
 
     // 订单必须存在且处于可发货状态：不存在 → 404，状态不符 → 409。
-    let order_status: Option<String> = match sqlx::query_scalar(only_own_schema_query!(
+    // 顺带取 warehouse_id：扣减库存必须限定在出库仓内（同 organization + 物料 + 批次
+    // 在别的仓库也有库存行，不加仓库条件就会扣到别仓的货上）。
+    let order_row: Option<(String, Uuid)> = match sqlx::query_as(only_own_schema_query!(
         "wms",
         r#"
-        SELECT status FROM wms.outbound_orders
+        SELECT status, warehouse_id FROM wms.outbound_orders
         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
         FOR UPDATE
         "#
@@ -1648,8 +1650,8 @@ pub async fn ship_outbound_order(
             return ApiResponse::server_error("出库失败");
         }
     };
-    let order_status = match order_status {
-        Some(s) => s,
+    let (order_status, order_warehouse_id) = match order_row {
+        Some(v) => v,
         None => {
             let _ = scope.rollback().await;
             return ApiResponse::from(TopemsError::ResourceNotFound("出库订单不存在".to_string()));
@@ -1808,6 +1810,7 @@ pub async fn ship_outbound_order(
             r#"
             SELECT id FROM wms.inventory
             WHERE organization_id = $1
+              AND warehouse_id = $7
               AND material_code = $2
               AND tenant_id = $3
               AND deleted_at IS NULL
@@ -1828,6 +1831,7 @@ pub async fn ship_outbound_order(
         .bind(batch_number.as_deref())
         .bind(item.shipped_quantity)
         .bind(&pick_strategy)
+        .bind(order_warehouse_id)
         .fetch_optional(&mut scope)
         .await
         {

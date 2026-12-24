@@ -1615,7 +1615,9 @@ pub async fn receive_inbound_order(
             }
         }
 
-        if requested_quality == InboundItemQualityStatus::Qualified {
+        // 实收 0 的行不产生库存与流水，否则每张单都会留下 0 数量的库存行和 0 流水。
+        if requested_quality == InboundItemQualityStatus::Qualified && item.received_quantity > 0.0
+        {
             let upsert = sqlx::query(only_own_schema_query!(
                 "wms",
                 r#"
@@ -1629,10 +1631,13 @@ pub async fn receive_inbound_order(
                 FROM wms.inbound_order_items io
                 JOIN wms.inbound_orders i ON io.order_id = i.id
                 WHERE io.id = $2 AND io.tenant_id = $3
-                ON CONFLICT (organization_id, material_code, batch_number) DO UPDATE SET
-                    quantity = wms.inventory.quantity + $1,
-                    available_quantity = wms.inventory.available_quantity + $1,
+                ON CONFLICT (organization_id, warehouse_id, material_code, (COALESCE(batch_number, '')))
+                    WHERE deleted_at IS NULL
+                DO UPDATE SET
+                    quantity = wms.inventory.quantity + EXCLUDED.quantity,
+                    available_quantity = wms.inventory.available_quantity + EXCLUDED.available_quantity,
                     updated_at = NOW()
+                WHERE wms.inventory.tenant_id = $3
                 "#
             ))
             .bind(item.received_quantity)

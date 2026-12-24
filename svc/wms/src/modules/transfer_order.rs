@@ -1233,11 +1233,13 @@ pub async fn receive_transfer(
                                       batch_number, quantity, unit, available_quantity,
                                       quality_status, created_at, updated_at, tenant_id)
             VALUES ($1, $2, $3, $4, $5, NULL, $6, $7, '件', $7, 'qualified', $8, $8, $9)
-            ON CONFLICT (organization_id, material_code, batch_number) DO UPDATE SET
-                quantity = wms.inventory.quantity + $7,
-                available_quantity = wms.inventory.available_quantity + $7,
+            ON CONFLICT (organization_id, warehouse_id, material_code, (COALESCE(batch_number, '')))
+                WHERE deleted_at IS NULL
+            DO UPDATE SET
+                quantity = wms.inventory.quantity + EXCLUDED.quantity,
+                available_quantity = wms.inventory.available_quantity + EXCLUDED.available_quantity,
                 updated_at = $8
-            WHERE wms.inventory.tenant_id = $9 AND wms.inventory.deleted_at IS NULL
+            WHERE wms.inventory.tenant_id = $9
             "#
         ))
         .bind(organization_id)
