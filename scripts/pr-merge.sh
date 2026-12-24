@@ -471,18 +471,21 @@ BLOCKERS=$(echo "$VERDICT" | jq -r '[.[] | select(.state=="CHANGES_REQUESTED") |
 AUTHOR=$(gh api "repos/$REPO/pulls/$PR" --jq .user.login)
 
 FAIL=0
+# FAIL 来源分类：review=评审/审批缺口（零审批、CR、自批、无独立评审）；ci=CI 红/未完成/缺 context。
+# 台账双锁前缀按此区分：评审类可被审计侧认作豁免，CI 类只留痕、不替评审缺口免单（#2033 CR）。
+FAIL_KIND=""
 if [[ -z "$APPROVERS" ]]; then
-  echo "✗ 零审批：该 PR 从未有过 APPROVED，禁止合并" >&2; FAIL=1
+  echo "✗ 零审批：该 PR 从未有过 APPROVED，禁止合并" >&2; FAIL=1; FAIL_KIND=review
 else
   echo "✓ 审批人: $APPROVERS"
 fi
 if [[ -n "$BLOCKERS" ]]; then
-  echo "✗ 存在未解决的 CHANGES_REQUESTED: ${BLOCKERS}（需作者推送新提交或评审人再次 APPROVE）" >&2; FAIL=1
+  echo "✗ 存在未解决的 CHANGES_REQUESTED: ${BLOCKERS}（需作者推送新提交或评审人再次 APPROVE）" >&2; FAIL=1; FAIL_KIND=review
 fi
 # 同人别名集的定义与 alias_approver() 已上移到 selftest 之前（自证要用）。
 SELF_APPROVE=$(echo "$APPROVERS" | tr ',' '\n' | grep -Fx "$AUTHOR" || true)
 if [[ -n "$SELF_APPROVE" ]]; then
-  echo "✗ 作者本人审批（${AUTHOR}），不得自审自合" >&2; FAIL=1
+  echo "✗ 作者本人审批（${AUTHOR}），不得自审自合" >&2; FAIL=1; FAIL_KIND=review
 fi
 # 本段只在「作者属同人别名集」时执行。当前别名集为空（四账号皆独立），本段不触发；
 # 将来用 TOPEMS_SELF_ACCOUNTS 登记同人账号后才生效。非别名集作者的 PR，脚本对独立
@@ -497,7 +500,7 @@ if in_alias "$AUTHOR"; then
   INDEPENDENT=$(independent_approvers "$APPROVERS")
   if [[ -z "$INDEPENDENT" ]]; then
     echo "✗ 无独立评审：作者 ${AUTHOR} 属同人别名集（${SELF_ALIAS}），集内互批不计数，须由改动路径的 code owner（见 .github/CODEOWNERS）批准" >&2
-    FAIL=1
+    FAIL=1; FAIL_KIND=review
   else
     echo "✓ 独立评审人: ${INDEPENDENT}"
   fi
@@ -791,6 +794,11 @@ case "$CI_STATE" in
     ;;
 esac
 
+# CI 来源兜底：审批段已标 review 的不覆盖；其余 FAIL=1 归 CI 类（红/未完成/缺 context/本地门禁）。
+if [[ "$FAIL" -ne 0 && -z "$FAIL_KIND" ]]; then
+  FAIL_KIND=ci
+fi
+
 if [[ "$FAIL" -ne 0 ]]; then
   REASON="${TOPEMS_MERGE_BYPASS:-}"
   if [[ "$ADMIN" -eq 1 && ${#REASON} -ge 10 ]]; then
@@ -817,7 +825,16 @@ if [[ "$FAIL" -ne 0 ]]; then
     # `git worktree remove --force` 一起消失——豁免已临时开过、PR 也合了，却查不到留痕。
     LEDGER="$ROOT/docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md"
     [[ -f "$LEDGER" ]] || { echo "# 合并放行留痕（2026-12）" > "$LEDGER"; echo "" >> "$LEDGER"; echo "| 时间 | PR | 身份 | 原因 | 合并 commit |" >> "$LEDGER"; echo "| --- | --- | --- | --- | --- |" >> "$LEDGER"; }
-    echo "| $(date -u +%Y-%m-%dT%H:%M:%SZ) | #$PR | $(gh api user --jq .login) | $REASON | 待补 |" >> "$LEDGER"
+    # 原因列 §bypass 双锁标记按 FAIL 来源分类（#2033 CR 待补 1）：
+    #   评审类（零审批/CR/自批/无独立评审）→ `§bypass 双锁（评审）：`，审计侧认作豁免；
+    #   CI 类（红/未完成/缺 context）→ `§bypass 双锁（CI）：`，只留痕，不替缺独立评审免单。
+    # 审计侧只认评审类标记，两类前缀同属 §bypass 家族以便人工辨识。
+    if [[ "$FAIL_KIND" == "review" ]]; then
+      BYPASS_PREFIX="§bypass 双锁（评审）"
+    else
+      BYPASS_PREFIX="§bypass 双锁（CI）"
+    fi
+    echo "| $(date -u +%Y-%m-%dT%H:%M:%SZ) | #$PR | $(gh api user --jq .login) | ${BYPASS_PREFIX}：$REASON | 待补 |" >> "$LEDGER"
     echo "→ 已写入 ${LEDGER}，合完请补 commit 并提交该文件" >&2
     # 两道锁必须同时临时打开：legacy 的 enforce_admins=true 会让 --admin 报
     # 「admin enforcement is enabled」；规则集无豁免则直接被拒。任一步失败都不合并。

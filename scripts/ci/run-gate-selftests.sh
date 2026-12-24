@@ -65,6 +65,7 @@ run "租户上下文 R2（受守卫 Db 池豁免 / 裸池仍判红）" node scri
 run "i18n 硬编码中文扫描器" node scripts/ci/check-i18n.cjs --selftest
 run "allow 名单防腐化" node scripts/ci/check-allowlist-integrity.mjs --selftest
 run "CODEOWNERS 路径 owner 集合 + 别名默认值一致性" node scripts/ci/check-codeowners-paths.mjs --selftest
+run "合并审计审批构成判据（集内/集外 × 零审批/自批/互批/集外批 × 台账对账）" node scripts/ci/merge-audit-criteria.mjs --selftest
 run "shellcheck 回归防线" bash scripts/ci/check-shellcheck.sh --selftest
 run "gitleaks 全历史守卫" bash scripts/ci/check-gitleaks-full.sh --selftest
 run "业务域运行态探活" bash scripts/dev/domain-probe.sh --selftest
