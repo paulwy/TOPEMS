@@ -695,6 +695,19 @@ jobs:
           echo "✗ PyYAML 不可用：请在该 runner 上预装 python3-yaml 或 pip" >&2
           exit 1
 
+      # [2026-12-24] 并发策略判据：长跑作业（timeout ≥ 40min）不得待在「会被取消」的
+      # workflow 里。背景：cancel-in-progress 是 run 级的，PR 每次 push（含自动 rebase 的
+      # force-push）都会取消整条 run，Rust Tests / DB Tests 这类 110~120 分钟作业因此从未
+      # 给出结论（2026-12-24 采样 6 条 Rust Tests：3 cancelled + 3 skipped、0 条跑完）。
+      # R1 眼下只报 WARN（长跑仍在 ci.yml；迁到 ci-heavy.yml 后开 --strict 收紧），
+      # R2/R3（分片 workflow 必须 cancel-in-progress: false、作业必须声明 timeout）立即判红。
+      - name: "Gate — 并发策略（长跑作业不得被 cancel / 分片必须不取消）"
+        id: concurrency_policy
+        # 依赖 PyYAML，与 Ensure PyYAML 共用同一个 skip_rust 开关
+        if: inputs.skip_rust != true
+        continue-on-error: true
+        run: python3 scripts/ci/check-concurrency-policy.py --check
+
       - name: Check workspace registry consistency
         id: cfg_registry
         if: inputs.skip_rust != true
@@ -892,6 +905,7 @@ jobs:
           add "schema-boundary-py"   "${{ steps.schema_boundary_py.outcome }}"
           add "schema-boundary-node" "${{ steps.schema_boundary_node.outcome }}"
           add "k-entries"            "${{ steps.k_entries.outcome }}"
+          add "concurrency-policy"  "${{ steps.concurrency_policy.outcome }}"
           # ── R5：changed-only 子门禁「该跑却 skipped」必须判红 ─────────────────
           # 11 个子门禁按 needs.changes.outputs 决定跑不跑；上面的 add() 只把
           # failure/timed_out 判红。于是 changes 一旦判错（例如 rust 改动没识别出来），
@@ -3562,6 +3576,44 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      # RLS 策略快照新鲜度（2026-12-22 · K84 阻断）：database/rls_policy_expected.json 是
+      # 「迁移链终态的策略契约」，但此前没有任何 CI 入口读它——迁移里放宽 USING / with_check、
+      # 新增或删除策略，快照文件不会红。
+      # 两个前置已解除：① 门禁拒绝 superuser/BYPASSRLS（assertNonPrivileged），而本作业的
+      # DATABASE_URL 是 topems_test 超管 → 建只读非特权角色 topems_gate 从它连（pg_class /
+      # pg_namespace / pg_policies 对普通角色全可读，不需要任何业务表权限，也不写任何对象）；
+      # ② 跨 PG 大版本的表达式渲染差异 → 已在 PG 18.7 + baseline 快照 + 全量前向的隔离库上
+      # 实测 PASS（表 926 / 策略 1017，与已提交快照逐字一致），不存在假红，故直接阻断。
+      - name: Derived asset freshness — RLS policy snapshot (K84)
+        run: |
+          set -euo pipefail
+          PROBE_PASS='topems_gate_onlyreads'
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c \
+            "DO \$\$ BEGIN
+               IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_gate') THEN
+                 CREATE ROLE topems_gate LOGIN NOSUPERUSER NOBYPASSRLS;
+               END IF;
+             END \$\$;"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c \
+            "ALTER ROLE topems_gate LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '${PROBE_PASS}';"
+          # 用非特权角色重写 DSN 的 userinfo；DATABASE_URL 无 userinfo 时保持原样，
+          # 门禁随后会以「拒绝特权连接」判红并说清原因，不会静默放行。
+          PROBE_DSN="$(printf '%s' "$DATABASE_URL" | sed -E "s#^([a-zA-Z0-9+]+)://[^/]*@#\1://topems_gate:${PROBE_PASS}@#")"
+          # 先落一份 DB 侧实际快照：判红时供直接对比，判绿时作为凭证回溯
+          node scripts/ci/gen-rls-policy-snapshot.mjs --dsn "$PROBE_DSN" --out /tmp/rls-policy-db.json --write
+          # 阻断式判定：任何表/策略/表达式/RLS 标志不一致即红（无 WARN 降级、无 superuser 豁免）
+          node scripts/ci/check-rls-policy-snapshot.mjs --dsn "$PROBE_DSN" \
+            --snapshot database/rls_policy_expected.json
+
+      - name: Upload DB-side RLS policy snapshot (K84)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rls-policy-snapshot-db
+          path: /tmp/rls-policy-db.json
+          if-no-files-found: ignore
+          retention-days: 7
+
 
   # ==========================================================================
   # HRM setup API smoke (P3-7)
@@ -3865,10 +3917,14 @@ jobs:
   # 本地等价：bash scripts/ci/run-gate-selftests.sh
   # ──────────────────────────────────────────────────────────────────────────
   gate-selftest:
-    name: Gate ST · 门禁自证（6 条 --selftest + 覆盖率基线）
+    name: Gate ST · 门禁自证（全部 --selftest + 覆盖率基线）
     if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !(github.event_name == 'push' && github.ref_type == 'branch')
     runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]
-    timeout-minutes: 20
+    # [2026-12-24] 20 → 30：131 项 --selftest 加上前端依赖安装，20 分钟预算实测不够——
+    # run 51534821225 的 Gate ST 07:38:20 起来、07:58:45 被掐，正好 20 分 25 秒，
+    # "Run gate selftests" 一步没跑完就 cancelled。这正是「门禁自己静默失效」的另一种形态：
+    # 不是判据错，是预算不够，而 cancelled 又被下游当「未判定」放行。
+    timeout-minutes: 30
     env:
       # [K38] 本 job 不安装 sccache；全局 RUSTC_WRAPPER=sccache 会让 rust-affected 的
       # 自证在托管 runner 上直接 `could not execute process sccache ... (os error 2)`。

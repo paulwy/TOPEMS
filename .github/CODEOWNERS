@@ -18,7 +18,11 @@
 # TOPEMS_ALLOW_RULESET_BYPASS=1 scripts/pr-merge.sh <PR> --admin，见
 # docs/ci/merge-bypass-runbook.md）并回填台账。
 #
-# 未进兜底的账号：paulwy 为 admin（库所有人），不列入以避免 owner 自审张力；sqchc2 的前端
+# 2026-12-24 修订：paulwy（admin）加入兜底。原因：hbtykj 作者的 PR 只剩 topmap163 一人可批，
+#   而 pr-merge.sh:803-813 的闸门 B 明确拒绝对「作者==放行身份」的 PR 走 --admin，
+#   导致 topmap163 离线期 hbtykj 作者的 PR 结构性卡死。paulwy 入列后用正常 approve 即可解，
+#   不削弱 require_code_owner_review（仍要求非作者的 code owner 批）。
+# 未进兜底的账号：sqchc2 的前端
 # 车道守望另由 label / scripts/pr-web-lane.sh 承担，不参与本复审兜底。
 
-*  @hbtykj @topmap163
+*  @hbtykj @topmap163 @paulwy
