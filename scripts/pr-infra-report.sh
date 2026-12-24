@@ -18,6 +18,8 @@
 #            或挂在 actions/checkout 的收尾（删 `.extraheader` 失败、关不上 git 自动 gc）
 #            或 service 容器没起来（`One or more containers failed to start` /
 #               `Failed to initialize container <image>`）
+#            或 job 被取消（failure 级注解只有一条 `The operation was canceled.`，
+#               且没有任何步骤的 conclusion 是 failure —— 真代码红一定有一个失败步骤）
 #   cascade  汇总 job（ci-fast / Quality Gate）的失败；它本身不产生代码结论
 #   code     其余失败（注解、日志、步骤三处至少读到一处）
 #   unknown  注解、日志、步骤三处全读不到（无证据，不是代码证据）
@@ -72,6 +74,21 @@ GIT255_PAT="The process '/usr/bin/git' failed with exit code 255"
 # 所以直接并入通用模式；`connection ... port 5432 failed` 这种「容器起来了、代码侧连不上」
 # 仍判 code，见自证反例。
 INFRA_PATTERN+='|One or more containers failed to start|Failed to initialize container'
+# [2026-12-24 #2146/#2148/#2149] job 被 runner 停机 / 并发组掐掉时，GitHub 有时把它记成
+# `failure` 而不是 `cancelled`，failure 级注解只剩一条取消痕迹：
+#   The operation was canceled.            （#2148 Frontend Gate，ESLint 步骤 = cancelled）
+#   Process completed with exit code 143.  （#2146 / #2149 Frontend Gate，143 = 128+15 SIGTERM）
+# 三个现场的共同点：注解只有这一条，日志 blob 此刻还是 404（ci-fast 与失败 job 在同一 run
+# 里并发，loghit 取不到），步骤又不是「空 / 只有 Set up job」——老判据落到 code，
+# ci-fast 判红并在正文里让人「按内容失败去查 diff」，而 diff 里什么都没有。
+#
+# 这两串**不能**直接并进 INFRA_PATTERN：一个真红 job 被后来取消时，注解里除
+# `Process completed with exit code N` 外也会补上取消痕迹，并进通用模式就会把真红洗成 infra。
+# 因此单独成对，见 decide_kind 的 cancel_hit：
+#   failure 级注解**只有一条**，且就是这两串之一。
+# 不要求「没有失败步骤」：#2146 的 Install dependencies 就是被 SIGTERM 打断后记成 failure 的，
+# 那是后果不是判据；143 / canceled 只会由 runner 发出，代码本身跑不出这两个结论。
+CANCEL_PAT='The operation was canceled\.|Process completed with exit code 143\.'
 AGGREGATORS='ci-fast|Quality Gate|quality-gate'
 
 # 日志通道能力探测（2026-12-23 本机 gh 2.107.0 实测）：
@@ -94,10 +111,11 @@ log_api_flags() {
 #   is_agg 1=汇总 job；text=注解拼串；loghit=日志命中的特征串；
 #   steps 已结算步骤名用 | 连接；空串=一个已结算步骤都没有；? =读不到
 #   co_hit 1=failure 级注解里同时有 checkout 收尾特征与 git exit 255（checkout 收尾崩）
+#   cancel_hit 1=failure 级注解只有一条，且是取消痕迹（canceled / exit 143）
 decide_kind() {
-  local is_agg="$1" text="$2" loghit="$3" steps="$4" co_hit="${5:-0}"
+  local is_agg="$1" text="$2" loghit="$3" steps="$4" co_hit="${5:-0}" cancel_hit="${6:-0}"
   if [[ "$is_agg" -eq 1 ]]; then printf 'cascade'; return 0; fi
-  if [[ "$co_hit" -eq 1 ]] \
+  if [[ "$co_hit" -eq 1 || "$cancel_hit" -eq 1 ]] \
      || grep -Eqi "$INFRA_PATTERN" <<<"$text" || [[ -n "$loghit" ]] \
      || [[ -z "$steps" || "$steps" == "Set up job" ]]; then
     printf 'infra'; return 0
@@ -110,9 +128,9 @@ decide_kind() {
 
 run_selftest() {
   local pass=0 fail=0
-  _t() { # name want is_agg text loghit steps [co_hit]
+  _t() { # name want is_agg text loghit steps [co_hit] [cancel_hit]
     local name="$1" want="$2" got
-    got=$(decide_kind "$3" "$4" "$5" "$6" "${7:-0}")
+    got=$(decide_kind "$3" "$4" "$5" "$6" "${7:-0}" "${8:-0}")
     if [[ "$got" == "$want" ]]; then
       pass=$((pass + 1)); printf '  [ok]   %-46s %s\n' "$name" "$got"
     else
@@ -172,6 +190,21 @@ run_selftest() {
     'FLAGS
   -i, --include[=true|false]                   Include HTTP response status line' \
     ''
+  # 2026-12-24 #2146/#2148/#2149：runner 停机 / 并发组掐掉，GitHub 把 job 记成 failure，
+  # failure 级注解只剩一条取消痕迹 —— 判 infra。三个现场都在这条用例上：
+  #   #2148 ESLint=cancelled + `The operation was canceled.`
+  #   #2146 Install dependencies=failure（被 SIGTERM 打断）+ `exit code 143`
+  #   #2149 步骤全 success + `exit code 143`
+  # 反例守住边界：取消痕迹旁边还有一条真失败注解（真红被后来取消）-> code。
+  _t '取消注解 -> infra'                            infra 0 \
+    'The operation was canceled.' '' \
+    'Set up job|Run actions/checkout@v5|Complete job' 0 1
+  _t 'SIGTERM 143 且步骤被连带记 failure -> infra' infra 0 \
+    'Process completed with exit code 143.' '' \
+    'Install dependencies|Complete job' 0 1
+  _t '取消痕迹 + 另一条失败注解 -> code'            code  0 \
+    'The operation was canceled. | Process completed with exit code 1' '' \
+    'Run pnpm lint|Complete job' 0 0
   printf '[pr-infra-report] selftest: %d 例，失败 %d\n' "$((pass + fail))" "$fail"
   [[ "$fail" -eq 0 ]]
 }
@@ -226,6 +259,13 @@ while IFS=$'\t' read -r cid cname; do
      && grep -Eqi "$CHECKOUT_PAT" <<<"$text"; then
     co_hit=1
   fi
+  # 取消对：failure 级注解只有一条，且是取消痕迹（`The operation was canceled.` / exit 143）。
+  # 真红被后来取消时，注解里会多出一条 `Process completed with exit code N`，nfail != 1，落 code。
+  cancel_hit=0
+  if [[ "${nfail:-0}" -eq 1 ]] \
+     && grep -Eq "$CANCEL_PAT" <<<"$textfail"; then
+    cancel_hit=1
+  fi
   # 日志是「下载超时 / sccache 崩溃 / 产物映射失败」这类整段失败的唯一证据来源。
   # 读失败必须留 warn：原实现 `2>/dev/null | grep || true` 会把「读不到」变成「没命中」，
   # 于是 job 被静默判成 code（或 infra 靠步骤兜底），假红/漏判都无从察觉。
@@ -249,7 +289,7 @@ while IFS=$'\t' read -r cid cname; do
     echo "⚠ 读不到 job ${cid}（${cname}）的步骤详情：不按「未跑任何步骤」判 infra（token 缺 actions:read？）" >&2
   fi
   # 归类只调 decide_kind：这里不再写第二套 if，要改判据只改那个函数。
-  kind=$(decide_kind 0 "$text" "$loghit" "$steps" "$co_hit")
+  kind=$(decide_kind 0 "$text" "$loghit" "$steps" "$co_hit" "$cancel_hit")
   case "$kind" in
     infra)   infra=$((infra + 1)) ;;
     unknown) unknown=$((unknown + 1)) ;;   # 三处全读不到：没证据，不是代码证据
