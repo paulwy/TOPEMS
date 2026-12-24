@@ -5,7 +5,7 @@
  * 背景（2026-12-23，PR #2033）：`.github/workflows/merge-audit.yml` 用一段内联
  * github-script 判定「合入是否留下有效审批」。评审意见指出这段判据此前只活在 workflow
  * 内联脚本里、没有任何可执行的夹具，改口径只能人工推演。本模块把同一套判据抽成纯函数
- * 并固化 `--selftest` 夹具，作为离线回归基准：改判据时先在这里跑 8 条组合反证。
+ * 并固化 `--selftest` 夹具，作为离线回归基准：改判据时先在这里跑全部夹具。
  *
  * 判据口径（与 merge-audit.yml 内联脚本逐行对齐，改动两边必须同步）：
  *   - 别名集：逗号分隔、去空白、转小写、去重；当前为空（四账号皆独立自然人）。
@@ -16,16 +16,25 @@
  *       zero-approval      从未有过 APPROVED（硬违规，台账登记也不免）
  *       self-only          仅作者自批（硬违规，台账登记也不免）
  *       alias-mutual       作者属别名集，仅集内互批（无集外独立评审）
- *       alias-chain        作者集外，批准人均非独立，且台账未登记 bypass
+ *       alias-chain        作者集外，批准人均非独立，且台账未登记 bypass（重扫定案才开单）
  *       compliant-bypass   作者集外、缺独立评审，但已在 merge-bypass 台账登记
  *                          （§bypass 双锁合规留痕，备注不开单）
+ *       pending-ledger     合并当刻（pull_request:closed）作者集外、缺独立评审、台账此刻
+ *                          还没这一行——不下结论也不开单，交给每日重扫定案
  *       compliant          存在集外独立评审，合规
  *
  * 台账对账（待办 C 轻量口径）：缺独立评审的「集外作者」分支，先查 bypass 台账——
  * 原因列带评审类 §bypass 双锁标记（`§bypass 双锁（评审）`）的登记行视为合规旁路
  * （结构债：单 owner 路径作者本人无第二 code owner 可批，走双锁留痕）；CI 类双锁行
  * （`§bypass 双锁（CI）`）与无标记补账行不豁免；未登记才开单。零审批 / 自批 /
- * 集内互批不接受台账豁免。空别名集下 compliant-bypass 分支不可达，标记校验将来非空集才生效。
+ * 集内互批不接受台账豁免。
+ *
+ * 时序（2026-12-24，CR #2033 阻断 1）：台账行由合并者在合并成功后才 commit（pr-merge.sh
+ * 只写本地工作区），而 `pull_request: closed` 那次运行就发生在合并当刻——recorded 必为 false。
+ * 因此判据要区分两次运行：合并当刻（`deferUnrecorded=true`）→ `pending-ledger`，不开单；
+ * 每日 `schedule` / `workflow_dispatch` 重扫最近 48h 时（`deferUnrecorded=false`）台账行已提交，
+ * 已登记 → `compliant-bypass`，仍未登记 → `alias-chain` 开单。别名集为空时 independent 恒等于
+ * others，故 compliant-bypass / pending-ledger / alias-chain 三条分支都只在非空别名集下可达。
  *
  * 用法：
  *   node scripts/ci/merge-audit-criteria.mjs --selftest  # 夹具自证，不读文件
@@ -86,12 +95,14 @@ export function ledgerHasPr(ledgerText, number) {
 
 /**
  * 判定审批构成。
- * @param {{author: string, approved: string[], aliasSet: string[], recorded?: boolean}} input
+ * @param {{author: string, approved: string[], aliasSet: string[], recorded?: boolean,
+ *          deferUnrecorded?: boolean}} input
  *   `recorded` 该 PR 是否已在 merge-bypass 台账登记（集外缺独立评审分支的豁免依据）。
+ *   `deferUnrecorded` 合并当刻运行（台账行尚未提交）传 true：未登记不下结论，记 `pending-ledger`。
  * @returns {{author:string, approvedCount:number, independent:string[], others:string[],
  *            violations:string[], kind:string}}
  */
-export function classifyApproval({ author, approved = [], aliasSet = [], recorded = false }) {
+export function classifyApproval({ author, approved = [], aliasSet = [], recorded = false, deferUnrecorded = false }) {
   const set = parseAliasSet(aliasSet.join(','));
   const inAlias = (login) => set.includes(String(login || '').toLowerCase());
   const authorLogin = String(author || 'unknown');
@@ -117,6 +128,10 @@ export function classifyApproval({ author, approved = [], aliasSet = [], recorde
     } else if (recorded) {
       // 集外作者、缺独立评审，但已走 §bypass 双锁并回填台账：合规旁路，备注不开单。
       kind = 'compliant-bypass';
+    } else if (deferUnrecorded) {
+      // 合并当刻运行：台账行要等合并成功后才人工 commit，此刻必然读不到。
+      // 不判 alias-chain（会对每个合法 §bypass 放行开假阳性单），留给每日重扫定案。
+      kind = 'pending-ledger';
     } else {
       violations.push(
         `批准人均非独立评审（作者 ${authorLogin} 集外），且未登记 bypass 台账`,
@@ -145,27 +160,31 @@ function selftest() {
   const aliased = ['paulwy', 'topmap163'];
 
   /**
-   * 夹具表：[名称, author, approved, aliasSet, recorded, 期望 kind, 期望 independent 长度, 期望 violations 为空]。
+   * 夹具表：[名称, author, approved, aliasSet, recorded, 期望 kind, 期望 independent 长度, 期望 violations 为空, deferUnrecorded]。
    * 覆盖评审点名的四类（作者集内/集外 × 批准人均集内/含集外）+ 零审批 + 仅自批 + 空集 + 混批合规，
-   * 外加台账对账两态：集外缺独立评审已登记→合规旁路；零审批/自批即使登记也不免。
+   * 外加台账对账三态：集外缺独立评审已登记→合规旁路；合并当刻未登记→pending-ledger；
+   * 重扫仍未登记→alias-chain；零审批/自批即使登记也不免。
    */
   const cases = [
     ['空集 · 零审批', 'paulwy', [], empty, false, 'zero-approval', 0, false],
     ['空集 · 仅作者自批', 'paulwy', ['paulwy'], empty, false, 'self-only', 0, false],
     ['空集 · 作者 + 集外他人批准（合规）', 'paulwy', ['paulwy', 'hbtykj'], empty, false, 'compliant', 1, true],
-    ['非空集 · 集外作者 + 集内批准（未登记台账→开单）', 'hbtykj', ['paulwy'], aliased, false, 'alias-chain', 0, false],
+    ['非空集 · 集外作者 + 集内批准（重扫仍未登记→开单）', 'hbtykj', ['paulwy'], aliased, false, 'alias-chain', 0, false],
     ['非空集 · 集内作者 + 集内批准（仅集内互批）', 'paulwy', ['topmap163'], aliased, false, 'alias-mutual', 0, false],
     ['非空集 · 集内作者自批（优先集内互批支）', 'paulwy', ['paulwy'], aliased, false, 'alias-mutual', 0, false],
     ['非空集 · 集外作者 + 集外批准（合规）', 'hbtykj', ['sqchc2'], aliased, false, 'compliant', 1, true],
     ['非空集 · 集外作者 + 集内/集外混批（含集外独立，合规）', 'hbtykj', ['paulwy', 'sqchc2'], aliased, false, 'compliant', 1, true],
-    ['集外缺独立评审 · 已登记台账（合规旁路，不开单）', 'hbtykj', ['paulwy'], aliased, true, 'compliant-bypass', 0, true],
+    ['集外缺独立评审 · 重扫时已登记台账（合规旁路，不开单）', 'hbtykj', ['paulwy'], aliased, true, 'compliant-bypass', 0, true],
     ['零审批 · 即使登记台账也不免（硬违规）', 'paulwy', [], empty, true, 'zero-approval', 0, false],
     ['仅自批 · 即使登记台账也不免（硬违规）', 'paulwy', ['paulwy'], empty, true, 'self-only', 0, false],
+    // 合并当刻（台账行还没提交）：不开单，交重扫——这两条是 CR #2033 阻断 1 的回归夹具。
+    ['集外缺独立评审 · 合并当刻未登记（pending-ledger，交重扫）', 'hbtykj', ['paulwy'], aliased, false, 'pending-ledger', 0, true, true],
+    ['零审批 · 合并当刻也直接开单（pending 只管台账分支）', 'paulwy', [], empty, false, 'zero-approval', 0, false, true],
   ];
 
   let fail = 0;
-  for (const [name, author, approved, aliasSet, recorded, wantKind, wantIndep, wantClean] of cases) {
-    const r = classifyApproval({ author, approved, aliasSet, recorded });
+  for (const [name, author, approved, aliasSet, recorded, wantKind, wantIndep, wantClean, defer] of cases) {
+    const r = classifyApproval({ author, approved, aliasSet, recorded, deferUnrecorded: defer === true });
     const clean = r.violations.length === 0;
     const ok = r.kind === wantKind && r.independent.length === wantIndep && clean === wantClean;
     const detail = `kind=${r.kind} independent=[${r.independent.join(',')}] violations=${r.violations.length}`;
