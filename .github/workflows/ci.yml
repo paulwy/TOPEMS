@@ -1445,9 +1445,11 @@ jobs:
     name: Rust Tests
     needs: [changes, rust-lint, cargo-check]
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
-    # [2026-12-23] Rust Tests 定向 rust 标签：只落 ws06/ws08 的 5 台 10 核/job 机器
-    # （原 heavy 池含 ws07 4 台 6 核/job、ws09 6 台 4 核/job，Rust Tests 落到那里会把
-    #  35 分钟的活拖到 80 分钟以上，且挤占 Gate L / Rust Lint 的槽位）。
+    # [2026-12-23] Rust Tests 定向 rust 标签。rust 池共 5 台，按标签实际归属逐一列出：
+    # ws06-01/02、ws08-01/02（各 20 核 / 2 lane）与 ws01-01（WS01 宿主，20 核 / 1 lane）。
+    # 依据（2026-12-24 实测）：ws09（4 核/job）跑 Rust Tests 120 分钟连 Build tests 都未完成；
+    # ws06/ws08 双 lane 同时各起 10 个 rustc 会把 20 核压到 load 36，已把 CARGO_BUILD_JOBS 降到 5。
+    # 定向 rust 后不再与 heavy 池抢 Gate L / Rust Lint 的槽位。
     runs-on: [self-hosted, Linux, X64, topems-ci, rust]
     # [2026-12-13] 60 → 120：同一 sha 上冷编译要到 ~50 分钟才走完「Build tests」，
     # 之后还要跑「Initialize test schema」+ 集成用例，60 分钟预算连续两轮被 cancel
@@ -1455,7 +1457,9 @@ jobs:
     # [2026-12-14] 常态各步骤实测（run 49167986741）：sqlx 539s + Quick check 241s
     # + mcp-stdio 37s + 测试构建 2117s + init schema 173s + 跑测试 202s ≈ 56 分钟。
     # 预算给足后，真正的「挂死」由下面各步骤的 timeout-minutes 兜住。
-    timeout-minutes: 120
+    # [2026-12-24] 120 → 180：Build tests 步骤提到 90 分钟后，最差路径（冷编译 90 +
+    # init schema 25 + 集成 25 + 前置 ~30）会超 120，job 会先于步骤被杀。
+    timeout-minutes: 180
     # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
     # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
     # 随机宿主端口：两个 DSN 在首步 echo 进 $GITHUB_ENV。
@@ -1584,8 +1588,10 @@ jobs:
         run: cargo build -p topems-ai --bin mcp-stdio
 
       - name: Build tests with nextest
-        # 热 cache 35 分钟、冷编译 ~50 分钟（见 job 注释）；60 分钟只用来分「挂死」和「慢」。
-        timeout-minutes: 60
+        # 热 cache 35 分钟。冷编译实测会超 50 分钟：2026-12-24 ws01-01 冷 sccache 上全
+        # workspace test targets 编译 63 分 35 秒，撞 60 分钟上限被杀（job 159011469792）。
+        # 提到 90 分钟只为覆盖「每台机器首次冷编译」，仍能区分「挂死」与「慢」。
+        timeout-minutes: 90
         run: |
           ARGS="${{ steps.affected.outputs.args }}"
           [ -n "$ARGS" ] || ARGS="--workspace"
