@@ -121,6 +121,9 @@ run "池直连+系统身份" python3 scripts/ci/check-pool-direct-system-scope.p
 run "依赖审计" node scripts/ci/check-dependency-audit.cjs --selftest
 run "OpenAPI 覆盖率" node scripts/ci/check-openapi-coverage.cjs --selftest
 run "RLS 策略形态" bash scripts/ci/check-rls-policy-shape.sh --selftest
+# RLS 策略快照契约：判据是逐字比对，漏掉策略的任一字段就等于「策略被放宽也放行」。
+run "RLS 策略快照契约（逐字/双向/对称）" node scripts/ci/check-rls-policy-snapshot.mjs --selftest
+run "RLS 策略快照生成器（空判据/落盘往返/确定性）" node scripts/ci/gen-rls-policy-snapshot.mjs --selftest
 run "状态目录（CHECK 值解析 + 漂移判据双向）" node scripts/ci/dump-status-checks.mjs --selftest
 run "菜单权限码" node scripts/ci/check-menu-permission-codes.mjs --selftest
 run "test-ignore 必须写原因" node scripts/ci/check-test-ignore-reason.mjs --selftest
