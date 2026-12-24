@@ -17,6 +17,11 @@
 #      剩下的下一轮（timer 每 5 分钟）继续。
 #   3) flock 串行，timer 与手工触发撞车时直接退出。
 #   4) 日志留在 /var/log/runner-health.log，超过 2000 行只留尾部 500 行。
+#   5) 顺带做**宿主基线体检**（2026-12-24 加）：每轮以 runner 用户身份跑一次
+#      `host-baseline.sh --check`，把缺口写进日志。基线漂移（node 版本掉了、
+#      git 传输参数被别的脚本覆盖）过去只能等 job 判红才发现，实测 8 台里
+#      5 台的 `http.version` 早就没了、7 台的 `http.lowSpeed*` 被改过而无人知晓。
+#      体检只写日志、不动手；修不修由人按日志决定。
 #
 # 安装：/usr/local/bin/runner-health.sh + runner-health.{service,timer}（每 5 分钟）。
 #
@@ -24,6 +29,7 @@
 #   runner-health.sh            # 正常兜底
 #   runner-health.sh --dry-run  # 只打印会救哪些单元
 #   RUNNER_UNIT_PREFIX=actions.runner.paulwy-TOPEMS. runner-health.sh
+#   RUNNER_BASELINE_SH=/path/to/host-baseline.sh RUNNER_BASELINE_USER=tykj runner-health.sh
 set -u
 
 PREFIX="${RUNNER_UNIT_PREFIX:-actions.runner.paulwy-TOPEMS.}"
@@ -65,6 +71,27 @@ done
 
 # 一条单元都没看到 = 前缀配错或 systemd 没起来，比「全健康」更值得记一笔
 [ "$seen" -eq 0 ] && log "WARN 未匹配到任何单元（prefix=$PREFIX）"
+
+# 宿主基线体检：只记录、不修。
+# 必须以 runner 用户（tykj）身份跑 —— git 的四条键写在 /home/tykj/.gitconfig 里，
+# 用 root 跑会读 /root/.gitconfig，八条全报「未设置」，看起来像整片漂移。
+BASELINE="${RUNNER_BASELINE_SH:-/usr/local/bin/host-baseline.sh}"
+BASELINE_USER="${RUNNER_BASELINE_USER:-tykj}"
+if [ -x "$BASELINE" ]; then
+  if command -v runuser >/dev/null 2>&1; then
+    bout="$(runuser -u "$BASELINE_USER" -- "$BASELINE" --check 2>&1)"; brc=$?
+  else
+    bout="$(su - "$BASELINE_USER" -c "$BASELINE --check" 2>&1)"; brc=$?
+  fi
+  if [ "$brc" -eq 0 ]; then
+    log "baseline OK"
+  else
+    gaps_oneline="$(printf '%s\n' "$bout" | grep -F '✗' | sed 's/^[[:space:]]*✗[[:space:]]*//' | tr '\n' ';' | sed 's/;$//')"
+    log "WARN baseline 未达标（rc=${brc}）：${gaps_oneline:-（无输出）}"
+  fi
+else
+  log "WARN 基线体检跳过：$BASELINE 不存在（宿主还没铺 host-baseline.sh）"
+fi
 
 if [ -f "$LOG" ]; then
   n=$(wc -l < "$LOG" 2>/dev/null || echo 0)

@@ -11,6 +11,12 @@
 #   - WS07 上还缺 C 编译器：Rust job 编译第一个 build script 就 `error: linker \`cc\` not found`，
 #     Rust Lint / Gate L / Rust Smoke 全跟着红，看上去像代码编不过。
 #
+# 2026-12-24 口径调整（`http.lowSpeedLimit` / `http.lowSpeedTime`）：
+#   原基线写 0 / 999999（永不因低速中断），实测 8 台宿主实际一致的是 100 / 120，
+#   且这组值更符合现状——弱链路卡死时「低于 100B/s 持续 2 分钟就失败重试」比无限等待
+#   可操作性更好，最后由 job 超时兜底。综上：**以宿主现状为准**，脚本改口径，
+#   不再反向要求改 8 台宿主。改回 0 / 999999 需要 ADR，不能只改这一行。
+#
 # 用法（在 runner 宿主的 WSL/终端里跑，root 或 sudo 免密）：
 #   ops/runner/host-baseline.sh --check     # 只读体检，有缺口退 1
 #   ops/runner/host-baseline.sh --apply     # 补齐（可重复执行）
@@ -77,10 +83,13 @@ else
 fi
 
 echo "== git 传输参数（HTTP/2 弱链路上 clone 会 RPC failed / early EOF）"
-for key in http.version:HTTP/1.1 http.postBuffer:524288000 http.lowSpeedLimit:0 http.lowSpeedTime:999999; do
+# `-C /` 是必需的：在 Windows 挂载的工作树里（.git 文件里存的是 `E:/…` 这类 Windows 路径）
+# `git config --global` 会先做仓库发现、报 `fatal: not a git repository` 并 rc=128，
+# 于是四条全被读成「未设置」——一次假红，且 --apply 会因 set -e 中途退出。
+for key in http.version:HTTP/1.1 http.postBuffer:524288000 http.lowSpeedLimit:100 http.lowSpeedTime:120; do
   k="${key%%:*}"
   want="${key#*:}"
-  got="$(git config --global --get "$k" 2>/dev/null || true)"
+  got="$(git -C / config --global --get "$k" 2>/dev/null || true)"
   if [[ "$got" == "$want" ]]; then ok "$k=$got"; else note "$k=${got:-未设置}（应为 $want）"; fi
 done
 
@@ -137,10 +146,11 @@ if ! command -v cc >/dev/null 2>&1 && ! command -v gcc >/dev/null 2>&1; then
 fi
 
 echo "== 写 git 配置"
-git config --global http.version HTTP/1.1
-git config --global http.postBuffer 524288000
-git config --global http.lowSpeedLimit 0
-git config --global http.lowSpeedTime 999999
-git config --global --get http.version
+# 同 --check：必须 `-C /`，否则在工作树/损坏仓库里会 rc=128 + set -e 直接中断
+git -C / config --global http.version HTTP/1.1
+git -C / config --global http.postBuffer 524288000
+git -C / config --global http.lowSpeedLimit 100
+git -C / config --global http.lowSpeedTime 120
+git -C / config --global --get http.version
 
 echo "✓ 已补齐；再跑一次 --check 复核"
