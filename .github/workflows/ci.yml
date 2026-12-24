@@ -575,6 +575,15 @@ jobs:
         continue-on-error: true
         run: python3 scripts/ci/check-concurrency-policy.py --check
 
+      # [2026-12-24] runner 标签契约：标签是 workflow 与物理机之间唯一的接口，
+      # 写错一个名字（lane2 / hevy）不会报错，只会永远 queued——表现为「CI 很慢」
+      # 而不是「CI 坏了」。文件级校验只读 docs/ci/runner-inventory.json + workflows，
+      # 不需要任何凭据；API 级漂移对比在每日定时任务里做（需 repo admin token）。
+      - name: "Gate — runner 标签契约（inventory ↔ workflow 引用）"
+        id: runner_label
+        continue-on-error: true
+        run: python3 scripts/ci/check-runner-labels.py --check
+
       - name: Check workspace registry consistency
         id: cfg_registry
         if: inputs.skip_rust != true
@@ -773,6 +782,7 @@ jobs:
           add "schema-boundary-node" "${{ steps.schema_boundary_node.outcome }}"
           add "k-entries"            "${{ steps.k_entries.outcome }}"
           add "concurrency-policy"  "${{ steps.concurrency_policy.outcome }}"
+          add "runner-label"        "${{ steps.runner_label.outcome }}"
           # ── R5：changed-only 子门禁「该跑却 skipped」必须判红 ─────────────────
           # 11 个子门禁按 needs.changes.outputs 决定跑不跑；上面的 add() 只把
           # failure/timed_out 判红。于是 changes 一旦判错（例如 rust 改动没识别出来），
