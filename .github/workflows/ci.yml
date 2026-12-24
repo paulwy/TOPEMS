@@ -695,6 +695,19 @@ jobs:
           echo "✗ PyYAML 不可用：请在该 runner 上预装 python3-yaml 或 pip" >&2
           exit 1
 
+      # [2026-12-24] 并发策略判据：长跑作业（timeout ≥ 40min）不得待在「会被取消」的
+      # workflow 里。背景：cancel-in-progress 是 run 级的，PR 每次 push（含自动 rebase 的
+      # force-push）都会取消整条 run，Rust Tests / DB Tests 这类 110~120 分钟作业因此从未
+      # 给出结论（2026-12-24 采样 6 条 Rust Tests：3 cancelled + 3 skipped、0 条跑完）。
+      # R1 眼下只报 WARN（长跑仍在 ci.yml；迁到 ci-heavy.yml 后开 --strict 收紧），
+      # R2/R3（分片 workflow 必须 cancel-in-progress: false、作业必须声明 timeout）立即判红。
+      - name: "Gate — 并发策略（长跑作业不得被 cancel / 分片必须不取消）"
+        id: concurrency_policy
+        # 依赖 PyYAML，与 Ensure PyYAML 共用同一个 skip_rust 开关
+        if: inputs.skip_rust != true
+        continue-on-error: true
+        run: python3 scripts/ci/check-concurrency-policy.py --check
+
       - name: Check workspace registry consistency
         id: cfg_registry
         if: inputs.skip_rust != true
@@ -892,6 +905,7 @@ jobs:
           add "schema-boundary-py"   "${{ steps.schema_boundary_py.outcome }}"
           add "schema-boundary-node" "${{ steps.schema_boundary_node.outcome }}"
           add "k-entries"            "${{ steps.k_entries.outcome }}"
+          add "concurrency-policy"  "${{ steps.concurrency_policy.outcome }}"
           # ── R5：changed-only 子门禁「该跑却 skipped」必须判红 ─────────────────
           # 11 个子门禁按 needs.changes.outputs 决定跑不跑；上面的 add() 只把
           # failure/timed_out 判红。于是 changes 一旦判错（例如 rust 改动没识别出来），
