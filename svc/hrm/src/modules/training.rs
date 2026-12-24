@@ -1600,8 +1600,7 @@ pub async fn complete_record(
         "hrm",
         r#"
         UPDATE hrm.training_records SET
-            -- 已记缺勤的记录不能因为点「完成」被改写出勤
-            attendance_status = CASE WHEN attendance_status = 'absent' THEN attendance_status ELSE $3 END,
+            attendance_status = $3,
             completion_status = 'completed',
             completed_at = $2,
             updated_at = $2
