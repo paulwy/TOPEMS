@@ -91,6 +91,7 @@ export default function WmsOutboundDetailPage() {
   const operator = user?.username ?? 'unknown';
   const [order, setOrder] = useState<OutboundOrder | null>(null);
   const [approvalState, setApprovalState] = useState<'none' | 'pending'>('none');
+  const [approvalSubmittedBy, setApprovalSubmittedBy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
@@ -107,6 +108,7 @@ export default function WmsOutboundDetailPage() {
       .then(([res, approval]) => {
         setOrder(res.data ?? null);
         setApprovalState(approval?.data?.approval_state ?? 'none');
+        setApprovalSubmittedBy(approval?.data?.submitted_by ?? null);
         setLoading(false);
       })
       .catch((err) => {
@@ -244,6 +246,13 @@ export default function WmsOutboundDetailPage() {
               color='warning'
               variant='outlined'
               label={i18n.t('pages.wms_outbound_detail_page.approval_pending')}
+              title={
+                approvalSubmittedBy
+                  ? i18n.t('pages.wms_outbound_detail_page.approval_pending_tooltip', {
+                      v0: approvalSubmittedBy,
+                    })
+                  : undefined
+              }
             />
           )}
           <WmsFSMActionButtons

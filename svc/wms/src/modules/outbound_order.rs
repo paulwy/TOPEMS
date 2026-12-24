@@ -2326,39 +2326,65 @@ pub struct OutboundApprovalState {
     pub order_id: Uuid,
     /// none（未提交/已终结）| pending（已提交待审批）
     pub approval_state: String,
-    /// 提交审批的次数与已处理次数，便于排查「重复提交」
-    pub submitted_count: i64,
-    pub resolved_count: i64,
+    /// 最近一次提交审批的操作人（approval_state=pending 时有值）
+    pub submitted_by: Option<String>,
+    /// 最近一次提交审批的时间（迁移 20261224150300 之前的历史事件为 NULL）
+    pub submitted_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+/// 「审批中」的判定结果：谁在什么时候提交的
+struct PendingApproval {
+    submitted_by: Option<String>,
+    submitted_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 /// 判定出库单是否处于「审批中」。
 ///
-/// `wms.wms_approval_events` 没有 created_at 列（审计事件本身无法按时间排序，已在缺陷
-/// 清单记为独立缺口），因此不取「最后一条事件」，改用**事件计数**判定：
-/// 提交数 > 已处理数 即为待审批。该判定与事件顺序无关，且与状态机一致——
-/// 通过/驳回都会让单据离开 packing（分别去 shipping / picking），
-/// 所以「状态不是 packing」时一律视为无待审批，避免残留事件造成假阳性。
-async fn outbound_approval_is_pending(
+/// 取该单据**最近一条**审批事件（`created_at DESC NULLS LAST`）：
+/// 最后一条是 `start_approval` 即为待审批。与状态机自洽——通过/驳回都会让单据
+/// 离开 packing（分别去 shipping / picking），所以「状态不是 packing」时一律
+/// 视为无待审批，避免残留事件造成假阳性。
+///
+/// `created_at` 由迁移 `20261224150300` 补入，该迁移之前的历史事件为 NULL，
+/// 因此排序必须 `NULLS LAST`；历史 NULL 行的相对顺序不可知，取到的操作人可能是
+/// 其中任意一条，仅用于展示。
+async fn outbound_pending_approval(
     txn: &mut sqlx::PgConnection,
     tenant_id: Uuid,
     id: Uuid,
     current_status: &str,
-) -> Result<(bool, i64, i64), sqlx::Error> {
+) -> Result<Option<PendingApproval>, sqlx::Error> {
+    if current_status != OutboundStatus::Packing.as_db_str() {
+        return Ok(None);
+    }
     let row = sqlx::query(only_own_schema_query!(
         "wms",
-        r#"SELECT COUNT(*) FILTER (WHERE action = 'start_approval')          AS submitted,
-                  COUNT(*) FILTER (WHERE action IN ('approve', 'reject'))    AS resolved
+        r#"SELECT action, operator, created_at
              FROM wms.wms_approval_events
-            WHERE tenant_id = $1 AND entity_type = 'outbound_order' AND entity_id = $2"#
+            WHERE tenant_id = $1 AND entity_type = 'outbound_order' AND entity_id = $2
+              AND action IN ('start_approval', 'approve', 'reject')
+            ORDER BY created_at DESC NULLS LAST, id DESC
+            LIMIT 1"#
     ))
     .bind(tenant_id)
     .bind(id)
-    .fetch_one(&mut *txn)
+    .fetch_optional(&mut *txn)
     .await?;
-    let submitted: i64 = row.get("submitted");
-    let resolved: i64 = row.get("resolved");
-    let pending = current_status == OutboundStatus::Packing.as_db_str() && submitted > resolved;
-    Ok((pending, submitted, resolved))
+
+    Ok(match row {
+        Some(r) => {
+            let action: Option<String> = r.get("action");
+            if action.as_deref() == Some("start_approval") {
+                Some(PendingApproval {
+                    submitted_by: r.get("operator"),
+                    submitted_at: r.get("created_at"),
+                })
+            } else {
+                None
+            }
+        }
+        None => None,
+    })
 }
 
 #[utoipa::path(
@@ -2410,16 +2436,19 @@ pub async fn get_outbound_approval(
         }
     };
 
-    match outbound_approval_is_pending(&mut **txn, tenant_id, id, &current_status).await {
-        Ok((pending, submitted, resolved)) => ApiResponse::success(
-            OutboundApprovalState {
-                order_id: id,
-                approval_state: if pending { "pending" } else { "none" }.to_string(),
-                submitted_count: submitted,
-                resolved_count: resolved,
-            },
-            "OK",
-        ),
+    match outbound_pending_approval(&mut **txn, tenant_id, id, &current_status).await {
+        Ok(pending) => {
+            let approval_state = if pending.is_some() { "pending" } else { "none" };
+            ApiResponse::success(
+                OutboundApprovalState {
+                    order_id: id,
+                    approval_state: approval_state.to_string(),
+                    submitted_by: pending.as_ref().and_then(|p| p.submitted_by.clone()),
+                    submitted_at: pending.and_then(|p| p.submitted_at),
+                },
+                "OK",
+            )
+        }
         Err(e) => {
             tracing::error!("查询出库单审批事件失败: {}", e);
             ApiResponse::server_error("查询审批状态失败")
@@ -2473,12 +2502,12 @@ pub async fn start_outbound_approval(
             if !crate::shared::fsm::outbound_order_requires_approval(&current_status, "shipping") {
                 return ApiResponse::bad_request("当前状态无需审批");
             }
-            // 重复提交会让审批人看到多条待办、也会把计数判定搞乱，直接拒掉
-            match outbound_approval_is_pending(&mut **txn, tenant_id, id, &current_status).await {
-                Ok((true, _, _)) => {
+            // 重复提交会让审批人看到多条待办、也会把「最近一条事件」判定搞乱，直接拒掉
+            match outbound_pending_approval(&mut **txn, tenant_id, id, &current_status).await {
+                Ok(Some(_)) => {
                     return ApiResponse::conflict("该出库单已在审批中，请等待审批结果");
                 }
-                Ok((false, _, _)) => {}
+                Ok(None) => {}
                 Err(e) => {
                     tracing::error!("查询出库单审批状态失败: {}", e);
                     return ApiResponse::server_error("提交审批失败");
@@ -2568,11 +2597,11 @@ pub async fn approve_outbound(
             }
             // 审批通过必须以「已提交审批」为前提，否则 packing 可直接跳过提审进 shipping，
             // 审批环节形同虚设
-            match outbound_approval_is_pending(&mut **txn, tenant_id, id, &current_status).await {
-                Ok((false, _, _)) => {
+            match outbound_pending_approval(&mut **txn, tenant_id, id, &current_status).await {
+                Ok(None) => {
                     return ApiResponse::conflict("该出库单当前不在审批中，无法审批通过");
                 }
-                Ok((true, _, _)) => {}
+                Ok(Some(_)) => {}
                 Err(e) => {
                     tracing::error!("查询出库单审批状态失败: {}", e);
                     return ApiResponse::server_error("审批失败");
@@ -2687,11 +2716,11 @@ pub async fn reject_outbound(
                 return ApiResponse::bad_request("当前状态不允许驳回回流");
             }
             // 驳回同样以「审批中」为前提：没有提审就没有可驳的单据
-            match outbound_approval_is_pending(&mut **txn, tenant_id, id, &current_status).await {
-                Ok((false, _, _)) => {
+            match outbound_pending_approval(&mut **txn, tenant_id, id, &current_status).await {
+                Ok(None) => {
                     return ApiResponse::conflict("该出库单当前不在审批中，无法驳回");
                 }
-                Ok((true, _, _)) => {}
+                Ok(Some(_)) => {}
                 Err(e) => {
                     tracing::error!("查询出库单审批状态失败: {}", e);
                     return ApiResponse::server_error("驳回失败");
