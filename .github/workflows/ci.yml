@@ -1445,7 +1445,7 @@ jobs:
     name: Rust Tests
     needs: [changes, rust-lint, cargo-check]
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
-    runs-on: [self-hosted, Linux, X64, topems-ci, rust]
+    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     # [2026-12-13] 60 → 120：同一 sha 上冷编译要到 ~50 分钟才走完「Build tests」，
     # 之后还要跑「Initialize test schema」+ 集成用例，60 分钟预算连续两轮被 cancel
     # （run 49082413401 / 49095135345）。只加预算，不改任何判定口径。
