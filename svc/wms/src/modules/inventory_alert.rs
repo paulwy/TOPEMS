@@ -246,7 +246,9 @@ pub async fn list_alerts(
             let alerts: Vec<InventoryAlert> = rows
                 .into_iter()
                 .map(|r| InventoryAlert {
-                    id: Uuid::new_v4(),
+                    // 预警是按 wms.inventory 现算出来的视图，没有独立主键；
+                    // id 必须等于 inventory_id，否则拿列表里的 id 调详情接口必 404。
+                    id: r.inventory_id,
                     inventory_id: r.inventory_id,
                     material_code: r.material_code,
                     material_name: r.material_name,
@@ -266,7 +268,50 @@ pub async fn list_alerts(
                 })
                 .collect();
 
-            let total = alerts.len() as i64;
+            // total 必须是过滤后的总行数，不是本页行数：列表 SQL 带 LIMIT/OFFSET，
+            // 直接拿 alerts.len() 会让前端分页永远只有一页。
+            let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+                "wms",
+                r#"
+                SELECT COUNT(*) FROM wms.inventory i
+                WHERE ($1::text IS NULL OR CASE
+                        WHEN i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity THEN 'below_min'
+                        WHEN i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity THEN 'above_max'
+                        WHEN i.reorder_point IS NOT NULL AND i.quantity <= i.reorder_point THEN 'reorder_needed'
+                        WHEN i.quantity <= 0 THEN 'out_of_stock'
+                        ELSE NULL
+                    END = $1)
+                  AND ($2::text IS NULL OR CASE
+                        WHEN i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity * 0.5 THEN 'critical'
+                        WHEN i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity THEN 'warning'
+                        WHEN i.quantity <= 0 THEN 'critical'
+                        WHEN i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity THEN 'warning'
+                        ELSE 'info'
+                    END = $2)
+                  AND ($3::uuid IS NULL OR i.warehouse_id = $3)
+                  AND i.deleted_at IS NULL
+                  AND (
+                    (i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity)
+                    OR (i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity)
+                    OR (i.reorder_point IS NOT NULL AND i.quantity <= i.reorder_point)
+                    OR i.quantity <= 0
+                  )
+                "#
+            ))
+            .bind(alert_type.as_deref())
+            .bind(severity.as_deref())
+            .bind(warehouse_id)
+            .fetch_one(&mut **txn)
+            .await
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("统计库存预警总数失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "获取库存预警列表失败".to_string(),
+                    ));
+                }
+            };
 
             ApiResponse::success(
                 serde_json::json!({
@@ -365,7 +410,7 @@ pub async fn get_alert(
     match result {
         Ok(Some(r)) => {
             let alert = InventoryAlert {
-                id: Uuid::new_v4(),
+                id: r.inventory_id,
                 inventory_id: r.inventory_id,
                 material_code: r.material_code,
                 material_name: r.material_name,
@@ -423,17 +468,75 @@ pub async fn acknowledge_alert(
         Err(e) => return e.0,
     }
 
-    // 检查库存是否存在
-    let exists = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+    let operator_id = Uuid::parse_str(&claims.sub).ok();
+    let now = Utc::now();
+
+    // 确认预警必须真的落库：此前只 `SELECT COUNT(*) FROM wms.inventory` 看一眼
+    // 库存存不存在就返回「预警已确认」，全仓没有任何 INSERT 到
+    // wms.inventory_alert_records，刷新后预警回到 pending。
+    let inserted = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
         "wms",
-        "SELECT COUNT(*) FROM wms.inventory WHERE id = $1 AND deleted_at IS NULL"
+        r#"
+        INSERT INTO wms.inventory_alert_records (
+            id, tenant_id, organization_id, org_id, inventory_id,
+            material_code, material_name, warehouse_id, warehouse_name,
+            location_id, location_code, alert_type, severity,
+            current_quantity, threshold_value, deviation_quantity,
+            status, remarks, created_by, updated_by, created_at, updated_at
+        )
+        SELECT gen_random_uuid(), i.tenant_id,
+               COALESCE(i.organization_id, i.org_id, $2::uuid),
+               COALESCE(i.org_id, i.organization_id, $2::uuid),
+               i.id, i.material_code::varchar(100), i.material_name::varchar(255),
+               i.warehouse_id, w.warehouse_name, i.location_id, l.location_code,
+               CASE
+                   WHEN i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity THEN 'below_min'
+                   WHEN i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity THEN 'above_max'
+                   WHEN i.reorder_point IS NOT NULL AND i.quantity <= i.reorder_point THEN 'reorder_needed'
+                   WHEN i.quantity <= 0 THEN 'out_of_stock'
+                   ELSE 'below_min'
+               END,
+               CASE
+                   WHEN i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity * 0.5 THEN 'critical'
+                   WHEN i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity THEN 'warning'
+                   WHEN i.quantity <= 0 THEN 'critical'
+                   WHEN i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity THEN 'warning'
+                   ELSE 'info'
+               END,
+               i.quantity,
+               CASE
+                   WHEN i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity THEN i.min_quantity
+                   WHEN i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity THEN i.max_quantity
+                   WHEN i.reorder_point IS NOT NULL AND i.quantity <= i.reorder_point THEN i.reorder_point
+                   ELSE NULL
+               END,
+               CASE
+                   WHEN i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity THEN i.min_quantity - i.quantity
+                   WHEN i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity THEN i.quantity - i.max_quantity
+                   ELSE NULL
+               END,
+               'confirmed', $3, $4, $4, $5, $5
+        FROM wms.inventory i
+        LEFT JOIN wms.warehouses w ON w.id = i.warehouse_id
+        LEFT JOIN wms.locations l ON l.id = i.location_id
+        WHERE i.id = $1 AND i.tenant_id = $2 AND i.deleted_at IS NULL
+        RETURNING id
+        "#
     ))
     .bind(id)
+    .bind(tenant)
+    .bind("人工确认预警")
+    .bind(operator_id)
+    .bind(now)
     .fetch_optional(&mut **txn)
     .await;
 
-    match exists {
-        Ok(Some(c)) if c > 0 => {
+    match inserted {
+        Ok(Some(record_id)) => {
             log_audit_event(
                 &state.db,
                 "acknowledge".to_string(),
@@ -450,9 +553,12 @@ pub async fn acknowledge_alert(
             )
             .await;
 
-            ApiResponse::success(serde_json::json!({"id": id}), "预警已确认")
+            ApiResponse::success(
+                serde_json::json!({"id": id, "record_id": record_id}),
+                "预警已确认",
+            )
         }
-        Ok(_) => ApiResponse::from(TopemsError::ResourceNotFound("预警不存在".to_string())),
+        Ok(None) => ApiResponse::from(TopemsError::ResourceNotFound("预警不存在".to_string())),
         Err(e) => {
             tracing::error!("确认预警失败: {}", e);
             ApiResponse::from(TopemsError::Internal("确认预警失败".to_string()))
@@ -801,7 +907,9 @@ pub async fn get_alerts_by_warehouse(
             let alerts: Vec<InventoryAlert> = rows
                 .into_iter()
                 .map(|r| InventoryAlert {
-                    id: Uuid::new_v4(),
+                    // 预警是按 wms.inventory 现算出来的视图，没有独立主键；
+                    // id 必须等于 inventory_id，否则拿列表里的 id 调详情接口必 404。
+                    id: r.inventory_id,
                     inventory_id: r.inventory_id,
                     material_code: r.material_code,
                     material_name: r.material_name,
@@ -1368,7 +1476,8 @@ pub async fn delete_alert_rule(
 
     let result = sqlx::query(only_own_schema_query!(
         "wms",
-        "UPDATE wms.inventory_alert_rules SET deleted_at = NOW() WHERE id = $1"
+        "UPDATE wms.inventory_alert_rules SET deleted_at = NOW() \
+         WHERE id = $1 AND deleted_at IS NULL"
     ))
     .bind(id)
     .execute(&mut **txn)

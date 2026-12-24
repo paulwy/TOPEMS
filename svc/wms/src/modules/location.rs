@@ -528,9 +528,29 @@ pub async fn delete_location(
         }
     };
 
+    // 库位上还有库存时不允许删除：删除只是软删库位，库存行会继续指着它，
+    // 之后盘点/出库按库位取行就会落到一个「已删除」的库位上。
+    let occupied = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "wms",
+        "SELECT COUNT(*) FROM wms.inventory \
+         WHERE location_id = $1 AND deleted_at IS NULL AND quantity <> 0"
+    ))
+    .bind(location_id)
+    .fetch_one(&mut **txn)
+    .await;
+    match occupied {
+        Ok(c) if c > 0 => return ApiResponse::conflict("该库位上仍有库存，请先移库或清空后再删除"),
+        Ok(_) => {}
+        Err(e) => {
+            tracing::error!("检查库位占用失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("库位删除失败".to_string()));
+        }
+    }
+
     let result = sqlx::query(only_own_schema_query!(
         "wms",
-        "UPDATE wms.locations SET deleted_at = NOW() WHERE id = $1"
+        "UPDATE wms.locations SET deleted_at = NOW() \
+         WHERE id = $1 AND deleted_at IS NULL"
     ))
     .bind(location_id)
     .execute(&mut **txn)
@@ -863,9 +883,34 @@ pub async fn batch_delete_locations(
         ));
     }
 
+    // 批量删除同样要守住「库位上还有库存」：只要有占用就整批拒绝，
+    // 不做「删一部分、跳一部分」的静默取舍。
+    let occupied = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "wms",
+        "SELECT COUNT(*) FROM wms.inventory \
+         WHERE location_id = ANY($1) AND deleted_at IS NULL AND quantity <> 0"
+    ))
+    .bind(&ids)
+    .fetch_one(&mut **txn)
+    .await;
+    match occupied {
+        Ok(c) if c > 0 => {
+            return ApiResponse::conflict(&format!(
+                "选中的库位中有 {} 条库存占用，请先移库或清空后再删除",
+                c
+            ))
+        }
+        Ok(_) => {}
+        Err(e) => {
+            tracing::error!("检查库位占用失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("批量删除库位失败".to_string()));
+        }
+    }
+
     let result = sqlx::query(only_own_schema_query!(
         "wms",
-        "UPDATE wms.locations SET deleted_at = NOW() WHERE id = ANY($1)"
+        "UPDATE wms.locations SET deleted_at = NOW() \
+         WHERE id = ANY($1) AND deleted_at IS NULL"
     ))
     .bind(&ids)
     .execute(&mut **txn)
