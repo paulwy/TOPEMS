@@ -329,6 +329,11 @@ pub async fn update_salary_adjustment(
         None => None,
         Some("") => None,
         Some(v) => match SalaryAdjustmentStatus::from_db_str(v) {
+            // 审批结论只能由 approve/reject 两个入口写，避免用 PUT 直接把单子改成
+            // approved 而绕开审批人留痕。
+            Some(SalaryAdjustmentStatus::Approved) | Some(SalaryAdjustmentStatus::Rejected) => {
+                return ApiResponse::bad_request("审批结论请通过批准/驳回接口提交")
+            }
             Some(s) => Some(s.as_db_str()),
             None => return ApiResponse::bad_request("非法的薪资调整状态"),
         },
@@ -465,7 +470,7 @@ pub async fn approve_salary_adjustment(
             approver_id = $1,
             approval_date = NOW(),
             updated_at = NOW()
-        WHERE id = $2
+        WHERE id = $2 AND status = $4
         RETURNING id, tenant_id, employee_id, NULL as employee_name, NULL as department,
                   adjustment_type, previous_salary AS old_salary, new_salary, adjustment_amount,
                   reason, effective_date::timestamptz AS effective_date, status,
@@ -476,19 +481,55 @@ pub async fn approve_salary_adjustment(
     .bind(approver)
     .bind(id)
     .bind(SalaryAdjustmentStatus::Approved.as_db_str())
+    .bind(SalaryAdjustmentStatus::Pending.as_db_str())
     .fetch_optional(&mut **txn)
     .await;
 
     match result {
-        Ok(sa) => {
+        Ok(Some(sa)) => {
+            // 审批通过即生效：员工档案月薪与当前生效合同薪资同步，否则发薪取数
+            // （load_payroll_sources 优先读 active 合同、回退员工档案）仍是旧值。
+            if let Some(new_salary) = sa.new_salary.clone() {
+                if let Err(e) = sqlx::query(only_own_schema_query!(
+                    "hrm",
+                    "UPDATE hrm.employees SET monthly_salary = $2, updated_at = NOW()
+                     WHERE id = $1 AND deleted_at IS NULL"
+                ))
+                .bind(sa.employee_id)
+                .bind(&new_salary)
+                .execute(&mut **txn)
+                .await
+                {
+                    tracing::error!("薪资调整生效-回写员工月薪失败: {}", e);
+                    return ApiResponse::server_error("批准薪资调整失败：回写员工月薪异常");
+                }
+                if let Err(e) = sqlx::query(only_own_schema_query!(
+                    "hrm",
+                    r#"UPDATE hrm.contracts SET salary = $2, updated_at = NOW()
+                       WHERE id = (
+                           SELECT id FROM hrm.contracts
+                           WHERE employee_id = $1 AND status = 'active' AND deleted_at IS NULL
+                           ORDER BY start_date DESC LIMIT 1
+                       )"#
+                ))
+                .bind(sa.employee_id)
+                .bind(&new_salary)
+                .execute(&mut **txn)
+                .await
+                {
+                    tracing::error!("薪资调整生效-回写合同薪资失败: {}", e);
+                    return ApiResponse::server_error("批准薪资调整失败：回写合同薪资异常");
+                }
+            }
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
                     tracing::error!("rls commit failed: {}", e);
                     return ApiResponse::server_error("提交事务失败");
                 }
             }
-            ApiResponse::success(sa.map(normalize_sa), "批准薪资调整成功")
+            ApiResponse::success(Some(normalize_sa(sa)), "批准薪资调整成功")
         }
+        Ok(None) => ApiResponse::not_found("薪资调整不存在或已处理"),
         Err(e) => {
             tracing::error!("批准薪资调整失败: {}", e);
             ApiResponse::from(TopemsError::Internal("批准薪资调整失败".to_string()))
@@ -531,7 +572,7 @@ pub async fn reject_salary_adjustment(
             approver_id = $1,
             rejection_reason = $2,
             updated_at = NOW()
-        WHERE id = $3
+        WHERE id = $3 AND status = $5
         RETURNING id, tenant_id, employee_id, NULL as employee_name, NULL as department,
                   adjustment_type, previous_salary AS old_salary, new_salary, adjustment_amount,
                   reason, effective_date::timestamptz AS effective_date, status,
@@ -543,19 +584,21 @@ pub async fn reject_salary_adjustment(
     .bind(req.reason)
     .bind(id)
     .bind(SalaryAdjustmentStatus::Rejected.as_db_str())
+    .bind(SalaryAdjustmentStatus::Pending.as_db_str())
     .fetch_optional(&mut **txn)
     .await;
 
     match result {
-        Ok(sa) => {
+        Ok(Some(sa)) => {
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
                     tracing::error!("rls commit failed: {}", e);
                     return ApiResponse::server_error("提交事务失败");
                 }
             }
-            ApiResponse::success(sa.map(normalize_sa), "拒绝薪资调整成功")
+            ApiResponse::success(Some(normalize_sa(sa)), "拒绝薪资调整成功")
         }
+        Ok(None) => ApiResponse::not_found("薪资调整不存在或已处理"),
         Err(e) => {
             tracing::error!("拒绝薪资调整失败: {}", e);
             ApiResponse::from(TopemsError::Internal("拒绝薪资调整失败".to_string()))

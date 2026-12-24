@@ -489,6 +489,40 @@ pub async fn update_department(
     // 如果没有提供 parent_id，使用 existing 的值
     let parent_id = req.parent_id.or(existing.parent_id);
 
+    // 父节点不能是自己，也不能是自己的子孙：否则整枝从树里断开（build_department_tree 靠深度截断兜底，
+    // 成环节点根本挂不到根上，页面上直接消失）。
+    if let Some(new_parent) = parent_id {
+        if new_parent == id {
+            return ApiResponse::bad_request("上级部门不能是自己");
+        }
+        let cycle = sqlx::query_scalar::<_, bool>(only_own_schema_query!(
+            "hrm",
+            r#"
+            WITH RECURSIVE up AS (
+                SELECT id, parent_id FROM hrm.departments
+                WHERE id = $1 AND deleted_at IS NULL
+                UNION ALL
+                SELECT d.id, d.parent_id FROM hrm.departments d
+                JOIN up ON d.id = up.parent_id
+                WHERE d.deleted_at IS NULL
+            )
+            SELECT EXISTS (SELECT 1 FROM up WHERE id = $2)
+            "#
+        ))
+        .bind(new_parent)
+        .bind(id)
+        .fetch_one(&mut **txn)
+        .await;
+        match cycle {
+            Ok(true) => return ApiResponse::bad_request("上级部门不能是自己的下级部门"),
+            Ok(false) => {}
+            Err(e) => {
+                tracing::error!("校验部门层级失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("校验部门层级失败".to_string()));
+            }
+        }
+    }
+
     let result = sqlx::query_as::<_, Department>(only_own_schema_query!(
         "hrm",
         r#"
@@ -591,9 +625,42 @@ pub async fn delete_department(
         Ok(_) => {}
         Err(e) => return e,
     }
+    // 有下级部门或在职员工时不允许删除：软删父节点会让下级挂空（树里整枝消失）、
+    // 员工 department_id 悬空。
+    let children = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "hrm",
+        "SELECT COUNT(*) FROM hrm.departments WHERE parent_id = $1 AND deleted_at IS NULL"
+    ))
+    .bind(id)
+    .fetch_one(&mut **txn)
+    .await;
+    match children {
+        Ok(0) => {}
+        Ok(_) => return ApiResponse::error(409, "该部门下还有子部门，请先处理子部门"),
+        Err(e) => {
+            tracing::error!("校验部门子节点失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("校验部门子节点失败".to_string()));
+        }
+    }
+    let members = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "hrm",
+        "SELECT COUNT(*) FROM hrm.employees WHERE department_id = $1 AND deleted_at IS NULL"
+    ))
+    .bind(id)
+    .fetch_one(&mut **txn)
+    .await;
+    match members {
+        Ok(0) => {}
+        Ok(_) => return ApiResponse::error(409, "该部门下还有员工，请先调整员工部门"),
+        Err(e) => {
+            tracing::error!("校验部门员工失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("校验部门员工失败".to_string()));
+        }
+    }
+
     let result = sqlx::query(only_own_schema_query!(
         "hrm",
-        "UPDATE hrm.departments SET deleted_at = NOW() WHERE id = $1"
+        "UPDATE hrm.departments SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL"
     ))
     .bind(id)
     .execute(&mut **txn)

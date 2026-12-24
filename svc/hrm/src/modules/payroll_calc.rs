@@ -515,16 +515,34 @@ pub struct PayrollVoucherSummary<'a> {
     pub total_gross: &'a BigDecimal,
     pub total_tax: &'a BigDecimal,
     pub total_social_security: &'a BigDecimal,
+    /// 个人公积金部分（与社保分开挂账，不能并进社保科目）
+    pub total_housing_fund: &'a BigDecimal,
     pub net_salary: &'a BigDecimal,
 }
 
-/// 构造标准薪资凭证的 4 条分录：
-///   1. 借：工资           （gross）
-///   2. 贷：银行存款-基本户 （net）
-///   3. 贷：应交个税        （tax）
-///   4. 贷：其他应付款-社保 （social）
+/// 社保个人部分占「社保+公积金个人合计」的默认比重：默认 (8%+2%+0.5%)/22.5% ≈ 0.466667。
 ///
-/// 通过借贷合计平衡校验，保证任一情况下 sum(debit) == sum(credit)
+/// 只用于把 `payroll_items.deductions` 这个合计数还原成社保/公积金两笔应付款；
+/// 比例取自计算引擎同一套 `InsuranceConfig::default()`，不做硬编码 80/20。
+pub fn default_social_security_ratio() -> BigDecimal {
+    let cfg = InsuranceConfig::default();
+    let social = &cfg.pension_personal + &cfg.medical_personal + &cfg.unemployment_personal;
+    let total = &social + &cfg.housing_fund_personal;
+    if total <= BigDecimal::from(0) {
+        return BigDecimal::from(1);
+    }
+    (&social / &total).round(6)
+}
+
+/// 构造标准薪资凭证的 5 条分录：
+///   1. 借：工资             （gross）
+///   2. 贷：银行存款-基本户   （net = gross - tax - social - housing）
+///   3. 贷：应交个税          （tax）
+///   4. 贷：其他应付款-社保   （social）
+///   5. 贷：其他应付款-公积金 （housing）
+///
+/// 通过借贷合计平衡校验，保证任一情况下 sum(debit) == sum(credit)。
+/// net 由 gross 减去各贷方倒推，与 `payroll_items.net_amount`（gross - 扣款 - 个税）同口径。
 pub fn build_payroll_voucher_entries(summary: &PayrollVoucherSummary<'_>) -> Vec<VoucherEntry> {
     let zero = BigDecimal::from(0);
     let max_owned = |a: &BigDecimal, b: &BigDecimal| -> BigDecimal {
@@ -537,17 +555,17 @@ pub fn build_payroll_voucher_entries(summary: &PayrollVoucherSummary<'_>) -> Vec
     let gross = max_owned(summary.total_gross, &zero);
     let tax = max_owned(summary.total_tax, &zero);
     let social = max_owned(summary.total_social_security, &zero);
+    let housing = max_owned(summary.total_housing_fund, &zero);
     let net_raw = max_owned(summary.net_salary, &zero);
 
-    // 借贷平衡：若 sum(credit) != gross，则调整 net 使 credit 合计 = gross
-    // 钳制后的 net 为非负
-    let credit_sum_ex_net = &tax + &social;
+    // 借贷平衡：net = gross - (tax + social + housing)，钳制后非负
+    let credit_sum_ex_net = &tax + &social + &housing;
     let expected_net = if gross >= credit_sum_ex_net {
         gross.clone() - credit_sum_ex_net
     } else {
         zero.clone()
     };
-    // 若调用方提供的 net 偏离，优先用期望净工资保持借贷平衡
+    // 以平衡后的净额入账；调用方口径若与之一致（正常情况）则两者相等
     let net = expected_net;
 
     let _ = net_raw; // 保留入参兼容（钳制有效，但平衡优先级更高）
@@ -578,8 +596,15 @@ pub fn build_payroll_voucher_entries(summary: &PayrollVoucherSummary<'_>) -> Vec
             line: 4,
             subject_code: "224101",
             subject_name: "其他应付款-社保",
-            debit: zero,
+            debit: zero.clone(),
             credit: social,
+        },
+        VoucherEntry {
+            line: 5,
+            subject_code: "224102",
+            subject_name: "其他应付款-住房公积金",
+            debit: zero,
+            credit: housing,
         },
     ]
 }
@@ -1060,19 +1085,21 @@ mod tests {
     }
 
     #[test]
-    fn test_voucher_entries_has_four_lines() {
+    fn test_voucher_entries_has_five_lines() {
         let g = bd_ref("100000");
         let t = bd_ref("5000");
         let s = bd_ref("20000");
+        let h = bd_ref("0");
         let n = bd_ref("75000");
         let summary = PayrollVoucherSummary {
             total_gross: &g,
             total_tax: &t,
             total_social_security: &s,
+            total_housing_fund: &h,
             net_salary: &n,
         };
         let entries = build_payroll_voucher_entries(&summary);
-        assert_eq!(entries.len(), 4);
+        assert_eq!(entries.len(), 5);
     }
 
     #[test]
@@ -1083,10 +1110,12 @@ mod tests {
         let s = bd_ref("80000");
         let n = bd_ref("395000");
         // 校验测试数据本身正确：500000 = 395000 + 25000 + 80000
+        let h = bd_ref("0");
         let summary = PayrollVoucherSummary {
             total_gross: &g,
             total_tax: &t,
             total_social_security: &s,
+            total_housing_fund: &h,
             net_salary: &n,
         };
         let entries = build_payroll_voucher_entries(&summary);
@@ -1105,11 +1134,13 @@ mod tests {
         let g = bd_ref("100");
         let t = bd_ref("10");
         let s = bd_ref("20");
+        let h = bd_ref("0");
         let n = bd_ref("70");
         let summary = PayrollVoucherSummary {
             total_gross: &g,
             total_tax: &t,
             total_social_security: &s,
+            total_housing_fund: &h,
             net_salary: &n,
         };
         let entries = build_payroll_voucher_entries(&summary);
@@ -1131,6 +1162,7 @@ mod tests {
             total_gross: &zero,
             total_tax: &zero,
             total_social_security: &zero,
+            total_housing_fund: &zero,
             net_salary: &zero,
         };
         let entries = build_payroll_voucher_entries(&summary);
@@ -1150,11 +1182,13 @@ mod tests {
         let g = bd_ref("1000");
         let t = bd_ref("-50"); // 非法
         let s = bd_ref("-200"); // 非法
+        let h = bd_ref("-30"); // 非法
         let n = bd_ref("1250"); // net + 200 + 50 钳制后 = 1000 (gross 不变)
         let summary = PayrollVoucherSummary {
             total_gross: &g,
             total_tax: &t,
             total_social_security: &s,
+            total_housing_fund: &h,
             net_salary: &n,
         };
         let entries = build_payroll_voucher_entries(&summary);
@@ -1165,5 +1199,12 @@ mod tests {
             sum_c += &e.credit;
         }
         assert_eq!(sum_d, sum_c);
+    }
+
+    #[test]
+    fn test_default_social_security_ratio_matches_config() {
+        // 默认 8%+2%+0.5% = 10.5%，合计 22.5% → 0.466667
+        let r = default_social_security_ratio();
+        assert_eq!(r, bd("0.466667"));
     }
 }

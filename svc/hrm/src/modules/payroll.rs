@@ -15,7 +15,6 @@ fn bd_to_dec(bd: &BigDecimal) -> rust_decimal::Decimal {
 }
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
-use std::str::FromStr;
 use topems_shared_boundary::only_own_schema_query;
 use uuid::Uuid;
 
@@ -23,9 +22,9 @@ use super::payroll_status::{PayrollItemStatus, PayrollRunStatus};
 use super::ApiState;
 use crate::modules::audit::log_audit_event;
 use crate::modules::payroll_calc::{
-    build_payroll_voucher_entries, format_voucher_period, generate_voucher_number,
-    net_salary_from_deductions, payroll_amounts_from_gross, split_deductions_into_social_security,
-    validate_pay_period, PayrollVoucherSummary,
+    build_payroll_voucher_entries, default_social_security_ratio, format_voucher_period,
+    generate_voucher_number, net_salary_from_deductions, payroll_amounts_from_gross,
+    split_deductions_into_social_security, validate_pay_period, PayrollVoucherSummary,
 };
 use topems_shared_core::response::ApiResponse;
 
@@ -1219,12 +1218,14 @@ pub async fn generate_payroll_voucher(
         ),
     };
 
-    // 计算社保和公积金（从扣款中分离，这里简化为扣款的80%为社保公积金）
-    let social_security_ratio = BigDecimal::from_str("0.8").unwrap_or_default();
+    // 扣款拆分社保/公积金：比例取计算引擎同一套默认个人比例（社保 10.5% / 合计 22.5%），
+    // 不再硬编码 80/20，否则公积金被并进社保科目、银行付款金额虚高 0.2×扣款。
+    let social_security_ratio = default_social_security_ratio();
     let split = split_deductions_into_social_security(&total_deductions, &social_security_ratio);
     let total_social_security = split.social_security;
     let total_housing_fund = split.housing_fund;
-    let net_salary = net_salary_from_deductions(&total_gross, &total_deductions);
+    // 实发 = 应发 - 社保公积金 - 个税，与 payroll_items.net_amount 同口径
+    let net_salary = net_salary_from_deductions(&(&total_gross - &total_tax), &total_deductions);
 
     let voucher_date = req.voucher_date.unwrap_or_else(Utc::now);
     let period = req
@@ -1239,6 +1240,7 @@ pub async fn generate_payroll_voucher(
         total_gross: &total_gross,
         total_tax: &total_tax,
         total_social_security: &total_social_security,
+        total_housing_fund: &total_housing_fund,
         net_salary: &net_salary,
     };
     let entries = build_payroll_voucher_entries(&summary);
