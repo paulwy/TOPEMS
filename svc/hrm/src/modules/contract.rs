@@ -274,6 +274,28 @@ pub async fn create_contract(
         ));
     }
 
+    if let Some(end) = req.end_date {
+        if end < req.start_date {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "合同结束日期不能早于开始日期".to_string(),
+            ));
+        }
+    }
+    if let Some(salary) = &req.salary {
+        if *salary < rust_decimal::Decimal::ZERO {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "合同薪资不能为负数".to_string(),
+            ));
+        }
+    }
+    if let Some(days) = req.reminder_days {
+        if days < 0 {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "到期提醒天数不能为负数".to_string(),
+            ));
+        }
+    }
+
     let id = Uuid::new_v4();
     let now = Utc::now();
     let claims_tenant = claims

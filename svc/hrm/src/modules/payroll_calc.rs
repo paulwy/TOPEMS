@@ -2,7 +2,7 @@
 //! 参考：国税发〔2018〕164 号《个人所得税法》
 //! 21.75 天/月、8 小时/日为国标折算系数（劳社部发〔2008〕3 号）
 
-use bigdecimal::{BigDecimal, ToPrimitive};
+use bigdecimal::BigDecimal;
 use chrono::{DateTime, Utc};
 use std::str::FromStr;
 
@@ -22,6 +22,23 @@ pub const ANNUAL_TAX_BRACKETS: [(i64, u32, i64); 7] = [
     (420000, 30, 52920),
     (660000, 35, 85920),
     (960000, 45, 181920),
+];
+
+/// 7 级累进税率表（**月度**换算：年度档位 ÷ 12，速算扣除数 ÷ 12）
+///
+/// 单月发放、不累计预扣时（`payroll_amounts_from_gross`）必须用这张表：
+/// 直接拿月度应纳税所得额去套年度档位，会把月应税 10000 算成 3% 档（300 元），
+/// 正确的是 10% 档减 210 = 790 元；超过 36000 的月薪则整档落到「速算扣除数大于税额」，
+/// 税额被 max(0) 抹成 0，等于整月不缴税。
+/// (月度应纳税所得额下界元, 税率%, 速算扣除数元)
+pub const MONTHLY_TAX_BRACKETS: [(i64, u32, i64); 7] = [
+    (0, 3, 0),
+    (3000, 10, 210),
+    (12000, 20, 1410),
+    (25000, 25, 2660),
+    (35000, 30, 4410),
+    (55000, 35, 7160),
+    (80000, 45, 15160),
 ];
 
 /// 工作日折算系数（劳社部发〔2008〕3 号）
@@ -131,24 +148,38 @@ pub fn attendance_deduction(
     total
 }
 
-/// 累进税额计算（基于速算扣除数）
-/// 输入：应纳税所得额（元），返回：税额（元）
+/// 累进税额计算（基于速算扣除数，**年度**档位表）
+/// 输入：年度应纳税所得额（元），返回：年度税额（元）
+///
+/// 单月发放的税额请用 [`monthly_progressive_tax`]，不要直接传月度应税所得。
 pub fn progressive_tax(taxable_income: &BigDecimal) -> BigDecimal {
-    let income_i64 = taxable_income.to_i64().unwrap_or(0);
-    if income_i64 <= 0 {
-        return BigDecimal::from(0);
+    tax_of_brackets(taxable_income, &ANNUAL_TAX_BRACKETS)
+}
+
+/// 单月发放口径的个税：用月度档位表直接算月度应纳税所得额
+/// （等价于「年度应纳税所得额套年度表后 ÷ 12」的月度换算）。
+pub fn monthly_progressive_tax(monthly_taxable_income: &BigDecimal) -> BigDecimal {
+    tax_of_brackets(monthly_taxable_income, &MONTHLY_TAX_BRACKETS)
+}
+
+/// 通用档位计算：档位判断用 BigDecimal 精确比较
+/// （先 `to_i64()` 截断会让 36000.99 落进 3% 档，临界点附近少征一档）
+fn tax_of_brackets(taxable_income: &BigDecimal, brackets: &[(i64, u32, i64)]) -> BigDecimal {
+    let zero = BigDecimal::from(0);
+    if *taxable_income <= zero {
+        return zero;
     }
 
-    // 找到对应档位
-    for (lower, rate, deduction) in ANNUAL_TAX_BRACKETS.iter().rev() {
-        if income_i64 > *lower {
+    for (lower, rate, deduction) in brackets.iter().rev() {
+        let lower_bd = BigDecimal::from(*lower);
+        if *taxable_income > lower_bd {
             let rate_bd = BigDecimal::from(*rate) / BigDecimal::from(100);
             let deduction_bd = BigDecimal::from(*deduction);
             let tax = (taxable_income * &rate_bd) - deduction_bd;
-            return tax.max(BigDecimal::from(0));
+            return tax.max(zero);
         }
     }
-    BigDecimal::from(0)
+    zero
 }
 
 /// 累计预扣预缴个税计算
@@ -327,8 +358,8 @@ pub fn calculate_monthly_payroll(input: &PayrollInput) -> PayrollResult {
         &input.special_deductions,
     );
 
-    // 个税（单月简化版，非累计预扣）
-    let tax = progressive_tax(&taxable);
+    // 个税（单月简化版，非累计预扣）：必须用月度档位表
+    let tax = monthly_progressive_tax(&taxable);
 
     // 实发 = 应发 - 社保个人 - 考勤扣款 - 个税
     let net = &gross - &insurance.total_personal - &deduction - &tax;
@@ -375,7 +406,7 @@ pub fn payroll_amounts_from_gross(monthly_gross: &BigDecimal) -> PayrollItemAmou
 
     let insurance = calculate_insurance(&gross, &InsuranceConfig::default());
     let taxable = monthly_taxable_income(&gross, &insurance.total_personal, &zero, &zero);
-    let taxes = progressive_tax(&taxable);
+    let taxes = monthly_progressive_tax(&taxable);
     let deductions = insurance.total_personal;
     let net = (&gross - &deductions - &taxes).max(zero);
 
@@ -612,6 +643,7 @@ pub fn build_payroll_voucher_entries(summary: &PayrollVoucherSummary<'_>) -> Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bigdecimal::ToPrimitive;
 
     fn bd(s: &str) -> BigDecimal {
         BigDecimal::from_str(s).unwrap()
@@ -744,6 +776,26 @@ mod tests {
     #[test]
     fn test_progressive_tax_negative_returns_zero() {
         assert_eq!(progressive_tax(&bd("-100")), BigDecimal::from(0));
+    }
+
+    #[test]
+    fn test_monthly_progressive_tax_uses_monthly_brackets() {
+        // 月度应税 10000：10% 档 - 210 = 790（用年度档位会算成 3% 档 300）
+        let f = monthly_progressive_tax(&bd("10000")).to_f64().unwrap();
+        assert!((f - 790.0).abs() < 0.01);
+        // 月度应税 20000：20% 档 - 1410 = 2590（用年度档位会算成负数被抹成 0）
+        let f = monthly_progressive_tax(&bd("20000")).to_f64().unwrap();
+        assert!((f - 2590.0).abs() < 0.01);
+        // 月度应税 3000 及以下仍是 3%
+        let f = monthly_progressive_tax(&bd("2750")).to_f64().unwrap();
+        assert!((f - 82.5).abs() < 0.01);
+    }
+
+    #[test]
+    fn test_monthly_progressive_tax_boundary_not_truncated() {
+        // 3000.99 应落 10% 档（截断成 3000 会少征一档）
+        let f = monthly_progressive_tax(&bd("3000.99")).to_f64().unwrap();
+        assert!((f - 90.099).abs() < 0.01, "got {f}");
     }
 
     // ========== 月度应纳税所得额 ==========

@@ -431,6 +431,13 @@ pub async fn update_review(
         None => None,
         Some("") => None,
         Some(v) => match PerformanceReviewStatus::from_db_str(v) {
+            // 审批态只能走 /submit 与 /approve：PUT 直接写 approved 会绕过审批人、
+            // 审批时间与状态机校验，绩效结果凭空生效
+            Some(PerformanceReviewStatus::Approved)
+            | Some(PerformanceReviewStatus::Completed)
+            | Some(PerformanceReviewStatus::Archived) => {
+                return ApiResponse::bad_request("审批类状态请通过提交/审批接口流转，不能直接修改")
+            }
             Some(s) => Some(s.as_db_str()),
             None => return ApiResponse::bad_request("非法的绩效评核状态"),
         },
@@ -451,7 +458,7 @@ pub async fn update_review(
             final_rating = COALESCE($6, final_rating),
             comments = COALESCE($7, comments),
             updated_at = $8
-        WHERE id = $9
+        WHERE id = $9 AND deleted_at IS NULL
         RETURNING id, employee_id, review_period, reviewer_id, status, overall_rating, self_rating, manager_rating, final_rating, comments, created_at, updated_at
         "#)
     )
@@ -506,7 +513,7 @@ pub async fn delete_review(
     let txn = guard.as_mut().expect("rls txn missing");
     let result = sqlx::query(only_own_schema_query!(
         "hrm",
-        "UPDATE hrm.performance_reviews SET deleted_at = NOW() WHERE id = $1 AND status = $2"
+        "UPDATE hrm.performance_reviews SET deleted_at = NOW() WHERE id = $1 AND status = $2 AND deleted_at IS NULL"
     ))
     .bind(id)
     .bind(PerformanceReviewStatus::Draft.as_db_str())
@@ -596,7 +603,7 @@ pub async fn submit_review(
         only_own_schema_query!("hrm", r#"
         UPDATE hrm.performance_reviews
         SET status = $3, updated_at = $2
-        WHERE id = $1 AND status = $4
+        WHERE id = $1 AND status = $4 AND deleted_at IS NULL
         RETURNING id, employee_id, review_period, reviewer_id, status, overall_rating, self_rating, manager_rating, final_rating, comments, created_at, updated_at
         "#)
     )
@@ -651,7 +658,7 @@ pub async fn approve_review(
         only_own_schema_query!("hrm", r#"
         UPDATE hrm.performance_reviews
         SET status = $3, updated_at = $2
-        WHERE id = $1 AND status = $4
+        WHERE id = $1 AND status = $4 AND deleted_at IS NULL
         RETURNING id, employee_id, review_period, reviewer_id, status, overall_rating, self_rating, manager_rating, final_rating, comments, created_at, updated_at
         "#)
     )

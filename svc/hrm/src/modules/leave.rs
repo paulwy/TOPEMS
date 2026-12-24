@@ -116,6 +116,29 @@ fn resolve_approver(body_approver: Option<Uuid>, claims: &Claims) -> Result<Uuid
         .map_err(|_| "无法确定审批人：请求体 approver_id 缺省且当前登录用户不是有效 UUID")
 }
 
+/// 请假天数与日期区间一致性校验：天数不得超过区间自然日数（含首尾）
+///
+/// `days` 是请求方自报值，服务端不做交叉校验时，区间请 1 天也能报 30 天，
+/// 审批通过后按 30 天扣余额、算考勤。加班调休等按小时折算的场景仍可用小数天数。
+fn validate_days_within_span(
+    start: chrono::DateTime<chrono::Utc>,
+    end: chrono::DateTime<chrono::Utc>,
+    days: &BigDecimal,
+) -> Result<(), String> {
+    if end < start {
+        return Err("请假结束日期不能早于开始日期".to_string());
+    }
+    let span_days = (end.date_naive() - start.date_naive()).num_days() + 1;
+    let span = BigDecimal::from(span_days);
+    if days > &span {
+        return Err(format!(
+            "请假天数不能超过日期区间：区间共 {span_days} 天，申报 {} 天",
+            days.normalized()
+        ));
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct QueryParams {
     pub page: Option<i64>,
@@ -431,6 +454,11 @@ pub async fn create_leave(
             "请假天数必须大于 0".to_string(),
         ));
     }
+    // days 由请求方自报，不校验会与日期区间脱钩：区间只请 1 天却能报 30 天，
+    // 审批通过后按 30 天扣余额、算考勤。天数上限就是区间自然日数（含首尾）。
+    if let Err(msg) = validate_days_within_span(req.start_date, req.end_date, &req.days) {
+        return ApiResponse::from(TopemsError::ValidationFailed(msg));
+    }
 
     let id = Uuid::new_v4();
     let now = Utc::now();
@@ -578,6 +606,43 @@ pub async fn update_leave(
     let txn = guard.as_mut().expect("rls txn missing");
     let now = Utc::now();
 
+    // 更新是部分字段合并，天数/日期一致性必须按合并后的值校验：
+    // 只改 end_date 把区间缩短、或只改 days 报大，都会让已生效的申请与日期脱钩。
+    let existing = sqlx::query_as::<
+        _,
+        (
+            chrono::DateTime<chrono::Utc>,
+            chrono::DateTime<chrono::Utc>,
+            BigDecimal,
+        ),
+    >(only_own_schema_query!(
+        "hrm",
+        "SELECT start_date::timestamptz, end_date::timestamptz, days FROM hrm.leave_records
+             WHERE id = $1 AND status = $2 AND deleted_at IS NULL"
+    ))
+    .bind(id)
+    .bind(LeaveRecordStatus::Pending.as_db_str())
+    .fetch_optional(&mut **txn)
+    .await;
+    let (merged_start, merged_end, merged_days) = match existing {
+        Ok(Some((s, e, d))) => (
+            req.start_date.unwrap_or(s),
+            req.end_date.unwrap_or(e),
+            req.days.clone().unwrap_or(d),
+        ),
+        Ok(None) => return ApiResponse::<LeaveRequest>::not_found("请假申请不存在或已处理"),
+        Err(e) => {
+            tracing::error!("查询请假申请失败: {}", e);
+            return ApiResponse::<LeaveRequest>::server_error("查询请假申请失败");
+        }
+    };
+    if merged_days <= BigDecimal::from(0) {
+        return ApiResponse::<LeaveRequest>::bad_request("请假天数必须大于 0");
+    }
+    if let Err(msg) = validate_days_within_span(merged_start, merged_end, &merged_days) {
+        return ApiResponse::<LeaveRequest>::bad_request(&msg);
+    }
+
     let result = sqlx::query_as::<_, LeaveRequest>(
         only_own_schema_query!("hrm", r#"
         UPDATE hrm.leave_records
@@ -588,7 +653,7 @@ pub async fn update_leave(
             days = COALESCE($4, days),
             reason = COALESCE($5, reason),
             updated_at = $6
-        WHERE id = $7 AND status = $8
+        WHERE id = $7 AND status = $8 AND deleted_at IS NULL
         RETURNING id, employee_id, leave_type, start_date::timestamptz AS start_date, end_date::timestamptz AS end_date, days, reason, status, approver_id, approval_date::timestamptz AS approved_at, rejection_reason, created_at, updated_at
         "#)
     )
@@ -873,6 +938,30 @@ mod tests {
         let json2 = serde_json::to_string(&back).expect("re-serialize");
         let v2: serde_json::Value = serde_json::from_str(&json2).expect("to_value2");
         assert_eq!(v1, v2, "roundtrip mismatch");
+    }
+
+    #[test]
+    fn test_days_span_allows_within_range() {
+        let start = chrono::DateTime::parse_from_rfc3339("2026-03-02T00:00:00Z")
+            .expect("date")
+            .with_timezone(&chrono::Utc);
+        let end = chrono::DateTime::parse_from_rfc3339("2026-03-04T00:00:00Z")
+            .expect("date")
+            .with_timezone(&chrono::Utc);
+        // 区间 3 天，报 3 天 / 2.5 天都允许
+        assert!(
+            validate_days_within_span(start, end, &dec(3)).is_ok(),
+            "区间 3 天报 3 天应通过"
+        );
+        assert!(
+            validate_days_within_span(start, end, &"2.5".parse::<BigDecimal>().expect("bd"))
+                .is_ok(),
+            "区间 3 天报 2.5 天应通过"
+        );
+        // 报 4 天超区间
+        assert!(validate_days_within_span(start, end, &dec(4)).is_err());
+        // 结束早于开始
+        assert!(validate_days_within_span(end, start, &dec(1)).is_err());
     }
 
     #[test]
