@@ -1424,6 +1424,19 @@ pub async fn receive_inbound_order(
         Ok(t) => t,
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
+    // 空明细必须直接拒绝：此前空数组会跳过循环、仍把单头推进到 received 且 received_quantity=0，
+    // 形成「单据已收货、库存没动」的空转（前端两个详情页就是传 [] 进来的）。
+    if items.is_empty() {
+        return ApiResponse::bad_request("收货明细不能为空：需按入库单明细逐行提交实收数量");
+    }
+    {
+        let mut seen = std::collections::HashSet::new();
+        for item in &items {
+            if !seen.insert(item.item_id) {
+                return ApiResponse::bad_request(&format!("收货明细重复提交: {}", item.item_id));
+            }
+        }
+    }
     let request_data = serde_json::to_value(&items).ok();
     let now = Utc::now();
 
@@ -1528,6 +1541,34 @@ pub async fn receive_inbound_order(
                         }
                     }
                 }
+            }
+        }
+
+        // 收货必须覆盖全部活跃明细：只提交部分明细会让单头直接推进到 received，
+        // 未提交的那些明细 received_quantity 仍是 0，单据却显示整体已收货。
+        let active_lines = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+            "wms",
+            "SELECT COUNT(*) FROM wms.inbound_order_items \
+             WHERE order_id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+        ))
+        .bind(id)
+        .bind(tenant)
+        .fetch_one(&mut scope)
+        .await;
+        match active_lines {
+            Ok(total) if total.max(0) as usize == expected_by_id.len() => {}
+            Ok(total) => {
+                let _ = scope.rollback().await;
+                return ApiResponse::bad_request(&format!(
+                    "收货必须覆盖全部 {} 条明细，本次提交 {} 条",
+                    total,
+                    expected_by_id.len()
+                ));
+            }
+            Err(e) => {
+                tracing::error!("收货校验查询明细条数失败: {}", e);
+                let _ = scope.rollback().await;
+                return ApiResponse::from(TopemsError::Internal("收货校验失败".to_string()));
             }
         }
     }
@@ -1661,13 +1702,18 @@ pub async fn receive_inbound_order(
         }
     }
 
-    let received_total: f64 = items.iter().map(|i| i.received_quantity).sum();
-
+    // 单头实收量按明细汇总回写，而不是写本次请求的合计：
+    // 否则任何一次「部分提交」都会把单头数量改成局部值，与明细永久对不上。
     let status_updated = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
         UPDATE wms.inbound_orders SET
-            status = $4, actual_arrival_date = $1, received_quantity = $6, updated_at = $1
+            status = $4, actual_arrival_date = $1,
+            received_quantity = COALESCE((
+                SELECT SUM(io.received_quantity) FROM wms.inbound_order_items io
+                WHERE io.order_id = inbound_orders.id AND io.tenant_id = $3 AND io.deleted_at IS NULL
+            ), 0),
+            updated_at = $1
         WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL
           AND status = $5
         "#
@@ -1677,7 +1723,6 @@ pub async fn receive_inbound_order(
     .bind(tenant)
     .bind(InboundStatus::Received.as_db_str())
     .bind(InboundStatus::Confirmed.as_db_str())
-    .bind(received_total)
     .execute(&mut scope)
     .await;
     match status_updated {

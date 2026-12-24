@@ -1590,6 +1590,19 @@ pub async fn ship_outbound_order(
         Ok(t) => t,
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
+    // 空明细必须直接拒绝：此前空数组会跳过循环、仍把单头推进到 shipping（三个 execution_status
+    // 全部 completed），库存零变动 —— 前端详情页传 [] 正好走的就是这条路。
+    if items.is_empty() {
+        return ApiResponse::bad_request("发货明细不能为空：需按出库单明细逐行提交实发数量");
+    }
+    {
+        let mut seen = std::collections::HashSet::new();
+        for item in &items {
+            if !seen.insert(item.item_id) {
+                return ApiResponse::bad_request(&format!("发货明细重复提交: {}", item.item_id));
+            }
+        }
+    }
     let request_data = serde_json::to_value(&items).ok();
     let now = Utc::now();
 
@@ -1648,6 +1661,36 @@ pub async fn ship_outbound_order(
             "出库订单当前状态不允许发货（需先审批通过）: {}",
             order_status
         ));
+    }
+
+    // 发货必须覆盖全部活跃明细：只提交一部分会让单头直接进入 shipping/completed，
+    // 未提交的明细 shipped_quantity 仍是 0，单据却显示整体已发货。
+    {
+        let active_lines = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+            "wms",
+            "SELECT COUNT(*) FROM wms.outbound_order_items \
+             WHERE order_id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+        ))
+        .bind(id)
+        .bind(tenant)
+        .fetch_one(&mut scope)
+        .await;
+        match active_lines {
+            Ok(total) if total.max(0) as usize == items.len() => {}
+            Ok(total) => {
+                let _ = scope.rollback().await;
+                return ApiResponse::bad_request(&format!(
+                    "发货必须覆盖全部 {} 条明细，本次提交 {} 条",
+                    total,
+                    items.len()
+                ));
+            }
+            Err(e) => {
+                tracing::error!("发货校验查询明细条数失败: {}", e);
+                let _ = scope.rollback().await;
+                return ApiResponse::server_error("出库失败");
+            }
+        }
     }
 
     // 拣货批次顺序：由 WMS 设置页 /settings/picking-sequence 落到 wms.picking_policy，
@@ -1905,6 +1948,18 @@ pub async fn ship_outbound_order(
             packing_end_time = $1::timestamptz, shipping_status = $7,
             actual_ship_date = date_trunc('day', $1::timestamptz AT TIME ZONE 'Asia/Shanghai')
                                AT TIME ZONE 'Asia/Shanghai',
+            picked_quantity = COALESCE((
+                SELECT SUM(oi.picked_quantity) FROM wms.outbound_order_items oi
+                WHERE oi.order_id = outbound_orders.id AND oi.tenant_id = $3 AND oi.deleted_at IS NULL
+            ), 0)::int,
+            packed_quantity = COALESCE((
+                SELECT SUM(oi.packed_quantity) FROM wms.outbound_order_items oi
+                WHERE oi.order_id = outbound_orders.id AND oi.tenant_id = $3 AND oi.deleted_at IS NULL
+            ), 0)::int,
+            shipped_quantity = COALESCE((
+                SELECT SUM(oi.shipped_quantity) FROM wms.outbound_order_items oi
+                WHERE oi.order_id = outbound_orders.id AND oi.tenant_id = $3 AND oi.deleted_at IS NULL
+            ), 0),
             updated_at = $1::timestamptz
         WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL
           AND status = $4

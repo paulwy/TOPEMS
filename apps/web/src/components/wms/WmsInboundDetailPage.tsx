@@ -83,9 +83,21 @@ export default function WmsInboundDetailPage() {
         case 'revert_created':
           await inboundOrderApi.update(id, { status: 'created' });
           break;
-        case 'receive':
-          await inboundOrderApi.receive(id, []);
+        case 'receive': {
+          // 收货必须带明细：空数组会被后端拒绝，也会让单据「收货成功但库存不动」。
+          // 默认按剩余未收量（应收 - 已收）整批收货，质量结论沿用明细现有值。
+          const receiveItems = items
+            .map((item) => ({
+              item_id: item.id,
+              received_quantity: Number(item.expected_quantity) - Number(item.received_quantity),
+            }))
+            .filter((item) => item.received_quantity > 0);
+          if (receiveItems.length === 0) {
+            throw new Error(i18n.t('pages.wms_inbound_detail_page.receive_nothing_pending'));
+          }
+          await inboundOrderApi.receive(id, receiveItems);
           break;
+        }
         case 'reject_receive':
           await inboundOrderApi.update(id, { status: 'confirmed' });
           break;

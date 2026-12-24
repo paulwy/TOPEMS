@@ -132,9 +132,23 @@ export default function WmsOutboundDetailPage() {
         case 'reject_pack':
           await outboundOrderApi.update(id, { status: 'picking' });
           break;
-        case 'start_ship':
-          await outboundOrderApi.ship(id, []);
+        case 'start_ship': {
+          // 发货必须带明细：空数组会被后端拒绝，也会让单据「发货成功但库存不动」。
+          // 默认按剩余未发量（应收 - 已发）整批发货。
+          const itemsRes = await outboundOrderApi.listItems(id);
+          const shipItems = (itemsRes.data?.items ?? [])
+            .map((item) => ({
+              item_id: item.id,
+              shipped_quantity:
+                Number(item.requested_quantity) - Number(item.shipped_quantity ?? 0),
+            }))
+            .filter((item) => item.shipped_quantity > 0);
+          if (shipItems.length === 0) {
+            throw new Error(i18n.t('pages.wms_outbound_detail_page.ship_nothing_pending'));
+          }
+          await outboundOrderApi.ship(id, shipItems);
           break;
+        }
         case 'complete':
           await outboundOrderApi.complete(id);
           break;
