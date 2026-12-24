@@ -2205,6 +2205,33 @@ pub async fn complete_outbound_order(
     };
     let now = Utc::now();
 
+    // 完成不能替发货兜底：必须先真实发货（扣库存、写明细实发量）。
+    // 此前从 shipping 直接 /complete 就能把单子关掉，库存一点没动，且没有任何拦截。
+    let pending_lines = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "wms",
+        "SELECT COUNT(*) FROM wms.outbound_order_items \
+         WHERE order_id = $1 AND tenant_id = $2 AND deleted_at IS NULL \
+           AND COALESCE(shipped_quantity, 0) < requested_quantity"
+    ))
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_one(&mut **txn)
+    .await;
+
+    match pending_lines {
+        Ok(0) => {}
+        Ok(pending) => {
+            return ApiResponse::conflict(&format!(
+                "还有 {} 条明细未发货，请先发货再完成出库单",
+                pending
+            ));
+        }
+        Err(e) => {
+            tracing::error!("完成出库单前校验明细发货情况失败: {}", e);
+            return ApiResponse::server_error("完成出库单失败");
+        }
+    }
+
     let result = sqlx::query_as::<_, OutboundOrder>(only_own_schema_query!(
         "wms",
         r#"
