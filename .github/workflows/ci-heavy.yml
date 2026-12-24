@@ -599,7 +599,16 @@ jobs:
   rust-test:
     name: Rust Tests
     needs: [changes, rust-lint, cargo-check]
-    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    # [2026-12-24] 从「rust 或 ci 有改动」收窄成「rust 有改动」。
+    # 起因：本 PR 只动 ops/runner/*.sh + .github/workflows/ci-heavy.yml + docs，
+    # `ci == 'true'` 就把这条作业拉起来，而 `rust-affected.mjs` 对「没有 Rust 文件变更」
+    # 的输入回落到 `--workspace`，于是 `cargo nextest run --workspace --no-run`
+    # 在一条 CPUQuota=400%（4 核）的 lane 上从头编了整仓 29 个 crate 的测试目标，
+    # 45 分钟才编完 lib、之后的测试目标编不完，连续两轮撞 60 分钟 step 上限
+    # （job 159606542446 / topems-ws09-03，Diagnose 实测 nproc=4、sccache 0 error）。
+    # 编译正确性本来就由 Gate L（cargo check --all-targets -D warnings）与 Rust Lint
+    # 在 ci 改动时兜住，这里再把整仓测试目标编一遍纯属浪费；真跑用例留给 rust 改动。
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     # [2026-12-13] 60 → 120：同一 sha 上冷编译要到 ~50 分钟才走完「Build tests」，
     # 之后还要跑「Initialize test schema」+ 集成用例，60 分钟预算连续两轮被 cancel
@@ -1133,15 +1142,29 @@ jobs:
         run: |
           set -uo pipefail
           RESULTS="${{ needs.rust-smoke.result }} ${{ needs.rust-lint.result }} ${{ needs.cargo-check.result }} ${{ needs.mes-online-check.result }} ${{ needs.cargo-test.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }}"
-          # 本轮「本该真跑」的长跑作业：changes 判定 rust/ci 有改动、且没显式 skip_rust、
+          # 本轮「本该真跑」的长跑作业：changes 判定有相关改动、且没显式 skip_rust、
           # 且不是 push 到分支（push 分支上这批作业按条件整组跳过，不构成假绿）。
           # 2026-12-24 实测的洞：Rust Lint 撞 75 分钟 job 上限被记成 cancelled（1/9），
           # 按「cancelled 过半才判红」的旧口径直接放行，而 needs 它才启动的 Rust Tests
           # 变成 skipped —— 整条 Rust 链一行没跑，`Heavy Verdict · 长跑汇总` 却是绿的。
           # 长跑门禁的汇总绝不能比被它汇总的作业更宽松：本该跑的核心作业只要不是 success
           # （含 skipped / cancelled / failure / timed_out），就判红，宁可重跑一次。
-          GATED="${{ !(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true }}"
-          CORE_RESULTS="${{ needs.rust-smoke.result }} ${{ needs.rust-lint.result }} ${{ needs.cargo-check.result }} ${{ needs.rust-test.result }}"
+          #
+          # 核心集合按改动类别分档，与各作业自己的 if 对齐（别把「按设计跳过」也判红）：
+          #   rust 有改动 → rust-smoke / rust-lint / cargo-check / rust-test 全要 success
+          #   只有 ci 改动 → rust-smoke / rust-lint / cargo-check（rust-test 按设计不跑）
+          PUSHED_BRANCH="${{ github.event_name == 'push' && github.ref_type == 'branch' }}"
+          SKIP_RUST="${{ inputs.skip_rust == true }}"
+          RUST_CHANGED="${{ needs.changes.outputs.rust == 'true' }}"
+          CI_CHANGED="${{ needs.changes.outputs.ci == 'true' }}"
+          CORE_RESULTS=""
+          if [ "$PUSHED_BRANCH" != "true" ] && [ "$SKIP_RUST" != "true" ]; then
+            if [ "$RUST_CHANGED" = "true" ]; then
+              CORE_RESULTS="${{ needs.rust-smoke.result }} ${{ needs.rust-lint.result }} ${{ needs.cargo-check.result }} ${{ needs.rust-test.result }}"
+            elif [ "$CI_CHANGED" = "true" ]; then
+              CORE_RESULTS="${{ needs.rust-smoke.result }} ${{ needs.rust-lint.result }} ${{ needs.cargo-check.result }}"
+            fi
+          fi
           FAILED=false
           CANCELLED=0
           TOTAL=0
@@ -1153,11 +1176,9 @@ jobs:
             esac
           done
           CORE_BAD=""
-          if [ "$GATED" = "true" ]; then
-            for r in $CORE_RESULTS; do
-              [ "$r" = "success" ] || CORE_BAD="$CORE_BAD $r"
-            done
-          fi
+          for r in $CORE_RESULTS; do
+            [ "$r" = "success" ] || CORE_BAD="$CORE_BAD $r"
+          done
           {
             echo "## CI Heavy · 长跑汇总"
             echo ""
@@ -1173,7 +1194,7 @@ jobs:
             echo "| Rust Audit | ${{ needs.rust-audit.result }} |"
             echo "| Cargo Deny | ${{ needs.cargo-deny.result }} |"
             echo ""
-            echo "本该真跑核心作业：${GATED}（rust-smoke / rust-lint / cargo-check / rust-test）"
+            echo "本该真跑的核心作业：${CORE_RESULTS:-（无 —— push 到分支 / skip_rust / 无 rust·ci 改动）}"
             [ -z "$CORE_BAD" ] || echo "未通过的核心作业：${CORE_BAD}"
             echo "本 workflow 为 cancel-in-progress: false —— PR 上不会被新 push 打断。"
           } >> "$GITHUB_STEP_SUMMARY"

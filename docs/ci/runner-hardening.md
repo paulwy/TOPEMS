@@ -417,6 +417,24 @@ Caused by: Text file busy (os error 26)
 - 判别口诀：**`stat -c %y /usr/local/bin/sccache` 每分钟都在变 = 坑 D**；正常应长期不变。验收要看「跨一个 timer 周期 mtime 完全不变」，而不是「看文件内容对不对」。
 - 与坑 C 的关系：坑 C 是「有入口没包住，`--stop-server` 保留真语义」→ 表现为静默挂住/60 分钟超时；坑 D 是「包得过头，每分钟重写」→ 表现为瞬时 `ETXTBSY` 硬失败。两者都指向同一句：**`sccache` 的宿主侧入口既不能漏，也不能抖动。**
 
+**坑 E｜长跑作业的真实瓶颈是 per-lane `CPUQuota`，不是核数。** 2026-12-24 逐台实测（`systemctl show 'actions.runner.*.service' -p CPUQuotaPerSecUSec`）：
+
+| 宿主 | `/proc/cpuinfo` 核数 | runner unit 实测 CPUQuota |
+| --- | --- | --- |
+| WS09 | 24 | `4s`（=400%，4 核） |
+| WS07 | 24 | `5s` / `6.5s` |
+| WS10 | 24 | `1.5s` / `3s` |
+
+也就是说 lane 看到的是 24 核，实际被 cgroup 掐到 1.5–6.5 核。同一份 Diagnose 里 `nproc` 也比 `/proc/cpuinfo` 小（WSL 内的 quota 感知），别把它当机型差异。
+
+后果：`Rust Tests` 的 `Build tests with nextest` 在 4 核 lane 上要把整仓 29 个 crate 的**测试目标**从头编一遍，45 分钟才编完 lib、测试目标编不完，撞 60 分钟 step 上限（job `159606542446` / `topems-ws09-03`，同轮 sccache `cache errors 0`、`cache timeouts 0`——不再是坑 C/D）。同一宿主上 Rust Lint 也要 30+ 分钟（ws10-13 那次 75 分钟直接被 job 上限 kill）。
+
+对应两条处置，口径都是「别加预算」：
+
+1. **ci-only 的 PR 不再编整仓测试目标**：`rust-test` 的 `if` 从 `rust=='true' || ci=='true'` 收窄成 `rust=='true'`。本 PR 只动 `ops/`、`.github/workflows/`、`docs/`，`rust-affected.mjs` 对「无 Rust 变更」回落 `--workspace`，等于为了验证一个 workflow 文件去编 29 个 crate。编译正确性本来就由 `Gate L`（`cargo check --all-targets -D warnings`）和 `Rust Lint` 在 ci 改动时兜住。`Heavy Verdict` 的核心集合也按改动类别分档，避免把「按设计跳过」判红。
+2. **真 rust PR 若仍撞 60 分钟，先看 CPUQuota 再谈预算**：抬 `CPUQuotaPerSecUSec` 是「给多少算力」，改 `timeout-minutes` 是「允许慢多久」，前者才是根因。这一步属于 runner 变更，需 owner 明确指令后按 lane 角色分配（heavy lane 抬到 10–12 核、普通 lane 3–4 核）再做。
+
+
 ## 九、验收
 
 - 同一宿主并发 2 个以上 pg service job，连续 3 轮无 `port is already allocated`；
