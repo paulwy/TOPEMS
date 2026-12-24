@@ -170,6 +170,33 @@ pub struct JobOpeningQueryParams {
     pub employment_type: Option<String>,
 }
 
+/// 候选人列表入参：按职位筛选走 `job_opening_id`。
+/// `department_id` 保留为旧前端别名，避免历史调用方 400。
+#[derive(Debug, Deserialize)]
+pub struct CandidateQueryParams {
+    pub page: Option<i64>,
+    #[serde(alias = "page_size")]
+    pub page_size: Option<i64>,
+    pub search: Option<String>,
+    pub job_opening_id: Option<Uuid>,
+    #[serde(default)]
+    pub department_id: Option<Uuid>,
+    pub status: Option<String>,
+}
+
+/// 面试列表入参：按候选人筛选走 `candidate_id`（`department_id` 为旧别名）。
+#[derive(Debug, Deserialize)]
+pub struct InterviewQueryParams {
+    pub page: Option<i64>,
+    #[serde(alias = "page_size")]
+    pub page_size: Option<i64>,
+    pub search: Option<String>,
+    pub candidate_id: Option<Uuid>,
+    #[serde(default)]
+    pub department_id: Option<Uuid>,
+    pub status: Option<String>,
+}
+
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .route(
@@ -729,7 +756,7 @@ pub async fn close_job_opening(
 )]
 pub async fn list_candidates(
     State(_state): State<ApiState>,
-    Query(params): Query<JobOpeningQueryParams>,
+    Query(params): Query<CandidateQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
@@ -744,7 +771,9 @@ pub async fn list_candidates(
             Err(_) => return ApiResponse::bad_request("非法的候选人状态筛选值"),
         };
     let search = params.search.unwrap_or_default();
-    let job_opening_id = params.department_id;
+    // 按职位筛选的入参是 job_opening_id；department_id 仅为兼容旧前端保留别名，
+    // 不能只读 department_id，否则前端传 job_opening_id 时筛选被静默忽略。
+    let job_opening_id = params.job_opening_id.or(params.department_id);
     let status_filter = parsed_status_filter;
 
     let result = sqlx::query_as::<_, Candidate>(
@@ -1121,7 +1150,7 @@ pub async fn delete_candidate(
 )]
 pub async fn list_interviews(
     State(_state): State<ApiState>,
-    Query(params): Query<JobOpeningQueryParams>,
+    Query(params): Query<InterviewQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
@@ -1135,7 +1164,7 @@ pub async fn list_interviews(
             Ok(v) => v.map(|x| x.as_db_str().to_string()),
             Err(_) => return ApiResponse::bad_request("非法的面试状态筛选值"),
         };
-    let candidate_id = params.department_id;
+    let candidate_id = params.candidate_id.or(params.department_id);
     let status_filter = parsed_status_filter;
 
     let result = sqlx::query_as::<_, Interview>(
@@ -1402,6 +1431,9 @@ pub async fn delete_interview(
     .await;
 
     match result {
+        Ok(r) if r.rows_affected() == 0 => {
+            ApiResponse::<String>::not_found("面试记录不存在或已取消")
+        }
         Ok(_) => {
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {

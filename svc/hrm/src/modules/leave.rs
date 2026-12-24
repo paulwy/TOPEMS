@@ -416,9 +416,19 @@ pub async fn create_leave(
             }
         };
 
-    if req.leave_type.is_empty() {
+    if req.leave_type.trim().is_empty() {
         return ApiResponse::from(TopemsError::ValidationFailed(
             "请假类型不能为空".to_string(),
+        ));
+    }
+    if req.end_date < req.start_date {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "请假结束日期不能早于开始日期".to_string(),
+        ));
+    }
+    if req.days <= BigDecimal::from(0) {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "请假天数必须大于 0".to_string(),
         ));
     }
 
@@ -637,10 +647,14 @@ pub async fn delete_leave(
     let txn = guard.as_mut().expect("rls txn missing");
     let result = sqlx::query(only_own_schema_query!(
         "hrm",
-        "UPDATE hrm.leave_records SET deleted_at = NOW() WHERE id = $1 AND status = $2"
+        // 撤销落 status='cancelled'（不软删）：记录保留可审计、能出现在「已取消」页签，
+        // 同时因为状态不再是 pending，审批入口不会再把一张已撤销的申请批准掉。
+        "UPDATE hrm.leave_records SET status = $3, updated_at = NOW()
+         WHERE id = $1 AND status = $2 AND deleted_at IS NULL"
     ))
     .bind(id)
     .bind(LeaveRecordStatus::Pending.as_db_str())
+    .bind(LeaveRecordStatus::Cancelled.as_db_str())
     .execute(&mut **txn)
     .await;
 
@@ -738,7 +752,7 @@ pub async fn approve_leave(
             approver_id = $3,
             approval_date = $4::date,
             updated_at = $4::timestamptz
-        WHERE id = $1 AND status = $5
+        WHERE id = $1 AND status = $5 AND deleted_at IS NULL
         RETURNING id, employee_id, leave_type, start_date::timestamptz AS start_date, end_date::timestamptz AS end_date, days, reason, status, approver_id, approval_date::timestamptz AS approved_at, rejection_reason, created_at, updated_at
         "#)
     )
@@ -807,7 +821,7 @@ pub async fn reject_leave(
             approval_date = $4::date,
             rejection_reason = $5,
             updated_at = $4::timestamptz
-        WHERE id = $1 AND status = $6
+        WHERE id = $1 AND status = $6 AND deleted_at IS NULL
         RETURNING id, employee_id, leave_type, start_date::timestamptz AS start_date, end_date::timestamptz AS end_date, days, reason, status, approver_id, approval_date::timestamptz AS approved_at, rejection_reason, created_at, updated_at
         "#)
     )

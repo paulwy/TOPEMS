@@ -711,7 +711,8 @@ pub async fn list_goals(
         only_own_schema_query!("hrm", r#"
         SELECT id, employee_id, title, description, target, weight, achieved, status, due_date, created_at, updated_at
         FROM hrm.performance_goals
-        WHERE ($1::uuid IS NULL OR employee_id = $1)
+        WHERE deleted_at IS NULL
+          AND ($1::uuid IS NULL OR employee_id = $1)
           AND ($2::text IS NULL OR status = $2)
         ORDER BY created_at DESC
         LIMIT $3 OFFSET $4
@@ -730,7 +731,8 @@ pub async fn list_goals(
                 "hrm",
                 r#"
                 SELECT COUNT(*) FROM hrm.performance_goals
-                WHERE ($1::uuid IS NULL OR employee_id = $1)
+                WHERE deleted_at IS NULL
+                  AND ($1::uuid IS NULL OR employee_id = $1)
                   AND ($2::text IS NULL OR status = $2)
                 "#
             ))
@@ -886,7 +888,7 @@ pub async fn get_goal(
     let mut guard = txn_arc.lock().await;
     let txn = guard.as_mut().expect("rls txn missing");
     let result = sqlx::query_as::<_, PerformanceGoal>(
-        only_own_schema_query!("hrm", "SELECT id, employee_id, title, description, target, weight, achieved, status, due_date, created_at, updated_at FROM hrm.performance_goals WHERE id = $1")
+        only_own_schema_query!("hrm", "SELECT id, employee_id, title, description, target, weight, achieved, status, due_date, created_at, updated_at FROM hrm.performance_goals WHERE id = $1 AND deleted_at IS NULL")
     )
     .bind(id)
     .fetch_optional(&mut **txn)
@@ -943,7 +945,7 @@ pub async fn update_goal(
             status = COALESCE($6, status),
             due_date = COALESCE($7, due_date),
             updated_at = $8
-        WHERE id = $9
+        WHERE id = $9 AND deleted_at IS NULL
         RETURNING id, employee_id, title, description, target, weight, achieved, status, due_date, created_at, updated_at
         "#)
     )
@@ -998,7 +1000,7 @@ pub async fn delete_goal(
     let txn = guard.as_mut().expect("rls txn missing");
     let result = sqlx::query(only_own_schema_query!(
         "hrm",
-        "UPDATE hrm.performance_goals SET deleted_at = NOW() WHERE id = $1"
+        "UPDATE hrm.performance_goals SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL"
     ))
     .bind(id)
     .execute(&mut **txn)
@@ -1127,7 +1129,7 @@ pub async fn get_employee_goals(
     let mut guard = txn_arc.lock().await;
     let txn = guard.as_mut().expect("rls txn missing");
     let result = sqlx::query_as::<_, PerformanceGoal>(
-        only_own_schema_query!("hrm", "SELECT id, employee_id, title, description, target, weight, achieved, status, due_date, created_at, updated_at FROM hrm.performance_goals WHERE employee_id = $1 ORDER BY created_at DESC")
+        only_own_schema_query!("hrm", "SELECT id, employee_id, title, description, target, weight, achieved, status, due_date, created_at, updated_at FROM hrm.performance_goals WHERE employee_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC")
     )
     .bind(id)
     .fetch_all(&mut **txn)

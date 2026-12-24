@@ -1117,11 +1117,13 @@ pub async fn check_out(
 
     let result = sqlx::query_as::<_, AttendanceRecord>(only_own_schema_query!(
         "hrm",
+        // 注意：SET 右侧引用的是**旧行**，不能写 check_out_time，
+        // 否则首次下班打卡时 (NULL - check_in_time) 为 NULL，工时永远为空。
         r#"UPDATE hrm.attendance_records
            SET check_out_time = $2::TIME,
-               work_hours = EXTRACT(EPOCH FROM (check_out_time - check_in_time)) / 3600.0,
+               work_hours = EXTRACT(EPOCH FROM ($2::TIME - check_in_time)) / 3600.0,
                updated_at = now()
-           WHERE id = $1
+           WHERE id = $1 AND deleted_at IS NULL
            RETURNING id, tenant_id, employee_id, date::timestamptz AS date,
                      check_in_time::TEXT AS check_in, check_out_time::TEXT AS check_out,
                      status, work_hours::float8 AS work_hours, notes, created_at, updated_at"#
@@ -1211,7 +1213,8 @@ pub async fn get_attendance_stats(
             COUNT(*) FILTER (WHERE date >= date_trunc('month', CURRENT_DATE) AND status = 'early_leave')::int8 AS early_leave_days,
             COALESCE(SUM(work_hours) FILTER (WHERE date >= date_trunc('month', CURRENT_DATE)), 0)::float8 AS total_work_hours
         FROM hrm.attendance_records
-        WHERE employee_id = $1 AND date >= date_trunc('month', CURRENT_DATE)
+        WHERE deleted_at IS NULL
+          AND employee_id = $1 AND date >= date_trunc('month', CURRENT_DATE)
         "#,
     )
     .bind(eid)
@@ -1270,6 +1273,7 @@ pub async fn get_attendance_stats(
     };
 
     // 当月应出勤工作日估算（周一~周五，不扣除法定节假日）
+    // 只统计到「今天」为止：整月口径会把本月剩余工作日算成旷工。
     let now = chrono::Local::now();
     let month_start = chrono::NaiveDate::from_ymd_opt(now.year(), now.month(), 1)
         .unwrap_or_else(|| now.date_naive());
@@ -1277,9 +1281,17 @@ pub async fn get_attendance_stats(
         .checked_add_months(chrono::Months::new(1))
         .map(|m| m - chrono::Duration::days(1))
         .unwrap_or(month_start);
+    let today = now.date_naive();
+    let expect_until = if today < month_start {
+        month_start
+    } else if today > month_len {
+        month_len
+    } else {
+        today
+    };
     let mut expect_days: i64 = 0;
     let mut d = month_start;
-    while d <= month_len {
+    while d <= expect_until {
         let dow = d.weekday();
         if dow != chrono::Weekday::Sat && dow != chrono::Weekday::Sun {
             expect_days += 1;
