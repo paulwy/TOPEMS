@@ -57,6 +57,7 @@ function extractListData(response: unknown): ChangeOrder[] {
   if (typeof data === 'object') {
     const d = data as Record<string, unknown>;
     if (Array.isArray(d.items)) return d.items as ChangeOrder[];
+    if (Array.isArray(d.notices)) return d.notices as ChangeOrder[];
     if (Array.isArray(d.data)) return d.data as ChangeOrder[];
     if (Array.isArray(d.changeOrders)) return d.changeOrders as ChangeOrder[];
   }

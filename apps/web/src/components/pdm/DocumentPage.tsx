@@ -93,6 +93,7 @@ function extractListData(response: unknown): Document[] {
   if (typeof data === 'object') {
     const d = data as Record<string, unknown>;
     if (Array.isArray(d.items)) return d.items as Document[];
+    if (Array.isArray(d.documents)) return d.documents as Document[];
     if (Array.isArray(d.data)) return d.data as Document[];
   }
   return [];
