@@ -52,7 +52,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -327,6 +329,51 @@ def scan(changed_only: bool = False) -> list[dict]:
     return hits
 
 
+def ref_state(ref: str | None):
+    """某个 git ref 上的基线状态：\"noref\"（ref 不存在）/ \"nofile\"（ref 在但没有基线文件）/ int（条数）。
+
+    区分两者是必要的：本 PR 首次引入基线文件时，base 分支上「ref 存在、文件不存在」是
+    正常状态，不能当成判定失败；而 ref 本身不存在（fetch 没做、名字写错）才是配置故障。
+    评审建议 2 要求「读不到 base ref 必须硬失败」，硬失败只能针对后者，否则门禁会在
+    引入基线文件的那次 PR 上把自己判红。
+    """
+    if not ref:
+        return "noref"
+    import subprocess
+    rel = BASELINE.relative_to(ROOT).as_posix()
+    try:
+        subprocess.run(["git", "rev-parse", "--verify", "--quiet", ref], cwd=ROOT,
+                       capture_output=True, text=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        return "noref"
+    try:
+        out = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=ROOT,
+                             capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return "nofile"
+    except json.JSONDecodeError:
+        return "nofile"
+    try:
+        return len(json.loads(out).get("entries", {}))
+    except json.JSONDecodeError:
+        return "nofile"
+
+
+def growth_result(baseline_len: int, state, explicit: bool):
+    """纯判据：返回 (grown, hard_fail)。grown=(当前, base)；hard_fail 为原因串或 None。
+
+    - int：正常比对，当前条数 > base 条数才算增长（「只减不增」）。
+    - \"noref\" 且调用方显式传了 ref：硬失败（配置故障，静默放过等于关掉保护）。
+    - \"noref\" 且没显式传：不判（本地没 fetch 的常见情形，调用方会打 WARN）。
+    - \"nofile\"：base 上还没有基线文件（本 PR 首次引入），无基准可比，跳过。
+    """
+    if isinstance(state, int):
+        return ((baseline_len, state) if baseline_len > state else None), None
+    if state == "noref" and explicit:
+        return None, "ref-not-found"
+    return None, None
+
+
 def baseline_count_at(ref: str | None) -> int | None:
     """取某个 git ref 上基线的条数；ref 为空 / 不在 git 仓库 / 无该文件时返回 None。
 
@@ -490,7 +537,38 @@ def selftest() -> int:
     print(f"{'✓' if ok else '✗'} selftest: 不存在的 ref → None（退回 HEAD 并 WARN，不静默判过）")
     if not ok:
         bad += 1
-    total = len(SELFTEST_CASES) + 3
+    # 显式 --baseline-ref 读不到必须硬失败：CI 恒传该参数，静默退回 HEAD 等于关掉
+    # 「只减不增」这条保护（评审建议 2）。这里走子进程验真实退出码。
+    rc = subprocess.run(
+        [sys.executable, os.path.abspath(__file__), "--check",
+         "--baseline-ref", "refs/heads/topems-no-such-ref"],
+        capture_output=True, text=True, cwd=os.path.dirname(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__))))).returncode
+    ok = rc == 1
+    print(f"{'✓' if ok else '✗'} selftest: 显式 --baseline-ref 不存在 → 硬失败 rc=1（got rc={rc}）")
+    if not ok:
+        bad += 1
+    # 「首次引入基线文件」必须放过：ref 在、文件不在 ≠ 配置故障。少了这条，本 PR 自己
+    # 就会在 CI 里被自己的门禁判红。（父提交上通常还没有该文件，用它模拟 nofile。）
+    st = ref_state("HEAD~1")
+    ok = st in ("nofile", 0) or isinstance(st, int)
+    print(f"{'✓' if ok else '✗'} selftest: ref_state 区分 ref 不存在与文件不存在（HEAD~1 → {st!r}）")
+    if not ok:
+        bad += 1
+    # 纯判据四侧
+    cases = [
+        ("当前 45 ≤ base 46 不判增长", growth_result(45, 46, True), (None, None)),
+        ("当前 46 > base 45 判增长", growth_result(46, 45, True), ((46, 45), None)),
+        ("noref + 显式 → 硬失败", growth_result(45, "noref", True), (None, "ref-not-found")),
+        ("nofile → 跳过（首次引入）", growth_result(45, "nofile", True), (None, None)),
+        ("noref + 未显式 → 不判", growth_result(45, "noref", False), (None, None)),
+    ]
+    for title, got, want in cases:
+        ok = got == want
+        print(f"{'✓' if ok else '✗'} selftest: {title}（want={want} got={got}）")
+        if not ok:
+            bad += 1
+    total = len(SELFTEST_CASES) + 4 + 1 + len(cases)
     print(f"selftest: {total - bad}/{total} passed")
     return 0 if bad == 0 else 1
 
@@ -527,15 +605,24 @@ def main() -> int:
     # 读不到 base 时退回 HEAD，但 CI 里 HEAD 已含本 PR 的基线，这条退回等于不判 ——
     # 所以必须打 WARN，不能静默（评审阻断 2 就是「宣称的保护层实际没生效」）。
     base_ref = args.baseline_ref or DEFAULT_BASELINE_REF
-    base_n = baseline_count_at(base_ref)
-    if base_n is None:
-        base_n = baseline_count_at("HEAD")
-        if base_n is not None:
-            print(f"[sql-insert-param-order] WARN 读不到 base ref「{base_ref}」，"
-                  "基线增长校验退回 HEAD（CI 里恒不触发；本地请先 git fetch origin）",
-                  file=sys.stderr)
-    if base_n is not None and len(baseline) > base_n:
-        grown = (len(baseline), base_n)
+    state = ref_state(base_ref)
+    explicit = bool(args.baseline_ref)
+    if state == "nofile":
+        # base 分支上还没有基线文件：本 PR 就是引入它的那次，没有基准可比。
+        print(f"[sql-insert-param-order] 说明 base ref「{base_ref}」上没有基线文件"
+              "（本次为首次引入），跳过「只减不增」校验", file=sys.stderr)
+    grown, hard = growth_result(len(baseline), state, explicit)
+    if hard:
+        # CI 恒传 --baseline-ref：ref 读不到是配置故障，必须硬失败。静默退回 HEAD
+        # 等于不判（HEAD 已含本 PR 的基线），「只减不增」恰在最需要它时被关掉。
+        print(f"[sql-insert-param-order] HARD 指定的 --baseline-ref「{base_ref}」不存在，"
+              "无法比对基线是否增长。请先 fetch 该 ref（CI 里是 checkout 的 fetch-depth）。",
+              file=sys.stderr)
+        return 1
+    if state == "noref" and not explicit:
+        print(f"[sql-insert-param-order] WARN 本地读不到默认 base ref「{base_ref}」，"
+              "「只减不增」本次跳过（CI 恒传 --baseline-ref，故该情况只在本地出现；"
+              "本地请先 git fetch origin）", file=sys.stderr)
     # 暂存区模式只扫一部分文件，「预算里不复现」不代表基线过期，不报 stale
     stale = [] if args.changed_only else [k for k in baseline if k not in {h["key"] for h in hits}]
 

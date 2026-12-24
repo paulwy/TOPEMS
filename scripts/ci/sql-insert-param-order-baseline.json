@@ -381,24 +381,6 @@
       ],
       "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
     },
-    "svc/hrm/src/modules/payroll.rs::a572453cd1f2a96a::hrm.payroll_items#1": {
-      "file": "svc/hrm/src/modules/payroll.rs",
-      "line": 680,
-      "table": "hrm.payroll_items",
-      "placeholders": [
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-        10,
-        8,
-        9
-      ],
-      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
-    },
     "svc/lims/src/event_handlers/mod.rs::8bdc200da2742120::lims.lims_inspection_records#1": {
       "file": "svc/lims/src/event_handlers/mod.rs",
       "line": 69,
