@@ -90,6 +90,8 @@ python3 scripts/ci/mutation-spot-check.py --env --dsn "dbname=topems_prod"
 
 前置条件：本机开发库必须与迁移账本一致（`audit_migration_state.py --gate --dsn "dbname=topems_prod"` rc=0），否则 `migration-state` 这条会真红。库不干净时先按 `docs/database/local-db-alignment-2026-12-07.md` 对齐。
 
+`migration-state` 自 2026-12-22 起另有**离线自证**：`python3 scripts/audit_migration_state.py --selftest`（不连库），逐条断言 I3 登记判定的 5 种边界——有效放行、过期重判红、缺 ticket / expires 非 ISO 日期按未登记判红、到期当天仍有效、到期次日失效——并体检真实登记表 `scripts/ci/migration-checksum-drift-allow.json` 每条字段齐全。注入用例的 rc=1 语义不变（未登记版本被改仍判红）。
+
 ### env-only 自证入账
 
 这 7 条门禁在账本里**不是「无自证」**，而是 **env-only 自证**：`gate ∈ ENV_DB_GATES` 且它的脚本已被 `ENV_CASES` 覆盖 → `covered=True` + `env_only=True`，执行点是本机 `--env` 通道而不是 runner。所以 pre-push 覆盖从 60/67 走到 **67/67**，runner 仍是 97 项（CI 无库，不跑 env 项）。

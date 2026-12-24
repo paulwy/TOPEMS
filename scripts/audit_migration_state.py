@@ -9,12 +9,17 @@
   python3 scripts/audit_migration_state.py --dsn ... --gate      # 门禁
   python3 scripts/audit_migration_state.py --dsn ... --json
   python3 scripts/audit_migration_state.py --dsn ... --probe     # 打印 pending 逐条效应探针
+  python3 scripts/audit_migration_state.py --selftest            # 离线自证（I3 登记判定，不连库）
 
 DSN 优先级: --dsn > TOPEMS_AUDIT_DSN > .env:DATABASE_URL > env:DATABASE_URL
 
+豁免口径（两条并存，后者此前漏读）:
+  database/migration-exemptions.json        按文件名登记的受控修改（业务豁免 B 编号）
+  scripts/ci/migration-checksum-drift-allow.json  按版本登记的 I3 技术漂移（ticket + expires，过期重判红）
+
 gate 语义（与菜单门禁一致）:
   0  通过
-  1  版本号重复 或 checksum 漂移
+  1  版本号重复 或 未登记的 checksum 漂移（已登记且未过期的豁免不阻断）
   2  显式要求连库却无 DSN / 连不上（绝不静默通过）
 """
 
@@ -26,6 +31,7 @@ import os
 import re
 import subprocess
 import sys
+from datetime import date
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MIG_DIR = os.path.join(ROOT, 'database', 'migrations')
@@ -151,6 +157,7 @@ def sha384(path):
 
 
 EXEMPTIONS_FILE = os.path.join(ROOT, 'database', 'migration-exemptions.json')
+DRIFT_ALLOW_FILE = os.path.join(ROOT, 'scripts', 'ci', 'migration-checksum-drift-allow.json')
 
 
 def load_exemptions():
@@ -171,6 +178,56 @@ def load_exemptions():
         for name in e.get('files') or []:
             out[os.path.basename(name)] = e.get('id') or '(未命名豁免)'
     return out
+
+
+def load_drift_allow(path=None):
+    """I3 技术漂移登记表 → {版本(int): {ticket, reason, expires}}。
+
+    与 scripts/ci/migration-checksum-drift-allow.json 同源（gen-manifest.sh、
+    check-migration-immutability.py、check-prod-ledger-drift.py、release.sh 也读它）。
+    本门禁此前只认 database/migration-exemptions.json（按文件名），于是「已按 ticket 登记、
+    只改注释或做幂等化」的漂移在锚点账本库上永久判红——同一份漂移两套口径，必然分叉。
+    这里补上同一条口径：命中且未过期 → 计入 allowed_drift（不阻断）；过期/字段不全 → 仍判红。
+    """
+    path = path or DRIFT_ALLOW_FILE
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for key, entry in (doc.get('entries') or {}).items():
+        try:
+            ver = int(key)
+        except (TypeError, ValueError):
+            continue
+        out[ver] = entry if isinstance(entry, dict) else {}
+    return out
+
+
+def drift_allow_state(version, allow, today=None):
+    """判定某条漂移在 I3 登记表里的状态 → (state, entry)。
+
+    state ∈ {'allowed', 'expired', 'invalid', None}：
+      allowed  登记有效且未过期，不阻断
+      expired  登记已过 expires，重新判红（不给永久免死金牌）
+      invalid  登记缺 ticket/reason/expires 或 expires 不是合法日期，按未登记处理（fail-closed）
+      None     未登记
+    """
+    entry = allow.get(version)
+    if entry is None:
+        return None, None
+    today = today or date.today()
+    for field in ('ticket', 'reason', 'expires'):
+        if not str(entry.get(field) or '').strip():
+            return 'invalid', entry
+    try:
+        exp = date.fromisoformat(str(entry['expires']).strip())
+    except ValueError:
+        return 'invalid', entry
+    return ('allowed' if exp >= today else 'expired'), entry
 
 
 def git_blob_matching(rel_path, db_checksum):
@@ -326,6 +383,8 @@ def audit(dsn=None, mig_dir=None):
         'dsn_source': None,
         'drift': [],
         'exempt_drift': [],
+        'allowed_drift': [],
+        'stale_allow': [],
         'pending': [],
         'error': None,
     }
@@ -361,6 +420,8 @@ def audit(dsn=None, mig_dir=None):
         return report
 
     exempt = load_exemptions()
+    drift_allow = load_drift_allow()
+    used_allow = set()
     for v in sorted(set(files) & set(applied)):
         p = files[v][0]
         cur = sha384(p)
@@ -378,8 +439,23 @@ def audit(dsn=None, mig_dir=None):
         if ex:
             item['exemption'] = ex
             report['exempt_drift'].append(item)
+            continue
+        state, entry = drift_allow_state(v, drift_allow)
+        if state == 'allowed':
+            used_allow.add(v)
+            item['drift_allow'] = {'ticket': entry.get('ticket'), 'expires': entry.get('expires')}
+            report['allowed_drift'].append(item)
         else:
+            if state:
+                used_allow.add(v)
+                item['drift_allow_state'] = state
+                item['drift_allow'] = {
+                    'ticket': entry.get('ticket'),
+                    'expires': entry.get('expires'),
+                }
             report['drift'].append(item)
+    # allow 名单里已不再漂移的条目：只提示，不阻断（核销靠人）
+    report['stale_allow'] = sorted(set(drift_allow) - used_allow)
 
     for v in sorted(set(files) - set(applied)):
         p = files[v][0]
@@ -414,6 +490,7 @@ def fmt_md(r):
     L.append('| 已应用 | %s |' % (r['applied'] if r['applied'] is not None else '—'))
     L.append('| checksum 漂移 | **%d** |' % len(r['drift']))
     L.append('| 已登记豁免的受控修改（不阻断） | %d |' % len(r['exempt_drift']))
+    L.append('| 已登记 I3 技术漂移（不阻断） | %d |' % len(r.get('allowed_drift') or []))
     L.append('| pending | **%d**（drill %d / 业务 %d / 冻结清单 known %d） |'
              % (len(r['pending']), sum(1 for x in r['pending'] if x['drill']),
                 sum(1 for x in r['pending'] if not x['drill']),
@@ -435,6 +512,17 @@ def fmt_md(r):
             ratio = '—' if e['ratio'] is None else '%d/%d' % (e['ok'], e['total'])
             L.append('| %s | %s | %s |' % (d['file'], d['git_match'] or '**无匹配**', ratio))
         L.append('')
+        for d in r['drift']:
+            state = d.get('drift_allow_state')
+            allow = d.get('drift_allow') or {}
+            if state == 'expired':
+                L.append('- `%s` 的 I3 登记已过期（ticket `%s`，expires %s）：需回滚内容或续期并写明原因'
+                         % (d['file'], allow.get('ticket', ''), allow.get('expires', '')))
+            elif state == 'invalid':
+                L.append('- `%s` 的 I3 登记字段不全（需 ticket/reason/expires，且 expires 为 ISO 日期），按未登记判红'
+                         % d['file'])
+        if any(d.get('drift_allow_state') for d in r['drift']):
+            L.append('')
 
     if r['exempt_drift']:
         L.append('**已登记豁免的受控修改**（`database/migration-exemptions.json` 已批准，不阻断）')
@@ -446,6 +534,24 @@ def fmt_md(r):
             ratio = '—' if e['ratio'] is None else '%d/%d' % (e['ok'], e['total'])
             L.append('| %s | `%s` | %s | %s |'
                      % (d['file'], d.get('exemption', ''), d['git_match'] or '**无匹配**', ratio))
+        L.append('')
+
+    if r.get('allowed_drift'):
+        L.append('**已登记 I3 技术漂移**（`scripts/ci/migration-checksum-drift-allow.json` 已登记，不阻断）')
+        L.append('')
+        L.append('| 文件 | ticket | 到期 | 现文件效应匹配 |')
+        L.append('|---|---|---|---|')
+        for d in r['allowed_drift']:
+            e = d['effect']
+            ratio = '—' if e['ratio'] is None else '%d/%d' % (e['ok'], e['total'])
+            L.append('| %s | `%s` | %s | %s |'
+                     % (d['file'], (d.get('drift_allow') or {}).get('ticket', ''),
+                        (d.get('drift_allow') or {}).get('expires', ''), ratio))
+        L.append('')
+
+    if r.get('stale_allow'):
+        L.append('> 提示：`migration-checksum-drift-allow.json` 里 %d 条已不再漂移（%s），建议核销'
+                 % (len(r['stale_allow']), '、'.join(str(v) for v in r['stale_allow'][:5])))
         L.append('')
 
     if r['pending']:
@@ -472,15 +578,67 @@ def fmt_md(r):
     return '\n'.join(L)
 
 
+def run_selftest():
+    """门禁自证（离线，不连库）：I3 登记表的三种失效都必须能判出，且不能误放。
+
+    这条判据的失效是静默的：写宽了会让「已应用迁移被改写」直接通过，写窄了会让已登记的
+    技术漂移永久判红（正是本次修的病）。夹具只测纯函数 drift_allow_state。
+    """
+    allow = {
+        1: {'ticket': 'T-1', 'reason': '自检', 'expires': '2099-12-31'},
+        2: {'ticket': 'T-2', 'reason': '自检', 'expires': '2000-01-01'},
+        3: {'ticket': '', 'reason': '自检', 'expires': '2099-12-31'},
+        4: {'ticket': 'T-4', 'reason': '自检', 'expires': '不是日期'},
+        5: {'ticket': 'T-5', 'reason': '自检'},
+    }
+    fails = 0
+
+    def check(name, got, want):
+        nonlocal fails
+        if got != want:
+            fails += 1
+            print('  FAIL %s：期望 %r，实际 %r' % (name, want, got), file=sys.stderr)
+
+    check('有效登记 → allowed', drift_allow_state(1, allow)[0], 'allowed')
+    check('已过期 → expired', drift_allow_state(2, allow)[0], 'expired')
+    check('缺 ticket → invalid', drift_allow_state(3, allow)[0], 'invalid')
+    check('expires 非日期 → invalid', drift_allow_state(4, allow)[0], 'invalid')
+    check('缺 expires → invalid', drift_allow_state(5, allow)[0], 'invalid')
+    check('未登记 → None', drift_allow_state(99, allow)[0], None)
+    check('空登记表 → None', drift_allow_state(1, {})[0], None)
+    check('到期当天仍有效', drift_allow_state(1, {1: {'ticket': 't', 'reason': 'r', 'expires': '2026-12-22'}},
+                                    today=date(2026, 12, 22))[0], 'allowed')
+    check('到期次日失效', drift_allow_state(1, {1: {'ticket': 't', 'reason': 'r', 'expires': '2026-12-22'}},
+                                  today=date(2026, 12, 23))[0], 'expired')
+
+    # 真实登记表必须能解析且每条字段齐全（防止手工改坏 JSON 后门禁静默放宽）
+    real = load_drift_allow()
+    for ver, entry in real.items():
+        state, _ = drift_allow_state(ver, real)
+        if state not in ('allowed', 'expired'):
+            fails += 1
+            print('  FAIL 真实登记表 %s 字段不全：%r' % (ver, entry), file=sys.stderr)
+
+    if fails:
+        print('\n[status-gate] selftest FAIL（%d 项）' % fails, file=sys.stderr)
+        return 1
+    print('[status-gate] selftest PASS（9 项 + 真实登记表 %d 条字段自检）' % len(real))
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dsn')
     ap.add_argument('--json', action='store_true')
     ap.add_argument('--gate', action='store_true')
+    ap.add_argument('--selftest', action='store_true', help='只跑离线自证（不连库）')
     ap.add_argument('--probe', action='store_true', help='打印 pending 逐条效应')
     ap.add_argument('--migrations-dir',
                     help='迁移目录（默认 database/migrations；供注入演练指向临时副本）')
     args = ap.parse_args()
+
+    if args.selftest:
+        sys.exit(run_selftest())
 
     r = audit(args.dsn, args.migrations_dir)
 
@@ -507,7 +665,10 @@ def main():
     if r['drift']:
         bad.append('checksum_drift=%d' % len(r['drift']))
     if bad:
-        print('\n[GATE] FAIL: ' + '/'.join(bad), file=sys.stderr)
+        hint = ''
+        if any(d.get('drift_allow_state') == 'expired' for d in r['drift']):
+            hint = '（其中含 I3 登记已过期项，见报告）'
+        print('\n[GATE] FAIL: ' + '/'.join(bad) + hint, file=sys.stderr)
         sys.exit(1)
     if not r['dsn_source']:
         # 离线时只校验得了「版本号重复」这类纯文件项；不能宣称漂移/pending 干净。
@@ -515,8 +676,15 @@ def main():
               file=sys.stderr)
     else:
         tail = ''
+        extra = []
         if r['exempt_drift']:
-            tail = '；另有 %d 条已登记豁免的受控修改（database/migration-exemptions.json）' % len(r['exempt_drift'])
+            extra.append('另有 %d 条已登记豁免的受控修改（database/migration-exemptions.json）'
+                         % len(r['exempt_drift']))
+        if r.get('allowed_drift'):
+            extra.append('另有 %d 条已登记 I3 技术漂移（scripts/ci/migration-checksum-drift-allow.json）'
+                         % len(r['allowed_drift']))
+        if extra:
+            tail = '；' + '；'.join(extra)
         known_n = sum(1 for x in r['pending'] if x.get('known'))
         unknown_n = len(r['pending']) - known_n
         pend = ''
