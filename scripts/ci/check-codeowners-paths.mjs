@@ -3,12 +3,9 @@
  * CODEOWNERS 兜底 owner 集合与别名默认值防回归断言（离线，毫秒级，不联网）。
  *
  * 背景（2026-12-23）：CODEOWNERS 改为扁平互审——不按前后端 / 路径细分，全仓只留一条
- * 兜底 `*`，列集外独立复审人。2026-12-24 owner 拍板把 `@paulwy`（admin）也加进兜底，
- * 兜底集合变为 `@hbtykj @topmap163 @paulwy` 三人（原因见 .github/CODEOWNERS 内注释：
- * hbtykj 作者的 PR 只剩 topmap163 一人可批，paulwy 入列后用正常 approve 即可解）。
- * 本脚本把下列口径固化成可回归断言，避免下次改 CODEOWNERS 时悄悄退回单 owner 结构债、
- * 错配复审人，或改了 CODEOWNERS 却忘同步本文件的预期集合（2026-12-24 实际发生过：
- * CODEOWNERS 加 paulwy 后未改 EXPECTED_OWNERS，lefthook 侧 check 在 main 上直接红）：
+ * 兜底 `*`，列三个集外独立复审人 `@hbtykj @topmap163 @paulwy`（2026-12-24 加 paulwy
+ * 破 hbtykj 作者 PR 的审批结构死锁，2026-12-25 同步本脚本断言）。本脚本把下列口径固化成可回归
+ * 断言，避免下次改 CODEOWNERS 时悄悄退回单 owner 结构债或错配复审人：
  *
  *   1. 兜底 owner 集合：`*` pattern 必须恰好是预期的三个不同账号；单人兜底（结构上凑不齐
  *      复审）或错配成其他账号都判红。
@@ -89,8 +86,8 @@ function parseCodeowners(text) {
   return entries;
 }
 
-/** 扁平互审兜底的预期复审人（排序后比较）。作者被剔除后仍有另一人可批，≥2 个不同账号。 */
-const EXPECTED_OWNERS = ['hbtykj', 'topmap163', 'paulwy'];
+/** 扁平互审兜底的预期复审人（排序后比较）。作者被剔除后另一人可批，≥2 个不同账号。 */
+const EXPECTED_OWNERS = ['hbtykj', 'paulwy', 'topmap163'];
 
 /** 样本断言表：路径 → 期望 owner 集合（排序后比较）。覆盖后端/前端/脚本/部署/DB/配置/运维/CI/文档/示例。 */
 const SAMPLES = [
@@ -227,16 +224,17 @@ if (SELFTEST) {
   const badTwoText = '*  @hbtykj @topmap163';
   const badSingleText = '*  @hbtykj';
   const badMismatchText = '*  @hbtykj @sqchc2';
-  // 别名集取不出现在兜底 owner 的两个账号，避免「同人登记」合规用例触发相交校验。
+  // 别名集取不出现在兜底 owner 的账号，避免「同人登记」合规用例触发相交校验：
+  //   - 相交用例用 paulwy（真实兜底三人之一落在别名集内）；
+  //   - 仅告警用例用 sqchc2/legacybot（都不在兜底集合里）。
   const aliasOwnerText = '*  @hbtykj @topmap163 @paulwy'; // paulwy 落在别名集内，必须红
   const goodSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-}"';
   const goodYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || '' }}";
   const staleSh = "SELF_ALIAS=\"${TOPEMS_SELF_ACCOUNTS:-paulwy,sqchc2}\"";
   const pairedSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-paulwy,sqchc2}"';
   const pairedYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'paulwy,sqchc2' }}";
-  // 非空但与 CODEOWNERS owner 位不相交：只提示不阻断（sqchc2 不参与扁平互审兜底）。
-  const nonOwnerSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-sqchc2}"';
-  const nonOwnerYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'sqchc2' }}";
+  const neutralSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-sqchc2,legacybot}"';
+  const neutralYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'sqchc2,legacybot' }}";
 
   const cases = [
     ['合规扁平兜底 + 空别名默认值', goodText, goodSh, goodYml, 0],
@@ -245,7 +243,7 @@ if (SELFTEST) {
     ['兜底错配复审人必须红', badMismatchText, goodSh, goodYml, 1],
     ['两份别名默认值不一致', goodText, staleSh, goodYml, 1],
     ['别名集账号被登记成 owner 必须红', aliasOwnerText, pairedSh, pairedYml, 1],
-    ['两份一致地登记同人（仅 warning，不阻断）', goodText, nonOwnerSh, nonOwnerYml, 0],
+    ['两份一致地登记同人（仅 warning，不阻断）', goodText, neutralSh, neutralYml, 0],
   ];
   let fail = 0;
   for (const [name, text, sh, yml, wantBad] of cases) {
