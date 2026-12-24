@@ -3562,6 +3562,44 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      # RLS 策略快照新鲜度（2026-12-22 · K84 阻断）：database/rls_policy_expected.json 是
+      # 「迁移链终态的策略契约」，但此前没有任何 CI 入口读它——迁移里放宽 USING / with_check、
+      # 新增或删除策略，快照文件不会红。
+      # 两个前置已解除：① 门禁拒绝 superuser/BYPASSRLS（assertNonPrivileged），而本作业的
+      # DATABASE_URL 是 topems_test 超管 → 建只读非特权角色 topems_gate 从它连（pg_class /
+      # pg_namespace / pg_policies 对普通角色全可读，不需要任何业务表权限，也不写任何对象）；
+      # ② 跨 PG 大版本的表达式渲染差异 → 已在 PG 18.7 + baseline 快照 + 全量前向的隔离库上
+      # 实测 PASS（表 926 / 策略 1017，与已提交快照逐字一致），不存在假红，故直接阻断。
+      - name: Derived asset freshness — RLS policy snapshot (K84)
+        run: |
+          set -euo pipefail
+          PROBE_PASS='topems_gate_onlyreads'
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c \
+            "DO \$\$ BEGIN
+               IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_gate') THEN
+                 CREATE ROLE topems_gate LOGIN NOSUPERUSER NOBYPASSRLS;
+               END IF;
+             END \$\$;"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c \
+            "ALTER ROLE topems_gate LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '${PROBE_PASS}';"
+          # 用非特权角色重写 DSN 的 userinfo；DATABASE_URL 无 userinfo 时保持原样，
+          # 门禁随后会以「拒绝特权连接」判红并说清原因，不会静默放行。
+          PROBE_DSN="$(printf '%s' "$DATABASE_URL" | sed -E "s#^([a-zA-Z0-9+]+)://[^/]*@#\1://topems_gate:${PROBE_PASS}@#")"
+          # 先落一份 DB 侧实际快照：判红时供直接对比，判绿时作为凭证回溯
+          node scripts/ci/gen-rls-policy-snapshot.mjs --dsn "$PROBE_DSN" --out /tmp/rls-policy-db.json --write
+          # 阻断式判定：任何表/策略/表达式/RLS 标志不一致即红（无 WARN 降级、无 superuser 豁免）
+          node scripts/ci/check-rls-policy-snapshot.mjs --dsn "$PROBE_DSN" \
+            --snapshot database/rls_policy_expected.json
+
+      - name: Upload DB-side RLS policy snapshot (K84)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rls-policy-snapshot-db
+          path: /tmp/rls-policy-db.json
+          if-no-files-found: ignore
+          retention-days: 7
+
 
   # ==========================================================================
   # HRM setup API smoke (P3-7)
