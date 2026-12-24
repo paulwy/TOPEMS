@@ -1003,11 +1003,11 @@ async fn build_contract_statistics(
     })
 }
 
-/// 预算明细（`pm.pm_budget_items`）是独立台账，没有指向 `pm.budgets` 的外键，
-/// 因此按明细表自己的 `created_at` 过滤，`status` 过滤对它不适用。
+/// 预算明细（`pm.budget_items`，预算模块 CRUD 台账）按明细表自己的 `created_at`
+/// 过滤；明细项无独立 status 维度，`status` 过滤对它不适用。
 const BUDGET_ITEM_SQL: &str =
     "SELECT COALESCE(category, 'uncategorized'), SUM(budget_amount)::float8, SUM(spent_amount)::float8
-       FROM pm.pm_budget_items
+       FROM pm.budget_items
       WHERE ($1::timestamptz IS NULL OR created_at >= $1)
         AND ($2::timestamptz IS NULL OR created_at < $2)
       GROUP BY category";
