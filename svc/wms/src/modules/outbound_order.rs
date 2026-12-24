@@ -159,7 +159,7 @@ pub async fn list_outbound_orders(
                expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                sales_order_id, sales_order_number, carrier, tracking_number,
-               picked_quantity, packed_quantity, shipped_quantity,
+               picked_quantity, packed_quantity, shipped_quantity::float8,
                created_by, approved_by, approved_at,
                created_at, updated_at
         FROM wms.outbound_orders
@@ -324,7 +324,7 @@ pub async fn create_outbound_order(
                   expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                   total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                   sales_order_id, sales_order_number, carrier, tracking_number,
-                  picked_quantity, packed_quantity, shipped_quantity,
+                  picked_quantity, packed_quantity, shipped_quantity::float8,
                   created_by, approved_by, approved_at,
                   created_at, updated_at
         "#
@@ -444,7 +444,7 @@ pub async fn get_outbound_order(
                expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                sales_order_id, sales_order_number, carrier, tracking_number,
-               picked_quantity, packed_quantity, shipped_quantity,
+               picked_quantity, packed_quantity, shipped_quantity::float8,
                created_by, approved_by, approved_at,
                created_at, updated_at
         FROM wms.outbound_orders
@@ -524,7 +524,7 @@ pub async fn update_outbound_order(
                expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                sales_order_id, sales_order_number, carrier, tracking_number,
-               picked_quantity, packed_quantity, shipped_quantity,
+               picked_quantity, packed_quantity, shipped_quantity::float8,
                created_by, approved_by, approved_at,
                created_at, updated_at 
         FROM wms.outbound_orders
@@ -594,7 +594,7 @@ pub async fn update_outbound_order(
                   expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                   total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                   sales_order_id, sales_order_number, carrier, tracking_number,
-                  picked_quantity, packed_quantity, shipped_quantity,
+                  picked_quantity, packed_quantity, shipped_quantity::float8,
                   created_by, approved_by, approved_at,
                   created_at, updated_at
         "#
@@ -945,7 +945,7 @@ pub async fn create_outbound_order_item(
         VALUES ($1, $19, $2, $3, $4, $5, $6, $7, $8, $9, $10,
                 $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
         RETURNING id, line_number, material_code, material_name, specification, batch_number,
-                  requested_quantity::float8, reserved_quantity, picked_quantity, packed_quantity, shipped_quantity, unit,
+                  requested_quantity::float8, reserved_quantity, picked_quantity, packed_quantity, shipped_quantity::float8, unit,
                   source_location_id, source_location_code, destination_location_id, destination_location_code,
                   unit_price, total_value, picking_status, packing_status, notes as remarks,
                   created_at, updated_at
@@ -1266,7 +1266,7 @@ pub async fn confirm_outbound_order(
                   expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                   total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                   sales_order_id, sales_order_number, carrier, tracking_number,
-                  picked_quantity, packed_quantity, shipped_quantity,
+                  picked_quantity, packed_quantity, shipped_quantity::float8,
                   created_by, approved_by, approved_at,
                   created_at, updated_at
         "#
@@ -1376,7 +1376,7 @@ pub async fn pick_outbound_order(
                   expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                   total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                   sales_order_id, sales_order_number, carrier, tracking_number,
-                  picked_quantity, packed_quantity, shipped_quantity,
+                  picked_quantity, packed_quantity, shipped_quantity::float8,
                   created_by, approved_by, approved_at,
                   created_at, updated_at
         "#
@@ -1490,7 +1490,7 @@ pub async fn pack_outbound_order(
                   expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                   total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                   sales_order_id, sales_order_number, carrier, tracking_number,
-                  picked_quantity, packed_quantity, shipped_quantity,
+                  picked_quantity, packed_quantity, shipped_quantity::float8,
                   created_by, approved_by, approved_at,
                   created_at, updated_at
         "#
@@ -2015,7 +2015,7 @@ pub async fn ship_outbound_order(
                expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                sales_order_id, sales_order_number, carrier, tracking_number,
-               picked_quantity, packed_quantity, shipped_quantity,
+               picked_quantity, packed_quantity, shipped_quantity::float8,
                created_by, approved_by, approved_at,
                created_at, updated_at
         FROM wms.outbound_orders WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
@@ -2245,7 +2245,7 @@ pub async fn complete_outbound_order(
                   expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                   total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                   sales_order_id, sales_order_number, carrier, tracking_number,
-                  picked_quantity, packed_quantity, shipped_quantity,
+                  picked_quantity, packed_quantity, shipped_quantity::float8,
                   created_by, approved_by, approved_at,
                   created_at, updated_at
         "#
@@ -2863,7 +2863,7 @@ pub async fn cancel_outbound_order(
                   expected_ship_date as expected_delivery, actual_ship_date as actual_delivery,
                   total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                   sales_order_id, sales_order_number, carrier, tracking_number,
-                  picked_quantity, packed_quantity, shipped_quantity,
+                  picked_quantity, packed_quantity, shipped_quantity::float8,
                   created_by, approved_by, approved_at,
                   created_at, updated_at
         "#

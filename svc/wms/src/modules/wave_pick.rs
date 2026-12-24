@@ -952,7 +952,7 @@ pub async fn complete_wave_pick(
         RETURNING id, wave_pick_number, wave_pick_type, warehouse_id, warehouse_name,
                   status, priority, assigned_to, assigned_user_name, batch_id,
                   start_time, end_time, total_items, picked_items,
-                  total_quantity, picked_quantity, remarks, created_at, updated_at
+                  total_quantity::float8, picked_quantity::float8, remarks, created_at, updated_at
         "#
     ))
     .bind(id)
