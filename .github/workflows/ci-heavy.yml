@@ -1133,6 +1133,15 @@ jobs:
         run: |
           set -uo pipefail
           RESULTS="${{ needs.rust-smoke.result }} ${{ needs.rust-lint.result }} ${{ needs.cargo-check.result }} ${{ needs.mes-online-check.result }} ${{ needs.cargo-test.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }}"
+          # 本轮「本该真跑」的长跑作业：changes 判定 rust/ci 有改动、且没显式 skip_rust、
+          # 且不是 push 到分支（push 分支上这批作业按条件整组跳过，不构成假绿）。
+          # 2026-12-24 实测的洞：Rust Lint 撞 75 分钟 job 上限被记成 cancelled（1/9），
+          # 按「cancelled 过半才判红」的旧口径直接放行，而 needs 它才启动的 Rust Tests
+          # 变成 skipped —— 整条 Rust 链一行没跑，`Heavy Verdict · 长跑汇总` 却是绿的。
+          # 长跑门禁的汇总绝不能比被它汇总的作业更宽松：本该跑的核心作业只要不是 success
+          # （含 skipped / cancelled / failure / timed_out），就判红，宁可重跑一次。
+          GATED="${{ !(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true }}"
+          CORE_RESULTS="${{ needs.rust-smoke.result }} ${{ needs.rust-lint.result }} ${{ needs.cargo-check.result }} ${{ needs.rust-test.result }}"
           FAILED=false
           CANCELLED=0
           TOTAL=0
@@ -1143,6 +1152,12 @@ jobs:
               cancelled) CANCELLED=$((CANCELLED + 1)) ;;
             esac
           done
+          CORE_BAD=""
+          if [ "$GATED" = "true" ]; then
+            for r in $CORE_RESULTS; do
+              [ "$r" = "success" ] || CORE_BAD="$CORE_BAD $r"
+            done
+          fi
           {
             echo "## CI Heavy · 长跑汇总"
             echo ""
@@ -1158,10 +1173,16 @@ jobs:
             echo "| Rust Audit | ${{ needs.rust-audit.result }} |"
             echo "| Cargo Deny | ${{ needs.cargo-deny.result }} |"
             echo ""
+            echo "本该真跑核心作业：${GATED}（rust-smoke / rust-lint / cargo-check / rust-test）"
+            [ -z "$CORE_BAD" ] || echo "未通过的核心作业：${CORE_BAD}"
             echo "本 workflow 为 cancel-in-progress: false —— PR 上不会被新 push 打断。"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$FAILED" = "true" ]; then
             echo "❌ 长跑门禁有失败" >&2
+            exit 1
+          fi
+          if [ -n "$CORE_BAD" ]; then
+            echo "❌ 核心长跑作业未成功（不能当绿）：${CORE_BAD}" >&2
             exit 1
           fi
           if [ "$CANCELLED" -gt 0 ] && [ $((CANCELLED * 2)) -ge "$TOTAL" ]; then
