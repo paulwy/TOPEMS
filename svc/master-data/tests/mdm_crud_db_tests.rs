@@ -10,6 +10,13 @@
 //!
 //! 这些测试直接调用 handler 函数，使用内存存储（LazyLock），
 //! 无需数据库或外部服务，属于"单元级集成测试"。
+//!
+//! **文件名契约（2026-12-24）**：本文件的名字必须以 `_db_tests` 结尾。`ci-heavy.yml` 的
+//! `Rust Tests` 分两段跑：`Initialize test schema` 之前先用 `cargo nextest run -E "not test(/_db_tests/)"`
+//! 跑不依赖库的用例（这一段 `TEST_DATABASE_URL` 已经由首步写进 $GITHUB_ENV，但业务表还没回放），
+//! schema 回放之后才跑全量。原文件名 `mdm_crud_integration.rs` 不匹配 `_db_tests`，于是这 11 条
+//! 「接真表」的用例落进了无库阶段，首条 SQL 即 42P01 `relation "master_data.mdm_quality_rules" does not exist`，
+//! 把整条 `Rust Tests` 判红（2026-12-24 #2190 的 run 51554394692 实测：10663 过 / 11 红，全在本文件）。
 
 use std::sync::Arc;
 use std::time::Instant;
