@@ -289,6 +289,8 @@ pub struct PerformanceQueryParams {
     pub start_time: Option<String>,
     pub end_time: Option<String>,
     pub period: Option<String>,
+    /// 慢查询条数上限（1..=100，默认 20）。与 `period` 无关：`period` 是时间窗口。
+    pub limit: Option<i64>,
 }
 
 /// 本服务固定上报名；`/performance/trend` 目前只有本进程采样，
@@ -1326,12 +1328,9 @@ pub async fn get_slow_queries(
         return ApiResponse::success(Vec::new(), "该服务无慢查询采集源");
     }
 
-    let limit = params
-        .period
-        .as_deref()
-        .and_then(|p| p.trim_end_matches('h').parse::<i64>().ok())
-        .unwrap_or(20)
-        .clamp(1, 100);
+    // 条数只由 limit 决定。旧实现把 period（"1h"/"24h" 之类的窗口）去掉 h 后当条数，
+    // 前端选 1 小时就只能拿到 1 条慢查询。
+    let limit = params.limit.unwrap_or(20).clamp(1, 100);
 
     let mut guard = txn_arc.lock().await;
     let queries = match guard.as_mut() {
@@ -1367,8 +1366,36 @@ pub async fn export_performance_data(
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let format = req.format.to_lowercase();
-    let trends = trend_series();
+    let start = match parse_trend_time(req.start_time.as_deref(), false) {
+        Ok(v) => v,
+        Err(e) => {
+            return ApiResponse::from(topems_shared_core::TopemsError::ValidationFailed(e));
+        }
+    };
+    let end = match parse_trend_time(req.end_time.as_deref(), true) {
+        Ok(v) => v,
+        Err(e) => {
+            return ApiResponse::from(topems_shared_core::TopemsError::ValidationFailed(e));
+        }
+    };
+    if let (Some(s), Some(e)) = (start, end) {
+        if s >= e {
+            return ApiResponse::from(topems_shared_core::TopemsError::ValidationFailed(
+                "start_time 必须早于 end_time".to_string(),
+            ));
+        }
+    }
+    // 旧实现忽略 start_time/end_time，无论请求什么区间导出的都是全量采样。
+    let trends: Vec<PerformanceTrend> = trend_series()
+        .into_iter()
+        .filter(|p| start.is_none_or(|s| p.timestamp >= s) && end.is_none_or(|e| p.timestamp <= e))
+        .collect();
     let record_count = trends.len();
+    let period_label = if start.is_some() || end.is_some() {
+        "custom"
+    } else {
+        "all"
+    };
 
     let export_data = match format.as_str() {
         "csv" => {
@@ -1411,7 +1438,9 @@ pub async fn export_performance_data(
             "content": serde_json::json!({
                 "tenant_id": tenant_id.to_string(),
                 "export_time": chrono::Utc::now().to_rfc3339(),
-                "period": "24h",
+                "period": period_label,
+                "start_time": req.start_time.clone(),
+                "end_time": req.end_time.clone(),
                 "metrics": trends
             }),
             "filename": format!("performance_export_{}.json", tenant_id),
