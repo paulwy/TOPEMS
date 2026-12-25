@@ -7838,10 +7838,13 @@ pub async fn delivery_stats(
     };
     let from = parse_ts(&query.from_date);
     let to = parse_ts(&query.to_date);
+    // status 的 CHECK 只允许 pending / failed（ck_core_notification_deliveries_status_sc），
+    // 投递成功不会写 status='delivered'，只能以 delivered_at 落地时间判定；原先按
+    // status='delivered' 统计使 delivered / delivery_rate / avg_ms 恒为 0。
     let agg = sqlx::query(
         "SELECT COUNT(*) AS total, \
          COUNT(*) FILTER (WHERE status = 'pending') AS pending, \
-         COUNT(*) FILTER (WHERE status = 'delivered') AS delivered, \
+         COUNT(*) FILTER (WHERE delivered_at IS NOT NULL) AS delivered, \
          COUNT(*) FILTER (WHERE status = 'failed') AS failed, \
          COUNT(*) FILTER (WHERE status = 'expired') AS expired, \
          COALESCE(AVG(CASE WHEN delivered_at IS NOT NULL \
@@ -7878,11 +7881,19 @@ pub async fn delivery_stats(
     .bind(&query.channel)
     .fetch_all(&mut scope)
     .await;
+    // 与上三个聚合同口径：失败原因也按日期区间与渠道过滤，否则传 channel/时间范围时
+    // 失败原因榜会把区间外、其它渠道的失败一起算进来。
     let reasons = sqlx::query(
         "SELECT COALESCE(failure_reason, 'unknown') AS reason, COUNT(*) AS cnt \
          FROM communication.core_notification_deliveries WHERE status = 'failed' \
+           AND ($1::timestamptz IS NULL OR created_at >= $1) \
+           AND ($2::timestamptz IS NULL OR created_at <= $2) \
+           AND ($3::text IS NULL OR channel = $3) \
          GROUP BY reason ORDER BY cnt DESC LIMIT 10",
     )
+    .bind(from)
+    .bind(to)
+    .bind(&query.channel)
     .fetch_all(&mut scope)
     .await;
 
