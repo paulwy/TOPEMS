@@ -808,15 +808,24 @@ pub async fn list_outbound_order_items(
                i.unit_price, i.total_value, i.picking_status, i.packing_status, i.notes as remarks,
                i.created_at, i.updated_at,
                -- 明细没有自己的 status 列：`picking_status` / `packing_status` 全仓没有写入点，
-               -- 一直是 NULL。这里按「已发量 → 已包量 → 已拣量 → 单据所处阶段」组合出一个
-               -- 可展示的明细状态，口径写在 docs 里，避免前端再各自猜。
+               -- 一直是 NULL，直接读出来是空值。这里按「取消 → 已发量 → 已包量 → 已拣量 →
+               -- 单据所处阶段」组合出一个可展示的明细状态，取值与判定顺序见
+               -- docs/database/wms-outbound-item-status.md（前端不要再各自猜）。
                CASE
-                   WHEN COALESCE(i.shipped_quantity, 0) >= i.requested_quantity THEN 'shipped'
+                   -- 已发货的行保持发货事实：单据取消后仍显示 partial/shipped，
+                   -- 否则「库存已出但明细显示已取消」会把账实不符藏起来。
+                   WHEN COALESCE(i.shipped_quantity, 0) > 0
+                        AND COALESCE(i.shipped_quantity, 0) >= COALESCE(i.requested_quantity, 0) THEN 'shipped'
                    WHEN COALESCE(i.shipped_quantity, 0) > 0 THEN 'partially_shipped'
-                   WHEN COALESCE(i.packed_quantity, 0) >= i.requested_quantity THEN 'packed'
-                   WHEN COALESCE(i.picked_quantity, 0) >= i.requested_quantity THEN 'picked'
+                   WHEN o.status = 'cancelled' THEN 'cancelled'
+                   WHEN COALESCE(i.packed_quantity, 0) > 0
+                        AND COALESCE(i.packed_quantity, 0) >= COALESCE(i.requested_quantity, 0) THEN 'packed'
+                   WHEN COALESCE(i.picked_quantity, 0) > 0
+                        AND COALESCE(i.picked_quantity, 0) >= COALESCE(i.requested_quantity, 0) THEN 'picked'
+                   WHEN COALESCE(i.picked_quantity, 0) > 0 THEN 'picking'
+                   WHEN o.status = 'completed' THEN 'completed'
                    WHEN o.status = 'packing' THEN 'packing'
-                   WHEN o.status = 'picking' THEN 'picking'
+                   WHEN o.status = 'shipping' THEN 'packed'
                    ELSE 'pending'
                END AS status
         FROM wms.outbound_order_items i
