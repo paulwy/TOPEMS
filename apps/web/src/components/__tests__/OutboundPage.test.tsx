@@ -208,7 +208,7 @@ describe('OutboundPage（ListPageTemplate 手写形态：统计卡 + crud 委托
     });
   });
 
-it('rowActions ship（shipping 行）→ 先拉明细再按剩余量发货', async () => {
+  it('rowActions ship（shipping 行）→ 先拉明细再按剩余量发货', async () => {
     render(<OutboundPage />);
     await screen.findByTestId('list-page-template');
 
@@ -216,7 +216,7 @@ it('rowActions ship（shipping 行）→ 先拉明细再按剩余量发货', asy
     const shipAction = props.crud.rowActions.find((a: { label: string }) =>
       a.label.includes('pages.outbound_page.k26')
     );
-expect(shipAction.show({ status: 'shipping' })).toBe(true);
+    expect(shipAction.show({ status: 'shipping' })).toBe(true);
     expect(shipAction.show({ status: 'packing' })).toBe(false);
 
     await act(async () => {
@@ -241,7 +241,7 @@ expect(shipAction.show({ status: 'shipping' })).toBe(true);
       a.label.includes('pages.outbound_page.k27')
     );
     expect(completeAction.show({ status: 'shipping' })).toBe(true);
-expect(completeAction.show({ status: 'created' })).toBe(false);
+    expect(completeAction.show({ status: 'created' })).toBe(false);
 
     await act(async () => {
       completeAction.onClick({ id: 'ob-3' });

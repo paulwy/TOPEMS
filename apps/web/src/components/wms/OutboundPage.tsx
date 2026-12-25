@@ -236,8 +236,7 @@ export default function OutboundPage() {
         const shipItems = (itemsRes.data?.items ?? [])
           .map((item) => ({
             item_id: item.id,
-            shipped_quantity:
-              Number(item.requested_quantity) - Number(item.shipped_quantity ?? 0),
+            shipped_quantity: Number(item.requested_quantity) - Number(item.shipped_quantity ?? 0),
           }))
           .filter((item) => item.shipped_quantity > 0);
         if (shipItems.length === 0) {

@@ -360,9 +360,8 @@ export function WmsFSMActionButtons({
   const statusLower = currentStatus?.toLowerCase() ?? '';
   const hidden = hiddenActions ?? [];
   const transitions =
-    ALLOWED_TRANSITIONS[fsm]?.filter(
-      (t) => t.from === statusLower && !hidden.includes(t.action)
-    ) ?? [];
+    ALLOWED_TRANSITIONS[fsm]?.filter((t) => t.from === statusLower && !hidden.includes(t.action)) ??
+    [];
 
   if (transitions.length === 0) {
     return null;
