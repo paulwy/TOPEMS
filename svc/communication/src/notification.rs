@@ -621,6 +621,7 @@ pub async fn list_notifications(
         FROM public.core_notifications
         WHERE user_id = $1
           AND deleted_at IS NULL
+          AND COALESCE(is_archived, FALSE) = FALSE
           AND ($2::boolean IS NULL OR is_read = $2)
           AND ($3::text IS NULL OR notification_type = $3)
           AND ($6::text IS NULL
@@ -666,6 +667,7 @@ pub async fn list_notifications(
                 r#"
                 SELECT COUNT(*) FROM public.core_notifications
                 WHERE deleted_at IS NULL AND user_id = $1
+                  AND COALESCE(is_archived, FALSE) = FALSE
                   AND ($2::boolean IS NULL OR is_read = $2)
                   AND ($3::text IS NULL OR notification_type = $3)
                   AND ($4::text IS NULL
@@ -683,7 +685,7 @@ pub async fn list_notifications(
             let total = count_result.unwrap_or(0);
 
             let unread_result = sqlx::query_scalar::<_, i64>(
-                only_own_schema_query!("public", "SELECT COUNT(*) FROM public.core_notifications WHERE deleted_at IS NULL AND user_id = $1 AND is_read = FALSE"),
+                only_own_schema_query!("public", "SELECT COUNT(*) FROM public.core_notifications WHERE deleted_at IS NULL AND user_id = $1 AND COALESCE(is_archived, FALSE) = FALSE AND is_read = FALSE"),
             )
             .bind(user_id)
             .fetch_one(&mut scope)
@@ -1087,7 +1089,7 @@ pub async fn get_unread_count(
     };
 
     let result = sqlx::query_scalar::<_, i64>(
-        only_own_schema_query!("public", "SELECT COUNT(*) FROM public.core_notifications WHERE deleted_at IS NULL AND user_id = $1 AND is_read = FALSE"),
+        only_own_schema_query!("public", "SELECT COUNT(*) FROM public.core_notifications WHERE deleted_at IS NULL AND user_id = $1 AND COALESCE(is_archived, FALSE) = FALSE AND is_read = FALSE"),
     )
     .bind(user_id)
     .fetch_one(&mut scope)
@@ -1193,6 +1195,7 @@ pub async fn get_unread_notifications(
         FROM public.core_notifications
         WHERE user_id = $1
           AND deleted_at IS NULL
+          AND COALESCE(is_archived, FALSE) = FALSE
           AND is_read = FALSE
           AND ($2::text IS NULL OR notification_type = $2)
           AND ($5::text IS NULL
@@ -2286,6 +2289,7 @@ pub async fn get_notification_stats(
         FROM public.core_notifications
         WHERE user_id = $1
           AND deleted_at IS NULL
+          AND COALESCE(is_archived, FALSE) = FALSE
         GROUP BY 1
         ORDER BY count DESC
         "#
@@ -2309,7 +2313,7 @@ pub async fn get_notification_stats(
 
             let total_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                 "public",
-                "SELECT COUNT(*) FROM public.core_notifications WHERE deleted_at IS NULL AND user_id = $1"
+                "SELECT COUNT(*) FROM public.core_notifications WHERE deleted_at IS NULL AND user_id = $1 AND COALESCE(is_archived, FALSE) = FALSE"
             ))
             .bind(user_id)
             .fetch_one(&mut scope)
@@ -2331,7 +2335,7 @@ pub async fn get_notification_stats(
             };
 
             let total_unread_result = sqlx::query_scalar::<_, i64>(
-                only_own_schema_query!("public", "SELECT COUNT(*) FROM public.core_notifications WHERE deleted_at IS NULL AND user_id = $1 AND is_read = FALSE"),
+                only_own_schema_query!("public", "SELECT COUNT(*) FROM public.core_notifications WHERE deleted_at IS NULL AND user_id = $1 AND COALESCE(is_archived, FALSE) = FALSE AND is_read = FALSE"),
             )
             .bind(user_id)
             .fetch_one(&mut scope)
