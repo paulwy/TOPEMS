@@ -1,0 +1,12 @@
+[Unit]
+Description=TOPEMS runner pool health check (central, reads GitHub API)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=tykj
+Environment=HOME=/home/tykj
+SuccessExitStatus=1
+ExecStart=/usr/local/bin/runner-health-guard.sh
+StandardOutput=append:/home/tykj/runner-health.log
+StandardError=append:/home/tykj/runner-health.log
