@@ -805,10 +805,14 @@ jobs:
         run: |
           ARGS="${{ steps.affected.outputs.args }}"
           # 本步骤在 `Initialize test schema` 之前执行，业务表尚未回放：凡直连库的用例
-          # （模块名统一以 `_db_tests` 结尾，如 prepayment_voucher_db_tests）都必须排除，
-          # 否则首条 INSERT 即 42P01（relation "public.core_tenants" does not exist）。
+          # （二进制名或模块名以 `_db_tests` 结尾，如 mdm_crud_db_tests / prepayment_voucher_db_tests）
+          # 都必须排除，否则首条 SQL 即 42P01（如 relation "master_data.mdm_quality_rules" does not exist）。
+          # [2026-12-25] 原写法只有 `test(/_db_tests/)`：nextest 0.9.x 的 test() 只匹配用例名，
+          # 不含二进制名，故只把文件改名成 `*_db_tests.rs` 无效（#2197 实测：改名后的
+          # topems-master-data::mdm_crud_db_tests 仍在本步骤执行，11 条用例 42P01 全红）。
+          # 补上 binary(/_db_tests/) 后，「文件名契约」才真正把整条二进制挡在无库段之外。
           # 它们统一在后面的集成步骤（schema 已初始化）执行；`--no-run` 编译阶段不受影响。
-          DB_FILTER='not test(/_db_tests/)'
+          DB_FILTER='not (test(/_db_tests/) | binary(/_db_tests/))'
           if [ -n "$ARGS" ]; then
             # PR 收窄：只跑受影响包（本 job 虽挂 postgres/redis service，但 schema 尚未初始化）
             cargo nextest run $ARGS -E "$DB_FILTER"
