@@ -1196,7 +1196,7 @@ pub async fn pick_line(
         Ok(Some(row)) => {
             // 明细拣完后立刻回写波次头进度：此前只有 complete_wave_pick 才重算，
             // 列表页的已拣条数/已拣数量在整波完成前一直停在 0。
-            if let Err(e) = refresh_wave_pick_progress(txn, task_id, now).await {
+            if let Err(e) = refresh_wave_pick_progress(&mut **txn, task_id, now).await {
                 tracing::error!("回写波次拣货进度失败: {}", e);
                 return ApiResponse::from(TopemsError::Internal("拣货提交失败".to_string()));
             }
@@ -1301,7 +1301,7 @@ pub async fn short_pick_line(
 
     match result {
         Ok(Some(row)) => {
-            if let Err(e) = refresh_wave_pick_progress(txn, task_id, now).await {
+            if let Err(e) = refresh_wave_pick_progress(&mut **txn, task_id, now).await {
                 tracing::error!("回写波次拣货进度失败: {}", e);
                 return ApiResponse::from(TopemsError::Internal("缺量拣货提交失败".to_string()));
             }
@@ -1345,7 +1345,7 @@ pub async fn short_pick_line(
 /// 之前只有 `complete_wave_pick` 会重算这四列，行级拣货阶段列表页的
 /// 「已拣 X/Y」恒为 0，看不出拣货进展。
 async fn refresh_wave_pick_progress(
-    txn: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    conn: &mut sqlx::PgConnection,
     wave_pick_id: Uuid,
     now: DateTime<Utc>,
 ) -> Result<(), sqlx::Error> {
@@ -1375,7 +1375,7 @@ async fn refresh_wave_pick_progress(
     .bind(wave_pick_id)
     .bind(now)
     .bind(&done_statuses)
-    .execute(&mut **txn)
+    .execute(&mut *conn)
     .await?;
     Ok(())
 }
