@@ -1190,8 +1190,11 @@ impl DocumentService {
         .fetch_optional(txn.as_mut())
         .await?;
         if row.is_some() {
+            // 版本发布要同步回写文档的发布态：前端知识库按 `status === 'published'` 显示徽标与计数，
+            // 仪表盘 `published_documents` 也按 status 统计。此前只写 published_at/published_by，
+            // status 永远停在创建时给的 draft，发布动作对界面完全不可见。
             sqlx::query(
-            "UPDATE public.core_doc_documents SET published_at = NOW(), published_by = $2, updated_at = NOW() WHERE id = $1",
+            "UPDATE public.core_doc_documents SET status = 'published', published_at = NOW(), published_by = $2, updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL",
         )
         .bind(document_id)
         .bind(username)
@@ -1230,12 +1233,30 @@ impl DocumentService {
         .fetch_optional(txn.as_mut())
         .await?;
         if row.is_some() {
-            sqlx::query(
-            "UPDATE public.core_doc_documents SET published_at = NULL, published_by = NULL, updated_at = NOW() WHERE id = $1",
-        )
-        .bind(document_id)
-        .execute(txn.as_mut())
-        .await?;
+            // 只有「取消的是最后一个已发布版本」才把文档回落草稿；还有别的已发布版本时保持发布态，
+            // 否则取消一个旧版本会把整篇文档从「已发布」打回「草稿」，知识库计数随之跳变。
+            let still_published: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM public.core_doc_document_versions \
+                 WHERE document_id = $1 AND published_at IS NOT NULL)",
+            )
+            .bind(document_id)
+            .fetch_one(txn.as_mut())
+            .await?;
+            if still_published {
+                sqlx::query(
+                    "UPDATE public.core_doc_documents SET published_at = NOW(), updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL",
+                )
+                .bind(document_id)
+                .execute(txn.as_mut())
+                .await?;
+            } else {
+                sqlx::query(
+                    "UPDATE public.core_doc_documents SET status = 'draft', published_at = NULL, published_by = NULL, updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL",
+                )
+                .bind(document_id)
+                .execute(txn.as_mut())
+                .await?;
+            }
         }
         Ok(row.map(|version| {
             serde_json::json!({
