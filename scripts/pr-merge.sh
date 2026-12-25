@@ -18,7 +18,8 @@
 #   - cancelled 全部已完成、无红，但存在 conclusion=cancelled → **未判定，不是红**
 #               （runner 掉线/重启/被并发组掐掉整轮时，GitHub 把整轮记成 cancelled，
 #                `gh pr checks` 把它显示成 fail；据此判红会让同一 sha 永久卡在「已判不合入」）
-#   - green     全部完成且绿，且 required context（默认 ci-fast，可被 TOPEMS_REQUIRED_CONTEXTS 覆盖）
+#   - green     全部完成且绿，且 required context 齐（优先级：TOPEMS_REQUIRED_CONTEXTS >
+#               本地 gate 配置 > 分支保护 > ci-fast）
 #               真的跑过并成功 → 放行
 #   - infra-red 全绿，但 required context（默认 ci-fast）上挂着 title=infra-red 的注解：
 #              那是「因基础设施故障放行、门禁在本 commit 上没有结论」的自述。绿 ≠ 跑过，
@@ -80,13 +81,29 @@ else
   BASE_REF=$(gh api "repos/$REPO/pulls/$PR" --jq .base.ref)
 fi
 
-# required context 清单：优先 TOPEMS_REQUIRED_CONTEXTS（逗号分隔），其次读分支保护，
-# 读不到（topmap163 读 legacy protection 会 404）就回落到 ci-fast —— 本仓 required 只有它。
+# required context 清单，四级回退：
+#   1. TOPEMS_REQUIRED_CONTEXTS（逗号分隔，显式覆盖，自测与临时排查用）
+#   2. 本地 gate 配置（config.json 的 gate.required_contexts，见 TOPEMS_GATE_CONFIG）
+#   3. 分支保护 required_status_checks
+#   4. ci-fast（兜底）
+# 第 2 层是 2026-12-24 拍板的补偿：长跑迁到 ci-heavy.yml 后，Rust 与第二批长跑的结论
+# 只由 `Heavy Verdict · 长跑汇总` 输出，必过集合不带上它就等于把门禁降级。规则集层
+# required_status_checks 要 repo admin（两个 write 令牌都改不了），补上之前靠这层兜底。
 required_contexts() {
   local prot=""
   if [[ -n "${TOPEMS_REQUIRED_CONTEXTS:-}" ]]; then
     printf '%s\n' "$TOPEMS_REQUIRED_CONTEXTS" | tr ',' '\n' | sed '/^[[:space:]]*$/d'
     return 0
+  fi
+  local cfg="${TOPEMS_GATE_CONFIG:-${HOME}/topems-pr-review/config.json}"
+  if [[ -f "$cfg" ]] && command -v jq >/dev/null 2>&1; then
+    local from_cfg
+    from_cfg=$(jq -r '.gate.required_contexts[]?' "$cfg" 2>/dev/null | sed '/^[[:space:]]*$/d')
+    if [[ -n "$from_cfg" ]]; then
+      # 有 gate 就按它判，不回落 ci-fast：回落等于「缺 Heavy Verdict 也算绿」
+      printf '%s\n' "$from_cfg"
+      return 0
+    fi
   fi
   if [[ "$REPO" != "fixture" ]]; then
     # 读失败（404/网络）必须当「没有」，否则 gh 的错误 JSON 会被当成 context 名
