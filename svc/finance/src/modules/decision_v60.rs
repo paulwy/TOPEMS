@@ -169,12 +169,25 @@ pub enum AlertSeverity {
 }
 
 impl AlertSeverity {
+    pub const DB_VALUES: [&'static str; 4] = ["low", "medium", "high", "critical"];
+    pub const DEFAULT: Self = Self::Medium;
+
     fn as_str(&self) -> &'static str {
         match self {
             AlertSeverity::Low => "low",
             AlertSeverity::Medium => "medium",
             AlertSeverity::High => "high",
             AlertSeverity::Critical => "critical",
+        }
+    }
+
+    fn try_from_str(s: &str) -> Option<Self> {
+        match s.trim() {
+            "low" => Some(Self::Low),
+            "medium" => Some(Self::Medium),
+            "high" => Some(Self::High),
+            "critical" => Some(Self::Critical),
+            _ => None,
         }
     }
 }
@@ -923,7 +936,11 @@ impl AlertEngine {
             .map(AlertCondition::from_str)
             .unwrap_or(AlertCondition::Above);
         let threshold = req.threshold.unwrap_or(0.0);
-        let severity = req.severity.unwrap_or_else(|| "medium".to_string());
+        let severity = req
+            .severity
+            .as_deref()
+            .and_then(AlertSeverity::try_from_str)
+            .unwrap_or(AlertSeverity::DEFAULT);
         let enabled = req.enabled.unwrap_or(true);
 
         let result = sqlx::query_as::<_, AlertRule>(only_own_schema_query!(
@@ -939,7 +956,7 @@ impl AlertEngine {
         .bind(&req.metric_name)
         .bind(condition.as_str())
         .bind(threshold)
-        .bind(&severity)
+        .bind(severity.as_str())
         .bind(enabled)
         .fetch_one(&mut scope)
         .await?;
@@ -1786,6 +1803,18 @@ pub async fn create_alert_rule_handler(
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateAlertRuleRequest>,
 ) -> ApiResponse<AlertRule> {
+    if let Some(raw) = req
+        .severity
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        if AlertSeverity::try_from_str(raw).is_none() {
+            return ApiResponse::from(TopemsError::ValidationFailed(format!(
+                "非法预警级别: {raw}，可选值: low/medium/high/critical"
+            )));
+        }
+    }
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失");
@@ -2667,6 +2696,22 @@ mod tests {
         assert_eq!(AlertSeverity::Medium.as_str(), "medium");
         assert_eq!(AlertSeverity::High.as_str(), "high");
         assert_eq!(AlertSeverity::Critical.as_str(), "critical");
+    }
+
+    #[test]
+    fn alert_severity_parses_only_known_values() {
+        assert_eq!(
+            AlertSeverity::try_from_str("high"),
+            Some(AlertSeverity::High)
+        );
+        assert_eq!(
+            AlertSeverity::try_from_str("critical"),
+            Some(AlertSeverity::Critical)
+        );
+        assert_eq!(AlertSeverity::try_from_str("warning"), None);
+        assert_eq!(AlertSeverity::try_from_str("info"), None);
+        assert_eq!(AlertSeverity::try_from_str(""), None);
+        assert_eq!(AlertSeverity::DEFAULT, AlertSeverity::Medium);
     }
 
     #[test]
