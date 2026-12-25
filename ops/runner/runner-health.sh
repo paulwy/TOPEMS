@@ -133,11 +133,26 @@ done
 #   是同秒内 service 起停导致 NextElapse 基准算错后不再自愈。elapsed 不会自己恢复。
 #   restart timer 可重建 NextElapse；只重启 timer 单元，不影响在跑的 service。
 #   排除 runner-health 自身：边跑边重启自己的 timer 没有意义，且它卡住时本脚本也不会跑。
+#   覆盖范围（2026-12-25 二次扩）：改为动态发现 /etc/systemd/system 下全部单调触发型 timer，
+#   不再写死名单。实测 WS04 14 个、WS09 9 个、WS01/06/08 8 个、WS03/07/10 7 个，
+#   名单法在 WS04 漏了 ci-auto-rerun / codeload-mirror-guard / topems-log-archive /
+#   topems-label-reconcile / topems-runner-chown / wsl-keepalive-ensure / runner-health-guard 共 7 个。
 TIMER_STUCK=""
-for t in sccache-guard tool-perm-guard docker-health ci-image-prewarm \
-         topems-codeload-upstream-refresh runner-lane-guard topems-runner-watchdog \
-         topems-lane-reconcile topems-mirror-sync runner-health-guard; do
+TIMER_SCANNED=0
+# 动态发现：/etc/systemd/system 下全部单调触发型 timer（OnBoot/OnStartup/OnActive/
+#   OnUnitActive/OnUnitInactive）。不写死名单——实测各台集合差异极大
+#   （WS04 有 14 个、WS10 只有 7 个），名单法必然漏。系统自带 timer 在 /usr/lib，不在此列。
+#   排除模板 unit（含 @）与 runner-health 自身（自指无解）。
+for f in /etc/systemd/system/*.timer; do
+  [ -e "$f" ] || continue
+  t=$(basename "$f" .timer)
+  case "$t" in
+    *@*) continue ;;
+    runner-health) continue ;;
+  esac
+  grep -qE '^[[:space:]]*On(BootSys|Boot|Startup|Active|UnitActive|UnitInactive)Sec[[:space:]]*=' "$f" 2>/dev/null || continue
   systemctl cat "$t.timer" >/dev/null 2>&1 || continue
+  TIMER_SCANNED=$((TIMER_SCANNED + 1))
   [ "$(systemctl show "$t.timer" -p SubState --value 2>/dev/null)" = "elapsed" ] || continue
   if [ "$DRY_RUN" = "1" ]; then
     echo "would restart stuck timer $t.timer (SubState=elapsed)"
@@ -148,7 +163,7 @@ done
 if [ -n "$TIMER_STUCK" ]; then
   log "restarted stuck timers:$TIMER_STUCK"
 elif [ "$DRY_RUN" = "1" ]; then
-  echo "timer SubState 全部正常（已扫 10 个）"
+  echo "timer SubState 全部正常（已扫 $TIMER_SCANNED 个）"
 fi
 
 # 宿主基线体检：只记录、不修。
