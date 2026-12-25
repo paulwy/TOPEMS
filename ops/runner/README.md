@@ -89,7 +89,7 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
 | actions-janitor.timer | 5min | /opt/gh/actions-janitor.sh | 清理 runner `_actions` 残留 | 在用 |
 | codeload-mirror-guard.timer | 5min | codeload-mirror-guard.sh | 保 nginx，失败则撤 hosts 覆盖退回直连 | 在用 |
 | docker-health.timer | 2min | docker-health.sh | 守护 docker daemon | 在用 |
-| runner-health.timer | 5min | runner-health.sh | 本机 inactive 单元拉起 + 宿主基线体检 | **在用（唯一自愈入口）** |
+| runner-health.timer | 5min | runner-health.sh | 本机 inactive 单元拉起 + 宿主基线体检 + **Conflict 死循环处置** | **在用（唯一自愈入口）** |
 | runner-health-guard.timer | 10min | runner-health-guard.sh | GitHub 侧 online 状态巡检 | 在用 |
 | sccache-guard.timer | 1min | sccache-guard.sh | sccache 缓存上限守护 | 在用 |
 | tool-perm-guard.timer | 3min | tool-perm-guard.sh | 修工具目录权限（`.completed` EACCES） | 在用 |
@@ -130,11 +130,21 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
 | 脚本 | 周期 | 独有职责 |
 |---|---|---|
 | `runner-lane-guard` | 30s | `enabled` 纠正、unit 存在性重装、`/opt/gh/retired` 不可变锁 |
-| `runner-health` | 5min | `inactive→start`（`MAX_PER_RUN` 限速）+ 宿主基线体检 |
+| `runner-health` | 5min | `inactive→start`（`MAX_PER_RUN` 限速）+ 宿主基线体检 + Conflict 死循环处置（stop→150s→start） |
 | `runner-watchdog` | 5min | 超时 / 无 listener / 磁盘水位，只告警或条件重启 |
 | `topems-lane-reconcile` | 5min（WS04/WS09） | GitHub 侧缺 runner 时 `config.sh --replace` 重注册 |
 
-**已知缺口（本轮未处理）**
+**已知缺口（2026-12-25 收官：全部补齐）**
 
-- WS03 / WS07 无 `tool-perm-guard.timer`（其余 6 台有）。
-- WS01 无 `runner-health.timer` 与 `runner-lane-guard.timer`，自愈仅靠 `topems-runner-watchdog`。
+- ~~WS03 / WS07 无 `tool-perm-guard.timer`~~ → 已补装，8 台脚本 `3cf6eba43a2c` 一致。
+- ~~WS01 无 `runner-health.timer` 与 `runner-lane-guard.timer`~~ → 已补装（`rh=126f040e87` / `lg=3070821d1f50`），7 台业务宿主自愈链完全一致。
+- WS09 宿主 sshd 自 2026-12-25 18:47 起在 kex 阶段 `Connection reset by peer`（22 端口 open），**6/6 lane 仍 online、CI 不受影响**，但巡检对 WS09 暂时失明，待人工恢复宿主 SSH 后补最后一步。
+
+**`runner-guard` 退役（2026-12-25）**
+
+`/usr/local/bin/runner-guard.sh`（3min，仅 WS09/WS10 装了且均为 `disabled`）承担两件事：
+「非 active 单元 → `runner-safe-restart.sh` 拉起」与「Conflict 死循环处置（3min 内冲突 ≥2 次 → stop → 150s → start）」。
+前者与 `runner-health` 完全重复；后者是它独有的——但因为 `disabled`，这条自愈实际从未生效过。
+
+处置：把 Conflict 处置并入 `runner-health.sh` 的 `conflict_heal()`（10min 启动窗口 + 3min 冲突阈值 + `MAX_HEAL_PER_RUN=1` 限速 + 支持 `--dry-run`），
+随后停用并删除各机 `runner-guard.{service,timer}` 与脚本。能力不丢、自愈层数不增、台账里少一条从未入库的链路。
