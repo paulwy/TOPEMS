@@ -4783,6 +4783,21 @@ pub async fn bulk_mark_unread(
     }
 }
 
+/// 条件式批量操作是否「无筛选条件」。
+///
+/// SQL 里每个条件都写成 `($n::T IS NULL OR ...)`，请求体 `{}` 会让三个条件全为
+/// NULL，于是 WHERE 退化成 `user_id = $1`，一次把所有通知标已读 / 软删 / 归档。
+/// `older_than_days = 0` 等价于 `created_at < NOW()`，同样视为无有效条件。
+fn bulk_condition_missing(req: &BulkConditionRequest) -> bool {
+    let has_ids = req.ids.as_ref().is_some_and(|v| !v.is_empty());
+    let has_types = req
+        .notification_types
+        .as_ref()
+        .is_some_and(|v| !v.is_empty());
+    let has_age = req.older_than_days.is_some_and(|d| d > 0);
+    !has_ids && !has_types && !has_age
+}
+
 /// 条件批量已读（`POST /notifications/bulk-read-by-condition`）
 #[utoipa::path(
     post,
@@ -4843,11 +4858,24 @@ pub async fn bulk_read_by_condition(
             );
         }
     };
+    if bulk_condition_missing(&req) {
+        return err_body(
+            400,
+            serde_json::json!({
+                "success": false,
+                "message": "至少需要指定 ids / older_than_days / notification_types 之一",
+                "data": null,
+                "code": 400
+            }),
+        );
+    }
+
     let result = sqlx::query(only_own_schema_query!(
         "public",
         r#"
         UPDATE public.core_notifications SET is_read = TRUE, read_at = NOW()
         WHERE user_id = $1
+          AND deleted_at IS NULL
           AND ($2::uuid[] IS NULL OR id = ANY($2))
           AND ($3::int IS NULL OR created_at < NOW() - ($3 * INTERVAL '1 day'))
           AND ($4::text[] IS NULL OR notification_type = ANY($4))
@@ -4938,15 +4966,28 @@ pub async fn bulk_delete_by_condition(
             );
         }
     };
+    if bulk_condition_missing(&req) {
+        return err_body(
+            400,
+            serde_json::json!({
+                "success": false,
+                "message": "至少需要指定 ids / older_than_days / notification_types 之一",
+                "data": null,
+                "code": 400
+            }),
+        );
+    }
+
     let result = sqlx::query(only_own_schema_query!(
         "public",
         r#"
         UPDATE public.core_notifications SET deleted_at = NOW()
         WHERE user_id = $1
+          AND deleted_at IS NULL
           AND ($2::uuid[] IS NULL OR id = ANY($2))
           AND ($3::int IS NULL OR created_at < NOW() - ($3 * INTERVAL '1 day'))
           AND ($4::text[] IS NULL OR notification_type = ANY($4))
-          AND (COALESCE($5, FALSE) OR is_archived = FALSE)
+          AND (COALESCE($5, FALSE) OR COALESCE(is_archived, FALSE) = FALSE)
         "#
     ))
     .bind(user_id)
@@ -5035,13 +5076,25 @@ pub async fn bulk_archive(
             );
         }
     };
+    if bulk_condition_missing(&req) {
+        return err_body(
+            400,
+            serde_json::json!({
+                "success": false,
+                "message": "至少需要指定 ids / older_than_days / notification_types 之一",
+                "data": null,
+                "code": 400
+            }),
+        );
+    }
+
     let result = sqlx::query(only_own_schema_query!(
         "public",
         r#"
         UPDATE public.core_notifications
         SET is_archived = TRUE,
             archived_at = COALESCE(archived_at, NOW())
-        WHERE user_id = $1 AND is_archived = FALSE
+        WHERE user_id = $1 AND deleted_at IS NULL AND COALESCE(is_archived, FALSE) = FALSE
           AND ($2::uuid[] IS NULL OR id = ANY($2))
           AND ($3::int IS NULL OR created_at < NOW() - ($3 * INTERVAL '1 day'))
           AND ($4::text[] IS NULL OR notification_type = ANY($4))
