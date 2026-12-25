@@ -550,7 +550,20 @@ pub async fn update_alert(
     let status = req
         .get("status")
         .and_then(|v| v.as_str())
+        .map(str::trim)
         .map(str::to_string);
+    // public.alerts.status 没有 CHECK 约束，这里不拦就会把任意字符串写进状态列，
+    // 前端状态映射与 statistics 的固定计数（active/acknowledged/resolved/...）随之失真。
+    if let Some(status) = status.as_deref() {
+        if !matches!(
+            status,
+            "active" | "acknowledged" | "resolved" | "suppressed" | "escalated"
+        ) {
+            return ApiResponse::from(TopemsError::ValidationFailed(format!(
+                "非法告警状态：{status}"
+            )));
+        }
+    }
     let title = req
         .get("title")
         .and_then(|v| v.as_str())
@@ -1196,6 +1209,13 @@ pub async fn update_rule(
     Json(req): Json<AlertRuleRequest>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    // 与 create_rule 同一口径：名称必须 trim 后非空，否则 PUT 能把规则改成空名。
+    let name = req.name.trim().to_string();
+    if name.is_empty() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "规则名称不能为空".to_string(),
+        ));
+    }
     let condition = serde_json::to_value(&req.condition).unwrap_or_else(|_| serde_json::json!({}));
     let actions = serde_json::to_value(&req.actions).unwrap_or_else(|_| serde_json::json!([]));
 
@@ -1217,7 +1237,7 @@ pub async fn update_rule(
     )))
     .bind(id)
     .bind(tenant_id)
-    .bind(&req.name)
+    .bind(&name)
     .bind(&req.description)
     .bind(&req.service_name)
     .bind(&req.severity)
