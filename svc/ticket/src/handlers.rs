@@ -1249,11 +1249,19 @@ pub struct SlaMatchQuery {
 pub async fn get_default_sla_policy_handler(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
+    Extension(claims): Extension<Claims>,
     headers: HeaderMap,
 ) -> ApiResponse<TicketSlaPolicy> {
     let service = TicketSlaService::new(db);
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
     let locale = Locale::from_headers(&headers).as_sql();
-    match service.get_default_policy(locale, &txn_arc).await {
+    match service
+        .get_default_policy(tenant_id, locale, &txn_arc)
+        .await
+    {
         Ok(Some(policy)) => ApiResponse::success(policy, "查询成功"),
         Ok(None) => ApiResponse::not_found("未配置默认 SLA 策略"),
         Err(e) => ApiResponse::from(TopemsError::internal("查询默认SLA策略失败", e)),
@@ -1278,13 +1286,19 @@ pub async fn get_default_sla_policy_handler(
 pub async fn match_sla_policy_handler(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
+    Extension(claims): Extension<Claims>,
     headers: HeaderMap,
     Query(q): Query<SlaMatchQuery>,
 ) -> ApiResponse<TicketSlaPolicy> {
     let service = TicketSlaService::new(db);
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
     let locale = Locale::from_headers(&headers).as_sql();
     match service
         .match_policy_for_criteria(
+            tenant_id,
             q.ticket_type.as_deref(),
             q.severity.as_deref(),
             locale,

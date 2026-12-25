@@ -281,6 +281,7 @@ impl TicketSlaService {
             SELECT id, tenant_id, name, description, ticket_type, severity, response_hours, resolution_hours, escalation_levels, escalation_hours_1, escalation_hours_2, escalation_hours_3, working_hours_only, business_hours_start, business_hours_end, weekend_excluded, is_default, is_active, created_at, updated_at FROM ticket.core_ticket_sla_policies
             WHERE deleted_at IS NULL
               AND is_active = true
+              AND tenant_id = $3
               AND (ticket_type IS NULL OR ticket_type = $1)
               AND (severity IS NULL OR severity = $2)
             ORDER BY
@@ -293,6 +294,7 @@ impl TicketSlaService {
         )
         .bind(&ticket.ticket_type)
         .bind(&ticket.severity)
+        .bind(ticket.tenant_id)
         .fetch_optional(&mut scope)
         .await?;
 
@@ -302,7 +304,7 @@ impl TicketSlaService {
 
     pub async fn get_escalation_history(
         &self,
-        _tenant_id: Uuid,
+        tenant_id: Uuid,
         ticket_id: Uuid,
         txn_arc: &RlsTxnCell,
     ) -> Result<Vec<SlaEscalationEvent>, sqlx::Error> {
@@ -314,11 +316,12 @@ impl TicketSlaService {
         let events = sqlx::query_as::<_, SlaEscalationEvent>(
             r#"
             SELECT id, ticket_id, tenant_id, level, escalation_time, escalated_to, reason, created_at FROM ticket.core_ticket_sla_escalations
-            WHERE ticket_id = $1
+            WHERE ticket_id = $1 AND tenant_id = $2
             ORDER BY level ASC, created_at ASC
             "#,
         )
         .bind(ticket_id)
+        .bind(tenant_id)
         .fetch_all(&mut scope)
         .await?;
 
@@ -528,7 +531,7 @@ impl TicketSlaService {
 
     pub async fn get_policy(
         &self,
-        _tenant_id: Option<Uuid>,
+        tenant_id: Option<Uuid>,
         policy_id: Uuid,
         locale: &str,
         txn_arc: &RlsTxnCell,
@@ -548,10 +551,12 @@ impl TicketSlaService {
               is_default, is_active, created_at, updated_at
             FROM ticket.core_ticket_sla_policies
             WHERE deleted_at IS NULL AND id = $1
+              AND ($3::uuid IS NULL OR tenant_id = $3)
             "#,
         )
         .bind(policy_id)
         .bind(locale)
+        .bind(tenant_id)
         .fetch_one(&mut scope)
         .await?;
 
@@ -561,7 +566,7 @@ impl TicketSlaService {
 
     pub async fn list_policies(
         &self,
-        _tenant_id: Option<Uuid>,
+        tenant_id: Option<Uuid>,
         locale: &str,
         txn_arc: &RlsTxnCell,
     ) -> Result<Vec<TicketSlaPolicy>, sqlx::Error> {
@@ -580,10 +585,12 @@ impl TicketSlaService {
               is_default, is_active, created_at, updated_at
             FROM ticket.core_ticket_sla_policies
             WHERE deleted_at IS NULL
+              AND ($2::uuid IS NULL OR tenant_id = $2)
             ORDER BY is_default DESC, created_at DESC
             "#,
         )
         .bind(locale)
+        .bind(tenant_id)
         .fetch_all(&mut scope)
         .await?;
 
@@ -594,6 +601,7 @@ impl TicketSlaService {
     /// 取当前租户的默认 SLA 策略（is_default 且启用，多条取最新）
     pub async fn get_default_policy(
         &self,
+        tenant_id: Uuid,
         locale: &str,
         txn_arc: &RlsTxnCell,
     ) -> Result<Option<TicketSlaPolicy>, sqlx::Error> {
@@ -611,12 +619,14 @@ impl TicketSlaService {
               working_hours_only, business_hours_start, business_hours_end, weekend_excluded,
               is_default, is_active, created_at, updated_at
             FROM ticket.core_ticket_sla_policies
-            WHERE deleted_at IS NULL AND is_default = TRUE AND is_active = TRUE
+            WHERE deleted_at IS NULL AND tenant_id = $2
+              AND is_default = TRUE AND is_active = TRUE
             ORDER BY created_at DESC
             LIMIT 1
             "#,
         )
         .bind(locale)
+        .bind(tenant_id)
         .fetch_optional(&mut scope)
         .await?;
 
@@ -627,6 +637,7 @@ impl TicketSlaService {
     /// 按工单类型 + 严重度匹配 SLA 策略：先精确匹配，再退化为类型匹配、最后回落到默认策略
     pub async fn match_policy_for_criteria(
         &self,
+        tenant_id: Uuid,
         ticket_type: Option<&str>,
         severity: Option<&str>,
         locale: &str,
@@ -647,6 +658,7 @@ impl TicketSlaService {
               is_default, is_active, created_at, updated_at
             FROM ticket.core_ticket_sla_policies
             WHERE deleted_at IS NULL AND is_active = TRUE
+              AND tenant_id = $4
               AND ($1::text IS NULL OR ticket_type IS NULL OR ticket_type = $1)
               AND ($2::text IS NULL OR severity IS NULL OR severity = $2)
             ORDER BY (ticket_type IS NOT NULL) DESC,
@@ -659,6 +671,7 @@ impl TicketSlaService {
         .bind(ticket_type)
         .bind(severity)
         .bind(locale)
+        .bind(tenant_id)
         .fetch_optional(&mut scope)
         .await?;
 
