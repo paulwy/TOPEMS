@@ -20,8 +20,19 @@ name: CI Heavy
 #
 # 迁移边界（不留副本）：本文件是这些作业的**唯一**定义。ci.yml 已删除同名 job，
 # 并同步清掉了 quality-gate / ci-converge 的 needs 与结果断言。
-# 仍在 ci.yml 的长跑（db-tests 120min / migration-test 45min / hrm-setup-smoke 45min）
-# 属第二批，未动。
+#
+# 第二批（2026-12-24 同日）：db-tests(120min) / openapi-spec-gate(75min) /
+# runtime-sql-contract-gate(60min) / migration-test(45min) / hrm-setup-smoke(45min)
+# 也已迁入。它们分布在 io / lane-1 / lane-2 三个池上，但共享本 workflow 的
+# cancel-in-progress: false —— 这正是需要的语义：PR 上不再被下一次 push 打断，
+# 而要占住自己那一档的槽跑完。
+#
+# 刻意**未迁**的两个：
+#   · frontend-gate（50min，io）在 ci-fast 的 needs 里。迁走会让 GitHub 层
+#     的必过集合实质变小（required 只有 ci-fast），而补偿机制（Heavy Verdict 进
+#     required_contexts）只在本地 pr-merge.sh 生效，网页 Merge 按钮会绕过。
+#   · desktop-build（60min）跑在 hosted matrix（ubuntu/windows/macos），
+#     被取消的代价只是重跑，且 macOS 分钟数计费，不宜改成「不取消」。
 #
 # 判据：scripts/ci/check-concurrency-policy.py
 #   R2 本 workflow 必须 cancel-in-progress: false 且 group 按 ref / head_ref 区分
@@ -1149,6 +1160,750 @@ jobs:
   # 注意：若升级 rust-toolchain.toml 的 channel，本 job 的断言需同步修改。
   # 触发：ci.yml/lefthook.yml 等配置变更 或 夜间调度（全量）
   # ──────────────────────────────────────────────────────────────────────────
+  db-tests:
+    name: Gate · DB integration tests (db-tests feature)
+    needs: changes
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, Linux, X64, topems-ci, io]
+    # [2026-12-19] 75 -> 120：第 7 步是 10 次独立 cargo test（8 crate --lib + shared-auth 2 e2e），
+    # 每次 feature 统一结果不同导致公共依赖重编译（crm 一轮就 35 分钟）。实测 2834 断言全绿、
+    # 76 分钟仍卡在编译，按日志推算全量约 100-110 分钟。
+    timeout-minutes: 120
+    # 数据库改用 runner 宿主机上的 PostgreSQL 18（8 台机器统一 18.7 + pgvector，
+    # template1 也已装 vector，sqlx::test 复制模板库可用）：不再起 docker service 容器，
+    # 既不每次拉 pgvector 镜像，也不受 docker daemon 重启牵连。
+    env:
+      DB_TEST_PASSWORD: postgres
+    steps:
+      - name: Resolve postgres DSN（宿主 PG18，固定 5432）
+        run: |
+          # 每次 run/attempt 用独立库名：固定库名会被上一次被中断的尝试污染
+          # （半套 schema → "type diff_reason already exists"），不同 run 落到同一台宿主时也会互相打串。
+          DB_TEST_NAME="topems_db_test_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
+          echo "DB_TEST_NAME=$DB_TEST_NAME" >> "$GITHUB_ENV"
+          echo "TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache-prefix: "db-tests-2026-11-19"
+          install-protoc: "true"
+      - name: Create non-superuser DB test role
+        # 权限回填测试要验证 FORCE RLS 对普通角色生效；postgres 超级用户会绕过 RLS。
+        run: |
+          command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'topems_db_test') THEN
+              CREATE ROLE topems_db_test LOGIN CREATEDB CREATEROLE NOSUPERUSER NOBYPASSRLS PASSWORD 'postgres';
+            END IF;
+          END
+          $$;
+          ALTER ROLE topems_db_test CREATEROLE;
+          DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'rls_test_user') THEN CREATE ROLE rls_test_user NOLOGIN; END IF; END $$;
+          GRANT rls_test_user TO topems_db_test;
+          SQL
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS $DB_TEST_NAME WITH (FORCE)"
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE DATABASE $DB_TEST_NAME OWNER topems_db_test"
+      - name: Initialize shared test schema (baseline + forward + grants)
+        # K24：直连共享库的用例（#[tokio::test] + PgPool）假定业务 schema、函数
+        # （如 finance.bootstrap_defaults）与权限/菜单/币种等参考数据已存在；空库首条
+        # INSERT 即 42P01。复用 migration-test 已验证的 baseline+forward 路径（历史全量
+        # 迁移链不闭合，见该 job 注释），再把对象授权给 NOSUPERUSER 测试角色
+        # topems_db_test（保留 FORCE RLS 语义；测试经 Db::scope_system() 走系统通道）。
+        run: |
+          set -euo pipefail
+          ADMIN_DSN="postgres://postgres:${DB_TEST_PASSWORD}@localhost:5432/${DB_TEST_NAME}"
+          ANCHOR="$(python3 -c "import json; d=json.load(open('database/baseline/anchors.json')); print(max(a['anchor_version'] for a in d['anchors']))")"
+          echo "baseline anchor=${ANCHOR}"
+          SCHEMA="database/baseline/prod_schema_${ANCHOR}.sql.gz"
+          LEDGER="database/baseline/prod_ledger_${ANCHOR}.sql"
+          DATA="database/baseline/baseline_${ANCHOR}_data.sql.gz"
+          for f in "$SCHEMA" "$LEDGER" "$DATA"; do
+            test -f "$f" || { echo "FAIL: 缺基线资产 $f" >&2; exit 1; }
+          done
+          # 基线与 bootstrap_schemas.sql 的 schema 清单必须一致：dump 回放时 CREATE SCHEMA 被过滤，
+          # schema 只认 bootstrap 一个入口，漂移会在 `CREATE TABLE <缺的 schema>.*` 上以 42P01 暴露
+          # （K55：plugin_finance 漏建即此形态）。这里前置成毫秒级比对，不再等回放报错。
+          python3 scripts/db/check-baseline-schema-drift.py
+          # 迁移 GRANT/OWNER 依赖的 NOLOGIN 角色（幂等）。
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "SELECT 1 FROM pg_roles WHERE rolname='topems_app'" | grep -q 1 \
+            || psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE topems_app NOLOGIN;"
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "SELECT 1 FROM pg_roles WHERE rolname='topems_owner'" | grep -q 1 \
+            || psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE topems_owner NOLOGIN;"
+          # schema 唯一创建入口；基线 dump 重复 CREATE SCHEMA 会在 ON_ERROR_STOP 下中止。
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -f database/scripts/bootstrap_schemas.sql
+          gzip -dc "$SCHEMA" | grep -v -E '^(COMMENT ON EXTENSION |SET transaction_timeout|CREATE SCHEMA )' | psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -f "$LEDGER"
+          gzip -dc "$DATA" | grep -v '^SET transaction_timeout' | psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q
+          LEDGER_MAX="$(psql "$ADMIN_DSN" -Atc "SELECT max(version) FROM _sqlx_migrations WHERE success")"
+          test "$LEDGER_MAX" = "$ANCHOR" || { echo "FAIL: 账本 max=${LEDGER_MAX} 与锚点 ${ANCHOR} 不一致" >&2; exit 1; }
+          # 前向迁移到最新（隔离演练库自动注入闸门 GUC）。
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -f database/scripts/bootstrap_schemas.sql
+          bash scripts/migration/apply-forward.sh --dsn "$ADMIN_DSN" --drill-gate-guc-auto
+          # 基线快照里残留 prod 侧 sqlx 测试框架数据（_sqlx_test.databases 表 + database_ids 序列），
+          # 属主是 prod 超级用户，测试角色无权改写，#[sqlx::test] 会以「must be owner of table
+          # databases」失败；bootstrap_schemas.sql 又会把该 schema 以 topems_owner 身份重建。
+          # 故在前向迁移之后清掉，让 sqlx 首次运行时以测试角色自行重建。CI 库是一次性演练库。
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "DROP SCHEMA IF EXISTS _sqlx_test CASCADE"
+          # 授权给非超管测试角色：动态遍历 schema/表/序列 + 5 自愈 schema CREATE + 默认权限。
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -v runtime_role=topems_db_test -f scripts/db/grant-topems-app.sql
+          # 夹具大量使用 TRUNCATE … RESTART IDENTITY（全仓 1998 处），该语法要求调用者是表/序列属主，
+          # 只授 TRUNCATE 不够（会报 must be owner of table xxx）。把业务表与序列属主转给测试角色；
+          # FORCE RLS 对属主同样生效，因此 RLS 验证语义不变（用例经 Db::scope_system() 走系统通道）。
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q <<'SQL'
+          DO $$
+          DECLARE r RECORD;
+          BEGIN
+            FOR r IN
+              SELECT schemaname, tablename FROM pg_tables
+              WHERE schemaname NOT IN ('pg_catalog','information_schema')
+                AND schemaname NOT LIKE 'pg_toast%'
+            LOOP
+              EXECUTE format('ALTER TABLE %I.%I OWNER TO topems_db_test', r.schemaname, r.tablename);
+            END LOOP;
+            FOR r IN
+              SELECT sequence_schema, sequence_name FROM information_schema.sequences
+              WHERE sequence_schema NOT IN ('pg_catalog','information_schema')
+            LOOP
+              EXECUTE format('ALTER SEQUENCE %I.%I OWNER TO topems_db_test', r.sequence_schema, r.sequence_name);
+            END LOOP;
+          END $$;
+          SQL
+          # 测试库专用补充：TRUNCATE 与函数 EXECUTE（生产运行角色口径不含 TRUNCATE；仅 CI 测试角色）。
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q <<'SQL'
+          DO $$
+          DECLARE r RECORD;
+          BEGIN
+            FOR r IN
+              SELECT table_schema, table_name FROM information_schema.tables
+              WHERE table_type = 'BASE TABLE'
+                AND table_schema NOT IN ('pg_catalog','information_schema')
+                AND table_schema NOT LIKE 'pg_toast%'
+            LOOP
+              EXECUTE format('GRANT TRUNCATE ON %I.%I TO topems_db_test', r.table_schema, r.table_name);
+            END LOOP;
+            FOR r IN
+              SELECT n.nspname AS s, p.proname AS f,
+                     pg_get_function_identity_arguments(p.oid) AS a
+              FROM pg_proc p
+              JOIN pg_namespace n ON n.oid = p.pronamespace
+              WHERE n.nspname NOT IN ('pg_catalog','information_schema')
+            LOOP
+              EXECUTE format('GRANT EXECUTE ON FUNCTION %I.%I(%s) TO topems_db_test', r.s, r.f, r.a);
+            END LOOP;
+          END
+          $$;
+          SQL
+          echo "✅ shared test schema initialized (anchor=${ANCHOR}, role=topems_db_test)"
+      - name: Run db-tests crates
+        run: |
+          set -euo pipefail
+          RUNNER_DSN="postgres://topems_db_test:${DB_TEST_PASSWORD}@localhost:5432/${DB_TEST_NAME}"
+          export TEST_DATABASE_URL="$RUNNER_DSN"
+          # [2026-12-19] 一次调用覆盖 8 个 crate 的 --lib。原实现用 for 循环逐 crate 调 cargo test，
+          # 共 10 次；每次调用的 feature 统一结果不同，公共依赖被反复重编译（实测 topems-crm 一轮
+          # 单独占 35 分钟，整步 100 分钟仍跑不完 —— 测试本身每组不到 1 秒）。合并后依赖图只建一次。
+          cargo test \
+            -p topems-shared-auth \
+            -p topems-crm \
+            -p topems-scm \
+            -p topems-wms \
+            -p topems-mes \
+            -p topems-erp \
+            -p topems-finance \
+            -p topems-unified-core \
+            -p topems-hrm \
+            --features topems-shared-auth/db-tests,topems-crm/db-tests,topems-scm/db-tests,topems-wms/db-tests,topems-mes/db-tests,topems-erp/db-tests,topems-finance/db-tests,topems-unified-core/db-tests,topems-hrm/db-tests \
+            --lib -- --test-threads=4
+          # hrm 的发薪 handler 分支用例是集成测试文件（tests/），--lib 跑不到，单独一次：
+          # 只编译 hrm 的 test target，公共依赖复用上一步（同 feature 集合）。
+          cargo test -p topems-hrm \
+            --features topems-hrm/db-tests \
+            --test payroll_calculate_db_tests -- --test-threads=4
+          # 共享认证的 RLS 端到端文件使用 sqlx::test 临时库，单独跑，仍以非超级用户连接。
+          cargo test -p topems-shared-auth \
+            --features topems-shared-auth/db-tests \
+            --test permission_backfill_e2e --test rls_middleware_e2e -- --test-threads=4
+
+  # ──────────────────────────────────────────────────────────────────────────
+      - name: Drop per-run test database
+        # 一次性演练库：跑完就删。失败/取消路径也走 always()，否则 37 个 runner 会在同一台宿主上
+        # 一轮轮堆库，磁盘迟早被占满，且下次排查要先分辨哪些是残留。
+        if: always()
+        run: |
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=0 -c "DROP DATABASE IF EXISTS $DB_TEST_NAME WITH (FORCE)" || true
+  # runtime-sql-contract-gate：运行时查询风格 crate 在线契约门禁（--all 全 29 crate）
+  # 流程：postgres 起库 → scripts/ci/init-test-db.sh 回放基线 + 前向迁移到迁移链头
+  #       → 对每 crate 提取的运行时 SQL 逐个 PREPARE → 断言 0 HARD
+  # [2026-12-14] 建库源从「prod 快照 fixtures/full_schema_contract.sql」换成
+  #   迁移链头（与 db-tests / rust-coverage 同一套 init-test-db.sh）。原口径的结构性缺陷：
+  #   快照是 prod 某一时刻的 pg_dump，不含 PR 自己的新迁移——PR 加一列并在运行时 SQL 里
+  #   用它，门禁就在 `42703 column ... does not exist` 上判红（#1634 的
+  #   core_doc_workspace_items.sort_order 即此），而库结构其实是自洽的。
+  #   快照的口径本来也不是「迁移链头」：docs/database/ledger-triage-20261125.md 记录过
+  #   它与代码不一致（finance.budgets 多出列的来源不明）。契约门禁要的是「代码 vs 迁移链」，
+  #   不是「代码 vs 某台 prod 的历史快照」。
+  # 规则：这些 crate 无 sqlx 编译期宏，离线 cargo check 绿 ≠ SQL↔schema 契约成立；
+  #       缺列/缺表/别名错/类型强制错在 CI 阻断（本地：make gate-runtime-contract）
+  # [2026-10-13 Phase2] 由 6 crate 升级为 --all 全量 29 crate（367 HARD 清零后全绿，
+  #                     其余 23 crate 的回归也纳入 CI 守门，防止再现漏网）
+  # ──────────────────────────────────────────────────────────────────────────
+  openapi-spec-gate:
+    name: OpenAPI Contract Gate（W6-C · spec）
+    needs: changes
+    if: ((github.event_name != 'push' || github.ref_type != 'branch' || github.ref == 'refs/heads/main') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs_contract == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]
+    # 120m：2026-12-21 冷缓存实测 Build openapi-gen 单步 3289s（54:52），当日按 75m 兜底；
+    # 2026-12-25 三次实测证伪 75m——ws10-02（14 lane 抢 20 核、CPUQuota 300%）上两次都在
+    # Build openapi-gen 跑满 74 分钟被 cancel（job 159912482630 / 159969149483），第三次落到
+    # ws03-01（8 lane / 20 核）60 分钟全程通过（job 160005509721）。上限按「慢档宿主 + 冷缓存」
+    # 定到 120m；这是 job 级上限，5 个门自身仍是每门 8 分钟的短活（K81 处置三）。
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache-prefix: "openapi-w6c-spec-2026-12-21"
+
+      - name: Build openapi-gen（供 spec-legacy 复用，避免门禁内部隐式长构建）
+        # 这一步就是原先藏在上限里的 1328s。独立成 step 后：① 超时能定位到它而不是
+        # 笼统的 job cancel；② 去掉 cargo run 每次的元数据开销；③ 便于按耗时换机器/加 lane。
+        run: cargo build -p topems-server --bin openapi-gen
+
+      - name: Run OpenAPI spec floor gate（防并集被覆盖回退）
+        # docs/api/openapi.json 是多源并集产物：只跑 openapi-gen 就覆盖提交会整片抹掉
+        # 其他分支刚补的路径（2026-11-29 SCM 询价单 5 paths/9 ops 事故）。
+        # 低于 scripts/ci/spec-floor.json 记录的地板线即失败。
+        run: node scripts/ci/spec-floor-check.mjs
+
+      - name: Run OpenAPI legacy registry gate（防绕过登记手改 spec）
+        # openapi-gen 默认 prune：只保留「注解集 ∪ SERVER_OWNED ∪ legacy 清单」。
+        # 本步重新算一遍纯注解集，断言 spec - 注解集 正好等于
+        # docs/api/spec-legacy-paths.json，任何绕过登记直接手改 spec 的新路径都会红。
+        env:
+          OPENAPI_GEN_BIN: target/debug/openapi-gen
+        run: node scripts/ci/spec-legacy-check.mjs
+
+      - name: Run OpenAPI doc placeholder gate（_doc_* 占位一致性）
+        # 仓库里有 650 个 `fn _doc_xxx() {}` 空函数，只为挂 #[utoipa::path] 让路径进 spec，
+        # 不挂在真实 handler 上：handler 下线/改路径时不会自动同步，是长期维护债。
+        # 本步校验「源码占位 ↔ docs/api/doc-placeholders.json 快照 ↔ spec」三方一致：
+        # 死占位、未登记新增、已删未清理都会 FAIL，必须重跑 --update 显式确认。
+        run: node scripts/ci/spec-doc-placeholder-check.mjs
+
+      - name: Run OpenAPI operationId uniqueness gate（operationId 全局唯一）
+        # OpenAPI 要求 operationId 全局唯一，但同一 service 内同名 handler（classify/generate/history）
+        # 会挂多条路径。openapi-gen 已默认做「重名项 → <id>__<path 派生后缀>」去重，
+        # 本步兜底断言，防止手改 spec 或绕过生成器把重名 id 提回来。
+        run: node scripts/ci/spec-operation-id-check.mjs
+
+      - name: Run aggregated OpenAPI ratchet gate
+        # 聚合产物自 2026-11-19 起不再入库，由 openapi-aggregated.yml 生成并校验；
+        # 主 CI 无产物时跳过，避免每次 rust/docs 变更必红。
+        run: node scripts/ci/check-openapi-aggregated.cjs --allow-missing
+
+  runtime-sql-contract-gate:
+    name: Gate · runtime SQL contract (all 29 crates)
+    needs: changes
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: [self-hosted, Linux, X64, topems-ci, lane-1]
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_DB: topems
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - "5432"
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Install postgresql-client + psycopg2
+        run: |
+          # 自建 runner（WSL）上的 tykj 没有免密 sudo，裸 sudo 会以
+          # "sudo: A terminal is required to authenticate" 直接让作业红；
+          # 这里用 sudo -n 快速失败，并把「缺依赖」作为可读错误抛出。
+          command -v psql >/dev/null || {
+            sudo -n apt-get update -qq && sudo -n apt-get install -y -qq postgresql-client
+          } || { echo "::error::runner 缺 postgresql-client，且无免密 sudo，请在该 runner 上预装"; exit 1; }
+          python3 -c 'import psycopg2' 2>/dev/null || {
+            sudo -n apt-get update -qq && sudo -n apt-get install -y -qq python3-psycopg2
+          } || { echo "::error::runner 缺 python3-psycopg2，且无免密 sudo，请在该 runner 上预装"; exit 1; }
+
+      - name: Initialize schema from migrations (baseline + forward)
+        # 与 db-tests / rust-coverage 同一套口径：基线锚点回放 + apply-forward 到迁移链头。
+        # 不用 fixtures/full_schema_contract.sql：那是 prod 某时刻的快照，不含本 PR 的新迁移，
+        # 会让「加列 + 运行时 SQL 用新列」的 PR 在 42703 上假红（#1634）。
+        # --create-roles：迁移里的 GRANT/ALTER OWNER 依赖 topems_app / topems_owner。
+        env:
+          INIT_DSN: postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems
+        run: ./scripts/ci/init-test-db.sh --dsn "$INIT_DSN" --create-roles
+
+      - name: Run runtime SQL contract gate (0 hard-fail assert, --all 29 crates)
+        run: |
+          python3 scripts/dev/check-runtime-sql-contract.py \
+            --all \
+            --db-url "postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # seed-quality：种子/演示迁移质量门禁（2026-12-01 种子审计后新增）
+  # 规则：事务化、幂等（ON CONFLICT/NOT EXISTS）、禁止会话级 SET app.*、
+  #       文件名含 demo 必须带生产库守卫；历史遗留演示迁移见
+  #       scripts/ci/seed-quality-baseline.json（只减不增）。
+  # 本地复现：node scripts/ci/check-seed-quality.mjs
+  # ──────────────────────────────────────────────────────────────────────────
+  migration-test:
+    name: Migration Up-Down-Up Test
+    needs: changes
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, Linux, X64, topems-ci, io]
+    timeout-minutes: 45
+    env:
+      POSTGRES_VERSION: '16'
+      # 本作业不启用 sccache；覆盖全局 RUSTC_WRAPPER，避免 cargo install 调不到二进制。
+      RUSTC_WRAPPER: ''
+    services:
+      postgres:
+        # baseline schema 含 CREATE EXTENSION vector；本 job 已改为基线恢复 + 前向，
+        # 必须用带 pgvector 的镜像（postgres:18-alpine 无 vector）。
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: topems_test
+          POSTGRES_PASSWORD: topems_test_secret
+          POSTGRES_DB: topems_test
+        ports:
+          - "5432"
+        options: >-
+          --health-cmd "pg_isready -U topems_test -d topems_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 18
+    steps:
+      - name: Resolve postgres DSN（宿主随机端口）
+        run: |
+          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
+          # 下方 up-down-up 清 schema 与 DROP/CREATE DATABASE 的裸 psql/createdb 不读
+          # DATABASE_URL；导出 PGPORT，让 libpq 默认端口也指向随机宿主端口（#1270 遗漏）。
+          echo "PGPORT=${{ job.services.postgres.ports['5432'] }}" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Static check — migration naming convention
+        run: node scripts/check-migration-names.mjs --strict
+
+      # 基准比对（2026-12-07）：check-migrations 的「禁止修改已提交迁移」现在比对基准分支
+      # （默认 origin/main），不再比对 HEAD——旧实现只看未提交改动，CI 工作区干净时恒空转，
+      # #394 修改已提交的 20260831191000 才得以一路绿进 main。
+      # 本作业默认 fetch-depth: 1（PR 场景只取 merge ref，没有 origin/main），故显式补拉基准树。
+      - name: Fetch base branch for migration gate
+        # 不要让 --depth=1 的 fetch 把 refs/remotes/origin/<base> 再写一次。
+        #
+        # 自托管 runner 复用工作区时，checkout 已建出该 ref（指向 PR base 的旧提交），
+        # 而目标 commit 往往也已落在 .git/shallow 里。此时 fetch 的 ref 事务会以
+        # `error: fetching ref refs/remotes/origin/main failed: reference already exists`
+        # 退出 1（git 2.53 + 浅仓库 + 已被 shallow 标记的目标）。
+        #
+        # 只把 fetch 写成「只写 FETCH_HEAD」还不够：实测日志里仍能看到
+        # `+ 759f3292f8...0410450d02 main -> origin/main  (forced update)` 紧跟着报错 ——
+        # 说明显式 refspec 之外，宿主侧 topems-git-shim 会把同一条 fetch 重试
+        # （mirror → ghfast → gh-proxy → 直连），第一次已经把 origin/main 强制更新成
+        # 浅引用，第二次重试就撞 ref 已存在。2026-12-21 #2006 的 PR run 实测。
+        #
+        # 彻底切断的写法是 --refmap=（空映射）：fetch 只写 FETCH_HEAD，完全不参与任何
+        # remote-tracking ref 的匹配与更新，重试多少次都不会有「更新既有 ref」这一事务。
+        # 基准 sha 再从 FETCH_HEAD 取，用 update-ref 落地（update-ref 对已存在 ref 是幂等改写）。
+        run: |
+          BASE="${{ github.base_ref || 'main' }}"
+          # 重试 3 次（2026-12-24）：自托管 runner 上这条 fetch 偶发 exit 128 且不吐 stderr
+          # （宿主侧 topems-git-shim 的 mirror → ghfast → gh-proxy → 直连 全链失败）。
+          # --depth=1 的 fetch 失败不会留下半截状态，重试是安全的。
+          ok=0
+          for i in 1 2 3; do
+            if git fetch --no-tags --depth=1 --refmap= origin "refs/heads/${BASE}"; then
+              ok=1; break
+            fi
+            echo "::warning::git fetch ${BASE} 第 ${i}/3 次失败，退避 $((i*10))s"
+            sleep $((i*10))
+          done
+          if [ "$ok" -ne 1 ]; then
+            echo "::error title=infra-red::git fetch ${BASE} 连续 3 次失败（宿主侧传输，不是代码结论）"
+            exit 1
+          fi
+          SHA="$(git rev-parse --verify 'FETCH_HEAD^{commit}')"
+          git update-ref "refs/remotes/origin/${BASE}" "${SHA}"
+          echo "base ref ${BASE} -> $(git rev-parse --short "refs/remotes/origin/${BASE}")"
+
+      - name: Static check — migration integrity
+        run: node scripts/check-migrations.mjs
+
+      - name: Selftest — migration integrity gate
+        run: node scripts/check-migrations.mjs --selftest
+
+      # 归档表门禁（2026-11-25）：database/migrations-archive.tsv 用于解释 43 条历史空档的
+      # pending 噪声，必须冻结——新增迁移（>= 20261201000000）禁止入表，防止它腐化成隐藏迁移的白名单。
+      # 归档与账本互斥的 DB 侧校验只在本地/有库环境用 `--db` 跑（本作业起的是空库，不做该项）。
+      - name: Static check — migration archive
+        run: node scripts/ci/check-migration-archive.mjs
+
+      # 台账 YAML 语法（2026-12-06）：孤立续行、双引号标量内联未转义引号、并列同名 key
+      # 曾让标准 YAML 解析器失败，而 validate.sh 的自有宽松解析照跑、CI 仍全绿。
+      # 本步用 PyYAML + 同名 key 严格模式解析，并校验台账必备字段与 status 集合。
+      - name: Static check — manifest yaml syntax
+        run: python3 scripts/ci/check-manifest-yaml.py
+
+      # prod 误跑防线（2026-11-05）：定向命名禁止新增（既存 19 条白名单）；
+      # 破坏性语句仅阻断新增/修改文件（既存 25 文件/651 条记录在 destructive-sql-baseline.json，
+      # 仅报告，保证 main 为绿）。
+      - name: Static check — directed migration naming
+        run: node scripts/ci/check-directed-migrations.mjs
+
+      - name: Static check — destructive SQL guards
+        run: node scripts/ci/check-destructive-sql.mjs
+
+      # 基线完整性（2026-11-05）：资产 sha256 / 锚点合法且单调 / 新增迁移必须 > 锚点。
+      - name: Static check — baseline integrity
+        run: node scripts/ci/check-baseline-integrity.mjs
+
+      # W7-B4 根因修复（2026-11-10）：任何新迁移出现 ENABLE ROW LEVEL SECURITY
+      # 却没有同表 FORCE ROW LEVEL SECURITY 直接失败（未 FORCE 时表 owner 全量绕过策略）。
+      # 同时拦截 fail-open 退回（空串豁免 / NULLIF IS NULL / 硬编码 0001 / OR tenant IS NULL）。
+      - name: Static check — RLS policy shape
+        run: bash scripts/ci/check-rls-policy-shape.sh
+
+      - uses: ./.github/actions/setup-rust
+        with:
+          enable-sccache: 'false'
+          cache-prefix: "migration-test-nightly-2026-07-01"
+
+      - name: Install sqlx-cli
+        # 自托管 runner 的 CARGO_HOME 是持久目录：上一轮已装过 sqlx 时再 `cargo install`
+        # 会以 `binary \`sqlx\` already exists in destination` 退出 101，映射成红项
+        # 「Migration Up-Down-Up Test」——与本 PR 的迁移无关（2026-12-15 #1772 实测）。
+        run: |
+          if command -v sqlx >/dev/null 2>&1; then
+            echo "sqlx 已存在，跳过安装：$(sqlx --version)"
+          else
+            cargo install sqlx-cli --no-default-features --features postgres,rustls
+          fi
+
+      - name: Install PostgreSQL client
+        run: command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+
+      - name: Wait for PostgreSQL
+        # V278: 双保险 — service health check 通过后，再显式等待 user/db 就绪
+        # 避免 psql "DROP SCHEMA" 在 DB user/db 未初始化时执行
+        run: |
+          until pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U topems_test; do
+            sleep 1
+          done
+
+      - name: Bootstrap schemas (唯一 schema 创建入口)
+        # 2026-11-25: 迁移不再自带 CREATE SCHEMA；up-down-up 的空库循环必须先执行 bootstrap，
+        # 否则 archive/core 等服务 schema 缺失，drop-batch 类迁移在建 archive._drop_manifest 时失败。
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "SELECT 1 FROM pg_roles WHERE rolname='topems_owner'" | grep -q 1 \
+            || psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE topems_owner NOLOGIN;"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f database/scripts/bootstrap_schemas.sql
+
+      - name: Run migration up-down-up tests
+        run: |
+          echo "## Migration Test Report" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Service | Up | Replay | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|---------|-----|--------|--------|" >> $GITHUB_STEP_SUMMARY
+          for migration_dir in $(find svc -type d -name "migrations" | sort); do
+            service=$(echo "$migration_dir" | cut -d'/' -f2)
+            PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d topems_test -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" || true
+            PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d topems_test -c "DROP SCHEMA IF EXISTS $service CASCADE; CREATE SCHEMA $service;" || true
+            if sqlx migrate run --source "$migration_dir" --database-url "$DATABASE_URL"; then
+              UP="✅"
+              PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d topems_test -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" || true
+              PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d topems_test -c "DROP SCHEMA IF EXISTS $service CASCADE; CREATE SCHEMA $service;" || true
+              if sqlx migrate run --source "$migration_dir" --database-url "$DATABASE_URL"; then
+                echo "| $service | $UP | ✅ | ✅ Pass |" >> $GITHUB_STEP_SUMMARY
+              else
+                echo "| $service | $UP | ❌ | ❌ Replay Failed |" >> $GITHUB_STEP_SUMMARY
+                exit 1
+              fi
+            else
+              echo "| $service | ❌ | ⏭️ | ❌ Failed |" >> $GITHUB_STEP_SUMMARY
+              exit 1
+            fi
+          done
+          echo "✅ All migration tests passed" >> $GITHUB_STEP_SUMMARY
+
+      - name: Restore baseline snapshot and apply forward migrations
+        # 2026-11-20: 「零库全量链」不再作为判据。历史链序不闭合：
+        #   20260902000002 DROP public.qa_lab_tasks → 20261005000004 加 FK 指向它
+        #   → 20261007000009 才重建；绕过后又断在 20261102220000（lims.qa_lab_samples
+        #   已在 20261003000002 删除）。历史迁移不可改（破坏已应用库 sqlx checksum）。
+        # 新环境真实路径 = baseline 快照 + 前向迁移（与 drill:anchor 同口径）。
+        # 这里重建 topems_test 后按该路径落库，供后续 validate / 权限审计 / 菜单门禁读取。
+        run: |
+          set -euo pipefail
+          ANCHOR="$(python3 -c "import json; d=json.load(open('database/baseline/anchors.json')); print(max(a['anchor_version'] for a in d['anchors']))")"
+          echo "baseline anchor=${ANCHOR}"
+          SCHEMA="database/baseline/prod_schema_${ANCHOR}.sql.gz"
+          LEDGER="database/baseline/prod_ledger_${ANCHOR}.sql"
+          DATA="database/baseline/baseline_${ANCHOR}_data.sql.gz"
+          for f in "$SCHEMA" "$LEDGER" "$DATA"; do
+            test -f "$f" || { echo "FAIL: 缺基线资产 $f" >&2; exit 1; }
+          done
+
+          # 基线含多个 schema；重建整库，避免上一步 service 迁移残留造成 CREATE SCHEMA 冲突。
+          PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d postgres -v ON_ERROR_STOP=1 \
+            -c "DROP DATABASE IF EXISTS topems_test WITH (FORCE);"
+          PGPASSWORD=topems_test_secret createdb -h localhost -U topems_test topems_test
+          # 生产服务运行角色在 CI 测试库不存在；部分迁移直接 GRANT 给它，先建 NOLOGIN 角色。
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "SELECT 1 FROM pg_roles WHERE rolname='topems_app'" | grep -q 1 \
+            || psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE topems_app NOLOGIN;"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "SELECT 1 FROM pg_roles WHERE rolname='topems_owner'" | grep -q 1 \
+            || psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE topems_owner NOLOGIN;"
+          # 基线 dump 不含插件 schema（archive 等）且 CREATE SCHEMA 非幂等；先 bootstrap，再过滤 dump 中的建 schema。
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f database/scripts/bootstrap_schemas.sql
+
+          # pg_dump 末尾 COMMENT ON EXTENSION 需要扩展属主；扩展由镜像预装，仅过滤该元数据。
+          # 基线由 pg_dump 18 生成，PG16 服务端不识别 transaction_timeout；过滤该会话设置。
+          # 2026-11-25: CREATE SCHEMA 也要过滤——schema 由上面的 bootstrap 步骤唯一创建，
+          # dump 里重复的 CREATE SCHEMA 在 ON_ERROR_STOP 下会直接中止整段恢复。
+          gzip -dc "$SCHEMA" | grep -v -E '^(COMMENT ON EXTENSION |SET transaction_timeout|CREATE SCHEMA )' | psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$LEDGER"
+          gzip -dc "$DATA" | grep -v '^SET transaction_timeout' | psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q
+
+          LEDGER_MAX="$(psql "$DATABASE_URL" -Atc "SELECT max(version) FROM _sqlx_migrations WHERE success")"
+          test "$LEDGER_MAX" = "$ANCHOR" || { echo "FAIL: 账本 max=${LEDGER_MAX}，与锚点 ${ANCHOR} 不一致" >&2; exit 1; }
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "SELECT 1 FROM pg_roles WHERE rolname='topems_owner'" | grep -q 1 \
+            || psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE topems_owner NOLOGIN;"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f database/scripts/bootstrap_schemas.sql
+          bash scripts/migration/apply-forward.sh --dsn "$DATABASE_URL" --drill-gate-guc-auto
+
+      # 体检依赖 baseline + 前向迁移后的真实表（core_tenant_users / hrm.companies）；
+      # 放在空库 bootstrap 之后会必然报 relation does not exist。
+      - name: 租户数据完整性体检
+        run: node scripts/ci/check-tenant-integrity.mjs --db
+
+      - name: Run migration validation (validate.sh 三方核对 + schema drift)
+        # B14 接线（2026-10-12）：baseline 恢复 + 前向迁移之后补 validate.sh 静态核对——
+        # 文件名/版本顺序/幂等/单职责/checksums（磁盘↔checksums.txt↔台账）
+        # + 带 DATABASE_URL 时的 _sqlx_migrations schema drift 核对。
+        # 本地 lefthook migration-validate 仅拦"新增/改动迁移"；CI 全量兜底。
+        # 注意：脚本对存量多职责/无 down 迁移为 warning 不阻断（STRICT_MODE 未开）。
+        run: bash scripts/migration/validate.sh
+
+      # 防复发（2026-11-18）：live DB vs SQL 权限码差集门禁。
+      # 上一步已恢复 baseline 并应用前向迁移，这里只读校验
+      # 「DB 有、init ∪ migrations 无字面量」必须为 0——运行期自举/手工种入
+      # 的未登记权限码会在此暴露（如 2026-10-26 的 69 条伞码）。
+      # 只读 SELECT，连接的是 job 内 postgres service，不使用生产凭据。
+      - name: Permission code audit — live DB vs SQL (read-only)
+        run: python3 scripts/audit_permission_codes.py --gate --dsn "$DATABASE_URL"
+
+      - name: Menu permission code integrity (read-only)
+        # 菜单 permissions->>'permission' 必须全部存在于 core_permissions.code；
+        # 静态 menu-health-gate 只看代码侧 Route×NavItem，发现不了库内数据漂移。
+        run: node scripts/ci/check-menu-permission-codes.mjs --dsn "$DATABASE_URL"
+
+      # 派生资产新鲜度（2026-12-22 · K83 观察期）：迁移改了 status/state 的 CHECK 约束却没刷新
+      # docs/database/status-check-catalog.json 时，静态门禁发现不了（它们只读目录本身）。
+      # 本步在「baseline 快照 + 全量前向」的终态库上重算目录并做**结构**比对
+      # （fullDiff/stripVolatile 丢掉 definition 文本，PG 17↔18 渲染差异不产生假红）。
+      #
+      # 首次接入实测（run 50976214582 / job 157399353577）暴露 **8 处存量漂移**：
+      #   约束 目录有库中无 1（iam.roles.ck_roles_status_sc）
+      #        库中有目录无 4（finance.accounting_subjects / lims.qa_lims_uncertainty_projects /
+      #                        rs.rs_experiments …）
+      #   无约束列 目录有库中无 5 / 库中有目录无 1（public._archive_ctu_20261125_163913.status，
+      #       非迁移产物） / 取值列不一致 1（public.core_workflow_instances.status）
+      # 说明目录整体滞后于迁移链终态，一上来就阻断会卡住所有迁移 PR。故本阶段：
+      #   1) 只产出证据（日志 + DB 侧实际目录 artifact），不判红；
+      #   2) 存量逐条核对后修平目录，再把下面的 `|| true` 去掉翻转为阻断（K83 第二步）。
+      - name: Derived asset freshness — status catalog (K83)
+        # 库内 CHECK 约束是状态值集的唯一权威；目录与库逐字不一致即红。
+        # 校验库 = migration-test 终态库（baseline 快照 + 全量前向迁移），
+        # 即「新环境真实路径」的终态，目录必须与它一致。
+        run: |
+          set -euo pipefail
+          # 先落一份 DB 侧实际目录：失败时供直接对比，成功时作为凭证回溯
+          node scripts/ci/dump-status-checks.mjs --dsn "$DATABASE_URL" --out /tmp/status-check-catalog.json
+          node scripts/ci/dump-status-checks.mjs --check --dsn "$DATABASE_URL"
+
+      - name: Upload DB-side status catalog (K83)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: status-check-catalog-db
+          path: /tmp/status-check-catalog.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # RLS 策略快照新鲜度（2026-12-22 · K84 阻断）：database/rls_policy_expected.json 是
+      # 「迁移链终态的策略契约」，但此前没有任何 CI 入口读它——迁移里放宽 USING / with_check、
+      # 新增或删除策略，快照文件不会红。
+      # 两个前置已解除：① 门禁拒绝 superuser/BYPASSRLS（assertNonPrivileged），而本作业的
+      # DATABASE_URL 是 topems_test 超管 → 建只读非特权角色 topems_gate 从它连（pg_class /
+      # pg_namespace / pg_policies 对普通角色全可读，不需要任何业务表权限，也不写任何对象）；
+      # ② 跨 PG 大版本的表达式渲染差异 → 已在 PG 18.7 + baseline 快照 + 全量前向的隔离库上
+      # 实测 PASS（表 926 / 策略 1017，与已提交快照逐字一致），不存在假红，故直接阻断。
+      - name: Derived asset freshness — RLS policy snapshot (K84)
+        run: |
+          set -euo pipefail
+          PROBE_PASS='topems_gate_onlyreads'
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c \
+            "DO \$\$ BEGIN
+               IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_gate') THEN
+                 CREATE ROLE topems_gate LOGIN NOSUPERUSER NOBYPASSRLS;
+               END IF;
+             END \$\$;"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c \
+            "ALTER ROLE topems_gate LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '${PROBE_PASS}';"
+          # 用非特权角色重写 DSN 的 userinfo；DATABASE_URL 无 userinfo 时保持原样，
+          # 门禁随后会以「拒绝特权连接」判红并说清原因，不会静默放行。
+          PROBE_DSN="$(printf '%s' "$DATABASE_URL" | sed -E "s#^([a-zA-Z0-9+]+)://[^/]*@#\1://topems_gate:${PROBE_PASS}@#")"
+          # 先落一份 DB 侧实际快照：判红时供直接对比，判绿时作为凭证回溯
+          node scripts/ci/gen-rls-policy-snapshot.mjs --dsn "$PROBE_DSN" --out /tmp/rls-policy-db.json --write
+          # 阻断式判定：任何表/策略/表达式/RLS 标志不一致即红（无 WARN 降级、无 superuser 豁免）
+          node scripts/ci/check-rls-policy-snapshot.mjs --dsn "$PROBE_DSN" \
+            --snapshot database/rls_policy_expected.json
+
+      - name: Upload DB-side RLS policy snapshot (K84)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rls-policy-snapshot-db
+          path: /tmp/rls-policy-db.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+
+  # ==========================================================================
+  # HRM setup API smoke (P3-7)
+  #   基线重建隔离库 → 起 HRM（DEVELOPMENT_MODE 开发旁路）→ 跑六场景接口回归：
+  #   五步推进、非默认租户、完成不回退、回退续走、非法输入 400、并发首存。
+  #   依赖基线重建脚本恢复参考数据并注入演练闸门 GUC。
+  # ==========================================================================
+  hrm-setup-smoke:
+    name: Gate · HRM setup API smoke (baseline rebuild)
+    needs: changes
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.hrm == 'true' && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, Linux, X64, topems-ci, io]
+    timeout-minutes: 45
+    env:
+      # 本作业不使用 sccache，覆盖全局 RUSTC_WRAPPER，避免 Setup Rust 未安装 sccache 时构建失败。
+      RUSTC_WRAPPER: ''
+      PGHOST: localhost
+      PGUSER: topems_test
+      PGPASSWORD: topems_test_secret
+      HRM_PORT: '18022'
+      DEVELOPMENT_MODE: '1'
+      APP_ENV: test
+      JWT_SECRET: test-jwt-secret-key-for-testing-only-32chars
+      JWT_REFRESH_SECRET: test-jwt-refresh-secret-for-testing-only-32chars
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: topems_test
+          POSTGRES_PASSWORD: topems_test_secret
+          POSTGRES_DB: topems_test
+        ports:
+          - "5432"
+        options: >-
+          --health-cmd "pg_isready -U topems_test -d topems_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 18
+    steps:
+      - name: Resolve postgres DSN（宿主随机端口）
+        run: |
+          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_hrm_smoke_test" >> "$GITHUB_ENV"
+          # rebuild-from-baseline.sh 用 `psql -h "$PGHOST"` 且不读 DATABASE_URL，
+          # 必须显式导出 PGPORT，否则基线重建会连到宿主默认 5432（#1270 遗漏）。
+          echo "PGPORT=${{ job.services.postgres.ports['5432'] }}" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: ./.github/actions/setup-rust
+        with:
+          enable-sccache: 'false'
+          cache-prefix: "hrm-setup-smoke-2026-11-24"
+
+      - name: Install PostgreSQL client and protoc
+        run: |
+          command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+          command -v protoc >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler; }
+
+      - name: Wait for PostgreSQL
+        run: |
+          until pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U topems_test; do
+            sleep 1
+          done
+
+      - name: Rebuild isolated DB from baseline
+        run: |
+          set -euo pipefail
+          bash scripts/migration/rebuild-from-baseline.sh --db topems_hrm_smoke_test
+
+      - name: Build HRM service
+        run: cargo build -p topems-hrm --locked
+
+      - name: Start HRM and run six-scenario smoke
+        run: |
+          set -euo pipefail
+          target/debug/topems-hrm > ${RUNNER_TEMP:-/tmp}/hrm-setup-smoke.log 2>&1 &
+          HRM_PID=$!
+          echo "$HRM_PID" > ${RUNNER_TEMP:-/tmp}/hrm-setup-smoke.pid
+
+          READY=0
+          for _ in $(seq 1 60); do
+            if curl -fsS "http://127.0.0.1:${HRM_PORT}/health" >/dev/null 2>&1                || curl -fsS "http://127.0.0.1:${HRM_PORT}/api/hrm/health" >/dev/null 2>&1; then
+              READY=1
+              break
+            fi
+            if ! kill -0 "$HRM_PID" 2>/dev/null; then
+              echo "FAIL: HRM 进程提前退出" >&2
+              tail -200 ${RUNNER_TEMP:-/tmp}/hrm-setup-smoke.log >&2 || true
+              exit 1
+            fi
+            sleep 1
+          done
+          if [[ "$READY" != "1" ]]; then
+            echo "FAIL: HRM 60s 内未就绪" >&2
+            tail -200 ${RUNNER_TEMP:-/tmp}/hrm-setup-smoke.log >&2 || true
+            exit 1
+          fi
+
+          python3 scripts/hrm_setup_smoke.py             --base-url "http://127.0.0.1:${HRM_PORT}"             --dsn "$DATABASE_URL"             --cleanup
+
+      - name: Show HRM log
+        if: always()
+        run: |
+          tail -200 ${RUNNER_TEMP:-/tmp}/hrm-setup-smoke.log || true
+          if [[ -f ${RUNNER_TEMP:-/tmp}/hrm-setup-smoke.pid ]]; then
+            kill "$(cat ${RUNNER_TEMP:-/tmp}/hrm-setup-smoke.pid)" 2>/dev/null || true
+          fi
+
+  # ==========================================================================
+  # Desktop Build (P2-5: merged from desktop-build.yml)
+  #   - Cross-platform Tauri desktop app build (ubuntu, windows, macos)
+  # ==========================================================================
   heavy-verdict:
     name: Heavy Verdict · 长跑汇总
     # 真判据作业（不是恒绿锚点）：只等结果，自身秒级。
@@ -1157,12 +1912,31 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: always()
-    needs: [changes, rust-smoke, rust-lint, cargo-check, mes-online-check, cargo-test, rust-test, rust-coverage, rust-audit, cargo-deny]
+    needs:
+      - changes
+      - rust-smoke
+      - rust-lint
+      - cargo-check
+      - mes-online-check
+      - cargo-test
+      - rust-test
+      - rust-coverage
+      - rust-audit
+      - cargo-deny
+      - db-tests
+      - openapi-spec-gate
+      - runtime-sql-contract-gate
+      - migration-test
+      - hrm-setup-smoke
     steps:
       - name: Judge long-running gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          REPO_SLUG: ${{ github.repository }}
         run: |
           set -uo pipefail
-          RESULTS="${{ needs.rust-smoke.result }} ${{ needs.rust-lint.result }} ${{ needs.cargo-check.result }} ${{ needs.mes-online-check.result }} ${{ needs.cargo-test.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }}"
+          RESULTS="${{ needs.rust-smoke.result }} ${{ needs.rust-lint.result }} ${{ needs.cargo-check.result }} ${{ needs.mes-online-check.result }} ${{ needs.cargo-test.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.db-tests.result }} ${{ needs.openapi-spec-gate.result }} ${{ needs.runtime-sql-contract-gate.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }}"
           # 本轮「本该真跑」的长跑作业：changes 判定有相关改动、且没显式 skip_rust、
           # 且不是 push 到分支（push 分支上这批作业按条件整组跳过，不构成假绿）。
           # 2026-12-24 实测的洞：Rust Lint 撞 75 分钟 job 上限被记成 cancelled（1/9），
@@ -1214,13 +1988,62 @@ jobs:
             echo "| Rust Coverage | ${{ needs.rust-coverage.result }} |"
             echo "| Rust Audit | ${{ needs.rust-audit.result }} |"
             echo "| Cargo Deny | ${{ needs.cargo-deny.result }} |"
+            echo "| DB integration tests | ${{ needs.db-tests.result }} |"
+            echo "| OpenAPI Contract Gate (spec) | ${{ needs.openapi-spec-gate.result }} |"
+            echo "| Runtime SQL contract | ${{ needs.runtime-sql-contract-gate.result }} |"
+            echo "| Migration Up-Down-Up | ${{ needs.migration-test.result }} |"
+            echo "| HRM Setup API smoke | ${{ needs.hrm-setup-smoke.result }} |"
             echo ""
             echo "本该真跑的核心作业：${CORE_RESULTS:-（无 —— push 到分支 / skip_rust / 无 rust·ci 改动）}"
             [ -z "$CORE_BAD" ] || echo "未通过的核心作业：${CORE_BAD}"
             echo "本 workflow 为 cancel-in-progress: false —— PR 上不会被新 push 打断。"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$FAILED" = "true" ]; then
+            # 基础设施分类（#2066 口径，2026-12-24）：长跑的红若是「容器起不来」「基准树拉不下来」
+            # 「作业初始化/收尾失败」，那不是代码结论。这类红打 title=infra-red 注解并判绿，
+            # 交给 pr-merge.sh 降级成 infra-red（不阻塞合并，但会触发 rerun）。
+            #
+            # 白名单刻意极窄，只认下面 5 个 step，且必须**每个**失败作业都命中：
+            # 一个没命中就整体判红——宁可多跑一次，也不能让真红借 infra 的口子放行。
+            INFRA_RE='^(Initialize containers|Start containers|Fetch base branch for migration gate|Set up job|Complete job)$'
+            ALL_INFRA=true
+            DETAIL=""
+            JOBS_JSON=$(gh api "repos/$REPO_SLUG/actions/runs/$RUN_ID/jobs?per_page=100" 2>/dev/null) || JOBS_JSON=""
+            if [ -z "$JOBS_JSON" ]; then
+              ALL_INFRA=false
+              DETAIL="- 读不到作业列表，无法分类，按代码红处理"
+            else
+              while IFS=$'\t' read -r jn sn; do
+                [ -n "$jn" ] || continue
+                if printf '%s' "$sn" | grep -Eq "$INFRA_RE"; then
+                  DETAIL="${DETAIL}- ${jn} → \`${sn}\`（基础设施）"$'\n'
+                else
+                  ALL_INFRA=false
+                  DETAIL="${DETAIL}- ${jn} → \`${sn}\`（**不是**基础设施）"$'\n'
+                fi
+              done < <(printf '%s' "$JOBS_JSON" | jq -r '.jobs[] | select(.conclusion=="failure") | .name as $n | (.steps[]? | select(.conclusion=="failure") | "\($n)\t\(.name)")')
+              NO_STEP=$(printf '%s' "$JOBS_JSON" | jq -r '[.jobs[] | select(.conclusion=="failure") | select(([.steps[]?|select(.conclusion=="failure")]|length)==0)] | length')
+              if [ "${NO_STEP:-0}" != "0" ]; then
+                ALL_INFRA=false
+                DETAIL="${DETAIL}- 有 ${NO_STEP} 个作业失败但没有失败 step（疑似 runner 掉线），无法归因"$'\n'
+              fi
+            fi
+
+            if [ "$ALL_INFRA" = "true" ] && [ -n "$DETAIL" ]; then
+              {
+                echo ""
+                echo "### 基础设施红（不计代码结论）"
+                echo ""
+                printf '%s' "$DETAIL"
+                echo ""
+                echo "→ 处置：rerun 该作业；不要按代码红改代码。"
+              } >> "$GITHUB_STEP_SUMMARY"
+              printf '::warning title=infra-red::%s\n' "$(printf '%s' "$DETAIL" | tr '\n' ';')"
+              echo "⚠ 本轮长跑的红全部落在基础设施，不是代码结论：走 rerun" >&2
+              exit 0
+            fi
             echo "❌ 长跑门禁有失败" >&2
+            printf '%s\n' "$DETAIL" >&2
             exit 1
           fi
           if [ -n "$CORE_BAD" ]; then

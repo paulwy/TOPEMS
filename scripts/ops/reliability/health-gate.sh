@@ -3,7 +3,7 @@
 # health-gate.sh — 生产机统一健康门禁（每 30 分钟由 launchd 调起）
 # =====================================================================
 # 检查：服务健康 / launchd 三件套 / 本地 dump / 双仓备份 / 磁盘 / 增量缓存 /
-#      发布一致性 / 脚本变量展开隐患
+#      发布一致性 / 脚本变量展开隐患 / GitHub 凭证健康 / air 远端只读探测
 # 产出：ops/state.json、ops/logs/health-YYYYMMDD.log
 # 告警：FAIL 桌面+飞书（若配）；WARN 桌面轻提示
 # 退出：0=通过（含 WARN），1=有 FAIL
@@ -267,6 +267,70 @@ print(n)
 PY
 )
 if [ "${HITS:-0}" -gt 0 ]; then warn "${HITS} 个脚本存在 \$VAR+中文 展开隐患"; else ok "脚本变量展开自检通过"; fi
+
+# 10) GitHub 凭证健康（A5）：active 账号可登录、token 能调通 api、scope 齐备。
+#     失效/401/账号串号 → FAIL；scope 缺 repo/workflow → WARN。只核对本机 active 账号，
+#     不用其它账号绕过；topmap163 处于 inactive 是已知口径，不参与判定。
+if command -v gh >/dev/null 2>&1; then
+  GH_REPORT="$(gh auth status --json hosts 2>/dev/null | python3 -c '
+import sys,json
+try:
+  d=json.load(sys.stdin)
+except Exception:
+  print("PARSE_FAIL"); sys.exit(0)
+hosts=d.get("hosts",{}).get("github.com",[])
+act=[h for h in hosts if h.get("active")]
+if not act: print("NO_ACTIVE"); sys.exit(0)
+h=act[0]
+if h.get("state")!="success": print("BAD_STATE:"+str(h.get("state"))); sys.exit(0)
+scopes=(h.get("scopes") or "")
+missing=[s for s in ("repo","workflow") if s not in scopes]
+tag="missing="+"|".join(missing) if missing else "scope-ok"
+print("OK:"+h.get("login","?")+":"+tag)
+' 2>/dev/null)"
+  GH_KIND="${GH_REPORT%%:*}"
+  case "$GH_KIND" in
+    OK)
+      GH_LOGIN="$(printf '%s' "$GH_REPORT" | cut -d: -f2)"
+      GH_SCOPE_TAG="$(printf '%s' "$GH_REPORT" | cut -d: -f3-)"
+      if GH_API_LOGIN="$(gh api user --jq .login 2>/dev/null)"; then
+        if [ "$GH_API_LOGIN" != "$GH_LOGIN" ]; then
+          bad "gh active=${GH_LOGIN} 与 api 返回 ${GH_API_LOGIN} 串号，PR 自动化将卡点"
+        elif [ "$GH_SCOPE_TAG" = "scope-ok" ]; then
+          ok "gh 凭证有效（active=${GH_LOGIN}，scope repo+workflow）"
+        else
+          warn "gh active=${GH_LOGIN} 可登录但 ${GH_SCOPE_TAG}（PR 评审/CI 文件改动可能 403）"
+        fi
+      else
+        bad "gh active=${GH_LOGIN} token 调不通 api（401/网络），PR 自动化将卡点"
+      fi
+      ;;
+    NO_ACTIVE) bad "gh 无 active 账号（两账号均未激活），PR 自动化将卡点" ;;
+    BAD_STATE) bad "gh 凭证失效（${GH_REPORT#BAD_STATE:}），PR 自动化将卡点" ;;
+    *) warn "gh 凭证状态解析失败（${GH_REPORT:-空}），按待人工核对处理" ;;
+  esac
+else
+  warn "未找到 gh CLI（PR 自动化/评审将无法运行）"
+fi
+
+# 11) air 远端只读探测（不写 air、不代录凭证）：连通性 + 磁盘水位 + gh 凭证。
+#     air 为开发/出包机（非生产混部），异常一律 WARN，不抬成 FAIL 阻断 mini 门禁；
+#     gh 凭证失效记卡点，由 air 侧重登 topmap163，mini 不代录 token。
+if ssh -o BatchMode=yes -o ConnectTimeout=6 air true >/dev/null 2>&1; then
+  AIR2_FREE=$(ssh -o BatchMode=yes -o ConnectTimeout=6 air "df -g / | awk 'NR==2 {print \$4}'" 2>/dev/null)
+  if [ -n "${AIR2_FREE:-}" ]; then
+    if [ "$AIR2_FREE" -lt 10 ]; then warn "air 磁盘可用仅 ${AIR2_FREE}G（<10G，偏紧）"
+    elif [ "$AIR2_FREE" -lt 30 ]; then warn "air 磁盘可用 ${AIR2_FREE}G（<30G）"
+    else ok "air 磁盘可用 ${AIR2_FREE}G"; fi
+  else
+    warn "air 磁盘水位读取失败"
+  fi
+  if AIR2_LOGIN=$(ssh -o BatchMode=yes -o ConnectTimeout=6 air "export PATH=/opt/homebrew/bin:\$PATH; gh api user --jq .login" 2>/dev/null) && [ -n "$AIR2_LOGIN" ]; then
+    ok "air gh 凭证有效（${AIR2_LOGIN}）"
+  else warn "air gh 凭证失效/401（topmap163 待 air 侧重登，mini 不代录）"; fi
+else
+  warn "air 不可达（远端磁盘/凭证探测跳过）"
+fi
 
 # 状态落盘
 /usr/bin/python3 - "$STAMP" "$FAILS" "$WARNS" "$OPS/state.json" "${OFFSITE_STATE:-unknown}" <<'PY'

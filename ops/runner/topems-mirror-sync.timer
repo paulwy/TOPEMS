@@ -1,10 +1,8 @@
 [Unit]
-Description=TOPEMS runner lane sync timer
-
+Description=TOPEMS mirror sync every 5 minutes
 [Timer]
 OnBootSec=2min
 OnUnitActiveSec=5min
-AccuracySec=30s
-
+Unit=topems-mirror-sync.service
 [Install]
 WantedBy=timers.target

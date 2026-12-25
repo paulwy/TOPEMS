@@ -1,0 +1,6 @@
+[Unit]
+Description=TOPEMS bare mirror sync from ghfast.top
+[Service]
+Type=oneshot
+User=tykj
+ExecStart=/usr/local/bin/topems-mirror-sync.sh
