@@ -182,3 +182,20 @@ systemd-drift.sh --host WS03      # 单台
 **基线更新纪律**：改 unit/drop-in 时，先改仓库文件 → `install` 到宿主 → 重算该文件 sha256 写回
 `systemd-manifest.tsv`。三步漏任一步，drift 就会报出来——这是有意的：**基线只能由仓库改动驱动**，
 不允许「照着机器现状回填」。
+
+### 三段式：自检 / 汇总 / 落盘（2026-12-26）
+
+上面那条纪律靠三件工具闭环，各管一层，都不碰在跑 job：
+
+| 层 | 谁跑 | 频率 | 成本 | 落地 |
+|---|---|---|---|---|
+| 本机自检 | 每台 `runner-health.sh` 调 `systemd-drift.sh --local --quiet` | 5 分钟（复用同一个 timer） | 一次批量 `sha256sum` 约 5ms，占 runner-health 基线开销 0.5% | 写 `/var/lib/topems/systemd-drift.state`（一行 kv：`ts= host= ok= drift= missing= extra= status=`） |
+| 跨台汇总 | WS04 的 `runner-fleet-check.py` 复用巡检通道读各台 state | 每轮巡检 | 0 额外 ssh | 巡检打一行 `systemd 漂移自检 8/8 台 status=ok（合计 186 个文件指纹一致）`；有 `status=bad` 进「异常项」，巡检退出码变 1 |
+| 漂移落盘 | 人跑 `systemd-apply.sh --src <仓库目录> [--apply]` | 手动 | — | 默认 dry-run 只报；`--apply` 才 install，写完一次 `daemon-reload`，**不 enable/restart** |
+
+为什么自检不单开 timer：涉及 runner 的定时任务只留一条（`runner-health.timer`）；`--local` 不联网、
+不读 `/etc/topems/ssh-pw`，不依赖 WS04 在线，单台失联不影响其他台自检，检测延迟仍是 5 分钟。
+
+`systemd-apply.sh` 落盘前先校验源文件 sha256 与 manifest 一致（不符报 `SRC-BAD` 并拒装），所以
+「机器上被手改的文件」不会被当成基线回灌；`--apply` 前把原文件备份到 `/var/backups/topems-systemd/<ts>/`。
+退出码：`0` 一致或已修好、`1` dry-run 仍有差异或源不匹配、`2` 用法/环境错误。

@@ -225,6 +225,8 @@ for f in /etc/systemd/system/__PFX__*.service; do
   fi
   echo "$_n2 $us ${el:-0}" > "$pf"
 done
+# systemd 漂移自检状态（由 runner-health.sh → systemd-drift.sh --local 写）
+echo "DRIFT|$(cat /var/lib/topems/systemd-drift.state 2>/dev/null | tr -d '\n')"
 """
 
 
@@ -592,6 +594,7 @@ def main():
     sccdown = {}
     scc_age = {}
     ghowner = {}
+    drift_state = {}
     host_err = {}
     for name, kind, distro, target in HOSTS:
         cands = [target] + [t for t in HOST_FALLBACK.get(name, []) if t]
@@ -667,6 +670,13 @@ def main():
                 _p = line.split("|")
                 if len(_p) >= 3:
                     ghowner[name] = (_p[1] or "-", _p[2] or "-")
+            elif line.startswith("DRIFT|"):
+                _body = line.split("|", 1)[1].strip() if "|" in line else ""
+                drift_state[name] = _body
+                if not _body:
+                    notes.append("%s systemd-drift 无状态文件（runner-health 未跑过或 script 缺失）" % name)
+                elif "status=bad" in _body:
+                    problems.append("%s systemd 漂移：%s" % (name, _body))
             elif line.startswith("DISK|"):
                 _, use, avail = line.split("|")
                 notes.append("%s 根盘 %s%% 余 %sKB" % (name, use, avail))
@@ -696,6 +706,20 @@ def main():
                             scc.setdefault(name, []).append((label, int(v)))
                         except ValueError:
                             pass
+
+    # systemd 漂移自检汇总：每台 runner-health（5 分钟）本地跑 systemd-drift.sh --local 写 state
+    if drift_state:
+        _ok_n = sum(1 for _v in drift_state.values() if "status=ok" in _v)
+        _files = 0
+        for _v in drift_state.values():
+            for _kv in _v.split():
+                if _kv.startswith("ok="):
+                    try:
+                        _files += int(_kv.split("=", 1)[1])
+                    except ValueError:
+                        pass
+        notes.append("systemd 漂移自检 %d/%d 台 status=ok（合计 %d 个文件指纹一致）"
+                     % (_ok_n, len(drift_state), _files))
 
     # 判定
     for r in rows:

@@ -187,6 +187,32 @@ else
   log "WARN 基线体检跳过：$BASELINE 不存在（宿主还没铺 host-baseline.sh）"
 fi
 
+# systemd 漂移自检（2026-12-26 加）：只读比对本机 unit / drop-in 与仓库基线 manifest。
+# 为什么挂这里而不是独立 timer：
+#   1) 本机 51 个文件的 sha256 用一次批量调用约 5ms，相对本脚本 ~900ms 的基线开销可忽略；
+#      独立 timer 违反「涉及 runner 的定时任务只留一条」的口径。
+#   2) 每台自检自己，不依赖 WS04 在线、不需要 ssh、不需要 ssh-pw，检测延迟仍是 5 分钟。
+# 结果同时写 /var/lib/topems/systemd-drift.state（kv 一行），供巡检集中汇总。
+# 只读：不 install、不 daemon-reload、不 restart、不 enable。
+DRIFT_SH="${RUNNER_DRIFT_SH:-/usr/local/bin/systemd-drift.sh}"
+DRIFT_STATE="${RUNNER_DRIFT_STATE:-/var/lib/topems/systemd-drift.state}"
+if [ -x "$DRIFT_SH" ]; then
+  dout="$("$DRIFT_SH" --local --quiet 2>&1)"; drc=$?
+  if [ "$drc" -eq 0 ]; then
+    if [ "$DRY_RUN" = "1" ]; then
+      echo "systemd-drift OK: $(cat "$DRIFT_STATE" 2>/dev/null || echo '(无状态文件)')"
+    fi
+  elif [ "$drc" -eq 2 ]; then
+    log "WARN systemd-drift 无法执行（rc=2）：$(printf '%s' "$dout" | head -1)"
+  else
+    while IFS= read -r dl; do
+      if [ -n "$dl" ]; then log "WARN systemd-drift $dl"; fi
+    done <<< "$dout"
+  fi
+else
+  log "WARN systemd-drift 跳过：$DRIFT_SH 不存在"
+fi
+
 if [ -f "$LOG" ]; then
   n=$(wc -l < "$LOG" 2>/dev/null || echo 0)
   if [ "$n" -gt 2000 ]; then tail -500 "$LOG" > "$LOG.tmp" && mv -f "$LOG.tmp" "$LOG"; fi
