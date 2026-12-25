@@ -93,15 +93,17 @@ pub async fn list_reports(Extension(txn_cell): Extension<RlsTxnCell>) -> Respons
         r#"
         SELECT id, name, description, report_type, status, template_id, created_by::text AS created_by, created_at
         FROM bi.reports
+        WHERE deleted_at IS NULL
         ORDER BY created_at DESC
         "#,
     )
     .fetch_all(&mut *tx)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::error!(error = %e, "查询报表列表失败，按空集继续");
-        Vec::new()
-    });
+    .await;
+
+    let reports = match reports {
+        Ok(rows) => rows,
+        Err(e) => return err_json(500, &format!("Failed to list reports: {}", e)),
+    };
 
     let result: Vec<serde_json::Value> = reports
         .into_iter()
@@ -219,7 +221,7 @@ pub async fn create_report_from_template(
         r#"
         SELECT id, name, report_type, data_source, layout_config, filter_config, style_config, columns, output_format
         FROM bi.report_templates
-        WHERE id = $1 AND is_active = TRUE
+        WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL
         "#,
     )
     .bind(req.template_id)
@@ -326,6 +328,7 @@ pub async fn get_report(
         SELECT id, name, description, report_type, config, template_id, created_by::text AS created_by, status, last_run_at, created_at, updated_at
         FROM bi.reports
         WHERE id = $1
+          AND deleted_at IS NULL
         "#,
     )
     .bind(id)
@@ -394,6 +397,7 @@ pub async fn update_report(
             config = COALESCE($4, config),
             updated_at = $5
         WHERE id = $6
+          AND deleted_at IS NULL
         "#,
     )
     .bind(name)
@@ -406,6 +410,7 @@ pub async fn update_report(
     .await;
 
     match result {
+        Ok(r) if r.rows_affected() == 0 => err_json(404, "Report not found or already deleted"),
         Ok(_) => match tx.commit().await {
             Ok(()) => Json(serde_json::json!({
                 "success": true,
@@ -442,17 +447,19 @@ pub async fn delete_report(
         None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
-    let result = sqlx::query!(
+    let result = sqlx::query(
         r#"
         UPDATE bi.reports SET deleted_at = NOW()
         WHERE id = $1
+          AND deleted_at IS NULL
         "#,
-        id,
     )
+    .bind(id)
     .execute(&mut *tx)
     .await;
 
     match result {
+        Ok(r) if r.rows_affected() == 0 => err_json(404, "Report not found or already deleted"),
         Ok(_) => match tx.commit().await {
             Ok(()) => Json(serde_json::json!({
                 "success": true,
