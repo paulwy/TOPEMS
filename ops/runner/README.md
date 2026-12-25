@@ -112,3 +112,29 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
 
 `topems-lane-heal.sh` 入库前已把 `sshpass -p <明文>` 改为从 `/etc/topems/ssh-pw`（root:root 600）读取，
 失败回落环境变量 `TOPEMS_SSH_PW`，与 `runner-fleet-check.py` 的 `_load_ssh_pw()` 同口径。
+
+### 补充台账（2026-12-25 晚）
+
+| timer | 周期 | 脚本 | 职责 | 部署范围 |
+|---|---|---|---|---|
+| `runner-lane-guard.timer` | 30s | `runner-lane-guard.sh` | inventory 内 unit 确保 `enabled`+`active`；re-lock `/opt/gh/retired`；unit 被删后重装 | WS03/06/07/08/09/10 |
+| `topems-runner-watchdog.timer` | 5min | `runner-watchdog.sh`（部署名 `topems-runner-watchdog.sh`） | 超时 / active 但无 listener / 磁盘水位；**v4 起超时只告警不重启** | 7 台（WS04 除外） |
+| `topems-mirror-sync.timer` | — | `gh-mirror-sync.sh` 分机变体 | 分机镜像同步 | WS01/06/08 |
+
+**全池停用 `topems-runner-sync.timer`**（2026-12-25）
+
+此前仅 WS04 停用，WS03/06/07/08/09/10 仍在跑，现全部 `disable --now` 对齐。理由：其唯一动作是「本机 enabled 且非 active 的 unit → start」，与 `runner-health.sh` 完全重复；`enabled` 状态的纠正已由 `runner-lane-guard` 覆盖。三者并存无额外收益，只会重复拉起。
+
+**四层自愈链职责划分（互不重复）**
+
+| 脚本 | 周期 | 独有职责 |
+|---|---|---|
+| `runner-lane-guard` | 30s | `enabled` 纠正、unit 存在性重装、`/opt/gh/retired` 不可变锁 |
+| `runner-health` | 5min | `inactive→start`（`MAX_PER_RUN` 限速）+ 宿主基线体检 |
+| `runner-watchdog` | 5min | 超时 / 无 listener / 磁盘水位，只告警或条件重启 |
+| `topems-lane-reconcile` | 5min（WS04/WS09） | GitHub 侧缺 runner 时 `config.sh --replace` 重注册 |
+
+**已知缺口（本轮未处理）**
+
+- WS03 / WS07 无 `tool-perm-guard.timer`（其余 6 台有）。
+- WS01 无 `runner-health.timer` 与 `runner-lane-guard.timer`，自愈仅靠 `topems-runner-watchdog`。
