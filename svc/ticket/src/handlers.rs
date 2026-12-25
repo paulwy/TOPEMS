@@ -2875,7 +2875,10 @@ pub async fn dashboard_my_handler(
         Ok(t) => t,
         Err(resp) => return resp,
     };
-    let me = Uuid::parse_str(&claims.sub).unwrap_or(Uuid::nil());
+    // sub 解析失败时无法确定"我的"范围，退成 nil 会静默返回全 0，改为 401。
+    let Ok(me) = Uuid::parse_str(&claims.sub) else {
+        return ApiResponse::unauthorized("Invalid user id");
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::internal(

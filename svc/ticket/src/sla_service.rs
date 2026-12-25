@@ -781,7 +781,7 @@ impl TicketSlaService {
     #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
     pub async fn get_sla_stats(
         &self,
-        _tenant_id: Option<Uuid>,
+        tenant_id: Option<Uuid>,
         txn_arc: &RlsTxnCell,
     ) -> Result<TicketSlaStats, sqlx::Error> {
         let mut guard = txn_arc.lock().await;
@@ -791,20 +791,26 @@ impl TicketSlaService {
         let mut scope = self.db.scope_with(txn).await?;
         let total: i64 = sqlx::query_scalar(
             r#"
-            SELECT COUNT(*) FROM ticket.core_tickets WHERE sla_due_at IS NOT NULL
+            SELECT COUNT(*) FROM ticket.core_tickets
+            WHERE sla_due_at IS NOT NULL AND deleted_at IS NULL
+              AND ($1::uuid IS NULL OR tenant_id = $1)
               AND status IN ('resolved', 'closed')
             "#,
         )
+        .bind(tenant_id)
         .fetch_one(&mut scope)
         .await?;
 
         let breached: i64 = sqlx::query_scalar(
             r#"
-            SELECT COUNT(*) FROM ticket.core_tickets WHERE sla_due_at IS NOT NULL
+            SELECT COUNT(*) FROM ticket.core_tickets
+            WHERE sla_due_at IS NOT NULL AND deleted_at IS NULL
+              AND ($1::uuid IS NULL OR tenant_id = $1)
               AND status IN ('resolved', 'closed')
               AND resolved_at > sla_due_at
             "#,
         )
+        .bind(tenant_id)
         .fetch_one(&mut scope)
         .await?;
 
@@ -818,9 +824,12 @@ impl TicketSlaService {
         let avg_resolution: Option<f64> = sqlx::query_scalar(
             r#"
             SELECT AVG(EXTRACT(EPOCH FROM (resolved_at - created_at)) / 60)
-            FROM ticket.core_tickets WHERE resolved_at IS NOT NULL
+            FROM ticket.core_tickets
+            WHERE resolved_at IS NOT NULL AND deleted_at IS NULL
+              AND ($1::uuid IS NULL OR tenant_id = $1)
             "#,
         )
+        .bind(tenant_id)
         .fetch_one(&mut scope)
         .await?;
 
@@ -830,11 +839,14 @@ impl TicketSlaService {
             FROM (
               SELECT t.created_at, MIN(c.created_at) as first_response_at
               FROM ticket.core_tickets t
-              JOIN ticket.core_ticket_comments c ON t.id = c.ticket_id WHERE c.user_id != t.reporter_id
+              JOIN ticket.core_ticket_comments c ON t.id = c.ticket_id
+              WHERE c.user_id != t.reporter_id AND t.deleted_at IS NULL
+                AND ($1::uuid IS NULL OR t.tenant_id = $1)
               GROUP BY t.id, t.created_at
             ) sub
             "#,
         )
+        .bind(tenant_id)
         .fetch_optional(&mut scope)
         .await?
         .flatten();
@@ -845,11 +857,14 @@ impl TicketSlaService {
               t.severity,
               COUNT(*) as total,
               SUM(CASE WHEN t.resolved_at > t.sla_due_at THEN 1 ELSE 0 END) as breached
-            FROM ticket.core_tickets t WHERE t.sla_due_at IS NOT NULL
+            FROM ticket.core_tickets t
+            WHERE t.sla_due_at IS NOT NULL AND t.deleted_at IS NULL
+              AND ($1::uuid IS NULL OR t.tenant_id = $1)
               AND t.status IN ('resolved', 'closed')
             GROUP BY t.severity
             "#,
         )
+        .bind(tenant_id)
         .fetch_all(&mut scope)
         .await?;
 
@@ -877,11 +892,14 @@ impl TicketSlaService {
               t.ticket_type,
               COUNT(*) as total,
               SUM(CASE WHEN t.resolved_at > t.sla_due_at THEN 1 ELSE 0 END) as breached
-            FROM ticket.core_tickets t WHERE t.sla_due_at IS NOT NULL
+            FROM ticket.core_tickets t
+            WHERE t.sla_due_at IS NOT NULL AND t.deleted_at IS NULL
+              AND ($1::uuid IS NULL OR t.tenant_id = $1)
               AND t.status IN ('resolved', 'closed')
             GROUP BY t.ticket_type
             "#,
         )
+        .bind(tenant_id)
         .fetch_all(&mut scope)
         .await?;
 
@@ -910,12 +928,14 @@ impl TicketSlaService {
               COUNT(*) as total,
               SUM(CASE WHEN sla_due_at IS NOT NULL AND resolved_at > sla_due_at THEN 1 ELSE 0 END) as breached
             FROM ticket.core_tickets
-              WHERE created_at >= NOW() - INTERVAL '30 days'
+            WHERE created_at >= NOW() - INTERVAL '30 days' AND deleted_at IS NULL
+              AND ($1::uuid IS NULL OR tenant_id = $1)
             GROUP BY DATE(created_at)
             ORDER BY date DESC
             LIMIT 30
             "#,
         )
+        .bind(tenant_id)
         .fetch_all(&mut scope)
         .await?;
 
