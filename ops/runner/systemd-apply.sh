@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# systemd-apply.sh — 按 /etc/topems/systemd-manifest.tsv 把仓库 ops/runner 下的
+# unit / drop-in 安装到 /etc/systemd/system（唯一事实源 = manifest + 仓库文件）。
+#
+# 默认 dry-run，只报告不落盘；--apply 才写，写完只做一次 daemon-reload。
+# 不做 enable / disable / start / restart / stop：新配置对"下一次启动"生效，
+# 在跑 job 不受影响。
+#
+# 用法：
+#   systemd-apply.sh --src <含 ops/runner 的目录>            # 体检（默认）
+#   systemd-apply.sh --src <dir> --apply                     # 落盘
+#   systemd-apply.sh --src <dir> --brief                     # 只打摘要
+# 退出码：0 全部一致（或 --apply 成功）  1 存在差异/源不匹配  2 用法或环境错误
+set -uo pipefail
+
+MANIFEST="${TOPEMS_MANIFEST:-/etc/topems/systemd-manifest.tsv}"
+SYSD="${TOPEMS_SYSD:-/etc/systemd/system}"
+BACKUP_ROOT="${TOPEMS_BACKUP_DIR:-/var/backups/topems-systemd}"
+SRC=""
+APPLY=0
+BRIEF=0
+MY_HOST="${TOPEMS_HOST:-$(hostname)}"
+TS="$(date +%Y%m%d-%H%M%S)"
+
+die() { echo "ERR $*" >&2; exit 2; }
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --src) SRC="${2:-}"; shift 2;;
+    --src=*) SRC="${1#*=}"; shift;;
+    --apply) APPLY=1; shift;;
+    --brief) BRIEF=1; shift;;
+    --host) MY_HOST="${2:-}"; shift 2;;
+    --manifest) MANIFEST="${2:-}"; shift 2;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0;;
+    *) die "未知参数 $1";;
+  esac
+done
+
+[ -r "$MANIFEST" ] || die "manifest 不可读：$MANIFEST"
+[ -n "$SRC" ] || die "缺少 --src（仓库 ops/runner 所在目录，如 --src /tmp/topems-src）"
+[ -d "$SRC/ops/runner" ] || die "$SRC/ops/runner 不存在，--src 要指到仓库根"
+
+BAK=""
+if [ "$APPLY" -eq 1 ]; then
+  BAK="$BACKUP_ROOT/$TS"
+  mkdir -p "$BAK" || die "无法创建备份目录 $BAK"
+fi
+
+ok=0; drift=0; miss=0; badsrc=0; wrote=0
+
+while IFS=$'\t' read -r path hosts want src; do
+  case "$path" in ''|\#*) continue;; esac
+  [ "$path" = "path" ] && continue
+  [ -n "${src:-}" ] || continue
+  if [ "$hosts" != "all" ]; then
+    case ",$hosts," in *",$MY_HOST,"*) ;; *) continue;; esac
+  fi
+
+  sfile="$SRC/$src"
+  if [ ! -f "$sfile" ]; then
+    printf 'NO-SRC  %-46s %s\n' "$path" "$src"
+    badsrc=$((badsrc+1)); continue
+  fi
+  got="$(sha256sum "$sfile" | cut -c1-64)"
+  if [ "$got" != "$want" ]; then
+    printf 'SRC-BAD %-46s want=%s got=%s\n' "$path" "${want:0:12}" "${got:0:12}"
+    badsrc=$((badsrc+1)); continue
+  fi
+
+  tfile="$SYSD/$path"
+  if [ ! -e "$tfile" ]; then
+    state=MISSING; miss=$((miss+1))
+  else
+    cur="$(sha256sum "$tfile" | cut -c1-64)"
+    if [ "$cur" = "$want" ]; then state=OK; ok=$((ok+1))
+    else state=DRIFT; drift=$((drift+1)); fi
+  fi
+  [ "$BRIEF" -eq 1 ] && [ "$state" = "OK" ] && continue
+  [ "$state" = "OK" ] || printf '%-7s %s\n' "$state" "$path"
+
+  if [ "$state" != "OK" ] && [ "$APPLY" -eq 1 ]; then
+    if [ -e "$tfile" ]; then
+      mkdir -p "$BAK/$(dirname "$path")"
+      cp -a "$tfile" "$BAK/$path"
+    fi
+    if install -D -m 0644 -o root -g root "$sfile" "$tfile"; then
+      wrote=$((wrote+1)); changed+=("$path")
+    else
+      echo "WRITE-FAIL $tfile" >&2; badsrc=$((badsrc+1))
+    fi
+  fi
+done < "$MANIFEST"
+
+if [ "$wrote" -gt 0 ]; then
+  systemctl daemon-reload && echo "已写入 $wrote 个文件到 $SYSD，daemon-reload 完成（未 enable/restart，新配置对下次启动生效）"
+  echo "备份：$BAK"
+else
+  echo "合计 ok=$ok drift=$drift missing=$miss src_bad=$badsrc｜$([ "$APPLY" -eq 1 ] && echo "已 apply，无需写入" || echo "dry-run，未改动任何文件")"
+fi
+
+# apply 模式下 drift/miss 已就地写入解决，只剩源不匹配或无源才算失败
+if [ "$APPLY" -eq 1 ]; then
+  [ "$badsrc" -gt 0 ] && exit 1
+  exit 0
+fi
+[ $((drift + miss + badsrc)) -gt 0 ] && exit 1
+exit 0

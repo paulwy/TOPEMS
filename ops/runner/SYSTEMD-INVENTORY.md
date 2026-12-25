@@ -107,3 +107,7 @@ systemd-drift.sh --brief
 ```
 
 脚本只读，退出码 0/1/2 可直接当巡检判据。详见 `README.md` 的「漂移比对」一节。
+
+要把仓库版本装回宿主时用 `ops/runner/systemd-apply.sh --src <仓库目录> --apply`
+（默认 dry-run；只做 `install` + 一次 `daemon-reload`，不 enable / restart）。
+落盘前会校验源文件 sha256 与 `systemd-manifest.tsv` 一致，不符直接拒装，避免把机器上的手改当基线回灌。
