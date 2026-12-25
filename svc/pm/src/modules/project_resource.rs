@@ -4,6 +4,7 @@ use axum::{
     Json, Router,
 };
 use chrono::Utc;
+use sqlx::Row;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::TenantContext;
 use topems_shared_boundary::only_own_schema_query;
@@ -313,6 +314,11 @@ async fn update_resource(
     Path((project_id, id)): Path<(Uuid, Uuid)>,
     Json(req): Json<UpdateResourceRequest>,
 ) -> ApiResponse<ProjectResource> {
+    if let Some(pct) = req.allocation_percent {
+        if !(0..=100).contains(&pct) {
+            return ApiResponse::bad_request("allocation_percent 需在 0-100 之间");
+        }
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -327,52 +333,82 @@ async fn update_resource(
     };
     let now = Utc::now();
 
-    let current = match sqlx::query_scalar::<_, String>(only_own_schema_query!(
+    // 一次读出状态与日期：状态要按状态机校验，日期要跟请求里的增量合起来验先后。
+    let current = match sqlx::query(only_own_schema_query!(
         "pm",
-        "SELECT status FROM pm.project_resources WHERE deleted_at IS NULL AND project_id = $1 AND id = $2"
+        "SELECT status, start_date, end_date FROM pm.project_resources \
+         WHERE deleted_at IS NULL AND project_id = $1 AND id = $2"
     ))
     .bind(project_id)
     .bind(id)
     .fetch_optional(&mut scope)
     .await
     {
-        Ok(Some(s)) => s,
+        Ok(Some(row)) => row,
         Ok(None) => return ApiResponse::not_found("项目资源不存在"),
         Err(e) => {
             tracing::error!("查询项目资源状态失败: {}", e);
             return ApiResponse::server_error("更新项目资源失败");
         }
     };
+    let current_status: String = match current.try_get("status") {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("解析项目资源状态失败: {}", e);
+            return ApiResponse::server_error("更新项目资源失败");
+        }
+    };
+    let current_start: Option<chrono::DateTime<Utc>> = current.try_get("start_date").ok().flatten();
+    let current_end: Option<chrono::DateTime<Utc>> = current.try_get("end_date").ok().flatten();
     let status = match req.status.as_deref() {
         None => None,
         Some(raw) => match ProjectResourceStatus::from_db_str(raw) {
-            Some(next) if next.can_transition_from(&current) => Some(next.as_db_str().to_string()),
+            Some(next) if next.can_transition_from(&current_status) => {
+                Some(next.as_db_str().to_string())
+            }
             Some(_) => return ApiResponse::bad_request("当前状态不允许该流转"),
             None => return ApiResponse::bad_request("无效的项目资源状态"),
         },
     };
+    let eff_start = req.start_date.or(current_start);
+    let eff_end = req.end_date.or(current_end);
+    if let (Some(start), Some(end)) = (eff_start, eff_end) {
+        if end < start {
+            return ApiResponse::bad_request("end_date 不能早于 start_date");
+        }
+    }
+    let resource_name = req
+        .resource_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
 
     // role->resource_type, actual_hours->quantity, actual_cost->cost。
     let result = sqlx::query_as::<_, ProjectResource>(only_own_schema_query!(
         "pm",
         r#"
         UPDATE pm.project_resources
-        SET resource_type = COALESCE($1, resource_type),
-            start_date = COALESCE($2, start_date),
-            end_date = COALESCE($3, end_date),
-            allocation_percent = COALESCE($4, allocation_percent),
-            quantity = COALESCE($5, quantity),
-            cost = COALESCE($6, cost),
-            status = COALESCE($7, status),
-            resource_id = COALESCE($8, resource_id),
-            role = COALESCE($9, role),
-            actual_hours = COALESCE($10, actual_hours),
-            actual_cost = COALESCE($11, actual_cost),
-            updated_at = $12
-        WHERE project_id = $13 AND id = $14 
+        SET resource_name = COALESCE($1, resource_name),
+            unit = COALESCE($2, unit),
+            resource_type = COALESCE($3, resource_type),
+            start_date = COALESCE($4, start_date),
+            end_date = COALESCE($5, end_date),
+            allocation_percent = COALESCE($6, allocation_percent),
+            quantity = COALESCE($7, quantity),
+            cost = COALESCE($8, cost),
+            status = COALESCE($9, status),
+            resource_id = COALESCE($10, resource_id),
+            role = COALESCE($11, role),
+            actual_hours = COALESCE($12, actual_hours),
+            actual_cost = COALESCE($13, actual_cost),
+            updated_at = $14
+        WHERE project_id = $15 AND id = $16 AND deleted_at IS NULL
         RETURNING *
         "#
     ))
+    .bind(&resource_name)
+    .bind(&req.unit)
     .bind(&req.resource_type)
     .bind(req.start_date)
     .bind(req.end_date)

@@ -74,16 +74,32 @@ pub struct CreateResourceRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct UpdateResourceRequest {
+    /// 资源显示名（可改）。早先更新接口没有该字段，改名请求被 serde 静默丢弃。
+    #[serde(default)]
+    pub resource_name: Option<String>,
+    #[serde(default)]
     pub resource_type: Option<String>,
+    #[serde(default)]
+    pub unit: Option<String>,
+    #[serde(default)]
     pub start_date: Option<DateTime<Utc>>,
+    #[serde(default)]
     pub end_date: Option<DateTime<Utc>>,
+    #[serde(default)]
     pub allocation_percent: Option<i32>,
+    #[serde(default)]
     pub quantity: Option<Decimal>,
+    #[serde(default)]
     pub cost: Option<Decimal>,
+    #[serde(default)]
     pub resource_id: Option<String>,
+    #[serde(default)]
     pub role: Option<String>,
+    #[serde(default)]
     pub actual_hours: Option<Decimal>,
+    #[serde(default)]
     pub actual_cost: Option<Decimal>,
+    #[serde(default)]
     pub status: Option<String>,
 }
 
@@ -245,7 +261,9 @@ mod tests {
     #[test]
     fn test_update_resource_request_all_none() {
         let r = UpdateResourceRequest {
+            resource_name: None,
             resource_type: None,
+            unit: None,
             start_date: None,
             end_date: None,
             allocation_percent: None,
@@ -266,7 +284,9 @@ mod tests {
     #[test]
     fn test_update_resource_request_with_values() {
         let r = UpdateResourceRequest {
+            resource_name: Some("张三".to_string()),
             resource_type: Some("human".to_string()),
+            unit: Some("人".to_string()),
             start_date: Some(now()),
             end_date: Some(now()),
             allocation_percent: Some(100),
