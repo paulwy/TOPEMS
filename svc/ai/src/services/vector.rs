@@ -159,7 +159,7 @@ impl VectorService {
             SELECT id, tenant_id, title, file_name, file_path, file_size, mime_type,
                    content_hash, category, tags, description, status,
                    error_message, created_at, updated_at
-            FROM ai.documents WHERE id = $1
+            FROM ai.documents WHERE id = $1 AND deleted_at IS NULL
             "#,
             "plugin_ai"
         ))
@@ -189,6 +189,7 @@ impl VectorService {
                    content_hash, category, tags, description, status,
                    error_message, created_at, updated_at
             FROM ai.documents
+            WHERE deleted_at IS NULL
             ORDER BY created_at DESC
             "#,
             "plugin_ai"
@@ -577,7 +578,7 @@ impl VectorService {
             r#"
             SELECT id, tenant_id, document_id, chunk_index, content, metadata, created_at
             FROM ai.document_chunks
-            WHERE document_id = $1
+            WHERE document_id = $1 AND deleted_at IS NULL
             ORDER BY chunk_index
             "#,
             "plugin_ai"
@@ -607,7 +608,7 @@ impl VectorService {
             r#"
             SELECT id, tenant_id, document_id, chunk_index, content, embedding
             FROM ai.document_chunks
-            WHERE id = $1
+            WHERE id = $1 AND deleted_at IS NULL
             "#,
             "plugin_ai"
         ))
