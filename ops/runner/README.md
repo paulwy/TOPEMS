@@ -101,17 +101,22 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
 | topems-runner-chown.timer | 5min | topems-runner-chown.sh | 修 runner 目录属主 | 在用 |
 | wsl-keepalive-ensure.timer | 60s | （inline） | 保 `wsl-keepalive.service` 存活 | 在用 |
 
-**已停用（2026-12-25 收敛，unit 文件仍保留在仓库作台账）**
+**已删除（2026-12-26：unit 与脚本一并从仓库移除）**
 
-| timer | 停用原因 |
+| timer | 原停用原因 |
 |---|---|
-| topems-runner-sync.timer | 与 `runner-health.sh` 功能完全重复（脚本注释自述"规则与 runner-health.sh v3 一致"），保留 runner-health |
+| topems-runner-sync.timer | 与 `runner-health.sh` 功能完全重复（脚本注释自述「规则与 runner-health.sh v3 一致」），保留 runner-health |
 | topems-lane-heal.timer | 与 `lane-reconcile.sh` 重复（后者每台自跑、天然覆盖全池）；且原脚本含明文口令 |
 
-### 口令处理
+删除依据（逐台复核 8 台，结论一致）：`/etc/systemd/system/` 无这两个 unit、`timers.target.wants/` 无链接、
+`/usr/local/bin/` 无同名脚本、`systemctl list-timers --all` 零命中；仓库内除本 README 与
+`SYSTEMD-INVENTORY.md` 外无任何引用。留着只会让「仓库有、机器没有」这条噪音长期存在。
 
-`topems-lane-heal.sh` 入库前已把 `sshpass -p <明文>` 改为从 `/etc/topems/ssh-pw`（root:root 600）读取，
-失败回落环境变量 `TOPEMS_SSH_PW`，与 `runner-fleet-check.py` 的 `_load_ssh_pw()` 同口径。
+### 口令处理（历史记录，脚本已删除）
+
+`topems-lane-heal.sh` 曾在入库前把 `sshpass -p <明文>` 改为从 `/etc/topems/ssh-pw`（root:root 600）读取，
+失败回落环境变量 `TOPEMS_SSH_PW`。该脚本已于 2026-12-26 随 `topems-lane-heal` 一并删除；
+现行 `runner-fleet-check.py` 的 `_load_ssh_pw()` 仍是同口径。
 
 ### 补充台账（2026-12-25 晚）
 
@@ -148,3 +153,32 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
 
 处置：把 Conflict 处置并入 `runner-health.sh` 的 `conflict_heal()`（10min 启动窗口 + 3min 冲突阈值 + `MAX_HEAL_PER_RUN=1` 限速 + 支持 `--dry-run`），
 随后停用并删除各机 `runner-guard.{service,timer}` 与脚本。能力不丢、自愈层数不增、台账里少一条从未入库的链路。
+
+## 漂移比对（systemd-drift.sh）
+
+`systemd-manifest.tsv` 是 8 台宿主 systemd unit / drop-in 的 sha256 基线，每行
+`path<TAB>hosts<TAB>sha256<TAB>source`：`path` 相对 `/etc/systemd/system`，`hosts` 为 `all` 或逗号分隔宿主名。
+
+```bash
+sudo install -m 644 ops/runner/systemd-manifest.tsv /etc/topems/
+sudo install -m 755 ops/runner/systemd-drift.sh /usr/local/bin/
+systemd-drift.sh --brief          # 只列有问题的台
+systemd-drift.sh --host WS03      # 单台
+```
+
+当前基线：**51 行覆盖 49 个文件，对应 8 台共 186 个实际文件**。其中 14 行为 `all`，其余按角色分布
+（WS04 独有 8 行、WS09 备机 2 行、7 台共有 2 行、WS01/06/08 共有 3 行 …）。
+
+**只读**：只 `sha256sum` + `ls`，不 install、不 `daemon-reload`、不 restart、不 enable。
+
+| 标记 | 含义 |
+|---|---|
+| `DRIFT` | 文件在，sha256 与基线不符（有人改了没入库） |
+| `MISSING` | 基线要求该台装，实际没有 |
+| `EXTRA` | 该台 `/etc/systemd/system` 下有 timer，基线里没有（新加的东西没人管） |
+
+退出码：`0` 全一致、`1` 有任一类问题、`2` 基线缺失或全部主机不可达，可直接当巡检判据。
+
+**基线更新纪律**：改 unit/drop-in 时，先改仓库文件 → `install` 到宿主 → 重算该文件 sha256 写回
+`systemd-manifest.tsv`。三步漏任一步，drift 就会报出来——这是有意的：**基线只能由仓库改动驱动**，
+不允许「照着机器现状回填」。
