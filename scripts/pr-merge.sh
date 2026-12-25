@@ -2,6 +2,8 @@
 # 合并闸门：拒绝「零审批」「存在未解决 CHANGES_REQUESTED」「CI 红」「CI 未完成且本地等价门禁未过」的 PR 进入 main。
 # 用法：scripts/pr-merge.sh <PR号> [--squash|--merge|--rebase] [--repo owner/name] [--require-ci] [--allow-local-gates] [--check-only]
 #       scripts/pr-merge.sh <PR号> --ci-state [--from-file <check-runs.json>]   # 只输出 CI 判定，不做任何合并动作
+#       scripts/pr-merge.sh 0 --selftest   # 离线夹具自证：PR 号位必须先传占位 0，--selftest 不能放首位
+#                                          # （首位会被 $1 当 PR 号消费，裸跑 --selftest 会走进联网分支 404）
 # 紧急放行（三道闸缺一不可）：
 #   TOPEMS_MERGE_BYPASS="原因（≥10 字）" TOPEMS_ALLOW_RULESET_BYPASS=1 scripts/pr-merge.sh <PR号> --admin
 #   1) 规则集豁免通路默认关闭，必须显式 TOPEMS_ALLOW_RULESET_BYPASS=1；
