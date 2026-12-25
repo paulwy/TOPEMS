@@ -487,7 +487,9 @@ pub async fn delete_document(
 pub async fn list_templates(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
 ) -> ApiResponse<Vec<Template>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
@@ -502,7 +504,7 @@ pub async fn list_templates(
         }
     };
     let service = TemplateService::new();
-    match service.list_templates(&mut scope).await {
+    match service.list_templates(&mut scope, tenant_id).await {
         Ok(templates) => ApiResponse::success(templates, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("list_templates", e)),
     }
@@ -521,7 +523,9 @@ pub async fn list_templates(
 pub async fn list_template_categories(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
 ) -> ApiResponse<Vec<String>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
@@ -536,7 +540,7 @@ pub async fn list_template_categories(
         }
     };
     let service = TemplateService::new();
-    match service.list_categories(&mut scope).await {
+    match service.list_categories(&mut scope, tenant_id).await {
         Ok(categories) => ApiResponse::success(categories, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("list_template_categories", e)),
     }
@@ -558,8 +562,10 @@ pub async fn list_template_categories(
 pub async fn get_template(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
     Path(template_id): Path<Uuid>,
 ) -> ApiResponse<Option<Template>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
@@ -574,7 +580,10 @@ pub async fn get_template(
         }
     };
     let service = TemplateService::new();
-    match service.get_template(&mut scope, template_id).await {
+    match service
+        .get_template(&mut scope, tenant_id, template_id)
+        .await
+    {
         Ok(template) => ApiResponse::success(template, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("get_template", e)),
     }
