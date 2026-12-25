@@ -1376,7 +1376,7 @@ pub async fn receive_transfer(
         r#"
         UPDATE wms.transfer_orders SET
             status = $1,
-            received_at = CASE WHEN $1 = $7 THEN $2 ELSE received_at END,
+            received_at = CASE WHEN $7::boolean THEN $2 ELSE received_at END,
             updated_at = $3
         WHERE id = $4 AND tenant_id = $5 AND deleted_at IS NULL AND status = $6
         "#
@@ -1387,7 +1387,7 @@ pub async fn receive_transfer(
     .bind(transfer_id)
     .bind(tenant)
     .bind(TransferOrderStatus::Shipped.as_db_str())
-    .bind(TransferOrderStatus::Received.as_db_str())
+    .bind(unfinished == 0)
     .execute(&mut scope)
     .await;
     match order_updated {
