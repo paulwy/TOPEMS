@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-22T06:50:48.794Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-25T01:13:50.914Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -55,7 +55,7 @@
 | tms | 14 | 38 | 8 |
 | ui | 7 | 27 | 7（该 schema 无任何 status 约束） |
 | web-shared | 65 | 412 | 65（该 schema 无任何 status 约束） |
-| wms | 16 | 58 | 11 |
+| wms | 16 | 59 | 11 |
 | workflow | 12 | 38 | 12（该 schema 无任何 status 约束） |
 
 <details><summary>展开明细</summary>
@@ -218,7 +218,7 @@ active(8)、**cancelled**(6)、**pending**(4)、**in_transit**(4)、inactive(3)�
 
 ### wms
 
-pending(9)、completed(8)、**planned**(6)、**confirmed**(5)、**received**(5)、**shipped**(4)、in_progress(4)、**cancelled**(4)、**picking**(3)、**receiving**(2)、**picked**(2)、**packing**(2)、**quality_check**(1)、active(1)、approved(1)、**created**(1)
+pending(9)、completed(9)、**planned**(6)、**confirmed**(5)、**received**(5)、**shipped**(4)、in_progress(4)、**cancelled**(4)、**picking**(3)、**receiving**(2)、**picked**(2)、**packing**(2)、**quality_check**(1)、active(1)、approved(1)、**created**(1)
 
 ### workflow
 
@@ -332,7 +332,7 @@ active(15)、draft(11)、**running**(3)、inactive(3)、**cancelled**(2)、**pen
 
 ### pm
 
-**pending**(27)、**completed**(21)、**active**(18)、**draft**(16)、**approved**(12)、closed(8)、**in_progress**(7)、**passed**(6)、**cancelled**(5)、**rejected**(5)、**open**(5)、**failed**(3)、**review**(3)、**paid**(2)、**read**(2)、**unread**(2)、**pending_approval**(2)、**unpaid**(1)、**archived**(1)、**s**(1)、**paused**(1)、**resolved**(1)、**overdue**(1)、**backlog**(1)、**generated**(1)、**available**(1)、**in_use**(1)、**maintenance**(1)、**retired**(1)、identified(1)、mitigated(1)、**todo**(1)、**done**(1)、**blocked**(1)
+**pending**(25)、**completed**(19)、**active**(18)、**draft**(16)、**approved**(12)、closed(8)、**in_progress**(7)、**passed**(6)、**cancelled**(5)、**rejected**(5)、**open**(5)、**failed**(3)、**pending_approval**(3)、**review**(3)、**done**(3)、**paid**(2)、**read**(2)、**unread**(2)、**todo**(2)、**unpaid**(1)、**archived**(1)、**s**(1)、**paused**(1)、**resolved**(1)、**overdue**(1)、**backlog**(1)、**generated**(1)、**available**(1)、**in_use**(1)、**maintenance**(1)、**retired**(1)、identified(1)、mitigated(1)、**blocked**(1)
 
 ### portal
 
