@@ -1751,6 +1751,7 @@ mod trend_window_tests {
             start_time: start.map(str::to_string),
             end_time: end.map(str::to_string),
             period: period.map(str::to_string),
+            limit: None,
         }
     }
 
