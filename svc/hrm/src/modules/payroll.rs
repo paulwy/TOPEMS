@@ -1506,6 +1506,7 @@ pub async fn list_payroll_slips(
 mod tests {
     use super::*;
     use bigdecimal::BigDecimal;
+    use std::str::FromStr;
 
     fn now() -> chrono::DateTime<Utc> {
         Utc::now()
