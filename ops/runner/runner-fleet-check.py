@@ -1,0 +1,1068 @@
+#!/usr/bin/env python3
+"""TOPEMS runner 池巡检 / 修复。
+用法: runner-fleet-check.py [--fix] [--quiet]
+退出码: 0 全部正常; 1 有异常(仅检测); 2 有异常且未修复; 3 执行失败
+"""
+import base64
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+# unit 前缀
+PFX = "actions.runner.paulwy-TOPEMS."
+# 所有远端宿主的统一登录凭据：Windows 侧 admin/pc 账号 + 该私钥
+# （WS03/WS07 的 sshd 已改为仅 publickey，admin 口令认证失效）
+SSH_KEY = "/home/tykj/.ssh/id_ws_pool"
+# checkout 失败监测：checkout 挂掉与代码无关，是宿主网络出口/NAT 压力的信号
+CI_WF = "284491369"          # .github/workflows/ci.yml 的 workflow id
+CO_WINDOW_MIN = 60           # 只看最近 1 小时
+CO_THRESHOLD = 3             # 达到 3 个 job 即告警
+# 卡死 worker 监测：跑得久却几乎不吃 CPU，说明卡在某个 step 等待（网络/DB/锁），不是编译慢
+STUCK_MIN = 30               # worker 已运行超过 30 分钟才纳入判断（20 分钟会撞上 setup 阶段）
+STUCK_CPU_PCT = 5.0          # 且瞬时 CPU 占用低于 5% 即告警
+CPU_SAMPLE_SEC = 3           # 采样窗口（秒），取 cgroup usage_usec 增量
+# 2026-12-23 增强：3s 窗口容易撞上「两个包之间的静默间隙」，单看瞬时 CPU 会误判。
+# 每个 unit 落一份 (时间, usage_usec, worker 秒数) 快照，下一轮按区间算「平均吃几核」，
+# 用来区分「等待型」（平均也低，网络/DB/锁）与「编译慢」（瞬时低但区间平均高）。
+CPUWIN_DIR = "/var/tmp/.fleet-cpuwin"
+CW_SPAN_MIN = 10             # 两次快照至少间隔 10 分钟才算增量
+CW_MIN_MIN = 30              # worker 跑满 30 分钟才纳入跨轮统计
+CW_LOW_CORE = 0.5            # 区间平均低于 0.5 核 → 等待型（只告警，不重启）
+HOSTS = [
+    # (显示名, 传输方式, 目标, wsl 发行版)
+    # 2026-12-21 主线切到 100 段万兆（82599 SFP+ 光口），130 段（板载铜口 100Mbps）降为兜底
+    ("WS04", "local", "Ubuntu", None),
+    ("WS01", "pspw", "Ubuntu", "admin@192.168.100.101"),
+    ("WS03", "ps", "Ubuntu-26.04", "admin@192.168.100.103"),
+    ("WS06", "pspw", "Ubuntu", "admin@192.168.100.110"),
+    ("WS07", "ps", "Ubuntu-26.04", "admin@192.168.100.107"),
+    ("WS08", "pspw", "Ubuntu", "admin@192.168.100.108"),
+    ("WS09", "pspw", "Ubuntu", "admin@192.168.100.105"),
+    ("WS10", "wsl", "Ubuntu", "admin@192.168.100.106"),
+]
+# 宿主重装 / 账号改名会让旧账号的 authorized_keys 失效（2026-12-18 WS10 重启后 pc 账号即失效），
+# 主账号采集失败时按顺序回退，回退成功会在 notes 里注明
+HOST_FALLBACK = {
+    "WS01": ["admin@192.168.130.10"],
+    "WS03": ["admin@192.168.130.8"],
+    "WS06": ["admin@192.168.130.5"],
+    "WS07": ["admin@192.168.130.9"],
+    "WS08": ["admin@192.168.130.11"],
+    "WS09": ["admin@192.168.130.3"],
+    "WS10": ["admin@192.168.130.4"],
+}
+# WS01/WS06/WS08/WS09 的 sshd 仍是密码认证、且裸 wsl.exe 在它们的 shell 里不可用，
+# 统一走 pspw（sshpass + wsl.exe 全路径 + stdin）。WS03/WS07 走公钥。
+def _load_ssh_pw():
+    """sshpass 密码来源：/etc/topems/ssh-pw（root:root 600）优先，其次环境变量。
+    2026-12-25 入库前移除明文硬编码，改用受控文件。"""
+    try:
+        with open("/etc/topems/ssh-pw", encoding="utf-8") as f:
+            v = f.read().strip()
+        if v:
+            return v
+    except OSError:
+        pass
+    # 文件是 root:root 600，巡检常以 tykj 身份跑，退一步用 NOPASSWD sudo 读
+    try:
+        r = subprocess.run(["sudo", "-n", "cat", "/etc/topems/ssh-pw"],
+                           capture_output=True, text=True, timeout=10)
+        v = (r.stdout or "").strip()
+        if v:
+            return v
+    except Exception:
+        pass
+    return os.environ.get("TOPEMS_SSH_PW", "")
+
+
+SSH_PW = _load_ssh_pw()
+KNOWN_UNMONITORED = set()
+# sccache 缓存上限（对齐 SCCACHE_CACHE_SIZE），超过 90% 开始淘汰旧分片
+# 各宿主实际生效的 SCCACHE_CACHE_SIZE（2026-12-17 统一后）
+SCCACHE_CAP_MB = 30 * 1024
+# 2026-12-19 按各宿主 `sccache --show-stats` 实际 Max cache size 校正
+# 2026-12-23 按各宿主实际生效的 Max cache size 对齐（wrapper 默认值与 runner .env 已统一）
+# 2026-12-24 二次校正：实测 Max cache size —— WS01=60G（原填 30G，致 35.3G 被误报 118%）
+# WS03/04/06/07/08/09/10 均实测 50G（WS10 早前「未取到」是 distro 名写错：实为 Ubuntu，非 Ubuntu-26.04）
+SCCACHE_CAP_BY_HOST = {"WS01": 30 * 1024, "WS03": 30 * 1024, "WS04": 30 * 1024,
+                       "WS06": 30 * 1024, "WS07": 30 * 1024, "WS08": 30 * 1024,
+                       "WS09": 30 * 1024, "WS10": 30 * 1024}
+# 2026-12-25 复核：8 台 unit 的 SCCACHE_CACHE_SIZE 均=30G，sccache --show-stats 实测
+# Max cache size 均 30 GiB。早前 60G/50G 是巡检表未同步，导致 WS01 用量 27.5G 被低估
+# （按 60G 算 46%，按 30G 算 92%），属漏报，已按 30G 统一。
+SCCACHE_CAP_BY_DIR = {}
+SCCACHE_WARN_PCT = 90.0
+# 2026-12-24：缓存「顶到配置上限」是 sccache 的稳态（自身按 LRU 淘汰、命中率仍 96-99%），
+# 不是故障。>=95% 只做 note；只有真超出配置上限（>105%）才判异常。
+SCCACHE_AT_MAX_PCT = 95.0
+SCCACHE_OVERSHOOT = 105.0
+
+CHECK = r"""
+for f in /etc/systemd/system/__PFX__*.service; do
+  [ -e "$f" ] || continue
+  u=$(basename "$f" .service)
+  short=${u#__PFX__}
+  act=$(systemctl is-active "$u" 2>/dev/null)
+  nr=$(systemctl show "$u" -p NRestarts --value 2>/dev/null)
+  procs=/sys/fs/cgroup/system.slice/$u.service/cgroup.procs
+  ls=0; ww=0; busy=0
+  if [ -r "$procs" ]; then
+    for p in $(cat "$procs" 2>/dev/null); do
+      c=$(tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null)
+      case "$c" in
+        *Runner.Listener*) ls=$((ls+1));;
+        *Runner.Worker*)   ww=$((ww+1)); et=$(ps -o etimes= -p $p 2>/dev/null | tr -d ' '); echo "WK|$short|$p|${et:-0}";;
+        *psql*|*pg_restore*|*pg_dump*|*gzip*)
+           # DB 基线回放 / 解压：psql -q 与 gzip 管道 CPU 极低但属正常等待，不判卡死
+           busy=1;;
+        *rustc*|*cargo*|*tsc*|*typescript*|*esbuild*|*nextest*|*vitest*|*jest*|*pytest*|*pnpm*)
+           ct=$(awk '{print $14+$15}' /proc/$p/stat 2>/dev/null); [ "${ct:-0}" -gt 50 ] && busy=1;;
+        *curl*|*wget*|*install-action*|*cargo-binstall*)
+           et2=$(ps -o etimes= -p $p 2>/dev/null | tr -d ' ')
+           [ "${et2:-0}" -gt 300 ] && echo "DL|$short|$p|$et2|$(echo "$c" | cut -c1-86)";;
+      esac
+    done
+  fi
+  echo "ROW|$short|$act|${nr:-0}|$ls|$ww"
+  echo "BUSY|$short|$busy"
+done
+echo "DISK|$(df -P / | awk 'NR==2{gsub(/%/,"");print $5}')|$(df -P / | awk 'NR==2{print $4}')"
+echo "GHOWN|$(stat -c '%U' /opt/gh 2>/dev/null)|$(stat -c '%U' /opt/gh/preprocessor 2>/dev/null || echo -)"
+SC=/var/tmp/.fleet-sccache
+_now=$(date +%s); _ts=$(stat -c %Y "$SC" 2>/dev/null || echo 0)
+# 慢盘宿主上 du 遍历可能十几分钟：TTL 12h + 单实例，本轮先用缓存值并标注采样年龄
+if [ $((_now - _ts)) -gt 43200 ] && ! pgrep -f "du -sm /home/tykj" >/dev/null 2>&1; then
+  setsid bash -c 'ionice -c3 nice -n 15 du -sm /home/tykj/.cache/sccache /opt/gh/sccache 2>/dev/null > /var/tmp/.fleet-sccache.tmp && mv /var/tmp/.fleet-sccache.tmp /var/tmp/.fleet-sccache' >/dev/null 2>&1 &
+fi
+_h=$(awk '/\.cache\/sccache/{print $1; exit}' "$SC" 2>/dev/null)
+_g=$(awk '/opt\/gh\/sccache/{print $1; exit}' "$SC" 2>/dev/null)
+_age=$(( _ts > 0 ? (_now - _ts) / 60 : -1 ))
+if [ -z "${_h}${_g}" ]; then
+  _o=$(timeout 25 du -sm /home/tykj/.cache/sccache /opt/gh/sccache 2>/dev/null)
+  _h=$(echo "$_o" | awk '/\.cache\/sccache/{print $1; exit}')
+  _g=$(echo "$_o" | awk '/opt\/gh\/sccache/{print $1; exit}')
+  _age=0
+fi
+echo "SCC|${_h}|${_g}|${_age}"
+n=0
+for f in /home/tykj/actions-runner*/_diag/Worker_*.log; do
+  [ -f "$f" ] || continue
+  [ -n "$(find "$f" -maxdepth 0 -mmin -70 2>/dev/null)" ] || continue
+  c=$(grep -c "shut down unexpectedly" "$f" 2>/dev/null)
+  n=$((n + ${c:-0}))
+done
+[ "$n" -gt 0 ] && echo "SCCDOWN|$n"
+for m in /mnt/d /mnt/e /mnt/c; do
+  u=$(df -P "$m" 2>/dev/null | awk 'NR==2{gsub(/%/,"");print $5}')
+  a=$(df -P "$m" 2>/dev/null | awk 'NR==2{print $4}')
+  [ -n "$u" ] && echo "MP|$m|$u|$a"
+done
+ka=$(ps -eo cmd= | sed 's/^[[:space:]]*//' | grep -cE '^(/[^ ]*/)?(sleep (999999|infinity)|tail -f /dev/null)$|ws01-hb\.sh')
+echo "KEEPALIVE|$ka"
+for f in /etc/systemd/system/__PFX__*.service; do
+  [ -e "$f" ] || continue
+  u=$(basename "$f" .service)
+  st=/sys/fs/cgroup/system.slice/$u.service/cpu.stat
+  [ -r "$st" ] && echo "U1|${u#__PFX__}|$(awk '/^usage_usec/{print $2}' $st)"
+done
+sleep __SAMPLE__
+for f in /etc/systemd/system/__PFX__*.service; do
+  [ -e "$f" ] || continue
+  u=$(basename "$f" .service)
+  st=/sys/fs/cgroup/system.slice/$u.service/cpu.stat
+  [ -r "$st" ] && echo "U2|${u#__PFX__}|$(awk '/^usage_usec/{print $2}' $st)"
+done
+sleep __SAMPLE__
+for f in /etc/systemd/system/__PFX__*.service; do
+  [ -e "$f" ] || continue
+  u=$(basename "$f" .service)
+  st=/sys/fs/cgroup/system.slice/$u.service/cpu.stat
+  [ -r "$st" ] && echo "U3|${u#__PFX__}|$(awk '/^usage_usec/{print $2}' $st)"
+done
+sleep __SAMPLE__
+for f in /etc/systemd/system/__PFX__*.service; do
+  [ -e "$f" ] || continue
+  u=$(basename "$f" .service)
+  st=/sys/fs/cgroup/system.slice/$u.service/cpu.stat
+  [ -r "$st" ] && echo "U4|${u#__PFX__}|$(awk '/^usage_usec/{print $2}' $st)"
+done
+# 跨轮算力实耗快照：每 unit 记 (ts, usage_usec, worker_etimes, cpu.max)，下次巡检算区间平均核数
+CW_DIR=__CW_DIR__
+mkdir -p "$CW_DIR" 2>/dev/null
+_n2=$(date +%s)
+for f in /etc/systemd/system/__PFX__*.service; do
+  [ -e "$f" ] || continue
+  u=$(basename "$f" .service); short=${u#__PFX__}
+  st=/sys/fs/cgroup/system.slice/$u.service/cpu.stat
+  [ -r "$st" ] || continue
+  us=$(awk '/^usage_usec/{print $2}' $st 2>/dev/null)
+  [ -n "$us" ] || continue
+  el=0
+  procs=/sys/fs/cgroup/system.slice/$u.service/cgroup.procs
+  if [ -r "$procs" ]; then
+    for p in $(cat "$procs" 2>/dev/null); do
+      c=$(tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null)
+      case "$c" in *Runner.Worker*) el=$(ps -o etimes= -p $p 2>/dev/null | tr -d ' '); break;; esac
+    done
+  fi
+  q=$(tr -s ' ' < /sys/fs/cgroup/system.slice/$u.service/cpu.max 2>/dev/null)
+  pf="$CW_DIR/$short"
+  if [ -r "$pf" ]; then
+    read -r pts pus pel < "$pf" 2>/dev/null
+    if [ -n "$pts" ] && [ "${el:-0}" -gt 0 ] && [ "${pel:-0}" -gt 0 ] && [ "$_n2" -gt "$pts" ] && [ $((_n2 - pts)) -ge 600 ] && [ "$us" -ge "${pus:-0}" ]; then
+      echo "CWU|$short|$el|$((_n2 - pts))|$((us - pus))|$q"
+    fi
+  fi
+  echo "$_n2 $us ${el:-0}" > "$pf"
+done
+"""
+
+
+def _err(s):
+    """滤掉 OpenSSH 的 post-quantum 噪音，只留真正的错误行。"""
+    keep = [l for l in (s or "").splitlines()
+            if "post-quantum" not in l and "store now" not in l and "openssh.com" not in l]
+    return " ".join(keep).strip()[:160]
+
+
+def b64(s: str) -> str:
+    return base64.b64encode(s.encode()).decode()
+
+
+# 2026-12-25 新增：unit drop-in 段落体检（只读）。
+# 缺 [Unit]/[Service] 头的 conf 会被 systemd 整份丢弃（journal 报
+# "Assignment outside of section"），文件里写的限制一条都不生效——
+# WS07 的 zzz-mem.conf 就是这样：写着 MemoryHigh=16G 实际 13G/被忽略。
+DROPIN_AUDIT = r"""
+for d in /etc/systemd/system/actions.runner.paulwy-TOPEMS.*.service.d; do
+  [ -d "$d" ] || continue
+  for f in "$d"/*.conf; do
+    [ -f "$f" ] || continue
+    if ! grep -qm1 -E '^[[:space:]]*\[' "$f" 2>/dev/null; then
+      echo "BADCONF|$(basename "$d")|$(basename "$f")|$(head -1 "$f" | tr -d '\r' | cut -c1-40)"
+    fi
+  done
+done
+echo "AUDITDONE|$(ls -d /etc/systemd/system/actions.runner.paulwy-TOPEMS.*.service.d 2>/dev/null | wc -l)"
+"""
+
+
+def run_remote(kind, target, distro, script):
+    if script and script is not CHECK:
+        # 2026-12-25：支持传入任意远端 bash 脚本（drop-in 体检走这条路）
+        s = script
+    else:
+        s = CHECK.replace("__PFX__", PFX).replace("__SAMPLE__", str(CPU_SAMPLE_SEC)) \
+            .replace("__CW_DIR__", CPUWIN_DIR)
+    if kind == "local":
+        # 脚本本身就跑在 WS04 的 WSL 里，直接本地 bash，别绕过 wsl.exe
+        cmd = ["bash", "-s"]
+        return subprocess.run(cmd, input=s, capture_output=True, text=True, timeout=180)
+    if kind == "wsl":
+        inner = '"C:\\Program Files\\WSL\\wsl.exe" -d %s -u root -- bash -s' % distro
+        cmd = ["ssh", "-i", "/home/tykj/.ssh/id_ws_pool", "-o", "StrictHostKeyChecking=no",
+               "-o", "ConnectTimeout=15", target, inner]
+        return subprocess.run(cmd, input=s, capture_output=True, text=True, timeout=180)
+    if kind == "pspw":
+        # 密码认证 + wsl.exe 全路径：这三台没装公钥，且裸 wsl.exe 在其默认 shell 里不可用
+        inner = '"C:\\Program Files\\WSL\\wsl.exe" -d %s -u root -- bash -s' % distro
+        cmd = ["sshpass", "-p", SSH_PW, "ssh", "-o", "StrictHostKeyChecking=no",
+               "-o", "PreferredAuthentications=password", "-o", "ConnectTimeout=15",
+               target, inner]
+        r = subprocess.run(cmd, input=s.encode(), capture_output=True, timeout=180)
+        return subprocess.CompletedProcess(
+            cmd, r.returncode,
+            (r.stdout or b"").decode("utf-8", "replace"),
+            (r.stderr or b"").decode("utf-8", "replace"))
+    # ps: Windows 宿主，SSH 进 Windows 后拉起 WSL，脚本走 stdin
+    # （旧做法把脚本 base64 塞进 powershell -EncodedCommand，脚本变长后超 8191 命令行上限即失败）
+    inner = 'wsl.exe -d %s -u root -- bash -s' % distro
+    cmd = ["ssh", "-i", SSH_KEY, "-o", "StrictHostKeyChecking=no", "-o", "BatchMode=yes",
+           "-o", "ConnectTimeout=15", target, inner]
+    r = subprocess.run(cmd, input=s.encode(), capture_output=True, timeout=180)
+    if r.returncode == 255 and b"Permission denied" in (r.stderr or b""):
+        # 该机还没装公钥（WS06/WS08）：回退密码认证
+        fb = ["sshpass", "-p", SSH_PW, "ssh", "-o", "StrictHostKeyChecking=no",
+              "-o", "PreferredAuthentications=password", "-o", "ConnectTimeout=15",
+              target, inner]
+        r = subprocess.run(fb, input=s.encode(), capture_output=True, timeout=180)
+    return subprocess.CompletedProcess(
+        cmd, r.returncode,
+        (r.stdout or b"").decode("utf-8", "replace"),
+        (r.stderr or b"").decode("utf-8", "replace"))
+
+
+# 2026-12-24 新增：宿主侧 WSL 会话资源探针。
+# 走「SSH 进 Windows 跑 powershell」这条通道，不依赖 WSL 内层能不能开会话，
+# 所以恰好能在「内层已经 WSAENOBUFS」时给出诊断数据（此前只能报盲区）。
+# 判据来自 12-24 WS07 事故：662 个 root `sleep 999999` 常驻会话 + 333 个 wslhost
+# 残留把会话缓冲区吃光，新会话一律 WSAENOBUFS(10055)；分批杀掉后立即恢复。
+HOST_SESS_PS = (
+    "$hl=@(Get-Process wslhost -ErrorAction SilentlyContinue).Count;"
+    "$sl=@(Get-CimInstance Win32_Process -Filter \"Name='wsl.exe'\" -ErrorAction SilentlyContinue |"
+    " Where-Object {$_.CommandLine -match 'sleep (999999|infinity)'}).Count;"
+    "$sv=(Get-Process wslservice -ErrorAction SilentlyContinue).HandleCount;"
+    "\"SESSION wslhost=$hl sleepers=$sl svc_handles=$sv\""
+)
+SESS_B64 = base64.b64encode(HOST_SESS_PS.encode("utf-16-le")).decode()
+
+
+def host_session(kind, target):
+    """在 Windows 宿主侧数 WSL 会话残留。返回 dict 或 None（取不到就写未取到）。"""
+    tail = "powershell.exe -NoProfile -NonInteractive -EncodedCommand " + SESS_B64
+    if kind == "local":
+        # WS04 的 WSL 设了 appendWindowsPath=false，PATH 里没有 powershell.exe，必须走绝对路径
+        _ps = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+        cmd = [_ps if os.path.exists(_ps) else "powershell.exe",
+               "-NoProfile", "-NonInteractive", "-EncodedCommand", SESS_B64]
+    elif kind == "pspw":
+        cmd = ["sshpass", "-p", SSH_PW, "ssh", "-o", "StrictHostKeyChecking=no",
+               "-o", "PreferredAuthentications=password", "-o", "ConnectTimeout=10",
+               target, tail]
+    else:
+        cmd = ["ssh", "-i", SSH_KEY, "-o", "StrictHostKeyChecking=no", "-o", "BatchMode=yes",
+               "-o", "ConnectTimeout=10", target, tail]
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=25)
+    except Exception:
+        return None
+    out = (r.stdout or b"").decode("utf-8", "replace") if isinstance(r.stdout, bytes) else (r.stdout or "")
+    m = re.search(r"SESSION wslhost=(\d+) sleepers=(\d+) svc_handles=(\d+)", out)
+    if not m:
+        return None
+    return {"wslhost": int(m.group(1)), "sleepers": int(m.group(2)), "svc": int(m.group(3))}
+
+
+
+def fix_local(kind, target, distro, unit_short):
+    """对单台做 start / restart。返回 (ok, msg)。"""
+    script = "u=%s%s\n" % (PFX, unit_short)
+    script += """
+act=$(systemctl is-active "$u" 2>/dev/null)
+command -v systemctl >/dev/null || { echo "no systemd"; exit 1; }
+if [ "$act" != "active" ]; then
+  systemctl reset-failed "$u" 2>/dev/null
+  systemctl start "$u" && echo "STARTED" || echo "START_FAIL"
+  exit 0
+fi
+procs=/sys/fs/cgroup/system.slice/$u.service/cgroup.procs
+ls=0; ww=0
+for p in $(cat "$procs" 2>/dev/null); do
+  c=$(tr '\\0' ' ' < /proc/$p/cmdline 2>/dev/null)
+  case "$c" in
+    *Runner.Listener*) ls=$((ls+1));;
+    *Runner.Worker*)   ww=$((ww+1));;
+  esac
+done
+if [ "$ls" -gt 1 ] && [ "$ww" -eq 0 ]; then
+  systemctl restart "$u" && echo "RESTARTED" || echo "RESTART_FAIL"
+elif [ "$ls" -gt 1 ] && [ "$ww" -ge 1 ]; then
+  echo "BUSY_ORPHAN ls=$ls ww=$ww"
+else
+  echo "NOOP"
+fi
+"""
+    if kind == "local":
+        cmd = ["bash", "-s"]
+        r = subprocess.run(cmd, input=script, capture_output=True, text=True, timeout=120)
+    elif kind == "wsl":
+        inner = '"C:\\Program Files\\WSL\\wsl.exe" -d %s -u root -- bash -s' % distro
+        cmd = ["ssh", "-i", "/home/tykj/.ssh/id_ws_pool", "-o", "StrictHostKeyChecking=no",
+               "-o", "ConnectTimeout=15", target, inner]
+        r = subprocess.run(cmd, input=script, capture_output=True, text=True, timeout=120)
+    elif kind == "pspw":
+        inner = '"C:\\Program Files\\WSL\\wsl.exe" -d %s -u root -- bash -s' % distro
+        cmd = ["sshpass", "-p", SSH_PW, "ssh", "-o", "StrictHostKeyChecking=no",
+               "-o", "PreferredAuthentications=password", "-o", "ConnectTimeout=15",
+               target, inner]
+        r = subprocess.run(cmd, input=script, capture_output=True, text=True, timeout=120)
+    else:
+        inner = 'wsl.exe -d %s -u root -- bash -s' % distro
+        cmd = ["ssh", "-i", SSH_KEY, "-o", "StrictHostKeyChecking=no", "-o", "BatchMode=yes",
+               "-o", "ConnectTimeout=15", target, inner]
+        r = subprocess.run(cmd, input=script.encode(), capture_output=True, timeout=120)
+        if r.returncode == 255 and b"Permission denied" in (r.stderr or b""):
+            # 该机还没装公钥：回退密码认证
+            fb = ["sshpass", "-p", SSH_PW, "ssh", "-o", "StrictHostKeyChecking=no",
+                  "-o", "PreferredAuthentications=password", "-o", "ConnectTimeout=15",
+                  target, inner]
+            r = subprocess.run(fb, input=script.encode(), capture_output=True, timeout=120)
+    if isinstance(r.stdout, bytes):
+        r = subprocess.CompletedProcess(cmd, r.returncode,
+                                        r.stdout.decode("utf-8", "replace"),
+                                        (r.stderr or b"").decode("utf-8", "replace"))
+    out = (r.stdout or "").strip().splitlines()
+    return (out[-1] if out else "EMPTY"), r.returncode
+
+
+def _pull_runners(env):
+    r = subprocess.run(
+        ["/usr/local/bin/gh", "api", "repos/paulwy/TOPEMS/actions/runners?per_page=100"],
+        capture_output=True, text=True, env=env, timeout=90)
+    try:
+        return json.loads(r.stdout).get("runners", [])
+    except Exception:
+        return []
+
+
+_TOKEN_CACHE = {"v": None}
+GH_HOSTS_YML = "/home/tykj/.config/gh/hosts.yml"
+
+
+def _gh_token(user="paulwy"):
+    """取 GitHub token：优先直读 gh 的 hosts.yml（纯本地、毫秒级、无子进程无网络），
+    读不到再退回 gh auth token，并把超时从 60s 收到 20s，避免 gh 偶发挂死拖垮整轮巡检。"""
+    if _TOKEN_CACHE["v"]:
+        return _TOKEN_CACHE["v"]
+    tok = ""
+    try:
+        import yaml
+        with open(GH_HOSTS_YML, "r", encoding="utf-8") as f:
+            cfg = yaml.safe_load(f) or {}
+        host = cfg.get("github.com") or {}
+        users = host.get("users") or {}
+        tok = ((users.get(user) or {}).get("oauth_token") or "").strip()
+        if not tok and (host.get("user") or "") == user:
+            tok = (host.get("oauth_token") or "").strip()
+    except Exception:
+        tok = ""
+    if not tok:
+        try:
+            tok = subprocess.run(
+                ["sudo", "-u", "tykj", "-H", "/usr/local/bin/gh", "auth", "token", "--user", user],
+                capture_output=True, text=True, timeout=20).stdout.strip()
+        except Exception:
+            tok = ""
+    if tok:
+        _TOKEN_CACHE["v"] = tok
+    return tok or None
+
+
+OFFLINE_RECHECK = 3      # 连续采样次数（含首次）
+OFFLINE_INTERVAL = 20    # 采样间隔秒
+
+
+def check_labels():
+    """GitHub 侧标签基线 + 在线状态。
+    非 online 的 runner 连续 3 次、每次间隔 20 秒采样确认（约 40 秒窗口），
+    只有「一直非 online」才算真离线；其中 busy=True 的归入瞬态（worker 仍在跑 job，
+    只是 listener 到 broker 的会话抖动），busy=False 的才算需要关注的真离线。
+    返回 ((缺 io 列表, 真空闲离线列表, 瞬态离线(有 job)列表, 总数, 全部名单), None)。"""
+    tok = _gh_token()
+    if not tok:
+        return None, "取 token 失败（直读 hosts.yml 与 gh 兜底均无结果）"
+    env = dict(os.environ)
+    env["GH_TOKEN"] = tok
+    rs = _pull_runners(env)
+    if not rs:
+        return None, "runners API 返回空"
+    cand = {x["name"] for x in rs if x["status"] != "online"}
+    if cand:
+        for _ in range(OFFLINE_RECHECK - 1):
+            time.sleep(OFFLINE_INTERVAL)
+            rs2 = _pull_runners(env) or rs
+            cand &= {x["name"] for x in rs2 if x["status"] != "online"}
+            rs = rs2
+            if not cand:
+                break
+    busy = {x["name"]: bool(x.get("busy")) for x in rs}
+    off_idle = sorted(n for n in cand if not busy.get(n))
+    off_transient = sorted(n for n in cand if busy.get(n))
+    # 2026-12-23 标签按核密度分层：heavy 机不要求 io，但每台必须带 topems-ci 且至少一个工作类型标签
+    _TYPES = {"io", "heavy", "rust", "tail"} | {"lane-%d" % i for i in range(1, 17)}
+    missing = [x["name"] for x in rs
+               if "topems-ci" not in [l["name"] for l in x["labels"]]
+               or not (_TYPES & {l["name"] for l in x["labels"]})]
+    return (missing, off_idle, off_transient, len(rs), [x["name"] for x in rs]), None
+
+
+def _gh_env():
+    tok = _gh_token()
+    if not tok:
+        return None
+    env = dict(os.environ)
+    env["GH_TOKEN"] = tok
+    return env
+
+
+def _gh(path, env):
+    r = subprocess.run(["/usr/local/bin/gh", "api", path],
+                       capture_output=True, text=True, env=env, timeout=90)
+    try:
+        return json.loads(r.stdout)
+    except Exception:
+        return {}
+
+
+def _utc(s):
+    return datetime.datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+
+
+def check_checkout(env):
+    """近 1 小时内 ok，checkout 步骤失败的 job 数达阈值则告警。
+    checkout 失败与代码无关，通常是宿主网络出口 / WSL NAT 会话压力（16 台共享一个出口的典型症状）。
+    返回 (告警文本或 None, 说明文本)。"""
+    if not env:
+        return None, "GitHub 侧 checkout 检查跳过：无 token"
+    runs = _gh("repos/paulwy/TOPEMS/actions/workflows/%s/runs?status=completed&per_page=20" % CI_WF,
+               env).get("workflow_runs", [])
+    if not runs:
+        return None, "GitHub 侧 checkout 检查跳过：未取到 run 列表"
+    cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=CO_WINDOW_MIN)
+    recent = [r for r in runs
+              if r.get("conclusion") == "failure" and r.get("updated_at") and _utc(r["updated_at"]) >= cutoff]
+    if not recent:
+        return None, "GitHub 侧近 %d 分钟无失败 run" % CO_WINDOW_MIN
+    total = 0
+    hosts = {}
+    for r in recent[:8]:
+        for jb in _gh("repos/paulwy/TOPEMS/actions/runs/%d/jobs?per_page=100" % r["id"], env).get("jobs", []):
+            if jb.get("conclusion") != "failure":
+                continue
+            bad = [s for s in (jb.get("steps") or [])
+                   if s.get("conclusion") == "failure"
+                   and any(k in (s.get("name") or "").lower()
+                           for k in ("checkout", "initialize containers", "set up job"))]
+            if not bad:
+                continue
+            total += 1
+            rn = jb.get("runner_name") or "unassigned"
+            if "ws10" in rn:
+                h = "WS10"
+            elif "ws03" in rn:
+                h = "WS03"
+            elif "ws07" in rn:
+                h = "WS07"
+            elif "ws04-" in rn or "win-" in rn:
+                h = "WS04"
+            else:
+                h = rn
+            hosts[h] = hosts.get(h, 0) + 1
+    if total < CO_THRESHOLD:
+        return None, "GitHub 侧近 %d 分钟 checkout 失败 %d 个（阈值 %d）" % (CO_WINDOW_MIN, total, CO_THRESHOLD)
+    detail = ' '.join("%s×%d" % kv for kv in sorted(hosts.items(), key=lambda x: -x[1]))
+    return ("近 %d 分钟 %d 个 job 卡在 checkout/容器初始化/建 job（%s），疑似该宿主网络出口/NAT 会话压力，非代码问题"
+            % (CO_WINDOW_MIN, total, detail)), \
+           "GitHub 侧近 %d 分钟 checkout 失败 %d 个（%s）" % (CO_WINDOW_MIN, total, detail)
+
+
+COMPACT_LOCK_HOSTS = {"WS07": ("admin@192.168.100.107", r"C:\ProgramData\RunnerMonitor\compact.lock")}
+
+
+def _compacting():
+    """返回正在压缩虚拟盘的宿主名，或 None。避免巡检把 WSL 拉起来打断 diskpart compact。"""
+    for nm, (tgt, lk) in COMPACT_LOCK_HOSTS.items():
+        try:
+            r = subprocess.run(["ssh", "-i", "/home/tykj/.ssh/id_ws_pool", "-o",
+                                "StrictHostKeyChecking=no", "-o", "BatchMode=yes",
+                                "-o", "ConnectTimeout=10", tgt, "cmd /c if exist %s echo LOCK" % lk],
+                               capture_output=True, text=True, timeout=40)
+            if "LOCK" in (r.stdout or ""):
+                return nm
+        except Exception:
+            pass
+    return None
+
+
+def main():
+    _fix_req = "--fix" in sys.argv
+    # 只读模式（2026-12-22 用户要求）：禁止任何 runner 变更动作
+    # start / restart / reset-failed 一律不执行，--fix 仅保留兼容不再生效
+    do_fix = False
+    if _fix_req:
+        print("（只读模式：--fix 已禁用，仅采集与报告，不修改任何 runner）")
+    _busy_host = _compacting()
+    if _busy_host:
+        print("%s 正在压缩虚拟盘（compact.lock 存在），本轮跳过巡检，避免拉起 WSL 打断 diskpart。" % _busy_host)
+        return 0
+    rows, problems, notes, scc = [], [], [], {}
+    wks, cpu1, cpu2, cpu3, cpu4 = {}, {}, {}, {}, {}
+    cw = {}
+    busy_u, dl_stuck = {}, []
+    sccdown = {}
+    scc_age = {}
+    ghowner = {}
+    host_err = {}
+    for name, kind, distro, target in HOSTS:
+        cands = [target] + [t for t in HOST_FALLBACK.get(name, []) if t]
+        r, err = None, "未尝试"
+        for t in cands:
+            try:
+                r = run_remote(kind, t, distro, CHECK)
+            except Exception as e:
+                err = "连接失败: %s" % e
+                continue
+            if r.returncode == 0 or r.stdout.strip():
+                if t != target:
+                    notes.append("%s 主账号 %s 不可用，已回退 %s 采集"
+                                 % (name, target.split("@")[0], t.split("@")[0]))
+                target = t
+                break
+            err = "采集失败 rc=%s %s" % (r.returncode, _err(r.stderr))
+        if r is None or (r.returncode != 0 and not r.stdout.strip()):
+            host_err[name] = err
+            problems.append("%s %s" % (name, err))
+            continue
+        for line in (r.stdout or "").splitlines():
+            if line.startswith("ROW|"):
+                _, short, act, nr, ls, ww = line.split("|")
+                rows.append(dict(host=name, kind=kind, distro=distro, target=target,
+                                 unit=short, active=act, nrestarts=int(nr),
+                                 listeners=int(ls), workers=int(ww)))
+            elif line.startswith("WK|"):
+                _, short, _pid, et = line.split("|")
+                try:
+                    wks[(name, short)] = int(et)
+                except ValueError:
+                    pass
+            elif line.startswith("U1|"):
+                _, short, us = line.split("|")
+                try:
+                    cpu1[(name, short)] = int(us)
+                except ValueError:
+                    pass
+            elif line.startswith("U2|"):
+                _, short, us = line.split("|")
+                try:
+                    cpu2[(name, short)] = int(us)
+                except ValueError:
+                    pass
+            elif line.startswith("U3|"):
+                _, short, us = line.split("|")
+                try:
+                    cpu3[(name, short)] = int(us)
+                except ValueError:
+                    pass
+            elif line.startswith("U4|"):
+                _, short, us = line.split("|")
+                try:
+                    cpu4[(name, short)] = int(us)
+                except ValueError:
+                    pass
+            elif line.startswith("CWU|"):
+                _p = line.split("|")
+                try:
+                    cw[(name, _p[1])] = dict(el=int(_p[2]), span=int(_p[3]),
+                                              usec=int(_p[4]), quota=(_p[5].strip() if len(_p) > 5 else ""))
+                except (IndexError, ValueError):
+                    pass
+            elif line.startswith("BUSY|"):
+                _, short, b = line.split("|")
+                busy_u[(name, short)] = (b == "1")
+            elif line.startswith("DL|"):
+                parts = line.split("|", 4)
+                if len(parts) == 5:
+                    dl_stuck.append((name, parts[1], int(parts[3]), parts[4]))
+            elif line.startswith("GHOWN|"):
+                _p = line.split("|")
+                if len(_p) >= 3:
+                    ghowner[name] = (_p[1] or "-", _p[2] or "-")
+            elif line.startswith("DISK|"):
+                _, use, avail = line.split("|")
+                notes.append("%s 根盘 %s%% 余 %sKB" % (name, use, avail))
+            elif line.startswith("MP|"):
+                _, mp, use, avail = line.split("|")
+                notes.append("%s %s %s%% 余 %sKB" % (name, mp, use, avail))
+                if int(use) >= 90:
+                    problems.append("%s %s 使用率 %s%%（余 %sKB），接近写满" % (name, mp, use, avail))
+            elif line.startswith("KEEPALIVE|"):
+                if line.split("|")[1] == "0":
+                    problems.append("%s WSL 保活进程缺失（实例随时可能被终止）" % name)
+            elif line.startswith("SCCDOWN|"):
+                try:
+                    sccdown[name] = int(line.split("|")[1])
+                except ValueError:
+                    pass
+            elif line.startswith("SCC|"):
+                _p = line.split("|")
+                _, home_mb, gh_mb = _p[0], _p[1], _p[2]
+                try:
+                    scc_age[name] = int(_p[3])
+                except (IndexError, ValueError):
+                    pass
+                for label, v in (("~/.cache", home_mb), ("/opt/gh", gh_mb)):
+                    if v.strip():
+                        try:
+                            scc.setdefault(name, []).append((label, int(v)))
+                        except ValueError:
+                            pass
+
+    # 判定
+    for r in rows:
+        if r["active"] != "active":
+            problems.append("%s %s 未运行(%s)" % (r["host"], r["unit"], r["active"]))
+        elif r["listeners"] == 0:
+            problems.append("%s %s 无 Listener" % (r["host"], r["unit"]))
+        elif r["listeners"] > 1 and r["workers"] == 0:
+            problems.append("%s %s 孤儿 Listener ×%d（无 worker）" % (r["host"], r["unit"], r["listeners"]))
+        elif r["listeners"] > 1 and r["workers"] >= 1:
+            problems.append("%s %s Listener ×%d 且有 worker 在跑（只告警）" % (r["host"], r["unit"], r["listeners"]))
+        if r["nrestarts"] > 0:
+            notes.append("%s %s NRestarts=%d" % (r["host"], r["unit"], r["nrestarts"]))
+
+    # /opt/gh 属主：sccache 以 tykj 运行，目录若被改成 root 所有会无法建 preprocessor/ 直接编译失败
+    for h, (o1, o2) in sorted(ghowner.items()):
+        if o1 not in ("tykj", "-"):
+            problems.append("%s /opt/gh 属主 %s（应为 tykj：sccache 无法建 preprocessor 目录，Rust 编译直接失败）" % (h, o1))
+        elif o2 not in ("tykj",):
+            problems.append("%s /opt/gh/preprocessor 属主 %s（应为 tykj）" % (h, o2))
+
+    # sccache 水位：缓存写满会开始淘汰旧分片，编译命中率随之掉下来
+    for h, n in sorted(sccdown.items()):
+        if n >= 3:
+            problems.append("%s 近 70 分钟 sccache server 掉线 %d 次（编译退化为本地，Rust 构建会被拉长）"
+                            % (h, n))
+        else:
+            notes.append("%s sccache 掉线 %d 次（70 分钟内，可观察）" % (h, n))
+
+    for h, items in sorted(scc.items()):
+        for label, mb in items:
+            cap = SCCACHE_CAP_BY_HOST.get(h, SCCACHE_CAP_MB)
+            pct = mb * 100.0 / cap
+            _age = scc_age.get(h, -1)
+            _tag = "" if _age < 60 else ("（%.0f 小时前采样）" % (_age / 60.0) if _age > 0 else "")
+            notes.append("%s sccache(%s) %.1fG / %.0fG%s" % (h, label, mb / 1024.0, cap / 1024.0, _tag))
+            # 陈旧采样（>60 分钟）不判异常：缓存可能已被回收/重写，误报过一次
+            if pct >= SCCACHE_OVERSHOOT and (_age < 0 or _age < 60):
+                problems.append("%s sccache(%s) 已用 %.1fG，超出配置上限 %.0fG 的 %.0f%%"
+                                "（目录超上限：旧路径残留或上限被改小，需查 sccache --show-stats）"
+                                % (h, label, mb / 1024.0, cap / 1024.0, pct))
+            elif pct >= SCCACHE_AT_MAX_PCT:
+                notes.append("%s sccache(%s) 已到配置上限（%.0f%%，sccache 稳态淘汰，命中率未掉即正常）"
+                             % (h, label, pct))
+
+    # 卡死 worker：跑得久却几乎不吃 CPU —— 是在某个 step 上等（网络/DB/锁），不是编译慢。
+    # 只告警，不重启（可能在跑有效 job，重启会白扔两小时）。
+    # 若 cgroup 里还有 tsc/rustc/cargo 这类活进程，说明只是单核 IO 密集，不判卡死（避免误报）。
+    # 2026-12-23：瞬时低 CPU 一律先用「跨轮区间平均核数」复核，区间也不吃 CPU 才报等待型。
+    cw_rows = []
+    for (h, u), v in cw.items():
+        span = v["span"] or 0
+        if span < CW_SPAN_MIN * 60:
+            continue
+        avg = v["usec"] / (span * 1000000.0)
+        qcore = None
+        _q = (v["quota"] or "").split()
+        if len(_q) == 2 and _q[0] != "max":
+            try:
+                qcore = float(_q[0]) / float(_q[1])
+            except (ValueError, ZeroDivisionError):
+                qcore = None
+        cw_rows.append((h, u, v["el"], avg, qcore, span / 60.0))
+    cw_best = {(x[0], x[1]): x for x in cw_rows}
+
+    longest = (0, "-")
+    for (h, u), el in sorted(wks.items()):
+        if el > longest[0]:
+            longest = (el, "%s %s" % (h, u))
+        if el < STUCK_MIN * 60:
+            continue
+        if busy_u.get((h, u)):
+            continue
+        a, b = cpu1.get((h, u)), cpu2.get((h, u))
+        if a is None or b is None or b < a:
+            continue
+        pct = (b - a) / (CPU_SAMPLE_SEC * 1000000.0) * 100.0
+        # 第二个采样窗口复核，取两者较大值，避免间歇活动被单窗口误判
+        c3, c4 = cpu3.get((h, u)), cpu4.get((h, u))
+        if c3 is not None and c4 is not None and c4 >= c3:
+            pct = max(pct, (c4 - c3) / (CPU_SAMPLE_SEC * 1000000.0) * 100.0)
+        if pct < STUCK_CPU_PCT:
+            _cw = cw_best.get((h, u))
+            if _cw and _cw[3] >= CW_LOW_CORE:
+                notes.append(
+                    "%s %s 瞬时 CPU 仅 %.1f%%，但近 %.0f 分钟区间平均 %.2f 核 —— 属编译/下载间隙，"
+                    "不判卡死" % (h, u, pct, _cw[5], _cw[3]))
+                continue
+            if _cw:
+                problems.append(
+                    "%s %s worker 已跑 %.0f 分钟，瞬时 CPU %.1f%% 且近 %.0f 分钟区间平均仅 %.2f 核"
+                    "（等待型：网络/DB/锁，非算力不足）" % (h, u, el / 60.0, pct, _cw[5], _cw[3]))
+            else:
+                problems.append(
+                    "%s %s worker 已跑 %.0f 分钟，两个 %ds 采样窗口 CPU 最高仅 %.1f%%（疑似卡在某个 "
+                    "step 等待：网络/DB/锁，非编译慢；无跨轮快照可复核）"
+                    % (h, u, el / 60.0, CPU_SAMPLE_SEC, pct))
+
+    # 下载卡住：curl/wget/install-action 跑过 5 分钟基本就是在等重试，直接指向宿主网络出口
+    # 同一次下载会有父子两层进程，按 unit 去重只留最久的那条
+    dl_best = {}
+    for h, u, et, cmd in dl_stuck:
+        if (h, u) not in dl_best or et > dl_best[(h, u)][0]:
+            dl_best[(h, u)] = (et, cmd)
+    for (h, u), (et, cmd) in sorted(dl_best.items()):
+        problems.append("%s %s 的下载进程已阻塞 %.0f 分钟（%s），GitHub 出口可能被限速/断流"
+                        % (h, u, et / 60.0, cmd))
+
+    if longest[0] > 0:
+        notes.append("worker 最长运行 %.0f 分钟（%s）" % (longest[0] / 60.0, longest[1]))
+
+    # 单 job 算力实耗：给每轮一条可对比的「到底吃了几核」
+    _top = sorted([x for x in cw_rows if x[2] >= CW_MIN_MIN * 60], key=lambda x: -x[2])[:4]
+    for h, u, el, avg, qcore, span_min in _top:
+        notes.append("%s %s 算力实耗：近 %.0f 分钟平均 %.2f 核%s，worker 已跑 %.0f 分钟"
+                     % (h, u, span_min, avg,
+                        ("（配额 %.0f 核）" % qcore) if qcore else "（无配额上限）", el / 60.0))
+
+    # 2026-12-24：宿主侧 WSL 会话资源巡检（独立于 WSL 内层，盲区也能给出原因）
+    sess = {}
+    sess_parts = []
+    for _hn, _hk, _hd, _ht in HOSTS:
+        _s = host_session(_hk, _ht)
+        sess[_hn] = _s
+        if _s:
+            sess_parts.append("%s h%d/s%d" % (_hn, _s["wslhost"], _s["sleepers"]))
+    if sess_parts:
+        notes.append("宿主侧 WSL 会话（wslhost/root常驻sleep）：" + " ".join(sess_parts))
+    else:
+        notes.append("宿主侧 WSL 会话：未取到（powershell 通道不可用）")
+    _smiss = [_k for _k, _v in sess.items() if not _v]
+    if _smiss:
+        notes.append("宿主侧会话探针未取到：%s（powershell 通道不可用，该台盲区归因不足）"
+                     % ",".join(_smiss))
+    _hosts_seen = set(r["host"] for r in rows)
+    for _hn, _s in sorted(sess.items()):
+        if not _s:
+            continue
+        if _s["sleepers"] >= 10:
+            problems.append("%s 宿主残留 root 常驻 sleep 会话 %d 个（吃 WSL 会话缓冲区，累积到阈值"
+                            "即新会话 WSAENOBUFS → 巡检盲区；应分批清理，勿直接 wsl --shutdown）"
+                            % (_hn, _s["sleepers"]))
+        elif _s["wslhost"] >= 20:
+            problems.append("%s 宿主残留 wslhost 进程 %d 个（会话中继泄漏，同源风险）"
+                            % (_hn, _s["wslhost"]))
+        if _hn not in _hosts_seen:
+            problems.append("%s 宿主侧 SSH 可达但 WSL 内层一台都采不到（会话资源耗尽型盲区："
+                            "wslhost=%d sleepers=%d；不是掉线，runner 可能仍在跑）"
+                            % (_hn, _s["wslhost"], _s["sleepers"]))
+
+    lab, lab_err = check_labels()
+    if lab_err:
+        notes.append("GitHub 侧标签检查跳过：%s" % lab_err)
+    else:
+        missing, offline, offline_transient, total, names = lab
+        notes.append("GitHub 侧 %d 台注册，标签不合规 %d 台" % (total, len(missing)))
+        if offline_transient:
+            notes.append("瞬态离线（worker 仍在跑 job，仅 listener 会话抖动，不干预）：%s"
+                         % ",".join(offline_transient))
+        covered = {r["unit"] for r in rows}
+        blind = [n for n in names if n not in covered and n not in KNOWN_UNMONITORED]
+        by_host_blind = {}
+        for b in blind:
+            m = re.search(r"topems-(ws\d+)-\d+", b)
+            by_host_blind.setdefault(m.group(1).upper() if m else "其他", []).append(b)
+        for hname, lst in sorted(by_host_blind.items()):
+            why = host_err.get(hname)
+            if why:
+                problems.append("%s 宿主采集失败，%d 台未采到（原因见上条；以 GitHub 侧状态为准）"
+                                % (hname, len(lst)))
+            elif len(lst) == 1:
+                problems.append("%s 在 GitHub 注册但没有任何宿主采集到（巡检盲区）" % lst[0])
+            else:
+                problems.append("%s 共 %d 台在 GitHub 注册但无宿主采集到（巡检盲区）：%s"
+                                % (hname, len(lst),
+                                   " ".join(x.replace("topems-", "") for x in sorted(lst))))
+        gap = sorted((KNOWN_UNMONITORED & set(names)) - covered)
+        if gap:
+            notes.append("未纳入巡检: %s（WS01 WSL 无发行版，待接入）" % ",".join(gap))
+        for m in missing:
+            problems.append("%s 在 GitHub 侧标签不合规（须带 topems-ci 且含 io/heavy/rust 之一）" % m)
+        try:
+            _held = [x.strip() for x in open("/etc/topems/runner-window-hold") if x.strip()]
+        except OSError:
+            _held = []
+        _held_off = [o for o in offline if any(o in h for h in _held)]
+        if _held_off:
+            notes.append("计划内日间收缩（WS04 停机窗口，非故障）：%s" % ",".join(sorted(_held_off)))
+        for o in offline:
+            if o in _held_off:
+                continue
+            problems.append("%s 在 GitHub 侧持续非 online 且无 worker 在跑（%d 次采样确认）"
+                            % (o, OFFLINE_RECHECK))
+
+    ck_msg, ck_note = check_checkout(_gh_env())
+    notes.append(ck_note)
+    if ck_msg:
+        problems.append(ck_msg)
+
+    try:
+        from runner_hw_report import hw_report
+        hw_notes, hw_problems = hw_report()
+        notes.extend(hw_notes)
+        problems.extend(hw_problems)
+    except Exception as e:
+        notes.append("硬件监控读取失败: %s" % e)
+
+    # 130 段增量基线：/var/tmp/.fleet-nic/<host>.json（跨轮状态，只存计数与时间）
+    NIC_DIR = "/var/tmp/.fleet-nic"
+    try:
+        os.makedirs(NIC_DIR, exist_ok=True)
+    except OSError:
+        pass
+    _nic_prev, _nic_new = {}, {}
+    try:
+        for _hf in os.listdir(NIC_DIR):
+            if _hf.endswith(".json"):
+                try:
+                    _nic_prev[_hf[:-5]] = json.load(open(os.path.join(NIC_DIR, _hf)))
+                except Exception:
+                    pass
+    except OSError:
+        pass
+
+    # ---- 130 段（1G 铜缆 = GitHub 出网口）丢包/错包采样（只读）----
+    try:
+        _nic = subprocess.run(["bash", "/home/tykj/bin/runner-nic-check.sh"],
+                              capture_output=True, timeout=240)
+        _out = (_nic.stdout or b"").decode("utf-8", "replace")
+        _nic_hosts = 0
+        for _ln in _out.splitlines():
+            _t = _ln.strip().split("|")
+            if len(_t) < 7:
+                if len(_t) == 2 and _t[1] == "unreachable":
+                    notes.append("%s 130 段网卡采样未取到（ssh/互通通道不可用）" % _t[0])
+                continue
+            _h, _ip, _st, _sp = _t[0], _t[1], _t[2], _t[3]
+            try:
+                _d, _e, _up = int(_t[4]), int(_t[5]), float(_t[6])
+            except ValueError:
+                continue
+            _f27 = _f33 = None
+            if len(_t) >= 9:
+                try:
+                    _f27, _f33 = int(_t[7]), int(_t[8])
+                except ValueError:
+                    _f27 = _f33 = None
+            _nic_hosts += 1
+            # 2026-12-25 口径修正：原实现把「累计计数 / 开机时长」当速率，开机初的一次突发
+            # 会被永久平均成高/h（WS03 的 2265 就是这么报成 1132/h，实际 4 分钟零增量）。
+            # 现在按跨轮采样的计数增量算 增量/h，累计只作对照；无基线时只标「首轮」不判定。
+            _prev = _nic_prev.get(_h)
+            _inc_d = _inc_e = None
+            try:
+                if (_prev and _up >= float(_prev.get("up", 0))
+                        and (time.time() - float(_prev.get("ts", 0))) >= 300
+                        and _d >= int(_prev.get("d", 0)) and _e >= int(_prev.get("e", 0))):
+                    _dt = (time.time() - float(_prev["ts"])) / 3600.0
+                    _inc_d = (_d - int(_prev["d"])) / _dt
+                    _inc_e = (_e - int(_prev["e"])) / _dt
+            except (TypeError, ValueError):
+                _inc_d = _inc_e = None
+            _nic_new[_h] = {"d": _d, "e": _e, "up": _up, "ts": time.time(),
+                            "inc_d": (_inc_d if _inc_d is not None else 0.0),
+                            "inc_e": (_inc_e if _inc_e is not None else 0.0)}
+            _cum_d = _d / _up if _up > 0 else 0.0
+            _cum_e = _e / _up if _up > 0 else 0.0
+            if _inc_d is None:
+                _desc = "%s 130段[%s %s %s] 丢包 %d 错包 %d（首轮无基线，累计/开机 %.0f/%.0f/h）" % (
+                    _h, _ip, _st, _sp, _d, _e, _cum_d, _cum_e)
+            else:
+                _desc = "%s 130段[%s %s %s] 增量 丢包 %.0f/h 错包 %.0f/h（累计 %d/%d，开机 %.1f h）" % (
+                    _h, _ip, _st, _sp, _inc_d, _inc_e, _d, _e, _up)
+            if _f33:
+                _fp = "%s 130段 近24h e1dexpress：100Mbps 建链 %d 次、断链 %d 次 —— 物理层劣化（线缆/水晶头/交换机端口）" % (
+                    _h, _f33, _f27 or 0)
+                if _f33 >= 3 or (_f27 or 0) >= 3:
+                    problems.append(_fp)
+                else:
+                    notes.append(_fp)
+            elif (_f27 or 0) >= 3:
+                notes.append("%s 130段 近24h 断链 %d 次（无 100M 回落，观察）" % (_h, _f27))
+            if _st != "Up":
+                problems.append(_desc + " —— 出网口未 Up，GitHub 连不上必掉线")
+            elif _inc_d is not None and (_inc_e >= 50 or _inc_d >= 200):
+                # 2026-12-25：链路复位窗口（换线/重载/开机）会把累计计数一次性推高，
+                # 单轮高增量不代表持续劣化。要求连续两轮都超阈才判「链路劣化」。
+                try:
+                    _prev_inc = float((_prev or {}).get("inc_d", 0) or 0)
+                except (TypeError, ValueError):
+                    _prev_inc = 0.0
+                if _prev_inc >= 200:
+                    problems.append(_desc + " —— 链路劣化（连续两轮增量口径），易触发 lost communication")
+                else:
+                    notes.append(_desc + "（单轮突发，多为链路复位窗口，观察）")
+            elif _inc_d is not None and (_inc_e >= 10 or _inc_d >= 50):
+                notes.append(_desc + "（偏高，观察）")
+            elif _inc_d is not None and _cum_d >= 200:
+                notes.append(_desc + "（累计偏高但当前零新增，属开机初突发，不判异常）")
+            else:
+                notes.append(_desc)
+        for _h2, _rec in _nic_new.items():
+            try:
+                _tmp = os.path.join(NIC_DIR, _h2 + ".json.tmp")
+                with open(_tmp, "w") as _fh:
+                    json.dump(_rec, _fh)
+                os.replace(_tmp, os.path.join(NIC_DIR, _h2 + ".json"))
+            except OSError:
+                pass
+        if _nic_hosts == 0:
+            notes.append("130 段网卡采样未取到（helper 无输出）")
+    except Exception as e:
+        notes.append("130 段网卡采样失败: %s" % e)
+
+    # ---- unit drop-in 段落体检（只读）----
+    _badconf, _audit_hosts = [], 0
+    for _hn, _kind, _dis, _dst in HOSTS:
+        try:
+            _r3 = run_remote(_kind, _dst, _dis, DROPIN_AUDIT)
+        except Exception:
+            continue
+        _t3 = ((_r3.stdout or "") + "").splitlines()
+        if any(_x.startswith("AUDITDONE|") for _x in _t3):
+            _audit_hosts += 1
+        for _x in _t3:
+            _p3 = _x.split("|")
+            if len(_p3) >= 4 and _p3[0] == "BADCONF":
+                _badconf.append("%s %s/%s 缺 [Unit]/[Service] 段落头（首行: %s）"
+                                % (_hn, _p3[1].replace("actions.runner.paulwy-TOPEMS.", ""),
+                                   _p3[2], _p3[3]))
+    if _badconf:
+        for _b in _badconf:
+            problems.append(_b + " —— 整份 drop-in 被 systemd 丢弃，里面的限制未生效")
+    elif _audit_hosts:
+        notes.append("unit drop-in 段落体检：%d 个宿主、文件头全部合法" % _audit_hosts)
+    else:
+        notes.append("unit drop-in 段落体检未取到（远端通道不可用）")
+
+    print("=== 巡检 %d 台 runner（%d 个宿主）===" % (len(rows), len(HOSTS)))
+    by_host = {}
+    for r in rows:
+        by_host.setdefault(r["host"], []).append(r)
+    for h, lst in by_host.items():
+        act = sum(1 for x in lst if x["active"] == "active")
+        print("  %-5s %2d 台  活跃 %2d  %s" % (h, len(lst), act,
+              " ".join("%s:%s" % (x["unit"].replace("topems-", ""), x["active"][:3]) for x in lst)))
+    for n in notes:
+        print("  · " + n)
+
+    if problems:
+        print("\n=== 异常 %d 项 ===" % len(problems))
+        for p in problems:
+            print("  ! " + p)
+    else:
+        print("\n全部正常")
+
+    if do_fix and problems:
+        print("\n=== 执行修复 ===")
+        tgt = {}
+        for r in rows:
+            if r["active"] != "active" or (r["listeners"] > 1 and r["workers"] == 0) or r["listeners"] == 0:
+                tgt.setdefault((r["kind"], r["distro"], r["target"]), []).append(r["unit"])
+        for (kind, distro, target), units in tgt.items():
+            for u in units:
+                msg, rc = fix_local(kind, target, distro, u)
+                print("  %s %s -> %s (rc=%s)" % (target or "WS04", u, msg, rc))
+
+    if problems and not do_fix:
+        return 1
+    if problems and do_fix:
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
