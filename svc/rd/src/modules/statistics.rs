@@ -8,6 +8,7 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 
 use topems_shared_core::response::ApiResponse;
 
+use crate::models::{ExperimentStatus, FormulaStatus};
 use crate::modules::rd_project_status::RdProjectStatus;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -116,7 +117,7 @@ pub async fn get_statistics(
         }
     };
 
-    let total_experiments_row = sqlx::query_as("SELECT COUNT(*) FROM rs.rs_experiments")
+    let total_experiments_row = sqlx::query_as("SELECT COUNT(*) FROM rs.experiments")
         .fetch_one(&mut **txn)
         .await;
     let total_experiments: (i64,) = match total_experiments_row {
@@ -128,7 +129,8 @@ pub async fn get_statistics(
     };
 
     let pending_experiments_row =
-        sqlx::query_as("SELECT COUNT(*) FROM rs.rs_experiments WHERE status = 'pending'")
+        sqlx::query_as("SELECT COUNT(*) FROM rs.experiments WHERE status = $1")
+            .bind(ExperimentStatus::Planned.as_db_str())
             .fetch_one(&mut **txn)
             .await;
     let pending_experiments: (i64,) = match pending_experiments_row {
@@ -140,7 +142,8 @@ pub async fn get_statistics(
     };
 
     let in_progress_experiments_row =
-        sqlx::query_as("SELECT COUNT(*) FROM rs.rs_experiments WHERE status = 'in_progress'")
+        sqlx::query_as("SELECT COUNT(*) FROM rs.experiments WHERE status = $1")
+            .bind(ExperimentStatus::InProgress.as_db_str())
             .fetch_one(&mut **txn)
             .await;
     let in_progress_experiments: (i64,) = match in_progress_experiments_row {
@@ -152,7 +155,8 @@ pub async fn get_statistics(
     };
 
     let completed_experiments_row =
-        sqlx::query_as("SELECT COUNT(*) FROM rs.rs_experiments WHERE status = 'completed'")
+        sqlx::query_as("SELECT COUNT(*) FROM rs.experiments WHERE status = $1")
+            .bind(ExperimentStatus::Completed.as_db_str())
             .fetch_one(&mut **txn)
             .await;
     let completed_experiments: (i64,) = match completed_experiments_row {
@@ -163,7 +167,7 @@ pub async fn get_statistics(
         }
     };
 
-    let total_formulas_row = sqlx::query_as("SELECT COUNT(*) FROM rs.rs_formulas")
+    let total_formulas_row = sqlx::query_as("SELECT COUNT(*) FROM rs.formulas")
         .fetch_one(&mut **txn)
         .await;
     let total_formulas: (i64,) = match total_formulas_row {
@@ -174,10 +178,10 @@ pub async fn get_statistics(
         }
     };
 
-    let draft_formulas_row =
-        sqlx::query_as("SELECT COUNT(*) FROM rs.rs_formulas WHERE status = 'draft'")
-            .fetch_one(&mut **txn)
-            .await;
+    let draft_formulas_row = sqlx::query_as("SELECT COUNT(*) FROM rs.formulas WHERE status = $1")
+        .bind(FormulaStatus::Draft.as_db_str())
+        .fetch_one(&mut **txn)
+        .await;
     let draft_formulas: (i64,) = match draft_formulas_row {
         Ok(v) => v,
         Err(e) => {
@@ -187,7 +191,8 @@ pub async fn get_statistics(
     };
 
     let approved_formulas_row =
-        sqlx::query_as("SELECT COUNT(*) FROM rs.rs_formulas WHERE status = 'approved'")
+        sqlx::query_as("SELECT COUNT(*) FROM rs.formulas WHERE status = $1")
+            .bind(FormulaStatus::Approved.as_db_str())
             .fetch_one(&mut **txn)
             .await;
     let approved_formulas: (i64,) = match approved_formulas_row {

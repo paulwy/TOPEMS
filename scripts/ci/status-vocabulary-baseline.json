@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T07:31:34.365Z",
+  "generated_at": "2026-12-25T02:29:05.616Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -10008,26 +10008,16 @@
     },
     "rd": {
       "value_count": 26,
-      "occurrences": 91,
+      "occurrences": 86,
       "values": [
         {
           "value": "completed",
-          "count": 17,
+          "count": 16,
           "covered": false,
           "samples": [
             "apps/web/src/components/rd/RsProjectDetailPage.tsx:233",
             "apps/web/src/components/rd/RsProjectDetailPage.tsx:234",
             "apps/web/src/components/rd/RsProjectDetailPage.tsx:394"
-          ]
-        },
-        {
-          "value": "in_progress",
-          "count": 8,
-          "covered": true,
-          "samples": [
-            "svc/rd/src/models/experiment.rs:29",
-            "svc/rd/src/models/project_phase.rs:25",
-            "svc/rd/src/modules/bug_status.rs:39"
           ]
         },
         {
@@ -10041,8 +10031,18 @@
           ]
         },
         {
-          "value": "draft",
+          "value": "in_progress",
           "count": 7,
+          "covered": true,
+          "samples": [
+            "svc/rd/src/models/experiment.rs:29",
+            "svc/rd/src/models/project_phase.rs:25",
+            "svc/rd/src/modules/bug_status.rs:39"
+          ]
+        },
+        {
+          "value": "draft",
+          "count": 6,
           "covered": false,
           "samples": [
             "apps/web/src/components/rd/RsFormulaCreatePage.tsx:158",
@@ -10052,22 +10052,12 @@
         },
         {
           "value": "pending",
-          "count": 7,
+          "count": 6,
           "covered": true,
           "samples": [
             "svc/rd/src/models/project_milestone.rs:176",
             "svc/rd/src/models/project_milestone.rs:23",
             "svc/rd/src/modules/formula.rs:849"
-          ]
-        },
-        {
-          "value": "approved",
-          "count": 5,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/rd/RsFormulaDetailPage.tsx:280",
-            "svc/rd/src/models/formula.rs:28",
-            "svc/rd/src/modules/change_management.rs:58"
           ]
         },
         {
@@ -10088,6 +10078,16 @@
             "svc/rd/src/models/experiment.rs:279",
             "svc/rd/src/models/experiment.rs:28",
             "svc/rd/src/modules/change_management.rs:135"
+          ]
+        },
+        {
+          "value": "approved",
+          "count": 4,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/rd/RsFormulaDetailPage.tsx:280",
+            "svc/rd/src/models/formula.rs:28",
+            "svc/rd/src/modules/change_management.rs:58"
           ]
         },
         {
