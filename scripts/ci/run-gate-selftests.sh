@@ -65,6 +65,9 @@ run "租户上下文 R2（受守卫 Db 池豁免 / 裸池仍判红）" node scri
 run "i18n 硬编码中文扫描器" node scripts/ci/check-i18n.cjs --selftest
 run "allow 名单防腐化" node scripts/ci/check-allowlist-integrity.mjs --selftest
 run "CODEOWNERS 路径 owner 集合 + 别名默认值一致性" node scripts/ci/check-codeowners-paths.mjs --selftest
+run "合并审计审批构成判据（集内/集外 × 零审批/自批/互批/集外批 × 台账对账）" node scripts/ci/merge-audit-criteria.mjs --selftest
+run "并发策略（长跑作业不得被 cancel / 分片必须不取消）" python3 scripts/ci/check-concurrency-policy.py --selftest
+run "runner 标签契约（拼错/孤儿/单点/同集合）" python3 scripts/ci/check-runner-labels.py --selftest
 run "shellcheck 回归防线" bash scripts/ci/check-shellcheck.sh --selftest
 run "gitleaks 全历史守卫" bash scripts/ci/check-gitleaks-full.sh --selftest
 run "业务域运行态探活" bash scripts/dev/domain-probe.sh --selftest
@@ -121,6 +124,9 @@ run "池直连+系统身份" python3 scripts/ci/check-pool-direct-system-scope.p
 run "依赖审计" node scripts/ci/check-dependency-audit.cjs --selftest
 run "OpenAPI 覆盖率" node scripts/ci/check-openapi-coverage.cjs --selftest
 run "RLS 策略形态" bash scripts/ci/check-rls-policy-shape.sh --selftest
+# RLS 策略快照契约：判据是逐字比对，漏掉策略的任一字段就等于「策略被放宽也放行」。
+run "RLS 策略快照契约（逐字/双向/对称）" node scripts/ci/check-rls-policy-snapshot.mjs --selftest
+run "RLS 策略快照生成器（空判据/落盘往返/确定性）" node scripts/ci/gen-rls-policy-snapshot.mjs --selftest
 run "状态目录（CHECK 值解析 + 漂移判据双向）" node scripts/ci/dump-status-checks.mjs --selftest
 run "菜单权限码" node scripts/ci/check-menu-permission-codes.mjs --selftest
 run "test-ignore 必须写原因" node scripts/ci/check-test-ignore-reason.mjs --selftest

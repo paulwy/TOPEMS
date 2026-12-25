@@ -4,21 +4,58 @@
 
 本文所有数字取自 `.github/workflows/ci.yml` 的当前内容，改完 workflow 用 §8 的命令重算，不要手抄旧版数字——2026-12-10 之前这一版抄错了三处（§1 的池台数、§3/§4 的 lane 清单、§6 的 job 分布）。
 
+**池的台数与标签的唯一来源是 `docs/ci/runner-inventory.json`**（逐台登记，`scripts/ci/check-runner-labels.py --check` 在每次 PR 校验，每日还有 API 对账）。本文 §1 的台数是**人读快照**，只用于讲分流逻辑；两者不一致时以 JSON 为准，并把本文改过来——文档里手抄的台数一定会过期，2026-12-24 这一天就过期了两次（46 → 47 台，`rust` 5 → 6 台，`ws01-02` 上线）。
+
 ## 1. 池构成
 
-注册了 29 台（2026-12-13 池 API 实测，全部 `online`）：`topems-win-01…11`、`topems-ws09-01…06`、`topems-ws10-01…12`，均为 WSL2 上的 Ubuntu，系统用户 `tykj`、`$HOME=/home/tykj`。命名里的 `win` / `ws09` / `ws10` 是宿主分组：`win-01…07`、`win-10`、`win-11` 都在 WS04 这一台宿主上，`win-08`/`win-09` 分属另外两台。改池后按 §8 的命令重数，别沿用旧台数。
+注册了 **47 台**（2026-12-24 09:15 UTC 池 API 实测，全部 `online`）：`topems-ws01-01…02`、`topems-ws03-01…08`、`topems-ws04-01…09`、`topems-ws06-01…02`、`topems-ws07-01…04`、`topems-ws08-01…02`、`topems-ws09-01…06`、`topems-ws10-01…14`。全部是 WSL2 上的 Ubuntu，系统用户 `tykj`、`$HOME=/home/tykj`。
 
-标签已从「lane-1 / lane-2 二分」改成「按作业重量分组」，五组并存：
+命名的第一段是**宿主**（`ws01` / `ws03` / `ws04` / `ws06` / `ws07` / `ws08` / `ws09` / `ws10`），第二段是该宿主上的实例序号。2026-12-13 那版写的 `topems-win-01…11` 已经不存在：原来的 `win-*` 是 WS04 上的旧注册名，现统一为 `topems-ws04-01…09`。翻旧日志时注意这两套名字指的是同一批宿主。
+
+标签已从「lane-1 / lane-2 二分」改成「按作业重量分组」，**六组并存**：
 
 | 标签 | label 写法 | 台数 | 承接 |
 |---|---|---|---|
-| `io` | `[self-hosted, linux, x64, topems-ci, io]` | 27 | 12 个 IO / 服务型作业（§3.1） |
-| `heavy` | `[self-hosted, linux, x64, topems-ci, heavy]` | 19 | 7 个 Rust / 编译型作业（§3.2） |
-| `tail` | `[self-hosted, linux, x64, topems-ci, tail]` | 9 | 2 个收尾作业：`ci-fast`、`quality-gate`（§3.3） |
-| `lane-1` | `[self-hosted, linux, x64, topems-ci, lane-1]` | 24 | 7 个长静态门禁（§4.1） |
-| `lane-2` | `[self-hosted, linux, x64, topems-ci, lane-2]` | 24 | 15 个分钟级静态门禁（§4.2） |
+| `io` | `[self-hosted, linux, x64, topems-ci, io]` | 31 | 12 个 IO / 服务型作业（§3.1） |
+| `heavy` | `[self-hosted, linux, x64, topems-ci, heavy]` | 14 | 7 个 Rust / 编译型作业（§3.2） |
+| `tail` | `[self-hosted, linux, x64, topems-ci, tail]` | 14 | 2 个收尾作业：`ci-fast`、`quality-gate`（§3.3） |
+| `lane-1` | `[self-hosted, linux, x64, topems-ci, lane-1]` | 10 | 7 个长静态门禁（§4.1） |
+| `lane-2` | `[self-hosted, linux, x64, topems-ci, lane-2]` | 10 | 15 个分钟级静态门禁（§4.2） |
+| `rust` | `[self-hosted, linux, x64, topems-ci, rust]` | 6 | **Rust Tests 的 10 核/job 子集**。仍是**零引用**：`ci.yml` / `ci-heavy.yml` 及全部 workflow 都没有 job 固定用它（`check-runner-labels.py` 的 RL-3 已登记豁免，等 `rust-test` 真接过来再解除） |
 
-标签组合并不整齐：`win-10` / `win-11` 只带 `tail`（专供收尾，不接重活）；`win-08` / `win-09` 没有 `heavy`；`win-02` 没有 `lane-1`。**并发上限不是固定值，而是「那一刻同时在线、且带该标签的机器数」——`io` 27、`lane-1` / `lane-2` 各 24、`heavy` 19、`tail` 9。** 一台机器同一时刻只跑一个 job，所以池的总并发天花板是 29，重作业的实际天花板是 19。不要拿池 API 的 `status=offline` 判断可用性，它和作业能不能派发是脱钩的，看作业记录（`runner_name` 与 `busy`）才准。
+按宿主看实际标签组合（2026-12-24）：
+
+| 宿主 | 台数 | 自定义标签 |
+|---|---:|---|
+| WS01 | 2 | `rust` |
+| WS03 | 8 | 4× `io,lane-1,lane-2` + 4× `io` |
+| WS04 | 9 | `io`（全部） |
+| WS06 | 2 | `heavy,rust` |
+| WS07 | 4 | `heavy` |
+| WS08 | 2 | `heavy,rust` |
+| WS09 | 6 | `heavy` |
+| WS10 | 14 | 6× `io,lane-1,lane-2,tail` + 8× `io,tail` |
+
+组合并不整齐，三处要点，都是踩过的：
+
+- **`rust` 不是 `heavy` 的子集别名。** 6 台里 `ws06-01/02`、`ws08-01/02` 同时带 `heavy`——一台机器同一时刻只跑一个 job，所以 `rust` 作业是**直接和 `heavy` 抢这 4 台**；而 `ws01-01/02` 只带 `rust`、不带 `heavy`，是 WS01 上的两个实例；按 `#2162` 正文自述，该机跨境链路 SYN 重传 20–30%、曾在 `#10466` 丢过一次 Cargo Test。`#2162` 的现场：同一条 `rust-test` 落到 `ws01-01` 时 `Build tests with nextest` 跑 90 分钟仍未出 `Summary`、整条 run 被 cancel，落到 `ws08-01` 则 90 分钟以上才走完编译。**算 `rust` 的期望值要把 `ws01-01/02` 单独拎出来。**
+- **`tail` 已经和 `io` 重叠。** 14 台全是 WS10 的 `ws10-01…14`，其中 `ws10-01…06` 还带 `lane-1`/`lane-2`、`ws10-07…14` 只带 `io`+`tail`。旧版「`tail` 专供收尾、不接重活、不与 `io`/`heavy` 竞争」的说法已不成立——`ci-fast` 现在要和 `io` 作业抢槽，收尾变慢先查这一条。
+- **`lane-1` / `lane-2` 只在 WS03 与 WS10。** 10 台 = `ws03-01…04` + `ws10-01…06`，其余宿主不带静态门禁标签。
+
+**并发上限不是固定值，而是「那一刻同时在线、且带该标签的机器数」——`io` 31、`lane-1` / `lane-2` 各 10、`heavy` 14、`tail` 14、`rust` 6。** 池的总并发天花板是 47，`heavy` 的实际天花板是 14；`rust` 最多 6 并发，且其中 4 台与 `heavy` 共享。不要拿池 API 的 `status=offline` 判断可用性，它和作业能不能派发是脱钩的，看作业记录（`runner_name` 与 `busy`）才准。
+
+**台数是快照，改池后按下面的命令重数，别沿用本文数字**（2026-12-13 这版写 29 台、2026-12-15 的只读审计 33 台、现在是 47 台——两周涨 14 台，这一行烂得很快）：
+
+```bash
+# 这个接口要 repo admin：hbtykj / topmap163 的 token 都是 403，
+# WS04 上 `gh` 登录的 paulwy（`gh auth status` 的 Active account）可以。
+gh api --paginate 'repos/paulwy/TOPEMS/actions/runners?per_page=100' \
+  --jq '.runners[] | [.name, .status, (.busy|tostring), ([.labels[].name]|join("+"))] | @tsv' | sort
+
+# 标签覆盖（每档台数）
+gh api --paginate 'repos/paulwy/TOPEMS/actions/runners?per_page=100' \
+  --jq '.runners[].labels[].name' | sort | uniq -c | sort -rn
+```
 
 改标签用 `PUT /repos/{owner}/{repo}/actions/runners/{runner_id}/labels`（2026-12-13 实测可用）：只替换自定义标签，`self-hosted` / `Linux` / `X64` 三个只读标签保留，runner 不重启、正在跑的 job 不中断，**不需要 `config.sh remove` + 重新注册**。
 
@@ -26,7 +63,7 @@
 
 ### 共享 HOME 带来的坑
 
-1. **写死路径的缓存会互踩**。`pnpm/action-setup` 的默认 `dest` 是 `~/setup-pnpm`，全池 29 台共用同一目录：一台在 `pnpm install` 里用它的 `worker.js` 下载，另一台正在 `rm -rf` 同一目录 —— 表现为 `MODULE_NOT_FOUND: .../setup-pnpm/node_modules/.pnpm/pnpm@9.15.9/node_modules/pnpm/dist/worker.js` 或 `ENOTEMPTY: directory not empty, rmdir '.../setup-pnpm/...'`。2026-12-10 的两条 main 红门禁（`Frontend Lint`、`Design System Token Check`）就是这个，逐 step 核对下来全是安装期冲突，本地复跑是绿的。现在 15 处 `dest` 已改成 `~/setup-pnpm-${{ runner.name }}`，按 runner 隔离。
+1. **写死路径的缓存会互踩**。`pnpm/action-setup` 的默认 `dest` 是 `~/setup-pnpm`，全池共用同一目录（当时 29 台，现 47 台）：一台在 `pnpm install` 里用它的 `worker.js` 下载，另一台正在 `rm -rf` 同一目录 —— 表现为 `MODULE_NOT_FOUND: .../setup-pnpm/node_modules/.pnpm/pnpm@9.15.9/node_modules/pnpm/dist/worker.js` 或 `ENOTEMPTY: directory not empty, rmdir '.../setup-pnpm/...'`。2026-12-10 的两条 main 红门禁（`Frontend Lint`、`Design System Token Check`）就是这个，逐 step 核对下来全是安装期冲突，本地复跑是绿的。现在 15 处 `dest` 已改成 `~/setup-pnpm-${{ runner.name }}`，按 runner 隔离。
 
    `dest` 只隔离了 pnpm 二进制，**store 是另一层**，默认 `~/.local/share/pnpm/store/v3` 同样全池共享：同宿主多实例并发 `pnpm install` 会把 store 索引写坏，报 `ERR_PNPM_READ_FROM_STORE Unexpected end of JSON input`（`#1590` 的 run `49017274089` 里 `Frontend Gate` 与 4 条 Rust / 扫描 job 同时红，`runner_name` 全落在 `topems-ws10-0*`）。现在 9 个 `pnpm install` 步骤与 7 个带 `cache: 'pnpm'` 的 `setup-node` 步骤成对带 `npm_config_store_dir: ${{ runner.temp }}/../.pnpm-store`——`runner.temp` 是 `_work-N/_temp`，`..` 即 `_work-N`，隔离粒度落在实例上：同实例跨 job 复用所以缓存仍热，不同实例互不可见。**成对是硬约束**：`setup-node` 的 `cache: 'pnpm'` 靠 `pnpm store path` 算目录，install 换了 store 而它不换就永远不命中；新增 job 漏一处直接退回假红。前提是每个实例各有独立 `_work*`，共享就退化成同宿主共享。细节与踩坑见 `known-gate-defects.md` K62。
 2. **`setup-node` 在池上是空转**。所有 `setup-node@v5` 都带 `if: runner.environment == 'github-hosted'` —— 池上被跳过，node 用 runner 自带的 `22.23.5`，`cache: 'pnpm'` 也随之不生效。改下载源（`mirror:` 输入）或改版本号，只影响 hosted。
@@ -43,7 +80,7 @@
   - 落到 `ci.yml` 的写法：这 20 个 job 的 `runs-on` 是 `${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('[...]') }}`，PR 走托管、push 走池；其余 24 个自托管 job 直接写死标签。
 - 同仓守卫 `head.repo.full_name == github.repository` 仍在（`ci.yml` 里 44 处），fork PR 的作业直接跳过，既不进自托管，也不回落 hosted。这是有意的：自托管机器长期在线、复用凭据，不适合跑外部贡献者的代码。
 - 需要 hosted 独有的能力（浏览器、容器、多 OS、Pages 部署），无论触发方式如何，一律 `runs-on: ubuntu-latest`。
-- **`ci-fast` / `quality-gate` 现在钉 `tail` 标签，不再落通用池**。它们 PR 走托管、push 走 `tail`；`tail` 组 9 台（§3.3），保证这两条必过汇总不会因为通用的 `io` / `heavy` 槽被重活占满而排队。
+- **`ci-fast` / `quality-gate` 现在钉 `tail` 标签，不再落通用池**。它们 PR 走托管、push 走 `tail`；`tail` 组 14 台（§3.3，且与 `io` 重叠），保证这两条必过汇总不会因为通用的 `io` / `heavy` 槽被重活占满而排队。
 - 历史沿革：`Detect Changes`（#1284 挪 hosted）、`ci-fast`（#1327 挪 hosted）在 2026-12-11 回到通用池（#1367 / #1370），`quality-gate` 同步回池并补 `timeout-minutes: 20`，起因是托管 runner 在本仓 checkout 系统性 `early EOF`（`docs/database/known-gate-defects.md` K39）。K48 让 47 处 checkout 显式钉 `head.sha` 后该根因消除，K56 才把 PR 侧重新按重量分层。
 
 ## 3. 重作业组：io / heavy / tail
@@ -52,19 +89,19 @@
 
 `db-tests`、`frontend-build`、`frontend-coverage`、`frontend-gate`、`frontend-test`、`frontend-typecheck`、`hrm-setup-smoke`、`lighthouse`、`migration-test`、`security-scan`、`slow-db-startup-test`、`web-form-value-gates`。
 
-判据：要么起 `services:` 容器（pg 类，见 `runner-hardening.md` 第一节），要么必须完整 `pnpm install` / browser 依赖，要么是扫描器。共同点是**重 IO、轻 CPU**，跑在 27 台带 `io` 的机器上，不会挤占 Rust 编译的 CPU。
+判据：要么起 `services:` 容器（pg 类，见 `runner-hardening.md` 第一节），要么必须完整 `pnpm install` / browser 依赖，要么是扫描器。共同点是**重 IO、轻 CPU**，跑在 31 台带 `io` 的机器上，不会挤占 Rust 编译的 CPU。
 
 ### 3.2 `heavy` 的 7 条
 
 `cargo-check`、`cargo-test`、`mes-online-check`、`rust-coverage`、`rust-lint`、`rust-smoke`、`rust-test`。
 
-判据：Rust 编译 / llvm-cov 插桩，单条峰值 8–10 GB 内存、吃满多核。只有 19 台带 `heavy`，**这是全池最紧的一档**：`win-08` / `win-09` 和 `ws09` 整组（6 台）都没有 `heavy` 标签。加 `heavy` 作业前先确认这 19 台扛得住。
+判据：Rust 编译 / llvm-cov 插桩，单条峰值 8–10 GB 内存、吃满多核。只有 **14 台**带 `heavy`（2026-12-24：`ws06` 2 + `ws07` 4 + `ws08` 2 + `ws09` 6），**这是全池最紧的一档**。加 `heavy` 作业前先按 §1 的命令重数——这一档的构成变动最频繁（2026-12-13 这版记的是 19 台，并写「`ws09` 整组没有 `heavy`」；现状是 `ws09` 6 台全带 `heavy`，别信历史数字）。同机核数与单 job 配额见 `runner-hardening.md` 的主机表；按 `#2162` 的采样，`ws09` 是每 job 最少的一档（`ws09-01` 上 55 分钟只吃到 0.29 核 / 配额 4 核），`rust-test` 这种 35 分钟量级的活落上去会拖到 80 分钟以上——`rust`（§1）就是为此拆出来的子集。
 
 ### 3.3 `tail` 的 2 条
 
 `ci-fast`（main 唯一必过 check）、`quality-gate`（收敛判定）。
 
-`ci-fast` 不干活、只汇总：它必须**最后跑、且不能被别的 job 堵住**。所以单独给 `tail` 标签，9 台（`win-01/02/03/10/11`、`ws09-01/02`、`ws10-01/02`）。`win-10` / `win-11` 是 2026-12-13 在 WS04 上新增的专用实例，只带 `topems-ci,tail`，不参与 `io` / `heavy` 竞争。
+`ci-fast` 不干活、只汇总：它必须**最后跑、且不能被别的 job 堵住**。所以单独给 `tail` 标签，**14 台**（2026-12-24：WS10 整组 `ws10-01…14`；其中 `ws10-01…06` 同时带 `lane-1`/`lane-2`、`ws10-07…14` 只带 `io`+`tail`）。注意这 14 台**不是独占槽位**——它们全都带 `io`，收尾 job 会和 `io` 作业抢机器；旧版「`win-10` / `win-11` 只带 `tail`、不参与 `io` / `heavy` 竞争」的形态已经不存在。`ci-fast` 排队变长时先查这一条，再考虑给 `tail` 留独占实例。
 
 **吞吐事实**（2026-12-09 16:43 观测）：单条 `Rust Smoke` 跑过 14 分钟以上，一次 run 的扇出远大于当时可用的并发槽。所以「全是 queued」是容量现实，不是池故障——判故障看 `busy` 与作业是否长期停在 0 步骤，别拿队列长度当指标。
 
@@ -412,3 +449,5 @@ PY
 | 2026-12-20 | #1838 同步 main 后只保留 3 处仍高于 main 的阈值（`mes-online-check` 40→55、`runtime-sql-contract-gate` 45→60、`migration-test` 30→45）。其余 10 个 job main 已更宽（`db-tests` 120、`rust-smoke` 75、`cargo-check` 75、`cargo-test` 60、`openapi-gate` 70、`rust-lint` 45、`hrm-setup-smoke` 45、`lighthouse` 25、`ci-fast` 20、`frontend-build` 15），整包合入会反向收窄、重新制造「跑满阈值被 cancel」 | #1838（维护者代做） |
 | 2026-12-22 | K82：`rust-lint` 45→75（预算表同步改），依据 `openapi-spec-gate` 冷编 54:52；同时给 `rust-lint` 加 preflight/failure 两段宿主快照（loadavg / Runner.Worker / sccache / df / iostat），并把 `pgrep -c … \|\| echo 0` 的「打两行」写法统一为 `ps -eo args \| grep -c '[R]unner.Worker'`，另计「并发 job 工作区数」 | #2023 |
 | 2026-12-22 | K82：`ci-fast` 汇总步骤拆两段——内联 python 只判 K60 结论，rc=2 时由 `scripts/pr-infra-report.sh` 归类（infra / cascade / code / unknown，判据唯一源头），`infra` 且 `CI_FAST_INFRA_ALLOW_GREEN` 未关时放行并打 `infra-red` 标记、写 `infra_red=1`，其余一律红；不带墙钟带、不带 job 白名单。`ci-fast` 权限补到 `contents/actions/checks/pull-requests: read` | 本文 §5.8 / #2043 / K82 台账 |
+| 2026-12-24 | §1 池子快照按 API 重数并对齐 46 台（8 个宿主，`win-*` 命名已并入 `ws04-*`），补 `rust` 档（5 台：`ws01-01` + `ws06-01/02` + `ws08-01/02`，其中 4 台与 `heavy` 重叠）与按宿主的标签矩阵；同步 §2/§3.1/§3.2/§3.3 台数（`io` 31、`heavy` 14、`tail` 14、`lane-*` 各 10），并写明重数需要 repo admin、非 admin token 403 | 本 PR |
+| 2026-12-24 | 台数再对齐 47 台 / `rust` 6 台（`topems-ws01-02` 已上线并带 `rust`），并把台数与标签的**唯一来源**改为 `docs/ci/runner-inventory.json` + `check-runner-labels.py`（PR 门禁）+ 每日 API 对账（`runner-inventory-drift.yml`）。本文台数降级为「人读快照」，冲突时以 JSON 为准 | #2191 / 本 PR |

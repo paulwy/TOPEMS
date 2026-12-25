@@ -148,13 +148,21 @@ const ratingConfig = {
 const ratingOf = (letter: PerformanceReview['rating']) =>
   letter === '-' ? null : ratingConfig[letter];
 
+/** 后端评核进行中状态（draft/pending 为待评估，completed 为已完成，archived 归档） */
+const IN_REVIEW_STATUSES = ['submitted', 'self_reviewed', 'manager_reviewed', 'approved'];
+
 const statusConfig: Record<
   string,
   { label: string; variant: 'warning' | 'info' | 'success' | 'default' }
 > = {
+  draft: { label: i18n.t('hrm.performance_redesign_page.k15'), variant: 'warning' },
   pending: { label: i18n.t('hrm.performance_redesign_page.k15'), variant: 'warning' },
-  in_review: { label: i18n.t('hrm.performance_redesign_page.k16'), variant: 'info' },
+  submitted: { label: i18n.t('hrm.performance_redesign_page.k16'), variant: 'info' },
+  self_reviewed: { label: i18n.t('hrm.performance_redesign_page.k16'), variant: 'info' },
+  manager_reviewed: { label: i18n.t('hrm.performance_redesign_page.k16'), variant: 'info' },
+  approved: { label: i18n.t('hrm.performance_redesign_page.k16'), variant: 'warning' },
   completed: { label: i18n.t('hrm.performance_redesign_page.k17'), variant: 'success' },
+  archived: { label: i18n.t('hrm.performance_redesign_page.k15'), variant: 'default' },
 };
 
 const HrmPerformanceRedesignPage: React.FC = () => {
@@ -360,7 +368,7 @@ const HrmPerformanceRedesignPage: React.FC = () => {
       {
         id: 'in_review',
         label: t('hrm.performance_redesign_page.k16'),
-        badge: reviews.filter((r) => r.status === 'in_review').length,
+        badge: reviews.filter((r) => IN_REVIEW_STATUSES.includes(r.status)).length,
       },
       { id: 'completed', label: t('hrm.performance_redesign_page.k17'), badge: stats.completed },
     ],

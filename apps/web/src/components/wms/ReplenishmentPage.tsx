@@ -268,7 +268,7 @@ const ReplenishmentPage: React.FC = () => {
       {
         label: t('wms.replenishment_page.create_6'),
         icon: <ShoppingCart size={16} />,
-        show: (row) => row.status === 'pending',
+        show: (row) => row.status === 'active',
         onClick: async (row) => {
           const suggestion = row as unknown as ReplenishmentSuggestion;
           await createOrderFromSuggestionMutation.mutateAsync({

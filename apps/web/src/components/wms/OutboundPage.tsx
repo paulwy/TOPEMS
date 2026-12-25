@@ -51,12 +51,14 @@ const OutboundStats: React.FC = () => {
   const stats = React.useMemo(
     () => ({
       total: orders.length,
-      pending: orders.filter((o: { status: string }) => o.status === 'pending').length,
+      pending: orders.filter(
+        (o: { status: string }) => o.status === 'created' || o.status === 'confirmed'
+      ).length,
       picking: orders.filter(
-        (o: { status: string }) => o.status === 'picking' || o.status === 'picked'
+        (o: { status: string }) => o.status === 'picking' || o.status === 'packing'
       ).length,
       completed: orders.filter(
-        (o: { status: string }) => o.status === 'completed' || o.status === 'shipped'
+        (o: { status: string }) => o.status === 'shipping' || o.status === 'completed'
       ).length,
     }),
     [orders]
@@ -286,28 +288,28 @@ export default function OutboundPage() {
         icon: <Check size={16} />,
         onClick: (row) => handleConfirm(row.id as string),
         color: 'info',
-        show: (row) => row.status === 'pending',
+        show: (row) => row.status === 'created',
       },
       {
         label: i18n.t('pages.outbound_page.k25'),
         icon: <ClipboardList size={16} />,
         onClick: (row) => handlePick(row.id as string),
         color: 'info',
-        show: (row) => row.status === 'confirmed' || row.status === 'picking',
+        show: (row) => row.status === 'confirmed',
       },
       {
         label: i18n.t('pages.outbound_page.k26'),
         icon: <Truck size={16} />,
         onClick: (row) => handleShip(row.id as string),
         color: 'warning',
-        show: (row) => row.status === 'picked' || row.status === 'packing',
+        show: (row) => row.status === 'packing',
       },
       {
         label: i18n.t('pages.outbound_page.k27'),
         icon: <Package size={16} />,
         onClick: (row) => handleComplete(row.id as string),
         color: 'success',
-        show: (row) => row.status === 'shipped',
+        show: (row) => row.status === 'shipping',
       },
     ],
     [handleConfirm, handlePick, handleShip, handleComplete]
