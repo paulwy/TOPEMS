@@ -127,6 +127,30 @@ done
 [ "$seen" -eq 0 ] && log "WARN 未匹配到任何单元（prefix=$PREFIX）"
 [ "$ghosts" -gt 0 ] && log "skip $ghosts 个幽灵单元（LoadState!=loaded，单元文件已删）"
 
+# timer 停滞自愈（2026-12-25 加）：SubState=elapsed 表示 NextElapse 已过却从未触发，
+#   systemd 把该 timer 丢了。实测 WS08 docker-health 停在 12:34 达 9.5 小时，
+#   期间 /proc/uptime 与 uptime 完全一致 —— 单调时钟连续，不是时钟跳变，
+#   是同秒内 service 起停导致 NextElapse 基准算错后不再自愈。elapsed 不会自己恢复。
+#   restart timer 可重建 NextElapse；只重启 timer 单元，不影响在跑的 service。
+#   排除 runner-health 自身：边跑边重启自己的 timer 没有意义，且它卡住时本脚本也不会跑。
+TIMER_STUCK=""
+for t in sccache-guard tool-perm-guard docker-health ci-image-prewarm \
+         topems-codeload-upstream-refresh runner-lane-guard topems-runner-watchdog \
+         topems-lane-reconcile topems-mirror-sync runner-health-guard; do
+  systemctl cat "$t.timer" >/dev/null 2>&1 || continue
+  [ "$(systemctl show "$t.timer" -p SubState --value 2>/dev/null)" = "elapsed" ] || continue
+  if [ "$DRY_RUN" = "1" ]; then
+    echo "would restart stuck timer $t.timer (SubState=elapsed)"
+  else
+    systemctl restart "$t.timer" 2>/dev/null && TIMER_STUCK="$TIMER_STUCK $t"
+  fi
+done
+if [ -n "$TIMER_STUCK" ]; then
+  log "restarted stuck timers:$TIMER_STUCK"
+elif [ "$DRY_RUN" = "1" ]; then
+  echo "timer SubState 全部正常（已扫 10 个）"
+fi
+
 # 宿主基线体检：只记录、不修。
 # 必须以 runner 用户（tykj）身份跑 —— git 的四条键写在 /home/tykj/.gitconfig 里，
 # 用 root 跑会读 /root/.gitconfig，八条全报「未设置」，看起来像整片漂移。
