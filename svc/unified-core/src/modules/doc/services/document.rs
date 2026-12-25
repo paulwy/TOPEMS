@@ -92,13 +92,18 @@ impl DocumentService {
         Ok((rows, total))
     }
 
+    /// 文档详情：与 `list_documents` 用同一条显式租户谓词，RLS 只作兜底。
+    ///
+    /// 此前只按 `id` 取行，完全依赖 RLS；测试库或策略被改名/放开时这里会直接读穿租户边界。
     pub async fn get_document(
         &self,
         scope: &mut ScopedTxn<'_>,
         document_id: Uuid,
     ) -> Result<Option<Document>> {
         let row = sqlx::query_as::<_, Document>(
-            r#"SELECT id, tenant_id, title, folder_id, template_id, content, content_type, status, version, tags, description, file_name, file_path, file_size, mime_type, published_at, published_by, archived_at, archived_by, created_by, created_at, updated_at FROM public.core_doc_documents WHERE deleted_at IS NULL AND id = $1"#,
+            r#"SELECT id, tenant_id, title, folder_id, template_id, content, content_type, status, version, tags, description, file_name, file_path, file_size, mime_type, published_at, published_by, archived_at, archived_by, created_by, created_at, updated_at FROM public.core_doc_documents WHERE deleted_at IS NULL AND id = $1 \
+                AND (COALESCE(current_setting('app.rls_system', true), 'off') = 'on' \
+                     OR tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid)"#,
         )
         .bind(document_id)
         .fetch_optional(&mut *scope)
@@ -253,7 +258,7 @@ impl DocumentService {
             SET title = COALESCE($1, title), folder_id = COALESCE($2, folder_id),
                 content = COALESCE($3, content), tags = COALESCE($4, tags),
                 description = COALESCE($5, description), version = $6, updated_at = NOW()
-            WHERE tenant_id = $7 AND id = $8
+            WHERE tenant_id = $7 AND id = $8 AND deleted_at IS NULL
             RETURNING *
             "#,
         )
