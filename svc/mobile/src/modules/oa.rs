@@ -381,12 +381,19 @@ pub async fn create_meeting(
         return ApiResponse::server_error("RLS context missing: 无租户上下文");
     };
     let id = Uuid::new_v4();
-    let start = DateTime::parse_from_rfc3339(&req.start_time)
-        .unwrap_or_else(|_| Utc::now().into())
-        .with_timezone(&Utc);
-    let end = DateTime::parse_from_rfc3339(&req.end_time)
-        .unwrap_or_else(|_| Utc::now().into())
-        .with_timezone(&Utc);
+    // 时间严格解析：非法值直接 400，不再静默退化成 `Utc::now()` 把用户填的时间吃掉
+    // （同文件 `parse_event_timestamp` 的既定口径，`list_calendar_events` 已按此实现）。
+    let start = match parse_event_timestamp(&req.start_time, "start_time") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let end = match parse_event_timestamp(&req.end_time, "end_time") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    if end <= start {
+        return ApiResponse::bad_request("end_time 必须晚于 start_time");
+    }
     let attendees = req
         .attendee_ids
         .map(|ids| serde_json::json!(ids.iter().map(|uid| serde_json::json!({"user_id": uid, "role": "guest", "response": "pending"})).collect::<Vec<_>>()))
@@ -465,6 +472,28 @@ pub async fn update_meeting(
     let video_url = req
         .get("video_url")
         .and_then(|v| v.as_str().map(String::from));
+    // 前端 updateMeeting 传的是 Partial<CreateMeetingRequest>，type/start_time/end_time
+    // 一直在请求体里但旧实现整段丢弃——改时间、改会议类型全部静默无效。
+    let meeting_type = req.get("type").and_then(|v| v.as_str().map(String::from));
+    let start_time = match req.get("start_time").and_then(|v| v.as_str()) {
+        Some(raw) => match parse_event_timestamp(raw, "start_time") {
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
+    };
+    let end_time = match req.get("end_time").and_then(|v| v.as_str()) {
+        Some(raw) => match parse_event_timestamp(raw, "end_time") {
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
+    };
+    if let (Some(s), Some(e)) = (start_time, end_time) {
+        if e <= s {
+            return ApiResponse::bad_request("end_time 必须晚于 start_time");
+        }
+    }
     let Some(tenant_ctx) = topems_shared_auth::middleware::tenant::current_request_tenant() else {
         return ApiResponse::server_error("RLS context missing: 无租户上下文");
     };
@@ -473,13 +502,19 @@ pub async fn update_meeting(
         "mobile",
         "UPDATE mobile.oa_meetings SET title = COALESCE($1, title), description = COALESCE($2, description), \
          status = COALESCE($3, status), location = COALESCE($4, location), video_url = COALESCE($5, video_url), \
-         updated_at = NOW() WHERE id = $6 AND tenant_id = $7 RETURNING *"
+         type = COALESCE($6, type), start_time = COALESCE($7, start_time), end_time = COALESCE($8, end_time), \
+         updated_at = NOW() \
+         WHERE id = $9 AND tenant_id = $10 \
+           AND COALESCE($7, start_time) < COALESCE($8, end_time) RETURNING *"
     ))
     .bind(title)
     .bind(description)
     .bind(status)
     .bind(location)
     .bind(video_url)
+    .bind(meeting_type)
+    .bind(start_time)
+    .bind(end_time)
     .bind(id)
     .bind(tenant_ctx.tenant)
     .fetch_optional(&mut scope)
@@ -487,7 +522,22 @@ pub async fn update_meeting(
     .await
     {
         Ok(Some(m)) => ApiResponse::success(m, "更新成功"),
-        Ok(None) => ApiResponse::not_found("会议不存在"),
+        Ok(None) => {
+            // 区分「会议不存在」与「只改一侧时间导致区间非法」。
+            match sqlx::query_scalar::<_, bool>(only_own_schema_query!(
+                "mobile",
+                "SELECT EXISTS(SELECT 1 FROM mobile.oa_meetings WHERE id = $1 AND tenant_id = $2)"
+            ))
+            .bind(id)
+            .bind(tenant_ctx.tenant)
+            .fetch_one(&mut scope)
+            .await
+            {
+                Ok(true) => ApiResponse::bad_request("end_time 必须晚于 start_time"),
+                Ok(false) => ApiResponse::not_found("会议不存在"),
+                Err(e) => ApiResponse::from(TopemsError::internal("查询失败", e)),
+            }
+        }
         Err(e) => ApiResponse::from(TopemsError::internal("更新失败", e)),
     }
     };
@@ -1765,11 +1815,14 @@ pub async fn create_oa_task(
         return ApiResponse::server_error("RLS context missing: 无租户上下文");
     };
     let id = Uuid::new_v4();
-    let due = req.due_date.and_then(|d| {
-        DateTime::parse_from_rfc3339(&d)
-            .ok()
-            .map(|dt| dt.with_timezone(&Utc))
-    });
+    // 截止时间严格解析：非法值 400，不再 `.ok()` 静默变成「无截止日」。
+    let due = match req.due_date.as_deref() {
+        Some(raw) => match parse_event_timestamp(raw, "due_date") {
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
+    };
     let tags = req
         .tags
         .map(|t| serde_json::json!(t))
@@ -1847,6 +1900,18 @@ pub async fn update_oa_task(
     let assignee = req
         .get("assignee")
         .and_then(|v| v.as_str().map(String::from));
+    // 前端 updateTask 传 Partial<CreateOaTaskRequest & {status}>，这三个字段旧实现整段丢弃。
+    let due_date = match req.get("due_date").and_then(|v| v.as_str()) {
+        Some(raw) => match parse_event_timestamp(raw, "due_date") {
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
+    };
+    let tags = req.get("tags").cloned();
+    let project_id = req
+        .get("project_id")
+        .and_then(|v| v.as_str().map(String::from));
     let Some(tenant_ctx) = topems_shared_auth::middleware::tenant::current_request_tenant() else {
         return ApiResponse::server_error("RLS context missing: 无租户上下文");
     };
@@ -1855,13 +1920,18 @@ pub async fn update_oa_task(
         "mobile",
         "UPDATE mobile.oa_tasks SET title = COALESCE($1, title), description = COALESCE($2, description), \
          status = COALESCE($3, status), priority = COALESCE($4, priority), assignee = COALESCE($5, assignee), \
-         updated_at = NOW() WHERE id = $6 AND tenant_id = $7 RETURNING *"
+         due_date = COALESCE($6::timestamptz, due_date), tags = COALESCE($7::jsonb, tags), \
+         project_id = COALESCE($8, project_id), \
+         updated_at = NOW() WHERE id = $9 AND tenant_id = $10 RETURNING *"
     ))
     .bind(title)
     .bind(description)
     .bind(status)
     .bind(priority)
     .bind(assignee)
+    .bind(due_date)
+    .bind(tags)
+    .bind(project_id)
     .bind(id)
     .bind(tenant_ctx.tenant)
     .fetch_optional(&mut scope)
