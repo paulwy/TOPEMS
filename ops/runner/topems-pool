@@ -154,12 +154,22 @@ def cmd_ls(argv):
         flag = "RETIRED" if cfg.get("retired") else ("yes" if cfg.get("heavy") else "no")
         target_lanes = int(cfg.get("lanes", 0) or 0)
         lanes = target_lanes or 1
-        cpl = float(cfg.get("cores", 0)) / lanes
-        cpl_s = "%.1f" % cpl if cfg.get("cores") else "-"
+        _q = cfg.get("cpu_quota_pct")
+        _phys = float(cfg.get("cores", 0) or 0)
+        if _q:
+            _budget = float(_q) / 100.0
+            cpl = _budget / lanes
+            if _phys and abs(cpl - _phys / lanes) >= 0.05:
+                cpl_s = "%.1f/%.1f" % (cpl, _phys / lanes)
+            else:
+                cpl_s = "%.1f" % cpl
+        else:
+            cpl = _phys / lanes
+            cpl_s = "%.1f" % cpl if _phys else "-"
         if cpl < MIN_CORES_PER_LANE and not cfg.get("retired") and target_lanes:
             cpl_s += "!"
             warn.append("%s 目标 %d 条 lane 只有 %.1f 核/lane（<%.1f）" % (h, target_lanes, cpl, MIN_CORES_PER_LANE))
-        print("%-6s %-16s %5d %5d %6d %6d %-5s %5s" % (h, cfg["ip"], target_lanes, len(mine), online, busy, flag, cpl_s))
+        print("%-6s %-16s %5d %5d %6d %6d %-5s %-9s" % (h, cfg["ip"], target_lanes, len(mine), online, busy, flag, cpl_s))
     target = sum(c.get("lanes", 0) for c in HOSTS.values() if not c.get("retired"))
     print("合计注册 %d 条（pool.yaml 目标 %d 条）" % (total, target))
     for w in warn:
