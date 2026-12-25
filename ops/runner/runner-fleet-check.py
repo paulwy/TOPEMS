@@ -162,6 +162,12 @@ for m in /mnt/d /mnt/e /mnt/c; do
   [ -n "$u" ] && echo "MP|$m|$u|$a"
 done
 ka=$(ps -eo cmd= | sed 's/^[[:space:]]*//' | grep -cE '^(/[^ ]*/)?(sleep (999999|infinity)|tail -f /dev/null)$|ws01-hb\.sh')
+if [ "${ka:-0}" -eq 0 ]; then
+  # 2026-12-25 二修：Restart=always 重启瞬间 ps 看不到 sleep，且 is-active 可能返回
+  # activating（--quiet 判假）→ 兜底失效 → 误报"保活进程缺失"。改为覆盖过渡态。
+  st=$(systemctl is-active wsl-keepalive.service 2>/dev/null)
+  case "$st" in active|activating|reloading) ka=1;; esac
+fi
 echo "KEEPALIVE|$ka"
 for f in /etc/systemd/system/__PFX__*.service; do
   [ -e "$f" ] || continue
