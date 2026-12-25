@@ -64,12 +64,13 @@
 | `After` | 无 | `network-online.target` |
 | timer 抖动 | 无 | `RandomizedDelaySec=60` |
 
-## 已知僵尸（仓库有、8 台都没装）
+## 已清理的僵尸（2026-12-26 删除）
 
-- `topems-lane-heal.service/.timer` — 无任何主机部署，疑为早期设计残留
-- `topems-runner-sync.service/.timer` — 2026-12-25 已全池停用
+- `topems-lane-heal.service/.timer/.sh` — 无任何主机部署，早期设计残留 → 已删除
+- `topems-runner-sync.service/.timer/.sh` — 2026-12-25 全池停用 → 已删除
 
-两者都**没有**从仓库删除，等确认后再处理。
+删除前逐台复核 8 台：`/etc/systemd/system/` 无文件、`timers.target.wants/` 无链接、
+`/usr/local/bin/` 无脚本、`systemctl list-timers --all` 零命中，仓库内无其他引用。
 
 ## 部署方式（手工，尚无 install 脚本）
 
@@ -93,3 +94,16 @@ WS04 是 183B 仓库版。已把 7 台刷成仓库版，8 台 sha 统一为 `2d6
 
 `ci-image-prewarm.timer` 在 WS01 的 `Description` 误写为 `every 6h`（实际 `OnUnitActiveSec=1h`），
 已改为 `hourly`，8 台 sha 统一为 `5cb6de5aa1a8`。
+
+## 漂移比对基线
+
+`systemd-manifest.tsv` 记录每个 unit / drop-in 的期望 sha256 与部署宿主（51 行 / 49 文件 / 8 台 186 个实际文件）。
+改动 unit 后必须同步更新该文件，否则 `systemd-drift.sh` 会报 `DRIFT`。
+
+```bash
+sudo install -m 644 ops/runner/systemd-manifest.tsv /etc/topems/
+sudo install -m 755 ops/runner/systemd-drift.sh /usr/local/bin/
+systemd-drift.sh --brief
+```
+
+脚本只读，退出码 0/1/2 可直接当巡检判据。详见 `README.md` 的「漂移比对」一节。
