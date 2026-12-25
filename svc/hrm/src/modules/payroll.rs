@@ -1506,7 +1506,6 @@ pub async fn list_payroll_slips(
 mod tests {
     use super::*;
     use bigdecimal::BigDecimal;
-    use std::str::FromStr;
 
     fn now() -> chrono::DateTime<Utc> {
         Utc::now()
@@ -1781,7 +1780,7 @@ mod payroll_source_db_tests {
     }
 
     fn bd(s: &str) -> BigDecimal {
-        BigDecimal::from_str(s).expect("金额字面量")
+        std::str::FromStr::from_str(s).expect("金额字面量")
     }
 
     #[allow(clippy::too_many_arguments)]
