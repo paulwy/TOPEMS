@@ -108,7 +108,7 @@ const PmResourcePage: React.FC = () => {
           const q = String(params.search).toLowerCase();
           items = items.filter(
             (r) =>
-              r.resource_id.toLowerCase().includes(q) ||
+              (r.resource_id ?? '').toLowerCase().includes(q) ||
               (r.resource_service?.toLowerCase().includes(q) ?? false) ||
               r.resource_type.toLowerCase().includes(q)
           );
