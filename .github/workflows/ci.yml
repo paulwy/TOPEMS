@@ -1431,9 +1431,12 @@ jobs:
     needs: changes
     if: ((github.event_name != 'push' || github.ref_type != 'branch' || github.ref == 'refs/heads/main') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs_contract == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]
-    # 75m：2026-12-21 冷缓存实测 Build openapi-gen 单步 3289s（54:52）就撑满 55m 被 cancel，
-    # 5 个门全部 skipped；冷编上限未知，按 warm 1181s 与本次 3289s 的区间留到 75m（K81 处置三）。
-    timeout-minutes: 75
+    # 120m：2026-12-21 冷缓存实测 Build openapi-gen 单步 3289s（54:52），当日按 75m 兜底；
+    # 2026-12-25 三次实测证伪 75m——ws10-02（14 lane 抢 20 核、CPUQuota 300%）上两次都在
+    # Build openapi-gen 跑满 74 分钟被 cancel（job 159912482630 / 159969149483），第三次落到
+    # ws03-01（8 lane / 20 核）60 分钟全程通过（job 160005509721）。上限按「慢档宿主 + 冷缓存」
+    # 定到 120m；这是 job 级上限，5 个门自身仍是每门 8 分钟的短活（K81 处置三）。
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
         with:
