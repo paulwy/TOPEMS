@@ -7,6 +7,7 @@
 #   4) COUNT 只用于告警：enabled 数低于 COUNT 时记 WARN，不改状态
 CONF=/etc/topems-runner-sync.conf
 LOG=/var/log/topems-runner-sync.log
+# shellcheck source=/dev/null
 [ -r "$CONF" ] && . "$CONF"
 COUNT=${COUNT:-0}
 host=$(hostname | tr 'A-Z' 'a-z')

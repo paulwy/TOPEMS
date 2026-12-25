@@ -14,7 +14,6 @@ say(){ echo "$(date '+%F %T') $*" >> "$LOG"; }
 LIST=$(sudo -n -u tykj -H gh api "repos/paulwy/TOPEMS/actions/runners?per_page=100" --jq '.runners[].name' 2>/dev/null)
 if [ -z "$LIST" ]; then say "WARN GitHub 列表获取失败，跳过"; exit 0; fi
 TOK=""
-for h in ws01 ws03 ws06 ws08 ws09 ws10; do :; done
 ssh_of(){ case $1 in
   ws10) echo "sudo -n -u tykj -H ssh -i /root/.ssh/id_ed25519_topems -o BatchMode=yes -o StrictHostKeyChecking=no -o ConnectTimeout=12 -o LogLevel=ERROR admin@192.168.100.106";;
   ws03|ws07) echo "sudo -n -u tykj -H ssh -o BatchMode=yes -o ConnectTimeout=12 -o LogLevel=ERROR admin@192.168.100.$([ "$1" = ws03 ] && echo 103 || echo 107)";;

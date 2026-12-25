@@ -9,7 +9,7 @@ note() { echo "$(date '+%F %T') $*" >> "$LOG"; }
 if ! docker info >/dev/null 2>&1; then
   note "docker down, starting"
   systemctl start docker 2>>"$LOG"
-  for i in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 1; done
+  for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 1; done
   if docker info >/dev/null 2>&1; then
     note "docker up: $(docker info --format '{{.ServerVersion}}')"
   else
