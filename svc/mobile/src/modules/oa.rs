@@ -227,26 +227,53 @@ pub async fn list_meetings(
             return ApiResponse::server_error("数据库作用域创建失败");
         }
     };
+    // 过滤条件：日期范围非法直接 400（与 list_calendar_events 同口径）。
+    let start_date = match parse_calendar_date(q.start_date.as_deref(), "start_date") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let end_date = match parse_calendar_date(q.end_date.as_deref(), "end_date") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    if let (Some(from), Some(to)) = (start_date, end_date) {
+        if from > to {
+            return ApiResponse::bad_request("start_date 不能晚于 end_date");
+        }
+    }
+    let status_filter = q.status.filter(|s| !s.trim().is_empty());
     let page = q.page.unwrap_or(1).max(1);
     let page_size = q.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
     let __mobile_response = {
         match sqlx::query_as::<_, OaMeeting>(only_own_schema_query!(
             "mobile",
-            "SELECT * FROM mobile.oa_meetings WHERE ($1::text IS NULL OR status = $1) \
-         ORDER BY start_time DESC LIMIT $2 OFFSET $3"
+            "SELECT * FROM mobile.oa_meetings WHERE deleted_at IS NULL \
+             AND ($1::text IS NULL OR status = $1) \
+             AND ($2::date IS NULL OR start_time::date >= $2) \
+             AND ($3::date IS NULL OR start_time::date <= $3) \
+             ORDER BY start_time DESC LIMIT $4 OFFSET $5"
         ))
-        .bind(q.status)
+        .bind(&status_filter)
+        .bind(start_date)
+        .bind(end_date)
         .bind(page_size)
         .bind(offset)
         .fetch_all(&mut scope)
         .await
         {
             Ok(rows) => {
+                // 与列表同条件计数：否则带筛选时 total 是全表数，前端分页器会按总数翻页。
                 let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                     "mobile",
-                    "SELECT COUNT(*) FROM mobile.oa_meetings"
+                    "SELECT COUNT(*) FROM mobile.oa_meetings WHERE deleted_at IS NULL \
+                     AND ($1::text IS NULL OR status = $1) \
+                     AND ($2::date IS NULL OR start_time::date >= $2) \
+                     AND ($3::date IS NULL OR start_time::date <= $3)"
                 ))
+                .bind(&status_filter)
+                .bind(start_date)
+                .bind(end_date)
                 .fetch_one(&mut scope)
                 .await
                 {
@@ -1587,29 +1614,47 @@ pub async fn list_oa_tasks(
             return ApiResponse::server_error("数据库作用域创建失败");
         }
     };
+    // 空串按「不筛选」处理：前端清空下拉常传空字符串，按字面值匹配会返回 0 条。
+    let status_filter = q.status.filter(|s| !s.trim().is_empty());
+    let priority_filter = q.priority.filter(|s| !s.trim().is_empty());
+    let assignee_filter = q.assignee.filter(|s| !s.trim().is_empty());
+    let project_filter = q.project_id.filter(|s| !s.trim().is_empty());
     let page = q.page.unwrap_or(1).max(1);
     let page_size = q.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
     let __mobile_response = {
         match sqlx::query_as::<_, OaTask>(only_own_schema_query!(
             "mobile",
-            "SELECT * FROM mobile.oa_tasks WHERE ($1::text IS NULL OR status = $1) \
-         AND ($2::text IS NULL OR priority = $2) \
-         ORDER BY created_at DESC LIMIT $3 OFFSET $4"
+            "SELECT * FROM mobile.oa_tasks WHERE deleted_at IS NULL \
+             AND ($1::text IS NULL OR status = $1) \
+             AND ($2::text IS NULL OR priority = $2) \
+             AND ($3::text IS NULL OR assignee = $3) \
+             AND ($4::text IS NULL OR project_id = $4) \
+             ORDER BY created_at DESC LIMIT $5 OFFSET $6"
         ))
-        .bind(q.status)
-        .bind(q.priority)
+        .bind(&status_filter)
+        .bind(&priority_filter)
+        .bind(&assignee_filter)
+        .bind(&project_filter)
         .bind(page_size)
         .bind(offset)
         .fetch_all(&mut scope)
         .await
         {
             Ok(rows) => {
-                // 纯翻页计数：失败不影响列表内容，但必须显形。
+                // 与列表同条件计数：否则带筛选时 total 是全表数。
                 let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                     "mobile",
-                    "SELECT COUNT(*) FROM mobile.oa_tasks"
+                    "SELECT COUNT(*) FROM mobile.oa_tasks WHERE deleted_at IS NULL \
+                     AND ($1::text IS NULL OR status = $1) \
+                     AND ($2::text IS NULL OR priority = $2) \
+                     AND ($3::text IS NULL OR assignee = $3) \
+                     AND ($4::text IS NULL OR project_id = $4)"
                 ))
+                .bind(&status_filter)
+                .bind(&priority_filter)
+                .bind(&assignee_filter)
+                .bind(&project_filter)
                 .fetch_one(&mut scope)
                 .await
                 {
@@ -1980,27 +2025,32 @@ pub async fn list_announcements(
             return ApiResponse::server_error("数据库作用域创建失败");
         }
     };
+    // 空串按「不筛选」处理（前端清空下拉常传空字符串）。
+    let priority_filter = q.priority.filter(|s| !s.trim().is_empty());
     let page = q.page.unwrap_or(1).max(1);
     let page_size = q.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
     let __mobile_response = {
         match sqlx::query_as::<_, OaAnnouncement>(only_own_schema_query!(
             "mobile",
-            "SELECT * FROM mobile.oa_announcements WHERE ($1::text IS NULL OR priority = $1) \
-         ORDER BY published_at DESC LIMIT $2 OFFSET $3"
+            "SELECT * FROM mobile.oa_announcements WHERE deleted_at IS NULL \
+             AND ($1::text IS NULL OR priority = $1) \
+             ORDER BY published_at DESC LIMIT $2 OFFSET $3"
         ))
-        .bind(q.priority)
+        .bind(&priority_filter)
         .bind(page_size)
         .bind(offset)
         .fetch_all(&mut scope)
         .await
         {
             Ok(rows) => {
-                // 纯翻页计数：失败不影响列表内容，但必须显形。
+                // 与列表同条件计数：否则带筛选时 total 是全表数。
                 let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                     "mobile",
-                    "SELECT COUNT(*) FROM mobile.oa_announcements"
+                    "SELECT COUNT(*) FROM mobile.oa_announcements WHERE deleted_at IS NULL \
+                     AND ($1::text IS NULL OR priority = $1)"
                 ))
+                .bind(&priority_filter)
                 .fetch_one(&mut scope)
                 .await
                 {
