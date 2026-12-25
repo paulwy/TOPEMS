@@ -1864,7 +1864,11 @@ pub async fn start_anomaly_handling_approval(
         Ok(uid) => uid,
         Err(_) => return ApiResponse::unauthorized("无效的用户身份"),
     };
-    let record_id = uuid::Uuid::parse_str(&id).unwrap_or_default();
+    // 非法 id 早退 400：nil 会让审批行与审计日志挂到不存在的异常预警上。
+    let record_id = match uuid::Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的异常预警ID"),
+    };
     let approval_id = match create_approval_and_log_db(
         &state.db,
         "anomaly_alert",
@@ -1909,7 +1913,11 @@ pub async fn approve_anomaly_handling(
         return e;
     }
     // 校验 approval_id 与版本，执行 acknowledged→handling 转换并写入 audit log
-    let record_id = uuid::Uuid::parse_str(&id).unwrap_or_default();
+    // 非法 id 早退 400：nil 会让审批行与审计日志挂到不存在的异常预警上。
+    let record_id = match uuid::Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的异常预警ID"),
+    };
     if let Err(e) = execute_transition_and_log_db(
         &state.db,
         None,
@@ -1955,7 +1963,11 @@ pub async fn reject_anomaly_handling(
         return e;
     }
     // 校验 approval_id 与版本，记录驳回并写入 audit log
-    let record_id = uuid::Uuid::parse_str(&id).unwrap_or_default();
+    // 非法 id 早退 400：nil 会让审批行与审计日志挂到不存在的异常预警上。
+    let record_id = match uuid::Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的异常预警ID"),
+    };
     if let Err(e) = reject_and_log_db(
         &state.db,
         "anomaly_alert",
