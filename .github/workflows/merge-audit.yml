@@ -20,6 +20,16 @@ name: Merge Audit
 #     才会走到 alias-mutual 分支。
 #   - 作者本人批准不计；路径 owner 集合以 .github/CODEOWNERS 为准。
 #
+# 路径 owner 交集（2026-12-24 follow-up）：审批构成合规之后再补一道断言——独立批准人集合必须与
+# 变更路径的 owner 集合有交集。判据实现在 scripts/ci/check-codeowners-paths.mjs 的
+# judgeApprovers()（`--approvers` 模式），**pattern 语义全仓只有那一份**，本 workflow 用
+# sparse checkout 取该脚本后 `node ... --json` 调用，绝不复刻解析（两套实现各判各的正是
+# P2-1 当初担心的漂移点）。单 owner 路径（作者即 owner，结构上拿不到第三方 owner 复审）
+# 只记 `单 owner 豁免路径` 一行，由 §bypass 双锁 + 台账覆盖，不重复拦。
+# 为什么需要它：「只判有人批」时，前端 owner 批后端 / 运维 / `.github` 改动，审计里合规、
+# ruleset 那边也因 owner 集合确实含这个人而放行，两处都不报。
+# 判据跑不起来（脚本缺失 / JSON 解析失败）按 fail-closed 处理：开单写明「判据执行失败」。
+#
 # 台账对账（待办 C 轻量口径）：作者集外、缺独立评审时，先查 merge-bypass 台账——原因列带
 # §bypass 双锁标记的登记行视为合规旁路（单 owner 路径作者本人无第二 code owner 可批，走双锁
 # 留痕），备注不开单；未登记（或 CI 补账行无标记）才开单。零审批 / 自批 / 集内互批是硬违规，
@@ -82,6 +92,17 @@ jobs:
       # 与 scripts/pr-merge.sh 的 SELF_ALIAS 同源；仓库变量可覆盖。当前为空（四账号皆独立）。
       SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || '' }}
     steps:
+      # 取判据实现本体与 CODEOWNERS：审计要判「批准人 ∩ 变更路径 owner」，pattern 语义只信
+      # scripts/ci/check-codeowners-paths.mjs 那一份，workflow 里不复刻解析（复刻即漂移）。
+      # sparse 只拉两个目录，秒级；persist-credentials=false，审计不需要写权限。
+      - name: Checkout（sparse：CODEOWNERS + scripts/ci）
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            .github/CODEOWNERS
+            scripts/ci
+          persist-credentials: false
+
       - name: Audit（合规静默，不合规开单；重扫定案台账旁路）
         uses: actions/github-script@v7
         with:
@@ -214,6 +235,51 @@ jobs:
                 }
               }
 
+              // 变更文件只取一次：审批合规要判路径 owner，开单正文也要列条数。
+              let files = null;
+              const getFiles = async () => {
+                if (files) return files;
+                files = await github.paginate(github.rest.pulls.listFiles, {
+                  owner, repo, pull_number: pr.number, per_page: 100,
+                });
+                return files;
+              };
+
+              // 路径 owner 交集（2026-12-24 follow-up）：审批构成合规之后，再断言「独立批准人 ∩
+              // 变更路径 owner ≠ ∅」。判据实现在 scripts/ci/check-codeowners-paths.mjs 的
+              // judgeApprovers()——pattern 语义全仓只有那一份，本 workflow 不复刻（P2-1 的漂移点
+              // 就在「两套实现各判各的」）。单 owner 路径只记 exempt，由 §bypass 双锁 + 台账覆盖。
+              const ownerCheck = { violations: [], exempt: [] };
+              if (kind === 'compliant') {
+                try {
+                  const changed = await getFiles();
+                  const filesTxt = `${process.env.RUNNER_TEMP}/audit-files-${pr.number}.txt`;
+                  require('fs').writeFileSync(filesTxt, changed.map((f) => f.filename).join('\n') + '\n');
+                  const res = await exec.getExecOutput(
+                    'node',
+                    ['scripts/ci/check-codeowners-paths.mjs',
+                      '--approvers', independent.join(','),
+                      '--files', filesTxt,
+                      '--json'],
+                    { ignoreReturnCode: true },
+                  );
+                  const lastLine = String(res.stdout || '').trim().split('\n').pop();
+                  const parsed = lastLine ? JSON.parse(lastLine) : null;
+                  if (!parsed) throw new Error(`判据无 JSON 输出（exit=${res.exitCode}）`);
+                  ownerCheck.violations = parsed.violations || [];
+                  ownerCheck.exempt = parsed.exempt || [];
+                } catch (e) {
+                  // 判据跑不起来不能静默放行：fail-closed，按「未覆盖」开单。
+                  core.warning(`#${pr.number} owner 交集判据执行失败（${e.message}），按未覆盖处理`);
+                  ownerCheck.violations = [{ path: '(判据执行失败)', reason: e.message }];
+                }
+                if (ownerCheck.violations.length > 0) {
+                  const paths = ownerCheck.violations.map((v) => `${v.path}（${v.reason}）`).join('、');
+                  violations.push(`批准人与变更路径 owner 无交集：${paths}`);
+                  kind = 'owner-uncovered';
+                }
+              }
+
               if (kind === 'pending-ledger') {
                 core.info(`… #${pr.number} 无法独立评审，台账此刻未提交：记 pending-ledger，等重扫定案（approved=[${approved.join(',')}]）`);
                 await core.summary
@@ -241,9 +307,7 @@ jobs:
                 return false;
               }
 
-              const files = await github.paginate(github.rest.pulls.listFiles, {
-                owner, repo, pull_number: pr.number, per_page: 100,
-              });
+              files = await getFiles();
 
               const reason = violations.join('；');
               const title = `[合并审计] #${pr.number} ${violations[0].split('（')[0]} (${sha8})`;
@@ -264,6 +328,8 @@ jobs:
                 `- 审批明细: ${approved.length ? approved.map(l => (inAlias(l) ? `\`${l}\`（集内，不计数）` : `\`${l}\``)).join('、') : '无'}`,
                 `- 集外独立评审: ${independent.length ? independent.join('、') : '**无**'}`,
                 `- 改动文件: ${files.length} 个`,
+                `- owner 未覆盖路径: ${ownerCheck.violations.length ? ownerCheck.violations.map((v) => `\`${v.path}\``).join('、') : '无'}`,
+                `- 单 owner 豁免路径: ${ownerCheck.exempt.length ? ownerCheck.exempt.map((e) => `\`${e.path}\``).join('、') : '无'}`,
                 ``,
                 `**判据**: ${reason}`,
                 ``,

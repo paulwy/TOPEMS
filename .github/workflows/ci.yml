@@ -756,6 +756,15 @@ jobs:
         continue-on-error: true
         run: node scripts/ci/check-gate-defect-entries.mjs --check
 
+      # [2026-12-24 follow-up] CODEOWNERS 路径 owner 断言此前只有 `--selftest`（Gate ST）与
+      # lefthook pre-push，`--no-verify` 或网页端 Merge 都能绕过去——判据在 CI 里从未真实跑过。
+      # 本步每次 PR 真实读 .github/CODEOWNERS + pr-merge.sh + merge-audit.yml 跑无参模式：
+      # 兜底 owner 集合、16 条样本路径、两份 SELF_ALIAS 同源、别名集不相交。
+      - name: Gate — CODEOWNERS 路径 owner 真实断言（不只跑 selftest）
+        id: codeowners_paths
+        continue-on-error: true
+        run: node scripts/ci/check-codeowners-paths.mjs
+
       - name: 汇总判定（任一子门禁红即本 job 红）
         if: always()
         run: |
@@ -781,6 +790,7 @@ jobs:
           add "schema-boundary-py"   "${{ steps.schema_boundary_py.outcome }}"
           add "schema-boundary-node" "${{ steps.schema_boundary_node.outcome }}"
           add "k-entries"            "${{ steps.k_entries.outcome }}"
+          add "codeowners-paths"     "${{ steps.codeowners_paths.outcome }}"
           add "concurrency-policy"  "${{ steps.concurrency_policy.outcome }}"
           add "runner-label"        "${{ steps.runner_label.outcome }}"
           # ── R5：changed-only 子门禁「该跑却 skipped」必须判红 ─────────────────
