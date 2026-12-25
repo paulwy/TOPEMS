@@ -107,7 +107,10 @@ pub struct FormBody {
 
 struct TaskCtx {
     instance_id: Uuid,
-    node_id: Option<Uuid>,
+    /// `core_workflow_tasks.node_id` 是 character varying（节点业务 ID，如 `node_approve_1`），
+    /// 不是 uuid；此前按 `Option<Uuid>` 解码会把每个节点的 node_id 解成 None，
+    /// 导致加签/会签新任务的节点归属丢成 NULL。
+    node_id: Option<String>,
     assignee_id: Option<Uuid>,
     status: String,
 }
@@ -125,7 +128,10 @@ async fn load_task(
     {
         Ok(Some(row)) => Ok(TaskCtx {
             instance_id: row.get("instance_id"),
-            node_id: row.try_get("node_id").ok(),
+            node_id: row
+                .try_get::<Option<String>, _>("node_id")
+                .ok()
+                .flatten(),
             assignee_id: row.try_get("assignee_id").ok(),
             status: row.get("status"),
         }),
@@ -140,7 +146,7 @@ async fn load_task(
 async fn spawn_task(
     scope: &mut topems_shared_db::scope::ScopedTxn<'_>,
     instance_id: Uuid,
-    node_id: Option<Uuid>,
+    node_id: Option<String>,
     assignee: Uuid,
     tenant: Option<Uuid>,
     priority: Option<i32>,
@@ -150,7 +156,7 @@ async fn spawn_task(
          VALUES ($1, $2, $3, 'pending', $4, $5) RETURNING id",
     )
     .bind(instance_id)
-    .bind(node_id)
+    .bind(node_id.as_deref())
     .bind(assignee)
     .bind(priority.unwrap_or(1))
     .bind(tenant)
@@ -209,7 +215,7 @@ pub async fn add_sign(
             match spawn_task(
                 &mut scope,
                 task.instance_id,
-                task.node_id,
+                task.node_id.clone(),
                 user,
                 tenant,
                 None,
@@ -287,7 +293,7 @@ pub async fn counter_sign(
             match spawn_task(
                 &mut scope,
                 task.instance_id,
-                task.node_id,
+                task.node_id.clone(),
                 user,
                 tenant,
                 None,
@@ -526,15 +532,22 @@ pub async fn return_task(
         .tenant_id
         .as_deref()
         .and_then(|t| Uuid::parse_str(t).ok());
+    // target_node_id 是节点业务 ID（`core_workflow_tasks.node_id` 为 varchar），不是 uuid；
+    // 此前按 Uuid 解析，任何正常节点 ID 都解不出来，退回接口恒返回 409。
     let target = body
         .target_node_id
         .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok());
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
     with_scope!(state, txn_arc, |scope| {
         let task = match load_task(&mut scope, tid).await {
             Ok(t) => t,
             Err(e) => return e,
         };
+        if task.status != "pending" && task.status != "claimed" {
+            return fail(409, "只有待处理/已领取的任务可以退回");
+        }
         // 未显式指定目标节点时，退回「本流程实例里最近一个已完成任务的节点」。
         let node = match target {
             Some(n) => Some(n),
@@ -550,7 +563,7 @@ pub async fn return_task(
                 .fetch_optional(&mut scope)
                 .await;
                 match row {
-                    Ok(Some(r)) => r.try_get("node_id").ok(),
+                    Ok(Some(r)) => r.try_get::<Option<String>, _>("node_id").ok().flatten(),
                     _ => None,
                 }
             }
@@ -587,7 +600,7 @@ pub async fn return_task(
         match spawn_task(
             &mut scope,
             task.instance_id,
-            Some(node),
+            Some(node.clone()),
             assignee,
             tenant,
             None,
@@ -622,10 +635,11 @@ pub async fn jump(
         Ok(v) => v,
         Err(e) => return e,
     };
-    let node = match parse_id(&body.target_node_id) {
-        Ok(v) => v,
-        Err(e) => return e,
-    };
+    // 与退回同理：target_node_id 是节点业务 ID（varchar），不是 uuid。
+    let node = body.target_node_id.trim().to_string();
+    if node.is_empty() {
+        return fail(400, "target_node_id 不能为空");
+    }
     let tenant = claims
         .tenant_id
         .as_deref()
@@ -635,6 +649,9 @@ pub async fn jump(
             Ok(t) => t,
             Err(e) => return e,
         };
+        if task.status != "pending" && task.status != "claimed" {
+            return fail(409, "只有待处理/已领取的任务可以跳转");
+        }
         let assignee = match task.assignee_id {
             Some(a) => a,
             None => return fail(409, "任务没有处理人，无法跳转"),
@@ -661,7 +678,7 @@ pub async fn jump(
         match spawn_task(
             &mut scope,
             task.instance_id,
-            Some(node),
+            Some(node.clone()),
             assignee,
             tenant,
             None,
