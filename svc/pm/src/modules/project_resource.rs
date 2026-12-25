@@ -120,6 +120,45 @@ async fn add_resource(
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateResourceRequest>,
 ) -> ApiResponse<ProjectResource> {
+    // 请求体校验放在拿事务之前：这些错误不该占着 RLS 事务与连接池。
+    let resource_type = req.resource_type.trim().to_string();
+    if resource_type.is_empty() {
+        return ApiResponse::bad_request("resource_type 不能为空");
+    }
+    let resource_id = req
+        .resource_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    // resource_name 在库里是 NOT NULL：请求没给就按 resource_id → resource_type 兜底，
+    // 保证前端「只有资产编号/类型」的表单也能建出资源。
+    let resource_name = req
+        .resource_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .or_else(|| resource_id.clone())
+        .unwrap_or_else(|| resource_type.clone());
+    let status = match req.status.as_deref() {
+        None => ProjectResourceStatus::DEFAULT.as_db_str().to_string(),
+        Some(raw) => match ProjectResourceStatus::from_db_str(raw) {
+            Some(s) => s.as_db_str().to_string(),
+            None => return ApiResponse::bad_request("无效的项目资源状态"),
+        },
+    };
+    if let Some(pct) = req.allocation_percent {
+        if !(0..=100).contains(&pct) {
+            return ApiResponse::bad_request("allocation_percent 需在 0-100 之间");
+        }
+    }
+    if let (Some(start), Some(end)) = (req.start_date, req.end_date) {
+        if end < start {
+            return ApiResponse::bad_request("end_date 不能早于 start_date");
+        }
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -132,6 +171,23 @@ async fn add_resource(
             return ApiResponse::server_error("初始化数据库作用域失败");
         }
     };
+    // 项目必须存在且未软删，否则外键报错会变成 500；租户边界由 RLS 兜底。
+    let project_exists = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+        "pm",
+        "SELECT id FROM pm.projects WHERE id = $1 AND deleted_at IS NULL"
+    ))
+    .bind(project_id)
+    .fetch_optional(&mut scope)
+    .await;
+    match project_exists {
+        Ok(Some(_)) => {}
+        Ok(None) => return ApiResponse::not_found("项目不存在"),
+        Err(e) => {
+            tracing::error!("校验项目存在性失败: {}", e);
+            return ApiResponse::server_error("添加项目资源失败");
+        }
+    }
+
     let id = Uuid::new_v4();
     let now = Utc::now();
     let tenant_id = effective_tenant_id(&ctx, &claims);
@@ -143,27 +199,28 @@ async fn add_resource(
         r#"
         INSERT INTO pm.project_resources (
             id, project_id, resource_type, resource_name, resource_service,
-            quantity, cost, status, created_by, start_date, end_date,
+            quantity, cost, unit, status, created_by, start_date, end_date,
             allocation_percent, resource_id, role, actual_hours, actual_cost,
             created_at, updated_at, tenant_id
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
         RETURNING *
         "#
     ))
     .bind(id)
     .bind(project_id)
-    .bind(&req.resource_type)
-    .bind(&req.resource_name)
+    .bind(&resource_type)
+    .bind(&resource_name)
     .bind(&req.resource_service)
-    .bind(rust_decimal::Decimal::ZERO)
-    .bind(rust_decimal::Decimal::ZERO)
-    .bind(ProjectResourceStatus::DEFAULT.as_db_str())
+    .bind(req.quantity)
+    .bind(req.cost)
+    .bind(&req.unit)
+    .bind(&status)
     .bind(&req.created_by)
     .bind(req.start_date)
     .bind(req.end_date)
     .bind(req.allocation_percent.unwrap_or(100))
-    .bind(&req.resource_id)
+    .bind(&resource_id)
     .bind(&req.role)
     .bind(req.actual_hours)
     .bind(req.actual_cost)

@@ -34,16 +34,42 @@ pub struct ProjectResource {
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct CreateResourceRequest {
     pub resource_type: String,
-    pub resource_name: String,
+    /// 资源显示名。前端 `PmResourcePage` 的表单里只有 `resource_id`（资产编号/人员 ID），
+    /// 没有 `resource_name`；本字段此前是必填 `String`，导致前端新建资源在 JSON
+    /// 反序列化阶段就报 422，一条也建不出来。改为可选，缺省由 handler 兜底。
+    #[serde(default)]
+    pub resource_name: Option<String>,
+    #[serde(default)]
     pub resource_id: Option<String>,
+    #[serde(default)]
     pub role: Option<String>,
+    #[serde(default)]
     pub actual_hours: Option<Decimal>,
+    #[serde(default)]
     pub actual_cost: Option<Decimal>,
+    /// 数量/金额两列与 actual_hours/actual_cost 并存（真库两套列都在），
+    /// 早先 INSERT 把 quantity/cost 写死 0，前端即便传了值也丢。
+    #[serde(default)]
+    pub quantity: Option<Decimal>,
+    #[serde(default)]
+    pub cost: Option<Decimal>,
+    #[serde(default)]
     pub resource_service: Option<String>,
+    #[serde(default)]
     pub start_date: Option<DateTime<Utc>>,
+    #[serde(default)]
     pub end_date: Option<DateTime<Utc>>,
+    #[serde(default)]
     pub allocation_percent: Option<i32>,
+    #[serde(default)]
     pub created_by: Option<String>,
+    /// 初始状态。前端表单有 `status` 选择（默认 available），早先请求体没有该字段，
+    /// 选了 in_use/maintenance 会被 serde 静默丢弃，创建后一律 available。
+    #[serde(default)]
+    pub status: Option<String>,
+    /// 资源单位（台/人/套），真库 `pm.project_resources.unit` 存在但请求体没有对应字段。
+    #[serde(default)]
+    pub unit: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -169,16 +195,20 @@ mod tests {
     fn test_create_resource_request_roundtrip() {
         let r = CreateResourceRequest {
             resource_type: "human".to_string(),
-            resource_name: "李四".to_string(),
+            resource_name: Some("李四".to_string()),
+            resource_id: None,
+            role: None,
+            actual_hours: None,
+            actual_cost: None,
+            quantity: None,
+            cost: None,
             resource_service: Some("iam".to_string()),
             start_date: Some(now()),
             end_date: Some(now()),
             allocation_percent: Some(50),
             created_by: Some("u".to_string()),
-            resource_id: None,
-            role: None,
-            actual_hours: None,
-            actual_cost: None,
+            status: None,
+            unit: None,
         };
         let s = serde_json::to_string(&r).unwrap();
         let back: CreateResourceRequest = serde_json::from_str(&s).unwrap();
@@ -190,16 +220,20 @@ mod tests {
     fn test_create_resource_request_minimal() {
         let r = CreateResourceRequest {
             resource_type: "tool".to_string(),
-            resource_name: "钻机".to_string(),
+            resource_name: None,
+            resource_id: None,
+            role: None,
+            actual_hours: None,
+            actual_cost: None,
+            quantity: None,
+            cost: None,
             resource_service: None,
             start_date: None,
             end_date: None,
             allocation_percent: None,
             created_by: None,
-            resource_id: None,
-            role: None,
-            actual_hours: None,
-            actual_cost: None,
+            status: None,
+            unit: None,
         };
         let s = serde_json::to_string(&r).unwrap();
         let back: CreateResourceRequest = serde_json::from_str(&s).unwrap();
