@@ -395,13 +395,15 @@ gh api repos/paulwy/TOPEMS/actions/jobs/<job>/logs | grep -E "sccache-action|pre
 | glob 只扫 `/opt/gh`，漏掉 `/home/<user>/actions-runner-*` | WS04/WS06/WS08 的 `_tool` 副本未包裹 | WS06 `_tool` = 23242944B |
 | 「已归位」判据只看 `SCCACHE_DIR=…` 一行 | 宿主机手写的旧 wrapper（374B，还带 `SCCACHE_CACHE_SIZE=20G`）被当成已完成，`--stop-server` 永远没人挡 | WS04 五个 lane 全中 |
 
-现役 glob 用 `_work*`（同时匹配 `_work` 与 `_work-1`）+ 两个根，判据改成「目录对**且**已含 `--stop-server`」。另外加了自调用保护：`_tool` 里的入口若已是脚本而旁边没有 `sccache.real`，不再 `mv`（否则新 wrapper exec 旧 wrapper、旧 wrapper 再 exec 自己，死循环）。
+现役 glob 用 `_work*`（同时匹配 `_work` 与 `_work-1`）+ 两个根，判据改成三条同时成立：「目录对」「上限对（`SCCACHE_CACHE_SIZE=$CACHE_SIZE`）」「已含 `--stop-server`」。另外加了自调用保护：`_tool` 里的入口若已是脚本而旁边没有 `sccache.real`，不再 `mv`（否则新 wrapper exec 旧 wrapper、旧 wrapper 再 exec 自己，死循环）。
 
 **坑 C 的临床表现不是报错，是「静默挂住」**：job 159201369344（`Rust Tests`，`topems-ws06-01`，2026-12-24T05:04Z）在 `Build tests with nextest` 里 05:21–05:31 正常逐个编译 svc crate，编到 `topems-server` 之后 **42 分钟零输出**，最后撞 step 级 `timeout-minutes: 60`，报 `The action 'Build tests with nextest' has timed out after 60 minutes.`，收尾时残留 8 对 rustc+sccache 孤儿进程。同一时间该宿主只有 2 条 lane、内存 58G 富余、无 OOM、盘速 963MB/s —— 不是资源不足，是共用 server 被别的入口停掉后，在编请求挂在已失效的连接上。**看到「超时」先查 guard 覆盖，别急着加预算。**
 
 **缓存目录口径**：不搞一次性迁移。默认 `/opt/gh/sccache`；哪台宿主的热缓存本来就在 `~/.cache/sccache`（WS03/WS04/WS06/WS08，31–51G），就在 `/etc/topems/sccache-guard.env` 里写 `SCCACHE_GUARD_DIR=/home/tykj/.cache/sccache` 沿用，靠 `sccache-guard.service` 的 `EnvironmentFile=-/etc/topems/sccache-guard.env` 生效。迁移目录等于把 50G 热缓存作废、给所有 Rust job 换成冷编译，收益为零。
 
-**部署面（2026-12-24）**：WS03/WS04/WS06/WS07/WS08/WS09/WS10 七台全部 `guard=5625B`（v5，含坑 D 的幂等 + 原子写修复）、`wrapper` 含 `--stop-server`、`sccache-guard.timer=active`、`_tool` 副本 100% 已包裹（WS03 4/4、WS06 1/1、WS08 1/1、WS07 2/2、WS09 6/6、WS10 10/10、WS04 5/5）。**WS01 仍在覆盖外**（`wsl.exe` 需交互桌面会话，远程不可驱动），它上面 1 条 lane 只能等一次 RDP 登录手工装。
+**坑 C 补记（2026-12-25，判据只看目录仍不够）**：`--check` 报「未归位入口 0/N」不等于口径已落地。宿主上早就有 `SCCACHE_CACHE_SIZE=50G`（WS07/WS09/WS10，目录实测 33–51G）、`20G`（WS04 的 374B 旧 wrapper）的 wrapper，目录与 `--stop-server` 两项都满足，于是被判「已归位」永不重写；改 `/etc/topems/sccache-guard.env` 的 `SCCACHE_GUARD_SIZE=30G` 之后上限纹丝不动。判据补第三项断言（`SCCACHE_CACHE_SIZE=$CACHE_SIZE`）后 8 台一次性收敛到 `export SCCACHE_CACHE_SIZE=30G`。**上限和目录一样是口径，必须一起断言**；`--check` 的「未归位入口」也要按三项算，否则会给出假绿。
+
+**部署面（2026-12-25 收口）**：8 台宿主（WS01/WS03/WS04/WS06/WS07/WS08/WS09/WS10，47 条 lane）全部 `wrapper` 含 `SCCACHE_DIR` + `SCCACHE_CACHE_SIZE=30G` + 过滤 `--stop-server`、`sccache-guard.timer=active`、`_tool` 副本 100% 已包裹。WS01 原先「在覆盖外」是因为 `wsl.exe` 需要交互桌面会话，2026-12-25 改用 SSH 私钥通路（`ssh -i` 进宿主再走 WSL）后已覆盖，`_tool` 1/1。缓存目录仍按宿主现状二分（`~/.cache/sccache`：WS01/WS03/WS04/WS06/WS08；`/opt/gh/sccache`：WS07/WS09/WS10），不迁移、靠 sccache 自身 LRU 从旧水位收缩到 30G。
 
 **坑 D｜guard 自己每分钟重写 wrapper，把 `exec sccache` 打成 `Text file busy`。** 这是 v4（只补盲区）自带的回归，2026-12-24 当晚被新加的 `Diagnose on failure` 步骤当场抓到：
 

@@ -50,11 +50,17 @@ mk_wrapper() { # $1=wrapper 路径  $2=真实二进制路径
   mv -f "$tmp" "$1"
 }
 
-# 已归位判据：目录钉对了（SCCACHE_DIR=$CACHE_DIR）且 --stop-server 被过滤。
-# 两件都满足就不要重写——重写本身是有代价的（见 mk_wrapper 的原子写注释）。
+# 已归位判据：目录钉对了（SCCACHE_DIR=$CACHE_DIR）、--stop-server 被过滤、**上限也对**
+# （SCCACHE_CACHE_SIZE=$CACHE_SIZE）。三件都满足才不重写——重写本身有代价（见 mk_wrapper
+# 的原子写注释）。
+# 2026-12-25 教训：判据原先只看目录 + --stop-server。宿主上已有 50G/20G 上限的 wrapper
+# 于是被判「已归位」，改 /etc/topems/sccache-guard.env 的 SIZE 之后 `--check` 仍报
+# 0 未归位、目录上限却纹丝不动（WS07/WS09/WS10 全部停在 51G、WS01 39.6G 之上），
+# 只能靠手工删 wrapper 才能生效。上限和目录一样是口径，必须一起断言。
 is_wrapped() { # $1=wrapper 路径
   [ -f "$1" ] || return 1
   grep -q "SCCACHE_DIR=$CACHE_DIR" "$1" 2>/dev/null || return 1
+  grep -q "SCCACHE_CACHE_SIZE=$CACHE_SIZE" "$1" 2>/dev/null || return 1
   grep -q -- "--stop-server" "$1" 2>/dev/null || return 1
   return 0
 }
