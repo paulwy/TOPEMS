@@ -34,6 +34,8 @@ use axum::{
     Router,
 };
 use chrono::{DateTime, Utc};
+use rust_decimal::prelude::ToPrimitive;
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use topems_shared_boundary::only_own_schema_query;
@@ -56,8 +58,8 @@ pub enum ValidationError {
     InvalidCurrency(String),
     SelfTransfer(String, String),
     AmountAboveLimit {
-        amount: f64,
-        limit: f64,
+        amount: Decimal,
+        limit: Decimal,
     },
     CurrencyNotWhitelisted(String),
     StaleReconciliation {
@@ -69,12 +71,12 @@ pub enum ValidationError {
         now: DateTime<Utc>,
     },
     InvoiceTaxMismatch {
-        header_tax: f64,
-        items_tax: f64,
+        header_tax: Decimal,
+        items_tax: Decimal,
     },
     InvoiceItemsTotalMismatch {
-        header_total: f64,
-        items_total: f64,
+        header_total: Decimal,
+        items_total: Decimal,
     },
     InvoiceDateInFuture {
         invoice_date: DateTime<Utc>,
@@ -221,7 +223,7 @@ impl InitiatePaymentRequest {
     /// （validate_currency 使用白名单严格模式；validate_amount_limit 默认 10^8）
     pub fn prevalidate_payment(
         &self,
-        amount_limit: Option<f64>,
+        amount_limit: Option<Decimal>,
         strict_currency_whitelist: bool,
     ) -> Result<(), ValidationError> {
         self.validate_initiate()?;
@@ -350,15 +352,15 @@ impl InvoiceWithItems {
             });
         }
         if !self.items.is_empty() {
-            let items_total: f64 = self.items.iter().map(|i| i.amount).sum();
-            let tol = 0.01;
+            let items_total: Decimal = self.items.iter().map(|i| i.amount).sum();
+            let tol = Decimal::from_f64_retain(0.01).unwrap_or(Decimal::ZERO);
             if (items_total - self.invoice.total_amount).abs() > tol {
                 return Err(ValidationError::InvoiceItemsTotalMismatch {
                     header_total: self.invoice.total_amount,
                     items_total,
                 });
             }
-            let items_tax: f64 = self.items.iter().map(|i| i.amount * i.tax_rate).sum();
+            let items_tax: Decimal = self.items.iter().map(|i| i.amount * i.tax_rate).sum();
             if (items_tax - self.invoice.tax_amount).abs() > tol {
                 return Err(ValidationError::InvoiceTaxMismatch {
                     header_tax: self.invoice.tax_amount,
@@ -381,15 +383,15 @@ impl InvoiceWithItems {
             return Err(ValidationError::EmptyField("invoice.vendor".into()));
         }
         if !self.items.is_empty() {
-            let items_total: f64 = self.items.iter().map(|i| i.amount).sum();
-            let tol = 0.01;
+            let items_total: Decimal = self.items.iter().map(|i| i.amount).sum();
+            let tol = Decimal::from_f64_retain(0.01).unwrap_or(Decimal::ZERO);
             if (items_total - self.invoice.total_amount).abs() > tol {
                 return Err(ValidationError::InvoiceItemsTotalMismatch {
                     header_total: self.invoice.total_amount,
                     items_total,
                 });
             }
-            let items_tax: f64 = self.items.iter().map(|i| i.amount * i.tax_rate).sum();
+            let items_tax: Decimal = self.items.iter().map(|i| i.amount * i.tax_rate).sum();
             if (items_tax - self.invoice.tax_amount).abs() > tol {
                 return Err(ValidationError::InvoiceTaxMismatch {
                     header_tax: self.invoice.tax_amount,
@@ -659,7 +661,7 @@ pub struct ReconciliationResult {
     pub system_record_id: String,
     pub match_status: String,
     pub confidence: f64,
-    pub difference_amount: f64,
+    pub difference_amount: Decimal,
     pub notes: Option<String>,
 }
 
@@ -693,8 +695,8 @@ pub struct Invoice {
     pub number: String,
     pub vendor: String,
     pub invoice_date: DateTime<Utc>,
-    pub total_amount: f64,
-    pub tax_amount: f64,
+    pub total_amount: Decimal,
+    pub tax_amount: Decimal,
     pub status: String,
 }
 
@@ -714,8 +716,8 @@ impl Invoice {
     }
 
     pub fn validate_items_total(&self, items: &[InvoiceItem]) -> Result<(), ValidationError> {
-        let calculated_total: f64 = items.iter().map(|i| i.amount).sum();
-        let tolerance = 0.01;
+        let calculated_total: Decimal = items.iter().map(|i| i.amount).sum();
+        let tolerance = Decimal::from_f64_retain(0.01).unwrap_or(Decimal::ZERO);
         if (calculated_total - self.total_amount).abs() > tolerance && !items.is_empty() {
             return Err(ValidationError::InvalidStatus(format!(
                 "invoice total_amount {} does not match items total {}",
@@ -732,9 +734,9 @@ pub struct InvoiceItem {
     pub invoice_id: Uuid,
     pub description: String,
     pub quantity: f64,
-    pub unit_price: f64,
-    pub amount: f64,
-    pub tax_rate: f64,
+    pub unit_price: Decimal,
+    pub amount: Decimal,
+    pub tax_rate: Decimal,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
@@ -749,7 +751,7 @@ pub struct InvoiceWithItems {
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct PaymentRequest {
     pub id: Uuid,
-    pub amount: f64,
+    pub amount: Decimal,
     pub currency: String,
     pub from_account: String,
     pub to_account: String,
@@ -834,7 +836,7 @@ pub struct ReconciliationResponse {
     pub system_record_id: String,
     pub match_status: String,
     pub confidence: f64,
-    pub difference_amount: f64,
+    pub difference_amount: Decimal,
     pub notes: Option<String>,
 }
 
@@ -1020,7 +1022,7 @@ impl AutoReconciler {
             system_record_id: sys_rec.id.clone(),
             match_status: best_status.as_str().to_string(),
             confidence: best_confidence,
-            difference_amount: best_diff,
+            difference_amount: Decimal::from_f64_retain(best_diff).unwrap_or(Decimal::ZERO),
             notes: best_notes,
         }
     }
@@ -1230,8 +1232,8 @@ pub struct RecognizeInvoiceRequest {
     pub number: Option<String>,
     pub vendor: Option<String>,
     pub invoice_date: Option<DateTime<Utc>>,
-    pub total_amount: Option<f64>,
-    pub tax_amount: Option<f64>,
+    pub total_amount: Option<Decimal>,
+    pub tax_amount: Option<Decimal>,
     pub items: Option<Vec<InvoiceItemInput>>,
 }
 
@@ -1239,9 +1241,9 @@ pub struct RecognizeInvoiceRequest {
 pub struct InvoiceItemInput {
     pub description: String,
     pub quantity: Option<f64>,
-    pub unit_price: Option<f64>,
-    pub amount: Option<f64>,
-    pub tax_rate: Option<f64>,
+    pub unit_price: Option<Decimal>,
+    pub amount: Option<Decimal>,
+    pub tax_rate: Option<Decimal>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1277,13 +1279,17 @@ impl InvoiceRecognizer {
 
         let total_amount = req
             .total_amount
-            .or_else(|| Self::extract_amount(&req.raw_text, "total"))
-            .unwrap_or(0.0);
+            .or_else(|| {
+                Self::extract_amount(&req.raw_text, "total").and_then(Decimal::from_f64_retain)
+            })
+            .unwrap_or(Decimal::ZERO);
 
         let tax_amount = req
             .tax_amount
-            .or_else(|| Self::extract_amount(&req.raw_text, "tax"))
-            .unwrap_or(0.0);
+            .or_else(|| {
+                Self::extract_amount(&req.raw_text, "tax").and_then(Decimal::from_f64_retain)
+            })
+            .unwrap_or(Decimal::ZERO);
 
         let items = if let Some(raw_items) = req.items {
             raw_items
@@ -1293,9 +1299,9 @@ impl InvoiceRecognizer {
                     invoice_id,
                     description: i.description,
                     quantity: i.quantity.unwrap_or(1.0),
-                    unit_price: i.unit_price.unwrap_or(0.0),
-                    amount: i.amount.unwrap_or(0.0),
-                    tax_rate: i.tax_rate.unwrap_or(0.0),
+                    unit_price: i.unit_price.unwrap_or(Decimal::ZERO),
+                    amount: i.amount.unwrap_or(Decimal::ZERO),
+                    tax_rate: i.tax_rate.unwrap_or(Decimal::ZERO),
                 })
                 .collect()
         } else {
@@ -1407,8 +1413,14 @@ impl InvoiceRecognizer {
                 if parts.len() >= 4 {
                     let desc = parts[0..parts.len() - 3].join(" ");
                     let qty = parts[parts.len() - 3].parse::<f64>().unwrap_or(1.0);
-                    let unit_price = parts[parts.len() - 2].parse::<f64>().unwrap_or(0.0);
-                    let amount = parts[parts.len() - 1].parse::<f64>().unwrap_or(0.0);
+                    let unit_price = Decimal::from_f64_retain(
+                        parts[parts.len() - 2].parse::<f64>().unwrap_or(0.0),
+                    )
+                    .unwrap_or(Decimal::ZERO);
+                    let amount = Decimal::from_f64_retain(
+                        parts[parts.len() - 1].parse::<f64>().unwrap_or(0.0),
+                    )
+                    .unwrap_or(Decimal::ZERO);
                     items.push(InvoiceItem {
                         id: Uuid::new_v4(),
                         invoice_id: Uuid::new_v4(),
@@ -1416,7 +1428,7 @@ impl InvoiceRecognizer {
                         quantity: qty,
                         unit_price,
                         amount,
-                        tax_rate: 0.0,
+                        tax_rate: Decimal::ZERO,
                     });
                 }
             }
@@ -1653,7 +1665,7 @@ pub struct ElectronicPaymentProcessor;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct InitiatePaymentRequest {
-    pub amount: f64,
+    pub amount: Decimal,
     pub currency: Option<String>,
     pub from_account: String,
     pub to_account: String,
@@ -1663,7 +1675,7 @@ pub struct InitiatePaymentRequest {
 
 impl InitiatePaymentRequest {
     pub fn validate_initiate(&self) -> Result<(), ValidationError> {
-        if self.amount <= 0.0 {
+        if self.amount <= Decimal::ZERO {
             return Err(ValidationError::NegativeAmount(
                 "amount must be greater than 0".to_string(),
             ));
@@ -1712,8 +1724,8 @@ impl InitiatePaymentRequest {
         Ok(())
     }
 
-    pub fn validate_amount_limit(&self, limit: Option<f64>) -> Result<(), ValidationError> {
-        let lim = limit.unwrap_or(100_000_000.0);
+    pub fn validate_amount_limit(&self, limit: Option<Decimal>) -> Result<(), ValidationError> {
+        let lim = limit.unwrap_or(Decimal::from(100_000_000u64));
         if self.amount > lim {
             return Err(ValidationError::AmountAboveLimit {
                 amount: self.amount,
@@ -1742,7 +1754,7 @@ impl ElectronicPaymentProcessor {
         let now = Utc::now();
         let method_str = req.method.unwrap_or_else(|| "bank_transfer".to_string());
         let method = PaymentMethod::from_str(&method_str);
-        let fee = Self::calculate_fee_impl(req.amount, &method);
+        let fee = Self::calculate_fee_impl(req.amount.to_f64().unwrap_or(0.0), &method);
         let currency = req.currency.unwrap_or_else(|| "CNY".to_string());
 
         let request_id = Uuid::new_v4();
@@ -1958,7 +1970,7 @@ pub async fn validate_settlement_prepare(
     req: &InitiatePaymentRequest,
     _db: &Db,
 ) -> Result<InitiatePaymentRequest, ValidationError> {
-    req.prevalidate_payment(Some(1_000_000.00), true)?;
+    req.prevalidate_payment(Some(Decimal::from(1_000_000u64)), true)?;
     Ok(req.clone())
 }
 
@@ -1974,7 +1986,7 @@ pub async fn validate_unsettlement_prepare(
         method: req.method.clone(),
         reference: req.reference.clone(),
     };
-    init_req.prevalidate_payment(Some(1_000_000.00), true)?;
+    init_req.prevalidate_payment(Some(Decimal::from(1_000_000u64)), true)?;
     let now = Utc::now();
     req.prevalidate_schedule(now)?;
     Ok(req.clone())
@@ -2464,7 +2476,7 @@ pub struct PaymentListQueryParams {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct SchedulePaymentRequest {
-    pub amount: f64,
+    pub amount: Decimal,
     pub currency: Option<String>,
     pub from_account: String,
     pub to_account: String,
@@ -2509,7 +2521,7 @@ pub async fn initiate_payment_handler(
     debug_assert_eq!(validated.from_account, req.from_account);
     debug_assert_eq!(validated.to_account, req.to_account);
     // V55 默认开启严格模式：币种必须命中白名单；单笔金额上限 1_000_000.00，可后续由配置中心覆盖
-    if let Err(ve) = req.prevalidate_payment(Some(1_000_000.00), true) {
+    if let Err(ve) = req.prevalidate_payment(Some(Decimal::from(1_000_000u64)), true) {
         return ve.into_api_response();
     }
     let db = state.db.clone();
@@ -2679,7 +2691,7 @@ pub async fn schedule_payment_handler(
         method: req.method.clone(),
         reference: req.reference.clone(),
     };
-    if let Err(ve) = init_req.prevalidate_payment(Some(1_000_000.00), true) {
+    if let Err(ve) = init_req.prevalidate_payment(Some(Decimal::from(1_000_000u64)), true) {
         return ve.into_api_response();
     }
     if let Err(ve) = req.prevalidate_schedule(now) {
@@ -2824,6 +2836,11 @@ mod tests {
     use serde::Serialize;
     use serde_json::Value;
 
+    fn d(v: f64) -> Decimal {
+        // 经十进制文本解析，避免 f64 尾差（如 0.20 带入 200.0000000000000111）。
+        v.to_string().parse::<Decimal>().unwrap_or(Decimal::ZERO)
+    }
+
     fn roundtrip<T: Serialize + for<'de> Deserialize<'de>>(item: &T) {
         let json = serde_json::to_string(item).unwrap();
         let v1: Value = serde_json::from_str(&json).unwrap();
@@ -2903,7 +2920,7 @@ mod tests {
             system_record_id: "SR-001".into(),
             match_status: "matched".into(),
             confidence: 0.98,
-            difference_amount: 0.0,
+            difference_amount: d(0.0),
             notes: None,
         };
         roundtrip(&v);
@@ -2944,8 +2961,8 @@ mod tests {
             number: "INV-2024-001".into(),
             vendor: "供应商A".into(),
             invoice_date: Utc::now(),
-            total_amount: 1130.0,
-            tax_amount: 130.0,
+            total_amount: d(1130.0),
+            tax_amount: d(130.0),
             status: "verified".into(),
         };
         roundtrip(&v);
@@ -2958,9 +2975,9 @@ mod tests {
             invoice_id: Uuid::new_v4(),
             description: "商品".into(),
             quantity: 10.0,
-            unit_price: 100.0,
-            amount: 1000.0,
-            tax_rate: 0.13,
+            unit_price: d(100.0),
+            amount: d(1000.0),
+            tax_rate: d(0.13),
         };
         roundtrip(&v);
     }
@@ -2973,8 +2990,8 @@ mod tests {
                 number: "INV-002".into(),
                 vendor: "B".into(),
                 invoice_date: Utc::now(),
-                total_amount: 200.0,
-                tax_amount: 0.0,
+                total_amount: d(200.0),
+                tax_amount: d(0.0),
                 status: "pending".into(),
             },
             items: vec![InvoiceItem {
@@ -2982,9 +2999,9 @@ mod tests {
                 invoice_id: Uuid::new_v4(),
                 description: "x".into(),
                 quantity: 1.0,
-                unit_price: 200.0,
-                amount: 200.0,
-                tax_rate: 0.0,
+                unit_price: d(200.0),
+                amount: d(200.0),
+                tax_rate: d(0.0),
             }],
         };
         roundtrip(&v);
@@ -2994,7 +3011,7 @@ mod tests {
     fn struct_payment_request() {
         let v = PaymentRequest {
             id: Uuid::new_v4(),
-            amount: 9999.0,
+            amount: d(9999.0),
             currency: "CNY".into(),
             from_account: "ACC-A".into(),
             to_account: "ACC-B".into(),
@@ -3026,7 +3043,7 @@ mod tests {
             system_record_id: "SR-002".into(),
             match_status: "partial".into(),
             confidence: 0.8,
-            difference_amount: 10.0,
+            difference_amount: d(10.0),
             notes: Some("金额差10元".into()),
         };
         roundtrip(&v);
@@ -3040,8 +3057,8 @@ mod tests {
                 number: "INV-003".into(),
                 vendor: "C".into(),
                 invoice_date: Utc::now(),
-                total_amount: 100.0,
-                tax_amount: 0.0,
+                total_amount: d(100.0),
+                tax_amount: d(0.0),
                 status: "recognized".into(),
             },
             items: vec![],
@@ -3054,7 +3071,7 @@ mod tests {
         let v = PaymentInitiationResult {
             request: PaymentRequest {
                 id: Uuid::new_v4(),
-                amount: 100.0,
+                amount: d(100.0),
                 currency: "USD".into(),
                 from_account: "X".into(),
                 to_account: "Y".into(),
@@ -3082,8 +3099,8 @@ mod tests {
             number: "INV-TEST".into(),
             vendor: "Vendor".into(),
             invoice_date: Utc::now(),
-            total_amount: 100.0,
-            tax_amount: 13.0,
+            total_amount: d(100.0),
+            tax_amount: d(13.0),
             status: status.as_str().to_string(),
         }
     }
@@ -3139,8 +3156,8 @@ mod tests {
             number: "INV-1".into(),
             vendor: "V".into(),
             invoice_date: Utc::now(),
-            total_amount: 200.0,
-            tax_amount: 26.0,
+            total_amount: d(200.0),
+            tax_amount: d(26.0),
             status: "verified".into(),
         };
         let items = vec![
@@ -3149,18 +3166,18 @@ mod tests {
                 invoice_id: inv.id,
                 description: "A".into(),
                 quantity: 1.0,
-                unit_price: 100.0,
-                amount: 100.0,
-                tax_rate: 0.13,
+                unit_price: d(100.0),
+                amount: d(100.0),
+                tax_rate: d(0.13),
             },
             InvoiceItem {
                 id: Uuid::new_v4(),
                 invoice_id: inv.id,
                 description: "B".into(),
                 quantity: 2.0,
-                unit_price: 50.0,
-                amount: 100.0,
-                tax_rate: 0.13,
+                unit_price: d(50.0),
+                amount: d(100.0),
+                tax_rate: d(0.13),
             },
         ];
         assert_eq!(inv.validate_items_total(&items), Ok(()));
@@ -3173,8 +3190,8 @@ mod tests {
             number: "INV-1".into(),
             vendor: "V".into(),
             invoice_date: Utc::now(),
-            total_amount: 500.0,
-            tax_amount: 0.0,
+            total_amount: d(500.0),
+            tax_amount: d(0.0),
             status: "recognized".into(),
         };
         let items = vec![InvoiceItem {
@@ -3182,9 +3199,9 @@ mod tests {
             invoice_id: inv.id,
             description: "X".into(),
             quantity: 1.0,
-            unit_price: 100.0,
-            amount: 100.0,
-            tax_rate: 0.0,
+            unit_price: d(100.0),
+            amount: d(100.0),
+            tax_rate: d(0.0),
         }];
         let result = inv.validate_items_total(&items);
         assert!(result.is_err());
@@ -3202,8 +3219,8 @@ mod tests {
             number: "INV-1".into(),
             vendor: "V".into(),
             invoice_date: Utc::now(),
-            total_amount: 0.0,
-            tax_amount: 0.0,
+            total_amount: d(0.0),
+            tax_amount: d(0.0),
             status: "pending".into(),
         };
         assert_eq!(inv.validate_items_total(&[]), Ok(()));
@@ -3304,7 +3321,7 @@ mod tests {
 
     fn make_initiate_req() -> InitiatePaymentRequest {
         InitiatePaymentRequest {
-            amount: 1000.0,
+            amount: d(1000.0),
             currency: Some("CNY".into()),
             from_account: "ACC-FROM".into(),
             to_account: "ACC-TO".into(),
@@ -3322,7 +3339,7 @@ mod tests {
     #[test]
     fn test_initiate_validate_negative_amount_err() {
         let mut req = make_initiate_req();
-        req.amount = -50.0;
+        req.amount = d(-50.0);
         let result = req.validate_initiate();
         assert!(result.is_err());
         assert!(matches!(
@@ -3334,7 +3351,7 @@ mod tests {
     #[test]
     fn test_initiate_validate_zero_amount_err() {
         let mut req = make_initiate_req();
-        req.amount = 0.0;
+        req.amount = d(0.0);
         let result = req.validate_initiate();
         assert!(result.is_err());
         if let ValidationError::NegativeAmount(msg) = result.unwrap_err() {
@@ -3592,14 +3609,14 @@ mod tests {
     #[test]
     fn test_amount_limit_under_default_ok() {
         let mut req = make_initiate_req();
-        req.amount = 10_000_000.0;
+        req.amount = d(10_000_000.0);
         assert!(req.validate_amount_limit(None).is_ok());
     }
 
     #[test]
     fn test_amount_limit_over_default_err() {
         let mut req = make_initiate_req();
-        req.amount = 200_000_000.0;
+        req.amount = d(200_000_000.0);
         let result = req.validate_amount_limit(None);
         assert!(result.is_err());
         let err = result.unwrap_err();
@@ -3610,15 +3627,17 @@ mod tests {
     #[test]
     fn test_amount_limit_equal_custom_ok() {
         let mut req = make_initiate_req();
-        req.amount = 50_000_000.0;
-        assert!(req.validate_amount_limit(Some(50_000_000.0)).is_ok());
+        req.amount = d(50_000_000.0);
+        assert!(req
+            .validate_amount_limit(Some(Decimal::from(50_000_000u64)))
+            .is_ok());
     }
 
     #[test]
     fn test_amount_limit_over_custom_err() {
         let mut req = make_initiate_req();
-        req.amount = 50_000_001.0;
-        let result = req.validate_amount_limit(Some(50_000_000.0));
+        req.amount = d(50_000_001.0);
+        let result = req.validate_amount_limit(Some(Decimal::from(50_000_000u64)));
         assert!(result.is_err());
         let err = result.unwrap_err();
         assert!(matches!(err, ValidationError::AmountAboveLimit { .. }));
@@ -3644,7 +3663,7 @@ mod tests {
     #[test]
     fn test_validate_all_zero_amount_err() {
         let mut req = make_initiate_req();
-        req.amount = 0.0;
+        req.amount = d(0.0);
         let result = validate_all(&req);
         assert!(result.is_err());
         let err = result.unwrap_err();
@@ -3676,7 +3695,7 @@ mod tests {
     #[test]
     fn test_validate_all_amount_above_limit_err() {
         let mut req = make_initiate_req();
-        req.amount = 200_000_000.0;
+        req.amount = d(200_000_000.0);
         let result = validate_all(&req);
         assert!(result.is_err());
         let err = result.unwrap_err();
@@ -3689,7 +3708,7 @@ mod tests {
     // --- 支付：prevalidate_payment 新增组合模式 ---
     fn strict_ok() -> InitiatePaymentRequest {
         InitiatePaymentRequest {
-            amount: 1000.0,
+            amount: d(1000.0),
             currency: Some("CNY".into()),
             from_account: "A1".into(),
             to_account: "A2".into(),
@@ -3771,7 +3790,7 @@ mod tests {
     #[test]
     fn pv_payment_negative_amount_err() {
         let mut r = strict_ok();
-        r.amount = -0.01;
+        r.amount = d(-0.01);
         let e = r.prevalidate_payment(None, true).unwrap_err();
         assert!(matches!(e, ValidationError::NegativeAmount(_)));
     }
@@ -3780,13 +3799,17 @@ mod tests {
     fn pv_payment_amount_limit_custom_ok_vs_err() {
         let mut r = strict_ok();
         // custom limit = 1,000
-        assert!(r.prevalidate_payment(Some(1_000.0), true).is_ok());
-        r.amount = 1_000.01;
-        let e = r.prevalidate_payment(Some(1_000.0), true).unwrap_err();
+        assert!(r
+            .prevalidate_payment(Some(Decimal::from(1_000u64)), true)
+            .is_ok());
+        r.amount = d(1_000.01);
+        let e = r
+            .prevalidate_payment(Some(Decimal::from(1_000u64)), true)
+            .unwrap_err();
         match e {
             ValidationError::AmountAboveLimit { amount, limit } => {
-                assert!((amount - 1_000.01).abs() < 1e-6);
-                assert!((limit - 1_000.0).abs() < 1e-6);
+                assert_eq!(amount, d(1_000.01));
+                assert_eq!(limit, d(1_000.0));
             }
             _ => panic!("expected AmountAboveLimit"),
         }
@@ -3996,8 +4019,8 @@ mod tests {
             number: "INV-1".into(),
             vendor: "供应商A".into(),
             invoice_date: Utc::now(),
-            total_amount: 1000.0,
-            tax_amount: 130.0,
+            total_amount: d(1000.0),
+            tax_amount: d(130.0),
             status: InvoiceStatus::Verified.as_str().to_string(),
         }
     }
@@ -4007,9 +4030,9 @@ mod tests {
             invoice_id: Uuid::new_v4(),
             description: "商品A".into(),
             quantity: 10.0,
-            unit_price: 100.0,
-            amount: 1000.0,
-            tax_rate: 0.13,
+            unit_price: d(100.0),
+            amount: d(1000.0),
+            tax_rate: d(0.13),
         }]
     }
 
@@ -4054,7 +4077,7 @@ mod tests {
     #[test]
     fn pv_invoice_recognize_items_total_mismatch_err() {
         let mut items = items_ok();
-        items[0].amount = 2000.0;
+        items[0].amount = d(2000.0);
         let w = InvoiceWithItems {
             invoice: invoice_verified(),
             items,
@@ -4069,7 +4092,7 @@ mod tests {
     #[test]
     fn pv_invoice_recognize_tax_mismatch_err() {
         let mut items = items_ok();
-        items[0].tax_rate = 0.20;
+        items[0].tax_rate = d(0.20);
         let w = InvoiceWithItems {
             invoice: invoice_verified(),
             items,
@@ -4080,8 +4103,8 @@ mod tests {
                 header_tax,
                 items_tax,
             } => {
-                assert!((header_tax - 130.0).abs() < 1e-6);
-                assert!((items_tax - 200.0).abs() < 1e-6);
+                assert_eq!(header_tax, d(130.0));
+                assert_eq!(items_tax, d(200.0));
             }
             other => panic!("expected InvoiceTaxMismatch, got {:?}", other),
         }
@@ -4152,7 +4175,7 @@ mod tests {
         use chrono::Duration;
         let now = Utc::now();
         let mut items = items_ok();
-        items[0].amount = 999.0;
+        items[0].amount = d(999.0);
         let w = InvoiceWithItems {
             invoice: Invoice {
                 invoice_date: now - Duration::days(1),
@@ -4172,7 +4195,7 @@ mod tests {
         use chrono::Duration;
         let now = Utc::now();
         let mut items = items_ok();
-        items[0].tax_rate = 0.20;
+        items[0].tax_rate = d(0.20);
         let w = InvoiceWithItems {
             invoice: Invoice {
                 invoice_date: now - Duration::days(1),
@@ -4234,8 +4257,8 @@ mod tests {
                 format!(
                     "{}",
                     ValidationError::InvoiceTaxMismatch {
-                        header_tax: 1.0,
-                        items_tax: 2.0
+                        header_tax: d(1.0),
+                        items_tax: d(2.0)
                     }
                 ),
                 "invoice tax",
@@ -4244,8 +4267,8 @@ mod tests {
                 format!(
                     "{}",
                     ValidationError::InvoiceItemsTotalMismatch {
-                        header_total: 1.0,
-                        items_total: 2.0
+                        header_total: d(1.0),
+                        items_total: d(2.0)
                     }
                 ),
                 "invoice items total",
@@ -4345,8 +4368,8 @@ mod tests {
         );
         assert_eq!(
             ValidationError::AmountAboveLimit {
-                amount: 1.0,
-                limit: 0.5
+                amount: d(1.0),
+                limit: d(0.5)
             }
             .http_status_code(),
             400
@@ -4369,16 +4392,16 @@ mod tests {
         );
         assert_eq!(
             ValidationError::InvoiceTaxMismatch {
-                header_tax: 1.0,
-                items_tax: 2.0
+                header_tax: d(1.0),
+                items_tax: d(2.0)
             }
             .http_status_code(),
             400
         );
         assert_eq!(
             ValidationError::InvoiceItemsTotalMismatch {
-                header_total: 1.0,
-                items_total: 2.0
+                header_total: d(1.0),
+                items_total: d(2.0)
             }
             .http_status_code(),
             400
@@ -4419,8 +4442,8 @@ mod tests {
         );
         assert_eq!(
             ValidationError::AmountAboveLimit {
-                amount: 1.0,
-                limit: 0.5
+                amount: d(1.0),
+                limit: d(0.5)
             }
             .error_code(),
             "AMOUNT_ABOVE_LIMIT"
@@ -4447,16 +4470,16 @@ mod tests {
         );
         assert_eq!(
             ValidationError::InvoiceTaxMismatch {
-                header_tax: 1.0,
-                items_tax: 2.0
+                header_tax: d(1.0),
+                items_tax: d(2.0)
             }
             .error_code(),
             "INVOICE_TAX_MISMATCH"
         );
         assert_eq!(
             ValidationError::InvoiceItemsTotalMismatch {
-                header_total: 1.0,
-                items_total: 2.0
+                header_total: d(1.0),
+                items_total: d(2.0)
             }
             .error_code(),
             "INVOICE_ITEMS_TOTAL_MISMATCH"
@@ -4613,8 +4636,8 @@ mod tests {
             number: "X".into(),
             vendor: "V".into(),
             invoice_date: Utc::now(),
-            total_amount: 0.0,
-            tax_amount: 0.0,
+            total_amount: d(0.0),
+            tax_amount: d(0.0),
             status: InvoiceStatus::Verified.as_str().to_string(),
         };
         assert!(inv.can_post());
@@ -4632,8 +4655,8 @@ mod tests {
                 number: "X".into(),
                 vendor: "V".into(),
                 invoice_date: Utc::now(),
-                total_amount: 0.0,
-                tax_amount: 0.0,
+                total_amount: d(0.0),
+                tax_amount: d(0.0),
                 status: status.as_str().to_string(),
             };
             assert!(!inv.can_post());
@@ -5138,10 +5161,10 @@ mod tests {
         assert_eq!(items.len(), 2);
         assert_eq!(items[0].description, "Widget");
         assert!((items[0].quantity - 10.0).abs() < 1e-9);
-        assert!((items[0].unit_price - 5.0).abs() < 1e-9);
-        assert!((items[0].amount - 50.0).abs() < 1e-9);
+        assert_eq!(items[0].unit_price, d(5.0));
+        assert_eq!(items[0].amount, d(50.0));
         assert_eq!(items[1].description, "Gadget");
-        assert!((items[1].amount - 6.0).abs() < 1e-9);
+        assert_eq!(items[1].amount, d(6.0));
     }
 
     #[test]
@@ -5216,7 +5239,7 @@ mod tests {
 
     fn v232_init_ok() -> InitiatePaymentRequest {
         InitiatePaymentRequest {
-            amount: 50_000.0,
+            amount: d(50_000.0),
             currency: Some("CNY".into()),
             from_account: "ACC-FROM".into(),
             to_account: "ACC-TO".into(),
@@ -5228,7 +5251,7 @@ mod tests {
     fn v232_sched_ok() -> SchedulePaymentRequest {
         use chrono::Duration;
         SchedulePaymentRequest {
-            amount: 50_000.0,
+            amount: d(50_000.0),
             currency: Some("USD".into()),
             from_account: "ACC-SRC".into(),
             to_account: "ACC-DST".into(),
@@ -5271,8 +5294,8 @@ mod tests {
             number: "INV-V232".into(),
             vendor: "VENDOR".into(),
             invoice_date: Utc::now() - Duration::days(5),
-            total_amount: 1130.0,
-            tax_amount: 130.0,
+            total_amount: d(1130.0),
+            tax_amount: d(130.0),
             status: InvoiceStatus::Verified.as_str().to_string(),
         };
         let items = vec![InvoiceItem {
@@ -5280,9 +5303,9 @@ mod tests {
             invoice_id: inv.id,
             description: "G1".into(),
             quantity: 1.0,
-            unit_price: 1000.0,
-            amount: 1000.0,
-            tax_rate: 0.13,
+            unit_price: d(1000.0),
+            amount: d(1000.0),
+            tax_rate: d(0.13),
         }];
         InvoiceWithItems {
             invoice: inv,
@@ -5297,7 +5320,7 @@ mod tests {
         let mut req = v232_init_ok();
         req.currency = Some("cny".into());
         let e = req
-            .prevalidate_payment(Some(1_000_000.00), true)
+            .prevalidate_payment(Some(Decimal::from(1_000_000u64)), true)
             .unwrap_err();
         assert!(matches!(e, ValidationError::InvalidCurrency(_)));
         assert_eq!(e.error_code(), "INVALID_CURRENCY");
@@ -5308,7 +5331,7 @@ mod tests {
         let mut req = v232_init_ok();
         req.currency = Some("KRW".into());
         let e = req
-            .prevalidate_payment(Some(1_000_000.00), true)
+            .prevalidate_payment(Some(Decimal::from(1_000_000u64)), true)
             .unwrap_err();
         assert_eq!(e.error_code(), "CURRENCY_NOT_WHITELISTED");
         assert!(matches!(e, ValidationError::CurrencyNotWhitelisted(ref c) if c == "KRW"));
@@ -5322,7 +5345,7 @@ mod tests {
         req.from_account = "ACC-SAME".into();
         req.to_account = "ACC-SAME".into();
         let e = req
-            .prevalidate_payment(Some(1_000_000.00), true)
+            .prevalidate_payment(Some(Decimal::from(1_000_000u64)), true)
             .unwrap_err();
         assert!(matches!(e, ValidationError::SelfTransfer(_, _)));
         assert_eq!(e.error_code(), "SELF_TRANSFER_NOT_ALLOWED");
@@ -5332,7 +5355,7 @@ mod tests {
     fn test_v232_handler_validate_self_transfer_schedule() {
         use chrono::Duration;
         let init_req = InitiatePaymentRequest {
-            amount: 10_000.0,
+            amount: d(10_000.0),
             currency: Some("EUR".into()),
             from_account: "same".into(),
             to_account: "SAME".into(),
@@ -5340,7 +5363,7 @@ mod tests {
             reference: "R".into(),
         };
         let e1 = init_req
-            .prevalidate_payment(Some(1_000_000.00), true)
+            .prevalidate_payment(Some(Decimal::from(1_000_000u64)), true)
             .unwrap_err();
         assert!(matches!(e1, ValidationError::SelfTransfer(_, _)));
         let mut sched = v232_sched_ok();
@@ -5355,7 +5378,7 @@ mod tests {
             reference: sched.reference.clone(),
         };
         let e2 = init2
-            .prevalidate_payment(Some(1_000_000.00), true)
+            .prevalidate_payment(Some(Decimal::from(1_000_000u64)), true)
             .unwrap_err();
         assert!(matches!(e2, ValidationError::SelfTransfer(_, _)));
         let _ = Duration::hours(1);
@@ -5366,9 +5389,9 @@ mod tests {
     #[test]
     fn test_v232_handler_validate_negative_amount() {
         let mut req = v232_init_ok();
-        req.amount = -0.01;
+        req.amount = d(-0.01);
         let e = req
-            .prevalidate_payment(Some(1_000_000.00), true)
+            .prevalidate_payment(Some(Decimal::from(1_000_000u64)), true)
             .unwrap_err();
         assert!(matches!(e, ValidationError::NegativeAmount(_)));
         assert_eq!(e.http_status_code(), 400);
@@ -5377,14 +5400,14 @@ mod tests {
     #[test]
     fn test_v232_handler_validate_amount_above_limit_exact_plus_one() {
         let mut req = v232_init_ok();
-        req.amount = 1_000_000.01;
+        req.amount = d(1_000_000.01);
         let e = req
-            .prevalidate_payment(Some(1_000_000.00), true)
+            .prevalidate_payment(Some(Decimal::from(1_000_000u64)), true)
             .unwrap_err();
         match e {
             ValidationError::AmountAboveLimit { amount, limit } => {
                 assert!(amount > limit);
-                assert!((limit - 1_000_000.00).abs() < 1e-6);
+                assert_eq!(limit, Decimal::from(1_000_000u64));
             }
             _ => panic!("expected AmountAboveLimit"),
         }
@@ -5393,9 +5416,9 @@ mod tests {
     #[test]
     fn test_v232_handler_validate_amount_huge_above_default() {
         let mut req = v232_init_ok();
-        req.amount = 9_999_999_999.99;
+        req.amount = d(9_999_999_999.99);
         let e = req
-            .prevalidate_payment(Some(1_000_000.00), true)
+            .prevalidate_payment(Some(Decimal::from(1_000_000u64)), true)
             .unwrap_err();
         assert!(matches!(e, ValidationError::AmountAboveLimit { .. }));
         assert_eq!(e.error_code(), "AMOUNT_ABOVE_LIMIT");
@@ -5430,7 +5453,7 @@ mod tests {
         let mut req = v232_init_ok();
         req.reference = "   ".into();
         let e = req
-            .prevalidate_payment(Some(1_000_000.00), true)
+            .prevalidate_payment(Some(Decimal::from(1_000_000u64)), true)
             .unwrap_err();
         assert_eq!(e.error_code(), "EMPTY_FIELD");
         assert!(matches!(e, ValidationError::EmptyField(ref f) if f == "reference"));
@@ -5441,7 +5464,7 @@ mod tests {
         let mut req = v232_init_ok();
         req.to_account = "".into();
         let e = req
-            .prevalidate_payment(Some(1_000_000.00), true)
+            .prevalidate_payment(Some(Decimal::from(1_000_000u64)), true)
             .unwrap_err();
         assert!(matches!(e, ValidationError::EmptyField(ref f) if f == "to_account"));
     }
@@ -5506,16 +5529,16 @@ mod tests {
     fn test_v232_handler_validate_invoice_tax_mismatch() {
         let now = Utc::now();
         let mut w = v232_invoice_post_ok();
-        w.invoice.total_amount = 1000.0;
-        w.items[0].amount = 1000.0;
-        w.items[0].tax_rate = 0.20;
+        w.invoice.total_amount = d(1000.0);
+        w.items[0].amount = d(1000.0);
+        w.items[0].tax_rate = d(0.20);
         let e = w.prevalidate_post(now, false).unwrap_err();
         match e {
             ValidationError::InvoiceTaxMismatch {
                 header_tax,
                 items_tax,
             } => {
-                assert!((header_tax - 130.0).abs() < 1e-6);
+                assert_eq!(header_tax, d(130.0));
                 assert!(items_tax > header_tax);
             }
             other => panic!("expected InvoiceTaxMismatch, got {:?}", other),
@@ -5526,7 +5549,7 @@ mod tests {
     fn test_v232_handler_validate_invoice_items_total_mismatch() {
         let now = Utc::now();
         let mut w = v232_invoice_post_ok();
-        w.items[0].amount = 500.0;
+        w.items[0].amount = d(500.0);
         let e = w.prevalidate_post(now, false).unwrap_err();
         assert!(matches!(
             e,
@@ -5575,7 +5598,7 @@ mod tests {
     #[test]
     fn test_v232_handler_happy_path_initiate_payment() {
         let req = v232_init_ok();
-        let result = req.prevalidate_payment(Some(1_000_000.00), true);
+        let result = req.prevalidate_payment(Some(Decimal::from(1_000_000u64)), true);
         assert!(result.is_ok(), "happy initiate: {:?}", result.err());
         let validated = req.clone();
         debug_assert_eq!(validated.currency, req.currency);
@@ -5583,7 +5606,7 @@ mod tests {
         debug_assert_eq!(validated.from_account, req.from_account);
         debug_assert_eq!(validated.to_account, req.to_account);
         assert_eq!(validated.currency, Some("CNY".into()));
-        assert!((validated.amount - 50_000.0).abs() < 1e-9);
+        assert_eq!(validated.amount, d(50_000.0));
     }
 
     #[test]
@@ -5598,7 +5621,7 @@ mod tests {
             method: sched.method.clone(),
             reference: sched.reference.clone(),
         };
-        let r1 = init_req.prevalidate_payment(Some(1_000_000.00), true);
+        let r1 = init_req.prevalidate_payment(Some(Decimal::from(1_000_000u64)), true);
         assert!(
             r1.is_ok(),
             "schedule payment prevalidate_payment err: {:?}",
