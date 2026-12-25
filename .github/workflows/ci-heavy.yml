@@ -819,10 +819,17 @@ jobs:
         run: |
           ARGS="${{ steps.affected.outputs.args }}"
           # 本步骤在 `Initialize test schema` 之前执行，业务表尚未回放：凡直连库的用例
-          # （模块名统一以 `_db_tests` 结尾，如 prepayment_voucher_db_tests）都必须排除，
-          # 否则首条 INSERT 即 42P01（relation "public.core_tenants" does not exist）。
-          # 它们统一在后面的集成步骤（schema 已初始化）执行；`--no-run` 编译阶段不受影响。
-          DB_FILTER='not test(/_db_tests/)'
+          # 都必须排除，否则首条 INSERT 即 42P01（relation "public.core_tenants" /
+          # "master_data.mdm_quality_rules" does not exist）。两类命名口径一起排：
+          #   1) 用例模块名以 `_db_tests` 结尾（如 prepayment_voucher_db_tests）；
+          #   2) 测试二进制文件以 `_integration.rs` 结尾（如
+          #      svc/master-data/tests/mdm_crud_integration.rs）。
+          # 2026-12-25 实测（Rust Tests job 160044588806，ws08-01）：只排 `_db_tests` 时
+          # mdm_crud_integration 的 10 个质量规则用例在本步全部 500，因为 job 级
+          # GITHUB_ENV 已导出 TEST_DATABASE_URL，用例里的 require_test_db!() 不会跳过，
+          # 而表还不存在。这些二进制统一由后面的集成步骤（schema 已初始化、--workspace
+          # 全量 --no-fail-fast）执行，覆盖面不减；`--no-run` 编译阶段不受影响。
+          DB_FILTER='not (test(/_db_tests/) | binary(/_integration/))'
           if [ -n "$ARGS" ]; then
             # PR 收窄：只跑受影响包（本 job 虽挂 postgres/redis service，但 schema 尚未初始化）
             cargo nextest run $ARGS -E "$DB_FILTER"
