@@ -610,8 +610,9 @@ jobs:
     # 在 ci 改动时兜住，这里再把整仓测试目标编一遍纯属浪费；真跑用例留给 rust 改动。
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     # [2026-12-24 #2205] heavy → rust：本作业要编整仓测试目标，落 heavy 池会与长跑作业抢槽、
-    # 并可能被分到 4 核 lane（job 159606542446 / ws09-03 即 4 核实测）；rust 池是 16–24 核
-    # 内存富余的专职编译机。标签口径见 docs/ci/runner-policy.md。
+    # 并可能被分到 4 核 lane（job 159606542446 / ws09-03 即 4 核实测）；rust 池是从 heavy
+    # 长跑里拆出来的 6 条独立 lane，避免与长跑抢槽。实际核数由宿主 cgroup CPUQuota 决定，
+    # 不按机型承诺（见 docs/ci/runner-hardening.md 坑 E）。标签口径见 docs/ci/runner-policy.md。
     runs-on: [self-hosted, Linux, X64, topems-ci, rust]
     # [2026-12-13] 60 → 120：同一 sha 上冷编译要到 ~50 分钟才走完「Build tests」，
     # 之后还要跑「Initialize test schema」+ 集成用例，60 分钟预算连续两轮被 cancel
@@ -619,7 +620,13 @@ jobs:
     # [2026-12-14] 常态各步骤实测（run 49167986741）：sqlx 539s + Quick check 241s
     # + mcp-stdio 37s + 测试构建 2117s + init schema 173s + 跑测试 202s ≈ 56 分钟。
     # 预算给足后，真正的「挂死」由下面各步骤的 timeout-minutes 兜住。
-    timeout-minutes: 120
+    # [2026-12-25 #2205 评审] 120 → 150：job 上限必须大于「pre-build + build 步 90 + 收尾」，
+    # 否则把 build 步抬到 90 反而会在 build 的第 87 分钟撞 job 上限，症状与正在修的完全一致
+    # （Summary 出不来、Diagnose 来不及跑）。按撞满 step 上限的 job 自己的时间线算：
+    #   159392824875（ws09-02）pre-build 33m + build 60m13s 撞上限 → 33+90=123 > 120
+    #   159606542446（ws09-03）pre-build 31m + build 60m16s 撞上限 → 31+90=121 > 120
+    # 新预算 33 + 90 + init schema 7 + 跑用例 4 + 诊断 4 ≈ 138，取 150 留余量。
+    timeout-minutes: 150
     # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
     # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
     # 随机宿主端口：两个 DSN 在首步 echo 进 $GITHUB_ENV。
