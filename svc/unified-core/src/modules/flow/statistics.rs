@@ -140,7 +140,11 @@ pub async fn get_statistics(State(state): State<AppState>) -> ApiResponse<Statis
                 THEN ROUND((COUNT(i.id) FILTER (WHERE i.status = 'completed')::numeric / COUNT(i.id)::numeric) * 100, 2)
                 ELSE 0 
             END)::float8 AS completion_rate,
-            0.0::float8 AS avg_duration
+            COALESCE(
+                AVG(EXTRACT(EPOCH FROM (i.completed_at - COALESCE(i.started_at, i.created_at))) / 3600.0)
+                    FILTER (WHERE i.status = 'completed' AND i.completed_at IS NOT NULL),
+                0.0
+            )::float8 AS avg_duration
         FROM public.core_workflows w
         LEFT JOIN public.core_workflow_instances i
                ON i.workflow_id = w.id AND i.deleted_at IS NULL
@@ -159,7 +163,58 @@ pub async fn get_statistics(State(state): State<AppState>) -> ApiResponse<Statis
         }
     };
 
-    let monthly_data: Vec<MonthlyData> = Vec::new();
+    // 平均审批时长（小时）：已裁决任务的「创建 → 完成」耗时均值。
+    // 只统计已裁决状态（approved / rejected / completed）且 completed_at 非空的行，
+    // 待审与认领中的任务没有完成时间，计入会把均值拉低成假象。
+    let avg_approval_time = match sqlx::query_scalar::<_, f64>(
+        r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - created_at)) / 3600.0), 0.0)::float8
+           FROM public.core_workflow_tasks
+           WHERE status IN ('approved','rejected','completed')
+             AND completed_at IS NOT NULL
+             AND deleted_at IS NULL"#,
+    )
+    .fetch_one(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, metric = "avg_approval_time", "工作流统计查询失败");
+            return ApiResponse::server_error("查询流程统计失败");
+        }
+    };
+
+    // 近 6 个月趋势：发起数按实例 created_at 归月，完成数按实例 completed_at 归月，
+    // 审批处理量按任务 completed_at 归月。此前恒返回空数组，前端趋势图永远显示「暂无数据」。
+    let monthly_data = match sqlx::query_as::<_, MonthlyData>(
+        r#"WITH months AS (
+               SELECT date_trunc('month', NOW()) - (n::text || ' month')::interval AS m
+               FROM generate_series(5, 0, -1) AS n
+           )
+           SELECT
+               to_char(m, 'YYYY-MM') AS month,
+               (SELECT COUNT(*) FROM public.core_workflow_instances i
+                 WHERE i.deleted_at IS NULL
+                   AND i.created_at >= m AND i.created_at < m + interval '1 month') AS instances_started,
+               (SELECT COUNT(*) FROM public.core_workflow_instances i
+                 WHERE i.deleted_at IS NULL
+                   AND i.status = 'completed'
+                   AND i.completed_at >= m AND i.completed_at < m + interval '1 month') AS instances_completed,
+               (SELECT COUNT(*) FROM public.core_workflow_tasks t
+                 WHERE t.deleted_at IS NULL
+                   AND t.status IN ('approved','rejected')
+                   AND t.completed_at >= m AND t.completed_at < m + interval '1 month') AS approvals_processed
+           FROM months
+           ORDER BY m"#,
+    )
+    .fetch_all(&mut scope)
+    .await
+    {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!(error = %e, metric = "monthly_data", "工作流统计查询失败");
+            return ApiResponse::server_error("查询流程统计失败");
+        }
+    };
 
     if let Err(e) = scope.commit().await {
         tracing::warn!("关闭统计系统通道事务失败: {}", e);
@@ -177,7 +232,7 @@ pub async fn get_statistics(State(state): State<AppState>) -> ApiResponse<Statis
             pending_approvals,
             approved_approvals,
             rejected_approvals,
-            avg_approval_time: 0.0,
+            avg_approval_time,
             approval_rate,
             rejection_rate,
             workflow_stats,
