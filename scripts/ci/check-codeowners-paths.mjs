@@ -3,13 +3,17 @@
  * CODEOWNERS 兜底 owner 集合与别名默认值防回归断言（离线，毫秒级，不联网）。
  *
  * 背景（2026-12-23）：CODEOWNERS 改为扁平互审——不按前后端 / 路径细分，全仓只留一条
- * 兜底 `*`，列两个集外独立复审人 `@hbtykj @topmap163`。本脚本把下列口径固化成可回归
- * 断言，避免下次改 CODEOWNERS 时悄悄退回单 owner 结构债或错配复审人：
+ * 兜底 `*`，列集外独立复审人。2026-12-24 owner 拍板把 `@paulwy`（admin）也加进兜底，
+ * 兜底集合变为 `@hbtykj @topmap163 @paulwy` 三人（原因见 .github/CODEOWNERS 内注释：
+ * hbtykj 作者的 PR 只剩 topmap163 一人可批，paulwy 入列后用正常 approve 即可解）。
+ * 本脚本把下列口径固化成可回归断言，避免下次改 CODEOWNERS 时悄悄退回单 owner 结构债、
+ * 错配复审人，或改了 CODEOWNERS 却忘同步本文件的预期集合（2026-12-24 实际发生过：
+ * CODEOWNERS 加 paulwy 后未改 EXPECTED_OWNERS，lefthook 侧 check 在 main 上直接红）：
  *
- *   1. 兜底 owner 集合：`*` pattern 必须恰好是预期的两个不同账号；单人兜底（结构上凑不齐
+ *   1. 兜底 owner 集合：`*` pattern 必须恰好是预期的三个不同账号；单人兜底（结构上凑不齐
  *      复审）或错配成其他账号都判红。
  *   2. 样本路径 owner 集合：最后匹配的 pattern 决定 owner；断言 16 条样本（覆盖后端 / 前端 /
- *      脚本 / 部署 / DB / 配置 / 运维 / CI / 文档 / 示例）都落在兜底两人集合上。
+ *      脚本 / 部署 / DB / 配置 / 运维 / CI / 文档 / 示例）都落在兜底三人集合上。
  *   3. 别名默认值一致：scripts/pr-merge.sh 与 .github/workflows/merge-audit.yml 的
  *      SELF_ALIAS 默认值必须同源；两份不一致是硬红，非空只提示（非空代表已登记同人，
  *      须同步注释与台账依据）。当前四账号 paulwy / topmap163 / hbtykj / sqchc2 皆独立，
@@ -85,8 +89,8 @@ function parseCodeowners(text) {
   return entries;
 }
 
-/** 扁平互审兜底的预期复审人（排序后比较）。作者被剔除后另一人可批，≥2 个不同账号。 */
-const EXPECTED_OWNERS = ['hbtykj', 'topmap163'];
+/** 扁平互审兜底的预期复审人（排序后比较）。作者被剔除后仍有另一人可批，≥2 个不同账号。 */
+const EXPECTED_OWNERS = ['hbtykj', 'topmap163', 'paulwy'];
 
 /** 样本断言表：路径 → 期望 owner 集合（排序后比较）。覆盖后端/前端/脚本/部署/DB/配置/运维/CI/文档/示例。 */
 const SAMPLES = [
@@ -120,7 +124,7 @@ function checkSamples(entries) {
   return failures;
 }
 
-/** 兜底 `*` 行必须恰好是预期的两个复审人；单人兜底（结构债）或缺兜底行都判红。 */
+/** 兜底 `*` 行必须恰好是预期的三个复审人；单人兜底（结构债）或缺兜底行都判红。 */
 function checkFallbackOwners(entries) {
   const failures = [];
   const fallback = entries.find((e) => e.pattern === '*');
@@ -214,28 +218,34 @@ function runAgainst(entries, mergeShText, auditYmlText) {
 }
 
 if (SELFTEST) {
-  // 夹具必须与真实 CODEOWNERS 同形：扁平兜底两人，样本表覆盖各类路径。
+  // 夹具必须与真实 CODEOWNERS 同形：扁平兜底三人，样本表覆盖各类路径。
   const goodText = [
     '# 扁平互审兜底',
-    '*  @hbtykj @topmap163',
+    '*  @hbtykj @topmap163 @paulwy',
   ].join('\n');
+  // 旧二人集合（paulwy 入兜底前的形态）：真实仓库曾长期如此，必须能判红，防口径回退。
+  const badTwoText = '*  @hbtykj @topmap163';
   const badSingleText = '*  @hbtykj';
   const badMismatchText = '*  @hbtykj @sqchc2';
   // 别名集取不出现在兜底 owner 的两个账号，避免「同人登记」合规用例触发相交校验。
-  const aliasOwnerText = '*  @hbtykj @paulwy'; // paulwy 落在别名集内，必须红
+  const aliasOwnerText = '*  @hbtykj @topmap163 @paulwy'; // paulwy 落在别名集内，必须红
   const goodSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-}"';
   const goodYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || '' }}";
   const staleSh = "SELF_ALIAS=\"${TOPEMS_SELF_ACCOUNTS:-paulwy,sqchc2}\"";
   const pairedSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-paulwy,sqchc2}"';
   const pairedYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'paulwy,sqchc2' }}";
+  // 非空但与 CODEOWNERS owner 位不相交：只提示不阻断（sqchc2 不参与扁平互审兜底）。
+  const nonOwnerSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-sqchc2}"';
+  const nonOwnerYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'sqchc2' }}";
 
   const cases = [
     ['合规扁平兜底 + 空别名默认值', goodText, goodSh, goodYml, 0],
+    ['兜底退回旧二人集合（漏 paulwy）必须红', badTwoText, goodSh, goodYml, 1],
     ['兜底单人（结构债）必须红', badSingleText, goodSh, goodYml, 1],
     ['兜底错配复审人必须红', badMismatchText, goodSh, goodYml, 1],
     ['两份别名默认值不一致', goodText, staleSh, goodYml, 1],
     ['别名集账号被登记成 owner 必须红', aliasOwnerText, pairedSh, pairedYml, 1],
-    ['两份一致地登记同人（仅 warning，不阻断）', goodText, pairedSh, pairedYml, 0],
+    ['两份一致地登记同人（仅 warning，不阻断）', goodText, nonOwnerSh, nonOwnerYml, 0],
   ];
   let fail = 0;
   for (const [name, text, sh, yml, wantBad] of cases) {
@@ -245,7 +255,7 @@ if (SELFTEST) {
     if (!ok) { fail = 1; failures.forEach((f) => console.log(`      - ${f}`)); }
   }
   if (fail) { console.error('SELFTEST FAIL：判据不成立'); process.exit(1); }
-  console.log(`SELFTEST PASS：${cases.length} 条夹具（合规兜底 / 单人兜底 / 错配复审人 / 一致性失配 / 别名不相交 / 同人登记仅提示）`);
+  console.log(`SELFTEST PASS：${cases.length} 条夹具（合规兜底 / 旧二人集合回退 / 单人兜底 / 错配复审人 / 一致性失配 / 别名不相交 / 同人登记仅提示）`);
   process.exit(0);
 }
 
