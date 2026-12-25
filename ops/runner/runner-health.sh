@@ -27,6 +27,12 @@
 #      WS08/WS09 的 `http.version` 早就没了，而没人知道。
 #      体检只写日志、不动手；修不修由人按日志决定。
 #
+#   7) 顺带处置 **Conflict 死循环**（2026-12-25 加，并入原 runner-guard.sh 的独有能力）：
+#      同一 runner 名在 GitHub 侧仍挂着旧连接时，新进程会反复 `Runner connect error: Error: Conflict`，
+#      单纯 restart 会立刻再冲突。必须 stop 一段时间让对端连接释放再 start。
+#      原 runner-guard.sh 在 8 台里只有 WS09/WS10 装了且是 disabled，等于这条自愈根本没生效；
+#      并进本脚本后由 8 台统一的 runner-health 承担，不再单独维护一条 timer。
+#
 # 安装：/usr/local/bin/runner-health.sh + runner-health.{service,timer}（每 5 分钟）。
 #
 # 用法：
@@ -40,6 +46,11 @@ PREFIX="${RUNNER_UNIT_PREFIX:-actions.runner.paulwy-TOPEMS.}"
 LOG="${RUNNER_HEALTH_LOG:-/var/log/runner-health.log}"
 LOCK="${RUNNER_HEALTH_LOCK:-/run/runner-health.lock}"
 MAX_PER_RUN="${RUNNER_HEALTH_MAX_PER_RUN:-1}"
+CONFLICT_WINDOW="${RUNNER_CONFLICT_WINDOW:-600}"   # 只在启动后 10 分钟内判 Conflict
+CONFLICT_SINCE="${RUNNER_CONFLICT_SINCE:-3 min ago}"
+CONFLICT_MIN="${RUNNER_CONFLICT_MIN:-2}"           # 3 分钟内冲突次数阈值
+CONFLICT_HOLD="${RUNNER_CONFLICT_HOLD:-150}"       # stop 后等待秒数，等对端连接释放
+MAX_HEAL_PER_RUN="${RUNNER_CONFLICT_MAX_PER_RUN:-1}"
 DRY_RUN=0
 [ "${1:-}" = "--dry-run" ] && DRY_RUN=1
 
@@ -52,12 +63,39 @@ units() {
     | awk '{print $1}' | grep -F "$PREFIX" || true
 }
 
+# Conflict 死循环处置：stop → 等 HOLD 秒（让 GitHub 侧旧连接超时释放）→ start。
+# 只对 active 且「刚启动」的单元动手；stop 不会误伤在跑作业——真冲突时该单元接不到活。
+conflict_heal() {
+  local svc="$1" start_ts age n
+  start_ts=$(date -d "$(systemctl show -p ActiveEnterTimestamp --value "$svc" 2>/dev/null)" +%s 2>/dev/null || echo 0)
+  [ "${start_ts:-0}" -gt 0 ] || return 0
+  age=$(( $(date +%s) - start_ts ))
+  [ "$age" -le "$CONFLICT_WINDOW" ] || return 0
+  n=$(journalctl -u "$svc" --since "$CONFLICT_SINCE" --no-pager 2>/dev/null \
+      | grep -c "Runner connect error: Error: Conflict" || true)
+  [ "${n:-0}" -ge "$CONFLICT_MIN" ] || return 0
+  if [ "$healed" -ge "$MAX_HEAL_PER_RUN" ]; then
+    log "defer conflict-heal $svc (已达本轮上限 $MAX_HEAL_PER_RUN)"
+    return 0
+  fi
+  if [ "$DRY_RUN" = "1" ]; then
+    echo "would conflict-heal $svc conflicts=$n age=${age}s"
+  else
+    log "conflict-heal $svc conflicts=$n age=${age}s (stop→${CONFLICT_HOLD}s→start)"
+    systemctl stop "$svc" 2>/dev/null
+    sleep "$CONFLICT_HOLD"
+    systemctl start "$svc" 2>/dev/null
+  fi
+  healed=$((healed + 1))
+}
+
 exec 9>"$LOCK" 2>/dev/null || true
 flock -n 9 || exit 0
 
 fixed=0
 seen=0
 ghosts=0
+healed=0
 for svc in $(units); do
   [ -n "$svc" ] || continue
   # 幽灵单元：unit 文件已删、但 systemd 里还留着 not-found 的加载项（改名/缩容的残留）。
@@ -69,7 +107,10 @@ for svc in $(units); do
     continue
   fi
   seen=$((seen + 1))
-  systemctl is-active --quiet "$svc" && continue
+  if systemctl is-active --quiet "$svc"; then
+    conflict_heal "$svc"
+    continue
+  fi
   if [ "$fixed" -ge "$MAX_PER_RUN" ]; then
     log "defer $svc (已达本轮上限 $MAX_PER_RUN)"
     continue
