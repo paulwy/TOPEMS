@@ -387,6 +387,56 @@ gh api repos/paulwy/TOPEMS/actions/jobs/<job>/logs | grep -E "sccache-action|pre
 
 **排查顺手要看的**：`pgrep -u $(id -u) -x sccache` 拿到 PID 后，`tr '\0' '\n' < /proc/<pid>/environ | grep SCCACHE_DIR` 看现役服务端到底在用哪个目录 —— 这一条比任何日志都直接。
 
+**坑 C｜`sccache-guard.sh` 的覆盖盲区：`_tool` 副本还在用原始二进制。** guard 的职责是给宿主上每个 sccache 入口包一层（钉 `SCCACHE_DIR` + 吞 `--stop-server`），漏掉一个入口就等于没做。2026-12-24 实测三个漏点：
+
+| 漏点 | 后果 | 实测样本 |
+| --- | --- | --- |
+| glob 只写 `/opt/gh/runner-*/_work-*`，漏掉 `_work`（无序号） | WS03 四个 lane 的 `_tool/sccache` 保持 23242944B 原始二进制 | WS03 4/4 未包裹 |
+| glob 只扫 `/opt/gh`，漏掉 `/home/<user>/actions-runner-*` | WS04/WS06/WS08 的 `_tool` 副本未包裹 | WS06 `_tool` = 23242944B |
+| 「已归位」判据只看 `SCCACHE_DIR=…` 一行 | 宿主机手写的旧 wrapper（374B，还带 `SCCACHE_CACHE_SIZE=20G`）被当成已完成，`--stop-server` 永远没人挡 | WS04 五个 lane 全中 |
+
+现役 glob 用 `_work*`（同时匹配 `_work` 与 `_work-1`）+ 两个根，判据改成三条同时成立：「目录对」「上限对（`SCCACHE_CACHE_SIZE=$CACHE_SIZE`）」「已含 `--stop-server`」。另外加了自调用保护：`_tool` 里的入口若已是脚本而旁边没有 `sccache.real`，不再 `mv`（否则新 wrapper exec 旧 wrapper、旧 wrapper 再 exec 自己，死循环）。
+
+**坑 C 的临床表现不是报错，是「静默挂住」**：job 159201369344（`Rust Tests`，`topems-ws06-01`，2026-12-24T05:04Z）在 `Build tests with nextest` 里 05:21–05:31 正常逐个编译 svc crate，编到 `topems-server` 之后 **42 分钟零输出**，最后撞 step 级 `timeout-minutes: 60`，报 `The action 'Build tests with nextest' has timed out after 60 minutes.`，收尾时残留 8 对 rustc+sccache 孤儿进程。同一时间该宿主只有 2 条 lane、内存 58G 富余、无 OOM、盘速 963MB/s —— 不是资源不足，是共用 server 被别的入口停掉后，在编请求挂在已失效的连接上。**看到「超时」先查 guard 覆盖，别急着加预算。**
+
+**缓存目录口径**：不搞一次性迁移。默认 `/opt/gh/sccache`；哪台宿主的热缓存本来就在 `~/.cache/sccache`（WS03/WS04/WS06/WS08，31–51G），就在 `/etc/topems/sccache-guard.env` 里写 `SCCACHE_GUARD_DIR=/home/tykj/.cache/sccache` 沿用，靠 `sccache-guard.service` 的 `EnvironmentFile=-/etc/topems/sccache-guard.env` 生效。迁移目录等于把 50G 热缓存作废、给所有 Rust job 换成冷编译，收益为零。
+
+**坑 C 补记（2026-12-25，判据只看目录仍不够）**：`--check` 报「未归位入口 0/N」不等于口径已落地。宿主上早就有 `SCCACHE_CACHE_SIZE=50G`（WS07/WS09/WS10，目录实测 33–51G）、`20G`（WS04 的 374B 旧 wrapper）的 wrapper，目录与 `--stop-server` 两项都满足，于是被判「已归位」永不重写；改 `/etc/topems/sccache-guard.env` 的 `SCCACHE_GUARD_SIZE=30G` 之后上限纹丝不动。判据补第三项断言（`SCCACHE_CACHE_SIZE=$CACHE_SIZE`）后 8 台一次性收敛到 `export SCCACHE_CACHE_SIZE=30G`。**上限和目录一样是口径，必须一起断言**；`--check` 的「未归位入口」也要按三项算，否则会给出假绿。
+
+**部署面（2026-12-25 收口）**：8 台宿主（WS01/WS03/WS04/WS06/WS07/WS08/WS09/WS10，47 条 lane）全部 `wrapper` 含 `SCCACHE_DIR` + `SCCACHE_CACHE_SIZE=30G` + 过滤 `--stop-server`、`sccache-guard.timer=active`、`_tool` 副本 100% 已包裹。WS01 原先「在覆盖外」是因为 `wsl.exe` 需要交互桌面会话，2026-12-25 改用 SSH 私钥通路（`ssh -i` 进宿主再走 WSL）后已覆盖，`_tool` 1/1。缓存目录仍按宿主现状二分（`~/.cache/sccache`：WS01/WS03/WS04/WS06/WS08；`/opt/gh/sccache`：WS07/WS09/WS10），不迁移、靠 sccache 自身 LRU 从旧水位收缩到 30G。
+
+**坑 D｜guard 自己每分钟重写 wrapper，把 `exec sccache` 打成 `Text file busy`。** 这是 v4（只补盲区）自带的回归，2026-12-24 当晚被新加的 `Diagnose on failure` 步骤当场抓到：
+
+```
+error: could not compile `topems-hrm` (test "payroll_calculate_db_tests")
+Caused by: could not execute process `sccache .../rustc ...` (never executed)
+Caused by: Text file busy (os error 26)
+```
+
+- 现场：job `159528595936`（`Rust Tests`，`topems-ws07-02`，2026-12-24T15:15Z）。这次**不是超时**，是硬失败；同一份诊断里 `sccache server = 没有在跑的 sccache server`，而 `stat /usr/local/bin/sccache` 的 mtime 是「刚刚」——每分钟变一次。
+- 根因：v4 的 `mk_wrapper` 对 `/usr/local/bin/sccache` 这一段是**无条件**调用（`_tool` 副本那段有幂等判据，这段漏了），而落盘用的是 `> "$1"` 原地截断重写。timer 每 60 秒跑一次，于是每分钟都有一小段「文件正在被写」的窗口，cargo 恰好在这一瞬 `exec sccache` 就吃到 `ETXTBSY`。宿主机上最稳的入口，被 guard 自己变成了最脆的一环。
+- 修法（v5）：① 给 `/usr/local/bin` 段补上同一套幂等判据（目录对**且**含 `--stop-server` 才跳过）；② 落盘改「同目录临时文件 + `chmod +x` + `mv -f`」，rename 是原子替换，`exec` 要么看到旧 inode、要么看到新 inode，不存在半写窗口；③ 脚本自己读 `/etc/topems/sccache-guard.env`，避免「人手工 `bash sccache-guard.sh`」与 timer 口径不一致把 wrapper 在 `/opt` 与 `~/.cache` 之间来回翻。
+- 判别口诀：**`stat -c %y /usr/local/bin/sccache` 每分钟都在变 = 坑 D**；正常应长期不变。验收要看「跨一个 timer 周期 mtime 完全不变」，而不是「看文件内容对不对」。
+- 与坑 C 的关系：坑 C 是「有入口没包住，`--stop-server` 保留真语义」→ 表现为静默挂住/60 分钟超时；坑 D 是「包得过头，每分钟重写」→ 表现为瞬时 `ETXTBSY` 硬失败。两者都指向同一句：**`sccache` 的宿主侧入口既不能漏，也不能抖动。**
+
+**坑 E｜长跑作业的真实瓶颈是 per-lane `CPUQuota`，不是核数。** 2026-12-24 逐台实测（`systemctl show 'actions.runner.*.service' -p CPUQuotaPerSecUSec`）：
+
+| 宿主 | `/proc/cpuinfo` 核数 | runner unit 实测 CPUQuota |
+| --- | --- | --- |
+| WS09 | 24 | `4s`（=400%，4 核） |
+| WS07 | 24 | `5s` / `6.5s` |
+| WS10 | 24 | `1.5s` / `3s` |
+
+也就是说 lane 看到的是 24 核，实际被 cgroup 掐到 1.5–6.5 核。同一份 Diagnose 里 `nproc` 也比 `/proc/cpuinfo` 小（WSL 内的 quota 感知），别把它当机型差异。
+
+后果：`Rust Tests` 的 `Build tests with nextest` 在 4 核 lane 上要把整仓 29 个 crate 的**测试目标**从头编一遍，45 分钟才编完 lib、测试目标编不完，撞 60 分钟 step 上限（job `159606542446` / `topems-ws09-03`，同轮 sccache `cache errors 0`、`cache timeouts 0`——不再是坑 C/D）。同一宿主上 Rust Lint 也要 30+ 分钟（ws10-13 那次 75 分钟直接被 job 上限 kill）。
+
+对应两条处置，口径都是「别加预算」：
+
+1. **ci-only 的 PR 不再编整仓测试目标**：`rust-test` 的 `if` 从 `rust=='true' || ci=='true'` 收窄成 `rust=='true'`。本 PR 只动 `ops/`、`.github/workflows/`、`docs/`，`rust-affected.mjs` 对「无 Rust 变更」回落 `--workspace`，等于为了验证一个 workflow 文件去编 29 个 crate。编译正确性本来就由 `Gate L`（`cargo check --all-targets -D warnings`）和 `Rust Lint` 在 ci 改动时兜住。`Heavy Verdict` 的核心集合也按改动类别分档，避免把「按设计跳过」判红。
+2. **真 rust PR 若仍撞 60 分钟，先看 CPUQuota 再谈预算**：抬 `CPUQuotaPerSecUSec` 是「给多少算力」，改 `timeout-minutes` 是「允许慢多久」，前者才是根因。这一步属于 runner 变更，需 owner 明确指令后按 lane 角色分配（heavy lane 抬到 10–12 核、普通 lane 3–4 核）再做。
+
+
 ## 九、验收
 
 - 同一宿主并发 2 个以上 pg service job，连续 3 轮无 `port is already allocated`；
