@@ -32,6 +32,51 @@ pub struct AlertQueryParams {
     pub warehouse_id: Option<Uuid>,
 }
 
+/// 把「已确认」标记回写到按 `wms.inventory` 现算出来的派生行上。
+///
+/// 预警列表 / 详情 / 仓库维度三个查询都是从 `wms.inventory` 现算的派生视图，
+/// `status` 在 SQL 里写死 `'pending'`（派生视图没有自己的行）；确认动作落的是
+/// `wms.inventory_alert_records`。两边此前没有任何连接，于是「点确认 → 插一行 →
+/// 刷新回到 pending」。这里按 `(inventory_id, alert_type)` 反查已确认记录，
+/// 覆盖派生行的 `status`，取值与 `acknowledge_alert` 写入的 `'confirmed'` 对齐。
+async fn apply_confirmed_status(alerts: &mut [InventoryAlert], conn: &mut sqlx::PgConnection) {
+    if alerts.is_empty() {
+        return;
+    }
+    let inventory_ids: Vec<Uuid> = alerts.iter().map(|a| a.inventory_id).collect();
+    let confirmed = sqlx::query_as::<_, (Uuid, String)>(only_own_schema_query!(
+        "wms",
+        r#"
+        SELECT DISTINCT inventory_id, alert_type
+        FROM wms.inventory_alert_records
+        WHERE inventory_id = ANY($1)
+          AND status = 'confirmed'
+          AND deleted_at IS NULL
+          AND tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid
+        "#
+    ))
+    .bind(&inventory_ids)
+    .fetch_all(&mut *conn)
+    .await;
+
+    let rows = match confirmed {
+        Ok(rows) => rows,
+        Err(e) => {
+            // 反查失败不让列表整体失败：降级为 pending，并留日志定位。
+            tracing::warn!("回查已确认预警失败，状态按 pending 返回: {}", e);
+            return;
+        }
+    };
+    for alert in alerts.iter_mut() {
+        let hit = rows.iter().any(|(inventory_id, alert_type)| {
+            *inventory_id == alert.inventory_id && alert_type == &alert.alert_type
+        });
+        if hit {
+            alert.status = "confirmed".to_string();
+        }
+    }
+}
+
 /// 库存预警记录
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InventoryAlert {
@@ -243,7 +288,7 @@ pub async fn list_alerts(
 
     match result {
         Ok(rows) => {
-            let alerts: Vec<InventoryAlert> = rows
+            let mut alerts: Vec<InventoryAlert> = rows
                 .into_iter()
                 .map(|r| InventoryAlert {
                     // 预警是按 wms.inventory 现算出来的视图，没有独立主键；
@@ -267,6 +312,10 @@ pub async fn list_alerts(
                     updated_at: Utc::now(),
                 })
                 .collect();
+
+            // 派生行的 status 在 SQL 里恒为 pending，确认结果落在
+            // wms.inventory_alert_records，这里按 (inventory_id, alert_type) 回写。
+            apply_confirmed_status(&mut alerts, &mut **txn).await;
 
             // total 必须是过滤后的总行数，不是本页行数：列表 SQL 带 LIMIT/OFFSET，
             // 直接拿 alerts.len() 会让前端分页永远只有一页。
@@ -409,7 +458,7 @@ pub async fn get_alert(
 
     match result {
         Ok(Some(r)) => {
-            let alert = InventoryAlert {
+            let mut alert = InventoryAlert {
                 id: r.inventory_id,
                 inventory_id: r.inventory_id,
                 material_code: r.material_code,
@@ -428,6 +477,7 @@ pub async fn get_alert(
                 created_at: Utc::now(),
                 updated_at: Utc::now(),
             };
+            apply_confirmed_status(std::slice::from_mut(&mut alert), &mut **txn).await;
             ApiResponse::success(alert, "获取预警详情成功")
         }
         Ok(None) => ApiResponse::from(TopemsError::ResourceNotFound("预警不存在".to_string())),
@@ -524,6 +574,21 @@ pub async fn acknowledge_alert(
         LEFT JOIN wms.warehouses w ON w.id = i.warehouse_id
         LEFT JOIN wms.locations l ON l.id = i.location_id
         WHERE i.id = $1 AND i.tenant_id = $2 AND i.deleted_at IS NULL
+          -- 幂等：同一库存 + 同一预警类型已经确认过一次就不再插新行，
+          -- 否则每点一次「确认」都会在 inventory_alert_records 里多一行无界累积。
+          AND NOT EXISTS (
+              SELECT 1 FROM wms.inventory_alert_records r
+              WHERE r.tenant_id = i.tenant_id
+                AND r.inventory_id = i.id
+                AND r.deleted_at IS NULL
+                AND r.alert_type = CASE
+                        WHEN i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity THEN 'below_min'
+                        WHEN i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity THEN 'above_max'
+                        WHEN i.reorder_point IS NOT NULL AND i.quantity <= i.reorder_point THEN 'reorder_needed'
+                        WHEN i.quantity <= 0 THEN 'out_of_stock'
+                        ELSE 'below_min'
+                    END
+          )
         RETURNING id
         "#
     ))
@@ -558,7 +623,37 @@ pub async fn acknowledge_alert(
                 "预警已确认",
             )
         }
-        Ok(None) => ApiResponse::from(TopemsError::ResourceNotFound("预警不存在".to_string())),
+        // 走到 None 有两种可能：库存不存在（404），或同一库存同一预警类型此前已确认过
+        // （幂等命中，应回成功而不是 404）。补一次存在性判定把两者分开。
+        Ok(None) => {
+            let exists = sqlx::query_scalar::<_, bool>(only_own_schema_query!(
+                "wms",
+                r#"
+                SELECT EXISTS (
+                    SELECT 1 FROM wms.inventory
+                    WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+                )
+                "#
+            ))
+            .bind(id)
+            .bind(tenant)
+            .fetch_one(&mut **txn)
+            .await;
+
+            match exists {
+                Ok(true) => ApiResponse::success(
+                    serde_json::json!({"id": id, "record_id": null, "deduplicated": true}),
+                    "预警此前已确认，本次未重复记录",
+                ),
+                Ok(false) => {
+                    ApiResponse::from(TopemsError::ResourceNotFound("预警不存在".to_string()))
+                }
+                Err(e) => {
+                    tracing::error!("确认预警存在性判定失败: {}", e);
+                    ApiResponse::from(TopemsError::Internal("确认预警失败".to_string()))
+                }
+            }
+        }
         Err(e) => {
             tracing::error!("确认预警失败: {}", e);
             ApiResponse::from(TopemsError::Internal("确认预警失败".to_string()))
@@ -904,7 +999,7 @@ pub async fn get_alerts_by_warehouse(
 
     match result {
         Ok(rows) => {
-            let alerts: Vec<InventoryAlert> = rows
+            let mut alerts: Vec<InventoryAlert> = rows
                 .into_iter()
                 .map(|r| InventoryAlert {
                     // 预警是按 wms.inventory 现算出来的视图，没有独立主键；
@@ -928,6 +1023,8 @@ pub async fn get_alerts_by_warehouse(
                     updated_at: Utc::now(),
                 })
                 .collect();
+
+            apply_confirmed_status(&mut alerts, &mut **txn).await;
 
             let total = alerts.len() as i64;
 

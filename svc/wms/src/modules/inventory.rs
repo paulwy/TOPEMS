@@ -401,12 +401,15 @@ pub async fn create_inventory(
 
     // 同仓库 + 同物料 + 无批次 已经有一行时不允许再插一行（唯一键会拦，
     // 但那样只会得到一个 500）；这里提前给出 409 并指向库存调整。
+    // 判据必须与唯一索引同口径：索引是 COALESCE(batch_number, '')，只写
+    // `batch_number IS NULL` 会漏掉历史上把空串写进该列的行（'' IS NULL 为假），
+    // 预检放过去之后照样撞索引拿 500，正是这段注释承诺要避免的结果。
     let duplicated: Option<Uuid> = match sqlx::query_scalar(only_own_schema_query!(
         "wms",
         r#"
         SELECT id FROM wms.inventory
         WHERE organization_id = $1 AND warehouse_id = $2
-          AND material_code = $3 AND batch_number IS NULL
+          AND material_code = $3 AND COALESCE(batch_number, '') = ''
           AND tenant_id = $4 AND deleted_at IS NULL
         LIMIT 1
         "#
