@@ -21,7 +21,7 @@
 | `tail` | `[self-hosted, linux, x64, topems-ci, tail]` | 14 | 2 个收尾作业：`ci-fast`、`quality-gate`（§3.3） |
 | `lane-1` | `[self-hosted, linux, x64, topems-ci, lane-1]` | 10 | 7 个长静态门禁（§4.1） |
 | `lane-2` | `[self-hosted, linux, x64, topems-ci, lane-2]` | 10 | 15 个分钟级静态门禁（§4.2） |
-| `rust` | `[self-hosted, linux, x64, topems-ci, rust]` | 6 | **Rust Tests 的 10 核/job 子集**。仍是**零引用**：`ci.yml` / `ci-heavy.yml` 及全部 workflow 都没有 job 固定用它（`check-runner-labels.py` 的 RL-3 已登记豁免，等 `rust-test` 真接过来再解除） |
+| `rust` | `[self-hosted, linux, x64, topems-ci, rust]` | 6 | **Rust Tests 专用子集**（10 核/job 起算）。2026-12-25 `#2205` 起 `ci-heavy.yml` 的 `rust-test` 已显式 `runs-on: …, rust`，不再是零引用，`check-runner-labels.py` 的 RL-3 豁免同 PR 收掉、该档 `required` 转 `true` |
 
 按宿主看实际标签组合（2026-12-24）：
 
@@ -38,7 +38,7 @@
 
 组合并不整齐，三处要点，都是踩过的：
 
-- **`rust` 不是 `heavy` 的子集别名。** 6 台里 `ws06-01/02`、`ws08-01/02` 同时带 `heavy`——一台机器同一时刻只跑一个 job，所以 `rust` 作业是**直接和 `heavy` 抢这 4 台**；而 `ws01-01/02` 只带 `rust`、不带 `heavy`，是 WS01 上的两个实例；按 `#2162` 正文自述，该机跨境链路 SYN 重传 20–30%、曾在 `#10466` 丢过一次 Cargo Test。`#2162` 的现场：同一条 `rust-test` 落到 `ws01-01` 时 `Build tests with nextest` 跑 90 分钟仍未出 `Summary`、整条 run 被 cancel，落到 `ws08-01` 则 90 分钟以上才走完编译。**算 `rust` 的期望值要把 `ws01-01/02` 单独拎出来。**
+- **`rust` 不是 `heavy` 的子集别名。** 6 台里 `ws06-01/02`、`ws08-01/02` 同时带 `heavy`——一台机器同一时刻只跑一个 job，所以 `rust` 作业是**直接和 `heavy` 抢这 4 台**；而 `ws01-01/02` 只带 `rust`、不带 `heavy`，是 WS01 上的两个实例；按 `#2162` 正文自述，该机跨境链路 SYN 重传 20–30%、曾在 `#10466` 丢过一次 Cargo Test。`#2162` 的现场：同一条 `rust-test` 落到 `ws01-01` 时 `Build tests with nextest` 跑 90 分钟仍未出 `Summary`、整条 run 被 cancel，落到 `ws08-01` 则 90 分钟以上才走完编译。**算 `rust` 的期望值要把 `ws01-01/02` 单独拎出来。** 2026-12-25 `#2205` 的处置：**保留 6 台**，但落 `ws01-01/02` 的 `rust-test` 一律按「跨境链路问题」处理——允许直接重跑，**不作为门禁结论**（判据：`Build tests with nextest` 超 90 分钟且日志里出现 `Could not resolve host` / 长时间无输出）。要根治只能把 `ws01-01/02` 的 `rust` 标签摘掉（池缩到 4 台、与 `heavy` 完全重叠），摘标签属 admin 级操作，待有 admin 令牌时执行。
 - **`tail` 已经和 `io` 重叠。** 14 台全是 WS10 的 `ws10-01…14`，其中 `ws10-01…06` 还带 `lane-1`/`lane-2`、`ws10-07…14` 只带 `io`+`tail`。旧版「`tail` 专供收尾、不接重活、不与 `io`/`heavy` 竞争」的说法已不成立——`ci-fast` 现在要和 `io` 作业抢槽，收尾变慢先查这一条。
 - **`lane-1` / `lane-2` 只在 WS03 与 WS10。** 10 台 = `ws03-01…04` + `ws10-01…06`，其余宿主不带静态门禁标签。
 
@@ -91,9 +91,11 @@ gh api --paginate 'repos/paulwy/TOPEMS/actions/runners?per_page=100' \
 
 判据：要么起 `services:` 容器（pg 类，见 `runner-hardening.md` 第一节），要么必须完整 `pnpm install` / browser 依赖，要么是扫描器。共同点是**重 IO、轻 CPU**，跑在 31 台带 `io` 的机器上，不会挤占 Rust 编译的 CPU。
 
-### 3.2 `heavy` 的 7 条
+### 3.2 `heavy` 的 6 条
 
-`cargo-check`、`cargo-test`、`mes-online-check`、`rust-coverage`、`rust-lint`、`rust-smoke`、`rust-test`。
+`cargo-check`、`cargo-test`、`mes-online-check`、`rust-coverage`、`rust-lint`、`rust-smoke`。
+
+`rust-test` 已于 2026-12-25（`#2205`）迁到 `rust` 档：它在 `heavy` 落 4 核 lane 时 `Build tests with nextest` 连续三次贴 55–60 分钟被打断（job `159392824875` / `159706925628` / `159774532871`），而 `rust` 档是 20 核 / 48G 的专职编译机。
 
 判据：Rust 编译 / llvm-cov 插桩，单条峰值 8–10 GB 内存、吃满多核。只有 **14 台**带 `heavy`（2026-12-24：`ws06` 2 + `ws07` 4 + `ws08` 2 + `ws09` 6），**这是全池最紧的一档**。加 `heavy` 作业前先按 §1 的命令重数——这一档的构成变动最频繁（2026-12-13 这版记的是 19 台，并写「`ws09` 整组没有 `heavy`」；现状是 `ws09` 6 台全带 `heavy`，别信历史数字）。同机核数与单 job 配额见 `runner-hardening.md` 的主机表；按 `#2162` 的采样，`ws09` 是每 job 最少的一档（`ws09-01` 上 55 分钟只吃到 0.29 核 / 配额 4 核），`rust-test` 这种 35 分钟量级的活落上去会拖到 80 分钟以上——`rust`（§1）就是为此拆出来的子集。
 
@@ -154,7 +156,7 @@ PR 侧按 `head.ref` 分组（#1295），push 侧按 `github.ref` 分组。**`ca
 | 作业 | timeout | 依据 |
 |---|---|---|
 | `rust-coverage` | 110 | llvm-cov 全量插桩，最贵 |
-| `rust-test` | 60 | 含 `#[sqlx::test]` |
+| `rust-test` | 90 | 含 `#[sqlx::test]`。2026-12-25 `#2205` 由 60 提到 90：`Build tests with nextest` 实测 58 分钟被 60 分钟上限掐断（job `159392824875`，ws09-02），迁到 `rust` 档并留 30 分钟给 init schema + 跑用例 |
 | `rust-smoke` / `cargo-check` / `db-tests` / `runtime-sql-contract-gate` | 45 | 实测 836s / 394s / — / — |
 | `mes-online-check` | 55 | 实测 820s |
 | `openapi-spec-gate` | 75 | warm 实测 1222s；2026-12-21 冷编单步 build 3289s 撑满 55m 被 cancel（K81 处置三），故按冷编上限提到 75 |

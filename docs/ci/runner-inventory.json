@@ -63,8 +63,7 @@
         "topems-ws06",
         "topems-ws08"
       ],
-      "required": false,
-      "note": "预留：当前无任何 workflow 引用（见 RL-3 豁免）"
+      "required": true
     }
   },
   "runners": [
@@ -484,11 +483,6 @@
     }
   ],
   "exemptions": [
-    {
-      "rule": "RL-3",
-      "subject": "rust",
-      "reason": "rust 标签已发放给 6 台但还没有 workflow 接它；等 Rust 作业显式指定 rust 后删掉本条"
-    },
     {
       "rule": "RL-5",
       "subject": "lane-1==lane-2",
