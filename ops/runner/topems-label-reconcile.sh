@@ -6,7 +6,7 @@ LOG=/var/log/topems-label-reconcile.log
 INV=/etc/topems/lane-inventory.tsv
 say(){ echo "$(date '+%F %T') $*" >> "$LOG"; }
 [ -r "$INV" ] || exit 0
-sudo -n -u tykj -H gh api "repos/paulwy/TOPEMS/actions/runners?per_page=100" > /tmp/lr.json 2>/dev/null
+sudo -n -u tykj -H gh api "repos/paulwy/TOPEMS/actions/runners?per_page=100" 2>/dev/null | tee /tmp/lr.json >/dev/null
 python3 - <<'PY' > /tmp/lr_put.sh
 import json
 rs={r["name"]:(r["id"],{l["name"] for l in r["labels"]}-{"self-hosted","Linux","X64"}) for r in json.load(open("/tmp/lr.json"))["runners"]}
