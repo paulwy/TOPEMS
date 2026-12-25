@@ -101,8 +101,8 @@ impl DocumentService {
         document_id: Uuid,
     ) -> Result<Option<Document>> {
         let row = sqlx::query_as::<_, Document>(
-            r#"SELECT id, tenant_id, title, folder_id, template_id, content, content_type, status, version, tags, description, file_name, file_path, file_size, mime_type, published_at, published_by, archived_at, archived_by, created_by, created_at, updated_at FROM public.core_doc_documents WHERE deleted_at IS NULL AND id = $1 \
-                AND (COALESCE(current_setting('app.rls_system', true), 'off') = 'on' \
+            r#"SELECT id, tenant_id, title, folder_id, template_id, content, content_type, status, version, tags, description, file_name, file_path, file_size, mime_type, published_at, published_by, archived_at, archived_by, created_by, created_at, updated_at FROM public.core_doc_documents WHERE deleted_at IS NULL AND id = $1
+                AND (COALESCE(current_setting('app.rls_system', true), 'off') = 'on'
                      OR tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid)"#,
         )
         .bind(document_id)
