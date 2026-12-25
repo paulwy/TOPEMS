@@ -1707,7 +1707,7 @@ pub async fn ship_outbound_order(
         .fetch_one(&mut scope)
         .await;
         match active_lines {
-            Ok(total) if total.max(0) as usize == items.len() => {}
+            Ok(total) if usize::try_from(total.max(0)).is_ok_and(|n| n == items.len()) => {}
             Ok(total) => {
                 let _ = scope.rollback().await;
                 return ApiResponse::bad_request(&format!(

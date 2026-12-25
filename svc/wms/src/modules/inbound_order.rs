@@ -1555,8 +1555,9 @@ pub async fn receive_inbound_order(
         .bind(tenant)
         .fetch_one(&mut scope)
         .await;
+        let expected_lines = expected_by_id.len();
         match active_lines {
-            Ok(total) if total.max(0) as usize == expected_by_id.len() => {}
+            Ok(total) if usize::try_from(total.max(0)).is_ok_and(|n| n == expected_lines) => {}
             Ok(total) => {
                 let _ = scope.rollback().await;
                 return ApiResponse::bad_request(&format!(
