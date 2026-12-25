@@ -1,0 +1,9 @@
+[Unit]
+Description=Repair ownership of TOPEMS self-hosted runner work dirs (root-owned container artifacts)
+After=network-online.target
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+ExecStart=/usr/local/sbin/topems-runner-chown.sh

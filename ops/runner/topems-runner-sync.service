@@ -1,0 +1,6 @@
+[Unit]
+Description=TOPEMS runner lane sync (keep enabled lanes alive)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/topems-runner-sync.sh

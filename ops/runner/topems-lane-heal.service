@@ -1,0 +1,5 @@
+[Unit]
+Description=TOPEMS lane registration self-heal (control plane)
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/topems-lane-heal.sh

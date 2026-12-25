@@ -1,0 +1,7 @@
+[Unit]
+Description=Run label reconcile every 10min
+[Timer]
+OnBootSec=180
+OnUnitActiveSec=300
+[Install]
+WantedBy=timers.target

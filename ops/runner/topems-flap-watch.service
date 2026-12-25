@@ -1,0 +1,7 @@
+[Unit]
+Description=TOPEMS runner 在线抖动记录（GitHub 侧非 online 事件）
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/home/tykj/bin/topems-flap-watch.sh

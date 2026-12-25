@@ -79,3 +79,36 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
   打开后只能按**完整 40 位 sha** 取对象，短 sha 会走 ref 名解析、必然 `couldn't find remote ref`。
 - 脚本不负责重启 daemon。daemon 必须由 `tykj` 启动 —— 用 root 启动会因
   `detected dubious ownership` 拒绝服务（2026-12-22 踩过）。
+
+### systemd 定时器台账（2026-12-25 对齐入库）
+
+运行态 14 条 timer 全部入库，重建宿主时可据此还原。收敛前为 16 条，停用 2 条重复项（见下）。
+
+| timer | 周期 | 脚本 | 职责 | 状态 |
+|---|---|---|---|---|
+| actions-janitor.timer | 5min | /opt/gh/actions-janitor.sh | 清理 runner `_actions` 残留 | 在用 |
+| codeload-mirror-guard.timer | 5min | codeload-mirror-guard.sh | 保 nginx，失败则撤 hosts 覆盖退回直连 | 在用 |
+| docker-health.timer | 2min | docker-health.sh | 守护 docker daemon | 在用 |
+| runner-health.timer | 5min | runner-health.sh | 本机 inactive 单元拉起 + 宿主基线体检 | **在用（唯一自愈入口）** |
+| runner-health-guard.timer | 10min | runner-health-guard.sh | GitHub 侧 online 状态巡检 | 在用 |
+| sccache-guard.timer | 1min | sccache-guard.sh | sccache 缓存上限守护 | 在用 |
+| tool-perm-guard.timer | 3min | tool-perm-guard.sh | 修工具目录权限（`.completed` EACCES） | 在用 |
+| topems-codeload-upstream-refresh.timer | 15min | topems-codeload-upstream-refresh.sh | 刷新镜像上游 refs | 在用 |
+| topems-flap-watch.timer | 2min | topems-flap-watch.sh | 记录 GitHub 侧非 online 事件 | 在用（只读观测） |
+| topems-label-reconcile.timer | 5min | topems-label-reconcile.sh | 按 inventory 全量纠正标签 | 在用 |
+| topems-lane-reconcile.timer | 5min | lane-reconcile.sh | 缺 runner 时 `config.sh --replace` 重注册 | **在用（唯一注册入口）** |
+| topems-log-archive.timer | 2min | topems-log-archive.sh | 日志归档 | 在用 |
+| topems-runner-chown.timer | 5min | topems-runner-chown.sh | 修 runner 目录属主 | 在用 |
+| wsl-keepalive-ensure.timer | 60s | （inline） | 保 `wsl-keepalive.service` 存活 | 在用 |
+
+**已停用（2026-12-25 收敛，unit 文件仍保留在仓库作台账）**
+
+| timer | 停用原因 |
+|---|---|
+| topems-runner-sync.timer | 与 `runner-health.sh` 功能完全重复（脚本注释自述"规则与 runner-health.sh v3 一致"），保留 runner-health |
+| topems-lane-heal.timer | 与 `lane-reconcile.sh` 重复（后者每台自跑、天然覆盖全池）；且原脚本含明文口令 |
+
+### 口令处理
+
+`topems-lane-heal.sh` 入库前已把 `sshpass -p <明文>` 改为从 `/etc/topems/ssh-pw`（root:root 600）读取，
+失败回落环境变量 `TOPEMS_SSH_PW`，与 `runner-fleet-check.py` 的 `_load_ssh_pw()` 同口径。

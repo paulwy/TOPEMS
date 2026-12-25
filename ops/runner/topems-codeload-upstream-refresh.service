@@ -1,0 +1,8 @@
+[Unit]
+Description=TOPEMS codeload 镜像上游 IP 自动校正
+After=network-online.target nginx.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/topems-codeload-upstream-refresh.sh

@@ -1,0 +1,7 @@
+[Unit]
+Description=Ensure wsl-keepalive.service stays active (single keepalive chain, self-healing)
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash -c "systemctl is-active --quiet wsl-keepalive.service || systemctl start wsl-keepalive.service"
