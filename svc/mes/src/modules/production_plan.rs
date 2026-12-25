@@ -403,7 +403,7 @@ pub async fn update_plan(
         r#"
         UPDATE mes.production_plans SET
             plan_name = $1, plan_type = $2, start_date = $3, end_date = $4,
-            status = $5, product_id = $6, product_name = $7, target_quantity = $8,
+            status = COALESCE($5, status), product_id = $6, product_name = $7, target_quantity = $8,
             notes = $9, updated_at = $10
         WHERE id = $11 AND tenant_id = $12
           AND status IN ('draft','pending_approval','approved','in_progress','completed','cancelled')
@@ -415,7 +415,7 @@ pub async fn update_plan(
     .bind(&plan_type)
     .bind(start_date)
     .bind(end_date)
-    .bind(Option::<String>::None)
+    .bind(existing.status)
     .bind(product_id)
     .bind(&product_name)
     .bind(target_quantity)
