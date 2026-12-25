@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""topems-pool —— TOPEMS 自建 runner 池的管理入口（只读查询/自愈；缩容退役能力已于 2026-12-23 移除）
+
+用法:
+  topems-pool ls                      # 主机/泳道/状态一览
+  topems-pool health [--zombie-only]  # 转调巡检脚本
+  topems-pool restart <runner|host|unit> [--dry-run] [--wait]
+  topems-pool label-check [--fix]
+
+设计约束（与 /etc/topems/pool.yaml 头注释一致）:
+  * 只读本文件的地址/泳道/标签事实，脚本内不硬编码任何主机
+  * 状态变更只走 runner-safe-restart.sh 闸门（restart）；缩容/退役/drain/scale/reconcile 已于 2026-12-23 移除
+  * 凭据只用 /etc/topems/gh-token（root 0600）
+"""
+import base64
+import fcntl
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+import yaml
+
+CONF_PATH = "/etc/topems/pool.yaml"
+SSH_KEY = "/home/tykj/.ssh/id_ws_pool"
+
+
+def load_conf():
+    with open(CONF_PATH, "r", encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+CONF = load_conf()
+REPO = CONF["repo"]
+SLUG = REPO.replace("/", "-")
+CONTROL = CONF["control"]
+CONTROL.setdefault("control_host", CONF.get("control_host"))
+TOKEN = open(CONTROL["token_file"], "r", encoding="utf-8").read().strip()
+API = "https://api.github.com/repos/%s" % REPO
+HOSTS = CONF["hosts"]
+REQUIRED = CONF["required_labels"]
+MIN_CORES_PER_LANE = float(CONF.get("min_cores_per_lane") or 2.0)
+ALLOWED_EXTRA = set(CONF.get("allowed_extra") or [])
+
+
+# ---------- GitHub API ----------
+def api(path, method="GET", allow_not_found=False):
+    req = urllib.request.Request(API + path, method=method)
+    req.add_header("Authorization", "token " + TOKEN)
+    req.add_header("Accept", "application/vnd.github+json")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            body = r.read().decode("utf-8")
+            return json.loads(body) if body.strip() else {}
+    except urllib.error.HTTPError as e:
+        if allow_not_found and e.code == 404:
+            return {}
+        msg = e.read().decode("utf-8", "replace")[:300]
+        sys.exit("API %s %s 失败: HTTP %s %s" % (method, path, e.code, msg))
+
+
+def runners():
+    return api("/actions/runners?per_page=100")["runners"]
+
+
+def host_of(name):
+    for h in HOSTS:
+        if name.startswith("topems-%s-" % h.lower()):
+            return h
+    return None
+
+
+def unit_of(name):
+    return "actions.runner.%s.%s.service" % (SLUG, name)
+
+
+# ---------- 远程执行 ----------
+def run_local(script, timeout=120):
+    try:
+        p = subprocess.run(["timeout", "-k", "10", str(timeout), "bash", "-c", script],
+                           capture_output=True, text=True, timeout=timeout + 15)
+    except subprocess.TimeoutExpired:
+        return 124, "本地执行超时（%ss）" % timeout
+    return p.returncode, (p.stdout + p.stderr).strip()
+
+
+def run_host(host, script, timeout=120):
+    """在宿主 WSL 内以 root 执行；脚本走 base64 传参，避免 ssh→cmd→wsl→bash 四层引号被吃。
+    timeout 是硬上限：宿主机饱和时 config.sh 可能几分钟不返回，绝不允许一条 ssh 占着锁不放。"""
+    if host == CONTROL["control_host"]:
+        return run_local(script, timeout=timeout)
+    cfg = HOSTS[host]
+    b = base64.b64encode(script.encode()).decode()
+    remote = '%s -d %s -u root -- bash -c "echo %s | base64 -d | bash"' % (
+        cfg["wsl_path"], cfg["distro"], b)
+    cmd = [
+        "timeout", "-k", "10", str(timeout),
+        "runuser", "-u", "tykj", "--",
+        "ssh", "-i", SSH_KEY, "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+        "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3",
+        "-o", "StrictHostKeyChecking=no",
+        "%s@%s" % (cfg["ssh_user"], cfg["ip"]),
+        remote,
+    ]
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout + 15)
+    except subprocess.TimeoutExpired:
+        return 124, "ssh 超时（%ss）%s" % (timeout, host)
+    return p.returncode, (p.stdout + p.stderr).strip()
+
+
+def workers(host, name):
+    script = (
+        'u=%s; cg=$(systemctl show -p ControlGroup --value "$u"); '
+        'n=0; for p in $(cat "/sys/fs/cgroup$cg/cgroup.procs" 2>/dev/null); do '
+        'tr "\\0" " " < "/proc/$p/cmdline" 2>/dev/null | grep -q "Runner\\.Worker" && n=$((n+1)); done; echo $n'
+        % unit_of(name)
+    )
+    rc, out = run_host(host, script, timeout=45)
+    for line in reversed(out.strip().splitlines()):
+        line = line.strip()
+        if line.isdigit():
+            return int(line)
+    return -1     # 采样失败（ssh 噪声/不可达），调用方必须当"状态未知"处理
+
+
+def idle(host, name, need=2):
+    """连续 need 次探测都 busy=false 且无 worker，才认为可安全停。"""
+    for i in range(need):
+        cur = next((r for r in runners() if r["name"] == name), None)
+        if cur is None:
+            return False
+        if cur["busy"] or workers(host, name) != 0:   # !=0：-1（不确定）也当忙
+            return False
+        time.sleep(3)
+    return True
+
+
+# ---------- 子命令 ----------
+def cmd_ls(argv):
+    rs = runners()
+    print("%-6s %-16s %5s %5s %6s %6s %-5s %5s" % ("HOST", "IP", "LANES", "REG", "ONLINE", "BUSY", "HEAVY", "C/L"))
+    total = 0
+    warn = []
+    for h, cfg in HOSTS.items():
+        mine = [r for r in rs if host_of(r["name"]) == h]
+        total += len(mine)
+        online = sum(1 for r in mine if r["status"] == "online")
+        busy = sum(1 for r in mine if r["busy"])
+        flag = "RETIRED" if cfg.get("retired") else ("yes" if cfg.get("heavy") else "no")
+        target_lanes = int(cfg.get("lanes", 0) or 0)
+        lanes = target_lanes or 1
+        cpl = float(cfg.get("cores", 0)) / lanes
+        cpl_s = "%.1f" % cpl if cfg.get("cores") else "-"
+        if cpl < MIN_CORES_PER_LANE and not cfg.get("retired") and target_lanes:
+            cpl_s += "!"
+            warn.append("%s 目标 %d 条 lane 只有 %.1f 核/lane（<%.1f）" % (h, target_lanes, cpl, MIN_CORES_PER_LANE))
+        print("%-6s %-16s %5d %5d %6d %6d %-5s %5s" % (h, cfg["ip"], target_lanes, len(mine), online, busy, flag, cpl_s))
+    target = sum(c.get("lanes", 0) for c in HOSTS.values() if not c.get("retired"))
+    print("合计注册 %d 条（pool.yaml 目标 %d 条）" % (total, target))
+    for w in warn:
+        print("! 容量告警: %s" % w)
+
+
+def cmd_health(argv):
+    args = " ".join(argv)
+    sys.exit(subprocess.call([CONTROL["health_script"]] + argv))
+
+
+def cmd_restart(argv):
+    if not argv:
+        sys.exit("用法: topems-pool restart <runner|host|unit> [--dry-run] [--wait]")
+    target = argv[0]
+    extra = " ".join(a for a in argv[1:] if a in ("--dry-run", "--wait", "--force"))
+    if target.upper() in HOSTS:
+        unit = "--all"
+        host = target.upper()
+    elif target.startswith("actions.runner."):
+        unit = target
+        host = host_of(target.split(".")[2])
+    else:
+        host = host_of(target)
+        unit = unit_of(target)
+    if not host:
+        sys.exit("无法从 %s 判定宿主，请检查命名（topems-<host>-<NN>）" % target)
+    rc, out = run_host(host, "%s %s %s" % (CONTROL["gate"], unit, extra))
+    print(out)
+    sys.exit(rc)
+
+
+def _inv_map():
+    m = {}
+    try:
+        for line in open("/etc/topems/lane-inventory.tsv", encoding="utf-8"):
+            p = line.rstrip("\n").split("\t")
+            if len(p) >= 4:
+                m[p[0]] = set(x for x in p[3].split(",") if x)
+    except OSError:
+        pass
+    return m
+
+
+def want_labels(name, host):
+    """以 lane-inventory.tsv 为权威（与 label-reconcile 同源）；无该 runner 时回退 pool.yaml 的 host 级声明。"""
+    m = _inv_map()
+    if name in m:
+        return set(REQUIRED) | m[name]
+    cfg = HOSTS[host]
+    return set(REQUIRED) | ({"heavy"} if cfg.get("heavy") else set()) | set(cfg.get("extra_labels") or [])
+
+
+LABELS_MATCHABLE = ["topems-ci", "heavy", "io", "tail"] + ["lane-%d" % i for i in range(1, 17)]
+
+
+
+
+def labels_on(rid, labs):
+    for lab in labs or []:
+        _post_label(rid, lab)
+
+
+
+
+
+
+
+
+
+
+
+
+def cmd_label_check(argv):
+    fix = "--fix" in argv
+    rs = runners()
+    bad = 0
+    for r in rs:
+        h = host_of(r["name"])
+        if not h:
+            print("? %-18s 无法判定宿主" % r["name"])
+            bad += 1
+            continue
+        have = set(l["name"] for l in r["labels"])
+        want = want_labels(r["name"], h)
+        missing = want - have
+        extra = have - want - ALLOWED_EXTRA
+        if not missing and not extra:
+            continue
+        bad += 1
+        print("%s %-18s 缺=[%s] 多=[%s]" % (h, r["name"], ",".join(sorted(missing)), ",".join(sorted(extra))))
+        if not fix:
+            continue
+        for lab in sorted(missing):
+            _post_label(r["id"], lab)
+        for lab in sorted(extra):
+            api("/actions/runners/%s/labels/%s" % (r["id"], lab), method="DELETE", allow_not_found=True)
+        print("   已修正")
+    print("标签检查完成，异常 %d 条" % bad)
+    sys.exit(1 if bad and not fix else 0)
+
+
+def _post_label(rid, label):
+    data = json.dumps({"labels": [label]}).encode()
+    last = None
+    for attempt in range(3):
+        req = urllib.request.Request(API + "/actions/runners/%s/labels" % rid, data=data, method="POST")
+        req.add_header("Authorization", "token " + TOKEN)
+        req.add_header("Accept", "application/vnd.github+json")
+        req.add_header("Content-Type", "application/json")
+        req.add_header("Content-Length", str(len(data)))
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                r.read()
+            return True
+        except urllib.error.HTTPError as e:
+            if e.code in (409, 422):        # 已存在/不可变，视为已达目标
+                return True
+            last = e
+        except Exception as e:              # BrokenPipe / TLS 抖动 → 退避重试
+            last = e
+        time.sleep(2 + attempt * 2)
+    print("补标签失败 %s/%s: %s" % (rid, label, last), file=sys.stderr)
+    return False
+
+
+
+
+
+
+CMDS = {
+    "ls": cmd_ls,
+    "health": cmd_health,
+    "restart": cmd_restart,
+    "label-check": cmd_label_check,
+}
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+        print(__doc__)
+        sys.exit(0)
+    fn = CMDS.get(sys.argv[1])
+    if not fn:
+        sys.exit("未知子命令 %s（可用: %s）" % (sys.argv[1], ", ".join(CMDS)))
+    fn(sys.argv[2:])
+
+
+if __name__ == "__main__":
+    main()
