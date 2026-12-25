@@ -961,8 +961,12 @@ pub async fn remove_ticket_tag(
 pub async fn list_tag_directory(
     axum::Extension(txn_arc): axum::Extension<RlsTxnCell>,
     State(db): State<Db>,
-    _claims: axum::Extension<Claims>,
+    claims: axum::Extension<Claims>,
 ) -> ApiResponse<serde_json::Value> {
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::internal(
@@ -976,9 +980,10 @@ pub async fn list_tag_directory(
     };
     let rows = sqlx::query(
         "SELECT unnest(tags) AS tag, count(*) AS count \
-         FROM ticket.core_tickets WHERE deleted_at IS NULL \
+         FROM ticket.core_tickets WHERE tenant_id = $1 AND deleted_at IS NULL \
          GROUP BY tag ORDER BY count DESC",
     )
+    .bind(tenant_id)
     .fetch_all(&mut scope)
     .await;
     let rows = match rows {
@@ -1053,9 +1058,13 @@ pub(crate) async fn create_tag(
 pub async fn get_tag(
     axum::Extension(txn_arc): axum::Extension<RlsTxnCell>,
     State(db): State<Db>,
-    _claims: axum::Extension<Claims>,
+    claims: axum::Extension<Claims>,
     Path(tag): Path<String>,
 ) -> ApiResponse<serde_json::Value> {
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::internal(
@@ -1069,9 +1078,10 @@ pub async fn get_tag(
     };
     let count: i64 = match sqlx::query_scalar(
         "SELECT count(*) FROM ticket.core_tickets \
-         WHERE deleted_at IS NULL AND $1 = ANY(tags)",
+         WHERE tenant_id = $2 AND deleted_at IS NULL AND $1 = ANY(tags)",
     )
     .bind(&tag)
+    .bind(tenant_id)
     .fetch_one(&mut scope)
     .await
     {
@@ -1105,6 +1115,10 @@ pub(crate) async fn update_tag(
     Path(tag): Path<String>,
     axum::Json(payload): axum::Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
+    let tenant_id = match require_tenant_id(&_claims) {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
     let new_name = payload
         .get("name")
         .and_then(|v| v.as_str())
@@ -1138,10 +1152,11 @@ pub(crate) async fn update_tag(
         "UPDATE ticket.core_tickets \
          SET tags = (SELECT array_agg(DISTINCT t) FROM unnest(array_replace(tags, $1, $2)) AS t), \
              updated_at = NOW() \
-         WHERE deleted_at IS NULL AND $1 = ANY(tags)",
+         WHERE tenant_id = $3 AND deleted_at IS NULL AND $1 = ANY(tags)",
     )
     .bind(&tag)
     .bind(&new_name)
+    .bind(tenant_id)
     .execute(&mut scope)
     .await;
     let affected = match result {
@@ -1181,9 +1196,13 @@ pub(crate) async fn update_tag(
 pub(crate) async fn delete_tag(
     axum::Extension(txn_arc): axum::Extension<RlsTxnCell>,
     State(db): State<Db>,
-    _claims: axum::Extension<Claims>,
+    claims: axum::Extension<Claims>,
     Path(tag): Path<String>,
 ) -> ApiResponse<serde_json::Value> {
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::internal(
@@ -1199,9 +1218,10 @@ pub(crate) async fn delete_tag(
     let result = sqlx::query(
         "UPDATE ticket.core_tickets \
          SET tags = array_remove(tags, $1), updated_at = NOW() \
-         WHERE deleted_at IS NULL AND $1 = ANY(tags)",
+         WHERE tenant_id = $2 AND deleted_at IS NULL AND $1 = ANY(tags)",
     )
     .bind(&tag)
+    .bind(tenant_id)
     .execute(&mut scope)
     .await;
     let affected = match result {
@@ -1765,9 +1785,13 @@ pub(crate) async fn upload_attachment(
 pub async fn get_attachment(
     axum::Extension(txn_arc): axum::Extension<RlsTxnCell>,
     State(db): State<Db>,
-    _claims: axum::Extension<Claims>,
+    claims: axum::Extension<Claims>,
     Path((id, attachment_id)): Path<(Uuid, Uuid)>,
 ) -> ApiResponse<serde_json::Value> {
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::internal(
@@ -1782,10 +1806,11 @@ pub async fn get_attachment(
     let row = match sqlx::query(
         "SELECT id, file_name, mime_type, file_size, file_type, created_at \
          FROM ticket.ticket_attachments \
-         WHERE id = $1 AND ticket_id = $2 AND deleted_at IS NULL",
+         WHERE id = $1 AND ticket_id = $2 AND tenant_id = $3 AND deleted_at IS NULL",
     )
     .bind(attachment_id)
     .bind(id)
+    .bind(tenant_id)
     .fetch_optional(&mut scope)
     .await
     {
@@ -2155,9 +2180,13 @@ pub async fn get_attachment_stats(
 pub async fn get_attachments_by_type(
     axum::Extension(txn_arc): axum::Extension<RlsTxnCell>,
     State(db): State<Db>,
-    _claims: axum::Extension<Claims>,
+    claims: axum::Extension<Claims>,
     Path((id, file_type)): Path<(Uuid, String)>,
 ) -> ApiResponse<serde_json::Value> {
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::internal(
@@ -2172,11 +2201,12 @@ pub async fn get_attachments_by_type(
     let rows = match sqlx::query(
         "SELECT id, file_name, mime_type, file_size, created_at \
          FROM ticket.ticket_attachments \
-         WHERE ticket_id = $1 AND file_type = $2 AND deleted_at IS NULL \
+         WHERE ticket_id = $1 AND tenant_id = $3 AND file_type = $2 AND deleted_at IS NULL \
          ORDER BY created_at DESC",
     )
     .bind(id)
     .bind(&file_type)
+    .bind(tenant_id)
     .fetch_all(&mut scope)
     .await
     {
@@ -2204,7 +2234,21 @@ pub async fn get_attachments_by_type(
     ApiResponse::success(json!({"items": items, "total": items.len()}), "类型附件")
 }
 
-// 下载走 bytea 返回（供前端 Blob 消费）
+// 下载走 bytea 返回（供前端 Blob 消费）。
+// 注意：本函数返回 `Result<Response, Response>`，错误分支曾是 `Response::new(...)`，
+// 其默认 status 是 200，于是"附件不存在""查询失败"都以 200 + 纯文本返回，
+// 前端按 Blob 消费拿不到状态码语义。这里统一改成带 JSON 体与真实状态码的错误响应。
+fn download_error(status: axum::http::StatusCode, message: &str) -> axum::response::Response {
+    let body = serde_json::json!({"code": status.as_u16(), "message": message}).to_string();
+    axum::response::Response::builder()
+        .status(status)
+        .header("content-type", "application/json; charset=utf-8")
+        .body(axum::body::Body::from(body))
+        .unwrap_or_else(|_| {
+            axum::response::Response::new(axum::body::Body::from(message.to_string()))
+        })
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["ticket:ticket_ext:read"])),
@@ -2222,32 +2266,45 @@ pub async fn get_attachments_by_type(
 pub async fn download_attachment_handler(
     axum::Extension(txn_arc): axum::Extension<RlsTxnCell>,
     State(db): State<Db>,
-    _claims: axum::Extension<Claims>,
+    claims: axum::Extension<Claims>,
     Path((id, attachment_id)): Path<(Uuid, Uuid)>,
 ) -> Result<axum::response::Response, axum::response::Response> {
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err((code, msg)) => {
+            return Err(download_error(
+                axum::http::StatusCode::from_u16(code)
+                    .unwrap_or(axum::http::StatusCode::BAD_REQUEST),
+                &msg,
+            ))
+        }
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Err(axum::response::Response::new(axum::body::Body::from(
+        return Err(download_error(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
             "数据库事务上下文缺失：请求事务未注入",
-        )));
+        ));
     };
-    let mut scope = db
-        .scope_with(txn)
-        .await
-        .map_err(|_| axum::response::Response::new(axum::body::Body::from("数据库连接失败")))?;
+    let mut scope = db.scope_with(txn).await.map_err(|_| {
+        download_error(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库连接失败",
+        )
+    })?;
     let row = sqlx::query(
         "SELECT file_name, mime_type, file_data FROM ticket.ticket_attachments \
-         WHERE id = $1 AND ticket_id = $2 AND deleted_at IS NULL",
+         WHERE id = $1 AND ticket_id = $2 AND tenant_id = $3 AND deleted_at IS NULL",
     )
     .bind(attachment_id)
     .bind(id)
+    .bind(tenant_id)
     .fetch_optional(&mut scope)
     .await
-    .map_err(|_| axum::response::Response::new(axum::body::Body::from("查询失败")))?;
+    .map_err(|_| download_error(axum::http::StatusCode::INTERNAL_SERVER_ERROR, "查询失败"))?;
 
     let _ = scope.commit().await;
-    let row =
-        row.ok_or_else(|| axum::response::Response::new(axum::body::Body::from("附件不存在")))?;
+    let row = row.ok_or_else(|| download_error(axum::http::StatusCode::NOT_FOUND, "附件不存在"))?;
     let file_name: String = row.get("file_name");
     let mime_type: Option<String> = row.get("mime_type");
     let data: Vec<u8> = row.get("file_data");
