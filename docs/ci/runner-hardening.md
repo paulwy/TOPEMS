@@ -509,10 +509,14 @@ error: internal compiler error: .../rustc_hir_analysis/src/collect/generics_of.r
 
 **判据**：不要读代码，先算账。
 
+> 下表是 **2026-12-15 事故现场快照**，不是现状：8 台宿主 `nproc` 实测均为 20 核，lane 数是
+> ws03 8 / ws10 14（2026-12-25 复核）。现状的核数与 lane 数以 `/etc/topems/pool.yaml` 的
+> 实测 `cores` 与 `topems-pool ls` 为准，本文表格只用于解释当时的事故序列。
+
 | 宿主 | 核 | 内存 | lane | 每 lane 可支配 | cargo 默认并行 |
 | --- | --- | --- | --- | --- | --- |
-| ws10 | 24 | 82G | 16 | 1.5 核 / 5G | **24 rustc** |
-| ws03 / ws07 | 24 | 48G | 4 | 6 核 / 12G | **24 rustc** |
+| ws10（2026-12-15 快照） | 24 | 82G | 16 | 1.5 核 / 5G | **24 rustc** |
+| ws03 / ws07（同快照） | 24 | 48G | 4 | 6 核 / 12G | **24 rustc** |
 
 cargo 只认 `nproc`，不认同机还有几条 lane。ws10 上就是 16 × 24 = 384 个 rustc 抢 24 个核；
 大 crate（`topems_erp`，单 crate 5 万+ item）一个 rustc 峰值 2–3G，抢不到就由分配器
