@@ -250,9 +250,13 @@ pub struct WorkflowRuleView {
 pub async fn list_workflow_automation_rules(
     axum::Extension(txn_arc): axum::Extension<RlsTxnCell>,
     State(db): State<Db>,
-    _claims: axum::Extension<Claims>,
+    claims: axum::Extension<Claims>,
     headers: HeaderMap,
 ) -> ApiResponse<Vec<WorkflowRuleView>> {
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
     let locale = Locale::from_headers(&headers).as_sql();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -267,9 +271,11 @@ pub async fn list_workflow_automation_rules(
     };
     match sqlx::query(
         "SELECT id, CASE WHEN $1 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, condition_field, action_type, enabled
-         FROM ticket.ticket_automation_rules ORDER BY priority ASC, created_at ASC",
+         FROM ticket.ticket_automation_rules WHERE tenant_id = $2
+         ORDER BY priority ASC, created_at ASC",
     )
     .bind(locale)
+    .bind(tenant_id)
     .fetch_all(&mut scope)
     .await
     {
@@ -529,9 +535,13 @@ pub struct TransitionRequest {
 pub async fn get_ticket_transitions(
     axum::Extension(txn_arc): axum::Extension<RlsTxnCell>,
     State(db): State<Db>,
-    _claims: axum::Extension<Claims>,
+    claims: axum::Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::internal(
@@ -544,8 +554,9 @@ pub async fn get_ticket_transitions(
         Err(e) => return ApiResponse::from(TopemsError::internal("数据库连接失败", e)),
     };
     let row =
-        sqlx::query("SELECT status FROM ticket.core_tickets WHERE id = $1 AND deleted_at IS NULL")
+        sqlx::query("SELECT status FROM ticket.core_tickets WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL")
             .bind(id)
+            .bind(tenant_id)
             .fetch_optional(&mut scope)
             .await;
 
@@ -612,9 +623,10 @@ pub async fn apply_transition(
     };
 
     let current: String = match sqlx::query_scalar::<_, String>(
-        "SELECT status FROM ticket.core_tickets WHERE id = $1 AND deleted_at IS NULL",
+        "SELECT status FROM ticket.core_tickets WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
     )
     .bind(id)
+    .bind(tenant_id)
     .fetch_optional(&mut scope)
     .await
     {
@@ -646,7 +658,7 @@ pub async fn apply_transition(
         None
     };
 
-    if let Err(e) = sqlx::query(
+    let updated = match sqlx::query(
         "UPDATE ticket.core_tickets SET status = $1, resolved_at = COALESCE($2, resolved_at), \
          closed_at = COALESCE($3, closed_at), updated_at = now() \
          WHERE id = $4 AND tenant_id = $5",
@@ -659,8 +671,16 @@ pub async fn apply_transition(
     .execute(&mut scope)
     .await
     {
+        Ok(r) => r,
+        Err(e) => {
+            let _ = scope.rollback().await;
+            return ApiResponse::from(TopemsError::internal("更新失败", e));
+        }
+    };
+    // 前置读到状态后工单可能被并发软删/移租户：0 行不能当成功继续写活动与备注。
+    if updated.rows_affected() == 0 {
         let _ = scope.rollback().await;
-        return ApiResponse::from(TopemsError::internal("更新失败", e));
+        return ApiResponse::not_found("工单不存在");
     }
 
     if let Err(e) = sqlx::query(
@@ -732,9 +752,13 @@ pub(crate) struct TagRequest {
 pub async fn get_ticket_tags(
     axum::Extension(txn_arc): axum::Extension<RlsTxnCell>,
     State(db): State<Db>,
-    _claims: axum::Extension<Claims>,
+    claims: axum::Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::internal(
@@ -747,9 +771,10 @@ pub async fn get_ticket_tags(
         Err(e) => return ApiResponse::from(TopemsError::internal("数据库连接失败", e)),
     };
     let tags: Option<Vec<String>> = match sqlx::query_scalar(
-        "SELECT tags FROM ticket.core_tickets WHERE id = $1 AND deleted_at IS NULL",
+        "SELECT tags FROM ticket.core_tickets WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
     )
     .bind(id)
+    .bind(tenant_id)
     .fetch_optional(&mut scope)
     .await
     {
@@ -1591,9 +1616,13 @@ fn decode_file_data(raw: &str) -> Vec<u8> {
 pub async fn list_attachments(
     axum::Extension(txn_arc): axum::Extension<RlsTxnCell>,
     State(db): State<Db>,
-    _claims: axum::Extension<Claims>,
+    claims: axum::Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::internal(
@@ -1608,9 +1637,10 @@ pub async fn list_attachments(
     let rows = match sqlx::query(
         "SELECT id, file_name, mime_type, file_size, file_type, created_by, created_at \
          FROM ticket.ticket_attachments \
-         WHERE ticket_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC",
+         WHERE ticket_id = $1 AND tenant_id = $2 AND deleted_at IS NULL ORDER BY created_at DESC",
     )
     .bind(id)
+    .bind(tenant_id)
     .fetch_all(&mut scope)
     .await
     {
@@ -2064,9 +2094,13 @@ pub async fn batch_delete_attachments(
 pub async fn get_attachment_stats(
     axum::Extension(txn_arc): axum::Extension<RlsTxnCell>,
     State(db): State<Db>,
-    _claims: axum::Extension<Claims>,
+    claims: axum::Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::internal(
@@ -2081,9 +2115,10 @@ pub async fn get_attachment_stats(
     let row = match sqlx::query(
         "SELECT count(*) AS total, COALESCE(sum(file_size), 0)::bigint AS total_bytes \
          FROM ticket.ticket_attachments \
-         WHERE ticket_id = $1 AND deleted_at IS NULL",
+         WHERE ticket_id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
     )
     .bind(id)
+    .bind(tenant_id)
     .fetch_one(&mut scope)
     .await
     {
