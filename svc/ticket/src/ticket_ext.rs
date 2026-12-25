@@ -1260,6 +1260,10 @@ pub struct BatchIdsRequest {
     priority: Option<String>,
     #[serde(default)]
     severity: Option<String>,
+    /// 批量追加标签。前端 `batchApi.batchAddTags` 就是带 `tags` 打 batch-update 的，
+    /// 早先结构体没有该字段，serde 静默丢弃 → 接口返回成功但一条标签也没加上。
+    #[serde(default)]
+    tags: Option<Vec<String>>,
     #[serde(default)]
     fields: Option<serde_json::Map<String, serde_json::Value>>,
 }
@@ -1345,24 +1349,64 @@ pub async fn batch_update_tickets(
             }
         }
     }
+    // 标签与优先级都要落到真实列上：priority 在前端是业务词，库里对应 severity。
+    let normalized_tags: Option<Vec<String>> = req.tags.as_ref().map(|ts| {
+        let mut out: Vec<String> = Vec::new();
+        for t in ts {
+            let t = t.trim().to_string();
+            if !t.is_empty() && !out.iter().any(|x| x == &t) {
+                out.push(t);
+            }
+        }
+        out
+    });
+    let normalized_tags = normalized_tags.filter(|v| !v.is_empty());
+    // 占位符必须与真正 bind 的个数一致：早先无条件 bind 了 status/priority 两个参数，
+    // 只传其中一个时（例如前端 batchChangePriority 只传 priority）SQL 里没有对应
+    // 占位符，Postgres 直接报参数个数/类型不匹配，接口必 500。
     let mut set = "updated_at = now()".to_string();
+    let mut next = 3usize;
+    let mut has_assignee = false;
     if req.status.is_some() {
-        set.push_str(", status = $3");
+        set.push_str(&format!(", status = ${next}"));
+        next += 1;
     }
     if req.priority.is_some() {
-        set.push_str(", severity = $4");
+        set.push_str(&format!(", severity = ${next}"));
+        next += 1;
     }
-    let affected = match sqlx::query(sqlx::AssertSqlSafe(format!(
+    if req.assignee_id.is_some() {
+        set.push_str(&format!(", assignee_id = ${next}"));
+        next += 1;
+        has_assignee = true;
+    }
+    if normalized_tags.is_some() {
+        set.push_str(&format!(
+            ", tags = (SELECT COALESCE(array_agg(DISTINCT t), '{{}}'::text[]) \
+             FROM unnest(COALESCE(tags, '{{}}'::text[]) || ${next}::text[]) AS t)"
+        ));
+        next += 1;
+    }
+    let _ = next;
+    let mut q = sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE ticket.core_tickets SET {} WHERE id = ANY($1) AND tenant_id = $2 AND deleted_at IS NULL",
         set
     )))
     .bind(&ids)
-    .bind(tenant_id)
-    .bind(&req.status)
-    .bind(&req.priority)
-    .execute(&mut scope)
-    .await
-    {
+    .bind(tenant_id);
+    if req.status.is_some() {
+        q = q.bind(&req.status);
+    }
+    if req.priority.is_some() {
+        q = q.bind(&req.priority);
+    }
+    if has_assignee {
+        q = q.bind(req.assignee_id);
+    }
+    if normalized_tags.is_some() {
+        q = q.bind(&normalized_tags);
+    }
+    let affected = match q.execute(&mut scope).await {
         Ok(r) => r.rows_affected(),
         Err(e) => {
             let _ = scope.rollback().await;
@@ -1372,7 +1416,10 @@ pub async fn batch_update_tickets(
     if let Err(e) = scope.commit().await {
         return ApiResponse::from(TopemsError::internal("提交失败", e));
     }
-    ApiResponse::success(json!({"updated": affected}), "批量更新完成")
+    ApiResponse::success(
+        json!({"updated": affected, "success_count": affected, "failed_count": 0}),
+        "批量更新完成",
+    )
 }
 
 #[utoipa::path(
@@ -1430,7 +1477,10 @@ pub async fn batch_assign_tickets(
     if let Err(e) = scope.commit().await {
         return ApiResponse::from(TopemsError::internal("提交失败", e));
     }
-    ApiResponse::success(json!({"updated": affected}), "批量指派完成")
+    ApiResponse::success(
+        json!({"updated": affected, "success_count": affected, "failed_count": 0}),
+        "批量指派完成",
+    )
 }
 
 #[utoipa::path(
@@ -1467,7 +1517,8 @@ pub async fn batch_close_tickets(
     };
     let affected = match sqlx::query(
         "UPDATE ticket.core_tickets SET status = 'closed', closed_at = now(), updated_at = now() \
-         WHERE id = ANY($1) AND tenant_id = $2 AND deleted_at IS NULL",
+         WHERE id = ANY($1) AND tenant_id = $2 AND deleted_at IS NULL \
+           AND status IN ('open', 'in_progress', 'pending', 'resolved')",
     )
     .bind(&ids)
     .bind(tenant_id)
@@ -1483,7 +1534,10 @@ pub async fn batch_close_tickets(
     if let Err(e) = scope.commit().await {
         return ApiResponse::from(TopemsError::internal("提交失败", e));
     }
-    ApiResponse::success(json!({"closed": affected}), "批量关闭完成")
+    ApiResponse::success(
+        json!({"closed": affected, "success_count": affected, "failed_count": 0}),
+        "批量关闭完成",
+    )
 }
 
 #[utoipa::path(
@@ -1536,7 +1590,10 @@ pub async fn batch_delete_tickets(
     if let Err(e) = scope.commit().await {
         return ApiResponse::from(TopemsError::internal("提交失败", e));
     }
-    ApiResponse::success(json!({"deleted": affected}), "批量删除完成")
+    ApiResponse::success(
+        json!({"deleted": affected, "success_count": affected, "failed_count": 0}),
+        "批量删除完成",
+    )
 }
 
 #[utoipa::path(
@@ -1589,7 +1646,10 @@ pub async fn batch_escalate_tickets(
     if let Err(e) = scope.commit().await {
         return ApiResponse::from(TopemsError::internal("提交失败", e));
     }
-    ApiResponse::success(json!({"escalated": affected}), "批量升级完成")
+    ApiResponse::success(
+        json!({"escalated": affected, "success_count": affected, "failed_count": 0}),
+        "批量升级完成",
+    )
 }
 
 // ==================== 附件 ====================
@@ -2100,7 +2160,10 @@ pub async fn batch_delete_attachments(
     if let Err(e) = scope.commit().await {
         return ApiResponse::from(TopemsError::internal("提交失败", e));
     }
-    ApiResponse::success(json!({"deleted": affected}), "批量删除完成")
+    ApiResponse::success(
+        json!({"deleted": affected, "success_count": affected, "failed_count": 0}),
+        "批量删除完成",
+    )
 }
 
 #[utoipa::path(
