@@ -3,7 +3,7 @@
 # health-gate.sh — 生产机统一健康门禁（每 30 分钟由 launchd 调起）
 # =====================================================================
 # 检查：服务健康 / launchd 三件套 / 本地 dump / 双仓备份 / 磁盘 / 增量缓存 /
-#      发布一致性 / 脚本变量展开隐患 / GitHub 凭证健康
+#      发布一致性 / 脚本变量展开隐患 / GitHub 凭证健康 / air 远端只读探测
 # 产出：ops/state.json、ops/logs/health-YYYYMMDD.log
 # 告警：FAIL 桌面+飞书（若配）；WARN 桌面轻提示
 # 退出：0=通过（含 WARN），1=有 FAIL
@@ -311,6 +311,25 @@ print("OK:"+h.get("login","?")+":"+tag)
   esac
 else
   warn "未找到 gh CLI（PR 自动化/评审将无法运行）"
+fi
+
+# 11) air 远端只读探测（不写 air、不代录凭证）：连通性 + 磁盘水位 + gh 凭证。
+#     air 为开发/出包机（非生产混部），异常一律 WARN，不抬成 FAIL 阻断 mini 门禁；
+#     gh 凭证失效记卡点，由 air 侧重登 topmap163，mini 不代录 token。
+if ssh -o BatchMode=yes -o ConnectTimeout=6 air true >/dev/null 2>&1; then
+  AIR2_FREE=$(ssh -o BatchMode=yes -o ConnectTimeout=6 air "df -g / | awk 'NR==2 {print \$4}'" 2>/dev/null)
+  if [ -n "${AIR2_FREE:-}" ]; then
+    if [ "$AIR2_FREE" -lt 10 ]; then warn "air 磁盘可用仅 ${AIR2_FREE}G（<10G，偏紧）"
+    elif [ "$AIR2_FREE" -lt 30 ]; then warn "air 磁盘可用 ${AIR2_FREE}G（<30G）"
+    else ok "air 磁盘可用 ${AIR2_FREE}G"; fi
+  else
+    warn "air 磁盘水位读取失败"
+  fi
+  if AIR2_LOGIN=$(ssh -o BatchMode=yes -o ConnectTimeout=6 air "export PATH=/opt/homebrew/bin:\$PATH; gh api user --jq .login" 2>/dev/null) && [ -n "$AIR2_LOGIN" ]; then
+    ok "air gh 凭证有效（${AIR2_LOGIN}）"
+  else warn "air gh 凭证失效/401（topmap163 待 air 侧重登，mini 不代录）"; fi
+else
+  warn "air 不可达（远端磁盘/凭证探测跳过）"
 fi
 
 # 状态落盘
