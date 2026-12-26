@@ -1,0 +1,85 @@
+# 金额与数值类型统一契约（TOPEMS）
+
+> 目标：消灭金额在数据库、Rust 实体、DTO/API 三层之间的类型漂移，让"钱"在整个系统里有唯一语义：金额用 `Decimal`，比率/分数/阈值用 `f64`，互不串用。
+> 依据：2026-12-26 对 hardening 迁移 `20261221205000_data_layer_hardening_tx.sql`（111 个金额列 / 62 表改 `numeric(18,4)`）与 Rust 模型字段的对照复核。
+> 同类约定：日期时间见 `date-type-convention.md`。
+> 出参口径：2026-12-26 owner 拍板——金额出参为 **JSON 字符串**（`Decimal` 默认序列化，详见 §3.3），入参 number/字符串双收。
+
+## 1. 分层契约（一句话版）
+
+```
+数据库列            Rust 实体                  Rust DTO / API
+─────────          ─────────                ─────────────
+numeric(18,4)  →   Decimal / Option<Decimal> → Decimal / Option<Decimal>（serde 输出 JSON string）
+double precision → f64                       → f64（仅限比率/分数/阈值，非金额）
+（禁止）金额列用 float8/double/real            （禁止）实体金额用 f64
+```
+
+**金额字段在实体层与 DTO/API 层全链 `Decimal` 透传，不在边界 `.to_f64()` 转回浮点。** 比率、分数、概率、权重、阈值等非金额数值保持 `f64`，不跟随金额一起改 `Decimal`；但它们里**列已被迁移改成 `numeric(18,4)` 的那部分**按 §2「列类型优先」读 `Decimal`，不得为"保持 f64"回退成 `::float8`。
+
+## 2. 语义分类（先判语义，再选类型）
+
+| 语义 | 典型字段 | DB 列 | Rust 类型 |
+|---|---|---|---|
+| 金额 / 计价 | 单价 `unit_price`、金额 `amount`、税额 `tax_amount`、余额 `balance`、预算 `budget`、成本 `cost`、分配额 `allocation`、转账额 `transfer`、差额 `difference_amount`、额度 `limit` | `numeric(18,4)` | `Decimal` / `Option<Decimal>` |
+| 比率 / 税率 / 折扣率 | `rate`、`tax_rate`、`discount`、`percentage`、`compliance_rate` | 按列既有类型：`double precision` 或 `numeric(18,4)` | 按列类型：`double precision` ⇒ `f64`；`numeric(18,4)` ⇒ `Decimal`（见下方「列类型优先」条款） |
+| 分数 / 概率 / 置信度 / 权重 | `score`、`confidence`、`probability`、`weight`、`accuracy`、`trust_score` | `double precision` | `f64` |
+| 阈值 / 比率型指标 | `threshold`、`current_value`（指标）、`capital_adequacy`、`liquidity_ratio` | 按列既有类型 | 按列类型：`numeric(18,4)` ⇒ `Decimal`，其余 ⇒ `f64` |
+| 数量 / 工时 / 件数 | `quantity`、`hours` | 按业务语义 | 不在本契约强制；改动前先核列类型 |
+
+> 判不准时回迁移文件看列类型、回 SQL `FROM/INTO` 核对实体归属；**字段名静态匹配会跨表误配**（同名金额列分属不同实体），不得只凭字段名选类型。
+
+**列类型优先于语义分类**：比率 / 指标列若已被迁移改成 `numeric(18,4)`（如 hardening 迁移 `20261221205000_data_layer_hardening_tx.sql` 已迁的 `tax_rate`、`rate`、`compliance_rate`、`current_value`、`impact_value` 等），该字段必须按列类型读 **`Decimal`**，**禁止再走 `::float8` / `row.get::<f64>` 过渡**；这类比率只在 `Decimal` 域算完、展示前最后一步才转 `f64`。上表「比率 → `f64`」仅适用于列仍为 `double precision` 的字段。
+
+## 3. 各层细则
+
+### 3.1 数据库层（`database/migrations/*.sql`）
+
+| 语义 | 唯一允许类型 | 禁止 |
+|---|---|---|
+| 金额 / 计价 | `numeric(18,4)` | `double precision`、`real`、`float`、`int/bigint` 直接存金额 |
+| 比率 / 分数 / 阈值 | `double precision`（或既有约定） | 为"存金额"才建的浮点列 |
+
+- 新建金额列一律 `numeric(18,4)`；金额换算、四舍五入在数据库侧用 `round(...::numeric, 4)`。
+- 存量浮点金额列属待清理债，按批次迁移，不在本契约内强行整表改写。
+
+### 3.2 Rust 实体层（`#[derive(FromRow)]` / DB 映射 struct）
+
+| 语义 | 唯一允许类型 | 禁止 |
+|---|---|---|
+| 金额 | `Decimal` / `Option<Decimal>` | `f64`、`f32`、`String`、`bigdecimal::BigDecimal`（除非 crate 内已统一） |
+| 比率 / 分数 / 阈值 | `f64` / `Option<f64>`（列已迁 `numeric(18,4)` 者按 §2「列类型优先」读 `Decimal`） | 把列仍为 `double precision` 的比率一起改 `Decimal` |
+
+- 实体金额字段用 `f64` = **违规**，按本契约清单逐批改。
+- 聚合路径（`SUM(col)` / `AVG(col)`）返回 `numeric`，解码必须用 `Decimal`；**禁止** `row.get::<Option<f64>>("sum_col")` 这类绕过 `FromRow` 的浮点解码。
+- 同 struct 内金额字段与比率字段可并存（如 `amount: Decimal` + `percentage: f64`），逐字段判定，不要整 struct 改 `Decimal`。
+
+### 3.3 Rust DTO / API 层
+
+- 入参、出参的金额字段直接声明 `Decimal` / `Option<Decimal>`，与实体同类型，全链透传；**不在出参边界 `.to_f64()`、`.to_f64_retain()` 转回浮点**。
+- 序列化（出参）：金额以 JSON **字符串** 出网。workspace 只开 `rust_decimal` 的 `serde`、未开 `serde-float`，该组合下的默认实现就是 `serialize_str`（`rust_decimal/src/serde.rs` 的 `#[cfg(not(feature = "serde-float"))] impl Serialize for Decimal`），无需逐字段加 `serialize_with`。
+- **禁止开启 `serde-float`，禁止用 `serde_with` 变体或 DTO 边界 `.to_f64()` 把金额出参改成 number**：`serde-float` 的实现是 `to_f64().unwrap()`，值超 f64 范围会 panic；且 `numeric(18,4)` 的 18 位总精度本就超出 f64 的 15–17 位有效十进制位，改回 number 等于把精度收口的收益在最后一步丢掉。
+- openapi 侧同口径：`utoipa` 只开 `decimal`，该 feature 把 `Decimal` 映射为 schema `String`；`decimal_float` 与之互斥且映射 `Number`，不得启用，也不得用 `value_type = "number"` 逐字段覆盖。前端 `apps/web/src/api/**` 的金额字段类型写 `number | string`，读值一律先经 `parseMoney()` 解析再参与运算（字符串直接做 `+` 会变成拼接）。
+- 入参：`Decimal` 的 `Deserialize` 走 `deserialize_any`，number 与字符串都接受，前端传十进制字面量即可；入参不强制改成字符串。
+- 比率/分数/阈值字段保持 `f64` 出参（列已迁 `numeric(18,4)` 的比率按 §2「列类型优先」以 `Decimal` 出参，序列化同金额走字符串）；增长率等派生比率在 `Decimal` 域算完，**最后一步**才转 `f64` 用于展示（参照 `financial_reports` 的 `decimal_growth_rate`）。
+
+### 3.4 计算与边界
+
+- 金额的比较、求和、分摊、税额计算一律在 `Decimal` 域完成（`Decimal::ZERO`、`Decimal::from`、`sum()`），不在中间步骤落 `f64`。
+- `Decimal` 仅用于进程内与 DB/API 边界；不写进日志、不拼进业务编号字符串（业务派生串豁免）。
+- 既有豁免需在 struct 旁注释 `// money-type-convention: exempt <理由>`；新增代码不得再引入豁免型 f64 金额字段。
+
+## 4. 审计与验收
+
+- 当前隐患清单为 2026-12-26 复核台账（运行期解码路径，按 erp / rd / pdm / scm / finance 分批），离线 `query!` 缓存与单测段拦不住运行期解码，改完必须补跑对应 `*_db_tests` 连库用例。
+- 后续可补一个静态审计脚本（类比 `scripts/date-type-audit.py`）：扫实体层 `f64` 金额字段、聚合路径 `row.get::<f64>>`、出参 `Decimal → f64` 转换，纳入 CI。
+- 验收口径：新增提交不得引入实体层 f64 金额字段、不得给金额列新建浮点类型；存量债按批次归零。
+
+## 5. 当前基线（2026-12-26 首次复核）
+
+| 层 | 基线 | 状态 |
+|---|---|---|
+| DB 金额列 | hardening 迁移 111 列 / 62 表改为 `numeric(18,4)` | 迁移已落地 |
+| Rust 模型 | 复核确认 34 处运行期解码路径类型滞后于迁移（finance 24，其余 erp / rd / pdm / scm） | 按文件分批迁移中 |
+| 既有先例 | `svc/pm` 的 `Budget` / `BudgetItem` 实体 + Request 全链 `Decimal`；finance 事件入站金额已全链 `Decimal` | 作为新代码参照 |
+| 序列化契约 | `Decimal` 默认序列化为 JSON 字符串（未开 `serde-float`）；utoipa `decimal` ⇒ schema `String`；前端金额类型写 `number \| string` | 后端无需改动；前端需配套 `parseMoney()` 解析 |

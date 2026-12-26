@@ -5,7 +5,8 @@
  * 仅在关联模块已安装时显示，通过 usePluginContext.isPluginInstalled 判断。
  */
 import React from 'react';
-import { Box, Typography, Card, CardContent, Button, Skeleton, Divider } from '@mui/material';
+import { Box, Typography, Card, CardContent, Button, Divider } from '@mui/material';
+import { SkeletonBlock } from './SkeletonPrimitives';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { ExternalLink, TrendingUp, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -99,10 +100,9 @@ const RelatedModuleCardInner: React.FC<RelatedModuleCardProps> = ({
         {loading ? (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             {[1, 2, 3].map((i) => (
-              <Skeleton
+              <SkeletonBlock
                 key={i}
                 height={28}
-                sx={{ borderRadius: 'var(--radius-sm, 4px)' }}
               />
             ))}
           </Box>

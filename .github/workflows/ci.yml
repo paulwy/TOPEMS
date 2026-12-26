@@ -247,6 +247,14 @@ jobs:
       # [K69] ops/** 是运维脚本（含以 root 运行的 runner 守卫），只并进 shellcheck，
       # 不并进 ci：ci 会连带拉起 rust-smoke / cargo-check 一整串，得不偿失。
       ops: ${{ steps.decide.outputs.ops }}
+      # [K87] 纯工具脚本（OPS_ALLOW 白名单里的运维 .sh）改动：ci 降级为 false，
+      # 只为这份改动点亮 shellcheck，不再拉起 cargo / 前端 / db-tests 整串。
+      # 判据在 scripts/ci/classify-pr-scripts.sh（默认全算门禁；白名单只收
+      # 「不被任何 workflow 引用」的纯手工 .sh，引用识别覆盖 `bash x`、`x $(bash y)`、
+      # `| bash`、`&& bash` 等形态，由脚本自己的 selftest 反证）。
+      # 覆盖边界：本 workflow 自身在改动清单里，所以改 ci.yml 的 PR 恒判 full——
+      # 判据上线后第一份「只改白名单脚本」的 PR 才是这条降级路径的真实执行记录。
+      scripts_light: ${{ steps.decide.outputs.scripts_light }}
       permission: ${{ steps.decide.outputs.permission }}
       menu: ${{ steps.decide.outputs.menu }}
       api_audit: ${{ steps.decide.outputs.api_audit }}
@@ -348,11 +356,18 @@ jobs:
             ci:
               - '.github/**'
               - 'scripts/**'
-              # status-vocab 候选清单是生成物，纯 md 刷新也要跑新鲜度校验
+              # status-vocab 候选清单是生成物，纯 md 刷新也要跑新鲜度校验：
+              # 它由脚本派生，索引过期就是「文档与候选表不一致」，只能靠这条门禁发现。
               - 'docs/database/status-vocabulary-candidates.md'
               - 'deploy/docker/**'
               # 安全/许可证策略变更必须触发 Rust 链路与 cargo-deny
               - 'deny.toml'
+            # [K87 · 2026-12-22] 「纯工具脚本」降级不改这一维，改由 decide 判
+            # （scripts/ci/classify-pr-scripts.sh）。原因：过滤器只能回答「命中了什么」，
+            # 回答不了「只命中了什么」，用 ci_scripts 枚举门禁脚本等于默认「不在名单里的
+            # 都不算门禁」——改 scripts/check-design-tokens.mjs 这类真门禁会被静默跳过
+            # （2026-12-23 评审实测：ci.yml 引用的 135 个 scripts/* 里 28 个不在名单内）。
+            # 现在反向白名单：默认全算门禁，只有 OPS_ALLOW 里的运维 .sh 才允许降级。
             # 运维脚本独立一类：只驱动 shellcheck（免检会漏掉以 root 跑的脚本）
             ops:
               - 'ops/**'
@@ -383,6 +398,9 @@ jobs:
 
       - name: Decide job execution
         id: decide
+        env:
+          # classify-pr-scripts.sh 读 PR 改动清单用（与 paths-filter 同一条 API 与权限）
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # schedule / workflow_dispatch / tag → 全量运行
           if [[ "${{ github.event_name }}" == "schedule" || \
@@ -427,7 +445,37 @@ jobs:
             echo "api_audit=${{ steps.filter.outputs.api_audit }}" >> $GITHUB_OUTPUT
             echo "docs=${{ steps.filter.outputs.docs }}" >> $GITHUB_OUTPUT
             echo "docs_contract=${{ steps.filter.outputs.docs_contract }}" >> $GITHUB_OUTPUT
-            echo "ci=${{ steps.filter.outputs.ci }}" >> $GITHUB_OUTPUT
+            # [K87] 纯工具脚本降级：只在 PR 上生效（main push / tag / nightly 走上面的
+            # 全量分支，不受影响）。判据由 scripts/ci/classify-pr-scripts.sh 给出，
+            # 它的 --selftest（Gate ST）两侧都反证：默认所有 scripts/ 改动都算门禁，
+            # 只有逐条列在 OPS_ALLOW 里的运维 .sh 才允许降级；读不到改动清单或判据
+            # 自身报错时退回全量。降级后唯一的校验是 shellcheck —— 所以白名单只收 .sh。
+            ci_raw="${{ steps.filter.outputs.ci }}"
+            verdict=full
+            if [[ "$ci_raw" == "true" && "${{ github.event_name }}" == "pull_request" ]]; then
+              # VERDICT 只从 stdout 取（2> 单独落日志）：判据出错时若 stderr 里恰好带
+              # "VERDICT=" 字样，2>&1 合并会让它被当成结论（评审建议 4）。
+              err_log="$(mktemp)"
+              if diff_out=$(bash scripts/ci/classify-pr-scripts.sh \
+                    --pr "${{ github.event.number }}" --repo "${{ github.repository }}" 2>"$err_log"); then
+                printf '%s\n' "$diff_out"
+                [[ -s "$err_log" ]] && sed 's/^/  stderr: /' "$err_log"
+                verdict=$(printf '%s\n' "$diff_out" | sed -n 's/^VERDICT=//p')
+              else
+                printf '%s\n' "$diff_out"
+                [[ -s "$err_log" ]] && sed 's/^/  stderr: /' "$err_log"
+                echo "::warning::降级判定失败，本次按全量跑（宁多跑不漏跑）"
+              fi
+              rm -f "$err_log"
+            fi
+            if [[ "$verdict" == "light" ]]; then
+              echo "ci=false" >> "$GITHUB_OUTPUT"
+              echo "scripts_light=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::只改运维脚本（OPS_ALLOW 白名单）：ci 降级，只跑 shellcheck"
+            else
+              echo "ci=$ci_raw" >> "$GITHUB_OUTPUT"
+              echo "scripts_light=false" >> "$GITHUB_OUTPUT"
+            fi
             echo "ops=${{ steps.filter.outputs.ops }}" >> $GITHUB_OUTPUT
             echo "migration=${{ steps.filter.outputs.migration }}" >> $GITHUB_OUTPUT
             echo "hrm=${{ steps.filter.outputs.hrm }}" >> $GITHUB_OUTPUT
@@ -499,7 +547,7 @@ jobs:
   shellcheck:
     name: ShellCheck 回归防线
     needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.ci == 'true' || needs.changes.outputs.ops == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.ci == 'true' || needs.changes.outputs.ops == 'true' || needs.changes.outputs.scripts_light == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     # 自建 lane（Ubuntu 24.04）apt 源正常；若回退 hosted 用 ubuntu-24.04，规避 26.04 预置源 403
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
     timeout-minutes: 30
@@ -756,6 +804,31 @@ jobs:
         continue-on-error: true
         run: node scripts/ci/check-gate-defect-entries.mjs --check
 
+      # [Gate SQLORD] 运行时 SQL 的 INSERT 占位符必须与列清单同序（2026-12-22，PR #2040 复盘）
+      # hrm.payroll_items 的 INSERT 把 $10(tenant uuid) 填在 status 位、$9(text) 填在 tenant_id 位，
+      # 只要名册上有可发薪员工，calculate 必 500。PREPARE 型契约门禁（PG 自己反推参数类型）
+      # 与「只校验列名」的静态检查都看不见这一类，故单独立一条纯静态判据。
+      # 存量 46 处冻结在 scripts/ci/sql-insert-param-order-baseline.json（只减不增）。
+      # 「只减不增」必须与 **base 分支**比：PR 事件 checkout 的是含本 PR 的 merge commit，
+      # 与 HEAD 比恒等 → 这条保护恒不触发（2026-12-23 评审阻断 2）。所以先取 base 分支
+      # 的 tip 再传 --baseline-ref；取不到就判红，不允许静默降级。
+      - name: SQL INSERT placeholder order (列位 ↔ 参数位同序)
+        id: sql_param_order
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            if ! git fetch --no-tags --depth=1 origin \
+                  "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"; then
+              echo "::error::取不到 base 分支 ${{ github.base_ref }}，基线只减不增无法校验"
+              exit 1
+            fi
+            python3 scripts/ci/check-sql-insert-param-order.py \
+              --baseline-ref "origin/${{ github.base_ref }}"
+          else
+            python3 scripts/ci/check-sql-insert-param-order.py
+          fi
+
       - name: 汇总判定（任一子门禁红即本 job 红）
         if: always()
         run: |
@@ -783,6 +856,7 @@ jobs:
           add "k-entries"            "${{ steps.k_entries.outcome }}"
           add "concurrency-policy"  "${{ steps.concurrency_policy.outcome }}"
           add "runner-label"        "${{ steps.runner_label.outcome }}"
+          add "sql-param-order"     "${{ steps.sql_param_order.outcome }}"
           # ── R5：changed-only 子门禁「该跑却 skipped」必须判红 ─────────────────
           # 11 个子门禁按 needs.changes.outputs 决定跑不跑；上面的 add() 只把
           # failure/timed_out 判红。于是 changes 一旦判错（例如 rust 改动没识别出来），

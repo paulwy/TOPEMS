@@ -292,8 +292,8 @@ pub async fn create_contract(
             party_b_name, party_b_contact, start_date, end_date, salary, probation_period_days,
             contract_file_path, reminder_days, status, notes, created_at, updated_at,
             contract_name, probation_end_date, currency, salary_type, work_location, department, position
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $26, $16, $17, $18,
-                  $19, $20, $21, $22, $23, $24, $25)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
+                  $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
         RETURNING id, tenant_id, employee_id, contract_no, contract_type, contract_name, party_a_name, party_a_contact,
                   party_b_name, party_b_contact, start_date::timestamptz AS start_date,
                   end_date::timestamptz AS end_date, salary, probation_period_days,
@@ -316,6 +316,7 @@ pub async fn create_contract(
     .bind(req.probation_period_days)
     .bind(&req.contract_file_path)
     .bind(req.reminder_days)
+    .bind(crate::modules::contract_status::ContractStatus::DEFAULT.as_db_str())
     .bind(&req.notes)
     .bind(now)
     .bind(now)
@@ -326,7 +327,6 @@ pub async fn create_contract(
     .bind(&req.work_location)
     .bind(&req.department)
     .bind(&req.position)
-    .bind(crate::modules::contract_status::ContractStatus::DEFAULT.as_db_str())
     .fetch_one(&mut **txn)
     .await;
 
@@ -740,7 +740,7 @@ pub async fn create_renewal(
         INSERT INTO hrm.contract_renewals (
             id, tenant_id, contract_id, previous_contract_id, renewal_type, renewal_reason,
             new_start_date, new_end_date, new_salary, status, created_at, updated_at
-        ) VALUES ($1, $2, $3, $3, $4, $5, $6, $7, $8, $11, $9, $10)
+        ) VALUES ($1, $2, $3, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         RETURNING id, tenant_id, contract_id, previous_contract_id, renewal_type, renewal_reason,
                   new_start_date, new_end_date, new_salary, status, approver_id,
                   approved_at, rejection_reason, created_at, updated_at
@@ -754,9 +754,9 @@ pub async fn create_renewal(
     .bind(req.new_start_date)
     .bind(req.new_end_date)
     .bind(req.new_salary)
-    .bind(now)
-    .bind(now)
     .bind(crate::modules::contract_renewal_status::ContractRenewalStatus::Pending.as_db_str())
+    .bind(now)
+    .bind(now)
     .fetch_one(&mut **txn)
     .await;
 

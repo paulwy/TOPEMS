@@ -765,15 +765,15 @@ async fn trigger_sync(
             (sync_no, source_system, target_system, sync_type, sync_direction, status,
              started_at, completed_at, total_count, success_count, failed_count, tenant_id,
              error_message)
-        VALUES ($1, 'wms', 'scm', $2, 'push', $5, $3, NOW(), 0, 0, 0, $4, $6)
+        VALUES ($1, 'wms', 'scm', $2, 'push', $3, $4, NOW(), 0, 0, 0, $5, $6)
         RETURNING id
         "#
     ))
     .bind(sync_no)
     .bind(&sync_type)
+    .bind(SyncRecordStatus::Failed.as_db_str())
     .bind(now)
     .bind(tenant_id)
-    .bind(SyncRecordStatus::Failed.as_db_str())
     .bind(NOT_WIRED)
     .fetch_one(&mut **txn)
     .await;

@@ -1,0 +1,862 @@
+{
+  "_comment": "check-sql-insert-param-order.py 的冻结清单（只减不增）。这里只说明「该 INSERT 还没改成列位↔参数位机械对应的书写方式」，不等于已确认是 bug——多数存量是作者按自己的绑定顺序显式映射（对照 .bind() 是对的）。判据的意义在于：新写的 INSERT 不再允许手填序号，hrm.payroll_items 那种写错一位即列位串型的错误在结构上不可能再出现。",
+  "entries": {
+    "svc/crm/src/event_handlers/mod.rs::ad9df57e9acb87de::crm.billing_records#1": {
+      "file": "svc/crm/src/event_handlers/mod.rs",
+      "line": 403,
+      "table": "crm.billing_records",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        6,
+        8,
+        9,
+        9
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/crm/src/modules/aftersales.rs::09a630627a724bd6::crm.returns#1": {
+      "file": "svc/crm/src/modules/aftersales.rs",
+      "line": 318,
+      "table": "crm.returns",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        14,
+        9,
+        10,
+        10,
+        11,
+        11,
+        12,
+        13
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/crm/src/modules/contact.rs::b9dc67ee544741c1::crm.contacts#1": {
+      "file": "svc/crm/src/modules/contact.rs",
+      "line": 212,
+      "table": "crm.contacts",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        13,
+        10,
+        11,
+        12
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/crm/src/modules/interaction.rs::d529e534b0c77c1d::crm.interactions#1": {
+      "file": "svc/crm/src/modules/interaction.rs",
+      "line": 244,
+      "table": "crm.interactions",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        12,
+        9,
+        10,
+        10,
+        11
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/crm/src/modules/sales_forecast.rs::87b606fc1cb1e24e::crm.sales_forecasts#1": {
+      "file": "svc/crm/src/modules/sales_forecast.rs",
+      "line": 234,
+      "table": "crm.sales_forecasts",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        8,
+        6,
+        7
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/crm/src/modules/sales_forecast.rs::e63d0516639c92e2::crm.sales_forecasts#1": {
+      "file": "svc/crm/src/modules/sales_forecast.rs",
+      "line": 361,
+      "table": "crm.sales_forecasts",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        11,
+        9,
+        10
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/erp/src/event_handlers/mod.rs::0d582f96d4bbec83::erp.receivables#1": {
+      "file": "svc/erp/src/event_handlers/mod.rs",
+      "line": 403,
+      "table": "erp.receivables",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        9,
+        6,
+        7,
+        7,
+        8
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/erp/src/event_handlers/mod.rs::f6cffdda50622bb6::erp.payables#1": {
+      "file": "svc/erp/src/event_handlers/mod.rs",
+      "line": 505,
+      "table": "erp.payables",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        9,
+        6,
+        7,
+        7,
+        8
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/erp/src/event_handlers/mod.rs::59ec9bf9f8859ffa::erp.payables#1": {
+      "file": "svc/erp/src/event_handlers/mod.rs",
+      "line": 699,
+      "table": "erp.payables",
+      "placeholders": [
+        1,
+        2,
+        3,
+        7,
+        4,
+        5,
+        5,
+        6
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/erp/src/event_handlers/mod.rs::67c839d25446bbcd::erp.receivables#1": {
+      "file": "svc/erp/src/event_handlers/mod.rs",
+      "line": 821,
+      "table": "erp.receivables",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        8,
+        5,
+        6,
+        6,
+        7
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/erp/src/modules/asset.rs::f9b02978c9cf45ea::erp.assets#1": {
+      "file": "svc/erp/src/modules/asset.rs",
+      "line": 192,
+      "table": "erp.assets",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        22,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/erp/src/modules/consolidation/elimination_flow.rs::62191110e802427f::erp.internal_transactions#1": {
+      "file": "svc/erp/src/modules/consolidation/elimination_flow.rs",
+      "line": 1260,
+      "table": "erp.internal_transactions",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        6
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/erp/src/modules/consolidation/internal_transactions.rs::c0daff75fc615399::erp.internal_transactions#1": {
+      "file": "svc/erp/src/modules/consolidation/internal_transactions.rs",
+      "line": 284,
+      "table": "erp.internal_transactions",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        14,
+        10,
+        11,
+        12,
+        11,
+        13
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/erp/src/modules/production_order.rs::883ee9eaa09dae94::erp.erp_production_orders#1": {
+      "file": "svc/erp/src/modules/production_order.rs",
+      "line": 227,
+      "table": "erp.erp_production_orders",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        17,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        15,
+        16
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/finance/src/modules/financial_reports.rs::ba5d14d22fcc83f3::finance.financial_reports#1": {
+      "file": "svc/finance/src/modules/financial_reports.rs",
+      "line": 2082,
+      "table": "finance.financial_reports",
+      "placeholders": [
+        1,
+        3,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/finance/src/modules/mod.rs::054fa7ccc658961e::finance.core_finance_account_opening_balances#1": {
+      "file": "svc/finance/src/modules/mod.rs",
+      "line": 9062,
+      "table": "finance.core_finance_account_opening_balances",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        11,
+        8,
+        9,
+        10
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/finance/src/modules/operational.rs::66f6fb53e1dfb2a0::finance.budgets#1": {
+      "file": "svc/finance/src/modules/operational.rs",
+      "line": 945,
+      "table": "finance.budgets",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        12,
+        10,
+        11
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/finance/src/modules/settlement_center/service.rs::321bbb1eeff4b8f1::finance.reconciliation_snapshots#1": {
+      "file": "svc/finance/src/modules/settlement_center/service.rs",
+      "line": 169,
+      "table": "finance.reconciliation_snapshots",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        12,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        11,
+        11
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/finance/src/modules/settlement_center/service.rs::081e5183b06253a5::finance.settlement_snapshots#1": {
+      "file": "svc/finance/src/modules/settlement_center/service.rs",
+      "line": 528,
+      "table": "finance.settlement_snapshots",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        10,
+        6,
+        7,
+        8,
+        9,
+        9,
+        9
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/lims/src/event_handlers/mod.rs::8bdc200da2742120::lims.lims_inspection_records#1": {
+      "file": "svc/lims/src/event_handlers/mod.rs",
+      "line": 69,
+      "table": "lims.lims_inspection_records",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        8,
+        8
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/lims/src/event_handlers/mod.rs::1e19a81b50c522b0::lims.lims_safety_tasks#1": {
+      "file": "svc/lims/src/event_handlers/mod.rs",
+      "line": 144,
+      "table": "lims.lims_safety_tasks",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        10,
+        7,
+        9,
+        8,
+        8
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/lims/src/modules/instrument.rs::d8cdb862777ee7fc::lims.qa_lab_instruments#1": {
+      "file": "svc/lims/src/modules/instrument.rs",
+      "line": 277,
+      "table": "lims.qa_lab_instruments",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        6
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/mes/src/modules/aps_scheduling.rs::31654dc534dc5fbc::mes.production_schedules#1": {
+      "file": "svc/mes/src/modules/aps_scheduling.rs",
+      "line": 932,
+      "table": "mes.production_schedules",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        17,
+        13,
+        14,
+        15,
+        15,
+        16
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/mobile/src/modules/user.rs::3da3024fbaaae899::mobile.user_settings#1": {
+      "file": "svc/mobile/src/modules/user.rs",
+      "line": 1370,
+      "table": "mobile.user_settings",
+      "placeholders": [
+        2,
+        1
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/pm/src/modules/risk.rs::ed9d37a66dd32c9c::pm.risk_events#1": {
+      "file": "svc/pm/src/modules/risk.rs",
+      "line": 518,
+      "table": "pm.risk_events",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        5,
+        7
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/qms/src/modules/apqp.rs::afbf93d121c437db::qms.qa_apqp_approvals#1": {
+      "file": "svc/qms/src/modules/apqp.rs",
+      "line": 1995,
+      "table": "qms.qa_apqp_approvals",
+      "placeholders": [
+        1,
+        2,
+        5,
+        3,
+        4
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/qms/src/modules/quality_inspection.rs::d2f266d3feb1afe4::qms.qa_inspection_results#1": {
+      "file": "svc/qms/src/modules/quality_inspection.rs",
+      "line": 681,
+      "table": "qms.qa_inspection_results",
+      "placeholders": [
+        1,
+        2,
+        3,
+        8,
+        4,
+        5,
+        6,
+        7
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/rd/src/event_handlers/mod.rs::89f7a647d643a281::rs.rs_projects#1": {
+      "file": "svc/rd/src/event_handlers/mod.rs",
+      "line": 99,
+      "table": "rs.rs_projects",
+      "placeholders": [
+        1,
+        2,
+        7,
+        3,
+        4,
+        4,
+        4,
+        5,
+        6
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/scm/src/event_handlers/mod.rs::c0700dcee3e12fd7::scm.wms_inventory_snapshots#1": {
+      "file": "svc/scm/src/event_handlers/mod.rs",
+      "line": 1026,
+      "table": "scm.wms_inventory_snapshots",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        8,
+        8,
+        8
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/scm/src/modules/data_sync.rs::e74109462041a8ef::scm.wms_inbound_order_snapshots#1": {
+      "file": "svc/scm/src/modules/data_sync.rs",
+      "line": 602,
+      "table": "scm.wms_inbound_order_snapshots",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        7,
+        7,
+        7
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/scm/src/modules/data_sync.rs::e81414f9a8cf13f8::scm.wms_inbound_order_snapshots#1": {
+      "file": "svc/scm/src/modules/data_sync.rs",
+      "line": 1948,
+      "table": "scm.wms_inbound_order_snapshots",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        6,
+        6,
+        6
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/scm/src/modules/draft_line_fill.rs::aba859d587f05895::scm.purchase_items#1": {
+      "file": "svc/scm/src/modules/draft_line_fill.rs",
+      "line": 198,
+      "table": "scm.purchase_items",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        9,
+        10
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/scm/src/modules/incoming_inspection.rs::4093836818d5aa20::scm.incoming_notices#1": {
+      "file": "svc/scm/src/modules/incoming_inspection.rs",
+      "line": 508,
+      "table": "scm.incoming_notices",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        16,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/scm/src/modules/inquiry_funnel.rs::52cbd162827cb224::scm.purchase_orders#1": {
+      "file": "svc/scm/src/modules/inquiry_funnel.rs",
+      "line": 728,
+      "table": "scm.purchase_orders",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        4,
+        4,
+        8,
+        9,
+        10
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/scm/src/modules/inquiry_order.rs::52cbd162827cb224::scm.purchase_orders#1": {
+      "file": "svc/scm/src/modules/inquiry_order.rs",
+      "line": 348,
+      "table": "scm.purchase_orders",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        4,
+        4,
+        8,
+        9,
+        10
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/scm/src/modules/inspection_inbound.rs::6751cd1cf34d911f::scm.wms_inbound_order_snapshots#1": {
+      "file": "svc/scm/src/modules/inspection_inbound.rs",
+      "line": 99,
+      "table": "scm.wms_inbound_order_snapshots",
+      "placeholders": [
+        1,
+        2,
+        3,
+        8,
+        4,
+        5,
+        6,
+        7,
+        6,
+        6,
+        6
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/scm/src/modules/inspection_inbound.rs::f1d8f84c61427f08::scm.wms_inventory_movement_snapshots#1": {
+      "file": "svc/scm/src/modules/inspection_inbound.rs",
+      "line": 130,
+      "table": "scm.wms_inventory_movement_snapshots",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        8,
+        8
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/scm/src/modules/material_order.rs::8d1803eb432e7105::scm.purchase_items#1": {
+      "file": "svc/scm/src/modules/material_order.rs",
+      "line": 240,
+      "table": "scm.purchase_items",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        9,
+        3,
+        4,
+        10,
+        10,
+        11
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/scm/src/modules/mrp_suggestion_order.rs::aba859d587f05895::scm.purchase_items#1": {
+      "file": "svc/scm/src/modules/mrp_suggestion_order.rs",
+      "line": 520,
+      "table": "scm.purchase_items",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        9,
+        10
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/scm/src/modules/purchase_item.rs::f6009d24b317377c::scm.purchase_items#1": {
+      "file": "svc/scm/src/modules/purchase_item.rs",
+      "line": 259,
+      "table": "scm.purchase_items",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        3,
+        4,
+        11,
+        12,
+        13
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/scm/src/modules/quota_allocation.rs::28f9c4fc0c6a439f::scm.purchase_orders#1": {
+      "file": "svc/scm/src/modules/quota_allocation.rs",
+      "line": 578,
+      "table": "scm.purchase_orders",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        4,
+        4,
+        8,
+        9,
+        10
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/scm/src/modules/supplier_auto_eval.rs::5fbb4a8aca8c63d0::scm.supplier_evaluations#1": {
+      "file": "svc/scm/src/modules/supplier_auto_eval.rs",
+      "line": 697,
+      "table": "scm.supplier_evaluations",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        3,
+        3
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/srm/src/event_handlers/mod.rs::35a53a3e74d2b2fe::srm.inquiries#1": {
+      "file": "svc/srm/src/event_handlers/mod.rs",
+      "line": 106,
+      "table": "srm.inquiries",
+      "placeholders": [
+        1,
+        2,
+        3,
+        4,
+        7,
+        5,
+        6
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/srm/src/event_handlers/mod.rs::0ea94fe916a904f8::srm.supplier_performance#1": {
+      "file": "svc/srm/src/event_handlers/mod.rs",
+      "line": 270,
+      "table": "srm.supplier_performance",
+      "placeholders": [
+        1,
+        2,
+        3,
+        5,
+        4,
+        4
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    },
+    "svc/unified-core/tests/operation_logs_e2e.rs::1f19e86b746e89b0::public.core_operation_logs#1": {
+      "file": "svc/unified-core/tests/operation_logs_e2e.rs",
+      "line": 72,
+      "table": "public.core_operation_logs",
+      "placeholders": [
+        1,
+        5,
+        2,
+        3,
+        4
+      ],
+      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
+    }
+  }
+}

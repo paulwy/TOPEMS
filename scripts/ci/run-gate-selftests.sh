@@ -162,6 +162,9 @@ run "RLS grant 上下文" node scripts/ci/check-rls-grant-context.cjs --selftest
 run "复用路由前缀" python3 scripts/ci/check-reused-route-prefix.py --selftest
 run "迁移顺序" python3 scripts/ci/check-migration-order.py --selftest
 run "workflow 禁止注入 git 镜像地址" python3 scripts/ci/check-no-git-mirror-env.py --selftest
+# SQL 占位符错位（PR #2040）：判据必须能证明「$10 抢在 $8 前面」被判红、
+# 复用占位符 / 无列清单 / 单参数不被误伤，否则它只是一份永远 PASS 的摆设。
+run "SQL INSERT 占位符同序" python3 scripts/ci/check-sql-insert-param-order.py --selftest
 # #1953 只修了解析器（`- id:` 首行、重试阶梯），但这个判据此前没有任何执行入口：
 # 不跑的 gate 等于没有，故接进 Gate ST。
 run "continue-on-error 聚合判定（缺 id / 无汇总 / 无 always）" node scripts/ci/check-nonblocking-aggregation.mjs --selftest
@@ -193,6 +196,9 @@ run "构建身份链路（漏注入/写 unknown/丢 ARG/不注入 sha）" node s
 # 自证本身失败才返回非 0（rc=1），所以这里可以用退出码直接判红。
 run "合并脚本 CI 四分类（cancelled≠红 / 读不到算 error）" bash scripts/pr-merge.sh 0 --selftest
 run "PR 失败归类（infra / cascade / code / unknown；零 step 与只结算 Set up job 都算未进入执行）" bash scripts/pr-infra-report.sh --selftest
+# 降级判据判错的方向是「少跑门禁」（改门禁的 PR 反而不被门禁校验），
+# 所以两侧都要反证：白名单内的运维 .sh 降级、门禁脚本与非 .sh 一律全量。
+run "PR 降级判定（默认全算门禁 / 白名单只收 .sh / pr-merge.sh 不降级）" bash scripts/ci/classify-pr-scripts.sh --selftest
 
 run "模块服务映射（反证）" node scripts/generate-module-service-map.mjs --selftest
 

@@ -1,0 +1,13 @@
+[Unit]
+Description=TOPEMS runner load governor
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/bin/bash /home/tykj/bin/opt-loop.sh
+Restart=always
+RestartSec=10
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

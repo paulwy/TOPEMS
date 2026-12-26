@@ -27,6 +27,9 @@
 #      WS08/WS09 的 `http.version` 早就没了，而没人知道。
 #      体检只写日志、不动手；修不修由人按日志决定。
 #
+#   8) 顺带清理 **target 缓存**（2026-12-26 加）：~/target-cache 下超过 TTL 或超总量上限的
+#      缓存目录按最久未用淘汰；2 小时内有写入的一律跳过，不碰在编任务。
+#
 #   7) 顺带处置 **Conflict 死循环**（2026-12-25 加，并入原 runner-guard.sh 的独有能力）：
 #      同一 runner 名在 GitHub 侧仍挂着旧连接时，新进程会反复 `Runner connect error: Error: Conflict`，
 #      单纯 restart 会立刻再冲突。必须 stop 一段时间让对端连接释放再 start。
@@ -211,6 +214,74 @@ if [ -x "$DRIFT_SH" ]; then
   fi
 else
   log "WARN systemd-drift 跳过：$DRIFT_SH 不存在"
+fi
+
+# target 缓存清理（2026-12-26 加）：openapi-spec-gate 把真实 target 挪到了
+#   ~/target-cache/<cache-key>-<runner>（workspace 内只留符号链接），单 runner 实测 9744MB
+#   （1953 deps + 1.59GB openapi-gen，debuginfo=1）。14 台 lane-2 全暖约 133GB。
+# 为什么挂这里而不是独立 timer：贯彻「涉及 runner 的定时任务只留一条」，复用 5 分钟节拍。
+# 安全边界（三条，缺一不可）：
+#   1) 只碰 $CACHE_ROOT 下的直接子目录，不递归到别处、不碰 workspace；
+#   2) 目录内 2 小时内有任何写入 → 视为正在构建，整轮跳过（正在跑的 job 会持续写文件，
+#      mtime 一定新鲜；反过来 stale 才删，不会撞上在编任务）；
+#   3) 先按 TTL（默认 7 天）删陈旧，再按总量上限（默认 60G）从最久未用的开始淘汰。
+# 只写日志，动作前后各一条记录，便于回溯。
+CACHE_ROOT="${RUNNER_TARGET_CACHE_ROOT:-/home/tykj/target-cache}"
+CACHE_TTL_DAYS="${RUNNER_TARGET_CACHE_TTL_DAYS:-7}"
+CACHE_MAX_GB="${RUNNER_TARGET_CACHE_MAX_GB:-60}"
+CACHE_BUSY_WINDOW="${RUNNER_TARGET_CACHE_BUSY_MIN:-120}"   # 分钟内有写入即认为在跑
+if [ -d "$CACHE_ROOT" ]; then
+  now=$(date +%s)
+  cutoff=$((now - CACHE_TTL_DAYS * 86400))
+  pruned_n=0
+  pruned_mb=0
+  dry_hits=0
+  for d in "$CACHE_ROOT"/*/; do
+    [ -d "$d" ] || continue
+    name=$(basename "$d")
+    # 2) 有新鲜写入 → 在跑，整轮跳过这一条
+    if [ -n "$(find "$d" -newermt "-${CACHE_BUSY_WINDOW} minutes" -print -quit 2>/dev/null)" ]; then
+      [ "$DRY_RUN" = "1" ] && echo "skip target-cache $name（${CACHE_BUSY_WINDOW} 分钟内有写入，可能在跑）"
+      continue
+    fi
+    mtime=$(stat -c %Y "$d" 2>/dev/null || echo "$now")
+    if [ "$mtime" -lt "$cutoff" ]; then
+      mb=$(du -sm "$d" 2>/dev/null | cut -f1); mb=${mb:-0}
+      age_d=$(( (now - mtime) / 86400 ))
+      if [ "$DRY_RUN" = "1" ]; then
+        echo "would prune target-cache $name stale=${age_d}d size=${mb}MB"
+        dry_hits=$((dry_hits + 1))
+      else
+        rm -rf "$d" && log "pruned target-cache $name stale=${age_d}d size=${mb}MB"
+        pruned_n=$((pruned_n + 1)); pruned_mb=$((pruned_mb + mb))
+      fi
+    fi
+  done
+  # 3) 总量超上限：按 mtime 升序（最久未用先删），跳过新鲜目录
+  total_mb=$(du -sm "$CACHE_ROOT" 2>/dev/null | cut -f1); total_mb=${total_mb:-0}
+  limit_mb=$((CACHE_MAX_GB * 1024))
+  if [ "$total_mb" -gt "$limit_mb" ]; then
+    log "WARN target-cache 总量 ${total_mb}MB 超上限 ${limit_mb}MB，开始按最久未用淘汰"
+    while read -r _ d; do
+      [ -d "$d" ] || continue
+      total_mb=$(du -sm "$CACHE_ROOT" 2>/dev/null | cut -f1); total_mb=${total_mb:-0}
+      [ "$total_mb" -gt "$limit_mb" ] || break
+      [ -n "$(find "$d" -newermt "-${CACHE_BUSY_WINDOW} minutes" -print -quit 2>/dev/null)" ] && continue
+      mb=$(du -sm "$d" 2>/dev/null | cut -f1); mb=${mb:-0}
+      if [ "$DRY_RUN" = "1" ]; then
+        echo "would evict target-cache $(basename "$d") size=${mb}MB (over cap)"
+        dry_hits=$((dry_hits + 1))
+      else
+        rm -rf "$d" && log "evicted target-cache $(basename "$d") size=${mb}MB (over cap ${CACHE_MAX_GB}G)"
+        pruned_n=$((pruned_n + 1)); pruned_mb=$((pruned_mb + mb))
+      fi
+    done < <(for d in "$CACHE_ROOT"/*/; do [ -d "$d" ] && printf '%s %s\n' "$(stat -c %Y "$d" 2>/dev/null || date +%s)" "$d"; done | sort -n)
+  fi
+  if [ "$pruned_n" -gt 0 ]; then
+    log "target-cache 本轮清理 ${pruned_n} 项，回收 ${pruned_mb}MB，当前 $(du -sm "$CACHE_ROOT" 2>/dev/null | cut -f1)MB"
+  elif [ "$DRY_RUN" = "1" ] && [ "$dry_hits" -eq 0 ]; then
+    echo "target-cache 无需清理（当前 $(du -sm "$CACHE_ROOT" 2>/dev/null | cut -f1)MB / TTL ${CACHE_TTL_DAYS}d / 上限 ${CACHE_MAX_GB}G）"
+  fi
 fi
 
 if [ -f "$LOG" ]; then

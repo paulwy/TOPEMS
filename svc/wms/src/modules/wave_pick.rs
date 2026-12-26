@@ -274,7 +274,7 @@ pub async fn create_wave_pick(
                                     warehouse_id, status, priority, batch_id, remarks,
                                     total_items, picked_items, total_quantity, picked_quantity,
                                     created_at, updated_at, tenant_id, org_id)
-        VALUES ($1, $10, $2, $3, $4, $12, $5, $6, $7, 0, 0, 0, 0, $8, $9, $10, $11)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 0, 0, 0, 0, $10, $11, $12, $13)
         RETURNING id, wave_pick_number, wave_pick_type, warehouse_id, warehouse_name,
                   status, priority, assigned_to, assigned_user_name, batch_id,
                   start_time, end_time, total_items, picked_items,
@@ -282,9 +282,11 @@ pub async fn create_wave_pick(
         "#
     ))
     .bind(id)
+    .bind(tenant_id)
     .bind(&req.wave_pick_number)
     .bind(&req.wave_pick_type)
     .bind(req.warehouse_id)
+    .bind(WavePickStatus::DEFAULT.as_db_str())
     .bind(&req.priority)
     .bind(req.batch_id)
     .bind(&req.remarks)
@@ -292,7 +294,6 @@ pub async fn create_wave_pick(
     .bind(now)
     .bind(tenant_id)
     .bind(org_id)
-    .bind(WavePickStatus::DEFAULT.as_db_str())
     .fetch_one(&mut **txn)
     .await;
 

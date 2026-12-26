@@ -3,17 +3,8 @@ import { sectionGapSx } from '../sharedSx';
 import { iconMd } from '../sharedStyles';
 import React, { useState } from 'react';
 import type { BoxProps } from '@mui/material';
-import {
-  Box,
-  Paper,
-  Typography,
-  Tabs,
-  Tab,
-  Skeleton,
-  Chip,
-  useTheme,
-  useMediaQuery,
-} from '@mui/material';
+import { SkeletonLine, SkeletonStatValue, SkeletonTitle } from '../common/SkeletonPrimitives';
+import { Box, Paper, Typography, Tabs, Tab, Chip, useTheme, useMediaQuery } from '@mui/material';
 import i18n from '@/i18n';
 import { EmptyState } from '@topems/shared-components';
 import { Edit, Delete, Share2 } from 'lucide-react';
@@ -243,12 +234,12 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
           <Box sx={{ flex: 1 }}>
             {loading ? (
               <>
-                <Skeleton
+                <SkeletonTitle
                   width={150}
                   height={32}
                   sx={{ bgcolor: 'var(--surface-on-accent)' }}
                 />
-                <Skeleton
+                <SkeletonLine
                   width={100}
                   height={20}
                   sx={{ bgcolor: 'var(--surface-on-accent)' }}
@@ -313,7 +304,14 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
                     variant='h4'
                     sx={{ fontWeight: 700 }}
                   >
-                    {loading ? <Skeleton width={40} /> : stat.value || '–'}
+                    {loading ? (
+                      <SkeletonStatValue
+                        width={40}
+                        height={24}
+                      />
+                    ) : (
+                      stat.value || '–'
+                    )}
                   </Typography>
                   <Typography
                     variant='caption'

@@ -792,7 +792,7 @@ pub async fn start_investigation(
     let inv_id = uuid::Uuid::new_v4();
     let row = sqlx::query(
         r#"INSERT INTO ehs.qa_ehs_investigations (id, accident_id, team, findings, root_cause, status, started_at, tenant_id)
-           VALUES ($1, $2, $3::jsonb, $4, $5, $7, now(), $6)
+           VALUES ($1, $2, $3::jsonb, $4, $5, $6, now(), $7)
            RETURNING id::text AS id, accident_id::text AS accident_id, team, findings, root_cause,
                      timeline, status, started_at AS started_at, completed_at AS completed_at,
                      created_at AS created_at, updated_at AS updated_at, tenant_id::text AS tenant_id"#,
@@ -802,8 +802,8 @@ pub async fn start_investigation(
     .bind(serde_json::to_string(&req.team).unwrap_or_else(|_| "null".into()))
     .bind(&req.findings)
     .bind(&req.root_cause)
-    .bind(tenant_id)
-    .bind(InvestigationStatus::DEFAULT.as_db_str());
+    .bind(InvestigationStatus::DEFAULT.as_db_str())
+    .bind(tenant_id);
     let row = match row.fetch_one(&mut scope).await {
         Ok(r) => r,
         Err(e) => {
@@ -982,13 +982,13 @@ pub async fn create_treatment(
     // INSERT treatment 主行
     if let Err(e) = sqlx::query(
         r#"INSERT INTO ehs.qa_ehs_treatments (id, accident_id, responsible, status, started_at, tenant_id)
-           VALUES ($1, $2, $3, $5, now(), $4)"#,
+           VALUES ($1, $2, $3, $4, now(), $5)"#,
     )
     .bind(tx_id)
     .bind(accident_uuid)
     .bind(&req.responsible)
-    .bind(tenant_id)
     .bind(TreatmentStatus::DEFAULT.as_db_str())
+    .bind(tenant_id)
     .execute(&mut scope)
     .await
     {
@@ -1003,15 +1003,15 @@ pub async fn create_treatment(
         let act_id = uuid::Uuid::new_v4();
         if let Err(e) = sqlx::query(
             r#"INSERT INTO ehs.qa_ehs_treatment_actions (id, treatment_id, description, responsible, deadline, status, tenant_id)
-               VALUES ($1, $2, $3, $4, $5, $7, $6)"#,
+               VALUES ($1, $2, $3, $4, $5, $6, $7)"#,
         )
         .bind(act_id)
         .bind(tx_id)
         .bind(&a.description)
         .bind(&a.responsible)
         .bind(a.deadline.clone().and_then(|d| chrono::DateTime::parse_from_rfc3339(&d).ok().map(|t| t.with_timezone(&chrono::Utc))))
-        .bind(tenant_id)
         .bind(TreatmentActionStatus::DEFAULT.as_db_str())
+        .bind(tenant_id)
         .execute(&mut scope)
         .await
         {
@@ -1657,13 +1657,13 @@ pub async fn create_incident_action(
         .unwrap_or("处置行动");
     if let Err(e) = sqlx::query(
         r#"INSERT INTO ehs.qa_ehs_incident_actions (id, accident_id, title, status, tenant_id)
-           VALUES ($1, $2, $3, $5, $4)"#,
+           VALUES ($1, $2, $3, $4, $5)"#,
     )
     .bind(act_id)
     .bind(Uuid::parse_str(&id).unwrap_or_default())
     .bind(title)
-    .bind(tenant_id)
     .bind(IncidentActionStatus::DEFAULT.as_db_str())
+    .bind(tenant_id)
     .execute(&mut scope)
     .await
     {
