@@ -682,7 +682,7 @@ jobs:
     timeout-minutes: 150
     # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
     # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
-    # 随机宿主端口：两个 DSN 在首步 echo 进 $GITHUB_ENV。
+    # 随机宿主端口：TOPEMS_TEST_DSN 在首步 echo；TEST_DATABASE_URL 延后在 schema 回放后 echo。
     services:
       postgres:
         image: pgvector/pgvector:pg18
@@ -711,7 +711,13 @@ jobs:
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
         run: |
-          echo "TEST_DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
+          # [2026-12-26] TEST_DATABASE_URL 延后到 `Initialize test schema` 之后导出。
+          # 本 job 的「Run unit tests with nextest (no database required)」在该步骤之前执行，
+          # 业务表尚未回放；一旦 TEST_DATABASE_URL 全 job 可见，lib 内直连库用例的
+          # `env::var("TEST_DATABASE_URL").is_err()` 跳过守卫即失效，首条 INSERT 必 42P01
+          # （rd project_repository 三例，run 51860920271 / 51857531257 实测）。
+          # 命名过滤（_db_tests / _integration）只覆盖两类，覆盖不到 lib 内 mod tests 的库用例。
+          # TOPEMS_TEST_DSN 仍在此导出，供 --no-run 列清单阶段使用。
           echo "TOPEMS_TEST_DSN=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
         with:
@@ -899,7 +905,11 @@ jobs:
         # 只在真正跑「带数据库」的集成测试前初始化，编译/校验失败时不浪费回放时间。
         env:
           INIT_DSN: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
-        run: ./scripts/ci/init-test-db.sh --dsn "$INIT_DSN" --create-roles
+        run: |
+          ./scripts/ci/init-test-db.sh --dsn "$INIT_DSN" --create-roles
+          # schema 回放完成后才对后续步骤可见，等价于「测试库就绪」的显式门。
+          # 本 job 之后的步骤（集成用例）才需要 TEST_DATABASE_URL。
+          echo "TEST_DATABASE_URL=$INIT_DSN" >> "$GITHUB_ENV"
 
       - name: Run integration tests with nextest (with database)
         timeout-minutes: 25
