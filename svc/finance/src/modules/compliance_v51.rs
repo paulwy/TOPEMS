@@ -29,6 +29,7 @@ use axum::{
     Router,
 };
 use chrono::{DateTime, Utc};
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use topems_shared_boundary::only_own_schema_query;
 use topems_shared_db::scope::Db;
@@ -175,7 +176,7 @@ pub struct ControlMatrix {
     pub controls: serde_json::Value,
     pub total_controls: i64,
     pub effective_controls: i64,
-    pub compliance_rate: f64,
+    pub compliance_rate: Decimal,
     pub created_by: String,
     pub created_at: DateTime<Utc>,
 }
@@ -510,7 +511,7 @@ impl ControlMatrix {
         .bind(controls_json)
         .bind(total)
         .bind(effective)
-        .bind(rate)
+        .bind(Decimal::from_f64_retain(rate).unwrap_or(Decimal::ZERO))
         .bind(created_by)
         .bind(Utc::now())
         .fetch_one(&mut scope)
@@ -1573,6 +1574,11 @@ mod tests {
         assert_eq!(json, back_json, "roundtrip Value mismatch");
     }
 
+    fn d(v: f64) -> Decimal {
+        // 经十进制文本解析，避免 f64 尾差（如 0.20 带入 200.0000000000000111）。
+        v.to_string().parse::<Decimal>().unwrap_or(Decimal::ZERO)
+    }
+
     #[test]
     fn enum_control_category() {
         rt(&ControlCategory::Authorization);
@@ -1641,7 +1647,7 @@ mod tests {
             controls: serde_json::json!([{"code":"C-001","status":"effective"}]),
             total_controls: 10,
             effective_controls: 8,
-            compliance_rate: 0.8,
+            compliance_rate: d(0.8),
             created_by: "tester".into(),
             created_at: Utc::now(),
         };
