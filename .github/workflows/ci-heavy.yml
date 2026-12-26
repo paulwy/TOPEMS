@@ -44,9 +44,12 @@ name: CI Heavy
 #   的 Rust 作业，把 30 台重活池占满（实测 30/30 忙、单 PR 200+ 分钟才能收敛），反过来
 #   拖住真正改了 Rust 的 PR。`rust` 过滤已覆盖 `lib/**`、`svc/**`、`Cargo.toml`、
 #   `Cargo.lock`、`rust-toolchain*`、`.cargo/**`——脚本与工作流改动动不了 Rust 编译结果。
-#   自证口径（配套本次收窄）：改 `.github/workflows/*` 的 PR 不会被本文件的作业点亮 ——
-#   Rust 链与 db-tests 按设计跳过、heavy verdict 因核心集合为空集直接判绿；这类 PR 合入前
-#   必须手动 `workflow_dispatch` 跑一轮并把 run 链接贴进 PR，否则等于无验证合入。
+#   自证口径（配套本次收窄）：改 `.github/workflows/*` 命中 `ci` 过滤，本文件仍会点亮五条
+#   `ci` 依赖作业 —— cargo-deny / rust-audit / openapi-spec-gate / runtime-sql-contract-gate /
+#   migration-test（见各 job 的 `if`），heavy verdict 的 ci 档核心集合就是这五条；而 Rust 编译链
+#   （rust-smoke / rust-lint / cargo-check / rust-test）与 db-tests **按设计整组跳过**。因为
+#   「Rust 能不能编译通过、DB 集成能不能过」这类结论在 PR 上不产生，这类 PR 合入前仍必须手动
+#   `workflow_dispatch` 跑一轮并把 run 链接贴进 PR。
 #   db-tests 预算 120 → 180 分钟：2026-12-26 两次实测都是「编译吃满」而不是卡死 ——
 #   #2194（00:23:37→02:24:05）日志里 `Finished test profile [optimized + debuginfo]
 #   target(s) in 107m 57s`，单批冷编译就要 108 分钟，随后三次不同 feature 集合的
@@ -57,10 +60,14 @@ name: CI Heavy
 #   db-tests 同批收窄为 `rust || migration`：依据是**本作业自己的测试库初始化走 inline psql**
 #   （job 内 `bootstrap_schemas.sql` + `scripts/migration/apply-forward.sh` +
 #   `scripts/db/grant-topems-app.sql`），而这些输入都落在 `migration` 过滤里；它不依赖
-#   `scripts/ci/**`。注意 `scripts/ci/init-test-db.sh` 在别处仍是**真实执行**（本文件三处
-#   `run: ./scripts/ci/init-test-db.sh --dsn ... --create-roles`），其覆盖由
-#   `migration-test`（`migration || ci`）与 `runtime-sql-contract-gate`（`rust || ci`）承担 ——
-#   所以这两条的 `ci` 依赖**不能**照着本行为顺手拆掉，否则 `scripts/ci/**` 改动无人校验。
+#   `scripts/ci/**`。注意 `scripts/ci/init-test-db.sh` 在别处仍是**真实执行**，三处调用点分别在
+#   `rust-test`、`rust-coverage`、`runtime-sql-contract-gate` 的 step 里；其中只有
+#   `runtime-sql-contract-gate`（`rust || ci`）会在 `ci` 类改动上真跑，所以这条的 `ci` 依赖
+#   **不能**照着本行为顺手拆掉，否则 `scripts/ci/**` 改动无人校验。
+#   `migration-test` 保留 `ci` 是另一码事：它**不**调用 `init-test-db.sh`（全段只有
+#   `bootstrap_schemas.sql` + inline psql），但它自己跑 `scripts/ci/check-*.mjs|py|sh`
+#   （baseline 完整性 / destructive SQL / directed migrations / manifest / RLS 形态 / tenant 完整性），
+#   这些脚本都在 `ci` 过滤里，所以它的 `ci` 也不能拆。
 #   2026-12-26 实测：只改 `scripts/pr-merge.sh` 的 #2258 排上这条 120 分钟作业，2 小时全花在
 #   冷编译上（`Finished test profile in 12m54s` 后又两次不同 feature 的重编译），到点被
 #   `The job has exceeded the maximum execution time of 2h0m0s` 掐断 —— 脚本改动既动不了
@@ -2012,9 +2019,12 @@ jobs:
           #
           # 核心集合按改动类别分档，与各作业自己的 if 对齐（别把「按设计跳过」也判红）：
           #   rust 有改动 → rust-smoke / rust-lint / cargo-check / rust-test 全要 success
-          #   只有 ci 改动 → **空集**（2026-12-26 起 rust 编译链路只认 rust 改动，
-          #     `scripts/**`、`.github/**` 类改动按设计不再拉起 Rust Smoke / Lint / Cargo Check；
-          #     它们的结果一律是 skipped，列进核心集合只会把「按设计跳过」判成红）
+          #   只有 ci 改动 → cargo-deny / rust-audit / openapi-spec-gate /
+          #     runtime-sql-contract-gate / migration-test 全要 success
+          #     （2026-12-26 起 rust 编译链路只认 rust 改动，`scripts/**`、`.github/**`
+          #      类改动按设计不再拉起 Rust Smoke / Lint / Cargo Check，故这四条不进核心集合；
+          #      但上面五条 `ci` 依赖作业在 ci-only PR 上**真会跑**，必须进核心集合 ——
+          #      否则整轮 runner 掉线、五条全 cancelled 时也会判绿，等于给必过 check 开口子）
           PUSHED_BRANCH="${{ github.event_name == 'push' && github.ref_type == 'branch' }}"
           SKIP_RUST="${{ inputs.skip_rust == true }}"
           RUST_CHANGED="${{ needs.changes.outputs.rust == 'true' }}"
@@ -2025,9 +2035,9 @@ jobs:
               CORE_RESULTS="${{ needs.rust-smoke.result }} ${{ needs.rust-lint.result }} ${{ needs.cargo-check.result }} ${{ needs.rust-test.result }}"
             elif [ "$CI_CHANGED" = "true" ]; then
               # 只有脚本 / 工作流 / deny.toml 类改动：Rust 编译链路整组按设计跳过，
-              # 这一层没有「本该真跑」的作业。仍由下面的 RESULTS 遍历兜住
-              # failure / timed_out（例如 cargo-deny 红），不会因此放行真红。
-              CORE_RESULTS=""
+              # 但下面五条 `ci` 依赖作业真会跑（见各 job 的 `if`），必须计入核心集合，
+              # 不能置空 —— 置空等于让「五条全 cancelled」也判绿。
+              CORE_RESULTS="${{ needs.cargo-deny.result }} ${{ needs.rust-audit.result }} ${{ needs.openapi-spec-gate.result }} ${{ needs.runtime-sql-contract-gate.result }} ${{ needs.migration-test.result }}"
             fi
           fi
           FAILED=false
