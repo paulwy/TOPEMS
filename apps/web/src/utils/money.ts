@@ -51,10 +51,7 @@ export function sumMoney(values: ReadonlyArray<Money | null | undefined>): numbe
  * 与 `utils/format.ts` 的 `formatMoney` 的区别：这里保留币种前缀，且空值按 0 渲染，
  * 与该函数在 settlement 页的既有展示一致；若要统一空值为 `-` 属于单独的展示口径变更。
  */
-export function formatMoneyWithCurrency(
-  value: Money | null | undefined,
-  currency = 'CNY',
-): string {
+export function formatMoneyWithCurrency(value: Money | null | undefined, currency = 'CNY'): string {
   const amount = parseMoney(value);
   return `${currency} ${amount.toLocaleString('zh-CN', {
     minimumFractionDigits: 2,

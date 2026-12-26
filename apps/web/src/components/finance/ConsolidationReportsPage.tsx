@@ -574,7 +574,9 @@ export default function ConsolidationReportsPage() {
                         fontWeight: 'bold',
                         mt: 0.5,
                         color:
-                          parseMoney(selectedReport.net_profit) >= 0 ? 'success.main' : 'error.main',
+                          parseMoney(selectedReport.net_profit) >= 0
+                            ? 'success.main'
+                            : 'error.main',
                       }}
                     >
                       ¥{formatMoney(selectedReport.net_profit)}
