@@ -4,6 +4,7 @@
 # 定位：**只读**。只比对、只打印，绝不 install / daemon-reload / restart / enable。
 # 基线：systemd-manifest.tsv（随仓库 ops/runner/ 分发）
 #       每行 path<TAB>hosts<TAB>sha256<TAB>source；path 相对 /etc/systemd/system，
+#       以 / 开头时视为绝对路径（用于 /usr/local/bin、/home/tykj 下的脚本）。
 #       hosts 为 all 或逗号分隔宿主名。
 #
 # 用法：
@@ -127,10 +128,17 @@ if [ "$LOCAL" -eq 1 ]; then
   loc_out=$(
     ex=()
     for p in "${paths[@]}"; do
-      if [ -f "$SYSD/$p" ]; then ex+=("$p"); else printf 'M\t%s\t-\n' "$p"; fi
+      case "$p" in
+        /*) a="$p" ;;
+        *)  a="$SYSD/$p" ;;
+      esac
+      if [ -f "$a" ]; then ex+=("$a"); else printf 'M\t%s\t-\n' "$p"; fi
     done
     if [ ${#ex[@]} -gt 0 ]; then
-      ( cd "$SYSD" && sha256sum "${ex[@]}" 2>/dev/null ) | awk '{print "F\t"$2"\t"$1}'
+      sha256sum "${ex[@]}" 2>/dev/null | while read -r s f; do
+        f="${f#$SYSD/}"
+        printf 'F\t%s\t%s\n' "$f" "$s"
+      done
     fi
     ( cd "$SYSD" && ls -1 *.timer 2>/dev/null ) | grep -v '@' | sed 's/^/T\t/'
   )
@@ -184,10 +192,9 @@ for entry in "${HOSTS[@]}"; do
   [ ${#paths[@]} -eq 0 ] && continue
 
   rscript=$(
-    echo "cd $SYSD || { echo ERR-CDDIR; exit 3; }"
-    echo 'ex=(); for p in '"${paths[*]}"'; do [ -f "$p" ] && ex+=("$p") || printf "M\t%s\t-\n" "$p"; done'
-    echo '[ ${#ex[@]} -gt 0 ] && sha256sum "${ex[@]}" 2>/dev/null | awk "{print \"F\\t\"\$2\"\\t\"\$1}"'
-    echo 'ls -1 *.timer 2>/dev/null | grep -v "@" | sed "s/^/T\t/"'
+    echo 'ex=(); for p in '"${paths[*]}"'; do case "$p" in /*) a="$p" ;; *) a="'$SYSD'/$p" ;; esac; [ -f "$a" ] && ex+=("$a") || printf "M\t%s\t-\n" "$p"; done'
+    echo '[ ${#ex[@]} -gt 0 ] && sha256sum "${ex[@]}" 2>/dev/null | while read -r s f; do f="${f#'$SYSD'/}"; printf "F\t%s\t%s\n" "$f" "$s"; done'
+    echo 'cd '$SYSD' || { echo ERR-CDDIR; exit 3; }; ls -1 *.timer 2>/dev/null | grep -v "@" | sed "s/^/T\t/"'
   )
   out=$(printf '%s\n' "$rscript" | run_host "$kind" "$tgt" "$distro"); rc=$?
   if [ "$rc" -ne 0 ] || [ -z "$out" ]; then UNREACH+=("$h"); continue; fi
