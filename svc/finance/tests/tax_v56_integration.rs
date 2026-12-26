@@ -84,10 +84,13 @@ async fn test_calculate_tax() {
         "响应 success 应为 true"
     );
     assert!(
-        resp["data"]["tax_amount"].is_number(),
+        resp["data"]["tax_amount"].is_string() || resp["data"]["tax_amount"].is_number(),
         "data 应包含 tax_amount 字段"
     );
-    assert!(resp["data"]["rate"].is_number(), "data 应包含 rate 字段");
+    assert!(
+        resp["data"]["rate"].is_string() || resp["data"]["rate"].is_number(),
+        "data 应包含 rate 字段"
+    );
 }
 
 #[tokio::test]
@@ -129,7 +132,10 @@ async fn test_lookup_tax_rate() {
         resp["success"].as_bool().unwrap_or(false),
         "响应 success 应为 true"
     );
-    assert!(resp["data"]["rate"].is_number(), "data 应包含 rate 字段");
+    assert!(
+        resp["data"]["rate"].is_string() || resp["data"]["rate"].is_number(),
+        "data 应包含 rate 字段"
+    );
 }
 
 #[tokio::test]

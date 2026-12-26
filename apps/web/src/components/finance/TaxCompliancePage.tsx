@@ -29,6 +29,7 @@ import { useTranslation } from 'react-i18next';
 import { PageContainer } from '@/components/common';
 import { ErrorEmptyState, ListEmptyState } from '@topems/shared-components';
 import { taxApi } from '@/api/finance/tax';
+import type { Money } from '@/api/finance/tax';
 import { useNotification } from '@/hooks/useNotification';
 
 type TabKey = 'forms' | 'calc' | 'plan';
@@ -39,13 +40,13 @@ interface TaxForm {
   form_type: string;
   tax_period: string;
   status: string;
-  total_tax?: number;
+  total_tax?: Money;
   currency?: string;
   submitted_at?: string;
   data?: unknown;
 }
 
-const formatMoney = (value: number | undefined): string =>
+const formatMoney = (value: Money | undefined): string =>
   Number(value ?? 0).toLocaleString('zh-CN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
