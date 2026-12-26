@@ -75,6 +75,10 @@ name: CI Heavy
 #   仍保留 `ci` 依赖：cargo-deny / rust-audit（`deny.toml` 在 ci 过滤里，安全策略变更必须触发）、
 #   openapi-spec-gate（实跑 `scripts/ci/spec-floor-check.mjs` 等）、runtime-sql-contract-gate、
 #   migration-test（输入含 `scripts/ci/**` 基线，见各自注释）。
+#   同日一起解除了 cargo-deny / rust-audit 对 `rust-test` 的 `needs`：rust-test 现在只认 `rust`，
+#   ci-only PR 上恒 skipped，而 GitHub 会把 needs 了 skipped 作业的下游一并跳过（`if` 里没有
+#   always()），于是「`deny.toml` / `scripts/ci/**` 改动必须跑安全门禁」会静默失效。这两条步骤
+#   不消费 rust-test 任何产物，PR 上仍跑 hosted `ubuntu-latest`，解耦后成本不变。
 # ────────────────────────────────────────────────────────────────────────────
 
 on:
@@ -1063,7 +1067,11 @@ jobs:
     env:
       RUSTC_WRAPPER: ''
     name: Rust Security Audit
-    needs: [changes, rust-test]
+    # 2026-12-26：去掉对 rust-test 的 needs —— rust-test 已只认 `rust` 改动，ci-only PR 上它
+    # 恒 skipped，而 GitHub 会把 needs 了 skipped 作业的下游一并跳过（`if` 里没有 always()），
+    # 结果 `deny.toml` / `scripts/ci/**` 类改动会把安全扫描整条跳过。本作业的步骤不消费
+    # rust-test 的任何产物，PR 上还跑在 hosted ubuntu-latest，解耦后成本不变。
+    needs: [changes]
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
     timeout-minutes: 30
@@ -1103,7 +1111,8 @@ jobs:
     env:
       RUSTC_WRAPPER: ''
     name: Cargo Deny (License + Security + Bans)
-    needs: [changes, rust-test]
+    # 同上：解耦 rust-test，否则 ci-only PR 上这条安全门禁会被 needs 连带跳过。
+    needs: [changes]
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
     timeout-minutes: 20
