@@ -124,8 +124,7 @@ export const AssetListPage: React.FC = () => {
       // purchase_amount 才是后端字段；purchase_price 是另一套旧口径，永远取不到值
       totalValue: assets.reduce((sum, a) => {
         const raw: unknown = a.purchase_amount;
-        const val =
-          typeof raw === 'string' ? parseFloat(raw) : typeof raw === 'number' ? raw : 0;
+        const val = typeof raw === 'string' ? parseFloat(raw) : typeof raw === 'number' ? raw : 0;
         return sum + (val || 0);
       }, 0),
     };
@@ -362,7 +361,7 @@ export const AssetListPage: React.FC = () => {
     };
     const statusLabel = statusLabelMap[asset.status] || asset.status;
     const responsibleName = asset.responsible_id
-      ? employeeNameById.get(asset.responsible_id) ?? asset.responsible_id
+      ? (employeeNameById.get(asset.responsible_id) ?? asset.responsible_id)
       : '-';
 
     return (
