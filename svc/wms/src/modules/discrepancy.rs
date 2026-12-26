@@ -938,7 +938,7 @@ pub async fn process_stock_take_discrepancies(
                 adjustment_quantity, adjustment_status, created_at, updated_at, tenant_id,
                 organization_id, org_id
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $9, $14, $11, $11, $12, $12, $13)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13, $14, $14, $15)
             RETURNING id
             "#
         ))
@@ -952,10 +952,11 @@ pub async fn process_stock_take_discrepancies(
         .bind(&item.5)
         .bind(&item.6)
         .bind(discrepancy_type)
+        .bind(&item.6)
+        .bind(DiscrepancyStatus::DEFAULT.as_db_str())
         .bind(now)
         .bind(tenant_id)
         .bind(org_id)
-        .bind(DiscrepancyStatus::DEFAULT.as_db_str())
         .fetch_one(&mut **txn)
         .await;
 
