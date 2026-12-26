@@ -15,5 +15,12 @@
 -- (tenant_id, created_at) 服务不同查询，二者都必须保留。
 --
 -- 幂等：DROP CONSTRAINT IF EXISTS，可安全重放。
+--
+-- 顺序依赖（重要）：该唯一约束由 20261007000005_align_missing_constraints_selfheal.sql
+-- 补建，本迁移版本号更晚，正常重放与 sqlx 顺序执行都不会把它建回来。
+-- 但 20261007000005 是历史迁移（不可改），谁若「重置该迁移重新执行」「按名重跑补齐脚本」
+-- 或手工执行它的片段，会把刚删掉的冗余索引再建回来——那时本迁移不会自动重跑。
+-- 出现这种情况时按本文件重放一次即可（幂等），并在核对里确认
+-- duplicate_index_groups = 0。
 
 ALTER TABLE ai.ai_settings DROP CONSTRAINT IF EXISTS ai_settings_tenant_id_key;

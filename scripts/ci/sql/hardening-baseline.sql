@@ -16,15 +16,18 @@ UNION ALL
 SELECT 'invalid_indexes', count(*)::text FROM pg_index WHERE NOT indisvalid
 UNION ALL
 SELECT 'duplicate_index_groups', (
-  -- 同表 + 同列 + 同表达式 + 同谓词才算重复：带不同 WHERE 的部分索引
-  -- （如 (tenant_id, created_at) WHERE status='pending' 与全量索引）服务不同查询，不算冗余。
+  -- 同表 + 同列 + 同 opclass + 同 collation + 同表达式 + 同谓词才算重复。
+  -- 两类同列索引不算冗余，必须保留：
+  --   1) 谓词不同：如 (tenant_id, created_at) WHERE status='pending' 与全量索引服务不同查询；
+  --   2) opclass/collation 不同：如 text_pattern_ops 前缀匹配与默认 btree 排序。
   SELECT count(*)::text FROM (
-    SELECT i.indrelid, i.indkey, i.indpred, i.indexprs
+    SELECT i.indrelid, i.indkey, i.indclass, i.indcollation, i.indpred, i.indexprs
       FROM pg_index i
       JOIN pg_class c ON c.oid = i.indrelid
       JOIN pg_namespace n ON n.oid = c.relnamespace
      WHERE n.nspname NOT LIKE 'archive%'
-     GROUP BY i.indrelid, i.indkey, i.indpred, i.indexprs HAVING count(*) > 1
+     GROUP BY i.indrelid, i.indkey, i.indclass, i.indcollation, i.indpred, i.indexprs
+    HAVING count(*) > 1
   ) s)
 UNION ALL
 SELECT 'float8_amount_cols', count(*)::text FROM information_schema.columns
@@ -46,7 +49,10 @@ SELECT 'dict_provisioning_fn', count(*)::text FROM pg_proc
 UNION ALL
 SELECT 'hardening_ledger_rows', count(*)::text FROM _sqlx_migrations
  -- 硬化 5 笔的现行版本号（2026-12-21 因插队判序改号）；同时认 2026-12-19 的旧号，
- -- 便于在仍用旧编号的 dev/演练库上核对。两侧都不该出现 0。
+ -- 便于在按旧号登记的演练库（topems_pre 走 apply-forward 会写账本）上核对。
+ -- 0 只在「该批次没写进账本」时才合法：dev 是用 psql 手工执行这段 SQL 的，
+ -- _sqlx_migrations 里没有这 5 行，所以 dev 读到 0 属预期（见窗口文档第 5 节）。
+ -- 批次已登记过的库（生产）读到 0 视为失败：账本行缺失或又改了号。
  WHERE version IN (20261221205000, 20261221205001, 20261221205002,
                    20261221205003, 20261221205004,
                    20261219124107, 20261219124108, 20261219124109,
