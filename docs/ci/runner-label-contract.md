@@ -86,7 +86,7 @@ API 级（每日定时，需要 repo admin token）：
 # 文件级校验（PR 门禁里跑的就是这条，不需要 token）
 python3 scripts/ci/check-runner-labels.py --check
 
-# 自证（14 条，覆盖每条规则的正反例）
+# 自证（16 条，覆盖每条规则的正反例）
 python3 scripts/ci/check-runner-labels.py --selftest
 
 # 带 API 对比（需要 repo admin：只有 paulwy 身份能读 /actions/runners）
@@ -112,3 +112,28 @@ python3 scripts/ci/check-runner-labels.py --check --json
 - 本文 + `runner-inventory.json` 回答「哪台机器带哪个标签、workflow 能不能匹配到它」——机器校验的契约。
 
 两者不应互相抄数字。`runner-policy.md` 里的台数应当注明「以 `runner-inventory.json` 为准」，否则文档会像 2026-12-24 那次一样：前一天写 46 台 / `rust` 5 台，第二天实际已是 47 台 / 6 台。
+
+## 8. 宿主侧 TSV 从属，以及 PUT 全量替换的事故（2026-12-26）
+
+历史形态：`ops/runner/topems-label-reconcile.sh` 每 5 分钟（ws04 上的 timer）按宿主 `/etc/topems/lane-inventory.tsv` 对全网 47 台做 `PUT /actions/runners/<id>/labels`。于是「基线」实际有两个：仓库 `runner-inventory.json`（本文声称的唯一权威）和宿主机上的 TSV（真正生效的那个）。两者一分叉，机器跟着 TSV 走，而所有校验只盯 JSON。
+
+事故：12-26 spec 池上线时 ws04 的 TSV 被整块重写，`tail` 从 14 台掉到 2 台（只剩 `ws10-01` 与 `ws09-01`，后者还被塞进 heavy 宿主）。`ci-fast` 在 push 事件钉 `tail`、`timeout-minutes: 20`，槽位从 14 掉到 2 且两台同时带 `io`、被 io 长跑占满 → main 与 PR 的 `ci-fast` 一起排队，队列 24 条 run 停在 queued，35 条 open PR 的 required check 拿不到结论。检测面只有 `runner-inventory-drift.yml` 的 RL-9 WARN（日更、没人读），整件事静默了一整天。
+
+现在的口径：
+
+1. 纠偏脚本的期望值取**仓库基线**（`gh api contents/docs/ci/runner-inventory.json?ref=main`），TSV 只在仓库不可达时回退；日志首段写 `基线=repo|tsv`，一眼看出这轮按哪份执行。
+2. 脚本**只加不删**：机器上有、基线里没有的标签记成 `prune 待人工`，不直接抹。摘标签回到 §4 的人工序列（先撤 workflow 引用 → 再人工摘机器 → 最后删基线条目）。
+3. RL-9 分级：被摘掉的标签若属 `required: true` 的池，判 **ERROR**。因为「排不到机器」GitHub 永远不标红，只能由基线侧喊。
+
+复现判据（下次再撞时先跑这两条，别先怀疑代码）：
+
+```bash
+# 池子忙闲：哪个标签没余量
+GITHUB_TOKEN=$(gh auth token --user paulwy) gh api repos/paulwy/TOPEMS/actions/runners --paginate \
+  --jq '.runners[] | "\(.busy)|\([.labels[].name]|join(","))"' | cut -d'|' -f2 | tr ',' '\n' | sort | uniq -c
+# 队列在等哪个标签
+gh api "repos/paulwy/TOPEMS/actions/runs?status=queued&per_page=12" --jq '.workflow_runs[].id' \
+  | while read r; do gh api "repos/paulwy/TOPEMS/actions/runs/$r/jobs" --jq '.jobs[]|select(.status=="queued")|[.labels[]]|join(",")'; done | sort | uniq -c
+```
+
+`runner=null` + `startedAt=null` + `conclusion=cancelled` 三件套出现时，一律先判「没拿到机器」，不要当内容失败。

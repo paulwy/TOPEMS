@@ -95,7 +95,7 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
 | tool-perm-guard.timer | 3min | tool-perm-guard.sh | 修工具目录权限（`.completed` EACCES） | 在用 |
 | topems-codeload-upstream-refresh.timer | 15min | topems-codeload-upstream-refresh.sh | 刷新镜像上游 refs | 在用 |
 | topems-flap-watch.timer | 2min | topems-flap-watch.sh | 记录 GitHub 侧非 online 事件 | 在用（只读观测） |
-| topems-label-reconcile.timer | 5min | topems-label-reconcile.sh | 按 inventory 全量纠正标签 | 在用 |
+| topems-label-reconcile.timer | 5min | topems-label-reconcile.sh | 按仓库基线 `docs/ci/runner-inventory.json` **补齐**标签（只加不删，prune 记日志待人工） | 在用 |
 | topems-lane-reconcile.timer | 5min | lane-reconcile.sh | 缺 runner 时 `config.sh --replace` 重注册 | **在用（唯一注册入口）** |
 | topems-log-archive.timer | 2min | topems-log-archive.sh | 日志归档 | 在用 |
 | topems-runner-chown.timer | 5min | topems-runner-chown.sh | 修 runner 目录属主 | 在用 |
