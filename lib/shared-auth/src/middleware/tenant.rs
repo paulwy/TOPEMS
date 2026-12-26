@@ -680,13 +680,41 @@ pub async fn ensure_superuser_tenant_membership(
     if system || !claims.is_superuser || crate::auth::development_bypass_enabled() {
         return Ok(());
     }
+    // 必须先把租户写进连接上下文再查：`core_tenant_users` 是 FORCE ROW LEVEL SECURITY，
+    // 策略要求 `tenant_id = current_setting('app.tenant_id')`。此前直接 `fetch_one(pool)`，
+    // 借到的连接上没有租户 GUC（多租户部署不落 DEFAULT_TENANT_ID，请求级 txn 又在这之后才
+    // 开启），EXISTS 恒为 false —— 超管带 x-tenant-id 一律 403，前端菜单/侧栏整片缺失。
+    // 这里用事务级 `set_config(..., true)` 把目标租户写进连接，只作用于本次校验，
+    // 且作用范围就是目标租户本身，比打开 app.rls_system 全库放行更窄。
+    let mut txn = pool.begin().await.map_err(|e| {
+        tracing::error!("校验超管租户成员关系失败（开启事务）: {}", e);
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            [(header::CONTENT_TYPE, "application/json")],
+            r#"{"success":false,"message":"租户归属校验失败","code":500}"#,
+        )
+            .into_response()
+    })?;
+    if let Err(e) = sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
+        .bind(tenant_id.to_string())
+        .execute(&mut *txn)
+        .await
+    {
+        tracing::error!("校验超管租户成员关系失败（设置租户上下文）: {}", e);
+        return Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            [(header::CONTENT_TYPE, "application/json")],
+            r#"{"success":false,"message":"租户归属校验失败","code":500}"#,
+        )
+            .into_response());
+    }
     let is_member: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM public.core_tenant_users \
          WHERE tenant_id = $1 AND user_id = $2 AND status = 'active' AND deleted_at IS NULL)",
     )
     .bind(tenant_id)
     .bind(user_id)
-    .fetch_one(pool)
+    .fetch_one(&mut *txn)
     .await
     .map_err(|e| {
         tracing::error!("校验超管租户成员关系失败: {}", e);
@@ -697,6 +725,16 @@ pub async fn ensure_superuser_tenant_membership(
         )
             .into_response()
     })?;
+    // 只读校验，提交以释放事务级上下文（回滚同样可释放，这里显式提交便于排查）。
+    if let Err(e) = txn.commit().await {
+        tracing::error!("校验超管租户成员关系失败（提交事务）: {}", e);
+        return Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            [(header::CONTENT_TYPE, "application/json")],
+            r#"{"success":false,"message":"租户归属校验失败","code":500}"#,
+        )
+            .into_response());
+    }
 
     if is_member {
         return Ok(());
