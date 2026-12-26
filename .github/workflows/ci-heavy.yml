@@ -1356,16 +1356,50 @@ jobs:
     needs: changes
     if: ((github.event_name != 'push' || github.ref_type != 'branch' || github.ref == 'refs/heads/main') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs_contract == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]
-    # 120m：2026-12-21 冷缓存实测 Build openapi-gen 单步 3289s（54:52），当日按 75m 兜底；
+    # 180m：2026-12-21 冷缓存实测 Build openapi-gen 单步 3289s（54:52），当日按 75m 兜底；
     # 2026-12-25 三次实测证伪 75m——ws10-02（14 lane 抢 20 核、CPUQuota 300%）上两次都在
     # Build openapi-gen 跑满 74 分钟被 cancel（job 159912482630 / 159969149483），第三次落到
-    # ws03-01（8 lane / 20 核）60 分钟全程通过（job 160005509721）。上限按「慢档宿主 + 冷缓存」
-    # 定到 120m；这是 job 级上限，5 个门自身仍是每门 8 分钟的短活（K81 处置三）。
-    timeout-minutes: 120
+    # ws03-01（8 lane / 20 核）60 分钟全程通过（job 160005509721）。
+    # 2026-12-26 再证伪 120m：ws10-06（14 lane）上同 job 冷启动 01:53:35Z→03:53:58Z 跑满
+    # 120 分 23 秒被 timeout 腰斩（job 160385920853）；同 job 在 ws04-03（9 lane）59 分钟通过
+    # （job 160335903197），差距来自单机 14 lane 摊薄。故按「14 lane 慢档宿主 + 冷缓存」定
+    # 到 180m。这是 job 级上限：Build openapi-gen 无独立 step 上限、由它兜住；5 个门自身仍是
+    # 每门 8 分钟的短活（K81 处置三）。热态（target 已挂到 workspace 外）下实测应远低于此值。
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # [2026-12-26] clean=true（默认）会在每个 job 开头跑 `git clean -ffdx`，
+          # 把 target/ 一起删掉（.gitignore:79 是 `**/target/`）。于是 Build openapi-gen
+          # 每次都从零编 531 个 crate：job 160335903197（ws04-03）实测首个 Compiling
+          # 23:00:23.798 → 末个 23:58:12.898 = 57m49s；sccache 命中 95% 也省不掉这一段，
+          # 因为每个 crate 仍要过一次 rustc wrapper（启动 + Hash 输入 + 拷产物）。
+          # self-hosted 上 Swatinem/rust-cache 被显式禁用（setup-rust 里
+          # `runner.environment != 'self-hosted'`），没有缓存兜底。
+          clean: false
+
+      - name: 挂载持久 target（真实目录在 workspace 外）
+        # 只把本 job 的 checkout 改成 clean:false 不够：同 runner 上其它 33 处 checkout
+        # 仍是 clean:true，任何一个落到这台机器就把 target 删了。2026-12-26 实测：本 job
+        # 结束 7 秒后，下一个 job 的 checkout 就把 target 清空。
+        #
+        # 所以把真实 target 挪到 workspace 之外，workspace 内只留一个符号链接：
+        #   · 真实数据在 ~/target-cache/openapi-w6c-spec-<runner>，`git clean -ffdx` 碰不到；
+        #   · `target` 只是链接，被别的 job 删掉也无损失，本 job 每次重建；
+        #   · 后续 step 的 `target/debug/openapi-gen` 等相对路径经链接照常可用。
+        # 目录名带 runner.name：lane-2 上 ws10-06 / ws10-07 是两个独立 runner，共用一份
+        # target 会并发抢 cargo lock，必须按 runner 隔离。
+        run: |
+          set -euo pipefail
+          CACHE="$HOME/target-cache/openapi-w6c-spec-${{ runner.name }}"
+          mkdir -p "$CACHE"
+          # 清掉除 target 之外的 untracked 残留（node_modules、生成物），避免上一个 job 串进来
+          git clean -ffdx -e target -e 'apps/desktop/src-tauri/target'
+          rm -rf target
+          ln -sfn "$CACHE" target
+          echo "target -> $(readlink -f target)"
+          du -sm "$CACHE" 2>/dev/null | sed 's/^/cache_MB=/' || true
 
       - uses: ./.github/actions/setup-rust
         with:
