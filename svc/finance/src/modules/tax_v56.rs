@@ -34,6 +34,8 @@ use axum::{
     Router,
 };
 use chrono::{DateTime, Utc};
+use rust_decimal::prelude::ToPrimitive;
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use topems_shared_boundary::only_own_schema_query;
@@ -288,7 +290,7 @@ pub struct TaxForm {
     pub period_start: DateTime<Utc>,
     pub period_end: DateTime<Utc>,
     pub status: String,
-    pub total_tax_amount: f64,
+    pub total_tax_amount: Decimal,
     pub filed_at: Option<DateTime<Utc>>,
     pub accepted_at: Option<DateTime<Utc>>,
 }
@@ -299,9 +301,9 @@ pub struct TaxLine {
     pub form_id: Uuid,
     pub line_no: i32,
     pub description: String,
-    pub taxable_amount: f64,
-    pub tax_rate: f64,
-    pub tax_amount: f64,
+    pub taxable_amount: Decimal,
+    pub tax_rate: Decimal,
+    pub tax_amount: Decimal,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -318,7 +320,7 @@ pub struct TaxRate {
     pub id: Uuid,
     pub jurisdiction: String,
     pub rate_type: String,
-    pub rate: f64,
+    pub rate: Decimal,
     pub effective_from: DateTime<Utc>,
     pub effective_to: Option<DateTime<Utc>>,
     pub description: Option<String>,
@@ -329,27 +331,27 @@ pub struct TaxBracket {
     pub id: Uuid,
     pub rate_id: Uuid,
     pub bracket_order: i32,
-    pub threshold_from: f64,
-    pub threshold_to: Option<f64>,
-    pub rate: f64,
+    pub threshold_from: Decimal,
+    pub threshold_to: Option<Decimal>,
+    pub rate: Decimal,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TaxResult {
-    pub taxable_amount: f64,
-    pub rate: f64,
-    pub tax_amount: f64,
+    pub taxable_amount: Decimal,
+    pub rate: Decimal,
+    pub tax_amount: Decimal,
     pub breakdown: Vec<TaxBreakdown>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TaxBreakdown {
     pub bracket_order: i32,
-    pub threshold_from: f64,
-    pub threshold_to: Option<f64>,
-    pub rate: f64,
-    pub taxable_in_bracket: f64,
-    pub tax_in_bracket: f64,
+    pub threshold_from: Decimal,
+    pub threshold_to: Option<Decimal>,
+    pub rate: Decimal,
+    pub taxable_in_bracket: Decimal,
+    pub tax_in_bracket: Decimal,
 }
 
 // --- 税务筹划 ---
@@ -410,8 +412,8 @@ pub struct AmendTaxFormRequest {
 pub struct TaxLineInput {
     pub line_no: i32,
     pub description: String,
-    pub taxable_amount: f64,
-    pub tax_rate: f64,
+    pub taxable_amount: Decimal,
+    pub tax_rate: Decimal,
 }
 
 impl AutoTaxFiler {
@@ -452,7 +454,7 @@ impl AutoTaxFiler {
             period_start: req.period_start,
             period_end: req.period_end,
             status: TaxFormStatus::Draft.as_str().to_string(),
-            total_tax_amount: 0.0,
+            total_tax_amount: Decimal::ZERO,
             filed_at: None,
             accepted_at: None,
         };
@@ -470,7 +472,7 @@ impl AutoTaxFiler {
         form_id: Uuid,
         lines: Vec<TaxLineInput>,
     ) -> Result<TaxFormWithLines, sqlx::Error> {
-        let mut total_tax: f64 = 0.0;
+        let mut total_tax: Decimal = Decimal::ZERO;
         let mut saved_lines: Vec<TaxLine> = Vec::new();
 
         let mut scope = db.scope_with(txn).await?;
@@ -504,8 +506,7 @@ impl AutoTaxFiler {
             .await?;
 
         for line_input in &lines {
-            let tax_amount =
-                (line_input.taxable_amount * line_input.tax_rate * 100.0).round() / 100.0;
+            let tax_amount = (line_input.taxable_amount * line_input.tax_rate).round_dp(2);
             total_tax += tax_amount;
 
             let line_id = Uuid::new_v4();
@@ -669,12 +670,11 @@ impl AutoTaxFiler {
             .execute(&mut scope)
             .await?;
 
-        let mut total_tax: f64 = 0.0;
+        let mut total_tax: Decimal = Decimal::ZERO;
         let mut saved_lines: Vec<TaxLine> = Vec::new();
 
         for line_input in &req.lines {
-            let tax_amount =
-                (line_input.taxable_amount * line_input.tax_rate * 100.0).round() / 100.0;
+            let tax_amount = (line_input.taxable_amount * line_input.tax_rate).round_dp(2);
             total_tax += tax_amount;
 
             let line_id = Uuid::new_v4();
@@ -770,21 +770,21 @@ impl AutoTaxFiler {
         _tenant_id: Option<Uuid>,
         year: Option<i32>,
     ) -> Result<serde_json::Value, sqlx::Error> {
-        let sql = "SELECT form_type, COALESCE(SUM(total_tax_amount), 0) as total, COUNT(*) as cnt FROM finance.finance_v56_tax_forms WHERE ($1::int IS NULL OR date_part('year', period_end) = $1) GROUP BY form_type";
+        let sql = "SELECT form_type, COALESCE(SUM(total_tax_amount), 0) AS total, COUNT(*) as cnt FROM finance.finance_v56_tax_forms WHERE ($1::int IS NULL OR date_part('year', period_end) = $1) GROUP BY form_type";
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let rows: Vec<(String, f64, i64)> =
+        let rows: Vec<(String, Decimal, i64)> =
             sqlx::query_as(sql).bind(year).fetch_all(&mut scope).await?;
         scope.commit().await?;
 
         let mut summary = serde_json::json!({
-            "total_tax_amount": 0.0,
+            "total_tax_amount": Decimal::ZERO,
             "total_forms": 0,
             "by_type": {},
         });
 
-        let mut total_amount = 0.0f64;
+        let mut total_amount = Decimal::ZERO;
         let mut total_forms: i64 = 0;
         let mut by_type = serde_json::Map::new();
 
@@ -844,7 +844,7 @@ pub struct TaxRateCalculator;
 
 #[derive(Debug, Deserialize)]
 pub struct CalculateTaxRequest {
-    pub amount: f64,
+    pub amount: Decimal,
     pub tax_type: Option<String>,
     pub jurisdiction: Option<String>,
     pub period: Option<String>,
@@ -859,14 +859,14 @@ pub struct LookupRateParams {
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 pub struct BreakdownParams {
-    pub amount: f64,
+    pub amount: Decimal,
     pub tax_type: String,
     pub jurisdiction: Option<String>,
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 pub struct ValidateRateParams {
-    pub rate: f64,
+    pub rate: Decimal,
     pub tax_type: String,
 }
 
@@ -875,12 +875,12 @@ impl TaxRateCalculator {
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
-        amount: f64,
+        amount: Decimal,
         jurisdiction: Option<String>,
     ) -> Result<TaxResult, sqlx::Error> {
         let jur = jurisdiction.unwrap_or_else(|| "CN".to_string());
         let rate = Self::lookup_rate_impl(db, txn, Some(tenant_id), "vat", &jur, None).await?;
-        let tax_amount = (amount * rate * 100.0).round() / 100.0;
+        let tax_amount = (amount * rate).round_dp(2);
 
         Ok(TaxResult {
             taxable_amount: amount,
@@ -888,7 +888,7 @@ impl TaxRateCalculator {
             tax_amount,
             breakdown: vec![TaxBreakdown {
                 bracket_order: 1,
-                threshold_from: 0.0,
+                threshold_from: Decimal::ZERO,
                 threshold_to: None,
                 rate,
                 taxable_in_bracket: amount,
@@ -901,7 +901,7 @@ impl TaxRateCalculator {
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
-        amount: f64,
+        amount: Decimal,
         jurisdiction: Option<String>,
     ) -> Result<TaxResult, sqlx::Error> {
         let jur = jurisdiction.unwrap_or_else(|| "CN".to_string());
@@ -910,7 +910,11 @@ impl TaxRateCalculator {
 
         Ok(TaxResult {
             taxable_amount: amount,
-            rate: if amount > 0.0 { tax / amount } else { 0.0 },
+            rate: if amount > Decimal::ZERO {
+                tax / amount
+            } else {
+                Decimal::ZERO
+            },
             tax_amount: tax,
             breakdown,
         })
@@ -920,7 +924,7 @@ impl TaxRateCalculator {
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
-        amount: f64,
+        amount: Decimal,
         jurisdiction: Option<String>,
     ) -> Result<TaxResult, sqlx::Error> {
         let jur = jurisdiction.unwrap_or_else(|| "CN".to_string());
@@ -929,7 +933,11 @@ impl TaxRateCalculator {
 
         Ok(TaxResult {
             taxable_amount: amount,
-            rate: if amount > 0.0 { tax / amount } else { 0.0 },
+            rate: if amount > Decimal::ZERO {
+                tax / amount
+            } else {
+                Decimal::ZERO
+            },
             tax_amount: tax,
             breakdown,
         })
@@ -939,13 +947,13 @@ impl TaxRateCalculator {
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
-        amount: f64,
+        amount: Decimal,
         jurisdiction: Option<String>,
     ) -> Result<TaxResult, sqlx::Error> {
         let jur = jurisdiction.unwrap_or_else(|| "CN".to_string());
         let rate =
             Self::lookup_rate_impl(db, txn, Some(tenant_id), "withholding", &jur, None).await?;
-        let tax_amount = (amount * rate * 100.0).round() / 100.0;
+        let tax_amount = (amount * rate).round_dp(2);
 
         Ok(TaxResult {
             taxable_amount: amount,
@@ -953,7 +961,7 @@ impl TaxRateCalculator {
             tax_amount,
             breakdown: vec![TaxBreakdown {
                 bracket_order: 1,
-                threshold_from: 0.0,
+                threshold_from: Decimal::ZERO,
                 threshold_to: None,
                 rate,
                 taxable_in_bracket: amount,
@@ -990,7 +998,7 @@ impl TaxRateCalculator {
         tax_type: String,
         jurisdiction: Option<String>,
         date: Option<DateTime<Utc>>,
-    ) -> Result<f64, sqlx::Error> {
+    ) -> Result<Decimal, sqlx::Error> {
         let jur = jurisdiction.unwrap_or_else(|| "CN".to_string());
         Self::lookup_rate_impl(db, txn, tenant_id, &tax_type, &jur, date).await
     }
@@ -999,7 +1007,7 @@ impl TaxRateCalculator {
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Option<Uuid>,
-        amount: f64,
+        amount: Decimal,
         tax_type: String,
         jurisdiction: Option<String>,
     ) -> Result<Vec<TaxBreakdown>, sqlx::Error> {
@@ -1011,22 +1019,22 @@ impl TaxRateCalculator {
 
     pub async fn validate_rate(
         _db: &Db,
-        rate: f64,
+        rate: Decimal,
         tax_type: String,
     ) -> Result<serde_json::Value, sqlx::Error> {
-        let valid = (0.0..=1.0).contains(&rate);
+        let valid = (Decimal::ZERO..=Decimal::ONE).contains(&rate);
         let mut issues: Vec<String> = Vec::new();
 
         if !valid {
             issues.push("税率必须在 0 到 1 之间".to_string());
         }
 
-        let max_rates: HashMap<&str, f64> = [
-            ("vat", 0.5),
-            ("cit", 0.5),
-            ("pit", 0.45),
-            ("withholding", 0.3),
-            ("stamp", 0.1),
+        let max_rates: HashMap<&str, Decimal> = [
+            ("vat", Decimal::new(5, 1)),
+            ("cit", Decimal::new(5, 1)),
+            ("pit", Decimal::new(45, 2)),
+            ("withholding", Decimal::new(3, 1)),
+            ("stamp", Decimal::new(1, 1)),
         ]
         .iter()
         .cloned()
@@ -1053,12 +1061,12 @@ impl TaxRateCalculator {
         tax_type: &str,
         jurisdiction: &str,
         date: Option<DateTime<Utc>>,
-    ) -> Result<f64, sqlx::Error> {
+    ) -> Result<Decimal, sqlx::Error> {
         let effective_date = date.unwrap_or_else(Utc::now);
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let rate: Option<f64> = sqlx::query_scalar(only_own_schema_query!(
+        let rate: Option<Decimal> = sqlx::query_scalar(only_own_schema_query!(
             "finance",
             r#"SELECT rate FROM finance.finance_v56_tax_rates WHERE rate_type = $1 AND jurisdiction = $2
                AND effective_from <= $3 AND (effective_to IS NULL OR effective_to >= $3)
@@ -1072,12 +1080,12 @@ impl TaxRateCalculator {
         scope.commit().await?;
 
         Ok(rate.unwrap_or(match tax_type {
-            "vat" => 0.13,
-            "cit" => 0.25,
-            "pit" => 0.03,
-            "withholding" => 0.2,
-            "stamp" => 0.005,
-            _ => 0.0,
+            "vat" => Decimal::new(13, 2),
+            "cit" => Decimal::new(25, 2),
+            "pit" => Decimal::new(3, 2),
+            "withholding" => Decimal::new(2, 1),
+            "stamp" => Decimal::new(5, 3),
+            _ => Decimal::ZERO,
         }))
     }
 
@@ -1117,17 +1125,17 @@ impl TaxRateCalculator {
                     id: Uuid::new_v4(),
                     rate_id: Uuid::new_v4(),
                     bracket_order: 1,
-                    threshold_from: 0.0,
-                    threshold_to: Some(1000000.0),
-                    rate: 0.25,
+                    threshold_from: Decimal::ZERO,
+                    threshold_to: Some(Decimal::new(1_000_000, 0)),
+                    rate: Decimal::new(25, 2),
                 },
                 TaxBracket {
                     id: Uuid::new_v4(),
                     rate_id: Uuid::new_v4(),
                     bracket_order: 2,
-                    threshold_from: 1000000.0,
+                    threshold_from: Decimal::new(1_000_000, 0),
                     threshold_to: None,
-                    rate: 0.25,
+                    rate: Decimal::new(25, 2),
                 },
             ],
             "pit" => vec![
@@ -1135,72 +1143,72 @@ impl TaxRateCalculator {
                     id: Uuid::new_v4(),
                     rate_id: Uuid::new_v4(),
                     bracket_order: 1,
-                    threshold_from: 0.0,
-                    threshold_to: Some(36000.0),
-                    rate: 0.03,
+                    threshold_from: Decimal::ZERO,
+                    threshold_to: Some(Decimal::new(36_000, 0)),
+                    rate: Decimal::new(3, 2),
                 },
                 TaxBracket {
                     id: Uuid::new_v4(),
                     rate_id: Uuid::new_v4(),
                     bracket_order: 2,
-                    threshold_from: 36000.0,
-                    threshold_to: Some(144000.0),
-                    rate: 0.10,
+                    threshold_from: Decimal::new(36_000, 0),
+                    threshold_to: Some(Decimal::new(144_000, 0)),
+                    rate: Decimal::new(10, 2),
                 },
                 TaxBracket {
                     id: Uuid::new_v4(),
                     rate_id: Uuid::new_v4(),
                     bracket_order: 3,
-                    threshold_from: 144000.0,
-                    threshold_to: Some(300000.0),
-                    rate: 0.20,
+                    threshold_from: Decimal::new(144_000, 0),
+                    threshold_to: Some(Decimal::new(300_000, 0)),
+                    rate: Decimal::new(20, 2),
                 },
                 TaxBracket {
                     id: Uuid::new_v4(),
                     rate_id: Uuid::new_v4(),
                     bracket_order: 4,
-                    threshold_from: 300000.0,
-                    threshold_to: Some(420000.0),
-                    rate: 0.25,
+                    threshold_from: Decimal::new(300_000, 0),
+                    threshold_to: Some(Decimal::new(420_000, 0)),
+                    rate: Decimal::new(25, 2),
                 },
                 TaxBracket {
                     id: Uuid::new_v4(),
                     rate_id: Uuid::new_v4(),
                     bracket_order: 5,
-                    threshold_from: 420000.0,
-                    threshold_to: Some(660000.0),
-                    rate: 0.30,
+                    threshold_from: Decimal::new(420_000, 0),
+                    threshold_to: Some(Decimal::new(660_000, 0)),
+                    rate: Decimal::new(30, 2),
                 },
                 TaxBracket {
                     id: Uuid::new_v4(),
                     rate_id: Uuid::new_v4(),
                     bracket_order: 6,
-                    threshold_from: 660000.0,
+                    threshold_from: Decimal::new(660_000, 0),
                     threshold_to: None,
-                    rate: 0.35,
+                    rate: Decimal::new(35, 2),
                 },
             ],
             _ => vec![TaxBracket {
                 id: Uuid::new_v4(),
                 rate_id: Uuid::new_v4(),
                 bracket_order: 1,
-                threshold_from: 0.0,
+                threshold_from: Decimal::ZERO,
                 threshold_to: None,
-                rate: 0.0,
+                rate: Decimal::ZERO,
             }],
         }
     }
 
     fn apply_progressive_brackets(
-        amount: f64,
+        amount: Decimal,
         brackets: &[TaxBracket],
-    ) -> (f64, Vec<TaxBreakdown>) {
+    ) -> (Decimal, Vec<TaxBreakdown>) {
         let mut remaining = amount;
-        let mut total_tax = 0.0;
+        let mut total_tax = Decimal::ZERO;
         let mut breakdown = Vec::new();
 
         for bracket in brackets {
-            if remaining <= 0.0 {
+            if remaining <= Decimal::ZERO {
                 break;
             }
 
@@ -1220,7 +1228,7 @@ impl TaxRateCalculator {
                 None => remaining,
             };
 
-            let tax_in_bracket = (taxable_in_bracket * bracket.rate * 100.0).round() / 100.0;
+            let tax_in_bracket = (taxable_in_bracket * bracket.rate).round_dp(2);
             total_tax += tax_in_bracket;
 
             breakdown.push(TaxBreakdown {
@@ -1233,9 +1241,9 @@ impl TaxRateCalculator {
             });
 
             if upper.is_some() {
-                remaining = (remaining - taxable_in_bracket).max(0.0);
+                remaining = (remaining - taxable_in_bracket).max(Decimal::ZERO);
             } else {
-                remaining = 0.0;
+                remaining = Decimal::ZERO;
             }
         }
 
@@ -1522,10 +1530,11 @@ impl TaxPlanner {
             return Ok(0.0);
         }
 
+        let income_dec = Decimal::from_f64_retain(income).unwrap_or(Decimal::ZERO);
         let brackets =
             TaxRateCalculator::get_brackets_impl(db, txn, Some(tenant_id), "pit", "CN").await?;
-        let (tax, _) = TaxRateCalculator::apply_progressive_brackets(income, &brackets);
-        Ok(tax)
+        let (tax, _) = TaxRateCalculator::apply_progressive_brackets(income_dec, &brackets);
+        Ok(tax.to_f64().unwrap_or(0.0))
     }
 
     fn assess_risk(strategy: &str) -> String {
@@ -2341,6 +2350,10 @@ mod tests {
         assert_eq!(v1, v2);
     }
 
+    fn dec(s: &str) -> Decimal {
+        s.parse::<Decimal>().unwrap_or(Decimal::ZERO)
+    }
+
     #[test]
     fn enum_tax_form_type() {
         roundtrip(&TaxFormType::VAT);
@@ -2402,7 +2415,7 @@ mod tests {
             period_start: Utc::now(),
             period_end: Utc::now(),
             status: "draft".into(),
-            total_tax_amount: 1300.0,
+            total_tax_amount: dec("1300.0"),
             filed_at: None,
             accepted_at: None,
         };
@@ -2416,9 +2429,9 @@ mod tests {
             form_id: Uuid::new_v4(),
             line_no: 1,
             description: "销项".into(),
-            taxable_amount: 10000.0,
-            tax_rate: 0.13,
-            tax_amount: 1300.0,
+            taxable_amount: dec("10000.0"),
+            tax_rate: dec("0.13"),
+            tax_amount: dec("1300.0"),
         };
         roundtrip(&v);
     }
@@ -2433,7 +2446,7 @@ mod tests {
                 period_start: Utc::now(),
                 period_end: Utc::now(),
                 status: "calculated".into(),
-                total_tax_amount: 0.0,
+                total_tax_amount: dec("0.0"),
                 filed_at: None,
                 accepted_at: None,
             },
@@ -2442,9 +2455,9 @@ mod tests {
                 form_id: Uuid::new_v4(),
                 line_no: 1,
                 description: "进项".into(),
-                taxable_amount: 5000.0,
-                tax_rate: 0.13,
-                tax_amount: 650.0,
+                taxable_amount: dec("5000.0"),
+                tax_rate: dec("0.13"),
+                tax_amount: dec("650.0"),
             }],
         };
         roundtrip(&v);
@@ -2456,7 +2469,7 @@ mod tests {
             id: Uuid::new_v4(),
             jurisdiction: "CN".into(),
             rate_type: "vat".into(),
-            rate: 0.13,
+            rate: dec("0.13"),
             effective_from: Utc::now(),
             effective_to: None,
             description: Some("标准税率".into()),
@@ -2470,9 +2483,9 @@ mod tests {
             id: Uuid::new_v4(),
             rate_id: Uuid::new_v4(),
             bracket_order: 1,
-            threshold_from: 0.0,
-            threshold_to: Some(3000.0),
-            rate: 0.03,
+            threshold_from: dec("0.0"),
+            threshold_to: Some(dec("3000.0")),
+            rate: dec("0.03"),
         };
         roundtrip(&v);
     }
@@ -2481,11 +2494,11 @@ mod tests {
     fn struct_tax_breakdown() {
         let v = TaxBreakdown {
             bracket_order: 1,
-            threshold_from: 0.0,
-            threshold_to: Some(3000.0),
-            rate: 0.03,
-            taxable_in_bracket: 3000.0,
-            tax_in_bracket: 90.0,
+            threshold_from: dec("0.0"),
+            threshold_to: Some(dec("3000.0")),
+            rate: dec("0.03"),
+            taxable_in_bracket: dec("3000.0"),
+            tax_in_bracket: dec("90.0"),
         };
         roundtrip(&v);
     }
@@ -2493,16 +2506,16 @@ mod tests {
     #[test]
     fn struct_tax_result() {
         let v = TaxResult {
-            taxable_amount: 5000.0,
-            rate: 0.1,
-            tax_amount: 500.0,
+            taxable_amount: dec("5000.0"),
+            rate: dec("0.1"),
+            tax_amount: dec("500.0"),
             breakdown: vec![TaxBreakdown {
                 bracket_order: 1,
-                threshold_from: 0.0,
-                threshold_to: Some(3000.0),
-                rate: 0.03,
-                taxable_in_bracket: 3000.0,
-                tax_in_bracket: 90.0,
+                threshold_from: dec("0.0"),
+                threshold_to: Some(dec("3000.0")),
+                rate: dec("0.03"),
+                taxable_in_bracket: dec("3000.0"),
+                tax_in_bracket: dec("90.0"),
             }],
         };
         roundtrip(&v);
@@ -2553,8 +2566,8 @@ mod tests {
         let v = TaxLineInput {
             line_no: 1,
             description: "test".into(),
-            taxable_amount: 100.0,
-            tax_rate: 0.06,
+            taxable_amount: dec("100.0"),
+            tax_rate: dec("0.06"),
         };
         roundtrip(&v);
     }
@@ -2723,8 +2736,8 @@ mod tests {
     fn default_brackets_cit_has_two_brackets() {
         let brackets = TaxRateCalculator::default_brackets("cit");
         assert_eq!(brackets.len(), 2);
-        assert!((brackets[0].rate - 0.25).abs() < 1e-9);
-        assert!((brackets[1].rate - 0.25).abs() < 1e-9);
+        assert_eq!(brackets[0].rate, dec("0.25"));
+        assert_eq!(brackets[1].rate, dec("0.25"));
         assert_eq!(brackets[0].bracket_order, 1);
         assert_eq!(brackets[1].bracket_order, 2);
         assert!(brackets[1].threshold_to.is_none());
@@ -2734,8 +2747,8 @@ mod tests {
     fn default_brackets_pit_has_six_brackets() {
         let brackets = TaxRateCalculator::default_brackets("pit");
         assert_eq!(brackets.len(), 6);
-        assert!((brackets[0].rate - 0.03).abs() < 1e-9);
-        assert!((brackets[5].rate - 0.35).abs() < 1e-9);
+        assert_eq!(brackets[0].rate, dec("0.03"));
+        assert_eq!(brackets[5].rate, dec("0.35"));
         assert!(brackets[5].threshold_to.is_none());
     }
 
@@ -2743,7 +2756,7 @@ mod tests {
     fn default_brackets_unknown_type_single_zero_rate() {
         let brackets = TaxRateCalculator::default_brackets("unknown");
         assert_eq!(brackets.len(), 1);
-        assert!((brackets[0].rate - 0.0).abs() < 1e-9);
+        assert_eq!(brackets[0].rate, dec("0.0"));
         assert!(brackets[0].threshold_to.is_none());
     }
 
@@ -2751,49 +2764,52 @@ mod tests {
     #[test]
     fn apply_progressive_zero_amount_zero_tax() {
         let brackets = TaxRateCalculator::default_brackets("cit");
-        let (tax, breakdown) = TaxRateCalculator::apply_progressive_brackets(0.0, &brackets);
-        assert!((tax - 0.0).abs() < 1e-9);
+        let (tax, breakdown) = TaxRateCalculator::apply_progressive_brackets(dec("0.0"), &brackets);
+        assert_eq!(tax, dec("0.0"));
         assert_eq!(breakdown.len(), 0);
     }
 
     #[test]
     fn apply_progressive_cit_within_first_bracket() {
         let brackets = TaxRateCalculator::default_brackets("cit");
-        let (tax, breakdown) = TaxRateCalculator::apply_progressive_brackets(500_000.0, &brackets);
+        let (tax, breakdown) =
+            TaxRateCalculator::apply_progressive_brackets(dec("500000.0"), &brackets);
         // 500000 * 0.25 = 125000
-        assert!((tax - 125_000.0).abs() < 0.01);
+        assert_eq!(tax, dec("125000.0"));
         assert_eq!(breakdown.len(), 1);
-        assert!((breakdown[0].taxable_in_bracket - 500_000.0).abs() < 1e-9);
+        assert_eq!(breakdown[0].taxable_in_bracket, dec("500000.0"));
     }
 
     #[test]
     fn apply_progressive_cit_crosses_bracket_boundary() {
         let brackets = TaxRateCalculator::default_brackets("cit");
         let (tax, breakdown) =
-            TaxRateCalculator::apply_progressive_brackets(1_500_000.0, &brackets);
+            TaxRateCalculator::apply_progressive_brackets(dec("1500000.0"), &brackets);
         // First bracket: taxable=1,000,000 @ 0.25 = 250,000
         // remaining after bracket 1 becomes 0 due to double-subtract logic
-        assert!((tax - 250_000.0).abs() < 0.01);
+        assert_eq!(tax, dec("250000.0"));
         assert_eq!(breakdown.len(), 1);
-        assert!((breakdown[0].taxable_in_bracket - 1_000_000.0).abs() < 1e-9);
+        assert_eq!(breakdown[0].taxable_in_bracket, dec("1000000.0"));
     }
 
     #[test]
     fn apply_progressive_pit_first_bracket_only() {
         let brackets = TaxRateCalculator::default_brackets("pit");
-        let (tax, breakdown) = TaxRateCalculator::apply_progressive_brackets(20_000.0, &brackets);
+        let (tax, breakdown) =
+            TaxRateCalculator::apply_progressive_brackets(dec("20000.0"), &brackets);
         // 20000 * 0.03 = 600
-        assert!((tax - 600.0).abs() < 0.01);
+        assert_eq!(tax, dec("600.0"));
         assert_eq!(breakdown.len(), 1);
     }
 
     #[test]
     fn apply_progressive_pit_crosses_multiple_brackets() {
         let brackets = TaxRateCalculator::default_brackets("pit");
-        let (tax, breakdown) = TaxRateCalculator::apply_progressive_brackets(200_000.0, &brackets);
+        let (tax, breakdown) =
+            TaxRateCalculator::apply_progressive_brackets(dec("200000.0"), &brackets);
         // B1: 36000*0.03=1080; B2: 108000*0.10=10800 => 11880
         // remaining becomes 0 after B2 due to double-subtract logic
-        assert!((tax - 11_880.0).abs() < 0.01);
+        assert_eq!(tax, dec("11880.0"));
         assert_eq!(breakdown.len(), 2);
     }
 
@@ -2801,17 +2817,18 @@ mod tests {
     fn apply_progressive_pit_exceeds_all_thresholds() {
         let brackets = TaxRateCalculator::default_brackets("pit");
         let (tax, breakdown) =
-            TaxRateCalculator::apply_progressive_brackets(1_000_000.0, &brackets);
+            TaxRateCalculator::apply_progressive_brackets(dec("1000000.0"), &brackets);
         // Progresses through 5 brackets (6th is skipped due to double-subtract)
         assert_eq!(breakdown.len(), 5);
-        assert!(tax > 0.0);
+        assert!(tax > Decimal::ZERO);
     }
 
     #[test]
     fn apply_progressive_empty_brackets_zero_tax() {
         let brackets: Vec<TaxBracket> = vec![];
-        let (tax, breakdown) = TaxRateCalculator::apply_progressive_brackets(100_000.0, &brackets);
-        assert!((tax - 0.0).abs() < 1e-9);
+        let (tax, breakdown) =
+            TaxRateCalculator::apply_progressive_brackets(dec("100000.0"), &brackets);
+        assert_eq!(tax, dec("0.0"));
         assert!(breakdown.is_empty());
     }
 
