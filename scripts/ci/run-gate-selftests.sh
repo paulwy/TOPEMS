@@ -196,6 +196,9 @@ run "构建身份链路（漏注入/写 unknown/丢 ARG/不注入 sha）" node s
 # 自证本身失败才返回非 0（rc=1），所以这里可以用退出码直接判红。
 run "合并脚本 CI 四分类（cancelled≠红 / 读不到算 error）" bash scripts/pr-merge.sh 0 --selftest
 run "PR 失败归类（infra / cascade / code / unknown；零 step 与只结算 Set up job 都算未进入执行）" bash scripts/pr-infra-report.sh --selftest
+# 降级判据判错的方向是「少跑门禁」（改门禁的 PR 反而不被门禁校验），
+# 所以两侧都要反证：白名单内的运维 .sh 降级、门禁脚本与非 .sh 一律全量。
+run "PR 降级判定（默认全算门禁 / 白名单只收 .sh / pr-merge.sh 不降级）" bash scripts/ci/classify-pr-scripts.sh --selftest
 
 run "模块服务映射（反证）" node scripts/generate-module-service-map.mjs --selftest
 
