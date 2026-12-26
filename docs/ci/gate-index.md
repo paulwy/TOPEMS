@@ -8,7 +8,7 @@
 
 标记：⛁ 表示需要数据库 DSN（`TOPEMS_AUDIT_DSN` 或 `.env` 里的 `DATABASE_URL`）。
 
-## pre-commit（93 条）
+## pre-commit（94 条）
 
 ### api boundary frontend（1 条）
 
@@ -257,6 +257,10 @@
 
 - `axum-layer` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(rs|toml|lock)$' || true)`
 
+### rust axum routes（1 条）
+
+- `stub-route-collision` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^svc/server/src/modules/.*\.rs$|^scripts/ci/check-notification-stub-collision\.mjs$' || true)`
+
 ### rust axum tenant（1 条）
 
 - `real-module-tenant` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^svc/server/src/modules/.*_real_module\.rs$|^scripts/ci/check-real-module-tenant-middleware\.mjs$|^scripts/ci/real-module-tenant-baseline\.json$' || tru`
@@ -295,7 +299,7 @@
 
 - `web-contract-smoke` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/api/|apps/web/src/utils/apiPath.ts|svc/server/src/|lib/shared-service-client/src/)' || true)`
 
-## pre-push（72 条）
+## pre-push（74 条）
 
 ### architecture（1 条）
 
@@ -323,6 +327,11 @@
 - `launchd-secrets` — `bash scripts/ci/check-launchd-secrets.sh`
 - `pg-auth-hardening` — `bash scripts/ci/check-pg-auth-hardening.sh`
 - `reused-route-prefix` — `python3 scripts/ci/check-reused-route-prefix.py`
+
+### ci ownership（2 条）
+
+- `codeowners-paths` — `node scripts/ci/check-codeowners-paths.mjs`
+- `merge-audit-criteria` — `node scripts/ci/merge-audit-criteria.mjs --selftest`
 
 ### ci shell（1 条）
 
