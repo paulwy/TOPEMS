@@ -44,6 +44,13 @@ name: CI Heavy
 #   的 Rust 作业，把 30 台重活池占满（实测 30/30 忙、单 PR 200+ 分钟才能收敛），反过来
 #   拖住真正改了 Rust 的 PR。`rust` 过滤已覆盖 `lib/**`、`svc/**`、`Cargo.toml`、
 #   `Cargo.lock`、`rust-toolchain*`、`.cargo/**`——脚本与工作流改动动不了 Rust 编译结果。
+#   db-tests 预算 120 → 180 分钟：2026-12-26 两次实测都是「编译吃满」而不是卡死 ——
+#   #2194（00:23:37→02:24:05）日志里 `Finished test profile [optimized + debuginfo]
+#   target(s) in 107m 57s`，单批冷编译就要 108 分钟，随后三次不同 feature 集合的
+#   `cargo test` 还要各自重编译；#2258 同样在 2h 整点被掐。测试本身每组不到 1 秒
+#   （`test result: ok. 1430 passed ... finished in 0.89s`），所以这不是挂死。
+#   遗留项（下一步）：三次 cargo test 的 feature 集合不同导致三套依赖图，应合并成
+#   一套 union features（或拆成三个并行作业），把 108 分钟压下来；预算抬高只是先止血。
 #   db-tests 同批收窄为 `rust || migration`：它实跑 `scripts/db/*`、`scripts/migration/*`、
 #   `database/*`（都在 migration 过滤里），`scripts/ci/init-test-db.sh` 只出现在注释里、
 #   并没有被调用。2026-12-26 实测：只改 `scripts/pr-merge.sh` 的 #2258 排上这条 120 分钟作业，
@@ -1184,7 +1191,7 @@ jobs:
     # [2026-12-19] 75 -> 120：第 7 步是 10 次独立 cargo test（8 crate --lib + shared-auth 2 e2e），
     # 每次 feature 统一结果不同导致公共依赖重编译（crm 一轮就 35 分钟）。实测 2834 断言全绿、
     # 76 分钟仍卡在编译，按日志推算全量约 100-110 分钟。
-    timeout-minutes: 120
+    timeout-minutes: 180
     # 数据库改用 runner 宿主机上的 PostgreSQL 18（8 台机器统一 18.7 + pgvector，
     # template1 也已装 vector，sqlx::test 复制模板库可用）：不再起 docker service 容器，
     # 既不每次拉 pgvector 镜像，也不受 docker daemon 重启牵连。
