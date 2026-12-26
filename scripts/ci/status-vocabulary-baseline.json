@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T07:31:34.365Z",
+  "generated_at": "2026-12-25T03:16:37.542Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1509,7 +1509,7 @@
           "samples": [
             "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:597",
             "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:137",
-            "svc/hrm/src/modules/performance.rs:1228"
+            "svc/hrm/src/modules/performance.rs:1237"
           ]
         },
         {
@@ -1545,8 +1545,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:219",
-            "svc/hrm/src/modules/payroll.rs:1497",
-            "svc/hrm/src/modules/payroll.rs:1681"
+            "svc/hrm/src/modules/payroll.rs:1537",
+            "svc/hrm/src/modules/payroll.rs:1721"
           ]
         },
         {
@@ -1555,8 +1555,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:227",
-            "svc/hrm/src/modules/payroll.rs:1698",
-            "svc/hrm/src/modules/payroll.rs:216"
+            "svc/hrm/src/modules/payroll.rs:1738",
+            "svc/hrm/src/modules/payroll.rs:215"
           ]
         },
         {
@@ -7188,11 +7188,11 @@
     },
     "hrm": {
       "value_count": 35,
-      "occurrences": 162,
+      "occurrences": 164,
       "values": [
         {
           "value": "active",
-          "count": 43,
+          "count": 44,
           "covered": true,
           "samples": [
             "apps/web/src/components/hrm/HrmCompanyPage.tsx:121",
@@ -7226,8 +7226,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:219",
-            "svc/hrm/src/modules/payroll.rs:1497",
-            "svc/hrm/src/modules/payroll.rs:1681"
+            "svc/hrm/src/modules/payroll.rs:1537",
+            "svc/hrm/src/modules/payroll.rs:1721"
           ]
         },
         {
@@ -7255,9 +7255,9 @@
           "count": 9,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/payroll.rs:1511",
-            "svc/hrm/src/modules/payroll.rs:1548",
-            "svc/hrm/src/modules/payroll.rs:1665"
+            "svc/hrm/src/modules/payroll.rs:1551",
+            "svc/hrm/src/modules/payroll.rs:1588",
+            "svc/hrm/src/modules/payroll.rs:1705"
           ]
         },
         {
@@ -7267,7 +7267,7 @@
           "samples": [
             "svc/hrm/src/models/salary_adjustment.rs:143",
             "svc/hrm/src/modules/contract_renewal_status.rs:47",
-            "svc/hrm/src/modules/leave.rs:918"
+            "svc/hrm/src/modules/leave.rs:1021"
           ]
         },
         {
@@ -7276,8 +7276,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:227",
-            "svc/hrm/src/modules/payroll.rs:1698",
-            "svc/hrm/src/modules/payroll.rs:216"
+            "svc/hrm/src/modules/payroll.rs:1738",
+            "svc/hrm/src/modules/payroll.rs:215"
           ]
         },
         {
@@ -7286,8 +7286,18 @@
           "covered": false,
           "samples": [
             "svc/hrm/src/models/attendance.rs:167",
-            "svc/hrm/src/modules/attendance.rs:1210",
+            "svc/hrm/src/modules/attendance.rs:1219",
             "svc/hrm/src/modules/attendance_status.rs:52"
+          ]
+        },
+        {
+          "value": "cancelled",
+          "count": 3,
+          "covered": true,
+          "samples": [
+            "svc/hrm/src/modules/leave.rs:715",
+            "svc/hrm/src/modules/leave.rs:381",
+            "svc/hrm/src/modules/leave_status.rs:49"
           ]
         },
         {
@@ -7295,7 +7305,7 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/performance.rs:1204",
+            "svc/hrm/src/modules/performance.rs:1213",
             "svc/hrm/src/modules/performance_status.rs:5",
             "svc/hrm/src/modules/performance_status.rs:6"
           ]
@@ -7307,7 +7317,7 @@
           "samples": [
             "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:597",
             "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:137",
-            "svc/hrm/src/modules/performance.rs:1228"
+            "svc/hrm/src/modules/performance.rs:1237"
           ]
         },
         {
@@ -7324,7 +7334,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/attendance.rs:1211",
+            "svc/hrm/src/modules/attendance.rs:1220",
             "svc/hrm/src/modules/attendance_status.rs:53"
           ]
         },
@@ -7339,20 +7349,11 @@
           ]
         },
         {
-          "value": "cancelled",
-          "count": 2,
-          "covered": true,
-          "samples": [
-            "svc/hrm/src/modules/leave.rs:358",
-            "svc/hrm/src/modules/leave_status.rs:49"
-          ]
-        },
-        {
           "value": "scheduled",
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/recruitment.rs:1559",
+            "svc/hrm/src/modules/recruitment.rs:1591",
             "svc/hrm/src/modules/recruitment_status.rs:11"
           ]
         },
@@ -7410,7 +7411,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/recruitment.rs:1524"
+            "svc/hrm/src/modules/recruitment.rs:1556"
           ]
         },
         {
@@ -7418,7 +7419,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/recruitment.rs:1543"
+            "svc/hrm/src/modules/recruitment.rs:1575"
           ]
         },
         {
@@ -7426,7 +7427,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/recruitment.rs:1623"
+            "svc/hrm/src/modules/recruitment.rs:1655"
           ]
         },
         {

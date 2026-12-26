@@ -21,6 +21,12 @@ use crate::shared::db_error::classify_write_violation;
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 
+/// 审批人：当前登录用户（`claims.sub`），与请假/调薪的 resolve_approver 同口径。
+/// 续签审批接口没有请求体，审批人只能从登录态来，不能留 NULL。
+fn approver_from_claims(claims: &Claims) -> Result<Uuid, &'static str> {
+    Uuid::parse_str(&claims.sub).map_err(|_| "无法确定审批人：当前登录用户不是有效 UUID")
+}
+
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .route("/contracts", get(list_contracts).post(create_contract))
@@ -266,6 +272,28 @@ pub async fn create_contract(
         return ApiResponse::from(TopemsError::ValidationFailed(
             "合同类型不能为空".to_string(),
         ));
+    }
+
+    if let Some(end) = req.end_date {
+        if end < req.start_date {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "合同结束日期不能早于开始日期".to_string(),
+            ));
+        }
+    }
+    if let Some(salary) = &req.salary {
+        if *salary < rust_decimal::Decimal::ZERO {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "合同薪资不能为负数".to_string(),
+            ));
+        }
+    }
+    if let Some(days) = req.reminder_days {
+        if days < 0 {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "到期提醒天数不能为负数".to_string(),
+            ));
+        }
     }
 
     let id = Uuid::new_v4();
@@ -820,7 +848,8 @@ pub async fn list_renewals(
                new_start_date, new_end_date, new_salary, status, approver_id,
                approved_at, rejection_reason, created_at, updated_at
         FROM hrm.contract_renewals
-        WHERE ($1::uuid IS NULL OR contract_id = $1)
+        WHERE deleted_at IS NULL
+          AND ($1::uuid IS NULL OR contract_id = $1)
           AND ($2::text IS NULL OR status = $2)
         ORDER BY created_at DESC
         LIMIT $3 OFFSET $4
@@ -839,7 +868,8 @@ pub async fn list_renewals(
                 "hrm",
                 r#"
                 SELECT COUNT(*) FROM hrm.contract_renewals
-                WHERE ($1::uuid IS NULL OR contract_id = $1)
+                WHERE deleted_at IS NULL
+                  AND ($1::uuid IS NULL OR contract_id = $1)
                   AND ($2::text IS NULL OR status = $2)
                 "#
             ))
@@ -902,7 +932,7 @@ pub async fn get_renewal(
         SELECT id, tenant_id, contract_id, previous_contract_id, renewal_type, renewal_reason,
                new_start_date, new_end_date, new_salary, status, approver_id,
                approved_at, rejection_reason, created_at, updated_at
-        FROM hrm.contract_renewals WHERE id = $1
+        FROM hrm.contract_renewals WHERE id = $1 AND deleted_at IS NULL
         "#
     ))
     .bind(id)
@@ -1052,9 +1082,13 @@ pub async fn delete_renewal(
 pub async fn approve_renewal(
     State(_state): State<ApiState>,
     Path(id): Path<Uuid>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<ContractRenewal> {
+    let approver = match approver_from_claims(&claims) {
+        Ok(a) => a,
+        Err(msg) => return ApiResponse::<ContractRenewal>::bad_request(msg),
+    };
     let mut guard = txn_arc.lock().await;
     let txn = guard.as_mut().expect("rls txn missing");
     let now = Utc::now();
@@ -1065,6 +1099,7 @@ pub async fn approve_renewal(
         UPDATE hrm.contract_renewals SET
             status = $3,
             approved_at = $2,
+            approver_id = $5,
             updated_at = $2
         WHERE id = $1 AND status = $4
         RETURNING id, tenant_id, contract_id, previous_contract_id, renewal_type, renewal_reason,
@@ -1076,6 +1111,7 @@ pub async fn approve_renewal(
     .bind(now)
     .bind(crate::modules::contract_renewal_status::ContractRenewalStatus::Approved.as_db_str())
     .bind(crate::modules::contract_renewal_status::ContractRenewalStatus::Pending.as_db_str())
+    .bind(approver)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -1113,10 +1149,14 @@ pub async fn approve_renewal(
 pub async fn reject_renewal(
     State(_state): State<ApiState>,
     Path(id): Path<Uuid>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<RejectRequest>,
 ) -> ApiResponse<ContractRenewal> {
+    let approver = match approver_from_claims(&claims) {
+        Ok(a) => a,
+        Err(msg) => return ApiResponse::<ContractRenewal>::bad_request(msg),
+    };
     let mut guard = txn_arc.lock().await;
     let txn = guard.as_mut().expect("rls txn missing");
     let now = Utc::now();
@@ -1127,6 +1167,7 @@ pub async fn reject_renewal(
         UPDATE hrm.contract_renewals SET
             status = $4,
             rejection_reason = $2,
+            approver_id = $6,
             updated_at = $3
         WHERE id = $1 AND status = $5
         RETURNING id, tenant_id, contract_id, previous_contract_id, renewal_type, renewal_reason,
@@ -1139,6 +1180,7 @@ pub async fn reject_renewal(
     .bind(now)
     .bind(crate::modules::contract_renewal_status::ContractRenewalStatus::Rejected.as_db_str())
     .bind(crate::modules::contract_renewal_status::ContractRenewalStatus::Pending.as_db_str())
+    .bind(approver)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -1192,7 +1234,7 @@ pub async fn execute_renewal(
         SELECT id, tenant_id, contract_id, previous_contract_id, renewal_type, renewal_reason,
                new_start_date, new_end_date, new_salary, status, approver_id,
                approved_at, rejection_reason, created_at, updated_at
-        FROM hrm.contract_renewals WHERE id = $1
+        FROM hrm.contract_renewals WHERE id = $1 AND deleted_at IS NULL
         "#
     ))
     .bind(id)
@@ -1235,7 +1277,7 @@ pub async fn execute_renewal(
             salary = COALESCE($4, salary),
             status = $6,
             updated_at = $5
-        WHERE id = $1
+        WHERE id = $1 AND deleted_at IS NULL
         "#
     ))
     .bind(renewal.contract_id)
@@ -1248,8 +1290,12 @@ pub async fn execute_renewal(
     .await;
 
     match update_result {
+        Ok(r) if r.rows_affected() == 0 => {
+            // 合同已被软删/不存在：不能再把续签记录标成 executed，否则一次什么都没做的
+            // 操作会被记成「已执行」，续签台账与合同台账对不上。
+            ApiResponse::<serde_json::Value>::not_found("合同不存在或已删除，无法执行续签")
+        }
         Ok(_) => {
-            // 续签记录必须一起置为已执行，否则仍停在 Approved 可被重复执行、合同被反复延长
             if let Err(e) = sqlx::query(only_own_schema_query!(
                 "hrm",
                 "UPDATE hrm.contract_renewals SET status = $3, updated_at = $2 WHERE id = $1"

@@ -15,7 +15,6 @@ fn bd_to_dec(bd: &BigDecimal) -> rust_decimal::Decimal {
 }
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
-use std::str::FromStr;
 use topems_shared_boundary::only_own_schema_query;
 use uuid::Uuid;
 
@@ -23,9 +22,9 @@ use super::payroll_status::{PayrollItemStatus, PayrollRunStatus};
 use super::ApiState;
 use crate::modules::audit::log_audit_event;
 use crate::modules::payroll_calc::{
-    build_payroll_voucher_entries, format_voucher_period, generate_voucher_number,
-    net_salary_from_deductions, payroll_amounts_from_gross, split_deductions_into_social_security,
-    validate_pay_period, PayrollVoucherSummary,
+    build_payroll_voucher_entries, default_social_security_ratio, format_voucher_period,
+    generate_voucher_number, net_salary_from_deductions, payroll_amounts_from_gross,
+    split_deductions_into_social_security, validate_pay_period, PayrollVoucherSummary,
 };
 use topems_shared_core::response::ApiResponse;
 
@@ -353,6 +352,27 @@ pub async fn create_payroll_run(
     let id = Uuid::new_v4();
     let now = Utc::now();
 
+    // 同一薪资周期只允许存在一个未删除的批次：表上没有 (tenant_id, pay_period) 唯一约束，
+    // 重复点击会建出两个 draft，两个都能计算并发放 → 一个月发两次工资。
+    let duplicate = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "hrm",
+        "SELECT COUNT(*) FROM hrm.payroll_runs WHERE deleted_at IS NULL AND pay_period = $1"
+    ))
+    .bind(&req.pay_period)
+    .fetch_one(&mut **txn)
+    .await;
+    match duplicate {
+        Ok(0) => {}
+        Ok(_) => {
+            return ApiResponse::<PayrollRun>::conflict("该薪资周期已存在薪资批次，请勿重复创建")
+        }
+        // 失败关闭：查不到既有批次就不允许新建，否则重复发薪的护栏在故障时失效
+        Err(e) => {
+            tracing::error!("校验薪资周期是否重复失败: {}", e);
+            return ApiResponse::<PayrollRun>::server_error("校验薪资周期失败");
+        }
+    }
+
     let result = sqlx::query_as::<_, PayrollRun>(
         only_own_schema_query!("hrm", r#"
         INSERT INTO hrm.payroll_runs (id, pay_period, status, total_amount, employee_count, created_at, updated_at, tenant_id)
@@ -450,7 +470,7 @@ pub async fn get_payroll_run(
     match result {
         Ok(Some(run)) => {
             let items = match sqlx::query_as::<_, PayrollItem>(
-                only_own_schema_query!("hrm", "SELECT id, payroll_run_id, employee_id, gross_amount, net_amount, deductions, taxes, status, bank_account, paid_at, created_at, updated_at FROM hrm.payroll_items WHERE payroll_run_id = $1")
+                only_own_schema_query!("hrm", "SELECT id, payroll_run_id, employee_id, gross_amount, net_amount, deductions, taxes, status, bank_account, paid_at, created_at, updated_at FROM hrm.payroll_items WHERE deleted_at IS NULL AND payroll_run_id = $1")
             )
             .bind(id)
             .fetch_all(&mut **txn)
@@ -604,7 +624,9 @@ async fn load_payroll_sources(
               AND c.deleted_at IS NULL
               AND c.salary IS NOT NULL
               AND c.salary > 0
-            ORDER BY c.created_at DESC
+            -- 按合同起始日取最新一份：只按 created_at 排序时，补录一份更早的历史合同
+            -- 会把正在执行的合同挤掉，发薪基数变成历史薪资
+            ORDER BY c.start_date DESC, c.created_at DESC
             LIMIT 1
         ) c ON TRUE
         WHERE e.status = 'active'
@@ -896,7 +918,8 @@ pub async fn list_payroll_items(
         only_own_schema_query!("hrm", r#"
         SELECT id, payroll_run_id, employee_id, gross_amount, net_amount, deductions, taxes, status, bank_account, paid_at, created_at, updated_at
         FROM hrm.payroll_items
-        WHERE ($1::uuid IS NULL OR payroll_run_id = $1)
+        WHERE deleted_at IS NULL
+          AND ($1::uuid IS NULL OR payroll_run_id = $1)
           AND ($2::uuid IS NULL OR employee_id = $2)
           AND ($3::text IS NULL OR status = $3)
         ORDER BY created_at DESC
@@ -917,7 +940,8 @@ pub async fn list_payroll_items(
                 "hrm",
                 r#"
                 SELECT COUNT(*) FROM hrm.payroll_items
-                WHERE ($1::uuid IS NULL OR payroll_run_id = $1)
+                WHERE deleted_at IS NULL
+                  AND ($1::uuid IS NULL OR payroll_run_id = $1)
                   AND ($2::uuid IS NULL OR employee_id = $2)
                   AND ($3::text IS NULL OR status = $3)
                 "#
@@ -968,7 +992,7 @@ pub async fn get_payroll_item(
     let mut guard = txn_arc.lock().await;
     let txn = guard.as_mut().expect("rls txn missing");
     let result = sqlx::query_as::<_, PayrollItem>(
-        only_own_schema_query!("hrm", "SELECT id, payroll_run_id, employee_id, gross_amount, net_amount, deductions, taxes, status, bank_account, paid_at, created_at, updated_at FROM hrm.payroll_items WHERE id = $1")
+        only_own_schema_query!("hrm", "SELECT id, payroll_run_id, employee_id, gross_amount, net_amount, deductions, taxes, status, bank_account, paid_at, created_at, updated_at FROM hrm.payroll_items WHERE deleted_at IS NULL AND id = $1")
     )
     .bind(id)
     .fetch_optional(&mut **txn)
@@ -977,7 +1001,7 @@ pub async fn get_payroll_item(
     match result {
         Ok(Some(item)) => {
             let details = match sqlx::query_as::<_, PayrollDetail>(
-                only_own_schema_query!("hrm", "SELECT id, payroll_item_id, item_type, category, description, amount, created_at FROM hrm.payroll_details WHERE payroll_item_id = $1")
+                only_own_schema_query!("hrm", "SELECT id, payroll_item_id, item_type, category, description, amount, created_at FROM hrm.payroll_details WHERE deleted_at IS NULL AND payroll_item_id = $1")
             )
             .bind(id)
             .fetch_all(&mut **txn)
@@ -1034,7 +1058,8 @@ pub async fn list_payroll_details(
         r#"
         SELECT id, payroll_item_id, item_type, category, description, amount, created_at
         FROM hrm.payroll_details
-        WHERE ($1::uuid IS NULL OR payroll_item_id = $1)
+        WHERE deleted_at IS NULL
+          AND ($1::uuid IS NULL OR payroll_item_id = $1)
         ORDER BY created_at DESC
         LIMIT $2 OFFSET $3
         "#
@@ -1048,7 +1073,7 @@ pub async fn list_payroll_details(
     match result {
         Ok(items) => {
             let count_result = sqlx::query_scalar::<_, i64>(
-                only_own_schema_query!("hrm", "SELECT COUNT(*) FROM hrm.payroll_details WHERE ($1::uuid IS NULL OR payroll_item_id = $1)"),
+                only_own_schema_query!("hrm", "SELECT COUNT(*) FROM hrm.payroll_details WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR payroll_item_id = $1)"),
             )
             .bind(payroll_item_id)
             .fetch_one(&mut **txn)
@@ -1190,7 +1215,7 @@ pub async fn generate_payroll_voucher(
         total_deductions: BigDecimal,
     }
 
-    let payroll_summary: Option<PayrollSummary> = sqlx::query_as(only_own_schema_query!(
+    let payroll_summary: Option<PayrollSummary> = match sqlx::query_as(only_own_schema_query!(
         "hrm",
         r#"
         SELECT
@@ -1198,13 +1223,20 @@ pub async fn generate_payroll_voucher(
             COALESCE(SUM(taxes), 0) as total_tax,
             COALESCE(SUM(deductions), 0) as total_deductions
         FROM hrm.payroll_items
-        WHERE payroll_run_id = $1
+        WHERE payroll_run_id = $1 AND deleted_at IS NULL
         "#
     ))
     .bind(id)
     .fetch_one(&mut **txn)
     .await
-    .ok();
+    {
+        Ok(v) => Some(v),
+        Err(e) => {
+            // 失败关闭：汇总查询失败按 0 处理会推出一张借贷全 0 的工资凭证
+            tracing::error!(error = %e, "汇总薪资明细失败");
+            return ApiResponse::<PayrollVoucherResponse>::server_error("汇总薪资明细失败");
+        }
+    };
 
     let (total_gross, total_tax, total_deductions) = match payroll_summary {
         Some(ref s) => (
@@ -1219,12 +1251,14 @@ pub async fn generate_payroll_voucher(
         ),
     };
 
-    // 计算社保和公积金（从扣款中分离，这里简化为扣款的80%为社保公积金）
-    let social_security_ratio = BigDecimal::from_str("0.8").unwrap_or_default();
+    // 扣款拆分社保/公积金：比例取计算引擎同一套默认个人比例（社保 10.5% / 合计 22.5%），
+    // 不再硬编码 80/20，否则公积金被并进社保科目、银行付款金额虚高 0.2×扣款。
+    let social_security_ratio = default_social_security_ratio();
     let split = split_deductions_into_social_security(&total_deductions, &social_security_ratio);
     let total_social_security = split.social_security;
     let total_housing_fund = split.housing_fund;
-    let net_salary = net_salary_from_deductions(&total_gross, &total_deductions);
+    // 实发 = 应发 - 社保公积金 - 个税，与 payroll_items.net_amount 同口径
+    let net_salary = net_salary_from_deductions(&(&total_gross - &total_tax), &total_deductions);
 
     let voucher_date = req.voucher_date.unwrap_or_else(Utc::now);
     let period = req
@@ -1239,6 +1273,7 @@ pub async fn generate_payroll_voucher(
         total_gross: &total_gross,
         total_tax: &total_tax,
         total_social_security: &total_social_security,
+        total_housing_fund: &total_housing_fund,
         net_salary: &net_salary,
     };
     let entries = build_payroll_voucher_entries(&summary);
@@ -1403,7 +1438,9 @@ pub async fn list_payroll_slips(
         INNER JOIN hrm.payroll_runs pr ON pi.payroll_run_id = pr.id
         LEFT JOIN hrm.employees e ON pi.employee_id = e.id
         LEFT JOIN hrm.departments d ON e.department_id = d.id
-        WHERE ($1::uuid IS NULL OR pi.payroll_run_id = $1)
+        WHERE pi.deleted_at IS NULL
+          AND pr.deleted_at IS NULL
+          AND ($1::uuid IS NULL OR pi.payroll_run_id = $1)
           AND ($2::uuid IS NULL OR pi.employee_id = $2)
           AND ($3::text IS NULL OR pi.status = $3)
         ORDER BY pi.created_at DESC
@@ -1425,7 +1462,10 @@ pub async fn list_payroll_slips(
                 r#"
                 SELECT COUNT(*)
                 FROM hrm.payroll_items pi
-                WHERE ($1::uuid IS NULL OR pi.payroll_run_id = $1)
+                INNER JOIN hrm.payroll_runs pr ON pi.payroll_run_id = pr.id
+                WHERE pi.deleted_at IS NULL
+                  AND pr.deleted_at IS NULL
+                  AND ($1::uuid IS NULL OR pi.payroll_run_id = $1)
                   AND ($2::uuid IS NULL OR pi.employee_id = $2)
                   AND ($3::text IS NULL OR pi.status = $3)
                 "#
@@ -1740,7 +1780,7 @@ mod payroll_source_db_tests {
     }
 
     fn bd(s: &str) -> BigDecimal {
-        BigDecimal::from_str(s).expect("金额字面量")
+        std::str::FromStr::from_str(s).expect("金额字面量")
     }
 
     #[allow(clippy::too_many_arguments)]
