@@ -130,6 +130,17 @@ for f in /etc/systemd/system/__PFX__*.service; do
   echo "ROW|$short|$act|${nr:-0}|$ls|$ww"
   echo "BUSY|$short|$busy"
 done
+# 2026-12-26 新增：非 topems- 前缀的自建常驻 unit（只有 .service、无 .timer）。
+# 这类单元既不会被上面的 __PFX__*.service glob 扫到，也不会被 systemd-drift 的
+# EXTRA（只比 *.timer）发现，此前完全在巡检视野外。只报 is-active / NRestarts，
+# 不进 rows、不参与 fix —— fix_local 用 PFX+short 重建 unit 名，混进来会拼错。
+for f in /etc/systemd/system/codeload-*.service /etc/systemd/system/ws07-*.service; do
+  [ -e "$f" ] || continue
+  u=$(basename "$f" .service)
+  # 同名 .timer 存在 = timer 驱动（oneshot，平时 inactive 是正常的），不是常驻单元，跳过
+  [ -e "/etc/systemd/system/$u.timer" ] && continue
+  echo "XTRA|$u|$(systemctl is-active "$u" 2>/dev/null)|$(systemctl show "$u" -p NRestarts --value 2>/dev/null)"
+done
 echo "DISK|$(df -P / | awk 'NR==2{gsub(/%/,"");print $5}')|$(df -P / | awk 'NR==2{print $4}')"
 echo "GHOWN|$(stat -c '%U' /opt/gh 2>/dev/null)|$(stat -c '%U' /opt/gh/preprocessor 2>/dev/null || echo -)"
 SC=/var/tmp/.fleet-sccache
@@ -595,6 +606,7 @@ def main():
     scc_age = {}
     ghowner = {}
     drift_state = {}
+    xtra = {}
     host_err = {}
     for name, kind, distro, target in HOSTS:
         cands = [target] + [t for t in HOST_FALLBACK.get(name, []) if t]
@@ -662,6 +674,15 @@ def main():
             elif line.startswith("BUSY|"):
                 _, short, b = line.split("|")
                 busy_u[(name, short)] = (b == "1")
+            elif line.startswith("XTRA|"):
+                # 2026-12-26：非 topems- 前缀的常驻单元，只做活性取证
+                _p = line.split("|")
+                if len(_p) >= 4:
+                    try:
+                        _nr = int(_p[3] or 0)
+                    except ValueError:
+                        _nr = 0
+                    xtra[(name, _p[1])] = (_p[2] or "unknown", _nr)
             elif line.startswith("DL|"):
                 parts = line.split("|", 4)
                 if len(parts) == 5:
@@ -733,6 +754,16 @@ def main():
             problems.append("%s %s Listener ×%d 且有 worker 在跑（只告警）" % (r["host"], r["unit"], r["listeners"]))
         if r["nrestarts"] > 0:
             notes.append("%s %s NRestarts=%d" % (r["host"], r["unit"], r["nrestarts"]))
+
+    # 非 topems- 前缀常驻单元：不 active 就是真问题（这类单元没有 timer 兜底，
+    # 挂了不会自己回来，且此前完全没人看）
+    if xtra:
+        _xbad = [(h, u, a, n) for (h, u), (a, n) in sorted(xtra.items()) if a != "active"]
+        for h, u, a, n in _xbad:
+            problems.append("%s 常驻单元 %s 未运行(%s, NRestarts=%d)" % (h, u, a, n))
+        if not _xbad:
+            notes.append("非 topems- 前缀常驻单元 %d 个均 active（%s）"
+                         % (len(xtra), " ".join(sorted({u for (_h, u) in xtra}))))
 
     # /opt/gh 属主：sccache 以 tykj 运行，目录若被改成 root 所有会无法建 preprocessor/ 直接编译失败
     for h, (o1, o2) in sorted(ghowner.items()):
