@@ -828,6 +828,15 @@ jobs:
         env:
           APP_ENV: test
         run: |
+          # [2026-12-26] 本步骤不提供测试库 DSN。job 级 GITHUB_ENV 已导出
+          # TEST_DATABASE_URL，源码里 `if std::env::var("TEST_DATABASE_URL").is_err() { skip }`
+          # 这类守卫会因此失效：schema 要到下一步 `Initialize test schema` 才回放，
+          # 直连库用例会在本步首条 INSERT 就 42P01。2026-12-25 实测（Rust Tests job
+          # 160329092496，ws06-02）：topems-rd 的 project_repository 三个用例报
+          # relation "rs.projects" does not exist，后续 7 条同类失败同样停在 step 18，
+          # 使 main 上 Rust Tests 全红。unset 后这些用例按既有守卫打印 SKIP，由后面的
+          # 集成步骤（schema 已初始化、--workspace --no-fail-fast）执行，覆盖面不减。
+          unset TEST_DATABASE_URL
           ARGS="${{ steps.affected.outputs.args }}"
           # 本步骤在 `Initialize test schema` 之前执行，业务表尚未回放：凡直连库的用例
           # 都必须排除，否则首条 INSERT 即 42P01（relation "public.core_tenants" /
