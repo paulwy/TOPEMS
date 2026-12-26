@@ -870,6 +870,8 @@ pub async fn update_ticket_handler(
         Err(TopemsError::ValidationFailed(msg)) => ApiResponse::bad_request(&msg),
         // 假 UUID 探测：get_ticket 走 fetch_one RowNotFound → 记录不存在 → 404
         Err(TopemsError::DatabaseRecordNotFound(_)) => ApiResponse::not_found("工单不存在"),
+        // 并发删除是正常竞态，同样回 404，别让它落到 internal 变 500
+        Err(TopemsError::ResourceNotFound(msg)) => ApiResponse::not_found(&msg),
         Err(e) => ApiResponse::from(TopemsError::internal("更新工单失败", e)),
     }
 }
@@ -2552,11 +2554,18 @@ pub async fn close_ticket_handler(
         Ok(t) => t,
         Err(resp) => return resp,
     };
-    if let Err(e) = service.get_ticket(tenant_id, id, &txn_arc).await {
-        return match e {
-            sqlx::Error::RowNotFound => ApiResponse::not_found("工单不存在"),
-            other => ApiResponse::from(TopemsError::internal("查询工单失败", other)),
-        };
+    // 关闭是不可逆动作：先按当前状态给出准确原因（已关闭 / 已取消），下面的 SQL 再兜一次并发。
+    // 只排除 closed 会让 cancelled 的工单被静默改写为 closed，与该守卫的初衷相反。
+    let current = match service.get_ticket(tenant_id, id, &txn_arc).await {
+        Ok(t) => t,
+        Err(sqlx::Error::RowNotFound) => return ApiResponse::not_found("工单不存在"),
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询工单失败", e)),
+    };
+    if current.status == "closed" {
+        return ApiResponse::bad_request("工单已关闭，不能重复关闭");
+    }
+    if current.status == "cancelled" {
+        return ApiResponse::bad_request("工单已取消，不能关闭");
     }
     let now = Utc::now();
     let mut guard = txn_arc.lock().await;
@@ -2570,11 +2579,11 @@ pub async fn close_ticket_handler(
         Ok(s) => s,
         Err(e) => return ApiResponse::from(TopemsError::internal("数据库连接失败", e)),
     };
-    // 同 resolve：关闭是不可逆动作，重复关闭或关闭已取消工单会被静默接受，这里加守卫并落活动。
+    // 与 resolve / batch_close 口径对齐：已关闭与已取消都拒绝，只允许关掉 open 系与 resolved 的工单。
     let closed = match sqlx::query(
         "UPDATE ticket.core_tickets SET status = 'closed', \
          closed_at = COALESCE(closed_at, $1), updated_at = $1 \
-         WHERE id = $2 AND tenant_id = $3 AND status <> 'closed'",
+         WHERE id = $2 AND tenant_id = $3 AND status NOT IN ('closed', 'cancelled')",
     )
     .bind(now)
     .bind(id)
@@ -2590,7 +2599,8 @@ pub async fn close_ticket_handler(
     };
     if closed.rows_affected() == 0 {
         let _ = scope.rollback().await;
-        return ApiResponse::bad_request("工单已关闭，不能重复关闭");
+        // 并发场景：上面读到状态后又被别的请求关掉/取消，这里只剩「状态已变」一种可能。
+        return ApiResponse::bad_request("工单状态已变更（已关闭或已取消），请刷新后重试");
     }
     if let Err(e) = sqlx::query(
         r#"INSERT INTO ticket.core_ticket_activities
@@ -2748,7 +2758,17 @@ pub async fn dashboard_summary_handler(
            'sla_breached', COUNT(*) FILTER (WHERE sla_due_at IS NOT NULL AND sla_due_at < NOW() \
                                             AND status NOT IN ('resolved', 'closed', 'cancelled')), \
            'avg_resolution_hours', COALESCE(ROUND(AVG(EXTRACT(EPOCH FROM (resolved_at - created_at)) / 3600.0)::numeric, 1), 0), \
-           'avg_response_hours', 0, \
+           'avg_response_hours', COALESCE(( \
+             SELECT ROUND(AVG(EXTRACT(EPOCH FROM (first_response_at - created_at)) / 3600.0)::numeric, 1) \
+             FROM ( \
+               SELECT t.created_at, MIN(c.created_at) AS first_response_at \
+               FROM ticket.core_tickets t \
+               JOIN ticket.core_ticket_comments c ON t.id = c.ticket_id \
+               WHERE t.tenant_id = $1 AND t.deleted_at IS NULL \
+                 AND c.user_id <> t.reporter_id \
+               GROUP BY t.id, t.created_at \
+             ) fr \
+           ), 0), \
            'new_this_week', COUNT(*) FILTER (WHERE created_at >= date_trunc('week', NOW())), \
            'resolved_this_week', COUNT(*) FILTER (WHERE resolved_at >= date_trunc('week', NOW())) \
          ) AS summary \
