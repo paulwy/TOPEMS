@@ -249,7 +249,8 @@ jobs:
       ops: ${{ steps.decide.outputs.ops }}
       # [K87] 纯工具脚本（OPS_ALLOW 白名单里的运维 .sh）改动：ci 降级为 false，
       # 只为这份改动点亮 shellcheck，不再拉起 cargo / 前端 / db-tests 整串。
-      # 判据在 scripts/ci/classify-pr-scripts.sh（默认全算门禁，白名单只收 .sh）。
+      # 判据在 scripts/ci/classify-pr-scripts.sh（默认全算门禁；白名单只收
+      # 「不被任何 workflow 步骤执行」的 .sh，这一条由脚本自己的 selftest 反证）。
       scripts_light: ${{ steps.decide.outputs.scripts_light }}
       permission: ${{ steps.decide.outputs.permission }}
       menu: ${{ steps.decide.outputs.menu }}

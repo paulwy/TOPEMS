@@ -45,8 +45,6 @@ set -uo pipefail
 OPS_ALLOW=(
   scripts/pr-infra-report.sh
   scripts/pr-rebase-stale.sh
-  scripts/release.sh
-  scripts/sync_base.sh
   scripts/topems.sh
 )
 
@@ -70,6 +68,32 @@ is_ops_allowed() {
     [[ "$f" == "$p" ]] && return 0
   done
   return 1
+}
+
+# 白名单只收「人手工执行」的运维脚本。判据取 2026-12-23 评审建议 4 的口径：
+# **被任何 workflow 步骤执行 → 算门禁**。这里把它做成机器自证：只要白名单里出现
+# 被 workflows 引用的脚本，判据自己退回 full（exit 2），不靠人眼记。
+# 注释行不算引用（ci.yml 里有多处「见 scripts/pr-infra-report.sh」的说明文字）。
+workflow_refs() { # $1 = 脚本路径；有「真正以它为命令」的引用才打印
+  local f="$1" root
+  root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+  [[ -d "$root/.github/workflows" ]] || return 0
+  grep -rn --include='*.yml' --include='*.yaml' -H -F -- "$f" "$root/.github/workflows" 2>/dev/null \
+    | awk -v p="$f" '
+        {
+          line = $0
+          sub(/^[^:]*:[0-9]+:/, "", line)
+          gsub(/^[[:space:]]+/, "", line)
+          if (line ~ /^#/) next                 # 纯注释不算执行
+          sub(/^-?[[:space:]]*run:[[:space:]]*/, "", line)
+          gsub(/^[[:space:]]+/, "", line)
+          while (line ~ /^(bash|sh|source|\.|\/usr\/bin\/env bash)[[:space:]]+/) sub(/^(bash|sh|source|\.)[[:space:]]+/, "", line)
+          sub(/^\.\//, "", line)
+          # 只有「命令位置就是该脚本」才算被 workflow 执行；
+          # 出现在 python heredoc 字符串、数组字面量、说明文字里的引用不算（如
+          # ci.yml 的 K25 自检清单与 pr-infra-report.sh 的说明注释）。
+          if (index(line, p) == 1) print
+        }'
 }
 
 # 判定只看「每个改动路径是否在名单里」，不再复制 ci.yml 的路径过滤器：
@@ -131,6 +155,23 @@ selftest() {
   _t '改名对（门禁旧名 + 白名单新名）-> full'        full  scripts/check-design-tokens.mjs scripts/topems.sh
   _t '空清单 -> full（读不到改动不降级）'           full  ""
 
+  # 白名单自身的两条不变量（评审建议 3/4 的机器化）：每一条都得存在，且不得被 workflow 引用。
+  local p hits
+  for p in "${OPS_ALLOW[@]}"; do
+    total=$((total + 1))
+    if [[ -f "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/$p" ]]; then
+      printf '  [ok]   %-52s %s\n' "白名单条目存在: $p" "ok"
+    else
+      fails=$((fails + 1)); printf '  [FAIL] %-52s 文件不存在\n' "白名单条目存在: $p"
+    fi
+    total=$((total + 1))
+    if hits=$(workflow_refs "$p") && [[ -n "$hits" ]]; then
+      fails=$((fails + 1)); printf '  [FAIL] %-52s 被 workflow 引用\n' "白名单不许收被执行的脚本: $p"
+    else
+      printf '  [ok]   %-52s ok\n' "白名单不许收被执行的脚本: $p"
+    fi
+  done
+
   rm -rf "$tmp"
   if [[ "$fails" -ne 0 ]]; then
     printf '[classify-pr] SELFTEST FAIL（%d/%d 项）\n' "$fails" "$total" >&2
@@ -156,6 +197,16 @@ esac
 for p in "${OPS_ALLOW[@]}"; do
   if [[ "$p" != *.sh ]]; then
     echo "OPS_ALLOW 只许收 .sh（当前 ${p}）：降级路径只有 shellcheck 覆盖" >&2
+    exit 2
+  fi
+done
+
+# 被 workflow 引用的脚本算门禁，不许进白名单（fail-closed：命中即退回 full）。
+for p in "${OPS_ALLOW[@]}"; do
+  if hits=$(workflow_refs "$p") && [[ -n "$hits" ]]; then
+    echo "OPS_ALLOW 含被 workflow 引用的脚本（按评审口径算门禁，不能降级）：$p" >&2
+    printf '%s\n' "$hits" | sed 's/^/  /' >&2
+    echo "调用方应退回全量：$p 若是 workflow 步骤的实现，必须走 full。" >&2
     exit 2
   fi
 done
