@@ -139,6 +139,7 @@ pub async fn list_alerts(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<AlertQueryParams>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
@@ -150,6 +151,10 @@ pub async fn list_alerts(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).min(100);
@@ -216,6 +221,7 @@ pub async fn list_alerts(
             END = $2)
           AND ($3::uuid IS NULL OR i.warehouse_id = $3)
           AND i.deleted_at IS NULL
+          AND i.tenant_id = $6::uuid
           AND (
             (i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity)
             OR (i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity)
@@ -236,7 +242,8 @@ pub async fn list_alerts(
         severity.as_deref(),
         warehouse_id,
         page_size,
-        offset
+        offset,
+        tenant_id
     )
     .fetch_all(&mut **txn)
     .await;
@@ -302,6 +309,7 @@ pub async fn get_alert(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<InventoryAlert> {
     let mut guard = txn_arc.lock().await;
@@ -313,6 +321,10 @@ pub async fn get_alert(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     let result = sqlx::query!(
         r#"
@@ -356,8 +368,10 @@ pub async fn get_alert(
         LEFT JOIN wms.warehouses w ON i.warehouse_id = w.id
         LEFT JOIN wms.locations l ON i.location_id = l.id
         WHERE i.id = $1
+        AND i.tenant_id = $2::uuid
         "#,
-        id
+        id,
+        tenant_id
     )
     .fetch_optional(&mut **txn)
     .await;
@@ -422,13 +436,18 @@ pub async fn acknowledge_alert(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     // 检查库存是否存在
     let exists = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "wms",
-        "SELECT COUNT(*) FROM wms.inventory WHERE id = $1 AND deleted_at IS NULL"
+        "SELECT COUNT(*) FROM wms.inventory WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
     ))
     .bind(id)
+    .bind(tenant_id)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -474,6 +493,7 @@ pub async fn acknowledge_alert(
 pub async fn get_alert_statistics(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
@@ -485,6 +505,10 @@ pub async fn get_alert_statistics(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     // 获取预警汇总
     let summary_result = sqlx::query!(
@@ -500,6 +524,7 @@ pub async fn get_alert_statistics(
             0 as out_of_stock_count
         FROM wms.inventory i
         WHERE i.deleted_at IS NULL
+          AND i.tenant_id = $1::uuid
           AND (
             (i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity)
             OR (i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity)
@@ -507,6 +532,7 @@ pub async fn get_alert_statistics(
             OR i.quantity <= 0
           )
         "#,
+        tenant_id
     )
     .fetch_one(&mut **txn)
     .await;
@@ -539,6 +565,7 @@ pub async fn get_alert_statistics(
         FROM wms.inventory i
         LEFT JOIN wms.warehouses w ON i.warehouse_id = w.id
         WHERE i.deleted_at IS NULL
+          AND i.tenant_id = $1::uuid
           AND (
             (i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity)
             OR (i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity)
@@ -547,6 +574,7 @@ pub async fn get_alert_statistics(
           )
         GROUP BY i.warehouse_id, w.warehouse_name
         "#,
+        tenant_id
     )
     .fetch_all(&mut **txn)
     .await;
@@ -575,6 +603,7 @@ pub async fn get_alert_statistics(
             COUNT(*) as alert_count
         FROM wms.inventory i
         WHERE i.deleted_at IS NULL
+          AND i.tenant_id = $1::uuid
           AND (
             (i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity)
             OR (i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity)
@@ -585,6 +614,7 @@ pub async fn get_alert_statistics(
         ORDER BY COUNT(*) DESC
         LIMIT 10
         "#,
+        tenant_id
     )
     .fetch_all(&mut **txn)
     .await;
@@ -629,6 +659,7 @@ pub async fn get_alert_statistics(
 pub async fn get_alert_summary(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<AlertSummary> {
     let mut guard = txn_arc.lock().await;
@@ -640,6 +671,10 @@ pub async fn get_alert_summary(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     let result = sqlx::query!(
         r#"
@@ -655,6 +690,7 @@ pub async fn get_alert_summary(
             SUM(CASE WHEN quantity <= 0 THEN 1 ELSE 0 END) as out_of_stock_count
         FROM wms.inventory
         WHERE deleted_at IS NULL
+          AND tenant_id = $1::uuid
           AND (
             (min_quantity IS NOT NULL AND quantity < min_quantity)
             OR (max_quantity IS NOT NULL AND quantity > max_quantity)
@@ -662,6 +698,7 @@ pub async fn get_alert_summary(
             OR quantity <= 0
           )
         "#,
+        tenant_id
     )
     .fetch_one(&mut **txn)
     .await;
@@ -719,6 +756,7 @@ pub async fn get_alerts_by_warehouse(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<AlertQueryParams>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
@@ -730,6 +768,10 @@ pub async fn get_alerts_by_warehouse(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     let warehouse_id = params.warehouse_id;
 
@@ -776,6 +818,7 @@ pub async fn get_alerts_by_warehouse(
         LEFT JOIN wms.locations l ON i.location_id = l.id
         WHERE ($1::uuid IS NULL OR i.warehouse_id = $1)
           AND i.deleted_at IS NULL
+          AND i.tenant_id = $2::uuid
           AND (
             (i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity)
             OR (i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity)
@@ -791,7 +834,8 @@ pub async fn get_alerts_by_warehouse(
             END,
             i.material_name
         "#,
-        warehouse_id
+        warehouse_id,
+        tenant_id
     )
     .fetch_all(&mut **txn)
     .await;
@@ -1890,12 +1934,14 @@ pub async fn list_alerts_short_alias(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<AlertQueryParams>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     list_alerts(
         State(state),
         Extension(claims),
         Query(params),
+        headers,
         Extension(txn_arc),
     )
     .await
@@ -1912,9 +1958,10 @@ pub async fn list_alerts_short_alias(
 pub async fn alert_statistics_short_alias(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
-    get_alert_statistics(State(state), Extension(claims), Extension(txn_arc)).await
+    get_alert_statistics(State(state), Extension(claims), headers, Extension(txn_arc)).await
 }
 
 /// 前端别名：GET /api/wms/alerts/{id}
@@ -1929,12 +1976,14 @@ pub async fn get_alert_short_alias(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<InventoryAlert> {
     get_alert(
         State(state),
         Extension(claims),
         Path(id),
+        headers,
         Extension(txn_arc),
     )
     .await
