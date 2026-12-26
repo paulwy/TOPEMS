@@ -353,7 +353,7 @@ impl InvoiceWithItems {
         }
         if !self.items.is_empty() {
             let items_total: Decimal = self.items.iter().map(|i| i.amount).sum();
-            let tol = Decimal::from_f64_retain(0.01).unwrap_or(Decimal::ZERO);
+            let tol = Decimal::new(1, 2);
             if (items_total - self.invoice.total_amount).abs() > tol {
                 return Err(ValidationError::InvoiceItemsTotalMismatch {
                     header_total: self.invoice.total_amount,
@@ -384,7 +384,7 @@ impl InvoiceWithItems {
         }
         if !self.items.is_empty() {
             let items_total: Decimal = self.items.iter().map(|i| i.amount).sum();
-            let tol = Decimal::from_f64_retain(0.01).unwrap_or(Decimal::ZERO);
+            let tol = Decimal::new(1, 2);
             if (items_total - self.invoice.total_amount).abs() > tol {
                 return Err(ValidationError::InvoiceItemsTotalMismatch {
                     header_total: self.invoice.total_amount,
@@ -717,7 +717,7 @@ impl Invoice {
 
     pub fn validate_items_total(&self, items: &[InvoiceItem]) -> Result<(), ValidationError> {
         let calculated_total: Decimal = items.iter().map(|i| i.amount).sum();
-        let tolerance = Decimal::from_f64_retain(0.01).unwrap_or(Decimal::ZERO);
+        let tolerance = Decimal::new(1, 2);
         if (calculated_total - self.total_amount).abs() > tolerance && !items.is_empty() {
             return Err(ValidationError::InvalidStatus(format!(
                 "invoice total_amount {} does not match items total {}",
@@ -1022,7 +1022,9 @@ impl AutoReconciler {
             system_record_id: sys_rec.id.clone(),
             match_status: best_status.as_str().to_string(),
             confidence: best_confidence,
-            difference_amount: Decimal::from_f64_retain(best_diff).unwrap_or(Decimal::ZERO),
+            difference_amount: Decimal::from_f64_retain(best_diff)
+                .unwrap_or(Decimal::ZERO)
+                .round_dp(4),
             notes: best_notes,
         }
     }
@@ -1754,7 +1756,9 @@ impl ElectronicPaymentProcessor {
         let now = Utc::now();
         let method_str = req.method.unwrap_or_else(|| "bank_transfer".to_string());
         let method = PaymentMethod::from_str(&method_str);
-        let fee = Self::calculate_fee_impl(req.amount.to_f64().unwrap_or(0.0), &method);
+        let fee_dec = Self::calculate_fee_impl(&req.amount, &method);
+        // fee 列仍是 double precision，落库边界一次性转回 f64（计算在 Decimal 域）。
+        let fee = fee_dec.to_f64().unwrap_or(0.0);
         let currency = req.currency.unwrap_or_else(|| "CNY".to_string());
 
         let request_id = Uuid::new_v4();
@@ -1939,15 +1943,16 @@ impl ElectronicPaymentProcessor {
 
     pub async fn calculate_fee(
         _db: &Db,
-        amount: f64,
+        amount: &Decimal,
         method: &PaymentMethod,
-    ) -> Result<f64, sqlx::Error> {
+    ) -> Result<Decimal, sqlx::Error> {
         Ok(Self::calculate_fee_impl(amount, method))
     }
 
-    fn calculate_fee_impl(amount: f64, method: &PaymentMethod) -> f64 {
-        let rate = method.fee_rate();
-        (amount * rate).round() * 100.0 / 100.0
+    fn calculate_fee_impl(amount: &Decimal, method: &PaymentMethod) -> Decimal {
+        // 费率为比率，保留 f64；手续费在 Decimal 域相乘，取整口径沿用原 f64 `.round()`（到元）。
+        let rate = Decimal::from_f64_retain(method.fee_rate()).unwrap_or(Decimal::ZERO);
+        (amount * rate).round_dp(0)
     }
 
     pub fn get_supported_methods() -> Vec<PaymentMethod> {
@@ -2980,6 +2985,63 @@ mod tests {
             tax_rate: d(0.13),
         };
         roundtrip(&v);
+    }
+
+    #[test]
+    fn money_fields_serialize_as_strings() {
+        // 口径：金额 Decimal 全链透传（未开 serde-float），出参 JSON 为字符串，前端按 Money 接收。
+        let invoice = Invoice {
+            id: Uuid::new_v4(),
+            number: "INV-003".into(),
+            vendor: "C".into(),
+            invoice_date: Utc::now(),
+            total_amount: d(1130.0),
+            tax_amount: d(130.0),
+            status: "verified".into(),
+        };
+        let json = serde_json::to_value(&invoice).unwrap();
+        assert!(json["total_amount"].is_string());
+        assert!(json["tax_amount"].is_string());
+        assert_eq!(json["total_amount"].as_str().unwrap(), "1130");
+
+        let item = InvoiceItem {
+            id: Uuid::new_v4(),
+            invoice_id: invoice.id,
+            description: "商品".into(),
+            quantity: 10.0,
+            unit_price: d(100.0),
+            amount: d(1000.0),
+            tax_rate: d(0.13),
+        };
+        let json = serde_json::to_value(&item).unwrap();
+        assert!(json["unit_price"].is_string());
+        assert!(json["amount"].is_string());
+        assert!(json["tax_rate"].is_string());
+
+        let reconciliation = ReconciliationResponse {
+            id: Uuid::new_v4(),
+            bank_transaction_id: "B1".into(),
+            system_record_id: "S1".into(),
+            match_status: "matched".into(),
+            confidence: 1.0,
+            difference_amount: d(0.01),
+            notes: None,
+        };
+        let json = serde_json::to_value(&reconciliation).unwrap();
+        assert!(json["difference_amount"].is_string());
+
+        let request = PaymentRequest {
+            id: Uuid::new_v4(),
+            amount: d(500.0),
+            currency: "CNY".into(),
+            from_account: "A".into(),
+            to_account: "B".into(),
+            method: "bank_transfer".into(),
+            reference: "R".into(),
+            scheduled_at: None,
+        };
+        let json = serde_json::to_value(&request).unwrap();
+        assert!(json["amount"].is_string());
     }
 
     #[test]
@@ -5190,31 +5252,34 @@ mod tests {
     // --- ElectronicPaymentProcessor::calculate_fee_impl ---
     #[test]
     fn calculate_fee_impl_bank_transfer() {
-        let fee =
-            ElectronicPaymentProcessor::calculate_fee_impl(1000.0, &PaymentMethod::BankTransfer);
+        let fee = ElectronicPaymentProcessor::calculate_fee_impl(
+            &d(1000.0),
+            &PaymentMethod::BankTransfer,
+        );
         // 1000 * 0.001 = 1.0
-        assert!((fee - 1.0).abs() < 1e-9);
+        assert_eq!(fee, d(1.0));
     }
 
     #[test]
     fn calculate_fee_impl_credit_card() {
         let fee =
-            ElectronicPaymentProcessor::calculate_fee_impl(1000.0, &PaymentMethod::CreditCard);
+            ElectronicPaymentProcessor::calculate_fee_impl(&d(1000.0), &PaymentMethod::CreditCard);
         // 1000 * 0.025 = 25.0
-        assert!((fee - 25.0).abs() < 1e-9);
+        assert_eq!(fee, d(25.0));
     }
 
     #[test]
-    fn calculate_fee_impl_rounds_to_two_decimals() {
-        let fee = ElectronicPaymentProcessor::calculate_fee_impl(333.0, &PaymentMethod::EWallet);
-        // 333 * 0.006 = 1.998 -> round -> 2.0
-        assert!((fee - 2.0).abs() < 1e-9);
+    fn calculate_fee_impl_rounds_to_whole_unit() {
+        let fee =
+            ElectronicPaymentProcessor::calculate_fee_impl(&d(333.0), &PaymentMethod::EWallet);
+        // 333 * 0.006 = 1.998 -> round 到元 -> 2.0
+        assert_eq!(fee, d(2.0));
     }
 
     #[test]
     fn calculate_fee_impl_zero_amount() {
-        let fee = ElectronicPaymentProcessor::calculate_fee_impl(0.0, &PaymentMethod::ACH);
-        assert!((fee - 0.0).abs() < 1e-9);
+        let fee = ElectronicPaymentProcessor::calculate_fee_impl(&d(0.0), &PaymentMethod::ACH);
+        assert_eq!(fee, d(0.0));
     }
 
     // --- ElectronicPaymentProcessor::get_supported_methods ---
