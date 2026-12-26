@@ -167,8 +167,9 @@ systemd-drift.sh --brief          # 只列有问题的台
 systemd-drift.sh --host WS03      # 单台
 ```
 
-当前基线：**78 行覆盖 78 个文件，对应 8 台共 271 个实际文件**
-（51 行 unit / drop-in + 4 个 service-only 常驻单元 + 23 条被 systemd 调用的脚本）。其中 14 行为 `all`，其余按角色分布。
+当前基线：**109 行覆盖 109 个文件，对应 8 台共 302 个实际文件**
+（51 行 unit / drop-in + 4 个 service-only 常驻单元 + 23 条被 systemd 调用的脚本 + 32 个 sccache drop-in）。
+其中 14 行为 `all`，其余按角色分布。
 
 **已知盲区**：`EXTRA` 只比对 `*.timer`。一个只有 `.service`、没有 timer 的常驻单元，只要不在基线里，
 `EXTRA` 也发现不了它——这正是 2026-12-26 之前那 5 个 service-only 单元能长期躲在视野外的原因。
@@ -209,6 +210,32 @@ systemd-drift.sh --host WS03      # 单台
 **新纪律**：基线要从「systemd 实际启动了什么」出发（`ExecStart` 反查 + 全量 `*.service` 枚举），
 不能只从 timer 出发。
 
+### sccache 容量 drop-in 整批纳管（2026-12-26）
+
+`SCCACHE_CACHE_SIZE` 只有**第一个拉起 sccache server 的进程**说了算：同一个 `SCCACHE_DIR` 下
+声明不一致时，谁先起谁定容量，后起的声明被静默忽略（server 已存在则直接复用）。
+所以「统一 30G」必须整批改，改一处没有意义。
+
+| 位置 | 数量 | 原值 | 现值 | 模板 |
+|---|---|---|---|---|
+| WS04 `topems-*.service.d/sccache.conf`（`SCCACHE_DIR=/home/tykj/.cache/sccache`） | 31 | 20G | 30G | `dropins/sccache-home-30g.conf` |
+| WS10 `topems-gov.service.d/sccache.conf`（`SCCACHE_DIR=/opt/gh/sccache`） | 1 | 24G | 30G | `dropins/sccache-optgh-30g.conf` |
+
+31 个文件的 sha 统一为 `c1caea7100e2`，WS10 因 `SCCACHE_DIR` 不同而单独一个模板（`1a2a1ce6539a`）。
+改 drop-in 只 `daemon-reload`，**不重启在跑的 sccache server**：当前 server 已是 30G（`Max cache size`
+实测 30 GiB），重启会打断正在编译的 job，而文件改动对下一次 server 启动才生效。
+
+### 巡检覆盖非 `topems-` 前缀的常驻单元（2026-12-26）
+
+巡检的 `CHECK` 模板原先只 glob `__PFX__*`（`topems-`），三个不带前缀的常驻单元在视野外。
+新增 `XTRA|` 采集段，判据两条：**非 `topems-` 前缀** 且 **没有同名 `.timer`**（有 timer 说明是 oneshot，
+平时 inactive 正常，不能当常驻单元判死）。只报 `is-active` / `NRestarts`，不进 `rows`、不参与 `fix`
+（`fix_local` 用 `PFX+short` 重建 unit 名，混进来会拼错）。
+
+踩过的坑：第一版 glob 只按前缀，把 timer 驱动的 `codeload-mirror-guard.service` 当常驻单元报了
+「未运行」——它平时本来就 inactive。加 `.timer` 排除条件后只剩 `codeload-warm` / `ws07-keepalive` /
+`ws07-worker-stall-watch` 三个真常驻。
+
 ### 三段式：自检 / 汇总 / 落盘（2026-12-26）
 
 上面那条纪律靠三件工具闭环，各管一层，都不碰在跑 job：
@@ -216,7 +243,7 @@ systemd-drift.sh --host WS03      # 单台
 | 层 | 谁跑 | 频率 | 成本 | 落地 |
 |---|---|---|---|---|
 | 本机自检 | 每台 `runner-health.sh` 调 `systemd-drift.sh --local --quiet` | 5 分钟（复用同一个 timer） | 一次批量 `sha256sum` 约 5ms，占 runner-health 基线开销 0.5% | 写 `/var/lib/topems/systemd-drift.state`（一行 kv：`ts= host= ok= drift= missing= extra= status=`） |
-| 跨台汇总 | WS04 的 `runner-fleet-check.py` 复用巡检通道读各台 state | 每轮巡检 | 0 额外 ssh | 巡检打一行 `systemd 漂移自检 8/8 台 status=ok（合计 271 个文件指纹一致）`；有 `status=bad` 进「异常项」，巡检退出码变 1 |
+| 跨台汇总 | WS04 的 `runner-fleet-check.py` 复用巡检通道读各台 state | 每轮巡检 | 0 额外 ssh | 巡检打一行 `systemd 漂移自检 8/8 台 status=ok（合计 302 个文件指纹一致）`；有 `status=bad` 进「异常项」，巡检退出码变 1 |
 | 漂移落盘 | 人跑 `systemd-apply.sh --src <仓库目录> [--apply]` | 手动 | — | 默认 dry-run 只报；`--apply` 才 install，写完一次 `daemon-reload`，**不 enable/restart** |
 
 为什么自检不单开 timer：涉及 runner 的定时任务只留一条（`runner-health.timer`）；`--local` 不联网、
