@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T07:31:34.365Z",
+  "generated_at": "2026-12-25T08:34:07.601Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -11160,7 +11160,7 @@
     },
     "unified-core": {
       "value_count": 26,
-      "occurrences": 193,
+      "occurrences": 194,
       "values": [
         {
           "value": "active",
@@ -11173,18 +11173,8 @@
           ]
         },
         {
-          "value": "pending",
-          "count": 21,
-          "covered": false,
-          "samples": [
-            "svc/unified-core/src/modules/doc/services/governance.rs:763",
-            "svc/unified-core/src/modules/flow/approval.rs:364",
-            "svc/unified-core/src/modules/flow/approval.rs:487"
-          ]
-        },
-        {
           "value": "completed",
-          "count": 20,
+          "count": 21,
           "covered": false,
           "samples": [
             "svc/unified-core/src/modules/flow/monitor.rs:459",
@@ -11200,6 +11190,16 @@
             "svc/unified-core/src/embedded.rs:414",
             "svc/unified-core/src/embedded.rs:427",
             "svc/unified-core/src/handlers.rs:44"
+          ]
+        },
+        {
+          "value": "pending",
+          "count": 19,
+          "covered": false,
+          "samples": [
+            "svc/unified-core/src/modules/doc/services/governance.rs:763",
+            "svc/unified-core/src/modules/flow/approval.rs:364",
+            "svc/unified-core/src/modules/flow/approval.rs:487"
           ]
         },
         {
@@ -11283,6 +11283,16 @@
           ]
         },
         {
+          "value": "approved",
+          "count": 4,
+          "covered": false,
+          "samples": [
+            "svc/unified-core/src/modules/flow/statistics.rs:17",
+            "svc/unified-core/src/modules/flow/statistics.rs:105",
+            "svc/unified-core/src/modules/flow/workflow_instance_status.rs:37"
+          ]
+        },
+        {
           "value": "inactive",
           "count": 4,
           "covered": false,
@@ -11346,15 +11356,6 @@
           "samples": [
             "svc/unified-core/src/modules/flow/form_instance.rs:978",
             "svc/unified-core/src/modules/flow/models.rs:746"
-          ]
-        },
-        {
-          "value": "approved",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "svc/unified-core/src/modules/flow/workflow_instance_status.rs:37",
-            "svc/unified-core/src/modules/flow/workflow_task_status.rs:32"
           ]
         },
         {
