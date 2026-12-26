@@ -27,6 +27,8 @@ use axum::{
     Router,
 };
 use chrono::{DateTime, NaiveDate, Utc};
+use rust_decimal::prelude::ToPrimitive;
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use topems_shared_boundary::only_own_schema_query;
 use topems_shared_db::scope::Db;
@@ -202,7 +204,7 @@ pub struct CashPool {
     pub name: String,
     pub pool_type: String,
     pub currency: String,
-    pub balance: f64,
+    pub balance: Decimal,
     pub entities: Vec<String>,
     pub created_at: DateTime<Utc>,
 }
@@ -212,7 +214,7 @@ pub struct PoolAllocation {
     pub id: Uuid,
     pub pool_id: Uuid,
     pub entity_id: String,
-    pub amount: f64,
+    pub amount: Decimal,
     pub percentage: f64,
     pub allocated_at: DateTime<Utc>,
 }
@@ -222,7 +224,7 @@ pub struct PoolTransfer {
     pub id: Uuid,
     pub from_pool: Uuid,
     pub to_pool: Uuid,
-    pub amount: f64,
+    pub amount: Decimal,
     pub currency: String,
     pub reference: String,
     pub status: String,
@@ -249,7 +251,7 @@ pub struct ForecastResult {
     pub inflow: f64,
     pub outflow: f64,
     pub net: f64,
-    pub closing_balance: f64,
+    pub closing_balance: Decimal,
     pub confidence_interval: Option<serde_json::Value>,
 }
 
@@ -271,9 +273,9 @@ pub struct CashFlowItem {
 pub struct LiquidityTarget {
     pub id: Uuid,
     pub entity_id: String,
-    pub min_balance: f64,
-    pub max_balance: f64,
-    pub target_balance: f64,
+    pub min_balance: Decimal,
+    pub max_balance: Decimal,
+    pub target_balance: Decimal,
     pub currency: String,
 }
 
@@ -319,7 +321,7 @@ pub struct AllocateFundsRequest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AllocationItem {
     pub entity_id: String,
-    pub amount: f64,
+    pub amount: Decimal,
     pub percentage: Option<f64>,
 }
 
@@ -327,7 +329,7 @@ pub struct AllocationItem {
 pub struct TransferRequest {
     pub from_pool: Uuid,
     pub to_pool: Uuid,
-    pub amount: f64,
+    pub amount: Decimal,
     pub currency: Option<String>,
     pub reference: String,
 }
@@ -421,9 +423,11 @@ impl CashPoolManager {
 
         for item in &req.allocations {
             let allocation_id = Uuid::new_v4();
-            let percentage = item
-                .percentage
-                .unwrap_or(if item.amount > 0.0 { 0.0 } else { 0.0 });
+            let percentage = item.percentage.unwrap_or(if item.amount > Decimal::ZERO {
+                0.0
+            } else {
+                0.0
+            });
 
             let allocation = sqlx::query_as::<_, PoolAllocation>(only_own_schema_query!(
                 "finance",
@@ -527,7 +531,7 @@ impl CashPoolManager {
 
         let mut scope = db.scope_with(txn).await?;
 
-        let mut total_consolidated = 0.0_f64;
+        let mut total_consolidated = Decimal::ZERO;
         let mut entity_details = Vec::new();
 
         for entity_id in &entities {
@@ -540,7 +544,7 @@ impl CashPoolManager {
             .fetch_all(&mut scope)
             .await?;
 
-            let entity_total: f64 = allocations.iter().map(|a| a.amount).sum();
+            let entity_total: Decimal = allocations.iter().map(|a| a.amount).sum();
             total_consolidated += entity_total;
 
             entity_details.push(serde_json::json!({
@@ -690,7 +694,7 @@ impl CashFlowPredictor {
             .bind(inflow)
             .bind(outflow)
             .bind(net)
-            .bind(closing_balance)
+            .bind(closing_balance.to_string().parse::<Decimal>().unwrap_or(Decimal::ZERO))
             .bind(Some(ci))
             .fetch_one(&mut scope)
             .await?;
@@ -809,7 +813,7 @@ impl CashFlowPredictor {
             let avg_closing = if !results.is_empty() {
                 results.last().unwrap().closing_balance
             } else {
-                0.0
+                Decimal::ZERO
             };
 
             comparison.push(serde_json::json!({
@@ -919,9 +923,9 @@ pub struct ExecuteActionRequest {
 #[derive(Debug, Deserialize)]
 pub struct SetTargetRequest {
     pub entity_id: String,
-    pub min_balance: f64,
-    pub max_balance: f64,
-    pub target_balance: f64,
+    pub min_balance: Decimal,
+    pub max_balance: Decimal,
+    pub target_balance: Decimal,
     pub currency: Option<String>,
 }
 
@@ -941,17 +945,19 @@ impl LiquidityOptimizer {
 
         scope.commit().await?;
         let mut entities = Vec::new();
-        let mut total_target = 0.0_f64;
-        let mut total_min = 0.0_f64;
-        let mut total_max = 0.0_f64;
+        let mut total_target = Decimal::ZERO;
+        let mut total_min = Decimal::ZERO;
+        let mut total_max = Decimal::ZERO;
 
         for target in &targets {
             let current_balance =
                 Self::estimate_current_balance(db, tenant_id, &target.entity_id).await;
 
-            let position = if current_balance < target.min_balance {
+            let min_f64 = target.min_balance.to_f64().unwrap_or(0.0);
+            let max_f64 = target.max_balance.to_f64().unwrap_or(0.0);
+            let position = if current_balance < min_f64 {
                 "below_minimum"
-            } else if current_balance > target.max_balance {
+            } else if current_balance > max_f64 {
                 "above_maximum"
             } else {
                 "within_range"
@@ -1057,8 +1063,12 @@ impl LiquidityOptimizer {
     fn generate_actions(current: f64, target: &LiquidityTarget) -> Vec<Action> {
         let mut actions = Vec::new();
 
-        if current > target.max_balance {
-            let excess = current - target.target_balance;
+        let max_f64 = target.max_balance.to_f64().unwrap_or(0.0);
+        let min_f64 = target.min_balance.to_f64().unwrap_or(0.0);
+        let target_f64 = target.target_balance.to_f64().unwrap_or(0.0);
+
+        if current > max_f64 {
+            let excess = current - target_f64;
             actions.push(Action {
                 action_type: ActionType::Invest.as_str().to_string(),
                 amount: excess,
@@ -1068,13 +1078,13 @@ impl LiquidityOptimizer {
             });
             actions.push(Action {
                 action_type: ActionType::Transfer.as_str().to_string(),
-                amount: target.target_balance,
+                amount: target_f64,
                 reason: "调拨至资金池".to_string(),
                 expected_return: 0.0,
                 risk: RiskLevel::Low.as_str().to_string(),
             });
-        } else if current < target.min_balance {
-            let deficit = target.min_balance - current;
+        } else if current < min_f64 {
+            let deficit = min_f64 - current;
             actions.push(Action {
                 action_type: ActionType::Borrow.as_str().to_string(),
                 amount: deficit,
@@ -1083,8 +1093,8 @@ impl LiquidityOptimizer {
                 risk: RiskLevel::Medium.as_str().to_string(),
             });
         } else {
-            let near_max = (current - target.target_balance).abs();
-            if near_max > target.target_balance * 0.1 {
+            let near_max = (current - target_f64).abs();
+            if near_max > target_f64 * 0.1 {
                 actions.push(Action {
                     action_type: ActionType::Hedge.as_str().to_string(),
                     amount: current * 0.3,
@@ -1117,8 +1127,9 @@ impl LiquidityOptimizer {
         for action in actions {
             total += action.expected_return;
         }
-        if current > target.max_balance {
-            total += (current - target.max_balance) * 0.03;
+        let max_f64 = target.max_balance.to_f64().unwrap_or(0.0);
+        if current > max_f64 {
+            total += (current - max_f64) * 0.03;
         }
         total
     }
@@ -1944,6 +1955,10 @@ mod tests {
     use serde::Serialize;
     use serde_json::Value;
 
+    fn d(v: f64) -> Decimal {
+        v.to_string().parse::<Decimal>().unwrap_or(Decimal::ZERO)
+    }
+
     fn roundtrip<T: Serialize + for<'de> Deserialize<'de>>(item: &T) {
         let json = serde_json::to_string(item).unwrap();
         let v1: Value = serde_json::from_str(&json).unwrap();
@@ -2002,7 +2017,7 @@ mod tests {
             name: "集团现金池".into(),
             pool_type: "physical".into(),
             currency: "CNY".into(),
-            balance: 1000000.0,
+            balance: d(1000000.0),
             entities: vec!["A".into(), "B".into()],
             created_at: Utc::now(),
         };
@@ -2015,7 +2030,7 @@ mod tests {
             id: Uuid::new_v4(),
             pool_id: Uuid::new_v4(),
             entity_id: "Entity-A".into(),
-            amount: 500000.0,
+            amount: d(500000.0),
             percentage: 50.0,
             allocated_at: Utc::now(),
         };
@@ -2028,7 +2043,7 @@ mod tests {
             id: Uuid::new_v4(),
             from_pool: Uuid::new_v4(),
             to_pool: Uuid::new_v4(),
-            amount: 100000.0,
+            amount: d(100000.0),
             currency: "CNY".into(),
             reference: "TR-001".into(),
             status: "completed".into(),
@@ -2059,7 +2074,7 @@ mod tests {
             inflow: 100000.0,
             outflow: 80000.0,
             net: 20000.0,
-            closing_balance: 520000.0,
+            closing_balance: d(520000.0),
             confidence_interval: Some(serde_json::json!({"lower":18000,"upper":22000})),
         };
         roundtrip(&v);
@@ -2085,9 +2100,9 @@ mod tests {
         let v = LiquidityTarget {
             id: Uuid::new_v4(),
             entity_id: "Entity-A".into(),
-            min_balance: 100000.0,
-            max_balance: 500000.0,
-            target_balance: 300000.0,
+            min_balance: d(100000.0),
+            max_balance: d(500000.0),
+            target_balance: d(300000.0),
             currency: "CNY".into(),
         };
         roundtrip(&v);
@@ -2121,7 +2136,7 @@ mod tests {
     fn struct_allocation_item() {
         let v = AllocationItem {
             entity_id: "Entity-A".into(),
-            amount: 50000.0,
+            amount: d(50000.0),
             percentage: Some(50.0),
         };
         roundtrip(&v);
@@ -2275,9 +2290,9 @@ mod tests {
         LiquidityTarget {
             id: Uuid::new_v4(),
             entity_id: "E1".into(),
-            min_balance: min,
-            max_balance: max,
-            target_balance: t,
+            min_balance: d(min),
+            max_balance: d(max),
+            target_balance: d(t),
             currency: "CNY".into(),
         }
     }
