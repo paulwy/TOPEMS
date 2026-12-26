@@ -44,9 +44,15 @@ name: CI Heavy
 #   的 Rust 作业，把 30 台重活池占满（实测 30/30 忙、单 PR 200+ 分钟才能收敛），反过来
 #   拖住真正改了 Rust 的 PR。`rust` 过滤已覆盖 `lib/**`、`svc/**`、`Cargo.toml`、
 #   `Cargo.lock`、`rust-toolchain*`、`.cargo/**`——脚本与工作流改动动不了 Rust 编译结果。
-#   仍保留 `ci` 依赖的两类：cargo-deny / rust-audit（`deny.toml` 在 ci 过滤里，安全策略
-#   变更必须触发）、以及 db-tests / openapi-spec-gate / runtime-sql-contract-gate /
-#   migration-test（它们的输入含 `scripts/ci/**` 基线如 spec-floor.json，见各自注释）。
+#   db-tests 同批收窄为 `rust || migration`：它实跑 `scripts/db/*`、`scripts/migration/*`、
+#   `database/*`（都在 migration 过滤里），`scripts/ci/init-test-db.sh` 只出现在注释里、
+#   并没有被调用。2026-12-26 实测：只改 `scripts/pr-merge.sh` 的 #2258 排上这条 120 分钟作业，
+#   2 小时全花在冷编译上（`Finished test profile in 12m54s` 后又两次不同 feature 的重编译），
+#   到点被 `The job has exceeded the maximum execution time of 2h0m0s` 掐断 —— 脚本改动
+#   既动不了 DB 集成结论，又必然超时，等于把这类 PR 永久钉在 pending。
+#   仍保留 `ci` 依赖：cargo-deny / rust-audit（`deny.toml` 在 ci 过滤里，安全策略变更必须触发）、
+#   openapi-spec-gate（实跑 `scripts/ci/spec-floor-check.mjs` 等）、runtime-sql-contract-gate、
+#   migration-test（输入含 `scripts/ci/**` 基线，见各自注释）。
 # ────────────────────────────────────────────────────────────────────────────
 
 on:
@@ -1173,7 +1179,7 @@ jobs:
   db-tests:
     name: Gate · DB integration tests (db-tests feature)
     needs: changes
-    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.migration == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, io]
     # [2026-12-19] 75 -> 120：第 7 步是 10 次独立 cargo test（8 crate --lib + shared-auth 2 e2e），
     # 每次 feature 统一结果不同导致公共依赖重编译（crm 一轮就 35 分钟）。实测 2834 断言全绿、
