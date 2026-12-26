@@ -137,7 +137,9 @@ function runScan() {
     const key = `${domain}|${value}`;
     if (!samples.has(key)) samples.set(key, []);
     const arr = samples.get(key);
-    if (arr.length < 3) arr.push(where);
+    // 样本定位路径统一 POSIX 斜杠：Windows 本机 path.relative 会产出反斜杠，
+    // 与 Linux CI 生成的基线口径一致，避免重生基线时整文件路径分隔符翻转。
+    if (arr.length < 3) arr.push(where.replaceAll(path.sep, '/'));
   }
 
   function scan(files, patterns, bucket, side) {

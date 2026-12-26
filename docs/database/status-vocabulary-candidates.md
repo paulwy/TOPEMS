@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-24T07:31:34.365Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-25T02:29:05.616Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -250,7 +250,7 @@ completed(9)、**received**(7)、**confirmed**(6)、**planned**(6)、**created**
 | pm | 34 | 161 | 31 |
 | portal | 20 | 46 | 20（该 schema 无任何 status 约束） |
 | qms | 25 | 119 | 10 |
-| rd | 26 | 91 | 19 |
+| rd | 26 | 86 | 19 |
 | scm | 49 | 531 | 32 |
 | search | 1 | 1 | 1（该 schema 无任何 status 约束） |
 | server | 3 | 3 | 3（该 schema 无任何 status 约束） |
@@ -344,7 +344,7 @@ in_progress(23)、completed(18)、pending(13)、active(10)、open(10)、**resolv
 
 ### rd
 
-**completed**(17)、in_progress(8)、**active**(8)、**draft**(7)、pending(7)、**approved**(5)、**delayed**(5)、**planned**(4)、**achieved**(4)、**cancelled**(3)、**not_started**(3)、**planning**(3)、**paused**(2)、closed(2)、**rejected**(2)、failed(1)、**testing**(1)、**archived**(1)、**pending_approval**(1)、**inactive**(1)、open(1)、resolved(1)、**submitted**(1)、**under_review**(1)、**released**(1)、running(1)
+**completed**(16)、**active**(8)、in_progress(7)、**draft**(6)、pending(6)、**delayed**(5)、**planned**(4)、**approved**(4)、**achieved**(4)、**cancelled**(3)、**not_started**(3)、**planning**(3)、**paused**(2)、closed(2)、**rejected**(2)、failed(1)、**testing**(1)、**archived**(1)、**pending_approval**(1)、**inactive**(1)、open(1)、resolved(1)、**submitted**(1)、**under_review**(1)、**released**(1)、running(1)
 
 ### scm
 
