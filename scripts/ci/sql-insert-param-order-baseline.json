@@ -85,41 +85,6 @@
       ],
       "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
     },
-    "svc/crm/src/modules/sales_forecast.rs::87b606fc1cb1e24e::crm.sales_forecasts#1": {
-      "file": "svc/crm/src/modules/sales_forecast.rs",
-      "line": 234,
-      "table": "crm.sales_forecasts",
-      "placeholders": [
-        1,
-        2,
-        3,
-        4,
-        5,
-        8,
-        6,
-        7
-      ],
-      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
-    },
-    "svc/crm/src/modules/sales_forecast.rs::e63d0516639c92e2::crm.sales_forecasts#1": {
-      "file": "svc/crm/src/modules/sales_forecast.rs",
-      "line": 361,
-      "table": "crm.sales_forecasts",
-      "placeholders": [
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-        8,
-        11,
-        9,
-        10
-      ],
-      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
-    },
     "svc/erp/src/event_handlers/mod.rs::0d582f96d4bbec83::erp.receivables#1": {
       "file": "svc/erp/src/event_handlers/mod.rs",
       "line": 403,
@@ -232,29 +197,6 @@
         6,
         7,
         6
-      ],
-      "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
-    },
-    "svc/erp/src/modules/consolidation/internal_transactions.rs::c0daff75fc615399::erp.internal_transactions#1": {
-      "file": "svc/erp/src/modules/consolidation/internal_transactions.rs",
-      "line": 284,
-      "table": "erp.internal_transactions",
-      "placeholders": [
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-        8,
-        9,
-        14,
-        10,
-        11,
-        12,
-        11,
-        13
       ],
       "note": "2026-12-22 判据落地前的存量；改到该 INSERT 时须改回 $1..$n 与列清单同序并删掉本条"
     },
