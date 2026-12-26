@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T07:31:34.365Z",
+  "generated_at": "2026-12-26T12:22:28.404Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -7120,11 +7120,11 @@
     },
     "gis": {
       "value_count": 7,
-      "occurrences": 17,
+      "occurrences": 16,
       "values": [
         {
           "value": "active",
-          "count": 9,
+          "count": 8,
           "covered": true,
           "samples": [
             "apps/web/src/components/gis/BaseMapPage.tsx:79",
