@@ -252,3 +252,12 @@ systemd-drift.sh --host WS03      # 单台
 `systemd-apply.sh` 落盘前先校验源文件 sha256 与 manifest 一致（不符报 `SRC-BAD` 并拒装），所以
 「机器上被手改的文件」不会被当成基线回灌；`--apply` 前把原文件备份到 `/var/backups/topems-systemd/<ts>/`。
 退出码：`0` 一致或已修好、`1` dry-run 仍有差异或源不匹配、`2` 用法/环境错误。
+
+## provision-noble-runner.sh
+
+新 noble（24.04）发行版内的主机对齐脚本：aliyun apt 源、PGDG `noble-pgdg`、PG18/pgvector/client-18、
+Node 22.23.5 + pnpm 9.15.9、`tykj` 视角 Rust `nightly-2026-07-01`。`--check` 只读复核（不落变更），
+`--apply` 才写配置/安装。
+
+脚本**不做**发行版重建、`_work` 迁移、runner 重注册（人工停机窗口流程，见
+`docs/ops/runbooks/runner-noble-provision.md`）。钉版锚点改前先核对仓库 `rust-toolchain.toml`、根 `package.json`。
