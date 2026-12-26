@@ -49,13 +49,7 @@
   --border-hover: #3f3f46;
   --border-active: #52525b;
   --divider: rgba(255, 255, 255, 0.08);
-  /* 语义色浅底（对应 palette.X.50，暗色下为深底） */
-  --color-primary-lighter: #121e3f;
-  --color-secondary-lighter: #1d1841;
-  --color-success-lighter: #0d2927;
-  --color-warning-lighter: #2c221c;
-  --color-error-lighter: #2c1521;
-  --color-info-lighter: #0a243b;
+  /* 语义色浅底与前景统一在 semantic-surfaces.css 定义（见文件头），此处不再重复 */
 
   /* Accent — 琥珀（能量、主行动） */
   --amber-50: #fffbeb;
@@ -92,10 +86,10 @@
   --info-600: #2563eb;
 
   /* 语义色「当文字用」的取色档位（暗色面用亮阶） */
-  --success-text: #4ade80;
-  --warning-text: #fbbf24;
-  --error-text: #f87171;
-  --info-text: #60a5fa;
+  --success-text: var(--color-success-text);
+  --warning-text: var(--color-warning-text);
+  --error-text: var(--color-error-text);
+  --info-text: var(--color-info-text);
 
   /* 快捷别名 */
   --accent-primary: var(--amber-500);
@@ -263,22 +257,16 @@
   --border-hover: #d4d4d8;
   --border-active: #a1a1aa;
   --divider: rgba(0, 0, 0, 0.08);
-  /* 语义色浅底（对应 palette.X.50，暗色下为深底） */
-  --color-primary-lighter: #eef4ff;
-  --color-secondary-lighter: #f5f3ff;
-  --color-success-lighter: #f0fdf4;
-  --color-warning-lighter: #fffbeb;
-  --color-error-lighter: #fef2f2;
-  --color-info-lighter: #f0f9ff;
+  /* 语义色浅底见 semantic-surfaces.css */
 
   --accent-primary-text: var(--amber-700);
   --accent-secondary-text: var(--cyan-700);
   --accent-secondary-text-hover: var(--cyan-800);
 
-  --success-text: #15803d;
-  --warning-text: #b45309;
-  --error-text: #b91c1c;
-  --info-text: #1d4ed8;
+  --success-text: var(--color-success-text);
+  --warning-text: var(--color-warning-text);
+  --error-text: var(--color-error-text);
+  --info-text: var(--color-info-text);
 
   --glow-amber: 0 0 20px rgba(245, 158, 11, 0.18);
   --glow-cyan: 0 0 20px rgba(6, 182, 212, 0.18);
@@ -319,21 +307,15 @@
     --border-hover: #d4d4d8;
     --border-active: #a1a1aa;
     --divider: rgba(0, 0, 0, 0.08);
-    /* 语义色浅底（对应 palette.X.50，暗色下为深底） */
-    --color-primary-lighter: #eef4ff;
-    --color-secondary-lighter: #f5f3ff;
-    --color-success-lighter: #f0fdf4;
-    --color-warning-lighter: #fffbeb;
-    --color-error-lighter: #fef2f2;
-    --color-info-lighter: #f0f9ff;
+    /* 语义色浅底见 semantic-surfaces.css */
 
     --accent-primary-text: var(--amber-700);
     --accent-secondary-text: var(--cyan-700);
     --accent-secondary-text-hover: var(--cyan-800);
-    --success-text: #15803d;
-    --warning-text: #b45309;
-    --error-text: #b91c1c;
-    --info-text: #1d4ed8;
+    --success-text: var(--color-success-text);
+    --warning-text: var(--color-warning-text);
+    --error-text: var(--color-error-text);
+    --info-text: var(--color-info-text);
     /* 层级阴影（亮色）*/
     --elevation-card: 0 1px 2px rgba(2, 6, 23, 0.06), 0 4px 12px rgba(2, 6, 23, 0.05);
     --elevation-card-hover: 0 4px 12px rgba(2, 6, 23, 0.1), 0 12px 32px rgba(2, 6, 23, 0.08);
