@@ -2026,29 +2026,63 @@ jobs:
           # 长跑门禁的汇总绝不能比被它汇总的作业更宽松：本该跑的核心作业只要不是 success
           # （含 skipped / cancelled / failure / timed_out），就判红，宁可重跑一次。
           #
-          # 核心集合按改动类别分档，与各作业自己的 if 对齐（别把「按设计跳过」也判红）：
-          #   rust 有改动 → rust-smoke / rust-lint / cargo-check / rust-test 全要 success
-          #   只有 ci 改动 → cargo-deny / rust-audit / openapi-spec-gate /
-          #     runtime-sql-contract-gate / migration-test 全要 success
-          #     （2026-12-26 起 rust 编译链路只认 rust 改动，`scripts/**`、`.github/**`
-          #      类改动按设计不再拉起 Rust Smoke / Lint / Cargo Check，故这四条不进核心集合；
-          #      但上面五条 `ci` 依赖作业在 ci-only PR 上**真会跑**，必须进核心集合 ——
-          #      否则整轮 runner 掉线、五条全 cancelled 时也会判绿，等于给必过 check 开口子）
-          PUSHED_BRANCH="${{ github.event_name == 'push' && github.ref_type == 'branch' }}"
+          # 核心集合：**逐作业**镜像每个 needs 作业自己的 if —— 该作业本该跑，就要求它的 result
+          # 必须是 success（skipped / cancelled / failure / timed_out 一律算未通过）。
+          #
+          # 2026-12-26 评审口径：不要再手工按「rust 档 / ci 档」两分。两分法只覆盖「仅 rust」与
+          # 「仅 ci」，而 rust+ci 同时命中（`svc/**` + `scripts/**`，本仓最常见）、仅 migration、
+          # 仅 docs_contract 这三类真跑组合都会漏判 —— 漏判等于这些作业整组被 cancelled 时
+          # Heavy Verdict 仍判绿，而它是本地闸门的必过 check。
+          #
+          # 维护规则：改任何一条作业的 if 时，同步改下面同名的 want 行，两边条件必须一一对应。
+          # 按设计不在 PR 上跑的（mes-online-check / rust-coverage 只在 schedule·dispatch，
+          # push 到分支时整组跳过）由判据自然排除，不是漏项；hrm-setup-smoke 只认 hrm 改动。
+          EVENT="${{ github.event_name }}"
+          REF="${{ github.ref }}"
+          REFTYPE="${{ github.ref_type }}"
           SKIP_RUST="${{ inputs.skip_rust == true }}"
           RUST_CHANGED="${{ needs.changes.outputs.rust == 'true' }}"
           CI_CHANGED="${{ needs.changes.outputs.ci == 'true' }}"
+          MIG_CHANGED="${{ needs.changes.outputs.migration == 'true' }}"
+          DOCS_CHANGED="${{ needs.changes.outputs.docs_contract == 'true' }}"
+          HRM_CHANGED="${{ needs.changes.outputs.hrm == 'true' }}"
+
+          PUSH_BRANCH=false; [ "$EVENT" = "push" ] && [ "$REFTYPE" = "branch" ] && PUSH_BRANCH=true
+          NOT_PUSH_BRANCH=true; [ "$PUSH_BRANCH" = "true" ] && NOT_PUSH_BRANCH=false
+          # openapi-spec-gate 的 if 允许 push 到 main（别的分支的 push 不算）
+          SPEC_ALLOWED="$NOT_PUSH_BRANCH"; [ "$EVENT" = "push" ] && [ "$REF" = "refs/heads/main" ] && SPEC_ALLOWED=true
+          # pull_request / schedule / workflow_dispatch 才会点亮这批作业；push 到分支按设计整组跳过
+          PR_OR_MANUAL=false; case "$EVENT" in pull_request|schedule|workflow_dispatch) PR_OR_MANUAL=true ;; esac
+          SCHED_OR_DISPATCH=false; case "$EVENT" in schedule|workflow_dispatch) SCHED_OR_DISPATCH=true ;; esac
+          NO_SKIP=true; [ "$SKIP_RUST" = "true" ] && NO_SKIP=false
+          RUST_OR_CI=false; { [ "$RUST_CHANGED" = "true" ] || [ "$CI_CHANGED" = "true" ]; } && RUST_OR_CI=true
+          RUST_OR_MIG=false; { [ "$RUST_CHANGED" = "true" ] || [ "$MIG_CHANGED" = "true" ]; } && RUST_OR_MIG=true
+          MIG_OR_CI=false; { [ "$MIG_CHANGED" = "true" ] || [ "$CI_CHANGED" = "true" ]; } && MIG_OR_CI=true
+          RUST_DOCS_CI=false; { [ "$RUST_CHANGED" = "true" ] || [ "$DOCS_CHANGED" = "true" ] || [ "$CI_CHANGED" = "true" ]; } && RUST_DOCS_CI=true
+
+          and_all() { for v in "$@"; do [ "$v" = "true" ] || { echo false; return 0; }; done; echo true; }
+
           CORE_RESULTS=""
-          if [ "$PUSHED_BRANCH" != "true" ] && [ "$SKIP_RUST" != "true" ]; then
-            if [ "$RUST_CHANGED" = "true" ]; then
-              CORE_RESULTS="${{ needs.rust-smoke.result }} ${{ needs.rust-lint.result }} ${{ needs.cargo-check.result }} ${{ needs.rust-test.result }}"
-            elif [ "$CI_CHANGED" = "true" ]; then
-              # 只有脚本 / 工作流 / deny.toml 类改动：Rust 编译链路整组按设计跳过，
-              # 但下面五条 `ci` 依赖作业真会跑（见各 job 的 `if`），必须计入核心集合，
-              # 不能置空 —— 置空等于让「五条全 cancelled」也判绿。
-              CORE_RESULTS="${{ needs.cargo-deny.result }} ${{ needs.rust-audit.result }} ${{ needs.openapi-spec-gate.result }} ${{ needs.runtime-sql-contract-gate.result }} ${{ needs.migration-test.result }}"
-            fi
-          fi
+          CORE_BAD=""
+          want() {  # $1=作业名  $2=result  $3=是否本该跑(true/false)
+            [ "$3" = "true" ] || return 0
+            CORE_RESULTS="$CORE_RESULTS $1=$2"
+            [ "$2" = "success" ] || CORE_BAD="$CORE_BAD $1=$2"
+          }
+          want rust-smoke                "${{ needs.rust-smoke.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED" "$NO_SKIP")"
+          want rust-lint                 "${{ needs.rust-lint.result }}"                 "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED" "$NO_SKIP")"
+          want cargo-check               "${{ needs.cargo-check.result }}"               "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED" "$NO_SKIP")"
+          want cargo-test                "${{ needs.cargo-test.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED")"
+          want rust-test                 "${{ needs.rust-test.result }}"                 "$(and_all "$PR_OR_MANUAL" "$RUST_CHANGED" "$NO_SKIP")"
+          want rust-coverage             "${{ needs.rust-coverage.result }}"             "$(and_all "$SCHED_OR_DISPATCH" "$RUST_OR_CI" "$NO_SKIP")"
+          want rust-audit                "${{ needs.rust-audit.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_OR_CI" "$NO_SKIP")"
+          want cargo-deny                "${{ needs.cargo-deny.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_OR_CI" "$NO_SKIP")"
+          want mes-online-check          "${{ needs.mes-online-check.result }}"          "$(and_all "$SCHED_OR_DISPATCH" "$RUST_OR_CI" "$NO_SKIP")"
+          want db-tests                  "${{ needs.db-tests.result }}"                  "$(and_all "$PR_OR_MANUAL" "$RUST_OR_MIG" "$NO_SKIP")"
+          want openapi-spec-gate         "${{ needs.openapi-spec-gate.result }}"         "$(and_all "$SPEC_ALLOWED" "$RUST_DOCS_CI")"
+          want runtime-sql-contract-gate "${{ needs.runtime-sql-contract-gate.result }}" "$(and_all "$PR_OR_MANUAL" "$RUST_OR_CI" "$NO_SKIP")"
+          want migration-test            "${{ needs.migration-test.result }}"            "$(and_all "$PR_OR_MANUAL" "$MIG_OR_CI")"
+          want hrm-setup-smoke           "${{ needs.hrm-setup-smoke.result }}"           "$(and_all "$PR_OR_MANUAL" "$HRM_CHANGED" "$NO_SKIP")"
           FAILED=false
           CANCELLED=0
           TOTAL=0
@@ -2058,10 +2092,6 @@ jobs:
               failure|timed_out) FAILED=true ;;
               cancelled) CANCELLED=$((CANCELLED + 1)) ;;
             esac
-          done
-          CORE_BAD=""
-          for r in $CORE_RESULTS; do
-            [ "$r" = "success" ] || CORE_BAD="$CORE_BAD $r"
           done
           {
             echo "## CI Heavy · 长跑汇总"
@@ -2083,7 +2113,7 @@ jobs:
             echo "| Migration Up-Down-Up | ${{ needs.migration-test.result }} |"
             echo "| HRM Setup API smoke | ${{ needs.hrm-setup-smoke.result }} |"
             echo ""
-            echo "本该真跑的核心作业：${CORE_RESULTS:-（无 —— push 到分支 / skip_rust / 无 rust·ci 改动）}"
+            echo "本该真跑的核心作业（作业=结果）：${CORE_RESULTS:-（无 —— push 到分支且无相关改动 / skip_rust / 无相关过滤命中）}"
             [ -z "$CORE_BAD" ] || echo "未通过的核心作业：${CORE_BAD}"
             echo "本 workflow 为 cancel-in-progress: false —— PR 上不会被新 push 打断。"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -2140,6 +2170,8 @@ jobs:
             exit 1
           fi
           if [ "$CANCELLED" -gt 0 ] && [ $((CANCELLED * 2)) -ge "$TOTAL" ]; then
+            # 第二层兜底：核心集合已按逐作业判据覆盖「本该跑」的那批（其中任一 cancelled 即红），
+            # 这一层只兜「按设计跳过也占 TOTAL」时整轮报废的情形（runner 大面积掉线）。
             echo "❌ ${CANCELLED}/${TOTAL} 长跑门禁被取消（整轮未判定，不能当绿）" >&2
             exit 1
           fi
