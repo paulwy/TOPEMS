@@ -5,7 +5,7 @@
     "本文件的每一次变更都必须在 PR 里说明为什么动池子（加机器/换标签/下线）。"
   ],
   "generated_from": "GET /repos/paulwy/TOPEMS/actions/runners?per_page=100",
-  "generated_at": "2026-12-24T09:16:20Z",
+  "generated_at": "2026-12-26T08:45:00Z",
   "total_count": 47,
   "base_labels": [
     "self-hosted",
@@ -64,6 +64,18 @@
         "topems-ws08"
       ],
       "required": true
+    },
+    "spec": {
+      "count": 5,
+      "hosts": [
+        "topems-ws03",
+        "topems-ws04",
+        "topems-ws07",
+        "topems-ws09",
+        "topems-ws10"
+      ],
+      "required": false,
+      "note": "OpenAPI spec 门禁专用，每宿主 1 条；workflow 引用随 #2276（ci-heavy.yml）落地后再转 required:true"
     }
   },
   "runners": [
@@ -144,6 +156,7 @@
       "host": "topems-ws03",
       "labels": [
         "io",
+        "spec",
         "topems-ci"
       ]
     },
@@ -208,6 +221,7 @@
       "host": "topems-ws04",
       "labels": [
         "io",
+        "spec",
         "topems-ci"
       ]
     },
@@ -274,6 +288,7 @@
       "host": "topems-ws07",
       "labels": [
         "heavy",
+        "spec",
         "topems-ci"
       ]
     },
@@ -340,6 +355,7 @@
       "host": "topems-ws09",
       "labels": [
         "heavy",
+        "spec",
         "topems-ci"
       ]
     },
@@ -468,6 +484,7 @@
       "host": "topems-ws10",
       "labels": [
         "io",
+        "spec",
         "tail",
         "topems-ci"
       ]
@@ -487,6 +504,11 @@
       "rule": "RL-5",
       "subject": "lane-1==lane-2",
       "reason": "lane-1 与 lane-2 覆盖完全相同的 10 台（ws03-01..04 + ws10-01..06）。是有意共池还是标签漏摘尚未确认，暂豁免以免接入当天判红；确认后应当二选一"
+    },
+    {
+      "rule": "RL-3",
+      "subject": "spec",
+      "reason": "2026-12-26 spec 专用池先于 workflow 引用上线（#2276 把 W6-C 切到 spec 标签）；合入后删本条豁免，并给 pool_labels.spec 置 required:true"
     }
   ]
 }

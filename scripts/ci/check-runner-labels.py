@@ -274,15 +274,29 @@ def check_api_level(inv: Inventory, api: dict) -> list[Finding]:
             f"基线需要同步（否则容量规划按幽灵机器算）",
             subject=name,
         ))
+    required_pools = {k for k, v in inv.pool_labels.items() if v.get("required")}
     for name in sorted(set(actual) & set(declared)):
         a = {l for l in actual[name] if l.lower() not in BASE_LABELS}
         d = {l for l in declared[name] if l.lower() not in BASE_LABELS}
         if a != d:
-            out.append(Finding(
-                SEVERITY_WARN, "RL-9",
-                f"`{name}` 标签漂移：API={sorted(a)} inventory={sorted(d)}",
-                subject=name,
-            ))
+            # RL-9 分方向判：加标签只是「未登记」，摘标签会直接砍掉一个池的可用槽。
+            # 2026-12-26 tail 从 14 台被静默摘到 2 台，必过检查 ci-fast（push 走 tail）当场排不到机器；
+            # 只报 WARN 的版本没人看见，所以「摘掉 required 池标签」定为 ERROR。
+            removed_required = (d - a) & required_pools
+            if removed_required:
+                out.append(Finding(
+                    SEVERITY_ERROR, "RL-9",
+                    f"`{name}` 标签被摘：API={sorted(a)} inventory={sorted(d)}；"
+                    f"被摘的 {sorted(removed_required)} 属 required 池 —— 引用它的 job 会永远 queued，"
+                    f"GitHub 不会为「排不到机器」标红",
+                    subject=name,
+                ))
+            else:
+                out.append(Finding(
+                    SEVERITY_WARN, "RL-9",
+                    f"`{name}` 标签漂移：API={sorted(a)} inventory={sorted(d)}",
+                    subject=name,
+                ))
     if api.get("total_count") not in (None, len(inv.runners)):
         out.append(Finding(
             SEVERITY_INFO, "RL-10",
@@ -441,6 +455,26 @@ def selftest() -> int:
         api["runners"][1], api["runners"][2]]}
     ok("RL-9 标签漂移应报 WARN",
        any(f.rule == "RL-9" and f.subject == "h-01" for f in check_api_level(inv8, api_drift)))
+    # 反证：摘掉 required 池的标签必须判红（tail 14→2 的形态），只加标签仍只是 WARN
+    inv8r = _mini_inventory(
+        runners=[
+            {"name": "h-01", "labels": ["topems-ci", "io", "tail"]},
+            {"name": "h-02", "labels": ["topems-ci", "io", "tail"]},
+        ],
+        pool_labels={"io": {"count": 2, "required": True}, "tail": {"count": 2, "required": True}},
+    )
+    api_strip = {"total_count": 2, "runners": [
+        {"name": "h-01", "labels": [{"name": "topems-ci"}, {"name": "io"}]},
+        {"name": "h-02", "labels": [{"name": "topems-ci"}, {"name": "io"}, {"name": "tail"}]}]}
+    ok("RL-9 required 池被摘标签应报 ERROR",
+       any(f.rule == "RL-9" and f.subject == "h-01" and f.level == SEVERITY_ERROR
+           for f in check_api_level(inv8r, api_strip)))
+    api_both = {"total_count": 2, "runners": [
+        {"name": "h-01", "labels": [{"name": "topems-ci"}, {"name": "io"}, {"name": "tail"}, {"name": "extra"}]},
+        {"name": "h-02", "labels": [{"name": "topems-ci"}, {"name": "io"}, {"name": "tail"}]}]}
+    ok("RL-9 只加未登记标签仍应报 WARN（不阻断）",
+       any(f.rule == "RL-9" and f.subject == "h-01" and f.level == SEVERITY_WARN
+           for f in check_api_level(inv8r, api_both)))
 
     # 用真实 fixture 文件验证 inventory 能被加载且规则不崩
     ok("_edit_distance 基本正确", _edit_distance("hevy", "heavy") == 1)

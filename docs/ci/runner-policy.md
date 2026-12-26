@@ -21,6 +21,7 @@
 | `tail` | `[self-hosted, linux, x64, topems-ci, tail]` | 14 | 2 个收尾作业：`ci-fast`、`quality-gate`（§3.3） |
 | `lane-1` | `[self-hosted, linux, x64, topems-ci, lane-1]` | 10 | 7 个长静态门禁（§4.1） |
 | `lane-2` | `[self-hosted, linux, x64, topems-ci, lane-2]` | 10 | 15 个分钟级静态门禁（§4.2） |
+| `spec` | `[self-hosted, linux, x64, topems-ci, spec]` | 5 | **OpenAPI spec 门禁专用**：2026-12-26 起每宿主 1 条（ws03-07 / ws04-07 / ws07-04 / ws09-06 / ws10-13），承接 `W6-C · spec`；`#2276` 把该 job 从共享 `lane-2` 切过来后转 `required: true`。此前的形态是 spec 与 15 条分钟级门禁抢同一批 `lane-2`，队列一深就先丢 spec（`runner=null` + `cancelled`） |
 | `rust` | `[self-hosted, linux, x64, topems-ci, rust]` | 6 | **Rust Tests 专用子集**（核数由宿主 cgroup `CPUQuota` 决定、不承诺机型，见 `runner-hardening.md` 坑 E）。2026-12-25 `#2205` 起 `ci-heavy.yml` 的 `rust-test` 已显式 `runs-on: …, rust`，不再是零引用，`check-runner-labels.py` 的 RL-3 豁免同 PR 收掉、该档 `required` 转 `true` |
 
 按宿主看实际标签组合（2026-12-24）：
