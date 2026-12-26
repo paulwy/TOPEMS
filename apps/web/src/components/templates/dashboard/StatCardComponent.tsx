@@ -1,7 +1,8 @@
 import { designTokens } from '@topems/tokens';
 import styles from './StatCardComponent.module.css';
 import React from 'react';
-import { Box, Card, CardContent, Skeleton, Typography, Chip, Stack } from '@mui/material';
+import { Box, Card, CardContent, Typography, Chip, Stack } from '@mui/material';
+import { SkeletonLine, SkeletonStatValue } from '../../common/SkeletonPrimitives';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import type { StatCard as StatCardType } from './types';
 import i18n from '@/i18n';
@@ -134,11 +135,11 @@ export const StatCardComponent: React.FC<StatCardType & { loading?: boolean }> =
             )}
             {loading ? (
               <>
-                <Skeleton
+                <SkeletonStatValue
                   width={80}
                   height={32}
                 />
-                <Skeleton
+                <SkeletonLine
                   width={60}
                   height={20}
                 />

@@ -14,7 +14,6 @@ import {
   CardContent,
   Menu,
   MenuItem,
-  Skeleton,
   IconButton,
   LinearProgress,
   Button,
@@ -22,6 +21,7 @@ import {
 } from '@mui/material';
 import i18n from '@/i18n';
 import type { SxProps, Theme } from '@mui/material/styles';
+import { SkeletonBlock, SkeletonLine } from './SkeletonPrimitives';
 import {
   TrendingUp,
   TrendingDown,
@@ -967,8 +967,12 @@ export const ChartCard: React.FC<ChartCardProps> = ({
       <CardContent sx={{ p: 3 }}>
         {loading ? (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Skeleton sx={{ width: '33%', height: 16 }} />
-            <Skeleton sx={{ width: '100%', height, borderRadius: 'var(--radius-md, 8px)' }} />
+            <SkeletonLine width='33%' />
+            <SkeletonBlock
+              width='100%'
+              height={height}
+              radius='md'
+            />
           </Box>
         ) : error ? (
           <Box

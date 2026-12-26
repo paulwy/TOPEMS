@@ -7,10 +7,10 @@ import {
   Divider,
   useTheme,
   useMediaQuery,
-  Skeleton,
 } from '@mui/material';
 import i18n from '@/i18n';
 import type { SxProps, Theme } from '@mui/material/styles';
+import { SkeletonLine } from './SkeletonPrimitives';
 import { Copy, Check } from 'lucide-react';
 
 interface DescriptionItem {
@@ -97,7 +97,7 @@ const DescriptionList: React.FC<DescriptionListProps> = ({
                 {item.label}
               </Typography>
               {item.loading ? (
-                <Skeleton
+                <SkeletonLine
                   width={120}
                   height={24}
                 />
@@ -176,7 +176,7 @@ const DescriptionList: React.FC<DescriptionListProps> = ({
                 {colIndex === 0 && (
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flex: 1 }}>
                     {item.loading ? (
-                      <Skeleton
+                      <SkeletonLine
                         width={120}
                         height={24}
                       />
