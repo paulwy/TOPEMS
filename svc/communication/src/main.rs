@@ -298,8 +298,8 @@ async fn main() -> anyhow::Result<()> {
                 .delete(im::remove_member),
         )
         .route("/im/rooms/{id}/read", post(im::mark_messages_read))
-        .route("/im/rooms/{id}/mute", post(im::mute_room))
-        .route("/im/rooms/{id}/pin", post(im::pin_message))
+        .route("/im/rooms/{id}/mute", put(im::mute_room))
+        .route("/im/messages/{id}/pin", post(im::pin_message))
         .route(
             "/im/messages/{id}",
             put(im::update_message).delete(im::delete_message),

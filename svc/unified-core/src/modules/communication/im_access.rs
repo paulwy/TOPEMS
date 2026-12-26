@@ -122,18 +122,34 @@ struct CacheEntry {
     expires_at: Instant,
 }
 
+/// 缓存条目上限：每个 (tenant, room, user) 一条，长期运行下不能无界增长。
+pub const IM_ACCESS_CACHE_MAX_ENTRIES: usize = 8192;
+
 /// 短 TTL 缓存包装：委托内层 checker 回源，命中未过期直接复用。
+///
+/// 容量治理：条目数达上限时先清理过期项，仍超则整体清空（全部回源，保守而非放行）。
 pub struct CachedImAccessChecker {
     inner: Arc<dyn ImAccessChecker>,
     ttl: Duration,
+    max_entries: usize,
     cache: RwLock<HashMap<(Uuid, Uuid, String), CacheEntry>>,
 }
 
 impl CachedImAccessChecker {
     pub fn new(inner: Arc<dyn ImAccessChecker>, ttl: Duration) -> Arc<Self> {
+        Self::with_capacity(inner, ttl, IM_ACCESS_CACHE_MAX_ENTRIES)
+    }
+
+    /// 带容量上限构造（上限至少为 1）。
+    pub fn with_capacity(
+        inner: Arc<dyn ImAccessChecker>,
+        ttl: Duration,
+        max_entries: usize,
+    ) -> Arc<Self> {
         Arc::new(Self {
             inner,
             ttl,
+            max_entries: max_entries.max(1),
             cache: RwLock::new(HashMap::new()),
         })
     }
@@ -156,13 +172,26 @@ impl ImAccessChecker for CachedImAccessChecker {
         }
 
         let allowed = self.inner.check(tenant, room_id, user_id).await;
-        self.cache.write().await.insert(
+        let now = Instant::now();
+        let mut cache = self.cache.write().await;
+        if cache.len() >= self.max_entries {
+            cache.retain(|_, entry| entry.expires_at > now);
+            if cache.len() >= self.max_entries {
+                tracing::debug!(
+                    entries = cache.len(),
+                    "IM 房间成员缓存触顶且无可清理项，整体清空后回源"
+                );
+                cache.clear();
+            }
+        }
+        cache.insert(
             key,
             CacheEntry {
                 allowed,
-                expires_at: Instant::now() + self.ttl,
+                expires_at: now + self.ttl,
             },
         );
+        drop(cache);
         allowed
     }
 }
@@ -230,5 +259,24 @@ mod tests {
         let _ = cached.check(TENANT, ROOM, "u1").await;
         let _ = cached.check(TENANT, ROOM, "u2").await;
         assert_eq!(calls.load(Ordering::Relaxed), 2);
+    }
+
+    #[tokio::test]
+    async fn cache_is_bounded_when_full() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let stub = Arc::new(StubChecker {
+            allowed: true,
+            calls: calls.clone(),
+        });
+        let cached = CachedImAccessChecker::with_capacity(stub, Duration::from_secs(60), 2);
+        let _ = cached.check(TENANT, ROOM, "u1").await;
+        let _ = cached.check(TENANT, ROOM, "u2").await;
+        // 触顶且无过期项 → 清空后写入，条数不超过上限
+        let _ = cached.check(TENANT, ROOM, "u3").await;
+        assert!(cached.cache.read().await.len() <= 2);
+        // 清空后 u1 需重新回源
+        let before = calls.load(Ordering::Relaxed);
+        let _ = cached.check(TENANT, ROOM, "u1").await;
+        assert!(calls.load(Ordering::Relaxed) > before);
     }
 }

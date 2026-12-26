@@ -212,13 +212,6 @@ pub async fn send_location_message(
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
         return ApiResponse::from(TopemsError::Internal("数据库事务不可用".to_string()));
     };
-    let mut scope = match db.scope_with(txn).await {
-        Ok(scope) => scope,
-        Err(e) => {
-            tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return ApiResponse::from(TopemsError::Internal("数据库事务不可用".to_string()));
-        }
-    };
     // 使用 parse_coordinates 校验坐标格式（必须为 {lat,lng}/{lat,lon}/全名键对象）
     let (lat, lon) = match parse_coordinates(&payload.coordinates) {
         Some(coords) => coords,
@@ -234,6 +227,35 @@ pub async fn send_location_message(
     let sender_id = match claims.user_id() {
         Ok(id) => id,
         Err(e) => return ApiResponse::from(TopemsError::from(e)),
+    };
+
+    let ctx = match crate::im::im_ctx(&claims) {
+        Ok(c) => c,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+    // communication.core_location_messages 没有 tenant_id，也没有表级 RLS，
+    // 跨租户隔离只能靠会话归属反查：先按 im_rooms（RLS 已按租户过滤）做
+    // 「房间存在 + 当前用户是成员」校验，再落库，否则任意用户可往任意 chat_id 写。
+    {
+        let conn: &mut sqlx::PgConnection = &mut **txn;
+        if let Err((code, msg)) =
+            crate::im_service::require_room_access(conn, payload.chat_id, ctx.user_id, ctx.system)
+                .await
+        {
+            return match code {
+                404 => ApiResponse::not_found(&msg),
+                403 => ApiResponse::forbidden(&msg),
+                _ => ApiResponse::from(TopemsError::Internal(msg)),
+            };
+        }
+    }
+
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 RLS 事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("数据库事务不可用".to_string()));
+        }
     };
 
     let msg = match sqlx::query_as::<_, LocationMessage>(only_own_schema_query!(
@@ -326,11 +348,9 @@ async fn check_geofence_triggers(
 
 /// 房间位置消息列表
 ///
-/// 已 Bearer 认证，但 handler 未取 Claims、未校验当前用户是该房间成员（缺对象级
-/// 归属授权）；`communication:read` 不在 core_permissions 种子字典（该 crate 只登记了
-/// `communication:admin`），写上去等于宣称一个运行时不存在、库里也没有的码。
-/// 故注解按真实门写成仅 JWT；台账登记在 `blocked`（class `member-check-pending`），
-/// 补齐 `require_room_access` 成员校验后迁移 `jwt_only`。
+/// 已 Bearer 认证，并校验当前用户是该房间成员（`require_room_access`）：
+/// `core_location_messages` 没有 `tenant_id`、也没有表级 RLS，跨租户隔离只能靠
+/// 会话归属反查，成员校验是这条链路唯一的授权门。
 #[utoipa::path(
     get,
     security(("BearerAuth" = [])),
@@ -346,6 +366,7 @@ async fn check_geofence_triggers(
 pub async fn list_location_messages(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
     Path(chat_id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
     let mut txn_guard = txn_arc.lock().await;
@@ -353,6 +374,22 @@ pub async fn list_location_messages(
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
         return ApiResponse::from(TopemsError::Internal("数据库事务不可用".to_string()));
     };
+    let ctx = match crate::im::im_ctx(&claims) {
+        Ok(c) => c,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+    {
+        let conn: &mut sqlx::PgConnection = &mut **txn;
+        if let Err((code, msg)) =
+            crate::im_service::require_room_access(conn, chat_id, ctx.user_id, ctx.system).await
+        {
+            return match code {
+                404 => ApiResponse::not_found(&msg),
+                403 => ApiResponse::forbidden(&msg),
+                _ => ApiResponse::from(TopemsError::Internal(msg)),
+            };
+        }
+    }
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {

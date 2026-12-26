@@ -1106,9 +1106,9 @@ pub async fn mute_room(
 }
 
 #[utoipa::path(
-    put,
+    post,
     security(("BearerAuth" = [])),
-    path = "/im/rooms/{id}/pin",
+    path = "/im/messages/{id}/pin",
     tag = "Auto-Backfill",
     params(
         ("id" = String, Path, description = "id"),
@@ -1122,7 +1122,7 @@ pub async fn pin_message(
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
 ) -> Response {
-    let _c = match im_ctx(&claims) {
+    let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
     };
@@ -1139,7 +1139,20 @@ pub async fn pin_message(
         return fail((500, "数据库事务上下文缺失".to_string()));
     };
     let conn: &mut sqlx::PgConnection = &mut **txn;
-    match svc::pin_message(conn, message_id, pinned).await {
+    // 置顶是消息维度的动作：先定位消息所属房间，再做房间访问与管理员校验，
+    // 避免只按 message_id 更新导致任意同租户用户置顶他人消息。
+    let room_id = match svc::message_room_id(conn, message_id).await {
+        Ok(v) => v,
+        Err(e) => return fail(e),
+    };
+    let role = match svc::require_room_access(conn, room_id, c.user_id, c.system).await {
+        Ok(r) => r,
+        Err(e) => return fail(e),
+    };
+    if !role.as_deref().map(svc::is_manager_public).unwrap_or(false) {
+        return fail((403, "只有聊天室管理员可以置顶消息".to_string()));
+    }
+    match svc::pin_message(conn, room_id, message_id, pinned).await {
         Ok(v) => ok(v, "设置成功"),
         Err(e) => fail(e),
     }
@@ -1198,7 +1211,7 @@ pub async fn search_messages(
         Ok(c) => c,
         Err(e) => return fail(e),
     };
-    let _room_id = match svc::parse_uuid("聊天室 ID", &id) {
+    let room_id = match svc::parse_uuid("聊天室 ID", &id) {
         Ok(v) => v,
         Err(e) => return fail(e),
     };
@@ -1211,7 +1224,10 @@ pub async fn search_messages(
         return fail((500, "数据库事务上下文缺失".to_string()));
     };
     let conn: &mut sqlx::PgConnection = &mut **txn;
-    match svc::search_messages(conn, c.user_id, c.system, keyword, limit).await {
+    if let Err(e) = svc::require_room_access(conn, room_id, c.user_id, c.system).await {
+        return fail(e);
+    }
+    match svc::search_messages(conn, room_id, c.user_id, c.system, keyword, limit).await {
         Ok(v) => ok(v, "查询成功"),
         Err(e) => fail(e),
     }

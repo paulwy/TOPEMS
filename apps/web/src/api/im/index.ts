@@ -454,8 +454,9 @@ export const imApi = {
   muteChatRoom: async (chatId: string): Promise<ApiResponse<unknown>> => {
     return apiClient.im.put<unknown>(`/rooms/${chatId}/mute`);
   },
-  pinChatRoom: async (chatId: string): Promise<ApiResponse<unknown>> => {
-    return apiClient.im.put<unknown>(`/rooms/${chatId}/pin`);
+  // POST /im/messages/{id}/pin：置顶/取消置顶消息（仅聊天室 owner/admin 或超管）
+  pinMessage: async (messageId: string, pinned = true): Promise<ApiResponse<unknown>> => {
+    return apiClient.im.post<unknown>(`/messages/${messageId}/pin`, { pinned });
   },
 };
 
