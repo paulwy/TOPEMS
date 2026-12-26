@@ -6,6 +6,8 @@
 # 不做 enable / disable / start / restart / stop：新配置对"下一次启动"生效，
 # 在跑 job 不受影响。
 #
+# path 以 / 开头时视为绝对路径（脚本类，如 /usr/local/bin/xxx.sh），否则相对 /etc/systemd/system。
+#
 # 用法：
 #   systemd-apply.sh --src <含 ops/runner 的目录>            # 体检（默认）
 #   systemd-apply.sh --src <dir> --apply                     # 落盘
@@ -68,7 +70,10 @@ while IFS=$'\t' read -r path hosts want src; do
     badsrc=$((badsrc+1)); continue
   fi
 
-  tfile="$SYSD/$path"
+  case "$path" in
+    /*) tfile="$path" ;;
+    *)  tfile="$SYSD/$path" ;;
+  esac
   if [ ! -e "$tfile" ]; then
     state=MISSING; miss=$((miss+1))
   else
@@ -84,7 +89,15 @@ while IFS=$'\t' read -r path hosts want src; do
       mkdir -p "$BAK/$(dirname "$path")"
       cp -a "$tfile" "$BAK/$path"
     fi
-    if install -D -m 0644 -o root -g root "$sfile" "$tfile"; then
+    case "$tfile" in
+      *.service|*.timer|*.conf) _m=0644 ;;
+      *) _m=0755 ;;
+    esac
+    case "$tfile" in
+      /home/tykj/*) _o=tykj; _g=tykj ;;
+      *)            _o=root; _g=root ;;
+    esac
+    if install -D -m "$_m" -o "$_o" -g "$_g" "$sfile" "$tfile"; then
       wrote=$((wrote+1)); changed+=("$path")
     else
       echo "WRITE-FAIL $tfile" >&2; badsrc=$((badsrc+1))
@@ -93,7 +106,7 @@ while IFS=$'\t' read -r path hosts want src; do
 done < "$MANIFEST"
 
 if [ "$wrote" -gt 0 ]; then
-  systemctl daemon-reload && echo "已写入 $wrote 个文件到 $SYSD，daemon-reload 完成（未 enable/restart，新配置对下次启动生效）"
+  systemctl daemon-reload && echo "已写入 $wrote 个文件（unit/drop-in 落 $SYSD，脚本落各自绝对路径），daemon-reload 完成（未 enable/restart，新配置对下次启动生效）"
   echo "备份：$BAK"
 else
   echo "合计 ok=$ok drift=$drift missing=$miss src_bad=$badsrc｜$([ "$APPLY" -eq 1 ] && echo "已 apply，无需写入" || echo "dry-run，未改动任何文件")"

@@ -20,6 +20,19 @@ KEEP_DAYS=60
 MIN_FREE_GB=5
 FAIL_ALERT=3          # 连续几轮下载失败才叫人（避免 GitHub 抖动时刷屏）
 MAX_NEW=${MAX_NEW:-60}  # 每轮最多新下载几个 run：7 天全量回填 ~950 个，一轮干完会跑几十倍于 timer 周期
+
+# gh token 只取一次：fetch() 每次下载都要用，原先是 $(gh auth token) 在循环里反复起进程（单轮最多 60 次），
+# 且不加超时——gh 卡在 token 刷新时 curl 还没启动就挂住，只能靠 timer 侧 TimeoutStartSec 兜底。
+# 取不到 token 时直接判该 run 失败，不再白跑 3 轮 curl（每轮 -m 180，最坏 540s + 30s sleep）。
+# 注意：必须「函数内赋值全局变量」，不能用 tok=$(gh_token) 取回显——
+# $(...) 会开子 shell，缓存赋值只留在子 shell 里，父 shell 依然为空，每次调用都要重起 gh 进程
+# （2026-12-26 实测：两种写法第 1、2 次分别为 55ms / 54ms，证明回显法缓存无效）。
+GH_TOKEN_CACHE=""
+gh_token_init(){
+  [ -n "$GH_TOKEN_CACHE" ] && return 0
+  GH_TOKEN_CACHE=$(timeout 30 gh auth token 2>/dev/null) || GH_TOKEN_CACHE=""
+  [ -n "$GH_TOKEN_CACHE" ]
+}
 say(){ echo "$(date '+%F %T') $*" >> "$LOG"; }
 notify(){             # notify <文本>：读 env 文件里的 TOPEMS_WEBHOOK，没有就只记日志
   local hook=""
@@ -54,9 +67,10 @@ fetch(){                     # fetch <run_id> <conclusion> <force 0|1>
   if [ "$force" != "1" ] && done_ok "$id"; then return 0; fi
   ym=$(date '+%Y-%m'); file="$ROOT/$ym/$id-$concl.zip"
   mkdir -p "$ROOT/$ym"; tmp="$file.part"
+  if ! gh_token_init; then say "FAIL $id 取不到 gh token（超时/未登录），本轮跳过"; return 1; fi
   for n in 1 2 3; do
     if curl -sL --fail -m 180 -o "$tmp" \
-         -H "Authorization: Bearer $(gh auth token)" \
+         -H "Authorization: Bearer $GH_TOKEN_CACHE" \
          "https://api.github.com/repos/$REPO/actions/runs/$id/logs" 2>/dev/null && [ -s "$tmp" ]; then
       sz=$(stat -c %s "$tmp" 2>/dev/null || echo 0)
       if [ "$sz" -lt 1024 ]; then     # 空 zip = 这个 run 没有 job 日志，别留个假文件
@@ -87,7 +101,7 @@ fetch(){                     # fetch <run_id> <conclusion> <force 0|1>
 
 if [ "${1:-}" = "--run" ] && [ -n "${2:-}" ]; then
   force=0; [ "${3:-}" = "--force" ] && force=1
-  concl=$(gh api "repos/$REPO/actions/runs/$2" --jq .conclusion 2>/dev/null); concl=${concl:-unknown}
+  concl=$(timeout 60 gh api "repos/$REPO/actions/runs/$2" --jq .conclusion 2>/dev/null); concl=${concl:-unknown}
   fetch "$2" "$concl" "$force"; rc=$?
   say "on-demand run=$2 force=$force rc=$rc"; exit $rc
 fi
@@ -98,7 +112,7 @@ tot=0; new=0; empty=0; fail=0; list_fail=0; capped=0
 for d in 6 5 4 3 2 1 0; do
   day_from=$(date -u -d "$d days ago" '+%Y-%m-%dT00:00:00Z')
   day_to=$(date -u -d "$((d-1)) days ago" '+%Y-%m-%dT00:00:00Z')
-  if ! runs=$(gh api --paginate "repos/$REPO/actions/runs?per_page=100&created=$day_from..$day_to" \
+  if ! runs=$(timeout 300 gh api --paginate "repos/$REPO/actions/runs?per_page=100&created=$day_from..$day_to" \
         --jq '.workflow_runs[] | select(.status=="completed") | select(.conclusion=="failure" or .conclusion=="cancelled" or .conclusion=="timed_out" or .conclusion=="startup_failure") | "\(.id)\t\(.conclusion)"' 2>/dev/null); then
     say "FAIL 列表拉取失败 $day_from..$day_to（gh token / 网络）"
     list_fail=1; break

@@ -97,8 +97,9 @@ WS04 是 183B 仓库版。已把 7 台刷成仓库版，8 台 sha 统一为 `2d6
 
 ## 漂移比对基线
 
-`systemd-manifest.tsv` 记录每个 unit / drop-in 的期望 sha256 与部署宿主（51 行 / 49 文件 / 8 台 186 个实际文件）。
-改动 unit 后必须同步更新该文件，否则 `systemd-drift.sh` 会报 `DRIFT`。
+`systemd-manifest.tsv` 记录每个 unit / drop-in / 被 systemd 调用脚本的期望 sha256 与部署宿主
+（78 行 / 78 文件 / 8 台 271 个实际文件；`path` 以 `/` 开头表示脚本的绝对路径）。
+改动 unit 或脚本后必须同步更新该文件，否则 `systemd-drift.sh` 会报 `DRIFT`。
 
 ```bash
 sudo install -m 644 ops/runner/systemd-manifest.tsv /etc/topems/
