@@ -3,13 +3,14 @@
 > 目标：消灭金额在数据库、Rust 实体、DTO/API 三层之间的类型漂移，让"钱"在整个系统里有唯一语义：金额用 `Decimal`，比率/分数/阈值用 `f64`，互不串用。
 > 依据：2026-12-26 对 hardening 迁移 `20261221205000_data_layer_hardening_tx.sql`（111 个金额列 / 62 表改 `numeric(18,4)`）与 Rust 模型字段的对照复核。
 > 同类约定：日期时间见 `date-type-convention.md`。
+> 出参口径：2026-12-26 owner 拍板——金额出参为 **JSON 字符串**（`Decimal` 默认序列化，详见 §3.3），入参 number/字符串双收。
 
 ## 1. 分层契约（一句话版）
 
 ```
 数据库列            Rust 实体                  Rust DTO / API
 ─────────          ─────────                ─────────────
-numeric(18,4)  →   Decimal / Option<Decimal> → Decimal / Option<Decimal>（serde 输出 JSON number）
+numeric(18,4)  →   Decimal / Option<Decimal> → Decimal / Option<Decimal>（serde 输出 JSON string）
 double precision → f64                       → f64（仅限比率/分数/阈值，非金额）
 （禁止）金额列用 float8/double/real            （禁止）实体金额用 f64
 ```
@@ -54,8 +55,10 @@ double precision → f64                       → f64（仅限比率/分数/阈
 ### 3.3 Rust DTO / API 层
 
 - 入参、出参的金额字段直接声明 `Decimal` / `Option<Decimal>`，与实体同类型，全链透传；**不在出参边界 `.to_f64()`、`.to_f64_retain()` 转回浮点**。
-- 序列化：workspace 仅启用 `serde`（未开 `serde-str`），`Decimal` 序列化为 JSON **number**，前端 openapi 金额契约为 `number`；不输出字符串，也不为此自行加 `serde-str`。
-- 入参接受 number；前端传十进制字面量即可。若后续对账/凭证场景需要杜绝前端浮点传入，再评估入参兼容 string，属单独决策，不在首批。
+- 序列化（出参）：金额以 JSON **字符串** 出网。workspace 只开 `rust_decimal` 的 `serde`、未开 `serde-float`，该组合下的默认实现就是 `serialize_str`（`rust_decimal/src/serde.rs` 的 `#[cfg(not(feature = "serde-float"))] impl Serialize for Decimal`），无需逐字段加 `serialize_with`。
+- **禁止开启 `serde-float`，禁止用 `serde_with` 变体或 DTO 边界 `.to_f64()` 把金额出参改成 number**：`serde-float` 的实现是 `to_f64().unwrap()`，值超 f64 范围会 panic；且 `numeric(18,4)` 的 18 位总精度本就超出 f64 的 15–17 位有效十进制位，改回 number 等于把精度收口的收益在最后一步丢掉。
+- openapi 侧同口径：`utoipa` 只开 `decimal`，该 feature 把 `Decimal` 映射为 schema `String`；`decimal_float` 与之互斥且映射 `Number`，不得启用，也不得用 `value_type = "number"` 逐字段覆盖。前端 `apps/web/src/api/**` 的金额字段类型写 `number | string`，读值一律先经 `parseMoney()` 解析再参与运算（字符串直接做 `+` 会变成拼接）。
+- 入参：`Decimal` 的 `Deserialize` 走 `deserialize_any`，number 与字符串都接受，前端传十进制字面量即可；入参不强制改成字符串。
 - 比率/分数/阈值字段保持 `f64` 出参；增长率等派生比率在 `Decimal` 域算完，**最后一步**才转 `f64` 用于展示（参照 `financial_reports` 的 `decimal_growth_rate`）。
 
 ### 3.4 计算与边界
@@ -77,4 +80,4 @@ double precision → f64                       → f64（仅限比率/分数/阈
 | DB 金额列 | hardening 迁移 111 列 / 62 表改为 `numeric(18,4)` | 迁移已落地 |
 | Rust 模型 | 复核确认 34 处运行期解码路径类型滞后于迁移（finance 24，其余 erp / rd / pdm / scm） | 按文件分批迁移中 |
 | 既有先例 | `svc/pm` 的 `Budget` / `BudgetItem` 实体 + Request 全链 `Decimal`；finance 事件入站金额已全链 `Decimal` | 作为新代码参照 |
-| 序列化契约 | 前端 openapi 金额字段均为 `number`；`Decimal` 经 `serde` 输出 number | 兼容，无需前端配套改动 |
+| 序列化契约 | `Decimal` 默认序列化为 JSON 字符串（未开 `serde-float`）；utoipa `decimal` ⇒ schema `String`；前端金额类型写 `number \| string` | 后端无需改动；前端需配套 `parseMoney()` 解析 |
