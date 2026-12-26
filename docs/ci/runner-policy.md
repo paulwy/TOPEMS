@@ -304,9 +304,10 @@ worker 从没 spawn。**墙钟不是判据**（上表 603~719s 都有），`step
 **处置拆两条轨**（与 `#2058` 台账口径一致）：
 
 - **轨一 · 判 infra**：只认结构证据，且判据**只有一个源头**——`scripts/pr-infra-report.sh`
-  （`VERDICT=infra|code|unknown|none`）。规则：`failure` 且（已结算步骤为空 **或** 只剩 `Set up job`）
+  （`VERDICT=infra|code|cascade|unknown|none`）。规则：`failure` 且（已结算步骤为空 **或** 只剩 `Set up job`）
   → `infra`；注解/日志命中基础设施特征串 → `infra`；步骤读不到 → `unknown`（**无证据，不判 infra**）；
-  其余 → `code`。
+  汇总 job（`ci-fast` / `Quality Gate` / `Heavy Verdict`）→ `cascade`（下游有红、这一层无结论）；
+  其余 → `code`。只剩汇总失败时 `VERDICT=cascade`，动作同样是「重跑下游」，不是查 diff。
 - **轨二 · 必须 rerun**：判 infra 只说明「这是基础设施故障」，**不产生该门禁的结论**。命中后
   `ci-fast` 会在日志、annotation（`title=infra-red`）和 Step Summary 里写明「未取得门禁结论」，
   并要求 `gh run rerun --failed`；rerun 绿了才算跑过。
