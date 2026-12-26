@@ -13,10 +13,15 @@ impl TemplateService {
 
     /// 服务不持连接池：读写一律用调用方传入的请求事务（`RlsTxnCell` 独占的那条连接，
     /// GUC 由 tenant 中间件在事务内设好），提交/回滚交请求中间件统一收尾。
-    pub async fn list_templates(&self, scope: &mut ScopedTxn<'_>) -> Result<Vec<Template>> {
+    pub async fn list_templates(
+        &self,
+        scope: &mut ScopedTxn<'_>,
+        tenant_id: Uuid,
+    ) -> Result<Vec<Template>> {
         let rows = sqlx::query_as::<_, Template>(
-            r#"SELECT id, tenant_id, name, category, description, content, content_type, fields, is_enabled, is_default, created_by, created_at, updated_at FROM public.core_doc_templates WHERE deleted_at IS NULL ORDER BY name"#,
+            r#"SELECT id, tenant_id, name, category, description, content, content_type, fields, is_enabled, is_default, created_by, created_at, updated_at FROM public.core_doc_templates WHERE deleted_at IS NULL AND tenant_id = $1 ORDER BY name"#,
         )
+        .bind(tenant_id)
         .fetch_all(&mut *scope)
         .await?;
         Ok(rows)
@@ -25,11 +30,13 @@ impl TemplateService {
     pub async fn get_template(
         &self,
         scope: &mut ScopedTxn<'_>,
+        tenant_id: Uuid,
         template_id: Uuid,
     ) -> Result<Option<Template>> {
         let row = sqlx::query_as::<_, Template>(
-            r#"SELECT id, tenant_id, name, category, description, content, content_type, fields, is_enabled, is_default, created_by, created_at, updated_at FROM public.core_doc_templates WHERE deleted_at IS NULL AND id = $1"#,
+            r#"SELECT id, tenant_id, name, category, description, content, content_type, fields, is_enabled, is_default, created_by, created_at, updated_at FROM public.core_doc_templates WHERE deleted_at IS NULL AND tenant_id = $1 AND id = $2"#,
         )
+        .bind(tenant_id)
         .bind(template_id)
         .fetch_optional(&mut *scope)
         .await?;
@@ -120,10 +127,15 @@ impl TemplateService {
         Ok(result.rows_affected() > 0)
     }
 
-    pub async fn list_categories(&self, scope: &mut ScopedTxn<'_>) -> Result<Vec<String>> {
+    pub async fn list_categories(
+        &self,
+        scope: &mut ScopedTxn<'_>,
+        tenant_id: Uuid,
+    ) -> Result<Vec<String>> {
         let rows = sqlx::query_scalar::<_, String>(
-            r#"SELECT DISTINCT category FROM public.core_doc_templates WHERE deleted_at IS NULL AND category IS NOT NULL ORDER BY category"#,
+            r#"SELECT DISTINCT category FROM public.core_doc_templates WHERE deleted_at IS NULL AND tenant_id = $1 AND category IS NOT NULL ORDER BY category"#,
         )
+        .bind(tenant_id)
         .fetch_all(&mut *scope)
         .await?;
         Ok(rows)

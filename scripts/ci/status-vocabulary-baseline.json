@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T07:31:34.365Z",
+  "generated_at": "2026-12-25T08:34:14.978Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -11160,7 +11160,7 @@
     },
     "unified-core": {
       "value_count": 26,
-      "occurrences": 193,
+      "occurrences": 195,
       "values": [
         {
           "value": "active",
@@ -11168,8 +11168,8 @@
           "covered": false,
           "samples": [
             "svc/unified-core/src/middleware/versioning.rs:830",
-            "svc/unified-core/src/modules/doc/services/governance.rs:443",
-            "svc/unified-core/src/modules/doc/services/governance.rs:552"
+            "svc/unified-core/src/modules/doc/services/governance.rs:453",
+            "svc/unified-core/src/modules/doc/services/governance.rs:562"
           ]
         },
         {
@@ -11177,7 +11177,7 @@
           "count": 21,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/doc/services/governance.rs:763",
+            "svc/unified-core/src/modules/doc/services/governance.rs:773",
             "svc/unified-core/src/modules/flow/approval.rs:364",
             "svc/unified-core/src/modules/flow/approval.rs:487"
           ]
@@ -11234,12 +11234,12 @@
         },
         {
           "value": "draft",
-          "count": 6,
+          "count": 7,
           "covered": false,
           "samples": [
             "svc/unified-core/src/modules/doc/models.rs:230",
-            "svc/unified-core/src/modules/flow/form_instance.rs:632",
-            "svc/unified-core/src/modules/flow/form_instance.rs:841"
+            "svc/unified-core/src/modules/doc/services/document.rs:1254",
+            "svc/unified-core/src/modules/flow/form_instance.rs:632"
           ]
         },
         {
@@ -11263,6 +11263,16 @@
           ]
         },
         {
+          "value": "published",
+          "count": 5,
+          "covered": false,
+          "samples": [
+            "svc/unified-core/src/modules/doc/models.rs:153",
+            "svc/unified-core/src/modules/doc/services/document.rs:1197",
+            "svc/unified-core/src/modules/flow/form.rs:628"
+          ]
+        },
+        {
           "value": "failed",
           "count": 4,
           "covered": false,
@@ -11270,16 +11280,6 @@
             "svc/unified-core/src/modules/audit/login_status.rs:17",
             "svc/unified-core/src/modules/automation/mod.rs:1869",
             "svc/unified-core/src/modules/iam/auth.rs:143"
-          ]
-        },
-        {
-          "value": "published",
-          "count": 4,
-          "covered": false,
-          "samples": [
-            "svc/unified-core/src/modules/doc/models.rs:153",
-            "svc/unified-core/src/modules/flow/form.rs:628",
-            "svc/unified-core/src/modules/flow/models.rs:494"
           ]
         },
         {
@@ -11298,7 +11298,7 @@
           "covered": false,
           "samples": [
             "svc/unified-core/src/modules/automation/mod.rs:1098",
-            "svc/unified-core/src/modules/doc/services/governance.rs:913",
+            "svc/unified-core/src/modules/doc/services/governance.rs:923",
             "svc/unified-core/src/modules/flow/workflow_instance_status.rs:39"
           ]
         },
@@ -11326,7 +11326,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/doc/services/governance.rs:551",
+            "svc/unified-core/src/modules/doc/services/governance.rs:561",
             "svc/unified-core/src/modules/menu/menu_status.rs:21"
           ]
         },
