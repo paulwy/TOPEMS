@@ -549,18 +549,33 @@ pub async fn mute_room(
     Ok(json!({ "room_id": room_id, "is_muted": muted }))
 }
 
+/// 消息所属聊天室（未软删）。按消息做操作前先取房间，再走 require_room_access，
+/// 避免只按 message_id 更新造成跨房间越权。
+pub async fn message_room_id(conn: &mut PgConnection, message_id: Uuid) -> ImResult<Uuid> {
+    sqlx::query_scalar::<_, Uuid>(
+        "SELECT room_id FROM communication.im_messages WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(message_id)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(db_err)?
+    .ok_or_else(|| (404, "消息不存在".to_string()))
+}
+
 pub async fn pin_message(
     conn: &mut PgConnection,
+    room_id: Uuid,
     message_id: Uuid,
     pinned: bool,
 ) -> ImResult<Value> {
     let row = sqlx::query(
         "UPDATE communication.im_messages SET is_pinned = $2, updated_at = now()
-         WHERE id = $1 AND deleted_at IS NULL
+         WHERE id = $1 AND deleted_at IS NULL AND room_id = $3
          RETURNING id, room_id, sender_id, sender_name, content, message_type, is_pinned, created_at, updated_at",
     )
     .bind(message_id)
     .bind(pinned)
+    .bind(room_id)
     .fetch_optional(&mut *conn)
     .await
     .map_err(db_err)?;
@@ -570,6 +585,7 @@ pub async fn pin_message(
 
 pub async fn search_messages(
     conn: &mut PgConnection,
+    room_id: Uuid,
     user_id: Uuid,
     system: bool,
     keyword: &str,
@@ -581,13 +597,15 @@ pub async fn search_messages(
                 m.is_pinned, m.created_at, m.updated_at
          FROM communication.im_messages m
          WHERE m.deleted_at IS NULL
-           AND m.content ILIKE $1
-           AND ($2::boolean OR EXISTS (
+           AND m.room_id = $1
+           AND m.content ILIKE $2
+           AND ($3::boolean OR EXISTS (
                  SELECT 1 FROM communication.im_room_members rm
-                 WHERE rm.room_id = m.room_id AND rm.user_id = $3))
+                 WHERE rm.room_id = m.room_id AND rm.user_id = $4))
          ORDER BY m.created_at DESC
-         LIMIT $4",
+         LIMIT $5",
     )
+    .bind(room_id)
     .bind(&like)
     .bind(system)
     .bind(user_id)
