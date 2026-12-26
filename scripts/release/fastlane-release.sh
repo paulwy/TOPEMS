@@ -266,8 +266,14 @@ if [ -n "$PENDING" ]; then
     fi
   done
   if [ -n "$BLOCKED" ]; then
+    # 快车道不持有破坏性审批通路（--allow-destructive 只接受单版本、且要变更单票据）。
+    # 这里不做自动放行，只把「谁来跑、跑什么」写进跳过原因，省掉一次查文档。
+    blocked_first="$(printf '%s' $BLOCKED | awk '{print $1}')"
     log "破坏性/未豁免迁移，停下等人工窗口：$BLOCKED"
-    die_skip destructive_migration "迁移含破坏性语句（${BLOCKED}），自动发布不越过迁移窗口"
+    log "人工窗口入口（逐版本，一次一个 --allow-destructive）："
+    log "  PROD_CHANGE_TICKET=<变更单号> bash scripts/migration/apply-forward.sh --prod --db topems_prod \\"
+    log "    --only=<待应用版本列表> --allow-destructive=${blocked_first}"
+    die_skip destructive_migration "迁移含破坏性语句（${BLOCKED}），自动发布不越过迁移窗口；按 FASTLANE 日志给出的人工入口开窗"
   fi
   [ "$MODE" = "check" ] && die_skip check_mode "待应用迁移 ${PENDING}（check 模式不执行）"
 
