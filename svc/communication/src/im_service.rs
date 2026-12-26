@@ -194,9 +194,11 @@ pub async fn create_room(
     let mut ids: Vec<Uuid> = Vec::with_capacity(member_ids.len() + 1);
     ids.push(user_id);
     for m in member_ids {
-        if !ids.contains(m) {
-            ids.push(*m);
+        // 跳过 nil UUID 与重复项：脏入参不应写进成员表（该行不对应任何用户）
+        if m.is_nil() || ids.contains(m) {
+            continue;
         }
+        ids.push(*m);
     }
     sqlx::query(
         "INSERT INTO communication.im_room_members (tenant_id, room_id, user_id, role)

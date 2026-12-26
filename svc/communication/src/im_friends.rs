@@ -759,7 +759,10 @@ async fn insert_im_notification(
     }
 }
 
-/// 解除好友：软删双向两行；幂等（原本不存在也返回 removed=false）。
+/// 解除好友：软删双向两行，并清理双方好友分组里的该成员关联；幂等（原本不存在也返回 removed=false）。
+///
+/// 分组关联不随好友关系软删：不清理会让 `im_contact_group_members` 残留已非好友的人，
+/// `GET /im/contact-groups` 的 member_ids/member_count 与实际好友集合不一致。
 pub async fn remove_friend(
     conn: &mut PgConnection,
     tenant_id: Uuid,
@@ -768,9 +771,24 @@ pub async fn remove_friend(
 ) -> ImResult<Value> {
     let removed_a = soft_delete_one(conn, tenant_id, me, friend_user_id).await?;
     let removed_b = soft_delete_one(conn, tenant_id, friend_user_id, me).await?;
+    // 双向清理：我的分组移除对方，对方的分组移除我。
+    let removed_group_members = sqlx::query(
+        "DELETE FROM communication.im_contact_group_members
+         WHERE tenant_id = $1
+           AND ((user_id = $2 AND friend_user_id = $3)
+                OR (user_id = $3 AND friend_user_id = $2))",
+    )
+    .bind(tenant_id)
+    .bind(me)
+    .bind(friend_user_id)
+    .execute(&mut *conn)
+    .await
+    .map_err(db_err)?
+    .rows_affected();
     Ok(json!({
         "removed": removed_a || removed_b,
         "friend_user_id": friend_user_id,
+        "removed_group_members": removed_group_members,
     }))
 }
 
