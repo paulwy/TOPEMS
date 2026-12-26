@@ -1215,6 +1215,8 @@ jobs:
     # [2026-12-19] 75 -> 120：第 7 步是 10 次独立 cargo test（8 crate --lib + shared-auth 2 e2e），
     # 每次 feature 统一结果不同导致公共依赖重编译（crm 一轮就 35 分钟）。实测 2834 断言全绿、
     # 76 分钟仍卡在编译，按日志推算全量约 100-110 分钟。
+    # [2026-12-27] 120 -> 180（owner 授权）：合并成 3 次调用后冷编实测 103m56s，加上宿主 io 池
+    # 争抢与 setup 步骤，120 分钟不够；180 是当前 CI 超时上限，不再上调。
     timeout-minutes: 180
     # 数据库改用 runner 宿主机上的 PostgreSQL 18（8 台机器统一 18.7 + pgvector，
     # template1 也已装 vector，sqlx::test 复制模板库可用）：不再起 docker service 容器，
@@ -1350,9 +1352,17 @@ jobs:
           set -euo pipefail
           RUNNER_DSN="postgres://topems_db_test:${DB_TEST_PASSWORD}@localhost:5432/${DB_TEST_NAME}"
           export TEST_DATABASE_URL="$RUNNER_DSN"
-          # [2026-12-19] 一次调用覆盖 8 个 crate 的 --lib。原实现用 for 循环逐 crate 调 cargo test，
+          # [2026-12-19] 一次调用覆盖 9 个 crate 的 --lib。原实现用 for 循环逐 crate 调 cargo test，
           # 共 10 次；每次调用的 feature 统一结果不同，公共依赖被反复重编译（实测 topems-crm 一轮
           # 单独占 35 分钟，整步 100 分钟仍跑不完 —— 测试本身每组不到 1 秒）。合并后依赖图只建一次。
+          #
+          # [2026-12-27] 三次调用必须共用同一份 feature 解析结果，否则公共依赖被整份重编译。
+          # 实测（#2254 job 160635526759，topems-ws04-01）：①--lib 九 crate union 冷编 103m56s；
+          # ②只把 feature 从 9 个 union 收窄成 topems-hrm/db-tests，又整份重编 68m17s（日志里 546 条
+          # Compiling），两次合计直接顶满 180 分钟上限被 cancel —— 测试本体累计不到 1 秒。
+          # 所以三次调用统一用 FEATURES：②③只是多编一个 test target 二进制（外加该 crate 的
+          # dev-dependencies），依赖产物复用①。改这里务必保持三次的 --features 完全一致。
+          FEATURES="topems-shared-auth/db-tests,topems-crm/db-tests,topems-scm/db-tests,topems-wms/db-tests,topems-mes/db-tests,topems-erp/db-tests,topems-finance/db-tests,topems-unified-core/db-tests,topems-hrm/db-tests"
           cargo test \
             -p topems-shared-auth \
             -p topems-crm \
@@ -1363,16 +1373,16 @@ jobs:
             -p topems-finance \
             -p topems-unified-core \
             -p topems-hrm \
-            --features topems-shared-auth/db-tests,topems-crm/db-tests,topems-scm/db-tests,topems-wms/db-tests,topems-mes/db-tests,topems-erp/db-tests,topems-finance/db-tests,topems-unified-core/db-tests,topems-hrm/db-tests \
+            --features "$FEATURES" \
             --lib -- --test-threads=4
           # hrm 的发薪 handler 分支用例是集成测试文件（tests/），--lib 跑不到，单独一次：
           # 只编译 hrm 的 test target，公共依赖复用上一步（同 feature 集合）。
           cargo test -p topems-hrm \
-            --features topems-hrm/db-tests \
+            --features "$FEATURES" \
             --test payroll_calculate_db_tests -- --test-threads=4
           # 共享认证的 RLS 端到端文件使用 sqlx::test 临时库，单独跑，仍以非超级用户连接。
           cargo test -p topems-shared-auth \
-            --features topems-shared-auth/db-tests \
+            --features "$FEATURES" \
             --test permission_backfill_e2e --test rls_middleware_e2e -- --test-threads=4
 
   # ──────────────────────────────────────────────────────────────────────────
