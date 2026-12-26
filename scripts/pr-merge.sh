@@ -96,10 +96,13 @@ required_contexts() {
     fi
   fi
   if [[ -z "$prot" ]]; then
-    # 回落清单必须与 GitHub 侧真实 required 一致，否则脚本报「闸门通过」、合并 API 直接拒。
-    # 2026-12-26 #2194 现场：只回 ci-fast，脚本输出 `✓ CI 全绿（43 项）→ 闸门通过`，
-    # 而 `PUT /pulls/2194/merge` 回 `Required status check "Heavy Verdict · 长跑汇总" is expected.`
-    # —— Heavy Verdict 由 ci-heavy.yml 的长跑作业拉起，是 required 里的第二个 context。
+    # 回落清单（本地口径）。**注意：它现在严于平台**——2026-12-26 核对 `main-protect`
+    # ruleset 时，平台的 required_status_checks 只有 `ci-fast`（Heavy Verdict 不在其中），
+    # 而本脚本仍要求 `Heavy Verdict · 长跑汇总`，即走脚本合并比走 UI 更严。
+    # 历史上平台曾同时要求两者（2026-12-26 #2194 现场：只回 ci-fast 时
+    # `PUT /pulls/2194/merge` 回 `Required status check "Heavy Verdict · 长跑汇总" is expected.`），
+    # 后来 ruleset 迁移把这组 required 丢了；「是否把 Heavy Verdict 也加回平台」待 owner 拍板，
+    # 在拍板前保持本地严、平台宽，宁严勿松。
     printf '%s\n' "ci-fast" "Heavy Verdict · 长跑汇总"
   else
     printf '%s\n' "$prot"
@@ -393,9 +396,9 @@ if [[ "$SELFTEST" -eq 1 ]]; then
   unset TOPEMS_REQUIRED_CONTEXTS
   st_dflt=$(REPO=fixture required_contexts | paste -sd, -)
   if [[ "$st_dflt" == "ci-fast,Heavy Verdict · 长跑汇总" ]]; then
-    printf '  ✓ %-28s → %s\n' "回落清单与平台 required 一致" "$st_dflt"
+    printf '  ✓ %-28s → %s\n' "回落清单（本地严于平台：平台现仅 ci-fast）" "$st_dflt"
   else
-    printf '  ✗ %-28s → %s（期望 ci-fast,Heavy Verdict · 长跑汇总）\n' "回落清单与平台 required 一致" "$st_dflt"; ST_FAIL=1
+    printf '  ✗ %-28s → %s（期望 ci-fast,Heavy Verdict · 长跑汇总）\n' "回落清单（本地严于平台：平台现仅 ci-fast）" "$st_dflt"; ST_FAIL=1
   fi
   TOPEMS_REQUIRED_CONTEXTS="ci-fast"
   # 放行门禁的收紧判据（非绿态默认拒绝，本地替代要显式开关 + 满 60 分钟）
