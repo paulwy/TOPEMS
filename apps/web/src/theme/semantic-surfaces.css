@@ -33,6 +33,23 @@
   /* 页面纵向节奏：模块之间 24px，模块内相邻区块 16px */
   --layout-section-gap: var(--space-6);
   --layout-block-gap: var(--space-4);
+
+  /* 语义状态色：浅底 + 前景成对使用（暗色下浅底是深色、前景是亮色）。
+     与 --surface-* 同理，放在这里而不是 redesign-tokens.css ——
+     后者只被部分组件局部 import，未加载该 chunk 的路由上取值会失效。 */
+  --color-primary-lighter: #121e3f;
+  --color-secondary-lighter: #1d1841;
+  --color-success-lighter: #0d2927;
+  --color-warning-lighter: #2c221c;
+  --color-error-lighter: #2c1521;
+  --color-info-lighter: #0a243b;
+
+  --color-primary-text: #93c5fd;
+  --color-secondary-text: #c4b5fd;
+  --color-success-text: #4ade80;
+  --color-warning-text: #fbbf24;
+  --color-error-text: #f87171;
+  --color-info-text: #60a5fa;
 }
 
 /* 浅色模式 */
@@ -42,6 +59,20 @@
   --surface-2: #f4f4f5;
   --surface-3: #e4e4e7;
   --surface-4: #d4d4d8;
+
+  --color-primary-lighter: #eef4ff;
+  --color-secondary-lighter: #f5f3ff;
+  --color-success-lighter: #f0fdf4;
+  --color-warning-lighter: #fffbeb;
+  --color-error-lighter: #fef2f2;
+  --color-info-lighter: #f0f9ff;
+
+  --color-primary-text: #1d4ed8;
+  --color-secondary-text: #6d28d9;
+  --color-success-text: #15803d;
+  --color-warning-text: #b45309;
+  --color-error-text: #b91c1c;
+  --color-info-text: #1d4ed8;
 }
 
 /* 兜底：html 上没有 data-theme 时（首屏脚本未执行、微前端内嵌、单测环境），
@@ -53,5 +84,19 @@
     --surface-2: #f4f4f5;
     --surface-3: #e4e4e7;
     --surface-4: #d4d4d8;
+
+    --color-primary-lighter: #eef4ff;
+    --color-secondary-lighter: #f5f3ff;
+    --color-success-lighter: #f0fdf4;
+    --color-warning-lighter: #fffbeb;
+    --color-error-lighter: #fef2f2;
+    --color-info-lighter: #f0f9ff;
+
+    --color-primary-text: #1d4ed8;
+    --color-secondary-text: #6d28d9;
+    --color-success-text: #15803d;
+    --color-warning-text: #b45309;
+    --color-error-text: #b91c1c;
+    --color-info-text: #1d4ed8;
   }
 }
