@@ -5347,5 +5347,5 @@ backfilled_legacy_versions:
     status: to_apply
     ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261209120000）"
     effect: "删除 ai.ai_settings 上与主键完全重复的唯一约束 ai_settings_tenant_id_key。该表以 tenant_id 单列为主键（每租户一行设置），历史上又建了一个同列同谓词同表达式的 UNIQUE，等于同一列两棵完全相同的 B 树；DROP CONSTRAINT 后仅保留主键，唯一性语义不变，写入少维护一棵索引。不改表结构、不动数据。"
-    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅一条 ALTER TABLE ... DROP CONSTRAINT IF EXISTS（删约束副本，主键仍在）。回滚：CREATE UNIQUE INDEX 重建同名约束即可恢复原状（无为兼容而保留的业务依赖）。"
-    note: "出处：docs/ops/data-layer-hardening-window-2026-12-22.md 收窗核对 duplicate_index_groups 实测 7（期望 ≤6），逐一定位后该组为真正完全重复（PK 与 UNIQUE 同列）。同时修正核对脚本口径：同列但 WHERE 谓词不同的部分索引不再计入重复（erp.asset_transfers 的 pending 索引即属此类，必须保留）。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅一条 ALTER TABLE ... DROP CONSTRAINT IF EXISTS（删约束副本，主键仍在）。回滚：database/rollback/20261226111605_ai_settings_drop_redundant_unique.rollback.sql 以 ADD CONSTRAINT UNIQUE 重建同名约束（先判 pg_constraint，幂等）；dev 上已做 删→回滚→再删→再回滚 往返验证，约束数 1→0→1→1。"
+    note: "出处：docs/ops/data-layer-hardening-window-2026-12-22.md 收窗核对 duplicate_index_groups 实测 7（期望 ≤6），逐一定位后该组为真正完全重复（PK 与 UNIQUE 同列）。同时修正核对脚本口径：同列但 WHERE 谓词不同、或 opclass/collation 不同的索引不再计入重复（erp.asset_transfers 的 pending 索引、text_pattern_ops 前缀索引均属此类，必须保留）。顺序依赖：该唯一约束由 20261007000005_align_missing_constraints_selfheal.sql 补建，本迁移更晚，正常顺序重放不会建回；若有人重置/手工重跑那条 selfheal，需按本文件重放一次。fixtures/full_schema_contract.sql 已同步移除该约束，避免新库 schema 自检出现假差量。"

@@ -70,12 +70,12 @@ psql "$PROD_URL" -f scripts/ci/sql/hardening-baseline.sql
 | `not_valid_constraints` | 0 |
 | `tenant_id_defaults` | 0 |
 | `invalid_indexes` | 0（并发索引全部有效） |
-| `duplicate_index_groups` | ≤ 1（`archive` 已排除；同列但**谓词不同**的部分索引不计入，2026-12-26 口径已修正。残留的 1 组是 `ai.ai_settings` 主键与同列冗余 UNIQUE，由 `20261226111605` 清理，收窗后应为 0） |
+| `duplicate_index_groups` | 0（`archive` 已排除；同列但**谓词不同**或 **opclass/collation 不同**的索引不计入，2026-12-26 口径已修正。`20261221205007` 带入的那 1 组经复核是误报；最后 1 组真重复 `ai.ai_settings` 主键与同列冗余 UNIQUE 由 `20261226111605` 清理，故本批全部应用后硬指标为 0，不留 1 的余量） |
 | `float8_amount_cols` | 0 |
 | `str_to_array_checks` | 0 |
 | `dict_types_platform` / `dict_items_platform` | 77 / 397 |
 | `dict_provisioning_fn` | 1 |
-| `hardening_ledger_rows` | 5（版本号 `20261221205000`~`20261221205004`）；尚未应用该批次的 dev/演练库此值为 0 属预期，判据以生产为准 |
+| `hardening_ledger_rows` | 5（版本号 `20261221205000`~`20261221205004`）；**0 只在批次没写进账本时才合法**——dev 是 psql 手工执行这段 SQL，`_sqlx_migrations` 无这 5 行，故 dev 读 0 属预期；生产已登记，读到 0 即失败 |
 | `demo_po_rows` | 0 |
 
 全部命中 → 在变更单记「通过」，跑一次 `bash scripts/ci/regen-derived.sh` 确认派生资产无漂移，收窗。
