@@ -37,6 +37,48 @@ name: CI Heavy
 # 判据：scripts/ci/check-concurrency-policy.py
 #   R2 本 workflow 必须 cancel-in-progress: false 且 group 按 ref / head_ref 区分
 #   R3 本 workflow 每条作业必须声明 timeout-minutes
+#
+# 2026-12-26 收窄 Rust 编译链路的触发面（用户拍板，见 #2253/#2258 排队现场）：
+#   rust-smoke / rust-lint / cargo-check 原来认 `rust || ci`，而 `ci` 覆盖 `scripts/**`、
+#   `.github/**`、`deny.toml`。于是只改一个 `scripts/pr-*.sh` 的 PR 也要排上三条 75 分钟
+#   的 Rust 作业，把 30 台重活池占满（实测 30/30 忙、单 PR 200+ 分钟才能收敛），反过来
+#   拖住真正改了 Rust 的 PR。`rust` 过滤已覆盖 `lib/**`、`svc/**`、`Cargo.toml`、
+#   `Cargo.lock`、`rust-toolchain*`、`.cargo/**`——脚本与工作流改动动不了 Rust 编译结果。
+#   自证口径（配套本次收窄）：改 `.github/workflows/*` 命中 `ci` 过滤，本文件仍会点亮五条
+#   `ci` 依赖作业 —— cargo-deny / rust-audit / openapi-spec-gate / runtime-sql-contract-gate /
+#   migration-test（见各 job 的 `if`），heavy verdict 的 ci 档核心集合就是这五条；而 Rust 编译链
+#   （rust-smoke / rust-lint / cargo-check / rust-test）与 db-tests **按设计整组跳过**。因为
+#   「Rust 能不能编译通过、DB 集成能不能过」这类结论在 PR 上不产生，这类 PR 合入前仍必须手动
+#   `workflow_dispatch` 跑一轮并把 run 链接贴进 PR。
+#   db-tests 预算 120 → 180 分钟：2026-12-26 两次实测都是「编译吃满」而不是卡死 ——
+#   #2194（00:23:37→02:24:05）日志里 `Finished test profile [optimized + debuginfo]
+#   target(s) in 107m 57s`，单批冷编译就要 108 分钟，随后三次不同 feature 集合的
+#   `cargo test` 还要各自重编译；#2258 同样在 2h 整点被掐。测试本身每组不到 1 秒
+#   （`test result: ok. 1430 passed ... finished in 0.89s`），所以这不是挂死。
+#   遗留项（下一步）：三次 cargo test 的 feature 集合不同导致三套依赖图，应合并成
+#   一套 union features（或拆成三个并行作业），把 108 分钟压下来；预算抬高只是先止血。
+#   db-tests 同批收窄为 `rust || migration`：依据是**本作业自己的测试库初始化走 inline psql**
+#   （job 内 `bootstrap_schemas.sql` + `scripts/migration/apply-forward.sh` +
+#   `scripts/db/grant-topems-app.sql`），而这些输入都落在 `migration` 过滤里；它不依赖
+#   `scripts/ci/**`。注意 `scripts/ci/init-test-db.sh` 在别处仍是**真实执行**，三处调用点分别在
+#   `rust-test`、`rust-coverage`、`runtime-sql-contract-gate` 的 step 里；其中只有
+#   `runtime-sql-contract-gate`（`rust || ci`）会在 `ci` 类改动上真跑，所以这条的 `ci` 依赖
+#   **不能**照着本行为顺手拆掉，否则 `scripts/ci/**` 改动无人校验。
+#   `migration-test` 保留 `ci` 是另一码事：它**不**调用 `init-test-db.sh`（全段只有
+#   `bootstrap_schemas.sql` + inline psql），但它自己跑 `scripts/ci/check-*.mjs|py|sh`
+#   （baseline 完整性 / destructive SQL / directed migrations / manifest / RLS 形态 / tenant 完整性），
+#   这些脚本都在 `ci` 过滤里，所以它的 `ci` 也不能拆。
+#   2026-12-26 实测：只改 `scripts/pr-merge.sh` 的 #2258 排上这条 120 分钟作业，2 小时全花在
+#   冷编译上（`Finished test profile in 12m54s` 后又两次不同 feature 的重编译），到点被
+#   `The job has exceeded the maximum execution time of 2h0m0s` 掐断 —— 脚本改动既动不了
+#   DB 集成结论，又必然超时，等于把这类 PR 永久钉在 pending。
+#   仍保留 `ci` 依赖：cargo-deny / rust-audit（`deny.toml` 在 ci 过滤里，安全策略变更必须触发）、
+#   openapi-spec-gate（实跑 `scripts/ci/spec-floor-check.mjs` 等）、runtime-sql-contract-gate、
+#   migration-test（输入含 `scripts/ci/**` 基线，见各自注释）。
+#   同日一起解除了 cargo-deny / rust-audit 对 `rust-test` 的 `needs`：rust-test 现在只认 `rust`，
+#   ci-only PR 上恒 skipped，而 GitHub 会把 needs 了 skipped 作业的下游一并跳过（`if` 里没有
+#   always()），于是「`deny.toml` / `scripts/ci/**` 改动必须跑安全门禁」会静默失效。这两条步骤
+#   不消费 rust-test 任何产物，PR 上仍跑 hosted `ubuntu-latest`，解耦后成本不变。
 # ────────────────────────────────────────────────────────────────────────────
 
 on:
@@ -316,7 +358,7 @@ jobs:
   rust-smoke:
     name: Rust Smoke (Phase 1.0 — 5 standalone services)
     needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     timeout-minutes: 75
     # lightweight 准入：不依赖 DB/Redis/sqlx-cli/nextest，改动导致 use 解析失败或
@@ -361,7 +403,7 @@ jobs:
   rust-lint:
     name: Rust Lint
     needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     # [2026-12-22] 45 → 75：与 OpenAPI spec 支同一口径（K81 冷编 54:52 实测）。
     # 45 分钟本身偏紧，同宿主机被重 IO 抢占时会撞上限，把一个"宿主被抢"误报成"代码不通"。
@@ -462,7 +504,7 @@ jobs:
   cargo-check:
     name: Gate L · cargo check --all-targets -D warnings
     needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     timeout-minutes: 75
     steps:
@@ -1025,7 +1067,11 @@ jobs:
     env:
       RUSTC_WRAPPER: ''
     name: Rust Security Audit
-    needs: [changes, rust-test]
+    # 2026-12-26：去掉对 rust-test 的 needs —— rust-test 已只认 `rust` 改动，ci-only PR 上它
+    # 恒 skipped，而 GitHub 会把 needs 了 skipped 作业的下游一并跳过（`if` 里没有 always()），
+    # 结果 `deny.toml` / `scripts/ci/**` 类改动会把安全扫描整条跳过。本作业的步骤不消费
+    # rust-test 的任何产物，PR 上还跑在 hosted ubuntu-latest，解耦后成本不变。
+    needs: [changes]
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
     timeout-minutes: 30
@@ -1065,7 +1111,8 @@ jobs:
     env:
       RUSTC_WRAPPER: ''
     name: Cargo Deny (License + Security + Bans)
-    needs: [changes, rust-test]
+    # 同上：解耦 rust-test，否则 ci-only PR 上这条安全门禁会被 needs 连带跳过。
+    needs: [changes]
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
     timeout-minutes: 20
@@ -1163,12 +1210,12 @@ jobs:
   db-tests:
     name: Gate · DB integration tests (db-tests feature)
     needs: changes
-    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.migration == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, io]
     # [2026-12-19] 75 -> 120：第 7 步是 10 次独立 cargo test（8 crate --lib + shared-auth 2 e2e），
     # 每次 feature 统一结果不同导致公共依赖重编译（crm 一轮就 35 分钟）。实测 2834 断言全绿、
     # 76 分钟仍卡在编译，按日志推算全量约 100-110 分钟。
-    timeout-minutes: 120
+    timeout-minutes: 180
     # 数据库改用 runner 宿主机上的 PostgreSQL 18（8 台机器统一 18.7 + pgvector，
     # template1 也已装 vector，sqlx::test 复制模板库可用）：不再起 docker service 容器，
     # 既不每次拉 pgvector 镜像，也不受 docker daemon 重启牵连。
@@ -1979,21 +2026,63 @@ jobs:
           # 长跑门禁的汇总绝不能比被它汇总的作业更宽松：本该跑的核心作业只要不是 success
           # （含 skipped / cancelled / failure / timed_out），就判红，宁可重跑一次。
           #
-          # 核心集合按改动类别分档，与各作业自己的 if 对齐（别把「按设计跳过」也判红）：
-          #   rust 有改动 → rust-smoke / rust-lint / cargo-check / rust-test 全要 success
-          #   只有 ci 改动 → rust-smoke / rust-lint / cargo-check（rust-test 按设计不跑）
-          PUSHED_BRANCH="${{ github.event_name == 'push' && github.ref_type == 'branch' }}"
+          # 核心集合：**逐作业**镜像每个 needs 作业自己的 if —— 该作业本该跑，就要求它的 result
+          # 必须是 success（skipped / cancelled / failure / timed_out 一律算未通过）。
+          #
+          # 2026-12-26 评审口径：不要再手工按「rust 档 / ci 档」两分。两分法只覆盖「仅 rust」与
+          # 「仅 ci」，而 rust+ci 同时命中（`svc/**` + `scripts/**`，本仓最常见）、仅 migration、
+          # 仅 docs_contract 这三类真跑组合都会漏判 —— 漏判等于这些作业整组被 cancelled 时
+          # Heavy Verdict 仍判绿，而它是本地闸门的必过 check。
+          #
+          # 维护规则：改任何一条作业的 if 时，同步改下面同名的 want 行，两边条件必须一一对应。
+          # 按设计不在 PR 上跑的（mes-online-check / rust-coverage 只在 schedule·dispatch，
+          # push 到分支时整组跳过）由判据自然排除，不是漏项；hrm-setup-smoke 只认 hrm 改动。
+          EVENT="${{ github.event_name }}"
+          REF="${{ github.ref }}"
+          REFTYPE="${{ github.ref_type }}"
           SKIP_RUST="${{ inputs.skip_rust == true }}"
           RUST_CHANGED="${{ needs.changes.outputs.rust == 'true' }}"
           CI_CHANGED="${{ needs.changes.outputs.ci == 'true' }}"
+          MIG_CHANGED="${{ needs.changes.outputs.migration == 'true' }}"
+          DOCS_CHANGED="${{ needs.changes.outputs.docs_contract == 'true' }}"
+          HRM_CHANGED="${{ needs.changes.outputs.hrm == 'true' }}"
+
+          PUSH_BRANCH=false; [ "$EVENT" = "push" ] && [ "$REFTYPE" = "branch" ] && PUSH_BRANCH=true
+          NOT_PUSH_BRANCH=true; [ "$PUSH_BRANCH" = "true" ] && NOT_PUSH_BRANCH=false
+          # openapi-spec-gate 的 if 允许 push 到 main（别的分支的 push 不算）
+          SPEC_ALLOWED="$NOT_PUSH_BRANCH"; [ "$EVENT" = "push" ] && [ "$REF" = "refs/heads/main" ] && SPEC_ALLOWED=true
+          # pull_request / schedule / workflow_dispatch 才会点亮这批作业；push 到分支按设计整组跳过
+          PR_OR_MANUAL=false; case "$EVENT" in pull_request|schedule|workflow_dispatch) PR_OR_MANUAL=true ;; esac
+          SCHED_OR_DISPATCH=false; case "$EVENT" in schedule|workflow_dispatch) SCHED_OR_DISPATCH=true ;; esac
+          NO_SKIP=true; [ "$SKIP_RUST" = "true" ] && NO_SKIP=false
+          RUST_OR_CI=false; { [ "$RUST_CHANGED" = "true" ] || [ "$CI_CHANGED" = "true" ]; } && RUST_OR_CI=true
+          RUST_OR_MIG=false; { [ "$RUST_CHANGED" = "true" ] || [ "$MIG_CHANGED" = "true" ]; } && RUST_OR_MIG=true
+          MIG_OR_CI=false; { [ "$MIG_CHANGED" = "true" ] || [ "$CI_CHANGED" = "true" ]; } && MIG_OR_CI=true
+          RUST_DOCS_CI=false; { [ "$RUST_CHANGED" = "true" ] || [ "$DOCS_CHANGED" = "true" ] || [ "$CI_CHANGED" = "true" ]; } && RUST_DOCS_CI=true
+
+          and_all() { for v in "$@"; do [ "$v" = "true" ] || { echo false; return 0; }; done; echo true; }
+
           CORE_RESULTS=""
-          if [ "$PUSHED_BRANCH" != "true" ] && [ "$SKIP_RUST" != "true" ]; then
-            if [ "$RUST_CHANGED" = "true" ]; then
-              CORE_RESULTS="${{ needs.rust-smoke.result }} ${{ needs.rust-lint.result }} ${{ needs.cargo-check.result }} ${{ needs.rust-test.result }}"
-            elif [ "$CI_CHANGED" = "true" ]; then
-              CORE_RESULTS="${{ needs.rust-smoke.result }} ${{ needs.rust-lint.result }} ${{ needs.cargo-check.result }}"
-            fi
-          fi
+          CORE_BAD=""
+          want() {  # $1=作业名  $2=result  $3=是否本该跑(true/false)
+            [ "$3" = "true" ] || return 0
+            CORE_RESULTS="$CORE_RESULTS $1=$2"
+            [ "$2" = "success" ] || CORE_BAD="$CORE_BAD $1=$2"
+          }
+          want rust-smoke                "${{ needs.rust-smoke.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED" "$NO_SKIP")"
+          want rust-lint                 "${{ needs.rust-lint.result }}"                 "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED" "$NO_SKIP")"
+          want cargo-check               "${{ needs.cargo-check.result }}"               "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED" "$NO_SKIP")"
+          want cargo-test                "${{ needs.cargo-test.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED")"
+          want rust-test                 "${{ needs.rust-test.result }}"                 "$(and_all "$PR_OR_MANUAL" "$RUST_CHANGED" "$NO_SKIP")"
+          want rust-coverage             "${{ needs.rust-coverage.result }}"             "$(and_all "$SCHED_OR_DISPATCH" "$RUST_OR_CI" "$NO_SKIP")"
+          want rust-audit                "${{ needs.rust-audit.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_OR_CI" "$NO_SKIP")"
+          want cargo-deny                "${{ needs.cargo-deny.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_OR_CI" "$NO_SKIP")"
+          want mes-online-check          "${{ needs.mes-online-check.result }}"          "$(and_all "$SCHED_OR_DISPATCH" "$RUST_OR_CI" "$NO_SKIP")"
+          want db-tests                  "${{ needs.db-tests.result }}"                  "$(and_all "$PR_OR_MANUAL" "$RUST_OR_MIG" "$NO_SKIP")"
+          want openapi-spec-gate         "${{ needs.openapi-spec-gate.result }}"         "$(and_all "$SPEC_ALLOWED" "$RUST_DOCS_CI")"
+          want runtime-sql-contract-gate "${{ needs.runtime-sql-contract-gate.result }}" "$(and_all "$PR_OR_MANUAL" "$RUST_OR_CI" "$NO_SKIP")"
+          want migration-test            "${{ needs.migration-test.result }}"            "$(and_all "$PR_OR_MANUAL" "$MIG_OR_CI")"
+          want hrm-setup-smoke           "${{ needs.hrm-setup-smoke.result }}"           "$(and_all "$PR_OR_MANUAL" "$HRM_CHANGED" "$NO_SKIP")"
           FAILED=false
           CANCELLED=0
           TOTAL=0
@@ -2003,10 +2092,6 @@ jobs:
               failure|timed_out) FAILED=true ;;
               cancelled) CANCELLED=$((CANCELLED + 1)) ;;
             esac
-          done
-          CORE_BAD=""
-          for r in $CORE_RESULTS; do
-            [ "$r" = "success" ] || CORE_BAD="$CORE_BAD $r"
           done
           {
             echo "## CI Heavy · 长跑汇总"
@@ -2028,7 +2113,7 @@ jobs:
             echo "| Migration Up-Down-Up | ${{ needs.migration-test.result }} |"
             echo "| HRM Setup API smoke | ${{ needs.hrm-setup-smoke.result }} |"
             echo ""
-            echo "本该真跑的核心作业：${CORE_RESULTS:-（无 —— push 到分支 / skip_rust / 无 rust·ci 改动）}"
+            echo "本该真跑的核心作业（作业=结果）：${CORE_RESULTS:-（无 —— push 到分支且无相关改动 / skip_rust / 无相关过滤命中）}"
             [ -z "$CORE_BAD" ] || echo "未通过的核心作业：${CORE_BAD}"
             echo "本 workflow 为 cancel-in-progress: false —— PR 上不会被新 push 打断。"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -2085,6 +2170,8 @@ jobs:
             exit 1
           fi
           if [ "$CANCELLED" -gt 0 ] && [ $((CANCELLED * 2)) -ge "$TOTAL" ]; then
+            # 第二层兜底：核心集合已按逐作业判据覆盖「本该跑」的那批（其中任一 cancelled 即红），
+            # 这一层只兜「按设计跳过也占 TOTAL」时整轮报废的情形（runner 大面积掉线）。
             echo "❌ ${CANCELLED}/${TOTAL} 长跑门禁被取消（整轮未判定，不能当绿）" >&2
             exit 1
           fi
