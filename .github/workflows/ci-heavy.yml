@@ -1355,7 +1355,13 @@ jobs:
     name: OpenAPI Contract Gate（W6-C · spec）
     needs: changes
     if: ((github.event_name != 'push' || github.ref_type != 'branch' || github.ref == 'refs/heads/main') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs_contract == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]
+    # 12-26 收敛：spec 改走专用标签 `spec`，每宿主仅 1 条（ws03-07 / ws04-07 / ws07-04 / ws09-06 / ws10-13，
+    # 由 /etc/topems/lane-inventory.tsv 声明、topems-label-reconcile.timer 每 5 分钟维持）。原先挂 lane-2 时
+    # 一台宿主会同时接 3 条 spec 门禁，同机 3 条 lane 各自从头跑 `cargo build -p topems-server --bin openapi-gen`；
+    # 2026-12-26 03:2xZ 实证：单条墙钟 118m30s，而该 unit cgroup CPU≈0.004 核、cargo 子进程 13 分钟仅 5.18s CPU，
+    # 三条 lane 全部停在 sccache.real 等应答（同机 sccache 服务端被并发构建踩住）。收敛后同宿不再并发同构建。
+    # 容量：当前 5 个 spec 槽；若 spec 排队变长，只在 inventory 给第二条 lane 加 `spec`，无需改本文件。
+    runs-on: [self-hosted, Linux, X64, topems-ci, spec]
     # 120m：2026-12-21 冷缓存实测 Build openapi-gen 单步 3289s（54:52），当日按 75m 兜底；
     # 2026-12-25 三次实测证伪 75m——ws10-02（14 lane 抢 20 核、CPUQuota 300%）上两次都在
     # Build openapi-gen 跑满 74 分钟被 cancel（job 159912482630 / 159969149483），第三次落到
