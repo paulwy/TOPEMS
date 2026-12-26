@@ -290,12 +290,18 @@ pub async fn list_feedbacks(
     let page_size = params.page_size.unwrap_or(20);
     let offset = (page - 1) * page_size;
 
-    let mut conditions = vec!["ticket_type = 'customer_feedback'".to_string()];
+    // 软删工单不应出现在反馈列表：详情/回复/删除三条路径都带 deleted_at，这里跟上。
+    let mut conditions = vec![
+        "ticket_type = 'customer_feedback'".to_string(),
+        "deleted_at IS NULL".to_string(),
+    ];
     let mut args: Vec<String> = Vec::new();
 
-    // 租户隔离：与 ticket 主流程 list_tickets 一致，始终按当前租户过滤
-    let tenant_id =
-        Uuid::parse_str(claims.tenant_id.as_deref().unwrap_or("")).unwrap_or_else(|_| Uuid::nil());
+    // 租户隔离：与同文件其它三条路径一致，缺失/非法租户 fail-closed（原实现退成 nil 租户，静默返回空列表）
+    let tenant_id = match require_request_tenant(&claims) {
+        Ok(t) => t,
+        Err(msg) => return ApiResponse::bad_request(msg),
+    };
     conditions.push(format!("tenant_id = ${}::uuid", args.len() + 1));
     args.push(tenant_id.to_string());
 
