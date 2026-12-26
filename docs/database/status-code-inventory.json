@@ -4,12 +4,12 @@
   "stats": {
     "db_check_constraints": 174,
     "db_enum_types": 5,
-    "db_check_values": 126,
-    "rust_enums": 302,
+    "db_check_values": 123,
+    "rust_enums": 303,
     "rust_enum_values": 238,
-    "rust_values_not_in_db_check": 145,
+    "rust_values_not_in_db_check": 143,
     "frontend_status_keys": 256,
-    "frontend_keys_not_in_db_check": 159,
+    "frontend_keys_not_in_db_check": 157,
     "rust_values_not_in_palette": 0
   },
   "enums": [
@@ -1125,6 +1125,23 @@
         "maintenance",
         "scrapped",
         "transferred"
+      ]
+    },
+    {
+      "module": "erp",
+      "file": "svc/erp/src/modules/content_status.rs",
+      "name": "AssetTransferStatus",
+      "values": [
+        "Approved",
+        "Cancelled",
+        "Pending",
+        "Rejected"
+      ],
+      "normalized": [
+        "approved",
+        "cancelled",
+        "pending",
+        "rejected"
       ]
     },
     {
@@ -5649,6 +5666,7 @@
       "lost",
       "manager_reviewed",
       "max_retries_exceeded",
+      "needs_repair",
       "neutral",
       "new",
       "no_reference",
@@ -5673,15 +5691,12 @@
       "partially_settled",
       "pass",
       "pending_audit",
-      "pending_verification",
       "picked",
       "picking",
       "processed",
       "proposed",
       "recognized",
-      "rectifying",
       "reimbursed",
-      "reported",
       "requisitioned",
       "reserved",
       "restored",
@@ -5805,6 +5820,7 @@
       "lost",
       "manager_reviewed",
       "max_retries_exceeded",
+      "needs_repair",
       "neutral",
       "new",
       "no_reference",
@@ -5829,7 +5845,6 @@
       "partially_settled",
       "pass",
       "pending_audit",
-      "pending_verification",
       "picked",
       "picking",
       "preview",
@@ -5838,9 +5853,7 @@
       "proposed",
       "receiving",
       "recognized",
-      "rectifying",
       "reimbursed",
-      "reported",
       "requisitioned",
       "reserved",
       "restored",

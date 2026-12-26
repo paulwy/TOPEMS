@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Box, Chip, Typography } from '@mui/material';
 import { inboundOrderApi } from '@/api/wms/inbound';
-import type { InboundOrder, InboundOrderItem } from '@/api/wms/types';
+import type { InboundItemQualityStatus, InboundOrder, InboundOrderItem } from '@/api/wms/types';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { TimelineItem } from '@/components/common/StatusTimeline';
 import { WmsStatusBadge, WmsFSMActionButtons } from '@/components/wms';
@@ -20,6 +20,7 @@ interface InboundItemRow {
   unit: string;
   expected_quantity: number;
   received_quantity: number;
+  quality_status?: InboundItemQualityStatus;
   unit_price?: number;
   total_amount?: number;
   status: 'received' | 'pending';
@@ -34,6 +35,7 @@ function mapInboundItems(items: InboundOrderItem[]): InboundItemRow[] {
     unit: item.unit,
     expected_quantity: item.expected_quantity,
     received_quantity: item.received_quantity,
+    quality_status: item.quality_status,
     status: item.status === 'received' ? 'received' : 'pending',
   }));
 }
@@ -83,9 +85,24 @@ export default function WmsInboundDetailPage() {
         case 'revert_created':
           await inboundOrderApi.update(id, { status: 'created' });
           break;
-        case 'receive':
-          await inboundOrderApi.receive(id, []);
+        case 'receive': {
+          // 收货必须带明细：空数组会被后端拒绝，也会让单据「收货成功但库存不动」。
+          // 默认按剩余未收量（应收 - 已收）整批收货，质量结论沿用明细现有值
+          // （后端 ReceiveItemRequest.quality_status 必填，DEFAULT 是 pending；
+          //   收货不应顺手推进质量结论，pending→qualified/rejected 由质检环节做）。
+          const receiveItems = items
+            .map((item) => ({
+              item_id: item.id,
+              received_quantity: Number(item.expected_quantity) - Number(item.received_quantity),
+              quality_status: item.quality_status ?? 'pending',
+            }))
+            .filter((item) => item.received_quantity > 0);
+          if (receiveItems.length === 0) {
+            throw new Error(i18n.t('pages.wms_inbound_detail_page.receive_nothing_pending'));
+          }
+          await inboundOrderApi.receive(id, receiveItems);
           break;
+        }
         case 'reject_receive':
           await inboundOrderApi.update(id, { status: 'confirmed' });
           break;

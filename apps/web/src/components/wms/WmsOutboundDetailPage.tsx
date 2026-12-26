@@ -5,6 +5,7 @@ import { outboundOrderApi } from '@/api/wms/outbound';
 import type { OutboundOrder } from '@/api/wms/types';
 import { WmsStatusBadge, WmsFSMActionButtons } from '@/components/wms';
 import { DetailPageTemplate } from '@/components/templates';
+import { useAuth } from '@/hooks/useAuth';
 import i18n from '@/i18n';
 
 const OUTBOUND_STAGES = ['created', 'confirmed', 'picking', 'packing', 'shipping', 'completed'];
@@ -86,7 +87,11 @@ function StageProgress({ stageIndex }: { stageIndex: number }) {
 
 export default function WmsOutboundDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const { user, hasPermission } = useAuth();
+  const operator = user?.username ?? 'unknown';
   const [order, setOrder] = useState<OutboundOrder | null>(null);
+  const [approvalState, setApprovalState] = useState<'none' | 'pending'>('none');
+  const [approvalSubmittedBy, setApprovalSubmittedBy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
@@ -94,10 +99,16 @@ export default function WmsOutboundDetailPage() {
   const loadOrder = (orderId: string) => {
     setLoading(true);
     setError(null);
-    outboundOrderApi
-      .get(orderId)
-      .then((res) => {
+    // 审批状态不在单据字段里（packing + in_progress 既可能是「待提交」也可能是「审批中」），
+    // 由后端按审批事件派生；拿不到时按「未提交」处理，不阻塞详情页
+    Promise.all([
+      outboundOrderApi.get(orderId),
+      outboundOrderApi.getApproval(orderId).catch(() => null),
+    ])
+      .then(([res, approval]) => {
         setOrder(res.data ?? null);
+        setApprovalState(approval?.data?.approval_state ?? 'none');
+        setApprovalSubmittedBy(approval?.data?.submitted_by ?? null);
         setLoading(false);
       })
       .catch((err) => {
@@ -126,20 +137,42 @@ export default function WmsOutboundDetailPage() {
           await outboundOrderApi.pick(id);
           break;
         case 'start_pack':
-          // pack 状态通过 update 或专用接口，暂用 update
-          await outboundOrderApi.update(id, { status: 'packing' });
+          // 打包必须走 /pack：通用更新明确拒绝改状态，之前传 status 必 400
+          await outboundOrderApi.pack(id);
+          break;
+        case 'start_approval':
+          await outboundOrderApi.startApproval(id, { operator });
+          break;
+        case 'approve':
+          await outboundOrderApi.approve(id, { operator });
           break;
         case 'reject_pack':
-          await outboundOrderApi.update(id, { status: 'picking' });
+          // packing → picking 是审批驳回回流，只能经审批接口
+          await outboundOrderApi.reject(id, { operator });
           break;
-        case 'start_ship':
-          await outboundOrderApi.ship(id, []);
+        case 'start_ship': {
+          // 发货必须带明细：空数组会被后端拒绝，也会让单据「发货成功但库存不动」。
+          // 默认按剩余未发量（应收 - 已发）整批发货。
+          const itemsRes = await outboundOrderApi.listItems(id);
+          const shipItems = (itemsRes.data?.items ?? [])
+            .map((item) => ({
+              item_id: item.id,
+              shipped_quantity:
+                Number(item.requested_quantity) - Number(item.shipped_quantity ?? 0),
+            }))
+            .filter((item) => item.shipped_quantity > 0);
+          if (shipItems.length === 0) {
+            throw new Error(i18n.t('pages.wms_outbound_detail_page.ship_nothing_pending'));
+          }
+          await outboundOrderApi.ship(id, shipItems);
           break;
+        }
         case 'complete':
           await outboundOrderApi.complete(id);
           break;
         case 'cancel':
-          await outboundOrderApi.update(id, { status: 'cancelled' });
+          // 取消走专用接口，通用更新不带状态
+          await outboundOrderApi.cancel(id);
           break;
         default:
           console.warn(`Unknown action: ${action}`);
@@ -157,6 +190,25 @@ export default function WmsOutboundDetailPage() {
     const i = OUTBOUND_STAGES.indexOf(order?.status ?? '');
     return i < 0 ? 0 : i;
   }, [order]);
+
+  // 审批权在后端是 WmsPermission::OutboundApprove → wms:admin（没有更细的审批码），
+  // 前端按同一口径判断，避免无审批权的人看到按钮、点了才 403
+  const canApprove = hasPermission('wms:admin');
+
+  const hiddenActions = useMemo(() => {
+    const hidden: string[] = [];
+    if (approvalState === 'pending') {
+      // 已在审批中：不能再提交一次（后端 409），保留「审批通过 / 驳回」给审批人
+      hidden.push('start_approval');
+    } else {
+      // 未提交审批：没有可审批的单据，通过/驳回都不该出现
+      hidden.push('approve', 'reject_pack');
+    }
+    if (!canApprove) {
+      hidden.push('approve', 'reject_pack');
+    }
+    return hidden;
+  }, [approvalState, canApprove]);
 
   if (loading) {
     return (
@@ -188,11 +240,27 @@ export default function WmsOutboundDetailPage() {
             fsm='outbound'
             status={order.status}
           />
+          {approvalState === 'pending' && (
+            <Chip
+              size='small'
+              color='warning'
+              variant='outlined'
+              label={i18n.t('pages.wms_outbound_detail_page.approval_pending')}
+              title={
+                approvalSubmittedBy
+                  ? i18n.t('pages.wms_outbound_detail_page.approval_pending_tooltip', {
+                      v0: approvalSubmittedBy,
+                    })
+                  : undefined
+              }
+            />
+          )}
           <WmsFSMActionButtons
             fsm='outbound'
             currentStatus={order.status}
             onAction={handleAction}
             disabled={actionLoading}
+            hiddenActions={hiddenActions}
           />
         </Box>
       }

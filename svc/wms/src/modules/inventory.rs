@@ -366,17 +366,80 @@ pub async fn create_inventory(
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
 
+    // 仓库必填：wms.inventory.warehouse_id 是 NOT NULL，此前请求侧是 Option，
+    // 不传就一路传到库里变成 NULL → 直接 500；数量为负也一样没人拦。
+    let warehouse_id = match req.warehouse_id {
+        Some(v) => v,
+        None => return ApiResponse::bad_request("新建库存必须指定仓库"),
+    };
+    if req.quantity < 0.0 {
+        return ApiResponse::bad_request("库存数量不能为负，请改用库存调整");
+    }
+
+    // 组织以仓库的 organization_id 为准；此前把 $13（tenant_id）当组织写进
+    // org_id/organization_id，字段语义是错的。
+    let warehouse_org: Option<Option<Uuid>> = match sqlx::query_scalar(only_own_schema_query!(
+        "wms",
+        "SELECT organization_id FROM wms.warehouses \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    ))
+    .bind(warehouse_id)
+    .bind(tenant_id)
+    .fetch_optional(&mut **txn)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询仓库组织失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("创建库存失败".to_string()));
+        }
+    };
+    let organization_id = match warehouse_org {
+        Some(v) => v.unwrap_or(tenant_id),
+        None => return ApiResponse::bad_request("仓库不存在或不属于当前租户"),
+    };
+
+    // 同仓库 + 同物料 + 无批次 已经有一行时不允许再插一行（唯一键会拦，
+    // 但那样只会得到一个 500）；这里提前给出 409 并指向库存调整。
+    // 判据必须与唯一索引同口径：索引是 COALESCE(batch_number, '')，只写
+    // `batch_number IS NULL` 会漏掉历史上把空串写进该列的行（'' IS NULL 为假），
+    // 预检放过去之后照样撞索引拿 500，正是这段注释承诺要避免的结果。
+    let duplicated: Option<Uuid> = match sqlx::query_scalar(only_own_schema_query!(
+        "wms",
+        r#"
+        SELECT id FROM wms.inventory
+        WHERE organization_id = $1 AND warehouse_id = $2
+          AND material_code = $3 AND COALESCE(batch_number, '') = ''
+          AND tenant_id = $4 AND deleted_at IS NULL
+        LIMIT 1
+        "#
+    ))
+    .bind(organization_id)
+    .bind(warehouse_id)
+    .bind(&req.sku)
+    .bind(tenant_id)
+    .fetch_optional(&mut **txn)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询重复库存失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("创建库存失败".to_string()));
+        }
+    };
+    if duplicated.is_some() {
+        return ApiResponse::conflict(
+            "该仓库内同物料（无批次）的库存已存在，请改用库存调整而不是新建",
+        );
+    }
+
     let result = sqlx::query_as::<_, InventoryItem>(
         only_own_schema_query!("wms", r#"
         INSERT INTO wms.inventory (id, org_id, organization_id, warehouse_id, location_id,
                                    material_code, material_name, specification,
                                    quantity, unit, available_quantity,
                                    min_quantity, max_quantity, quality_status, created_at, updated_at, tenant_id)
-        VALUES ($1,
-                COALESCE($13, '00000000-0000-0000-0000-000000000002'::uuid),
-                COALESCE($13, '00000000-0000-0000-0000-000000000002'::uuid),
-                $2, $3, $4, $5, $6, $7, $8, $7, $9, $10,
-                $14, $11, $12, $13)
+        VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9, $8, $10, $11, $12, $13, $14, $15)
         RETURNING id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id,
                   material_code as sku, material_name as name, specification, unit, quantity::float8,
                   location_id, warehouse_id, min_quantity::float8, max_quantity::float8, quality_status as status,
@@ -384,7 +447,8 @@ pub async fn create_inventory(
         "#),
     )
     .bind(id)
-    .bind(req.warehouse_id)
+    .bind(organization_id)
+    .bind(warehouse_id)
     .bind(req.location_id)
     .bind(&req.sku)
     .bind(&req.name)
@@ -393,10 +457,10 @@ pub async fn create_inventory(
     .bind(&req.unit)
     .bind(req.min_quantity)
     .bind(req.max_quantity)
+    .bind(InventoryQualityStatus::DEFAULT.as_db_str())
     .bind(now)
     .bind(now)
     .bind(tenant_id)
-    .bind(InventoryQualityStatus::DEFAULT.as_db_str())
     .fetch_one(&mut **txn)
     .await;
 
@@ -627,6 +691,12 @@ pub async fn update_inventory(
     let quantity = req
         .quantity
         .unwrap_or_else(|| existing.try_get::<f64, _>("quantity").unwrap_or(0.0));
+    // 绝对值覆盖语义下，负数会让库存直接变负；库存为负只能用差异/盘点调整解释，
+    // 不走这条手工接口。
+    if quantity < 0.0 {
+        let _ = scope.rollback().await;
+        return ApiResponse::bad_request("库存数量不能为负");
+    }
     let available_quantity = req.quantity.unwrap_or_else(|| {
         existing
             .try_get::<f64, _>("available_quantity")

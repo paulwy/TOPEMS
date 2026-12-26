@@ -18,7 +18,7 @@ use crate::modules::discrepancy_status::DiscrepancyStatus;
 use crate::modules::stock_take_adjustment_status::StockTakeAdjustmentStatus;
 use crate::modules::ApiState;
 use crate::shared::permission::{check_permission, ModulePermission};
-use crate::shared::scope::{tenant_of, wms_db};
+use crate::shared::scope::{movement_no, tenant_of, wms_db};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
@@ -756,6 +756,64 @@ pub async fn adjust_inventory(
         Err(e) => {
             tracing::error!("库存调整失败: {}", e);
             return ApiResponse::from(TopemsError::Internal("库存调整失败".to_string()));
+        }
+    }
+
+    // 差异调整必须留流水：此前只改 wms.inventory 的数量与 last_movement_*，
+    // 不写 wms.inventory_movements，账实差异在库存流水里查不到来源。
+    let adjust_amount = record.adjustment_quantity.unwrap_or(0.0);
+    let is_gain = adjust_amount >= 0.0;
+    let movement_inserted = sqlx::query(only_own_schema_query!(
+        "wms",
+        r#"
+        INSERT INTO wms.inventory_movements (
+            id, movement_no, tenant_id, movement_type, reference_id, reference_type,
+            material_id, material_code, material_name, quantity,
+            from_location_id, to_location_id, from_warehouse_id, to_warehouse_id,
+            status, performed_by, performed_at, notes, created_at, updated_at
+        )
+        SELECT $1, $2, $3, $4, $5, 'discrepancy_record',
+               NULL, $6, $7, $8,
+               CASE WHEN $9::boolean THEN NULL ELSE i.location_id END,
+               CASE WHEN $9::boolean THEN i.location_id ELSE NULL END,
+               CASE WHEN $9::boolean THEN NULL ELSE i.warehouse_id END,
+               CASE WHEN $9::boolean THEN i.warehouse_id ELSE NULL END,
+               'completed', $10, $11, $12, $11, $11
+        FROM wms.inventory i
+        WHERE i.id = $13 AND i.tenant_id = $3 AND i.deleted_at IS NULL
+        "#
+    ))
+    .bind(Uuid::new_v4())
+    .bind(movement_no(now))
+    .bind(record.tenant_id)
+    .bind(if is_gain {
+        "adjustment_in"
+    } else {
+        "adjustment_out"
+    })
+    .bind(id.to_string())
+    .bind(&record.material_code)
+    .bind(&record.material_name)
+    .bind(adjust_amount.abs())
+    .bind(is_gain)
+    .bind(Uuid::parse_str(&claims.sub).ok())
+    .bind(now)
+    .bind(format!("差异调整：记录 {}，差异 {:+}", id, adjust_amount))
+    .bind(record.inventory_id)
+    .execute(&mut **txn)
+    .await;
+    match movement_inserted {
+        Ok(r) if r.rows_affected() == 1 => {}
+        Ok(_) => {
+            tracing::error!(
+                "差异调整流水写入 0 行: inventory_id={}",
+                record.inventory_id
+            );
+            return ApiResponse::server_error("库存调整流水写入失败");
+        }
+        Err(e) => {
+            tracing::error!("差异调整流水写入失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("库存调整流水写入失败".to_string()));
         }
     }
 

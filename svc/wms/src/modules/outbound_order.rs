@@ -85,6 +85,7 @@ where
             "/outbound-orders/{id}/complete",
             post(complete_outbound_order),
         )
+        .route("/outbound-orders/{id}/approval", get(get_outbound_approval))
         .route(
             "/outbound-orders/{id}/approval/start",
             post(start_outbound_approval),
@@ -97,6 +98,7 @@ where
             "/outbound-orders/{id}/approval/reject",
             post(reject_outbound),
         )
+        .route("/outbound-orders/{id}/cancel", post(cancel_outbound_order))
 }
 
 #[utoipa::path(
@@ -157,7 +159,7 @@ pub async fn list_outbound_orders(
                expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                sales_order_id, sales_order_number, carrier, tracking_number,
-               picked_quantity, packed_quantity, shipped_quantity,
+               picked_quantity, packed_quantity, shipped_quantity::float8,
                created_by, approved_by, approved_at,
                created_at, updated_at
         FROM wms.outbound_orders
@@ -322,7 +324,7 @@ pub async fn create_outbound_order(
                   expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                   total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                   sales_order_id, sales_order_number, carrier, tracking_number,
-                  picked_quantity, packed_quantity, shipped_quantity,
+                  picked_quantity, packed_quantity, shipped_quantity::float8,
                   created_by, approved_by, approved_at,
                   created_at, updated_at
         "#
@@ -442,7 +444,7 @@ pub async fn get_outbound_order(
                expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                sales_order_id, sales_order_number, carrier, tracking_number,
-               picked_quantity, packed_quantity, shipped_quantity,
+               picked_quantity, packed_quantity, shipped_quantity::float8,
                created_by, approved_by, approved_at,
                created_at, updated_at
         FROM wms.outbound_orders
@@ -522,7 +524,7 @@ pub async fn update_outbound_order(
                expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                sales_order_id, sales_order_number, carrier, tracking_number,
-               picked_quantity, packed_quantity, shipped_quantity,
+               picked_quantity, packed_quantity, shipped_quantity::float8,
                created_by, approved_by, approved_at,
                created_at, updated_at 
         FROM wms.outbound_orders
@@ -592,7 +594,7 @@ pub async fn update_outbound_order(
                   expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                   total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                   sales_order_id, sales_order_number, carrier, tracking_number,
-                  picked_quantity, packed_quantity, shipped_quantity,
+                  picked_quantity, packed_quantity, shipped_quantity::float8,
                   created_by, approved_by, approved_at,
                   created_at, updated_at
         "#
@@ -799,14 +801,37 @@ pub async fn list_outbound_order_items(
     }
     let result = sqlx::query(
         only_own_schema_query!("wms", r#"
-        SELECT id, line_number, material_code, material_name, specification, batch_number,
-               requested_quantity::float8, reserved_quantity, picked_quantity, packed_quantity, shipped_quantity::float8, unit, 
-               source_location_id, source_location_code, destination_location_id, destination_location_code,
-               unit_price, total_value, picking_status, packing_status, notes as remarks,
-               created_at, updated_at
-        FROM wms.outbound_order_items
-        WHERE order_id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid
-        ORDER BY line_number ASC
+        SELECT i.id, i.line_number, i.material_code, i.material_name, i.specification, i.batch_number,
+               i.requested_quantity::float8, i.reserved_quantity, i.picked_quantity::float8,
+               i.packed_quantity::float8, i.shipped_quantity::float8, i.unit,
+               i.source_location_id, i.source_location_code, i.destination_location_id, i.destination_location_code,
+               i.unit_price, i.total_value, i.picking_status, i.packing_status, i.notes as remarks,
+               i.created_at, i.updated_at,
+               -- 明细没有自己的 status 列：`picking_status` / `packing_status` 全仓没有写入点，
+               -- 一直是 NULL，直接读出来是空值。这里按「取消 → 已发量 → 已包量 → 已拣量 →
+               -- 单据所处阶段」组合出一个可展示的明细状态，取值与判定顺序见
+               -- docs/database/wms-outbound-item-status.md（前端不要再各自猜）。
+               CASE
+                   -- 已发货的行保持发货事实：单据取消后仍显示 partial/shipped，
+                   -- 否则「库存已出但明细显示已取消」会把账实不符藏起来。
+                   WHEN COALESCE(i.shipped_quantity, 0) > 0
+                        AND COALESCE(i.shipped_quantity, 0) >= COALESCE(i.requested_quantity, 0) THEN 'shipped'
+                   WHEN COALESCE(i.shipped_quantity, 0) > 0 THEN 'partially_shipped'
+                   WHEN o.status = 'cancelled' THEN 'cancelled'
+                   WHEN COALESCE(i.packed_quantity, 0) > 0
+                        AND COALESCE(i.packed_quantity, 0) >= COALESCE(i.requested_quantity, 0) THEN 'packed'
+                   WHEN COALESCE(i.picked_quantity, 0) > 0
+                        AND COALESCE(i.picked_quantity, 0) >= COALESCE(i.requested_quantity, 0) THEN 'picked'
+                   WHEN COALESCE(i.picked_quantity, 0) > 0 THEN 'picking'
+                   WHEN o.status = 'completed' THEN 'completed'
+                   WHEN o.status = 'packing' THEN 'packing'
+                   WHEN o.status = 'shipping' THEN 'packed'
+                   ELSE 'pending'
+               END AS status
+        FROM wms.outbound_order_items i
+        JOIN wms.outbound_orders o ON o.id = i.order_id
+        WHERE i.order_id = $1 AND i.deleted_at IS NULL AND i.tenant_id = $2::uuid
+        ORDER BY i.line_number ASC
         "#),
     )
     .bind(id)
@@ -839,8 +864,12 @@ pub async fn list_outbound_order_items(
                         "specification": row.try_get::<Option<String>, _>("specification").ok(),
                         "batch_number": row.try_get::<Option<String>, _>("batch_number").ok(),
                         "requested_quantity": row.try_get::<Option<f64>, _>("requested_quantity").ok().flatten(),
+                        "picked_quantity": row.try_get::<Option<f64>, _>("picked_quantity").ok().flatten(),
+                        "packed_quantity": row.try_get::<Option<f64>, _>("packed_quantity").ok().flatten(),
                         "shipped_quantity": row.try_get::<Option<f64>, _>("shipped_quantity").ok().flatten(),
                         "unit": row.try_get::<Option<String>, _>("unit").ok().flatten(),
+                        "picking_status": row.try_get::<Option<String>, _>("picking_status").ok().flatten(),
+                        "packing_status": row.try_get::<Option<String>, _>("packing_status").ok().flatten(),
                         "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
                     })
                 })
@@ -943,7 +972,7 @@ pub async fn create_outbound_order_item(
         VALUES ($1, $19, $2, $3, $4, $5, $6, $7, $8, $9, $10,
                 $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
         RETURNING id, line_number, material_code, material_name, specification, batch_number,
-                  requested_quantity::float8, reserved_quantity, picked_quantity, packed_quantity, shipped_quantity, unit,
+                  requested_quantity::float8, reserved_quantity, picked_quantity, packed_quantity, shipped_quantity::float8, unit,
                   source_location_id, source_location_code, destination_location_id, destination_location_code,
                   unit_price, total_value, picking_status, packing_status, notes as remarks,
                   created_at, updated_at
@@ -1061,7 +1090,7 @@ pub async fn update_outbound_order_item(
             shipped_quantity = $1, notes = $2, updated_at = $3
         WHERE order_id = $4 AND id = $5 AND deleted_at IS NULL
         RETURNING id, line_number, material_code, material_name, specification, batch_number,
-                  requested_quantity, reserved_quantity, picked_quantity, packed_quantity, shipped_quantity::float8, unit, 
+                  requested_quantity::float8, reserved_quantity, picked_quantity::float8, packed_quantity::float8, shipped_quantity::float8, unit, 
                   source_location_id, source_location_code, destination_location_id, destination_location_code,
                   unit_price, total_value, picking_status, packing_status, notes as remarks,
                   created_at, updated_at
@@ -1264,7 +1293,7 @@ pub async fn confirm_outbound_order(
                   expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                   total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                   sales_order_id, sales_order_number, carrier, tracking_number,
-                  picked_quantity, packed_quantity, shipped_quantity,
+                  picked_quantity, packed_quantity, shipped_quantity::float8,
                   created_by, approved_by, approved_at,
                   created_at, updated_at
         "#
@@ -1374,7 +1403,7 @@ pub async fn pick_outbound_order(
                   expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                   total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                   sales_order_id, sales_order_number, carrier, tracking_number,
-                  picked_quantity, packed_quantity, shipped_quantity,
+                  picked_quantity, packed_quantity, shipped_quantity::float8,
                   created_by, approved_by, approved_at,
                   created_at, updated_at
         "#
@@ -1488,7 +1517,7 @@ pub async fn pack_outbound_order(
                   expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                   total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                   sales_order_id, sales_order_number, carrier, tracking_number,
-                  picked_quantity, packed_quantity, shipped_quantity,
+                  picked_quantity, packed_quantity, shipped_quantity::float8,
                   created_by, approved_by, approved_at,
                   created_at, updated_at
         "#
@@ -1590,6 +1619,19 @@ pub async fn ship_outbound_order(
         Ok(t) => t,
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
+    // 空明细必须直接拒绝：此前空数组会跳过循环、仍把单头推进到 shipping（三个 execution_status
+    // 全部 completed），库存零变动 —— 前端详情页传 [] 正好走的就是这条路。
+    if items.is_empty() {
+        return ApiResponse::bad_request("发货明细不能为空：需按出库单明细逐行提交实发数量");
+    }
+    {
+        let mut seen = std::collections::HashSet::new();
+        for item in &items {
+            if !seen.insert(item.item_id) {
+                return ApiResponse::bad_request(&format!("发货明细重复提交: {}", item.item_id));
+            }
+        }
+    }
     let request_data = serde_json::to_value(&items).ok();
     let now = Utc::now();
 
@@ -1615,10 +1657,12 @@ pub async fn ship_outbound_order(
     }
 
     // 订单必须存在且处于可发货状态：不存在 → 404，状态不符 → 409。
-    let order_status: Option<String> = match sqlx::query_scalar(only_own_schema_query!(
+    // 顺带取 warehouse_id：扣减库存必须限定在出库仓内（同 organization + 物料 + 批次
+    // 在别的仓库也有库存行，不加仓库条件就会扣到别仓的货上）。
+    let order_row: Option<(String, Uuid)> = match sqlx::query_as(only_own_schema_query!(
         "wms",
         r#"
-        SELECT status FROM wms.outbound_orders
+        SELECT status, warehouse_id FROM wms.outbound_orders
         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
         FOR UPDATE
         "#
@@ -1635,8 +1679,8 @@ pub async fn ship_outbound_order(
             return ApiResponse::server_error("出库失败");
         }
     };
-    let order_status = match order_status {
-        Some(s) => s,
+    let (order_status, order_warehouse_id) = match order_row {
+        Some(v) => v,
         None => {
             let _ = scope.rollback().await;
             return ApiResponse::from(TopemsError::ResourceNotFound("出库订单不存在".to_string()));
@@ -1648,6 +1692,36 @@ pub async fn ship_outbound_order(
             "出库订单当前状态不允许发货（需先审批通过）: {}",
             order_status
         ));
+    }
+
+    // 发货必须覆盖全部活跃明细：只提交一部分会让单头直接进入 shipping/completed，
+    // 未提交的明细 shipped_quantity 仍是 0，单据却显示整体已发货。
+    {
+        let active_lines = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+            "wms",
+            "SELECT COUNT(*) FROM wms.outbound_order_items \
+             WHERE order_id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+        ))
+        .bind(id)
+        .bind(tenant)
+        .fetch_one(&mut scope)
+        .await;
+        match active_lines {
+            Ok(total) if usize::try_from(total.max(0)).is_ok_and(|n| n == items.len()) => {}
+            Ok(total) => {
+                let _ = scope.rollback().await;
+                return ApiResponse::bad_request(&format!(
+                    "发货必须覆盖全部 {} 条明细，本次提交 {} 条",
+                    total,
+                    items.len()
+                ));
+            }
+            Err(e) => {
+                tracing::error!("发货校验查询明细条数失败: {}", e);
+                let _ = scope.rollback().await;
+                return ApiResponse::server_error("出库失败");
+            }
+        }
     }
 
     // 拣货批次顺序：由 WMS 设置页 /settings/picking-sequence 落到 wms.picking_policy，
@@ -1765,6 +1839,7 @@ pub async fn ship_outbound_order(
             r#"
             SELECT id FROM wms.inventory
             WHERE organization_id = $1
+              AND warehouse_id = $7
               AND material_code = $2
               AND tenant_id = $3
               AND deleted_at IS NULL
@@ -1785,6 +1860,7 @@ pub async fn ship_outbound_order(
         .bind(batch_number.as_deref())
         .bind(item.shipped_quantity)
         .bind(&pick_strategy)
+        .bind(order_warehouse_id)
         .fetch_optional(&mut scope)
         .await
         {
@@ -1905,6 +1981,18 @@ pub async fn ship_outbound_order(
             packing_end_time = $1::timestamptz, shipping_status = $7,
             actual_ship_date = date_trunc('day', $1::timestamptz AT TIME ZONE 'Asia/Shanghai')
                                AT TIME ZONE 'Asia/Shanghai',
+            picked_quantity = COALESCE((
+                SELECT SUM(oi.picked_quantity) FROM wms.outbound_order_items oi
+                WHERE oi.order_id = outbound_orders.id AND oi.tenant_id = $3 AND oi.deleted_at IS NULL
+            ), 0)::int,
+            packed_quantity = COALESCE((
+                SELECT SUM(oi.packed_quantity) FROM wms.outbound_order_items oi
+                WHERE oi.order_id = outbound_orders.id AND oi.tenant_id = $3 AND oi.deleted_at IS NULL
+            ), 0)::int,
+            shipped_quantity = COALESCE((
+                SELECT SUM(oi.shipped_quantity) FROM wms.outbound_order_items oi
+                WHERE oi.order_id = outbound_orders.id AND oi.tenant_id = $3 AND oi.deleted_at IS NULL
+            ), 0),
             updated_at = $1::timestamptz
         WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL
           AND status = $4
@@ -1954,7 +2042,7 @@ pub async fn ship_outbound_order(
                expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                sales_order_id, sales_order_number, carrier, tracking_number,
-               picked_quantity, packed_quantity, shipped_quantity,
+               picked_quantity, packed_quantity, shipped_quantity::float8,
                created_by, approved_by, approved_at,
                created_at, updated_at
         FROM wms.outbound_orders WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
@@ -2145,6 +2233,33 @@ pub async fn complete_outbound_order(
     };
     let now = Utc::now();
 
+    // 完成不能替发货兜底：必须先真实发货（扣库存、写明细实发量）。
+    // 此前从 shipping 直接 /complete 就能把单子关掉，库存一点没动，且没有任何拦截。
+    let pending_lines = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "wms",
+        "SELECT COUNT(*) FROM wms.outbound_order_items \
+         WHERE order_id = $1 AND tenant_id = $2 AND deleted_at IS NULL \
+           AND COALESCE(shipped_quantity, 0) < requested_quantity"
+    ))
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_one(&mut **txn)
+    .await;
+
+    match pending_lines {
+        Ok(0) => {}
+        Ok(pending) => {
+            return ApiResponse::conflict(&format!(
+                "还有 {} 条明细未发货，请先发货再完成出库单",
+                pending
+            ));
+        }
+        Err(e) => {
+            tracing::error!("完成出库单前校验明细发货情况失败: {}", e);
+            return ApiResponse::server_error("完成出库单失败");
+        }
+    }
+
     let result = sqlx::query_as::<_, OutboundOrder>(only_own_schema_query!(
         "wms",
         r#"
@@ -2157,7 +2272,7 @@ pub async fn complete_outbound_order(
                   expected_ship_date as expected_delivery, actual_ship_date as actual_delivery, 
                   total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
                   sales_order_id, sales_order_number, carrier, tracking_number,
-                  picked_quantity, packed_quantity, shipped_quantity,
+                  picked_quantity, packed_quantity, shipped_quantity::float8,
                   created_by, approved_by, approved_at,
                   created_at, updated_at
         "#
@@ -2233,6 +2348,141 @@ pub struct ApprovalRequest {
     pub comment: Option<String>,
 }
 
+#[derive(Debug, serde::Serialize, ToSchema)]
+pub struct OutboundApprovalState {
+    pub order_id: Uuid,
+    /// none（未提交/已终结）| pending（已提交待审批）
+    pub approval_state: String,
+    /// 最近一次提交审批的操作人（approval_state=pending 时有值）
+    pub submitted_by: Option<String>,
+    /// 最近一次提交审批的时间（迁移 20261224150300 之前的历史事件为 NULL）
+    pub submitted_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+/// 「审批中」的判定结果：谁在什么时候提交的
+struct PendingApproval {
+    submitted_by: Option<String>,
+    submitted_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+/// 判定出库单是否处于「审批中」。
+///
+/// 取该单据**最近一条**审批事件（`created_at DESC NULLS LAST`）：
+/// 最后一条是 `start_approval` 即为待审批。与状态机自洽——通过/驳回都会让单据
+/// 离开 packing（分别去 shipping / picking），所以「状态不是 packing」时一律
+/// 视为无待审批，避免残留事件造成假阳性。
+///
+/// `created_at` 由迁移 `20261224150300` 补入，该迁移之前的历史事件为 NULL，
+/// 因此排序必须 `NULLS LAST`；历史 NULL 行的相对顺序不可知，取到的操作人可能是
+/// 其中任意一条，仅用于展示。
+async fn outbound_pending_approval(
+    txn: &mut sqlx::PgConnection,
+    tenant_id: Uuid,
+    id: Uuid,
+    current_status: &str,
+) -> Result<Option<PendingApproval>, sqlx::Error> {
+    if current_status != OutboundStatus::Packing.as_db_str() {
+        return Ok(None);
+    }
+    let row = sqlx::query(only_own_schema_query!(
+        "wms",
+        r#"SELECT action, operator, created_at
+             FROM wms.wms_approval_events
+            WHERE tenant_id = $1 AND entity_type = 'outbound_order' AND entity_id = $2
+              AND action IN ('start_approval', 'approve', 'reject')
+            ORDER BY created_at DESC NULLS LAST, id DESC
+            LIMIT 1"#
+    ))
+    .bind(tenant_id)
+    .bind(id)
+    .fetch_optional(&mut *txn)
+    .await?;
+
+    Ok(match row {
+        Some(r) => {
+            let action: Option<String> = r.get("action");
+            if action.as_deref() == Some("start_approval") {
+                Some(PendingApproval {
+                    submitted_by: r.get("operator"),
+                    submitted_at: r.get("created_at"),
+                })
+            } else {
+                None
+            }
+        }
+        None => None,
+    })
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["wms:outbound:read"])),
+    path = "/api/wms/outbound-orders/{id}/approval",
+    tag = "WMS - Outbound",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "出库单不存在"),
+    ),
+)]
+pub async fn get_outbound_approval(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<OutboundApprovalState> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    match check_permission(&state.db, &claims, &ModulePermission::OutboundRead).await {
+        Ok(_) => {}
+        Err(e) => return e.0,
+    }
+    let tenant_id = match require_tenant(&claims, &headers) {
+        Ok(tenant) => tenant,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+
+    let current = sqlx::query(only_own_schema_query!(
+        "wms",
+        "SELECT status FROM wms.outbound_orders WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2"
+    ))
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    let current_status = match current {
+        Ok(Some(row)) => row.get::<Option<String>, _>("status").unwrap_or_default(),
+        Ok(None) => return ApiResponse::not_found("出库单不存在"),
+        Err(e) => {
+            tracing::error!("查询出库单审批状态失败: {}", e);
+            return ApiResponse::server_error("查询审批状态失败");
+        }
+    };
+
+    match outbound_pending_approval(&mut **txn, tenant_id, id, &current_status).await {
+        Ok(pending) => {
+            let approval_state = if pending.is_some() { "pending" } else { "none" };
+            ApiResponse::success(
+                OutboundApprovalState {
+                    order_id: id,
+                    approval_state: approval_state.to_string(),
+                    submitted_by: pending.as_ref().and_then(|p| p.submitted_by.clone()),
+                    submitted_at: pending.and_then(|p| p.submitted_at),
+                },
+                "OK",
+            )
+        }
+        Err(e) => {
+            tracing::error!("查询出库单审批事件失败: {}", e);
+            ApiResponse::server_error("查询审批状态失败")
+        }
+    }
+}
+
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:outbound:write"])),
@@ -2254,7 +2504,9 @@ pub async fn start_outbound_approval(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::OutboundApprove).await {
+    // 提交审批是业务操作（与 utoipa 声明的 wms:outbound:write 一致），
+    // 之前要求 OutboundApprove（= wms:admin），仓管员点「提交审批」必 403
+    match check_permission(&state.db, &claims, &ModulePermission::OutboundWrite).await {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -2277,6 +2529,18 @@ pub async fn start_outbound_approval(
             if !crate::shared::fsm::outbound_order_requires_approval(&current_status, "shipping") {
                 return ApiResponse::bad_request("当前状态无需审批");
             }
+            // 重复提交会让审批人看到多条待办、也会把「最近一条事件」判定搞乱，直接拒掉
+            match outbound_pending_approval(&mut **txn, tenant_id, id, &current_status).await {
+                Ok(Some(_)) => {
+                    return ApiResponse::conflict("该出库单已在审批中，请等待审批结果");
+                }
+                Ok(None) => {}
+                Err(e) => {
+                    tracing::error!("查询出库单审批状态失败: {}", e);
+                    return ApiResponse::server_error("提交审批失败");
+                }
+            }
+            // 审批状态完全由审批事件派生，事件写不进去就不能报成功，否则单据再也无法审批
             if let Err(e) = crate::models::audit_log::log_approval_event(
                 &mut **txn,
                 &tenant_id.to_string(),
@@ -2285,15 +2549,22 @@ pub async fn start_outbound_approval(
                 "start_approval",
                 &req.operator,
                 &current_status,
-                &current_status,
+                "shipping",
                 req.comment.as_deref(),
             )
             .await
             {
-                tracing::warn!("审计日志写入失败: {}", e);
+                tracing::error!("写审批事件失败: {}", e);
+                return ApiResponse::server_error("提交审批失败");
+            }
+            if let Some(t) = guard.take() {
+                if let Err(e) = t.commit().await {
+                    tracing::error!("事务提交失败: {}", e);
+                    return ApiResponse::server_error("事务提交失败");
+                }
             }
             ApiResponse::success(
-                serde_json::json!({"status": current_status, "approval_started": true}),
+                serde_json::json!({"status": current_status, "approval_state": "pending"}),
                 "审批启动成功",
             )
         }
@@ -2350,6 +2621,18 @@ pub async fn approve_outbound(
                     .is_err()
             {
                 return ApiResponse::bad_request("当前状态不允许审批通过");
+            }
+            // 审批通过必须以「已提交审批」为前提，否则 packing 可直接跳过提审进 shipping，
+            // 审批环节形同虚设
+            match outbound_pending_approval(&mut **txn, tenant_id, id, &current_status).await {
+                Ok(None) => {
+                    return ApiResponse::conflict("该出库单当前不在审批中，无法审批通过");
+                }
+                Ok(Some(_)) => {}
+                Err(e) => {
+                    tracing::error!("查询出库单审批状态失败: {}", e);
+                    return ApiResponse::server_error("审批失败");
+                }
             }
             let result = sqlx::query(only_own_schema_query!(
                 "wms",
@@ -2459,6 +2742,17 @@ pub async fn reject_outbound(
             {
                 return ApiResponse::bad_request("当前状态不允许驳回回流");
             }
+            // 驳回同样以「审批中」为前提：没有提审就没有可驳的单据
+            match outbound_pending_approval(&mut **txn, tenant_id, id, &current_status).await {
+                Ok(None) => {
+                    return ApiResponse::conflict("该出库单当前不在审批中，无法驳回");
+                }
+                Ok(Some(_)) => {}
+                Err(e) => {
+                    tracing::error!("查询出库单审批状态失败: {}", e);
+                    return ApiResponse::server_error("驳回失败");
+                }
+            }
             let result = sqlx::query(only_own_schema_query!(
                 "wms",
                 r#"UPDATE wms.outbound_orders SET
@@ -2520,6 +2814,162 @@ pub async fn reject_outbound(
             ApiResponse::not_found("出库单不存在")
         }
     }
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["wms:outbound:write"])),
+    path = "/api/wms/outbound-orders/{id}/cancel",
+    tag = "WMS - Outbound",
+    responses(
+        (status = 200, description = "取消成功"),
+        (status = 404, description = "出库单不存在"),
+        (status = 409, description = "当前状态不允许取消")
+    )
+)]
+/// 取消出库单。
+///
+/// 前端「取消」按钮此前调的是通用更新（`PUT /outbound-orders/{id}` 带 `status`），
+/// 而通用更新明确拒绝改状态，所以取消必然 400，且全仓没有其它取消出库单的入口。
+/// 允许的起始状态由出库 FSM 派生（能转到 cancelled 的那些），不在这里硬编码。
+pub async fn cancel_outbound_order(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    match check_permission(&state.db, &claims, &ModulePermission::OutboundWrite).await {
+        Ok(_) => {}
+        Err(e) => return e.0,
+    }
+    let tenant_id = match require_tenant(&claims, &headers) {
+        Ok(tenant) => tenant,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+
+    // 先取当前状态：用来判是否可取消，也用来把 status_from 记对（取消后就只剩 cancelled 了）
+    let current = sqlx::query_scalar::<_, String>(only_own_schema_query!(
+        "wms",
+        "SELECT status FROM wms.outbound_orders \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    ))
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    let current_status = match current {
+        Ok(Some(status)) => status,
+        Ok(None) => return ApiResponse::not_found("出库单不存在"),
+        Err(e) => {
+            tracing::error!("查询出库单状态失败: {}", e);
+            return ApiResponse::server_error("取消出库单失败");
+        }
+    };
+
+    let cancellable_now = OutboundStatus::from_db_str(&current_status)
+        .map(|status| status.can_transition_to(OutboundStatus::Cancelled).is_ok())
+        .unwrap_or(false);
+    if !cancellable_now {
+        return ApiResponse::conflict(&format!("当前状态不允许取消出库单: {}", current_status));
+    }
+
+    let result = sqlx::query_as::<_, OutboundOrder>(only_own_schema_query!(
+        "wms",
+        r#"
+        UPDATE wms.outbound_orders SET status = $3, updated_at = NOW()
+        WHERE id = $1 AND tenant_id = $2 AND status = $4 AND deleted_at IS NULL
+        RETURNING id, organization_id as tenant_id, order_number, warehouse_id, warehouse_name,
+                  customer_id, customer_name, created_at as order_date,
+                  expected_ship_date as expected_delivery, actual_ship_date as actual_delivery,
+                  total_value as total_amount, picking_status, packing_status, shipping_status, status, notes as remarks,
+                  sales_order_id, sales_order_number, carrier, tracking_number,
+                  picked_quantity, packed_quantity, shipped_quantity::float8,
+                  created_by, approved_by, approved_at,
+                  created_at, updated_at
+        "#
+    ))
+    .bind(id)
+    .bind(tenant_id)
+    .bind(OutboundStatus::Cancelled.as_db_str())
+    .bind(&current_status)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    let (response, status_str, error_msg) = match &result {
+        Ok(Some(_order)) => {
+            let event = serde_json::json!({
+                "id": id,
+                "status": OutboundStatus::Cancelled.as_db_str(),
+            });
+            if let Err(e) = crate::models::audit_log::log_approval_event(
+                &mut **txn,
+                &tenant_id.to_string(),
+                "outbound_order",
+                &id.to_string(),
+                "cancel",
+                claims.username.as_str(),
+                &current_status,
+                OutboundStatus::Cancelled.as_db_str(),
+                None,
+            )
+            .await
+            {
+                tracing::warn!("审批事件写入失败: {}", e);
+            }
+            (ApiResponse::success(event, "出库单已取消"), "success", None)
+        }
+        Ok(None) => (
+            ApiResponse::conflict("当前状态不允许取消出库单"),
+            "conflict",
+            None,
+        ),
+        Err(e) => {
+            tracing::error!("取消出库单失败: {}", e);
+            (
+                ApiResponse::from(TopemsError::Internal("取消出库单失败".to_string())),
+                "error",
+                Some(e.to_string()),
+            )
+        }
+    };
+
+    log_audit_event(
+        &state.db,
+        "update".to_string(),
+        "outbound_order".to_string(),
+        Some(id),
+        None,
+        None,
+        None,
+        None,
+        result
+            .as_ref()
+            .ok()
+            .and_then(|order| order.as_ref())
+            .map(|order| serde_json::json!({"status": order.status})),
+        status_str.to_string(),
+        error_msg,
+        &headers,
+    )
+    .await;
+
+    if result.is_ok() {
+        if let Some(t) = guard.take() {
+            if let Err(e) = t.commit().await {
+                tracing::error!("事务提交失败: {}", e);
+                return ApiResponse::server_error("事务提交失败");
+            }
+        }
+    }
+
+    response
 }
 
 #[cfg(test)]

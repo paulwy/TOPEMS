@@ -2246,6 +2246,7 @@
       "k19": "Action Log",
       "k20": "Create Inbound",
       "k21": "Approval Pass",
+      "receive_nothing_pending": "Nothing left to receive",
       "k1": "Created At {order.created_at.slice(0, 10)}"
     },
     "wms_inventory_movement_detail_page": {
@@ -2270,7 +2271,10 @@
       "k5": "Complete",
       "k6": "Outbound Progress",
       "k7": "Warehouse",
-      "k8": "Total Amount"
+      "k8": "Total Amount",
+      "ship_nothing_pending": "Nothing left to ship",
+      "approval_pending": "In Approval",
+      "approval_pending_tooltip": "Submitted by {v0}"
     },
     "wms_stock_take_detail_page": {
       "k0": "Inventory Loss(Loss)",

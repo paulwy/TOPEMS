@@ -952,7 +952,7 @@ pub async fn complete_wave_pick(
         RETURNING id, wave_pick_number, wave_pick_type, warehouse_id, warehouse_name,
                   status, priority, assigned_to, assigned_user_name, batch_id,
                   start_time, end_time, total_items, picked_items,
-                  total_quantity, picked_quantity, remarks, created_at, updated_at
+                  total_quantity::float8, picked_quantity::float8, remarks, created_at, updated_at
         "#
     ))
     .bind(id)
@@ -1194,6 +1194,12 @@ pub async fn pick_line(
 
     match result {
         Ok(Some(row)) => {
+            // 明细拣完后立刻回写波次头进度：此前只有 complete_wave_pick 才重算，
+            // 列表页的已拣条数/已拣数量在整波完成前一直停在 0。
+            if let Err(e) = refresh_wave_pick_progress(&mut **txn, task_id, now).await {
+                tracing::error!("回写波次拣货进度失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("拣货提交失败".to_string()));
+            }
             let value = serde_json::json!({
                 "id": row.get::<Uuid, _>("id"),
                 "task_id": row.get::<Uuid, _>("wave_pick_id"),
@@ -1295,6 +1301,10 @@ pub async fn short_pick_line(
 
     match result {
         Ok(Some(row)) => {
+            if let Err(e) = refresh_wave_pick_progress(&mut **txn, task_id, now).await {
+                tracing::error!("回写波次拣货进度失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("缺量拣货提交失败".to_string()));
+            }
             let value = serde_json::json!({
                 "id": row.get::<Uuid, _>("id"),
                 "task_id": row.get::<Uuid, _>("wave_pick_id"),
@@ -1328,6 +1338,46 @@ pub async fn short_pick_line(
             ApiResponse::from(TopemsError::Internal("缺量拣货失败".to_string()))
         }
     }
+}
+
+/// 行级拣货后回写波次头的进度列（总条数/已拣条数/总量/已拣量）。
+///
+/// 之前只有 `complete_wave_pick` 会重算这四列，行级拣货阶段列表页的
+/// 「已拣 X/Y」恒为 0，看不出拣货进展。
+async fn refresh_wave_pick_progress(
+    conn: &mut sqlx::PgConnection,
+    wave_pick_id: Uuid,
+    now: DateTime<Utc>,
+) -> Result<(), sqlx::Error> {
+    let done_statuses: Vec<String> = vec![
+        WavePickItemStatus::Picked.as_db_str().to_string(),
+        WavePickItemStatus::ShortPicked.as_db_str().to_string(),
+    ];
+    sqlx::query(only_own_schema_query!(
+        "wms",
+        r#"
+        UPDATE wms.wave_picks w SET
+            total_items = (SELECT COUNT(*) FROM wms.wave_pick_items i
+                           WHERE i.wave_pick_id = w.id AND i.deleted_at IS NULL),
+            picked_items = (SELECT COUNT(*) FROM wms.wave_pick_items i
+                            WHERE i.wave_pick_id = w.id AND i.deleted_at IS NULL
+                              AND i.status = ANY($3::text[])),
+            total_quantity = (SELECT COALESCE(SUM(i.planned_quantity), 0)::float8
+                              FROM wms.wave_pick_items i
+                              WHERE i.wave_pick_id = w.id AND i.deleted_at IS NULL),
+            picked_quantity = (SELECT COALESCE(SUM(i.picked_quantity), 0)::float8
+                               FROM wms.wave_pick_items i
+                               WHERE i.wave_pick_id = w.id AND i.deleted_at IS NULL),
+            updated_at = $2
+        WHERE w.id = $1 AND w.deleted_at IS NULL
+        "#
+    ))
+    .bind(wave_pick_id)
+    .bind(now)
+    .bind(&done_statuses)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
 }
 
 #[cfg(test)]
