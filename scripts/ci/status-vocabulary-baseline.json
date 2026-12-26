@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T07:31:34.365Z",
+  "generated_at": "2026-12-25T08:33:43.477Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -5362,7 +5362,7 @@
     },
     "communication": {
       "value_count": 14,
-      "occurrences": 37,
+      "occurrences": 38,
       "values": [
         {
           "value": "pending",
@@ -5381,7 +5381,7 @@
           "samples": [
             "svc/communication/src/im_location.rs:483",
             "svc/communication/src/im_location.rs:690",
-            "svc/communication/src/notification.rs:7788"
+            "svc/communication/src/notification.rs:7848"
           ]
         },
         {
@@ -5431,6 +5431,15 @@
           ]
         },
         {
+          "value": "delivered",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "svc/communication/src/notification.rs:7842",
+            "svc/communication/src/notification.rs:7843"
+          ]
+        },
+        {
           "value": "offline",
           "count": 1,
           "covered": false,
@@ -5451,15 +5460,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/communication/src/notification.rs:6796"
-          ]
-        },
-        {
-          "value": "delivered",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "svc/communication/src/notification.rs:7787"
+            "svc/communication/src/notification.rs:6853"
           ]
         },
         {
@@ -5467,7 +5468,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification.rs:7789"
+            "svc/communication/src/notification.rs:7849"
           ]
         },
         {

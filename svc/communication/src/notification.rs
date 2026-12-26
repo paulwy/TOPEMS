@@ -621,6 +621,7 @@ pub async fn list_notifications(
         FROM public.core_notifications
         WHERE user_id = $1
           AND deleted_at IS NULL
+          AND COALESCE(is_archived, FALSE) = FALSE
           AND ($2::boolean IS NULL OR is_read = $2)
           AND ($3::text IS NULL OR notification_type = $3)
           AND ($6::text IS NULL
@@ -666,6 +667,7 @@ pub async fn list_notifications(
                 r#"
                 SELECT COUNT(*) FROM public.core_notifications
                 WHERE deleted_at IS NULL AND user_id = $1
+                  AND COALESCE(is_archived, FALSE) = FALSE
                   AND ($2::boolean IS NULL OR is_read = $2)
                   AND ($3::text IS NULL OR notification_type = $3)
                   AND ($4::text IS NULL
@@ -683,7 +685,7 @@ pub async fn list_notifications(
             let total = count_result.unwrap_or(0);
 
             let unread_result = sqlx::query_scalar::<_, i64>(
-                only_own_schema_query!("public", "SELECT COUNT(*) FROM public.core_notifications WHERE deleted_at IS NULL AND user_id = $1 AND is_read = FALSE"),
+                only_own_schema_query!("public", "SELECT COUNT(*) FROM public.core_notifications WHERE deleted_at IS NULL AND user_id = $1 AND COALESCE(is_archived, FALSE) = FALSE AND is_read = FALSE"),
             )
             .bind(user_id)
             .fetch_one(&mut scope)
@@ -1087,7 +1089,7 @@ pub async fn get_unread_count(
     };
 
     let result = sqlx::query_scalar::<_, i64>(
-        only_own_schema_query!("public", "SELECT COUNT(*) FROM public.core_notifications WHERE deleted_at IS NULL AND user_id = $1 AND is_read = FALSE"),
+        only_own_schema_query!("public", "SELECT COUNT(*) FROM public.core_notifications WHERE deleted_at IS NULL AND user_id = $1 AND COALESCE(is_archived, FALSE) = FALSE AND is_read = FALSE"),
     )
     .bind(user_id)
     .fetch_one(&mut scope)
@@ -1193,6 +1195,7 @@ pub async fn get_unread_notifications(
         FROM public.core_notifications
         WHERE user_id = $1
           AND deleted_at IS NULL
+          AND COALESCE(is_archived, FALSE) = FALSE
           AND is_read = FALSE
           AND ($2::text IS NULL OR notification_type = $2)
           AND ($5::text IS NULL
@@ -2286,6 +2289,7 @@ pub async fn get_notification_stats(
         FROM public.core_notifications
         WHERE user_id = $1
           AND deleted_at IS NULL
+          AND COALESCE(is_archived, FALSE) = FALSE
         GROUP BY 1
         ORDER BY count DESC
         "#
@@ -2309,7 +2313,7 @@ pub async fn get_notification_stats(
 
             let total_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                 "public",
-                "SELECT COUNT(*) FROM public.core_notifications WHERE deleted_at IS NULL AND user_id = $1"
+                "SELECT COUNT(*) FROM public.core_notifications WHERE deleted_at IS NULL AND user_id = $1 AND COALESCE(is_archived, FALSE) = FALSE"
             ))
             .bind(user_id)
             .fetch_one(&mut scope)
@@ -2331,7 +2335,7 @@ pub async fn get_notification_stats(
             };
 
             let total_unread_result = sqlx::query_scalar::<_, i64>(
-                only_own_schema_query!("public", "SELECT COUNT(*) FROM public.core_notifications WHERE deleted_at IS NULL AND user_id = $1 AND is_read = FALSE"),
+                only_own_schema_query!("public", "SELECT COUNT(*) FROM public.core_notifications WHERE deleted_at IS NULL AND user_id = $1 AND COALESCE(is_archived, FALSE) = FALSE AND is_read = FALSE"),
             )
             .bind(user_id)
             .fetch_one(&mut scope)
@@ -4779,6 +4783,21 @@ pub async fn bulk_mark_unread(
     }
 }
 
+/// 条件式批量操作是否「无筛选条件」。
+///
+/// SQL 里每个条件都写成 `($n::T IS NULL OR ...)`，请求体 `{}` 会让三个条件全为
+/// NULL，于是 WHERE 退化成 `user_id = $1`，一次把所有通知标已读 / 软删 / 归档。
+/// `older_than_days = 0` 等价于 `created_at < NOW()`，同样视为无有效条件。
+fn bulk_condition_missing(req: &BulkConditionRequest) -> bool {
+    let has_ids = req.ids.as_ref().is_some_and(|v| !v.is_empty());
+    let has_types = req
+        .notification_types
+        .as_ref()
+        .is_some_and(|v| !v.is_empty());
+    let has_age = req.older_than_days.is_some_and(|d| d > 0);
+    !has_ids && !has_types && !has_age
+}
+
 /// 条件批量已读（`POST /notifications/bulk-read-by-condition`）
 #[utoipa::path(
     post,
@@ -4839,11 +4858,24 @@ pub async fn bulk_read_by_condition(
             );
         }
     };
+    if bulk_condition_missing(&req) {
+        return err_body(
+            400,
+            serde_json::json!({
+                "success": false,
+                "message": "至少需要指定 ids / older_than_days / notification_types 之一",
+                "data": null,
+                "code": 400
+            }),
+        );
+    }
+
     let result = sqlx::query(only_own_schema_query!(
         "public",
         r#"
         UPDATE public.core_notifications SET is_read = TRUE, read_at = NOW()
         WHERE user_id = $1
+          AND deleted_at IS NULL
           AND ($2::uuid[] IS NULL OR id = ANY($2))
           AND ($3::int IS NULL OR created_at < NOW() - ($3 * INTERVAL '1 day'))
           AND ($4::text[] IS NULL OR notification_type = ANY($4))
@@ -4934,15 +4966,28 @@ pub async fn bulk_delete_by_condition(
             );
         }
     };
+    if bulk_condition_missing(&req) {
+        return err_body(
+            400,
+            serde_json::json!({
+                "success": false,
+                "message": "至少需要指定 ids / older_than_days / notification_types 之一",
+                "data": null,
+                "code": 400
+            }),
+        );
+    }
+
     let result = sqlx::query(only_own_schema_query!(
         "public",
         r#"
         UPDATE public.core_notifications SET deleted_at = NOW()
         WHERE user_id = $1
+          AND deleted_at IS NULL
           AND ($2::uuid[] IS NULL OR id = ANY($2))
           AND ($3::int IS NULL OR created_at < NOW() - ($3 * INTERVAL '1 day'))
           AND ($4::text[] IS NULL OR notification_type = ANY($4))
-          AND (COALESCE($5, FALSE) OR is_archived = FALSE)
+          AND (COALESCE($5, FALSE) OR COALESCE(is_archived, FALSE) = FALSE)
         "#
     ))
     .bind(user_id)
@@ -5031,13 +5076,25 @@ pub async fn bulk_archive(
             );
         }
     };
+    if bulk_condition_missing(&req) {
+        return err_body(
+            400,
+            serde_json::json!({
+                "success": false,
+                "message": "至少需要指定 ids / older_than_days / notification_types 之一",
+                "data": null,
+                "code": 400
+            }),
+        );
+    }
+
     let result = sqlx::query(only_own_schema_query!(
         "public",
         r#"
         UPDATE public.core_notifications
         SET is_archived = TRUE,
             archived_at = COALESCE(archived_at, NOW())
-        WHERE user_id = $1 AND is_archived = FALSE
+        WHERE user_id = $1 AND deleted_at IS NULL AND COALESCE(is_archived, FALSE) = FALSE
           AND ($2::uuid[] IS NULL OR id = ANY($2))
           AND ($3::int IS NULL OR created_at < NOW() - ($3 * INTERVAL '1 day'))
           AND ($4::text[] IS NULL OR notification_type = ANY($4))
@@ -7781,10 +7838,13 @@ pub async fn delivery_stats(
     };
     let from = parse_ts(&query.from_date);
     let to = parse_ts(&query.to_date);
+    // status 的 CHECK 只允许 pending / failed（ck_core_notification_deliveries_status_sc），
+    // 投递成功不会写 status='delivered'，只能以 delivered_at 落地时间判定；原先按
+    // status='delivered' 统计使 delivered / delivery_rate / avg_ms 恒为 0。
     let agg = sqlx::query(
         "SELECT COUNT(*) AS total, \
          COUNT(*) FILTER (WHERE status = 'pending') AS pending, \
-         COUNT(*) FILTER (WHERE status = 'delivered') AS delivered, \
+         COUNT(*) FILTER (WHERE delivered_at IS NOT NULL) AS delivered, \
          COUNT(*) FILTER (WHERE status = 'failed') AS failed, \
          COUNT(*) FILTER (WHERE status = 'expired') AS expired, \
          COALESCE(AVG(CASE WHEN delivered_at IS NOT NULL \
@@ -7821,11 +7881,19 @@ pub async fn delivery_stats(
     .bind(&query.channel)
     .fetch_all(&mut scope)
     .await;
+    // 与上三个聚合同口径：失败原因也按日期区间与渠道过滤，否则传 channel/时间范围时
+    // 失败原因榜会把区间外、其它渠道的失败一起算进来。
     let reasons = sqlx::query(
         "SELECT COALESCE(failure_reason, 'unknown') AS reason, COUNT(*) AS cnt \
          FROM communication.core_notification_deliveries WHERE status = 'failed' \
+           AND ($1::timestamptz IS NULL OR created_at >= $1) \
+           AND ($2::timestamptz IS NULL OR created_at <= $2) \
+           AND ($3::text IS NULL OR channel = $3) \
          GROUP BY reason ORDER BY cnt DESC LIMIT 10",
     )
+    .bind(from)
+    .bind(to)
+    .bind(&query.channel)
     .fetch_all(&mut scope)
     .await;
 
