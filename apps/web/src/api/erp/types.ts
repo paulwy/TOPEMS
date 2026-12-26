@@ -343,50 +343,16 @@ export interface DepreciateRequest {
   asset_ids?: string[];
 }
 
-/** 固定资产调拨台账（QA-0025）：一行一次调拨，提交即更新资产当前归属。 */
-export interface AssetTransfer {
-  id: string;
-  tenant_id?: string;
-  company_id?: string;
-  asset_id: string;
-  asset_number?: string;
-  asset_name?: string;
-  from_department_id?: string;
-  from_department_name?: string;
-  from_location?: string;
-  to_department_id?: string;
-  to_department_name?: string;
-  to_location?: string;
-  responsible_id?: string;
-  responsible_name?: string;
-  transfer_date: string;
-  reason: string;
-  description?: string;
-  applicant_id?: string;
-  applicant_name?: string;
-  created_at: string;
-  updated_at: string;
-}
-
 /**
- * 资产调拨单创建请求：与 `svc/erp/src/modules/asset_transfer.rs::CreateAssetTransferRequest`
- * 逐字段对齐。`responsible_id` / `responsible_person` 后端从未接收（列也不存在），
- * 传入只会被静默丢弃，故删除；责任人改走 `to_responsible_id`（HRM 员工 uuid）。
+ * 固定资产调拨台账（QA-0025）。
+ *
+ * 类型只在 `@/api/asset/transfer` 定义一处，那里的字段名与后端
+ * `asset_transfer.rs::AssetTransfer` 的响应 JSON 一一对应（from_department /
+ * to_department / to_responsible_id）。此处原先另有一份用 from_department_name /
+ * responsible_id / applicant_name 的旧定义，经 `export * from './types'` 对外暴露，
+ * 与真实响应字段对不上、改后端字段时 TS 也不会报错。现在只做转出，保持单一来源。
  */
-export interface CreateAssetTransferRequest {
-  asset_id: string;
-  from_department?: string;
-  from_department_id?: string;
-  from_location?: string;
-  from_responsible_id?: string;
-  to_department?: string;
-  to_department_id?: string;
-  to_location?: string;
-  to_responsible_id?: string;
-  transfer_date: string;
-  reason: string;
-  description?: string;
-}
+export type { AssetTransfer, CreateAssetTransferRequest } from '../asset/transfer';
 
 export interface DepreciationResult {
   depreciated_count: number;
