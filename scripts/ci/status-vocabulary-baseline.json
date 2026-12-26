@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T07:31:34.365Z",
+  "generated_at": "2026-12-25T03:13:00.877Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -7187,8 +7187,8 @@
       "note": ""
     },
     "hrm": {
-      "value_count": 35,
-      "occurrences": 162,
+      "value_count": 34,
+      "occurrences": 161,
       "values": [
         {
           "value": "active",
@@ -7241,16 +7241,6 @@
           ]
         },
         {
-          "value": "inactive",
-          "count": 9,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/hrm/HrmCompanyPage.tsx:122",
-            "apps/web/src/components/hrm/HrmCompanyPage.tsx:263",
-            "apps/web/src/components/hrm/HrmDepartmentPage.tsx:134"
-          ]
-        },
-        {
           "value": "paid",
           "count": 9,
           "covered": false,
@@ -7268,6 +7258,16 @@
             "svc/hrm/src/models/salary_adjustment.rs:143",
             "svc/hrm/src/modules/contract_renewal_status.rs:47",
             "svc/hrm/src/modules/leave.rs:918"
+          ]
+        },
+        {
+          "value": "inactive",
+          "count": 7,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/hrm/HrmCompanyPage.tsx:122",
+            "apps/web/src/components/hrm/HrmCompanyPage.tsx:263",
+            "apps/web/src/components/hrm/HrmDepartmentPage.tsx:134"
           ]
         },
         {
@@ -7311,12 +7311,22 @@
           ]
         },
         {
+          "value": "resigned",
+          "count": 3,
+          "covered": false,
+          "samples": [
+            "svc/hrm/src/modules/reports.rs:134",
+            "svc/hrm/src/modules/reports.rs:183",
+            "svc/hrm/src/services/employee_service.rs:134"
+          ]
+        },
+        {
           "value": "absent",
           "count": 2,
           "covered": false,
           "samples": [
             "svc/hrm/src/models/attendance.rs:203",
-            "svc/hrm/src/modules/reports.rs:565"
+            "svc/hrm/src/modules/reports.rs:571"
           ]
         },
         {
@@ -7438,14 +7448,6 @@
           ]
         },
         {
-          "value": "on_time",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "svc/hrm/src/modules/reports.rs:549"
-          ]
-        },
-        {
           "value": "registered",
           "count": 1,
           "covered": true,
@@ -7489,14 +7491,6 @@
           ]
         },
         {
-          "value": "resigned",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "svc/hrm/src/services/employee_service.rs:134"
-          ]
-        },
-        {
           "value": "healthy",
           "count": 1,
           "covered": false,
@@ -7505,7 +7499,7 @@
           ]
         }
       ],
-      "uncovered_count": 21,
+      "uncovered_count": 20,
       "note": ""
     },
     "integration": {
@@ -11813,8 +11807,8 @@
     "frontend_domains": 41,
     "backend_services": 29,
     "frontend_values": 513,
-    "backend_values": 708,
-    "uncovered_values": 837,
+    "backend_values": 707,
+    "uncovered_values": 836,
     "db_constrained_columns": 174
   }
 }
