@@ -149,7 +149,7 @@ pub async fn list_costs(
 
     let mut query = String::from(
         r#"
-        SELECT id, project_id, category, sub_category, amount, currency,
+        SELECT id, project_id, category, sub_category, amount::float8 AS amount, currency,
                description, cost_date, payer, payment_method, receipt_no,
                status, created_by, created_at, updated_at
         FROM rs.research_costs
@@ -300,7 +300,7 @@ pub async fn create_cost(
             description, cost_date, payer, payment_method, receipt_no,
             status, created_by, created_at, updated_at
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-        RETURNING id, project_id, category, sub_category, amount, currency,
+        RETURNING id, project_id, category, sub_category, amount::float8 AS amount, currency,
                   description, cost_date, payer, payment_method, receipt_no,
                   status, created_by, created_at, updated_at
         "#,
@@ -365,7 +365,7 @@ pub async fn get_cost(
     };
     let result = sqlx::query_as::<_, ResearchCost>(
         r#"
-        SELECT id, project_id, category, sub_category, amount, currency,
+        SELECT id, project_id, category, sub_category, amount::float8 AS amount, currency,
                description, cost_date, payer, payment_method, receipt_no,
                status, created_by, created_at, updated_at
         FROM rs.research_costs WHERE id = $1
@@ -409,7 +409,7 @@ pub async fn update_cost(
     };
     let existing = sqlx::query_as::<_, ResearchCost>(
         r#"
-        SELECT id, project_id, category, sub_category, amount, currency,
+        SELECT id, project_id, category, sub_category, amount::float8 AS amount, currency,
                description, cost_date, payer, payment_method, receipt_no,
                status, created_by, created_at, updated_at
         FROM rs.research_costs WHERE id = $1
@@ -454,7 +454,7 @@ pub async fn update_cost(
             description = $6, cost_date = $7, payer = $8, payment_method = $9,
             receipt_no = $10, status = $11, updated_at = $12
         WHERE id = $1
-        RETURNING id, project_id, category, sub_category, amount, currency,
+        RETURNING id, project_id, category, sub_category, amount::float8 AS amount, currency,
                   description, cost_date, payer, payment_method, receipt_no,
                   status, created_by, created_at, updated_at
         "#,
@@ -561,7 +561,7 @@ pub async fn list_costs_by_project(
     };
     let result = sqlx::query_as::<_, ResearchCost>(
         r#"
-        SELECT id, project_id, category, sub_category, amount, currency,
+        SELECT id, project_id, category, sub_category, amount::float8 AS amount, currency,
                description, cost_date, payer, payment_method, receipt_no,
                status, created_by, created_at, updated_at
         FROM rs.research_costs
@@ -611,7 +611,7 @@ pub async fn get_cost_statistics(
         r#"
         SELECT 
             category,
-            SUM(amount) as total_amount,
+            SUM(amount::float8) as total_amount,
             COUNT(*) as count
         FROM rs.research_costs
         WHERE 1=1

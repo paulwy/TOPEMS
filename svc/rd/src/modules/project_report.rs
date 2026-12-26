@@ -109,8 +109,8 @@ pub async fn get_project_summary(
             COALESCE(SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END), 0) as active_projects,
             COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) as completed_projects,
             COALESCE(SUM(CASE WHEN status = 'delayed' OR (end_date < NOW() AND status != 'completed') THEN 1 ELSE 0 END), 0) as delayed_projects,
-            COALESCE(SUM(budget), 0) as total_budget,
-            COALESCE(SUM(actual_cost), 0) as total_actual_cost,
+            COALESCE(SUM(budget::float8), 0) as total_budget,
+            COALESCE(SUM(actual_cost::float8), 0) as total_actual_cost,
             COALESCE(AVG(progress)::FLOAT8, 0) as avg_progress
         FROM rs.projects
         WHERE created_at >= $1::timestamptz::timestamptz AND created_at <= $2::timestamptz
@@ -190,8 +190,8 @@ pub async fn get_project_trends(
             COUNT(*) as project_count,
             COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) as completed_count,
             COALESCE(AVG(progress)::FLOAT8, 0) as avg_progress,
-            COALESCE(SUM(budget), 0) as total_budget,
-            COALESCE(SUM(actual_cost), 0) as total_cost
+            COALESCE(SUM(budget::float8), 0) as total_budget,
+            COALESCE(SUM(actual_cost::float8), 0) as total_cost
         FROM rs.projects
         WHERE created_at >= $1::timestamptz
         GROUP BY DATE_TRUNC('week', created_at)
@@ -252,7 +252,7 @@ pub async fn get_project_type_stats(
         SELECT 
             project_type,
             COUNT(*) as count,
-            COALESCE(SUM(budget), 0) as total_budget,
+            COALESCE(SUM(budget::float8), 0) as total_budget,
             COALESCE(AVG(progress)::FLOAT8, 0) as avg_progress
         FROM rs.projects
         GROUP BY project_type
@@ -436,7 +436,7 @@ pub async fn get_project_detail_report(
         SELECT 
             p.id, p.name, p.project_type, p.status, 
             COALESCE(p.progress, 0) as progress,
-            p.budget, p.actual_cost, p.start_date, p.end_date,
+            p.budget::float8, p.actual_cost::float8, p.start_date, p.end_date,
             COALESCE((SELECT COUNT(*) FROM rs.project_phases WHERE project_id = p.id), 0) as phase_count,
             COALESCE((SELECT SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) FROM rs.project_phases WHERE project_id = p.id), 0) as completed_phases,
             COALESCE((SELECT COUNT(*) FROM rs.project_milestones WHERE project_id = p.id), 0) as milestone_count,
