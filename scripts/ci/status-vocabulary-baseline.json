@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T07:31:34.365Z",
+  "generated_at": "2026-12-26T22:40:24.940Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1199,7 +1199,7 @@
           "count": 14,
           "covered": true,
           "samples": [
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:704",
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:708",
             "apps/web/src/components/finance/FinanceLoanPage.tsx:284",
             "apps/web/src/components/finance/FinanceLoanPage.tsx:292"
           ]
@@ -1209,7 +1209,7 @@
           "count": 6,
           "covered": true,
           "samples": [
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:711",
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:715",
             "apps/web/src/components/finance/FinanceLoanPage.tsx:310",
             "apps/web/src/components/finance/FinanceRefundPage.tsx:280"
           ]
@@ -1219,7 +1219,7 @@
           "count": 5,
           "covered": true,
           "samples": [
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:277",
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:279",
             "apps/web/src/components/finance/FinanceLoanPage.tsx:276",
             "apps/web/src/components/finance/FinanceLoanPage.tsx:300"
           ]
@@ -1249,9 +1249,9 @@
           "count": 4,
           "covered": true,
           "samples": [
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:279",
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:705",
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:712"
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:281",
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:709",
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:716"
           ]
         },
         {
@@ -1346,7 +1346,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:278"
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:280"
           ]
         },
         {
@@ -1354,7 +1354,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:280"
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:282"
           ]
         },
         {
@@ -6641,14 +6641,14 @@
     },
     "finance": {
       "value_count": 51,
-      "occurrences": 246,
+      "occurrences": 247,
       "values": [
         {
           "value": "approved",
           "count": 26,
           "covered": true,
           "samples": [
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:711",
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:715",
             "apps/web/src/components/finance/FinanceLoanPage.tsx:310",
             "apps/web/src/components/finance/FinanceRefundPage.tsx:280"
           ]
@@ -6658,7 +6658,7 @@
           "count": 25,
           "covered": true,
           "samples": [
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:277",
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:279",
             "apps/web/src/components/finance/FinanceLoanPage.tsx:276",
             "apps/web/src/components/finance/FinanceLoanPage.tsx:300"
           ]
@@ -6668,7 +6668,7 @@
           "count": 25,
           "covered": true,
           "samples": [
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:704",
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:708",
             "apps/web/src/components/finance/FinanceLoanPage.tsx:284",
             "apps/web/src/components/finance/FinanceLoanPage.tsx:292"
           ]
@@ -6698,9 +6698,9 @@
           "count": 10,
           "covered": true,
           "samples": [
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:279",
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:705",
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:712"
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:281",
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:709",
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:716"
           ]
         },
         {
@@ -6874,6 +6874,16 @@
           ]
         },
         {
+          "value": "verified",
+          "count": 3,
+          "covered": false,
+          "samples": [
+            "svc/finance/src/modules/settlement_v55.rs:2971",
+            "svc/finance/src/modules/settlement_v55.rs:3000",
+            "svc/finance/src/modules/settlement_v55.rs:3223"
+          ]
+        },
+        {
           "value": "closed",
           "count": 3,
           "covered": true,
@@ -6938,21 +6948,12 @@
           ]
         },
         {
-          "value": "verified",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "svc/finance/src/modules/settlement_v55.rs:2949",
-            "svc/finance/src/modules/settlement_v55.rs:3144"
-          ]
-        },
-        {
           "value": "recognized",
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/settlement_v55.rs:3045",
-            "svc/finance/src/modules/settlement_v55.rs:3178"
+            "svc/finance/src/modules/settlement_v55.rs:3124",
+            "svc/finance/src/modules/settlement_v55.rs:3257"
           ]
         },
         {

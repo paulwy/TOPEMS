@@ -1,5 +1,6 @@
 import { apiClient } from '../client';
 import type { ApiResponse } from '../client';
+import type { Money } from '../../utils/money';
 
 // ==================== 类型定义（对齐 svc/finance/src/modules/settlement_v55.rs）====================
 
@@ -17,7 +18,7 @@ export interface ReconciliationResult {
   system_record_id: string;
   match_status: string;
   confidence: number;
-  difference_amount: number;
+  difference_amount: Money;
   notes?: string | null;
 }
 
@@ -63,8 +64,8 @@ export interface Invoice {
   number: string;
   vendor: string;
   invoice_date: string;
-  total_amount: number;
-  tax_amount: number;
+  total_amount: Money;
+  tax_amount: Money;
   status: string;
 }
 
@@ -73,9 +74,9 @@ export interface InvoiceItem {
   invoice_id: string;
   description: string;
   quantity: number;
-  unit_price: number;
-  amount: number;
-  tax_rate: number;
+  unit_price: Money;
+  amount: Money;
+  tax_rate: Money;
 }
 
 export type InvoiceWithItems = Invoice & { items: InvoiceItem[] };
@@ -105,7 +106,7 @@ export interface RecognizedInvoice {
 
 export interface PaymentRequest {
   id: string;
-  amount: number;
+  amount: Money;
   currency: string;
   from_account: string;
   to_account: string;
@@ -119,7 +120,7 @@ export interface PaymentResult {
   request_id: string;
   status: string;
   transaction_ref?: string | null;
-  fee: number;
+  fee: Money;
   processed_at?: string | null;
 }
 

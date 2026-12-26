@@ -1,6 +1,7 @@
 import { apiClient } from '../client';
 import type { ApiResponse } from '../client';
 import type { BalanceSheet, IncomeStatement, CashFlowStatement } from '../../types/finance';
+import type { Money } from '../../utils/money';
 
 interface LedgerQueryParams {
   account_id?: string;
@@ -18,9 +19,9 @@ interface LedgerEntry {
   account_name?: string;
   voucher_no?: string;
   summary?: string;
-  debit?: number;
-  credit?: number;
-  balance?: number;
+  debit?: Money;
+  credit?: Money;
+  balance?: Money;
   counterparty?: string;
 }
 
@@ -28,12 +29,12 @@ interface TrialBalanceItem {
   account_id?: string;
   account_code?: string;
   account_name?: string;
-  opening_debit?: number;
-  opening_credit?: number;
-  period_debit?: number;
-  period_credit?: number;
-  closing_debit?: number;
-  closing_credit?: number;
+  opening_debit?: Money;
+  opening_credit?: Money;
+  period_debit?: Money;
+  period_credit?: Money;
+  closing_debit?: Money;
+  closing_credit?: Money;
 }
 
 export const cashFlowApi = {
