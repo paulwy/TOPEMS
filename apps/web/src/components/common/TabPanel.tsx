@@ -1,5 +1,6 @@
 import React from 'react';
-import { Box, Typography, Skeleton } from '@mui/material';
+import { Box, Typography } from '@mui/material';
+import { SkeletonBlock } from './SkeletonPrimitives';
 import type { SxProps, Theme } from '@mui/material/styles';
 
 export interface TabPanelProps {
@@ -35,24 +36,16 @@ export const TabPanel: React.FC<TabPanelProps> = ({
     >
       {loading ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, py: 4 }}>
-          <Skeleton
-            variant='rectangular'
+          <SkeletonBlock
             height={40}
             width='60%'
           />
-          <Skeleton
-            variant='rectangular'
-            height={200}
-          />
-          <Skeleton
-            variant='rectangular'
+          <SkeletonBlock height={200} />
+          <SkeletonBlock
             height={40}
             width='40%'
           />
-          <Skeleton
-            variant='rectangular'
-            height={200}
-          />
+          <SkeletonBlock height={200} />
         </Box>
       ) : (
         children ||

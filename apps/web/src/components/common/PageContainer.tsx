@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { Box, Paper, Skeleton } from '@mui/material';
+import { Box, Paper } from '@mui/material';
+import { SkeletonBlock } from './SkeletonPrimitives';
 import { PageHeader } from '../templates/PageHeader';
 import type { PageHeaderProps, PageAction } from '../templates/PageHeader';
 import { useNavHierarchy, useCurrentNavItem } from '@/lib/navigation/hooks';
@@ -151,16 +152,8 @@ export const PageContainer: React.FC<PageContainerProps> = ({
       >
         {loading ? (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Skeleton
-              variant='rectangular'
-              height={200}
-              sx={{ borderRadius: 'var(--radius-sm, 4px)' }}
-            />
-            <Skeleton
-              variant='rectangular'
-              height={300}
-              sx={{ borderRadius: 'var(--radius-sm, 4px)' }}
-            />
+            <SkeletonBlock height={200} />
+            <SkeletonBlock height={300} />
           </Box>
         ) : (
           <ContentWrapper {...contentWrapperProps}>{children}</ContentWrapper>
