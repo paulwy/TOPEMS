@@ -8,7 +8,10 @@
   1. deleted_at 非空的行走（软删即废弃）；
   2. code 以 TST_ 开头、category=test 的行走（冒烟测试残留）；
   3. name 为空的行走（无法展示）；
-  4. 输出改为 ON CONFLICT (id) DO UPDATE，内容可刷新而不新增重复。
+  4. 输出按 (tenant_id, code) / (dict_type_id, code) UPSERT，与库里的部分唯一索引
+     `ux_core_dict_types_*_active` / `ux_core_dict_items_*_active` 对齐——
+     这两个索引带 `WHERE deleted_at IS NULL` 谓词，冲突目标必须带上同样的谓词，
+     否则 PostgreSQL 报 'no unique or exclusion constraint matching the ON CONFLICT specification'。
 """
 import re
 import sys
@@ -83,7 +86,8 @@ def emit(rows, table, conflict_cols):
         set_clause = ", ".join(f"{c} = EXCLUDED.{c}" for c in updates)
         lines.append(
             f"INSERT INTO public.{table} ({', '.join(cols)}) VALUES ({', '.join(vals)}) "
-            f"ON CONFLICT ({', '.join(conflict_cols)}) DO UPDATE SET {set_clause};"
+            f"ON CONFLICT ({', '.join(conflict_cols)}) WHERE deleted_at IS NULL "
+            f"DO UPDATE SET {set_clause};"
         )
     return "\n".join(lines)
 
@@ -106,7 +110,7 @@ def main():
 -- 口径：
 --   · 平台字典挂在租户 {PLATFORM}，作为模板；
 --   · 租户字典由 public.fn_seed_tenant_dicts(tenant_id) 从模板复制，不在应用层拼 SQL；
---   · 幂等：ON CONFLICT (id) DO UPDATE，内容可刷新，不产生重复；
+--   · 幂等：ON CONFLICT (…code) WHERE deleted_at IS NULL DO UPDATE，内容可刷新，不产生重复；
 --   · 已剔除：软删行、TST_ 冒烟行、category=test、name 为空的行。
 --
 -- 体量：{len(types)} 类 / {len(items)} 项。
