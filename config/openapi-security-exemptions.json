@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-21",
+  "updated": "2026-12-26",
   "policy": "security((\"BearerAuth\" = [])) 表示该端点需要 Bearer 认证但不要求 OAuth scope（JWT-only），并非匿名访问。本台账对存量空 scope 做端点级治理：棘轮 scripts/ci/check-openapi-security-ratchet.py 对每个真实 #[utoipa::path] 命中，按 method+path 匹配 jwt_only/blocked；未登记即 FAIL（新增漏标必须补真实权限码，或在此显式登记并写明理由）。blocked 为暂不能补码的挂起项，分两类：① 完全匿名缺认证/权限门；② 已通过 Bearer 认证（JWT-only）但缺对象级/成员归属授权（member-check-pending）；起因含缺种子码/运行时门/跨域/公开双通道，需先完成 required_action，不得凭空造码造成声明与执行两张皮。false_positives 为注释/测试字符串，由注释感知扫描自动排除。source 仅用于审计，不参与匹配（匹配键为 method+path）。 jwt_only 允许并存非 Bearer 凭证通道（如设备 X-Device-Token APIKey）：只要 Bearer 通道本身不要求 OAuth scope，即按 JWT-only 登记并在 reason 注明另一通道。 jwt_only 亦涵盖 handler 内强制服务身份/超管的内部系统读/回填端点（无单一业务域 OAuth 码）；其身份门在运行时显式执行，而非仅靠网关或网络隔离。 blocked 亦可承载两类挂起：① security(()) 完全匿名但运行时认证/权限门暂缺；② 已 Bearer 认证、仅缺房间/资源成员等对象级授权。与 public 的区别是 public 为制度上确认无需认证，blocked 为带 required_action 的临时挂起（脚本强制 required_action 非空并在 PASS 中 WARN）；门补齐后须把注解改为 BearerAuth 空 scope 或具体码、迁移到 jwt_only 并删除 blocked 条目。",
   "classes": {
     "auth-lifecycle": "认证生命周期：登录/登出/刷新/找回/重置/令牌校验/会话/密码策略，仅 JWT、无模块 scope。",
@@ -69,14 +69,6 @@
       "handler": "mute_room",
       "module": "communication",
       "source": "svc/communication/src/im.rs:1026",
-      "class": "personal-self"
-    },
-    {
-      "method": "PUT",
-      "path": "/im/rooms/{id}/pin",
-      "handler": "pin_message",
-      "module": "communication",
-      "source": "svc/communication/src/im.rs:1069",
       "class": "personal-self"
     },
     {
@@ -554,6 +546,24 @@
       "module": "communication",
       "source": "svc/communication/src/notification.rs:1869",
       "class": "personal-self"
+    },
+    {
+      "method": "GET",
+      "path": "/im/locations/rooms/{chat_id}/messages",
+      "handler": "list_location_messages",
+      "module": "communication",
+      "source": "svc/communication/src/im_location.rs:346",
+      "class": "personal-self",
+      "reason": "已 Bearer 认证；handler 现取 Claims 并调 im_service::require_room_access 校验当前用户是该 im_rooms 房间成员（超管豁免），非成员 403、房间不存在 404。core_location_messages 无 tenant_id 也无表级 RLS，跨租户隔离由会话归属反查承担。"
+    },
+    {
+      "method": "POST",
+      "path": "/im/messages/{id}/pin",
+      "handler": "pin_message",
+      "module": "communication",
+      "source": "svc/communication/src/im.rs:1118",
+      "class": "personal-self",
+      "reason": "消息置顶：已 Bearer 认证；handler 由 message_room_id 反查所属房间后调 require_room_access，并要求 owner/admin/超管（is_manager_public），普通成员 403、消息不存在 404。此前路由挂在 /im/rooms/{id}/pin 且把房间 ID 当消息 ID，无任何权限校验。"
     }
   ],
   "blocked": [
@@ -578,17 +588,6 @@
       "since": "2026-12-19",
       "reason": "同 financial-summary：运行时无认证层，指定科目余额属敏感财务数据，不能按 public 合法化。",
       "required_action": "同 financial-summary：补 JWT/finance:read 门并同步注解与台账，或提供部署层访问限制的实测证据；完成后删除本 blocked 条目。"
-    },
-    {
-      "method": "GET",
-      "path": "/im/locations/rooms/{chat_id}/messages",
-      "handler": "list_location_messages",
-      "module": "communication",
-      "source": "svc/communication/src/im_location.rs:345",
-      "class": "member-check-pending",
-      "since": "2026-12-19",
-      "reason": "已 JWT 认证，但 handler 仅按 chat_id 过滤 + 租户级 RLS，签名未取 Claims、未校验当前用户是该房间成员（im_room_members）；任一登录用户知道 chat_id 即可读任意房间的位置消息。台账原先误标 personal-self（按 Claims+归属隔离），与实现不符，先挂起，不得按「已归属隔离」放行。",
-      "required_action": "补房间成员归属校验：复用 svc::require_room_access(conn, chat_id, claims.user_id(), claims.is_superuser)，非成员返回 403；校验落地后从 blocked 迁移到 jwt_only（personal-self）并删除本条目。"
     }
   ],
   "false_positives": [

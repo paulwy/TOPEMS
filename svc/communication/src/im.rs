@@ -1106,7 +1106,7 @@ pub async fn mute_room(
 }
 
 #[utoipa::path(
-    put,
+    post,
     security(("BearerAuth" = [])),
     path = "/im/messages/{id}/pin",
     tag = "Auto-Backfill",
