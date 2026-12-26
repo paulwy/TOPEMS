@@ -519,13 +519,11 @@ export const createCustomTheme = (): Theme => {
               boxShadow: 'var(--elevation-card)',
               border: `1px solid ${theme.palette.divider}`,
               transition: `transform ${designTokens.motion.transition.base}, box-shadow ${designTokens.motion.transition.base}, border-color ${designTokens.motion.transition.base}`,
-              '&:hover': {
-                transform: 'translateY(-2px)',
-                boxShadow: 'var(--elevation-card-hover)',
-              },
-              '&:active': {
-                transform: 'translateY(0) scale(0.99)',
-              },
+              // 上浮 / 按压反馈只属于可点击卡片。此前每个 Card 都会随鼠标上浮，
+              // 统计卡、图表容器、表单区这些静态面板也跟着动，看上去像能点。
+              // 可点击卡片在自己的 sx 里声明 cursor: pointer 与 &:hover / &:active
+              // （全仓 18 处已各自有 hover 反馈）；静态卡片保持静止，触屏上也不会
+              // 出现点按后残留的悬浮位移。
             }),
           },
         },
