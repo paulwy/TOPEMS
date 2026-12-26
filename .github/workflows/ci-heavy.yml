@@ -37,6 +37,16 @@ name: CI Heavy
 # 判据：scripts/ci/check-concurrency-policy.py
 #   R2 本 workflow 必须 cancel-in-progress: false 且 group 按 ref / head_ref 区分
 #   R3 本 workflow 每条作业必须声明 timeout-minutes
+#
+# 2026-12-26 收窄 Rust 编译链路的触发面（用户拍板，见 #2253/#2258 排队现场）：
+#   rust-smoke / rust-lint / cargo-check 原来认 `rust || ci`，而 `ci` 覆盖 `scripts/**`、
+#   `.github/**`、`deny.toml`。于是只改一个 `scripts/pr-*.sh` 的 PR 也要排上三条 75 分钟
+#   的 Rust 作业，把 30 台重活池占满（实测 30/30 忙、单 PR 200+ 分钟才能收敛），反过来
+#   拖住真正改了 Rust 的 PR。`rust` 过滤已覆盖 `lib/**`、`svc/**`、`Cargo.toml`、
+#   `Cargo.lock`、`rust-toolchain*`、`.cargo/**`——脚本与工作流改动动不了 Rust 编译结果。
+#   仍保留 `ci` 依赖的两类：cargo-deny / rust-audit（`deny.toml` 在 ci 过滤里，安全策略
+#   变更必须触发）、以及 db-tests / openapi-spec-gate / runtime-sql-contract-gate /
+#   migration-test（它们的输入含 `scripts/ci/**` 基线如 spec-floor.json，见各自注释）。
 # ────────────────────────────────────────────────────────────────────────────
 
 on:
@@ -316,7 +326,7 @@ jobs:
   rust-smoke:
     name: Rust Smoke (Phase 1.0 — 5 standalone services)
     needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     timeout-minutes: 75
     # lightweight 准入：不依赖 DB/Redis/sqlx-cli/nextest，改动导致 use 解析失败或
@@ -361,7 +371,7 @@ jobs:
   rust-lint:
     name: Rust Lint
     needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     # [2026-12-22] 45 → 75：与 OpenAPI spec 支同一口径（K81 冷编 54:52 实测）。
     # 45 分钟本身偏紧，同宿主机被重 IO 抢占时会撞上限，把一个"宿主被抢"误报成"代码不通"。
@@ -462,7 +472,7 @@ jobs:
   cargo-check:
     name: Gate L · cargo check --all-targets -D warnings
     needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     timeout-minutes: 75
     steps:
@@ -1947,7 +1957,9 @@ jobs:
           #
           # 核心集合按改动类别分档，与各作业自己的 if 对齐（别把「按设计跳过」也判红）：
           #   rust 有改动 → rust-smoke / rust-lint / cargo-check / rust-test 全要 success
-          #   只有 ci 改动 → rust-smoke / rust-lint / cargo-check（rust-test 按设计不跑）
+          #   只有 ci 改动 → **空集**（2026-12-26 起 rust 编译链路只认 rust 改动，
+          #     `scripts/**`、`.github/**` 类改动按设计不再拉起 Rust Smoke / Lint / Cargo Check；
+          #     它们的结果一律是 skipped，列进核心集合只会把「按设计跳过」判成红）
           PUSHED_BRANCH="${{ github.event_name == 'push' && github.ref_type == 'branch' }}"
           SKIP_RUST="${{ inputs.skip_rust == true }}"
           RUST_CHANGED="${{ needs.changes.outputs.rust == 'true' }}"
@@ -1957,7 +1969,10 @@ jobs:
             if [ "$RUST_CHANGED" = "true" ]; then
               CORE_RESULTS="${{ needs.rust-smoke.result }} ${{ needs.rust-lint.result }} ${{ needs.cargo-check.result }} ${{ needs.rust-test.result }}"
             elif [ "$CI_CHANGED" = "true" ]; then
-              CORE_RESULTS="${{ needs.rust-smoke.result }} ${{ needs.rust-lint.result }} ${{ needs.cargo-check.result }}"
+              # 只有脚本 / 工作流 / deny.toml 类改动：Rust 编译链路整组按设计跳过，
+              # 这一层没有「本该真跑」的作业。仍由下面的 RESULTS 遍历兜住
+              # failure / timed_out（例如 cargo-deny 红），不会因此放行真红。
+              CORE_RESULTS=""
             fi
           fi
           FAILED=false
