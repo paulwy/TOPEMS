@@ -544,10 +544,16 @@ if [[ -n "$SELF_APPROVE" ]]; then
   echo "✗ 作者本人审批（${AUTHOR}），不得自审自合" >&2; FAIL=1; FAIL_KIND=review
 fi
 # 本段只在「作者属同人别名集」时执行。当前别名集为空（四账号皆独立），本段不触发；
-# 将来用 TOPEMS_SELF_ACCOUNTS 登记同人账号后才生效。非别名集作者的 PR，脚本对独立
-# 评审不做额外判定，平台侧 require_code_owner_reviews 按 .github/CODEOWNERS 的路径
-# owner 集合兜——作者本人批准不计，须由该路径 owner 中的他人批准。走 §bypass 双锁并
-# 回填台账时，不要因为这里没报错就认为评审已满足。
+# 将来用 TOPEMS_SELF_ACCOUNTS 登记同人账号后才生效。
+#
+# 2026-12-26 明确边界（#2033 TODO 的收口口径）：非别名集作者不是「免检」——
+#   上面的零审批（APPROVERS 为空）、未解决 CHANGES_REQUESTED、作者自批三条判据**无条件**判，
+#   集外作者一样适用（sqchc2 有写权限，自批仍会被 self-approve 拦下）。
+#   本段缺的只是「独立评审」这一维，而它在别名集为空时语义为空：作者自己不是批准人时，
+#   任何批准人都相对作者独立，无需再判。集外作者与台账/审计的关系由
+#   scripts/ci/merge-audit-criteria.mjs 的 zero-approval / self-only 分支兜（夹具
+#   「空集 · 集外作者零审批」「空集 · 集外作者自批」已覆盖）。
+# 走 §bypass 双锁并回填台账时，不要因为这里没报错就认为评审已满足。
 if in_alias "$AUTHOR"; then
   ALIAS_APPROVER=$(alias_approver "$APPROVERS")
   if [[ -n "$ALIAS_APPROVER" ]]; then
