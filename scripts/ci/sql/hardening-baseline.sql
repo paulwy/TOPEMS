@@ -16,13 +16,15 @@ UNION ALL
 SELECT 'invalid_indexes', count(*)::text FROM pg_index WHERE NOT indisvalid
 UNION ALL
 SELECT 'duplicate_index_groups', (
+  -- 同表 + 同列 + 同表达式 + 同谓词才算重复：带不同 WHERE 的部分索引
+  -- （如 (tenant_id, created_at) WHERE status='pending' 与全量索引）服务不同查询，不算冗余。
   SELECT count(*)::text FROM (
-    SELECT i.indrelid, i.indkey
+    SELECT i.indrelid, i.indkey, i.indpred, i.indexprs
       FROM pg_index i
       JOIN pg_class c ON c.oid = i.indrelid
       JOIN pg_namespace n ON n.oid = c.relnamespace
      WHERE n.nspname NOT LIKE 'archive%'
-     GROUP BY i.indrelid, i.indkey HAVING count(*) > 1
+     GROUP BY i.indrelid, i.indkey, i.indpred, i.indexprs HAVING count(*) > 1
   ) s)
 UNION ALL
 SELECT 'float8_amount_cols', count(*)::text FROM information_schema.columns
@@ -43,7 +45,12 @@ SELECT 'dict_provisioning_fn', count(*)::text FROM pg_proc
  WHERE proname = 'fn_seed_tenant_dicts'
 UNION ALL
 SELECT 'hardening_ledger_rows', count(*)::text FROM _sqlx_migrations
- WHERE version BETWEEN 20261219183322 AND 20261219183330
+ -- 硬化 5 笔的现行版本号（2026-12-21 因插队判序改号）；同时认 2026-12-19 的旧号，
+ -- 便于在仍用旧编号的 dev/演练库上核对。两侧都不该出现 0。
+ WHERE version IN (20261221205000, 20261221205001, 20261221205002,
+                   20261221205003, 20261221205004,
+                   20261219124107, 20261219124108, 20261219124109,
+                   20261219124110, 20261219124111)
 UNION ALL
 SELECT 'demo_po_rows', (
   SELECT count(*)::text FROM scm.purchase_orders

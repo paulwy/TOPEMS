@@ -1,6 +1,7 @@
 # 数据层硬化 —— 生产窗口执行方案
 
-- 窗口版本：`20261219183322` ~ `20261219183330`（5 笔）
+- 窗口版本：`20261221205000` ~ `20261221205004`（5 笔；原定 12-19 开窗未开，12-21 因低于生产账本水位被判插队而改号，SQL 内容未改）
+- 执行结果：已于 2026-12-22 执行完毕，见 `docs/ops/data-layer-hardening-window-2026-12-22.md`；本文保留为方案原件
 - 方案制定：2026-12-19
 - 执行人：paulwy（生产入口只允许人工在窗口内执行）
 - 前置审计：`docs/database/data-layer-audit-2026-12-15.md`
@@ -10,11 +11,11 @@
 
 | 版本 | 内容 | 事务 | 破坏性判定 |
 |------|------|------|-----------|
-| 124107 | 668 个 `updated_at` 触发器、26 条 `NOT VALID` 约束 VALIDATE、111 个金额列 `double precision → numeric(18,4)`、164 个 `tenant_id` 默认值清零、26 张审计表租户策略、2 个生成列卸载重建 | 单事务 | 类型变更走守卫式（每列先查 `information_schema`）；2 条生成列 `DROP COLUMN` 带豁免标记，需 `--allow-destructive=20261219183322` |
-| 124108 | 503 个 `CREATE INDEX CONCURRENTLY`（tenant_id 首列、审计复合）、172 个重复索引 `DROP INDEX CONCURRENTLY`、16 个冗余唯一键删除 | **非事务**（文件头 `-- no-transaction`） | 无破坏性语句（gate 判定 OK） |
-| 124109 | SCM 演示数据清退（固定 UUID + `*-DEMO-*` 指纹，9 条 DELETE） | 单事务 | 文件内 `is_prod := TRUE`，无条件执行 |
-| 124110 | `public.fn_seed_tenant_dicts(uuid)` 字典供给函数 | 单事务 | 无 |
-| 124111 | 7 条状态 CHECK 由 `string_to_array` 改 `ARRAY[...]` 字面量，`DROP CONSTRAINT IF EXISTS` + 重建 + VALIDATE | 单事务 | 守卫式（`IF EXISTS`，gate 判定 OK） |
+| `205000`<br>(原 124107) | 668 个 `updated_at` 触发器、26 条 `NOT VALID` 约束 VALIDATE、111 个金额列 `double precision → numeric(18,4)`、164 个 `tenant_id` 默认值清零、26 张审计表租户策略、2 个生成列卸载重建 | 单事务 | 类型变更走守卫式（每列先查 `information_schema`）；2 条生成列 `DROP COLUMN` 带豁免标记，需 `--allow-destructive=20261221205000` |
+| `205001`<br>(原 124108) | 503 个 `CREATE INDEX CONCURRENTLY`（tenant_id 首列、审计复合）、172 个重复索引 `DROP INDEX CONCURRENTLY`、16 个冗余唯一键删除 | **非事务**（文件头 `-- no-transaction`） | 无破坏性语句（gate 判定 OK） |
+| `205002`<br>(原 124109) | SCM 演示数据清退（固定 UUID + `*-DEMO-*` 指纹，9 条 DELETE） | 单事务 | 文件内 `is_prod := TRUE`，无条件执行 |
+| `205003`<br>(原 124110) | `public.fn_seed_tenant_dicts(uuid)` 字典供给函数 | 单事务 | 无 |
+| `205004`<br>(原 124111) | 7 条状态 CHECK 由 `string_to_array` 改 `ARRAY[...]` 字面量，`DROP CONSTRAINT IF EXISTS` + 重建 + VALIDATE | 单事务 | 守卫式（`IF EXISTS`，gate 判定 OK） |
 
 不属本窗口：`20261004000001`、`20261213041458`、`20261213114426` 三笔 finance 迁移仍 pending，按各自原有计划走。
 
@@ -46,15 +47,15 @@ psql "$PROD_URL" -c "select count(*) from scm.purchase_orders where deleted_at i
 ## 4. 执行段
 
 ```bash
-bash scripts/migration/apply-forward.sh --prod \
-  --allow-destructive=20261219183322 \
-  --only=20261219183322,20261219183327,20261219183328,20261219183329,20261219183330
+bash scripts/migration/apply-forward.sh --prod --db topems_prod \
+  --allow-destructive=20261221205000 \
+  --only=20261221205000,20261221205001,20261221205002,20261221205003,20261221205004
 ```
 
 要点：
 
-- `--only` 只豁免「定向迁移命名」这一层，破坏性守卫照常执行。124111 已全守卫式（rc=0）；124107 除 111 条类型变更（守卫式）外，还有 2 条 `erp.fixed_assets` 生成列 `DROP COLUMN`（`net_value` / `monthly_depreciation`，卸下后同段按原表达式重建），因此必须带 `--allow-destructive=20261219183322` 与 `PROD_CHANGE_TICKET`；脚本会先跑 `--approve-ticket` 预演并生成计划 JSON，预演通过才执行。
-- 124108 文件头有 `-- no-transaction`，脚本对该文件跳过 `--single-transaction`，整文件执行成功后再单独补 `_sqlx_migrations` 行；这一段失败不会回滚已建索引，脚本会立即中止，需人工核对 `pg_index.indisvalid` 后重跑。
+- `--only` 只豁免「定向迁移命名」这一层，破坏性守卫照常执行。`205004` 已全守卫式（rc=0）；`205000` 除 111 条类型变更（守卫式）外，还有 2 条 `erp.fixed_assets` 生成列 `DROP COLUMN`（`net_value` / `monthly_depreciation`，卸下后同段按原表达式重建），因此必须带 `--allow-destructive=20261221205000` 与 `PROD_CHANGE_TICKET`；脚本会先跑 `--approve-ticket` 预演并生成计划 JSON，预演通过才执行。实测 12-22 窗口的 `--allow-destructive` 只接受单版本，故批次要拆两段（见 12-22 执行记录）。
+- `205001` 文件头有 `-- no-transaction`，脚本对该文件跳过 `--single-transaction`，整文件执行成功后再单独补 `_sqlx_migrations` 行；这一段失败不会回滚已建索引，脚本会立即中止，需人工核对 `pg_index.indisvalid` 后重跑。
 - 失败即 fail-fast，后续版本不再执行（2026-11-09 事故后的既定行为）。失败后先看 `${TMP_ROOT}/topems_forward_last.log` 末尾 5 行。
 
 ## 5. 验证段（窗口内必须全绿）
@@ -69,12 +70,12 @@ psql "$PROD_URL" -f scripts/ci/sql/hardening-baseline.sql
 | `not_valid_constraints` | 0 |
 | `tenant_id_defaults` | 0 |
 | `invalid_indexes` | 0（并发索引全部有效） |
-| `duplicate_index_groups` | ≤ 6（剩余为主键与同列唯一索引的正常重合，`archive` 已排除） |
+| `duplicate_index_groups` | ≤ 1（`archive` 已排除；同列但**谓词不同**的部分索引不计入，2026-12-26 口径已修正。残留的 1 组是 `ai.ai_settings` 主键与同列冗余 UNIQUE，由 `20261226111605` 清理，收窗后应为 0） |
 | `float8_amount_cols` | 0 |
 | `str_to_array_checks` | 0 |
 | `dict_types_platform` / `dict_items_platform` | 77 / 397 |
 | `dict_provisioning_fn` | 1 |
-| `hardening_ledger_rows` | 5 |
+| `hardening_ledger_rows` | 5（版本号 `20261221205000`~`20261221205004`）；尚未应用该批次的 dev/演练库此值为 0 属预期，判据以生产为准 |
 | `demo_po_rows` | 0 |
 
 全部命中 → 在变更单记「通过」，跑一次 `bash scripts/ci/regen-derived.sh` 确认派生资产无漂移，收窗。
@@ -83,11 +84,11 @@ psql "$PROD_URL" -f scripts/ci/sql/hardening-baseline.sql
 
 | 版本 | 回滚方式 |
 |------|---------|
-| 124107 | 无 down。DDL 与列类型变更不可逆：从 T-30 备份 `pg_restore` 到新库、切流，或按备份单表恢复金额列后再回切 |
-| 124108 | 可逆：删掉新建索引、按 `database/hardening/2026-12-15/README.md` 的 16 个唯一键清单重建（恢复全局唯一语义） |
-| 124109 | 数据级：从备份按 `scm.*` 9 张表的行恢复 |
-| 124110 | `DROP FUNCTION public.fn_seed_tenant_dicts(uuid)` |
-| 124111 | `DROP CONSTRAINT IF EXISTS` 后按旧 `ANY(string_to_array(...))` 定义重建（旧定义见审计报告附录） |
+| `205000`<br>(原 124107) | 无 down。DDL 与列类型变更不可逆：从 T-30 备份 `pg_restore` 到新库、切流，或按备份单表恢复金额列后再回切 |
+| `205001`<br>(原 124108) | 可逆：删掉新建索引、按 `database/hardening/2026-12-15/README.md` 的 16 个唯一键清单重建（恢复全局唯一语义） |
+| `205002`<br>(原 124109) | 数据级：从备份按 `scm.*` 9 张表的行恢复 |
+| `205003`<br>(原 124110) | `DROP FUNCTION public.fn_seed_tenant_dicts(uuid)` |
+| `205004`<br>(原 124111) | `DROP CONSTRAINT IF EXISTS` 后按旧 `ANY(string_to_array(...))` 定义重建（旧定义见审计报告附录） |
 
 回滚触发线：验证段任一硬指标不达标且 15 分钟内无法定位，直接回滚，不在窗口里做实验。
 
