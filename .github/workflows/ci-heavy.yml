@@ -1366,6 +1366,25 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # [2026-12-26] clean=true（默认）会在每个 job 开头跑 `git clean -ffdx`，
+          # 把 target/ 一起删掉（.gitignore:79 是 `**/target/`）。于是 Build openapi-gen
+          # 每次都从零编 531 个 crate：job 160335903197（ws04-03）实测首个 Compiling
+          # 23:00:23.798 → 末个 23:58:12.898 = 57m49s；sccache 命中 95% 也省不掉这一段，
+          # 因为每个 crate 仍要过一次 rustc wrapper（启动 + Hash 输入 + 拷产物）。
+          # self-hosted 上 Swatinem/rust-cache 被显式禁用（setup-rust 里
+          # `runner.environment != 'self-hosted'`），没有缓存兜底，只能靠本地 target 复用。
+          # 本 PR 做 A/B：只改这一个 job，第一次跑是冷（target 已被上一个 job 清掉），
+          # 同 runner 第二次跑应显著变短。
+          clean: false
+
+      - name: 清理工作区（保留 target）
+        # clean: false 后自己收口：删掉除 target/ 之外的 untracked 残留
+        # （node_modules、生成物），避免上一个 job 的文件串进来。
+        # `-e target` 只保根 target；仓内还有 apps/desktop/src-tauri/target，一并排除。
+        run: |
+          set -euo pipefail
+          git clean -ffdx -e target -e 'apps/desktop/src-tauri/target'
+          git status --short | head -20 || true
 
       - uses: ./.github/actions/setup-rust
         with:
