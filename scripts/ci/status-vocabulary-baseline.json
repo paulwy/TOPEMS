@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T07:31:34.365Z",
+  "generated_at": "2026-12-25T03:39:41.495Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -8781,7 +8781,7 @@
       "note": ""
     },
     "mobile": {
-      "value_count": 22,
+      "value_count": 23,
       "occurrences": 69,
       "values": [
         {
@@ -8865,16 +8865,6 @@
           ]
         },
         {
-          "value": "in_progress",
-          "count": 3,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/mobile/MobileQualityPage.tsx:500",
-            "apps/web/src/components/mobile/MobileTaskListPage.tsx:248",
-            "apps/web/src/components/mobile/MobileTaskListPage.tsx:293"
-          ]
-        },
-        {
           "value": "done",
           "count": 3,
           "covered": false,
@@ -8900,6 +8890,16 @@
           "samples": [
             "svc/mobile/src/modules/attendance.rs:1063",
             "svc/mobile/src/modules/attendance.rs:971"
+          ]
+        },
+        {
+          "value": "in_progress",
+          "count": 2,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/mobile/MobileQualityPage.tsx:500",
+            "apps/web/src/components/mobile/MobileTaskListPage.tsx:248",
+            "apps/web/src/components/mobile/MobileTaskListPage.tsx:293"
           ]
         },
         {
@@ -8968,6 +8968,14 @@
           ]
         },
         {
+          "value": "scheduled",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "svc/mobile/src/modules/oa.rs:2390"
+          ]
+        },
+        {
           "value": "syncing",
           "count": 1,
           "covered": false,
@@ -8984,7 +8992,7 @@
           ]
         }
       ],
-      "uncovered_count": 13,
+      "uncovered_count": 14,
       "note": ""
     },
     "monitor": {
@@ -11813,8 +11821,8 @@
     "frontend_domains": 41,
     "backend_services": 29,
     "frontend_values": 513,
-    "backend_values": 708,
-    "uncovered_values": 837,
+    "backend_values": 709,
+    "uncovered_values": 838,
     "db_constrained_columns": 174
   }
 }
