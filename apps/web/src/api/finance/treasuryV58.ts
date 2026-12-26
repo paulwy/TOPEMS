@@ -1,3 +1,6 @@
+// 注意：本文件金额字段对应 svc/finance/src/modules/treasury_v58.rs，后端仍是 f64
+//（实体层金额债，见 docs/developer/standards/money-type-convention.md §3.2），
+// 因此前端保持 number；等后端改 Decimal（出参即字符串）再切 Money + parseMoney。
 import { apiClient } from '../client';
 import type { ApiResponse } from '../client';
 
