@@ -247,6 +247,49 @@ const LIGHT_PALETTE = {
   divider: designTokens.colors.border.default,
 };
 
+/**
+ * 语义状态色 Chip — 第 18 轮令牌（--color-*-lighter / --color-*-text）的组件层落地。
+ *
+ * MUI 内置的实心状态 Chip 用 palette[color].main 做底、contrastText 做字，暗色下是一整块
+ * 高饱和色。这里改用令牌里的「浅底 + 同色系前景」，暗色走深底亮字、亮色走浅底深字。
+ * 选择器带上 &.MuiChip-color*，一是把优先级抬到内置 color 变体之上，二是只命中带色 Chip，
+ * 不影响 default 灰底 Chip。
+ */
+const statusChipStyleOverrides = (name: 'success' | 'warning' | 'error' | 'info') => {
+  const capitalized = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+  const background = `var(--color-${name}-lighter)`;
+  const foreground = `var(--color-${name}-text)`;
+  return {
+    [`&.MuiChip-color${capitalized}`]: {
+      backgroundColor: background,
+      color: foreground,
+      '& .MuiChip-icon': {
+        color: foreground,
+      },
+      '& .MuiChip-deleteIcon': {
+        color: foreground,
+        opacity: 0.7,
+        '&:hover, &:active': {
+          color: foreground,
+          opacity: 1,
+        },
+      },
+      // 可点击 Chip 的内置 hover 是 palette[color].dark 实心，改成在同色浅底上叠一层前景色
+      '&.MuiChip-clickable:hover, &.MuiChip-clickable:active': {
+        backgroundColor: `color-mix(in srgb, ${foreground} 18%, ${background})`,
+      },
+      // 描边变体保持透明底，只用同色系描边 + 文字
+      '&.MuiChip-outlined': {
+        backgroundColor: 'transparent',
+        borderColor: `color-mix(in srgb, ${foreground} 55%, transparent)`,
+        '&.MuiChip-clickable:hover, &.MuiChip-clickable:active': {
+          backgroundColor: `color-mix(in srgb, ${foreground} 12%, transparent)`,
+        },
+      },
+    },
+  };
+};
+
 export const createCustomTheme = (): Theme => {
   // MUI 组件默认文案（TablePagination/DatePicker 等）跟随应用语言
   const muiLocale = i18n.language === 'en' ? enUS : zhCN;
@@ -576,6 +619,11 @@ export const createCustomTheme = (): Theme => {
               fontSize: designTokens.typography.fontSize.xs,
               fontWeight: designTokens.typography.fontWeight.medium,
             },
+            // P2-5：状态色 Chip 从 palette 实心底收口到令牌化「浅底 + 同色系前景」
+            colorSuccess: statusChipStyleOverrides('success'),
+            colorWarning: statusChipStyleOverrides('warning'),
+            colorError: statusChipStyleOverrides('error'),
+            colorInfo: statusChipStyleOverrides('info'),
           },
         },
         MuiTable: {
