@@ -11,12 +11,16 @@ import type {
 } from '@/api/erp/types';
 
 export const assetApi = {
-  async list(params?: PaginationParams): Promise<ApiResponse<PaginatedResult<Asset>>> {
+  // category 后端支持（AssetListQuery.category），此前不透传 → 资产台账的分类筛选点了没反应
+  async list(
+    params?: PaginationParams & { category?: string }
+  ): Promise<ApiResponse<PaginatedResult<Asset>>> {
     const searchParams = new URLSearchParams();
     if (params?.page) searchParams.set('page', params.page.toString());
     if (params?.page_size) searchParams.set('page_size', params.page_size.toString());
     if (params?.search) searchParams.set('search', params.search);
     if (params?.status) searchParams.set('status', params.status);
+    if (params?.category) searchParams.set('category', params.category);
 
     const queryString = searchParams.toString();
     return apiClient.erp.get(`/assets${queryString ? `?${queryString}` : ''}`);
