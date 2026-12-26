@@ -32,6 +32,7 @@ import CrudPage from '@/components/templates/CrudPage';
 import type { CrudTab } from '@/components/templates/CrudPage';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { assetSchema } from '@/schemas/erp/asset';
+import { loadHrmEmployeeOptions } from '@/schemas/dynamicLoaders';
 import { assetApi } from '@/api/asset/asset';
 import type { Asset } from '@/api/erp/types';
 import { PageContainer } from '@/components/common';
@@ -41,15 +42,10 @@ import { useNotificationStore } from '@/store';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { formatMoney } from '@/utils/format';
 
-// 本地扩展类型：后端返回的部分字段名与 Asset 类型定义不一致，这里补充以便前端字段访问通过类型检查
-type AssetRow = Asset & {
-  asset_code?: string;
-  specification?: string;
-  department_name?: string;
-  responsible_person?: string;
-  purchase_price?: number | string;
-  description?: string;
-};
+// 直接用后端 Asset 类型：此前这里补了一批后端根本不存在的字段
+// （asset_code / specification / department_name / responsible_person / purchase_price /
+// description），导致详情抽屉这些项永远是 "-"、原值合计恒为 0。
+type AssetRow = Asset;
 const baseAdapter = createCrudPageAdapter<Asset>({
   list: assetApi.list,
   create: assetApi.create,
@@ -64,6 +60,13 @@ const statusColorMap: Record<string, { bg: string; color: string }> = {
   scrapped: { bg: 'grey.100', color: 'text.secondary' },
   transferred: { bg: 'success.50', color: 'success.700' },
 };
+
+// specifications 是 jsonb，可能是对象也可能已被后端序列化成字符串
+function specText(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '-';
+  if (typeof value === 'string') return value;
+  return JSON.stringify(value) ?? String(value);
+}
 
 function extractListData(response: unknown): AssetRow[] {
   if (!response || typeof response !== 'object') return [];
@@ -101,16 +104,27 @@ export const AssetListPage: React.FC = () => {
 
   const assets = extractListData(assetsResp);
 
+  // 台账行只回 responsible_id，后端没做 hrm 联表，姓名在前端映射
+  const { data: employeeOptions = [] } = useQuery({
+    queryKey: ['hrm', 'employees', 'forErpAssetDetail'],
+    queryFn: () => loadHrmEmployeeOptions(),
+    staleTime: 10 * 60 * 1000,
+  });
+  const employeeNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const option of employeeOptions) map.set(option.value, option.label);
+    return map;
+  }, [employeeOptions]);
+
   const stats = useMemo(() => {
     return {
       total: assets.length,
       active: assets.filter((a) => a.status === 'in_use').length,
       maintenance: assets.filter((a) => a.status === 'maintenance').length,
+      // purchase_amount 才是后端字段；purchase_price 是另一套旧口径，永远取不到值
       totalValue: assets.reduce((sum, a) => {
-        const val =
-          typeof a.purchase_price === 'string'
-            ? parseFloat(a.purchase_price)
-            : a.purchase_price || 0;
+        const raw: unknown = a.purchase_amount;
+        const val = typeof raw === 'string' ? parseFloat(raw) : typeof raw === 'number' ? raw : 0;
         return sum + (val || 0);
       }, 0),
     };
@@ -346,6 +360,9 @@ export const AssetListPage: React.FC = () => {
       color: 'text.secondary',
     };
     const statusLabel = statusLabelMap[asset.status] || asset.status;
+    const responsibleName = asset.responsible_id
+      ? (employeeNameById.get(asset.responsible_id) ?? asset.responsible_id)
+      : '-';
 
     return (
       <Box sx={{ pt: 2 }}>
@@ -371,7 +388,7 @@ export const AssetListPage: React.FC = () => {
               variant='body2'
               sx={{ color: 'text.secondary', mb: 1 }}
             >
-              {asset.asset_code}
+              {asset.asset_number}
             </Typography>
             <Chip
               label={statusLabel}
@@ -407,7 +424,7 @@ export const AssetListPage: React.FC = () => {
                 >
                   {t('asset:assetlist.detail_asset_code')}
                 </Typography>
-                <Typography variant='body2'>{asset.asset_code || '-'}</Typography>
+                <Typography variant='body2'>{asset.asset_number || '-'}</Typography>
               </Box>
             </Box>
           </Grid>
@@ -427,7 +444,7 @@ export const AssetListPage: React.FC = () => {
                 >
                   {t('asset:assetlist.detail_specification')}
                 </Typography>
-                <Typography variant='body2'>{asset.specification || '-'}</Typography>
+                <Typography variant='body2'>{specText(asset.specifications)}</Typography>
               </Box>
             </Box>
           </Grid>
@@ -467,7 +484,7 @@ export const AssetListPage: React.FC = () => {
                 >
                   {t('asset:assetlist.detail_department')}
                 </Typography>
-                <Typography variant='body2'>{asset.department_name || '-'}</Typography>
+                <Typography variant='body2'>{asset.department || '-'}</Typography>
               </Box>
             </Box>
           </Grid>
@@ -487,7 +504,7 @@ export const AssetListPage: React.FC = () => {
                 >
                   {t('asset:assetlist.detail_responsible_person')}
                 </Typography>
-                <Typography variant='body2'>{asset.responsible_person || '-'}</Typography>
+                <Typography variant='body2'>{responsibleName}</Typography>
               </Box>
             </Box>
           </Grid>
@@ -507,7 +524,7 @@ export const AssetListPage: React.FC = () => {
                 >
                   {t('asset:assetlist.detail_purchase_price')}
                 </Typography>
-                <Typography variant='body2'>{formatMoney(asset.purchase_price)}</Typography>
+                <Typography variant='body2'>{formatMoney(asset.purchase_amount)}</Typography>
               </Box>
             </Box>
           </Grid>
@@ -557,28 +574,6 @@ export const AssetListPage: React.FC = () => {
               </Box>
             </Box>
           </Grid>
-          {asset.description && (
-            <Grid size={{ xs: 12 }}>
-              <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
-                <FileText
-                  size={16}
-                  style={{
-                    marginTop: 'var(--space-0-5)',
-                    color: 'var(--mui-palette-text-secondary)',
-                  }}
-                />
-                <Box>
-                  <Typography
-                    variant='caption'
-                    sx={{ color: 'text.secondary', display: 'block' }}
-                  >
-                    {t('asset:assetlist.detail_description')}
-                  </Typography>
-                  <Typography variant='body2'>{asset.description}</Typography>
-                </Box>
-              </Box>
-            </Grid>
-          )}
         </Grid>
       </Box>
     );
