@@ -16,7 +16,7 @@
 2026-12-24 立契约时实测到的三个形态（保留作历史记录，说明这些故障为什么必须被断言）：
 
 - `lane-1` 与 `lane-2` 覆盖**完全相同的 10 台**（`ws03-01..04` + `ws10-01..06`）。引用计数上 `lane-2` 有 17 处、`lane-1` 有 7 处，看起来是两个池，实际是一批。给 `lane-2` 加负载等于给 `lane-1` 加负载。
-- `tail` 的 14 台**全部**同时带 `io`，且在同一个宿主 `ws10`。抢 `tail` 的槽就是抢 `io` 的槽。
+- `tail` 的 6 台（`ws10-09..14`）**全部**同时带 `io`，且在同一个宿主 `ws10`。抢 `tail` 的槽就是抢 `io` 的槽。
 - `rust` 标签发给 6 台，但**全部 workflow 零引用**。这 6 台带着一个没人用的标签——不排查就永远不知道它是「预留」还是「接错了」。
 
 这三种都是「靠作业记录反推」才能发现的问题——这份契约把它们变成 CI 里的断言。
@@ -24,7 +24,7 @@
 **2026-12-28 现状**（#2300 基线唯一化、#2325/#2334 io 与 lane 重排、#2276 spec 上线之后）：
 
 - `lane-1` 与 `lane-2` 已**互不重叠**：`lane-1` 4 台（`ws09-01..04`）、`lane-2` 8 台（`ws10-01..08`）。RL-5 不再触发。
-- `tail` 14 台仍在 `ws10`，但拆成两半：`ws10-01..08` 带 `lane-2`、不带 `io`；`ws10-09..14` 带 `io`、不带 `lane-2`。
+- `tail` 2026-12-28 从 14 台收到 **6 台**（`ws10-09..14`），`ws10-01..08` 只留 `lane-2` —— `lane-2 ⊂ tail` 已解除。剩下的形态是 `tail ⊂ io`（这 6 台同时带 `io`），`tail` 的需求只有 2 条并发，6 槽留 3 倍余量。
 - `rust` 6 台已有明确引用（`rust-test` 钉 `rust`），RL-3 不再触发。
 - `db` 是**现役池**，不是孤儿：#2314（2026-12-27 合入）把 7 条纯 `io` lane 摘 `io` 换 `db`，`ci-heavy.yml` 的 `db-tests`（180min）、`migration-test`、`hrm-setup-smoke` 钉 `db`，目的是把 DB 长跑与前端/服务型作业隔离（见 `runner-policy.md` §3.4）。
 - 该隔离在 2026-12-28 一度失效：#2334 先给这 7 台加回了 `io`，#2314 随后合入又把 `db` 加回，于是 7 台同时带 `io` 与 `db`（`io` 实际 22 台、基线却写 15 台）。2026-12-28 已摘掉这 7 台的 `io`，恢复 `io 15 / db 7` 零重叠。
@@ -41,7 +41,7 @@
   "pool_labels": {                                                // 台数与宿主以 2026-12-27T16:55Z 快照为准
     "io":     {"count": 22, "hosts": ["topems-ws03","topems-ws04","topems-ws10"], "required": true},
     "heavy":  {"count": 16, "hosts": ["topems-ws01","topems-ws06","topems-ws07","topems-ws08","topems-ws09"], "required": true},
-    "tail":   {"count": 14, "hosts": ["topems-ws10"], "required": true},
+    "tail":   {"count": 6,  "hosts": ["topems-ws10"], "required": true},
     "lane-1": {"count": 4,  "hosts": ["topems-ws09"], "required": true},
     "lane-2": {"count": 8,  "hosts": ["topems-ws10"], "required": true},
     "rust":   {"count": 6,  "hosts": ["topems-ws01","topems-ws06","topems-ws08"], "required": true},
@@ -63,11 +63,11 @@
 |---|---|---|
 | `lane-1` ⊂ `heavy` | `ws09-01..04` 同时是 heavy | 抢 lane-1 的槽等于占 heavy 的槽 |
 | `rust` ⊂ `heavy` | 6 台 rust 全在 heavy 池内 | `rust-test` 是最长作业，占住 6 台时 heavy 只剩 10 台 |
-| `lane-2` ⊂ `tail` | `ws10-01..08` 同时接 PR 的 lane-2 与 push 的 ci-fast 分片 | 一次 merge 触发的 ci-fast 会和 PR 的 lane-2 抢同一 8 台 |
+| `tail` ⊂ `io` | `ws10-09..14` 这 6 台同时带 `io` | push 的 `ci-fast`/`quality-gate` 可能排在 `io` 长作业后面；需求仅 2 并发，6 槽有 3 倍余量，收尾排队超 10 分钟先查这 6 台的 io 占用 |
 
 按台折算：heavy 的 16 台里 14 台兼了 `rust` / `lane-1` / `spec`，**纯 heavy 只有 `ws07-03`、`ws09-05` 两台**。所以容量叙事必须按单向包含算，把各池台数直接相加会高估。
 
-需求侧对照（19 个 workflow 的 `runs-on` 行 vs 2026-12-28 摘掉 db lane 上 `io` 之后的供给）：`lane-2` 16/8 最紧、`lane-1` 7/4 偏紧，`io` 10/15、`heavy` 6/16、`tail` 2/14 富余，`db` 3/7。`db` 与 `io` 摘干净后互不重叠，DB 长跑不再挤前端槽位。2026-12-28 的队列证据是 46/47 全忙、最长排队 13 分钟仍落在最长的 `rust` 作业上——**当时的瓶颈是 CPU，不是槽位**，加标签不会更快。
+需求侧对照（19 个 workflow 的 `runs-on` 行 vs 2026-12-28 摘掉 db lane 上 `io` 之后的供给）：`lane-2` 16/8 最紧、`lane-1` 7/4 偏紧，`io` 10/15、`heavy` 6/16 富余，`tail` 2/6、`db` 3/7 够用。`db` 与 `io` 摘干净后互不重叠，DB 长跑不再挤前端槽位。2026-12-28 的队列证据是 46/47 全忙、最长排队 13 分钟仍落在最长的 `rust` 作业上——**当时的瓶颈是 CPU，不是槽位**，加标签不会更快。
 
 ## 3. 规则
 
