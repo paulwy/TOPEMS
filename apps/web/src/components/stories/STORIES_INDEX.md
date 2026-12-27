@@ -49,7 +49,6 @@
 | ------------------ | ---------------------------------------------- | ------- | ---------------------------------------------------------------------- |
 | **StatCard**       | `components/common/StatCard.stories.tsx`       | 5       | MetricCard（带 Sparkline + 趋势 + 目标进度）/ ChartCard / StatCardBase |
 | **AlertCard**      | `components/common/AlertCard.stories.tsx`      | 7       | success/warning/error/info + 可展开 + inline 模式 + 预设组件           |
-| **SkeletonScreen** | `components/common/SkeletonScreen.stories.tsx` | 4       | dashboard / list / form / detail 四种骨架屏布局                        |
 
 ---
 

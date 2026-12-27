@@ -186,14 +186,13 @@ src/components/
 | MuiIcon     | MUI 图标   |
 | StyledIcon  | 样式化图标 |
 
-### providers/ - React Providers (2个)
+### providers/ - React Providers (1个)
 
 全局状态和上下文提供者。
 
 | 组件            | 说明           |
 | --------------- | -------------- |
 | ThemeProvider   | 主题提供者     |
-| LoadingProvider | 加载状态提供者 |
 
 ### utils/ - 工具组件 (1个)
 
@@ -331,7 +330,7 @@ export type { StatusBadgeProps } from './StatusBadge';
 | ------------------ | --------------------------- | ---------- | ------- |
 | **EmptyState**     | `common/EmptyState.tsx`     | 空状态展示 | ✅ 推荐 |
 | **LoadingSpinner** | `common/LoadingSpinner.tsx` | 加载状态   | ✅ 推荐 |
-| **SkeletonScreen** | `common/SkeletonScreen.tsx` | 骨架屏     | ✅ 推荐 |
+| **SkeletonPrimitives** | `common/SkeletonPrimitives.tsx` | 骨架屏基础件（Line/Title/StatValue/Avatar/Block） | ✅ 推荐 |
 | **ConfirmDialog**  | `common/ConfirmDialog.tsx`  | 确认对话框 | ✅ 推荐 |
 | **ErrorBoundary**  | `ErrorBoundary.tsx`         | 错误边界   | ✅ 推荐 |
 | **StatusBadge**    | `common/StatusBadge.tsx`    | 状态徽章   | ✅ 推荐 |
