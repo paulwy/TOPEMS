@@ -70,7 +70,7 @@ psql "$PROD_URL" -f scripts/ci/sql/hardening-baseline.sql
 | `not_valid_constraints` | 0 |
 | `tenant_id_defaults` | 0 |
 | `invalid_indexes` | 0（并发索引全部有效） |
-| `duplicate_index_groups` | 0（`archive` 已排除；同列但**谓词不同**或 **opclass/collation 不同**的索引不计入，2026-12-26 口径已修正。`20261221205007` 带入的那 1 组经复核是误报；最后 1 组真重复 `ai.ai_settings` 主键与同列冗余 UNIQUE 由 `20261226111605` 清理，故本批全部应用后硬指标为 0，不留 1 的余量） |
+| `duplicate_index_groups` | **`20261226111605` 应用后为 0**（两步合成，缺一步都会读非 0）：① 2026-12-26 口径修正——`archive` 已排除，同列但**谓词不同**/**opclass·collation 不同**/**ASC-DESC 次序不同**的索引不计入，无效索引不在此指标（由 `invalid_indexes` 单列），故 `20261221205007` 带入的那 1 组降为误报；② `ai.ai_settings` 主键与同列冗余 UNIQUE 这最后 1 组真重复由 `20261226111605` 删除。**只改口径没跑该迁移的库会读到 1，属预期** |
 | `float8_amount_cols` | 0 |
 | `str_to_array_checks` | 0 |
 | `dict_types_platform` / `dict_items_platform` | 77 / 397 |

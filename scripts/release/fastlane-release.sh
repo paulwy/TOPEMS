@@ -271,10 +271,10 @@ if [ -n "$PENDING" ]; then
     blocked_first="$(awk '{print $1}' <<<"$BLOCKED")"
     blocked_csv="$(tr -s ' ' '\n' <<<"$BLOCKED" | grep -v '^$' | paste -sd, -)"
     log "破坏性/未豁免迁移，停下等人工窗口：$BLOCKED"
-    log "人工窗口入口（--allow-destructive 只接受单个版本，逐条放行）："
+    log "人工窗口入口（--allow-destructive 只接受单个版本，命令也只带这一个版本）："
     log "  PROD_CHANGE_TICKET=<变更单号> bash scripts/migration/apply-forward.sh --prod --db topems_prod \\"
-    log "    --only=${blocked_csv} --allow-destructive=${blocked_first}"
-    log "  （先只放行 ${blocked_first}，跑完再取下一条；不要在一条命令里带多个 --allow-destructive）"
+    log "    --only=${blocked_first} --allow-destructive=${blocked_first}"
+    log "  跑完这条再取下一个；其余阻塞版本：${blocked_csv}"
     die_skip destructive_migration "迁移含破坏性语句（${BLOCKED}），自动发布不越过迁移窗口；按 FASTLANE 日志给出的人工入口开窗"
   fi
   [ "$MODE" = "check" ] && die_skip check_mode "待应用迁移 ${PENDING}（check 模式不执行）"

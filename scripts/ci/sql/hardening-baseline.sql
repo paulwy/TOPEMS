@@ -16,17 +16,20 @@ UNION ALL
 SELECT 'invalid_indexes', count(*)::text FROM pg_index WHERE NOT indisvalid
 UNION ALL
 SELECT 'duplicate_index_groups', (
-  -- 同表 + 同列 + 同 opclass + 同 collation + 同表达式 + 同谓词才算重复。
-  -- 两类同列索引不算冗余，必须保留：
+  -- 同表 + 同列 + 同 opclass + 同 collation + 同 ASC/DESC·NULLS 次序 + 同表达式 + 同谓词才算重复。
+  -- 三类同列索引不算冗余，必须保留：
   --   1) 谓词不同：如 (tenant_id, created_at) WHERE status='pending' 与全量索引服务不同查询；
-  --   2) opclass/collation 不同：如 text_pattern_ops 前缀匹配与默认 btree 排序。
+  --   2) opclass/collation 不同：如 text_pattern_ops 前缀匹配与默认 btree 排序；
+  --   3) indoption 不同：如 (tenant_id ASC) 与 (tenant_id DESC NULLS LAST)。
+  -- 无效索引（构建失败的并发索引）不计入本指标：它们不是「重复」，由 invalid_indexes 单独盯。
   SELECT count(*)::text FROM (
-    SELECT i.indrelid, i.indkey, i.indclass, i.indcollation, i.indpred, i.indexprs
+    SELECT i.indrelid, i.indkey, i.indclass, i.indcollation, i.indoption, i.indpred, i.indexprs
       FROM pg_index i
       JOIN pg_class c ON c.oid = i.indrelid
       JOIN pg_namespace n ON n.oid = c.relnamespace
      WHERE n.nspname NOT LIKE 'archive%'
-     GROUP BY i.indrelid, i.indkey, i.indclass, i.indcollation, i.indpred, i.indexprs
+       AND i.indisvalid
+     GROUP BY i.indrelid, i.indkey, i.indclass, i.indcollation, i.indoption, i.indpred, i.indexprs
     HAVING count(*) > 1
   ) s)
 UNION ALL
