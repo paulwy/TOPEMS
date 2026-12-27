@@ -99,6 +99,29 @@ where
         )
 }
 
+/// 转义 LIKE 模式中的通配符：用户输入的 `%`/`_`/`\` 不该被当成通配语义
+fn escape_like(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for ch in input.chars() {
+        match ch {
+            '\\' | '%' | '_' => {
+                out.push('\\');
+                out.push(ch);
+            }
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+/// 归一化关键字检索：trim 后为空视为不过滤，非空包成 `%...%` 并转义通配符
+fn like_pattern(search: Option<&str>) -> Option<String> {
+    search
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("%{}%", escape_like(s)))
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:outbound:read"])),
@@ -127,17 +150,16 @@ pub async fn list_outbound_orders(
         Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
     let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
+    // page_size 必须有下界：0 会变成 LIMIT 0（列表空但 total>0），负数直接语法错误
+    let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
 
-    let search_pattern = params.search.as_deref().map(|s| format!("%{}%", s));
-    let status_filter = match params.status.as_deref() {
-        Some(raw) if raw != "all" && !raw.trim().is_empty() => {
-            match OutboundStatus::from_read_str(raw) {
-                Ok(status) => Some(status.as_db_str()),
-                Err(msg) => return ApiResponse::bad_request(&msg),
-            }
-        }
+    let search_pattern = like_pattern(params.search.as_deref());
+    let status_filter = match params.status.as_deref().map(str::trim) {
+        Some(raw) if !raw.is_empty() && raw != "all" => match OutboundStatus::from_read_str(raw) {
+            Ok(status) => Some(status.as_db_str()),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
         _ => None,
     };
     let canonical_statuses: Vec<String> = OutboundStatus::DB_VALUES
@@ -168,7 +190,7 @@ pub async fn list_outbound_orders(
           AND packing_status = ANY($6::text[])
           AND shipping_status = ANY($6::text[])
           AND tenant_id = $7 AND deleted_at IS NULL
-        ORDER BY created_at DESC
+        ORDER BY created_at DESC, id DESC
         LIMIT $3 OFFSET $4
         "#
     ))
@@ -205,7 +227,16 @@ pub async fn list_outbound_orders(
             .fetch_one(&mut **txn)
             .await;
 
-            let total = count_result.unwrap_or(0);
+            // COUNT 失败不能退化成 0：列表明明有数据却 total=0，前端分页与统计会全错
+            let total = match count_result {
+                Ok(total) => total,
+                Err(e) => {
+                    tracing::error!("统计出库订单失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "获取出库订单列表失败".to_string(),
+                    ));
+                }
+            };
 
             ApiResponse::success(
                 serde_json::json!({
@@ -557,7 +588,7 @@ pub async fn update_outbound_order(
         Err(msg) => return ApiResponse::bad_request(&msg),
     };
     let requested_status = match req.status.as_deref() {
-        Some(raw) => match OutboundStatus::from_db_str(raw) {
+        Some(raw) => match OutboundStatus::from_db_str(raw.trim()) {
             Ok(status) if status == current_status => status,
             Ok(_) => {
                 return ApiResponse::bad_request("通用更新不允许改变出库单状态，请使用对应流转接口")
@@ -693,6 +724,11 @@ pub async fn delete_outbound_order(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    // 软删除同样要带租户谓词：缺 tenant_id 过滤等于允许跨租户删除（RLS 之外再兜一层）
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let deletable_statuses: Vec<String> = OutboundStatus::DB_VALUES
         .iter()
         .filter(|value| {
@@ -705,10 +741,12 @@ pub async fn delete_outbound_order(
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"UPDATE wms.outbound_orders SET deleted_at = NOW()
-           WHERE id = $1 AND status = ANY($2::text[]) AND deleted_at IS NULL"#
+           WHERE id = $1 AND status = ANY($2::text[]) AND deleted_at IS NULL
+             AND ($3::uuid IS NULL OR tenant_id = $3)"#
     ))
     .bind(id)
     .bind(&deletable_statuses)
+    .bind(tenant)
     .execute(&mut **txn)
     .await;
 
@@ -726,13 +764,39 @@ pub async fn delete_outbound_order(
                 None,
             )
         }
-        Ok(_) => (
-            ApiResponse::from(TopemsError::ResourceNotFound(
-                "出库订单不存在或处于不可删除状态".to_string(),
-            )),
-            "error",
-            Some("出库订单不存在或处于不可删除状态".to_string()),
-        ),
+        // 0 行要分两种：单据不存在（404）与状态不允许删除（409，提示先取消）
+        Ok(_) => {
+            let exists = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+                "wms",
+                r#"SELECT COUNT(*)::bigint FROM wms.outbound_orders
+                   WHERE id = $1 AND deleted_at IS NULL
+                     AND ($2::uuid IS NULL OR tenant_id = $2)"#
+            ))
+            .bind(id)
+            .bind(tenant)
+            .fetch_one(&mut **txn)
+            .await;
+            match exists {
+                Ok(0) => (
+                    ApiResponse::from(TopemsError::ResourceNotFound("出库订单不存在".to_string())),
+                    "error",
+                    Some("出库订单不存在".to_string()),
+                ),
+                Ok(_) => (
+                    ApiResponse::conflict("当前状态不允许删除，请先取消出库单"),
+                    "conflict",
+                    Some("当前状态不允许删除".to_string()),
+                ),
+                Err(e) => {
+                    tracing::error!("删除出库订单后核对存在性失败: {}", e);
+                    (
+                        ApiResponse::from(TopemsError::Internal("出库订单删除失败".to_string())),
+                        "error",
+                        Some(e.to_string()),
+                    )
+                }
+            }
+        }
         Err(e) => {
             tracing::error!("删除出库订单失败: {}", e);
             (
@@ -796,18 +860,22 @@ pub async fn list_outbound_order_items(
         Ok(_) => {}
         Err(e) => return e.0,
     }
-    let result = sqlx::query(
-        only_own_schema_query!("wms", r#"
-        SELECT id, line_number, material_code, material_name, specification, batch_number,
-               requested_quantity::float8, reserved_quantity, picked_quantity, packed_quantity, shipped_quantity::float8, unit, 
-               source_location_id, source_location_code, destination_location_id, destination_location_code,
+    let result = sqlx::query(only_own_schema_query!(
+        "wms",
+        r#"
+        SELECT id, line_number, material_code, material_name, material_type, specification,
+               batch_number, lot_number, serial_number,
+               requested_quantity::float8, reserved_quantity::float8, picked_quantity::float8,
+               packed_quantity::float8, shipped_quantity::float8, unit,
+               source_location_id, source_location_code, source_location_name,
+               destination_location_id, destination_location_code, destination_location_name,
                unit_price, total_value, picking_status, packing_status, notes as remarks,
                created_at, updated_at
         FROM wms.outbound_order_items
         WHERE order_id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid
         ORDER BY line_number ASC
-        "#),
-    )
+        "#
+    ))
     .bind(id)
     .bind(tenant)
     .fetch_all(&mut **txn)
@@ -835,12 +903,28 @@ pub async fn list_outbound_order_items(
                         "line_number": row.try_get::<Option<i32>, _>("line_number").ok().flatten(),
                         "material_code": row.try_get::<Option<String>, _>("material_code").ok().flatten(),
                         "material_name": row.try_get::<Option<String>, _>("material_name").ok().flatten(),
+                        "material_type": row.try_get::<Option<String>, _>("material_type").ok(),
                         "specification": row.try_get::<Option<String>, _>("specification").ok(),
                         "batch_number": row.try_get::<Option<String>, _>("batch_number").ok(),
+                        "lot_number": row.try_get::<Option<String>, _>("lot_number").ok(),
+                        "serial_number": row.try_get::<Option<String>, _>("serial_number").ok(),
                         "requested_quantity": row.try_get::<Option<f64>, _>("requested_quantity").ok().flatten(),
+                        "reserved_quantity": row.try_get::<Option<f64>, _>("reserved_quantity").ok().flatten(),
+                        "picked_quantity": row.try_get::<Option<f64>, _>("picked_quantity").ok().flatten(),
+                        "packed_quantity": row.try_get::<Option<f64>, _>("packed_quantity").ok().flatten(),
                         "shipped_quantity": row.try_get::<Option<f64>, _>("shipped_quantity").ok().flatten(),
                         "unit": row.try_get::<Option<String>, _>("unit").ok().flatten(),
-                        "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
+                        "source_location_id": row.try_get::<Option<Uuid>, _>("source_location_id").ok().flatten(),
+                        "source_location_code": row.try_get::<Option<String>, _>("source_location_code").ok(),
+                        "source_location_name": row.try_get::<Option<String>, _>("source_location_name").ok(),
+                        "destination_location_id": row.try_get::<Option<Uuid>, _>("destination_location_id").ok().flatten(),
+                        "destination_location_code": row.try_get::<Option<String>, _>("destination_location_code").ok(),
+                        "destination_location_name": row.try_get::<Option<String>, _>("destination_location_name").ok(),
+                        "unit_price": row.try_get::<Option<rust_decimal::Decimal>, _>("unit_price").ok(),
+                        "total_value": row.try_get::<Option<rust_decimal::Decimal>, _>("total_value").ok(),
+                        "picking_status": row.try_get::<Option<String>, _>("picking_status").ok(),
+                        "packing_status": row.try_get::<Option<String>, _>("packing_status").ok(),
+                        "remarks": row.try_get::<Option<String>, _>("remarks").ok(),
                     })
                 })
                 .collect();
@@ -1154,11 +1238,22 @@ pub async fn delete_outbound_order_item(
         Ok(_) => {}
         Err(e) => return e.0,
     }
-    let result = sqlx::query(only_own_schema_query!("wms", r#"UPDATE wms.outbound_order_items SET deleted_at = NOW() WHERE order_id = $1 AND id = $2 AND deleted_at IS NULL"#))
-        .bind(id)
-        .bind(item_id)
-        .execute(&mut **txn)
-        .await;
+    // 明细软删除同样要带租户谓词（RLS 之外再兜一层）
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+    let result = sqlx::query(only_own_schema_query!(
+        "wms",
+        r#"UPDATE wms.outbound_order_items SET deleted_at = NOW()
+           WHERE order_id = $1 AND id = $2 AND deleted_at IS NULL
+             AND ($3::uuid IS NULL OR tenant_id = $3)"#
+    ))
+    .bind(id)
+    .bind(item_id)
+    .bind(tenant)
+    .execute(&mut **txn)
+    .await;
 
     let (response, status_str, error_msg) = match &result {
         Ok(r) if r.rows_affected() > 0 => {
