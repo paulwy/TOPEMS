@@ -77,20 +77,39 @@ while [[ $# -gt 0 ]]; do
 done
 
 is_ops_allowed() {
-  local f="$1" p
+  local f="$1" p pre
   for p in "${OPS_ALLOW[@]}"; do
     # 故意让 $p 走 glob：白名单允许 `scripts/ci/patrol-*.sh` 这类目录级模式。
     # shellcheck disable=SC2254
-    case "$f" in $p) return 0 ;; esac
+    case "$f" in
+      $p)
+        # [2026-12-27 评审阻断] case 的 `*` **可以跨 `/`**：`scripts/ci/patrol-x/evil.sh` 命中
+        # `scripts/ci/patrol-*.sh`，而 expand_ops_entry 的 compgen -G 不跨目录 → 子目录脚本被判
+        # light，同时逃过「白名单逐文件不被 workflow 执行」的不变量（那条只校验 expand 出来的
+        # 文件）。这里补目录约束：模式静态前缀之后的部分含 `/` 就不算命中，与 compgen 口径对齐。
+        pre="${p%%[*?]*}"
+        [[ "${f#"$pre"}" == */* ]] && return 1
+        return 0
+        ;;
+    esac
   done
   return 1
 }
 
 # 白名单条目展开成实际文件（支持通配）。返回 1 表示一条都没匹配到——等于名单里写了不存在的路径。
 expand_ops_entry() { # $1 = 条目（可能是通配）
-  local root
+  # 只展开 .sh：白名单的语义是「巡检/运维 **脚本**」，pattern 之外的附件（同名目录、
+  # 无扩展名文件）不该借空通配混进名单。
+  local root f
   root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-  ( cd "$root" && compgen -G "$1" ) || return 1
+  local hit=0
+  while IFS= read -r f; do
+    [[ -n "$f" ]] || continue
+    [[ "$f" == *.sh ]] || continue
+    printf '%s\n' "$f"
+    hit=1
+  done < <( cd "$root" && compgen -G "$1" )
+  [[ "$hit" == 1 ]] || return 1
 }
 
 # 白名单只收「不被任何 workflow 引用」的纯手工运维脚本。判据取 2026-12-23 评审建议 4 的口径：
@@ -168,6 +187,9 @@ selftest() {
   _t 'patrol + workflow -> full'                    full  scripts/ci/patrol-wsl-hold.sh .github/workflows/ci.yml
   _t 'patrol + .github/actions -> full'             full  scripts/ci/patrol-wsl-hold.sh .github/actions/setup-rust/action.yml
   _t 'patrol 的 .md 文档 -> full（白名单只收 .sh）'  full  scripts/ci/patrol-wsl-hold.md
+  # 阻断反证：case 的 `*` 可跨 /，compgen -G 不跨目录。子目录脚本必须落 full，别让它借通配混进 light。
+  _t 'patrol 子目录脚本 -> full（* 不跨 /）'        full  scripts/ci/patrol-x/evil.sh
+  _t 'patrol 子目录 + 顶层 patrol -> full'           full  scripts/ci/patrol-x/evil.sh scripts/ci/patrol-wsl-hold.sh
   _t '运维 .sh + 真门禁脚本 -> full（评审点 1）'    full  scripts/topems.sh scripts/check-design-tokens.mjs
   _t '只改门禁脚本 -> full'                        full  scripts/ci/check-shellcheck.sh
   _t '只改 pr-merge.sh -> full（自证挂它，评审点 2）' full  scripts/pr-merge.sh
