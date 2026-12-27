@@ -787,7 +787,7 @@ pub async fn get_alerts_by_warehouse(
     match result {
         Ok(rows) => {
             let alerts: Vec<InventoryAlert> = rows.iter().map(alert_row_to_alert).collect();
-            let total = alerts.len() as i64;
+            let total = i64::try_from(alerts.len()).unwrap_or(i64::MAX);
 
             ApiResponse::success(
                 serde_json::json!({
