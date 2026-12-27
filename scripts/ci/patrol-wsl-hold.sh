@@ -24,7 +24,10 @@ HOSTS=${WSL_HOLD_HOSTS:-ws03:Ubuntu-26.04,ws04,ws06,ws07:Ubuntu-26.04,ws08,ws09,
 # ssh 账号调 System32\wsl.exe 被「拒绝访问」的宿主走 Store 版，单独一趟（默认空）。
 # ws01 属这类且 Store 版 `-d Ubuntu -u tykj` 仍报「找不到指定的文件」——修通后把 ws01 填进这里。
 HOSTS_WSLBIN=${WSL_HOLD_HOSTS_WSLBIN:-}
-WSLBIN_PATH=${WSL_HOLD_WSLBIN_PATH:-C:\Program Files\WSL\wsl.exe}
+# 默认值必须加单引号：`${VAR:-word}` 里反斜杠是转义字符（实测 `bash -c 'X=${V:-C:\Program
+# Files\WSL\wsl.exe}; echo $X'` → `C:Program FilesWSLwsl.exe`），不引就会把 Store 版路径吃成
+# 残缺串，写进 WSL_HOLD_HOSTS_WSLBIN 的宿主永远探不到。
+WSLBIN_PATH=${WSL_HOLD_WSLBIN_PATH:-'C:\Program Files\WSL\wsl.exe'}
 
 mkdir -p "$PATROL_DIR" || exit 3
 LOG="$PATROL_DIR/wsl-hold.log"
@@ -44,6 +47,9 @@ red=0; err=0
 audit_pass() { # $1=hosts  $2=wsl 二进制（空=默认）
   [ -n "$1" ] || return 0
   local out rc
+  # 两趟（默认 wsl 一趟 / Store 版 wsl 一趟）输出直接拼接，分不清是哪一趟；
+  # 每趟前打一行标记，故障归因不用再猜。
+  printf '### pass wslbin=%s hosts=%s\n' "${2:-default}" "$1" >> "$RUN_OUT"
   if [ ! -x "$AUDIT_BIN" ]; then
     echo "巡检脚本缺失或不可执行: $AUDIT_BIN" >> "$RUN_OUT"
     err=1; return 0
@@ -84,10 +90,13 @@ notify() { # $1=title  $2=subtitle
 
 case "$STATE" in
   RED)
+    # 状态切换时清掉另一份旧产物：RED 与 ERROR 的 last-*.log 同时存在时，人工会读错那一份。
+    [ "$PREV" = ERROR ] && rm -f "$PATROL_DIR/wsl-hold-last-error.log"
     { echo "=== RED $TS ==="; cat "$RUN_OUT"; } > "$PATROL_DIR/wsl-hold-last-red.log"
     [ "$PREV" = RED ] || notify "TOPEMS WSL 保活 RED" "有宿主缺常驻会话，详见 ops/patrol/wsl-hold-last-red.log"
     ;;
   ERROR)
+    [ "$PREV" = RED ] && rm -f "$PATROL_DIR/wsl-hold-last-red.log"
     { echo "=== ERROR $TS rc=$RC ==="; cat "$RUN_OUT"; } > "$PATROL_DIR/wsl-hold-last-error.log"
     [ "$PREV" = ERROR ] || notify "TOPEMS WSL 保活巡检 ERROR" "宿主探不动（非 RED），详见 wsl-hold-last-error.log"
     ;;

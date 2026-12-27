@@ -304,6 +304,8 @@ ops/runner/wsl-session-hold.sh --check --audit ws01,ws03:Ubuntu-26.04,ws04,ws06,
 RED/ERROR 落 `ops/patrol/wsl-hold-last-{red,error}.log`，只在状态变化时弹通知），避免「新机器漏装」再靠 flapping 发现。
 退出码约定：`0` 有常驻会话 / `1` 缺常驻会话（`--audit` 任一缺即 1）/ `64` 参数错误 /
 `69` 宿主不可达或 distro/用户不存在——直接可当巡检查询用，不需要再解析输出文本。
+混合情形单独说一句：**一台缺会话 + 一台不可达**退出 `1`（不是 69），「不可达」只体现在逐行输出里；
+`69` 只在「全池都探不动」时出现，对应包装脚本 `patrol-wsl-hold.sh` 的 ERROR 态。
 2026-12-27 实测：ws04/ws10 退出 0，ws03 退出 1——ws03 的发行版叫 `Ubuntu-26.04`，默认 `Ubuntu` 探不到，
 所以 spec 支持 `host[:distro[:user]]`。
 
