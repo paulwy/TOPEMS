@@ -143,6 +143,12 @@ done
 #
 #   新判据：只看 NextElapse —— 单调与 realtime 两条都为空/0/infinity 才算「没有下次」，
 #   命中只记 WARN、不动手，与本脚本「基线只记录不修」的口径一致。
+#
+#   2026-12-27 二次修正：光看 NextElapse 还会误报一类——对偶 service 正在执行时，
+#   systemd 把 NextElapseUSecRealtime 清空、单调那条对纯日历 timer 恒为 infinity，
+#   于是每一轮执行期间都「看起来没有下次」。实测 10:22:15 那次 WARN 就是这么来的
+#   （topems-log-archive.service 当时 activating，10:20:15 触发、还在扫 backlog）。
+#   故先看对偶 service 状态：active/activating/reloading 说明是「正在跑」，跳过。
 TIMER_NONEXT=""
 TIMER_SCANNED=0
 # 动态发现：/etc/systemd/system 下全部单调触发型 timer（OnBoot/OnStartup/OnActive/
@@ -158,6 +164,10 @@ for f in /etc/systemd/system/*.timer; do
   esac
   grep -qE '^[[:space:]]*On(BootSys|Boot|Startup|Active|UnitActive|UnitInactive)Sec[[:space:]]*=' "$f" 2>/dev/null || continue
   systemctl cat "$t.timer" >/dev/null 2>&1 || continue
+  # 对偶 service 正在执行 → 本轮没有「下次」是正常的，不是卡死。
+  case "$(systemctl is-active "$t.service" 2>/dev/null)" in
+    active|activating|reloading) continue ;;
+  esac
   TIMER_SCANNED=$((TIMER_SCANNED + 1))
   nm=$(systemctl show "$t.timer" -p NextElapseUSecMonotonic --value 2>/dev/null)
   nr=$(systemctl show "$t.timer" -p NextElapseUSecRealtime --value 2>/dev/null)
