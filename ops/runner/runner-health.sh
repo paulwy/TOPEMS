@@ -130,17 +130,20 @@ done
 [ "$seen" -eq 0 ] && log "WARN 未匹配到任何单元（prefix=$PREFIX）"
 [ "$ghosts" -gt 0 ] && log "skip $ghosts 个幽灵单元（LoadState!=loaded，单元文件已删）"
 
-# timer 停滞自愈（2026-12-25 加）：SubState=elapsed 表示 NextElapse 已过却从未触发，
-#   systemd 把该 timer 丢了。实测 WS08 docker-health 停在 12:34 达 9.5 小时，
-#   期间 /proc/uptime 与 uptime 完全一致 —— 单调时钟连续，不是时钟跳变，
-#   是同秒内 service 起停导致 NextElapse 基准算错后不再自愈。elapsed 不会自己恢复。
-#   restart timer 可重建 NextElapse；只重启 timer 单元，不影响在跑的 service。
-#   排除 runner-health 自身：边跑边重启自己的 timer 没有意义，且它卡住时本脚本也不会跑。
-#   覆盖范围（2026-12-25 二次扩）：改为动态发现 /etc/systemd/system 下全部单调触发型 timer，
-#   不再写死名单。实测 WS04 14 个、WS09 9 个、WS01/06/08 8 个、WS03/07/10 7 个，
-#   名单法在 WS04 漏了 ci-auto-rerun / codeload-mirror-guard / topems-log-archive /
-#   topems-label-reconcile / topems-runner-chown / wsl-keepalive-ensure / runner-health-guard 共 7 个。
-TIMER_STUCK=""
+# timer 停滞诊断（2026-12-25 加，2026-12-27 改判据）：
+#   2026-12-25 的版本是「SubState=elapsed 就 restart timer」，依据是 WS08 docker-health
+#   停在 elapsed 9.5 小时且单调时钟连续。但这个判据本身站不住：elapsed 恰恰是只有
+#   OnBoot/OnUnitActive/OnUnitInactive 这类单调规则、且尚未到下次触发时 timer 的正常
+#   SubState（OnCalendar 型才是 waiting）。按 SubState 判断会把正常 timer 当成卡死。
+#
+#   2026-12-27 实测代价：WS04 topems-log-archive.timer 被每轮 restart，而
+#   OnUnitInactiveSec 以「unit 上次变 inactive 的时刻」为锚，restart 后锚点缺失
+#   → NextElapse=infinity，越修越死：归档从 03:31 到 07:04 零轮次（3.5 小时）。
+#   restart 一条 timer 并不能凭空造出锚点，真正的修法是让该 timer 改用日历触发（#2290）。
+#
+#   新判据：只看 NextElapse —— 单调与 realtime 两条都为空/0/infinity 才算「没有下次」，
+#   命中只记 WARN、不动手，与本脚本「基线只记录不修」的口径一致。
+TIMER_NONEXT=""
 TIMER_SCANNED=0
 # 动态发现：/etc/systemd/system 下全部单调触发型 timer（OnBoot/OnStartup/OnActive/
 #   OnUnitActive/OnUnitInactive）。不写死名单——实测各台集合差异极大
@@ -156,17 +159,16 @@ for f in /etc/systemd/system/*.timer; do
   grep -qE '^[[:space:]]*On(BootSys|Boot|Startup|Active|UnitActive|UnitInactive)Sec[[:space:]]*=' "$f" 2>/dev/null || continue
   systemctl cat "$t.timer" >/dev/null 2>&1 || continue
   TIMER_SCANNED=$((TIMER_SCANNED + 1))
-  [ "$(systemctl show "$t.timer" -p SubState --value 2>/dev/null)" = "elapsed" ] || continue
-  if [ "$DRY_RUN" = "1" ]; then
-    echo "would restart stuck timer $t.timer (SubState=elapsed)"
-  else
-    systemctl restart "$t.timer" 2>/dev/null && TIMER_STUCK="$TIMER_STUCK $t"
-  fi
+  nm=$(systemctl show "$t.timer" -p NextElapseUSecMonotonic --value 2>/dev/null)
+  nr=$(systemctl show "$t.timer" -p NextElapseUSecRealtime --value 2>/dev/null)
+  case "$nm" in ""|0|infinity) ;; *) continue ;; esac
+  case "$nr" in ""|0|infinity) ;; *) continue ;; esac
+  TIMER_NONEXT="$TIMER_NONEXT $t"
 done
-if [ -n "$TIMER_STUCK" ]; then
-  log "restarted stuck timers:$TIMER_STUCK"
+if [ -n "$TIMER_NONEXT" ]; then
+  log "WARN timer 没有下次触发（仅记录，未处置）:$TIMER_NONEXT"
 elif [ "$DRY_RUN" = "1" ]; then
-  echo "timer SubState 全部正常（已扫 $TIMER_SCANNED 个）"
+  echo "timer 全部有下次触发（已扫 $TIMER_SCANNED 个）"
 fi
 
 # 宿主基线体检：只记录、不修。
