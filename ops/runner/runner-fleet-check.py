@@ -83,18 +83,22 @@ SSH_PW = _load_ssh_pw()
 KNOWN_UNMONITORED = set()
 # sccache 缓存上限（对齐 SCCACHE_CACHE_SIZE），超过 90% 开始淘汰旧分片
 # 各宿主实际生效的 SCCACHE_CACHE_SIZE（2026-12-17 统一后）
-SCCACHE_CAP_MB = 30 * 1024
+SCCACHE_CAP_MB = 50 * 1024
 # 2026-12-19 按各宿主 `sccache --show-stats` 实际 Max cache size 校正
 # 2026-12-23 按各宿主实际生效的 Max cache size 对齐（wrapper 默认值与 runner .env 已统一）
 # 2026-12-24 二次校正：实测 Max cache size —— WS01=60G（原填 30G，致 35.3G 被误报 118%）
 # WS03/04/06/07/08/09/10 均实测 50G（WS10 早前「未取到」是 distro 名写错：实为 Ubuntu，非 Ubuntu-26.04）
-SCCACHE_CAP_BY_HOST = {"WS01": 30 * 1024, "WS03": 30 * 1024, "WS04": 30 * 1024,
-                       "WS06": 30 * 1024, "WS07": 30 * 1024, "WS08": 30 * 1024,
-                       "WS09": 30 * 1024, "WS10": 30 * 1024}
+SCCACHE_CAP_BY_HOST = {"WS01": 50 * 1024, "WS03": 50 * 1024, "WS04": 50 * 1024,
+                       "WS06": 50 * 1024, "WS07": 50 * 1024, "WS08": 50 * 1024,
+                       "WS09": 50 * 1024, "WS10": 50 * 1024}
 # 2026-12-25 复核：8 台 unit 的 SCCACHE_CACHE_SIZE 均=30G，sccache --show-stats 实测
 # Max cache size 均 30 GiB。早前 60G/50G 是巡检表未同步，导致 WS01 用量 27.5G 被低估
 # （按 60G 算 46%，按 30G 算 92%），属漏报，已按 30G 统一。
 SCCACHE_CAP_BY_DIR = {}
+# 2026-12-27 口径校正（owner 拍板）：8 台宿主 /etc/topems/sccache-guard.env、wrapper 与
+# sccache --show-stats 的 Max cache size 逐台实测均已为 50 GiB（与 workflow SCCACHE_CACHE_SIZE=50G 一致）；
+# 本表原写 30G 属旧值，把 47.7-50.0G 实测算成 155-167% 假告警。本次只改读数口径，宿主不动。
+# 分级降级规则见 docs/ci/runner-policy.md §5.9。
 SCCACHE_WARN_PCT = 90.0
 # 2026-12-24：缓存「顶到配置上限」是 sccache 的稳态（自身按 LRU 淘汰、命中率仍 96-99%），
 # 不是故障。>=95% 只做 note；只有真超出配置上限（>105%）才判异常。
@@ -492,7 +496,7 @@ def check_labels():
     off_idle = sorted(n for n in cand if not busy.get(n))
     off_transient = sorted(n for n in cand if busy.get(n))
     # 2026-12-23 标签按核密度分层：heavy 机不要求 io，但每台必须带 topems-ci 且至少一个工作类型标签
-    _TYPES = {"io", "heavy", "rust", "tail"} | {"lane-%d" % i for i in range(1, 17)}
+    _TYPES = {"io", "db", "heavy", "rust", "tail"} | {"lane-%d" % i for i in range(1, 17)}
     missing = [x["name"] for x in rs
                if "topems-ci" not in [l["name"] for l in x["labels"]]
                or not (_TYPES & {l["name"] for l in x["labels"]})]

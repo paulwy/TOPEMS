@@ -10,7 +10,7 @@
     "lane-1 与 lane-2 不再同集合（10 vs 16，lane-1 ⊂ lane-2），故删除原 RL-5「lane-1==lane-2」豁免。"
   ],
   "generated_from": "GET /repos/paulwy/TOPEMS/actions/runners?per_page=100",
-  "generated_at": "2026-12-27T16:55:00Z",
+  "generated_at": "2026-12-27T17:17:40Z",
   "total_count": 47,
   "base_labels": [
     "self-hosted",
@@ -20,7 +20,7 @@
   ],
   "pool_labels": {
     "io": {
-      "count": 22,
+      "count": 15,
       "hosts": [
         "topems-ws03",
         "topems-ws04",
@@ -81,6 +81,14 @@
       ],
       "required": true,
       "note": "OpenAPI spec 门禁专用，每宿主 1 条；#2276 已把 ci-heavy.yml 的 W6-C 切到 spec，故 required=true。2026-12-27 按 lane CPUQuota 实测重排：摘掉 ws10-13(1.5 核)/ws04-07(2.2 核·6G)，改由 ws06-02(10 核)/ws07-01(5 核) 承接。"
+    },
+    "db": {
+      "count": 7,
+      "hosts": [
+        "topems-ws03",
+        "topems-ws04"
+      ],
+      "required": true
     }
   },
   "runners": [
@@ -138,7 +146,7 @@
       "name": "topems-ws03-05",
       "host": "topems-ws03",
       "labels": [
-        "io",
+        "db",
         "topems-ci"
       ]
     },
@@ -146,7 +154,7 @@
       "name": "topems-ws03-06",
       "host": "topems-ws03",
       "labels": [
-        "io",
+        "db",
         "topems-ci"
       ]
     },
@@ -162,7 +170,7 @@
       "name": "topems-ws03-08",
       "host": "topems-ws03",
       "labels": [
-        "io",
+        "db",
         "topems-ci"
       ]
     },
@@ -202,7 +210,7 @@
       "name": "topems-ws04-05",
       "host": "topems-ws04",
       "labels": [
-        "io",
+        "db",
         "topems-ci"
       ]
     },
@@ -210,7 +218,7 @@
       "name": "topems-ws04-06",
       "host": "topems-ws04",
       "labels": [
-        "io",
+        "db",
         "topems-ci"
       ]
     },
@@ -226,7 +234,7 @@
       "name": "topems-ws04-08",
       "host": "topems-ws04",
       "labels": [
-        "io",
+        "db",
         "topems-ci"
       ]
     },
@@ -234,7 +242,7 @@
       "name": "topems-ws04-09",
       "host": "topems-ws04",
       "labels": [
-        "io",
+        "db",
         "topems-ci"
       ]
     },
