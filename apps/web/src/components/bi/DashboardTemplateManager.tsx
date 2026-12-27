@@ -34,7 +34,6 @@ import {
   type DashboardTemplate,
 } from '@/api/bi';
 import { logger } from '@/utils/logger';
-import { designTokens } from '@topems/tokens';
 
 export const DashboardTemplateManager: React.FC<{
   onDashboardCreated?: () => void;
@@ -286,7 +285,7 @@ export const DashboardTemplateManager: React.FC<{
                 position: 'relative',
                 transition: 'all 0.3s',
                 '&:hover': {
-                  boxShadow: designTokens.shadows.md,
+                  boxShadow: 'var(--elevation-card-hover)',
                   transform: 'translateY(-2px)',
                 },
               }}

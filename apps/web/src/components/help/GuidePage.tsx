@@ -34,7 +34,6 @@ import { apiLogger } from '@/utils/logger';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import i18n from '@/i18n';
-import { designTokens } from '@topems/tokens';
 
 interface GuideCategory {
   id: string;
@@ -310,7 +309,10 @@ export const GuidePage: React.FC = () => {
                 height: '100%',
                 borderRadius: 'var(--radius-md, 8px)',
                 transition: 'transform 0.2s, box-shadow 0.2s',
-                '&:hover': { transform: 'translateY(-2px)', boxShadow: designTokens.shadows.md },
+                '&:hover': {
+                  transform: 'translateY(-2px)',
+                  boxShadow: 'var(--elevation-card-hover)',
+                },
               }}
             >
               <CardContent>

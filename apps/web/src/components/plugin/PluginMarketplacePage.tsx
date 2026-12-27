@@ -106,7 +106,7 @@ const PluginCard: React.FC<PluginCardProps> = ({ plugin, healthStatus, onViewDet
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-        '&:hover': { boxShadow: designTokens.shadows.lg },
+        '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
         transition: 'box-shadow 0.3s ease',
         borderRadius: 'var(--radius-lg, 12px)',
       }}
@@ -1174,7 +1174,7 @@ const PluginMarketplacePage: React.FC = () => {
               key={suite.id}
               sx={{
                 cursor: 'pointer',
-                '&:hover': { boxShadow: designTokens.shadows.lg },
+                '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
                 transition: 'box-shadow 0.3s ease',
               }}
               onClick={() => setSelectedSuite(suite.code)}

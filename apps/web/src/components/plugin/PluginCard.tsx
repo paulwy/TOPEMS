@@ -67,7 +67,7 @@ export const PluginCard: React.FC<PluginCardProps> = ({
     return (
       <Card
         sx={{
-          '&:hover': { boxShadow: designTokens.shadows.md },
+          '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
           transition: 'box-shadow 0.3s ease',
           borderRadius: 'var(--radius-lg, 12px)',
         }}
@@ -216,7 +216,7 @@ export const PluginCard: React.FC<PluginCardProps> = ({
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-        '&:hover': { boxShadow: designTokens.shadows.lg },
+        '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
         transition: 'box-shadow 0.3s ease',
         borderRadius: 'var(--radius-lg, 12px)',
       }}

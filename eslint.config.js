@@ -133,7 +133,21 @@ export default ts.config(
     // 数字下标不表达层级语义，亮/暗主题也无法各自调整，故在 CI 侧判红。
     files: ['apps/web/src/**/*.{ts,tsx}'],
     plugins: { 'topems-design': topemsDesignPlugin },
-    rules: { 'topems-design/no-numeric-shadow': 'error' },
+    rules: {
+      'topems-design/no-numeric-shadow': 'error',
+      // 悬停态只表达「抬起来」一个语义：档位取值会让同一套卡片出现 xs..2xl 五种强度。
+      'topems-design/no-tier-shadow-hover': 'error',
+    },
+  },
+  {
+    // 共享组件包同样渲染在 Web 里，阴影口径必须一致（第 26 轮发现 CommandPalette
+    // 还在用 `boxShadow: 24` 的数字阶梯，规则当时只覆盖了 apps/web）。
+    files: ['packages/*/src/**/*.{ts,tsx}'],
+    plugins: { 'topems-design': topemsDesignPlugin },
+    rules: {
+      'topems-design/no-numeric-shadow': 'error',
+      'topems-design/no-tier-shadow-hover': 'error',
+    },
   },
   {
     // 唯一允许直接使用 MUI `Skeleton` 的地方：基础件自身。

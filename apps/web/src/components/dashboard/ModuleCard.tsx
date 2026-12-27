@@ -5,7 +5,6 @@ import i18n from '@/i18n';
 import { ArrowRight } from 'lucide-react';
 import { ModuleStatusBadge, type ModuleStatusValue } from '@topems/shared-components';
 import { themeCustomShadows } from '@/theme/theme';
-import { designTokens } from '@topems/tokens';
 
 type IconComponent = React.ComponentType<{
   className?: string;
@@ -70,7 +69,7 @@ export const ModuleCard: React.FC<ModuleCardProps> = ({ item, onClick, size = 'm
           p: sizeStyles.padding,
           '&:hover': {
             borderColor: 'primary.main',
-            boxShadow: designTokens.shadows.sm,
+            boxShadow: 'var(--elevation-card-hover)',
             transform: 'translateY(-1px)',
           },
         },

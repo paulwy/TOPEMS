@@ -149,7 +149,7 @@ const ModuleCard: React.FC<{
       transition: 'all 0.2s',
       '&:hover': {
         transform: 'translateY(-2px)',
-        boxShadow: designTokens.shadows.lg,
+        boxShadow: 'var(--elevation-card-hover)',
       },
     }}
     onClick={onClick}

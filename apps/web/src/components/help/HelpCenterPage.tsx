@@ -37,7 +37,6 @@ import { apiLogger } from '@/utils/logger';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import i18n from '@/i18n';
-import { designTokens } from '@topems/tokens';
 
 const HELP_CATEGORIES = [
   {
@@ -317,7 +316,7 @@ export const HelpCenterPage: React.FC = () => {
                         borderRadius: 'var(--radius-sm, 4px)',
                         cursor: 'pointer',
                         transition: 'box-shadow 0.2s',
-                        '&:hover': { boxShadow: designTokens.shadows.sm },
+                        '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
                       }}
                     >
                       <CardContent

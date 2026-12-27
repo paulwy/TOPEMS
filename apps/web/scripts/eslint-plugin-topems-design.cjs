@@ -321,9 +321,101 @@ const noNumericShadow = {
   },
 };
 
+
+/**
+ * no-tier-shadow-hover：悬停态里不要再按「档位」取阴影
+ * （designTokens.shadows.xs / sm / md / lg / 2xl ...），统一用语义令牌
+ * var(--elevation-card-hover)。
+ *
+ * 为什么要管：悬停表达的是同一个语义——「可交互表面被抬起来」——但全仓曾同时
+ * 出现 xs / sm / md / lg / 2xl 五种取法：FileCard、ProjectTemplateCard 用 2xl
+ * （25px 偏移 50px 模糊的巨影），MonitorAlertsPage 只给 sm，同一套 UI 看起来像
+ * 两种交互强度。档位令牌本身没错，错的是让每个页面自行决定「抬多高」。
+ */
+const noTierShadowHover = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: '悬停态阴影统一走 --elevation-card-hover，不再按档位令牌取值',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      tierHoverShadow:
+        '悬停态不要按档位取阴影（{{ value }}），统一用 var(--elevation-card-hover)；静态卡片用 var(--elevation-card)。',
+    },
+  },
+  create(context) {
+    const stack = [];
+
+    function insideHover() {
+      return stack.some(
+        (frame) =>
+          frame.type === 'Property' &&
+          typeof frame.keyName === 'string' &&
+          /hover/i.test(frame.keyName)
+      );
+    }
+
+    function tierOf(node) {
+      if (!node) return null;
+      switch (node.type) {
+        case 'ConditionalExpression':
+          return tierOf(node.consequent) || tierOf(node.alternate);
+        case 'LogicalExpression':
+          return tierOf(node.left) || tierOf(node.right);
+        case 'TSAsExpression':
+        case 'TSNonNullExpression':
+        case 'ParenthesizedExpression':
+          return tierOf(node.expression);
+        case 'MemberExpression': {
+          const obj = node.object;
+          if (!obj || obj.type !== 'MemberExpression') return null;
+          if (!obj.property || obj.property.name !== 'shadows') return null;
+          if (node.computed) {
+            return node.property && node.property.type === 'Literal'
+              ? String(node.property.value)
+              : null;
+          }
+          return node.property && node.property.name;
+        }
+        default:
+          return null;
+      }
+    }
+
+    return {
+      Property(node) {
+        const keyName = node.computed
+          ? null
+          : node.key && (node.key.name !== undefined ? node.key.name : node.key.value);
+
+        if (keyName === 'boxShadow' && insideHover()) {
+          const tier = tierOf(node.value);
+          if (tier) {
+            context.report({
+              node: node.value,
+              messageId: 'tierHoverShadow',
+              data: { value: 'designTokens.shadows.' + tier },
+            });
+          }
+        }
+
+        stack.push({ type: 'Property', keyName: typeof keyName === 'string' ? keyName : null });
+      },
+      'Property:exit'() {
+        stack.pop();
+      },
+    };
+  },
+};
+
 module.exports = {
   rules: {
     'no-numeric-shadow': noNumericShadow,
+    'no-tier-shadow-hover': noTierShadowHover,
     'no-hardcoded-colors': noHardcodedColors,
     'no-hardcoded-hex': noHardcodedHex,
     'no-hardcoded-spacing': noHardcodedSpacing,

@@ -117,6 +117,7 @@
   /* 语义层级（theme.ts 的 elevation 与 designTokens.shadows 都指向这里） */
   --elevation-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.35);
   --elevation-dialog: 0 12px 32px rgba(0, 0, 0, 0.55), 0 24px 64px rgba(0, 0, 0, 0.6);
+  --elevation-card-hover: 0 4px 12px rgba(0, 0, 0, 0.45), 0 12px 32px rgba(0, 0, 0, 0.5);
 
   /* 数值阶梯 */
   --elevation-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
@@ -129,6 +130,15 @@
   --elevation-3xl: 0 35px 60px -15px rgba(0, 0, 0, 0.65);
   --elevation-inner: inset 0 2px 4px 0 rgba(0, 0, 0, 0.35);
   --elevation-glow: 0 0 24px rgba(118, 156, 245, 0.35);
+
+  /* 语义层级别名：按「这块面是什么」选，而不是按「影子多深」选 */
+  --elevation-dropdown: var(--elevation-lg);
+  --elevation-tooltip: var(--elevation-sm);
+  --elevation-drawer: var(--elevation-xl);
+  --elevation-command-palette: var(--elevation-2xl);
+  /* 控件（按钮、可切换的 chip）的静置/悬停：与卡片是两个面类，强度也更轻 */
+  --elevation-control: var(--elevation-sm);
+  --elevation-control-hover: var(--elevation-md);
 
   /* ── 7. 字体阶梯（字号） ── */
   --font-ui: 'DM Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
@@ -219,6 +229,7 @@
 
   /* 亮色下投影用 slate 调、低 alpha，避免灰糊 */
   --elevation-card: 0 1px 2px rgba(2, 6, 23, 0.06), 0 4px 12px rgba(2, 6, 23, 0.05);
+  --elevation-card-hover: 0 4px 12px rgba(2, 6, 23, 0.1), 0 12px 32px rgba(2, 6, 23, 0.08);
   --elevation-dialog: 0 12px 32px rgba(2, 6, 23, 0.14), 0 24px 64px rgba(2, 6, 23, 0.12);
   --elevation-xs: 0 1px 2px 0 rgba(2, 6, 23, 0.04);
   --elevation-sm: 0 1px 3px 0 rgba(2, 6, 23, 0.04), 0 1px 2px -1px rgba(2, 6, 23, 0.04);
@@ -274,6 +285,7 @@
 
     --elevation-card: 0 1px 2px rgba(2, 6, 23, 0.06), 0 4px 12px rgba(2, 6, 23, 0.05);
     --elevation-dialog: 0 12px 32px rgba(2, 6, 23, 0.14), 0 24px 64px rgba(2, 6, 23, 0.12);
+    --elevation-card-hover: 0 4px 12px rgba(2, 6, 23, 0.1), 0 12px 32px rgba(2, 6, 23, 0.08);
     --elevation-xs: 0 1px 2px 0 rgba(2, 6, 23, 0.04);
     --elevation-sm: 0 1px 3px 0 rgba(2, 6, 23, 0.04), 0 1px 2px -1px rgba(2, 6, 23, 0.04);
     --elevation-md: 0 4px 6px -1px rgba(2, 6, 23, 0.04), 0 2px 4px -2px rgba(2, 6, 23, 0.04);

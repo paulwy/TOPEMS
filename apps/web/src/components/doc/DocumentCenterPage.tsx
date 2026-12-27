@@ -643,7 +643,10 @@ const DocumentCenterPage: React.FC = () => {
                   border: 1,
                   borderColor: 'grey.200',
                   cursor: 'pointer',
-                  '&:hover': { boxShadow: designTokens.shadows.md, borderColor: 'primary.light' },
+                  '&:hover': {
+                    boxShadow: 'var(--elevation-card-hover)',
+                    borderColor: 'primary.light',
+                  },
                   transition: 'all 0.2s',
                 }}
               >

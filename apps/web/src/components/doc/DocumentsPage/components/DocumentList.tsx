@@ -233,7 +233,7 @@ const DocumentList: React.FC<DocumentListProps> = ({
                 key={item.id}
                 onClick={() => onSelectFolder(item.id)}
                 sx={{
-                  '&:hover': { boxShadow: designTokens.shadows['2xl'] },
+                  '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
                   transition: 'box-shadow 0.2s',
                   cursor: 'pointer',
                 }}

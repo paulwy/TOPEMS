@@ -73,6 +73,14 @@ describe('semantic-surfaces.css 状态色令牌', () => {
     '--elevation-dialog',
     '--elevation-xs',
     '--elevation-2xl',
+    // 第 26 轮：语义层级别名（按「这块面是什么」选）也必须在入口层
+    '--elevation-card-hover',
+    '--elevation-dropdown',
+    '--elevation-tooltip',
+    '--elevation-drawer',
+    '--elevation-command-palette',
+    '--elevation-control',
+    '--elevation-control-hover',
     '--shadow-side',
     '--shadow-topbar',
     '--text-xs',
@@ -90,6 +98,29 @@ describe('semantic-surfaces.css 状态色令牌', () => {
   it.each(sharedTokens)('%s 定义在全局入口，不再出现在 redesign-tokens.css', (token) => {
     expect(surfaces).toMatch(new RegExp(`${token}\\s*:`));
     expect(redesign).not.toMatch(new RegExp(`${token}\\s*:`));
+  });
+
+  it('--elevation-card-hover 三套取值都有定义（暗色 / 亮色 / 媒体查询兜底）', () => {
+    for (const [name, block] of [
+      ['暗色', darkBlock],
+      ['亮色', lightBlock],
+      ['媒体查询兜底', mediaBlock],
+    ] as const) {
+      expect(block, `${name} 块缺失`).toContain('--elevation-card-hover:');
+    }
+  });
+
+  it('层级别名只做转发，不重复写投影值', () => {
+    for (const [alias, target] of [
+      ['--elevation-dropdown', '--elevation-lg'],
+      ['--elevation-tooltip', '--elevation-sm'],
+      ['--elevation-drawer', '--elevation-xl'],
+      ['--elevation-command-palette', '--elevation-2xl'],
+      ['--elevation-control', '--elevation-sm'],
+      ['--elevation-control-hover', '--elevation-md'],
+    ] as const) {
+      expect(surfaces).toContain(`${alias}: var(${target});`);
+    }
   });
 
   it('--shadow-sm..xl 阶梯只保留入口 generated-tokens.css 的转发，不再被重值覆盖', () => {

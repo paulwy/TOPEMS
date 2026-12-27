@@ -6,7 +6,6 @@ import type { AccountingSubject } from '@/api/finance';
 import { localizedName } from '@/utils/i18n';
 
 import { useTranslation } from 'react-i18next';
-import { designTokens } from '@topems/tokens';
 
 interface SubjectListPanelProps {
   subjects: AccountingSubject[];
@@ -38,7 +37,7 @@ const SubjectListPanel: React.FC<SubjectListPanelProps> = ({ subjects, subjectSt
             key={subject.id}
             sx={{
               bgcolor: 'background.paper',
-              '&:hover': { boxShadow: designTokens.shadows.md },
+              '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
               transition: 'box-shadow 0.3s',
               border: 1,
               borderColor: 'divider',

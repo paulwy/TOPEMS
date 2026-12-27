@@ -193,7 +193,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             maxHeight: '60vh',
             borderRadius: 3,
             overflow: 'hidden',
-            boxShadow: 24,
+            // 命令面板是「全屏浮层」这一档，比对话框更抬；不要用 MUI 的 24 数字下标
+            boxShadow: 'var(--elevation-command-palette)',
           },
         },
         backdrop: { style: { backgroundColor: theme.palette.action.disabled, backdropFilter: 'blur(4px)' } },

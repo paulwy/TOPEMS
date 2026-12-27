@@ -4,7 +4,6 @@ import type { AutomationNodeType } from '@/api/automation';
 import { NODE_TYPE_BORDER_COLOR, NODE_TYPE_ICON, NODE_TYPE_LABEL } from '../shared';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
-import { designTokens } from '@topems/tokens';
 
 interface NodeLibraryProps {
   availableNodeTypes: AutomationNodeType[];
@@ -56,7 +55,7 @@ export const NodeLibrary: React.FC<NodeLibraryProps> = ({
                   gap: 1,
                   cursor: 'grab',
                   borderColor: NODE_TYPE_BORDER_COLOR[t],
-                  '&:hover': { boxShadow: designTokens.shadows.sm },
+                  '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
                   '&:active': { cursor: 'grabbing' },
                 }}
               >

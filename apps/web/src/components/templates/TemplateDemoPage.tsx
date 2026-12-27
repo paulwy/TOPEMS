@@ -1082,7 +1082,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                     cursor: 'pointer',
                     transition: 'all 0.2s',
                     '&:hover': {
-                      boxShadow: designTokens.shadows.lg,
+                      boxShadow: 'var(--elevation-card-hover)',
                     },
                     ...(selectedTemplate?.id === template.id && {
                       outline: 2,

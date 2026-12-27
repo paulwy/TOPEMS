@@ -112,7 +112,7 @@ export const Modal: React.FC<ModalProps> = ({
           backgroundColor: 'var(--surface-1)',
           border: '1px solid var(--border-default)',
           borderRadius: 'var(--radius-md)',
-          boxShadow: 'var(--shadow-xl)',
+          boxShadow: 'var(--elevation-dialog)',
           animation: 'fadeInScale var(--duration-base) var(--ease-out)',
           outline: 'none',
         }}

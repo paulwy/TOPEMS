@@ -45,7 +45,6 @@ import {
 } from '@/api/bi/report';
 import { logger } from '@/utils/logger';
 import { QUERY_KEYS } from '@/lib/reactQuery';
-import { designTokens } from '@topems/tokens';
 
 type ViewMode = 'list' | 'builder';
 const ReportBuilderPage = () => {
@@ -574,7 +573,7 @@ const ReportBuilderPage = () => {
                         borderColor: idx === 0 ? 'primary.main' : 'divider',
                         transition: 'all 0.3s',
                         '&:hover': {
-                          boxShadow: designTokens.shadows.sm,
+                          boxShadow: 'var(--elevation-card-hover)',
                         },
                       }}
                     >
