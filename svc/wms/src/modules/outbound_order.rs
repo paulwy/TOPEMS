@@ -284,6 +284,10 @@ pub async fn create_outbound_order(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let order_number = req.order_number.trim();
+    if order_number.is_empty() {
+        return ApiResponse::bad_request("出库单号不能为空");
+    }
     let request_data = serde_json::to_value(&req).ok();
     let id = Uuid::new_v4();
     let now = Utc::now();
@@ -358,7 +362,7 @@ pub async fn create_outbound_order(
 
     .bind(id)
     .bind(tenant_id)
-    .bind(&req.order_number)
+    .bind(order_number)
     .bind(warehouse_id)
     .bind(req.customer_id)
     .bind(req.order_date)
@@ -969,13 +973,24 @@ pub async fn create_outbound_order_item(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let material_code = req.material_code.trim();
+    let material_name = req.material_name.trim();
+    let unit = req.unit.trim();
+    if material_code.is_empty() || material_name.is_empty() || unit.is_empty() {
+        return ApiResponse::bad_request("物料编码、物料名称与单位不能为空");
+    }
+    if !req.requested_quantity.is_finite() || req.requested_quantity <= 0.0 {
+        return ApiResponse::bad_request("申请数量必须为正数");
+    }
+    // 数量超出 Decimal 表示范围时 from_f64_retain 返回 None，此前会被静默折算成金额 0
+    let quantity_decimal = match rust_decimal::Decimal::from_f64_retain(req.requested_quantity) {
+        Some(v) => v,
+        None => return ApiResponse::bad_request("申请数量超出可表示范围"),
+    };
     let request_data = serde_json::to_value(&req).ok();
     let item_id = Uuid::new_v4();
     let now = Utc::now();
-    let total_value = req.unit_price.map(|p| {
-        p * rust_decimal::Decimal::from_f64_retain(req.requested_quantity)
-            .unwrap_or(rust_decimal::Decimal::ZERO)
-    });
+    let total_value = req.unit_price.map(|p| p * quantity_decimal);
 
     // 租户绑定对齐新惯例：超管→SQL NULL（公共行），普通用户→claims.tenant_id。
     // organization_id 仍写租户值；org_id 跟单头，避免 NOT NULL 列无绑定。
@@ -987,7 +1002,7 @@ pub async fn create_outbound_order_item(
         Some(t) => Some(t),
         None => return ApiResponse::bad_request("缺少租户上下文（超管需携带 x-tenant-id）"),
     };
-    let org_id = {
+    let order_ctx = {
         let mut scope = match wms_db(&state.db).scope_with(txn).await {
             Ok(scope) => scope,
             Err(e) => {
@@ -997,9 +1012,9 @@ pub async fn create_outbound_order_item(
                 ));
             }
         };
-        sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+        sqlx::query_as::<_, (Uuid, String)>(only_own_schema_query!(
             "wms",
-            r#"SELECT org_id FROM wms.outbound_orders
+            r#"SELECT org_id, status FROM wms.outbound_orders
                WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"#
         ))
         .bind(id)
@@ -1007,7 +1022,7 @@ pub async fn create_outbound_order_item(
         .fetch_optional(&mut scope)
         .await
     };
-    let org_id = match org_id {
+    let (org_id, order_status) = match order_ctx {
         Ok(Some(v)) => v,
         Ok(None) => return ApiResponse::conflict("出库订单不存在，无法创建明细"),
         Err(e) => {
@@ -1015,6 +1030,10 @@ pub async fn create_outbound_order_item(
             return ApiResponse::from(TopemsError::Internal("创建出库订单明细失败".to_string()));
         }
     };
+    // 已开始拣货及之后的单据不允许再加明细：否则单据金额、库存占用与实际发货口径会分裂
+    if !matches!(order_status.as_str(), "created" | "confirmed") {
+        return ApiResponse::conflict(&format!("出库订单当前状态不允许新增明细: {order_status}"));
+    }
 
     let result = sqlx::query(
         only_own_schema_query!("wms", r#"
@@ -1036,15 +1055,15 @@ pub async fn create_outbound_order_item(
     .bind(tenant_id)
     .bind(id)
     .bind(req.line_number)
-    .bind(&req.material_code)
-    .bind(&req.material_name)
+    .bind(material_code)
+    .bind(material_name)
     .bind(&req.material_type)
     .bind(&req.specification)
     .bind(&req.batch_number)
     .bind(&req.lot_number)
     .bind(&req.serial_number)
     .bind(req.requested_quantity)
-    .bind(&req.unit)
+    .bind(unit)
     .bind(req.source_location_id)
     .bind(req.unit_price)
     .bind(total_value)
@@ -1136,6 +1155,15 @@ pub async fn update_outbound_order_item(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    if !req.shipped_quantity.is_finite() || req.shipped_quantity < 0.0 {
+        return ApiResponse::bad_request("发货数量必须为非负数");
+    }
+    // 这条接口直接改写已发数量，必须同时守住：租户、单据未结束、累计发货不超过申请量。
+    // 否则它会成为绕过 /ship（库存扣减 + movement 记录）的旁路。
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let request_data = serde_json::to_value(&req).ok();
     let now = Utc::now();
 
@@ -1144,6 +1172,14 @@ pub async fn update_outbound_order_item(
         UPDATE wms.outbound_order_items SET
             shipped_quantity = $1, notes = $2, updated_at = $3
         WHERE order_id = $4 AND id = $5 AND deleted_at IS NULL
+          AND ($6::uuid IS NULL OR tenant_id = $6)
+          AND $1 <= requested_quantity
+          AND EXISTS (
+              SELECT 1 FROM wms.outbound_orders o
+              WHERE o.id = $4 AND o.deleted_at IS NULL
+                AND o.status NOT IN ('completed', 'cancelled')
+                AND ($6::uuid IS NULL OR o.tenant_id = $6)
+          )
         RETURNING id, line_number, material_code, material_name, specification, batch_number,
                   requested_quantity, reserved_quantity, picked_quantity, packed_quantity, shipped_quantity::float8, unit, 
                   source_location_id, source_location_code, destination_location_id, destination_location_code,
@@ -1156,6 +1192,7 @@ pub async fn update_outbound_order_item(
     .bind(now)
     .bind(id)
     .bind(item_id)
+    .bind(tenant)
     .fetch_one(&mut **txn)
     .await;
 
@@ -1176,6 +1213,13 @@ pub async fn update_outbound_order_item(
                 Some(item_json),
             )
         }
+        // fetch_one 的 RowNotFound 是谓词没命中（不存在/已结束/超量），不是库故障
+        Err(sqlx::Error::RowNotFound) => (
+            ApiResponse::conflict("明细不存在、单据已结束或发货数量超出申请数量，更新未生效"),
+            "conflict",
+            None,
+            None,
+        ),
         Err(e) => {
             tracing::error!("更新出库订单明细失败: {}", e);
             (
@@ -1685,6 +1729,19 @@ pub async fn ship_outbound_order(
         Ok(t) => t,
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
+    // 空明细会把单据推进到「已发货」却没有任何库存扣减与 movement；
+    // 同一明细出现两次则会对同一物料扣两遍库存。
+    if items.is_empty() {
+        return ApiResponse::bad_request("发货明细不能为空");
+    }
+    {
+        let mut seen = std::collections::HashSet::with_capacity(items.len());
+        for item in &items {
+            if !seen.insert(item.item_id) {
+                return ApiResponse::bad_request(&format!("发货明细重复: {}", item.item_id));
+            }
+        }
+    }
     let request_data = serde_json::to_value(&items).ok();
     let now = Utc::now();
 
@@ -1764,7 +1821,7 @@ pub async fn ship_outbound_order(
     };
 
     for item in &items {
-        if item.shipped_quantity <= 0.0 {
+        if !item.shipped_quantity.is_finite() || item.shipped_quantity <= 0.0 {
             let _ = scope.rollback().await;
             return ApiResponse::bad_request(&format!(
                 "发货数量必须大于 0（明细 {}）",
@@ -2000,7 +2057,14 @@ pub async fn ship_outbound_order(
             packing_end_time = $1::timestamptz, shipping_status = $7,
             actual_ship_date = date_trunc('day', $1::timestamptz AT TIME ZONE 'Asia/Shanghai')
                                AT TIME ZONE 'Asia/Shanghai',
-            updated_at = $1::timestamptz
+            updated_at = $1::timestamptz,
+            -- 单据级已发数量由明细汇总，此前该列从不回写，列表/详情永远显示 0
+            shipped_quantity = (
+                SELECT COALESCE(SUM(COALESCE(i.shipped_quantity, 0)), 0)
+                FROM wms.outbound_order_items i
+                WHERE i.order_id = $2 AND i.deleted_at IS NULL
+                  AND ($3::uuid IS NULL OR i.tenant_id = $3)
+            )
         WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL
           AND status = $4
           AND picking_status = $5 AND packing_status = $6 AND shipping_status = $7
@@ -2363,11 +2427,11 @@ pub async fn start_outbound_approval(
     )
     .bind(id)
     .bind(tenant_id)
-    .fetch_one(&mut **txn)
+    .fetch_optional(&mut **txn)
     .await;
 
     match current {
-        Ok(row) => {
+        Ok(Some(row)) => {
             let current_status = row.get::<Option<String>, _>("status").unwrap_or_default();
             if !crate::shared::fsm::outbound_order_requires_approval(&current_status, "shipping") {
                 return ApiResponse::bad_request("当前状态无需审批");
@@ -2392,9 +2456,11 @@ pub async fn start_outbound_approval(
                 "审批启动成功",
             )
         }
+        Ok(None) => ApiResponse::not_found("出库单不存在"),
+        // 查询失败是库故障，不能伪装成「单据不存在」
         Err(e) => {
-            tracing::error!("找不到出库单: {}", e);
-            ApiResponse::not_found("出库单不存在")
+            tracing::error!("查询出库单状态失败: {}", e);
+            ApiResponse::server_error("查询出库单状态失败")
         }
     }
 }
@@ -2434,11 +2500,11 @@ pub async fn approve_outbound(
     )
     .bind(id)
     .bind(tenant_id)
-    .fetch_one(&mut **txn)
+    .fetch_optional(&mut **txn)
     .await;
 
     match current {
-        Ok(row) => {
+        Ok(Some(row)) => {
             let current_status = row.get::<Option<String>, _>("status").unwrap_or_default();
             if crate::shared::fsm::outbound_order_requires_approval(&current_status, "shipping")
                 && crate::shared::fsm::outbound_order_can_transition(&current_status, "shipping")
@@ -2501,9 +2567,11 @@ pub async fn approve_outbound(
                 }
             }
         }
+        Ok(None) => ApiResponse::not_found("出库单不存在"),
+        // 查询失败是库故障，不能伪装成「单据不存在」
         Err(e) => {
-            tracing::error!("找不到出库单: {}", e);
-            ApiResponse::not_found("出库单不存在")
+            tracing::error!("查询出库单状态失败: {}", e);
+            ApiResponse::server_error("查询出库单状态失败")
         }
     }
 }
@@ -2543,11 +2611,11 @@ pub async fn reject_outbound(
     )
     .bind(id)
     .bind(tenant_id)
-    .fetch_one(&mut **txn)
+    .fetch_optional(&mut **txn)
     .await;
 
     match current {
-        Ok(row) => {
+        Ok(Some(row)) => {
             let current_status = row.get::<Option<String>, _>("status").unwrap_or_default();
             if crate::shared::fsm::outbound_order_can_transition(&current_status, "picking")
                 .is_err()
@@ -2610,9 +2678,11 @@ pub async fn reject_outbound(
                 }
             }
         }
+        Ok(None) => ApiResponse::not_found("出库单不存在"),
+        // 查询失败是库故障，不能伪装成「单据不存在」
         Err(e) => {
-            tracing::error!("找不到出库单: {}", e);
-            ApiResponse::not_found("出库单不存在")
+            tracing::error!("查询出库单状态失败: {}", e);
+            ApiResponse::server_error("查询出库单状态失败")
         }
     }
 }
@@ -2763,5 +2833,21 @@ mod tests {
         let request: ApprovalRequest = serde_json::from_str(json).unwrap();
         assert_eq!(request.operator, "auditor");
         assert_eq!(request.comment.as_deref(), Some("库存不足，驳回"));
+    }
+
+    #[test]
+    fn test_escape_like_neutralizes_wildcards() {
+        assert_eq!(escape_like("50%"), "50\\%");
+        assert_eq!(escape_like("a_b"), "a\\_b");
+        assert_eq!(escape_like("c\\d"), "c\\\\d");
+        assert_eq!(escape_like("普通文本"), "普通文本");
+    }
+
+    #[test]
+    fn test_like_pattern_trims_and_skips_blank() {
+        assert_eq!(like_pattern(None), None);
+        assert_eq!(like_pattern(Some("   ")), None);
+        assert_eq!(like_pattern(Some("  SO-1 ")), Some("%SO-1%".to_string()));
+        assert_eq!(like_pattern(Some("50%")), Some("%50\\%%".to_string()));
     }
 }
