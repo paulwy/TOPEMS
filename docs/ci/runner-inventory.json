@@ -10,7 +10,7 @@
     "lane-1 与 lane-2 不再同集合（10 vs 16，lane-1 ⊂ lane-2），故删除原 RL-5「lane-1==lane-2」豁免。"
   ],
   "generated_from": "GET /repos/paulwy/TOPEMS/actions/runners?per_page=100",
-  "generated_at": "2026-12-27T16:35:00Z",
+  "generated_at": "2026-12-27T16:55:00Z",
   "total_count": 47,
   "base_labels": [
     "self-hosted",
@@ -47,11 +47,12 @@
       "required": true
     },
     "lane-1": {
-      "count": 2,
+      "count": 4,
       "hosts": [
         "topems-ws09"
       ],
-      "required": true
+      "required": true,
+      "note": "[2026-12-27] 收到 4 条（ws09-01..04）：ci-heavy.yml 的 `runtime SQL contract` 门禁在 PR 上仍是固定 lane-1、60 分钟，收到 2 条会把所有含 rust/ci 变更的 PR 串行化（AI review 指出），故保 4 条；其余 PR 侧 lane-1 作业走 ubuntu-latest。"
     },
     "lane-2": {
       "count": 8,
@@ -332,6 +333,7 @@
       "host": "topems-ws09",
       "labels": [
         "heavy",
+        "lane-1",
         "topems-ci"
       ]
     },
@@ -340,6 +342,7 @@
       "host": "topems-ws09",
       "labels": [
         "heavy",
+        "lane-1",
         "topems-ci"
       ]
     },
