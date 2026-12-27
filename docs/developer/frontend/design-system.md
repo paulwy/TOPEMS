@@ -94,6 +94,34 @@ npx tsx scripts/generate-tokens.ts
 
 该脚本会自动同步 Layer 2（CSS 变量）和 Layer 3（TS 常量），确保三层始终一致。
 
+### 令牌分层：入口层 vs 懒加载扩展层（2026-12-27 定）
+
+同一套令牌如果分散在不同「加载层」的 CSS 里，取值就会随访问路径变化。判定只有一条：
+
+- **被全局组件依赖的令牌必须定义在入口 CSS 链**：`apps/web/src/index.css` 及其 `@import` 闭包
+  （`theme/generated-tokens.css` → `theme/semantic-surfaces.css` → `theme/interactions.css`）。
+- **`theme/redesign-tokens.css` / `theme/redesign-global.css` 属于懒加载扩展层**：只被用到它们的
+  页面/组件局部 import，未访问过那些路由时这些变量**根本不存在**。
+- 引用方不 import 定义它的那份 CSS 时：`var(--x)` 无值又无回退 → 整条声明被静默丢弃；
+  `var(--x, 亮色回退)` 则落到回退值。结果就是「投影/文字色只在一部分路由上是对的」，
+  而且只在访问顺序变化时才暴露。
+
+迁移后的归属（2026-12-27）：
+
+| 令牌家族 | 定义位置 |
+|---|---|
+| 表面层 `--surface-*`、渐变色块前景 `--surface-on-accent` / `--text-on-accent-muted` | `theme/semantic-surfaces.css` |
+| 主题翻转色：`--bg-primary/-elevated`、`--text-primary/-secondary/-tertiary/-disabled/-inverse`、`--border-default/-active`、`--divider`、`--success/-warning/-error/-info-text`、`--*-500`、`--accent-*` 别名 | 同上（本轮从 redesign-tokens 迁入） |
+| 阴影：`--elevation-card/-dialog/-xs..3xl/-float/-inner/-glow`、`--shadow-side/-topbar`；`--shadow-sm..xl` 由 `generated-tokens.css` 转发 `--elevation-*` | 同上 / 入口生成文件 |
+| 字体：`--text-xs..4xl`、`--font-ui/-brand/-normal/-medium/-semibold/-bold`、`--leading-none/-tight`、`--tracking-tight/-wide/-wider` | 同上 |
+| 布局与层级：`--topbar-height`、`--siderail-width/-expanded-width`、`--z-modal-backdrop`、`--z-toast`、`--layout-*` | 同上 |
+| 色阶扩展：`--amber-50/100/200/300/800/900`、`--cyan-100/200/300/800/900`、`--bg-secondary`、`--border-hover`、`--glow-amber/-cyan*`、`--elevation-card-hover`、间距/圆角/动效/`--z-*` | `theme/redesign-tokens.css`（只有 redesign 页面用得到） |
+
+门禁：`node scripts/check-css-vars.mjs --gate` 增加「定义层」检查 —— 变量若只由非入口 CSS 定义，
+则所有引用它的文件都必须 import 那份 CSS（`.module.css` 按同名组件 `.tsx/.ts` 认 owner），否则判红。
+历史存量登记在 `scripts/ci/css-vars-entry-baseline.json`（当前 0 条；修掉一条就必须从基线删除，
+基线里留着已修复项同样判红）。
+
 ## 组件使用规范
 
 ### 1. 优先使用 MUI 组件

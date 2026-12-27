@@ -480,6 +480,35 @@ TOPEMS 在 `index.css` 中定义了全局 CSS 变量，与设计令牌对应。�
 
 > **注意**：优先使用 MUI 主题对象或 tokens 直接引用，CSS 变量主要用于非 React 环境（如纯 CSS 动画、第三方库覆盖等场景）。
 
+### 4.1 分层口径（门禁强制）
+
+CSS 变量的「有没有值」不只取决于写没写，还取决于**那份 CSS 有没有被加载**：
+
+| 层 | 文件 | 加载时机 | 允许放什么 |
+| --- | --- | --- | --- |
+| 入口层 | `src/index.css` + `theme/generated-tokens.css` / `theme/semantic-surfaces.css` / `theme/interactions.css` | 应用启动即加载（`main.tsx` 动态 import `index.css`） | 被全局组件（AppShell / TopBar / SideRail / ErrorBoundary / Toast / Drawer / 模板 / 骨架）依赖的一切令牌 |
+| 扩展层 | `theme/redesign-tokens.css`、`theme/redesign-global.css` | 只在 import 它们的页面/组件 chunk 里加载 | 只有 redesign 页面子树用到的色阶扩展、间距、圆角、动效 |
+
+判断方法：问一句「引用它的组件是否都在 import 了这份 CSS 的子树里」。答不上来就放入口层。
+
+```css
+/* ✅ 放入口层：全局组件都在用 */
+/* theme/semantic-surfaces.css */
+:root {
+  --text-secondary: #a1a1aa;
+  --elevation-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+/* ❌ 放扩展层：ErrorBoundary 这类全局组件引用它，但用户可能从没打开过 redesign 页面 */
+/* theme/redesign-tokens.css */
+:root {
+  --text-secondary: #a1a1aa;
+}
+```
+
+门禁：`node scripts/check-css-vars.mjs --gate`。变量只由非入口 CSS 定义、而引用方没 import 那份 CSS
+即判红（带回退值的引用只提示）。历史存量写在 `scripts/ci/css-vars-entry-baseline.json`，当前为空。
+
 ---
 
 ## 附录：令牌类型定义
