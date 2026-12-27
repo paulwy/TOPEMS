@@ -51,6 +51,22 @@ seed_e2e_account() {
   if [ "${db:-}" = "topems_prod" ] && [ "${E2E_ALLOW_PROD:-0}" != "1" ]; then
     die "拒绝向生产库 ${db} 种子 e2e 账号（会复制 admin 凭据）。改用测试库，或显式设置 E2E_ALLOW_PROD=1"
   fi
+  # 部分数据流 spec（scm/srm/pm/gis/finance）用 admin + 固定开发口令真登录；dev 库里
+  # admin 的口令与 E2E_PASS 不一致时，这些用例在登录阶段就红。默认同步（仅非生产库），
+  # 想保留库里原口令时显式 E2E_SYNC_ADMIN=0。
+  if [ "${E2E_SYNC_ADMIN:-1}" = "1" ] && [ -n "${E2E_PASS:-}" ]; then
+    local ahash
+    ahash=$(python3 -c "import bcrypt,sys;print(bcrypt.hashpw(sys.argv[1].encode(),bcrypt.gensalt(10)).decode())" "$E2E_PASS" 2>/dev/null || true)
+    if [ -z "$ahash" ]; then
+      warn "未装 python bcrypt，跳过 admin 口令同步（固定开发口令类 spec 仍会红）"
+    else
+      PGPASSWORD="$pw" psql -h "${host:-127.0.0.1}" -U topems_app -d "${db:-topems}" -q -v ON_ERROR_STOP=1 \
+        -c "UPDATE iam.users SET password_hash='${ahash}' WHERE username='admin' AND deleted_at IS NULL;" >/dev/null 2>&1 \
+        && ok "admin 口令已同步为 E2E_PASS（dev 专用，E2E_SYNC_ADMIN=0 可关）" \
+        || warn "admin 口令同步失败"
+    fi
+  fi
+
   info "种子 e2e 账号 test_admin / employee（复制 admin 凭据哈希 + 租户成员关系）..."
   # 三处 schema 漂移是这里踩过的坑，改动前先看：
   #   1) iam.users 没有 role_id 列（权限走 core_* 关联表）；
