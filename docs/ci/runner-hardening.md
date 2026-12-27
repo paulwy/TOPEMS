@@ -451,6 +451,8 @@ gh api repos/paulwy/TOPEMS/actions/jobs/<job>/logs | grep -E "sccache-action|pre
 
 **坑 C 补记（2026-12-25，判据只看目录仍不够）**：`--check` 报「未归位入口 0/N」不等于口径已落地。宿主上早就有 `SCCACHE_CACHE_SIZE=50G`（WS07/WS09/WS10，目录实测 33–51G）、`20G`（WS04 的 374B 旧 wrapper）的 wrapper，目录与 `--stop-server` 两项都满足，于是被判「已归位」永不重写；改 `/etc/topems/sccache-guard.env` 的 `SCCACHE_GUARD_SIZE=30G` 之后上限纹丝不动。判据补第三项断言（`SCCACHE_CACHE_SIZE=$CACHE_SIZE`）后 8 台一次性收敛到 `export SCCACHE_CACHE_SIZE=30G`。**上限和目录一样是口径，必须一起断言**；`--check` 的「未归位入口」也要按三项算，否则会给出假绿。
 
+**上限口径（2026-12-28，owner 拍板「只升不降」）**：`SCCACHE_GUARD_SIZE` 默认值由 50G 抬到 **80G**，任何宿主都不许因此变小；单机仍可在 `/etc/topems/sccache-guard.env` 覆盖，降值需 owner 单独拍板。抬之前逐台量过缓存目录所在盘余量（WS03 803G、WS06 855G、WS08 847G、WS01 866G、WS10 664G、WS09 164G、WS07 125G），80G 在最小的一台（WS07，`/opt/gh`）仍留约 95G，故不按机型分档、统一 80G。上限是口径，改它必须同一个 PR 回填 `systemd-manifest.tsv` 里 `sccache-guard.sh` 的期望 sha，改脚本不改清单会让 timer 重写 8 台的壳、drift 全红。**已经在跑的 server 继续用旧上限**，等它空闲退出、客户端按需自举时才读到 80G —— 不为让新值立刻生效去杀 server（会打断在编编译）。
+
 **部署面（2026-12-25 收口）**：8 台宿主（WS01/WS03/WS04/WS06/WS07/WS08/WS09/WS10，47 条 lane）全部 `wrapper` 含 `SCCACHE_DIR` + `SCCACHE_CACHE_SIZE=30G` + 过滤 `--stop-server`、`sccache-guard.timer=active`、`_tool` 副本 100% 已包裹。WS01 原先「在覆盖外」是因为 `wsl.exe` 需要交互桌面会话，2026-12-25 改用 SSH 私钥通路（`ssh -i` 进宿主再走 WSL）后已覆盖，`_tool` 1/1。缓存目录仍按宿主现状二分（`~/.cache/sccache`：WS01/WS03/WS04/WS06/WS08；`/opt/gh/sccache`：WS07/WS09/WS10），不迁移、靠 sccache 自身 LRU 从旧水位收缩到 30G。
 
 **坑 D｜guard 自己每分钟重写 wrapper，把 `exec sccache` 打成 `Text file busy`。** 这是 v4（只补盲区）自带的回归，2026-12-24 当晚被新加的 `Diagnose on failure` 步骤当场抓到：
