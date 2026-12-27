@@ -1,9 +1,13 @@
 #!/bin/bash
 # systemctl-audit-install.sh —— 安装/自愈 /usr/bin/systemctl 审计包装层（幂等）。
 # 用法：systemctl-audit-install.sh [源文件，默认 /usr/local/bin/systemctl-audit.sh]
-# 两种情况都覆盖：
-#   a) 当前 /usr/bin/systemctl 是壳（我们装的）→ 直接换成新版本；
-#   b) 当前是 systemd 真身（apt 升级覆盖过）→ 先把它搬成 /usr/bin/systemctl.real，再装壳。
+#
+# 两种情况：
+#   a) 当前 /usr/bin/systemctl 是壳（含 marker）→ 只换壳版本，真身不动；
+#   b) 当前是真身（apt 升级覆盖过）→ 把「这一个新真身」搬成 /usr/bin/systemctl.real，
+#      旧 .real 先备份成 .bak-<时间戳>，再装壳。
+#      （2026-12-27 修：早先只在 .real 不存在时才搬，apt 升级后 .real 已存在 →
+#        新真身会被壳直接覆盖，版本回退且 .real 变陈旧。）
 set -eu
 SRC="${1:-/usr/local/bin/systemctl-audit.sh}"
 TGT=/usr/bin/systemctl
@@ -15,10 +19,11 @@ is_wrapper=0
 grep -qa 'systemctl 审计' "$TGT" 2>/dev/null && is_wrapper=1
 
 if [ "$is_wrapper" = "0" ]; then
-  if [ ! -x "$REAL" ]; then
-    echo "把真身 $TGT 搬到 $REAL" >&2
-    cp -a "$TGT" "$REAL"
+  if [ -e "$REAL" ]; then
+    bk="$REAL.bak-$(date +%Y%m%d%H%M%S)"
+    cp -a "$REAL" "$bk" && echo "旧真身已备份到 $bk" >&2
   fi
+  cp -a "$TGT" "$REAL" && echo "新真身已搬到 $REAL" >&2
 fi
 
 # 真身必须存在且不是壳，否则装完就是递归调用

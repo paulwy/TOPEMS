@@ -113,4 +113,4 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 # 之前没纳管 —— apt 升级 systemd 会把壳换成真身，闸门与取证静默消失而巡检无感。
 /usr/bin/systemctl	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh
 /usr/local/bin/systemctl-audit.sh	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh
-/usr/local/bin/systemctl-audit-install.sh	all	d5d773dc45704ef5cf7f8750f5533ee67bfed947d2625e3699629bc208066e32	ops/runner/systemctl-audit-install.sh
+/usr/local/bin/systemctl-audit-install.sh	all	b0897317d639fc4846518c9411a1523f745f07fc99a97aaa602714813d7445fe	ops/runner/systemctl-audit-install.sh
