@@ -55,6 +55,10 @@ const ALLOWLIST = new Map([
   ['consolidation', '数据合并/整合工具，一次操作跨主数据与业务域'],
   ['unified-core', 'core 服务的多虚拟子服务（flow/file/doc/monitor）统一入口'],
   ['file', 'unified-core 暴露的 file 虚拟服务（/api/core/file），附件/上传的唯一客户端；无独立后端域'],
+  [
+    'audit',
+    '审计查询面（/api/core/audit）：路由挂在 unified-core，但被 monitor/admin/system 多个模块共用，不是单一业务域',
+  ],
 ]);
 
 const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '');
