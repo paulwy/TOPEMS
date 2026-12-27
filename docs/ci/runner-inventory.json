@@ -10,7 +10,7 @@
     "lane-1 与 lane-2 不再同集合（10 vs 16，lane-1 ⊂ lane-2），故删除原 RL-5「lane-1==lane-2」豁免。"
   ],
   "generated_from": "GET /repos/paulwy/TOPEMS/actions/runners?per_page=100",
-  "generated_at": "2026-12-27T02:29:41Z",
+  "generated_at": "2026-12-27T14:20:00Z",
   "total_count": 47,
   "base_labels": [
     "self-hosted",
@@ -76,13 +76,12 @@
       "count": 5,
       "hosts": [
         "topems-ws03",
-        "topems-ws04",
+        "topems-ws06",
         "topems-ws07",
-        "topems-ws09",
-        "topems-ws10"
+        "topems-ws09"
       ],
       "required": true,
-      "note": "OpenAPI spec 门禁专用，每宿主 1 条；#2276 已把 ci-heavy.yml 的 W6-C 切到 spec，故 required=true"
+      "note": "OpenAPI spec 门禁专用，每宿主 1 条；#2276 已把 ci-heavy.yml 的 W6-C 切到 spec，故 required=true。2026-12-27 按 lane CPUQuota 实测重排：摘掉 ws10-13(1.5 核)/ws04-07(2.2 核·6G)，改由 ws06-02(10 核)/ws07-01(5 核) 承接。"
     }
   },
   "runners": [
@@ -234,7 +233,6 @@
       "host": "topems-ws04",
       "labels": [
         "io",
-        "spec",
         "topems-ci"
       ]
     },
@@ -269,6 +267,7 @@
       "labels": [
         "heavy",
         "rust",
+        "spec",
         "topems-ci"
       ]
     },
@@ -277,6 +276,7 @@
       "host": "topems-ws07",
       "labels": [
         "heavy",
+        "spec",
         "topems-ci"
       ]
     },
@@ -499,7 +499,6 @@
       "host": "topems-ws10",
       "labels": [
         "io",
-        "spec",
         "tail",
         "topems-ci"
       ]
