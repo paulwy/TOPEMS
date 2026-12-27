@@ -766,6 +766,11 @@ jobs:
       - name: Verify sqlx offline cache consistency
         # 仅校验"有 query! 宏且当前代码可编译"的 package 的 .sqlx 缓存与源码是否一致
         # 失败时提示用户本地执行 `./scripts/dev/sqlx-prepare.sh -p <FAIL_PKGS>` 刷新
+        # [2026-12-27] 加 20 分钟上限。这一步此前在 main 上没有任何预算：run 51018861174
+        # （job 157565640567，ws10-09）在这里挂了 119 分钟，最后被 job 级 120 分钟收走，
+        # 既没给出「缓存是否一致」的结论，也把真挂死伪装成「慢」。正常 3~5 分钟，20 分钟
+        # 足够把「挂死」和「慢」分开，且不会挤掉后面的 Build tests / 集成步骤预算。
+        timeout-minutes: 20
         env:
           DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
         run: ./scripts/dev/sqlx-prepare.sh --check
