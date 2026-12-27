@@ -22,23 +22,68 @@ use crate::shared::permission::{check_permission, ModulePermission};
 use crate::shared::scope::{arm_short_txn, movement_no, tenant_of, wms_db, ShortTxnTimer};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::{ApiResponse, ListResponse};
-use topems_shared_db::decimal::{big_decimal_to_f64, big_decimal_to_f64_non_opt};
+use topems_shared_db::decimal::big_decimal_to_f64;
+/// ILIKE 元字符转义：搜索词里的 % / _ / \ 会被当成通配符，拼模式串前必须转义。
+fn escape_like(raw: &str) -> String {
+    raw.replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
+}
+
+/// 搜索词 → ILIKE 模式串：trim + 转义；空串返回 None，表示不过滤。
+fn like_pattern(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(format!("%{}%", escape_like(trimmed)))
+    }
+}
+
+/// 页码下界固定为 1。
+fn normalize_page(raw: Option<i64>) -> i64 {
+    raw.unwrap_or(1).max(1)
+}
+
+/// 每页条数夹在 1..=100：0 会退化成 LIMIT 0，负数会被 PG 直接拒绝成 500。
+fn normalize_page_size(raw: Option<i64>) -> i64 {
+    raw.unwrap_or(20).clamp(1, 100)
+}
+
 fn inventory_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
+    // 统一走 try_get：各查询返回的列集并不一致（按仓库列表原本不带 warehouse_id），
+    // 用 get 一旦缺列就是 panic → 整个接口 500，而不是一个字段为 null。
+    let dec = |col: &str| {
+        big_decimal_to_f64(
+            row.try_get::<Option<bigdecimal::BigDecimal>, _>(col)
+                .ok()
+                .flatten(),
+        )
+    };
     serde_json::json!({
-        "id": row.get::<uuid::Uuid, _>("id"),
-        "sku": row.get::<String, _>("sku"),
-        "name": row.get::<String, _>("name"),
-        "specification": row.get::<Option<String>, _>("specification"),
-        "unit": row.get::<Option<String>, _>("unit"),
-        "quantity": big_decimal_to_f64_non_opt(row.get::<bigdecimal::BigDecimal, _>("quantity")),
-        "available_quantity": big_decimal_to_f64(row.get::<Option<bigdecimal::BigDecimal>, _>("available_quantity")),
-        "location_id": row.get::<Option<Uuid>, _>("location_id"),
-        "warehouse_id": row.get::<Option<Uuid>, _>("warehouse_id"),
-        "min_quantity": big_decimal_to_f64(row.get::<Option<bigdecimal::BigDecimal>, _>("min_quantity")),
-        "max_quantity": big_decimal_to_f64(row.get::<Option<bigdecimal::BigDecimal>, _>("max_quantity")),
-        "status": row.get::<String, _>("status"),
-        "created_at": row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
-        "updated_at": row.get::<chrono::DateTime<chrono::Utc>, _>("updated_at"),
+        "id": row.try_get::<Uuid, _>("id").ok(),
+        "sku": row.try_get::<String, _>("sku").ok(),
+        "name": row.try_get::<String, _>("name").ok(),
+        "specification": row.try_get::<Option<String>, _>("specification").ok().flatten(),
+        "unit": row.try_get::<Option<String>, _>("unit").ok().flatten(),
+        "quantity": dec("quantity"),
+        "available_quantity": dec("available_quantity"),
+        "reserved_quantity": dec("reserved_quantity"),
+        "reorder_point": dec("reorder_point"),
+        "min_quantity": dec("min_quantity"),
+        "max_quantity": dec("max_quantity"),
+        "purchase_price": dec("purchase_price"),
+        "total_value": dec("total_value"),
+        "batch_number": row.try_get::<Option<String>, _>("batch_number").ok().flatten(),
+        "lot_number": row.try_get::<Option<String>, _>("lot_number").ok().flatten(),
+        "expiry_date": row.try_get::<Option<chrono::NaiveDate>, _>("expiry_date").ok().flatten(),
+        "supplier_name": row.try_get::<Option<String>, _>("supplier_name").ok().flatten(),
+        "supplier_code": row.try_get::<Option<String>, _>("supplier_code").ok().flatten(),
+        "location_id": row.try_get::<Option<Uuid>, _>("location_id").ok().flatten(),
+        "warehouse_id": row.try_get::<Option<Uuid>, _>("warehouse_id").ok().flatten(),
+        "status": row.try_get::<String, _>("status").ok(),
+        "created_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("created_at").ok(),
+        "updated_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("updated_at").ok(),
     })
 }
 
@@ -245,14 +290,15 @@ pub async fn list_inventory(
         Ok(_) => {}
         Err(e) => return e.0,
     }
-    let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
+    let page = normalize_page(params.page);
+    let page_size = normalize_page_size(params.page_size);
     let offset = (page - 1) * page_size;
 
-    let search_pattern = params.search.as_deref().map(|s| format!("%{}%", s));
+    // 搜索词 trim 后转义 ILIKE 元字符；空串按「不过滤」处理。
+    let search_pattern = params.search.as_deref().and_then(like_pattern);
     let status_filter = match params.status.as_deref() {
-        Some(raw) if raw != "all" && !raw.trim().is_empty() => {
-            match InventoryQualityStatus::from_db_str(raw) {
+        Some(raw) if raw.trim() != "all" && !raw.trim().is_empty() => {
+            match InventoryQualityStatus::from_db_str(raw.trim()) {
                 Ok(status) => Some(status.as_db_str()),
                 Err(msg) => return ApiResponse::bad_request(&msg),
             }
@@ -268,8 +314,8 @@ pub async fn list_inventory(
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
-        SELECT id, material_code as sku, material_name as name, specification, unit, quantity, 
-               available_quantity, reserved_quantity, location_id, warehouse_id, 
+        SELECT id, material_code as sku, material_name as name, specification, unit, quantity,
+               available_quantity, reserved_quantity, location_id, warehouse_id,
                min_quantity, max_quantity, reorder_point, quality_status as status,
                batch_number, lot_number, expiry_date, supplier_name, total_value,
                created_at, updated_at
@@ -279,7 +325,7 @@ pub async fn list_inventory(
           AND quality_status = ANY($6::text[])
           AND ($3::uuid IS NULL OR warehouse_id = $3)
           AND deleted_at IS NULL
-        ORDER BY created_at DESC
+        ORDER BY created_at DESC, id DESC
         LIMIT $4 OFFSET $5
         "#
     ))
@@ -312,7 +358,16 @@ pub async fn list_inventory(
             .fetch_one(&mut **txn)
             .await;
 
-            let total = count_result.unwrap_or(0);
+            // COUNT 失败不能静默当 0：会返回「有数据但 total=0」的假列表，前端分页直接错乱。
+            let total = match count_result {
+                Ok(total) => total,
+                Err(e) => {
+                    tracing::error!("统计库存总数失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "获取库存列表失败".to_string(),
+                    ));
+                }
+            };
             let items_json: Vec<serde_json::Value> =
                 items.iter().map(inventory_row_to_json).collect();
 
@@ -486,10 +541,10 @@ pub async fn get_inventory(
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
-        SELECT id, material_code as sku, material_name as name, specification, unit, quantity, 
-               available_quantity, reserved_quantity, location_id, warehouse_id, 
+        SELECT id, material_code as sku, material_name as name, specification, unit, quantity,
+               available_quantity, reserved_quantity, location_id, warehouse_id,
                min_quantity, max_quantity, reorder_point, quality_status as status,
-               batch_number, lot_number, expiry_date, supplier_name, supplier_code, 
+               batch_number, lot_number, expiry_date, supplier_name, supplier_code,
                purchase_price, total_value, last_movement_date, last_movement_type,
                created_at, updated_at
         FROM wms.inventory WHERE id = $1 AND quality_status = ANY($2::text[]) AND deleted_at IS NULL
@@ -578,7 +633,7 @@ pub async fn update_inventory(
 
     let existing_result = sqlx::query(
         only_own_schema_query!("wms", r#"
-        SELECT id, material_code, material_name, specification, unit, quantity::float8, 
+        SELECT id, material_code, material_name, specification, unit, quantity::float8,
                available_quantity::float8, location_id, warehouse_id, min_quantity::float8, max_quantity::float8, quality_status
         FROM wms.inventory WHERE id = $1 AND tenant_id = $2
           AND quality_status = ANY($3::text[]) AND deleted_at IS NULL
@@ -688,8 +743,8 @@ pub async fn update_inventory(
         "wms",
         r#"
         UPDATE wms.inventory SET
-            material_code = $2, material_name = $3, specification = $4, unit = $5, 
-            quantity = $6, available_quantity = $7, location_id = $8, warehouse_id = $9, 
+            material_code = $2, material_name = $3, specification = $4, unit = $5,
+            quantity = $6, available_quantity = $7, location_id = $8, warehouse_id = $9,
             min_quantity = $10, max_quantity = $11, quality_status = $12, updated_at = $13
         WHERE id = $1 AND tenant_id = $14 AND quality_status = $15 AND deleted_at IS NULL
         RETURNING id, material_code as sku, material_name as name, specification, unit, quantity,
@@ -951,7 +1006,7 @@ pub async fn list_low_stock_inventory(
                 (min_quantity IS NOT NULL AND quantity <= min_quantity)
              OR (reorder_point IS NOT NULL AND available_quantity <= reorder_point)
           )
-        ORDER BY quantity ASC
+        ORDER BY quantity ASC, id ASC
         "#
     ))
     .fetch_all(&mut **txn)
@@ -1006,9 +1061,10 @@ pub async fn list_inventory_by_warehouse(
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
-        SELECT id, material_code as sku, material_name as name, specification, unit, quantity, 
-               available_quantity, reserved_quantity, location_id, min_quantity, max_quantity, 
-               quality_status as status, batch_number, expiry_date, total_value,
+        SELECT id, material_code as sku, material_name as name, specification, unit, quantity,
+               available_quantity, reserved_quantity, location_id, min_quantity, max_quantity,
+               quality_status as status, warehouse_id, batch_number, lot_number, expiry_date,
+               supplier_name, supplier_code, purchase_price, total_value,
                quantity::float8 AS quantity_f8, total_value::float8 AS total_value_f8
         FROM wms.inventory
         WHERE warehouse_id = $1 AND deleted_at IS NULL
@@ -1251,7 +1307,7 @@ pub async fn get_abc_analysis(
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
-        SELECT 
+        SELECT
             material_code,
             material_name,
             SUM(total_value) as value
@@ -1359,14 +1415,14 @@ pub async fn get_turnover(
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
-        SELECT 
-            DATE_TRUNC('month', created_at) as period,
+        SELECT
+            DATE_TRUNC('month', performed_at) as period,
             COUNT(*) as transaction_count,
             SUM(quantity) as total_quantity
-        FROM wms.inventory
-        WHERE deleted_at IS NULL
-          AND created_at >= NOW() - INTERVAL '6 months'
-        GROUP BY DATE_TRUNC('month', created_at)
+        FROM wms.inventory_movements
+        WHERE status = 'completed'
+          AND performed_at >= NOW() - INTERVAL '6 months'
+        GROUP BY DATE_TRUNC('month', performed_at)
         ORDER BY period ASC
         "#
     ))
@@ -1437,7 +1493,7 @@ pub async fn get_value_by_warehouse(
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
-        SELECT 
+        SELECT
             i.warehouse_id,
             w.name as warehouse_name,
             SUM(i.total_value) as total_value,
@@ -1546,6 +1602,29 @@ mod tests {
         assert_eq!(params.page, Some(1));
         assert_eq!(params.page_size, Some(20));
         assert_eq!(params.search.as_deref(), Some("test"));
+    }
+
+    #[test]
+    fn test_like_pattern_trims_and_escapes_wildcards() {
+        assert_eq!(like_pattern("   "), None);
+        assert_eq!(like_pattern("abc"), Some("%abc%".to_string()));
+        // trim 后 \ % _ 三个元字符都要转义，顺序是先转义反斜杠再转义通配符
+        assert_eq!(
+            like_pattern(" a%b_c\\d "),
+            Some("%a\\%b\\_c\\\\d%".to_string())
+        );
+    }
+
+    #[test]
+    fn test_normalize_pagination_bounds() {
+        assert_eq!(normalize_page(None), 1);
+        assert_eq!(normalize_page(Some(0)), 1);
+        assert_eq!(normalize_page(Some(-5)), 1);
+        assert_eq!(normalize_page(Some(3)), 3);
+        assert_eq!(normalize_page_size(None), 20);
+        assert_eq!(normalize_page_size(Some(0)), 1);
+        assert_eq!(normalize_page_size(Some(-3)), 1);
+        assert_eq!(normalize_page_size(Some(1000)), 100);
     }
 
     #[test]
