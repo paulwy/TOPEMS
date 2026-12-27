@@ -102,9 +102,10 @@ ORPHAN_EXCLUDE = {
         "生产账本与 SQL 字节的只读漂移审计，需 prod 只读 ssh 通道或离线 ledger 快照"
         "（--ledger-json），发布前手动执行，不进静态 push/CI",
     "scripts/ci/check-merge-protection.mjs":
-        "分支保护设置核对（enforce_admins / required contexts），只有 admin 身份的 token 才读得到；"
-        "CI 的 GITHUB_TOKEN 读该接口恒 404，硬接只会造出恒 SKIP 的假门禁。"
-        "执行点是本地 scripts/dev/preflight.sh（改 pr-merge / 本脚本时自动跑）与人工巡检（K59）",
+        "合并约束核对（required contexts / admin 旁路 / 审批 / CODEOWNERS / 线程解决 / 强推）。"
+        "2026-12-26 起改读 ruleset（GET /rulesets/{id}，非 admin 可读），不再依赖 admin token；"
+        "但接入 CI 需要给 job 配 contents:read 之外的规则读权限，尚未验证 GITHUB_TOKEN 可达，"
+        "故执行点仍为本地 scripts/dev/preflight.sh（改 pr-merge / 本脚本时自动跑）与人工巡检（K59）",
 }
 
 

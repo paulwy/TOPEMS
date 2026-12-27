@@ -96,13 +96,13 @@ required_contexts() {
     fi
   fi
   if [[ -z "$prot" ]]; then
-    # 回落清单（本地口径）。**注意：它现在严于平台**——2026-12-26 核对 `main-protect`
-    # ruleset 时，平台的 required_status_checks 只有 `ci-fast`（Heavy Verdict 不在其中），
-    # 而本脚本仍要求 `Heavy Verdict · 长跑汇总`，即走脚本合并比走 UI 更严。
-    # 历史上平台曾同时要求两者（2026-12-26 #2194 现场：只回 ci-fast 时
-    # `PUT /pulls/2194/merge` 回 `Required status check "Heavy Verdict · 长跑汇总" is expected.`），
-    # 后来 ruleset 迁移把这组 required 丢了；「是否把 Heavy Verdict 也加回平台」待 owner 拍板，
-    # 在拍板前保持本地严、平台宽，宁严勿松。
+    # 回落清单（本地口径）。**与平台实测一致**：平台的必过集合有两处来源，
+    #   · ruleset `main-protect`：`ci-fast`（一条）；
+    #   · legacy branch protection：`ci-fast` + `Heavy Verdict · 长跑汇总`（两条，2026-12-27 实测）。
+    # GitHub 对两处同时生效，effective = 并集 = 本条清单，所以「平台只需要 ci-fast」是误判：
+    # 2026-12-27 #2273 现场，ci-fast 已 success、ruleset 也全过，`PUT /pulls/2273/merge` 仍回
+    # `the base branch policy prohibits the merge`，读 legacy protection 才看到缺 Heavy Verdict。
+    # 结论：别把回落清单按 ruleset 减配——那样脚本会比平台宽，合到一半被服务端拒。
     printf '%s\n' "ci-fast" "Heavy Verdict · 长跑汇总"
   else
     printf '%s\n' "$prot"
