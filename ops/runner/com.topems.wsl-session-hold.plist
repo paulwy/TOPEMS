@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  launchd 托管的 WSL 会话保活（macOS 对端用，现行实例：生产机 xingzhai 保 ws04）。
+  装机：
+    install -m755 ops/runner/wsl-session-hold.sh /usr/local/bin/
+    sed 's/__HOST__/ws04/g' ops/runner/com.topems.wsl-session-hold.plist \
+      > ~/Library/LaunchAgents/com.topems.wsl-session-hold.ws04.plist
+    launchctl load -w ~/Library/LaunchAgents/com.topems.wsl-session-hold.ws04.plist
+  同机多宿主：__HOST__ 换成 spec（如 ws03:Ubuntu-26.04），Label 同步改名，各存一份。
+  判据与部署口径见 docs/ci/runner-hardening.md §七。
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.topems.wsl-session-hold.__HOST__</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/usr/local/bin/wsl-session-hold.sh</string>
+    <string>--host</string>
+    <string>__HOST__</string>
+    <string>--log</string>
+    <string>/tmp/wsl-session-hold-__HOST__.log</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>/tmp/wsl-session-hold-__HOST__.out</string>
+  <key>StandardErrorPath</key><string>/tmp/wsl-session-hold-__HOST__.err</string>
+</dict>
+</plist>
