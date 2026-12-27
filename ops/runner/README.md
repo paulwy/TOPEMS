@@ -40,18 +40,36 @@ bash ops/runner/deploy-mirror-sync.sh            # 全部（ws01 打 SKIP，实�
 bash ops/runner/deploy-mirror-sync.sh ws03 ws09  # 指定主机
 ```
 
-### 为什么 ws01 不在部署面
+### ws01 的 WSL 访问口径（2026-12-28 更正）
 
-`docs/ci/lan-mirror.md` 记的是 8 台宿主，但 ws01 装不了这个脚本，原因是环境限制而非配置：
+`docs/ci/lan-mirror.md` 记的是 8 台宿主，而 ws01 一直被打 SKIP。**原先记的「WSL 需要交互
+登录会话、ssh 里 wsl.exe 返回拒绝访问」是误判**；真正的原因是 wsl.exe 的路径：
 
-- ws01（Win10 19044）上 `wsl.exe` **在 ssh 会话里直接返回「拒绝访问。」**——`-d Ubuntu`、
-  `-u root`、`--exec` 三种形式与 `wsl.exe -l -q` 全是同一句；
-- 注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss` 里 `Ubuntu` 发行版**确实存在**，
-  所以不是发行版名写错；
-- 结论：WSL 需要交互登录会话才能从 sshd 的会话拉起（2026-12-22 实测）。
+- ws01 装的是**系统级 WSL**（`pool.yaml` 里 `WS01.wsl_path: 'C:\PROGRA~1\WSL\wsl.exe'`）。
+  System32 里那个 `wsl.exe` 在 ws01 上执行 `wsl -l -q` 只会返回「没有已安装的分发版」
+  （换 `-d Ubuntu` 则是「拒绝访问」），看上去像发行版不存在或权限问题；
+- 用系统级路径就正常：`& 'C:\PROGRA~1\WSL\wsl.exe' -l -v` 返回 `* Ubuntu Running 2`，
+  `-d Ubuntu -u root -e bash /mnt/c/Temp/xxx.sh` 可直接进 root；
+- 实证（2026-12-28）：用该路径在 ws01 上装 `topems-runner-chown.{sh,service,timer}` 并分发
+  `/etc/topems/systemd-manifest.tsv`，`systemd-drift.sh --local` 报 `ok=36 drift=0`，
+  属主复扫 `TOTAL=0`。
 
-保留在 `ALL_HOSTS` 里、由 `KNOWN_SKIP_HOSTS` 标记为 SKIP：将来若解开该限制，
-去掉 SKIP 条目即自动纳入，无需改循环。部署脚本因此对 ws01 打 SKIP 而不是红。
+因此连宿主 WSL 的统一姿势是：
+
+```bash
+# 通用（ws03/ws07 的发行版名是 Ubuntu-26.04，其余是 Ubuntu）
+ssh admin@<ip> "wsl -d <distro> -u root -e bash /mnt/c/Temp/<script>.sh"
+
+# ws01 专用：走系统级 wsl.exe，并用 ps1 把输出落到文件再取回（ssh 回显是 UTF-16/GBK）
+# C:\Temp\go.ps1:
+#   & 'C:\PROGRA~1\WSL\wsl.exe' -d Ubuntu -u root -e bash /mnt/c/Temp/<script>.sh *>&1 |
+#     Out-File -Encoding utf8 C:\Temp\out.txt
+ssh admin@192.168.100.101 "powershell -NoProfile -ExecutionPolicy Bypass -File C:\Temp\go.ps1"
+scp admin@192.168.100.101:C:/Temp/out.txt .
+```
+
+`deploy-mirror-sync.sh` 里 ws01 仍保留 SKIP（该脚本还没改成走系统级路径，未验证），
+将来验证通过再摘掉 SKIP 条目即可，无需改循环。
 
 脚本会先 `bash -n` 校验、备份旧版为 `.bak-YYYYmmdd`、`install -o tykj -g tykj`，
 最后逐台比对 md5，不一致即非零退出。目录属主为 root 的机器（ws04）会自动走
