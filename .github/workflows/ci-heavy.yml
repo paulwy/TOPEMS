@@ -1227,7 +1227,7 @@ jobs:
     name: Gate · DB integration tests (${{ matrix.group }})
     needs: changes
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.migration == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Linux, X64, topems-ci, io]
+    runs-on: [self-hosted, Linux, X64, topems-ci, db]
     # [2026-12-19] 75 -> 120：第 7 步是 10 次独立 cargo test（8 crate --lib + shared-auth 2 e2e），
     # 每次 feature 统一结果不同导致公共依赖重编译（crm 一轮就 35 分钟）。实测 2834 断言全绿、
     # 76 分钟仍卡在编译，按日志推算全量约 100-110 分钟。
@@ -1595,7 +1595,7 @@ jobs:
     name: Migration Up-Down-Up Test
     needs: changes
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Linux, X64, topems-ci, io]
+    runs-on: [self-hosted, Linux, X64, topems-ci, db]
     timeout-minutes: 45
     env:
       POSTGRES_VERSION: '16'
@@ -1926,7 +1926,7 @@ jobs:
     name: Gate · HRM setup API smoke (baseline rebuild)
     needs: changes
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.hrm == 'true' && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Linux, X64, topems-ci, io]
+    runs-on: [self-hosted, Linux, X64, topems-ci, db]
     timeout-minutes: 45
     env:
       # 本作业不使用 sccache，覆盖全局 RUSTC_WRAPPER，避免 Setup Rust 未安装 sccache 时构建失败。
