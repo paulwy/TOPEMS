@@ -310,7 +310,7 @@ const IssueItem: React.FC<{
         <ChevronDownIcon
           size={20}
           style={{
-            color: 'var(--mui-palette-text-secondary)',
+            color: 'var(--text-secondary)',
             transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
             transition: 'transform 0.2s',
           }}
@@ -577,7 +577,7 @@ const SecurityCenter: React.FC<SecurityCenterProps> = () => {
       >
         <ShieldIcon
           size={24}
-          style={{ color: 'var(--mui-palette-primary-main)' }}
+          style={{ color: 'var(--color-primary-500)' }}
         />
         <Typography
           variant='h6'

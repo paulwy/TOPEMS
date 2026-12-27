@@ -39,7 +39,7 @@ export const Toggle = React.forwardRef<HTMLButtonElement, ToggleProps>(
             width: 36,
             height: 20,
             borderRadius: 'var(--radius-full, 9999px)',
-            backgroundColor: checked ? 'var(--success-500)' : 'var(--border-strong)',
+            backgroundColor: checked ? 'var(--success-500)' : 'var(--color-grey-400)',
             transition: 'background-color var(--duration-fast) var(--ease-out)',
             flexShrink: 0,
           }}

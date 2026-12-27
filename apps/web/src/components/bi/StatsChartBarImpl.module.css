@@ -2,10 +2,10 @@
 
 .il1 {
   font-weight: 500;
-  color: var(--mui-palette-text-primary);
+  color: var(--text-primary);
 }
 
 .il2 {
   font-size: 14px;
-  color: var(--mui-palette-text-secondary);
+  color: var(--text-secondary);
 }

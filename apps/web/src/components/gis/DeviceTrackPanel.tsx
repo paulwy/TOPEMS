@@ -688,7 +688,7 @@ const DeviceTrackPanel: React.FC<DeviceTrackPanelProps> = ({ devicePoints, onClo
                 />
                 <Polyline
                   positions={trackCoords.slice(currentIndex + 1)}
-                  color='var(--mui-palette-text-disabled)'
+                  color='var(--text-disabled)'
                   weight={2}
                   opacity={0.4}
                   dashArray='5,5'

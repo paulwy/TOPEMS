@@ -34,7 +34,7 @@ const FitBoundsControl: React.FC<{
     >
       <Maximize2
         size={20}
-        style={{ color: 'var(--mui-palette-text-secondary)' }}
+        style={{ color: 'var(--text-secondary)' }}
       />
     </IconButton>
   );

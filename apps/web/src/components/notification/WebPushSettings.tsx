@@ -130,7 +130,7 @@ export const WebPushSettings: React.FC<WebPushSettingsProps> = ({ onNotify }) =>
         flexDirection: 'column',
         gap: 'var(--space-2)',
         padding: 'var(--space-3)',
-        border: '1px solid var(--border-subtle)',
+        border: '1px solid var(--divider)',
         borderRadius: 'var(--radius-md, 8px)',
       }}
     >

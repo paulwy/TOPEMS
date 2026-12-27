@@ -3,16 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { logger } from '@/utils/logger';
 import { useNavigate } from 'react-router-dom';
 import { BI_PATHS } from '@/module-configs/bi/config';
-import {
-  BarChart3,
-  TrendingUp,
-  TrendingDown,
-  Minus,
-  ArrowRight,
-  Database,
-  CheckCircle,
-  AlertCircle,
-} from 'lucide-react';
+import { BarChart3, ArrowRight, Database, CheckCircle, AlertCircle } from 'lucide-react';
 import {
   BarChart,
   Bar,
@@ -94,7 +85,7 @@ const ModuleCard = ({
           sx={{
             width: '100%',
             height: '100%',
-            background: `linear-gradient(to bottom right, var(--tw-gradient-stops))`,
+            background: 'linear-gradient(to bottom right, var(--accent-primary), transparent)',
             borderRadius: '50%',
             filter: 'blur(48px)',
             transform: 'translate(32px, -32px)',

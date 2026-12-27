@@ -95,7 +95,7 @@ const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: Toolti
             key={index}
             style={{
               fontSize: '14px',
-              color: 'var(--mui-palette-text-secondary)',
+              color: 'var(--text-secondary)',
               margin: `${designTokens.spacing.xs} 0`,
             }}
           >

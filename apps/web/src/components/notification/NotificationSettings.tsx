@@ -137,7 +137,7 @@ const NotificationSettings: React.FC = () => {
         <div
           style={{
             paddingTop: 'var(--space-3)',
-            borderTop: '1px solid var(--mui-palette-divider)',
+            borderTop: '1px solid var(--divider)',
           }}
         >
           <h5
@@ -200,7 +200,7 @@ const NotificationSettings: React.FC = () => {
         <div
           style={{
             paddingTop: 'var(--space-3)',
-            borderTop: '1px solid var(--mui-palette-divider)',
+            borderTop: '1px solid var(--divider)',
           }}
         >
           <div className={styles.il12}>

@@ -88,8 +88,7 @@ const formatArea = (squareMeters: number): string => {
 const getStatusColor = (status: string) => {
   if (!status) return 'text.secondary';
   const s = status.toLowerCase();
-  if (s.includes('active') || s.includes(i18n.t('gis.map_view.k0')))
-    return 'var(--color-fallback-ant-blue)';
+  if (s.includes('active') || s.includes(i18n.t('gis.map_view.k0'))) return 'var(--color-blue-500)';
   if (s.includes('pending') || s.includes(i18n.t('gis.map_view.k1'))) return 'warning.main';
   if (s.includes('inactive') || s.includes(i18n.t('gis.map_view.k2'))) return 'error.main';
   return 'text.secondary';
@@ -117,8 +116,8 @@ const MeasureTooltip: React.FC<{
   <div
     style={{
       position: 'absolute',
-      backgroundColor: 'var(--mui-palette-grey-800)',
-      color: 'var(--mui-palette-common-var(--color-primary-foreground))',
+      backgroundColor: 'var(--surface-3)',
+      color: 'var(--text-inverse)',
       fontSize: designTokens.typography.fontSize.scale['0.75rem'],
       padding: '0.25rem 0.5rem',
       borderRadius: '0.25rem',
@@ -205,7 +204,7 @@ const DetailsPanel: React.FC<{
             style={{
               width: '1.25rem',
               height: '1.25rem',
-              color: `${designTokens.colors.common.white}`,
+              color: designTokens.colors.common.white,
             }}
           />
         </button>
@@ -343,7 +342,7 @@ const DetailsPanel: React.FC<{
           </div>
           <div
             style={{
-              color: 'var(--mui-palette-text-secondary)',
+              color: 'var(--text-secondary)',
               fontSize: designTokens.typography.fontSize.scale['0.875rem'],
               fontFamily: 'monospace',
             }}
@@ -1065,7 +1064,7 @@ const MapView: React.FC<MapViewProps> = ({
             style={{
               fontSize: designTokens.typography.fontSize.scale['0.875rem'],
               fontWeight: 500,
-              color: 'var(--mui-palette-text-secondary)',
+              color: 'var(--text-secondary)',
             }}
           >
             {measureResult}

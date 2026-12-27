@@ -1096,6 +1096,13 @@ pre-push:
       tags: frontend design-tokens
       run: node scripts/check-design-tokens.mjs --gate
 
+    # [Gate CV] CSS 变量死引用（2026-12-27 接线）：var(--x) 指到未定义变量且无回退值时，
+    # 浏览器会把整条声明静默丢弃——错误提示不变红、分隔线消失、开关关闭态没有轨道底色，
+    # 全都不报错。存量 195 处已清空，基线恒 0，全量扫描几秒。
+    css-vars-all:
+      tags: frontend design-tokens
+      run: node scripts/check-css-vars.mjs --gate
+
     # [Gate DT] Token 分层冲突（generated-tokens.css ↔ redesign-tokens.css 同名不同值）
     # 22 处历史冲突已固化在 scripts/ci/token-layer-conflicts.json，只许降不许升
     token-layer-conflicts:
