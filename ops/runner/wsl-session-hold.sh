@@ -33,6 +33,9 @@ INTERVAL=15
 MIN_AGE=300
 SSH_USER=${SSH_USER:-admin}
 SSH_KEY=${SSH_KEY:-}
+# 有的宿主的 ssh 账号调 System32\wsl.exe 被「拒绝访问」（过滤令牌），只能走 Store 版：
+#   WSL_BIN="C:\Program Files\WSL\wsl.exe"
+WSL_BIN=${WSL_BIN:-wsl.exe}
 LOG=""
 
 usage() {
@@ -49,7 +52,8 @@ usage() {
   --min-age <秒>    判定「常驻」的最小存活秒数（默认 300）
   --log <路径>      常驻日志（默认 /var/log/wsl-session-hold-<host>.log，不可写则落 stdout）
 
-环境变量：SSH_USER（默认 admin）、SSH_KEY（不设则用 ssh 自己的 identity，推荐密钥认证）
+环境变量：SSH_USER（默认 admin）、SSH_KEY（不设则用 ssh 自己的 identity，推荐密钥认证）、
+          WSL_BIN（默认 wsl.exe；ssh 账号调 System32 版被拒的宿主改 Store 版路径）
 EOS
 }
 die() { echo "$PROG: $*" >&2; exit 64; }
@@ -96,7 +100,7 @@ split_spec() {
 # 本地 bash → ssh → wsl.exe → distro bash 四层里做转义必然出错。
 distro_run() { # $1=脚本片段 → 远端 stdout
   printf '%s\n' "$1" | ssh "${ssh_opts[@]}" "$SSH_USER@$HOST" \
-    "wsl.exe -d $DISTRO -u $RUN_USER -- bash -s"
+    "$WSL_BIN -d $DISTRO -u $RUN_USER -- bash -s"
 }
 
 # 判据：distro 内存在 age > MIN_AGE 的 `tail -f /dev/null`。
@@ -142,7 +146,7 @@ hold() { # $1=spec  不返回
   while :; do
     # 只会因「会话被回收 / 网络抖动 / 宿主重启」退出，退出即重连。
     ssh "${ssh_opts[@]}" -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
-      "$SSH_USER@$HOST" "wsl.exe -d $DISTRO -u $RUN_USER -- bash -c 'exec tail -f /dev/null'" >/dev/null 2>&1
+      "$SSH_USER@$HOST" "$WSL_BIN -d $DISTRO -u $RUN_USER -- bash -c 'exec tail -f /dev/null'" >/dev/null 2>&1
     log "session dropped, retry in ${INTERVAL}s"
     sleep "$INTERVAL"
   done
@@ -150,14 +154,23 @@ hold() { # $1=spec  不返回
 
 if [ "$MODE" = check ]; then
   if [ -n "$AUDIT_ARG" ]; then
-    rc=0; seen=0
+    # 聚合语义：只要有一台「缺常驻会话」就是 1（RED，可动手）；
+    # 全是「探不动」才报 69（ERROR，先修通道别当红灯）。巡检单元靠这个分级决定告警措辞。
+    red=0; err=0; seen=0
     specs=${AUDIT_ARG//,/ }
     for spec in $specs; do
       seen=$((seen + 1))
-      check_one "$spec" || rc=1
+      check_one "$spec"
+      case $? in
+        0) ;;
+        1) red=1 ;;
+        *) err=1 ;;
+      esac
     done
     [ "$seen" -gt 0 ] || die "--audit 列表为空"
-    exit $rc
+    [ "$red" -eq 1 ] && exit 1
+    [ "$err" -eq 1 ] && exit 69
+    exit 0
   fi
   check_one "$HOST_ARG"
   exit $?

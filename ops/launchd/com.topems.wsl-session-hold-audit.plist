@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  每 30 分钟体检「WSL 宿主是否真有常驻客户端会话」（判据见 docs/ci/runner-hardening.md §七）。
+  macOS 的 /usr/local/bin 属 root（xingzhai 无 sudo），两个脚本装在 ~/bin：
+    mkdir -p ~/bin
+    install -m755 ops/runner/wsl-session-hold.sh  ~/bin/wsl-session-hold.sh
+    install -m755 scripts/ci/patrol-wsl-hold.sh   ~/bin/patrol-wsl-hold.sh
+    cp ops/launchd/com.topems.wsl-session-hold-audit.plist ~/Library/LaunchAgents/
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.wsl-session-hold-audit.plist
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.topems.wsl-session-hold-audit</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/xingzhai/bin/patrol-wsl-hold.sh</string>
+    </array>
+    <key>StartInterval</key>
+    <integer>1800</integer>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>WorkingDirectory</key>
+    <string>/Users/xingzhai/TOPEMS</string>
+    <key>StandardOutPath</key>
+    <string>/tmp/topems-wsl-hold-audit.out</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/topems-wsl-hold-audit.err</string>
+</dict>
+</plist>

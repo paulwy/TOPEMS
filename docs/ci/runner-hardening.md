@@ -299,7 +299,9 @@ ops/runner/wsl-session-hold.sh --check --host ws04
 ops/runner/wsl-session-hold.sh --check --audit ws01,ws03:Ubuntu-26.04,ws04,ws06,ws07:Ubuntu-26.04,ws08,ws09,ws10
 ```
 
-`--audit` 任一宿主缺常驻会话即退出 1 并逐条列出，可以挂到巡检里，避免「新机器漏装」再靠 flapping 发现。
+`--audit` 任一宿主缺常驻会话即退出 1（全池都「探不动」时退出 69，与「缺会话」分开）并逐条列出。
+已挂成巡检单元 `com.topems.wsl-session-hold-audit`（xingzhai，1800s，包装脚本 `scripts/ci/patrol-wsl-hold.sh`，
+RED/ERROR 落 `ops/patrol/wsl-hold-last-{red,error}.log`，只在状态变化时弹通知），避免「新机器漏装」再靠 flapping 发现。
 退出码约定：`0` 有常驻会话 / `1` 缺常驻会话（`--audit` 任一缺即 1）/ `64` 参数错误 /
 `69` 宿主不可达或 distro/用户不存在——直接可当巡检查询用，不需要再解析输出文本。
 2026-12-27 实测：ws04/ws10 退出 0，ws03 退出 1——ws03 的发行版叫 `Ubuntu-26.04`，默认 `Ubuntu` 探不到，
