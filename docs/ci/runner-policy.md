@@ -44,7 +44,7 @@
 - **`tail` 与 `lane-2` 已拆开，但仍与 `io` 重叠。** 2026-12-28 把 `tail` 从 14 台收到 6 台（`ws10-09…14`），`ws10-01…08` 只留 `lane-2`——原先「一次 merge 的 ci-fast 和 PR 的 lane-2 抢同一 8 台」的问题解除。剩下的形态是 `tail ⊂ io`：6 台同时带 `io`，push 的 `ci-fast`/`quality-gate` 仍可能排在 `io` 长作业后面；`tail` 需求只有 2 条并发（两个收尾 job），6 槽留了 3 倍余量，若 merge 高峰出现收尾排队超过 10 分钟，先查这 6 台的 `io` 占用再谈扩槽。
 - **`lane-1` / `lane-2` 互不重叠，也不再同池。** `lane-1` 4 台 = `ws09-01…04`（同时带 `heavy`），`lane-2` 8 台 = `ws10-01…08`（2026-12-28 起不带 `tail`）。其余宿主不带静态门禁标签。
 
-**并发上限不是固定值，而是「那一刻同时在线、且带该标签的机器数」——`io` 15、`db` 7、`heavy` 16、`tail` 6、`lane-1` 4、`lane-2` 8、`rust` 6、`spec` 6。** 池的总并发天花板是 47，`heavy` 的实际天花板是 14；`rust` 最多 6 并发，且其中 4 台与 `heavy` 共享。不要拿池 API 的 `status=offline` 判断可用性，它和作业能不能派发是脱钩的，看作业记录（`runner_name` 与 `busy`）才准。
+**并发上限不是固定值，而是「那一刻同时在线、且带该标签的机器数」——`io` 15、`db` 7、`heavy` 16、`tail` 6、`lane-1` 4、`lane-2` 8、`rust` 6、`spec` 6。** 池的总并发天花板是 47，`heavy` 的实际天花板是 16（16 台里 14 台兼了 `rust` / `lane-1` / `spec`，纯 `heavy` 只有 2 台）；`rust` 最多 6 并发，且 6 台全部与 `heavy` 共享。不要拿池 API 的 `status=offline` 判断可用性，它和作业能不能派发是脱钩的，看作业记录（`runner_name` 与 `busy`）才准。
 
 **台数是快照，改池后按下面的命令重数，别沿用本文数字**（2026-12-13 这版写 29 台、2026-12-15 的只读审计 33 台、现在是 47 台——两周涨 14 台，这一行烂得很快）：
 
@@ -82,7 +82,7 @@ gh api --paginate 'repos/paulwy/TOPEMS/actions/runners?per_page=100' \
   - 落到 `ci.yml` 的写法：这 20 个 job 的 `runs-on` 是 `${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('[...]') }}`，PR 走托管、push 走池；其余 24 个自托管 job 直接写死标签。
 - 同仓守卫 `head.repo.full_name == github.repository` 仍在（`ci.yml` 里 44 处），fork PR 的作业直接跳过，既不进自托管，也不回落 hosted。这是有意的：自托管机器长期在线、复用凭据，不适合跑外部贡献者的代码。
 - 需要 hosted 独有的能力（浏览器、容器、多 OS、Pages 部署），无论触发方式如何，一律 `runs-on: ubuntu-latest`。
-- **`ci-fast` / `quality-gate` 现在钉 `tail` 标签，不再落通用池**。它们 PR 走托管、push 走 `tail`；`tail` 组 14 台（§3.3，且与 `io` 重叠），保证这两条必过汇总不会因为通用的 `io` / `heavy` 槽被重活占满而排队。
+- **`ci-fast` / `quality-gate` 现在钉 `tail` 标签，不再落通用池**。它们 PR 走托管、push 走 `tail`；`tail` 组 6 台（§3.3，且与 `io` 重叠），保证这两条必过汇总不会因为通用的 `io` / `heavy` 槽被重活占满而排队。
 - 历史沿革：`Detect Changes`（#1284 挪 hosted）、`ci-fast`（#1327 挪 hosted）在 2026-12-11 回到通用池（#1367 / #1370），`quality-gate` 同步回池并补 `timeout-minutes: 20`，起因是托管 runner 在本仓 checkout 系统性 `early EOF`（`docs/database/known-gate-defects.md` K39）。K48 让 47 处 checkout 显式钉 `head.sha` 后该根因消除，K56 才把 PR 侧重新按重量分层。
 
 ## 3. 重作业组：io / heavy / tail
@@ -105,7 +105,7 @@ gh api --paginate 'repos/paulwy/TOPEMS/actions/runners?per_page=100' \
 
 `ci-fast`（main 唯一必过 check）、`quality-gate`（收敛判定）。
 
-`ci-fast` 不干活、只汇总：它必须**最后跑、且不能被别的 job 堵住**。所以单独给 `tail` 标签，**14 台**（2026-12-24：WS10 整组 `ws10-01…14`；其中 `ws10-01…06` 同时带 `lane-1`/`lane-2`、`ws10-07…14` 只带 `io`+`tail`）。注意这 14 台**不是独占槽位**——它们全都带 `io`，收尾 job 会和 `io` 作业抢机器；旧版「`win-10` / `win-11` 只带 `tail`、不参与 `io` / `heavy` 竞争」的形态已经不存在。`ci-fast` 排队变长时先查这一条，再考虑给 `tail` 留独占实例。
+`ci-fast` 不干活、只汇总：它必须**最后跑、且不能被别的 job 堵住**。所以单独给 `tail` 标签，**6 台**（2026-12-28 起：`ws10-09…14`；改前是 WS10 整组 14 台，其中 `ws10-01…08` 还叠了 `lane-2`，会让一次 merge 的 `ci-fast` 和 PR 的 lane-2 抢同一批机器，故拆开）。注意这 6 台**不是独占槽位**——它们全都带 `io`，收尾 job 会和 `io` 作业抢机器；`tail` 的需求只有 2 条并发，6 槽对 2 并发留了 3 倍余量；旧版「`win-10` / `win-11` 只带 `tail`、不参与 `io` / `heavy` 竞争」的形态已经不存在。`ci-fast` 排队变长时先查这一条，再考虑给 `tail` 留独占实例。
 
 **吞吐事实**（2026-12-09 16:43 观测）：单条 `Rust Smoke` 跑过 14 分钟以上，一次 run 的扇出远大于当时可用的并发槽。所以「全是 queued」是容量现实，不是池故障——判故障看 `busy` 与作业是否长期停在 0 步骤，别拿队列长度当指标。
 
@@ -491,3 +491,4 @@ PY
 | 2026-12-24 | §1 池子快照按 API 重数并对齐 46 台（8 个宿主，`win-*` 命名已并入 `ws04-*`），补 `rust` 档（5 台：`ws01-01` + `ws06-01/02` + `ws08-01/02`，其中 4 台与 `heavy` 重叠）与按宿主的标签矩阵；同步 §2/§3.1/§3.2/§3.3 台数（`io` 31、`heavy` 14、`tail` 14、`lane-*` 各 10），并写明重数需要 repo admin、非 admin token 403 | 本 PR |
 | 2026-12-27 | 拆出 `db` 池：7 条纯 io lane（`ws03-05/06/08`、`ws04-05/06/08/09`）摘 `io` 换 `db`，`ci-heavy.yml` 的 `db-tests`/`migration-test`/`hrm-setup-smoke` 改 `runs-on: …, db`；`io` 31→24。`SCCACHE_GUARD_SIZE` 与 `SCCACHE_CACHE_SIZE` 统一到 50G（**已被 #2345 的 80G 取代，以 §5.9 为准**），并加 §5.9 分级降级政策 | #2314 |
 | 2026-12-24 | 台数再对齐 47 台 / `rust` 6 台（`topems-ws01-02` 已上线并带 `rust`），并把台数与标签的**唯一来源**改为 `docs/ci/runner-inventory.json` + `check-runner-labels.py`（PR 门禁）+ 每日 API 对账（`runner-inventory-drift.yml`）。本文台数降级为「人读快照」，冲突时以 JSON 为准 | #2191 / 本 PR |
+| 2026-12-28 | `tail` 14→6（只留 `ws10-09…14`），解除 `lane-2 ⊂ tail`；供给表与按宿主表按 12-28 实测改齐（`io` 15 / `db` 7 / `heavy` 16 / `tail` 6 / `lane-1` 4（`ws09-01…04`）/ `lane-2` 8（`ws10-01…08`）/ `rust` 6 / `spec` 6），旧值 `heavy 14`、`lane-* 各 10`、`spec 5`、WS01 只带 `rust` 一并更正 | #2354 |
