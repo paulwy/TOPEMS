@@ -743,6 +743,7 @@ pub async fn delete_asset_category(
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
