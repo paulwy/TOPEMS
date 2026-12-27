@@ -109,3 +109,8 @@ topems-tms.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141
 topems-unified-core.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
 topems-wms.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
 topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88c648031b2f03c235b06c6fd	ops/runner/dropins/sccache-optgh-30g.conf
+# 2026-12-27 加：/usr/bin/systemctl 是审计+闸门壳（真身 /usr/bin/systemctl.real），
+# 之前没纳管 —— apt 升级 systemd 会把壳换成真身，闸门与取证静默消失而巡检无感。
+/usr/bin/systemctl	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh
+/usr/local/bin/systemctl-audit.sh	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh
+/usr/local/bin/systemctl-audit-install.sh	all	b0897317d639fc4846518c9411a1523f745f07fc99a97aaa602714813d7445fe	ops/runner/systemctl-audit-install.sh
