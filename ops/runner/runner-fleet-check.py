@@ -496,7 +496,8 @@ def check_labels():
     off_idle = sorted(n for n in cand if not busy.get(n))
     off_transient = sorted(n for n in cand if busy.get(n))
     # 2026-12-23 标签按核密度分层：heavy 机不要求 io，但每台必须带 topems-ci 且至少一个工作类型标签
-    _TYPES = {"io", "db", "heavy", "rust", "tail"} | {"lane-%d" % i for i in range(1, 17)}
+    # 2026-12-28 判据补 spec：政策明列 ws03-07 为 spec-only 机，原判据缺 spec 导致每轮固定假异常
+    _TYPES = {"io", "db", "heavy", "rust", "spec", "tail"} | {"lane-%d" % i for i in range(1, 17)}
     missing = [x["name"] for x in rs
                if "topems-ci" not in [l["name"] for l in x["labels"]]
                or not (_TYPES & {l["name"] for l in x["labels"]})]
@@ -935,7 +936,7 @@ def main():
         if gap:
             notes.append("未纳入巡检: %s（WS01 WSL 无发行版，待接入）" % ",".join(gap))
         for m in missing:
-            problems.append("%s 在 GitHub 侧标签不合规（须带 topems-ci 且含 io/heavy/rust 之一）" % m)
+            problems.append("%s 在 GitHub 侧标签不合规（须带 topems-ci 且含 io/db/heavy/rust/spec/tail 之一）" % m)
         try:
             _held = [x.strip() for x in open("/etc/topems/runner-window-hold") if x.strip()]
         except OSError:
