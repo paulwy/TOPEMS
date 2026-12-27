@@ -11,7 +11,8 @@
 设计约束（与 /etc/topems/pool.yaml 头注释一致）:
   * 只读本文件的地址/泳道/标签事实，脚本内不硬编码任何主机
   * 状态变更只走 runner-safe-restart.sh 闸门（restart）；缩容/退役/drain/scale/reconcile 已于 2026-12-23 移除
-  * 凭据只用 /etc/topems/gh-token（root 0600）
+  * 凭据统一由 /usr/local/bin/topems-gh-token 解析：优先 tykj 的 gh 凭据库（账号 paulwy），
+    兼容期回退 /etc/topems/gh-token；脚本内不落任何令牌字面量
 """
 import base64
 import fcntl
@@ -39,7 +40,32 @@ REPO = CONF["repo"]
 SLUG = REPO.replace("/", "-")
 CONTROL = CONF["control"]
 CONTROL.setdefault("control_host", CONF.get("control_host"))
-TOKEN = open(CONTROL["token_file"], "r", encoding="utf-8").read().strip()
+TOKEN_HELPER = "/usr/local/bin/topems-gh-token"
+
+
+def resolve_token():
+    """取 GitHub 令牌：topems-gh-token 优先（gh 凭据库），取不到再回退 pool.yaml 的 token_file。"""
+    try:
+        out = subprocess.run([TOKEN_HELPER], capture_output=True, text=True, timeout=30)
+        tok = (out.stdout or "").strip()
+        if tok:
+            return tok
+    except (OSError, subprocess.SubprocessError):
+        pass
+    tf = CONTROL.get("token_file")
+    if tf:
+        try:
+            with open(tf, "r", encoding="utf-8") as f:
+                tok = f.read().strip()
+            if tok:
+                return tok
+        except OSError:
+            pass
+    sys.stderr.write("topems-pool: 取不到 GitHub 令牌（topems-gh-token 与 token_file 均不可用）\n")
+    sys.exit(3)
+
+
+TOKEN = resolve_token()
 API = "https://api.github.com/repos/%s" % REPO
 HOSTS = CONF["hosts"]
 REQUIRED = CONF["required_labels"]
