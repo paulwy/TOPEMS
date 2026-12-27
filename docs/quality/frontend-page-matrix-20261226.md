@@ -1,10 +1,10 @@
 # 前端页面健康矩阵（生产构建 + preview 实跑）
 
-- 日期：2026-12-26
+- 日期：2026-12-26（§4.4 复跑与种子修复：2026-12-27）
 - 环境：air（macOS，Apple Silicon），`target/debug/topems-server` 单体 + `vite build` 产物 + `vite preview`
 - 范围：`apps/web/e2e/ui/**` 全部 60 个 spec，282 个用例（跳过 0）
-- 结果：**205 通过 / 77 失败**
-- 结论摘要：失败集中在本机数据库缺数据（33）与租户上下文 403（17），另有 12 条指向「AI 治理仪表盘」页面未挂路由；未发现其它可归因到页面渲染的缺陷。
+- 结果：**234 通过 / 44 失败 / 4 超时**（首轮 205/77；403 修复后 223/52+7；种子与 e2e 账号修复后 234/44+4，见 §4.3 / §4.4）
+- 结论摘要：红的三条主干是「本机缺种子数据」「租户成员关系导致 403」「用例自身过期（路由/快照/aria-label/选择器）」。前两条已分别由 PR #2278、#2294 修掉；剩余 44 条里没有一条能归因到页面渲染本身，但 `c2-form-submit` 的 6 条 CRUD 断言尚需单独复现确认。
 
 ## 1. 怎么跑通 build + preview（可复现）
 
@@ -143,21 +143,58 @@ cd apps/web && BASE_URL=http://127.0.0.1:3001 API_URL=http://127.0.0.1:8099 \
   - 2 条 testid 不匹配：`topbar-command-palette` 定义在 `src/components/ui/layout/TopBar.tsx:124`，但被测页壳未渲染 TopBar；`row-action-view` 同理。
   - 2 条 mock 路由断言：`b3-list-render` 的 `routeHits=0`。
 
+### 4.4 种子套件与 e2e 账号基建修复（PR #2294，本轮新增）
 
+跑完 §4.3 后剩下的 A 类（数据缺口）不是「库空」这么简单：把 `database/seeds/` 全套灌进 dev 库时，20 个种子里有 4 个直接失败，另外 e2e 账号种子本身也是坏的。逐个实测定位后全部修好。
+
+| 种子 / 脚本 | 报错 | 根因 |
+|---|---|---|
+| `default_dict_data.sql`（474 条 conflict 目标） | `no unique or exclusion constraint matching the ON CONFLICT specification` | 库里的唯一索引是 `ux_core_dict_types_*_active` / `ux_core_dict_items_*_active`，都带 `WHERE deleted_at IS NULL`；种子的 `ON CONFLICT (tenant_id, code)` 不带同样谓词，PostgreSQL 匹配不上部分索引 |
+| `seed_demo_business_data.sql` | `violates check constraint "ck_materials_category_codes"` | `erp.materials.category` 写的是中文标签（标准件/线缆/…），约束只接受 `standard_part/cable/structural/electrical/consumable` |
+| `seed_demo_finance_sales_data.sql` | `ck_customers_customer_type_codes` / `ck_customers_industry_codes` | 客户类型沿用旧枚举 `enterprise`/`distributor`，行业写中文；约束只接受 `large/medium/small_enterprise`、`machinery/chemical/...` |
+| `seed_demo_qms_inspections.sql` | 自身断言 `演示质检单数量不勾稽（合格+不合格≠检验数，1 条）` | `QC-2026-1028` 写成 `900/0/18`，与文件内的 `DO $$` 勾稽断言自相矛盾 |
+| `scripts/dev/run-e2e-stack.sh: seed_e2e_account()` | `login` 子命令直接失败 | 引用不存在的 `iam.users.role_id`；`ON CONFLICT (username)` 而该列无唯一约束；只种 users、不种 `core_tenant_users` → 超管没有租户归属，`/api/core/menus` 恒 403（正是 §4.3 里 B 类 4 条残留的根因） |
+
+修法与验证：
+
+- 字典种子冲突目标统一补 `WHERE deleted_at IS NULL`；生成器 `database/hardening/2026-12-15/gen_dict.py` 同步改成 emit 带谓词的 code 级 UPSERT（此前 emit `(id)`，与落盘文件已经漂移）。
+- 物料分类、客户类型/行业按约束白名单改成英文码；第三条客户同步更名为「石家庄信达化工贸易有限公司」，使 `industry='chemical'` 与业务语义一致。
+- `QC-2026-1028` 改为 `900/882/18`、合格率 `98.00`，与用例意图（首件不合格、整批退回）一致。
+- `seed_e2e_account()` 重写：单事务 `set_config('app.rls_system','on',true)` → 先删成员行再删用户（外键顺序）→ 种 `test_admin`（owner）+ `employee`（member），密码复制 admin 哈希。`login` 子命令连跑两次均绿。
+- 结果：20 个种子逐个 `psql -v ON_ERROR_STOP=1` 全绿（此前 4 个 FAIL）；`check-seed-quality.mjs` 0 错误。
+
+**补齐种子与账号后的全量复跑（同 build + preview，2 并发）**：**282 用例 = 234 通过 / 44 失败 / 4 超时**（修复前 205/77；§4.3 时 223/52+7）。
+
+| 变化 | 说明 |
+|---|---|
+| `ai-governance-dashboard` 21/21、`iam-permission-ui`、`crm-analytics`/`crm-contract`/`crm-opportunity`、`erp-asset`、`hrm`、`mes-*` 系全部转绿 | 种子 + 租户成员关系到位 |
+| 新增红：`erp-cost.spec.ts:TC-ERP-011` | 断言期望首行 `¥0.00`（空态基线），灌了预算数据后首行是真实记录 `development-2026 / ¥600,000.00` → **用例基线过时**，不是回归 |
+| 剩余 44 条失败的实际构成 | 数据缺口 16（pm/scm/srm/gis/finance 凭证/qms 2099 造数/pdm，这些 schema 没有种子）；断言/基线 20（快照缺失 5、aria-label 3、文案 2、testid 2、mock 路径 2、选择器过宽 2、`b3` wms 路由 1、`d2` i18n 1、`qms-pdm` 1、AI 服务 1）；CRUD 6（`c2-form-submit`/`-ext`，弹窗未关闭或列表未出现新记录，需单独复核是否真缺陷）；超时 4（`b4-navigation` 300s、`components`、`rs_page`） |
+
+补充定性两条：
+
+- `b3-list-render` 的 wms 条目：spec 探测 `/wms/inbound-orders`，前端真实列表路由是 `/wms/inbound-order`（`module-configs/wms/config.ts:18`），`/wms/inbound-orders` 只注册了 `:id` 详情 → 页面空白、既无内容也无空态。**用例路由过期**，`/api/wms/inbound-orders` 实测 200 且返回记录。
+- 同一 spec 的错误态用例 `routeHits=0`：mock 的 `/crm/contacts` 与页面实际请求路径不一致，属 mock 路径漂移。
+
+## 5. 临时改动与还原
 
 - `iam.users.admin.password_hash` 临时改成 `admin123` 的 bcrypt，原值备份在 `/tmp/admin_hash.bak`，跑完已写回。
 - 临时插入 `test_admin/admin123`（`is_superuser=true`）用于 `createAuthenticatedContext`；跑完已删除。
 - 临时插入演示租户 `00000000-0000-0000-0000-000000000001` 与两条 `core_tenant_users` 成员行（需 `SET app.tenant_id` 才能插，RLS 强制）；跑完已删除。
 - 后端曾尝试以 `MULTI_TENANT_ENABLED=false` 起第二实例做对照，因 8099 端口被旧实例占用未绑上（该实验作废）；两个实例均已停止。
-- 修 §4.1 后为了取得“修复后”基线，上面三条 DB 改动**又重做了一遍**（admin 改密、插 `test_admin`、插演示租户与两条成员行），随后已按 `/tmp/admin_hash.bak` 还原 admin 哈希、删除 `test_admin` 与租户/成员行。脚本侧 `run-e2e-stack.sh` 的 `test_admin` 种子写法已过时（引用了不存在的 `iam.users.role_id` 列、`ON CONFLICT (username)` 无唯一约束），跑 `login` 子命令会失败，属脚本与 schema 漂移，待单独修。
+- 修 §4.1 后为了取得“修复后”基线，上面三条 DB 改动**又重做了一遍**（admin 改密、插 `test_admin`、插演示租户与两条成员行），随后已按 `/tmp/admin_hash.bak` 还原 admin 哈希、删除 `test_admin` 与租户/成员行。
+- 修 §4.4 时脚本侧已改为可重放的 e2e 账号种子（`run-e2e-stack.sh login`），`test_admin`/`employee` 不再靠手工插；admin 哈希仍按备份还原，`.env` 的演示租户与 `admin` 成员行保留（它们是迁移 `20261021000005_seed_default_tenant.sql` 的产物，本来就该在）。
+- 跑测期间杀过一次卡住的 `git commit` 链路（`lefthook 27 分钟不动`，机器上同时有另一 session 的 `/tmp/tp-hf` pre-commit 与 `fastlane-release.sh --run`），改用 venv PATH 手动 `lefthook run pre-commit` 后提交成功。**教训**：`python3` 必须取 `/Users/air/TOPEMS/.venv/bin/python3`（3.14），系统 3.9 会让 `contract-gate`、`config-consistency`、`rust-audit-invariants` 报 `TypeError: unsupported operand type(s) for |` / `ModuleNotFoundError: yaml`，`git push` 也会被 pre-push 钩子拦下。
+- 一次全量矩阵在主机 load 62–124（另一 session 的 cargo 大批量编译 + Spotlight 重建索引）时被拉起，74 条 `page.goto` 超时，结果作废未采用；正式数据取自低负载、2 并发那次（13.2 分钟）。
 
 ## 6. 下一步建议（按收益排序）
 
-1. ~~修 §4.1 的成员校验上下文~~ —— 已完成（PR #2278）：AI 治理 21 条转绿，整体红从 77 降到 59。
-2. 补本机种子：至少 `crm/wms/erp/mes/hrm/pm/scm/srm` 各一条可断言记录（剩余 27 条 A 类失败依赖它）。
-3. 修 `run-e2e-stack.sh` 的 `test_admin` 种子（去掉 `role_id`、改 `DELETE + INSERT`），否则 `login` 子命令仍跑不通。
+1. ~~修 §4.1 的成员校验上下文~~ —— 已完成（PR #2278）：AI 治理 21 条转绿。
+2. ~~补本机种子 + 修 `run-e2e-stack.sh` 账号种子~~ —— 已完成（PR #2294）：20 个种子全绿，整体红从 77 → 44。
+3. **补 pm/scm/srm/gis/finance 五个域的演示种子**（剩余 16 条 A 类失败全在这里，`pm.projects`、`scm.suppliers`、`srm.suppliers`、`gis.devices`、`finance.vouchers` 目前 0 行，且 `scm` 曾有一条“演示数据无条件清理”迁移 `20261221205002`，补种子前要先确认清理口径是否仍生效）。
 4. 统一视觉快照基线命名：让本机生成 `-darwin` 基线并入仓，或在 `playwright.config.api.ts` 固定 `snapshotPathTemplate`，消掉 5 条“快照不存在”。
-5. 用例层修正：`Main navigation` 改按 i18n key 取、`text=概览` 收窄到 `role=tab`、`b4-navigation` 拆小并单独设 timeout。
+5. 用例层修正：`Main navigation` 改按 i18n key 取、`b3` wms 路由改 `/wms/inbound-order` 并修 mock 路径、`text=概览` 收窄到 `role=tab`、`rs_page` 的 `/搜索/i` 收窄、`b4-navigation` 拆小并单独设 timeout、`erp-cost` 的空态期望改成“按后端实际首行断言”。
+6. 复核 `c2-form-submit`/`-ext` 的 6 条：弹窗未关闭 / 列表未出现新记录，目前既可能是权限型 CRUD 断言，也可能是真实前端缺陷，需要单开一轮带 trace 的定向复现。
 
 ## 附录 A · 同源代理脚本（25 行，存为 /tmp/spa-proxy.mjs）
 
