@@ -260,19 +260,39 @@ fn mask_dsn(raw: &str) -> String {
 
 /// 测试二进制启动期入口（由 `sqlx_dsn_guard!()` 放入 init_array）。
 ///
-/// 只在**枚举用例清单**阶段放行（不连库、不读库）；真正跑用例时照旧强校验。
-/// 起因见 `docs/testing/test-dsn-safety-guard.md`「列清单阶段豁免」：nextest 起步
-/// 会先让每个测试二进制跑 `--list`，init_array 早于这一步，若此时强制要求
-/// `TEST_DATABASE_URL`，则「无库段」步骤（必须 unset 才能让库用例按既有守卫跳过）
-/// 会在列表阶段直接 SIGABRT，两者互相打死。
+/// 两种情形放行，其余照旧强校验：
+/// 1. **枚举用例清单**阶段（`NEXTEST_EXECUTION_MODE=list` 或 argv 含 `--list`）；
+/// 2. 显式声明「本段不提供测试库」（`TOPEMS_TEST_DSN_GUARD=off`），只由 CI 的
+///    「无库段」步骤设置，见 `docs/testing/test-dsn-safety-guard.md`。
+///
+/// 起因：守卫挂在 `init_array`，进程启动即校验，而 CI 的「无库段」必须不提供 DSN
+/// （否则直连库用例在 schema 回放前 42P01）。两者互斥时，连纯静态用例都会在启动期
+/// 被 abort（2026-12-27 job 161157470727 实测：finance 16 条纯棘轮/聚合用例 SIGABRT）。
 #[doc(hidden)]
 pub extern "C" fn __sqlx_dsn_guard_entry() {
+    if no_db_phase() {
+        return;
+    }
     let mode = std::env::var("NEXTEST_EXECUTION_MODE").ok();
     let cmdline = read_proc_cmdline();
     if is_discovery_phase(mode.as_deref(), cmdline.as_deref()) {
         return;
     }
     ensure_test_dsn();
+}
+
+/// 「本段不提供测试库」的显式开关值。
+pub const NO_DB_GUARD_ENV: &str = "TOPEMS_TEST_DSN_GUARD";
+const NO_DB_GUARD_OFF: &str = "off";
+
+/// 本进程是否处在「显式声明不提供测试库」的步骤。
+fn no_db_phase() -> bool {
+    is_no_db_flag(std::env::var(NO_DB_GUARD_ENV).ok().as_deref())
+}
+
+/// 纯函数版本：便于单测，不读环境。
+fn is_no_db_flag(value: Option<&str>) -> bool {
+    value.is_some_and(|v| v.trim().eq_ignore_ascii_case(NO_DB_GUARD_OFF))
 }
 
 /// 判断本次进程是否只处在「枚举用例清单」阶段。
@@ -393,6 +413,15 @@ mod tests {
         // 前缀相同的其它参数不能被误判
         let raw = cmdline(&["bin", "--list-tests", "--format=terse"]);
         assert!(!is_discovery_phase(None, Some(raw.as_slice())));
+    }
+
+    #[test]
+    fn no_db_flag_only_accepts_explicit_off() {
+        assert!(is_no_db_flag(Some("off")));
+        assert!(is_no_db_flag(Some(" OFF ")));
+        assert!(!is_no_db_flag(Some("on")));
+        assert!(!is_no_db_flag(Some("")));
+        assert!(!is_no_db_flag(None));
     }
 }
 

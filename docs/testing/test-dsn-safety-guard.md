@@ -40,7 +40,7 @@
 | 通过后 | 把进程内 `DATABASE_URL` 覆盖为同一 DSN，确保 sqlx 只连测试库 |
 | 生效时机 | 测试二进制启动期（`init_array` / `__mod_init_func` / `.CRT$XCU`），早于任何测试 |
 
-### 列清单阶段豁免（2026-12-27）
+### 守卫放行的两个阶段（2026-12-27）
 
 守卫挂在 `init_array`，在执行 `main` 之前就校验 DSN。而 `cargo nextest` 起步会先让**每个**测试
 二进制跑一次 `--list --format terse` 来枚举用例；只要某个二进制链接了守卫（`svc/*/src` 里的
@@ -58,6 +58,21 @@
    `std::env::args()`，它的 `ARGV` 要到 `lang_start` 才填）。
 
 只放行枚举、不放行执行：真跑用例时上述两条都不成立，缺失 DSN 依旧硬失败，生产特征拦截不受影响。
+
+**第二道放行：显式声明的「无库段」**（`TOPEMS_TEST_DSN_GUARD=off`）
+
+仅列清单放行还不够。CI 的「无库段」步骤既要跑用例、又必须没有 DSN，于是进程一启动就被
+`init_array` 守卫 abort——连纯静态用例（finance 的棘轮 / 聚合 roundtrip）都跑不成：
+2026-12-27 job `161157470727` 实测 `topems-finance` 16 条纯用例 `SIGABRT`，
+`6166 passed / 16 failed / 526 skipped`，整步判红。
+
+因此该步骤显式设 `TOPEMS_TEST_DSN_GUARD=off`，守卫在该进程内直接返回：
+
+- 只有 CI 的「Run unit tests with nextest (no database required)」会设置它；
+- 该段没有 `TEST_DATABASE_URL`，需要库的用例走 `try_test_database_url()` → `None` → SKIP；
+- 有库的步骤（db 分片、集成步骤）不设该变量，守卫照旧强校验，缺 DSN / 命中生产特征仍然硬失败。
+
+在本地跑单测时不要设它——设了等于关掉这道生产库护栏。
 
 接入方式：在包含 `#[sqlx::test]` 的测试目标里增加一行
 

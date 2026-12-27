@@ -877,6 +877,10 @@ jobs:
         timeout-minutes: 15
         env:
           APP_ENV: test
+          # 「本段不提供测试库」的显式开关（lib/test-support 读它，见 docs/testing/）。
+          # 只在本步设置：守卫在 init_array 启动即校验，本步又没有 DSN，不关掉连纯静态
+          # 棘轮用例都会被启动期 abort（2026-12-27 job 161157470727：finance 16 条纯用例 SIGABRT）。
+          TOPEMS_TEST_DSN_GUARD: "off"
         run: |
           # 本步骤不提供测试库 DSN，且**不靠 unset 兜**：
           # [2026-12-26 #2270] `Resolve postgres DSN` 只导出 TOPEMS_TEST_DSN，
@@ -886,11 +890,12 @@ jobs:
           # （2026-12-25 job 160329092496 就是这么红的：rd project_repository 三例 42P01）。
           unset TEST_DATABASE_URL
           ARGS="${{ steps.affected.outputs.args }}"
-          # [2026-12-27] 列清单阶段不能在 .init_array 里硬性要求 TEST_DATABASE_URL：
-          # 守卫在进程启动即校验，而 nextest 起步会先让每个测试二进制跑 `--list`，
-          # 本步 DSN 为空 → 进程直接 SIGABRT（main run 52080291606 / job 161060519657 实测，
-          # `topems-finance --list … aborted with signal 6`）。lib/test-support 已对
-          # 「只枚举清单」放行（argv 含 --list 或 NEXTEST_EXECUTION_MODE=list），真跑仍强校验。
+          # [2026-12-27] 守卫在 .init_array 启动即校验，本步又必须没有 DSN，所以两道放行：
+          #   1) 枚举用例清单阶段（`--list` / NEXTEST_EXECUTION_MODE=list）——否则 nextest
+          #      列清单就 SIGABRT（main run 52080291606 / job 161060519657 实测）；
+          #   2) 本步用 `TOPEMS_TEST_DSN_GUARD=off` 显式声明「无库段」——否则真跑时连纯静态
+          #      棘轮用例都会被启动期 abort（job 161157470727 实测 finance 16 条 SIGABRT）。
+          # 真跑用例的语义不变：缺 DSN 时库用例走 `try_test_database_url()` → SKIP。
           # 因此 `_db_tests` / `_integration` 两条命名过滤降级为**双保险**，不承担正确性：
           #   1) 用例模块名以 `_db_tests` 结尾（如 prepayment_voucher_db_tests）；
           #   2) 测试二进制以 `_integration.rs` 结尾（如 svc/master-data/tests/mdm_crud_integration.rs）。
