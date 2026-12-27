@@ -1372,25 +1372,26 @@ jobs:
           # 所以三次调用统一用 FEATURES：②③只是多编一个 test target 二进制（外加该 crate 的
           # dev-dependencies），依赖产物复用①。改这里务必保持三次的 --features 完全一致。
           FEATURES="topems-shared-auth/db-tests,topems-crm/db-tests,topems-scm/db-tests,topems-wms/db-tests,topems-mes/db-tests,topems-erp/db-tests,topems-finance/db-tests,topems-unified-core/db-tests,topems-hrm/db-tests"
-          cargo test \
-            -p topems-shared-auth \
-            -p topems-crm \
-            -p topems-scm \
-            -p topems-wms \
-            -p topems-mes \
-            -p topems-erp \
-            -p topems-finance \
-            -p topems-unified-core \
-            -p topems-hrm \
+          # [2026-12-27] `--features` 里的 `pkg/feat` 必须在**本次选中的包集合**里能解析，
+          # 否则 cargo 直接报 `the package 'topems-hrm' does not contain these features:
+          # topems-crm/db-tests, ...` 并以 101 退出（#2287 把 ②③ 的 --features 换成九包
+          # union、却仍用 -p 单包选择，PR 上 db-tests 因此整条必红；main 的 push 档按设计
+          # 跳过 db-tests，所以没在合入时暴露）。
+          # 修法不是把 ②③ 退回单包 feature（那会重新引入 68 分钟整份重编），而是让三次调用
+          # 选中同一组包：`--test <名字>` 只在该包真有这个 target 时构建，其余包自动忽略
+          # （2026-12-27 本机实测：`-p topems-hrm -p topems-crm --test <仅 hrm 有的 target>`
+          # 不再报错，直接进入编译）。于是 feature 解析结果、依赖图与 ① 完全一致。
+          PKGS=(-p topems-shared-auth -p topems-crm -p topems-scm -p topems-wms -p topems-mes -p topems-erp -p topems-finance -p topems-unified-core -p topems-hrm)
+          cargo test "${PKGS[@]}" \
             --features "$FEATURES" \
             --lib -- --test-threads=4
           # hrm 的发薪 handler 分支用例是集成测试文件（tests/），--lib 跑不到，单独一次：
-          # 只编译 hrm 的 test target，公共依赖复用上一步（同 feature 集合）。
-          cargo test -p topems-hrm \
+          # 只编译 hrm 的 test target，公共依赖复用上一步（同 feature 集合、同包集合）。
+          cargo test "${PKGS[@]}" \
             --features "$FEATURES" \
             --test payroll_calculate_db_tests -- --test-threads=4
           # 共享认证的 RLS 端到端文件使用 sqlx::test 临时库，单独跑，仍以非超级用户连接。
-          cargo test -p topems-shared-auth \
+          cargo test "${PKGS[@]}" \
             --features "$FEATURES" \
             --test permission_backfill_e2e --test rls_middleware_e2e -- --test-threads=4
 
