@@ -75,7 +75,7 @@ ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3
 /usr/local/bin/ws07-worker-stall-watch.sh	WS07	eaeebf8aeb06a3ae88103b67e6c6412e453f02f423fa4f787c5adbf1b19c7446	ops/runner/ws07-worker-stall-watch.sh
 /usr/local/sbin/topems-codeload-upstream-refresh.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	ec8f3cf53a66b1c7c1c198cbc7499815350095d67a62534a5cf4b436217902b2	ops/runner/codeload-upstream-refresh.sh
 /usr/local/sbin/topems-label-reconcile.sh	WS04	eabcbb4c1b11304c5d5c02d0b09de2dee76267f4c72420685eea99079ec03434	ops/runner/topems-label-reconcile.sh
-/usr/local/sbin/topems-runner-chown.sh	all	8f752b0ddcc7177aa2e477e99487e4386514cc9f00a6d750ec56dfe194c63e78	ops/runner/topems-runner-chown.sh
+/usr/local/sbin/topems-runner-chown.sh	all	20b183ac6ccbe7952d27bc99f8b99b0094a9bb405fc3c129d9d006edc9c10008	ops/runner/topems-runner-chown.sh
 /usr/local/sbin/topems-runner-watchdog.sh	WS01,WS03,WS06,WS07,WS08,WS09,WS10	30530857b01d0dcd093ed6f87d0805206d983d9e58ebc35937fa0c6548659aed	ops/runner/runner-watchdog.sh
 topems-ai.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
 topems-analytics.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf

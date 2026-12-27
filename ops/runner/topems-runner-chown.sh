@@ -42,5 +42,14 @@ for base in "$RH" /opt/gh; do
     done
   done
 done
+# 4) root 属主的 sccache server 兜底清理
+# 2026-12-28 实证：ws03/ws10 上各有一个由 `wsl -u root` 起的 root sccache server（etime 1h / 52m），
+# 它派生的 rustc 子进程同样是 root，编译产物（openapi-w6c-spec-*/debug/deps/*.o）写成 root 属主，
+# 下一次 job 用 tykj 写 dep-info 就被拒。正常 server 一定属于 tykj，发现 root server 直接清掉。
+for p in $(pgrep -u root -x sccache.real 2>/dev/null); do
+  echo "$(ts) kill root sccache server pid=$p" >> "$LOG"
+  kill "$p" 2>/dev/null || true
+done
+
 [ "$fixed" -gt 0 ] && echo "$(ts) done, total=$fixed" >> "$LOG"
 exit 0
