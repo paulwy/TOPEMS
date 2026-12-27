@@ -32,13 +32,32 @@
 | 能力 | 行为 |
 | --- | --- |
 | DSN 来源 | 只读进程环境变量 `TEST_DATABASE_URL`；不读 `.env`，不读 `DATABASE_URL` |
-| 未设置/为空 | 进程启动即 panic（`SIGABRT`），明确提示如何设置 |
+| 未设置/为空 | 进程启动即 panic（`SIGABRT`），明确提示如何设置（**只枚举用例清单阶段除外**，见下节） |
 | 生产库名 | `topems_prod`、`topems_prod_*`、`*_prod`、`prod`、`production` → panic |
 | 生产角色 | `topems_prod`、`prod` → panic |
 | 生产主机 | `192.168.110.115` 或主机名含 `prod` → panic |
 | 报错内容 | 打印来源、打码后的实际 DSN、解析出的 user/host/port/database |
 | 通过后 | 把进程内 `DATABASE_URL` 覆盖为同一 DSN，确保 sqlx 只连测试库 |
 | 生效时机 | 测试二进制启动期（`init_array` / `__mod_init_func` / `.CRT$XCU`），早于任何测试 |
+
+### 列清单阶段豁免（2026-12-27）
+
+守卫挂在 `init_array`，在执行 `main` 之前就校验 DSN。而 `cargo nextest` 起步会先让**每个**测试
+二进制跑一次 `--list --format terse` 来枚举用例；只要某个二进制链接了守卫（`svc/*/src` 里的
+`#[cfg(test)] mod tests`、或 `tests/*.rs` 都会链接），且当时 `TEST_DATABASE_URL` 为空，进程就会在
+列表阶段 `SIGABRT`，与用例本身是否跳过无关。
+
+2026-12-26 起 CI 的「无库段」步骤本就要求 DSN 为空（否则直连库用例会在 schema 回放前 42P01），
+两者互相打死：main run `52080291606` / job `161060519657` 实测
+`for topems-finance::bin/topems-finance … --list … aborted with signal 6`。
+
+因此 `__sqlx_dsn_guard_entry` 对「只枚举清单」放行，判据两条任一命中：
+
+1. `NEXTEST_EXECUTION_MODE=list`（cargo-nextest 在枚举阶段设置）；
+2. 命令行含 `--list` 这个**完整**参数（读 `/proc/self/cmdline`；`init_array` 阶段不能依赖
+   `std::env::args()`，它的 `ARGV` 要到 `lang_start` 才填）。
+
+只放行枚举、不放行执行：真跑用例时上述两条都不成立，缺失 DSN 依旧硬失败，生产特征拦截不受影响。
 
 接入方式：在包含 `#[sqlx::test]` 的测试目标里增加一行
 

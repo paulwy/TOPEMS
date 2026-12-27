@@ -259,9 +259,49 @@ fn mask_dsn(raw: &str) -> String {
 }
 
 /// 测试二进制启动期入口（由 `sqlx_dsn_guard!()` 放入 init_array）。
+///
+/// 只在**枚举用例清单**阶段放行（不连库、不读库）；真正跑用例时照旧强校验。
+/// 起因见 `docs/testing/test-dsn-safety-guard.md`「列清单阶段豁免」：nextest 起步
+/// 会先让每个测试二进制跑 `--list`，init_array 早于这一步，若此时强制要求
+/// `TEST_DATABASE_URL`，则「无库段」步骤（必须 unset 才能让库用例按既有守卫跳过）
+/// 会在列表阶段直接 SIGABRT，两者互相打死。
 #[doc(hidden)]
 pub extern "C" fn __sqlx_dsn_guard_entry() {
+    let mode = std::env::var("NEXTEST_EXECUTION_MODE").ok();
+    let cmdline = read_proc_cmdline();
+    if is_discovery_phase(mode.as_deref(), cmdline.as_deref()) {
+        return;
+    }
     ensure_test_dsn();
+}
+
+/// 判断本次进程是否只处在「枚举用例清单」阶段。
+///
+/// 判据两条，任一命中即视为枚举：
+/// 1. `NEXTEST_EXECUTION_MODE=list`（cargo-nextest 列清单时会设置该变量）；
+/// 2. 命令行里带 `--list`（nextest 老版本与原生 libtest 的口径，兜底）。
+///
+/// 独立成纯函数是为了能单测：入参都是显式传入，不读环境。
+fn is_discovery_phase(mode: Option<&str>, cmdline: Option<&[u8]>) -> bool {
+    if mode.is_some_and(|m| m.eq_ignore_ascii_case("list")) {
+        return true;
+    }
+    cmdline.is_some_and(|raw| raw.split(|c| *c == 0).any(|arg| arg == b"--list"))
+}
+
+/// 读 `/proc/self/cmdline`（NUL 分隔）。init_array 阶段不能依赖 `std::env::args()`：
+/// 它的 `ARGV` 要到 `lang_start` 才填，早于 `main` 读不到。
+#[cfg(target_os = "linux")]
+fn read_proc_cmdline() -> Option<Vec<u8>> {
+    std::fs::read("/proc/self/cmdline").ok()
+}
+
+/// macOS/Windows 的 `std::env::args_os()` 不依赖 `lang_start` 初始化，可直接用；
+/// 但为保持入口逻辑一致且不引入平台分支复杂度，这里统一返回 None，
+/// 只靠 `NEXTEST_EXECUTION_MODE` 判定（nextest 在三个平台都会设置）。
+#[cfg(not(target_os = "linux"))]
+fn read_proc_cmdline() -> Option<Vec<u8>> {
+    None
 }
 
 /// 在测试文件模块级调用，确保本二进制启动时先执行 DSN 守卫。
@@ -323,6 +363,36 @@ mod tests {
         let out = mask_dsn("postgres://topems:topems_secret@localhost:5432/topems");
         assert!(!out.contains("topems_secret"));
         assert!(out.contains("topems:***@localhost:5432/topems"));
+    }
+
+    fn cmdline(args: &[&str]) -> Vec<u8> {
+        let mut out = Vec::new();
+        for a in args {
+            out.extend_from_slice(a.as_bytes());
+            out.push(0);
+        }
+        out
+    }
+
+    #[test]
+    fn discovery_phase_detects_nextest_env() {
+        assert!(is_discovery_phase(Some("list"), None));
+        assert!(is_discovery_phase(Some("LIST"), None));
+        assert!(!is_discovery_phase(Some("run"), None));
+        assert!(!is_discovery_phase(None, None));
+    }
+
+    #[test]
+    fn discovery_phase_detects_list_flag_in_cmdline() {
+        // nextest 列清单口径：<bin> --list --format terse
+        let raw = cmdline(&["topems_finance-abc", "--list", "--format", "terse"]);
+        assert!(is_discovery_phase(None, Some(raw.as_slice())));
+        // 真跑用例不带 --list，必须仍然强校验
+        let raw = cmdline(&["topems_finance-abc", "--exact", "tests::foo", "--nocapture"]);
+        assert!(!is_discovery_phase(None, Some(raw.as_slice())));
+        // 前缀相同的其它参数不能被误判
+        let raw = cmdline(&["bin", "--list-tests", "--format=terse"]);
+        assert!(!is_discovery_phase(None, Some(raw.as_slice())));
     }
 }
 

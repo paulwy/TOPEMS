@@ -814,6 +814,8 @@ jobs:
         run: cargo build -p topems-ai --bin mcp-stdio
 
       - name: Build tests with nextest
+        # 本步只做编译与 `--no-run` 准备，不连库、不跑用例；也不会因为 TEST_DATABASE_URL
+        # 还没导出而失败（列清单阶段的 DSN 守卫见下面「Run unit tests」step 的说明）。
         # 热 cache 35 分钟、冷编译 ~50 分钟（见 job 注释）；60 分钟只用来分「挂死」和「慢」。
         # 2026-12-24 补记：这条上限同时是**静默挂住**的分界。job 159201369344（ws06-01）
         # 编到 topems-server 之后 42 分钟零输出、残留 8 对 rustc+sccache 孤儿进程，最后撞
@@ -876,27 +878,23 @@ jobs:
         env:
           APP_ENV: test
         run: |
-          # [2026-12-26] 本步骤不提供测试库 DSN。job 级 GITHUB_ENV 已导出
-          # TEST_DATABASE_URL，源码里 `if std::env::var("TEST_DATABASE_URL").is_err() { skip }`
-          # 这类守卫会因此失效：schema 要到下一步 `Initialize test schema` 才回放，
-          # 直连库用例会在本步首条 INSERT 就 42P01。2026-12-25 实测（Rust Tests job
-          # 160329092496，ws06-02）：topems-rd 的 project_repository 三个用例报
-          # relation "rs.projects" does not exist，后续 7 条同类失败同样停在 step 18，
-          # 使 main 上 Rust Tests 全红。unset 后这些用例按既有守卫打印 SKIP，由后面的
-          # 集成步骤（schema 已初始化、--workspace --no-fail-fast）执行，覆盖面不减。
+          # 本步骤不提供测试库 DSN，且**不靠 unset 兜**：
+          # [2026-12-26 #2270] `Resolve postgres DSN` 只导出 TOPEMS_TEST_DSN，
+          # TEST_DATABASE_URL 延后到 `Initialize test schema` 之后才写进 $GITHUB_ENV，
+          # 所以走到本步时它天然为空，直连库用例按既有守卫打印 SKIP，不会 42P01。
+          # 下面的 `unset` 只是防回退：万一有人把导出挪回首步，这里也不会把没表的库塞给用例
+          # （2026-12-25 job 160329092496 就是这么红的：rd project_repository 三例 42P01）。
           unset TEST_DATABASE_URL
           ARGS="${{ steps.affected.outputs.args }}"
-          # 本步骤在 `Initialize test schema` 之前执行，业务表尚未回放：凡直连库的用例
-          # 都必须排除，否则首条 INSERT 即 42P01（relation "public.core_tenants" /
-          # "master_data.mdm_quality_rules" does not exist）。两类命名口径一起排：
+          # [2026-12-27] 列清单阶段不能在 .init_array 里硬性要求 TEST_DATABASE_URL：
+          # 守卫在进程启动即校验，而 nextest 起步会先让每个测试二进制跑 `--list`，
+          # 本步 DSN 为空 → 进程直接 SIGABRT（main run 52080291606 / job 161060519657 实测，
+          # `topems-finance --list … aborted with signal 6`）。lib/test-support 已对
+          # 「只枚举清单」放行（argv 含 --list 或 NEXTEST_EXECUTION_MODE=list），真跑仍强校验。
+          # 因此 `_db_tests` / `_integration` 两条命名过滤降级为**双保险**，不承担正确性：
           #   1) 用例模块名以 `_db_tests` 结尾（如 prepayment_voucher_db_tests）；
-          #   2) 测试二进制文件以 `_integration.rs` 结尾（如
-          #      svc/master-data/tests/mdm_crud_integration.rs）。
-          # 2026-12-25 实测（Rust Tests job 160044588806，ws08-01）：只排 `_db_tests` 时
-          # mdm_crud_integration 的 10 个质量规则用例在本步全部 500，因为 job 级
-          # GITHUB_ENV 已导出 TEST_DATABASE_URL，用例里的 require_test_db!() 不会跳过，
-          # 而表还不存在。这些二进制统一由后面的集成步骤（schema 已初始化、--workspace
-          # 全量 --no-fail-fast）执行，覆盖面不减；`--no-run` 编译阶段不受影响。
+          #   2) 测试二进制以 `_integration.rs` 结尾（如 svc/master-data/tests/mdm_crud_integration.rs）。
+          # 它们由后面的集成步骤（schema 已初始化、--workspace --no-fail-fast）执行，覆盖面不减。
           DB_FILTER='not (test(/_db_tests/) | binary(/_integration/))'
           if [ -n "$ARGS" ]; then
             # PR 收窄：只跑受影响包（本 job 虽挂 postgres/redis service，但 schema 尚未初始化）
