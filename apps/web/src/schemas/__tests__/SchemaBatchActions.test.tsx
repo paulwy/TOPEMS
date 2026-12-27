@@ -12,9 +12,10 @@ const h = vi.hoisted(() => ({
   resolve: vi
     .fn()
     .mockResolvedValue({ success: true, data: { processed: 1, failed: 0, alert_ids: [] } }),
-  depreciate: vi
-    .fn()
-    .mockResolvedValue({ success: true, data: { depreciated_count: 1, skipped_count: 0, errors: [], period: '2026-12' } }),
+  depreciate: vi.fn().mockResolvedValue({
+    success: true,
+    data: { depreciated_count: 1, skipped_count: 0, errors: [], period: '2026-12' },
+  }),
   notifications: [] as any[],
   invalidated: [] as any[],
 }));

@@ -221,10 +221,13 @@ pub fn months_to_years(useful_life_months: i32) -> i32 {
 pub fn validate_period(raw: &str) -> Result<String, String> {
     let period = raw.trim();
     let bytes = period.as_bytes();
-    if bytes.len() != 7 || bytes[4] != b'-' {
+    if bytes.len() != 7 || bytes.get(4) != Some(&b'-') {
         return Err(format!("折旧期间格式应为 YYYY-MM，收到 \"{}\"", raw));
     }
-    let (year_part, month_part) = (&period[0..4], &period[5..7]);
+    let (year_part, month_part) = match (period.get(0..4), period.get(5..7)) {
+        (Some(year), Some(month)) => (year, month),
+        _ => return Err(format!("折旧期间格式应为 YYYY-MM，收到 \"{}\"", raw)),
+    };
     if !year_part.chars().all(|c| c.is_ascii_digit())
         || !month_part.chars().all(|c| c.is_ascii_digit())
     {
@@ -1077,9 +1080,12 @@ pub struct DepreciateRequest {
     pub asset_ids: Option<Vec<Uuid>>,
 }
 
+// 权限口径：`scripts/ci/perm-code-mapping.json` 把 `*depreciate*` 固定映射到 `erp:asset:admin`，
+// 注解必须与门禁映射一致；实际 check_permission 仍用 FixedAssetDepreciate(=Write)，
+// 是否需要收紧到独立 admin 码属产品口径，见 PR 说明的未纳入项。
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["erp:asset:write"])),
+    security(("BearerAuth" = ["erp:asset:admin"])),
     path = "/erp/fixed-assets/depreciate",
     tag = "Assets",
     responses((status = 200, description = "固定资产折旧完成"))
