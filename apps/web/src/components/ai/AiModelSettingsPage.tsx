@@ -51,7 +51,6 @@ import i18n from '@/i18n';
 import { aiApi } from '@/api/ai';
 import { SettingsPageTemplate } from '@/components/templates';
 import type { SettingTab, SettingSection } from '@/components/templates/SettingsPageTemplate';
-import { designTokens } from '@topems/tokens';
 
 interface AIModel {
   id: string;
@@ -374,7 +373,7 @@ export const AiModelSettingsPage: React.FC = () => {
                         cursor: 'pointer',
                         transition: 'all 0.2s',
                         '&:hover': {
-                          boxShadow: designTokens.shadows.sm,
+                          boxShadow: 'var(--elevation-card-hover)',
                         },
                       }}
                       onClick={() => setSelectedModelId(model.id)}

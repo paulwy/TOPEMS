@@ -65,7 +65,7 @@ const ModuleCard = ({
         transition: 'all 0.3s',
         overflow: 'hidden',
         '&:hover': {
-          boxShadow: designTokens.shadows.sm,
+          boxShadow: 'var(--elevation-card-hover)',
           borderColor: 'divider',
           transform: 'scale(1.02)',
         },

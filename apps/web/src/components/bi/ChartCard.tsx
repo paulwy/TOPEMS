@@ -143,7 +143,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
       sx={{
         overflow: 'hidden',
         transition: 'all 0.3s ease',
-        '&:hover': { boxShadow: designTokens.shadows.sm },
+        '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
         border: bordered ? `1px solid ${designTokens.colors.action.hover}` : 'none',
         boxShadow: designTokens.shadows.none,
       }}

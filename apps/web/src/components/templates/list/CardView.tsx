@@ -11,7 +11,6 @@ import {
 } from '@mui/material';
 import { SkeletonLine, SkeletonStatValue, SkeletonTitle } from '../../common/SkeletonPrimitives';
 import type { CardViewConfig, CardViewAction } from './types';
-import { designTokens } from '@topems/tokens';
 
 interface CardViewProps<T = Record<string, unknown>> {
   data: T[];
@@ -215,7 +214,7 @@ export const CardView = React.memo(function CardView<T = unknown>({
                 cursor: onClick ? 'pointer' : 'default',
                 transition: 'box-shadow 0.2s',
                 '&:hover': {
-                  boxShadow: onClick ? designTokens.shadows.lg : designTokens.shadows.xs,
+                  boxShadow: onClick ? 'var(--elevation-card-hover)' : 'var(--elevation-xs)',
                 },
               }}
               onClick={onClick ? () => onClick(row) : undefined}

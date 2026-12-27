@@ -87,7 +87,7 @@ export const StatCardComponent: React.FC<StatCardType & { loading?: boolean }> =
         cursor: onClick ? 'pointer' : 'default',
         transition: 'transform 0.2s, box-shadow 0.2s',
         '&:hover': onClick
-          ? { transform: 'translateY(-2px)', boxShadow: designTokens.shadows.lg }
+          ? { transform: 'translateY(-2px)', boxShadow: 'var(--elevation-card-hover)' }
           : {},
       }}
       onClick={onClick}

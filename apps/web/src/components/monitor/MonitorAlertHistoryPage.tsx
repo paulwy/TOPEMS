@@ -31,7 +31,6 @@ import { monitorApi, type Alert, type AlertQueryParams } from '@/api/monitor';
 import { alertHistorySchema } from '@/schemas/monitor';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { semanticTileSx } from '@/theme/semanticTile';
-import { designTokens } from '@topems/tokens';
 
 const CRUD_QUERY_KEY = ['monitor_alert_history'];
 const METRIC_FILTER_OPTIONS = [
@@ -117,7 +116,7 @@ const renderStatsCards = (rows: Record<string, unknown>[], total: number): React
           key={item.id}
           sx={{
             transition: 'all 0.2s',
-            '&:hover': { boxShadow: designTokens.shadows.sm },
+            '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
           }}
         >
           <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>

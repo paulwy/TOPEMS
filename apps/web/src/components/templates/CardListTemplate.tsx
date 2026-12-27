@@ -569,7 +569,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
           cursor: onCardClick ? 'pointer' : 'default',
           transition: 'all 0.2s ease',
           '&:hover': {
-            boxShadow: onCardClick ? designTokens.shadows.lg : designTokens.shadows.xs,
+            boxShadow: onCardClick ? 'var(--elevation-card-hover)' : 'var(--elevation-xs)',
             transform: onCardClick ? 'translateY(-2px)' : 'none',
           },
           height: fixedCardHeight,

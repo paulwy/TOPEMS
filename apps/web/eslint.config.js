@@ -273,6 +273,8 @@ export default [
       'topems-design/no-hardcoded-hex': 'warn',
       'topems-design/no-hardcoded-spacing': 'warn',
       'topems-design/no-numeric-shadow': 'error', // 阴影只走 --elevation-* / designTokens.shadows，禁用 MUI 数字阶梯
+      // 悬停态只表达「抬起来」一个语义，档位取值会让同一套卡片出现 xs..2xl 五种强度
+      'topems-design/no-tier-shadow-hover': 'error',
     },
   },
   {

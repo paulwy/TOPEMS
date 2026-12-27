@@ -277,6 +277,29 @@ fontFamily: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe U
 <Box sx={{ boxShadow: 2 }} />
 ```
 
+#### 语义层级（第 26 轮落地，优先用这一组）
+
+档位只回答「影子多深」，语义令牌回答「这块面是什么」。业务代码一律用下面这一组，
+档位令牌只在 `theme.ts` 内部做映射：
+
+| 语义令牌 | 指向档位 | 用在哪 |
+|---|---|---|
+| `--elevation-card` | 站点自定义双段 | 静置卡片 |
+| `--elevation-card-hover` | 同上的加强版 | 可点击卡片 `&:hover` |
+| `--elevation-control` / `-control-hover` | `sm` / `md` | 实心按钮、可切换控件 |
+| `--elevation-dropdown` | `lg` | Popover / Menu / Select / Autocomplete |
+| `--elevation-tooltip` | `sm` | Tooltip / 图表悬浮框 |
+| `--elevation-drawer` | `xl` | 抽屉 |
+| `--elevation-dialog` | 站点自定义双段重投影 | 对话框 / 模态框 |
+| `--elevation-command-palette` | `2xl` | 命令面板 |
+
+```tsx
+// ✅ 悬停只表达「抬起来」一个语义
+<Card sx={{ '&:hover': { boxShadow: 'var(--elevation-card-hover)' } }} />
+// ❌ 规则 topems-design/no-tier-shadow-hover 会判红：不要在这里挑 sm / md / 2xl
+<Card sx={{ '&:hover': { boxShadow: designTokens.shadows['2xl'] } }} />
+```
+
 #### 暗色模式阴影（darkShadows）
 
 暗色模式使用更高的 alpha 值，以确保在深色背景上清晰可见：

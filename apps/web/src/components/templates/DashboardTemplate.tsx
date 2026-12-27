@@ -53,7 +53,6 @@ import type {
 import { getColumns } from '@/schema-dsl';
 
 import { CACHE_DURATIONS } from '@/lib/reactQuery';
-import { designTokens } from '@topems/tokens';
 
 // ============ 图标解析 ============
 
@@ -204,7 +203,7 @@ export const StatCard: React.FC<StatCardConfig> = ({
         transition: 'transform 0.2s, box-shadow 0.2s',
         '&:hover': {
           transform: 'translateY(-2px)',
-          boxShadow: designTokens.shadows.md,
+          boxShadow: 'var(--elevation-card-hover)',
         },
       }}
     >
@@ -1039,7 +1038,9 @@ export const DashboardTemplate: React.FC<DashboardTemplateProps> = ({
                         cursor: action.disabled ? 'default' : 'pointer',
                         opacity: action.disabled ? 0.6 : 1,
                         transition: 'box-shadow 0.15s ease',
-                        '&:hover': action.disabled ? {} : { boxShadow: designTokens.shadows.sm },
+                        '&:hover': action.disabled
+                          ? {}
+                          : { boxShadow: 'var(--elevation-card-hover)' },
                       }}
                       onClick={action.disabled ? undefined : action.onClick}
                       role={action.onClick ? 'button' : undefined}

@@ -478,7 +478,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
                     borderRadius: 'var(--radius-md, 8px)',
                     overflow: 'hidden',
                     cursor: 'pointer',
-                    '&:hover': { boxShadow: designTokens.shadows.sm },
+                    '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
                   }}
                 >
                   {record.thumbnail_url ? (

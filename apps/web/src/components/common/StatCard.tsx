@@ -469,7 +469,7 @@ export const StatCardBase: React.FC<StatCardBaseProps> = ({
         transform: isPressed ? 'scale(0.98)' : 'scale(1)',
         '&:hover': onClick
           ? {
-              boxShadow: designTokens.shadows.lg,
+              boxShadow: 'var(--elevation-card-hover)',
               transform: isPressed ? 'scale(0.98)' : 'translateY(-2px)',
             }
           : {},
@@ -859,7 +859,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
       sx={{
         overflow: 'hidden',
         transition: 'all 0.3s',
-        '&:hover': { boxShadow: designTokens.shadows.md },
+        '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
         ...sx,
       }}
     >

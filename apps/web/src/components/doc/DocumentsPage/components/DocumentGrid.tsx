@@ -4,7 +4,6 @@ import { Folder, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { DisplayItem, FileItem } from '../types';
 import FileCard from './FileCard';
-import { designTokens } from '@topems/tokens';
 
 interface DocumentGridProps {
   items: DisplayItem[];
@@ -50,7 +49,7 @@ const DocumentGrid: React.FC<DocumentGridProps> = ({
             key={item.id}
             onClick={() => onFolderSelect(item.id)}
             sx={{
-              '&:hover': { boxShadow: designTokens.shadows['2xl'] },
+              '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
               transition: 'box-shadow 0.2s',
               cursor: 'pointer',
             }}

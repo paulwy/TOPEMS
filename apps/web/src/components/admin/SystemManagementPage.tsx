@@ -175,7 +175,7 @@ const SystemManagementPage: React.FC<SystemManagementPageProps> = ({ onNavigate:
                     bgcolor: 'background.paper',
                     borderRadius: 'var(--radius-lg, 12px)',
                     boxShadow: designTokens.shadows.xs,
-                    '&:hover': { boxShadow: designTokens.shadows.md },
+                    '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
                     cursor: 'pointer',
                     transition: 'all 0.2s',
                   }}

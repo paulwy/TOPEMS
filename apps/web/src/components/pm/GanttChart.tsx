@@ -323,7 +323,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
                       px: 2,
                       cursor: 'pointer',
                       transition: 'all',
-                      '&:hover': { boxShadow: designTokens.shadows.md },
+                      '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
                       left: `${48 + getDayOffset(phase.start_date) * (zoom / 100) * 20}px`,
                       width: `${getBarWidth(phase.start_date, phase.end_date) * (zoom / 100) * 20 - 4}px`,
                       backgroundColor:
