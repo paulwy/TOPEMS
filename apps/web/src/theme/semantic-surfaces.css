@@ -135,6 +135,7 @@
   --elevation-dropdown: var(--elevation-lg);
   --elevation-tooltip: var(--elevation-sm);
   --elevation-drawer: var(--elevation-xl);
+  --elevation-panel: var(--elevation-lg);
   --elevation-command-palette: var(--elevation-2xl);
   /* 控件（按钮、可切换的 chip）的静置/悬停：与卡片是两个面类，强度也更轻 */
   --elevation-control: var(--elevation-sm);

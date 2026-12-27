@@ -93,7 +93,7 @@ export const StatisticsCards: React.FC<StatisticsCardsProps> = ({
           sx={{
             borderRadius: 'var(--radius-md, 8px)',
             p: 4,
-            boxShadow: designTokens.shadows.xs,
+            boxShadow: 'var(--elevation-card)',
             border: 1,
             borderColor: 'divider',
           }}

@@ -81,7 +81,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
         top: 16,
         left: 16,
         borderRadius: 'var(--radius-lg, 12px)',
-        boxShadow: designTokens.shadows.sm,
+        boxShadow: 'var(--elevation-panel)',
         overflow: 'hidden',
       }}
     >

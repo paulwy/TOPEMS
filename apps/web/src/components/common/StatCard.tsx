@@ -931,10 +931,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
                       borderRadius: 'var(--radius-xs, 2px)',
                       bgcolor: activeChartType === type ? 'background.paper' : 'transparent',
                       color: activeChartType === type ? 'primary.main' : 'text.secondary',
-                      boxShadow:
-                        activeChartType === type
-                          ? designTokens.shadows.xs
-                          : designTokens.shadows.none,
+                      boxShadow: activeChartType === type ? 'var(--elevation-control)' : 'none',
                     }}
                   >
                     {chartTypeIcons[type]}

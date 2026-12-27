@@ -78,6 +78,7 @@ describe('semantic-surfaces.css 状态色令牌', () => {
     '--elevation-dropdown',
     '--elevation-tooltip',
     '--elevation-drawer',
+    '--elevation-panel',
     '--elevation-command-palette',
     '--elevation-control',
     '--elevation-control-hover',
@@ -115,6 +116,8 @@ describe('semantic-surfaces.css 状态色令牌', () => {
       ['--elevation-dropdown', '--elevation-lg'],
       ['--elevation-tooltip', '--elevation-sm'],
       ['--elevation-drawer', '--elevation-xl'],
+      // 浮在地图/画布之上的工具面板：比卡片重一档，比抽屉轻一档
+      ['--elevation-panel', '--elevation-lg'],
       ['--elevation-command-palette', '--elevation-2xl'],
       ['--elevation-control', '--elevation-sm'],
       ['--elevation-control-hover', '--elevation-md'],

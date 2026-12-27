@@ -26,7 +26,7 @@ const DetailsPanel: React.FC<DetailsPanelProps> = ({ selectedItem, onClose }) =>
         width: '320px',
         backgroundColor: 'background.paper',
         borderRadius: 'var(--radius-lg, 12px)',
-        boxShadow: designTokens.shadows.xl,
+        boxShadow: 'var(--elevation-panel)',
         overflow: 'hidden',
         border: '1px solid var(--divider)',
       }}

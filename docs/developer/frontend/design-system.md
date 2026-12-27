@@ -112,7 +112,7 @@ npx tsx scripts/generate-tokens.ts
 |---|---|
 | 表面层 `--surface-*`、渐变色块前景 `--surface-on-accent` / `--text-on-accent-muted` | `theme/semantic-surfaces.css` |
 | 主题翻转色：`--bg-primary/-elevated`、`--text-primary/-secondary/-tertiary/-disabled/-inverse`、`--border-default/-active`、`--divider`、`--success/-warning/-error/-info-text`、`--*-500`、`--accent-*` 别名 | 同上（本轮从 redesign-tokens 迁入） |
-| 阴影：`--elevation-card/-card-hover/-control/-control-hover/-dropdown/-tooltip/-drawer/-dialog/-command-palette/-xs..3xl/-float/-inner/-glow`、`--shadow-side/-topbar`；`--shadow-sm..xl` 由 `generated-tokens.css` 转发 `--elevation-*` | 同上 / 入口生成文件 |
+| 阴影：`--elevation-card/-card-hover/-control/-control-hover/-dropdown/-panel/-tooltip/-drawer/-dialog/-command-palette/-xs..3xl/-float/-inner/-glow`、`--shadow-side/-topbar`；`--shadow-sm..xl` 由 `generated-tokens.css` 转发 `--elevation-*` | 同上 / 入口生成文件 |
 | 字体：`--text-xs..4xl`、`--font-ui/-brand/-normal/-medium/-semibold/-bold`、`--leading-none/-tight`、`--tracking-tight/-wide/-wider` | 同上 |
 | 布局与层级：`--topbar-height`、`--siderail-width/-expanded-width`、`--z-modal-backdrop`、`--z-toast`、`--layout-*` | 同上 |
 | 色阶扩展：`--amber-50/100/200/300/800/900`、`--cyan-100/200/300/800/900`、`--bg-secondary`、`--border-hover`、`--glow-amber/-cyan*`、间距/圆角/动效/`--z-*` | `theme/redesign-tokens.css`（只有 redesign 页面用得到） |
@@ -133,6 +133,7 @@ npx tsx scripts/generate-tokens.ts
 | `--elevation-card-hover` | 同上的加强版 | 可点击卡片的 `&:hover`（唯一允许的悬停投影） |
 | `--elevation-control` / `--elevation-control-hover` | `sm` / `md` | 实心按钮、可切换控件的静置/悬停 |
 | `--elevation-dropdown` | `lg` | Popover、Menu、Select、Autocomplete 的浮层 |
+| `--elevation-panel` | `lg` | 浮在地图 / 画布 / 表格之上的工具面板（图层树、属性面板、轨迹播放器、图例统计卡） |
 | `--elevation-tooltip` | `sm` | Tooltip、图表悬浮框、测量浮标 |
 | `--elevation-drawer` | `xl` | 抽屉（`MuiDrawer` / 自定义 Drawer） |
 | `--elevation-dialog` | 站点自定义双段重投影 | 对话框、模态框 |
@@ -149,6 +150,11 @@ npx tsx scripts/generate-tokens.ts
    统一 `var(--elevation-card-hover)`。反例是第 26 轮之前：同一套卡片悬停同时出现 xs / sm / md /
    lg / 2xl 五种强度，`FileCard`、`ProjectTemplateCard` 用 2xl（25px 偏移、50px 模糊），
    `MonitorAlertsPage` 只给 sm——看起来像两种交互。
+3. `topems-design/no-tier-shadow-on-surface`：`Card` / `MuiCard` / `Paper` / `IconButton` 的
+   `sx.boxShadow` 里禁止按档位取（静置和条件表达式都算）。反例是第 27 轮之前的地图页：
+   同一块工具面板在 `LayerPanel` / `Toolbar` / `DetailsPanel` / `TrackPlayer` 分别写 xs / sm / md /
+   lg / xl / 2xl 六种，圆形地图控件在 5 个文件里写 xs / sm / md 三种，面板之间看不出层级。
+   允许 `boxShadow: 'none'`（刻意的平面卡，靠边框分界）。
 
 `theme.shadows` 的 0..24 阶梯仍在（MUI 内部按 `elevation={n}` 取），但修正了两处错位：
 下标 8（Menu / Popover / Select / Autocomplete 的默认档）原本映射到 `inner`，而内阴影在浮层上

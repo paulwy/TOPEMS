@@ -412,10 +412,117 @@ const noTierShadowHover = {
   },
 };
 
+
+/**
+ * no-tier-shadow-on-surface：在「面」和「控件」元素上不要再手写档位阴影。
+ *
+ * 名单：`Card` / `MuiCard` / `Paper` / `IconButton`。这四类元素的投影已经在 theme 层
+ * 按面类钉死（Card = --elevation-card，Paper 浮层 = --elevation-panel，IconButton =
+ * --elevation-control），业务里再写 `designTokens.shadows.xs/sm/...` 就会把这些语义覆盖掉：
+ * 第 27 轮之前地图页同时存在 15 种写法（同一个工具面板在 xs / sm / md / lg / xl / 2xl
+ * 之间飘），圆形控件也是 xs / sm / md 三种。
+ */
+const noTierShadowOnSurface = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: '卡片/面板/图标按钮上禁止手写档位阴影，改用 --elevation-card / -panel / -control',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      tierOnSurface:
+        '{{ tag }} 上不要手写档位阴影（{{ value }}）：卡片面用 var(--elevation-card)，浮层面板用 var(--elevation-panel)，图标按钮用 var(--elevation-control)。',
+    },
+  },
+  create(context) {
+    const SURFACES = new Set(['Card', 'MuiCard', 'Paper', 'IconButton']);
+    const stack = [];
+
+    function surfaceTag() {
+      for (let i = stack.length - 1; i >= 0; i -= 1) {
+        const frame = stack[i];
+        if (frame.kind === 'attr' && frame.name !== 'sx') return null;
+        if (frame.kind === 'tag') return frame.name;
+      }
+      return null;
+    }
+
+    function tierOf(node) {
+      if (!node) return null;
+      switch (node.type) {
+        case 'ConditionalExpression':
+          return tierOf(node.consequent) || tierOf(node.alternate);
+        case 'LogicalExpression':
+          return tierOf(node.left) || tierOf(node.right);
+        case 'TSAsExpression':
+        case 'TSNonNullExpression':
+        case 'ParenthesizedExpression':
+          return tierOf(node.expression);
+        case 'MemberExpression': {
+          const obj = node.object;
+          if (!obj || obj.type !== 'MemberExpression') return null;
+          if (!obj.property || obj.property.name !== 'shadows') return null;
+          if (node.computed) {
+            return node.property && node.property.type === 'Literal'
+              ? String(node.property.value)
+              : null;
+          }
+          return node.property && node.property.name;
+        }
+        default:
+          return null;
+      }
+    }
+
+    return {
+      JSXOpeningElement(node) {
+        const name = node.name && (node.name.name || (node.name.property && node.name.property.name));
+        stack.push({ kind: 'tag', name: typeof name === 'string' ? name : null });
+      },
+      'JSXOpeningElement:exit'() {
+        stack.pop();
+      },
+      JSXAttribute(node) {
+        const name = node.name && node.name.name;
+        stack.push({ kind: 'attr', name });
+      },
+      'JSXAttribute:exit'() {
+        stack.pop();
+      },
+      Property(node) {
+        const keyName = node.computed
+          ? null
+          : node.key && (node.key.name !== undefined ? node.key.name : node.key.value);
+        if (keyName === 'boxShadow') {
+          const tag = surfaceTag();
+          if (tag && SURFACES.has(tag)) {
+            const tier = tierOf(node.value);
+            if (tier) {
+              context.report({
+                node: node.value,
+                messageId: 'tierOnSurface',
+                data: { tag, value: 'designTokens.shadows.' + tier },
+              });
+            }
+          }
+        }
+        stack.push({ kind: 'prop' });
+      },
+      'Property:exit'() {
+        stack.pop();
+      },
+    };
+  },
+};
+
 module.exports = {
   rules: {
     'no-numeric-shadow': noNumericShadow,
     'no-tier-shadow-hover': noTierShadowHover,
+    'no-tier-shadow-on-surface': noTierShadowOnSurface,
     'no-hardcoded-colors': noHardcodedColors,
     'no-hardcoded-hex': noHardcodedHex,
     'no-hardcoded-spacing': noHardcodedSpacing,

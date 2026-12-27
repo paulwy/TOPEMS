@@ -37,7 +37,7 @@ const MapControls: React.FC<MapControlsProps> = ({
           p: 2,
           bgcolor: 'background.paper',
           borderRadius: 'var(--radius-lg, 12px)',
-          boxShadow: designTokens.shadows.sm,
+          boxShadow: 'var(--elevation-control)',
           '&:hover': { bgcolor: 'action.hover' },
         }}
         aria-label={i18n.t('gis.map_controls.k0')}
@@ -54,7 +54,7 @@ const MapControls: React.FC<MapControlsProps> = ({
           p: 2,
           bgcolor: 'background.paper',
           borderRadius: 'var(--radius-lg, 12px)',
-          boxShadow: designTokens.shadows.sm,
+          boxShadow: 'var(--elevation-control)',
           '&:hover': { bgcolor: 'action.hover' },
         }}
         aria-label={i18n.t('gis.map_controls.k2')}
@@ -72,7 +72,7 @@ const MapControls: React.FC<MapControlsProps> = ({
             p: 2,
             bgcolor: 'background.paper',
             borderRadius: 'var(--radius-lg, 12px)',
-            boxShadow: designTokens.shadows.sm,
+            boxShadow: 'var(--elevation-control)',
             '&:hover': { bgcolor: 'action.hover' },
           }}
           aria-label={i18n.t('gis.map_controls.k4')}
