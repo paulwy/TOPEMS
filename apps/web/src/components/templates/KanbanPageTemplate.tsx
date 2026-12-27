@@ -2,6 +2,7 @@ import { designTokens } from '@topems/tokens';
 import { iconSm, iconMd } from '../sharedStyles';
 import React, { useState, useCallback, useMemo } from 'react';
 import type { BoxProps } from '@mui/material';
+import { SkeletonBlock } from '../common/SkeletonPrimitives';
 import {
   Box,
   Paper,
@@ -12,7 +13,6 @@ import {
   Tooltip,
   Avatar,
   Badge,
-  Skeleton,
   useTheme,
   useMediaQuery,
 } from '@mui/material';
@@ -725,11 +725,11 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
           <Box sx={{ p: 1, overflow: 'auto', flex: 1, minHeight: 200 }}>
             {loading ? (
               Array.from({ length: 3 }).map((_, index) => (
-                <Skeleton
+                <SkeletonBlock
                   key={index}
-                  variant='rectangular'
                   height={80}
-                  sx={{ borderRadius: 'var(--radius-md, 8px)', mb: 1 }}
+                  radius='md'
+                  sx={{ mb: 1 }}
                 />
               ))
             ) : isCollapsed ? (

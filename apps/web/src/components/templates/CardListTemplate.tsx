@@ -17,13 +17,13 @@ import {
   FormControl,
   InputLabel,
   Chip,
-  Skeleton,
   Tooltip,
   Pagination,
   Collapse,
   useTheme,
   Button,
 } from '@mui/material';
+import { SkeletonBlock } from '../common/SkeletonPrimitives';
 import { alpha } from '@mui/material/styles';
 import i18n from '@/i18n';
 import { PageSizeSelect } from '@/components/ui/data/PageSizeSelect';
@@ -975,10 +975,10 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
                 }}
               >
                 {[1, 2, 3, 4, 5, 6].map((i) => (
-                  <Skeleton
+                  <SkeletonBlock
                     key={i}
                     height={200}
-                    sx={{ borderRadius: 'var(--radius-lg, 12px)' }}
+                    radius='lg'
                   />
                 ))}
               </Box>

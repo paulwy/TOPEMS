@@ -9,9 +9,9 @@ import {
   TextField,
   Button,
   Paper,
-  Skeleton,
   useTheme,
 } from '@mui/material';
+import { SkeletonLine } from '../common/SkeletonPrimitives';
 import {
   Ticket as TicketIcon,
   AlertTriangle,
@@ -503,8 +503,7 @@ const TicketCenterPage: React.FC = () => {
                   sx={{ fontWeight: 700, minHeight: 28 }}
                 >
                   {statsPending ? (
-                    <Skeleton
-                      variant='text'
+                    <SkeletonLine
                       width={36}
                       sx={{ mx: 0 }}
                     />

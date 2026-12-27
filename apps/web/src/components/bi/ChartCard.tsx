@@ -24,12 +24,12 @@ import {
   CardContent,
   Menu,
   MenuItem,
-  Skeleton,
   Typography,
   Chip,
   Box,
   Button,
 } from '@mui/material';
+import { SkeletonLine, SkeletonBlock } from '../common/SkeletonPrimitives';
 import { designTokens } from '@topems/tokens';
 
 type ChartType = 'bar' | 'line' | 'area' | 'pie' | 'histogram' | 'gauge' | 'scatter' | 'radar';
@@ -272,9 +272,10 @@ export const ChartCard: React.FC<ChartCardProps> = ({
       <CardContent sx={{ padding: 24 }}>
         {loading ? (
           <div className={styles.il6}>
-            <Skeleton sx={{ width: '33%', height: 16 }} />
-            <Skeleton
-              sx={{ width: '100%', height: height - 40, borderRadius: 'var(--radius-md, 8px)' }}
+            <SkeletonLine width='33%' />
+            <SkeletonBlock
+              height={height - 40}
+              radius='md'
             />
           </div>
         ) : error ? (
