@@ -158,6 +158,49 @@ fn normalize_page_size(raw: Option<i64>) -> i64 {
     raw.unwrap_or(20).clamp(1, 100)
 }
 
+/// 预警规则与记录表允许的 alert_type（与实时计算口径保持一致）。
+const ALERT_TYPES: [&str; 5] = [
+    "below_min",
+    "above_max",
+    "reorder_needed",
+    "out_of_stock",
+    "expiry",
+];
+
+/// 严重度枚举。
+const SEVERITIES: [&str; 3] = ["critical", "warning", "info"];
+
+/// 枚举字段归一：trim + 小写后必须落在允许集合内，否则给出可读的 400 文案。
+fn normalize_choice(raw: &str, allowed: &[&str], field: &str) -> Result<String, String> {
+    let value = raw.trim().to_ascii_lowercase();
+    if allowed.contains(&value.as_str()) {
+        Ok(value)
+    } else {
+        Err(format!(
+            "{field} 取值非法：{}，可选 {}",
+            raw,
+            allowed.join("/")
+        ))
+    }
+}
+
+/// 可选文本归一：trim 后空串视为未填，避免 "" 与 NULL 混用。
+fn normalize_optional_text(raw: Option<&str>) -> Option<String> {
+    raw.map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
+/// 阈值校验：必须是有限数值且非负（NaN 参与比较恒假，负数阈值无业务含义）。
+fn validate_threshold(value: f64) -> Result<f64, String> {
+    if !value.is_finite() {
+        Err("阈值必须是有限数值".to_string())
+    } else if value < 0.0 {
+        Err("阈值不能为负数".to_string())
+    } else {
+        Ok(value)
+    }
+}
 /// NUMERIC 列 → Option<f64>：列缺失或为 NULL 都返回 None，不 panic。
 fn opt_decimal(row: &sqlx::postgres::PgRow, col: &str) -> Option<f64> {
     row.try_get::<Option<bigdecimal::BigDecimal>, _>(col)
@@ -827,9 +870,16 @@ pub async fn list_alert_rules(
         Ok(_) => {}
         Err(e) => return e.0,
     }
-    let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
+    let page = normalize_page(params.page);
+    let page_size = normalize_page_size(params.page_size);
     let offset = (page - 1) * page_size;
+    // 搜索词 trim + 转义：原实现直接 format!("%{}%")，% / _ 会被当通配符。
+    let search_pattern = params.search.as_deref().and_then(like_pattern);
+    let alert_type = params
+        .alert_type
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
 
     let result = sqlx::query(only_own_schema_query!(
         "wms",
@@ -841,12 +891,12 @@ pub async fn list_alert_rules(
           AND ($1::text IS NULL OR rule_name ILIKE $1)
           AND ($2::text IS NULL OR alert_type = $2)
           AND tenant_id = $5::uuid
-        ORDER BY created_at DESC
+        ORDER BY created_at DESC, id
         LIMIT $3 OFFSET $4
         "#
     ))
-    .bind(params.search.as_deref().map(|s| format!("%{}%", s)))
-    .bind(params.alert_type.as_deref())
+    .bind(&search_pattern)
+    .bind(alert_type)
     .bind(page_size)
     .bind(offset)
     .bind(tenant)
@@ -855,7 +905,8 @@ pub async fn list_alert_rules(
 
     match result {
         Ok(rules) => {
-            let total = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+            // COUNT 失败必须报错：原实现 unwrap_or_else(|_| 0) 会把「查不到」伪装成「没有数据」。
+            let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                 "wms",
                 r#"
                 SELECT COUNT(*) FROM wms.inventory_alert_rules
@@ -864,15 +915,20 @@ pub async fn list_alert_rules(
                   AND tenant_id = $3::uuid
                 "#
             ))
-            .bind(params.search.as_deref().map(|s| format!("%{}%", s)))
-            .bind(params.alert_type.as_deref())
+            .bind(&search_pattern)
+            .bind(alert_type)
             .bind(tenant)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or_else(|e| {
-                tracing::warn!(error = %e, "total 统计失败，按 0 展示");
-                0
-            });
+            {
+                Ok(total) => total,
+                Err(e) => {
+                    tracing::error!("统计预警规则总数失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "获取预警规则列表失败".to_string(),
+                    ));
+                }
+            };
 
             let rules_json: Vec<serde_json::Value> = rules
                 .iter()
@@ -909,7 +965,6 @@ pub async fn list_alert_rules(
         }
     }
 }
-
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:alert:read"])),
@@ -935,6 +990,26 @@ pub async fn create_alert_rule(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    // 入参校验：原实现不校验任何字段，空规则名 / 非法枚举 / NaN 阈值会直接落库。
+    let rule_name = match normalize_optional_text(Some(req.rule_name.as_str())) {
+        Some(name) => name,
+        None => return ApiResponse::bad_request("规则名称不能为空"),
+    };
+    let alert_type = match normalize_choice(&req.alert_type, &ALERT_TYPES, "alert_type") {
+        Ok(value) => value,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let severity = match normalize_choice(&req.severity, &SEVERITIES, "severity") {
+        Ok(value) => value,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let threshold_value = match validate_threshold(req.threshold_value) {
+        Ok(value) => value,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let material_code = normalize_optional_text(req.material_code.as_deref());
+    let remarks = normalize_optional_text(req.remarks.as_deref());
+
     let request_data = serde_json::to_value(&req).ok();
     let id = Uuid::new_v4();
     let now = Utc::now();
@@ -999,14 +1074,14 @@ pub async fn create_alert_rule(
         "#
     ))
     .bind(id)
-    .bind(&req.rule_name)
-    .bind(&req.alert_type)
+    .bind(&rule_name)
+    .bind(&alert_type)
     .bind(req.warehouse_id)
-    .bind(&req.material_code)
-    .bind(req.threshold_value)
-    .bind(&req.severity)
+    .bind(&material_code)
+    .bind(threshold_value)
+    .bind(&severity)
     .bind(req.enabled.unwrap_or(true))
-    .bind(&req.remarks)
+    .bind(&remarks)
     .bind(now)
     .bind(now)
     .bind(tenant_id)
@@ -1163,6 +1238,36 @@ pub async fn update_alert_rule(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    // 部分更新同样要校验：空串不能把规则名 / 枚举写成 ""，阈值不能是 NaN 或负数。
+    let rule_name = match normalize_optional_text(req.rule_name.as_deref()) {
+        Some(name) => Some(name),
+        None if req.rule_name.is_some() => return ApiResponse::bad_request("规则名称不能为空"),
+        None => None,
+    };
+    let alert_type = match req.alert_type.as_deref() {
+        Some(raw) => match normalize_choice(raw, &ALERT_TYPES, "alert_type") {
+            Ok(value) => Some(value),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
+    };
+    let severity = match req.severity.as_deref() {
+        Some(raw) => match normalize_choice(raw, &SEVERITIES, "severity") {
+            Ok(value) => Some(value),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
+    };
+    let threshold_value = match req.threshold_value {
+        Some(raw) => match validate_threshold(raw) {
+            Ok(value) => Some(value),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
+    };
+    // 备注传空串表示清空（对应 SQL 的 NULLIF），传 null / 不传表示保持原值。
+    let remarks = req.remarks.as_deref().map(str::trim).map(str::to_string);
+
     let request_data = serde_json::to_value(&req).ok();
     let now = Utc::now();
 
@@ -1175,20 +1280,20 @@ pub async fn update_alert_rule(
             threshold_value = COALESCE($4, threshold_value),
             severity = COALESCE($5, severity),
             enabled = COALESCE($6, enabled),
-            remarks = COALESCE($7, remarks),
+            remarks = CASE WHEN $7::text IS NULL THEN remarks ELSE NULLIF($7, '') END,
             updated_at = $8
-        WHERE id = $1
+        WHERE id = $1 AND deleted_at IS NULL
         RETURNING id, rule_name, alert_type, warehouse_id, material_code,
                   threshold_value::float8, severity, enabled, remarks, created_at, updated_at
         "#
     ))
     .bind(id)
-    .bind(&req.rule_name)
-    .bind(&req.alert_type)
-    .bind(req.threshold_value)
-    .bind(&req.severity)
+    .bind(rule_name)
+    .bind(alert_type)
+    .bind(threshold_value)
+    .bind(severity)
     .bind(req.enabled)
-    .bind(&req.remarks)
+    .bind(remarks)
     .bind(now)
     .fetch_one(&mut **txn)
     .await;
@@ -1291,7 +1396,8 @@ pub async fn delete_alert_rule(
 
     let result = sqlx::query(only_own_schema_query!(
         "wms",
-        "UPDATE wms.inventory_alert_rules SET deleted_at = NOW() WHERE id = $1"
+        "UPDATE wms.inventory_alert_rules SET deleted_at = NOW()
+         WHERE id = $1 AND deleted_at IS NULL"
     ))
     .bind(id)
     .execute(&mut **txn)
@@ -1377,9 +1483,25 @@ pub async fn list_alert_records(
         Ok(_) => {}
         Err(e) => return e.0,
     }
-    let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
+    let page = normalize_page(params.page);
+    let page_size = normalize_page_size(params.page_size);
     let offset = (page - 1) * page_size;
+    // 过滤值统一 trim；"all" 视为不过滤（前端「全部」选项会原样传上来）。
+    let alert_type = params
+        .alert_type
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && *s != "all");
+    let severity = params
+        .severity
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && *s != "all");
+    let status = params
+        .status
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && *s != "all");
 
     let result = sqlx::query(only_own_schema_query!(
         "wms",
@@ -1395,13 +1517,13 @@ pub async fn list_alert_records(
           AND ($3::text IS NULL OR status = $3)
           AND ($4::uuid IS NULL OR warehouse_id = $4)
           AND tenant_id = $7::uuid
-        ORDER BY created_at DESC
+        ORDER BY created_at DESC, id
         LIMIT $5 OFFSET $6
         "#
     ))
-    .bind(params.alert_type.as_deref())
-    .bind(params.severity.as_deref())
-    .bind(params.status.as_deref())
+    .bind(alert_type)
+    .bind(severity)
+    .bind(status)
     .bind(params.warehouse_id)
     .bind(page_size)
     .bind(offset)
@@ -1411,7 +1533,7 @@ pub async fn list_alert_records(
 
     match result {
         Ok(records) => {
-            let total = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+            let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                 "wms",
                 r#"
                 SELECT COUNT(*) FROM wms.inventory_alert_records
@@ -1423,17 +1545,22 @@ pub async fn list_alert_records(
                   AND tenant_id = $5::uuid
                 "#
             ))
-            .bind(params.alert_type.as_deref())
-            .bind(params.severity.as_deref())
-            .bind(params.status.as_deref())
+            .bind(alert_type)
+            .bind(severity)
+            .bind(status)
             .bind(params.warehouse_id)
             .bind(tenant)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or_else(|e| {
-                tracing::warn!(error = %e, "total 统计失败，按 0 展示");
-                0
-            });
+            {
+                Ok(total) => total,
+                Err(e) => {
+                    tracing::error!("统计预警记录总数失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "获取预警记录列表失败".to_string(),
+                    ));
+                }
+            };
 
             let records_json: Vec<serde_json::Value> = records
                 .iter()
@@ -1474,7 +1601,6 @@ pub async fn list_alert_records(
         }
     }
 }
-
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:alert:read"])),
@@ -1583,12 +1709,16 @@ pub async fn confirm_alert_record(
             status = 'confirmed',
             remarks = COALESCE(remarks || ' | ' || $2, $2),
             updated_at = $3
-        WHERE id = $1
+        WHERE id = $1 AND deleted_at IS NULL AND status <> 'confirmed'
         RETURNING *
         "#
     ))
     .bind(id)
-    .bind(req.notes.unwrap_or_else(|| "已确认".to_string()))
+    // 备注归一：空白备注落成 "已确认"，避免写出 " | " 这样的空尾巴。
+    .bind(match normalize_optional_text(req.notes.as_deref()) {
+        Some(notes) => notes,
+        None => "已确认".to_string(),
+    })
     .bind(now)
     .fetch_one(&mut **txn)
     .await;
@@ -1608,9 +1738,11 @@ pub async fn confirm_alert_record(
             )
         }
         Err(sqlx::Error::RowNotFound) => (
-            ApiResponse::from(TopemsError::ResourceNotFound("预警记录不存在".to_string())),
+            ApiResponse::from(TopemsError::ResourceNotFound(
+                "预警记录不存在或已确认".to_string(),
+            )),
             "error",
-            Some("预警记录不存在".to_string()),
+            Some("预警记录不存在或已确认".to_string()),
             None,
         ),
         Err(e) => {
@@ -1655,6 +1787,40 @@ pub async fn confirm_alert_record(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_normalize_choice_rejects_unknown_values() {
+        assert_eq!(
+            normalize_choice("  Critical ", &SEVERITIES, "severity").unwrap(),
+            "critical"
+        );
+        assert_eq!(
+            normalize_choice("below_min", &ALERT_TYPES, "alert_type").unwrap(),
+            "below_min"
+        );
+        assert!(normalize_choice("", &SEVERITIES, "severity").is_err());
+        assert!(normalize_choice("urgent", &SEVERITIES, "severity").is_err());
+        assert!(normalize_choice("low_stock", &ALERT_TYPES, "alert_type").is_err());
+    }
+
+    #[test]
+    fn test_normalize_optional_text_treats_blank_as_none() {
+        assert_eq!(normalize_optional_text(None), None);
+        assert_eq!(normalize_optional_text(Some("   ")), None);
+        assert_eq!(
+            normalize_optional_text(Some("  物料A  ")),
+            Some("物料A".to_string())
+        );
+    }
+
+    #[test]
+    fn test_validate_threshold_rejects_nan_and_negative() {
+        assert_eq!(validate_threshold(0.0).unwrap(), 0.0);
+        assert_eq!(validate_threshold(12.5).unwrap(), 12.5);
+        assert!(validate_threshold(f64::NAN).is_err());
+        assert!(validate_threshold(f64::INFINITY).is_err());
+        assert!(validate_threshold(-1.0).is_err());
+    }
 
     #[test]
     fn test_escape_like_escapes_wildcards() {
