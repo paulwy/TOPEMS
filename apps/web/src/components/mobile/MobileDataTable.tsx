@@ -4,13 +4,13 @@ import {
   Typography,
   Chip,
   IconButton,
-  Skeleton,
   Stack,
   Divider,
   type SxProps,
   type Theme,
 } from '@mui/material';
 import i18n from '@/i18n';
+import { SkeletonLine } from '../common/SkeletonPrimitives';
 import { ChevronRight, MoreVertical } from 'lucide-react';
 
 interface MobileColumn<T = Record<string, unknown>> {
@@ -64,15 +64,11 @@ export function MobileDataTable<T extends Record<string, unknown>>({
               borderColor: 'divider',
             }}
           >
-            <Skeleton
-              variant='text'
+            <SkeletonLine
               width='60%'
               sx={{ mb: 1 }}
             />
-            <Skeleton
-              variant='text'
-              width='40%'
-            />
+            <SkeletonLine width='40%' />
           </Box>
         ))}
       </Box>

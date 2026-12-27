@@ -82,7 +82,8 @@ export const SkeletonAvatar: React.FC<{ size?: number; sx?: SxProps<Theme> }> = 
   />
 );
 
-const blockRadius: Record<'xs' | 'sm' | 'md' | 'lg', string> = {
+const blockRadius: Record<'none' | 'xs' | 'sm' | 'md' | 'lg', string> = {
+  none: '0',
   xs: 'var(--radius-xs)',
   sm: 'var(--radius-sm)',
   md: 'var(--radius-md)',

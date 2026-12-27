@@ -1,5 +1,12 @@
 import React from 'react';
-import { Box, Skeleton, useTheme } from '@mui/material';
+import { Box } from '@mui/material';
+
+import {
+  SkeletonAvatar,
+  SkeletonBlock,
+  SkeletonLine,
+  SkeletonTitle,
+} from '../common/SkeletonPrimitives';
 
 interface MobileSkeletonProps {
   type?: 'list' | 'card' | 'detail' | 'dashboard';
@@ -7,13 +14,27 @@ interface MobileSkeletonProps {
   avatar?: boolean;
 }
 
+/**
+ * 移动端整页骨架。
+ *
+ * 2026-12-27：这一版之前的骨架是「第三套自成体系」的实现 —— 自己在文件里拿
+ * `@mui/material` 的 `Skeleton` 手搓 17 处占位，高度写 14 / 16 / 18 / 20 / 24 / 28
+ * 六种、圆角一半走令牌一半靠 MUI 默认，和 `SkeletonPrimitives` 的桌面端骨架
+ * 对不齐。现在改成只用基础件组合：
+ *
+ * - 正文行 → `SkeletonLine`（16px，对齐 `body2`）
+ * - 标题行 → `SkeletonTitle`（24px，对齐 `h6`）
+ * - 头像位 → `SkeletonAvatar`
+ * - 图片 / 图表 / 输入框块 → `SkeletonBlock`（圆角按令牌档位）
+ *
+ * 对外 API（`type` / `count` / `avatar`）与 7 个移动端页面的调用方式保持原样，
+ * 只收敛视觉口径，不改调用方。
+ */
 export const MobileSkeleton: React.FC<MobileSkeletonProps> = ({
   type = 'list',
   count = 5,
   avatar = true,
 }) => {
-  const theme = useTheme();
-
   const renderListSkeleton = () => (
     <>
       {Array.from({ length: count }).map((_, index) => (
@@ -25,34 +46,20 @@ export const MobileSkeleton: React.FC<MobileSkeletonProps> = ({
             p: 2,
             borderBottom: 1,
             borderColor: 'divider',
-            backgroundColor: theme.palette.background.paper,
+            backgroundColor: 'background.paper',
           }}
         >
-          {avatar && (
-            <Skeleton
-              variant='circular'
-              width={44}
-              height={44}
-            />
-          )}
+          {avatar && <SkeletonAvatar size={44} />}
           <Box sx={{ flex: 1 }}>
-            <Skeleton
-              variant='text'
+            <SkeletonLine
               width='60%'
-              height={20}
               sx={{ mb: 1 }}
             />
-            <Skeleton
-              variant='text'
+            <SkeletonLine
               width='100%'
-              height={16}
               sx={{ mb: 0.5 }}
             />
-            <Skeleton
-              variant='text'
-              width='40%'
-              height={14}
-            />
+            <SkeletonLine width='40%' />
           </Box>
         </Box>
       ))}
@@ -71,28 +78,21 @@ export const MobileSkeleton: React.FC<MobileSkeletonProps> = ({
               key={colIndex}
               sx={{
                 flex: 1,
-                borderRadius: 'var(--radius-md, 8px)',
+                borderRadius: 'var(--radius-md)',
                 overflow: 'hidden',
-                backgroundColor: theme.palette.background.paper,
+                backgroundColor: 'background.paper',
               }}
             >
-              <Skeleton
-                variant='rectangular'
-                width='100%'
+              <SkeletonBlock
                 height={100}
+                radius='none'
               />
               <Box sx={{ p: 1.5 }}>
-                <Skeleton
-                  variant='text'
+                <SkeletonLine
                   width='80%'
-                  height={18}
                   sx={{ mb: 0.5 }}
                 />
-                <Skeleton
-                  variant='text'
-                  width='50%'
-                  height={14}
-                />
+                <SkeletonLine width='50%' />
               </Box>
             </Box>
           ))}
@@ -103,34 +103,27 @@ export const MobileSkeleton: React.FC<MobileSkeletonProps> = ({
 
   const renderDetailSkeleton = () => (
     <Box sx={{ p: 2 }}>
-      <Skeleton
-        variant='text'
+      <SkeletonTitle
         width='80%'
-        height={28}
         sx={{ mb: 2 }}
       />
-      <Skeleton
-        variant='rectangular'
-        width='100%'
+      <SkeletonBlock
         height={200}
-        sx={{ borderRadius: 'var(--radius-md, 8px)', mb: 2 }}
+        radius='md'
+        sx={{ mb: 2 }}
       />
       {Array.from({ length: count }).map((_, index) => (
         <Box
           key={index}
           sx={{ mb: 2 }}
         >
-          <Skeleton
-            variant='text'
+          <SkeletonLine
             width='30%'
-            height={16}
             sx={{ mb: 0.5 }}
           />
-          <Skeleton
-            variant='rectangular'
-            width='100%'
+          <SkeletonBlock
             height={44}
-            sx={{ borderRadius: 'var(--radius-sm, 4px)' }}
+            radius='sm'
           />
         </Box>
       ))}
@@ -146,21 +139,15 @@ export const MobileSkeleton: React.FC<MobileSkeletonProps> = ({
             sx={{
               flex: 1,
               p: 2,
-              borderRadius: 'var(--radius-md, 8px)',
-              backgroundColor: theme.palette.background.paper,
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: 'background.paper',
             }}
           >
-            <Skeleton
-              variant='text'
+            <SkeletonLine
               width='60%'
-              height={14}
               sx={{ mb: 1 }}
             />
-            <Skeleton
-              variant='text'
-              width='80%'
-              height={24}
-            />
+            <SkeletonTitle width='80%' />
           </Box>
         ))}
       </Box>
@@ -171,35 +158,26 @@ export const MobileSkeleton: React.FC<MobileSkeletonProps> = ({
             sx={{
               flex: 1,
               p: 2,
-              borderRadius: 'var(--radius-md, 8px)',
-              backgroundColor: theme.palette.background.paper,
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: 'background.paper',
             }}
           >
-            <Skeleton
-              variant='text'
+            <SkeletonLine
               width='70%'
-              height={14}
               sx={{ mb: 1 }}
             />
-            <Skeleton
-              variant='text'
-              width='50%'
-              height={20}
-            />
+            <SkeletonLine width='50%' />
           </Box>
         ))}
       </Box>
-      <Skeleton
-        variant='rectangular'
-        width='100%'
+      <SkeletonBlock
         height={180}
-        sx={{ borderRadius: 'var(--radius-md, 8px)', mb: 2 }}
+        radius='md'
+        sx={{ mb: 2 }}
       />
-      <Skeleton
-        variant='rectangular'
-        width='100%'
+      <SkeletonBlock
         height={150}
-        sx={{ borderRadius: 'var(--radius-md, 8px)' }}
+        radius='md'
       />
     </Box>
   );
