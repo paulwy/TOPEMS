@@ -258,6 +258,38 @@ else
   log "WARN systemd-drift 跳过：$DRIFT_SH 不存在"
 fi
 
+# systemctl 审计壳自愈（2026-12-27 加）：/usr/bin/systemctl 是「取证 + 闸门」壳，真身在 .real。
+# 一次 apt upgrade systemd 会把壳换回真身：闸门与取证同时静默消失，而其它检查照旧全绿。
+# manifest 已纳管该路径，所以 systemd-drift 会报红 —— 但 drift 只检测、不自愈，这里补上自愈。
+# 边界：
+#   1) 期望 sha 取自 manifest（不硬编码），manifest 里没有这条就什么都不做；
+#   2) 只在「壳源码 + 幂等安装脚本」都在时动手，缺任何一个只记 WARN（不猜、不装半套）；
+#   3) 安装脚本自己保证：真身先备份、真身缺失或本身是壳就拒绝，不会把 systemctl 弄成递归。
+AUDIT_TGT="${RUNNER_AUDIT_TARGET:-/usr/bin/systemctl}"
+AUDIT_SRC="${RUNNER_AUDIT_SRC:-/usr/local/bin/systemctl-audit.sh}"
+AUDIT_INSTALL="${RUNNER_AUDIT_INSTALL:-/usr/local/bin/systemctl-audit-install.sh}"
+AUDIT_MANIFEST="${RUNNER_MANIFEST:-/etc/topems/systemd-manifest.tsv}"
+audit_expect=$(awk -F'\t' -v p="$AUDIT_TGT" '$1==p {print $3; exit}' "$AUDIT_MANIFEST" 2>/dev/null)
+audit_now=$(sha256sum "$AUDIT_TGT" 2>/dev/null | cut -d' ' -f1)
+if [ -n "$audit_expect" ] && [ "$audit_now" != "$audit_expect" ]; then
+  if [ -x "$AUDIT_INSTALL" ] && [ -f "$AUDIT_SRC" ]; then
+    if [ "$DRY_RUN" = "1" ]; then
+      echo "would reinstall systemctl audit wrapper (now=${audit_now:0:12} expect=${audit_expect:0:12})"
+    else
+      log "WARN systemctl 审计壳与清单不符（now=${audit_now:0:12} expect=${audit_expect:0:12}），用安装脚本恢复"
+      aout=$("$AUDIT_INSTALL" "$AUDIT_SRC" 2>&1); arc=$?
+      audit_new=$(sha256sum "$AUDIT_TGT" 2>/dev/null | cut -d' ' -f1)
+      if [ "$arc" -eq 0 ] && [ "$audit_new" = "$audit_expect" ]; then
+        log "systemctl 审计壳已恢复（now=${audit_new:0:12}）"
+      else
+        log "WARN systemctl 审计壳恢复失败（安装脚本 rc=$arc，now=${audit_new:0:12}）：$(printf '%s' "$aout" | tail -1)"
+      fi
+    fi
+  else
+    log "WARN systemctl 审计壳与清单不符（now=${audit_now:0:12} expect=${audit_expect:0:12}），缺安装脚本或壳源码，未处置"
+  fi
+fi
+
 # target 缓存清理（2026-12-26 加）：openapi-spec-gate 把真实 target 挪到了
 #   ~/target-cache/<cache-key>-<runner>（workspace 内只留符号链接），单 runner 实测 9744MB
 #   （1953 deps + 1.59GB openapi-gen，debuginfo=1）。14 台 lane-2 全暖约 133GB。
