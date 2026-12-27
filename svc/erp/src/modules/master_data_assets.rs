@@ -2,6 +2,26 @@
 //!
 //! 提供数据资产目录列表和详情查询，包括各域主数据的记录数、质量评分、字段定义等。
 //! 从 master_data_refs.rs 拆分。
+//!
+//! 表：`erp.erp_master_data_refs`（20261121100000 canonical）、`erp.erp_master_data_quality_reports`
+//! （20260923000003 建表，20261007000004 补 `deleted_at`）。两张表都有软删列。
+//!
+//! 本轮修复（静态巡检 ERP 域 · 主数据资产目录）：
+//! 1. 统计口径漏掉软删行：所有查询只写 `status != 'destroyed'`，没有 `deleted_at IS NULL`，
+//!    软删的主数据引用仍被算进记录数、活跃数、最近更新时间和来源服务。
+//! 2. `get_data_asset_detail` 对任意 domain 都返回 200 + 0 条：聚合查询恒返回一行，
+//!    不存在的域也被当成合法资产（记录数 0、质量分 100）。现按「该域是否有未删除行」判 404。
+//! 3. 查询失败被吞成正常结果：列表出错返回 200 + 空数组，详情出错返回 404，
+//!    把数据库故障伪装成「没有数据 / 不存在」。现统一 500 并留错误日志。
+//! 4. 质量评分查询失败默认 100 分：`result.ok().flatten()` 把故障当成满分；
+//!    另外该表后来补了 `deleted_at`，软删的历史报告会盖住新报告。现区分「无报告」与「查询失败」，
+//!    并按 `deleted_at IS NULL`、`generated_at DESC, id DESC` 取最新一份。
+//! 5. `owner_service` 用 `LIMIT 1` 且无排序，同一域有多个来源服务时每次结果可能不同。现补排序。
+//! 6. 每个域单独查一次质量报告（N+1）：改一次 `DISTINCT ON (domain)` 批量取回。
+//! 7. 行解码用 `unwrap_or_default()` 静默归零，domain 解码失败改为 500。
+//! 8. `domain` 查询参数不 trim，`?domain=%20customer` 会静默空结果。
+
+use std::collections::HashMap;
 
 use axum::extract::{Extension, Path, Query, State};
 use serde::{Deserialize, Serialize};
@@ -53,6 +73,55 @@ pub fn domain_display_name(domain: &str) -> String {
         "cost_center" => "成本中心主数据".to_string(),
         other => other.to_string(),
     }
+}
+
+/// `?domain=` 空白视同未筛选，避免 `%20customer` 静默查空
+fn normalize_domain_filter(raw: Option<&str>) -> Option<String> {
+    raw.map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(str::to_string)
+}
+
+/// 质量分：错误按 3 倍、警告按 1 倍加权，满分 100，最低 0
+#[allow(clippy::as_conversions, clippy::cast_precision_loss)]
+fn quality_score_from_counts(total_checked: i64, errors: i64, warnings: i64) -> f64 {
+    if total_checked <= 0 {
+        return 100.0;
+    }
+    let weighted_issues = (errors.max(0) * 3 + warnings.max(0)) as f64;
+    let max_possible = (total_checked * 3) as f64;
+    ((1.0 - weighted_issues / max_possible.max(1.0)) * 100.0).clamp(0.0, 100.0)
+}
+
+/// 批量取各域最新一份质量报告并算分；`domain = None` 表示全部域
+async fn load_quality_scores(
+    db: &mut sqlx::PgConnection,
+    domain: Option<&str>,
+) -> Result<HashMap<String, f64>, sqlx::Error> {
+    let rows = sqlx::query(only_own_schema_query!(
+        "erp",
+        r#"SELECT DISTINCT ON (domain) domain, total_checked, errors, warnings
+           FROM erp.erp_master_data_quality_reports
+           WHERE deleted_at IS NULL
+             AND ($1::text IS NULL OR domain = $1)
+           ORDER BY domain, generated_at DESC, id DESC"#
+    ))
+    .bind(domain)
+    .fetch_all(&mut *db)
+    .await?;
+
+    let mut scores = HashMap::with_capacity(rows.len());
+    for row in rows {
+        let domain: String = row.try_get("domain")?;
+        let total_checked: i64 = row.try_get("total_checked")?;
+        let errors: i64 = row.try_get("errors")?;
+        let warnings: i64 = row.try_get("warnings")?;
+        scores.insert(
+            domain,
+            quality_score_from_counts(total_checked, errors, warnings),
+        );
+    }
+    Ok(scores)
 }
 
 pub fn get_domain_fields(domain: &str) -> Vec<DataAssetField> {
@@ -173,7 +242,7 @@ pub fn get_domain_fields(domain: &str) -> Vec<DataAssetField> {
     tag = "Master Data",
     operation_id = "list_data_assets",
     params(DataAssetQuery),
-    responses((status = 200, description = "OK")),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
 )]
 #[allow(clippy::as_conversions, clippy::cast_sign_loss)]
 pub async fn list_data_assets(
@@ -181,6 +250,8 @@ pub async fn list_data_assets(
     Query(params): Query<DataAssetQuery>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<Vec<DataAssetSummary>> {
+    let domain_filter = normalize_domain_filter(params.domain.as_deref());
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -188,101 +259,73 @@ pub async fn list_data_assets(
     };
     let db = &mut **txn;
 
-    let rows = if let Some(ref domain) = params.domain {
-        sqlx::query(only_own_schema_query!(
-            "erp",
-            r#"SELECT domain,
-                      COUNT(*) as total_count,
-                      COUNT(*) FILTER (WHERE status = 'active') as active_count,
-                      MAX(updated_at) as last_updated,
-                      (SELECT source_service FROM erp.erp_master_data_refs r2
-                       WHERE r2.domain = r1.domain LIMIT 1) as owner_service
-               FROM erp.erp_master_data_refs r1
-               WHERE domain = $1 AND status != 'destroyed'
-               GROUP BY domain"#
-        ))
-        .bind(domain)
-        .fetch_all(&mut *db)
-        .await
-    } else {
-        sqlx::query(only_own_schema_query!(
-            "erp",
-            r#"SELECT domain,
-                      COUNT(*) as total_count,
-                      COUNT(*) FILTER (WHERE status = 'active') as active_count,
-                      MAX(updated_at) as last_updated,
-                      (SELECT source_service FROM erp.erp_master_data_refs r2
-                       WHERE r2.domain = r1.domain LIMIT 1) as owner_service
-               FROM erp.erp_master_data_refs r1
-               WHERE status != 'destroyed'
-               GROUP BY domain
-               ORDER BY domain"#
-        ))
-        .fetch_all(&mut *db)
-        .await
-    };
-
-    match rows {
-        Ok(rows) => {
-            let mut assets = Vec::new();
-            for row in rows {
-                let domain: String = row.try_get("domain").unwrap_or_default();
-                let total_count: i64 = row.try_get("total_count").unwrap_or(0);
-                let active_count: i64 = row.try_get("active_count").unwrap_or(0);
-                let last_updated: Option<chrono::DateTime<chrono::Utc>> =
-                    row.try_get("last_updated").ok().flatten();
-                let owner_service: Option<String> = row.try_get("owner_service").ok().flatten();
-
-                let domain_quality_score = calculate_domain_quality_score(&mut *db, &domain).await;
-
-                assets.push(DataAssetSummary {
-                    domain: domain.clone(),
-                    domain_name: domain_display_name(&domain),
-                    record_count: total_count as u64,
-                    active_count: active_count as u64,
-                    quality_score: domain_quality_score,
-                    last_updated,
-                    owner_service: owner_service.unwrap_or_else(|| "erp".to_string()),
-                    fields: get_domain_fields(&domain),
-                });
-            }
-            ApiResponse::success(assets, "数据资产目录列表")
-        }
-        Err(e) => {
-            tracing::warn!("[erp-mdm] 查询数据资产目录失败: {}", e);
-            ApiResponse::success(vec![], "数据资产目录列表（空）")
-        }
-    }
-}
-
-#[allow(clippy::as_conversions, clippy::cast_precision_loss)]
-async fn calculate_domain_quality_score(db: &mut sqlx::PgConnection, domain: &str) -> f64 {
-    let result = sqlx::query(only_own_schema_query!(
+    // 软删行不参与任何统计；owner_service 取最近更新的一条，避免同一域多来源服务时结果漂移
+    let rows = sqlx::query(only_own_schema_query!(
         "erp",
-        r#"SELECT total_checked, total_issues, errors, warnings
-           FROM erp.erp_master_data_quality_reports
-           WHERE domain = $1
-           ORDER BY generated_at DESC LIMIT 1"#
+        r#"SELECT r1.domain AS domain,
+                  COUNT(*) FILTER (WHERE r1.status <> 'destroyed') AS total_count,
+                  COUNT(*) FILTER (WHERE r1.status = 'active') AS active_count,
+                  MAX(r1.updated_at) FILTER (WHERE r1.status <> 'destroyed') AS last_updated,
+                  (SELECT r2.source_service FROM erp.erp_master_data_refs r2
+                   WHERE r2.domain = r1.domain
+                     AND r2.deleted_at IS NULL
+                     AND r2.status <> 'destroyed'
+                   ORDER BY r2.updated_at DESC, r2.id
+                   LIMIT 1) AS owner_service
+           FROM erp.erp_master_data_refs r1
+           WHERE r1.deleted_at IS NULL
+             AND ($1::text IS NULL OR r1.domain = $1)
+           GROUP BY r1.domain
+           ORDER BY r1.domain"#
     ))
-    .bind(domain)
-    .fetch_optional(&mut *db)
+    .bind(domain_filter.as_deref())
+    .fetch_all(&mut *db)
     .await;
 
-    match result.ok().flatten() {
-        Some(row) => {
-            let total_checked: i64 = row.try_get("total_checked").unwrap_or(0);
-            let errors: i64 = row.try_get("errors").unwrap_or(0);
-            let warnings: i64 = row.try_get("warnings").unwrap_or(0);
-            if total_checked > 0 {
-                let weighted_issues = (errors * 3 + warnings) as f64;
-                let max_possible = (total_checked * 3) as f64;
-                ((1.0 - weighted_issues / max_possible.max(1.0)) * 100.0).max(0.0)
-            } else {
-                100.0
-            }
+    let rows = match rows {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!("[erp-mdm] 查询数据资产目录失败: {}", e);
+            return ApiResponse::server_error("查询数据资产目录失败");
         }
-        None => 100.0,
+    };
+
+    let scores = match load_quality_scores(&mut *db, domain_filter.as_deref()).await {
+        Ok(scores) => scores,
+        Err(e) => {
+            tracing::error!("[erp-mdm] 查询主数据质量报告失败: {}", e);
+            return ApiResponse::server_error("查询主数据质量报告失败");
+        }
+    };
+
+    let mut assets = Vec::with_capacity(rows.len());
+    for row in rows {
+        let domain: String = match row.try_get("domain") {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("[erp-mdm] 解码主数据域失败: {}", e);
+                return ApiResponse::server_error("数据资产目录解码失败");
+            }
+        };
+        let total_count: i64 = row.try_get("total_count").unwrap_or(0);
+        let active_count: i64 = row.try_get("active_count").unwrap_or(0);
+        let last_updated: Option<chrono::DateTime<chrono::Utc>> =
+            row.try_get("last_updated").ok().flatten();
+        let owner_service: Option<String> = row.try_get("owner_service").ok().flatten();
+
+        assets.push(DataAssetSummary {
+            domain_name: domain_display_name(&domain),
+            quality_score: scores.get(&domain).copied().unwrap_or(100.0),
+            record_count: total_count as u64,
+            active_count: active_count as u64,
+            last_updated,
+            owner_service: owner_service.unwrap_or_else(|| "erp".to_string()),
+            fields: get_domain_fields(&domain),
+            domain,
+        });
     }
+
+    ApiResponse::success(assets, "数据资产目录列表")
 }
 
 /// V40.0 AC-12: 获取数据资产详情
@@ -292,7 +335,11 @@ async fn calculate_domain_quality_score(db: &mut sqlx::PgConnection, domain: &st
     path = "/api/erp/master-data-refs/governance/assets/{domain}",
     tag = "Master Data",
     operation_id = "get_data_asset_detail",
-    responses((status = 200, description = "OK")),
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "该主数据域不存在"),
+        (status = 500, description = "服务内部错误")
+    ),
 )]
 #[allow(clippy::as_conversions, clippy::cast_sign_loss)]
 pub async fn get_data_asset_detail(
@@ -300,6 +347,11 @@ pub async fn get_data_asset_detail(
     Path(domain): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<DataAssetSummary> {
+    let domain = domain.trim().to_string();
+    if domain.is_empty() {
+        return ApiResponse::bad_request("主数据域名不能为空");
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -307,49 +359,67 @@ pub async fn get_data_asset_detail(
     };
     let db = &mut **txn;
 
+    // total_rows 用来区分「域不存在」和「域内记录全部处于 destroyed」
     let row = sqlx::query(only_own_schema_query!(
         "erp",
-        r#"SELECT COUNT(*) as total_count,
-                  COUNT(*) FILTER (WHERE status = 'active') as active_count,
-                  MAX(updated_at) as last_updated,
-                  (SELECT source_service FROM erp.erp_master_data_refs r2
-                   WHERE r2.domain = $1 LIMIT 1) as owner_service
-           FROM erp.erp_master_data_refs
-           WHERE domain = $1 AND status != 'destroyed'"#
+        r#"SELECT COUNT(*) AS total_rows,
+                  COUNT(*) FILTER (WHERE r1.status <> 'destroyed') AS total_count,
+                  COUNT(*) FILTER (WHERE r1.status = 'active') AS active_count,
+                  MAX(r1.updated_at) FILTER (WHERE r1.status <> 'destroyed') AS last_updated,
+                  (SELECT r2.source_service FROM erp.erp_master_data_refs r2
+                   WHERE r2.domain = r1.domain
+                     AND r2.deleted_at IS NULL
+                     AND r2.status <> 'destroyed'
+                   ORDER BY r2.updated_at DESC, r2.id
+                   LIMIT 1) AS owner_service
+           FROM erp.erp_master_data_refs r1
+           WHERE r1.domain = $1
+             AND r1.deleted_at IS NULL"#
     ))
     .bind(&domain)
     .fetch_one(&mut *db)
     .await;
 
-    match row {
-        Ok(row) => {
-            let total_count: i64 = row.try_get("total_count").unwrap_or(0);
-            let active_count: i64 = row.try_get("active_count").unwrap_or(0);
-            let last_updated: Option<chrono::DateTime<chrono::Utc>> =
-                row.try_get("last_updated").ok().flatten();
-            let owner_service: Option<String> = row.try_get("owner_service").ok().flatten();
-
-            let quality_score = calculate_domain_quality_score(&mut *db, &domain).await;
-
-            ApiResponse::success(
-                DataAssetSummary {
-                    domain: domain.clone(),
-                    domain_name: domain_display_name(&domain),
-                    record_count: total_count as u64,
-                    active_count: active_count as u64,
-                    quality_score,
-                    last_updated,
-                    owner_service: owner_service.unwrap_or_else(|| "erp".to_string()),
-                    fields: get_domain_fields(&domain),
-                },
-                "数据资产详情",
-            )
-        }
+    let row = match row {
+        Ok(row) => row,
         Err(e) => {
-            tracing::warn!("[erp-mdm] 查询数据资产详情失败: {}", e);
-            ApiResponse::not_found("未找到数据资产")
+            tracing::error!("[erp-mdm] 查询数据资产详情失败: {}", e);
+            return ApiResponse::server_error("查询数据资产详情失败");
         }
+    };
+
+    let total_rows: i64 = row.try_get("total_rows").unwrap_or(0);
+    if total_rows == 0 {
+        return ApiResponse::not_found("未找到数据资产");
     }
+
+    let total_count: i64 = row.try_get("total_count").unwrap_or(0);
+    let active_count: i64 = row.try_get("active_count").unwrap_or(0);
+    let last_updated: Option<chrono::DateTime<chrono::Utc>> =
+        row.try_get("last_updated").ok().flatten();
+    let owner_service: Option<String> = row.try_get("owner_service").ok().flatten();
+
+    let scores = match load_quality_scores(&mut *db, Some(domain.as_str())).await {
+        Ok(scores) => scores,
+        Err(e) => {
+            tracing::error!("[erp-mdm] 查询主数据质量报告失败: {}", e);
+            return ApiResponse::server_error("查询主数据质量报告失败");
+        }
+    };
+
+    ApiResponse::success(
+        DataAssetSummary {
+            domain_name: domain_display_name(&domain),
+            quality_score: scores.get(&domain).copied().unwrap_or(100.0),
+            record_count: total_count as u64,
+            active_count: active_count as u64,
+            last_updated,
+            owner_service: owner_service.unwrap_or_else(|| "erp".to_string()),
+            fields: get_domain_fields(&domain),
+            domain,
+        },
+        "数据资产详情",
+    )
 }
 
 #[cfg(test)]
@@ -442,5 +512,43 @@ mod tests {
     #[test]
     fn test_domain_display_name_unknown() {
         assert_eq!(domain_display_name("unknown"), "unknown");
+    }
+
+    #[test]
+    fn test_normalize_domain_filter() {
+        assert_eq!(normalize_domain_filter(None), None);
+        assert_eq!(normalize_domain_filter(Some("")), None);
+        assert_eq!(normalize_domain_filter(Some("   ")), None);
+        assert_eq!(
+            normalize_domain_filter(Some(" customer ")),
+            Some("customer".to_string())
+        );
+    }
+
+    #[test]
+    fn test_quality_score_no_report_is_full_mark() {
+        // 没有检查记录（total_checked = 0）沿用满分口径
+        assert_eq!(quality_score_from_counts(0, 0, 0), 100.0);
+        assert_eq!(quality_score_from_counts(-5, 1, 1), 100.0);
+    }
+
+    #[test]
+    fn test_quality_score_perfect() {
+        assert_eq!(quality_score_from_counts(100, 0, 0), 100.0);
+    }
+
+    #[test]
+    fn test_quality_score_weighted_errors() {
+        // 10 条检查、1 个错误：3 / 30 = 10% 扣分
+        assert!((quality_score_from_counts(10, 1, 0) - 90.0).abs() < 1e-9);
+        // 10 条检查、5 个警告：5 / 30 ≈ 16.67% 扣分
+        let score = quality_score_from_counts(10, 0, 5);
+        assert!((score - (100.0 - 500.0 / 30.0)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_quality_score_clamps_to_zero() {
+        // 问题数远超检查条数时不出现负数分值
+        assert_eq!(quality_score_from_counts(1, 100, 100), 0.0);
     }
 }
