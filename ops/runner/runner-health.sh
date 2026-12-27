@@ -54,6 +54,11 @@ CONFLICT_SINCE="${RUNNER_CONFLICT_SINCE:-3 min ago}"
 CONFLICT_MIN="${RUNNER_CONFLICT_MIN:-2}"           # 3 分钟内冲突次数阈值
 CONFLICT_HOLD="${RUNNER_CONFLICT_HOLD:-150}"       # stop 后等待秒数，等对端连接释放
 MAX_HEAL_PER_RUN="${RUNNER_CONFLICT_MAX_PER_RUN:-1}"
+# conflict-hold 标记目录（2026-12-27 加）：自愈 stop 期间在这里留标记，告诉其它「补起」脚本
+# 这段时间别把该 lane 拉起来。起因：docker-health.timer 每 2 分钟把 enabled+inactive 的 lane
+# 全部 start，而 conflict_heal 要 stop HOLD 秒等 GitHub 侧旧 session 过期 —— 实测 10:53:52
+# 被本脚本 stop、10:54:35 就被 docker-health 拉回，空窗从未成立，冲突自愈等于空转。
+HOLD_DIR="${RUNNER_CONFLICT_HOLD_DIR:-/run/topems/conflict-hold}"
 DRY_RUN=0
 [ "${1:-}" = "--dry-run" ] && DRY_RUN=1
 
@@ -85,9 +90,13 @@ conflict_heal() {
     echo "would conflict-heal $svc conflicts=$n age=${age}s"
   else
     log "conflict-heal $svc conflicts=$n age=${age}s (stop→${CONFLICT_HOLD}s→start)"
+    # 先打标记再 stop，docker-health 见到标记就跳过该 lane，HOLD 的空窗才守得住。
+    # 标记在本轮 start 后删除；若本脚本被中途杀掉，由 docker-health 按 900s 兜底清理。
+    mkdir -p "$HOLD_DIR" 2>/dev/null && : > "$HOLD_DIR/$svc" 2>/dev/null
     systemctl stop "$svc" 2>/dev/null
     sleep "$CONFLICT_HOLD"
     systemctl start "$svc" 2>/dev/null
+    rm -f "$HOLD_DIR/$svc" 2>/dev/null
   fi
   healed=$((healed + 1))
 }
@@ -99,6 +108,7 @@ fixed=0
 seen=0
 ghosts=0
 healed=0
+DISABLED=""
 for svc in $(units); do
   [ -n "$svc" ] || continue
   # 幽灵单元：unit 文件已删、但 systemd 里还留着 not-found 的加载项（改名/缩容的残留）。
@@ -110,6 +120,11 @@ for svc in $(units); do
     continue
   fi
   seen=$((seen + 1))
+  # 手工 disable 的 lane 既不会自愈、也不该被静默略过（WS04 曾有人在 11:37 stop+disable
+  # 一条 lane、11:52 再 enable+start，自动化全程无感）。这里只收集，循环后按集合变化记一行。
+  if ! systemctl is-enabled --quiet "$svc" 2>/dev/null; then
+    DISABLED="$DISABLED $svc"
+  fi
   if systemctl is-active --quiet "$svc"; then
     conflict_heal "$svc"
     continue
@@ -129,6 +144,21 @@ done
 # 一条单元都没看到 = 前缀配错或 systemd 没起来，比「全健康」更值得记一笔
 [ "$seen" -eq 0 ] && log "WARN 未匹配到任何单元（prefix=$PREFIX）"
 [ "$ghosts" -gt 0 ] && log "skip $ghosts 个幽灵单元（LoadState!=loaded，单元文件已删）"
+
+# 被 disable 的 runner 单元：只在集合变化时记一行，避免每 5 分钟刷屏。
+DISABLED_NORM=$(printf '%s\n' $DISABLED | sed '/^$/d' | sort | tr '\n' ' ')
+STATE="${RUNNER_DISABLED_STATE:-/run/topems/disabled-units.state}"
+if [ -n "${DISABLED_NORM// /}" ]; then
+  if [ "$(cat "$STATE" 2>/dev/null)" != "$DISABLED_NORM" ]; then
+    log "WARN runner 单元处于 disabled（不会自愈；要恢复：systemctl enable --now <unit>）:$DISABLED_NORM"
+    mkdir -p "${STATE%/*}" 2>/dev/null && printf '%s' "$DISABLED_NORM" > "$STATE" 2>/dev/null
+  fi
+else
+  if [ -s "$STATE" ]; then
+    log "runner 单元已全部 enabled（此前 disabled:$(cat "$STATE" 2>/dev/null)）"
+    rm -f "$STATE" 2>/dev/null
+  fi
+fi
 
 # timer 停滞诊断（2026-12-25 加，2026-12-27 改判据）：
 #   2026-12-25 的版本是「SubState=elapsed 就 restart timer」，依据是 WS08 docker-health
