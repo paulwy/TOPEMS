@@ -184,7 +184,7 @@ const NotFoundPage: React.FC = () => {
                           borderColor: 'primary.main',
                           bgcolor: 'action.hover',
                           transform: 'translateY(-1px)',
-                          boxShadow: 2,
+                          boxShadow: designTokens.shadows.sm,
                         },
                       }}
                     >

@@ -599,7 +599,7 @@ import { TextField } from "@mui/material";
 | `rounded` | `borderRadius: 1` | 圆角 |
 | `rounded-lg` | `borderRadius: 2` | 大圆角 |
 | `border` | `border: "1px solid"` | 边框 |
-| `shadow-md` | `boxShadow: 1` | 阴影 |
+| `shadow-md` | `boxShadow: designTokens.shadows.md` | 阴影（禁用 MUI 数字阶梯） |
 
 #### 6. 交互类
 
@@ -690,7 +690,7 @@ import { TextField } from "@mui/material";
     p: 2,
     bgcolor: "white",
     borderRadius: 1,
-    boxShadow: 1,
+    boxShadow: designTokens.shadows.xs,
   }}
 >
   <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
@@ -735,10 +735,10 @@ import { TextField } from "@mui/material";
     p: 3,
     bgcolor: "white",
     borderRadius: 2,
-    boxShadow: 2,
+    boxShadow: designTokens.shadows.sm,
     transition: "box-shadow 0.2s",
     "&:hover": {
-      boxShadow: 3,
+      boxShadow: "var(--elevation-card-hover)",
     },
   }}
 >
@@ -840,7 +840,7 @@ src/
   sx={{
     p: 3,
     borderRadius: 2,
-    boxShadow: 2,
+    boxShadow: designTokens.shadows.sm,
   }}
 >
   卡片内容

@@ -272,6 +272,7 @@ export default [
       // L14 第0批：禁新增硬编码 #hex（精准，不连坐 rgb/命名色）；色板常量 chartPalette.ts 在下方 override 豁免
       'topems-design/no-hardcoded-hex': 'warn',
       'topems-design/no-hardcoded-spacing': 'warn',
+      'topems-design/no-numeric-shadow': 'error', // 阴影只走 --elevation-* / designTokens.shadows，禁用 MUI 数字阶梯
     },
   },
   {

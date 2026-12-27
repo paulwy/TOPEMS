@@ -80,7 +80,6 @@ interface ChartCardProps {
   onDrillDown?: () => void;
   showDrillDown?: boolean;
   bordered?: boolean;
-  elevation?: number;
 }
 
 const ChartCardIcon: Record<ChartType, React.ReactNode> = {
@@ -121,7 +120,6 @@ export const ChartCard: React.FC<ChartCardProps> = ({
   onDrillDown,
   showDrillDown = false,
   bordered = true,
-  elevation = 0,
 }) => {
   const [timeMenuAnchor, setTimeMenuAnchor] = useState<null | HTMLElement>(null);
   const [actionMenuAnchor, setActionMenuAnchor] = useState<null | HTMLElement>(null);
@@ -145,9 +143,9 @@ export const ChartCard: React.FC<ChartCardProps> = ({
       sx={{
         overflow: 'hidden',
         transition: 'all 0.3s ease',
-        '&:hover': { boxShadow: elevation + 2 },
+        '&:hover': { boxShadow: designTokens.shadows.sm },
         border: bordered ? `1px solid ${designTokens.colors.action.hover}` : 'none',
-        boxShadow: elevation || 0,
+        boxShadow: designTokens.shadows.none,
       }}
       className={`bi-chart-card ${className || ''}`.trim()}
     >

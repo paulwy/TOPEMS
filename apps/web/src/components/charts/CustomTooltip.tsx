@@ -40,7 +40,7 @@ export const CustomTooltip: React.FC<CustomTooltipProps> = ({
         backdropFilter: 'blur(4px)',
         border: `1px solid ${borderColor}`,
         borderRadius: 'var(--radius-lg, 12px)',
-        boxShadow: 10,
+        boxShadow: designTokens.shadows.md,
         px: 4,
         py: 3,
         minWidth: 140,

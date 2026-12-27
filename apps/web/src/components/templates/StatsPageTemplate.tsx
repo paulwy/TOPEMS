@@ -509,7 +509,7 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
                 cursor: stat.onClick ? 'pointer' : 'default',
                 '&:hover': {
                   transform: 'translateY(-2px)',
-                  boxShadow: 4,
+                  boxShadow: designTokens.shadows.lg,
                 },
               }}
             >

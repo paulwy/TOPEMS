@@ -263,6 +263,20 @@ fontFamily: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe U
 | `shadows.3xl`   | `0 35px 60px -15px rgb(0 0 0 / 0.2)`                                 | 高层级浮层 |
 | `shadows.inner` | `inset 0 2px 4px 0 rgb(0 0 0 / 0.05)`                                | 内阴影     |
 
+#### 用法口径（eslint 强制）
+
+阴影值只写令牌，**不要用 MUI 的 0..24 数字阶梯**（`boxShadow: 1` / `theme.shadows[3]`）。
+数字下标不表达层级语义，同一个 `1` 在不同组件里含义漂移，也无法让亮/暗主题各自取值。
+
+```tsx
+// ✅ 元素级令牌（背后是 --elevation-* 的亮/暗两套值）
+<Box sx={{ boxShadow: designTokens.shadows.sm }} />
+// ✅ 层级语义（卡片 / 卡片悬停 / 对话框）
+<Card sx={{ boxShadow: 'var(--elevation-card)', '&:hover': { boxShadow: 'var(--elevation-card-hover)' } }} />
+// ❌ 规则 topems-design/no-numeric-shadow 会判红
+<Box sx={{ boxShadow: 2 }} />
+```
+
 #### 暗色模式阴影（darkShadows）
 
 暗色模式使用更高的 alpha 值，以确保在深色背景上清晰可见：

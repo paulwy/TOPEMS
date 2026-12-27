@@ -41,6 +41,7 @@ import { monitorApi, type Alert, type AlertQueryParams } from '@/api/monitor';
 import { getAlertSchema, getSeverityLabels, getStatusLabels } from '@/schemas/monitor';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { semanticTileSx } from '@/theme/semanticTile';
+import { designTokens } from '@topems/tokens';
 
 type AlertSeverity = 'critical' | 'warning' | 'info';
 type AlertStatus = 'active' | 'acknowledged' | 'resolved';
@@ -103,7 +104,7 @@ const renderStatsCards = (rows: Record<string, unknown>[]): React.ReactNode => {
           key={item.id}
           sx={{
             transition: 'all 0.2s',
-            '&:hover': { boxShadow: 2 },
+            '&:hover': { boxShadow: designTokens.shadows.sm },
           }}
         >
           <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>

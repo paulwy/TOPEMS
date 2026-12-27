@@ -17,7 +17,7 @@ const ReportHeader: React.FC<ReportHeaderProps> = ({ onShowBuilder }) => {
     <Box
       sx={{
         bgcolor: 'background.paper',
-        boxShadow: 1,
+        boxShadow: designTokens.shadows.xs,
         borderBottom: 1,
         borderColor: 'grey.200',
         position: 'sticky',

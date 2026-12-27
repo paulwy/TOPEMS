@@ -43,6 +43,7 @@ import ConfirmDialogs from './components/ConfirmDialogs';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import i18n from '@/i18n';
+import { designTokens } from '@topems/tokens';
 
 // ============ 科目 Tab 面板（嵌套 CrudPage） ============
 
@@ -687,7 +688,7 @@ const FinanceVoucherPage: React.FC = () => {
         sx={{
           bgcolor: 'background.paper',
           dark: { bgcolor: 'slate.800' },
-          boxShadow: 1,
+          boxShadow: designTokens.shadows.xs,
           borderBottom: 1,
           borderColor: 'divider',
         }}
