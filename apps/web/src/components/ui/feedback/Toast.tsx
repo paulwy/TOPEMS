@@ -64,7 +64,7 @@ export const ToastItem: React.FC<{ toast: Toast; onDismiss: (id: string) => void
         border: '1px solid var(--border-default)',
         borderLeft: `3px solid ${colors[toast.variant]}`,
         borderRadius: 'var(--radius-sm)',
-        boxShadow: 'var(--shadow-lg)',
+        boxShadow: 'var(--elevation-float)',
         animation: 'fadeInUp var(--duration-base) var(--ease-out)',
       }}
     >

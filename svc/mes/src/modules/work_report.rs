@@ -1372,7 +1372,11 @@ pub async fn start_rework_approval(
         Ok(uid) => uid,
         Err(_) => return ApiResponse::unauthorized("无效的用户身份"),
     };
-    let record_id = Uuid::parse_str(&id).unwrap_or_default();
+    // 非法 id 早退 400：nil 会让审批行与审计日志挂到不存在的报工上。
+    let record_id = match Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的工报ID"),
+    };
     let approval_id = match create_approval_and_log_db(
         &state.db,
         "work_report",
@@ -1417,7 +1421,11 @@ pub async fn approve_rework(
         return e;
     }
     // 校验 approval_id 与版本，执行 rejected→reworking 转换并写入 audit log
-    let record_id = Uuid::parse_str(&id).unwrap_or_default();
+    // 非法 id 早退 400：nil 会让审批行与审计日志挂到不存在的报工上。
+    let record_id = match Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的工报ID"),
+    };
     if let Err(e) = execute_transition_and_log_db(
         &state.db,
         Some("work_reports"),
@@ -1460,7 +1468,11 @@ pub async fn reject_rework(
         return e;
     }
     // 校验 approval_id 与版本，记录驳回并写入 audit log
-    let record_id = Uuid::parse_str(&id).unwrap_or_default();
+    // 非法 id 早退 400：nil 会让审批行与审计日志挂到不存在的报工上。
+    let record_id = match Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的工报ID"),
+    };
     if let Err(e) = reject_and_log_db(
         &state.db,
         "work_report",

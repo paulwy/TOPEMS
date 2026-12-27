@@ -272,6 +272,9 @@ export default [
       // L14 第0批：禁新增硬编码 #hex（精准，不连坐 rgb/命名色）；色板常量 chartPalette.ts 在下方 override 豁免
       'topems-design/no-hardcoded-hex': 'warn',
       'topems-design/no-hardcoded-spacing': 'warn',
+      'topems-design/no-numeric-shadow': 'error', // 阴影只走 --elevation-* / designTokens.shadows，禁用 MUI 数字阶梯
+      // 悬停态只表达「抬起来」一个语义，档位取值会让同一套卡片出现 xs..2xl 五种强度
+      'topems-design/no-tier-shadow-hover': 'error',
     },
   },
   {
@@ -386,5 +389,37 @@ export default [
       'jsx-a11y/click-events-have-key-events': 'off',
       'jsx-a11y/no-noninteractive-tabindex': 'off',
     },
+  },
+
+  // ==========================================================================
+  // 骨架占位单一入口（2026-12-27）
+  // --------------------------------------------------------------------------
+  // 全仓 63 处裸 `<Skeleton>` 已清零（mobile 第 22 轮、桌面端第 23 轮）。
+  // 骨架只允许从 `components/common/SkeletonPrimitives` 取元素级基础件，
+  // 不允许再从 `@mui/material` 直接引 `Skeleton` 手搓尺寸/圆角 —— 那样会让
+  // 同一个「一行占位」在桌面 16px、在别的页面 20px，首屏切换时跳动不一致。
+  // 基础件自己是唯一例外。
+  // ==========================================================================
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@mui/material',
+              importNames: ['Skeleton'],
+              message:
+                '骨架占位统一走 components/common/SkeletonPrimitives（SkeletonLine / SkeletonTitle / SkeletonStatValue / SkeletonAvatar / SkeletonBlock），不要再用 MUI 的 Skeleton 手搓尺寸与圆角。',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/components/common/SkeletonPrimitives.tsx'],
+    rules: { 'no-restricted-imports': 'off' },
   },
 ];

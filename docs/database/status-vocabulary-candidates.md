@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-24T07:31:34.365Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-27T20:35:58.409Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -9,8 +9,8 @@
 ## 汇总
 
 - 前端：41 个域、513 个不同值
-- 后端：29 个服务、708 个不同值
-- 代码用到但库内无任何约束覆盖的值：837 个（前端+后端合计）
+- 后端：29 个服务、709 个不同值
+- 代码用到但库内无任何约束覆盖的值：838 个（前端+后端合计）
 
 ## 前端词表
 
@@ -237,13 +237,13 @@ completed(9)、**received**(7)、**confirmed**(6)、**planned**(6)、**created**
 | ehs | 33 | 84 | 17 |
 | erp | 62 | 262 | 48 |
 | finance | 51 | 246 | 17 |
-| gis | 7 | 17 | 5 |
+| gis | 7 | 16 | 5 |
 | hrm | 35 | 162 | 21 |
 | integration | 12 | 76 | 5 |
 | lims | 30 | 64 | 16 |
 | master-data | 36 | 74 | 36（该 schema 无任何 status 约束） |
 | mes | 60 | 229 | 39 |
-| mobile | 22 | 69 | 13 |
+| mobile | 23 | 69 | 14 |
 | monitor | 9 | 29 | 9（该 schema 无任何 status 约束） |
 | pdm | 14 | 46 | 11 |
 | plugin-registry | 4 | 5 | 4（该 schema 无任何 status 约束） |
@@ -292,7 +292,7 @@ approved(26)、draft(25)、pending(25)、active(17)、rejected(11)、completed(1
 
 ### gis
 
-active(9)、inactive(2)、**online**(2)、**published**(1)、**processed**(1)、**completed**(1)、**unknown**(1)
+active(8)、inactive(2)、**online**(2)、**published**(1)、**processed**(1)、**completed**(1)、**unknown**(1)
 
 ### hrm
 
@@ -316,7 +316,7 @@ completed(23)、in_progress(22)、active(22)、pending(18)、cancelled(12)、ina
 
 ### mobile
 
-pending(13)、completed(12)、sent(5)、**open**(4)、active(4)、**synced**(4)、failed(4)、**approved**(3)、in_progress(3)、**done**(3)、**rejected**(2)、**normal**(2)、expired(1)、revoked(1)、**unknown**(1)、**draft**(1)、**pending_review**(1)、**archived**(1)、cancelled(1)、**ok**(1)、**syncing**(1)、**uploading**(1)
+pending(13)、completed(12)、sent(5)、**open**(4)、active(4)、**synced**(4)、failed(4)、**approved**(3)、**done**(3)、**rejected**(2)、**normal**(2)、in_progress(2)、expired(1)、revoked(1)、**unknown**(1)、**draft**(1)、**pending_review**(1)、**archived**(1)、cancelled(1)、**ok**(1)、**scheduled**(1)、**syncing**(1)、**uploading**(1)
 
 ### monitor
 
@@ -332,7 +332,7 @@ active(15)、draft(11)、**running**(3)、inactive(3)、**cancelled**(2)、**pen
 
 ### pm
 
-**pending**(27)、**completed**(21)、**active**(18)、**draft**(16)、**approved**(12)、closed(8)、**in_progress**(7)、**passed**(6)、**cancelled**(5)、**rejected**(5)、**open**(5)、**failed**(3)、**review**(3)、**paid**(2)、**read**(2)、**unread**(2)、**pending_approval**(2)、**unpaid**(1)、**archived**(1)、**s**(1)、**paused**(1)、**resolved**(1)、**overdue**(1)、**backlog**(1)、**generated**(1)、**available**(1)、**in_use**(1)、**maintenance**(1)、**retired**(1)、identified(1)、mitigated(1)、**todo**(1)、**done**(1)、**blocked**(1)
+**pending**(25)、**completed**(19)、**active**(18)、**draft**(16)、**approved**(12)、closed(8)、**in_progress**(7)、**passed**(6)、**cancelled**(5)、**rejected**(5)、**open**(5)、**failed**(3)、**pending_approval**(3)、**review**(3)、**done**(3)、**paid**(2)、**read**(2)、**unread**(2)、**todo**(2)、**unpaid**(1)、**archived**(1)、**s**(1)、**paused**(1)、**resolved**(1)、**overdue**(1)、**backlog**(1)、**generated**(1)、**available**(1)、**in_use**(1)、**maintenance**(1)、**retired**(1)、identified(1)、mitigated(1)、**blocked**(1)
 
 ### portal
 

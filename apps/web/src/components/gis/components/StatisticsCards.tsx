@@ -3,6 +3,7 @@ import { Box, Paper, Typography } from '@mui/material';
 import { MapPin, ArrowRight, Warehouse, Camera, Map, Building2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { semanticTileSx } from '@/theme/semanticTile';
+import { designTokens } from '@topems/tokens';
 
 interface StatisticsCardsProps {
   statistics?: {
@@ -92,7 +93,7 @@ export const StatisticsCards: React.FC<StatisticsCardsProps> = ({
           sx={{
             borderRadius: 'var(--radius-md, 8px)',
             p: 4,
-            boxShadow: 1,
+            boxShadow: designTokens.shadows.xs,
             border: 1,
             borderColor: 'divider',
           }}

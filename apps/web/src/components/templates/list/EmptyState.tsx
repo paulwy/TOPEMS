@@ -1,5 +1,6 @@
 import React from 'react';
-import { TableCell, TableRow, Skeleton } from '@mui/material';
+import { TableCell, TableRow } from '@mui/material';
+import { SkeletonBlock, SkeletonLine } from '../../common/SkeletonPrimitives';
 import { EmptyState, ErrorEmptyState } from '@topems/shared-components';
 import i18n from '@/i18n';
 
@@ -56,27 +57,24 @@ export const ListEmptyState: React.FC<ListEmptyStateProps> = ({
           <TableRow key={index}>
             {selectable && (
               <TableCell padding='checkbox'>
-                <Skeleton
-                  variant='rectangular'
+                <SkeletonBlock
                   width={20}
                   height={20}
+                  radius='xs'
                 />
               </TableCell>
             )}
             {showRowNumber && (
               <TableCell>
-                <Skeleton
-                  variant='text'
-                  width={30}
-                />
+                <SkeletonLine width={30} />
               </TableCell>
             )}
             {expandable && (
               <TableCell padding='checkbox'>
-                <Skeleton
-                  variant='rectangular'
+                <SkeletonBlock
                   width={20}
                   height={20}
+                  radius='xs'
                 />
               </TableCell>
             )}
@@ -84,18 +82,12 @@ export const ListEmptyState: React.FC<ListEmptyStateProps> = ({
               ? renderColumnsSkeleton()
               : Array.from({ length: visibleColumnCount }).map((_, i) => (
                   <TableCell key={i}>
-                    <Skeleton
-                      variant='text'
-                      width='80%'
-                    />
+                    <SkeletonLine width='80%' />
                   </TableCell>
                 ))}
             {hasRowActions && (
               <TableCell>
-                <Skeleton
-                  variant='text'
-                  width={60}
-                />
+                <SkeletonLine width={60} />
               </TableCell>
             )}
             {columnConfigurable && <TableCell />}

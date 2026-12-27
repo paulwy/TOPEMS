@@ -27,7 +27,7 @@ const FileCard: React.FC<FileCardProps> = ({
   return (
     <Card
       sx={{
-        '&:hover': { boxShadow: 6 },
+        '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
         transition: 'box-shadow 0.2s',
         cursor: 'pointer',
         position: 'relative',

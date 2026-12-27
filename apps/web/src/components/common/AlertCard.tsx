@@ -408,7 +408,7 @@ export const AlertCard: React.FC<AlertCardProps> = ({
           transition: 'all 0.2s',
           '&:hover': onClick
             ? {
-                boxShadow: 2,
+                boxShadow: 'var(--elevation-card-hover)',
                 transform: 'translateY(-1px)',
               }
             : {},
@@ -559,7 +559,7 @@ export const AlertCard: React.FC<AlertCardProps> = ({
         transition: 'all 0.2s',
         '&:hover': onClick
           ? {
-              boxShadow: 1,
+              boxShadow: 'var(--elevation-card-hover)',
             }
           : {},
         ...sx,

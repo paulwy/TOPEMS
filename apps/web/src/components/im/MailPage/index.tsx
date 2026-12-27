@@ -12,6 +12,7 @@ import SendEmailDialog from './components/SendEmailDialog';
 import EmailDetailDialog from './components/EmailDetailDialog';
 import ConfirmDialogs from './components/ConfirmDialogs';
 import { useTranslation } from 'react-i18next';
+import { designTokens } from '@topems/tokens';
 
 const MailPage: React.FC = () => {
   const { t } = useTranslation('im');
@@ -32,7 +33,7 @@ const MailPage: React.FC = () => {
         <Box
           sx={{
             bgcolor: 'background.paper',
-            boxShadow: 1,
+            boxShadow: designTokens.shadows.xs,
             borderBottom: 1,
             borderColor: 'divider',
           }}

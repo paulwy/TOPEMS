@@ -573,7 +573,7 @@ const ReportBuilderPage = () => {
                         borderColor: idx === 0 ? 'primary.main' : 'divider',
                         transition: 'all 0.3s',
                         '&:hover': {
-                          boxShadow: 2,
+                          boxShadow: 'var(--elevation-card-hover)',
                         },
                       }}
                     >

@@ -488,7 +488,7 @@ const CRMCustomerSegmentationPage: React.FC = () => {
                           color: `${color}.contrastText`,
                           fontSize: 10,
                           fontWeight: 600,
-                          boxShadow: 1,
+                          boxShadow: designTokens.shadows.xs,
                         }}
                         title={`${valueLabel} / ${activityLabel}: ${row.customer_count}`}
                       >

@@ -107,7 +107,7 @@ export const StatCard: React.FC<StatCardProps> = ({
         '&:hover': onClick
           ? {
               transform: 'translateY(-2px)',
-              boxShadow: 4,
+              boxShadow: 'var(--elevation-card-hover)',
             }
           : {},
         ...(gradient && {

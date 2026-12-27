@@ -209,7 +209,7 @@ env:
   # 之后所有编译报 `sccache: error: failed to execute compile`（#1593 那轮 Rust Lint 实测）。
   # 留空即用 ~/.cache/sccache——宿主上的稳定路径，跨 job、跨 lane 复用；ws* 宿主侧 shim
   # 会再把它钉到 /opt/gh/sccache（见 ops/runner/sccache-guard.sh）。
-  SCCACHE_CACHE_SIZE: "50G"
+  SCCACHE_CACHE_SIZE: "80G"
   # CI 禁用增量编译：避免 fingerprint 对 mtime 敏感导致 restore 后大面积失效
   # 详见 docs/architecture/a2-build-cache.md §1.3
   CARGO_INCREMENTAL: 0
@@ -1878,13 +1878,16 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      # 同时最多 2 个 shard 在跑：6 个 shard 全开时单个 PR 就吃掉 6 个 io 槽，
+      # 同时最多 2 个 shard 在跑：5 个 shard 全开时单个 PR 就吃掉 5 个 io 槽，
       # 多 PR 并发时直接把 io 池打满。取 2 是吞吐与延迟的折中。
       max-parallel: 2
       matrix:
         include:
-          - name: unit
-            cmd: test:unit
+          # [2026-12-27] 去掉 unit 片：它与 frontend-coverage 的 `--project unit` 是同一套用例
+          # （apps/web/package.json 的 `test:unit` 就是 `vitest run --project unit`），
+          # 一个 PR 每轮把同一套 unit 用例跑两遍。coverage 侧那片必须留（merge 与 V65 阈值
+          # 要它的 coverage 分片），unit 结论由它承担，所以这里只留 component 的 5 个分片。
+          # 实测背景：15 条在飞分支每条 12 个 io 作业、98 个 io 排队，31 条 lane 追不上。
           - name: shard-1
             cmd: test:shard:1
           - name: shard-2

@@ -590,7 +590,8 @@ const DocumentsPage: React.FC = () => {
                   onClick={() => setViewMode('grid')}
                   sx={{
                     bgcolor: viewMode === 'grid' ? 'background.paper' : 'transparent',
-                    boxShadow: viewMode === 'grid' ? 1 : 0,
+                    boxShadow:
+                      viewMode === 'grid' ? designTokens.shadows.xs : designTokens.shadows.none,
                   }}
                 >
                   <Grid3X3 sx={{ width: 16, height: 16 }} />
@@ -601,7 +602,8 @@ const DocumentsPage: React.FC = () => {
                   onClick={() => setViewMode('list')}
                   sx={{
                     bgcolor: viewMode === 'list' ? 'background.paper' : 'transparent',
-                    boxShadow: viewMode === 'list' ? 1 : 0,
+                    boxShadow:
+                      viewMode === 'list' ? designTokens.shadows.xs : designTokens.shadows.none,
                   }}
                 >
                   <List sx={{ width: 16, height: 16 }} />

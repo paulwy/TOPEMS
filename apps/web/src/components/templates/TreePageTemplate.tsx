@@ -20,10 +20,10 @@ import {
   Chip,
   useTheme,
   useMediaQuery,
-  Skeleton,
   Tooltip,
   Button,
 } from '@mui/material';
+import { SkeletonBlock } from '../common/SkeletonPrimitives';
 import i18n from '@/i18n';
 import { semanticTileSx } from '@/theme/semanticTile';
 import {
@@ -726,7 +726,7 @@ export const TreePageTemplate: React.FC<TreePageTemplateProps> = ({
               {loading ? (
                 <Box sx={{ p: 4 }}>
                   {[1, 2, 3].map((i) => (
-                    <Skeleton
+                    <SkeletonBlock
                       key={i}
                       height={48}
                       sx={{ mb: 1 }}

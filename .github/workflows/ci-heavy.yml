@@ -130,7 +130,7 @@ env:
   # 之后所有编译报 `sccache: error: failed to execute compile`（#1593 那轮 Rust Lint 实测）。
   # 留空即用 ~/.cache/sccache——宿主上的稳定路径，跨 job、跨 lane 复用；ws* 宿主侧 shim
   # 会再把它钉到 /opt/gh/sccache（见 ops/runner/sccache-guard.sh）。
-  SCCACHE_CACHE_SIZE: "50G"
+  SCCACHE_CACHE_SIZE: "80G"
   # CI 禁用增量编译：避免 fingerprint 对 mtime 敏感导致 restore 后大面积失效
   # 详见 docs/architecture/a2-build-cache.md §1.3
   CARGO_INCREMENTAL: 0
@@ -766,6 +766,11 @@ jobs:
       - name: Verify sqlx offline cache consistency
         # 仅校验"有 query! 宏且当前代码可编译"的 package 的 .sqlx 缓存与源码是否一致
         # 失败时提示用户本地执行 `./scripts/dev/sqlx-prepare.sh -p <FAIL_PKGS>` 刷新
+        # [2026-12-27] 加 20 分钟上限。这一步此前在 main 上没有任何预算：run 51018861174
+        # （job 157565640567，ws10-09）在这里挂了 119 分钟，最后被 job 级 120 分钟收走，
+        # 既没给出「缓存是否一致」的结论，也把真挂死伪装成「慢」。正常 3~5 分钟，20 分钟
+        # 足够把「挂死」和「慢」分开，且不会挤掉后面的 Build tests / 集成步骤预算。
+        timeout-minutes: 20
         env:
           DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
         run: ./scripts/dev/sqlx-prepare.sh --check
@@ -870,28 +875,30 @@ jobs:
         env:
           APP_ENV: test
         run: |
-          # [2026-12-26] 本步骤不提供测试库 DSN。job 级 GITHUB_ENV 已导出
-          # TEST_DATABASE_URL，源码里 `if std::env::var("TEST_DATABASE_URL").is_err() { skip }`
-          # 这类守卫会因此失效：schema 要到下一步 `Initialize test schema` 才回放，
-          # 直连库用例会在本步首条 INSERT 就 42P01。2026-12-25 实测（Rust Tests job
-          # 160329092496，ws06-02）：topems-rd 的 project_repository 三个用例报
-          # relation "rs.projects" does not exist，后续 7 条同类失败同样停在 step 18，
-          # 使 main 上 Rust Tests 全红。unset 后这些用例按既有守卫打印 SKIP，由后面的
-          # 集成步骤（schema 已初始化、--workspace --no-fail-fast）执行，覆盖面不减。
-          unset TEST_DATABASE_URL
+          # [2026-12-27] 撤回 #2265 的 `unset TEST_DATABASE_URL`：那样做会把整步打死。
+          # #2265 的初因是 2026-12-25 的 42P01（job 160329092496：rd 的 `rs.projects` 不存在），
+          # 但真因不是「DSN 该不该给」，而是排除口径按文件名判：rd 的集成二进制叫
+          # `tests/integration_tests.rs`，`binary(/_integration/)` 匹配不上，于是它在
+          # schema 回放之前就跑了。unset DSN 之后，凡链接了 `sqlx_dsn_guard!()` 的二进制
+          # （finance/crm/erp/rd…）在 init_array 里直接 panic，本步连一个用例都跑不起来
+          # （job 161034926903：nextest 列清单即 SIGABRT，1h21m 后判红）。
+          # 现在的口径不依赖命名：集成测试目标按 cargo target kind 一律排除（kind=test，
+          # 即 `tests/*.rs`，叫什么名字都算），lib/bin 内以 `_db_tests` 结尾的模块仍按名字
+          # 排除。DSN 维持 job 级 GITHUB_ENV 的导出，守卫与 sqlx::test 都能正常工作。
+          # 覆盖面不减：被排除的用例由后面的集成步骤（schema 已初始化、--workspace
+          # --no-fail-fast）执行。
           ARGS="${{ steps.affected.outputs.args }}"
           # 本步骤在 `Initialize test schema` 之前执行，业务表尚未回放：凡直连库的用例
           # 都必须排除，否则首条 INSERT 即 42P01（relation "public.core_tenants" /
-          # "master_data.mdm_quality_rules" does not exist）。两类命名口径一起排：
-          #   1) 用例模块名以 `_db_tests` 结尾（如 prepayment_voucher_db_tests）；
-          #   2) 测试二进制文件以 `_integration.rs` 结尾（如
-          #      svc/master-data/tests/mdm_crud_integration.rs）。
-          # 2026-12-25 实测（Rust Tests job 160044588806，ws08-01）：只排 `_db_tests` 时
-          # mdm_crud_integration 的 10 个质量规则用例在本步全部 500，因为 job 级
-          # GITHUB_ENV 已导出 TEST_DATABASE_URL，用例里的 require_test_db!() 不会跳过，
-          # 而表还不存在。这些二进制统一由后面的集成步骤（schema 已初始化、--workspace
-          # 全量 --no-fail-fast）执行，覆盖面不减；`--no-run` 编译阶段不受影响。
-          DB_FILTER='not (test(/_db_tests/) | binary(/_integration/))'
+          # "master_data.mdm_quality_rules" does not exist）。两类口径一起排：
+          #   1) 集成测试目标（cargo target kind=test，即 `tests/*.rs`）一律不在本步跑，
+          #      按 kind 判而不是按文件名判——2026-12-25 的 42P01 就是 rd 的
+          #      `tests/integration_tests.rs` 漏网（文件名不带 `_integration`）；
+          #   2) lib/bin 内用例模块名以 `_db_tests` 结尾的（如 prepayment_voucher_db_tests）
+          #      仍按名字排除。
+          # 这些用例统一由后面的集成步骤（schema 已初始化、`--workspace --no-fail-fast`）
+          # 执行，覆盖面不减；`--no-run` 编译阶段不受影响。
+          DB_FILTER='(kind(lib) | kind(bin)) & not test(/_db_tests/)'
           if [ -n "$ARGS" ]; then
             # PR 收窄：只跑受影响包（本 job 虽挂 postgres/redis service，但 schema 尚未初始化）
             cargo nextest run $ARGS -E "$DB_FILTER"
@@ -1217,16 +1224,47 @@ jobs:
   # 触发：ci.yml/lefthook.yml 等配置变更 或 夜间调度（全量）
   # ──────────────────────────────────────────────────────────────────────────
   db-tests:
-    name: Gate · DB integration tests (db-tests feature)
+    name: Gate · DB integration tests (${{ matrix.group }})
     needs: changes
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.migration == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Linux, X64, topems-ci, io]
+    runs-on: [self-hosted, Linux, X64, topems-ci, db]
     # [2026-12-19] 75 -> 120：第 7 步是 10 次独立 cargo test（8 crate --lib + shared-auth 2 e2e），
     # 每次 feature 统一结果不同导致公共依赖重编译（crm 一轮就 35 分钟）。实测 2834 断言全绿、
     # 76 分钟仍卡在编译，按日志推算全量约 100-110 分钟。
-    # [2026-12-27] 120 -> 180（owner 授权）：合并成 3 次调用后冷编实测 103m56s，加上宿主 io 池
-    # 争抢与 setup 步骤，120 分钟不够；180 是当前 CI 超时上限，不再上调。
+    # [2026-12-27] 120 -> 180（owner 授权）：单组冷编实测 103m56s（ws04-01）/ 124m（ws10-08），
+    # 加上宿主 io 池争抢与 setup 步骤，120 分钟不够；180 是当前 CI 超时上限，不再上调。
+    #
+    # [2026-12-27] 串行三次 cargo test 改为三个并行分片。原因（job 160850803561 实测）：
+    # ① 9 crate union + --lib 冷编 103~124 分钟，本身已吃掉大半预算；
+    # ② 想把 ②③ 合并进同一份编译复用它，走不通 —— cargo 只允许 --features pkg/feat 指向
+    #    **已选中**的 package，pkgs 一收窄就报
+    #    "the package 'topems-hrm' does not contain these features: topems-crm/db-tests, ..."；
+    #    不传 union 又是 68m17s 的整份重编（feature 解析随 pkgs 一起变）。
+    # 拆成三个分片后每组各自冷编一次、并行跑，墙钟取最大值而不是求和。
+    # needs.db-tests.result 对矩阵作业是「全部分片成功才算 success」，heavy-verdict 判据不用改。
     timeout-minutes: 180
+    strategy:
+      # 一片红不要把另外两片取消：三片各自给结论，排障才知道是哪组崩的。
+      fail-fast: false
+      matrix:
+        include:
+          # 9 个 crate 的单元测试（--lib）。全店最大的一片。
+          - group: lib_9crate
+            pkgs: >-
+              -p topems-shared-auth -p topems-crm -p topems-scm -p topems-wms -p topems-mes
+              -p topems-erp -p topems-finance -p topems-unified-core -p topems-hrm
+            features: topems-shared-auth/db-tests,topems-crm/db-tests,topems-scm/db-tests,topems-wms/db-tests,topems-mes/db-tests,topems-erp/db-tests,topems-finance/db-tests,topems-unified-core/db-tests,topems-hrm/db-tests
+            args: --lib -- --test-threads=4
+          # hrm 的发薪 handler 分支用例是集成测试文件（tests/），--lib 跑不到。
+          - group: hrm_payroll_e2e
+            pkgs: -p topems-hrm
+            features: topems-hrm/db-tests
+            args: --test payroll_calculate_db_tests -- --test-threads=4
+          # 共享认证的 RLS 端到端文件使用 sqlx::test 临时库，仍以非超级用户连接。
+          - group: auth_rls_e2e
+            pkgs: -p topems-shared-auth
+            features: topems-shared-auth/db-tests
+            args: --test permission_backfill_e2e --test rls_middleware_e2e -- --test-threads=4
     # 数据库改用 runner 宿主机上的 PostgreSQL 18（8 台机器统一 18.7 + pgvector，
     # template1 也已装 vector，sqlx::test 复制模板库可用）：不再起 docker service 容器，
     # 既不每次拉 pgvector 镜像，也不受 docker daemon 重启牵连。
@@ -1237,7 +1275,9 @@ jobs:
         run: |
           # 每次 run/attempt 用独立库名：固定库名会被上一次被中断的尝试污染
           # （半套 schema → "type diff_reason already exists"），不同 run 落到同一台宿主时也会互相打串。
-          DB_TEST_NAME="topems_db_test_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
+          # 分片之间也必须互不撞库：三个分片可能落在同一台宿主上，名字里带上 group。
+          # 分片名只用下划线：库名在 psql 里是不加引号的标识符，带连字符会直接语法错。
+          DB_TEST_NAME="topems_db_test_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}_${{ matrix.group }}"
           echo "DB_TEST_NAME=$DB_TEST_NAME" >> "$GITHUB_ENV"
           echo "TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
@@ -1361,40 +1401,18 @@ jobs:
           set -euo pipefail
           RUNNER_DSN="postgres://topems_db_test:${DB_TEST_PASSWORD}@localhost:5432/${DB_TEST_NAME}"
           export TEST_DATABASE_URL="$RUNNER_DSN"
-          # [2026-12-19] 一次调用覆盖 9 个 crate 的 --lib。原实现用 for 循环逐 crate 调 cargo test，
-          # 共 10 次；每次调用的 feature 统一结果不同，公共依赖被反复重编译（实测 topems-crm 一轮
-          # 单独占 35 分钟，整步 100 分钟仍跑不完 —— 测试本身每组不到 1 秒）。合并后依赖图只建一次。
-          #
-          # [2026-12-27] 三次调用必须共用同一份 feature 解析结果，否则公共依赖被整份重编译。
-          # 实测（#2254 job 160635526759，topems-ws04-01）：①--lib 九 crate union 冷编 103m56s；
-          # ②只把 feature 从 9 个 union 收窄成 topems-hrm/db-tests，又整份重编 68m17s（日志里 546 条
-          # Compiling），两次合计直接顶满 180 分钟上限被 cancel —— 测试本体累计不到 1 秒。
-          # 所以三次调用统一用 FEATURES：②③只是多编一个 test target 二进制（外加该 crate 的
-          # dev-dependencies），依赖产物复用①。改这里务必保持三次的 --features 完全一致。
-          FEATURES="topems-shared-auth/db-tests,topems-crm/db-tests,topems-scm/db-tests,topems-wms/db-tests,topems-mes/db-tests,topems-erp/db-tests,topems-finance/db-tests,topems-unified-core/db-tests,topems-hrm/db-tests"
+          # 每个分片只跑自己那一组：pkgs / features / args 一一对应，不存在「同一份 feature
+          # 解析被后一次调用收窄」的问题（那正是上一轮 68m17s 整份重编的来源）。
+          # 测试本体累计不到 1 秒，时间全在编译：分片并行是为了把墙钟压到单片冷编量级。
+          # rebase 说明：#2304 在 main 上把串行三次调用统一成同一份包集合/FEATURES；
+          # 本 PR 改用分片后每条分片的 pkgs/features 成对自洽，不再有「后一次收窄」，
+          # 两者目标一致、实现互斥，故取分片实现（保留 #2304 的判据结论）。
+          echo "group=${{ matrix.group }}"
           cargo test \
-            -p topems-shared-auth \
-            -p topems-crm \
-            -p topems-scm \
-            -p topems-wms \
-            -p topems-mes \
-            -p topems-erp \
-            -p topems-finance \
-            -p topems-unified-core \
-            -p topems-hrm \
-            --features "$FEATURES" \
-            --lib -- --test-threads=4
-          # hrm 的发薪 handler 分支用例是集成测试文件（tests/），--lib 跑不到，单独一次：
-          # 只编译 hrm 的 test target，公共依赖复用上一步（同 feature 集合）。
-          cargo test -p topems-hrm \
-            --features "$FEATURES" \
-            --test payroll_calculate_db_tests -- --test-threads=4
-          # 共享认证的 RLS 端到端文件使用 sqlx::test 临时库，单独跑，仍以非超级用户连接。
-          cargo test -p topems-shared-auth \
-            --features "$FEATURES" \
-            --test permission_backfill_e2e --test rls_middleware_e2e -- --test-threads=4
+            ${{ matrix.pkgs }} \
+            --features "${{ matrix.features }}" \
+            ${{ matrix.args }}
 
-  # ──────────────────────────────────────────────────────────────────────────
       - name: Drop per-run test database
         # 一次性演练库：跑完就删。失败/取消路径也走 always()，否则 37 个 runner 会在同一台宿主上
         # 一轮轮堆库，磁盘迟早被占满，且下次排查要先分辨哪些是残留。
@@ -1577,7 +1595,7 @@ jobs:
     name: Migration Up-Down-Up Test
     needs: changes
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Linux, X64, topems-ci, io]
+    runs-on: [self-hosted, Linux, X64, topems-ci, db]
     timeout-minutes: 45
     env:
       POSTGRES_VERSION: '16'
@@ -1908,7 +1926,7 @@ jobs:
     name: Gate · HRM setup API smoke (baseline rebuild)
     needs: changes
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.hrm == 'true' && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Linux, X64, topems-ci, io]
+    runs-on: [self-hosted, Linux, X64, topems-ci, db]
     timeout-minutes: 45
     env:
       # 本作业不使用 sccache，覆盖全局 RUSTC_WRAPPER，避免 Setup Rust 未安装 sccache 时构建失败。

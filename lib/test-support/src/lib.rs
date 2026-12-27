@@ -258,9 +258,50 @@ fn mask_dsn(raw: &str) -> String {
     format!("{head}{masked}/{tail}")
 }
 
+/// 判定「本次进程只做用例枚举」——cargo test / nextest 列清单时会以
+/// `<test-bin> --list [--format terse]` 形式执行测试二进制。
+///
+/// 枚举阶段不执行任何用例、不连任何库，守卫在这里 panic 会把「列清单」判成失败
+/// （2026-12-27 实测：Rust Tests 的 `Run unit tests with nextest (no database required)`
+/// 步一旦拿不到 TEST_DATABASE_URL，nextest 列 `topems-finance` 的清单即 SIGABRT，
+/// 整步 1h21m 后判红，`Heavy Verdict` 连带红）。
+#[cfg(any(target_os = "linux", test))]
+fn cmdline_has_list_flag(cmdline: &[u8]) -> bool {
+    cmdline
+        .split(|b| *b == 0)
+        .any(|arg| arg == b"--list" || arg == b"--list-tests")
+}
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn is_list_only_invocation() -> bool {
+    // init_array 阶段 std 的 args 尚未初始化，直接读 /proc/self/cmdline（NUL 分隔）。
+    // 读不到 /proc（极少见）时退回保守行为：当作要跑用例，保持原有 panic。
+    std::fs::read("/proc/self/cmdline").is_ok_and(|bytes| cmdline_has_list_flag(&bytes))
+}
+
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+fn is_list_only_invocation() -> bool {
+    // 实测 macOS 上 init_array 阶段 `std::env::args_os()` 可用。
+    std::env::args_os().any(|a| a == "--list" || a == "--list-tests")
+}
+
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "macos",
+    target_os = "ios"
+)))]
+fn is_list_only_invocation() -> bool {
+    // 其它平台无可靠取证手段：保持原有 fail-closed 语义。
+    false
+}
+
 /// 测试二进制启动期入口（由 `sqlx_dsn_guard!()` 放入 init_array）。
 #[doc(hidden)]
 pub extern "C" fn __sqlx_dsn_guard_entry() {
+    if is_list_only_invocation() {
+        return;
+    }
     ensure_test_dsn();
 }
 
@@ -331,7 +372,7 @@ mod fixture_lock_tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Arc;
 
-    use super::{fixture_lock, FIXTURE_DDL_LOCK_KEY};
+    use super::{cmdline_has_list_flag, fixture_lock, FIXTURE_DDL_LOCK_KEY};
 
     /// 同一锁文件上的并发取锁必须互斥（这是 nextest 跨进程串行的进程内等价验证）。
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -360,6 +401,21 @@ mod fixture_lock_tests {
             1,
             "同一锁文件必须互斥：任何时刻只允许 1 个持有者"
         );
+    }
+
+    /// 「只做枚举」的判据：精确匹配 `--list` / `--list-tests`，不做子串/前缀匹配。
+    #[test]
+    fn cmdline_detects_list_flag() {
+        assert!(cmdline_has_list_flag(b"bin\0--list\0"));
+        assert!(cmdline_has_list_flag(b"bin\0--list\0--format\0terse\0"));
+        assert!(cmdline_has_list_flag(b"bin\0--list-tests"));
+        // 过滤器参数里带 list 字样不能算枚举
+        assert!(!cmdline_has_list_flag(
+            b"bin\0prepayment_voucher_db_tests\0"
+        ));
+        assert!(!cmdline_has_list_flag(b"bin\0--list-all\0"));
+        assert!(!cmdline_has_list_flag(b"bin\0--listfoo\0"));
+        assert!(!cmdline_has_list_flag(b"bin\0"));
     }
 
     /// 锁键是跨模块/跨层共享的契约值，改动会同时影响 PG 侧 advisory lock。
