@@ -590,6 +590,11 @@ ws03/ws07 → `-j3`（47G / 4 lane = 11G，11 / 3 = 3），
 GitHub 托管 runner 不受影响（`runner.environment != 'self-hosted'` 直接跳过）。
 workflow 若显式设了 `CARGO_BUILD_JOBS`，本步骤不覆盖。
 
+**2026-12-28 实测校正（别把这条公式当成内存判据）**：
+- 每 rustc 按 3G 预留偏小。ws06-01 / ws08-01 在 `-j5` 下 cgroup 峰值分别 17.5G / 22G，折合每 rustc 约 3.5~4.4G（lane 里还有 nextest 线程与链接阶段）；2 lane / 56G 的机器上公式算出 8，实际 `-j8` 会撞 OOM。
+- 公式只用于给 `-j` 取上限，**不能用来判断内存是否真不够**。判断要看 `memory.stat` 的构成：`anon` 是工作集、`file` 是页缓存。12-28 实测 ws06-01 `high=21G` 而 `anon=8.5G`、`file=7.4G`；ws08-01 `high=22G` 而 `anon=9.8G`、`file=11.8G` —— 贴合上限的绝大多数是页缓存，`MemoryHigh` 触发时先砍缓存，表现为重复读盘变慢，而不是工作集被饿死。
+- `MemoryHigh` 的**实际生效值**要读 `/sys/fs/cgroup/system.slice/<unit>/memory.{high,max}`：同一 unit 上多个 dropin 都会写内存口径，systemd 按文件名字典序 last-wins，WS06 实际生效的是 `zzz-topems-res.conf`（17.5G/24G），不是 `resource-guard.conf`（12G/16G）。只看 dropin 文件会报错口径。
+
 **为什么不是「加内存」**：48G 加到 96G 只把爆点推后一倍，lane 数一涨又会撞上；
 且这个池子的机器是复用的办公机，加内存不是可执行项。按 lane 折算并行度是一次性、
 可移植的修法，与机器的核数/内存/lane 数解耦。
