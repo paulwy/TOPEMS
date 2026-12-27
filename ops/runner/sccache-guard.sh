@@ -45,6 +45,14 @@ mk_wrapper() { # $1=wrapper 路径  $2=真实二进制路径
   local tmp="$1.tmp.$$"
   printf '%s\n' \
     '#!/usr/bin/env bash' \
+    '# root 不许起 server：一台宿主只有一个 server（127.0.0.1:4226），谁先起谁当服务端。' \
+    '# root 起的 server 会以 root 派生 rustc，把 target/debug/deps 的 *.d/*.rlib 写成' \
+    '# root:root 640，随后同一 lane 的 tykj job 读回就是 Permission denied (os error 13)。' \
+    '# 2026-12-28 实测：ws01-02 的 Gate L 在 Run cargo check 上 2 秒即 exit 101。' \
+    'if [ "$(id -u)" = "0" ]; then' \
+    '  echo "sccache: 拒绝以 root 运行（root server 会把编译产物写成 root，毒化 lane 产物属主）；请以 tykj 身份调用" >&2' \
+    '  exit 1' \
+    'fi' \
     "export SCCACHE_DIR=$CACHE_DIR" \
     "export SCCACHE_CACHE_SIZE=$CACHE_SIZE" \
     '# 共用 server 不允许被单个 job 停掉（会连带打断同宿主其它 lane 的在编任务）' \
@@ -78,6 +86,10 @@ is_wrapped() { # $1=wrapper 路径
   # 2026-12-27 加：不带 jobserver 的壳才允许判「已归位」。缺这一条的话存量的旧壳
   # 永远满足前三条，timer 每分钟跑一遍也不会把令牌池问题修掉（判据不升级等于没改）。
   grep -q 'topems-no-jobserver' "$1" 2>/dev/null || return 1
+  # 2026-12-28 加：root 拒绝判据也进已归位口径。缺这一条的话，靠人手插过判据的壳会被
+  # 判成「已归位」而永不重写，换机/重装后这层防护就静默丢失（判据不升级等于没改，同
+  # 2026-12-27 jobserver 那次）。
+  grep -q '拒绝以 root 运行' "$1" 2>/dev/null || return 1
   return 0
 }
 
