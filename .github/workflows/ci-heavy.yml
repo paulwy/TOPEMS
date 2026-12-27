@@ -875,28 +875,30 @@ jobs:
         env:
           APP_ENV: test
         run: |
-          # [2026-12-26] 本步骤不提供测试库 DSN。job 级 GITHUB_ENV 已导出
-          # TEST_DATABASE_URL，源码里 `if std::env::var("TEST_DATABASE_URL").is_err() { skip }`
-          # 这类守卫会因此失效：schema 要到下一步 `Initialize test schema` 才回放，
-          # 直连库用例会在本步首条 INSERT 就 42P01。2026-12-25 实测（Rust Tests job
-          # 160329092496，ws06-02）：topems-rd 的 project_repository 三个用例报
-          # relation "rs.projects" does not exist，后续 7 条同类失败同样停在 step 18，
-          # 使 main 上 Rust Tests 全红。unset 后这些用例按既有守卫打印 SKIP，由后面的
-          # 集成步骤（schema 已初始化、--workspace --no-fail-fast）执行，覆盖面不减。
-          unset TEST_DATABASE_URL
+          # [2026-12-27] 撤回 #2265 的 `unset TEST_DATABASE_URL`：那样做会把整步打死。
+          # #2265 的初因是 2026-12-25 的 42P01（job 160329092496：rd 的 `rs.projects` 不存在），
+          # 但真因不是「DSN 该不该给」，而是排除口径按文件名判：rd 的集成二进制叫
+          # `tests/integration_tests.rs`，`binary(/_integration/)` 匹配不上，于是它在
+          # schema 回放之前就跑了。unset DSN 之后，凡链接了 `sqlx_dsn_guard!()` 的二进制
+          # （finance/crm/erp/rd…）在 init_array 里直接 panic，本步连一个用例都跑不起来
+          # （job 161034926903：nextest 列清单即 SIGABRT，1h21m 后判红）。
+          # 现在的口径不依赖命名：集成测试目标按 cargo target kind 一律排除（kind=test，
+          # 即 `tests/*.rs`，叫什么名字都算），lib/bin 内以 `_db_tests` 结尾的模块仍按名字
+          # 排除。DSN 维持 job 级 GITHUB_ENV 的导出，守卫与 sqlx::test 都能正常工作。
+          # 覆盖面不减：被排除的用例由后面的集成步骤（schema 已初始化、--workspace
+          # --no-fail-fast）执行。
           ARGS="${{ steps.affected.outputs.args }}"
           # 本步骤在 `Initialize test schema` 之前执行，业务表尚未回放：凡直连库的用例
           # 都必须排除，否则首条 INSERT 即 42P01（relation "public.core_tenants" /
-          # "master_data.mdm_quality_rules" does not exist）。两类命名口径一起排：
-          #   1) 用例模块名以 `_db_tests` 结尾（如 prepayment_voucher_db_tests）；
-          #   2) 测试二进制文件以 `_integration.rs` 结尾（如
-          #      svc/master-data/tests/mdm_crud_integration.rs）。
-          # 2026-12-25 实测（Rust Tests job 160044588806，ws08-01）：只排 `_db_tests` 时
-          # mdm_crud_integration 的 10 个质量规则用例在本步全部 500，因为 job 级
-          # GITHUB_ENV 已导出 TEST_DATABASE_URL，用例里的 require_test_db!() 不会跳过，
-          # 而表还不存在。这些二进制统一由后面的集成步骤（schema 已初始化、--workspace
-          # 全量 --no-fail-fast）执行，覆盖面不减；`--no-run` 编译阶段不受影响。
-          DB_FILTER='not (test(/_db_tests/) | binary(/_integration/))'
+          # "master_data.mdm_quality_rules" does not exist）。两类口径一起排：
+          #   1) 集成测试目标（cargo target kind=test，即 `tests/*.rs`）一律不在本步跑，
+          #      按 kind 判而不是按文件名判——2026-12-25 的 42P01 就是 rd 的
+          #      `tests/integration_tests.rs` 漏网（文件名不带 `_integration`）；
+          #   2) lib/bin 内用例模块名以 `_db_tests` 结尾的（如 prepayment_voucher_db_tests）
+          #      仍按名字排除。
+          # 这些用例统一由后面的集成步骤（schema 已初始化、`--workspace --no-fail-fast`）
+          # 执行，覆盖面不减；`--no-run` 编译阶段不受影响。
+          DB_FILTER='(kind(lib) | kind(bin)) & not test(/_db_tests/)'
           if [ -n "$ARGS" ]; then
             # PR 收窄：只跑受影响包（本 job 虽挂 postgres/redis service，但 schema 尚未初始化）
             cargo nextest run $ARGS -E "$DB_FILTER"
