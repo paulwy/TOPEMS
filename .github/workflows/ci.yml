@@ -1133,6 +1133,14 @@ jobs:
         continue-on-error: true
         run: node scripts/ci/check-schema-translated-values.mjs
 
+      # CSS 变量死引用（2026-12-27）：var(--x) 未定义且无回退时整条声明被静默丢弃。
+      # 2026-12-26 全仓扫出 195 处（--mui-palette-* 73 / --color-*-main 56 / 零散 66），
+      # 已在 PR 内一次性清零，基线恒 0。
+      - name: Run CSS variable gate (no undefined refs)
+        id: css_vars
+        continue-on-error: true
+        run: node scripts/check-css-vars.mjs --gate
+
 
       - name: 汇总判定（任一检查 failure 即红）
         if: always()
@@ -1153,7 +1161,8 @@ jobs:
             "TypeScript (packages)=${{ steps.tsc_packages.outcome }}" \
             "Dependency audit (npm)=${{ steps.npm_audit.outcome }}" \
             "表单值门禁（译名当值）=${{ steps.form_values.outcome }}" \
-            "schema 译值棘轮=${{ steps.schema_ratchet.outcome }}"; do
+            "schema 译值棘轮=${{ steps.schema_ratchet.outcome }}" \
+            "CSS 变量死引用=${{ steps.css_vars.outcome }}"; do
             label=${pair%%=*}
             outcome=${pair#*=}
             case "$outcome" in

@@ -519,7 +519,7 @@ const MapView: React.FC<MapViewProps> = ({
         >
           <ZoomIn
             size={20}
-            style={{ color: 'var(--mui-palette-text-secondary)' }}
+            style={{ color: 'var(--text-secondary)' }}
           />
         </IconButton>
         <IconButton
@@ -538,7 +538,7 @@ const MapView: React.FC<MapViewProps> = ({
         >
           <ZoomOut
             size={20}
-            style={{ color: 'var(--mui-palette-text-secondary)' }}
+            style={{ color: 'var(--text-secondary)' }}
           />
         </IconButton>
         <FitBoundsControl

@@ -226,7 +226,7 @@ const BuildingMarker: React.FC<BuildingMarkerProps> = ({ building, enable3D, map
     const icon = L.divIcon({
       html: `
         <div class="building-marker ${enable3D ? 'building-marker-3d' : ''}"
-             style="height: ${building.height}px; background: ${building.color || 'var(--color-fallback-neutral-grey)'};">
+             style="height: ${building.height}px; background: ${building.color || 'var(--text-tertiary)'};">
           <span>${building.name}</span>
         </div>
       `,

@@ -796,7 +796,7 @@ const WmsStocktakePage: React.FC = () => {
                         return (
                           <tr
                             key={item.id}
-                            style={{ borderTop: '1px solid var(--border-subtle)' }}
+                            style={{ borderTop: '1px solid var(--divider)' }}
                           >
                             <td style={{ padding: 'var(--space-2)' }}>
                               <div className={styles.il1}>{item.material_code}</div>
@@ -819,8 +819,8 @@ const WmsStocktakePage: React.FC = () => {
                                   variance === null || variance === 0
                                     ? 'var(--text-secondary)'
                                     : variance > 0
-                                      ? 'var(--status-warning)'
-                                      : 'var(--status-error)',
+                                      ? 'var(--warning-text)'
+                                      : 'var(--error-text)',
                               }}
                             >
                               {variance === null ? '-' : variance > 0 ? `+${variance}` : variance}
@@ -931,7 +931,7 @@ const WmsStocktakePage: React.FC = () => {
             />
           </div>
           {formError && (
-            <div style={{ color: 'var(--status-error)', fontSize: 'var(--text-sm)' }}>
+            <div style={{ color: 'var(--error-text)', fontSize: 'var(--text-sm)' }}>
               {formError}
             </div>
           )}

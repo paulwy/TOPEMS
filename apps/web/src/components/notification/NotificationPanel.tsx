@@ -243,7 +243,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
 
       {showSettings && <NotificationSettings />}
 
-      <div style={{ display: 'flex', borderBottom: '1px solid var(--mui-palette-divider)' }}>
+      <div style={{ display: 'flex', borderBottom: '1px solid var(--divider)' }}>
         <button
           onClick={() => setActiveTab('all')}
           style={{
@@ -285,7 +285,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
               style={{
                 marginLeft: 6,
                 backgroundColor: theme.palette.error.main,
-                color: `${designTokens.colors.common.white}`,
+                color: designTokens.colors.common.white,
                 fontSize: 12,
                 borderRadius: 'var(--radius-full, 9999px)',
                 padding: `${designTokens.spacing.xs} 6px`,
@@ -375,7 +375,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
             </p>
           </div>
         ) : (
-          <div style={{ borderTop: '1px solid var(--mui-palette-grey-100)' }}>
+          <div style={{ borderTop: '1px solid var(--divider)' }}>
             {displayedNotifications.map((notification) => (
               <NotificationItem
                 key={notification.id}

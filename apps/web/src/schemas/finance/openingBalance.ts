@@ -94,7 +94,7 @@ export const openingBalanceSchema: EntitySchema = {
           {
             style: {
               fontWeight: 600,
-              color: `var(--color-success-main, ${designTokens.colors.success.dark})`,
+              color: designTokens.colors.success.dark,
             },
           },
           formatMoney(Number(row.debit_balance ?? 0))
@@ -114,7 +114,7 @@ export const openingBalanceSchema: EntitySchema = {
           {
             style: {
               fontWeight: 600,
-              color: `var(--color-error-main, ${designTokens.colors.error['800']})`,
+              color: designTokens.colors.error['800'],
             },
           },
           formatMoney(Number(row.credit_balance ?? 0))

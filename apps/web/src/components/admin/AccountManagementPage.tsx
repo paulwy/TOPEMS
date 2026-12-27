@@ -236,10 +236,10 @@ const AccountManagementPage: React.FC = () => {
                 borderRadius: 'var(--radius-lg, 12px)',
                 fontSize: 12,
                 fontWeight: 500,
-                border: `1px solid ${isDetail ? `var(--color-primary-main, ${theme.palette.primary[700]}` : `var(--color-divider, ${theme.palette.action.selected}`}`,
+                border: `1px solid ${isDetail ? theme.palette.primary[700] : theme.palette.action.selected}`,
                 backgroundColor: isDetail ? `var(--color-primary-lighter)` : 'transparent',
                 color: isDetail
-                  ? `var(--color-primary-main, ${theme.palette.primary.dark})`
+                  ? theme.palette.primary.dark
                   : `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow}`,
               }}
             >

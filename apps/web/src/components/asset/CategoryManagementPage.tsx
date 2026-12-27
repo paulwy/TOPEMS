@@ -131,12 +131,12 @@ const TreeItem: React.FC<{
                   (isExpanded ? (
                     <FolderOpen
                       size={14}
-                      style={{ color: isSelected ? 'var(--mui-palette-primary-main)' : undefined }}
+                      style={{ color: isSelected ? 'var(--color-primary-500)' : undefined }}
                     />
                   ) : (
                     <Folder
                       size={14}
-                      style={{ color: isSelected ? 'var(--mui-palette-primary-main)' : undefined }}
+                      style={{ color: isSelected ? 'var(--color-primary-500)' : undefined }}
                     />
                   ))}
                 <Typography

@@ -173,6 +173,7 @@ run "P6 页面→API 声明解析" node scripts/p6-api-audit-v5.cjs --selftest
 run "decode 契约" node scripts/ci/check-decode-contract.mjs --selftest
 run "schema 防御" node scripts/migration/check-schema-defense.mjs --selftest
 run "design tokens 全量" node scripts/check-design-tokens.mjs --selftest
+run "CSS 变量死引用（未定义且无回退必须判红 / 动态拼接名不误判）" node scripts/check-css-vars.mjs --selftest
 run "token 分层冲突" node scripts/check-token-layers.mjs --selftest
 run "公共写路由" node scripts/audit-public-write-routes.mjs --selftest
 run "前端权限码" node scripts/audit-fe-permission-codes.mjs --selftest

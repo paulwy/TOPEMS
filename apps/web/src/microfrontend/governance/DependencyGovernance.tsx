@@ -586,7 +586,7 @@ const DependencyGovernance: React.FC<DependencyGovernanceProps> = () => {
       >
         <GitBranchIcon
           size={24}
-          style={{ color: 'var(--mui-palette-primary-main)' }}
+          style={{ color: 'var(--color-primary-500)' }}
         />
         <Typography
           variant='h6'

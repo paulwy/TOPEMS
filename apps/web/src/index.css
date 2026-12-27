@@ -234,12 +234,12 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--color-surface);
+  background: var(--surface-1);
   border-radius: var(--radius-sm);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-surface-light);
+  background: var(--surface-2);
   border-radius: var(--radius-sm);
 }
 
@@ -387,9 +387,9 @@ button:disabled {
 .skeleton {
   background: linear-gradient(
     90deg,
-    var(--color-surface) 25%,
-    var(--color-surface-light) 50%,
-    var(--color-surface) 75%
+    var(--surface-1) 25%,
+    var(--surface-2) 50%,
+    var(--surface-1) 75%
   );
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;

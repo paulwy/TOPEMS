@@ -29,7 +29,7 @@ const renderIcon = (iconName?: string, size = 26): React.ReactNode => {
   return (
     <Icon
       size={size}
-      style={{ color: 'var(--mui-palette-background-paper)' }}
+      style={{ color: 'var(--text-on-accent)' }}
     />
   );
 };

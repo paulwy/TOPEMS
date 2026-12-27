@@ -397,7 +397,7 @@ export const AssetListPage: React.FC = () => {
                 size={16}
                 style={{
                   marginTop: 'var(--space-0-5)',
-                  color: 'var(--mui-palette-text-secondary)',
+                  color: 'var(--text-secondary)',
                 }}
               />
               <Box>
@@ -417,7 +417,7 @@ export const AssetListPage: React.FC = () => {
                 size={16}
                 style={{
                   marginTop: 'var(--space-0-5)',
-                  color: 'var(--mui-palette-text-secondary)',
+                  color: 'var(--text-secondary)',
                 }}
               />
               <Box>
@@ -437,7 +437,7 @@ export const AssetListPage: React.FC = () => {
                 size={16}
                 style={{
                   marginTop: 'var(--space-0-5)',
-                  color: 'var(--mui-palette-text-secondary)',
+                  color: 'var(--text-secondary)',
                 }}
               />
               <Box>
@@ -457,7 +457,7 @@ export const AssetListPage: React.FC = () => {
                 size={16}
                 style={{
                   marginTop: 'var(--space-0-5)',
-                  color: 'var(--mui-palette-text-secondary)',
+                  color: 'var(--text-secondary)',
                 }}
               />
               <Box>
@@ -477,7 +477,7 @@ export const AssetListPage: React.FC = () => {
                 size={16}
                 style={{
                   marginTop: 'var(--space-0-5)',
-                  color: 'var(--mui-palette-text-secondary)',
+                  color: 'var(--text-secondary)',
                 }}
               />
               <Box>
@@ -497,7 +497,7 @@ export const AssetListPage: React.FC = () => {
                 size={16}
                 style={{
                   marginTop: 'var(--space-0-5)',
-                  color: 'var(--mui-palette-text-secondary)',
+                  color: 'var(--text-secondary)',
                 }}
               />
               <Box>
@@ -517,7 +517,7 @@ export const AssetListPage: React.FC = () => {
                 size={16}
                 style={{
                   marginTop: 'var(--space-0-5)',
-                  color: 'var(--mui-palette-text-secondary)',
+                  color: 'var(--text-secondary)',
                 }}
               />
               <Box>
@@ -541,7 +541,7 @@ export const AssetListPage: React.FC = () => {
                 size={16}
                 style={{
                   marginTop: 'var(--space-0-5)',
-                  color: 'var(--mui-palette-text-secondary)',
+                  color: 'var(--text-secondary)',
                 }}
               />
               <Box>
@@ -564,7 +564,7 @@ export const AssetListPage: React.FC = () => {
                   size={16}
                   style={{
                     marginTop: 'var(--space-0-5)',
-                    color: 'var(--mui-palette-text-secondary)',
+                    color: 'var(--text-secondary)',
                   }}
                 />
                 <Box>
