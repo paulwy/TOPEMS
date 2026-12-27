@@ -58,6 +58,9 @@ function fromLegacy(p) {
     conversation: p?.required_conversation_resolution?.enabled === true,
     forcePush: p?.allow_force_pushes?.enabled !== false,
     deletion: p?.allow_deletions?.enabled !== false,
+    // legacy 端点（GET branches/{branch}/protection）只在处于强制态时可读，
+    // 关掉保护会 404，因此能读到保护字段就是 active；空对象代表读串了，按无约束判。
+    enforcement: p && typeof p === 'object' && Object.keys(p).length > 0 ? 'active' : '(missing)',
   };
 }
 
@@ -77,6 +80,11 @@ function fromRuleset(rs) {
     conversation: pr.required_review_thread_resolution === true,
     forcePush: byType('non_fast_forward') === undefined,
     deletion: byType('deletion') === undefined,
+    // ruleset 的 enforcement 只有 'active' 才真正拦合并：
+    //   evaluate —— 只评估、不拦截（灰度期形态），合并照样能过；
+    //   disabled —— 整条规则集失效；
+    //   字段缺失 —— 读串了或换了端点，按「不算约束」处理，宁可误报也不假绿。
+    enforcement: rs?.enforcement ?? '(missing)',
   };
 }
 
@@ -88,6 +96,12 @@ function normalize(raw) {
 
 /** 判据表：每条给出「要求」与从归一化模型取值的方式 */
 const RULES = [
+  {
+    id: 'ruleset-enforcement-active',
+    desc: "规则集处于 active 强制态（evaluate / disabled 不拦合并，等于没有约束）",
+    ok: (m) => m.enforcement === 'active',
+    got: (m) => `enforcement=${m.enforcement}`,
+  },
   {
     id: 'required-ci-fast',
     desc: 'required status check 含 ci-fast',
@@ -204,6 +218,9 @@ if (has('--selftest')) {
     ['ruleset 关掉 CODEOWNERS 评审', mutateRuleset((c) => { rulesOf(c, 'pull_request').parameters.require_code_owner_review = false; }), 1],
     ['ruleset 关掉线程解决', mutateRuleset((c) => { rulesOf(c, 'pull_request').parameters.required_review_thread_resolution = false; }), 1],
     ['ruleset 允许强推', mutateRuleset((c) => { c.rules = c.rules.filter((r) => r.type !== 'non_fast_forward'); }), 1],
+    ['ruleset 处于 evaluate（只评估不拦截，合并照过）', mutateRuleset((c) => { c.enforcement = 'evaluate'; }), 1],
+    ['ruleset 处于 disabled（整条规则集失效）', mutateRuleset((c) => { c.enforcement = 'disabled'; }), 1],
+    ['ruleset 缺 enforcement 字段（读串了，按无约束判）', mutateRuleset((c) => { delete c.enforcement; }), 1],
     ['legacy 合规（回滚形态）', legacyGood, 0],
     ['legacy admin 可绕过（2026-12-12 事故形态）', mutateLegacy((p) => { p.enforce_admins.enabled = false; }), 1],
     ['legacy 缺 ci-fast', mutateLegacy((p) => { p.required_status_checks.contexts = ['build']; }), 1],
@@ -217,7 +234,7 @@ if (has('--selftest')) {
     if (!okCase) fail = 1;
   }
   if (fail) { console.error('SELFTEST FAIL：判据不成立'); process.exit(1); }
-  console.log(`SELFTEST PASS：${cases.length} 条夹具（ruleset 7 条 + legacy 3 条 + 空对象）`);
+  console.log(`SELFTEST PASS：${cases.length} 条夹具（ruleset 10 条 + legacy 3 条 + 空对象）`);
   process.exit(0);
 }
 
