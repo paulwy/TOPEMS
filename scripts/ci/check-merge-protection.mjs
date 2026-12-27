@@ -16,6 +16,10 @@
  *     所以这条约定终于可以进 CI，不再只有 admin 本地才能核对；
  *   - legacy protection：保留 `--legacy`，只在回滚时用。
  *
+ * 必过集合有**两处来源**（2026-12-27 实测）：ruleset 只有 `ci-fast`，legacy protection 还有
+ * `Heavy Verdict · 长跑汇总`，GitHub 对两处同时生效，effective = 并集。所以「ruleset 全过就能合」
+ * 不成立；本脚本默认只核对 ruleset（非 admin 可读），admin 需另外跑 `--legacy` 对账。
+ *
  * 用法：
  *   node scripts/ci/check-merge-protection.mjs                 # 读 GitHub 实际设置（默认 ruleset）
  *   node scripts/ci/check-merge-protection.mjs --json          # 机器可读
@@ -26,7 +30,8 @@
  * 退出码：0 通过 / 1 有漂移 / 2 读不到（无 gh、无权限、网络失败）——2 是「没核对上」，不是绿。
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 const args = process.argv.slice(2);
 const has = (f) => args.includes(f);
@@ -94,6 +99,47 @@ function normalize(raw) {
   return fromLegacy(raw);
 }
 
+/**
+ * workflow 静态索引：必过 check 名必须是某个 workflow 真会产出的 job。
+ * 不引 yaml 依赖，按缩进扫：
+ *   - job 显示名：`jobs:` 段内 4 空格缩进的 `name:`；
+ *   - 是否被 pull_request 的 paths / paths-ignore 过滤：过滤过的 workflow 在部分 PR 上根本不产生该 check。
+ * 判据只认「同名 job 存在」这一件事为 ERROR；被 paths 过滤只记 WARN 级（由 got 串说明）。
+ */
+function scanWorkflows(dir = '.github/workflows') {
+  const index = new Map(); // job 显示名 -> { file, prPathFiltered }
+  let files = [];
+  try { files = readdirSync(dir).filter((f) => /\.ya?ml$/.test(f)); } catch { return index; }
+  for (const f of files) {
+    let text = '';
+    try { text = readFileSync(join(dir, f), 'utf8'); } catch { continue; }
+    const lines = text.split(/\r?\n/);
+    let section = '';
+    let prPathFiltered = false;
+    let inPrBlock = false;
+    for (const line of lines) {
+      if (/^[A-Za-z_][\w-]*:/.test(line)) { section = line.split(':')[0]; inPrBlock = false; }
+      if (section === 'on' && /^  pull_request:/.test(line)) { inPrBlock = true; continue; }
+      if (inPrBlock) {
+        if (/^  [A-Za-z_]/.test(line)) { inPrBlock = false; }
+        else if (/^    (paths|paths-ignore):/.test(line)) prPathFiltered = true;
+      }
+      if (section === 'jobs') {
+        const m = line.match(/^    name:\s*(.+?)\s*$/);
+        if (m) {
+          const name = m[1].replace(/^['"]|['"]$/g, '');
+          if (!index.has(name)) index.set(name, { file: f, prPathFiltered });
+        }
+      }
+    }
+    // 该文件里所有 job 都继承同一个 pull_request 过滤状态
+    for (const v of index.values()) if (v.file === f) v.prPathFiltered = prPathFiltered;
+  }
+  return index;
+}
+
+const WORKFLOW_INDEX = scanWorkflows();
+
 /** 判据表：每条给出「要求」与从归一化模型取值的方式 */
 const RULES = [
   {
@@ -107,6 +153,17 @@ const RULES = [
     desc: 'required status check 含 ci-fast',
     ok: (m) => m.requiredContexts.includes('ci-fast'),
     got: (m) => JSON.stringify(m.requiredContexts),
+  },
+  {
+    id: 'required-contexts-produced',
+    desc: '每条 required status check 都有同名 job 真会跑出来（否则 PR 永久 BLOCKED）',
+    ok: (m) => m.requiredContexts.length > 0 && m.requiredContexts.every((c) => WORKFLOW_INDEX.has(c)),
+    got: (m) => {
+      const miss = m.requiredContexts.filter((c) => !WORKFLOW_INDEX.has(c));
+      if (miss.length) return `无产出的必过项 ${JSON.stringify(miss)}`;
+      const filtered = m.requiredContexts.filter((c) => WORKFLOW_INDEX.get(c)?.prPathFiltered);
+      return filtered.length ? `被 paths 过滤 ${JSON.stringify(filtered)}` : 'all produced';
+    },
   },
   {
     id: 'enforce-admins',
@@ -174,6 +231,10 @@ function readLegacy() {
 }
 
 if (has('--selftest')) {
+  // 自证不依赖仓库真实 workflow：注入只含 fixture 用到的两个 job 名的索引。
+  for (const n of ['ci-fast', 'Heavy Verdict · 长跑汇总']) {
+    if (!WORKFLOW_INDEX.has(n)) WORKFLOW_INDEX.set(n, { file: '(fixture)', prPathFiltered: false });
+  }
   const rulesetGood = {
     name: 'main-protect',
     target: 'branch',
@@ -212,7 +273,7 @@ if (has('--selftest')) {
   const rulesOf = (c, t) => c.rules.find((r) => r.type === t);
   const cases = [
     ['ruleset 合规（现状 2026-12-26）', rulesetGood, 0],
-    ['ruleset 缺 ci-fast（事故形态：required check 一条都没有）', mutateRuleset((c) => { c.rules = c.rules.filter((r) => r.type !== 'required_status_checks'); }), 1],
+    ['ruleset 缺 ci-fast（事故形态：required check 一条都没有 → 缺 ci-fast + 无必过项两条）', mutateRuleset((c) => { c.rules = c.rules.filter((r) => r.type !== 'required_status_checks'); }), 2],
     ['ruleset 重新加回 RepositoryRole 旁路', mutateRuleset((c) => { c.bypass_actors = [{ actor_id: 5, actor_type: 'RepositoryRole', bypass_mode: 'always' }]; }), 1],
     ['ruleset 零审批', mutateRuleset((c) => { rulesOf(c, 'pull_request').parameters.required_approving_review_count = 0; }), 1],
     ['ruleset 关掉 CODEOWNERS 评审', mutateRuleset((c) => { rulesOf(c, 'pull_request').parameters.require_code_owner_review = false; }), 1],
@@ -223,7 +284,7 @@ if (has('--selftest')) {
     ['ruleset 缺 enforcement 字段（读串了，按无约束判）', mutateRuleset((c) => { delete c.enforcement; }), 1],
     ['legacy 合规（回滚形态）', legacyGood, 0],
     ['legacy admin 可绕过（2026-12-12 事故形态）', mutateLegacy((p) => { p.enforce_admins.enabled = false; }), 1],
-    ['legacy 缺 ci-fast', mutateLegacy((p) => { p.required_status_checks.contexts = ['build']; }), 1],
+    ['legacy 缺 ci-fast（build 也没有同名 job，多一条无产出）', mutateLegacy((p) => { p.required_status_checks.contexts = ['build']; }), 2],
     ['空对象（读串了）', {}, RULES.length],
   ];
   let fail = 0;
@@ -234,7 +295,7 @@ if (has('--selftest')) {
     if (!okCase) fail = 1;
   }
   if (fail) { console.error('SELFTEST FAIL：判据不成立'); process.exit(1); }
-  console.log(`SELFTEST PASS：${cases.length} 条夹具（ruleset 10 条 + legacy 3 条 + 空对象）`);
+  console.log(`SELFTEST PASS：${cases.length} 条夹具（ruleset 10 条 + legacy 3 条 + 空对象；判据 ${RULES.length} 条）`);
   process.exit(0);
 }
 
