@@ -275,6 +275,54 @@ ssh -J topems-prod ws10 'cmd /c C:\WSL\wsh.bat' < script.sh   # wsh.bat: "C:\Pro
 
 **实测**：修前 `04:38:55 / 04:53:56 / 05:08:55 / 05:23:56 / 05:38:55` 每 15 分钟一次；修后连续 21 分钟 `Shutting down runner listener` 计数为 0，8 个 `Listening for Jobs` 未再重连，同分支的 `Rust Lint`、`Gate L`、`Migration Up-Down-Up`、`Security Scan`、`Frontend Gate` 由必红转绿。
 
+### 保活的判据是「age>5min 的常驻会话」，不是 unit 活着（2026-12-27 ws04）
+
+K61 修的是「用 root 开临时会话把 runner 连坐」；ws04 这次是**另一个方向**：宿主上根本没有
+常驻客户端会话，只剩 distro 内部的 `wsl-keepalive.service`（`ExecStart=/bin/bash -c "sleep 999999"`，
+`Restart=always`，`enabled`），加上 `wsl-keepalive-ensure.timer` 每分钟把它拉回来。
+这套链挡不住回收——`sleep` 是 distro **内部**的进程，不占 WSL 客户端会话；回收时它和 9 个
+runner 一起被带走，下一个 `wsl.exe` 进来时它又活了。**看起来一切 active，实际每 1–7 分钟死一次。**
+
+两个容易误判的点：
+
+- **从 Windows 侧完全看不出来**：WSL 共用一个 utility VM，回收 distro 不重启 VM，所以
+  `wsl -l -v` 一直 `Running`、`uptime -s` 一直是几天前。只有进 distro 读 `journalctl` 才看得到关机序列
+  （`session closed for user …` → `System is powering down.` → `Stopped target multi-user.target` →
+  `Stopping actions.runner.…` → `Sending SIGKILL to runner listener`）。
+- **看 `who` 也没用**：探活脚本自己那条 ssh 就是一条新会话，`who` 恒非空。ws04 修前在
+  10 分钟里被回收 8 次，而任何一次 `ssh … wsl.exe … echo` 探活都会返回「有会话」。
+
+判据换成「distro 内存在 age > 300s 的 `tail -f /dev/null`」（同网段对照：ws10 挂了 173222s、uptime 2 天、0 次回收）：
+
+```bash
+ops/runner/wsl-session-hold.sh --check --host ws04
+ops/runner/wsl-session-hold.sh --check --audit ws01,ws03:Ubuntu-26.04,ws04,ws06,ws07:Ubuntu-26.04,ws08,ws09,ws10
+```
+
+`--audit` 任一宿主缺常驻会话即退出 1 并逐条列出，可以挂到巡检里，避免「新机器漏装」再靠 flapping 发现。
+退出码约定：`0` 有常驻会话 / `1` 缺常驻会话（`--audit` 任一缺即 1）/ `64` 参数错误 /
+`69` 宿主不可达或 distro/用户不存在——直接可当巡检查询用，不需要再解析输出文本。
+2026-12-27 实测：ws04/ws10 退出 0，ws03 退出 1——ws03 的发行版叫 `Ubuntu-26.04`，默认 `Ubuntu` 探不到，
+所以 spec 支持 `host[:distro[:user]]`。
+
+**跨机托管是标准形态**：通用脚本 `ops/runner/wsl-session-hold.sh`（密钥认证，loop 里断线 15s 重连）
++ `ops/runner/wsl-session-hold@.service`（Linux 对端）/ `ops/runner/com.topems.wsl-session-hold.plist`
+（macOS 对端）。它和 `ops/runner/wsl-keepalive.cmd` 是两种等效形态：`.cmd` 靠宿主自己的登录态计划任务
+挂会话，跨机托管靠对端 launchd/systemd，宿主重启、无人登录也能立刻挂回去——ws07 由 ws04 保活
+（`ops/runner/ws07-keepalive.sh`，口令认证的一次性实现）本来就是这种形态，本脚本是它的通用化版本。
+**两种形态任选其一，不要两台对端互保**；保活端必须放在稳定的对端，放在被保活的那台自己身上等于没装。
+
+已经试错过的死路（别再走）：
+
+1. **Windows 计划任务以 `SYSTEM` 跑 `wsl.exe … tail -f /dev/null`**：注册后立刻 `LastTaskResult=0xFFFFFFFF`，
+   任务显示 `Ready` 但从未挂住会话（WSL 不能在 Session 0 起 distro）。
+2. **指望 `wsl-keepalive.service` + `wsl-keepalive-ensure.timer`**：见本节开头，与回收同生共死。
+3. **`sshpass` 口令认证**：ws07 那份依赖 `/etc/topems/ssh-pw` 且用 `PreferredAuthentications=password`，
+   密钥没铺到的宿主直接 `Permission denied`；新部署一律走密钥。
+
+**与 `runner-health.sh` 的边界**：回收到来时单元是被 systemd 正常 stop 的（`Deactivated successfully`），
+`runner-health.sh` 只对 `is-active` 为假的单元动手，按设计不会介入——这条链路只能靠保活预防。
+
 ### 宿主侧副本会静默漂移：仓库里是对的，机器上跑的是旧版
 
 2026-12-14 又撞了一次同一类故障，但这次不是文档写错：**仓库里的 `wsl-watchdog.ps1` 早就改成 `-u tykj`，ws03 上跑的却是一份手写旧版**，正文写死
