@@ -1,9 +1,0 @@
-[Unit]
-Description=TOPEMS runner workspace ownership fix (root-owned build artifacts -> tykj)
-After=local-fs.target
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/sbin/topems-owner-fix.sh
-Nice=10
-IOSchedulingClass=idle
