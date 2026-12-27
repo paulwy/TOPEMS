@@ -40,7 +40,7 @@
       "required": true
     },
     "tail": {
-      "count": 14,
+      "count": 6,
       "hosts": [
         "topems-ws10"
       ],
@@ -376,7 +376,6 @@
       "host": "topems-ws10",
       "labels": [
         "lane-2",
-        "tail",
         "topems-ci"
       ]
     },
@@ -385,7 +384,6 @@
       "host": "topems-ws10",
       "labels": [
         "lane-2",
-        "tail",
         "topems-ci"
       ]
     },
@@ -394,7 +392,6 @@
       "host": "topems-ws10",
       "labels": [
         "lane-2",
-        "tail",
         "topems-ci"
       ]
     },
@@ -403,7 +400,6 @@
       "host": "topems-ws10",
       "labels": [
         "lane-2",
-        "tail",
         "topems-ci"
       ]
     },
@@ -412,7 +408,6 @@
       "host": "topems-ws10",
       "labels": [
         "lane-2",
-        "tail",
         "topems-ci"
       ]
     },
@@ -421,7 +416,6 @@
       "host": "topems-ws10",
       "labels": [
         "lane-2",
-        "tail",
         "topems-ci"
       ]
     },
@@ -430,7 +424,6 @@
       "host": "topems-ws10",
       "labels": [
         "lane-2",
-        "tail",
         "topems-ci"
       ]
     },
@@ -439,7 +432,6 @@
       "host": "topems-ws10",
       "labels": [
         "lane-2",
-        "tail",
         "topems-ci"
       ]
     },
