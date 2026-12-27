@@ -83,7 +83,7 @@ pub async fn create_member(
             hourly_rate, cost_rate, budgeted_hours
         )
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-        RETURNING id, tenant_id, project_id, employee_id, role, responsibility, allocation, join_date, leave_date, status, hourly_rate, cost_rate, budgeted_hours, actual_hours, created_at, updated_at
+        RETURNING id, tenant_id, project_id, employee_id, role, responsibility, allocation, join_date, leave_date, status, hourly_rate::float8 AS hourly_rate, cost_rate::float8 AS cost_rate, budgeted_hours::float8 AS budgeted_hours, actual_hours, created_at, updated_at
         "#,
     )
     .bind(id)
@@ -180,7 +180,7 @@ pub async fn get_project_members(
     );
 
     let result = sqlx::query_as::<_, ProjectMember>(
-        r#"SELECT id, tenant_id, project_id, employee_id, role, responsibility, allocation, join_date, leave_date, status, hourly_rate, cost_rate, budgeted_hours, actual_hours, created_at, updated_at
+        r#"SELECT id, tenant_id, project_id, employee_id, role, responsibility, allocation, join_date, leave_date, status, hourly_rate::float8 AS hourly_rate, cost_rate::float8 AS cost_rate, budgeted_hours::float8 AS budgeted_hours, actual_hours, created_at, updated_at
            FROM rs.project_members WHERE project_id = $1 ORDER BY join_date"#,
     )
     .bind(project_id)
@@ -273,7 +273,7 @@ pub async fn update_member(
             actual_hours = COALESCE($10, actual_hours),
             updated_at = NOW()
         WHERE id = $1
-        RETURNING id, tenant_id, project_id, employee_id, role, responsibility, allocation, join_date, leave_date, status, hourly_rate, cost_rate, budgeted_hours, actual_hours, created_at, updated_at
+        RETURNING id, tenant_id, project_id, employee_id, role, responsibility, allocation, join_date, leave_date, status, hourly_rate::float8 AS hourly_rate, cost_rate::float8 AS cost_rate, budgeted_hours::float8 AS budgeted_hours, actual_hours, created_at, updated_at
         "#,
     )
     .bind(id)
