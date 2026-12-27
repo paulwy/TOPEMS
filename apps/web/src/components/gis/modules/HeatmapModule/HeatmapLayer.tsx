@@ -16,6 +16,7 @@ import L from 'leaflet';
 import { Box, Typography, Paper } from '@mui/material';
 import type { DevicePoint, StorageLocation } from '../../../../api/gis';
 import i18n from '@/i18n';
+import { designTokens } from '@topems/tokens';
 
 interface HeatmapLayerProps {
   devicePoints: DevicePoint[];
@@ -209,7 +210,9 @@ const HeatmapLayer: React.FC<HeatmapLayerProps> = ({
 // HeatmapLegend Component
 const HeatmapLegend: React.FC<{ mode: 'density' | 'status' }> = ({ mode }) => {
   return (
-    <Paper sx={{ borderRadius: 'var(--radius-lg, 12px)', boxShadow: 3, p: 3 }}>
+    <Paper
+      sx={{ borderRadius: 'var(--radius-lg, 12px)', boxShadow: designTokens.shadows.md, p: 3 }}
+    >
       <Typography
         variant='caption'
         sx={{ fontWeight: 500, color: 'grey.700', mb: 2 }}

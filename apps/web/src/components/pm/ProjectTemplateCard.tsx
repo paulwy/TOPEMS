@@ -28,7 +28,7 @@ const ProjectTemplateCard: React.FC<ProjectTemplateCardProps> = ({ template, onS
   return (
     <Card
       sx={{
-        '&:hover': { boxShadow: 6 },
+        '&:hover': { boxShadow: designTokens.shadows['2xl'] },
         transition: 'box-shadow 0.2s',
         cursor: 'pointer',
       }}

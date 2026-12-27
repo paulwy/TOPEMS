@@ -449,7 +449,7 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
           transform: isDragging ? 'rotate(3deg)' : 'none',
           transition: 'all 0.2s',
           '&:hover': {
-            boxShadow: 2,
+            boxShadow: designTokens.shadows.sm,
           },
         }}
         onClick={card.onClick}

@@ -237,7 +237,7 @@ export const DesignerCanvas: React.FC<DesignerCanvasProps> = ({
           py: 0.25,
           borderRadius: 'var(--radius-sm, 4px)',
           bgcolor: designTokens.colors.common.white,
-          boxShadow: 1,
+          boxShadow: designTokens.shadows.xs,
           zIndex: (theme) => theme.zIndex.contentLayer,
         }}
       >

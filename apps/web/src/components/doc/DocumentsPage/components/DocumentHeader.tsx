@@ -8,6 +8,7 @@ import { ModeToggle } from '@/components/theme/ModeToggle';
 import { DASHBOARD_PATHS } from '@/routes/dashboard';
 import type { ViewMode } from '../types';
 import type { Folder as FolderType } from '@/api/doc';
+import { designTokens } from '@topems/tokens';
 
 interface DocumentHeaderProps {
   searchQuery: string;
@@ -132,7 +133,8 @@ const DocumentHeader: React.FC<DocumentHeaderProps> = ({
                 onClick={() => onViewModeChange('grid')}
                 sx={{
                   bgcolor: viewMode === 'grid' ? 'background.paper' : 'transparent',
-                  boxShadow: viewMode === 'grid' ? 1 : 0,
+                  boxShadow:
+                    viewMode === 'grid' ? designTokens.shadows.xs : designTokens.shadows.none,
                 }}
               >
                 <Grid3X3 sx={{ width: 16, height: 16 }} />
@@ -143,7 +145,8 @@ const DocumentHeader: React.FC<DocumentHeaderProps> = ({
                 onClick={() => onViewModeChange('list')}
                 sx={{
                   bgcolor: viewMode === 'list' ? 'background.paper' : 'transparent',
-                  boxShadow: viewMode === 'list' ? 1 : 0,
+                  boxShadow:
+                    viewMode === 'list' ? designTokens.shadows.xs : designTokens.shadows.none,
                 }}
               >
                 <List sx={{ width: 16, height: 16 }} />
