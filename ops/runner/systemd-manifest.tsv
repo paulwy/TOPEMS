@@ -42,8 +42,8 @@ topems-log-archive.timer	WS04	bcc99eeaf343dfd3ed0313d762defd7b779a3f7102d5603c74
 topems-log-archive.timer.d/zzz-interval.conf	WS04	b2e86b9d6c6bd3cce5b632e32ec5fd9c1bdeed58db92e000b281f5946ac0a006	ops/runner/dropins/topems-log-archive.timer.d/zzz-interval.conf
 topems-mirror-sync.service	WS01,WS06,WS08	95f2749ae70c259e515d1b281cabda5dd146ff0846ff989f42e6b5d68696fb8b	ops/runner/topems-mirror-sync.service
 topems-mirror-sync.timer	WS01,WS06,WS08	33dc155ee2e7e02aa392069a7027c875846c13b43f6428d5e3a284bbe6639f8c	ops/runner/topems-mirror-sync.timer
-topems-runner-chown.service	WS04	a76343dbe6b2c097b4eff7740e54d4b41e96535586b4ab7ac06e2646895d88f6	ops/runner/topems-runner-chown.service
-topems-runner-chown.timer	WS04	a490b75f6de2da269deb0716d35c01769c8124636ee90b0b3a99efe3035da548	ops/runner/topems-runner-chown.timer
+topems-runner-chown.service	all	a76343dbe6b2c097b4eff7740e54d4b41e96535586b4ab7ac06e2646895d88f6	ops/runner/topems-runner-chown.service
+topems-runner-chown.timer	all	a490b75f6de2da269deb0716d35c01769c8124636ee90b0b3a99efe3035da548	ops/runner/topems-runner-chown.timer
 topems-runner-watchdog.service	WS01,WS03,WS06,WS07,WS08,WS09,WS10	a49124e6a891a16a1e62e8bcdc8ed6a0b7818aa1f7dbffd44b76d8364c09c31a	ops/runner/topems-runner-watchdog.service
 topems-runner-watchdog.service.d/10-webhook.conf	all	11ee6a1277a9e918a15e7296535b6d0ba33e91077efae7ccf29be278551a16b5	ops/runner/dropins/topems-runner-watchdog.service.d/10-webhook.conf
 topems-runner-watchdog.service.d/zzz-timeout.conf	WS01,WS03,WS06,WS07,WS08,WS09,WS10	b7f1c9bec89300fc97f4c8815a498ff35ec422e16e7e97ab8e3705c3bcddacc1	ops/runner/dropins/topems-runner-watchdog.service.d/zzz-timeout.conf
@@ -75,7 +75,7 @@ ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3
 /usr/local/bin/ws07-worker-stall-watch.sh	WS07	eaeebf8aeb06a3ae88103b67e6c6412e453f02f423fa4f787c5adbf1b19c7446	ops/runner/ws07-worker-stall-watch.sh
 /usr/local/sbin/topems-codeload-upstream-refresh.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	ec8f3cf53a66b1c7c1c198cbc7499815350095d67a62534a5cf4b436217902b2	ops/runner/codeload-upstream-refresh.sh
 /usr/local/sbin/topems-label-reconcile.sh	WS04	eabcbb4c1b11304c5d5c02d0b09de2dee76267f4c72420685eea99079ec03434	ops/runner/topems-label-reconcile.sh
-/usr/local/sbin/topems-runner-chown.sh	WS04	69849e8c0b11468850eb0d48bede79079f11bcef6687fcfd44631e5230b82076	ops/runner/topems-runner-chown.sh
+/usr/local/sbin/topems-runner-chown.sh	all	8f752b0ddcc7177aa2e477e99487e4386514cc9f00a6d750ec56dfe194c63e78	ops/runner/topems-runner-chown.sh
 /usr/local/sbin/topems-runner-watchdog.sh	WS01,WS03,WS06,WS07,WS08,WS09,WS10	30530857b01d0dcd093ed6f87d0805206d983d9e58ebc35937fa0c6548659aed	ops/runner/runner-watchdog.sh
 topems-ai.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
 topems-analytics.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
@@ -114,3 +114,4 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /usr/bin/systemctl	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh
 /usr/local/bin/systemctl-audit.sh	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh
 /usr/local/bin/systemctl-audit-install.sh	all	b0897317d639fc4846518c9411a1523f745f07fc99a97aaa602714813d7445fe	ops/runner/systemctl-audit-install.sh
+
