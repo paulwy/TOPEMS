@@ -856,5 +856,7 @@
   "lims.sample_receive_page.k27": "样本接收管理",
   "lims.conclusion.qualified": "合格",
   "lims.conclusion.unqualified": "不合格",
-  "lims.conclusion.pending": "待定"
+  "lims.conclusion.pending": "待定",
+  "lims.lims_process_page.error_load_statistics": "LIMS 统计加载失败，请稍后重试",
+  "lims.lims_process_page.retry": "重试"
 }
