@@ -7,6 +7,7 @@
     install -m755 ops/runner/wsl-session-hold.sh  ~/bin/wsl-session-hold.sh
     install -m755 scripts/ci/patrol-wsl-hold.sh   ~/bin/patrol-wsl-hold.sh
     cp ops/launchd/com.topems.wsl-session-hold-audit.plist ~/Library/LaunchAgents/
+  产物（log / state / last-*.log）落 ~/Library/Logs/topems/patrol，不写进克隆目录。
     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.wsl-session-hold-audit.plist
 -->
 <plist version="1.0">
@@ -24,6 +25,15 @@
     <true/>
     <key>WorkingDirectory</key>
     <string>/Users/xingzhai/TOPEMS</string>
+    <!-- 巡检口径由这里注入，脚本只留同值兜底（换池只改这一处，不用改脚本）：
+         日志/状态落仓库外的 Library/Logs，避免宿主克隆里常驻未跟踪文件；宿主池含发行版差异。 -->
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATROL_DIR</key>
+        <string>/Users/xingzhai/Library/Logs/topems/patrol</string>
+        <key>WSL_HOLD_HOSTS</key>
+        <string>ws03:Ubuntu-26.04,ws04,ws06,ws07:Ubuntu-26.04,ws08,ws09,ws10</string>
+    </dict>
     <key>StandardOutPath</key>
     <string>/tmp/topems-wsl-hold-audit.out</string>
     <key>StandardErrorPath</key>

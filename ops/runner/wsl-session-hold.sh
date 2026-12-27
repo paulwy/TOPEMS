@@ -109,6 +109,15 @@ split_spec() {
 # 其余含空格路径直接拒绝——猜错了会在目标机上静默报「找不到指定的文件」）。
 remote_wsl_bin() {
   local p=$WSL_BIN
+  # 外部传进来的路径可能自带引号（`WSL_BIN='C:\Program Files\WSL\wsl.exe'` 被 plist /
+  # 调用方原样透传时，引号会进到值里；`${VAR:-'...'}` 那种写法也会）。先剥首尾引号，
+  # 否则归一成 8.3 短名后首尾仍剩 `'`，目标机上变成「找不到指定的文件」，且只看日志像路径问题。
+  case "$p" in
+    \"* | \'*) p=${p:1} ;;
+  esac
+  case "$p" in
+    *\" | *\') p=${p%?} ;;
+  esac
   case "$p" in
     *' '*)
       case "$p" in
