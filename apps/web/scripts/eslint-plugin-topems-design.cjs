@@ -6,6 +6,7 @@
  * 规则:
  * - no-hardcoded-colors: 禁止硬编码颜色值（#fff, rgb(), 颜色名等）
  * - no-hardcoded-spacing: 禁止硬编码间距值（优先使用 theme spacing）
+ * - no-numeric-shadow: 禁止 boxShadow 数字阶梯，统一走 --elevation-* 令牌
  */
 
 'use strict';
@@ -234,8 +235,95 @@ const noHardcodedSpacing = {
   },
 };
 
+/**
+ * no-numeric-shadow：禁止用 MUI 的 shadow 数字阶梯（boxShadow: 1..24、theme.shadows[n]）。
+ *
+ * 为什么要管：theme.shadows 是 0..24 的下标数组，数字本身不表达层级语义——
+ * 同一张卡片写 1 / 2 / 3 只是「亮一点暗一点」，读代码的人无法判断该用哪档，
+ * 换主题时也无从统一。阴影一律走 designTokens.shadows.*（背后是 --elevation-*
+ * 亮/暗两套令牌）；要表达层级时用语义令牌 --elevation-card / -card-hover / -dialog。
+ */
+const noNumericShadow = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: '禁止用 MUI 数字阶梯写阴影，统一走 --elevation-* 令牌',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      numericShadow:
+        'boxShadow 用了 MUI 数字阶梯 {{ value }}，请改用 designTokens.shadows.*（--elevation-* 令牌）；层级语义用 --elevation-card / -card-hover / -dialog。',
+      numericShadowIndex:
+        'theme.shadows[{{ value }}] 是按数字下标取阴影，请改用 designTokens.shadows.*。',
+    },
+  },
+  create(context) {
+    // 只判「阴影值本身就是数字」：数字出现在 alpha() 或模板字符串的 rgba 分量里都不算
+    //（那是颜色透明度，不是 MUI 的 shadow 阶梯下标）。
+    function walkShadowValue(node, out) {
+      if (!node) return out;
+      switch (node.type) {
+        case 'ConditionalExpression':
+          walkShadowValue(node.consequent, out);
+          walkShadowValue(node.alternate, out);
+          break;
+        case 'LogicalExpression':
+          walkShadowValue(node.left, out);
+          walkShadowValue(node.right, out);
+          break;
+        case 'TSAsExpression':
+        case 'TSNonNullExpression':
+        case 'ParenthesizedExpression':
+          walkShadowValue(node.expression, out);
+          break;
+        case 'ChainExpression':
+          walkShadowValue(node.expression, out);
+          break;
+        case 'Literal':
+          if (typeof node.value === 'number') out.push(node);
+          break;
+        default:
+          break;
+      }
+      return out;
+    }
+
+    return {
+      Property(node) {
+        const keyName = node.key && (node.key.name !== undefined ? node.key.name : node.key.value);
+        if (keyName !== 'boxShadow') return;
+        for (const literal of walkShadowValue(node.value, [])) {
+          context.report({
+            node: literal,
+            messageId: 'numericShadow',
+            data: { value: String(literal.value) },
+          });
+        }
+      },
+      MemberExpression(node) {
+        if (!node.computed) return;
+        const object = node.object;
+        if (!object || object.type !== 'MemberExpression') return;
+        const propertyName = object.property && object.property.name;
+        if (propertyName !== 'shadows') return;
+        if (node.property.type === 'Literal' && typeof node.property.value === 'number') {
+          context.report({
+            node,
+            messageId: 'numericShadowIndex',
+            data: { value: String(node.property.value) },
+          });
+        }
+      },
+    };
+  },
+};
+
 module.exports = {
   rules: {
+    'no-numeric-shadow': noNumericShadow,
     'no-hardcoded-colors': noHardcodedColors,
     'no-hardcoded-hex': noHardcodedHex,
     'no-hardcoded-spacing': noHardcodedSpacing,
@@ -246,6 +334,7 @@ module.exports = {
       rules: {
         'topems-design/no-hardcoded-colors': 'warn',
         'topems-design/no-hardcoded-spacing': 'warn',
+        'topems-design/no-numeric-shadow': 'error',
       },
     },
   },

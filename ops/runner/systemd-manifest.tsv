@@ -42,8 +42,8 @@ topems-log-archive.timer	WS04	bcc99eeaf343dfd3ed0313d762defd7b779a3f7102d5603c74
 topems-log-archive.timer.d/zzz-interval.conf	WS04	b2e86b9d6c6bd3cce5b632e32ec5fd9c1bdeed58db92e000b281f5946ac0a006	ops/runner/dropins/topems-log-archive.timer.d/zzz-interval.conf
 topems-mirror-sync.service	WS01,WS06,WS08	95f2749ae70c259e515d1b281cabda5dd146ff0846ff989f42e6b5d68696fb8b	ops/runner/topems-mirror-sync.service
 topems-mirror-sync.timer	WS01,WS06,WS08	33dc155ee2e7e02aa392069a7027c875846c13b43f6428d5e3a284bbe6639f8c	ops/runner/topems-mirror-sync.timer
-topems-runner-chown.service	WS04	a76343dbe6b2c097b4eff7740e54d4b41e96535586b4ab7ac06e2646895d88f6	ops/runner/topems-runner-chown.service
-topems-runner-chown.timer	WS04	a490b75f6de2da269deb0716d35c01769c8124636ee90b0b3a99efe3035da548	ops/runner/topems-runner-chown.timer
+topems-runner-chown.service	all	a76343dbe6b2c097b4eff7740e54d4b41e96535586b4ab7ac06e2646895d88f6	ops/runner/topems-runner-chown.service
+topems-runner-chown.timer	all	a490b75f6de2da269deb0716d35c01769c8124636ee90b0b3a99efe3035da548	ops/runner/topems-runner-chown.timer
 topems-runner-watchdog.service	WS01,WS03,WS06,WS07,WS08,WS09,WS10	a49124e6a891a16a1e62e8bcdc8ed6a0b7818aa1f7dbffd44b76d8364c09c31a	ops/runner/topems-runner-watchdog.service
 topems-runner-watchdog.service.d/10-webhook.conf	all	11ee6a1277a9e918a15e7296535b6d0ba33e91077efae7ccf29be278551a16b5	ops/runner/dropins/topems-runner-watchdog.service.d/10-webhook.conf
 topems-runner-watchdog.service.d/zzz-timeout.conf	WS01,WS03,WS06,WS07,WS08,WS09,WS10	b7f1c9bec89300fc97f4c8815a498ff35ec422e16e7e97ab8e3705c3bcddacc1	ops/runner/dropins/topems-runner-watchdog.service.d/zzz-timeout.conf
@@ -64,19 +64,19 @@ ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3
 /usr/local/bin/ci-watch-snapshot.sh	WS04	1369e02d968aee8631adda6a7bfb3629aa0e05d6f8963514ca7991c5613227a6	ops/runner/ci-watch-snapshot.sh
 /usr/local/bin/codeload-mirror-guard.sh	WS04	dbbd8e487467f44194fba3b939b6635d84dac7ebdb594ee962d0e6a2bfe9061a	ops/runner/codeload-mirror-guard.sh
 /usr/local/bin/codeload-warm.sh	WS04	985761f1af9ef7888bdc8f5028248467715f2e4c76e4b8e887ad8e4b1d52668f	ops/runner/codeload-warm.sh
-/usr/local/bin/docker-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	1505102971e8939a878ea1d1e29d8fda6dc7a86a8b7154169d5fe36a330d732d	ops/runner/docker-health.sh
+/usr/local/bin/docker-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	e96e166ed4fb263d543884f1fc34500211a27047251e9f104883c4a4df6a3164	ops/runner/docker-health.sh
 /usr/local/bin/runner-health-guard.sh	WS04	a8376b7197ae953ba4ced2ff08ac7b5e10e47403c52d9fc6aafaf2c59192b4ab	ops/runner/runner-health-guard.sh
-/usr/local/bin/runner-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	0ef9b7b815ec97be326fbd568a1684d3f4fca41da54f5de6fc24a4ef2f783060	ops/runner/runner-health.sh
+/usr/local/bin/runner-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	8f7cccf8001dfd2f7bc8ff88949fb5ba7412baa424f4d50347d987b8c40c0502	ops/runner/runner-health.sh
 /usr/local/bin/runner-lane-guard.sh	WS01,WS03,WS06,WS07,WS08,WS09,WS10	3070821d1f503f3202cd6d78361c42cbf1e54624684facab155e090e75df4142	ops/runner/runner-lane-guard.sh
-/usr/local/bin/sccache-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	a0a107395ab0a8a1b8ef1222c0dfa44ab69795544b6679d0b8af32a968cec14d	ops/runner/sccache-guard.sh
+/usr/local/bin/sccache-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	da0696f8e925f7bfa90c5114543191c3dbcc1007160bb4c4169248085828a7b0	ops/runner/sccache-guard.sh
 /usr/local/bin/tool-perm-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	3cf6eba43a2c83be17c980adf1194cc9bca780bfeb11f2139cb2354cb531b1f5	ops/runner/tool-perm-guard.sh
 /usr/local/bin/topems-mirror-sync.sh	WS01,WS06,WS08	39bd975382a9ce7d5b7b1b9d65b60cd269d6b14466e0af270afc4b7d3ba25ff8	ops/runner/topems-mirror-sync.sh
 /usr/local/bin/ws07-keepalive.sh	WS04	c0e627c9a9a8e3761b4b3fbd299825da8d4462b7155c709ea979a3a288465840	ops/runner/ws07-keepalive.sh
 /usr/local/bin/ws07-worker-stall-watch.sh	WS07	eaeebf8aeb06a3ae88103b67e6c6412e453f02f423fa4f787c5adbf1b19c7446	ops/runner/ws07-worker-stall-watch.sh
 /usr/local/sbin/topems-codeload-upstream-refresh.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	ec8f3cf53a66b1c7c1c198cbc7499815350095d67a62534a5cf4b436217902b2	ops/runner/codeload-upstream-refresh.sh
 /usr/local/sbin/topems-label-reconcile.sh	WS04	eabcbb4c1b11304c5d5c02d0b09de2dee76267f4c72420685eea99079ec03434	ops/runner/topems-label-reconcile.sh
-/usr/local/sbin/topems-runner-chown.sh	WS04	69849e8c0b11468850eb0d48bede79079f11bcef6687fcfd44631e5230b82076	ops/runner/topems-runner-chown.sh
-/usr/local/sbin/topems-runner-watchdog.sh	WS01,WS03,WS06,WS07,WS08,WS09,WS10	8e64ebfd0602798ab392d12fa6b7b6cdb10e695bac65eb77a6b9e5bf38aa73b9	ops/runner/runner-watchdog.sh
+/usr/local/sbin/topems-runner-chown.sh	all	20b183ac6ccbe7952d27bc99f8b99b0094a9bb405fc3c129d9d006edc9c10008	ops/runner/topems-runner-chown.sh
+/usr/local/sbin/topems-runner-watchdog.sh	WS01,WS03,WS06,WS07,WS08,WS09,WS10	30530857b01d0dcd093ed6f87d0805206d983d9e58ebc35937fa0c6548659aed	ops/runner/runner-watchdog.sh
 topems-ai.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
 topems-analytics.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
 topems-communication.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
@@ -109,3 +109,9 @@ topems-tms.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141
 topems-unified-core.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
 topems-wms.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
 topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88c648031b2f03c235b06c6fd	ops/runner/dropins/sccache-optgh-30g.conf
+# 2026-12-27 加：/usr/bin/systemctl 是审计+闸门壳（真身 /usr/bin/systemctl.real），
+# 之前没纳管 —— apt 升级 systemd 会把壳换成真身，闸门与取证静默消失而巡检无感。
+/usr/bin/systemctl	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh
+/usr/local/bin/systemctl-audit.sh	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh
+/usr/local/bin/systemctl-audit-install.sh	all	b0897317d639fc4846518c9411a1523f745f07fc99a97aaa602714813d7445fe	ops/runner/systemctl-audit-install.sh
+

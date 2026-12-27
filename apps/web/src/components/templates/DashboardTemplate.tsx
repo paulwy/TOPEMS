@@ -12,11 +12,11 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  Skeleton,
   TextField,
   InputAdornment,
   useTheme,
 } from '@mui/material';
+import { SkeletonLine, SkeletonBlock } from '../common/SkeletonPrimitives';
 import i18n from '@/i18n';
 import { semanticTileSx } from '@/theme/semanticTile';
 import { EmptyState } from '@topems/shared-components';
@@ -53,6 +53,7 @@ import type {
 import { getColumns } from '@/schema-dsl';
 
 import { CACHE_DURATIONS } from '@/lib/reactQuery';
+import { designTokens } from '@topems/tokens';
 
 // ============ 图标解析 ============
 
@@ -175,8 +176,6 @@ export const StatCard: React.FC<StatCardConfig> = ({
   loading,
   subtitle,
 }) => {
-  const theme = useTheme();
-
   if (loading) {
     return (
       <Card
@@ -184,20 +183,13 @@ export const StatCard: React.FC<StatCardConfig> = ({
         sx={{ borderRadius: 'var(--radius-lg, 12px)', height: '100%' }}
       >
         <CardContent>
-          <Skeleton
-            variant='text'
-            width='60%'
-          />
-          <Skeleton
-            variant='rectangular'
+          <SkeletonLine width='60%' />
+          <SkeletonBlock
             width='70%'
             height={32}
             sx={{ my: 1 }}
           />
-          <Skeleton
-            variant='text'
-            width='40%'
-          />
+          <SkeletonLine width='40%' />
         </CardContent>
       </Card>
     );
@@ -212,7 +204,7 @@ export const StatCard: React.FC<StatCardConfig> = ({
         transition: 'transform 0.2s, box-shadow 0.2s',
         '&:hover': {
           transform: 'translateY(-2px)',
-          boxShadow: theme.shadows[3],
+          boxShadow: designTokens.shadows.md,
         },
       }}
     >
@@ -292,13 +284,11 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
         sx={{ borderRadius: 'var(--radius-lg, 12px)', height: '100%' }}
       >
         <CardContent>
-          <Skeleton
-            variant='text'
+          <SkeletonLine
             width='40%'
             sx={{ mb: 2 }}
           />
-          <Skeleton
-            variant='rectangular'
+          <SkeletonBlock
             width='100%'
             height={height}
           />
@@ -700,10 +690,7 @@ const DataTable: React.FC<{ table: DataTableConfig }> = ({ table }) => {
                 <TableRow key={`sk-${i}`}>
                   {columns.map((col) => (
                     <TableCell key={col.id}>
-                      <Skeleton
-                        variant='text'
-                        width='80%'
-                      />
+                      <SkeletonLine width='80%' />
                     </TableCell>
                   ))}
                 </TableRow>
@@ -1052,9 +1039,7 @@ export const DashboardTemplate: React.FC<DashboardTemplateProps> = ({
                         cursor: action.disabled ? 'default' : 'pointer',
                         opacity: action.disabled ? 0.6 : 1,
                         transition: 'box-shadow 0.15s ease',
-                        '&:hover': action.disabled
-                          ? {}
-                          : { boxShadow: (theme) => theme.shadows[2] },
+                        '&:hover': action.disabled ? {} : { boxShadow: designTokens.shadows.sm },
                       }}
                       onClick={action.disabled ? undefined : action.onClick}
                       role={action.onClick ? 'button' : undefined}

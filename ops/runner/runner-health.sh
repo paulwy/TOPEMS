@@ -54,6 +54,11 @@ CONFLICT_SINCE="${RUNNER_CONFLICT_SINCE:-3 min ago}"
 CONFLICT_MIN="${RUNNER_CONFLICT_MIN:-2}"           # 3 分钟内冲突次数阈值
 CONFLICT_HOLD="${RUNNER_CONFLICT_HOLD:-150}"       # stop 后等待秒数，等对端连接释放
 MAX_HEAL_PER_RUN="${RUNNER_CONFLICT_MAX_PER_RUN:-1}"
+# conflict-hold 标记目录（2026-12-27 加）：自愈 stop 期间在这里留标记，告诉其它「补起」脚本
+# 这段时间别把该 lane 拉起来。起因：docker-health.timer 每 2 分钟把 enabled+inactive 的 lane
+# 全部 start，而 conflict_heal 要 stop HOLD 秒等 GitHub 侧旧 session 过期 —— 实测 10:53:52
+# 被本脚本 stop、10:54:35 就被 docker-health 拉回，空窗从未成立，冲突自愈等于空转。
+HOLD_DIR="${RUNNER_CONFLICT_HOLD_DIR:-/run/topems/conflict-hold}"
 DRY_RUN=0
 [ "${1:-}" = "--dry-run" ] && DRY_RUN=1
 
@@ -85,9 +90,13 @@ conflict_heal() {
     echo "would conflict-heal $svc conflicts=$n age=${age}s"
   else
     log "conflict-heal $svc conflicts=$n age=${age}s (stop→${CONFLICT_HOLD}s→start)"
+    # 先打标记再 stop，docker-health 见到标记就跳过该 lane，HOLD 的空窗才守得住。
+    # 标记在本轮 start 后删除；若本脚本被中途杀掉，由 docker-health 按 900s 兜底清理。
+    mkdir -p "$HOLD_DIR" 2>/dev/null && : > "$HOLD_DIR/$svc" 2>/dev/null
     systemctl stop "$svc" 2>/dev/null
     sleep "$CONFLICT_HOLD"
     systemctl start "$svc" 2>/dev/null
+    rm -f "$HOLD_DIR/$svc" 2>/dev/null
   fi
   healed=$((healed + 1))
 }
@@ -99,6 +108,7 @@ fixed=0
 seen=0
 ghosts=0
 healed=0
+DISABLED=""
 for svc in $(units); do
   [ -n "$svc" ] || continue
   # 幽灵单元：unit 文件已删、但 systemd 里还留着 not-found 的加载项（改名/缩容的残留）。
@@ -110,6 +120,11 @@ for svc in $(units); do
     continue
   fi
   seen=$((seen + 1))
+  # 手工 disable 的 lane 既不会自愈、也不该被静默略过（WS04 曾有人在 11:37 stop+disable
+  # 一条 lane、11:52 再 enable+start，自动化全程无感）。这里只收集，循环后按集合变化记一行。
+  if ! systemctl is-enabled --quiet "$svc" 2>/dev/null; then
+    DISABLED="$DISABLED $svc"
+  fi
   if systemctl is-active --quiet "$svc"; then
     conflict_heal "$svc"
     continue
@@ -118,10 +133,15 @@ for svc in $(units); do
     log "defer $svc (已达本轮上限 $MAX_PER_RUN)"
     continue
   fi
+  # 2026-12-27 修：这条自愈原先被自己的闸门拦住了。systemctl 已换成「取证 + 闸门」壳，
+  # 对 actions.runner.* 的 restart 要求 RUNNER_RESTART_OK=1，这里没带 → 被拒（exit 4），
+  # 日志只留下 "restart FAILED"，而实际是闸门在拦，容易误判成 systemd 故障。
+  # 这条路径动的是「已 inactive」的单元：里面没有 job，且每轮最多 1 个（MAX_PER_RUN），
+  # 属计划内单点自愈，故显式放行；闸门侧仍会照常记一行审计。
   if [ "$DRY_RUN" = "1" ]; then
     echo "would restart $svc"
   else
-    systemctl restart "$svc" 2>/dev/null && log "restarted $svc" || log "restart FAILED $svc"
+    RUNNER_RESTART_OK=1 systemctl restart "$svc" 2>/dev/null && log "restarted $svc" || log "restart FAILED $svc"
   fi
   fixed=$((fixed + 1))
 done
@@ -129,6 +149,21 @@ done
 # 一条单元都没看到 = 前缀配错或 systemd 没起来，比「全健康」更值得记一笔
 [ "$seen" -eq 0 ] && log "WARN 未匹配到任何单元（prefix=$PREFIX）"
 [ "$ghosts" -gt 0 ] && log "skip $ghosts 个幽灵单元（LoadState!=loaded，单元文件已删）"
+
+# 被 disable 的 runner 单元：只在集合变化时记一行，避免每 5 分钟刷屏。
+DISABLED_NORM=$(printf '%s\n' $DISABLED | sed '/^$/d' | sort | tr '\n' ' ')
+STATE="${RUNNER_DISABLED_STATE:-/run/topems/disabled-units.state}"
+if [ -n "${DISABLED_NORM// /}" ]; then
+  if [ "$(cat "$STATE" 2>/dev/null)" != "$DISABLED_NORM" ]; then
+    log "WARN runner 单元处于 disabled（不会自愈；要恢复：systemctl enable --now <unit>）:$DISABLED_NORM"
+    mkdir -p "${STATE%/*}" 2>/dev/null && printf '%s' "$DISABLED_NORM" > "$STATE" 2>/dev/null
+  fi
+else
+  if [ -s "$STATE" ]; then
+    log "runner 单元已全部 enabled（此前 disabled:$(cat "$STATE" 2>/dev/null)）"
+    rm -f "$STATE" 2>/dev/null
+  fi
+fi
 
 # timer 停滞诊断（2026-12-25 加，2026-12-27 改判据）：
 #   2026-12-25 的版本是「SubState=elapsed 就 restart timer」，依据是 WS08 docker-health
@@ -228,6 +263,38 @@ else
   log "WARN systemd-drift 跳过：$DRIFT_SH 不存在"
 fi
 
+# systemctl 审计壳自愈（2026-12-27 加）：/usr/bin/systemctl 是「取证 + 闸门」壳，真身在 .real。
+# 一次 apt upgrade systemd 会把壳换回真身：闸门与取证同时静默消失，而其它检查照旧全绿。
+# manifest 已纳管该路径，所以 systemd-drift 会报红 —— 但 drift 只检测、不自愈，这里补上自愈。
+# 边界：
+#   1) 期望 sha 取自 manifest（不硬编码），manifest 里没有这条就什么都不做；
+#   2) 只在「壳源码 + 幂等安装脚本」都在时动手，缺任何一个只记 WARN（不猜、不装半套）；
+#   3) 安装脚本自己保证：真身先备份、真身缺失或本身是壳就拒绝，不会把 systemctl 弄成递归。
+AUDIT_TGT="${RUNNER_AUDIT_TARGET:-/usr/bin/systemctl}"
+AUDIT_SRC="${RUNNER_AUDIT_SRC:-/usr/local/bin/systemctl-audit.sh}"
+AUDIT_INSTALL="${RUNNER_AUDIT_INSTALL:-/usr/local/bin/systemctl-audit-install.sh}"
+AUDIT_MANIFEST="${RUNNER_MANIFEST:-/etc/topems/systemd-manifest.tsv}"
+audit_expect=$(awk -F'\t' -v p="$AUDIT_TGT" '$1==p {print $3; exit}' "$AUDIT_MANIFEST" 2>/dev/null)
+audit_now=$(sha256sum "$AUDIT_TGT" 2>/dev/null | cut -d' ' -f1)
+if [ -n "$audit_expect" ] && [ "$audit_now" != "$audit_expect" ]; then
+  if [ -x "$AUDIT_INSTALL" ] && [ -f "$AUDIT_SRC" ]; then
+    if [ "$DRY_RUN" = "1" ]; then
+      echo "would reinstall systemctl audit wrapper (now=${audit_now:0:12} expect=${audit_expect:0:12})"
+    else
+      log "WARN systemctl 审计壳与清单不符（now=${audit_now:0:12} expect=${audit_expect:0:12}），用安装脚本恢复"
+      aout=$("$AUDIT_INSTALL" "$AUDIT_SRC" 2>&1); arc=$?
+      audit_new=$(sha256sum "$AUDIT_TGT" 2>/dev/null | cut -d' ' -f1)
+      if [ "$arc" -eq 0 ] && [ "$audit_new" = "$audit_expect" ]; then
+        log "systemctl 审计壳已恢复（now=${audit_new:0:12}）"
+      else
+        log "WARN systemctl 审计壳恢复失败（安装脚本 rc=$arc，now=${audit_new:0:12}）：$(printf '%s' "$aout" | tail -1)"
+      fi
+    fi
+  else
+    log "WARN systemctl 审计壳与清单不符（now=${audit_now:0:12} expect=${audit_expect:0:12}），缺安装脚本或壳源码，未处置"
+  fi
+fi
+
 # target 缓存清理（2026-12-26 加）：openapi-spec-gate 把真实 target 挪到了
 #   ~/target-cache/<cache-key>-<runner>（workspace 内只留符号链接），单 runner 实测 9744MB
 #   （1953 deps + 1.59GB openapi-gen，debuginfo=1）。14 台 lane-2 全暖约 133GB。
@@ -293,6 +360,37 @@ if [ -d "$CACHE_ROOT" ]; then
     log "target-cache 本轮清理 ${pruned_n} 项，回收 ${pruned_mb}MB，当前 $(du -sm "$CACHE_ROOT" 2>/dev/null | cut -f1)MB"
   elif [ "$DRY_RUN" = "1" ] && [ "$dry_hits" -eq 0 ]; then
     echo "target-cache 无需清理（当前 $(du -sm "$CACHE_ROOT" 2>/dev/null | cut -f1)MB / TTL ${CACHE_TTL_DAYS}d / 上限 ${CACHE_MAX_GB}G）"
+  fi
+fi
+
+# 9) 顺带体检 sccache 共享 server 的 jobserver 令牌池（2026-12-27 加）
+#    背景：sccache 0.21 的 server 会继承「先起它的那条 lane」的 cargo jobserver 令牌池，
+#    整机编译并发于是被钉成那条 lane 的 -jN。实测 ws10（20 核 / 14 lane）被钉成 2，
+#    24 个客户端在 recvfrom 上排队、CPU 只有 11~27%，单个 Build 步骤卡到 118 分钟；
+#    同一批作业换台无此问题的机器 40 分钟就完了。
+#    口径：只写日志告警、不动手。restart sccache server 会打断在编编译（客户端会
+#    `failed to execute compile`），属于人的决定；壳已经改成不带令牌池后，
+#    新起的 server 都是干净的，这里只是把「存量脏 server」暴露出来。
+if [ "${RUNNER_HEALTH_SCCACHE_PROBE:-1}" = "1" ]; then
+  # 谁是 server：以「谁占着 4226」为准，不看命令行。
+  # 2026-12-27 评审纠错：上一版写 pgrep -f '^/usr/local/bin/sccache\.real$'，锚定整串只命中
+  # 「裸二进制」这一种形态；客户端自举出来的 server 命令行常带 `--start-server <port>`，
+  # 也不排除被 sccache 改写进程标题。锚定写法会让整段体检空跑、日志里永远没有 WARN ——
+  # 宣称的保护层实际不生效，比不写更糟。
+  port="${SCCACHE_SERVER_PORT:-4226}"
+  srv=$(ss -ltnpH "sport = :$port" 2>/dev/null | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2)
+  # 兜底：没装 iproute2、或 ss 看不到对端 pid（跨 uid 且非 root）时按命令行找，
+  # 两种形态都收：裸路径、`--start-server [port]`。客户端那批带 rustc 参数的不会被匹配。
+  [ -n "$srv" ] || srv=$(pgrep -f 'sccache\.real( --start-server)?( [0-9]+)?$' 2>/dev/null | head -1)
+  if [ -n "$srv" ] && [ -r "/proc/$srv/environ" ]; then
+    jp=$(tr '\0' '\n' < "/proc/$srv/environ" 2>/dev/null | grep -E '^(MAKEFLAGS|MFLAGS|CARGO_MAKEFLAGS)=' | head -3 | tr '\n' ' ')
+    if [ -n "$jp" ]; then
+      log "WARN sccache server pid=$srv uid=$(stat -c %u "/proc/$srv" 2>/dev/null || echo ?) 继承了 cargo jobserver 令牌池 [$jp]，全局编译并发被钉死；"
+      log "WARN   处置：低峰期手工 pkill -9 该 server 后以 env -u MAKEFLAGS -u MFLAGS -u CARGO_MAKEFLAGS sccache.real --start-server 重启"
+    fi
+  elif [ -n "$srv" ]; then
+    # 读不到 environ（跨 uid 且非 root）时不能静默跳过：判不了就报出来。
+    log "WARN sccache server pid=$srv uid=$(stat -c %u "/proc/$srv" 2>/dev/null || echo ?) /proc/$srv/environ 不可读，无法判定是否带 jobserver 令牌池"
   fi
 fi
 

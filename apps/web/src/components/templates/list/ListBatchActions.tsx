@@ -3,6 +3,7 @@ import { alpha } from '@mui/material/styles';
 import { X } from 'lucide-react';
 import type { BatchAction } from './types';
 import i18n from '@/i18n';
+import { designTokens } from '@topems/tokens';
 
 interface ListBatchActionsProps<T = unknown> {
   show: boolean;
@@ -62,7 +63,7 @@ export const ListBatchActions = <T,>({
         position: sticky ? 'sticky' : 'static',
         top: sticky ? 0 : undefined,
         zIndex: sticky ? 100 : undefined,
-        boxShadow: sticky ? theme.shadows[2] : undefined,
+        boxShadow: sticky ? designTokens.shadows.sm : undefined,
       }}
     >
       <Typography

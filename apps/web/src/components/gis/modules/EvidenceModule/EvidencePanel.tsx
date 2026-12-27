@@ -412,7 +412,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
             sx={{
               borderRadius: 'var(--radius-xl, 16px)',
               bgcolor: viewMode === 'grid' ? 'background.paper' : 'transparent',
-              boxShadow: viewMode === 'grid' ? 1 : 0,
+              boxShadow: viewMode === 'grid' ? designTokens.shadows.xs : designTokens.shadows.none,
               '&:hover': { bgcolor: viewMode === 'grid' ? 'background.paper' : 'action.hover' },
             }}
             aria-label={i18n.t('components.evidence_panel.k5')}
@@ -427,7 +427,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
             sx={{
               borderRadius: 'var(--radius-xl, 16px)',
               bgcolor: viewMode === 'list' ? 'background.paper' : 'transparent',
-              boxShadow: viewMode === 'list' ? 1 : 0,
+              boxShadow: viewMode === 'list' ? designTokens.shadows.xs : designTokens.shadows.none,
               '&:hover': { bgcolor: viewMode === 'list' ? 'background.paper' : 'action.hover' },
             }}
             aria-label={i18n.t('components.evidence_panel.k6')}
@@ -478,7 +478,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
                     borderRadius: 'var(--radius-md, 8px)',
                     overflow: 'hidden',
                     cursor: 'pointer',
-                    '&:hover': { boxShadow: 2 },
+                    '&:hover': { boxShadow: designTokens.shadows.sm },
                   }}
                 >
                   {record.thumbnail_url ? (

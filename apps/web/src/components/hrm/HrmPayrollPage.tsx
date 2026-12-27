@@ -34,6 +34,7 @@ import { payrollSchema, salaryAdjustmentSchema } from '@/schemas/hrm';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import i18n from '@/i18n';
+import { designTokens } from '@topems/tokens';
 
 const HrmPayrollPage: React.FC = () => {
   const theme = useTheme();
@@ -362,7 +363,7 @@ const HrmPayrollPage: React.FC = () => {
             sx={{
               bgcolor: 'background.paper',
               borderRadius: 'var(--radius-lg, 12px)',
-              boxShadow: 1,
+              boxShadow: designTokens.shadows.xs,
               p: 3,
             }}
           >
@@ -382,7 +383,7 @@ const HrmPayrollPage: React.FC = () => {
             sx={{
               bgcolor: 'background.paper',
               borderRadius: 'var(--radius-lg, 12px)',
-              boxShadow: 1,
+              boxShadow: designTokens.shadows.xs,
               p: 3,
             }}
           >
@@ -462,7 +463,7 @@ const HrmPayrollPage: React.FC = () => {
       sx={{
         bgcolor: 'background.paper',
         borderRadius: 'var(--radius-lg, 12px)',
-        boxShadow: 1,
+        boxShadow: designTokens.shadows.xs,
         p: 3,
       }}
     >

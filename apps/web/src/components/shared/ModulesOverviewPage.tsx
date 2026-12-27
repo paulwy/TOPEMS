@@ -16,6 +16,7 @@ import { gradients } from '@/theme';
 import { DashboardTemplate } from '@/components/templates';
 import { lucideIcons } from '@/lib/iconMapping';
 import i18n, { ensureNamespacesLoaded } from '@/i18n';
+import { designTokens } from '@topems/tokens';
 /* ------------------------------------------------------------------ */
 /*  Icon name -> component mapping                                     */
 /* ------------------------------------------------------------------ */
@@ -63,7 +64,7 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ card, onClick }) => {
         transition: 'transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out',
         '&:hover': {
           transform: 'translateY(-2px)',
-          boxShadow: 3,
+          boxShadow: designTokens.shadows.md,
         },
         display: 'flex',
         flexDirection: 'column',

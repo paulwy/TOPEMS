@@ -1,6 +1,7 @@
 import React from 'react';
 import { Paper, Box, Typography, Chip } from '@mui/material';
 import type { StatCardData } from '../hooks/UseAiDashboard';
+import { designTokens } from '@topems/tokens';
 
 export const StatCard: React.FC<StatCardData> = ({
   title,
@@ -30,7 +31,9 @@ export const StatCard: React.FC<StatCardData> = ({
         borderRadius: 'var(--radius-md, 8px)',
         cursor: onClick ? 'pointer' : 'default',
         transition: 'all 0.2s',
-        '&:hover': onClick ? { boxShadow: 2, borderColor: colors.border } : {},
+        '&:hover': onClick
+          ? { boxShadow: designTokens.shadows.sm, borderColor: colors.border }
+          : {},
         border: 1,
         borderColor: 'divider',
       }}

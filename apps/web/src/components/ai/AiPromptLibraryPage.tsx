@@ -392,7 +392,7 @@ export const AiPromptLibraryPage: React.FC = () => {
                 borderRadius: 'var(--radius-lg, 12px)',
                 transition: 'all 0.2s',
                 '&:hover': {
-                  boxShadow: 2,
+                  boxShadow: designTokens.shadows.sm,
                   borderColor: 'primary.main',
                 },
               }}

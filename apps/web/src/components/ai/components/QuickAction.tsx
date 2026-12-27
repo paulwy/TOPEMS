@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, Typography, useTheme } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import type { QuickActionData } from '../hooks/UseAiDashboard';
+import { designTokens } from '@topems/tokens';
 
 export const QuickAction: React.FC<QuickActionData> = ({
   label,
@@ -31,7 +32,7 @@ export const QuickAction: React.FC<QuickActionData> = ({
         textAlign: 'center',
         transition: 'all 0.2s',
         '&:hover': {
-          boxShadow: 2,
+          boxShadow: designTokens.shadows.sm,
           borderColor: colorMap[color],
           backgroundColor: 'action.hover',
         },

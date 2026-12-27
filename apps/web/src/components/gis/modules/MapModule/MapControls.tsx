@@ -3,6 +3,7 @@ import React from 'react';
 import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
 import { Box, IconButton } from '@mui/material';
 import i18n from '@/i18n';
+import { designTokens } from '@topems/tokens';
 
 interface MapControlsProps {
   zoom: number;
@@ -36,7 +37,7 @@ const MapControls: React.FC<MapControlsProps> = ({
           p: 2,
           bgcolor: 'background.paper',
           borderRadius: 'var(--radius-lg, 12px)',
-          boxShadow: 2,
+          boxShadow: designTokens.shadows.sm,
           '&:hover': { bgcolor: 'action.hover' },
         }}
         aria-label={i18n.t('gis.map_controls.k0')}
@@ -53,7 +54,7 @@ const MapControls: React.FC<MapControlsProps> = ({
           p: 2,
           bgcolor: 'background.paper',
           borderRadius: 'var(--radius-lg, 12px)',
-          boxShadow: 2,
+          boxShadow: designTokens.shadows.sm,
           '&:hover': { bgcolor: 'action.hover' },
         }}
         aria-label={i18n.t('gis.map_controls.k2')}
@@ -71,7 +72,7 @@ const MapControls: React.FC<MapControlsProps> = ({
             p: 2,
             bgcolor: 'background.paper',
             borderRadius: 'var(--radius-lg, 12px)',
-            boxShadow: 2,
+            boxShadow: designTokens.shadows.sm,
             '&:hover': { bgcolor: 'action.hover' },
           }}
           aria-label={i18n.t('gis.map_controls.k4')}
