@@ -64,7 +64,7 @@ const getLogFields = (): SchemaField[] => [
     type: 'datetime',
     sortable: true,
     listWidth: 175,
-    renderCell: (row: Record<string, unknown>) => (
+    renderCell: (row: Record<string, unknown>, _index: number) => (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Clock
           size={14}
@@ -81,7 +81,7 @@ const getLogFields = (): SchemaField[] => [
     label: i18n.t('monitor.access_logs.col.action'),
     type: 'text',
     listWidth: 170,
-    renderCell: (row: Record<string, unknown>) => (
+    renderCell: (row: Record<string, unknown>, _index: number) => (
       <Chip
         size='small'
         variant='outlined'
@@ -94,7 +94,7 @@ const getLogFields = (): SchemaField[] => [
     label: i18n.t('monitor.access_logs.col.user'),
     type: 'text',
     listWidth: 140,
-    renderCell: (row: Record<string, unknown>) => (
+    renderCell: (row: Record<string, unknown>, _index: number) => (
       <Typography variant='body2'>
         {(row.username as string | null | undefined) ||
           (row.user_id as string | null | undefined) ||
@@ -107,7 +107,7 @@ const getLogFields = (): SchemaField[] => [
     label: i18n.t('monitor.access_logs.col.resource_type'),
     type: 'text',
     listWidth: 130,
-    renderCell: (row: Record<string, unknown>) => (
+    renderCell: (row: Record<string, unknown>, _index: number) => (
       <Typography variant='body2'>{(row.entity_type as string | null) || '-'}</Typography>
     ),
   },
@@ -116,7 +116,7 @@ const getLogFields = (): SchemaField[] => [
     label: i18n.t('monitor.access_logs.col.resource_id'),
     type: 'text',
     listWidth: 210,
-    renderCell: (row: Record<string, unknown>) => {
+    renderCell: (row: Record<string, unknown>, _index: number) => {
       const entityId = row.entity_id as string | null | undefined;
       return (
         <Typography
@@ -141,7 +141,7 @@ const getLogFields = (): SchemaField[] => [
     label: i18n.t('monitor.access_logs.col.ip'),
     type: 'text',
     listWidth: 130,
-    renderCell: (row: Record<string, unknown>) => (
+    renderCell: (row: Record<string, unknown>, _index: number) => (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Globe
           size={14}
@@ -160,7 +160,7 @@ const getLogFields = (): SchemaField[] => [
       { label: i18n.t('monitor.access_logs.result.success'), value: 'success' },
       { label: i18n.t('monitor.access_logs.result.failed'), value: 'failed' },
     ],
-    renderCell: (row: Record<string, unknown>) =>
+    renderCell: (row: Record<string, unknown>, _index: number) =>
       renderSuccessChip(row.success as boolean | null | undefined),
   },
 ];
