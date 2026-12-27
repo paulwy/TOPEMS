@@ -372,13 +372,25 @@ fi
 #    `failed to execute compile`），属于人的决定；壳已经改成不带令牌池后，
 #    新起的 server 都是干净的，这里只是把「存量脏 server」暴露出来。
 if [ "${RUNNER_HEALTH_SCCACHE_PROBE:-1}" = "1" ]; then
-  srv=$(pgrep -f '^/usr/local/bin/sccache\.real$' 2>/dev/null | head -1)
+  # 谁是 server：以「谁占着 4226」为准，不看命令行。
+  # 2026-12-27 评审纠错：上一版写 pgrep -f '^/usr/local/bin/sccache\.real$'，锚定整串只命中
+  # 「裸二进制」这一种形态；客户端自举出来的 server 命令行常带 `--start-server <port>`，
+  # 也不排除被 sccache 改写进程标题。锚定写法会让整段体检空跑、日志里永远没有 WARN ——
+  # 宣称的保护层实际不生效，比不写更糟。
+  port="${SCCACHE_SERVER_PORT:-4226}"
+  srv=$(ss -ltnpH "sport = :$port" 2>/dev/null | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2)
+  # 兜底：没装 iproute2、或 ss 看不到对端 pid（跨 uid 且非 root）时按命令行找，
+  # 两种形态都收：裸路径、`--start-server [port]`。客户端那批带 rustc 参数的不会被匹配。
+  [ -n "$srv" ] || srv=$(pgrep -f 'sccache\.real( --start-server)?( [0-9]+)?$' 2>/dev/null | head -1)
   if [ -n "$srv" ] && [ -r "/proc/$srv/environ" ]; then
     jp=$(tr '\0' '\n' < "/proc/$srv/environ" 2>/dev/null | grep -E '^(MAKEFLAGS|MFLAGS|CARGO_MAKEFLAGS)=' | head -3 | tr '\n' ' ')
     if [ -n "$jp" ]; then
-      log "WARN sccache server pid=$srv 继承了 cargo jobserver 令牌池 [$jp]，全局编译并发被钉死；"
+      log "WARN sccache server pid=$srv uid=$(stat -c %u "/proc/$srv" 2>/dev/null || echo ?) 继承了 cargo jobserver 令牌池 [$jp]，全局编译并发被钉死；"
       log "WARN   处置：低峰期手工 pkill -9 该 server 后以 env -u MAKEFLAGS -u MFLAGS -u CARGO_MAKEFLAGS sccache.real --start-server 重启"
     fi
+  elif [ -n "$srv" ]; then
+    # 读不到 environ（跨 uid 且非 root）时不能静默跳过：判不了就报出来。
+    log "WARN sccache server pid=$srv uid=$(stat -c %u "/proc/$srv" 2>/dev/null || echo ?) /proc/$srv/environ 不可读，无法判定是否带 jobserver 令牌池"
   fi
 fi
 
