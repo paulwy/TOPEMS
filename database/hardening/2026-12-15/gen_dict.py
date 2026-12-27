@@ -2,7 +2,7 @@
 """把生产导出的字典参考种子清洗成唯一权威种子。
 
 输入：database/baseline/dict_reference_seed.sql（78 类 / 397 项，含冒烟测试行与软删行）
-输出：database/seeds/default_dict_data.sql（平台租户 0000 的全量激活字典，按 id 幂等 UPSERT）
+输出：database/seeds/default_dict_data.sql（平台租户 0000 的全量激活字典，按 code 键幂等 UPSERT）
 
 清洗规则（决定，不再讨论）：
   1. deleted_at 非空的行走（软删即废弃）；
@@ -15,9 +15,12 @@
 """
 import re
 import sys
+from pathlib import Path
 
-SRC = "/Users/air/TOPEMS/database/baseline/dict_reference_seed.sql"
-DST = "/Users/air/TOPEMS/database/seeds/default_dict_data.sql"
+# 仓库相对：CI / Linux 上也能直接重跑（原来写死 macOS 绝对路径，跑一次就 FileNotFoundError）
+REPO = Path(__file__).resolve().parents[3]
+SRC = REPO / "database/baseline/dict_reference_seed.sql"
+DST = REPO / "database/seeds/default_dict_data.sql"
 PLATFORM = "00000000-0000-0000-0000-000000000000"
 
 
@@ -122,7 +125,7 @@ def emit_items(rows, code_by_id):
 
 
 def main():
-    types, items = parse(SRC)
+    types, items = parse(str(SRC))
     types = [r for r in types if keep(r)]
     codes = {r["code"].strip("'") for r in types}
     items = [r for r in items if keep(r)]

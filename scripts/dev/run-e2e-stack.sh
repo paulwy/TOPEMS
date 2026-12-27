@@ -69,7 +69,9 @@ seed_e2e_account() {
 
   info "种子 e2e 账号 test_admin / employee（复制 admin 凭据哈希 + 租户成员关系）..."
   # 三处 schema 漂移是这里踩过的坑，改动前先看：
-  #   1) iam.users 没有 role_id 列（权限走 core_* 关联表）；
+  #   1) 部署库 iam.users 没有 role_id 列（权限走 core_* 关联表；canonical
+  #      database/init/06_iam_schema.sql 仍保留该列，属 init↔部署库的 schema 漂移，
+  #      这里只写部署库真实存在的列，不依赖它）；
   #   2) iam.users.username 没有唯一约束，不能 ON CONFLICT (username)，只能 DELETE + INSERT；
   #   3) core_tenant_users 是 FORCE RLS，必须在一个事务里先 set_config('app.rls_system','on',true)
   #      才写得到；同时**超管也要有成员行**，否则 shared-auth 的 ensure_superuser_tenant_membership
@@ -82,7 +84,7 @@ seed_e2e_account() {
 BEGIN;
 SELECT set_config('app.rls_system','on',true);
 -- 先删成员行再删用户：core_tenant_users.user_id 外键若不带级联，顺序反了会因外键约束整段回滚
-DELETE FROM core_tenant_users
+DELETE FROM public.core_tenant_users
  WHERE user_id IN (SELECT id FROM iam.users WHERE username IN ('test_admin','employee'));
 DELETE FROM iam.users WHERE username = 'test_admin';
 INSERT INTO iam.users (username,email,password_hash,full_name,status,email_verified,is_superuser)
@@ -92,7 +94,7 @@ DELETE FROM iam.users WHERE username = 'employee';
 INSERT INTO iam.users (username,email,password_hash,full_name,status,email_verified,is_superuser)
 SELECT 'employee','employee@test.local',password_hash,'E2E 普通员工','active',true,false
   FROM iam.users WHERE username='admin' AND deleted_at IS NULL;
-INSERT INTO core_tenant_users (tenant_id,user_id,email,role,status)
+INSERT INTO public.core_tenant_users (tenant_id,user_id,email,role,status)
 SELECT :'tenant', u.id, u.email,
        CASE WHEN u.username='test_admin' THEN 'owner' ELSE 'member' END, 'active'
   FROM iam.users u
