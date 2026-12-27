@@ -27,7 +27,11 @@ if [ -z "${SCCACHE_GUARD_DIR:-}" ] && [ -r /etc/topems/sccache-guard.env ]; then
 fi
 
 CACHE_DIR="${SCCACHE_GUARD_DIR:-/opt/gh/sccache}"
-CACHE_SIZE="${SCCACHE_GUARD_SIZE:-50G}"
+# 2026-12-28 owner 拍板「只升不降」：默认上限 50G -> 80G，任何一台都不许因此变小；
+# 单机可在 /etc/topems/sccache-guard.env 覆盖，但降值要 owner 单独拍板。
+# 上限是口径：改它必须同 PR 回填 systemd-manifest.tsv 的期望 sha，否则 timer 会
+# 每分钟把 8 台的壳重写一遍、drift 全红（12-27 清单纪律）。
+CACHE_SIZE="${SCCACHE_GUARD_SIZE:-80G}"
 
 mkdir -p "$CACHE_DIR"
 
