@@ -133,10 +133,15 @@ for svc in $(units); do
     log "defer $svc (已达本轮上限 $MAX_PER_RUN)"
     continue
   fi
+  # 2026-12-27 修：这条自愈原先被自己的闸门拦住了。systemctl 已换成「取证 + 闸门」壳，
+  # 对 actions.runner.* 的 restart 要求 RUNNER_RESTART_OK=1，这里没带 → 被拒（exit 4），
+  # 日志只留下 "restart FAILED"，而实际是闸门在拦，容易误判成 systemd 故障。
+  # 这条路径动的是「已 inactive」的单元：里面没有 job，且每轮最多 1 个（MAX_PER_RUN），
+  # 属计划内单点自愈，故显式放行；闸门侧仍会照常记一行审计。
   if [ "$DRY_RUN" = "1" ]; then
     echo "would restart $svc"
   else
-    systemctl restart "$svc" 2>/dev/null && log "restarted $svc" || log "restart FAILED $svc"
+    RUNNER_RESTART_OK=1 systemctl restart "$svc" 2>/dev/null && log "restarted $svc" || log "restart FAILED $svc"
   fi
   fixed=$((fixed + 1))
 done
