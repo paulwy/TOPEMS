@@ -27,21 +27,35 @@ export interface CreateAssetCategoryRequest {
   status?: string;
 }
 
+/**
+ * 编辑请求：parentId 三态与后端一致
+ * - 不传：保持原上级
+ * - null / '': 清空上级（移回根节点）
+ * - UUID 字符串：改挂到该上级
+ */
 interface UpdateAssetCategoryRequest {
   name?: string;
   code?: string;
-  parentId?: string;
+  parentId?: string | null;
   description?: string;
   status?: string;
 }
 
+/** 列表参数：parentId 命中后端子树筛选（返回该节点及其全部后代） */
+export interface AssetCategoryListParams extends PaginationParams {
+  parentId?: string;
+}
+
 export const assetCategoryApi = {
-  list: async (params?: PaginationParams): Promise<ApiResponse<PaginatedResult<AssetCategory>>> => {
+  list: async (
+    params?: AssetCategoryListParams
+  ): Promise<ApiResponse<PaginatedResult<AssetCategory>>> => {
     const searchParams = new URLSearchParams();
     if (params?.page) searchParams.set('page', params.page.toString());
     if (params?.page_size) searchParams.set('page_size', params.page_size.toString());
     if (params?.search) searchParams.set('search', params.search);
     if (params?.status) searchParams.set('status', params.status);
+    if (params?.parentId) searchParams.set('parent_id', params.parentId);
 
     const queryString = searchParams.toString();
     return apiClient.erp.get<PaginatedResult<AssetCategory>>(
