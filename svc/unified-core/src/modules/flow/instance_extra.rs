@@ -315,10 +315,14 @@ pub async fn get_instance_tasks(
                     .map(|r| {
                         json!({
                             "id": r.get::<Uuid, _>("id"),
-                            "node_id": r.try_get::<Option<Uuid>, _>("node_id").ok().flatten(),
+                            // node_id 是节点编码（写入侧固定 'start' 等字面量），列为 varchar，
+                            // 按 Uuid 解会 Err 后被 `.ok()` 吞成 null，前端拿不到节点。
+                            "node_id": r.try_get::<Option<String>, _>("node_id").ok().flatten(),
                             "assignee_id": r.try_get::<Option<Uuid>, _>("assignee_id").ok().flatten(),
                             "status": r.try_get::<String, _>("status").ok().unwrap_or_default(),
-                            "priority": r.try_get::<Option<i32>, _>("priority").ok().flatten(),
+                            // priority 列是 text（WorkflowTask.priority 亦为 Option<String>），
+                            // 按 i32 解同样恒 null。
+                            "priority": r.try_get::<Option<String>, _>("priority").ok().flatten(),
                             "comment": r.try_get::<Option<String>, _>("comment").ok().flatten(),
                             "due_time": r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("due_time").ok().flatten(),
                             "claimed_at": r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("claimed_at").ok().flatten(),
@@ -341,7 +345,7 @@ fn task_events(rows: &[sqlx::postgres::PgRow]) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     for r in rows {
         let id: Uuid = r.get("id");
-        let node: Option<Uuid> = r.try_get("node_id").ok().flatten();
+        let node: Option<String> = r.try_get("node_id").ok().flatten();
         let assignee: Option<Uuid> = r.try_get("assignee_id").ok().flatten();
         let created: Option<chrono::DateTime<chrono::Utc>> = r.try_get("created_at").ok().flatten();
         let completed: Option<chrono::DateTime<chrono::Utc>> =
