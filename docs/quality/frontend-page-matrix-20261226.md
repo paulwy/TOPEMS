@@ -176,6 +176,37 @@ cd apps/web && BASE_URL=http://127.0.0.1:3001 API_URL=http://127.0.0.1:8099 \
 - `b3-list-render` 的 wms 条目：spec 探测 `/wms/inbound-orders`，前端真实列表路由是 `/wms/inbound-order`（`module-configs/wms/config.ts:18`），`/wms/inbound-orders` 只注册了 `:id` 详情 → 页面空白、既无内容也无空态。**用例路由过期**，`/api/wms/inbound-orders` 实测 200 且返回记录。
 - 同一 spec 的错误态用例 `routeHits=0`：mock 的 `/crm/contacts` 与页面实际请求路径不一致，属 mock 路径漂移。
 
+## 4.5 叠加修复后清零：282 / 0 / 0（PR #2278 + #2294 叠跑）
+
+修复链走完（#2278 租户上下文 → #2294 种子与账号基建 → #2294 AI 会话主键 → #2294 用例层修正），在**同一套 build + preview** 上再跑全量：
+
+| 阶段 | 通过 | 失败 | 超时 | 说明 |
+|---|---|---|---|---|
+| 初始 | 205 | 77 | — | 租户 403 未修 |
+| +§4.1 | 223 | 52 | 7 | AI 治理 0/10 → 21/21 |
+| +§4.4 | 234 | 44 | 4 | 20 个种子全绿、e2e 账号可重放 |
+| 中间态 | 252 | 26 | 4 | 五域演示种子 + 13 条数据流 spec |
+| **最终** | **282** | **0** | **0** | 余下 26+4 条全部按根因修完 |
+
+口径：真后端单体（8097，与 8099 同一份代码但端口独立，因为 8099 的旧进程当时无法 terminate）+
+`vite preview` 4400 + 同源代理 3003；`workers=4`，全量约 8 分钟；结果文件 `/tmp/ui_matrix_v2.json`。
+
+**这一轮剩下的红，按根因分成 5 类，没有一条靠放宽容忍**：
+
+| 类 | 数量 | 根因 | 处理 |
+|---|---|---|---|
+| A 数据缺口 | 13 | pm/scm/srm/gis/finance 六表 0 行 | 新种子 `seed_demo_pm_scm_gis_finance.sql`（各 3 行、幂等、生产库守卫） |
+| B 端点漂移 | 6 | 供应商页 2026-11-07 起走 MDM `/api/master-data/suppliers`；详情弹窗是描述列表纯文本无 `input[name]` | 断言改端点 / 改 `toContainText` |
+| C 路由漂移 | 3 | wms 真路由 `/wms/inbound-order`（复数形式是 mock 页）；mes 真路由 `/mes/work-order` | 改路由 |
+| D 用例写法 | 10 | 创建按钮正则漏「新建」、mes 表单用 `id` 不是 `name`、员工编号须 `EMP+3~6位`、项目类型是 MUI Select（name 在隐藏 input）、ai-bi 输入框命中右侧上下文框、跨源 goto、`networkidle` 在轮询页不返回、erp-cost 过期空态、components/b4 断言旧扁平顶栏 | 逐条按实现改 |
+| E 真实缺陷 | 2 | ① AI Copilot 会话内存键与 DB 主键不一致 → 发消息恒 404；② PWA Service Worker 接管 fetch 绕过 `page.route`，并使 `pwa.ts` 两处判据不足暴露 | ① 加 `create_session_with_id`/`upsert_session` + DB 回填；② config `serviceWorkers:'block'` + 修 `pwa.ts` |
+
+单文件复跑：`c2-form-submit` + `-ext` 12/12、`ai-business-intelligence-e2e` 11/11、
+`b4-navigation` 1/1（重写后 4.4s，旧版是 300s 超时）。
+
+**重要前提**：本轮 282/282 是在本地把 #2278 的 `tenant.rs` 临时叠进可执行文件后测出来的
+（该文件已还原、未进 #2294 任何提交）。所以真实合并顺序必须是 **#2278 → #2294**。
+
 ## 5. 临时改动与还原
 
 - `iam.users.admin.password_hash` 临时改成 `admin123` 的 bcrypt，原值备份在 `/tmp/admin_hash.bak`，跑完已写回。
@@ -194,7 +225,11 @@ cd apps/web && BASE_URL=http://127.0.0.1:3001 API_URL=http://127.0.0.1:8099 \
 3. **补 pm/scm/srm/gis/finance 五个域的演示种子**（剩余 16 条 A 类失败全在这里，`pm.projects`、`scm.suppliers`、`srm.suppliers`、`gis.devices`、`finance.vouchers` 目前 0 行，且 `scm` 曾有一条“演示数据无条件清理”迁移 `20261221205002`，补种子前要先确认清理口径是否仍生效）。
 4. 统一视觉快照基线命名：让本机生成 `-darwin` 基线并入仓，或在 `playwright.config.api.ts` 固定 `snapshotPathTemplate`，消掉 5 条“快照不存在”。
 5. 用例层修正：`Main navigation` 改按 i18n key 取、`b3` wms 路由改 `/wms/inbound-order` 并修 mock 路径、`text=概览` 收窄到 `role=tab`、`rs_page` 的 `/搜索/i` 收窄、`b4-navigation` 拆小并单独设 timeout、`erp-cost` 的空态期望改成“按后端实际首行断言”。
-6. 复核 `c2-form-submit`/`-ext` 的 6 条：弹窗未关闭 / 列表未出现新记录，目前既可能是权限型 CRUD 断言，也可能是真实前端缺陷，需要单开一轮带 trace 的定向复现。
+6. ~~复核 `c2-form-submit`/`-ext` 的 6 条~~ —— 已完成：全是用例写法问题（按钮正则漏「新建」、
+   字段用 `id` 不是 `name`、员工编号格式、MUI Select 需点 `div[role=combobox]`），产品侧无缺陷。
+7. **合并顺序**：#2278（租户上下文）先合，#2294 再合；#2294 的 282/282 依赖前者。
+8. 把本节口径固化进 CI：目前 `Web UI E2E` 在 PR 上是 skipping，页面矩阵只在本地跑。
+   若要防回归，需要一条能起真栈 + preview 的专用 job（可参考 `run-e2e-stack.sh` + 本报告 §1/附录 A）。
 
 ## 附录 A · 同源代理脚本（25 行，存为 /tmp/spa-proxy.mjs）
 
