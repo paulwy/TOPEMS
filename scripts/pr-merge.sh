@@ -96,10 +96,13 @@ required_contexts() {
     fi
   fi
   if [[ -z "$prot" ]]; then
-    # 回落清单必须与 GitHub 侧真实 required 一致，否则脚本报「闸门通过」、合并 API 直接拒。
-    # 2026-12-26 #2194 现场：只回 ci-fast，脚本输出 `✓ CI 全绿（43 项）→ 闸门通过`，
-    # 而 `PUT /pulls/2194/merge` 回 `Required status check "Heavy Verdict · 长跑汇总" is expected.`
-    # —— Heavy Verdict 由 ci-heavy.yml 的长跑作业拉起，是 required 里的第二个 context。
+    # 回落清单（本地口径）。**注意：它现在严于平台**——2026-12-26 核对 `main-protect`
+    # ruleset 时，平台的 required_status_checks 只有 `ci-fast`（Heavy Verdict 不在其中），
+    # 而本脚本仍要求 `Heavy Verdict · 长跑汇总`，即走脚本合并比走 UI 更严。
+    # 历史上平台曾同时要求两者（2026-12-26 #2194 现场：只回 ci-fast 时
+    # `PUT /pulls/2194/merge` 回 `Required status check "Heavy Verdict · 长跑汇总" is expected.`），
+    # 后来 ruleset 迁移把这组 required 丢了；「是否把 Heavy Verdict 也加回平台」待 owner 拍板，
+    # 在拍板前保持本地严、平台宽，宁严勿松。
     printf '%s\n' "ci-fast" "Heavy Verdict · 长跑汇总"
   else
     printf '%s\n' "$prot"
@@ -393,9 +396,9 @@ if [[ "$SELFTEST" -eq 1 ]]; then
   unset TOPEMS_REQUIRED_CONTEXTS
   st_dflt=$(REPO=fixture required_contexts | paste -sd, -)
   if [[ "$st_dflt" == "ci-fast,Heavy Verdict · 长跑汇总" ]]; then
-    printf '  ✓ %-28s → %s\n' "回落清单与平台 required 一致" "$st_dflt"
+    printf '  ✓ %-28s → %s\n' "回落清单（本地严于平台：平台现仅 ci-fast）" "$st_dflt"
   else
-    printf '  ✗ %-28s → %s（期望 ci-fast,Heavy Verdict · 长跑汇总）\n' "回落清单与平台 required 一致" "$st_dflt"; ST_FAIL=1
+    printf '  ✗ %-28s → %s（期望 ci-fast,Heavy Verdict · 长跑汇总）\n' "回落清单（本地严于平台：平台现仅 ci-fast）" "$st_dflt"; ST_FAIL=1
   fi
   TOPEMS_REQUIRED_CONTEXTS="ci-fast"
   # 放行门禁的收紧判据（非绿态默认拒绝，本地替代要显式开关 + 满 60 分钟）
@@ -544,10 +547,16 @@ if [[ -n "$SELF_APPROVE" ]]; then
   echo "✗ 作者本人审批（${AUTHOR}），不得自审自合" >&2; FAIL=1; FAIL_KIND=review
 fi
 # 本段只在「作者属同人别名集」时执行。当前别名集为空（四账号皆独立），本段不触发；
-# 将来用 TOPEMS_SELF_ACCOUNTS 登记同人账号后才生效。非别名集作者的 PR，脚本对独立
-# 评审不做额外判定，平台侧 require_code_owner_reviews 按 .github/CODEOWNERS 的路径
-# owner 集合兜——作者本人批准不计，须由该路径 owner 中的他人批准。走 §bypass 双锁并
-# 回填台账时，不要因为这里没报错就认为评审已满足。
+# 将来用 TOPEMS_SELF_ACCOUNTS 登记同人账号后才生效。
+#
+# 2026-12-26 明确边界（#2033 TODO 的收口口径）：非别名集作者不是「免检」——
+#   上面的零审批（APPROVERS 为空）、未解决 CHANGES_REQUESTED、作者自批三条判据**无条件**判，
+#   集外作者一样适用（sqchc2 有写权限，自批仍会被 self-approve 拦下）。
+#   本段缺的只是「独立评审」这一维，而它在别名集为空时语义为空：作者自己不是批准人时，
+#   任何批准人都相对作者独立，无需再判。集外作者与台账/审计的关系由
+#   scripts/ci/merge-audit-criteria.mjs 的 zero-approval / self-only 分支兜（夹具
+#   「空集 · 集外作者零审批」「空集 · 集外作者自批」已覆盖）。
+# 走 §bypass 双锁并回填台账时，不要因为这里没报错就认为评审已满足。
 if in_alias "$AUTHOR"; then
   ALIAS_APPROVER=$(alias_approver "$APPROVERS")
   if [[ -n "$ALIAS_APPROVER" ]]; then
