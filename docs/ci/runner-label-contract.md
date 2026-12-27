@@ -26,7 +26,8 @@
 - `lane-1` 与 `lane-2` 已**互不重叠**：`lane-1` 4 台（`ws09-01..04`）、`lane-2` 8 台（`ws10-01..08`）。RL-5 不再触发。
 - `tail` 14 台仍在 `ws10`，但拆成两半：`ws10-01..08` 带 `lane-2`、不带 `io`；`ws10-09..14` 带 `io`、不带 `lane-2`。
 - `rust` 6 台已有明确引用（`rust-test` 钉 `rust`），RL-3 不再触发。
-- 唯一剩下的孤儿是机器侧的 `db`：7 台（`ws03-05/06/08`、`ws04-05/06/08/09`）携带，而 workflow 与 `runner-inventory.json` 都没有它（`db-tests` 作业实际钉 `io`）。纠偏脚本只加不删，所以它以 `prune 待人工 7 条` 的形式长期挂在 WS04 的日志里。
+- `db` 是**现役池**，不是孤儿：#2314（2026-12-27 合入）把 7 条纯 `io` lane 摘 `io` 换 `db`，`ci-heavy.yml` 的 `db-tests`（180min）、`migration-test`、`hrm-setup-smoke` 钉 `db`，目的是把 DB 长跑与前端/服务型作业隔离（见 `runner-policy.md` §3.4）。
+- 该隔离在 2026-12-28 一度失效：#2334 先给这 7 台加回了 `io`，#2314 随后合入又把 `db` 加回，于是 7 台同时带 `io` 与 `db`（`io` 实际 22 台、基线却写 15 台）。2026-12-28 已摘掉这 7 台的 `io`，恢复 `io 15 / db 7` 零重叠。
 
 
 ## 2. 基线只有一个：`docs/ci/runner-inventory.json`
@@ -44,7 +45,8 @@
     "lane-1": {"count": 4,  "hosts": ["topems-ws09"], "required": true},
     "lane-2": {"count": 8,  "hosts": ["topems-ws10"], "required": true},
     "rust":   {"count": 6,  "hosts": ["topems-ws01","topems-ws06","topems-ws08"], "required": true},
-    "spec":   {"count": 6,  "hosts": ["topems-ws03","topems-ws06","topems-ws07","topems-ws09"], "required": true}
+    "spec":   {"count": 6,  "hosts": ["topems-ws03","topems-ws06","topems-ws07","topems-ws09"], "required": true},
+    "db":     {"count": 7,  "hosts": ["topems-ws03","topems-ws04"], "required": true}
   },
   "runners": [ {"name": "topems-ws01-01", "host": "topems-ws01", "labels": ["topems-ci","heavy","rust"]}, ... ],
   "exemptions": []
@@ -65,7 +67,7 @@
 
 按台折算：heavy 的 16 台里 14 台兼了 `rust` / `lane-1` / `spec`，**纯 heavy 只有 `ws07-03`、`ws09-05` 两台**。所以容量叙事必须按单向包含算，把各池台数直接相加会高估。
 
-需求侧对照（19 个 workflow 的 `runs-on` 行 vs 现版供给）：`lane-2` 16/8 最紧、`lane-1` 7/4 偏紧，`io` 10/22、`heavy` 6/16、`tail` 2/14 富余。2026-12-28 的队列证据是 46/47 全忙、最长排队 13 分钟仍落在最长的 `rust` 作业上——**当时的瓶颈是 CPU，不是槽位**，加标签不会更快。
+需求侧对照（19 个 workflow 的 `runs-on` 行 vs 2026-12-28 摘掉 db lane 上 `io` 之后的供给）：`lane-2` 16/8 最紧、`lane-1` 7/4 偏紧，`io` 10/15、`heavy` 6/16、`tail` 2/14 富余，`db` 3/7。`db` 与 `io` 摘干净后互不重叠，DB 长跑不再挤前端槽位。2026-12-28 的队列证据是 46/47 全忙、最长排队 13 分钟仍落在最长的 `rust` 作业上——**当时的瓶颈是 CPU，不是槽位**，加标签不会更快。
 
 ## 3. 规则
 
@@ -135,7 +137,7 @@ python3 scripts/ci/check-runner-labels.py --check --json
 
 | 事项 | 处置与到期条件 |
 |---|---|
-| 机器侧 `db` 标签 7 台（`ws03-05/06/08`、`ws04-05/06/08/09`） | 人工 `DELETE /actions/runners/<id>/labels/db`（纠偏脚本只加不删）；摘完 WS04 `topems-label-reconcile` 日志的 `prune 待人工` 应归零。若日后要恢复 db 池，按 §4 反着来：先写 `pool_labels`、再发标签、最后让 workflow 引用 |
+| 机器侧 7 台 `db` lane 上的残留 `io`（`ws03-05/06/08`、`ws04-05/06/08/09`） | **2026-12-28 已处置**：按 #2314 的隔离口径人工 `DELETE /actions/runners/<id>/labels/io`，摘后 `io 15 / db 7` 与 `runner-policy.md` §2 表一致、reconcile 的 `prune 待人工` 归零。以后再动标签仍按 §4 的三步顺序 |
 
 ## 7. 与 runner-policy.md 的分工
 

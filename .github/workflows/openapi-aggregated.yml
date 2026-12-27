@@ -29,7 +29,7 @@ env:
   CARGO_TERM_COLOR: always
   RUSTC_WRAPPER: sccache
   # 同 ci.yml：sccache server 是宿主级单例，目录不能落在 checkout 里
-  SCCACHE_CACHE_SIZE: "50G"
+  SCCACHE_CACHE_SIZE: "80G"
   CARGO_INCREMENTAL: 0
 
 jobs:
