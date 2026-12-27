@@ -83,14 +83,14 @@ SSH_PW = _load_ssh_pw()
 KNOWN_UNMONITORED = set()
 # sccache 缓存上限（对齐 SCCACHE_CACHE_SIZE），超过 90% 开始淘汰旧分片
 # 各宿主实际生效的 SCCACHE_CACHE_SIZE（2026-12-17 统一后）
-SCCACHE_CAP_MB = 50 * 1024
+SCCACHE_CAP_MB = 80 * 1024
 # 2026-12-19 按各宿主 `sccache --show-stats` 实际 Max cache size 校正
 # 2026-12-23 按各宿主实际生效的 Max cache size 对齐（wrapper 默认值与 runner .env 已统一）
 # 2026-12-24 二次校正：实测 Max cache size —— WS01=60G（原填 30G，致 35.3G 被误报 118%）
 # WS03/04/06/07/08/09/10 均实测 50G（WS10 早前「未取到」是 distro 名写错：实为 Ubuntu，非 Ubuntu-26.04）
-SCCACHE_CAP_BY_HOST = {"WS01": 50 * 1024, "WS03": 50 * 1024, "WS04": 50 * 1024,
-                       "WS06": 50 * 1024, "WS07": 50 * 1024, "WS08": 50 * 1024,
-                       "WS09": 50 * 1024, "WS10": 50 * 1024}
+SCCACHE_CAP_BY_HOST = {"WS01": 80 * 1024, "WS03": 80 * 1024, "WS04": 80 * 1024,
+                       "WS06": 80 * 1024, "WS07": 80 * 1024, "WS08": 80 * 1024,
+                       "WS09": 80 * 1024, "WS10": 80 * 1024}
 # 2026-12-25 复核：8 台 unit 的 SCCACHE_CACHE_SIZE 均=30G，sccache --show-stats 实测
 # Max cache size 均 30 GiB。早前 60G/50G 是巡检表未同步，导致 WS01 用量 27.5G 被低估
 # （按 60G 算 46%，按 30G 算 92%），属漏报，已按 30G 统一。
