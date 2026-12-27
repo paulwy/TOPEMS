@@ -363,6 +363,25 @@ if [ -d "$CACHE_ROOT" ]; then
   fi
 fi
 
+# 9) 顺带体检 sccache 共享 server 的 jobserver 令牌池（2026-12-27 加）
+#    背景：sccache 0.21 的 server 会继承「先起它的那条 lane」的 cargo jobserver 令牌池，
+#    整机编译并发于是被钉成那条 lane 的 -jN。实测 ws10（20 核 / 14 lane）被钉成 2，
+#    24 个客户端在 recvfrom 上排队、CPU 只有 11~27%，单个 Build 步骤卡到 118 分钟；
+#    同一批作业换台无此问题的机器 40 分钟就完了。
+#    口径：只写日志告警、不动手。restart sccache server 会打断在编编译（客户端会
+#    `failed to execute compile`），属于人的决定；壳已经改成不带令牌池后，
+#    新起的 server 都是干净的，这里只是把「存量脏 server」暴露出来。
+if [ "${RUNNER_HEALTH_SCCACHE_PROBE:-1}" = "1" ]; then
+  srv=$(pgrep -f '^/usr/local/bin/sccache\.real$' 2>/dev/null | head -1)
+  if [ -n "$srv" ] && [ -r "/proc/$srv/environ" ]; then
+    jp=$(tr '\0' '\n' < "/proc/$srv/environ" 2>/dev/null | grep -E '^(MAKEFLAGS|MFLAGS|CARGO_MAKEFLAGS)=' | head -3 | tr '\n' ' ')
+    if [ -n "$jp" ]; then
+      log "WARN sccache server pid=$srv 继承了 cargo jobserver 令牌池 [$jp]，全局编译并发被钉死；"
+      log "WARN   处置：低峰期手工 pkill -9 该 server 后以 env -u MAKEFLAGS -u MFLAGS -u CARGO_MAKEFLAGS sccache.real --start-server 重启"
+    fi
+  fi
+fi
+
 if [ -f "$LOG" ]; then
   n=$(wc -l < "$LOG" 2>/dev/null || echo 0)
   if [ "$n" -gt 2000 ]; then tail -500 "$LOG" > "$LOG.tmp" && mv -f "$LOG.tmp" "$LOG"; fi
