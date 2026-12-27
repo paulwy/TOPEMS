@@ -103,6 +103,14 @@ export default ts.config(
       'no-restricted-imports': [
         'error',
         {
+          paths: [
+            {
+              name: '@mui/material',
+              importNames: ['Skeleton'],
+              message:
+                '骨架占位统一走 components/common/SkeletonPrimitives（SkeletonLine / SkeletonTitle / SkeletonStatValue / SkeletonAvatar / SkeletonBlock），不要再用 MUI 的 Skeleton 手搓尺寸与圆角。',
+            },
+          ],
           patterns: [
             {
               group: ['@/pages/*'],
@@ -113,6 +121,11 @@ export default ts.config(
         },
       ],
     },
+  },
+  {
+    // 唯一允许直接使用 MUI `Skeleton` 的地方：基础件自身。
+    files: ['apps/web/src/components/common/SkeletonPrimitives.tsx'],
+    rules: { 'no-restricted-imports': 'off' },
   },
   {
     files: [

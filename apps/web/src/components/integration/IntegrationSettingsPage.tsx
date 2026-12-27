@@ -25,11 +25,11 @@ import {
   Chip,
   FormControlLabel,
   InputAdornment,
-  Skeleton,
   Switch,
   TextField,
   Typography,
 } from '@mui/material';
+import { SkeletonBlock } from '../common/SkeletonPrimitives';
 import i18n from '@/i18n';
 import { useNavigate } from 'react-router-dom';
 import { Globe, Key, Plus, RefreshCw, TestTube } from 'lucide-react';
@@ -147,10 +147,10 @@ export const IntegrationSettingsPage: React.FC = () => {
       return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           {[0, 1, 2].map((key) => (
-            <Skeleton
+            <SkeletonBlock
               key={key}
-              variant='rounded'
               height={132}
+              radius='md'
             />
           ))}
         </Box>

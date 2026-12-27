@@ -16,13 +16,13 @@ import {
   MenuItem,
   IconButton,
   Tooltip,
-  Skeleton,
   FormControl,
   InputLabel,
   Select,
   Switch,
   FormControlLabel,
 } from '@mui/material';
+import { SkeletonLine, SkeletonBlock } from '../common/SkeletonPrimitives';
 import i18n from '@/i18n';
 import {
   fetchDashboardTemplates,
@@ -240,8 +240,11 @@ export const DashboardTemplateManager: React.FC<{
           {[1, 2, 3].map((i) => (
             <Card key={i}>
               <CardContent>
-                <Skeleton sx={{ width: '60%', mb: 2 }} />
-                <Skeleton sx={{ width: '100%', height: 120 }} />
+                <SkeletonLine
+                  width='60%'
+                  sx={{ mb: 2 }}
+                />
+                <SkeletonBlock height={120} />
               </CardContent>
             </Card>
           ))}

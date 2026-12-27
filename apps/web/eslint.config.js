@@ -387,4 +387,36 @@ export default [
       'jsx-a11y/no-noninteractive-tabindex': 'off',
     },
   },
+
+  // ==========================================================================
+  // 骨架占位单一入口（2026-12-27）
+  // --------------------------------------------------------------------------
+  // 全仓 63 处裸 `<Skeleton>` 已清零（mobile 第 22 轮、桌面端第 23 轮）。
+  // 骨架只允许从 `components/common/SkeletonPrimitives` 取元素级基础件，
+  // 不允许再从 `@mui/material` 直接引 `Skeleton` 手搓尺寸/圆角 —— 那样会让
+  // 同一个「一行占位」在桌面 16px、在别的页面 20px，首屏切换时跳动不一致。
+  // 基础件自己是唯一例外。
+  // ==========================================================================
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@mui/material',
+              importNames: ['Skeleton'],
+              message:
+                '骨架占位统一走 components/common/SkeletonPrimitives（SkeletonLine / SkeletonTitle / SkeletonStatValue / SkeletonAvatar / SkeletonBlock），不要再用 MUI 的 Skeleton 手搓尺寸与圆角。',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/components/common/SkeletonPrimitives.tsx'],
+    rules: { 'no-restricted-imports': 'off' },
+  },
 ];

@@ -12,11 +12,11 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  Skeleton,
   TextField,
   InputAdornment,
   useTheme,
 } from '@mui/material';
+import { SkeletonLine, SkeletonBlock } from '../common/SkeletonPrimitives';
 import i18n from '@/i18n';
 import { semanticTileSx } from '@/theme/semanticTile';
 import { EmptyState } from '@topems/shared-components';
@@ -184,20 +184,13 @@ export const StatCard: React.FC<StatCardConfig> = ({
         sx={{ borderRadius: 'var(--radius-lg, 12px)', height: '100%' }}
       >
         <CardContent>
-          <Skeleton
-            variant='text'
-            width='60%'
-          />
-          <Skeleton
-            variant='rectangular'
+          <SkeletonLine width='60%' />
+          <SkeletonBlock
             width='70%'
             height={32}
             sx={{ my: 1 }}
           />
-          <Skeleton
-            variant='text'
-            width='40%'
-          />
+          <SkeletonLine width='40%' />
         </CardContent>
       </Card>
     );
@@ -292,13 +285,11 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
         sx={{ borderRadius: 'var(--radius-lg, 12px)', height: '100%' }}
       >
         <CardContent>
-          <Skeleton
-            variant='text'
+          <SkeletonLine
             width='40%'
             sx={{ mb: 2 }}
           />
-          <Skeleton
-            variant='rectangular'
+          <SkeletonBlock
             width='100%'
             height={height}
           />
@@ -700,10 +691,7 @@ const DataTable: React.FC<{ table: DataTableConfig }> = ({ table }) => {
                 <TableRow key={`sk-${i}`}>
                   {columns.map((col) => (
                     <TableCell key={col.id}>
-                      <Skeleton
-                        variant='text'
-                        width='80%'
-                      />
+                      <SkeletonLine width='80%' />
                     </TableCell>
                   ))}
                 </TableRow>
