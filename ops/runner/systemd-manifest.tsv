@@ -114,3 +114,7 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /usr/bin/systemctl	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh
 /usr/local/bin/systemctl-audit.sh	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh
 /usr/local/bin/systemctl-audit-install.sh	all	b0897317d639fc4846518c9411a1523f745f07fc99a97aaa602714813d7445fe	ops/runner/systemctl-audit-install.sh
+
+/usr/local/sbin/topems-owner-fix.sh	all	512c4e3b7d76ed690fcc19b4800283e84253ca3faa3bc3a9a629d8c827a1c969	ops/runner/topems-owner-fix.sh
+topems-owner-fix.service	all	ee67981e45d35c3fdfcaad793f5e469900771f6d9e87c1e6831c40a1b83576e6	ops/runner/topems-owner-fix.service
+topems-owner-fix.timer	all	0c7df2021a8edaa1d102ab0d218279246e07827ebf5b20c37eba68c04631e160	ops/runner/topems-owner-fix.timer
