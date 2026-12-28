@@ -54,13 +54,13 @@
 }
 
 .il9 {
-  font-size: 14px;
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--text-primary);
 }
 
 .il10 {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--text-tertiary);
   margin-top: 4px;
 }
@@ -78,7 +78,7 @@
   border: none;
   background-color: transparent;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--text-base);
   cursor: pointer;
 }
 
@@ -91,7 +91,7 @@
   border: none;
   background-color: transparent;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--text-base);
   cursor: pointer;
 }
 
@@ -109,7 +109,7 @@
   border: none;
   background-color: transparent;
   color: var(--error-500);
-  font-size: 14px;
+  font-size: var(--text-base);
   cursor: pointer;
 }
 

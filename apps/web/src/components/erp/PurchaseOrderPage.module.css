@@ -12,7 +12,7 @@
 }
 
 .il3 {
-  font-size: 13px;
+  font-size: var(--text-compact);
   color: var(--text-primary);
   margin-bottom: 2px;
 }
@@ -34,11 +34,11 @@
 }
 
 .il7 {
-  font-size: 13px;
+  font-size: var(--text-compact);
 }
 
 .il8 {
-  font-size: 13px;
+  font-size: var(--text-compact);
   color: var(--text-secondary);
 }
 
@@ -152,7 +152,7 @@
 .il29 {
   display: block;
   margin-bottom: 4px;
-  font-size: 13px;
+  font-size: var(--text-compact);
   font-weight: 500;
 }
 
@@ -163,42 +163,42 @@
 .il31 {
   display: block;
   margin-bottom: 4px;
-  font-size: 13px;
+  font-size: var(--text-compact);
   font-weight: 500;
 }
 
 .il32 {
   display: block;
   margin-bottom: 4px;
-  font-size: 13px;
+  font-size: var(--text-compact);
   font-weight: 500;
 }
 
 .il33 {
   display: block;
   margin-bottom: 4px;
-  font-size: 13px;
+  font-size: var(--text-compact);
   font-weight: 500;
 }
 
 .il34 {
   display: block;
   margin-bottom: 4px;
-  font-size: 13px;
+  font-size: var(--text-compact);
   font-weight: 500;
 }
 
 .il35 {
   display: block;
   margin-bottom: 4px;
-  font-size: 13px;
+  font-size: var(--text-compact);
   font-weight: 500;
 }
 
 .il36 {
   display: block;
   margin-bottom: 4px;
-  font-size: 13px;
+  font-size: var(--text-compact);
   font-weight: 500;
 }
 
@@ -209,7 +209,7 @@
   border: 1px solid var(--border-default);
   background-color: var(--surface-1);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--text-base);
   resize: vertical;
   font-family: inherit;
 }
@@ -217,7 +217,7 @@
 .il38 {
   display: block;
   margin-bottom: 4px;
-  font-size: 13px;
+  font-size: var(--text-compact);
   font-weight: 500;
 }
 

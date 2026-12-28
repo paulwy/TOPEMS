@@ -494,6 +494,25 @@ import { Chip } from "@mui/material";
 // var(--spacing-xl) = 2rem (32px)
 ```
 
+### 字号：CSS 里也必须走 `var(--text-*)`
+
+`--font-size-*`（语义键，12/14/16/18/20/24/30/36/48/60）是 MUI `sx` 与 TS 侧的口径；
+CSS module 里用的是**紧凑刻度** `--text-*`（11/12/13/14/16/18/20/24/32/48），两套同名不同值，
+不要混用（`var(--text-sm)` = 12px，`--font-size-sm` = 14px）。
+
+第 32 轮之前，22 个 CSS 文件里还留着 114 处 `font-size: <px>`，等于绕开两套刻度直接写字面量：
+14px 36 处、13px 35 处、12px 28 处、11px 7 处、20px 3 处、16px 2 处。这轮把刻度内的 111 处换成等值令牌
+（`font-size: 14px` → `var(--text-base)`），并给占 35 处的 13px 立了一档 `--text-compact`
+（0.8125rem，密集页面正文：表格单元、标签、说明）。刻度外的 15px 与 14.5px 各 1 处保留。
+
+守卫在 `scripts/check-design-tokens.mjs` 的 `fixed-px-font-size` 规则里：CSS 里出现
+11/12/13/14/16/18/20/24/32/48px 的字号即红；`sx` 的 `fontSize: '14px'` 与刻度外值放行
+（recharts 的 `tick.fontSize` 必须是数字，不能一视同仁）。
+
+顺带修掉一处真 bug：`components/common/DataExport.tsx` 的打印模板里，`padding: designTokens.spacing.lg`、
+`background-color: grey.100`、`var(--divider)` 这几行既没有插值、打印窗口也没有应用的样式表，
+导出的预览其实是无样式裸表。已改成具体值并把该文件列入 allowedFiles（打印 HTML 必须自带具体值）。
+
 ## 图标系统
 
 所有图标统一使用 `lucide-react`，不再使用 `@mui/icons-material`。
