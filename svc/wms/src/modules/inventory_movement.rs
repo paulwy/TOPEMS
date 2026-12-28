@@ -49,6 +49,24 @@ pub async fn generate_movement_no(
     })
 }
 
+/// 过滤词归一：trim 后空串视为「不筛选」，避免 `movement_type= inbound ` 这类带空格查询查不到数据。
+fn normalize_filter(raw: Option<&str>) -> Option<String> {
+    raw.map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(|v| v.to_string())
+}
+
+fn normalize_page(raw: Option<i64>) -> i64 {
+    raw.unwrap_or(1).max(1)
+}
+
+fn normalize_page_size(raw: Option<i64>) -> i64 {
+    match raw {
+        Some(v) if v > 0 => v.min(100),
+        // 0 / 负数一律回落到默认页长：原实现只有 .min(100)，传 0 会变成 LIMIT 0、传负数直接 500。
+        _ => 20,
+    }
+}
 pub fn create_routes<S>() -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
@@ -90,13 +108,24 @@ async fn list_inventory_movements(
 
     // 租户严格解析（超管已由中间件写入 claims.tenant_id），不再降级为 NULL。
 
-    let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
-    let offset = (page - 1) * page_size;
+    let page = normalize_page(params.page);
+    let page_size = normalize_page_size(params.page_size);
+    let offset = (page - 1).saturating_mul(page_size);
 
-    // ref_id 优先于 reference_id（跨服务调用使用 ref_id）
-    let reference_filter = params.ref_id.or(params.reference_id.clone());
-    let reference_type_filter = params.ref_type.or(params.reference_type.clone());
+    // ref_id 优先于 reference_id（跨服务调用使用 ref_id）；两者都 trim，空串视为不过滤。
+    let movement_type_filter = normalize_filter(params.movement_type.as_deref());
+    let status_filter = normalize_filter(params.status.as_deref());
+    let reference_filter = normalize_filter(params.ref_id.as_deref())
+        .or_else(|| normalize_filter(params.reference_id.as_deref()));
+    let reference_type_filter = normalize_filter(params.ref_type.as_deref())
+        .or_else(|| normalize_filter(params.reference_type.as_deref()));
+
+    // 日期区间：前端一直传 start_date/end_date，原实现没有对应字段，筛选被静默忽略。
+    if let (Some(start), Some(end)) = (params.start_date, params.end_date) {
+        if start > end {
+            return ApiResponse::bad_request("开始日期不能晚于结束日期");
+        }
+    }
 
     let result = sqlx::query_as::<_, InventoryMovement>(only_own_schema_query!(
         "wms",
@@ -106,20 +135,25 @@ async fn list_inventory_movements(
                from_location_id, to_location_id, from_warehouse_id, to_warehouse_id,
                status, performed_by, performed_at, notes, created_at, updated_at
         FROM wms.inventory_movements
-          WHERE ($1::text IS NULL OR movement_type = $1)
+          WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR movement_type = $1)
           AND ($2::text IS NULL OR status = $2)
           AND ($3::text IS NULL OR reference_id = $3)
           AND ($4::text IS NULL OR reference_type = $4)
           AND ($5::uuid IS NULL OR material_id = $5)
-        ORDER BY created_at DESC
-        LIMIT $6 OFFSET $7
+          AND ($6::date IS NULL OR created_at >= $6::date)
+          AND ($7::date IS NULL OR created_at < ($7::date + INTERVAL '1 day'))
+        ORDER BY created_at DESC, id DESC
+        LIMIT $8 OFFSET $9
         "#
     ))
-    .bind(&params.movement_type)
-    .bind(&params.status)
+    .bind(&movement_type_filter)
+    .bind(&status_filter)
     .bind(&reference_filter)
     .bind(&reference_type_filter)
     .bind(params.material_id)
+    .bind(params.start_date)
+    .bind(params.end_date)
     .bind(page_size)
     .bind(offset)
     .fetch_all(&mut **txn)
@@ -127,28 +161,41 @@ async fn list_inventory_movements(
 
     match result {
         Ok(records) => {
-            let total: i64 = sqlx::query_scalar(only_own_schema_query!(
+            // COUNT 失败必须报错：原实现 unwrap_or(0) 会把查询错误伪装成「没有数据」，
+            // 前端看到 total=0 就按空列表渲染，问题被掩盖。
+            let total = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                 "wms",
                 r#"
                 SELECT COUNT(*) FROM wms.inventory_movements
-                  WHERE ($1::text IS NULL OR movement_type = $1)
+                  WHERE deleted_at IS NULL
+                  AND ($1::text IS NULL OR movement_type = $1)
                   AND ($2::text IS NULL OR status = $2)
                   AND ($3::text IS NULL OR reference_id = $3)
                   AND ($4::text IS NULL OR reference_type = $4)
                   AND ($5::uuid IS NULL OR material_id = $5)
+                  AND ($6::date IS NULL OR created_at >= $6::date)
+                  AND ($7::date IS NULL OR created_at < ($7::date + INTERVAL '1 day'))
                 "#
             ))
-            .bind(&params.movement_type)
-            .bind(&params.status)
+            .bind(&movement_type_filter)
+            .bind(&status_filter)
             .bind(&reference_filter)
             .bind(&reference_type_filter)
             .bind(params.material_id)
+            .bind(params.start_date)
+            .bind(params.end_date)
             .fetch_one(&mut **txn)
-            .await
-            .unwrap_or_else(|e| {
-                tracing::warn!(error = %e, "total 统计失败，按 0 展示");
-                0
-            });
+            .await;
+
+            let total = match total {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("统计库存移动记录失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "获取库存移动记录列表失败".to_string(),
+                    ));
+                }
+            };
 
             ApiResponse::success(
                 serde_json::json!({
@@ -317,7 +364,7 @@ async fn get_inventory_movement(
                from_location_id, to_location_id, from_warehouse_id, to_warehouse_id,
                status, performed_by, performed_at, notes, created_at, updated_at
         FROM wms.inventory_movements
-        WHERE id = $1
+        WHERE id = $1 AND deleted_at IS NULL
         "#
     ))
     .bind(id)
@@ -333,5 +380,34 @@ async fn get_inventory_movement(
             tracing::error!("获取库存移动记录失败: {}", e);
             ApiResponse::from(TopemsError::Internal("获取库存移动记录失败".to_string()))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_normalize_filter_trims_and_drops_blank() {
+        assert_eq!(normalize_filter(None), None);
+        assert_eq!(normalize_filter(Some("")), None);
+        assert_eq!(normalize_filter(Some("   ")), None);
+        assert_eq!(
+            normalize_filter(Some(" inbound ")),
+            Some("inbound".to_string())
+        );
+    }
+
+    #[test]
+    fn test_normalize_pagination_bounds() {
+        assert_eq!(normalize_page(None), 1);
+        assert_eq!(normalize_page(Some(0)), 1);
+        assert_eq!(normalize_page(Some(-5)), 1);
+        assert_eq!(normalize_page(Some(3)), 3);
+        assert_eq!(normalize_page_size(None), 20);
+        assert_eq!(normalize_page_size(Some(0)), 20);
+        assert_eq!(normalize_page_size(Some(-1)), 20);
+        assert_eq!(normalize_page_size(Some(999)), 100);
+        assert_eq!(normalize_page_size(Some(50)), 50);
     }
 }
