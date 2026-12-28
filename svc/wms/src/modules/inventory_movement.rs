@@ -12,6 +12,7 @@ use uuid::Uuid;
 use crate::models::{
     CreateInventoryMovementRequest, InventoryMovement, InventoryMovementQueryParams,
 };
+use crate::modules::audit::log_audit_event;
 use crate::modules::ApiState;
 use crate::shared::permission::{check_permission, ModulePermission};
 use topems_shared_auth::auth::Claims;
@@ -65,6 +66,39 @@ fn normalize_page_size(raw: Option<i64>) -> i64 {
         Some(v) if v > 0 => v.min(100),
         // 0 / 负数一律回落到默认页长：原实现只有 .min(100)，传 0 会变成 LIMIT 0、传负数直接 500。
         _ => 20,
+    }
+}
+/// 库存流水允许的移动类型：与库内实际写入的取值对齐
+/// （`shared::util::VALID_STOCK_MOVE_TYPES` 是旧五值口径，缺 `adjustment_in/out`、`cycle_count_adjustment`，
+/// 直接拿来校验会把盘点调整与差异调整都拒掉）。
+const ALLOWED_MOVEMENT_TYPES: &[&str] = &[
+    "inbound",
+    "outbound",
+    "transfer",
+    "return",
+    "adjustment",
+    "adjustment_in",
+    "adjustment_out",
+    "cycle_count_adjustment",
+];
+
+/// 方向校验：流水没有仓库/库位方向就无法归属，报表按仓库聚合时这类行会被丢掉。
+fn validate_movement_direction(
+    movement_type: &str,
+    from_warehouse_id: Option<Uuid>,
+    from_location_id: Option<Uuid>,
+    to_warehouse_id: Option<Uuid>,
+    to_location_id: Option<Uuid>,
+) -> Result<(), String> {
+    let has_from = from_warehouse_id.is_some() || from_location_id.is_some();
+    let has_to = to_warehouse_id.is_some() || to_location_id.is_some();
+    match movement_type {
+        "inbound" | "return" if !has_to => Err("入库/退货流水必须指定去向仓库或库位".to_string()),
+        "outbound" if !has_from => Err("出库流水必须指定来源仓库或库位".to_string()),
+        "transfer" if !has_from || !has_to => {
+            Err("调拨流水必须同时指定来源与去向仓库或库位".to_string())
+        }
+        _ => Ok(()),
     }
 }
 pub fn create_routes<S>() -> Router<S>
@@ -229,7 +263,7 @@ async fn list_inventory_movements(
 async fn create_inventory_movement(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
-    _headers: HeaderMap,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CreateInventoryMovementRequest>,
 ) -> ApiResponse<InventoryMovement> {
@@ -242,19 +276,52 @@ async fn create_inventory_movement(
         return e.0;
     }
 
-    let tenant_id = match &claims.tenant_id {
-        Some(id) => match Uuid::parse_str(id) {
-            Ok(id) => id,
-            Err(_) => {
-                return ApiResponse::from(TopemsError::AuthenticationFailed(
-                    "无效的租户ID".to_string(),
-                ))
-            }
-        },
-        None => {
-            return ApiResponse::from(TopemsError::AuthenticationFailed("缺少租户ID".to_string()))
-        }
+    // 缺少/非法租户属请求上下文问题，按 400 返回（原实现给 401，语义是「凭据无效」，会误导前端跳登录）。
+    let tenant_id = match claims
+        .tenant_id
+        .as_deref()
+        .and_then(|id| Uuid::parse_str(id).ok())
+    {
+        Some(id) => id,
+        None => return ApiResponse::bad_request("缺少租户上下文（超管需携带 x-tenant-id）"),
     };
+    let request_data = serde_json::to_value(&req).ok();
+
+    // 移动类型：trim 后必须命中白名单，任意字符串入库会让按类型聚合的报表漏数。
+    let movement_type = normalize_filter(Some(req.movement_type.as_str())).unwrap_or_default();
+    if !ALLOWED_MOVEMENT_TYPES.contains(&movement_type.as_str()) {
+        return ApiResponse::bad_request(&format!(
+            "无效的库存移动类型: {}，允许值 {}",
+            req.movement_type,
+            ALLOWED_MOVEMENT_TYPES.join("/")
+        ));
+    }
+
+    // 数量：NaN / 负数量写进 float8 会把库存与流水一起带偏。
+    if !req.quantity.is_finite() || req.quantity <= 0.0 {
+        return ApiResponse::bad_request("流水数量必须为大于 0 的有限数值");
+    }
+
+    // 物料标识：material_id 与 material_code 全空时流水无法与任何库存行对账。
+    let material_code = normalize_filter(req.material_code.as_deref());
+    if req.material_id.is_none() && material_code.is_none() {
+        return ApiResponse::bad_request("material_id 与 material_code 至少需要提供一个");
+    }
+
+    if let Err(msg) = validate_movement_direction(
+        &movement_type,
+        req.from_warehouse_id,
+        req.from_location_id,
+        req.to_warehouse_id,
+        req.to_location_id,
+    ) {
+        return ApiResponse::bad_request(&msg);
+    }
+
+    let material_name = normalize_filter(req.material_name.as_deref());
+    let notes = normalize_filter(req.notes.as_deref());
+    let reference_id = normalize_filter(req.reference_id.as_deref());
+    let reference_type = normalize_filter(req.reference_type.as_deref());
 
     let now = Utc::now();
     let id = Uuid::new_v4();
@@ -293,12 +360,12 @@ async fn create_inventory_movement(
     .bind(id)
     .bind(&movement_no)
     .bind(tenant_id)
-    .bind(&req.movement_type)
-    .bind(&req.reference_id)
-    .bind(&req.reference_type)
+    .bind(&movement_type)
+    .bind(&reference_id)
+    .bind(&reference_type)
     .bind(req.material_id)
-    .bind(&req.material_code)
-    .bind(&req.material_name)
+    .bind(&material_code)
+    .bind(&material_name)
     .bind(req.quantity)
     .bind(req.from_location_id)
     .bind(req.to_location_id)
@@ -306,12 +373,12 @@ async fn create_inventory_movement(
     .bind(req.to_warehouse_id)
     .bind(operator_id)
     .bind(now)
-    .bind(&req.notes)
+    .bind(&notes)
     .bind(now)
     .fetch_one(&mut **txn)
     .await;
 
-    match result {
+    let (response, status_str, error_msg) = match &result {
         Ok(record) => {
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
@@ -319,13 +386,46 @@ async fn create_inventory_movement(
                     return ApiResponse::server_error("事务提交失败");
                 }
             }
-            ApiResponse::success(record, "创建库存移动记录成功")
+            (
+                ApiResponse::success(record.clone(), "创建库存移动记录成功"),
+                "success",
+                None,
+            )
         }
         Err(e) => {
             tracing::error!("创建库存移动记录失败: {}", e);
-            ApiResponse::from(TopemsError::Internal("创建库存移动记录失败".to_string()))
+            (
+                ApiResponse::from(TopemsError::Internal("创建库存移动记录失败".to_string())),
+                "error",
+                Some(e.to_string()),
+            )
         }
-    }
+    };
+
+    let response_data = if let Ok(record) = &result {
+        serde_json::to_value(record).ok()
+    } else {
+        None
+    };
+
+    // 流水是库存账的原始凭证，写操作必须留审计（本模块原实现整个写路径没有审计）。
+    log_audit_event(
+        &state.db,
+        "create".to_string(),
+        "inventory_movement".to_string(),
+        Some(id),
+        None,
+        None,
+        None,
+        request_data,
+        response_data,
+        status_str.to_string(),
+        error_msg,
+        &headers,
+    )
+    .await;
+
+    response
 }
 
 #[utoipa::path(
@@ -396,6 +496,41 @@ mod tests {
             normalize_filter(Some(" inbound ")),
             Some("inbound".to_string())
         );
+    }
+
+    #[test]
+    fn test_validate_movement_direction() {
+        let wh = Some(Uuid::new_v4());
+        let kh = Some(Uuid::new_v4());
+        // 出库必须有来源
+        assert!(validate_movement_direction("outbound", None, None, wh, None).is_err());
+        assert!(validate_movement_direction("outbound", wh, None, None, None).is_ok());
+        // 入库/退货必须有去向
+        assert!(validate_movement_direction("inbound", wh, None, None, None).is_err());
+        assert!(validate_movement_direction("inbound", None, None, None, kh).is_ok());
+        assert!(validate_movement_direction("return", None, None, None, None).is_err());
+        // 调拨两端都要有
+        assert!(validate_movement_direction("transfer", wh, None, None, None).is_err());
+        assert!(validate_movement_direction("transfer", wh, None, kh, None).is_ok());
+        // 调整类不校验方向
+        assert!(validate_movement_direction("adjustment_in", None, None, None, None).is_ok());
+    }
+
+    #[test]
+    fn test_allowed_movement_types_covers_codebase_writes() {
+        // 这些是库内实际会写入的取值（inventory.rs / discrepancy.rs / stock_take.rs）
+        for value in [
+            "inbound",
+            "outbound",
+            "transfer",
+            "return",
+            "adjustment",
+            "adjustment_in",
+            "adjustment_out",
+            "cycle_count_adjustment",
+        ] {
+            assert!(ALLOWED_MOVEMENT_TYPES.contains(&value), "missing {value}");
+        }
     }
 
     #[test]
