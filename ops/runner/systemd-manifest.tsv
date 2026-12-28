@@ -12,6 +12,8 @@ codeload-mirror-guard.service	WS04	bacd8ac6cb2a24a5d1e9798a11c361a71b3e92018daa7
 codeload-mirror-guard.timer	WS04	c85e92708a67c1085943085bde01c9891b4dea789c94eda53f8cd2908f05c25a	ops/runner/codeload-mirror-guard.timer
 docker-health.service	all	ca6dbfffb3ca95c51a3484302e1fd60fec1920483717015ead80b75f8c62d000	ops/runner/docker-health.service
 docker-health.timer	all	f822970ed1d7fcab2ab08caa6053442d56995fedf46f71e711f7e795b7c7d5d5	ops/runner/docker-health.timer
+docker-vol-gc.service	all	16e5ef56a67ae726cf5e017b45849c342825ca07645d0e2f4910154233226161	ops/runner/docker-vol-gc.service
+docker-vol-gc.timer	all	a35eb898634f0392ae4468a24afde72018007f0199804eb1d4d4df4f1a9f4d6e	ops/runner/docker-vol-gc.timer
 runner-health-guard.service	WS04	dddd9dfc16bf037142e907ebd8e24f12e178e9ebfb650c53399cf690454eedb3	ops/runner/runner-health-guard.service
 runner-health-guard.service.d/zzz-timeout.conf	WS04	38772ce18f7a7e1a3ad7064ff8d87140d0b08d0efd414d21196ed367f43f0b1f	ops/runner/dropins/runner-health-guard.service.d/zzz-timeout.conf
 runner-health-guard.timer	WS04	fdc3fe51d46cba899e6d8a146959bd13afd51a1aff196180aa08515bd4daeaa7	ops/runner/runner-health-guard.timer
@@ -65,6 +67,7 @@ ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3
 /usr/local/bin/codeload-mirror-guard.sh	WS04	dbbd8e487467f44194fba3b939b6635d84dac7ebdb594ee962d0e6a2bfe9061a	ops/runner/codeload-mirror-guard.sh
 /usr/local/bin/codeload-warm.sh	WS04	985761f1af9ef7888bdc8f5028248467715f2e4c76e4b8e887ad8e4b1d52668f	ops/runner/codeload-warm.sh
 /usr/local/bin/docker-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	e96e166ed4fb263d543884f1fc34500211a27047251e9f104883c4a4df6a3164	ops/runner/docker-health.sh
+/usr/local/bin/docker-vol-gc.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	5a47f9a4ac338977e7c0dc7a242c5288dc5630b0ab56c24ab12075e443eb5d34	ops/runner/docker-vol-gc.sh
 /usr/local/bin/hwmon-sample.sh	all	e22e29d7236200fd2a6c035c85a60781fc31478ed8d6e551ea6cc232dc9da0fd	ops/runner/hwmon-sample.sh
 /usr/local/bin/runner-health-guard.sh	WS04	a8376b7197ae953ba4ced2ff08ac7b5e10e47403c52d9fc6aafaf2c59192b4ab	ops/runner/runner-health-guard.sh
 /usr/local/bin/runner-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	5467fd8e7d78d72b5c50b3f59d8d6cef443e1ef6f9862881cd1b5a45bbc9ca8c	ops/runner/runner-health.sh
