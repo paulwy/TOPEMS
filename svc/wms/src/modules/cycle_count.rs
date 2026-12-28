@@ -53,7 +53,7 @@ where
 /// 获取循环盘点配置列表
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["wms:cycle-count:read"])),
+    security(("BearerAuth" = ["wms:inventory_cycle:read"])),
     path = "/api/wms/cycle-counts",
     responses((status = 200, description = "List cycle count configs")),
     tag = "wms"
@@ -125,7 +125,15 @@ pub async fn list_cycle_count_configs(
             .fetch_one(&mut **txn)
             .await;
 
-            let total = count_result.unwrap_or(0);
+            let total = match count_result {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("统计循环盘点配置失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "获取循环盘点配置列表失败".to_string(),
+                    ));
+                }
+            };
 
             ApiResponse::success(
                 serde_json::json!({
@@ -149,7 +157,7 @@ pub async fn list_cycle_count_configs(
 /// 创建循环盘点配置
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["wms:read"])),
+    security(("BearerAuth" = ["wms:inventory_cycle:write"])),
     path = "/cycle-counts",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -186,14 +194,11 @@ pub async fn create_cycle_count_config(
         _ => now + Duration::days(30),
     };
 
-    // 租户绑定对齐新惯例：超管→SQL NULL（公共行），普通用户→claims.tenant_id。
-    let tenant_id: Option<Uuid> = match claims
-        .tenant_id
-        .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok())
-    {
-        Some(t) => Some(t),
-        None => return ApiResponse::bad_request("缺少租户上下文（超管需携带 x-tenant-id）"),
+    // 租户解析统一走 tenant_of：超管由中间件按 x-tenant-id 写入 claims，这里再兜一次；
+    // 直读 claims.tenant_id 会让超管代操作（x-tenant-id）失效。
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
 
     let org_id = {
@@ -300,7 +305,7 @@ pub async fn create_cycle_count_config(
 /// 获取循环盘点配置详情
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["wms:read"])),
+    security(("BearerAuth" = ["wms:inventory_cycle:read"])),
     path = "/cycle-counts/{id}",
     params(
 ("id" = String, Path, description = "id")
@@ -309,7 +314,7 @@ pub async fn create_cycle_count_config(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
     ),
-    tag = "cycle_count"
+    tag = "wms"
 )]
 pub async fn get_cycle_count_config(
     State(state): State<ApiState>,
@@ -361,7 +366,7 @@ pub async fn get_cycle_count_config(
 /// 更新循环盘点配置
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["wms:read"])),
+    security(("BearerAuth" = ["wms:inventory_cycle:write"])),
     path = "/cycle-counts/{id}",
     params(
         ("id" = String, Path, description = "盘点配置 ID")
@@ -390,6 +395,11 @@ pub async fn update_cycle_count_config(
         Err(e) => return e.0,
     }
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+
     let request_data = serde_json::to_value(&req).ok();
     let now = Utc::now();
 
@@ -407,7 +417,7 @@ pub async fn update_cycle_count_config(
         UPDATE wms.cycle_count_configs SET
             warehouse_id = $2, location_id = $3, material_category = $4, count_frequency = $5,
             priority_level = $6, next_count_date = $7, updated_at = $8
-        WHERE id = $1 AND deleted_at IS NULL
+        WHERE id = $1 AND tenant_id = $9::uuid AND deleted_at IS NULL
         RETURNING id, tenant_id, warehouse_id, location_id, material_category, count_frequency, priority_level,
                   last_count_date, next_count_date, is_active, created_at, updated_at
         "#
@@ -420,8 +430,19 @@ pub async fn update_cycle_count_config(
     .bind(&req.priority_level)
     .bind(next_count_date)
     .bind(now)
-    .fetch_one(&mut **txn)
+    .bind(tenant)
+    .fetch_optional(&mut **txn)
     .await;
+
+    let result = match result {
+        Ok(Some(config)) => Ok(config),
+        Ok(None) => {
+            return ApiResponse::from(TopemsError::ResourceNotFound(
+                "循环盘点配置不存在".to_string(),
+            ))
+        }
+        Err(e) => Err(e),
+    };
 
     let (response, status, error_msg) = match &result {
         Ok(config) => (
@@ -476,7 +497,7 @@ pub async fn update_cycle_count_config(
 /// 删除循环盘点配置
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["wms:read"])),
+    security(("BearerAuth" = ["wms:inventory_cycle:write"])),
     path = "/cycle-counts/{id}",
     params(
         ("id" = String, Path, description = "盘点配置 ID")
@@ -504,15 +525,22 @@ pub async fn delete_cycle_count_config(
         Err(e) => return e.0,
     }
 
-    let result = sqlx::query!(
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+
+    let result = sqlx::query(only_own_schema_query!(
+        "wms",
         r#"
         UPDATE wms.cycle_count_configs
         SET deleted_at = $2, is_active = false, updated_at = $2
-        WHERE id = $1
-        "#,
-        id,
-        Utc::now()
-    )
+        WHERE id = $1 AND tenant_id = $3::uuid AND deleted_at IS NULL
+        "#
+    ))
+    .bind(id)
+    .bind(Utc::now())
+    .bind(tenant)
     .execute(&mut **txn)
     .await;
 
@@ -569,7 +597,7 @@ pub async fn delete_cycle_count_config(
 /// 根据配置生成循环盘点
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["wms:write"])),
+    security(("BearerAuth" = ["wms:inventory_cycle:write"])),
     path = "/cycle-counts/{id}/generate",
     params(
 ("id" = String, Path, description = "id")
@@ -578,7 +606,7 @@ pub async fn delete_cycle_count_config(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
     ),
-    tag = "cycle_count"
+    tag = "wms"
 )]
 pub async fn generate_cycle_count(
     State(state): State<ApiState>,
@@ -632,14 +660,11 @@ pub async fn generate_cycle_count(
 
     // 创建盘点单
     let stock_take_id = Uuid::new_v4();
-    // 租户绑定对齐新惯例：超管→SQL NULL（公共行），普通用户→claims.tenant_id。
-    let tenant_id: Option<Uuid> = match claims
-        .tenant_id
-        .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok())
-    {
-        Some(t) => Some(t),
-        None => return ApiResponse::bad_request("缺少租户上下文（超管需携带 x-tenant-id）"),
+    // 租户解析统一走 tenant_of：超管由中间件按 x-tenant-id 写入 claims，这里再兜一次；
+    // 直读 claims.tenant_id 会让超管代操作（x-tenant-id）失效。
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
     let result = sqlx::query!(
         r#"
@@ -678,17 +703,19 @@ pub async fn generate_cycle_count(
         _ => now + Duration::days(30),
     };
 
-    let cfg_updated = sqlx::query!(
+    let cfg_updated = sqlx::query(only_own_schema_query!(
+        "wms",
         r#"
         UPDATE wms.cycle_count_configs
         SET last_count_date = $2, next_count_date = $3, updated_at = $4
-        WHERE id = $1
-        "#,
-        id,
-        now,
-        next_count_date,
-        now
-    )
+        WHERE id = $1 AND tenant_id = $5 AND deleted_at IS NULL
+        "#
+    ))
+    .bind(id)
+    .bind(now)
+    .bind(next_count_date)
+    .bind(now)
+    .bind(tenant)
     .execute(&mut **txn)
     .await;
     match cfg_updated {
@@ -734,13 +761,13 @@ pub async fn generate_cycle_count(
 /// 生成所有到期的循环盘点
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["wms:write"])),
+    security(("BearerAuth" = ["wms:inventory_cycle:write"])),
     path = "/cycle-counts/generate-all",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
     ),
-    tag = "cycle_count"
+    tag = "wms"
 )]
 pub async fn generate_all_cycle_counts(
     State(state): State<ApiState>,
@@ -759,14 +786,11 @@ pub async fn generate_all_cycle_counts(
     }
 
     let now = Utc::now();
-    // 租户绑定对齐新惯例：超管→SQL NULL（公共行），普通用户→claims.tenant_id。
-    let tenant_id: Option<Uuid> = match claims
-        .tenant_id
-        .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok())
-    {
-        Some(t) => Some(t),
-        None => return ApiResponse::bad_request("缺少租户上下文（超管需携带 x-tenant-id）"),
+    // 租户解析统一走 tenant_of：超管由中间件按 x-tenant-id 写入 claims，这里再兜一次；
+    // 直读 claims.tenant_id 会让超管代操作（x-tenant-id）失效。
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
 
     // 查询所有到期的配置
@@ -829,17 +853,19 @@ pub async fn generate_all_cycle_counts(
                 _ => now + Duration::days(30),
             };
 
-            let cfg_updated = sqlx::query!(
+            let cfg_updated = sqlx::query(only_own_schema_query!(
+                "wms",
                 r#"
                 UPDATE wms.cycle_count_configs
                 SET last_count_date = $2, next_count_date = $3, updated_at = $4
-                WHERE id = $1
-                "#,
-                config.id,
-                now,
-                next_count_date,
-                now
-            )
+                WHERE id = $1 AND tenant_id = $5 AND deleted_at IS NULL
+                "#
+            ))
+            .bind(config.id)
+            .bind(now)
+            .bind(next_count_date)
+            .bind(now)
+            .bind(tenant_id)
             .execute(&mut **txn)
             .await;
             match cfg_updated {
