@@ -316,7 +316,8 @@ RED/ERROR 落 `~/Library/Logs/topems/patrol/wsl-hold-last-{red,error}.log`，只
 + `ops/runner/wsl-session-hold@.service`（Linux 对端）/ `ops/runner/com.topems.wsl-session-hold.plist`
 （macOS 对端）。它和 `ops/runner/wsl-keepalive.cmd` 是两种等效形态：`.cmd` 靠宿主自己的登录态计划任务
 挂会话，跨机托管靠对端 launchd/systemd，宿主重启、无人登录也能立刻挂回去——ws07 由 ws04 保活
-（`ops/runner/ws07-keepalive.sh`，口令认证的一次性实现）本来就是这种形态，本脚本是它的通用化版本。
+（`ops/runner/ws07-keepalive.sh`，口令认证的一次性实现）本来就是这种形态，本脚本是它的通用化版本
+（**该一次性实现已于 2026-12-28 15:55 在 ws04 侧退役**：ws07 已能免登录自锚，跨机保活只会制造第二条锚点，见 §七收尾小节）。
 **两种形态任选其一，不要两台对端互保**；保活端必须放在稳定的对端，放在被保活的那台自己身上等于没装。
 
 已经试错过的死路（别再走）：
@@ -444,7 +445,7 @@ cmd.exe /c set "RUNNER_WSL_DISTRO=Ubuntu-26.04" && C:\Temp\wsl-keepalive.cmd
 | ws03 | .8 | `Ubuntu-26.04` | `TOPEMS-WSL-KeepAlive-S4U` | 2 / 2 / PT1M×2 | 1 |
 | ws04 | .6 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-S4U` | 2 / 2 / PT1M×2 | 7 |
 | ws06 | .5 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-S4U` | 2 / 2 / PT1M×2 | 1 |
-| ws07 | .9 | `Ubuntu-26.04` | `TOPEMS-WSL-KeepAlive-S4U`（2026-12-28 15:28 起注册；legacy `TOPEMS-WSL-KeepAlive` 已 Disabled） | 2 / 2 / PT1M×2 | 2 |
+| ws07 | .9 | `Ubuntu-26.04` | `TOPEMS-WSL-KeepAlive-S4U`（2026-12-28 15:28 注册；legacy `TOPEMS-WSL-KeepAlive` 与 `-Watchdog` 均已 Disabled） | 2 / 2 / PT1M×2 | 1 |
 | ws08 | .11 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-S4U` | 2 / 2 / PT1M×2 | 1 |
 | ws09 | .3 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-User`（同参数） | 2 / 2 / PT1M×2 | 2 |
 | ws10 | .4 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-User`（同参数） | 2 / 3 / PT1M×3 | 2 |
@@ -474,9 +475,32 @@ S4U（`LogonType=2`）注册要求这条权限，而管理员令牌默认不含�
 **功能验证（不靠口令）**：`taskkill /f /im wsl.exe` 先清空客户端（`wsl.exe` 计数归 0），只 `schtasks /run /tn TOPEMS-WSL-KeepAlive-S4U`，
 25 秒内 2 个 `wsl.exe` 回来、**`SessionId=0`**、`vmmem=1`、任务 `Running` 并常驻 —— 说明锚点确实由 S4U 拉起，与登录状态无关。
 
-**善后**：旧的密码登录任务 `TOPEMS-WSL-KeepAlive`（`LogonType=Password`、把 admin 口令存在 LSA）已 `/disable`，留作回滚；
-`TOPEMS-WSL-KeepAlive-Watchdog`（Interactive）仍在。该机稳态是 **2 个会话 0 锚点**（任务派生 + watchdog 侧各 1），
-`vmmem` 仍只有 1，属既有形态未动。
+**善后**：旧的密码登录任务 `TOPEMS-WSL-KeepAlive`（`LogonType=Password`、把 admin 口令存在 LSA）已 `/disable`，留作回滚。
+
+#### 2026-12-28 15:55 收尾：ws07 收敛为「单锚点、单来源」
+
+S4U 注册后该机一度仍是 **2 个会话 0 锚点**，两条锚点来源分别是计划任务派生、以及 ssh 会话派生的残留。
+逐条溯源后各自处置，最终只剩 S4U 任务一个来源：
+
+- **跨机保活退役**：第二来源是 ws04 上的 `ws07-keepalive.service`（`/usr/local/bin/ws07-keepalive.sh`，`Restart=always`，
+  靠 ssh + 口令登录在 ws07 上挂 `wsl ... tail -f /dev/null`）——就是上文「ws07 由 ws04 保活」那套一次性实现。
+  ws07 自己已能免登录自锚，它只会制造第二条锚点，故在 ws04 侧 `systemctl disable --now ws07-keepalive.service`
+  （`inactive`/`disabled`，`multi-user.target.wants` 软链已移除；unit 与脚本留档，回滚一条 `enable --now`）。
+  ws04 本机的 `wsl-keepalive.service` 与它无关，未动。
+- **看门狗卡死**：`TOPEMS-WSL-KeepAlive-Watchdog`（Interactive、`PT2M`）自 **09:45:05 之后日志不再增长**。
+  真因不是它被禁，而是它在 09:45 走进了 `C:\Temp\wsl-keepalive.cmd` 的一次性钩子分支（`powershell -File C:\Temp\ps1\ws07_set_wd2m.ps1`），
+  自身探活 `wsl.exe -d Ubuntu-26.04 -u tykj -e /bin/echo alive` 随即无限阻塞，实例一直 `Running`，
+  `IgnoreNew` 就把之后每次触发全挡掉 —— **「日志停摆」有时是实例卡在子进程里，不是任务被停**。
+  `schtasks /end` 对它无效（仍报「无法终止运行中的任务或其子进程」），处置是 `Stop-Process` 清掉漏出的探针子进程后
+  `schtasks /change /disable`。S4U 已覆盖它原本的职能（探活 + 补锚），该任务不再需要，留 Disabled 作回滚。
+- **收尾后现场**（15:56—16:05 复核）：`wsl.exe` 计数 **1**、`SessionId=0`、父进程是 `cmd.exe /c set "RUNNER_WSL_DISTRO=Ubuntu-26.04" && C:\Temp\wsl-keepalive.cmd`
+  （即计划任务派生，`Schedule` 服务链），`vmmem=1`，`TOPEMS-WSL-KeepAlive-S4U` 可 `/run` 拉起并常驻，池内 `total=49 online=49`。
+
+**一条已知限制（别再据此判「任务坏了」）**：锚点被清空后，`Repetition.Interval=PT1M` 在本机实测**并不保证每分钟重挂**——
+15:59:59 起过一次（被 `IgnoreNew` 挡掉记 `last=`），之后 5 分钟未再触发，`schtasks /query` 里 `Repetition` 只有 `Interval`、没有 `Duration`。
+锚点缺位时最可靠的兜底是下一次 boot/logon 触发（`StartWhenAvailable=True` 会补跑）。
+这也是把防关机主责改判给 `vmIdleTimeout=-1` 的直接理由：锚点只是「lane 起停加速器」，它短暂缺位不影响 VM 存活与 lane 在线。
+若要它真正常驻自愈，正确做法是给 `Repetition` 显式补 `Duration`（或加一条日级 `TimeTrigger` 携带重复），属宿主侧改动、需再走一次控制台 UAC，尚未做。
 
 **钩子时序（留给下次）**：`C:\Temp\wsl-keepalive.cmd` 是"先跑钩子、再判锚点"。锚点在跑时任务秒退（Ready），
 此时 `/run` 能触发钩子；锚点不在时 `wsl ... tail -f /dev/null` 常驻（Running），`IgnoreNew` 下 `/run` 无效、`/end` 报
