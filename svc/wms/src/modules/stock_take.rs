@@ -1374,11 +1374,16 @@ pub async fn create_stock_take_item(
 
     // 物料字段一律取库存行真值：原实现把 inventory_item_id 的 UUID 字符串写进了 material_code、
     // 把 remarks 写进了 specification，列与绑定整体错位（material_name 恒为空串）。
+    // 单位成本口径：wms.inventory 没有 unit_price 列（42703），按账面口径取
+    // COALESCE(average_cost, standard_cost, purchase_price) —— 移动平均优先，
+    // 其次标准成本，最后采购价；`cost_method` 列在库内没有写入方，未参与选择。
     let inventory_row = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
         SELECT material_code, material_name, specification, batch_number, location_id,
-               unit, unit_price::float8 AS unit_price, quantity::float8 AS quantity
+               unit,
+               COALESCE(average_cost, standard_cost, purchase_price)::float8 AS unit_price,
+               quantity::float8 AS quantity
         FROM wms.inventory
         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
         "#
@@ -2408,6 +2413,7 @@ async fn write_stock_take_movement<'e, E>(
     tenant: Uuid,
     inventory_id: Uuid,
     material_code: &str,
+    material_name: Option<&str>,
     location_id: Option<Uuid>,
     warehouse_id: Option<Uuid>,
     delta: f64,
@@ -2433,9 +2439,9 @@ where
             status, performed_by, performed_at, notes, created_at, updated_at
         ) VALUES (
             $1, $2, $3, $4, $5, 'stock_take_adjustment',
-            $6, $7, NULL, $8,
-            NULL, $9, NULL, $10,
-            'completed', $11, $12, $13, $12, $12
+            $6, $7, $8, $9,
+            NULL, $10, NULL, $11,
+            'completed', $12, $13, $14, $15, $15
         )
         "#
     ))
@@ -2446,12 +2452,14 @@ where
     .bind(stock_take_id.to_string())
     .bind(inventory_id)
     .bind(material_code)
+    .bind(material_name)
     .bind(delta.abs())
     .bind(location_id)
     .bind(warehouse_id)
     .bind(operator_id)
     .bind(now)
     .bind(format!("盘点调整：差异 {delta}"))
+    .bind(now)
     .execute(scope)
     .await?;
     Ok(())
@@ -2557,17 +2565,18 @@ pub async fn adjust_stock_take(
         return ApiResponse::conflict("盘点单已调整库存，不能重复调整");
     }
 
-    let discrepancies =
-        sqlx::query_as::<_, (String, Option<String>, Option<Uuid>, f64)>(only_own_schema_query!(
+    let discrepancies = sqlx::query_as::<_, (String, Option<String>, Option<String>, Option<Uuid>, f64)>(
+        only_own_schema_query!(
             "wms",
             r#"
-        SELECT material_code, batch_number, location_id, discrepancy_quantity::float8
+        SELECT material_code, material_name, batch_number, location_id, discrepancy_quantity::float8
         FROM wms.stock_take_items
         WHERE stock_take_id = $1 AND tenant_id = $2
           AND discrepancy_type != 'none' AND discrepancy_type IS NOT NULL
           AND deleted_at IS NULL
         "#
-        ))
+        ),
+    )
         .bind(id)
         .bind(tenant)
         .fetch_all(&mut scope)
@@ -2585,7 +2594,8 @@ pub async fn adjust_stock_take(
     let operator_id = Uuid::parse_str(&claims.sub).ok();
     let operator_name = claims.username.clone();
 
-    for (material_code, batch_number, item_location_id, discrepancy_qty) in discrepancies {
+    for (material_code, material_name, batch_number, item_location_id, discrepancy_qty) in discrepancies
+    {
         if discrepancy_qty == 0.0 {
             continue;
         }
@@ -2672,6 +2682,7 @@ pub async fn adjust_stock_take(
             tenant,
             stock_id,
             &material_code,
+            material_name.as_deref(),
             item_location_id,
             take_warehouse_id,
             discrepancy_qty,
