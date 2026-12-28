@@ -57,7 +57,7 @@ where
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["wms:serial:read"])),
+    security(("BearerAuth" = ["wms:serial_number:read"])),
     path = "/api/wms/serial-numbers",
     tag = "wms",
     responses((status = 200, description = "OK"))
@@ -186,7 +186,7 @@ pub async fn list_serial_numbers(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["wms:serial:read"])),
+    security(("BearerAuth" = ["wms:serial_number:create"])),
     path = "/api/wms/serial-numbers",
     tag = "wms",
     responses(
@@ -199,6 +199,7 @@ pub async fn list_serial_numbers(
 pub async fn create_serial_number(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: axum::http::HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CreateSerialNumberRequest>,
 ) -> ApiResponse<SerialNumber> {
@@ -211,14 +212,11 @@ pub async fn create_serial_number(
         Ok(_) => {}
         Err(e) => return e.0,
     }
-    // 序列号是业务数据，必须落调用方租户：缺失或为零租户时拒绝写入，不再以零 UUID 兜底。
-    let tenant_id = match claims
-        .tenant_id
-        .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok())
-    {
-        Some(t) if !t.is_nil() => t,
-        _ => return ApiResponse::error(400, "缺少租户上下文：拒绝创建序列号"),
+    // 序列号是业务数据，必须落调用方租户；统一走 tenant_of（超管经 x-tenant-id 解析）。
+    // 原实现只读 claims.tenant_id，超管即便带了 header 也会被 400 拦下。
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::error(400, &msg),
     };
     let id = Uuid::new_v4();
     let now = Utc::now();
@@ -287,7 +285,7 @@ pub async fn create_serial_number(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["wms:serial:read"])),
+    security(("BearerAuth" = ["wms:serial_number:create"])),
     path = "/api/wms/serial-numbers/bulk",
     tag = "wms",
     responses(
@@ -300,6 +298,7 @@ pub async fn create_serial_number(
 pub async fn bulk_create_serial_numbers(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: axum::http::HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<Vec<CreateSerialNumberRequest>>,
 ) -> ApiResponse<Vec<SerialNumber>> {
@@ -315,14 +314,10 @@ pub async fn bulk_create_serial_numbers(
 
     let mut created_serials = Vec::new();
     let now = Utc::now();
-    // 写操作必须携带有效租户：缺失或为零租户时返回 400，禁止落零 UUID。
-    let tenant_id = match claims
-        .tenant_id
-        .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok())
-    {
-        Some(t) if !t.is_nil() => t,
-        _ => return ApiResponse::error(400, "缺少租户上下文：拒绝批量创建序列号"),
+    // 与单条创建一致：统一走 tenant_of，超管经 x-tenant-id 解析。
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::error(400, &msg),
     };
 
     // 先全量校验质量状态，避免第一条写入成功后因后续非法值留下部分结果。
@@ -403,7 +398,7 @@ pub async fn bulk_create_serial_numbers(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["wms:serial:read"])),
+    security(("BearerAuth" = ["wms:serial_number:read"])),
     path = "/api/wms/serial-numbers/{id}",
     tag = "wms",
     responses((status = 200, description = "OK"))
@@ -450,7 +445,7 @@ pub async fn get_serial_number(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["wms:serial:read"])),
+    security(("BearerAuth" = ["wms:serial_number:read"])),
     path = "/serial-numbers/by-serial/{serial_no}",
     tag = "serial_number",
     operation_id = "get_by_serial_no",
@@ -493,7 +488,7 @@ pub async fn get_by_serial_no(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["wms:read"])),
+    security(("BearerAuth" = ["wms:serial_number:read"])),
     path = "/serial-numbers/by-batch/{batch_no}",
     tag = "serial_number",
     operation_id = "get_by_batch",
@@ -535,7 +530,7 @@ pub async fn get_by_batch(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["wms:serial:read"])),
+    security(("BearerAuth" = ["wms:serial_number:update"])),
     path = "/api/wms/serial-numbers/{id}",
     tag = "wms",
     responses(
@@ -684,7 +679,7 @@ pub async fn update_serial_number(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["wms:serial:read"])),
+    security(("BearerAuth" = ["wms:serial_number:delete"])),
     path = "/api/wms/serial-numbers/{id}",
     tag = "wms",
     responses(
@@ -753,7 +748,7 @@ pub async fn delete_serial_number(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["wms:serial:read"])),
+    security(("BearerAuth" = ["wms:serial_number:read"])),
     path = "/api/wms/serial-numbers/statistics",
     tag = "wms",
     responses((status = 200, description = "OK"))
