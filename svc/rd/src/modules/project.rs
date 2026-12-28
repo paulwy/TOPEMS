@@ -1496,6 +1496,9 @@ pub async fn get_project_dashboard(
         "trend": if avg_progress >= project.progress { "ahead" } else { "behind" }
     });
 
+    // TODO(rd-dashboard)：`spent` 与 `utilization_rate` 仍是占位值——数据源应为
+    // rs.research_costs 按 project_id 汇总（金额 Decimal 域求和，比率再收敛 f64）。
+    // 这里只保证金额字段的 JSON 类型与契约一致（Decimal → 字符串），不代表语义已实现。
     let budget_data = serde_json::json!({
         "total": project.budget,
         "spent": Decimal::ZERO,

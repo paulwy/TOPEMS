@@ -268,9 +268,11 @@ pub struct ProjectSummary {
     pub actual_cost: Option<Decimal>,
     pub progress: i32,
     pub contract_count: i64,
-    pub receivable_total: f64,
-    pub payable_total: f64,
-    pub expense_total: f64,
+    // 金额一律 Decimal（money-type-convention）；这三个字段目前无 SQL 来源，
+    // 留着是为了让后续接库时直接是 Decimal 而不是再走 f64 过渡。
+    pub receivable_total: Decimal,
+    pub payable_total: Decimal,
+    pub expense_total: Decimal,
     pub member_count: i64,
     pub phase_count: i64,
 }
@@ -551,9 +553,9 @@ mod tests {
             actual_cost: Some(Decimal::from(500)),
             progress: 50,
             contract_count: 3,
-            receivable_total: 10000.0,
-            payable_total: 5000.0,
-            expense_total: 2000.0,
+            receivable_total: Decimal::from(10000),
+            payable_total: Decimal::from(5000),
+            expense_total: Decimal::from(2000),
             member_count: 5,
             phase_count: 2,
         };
