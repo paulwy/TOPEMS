@@ -556,6 +556,27 @@ pub async fn delete_session(
     }
 }
 
+/// jsonb → 内存态结构的反序列化兜底：坏数据降级为空，但必须留一条 warn
+/// （静默降级会让「会话历史消失」在排障时查无实据）
+fn json_or_default<T: serde::de::DeserializeOwned + Default>(
+    value: serde_json::Value,
+    field: &'static str,
+    session_id: &str,
+) -> T {
+    match serde_json::from_value(value) {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!(
+                error = %e,
+                field,
+                session_id,
+                "hydrate_session: jsonb 反序列化失败，按空值回填"
+            );
+            T::default()
+        }
+    }
+}
+
 /// 会话不存在/不可见的统一 404（不泄露跨租户/跨用户存在性）
 fn session_not_found_response(session_id: &str) -> axum::response::Response {
     (
@@ -645,9 +666,9 @@ async fn hydrate_session_from_db(
         &tenant_id,
         parse_business_module(&module),
     );
-    context.conversation_history = serde_json::from_value(messages).unwrap_or_default();
-    context.selected_records = serde_json::from_value(selected_records).unwrap_or_default();
-    context.context_data = serde_json::from_value(context_data).unwrap_or_default();
+    context.conversation_history = json_or_default(messages, "messages", session_id);
+    context.selected_records = json_or_default(selected_records, "selected_records", session_id);
+    context.context_data = json_or_default(context_data, "context_data", session_id);
     context.created_at = created_at;
     context.updated_at = updated_at;
     manager.upsert_session(context);
