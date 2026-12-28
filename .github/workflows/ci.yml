@@ -258,6 +258,8 @@ jobs:
       permission: ${{ steps.decide.outputs.permission }}
       menu: ${{ steps.decide.outputs.menu }}
       api_audit: ${{ steps.decide.outputs.api_audit }}
+      # [2026-12-27] 门禁脚本 / 门禁 workflow 自身，见 ci-heavy.yml 的同名过滤器说明。
+      gate_scripts: ${{ steps.decide.outputs.gate_scripts }}
       migration: ${{ steps.decide.outputs.migration }}
       hrm: ${{ steps.decide.outputs.hrm }}
       desktop: ${{ steps.decide.outputs.desktop }}
@@ -362,6 +364,17 @@ jobs:
               - 'deploy/docker/**'
               # 安全/许可证策略变更必须触发 Rust 链路与 cargo-deny
               - 'deny.toml'
+            # [2026-12-27] W6-C 两支（AST 在本文件、spec 在 ci-heavy）的真输入：scripts/ci/** 里的门禁脚本
+            # 与定义这些门 workflow。scripts/** 其余部分（pr-*.sh、运维 .sh）不影响契约门结论。
+            gate_scripts:
+              - 'scripts/ci/**'
+              # 所有 workflow 都算门禁定义：openapi-aggregated.yml 等也实跑 scripts/ci 下的棘轮脚本
+              - '.github/workflows/**'
+              # 门禁运行底座：setup-rust 等 composite action 决定门禁作业的工具链与缓存，
+              # 改它必须重跑 AST 门（旧 `ci` 的 `.github/**` 原本覆盖，收窄不能丢）
+              - '.github/actions/**'
+              # 不用 `!` 排除 patrol 脚本——dorny 在 predicate-quantifier: some 下否定失效（见 ci-heavy
+              # 的 docs_contract 注释实测），patrol 免跑由下面 decide 的 K87 light 合流承担。
             # [K87 · 2026-12-22] 「纯工具脚本」降级不改这一维，改由 decide 判
             # （scripts/ci/classify-pr-scripts.sh）。原因：过滤器只能回答「命中了什么」，
             # 回答不了「只命中了什么」，用 ci_scripts 枚举门禁脚本等于默认「不在名单里的
@@ -415,6 +428,7 @@ jobs:
             echo "docs=true" >> $GITHUB_OUTPUT
             echo "docs_contract=true" >> $GITHUB_OUTPUT
             echo "ci=true" >> $GITHUB_OUTPUT
+            echo "gate_scripts=true" >> $GITHUB_OUTPUT
             echo "ops=true" >> $GITHUB_OUTPUT
             echo "migration=true" >> $GITHUB_OUTPUT
             echo "hrm=true" >> $GITHUB_OUTPUT
@@ -428,6 +442,7 @@ jobs:
             echo "i18n=true" >> $GITHUB_OUTPUT
             echo "permission=true" >> $GITHUB_OUTPUT
             echo "ci=true" >> $GITHUB_OUTPUT
+            echo "gate_scripts=true" >> $GITHUB_OUTPUT
             echo "ops=true" >> $GITHUB_OUTPUT
             echo "migration=true" >> $GITHUB_OUTPUT
             echo "menu=${{ steps.filter.outputs.menu }}" >> $GITHUB_OUTPUT
@@ -468,12 +483,20 @@ jobs:
               fi
               rm -f "$err_log"
             fi
+            # 两套判据必须合流（2026-12-27）：分类器判 light 就说明改动只在 OPS_ALLOW 里，
+            # 此时 gate_scripts 一律 false —— 否则「分类器说降级、路径过滤器说命中门禁脚本」
+            # 会同时成立，长跑门照排，降级等于没做。反向不成立：filter 命中但分类器 full
+            # （例如同时改了门禁脚本）仍按 filter 的 true 走。
+            # 两个输出在分支内一次写定，不写「先取原值再覆盖」：那种写法在日志里读起来像
+            # 「gate_scripts 命中过又被改掉」，排查时容易误判成过滤器给了 true（评审建议 3）。
             if [[ "$verdict" == "light" ]]; then
               echo "ci=false" >> "$GITHUB_OUTPUT"
+              echo "gate_scripts=false" >> "$GITHUB_OUTPUT"
               echo "scripts_light=true" >> "$GITHUB_OUTPUT"
-              echo "::notice::只改运维脚本（OPS_ALLOW 白名单）：ci 降级，只跑 shellcheck"
+              echo "::notice::只改运维脚本（OPS_ALLOW 白名单）：ci 降级，gate_scripts 同降，只跑 shellcheck"
             else
               echo "ci=$ci_raw" >> "$GITHUB_OUTPUT"
+              echo "gate_scripts=${{ steps.filter.outputs.gate_scripts }}" >> "$GITHUB_OUTPUT"
               echo "scripts_light=false" >> "$GITHUB_OUTPUT"
             fi
             echo "ops=${{ steps.filter.outputs.ops }}" >> $GITHUB_OUTPUT
@@ -1262,7 +1285,8 @@ jobs:
   openapi-ast-gate:
     name: OpenAPI Contract Gate（W6-C · AST）
     needs: changes
-    if: ((github.event_name != 'push' || github.ref_type != 'branch' || github.ref == 'refs/heads/main') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs_contract == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    # 2026-12-27：`ci` → `gate_scripts`，与 ci-heavy 的 spec 门同口径。
+    if: ((github.event_name != 'push' || github.ref_type != 'branch' || github.ref == 'refs/heads/main') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs_contract == 'true' || needs.changes.outputs.gate_scripts == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]
     timeout-minutes: 35
     steps:

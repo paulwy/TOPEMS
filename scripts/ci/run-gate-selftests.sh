@@ -200,6 +200,9 @@ run "PR 失败归类（infra / cascade / code / unknown；零 step 与只结算 
 # 降级判据判错的方向是「少跑门禁」（改门禁的 PR 反而不被门禁校验），
 # 所以两侧都要反证：白名单内的运维 .sh 降级、门禁脚本与非 .sh 一律全量。
 run "PR 降级判定（默认全算门禁 / 白名单只收 .sh / pr-merge.sh 不降级）" bash scripts/ci/classify-pr-scripts.sh --selftest
+# 两份 workflow 的同名过滤器（gate_scripts）必须逐条一致：漂移的方向是「一侧省了、另一侧照排」
+# 或反向漏跑，两种都不会自己报错。判据只比条目集合，注释不参与。
+run "过滤器定义双份一致（gate_scripts ci↔ci-heavy）" python3 scripts/ci/check-workflow-filter-parity.py --selftest
 
 run "模块服务映射（反证）" node scripts/generate-module-service-map.mjs --selftest
 

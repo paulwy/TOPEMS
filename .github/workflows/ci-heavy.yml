@@ -79,6 +79,49 @@ name: CI Heavy
 #   ci-only PR 上恒 skipped，而 GitHub 会把 needs 了 skipped 作业的下游一并跳过（`if` 里没有
 #   always()），于是「`deny.toml` / `scripts/ci/**` 改动必须跑安全门禁」会静默失效。这两条步骤
 #   不消费 rust-test 任何产物，PR 上仍跑 hosted `ubuntu-latest`，解耦后成本不变。
+#
+# 2026-12-27 第二批收窄：上面那句「仍保留 `ci` 依赖：cargo-deny / rust-audit / openapi-spec-gate /
+#   runtime-sql-contract-gate / migration-test」已作废，换成两类更窄的输入：
+#     · `gate_scripts` = `scripts/ci/**` + `.github/workflows/**` + `.github/actions/**`
+#       → openapi-spec-gate / runtime-sql-contract-gate / migration-test
+#     · `rust_policy`  = `deny.toml` + `ci.yml` + `ci-heavy.yml` + `.github/actions/**`
+#       → rust-audit / cargo-deny
+#   范围声明（先读这条，别按错误预期验收）：本批只收窄**不读**这些输入的那类改动（`scripts/pr-*.sh`、
+#   `scripts/release/*`、`ops/**`、`deploy/docker/**`）。`scripts/ci/**` 一律仍算 `gate_scripts`，
+#   **唯一例外**是 `scripts/ci/patrol-*.sh`（巡检/保活类运维脚本，只被 launchd / plist 调用）：
+#   它用否定模式排除，配套 `decide` 里「分类器判 light → `gate_scripts` 同降」的合流，
+#   另一支把 `patrol-*.sh` 加进 K87 的 `OPS_ALLOW`。`migration` 过滤器本身就含 `database/**`、
+#   `scripts/db/**`、`scripts/migration/**`，migration-test / db-tests 的真输入没被这次收窄漏掉。
+#   实测依据（同一形态两次）：
+#     · #2258 只改 `scripts/pr-merge.sh` —— 点亮 Migration 4m06s + AST 11m25s + spec（被后一次
+#       push 取消；同形态单条墙钟 81~92 分钟，#2265 实测 81m00s）；
+#     · #2307 只新增 `scripts/ci/patrol-wsl-hold.sh` 一个运维脚本 —— spec 门 91m37s、
+#       Migration 5m07s、rust-audit 4m05s、cargo-deny 2m54s，合计约 104 分钟重活池占用，
+#       只改了「谁来看守 runner」，改不动这些门的任何结论。
+#   判据一句话：作业真正读的输入变了才跑。安全门读依赖锁与 `deny.toml`；契约门读 Rust 路由注解
+#   + `docs/api` 契约 + 它自己实跑的 `scripts/ci/spec-floor-check.mjs` 一类；SQL/迁移门读迁移文件
+#   与它自己实跑的 `scripts/ci/check-*.mjs|py|sh`。`scripts/pr-*.sh`、`scripts/release/*`、
+#   `ops/**`、`deploy/docker/**` 都不在其中。
+#   自证边界与保留的保守面：
+#     · 改任意 workflow（`gate_scripts` 收 `.github/workflows/**`）或 `.github/actions/**` 都整体真跑一轮
+#       （与收窄前一致，#2265 实测就是这形态：spec 81m00s / AST 20m36s / Migration 3m59s），
+#       其中 `ci.yml` / `ci-heavy.yml` / `.github/actions/**` 同时命中 `rust_policy`；所以「把某条
+#       作业的 steps 改成空跑」「把 setup-rust 改坏」都会被真跑暴露；
+#       注：Rust 编译链（rust-smoke/lint/cargo-check/test）与 rust-coverage / mes-online-check 仍认 `rust`
+#       或 `RUST_OR_CI`，不认 `.github/actions/**`，属 #2268 的既有边界——六条长跑门本身就消费
+#       setup-rust，改坏它当场红，不必再叠一轮 75 分钟编译。`RUST_OR_CI` 留给 rust-coverage 与
+#       mes-online-check（只在 schedule / dispatch 跑，PR 路径无残留），本批不动；
+#     · `scripts/ci/**` 一律仍算 `gate_scripts`——不枚举「哪几个脚本被哪个门读」，因为漏枚举就是
+#       静默漏检（K87 的教训：宁可多跑）。patrol 脚本的免跑不走否定模式（dorny 在
+#       predicate-quantifier: some 下「全量 + !」失效），而走 K87 分类器的 light 合流：
+#       `patrol-*.sh` 已在 OPS_ALLOW 里（#2318 合入 f93936e0d1），**本文件与 ci.yml 的 `decide`
+#       各有一处同名合流**（判 light → `gate_scripts=false`；判 full 或判据出错 → 按 filter 真值）；
+#       只写一侧就是「一侧省下来、另一侧照排」；
+#     · `gate_scripts` 的定义在本文件与 ci.yml 各一份，由 `changes` job 的
+#       `check-workflow-filter-parity.py --check` 逐条比对（只比条目集合，注释不参与）；
+#     · 改 Rust 仍点亮安全门；改 `deny.toml` 仍点亮安全门。
+#   heavy-verdict 的 `want` 行已按新口径同步（RUST_OR_POLICY / RUST_OR_GATE / MIG_OR_GATE /
+#   RUST_DOCS_GATE）；维护规则不变：改任何一条作业的 `if` 必须同步改同名 `want` 行。
 # ────────────────────────────────────────────────────────────────────────────
 
 on:
@@ -171,6 +214,13 @@ jobs:
       permission: ${{ steps.decide.outputs.permission }}
       menu: ${{ steps.decide.outputs.menu }}
       api_audit: ${{ steps.decide.outputs.api_audit }}
+      # [2026-12-27] 把「门禁脚本/workflow 自身」与「Rust 依赖策略」从 ci 里拆出来：
+      # 这两类才是下面几条长跑作业真正的输入，scripts/** 的其余部分不是。
+      gate_scripts: ${{ steps.decide.outputs.gate_scripts }}
+      # [K87] 与 ci.yml 同名：分类器判 light 时 gate_scripts 同降，这一维给下游做「本 run 只跑了
+      # shellcheck 级校验」的显式标记（排查用，不参与任何 `if`）。
+      scripts_light: ${{ steps.decide.outputs.scripts_light }}
+      rust_policy: ${{ steps.decide.outputs.rust_policy }}
       migration: ${{ steps.decide.outputs.migration }}
       hrm: ${{ steps.decide.outputs.hrm }}
       desktop: ${{ steps.decide.outputs.desktop }}
@@ -274,6 +324,41 @@ jobs:
               - 'deploy/docker/**'
               # 安全/许可证策略变更必须触发 Rust 链路与 cargo-deny
               - 'deny.toml'
+            # [2026-12-27] 长跑门禁的真正输入：门禁脚本本身 + 定义这些门的 workflow。
+            # 判据：cargo-deny/rust-audit 读 deny.toml 与依赖锁，spec 门实跑 scripts/ci/spec-floor-check.mjs 等，
+            # runtime-sql-contract / migration-test 跑 scripts/ci/check-*.mjs|py|sh。scripts/** 里其余
+            # 部分（pr-*.sh 辅助脚本、新增的运维 .sh）改了不改变这些门的结论——2026-12-27 #2307
+            # 只加了一个 scripts/ci/patrol-wsl-hold.sh，却把 spec 门排上 91m37s。
+            # 注意 `.github/actions/**` 也算门禁输入：`setup-rust` 决定工具链版本与 sccache 开关，
+            # 六条长跑门全部 uses 它，改它等价于「把作业的 steps 改掉」，必须真跑一轮才能自证——
+            # 旧 `ci`（`.github/**`）原本覆盖这一层，收窄时不能丢。
+            # 门禁输入 = 门禁脚本 + **所有 workflow** + composite action。workflow 一类必须整目录收：
+            # 门禁定义不止 ci.yml / ci-heavy.yml —— `openapi-aggregated.yml` 实跑
+            # `node scripts/ci/check-openapi-aggregated.cjs` 的棘轮校验，改它同样属于「改门禁定义」。
+            # 不用 `!` 否定模式排除 patrol 脚本：同一份文件的 docs_contract 注释记着 2026-12-21 的实测
+            # ——dorny/paths-filter@v4（predicate-quantifier: some）下「全量 + ! 否定」失效，
+            # `Matching files` 里连否定项都在；不能一边说它失效一边依赖它。
+            # patrol 脚本的免跑改由 K87 分类器承担：`decide` 判 light 时把 gate_scripts 置 false
+            # （见 ci.yml 的同名合流），前提是 patrol-*.sh 进了 `classify-pr-scripts.sh` 的 OPS_ALLOW
+            # —— 那一条在另一支 PR 里（#2318）。在它合入前，只改 patrol 脚本仍会点亮这四条门，属
+            # 「还没省下来」而不是「少跑了」，方向安全。
+            gate_scripts:
+              - 'scripts/ci/**'
+              - '.github/workflows/**'
+              - '.github/actions/**'
+            # 依赖策略 + 门禁定义：改 deny.toml 必须重跑 cargo-deny 与 cargo-audit，但不该点亮整条
+            # Rust 编译链（Cargo.toml / Cargo.lock 已由 rust 覆盖）。两个门禁 workflow 也算进来——
+            # 改门禁定义时六条长跑作业整体真跑一轮（它们自己就是被改的对象），否则「把某条作业的
+            # steps 改成空跑」这类改动没人验。
+            # **新增策略输入（如 audit.toml、拆出的 deny 子配置）必须同步加到这里**，否则安全门静默漏检；
+            # rust-toolchain* 与 `.cargo/**` 已在 `rust` 过滤器里，无需重复。
+            # 除这两条外的其它 workflow 由 `gate_scripts` 的 `.github/workflows/**` 覆盖（六条门整体
+            # 真跑一轮），不再单独列进本过滤器。
+            rust_policy:
+              - 'deny.toml'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/ci-heavy.yml'
+              - '.github/actions/**'
             # 运维脚本独立一类：只驱动 shellcheck（免检会漏掉以 root 跑的脚本）
             ops:
               - 'ops/**'
@@ -302,6 +387,12 @@ jobs:
             desktop:
               - 'apps/desktop/**'
 
+      - name: Gate filter definitions in sync (ci ↔ ci-heavy)
+        # `gate_scripts` 在 ci.yml 与 ci-heavy.yml 各定义一份（AST 门在主 workflow，spec / runtime
+        # SQL / migration 在本文件），两份必须逐条一致：只改一处就漂移，结果是「一侧省下来、
+        # 另一侧照排」或反向漏跑。判据只比条目集合、不比注释，见脚本头注释。
+        run: python3 scripts/ci/check-workflow-filter-parity.py --check
+
       - name: Decide job execution
         id: decide
         run: |
@@ -318,6 +409,8 @@ jobs:
             echo "docs=true" >> $GITHUB_OUTPUT
             echo "docs_contract=true" >> $GITHUB_OUTPUT
             echo "ci=true" >> $GITHUB_OUTPUT
+            echo "gate_scripts=true" >> $GITHUB_OUTPUT
+            echo "rust_policy=true" >> $GITHUB_OUTPUT
             echo "ops=true" >> $GITHUB_OUTPUT
             echo "migration=true" >> $GITHUB_OUTPUT
             echo "hrm=true" >> $GITHUB_OUTPUT
@@ -331,6 +424,8 @@ jobs:
             echo "i18n=true" >> $GITHUB_OUTPUT
             echo "permission=true" >> $GITHUB_OUTPUT
             echo "ci=true" >> $GITHUB_OUTPUT
+            echo "gate_scripts=true" >> $GITHUB_OUTPUT
+            echo "rust_policy=true" >> $GITHUB_OUTPUT
             echo "ops=true" >> $GITHUB_OUTPUT
             echo "migration=true" >> $GITHUB_OUTPUT
             echo "menu=${{ steps.filter.outputs.menu }}" >> $GITHUB_OUTPUT
@@ -349,6 +444,37 @@ jobs:
             echo "docs=${{ steps.filter.outputs.docs }}" >> $GITHUB_OUTPUT
             echo "docs_contract=${{ steps.filter.outputs.docs_contract }}" >> $GITHUB_OUTPUT
             echo "ci=${{ steps.filter.outputs.ci }}" >> $GITHUB_OUTPUT
+            # [K87 · 2026-12-27] 纯工具脚本降级：与 ci.yml 的 decide 同一套判据、同一支脚本，
+            # 只在这里合流。缺了这一段，`gate_scripts` 就只是路径过滤器的原值透传——只改
+            # `scripts/ci/patrol-*.sh` 的 PR 在 ci-heavy 侧仍会排 spec(91m) / runtime SQL / migration，
+            # 「省下来了」就成了注释里的空话（#2309 评审阻断）。
+            # 反向不成立：filter 命中但分类器 full（例如同时改了门禁脚本）仍按 true 走。
+            ci_raw="${{ steps.filter.outputs.ci }}"
+            verdict=full
+            if [[ "$ci_raw" == "true" && "${{ github.event_name }}" == "pull_request" ]]; then
+              err_log="$(mktemp)"
+              if diff_out=$(bash scripts/ci/classify-pr-scripts.sh \
+                    --pr "${{ github.event.number }}" --repo "${{ github.repository }}" 2>"$err_log"); then
+                printf '%s\n' "$diff_out"
+                [[ -s "$err_log" ]] && sed 's/^/  stderr: /' "$err_log"
+                verdict=$(printf '%s\n' "$diff_out" | sed -n 's/^VERDICT=//p')
+              else
+                printf '%s\n' "$diff_out"
+                [[ -s "$err_log" ]] && sed 's/^/  stderr: /' "$err_log"
+                echo "::warning::降级判定失败，本次按全量跑（宁多跑不漏跑）"
+              fi
+              rm -f "$err_log"
+            fi
+            gate_val="${{ steps.filter.outputs.gate_scripts }}"
+            if [[ "$verdict" == "light" ]]; then
+              gate_val=false
+              echo "scripts_light=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::只改运维脚本（OPS_ALLOW 白名单）：gate_scripts 降级，spec / runtime SQL / migration 不排"
+            else
+              echo "scripts_light=false" >> "$GITHUB_OUTPUT"
+            fi
+            echo "gate_scripts=$gate_val" >> $GITHUB_OUTPUT
+            echo "rust_policy=${{ steps.filter.outputs.rust_policy }}" >> $GITHUB_OUTPUT
             echo "ops=${{ steps.filter.outputs.ops }}" >> $GITHUB_OUTPUT
             echo "migration=${{ steps.filter.outputs.migration }}" >> $GITHUB_OUTPUT
             echo "hrm=${{ steps.filter.outputs.hrm }}" >> $GITHUB_OUTPUT
@@ -1102,7 +1228,9 @@ jobs:
     # 结果 `deny.toml` / `scripts/ci/**` 类改动会把安全扫描整条跳过。本作业的步骤不消费
     # rust-test 的任何产物，PR 上还跑在 hosted ubuntu-latest，解耦后成本不变。
     needs: [changes]
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    # 2026-12-27：`ci` → `rust_policy`。安全扫描的输入是依赖锁与 deny.toml，scripts/** 改动不影响结论；
+    # 改 deny.toml 仍会重跑（rust_policy 命中），改 Rust 也仍会跑（rust 命中）。
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.rust_policy == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
     timeout-minutes: 30
     steps:
@@ -1143,7 +1271,8 @@ jobs:
     name: Cargo Deny (License + Security + Bans)
     # 同上：解耦 rust-test，否则 ci-only PR 上这条安全门禁会被 needs 连带跳过。
     needs: [changes]
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    # 2026-12-27：`ci` → `rust_policy`（deny.toml / Rust 依赖锁），口径同 rust-audit。
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.rust_policy == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
     timeout-minutes: 20
     steps:
@@ -1452,7 +1581,10 @@ jobs:
   openapi-spec-gate:
     name: OpenAPI Contract Gate（W6-C · spec）
     needs: changes
-    if: ((github.event_name != 'push' || github.ref_type != 'branch' || github.ref == 'refs/heads/main') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs_contract == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    # 2026-12-27：`ci` → `gate_scripts`（scripts/ci/** + 本 workflow 自身）。spec 门实跑的是
+    # scripts/ci/spec-floor-check.mjs 这类脚本，以及 Rust 侧路由注解 + docs/api 契约；
+    # scripts/pr-*.sh 之类的辅助脚本改动不影响它的结论（#2307 实测：只加一个运维 .sh 排上 91m37s）。
+    if: ((github.event_name != 'push' || github.ref_type != 'branch' || github.ref == 'refs/heads/main') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs_contract == 'true' || needs.changes.outputs.gate_scripts == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     # 12-26 收敛：spec 改走专用标签 `spec`，每宿主仅 1 条（ws03-07 / ws04-07 / ws07-04 / ws09-06 / ws10-13，
     # 由 /etc/topems/lane-inventory.tsv 声明、topems-label-reconcile.timer 每 5 分钟维持）。原先挂 lane-2 时
     # 一台宿主会同时接 3 条 spec 门禁，同机 3 条 lane 各自从头跑 `cargo build -p topems-server --bin openapi-gen`；
@@ -1549,7 +1681,9 @@ jobs:
   runtime-sql-contract-gate:
     name: Gate · runtime SQL contract (all 29 crates)
     needs: changes
-    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    # 2026-12-27：`ci` → `gate_scripts`。本作业唯一消费的 scripts/ci 输入是 init-test-db.sh
+    # 与同类门禁脚本，这两类都在 gate_scripts 里；辅助脚本改动不再排这条 60 分钟作业。
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.gate_scripts == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, lane-1]
     timeout-minutes: 60
     services:
@@ -1608,8 +1742,9 @@ jobs:
   migration-test:
     name: Migration Up-Down-Up Test
     needs: changes
-    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Linux, X64, topems-ci, db]
+    # 2026-12-27：`ci` → `gate_scripts`（它跑的 scripts/ci/check-*.mjs|py|sh 都在里面）。
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.gate_scripts == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, Linux, X64, topems-ci, io]
     timeout-minutes: 45
     env:
       POSTGRES_VERSION: '16'
@@ -2100,6 +2235,8 @@ jobs:
           SKIP_RUST="${{ inputs.skip_rust == true }}"
           RUST_CHANGED="${{ needs.changes.outputs.rust == 'true' }}"
           CI_CHANGED="${{ needs.changes.outputs.ci == 'true' }}"
+          GATE_CHANGED="${{ needs.changes.outputs.gate_scripts == 'true' }}"
+          POLICY_CHANGED="${{ needs.changes.outputs.rust_policy == 'true' }}"
           MIG_CHANGED="${{ needs.changes.outputs.migration == 'true' }}"
           DOCS_CHANGED="${{ needs.changes.outputs.docs_contract == 'true' }}"
           HRM_CHANGED="${{ needs.changes.outputs.hrm == 'true' }}"
@@ -2112,10 +2249,17 @@ jobs:
           PR_OR_MANUAL=false; case "$EVENT" in pull_request|schedule|workflow_dispatch) PR_OR_MANUAL=true ;; esac
           SCHED_OR_DISPATCH=false; case "$EVENT" in schedule|workflow_dispatch) SCHED_OR_DISPATCH=true ;; esac
           NO_SKIP=true; [ "$SKIP_RUST" = "true" ] && NO_SKIP=false
+          # RUST_OR_CI 留给 rust-coverage 与 mes-online-check —— 这两个作业**只在 schedule /
+          # dispatch 跑**（`if` 里就没有 pull_request），PR 路径上不存在「被 ci 白点亮」的成本，
+          # 所以本批不把它们并进 gate_scripts / rust_policy（评审建议 1：不是漏改，是有意的）。
           RUST_OR_CI=false; { [ "$RUST_CHANGED" = "true" ] || [ "$CI_CHANGED" = "true" ]; } && RUST_OR_CI=true
           RUST_OR_MIG=false; { [ "$RUST_CHANGED" = "true" ] || [ "$MIG_CHANGED" = "true" ]; } && RUST_OR_MIG=true
-          MIG_OR_CI=false; { [ "$MIG_CHANGED" = "true" ] || [ "$CI_CHANGED" = "true" ]; } && MIG_OR_CI=true
           RUST_DOCS_CI=false; { [ "$RUST_CHANGED" = "true" ] || [ "$DOCS_CHANGED" = "true" ] || [ "$CI_CHANGED" = "true" ]; } && RUST_DOCS_CI=true
+          # [2026-12-27] 与各作业 if 一一对应：安全门只看 Rust 依赖策略，契约/SQL/迁移门只看门禁脚本。
+          RUST_OR_POLICY=false; { [ "$RUST_CHANGED" = "true" ] || [ "$POLICY_CHANGED" = "true" ]; } && RUST_OR_POLICY=true
+          RUST_OR_GATE=false;   { [ "$RUST_CHANGED" = "true" ] || [ "$GATE_CHANGED" = "true" ]; } && RUST_OR_GATE=true
+          MIG_OR_GATE=false;    { [ "$MIG_CHANGED" = "true" ] || [ "$GATE_CHANGED" = "true" ]; } && MIG_OR_GATE=true
+          RUST_DOCS_GATE=false; { [ "$RUST_CHANGED" = "true" ] || [ "$DOCS_CHANGED" = "true" ] || [ "$GATE_CHANGED" = "true" ]; } && RUST_DOCS_GATE=true
 
           and_all() { for v in "$@"; do [ "$v" = "true" ] || { echo false; return 0; }; done; echo true; }
 
@@ -2132,13 +2276,13 @@ jobs:
           want cargo-test                "${{ needs.cargo-test.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED")"
           want rust-test                 "${{ needs.rust-test.result }}"                 "$(and_all "$PR_OR_MANUAL" "$RUST_CHANGED" "$NO_SKIP")"
           want rust-coverage             "${{ needs.rust-coverage.result }}"             "$(and_all "$SCHED_OR_DISPATCH" "$RUST_OR_CI" "$NO_SKIP")"
-          want rust-audit                "${{ needs.rust-audit.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_OR_CI" "$NO_SKIP")"
-          want cargo-deny                "${{ needs.cargo-deny.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_OR_CI" "$NO_SKIP")"
+          want rust-audit                "${{ needs.rust-audit.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_OR_POLICY" "$NO_SKIP")"
+          want cargo-deny                "${{ needs.cargo-deny.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_OR_POLICY" "$NO_SKIP")"
           want mes-online-check          "${{ needs.mes-online-check.result }}"          "$(and_all "$SCHED_OR_DISPATCH" "$RUST_OR_CI" "$NO_SKIP")"
           want db-tests                  "${{ needs.db-tests.result }}"                  "$(and_all "$PR_OR_MANUAL" "$RUST_OR_MIG" "$NO_SKIP")"
-          want openapi-spec-gate         "${{ needs.openapi-spec-gate.result }}"         "$(and_all "$SPEC_ALLOWED" "$RUST_DOCS_CI")"
-          want runtime-sql-contract-gate "${{ needs.runtime-sql-contract-gate.result }}" "$(and_all "$PR_OR_MANUAL" "$RUST_OR_CI" "$NO_SKIP")"
-          want migration-test            "${{ needs.migration-test.result }}"            "$(and_all "$PR_OR_MANUAL" "$MIG_OR_CI")"
+          want openapi-spec-gate         "${{ needs.openapi-spec-gate.result }}"         "$(and_all "$SPEC_ALLOWED" "$RUST_DOCS_GATE")"
+          want runtime-sql-contract-gate "${{ needs.runtime-sql-contract-gate.result }}" "$(and_all "$PR_OR_MANUAL" "$RUST_OR_GATE" "$NO_SKIP")"
+          want migration-test            "${{ needs.migration-test.result }}"            "$(and_all "$PR_OR_MANUAL" "$MIG_OR_GATE")"
           want hrm-setup-smoke           "${{ needs.hrm-setup-smoke.result }}"           "$(and_all "$PR_OR_MANUAL" "$HRM_CHANGED" "$NO_SKIP")"
           FAILED=false
           CANCELLED=0
