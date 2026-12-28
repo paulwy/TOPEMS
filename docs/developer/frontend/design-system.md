@@ -203,6 +203,38 @@ npx tsx scripts/generate-tokens.ts
 等于「没有影子」，现为 `md`；`inner` 不再占任何抬升档位，凹陷面只能用 `--elevation-inner` 显式写。
 门禁：`apps/web/src/__tests__/elevationSemanticsTheme.test.ts`。
 
+### 动画：工具类与关键帧只在一处定义（2026-12-29 定）
+
+`animate-*` 工具类与 `@keyframes` 的**唯一来源是 `theme/animations.css`**，由 `index.css`
+在 `interactions.css` 之后引入（最后引入 ⇒ 同名类以它为准）。规则三条：
+
+1. TSX 里 `className` 用到的 `animate-*`，必须能在 `animations.css` 里找到定义；
+2. CSS 文件之间的 `@keyframes` 名字唯一，不允许在懒加载样式表里再写同名副本；
+3. 除 `animations.css` 外，任何样式表不得定义 `.animate-*` 工具类。
+
+为什么要立这条：`.animate-spin` 一度**只**写在懒加载的 `redesign-global.css` 里，而它被 19 处
+`className="animate-spin"`（lucide `Loader2` / `RefreshCw`）使用——只有 redesign 页面会真正加载那份
+CSS，于是**其它路由上的 loading 图标一直是静止的**。同类问题还有 `fadeIn`（Modal / Drawer 入场）、
+`fadeInScale`（Modal 内容）、`pulse-dot`（`StatusLight` / `Badge`）、`tab-underline`（`Tabs`）；
+`animate-pulse` 与 `animate-ping` 则是**全仓从未定义过**的死类。本轮把这些帧与类一次性搬到入口，
+并把 `index.css` 里 8 个零引用的 `animate-*`（fade-in / slide-up / slide-in / scale-in /
+pulse-glow / float / gradient / shimmer）、`redesign-global.css` 里 8 个副本与两套 `stagger-1..8`
+一并删除；同名不同值的 `pulse-glow`（入口是主色光晕 20/40px，懒加载层是琥珀 16px）随死类一起清掉。
+
+动效令牌同样只留一套权威：**时长** `--duration-instant/fast/normal/slow/deliberate/skeleton`
+（`generated-tokens.css`，0/150/200/300/500/2000ms + `semantic-surfaces.css` 的 `base` 250ms）、
+**缓动** `--ease-out` / `--ease-in-out`（`semantic-surfaces.css`）。`redesign-tokens.css` 原先另写
+instant 80ms / slow 400ms 与 `--ease-spring`，因只被懒加载页面引入，**同一令牌在不同路由取值不同**
+（80 或 0、400 或 300）——已删除；`token-layers` 门禁的同名冲突数因此从 17 降到 15。
+
+守卫：`apps/web/src/__tests__/animationLayer.test.ts` 四条（类定义在入口、CSS 间 `@keyframes` 唯一、
+工具类不越界、动效令牌不在懒加载层重复定义）。反例自证：往 `redesign-global.css` 追加
+`.animate-spin{}` + 重复 `@keyframes spin` 后，第 2、3 条当场判红。
+
+尚未收口（下一轮）：TSX 里用 `<style>` 注入的关键帧（`drawLine` / `pulseDot` / `ripple-effect` /
+`scanLine` / `slideIn` 以及若干页面局部重写的 `pulse` / `fadeIn`）仍是页面级定义，`animationLayer`
+测试只覆盖 CSS 文件，还没管到它们。
+
 ## 组件使用规范
 
 ### 1. 优先使用 MUI 组件

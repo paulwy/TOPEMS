@@ -180,6 +180,7 @@
   /* ── 8. 动效补充 ── */
   --duration-base: 250ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 
   /* ── 9. 布局尺寸与层级 z ── */
   /* 顶部吸顶偏移（PageHeader + 全局 topbar 高度） */
