@@ -20,6 +20,17 @@
 //! 6. 每个域单独查一次质量报告（N+1）：改一次 `DISTINCT ON (domain)` 批量取回。
 //! 7. 行解码用 `unwrap_or_default()` 静默归零，domain 解码失败改为 500。
 //! 8. `domain` 查询参数不 trim，`?domain=%20customer` 会静默空结果。
+//!
+//! 评审复核后补的三项：
+//! 9. `status` 列可空（canonical 建表只给了 `DEFAULT 'active'`、没有 NOT NULL），
+//!    `status <> 'destroyed'` 会把 `status IS NULL` 的行排出 `total_count` / `active_count` /
+//!    `last_updated`，而详情 `total_rows` 又把这些行算进去，同一域会出现「列表 0 条、详情 200」。
+//!    统一改用 `status IS DISTINCT FROM 'destroyed'`。
+//! 10. 详情查询是整表聚合（无 `GROUP BY`），其 `owner_service` 子查询原本引用外层列
+//!    `r1.domain`，PostgreSQL 直接 42803（ungrouped column）——`Gate · runtime SQL contract`
+//!    因此硬失败。改为复用绑定参数 `$1`（与外层 `r1.domain = $1` 等价）。
+//! 11. 质量分降级：报告表查询失败时不再整表 500，`quality_score` 返回 `null` 并记 error，
+//!    目录列表照常 200（质量分是装饰字段，不宜拖挂主数据视图）。
 
 use std::collections::HashMap;
 
@@ -39,7 +50,9 @@ pub struct DataAssetSummary {
     pub domain_name: String,
     pub record_count: u64,
     pub active_count: u64,
-    pub quality_score: f64,
+    /// 质量分；`null` 表示质量报告表查询失败（降级，不阻断目录展示）。
+    /// 有报告取最新一份按错误/警告加权；无报告沿用满分 100 的既有口径。
+    pub quality_score: Option<f64>,
     pub last_updated: Option<chrono::DateTime<chrono::Utc>>,
     pub owner_service: String,
     pub fields: Vec<DataAssetField>,
@@ -91,6 +104,14 @@ fn quality_score_from_counts(total_checked: i64, errors: i64, warnings: i64) -> 
     let weighted_issues = (errors.max(0) * 3 + warnings.max(0)) as f64;
     let max_possible = (total_checked * 3) as f64;
     ((1.0 - weighted_issues / max_possible.max(1.0)) * 100.0).clamp(0.0, 100.0)
+}
+
+/// 从批量质量分里取该域的分值。
+///
+/// - `scores = Some(map)`：有报告用报告分，无报告沿用满分 100 的既有契约；
+/// - `scores = None`：报告表查询失败，返回 `null`（装饰字段降级，不拖挂整个目录页）。
+fn quality_score_for(scores: Option<&HashMap<String, f64>>, domain: &str) -> Option<f64> {
+    scores.map(|scores| scores.get(domain).copied().unwrap_or(100.0))
 }
 
 /// 批量取各域最新一份质量报告并算分；`domain = None` 表示全部域
@@ -263,13 +284,13 @@ pub async fn list_data_assets(
     let rows = sqlx::query(only_own_schema_query!(
         "erp",
         r#"SELECT r1.domain AS domain,
-                  COUNT(*) FILTER (WHERE r1.status <> 'destroyed') AS total_count,
+                  COUNT(*) FILTER (WHERE r1.status IS DISTINCT FROM 'destroyed') AS total_count,
                   COUNT(*) FILTER (WHERE r1.status = 'active') AS active_count,
-                  MAX(r1.updated_at) FILTER (WHERE r1.status <> 'destroyed') AS last_updated,
+                  MAX(r1.updated_at) FILTER (WHERE r1.status IS DISTINCT FROM 'destroyed') AS last_updated,
                   (SELECT r2.source_service FROM erp.erp_master_data_refs r2
                    WHERE r2.domain = r1.domain
                      AND r2.deleted_at IS NULL
-                     AND r2.status <> 'destroyed'
+                     AND r2.status IS DISTINCT FROM 'destroyed'
                    ORDER BY r2.updated_at DESC, r2.id
                    LIMIT 1) AS owner_service
            FROM erp.erp_master_data_refs r1
@@ -291,10 +312,10 @@ pub async fn list_data_assets(
     };
 
     let scores = match load_quality_scores(&mut *db, domain_filter.as_deref()).await {
-        Ok(scores) => scores,
+        Ok(scores) => Some(scores),
         Err(e) => {
-            tracing::error!("[erp-mdm] 查询主数据质量报告失败: {}", e);
-            return ApiResponse::server_error("查询主数据质量报告失败");
+            tracing::error!("[erp-mdm] 查询主数据质量报告失败，质量分降级为 null: {}", e);
+            None
         }
     };
 
@@ -315,7 +336,7 @@ pub async fn list_data_assets(
 
         assets.push(DataAssetSummary {
             domain_name: domain_display_name(&domain),
-            quality_score: scores.get(&domain).copied().unwrap_or(100.0),
+            quality_score: quality_score_for(scores.as_ref(), &domain),
             record_count: total_count as u64,
             active_count: active_count as u64,
             last_updated,
@@ -362,14 +383,17 @@ pub async fn get_data_asset_detail(
     // total_rows 用来区分「域不存在」和「域内记录全部处于 destroyed」
     let row = sqlx::query(only_own_schema_query!(
         "erp",
+        // 注意：本查询是整表聚合（无 GROUP BY），子查询不能引用外层列 r1.domain，
+        // 否则 PostgreSQL 报 42803（ungrouped column）。这里复用绑定参数 $1，
+        // 与外层 `r1.domain = $1` 等价。
         r#"SELECT COUNT(*) AS total_rows,
-                  COUNT(*) FILTER (WHERE r1.status <> 'destroyed') AS total_count,
+                  COUNT(*) FILTER (WHERE r1.status IS DISTINCT FROM 'destroyed') AS total_count,
                   COUNT(*) FILTER (WHERE r1.status = 'active') AS active_count,
-                  MAX(r1.updated_at) FILTER (WHERE r1.status <> 'destroyed') AS last_updated,
+                  MAX(r1.updated_at) FILTER (WHERE r1.status IS DISTINCT FROM 'destroyed') AS last_updated,
                   (SELECT r2.source_service FROM erp.erp_master_data_refs r2
-                   WHERE r2.domain = r1.domain
+                   WHERE r2.domain = $1
                      AND r2.deleted_at IS NULL
-                     AND r2.status <> 'destroyed'
+                     AND r2.status IS DISTINCT FROM 'destroyed'
                    ORDER BY r2.updated_at DESC, r2.id
                    LIMIT 1) AS owner_service
            FROM erp.erp_master_data_refs r1
@@ -400,17 +424,17 @@ pub async fn get_data_asset_detail(
     let owner_service: Option<String> = row.try_get("owner_service").ok().flatten();
 
     let scores = match load_quality_scores(&mut *db, Some(domain.as_str())).await {
-        Ok(scores) => scores,
+        Ok(scores) => Some(scores),
         Err(e) => {
-            tracing::error!("[erp-mdm] 查询主数据质量报告失败: {}", e);
-            return ApiResponse::server_error("查询主数据质量报告失败");
+            tracing::error!("[erp-mdm] 查询主数据质量报告失败，质量分降级为 null: {}", e);
+            None
         }
     };
 
     ApiResponse::success(
         DataAssetSummary {
             domain_name: domain_display_name(&domain),
-            quality_score: scores.get(&domain).copied().unwrap_or(100.0),
+            quality_score: quality_score_for(scores.as_ref(), &domain),
             record_count: total_count as u64,
             active_count: active_count as u64,
             last_updated,
@@ -434,7 +458,7 @@ mod tests {
             domain_name: "客户主数据".to_string(),
             record_count: 1000,
             active_count: 950,
-            quality_score: 95.5,
+            quality_score: Some(95.5),
             last_updated: None,
             owner_service: "crm".to_string(),
             fields: vec![],
@@ -550,5 +574,33 @@ mod tests {
     fn test_quality_score_clamps_to_zero() {
         // 问题数远超检查条数时不出现负数分值
         assert_eq!(quality_score_from_counts(1, 100, 100), 0.0);
+    }
+
+    #[test]
+    fn test_quality_score_for_three_states() {
+        // 有报告：用报告分
+        let mut map = HashMap::new();
+        map.insert("customer".to_string(), 87.5_f64);
+        assert_eq!(quality_score_for(Some(&map), "customer"), Some(87.5));
+        // 查询成功但该域没有报告：沿用满分口径
+        assert_eq!(quality_score_for(Some(&map), "supplier"), Some(100.0));
+        // 报告表查询失败：降级为 null，不冒充满分
+        assert_eq!(quality_score_for(None, "customer"), None);
+    }
+
+    #[test]
+    fn test_data_asset_summary_null_quality_score_serializes_as_null() {
+        let summary = DataAssetSummary {
+            domain: "customer".to_string(),
+            domain_name: "客户主数据".to_string(),
+            record_count: 0,
+            active_count: 0,
+            quality_score: None,
+            last_updated: None,
+            owner_service: "erp".to_string(),
+            fields: vec![],
+        };
+        let json = serde_json::to_value(&summary).unwrap();
+        assert!(json["quality_score"].is_null());
     }
 }
