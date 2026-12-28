@@ -2565,22 +2565,23 @@ pub async fn adjust_stock_take(
         return ApiResponse::conflict("盘点单已调整库存，不能重复调整");
     }
 
-    let discrepancies = sqlx::query_as::<_, (String, Option<String>, Option<String>, Option<Uuid>, f64)>(
-        only_own_schema_query!(
-            "wms",
-            r#"
+    let discrepancies = sqlx::query_as::<
+        _,
+        (String, Option<String>, Option<String>, Option<Uuid>, f64),
+    >(only_own_schema_query!(
+        "wms",
+        r#"
         SELECT material_code, material_name, batch_number, location_id, discrepancy_quantity::float8
         FROM wms.stock_take_items
         WHERE stock_take_id = $1 AND tenant_id = $2
           AND discrepancy_type != 'none' AND discrepancy_type IS NOT NULL
           AND deleted_at IS NULL
         "#
-        ),
-    )
-        .bind(id)
-        .bind(tenant)
-        .fetch_all(&mut scope)
-        .await;
+    ))
+    .bind(id)
+    .bind(tenant)
+    .fetch_all(&mut scope)
+    .await;
 
     let discrepancies = match discrepancies {
         Ok(v) => v,
@@ -2594,7 +2595,8 @@ pub async fn adjust_stock_take(
     let operator_id = Uuid::parse_str(&claims.sub).ok();
     let operator_name = claims.username.clone();
 
-    for (material_code, material_name, batch_number, item_location_id, discrepancy_qty) in discrepancies
+    for (material_code, material_name, batch_number, item_location_id, discrepancy_qty) in
+        discrepancies
     {
         if discrepancy_qty == 0.0 {
             continue;
