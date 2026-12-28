@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use crate::models::{CreateLocationRequest, Location, UpdateLocationRequest};
 use crate::modules::audit::log_audit_event;
-use crate::modules::location_status::LocationStatus;
+use crate::modules::location_status::{readable_values, LocationStatus};
 use crate::modules::ApiState;
 use crate::shared::permission::{check_permission, ModulePermission};
 use crate::shared::scope::tenant_of;
@@ -146,20 +146,36 @@ pub async fn list_locations(
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
 
+    // wms.locations 上没有 zone_id / storage_type 列，静默忽略会让前端筛选「看起来生效」。
+    if params
+        .zone_id
+        .as_deref()
+        .is_some_and(|value| !value.trim().is_empty())
+        || params
+            .storage_type
+            .as_deref()
+            .is_some_and(|value| !value.trim().is_empty())
+    {
+        return ApiResponse::bad_request("暂不支持按 zone_id / storage_type 过滤库位");
+    }
     let search_pattern = params.search.as_deref().map(|s| format!("%{}%", s));
-    let status_filter = match params.status.as_deref() {
+    let status_filter: Option<Vec<String>> = match params.status.as_deref() {
         Some(raw) if raw != "all" && !raw.trim().is_empty() => {
-            match LocationStatus::from_read_str(raw) {
-                Ok(status) => Some(status.as_db_str()),
+            match LocationStatus::from_read_str(raw.trim()) {
+                Ok(status) => Some(status.read_values_owned()),
                 Err(msg) => return ApiResponse::bad_request(&msg),
             }
         }
         _ => None,
     };
-    let canonical_statuses: Vec<String> = LocationStatus::DB_VALUES
-        .iter()
-        .map(|value| (*value).to_string())
-        .collect();
+    // 读侧接受规范值与历史别名，否则旧行在列表里查不到也改不了。
+    let readable_statuses: Vec<String> = readable_values();
+    let location_type = params
+        .location_type
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let is_active = params.isactive;
     let warehouse_id: Option<Uuid> = match params.warehouse_id.as_deref() {
         Some(raw) if !raw.trim().is_empty() => match Uuid::parse_str(raw.trim()) {
             Ok(id) => Some(id),
@@ -173,9 +189,11 @@ pub async fn list_locations(
         SELECT id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, warehouse_id, location_code AS code, location_name AS name, location_type AS type, capacity::float8 AS capacity, status, created_at, updated_at
         FROM wms.locations
         WHERE ($1::text IS NULL OR location_name ILIKE $1 OR location_code ILIKE $1)
-          AND ($2::text IS NULL OR status = $2)
+          AND ($2::text[] IS NULL OR status = ANY($2))
           AND ($3::uuid IS NULL OR warehouse_id = $3)
           AND status = ANY($6::text[])
+          AND ($8::text IS NULL OR location_type = $8)
+          AND ($9::boolean IS NULL OR COALESCE(is_active, true) = $9)
           AND deleted_at IS NULL
           AND tenant_id = $7::uuid
         ORDER BY created_at DESC
@@ -183,12 +201,14 @@ pub async fn list_locations(
         "#),
     )
     .bind(&search_pattern)
-    .bind(status_filter)
+    .bind(&status_filter)
     .bind(warehouse_id)
     .bind(page_size)
     .bind(offset)
-    .bind(&canonical_statuses)
+    .bind(&readable_statuses)
     .bind(tenant)
+    .bind(location_type)
+    .bind(is_active)
     .fetch_all(&mut **txn)
     .await;
 
@@ -199,16 +219,20 @@ pub async fn list_locations(
                 r#"
                 SELECT COUNT(*) FROM wms.locations
                 WHERE deleted_at IS NULL AND ($1::text IS NULL OR location_name ILIKE $1 OR location_code ILIKE $1)
-                  AND ($2::text IS NULL OR status = $2)
+                  AND ($2::text[] IS NULL OR status = ANY($2))
                   AND ($3::uuid IS NULL OR warehouse_id = $3)
                   AND status = ANY($4::text[])
-                  AND tenant_id = $5::uuid
+                  AND ($5::text IS NULL OR location_type = $5)
+                  AND ($6::boolean IS NULL OR COALESCE(is_active, true) = $6)
+                  AND tenant_id = $7::uuid
                 "#
             ))
             .bind(&search_pattern)
-            .bind(status_filter)
+            .bind(&status_filter)
             .bind(warehouse_id)
-            .bind(&canonical_statuses)
+            .bind(&readable_statuses)
+            .bind(location_type)
+            .bind(is_active)
             .bind(tenant)
             .fetch_one(&mut **txn)
             .await;
@@ -392,10 +416,7 @@ pub async fn get_location(
         Ok(t) => t,
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
-    let canonical_statuses: Vec<String> = LocationStatus::DB_VALUES
-        .iter()
-        .map(|value| (*value).to_string())
-        .collect();
+    let readable_statuses: Vec<String> = readable_values();
     let result = sqlx::query_as::<_, Location>(
         only_own_schema_query!("wms", r#"
         SELECT id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, warehouse_id, location_code AS code, location_name AS name, location_type AS type, capacity::float8 AS capacity, status, created_at, updated_at
@@ -403,7 +424,7 @@ pub async fn get_location(
         "#),
     )
     .bind(location_id)
-    .bind(&canonical_statuses)
+    .bind(&readable_statuses)
     .bind(tenant)
     .fetch_optional(&mut **txn)
     .await;
@@ -493,17 +514,14 @@ pub async fn update_location(
         }
     }
 
-    let canonical_statuses: Vec<String> = LocationStatus::DB_VALUES
-        .iter()
-        .map(|value| (*value).to_string())
-        .collect();
+    let readable_statuses: Vec<String> = readable_values();
     let existing = sqlx::query_as::<_, Location>(
         only_own_schema_query!("wms", r#"
         SELECT id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, warehouse_id, location_code AS code, location_name AS name, location_type AS type, capacity::float8 AS capacity, status, created_at, updated_at FROM wms.locations WHERE deleted_at IS NULL AND id = $1 AND status = ANY($2::text[]) AND tenant_id = $3::uuid
         "#),
     )
     .bind(location_id)
-    .bind(&canonical_statuses)
+    .bind(&readable_statuses)
     .bind(tenant)
     .fetch_optional(&mut **txn)
     .await;
@@ -521,7 +539,8 @@ pub async fn update_location(
     let name = req.name.or(existing.name);
     let r#type = req.r#type.or(existing.r#type);
     let capacity = req.capacity.or(existing.capacity);
-    let current_status = match LocationStatus::from_db_str(&existing.status) {
+    // 旧行可能存的是历史别名（empty / partially_filled），读侧按别名归一，写侧仍只落规范值。
+    let current_status = match LocationStatus::from_read_str(&existing.status) {
         Ok(status) => status,
         Err(msg) => return ApiResponse::bad_request(&msg),
     };
@@ -533,7 +552,8 @@ pub async fn update_location(
         None => current_status,
     };
     let status = requested_status.as_db_str().to_string();
-    let previous_status = current_status.as_db_str().to_string();
+    // 乐观锁条件用库里原值，否则别名行永远匹配不上、更新恒 conflict。
+    let previous_status = existing.status.clone();
     let now = Utc::now();
 
     let result = sqlx::query_as::<_, Location>(
@@ -770,20 +790,20 @@ pub async fn get_location_status(
         _ => None,
     };
 
-    // 状态口径取自 LocationStatus 单一事实来源，避免字面量与枚举漂移。
-    let available = LocationStatus::Available.as_db_str();
-    let partial = LocationStatus::Partial.as_db_str();
-    let full = LocationStatus::Full.as_db_str();
-    let inactive = LocationStatus::Inactive.as_db_str();
+    // 状态口径取自 LocationStatus 单一事实来源，并并入历史别名，避免旧行不计入任何桶。
+    let available = LocationStatus::Available.read_values_owned();
+    let partial = LocationStatus::Partial.read_values_owned();
+    let full = LocationStatus::Full.read_values_owned();
+    let inactive = LocationStatus::Inactive.read_values_owned();
     let result = sqlx::query_as::<_, (i64, i64, i64, i64, i64)>(only_own_schema_query!(
         "wms",
         r#"
         SELECT
             COUNT(*)::bigint AS total_locations,
-            COUNT(*) FILTER (WHERE status = $3)::bigint AS empty_locations,
-            COUNT(*) FILTER (WHERE status = $4)::bigint AS partially_filled,
-            COUNT(*) FILTER (WHERE status = $5)::bigint AS full_locations,
-            COUNT(*) FILTER (WHERE status = $6)::bigint AS inactive_locations
+            COUNT(*) FILTER (WHERE status = ANY($3))::bigint AS empty_locations,
+            COUNT(*) FILTER (WHERE status = ANY($4))::bigint AS partially_filled,
+            COUNT(*) FILTER (WHERE status = ANY($5))::bigint AS full_locations,
+            COUNT(*) FILTER (WHERE status = ANY($6))::bigint AS inactive_locations
         FROM wms.locations
         WHERE deleted_at IS NULL
           AND tenant_id = $2::uuid
