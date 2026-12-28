@@ -93,6 +93,31 @@ is_wrapped() { # $1=wrapper 路径
   return 0
 }
 
+# 0) 存活检查：server 不在就拉起来（2026-12-28 实测 WS03/WS09/WS10 三台 server 已死，
+#    job 日志里只有 `sccache: warning: The server looks like it shut down unexpectedly,
+#    compiling locally instead`，全池随机退化成冷编译，并且中途崩溃会留下 0 字节 .o，
+#    rustc 报 `failed to build archive ...: memory map must have a non-zero length`
+#    （ws03-07 的 OpenAPI Gate 就是这样红的）。停共用 server 只能由人来做，但「没人起」
+#    必须由这里兜住：每秒一次的 timer 已经是天然的重启探针，不需要额外 unit。
+ensure_server() {
+  # 只允许 root 侧的 timer 做拉起：server 必须属于 tykj（wrapper 也拦了 root，见上）
+  [ "$(id -u)" = "0" ] || return 0
+  ss -ltn 2>/dev/null | grep -q ':4226' && return 0
+  RUNNER_USER="${SCCACHE_GUARD_USER:-tykj}"
+  id "$RUNNER_USER" >/dev/null 2>&1 || return 0
+  if runuser -u "$RUNNER_USER" -- env SCCACHE_DIR="$CACHE_DIR" SCCACHE_CACHE_SIZE="$CACHE_SIZE"        /usr/local/bin/sccache --start-server >/dev/null 2>&1; then
+    sleep 1
+    if ss -ltn 2>/dev/null | grep -q ':4226'; then
+      logger -t sccache-guard "server 不在（127.0.0.1:4226 无监听），已以 ${RUNNER_USER} 拉起 dir=${CACHE_DIR}"
+    else
+      logger -t sccache-guard "start-server 返回成功但 127.0.0.1:4226 仍无监听，需人工介入"
+    fi
+  else
+    logger -t sccache-guard "start-server 失败（${RUNNER_USER} / dir=${CACHE_DIR}），该宿主 Rust 作业将退化为本地编译"
+  fi
+}
+ensure_server
+
 # 1) 系统 PATH 里的入口
 # 2026-12-24 教训：这一段原先无条件 mk_wrapper，等于每分钟重写一次
 # /usr/local/bin/sccache，把「wrapper 本身」变成宿主机上最脆的一环。
