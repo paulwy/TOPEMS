@@ -53,7 +53,6 @@ topems-runner-watchdog.service.d/10-webhook.conf	all	11ee6a1277a9e918a15e7296535
 topems-runner-watchdog.service.d/zzz-timeout.conf	WS01,WS03,WS06,WS07,WS08,WS09,WS10	b7f1c9bec89300fc97f4c8815a498ff35ec422e16e7e97ab8e3705c3bcddacc1	ops/runner/dropins/topems-runner-watchdog.service.d/zzz-timeout.conf
 topems-runner-watchdog.timer	WS01,WS03,WS06,WS07,WS08,WS09,WS10	823fbf7841d8bc6244dd7ec40b2f5c8d230cb166118728272da3de29eb981943	ops/runner/topems-runner-watchdog.timer
 codeload-warm.service	WS04	f38900831b07ef3e150947442cc184f71e6aab6bd4e344dc6220c2d483b80886	ops/runner/codeload-warm.service
-ws07-keepalive.service	WS04	125ff434a0128e5317d6f6fc39310e54627d2153b7997a88a700fb56c5b51ce2	ops/runner/ws07-keepalive.service
 topems-opt.service	WS04	18b8d399f998e92d59442ad93f7b923261fbf36a5cfb3ec2aeaccb1e652106b9	ops/runner/topems-opt.service
 ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3c9b1a95d1580a834eb826	ops/runner/ws07-worker-stall-watch.service
 /home/tykj/.local/bin/topems-lane-reconcile.sh	WS04,WS09	4dde884d7e3c510cd357e24a6fd8df6acee1f9f04a2a5d7c13226f4d43a8a765	ops/runner/lane-reconcile.sh
@@ -70,12 +69,11 @@ ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3
 /usr/local/bin/docker-vol-gc.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	5a47f9a4ac338977e7c0dc7a242c5288dc5630b0ab56c24ab12075e443eb5d34	ops/runner/docker-vol-gc.sh
 /usr/local/bin/hwmon-sample.sh	all	e22e29d7236200fd2a6c035c85a60781fc31478ed8d6e551ea6cc232dc9da0fd	ops/runner/hwmon-sample.sh
 /usr/local/bin/runner-health-guard.sh	WS04	a8376b7197ae953ba4ced2ff08ac7b5e10e47403c52d9fc6aafaf2c59192b4ab	ops/runner/runner-health-guard.sh
-/usr/local/bin/runner-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	cc954174dd46c156aa9971e1b1f5d2821c96370e1fd41f7f971c64bb8d8f7f63	ops/runner/runner-health.sh
+/usr/local/bin/runner-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	b2bee41e849e12a74d6f9df280ce9339126e02f73ea925761e46dcd467f1cf6d	ops/runner/runner-health.sh
 /usr/local/bin/runner-lane-guard.sh	WS01,WS03,WS06,WS07,WS08,WS09,WS10	9716921c1692f80800b93283e574b120ff9fbd6c23dbc9271b7dc41ddf401ed8	ops/runner/runner-lane-guard.sh
 /usr/local/bin/sccache-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	5227191d09a7b59812bc100b2994d5727dfdc546bc6128427f043c37876743c4	ops/runner/sccache-guard.sh
 /usr/local/bin/tool-perm-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	3cf6eba43a2c83be17c980adf1194cc9bca780bfeb11f2139cb2354cb531b1f5	ops/runner/tool-perm-guard.sh
 /usr/local/bin/topems-mirror-sync.sh	WS01,WS06,WS08	39bd975382a9ce7d5b7b1b9d65b60cd269d6b14466e0af270afc4b7d3ba25ff8	ops/runner/topems-mirror-sync.sh
-/usr/local/bin/ws07-keepalive.sh	WS04	c0e627c9a9a8e3761b4b3fbd299825da8d4462b7155c709ea979a3a288465840	ops/runner/ws07-keepalive.sh
 /usr/local/bin/ws07-worker-stall-watch.sh	WS07	eaeebf8aeb06a3ae88103b67e6c6412e453f02f423fa4f787c5adbf1b19c7446	ops/runner/ws07-worker-stall-watch.sh
 /usr/local/sbin/topems-codeload-upstream-refresh.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	ec8f3cf53a66b1c7c1c198cbc7499815350095d67a62534a5cf4b436217902b2	ops/runner/codeload-upstream-refresh.sh
 /usr/local/sbin/topems-label-reconcile.sh	WS04	eabcbb4c1b11304c5d5c02d0b09de2dee76267f4c72420685eea99079ec03434	ops/runner/topems-label-reconcile.sh
