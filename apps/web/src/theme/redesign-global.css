@@ -20,7 +20,7 @@
 }
 
 html {
-  font-size: 16px;
+  font-size: var(--text-md);
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -28,7 +28,7 @@ html {
 
 @media (max-width: 640px) {
   html {
-    font-size: 14px;
+    font-size: var(--text-base);
   }
 }
 

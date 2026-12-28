@@ -41,19 +41,19 @@
 }
 
 html {
-  font-size: 16px;
+  font-size: var(--text-md);
   scroll-behavior: smooth;
 }
 
 @media (max-width: 640px) {
   html {
-    font-size: 14px;
+    font-size: var(--text-base);
   }
 }
 
 @media (max-width: 480px) {
   html {
-    font-size: 13px;
+    font-size: var(--text-compact);
   }
 }
 

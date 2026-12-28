@@ -95,7 +95,7 @@
   border: 1px solid var(--border-default);
   background-color: var(--surface-1);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--text-base);
   resize: vertical;
   font-family: inherit;
 }
