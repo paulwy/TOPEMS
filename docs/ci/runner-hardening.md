@@ -1091,3 +1091,44 @@ for i in 1 2 3 4; do printf 'runner-%s %s\n' "$i" "$(cat /opt/gh/runner-$i/_diag
 2026-12-19~22 三天基线：r1=6 / r2=19 / r3=1 / r4=3。r2 明显偏高，若一周内再现 ≥3 次，再查 `192.168.130.0/24` → `run-actions-*.actions.githubusercontent.com` 的链路质量（同 §13.7 的「出口不稳」家族，端点不同）。
 
 **不要混判**：日志里有 `The runner has received a shutdown signal` 的是 §七 的 WSL 会话回收；有 step 日志且 `Run gate selftests` 自己非 0 的才是内容性失败。前者见 §七，后者不是本条。详见 K82。
+
+#### 2026-12-28 17:5x 收尾：跨机保活彻底删除、ws03 看门狗停用
+
+两件事都不是「故障修复」，是把已经空转的机制正式退场。
+
+**① `ws07-keepalive` 删除（原「留档」改为删除）**
+
+15:55 那次只做了 `disable --now`，unit 与脚本留档。此后观察：`NRestarts=0`、`ActiveEnterTimestamp` 空、
+`/var/log/ws07-keepalive.log` 最后一串全是 `session dropped, retry in 15s`（15:20→15:53）——
+**退役前它就已经一直失败**，不构成任何冗余。留着它只是把一个 `Restart=always` 的空转 unit 和一段
+「sshpass + 明文口令跨机挂锚点」的代码继续摆在清单里。
+
+故本次从仓库侧彻底删除：`ops/runner/ws07-keepalive.service`、`ops/runner/ws07-keepalive.sh`，
+并删掉 `systemd-manifest.tsv` 对应两行（`ws07-keepalive.service` 与 `/usr/local/bin/ws07-keepalive.sh`，均为 `WS04`）。
+回滚不再是 `enable --now`，而是 `git show` 取回两个文件 + 恢复清单行。
+
+注意 `/etc/topems/ssh-pw` **不随本次删除**：`systemd-drift.sh` 仍用它做跨机 drift（`SSH_PW_FILE` + `sshpass -p`），
+本次只是把该文件的使用者从 2 个降到 1 个。
+
+**② ws03 `TOPEMS-WSL-KeepAlive-Watchdog` 停用**
+
+取证：`Password` 主体、`HighestAvailable`、`TimeTrigger PT10M`、`rc=0`、日志每 10 分钟一行——
+任务本身健康。但它的动作参数还是 `-KeepAliveTask TOPEMS-WSL-KeepAlive`，而那条 legacy 任务已在交棒时
+`disable`，所以脚本里的「补锚」分支恒失败（`Start-ScheduledTask` 对 Disabled 任务抛错，被脚本自带 `catch {}` 吞掉，
+日志里 `fixed=False` 连续成立），只剩下两个动作：`echo alive` 探活 + 多锚点剪枝（当前 `pruned=0`）。
+
+停用的两条实质理由：
+
+- 它是全池**最后一个持有口令凭据**（LSA 存 admin 口令）的计划任务；
+- `icacls C:\Temp` 是 `Authenticated Users:(M)`，而任务每 10 分钟以 admin 执行 `C:\Temp\wsl-watchdog.ps1` ——
+  runner 用户 `tykj` 能改写该文件即等于一条每 10 分钟生效的本地提权链，不需要任何漏洞。
+
+另一个必须记一笔的事实：该机 `C:\Temp\wsl-watchdog.ps1` 是 **2300 字节**（12-25 改，含剪枝段），
+仓库 `ops/runner/wsl-watchdog.ps1` 是 **1503 字节**（无剪枝段）——宿主上跑的是未受管理的本地分叉，
+与 §七 记过的「仓库改了、ws03 跑旧版」正好反向重演。根因是**Windows 侧载荷完全不在清单里**：
+`systemd-manifest.tsv` 只覆盖 Linux 路径，drift 检查碰不到 `C:\Temp` 下的 ps1/cmd。
+
+**替代与补偿**：剪枝能力用日志换——`runner-health.sh` 的 anchor 断言从「`=0` 才 WARN」扩成
+「`=0` 或 `>1` 都 WARN」，`>1` 记 `WARN anchor 多余 n=N`。仍是只记录不修，符合本池一贯口径。
+要保留自动剪枝，只能把看门狗迁 S4U（一次控制台 UAC，因注册 S4U 需 `SeTcbPrivilege`），本机是否像 ws07 那样
+被拒未知，列为后续可选项，不阻塞本次退场。
