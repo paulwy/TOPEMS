@@ -155,6 +155,11 @@ npx tsx scripts/generate-tokens.ts
    同一块工具面板在 `LayerPanel` / `Toolbar` / `DetailsPanel` / `TrackPlayer` 分别写 xs / sm / md /
    lg / xl / 2xl 六种，圆形地图控件在 5 个文件里写 xs / sm / md 三种，面板之间看不出层级。
    允许 `boxShadow: 'none'`（刻意的平面卡，靠边框分界）。
+   注意 theme 的兜底只有 `MuiCard.root`（`--elevation-card`）与 `MuiButton-contained`
+   （`--elevation-control`）两处；`MuiPaper` / `MuiIconButton` **没有** boxShadow 覆盖，
+   删掉 `sx.boxShadow` 只会回落成 MUI `elevation` 数字档。所以这条规则的语义是
+   「必须显式写语义令牌」，不是「theme 会替你补」。这条规则的正反例固定在
+   `apps/web/src/__tests__/eslintRuleNoTierShadowOnSurface.test.ts`（RuleTester，5 正 5 反）。
 
 `theme.shadows` 的 0..24 阶梯仍在（MUI 内部按 `elevation={n}` 取），但修正了两处错位：
 下标 8（Menu / Popover / Select / Autocomplete 的默认档）原本映射到 `inner`，而内阴影在浮层上

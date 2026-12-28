@@ -414,13 +414,21 @@ const noTierShadowHover = {
 
 
 /**
- * no-tier-shadow-on-surface：在「面」和「控件」元素上不要再手写档位阴影。
+ * no-tier-shadow-on-surface：在「面」和「控件」元素上必须显式写语义投影，不许写档位。
  *
- * 名单：`Card` / `MuiCard` / `Paper` / `IconButton`。这四类元素的投影已经在 theme 层
- * 按面类钉死（Card = --elevation-card，Paper 浮层 = --elevation-panel，IconButton =
- * --elevation-control），业务里再写 `designTokens.shadows.xs/sm/...` 就会把这些语义覆盖掉：
- * 第 27 轮之前地图页同时存在 15 种写法（同一个工具面板在 xs / sm / md / lg / xl / 2xl
- * 之间飘），圆形控件也是 xs / sm / md 三种。
+ * 名单：`Card` / `MuiCard` / `Paper` / `IconButton`。
+ *
+ * 注意 theme 层的兜底范围只有两处：`MuiCard.root` = `var(--elevation-card)`、
+ * `MuiButton-contained` = `var(--elevation-control)`。`MuiPaper` 与 `MuiIconButton`
+ * **没有** boxShadow 覆盖——它们的缺省阴影来自 MUI 的 `elevation` 数字档
+ * （`theme.shadows[1]` 等），也就是说删掉 `sx.boxShadow` 并不会得到语义投影，只会回落成档位。
+ * 所以这条规则的语义是「必须显式写」而不是「theme 会替你补」：
+ *   - 卡片面 → `var(--elevation-card)`
+ *   - 浮在画布/表格之上的面板 → `var(--elevation-panel)`
+ *   - 图标按钮 → `var(--elevation-control)`
+ *   - 刻意平面 → `'none'`（靠边框分界）
+ * 第 27 轮之前地图页同一个工具面板在 xs / sm / md / lg / xl / 2xl 之间飘，圆形控件是
+ * xs / sm / md 三种，单看代码无法判断哪块是浮层、哪块是卡片。
  */
 const noTierShadowOnSurface = {
   meta: {
@@ -434,7 +442,7 @@ const noTierShadowOnSurface = {
     schema: [],
     messages: {
       tierOnSurface:
-        '{{ tag }} 上不要手写档位阴影（{{ value }}）：卡片面用 var(--elevation-card)，浮层面板用 var(--elevation-panel)，图标按钮用 var(--elevation-control)。',
+        '{{ tag }} 上必须显式写语义投影，不要写档位（{{ value }}）：卡片面 var(--elevation-card)、浮层面板 var(--elevation-panel)、图标按钮 var(--elevation-control)、刻意平面 \'none\'。theme 只给 MuiCard / MuiButton 兜底，Paper / IconButton 不会自动补。',
     },
   },
   create(context) {
@@ -534,6 +542,8 @@ module.exports = {
         'topems-design/no-hardcoded-colors': 'warn',
         'topems-design/no-hardcoded-spacing': 'warn',
         'topems-design/no-numeric-shadow': 'error',
+        'topems-design/no-tier-shadow-hover': 'error',
+        'topems-design/no-tier-shadow-on-surface': 'error',
       },
     },
   },
