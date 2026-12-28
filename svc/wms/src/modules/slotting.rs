@@ -182,6 +182,89 @@ fn suggestion_from_row(row: &sqlx::postgres::PgRow) -> SlottingSuggestion {
     }
 }
 
+/// 前端 `SlottingZone.zone_type` 联合类型。库表没有 CHECK，接口层兜住，
+/// 否则任意字符串都能进库，前端下拉以外来的值渲染不出来。
+const ZONE_TYPES: [&str; 5] = [
+    "fast_mover",
+    "slow_mover",
+    "bulk",
+    "small_parts",
+    "hazardous",
+];
+
+/// 前端 `SlottingRule.rule_type` 联合类型（库表默认 `velocity_class`）。
+const RULE_TYPES: [&str; 4] = [
+    "velocity_class",
+    "category_based",
+    "capacity",
+    "compatibility",
+];
+
+/// 优化策略唯一口径。此前后端只认 `frequency/abc/affinity`，前端 `SlottingStrategy`
+/// 却是 `frequency/velocity/category/manual` —— 选后三个必定 400。
+const OPTIMIZE_STRATEGIES: [&str; 3] = ["frequency", "abc", "affinity"];
+
+fn zone_from_row(row: &sqlx::postgres::PgRow) -> SlottingZone {
+    SlottingZone {
+        id: row.try_get::<Uuid, _>("id").unwrap_or_default(),
+        tenant_id: row
+            .try_get::<Option<Uuid>, _>("tenant_id")
+            .unwrap_or_default(),
+        warehouse_id: row.try_get::<Uuid, _>("warehouse_id").unwrap_or_default(),
+        name: row.try_get::<String, _>("name").unwrap_or_default(),
+        zone_type: row.try_get::<String, _>("zone_type").unwrap_or_default(),
+        location_ids: row
+            .try_get::<JsonValue, _>("location_ids")
+            .unwrap_or_else(|_| serde_json::json!([])),
+        is_active: row.try_get::<bool, _>("is_active").unwrap_or(false),
+        created_at: row
+            .try_get::<DateTime<Utc>, _>("created_at")
+            .unwrap_or_else(|_| Utc::now()),
+    }
+}
+
+fn rule_from_row(row: &sqlx::postgres::PgRow) -> SlottingRule {
+    SlottingRule {
+        id: row.try_get::<Uuid, _>("id").unwrap_or_default(),
+        tenant_id: row
+            .try_get::<Option<Uuid>, _>("tenant_id")
+            .unwrap_or_default(),
+        warehouse_id: row.try_get::<Uuid, _>("warehouse_id").unwrap_or_default(),
+        rule_type: row.try_get::<String, _>("rule_type").unwrap_or_default(),
+        priority: row.try_get::<i32, _>("priority").unwrap_or(10),
+        conditions: row
+            .try_get::<JsonValue, _>("conditions")
+            .unwrap_or_else(|_| serde_json::json!([])),
+        actions: row
+            .try_get::<JsonValue, _>("actions")
+            .unwrap_or_else(|_| serde_json::json!([])),
+        is_active: row.try_get::<bool, _>("is_active").unwrap_or(false),
+        created_at: row
+            .try_get::<DateTime<Utc>, _>("created_at")
+            .unwrap_or_else(|_| Utc::now()),
+    }
+}
+
+/// 仓库是否属于该租户（写路径必须校验，否则能把分区/规则挂到他租户的仓库上）。
+async fn warehouse_in_tenant(
+    conn: &mut sqlx::PgConnection,
+    warehouse_id: Uuid,
+    tenant: Uuid,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar::<_, bool>(
+        r#"
+        SELECT EXISTS (
+            SELECT 1 FROM wms.warehouses
+            WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+        )
+        "#,
+    )
+    .bind(warehouse_id)
+    .bind(tenant)
+    .fetch_one(conn)
+    .await
+}
+
 // ============================================
 // 路由
 // ============================================
@@ -241,9 +324,10 @@ pub async fn run_optimization(
         .clone()
         .unwrap_or_else(|| "frequency".into());
     // 策略是入参而非摆设：未登记的策略直接拒，避免「传了 abc 却按 frequency 跑」
-    if !matches!(strategy.as_str(), "frequency" | "abc" | "affinity") {
+    if !OPTIMIZE_STRATEGIES.contains(&strategy.as_str()) {
         return ApiResponse::bad_request(&format!(
-            "不支持的优化策略: {strategy}（仅支持 frequency/abc/affinity）"
+            "不支持的优化策略: {strategy}（仅支持 {}）",
+            OPTIMIZE_STRATEGIES.join(" / ")
         ));
     }
 
@@ -404,6 +488,10 @@ pub async fn list_suggestions(
         },
     };
     let warehouse_id = params.warehouse_id;
+    let statuses: Vec<String> = SlottingSuggestionStatus::DB_VALUES
+        .iter()
+        .map(|s| (*s).to_string())
+        .collect();
 
     let items = match sqlx::query(
         r#"
@@ -416,8 +504,8 @@ pub async fn list_suggestions(
           AND tenant_id = $5
           AND ($1::uuid IS NULL OR warehouse_id = $1)
           AND ($2::text IS NULL OR status = $2)
-          AND status = ANY(ARRAY['pending','applied','rejected'])
-        ORDER BY created_at DESC
+          AND status = ANY($6::text[])
+        ORDER BY created_at DESC, id DESC
         LIMIT $3 OFFSET $4
         "#,
     )
@@ -426,6 +514,7 @@ pub async fn list_suggestions(
     .bind(page_size)
     .bind(offset)
     .bind(tenant)
+    .bind(&statuses)
     .fetch_all(&mut **txn)
     .await
     {
@@ -441,12 +530,13 @@ pub async fn list_suggestions(
           AND tenant_id = $3
           AND ($1::uuid IS NULL OR warehouse_id = $1)
           AND ($2::text IS NULL OR status = $2)
-          AND status = ANY(ARRAY['pending','applied','rejected'])
+          AND status = ANY($4::text[])
         "#,
     )
     .bind(warehouse_id)
     .bind(&status)
     .bind(tenant)
+    .bind(&statuses)
     .fetch_one(&mut **txn)
     .await
     {
@@ -461,6 +551,8 @@ pub async fn list_suggestions(
         serde_json::json!({
             "items": suggestions,
             "total": total,
+            "page": page,
+            "page_size": page_size,
         }),
         "success",
     )
@@ -685,6 +777,10 @@ pub async fn list_zones(
     headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -696,18 +792,23 @@ pub async fn list_zones(
     }
 
     let locale = Locale::from_headers(&headers).as_sql();
-    let rows = match sqlx::query!(
+    // 原来这条查询既没有 tenant_id 也没有 deleted_at 条件：任何租户都能看到
+    // 全部分区的名字与库位清单，软删的分区也照样列出来。
+    let rows = match sqlx::query(
         r#"
         SELECT id, tenant_id, warehouse_id,
                CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
                zone_type, location_ids, is_active, created_at
         FROM wms.slotting_zones
-        WHERE ($1::uuid IS NULL OR warehouse_id = $1)
-        ORDER BY created_at
+        WHERE tenant_id = $3
+          AND deleted_at IS NULL
+          AND ($1::uuid IS NULL OR warehouse_id = $1)
+        ORDER BY created_at, id
         "#,
-        params.warehouse_id,
-        locale,
     )
+    .bind(params.warehouse_id)
+    .bind(locale)
+    .bind(tenant)
     .fetch_all(&mut **txn)
     .await
     {
@@ -715,19 +816,7 @@ pub async fn list_zones(
         Err(e) => return ApiResponse::from(TopemsError::internal("查询分区失败", e)),
     };
 
-    let zones: Vec<SlottingZone> = rows
-        .into_iter()
-        .map(|r| SlottingZone {
-            id: r.id,
-            tenant_id: r.tenant_id,
-            warehouse_id: r.warehouse_id,
-            name: r.name.unwrap_or_default(),
-            zone_type: r.zone_type,
-            location_ids: r.location_ids,
-            is_active: r.is_active,
-            created_at: r.created_at,
-        })
-        .collect();
+    let zones: Vec<SlottingZone> = rows.iter().map(zone_from_row).collect();
 
     ApiResponse::success(
         serde_json::to_value(zones).unwrap_or(serde_json::Value::Null),
@@ -746,9 +835,14 @@ pub async fn list_zones(
 pub async fn create_zone(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(payload): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -771,25 +865,36 @@ pub async fn create_zone(
             ))
         }
     };
-    // 写操作必须携带有效租户：缺失或为零租户时返回 400，禁止落零 UUID。
-    let tenant_id = match claims
-        .tenant_id
-        .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok())
-    {
-        Some(t) if !t.is_nil() => t,
-        _ => return ApiResponse::error(400, "缺少租户上下文：拒绝创建分区"),
-    };
-    let name = payload
+    // 原实现把 claims 里的租户直接写进 tenant_id 却不校验仓库归属，
+    // 能把分区挂到他租户的仓库上（写入侧越权）。
+    match warehouse_in_tenant(&mut **txn, warehouse_id, tenant).await {
+        Ok(true) => {}
+        Ok(false) => return ApiResponse::error(400, "warehouse_id 不属于当前租户或仓库已删除"),
+        Err(e) => return ApiResponse::from(TopemsError::internal("校验仓库归属失败", e)),
+    }
+    let name = match payload
         .get("name")
         .and_then(|v| v.as_str())
-        .unwrap_or("未命名分区")
-        .to_string();
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(v) => v.to_string(),
+        None => return ApiResponse::error(400, "name 必填（不能为空字符串）"),
+    };
     let zone_type = payload
         .get("zone_type")
         .and_then(|v| v.as_str())
-        .unwrap_or("bulk")
-        .to_string();
+        .unwrap_or("bulk");
+    if !ZONE_TYPES.contains(&zone_type) {
+        return ApiResponse::error(
+            400,
+            &format!(
+                "不支持的 zone_type: {zone_type}（仅支持 {}）",
+                ZONE_TYPES.join(" / ")
+            ),
+        );
+    }
+    let zone_type = zone_type.to_string();
     let location_ids = payload
         .get("location_ids")
         .cloned()
@@ -799,20 +904,20 @@ pub async fn create_zone(
         .and_then(|v| v.as_bool())
         .unwrap_or(true);
 
-    let row = match sqlx::query!(
+    let row = match sqlx::query(
         r#"
         INSERT INTO wms.slotting_zones
             (warehouse_id, name, zone_type, location_ids, is_active, tenant_id)
         VALUES ($1, $2, $3, $4, $5, $6)
         RETURNING id, tenant_id, warehouse_id, name, zone_type, location_ids, is_active, created_at
         "#,
-        warehouse_id,
-        name,
-        zone_type,
-        location_ids,
-        is_active,
-        tenant_id,
     )
+    .bind(warehouse_id)
+    .bind(&name)
+    .bind(&zone_type)
+    .bind(&location_ids)
+    .bind(is_active)
+    .bind(tenant)
     .fetch_one(&mut **txn)
     .await
     {
@@ -827,17 +932,7 @@ pub async fn create_zone(
         }
     }
     ApiResponse::success(
-        serde_json::to_value(SlottingZone {
-            id: row.id,
-            tenant_id: row.tenant_id,
-            warehouse_id: row.warehouse_id,
-            name: row.name,
-            zone_type: row.zone_type,
-            location_ids: row.location_ids,
-            is_active: row.is_active,
-            created_at: row.created_at,
-        })
-        .unwrap_or(serde_json::Value::Null),
+        serde_json::to_value(zone_from_row(&row)).unwrap_or(serde_json::Value::Null),
         "success",
     )
 }
@@ -854,8 +949,13 @@ pub async fn list_rules(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<RuleQueryParams>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -866,35 +966,27 @@ pub async fn list_rules(
         Err(e) => return e.0,
     }
 
-    let rows = match sqlx::query!(
+    // 同 list_zones：原查询没有 tenant_id / deleted_at，跨租户可读且软删规则照样列。
+    let rows = match sqlx::query(
         r#"
         SELECT id, tenant_id, warehouse_id, rule_type, priority, conditions, actions, is_active, created_at
         FROM wms.slotting_rules
-        WHERE ($1::uuid IS NULL OR warehouse_id = $1)
-        ORDER BY priority, created_at
+        WHERE tenant_id = $2
+          AND deleted_at IS NULL
+          AND ($1::uuid IS NULL OR warehouse_id = $1)
+        ORDER BY priority, created_at, id
         "#,
-        params.warehouse_id,
     )
+    .bind(params.warehouse_id)
+    .bind(tenant)
     .fetch_all(&mut **txn)
-    .await {
+    .await
+    {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(TopemsError::internal("查询规则失败", e)),
     };
 
-    let rules: Vec<SlottingRule> = rows
-        .into_iter()
-        .map(|r| SlottingRule {
-            id: r.id,
-            tenant_id: r.tenant_id,
-            warehouse_id: r.warehouse_id,
-            rule_type: r.rule_type,
-            priority: r.priority,
-            conditions: r.conditions,
-            actions: r.actions,
-            is_active: r.is_active,
-            created_at: r.created_at,
-        })
-        .collect();
+    let rules: Vec<SlottingRule> = rows.iter().map(rule_from_row).collect();
 
     ApiResponse::success(
         serde_json::to_value(rules).unwrap_or(serde_json::Value::Null),
@@ -914,9 +1006,14 @@ pub async fn list_rules(
 pub async fn create_rule(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(payload): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -939,24 +1036,33 @@ pub async fn create_rule(
             ))
         }
     };
-    // 写操作必须携带有效租户：缺失或为零租户时返回 400，禁止落零 UUID。
-    let tenant_id = match claims
-        .tenant_id
-        .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok())
-    {
-        Some(t) if !t.is_nil() => t,
-        _ => return ApiResponse::error(400, "缺少租户上下文：拒绝创建规则"),
-    };
+    match warehouse_in_tenant(&mut **txn, warehouse_id, tenant).await {
+        Ok(true) => {}
+        Ok(false) => return ApiResponse::error(400, "warehouse_id 不属于当前租户或仓库已删除"),
+        Err(e) => return ApiResponse::from(TopemsError::internal("校验仓库归属失败", e)),
+    }
     let rule_type = payload
         .get("rule_type")
         .and_then(|v| v.as_str())
-        .unwrap_or("velocity_class")
-        .to_string();
-    let priority = payload
-        .get("priority")
-        .and_then(|v| v.as_i64())
-        .unwrap_or(10) as i32;
+        .unwrap_or("velocity_class");
+    if !RULE_TYPES.contains(&rule_type) {
+        return ApiResponse::error(
+            400,
+            &format!(
+                "不支持的 rule_type: {rule_type}（仅支持 {}）",
+                RULE_TYPES.join(" / ")
+            ),
+        );
+    }
+    let rule_type = rule_type.to_string();
+    // 原实现 `as i32` 直接窄化：1e10 这类越界值会绕成负数优先级，排序就乱了。
+    let priority = match payload.get("priority") {
+        None | Some(serde_json::Value::Null) => 10,
+        Some(v) => match v.as_i64().and_then(|n| i32::try_from(n).ok()) {
+            Some(n) => n,
+            None => return ApiResponse::error(400, "priority 必须是 32 位整数"),
+        },
+    };
     let conditions = payload
         .get("conditions")
         .cloned()
@@ -970,23 +1076,24 @@ pub async fn create_rule(
         .and_then(|v| v.as_bool())
         .unwrap_or(true);
 
-    let row = match sqlx::query!(
+    let row = match sqlx::query(
         r#"
         INSERT INTO wms.slotting_rules
             (warehouse_id, rule_type, priority, conditions, actions, is_active, tenant_id)
         VALUES ($1, $2, $3, $4, $5, $6, $7)
         RETURNING id, tenant_id, warehouse_id, rule_type, priority, conditions, actions, is_active, created_at
         "#,
-        warehouse_id,
-        rule_type,
-        priority,
-        conditions,
-        actions,
-        is_active,
-        tenant_id,
     )
+    .bind(warehouse_id)
+    .bind(&rule_type)
+    .bind(priority)
+    .bind(&conditions)
+    .bind(&actions)
+    .bind(is_active)
+    .bind(tenant)
     .fetch_one(&mut **txn)
-    .await {
+    .await
+    {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(TopemsError::internal("创建规则失败", e)),
     };
@@ -998,18 +1105,7 @@ pub async fn create_rule(
         }
     }
     ApiResponse::success(
-        serde_json::to_value(SlottingRule {
-            id: row.id,
-            tenant_id: row.tenant_id,
-            warehouse_id: row.warehouse_id,
-            rule_type: row.rule_type,
-            priority: row.priority,
-            conditions: row.conditions,
-            actions: row.actions,
-            is_active: row.is_active,
-            created_at: row.created_at,
-        })
-        .unwrap_or(serde_json::Value::Null),
+        serde_json::to_value(rule_from_row(&row)).unwrap_or(serde_json::Value::Null),
         "success",
     )
 }
