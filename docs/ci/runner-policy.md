@@ -450,6 +450,26 @@ grep -rn 'gh cache\|gh api' .github/workflows/ci.yml   # 例：gh CLI 无先例 
    `runs-on`。标签与台数的唯一来源是 `docs/ci/runner-inventory.json`，调整走单独 PR 并说明宿主机
    侧的 lane 台账依据（仓内无法验证）。
 
+**「门 × 真实输入」速查**（收窄口径的依据表，改 `gate_scripts` / 新增门禁输入时照这张表核）：
+
+| 作业 | 位置 | 真读的输入 | 不读（收窄前被 `ci` 白点亮） |
+|---|---|---|---|
+| `openapi-spec-gate` | ci-heavy | `docs/api/**`、Rust 路由注解（`svc/**`）、`scripts/ci/spec-*.mjs`、`scripts/ci/check-openapi-aggregated.cjs` | `ops/**`、`scripts/pr-*.sh`、`scripts/release/*`、`deploy/docker/**` |
+| `openapi-ast-gate` | ci.yml | 同上（AST 侧） + `docs_contract` | 同上 |
+| `runtime-sql-contract-gate` | ci-heavy | `svc/**/*.sql` 与内嵌 SQL、`scripts/dev/check-runtime-sql-contract.py`、`scripts/ci/init-test-db.sh` | 同上 |
+| `migration-test` | ci-heavy | `database/migrations/**`、`database/migration_manifest.yaml`、`scripts/check-migrations*.mjs`、`scripts/ci/check-{migration-archive,manifest-yaml,directed-migrations}.*` | 同上 |
+| `rust-audit` / `cargo-deny` | ci-heavy | `Cargo.lock`、`Cargo.toml`（workspace）、`deny.toml`、`rust-toolchain*`、`.cargo/**` | `scripts/ci/**` 的其余部分、前端、docs |
+| `rust-smoke` / `cargo-check` / `rust-test` / `db-tests` | ci-heavy | Rust 源码与 `Cargo.*`，`rust_policy` 那一维不参与（改 `deny.toml` 不该点亮 75 分钟编译） | 前端、docs、`ops/**` |
+
+维护方式：新增一条门禁脚本时，先在上面这张表里找到它属于哪一行；表里没有的输入就是「不该点亮」的。
+
+`gate_scripts` 只收 `scripts/ci/**` + `.github/workflows/**` + `.github/actions/**` 三类。不在
+`scripts/ci/` 下的历史门禁脚本（如 `scripts/check-migrations.mjs`、`scripts/check-migration-names.mjs`）
+由各作业自己的专用维度覆盖——`migration` 过滤器里已经显式写了 `scripts/check-migrat*`，
+`docs_contract` 覆盖 `docs/api/**`。**新增这类脚本必须同时往对应过滤器里加一条**，否则改它不会
+点亮那个门（收窄前是靠 `ci` 兜底才碰巧覆盖到的）。这也是这张表要逐行写清输入的原因：靠 `ci` 兜底
+等于把全部长跑门都点亮一遍，靠记忆补过滤器则一定漏。
+
 **数字自查**（改完 `ci.yml` 跑一遍，输出必须与 §3/§4/§6 的清单逐行对上）：
 
 ```bash

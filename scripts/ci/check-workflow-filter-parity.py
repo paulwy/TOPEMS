@@ -14,6 +14,12 @@ spec / runtime SQL / migration 在 ci-heavy。两份定义必须同步——但�
 {名称: [模式...]}，取指定 filter（默认 `gate_scripts`）的模式列表，排序后比较。
 注释行（`#` 开头）与空行不参与比较——它们是解释，本来就该各写各的。
 
+防的是「只改一侧」：包括一侧把 `scripts/ci/**` 改成 `scripts/ci/*` 这种语义改写——字符串变了，
+集合就不同，会报。**不防**「两侧一起改成同一个新语义」：那本来就不是漂移，属于改口径，由
+review 与 Gate ST 兜。另外，条目里出现 `!` 否定模式时会额外打一行警告：dorny/paths-filter 在
+`predicate-quantifier: some` 下「全量 + !」失效（实测记录见 `ci-heavy.yml` 的 docs_contract 段），
+否定条目写进去等于没写，这里把它当可疑而非错误。
+
 用法::
 
     python3 scripts/ci/check-workflow-filter-parity.py            # 打印两份定义
@@ -120,6 +126,12 @@ def compare(files: list[str], name: str) -> tuple[bool, str]:
                 report.append(f"  - 只在 {ref_path}：{p}")
             for p in only_cur:
                 report.append(f"  - 只在 {path}：{p}")
+    negatives = sorted({p for ps in seen.values() for p in ps[name] if p.startswith("!")})
+    if negatives:
+        report.append(
+            "  ! 存在否定模式（dorny 在 predicate-quantifier: some 下『全量 + !』失效，"
+            f"写进去等于没写）：{', '.join(negatives)}"
+        )
     report.append(f"`{name}` 一致" if ok else f"`{name}` 不一致（两份必须逐条同步）")
     return ok, "\n".join(report)
 

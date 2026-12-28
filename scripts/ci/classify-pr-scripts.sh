@@ -190,6 +190,10 @@ selftest() {
   # 阻断反证：case 的 `*` 可跨 /，compgen -G 不跨目录。子目录脚本必须落 full，别让它借通配混进 light。
   _t 'patrol 子目录脚本 -> full（* 不跨 /）'        full  scripts/ci/patrol-x/evil.sh
   _t 'patrol 子目录 + 顶层 patrol -> full'           full  scripts/ci/patrol-x/evil.sh scripts/ci/patrol-wsl-hold.sh
+  # 评审建议 3：混合改动（白名单运维脚本 + 非白名单真门禁/输入）必须落 full——
+  # 这一条断言的是「gate_scripts 不会被误降为 false」，因为 decide 只在 verdict=light 时降。
+  _t 'patrol + ops/runner 真输入 -> full'            full  scripts/ci/patrol-wsl-hold.sh ops/runner/wsl-session-hold.sh
+  _t 'patrol + scripts/ci 门禁脚本 -> full'          full  scripts/ci/patrol-wsl-hold.sh scripts/ci/check-shellcheck.sh
   _t '运维 .sh + 真门禁脚本 -> full（评审点 1）'    full  scripts/topems.sh scripts/check-design-tokens.mjs
   _t '只改门禁脚本 -> full'                        full  scripts/ci/check-shellcheck.sh
   _t '只改 pr-merge.sh -> full（自证挂它，评审点 2）' full  scripts/pr-merge.sh
