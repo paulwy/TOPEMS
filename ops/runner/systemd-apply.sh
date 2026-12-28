@@ -7,6 +7,8 @@
 # 在跑 job 不受影响。
 #
 # path 以 / 开头时视为绝对路径（脚本类，如 /usr/local/bin/xxx.sh），否则相对 /etc/systemd/system。
+# path 以 /mnt/c/ 开头 → Windows 侧计划任务载荷（drvfs）：只落字节，属主/ACL 交 Windows，
+# 且不参与 daemon-reload；hosts 列按实际部署集合分组，同一路径不同内容可多行。
 #
 # 用法：
 #   systemd-apply.sh --src <含 ops/runner 的目录>            # 体检（默认）
@@ -49,7 +51,7 @@ if [ "$APPLY" -eq 1 ]; then
   mkdir -p "$BAK" || die "无法创建备份目录 $BAK"
 fi
 
-ok=0; drift=0; miss=0; badsrc=0; wrote=0
+ok=0; drift=0; miss=0; badsrc=0; wrote=0; wrote_win=0
 
 while IFS=$'\t' read -r path hosts want src; do
   case "$path" in ''|\#*) continue;; esac
@@ -97,16 +99,23 @@ while IFS=$'\t' read -r path hosts want src; do
       /home/tykj/*) _o=tykj; _g=tykj ;;
       *)            _o=root; _g=root ;;
     esac
-    if install -D -m "$_m" -o "$_o" -g "$_g" "$sfile" "$tfile"; then
-      wrote=$((wrote+1)); changed+=("$path")
-    else
-      echo "WRITE-FAIL $tfile" >&2; badsrc=$((badsrc+1))
-    fi
+    case "$tfile" in
+      /mnt/c/*)
+        # Windows 载荷：cp 只写字节（drvfs 上 chmod/chown 无效），ACL 由 Windows 侧管
+        if cp -f "$sfile" "$tfile"; then wrote_win=$((wrote_win+1)); else echo "WRITE-FAIL $tfile" >&2; badsrc=$((badsrc+1)); fi ;;
+      *)
+        if install -D -m "$_m" -o "$_o" -g "$_g" "$sfile" "$tfile"; then
+          wrote=$((wrote+1)); changed+=("$path")
+        else
+          echo "WRITE-FAIL $tfile" >&2; badsrc=$((badsrc+1))
+        fi ;;
+    esac
   fi
 done < "$MANIFEST"
 
-if [ "$wrote" -gt 0 ]; then
-  systemctl daemon-reload && echo "已写入 $wrote 个文件（unit/drop-in 落 $SYSD，脚本落各自绝对路径），daemon-reload 完成（未 enable/restart，新配置对下次启动生效）"
+if [ "$wrote" -gt 0 ] || [ "${wrote_win:-0}" -gt 0 ]; then
+  [ "$wrote" -gt 0 ] && systemctl daemon-reload && echo "已写入 $wrote 个 systemd 文件（unit/drop-in 落 $SYSD，脚本落各自绝对路径），daemon-reload 完成（未 enable/restart，新配置对下次启动生效）"
+  [ "${wrote_win:-0}" -gt 0 ] && echo "已写入 $wrote_win 个 Windows 载荷（/mnt/c 只落字节，属主/ACL 由 Windows 侧管理，无需 daemon-reload）"
   echo "备份：$BAK"
 else
   echo "合计 ok=$ok drift=$drift missing=$miss src_bad=$badsrc｜$([ "$APPLY" -eq 1 ] && echo "已 apply，无需写入" || echo "dry-run，未改动任何文件")"

@@ -270,3 +270,27 @@ systemd-drift.sh --host WS03      # 单台
 `systemd-apply.sh` 落盘前先校验源文件 sha256 与 manifest 一致（不符报 `SRC-BAD` 并拒装），所以
 「机器上被手改的文件」不会被当成基线回灌；`--apply` 前把原文件备份到 `/var/backups/topems-systemd/<ts>/`。
 退出码：`0` 一致或已修好、`1` dry-run 仍有差异或源不匹配、`2` 用法/环境错误。
+## Windows 载荷基线（2026-12-28）
+
+覆盖 `C:\ProgramData\topems\bin` 下 8 台 Windows 计划任务载荷，来源文件在 `ops/runner/windows/`。
+manifest 里以 `/mnt/c/ProgramData/topems/bin/<name>` 作 path（WSL 内可直接比对），`hosts` 按实际部署集合分组；
+同一路径不同内容分多行（watchdog 6 份、idle-wait 2 份、window-reload-run 3 份），共 19 行。
+
+- **v0 现状导入例外**：本期不强行把历史分叉合成一份，先把「每台实际是什么」锁进基线；
+  keepalive 已在 2026-12-28 统一成 `windows/shared/wsl-keepalive.cmd` 一份（全池 919B / c65a744e）。
+- **drift 不再静默吞权限故障**（2026-12-28）：原来 `sha256sum "${ex[@]}"` 对「存在但读不了」的文件
+  既不产 `F` 也不产 `M`，ok 少一个、status 仍 ok = 假阴性。现在逐项取指纹，读不了报 `U`，
+  `report` 打 `UNREAD`，并计入 `missing` 与退出码。
+- **状态文件字段顺序不变**：`ts= host= ok= drift= missing= extra= status=`，UNREAD 并入 missing，
+  既有解析器不用改。
+- **9p 令牌边界**：`/mnt/c` 的读权限跟拉起 distro 的 `wsl.exe` 客户端身份走（提权任务拉起的能读，
+  普通会话重启后的不能）。看到一批 `/mnt/c` 行同时报 UNREAD，先查 distro 是谁拉起的，别当内容漂移。
+- **部署**：`systemd-apply.sh` 的 `/mnt/c/*` 行只 `cp` 字节，不改属主/模式、不触发 daemon-reload；
+  Windows 侧 ACL 单独用 `icacls` 管（`bin/state/log/etc` 为 SYSTEM+Administrators 独占）。
+- **值守件只有一份**：`bin\wsl-watchdog-v2.ps1`（`shared/wsl-watchdog.ps1`，8 台同一字节）是
+  唯一被计划任务 `TOPEMS-WSL-KeepAlive-Watchdog` 调用的看护脚本；`WSxx/wsl-watchdog.ps1`
+  那几条是 2026-12-28 之前的历史变体（v0 导入，已无任务引用，保留只为可追溯）。
+- **不要随手把 `C:\ProgramData\topems` 根目录下的文件搬走**：计划任务动作路径是绝对路径，
+  2026-12-28 把根上的 `wsl-watchdog-v2.ps1` 挪进 `archive-*/root-strays/` 后，8 台的看护任务
+  全部以 `0xFFFD0000`（动作文件不存在）失败；搬动前先 `schtasks /query /xml` 核一遍动作路径。
+- **判据**：锚点进程恰 1（keepalive 带幂等守卫，锚点在时任务退出、状态 Ready），不以外层任务 Running 为准。
