@@ -82,6 +82,7 @@ describe('semantic-surfaces.css 状态色令牌', () => {
     '--elevation-command-palette',
     '--elevation-control',
     '--elevation-control-hover',
+    '--elevation-card-flat',
     '--shadow-side',
     '--shadow-topbar',
     '--text-xs',
@@ -121,6 +122,7 @@ describe('semantic-surfaces.css 状态色令牌', () => {
       ['--elevation-command-palette', '--elevation-2xl'],
       ['--elevation-control', '--elevation-sm'],
       ['--elevation-control-hover', '--elevation-md'],
+      ['--elevation-card-flat', '--elevation-xs'],
     ] as const) {
       expect(surfaces).toContain(`${alias}: var(${target});`);
     }

@@ -391,7 +391,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderRadius: 'var(--radius-lg)',
-              boxShadow: designTokens.shadows.lg,
+              boxShadow: 'var(--elevation-dialog)',
               padding: 8,
               maxWidth: '600px',
               width: '100%',

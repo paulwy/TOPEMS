@@ -715,7 +715,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
         component='header'
         sx={{
           bgcolor: 'background.paper',
-          boxShadow: designTokens.shadows.xs,
+          boxShadow: 'var(--elevation-card-flat)',
           borderBottom: 1,
           borderColor: 'divider',
         }}

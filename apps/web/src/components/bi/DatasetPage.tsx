@@ -803,7 +803,7 @@ const DatasetPage = () => {
             maxWidth: 960,
             maxHeight: '75vh',
             bgcolor: 'background.paper',
-            boxShadow: designTokens.shadows.md,
+            boxShadow: 'var(--elevation-dialog)',
             p: 3,
             borderRadius: 'var(--radius-md, 8px)',
             overflow: 'auto',

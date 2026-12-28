@@ -17,7 +17,7 @@ const ReportHeader: React.FC<ReportHeaderProps> = ({ onShowBuilder }) => {
     <Box
       sx={{
         bgcolor: 'background.paper',
-        boxShadow: designTokens.shadows.xs,
+        boxShadow: 'var(--elevation-card-flat)',
         borderBottom: 1,
         borderColor: 'grey.200',
         position: 'sticky',

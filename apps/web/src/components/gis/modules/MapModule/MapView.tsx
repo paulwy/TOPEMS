@@ -1151,7 +1151,7 @@ const MapView: React.FC<MapViewProps> = ({
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderRadius: '0.75rem',
-              boxShadow: designTokens.shadows['2xl'],
+              boxShadow: 'var(--elevation-dialog)',
               width: '90%',
               maxWidth: '1024px',
               height: '80%',
@@ -1191,7 +1191,7 @@ const MapView: React.FC<MapViewProps> = ({
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderRadius: '0.75rem',
-              boxShadow: designTokens.shadows['2xl'],
+              boxShadow: 'var(--elevation-dialog)',
               width: '95%',
               maxWidth: '1152px',
               height: '90%',

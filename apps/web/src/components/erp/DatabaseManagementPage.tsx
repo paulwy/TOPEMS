@@ -232,7 +232,7 @@ const DatabaseManagementPage: React.FC = () => {
               p: 2.5,
               bgcolor: 'background.paper',
               borderRadius: 'var(--radius-lg, 12px)',
-              boxShadow: designTokens.shadows.xs,
+              boxShadow: 'var(--elevation-card-flat)',
               display: 'flex',
               alignItems: 'center',
               gap: 2,

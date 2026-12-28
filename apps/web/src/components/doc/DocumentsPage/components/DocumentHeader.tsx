@@ -133,8 +133,7 @@ const DocumentHeader: React.FC<DocumentHeaderProps> = ({
                 onClick={() => onViewModeChange('grid')}
                 sx={{
                   bgcolor: viewMode === 'grid' ? 'background.paper' : 'transparent',
-                  boxShadow:
-                    viewMode === 'grid' ? designTokens.shadows.xs : designTokens.shadows.none,
+                  boxShadow: viewMode === 'grid' ? 'var(--elevation-control)' : 'none',
                 }}
               >
                 <Grid3X3 sx={{ width: 16, height: 16 }} />
@@ -145,8 +144,7 @@ const DocumentHeader: React.FC<DocumentHeaderProps> = ({
                 onClick={() => onViewModeChange('list')}
                 sx={{
                   bgcolor: viewMode === 'list' ? 'background.paper' : 'transparent',
-                  boxShadow:
-                    viewMode === 'list' ? designTokens.shadows.xs : designTokens.shadows.none,
+                  boxShadow: viewMode === 'list' ? 'var(--elevation-control)' : 'none',
                 }}
               >
                 <List sx={{ width: 16, height: 16 }} />

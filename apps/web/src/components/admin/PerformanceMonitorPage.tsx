@@ -194,7 +194,7 @@ const PerformanceMonitorPage: React.FC = () => {
           borderRadius: 'var(--radius-md, 8px)',
           padding: 24,
           marginBottom: 12,
-          boxShadow: designTokens.shadows.sm,
+          boxShadow: 'var(--elevation-card-flat)',
         }}
       >
         <h3
@@ -260,7 +260,7 @@ const PerformanceMonitorPage: React.FC = () => {
           borderRadius: 'var(--radius-md, 8px)',
           padding: 24,
           marginBottom: 12,
-          boxShadow: designTokens.shadows.sm,
+          boxShadow: 'var(--elevation-card-flat)',
         }}
       >
         <div className={styles.il13}>
