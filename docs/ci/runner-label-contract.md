@@ -23,7 +23,7 @@
 
 **2026-12-28 现状**（#2300 基线唯一化、#2325/#2334 io 与 lane 重排、#2276 spec 上线之后）：
 
-- `lane-1` 与 `lane-2` 已**互不重叠**：`lane-1` 4 台（`ws09-01..04`）、`lane-2` 8 台（`ws10-01..08`）。RL-5 不再触发。
+- `lane-1` 与 `lane-2` 已**互不重叠**：`lane-1` 4 台（`ws09-01..04`）、`lane-2` 10 台（`ws10-01..08` + `ws06-03..04`）。RL-5 不再触发。
 - `tail` 2026-12-28 从 14 台收到 **6 台**（`ws10-09..14`），`ws10-01..08` 只留 `lane-2` —— `lane-2 ⊂ tail` 已解除。剩下的形态是 `tail ⊂ io`（这 6 台同时带 `io`），`tail` 的需求只有 2 条并发，6 槽留 3 倍余量。
 - `rust` 6 台已有明确引用（`rust-test` 钉 `rust`），RL-3 不再触发。
 - `db` 是**现役池**，不是孤儿：#2314（2026-12-27 合入）把 7 条纯 `io` lane 摘 `io` 换 `db`，`ci-heavy.yml` 的 `db-tests`（180min）、`migration-test`、`hrm-setup-smoke` 钉 `db`，目的是把 DB 长跑与前端/服务型作业隔离（见 `runner-policy.md` §3.4）。
@@ -44,7 +44,7 @@
     "heavy":  {"count": 16, "hosts": ["topems-ws01","topems-ws06","topems-ws07","topems-ws08","topems-ws09"], "required": true},
     "tail":   {"count": 6,  "hosts": ["topems-ws10"], "required": true},
     "lane-1": {"count": 4,  "hosts": ["topems-ws09"], "required": true},
-    "lane-2": {"count": 8,  "hosts": ["topems-ws10"], "required": true},
+    "lane-2": {"count": 10, "hosts": ["topems-ws06", "topems-ws10"], "required": true},
     "rust":   {"count": 6,  "hosts": ["topems-ws01","topems-ws06","topems-ws08"], "required": true},
     "spec":   {"count": 8,  "hosts": ["topems-ws03","topems-ws06","topems-ws07","topems-ws09"], "required": true},
     "db":     {"count": 7,  "hosts": ["topems-ws03","topems-ws04"], "required": true}
@@ -68,7 +68,7 @@
 
 按台折算：heavy 的 16 台里 14 台兼了 `rust` / `lane-1` / `spec`，**纯 heavy 只有 `ws07-03`、`ws09-05` 两台**。所以容量叙事必须按单向包含算，把各池台数直接相加会高估。
 
-需求侧对照（19 个 workflow 的 `runs-on` 行 vs 2026-12-28 摘掉 db lane 上 `io` 之后的供给）：`lane-2` 16/8 最紧、`lane-1` 7/4 偏紧，`io` 10/15、`heavy` 6/16 富余，`tail` 2/6、`db` 3/7 够用。`db` 与 `io` 摘干净后互不重叠，DB 长跑不再挤前端槽位。2026-12-28 的队列证据是 46/47 全忙、最长排队 13 分钟仍落在最长的 `rust` 作业上——**当时的瓶颈是 CPU，不是槽位**，加标签不会更快。
+需求侧对照（19 个 workflow 的 `runs-on` 行 vs 2026-12-28 摘掉 db lane 上 `io` 之后的供给）：`lane-2` 16/10 最紧、`lane-1` 7/4 偏紧，`io` 10/15、`heavy` 6/16 富余，`tail` 2/6、`db` 3/7 够用。`db` 与 `io` 摘干净后互不重叠，DB 长跑不再挤前端槽位。2026-12-28 的队列证据是 46/47 全忙、最长排队 13 分钟仍落在最长的 `rust` 作业上——**当时的瓶颈是 CPU，不是槽位**，加标签不会更快。
 
 ## 3. 规则
 
@@ -131,7 +131,8 @@ python3 scripts/ci/check-runner-labels.py --check --json
 
 | 历史豁免 | 关闭依据 | 关闭时间 |
 |---|---|---|
-| `RL-5 / lane-1==lane-2` | `lane-1` 收到 4 台（`ws09-01..04`）、`lane-2` 收敛 8 台（`ws10-01..08`），两个机器集合已互不重叠 | 2026-12-27（#2300 基线唯一化 + #2325/#2334 lane 重排） |
+| `RL-5 / lane-1==lane-2` | `lane-1` 收到 4 台（`ws09-01..04`）、`lane-2` 收敛 10 台（`ws10-01..08` + `ws06-03..04`），两个机器集合已互不重叠 | 2026-12-27（#2300 基线唯一化 + #2325/#2334 lane 重排） |
+| `RL-4 / lane-2 单宿主` | `lane-2` 原 8 台全部在 ws10 单宿主；`.runner`/`.credentials` 丢失时整池归零，Gate ST 永久排队 → `ci-fast` 无法产出 → 所有 PR 合并锁死。增 `ws06-03..04` 两台常备（专用 lane-2，CPU 400% / MemoryHigh 6G / MemoryMax 8G），16/10 仍有 1.6 引用/台 | 2026-12-28（#2380 之后） |
 | `RL-3 / rust` | `rust-test` 已显式钉 `rust`，不再是零引用 | 2026-12-27（rust 作业固定标签） |
 
 待办（不豁免，靠人工，回归判据写在这里）：
