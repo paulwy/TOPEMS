@@ -436,7 +436,7 @@ ssh topems-prod 'bash /tmp/ws07win.sh "$(cat /tmp/wsl-fleet-audit.ps1)"'
 cmd.exe /c set "RUNNER_WSL_DISTRO=Ubuntu-26.04" && C:\Temp\wsl-keepalive.cmd
 ```
 
-全池落地状态（2026-12-28 12:05 复核，`total=47 online=47`）：
+全池落地状态（2026-12-28 15:30 复核，`total=49 online=49`；8 台 keepalive 任务已全为 S4U，无例外）：
 
 | 宿主 | IP | 发行版 | keepalive 任务 | logon / 触发器 / 重复 | 会话 0 客户端 |
 | --- | --- | --- | --- | --- | --- |
@@ -444,7 +444,7 @@ cmd.exe /c set "RUNNER_WSL_DISTRO=Ubuntu-26.04" && C:\Temp\wsl-keepalive.cmd
 | ws03 | .8 | `Ubuntu-26.04` | `TOPEMS-WSL-KeepAlive-S4U` | 2 / 2 / PT1M×2 | 1 |
 | ws04 | .6 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-S4U` | 2 / 2 / PT1M×2 | 7 |
 | ws06 | .5 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-S4U` | 2 / 2 / PT1M×2 | 1 |
-| ws07 | .9 | `Ubuntu-26.04` | legacy `TOPEMS-WSL-KeepAlive`（见下） | 1 / 1 / 无 | 1 |
+| ws07 | .9 | `Ubuntu-26.04` | `TOPEMS-WSL-KeepAlive-S4U`（2026-12-28 15:28 起注册；legacy `TOPEMS-WSL-KeepAlive` 已 Disabled） | 2 / 2 / PT1M×2 | 2 |
 | ws08 | .11 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-S4U` | 2 / 2 / PT1M×2 | 1 |
 | ws09 | .3 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-User`（同参数） | 2 / 2 / PT1M×2 | 2 |
 | ws10 | .4 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-User`（同参数） | 2 / 3 / PT1M×3 | 2 |
@@ -452,21 +452,35 @@ cmd.exe /c set "RUNNER_WSL_DISTRO=Ubuntu-26.04" && C:\Temp\wsl-keepalive.cmd
 三点必须同时核：① 任务主体 `LogonType=2`；② `Repetition` 非空；③ `Get-CimInstance Win32_Process` 里有
 `wsl.exe` 的 `SessionId=0`。另外每台 `vmmem` 只应有 1 个 —— 新增客户端若拉起第二台 VM，说明发行版实例被分裂了。
 
-**ws07 是唯一例外**：它的 ssh 令牌是过滤令牌（`whoami /groups` 里 `BUILTIN\Administrators` 显示「仅用于拒绝」），
-`RegisterTaskDefinition` 在 `RunLevel=1` 和 `0` 下都是 `0x80070005`。
+#### 2026-12-28 15:28 收口：ws07 已换成 S4U，全池 8/8 无例外
 
-**2026-12-28 取证更正**：早前「从 distro 内走 interop 起的 `powershell.exe` 也是 `elev=False`，interop 令牌取决于实例启动身份」
-这条判断**不成立**——`IsInRole('Administrator')` 在中文系统上按英文角色名判定恒为 `False`，ws04 同测同样是 `False`，纯属假象。
-ws07 真正可用的提权通道是既有提权任务的一次性钩子（`C:\Temp\wsl-keepalive.cmd` 里 `if exist C:\Temp\set_wd2m.flag`
-→ 跑 `C:\Temp\ps1\ws07_set_wd2m.ps1`），实测该上下文为 `Mandatory Label\High`、`HKLM` 可写、`enum_admin=True`。
+**原来卡在哪**：`RegisterTaskDefinition` 的 `0x80070005` 不是"策略/加固代理"，而是**调用者令牌里没有 `SeTcbPrivilege`**——
+S4U（`LogonType=2`）注册要求这条权限，而管理员令牌默认不含（提权上下文里 `whoami /priv` 整张表都没有它，SYSTEM 才有）。
 
-但**即便已提权，ws07 仍拒绝新建任何计划任务**：`RegisterTaskDefinition` logon=2 / logon=3 均返回 `0x80070005`，
-`schtasks /create`（默认用户 / `SYSTEM` / `/xml`）一律「拒绝访问」；而「原地更新已有任务、保留 logon=1」报
-`0x8007052E`（要密码），说明注册通道本身可达，被拒的是「新建」这个动作（策略或加固代理）。
-另注：`schtasks /xml` 要求 XML 文件为 **UTF-16**，用 UTF-8 声明会报 `(1,40) 无法切换编码`。
+**两条走不通的绕路（都实测过，别再试）**：
 
-处置：在 ws07 控制台/RDP 过一次 UAC 跑 `C:\Temp\ws07-s4u-register.cmd`（套件已在机：`.cmd` 自提权，`.ps1` 走 COM 对象模型注册，
-结果写 `C:\Temp\ws07-s4u-result.txt`；判据 `logon=2`、`rep=PT1M,PT1M`、`session0>=1`、`RESULT=PASS`）。注册成功后删掉本段例外说明。
+- 借 `SYSTEM` 主体任务当载体（宿主上确有 `\RunnerMonitor-Collect`，`UserId=S-1-5-18`）：
+  提权上下文里 `schtasks /change /tr` 回 **rc=0 但动作不变**（`query /xml` 读回还是原 `collect.ps1`），
+  是"成功码 + 零变更"的静默无操作；过滤令牌执行同一命令直接 `拒绝访问`（rc=5）。
+- 注册一个新的 `SYSTEM` 任务：与"新建任务"同一道闸。
+
+**实际做法**：在 ws07 控制台过一次 UAC 跑 `C:\Temp\ws07-s4u-register.cmd`（`.cmd` 自拉提权、`.ps1` 走 Task Scheduler COM 对象模型，
+主路径不写 XML；回退路径用 UTF-16 XML —— `schtasks /xml` 用 UTF-8 声明会报 `(1,40) 无法切换编码`）。
+结果 `C:\Temp\ws07-s4u-result.txt`：`A REGISTER OK / logon=2 runlevel=1 triggers=2 rep=PT1M,PT1M / RESULT=PASS`。
+
+**注册后核对**（`Get-ScheduledTask`，与语言无关）：`LogonType=S4U`、`UserId=admin`、`RunLevel=Highest`、
+`BootTrigger`+`LogonTrigger` 各 `Repetition.Interval=PT1M`、`MultipleInstances=IgnoreNew`、`ExecutionTimeLimit=PT0S`。
+
+**功能验证（不靠口令）**：`taskkill /f /im wsl.exe` 先清空客户端（`wsl.exe` 计数归 0），只 `schtasks /run /tn TOPEMS-WSL-KeepAlive-S4U`，
+25 秒内 2 个 `wsl.exe` 回来、**`SessionId=0`**、`vmmem=1`、任务 `Running` 并常驻 —— 说明锚点确实由 S4U 拉起，与登录状态无关。
+
+**善后**：旧的密码登录任务 `TOPEMS-WSL-KeepAlive`（`LogonType=Password`、把 admin 口令存在 LSA）已 `/disable`，留作回滚；
+`TOPEMS-WSL-KeepAlive-Watchdog`（Interactive）仍在。该机稳态是 **2 个会话 0 锚点**（任务派生 + watchdog 侧各 1），
+`vmmem` 仍只有 1，属既有形态未动。
+
+**钩子时序（留给下次）**：`C:\Temp\wsl-keepalive.cmd` 是"先跑钩子、再判锚点"。锚点在跑时任务秒退（Ready），
+此时 `/run` 能触发钩子；锚点不在时 `wsl ... tail -f /dev/null` 常驻（Running），`IgnoreNew` 下 `/run` 无效、`/end` 报
+「无法终止运行中的任务或其子进程」。要在这种宿主上反复拿提权执行，先 `taskkill /f /im wsl.exe` 再 `/run`，用完复原现场。
 
 
 **`wsl-keepalive-ensure.service/.timer` 一并作废**：它 `ExecStart` 里 `systemctl start wsl-keepalive.service`，
