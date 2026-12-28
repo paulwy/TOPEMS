@@ -533,11 +533,75 @@ const noTierShadowOnSurface = {
   },
 };
 
+/**
+ * no-numeric-elevation：JSX 上不许用 `elevation={n}`（n ≥ 1）取 MUI 的数字档。
+ *
+ * 第 24~28 轮把 `boxShadow` 这条路从「写数字」收到「写语义令牌」：数字 → 档位 → 语义。
+ * 但 `<Paper elevation={2}>` 完全绕过 `sx`，走的是 Paper 的 `elevation` prop → `theme.shadows[n]`，
+ * 所以它是最后一条还能退回数字档的入口。存量 114 处：`{0}` 91 处（显式写「平面」，保留）、
+ * `{1}` 10 处、`{2}` 6 处、`{3}`/`{4}`/`{8}` 各 1 处、三元式 3 处。
+ *
+ * `{0}` 有意保留：它显式声明「这块面没有影子」，比不写更明确，也避免 Paper 的默认档。
+ * 判据只认能静态读出的数字字面量（含三元式/逻辑式的任一支），变量透传不报——那种情况
+ * 由调用方负责，报出来只会逼人加 eslint-disable。
+ */
+const noNumericElevation = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: '禁止 elevation={n≥1} 取数字档，改用 sx={{ boxShadow: var(--elevation-*) }}',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      numericElevation:
+        '不要用 elevation={n} 取数字档（{{ value }} 最终落到 theme.shadows[n]）：改成 sx 里写 boxShadow: var(--elevation-card / -card-flat / -panel / -control / -dropdown / -dialog)。elevation={0} 可以保留，用来显式声明「平面」。',
+    },
+  },
+  create(context) {
+    /** 返回命中的数字档（≥1），没有则 null。 */
+    function firstTier(node) {
+      if (!node) return null;
+      switch (node.type) {
+        case 'Literal':
+          return typeof node.value === 'number' && node.value >= 1 ? String(node.value) : null;
+        case 'ConditionalExpression':
+          return firstTier(node.consequent) || firstTier(node.alternate);
+        case 'LogicalExpression':
+          return firstTier(node.left) || firstTier(node.right);
+        case 'TSAsExpression':
+        case 'TSNonNullExpression':
+        case 'ParenthesizedExpression':
+          return firstTier(node.expression);
+        case 'UnaryExpression':
+          return node.operator === '-' ? null : firstTier(node.argument);
+        default:
+          return null;
+      }
+    }
+
+    return {
+      JSXAttribute(node) {
+        if (!node.name || node.name.name !== 'elevation') return;
+        const value = node.value;
+        if (!value || value.type !== 'JSXExpressionContainer') return;
+        const tier = firstTier(value.expression);
+        if (tier) {
+          context.report({ node, messageId: 'numericElevation', data: { value: tier } });
+        }
+      },
+    };
+  },
+};
+
 module.exports = {
   rules: {
     'no-numeric-shadow': noNumericShadow,
     'no-tier-shadow-hover': noTierShadowHover,
     'no-tier-shadow-on-surface': noTierShadowOnSurface,
+    'no-numeric-elevation': noNumericElevation,
     'no-hardcoded-colors': noHardcodedColors,
     'no-hardcoded-hex': noHardcodedHex,
     'no-hardcoded-spacing': noHardcodedSpacing,
@@ -551,6 +615,7 @@ module.exports = {
         'topems-design/no-numeric-shadow': 'error',
         'topems-design/no-tier-shadow-hover': 'error',
         'topems-design/no-tier-shadow-on-surface': 'error',
+        'topems-design/no-numeric-elevation': 'error',
       },
     },
   },

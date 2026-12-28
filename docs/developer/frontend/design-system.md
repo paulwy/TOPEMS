@@ -144,7 +144,7 @@ npx tsx scripts/generate-tokens.ts
 `theme/theme.ts` 在 `MuiCard / MuiDialog / MuiPopover / MuiMenu / MuiDrawer / MuiTooltip` 的
 `styleOverrides` 里各钉一次，业务组件不再自行挑档位。
 
-两条 eslint 门禁：
+四条 eslint 门禁：
 
 1. `topems-design/no-numeric-shadow`：禁止 MUI 数字阶梯（`boxShadow: 1`、`theme.shadows[n]`）。
 2. `topems-design/no-tier-shadow-hover`：`&:hover` 里禁止按档位取（`shadows.xs/sm/md/lg/2xl`），
@@ -161,9 +161,17 @@ npx tsx scripts/generate-tokens.ts
    （`--elevation-control`）两处；`MuiPaper` / `MuiIconButton` **没有** boxShadow 覆盖，
    删掉 `sx.boxShadow` 只会回落成 MUI `elevation` 数字档。所以这条规则的语义是
    「必须显式写语义令牌」，不是「theme 会替你补」。这条规则的正反例固定在
-   `apps/web/src/__tests__/eslintRuleNoTierShadowOnSurface.test.ts`（RuleTester，5 正 5 反）。
+   `apps/web/src/__tests__/eslintRuleNoTierShadowOnSurface.test.ts`（RuleTester，6 正 10 反）。
+4. `topems-design/no-numeric-elevation`：JSX 上禁止 `elevation={n}`（n ≥ 1）。它是 `boxShadow`
+   收口之后**唯一还能退回数字档的入口**——`<Paper elevation={2}>` 走的是 Paper 的 prop →
+   `theme.shadows[2]`，完全绕过 `sx`。存量 113 处（另有 `theme.ts` 注释里一处字样）：`{0}` 91 处**保留**（显式声明「平面」），
+   其余 22 处（`{1}` 10 / `{2}` 6 / `{3}`·`{4}`·`{8}` 各 1 / 三元式 3）第 29 轮已改成
+   `sx` 里的语义令牌：设计器三块面板 → `-panel`、画布节点与模块磁贴的选中态 → `-card` /
+   `-card-flat`、搜索下拉 → `-dropdown`、底部标签栏 → `-panel`、移动端顶栏与页内块 →
+   `-card-flat`。判据只认能静态读出的数字字面量（含三元式/逻辑式任一支），变量透传不报；
+   正反例固定在 `apps/web/src/__tests__/eslintRuleNoNumericElevation.test.ts`（RuleTester，5 正 6 反）。
 
-`theme.shadows` 的 0..24 阶梯仍在（MUI 内部按 `elevation={n}` 取），但修正了两处错位：
+`theme.shadows` 的 0..24 阶梯仍在（MUI 内部按 `elevation={n}` 取；业务代码已不再写 `n ≥ 1`），但修正了两处错位：
 下标 8（Menu / Popover / Select / Autocomplete 的默认档）原本映射到 `inner`，而内阴影在浮层上
 等于「没有影子」，现为 `md`；`inner` 不再占任何抬升档位，凹陷面只能用 `--elevation-inner` 显式写。
 门禁：`apps/web/src/__tests__/elevationSemanticsTheme.test.ts`。
