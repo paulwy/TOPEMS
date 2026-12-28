@@ -919,7 +919,7 @@ pub async fn adjust_inventory(
             $1, $2, $3, $4, $5, 'inventory_discrepancy',
             NULL, $6, $7, $8,
             $9, $10, $11, $12,
-            'completed', $13, $14, $15, $14, $14
+            'completed', $13, $14, $15, $16, $16
         )
         "#
     ))
@@ -954,6 +954,7 @@ pub async fn adjust_inventory(
             abs_qty
         ),
     })
+    .bind(now)
     .execute(&mut **txn)
     .await;
     if let Err(e) = movement_result {
