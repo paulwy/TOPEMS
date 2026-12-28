@@ -36,9 +36,13 @@ while IFS=$'\t' read -r name ts; do
   [ -n "$name" ] && created_of["$name"]="$ts"
 done < <(docker inspect -f '{{.Name}}{{"\t"}}{{.CreatedAt}}' "${vols[@]}" 2>/dev/null)
 
-# 一次 inspect 取全部容器引用的卷名
-refs=$(docker inspect -f '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}}{{"\n"}}{{end}}{{end}}' \
-         $(docker ps -aq 2>/dev/null) 2>/dev/null | sort -u)
+# 一次 inspect 取全部容器引用的卷名（容器 id 走数组，避免未加引号的命令替换）
+mapfile -t ctrs < <(docker ps -aq 2>/dev/null)
+refs=""
+if [ ${#ctrs[@]} -gt 0 ]; then
+  refs=$(docker inspect -f '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}}{{"\n"}}{{end}}{{end}}' \
+           "${ctrs[@]}" 2>/dev/null | sort -u)
+fi
 
 now=$(date +%s)
 keep_ref=0; keep_young=0; unknown=0
