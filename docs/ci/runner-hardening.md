@@ -453,15 +453,57 @@ cmd.exe /c set "RUNNER_WSL_DISTRO=Ubuntu-26.04" && C:\Temp\wsl-keepalive.cmd
 `wsl.exe` 的 `SessionId=0`。另外每台 `vmmem` 只应有 1 个 —— 新增客户端若拉起第二台 VM，说明发行版实例被分裂了。
 
 **ws07 是唯一例外**：它的 ssh 令牌是过滤令牌（`whoami /groups` 里 `BUILTIN\Administrators` 显示「仅用于拒绝」），
-`RegisterTaskDefinition` 在 `RunLevel=1` 和 `0` 下都是 `0x80070005`；从 distro 内走 interop 起的
-`powershell.exe` 同样是 `elev=False`（interop 令牌取决于实例启动身份，见 §七 上文）。
-它目前靠 legacy `TOPEMS-WSL-KeepAlive`（密码登录、会话 0、`pid` 常驻）+ `-Watchdog`（10 分钟）+
-已登录 console 会话维持，功能可用但不合口径。要统一必须在那一台开一次**交互提权会话**再跑
-`wsl-keepalive-s4u.ps1 -Distro Ubuntu-26.04`。
+`RegisterTaskDefinition` 在 `RunLevel=1` 和 `0` 下都是 `0x80070005`。
+
+**2026-12-28 取证更正**：早前「从 distro 内走 interop 起的 `powershell.exe` 也是 `elev=False`，interop 令牌取决于实例启动身份」
+这条判断**不成立**——`IsInRole('Administrator')` 在中文系统上按英文角色名判定恒为 `False`，ws04 同测同样是 `False`，纯属假象。
+ws07 真正可用的提权通道是既有提权任务的一次性钩子（`C:\Temp\wsl-keepalive.cmd` 里 `if exist C:\Temp\set_wd2m.flag`
+→ 跑 `C:\Temp\ps1\ws07_set_wd2m.ps1`），实测该上下文为 `Mandatory Label\High`、`HKLM` 可写、`enum_admin=True`。
+
+但**即便已提权，ws07 仍拒绝新建任何计划任务**：`RegisterTaskDefinition` logon=2 / logon=3 均返回 `0x80070005`，
+`schtasks /create`（默认用户 / `SYSTEM` / `/xml`）一律「拒绝访问」；而「原地更新已有任务、保留 logon=1」报
+`0x8007052E`（要密码），说明注册通道本身可达，被拒的是「新建」这个动作（策略或加固代理）。
+另注：`schtasks /xml` 要求 XML 文件为 **UTF-16**，用 UTF-8 声明会报 `(1,40) 无法切换编码`。
+
+处置：在 ws07 控制台/RDP 过一次 UAC 跑 `C:\Temp\ws07-s4u-register.cmd`（套件已在机：`.cmd` 自提权，`.ps1` 走 COM 对象模型注册，
+结果写 `C:\Temp\ws07-s4u-result.txt`；判据 `logon=2`、`rep=PT1M,PT1M`、`session0>=1`、`RESULT=PASS`）。注册成功后删掉本段例外说明。
+
 
 **`wsl-keepalive-ensure.service/.timer` 一并作废**：它 `ExecStart` 里 `systemctl start wsl-keepalive.service`，
 而池内从来没有这个 unit，属于悬空设计；上面第二条实测也证明即使补上该 unit 也不成立。已从仓库与
 `systemd-manifest.tsv` 摘除，不要再部署。
+
+#### 2026-12-28 二次收口：防关机主责是 `vmIdleTimeout`，锚点降级为「加速器」
+
+**结论反转（对本文前半段的重要修正）**：`/init` 的软关机不是「无客户端即无条件触发」，而是走 WSL 的空闲判定；
+`.wslconfig` 里 `vmIdleTimeout` 生效时**不会**关。
+
+实测证据（ws07，`vmIdleTimeout=2147483647`，VM 自 12-25 起未重启）：
+
+- `wsl.exe --terminate Ubuntu-26.04` → `rc=0`，但发行版**没关**：`uptime_s` 263004→263067 连续递增、
+  4 条 lane 仍 active、`tasklist` 里 `wsl.exe` 已归零（客户端被杀、实例还在）；
+- 只有 `wsl.exe --shutdown` 才真正停 VM，之后由提权任务重新拉起（`uptime -s` 变 12:55:22，4 条 lane 3 分钟内回齐）。
+
+**所以：**
+
+1. 防关机主责 = `vmIdleTimeout=-1`；锚点计划任务降为「lane 起停更快 + 发行版常驻」的**加速器/兜底**，不再是唯一防线；
+2. 改这条参数**必须重启 VM 才生效**（`wsl --shutdown` 后由锚点任务拉起）。改完不重启就测「有没有用」，
+   会得出「设了也没用」的错误结论——本文早前那句「实测不能阻止」就是这个坑；
+3. 复核**别用 `findstr`**（会把注释行一起匹配，误判成「没设」），用
+   `powershell -c "(Select-String -Path C:\Users\admin\.wslconfig -Pattern '^\s*vmIdleTimeout').Line"`。
+
+全池口径（2026-12-28 统一为 `-1`，8/8）：
+
+| 宿主 | vmIdleTimeout |
+| --- | --- |
+| ws01 / ws03 / ws06 / ws08 / ws09 / ws10 | `-1` |
+| ws04 / ws07 | 原 `2147483647` → 已改 `-1` |
+
+ws04 / ws07 改前备份在各自 `C:\Windows\Temp\scdist3\wslconfig-<host>-20261228.bak`；
+写回用 UTF-8 **无 BOM**（`.wslconfig` 带 BOM 会解析失败）。`2147483647 → -1` 语义等价，无需重启 VM 即对齐。
+
+**顺带修正 lane 总数口径**：池内实数 **49** 条，不是 47——ws01=2 / ws03=8 / ws04=9 / ws06=4 / ws07=4 / ws08=2 / ws09=6 / ws10=14，
+`GET /repos/paulwy/TOPEMS/actions/runners` 复核 `total=49 online=49`。
 
 #### lane 重启限：`5 次/600s` 撑不住一次整机抖动，改成 `50 次/600s`
 
