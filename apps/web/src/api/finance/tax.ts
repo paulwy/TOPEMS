@@ -1,6 +1,14 @@
 import { apiClient } from '../client';
 import type { ApiResponse } from '../client';
 
+/**
+ * 金额/税率字段在 API 边界的类型：后端对应列已转 `numeric(18,4)`，
+ * Rust 侧为 `rust_decimal::Decimal`，出参是十进制字符串（契约见
+ * `docs/developer/standards/money-type-convention.md` §3.3）；历史接口可能仍是数字。
+ * 任何数值运算/比较前先解析为 number，避免字符串 `+` 拼接或字典序比较。
+ */
+export type Money = string | number;
+
 type TaxFormType = 'VAT' | 'CIT' | 'PIT' | 'STAMP' | 'CUSTOMS' | 'OTHER';
 type TaxFormStatus = 'draft' | 'pending' | 'submitted' | 'approved' | 'rejected' | 'amended';
 type TaxScenarioType = 'forecast' | 'optimization' | 'comparison' | 'what-if';
@@ -12,7 +20,7 @@ interface TaxForm {
   tax_period: string;
   jurisdiction?: string;
   status: TaxFormStatus;
-  total_tax?: number;
+  total_tax?: Money;
   currency?: string;
   submitted_at?: string;
   approved_at?: string;
@@ -42,10 +50,10 @@ interface TaxSummary {
   forms_submitted: number;
   forms_approved: number;
   forms_pending: number;
-  total_tax_amount: number;
-  total_credits: number;
-  total_payable: number;
-  by_type: Record<TaxFormType, { count: number; amount: number }>;
+  total_tax_amount: Money;
+  total_credits: Money;
+  total_payable: Money;
+  by_type: Record<TaxFormType, { count: number; amount: Money }>;
   generated_at: string;
 }
 
@@ -53,19 +61,19 @@ interface TaxSchedule {
   upcoming: Array<{
     form_type: TaxFormType;
     due_date: string;
-    amount_estimate?: number;
+    amount_estimate?: Money;
     entity?: string;
   }>;
   overdue: Array<{
     form_type: TaxFormType;
     due_date: string;
     days_overdue: number;
-    amount_due?: number;
+    amount_due?: Money;
   }>;
   by_month: Array<{
     month: string;
-    total_due: number;
-    total_paid: number;
+    total_due: Money;
+    total_paid: Money;
     status: 'on_track' | 'at_risk' | 'overdue';
   }>;
 }
@@ -73,7 +81,7 @@ interface TaxSchedule {
 interface TaxCalculateRequest {
   form_type: TaxFormType;
   tax_period?: string;
-  amount: number;
+  amount: Money;
   currency?: string;
   jurisdiction?: string;
   region?: string;
@@ -87,24 +95,24 @@ interface TaxRate {
   jurisdiction: string;
   region?: string;
   tax_type: TaxFormType;
-  bracket_min?: number;
-  bracket_max?: number;
-  rate: number;
+  bracket_min?: Money;
+  bracket_max?: Money;
+  rate: Money;
   description?: string;
   effective_from?: string;
   effective_to?: string;
 }
 
 interface TaxBreakdown {
-  gross_amount: number;
-  tax_free_amount: number;
-  taxable_amount: number;
-  rate: number;
-  tax_amount: number;
+  gross_amount: Money;
+  tax_free_amount: Money;
+  taxable_amount: Money;
+  rate: Money;
+  tax_amount: Money;
   breakdown: Array<{
     component: string;
-    rate: number;
-    amount: number;
+    rate: Money;
+    amount: Money;
   }>;
   jurisdiction: string;
   form_type: TaxFormType;
