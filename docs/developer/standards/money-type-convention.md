@@ -61,6 +61,7 @@ double precision → f64                       → f64（仅限比率/分数/阈
 - **禁止开启 `serde-float`，禁止用 `serde_with` 变体或 DTO 边界 `.to_f64()` 把金额出参改成 number**：`serde-float` 的实现是 `to_f64().unwrap()`，值超 f64 范围会 panic；且 `numeric(18,4)` 的 18 位总精度本就超出 f64 的 15–17 位有效十进制位，改回 number 等于把精度收口的收益在最后一步丢掉。
 - openapi 侧同口径：`utoipa` 只开 `decimal`，该 feature 把 `Decimal` 映射为 schema `String`；`decimal_float` 与之互斥且映射 `Number`，不得启用，也不得用 `value_type = "number"` 逐字段覆盖。前端 `apps/web/src/api/**` 的金额字段类型写 `number | string`，读值一律先经 `parseMoney()` 解析再参与运算（字符串直接做 `+` 会变成拼接）。
 - 入参：`Decimal` 的 `Deserialize` 走 `deserialize_any`，number 与字符串都接受，前端传十进制字面量即可；入参不强制改成字符串。
+- OpenAPI 表达：字段类型是 `Decimal`，utoipa 的 `decimal` feature 恒把 schema 标成 `string`；而入参实际 number/字符串双收，OpenAPI 表达不出这种联合类型。按 spec 生成客户端时一律按 `string` 处理，调用侧再按「入参双收」传值即可，不要据此把后端改成只能收字符串。
 - 比率/分数/阈值字段保持 `f64` 出参（列已迁 `numeric(18,4)` 的比率按 §2「列类型优先」以 `Decimal` 出参，序列化同金额走字符串）；增长率等派生比率在 `Decimal` 域算完，**最后一步**才转 `f64` 用于展示（参照 `financial_reports` 的 `decimal_growth_rate`）。
 
 ### 3.4 计算与边界
