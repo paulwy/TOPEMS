@@ -46,7 +46,7 @@ const StatCard: React.FC<StatCardProps> = ({
       <Box>
         <Box
           sx={{
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
             color: 'text.secondary',
           }}
         >
@@ -54,7 +54,7 @@ const StatCard: React.FC<StatCardProps> = ({
         </Box>
         <Box
           sx={{
-            fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+            fontSize: designTokens.typography.fontSize['2xl'],
             fontWeight: 700,
             color: valueColor,
           }}

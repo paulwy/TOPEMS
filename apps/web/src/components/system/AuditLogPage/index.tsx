@@ -249,7 +249,7 @@ const AuditLogPage: React.FC = () => {
           <Typography
             sx={{
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {row.ip_address || '-'}
@@ -273,7 +273,7 @@ const AuditLogPage: React.FC = () => {
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
                 color: 'error.main',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {row.error_message}
@@ -285,7 +285,7 @@ const AuditLogPage: React.FC = () => {
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {typeof row.request_details === 'string'

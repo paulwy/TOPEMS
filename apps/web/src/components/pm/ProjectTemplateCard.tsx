@@ -54,13 +54,13 @@ const ProjectTemplateCard: React.FC<ProjectTemplateCardProps> = ({ template, onS
           <div>
             <Typography
               variant='h6'
-              sx={{ fontSize: designTokens.typography.fontSize.scale['1.125rem'] }}
+              sx={{ fontSize: designTokens.typography.fontSize.lg }}
             >
               {template.name}
             </Typography>
             <p
               style={{
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: 'var(--text-secondary)',
               }}
             >
@@ -72,7 +72,7 @@ const ProjectTemplateCard: React.FC<ProjectTemplateCardProps> = ({ template, onS
       <CardContent sx={{ pt: 1 }}>
         <p
           style={{
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
             color: 'var(--text-secondary)',
             display: '-webkit-box',
             WebkitLineClamp: 2,
@@ -88,7 +88,7 @@ const ProjectTemplateCard: React.FC<ProjectTemplateCardProps> = ({ template, onS
             display: 'flex',
             alignItems: 'center',
             gap: 16,
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
             color: 'var(--text-secondary)',
             marginTop: 8,
           }}
@@ -123,7 +123,7 @@ const ProjectTemplateCard: React.FC<ProjectTemplateCardProps> = ({ template, onS
                 backgroundColor:
                   t.palette.mode === 'dark' ? alpha(t.palette.primary.main, 0.18) : 'primary.100',
                 color: t.palette.mode === 'dark' ? 'primary.300' : 'primary.700',
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
                 height: 24,
               })}
             />

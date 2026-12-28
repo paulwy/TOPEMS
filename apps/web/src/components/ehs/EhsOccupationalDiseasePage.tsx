@@ -208,7 +208,7 @@ const EhsOccupationalDiseasePage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'slate.600',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {i18n.t('pages.ehs_occupational_disease_page.k0')}
@@ -244,7 +244,7 @@ const EhsOccupationalDiseasePage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'slate.600',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {i18n.t('pages.ehs_occupational_disease_page.k1')}
@@ -280,7 +280,7 @@ const EhsOccupationalDiseasePage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'slate.600',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {i18n.t('pages.ehs_occupational_disease_page.k2')}
@@ -316,7 +316,7 @@ const EhsOccupationalDiseasePage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'slate.600',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {i18n.t('pages.ehs_occupational_disease_page.k3')}
@@ -361,7 +361,7 @@ const EhsOccupationalDiseasePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_occupational_disease_page.k4')}
@@ -373,7 +373,7 @@ const EhsOccupationalDiseasePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_occupational_disease_page.k5')}
@@ -385,7 +385,7 @@ const EhsOccupationalDiseasePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_occupational_disease_page.k6')}
@@ -397,7 +397,7 @@ const EhsOccupationalDiseasePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_occupational_disease_page.k7')}
@@ -409,7 +409,7 @@ const EhsOccupationalDiseasePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_occupational_disease_page.k8')}
@@ -421,7 +421,7 @@ const EhsOccupationalDiseasePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_occupational_disease_page.k9')}
@@ -438,7 +438,7 @@ const EhsOccupationalDiseasePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_occupational_disease_page.k10')}
@@ -450,7 +450,7 @@ const EhsOccupationalDiseasePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_occupational_disease_page.k11')}
@@ -462,7 +462,7 @@ const EhsOccupationalDiseasePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_occupational_disease_page.k12')}
@@ -474,7 +474,7 @@ const EhsOccupationalDiseasePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_occupational_disease_page.k13')}
@@ -496,7 +496,7 @@ const EhsOccupationalDiseasePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_occupational_disease_page.k14')}
@@ -518,7 +518,7 @@ const EhsOccupationalDiseasePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_occupational_disease_page.k15')}

@@ -576,7 +576,7 @@ const DocumentCenterPage: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               gap: 0.5,
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             <Box

@@ -304,6 +304,12 @@ fontFamily: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe U
 
 任何元素的 `sx` / `style` 里连**静置**阴影也不要再手写档位：`topems-design/no-tier-shadow-on-surface`（第 28 轮起覆盖全部元素，`Box` / `div` 与 `style` 属性同样在内）
 
+字号同理：`designTokens.typography.fontSize.xs|sm|base|lg|xl|2xl|3xl|4xl|5xl|6xl` 是唯一语义刻度
+（同时也产出 `--font-size-*`），**不要**再写 `fontSize.scale['0.875rem']` 这种按 rem 取值的写法
+（`topems-design/no-rem-keyed-font-size` 守着；只有刻度外的精细值如 `0.7rem` 允许留在 scale 桶里）。
+注意 `var(--text-xs..4xl)` 是另一套**紧凑刻度**（11/12/14/16/18/20/24/32/48），只给 redesign 页面的
+CSS module 用，与 `--font-size-*` 同名不同值，混用会差 1–2px。
+
 `<Paper elevation={2}>` 这类 prop 写法同理：`topems-design/no-numeric-elevation` 禁止 `elevation={n}`（n ≥ 1），它绕过 `sx` 直接落到 `theme.shadows[n]`。`elevation={0}` 保留——显式声明「这块面没有影子」。
 会把 `Card` / `MuiCard` / `Paper` / `IconButton` 的 `sx.boxShadow: designTokens.shadows.*` 判红。
 

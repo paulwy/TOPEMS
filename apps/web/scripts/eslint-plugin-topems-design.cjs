@@ -596,12 +596,88 @@ const noNumericElevation = {
   },
 };
 
+/**
+ * no-rem-keyed-font-size：不许再按 rem 字符串取「已有语义名」的字号。
+ *
+ * 设计系统里字号有两层：语义键（`designTokens.typography.fontSize.xs|sm|base|…`，同时产出
+ * `--font-size-*`）和兼容桶 `fontSize.scale['0.875rem']`。兼容桶的键是精确 rem 值，读起来
+ * 只是「14px」，看不出这一档在体系里叫 `sm`、也看不出它和 `--font-size-sm` 是同一档；
+ * 第 30 轮之前全仓 626 处字号都走这个桶，语义键只占 22 处。
+ *
+ * 规则只锁「刻度内的值」（0.75 / 0.875 / 1 / 1.125 / 1.25 / 1.5 / 1.875 / 2.25 / 3 / 3.75rem）：
+ * 这些值都有等值语义键，按 rem 取等于绕开命名。刻度外的精细值（0.7rem = 11.2px、
+ * 0.65rem = 10.4px 这类密集表格/徽标用值）**放行**——它们本来就没有语义名，也只能这样写。
+ */
+const noRemKeyedFontSize = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        '禁止用 fontSize.scale[\'<刻度内 rem>\'] 取字号，改用 designTokens.typography.fontSize.<语义键>',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      remKeyed:
+        "字号 {{ rem }} 已有语义键 {{ name }}（同值），不要在 fontSize.scale 里按 rem 字符串取：改用 designTokens.typography.fontSize.{{ name }}。刻度外的精细值（如 0.7rem）仍可走 scale。",
+    },
+  },
+  create(context) {
+    const SEMANTIC = {
+      '0.75rem': 'xs',
+      '0.875rem': 'sm',
+      '1rem': 'base',
+      '1.125rem': 'lg',
+      '1.25rem': 'xl',
+      '1.5rem': '2xl',
+      '1.875rem': '3xl',
+      '2.25rem': '4xl',
+      '3rem': '5xl',
+      '3.75rem': '6xl',
+    };
+
+    /** `designTokens.typography.fontSize.scale` 这个 MemberExpression 的判定。 */
+    function isFontSizeScale(node) {
+      if (!node || node.type !== 'MemberExpression') return false;
+      if (node.computed) return false;
+      if (!node.property || node.property.name !== 'scale') return false;
+      let cur = node.object;
+      const parts = [];
+      while (cur && cur.type === 'MemberExpression' && !cur.computed) {
+        parts.unshift(cur.property.name);
+        cur = cur.object;
+      }
+      if (cur && cur.type === 'Identifier') parts.unshift(cur.name);
+      return parts.join('.') === 'designTokens.typography.fontSize';
+    }
+
+    return {
+      MemberExpression(node) {
+        if (!node.computed) return;
+        if (!isFontSizeScale(node.object)) return;
+        const prop = node.property;
+        if (!prop || prop.type !== 'Literal' || typeof prop.value !== 'string') return;
+        const name = SEMANTIC[prop.value];
+        if (!name) return;
+        context.report({
+          node,
+          messageId: 'remKeyed',
+          data: { rem: prop.value, name },
+        });
+      },
+    };
+  },
+};
+
 module.exports = {
   rules: {
     'no-numeric-shadow': noNumericShadow,
     'no-tier-shadow-hover': noTierShadowHover,
     'no-tier-shadow-on-surface': noTierShadowOnSurface,
     'no-numeric-elevation': noNumericElevation,
+    'no-rem-keyed-font-size': noRemKeyedFontSize,
     'no-hardcoded-colors': noHardcodedColors,
     'no-hardcoded-hex': noHardcodedHex,
     'no-hardcoded-spacing': noHardcodedSpacing,
@@ -616,6 +692,7 @@ module.exports = {
         'topems-design/no-tier-shadow-hover': 'error',
         'topems-design/no-tier-shadow-on-surface': 'error',
         'topems-design/no-numeric-elevation': 'error',
+        'topems-design/no-rem-keyed-font-size': 'error',
       },
     },
   },

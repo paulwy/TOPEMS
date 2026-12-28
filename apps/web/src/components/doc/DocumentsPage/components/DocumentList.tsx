@@ -340,7 +340,7 @@ const DocumentList: React.FC<DocumentListProps> = ({
                       style={{
                         padding: `${designTokens.spacing.md} ${designTokens.spacing.lg}px`,
                         textAlign: 'left',
-                        fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                        fontSize: designTokens.typography.fontSize.xs,
                         fontWeight: 500,
                         color: theme.palette.text.secondary,
                         textTransform: 'uppercase',
@@ -353,7 +353,7 @@ const DocumentList: React.FC<DocumentListProps> = ({
                       style={{
                         padding: `${designTokens.spacing.md} ${designTokens.spacing.lg}px`,
                         textAlign: 'left',
-                        fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                        fontSize: designTokens.typography.fontSize.xs,
                         fontWeight: 500,
                         color: theme.palette.text.secondary,
                         textTransform: 'uppercase',
@@ -366,7 +366,7 @@ const DocumentList: React.FC<DocumentListProps> = ({
                       style={{
                         padding: `${designTokens.spacing.md} ${designTokens.spacing.lg}px`,
                         textAlign: 'left',
-                        fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                        fontSize: designTokens.typography.fontSize.xs,
                         fontWeight: 500,
                         color: theme.palette.text.secondary,
                         textTransform: 'uppercase',
@@ -379,7 +379,7 @@ const DocumentList: React.FC<DocumentListProps> = ({
                       style={{
                         padding: `${designTokens.spacing.md} ${designTokens.spacing.lg}px`,
                         textAlign: 'left',
-                        fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                        fontSize: designTokens.typography.fontSize.xs,
                         fontWeight: 500,
                         color: theme.palette.text.secondary,
                         textTransform: 'uppercase',
@@ -435,7 +435,7 @@ const DocumentList: React.FC<DocumentListProps> = ({
                           style={{
                             padding: `${designTokens.spacing.md} ${designTokens.spacing.lg}px`,
                             whiteSpace: 'nowrap',
-                            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                            fontSize: designTokens.typography.fontSize.sm,
                             color: theme.palette.text.secondary,
                           }}
                         >
@@ -445,7 +445,7 @@ const DocumentList: React.FC<DocumentListProps> = ({
                           style={{
                             padding: `${designTokens.spacing.md} ${designTokens.spacing.lg}px`,
                             whiteSpace: 'nowrap',
-                            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                            fontSize: designTokens.typography.fontSize.sm,
                             color: theme.palette.text.secondary,
                           }}
                         >
@@ -455,7 +455,7 @@ const DocumentList: React.FC<DocumentListProps> = ({
                           style={{
                             padding: `${designTokens.spacing.md} ${designTokens.spacing.lg}px`,
                             whiteSpace: 'nowrap',
-                            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                            fontSize: designTokens.typography.fontSize.sm,
                             fontWeight: 500,
                           }}
                         >
@@ -527,7 +527,7 @@ const DocumentList: React.FC<DocumentListProps> = ({
                           style={{
                             padding: `${designTokens.spacing.md} ${designTokens.spacing.lg}px`,
                             whiteSpace: 'nowrap',
-                            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                            fontSize: designTokens.typography.fontSize.sm,
                             color: theme.palette.text.secondary,
                           }}
                         >
@@ -537,7 +537,7 @@ const DocumentList: React.FC<DocumentListProps> = ({
                           style={{
                             padding: `${designTokens.spacing.md} ${designTokens.spacing.lg}px`,
                             whiteSpace: 'nowrap',
-                            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                            fontSize: designTokens.typography.fontSize.sm,
                             color: theme.palette.text.secondary,
                           }}
                         >
@@ -547,7 +547,7 @@ const DocumentList: React.FC<DocumentListProps> = ({
                           style={{
                             padding: `${designTokens.spacing.md} ${designTokens.spacing.lg}px`,
                             whiteSpace: 'nowrap',
-                            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                            fontSize: designTokens.typography.fontSize.sm,
                             fontWeight: 500,
                           }}
                         >

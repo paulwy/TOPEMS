@@ -345,7 +345,7 @@ const MobileWorkbenchPage: React.FC = () => {
                 width: 48,
                 height: 48,
                 bgcolor: 'action.disabledBackground',
-                fontSize: designTokens.typography.fontSize.scale['1rem'],
+                fontSize: designTokens.typography.fontSize.base,
               }}
             >
               {displayName.charAt(0) || 'U'}
@@ -514,7 +514,7 @@ const MobileWorkbenchPage: React.FC = () => {
                       </Badge>
                       <Typography
                         variant='caption'
-                        sx={{ fontSize: designTokens.typography.fontSize.scale['0.75rem'] }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                       >
                         {action.label}
                       </Typography>

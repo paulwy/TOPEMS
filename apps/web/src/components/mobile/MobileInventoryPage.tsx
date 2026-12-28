@@ -272,7 +272,7 @@ const MobileInventoryPage: React.FC = () => {
         sx={{
           '& .MuiTab-root': {
             minHeight: 44,
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
           },
         }}
       >

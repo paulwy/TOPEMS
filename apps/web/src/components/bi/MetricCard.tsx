@@ -370,7 +370,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
                 fontWeight: 500,
                 marginBottom: 0.5,
                 letterSpacing: '0.05em',
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
                 textTransform: 'uppercase',
               }}
             >
@@ -394,7 +394,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
                   sx={{
                     color: 'text.secondary',
                     fontWeight: 600,
-                    fontSize: designTokens.typography.fontSize.scale['1rem'],
+                    fontSize: designTokens.typography.fontSize.base,
                   }}
                 >
                   {unit}
@@ -405,7 +405,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
                   variant='body2'
                   sx={{
                     color: 'text.secondary',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {suffix}
@@ -491,7 +491,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
                 sx={{
                   fontWeight: 700,
                   color: getTrendColor(),
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {change !== undefined ? `${change > 0 ? '+' : ''}${change}%` : '——'}

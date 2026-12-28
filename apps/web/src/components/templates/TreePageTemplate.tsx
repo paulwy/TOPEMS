@@ -438,7 +438,7 @@ export const TreePageTemplate: React.FC<TreePageTemplateProps> = ({
                 label={node.children?.length}
                 sx={{
                   height: 20,
-                  fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                  fontSize: designTokens.typography.fontSize.xs,
                   bgcolor: isSelected ? nodeAccentColor || 'primary.main' : 'var(--surface-3)',
                   color: isSelected ? 'var(--color-primary-foreground)' : 'text.secondary',
                 }}

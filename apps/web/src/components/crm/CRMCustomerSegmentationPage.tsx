@@ -201,7 +201,7 @@ const CRMCustomerSegmentationPage: React.FC = () => {
                 p: 1.5,
                 bgcolor: 'var(--surface-2)',
                 borderRadius: 'var(--radius-sm, 4px)',
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
                 overflow: 'auto',
                 whiteSpace: 'pre-wrap',
                 wordBreak: 'break-all',

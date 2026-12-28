@@ -113,7 +113,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
             minHeight: 36,
             '& .MuiTab-root': {
               minHeight: 36,
-              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+              fontSize: designTokens.typography.fontSize.xs,
             },
           }}
         >

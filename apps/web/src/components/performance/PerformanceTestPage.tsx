@@ -536,7 +536,7 @@ const PerformanceTestPage: React.FC = () => {
                 color: `${designTokens.colors.common.white}`,
                 maxWidth: '600px',
                 margin: '0 auto',
-                fontSize: designTokens.typography.fontSize.scale['1rem'],
+                fontSize: designTokens.typography.fontSize.base,
               }}
             >
               {i18n.t('pages.performance_test_page.k1')}
@@ -550,7 +550,7 @@ const PerformanceTestPage: React.FC = () => {
                 background: 'var(--surface-2)',
                 color: `${designTokens.colors.common.white}`,
                 borderRadius: '20px',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
               className={!renderComplete ? 'animate-pulse' : ''}
             >
@@ -625,7 +625,7 @@ const PerformanceTestPage: React.FC = () => {
                   <span
                     style={{
                       fontWeight: 600,
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'var(--text-secondary)',
                     }}
                   >
@@ -635,7 +635,7 @@ const PerformanceTestPage: React.FC = () => {
                 <div
                   style={{
                     fontWeight: 700,
-                    fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+                    fontSize: designTokens.typography.fontSize['2xl'],
                     marginBottom: '0.25rem',
                     color: 'var(--text-primary)',
                   }}
@@ -644,7 +644,7 @@ const PerformanceTestPage: React.FC = () => {
                 </div>
                 <div
                   style={{
-                    fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                    fontSize: designTokens.typography.fontSize.xs,
                     color: 'var(--text-secondary)',
                   }}
                 >
@@ -670,7 +670,7 @@ const PerformanceTestPage: React.FC = () => {
               <div
                 style={{
                   fontWeight: 600,
-                  fontSize: designTokens.typography.fontSize.scale['1.125rem'],
+                  fontSize: designTokens.typography.fontSize.lg,
                   marginBottom: '1rem',
                   color: 'var(--text-primary)',
                 }}
@@ -687,7 +687,7 @@ const PerformanceTestPage: React.FC = () => {
                 <div>
                   <div
                     style={{
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'var(--text-secondary)',
                     }}
                   >
@@ -698,7 +698,7 @@ const PerformanceTestPage: React.FC = () => {
                 <div>
                   <div
                     style={{
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'var(--text-secondary)',
                     }}
                   >
@@ -711,7 +711,7 @@ const PerformanceTestPage: React.FC = () => {
                 <div>
                   <div
                     style={{
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'var(--text-secondary)',
                     }}
                   >
@@ -724,7 +724,7 @@ const PerformanceTestPage: React.FC = () => {
                 <div>
                   <div
                     style={{
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'var(--text-secondary)',
                     }}
                   >
@@ -753,7 +753,7 @@ const PerformanceTestPage: React.FC = () => {
                     borderRadius: '8px',
                     fontWeight: 600,
                     cursor: 'pointer',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {i18n.t('pages.performance_test_page.k4')}
@@ -773,7 +773,7 @@ const PerformanceTestPage: React.FC = () => {
                     borderRadius: '8px',
                     fontWeight: 600,
                     cursor: 'pointer',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {i18n.t('pages.performance_test_page.k5')}
@@ -785,7 +785,7 @@ const PerformanceTestPage: React.FC = () => {
           <div style={{ marginTop: designTokens.spacing['2xl'], textAlign: 'center' }}>
             <div
               style={{
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: `${designTokens.colors.common.white}`,
               }}
             >

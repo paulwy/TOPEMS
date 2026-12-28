@@ -260,7 +260,7 @@ const BarcodePage: React.FC = () => {
                     variant='body2'
                     sx={{
                       color: 'text.secondary',
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                     }}
                   >
                     {card.label}
@@ -312,7 +312,7 @@ const BarcodePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.barcode_page.k8')}
@@ -324,7 +324,7 @@ const BarcodePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.barcode_page.k9')}
@@ -336,7 +336,7 @@ const BarcodePage: React.FC = () => {
                 px: 1,
                 py: 0.25,
                 borderRadius: 'var(--radius-sm, 4px)',
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
                 fontWeight: 500,
                 bgcolor: bg,
                 color,
@@ -351,7 +351,7 @@ const BarcodePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.barcode_page.k10')}
@@ -363,7 +363,7 @@ const BarcodePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.barcode_page.k12')}
@@ -375,7 +375,7 @@ const BarcodePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.barcode_page.k13')}
@@ -387,7 +387,7 @@ const BarcodePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.barcode_page.k14')}
@@ -401,7 +401,7 @@ const BarcodePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.barcode_page.k15')}
@@ -417,7 +417,7 @@ const BarcodePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.barcode_page.k17')}
