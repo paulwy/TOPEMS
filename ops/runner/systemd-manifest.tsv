@@ -116,4 +116,23 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /usr/bin/systemctl	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh
 /usr/local/bin/systemctl-audit.sh	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh
 /usr/local/bin/systemctl-audit-install.sh	all	b0897317d639fc4846518c9411a1523f745f07fc99a97aaa602714813d7445fe	ops/runner/systemctl-audit-install.sh
-
+/mnt/c/ProgramData/topems/bin/wsl-keepalive.cmd	all	c65a744ee04b98f3e244dfe6b0c854f16b7cde4bd537cdbe902ed4cc4e58bb74	ops/runner/windows/shared/wsl-keepalive.cmd
+/mnt/c/ProgramData/topems/bin/wsl-keepalive-run.cmd	WS01,WS06,WS08,WS10	9ad4ffdf36c6ef413e8856ae7f416727d575fdcb631c759451a029ee7055d431	ops/runner/windows/shared/wsl-keepalive-run.cmd
+/mnt/c/ProgramData/topems/bin/wsl-idle-reload.ps1	WS03,WS04,WS07,WS08,WS10	1603591f84a1fdca903816dc7c9d2ccb127f6b5f27afe12f6b61fc5418578e10	ops/runner/windows/shared/wsl-idle-reload.ps1
+/mnt/c/ProgramData/topems/bin/runner-idle-maintain.ps1	WS04,WS07	466cfbf57d42291200e7fc6f139fee4cea3622c7e9b4270daeb517569face8c1	ops/runner/windows/shared/runner-idle-maintain.ps1
+/mnt/c/ProgramData/topems/bin/runner-idle-wait.ps1	WS04	713a2ac65d4b581670d3a10ff8fdbe2a15258033a0bd9b381dafe187c5347b02	ops/runner/windows/WS04/runner-idle-wait.ps1
+/mnt/c/ProgramData/topems/bin/runner-idle-wait.ps1	WS07	3fc53acecd8c8fdf360c4dd76609606f685ef3ff7fc7c16958c9094966899254	ops/runner/windows/WS07/runner-idle-wait.ps1
+/mnt/c/ProgramData/topems/bin/ws01-runner-health.ps1	WS01	363e006cc0489b648e456c6d8e64cc4ee7487b30a75d5a8f24c73420d2dc3196	ops/runner/windows/WS01/ws01-runner-health.ps1
+/mnt/c/ProgramData/topems/bin/ws01-runner-health.sh	WS01	5a779fe5e27d12ac79f7813ad74e67640df1c324ffcece5c0295c14d8d013c21	ops/runner/windows/WS01/ws01-runner-health.sh
+/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS01	b871e28e4a3d107b49dbb46d8dda283abb4a3f82075ea049d4971916979356c8	ops/runner/windows/WS01/wsl-watchdog.ps1
+/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS03	205cacea9b57561b2f5d8ae082e7377ef9dfbee72285c1bcb3322157a4c5847c	ops/runner/windows/WS03/wsl-watchdog.ps1
+/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS06	77e1016f89538f3b5c0cf682587d6bf70cdd2d2fd2a2b82dbe7565ad946be7cf	ops/runner/windows/WS06/wsl-watchdog.ps1
+/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS07	d69517f68544d41e63433b5f1216f7ac1fbc14d20f221f59dcec3017b1891885	ops/runner/windows/WS07/wsl-watchdog.ps1
+/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS08	849cbbe5abba45f77183b64364553774c5eb4f2f9253f870acfb9dd51ad7939b	ops/runner/windows/WS08/wsl-watchdog.ps1
+/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS10	5beb51198f9e74328c10d760e3e434eada58b82c895c0593fdac12e11e9bdea6	ops/runner/windows/WS10/wsl-watchdog.ps1
+/mnt/c/ProgramData/topems/bin/wsl-watchdog-v2.ps1	all	e9d20493cea7bfeebe52f250791cdd759c4d3817c9109f3051b27e5fe27108c1	ops/runner/windows/shared/wsl-watchdog.ps1
+/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS03	bac7400706a90f4d3494046d69623891ce39d62ffb5d21b74dbf277ae7525978	ops/runner/windows/WS03/window-reload-run.cmd
+/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS04	f3660f656571ea14f1d362eb071eb516fa5beae8b8be4f660496807eb1d8f36f	ops/runner/windows/WS04/window-reload-run.cmd
+/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS07	bac7400706a90f4d3494046d69623891ce39d62ffb5d21b74dbf277ae7525978	ops/runner/windows/WS07/window-reload-run.cmd
+/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS08	719be9d139f3b555f0dd8104f9315a0d4f01a0ab28eb1e6498325905dae90f12	ops/runner/windows/WS08/window-reload-run.cmd
+/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS10	719be9d139f3b555f0dd8104f9315a0d4f01a0ab28eb1e6498325905dae90f12	ops/runner/windows/WS10/window-reload-run.cmd

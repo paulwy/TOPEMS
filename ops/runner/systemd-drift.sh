@@ -15,6 +15,9 @@
 #   systemd-drift.sh --brief                  # 只列有问题的台
 #   systemd-drift.sh --local --quiet          # 有异常才输出（定时任务用）
 #
+# 采集 tag：F 指纹 / M 缺文件 / U 存在但读不了（ACL/9p/权限）/ T timer 清单
+# U 计入 missing 计数（状态仍 ok 会掩盖权限故障，故一律按异常处理）
+#
 # 状态文件：/var/lib/topems/systemd-drift.state（--local 时写，kv 一行，巡检可解析）
 # 退出码：0 全一致；1 存在 DRIFT / MISSING / EXTRA；2 基线缺失或主机不可达
 
@@ -75,12 +78,12 @@ while IFS=$'\t' read -r path hosts sha src; do
 done < "$MANIFEST"
 
 MY_HOST="$(hostname -s 2>/dev/null || hostname)"
-C_OK=0; C_D=(); C_M=(); C_E=()
+C_OK=0; C_D=(); C_M=(); C_U=(); C_E=()
 
 # 从 stdin 解析采集结果并比对（tag \t path \t sha）
 compare_host() {
   local h="$1" tag p s want
-  C_OK=0; C_D=(); C_M=(); C_E=()
+  C_OK=0; C_D=(); C_M=(); C_U=(); C_E=()
   while IFS=$'\t' read -r tag p s; do
     case "$tag" in
       F)
@@ -89,20 +92,23 @@ compare_host() {
         if [ "$s" = "$want" ]; then C_OK=$((C_OK+1))
         else C_D+=("$p  host=${s:0:12} want=${want:0:12} src=${EXP_SRC["$h:$p"]}"); fi ;;
       M) C_M+=("$p") ;;
+      U) C_U+=("$p") ;;
       T) [ -z "$p" ] && continue; [ -n "${KNOWN["$p"]:-}" ] || C_E+=("$p") ;;
     esac
   done
 }
 
 report_host() {   # $1=host
-  local h="$1" nb
-  nb=$(( ${#C_D[@]} + ${#C_M[@]} + ${#C_E[@]} ))
+  local h="$1" nb nu
+  nu=${#C_U[@]}
+  nb=$(( ${#C_D[@]} + ${#C_M[@]} + nu + ${#C_E[@]} ))
   if [ "$QUIET" -eq 1 ] && [ "$nb" -eq 0 ]; then return 0; fi
   if [ "$BRIEF" -eq 1 ] && [ "$nb" -eq 0 ]; then return 0; fi
-  printf '== %-4s == ok=%d drift=%d missing=%d extra=%d\n' "$h" "$C_OK" "${#C_D[@]}" "${#C_M[@]}" "${#C_E[@]}"
+  printf '== %-4s == ok=%d drift=%d missing=%d extra=%d\n' "$h" "$C_OK" "${#C_D[@]}" "$(( ${#C_M[@]} + nu ))" "${#C_E[@]}"
   local x
   for x in "${C_D[@]:-}"; do [ -n "$x" ] && echo "   DRIFT   $x"; done
   for x in "${C_M[@]:-}"; do [ -n "$x" ] && echo "   MISSING $x"; done
+  for x in "${C_U[@]:-}"; do [ -n "$x" ] && echo "   UNREAD  $x  （文件在但取不到指纹：ACL/权限/9p？）"; done
   for x in "${C_E[@]:-}"; do [ -n "$x" ] && echo "   EXTRA   $x  （$SYSD 下有、基线里没有的 timer）"; done
   return 0
 }
@@ -126,26 +132,26 @@ if [ "$LOCAL" -eq 1 ]; then
     exit 2
   fi
   loc_out=$(
-    ex=()
     for p in "${paths[@]}"; do
       case "$p" in
         /*) a="$p" ;;
         *)  a="$SYSD/$p" ;;
       esac
-      if [ -f "$a" ]; then ex+=("$a"); else printf 'M\t%s\t-\n' "$p"; fi
+      if [ ! -f "$a" ]; then
+        # /mnt/* 上 stat 失败多半是 9p 客户端身份不够（目录都看不见），报 U 更诚实
+        if [ "${a#/mnt/}" != "$a" ] && ! ls -1 "$(dirname "$a")" >/dev/null 2>&1; then printf 'U\t%s\t-\n' "$p"; else printf 'M\t%s\t-\n' "$p"; fi
+        continue
+      fi
+      # 单项取指纹：文件存在但读不了（ACL / 9p / 权限）必须报 U，不能静默丢行
+      s=$(sha256sum "$a" 2>/dev/null | cut -d' ' -f1)
+      if [ -n "${s:-}" ]; then printf 'F\t%s\t%s\n' "$p" "$s"; else printf 'U\t%s\t-\n' "$p"; fi
     done
-    if [ ${#ex[@]} -gt 0 ]; then
-      sha256sum "${ex[@]}" 2>/dev/null | while read -r s f; do
-        f="${f#$SYSD/}"
-        printf 'F\t%s\t%s\n' "$f" "$s"
-      done
-    fi
     ( cd "$SYSD" && ls -1 *.timer 2>/dev/null ) | grep -v '@' | sed 's/^/T\t/'
   )
   # 必须用 herestring 而不是管道：管道会让 compare_host 跑在子 shell，C_OK/C_D 赋值丢失
   compare_host "$MY_HOST" <<< "$loc_out"
 
-  write_state "$MY_HOST" "$C_OK" "${#C_D[@]}" "${#C_M[@]}" "${#C_E[@]}"
+  write_state "$MY_HOST" "$C_OK" "${#C_D[@]}" "$(( ${#C_M[@]} + ${#C_U[@]} ))" "${#C_E[@]}"
   report_host "$MY_HOST"
   nb=$(( ${#C_D[@]} + ${#C_M[@]} + ${#C_E[@]} ))
   [ "$nb" -gt 0 ] && exit 1
@@ -192,8 +198,7 @@ for entry in "${HOSTS[@]}"; do
   [ ${#paths[@]} -eq 0 ] && continue
 
   rscript=$(
-    echo 'ex=(); for p in '"${paths[*]}"'; do case "$p" in /*) a="$p" ;; *) a="'$SYSD'/$p" ;; esac; [ -f "$a" ] && ex+=("$a") || printf "M\t%s\t-\n" "$p"; done'
-    echo '[ ${#ex[@]} -gt 0 ] && sha256sum "${ex[@]}" 2>/dev/null | while read -r s f; do f="${f#'$SYSD'/}"; printf "F\t%s\t%s\n" "$f" "$s"; done'
+    echo 'for p in '"${paths[*]}"'; do case "$p" in /*) a="$p" ;; *) a="'$SYSD'/$p" ;; esac; if [ ! -f "$a" ]; then if [ "${a#/mnt/}" != "$a" ] && ! ls -1 "$(dirname "$a")" >/dev/null 2>&1; then printf "U\t%s\t-\n" "$p"; else printf "M\t%s\t-\n" "$p"; fi; continue; fi; s=$(sha256sum "$a" 2>/dev/null | cut -d" " -f1); if [ -n "$s" ]; then printf "F\t%s\t%s\n" "$p" "$s"; else printf "U\t%s\t-\n" "$p"; fi; done'
     echo 'cd '$SYSD' || { echo ERR-CDDIR; exit 3; }; ls -1 *.timer 2>/dev/null | grep -v "@" | sed "s/^/T\t/"'
   )
   out=$(printf '%s\n' "$rscript" | run_host "$kind" "$tgt" "$distro"); rc=$?
@@ -201,8 +206,8 @@ for entry in "${HOSTS[@]}"; do
 
   compare_host "$h" <<< "$out"
   T_OK=$((T_OK+C_OK)); T_DRIFT=$((T_DRIFT+${#C_D[@]}))
-  T_MISS=$((T_MISS+${#C_M[@]})); T_EXTRA=$((T_EXTRA+${#C_E[@]}))
-  nb=$(( ${#C_D[@]} + ${#C_M[@]} + ${#C_E[@]} ))
+  T_MISS=$((T_MISS+${#C_M[@]}+${#C_U[@]})); T_EXTRA=$((T_EXTRA+${#C_E[@]}))
+  nb=$(( ${#C_D[@]} + ${#C_M[@]} + ${#C_U[@]} + ${#C_E[@]} ))
   [ "$nb" -gt 0 ] && BAD_HOSTS=$((BAD_HOSTS+1))
   report_host "$h"
 done
