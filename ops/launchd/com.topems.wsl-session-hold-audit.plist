@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  每 30 分钟体检「WSL 宿主是否真有常驻客户端会话」（判据见 docs/ci/runner-hardening.md §七）。
+  macOS 的 /usr/local/bin 属 root（xingzhai 无 sudo），两个脚本装在 ~/bin：
+    mkdir -p ~/bin
+    install -m755 ops/runner/wsl-session-hold.sh  ~/bin/wsl-session-hold.sh
+    install -m755 scripts/ci/patrol-wsl-hold.sh   ~/bin/patrol-wsl-hold.sh
+    cp ops/launchd/com.topems.wsl-session-hold-audit.plist ~/Library/LaunchAgents/
+  产物（log / state / last-*.log）落 ~/Library/Logs/topems/patrol，不写进克隆目录。
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.wsl-session-hold-audit.plist
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.topems.wsl-session-hold-audit</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/xingzhai/bin/patrol-wsl-hold.sh</string>
+    </array>
+    <key>StartInterval</key>
+    <integer>1800</integer>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>WorkingDirectory</key>
+    <string>/Users/xingzhai/TOPEMS</string>
+    <!-- 巡检口径由这里注入，脚本只留同值兜底（换池只改这一处，不用改脚本）：
+         日志/状态落仓库外的 Library/Logs，避免宿主克隆里常驻未跟踪文件；宿主池含发行版差异。 -->
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATROL_DIR</key>
+        <string>/Users/xingzhai/Library/Logs/topems/patrol</string>
+        <key>WSL_HOLD_HOSTS</key>
+        <string>ws03:Ubuntu-26.04,ws04,ws06,ws07:Ubuntu-26.04,ws08,ws09,ws10</string>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>/tmp/topems-wsl-hold-audit.out</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/topems-wsl-hold-audit.err</string>
+</dict>
+</plist>
