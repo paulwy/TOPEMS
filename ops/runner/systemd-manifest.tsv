@@ -28,6 +28,8 @@ topems-codeload-upstream-refresh.service.d/zzz-timeout.conf	all	b43e8b85c89e73c7
 topems-codeload-upstream-refresh.timer	all	2d6b13986f37db865a92036ffacd0364cfee02c4056a57d1b7458d86b34a900e	ops/runner/topems-codeload-upstream-refresh.timer
 topems-flap-watch.service	WS04	7226111fb5c8cfb80f188f19ab1007d6e4dde14abce93ca91071875a986baa45	ops/runner/topems-flap-watch.service
 topems-flap-watch.timer	WS04	97e71e4f760468209f87b1d5b91af2de862c65b188338ccd74ec3b822738275b	ops/runner/topems-flap-watch.timer
+topems-hwmon.service	all	a1bfb5d80850dd57fa92c4f1740272a502ff091a52c6bc90790b2e8c7b2827e8	ops/runner/topems-hwmon.service
+topems-hwmon.timer	all	2760ad774c0476b492fbdce6d64b70e4d36dabbeb3c7b4251aa916f5e8460aa0	ops/runner/topems-hwmon.timer
 topems-label-reconcile.service	WS04	020d98320dbff080ea792f7a718eaf533ad17242223ae2f1078c43827fa3bfd4	ops/runner/topems-label-reconcile.service
 topems-label-reconcile.service.d/zzz-timeout.conf	WS04	b7f1c9bec89300fc97f4c8815a498ff35ec422e16e7e97ab8e3705c3bcddacc1	ops/runner/dropins/topems-label-reconcile.service.d/zzz-timeout.conf
 topems-label-reconcile.timer	WS04	3f524bc301416c8a7b7264558a09175892660d1f30967e32dccbd93429709923	ops/runner/topems-label-reconcile.timer
@@ -65,6 +67,7 @@ ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3
 /usr/local/bin/codeload-mirror-guard.sh	WS04	dbbd8e487467f44194fba3b939b6635d84dac7ebdb594ee962d0e6a2bfe9061a	ops/runner/codeload-mirror-guard.sh
 /usr/local/bin/codeload-warm.sh	WS04	985761f1af9ef7888bdc8f5028248467715f2e4c76e4b8e887ad8e4b1d52668f	ops/runner/codeload-warm.sh
 /usr/local/bin/docker-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	e96e166ed4fb263d543884f1fc34500211a27047251e9f104883c4a4df6a3164	ops/runner/docker-health.sh
+/usr/local/bin/hwmon-sample.sh	all	12a72932ca486ab6c555ebe39ce59ef90d294410df2e097dd9977ce26c06b87e	ops/runner/hwmon-sample.sh
 /usr/local/bin/runner-health-guard.sh	WS04	a8376b7197ae953ba4ced2ff08ac7b5e10e47403c52d9fc6aafaf2c59192b4ab	ops/runner/runner-health-guard.sh
 /usr/local/bin/runner-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	8f7cccf8001dfd2f7bc8ff88949fb5ba7412baa424f4d50347d987b8c40c0502	ops/runner/runner-health.sh
 /usr/local/bin/runner-lane-guard.sh	WS01,WS03,WS06,WS07,WS08,WS09,WS10	3070821d1f503f3202cd6d78361c42cbf1e54624684facab155e090e75df4142	ops/runner/runner-lane-guard.sh
