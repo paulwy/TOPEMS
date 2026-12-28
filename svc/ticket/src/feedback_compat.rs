@@ -360,11 +360,16 @@ pub async fn list_feedbacks(
             for arg in &args {
                 count_sqlx = count_sqlx.bind(arg);
             }
-            // 纯翻页计数：失败不影响条目内容，但必须显形。
-            let total = count_sqlx.fetch_one(&mut scope).await.unwrap_or_else(|e| {
-                tracing::error!(error = %e, "统计反馈总数失败");
-                0
-            });
+            // 纯翻页计数：失败不影响条目内容，但也不能按 0 条上报，
+            // 那会让「有 30 条反馈」的列表显示成「共 0 条」。
+            let total = match count_sqlx.fetch_one(&mut scope).await {
+                Ok(v) => v,
+                Err(e) => {
+                    let _ = scope.rollback().await;
+                    tracing::error!(error = %e, "统计反馈总数失败");
+                    return ApiResponse::server_error("统计反馈总数失败");
+                }
+            };
             if let Err(e) = scope.commit().await {
                 tracing::warn!("反馈列表读事务提交失败: {}", e);
             }

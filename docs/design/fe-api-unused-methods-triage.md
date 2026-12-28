@@ -4161,6 +4161,10 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 
 `GET /api/scm/suppliers/{id}/switch-candidates`（`candidates`）里 `load_frozen_map`/`load_blocked_map` 的 `unwrap_or_else(... Default::default())` 把查询失败降级成空表，等于「这些候选都没被冻结、近 30 天没人被拦」：冻结惩罚与 `block_penalty` 同时归零，推荐榜会把不可用的供应商排到最前。两处改 `match` → `tracing::error!` + `server_error`（500），注解与 spec 补 500。
 
+## 第一百六十五批（分页列表总数统计失败 → 500，PR #2320）
+
+五处 `COUNT(*)` 的 `unwrap_or_else(|e| { warn!; 0 })` 把计数失败洗成「一共 0 条」：`GET /api/finance/prepayments`、`/api/finance/ap/payments`、`/api/finance/collections`、`/api/finance/reconciliation/sessions`（服务层统一 `map_err(TopemsError::Database)?`，由 handler `err_resp` 出 500），`GET /api/ticket/feedbacks`（`rollback` + `server_error("统计反馈总数失败")`）。条目有数据而 `total=0` 会让前端分页显示「共 0 条」，与空账本同形。注解与 spec 均已含 500，无契约变更。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
