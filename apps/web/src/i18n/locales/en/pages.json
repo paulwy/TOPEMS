@@ -28,26 +28,6 @@
   "pages.mobile_attendance_page.k15": "days",
   "pages.mobile_attendance_page.k16": "to",
   "pages": {
-    "serial_number_page": {
-      "k1": "Non-Conforming",
-      "k15": "Tip",
-      "k0": "Qualified",
-      "k2": "Pending Inspection",
-      "k3": "Inspecting",
-      "k4": "Serial Number",
-      "k5": "Will Expire",
-      "k6": "Material Information",
-      "k7": "Quality Status",
-      "k8": "Warranty Period",
-      "k9": "Traceability",
-      "k10": "Traceability Information",
-      "k11": "Traceability Query failed",
-      "k12": "Traceability failed",
-      "k13": "None Method Get Traceability Record",
-      "k14": "Transfer",
-      "k16": "Transfer Feature Development Middle",
-      "k17": "Serial Number Management"
-    },
     "stock_take_page": {
       "k0": "Create failed",
       "k1": "Update failed",
@@ -726,10 +706,6 @@
       "2024_0": "2024Q1 quality assessment results"
     },
     "dashboard_page": {
-      "k20": "Tip",
-      "k23": "Tip",
-      "k26": "Tip",
-      "k29": "Tip",
       "k1": "Just Now",
       "k2": "System Action",
       "k3": "Good Morning",
@@ -748,13 +724,9 @@
       "k17": "All Task Completed, Maintain!",
       "k18": "Document Statistics",
       "k19": "Upload Document",
-      "k21": "Upload Document Feature Development Middle",
       "k22": "Create New Folder",
-      "k24": "Create New Folder Feature Development Middle",
       "k25": "Document Template",
-      "k27": "Document Template Feature Development Middle",
       "k28": "Recycle Bin",
-      "k30": "Recycle Bin Feature Development Middle",
       "k31": "Dashboard",
       "k32": "Recent Document",
       "k33": "Quick Action",
@@ -3298,10 +3270,6 @@
       "k16": "Qualified Count",
       "k17": "Nonconforming Count",
       "k18": "Average Pass Rate"
-    },
-    "wip_page": {
-      "k0": "At Product",
-      "k1": "Feature Development Middle..."
     },
     "work_order_page": {
       "k0": "Unknown Action:",
