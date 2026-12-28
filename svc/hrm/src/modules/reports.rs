@@ -459,9 +459,11 @@ pub async fn training_summary(
     .fetch_one(&mut **txn)
     .await;
 
+    // 培训记录完成态落在 completion_status 列（in_progress/completed/failed），
+    // 此前误用冗余的 status 列，导致已完成记录计数恒为 0。
     let completed_records_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.training_records WHERE deleted_at IS NULL AND status = 'completed'"#
+        r#"SELECT COUNT(*) FROM hrm.training_records WHERE deleted_at IS NULL AND completion_status = 'completed'"#
     ))
     .fetch_one(&mut **txn)
     .await;
