@@ -6,6 +6,11 @@
 # LibreHardwareMonitorLib 直接读传感器获得。Windows 侧计划任务在部分宿主上因权限模型
 # 建不起来，而 WSL root 经 interop 调 exe 在所有宿主都可用，故统一由本脚本 + systemd timer 驱动。
 #
+# 为什么要探 socket：由 systemd 服务（非 wsl.exe 交互会话）直接 exec 一个 Windows exe 时，
+# 环境里没有 WSL_INTEROP，interop 客户端会一直等到超时才被杀（表现为 service timed out）。
+# 所以先看自身 env 是否带 WSL_INTEROP（交互会话快路径），否则按 mtime 从新到旧试最近几个
+# /run/WSL/*_interop；都不可用则记一条日志后按成功退出（不把「无会话」当故障刷红）。
+#
 # 只读：只读取传感器数值并写一个 JSON，不加载/不修改任何 CI 配置。
 # 未安装 LibreHardwareMonitor 的宿主：记一条日志后按成功退出（不把缺监控当故障刷红）。
 set -u
@@ -13,15 +18,42 @@ set -u
 EXE=/mnt/c/Tools/LibreHardwareMonitor/topems-hwmon.exe
 OUT_WIN='C:\ProgramData\topems\hwmon.json'
 OUT_LNX=/mnt/c/ProgramData/topems/hwmon.json
+TRIES=3
+PER_TRY=8
 
 if [ ! -x "$EXE" ]; then
   logger -t hwmon-sample "未安装 $EXE，跳过本轮采集"
   exit 0
 fi
 
-if ! "$EXE" "$OUT_WIN" >/dev/null 2>&1; then
-  logger -t hwmon-sample "采集失败：$EXE 返回非 0"
-  exit 1
+take_sample() {
+  # $1 = WSL_INTEROP socket 路径；空表示沿用当前 env
+  if [ -n "${1:-}" ]; then
+    WSL_INTEROP="$1" timeout "$PER_TRY" "$EXE" "$OUT_WIN" >/dev/null 2>&1
+  else
+    timeout "$PER_TRY" "$EXE" "$OUT_WIN" >/dev/null 2>&1
+  fi
+}
+
+ok=0
+tried=0
+if [ -n "${WSL_INTEROP:-}" ] && take_sample "${WSL_INTEROP}"; then
+  ok=1
+fi
+
+if [ "$ok" -eq 0 ]; then
+  for s in $(ls -1t /run/WSL/*_interop 2>/dev/null | head -n "$TRIES"); do
+    tried=$((tried + 1))
+    if take_sample "$s"; then
+      ok=1
+      break
+    fi
+  done
+fi
+
+if [ "$ok" -eq 0 ]; then
+  logger -t hwmon-sample "无可用 interop 会话（探了 ${tried} 个 socket），跳过本轮采集"
+  exit 0
 fi
 
 # 写一条可 grep 的摘要，便于 journal 里直接看当前温度
