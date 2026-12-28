@@ -423,7 +423,7 @@ function DrawControl({ onDraw, onClear, drawMode }: DrawControlProps) {
         bgcolor: 'background.paper',
         borderRadius: 'var(--radius-sm, 4px)',
         padding: 1,
-        boxShadow: designTokens.shadows.sm,
+        boxShadow: 'var(--elevation-control)',
       }}
     >
       <Typography

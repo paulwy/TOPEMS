@@ -265,7 +265,7 @@ export const ChartComponent: React.FC<ChartConfig> = ({
         style={{
           backgroundColor: 'var(--bg-elevated)',
           borderRadius: 'var(--radius-lg)',
-          boxShadow: designTokens.shadows.sm,
+          boxShadow: 'var(--elevation-card-flat)',
           padding: 6,
           minHeight: '200px',
           display: 'flex',
@@ -680,7 +680,7 @@ export const ChartComponent: React.FC<ChartConfig> = ({
       style={{
         backgroundColor: 'var(--bg-elevated)',
         borderRadius: 'var(--radius-lg)',
-        boxShadow: designTokens.shadows.sm,
+        boxShadow: 'var(--elevation-card-flat)',
         padding: 6,
       }}
     >

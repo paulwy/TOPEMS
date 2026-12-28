@@ -57,7 +57,7 @@ const ModuleCard = ({
         position: 'relative',
         bgcolor: 'background.paper',
         borderRadius: 'var(--radius-lg, 12px)',
-        boxShadow: designTokens.shadows.xs,
+        boxShadow: 'var(--elevation-card-flat)',
         border: '1px solid',
         borderColor: 'divider',
         p: 3,
@@ -661,7 +661,7 @@ const BIAnalyticsPage = () => {
           sx={{
             bgcolor: 'background.paper',
             borderRadius: 'var(--radius-lg, 12px)',
-            boxShadow: designTokens.shadows.xs,
+            boxShadow: 'var(--elevation-card-flat)',
             border: '1px solid',
             borderColor: 'divider',
             p: 3,

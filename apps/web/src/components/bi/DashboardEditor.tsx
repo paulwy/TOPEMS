@@ -522,7 +522,7 @@ export const DashboardEditor: React.FC<{
             minHeight: GRID_ROWS * CELL_HEIGHT,
             backgroundColor: 'background.paper',
             borderRadius: 'var(--radius-lg, 12px)',
-            boxShadow: designTokens.shadows.xs,
+            boxShadow: 'var(--elevation-card-flat)',
             overflow: 'hidden',
           }}
         >

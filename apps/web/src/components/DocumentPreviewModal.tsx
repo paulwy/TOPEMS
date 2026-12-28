@@ -194,7 +194,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
         style={{
           backgroundColor: 'var(--bg-elevated)',
           borderRadius: 'var(--radius-lg)',
-          boxShadow: designTokens.shadows['2xl'],
+          boxShadow: 'var(--elevation-dialog)',
           width: '100%',
           maxWidth: '1024px',
           maxHeight: '90vh',

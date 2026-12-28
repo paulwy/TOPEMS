@@ -187,7 +187,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
         paper: {
           sx: {
             borderRadius: 'var(--radius-lg, 12px)',
-            boxShadow: designTokens.shadows['2xl'],
+            boxShadow: 'var(--elevation-dialog)',
             maxHeight: '90vh',
           },
         },

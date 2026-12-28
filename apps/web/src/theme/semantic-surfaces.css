@@ -140,6 +140,10 @@
   /* 控件（按钮、可切换的 chip）的静置/悬停：与卡片是两个面类，强度也更轻 */
   --elevation-control: var(--elevation-sm);
   --elevation-control-hover: var(--elevation-md);
+  /* 扁平面：统计块/工具簇/内嵌小卡这类「有边框分界、影子只补厚度」的容器。
+     取值刻意与 `--elevation-xs` 等值——它表达的是「薄」，不是「浮」，
+     所以不许在扁平面上写 --elevation-card（那会让整站卡片变厚）。 */
+  --elevation-card-flat: var(--elevation-xs);
 
   /* ── 7. 字体阶梯（字号） ── */
   --font-ui: 'DM Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
