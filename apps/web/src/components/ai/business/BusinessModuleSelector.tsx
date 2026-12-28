@@ -144,9 +144,12 @@ export const BusinessModuleSelector: React.FC<BusinessModuleSelectorProps> = ({
             key={mod.id}
           >
             <Paper
-              elevation={selectedModule === mod.id ? 3 : 1}
               onClick={() => onSelect?.(mod.id)}
               sx={{
+                boxShadow:
+                  selectedModule === mod.id
+                    ? 'var(--elevation-card)'
+                    : 'var(--elevation-card-flat)',
                 p: 1.5,
                 cursor: 'pointer',
                 border: 2,

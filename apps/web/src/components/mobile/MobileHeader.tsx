@@ -50,8 +50,8 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({
   return (
     <AppBar
       position='sticky'
-      elevation={1}
       sx={{
+        boxShadow: 'var(--elevation-card-flat)',
         backgroundColor: theme.palette.background.paper,
         color: theme.palette.text.primary,
         backgroundImage: 'none',

@@ -148,9 +148,9 @@ function CanvasNodeItem({
 
   return (
     <Paper
-      elevation={isSelected ? 3 : 1}
       onClick={onSelect}
       sx={{
+        boxShadow: isSelected ? 'var(--elevation-card)' : 'var(--elevation-card-flat)',
         p: 1.5,
         mb: 1,
         border: isSelected ? '2px solid' : '1px solid',

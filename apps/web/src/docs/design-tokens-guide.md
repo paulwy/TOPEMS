@@ -303,6 +303,8 @@ fontFamily: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe U
 ```
 
 任何元素的 `sx` / `style` 里连**静置**阴影也不要再手写档位：`topems-design/no-tier-shadow-on-surface`（第 28 轮起覆盖全部元素，`Box` / `div` 与 `style` 属性同样在内）
+
+`<Paper elevation={2}>` 这类 prop 写法同理：`topems-design/no-numeric-elevation` 禁止 `elevation={n}`（n ≥ 1），它绕过 `sx` 直接落到 `theme.shadows[n]`。`elevation={0}` 保留——显式声明「这块面没有影子」。
 会把 `Card` / `MuiCard` / `Paper` / `IconButton` 的 `sx.boxShadow: designTokens.shadows.*` 判红。
 
 ```tsx

@@ -168,8 +168,8 @@ const LimsProcessPage: React.FC = () => {
         }}
       >
         <Paper
-          elevation={3}
           sx={{
+            boxShadow: 'var(--elevation-card)',
             p: 6,
             maxWidth: 480,
             width: '100%',

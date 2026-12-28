@@ -144,9 +144,9 @@ export const DesignerCanvas: React.FC<DesignerCanvasProps> = ({
             return (
               <Paper
                 key={node.id}
-                elevation={isSelected ? 4 : 1}
                 onMouseDown={(e) => onNodeMouseDown(e, node)}
                 sx={{
+                  boxShadow: isSelected ? 'var(--elevation-card)' : 'var(--elevation-card-flat)',
                   position: 'absolute',
                   left: node.position.x,
                   top: node.position.y,
@@ -290,8 +290,8 @@ export const DesignerCanvas: React.FC<DesignerCanvasProps> = ({
 
       {nodes.length > 0 && (
         <Paper
-          elevation={2}
           sx={{
+            boxShadow: 'var(--elevation-panel)',
             position: 'absolute',
             top: 8,
             right: 8,
