@@ -815,7 +815,9 @@ pub async fn update_inventory(
     // 可用量 = 总量 - 已预留。旧实现直接把 available 写成新的总量，
     // 把已预留给待出库单的量重复计成可用，拣货时会超发。
     let reserved_quantity = existing
-        .try_get::<f64, _>("reserved_quantity")
+        .try_get::<Option<f64>, _>("reserved_quantity")
+        .ok()
+        .flatten()
         .unwrap_or(0.0);
     let available_quantity = available_after_reserve(quantity, reserved_quantity);
     let location_id = req.location_id.or_else(|| {
