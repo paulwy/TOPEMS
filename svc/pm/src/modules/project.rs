@@ -318,7 +318,7 @@ async fn create_project(
             created_at, updated_at, name_en
         )
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::jsonb, $17, $18, $19, $20, $21, $22, $23)
-        ON CONFLICT (code) WHERE deleted_at IS NULL DO NOTHING
+        ON CONFLICT (tenant_id, code) WHERE deleted_at IS NULL DO NOTHING
         RETURNING id,
                   CASE WHEN $24 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
                   code, description, project_type, status, leader, start_date, end_date,
@@ -1423,6 +1423,78 @@ mod tests {
         assert!(v["equipment"].as_array().unwrap().is_empty());
         assert_eq!(v["benefits"]["cpi"], 1.2);
         assert_eq!(v["risks"].as_array().unwrap().len(), 1);
+    }
+
+    // ---- 项目编号唯一键租户化：迁移 ↔ 代码冲突目标一致性（无库契约测试）----
+    // 背景：ON CONFLICT 的推断目标必须能被一个列与谓词完全匹配的部分唯一索引支撑，
+    // 否则 Postgres 在规划期报 42P10；迁移与应用代码须同批发布。此测试防止二者漂移，
+    // 不依赖数据库（本机无完整迁移链时也可在 cargo test 中运行）。
+    #[test]
+    fn project_code_unique_index_and_conflict_target_are_tenant_scoped() {
+        let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mig_dir = manifest_dir.join("../../database/migrations");
+
+        let mig_files: Vec<std::path::PathBuf> = std::fs::read_dir(&mig_dir)
+            .expect("读取 database/migrations 目录")
+            .filter_map(|entry| entry.ok())
+            .map(|entry| entry.path())
+            .filter(|path| {
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| {
+                        name.ends_with(".sql") && name.contains("pm_projects_code_tenant_unique")
+                    })
+            })
+            .collect();
+        assert_eq!(
+            mig_files.len(),
+            1,
+            "应恰好存在一个 pm_projects_code_tenant_unique 迁移文件"
+        );
+        let migration = std::fs::read_to_string(&mig_files[0]).expect("读取项目编号租户化迁移 SQL");
+        let migration = migration.replace("\r\n", "\n");
+
+        // 新索引：租户内、仅活跃行唯一。
+        assert!(
+            migration.contains("CREATE UNIQUE INDEX IF NOT EXISTS ux_projects_tenant_code_active"),
+            "迁移应创建 ux_projects_tenant_code_active"
+        );
+        assert!(
+            migration.contains("ON pm.projects (tenant_id, code)"),
+            "新唯一索引键应为 (tenant_id, code)"
+        );
+        assert!(
+            migration.contains("WHERE deleted_at IS NULL"),
+            "新唯一索引应为仅活跃行的部分索引"
+        );
+        // 旧的全局 code 唯一对象必须被幂等清理（覆盖约束 / 全量索引 / 硬化部分索引三种形态）。
+        for legacy_object in [
+            "DROP INDEX IF EXISTS pm.ux_projects_4b74f7_active",
+            "DROP INDEX IF EXISTS pm.idx_projects_code_unique",
+            "DROP CONSTRAINT IF EXISTS projects_code_key",
+        ] {
+            assert!(
+                migration.contains(legacy_object),
+                "迁移应清理旧全局唯一对象: {legacy_object}"
+            );
+        }
+
+        // 代码侧冲突目标必须与新索引的列和谓词完全匹配。
+        // 注意：本测试也在 project.rs 内，include_str! 会读到测试源码自身，
+        // 因此期望串与旧串都拆成两段拼接，避免测试字面量让断言恒真或自相矛盾。
+        let source = include_str!("project.rs").replace("\r\n", "\n");
+        let expected_target =
+            "ON CONFLICT (tenant_id, code) WHERE deleted_at IS ".to_string() + "NULL DO NOTHING";
+        assert!(
+            source.contains(&expected_target),
+            "create_project 的 ON CONFLICT 目标应租户化并匹配部分唯一索引"
+        );
+        let legacy_target =
+            "ON CONFLICT (code) WHERE deleted_at IS ".to_string() + "NULL DO NOTHING";
+        assert!(
+            !source.contains(&legacy_target),
+            "project.rs 不应再保留全局 code 冲突目标: {legacy_target}"
+        );
     }
 }
 
