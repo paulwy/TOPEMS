@@ -291,7 +291,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose, onOpen }) =
                 flex: 1,
                 border: 'none',
                 background: 'transparent',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 outline: 'none',
                 color: 'inherit',
               }}

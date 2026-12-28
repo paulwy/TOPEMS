@@ -89,7 +89,7 @@ const EnvironmentPage: React.FC = () => {
                   variant='body2'
                   sx={{
                     color: 'slate.600',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {t('ehs.environment_page.list') || i18n.t('pages.environment_page.k0')}
@@ -125,7 +125,7 @@ const EnvironmentPage: React.FC = () => {
                   variant='body2'
                   sx={{
                     color: 'slate.600',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {t('ehs.environment_page.normal') || i18n.t('pages.environment_page.k1')}
@@ -161,7 +161,7 @@ const EnvironmentPage: React.FC = () => {
                   variant='body2'
                   sx={{
                     color: 'slate.600',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {t('ehs.environment_page.maintenance') || i18n.t('pages.environment_page.k2')}

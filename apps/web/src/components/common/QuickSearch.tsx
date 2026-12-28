@@ -119,7 +119,7 @@ const SuggestionItem = styled(ListItem, {
     color: theme.palette.text.secondary,
   },
   '& .MuiListItemText-primary': {
-    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+    fontSize: designTokens.typography.fontSize.sm,
   },
 }));
 
@@ -363,7 +363,7 @@ export const QuickSearch: React.FC<QuickSearchProps> = ({
               color: 'inherit',
               '& .MuiInputBase-input': {
                 padding: 0,
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               },
             }}
           />
@@ -390,7 +390,7 @@ export const QuickSearch: React.FC<QuickSearchProps> = ({
                 p: `${designTokens.spacing.xs} 6px`,
                 bgcolor: 'var(--surface-3)',
                 borderRadius: 'var(--radius-xl, 16px)',
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
                 color: 'text.secondary',
               }}
             >
@@ -465,7 +465,7 @@ export const QuickSearch: React.FC<QuickSearchProps> = ({
                 <Typography
                   sx={{
                     p: `${designTokens.spacing.sm} 12px`,
-                    fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                    fontSize: designTokens.typography.fontSize.xs,
                     color: 'text.secondary',
                     textTransform: 'uppercase',
                     letterSpacing: '0.5px',
@@ -506,7 +506,7 @@ export const QuickSearch: React.FC<QuickSearchProps> = ({
                 <Typography
                   sx={{
                     p: `${designTokens.spacing.sm} 12px`,
-                    fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                    fontSize: designTokens.typography.fontSize.xs,
                     color: 'text.secondary',
                     textTransform: 'uppercase',
                     letterSpacing: '0.5px',

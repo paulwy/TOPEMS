@@ -530,7 +530,7 @@ export const StatCardBase: React.FC<StatCardBaseProps> = ({
               sx={{
                 color: 'text.secondary',
                 fontWeight: 500,
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
                 textTransform: 'uppercase',
                 letterSpacing: '0.05em',
                 mb: 0.5,
@@ -556,7 +556,7 @@ export const StatCardBase: React.FC<StatCardBaseProps> = ({
                   sx={{
                     color: 'text.secondary',
                     fontWeight: 600,
-                    fontSize: designTokens.typography.fontSize.scale['1rem'],
+                    fontSize: designTokens.typography.fontSize.base,
                   }}
                 >
                   {unit}
@@ -567,7 +567,7 @@ export const StatCardBase: React.FC<StatCardBaseProps> = ({
                   variant='body2'
                   sx={{
                     color: 'text.disabled',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {suffix}
@@ -630,7 +630,7 @@ export const StatCardBase: React.FC<StatCardBaseProps> = ({
                 sx={{
                   fontWeight: 700,
                   color: getTrendColor(),
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {change > 0 ? '+' : ''}

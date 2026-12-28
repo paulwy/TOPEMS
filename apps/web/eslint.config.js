@@ -277,6 +277,7 @@ export default [
       'topems-design/no-tier-shadow-hover': 'error',
       'topems-design/no-tier-shadow-on-surface': 'error',
       'topems-design/no-numeric-elevation': 'error',
+      'topems-design/no-rem-keyed-font-size': 'error',
     },
   },
   {

@@ -166,7 +166,7 @@ export function PropertyPanel({ node, onUpdateProp, onUpdateLabel }: PropertyPan
             size='small'
             sx={{
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+              fontSize: designTokens.typography.fontSize.xs,
             }}
           />
         );

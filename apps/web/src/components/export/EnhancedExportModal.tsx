@@ -227,7 +227,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
         <Typography
           sx={{
             color: 'action.active',
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
           }}
         >
           {formatDescription()}
@@ -288,7 +288,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
                     mt: 1,
                     fontWeight: 500,
                     color: 'text.primary',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {format.label}
@@ -296,7 +296,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
                 <Typography
                   sx={{
                     color: 'text.secondary',
-                    fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                    fontSize: designTokens.typography.fontSize.xs,
                   }}
                 >
                   {format.extension}
@@ -331,7 +331,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
               </Typography>
               <Typography
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                   color: 'text.secondary',
                 }}
               >
@@ -361,7 +361,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
               </Typography>
               <Typography
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                   color: 'text.secondary',
                 }}
               >
@@ -381,7 +381,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
                 fontWeight: 500,
                 color: 'text.primary',
                 mb: 1,
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {i18n.t('components.enhanced_export_modal.k8')}
@@ -449,7 +449,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
               >
                 <Typography
                   sx={{
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                     color: 'text.secondary',
                   }}
                 >
@@ -461,7 +461,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
                     onClick={selectAllColumns}
                     size='small'
                     sx={{
-                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                      fontSize: designTokens.typography.fontSize.xs,
                       color: 'primary.main',
                     }}
                   >
@@ -472,7 +472,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
                     onClick={deselectAllColumns}
                     size='small'
                     sx={{
-                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                      fontSize: designTokens.typography.fontSize.xs,
                       color: 'text.secondary',
                     }}
                   >
@@ -500,9 +500,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
                       />
                     }
                     label={
-                      <Typography
-                        sx={{ fontSize: designTokens.typography.fontSize.scale['0.875rem'] }}
-                      >
+                      <Typography sx={{ fontSize: designTokens.typography.fontSize.sm }}>
                         {column}
                       </Typography>
                     }
@@ -542,7 +540,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
         >
           <Typography
             sx={{
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
               color: 'text.secondary',
             }}
           >

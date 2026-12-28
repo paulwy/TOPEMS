@@ -144,7 +144,7 @@ npx tsx scripts/generate-tokens.ts
 `theme/theme.ts` 在 `MuiCard / MuiDialog / MuiPopover / MuiMenu / MuiDrawer / MuiTooltip` 的
 `styleOverrides` 里各钉一次，业务组件不再自行挑档位。
 
-四条 eslint 门禁：
+五条 eslint 门禁：
 
 1. `topems-design/no-numeric-shadow`：禁止 MUI 数字阶梯（`boxShadow: 1`、`theme.shadows[n]`）。
 2. `topems-design/no-tier-shadow-hover`：`&:hover` 里禁止按档位取（`shadows.xs/sm/md/lg/2xl`），
@@ -170,6 +170,18 @@ npx tsx scripts/generate-tokens.ts
    `-card-flat`、搜索下拉 → `-dropdown`、底部标签栏 → `-panel`、移动端顶栏与页内块 →
    `-card-flat`。判据只认能静态读出的数字字面量（含三元式/逻辑式任一支），变量透传不报；
    正反例固定在 `apps/web/src/__tests__/eslintRuleNoNumericElevation.test.ts`（RuleTester，5 正 6 反）。
+5. `topems-design/no-rem-keyed-font-size`：禁止用 `fontSize.scale['<刻度内 rem>']` 取字号。
+   字号在仓库里原来有四层写法并存：语义键 `designTokens.typography.fontSize.xs|sm|…`（22 处）、
+   兼容桶 `fontSize.scale['0.875rem']`（**626 处**，第 30 轮前是事实标准）、CSS 紧凑刻度
+   `var(--text-xs..4xl)`（279 处，只给 redesign 页面的 CSS module 用，刻度为 11/12/14/16/18/20/24/32/48，
+   与 `--font-size-*` 同名不同值）、以及 `sx` 里直接写 `fontSize: 12` 这类原始 px（835 处）。
+   同一个 `sm` 因此可能是 12px（`--text-sm`）也可能是 14px（`fontSize.sm` / `--font-size-sm`），
+   而 `fontSize.scale['0.875rem']` 读起来只有「14px」，看不出它在体系里叫 `sm`。
+   规则只锁刻度内、已有等值语义键的十个 rem 值（0.75 / 0.875 / 1 / 1.125 / 1.25 / 1.5 / 1.875 /
+   2.25 / 3 / 3.75rem），刻度外的精细值（`0.7rem` = 11.2px、`0.65rem` = 10.4px 这类密集表格/徽标
+   用值，共 107 处）**放行**——它们没有语义名，也只能这样写。第 30 轮把 626 处全部换成语义键，
+   并把十个刻度内键从 `packages/tokens/src/tokens.ts` 的 `scale` 桶里删掉（桶里只留刻度外值）。
+   正反例固定在 `apps/web/src/__tests__/eslintRuleNoRemKeyedFontSize.test.ts`（RuleTester，5 正 6 反）。
 
 `theme.shadows` 的 0..24 阶梯仍在（MUI 内部按 `elevation={n}` 取；业务代码已不再写 `n ≥ 1`），但修正了两处错位：
 下标 8（Menu / Popover / Select / Autocomplete 的默认档）原本映射到 `inner`，而内阴影在浮层上

@@ -84,7 +84,7 @@ const ChatMessageList: React.FC<ChatMessageListProps> = ({
                 <Box
                   sx={{
                     fontFamily: 'monospace',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {msg.content.split('```').map((part, i) =>

@@ -367,7 +367,7 @@ const SupplierPortalPage: React.FC = () => {
                   width: 64,
                   height: 64,
                   bgcolor: 'primary.main',
-                  fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+                  fontSize: designTokens.typography.fontSize['2xl'],
                 }}
               >
                 {localizedName(supplier?.name, supplier?.name_en).charAt(0) || 'S'}

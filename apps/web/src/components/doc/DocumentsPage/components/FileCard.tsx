@@ -145,7 +145,7 @@ const FileCard: React.FC<FileCardProps> = ({
           sx={{
             display: 'flex',
             alignItems: 'center',
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
             color: 'text.secondary',
             mb: 1.5,
           }}

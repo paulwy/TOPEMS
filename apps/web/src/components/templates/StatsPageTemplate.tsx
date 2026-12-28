@@ -762,10 +762,10 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
                     fontWeight: 600,
                     bgcolor: 'var(--surface-2)',
                     color: 'text.secondary',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   },
                   '& td': {
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   },
                 }}
               >

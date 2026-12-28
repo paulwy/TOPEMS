@@ -135,7 +135,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
               variant='caption'
               sx={{
                 color: canRefresh ? 'primary.main' : 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
               }}
             >
               {isRefreshing

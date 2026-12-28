@@ -719,7 +719,7 @@ function DataTableVirtualRow({ index, style, data }: ListChildComponentProps<Vir
           },
           '&:last-child td': { borderBottom: 0 },
           bgcolor: striped && row.index % 2 === 0 ? 'action.hover' : 'inherit',
-          ...(compact && { fontSize: designTokens.typography.fontSize.scale['0.875rem'] }),
+          ...(compact && { fontSize: designTokens.typography.fontSize.sm }),
         }}
       >
         {showSelection && (
@@ -1295,7 +1295,7 @@ export function DataTable<TData, TValue>({
             },
             '&:last-child td': { borderBottom: 0 },
             bgcolor: striped && row.index % 2 === 0 ? 'action.hover' : 'inherit',
-            ...(compact && { fontSize: designTokens.typography.fontSize.scale['0.875rem'] }),
+            ...(compact && { fontSize: designTokens.typography.fontSize.sm }),
           }}
         >
           {showSelection && (
@@ -1607,7 +1607,7 @@ export function DataTable<TData, TValue>({
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
               <Box
                 component='span'
-                sx={{ fontSize: designTokens.typography.fontSize.scale['0.875rem'], color: 'primary.dark' }}
+                sx={{ fontSize: designTokens.typography.fontSize.sm, color: 'primary.dark' }}
               >
                 {mergedLabels.selectedLabel}{' '}
                 <Chip
@@ -2024,7 +2024,7 @@ export function DataTable<TData, TValue>({
                 >
                   <Box
                     sx={{
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       fontWeight: 500,
                       color: 'text.primary',
                     }}
@@ -2045,7 +2045,7 @@ export function DataTable<TData, TValue>({
                         borderRadius: 1,
                         px: 1.5,
                         py: 1,
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                         outline: 'none',
                         '&:focus': { borderColor: 'primary.main' },
                       }}

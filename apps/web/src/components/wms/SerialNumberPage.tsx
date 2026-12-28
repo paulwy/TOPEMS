@@ -88,7 +88,7 @@ const customColumns: ColumnDef[] = [
         <Box sx={{ fontWeight: 500 }}>{row.material_name as string}</Box>
         <Box
           sx={{
-            fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+            fontSize: designTokens.typography.fontSize.xs,
             color: 'text.secondary',
           }}
         >

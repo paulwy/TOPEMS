@@ -186,7 +186,7 @@ const SampleReceivePage: React.FC = () => {
                 <Typography
                   variant='body2'
                   color='text.secondary'
-                  sx={{ fontSize: designTokens.typography.fontSize.scale['0.875rem'] }}
+                  sx={{ fontSize: designTokens.typography.fontSize.sm }}
                 >
                   {i18n.t('pages.sample_receive_page.k7')}
                 </Typography>
@@ -220,7 +220,7 @@ const SampleReceivePage: React.FC = () => {
                 <Typography
                   variant='body2'
                   color='text.secondary'
-                  sx={{ fontSize: designTokens.typography.fontSize.scale['0.875rem'] }}
+                  sx={{ fontSize: designTokens.typography.fontSize.sm }}
                 >
                   {i18n.t('pages.sample_receive_page.k8')}
                 </Typography>
@@ -254,7 +254,7 @@ const SampleReceivePage: React.FC = () => {
                 <Typography
                   variant='body2'
                   color='text.secondary'
-                  sx={{ fontSize: designTokens.typography.fontSize.scale['0.875rem'] }}
+                  sx={{ fontSize: designTokens.typography.fontSize.sm }}
                 >
                   {i18n.t('pages.sample_receive_page.k9')}
                 </Typography>
@@ -307,7 +307,7 @@ const SampleReceivePage: React.FC = () => {
               component='span'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {i18n.t('pages.sample_receive_page.k11')}
@@ -319,7 +319,7 @@ const SampleReceivePage: React.FC = () => {
               component='span'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {i18n.t('pages.sample_receive_page.k12')}
@@ -331,7 +331,7 @@ const SampleReceivePage: React.FC = () => {
               component='span'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {i18n.t('pages.sample_receive_page.k13')}
@@ -343,7 +343,7 @@ const SampleReceivePage: React.FC = () => {
               component='span'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {i18n.t('pages.sample_receive_page.k14')}
@@ -364,7 +364,7 @@ const SampleReceivePage: React.FC = () => {
               component='span'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {i18n.t('pages.sample_receive_page.k15')}
@@ -380,7 +380,7 @@ const SampleReceivePage: React.FC = () => {
               component='span'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {i18n.t('pages.sample_receive_page.k16')}
@@ -392,7 +392,7 @@ const SampleReceivePage: React.FC = () => {
               component='span'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {i18n.t('pages.sample_receive_page.k17')}
@@ -404,7 +404,7 @@ const SampleReceivePage: React.FC = () => {
               component='span'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {i18n.t('pages.sample_receive_page.k18')}
@@ -418,7 +418,7 @@ const SampleReceivePage: React.FC = () => {
               component='span'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {i18n.t('pages.sample_receive_page.k19')}
@@ -430,7 +430,7 @@ const SampleReceivePage: React.FC = () => {
               component='span'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {i18n.t('pages.sample_receive_page.k20')}

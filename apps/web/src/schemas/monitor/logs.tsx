@@ -124,7 +124,7 @@ const getLogFields = (): SchemaField[] => [
           title={entityId ?? undefined}
           sx={{
             fontFamily: MONO,
-            fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+            fontSize: designTokens.typography.fontSize.xs,
             maxWidth: 200,
             overflow: 'hidden',
             textOverflow: 'ellipsis',
@@ -307,7 +307,7 @@ export const getLogSchema = (): EntitySchema => {
                   variant='body2'
                   sx={{
                     fontFamily: MONO,
-                    fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                    fontSize: designTokens.typography.fontSize.xs,
                     whiteSpace: 'pre-wrap',
                     wordBreak: 'break-all',
                     m: 0,

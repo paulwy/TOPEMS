@@ -177,7 +177,7 @@ const ModuleCard: React.FC<{
             label={mod.version}
             size='small'
             variant='outlined'
-            sx={{ mt: 0.5, fontSize: designTokens.typography.fontSize.scale['0.75rem'] }}
+            sx={{ mt: 0.5, fontSize: designTokens.typography.fontSize.xs }}
           />
         </Box>
         {mod.installed && (
@@ -566,7 +566,7 @@ const ModuleDetailDialog: React.FC<{
                       sx={{
                         width: 32,
                         height: 32,
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                       }}
                     >
                       {review.user_name[0]}

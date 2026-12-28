@@ -72,7 +72,7 @@ const VoucherImportModal: React.FC<VoucherImportModalProps> = ({ open, onClose, 
             )}
             sx={{
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+              fontSize: designTokens.typography.fontSize.xs,
             }}
           />
         </Box>

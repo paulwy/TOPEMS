@@ -952,7 +952,7 @@ const TemplatePreviewModal: React.FC<TemplatePreviewModalProps> = ({ template, o
               display: 'flex',
               gap: 3,
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             <Typography variant='body2'>
@@ -985,7 +985,7 @@ const TemplatePreviewModal: React.FC<TemplatePreviewModalProps> = ({ template, o
             sx={{
               whiteSpace: 'pre-wrap',
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
               color: 'text.secondary',
             }}
           >
@@ -1025,13 +1025,13 @@ const TemplatePreviewModal: React.FC<TemplatePreviewModalProps> = ({ template, o
                   <Chip
                     label={variable.type}
                     size='small'
-                    sx={{ fontSize: designTokens.typography.fontSize.scale['0.75rem'] }}
+                    sx={{ fontSize: designTokens.typography.fontSize.xs }}
                   />
                   {variable.required && (
                     <Typography
                       sx={{
                         color: 'error.main',
-                        fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                        fontSize: designTokens.typography.fontSize.xs,
                       }}
                     >
                       {i18n.t('pages.template_management_page.k61')}
