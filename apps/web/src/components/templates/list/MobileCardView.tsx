@@ -135,7 +135,7 @@ export function MobileCardView<T>({
               p: 1.5,
               minHeight: 44,
               '&:active': onRowClick ? { bgcolor: 'action.hover' } : {},
-              transition: 'background-color 150ms',
+              transition: 'background-color var(--duration-fast)',
             }}
           >
             {/* 卡片头部：标题 + 选择框 + 行操作 */}

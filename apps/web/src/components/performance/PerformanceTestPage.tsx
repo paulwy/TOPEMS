@@ -576,7 +576,8 @@ const PerformanceTestPage: React.FC = () => {
                   borderRadius: '16px',
                   boxShadow: `0 10px 40px ${theme.palette.action.selected}`,
                   padding: '1.5rem',
-                  transition: 'transform 0.3s ease, box-shadow 0.3s ease',
+                  transition:
+                    'transform var(--duration-slow) ease, box-shadow var(--duration-slow) ease',
                   animation: `fadeIn 0.5s ease-out ${index * 0.1}s both`,
                 }}
                 onMouseEnter={(e) => {

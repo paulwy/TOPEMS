@@ -195,7 +195,7 @@ export default function ProgressBar({
                 2 * Math.PI * ((sizeConfig.circular.size - 8) / 2) * (1 - percentage / 100)
               }
               style={{
-                transition: 'stroke-dashoffset 0.3s ease',
+                transition: 'stroke-dashoffset var(--duration-slow) ease',
               }}
             />
             <defs>
@@ -328,7 +328,7 @@ export default function ProgressBar({
                   height: '100%',
                   borderRadius: 4,
                   backgroundColor: isFilled ? 'transparent' : theme.palette.grey[200],
-                  transition: 'all 0.3s ease',
+                  transition: 'all var(--duration-slow) ease',
                   ...(isFilled && {
                     background: gradientColor || theme.palette.primary.main,
                     backgroundSize: animated ? '200% 200%' : '100% 100%',

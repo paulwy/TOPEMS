@@ -480,7 +480,7 @@ const MobileWorkbenchPage: React.FC = () => {
                         alignItems: 'center',
                         gap: 1,
                         cursor: 'pointer',
-                        transition: 'transform 0.2s',
+                        transition: 'transform var(--duration-normal)',
                         '&:active': {
                           transform: 'scale(0.95)',
                         },

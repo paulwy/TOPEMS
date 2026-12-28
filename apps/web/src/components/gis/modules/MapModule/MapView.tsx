@@ -188,7 +188,7 @@ const DetailsPanel: React.FC<{
           style={{
             padding: '0.25rem',
             borderRadius: '0.25rem',
-            transition: 'background-color 0.2s',
+            transition: 'background-color var(--duration-normal)',
             background: 'transparent',
             border: 'none',
             cursor: 'pointer',
@@ -787,7 +787,7 @@ const MapView: React.FC<MapViewProps> = ({
                         borderRadius: '0.25rem',
                         border: 'none',
                         cursor: 'pointer',
-                        transition: 'background-color 0.2s',
+                        transition: 'background-color var(--duration-normal)',
                       }}
                       onMouseEnter={(e) => {
                         e.currentTarget.style.backgroundColor = designTokens.colors.cyan[100];
@@ -882,7 +882,7 @@ const MapView: React.FC<MapViewProps> = ({
                         borderRadius: '0.25rem',
                         border: 'none',
                         cursor: 'pointer',
-                        transition: 'background-color 0.2s',
+                        transition: 'background-color var(--duration-normal)',
                       }}
                       onMouseEnter={(e) => {
                         e.currentTarget.style.backgroundColor = designTokens.colors.cyan[100];

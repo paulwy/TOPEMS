@@ -371,7 +371,7 @@ export const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         selectedNode?.id === node.id
                           ? `0 10px 15px -3px ${designTokens.colors.action.selected}`
                           : 'none',
-                      transition: 'all 0.2s',
+                      transition: 'all var(--duration-normal)',
                     }}
                   />
                   <rect

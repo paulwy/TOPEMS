@@ -266,7 +266,7 @@ const ArchiveConfigModal: React.FC<ArchiveConfigModalProps> = ({ config, onClose
                 alignItems: 'center',
                 bgcolor: formData.enabled ? 'primary.main' : 'grey.300',
                 cursor: 'pointer',
-                transition: 'background-color 0.2s',
+                transition: 'background-color var(--duration-normal)',
               }}
             >
               <Box
@@ -276,7 +276,7 @@ const ArchiveConfigModal: React.FC<ArchiveConfigModalProps> = ({ config, onClose
                   height: 16,
                   borderRadius: '50%',
                   bgcolor: 'background.paper',
-                  transition: 'transform 0.2s',
+                  transition: 'transform var(--duration-normal)',
                   transform: formData.enabled ? 'translateX(20px)' : 'translateX(4px)',
                 }}
               />

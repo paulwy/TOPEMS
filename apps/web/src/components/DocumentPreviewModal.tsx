@@ -235,7 +235,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
               border: 'none',
               background: 'transparent',
               cursor: 'pointer',
-              transition: 'background-color 0.2s',
+              transition: 'background-color var(--duration-normal)',
             }}
           >
             <X sx={{ width: 20, height: 20, color: 'text.secondary' }} />
@@ -313,7 +313,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                   borderRadius: 'var(--radius-md)',
                   border: 'none',
                   cursor: 'pointer',
-                  transition: 'background-color 0.2s',
+                  transition: 'background-color var(--duration-normal)',
                 }}
               >
                 {i18n.t('components.document_preview_modal.close')}
@@ -346,7 +346,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
               borderRadius: 'var(--radius-md)',
               border: 'none',
               cursor: 'pointer',
-              transition: 'background-color 0.2s',
+              transition: 'background-color var(--duration-normal)',
             }}
           >
             {i18n.t('components.document_preview_modal.k14')}

@@ -315,7 +315,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
           width: 128,
           height: 128,
           opacity: isHovered ? 0.15 : 0.05,
-          transition: 'opacity 0.3s ease-out',
+          transition: 'opacity var(--duration-slow) ease-out',
         }}
       >
         <Box
@@ -335,7 +335,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
           inset: 0,
           background: `linear-gradient(135deg, ${designTokens.colors.primary[50]} 0%, transparent 50%)`,
           opacity: isHovered ? 1 : 0,
-          transition: 'opacity 0.3s',
+          transition: 'opacity var(--duration-slow)',
         }}
       />
 
@@ -433,7 +433,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
               boxShadow: isHovered
                 ? `0 8px 25px ${designTokens.colors.action.selected}`
                 : `0 4px 15px ${designTokens.colors.action.selected}`,
-              transition: 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
+              transition: 'all var(--duration-slow) cubic-bezier(0.175, 0.885, 0.32, 1.275)',
               transform: isHovered ? 'scale(1.15) rotate(5deg)' : 'scale(1) rotate(0deg)',
             }}
           >
@@ -446,7 +446,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 background: getIconGradient(),
-                transition: 'box-shadow 0.3s',
+                transition: 'box-shadow var(--duration-slow)',
                 boxShadow: isHovered
                   ? `inset 0 2px 4px ${designTokens.colors.cyber.glass.divider}`
                   : 'none',
@@ -479,7 +479,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
                     : computedTrend === 'down'
                       ? 'error.100'
                       : 'grey.100',
-                transition: 'all 0.3s',
+                transition: 'all var(--duration-slow)',
                 transform: isHovered ? 'scale(1.1)' : 'scale(1)',
               }}
             >

@@ -357,7 +357,7 @@ export const TreePageTemplate: React.FC<TreePageTemplateProps> = ({
               '&:hover': {
                 bgcolor: isSelected ? selectedBg : 'action.hover',
               },
-              transition: 'all 0.15s ease',
+              transition: 'all var(--duration-fast) ease',
             }}
             onClick={() => !node.disabled && handleSelect(node)}
           >

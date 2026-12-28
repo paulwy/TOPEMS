@@ -557,7 +557,7 @@ export function MobileCardView<TData>({
               p: 1.5,
               minHeight: 44,
               '&:active': onRowClick ? { bgcolor: 'action.hover' } : {},
-              transition: 'background-color 150ms',
+              transition: 'background-color var(--duration-fast)',
             }}
           >
             <Box

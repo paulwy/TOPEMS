@@ -380,7 +380,7 @@ const NotificationCenter: React.FC = () => {
                     alignItems: 'flex-start',
                     gap: 'var(--space-3)',
                     opacity: notification.is_read ? 0.85 : 1,
-                    transition: 'all 0.2s',
+                    transition: 'all var(--duration-normal)',
                   }}
                 >
                   <input

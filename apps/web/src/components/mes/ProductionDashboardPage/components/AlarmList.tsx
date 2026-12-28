@@ -94,7 +94,7 @@ const AlarmList: React.FC<{ alarms: RealtimeAlarm[]; loading?: boolean }> = ({
                     backgroundColor: 'var(--surface-2)',
                     border: '1px solid',
                     borderColor: 'grey.100',
-                    transition: 'all 0.2s',
+                    transition: 'all var(--duration-normal)',
                     '&:hover': {
                       backgroundColor: 'var(--surface-2)',
                       transform: 'translateX(2px)',

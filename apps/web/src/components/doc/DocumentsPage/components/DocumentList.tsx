@@ -172,7 +172,7 @@ const DocumentList: React.FC<DocumentListProps> = ({
           borderColor: isDragging ? 'primary.main' : 'grey.300',
           bgcolor: isDragging ? 'primary.50' : 'transparent',
           '&:hover': { borderColor: 'grey.400' },
-          transition: 'all 0.2s',
+          transition: 'all var(--duration-normal)',
         }}
       >
         <Upload
@@ -234,7 +234,7 @@ const DocumentList: React.FC<DocumentListProps> = ({
                 onClick={() => onSelectFolder(item.id)}
                 sx={{
                   '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
-                  transition: 'box-shadow 0.2s',
+                  transition: 'box-shadow var(--duration-normal)',
                   cursor: 'pointer',
                 }}
               >

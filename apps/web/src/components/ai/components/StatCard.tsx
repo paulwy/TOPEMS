@@ -29,7 +29,7 @@ export const StatCard: React.FC<StatCardData> = ({
         p: 3,
         borderRadius: 'var(--radius-md, 8px)',
         cursor: onClick ? 'pointer' : 'default',
-        transition: 'all 0.2s',
+        transition: 'all var(--duration-normal)',
         '&:hover': onClick
           ? { boxShadow: 'var(--elevation-card-hover)', borderColor: colors.border }
           : {},

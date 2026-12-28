@@ -159,7 +159,7 @@ const PluginDetailSidebar: React.FC<PluginDetailSidebarProps> = ({
                       height: '100%',
                       bgcolor: 'warning.main',
                       borderRadius: 'var(--radius-xl, 16px)',
-                      transition: 'width 0.3s ease',
+                      transition: 'width var(--duration-slow) ease',
                     }}
                   />
                 </Box>

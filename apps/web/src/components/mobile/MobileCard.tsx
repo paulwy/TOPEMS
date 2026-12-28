@@ -114,7 +114,7 @@ export const MobileCard: React.FC<MobileCardProps> = ({
         borderColor: 'divider',
         backgroundColor: 'background.paper',
         cursor: onClick ? 'pointer' : 'default',
-        transition: 'background-color 0.2s',
+        transition: 'background-color var(--duration-normal)',
         '&:hover': {
           backgroundColor: onClick ? 'action.hover' : 'inherit',
         },

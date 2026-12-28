@@ -525,7 +525,7 @@ const MobileAttendancePage: React.FC = () => {
                         ? alpha(theme.palette.common.white, 0.18)
                         : 'action.disabledBackground',
                       cursor: checkingIn ? 'not-allowed' : 'pointer',
-                      transition: 'transform 0.2s',
+                      transition: 'transform var(--duration-normal)',
                       '&:active': {
                         transform: 'scale(0.95)',
                       },

@@ -38,7 +38,7 @@ const SubjectListPanel: React.FC<SubjectListPanelProps> = ({ subjects, subjectSt
             sx={{
               bgcolor: 'background.paper',
               '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
-              transition: 'box-shadow 0.3s',
+              transition: 'box-shadow var(--duration-slow)',
               border: 1,
               borderColor: 'divider',
               borderRadius: 'var(--radius-sm, 4px)',
