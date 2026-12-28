@@ -31,7 +31,7 @@ export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
       style={{
         position: global ? 'fixed' : 'absolute',
         inset: 0,
-        zIndex: 'var(--z-loading-overlay)',
+        zIndex: 'var(--z-overlay)',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',

@@ -313,14 +313,20 @@ const ErpInventoryRedesignPage: React.FC = () => {
     const ratio = item.quantity / item.safety_stock;
     if (ratio >= 2)
       return {
-        color: 'var(--success)',
+        color: 'var(--success-500)',
         label: t('erp.erp_inventory_redesign.stock_level.sufficient'),
       };
     if (ratio >= 1)
-      return { color: 'var(--warning)', label: t('erp.erp_inventory_redesign.stock_level.normal') };
+      return {
+        color: 'var(--warning-500)',
+        label: t('erp.erp_inventory_redesign.stock_level.normal'),
+      };
     if (ratio >= 0.5)
-      return { color: 'var(--error)', label: t('erp.erp_inventory_redesign.stock_level.low') };
-    return { color: 'var(--error)', label: t('erp.erp_inventory_redesign.stock_level.critical') };
+      return { color: 'var(--error-500)', label: t('erp.erp_inventory_redesign.stock_level.low') };
+    return {
+      color: 'var(--error-500)',
+      label: t('erp.erp_inventory_redesign.stock_level.critical'),
+    };
   };
 
   const columns: DataTableColumn<InventoryItem>[] = [

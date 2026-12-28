@@ -375,12 +375,28 @@ pub async fn send_email(
         );
     }
 
+    let sender_uuid = match Uuid::parse_str(&claims.sub) {
+        Ok(id) => id,
+        Err(e) => {
+            tracing::error!("Invalid user ID: {}", e);
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
+        }
+    };
+
     let sender_email = match sqlx::query_scalar(only_own_schema_query!(
         "public",
         "SELECT email FROM iam.users WHERE id = $1",
         "iam"
     ))
-    .bind(Uuid::parse_str(&claims.sub).unwrap_or_default())
+    .bind(sender_uuid)
     .fetch_optional(&mut scope)
     .await
     {

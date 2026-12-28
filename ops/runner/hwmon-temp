@@ -1,0 +1,39 @@
+#!/bin/bash
+# hwmon-temp —— 读本机温度采集结果（Windows 侧 LibreHardwareMonitorLib 采样，WSL 侧 timer 每分钟落盘）
+# 只读：解析 C:\ProgramData\topems\hwmon.json 并打印 CPU/GPU 温度与数据新鲜度。
+set -u
+F=/mnt/c/ProgramData/topems/hwmon.json
+if [ ! -r "$F" ]; then
+  echo "hwmon.json 不存在：本机可能未安装 LibreHardwareMonitor，或 topems-hwmon.timer 未运行"
+  exit 1
+fi
+python3 - "$F" <<'PY'
+import datetime
+import json
+import sys
+
+p = sys.argv[1]
+try:
+    d = json.load(open(p, encoding="utf-8"))
+except Exception as e:
+    print("解析失败：%s" % e)
+    sys.exit(2)
+s = d.get("sensors") or []
+def val(name, prefix=None):
+    for x in s:
+        if x.get("name") == name and (prefix is None or str(x.get("hw", "")).startswith(prefix)):
+            return x.get("value")
+    return None
+print("采集时间 %s   主机 %s   传感器 %d 条" % (d.get("time"), d.get("host"), len(s)))
+if d.get("error"):
+    print("采集错误：%s" % d["error"])
+print("CPU Package %s°C | Core Max %s°C | Core Avg %s°C | GPU %s°C" % (
+    val("CPU Package"), val("Core Max"), val("Core Average"), val("GPU Core", "NVIDIA")))
+try:
+    t = datetime.datetime.strptime(str(d["time"])[:19], "%Y-%m-%dT%H:%M:%S")
+    age = (datetime.datetime.now() - t).total_seconds()
+    if age > 180:
+        print("注意：数据已 %.0f 秒未更新（阈值 180s）" % age)
+except Exception:
+    pass
+PY

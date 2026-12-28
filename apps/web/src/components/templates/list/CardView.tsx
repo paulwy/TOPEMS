@@ -8,8 +8,8 @@ import {
   Box,
   Chip,
   Divider,
-  Skeleton,
 } from '@mui/material';
+import { SkeletonLine, SkeletonStatValue, SkeletonTitle } from '../../common/SkeletonPrimitives';
 import type { CardViewConfig, CardViewAction } from './types';
 
 interface CardViewProps<T = Record<string, unknown>> {
@@ -168,19 +168,16 @@ export const CardView = React.memo(function CardView<T = unknown>({
           sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}
         >
           <Box sx={{ flex: 1 }}>
-            <Skeleton
-              variant='text'
+            <SkeletonTitle
               width='60%'
               height={24}
             />
-            <Skeleton
-              variant='text'
+            <SkeletonLine
               width='40%'
               height={18}
             />
           </Box>
-          <Skeleton
-            variant='rounded'
+          <SkeletonStatValue
             width={48}
             height={24}
           />
@@ -190,13 +187,11 @@ export const CardView = React.memo(function CardView<T = unknown>({
         >
           {Array.from({ length: fieldsPerRow * 2 }).map((_, i) => (
             <Box key={i}>
-              <Skeleton
-                variant='text'
+              <SkeletonLine
                 width='50%'
                 height={14}
               />
-              <Skeleton
-                variant='text'
+              <SkeletonLine
                 width='80%'
                 height={18}
               />
@@ -218,7 +213,9 @@ export const CardView = React.memo(function CardView<T = unknown>({
                 borderRadius: 'var(--radius-lg, 12px)',
                 cursor: onClick ? 'pointer' : 'default',
                 transition: 'box-shadow 0.2s',
-                '&:hover': { boxShadow: onClick ? 4 : 1 },
+                '&:hover': {
+                  boxShadow: onClick ? 'var(--elevation-card-hover)' : 'var(--elevation-xs)',
+                },
               }}
               onClick={onClick ? () => onClick(row) : undefined}
             >

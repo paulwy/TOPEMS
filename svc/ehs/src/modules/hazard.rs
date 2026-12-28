@@ -1134,7 +1134,7 @@ pub async fn create_rectification(
         r#"
         INSERT INTO ehs.qa_ehs_hazard_rectifications
             (hazard_id, description, responsible, deadline, status, progress, tenant_id)
-        VALUES ($1::uuid, $2, $3, $4::date, $6, 0, $5)
+        VALUES ($1::uuid, $2, $3, $4::date, $5, 0, $6)
         RETURNING id::text AS id, hazard_id::text AS hazard_id, description, responsible,
                   deadline::text AS deadline, status, progress,
                   started_at AS started_at, completed_at AS completed_at,
@@ -1145,8 +1145,8 @@ pub async fn create_rectification(
     .bind(&description)
     .bind(&responsible)
     .bind(&deadline)
-    .bind(tenant_id)
     .bind(RectificationStatus::DEFAULT.as_db_str())
+    .bind(tenant_id)
     .fetch_one(&mut scope)
     .await;
     let row = match row {

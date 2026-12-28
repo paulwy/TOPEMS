@@ -16,28 +16,28 @@ export const getStatusIcon = (status: string) => {
       return (
         <CheckCircle
           size={20}
-          style={{ color: 'var(--mui-palette-success-main)' }}
+          style={{ color: 'var(--success-500)' }}
         />
       );
     case 'rejected':
       return (
         <XCircle
           size={20}
-          style={{ color: 'var(--mui-palette-error-main)' }}
+          style={{ color: 'var(--error-500)' }}
         />
       );
     case 'pending':
       return (
         <Clock
           size={20}
-          style={{ color: 'var(--mui-palette-warning-main)' }}
+          style={{ color: 'var(--warning-500)' }}
         />
       );
     default:
       return (
         <AlertCircle
           size={20}
-          style={{ color: 'var(--mui-palette-grey-500)' }}
+          style={{ color: 'var(--text-tertiary)' }}
         />
       );
   }

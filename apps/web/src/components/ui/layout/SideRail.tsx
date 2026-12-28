@@ -678,7 +678,7 @@ export const SideRail: React.FC<SideRailProps> = ({
                                         height: '36px',
                                         padding: '0 var(--space-3)',
                                         backgroundColor: showChildActive
-                                          ? 'var(--bg-hover)'
+                                          ? 'var(--surface-2)'
                                           : 'transparent',
                                         border: 'none',
                                         borderRadius: 'var(--radius-sm)',
@@ -760,7 +760,7 @@ export const SideRail: React.FC<SideRailProps> = ({
                                               height: '32px',
                                               padding: '0 var(--space-3)',
                                               backgroundColor: isNavActive
-                                                ? 'var(--bg-hover)'
+                                                ? 'var(--surface-2)'
                                                 : 'transparent',
                                               border: 'none',
                                               borderRadius: 'var(--radius-sm)',

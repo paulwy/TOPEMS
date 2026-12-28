@@ -31,7 +31,7 @@ export const QuickAction: React.FC<QuickActionData> = ({
         textAlign: 'center',
         transition: 'all 0.2s',
         '&:hover': {
-          boxShadow: 2,
+          boxShadow: 'var(--elevation-card-hover)',
           borderColor: colorMap[color],
           backgroundColor: 'action.hover',
         },

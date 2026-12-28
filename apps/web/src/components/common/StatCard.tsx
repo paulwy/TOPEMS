@@ -14,7 +14,6 @@ import {
   CardContent,
   Menu,
   MenuItem,
-  Skeleton,
   IconButton,
   LinearProgress,
   Button,
@@ -22,6 +21,7 @@ import {
 } from '@mui/material';
 import i18n from '@/i18n';
 import type { SxProps, Theme } from '@mui/material/styles';
+import { SkeletonBlock, SkeletonLine } from './SkeletonPrimitives';
 import {
   TrendingUp,
   TrendingDown,
@@ -469,7 +469,7 @@ export const StatCardBase: React.FC<StatCardBaseProps> = ({
         transform: isPressed ? 'scale(0.98)' : 'scale(1)',
         '&:hover': onClick
           ? {
-              boxShadow: 4,
+              boxShadow: 'var(--elevation-card-hover)',
               transform: isPressed ? 'scale(0.98)' : 'translateY(-2px)',
             }
           : {},
@@ -859,7 +859,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
       sx={{
         overflow: 'hidden',
         transition: 'all 0.3s',
-        '&:hover': { boxShadow: 3 },
+        '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
         ...sx,
       }}
     >
@@ -931,7 +931,10 @@ export const ChartCard: React.FC<ChartCardProps> = ({
                       borderRadius: 'var(--radius-xs, 2px)',
                       bgcolor: activeChartType === type ? 'background.paper' : 'transparent',
                       color: activeChartType === type ? 'primary.main' : 'text.secondary',
-                      boxShadow: activeChartType === type ? 1 : 0,
+                      boxShadow:
+                        activeChartType === type
+                          ? designTokens.shadows.xs
+                          : designTokens.shadows.none,
                     }}
                   >
                     {chartTypeIcons[type]}
@@ -967,8 +970,12 @@ export const ChartCard: React.FC<ChartCardProps> = ({
       <CardContent sx={{ p: 3 }}>
         {loading ? (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Skeleton sx={{ width: '33%', height: 16 }} />
-            <Skeleton sx={{ width: '100%', height, borderRadius: 'var(--radius-md, 8px)' }} />
+            <SkeletonLine width='33%' />
+            <SkeletonBlock
+              width='100%'
+              height={height}
+              radius='md'
+            />
           </Box>
         ) : error ? (
           <Box

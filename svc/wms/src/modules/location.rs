@@ -216,20 +216,21 @@ pub async fn create_location(
     let result = sqlx::query_as::<_, Location>(
         only_own_schema_query!("wms", r#"
         INSERT INTO wms.locations (id, warehouse_id, location_code, location_name, location_type, capacity, status, created_at, updated_at, tenant_id, organization_id, org_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $10, $7, $8, $9, $9, $9)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $10)
         RETURNING id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, warehouse_id, location_code AS code, location_name AS name, location_type AS type, capacity::float8 AS capacity, status, created_at, updated_at
         "#),
     )
+
     .bind(id)
     .bind(req.warehouse_id)
     .bind(&req.code)
     .bind(&req.name)
     .bind(&req.r#type)
     .bind(req.capacity)
+    .bind(LocationStatus::DEFAULT.as_db_str())
     .bind(now)
     .bind(now)
     .bind(tenant_id)
-    .bind(LocationStatus::DEFAULT.as_db_str())
     .fetch_one(&mut **txn)
     .await;
 

@@ -145,6 +145,27 @@ ${handler(
 )}`,
       expect: 1,
     },
+    {
+      name: '⑦ CRLF 文本：注释里的 state.pool 不计，真实代码仍计',
+      // 仓库存在 CRLF 存储的 .rs；早期版本用 `//.*$` 剥注释，`\r` 导致整行未剥离，
+      // 注释文案里出现 `state.pool.begin()` 就假红（2026-12-25 unified-core 命中）。
+      text: `pub struct DemoState {
+    pub pool: PgPool,
+}
+${handler(
+  'DemoState',
+  '    // 此前这里又 state.pool.begin() 开了第二条事务\n    let n = sqlx::query("x").fetch_all(&state.pool).await;',
+)}`.replace(/\n/g, '\r\n'),
+      expect: 1,
+    },
+    {
+      name: '⑧ CRLF 文本：只有注释提到 state.pool → 不判 R2',
+      text: `pub struct DemoState {
+    pub pool: PgPool,
+}
+${handler('DemoState', '    // 此前这里又 state.pool.begin() 开了第二条事务')}`.replace(/\n/g, '\r\n'),
+      expect: 0,
+    },
   ];
   let failed = 0;
   for (const c of cases) {
@@ -201,7 +222,9 @@ function loadBaseline() {
 
 /** 去掉行尾注释，仅用于规则匹配（避免把说明文字当成违规）。 */
 function stripLineComment(line) {
-  return line.replace(/(^|\s)\/\/.*$/, '$1');
+  // 不用 `$` 锚点：CRLF 文件的行尾残留 `\r`，而 `.` 不匹配 `\r`，
+  // 带 `$` 的写法会整行匹配失败，注释内容被当成代码（2026-12-25 假红）。
+  return line.replace(/(^|\s)\/\/.*/, '$1').replace(/\r$/, '');
 }
 
 function hasAnnotation(lines, idx) {
@@ -282,7 +305,10 @@ function scanFile(rel) {
 }
 
 function scanText(rel, text) {
-  const lines = text.split('\n');
+  // 按 `\r?\n` 切行：仓库里确有 CRLF 存储的 .rs（如 unified-core 的
+  // user_permission.rs），只按 `\n` 切会让每行尾部带 `\r`，行尾锚点与
+  // 「整行是否为空」这类判断全部失真。
+  const lines = text.split(/\r?\n/);
   const localKinds = collectStructPoolKinds(text);
   // handler 级解析：`State(state): State<X>` 里 X 的 pool 字段若是 `Db`（受守卫的
   // 数据库句柄，pm/mobile/gis 的 AppState 就是这种形态），`state.pool` 本身就是 Db，

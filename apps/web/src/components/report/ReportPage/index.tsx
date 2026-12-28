@@ -17,6 +17,7 @@ import ReportBuilder from '../ReportBuilder';
 import { ReportViewer } from '../ReportViewer';
 import { ExportModal } from '@/components/export';
 import { apiLogger } from '@/utils/logger';
+import { extractErrorMessage } from '@/utils/errors';
 
 import ReportHeader from './components/ReportHeader';
 import NotificationToast from './components/NotificationToast';
@@ -34,64 +35,7 @@ import { QUERY_KEYS } from '@/lib/reactQuery';
 const ReportPage: React.FC = () => {
   const theme = useTheme();
   const navigate = useNavigate();
-  const { data: _backendData, isLoading: _isBackendLoading } = useQuery({
-    queryKey: ['report-dashboard'],
-    queryFn: async () => {
-      try {
-        const res = await reportApi.getReportsCenterStats();
-        if (res.success && res.data) return res.data;
-        return {};
-      } catch {
-        return {};
-      }
-    },
-  });
   const queryClient = useQueryClient();
-  const [serviceStatuses, setServiceStatuses] = useState<{
-    [key: string]: boolean;
-  }>({
-    report: false,
-  });
-
-  const isServiceUp = (serviceName: string): boolean => {
-    return serviceStatuses[serviceName] || false;
-  };
-
-  const checkServiceStatus = async (serviceName: string, setStatus: (up: boolean) => void) => {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2000);
-
-      // 使用 Vite 代理的相对路径 /{service}/health，而不是直接访问后端端口。
-      // 这样所有健康检查请求都由 Vite dev server（端口 3000）统一转发，
-      // 从根本上消除浏览器跨端口（localhost:3000 → localhost:8060）导致的 CORS 拦截。
-      const headers: Record<string, string> = { 'Cache-Control': 'no-cache' };
-      const token = localStorage.getItem('token');
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
-      const response = await fetch(`/${serviceName}/health`, {
-        signal: controller.signal,
-        method: 'GET',
-        headers,
-      });
-      clearTimeout(timeoutId);
-      setStatus(response.ok);
-    } catch {
-      setStatus(false);
-    }
-  };
-
-  useEffect(() => {
-    const checkAllServices = () => {
-      checkServiceStatus('bi', (up) => setServiceStatuses((prev) => ({ ...prev, report: up })));
-    };
-
-    checkAllServices();
-    const intervalId = setInterval(checkAllServices, 10000);
-
-    return () => clearInterval(intervalId);
-  }, []);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [showBuilder, setShowBuilder] = useState(false);
@@ -165,7 +109,7 @@ const ReportPage: React.FC = () => {
     queryFn: async () => {
       const response = await reportApi.listReports();
       if (!response.success || !response.data) {
-        throw new Error(response.message || i18n.t('pages.report_page.error_load', '报表加载失败'));
+        throw new Error(response.message || i18n.t('pages.report_page.error_load'));
       }
       return response.data;
     },
@@ -175,15 +119,11 @@ const ReportPage: React.FC = () => {
   const templatesQuery = useQuery<ReportTemplate[]>({
     queryKey: QUERY_KEYS.REPORT.TEMPLATES,
     queryFn: async () => {
-      try {
-        const response = await reportApi.listTemplates();
-        if (response.success && response.data) {
-          return response.data;
-        }
-      } catch (err: unknown) {
-        apiLogger.error(i18n.t('pages.index.k0'), err);
+      const response = await reportApi.listTemplates();
+      if (!response.success) {
+        throw new Error(response.message || i18n.t('pages.report_page.error_load_templates'));
       }
-      return [];
+      return response.data ?? [];
     },
     staleTime: 5 * 60 * 1000,
   });
@@ -440,8 +380,20 @@ const ReportPage: React.FC = () => {
     }
   };
 
-  const serviceDown = !isServiceUp('report');
-  const errorMsg = serviceDown ? i18n.t('pages.index.k54') : null;
+  // 页面可用性只由真实数据请求决定：任一查询失败才报错，不再用 /bi/health 探测
+  // 整页挡板（该探测在非 dev 代理环境下会 404，把能用的页面判成“服务不可用”）。
+  const queryError = reportsQuery.isError
+    ? reportsQuery.error
+    : templatesQuery.isError
+      ? templatesQuery.error
+      : null;
+  const errorMsg = queryError
+    ? extractErrorMessage(queryError, i18n.t('pages.report_page.service_unavailable'))
+    : null;
+  const refetchAll = () => {
+    if (reportsQuery.isError) void reportsQuery.refetch();
+    if (templatesQuery.isError) void templatesQuery.refetch();
+  };
 
   return (
     <ReportViewerTemplate
@@ -452,13 +404,13 @@ const ReportPage: React.FC = () => {
       loadingText={undefined}
       error={errorMsg}
       errorAction={
-        serviceDown ? (
+        errorMsg ? (
           <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
             <Button
               variant='contained'
-              onClick={() => window.location.reload()}
+              onClick={refetchAll}
             >
-              {i18n.t('pages.index.k56')}
+              {i18n.t('pages.report_page.retry')}
             </Button>
             <Button
               variant='outlined'
@@ -478,7 +430,7 @@ const ReportPage: React.FC = () => {
         },
       }}
       filterBar={
-        !loading && !serviceDown ? (
+        !loading && !errorMsg ? (
           <SearchFilterBar
             searchTerm={searchTerm}
             onSearchChange={setSearchTerm}
@@ -490,7 +442,7 @@ const ReportPage: React.FC = () => {
         ) : undefined
       }
       tabs={
-        !loading && !serviceDown ? (
+        !loading && !errorMsg ? (
           <TabSwitcher
             activeTab={activeTab}
             onTabChange={setActiveTab}
@@ -499,7 +451,7 @@ const ReportPage: React.FC = () => {
         ) : undefined
       }
       content={
-        !loading && !serviceDown ? (
+        !loading && !errorMsg ? (
           <Box sx={{ maxWidth: 1280, mx: 'auto', px: 3, py: 0 }}>
             {activeTab === 'reports' ? (
               <>
@@ -576,7 +528,7 @@ const ReportPage: React.FC = () => {
         ) : undefined
       }
     >
-      {!loading && !serviceDown && (
+      {!loading && !errorMsg && (
         <>
           <ReportHeader onShowBuilder={() => setShowBuilder(true)} />
 

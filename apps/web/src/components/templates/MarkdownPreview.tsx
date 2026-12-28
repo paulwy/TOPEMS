@@ -90,7 +90,7 @@ export default function MarkdownPreview({ content }: MarkdownPreviewProps) {
                 {...(props as React.HTMLAttributes<HTMLElement>)}
                 className={className}
                 style={{
-                  backgroundColor: 'var(--mui-palette-action-hover)',
+                  backgroundColor: 'var(--surface-2)',
                   padding: '0.2rem 0.4rem',
                   borderRadius: 'var(--radius-sm)',
                   fontFamily: 'monospace',
@@ -109,10 +109,10 @@ export default function MarkdownPreview({ content }: MarkdownPreviewProps) {
           th: ({ children }) => (
             <th
               style={{
-                border: '1px solid var(--mui-palette-divider)',
+                border: '1px solid var(--divider)',
                 padding: '0.5rem',
                 textAlign: 'left',
-                backgroundColor: 'var(--mui-palette-action-hover)',
+                backgroundColor: 'var(--surface-2)',
                 fontWeight: 600,
               }}
             >
@@ -122,7 +122,7 @@ export default function MarkdownPreview({ content }: MarkdownPreviewProps) {
           td: ({ children }) => (
             <td
               style={{
-                border: '1px solid var(--mui-palette-divider)',
+                border: '1px solid var(--divider)',
                 padding: '0.5rem',
                 textAlign: 'left',
               }}
@@ -133,10 +133,10 @@ export default function MarkdownPreview({ content }: MarkdownPreviewProps) {
           blockquote: ({ children }) => (
             <blockquote
               style={{
-                borderLeft: '4px solid var(--mui-palette-divider)',
+                borderLeft: '4px solid var(--divider)',
                 margin: '1rem 0',
                 paddingLeft: '1rem',
-                color: 'var(--mui-palette-text-secondary)',
+                color: 'var(--text-secondary)',
                 fontStyle: 'italic',
               }}
             >
@@ -149,7 +149,7 @@ export default function MarkdownPreview({ content }: MarkdownPreviewProps) {
                 fontSize: designTokens.typography.fontSize.scale['2rem'],
                 fontWeight: 700,
                 margin: '1.5rem 0 1rem',
-                borderBottom: '2px solid var(--mui-palette-divider)',
+                borderBottom: '2px solid var(--divider)',
                 paddingBottom: '0.5rem',
               }}
             >
@@ -162,7 +162,7 @@ export default function MarkdownPreview({ content }: MarkdownPreviewProps) {
                 fontSize: designTokens.typography.fontSize.scale['1.5rem'],
                 fontWeight: 600,
                 margin: '1.25rem 0 0.75rem',
-                borderBottom: '1px solid var(--mui-palette-divider)',
+                borderBottom: '1px solid var(--divider)',
                 paddingBottom: '0.25rem',
               }}
             >
@@ -206,7 +206,7 @@ export default function MarkdownPreview({ content }: MarkdownPreviewProps) {
             <hr
               style={{
                 border: 'none',
-                borderTop: '1px solid var(--mui-palette-divider)',
+                borderTop: '1px solid var(--divider)',
                 margin: '2rem 0',
               }}
             />

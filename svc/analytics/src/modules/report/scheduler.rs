@@ -375,19 +375,24 @@ async fn run_report(conn: &mut PgConnection, schedule_id: Uuid) -> Result<String
     .fetch_one(&mut *conn)
     .await?;
 
-    let template = sqlx::query!(
+    let template = sqlx::query(
         r#"
         SELECT name, output_format
         FROM bi.report_templates
         WHERE id = $1
+          AND deleted_at IS NULL
         "#,
-        schedule.template_id,
     )
+    .bind(schedule.template_id)
     .fetch_optional(&mut *conn)
     .await?;
 
     let output_format = template
-        .and_then(|t| t.output_format)
+        .and_then(|t| {
+            t.try_get::<Option<String>, _>("output_format")
+                .ok()
+                .flatten()
+        })
         .unwrap_or_else(|| "pdf".to_string());
     let output_path = format!(
         "/tmp/reports/{}_{}.{}",

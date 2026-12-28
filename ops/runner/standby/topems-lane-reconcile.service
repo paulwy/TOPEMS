@@ -1,0 +1,12 @@
+[Unit]
+Description=TOPEMS lane reconcile (standby, WS09)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=tykj
+Environment=HOME=/home/tykj
+Environment=STANDBY=1
+Environment=PATH=/usr/local/bin:/usr/bin:/bin:/home/tykj/.local/bin
+EnvironmentFile=-/home/tykj/.config/topems-gh-token.env
+ExecStart=/home/tykj/.local/bin/topems-lane-reconcile.sh

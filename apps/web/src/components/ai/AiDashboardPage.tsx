@@ -89,7 +89,7 @@ const QuickAction: React.FC<QuickActionProps> = ({ label, icon, color, onClick, 
         textAlign: 'center',
         transition: 'all 0.2s',
         '&:hover': {
-          boxShadow: 2,
+          boxShadow: 'var(--elevation-card-hover)',
           borderColor: colorMap[color],
           backgroundColor: 'action.hover',
         },

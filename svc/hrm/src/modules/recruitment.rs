@@ -336,7 +336,7 @@ pub async fn create_job_opening(
     let result = sqlx::query_as::<_, JobOpening>(
         only_own_schema_query!("hrm", r#"
         INSERT INTO hrm.job_openings (id, title, code, department_id, position_id, employment_type, location, description, requirements, salary_min, salary_max, status, created_at, updated_at, tenant_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $15, $12, $13, $14)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
         RETURNING id, title, code, department_id, position_id, employment_type, location, description, requirements, salary_min, salary_max, status, publish_date, close_date, created_at, updated_at
         "#)
     )
@@ -351,10 +351,10 @@ pub async fn create_job_opening(
     .bind(&req.requirements)
     .bind(&req.salary_min)
     .bind(&req.salary_max)
+    .bind(JobOpeningStatus::DEFAULT.as_db_str())
     .bind(now)
     .bind(now)
     .bind(claims_tenant)
-    .bind(JobOpeningStatus::DEFAULT.as_db_str())
     .fetch_one(&mut **txn)
     .await;
 
@@ -839,7 +839,7 @@ pub async fn create_candidate(
     let result = sqlx::query_as::<_, Candidate>(
         only_own_schema_query!("hrm", r#"
         INSERT INTO hrm.candidates (id, name, email, phone, position_id, job_opening_id, resume_path, source, status, created_at, updated_at, tenant_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $12, $9, $10, $11)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
         RETURNING id, name, email, phone, position_id, job_opening_id, resume_path, source, status, created_at, updated_at
         "#)
     )
@@ -851,10 +851,10 @@ pub async fn create_candidate(
     .bind(req.job_opening_id)
     .bind(&req.resume_path)
     .bind(&req.source)
+    .bind(CandidateStatus::DEFAULT.as_db_str())
     .bind(now)
     .bind(now)
     .bind(claims_tenant)
-    .bind(CandidateStatus::DEFAULT.as_db_str())
     .fetch_one(&mut **txn)
     .await;
 
@@ -1221,7 +1221,7 @@ pub async fn create_interview(
     let result = sqlx::query_as::<_, Interview>(
         only_own_schema_query!("hrm", r#"
         INSERT INTO hrm.interviews (id, candidate_id, interviewer_id, round, scheduled_at, duration_minutes, status, created_at, updated_at, tenant_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $10, $7, $8, $9)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         RETURNING id, candidate_id, interviewer_id, round, scheduled_at, actual_at, duration_minutes, status, result, notes, score, created_at, updated_at
         "#)
     )
@@ -1231,10 +1231,10 @@ pub async fn create_interview(
     .bind(round)
     .bind(req.scheduled_at)
     .bind(duration)
+    .bind(InterviewStatus::DEFAULT.as_db_str())
     .bind(now)
     .bind(now)
     .bind(claims_tenant)
-    .bind(InterviewStatus::DEFAULT.as_db_str())
     .fetch_one(&mut **txn)
     .await;
 

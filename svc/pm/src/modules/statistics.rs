@@ -682,7 +682,7 @@ async fn build_pm_statistics(db: &mut ScopedTxn<'_>) -> PmStatistics {
         .await,
         pending_projects: query_count(
             db,
-            "SELECT COUNT(*) FROM pm.projects WHERE status = 'pending'",
+            "SELECT COUNT(*) FROM pm.projects WHERE status = 'pending_approval'",
         )
         .await,
         active_projects: query_count(
@@ -722,31 +722,28 @@ async fn build_pm_statistics(db: &mut ScopedTxn<'_>) -> PmStatistics {
         spent_budget: query_sum(db, "SELECT COALESCE(SUM(spent_amount), 0) FROM pm.budgets").await,
         budget_usage_rate: 0.0,
 
-        total_risks: query_count(db, "SELECT COUNT(*) FROM pm.risks").await,
+        total_risks: query_count(db, "SELECT COUNT(*) FROM pm.project_risks").await,
         open_risks: query_count(
             db,
-            "SELECT COUNT(*) FROM pm.risks WHERE status IN ('identified', 'mitigating')",
+            "SELECT COUNT(*) FROM pm.project_risks WHERE status IN ('identified', 'mitigated')",
         )
         .await,
-        closed_risks: query_count(db, "SELECT COUNT(*) FROM pm.risks WHERE status = 'closed'")
-            .await,
+        closed_risks: query_count(
+            db,
+            "SELECT COUNT(*) FROM pm.project_risks WHERE status = 'closed'",
+        )
+        .await,
 
         total_tasks: query_count(db, "SELECT COUNT(*) FROM pm.pm_tasks").await,
-        pending_tasks: query_count(
-            db,
-            "SELECT COUNT(*) FROM pm.pm_tasks WHERE status = 'pending'",
-        )
-        .await,
+        pending_tasks: query_count(db, "SELECT COUNT(*) FROM pm.pm_tasks WHERE status = 'todo'")
+            .await,
         in_progress_tasks: query_count(
             db,
             "SELECT COUNT(*) FROM pm.pm_tasks WHERE status = 'in_progress'",
         )
         .await,
-        completed_tasks: query_count(
-            db,
-            "SELECT COUNT(*) FROM pm.pm_tasks WHERE status = 'completed'",
-        )
-        .await,
+        completed_tasks: query_count(db, "SELECT COUNT(*) FROM pm.pm_tasks WHERE status = 'done'")
+            .await,
 
         on_time_projects: None,
         delayed_projects: None,
@@ -1006,11 +1003,11 @@ async fn build_contract_statistics(
     })
 }
 
-/// 预算明细（`pm.pm_budget_items`）是独立台账，没有指向 `pm.budgets` 的外键，
-/// 因此按明细表自己的 `created_at` 过滤，`status` 过滤对它不适用。
+/// 预算明细（`pm.budget_items`，预算模块 CRUD 台账）按明细表自己的 `created_at`
+/// 过滤；明细项无独立 status 维度，`status` 过滤对它不适用。
 const BUDGET_ITEM_SQL: &str =
     "SELECT COALESCE(category, 'uncategorized'), SUM(budget_amount)::float8, SUM(spent_amount)::float8
-       FROM pm.pm_budget_items
+       FROM pm.budget_items
       WHERE ($1::timestamptz IS NULL OR created_at >= $1)
         AND ($2::timestamptz IS NULL OR created_at < $2)
       GROUP BY category";
@@ -1078,15 +1075,15 @@ async fn build_budget_statistics(
 }
 
 const RISK_LEVEL_SQL: &str = concat!(
-    "SELECT COALESCE(risk_level, 'unknown'), COUNT(*) FROM pm.risks WHERE ",
+    "SELECT COALESCE(risk_level, 'unknown'), COUNT(*) FROM pm.project_risks WHERE ",
     pm_filter!(),
     " GROUP BY risk_level"
 );
 const RISK_TYPE_SQL: &str = concat!(
-    "SELECT COALESCE(risk_type, 'uncategorized'), COUNT(*), SUM(CASE WHEN status = 'closed' THEN 1 ELSE 0 END)
-       FROM pm.risks WHERE ",
+    "SELECT COALESCE(risk_category, 'uncategorized'), COUNT(*), SUM(CASE WHEN status = 'closed' THEN 1 ELSE 0 END)
+       FROM pm.project_risks WHERE ",
     pm_filter!(),
-    " GROUP BY risk_type"
+    " GROUP BY risk_category"
 );
 
 #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
@@ -1097,14 +1094,14 @@ async fn build_risk_statistics(
     let total_risks: i64 = scoped_scalar!(
         db,
         f,
-        concat!("SELECT COUNT(*) FROM pm.risks WHERE ", pm_filter!())
+        concat!("SELECT COUNT(*) FROM pm.project_risks WHERE ", pm_filter!())
     )?;
 
     let open_risks: i64 = scoped_scalar!(
         db,
         f,
         concat!(
-            "SELECT COUNT(*) FROM pm.risks WHERE status IN ('identified', 'mitigating') AND ",
+            "SELECT COUNT(*) FROM pm.project_risks WHERE status IN ('identified', 'mitigated') AND ",
             pm_filter!()
         )
     )?;
@@ -1113,7 +1110,7 @@ async fn build_risk_statistics(
         db,
         f,
         concat!(
-            "SELECT COUNT(*) FROM pm.risks WHERE status = 'closed' AND ",
+            "SELECT COUNT(*) FROM pm.project_risks WHERE status = 'closed' AND ",
             pm_filter!()
         )
     )?;
@@ -1179,7 +1176,7 @@ async fn build_task_statistics(
         db,
         f,
         concat!(
-            "SELECT COUNT(*) FROM pm.pm_tasks WHERE status = 'completed' AND ",
+            "SELECT COUNT(*) FROM pm.pm_tasks WHERE status = 'done' AND ",
             pm_filter!()
         )
     )?;
@@ -1194,8 +1191,8 @@ async fn build_task_statistics(
         f,
         concat!(
             "SELECT COUNT(*) FROM pm.pm_tasks
-              WHERE status NOT IN ('completed', 'cancelled')
-                AND due_date < CURRENT_TIMESTAMP AND ",
+              WHERE status NOT IN ('done')
+                AND end_date < CURRENT_TIMESTAMP AND ",
             pm_filter!()
         )
     )?;

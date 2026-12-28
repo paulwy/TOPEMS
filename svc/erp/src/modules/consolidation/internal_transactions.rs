@@ -290,8 +290,8 @@ pub async fn create_internal_transaction(
          elimination_status, eliminated_amount, remaining_amount, voucher_id, created_at)
         VALUES ($1,
                 erp.group_tenant_of(NULLIF(current_setting('app.tenant_id', true), '')::UUID),
-                $2, $3, $4, $5, $6, $7, $8, $9, $14, $10, $11, $12,
-                'unmatched', 0, $11, $13, NOW())
+                $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
+                'unmatched', 0, $14, $15, NOW())
         RETURNING *
         "#,
     )
@@ -308,6 +308,7 @@ pub async fn create_internal_transaction(
     .bind(&req.description)
     .bind(amount)
     .bind(currency)
+    .bind(amount)
     .bind(req.voucher_id)
     .fetch_one(&mut **txn)
     .await;

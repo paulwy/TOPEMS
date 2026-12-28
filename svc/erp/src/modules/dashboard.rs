@@ -8,6 +8,7 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 
+use super::content_status::AssetStatus;
 use super::ApiState;
 
 const ALLOWED_TABLES: &[&str] = &[
@@ -128,7 +129,8 @@ pub async fn get_dashboard(
         None => unreachable!("rls txn missing"),
     };
     let total_assets = count_table(txn, &state.db, "assets").await;
-    let active_assets = count_table_with_status(txn, &state.db, "assets", "active").await;
+    let active_assets =
+        count_table_with_status(txn, &state.db, "assets", AssetStatus::InUse.as_db_str()).await;
 
     let total_orders = count_table(txn, &state.db, "production_orders").await;
     let pending_orders =

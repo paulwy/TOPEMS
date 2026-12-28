@@ -1247,9 +1247,20 @@ mod tests {
         assert_eq!(req.entity_type, "factory");
         assert_eq!(req.status, "success");
     }
+}
+
+/// 连库用例：模块名以 `_db_tests` 结尾，CI 单测步骤的 DB_FILTER
+/// （`not (test(/_db_tests/))`）会把它排除，只在「Initialize test schema」
+/// 之后的集成步骤执行。放在这里而不是上面的 `tests` 模块，是因为单测步骤
+/// 跑在 schema 回放之前，空库上 `ensure_table` 会因 42883
+/// （function uuid_generate_v4() does not exist）直接失败。
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
+mod audit_db_tests {
+    use super::*;
 
     /// 真实调用验证：写入必须落在显式声明的 schema，不能靠 search_path 解析。
-    /// 需要 DATABASE_URL 指向测试库；缺失时跳过。
+    /// 需要 TEST_DATABASE_URL 指向测试库；缺失时跳过。
     #[tokio::test]
     async fn test_audit_write_lands_in_declared_schema() {
         use sqlx::Row;

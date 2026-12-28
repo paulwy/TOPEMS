@@ -69,6 +69,71 @@
       "deleted": "抑制规则已删除",
       "delete_title": "删除抑制规则",
       "delete_confirm": "删除为软删（deleted_at），规则立即停止抑制。"
+    },
+    "access_logs": {
+      "title": "系统日志",
+      "description": "访问审计日志（public.audit_logs）：时间范围与结果筛选，搜索框按操作人名称模糊匹配；仅可查看与导出",
+      "detail_title": "日志详情",
+      "col": {
+        "time": "时间",
+        "action": "动作",
+        "user": "操作人",
+        "resource_type": "资源类型",
+        "resource_id": "资源 ID",
+        "ip": "来源 IP",
+        "result": "结果"
+      },
+      "result": {
+        "success": "成功",
+        "failed": "失败"
+      },
+      "filter": {
+        "time_range": "时间范围"
+      },
+      "range": {
+        "1h": "近 1 小时",
+        "6h": "近 6 小时",
+        "24h": "近 24 小时",
+        "7d": "近 7 天",
+        "30d": "近 30 天"
+      },
+      "detail": {
+        "basic": "基本信息",
+        "source": "来源表",
+        "result": "结果",
+        "status": "状态",
+        "id": "日志 ID",
+        "subject": "操作对象",
+        "payload": "明细（details）"
+      },
+      "stat": {
+        "total": "日志总数",
+        "today": "今日日志",
+        "failed": "失败数",
+        "success_rate": "成功率"
+      },
+      "tab": {
+        "all": "全部"
+      },
+      "tooltip": {
+        "export": "导出 CSV（全部记录，后端导出接口暂不支持按结果/时间筛选）"
+      },
+      "action": {
+        "copy_id": "复制日志 ID",
+        "copy_entity": "复制资源 ID"
+      },
+      "message": {
+        "load_fail": "日志加载失败",
+        "readonly": "访问审计日志为只读数据：后端未提供新增/修改/删除接口",
+        "copy_success_title": "已复制",
+        "copy_success_body": "{{label}} 已写入剪贴板",
+        "copy_fail_title": "复制失败",
+        "copy_fail_body": "浏览器拒绝访问剪贴板",
+        "export_success_title": "导出成功",
+        "export_success_body": "已导出全部访问日志（导出接口不支持按结果/时间筛选）",
+        "export_fail_title": "导出失败",
+        "no_entity": "该条日志没有资源 ID"
+      }
     }
   },
   "monitor.monitor_alert_history_page.k0": "内存",

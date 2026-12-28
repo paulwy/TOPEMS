@@ -62,7 +62,7 @@ pub async fn get_statistics(
 
     let pipelines: i64 = sqlx::query(only_own_schema_query!(
         "gis",
-        "SELECT COUNT(*) FROM gis.pipelines"
+        "SELECT COUNT(*) FROM gis.pipelines WHERE deleted_at IS NULL"
     ))
     .fetch_one(&mut scope)
     .await
@@ -71,7 +71,7 @@ pub async fn get_statistics(
 
     let storage_locations: i64 = sqlx::query(only_own_schema_query!(
         "gis",
-        "SELECT COUNT(*) FROM gis.warehouse_locations"
+        "SELECT COUNT(*) FROM gis.warehouse_locations WHERE deleted_at IS NULL"
     ))
     .fetch_one(&mut scope)
     .await
@@ -89,7 +89,7 @@ pub async fn get_statistics(
 
     let business_locations: i64 = sqlx::query(only_own_schema_query!(
         "gis",
-        "SELECT COUNT(*) FROM gis.business_locations"
+        "SELECT COUNT(*) FROM gis.business_locations WHERE deleted_at IS NULL"
     ))
     .fetch_one(&mut scope)
     .await
@@ -98,7 +98,7 @@ pub async fn get_statistics(
 
     let factory_maps: i64 = sqlx::query(only_own_schema_query!(
         "gis",
-        "SELECT COUNT(*) FROM gis.factory_maps"
+        "SELECT COUNT(*) FROM gis.factory_maps WHERE deleted_at IS NULL"
     ))
     .fetch_one(&mut scope)
     .await
@@ -134,7 +134,7 @@ pub async fn get_statistics(
 
     let active_pipelines: i64 = sqlx::query(only_own_schema_query!(
         "gis",
-        "SELECT COUNT(*) FROM gis.pipelines WHERE status = 'active'"
+        "SELECT COUNT(*) FROM gis.pipelines WHERE deleted_at IS NULL AND status = 'active'"
     ))
     .fetch_one(&mut scope)
     .await

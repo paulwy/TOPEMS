@@ -31,7 +31,7 @@ export const assetSchema: EntitySchema = {
           {
             style: {
               fontWeight: 600,
-              color: `var(--color-success-main, ${designTokens.colors.success.dark})`,
+              color: designTokens.colors.success.dark,
             },
           },
           String(row.code || '')
@@ -71,7 +71,7 @@ export const assetSchema: EntitySchema = {
               fontSize: 12,
               fontWeight: 500,
               backgroundColor: `var(--color-primary-lighter)`,
-              color: `var(--color-primary-main, ${designTokens.colors.primary.dark})`,
+              color: designTokens.colors.primary.dark,
             },
           },
           row.category === 'asset' ? i18n.t('finance.asset.k6') : String(row.category || '')
@@ -101,8 +101,8 @@ export const assetSchema: EntitySchema = {
               : direction;
         const color =
           direction === 'debit'
-            ? `var(--color-primary-main, ${designTokens.colors.primary.dark})`
-            : `var(--color-error-main, ${designTokens.colors.error['800']})`;
+            ? designTokens.colors.primary.dark
+            : designTokens.colors.error['800'];
         return React.createElement(
           'span',
           {
@@ -136,7 +136,7 @@ export const assetSchema: EntitySchema = {
           'span',
           {
             style: {
-              color: `var(--color-warning-main, ${designTokens.colors.warning[500]}`,
+              color: designTokens.colors.warning[500],
               fontFamily: 'monospace',
             },
           },
@@ -158,7 +158,7 @@ export const assetSchema: EntitySchema = {
             style: {
               fontWeight: 700,
               color: hasChildren
-                ? `var(--color-success-main, ${designTokens.colors.success.dark})`
+                ? designTokens.colors.success.dark
                 : `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow}`,
             },
           },

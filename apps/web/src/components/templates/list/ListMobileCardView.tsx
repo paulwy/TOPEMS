@@ -1,5 +1,6 @@
 import React from 'react';
-import { Box, Checkbox, IconButton, Skeleton, Typography } from '@mui/material';
+import { Box, Checkbox, IconButton, Typography } from '@mui/material';
+import { SkeletonBlock } from '../../common/SkeletonPrimitives';
 import { MoreHorizontal } from 'lucide-react';
 import i18n from '@/i18n';
 import { iconMd } from '../../sharedStyles';
@@ -52,11 +53,9 @@ export function ListMobileCardView<T>({
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, p: 1.5 }}>
         {[1, 2, 3, 4].map((i) => (
-          <Skeleton
+          <SkeletonBlock
             key={i}
-            variant='rectangular'
             height={120}
-            sx={{ borderRadius: 'var(--radius-sm, 4px)' }}
           />
         ))}
       </Box>

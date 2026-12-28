@@ -149,7 +149,7 @@ const ModuleCard: React.FC<{
       transition: 'all 0.2s',
       '&:hover': {
         transform: 'translateY(-2px)',
-        boxShadow: 4,
+        boxShadow: 'var(--elevation-card-hover)',
       },
     }}
     onClick={onClick}
@@ -337,7 +337,7 @@ const ModuleDetailDialog: React.FC<{
               </Typography>
               <DownloadIcon
                 size={14}
-                style={{ color: 'var(--mui-palette-text-secondary)' }}
+                style={{ color: 'var(--text-secondary)' }}
               />
               <Typography
                 variant='caption'
@@ -753,7 +753,7 @@ const ModuleMarketplace: React.FC<ModuleMarketplaceProps> = ({ onClose }) => {
         )}
         <StoreIcon
           size={24}
-          style={{ color: 'var(--mui-palette-primary-main)' }}
+          style={{ color: 'var(--color-primary-500)' }}
         />
         <Typography
           variant='h6'

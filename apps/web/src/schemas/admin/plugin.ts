@@ -105,8 +105,8 @@ export const pluginSchema: EntitySchema = {
                     borderRadius: 'var(--radius-lg)',
                     fontSize: 11,
                     backgroundColor: `var(--color-success-lighter)`,
-                    color: `var(--color-success-main, ${designTokens.colors.success.dark})`,
-                    border: `1px solid var(--color-success-main, ${designTokens.colors.success.dark})`,
+                    color: designTokens.colors.success.dark,
+                    border: `1px solid ${designTokens.colors.success.dark}`,
                   },
                 },
                 latestVersion
@@ -139,7 +139,7 @@ export const pluginSchema: EntitySchema = {
               borderRadius: 'var(--radius-lg)',
               fontSize: 12,
               fontWeight: 500,
-              border: `1px solid var(--color-divider, ${designTokens.colors.action.selected})`,
+              border: `1px solid ${designTokens.colors.action.selected}`,
             },
           },
           PLUGIN_TYPE_LABELS[pluginType] || pluginType
@@ -157,9 +157,9 @@ export const pluginSchema: EntitySchema = {
         const label = RUNTIME_STATUS_LABELS[status] || status;
         const color = RUNTIME_STATUS_COLORS[status] || 'warning';
         const colorMap: Record<string, string> = {
-          success: `var(--color-success-main, ${designTokens.colors.success.dark})`,
-          error: `var(--color-error-main, ${designTokens.colors.error['800']})`,
-          warning: `var(--color-warning-main, ${designTokens.colors.warning[500]}`,
+          success: designTokens.colors.success.dark,
+          error: designTokens.colors.error['800'],
+          warning: designTokens.colors.warning[500],
         };
         const bgColorMap: Record<string, string> = {
           success: `var(--color-success-lighter)`,

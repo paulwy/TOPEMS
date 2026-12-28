@@ -1172,7 +1172,7 @@ pub async fn create_control_measure(
     let result = sqlx::query(
         r#"
         INSERT INTO ehs.qa_ehs_risk_controls (risk_id, measure_no, title, description, measure_type, status, tenant_id)
-        VALUES ($1::uuid, $2, $3, $4, $5, $7, $6::uuid)
+        VALUES ($1::uuid, $2, $3, $4, $5, $6, $7::uuid)
         RETURNING id::text AS id, risk_id::text AS risk_id, title, description, measure_type, status, created_at AS created_at
         "#,
     )
@@ -1181,8 +1181,8 @@ pub async fn create_control_measure(
     .bind(&title)
     .bind(req.get("description").and_then(|v| v.as_str()).map(|s| s.to_string()))
     .bind(req.get("measure_type").and_then(|v| v.as_str()).map(|s| s.to_string()))
-    .bind(tenant_id)
     .bind(RiskControlStatus::DEFAULT.as_db_str())
+    .bind(tenant_id)
     .fetch_optional(&mut scope)
     .await;
 

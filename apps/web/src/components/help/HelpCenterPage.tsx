@@ -316,7 +316,7 @@ export const HelpCenterPage: React.FC = () => {
                         borderRadius: 'var(--radius-sm, 4px)',
                         cursor: 'pointer',
                         transition: 'box-shadow 0.2s',
-                        '&:hover': { boxShadow: theme.shadows[2] },
+                        '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
                       }}
                     >
                       <CardContent

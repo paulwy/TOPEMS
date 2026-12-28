@@ -95,6 +95,7 @@ sccache 命中率掉下来先查 `sccache --show-stats`，通常是 dev/release 
 - 把 `*_prod` DSN 传给任何 check / test 脚本。
 - 删除迁移、回滚、发布脚本而不登记理由（`check-migration-deletion.py` 会拦，理由写进 allowlist）。
 - 用正则做结构性批量改写（死代码摘除、注解补登、错误处理注入）。用 ast-grep 按语法结构改，正则一定误伤。
+- 实体层用 `f64` 承载金额（金额全链 `Decimal`；比率/分数/概率/阈值才用 `f64`，见 `docs/developer/standards/money-type-convention.md`）。
 
 ## 服务启停
 
@@ -102,7 +103,7 @@ sccache 命中率掉下来先查 `sccache --show-stats`，通常是 dev/release 
 
 ## 文档导航
 
-架构 `docs/architecture/`；规范 `docs/developer/standards/`；质量快照 `docs/quality/facts-latest.json`（`npm run facts:check`）；API `docs/api/`；审计与看板产物 `docs/audit/<年-月>/`；仓库清单 `node scripts/generate-inventory.mjs --json`（不落盘，避免合并期漂移）。
+架构 `docs/architecture/`；规范 `docs/developer/standards/`（日期 `date-type-convention.md`、金额 `money-type-convention.md`）；质量快照 `docs/quality/facts-latest.json`（`npm run facts:check`）；API `docs/api/`；审计与看板产物 `docs/audit/<年-月>/`；仓库清单 `node scripts/generate-inventory.mjs --json`（不落盘，避免合并期漂移）。
 
 ## 提交前自检
 

@@ -6209,7 +6209,21 @@ pub async fn reset_preferences(
     tag = "notification"
 )]
 pub async fn get_default_preferences(Extension(claims): Extension<Claims>) -> Response {
-    let user_id = Uuid::parse_str(&claims.sub).unwrap_or_default();
+    let user_id = match Uuid::parse_str(&claims.sub) {
+        Ok(id) => id,
+        Err(e) => {
+            tracing::error!("Invalid user ID: {}", e);
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
+        }
+    };
     Json(serde_json::json!({
         "success": true, "message": "ok", "data": default_preferences(user_id)
     }))

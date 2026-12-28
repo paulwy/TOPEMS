@@ -104,7 +104,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
               backgroundColor: 'var(--surface-3)',
               border: '1px solid var(--border-default)',
               borderRadius: 'var(--radius-sm)',
-              boxShadow: 'var(--shadow-md)',
+              boxShadow: 'var(--elevation-tooltip)',
               pointerEvents: 'none',
               whiteSpace: 'nowrap',
             }}

@@ -446,6 +446,71 @@
       "deleted": "Suppression rule deleted",
       "delete_title": "Delete suppression rule",
       "delete_confirm": "Deletion is soft (deleted_at); the rule stops suppressing immediately."
+    },
+    "access_logs": {
+      "title": "System Logs",
+      "description": "Access audit logs (public.audit_logs): filter by time range and result; the search box matches the operator name. View and export only",
+      "detail_title": "Log Detail",
+      "col": {
+        "time": "Time",
+        "action": "Action",
+        "user": "Operator",
+        "resource_type": "Resource Type",
+        "resource_id": "Resource ID",
+        "ip": "Source IP",
+        "result": "Result"
+      },
+      "result": {
+        "success": "Success",
+        "failed": "Failed"
+      },
+      "filter": {
+        "time_range": "Time Range"
+      },
+      "range": {
+        "1h": "Last 1 hour",
+        "6h": "Last 6 hours",
+        "24h": "Last 24 hours",
+        "7d": "Last 7 days",
+        "30d": "Last 30 days"
+      },
+      "detail": {
+        "basic": "Basic Info",
+        "source": "Source Table",
+        "result": "Result",
+        "status": "Status",
+        "id": "Log ID",
+        "subject": "Subject",
+        "payload": "Payload (details)"
+      },
+      "stat": {
+        "total": "Total Logs",
+        "today": "Today",
+        "failed": "Failures",
+        "success_rate": "Success Rate"
+      },
+      "tab": {
+        "all": "All"
+      },
+      "tooltip": {
+        "export": "Export CSV (all records; the export endpoint does not support result/time filters yet)"
+      },
+      "action": {
+        "copy_id": "Copy Log ID",
+        "copy_entity": "Copy Resource ID"
+      },
+      "message": {
+        "load_fail": "Failed to load logs",
+        "readonly": "Access audit logs are read-only: the backend exposes no create/update/delete endpoints",
+        "copy_success_title": "Copied",
+        "copy_success_body": "{{label}} copied to clipboard",
+        "copy_fail_title": "Copy failed",
+        "copy_fail_body": "The browser denied clipboard access",
+        "export_success_title": "Exported successfully",
+        "export_success_body": "All access logs exported (the export endpoint does not support result/time filters)",
+        "export_fail_title": "Export failed",
+        "no_entity": "This log has no resource ID"
+      }
     }
   },
   "monitor.logs.message.readonly_create": "Logs are read-only and cannot be created",

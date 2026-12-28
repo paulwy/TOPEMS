@@ -2560,6 +2560,12 @@
     "fifo_policy_page": {
       "k0": "出库批次顺序",
       "k2": "出库批次顺序策略"
+    },
+    "report_page": {
+      "error_load_templates": "报表模板加载失败，请稍后重试",
+      "service_unavailable": "报表服务请求失败，请稍后重试",
+      "retry": "重试",
+      "error_load": "报表加载失败"
     }
   },
   "pages.database_management_page.k7": "加载数据表失败",

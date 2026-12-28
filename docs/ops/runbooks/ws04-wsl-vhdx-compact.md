@@ -1,6 +1,6 @@
 # WS04 WSL2 vhdx 压缩（compact）Runbook
 
-> 状态：**人工低峰窗口操作手册**。diskpart compact 属高危磁盘写操作，只能由人在 WS04 本机管理员 PowerShell 执行；自动化代理（agent）不得远程停机、不得远程压缩。
+> 状态：**低峰窗口操作手册**。停机与 compact 属高危磁盘写操作：优先由人在 WS04 本机管理员 PowerShell 执行；在 §3 前置齐备且本轮明确授权的前提下，agent 可经 SSH 远程执行停机与压缩。删除 vhdx、`wsl --unregister`、注册表/计划任务/服务改动仍为永久禁令（见 §2）。
 > 适用：内网 runner 机 **WS04**（SSH 别名 `ws04`），WSL2 Ubuntu，9 个 runner 单元 `actions.runner.paulwy-TOPEMS.topems-ws04-01..09.service`。
 > 替代：旧根目录草稿 `WS04-compact-runbook-2026-12-14.md` 已不在仓库；真实路径与基线以本文件 §1 实测为准。
 
@@ -18,15 +18,23 @@
 
 **原理**：WSL2 动态 vhdx 只增不减。文件在内部删除后，宿主侧体积不会自动下降，必须停机后 compact 才把未用块归还宿主。
 
-## 2. 红线（agent 与人工都须遵守）
+## 2. 红线（分级）
 
-- ❌ agent 远程执行 `diskpart` / `compact vdisk` / `Optimize-VHD`；
-- ❌ agent 远程 `wsl --shutdown`、远程停 runner 服务或计划任务；
-- ❌ 删除 vhdx、改注册表/计划任务/服务、`wsl --unregister`；
-- ❌ 把任何生产库 DSN 传入检查/测试脚本（本任务不连生产库）。
-- ✅ compact 只能由**人在 WS04 本机、管理员身份 PowerShell** 操作；agent 只做只读巡检与事后复核。
+### 2.1 永久禁令（本机/远程都不做，agent 一律禁止）
 
-## 3. 前置条件（人工现场逐项核对）
+- ❌ 删除 vhdx 文件、`wsl --unregister`；
+- ❌ 改注册表、计划任务、系统服务；单独停 runner systemd 单元或计划任务；
+- ❌ 把任何生产库 DSN 传入检查/测试脚本（本任务不连生产库）；
+- ❌ 在 vhdx 仍锁定的状态下强行 compact（解锁确认见 §3、§4.2）。
+
+### 2.2 停机与压缩的执行口径（A 档：可授权远程）
+
+- 本机管理员 PowerShell 为首选执行路径；
+- 仅当 §3 前置全部齐备、且本轮/任务存在明确授权时，agent 可经 SSH 远程执行：`wsl --shutdown`、`diskpart` / `compact vdisk` / `Optimize-VHD`；
+- 前置未满足、无授权、或授权过期后，agent 只做只读巡检与事后复核，不远程停机、不远程压缩；
+- 远程停机只走 `wsl --shutdown`，不单独停 runner 服务或计划任务（见 2.1）。
+
+## 3. 前置条件（停机/压缩前逐项核对）
 
 在停机前确认窗口已空闲，避免中途打断正在跑的 CI：
 
@@ -34,11 +42,12 @@
 2. WSL 内 `Runner.Worker` 进程数为 **0**；
 3. 9 个 `Runner.Listener` 在线（`topems-ws04-01..09`）；
 4. 无其他 `fleet-check` / `watch.sh` / 交互 bash 会话持有 WSL；
-5. D 盘余量充足（见 §1）；已备份或确认无需保留 vhdx 内未提交的本地改动（见 §7 注意事项）。
+5. D 盘余量充足（见 §1）；已备份或确认无需保留 vhdx 内未提交的本地改动（见 §7 注意事项）；
+6. 执行口径：本机人工执行无需额外授权；agent 远程执行须本轮明确授权，且授权不覆盖 §2.1 永久禁令。
 
-> 说明：VM 在线（Listener 在线）时 vhdx 必然被挂载锁定，`UNLOCKED` 只有在 `wsl --shutdown` 之后才出现。巡检代理运行态下读到 `LOCKED` 是正常现象，不作为阻断条件；是否解锁由人工停机后现场确认。
+> 说明：VM 在线（Listener 在线）时 vhdx 必然被挂载锁定，`UNLOCKED` 只有在 `wsl --shutdown` 之后才出现。巡检代理运行态下读到 `LOCKED` 是正常现象，不作为阻断条件；是否解锁由执行方（本机人工或授权远程）停机后确认。
 
-## 4. 操作步骤（本机管理员 PowerShell）
+## 4. 操作步骤（本机管理员 PowerShell；授权远程时同步骤经 SSH 在 WS04 Windows 侧下发）
 
 ### 4.1 关闭 WSL VM
 

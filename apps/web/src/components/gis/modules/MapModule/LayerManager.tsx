@@ -75,7 +75,7 @@ const LayerManager: React.FC<LayerManagerProps> = ({
         top: 16,
         right: 16,
         borderRadius: 'var(--radius-md, 8px)',
-        boxShadow: 2,
+        boxShadow: designTokens.shadows.sm,
         overflow: 'hidden',
       }}
     >
@@ -96,7 +96,7 @@ const LayerManager: React.FC<LayerManagerProps> = ({
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <Layers
             size={20}
-            style={{ color: 'var(--mui-palette-text-secondary)' }}
+            style={{ color: 'var(--text-secondary)' }}
           />
           <Typography
             variant='body2'
@@ -124,7 +124,7 @@ const LayerManager: React.FC<LayerManagerProps> = ({
             icon={<MapPin size={16} />}
             checked={visibleLayers.devices}
             onChange={() => onToggleLayer('devices')}
-            color='var(--color-fallback-ant-blue)'
+            color='var(--color-blue-500)'
           />
           <LayerToggle
             label={i18n.t('gis.layer_manager.k1')}

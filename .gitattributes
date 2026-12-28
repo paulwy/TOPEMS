@@ -7,6 +7,16 @@
 # 起因：Windows 默认 core.autocrlf=true 把 database/checksums.txt 写成 CRLF，
 # 账本路径键带 \r 后 gen-manifest 的 565 条登记全部匹配失败（本机红、Linux CI 绿）。
 # 本文件允许比策略更宽（*.sql 全仓统一是既有规则），但不得更窄。
+# 源码与脚本：门禁脚本普遍按 text.split('\n') 切行、再用 `$` 锚点做行尾正则判定，
+# CRLF 会让 `.` 不匹配 \r、`$` 落不到串末，整条正则静默失效（2026-12-25 巡检：
+# scripts/ci 下 32 个脚本同时具备这两种写法，check-tenant-context.cjs 曾因此误判注释行）。
+# 索引侧实测全为 LF（2290 个 .rs、117 个 .mjs、62 个 .cjs、34 个 .js 无一条 CRLF），
+# 加规则不产生任何文件重写；工作区被 autocrlf 转成 CRLF 时由 clean filter 归一化。
+*.rs text eol=lf
+*.js text eol=lf
+*.cjs text eol=lf
+*.mjs text eol=lf
+
 *.sql text eol=lf
 database/**/*.txt text eol=lf
 database/**/*.yaml text eol=lf
