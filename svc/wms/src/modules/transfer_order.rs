@@ -517,6 +517,20 @@ pub async fn list_transfer_items(
     }
 }
 
+/// 宽松解析可选 UUID 字段：缺省/`null` 视为 None，非 UUID 字符串与错误类型显式报错。
+///
+/// 放在模块级而不是 handler 内部：`check-request-txn` 按 `fn` 行切块统计裸 `&mut **txn`，
+/// 嵌套 fn 会把 handler 块截断，导致同块内的 `txn_arc.lock()` 失配、请求事务复用被误判为裸 txn。
+fn optional_uuid(req: &serde_json::Value, key: &str) -> Result<Option<Uuid>, String> {
+    match req.get(key) {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::String(raw)) => Uuid::parse_str(raw)
+            .map(Some)
+            .map_err(|_| format!("{} 不是合法 UUID", key)),
+        Some(_) => Err(format!("{} 必须是 UUID 字符串", key)),
+    }
+}
+
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["wms:transfer:write"])),
@@ -556,15 +570,6 @@ pub async fn update_transfer(
 
     // 原来 `req.get(k).and_then(as_str).and_then(parse.ok())` 在 UUID 非法/类型不是字符串时
     // 直接变成 None，等价于「静默忽略该字段」并返回成功；这里改成显式 400。
-    fn optional_uuid(req: &serde_json::Value, key: &str) -> Result<Option<Uuid>, String> {
-        match req.get(key) {
-            None | Some(serde_json::Value::Null) => Ok(None),
-            Some(serde_json::Value::String(raw)) => Uuid::parse_str(raw)
-                .map(Some)
-                .map_err(|_| format!("{} 不是合法 UUID", key)),
-            Some(_) => Err(format!("{} 必须是 UUID 字符串", key)),
-        }
-    }
     let from_warehouse_id = match optional_uuid(&req, "from_warehouse_id") {
         Ok(v) => v,
         Err(msg) => return ApiResponse::bad_request(&msg),
@@ -1403,15 +1408,15 @@ pub async fn receive_transfer(
                                       material_code, material_name, specification,
                                       batch_number, quantity, unit, available_quantity,
                                       quality_status, created_at, updated_at, tenant_id)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $8, 'qualified', $10, $10, $11)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'qualified', $11, $12, $13)
             ON CONFLICT (organization_id, material_code, batch_number) DO UPDATE SET
                 quantity = wms.inventory.quantity + $8,
-                available_quantity = wms.inventory.available_quantity + $8,
-                updated_at = $10
+                available_quantity = wms.inventory.available_quantity + $10,
+                updated_at = $12
             -- uq_inventory_org_material_batch 不含 warehouse_id：跨仓同物料同批次会命中
             -- 源仓那一行，把货加回源仓。这里加仓守卫让该情形影响 0 行、走显式报错，
             -- 而不是静默串账（彻底修需迁移把 warehouse_id 并入唯一索引）。
-            WHERE wms.inventory.tenant_id = $11
+            WHERE wms.inventory.tenant_id = $13
               AND wms.inventory.deleted_at IS NULL
               AND wms.inventory.warehouse_id = $2
             "#
@@ -1425,6 +1430,8 @@ pub async fn receive_transfer(
         .bind(batch_number.as_deref())
         .bind(received_qty)
         .bind(unit.as_str())
+        .bind(received_qty)
+        .bind(now)
         .bind(now)
         .bind(tenant)
         .execute(&mut scope)
