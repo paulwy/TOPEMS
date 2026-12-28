@@ -114,9 +114,12 @@ name: CI Heavy
 #     · `scripts/ci/**` 一律仍算 `gate_scripts`——不枚举「哪几个脚本被哪个门读」，因为漏枚举就是
 #       静默漏检（K87 的教训：宁可多跑）。patrol 脚本的免跑不走否定模式（dorny 在
 #       predicate-quantifier: some 下「全量 + !」失效），而走 K87 分类器的 light 合流：
-#       `patrol-*.sh` 已在 OPS_ALLOW 里（#2318 合入 f93936e0d1），**本文件与 ci.yml 的 `decide`
-#       各有一处同名合流**（判 light → `gate_scripts=false`；判 full 或判据出错 → 按 filter 真值）；
-#       只写一侧就是「一侧省下来、另一侧照排」；
+#       `patrol-*.sh` 已在 OPS_ALLOW 里（#2318 合入 f93936e0d1），本文件与 ci.yml 的 `decide`
+#       **各有一处 `gate_scripts` 合流**（判 light → false；判 full 或判据出错 → 按 filter 真值）；
+#       只写一侧就是「一侧省下来、另一侧照排」。
+#       只有 `gate_scripts` 这一维做降级，`rust_policy` 不做：它的输入是 `deny.toml` + 两个门禁
+#       workflow + `.github/actions/**`，没有一项会落在 OPS_ALLOW（只收运维 `.sh`），加一段恒假的
+#       合流只会让读的人以为「rust_policy 也会被跳过」；
 #     · `gate_scripts` 的定义在本文件与 ci.yml 各一份，由 `changes` job 的
 #       `check-workflow-filter-parity.py --check` 逐条比对（只比条目集合，注释不参与）；
 #     · 改 Rust 仍点亮安全门；改 `deny.toml` 仍点亮安全门。
@@ -1743,8 +1746,10 @@ jobs:
     name: Migration Up-Down-Up Test
     needs: changes
     # 2026-12-27：`ci` → `gate_scripts`（它跑的 scripts/ci/check-*.mjs|py|sh 都在里面）。
+    # `runs-on` 保持 main 的 `db`（#2314 拆出的 DB 长跑专用池）；本 PR 只改触发口径，
+    # 不动路由——路由变更要单独 PR 由 owner 拍（评审：宿主侧 lane 台账仓内无法验证）。
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.gate_scripts == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Linux, X64, topems-ci, io]
+    runs-on: [self-hosted, Linux, X64, topems-ci, db]
     timeout-minutes: 45
     env:
       POSTGRES_VERSION: '16'

@@ -438,6 +438,18 @@ grep -rn 'gh cache\|gh api' .github/workflows/ci.yml   # 例：gh CLI 无先例 
 
 判据是「有能力缺口就别迁」，不是「能用 hosted 就别迁」。
 
+**改 `ci-heavy.yml` 的三条配套规则**（2026-12-27 收窄后新增，改前先看）：
+
+1. 改任一作业的 `if` **必须同步改 `heavy-verdict` 的同名 `want` 行**：`want` 行重算「这条作业本该
+   跑吗」，与 `if` 不一致时，跳过的作业会被判成「该跑没跑」（假红），或真没跑也没人发现。
+   口径由 `$RUST_OR_POLICY` / `$RUST_OR_GATE` / `$MIG_OR_GATE` / `$RUST_DOCS_GATE` 四个变量表达。
+2. `gate_scripts` 的路径过滤器在 `ci.yml` 与 `ci-heavy.yml` 各写一份，`changes` job 里的
+   `scripts/ci/check-workflow-filter-parity.py --check` 逐条比对（只比条目集合）；改一处不改另一处
+   会当场红，不要靠记忆同步。
+3. **路由标签（`io` / `db` / `heavy` / `spec` …）不属于触发口径**：收窄或补门禁的 PR 不要顺手改
+   `runs-on`。标签与台数的唯一来源是 `docs/ci/runner-inventory.json`，调整走单独 PR 并说明宿主机
+   侧的 lane 台账依据（仓内无法验证）。
+
 **数字自查**（改完 `ci.yml` 跑一遍，输出必须与 §3/§4/§6 的清单逐行对上）：
 
 ```bash
