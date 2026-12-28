@@ -204,6 +204,35 @@ pub async fn create_transfer(
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
 
+    // wms.transfer_orders 上没有外键，起止仓存在性/归属/同仓在这里兜住，
+    // 否则可创建出指向不存在仓库、或他租户仓库的调拨单。
+    if req.from_warehouse_id == req.to_warehouse_id {
+        return ApiResponse::bad_request("调出仓库与调入仓库不能相同");
+    }
+    for (label, warehouse_id) in [
+        ("调出仓库", req.from_warehouse_id),
+        ("调入仓库", req.to_warehouse_id),
+    ] {
+        let existed = sqlx::query_scalar::<_, i32>(only_own_schema_query!(
+            "wms",
+            "SELECT 1 FROM wms.warehouses WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+        ))
+        .bind(warehouse_id)
+        .bind(tenant_id)
+        .fetch_optional(&mut **txn)
+        .await;
+        match existed {
+            Ok(Some(_)) => {}
+            Ok(None) => {
+                return ApiResponse::bad_request(&format!("{}不存在或不属于当前租户", label))
+            }
+            Err(e) => {
+                tracing::error!("校验{}失败: {}", label, e);
+                return ApiResponse::from(TopemsError::Internal("创建调拨单失败".to_string()));
+            }
+        }
+    }
+
     let result = sqlx::query_as::<_, TransferOrder>(only_own_schema_query!(
         "wms",
         r#"
@@ -384,15 +413,20 @@ pub async fn get_transfer(
         }
     };
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let canonical_statuses: Vec<String> = TransferOrderStatus::DB_VALUES
         .iter()
         .map(|value| (*value).to_string())
         .collect();
     let result = sqlx::query_as::<_, TransferOrder>(
-        only_own_schema_query!("wms", "SELECT id, tenant_id, order_number, transfer_type, from_warehouse_id, to_warehouse_id, status, created_by, approved_by, approved_at, created_at, updated_at FROM wms.transfer_orders WHERE deleted_at IS NULL AND status = ANY($2::text[]) AND id = $1"),
+        only_own_schema_query!("wms", "SELECT id, tenant_id, order_number, transfer_type, from_warehouse_id, to_warehouse_id, status, created_by, approved_by, approved_at, created_at, updated_at FROM wms.transfer_orders WHERE deleted_at IS NULL AND tenant_id = $3 AND status = ANY($2::text[]) AND id = $1"),
     )
     .bind(transfer_id)
     .bind(&canonical_statuses)
+    .bind(tenant)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -494,6 +528,7 @@ pub async fn update_transfer(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<serde_json::Value>,
 ) -> ApiResponse<TransferOrder> {
@@ -513,6 +548,65 @@ pub async fn update_transfer(
             return ApiResponse::from(TopemsError::ValidationFailed("无效的调拨单ID".to_string()))
         }
     };
+
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+
+    // 原来 `req.get(k).and_then(as_str).and_then(parse.ok())` 在 UUID 非法/类型不是字符串时
+    // 直接变成 None，等价于「静默忽略该字段」并返回成功；这里改成显式 400。
+    fn optional_uuid(req: &serde_json::Value, key: &str) -> Result<Option<Uuid>, String> {
+        match req.get(key) {
+            None | Some(serde_json::Value::Null) => Ok(None),
+            Some(serde_json::Value::String(raw)) => Uuid::parse_str(raw)
+                .map(Some)
+                .map_err(|_| format!("{} 不是合法 UUID", key)),
+            Some(_) => Err(format!("{} 必须是 UUID 字符串", key)),
+        }
+    }
+    let from_warehouse_id = match optional_uuid(&req, "from_warehouse_id") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let from_location_id = match optional_uuid(&req, "from_location_id") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let to_warehouse_id = match optional_uuid(&req, "to_warehouse_id") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let to_location_id = match optional_uuid(&req, "to_location_id") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    for (label, warehouse_id) in [
+        ("调出仓库", from_warehouse_id),
+        ("调入仓库", to_warehouse_id),
+    ] {
+        let Some(warehouse_id) = warehouse_id else {
+            continue;
+        };
+        let existed = sqlx::query_scalar::<_, i32>(only_own_schema_query!(
+            "wms",
+            "SELECT 1 FROM wms.warehouses WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+        ))
+        .bind(warehouse_id)
+        .bind(tenant)
+        .fetch_optional(&mut **txn)
+        .await;
+        match existed {
+            Ok(Some(_)) => {}
+            Ok(None) => {
+                return ApiResponse::bad_request(&format!("{}不存在或不属于当前租户", label))
+            }
+            Err(e) => {
+                tracing::error!("校验{}失败: {}", label, e);
+                return ApiResponse::from(TopemsError::Internal("更新调拨单失败".to_string()));
+            }
+        }
+    }
 
     if req.get("status").is_some() {
         return ApiResponse::bad_request("调拨单状态请使用确认/发货/收货/完成接口");
@@ -539,31 +633,15 @@ pub async fn update_transfer(
             priority = COALESCE($9, priority),
             remarks = COALESCE($10, remarks),
             updated_at = $11
-        WHERE id = $12 AND status = ANY($13::text[]) AND deleted_at IS NULL
+        WHERE id = $12 AND status = ANY($13::text[]) AND tenant_id = $14 AND deleted_at IS NULL
         RETURNING *
         "#
     ))
     .bind(req.get("transfer_type").and_then(|v| v.as_str()))
-    .bind(
-        req.get("from_warehouse_id")
-            .and_then(|v| v.as_str())
-            .and_then(|s| Uuid::parse_str(s).ok()),
-    )
-    .bind(
-        req.get("from_location_id")
-            .and_then(|v| v.as_str())
-            .and_then(|s| Uuid::parse_str(s).ok()),
-    )
-    .bind(
-        req.get("to_warehouse_id")
-            .and_then(|v| v.as_str())
-            .and_then(|s| Uuid::parse_str(s).ok()),
-    )
-    .bind(
-        req.get("to_location_id")
-            .and_then(|v| v.as_str())
-            .and_then(|s| Uuid::parse_str(s).ok()),
-    )
+    .bind(from_warehouse_id)
+    .bind(from_location_id)
+    .bind(to_warehouse_id)
+    .bind(to_location_id)
     .bind(req.get("planned_date").and_then(|v| v.as_str()))
     .bind(req.get("transporter").and_then(|v| v.as_str()))
     .bind(req.get("tracking_number").and_then(|v| v.as_str()))
@@ -572,6 +650,7 @@ pub async fn update_transfer(
     .bind(now)
     .bind(transfer_id)
     .bind(&editable_statuses)
+    .bind(tenant)
     .fetch_one(&mut **txn)
     .await;
 
@@ -604,6 +683,7 @@ pub async fn delete_transfer(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<String> {
     let mut guard = txn_arc.lock().await;
@@ -623,6 +703,10 @@ pub async fn delete_transfer(
         }
     };
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let deletable_statuses: Vec<String> = vec![
         TransferOrderStatus::Pending.as_db_str().to_string(),
         TransferOrderStatus::Cancelled.as_db_str().to_string(),
@@ -630,20 +714,25 @@ pub async fn delete_transfer(
 
     let result = sqlx::query(only_own_schema_query!(
         "wms",
-        "UPDATE wms.transfer_orders SET deleted_at = NOW() WHERE id = $1 AND status = ANY($2::text[]) AND deleted_at IS NULL"
+        "UPDATE wms.transfer_orders SET deleted_at = NOW() WHERE id = $1 AND status = ANY($2::text[]) AND tenant_id = $3 AND deleted_at IS NULL"
     ))
     .bind(transfer_id)
     .bind(&deletable_statuses)
+    .bind(tenant)
     .execute(&mut **txn)
     .await;
 
     match result {
         Ok(r) if r.rows_affected() > 0 => {
+            // 主单是软删，明细原来物理 DELETE 且不带租户；改成同样软删并限定租户，
+            // 避免历史单据的明细被真实抹掉、也无法追溯。
             let result = sqlx::query(only_own_schema_query!(
                 "wms",
-                "DELETE FROM wms.transfer_order_items WHERE transfer_id = $1"
+                "UPDATE wms.transfer_order_items SET deleted_at = NOW(), updated_at = NOW()
+                 WHERE transfer_id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
             ))
             .bind(transfer_id)
+            .bind(tenant)
             .execute(&mut **txn)
             .await;
 
@@ -678,6 +767,7 @@ pub async fn confirm_transfer(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<TransferOrder> {
     let mut guard = txn_arc.lock().await;
@@ -697,6 +787,10 @@ pub async fn confirm_transfer(
         }
     };
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let now = Utc::now();
 
     let result = sqlx::query_as::<_, TransferOrder>(only_own_schema_query!(
@@ -705,7 +799,7 @@ pub async fn confirm_transfer(
         UPDATE wms.transfer_orders SET
             status = $1,
             updated_at = $2
-        WHERE id = $3 AND status = $4 AND deleted_at IS NULL
+        WHERE id = $3 AND status = $4 AND tenant_id = $5 AND deleted_at IS NULL
         RETURNING *
         "#
     ))
@@ -713,6 +807,7 @@ pub async fn confirm_transfer(
     .bind(now)
     .bind(transfer_id)
     .bind(TransferOrderStatus::Pending.as_db_str())
+    .bind(tenant)
     .fetch_optional(&mut **txn)
     .await;
 
