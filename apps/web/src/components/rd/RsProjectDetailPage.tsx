@@ -385,7 +385,7 @@ const RsProjectDetailPage: React.FC = () => {
         tags: [
           getStatusLabel(project.status),
           `${i18n.t('pages.rs_project_detail_page.k4')}${project.risk_level || project.risklevel || '-'}`,
-          `${i18n.t('pages.rs_project_detail_page.k5')}${project.budget ? (project.budget / 10000).toFixed(1) : '-'}${i18n.t('pages.rs_project_detail_page.k6')}`,
+          `${i18n.t('pages.rs_project_detail_page.k5')}${project.budget != null && Number(project.budget) > 0 ? (Number(project.budget) / 10000).toFixed(1) : '-'}${i18n.t('pages.rs_project_detail_page.k6')}`,
         ],
         stats: [
           { label: i18n.t('rd.rs_project_detail_page.k39'), value: `${project.progress}%` },

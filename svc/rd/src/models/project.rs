@@ -1,4 +1,5 @@
 use chrono::{DateTime, Utc};
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sqlx::{Encode, FromRow, Postgres, Type};
 use utoipa::ToSchema;
@@ -172,7 +173,7 @@ pub struct Project {
     pub team_members: Option<serde_json::Value>,
     pub start_date: DateTime<Utc>,
     pub end_date: Option<DateTime<Utc>>,
-    pub budget: Option<f64>,
+    pub budget: Option<Decimal>,
     pub progress: i32,
     pub created_by: String,
     pub created_at: DateTime<Utc>,
@@ -200,7 +201,11 @@ pub struct CreateProjectRequest {
     pub start_date: DateTime<Utc>,
     #[serde(default, deserialize_with = "crate::models::date_helpers::deserialize")]
     pub end_date: Option<DateTime<Utc>>,
-    pub budget: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "crate::models::money_helpers::deserialize_option"
+    )]
+    pub budget: Option<Decimal>,
 
     // 新增字段
     pub project_config: Option<serde_json::Value>,
@@ -228,7 +233,11 @@ pub struct UpdateProjectRequest {
     pub start_date: Option<DateTime<Utc>>,
     #[serde(default, deserialize_with = "crate::models::date_helpers::deserialize")]
     pub end_date: Option<DateTime<Utc>>,
-    pub budget: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "crate::models::money_helpers::deserialize_option"
+    )]
+    pub budget: Option<Decimal>,
     pub progress: Option<i32>,
 
     // 新增字段
@@ -255,8 +264,8 @@ pub struct ProjectSummary {
     pub leader: String,
     pub start_date: DateTime<Utc>,
     pub end_date: Option<DateTime<Utc>>,
-    pub budget: Option<f64>,
-    pub actual_cost: Option<f64>,
+    pub budget: Option<Decimal>,
+    pub actual_cost: Option<Decimal>,
     pub progress: i32,
     pub contract_count: i64,
     pub receivable_total: f64,
@@ -423,7 +432,7 @@ mod tests {
             team_members: Some(serde_json::json!(["张三", "李四"])),
             start_date: now(),
             end_date: None,
-            budget: Some(100000.0),
+            budget: Some(Decimal::from(100000)),
             progress: 50,
             created_by: "admin".to_string(),
             created_at: now(),
@@ -524,8 +533,8 @@ mod tests {
             leader: "张三".to_string(),
             start_date: now(),
             end_date: Some(now()),
-            budget: Some(1000.0),
-            actual_cost: Some(500.0),
+            budget: Some(Decimal::from(1000)),
+            actual_cost: Some(Decimal::from(500)),
             progress: 50,
             contract_count: 3,
             receivable_total: 10000.0,

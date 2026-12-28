@@ -25,7 +25,8 @@ export interface Project {
   team_members?: TeamMember[];
   start_date: string;
   end_date?: string;
-  budget?: number;
+  /** 金额：出参为 Decimal 字符串（numeric(18,4)），入参 number/字符串双收 */
+  budget?: string | number;
   progress: number;
   created_by: string;
   created_at: string;
@@ -51,7 +52,8 @@ export interface CreateProjectRequest {
   team_members?: TeamMember[];
   start_date: string;
   end_date?: string;
-  budget?: number;
+  /** 金额：出参为 Decimal 字符串（numeric(18,4)），入参 number/字符串双收 */
+  budget?: string | number;
   project_config?: ProjectConfig;
   benefit_target?: BenefitTarget;
   benefittarget?: BenefitTarget;
@@ -74,7 +76,8 @@ export interface UpdateProjectRequest {
   team_members?: TeamMember[];
   start_date?: string;
   end_date?: string;
-  budget?: number;
+  /** 金额：出参为 Decimal 字符串（numeric(18,4)），入参 number/字符串双收 */
+  budget?: string | number;
   progress?: number;
   project_config?: ProjectConfig;
   benefit_target?: BenefitTarget;
@@ -282,9 +285,11 @@ interface DashboardProgress {
 }
 
 interface DashboardBudget {
-  total: number;
-  spent: number;
-  remaining: number;
+  /** 金额：Decimal 字符串（后端 numeric(18,4) 全链 Decimal） */
+  total: string | number;
+  spent: string | number;
+  remaining: string | number;
+  /** 比率仍为 number */
   percentage: number;
 }
 
