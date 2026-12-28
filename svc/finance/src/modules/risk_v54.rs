@@ -30,6 +30,8 @@ use axum::{
     Router,
 };
 use chrono::{DateTime, Utc};
+use rust_decimal::prelude::ToPrimitive;
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use topems_shared_boundary::only_own_schema_query;
@@ -306,7 +308,7 @@ pub struct RiskIndicator {
     pub id: Uuid,
     pub category: String,
     pub level: String,
-    pub current_value: f64,
+    pub current_value: Decimal,
     pub threshold: f64,
     pub unit: String,
     pub updated_at: DateTime<Utc>,
@@ -474,7 +476,8 @@ impl RealTimeRiskMonitor {
             } else {
                 1.0
             };
-            let ratio = indicator.current_value / threshold;
+            let current = indicator.current_value.to_f64().unwrap_or(0.0);
+            let ratio = current / threshold;
             let score = (ratio * level.weight()).min(10.0);
             total_score += score;
 
@@ -487,7 +490,7 @@ impl RealTimeRiskMonitor {
                 RiskLevel::Low => low_count += 1,
             }
 
-            if indicator.current_value > indicator.threshold {
+            if current > indicator.threshold {
                 if let Some(tid) = tenant_id {
                     Self::auto_escalate(db, txn, tid, indicator, &level, &now).await?;
                 }
@@ -531,7 +534,9 @@ impl RealTimeRiskMonitor {
     ) -> Result<(), sqlx::Error> {
         let message = format!(
             "指标 {} 当前值 {:.2} 超过阈值 {:.2}",
-            indicator.category, indicator.current_value, indicator.threshold
+            indicator.category,
+            indicator.current_value.to_f64().unwrap_or(0.0),
+            indicator.threshold
         );
 
         let mut scope = db.scope_with(txn).await?;
@@ -1867,6 +1872,11 @@ mod tests {
         assert_eq!(v1, v2);
     }
 
+    fn d(v: f64) -> Decimal {
+        // 经十进制文本解析，避免 f64 尾差（如 0.20 带入 200.0000000000000111）。
+        v.to_string().parse::<Decimal>().unwrap_or(Decimal::ZERO)
+    }
+
     #[test]
     fn enum_risk_level() {
         roundtrip(&RiskLevel::Low);
@@ -1940,7 +1950,7 @@ mod tests {
             id: Uuid::new_v4(),
             category: "liquidity".into(),
             level: "high".into(),
-            current_value: 200.0,
+            current_value: d(200.0),
             threshold: 150.0,
             unit: "%".into(),
             updated_at: Utc::now(),
