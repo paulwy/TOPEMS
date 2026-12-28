@@ -1,6 +1,5 @@
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
-import { apiLogger } from '@/utils/logger';
 
 import { standardApi } from './standard';
 import { inspectionApi } from './inspection';
@@ -15,8 +14,6 @@ import { syncApi } from './sync';
 import { correctiveActionApi } from './correctiveAction';
 import { auditApi } from './audit';
 import { apqpApi } from './apqp';
-import type { QmsStatistics } from './types';
-import i18n from '@/i18n';
 import { qualityTaskApi } from './qualityTasks';
 import { alertApi } from './alert';
 
@@ -208,109 +205,6 @@ export const qmsApi = {
   listApqpApprovals: apqpApi.listApqpApprovals,
   createApqpApproval: apqpApi.createApqpApproval,
   processApqpApproval: apqpApi.processApqpApproval,
-
-  // Statistics
-  getStatistics: async (): Promise<ApiResponse<QmsStatistics>> => {
-    try {
-      // V64 容错：用 allSettled 替代 all，单个子 API 404（服务未启动）不影响整体
-      const [standardsRes, checksRes, issuesRes, improvementsRes] = await Promise.allSettled([
-        qmsApi.listStandards(),
-        qmsApi.listChecks(),
-        qmsApi.listIssues(),
-        qmsApi.listImprovements(),
-      ]);
-
-      const standards = standardsRes.status === 'fulfilled' ? standardsRes.value.data || [] : [];
-      const checks = checksRes.status === 'fulfilled' ? checksRes.value.data || [] : [];
-      const issues = issuesRes.status === 'fulfilled' ? issuesRes.value.data || [] : [];
-      const improvements =
-        improvementsRes.status === 'fulfilled' ? improvementsRes.value.data || [] : [];
-
-      const statistics: QmsStatistics = {
-        total_standards: standards.length,
-        active_standards: standards.filter(
-          (s) => s.status === 'active' || s.status === i18n.t('shared.index.k0')
-        ).length,
-        inactive_standards: standards.filter(
-          (s) => s.status === 'inactive' || s.status === i18n.t('shared.index.k1')
-        ).length,
-
-        total_inspections: checks.length,
-        pending_inspections: checks.filter(
-          (c) => c.status === 'pending' || c.status === i18n.t('shared.index.k2')
-        ).length,
-        in_progress_inspections: checks.filter(
-          (c) => c.status === 'in_progress' || c.status === i18n.t('shared.index.k3')
-        ).length,
-        completed_inspections: checks.filter(
-          (c) => c.status === 'completed' || c.status === i18n.t('shared.index.k4')
-        ).length,
-
-        total_issues: issues.length,
-        open_issues: issues.filter(
-          (i) =>
-            i.status === 'open' ||
-            i.status === i18n.t('shared.index.k6') ||
-            i.status === i18n.t('shared.index.k5')
-        ).length,
-        resolved_issues: issues.filter(
-          (i) =>
-            i.status === 'closed' ||
-            i.status === 'resolved' ||
-            i.status === i18n.t('shared.index.k7')
-        ).length,
-        critical_issues: issues.filter(
-          (i) => i.severity === 'critical' || i.severity === i18n.t('shared.index.k8')
-        ).length,
-
-        total_actions: improvements.length,
-        pending_actions: improvements.filter(
-          (a) => a.status === 'pending' || a.status === i18n.t('shared.index.k9')
-        ).length,
-        in_progress_actions: improvements.filter(
-          (a) => a.status === 'in_progress' || a.status === i18n.t('shared.index.k10')
-        ).length,
-        completed_actions: improvements.filter(
-          (a) => a.status === 'completed' || a.status === i18n.t('shared.index.k11')
-        ).length,
-      };
-
-      return {
-        success: true,
-        data: statistics,
-        message: 'Statistics calculated',
-        code: 200,
-        timestamp: Date.now(),
-      };
-    } catch (error: unknown) {
-      // V64 降级：statistics 是聚合统计，服务未启动时返回空数据即可，不应刷屏 ERROR
-      apiLogger.warn('Failed to calculate QMS statistics (service may be down):', error);
-      const fallbackStats: QmsStatistics = {
-        total_standards: 0,
-        active_standards: 0,
-        inactive_standards: 0,
-        total_inspections: 0,
-        pending_inspections: 0,
-        in_progress_inspections: 0,
-        completed_inspections: 0,
-        total_issues: 0,
-        open_issues: 0,
-        resolved_issues: 0,
-        critical_issues: 0,
-        total_actions: 0,
-        pending_actions: 0,
-        in_progress_actions: 0,
-        completed_actions: 0,
-      };
-      return {
-        success: true,
-        data: fallbackStats,
-        message: 'Using fallback statistics',
-        code: 200,
-        timestamp: Date.now(),
-      };
-    }
-  },
 
   health: async (): Promise<ApiResponse<string>> => {
     return apiClient.qms.get<string>('/health');
