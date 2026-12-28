@@ -401,7 +401,8 @@ fn pick_f64(value: &serde_json::Value, names: &[&str]) -> Option<f64> {
         .find_map(|name| value.get(*name).and_then(serde_json::Value::as_f64))
 }
 
-#[allow(clippy::as_conversions)]
+// 取值先 round 再 clamp 到 [0, i32::MAX]，溢出与截断都不可能发生，故允许此处 as 转换。
+#[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 fn pick_i32(value: &serde_json::Value, names: &[&str]) -> Option<i32> {
     pick_f64(value, names).map(|v| v.round().clamp(0.0, f64::from(i32::MAX)) as i32)
 }
