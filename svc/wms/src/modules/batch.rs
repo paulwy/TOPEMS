@@ -84,6 +84,16 @@ pub async fn list_batches(
         },
     };
 
+    // params.warehouse_id 是裸字符串、直接进 $1::uuid：非法值原来是 500，
+    // 这里先解析成 Option<Uuid>，非法直接 400。
+    let warehouse_id = match params.warehouse_id.as_deref() {
+        Some(raw) if !raw.trim().is_empty() => match Uuid::parse_str(raw.trim()) {
+            Ok(u) => Some(u),
+            Err(_) => return ApiResponse::bad_request("warehouse_id 不是合法 UUID"),
+        },
+        _ => None,
+    };
+
     let result = sqlx::query_as::<_, Batch>(
         only_own_schema_query!("wms", r#"
         SELECT id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, batch_no, sku, material_name, specification, unit, quantity, available_quantity, warehouse_id, warehouse_name, location_id, location_code, supplier_id, supplier_name, production_date, expiry_date, receipt_date, quality_status, CASE WHEN status = 'active' THEN 'in_stock' ELSE status END AS status, manufacture_date, shelf_life_days, remaining_days, unit_price, total_value, remark, created_at, updated_at FROM wms.batches
@@ -101,7 +111,7 @@ pub async fn list_batches(
         LIMIT $7 OFFSET $8
         "#),
     )
-    .bind(&params.warehouse_id)
+    .bind(warehouse_id)
     .bind(params.sku.as_ref().map(|s| format!("%{}%", s)))
     .bind(params.batch_no.as_ref().map(|s| format!("%{}%", s)))
     .bind(params.supplier_id)
@@ -131,7 +141,7 @@ pub async fn list_batches(
                   AND tenant_id = $7::uuid
                 "#
             ))
-            .bind(&params.warehouse_id)
+            .bind(warehouse_id)
             .bind(params.sku.as_ref().map(|s| format!("%{}%", s)))
             .bind(params.batch_no.as_ref().map(|s| format!("%{}%", s)))
             .bind(params.supplier_id)
@@ -595,6 +605,7 @@ pub async fn delete_batch(
 pub async fn get_batch_statistics(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: axum::http::HeaderMap,
     Query(params): Query<serde_json::Value>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<BatchStatistics> {
@@ -608,12 +619,22 @@ pub async fn get_batch_statistics(
         Err(e) => return e.0,
     }
 
-    let warehouse_id = params
-        .get("warehouse_id")
-        .and_then(|v| v.as_str())
-        .and_then(|s| Uuid::parse_str(s).ok());
+    // 这条统计原本既没有租户条件、也没走 only_own_schema_query 边界宏，
+    // 会把全库（所有租户）的批次数量与金额汇总返回。
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+    let warehouse_id = match params.get("warehouse_id").and_then(|v| v.as_str()) {
+        Some(raw) if !raw.trim().is_empty() => match Uuid::parse_str(raw.trim()) {
+            Ok(u) => Some(u),
+            Err(_) => return ApiResponse::bad_request("warehouse_id 不是合法 UUID"),
+        },
+        _ => None,
+    };
 
-    let result = sqlx::query(
+    let result = sqlx::query(only_own_schema_query!(
+        "wms",
         r#"
         SELECT
             COUNT(*)::bigint as total_batches,
@@ -624,13 +645,15 @@ pub async fn get_batch_statistics(
             COALESCE(SUM(CASE WHEN quality_status = 'pending' THEN 1 ELSE 0 END), 0)::bigint as quality_pending_count
         FROM wms.batches
         WHERE deleted_at IS NULL
+          AND tenant_id = $2::uuid
           AND ($1::uuid IS NULL OR warehouse_id = $1::uuid)
           AND (status = ANY(ARRAY['in_stock','reserved','out_stock','frozen','scrapped'])
                OR status = 'active')
           AND quality_status = ANY(ARRAY['pending','inspecting','qualified','unqualified'])
-        "#,
-    )
+        "#
+    ))
     .bind(warehouse_id)
+    .bind(tenant)
     .fetch_one(&mut **txn)
     .await;
 
@@ -685,11 +708,19 @@ pub async fn get_expiring_soon(
         Err(e) => return e.0,
     }
 
-    let days: i32 = params.get("days").and_then(|v| v.as_i64()).unwrap_or(30) as i32;
-    let warehouse_id = params
-        .get("warehouse_id")
-        .and_then(|v| v.as_str())
-        .and_then(|s| Uuid::parse_str(s).ok());
+    // days 原先直接 as i32 截断，负数/超大值会把窗口算错，这里收敛到 1..=3650 天
+    let days: i32 = params
+        .get("days")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(30)
+        .clamp(1, 3650) as i32;
+    let warehouse_id = match params.get("warehouse_id").and_then(|v| v.as_str()) {
+        Some(raw) if !raw.trim().is_empty() => match Uuid::parse_str(raw.trim()) {
+            Ok(u) => Some(u),
+            Err(_) => return ApiResponse::bad_request("warehouse_id 不是合法 UUID"),
+        },
+        _ => None,
+    };
 
     let result = sqlx::query_as::<_, Batch>(
         only_own_schema_query!("wms", r#"
@@ -748,10 +779,14 @@ pub async fn get_expired(
         Err(e) => return e.0,
     }
 
-    let warehouse_id = params
-        .get("warehouse_id")
-        .and_then(|v| v.as_str())
-        .and_then(|s| Uuid::parse_str(s).ok());
+    // 非法 UUID 原先被静默忽略 → 退回「不限仓库」的全仓查询，这里显式 400
+    let warehouse_id = match params.get("warehouse_id").and_then(|v| v.as_str()) {
+        Some(raw) if !raw.trim().is_empty() => match Uuid::parse_str(raw.trim()) {
+            Ok(u) => Some(u),
+            Err(_) => return ApiResponse::bad_request("warehouse_id 不是合法 UUID"),
+        },
+        _ => None,
+    };
 
     let result = sqlx::query_as::<_, Batch>(
         only_own_schema_query!("wms", r#"
