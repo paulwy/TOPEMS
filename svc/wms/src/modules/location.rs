@@ -70,6 +70,51 @@ where
         .route("/locations/batch-delete", post(batch_delete_locations))
 }
 
+/// 批量写入条数上限，与其它 WMS 批量接口保持一致。
+const MAX_BATCH_ITEMS: usize = 500;
+
+/// 容量入参校验：必须有限且非负。
+fn validate_capacity(capacity: Option<f64>) -> Result<(), String> {
+    if let Some(capacity) = capacity {
+        if !capacity.is_finite() || capacity < 0.0 {
+            return Err("库位容量必须为非负数".to_string());
+        }
+    }
+    Ok(())
+}
+
+/// 库位编码与容量入参校验。
+fn validate_location_input(code: &str, capacity: Option<f64>) -> Result<(), String> {
+    if code.trim().is_empty() {
+        return Err("库位编码不能为空".to_string());
+    }
+    validate_capacity(capacity)
+}
+
+/// 仓库归属校验：仓库必须存在、未软删且属于当前租户。
+///
+/// `wms.locations.warehouse_id` 上没有外键，不校验就能挂到别的租户或不存在的仓库上。
+async fn ensure_warehouse_owned(
+    conn: &mut sqlx::PgConnection,
+    tenant: Uuid,
+    warehouse_id: Uuid,
+) -> Result<(), String> {
+    let exists = sqlx::query_scalar::<_, bool>(only_own_schema_query!(
+        "wms",
+        "SELECT EXISTS(SELECT 1 FROM wms.warehouses WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid)"
+    ))
+    .bind(warehouse_id)
+    .bind(tenant)
+    .fetch_one(conn)
+    .await
+    .map_err(|e| format!("校验仓库归属失败: {e}"))?;
+    if exists {
+        Ok(())
+    } else {
+        Err("仓库不存在或不属于当前租户".to_string())
+    }
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:location:read"])),
@@ -232,6 +277,14 @@ pub async fn create_location(
         Ok(t) => t,
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
+    if let Err(msg) = validate_location_input(&req.code, req.capacity) {
+        return ApiResponse::bad_request(&msg);
+    }
+    if let Some(warehouse_id) = req.warehouse_id {
+        if let Err(msg) = ensure_warehouse_owned(&mut **txn, tenant_id, warehouse_id).await {
+            return ApiResponse::bad_request(&msg);
+        }
+    }
 
     let result = sqlx::query_as::<_, Location>(
         only_own_schema_query!("wms", r#"
@@ -408,6 +461,37 @@ pub async fn update_location(
         Ok(t) => t,
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
+    if let Some(code) = req.code.as_deref() {
+        if code.trim().is_empty() {
+            return ApiResponse::bad_request("库位编码不能为空");
+        }
+    }
+    if let Err(msg) = validate_capacity(req.capacity) {
+        return ApiResponse::bad_request(&msg);
+    }
+    if let Some(warehouse_id) = req.warehouse_id {
+        if let Err(msg) = ensure_warehouse_owned(&mut **txn, tenant, warehouse_id).await {
+            return ApiResponse::bad_request(&msg);
+        }
+    }
+    // 容量下调到低于在库数量会让 current_quantity > capacity，先拦在入口。
+    if let Some(capacity) = req.capacity {
+        let current_quantity = sqlx::query_scalar::<_, f64>(only_own_schema_query!(
+            "wms",
+            "SELECT COALESCE(current_quantity, 0)::float8 FROM wms.locations WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
+        ))
+        .bind(location_id)
+        .bind(tenant)
+        .fetch_optional(&mut **txn)
+        .await;
+        match current_quantity {
+            Ok(Some(current)) if current > capacity => {
+                return ApiResponse::bad_request("库位容量不能小于当前库存数量");
+            }
+            Ok(_) => {}
+            Err(e) => return ApiResponse::from(TopemsError::internal("查询库位库存失败", e)),
+        }
+    }
 
     let canonical_statuses: Vec<String> = LocationStatus::DB_VALUES
         .iter()
@@ -565,6 +649,22 @@ pub async fn delete_location(
         Ok(t) => t,
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
+
+    let occupied = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "wms",
+        "SELECT COUNT(*) FROM wms.inventory WHERE location_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL AND quantity > 0"
+    ))
+    .bind(location_id)
+    .bind(tenant)
+    .fetch_one(&mut **txn)
+    .await;
+    match occupied {
+        Ok(0) => {}
+        Ok(_) => {
+            return ApiResponse::conflict("库位仍有库存，请先移库后再删除");
+        }
+        Err(e) => return ApiResponse::from(TopemsError::internal("校验库位库存失败", e)),
+    }
 
     let result = sqlx::query(only_own_schema_query!(
         "wms",
@@ -755,12 +855,35 @@ pub async fn batch_create_locations(
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
 
+    if req.is_empty() {
+        return ApiResponse::bad_request("批量创建库位列表不能为空");
+    }
+    if req.len() > MAX_BATCH_ITEMS {
+        return ApiResponse::bad_request("单次批量创建不能超过 500 条");
+    }
+
+    // 先整批校验再写入：原来对单条失败静默跳过，会把部分失败报成全部成功。
+    for (index, item) in req.iter().enumerate() {
+        if let Err(msg) = validate_location_input(&item.code, item.capacity) {
+            return ApiResponse::bad_request(&format!("第 {} 条：{msg}", index + 1));
+        }
+    }
+    let mut warehouse_ids: Vec<Uuid> = req.iter().filter_map(|item| item.warehouse_id).collect();
+    warehouse_ids.sort();
+    warehouse_ids.dedup();
+    for warehouse_id in warehouse_ids {
+        if let Err(msg) = ensure_warehouse_owned(&mut **txn, tenant_id, warehouse_id).await {
+            return ApiResponse::bad_request(&format!("{msg}：{warehouse_id}"));
+        }
+    }
+
+    let default_status = LocationStatus::DEFAULT.as_db_str();
     for item in req {
         let id = Uuid::new_v4();
         let result = sqlx::query_as::<_, Location>(
             only_own_schema_query!("wms", r#"
-            INSERT INTO wms.locations (id, warehouse_id, location_code, location_name, location_type, capacity, status, created_at, updated_at, tenant_id, organization_id)
-            VALUES ($1, $2, $3, $4, $5, $6, 'available', $7, $8, $9, $9)
+            INSERT INTO wms.locations (id, warehouse_id, location_code, location_name, location_type, capacity, status, created_at, updated_at, tenant_id, organization_id, org_id)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $10)
             RETURNING id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, warehouse_id, location_code AS code, location_name AS name, location_type AS type, capacity::float8 AS capacity, status, created_at, updated_at
             "#),
         )
@@ -770,14 +893,19 @@ pub async fn batch_create_locations(
         .bind(&item.name)
         .bind(&item.r#type)
         .bind(item.capacity)
+        .bind(default_status)
         .bind(now)
         .bind(now)
         .bind(tenant_id)
         .fetch_one(&mut **txn)
         .await;
 
-        if let Ok(location) = result {
-            created_locations.push(location);
+        match result {
+            Ok(location) => created_locations.push(location),
+            Err(e) => {
+                tracing::error!("批量创建库位失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("批量创建库位失败".to_string()));
+            }
         }
     }
 
@@ -821,21 +949,47 @@ pub async fn batch_update_locations(
         Err(e) => return e.0,
     }
 
-    let ids: Vec<Uuid> = req
-        .ids
-        .into_iter()
-        .filter_map(|id| Uuid::parse_str(&id).ok())
-        .collect();
-
-    if ids.is_empty() {
+    if req.ids.is_empty() {
         return ApiResponse::from(TopemsError::ValidationFailed(
             "无效的库位ID列表".to_string(),
         ));
+    }
+    if req.ids.len() > MAX_BATCH_ITEMS {
+        return ApiResponse::bad_request("单次批量更新不能超过 500 条");
+    }
+    // 逐个解析，任一条非法即 400；原来静默丢弃会把「改 3 条成功 1 条」报成成功。
+    let mut ids: Vec<Uuid> = Vec::with_capacity(req.ids.len());
+    for raw in &req.ids {
+        match Uuid::parse_str(raw.trim()) {
+            Ok(id) => ids.push(id),
+            Err(_) => return ApiResponse::bad_request(&format!("无效的库位ID：{raw}")),
+        }
     }
 
     let tenant = match tenant_of(&claims, &headers) {
         Ok(t) => t,
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+    if let Some(code) = req.updates.code.as_deref() {
+        if code.trim().is_empty() {
+            return ApiResponse::bad_request("库位编码不能为空");
+        }
+    }
+    if let Err(msg) = validate_capacity(req.updates.capacity) {
+        return ApiResponse::bad_request(&msg);
+    }
+    if let Some(warehouse_id) = req.updates.warehouse_id {
+        if let Err(msg) = ensure_warehouse_owned(&mut **txn, tenant, warehouse_id).await {
+            return ApiResponse::bad_request(&msg);
+        }
+    }
+    // 状态必须落在 LocationStatus 规范集内，原实现把前端字符串原样写库。
+    let status = match req.updates.status.as_deref() {
+        Some(raw) => match LocationStatus::from_db_str(raw) {
+            Ok(status) => Some(status.as_db_str()),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
     };
     let now = Utc::now();
 
@@ -858,7 +1012,7 @@ pub async fn batch_update_locations(
     .bind(&req.updates.name)
     .bind(&req.updates.r#type)
     .bind(req.updates.capacity)
-    .bind(&req.updates.status)
+    .bind(status)
     .bind(now)
     .bind(&ids)
     .bind(tenant)
@@ -914,26 +1068,46 @@ pub async fn batch_delete_locations(
         Err(e) => return e.0,
     }
 
-    let ids: Vec<Uuid> = req
-        .get("ids")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|id| id.as_str().and_then(|s| Uuid::parse_str(s).ok()))
-                .collect()
-        })
-        .unwrap_or_default();
-
-    if ids.is_empty() {
-        return ApiResponse::from(TopemsError::ValidationFailed(
-            "无效的库位ID列表".to_string(),
-        ));
+    let raw_ids = match req.get("ids").and_then(|v| v.as_array()) {
+        Some(arr) if !arr.is_empty() => arr,
+        _ => {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "无效的库位ID列表".to_string(),
+            ))
+        }
+    };
+    if raw_ids.len() > MAX_BATCH_ITEMS {
+        return ApiResponse::bad_request("单次批量删除不能超过 500 条");
+    }
+    // 逐个解析，任一条非法即 400：原来静默丢弃会让「删 3 条成功 1 条」报成成功。
+    let mut ids: Vec<Uuid> = Vec::with_capacity(raw_ids.len());
+    for raw in raw_ids {
+        match raw.as_str().and_then(|s| Uuid::parse_str(s.trim()).ok()) {
+            Some(id) => ids.push(id),
+            None => return ApiResponse::bad_request("ids 必须是非空 UUID 字符串数组"),
+        }
     }
 
     let tenant = match tenant_of(&claims, &headers) {
         Ok(t) => t,
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
+
+    let occupied = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "wms",
+        "SELECT COUNT(DISTINCT location_id) FROM wms.inventory WHERE location_id = ANY($1) AND tenant_id = $2::uuid AND deleted_at IS NULL AND quantity > 0"
+    ))
+    .bind(&ids)
+    .bind(tenant)
+    .fetch_one(&mut **txn)
+    .await;
+    match occupied {
+        Ok(0) => {}
+        Ok(count) => {
+            return ApiResponse::conflict(&format!("{count} 个库位仍有库存，请先移库后再删除"));
+        }
+        Err(e) => return ApiResponse::from(TopemsError::internal("校验库位库存失败", e)),
+    }
 
     let result = sqlx::query(only_own_schema_query!(
         "wms",
@@ -1071,5 +1245,23 @@ mod tests {
         let query = "";
         let params: LocationStatusParams = serde_urlencoded::from_str(query).unwrap();
         assert!(params.warehouse_id.is_none());
+    }
+
+    #[test]
+    fn test_validate_capacity_rejects_negative_and_non_finite() {
+        assert!(validate_capacity(None).is_ok());
+        assert!(validate_capacity(Some(0.0)).is_ok());
+        assert!(validate_capacity(Some(12.5)).is_ok());
+        assert!(validate_capacity(Some(-1.0)).is_err());
+        assert!(validate_capacity(Some(f64::NAN)).is_err());
+        assert!(validate_capacity(Some(f64::INFINITY)).is_err());
+    }
+
+    #[test]
+    fn test_validate_location_input_requires_code() {
+        assert!(validate_location_input("A-01", None).is_ok());
+        assert!(validate_location_input("   ", None).is_err());
+        assert!(validate_location_input("", Some(1.0)).is_err());
+        assert!(validate_location_input("A-01", Some(-0.5)).is_err());
     }
 }
