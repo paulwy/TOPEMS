@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-27T20:35:58.409Z",
+  "generated_at": "2026-12-28T07:19:22.915Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -156,7 +156,7 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "apps/web/src/components/ai/AiModelSettingsPage.tsx:62",
+            "apps/web/src/components/ai/AiModelSettingsPage.tsx:61",
             "apps/web/src/components/ai/hooks/useAiModelSettings.ts:12",
             "svc/ai/src/handlers/business_copilot_handlers.rs:968"
           ]
@@ -2419,9 +2419,9 @@
           "count": 7,
           "covered": false,
           "samples": [
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:50",
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:295",
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:301"
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:49",
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:294",
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:300"
           ]
         },
         {
@@ -2429,9 +2429,9 @@
           "count": 6,
           "covered": false,
           "samples": [
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:51",
-            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:54",
-            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:57"
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:50",
+            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:53",
+            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:56"
           ]
         },
         {
@@ -2449,8 +2449,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:263",
-            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:317"
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:262",
+            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:316"
           ]
         },
         {
@@ -2458,8 +2458,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:310",
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:316",
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:309",
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:315",
             "svc/monitor/src/modules/monitor/alerts.rs:662"
           ]
         },
@@ -3649,9 +3649,9 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "apps/web/src/components/shared/ModulesOverviewPage.tsx:124",
-            "apps/web/src/components/shared/ModulesOverviewPage.tsx:126",
-            "apps/web/src/components/shared/ModulesOverviewPage.tsx:128"
+            "apps/web/src/components/shared/ModulesOverviewPage.tsx:123",
+            "apps/web/src/components/shared/ModulesOverviewPage.tsx:125",
+            "apps/web/src/components/shared/ModulesOverviewPage.tsx:127"
           ]
         },
         {
@@ -3667,7 +3667,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/shared/ModulesOverviewPage.tsx:124"
+            "apps/web/src/components/shared/ModulesOverviewPage.tsx:123"
           ]
         }
       ],
@@ -4016,7 +4016,7 @@
           "samples": [
             "apps/web/src/components/ticket/FeedbackPage.tsx:241",
             "apps/web/src/components/ticket/TicketCenterPage.tsx:539",
-            "svc/ticket/src/feedback_compat.rs:432"
+            "svc/ticket/src/feedback_compat.rs:437"
           ]
         },
         {
@@ -4035,7 +4035,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/ticket/FeedbackPage.tsx:241",
-            "svc/ticket/src/feedback_compat.rs:516",
+            "svc/ticket/src/feedback_compat.rs:521",
             "svc/ticket/src/handlers.rs:575"
           ]
         },
@@ -5140,7 +5140,7 @@
           "count": 5,
           "covered": true,
           "samples": [
-            "apps/web/src/components/ai/AiModelSettingsPage.tsx:62",
+            "apps/web/src/components/ai/AiModelSettingsPage.tsx:61",
             "apps/web/src/components/ai/hooks/useAiModelSettings.ts:12",
             "svc/ai/src/handlers/business_copilot_handlers.rs:968"
           ]
@@ -6349,7 +6349,7 @@
           "covered": true,
           "samples": [
             "svc/erp/src/modules/consolidation/elimination_flow.rs:553",
-            "svc/erp/src/modules/consolidation/internal_transactions.rs:641"
+            "svc/erp/src/modules/consolidation/internal_transactions.rs:642"
           ]
         },
         {
@@ -6358,7 +6358,7 @@
           "covered": true,
           "samples": [
             "svc/erp/src/modules/consolidation/elimination_flow.rs:555",
-            "svc/erp/src/modules/consolidation/internal_transactions.rs:422"
+            "svc/erp/src/modules/consolidation/internal_transactions.rs:423"
           ]
         },
         {
@@ -6739,8 +6739,8 @@
           "covered": true,
           "samples": [
             "svc/finance/src/modules/settlement_center_status.rs:114",
-            "svc/finance/src/services/finance/reconciliation.rs:504",
-            "svc/finance/src/services/finance/reconciliation.rs:721"
+            "svc/finance/src/services/finance/reconciliation.rs:505",
+            "svc/finance/src/services/finance/reconciliation.rs:722"
           ]
         },
         {
@@ -6769,8 +6769,8 @@
           "covered": true,
           "samples": [
             "svc/finance/src/modules/collection_status.rs:44",
-            "svc/finance/src/services/finance/collection.rs:637",
-            "svc/finance/src/services/finance/collection.rs:1257"
+            "svc/finance/src/services/finance/collection.rs:638",
+            "svc/finance/src/services/finance/collection.rs:1258"
           ]
         },
         {
@@ -6830,7 +6830,7 @@
           "samples": [
             "svc/finance/src/modules/reconcile_status.rs:119",
             "svc/finance/src/modules/settlement_center_status.rs:112",
-            "svc/finance/src/services/finance/reconciliation.rs:636"
+            "svc/finance/src/services/finance/reconciliation.rs:637"
           ]
         },
         {
@@ -7316,7 +7316,7 @@
           "covered": false,
           "samples": [
             "svc/hrm/src/models/attendance.rs:203",
-            "svc/hrm/src/modules/reports.rs:565"
+            "svc/hrm/src/modules/reports.rs:567"
           ]
         },
         {
@@ -7442,7 +7442,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/reports.rs:549"
+            "svc/hrm/src/modules/reports.rs:551"
           ]
         },
         {
@@ -9034,9 +9034,9 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:50",
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:295",
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:301"
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:49",
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:294",
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:300"
           ]
         },
         {
@@ -9044,9 +9044,9 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:51",
-            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:54",
-            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:57"
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:50",
+            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:53",
+            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:56"
           ]
         },
         {
@@ -9073,8 +9073,8 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:310",
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:316",
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:309",
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:315",
             "svc/monitor/src/modules/monitor/alerts.rs:662"
           ]
         },
@@ -11000,7 +11000,7 @@
           "samples": [
             "apps/web/src/components/ticket/FeedbackPage.tsx:241",
             "apps/web/src/components/ticket/TicketCenterPage.tsx:539",
-            "svc/ticket/src/feedback_compat.rs:432"
+            "svc/ticket/src/feedback_compat.rs:437"
           ]
         },
         {
@@ -11039,7 +11039,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/ticket/FeedbackPage.tsx:241",
-            "svc/ticket/src/feedback_compat.rs:516",
+            "svc/ticket/src/feedback_compat.rs:521",
             "svc/ticket/src/handlers.rs:575"
           ]
         },
@@ -11421,12 +11421,12 @@
       "note": "该 schema 无任何 status 约束"
     },
     "wms": {
-      "value_count": 42,
-      "occurrences": 215,
+      "value_count": 41,
+      "occurrences": 211,
       "values": [
         {
           "value": "pending",
-          "count": 42,
+          "count": 43,
           "covered": true,
           "samples": [
             "apps/web/src/components/wms/ReplenishmentPage.tsx:125",
@@ -11465,16 +11465,6 @@
           ]
         },
         {
-          "value": "inactive",
-          "count": 7,
-          "covered": true,
-          "samples": [
-            "svc/wms/src/models/batch.rs:315",
-            "svc/wms/src/models/inventory.rs:186",
-            "svc/wms/src/models/warehouse.rs:157"
-          ]
-        },
-        {
           "value": "in_progress",
           "count": 7,
           "covered": true,
@@ -11482,6 +11472,16 @@
             "apps/web/src/components/wms/StockTakePage.tsx:470",
             "apps/web/src/components/wms/StockTakePage.tsx:606",
             "apps/web/src/components/wms/WmsStocktakePage.tsx:479"
+          ]
+        },
+        {
+          "value": "inactive",
+          "count": 6,
+          "covered": true,
+          "samples": [
+            "svc/wms/src/models/batch.rs:315",
+            "svc/wms/src/models/inventory.rs:186",
+            "svc/wms/src/models/warehouse.rs:157"
           ]
         },
         {
@@ -11525,16 +11525,6 @@
           ]
         },
         {
-          "value": "partial",
-          "count": 5,
-          "covered": false,
-          "samples": [
-            "svc/wms/src/models/order_item.rs:106",
-            "svc/wms/src/models/order_item.rs:127",
-            "svc/wms/src/modules/location.rs:629"
-          ]
-        },
-        {
           "value": "in_stock",
           "count": 5,
           "covered": false,
@@ -11552,6 +11542,16 @@
             "svc/wms/src/modules/batch_status.rs:104",
             "svc/wms/src/modules/inbound_item_quality_status.rs:31",
             "svc/wms/src/modules/inventory_quality_status.rs:23"
+          ]
+        },
+        {
+          "value": "partial",
+          "count": 4,
+          "covered": false,
+          "samples": [
+            "svc/wms/src/models/order_item.rs:106",
+            "svc/wms/src/models/order_item.rs:127",
+            "svc/wms/src/modules/location_status.rs:69"
           ]
         },
         {
@@ -11610,18 +11610,8 @@
           "covered": false,
           "samples": [
             "svc/wms/src/models/inventory_alert.rs:247",
-            "svc/wms/src/modules/inventory_alert.rs:1774",
-            "svc/wms/src/modules/inventory_alert.rs:1849"
-          ]
-        },
-        {
-          "value": "available",
-          "count": 3,
-          "covered": false,
-          "samples": [
-            "svc/wms/src/models/location.rs:56",
-            "svc/wms/src/modules/location.rs:628",
-            "svc/wms/src/modules/location_status.rs:29"
+            "svc/wms/src/modules/inventory_alert.rs:1890",
+            "svc/wms/src/modules/inventory_alert.rs:1965"
           ]
         },
         {
@@ -11642,6 +11632,15 @@
             "svc/wms/src/modules/smart_replenishment/status.rs:45",
             "svc/wms/src/modules/smart_replenishment/suggestions.rs:273",
             "svc/wms/src/modules/smart_replenishment/suggestions.rs:651"
+          ]
+        },
+        {
+          "value": "available",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "svc/wms/src/models/location.rs:56",
+            "svc/wms/src/modules/location_status.rs:68"
           ]
         },
         {
@@ -11700,15 +11699,6 @@
           ]
         },
         {
-          "value": "full",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "svc/wms/src/modules/location.rs:630",
-            "svc/wms/src/modules/location_status.rs:31"
-          ]
-        },
-        {
           "value": "success",
           "count": 2,
           "covered": true,
@@ -11742,11 +11732,11 @@
           ]
         },
         {
-          "value": "occupied",
+          "value": "full",
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/wms/src/modules/analytics.rs:1225"
+            "svc/wms/src/modules/location_status.rs:70"
           ]
         },
         {
@@ -11816,7 +11806,7 @@
           ]
         }
       ],
-      "uncovered_count": 29,
+      "uncovered_count": 28,
       "note": ""
     }
   },
@@ -11824,8 +11814,8 @@
     "frontend_domains": 41,
     "backend_services": 29,
     "frontend_values": 513,
-    "backend_values": 709,
-    "uncovered_values": 838,
+    "backend_values": 708,
+    "uncovered_values": 837,
     "db_constrained_columns": 174
   }
 }
