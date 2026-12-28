@@ -289,12 +289,12 @@ where
 // Handlers
 // ============================================
 
-/// 运行库位优化：按已启用规则生成建议（最小实现：按规则类型 × 启用分区生成候选）
+/// 运行库位优化：从 `wms.inventory` 取真实库存物料，按启用规则匹配启用分区生成候选建议。
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:inventory:write"])),
     path = "/api/wms/slotting/optimize",
-    responses((status = 200, description = "run_optimization OK"), (status = 400, description = "不支持的优化策略"), (status = 500, description = "查询规则或写入建议失败")),
+    responses((status = 200, description = "run_optimization OK"), (status = 400, description = "不支持的优化策略/范围"), (status = 500, description = "查询规则或写入建议失败")),
     tag = "WMS/slotting"
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
@@ -328,6 +328,14 @@ pub async fn run_optimization(
         return ApiResponse::bad_request(&format!(
             "不支持的优化策略: {strategy}（仅支持 {}）",
             OPTIMIZE_STRATEGIES.join(" / ")
+        ));
+    }
+    // scope 原实现压根没读：前端传 category 也照全量跑，用户以为只优化了某一类。
+    let scope = params.scope.clone().unwrap_or_else(|| "all".into());
+    if !matches!(scope.as_str(), "all" | "zone") {
+        return ApiResponse::bad_request(&format!(
+            "不支持的优化范围: {scope}（当前仅支持 all / zone：建议粒度就是分区；\
+             category 需要物料分类基线，未落地）"
         ));
     }
 
@@ -376,37 +384,64 @@ pub async fn run_optimization(
         // 有规则：按规则数 × 启用分区生成候选（每条规则对应一个分区）
         let inserted = sqlx::query(
             r#"
+            WITH zones AS (
+                SELECT z.id,
+                       z.warehouse_id,
+                       z.name,
+                       CASE
+                           WHEN COALESCE(z.location_ids->>0, '')
+                                ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+                           THEN (z.location_ids->>0)::uuid
+                       END AS first_location_id
+                FROM wms.slotting_zones z
+                WHERE z.tenant_id = $4
+                  AND z.deleted_at IS NULL
+                  AND z.is_active = TRUE
+                  AND ($2::uuid IS NULL OR z.warehouse_id = $2)
+            )
             INSERT INTO wms.slotting_suggestions
                 (tenant_id, warehouse_id, material_id, material_code, material_name,
-                 suggested_location_id, suggested_location_name, reason, score, expected_improvement, status)
-            SELECT z.tenant_id,
-                   z.warehouse_id,
+                 current_location_id, suggested_location_id, suggested_location_name,
+                 reason, score, expected_improvement, status)
+            SELECT DISTINCT ON (i.warehouse_id, i.material_code, z.first_location_id)
+                   $4::uuid,
+                   i.warehouse_id,
                    NULL,
-                   r.rule_type,
-                   r.rule_type,
-                   (z.location_ids->>0)::uuid,
+                   i.material_code,
+                   i.material_name,
+                   i.location_id,
+                   z.first_location_id,
                    z.name,
-                   r.rule_type || ':' || $5::text,
-                   0.6,
-                   0.0,
+                   r.rule_type || ':' || $5::text || ' → 分区 ' || z.name,
+                   0,
+                   0,
                    $3::varchar
-            FROM wms.slotting_zones z
+            FROM wms.inventory i
+            JOIN zones z
+              ON z.warehouse_id = i.warehouse_id
             JOIN wms.slotting_rules r
-              ON r.is_active = TRUE
+              ON r.tenant_id = $4
              AND r.deleted_at IS NULL
-             AND r.tenant_id = $4
-             AND ($1::uuid IS NULL OR r.warehouse_id = $1)
-            WHERE z.is_active = TRUE
-              AND z.deleted_at IS NULL
-              AND z.tenant_id = $4
-              AND ($2::uuid IS NULL OR z.warehouse_id = $2)
+             AND r.is_active = TRUE
+             AND r.warehouse_id = i.warehouse_id
+            WHERE i.tenant_id = $4
+              AND i.deleted_at IS NULL
+              AND i.quantity <> 0
+              AND ($1::uuid IS NULL OR i.warehouse_id = $1)
+              AND z.first_location_id IS NOT NULL
+              AND i.location_id IS DISTINCT FROM z.first_location_id
               AND NOT EXISTS (
                   SELECT 1 FROM wms.slotting_suggestions s
-                  WHERE s.warehouse_id = z.warehouse_id
-                    AND s.tenant_id = $4
+                  WHERE s.tenant_id = $4
+                    AND s.warehouse_id = i.warehouse_id
+                    AND s.material_code = i.material_code
+                    AND s.suggested_location_id = z.first_location_id
                     AND s.deleted_at IS NULL
                     AND s.status = $3::varchar
               )
+            ORDER BY i.warehouse_id, i.material_code, z.first_location_id,
+                     r.priority, r.created_at
+            LIMIT 5000
             "#,
         )
         .bind(params.warehouse_id)
@@ -432,13 +467,26 @@ pub async fn run_optimization(
             return ApiResponse::server_error("事务提交失败");
         }
     }
+    // 有规则但 0 条候选：不是「一切正常」，要说清为什么没出来东西。
+    let message = if degraded {
+        degraded_message
+    } else if suggestion_count == 0 {
+        Some(
+            "已启用规则但没有可生成候选：库存为空、物料已在目标分区首库位，\
+             或同物料+同目标库位已有待处理建议"
+                .to_string(),
+        )
+    } else {
+        None
+    };
     ApiResponse::success(
         serde_json::json!({
             "task_id": Uuid::new_v4().to_string(),
             "suggestions_count": suggestion_count,
             "strategy": strategy,
+            "scope": scope,
             "degraded": degraded,
-            "message": degraded_message,
+            "message": message,
         }),
         if degraded {
             "无启用规则，未生成建议"
@@ -616,12 +664,15 @@ pub async fn get_suggestion(
     }
 }
 
-/// 应用建议
+/// 应用建议：真有物料与目标库位时把库存搬过去，再标记建议已采纳
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:inventory:write"])),
     path = "/api/wms/slotting/suggestions/{id}/apply",
-    responses((status = 200, description = "apply_suggestion OK")),
+    responses(
+        (status = 200, description = "apply_suggestion OK"),
+        (status = 409, description = "建议状态不允许应用，或库存当前库位与建议记录不一致"),
+    ),
     tag = "WMS/slotting"
 )]
 pub async fn apply_suggestion(
@@ -645,20 +696,98 @@ pub async fn apply_suggestion(
         Err(e) => return e.0,
     }
 
+    // 先锁建议行：原实现只 UPDATE 状态，既不搬库存也不校验建议是否还在 pending，
+    // 前端点「应用」后库位没变、却收到 success。
+    let suggestion = match sqlx::query(
+        r#"
+        SELECT id, status, material_code, warehouse_id, current_location_id, suggested_location_id
+        FROM wms.slotting_suggestions
+        WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+        FOR UPDATE
+        "#,
+    )
+    .bind(id)
+    .bind(tenant)
+    .fetch_optional(&mut **txn)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询建议失败", e)),
+    };
+
+    let suggestion = match suggestion {
+        Some(r) => r,
+        None => return ApiResponse::conflict("建议不存在或已删除"),
+    };
+    let current_status: String = suggestion.try_get("status").unwrap_or_default();
+    if SlottingSuggestionStatus::from_db_str(&current_status)
+        != Some(SlottingSuggestionStatus::Pending)
+    {
+        return ApiResponse::conflict(&format!(
+            "建议当前状态为 {current_status}，只有 pending 可应用"
+        ));
+    }
+
+    let material_code: String = suggestion.try_get("material_code").unwrap_or_default();
+    let warehouse_id: Uuid = suggestion.try_get("warehouse_id").unwrap_or_default();
+    let current_location_id: Option<Uuid> =
+        suggestion.try_get("current_location_id").ok().flatten();
+    let suggested_location_id: Option<Uuid> =
+        suggestion.try_get("suggested_location_id").ok().flatten();
+
+    let mut inventory_moved = false;
+    let mut affected_rows: u64 = 0;
+    // 只有「绑定了物料 + 有目标库位」的建议才能落成一次真实移库；
+    // 否则如实回 inventory_moved=false，不再假装搬过。
+    let target = suggested_location_id.filter(|_| !material_code.trim().is_empty());
+    if let Some(target) = target {
+        let moved = match sqlx::query(
+            r#"
+            UPDATE wms.inventory
+            SET location_id = $1,
+                last_movement_date = NOW(),
+                last_movement_type = 'slotting',
+                updated_at = NOW()
+            WHERE tenant_id = $2
+              AND warehouse_id = $3
+              AND material_code = $4
+              AND location_id IS NOT DISTINCT FROM $5
+              AND deleted_at IS NULL
+            "#,
+        )
+        .bind(target)
+        .bind(tenant)
+        .bind(warehouse_id)
+        .bind(&material_code)
+        .bind(current_location_id)
+        .execute(&mut **txn)
+        .await
+        {
+            Ok(r) => r,
+            Err(e) => return ApiResponse::from(TopemsError::internal("搬移库存库位失败", e)),
+        };
+        affected_rows = moved.rows_affected();
+        if affected_rows == 0 {
+            // 建议记录的源库位已过期（库存被移库/出入库改过），不能盲搬
+            return ApiResponse::conflict(
+                "库存当前库位与建议记录不一致（可能已移库或出入库变更），请重新生成建议",
+            );
+        }
+        inventory_moved = true;
+    }
+
     let row = match sqlx::query(
         r#"
         UPDATE wms.slotting_suggestions
         SET status = $2, applied_at = NOW()
-        WHERE id = $1 AND tenant_id = $3 AND deleted_at IS NULL
-          AND status = ANY($4)
-          AND status = ANY(ARRAY['pending','applied','rejected'])
+        WHERE id = $1 AND tenant_id = $3 AND deleted_at IS NULL AND status = $4
         RETURNING id, status
         "#,
     )
     .bind(id)
     .bind(SlottingSuggestionStatus::Applied.as_db_str())
     .bind(tenant)
-    .bind(SlottingSuggestionStatus::decide_from())
+    .bind(SlottingSuggestionStatus::DEFAULT.as_db_str())
     .fetch_optional(&mut **txn)
     .await
     {
@@ -680,12 +809,18 @@ pub async fn apply_suggestion(
                 serde_json::json!({
                     "id": r.try_get::<Uuid, _>("id").ok(),
                     "status": r.try_get::<String, _>("status").ok(),
+                    "inventory_moved": inventory_moved,
+                    "affected_rows": affected_rows,
                 }),
-                "success",
+                if inventory_moved {
+                    "success"
+                } else {
+                    "建议已标记为已应用；该建议未绑定物料或目标库位，未移动库存"
+                },
             )
         }
 
-        None => ApiResponse::conflict("建议不存在、已删除或当前状态不允许应用"),
+        None => ApiResponse::conflict("建议状态已被并发修改"),
     }
 }
 
@@ -724,7 +859,6 @@ pub async fn reject_suggestion(
         SET status = $2
         WHERE id = $1 AND tenant_id = $3 AND deleted_at IS NULL
           AND status = ANY($4)
-          AND status = ANY(ARRAY['pending','applied','rejected'])
         RETURNING id, status
         "#,
     )
