@@ -533,7 +533,7 @@ const MobileInventoryPage: React.FC = () => {
                               height: '100%',
                               bgcolor: 'primary.main',
                               borderRadius: 'var(--radius-lg, 12px)',
-                              transition: 'width 0.3s',
+                              transition: 'width var(--duration-slow)',
                             }}
                           />
                         </Box>

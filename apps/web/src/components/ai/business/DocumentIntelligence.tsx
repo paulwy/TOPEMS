@@ -132,7 +132,7 @@ export const DocumentIntelligence: React.FC<DocumentIntelligenceProps> = ({
           borderStyle: isDragging ? 'solid' : 'dashed',
           borderColor: isDragging ? theme.palette.primary.main : 'divider',
           bgcolor: isDragging ? `${theme.palette.primary.main}05` : 'background.paper',
-          transition: 'all 0.2s ease',
+          transition: 'all var(--duration-normal) ease',
         }}
         onDragOver={(e) => {
           e.preventDefault();

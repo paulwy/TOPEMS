@@ -29,7 +29,7 @@ const ProjectTemplateCard: React.FC<ProjectTemplateCardProps> = ({ template, onS
     <Card
       sx={{
         '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
-        transition: 'box-shadow 0.2s',
+        transition: 'box-shadow var(--duration-normal)',
         cursor: 'pointer',
       }}
     >
@@ -140,7 +140,7 @@ const ProjectTemplateCard: React.FC<ProjectTemplateCardProps> = ({ template, onS
               backgroundColor: 'action.hover',
               color: 'text.primary',
             },
-            transition: 'background-color 0.2s, color 0.2s',
+            transition: 'background-color var(--duration-normal), color var(--duration-normal)',
             gap: 1,
           }}
           onClick={() => onSelect(template)}

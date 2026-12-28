@@ -211,7 +211,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
                           backgroundColor: isSelected ? 'primary.light' : option.bgColor,
                           cursor: isDisabled ? 'not-allowed' : 'pointer',
                           opacity: isDisabled ? 0.55 : 1,
-                          transition: 'all 0.2s',
+                          transition: 'all var(--duration-normal)',
                           '&:hover': isDisabled ? {} : { transform: 'scale(1.02)' },
                         }}
                       >

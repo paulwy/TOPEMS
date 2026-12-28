@@ -124,7 +124,7 @@ function TreeNodeItem({
           '&:hover': {
             backgroundColor: isDisabled ? 'transparent' : 'action.hover',
           },
-          transition: 'background-color 150ms cubic-bezier(0.4, 0, 0.2, 1)',
+          transition: 'background-color var(--duration-fast) cubic-bezier(0.4, 0, 0.2, 1)',
           userSelect: 'none',
         }}
       >

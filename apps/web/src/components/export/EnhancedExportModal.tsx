@@ -423,7 +423,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
               width: 20,
               height: 20,
               transform: showAdvancedOptions ? 'rotate(90deg)' : 'none',
-              transition: 'transform 0.2s',
+              transition: 'transform var(--duration-normal)',
             }}
           />
         </Button>

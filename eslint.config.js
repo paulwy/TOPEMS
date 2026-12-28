@@ -140,6 +140,7 @@ export default ts.config(
       'topems-design/no-tier-shadow-on-surface': 'error',
       'topems-design/no-numeric-elevation': 'error',
       'topems-design/no-rem-keyed-font-size': 'error',
+      'topems-design/no-duration-literal': 'error',
     },
   },
   {
@@ -153,6 +154,7 @@ export default ts.config(
       'topems-design/no-tier-shadow-on-surface': 'error',
       'topems-design/no-numeric-elevation': 'error',
       'topems-design/no-rem-keyed-font-size': 'error',
+      'topems-design/no-duration-literal': 'error',
     },
   },
   {

@@ -671,6 +671,78 @@ const noRemKeyedFontSize = {
   },
 };
 
+/**
+ * no-duration-literal：transition 的时长必须走 `--duration-*` 令牌。
+ *
+ * 时长有六档：instant 0ms / fast 150ms / normal 200ms / slow 300ms / deliberate 500ms /
+ * skeleton 2000ms，另有 `--duration-base` 250ms。第 31 轮前 transition 声明 230 处里
+ * 214 处直接写字面量，同一类 hover 反馈在不同组件分别写 0.15s / 0.2s / 0.3s，快慢全靠
+ * 抄；这轮把刻度内 224 个字面量换成等值令牌（0.15s/150ms→fast、0.2s/200ms→normal、
+ * 0.25s→base、0.3s/300ms→slow、0.5s→deliberate），视觉零变化。
+ *
+ * 刻度外的值（0.1s 100ms、0.4s 400ms、0.6s 600ms）没有对应档，继续放行；`0.01ms` 是
+ * `prefers-reduced-motion` 里把过渡压到不可感知的惯用手法，也放行。
+ */
+const noDurationLiteral = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        '禁止在 transition / transitionDuration 里硬编码时长，改用 var(--duration-*) 令牌',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      durationLiteral:
+        "transition 时长 {{ value }} 是硬编码：刻度内请改用 var(--duration-fast) 150ms / var(--duration-normal) 200ms / var(--duration-base) 250ms / var(--duration-slow) 300ms / var(--duration-deliberate) 500ms。刻度外的 0.1s / 0.4s / 0.6s 与 prefers-reduced-motion 的 0.01ms 放行。",
+    },
+  },
+  create(context) {
+    const PROPS = new Set(['transition', 'transitionDuration']);
+    const ALLOW = new Set(['0.1s', '0.4s', '0.6s', '0.01ms']);
+    const DUR = /(?:^|[^\w.-])(\d*\.?\d+)(ms|s)\b/g;
+
+    function keyName(key) {
+      if (!key) return null;
+      if (key.type === 'Identifier') return key.name;
+      if (key.type === 'Literal' && typeof key.value === 'string') return key.value;
+      return null;
+    }
+
+    /** 静态字符串取值：字面量或「无插值」模板字符串；其余（含插值的模板/变量）不做判定。 */
+    function staticString(node) {
+      if (!node) return null;
+      if (node.type === 'Literal' && typeof node.value === 'string') return node.value;
+      if (node.type === 'TemplateLiteral' && node.expressions.length === 0 && node.quasis.length === 1) {
+        return node.quasis[0].value.cooked;
+      }
+      return null;
+    }
+
+    return {
+      Property(node) {
+        if (!PROPS.has(keyName(node.key))) return;
+        const value = node.value;
+        const raw = staticString(value);
+        if (raw === null) return;
+        DUR.lastIndex = 0;
+        let m;
+        while ((m = DUR.exec(raw)) !== null) {
+          const lit = m[1] + m[2];
+          if (ALLOW.has(lit)) continue;
+          context.report({
+            node: value,
+            messageId: 'durationLiteral',
+            data: { value: lit },
+          });
+        }
+      },
+    };
+  },
+};
+
 module.exports = {
   rules: {
     'no-numeric-shadow': noNumericShadow,
@@ -678,6 +750,7 @@ module.exports = {
     'no-tier-shadow-on-surface': noTierShadowOnSurface,
     'no-numeric-elevation': noNumericElevation,
     'no-rem-keyed-font-size': noRemKeyedFontSize,
+    'no-duration-literal': noDurationLiteral,
     'no-hardcoded-colors': noHardcodedColors,
     'no-hardcoded-hex': noHardcodedHex,
     'no-hardcoded-spacing': noHardcodedSpacing,
@@ -693,6 +766,7 @@ module.exports = {
         'topems-design/no-tier-shadow-on-surface': 'error',
         'topems-design/no-numeric-elevation': 'error',
         'topems-design/no-rem-keyed-font-size': 'error',
+        'topems-design/no-duration-literal': 'error',
       },
     },
   },

@@ -943,7 +943,7 @@ export const createCustomTheme = (): Theme => {
           styleOverrides: {
             root: ({ theme }) => ({
               borderRadius: designTokens.borderRadius.md,
-              transition: 'all 150ms ease',
+              transition: 'all var(--duration-fast) ease',
               '&:hover': {
                 backgroundColor: theme.palette.action.hover,
               },

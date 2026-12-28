@@ -567,7 +567,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
           borderRadius: 'var(--radius-lg, 12px)',
           overflow: 'hidden',
           cursor: onCardClick ? 'pointer' : 'default',
-          transition: 'all 0.2s ease',
+          transition: 'all var(--duration-normal) ease',
           '&:hover': {
             boxShadow: onCardClick ? 'var(--elevation-card-hover)' : 'var(--elevation-xs)',
             transform: onCardClick ? 'translateY(-2px)' : 'none',

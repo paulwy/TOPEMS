@@ -266,7 +266,7 @@ const LimsTaskDetailPage: React.FC = () => {
                   height: '100%',
                   background: `linear-gradient(to right, ${theme.palette.purple[500]}, ${theme.palette.pink[500]})`,
                   width: `${progressPercent}%`,
-                  transition: 'all 0.3s',
+                  transition: 'all var(--duration-slow)',
                 }}
               />
             </Box>

@@ -315,7 +315,7 @@ export const HelpCenterPage: React.FC = () => {
                       sx={{
                         borderRadius: 'var(--radius-sm, 4px)',
                         cursor: 'pointer',
-                        transition: 'box-shadow 0.2s',
+                        transition: 'box-shadow var(--duration-normal)',
                         '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
                       }}
                     >

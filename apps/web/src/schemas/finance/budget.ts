@@ -104,7 +104,7 @@ const renderUsageBar = (row: Record<string, unknown>) => {
         style: {
           height: 8,
           borderRadius: 'var(--radius-xs)',
-          transition: 'width 0.3s',
+          transition: 'width var(--duration-slow)',
           width: `${Math.min(rate, 100)}%`,
           backgroundColor: rateColor,
         },

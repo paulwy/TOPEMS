@@ -308,7 +308,7 @@ export const GuidePage: React.FC = () => {
               sx={{
                 height: '100%',
                 borderRadius: 'var(--radius-md, 8px)',
-                transition: 'transform 0.2s, box-shadow 0.2s',
+                transition: 'transform var(--duration-normal), box-shadow var(--duration-normal)',
                 '&:hover': {
                   transform: 'translateY(-2px)',
                   boxShadow: 'var(--elevation-card-hover)',

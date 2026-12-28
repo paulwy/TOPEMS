@@ -101,7 +101,7 @@ export const StatCard: React.FC<StatCardProps> = ({
       sx={{
         borderRadius: 'var(--radius-md, 8px)',
         cursor: onClick ? 'pointer' : 'default',
-        transition: 'all 0.2s ease-in-out',
+        transition: 'all var(--duration-normal) ease-in-out',
         overflow: 'hidden',
         position: 'relative',
         '&:hover': onClick

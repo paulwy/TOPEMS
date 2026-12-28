@@ -85,7 +85,7 @@ const SearchWrapper = styled('div', {
   borderRadius: theme.shape.borderRadius,
   border: `1px solid ${isFocused ? theme.palette.primary.main : 'transparent'}`,
   padding: `${designTokens.spacing.xs} 12px`,
-  transition: 'all 0.2s',
+  transition: 'all var(--duration-normal)',
   '&:hover': {
     backgroundColor: 'action.selected',
   },

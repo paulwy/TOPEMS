@@ -692,7 +692,7 @@ const SupplierPortalPage: React.FC = () => {
                         borderRadius: 'var(--radius-lg, 12px)',
                         bgcolor: 'action.hover',
                         cursor: 'pointer',
-                        transition: 'all 0.2s',
+                        transition: 'all var(--duration-normal)',
                         '&:hover': {
                           bgcolor: 'action.selected',
                         },

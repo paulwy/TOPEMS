@@ -84,7 +84,7 @@ const ExportButton: React.FC<ExportButtonProps> = ({
         padding: `${designTokens.spacing.sm} ${designTokens.spacing.md}px`,
         borderRadius: 'var(--radius-md)',
         fontWeight: 500,
-        transition: 'all 0.2s',
+        transition: 'all var(--duration-normal)',
         display: 'flex',
         alignItems: 'center',
         gap: 2,

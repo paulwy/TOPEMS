@@ -327,7 +327,7 @@ const PmContractDetailPage: React.FC = () => {
                     border: '1px solid var(--divider)',
                     borderRadius: 'var(--radius-lg, 12px)',
                     p: 2,
-                    transition: 'border-color 0.2s',
+                    transition: 'border-color var(--duration-normal)',
                     '&:hover': { borderColor: theme.palette.primary[300] },
                   }}
                 >

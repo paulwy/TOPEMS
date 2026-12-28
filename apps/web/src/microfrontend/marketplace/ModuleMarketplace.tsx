@@ -146,7 +146,7 @@ const ModuleCard: React.FC<{
       display: 'flex',
       flexDirection: 'column',
       cursor: 'pointer',
-      transition: 'all 0.2s',
+      transition: 'all var(--duration-normal)',
       '&:hover': {
         transform: 'translateY(-2px)',
         boxShadow: 'var(--elevation-card-hover)',

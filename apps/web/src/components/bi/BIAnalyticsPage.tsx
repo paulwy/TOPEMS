@@ -62,7 +62,7 @@ const ModuleCard = ({
         borderColor: 'divider',
         p: 3,
         cursor: 'pointer',
-        transition: 'all 0.3s',
+        transition: 'all var(--duration-slow)',
         overflow: 'hidden',
         '&:hover': {
           boxShadow: 'var(--elevation-card-hover)',
@@ -119,7 +119,7 @@ const ModuleCard = ({
               width: 20,
               height: 20,
               color: 'text.disabled',
-              transition: 'all 0.3s',
+              transition: 'all var(--duration-slow)',
               '.group:hover &': {
                 color: 'text.secondary',
                 transform: 'translateX(4px)',

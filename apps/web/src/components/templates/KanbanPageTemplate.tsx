@@ -447,7 +447,7 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
           marginBottom: 1,
           opacity: isDragging ? 0.5 : 1,
           transform: isDragging ? 'rotate(3deg)' : 'none',
-          transition: 'all 0.2s',
+          transition: 'all var(--duration-normal)',
           '&:hover': {
             boxShadow: 'var(--elevation-card-hover)',
           },
@@ -713,7 +713,7 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
                         width: 16,
                         height: 16,
                         transform: isCollapsed ? 'rotate(90deg)' : 'rotate(0deg)',
-                        transition: 'transform 0.2s',
+                        transition: 'transform var(--duration-normal)',
                       }}
                     />
                   </IconButton>

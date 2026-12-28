@@ -144,7 +144,7 @@ npx tsx scripts/generate-tokens.ts
 `theme/theme.ts` 在 `MuiCard / MuiDialog / MuiPopover / MuiMenu / MuiDrawer / MuiTooltip` 的
 `styleOverrides` 里各钉一次，业务组件不再自行挑档位。
 
-五条 eslint 门禁：
+六条 eslint 门禁：
 
 1. `topems-design/no-numeric-shadow`：禁止 MUI 数字阶梯（`boxShadow: 1`、`theme.shadows[n]`）。
 2. `topems-design/no-tier-shadow-hover`：`&:hover` 里禁止按档位取（`shadows.xs/sm/md/lg/2xl`），
@@ -182,6 +182,21 @@ npx tsx scripts/generate-tokens.ts
    用值，共 107 处）**放行**——它们没有语义名，也只能这样写。第 30 轮把 626 处全部换成语义键，
    并把十个刻度内键从 `packages/tokens/src/tokens.ts` 的 `scale` 桶里删掉（桶里只留刻度外值）。
    正反例固定在 `apps/web/src/__tests__/eslintRuleNoRemKeyedFontSize.test.ts`（RuleTester，5 正 6 反）。
+6. `topems-design/no-duration-literal`：`transition` / `transitionDuration` 里禁止硬编码时长。
+   时长刻度有六档：`--duration-instant` 0ms、`--duration-fast` 150ms、`--duration-normal` 200ms、
+   `--duration-slow` 300ms、`--duration-deliberate` 500ms、`--duration-skeleton` 2000ms，另有
+   `semantic-surfaces.css` 里的 `--duration-base` 250ms。第 31 轮前 230 处 `transition` 声明里
+   214 处直接写字面量，同一类 hover 反馈在 `MetricCard` 写 `0.3s`、在 `Avatar` 写 `all`（无时长）、
+   在列表表格写 `0.2s`——快慢全靠抄，改档位要全仓搜字符串。第 31 轮把刻度内 **224** 个字面量
+   换成等值令牌：`0.15s` / `150ms` → `var(--duration-fast)`（27 + 27）、`0.2s` / `200ms` → `var(--duration-normal)`
+   （109 + 6）、`0.25s` → `var(--duration-base)`（1）、`0.3s` / `300ms` → `var(--duration-slow)`（48 + 3）、
+   `0.5s` → `var(--duration-deliberate)`（3）——**值完全相等，视觉零变化**。
+   刻度外的值没有对应档，继续放行：`0.1s`（100ms）1 处、`0.4s`（400ms）5 处、`0.6s`（600ms）2 处，
+   以及 `prefers-reduced-motion` 里把过渡压到不可感知的 `0.01ms`（2 处）。缓动函数本轮**不动**：
+   88 处 `ease` 换成 `var(--ease-out)` 会改观感（`cubic-bezier(0.16, 1, 0.3, 1)` 起手更快），
+   需要逐处判断，留作后续切片；`animation` 的时长（`1s` 32 处、`0.5s` 8 处等）同属另一套
+   （循环/骨架屏节奏），也不在本片范围。正反例固定在
+   `apps/web/src/__tests__/eslintRuleNoDurationLiteral.test.ts`（RuleTester，5 正 6 反）。
 
 `theme.shadows` 的 0..24 阶梯仍在（MUI 内部按 `elevation={n}` 取；业务代码已不再写 `n ≥ 1`），但修正了两处错位：
 下标 8（Menu / Popover / Select / Autocomplete 的默认档）原本映射到 `inner`，而内阴影在浮层上

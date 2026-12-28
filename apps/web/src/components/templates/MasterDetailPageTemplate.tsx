@@ -456,7 +456,7 @@ export function MasterDetailPageTemplate<T>({
           borderColor: 'divider',
           bgcolor: isSelected ? 'primary.main' : 'transparent',
           color: isSelected ? 'primary.contrastText' : 'text.primary',
-          transition: 'background-color 0.15s ease',
+          transition: 'background-color var(--duration-fast) ease',
           '&:hover': {
             bgcolor: isSelected ? 'primary.dark' : 'action.hover',
           },
@@ -520,7 +520,7 @@ export function MasterDetailPageTemplate<T>({
                   gap: 0.5,
                   flexShrink: 0,
                   opacity: 0,
-                  transition: 'opacity 0.15s',
+                  transition: 'opacity var(--duration-fast)',
                   'tr:hover &': { opacity: 1 },
                 }}
                 onClick={(e) => e.stopPropagation()}
@@ -1023,7 +1023,7 @@ export function MasterDetailPageTemplate<T>({
               borderColor: 'divider',
               display: 'flex',
               flexDirection: 'column',
-              transition: 'width 0.3s ease',
+              transition: 'width var(--duration-slow) ease',
             }}
           >
             {/* 列表顶部操作 */}

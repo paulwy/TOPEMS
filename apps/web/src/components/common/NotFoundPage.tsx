@@ -179,7 +179,7 @@ const NotFoundPage: React.FC = () => {
                         gap: 1.25,
                         textDecoration: 'none',
                         color: 'inherit',
-                        transition: 'all 0.2s ease',
+                        transition: 'all var(--duration-normal) ease',
                         '&:hover': {
                           borderColor: 'primary.main',
                           bgcolor: 'action.hover',

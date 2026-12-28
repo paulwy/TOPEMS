@@ -127,7 +127,7 @@ const SimpleTabBar: React.FC<{
               textTransform: 'none',
               fontSize: designTokens.typography.fontSize.sm,
               cursor: 'pointer',
-              transition: 'all 150ms ease',
+              transition: 'all var(--duration-fast) ease',
               whiteSpace: 'nowrap',
               flexShrink: 0,
               userSelect: 'none',
@@ -346,7 +346,7 @@ const LegacyModuleTabs: React.FC<LegacyModuleTabsProps> = ({ tabs, pluginCode, o
           fontWeight: isActive ? 600 : 400,
           fontSize: designTokens.typography.fontSize.sm,
           position: 'relative',
-          transition: 'all 0.2s ease',
+          transition: 'all var(--duration-normal) ease',
           // 顶部激活指示条
           '&::before': isActive
             ? {
