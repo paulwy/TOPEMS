@@ -1266,7 +1266,8 @@ pub async fn create_stock_take_item(
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
 
-    let org_id = {
+    // 明细创建前必须确认盘点单状态：已完成/已取消的单子再插行会让统计与差异调整脱节。
+    let header = {
         let mut scope = match wms_db(&state.db).scope_with(txn).await {
             Ok(scope) => scope,
             Err(e) => {
@@ -1274,44 +1275,128 @@ pub async fn create_stock_take_item(
                 return ApiResponse::from(TopemsError::Internal("盘点明细创建失败".to_string()));
             }
         };
-        sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
+        sqlx::query(only_own_schema_query!(
             "wms",
-            r#"SELECT org_id FROM wms.stock_takes
-               WHERE id = $1 AND tenant_id = $2"#
+            r#"SELECT org_id, status FROM wms.stock_takes
+               WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"#
         ))
         .bind(id)
         .bind(item_tenant)
         .fetch_optional(&mut scope)
         .await
     };
-    let org_id = match org_id {
-        // org_id 可空：老盘点单可能没落组织，明细同样回落到租户组织
-        Ok(Some(Some(v))) => v,
-        Ok(Some(None)) => item_tenant,
+    let (org_id, take_status) = match header {
+        Ok(Some(row)) => {
+            let org_id = row
+                .try_get::<Option<Uuid>, _>("org_id")
+                .ok()
+                .flatten()
+                // org_id 可空：老盘点单可能没落组织，明细回落到租户
+                .unwrap_or(item_tenant);
+            let raw_status = row
+                .try_get::<Option<String>, _>("status")
+                .ok()
+                .flatten()
+                .unwrap_or_default();
+            match StockTakeStatus::from_db_str(&raw_status) {
+                Ok(status) => (org_id, status),
+                Err(msg) => return ApiResponse::conflict(&msg),
+            }
+        }
         Ok(None) => return ApiResponse::conflict("盘点单不存在，无法创建明细"),
         Err(e) => {
             tracing::error!("查询盘点单组织失败: {}", e);
             return ApiResponse::from(TopemsError::Internal("盘点明细创建失败".to_string()));
         }
     };
+    if !matches!(
+        take_status,
+        StockTakeStatus::Planned | StockTakeStatus::InProgress
+    ) {
+        return ApiResponse::conflict("盘点单当前状态不允许增删明细");
+    }
 
-    let variance = if let Some(actual) = req.actual_quantity {
-        Some(actual - req.expected_quantity)
-    } else {
-        None
-    };
-
-    let discrepancy_type = if let Some(v) = variance {
-        if v > 0.0 {
-            Some("over".to_string())
-        } else if v < 0.0 {
-            Some("under".to_string())
-        } else {
-            Some("none".to_string())
+    // 数量校验：NaN / 负数写进 NUMERIC 会让汇总、差异判断全部失真。
+    if let Err(msg) = validate_quantity(req.expected_quantity, "账面数量") {
+        return ApiResponse::bad_request(&msg);
+    }
+    if let Some(actual) = req.actual_quantity {
+        if let Err(msg) = validate_quantity(actual, "实盘数量") {
+            return ApiResponse::bad_request(&msg);
         }
-    } else {
-        None
+    }
+
+    // 物料字段一律取库存行真值：原实现把 inventory_item_id 的 UUID 字符串写进了 material_code、
+    // 把 remarks 写进了 specification，列与绑定整体错位（material_name 恒为空串）。
+    let inventory_row = sqlx::query(only_own_schema_query!(
+        "wms",
+        r#"
+        SELECT material_code, material_name, specification, batch_number, location_id,
+               unit, unit_price::float8 AS unit_price, quantity::float8 AS quantity
+        FROM wms.inventory
+        WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+        "#
+    ))
+    .bind(req.inventory_item_id)
+    .bind(item_tenant)
+    .fetch_optional(&mut **txn)
+    .await;
+    let inventory_row = match inventory_row {
+        Ok(Some(row)) => row,
+        Ok(None) => {
+            return ApiResponse::from(TopemsError::ResourceNotFound(
+                "库存行不存在，无法创建盘点明细".to_string(),
+            ))
+        }
+        Err(e) => {
+            tracing::error!("查询库存行失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("盘点明细创建失败".to_string()));
+        }
     };
+    let material_code = inventory_row
+        .try_get::<String, _>("material_code")
+        .unwrap_or_default();
+    if material_code.trim().is_empty() {
+        return ApiResponse::conflict("库存行缺少物料编码，无法创建盘点明细");
+    }
+    let material_name = inventory_row
+        .try_get::<Option<String>, _>("material_name")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    let specification = inventory_row
+        .try_get::<Option<String>, _>("specification")
+        .ok()
+        .flatten();
+    let batch_number = inventory_row
+        .try_get::<Option<String>, _>("batch_number")
+        .ok()
+        .flatten();
+    let location_id = inventory_row
+        .try_get::<Option<Uuid>, _>("location_id")
+        .ok()
+        .flatten();
+    let unit = inventory_row
+        .try_get::<Option<String>, _>("unit")
+        .ok()
+        .flatten();
+    let unit_price = inventory_row
+        .try_get::<Option<f64>, _>("unit_price")
+        .ok()
+        .flatten();
+    // 账面数量以库存行快照为准：盘点明细的差异必须相对真实账面量计算。
+    let system_quantity = inventory_row.try_get::<f64, _>("quantity").unwrap_or(0.0);
+
+    let variance = req.actual_quantity.map(|actual| actual - system_quantity);
+    let discrepancy_type = variance.map(|v| {
+        if v > 0.0 {
+            "over"
+        } else if v < 0.0 {
+            "under"
+        } else {
+            "none"
+        }
+    });
 
     let initial_status = if req.actual_quantity.is_some() {
         StockTakeItemStatus::Completed
@@ -1330,7 +1415,7 @@ pub async fn create_stock_take_item(
         },
         None => StockTakeItemQualityStatus::DEFAULT,
     };
-
+    let notes = normalize_optional_text(req.remarks.as_deref());
     let result = sqlx::query(
         only_own_schema_query!("wms", r#"
         INSERT INTO wms.stock_take_items (id, organization_id, stock_take_id, material_code,
@@ -1349,23 +1434,23 @@ pub async fn create_stock_take_item(
     )
 
     .bind(item_id)
-    .bind(item_tenant)
+    .bind(org_id)
     .bind(id)
-    .bind(req.inventory_item_id.to_string())
-    .bind("")
-    .bind(&req.remarks)
-    .bind(None::<String>)
-    .bind(None::<Uuid>)
-    .bind(req.expected_quantity)
+    .bind(&material_code)
+    .bind(&material_name)
+    .bind(&specification)
+    .bind(&batch_number)
+    .bind(location_id)
+    .bind(system_quantity)
     .bind(req.actual_quantity)
     .bind(variance)
     .bind(discrepancy_type)
     .bind(initial_status.as_db_str())
     .bind(StockTakeAdjustmentStatus::DEFAULT.as_db_str())
     .bind(quality_status.as_db_str())
-    .bind("")
-    .bind(None::<f64>)
-    .bind(&req.remarks)
+    .bind(&unit)
+    .bind(unit_price)
+    .bind(&notes)
     .bind(now)
     .bind(now)
     .bind(item_tenant)
@@ -1720,6 +1805,13 @@ pub async fn update_stock_take_item(
         Err(e) => return ApiResponse::from(TopemsError::internal("查询盘点明细失败", e)),
     };
 
+    // 实盘数量校验：NaN 会让差异判断恒假并被写成 "none"。
+    if let Some(actual) = req.actual_quantity {
+        if let Err(msg) = validate_quantity(actual, "实盘数量") {
+            return ApiResponse::bad_request(&msg);
+        }
+    }
+
     let system_qty = existing
         .try_get::<Option<f64>, _>("system_quantity")
         .ok()
@@ -1787,12 +1879,14 @@ pub async fn update_stock_take_item(
         },
         None => None,
     };
-    let remarks = req.remarks.or_else(|| {
-        existing
+    // 备注：不传 = 保持原值；传空白串 = 清空（原实现 req.remarks.or(existing) 永远无法清空）。
+    let remarks = match req.remarks.as_deref() {
+        Some(raw) => normalize_optional_text(Some(raw)),
+        None => existing
             .try_get::<Option<String>, _>("notes")
             .ok()
-            .flatten()
-    });
+            .flatten(),
+    };
     let now = Utc::now();
 
     let result = sqlx::query(only_own_schema_query!(
@@ -1902,12 +1996,31 @@ pub async fn delete_stock_take_item(
         Ok(_) => {}
         Err(e) => return e.0,
     }
-    let result = sqlx::query(only_own_schema_query!("wms", r#"UPDATE wms.stock_take_items SET deleted_at = NOW() WHERE stock_take_id = $1 AND id = $2 AND deleted_at IS NULL AND tenant_id = $3::uuid"#))
-        .bind(id)
-        .bind(item_id)
-        .bind(tenant)
-        .execute(&mut **txn)
-        .await;
+    // 已完成/已取消的盘点单不允许删明细：删行会让已完成单的统计与差异调整失真。
+    let deletable_take_statuses: Vec<String> = vec![
+        StockTakeStatus::Planned.as_db_str().to_string(),
+        StockTakeStatus::InProgress.as_db_str().to_string(),
+    ];
+    let result = sqlx::query(only_own_schema_query!(
+        "wms",
+        r#"
+        UPDATE wms.stock_take_items SET deleted_at = NOW()
+        WHERE stock_take_id = $1 AND id = $2 AND deleted_at IS NULL AND tenant_id = $3::uuid
+          AND EXISTS (
+              SELECT 1 FROM wms.stock_takes t
+              WHERE t.id = wms.stock_take_items.stock_take_id
+                AND t.tenant_id = $3::uuid
+                AND t.deleted_at IS NULL
+                AND t.status = ANY($4::text[])
+          )
+        "#
+    ))
+    .bind(id)
+    .bind(item_id)
+    .bind(tenant)
+    .bind(&deletable_take_statuses)
+    .execute(&mut **txn)
+    .await;
 
     let (response, status_str, error_msg) = match &result {
         Ok(r) if r.rows_affected() > 0 => {
