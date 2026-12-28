@@ -27,6 +27,7 @@
 - `tail` 2026-12-28 从 14 台收到 **6 台**（`ws10-09..14`），`ws10-01..08` 只留 `lane-2` —— `lane-2 ⊂ tail` 已解除。剩下的形态是 `tail ⊂ io`（这 6 台同时带 `io`），`tail` 的需求只有 2 条并发，6 槽留 3 倍余量。
 - `rust` 6 台已有明确引用（`rust-test` 钉 `rust`），RL-3 不再触发。
 - `db` 是**现役池**，不是孤儿：#2314（2026-12-27 合入）把 7 条纯 `io` lane 摘 `io` 换 `db`，`ci-heavy.yml` 的 `db-tests`（180min）、`migration-test`、`hrm-setup-smoke` 钉 `db`，目的是把 DB 长跑与前端/服务型作业隔离（见 `runner-policy.md` §3.4）。
+- `spec` 2026-12-28 从 6 扩到 **8**：`ws03-01`/`02` 两条原先只带 `io` 的空闲 lane 同时补上 `spec`（保留 `io`，不是替换）。触发证据：spec 池 13 条排队（02:17–03:55Z 创建）、6 条 spec lane 全 busy、单条 gate 40–60 分钟，`#2362` 的 OpenAPI 门禁 02:27Z 排队 80 分钟未起；落标签后两条 lane 立即接走 2 条排队作业。容量口径要跟着改，`spec` **不再整体落在 `heavy` 池内**：新增的 `ws03-01/02` 只带 `io`，占的是 io 槽；`heavy` 池 16 台与「纯 heavy 2 台」的结论不变（§2.1 的三条包含关系 `lane-1 ⊂ heavy`、`rust ⊂ heavy`、`tail ⊂ io` 也都没变）。代价是 spec 队列一深就会吃掉 2 个 `io` 槽（§2.1 的 `io 10/15 富余` 降为 8/15），扩 spec 不是免费扩容。
 - 该隔离在 2026-12-28 一度失效：#2334 先给这 7 台加回了 `io`，#2314 随后合入又把 `db` 加回，于是 7 台同时带 `io` 与 `db`（`io` 实际 22 台、基线却写 15 台）。2026-12-28 已摘掉这 7 台的 `io`，恢复 `io 15 / db 7` 零重叠。
 
 
@@ -39,13 +40,13 @@
   "total_count": 47,
   "base_labels": ["self-hosted", "Linux", "X64", "topems-ci"],   // 每台都有，不参与校验
   "pool_labels": {                                                // 台数与宿主以 2026-12-27T16:55Z 快照为准
-    "io":     {"count": 22, "hosts": ["topems-ws03","topems-ws04","topems-ws10"], "required": true},
+    "io":     {"count": 15, "hosts": ["topems-ws03","topems-ws04","topems-ws10"], "required": true},
     "heavy":  {"count": 16, "hosts": ["topems-ws01","topems-ws06","topems-ws07","topems-ws08","topems-ws09"], "required": true},
     "tail":   {"count": 6,  "hosts": ["topems-ws10"], "required": true},
     "lane-1": {"count": 4,  "hosts": ["topems-ws09"], "required": true},
     "lane-2": {"count": 8,  "hosts": ["topems-ws10"], "required": true},
     "rust":   {"count": 6,  "hosts": ["topems-ws01","topems-ws06","topems-ws08"], "required": true},
-    "spec":   {"count": 6,  "hosts": ["topems-ws03","topems-ws06","topems-ws07","topems-ws09"], "required": true},
+    "spec":   {"count": 8,  "hosts": ["topems-ws03","topems-ws06","topems-ws07","topems-ws09"], "required": true},
     "db":     {"count": 7,  "hosts": ["topems-ws03","topems-ws04"], "required": true}
   },
   "runners": [ {"name": "topems-ws01-01", "host": "topems-ws01", "labels": ["topems-ci","heavy","rust"]}, ... ],
