@@ -691,13 +691,13 @@ pub async fn get_delivery_analytics(
         SELECT
             planned_end_date::text as date,
             COUNT(*) as planned,
-            COUNT(*) FILTER (WHERE status IN ('completed', 'delivered')) as delivered,
+            COUNT(*) FILTER (WHERE status IN ('completed', 'closed')) as delivered,
             CASE
                 WHEN COUNT(*) > 0 THEN
-                    (COUNT(*) FILTER (WHERE status IN ('completed', 'delivered') AND actual_end_date <= planned_end_date)::float / COUNT(*)::float) * 100
+                    (COUNT(*) FILTER (WHERE status IN ('completed', 'closed') AND actual_end_date <= planned_end_date)::float / COUNT(*)::float) * 100
                 ELSE 0
             END as on_time_rate,
-            COUNT(*) FILTER (WHERE status IN ('completed', 'delivered') AND actual_end_date <= planned_end_date) as on_time_count
+            COUNT(*) FILTER (WHERE status IN ('completed', 'closed') AND actual_end_date <= planned_end_date) as on_time_count
         FROM mes.production_orders
         WHERE planned_end_date >= CURRENT_DATE - $1 * INTERVAL '1 day'
           AND tenant_id = $2::uuid

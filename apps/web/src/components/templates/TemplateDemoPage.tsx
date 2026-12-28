@@ -19,6 +19,7 @@ import { Download, Play, RefreshCw, FileText, Settings, Sparkles, Search } from 
 import type { Template, TemplateCategory, TemplateVariable } from '../../api/template';
 import { logger } from '@/utils/logger';
 import { semanticTileSx } from '@/theme/semanticTile';
+import { designTokens } from '@topems/tokens';
 
 // Mock数据 - 模拟从API获取的模板列表
 const mockTemplates: Template[] = [
@@ -714,7 +715,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
         component='header'
         sx={{
           bgcolor: 'background.paper',
-          boxShadow: 1,
+          boxShadow: designTokens.shadows.xs,
           borderBottom: 1,
           borderColor: 'divider',
         }}
@@ -1081,12 +1082,12 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                     cursor: 'pointer',
                     transition: 'all 0.2s',
                     '&:hover': {
-                      boxShadow: 4,
+                      boxShadow: 'var(--elevation-card-hover)',
                     },
                     ...(selectedTemplate?.id === template.id && {
                       outline: 2,
                       outlineColor: 'primary.main',
-                      boxShadow: 3,
+                      boxShadow: 'var(--elevation-card)',
                     }),
                   }}
                   onClick={() => handleTemplateSelect(template)}

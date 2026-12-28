@@ -4,6 +4,7 @@ import { FileText } from 'lucide-react';
 import type { ReportData, ReportTypeInfo } from '@/api/bi/report';
 import { getModuleFromReportType } from '@/components/report/ReportPageUtils';
 import i18n from '@/i18n';
+import { designTokens } from '@topems/tokens';
 
 interface ReportStatsProps {
   reports: ReportData[];
@@ -25,7 +26,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
           bgcolor: 'background.paper',
           borderRadius: 'var(--radius-lg, 12px)',
           p: 3,
-          boxShadow: 1,
+          boxShadow: designTokens.shadows.xs,
         }}
       >
         <Box
@@ -69,7 +70,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
           bgcolor: 'background.paper',
           borderRadius: 'var(--radius-lg, 12px)',
           p: 3,
-          boxShadow: 1,
+          boxShadow: designTokens.shadows.xs,
         }}
       >
         <Box
@@ -117,7 +118,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
           bgcolor: 'background.paper',
           borderRadius: 'var(--radius-lg, 12px)',
           p: 3,
-          boxShadow: 1,
+          boxShadow: designTokens.shadows.xs,
         }}
       >
         <Box
@@ -165,7 +166,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
           bgcolor: 'background.paper',
           borderRadius: 'var(--radius-lg, 12px)',
           p: 3,
-          boxShadow: 1,
+          boxShadow: designTokens.shadows.xs,
         }}
       >
         <Box

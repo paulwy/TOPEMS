@@ -1,0 +1,11 @@
+[Unit]
+Description=每 2 分钟记录 TOPEMS runner 在线抖动
+
+[Timer]
+OnCalendar=*:0/2
+AccuracySec=30s
+Persistent=false
+Unit=topems-flap-watch.service
+
+[Install]
+WantedBy=timers.target

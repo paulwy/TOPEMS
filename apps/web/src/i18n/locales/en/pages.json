@@ -4638,6 +4638,12 @@
     "qms_cost_analysis_page": {
       "k0": "Compliance / Compliance Cost:{ratio}",
       "pf_1": "PAF Cost Structure(Pie Chart)"
+    },
+    "report_page": {
+      "error_load_templates": "Failed to load report templates, please retry later",
+      "service_unavailable": "Report service request failed, please retry later",
+      "retry": "Retry",
+      "error_load": "Failed to load reports"
     }
   },
   "pages.workflow_definitions_page.k3": "Version History",

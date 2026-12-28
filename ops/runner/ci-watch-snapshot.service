@@ -1,0 +1,7 @@
+[Unit]
+Description=TOPEMS CI queue / per-machine snapshot
+[Service]
+Type=oneshot
+User=tykj
+Environment=HOME=/home/tykj
+ExecStart=/usr/local/bin/ci-watch-snapshot.sh

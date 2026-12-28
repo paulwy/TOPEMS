@@ -372,18 +372,16 @@ pub async fn create_inventory(
                                    material_code, material_name, specification,
                                    quantity, unit, available_quantity,
                                    min_quantity, max_quantity, quality_status, created_at, updated_at, tenant_id)
-        VALUES ($1,
-                COALESCE($13, '00000000-0000-0000-0000-000000000002'::uuid),
-                COALESCE($13, '00000000-0000-0000-0000-000000000002'::uuid),
-                $2, $3, $4, $5, $6, $7, $8, $7, $9, $10,
-                $14, $11, $12, $13)
+        VALUES ($1, COALESCE($2, '00000000-0000-0000-0000-000000000002'::uuid), COALESCE($2, '00000000-0000-0000-0000-000000000002'::uuid), $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
         RETURNING id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id,
                   material_code as sku, material_name as name, specification, unit, quantity::float8,
                   location_id, warehouse_id, min_quantity::float8, max_quantity::float8, quality_status as status,
                   created_at, updated_at
         "#),
     )
+
     .bind(id)
+    .bind(tenant_id)
     .bind(req.warehouse_id)
     .bind(req.location_id)
     .bind(&req.sku)
@@ -391,12 +389,13 @@ pub async fn create_inventory(
     .bind(&req.specification)
     .bind(req.quantity)
     .bind(&req.unit)
+    .bind(req.quantity)
     .bind(req.min_quantity)
     .bind(req.max_quantity)
+    .bind(InventoryQualityStatus::DEFAULT.as_db_str())
     .bind(now)
     .bind(now)
     .bind(tenant_id)
-    .bind(InventoryQualityStatus::DEFAULT.as_db_str())
     .fetch_one(&mut **txn)
     .await;
 

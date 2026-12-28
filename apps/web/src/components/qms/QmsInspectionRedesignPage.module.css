@@ -98,7 +98,7 @@
 }
 
 .il21 {
-  color: var(--text-error);
+  color: var(--error-text);
 }
 
 .il22 {
@@ -108,11 +108,11 @@
 }
 
 .il23 {
-  color: var(--text-error);
+  color: var(--error-text);
 }
 
 .il24 {
-  color: var(--text-error);
+  color: var(--error-text);
 }
 
 .il25 {

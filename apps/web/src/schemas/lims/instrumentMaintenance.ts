@@ -21,11 +21,11 @@ const renderBadge = (
   color: 'primary' | 'error' | 'success' | 'info' | 'warning' | 'default'
 ) => {
   const colorMap: Record<string, string> = {
-    primary: `var(--color-primary-main, ${designTokens.colors.primary.dark})`,
-    success: `var(--color-success-main, ${designTokens.colors.success.dark})`,
-    error: `var(--color-error-main, ${designTokens.colors.error['800']})`,
-    info: `var(--color-info-main, ${designTokens.colors.info[600]}`,
-    warning: `var(--color-warning-main, ${designTokens.colors.warning[500]}`,
+    primary: designTokens.colors.primary.dark,
+    success: designTokens.colors.success.dark,
+    error: designTokens.colors.error['800'],
+    info: designTokens.colors.info[600],
+    warning: designTokens.colors.warning[500],
     default: `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow}`,
   };
   const bgColorMap: Record<string, string> = {

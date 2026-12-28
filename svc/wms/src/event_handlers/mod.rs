@@ -200,22 +200,24 @@ impl WmsEventHandlers {
                  purchase_order_id, purchase_order_number,
                  order_type, status, order_date, received_date, total_items, total_quantity, total_value,
                  created_at, updated_at, tenant_id)
-            VALUES ($1, $7, $2, $3, $13, $4, $8, $9, 'purchase', 'created', $5, NULL, $10, $11, $12, $5, $5, $6)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'purchase', 'created', $9, NULL, $10, $11, $12, $13, $13, $14)
             ON CONFLICT (id) DO NOTHING"#,
         )
+
         .bind(payload.inbound_order_id)
+        .bind(tenant_id)
         .bind(&payload.inbound_order_number)
         .bind(warehouse_id)
+        .bind(&warehouse_name)
         .bind(payload.supplier_id)
-        .bind(now)
-        .bind(tenant_id)
-        .bind(tenant_id)
         .bind(payload.purchase_order_id)
         .bind(&payload.purchase_order_number)
+        .bind(now)
         .bind(total_items)
         .bind(total_quantity)
         .bind(total_value)
-        .bind(&warehouse_name)
+        .bind(now)
+        .bind(tenant_id)
         .execute(&mut scope)
         .await
         .map_err(|e| TopemsError::DatabaseQuery(format!("创建入库单失败: {}", e)))?;
@@ -230,10 +232,10 @@ impl WmsEventHandlers {
                      material_code, material_name, material_type, specification,
                      expected_quantity, unit, quality_status, unit_price, total_value,
                      notes, created_at, updated_at, tenant_id)
-                VALUES ($1, $2, $2, $3, $4, $5, $6, NULL, $7,
-                        $8, $9, 'pending', $10, $11, NULL, $12, $12, $2)
+                VALUES ($1, $2, $2, $3, $4, $5, $6, NULL, $7, $8, $9, 'pending', $10, $11, NULL, $12, $12, $13)
                 ON CONFLICT (id) DO NOTHING"#,
             )
+
             .bind(item_id)
             .bind(tenant_id)
             .bind(payload.inbound_order_id)
@@ -246,6 +248,7 @@ impl WmsEventHandlers {
             .bind(item.unit_price)
             .bind(item_total)
             .bind(now)
+            .bind(tenant_id)
             .execute(&mut scope)
             .await
             .map_err(|e| TopemsError::DatabaseQuery(format!("创建入库单明细失败: {}", e)))?;

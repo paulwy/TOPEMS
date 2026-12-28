@@ -275,6 +275,61 @@ ssh -J topems-prod ws10 'cmd /c C:\WSL\wsh.bat' < script.sh   # wsh.bat: "C:\Pro
 
 **实测**：修前 `04:38:55 / 04:53:56 / 05:08:55 / 05:23:56 / 05:38:55` 每 15 分钟一次；修后连续 21 分钟 `Shutting down runner listener` 计数为 0，8 个 `Listening for Jobs` 未再重连，同分支的 `Rust Lint`、`Gate L`、`Migration Up-Down-Up`、`Security Scan`、`Frontend Gate` 由必红转绿。
 
+### 保活的判据是「age>5min 的常驻会话」，不是 unit 活着（2026-12-27 ws04）
+
+K61 修的是「用 root 开临时会话把 runner 连坐」；ws04 这次是**另一个方向**：宿主上根本没有
+常驻客户端会话，只剩 distro 内部的 `wsl-keepalive.service`（`ExecStart=/bin/bash -c "sleep 999999"`，
+`Restart=always`，`enabled`），加上 `wsl-keepalive-ensure.timer` 每分钟把它拉回来。
+这套链挡不住回收——`sleep` 是 distro **内部**的进程，不占 WSL 客户端会话；回收时它和 9 个
+runner 一起被带走，下一个 `wsl.exe` 进来时它又活了。**看起来一切 active，实际每 1–7 分钟死一次。**
+
+两个容易误判的点：
+
+- **从 Windows 侧完全看不出来**：WSL 共用一个 utility VM，回收 distro 不重启 VM，所以
+  `wsl -l -v` 一直 `Running`、`uptime -s` 一直是几天前。只有进 distro 读 `journalctl` 才看得到关机序列
+  （`session closed for user …` → `System is powering down.` → `Stopped target multi-user.target` →
+  `Stopping actions.runner.…` → `Sending SIGKILL to runner listener`）。
+- **看 `who` 也没用**：探活脚本自己那条 ssh 就是一条新会话，`who` 恒非空。ws04 修前在
+  10 分钟里被回收 8 次，而任何一次 `ssh … wsl.exe … echo` 探活都会返回「有会话」。
+
+判据换成「distro 内存在 age > 300s 的 `tail -f /dev/null`」（同网段对照：ws10 挂了 173222s、uptime 2 天、0 次回收）：
+
+```bash
+ops/runner/wsl-session-hold.sh --check --host ws04
+ops/runner/wsl-session-hold.sh --check --audit ws01,ws03:Ubuntu-26.04,ws04,ws06,ws07:Ubuntu-26.04,ws08,ws09,ws10
+```
+
+`--audit` 任一宿主缺常驻会话即退出 1（全池都「探不动」时退出 69，与「缺会话」分开）并逐条列出。
+已挂成巡检单元 `com.topems.wsl-session-hold-audit`（xingzhai，1800s，包装脚本 `scripts/ci/patrol-wsl-hold.sh`，
+RED/ERROR 落 `~/Library/Logs/topems/patrol/wsl-hold-last-{red,error}.log`，只在状态变化时弹通知；
+口径（宿主池、产物目录）由 plist 的 `EnvironmentVariables` 注入，脚本内只留同值兜底），避免「新机器漏装」再靠 flapping 发现。
+产物写在仓库外：巡检每 30 分钟追加日志，落在克隆目录里会让宿主仓库常驻未跟踪文件，
+`git status` 脏会干扰发布与体检脚本；`patrol-migration-drift` 那条属历史形态，暂不动。
+退出码约定：`0` 有常驻会话 / `1` 缺常驻会话（`--audit` 任一缺即 1）/ `64` 参数错误 /
+`69` 宿主不可达或 distro/用户不存在——直接可当巡检查询用，不需要再解析输出文本。
+混合情形单独说一句：**一台缺会话 + 一台不可达**退出 `1`（不是 69），「不可达」只体现在逐行输出里；
+`69` 只在「全池都探不动」时出现，对应包装脚本 `patrol-wsl-hold.sh` 的 ERROR 态。
+2026-12-27 实测：ws04/ws10 退出 0，ws03 退出 1——ws03 的发行版叫 `Ubuntu-26.04`，默认 `Ubuntu` 探不到，
+所以 spec 支持 `host[:distro[:user]]`。
+
+**跨机托管是标准形态**：通用脚本 `ops/runner/wsl-session-hold.sh`（密钥认证，loop 里断线 15s 重连）
++ `ops/runner/wsl-session-hold@.service`（Linux 对端）/ `ops/runner/com.topems.wsl-session-hold.plist`
+（macOS 对端）。它和 `ops/runner/wsl-keepalive.cmd` 是两种等效形态：`.cmd` 靠宿主自己的登录态计划任务
+挂会话，跨机托管靠对端 launchd/systemd，宿主重启、无人登录也能立刻挂回去——ws07 由 ws04 保活
+（`ops/runner/ws07-keepalive.sh`，口令认证的一次性实现）本来就是这种形态，本脚本是它的通用化版本。
+**两种形态任选其一，不要两台对端互保**；保活端必须放在稳定的对端，放在被保活的那台自己身上等于没装。
+
+已经试错过的死路（别再走）：
+
+1. **Windows 计划任务以 `SYSTEM` 跑 `wsl.exe … tail -f /dev/null`**：注册后立刻 `LastTaskResult=0xFFFFFFFF`，
+   任务显示 `Ready` 但从未挂住会话（WSL 不能在 Session 0 起 distro）。
+2. **指望 `wsl-keepalive.service` + `wsl-keepalive-ensure.timer`**：见本节开头，与回收同生共死。
+3. **`sshpass` 口令认证**：ws07 那份依赖 `/etc/topems/ssh-pw` 且用 `PreferredAuthentications=password`，
+   密钥没铺到的宿主直接 `Permission denied`；新部署一律走密钥。
+
+**与 `runner-health.sh` 的边界**：回收到来时单元是被 systemd 正常 stop 的（`Deactivated successfully`），
+`runner-health.sh` 只对 `is-active` 为假的单元动手，按设计不会介入——这条链路只能靠保活预防。
+
 ### 宿主侧副本会静默漂移：仓库里是对的，机器上跑的是旧版
 
 2026-12-14 又撞了一次同一类故障，但这次不是文档写错：**仓库里的 `wsl-watchdog.ps1` 早就改成 `-u tykj`，ws03 上跑的却是一份手写旧版**，正文写死
@@ -403,6 +458,8 @@ gh api repos/paulwy/TOPEMS/actions/jobs/<job>/logs | grep -E "sccache-action|pre
 
 **坑 C 补记（2026-12-25，判据只看目录仍不够）**：`--check` 报「未归位入口 0/N」不等于口径已落地。宿主上早就有 `SCCACHE_CACHE_SIZE=50G`（WS07/WS09/WS10，目录实测 33–51G）、`20G`（WS04 的 374B 旧 wrapper）的 wrapper，目录与 `--stop-server` 两项都满足，于是被判「已归位」永不重写；改 `/etc/topems/sccache-guard.env` 的 `SCCACHE_GUARD_SIZE=30G` 之后上限纹丝不动。判据补第三项断言（`SCCACHE_CACHE_SIZE=$CACHE_SIZE`）后 8 台一次性收敛到 `export SCCACHE_CACHE_SIZE=30G`。**上限和目录一样是口径，必须一起断言**；`--check` 的「未归位入口」也要按三项算，否则会给出假绿。
 
+**上限口径（2026-12-28，owner 拍板「只升不降」）**：`SCCACHE_GUARD_SIZE` 默认值由 50G 抬到 **80G**，任何宿主都不许因此变小；单机仍可在 `/etc/topems/sccache-guard.env` 覆盖，降值需 owner 单独拍板。抬之前逐台量过缓存目录所在盘余量（WS03 803G、WS06 855G、WS08 847G、WS01 866G、WS10 664G、WS09 164G、WS07 125G），80G 在最小的一台（WS07，`/opt/gh`）仍留约 95G，故不按机型分档、统一 80G。上限是口径，改它必须同一个 PR 回填 `systemd-manifest.tsv` 里 `sccache-guard.sh` 的期望 sha，改脚本不改清单会让 timer 重写 8 台的壳、drift 全红。**已经在跑的 server 继续用旧上限**，等它空闲退出、客户端按需自举时才读到 80G —— 不为让新值立刻生效去杀 server（会打断在编编译）。
+
 **部署面（2026-12-25 收口）**：8 台宿主（WS01/WS03/WS04/WS06/WS07/WS08/WS09/WS10，47 条 lane）全部 `wrapper` 含 `SCCACHE_DIR` + `SCCACHE_CACHE_SIZE=30G` + 过滤 `--stop-server`、`sccache-guard.timer=active`、`_tool` 副本 100% 已包裹。WS01 原先「在覆盖外」是因为 `wsl.exe` 需要交互桌面会话，2026-12-25 改用 SSH 私钥通路（`ssh -i` 进宿主再走 WSL）后已覆盖，`_tool` 1/1。缓存目录仍按宿主现状二分（`~/.cache/sccache`：WS01/WS03/WS04/WS06/WS08；`/opt/gh/sccache`：WS07/WS09/WS10），不迁移、靠 sccache 自身 LRU 从旧水位收缩到 30G。
 
 **坑 D｜guard 自己每分钟重写 wrapper，把 `exec sccache` 打成 `Text file busy`。** 这是 v4（只补盲区）自带的回归，2026-12-24 当晚被新加的 `Diagnose on failure` 步骤当场抓到：
@@ -509,10 +566,14 @@ error: internal compiler error: .../rustc_hir_analysis/src/collect/generics_of.r
 
 **判据**：不要读代码，先算账。
 
+> 下表是 **2026-12-15 事故现场快照**，不是现状：8 台宿主 `nproc` 实测均为 20 核，lane 数是
+> ws03 8 / ws10 14（2026-12-25 复核）。现状的核数与 lane 数以 `/etc/topems/pool.yaml` 的
+> 实测 `cores` 与 `topems-pool ls` 为准，本文表格只用于解释当时的事故序列。
+
 | 宿主 | 核 | 内存 | lane | 每 lane 可支配 | cargo 默认并行 |
 | --- | --- | --- | --- | --- | --- |
-| ws10 | 24 | 82G | 16 | 1.5 核 / 5G | **24 rustc** |
-| ws03 / ws07 | 24 | 48G | 4 | 6 核 / 12G | **24 rustc** |
+| ws10（2026-12-15 快照） | 24 | 82G | 16 | 1.5 核 / 5G | **24 rustc** |
+| ws03 / ws07（同快照） | 24 | 48G | 4 | 6 核 / 12G | **24 rustc** |
 
 cargo 只认 `nproc`，不认同机还有几条 lane。ws10 上就是 16 × 24 = 384 个 rustc 抢 24 个核；
 大 crate（`topems_erp`，单 crate 5 万+ item）一个 rustc 峰值 2–3G，抢不到就由分配器
@@ -535,6 +596,11 @@ CARGO_INCREMENTAL     = 0                        # 增量目录同时吃内存�
 ws03/ws07 → `-j3`（47G / 4 lane = 11G，11 / 3 = 3），
 GitHub 托管 runner 不受影响（`runner.environment != 'self-hosted'` 直接跳过）。
 workflow 若显式设了 `CARGO_BUILD_JOBS`，本步骤不覆盖。
+
+**2026-12-28 实测校正（别把这条公式当成内存判据）**：
+- 每 rustc 按 3G 预留偏小。ws06-01 / ws08-01 在 `-j5` 下 cgroup 峰值分别 17.5G / 22G，折合每 rustc 约 3.5~4.4G（lane 里还有 nextest 线程与链接阶段）；2 lane / 56G 的机器上公式算出 8，实际 `-j8` 会撞 OOM。
+- 公式只用于给 `-j` 取上限，**不能用来判断内存是否真不够**。判断要看 `memory.stat` 的构成：`anon` 是工作集、`file` 是页缓存。12-28 实测 ws06-01 `high=21G` 而 `anon=8.5G`、`file=7.4G`；ws08-01 `high=22G` 而 `anon=9.8G`、`file=11.8G` —— 贴合上限的绝大多数是页缓存，`MemoryHigh` 触发时先砍缓存，表现为重复读盘变慢，而不是工作集被饿死。
+- `MemoryHigh` 的**实际生效值**要读 `/sys/fs/cgroup/system.slice/<unit>/memory.{high,max}`：同一 unit 上多个 dropin 都会写内存口径，systemd 按文件名字典序 last-wins，WS06 实际生效的是 `zzz-topems-res.conf`（17.5G/24G），不是 `resource-guard.conf`（12G/16G）。只看 dropin 文件会报错口径。
 
 **为什么不是「加内存」**：48G 加到 96G 只把爆点推后一倍，lane 数一涨又会撞上；
 且这个池子的机器是复用的办公机，加内存不是可执行项。按 lane 折算并行度是一次性、

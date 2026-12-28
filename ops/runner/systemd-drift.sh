@@ -1,0 +1,219 @@
+#!/usr/bin/env bash
+# systemd-drift.sh —— 宿主 systemd unit / drop-in 与仓库基线的只读漂移比对
+#
+# 定位：**只读**。只比对、只打印，绝不 install / daemon-reload / restart / enable。
+# 基线：systemd-manifest.tsv（随仓库 ops/runner/ 分发）
+#       每行 path<TAB>hosts<TAB>sha256<TAB>source；path 相对 /etc/systemd/system，
+#       以 / 开头时视为绝对路径（用于 /usr/local/bin、/home/tykj 下的脚本）。
+#       hosts 为 all 或逗号分隔宿主名。
+#
+# 用法：
+#   systemd-drift.sh --local                  # 只查本机（不联网、不 ssh，给 runner-health 用）
+#   systemd-drift.sh                          # 8 台集中采（跑在 WS04）
+#   systemd-drift.sh --host WS03 --host WS07  # 只看指定台
+#   systemd-drift.sh --manifest ./x.tsv       # 指定基线
+#   systemd-drift.sh --brief                  # 只列有问题的台
+#   systemd-drift.sh --local --quiet          # 有异常才输出（定时任务用）
+#
+# 状态文件：/var/lib/topems/systemd-drift.state（--local 时写，kv 一行，巡检可解析）
+# 退出码：0 全一致；1 存在 DRIFT / MISSING / EXTRA；2 基线缺失或主机不可达
+
+set -uo pipefail
+
+SSH_PW_FILE=/etc/topems/ssh-pw
+SSH_KEY=/home/tykj/.ssh/id_ws_pool
+SSH_TIMEOUT=40
+STATE_FILE=/var/lib/topems/systemd-drift.state
+SYSD=/etc/systemd/system
+MANIFEST=""
+BRIEF=0
+QUIET=0
+LOCAL=0
+ONLY=()
+
+HOSTS=(
+  "WS04|local|Ubuntu|-"
+  "WS01|pspw|Ubuntu|admin@192.168.100.101"
+  "WS03|ps|Ubuntu-26.04|admin@192.168.100.103"
+  "WS06|pspw|Ubuntu|admin@192.168.100.110"
+  "WS07|ps|Ubuntu-26.04|admin@192.168.100.107"
+  "WS08|pspw|Ubuntu|admin@192.168.100.108"
+  "WS09|pspw|Ubuntu|admin@192.168.100.105"
+  "WS10|wsl|Ubuntu|admin@192.168.100.106"
+)
+
+usage() { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; }
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --local) LOCAL=1; shift ;;
+    --host) ONLY+=("$2"); shift 2 ;;
+    --manifest) MANIFEST="$2"; shift 2 ;;
+    --brief) BRIEF=1; shift ;;
+    --quiet) QUIET=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "unknown arg: $1" >&2; exit 2 ;;
+  esac
+done
+
+if [ -z "$MANIFEST" ]; then
+  for c in /etc/topems/systemd-manifest.tsv "$(cd "$(dirname "$0")" && pwd)/systemd-manifest.tsv" ./systemd-manifest.tsv; do
+    [ -f "$c" ] && { MANIFEST="$c"; break; }
+  done
+fi
+if [ -z "$MANIFEST" ] || [ ! -f "$MANIFEST" ]; then
+  echo "ERR 找不到 systemd-manifest.tsv（--manifest 指定，或从 ops/runner/ 分发）" >&2
+  exit 2
+fi
+
+declare -A EXP_SHA=() EXP_SRC=() KNOWN=()
+while IFS=$'\t' read -r path hosts sha src; do
+  case "$path" in ''|\#*) continue ;; esac
+  KNOWN["$path"]=1
+  if [ "$hosts" = "all" ]; then hs="WS01 WS03 WS04 WS06 WS07 WS08 WS09 WS10"; else hs="${hosts//,/ }"; fi
+  for h in $hs; do EXP_SHA["$h:$path"]="$sha"; EXP_SRC["$h:$path"]="${src:-}"; done
+done < "$MANIFEST"
+
+MY_HOST="$(hostname -s 2>/dev/null || hostname)"
+C_OK=0; C_D=(); C_M=(); C_E=()
+
+# 从 stdin 解析采集结果并比对（tag \t path \t sha）
+compare_host() {
+  local h="$1" tag p s want
+  C_OK=0; C_D=(); C_M=(); C_E=()
+  while IFS=$'\t' read -r tag p s; do
+    case "$tag" in
+      F)
+        want="${EXP_SHA["$h:$p"]:-}"
+        [ -z "$want" ] && continue
+        if [ "$s" = "$want" ]; then C_OK=$((C_OK+1))
+        else C_D+=("$p  host=${s:0:12} want=${want:0:12} src=${EXP_SRC["$h:$p"]}"); fi ;;
+      M) C_M+=("$p") ;;
+      T) [ -z "$p" ] && continue; [ -n "${KNOWN["$p"]:-}" ] || C_E+=("$p") ;;
+    esac
+  done
+}
+
+report_host() {   # $1=host
+  local h="$1" nb
+  nb=$(( ${#C_D[@]} + ${#C_M[@]} + ${#C_E[@]} ))
+  if [ "$QUIET" -eq 1 ] && [ "$nb" -eq 0 ]; then return 0; fi
+  if [ "$BRIEF" -eq 1 ] && [ "$nb" -eq 0 ]; then return 0; fi
+  printf '== %-4s == ok=%d drift=%d missing=%d extra=%d\n' "$h" "$C_OK" "${#C_D[@]}" "${#C_M[@]}" "${#C_E[@]}"
+  local x
+  for x in "${C_D[@]:-}"; do [ -n "$x" ] && echo "   DRIFT   $x"; done
+  for x in "${C_M[@]:-}"; do [ -n "$x" ] && echo "   MISSING $x"; done
+  for x in "${C_E[@]:-}"; do [ -n "$x" ] && echo "   EXTRA   $x  （$SYSD 下有、基线里没有的 timer）"; done
+  return 0
+}
+
+write_state() {   # $1=host  $2=ok  $3=drift  $4=miss  $5=extra
+  [ "$LOCAL" -eq 1 ] || return 0
+  local d; d="$(dirname "$STATE_FILE")"
+  [ -d "$d" ] || mkdir -p "$d" 2>/dev/null || return 0
+  local st=ok
+  [ $(( $3 + $4 + $5 )) -gt 0 ] && st=bad
+  printf 'ts=%s host=%s ok=%s drift=%s missing=%s extra=%s status=%s\n' \
+    "$(date +%s)" "$1" "$2" "$3" "$4" "$5" "$st" > "$STATE_FILE" 2>/dev/null || true
+}
+
+# ---------------- 本机模式 ----------------
+if [ "$LOCAL" -eq 1 ]; then
+  paths=()
+  for k in "${!EXP_SHA[@]}"; do [ "${k%%:*}" = "$MY_HOST" ] && paths+=("${k#*:}"); done
+  if [ ${#paths[@]} -eq 0 ]; then
+    echo "ERR 基线里没有 $MY_HOST 的条目（hostname 对不上？）" >&2
+    exit 2
+  fi
+  loc_out=$(
+    ex=()
+    for p in "${paths[@]}"; do
+      case "$p" in
+        /*) a="$p" ;;
+        *)  a="$SYSD/$p" ;;
+      esac
+      if [ -f "$a" ]; then ex+=("$a"); else printf 'M\t%s\t-\n' "$p"; fi
+    done
+    if [ ${#ex[@]} -gt 0 ]; then
+      sha256sum "${ex[@]}" 2>/dev/null | while read -r s f; do
+        f="${f#$SYSD/}"
+        printf 'F\t%s\t%s\n' "$f" "$s"
+      done
+    fi
+    ( cd "$SYSD" && ls -1 *.timer 2>/dev/null ) | grep -v '@' | sed 's/^/T\t/'
+  )
+  # 必须用 herestring 而不是管道：管道会让 compare_host 跑在子 shell，C_OK/C_D 赋值丢失
+  compare_host "$MY_HOST" <<< "$loc_out"
+
+  write_state "$MY_HOST" "$C_OK" "${#C_D[@]}" "${#C_M[@]}" "${#C_E[@]}"
+  report_host "$MY_HOST"
+  nb=$(( ${#C_D[@]} + ${#C_M[@]} + ${#C_E[@]} ))
+  [ "$nb" -gt 0 ] && exit 1
+  exit 0
+fi
+
+# ---------------- 集中模式（8 台） ----------------
+SSH_PW=""
+if [ -r "$SSH_PW_FILE" ]; then
+  SSH_PW=$(tr -d '\r\n' < "$SSH_PW_FILE"); SSH_PW="${SSH_PW#*:}"
+fi
+
+run_host() {
+  local kind="$1" tgt="$2" distro="$3" inner
+  case "$kind" in
+    local) timeout "$SSH_TIMEOUT" bash -s ;;
+    pspw)
+      inner="\"C:\\Program Files\\WSL\\wsl.exe\" -d $distro -u root -- bash -s"
+      timeout $((SSH_TIMEOUT+20)) sshpass -p "$SSH_PW" ssh -o StrictHostKeyChecking=no \
+        -o PreferredAuthentications=password -o ConnectTimeout=15 "$tgt" "$inner" 2>/dev/null ;;
+    ps)
+      inner="wsl.exe -d $distro -u root -- bash -s"
+      timeout $((SSH_TIMEOUT+20)) ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no \
+        -o BatchMode=yes -o ConnectTimeout=15 "$tgt" "$inner" 2>/dev/null ;;
+    wsl)
+      inner="\"C:\\Program Files\\WSL\\wsl.exe\" -d $distro -u root -- bash -s"
+      timeout $((SSH_TIMEOUT+20)) ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no \
+        -o BatchMode=yes -o ConnectTimeout=15 "$tgt" "$inner" 2>/dev/null ;;
+    *) return 9 ;;
+  esac
+}
+
+T_DRIFT=0; T_MISS=0; T_EXTRA=0; T_OK=0
+BAD_HOSTS=0; UNREACH=()
+
+for entry in "${HOSTS[@]}"; do
+  IFS='|' read -r h kind distro tgt <<< "$entry"
+  if [ ${#ONLY[@]} -gt 0 ]; then
+    hit=0; for o in "${ONLY[@]}"; do [ "$o" = "$h" ] && hit=1; done
+    [ "$hit" -eq 1 ] || continue
+  fi
+  paths=()
+  for k in "${!EXP_SHA[@]}"; do [ "${k%%:*}" = "$h" ] && paths+=("${k#*:}"); done
+  [ ${#paths[@]} -eq 0 ] && continue
+
+  rscript=$(
+    echo 'ex=(); for p in '"${paths[*]}"'; do case "$p" in /*) a="$p" ;; *) a="'$SYSD'/$p" ;; esac; [ -f "$a" ] && ex+=("$a") || printf "M\t%s\t-\n" "$p"; done'
+    echo '[ ${#ex[@]} -gt 0 ] && sha256sum "${ex[@]}" 2>/dev/null | while read -r s f; do f="${f#'$SYSD'/}"; printf "F\t%s\t%s\n" "$f" "$s"; done'
+    echo 'cd '$SYSD' || { echo ERR-CDDIR; exit 3; }; ls -1 *.timer 2>/dev/null | grep -v "@" | sed "s/^/T\t/"'
+  )
+  out=$(printf '%s\n' "$rscript" | run_host "$kind" "$tgt" "$distro"); rc=$?
+  if [ "$rc" -ne 0 ] || [ -z "$out" ]; then UNREACH+=("$h"); continue; fi
+
+  compare_host "$h" <<< "$out"
+  T_OK=$((T_OK+C_OK)); T_DRIFT=$((T_DRIFT+${#C_D[@]}))
+  T_MISS=$((T_MISS+${#C_M[@]})); T_EXTRA=$((T_EXTRA+${#C_E[@]}))
+  nb=$(( ${#C_D[@]} + ${#C_M[@]} + ${#C_E[@]} ))
+  [ "$nb" -gt 0 ] && BAD_HOSTS=$((BAD_HOSTS+1))
+  report_host "$h"
+done
+
+if [ "$QUIET" -eq 0 ]; then
+  echo "---"
+  printf 'summary: ok=%d drift=%d missing=%d extra=%d | bad_hosts=%d unreach=%d\n' \
+    "$T_OK" "$T_DRIFT" "$T_MISS" "$T_EXTRA" "$BAD_HOSTS" "${#UNREACH[@]}"
+  [ ${#UNREACH[@]} -gt 0 ] && echo "unreach: ${UNREACH[*]}"
+fi
+
+if [ ${#UNREACH[@]} -gt 0 ] && [ "$BAD_HOSTS" -eq 0 ] && [ "$T_OK" -eq 0 ]; then exit 2; fi
+[ $((T_DRIFT + T_MISS + T_EXTRA)) -gt 0 ] && exit 1
+exit 0

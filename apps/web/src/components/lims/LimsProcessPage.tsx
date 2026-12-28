@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import styles from './LimsProcessPage.module.css';
 import {
   Box,
@@ -25,7 +25,6 @@ import type { CrudApiAdapter } from '@/components/templates/CrudPage';
 import { processSchema } from '@/schemas/lims';
 import { MetricCard } from '@/components/bi/MetricCard';
 import { LIMS_PATHS } from '@/module-configs/lims/config';
-import { DASHBOARD_PATHS } from '@/routes/dashboard';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 
 const processAdapter: CrudApiAdapter<InspectionProcess> = {
@@ -70,48 +69,17 @@ const processAdapter: CrudApiAdapter<InspectionProcess> = {
 const LimsProcessPage: React.FC = () => {
   const theme = useTheme();
   const navigate = useNavigate();
-  const [serviceStatuses, setServiceStatuses] = useState<{
-    [key: string]: boolean;
-  }>({
-    lims: false,
-  });
   const [showTaskModal, setShowTaskModal] = useState(false);
   const [selectedProcess, setSelectedProcess] = useState<InspectionProcess | null>(null);
-  const isServiceUp = (serviceName: string): boolean => {
-    return serviceStatuses[serviceName] || false;
-  };
-  const checkServiceStatus = async (serviceName: string, setStatus: (up: boolean) => void) => {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2000);
-      const response = await fetch(`/${serviceName}/health`, {
-        signal: controller.signal,
-        method: 'GET',
-      });
-      clearTimeout(timeoutId);
-      setStatus(response.ok);
-    } catch {
-      setStatus(false);
-    }
-  };
-  useEffect(() => {
-    const checkAllServices = () => {
-      checkServiceStatus('lims', (up) => setServiceStatuses((prev) => ({ ...prev, lims: up })));
-    };
-    checkAllServices();
-    const intervalId = setInterval(checkAllServices, 10000);
-    return () => clearInterval(intervalId);
-  }, []);
   const statisticsQuery = useQuery({
     queryKey: QUERY_KEYS.AD_HOC.LIMS_STATISTICS_BASE,
     queryFn: async () => {
       const response = await limsApi.getStatistics();
-      if (response.success && response.data) {
-        return response.data;
+      if (!response.success || !response.data) {
+        throw new Error(response.message || i18n.t('lims.lims_process_page.error_load_statistics'));
       }
-      return null;
+      return response.data;
     },
-    enabled: isServiceUp('lims'),
     staleTime: 5 * 60 * 1000,
   });
   const stats = statisticsQuery.data || {
@@ -186,7 +154,8 @@ const LimsProcessPage: React.FC = () => {
       </Box>
     </Box>
   );
-  if (!isServiceUp('lims') && !statisticsQuery.isLoading) {
+  // 只在统计请求真的失败时挡板（原先用 /lims/health 探测，非 dev 代理下会 404）
+  if (statisticsQuery.isError && !statisticsQuery.isLoading) {
     return (
       <Box
         sx={{
@@ -237,9 +206,9 @@ const LimsProcessPage: React.FC = () => {
           <Button
             variant='contained'
             color='primary'
-            onClick={() => navigate(DASHBOARD_PATHS.dashboard)}
+            onClick={() => void statisticsQuery.refetch()}
           >
-            {i18n.t('pages.lims_process_page.k2')}
+            {i18n.t('lims.lims_process_page.retry')}
           </Button>
         </Paper>
       </Box>

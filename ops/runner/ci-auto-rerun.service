@@ -1,0 +1,13 @@
+[Unit]
+Description=TOPEMS CI auto-rerun（只重跑基础设施类失败的 job）
+Documentation=file:/usr/local/bin/ci-auto-rerun.py
+
+[Service]
+Type=oneshot
+User=tykj
+Environment=HOME=/home/tykj
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=CI_AR_WINDOW_H=8
+ExecStart=/usr/bin/python3 /usr/local/bin/ci-auto-rerun.py
+TimeoutStartSec=20min
+Nice=10

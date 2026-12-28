@@ -263,6 +263,56 @@ fontFamily: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe U
 | `shadows.3xl`   | `0 35px 60px -15px rgb(0 0 0 / 0.2)`                                 | 高层级浮层 |
 | `shadows.inner` | `inset 0 2px 4px 0 rgb(0 0 0 / 0.05)`                                | 内阴影     |
 
+#### 用法口径（eslint 强制）
+
+阴影值只写令牌，**不要用 MUI 的 0..24 数字阶梯**（`boxShadow: 1` / `theme.shadows[3]`）。
+数字下标不表达层级语义，同一个 `1` 在不同组件里含义漂移，也无法让亮/暗主题各自取值。
+
+```tsx
+// ✅ 元素级令牌（背后是 --elevation-* 的亮/暗两套值）
+<Box sx={{ boxShadow: designTokens.shadows.sm }} />
+// ✅ 层级语义（卡片 / 卡片悬停 / 对话框）
+<Card sx={{ boxShadow: 'var(--elevation-card)', '&:hover': { boxShadow: 'var(--elevation-card-hover)' } }} />
+// ❌ 规则 topems-design/no-numeric-shadow 会判红
+<Box sx={{ boxShadow: 2 }} />
+```
+
+#### 语义层级（第 26 轮落地，优先用这一组）
+
+档位只回答「影子多深」，语义令牌回答「这块面是什么」。业务代码一律用下面这一组，
+档位令牌只在 `theme.ts` 内部做映射：
+
+| 语义令牌 | 指向档位 | 用在哪 |
+|---|---|---|
+| `--elevation-card` | 站点自定义双段 | 静置卡片 |
+| `--elevation-card-hover` | 同上的加强版 | 可点击卡片 `&:hover` |
+| `--elevation-control` / `-control-hover` | `sm` / `md` | 实心按钮、可切换控件 |
+| `--elevation-dropdown` | `lg` | Popover / Menu / Select / Autocomplete |
+| `--elevation-panel` | `lg` | 浮在地图 / 画布 / 表格之上的工具面板（图层树、属性面板、播放器） |
+| `--elevation-tooltip` | `sm` | Tooltip / 图表悬浮框 |
+| `--elevation-drawer` | `xl` | 抽屉 |
+| `--elevation-dialog` | 站点自定义双段重投影 | 对话框 / 模态框 |
+| `--elevation-command-palette` | `2xl` | 命令面板 |
+
+```tsx
+// ✅ 悬停只表达「抬起来」一个语义
+<Card sx={{ '&:hover': { boxShadow: 'var(--elevation-card-hover)' } }} />
+// ❌ 规则 topems-design/no-tier-shadow-hover 会判红：不要在这里挑 sm / md / 2xl
+<Card sx={{ '&:hover': { boxShadow: designTokens.shadows['2xl'] } }} />
+```
+
+卡片面、工具面板、图标按钮这三类元素上，连**静置**阴影也不要再手写档位：`topems-design/no-tier-shadow-on-surface`
+会把 `Card` / `MuiCard` / `Paper` / `IconButton` 的 `sx.boxShadow: designTokens.shadows.*` 判红。
+
+```tsx
+// ✅ 面板就写面板
+<Paper sx={{ boxShadow: 'var(--elevation-panel)' }} />
+// ❌ 同一个面板原来在不同文件里分别写 xs / sm / md / lg / xl / 2xl
+<Paper sx={{ boxShadow: designTokens.shadows.md }} />
+// ✅ 刻意平面（靠边框分界）仍然允许
+<Card sx={{ boxShadow: 'none', border: '1px solid' }} />
+```
+
 #### 暗色模式阴影（darkShadows）
 
 暗色模式使用更高的 alpha 值，以确保在深色背景上清晰可见：
@@ -465,6 +515,35 @@ TOPEMS 在 `index.css` 中定义了全局 CSS 变量，与设计令牌对应。�
 ```
 
 > **注意**：优先使用 MUI 主题对象或 tokens 直接引用，CSS 变量主要用于非 React 环境（如纯 CSS 动画、第三方库覆盖等场景）。
+
+### 4.1 分层口径（门禁强制）
+
+CSS 变量的「有没有值」不只取决于写没写，还取决于**那份 CSS 有没有被加载**：
+
+| 层 | 文件 | 加载时机 | 允许放什么 |
+| --- | --- | --- | --- |
+| 入口层 | `src/index.css` + `theme/generated-tokens.css` / `theme/semantic-surfaces.css` / `theme/interactions.css` | 应用启动即加载（`main.tsx` 动态 import `index.css`） | 被全局组件（AppShell / TopBar / SideRail / ErrorBoundary / Toast / Drawer / 模板 / 骨架）依赖的一切令牌 |
+| 扩展层 | `theme/redesign-tokens.css`、`theme/redesign-global.css` | 只在 import 它们的页面/组件 chunk 里加载 | 只有 redesign 页面子树用到的色阶扩展、间距、圆角、动效 |
+
+判断方法：问一句「引用它的组件是否都在 import 了这份 CSS 的子树里」。答不上来就放入口层。
+
+```css
+/* ✅ 放入口层：全局组件都在用 */
+/* theme/semantic-surfaces.css */
+:root {
+  --text-secondary: #a1a1aa;
+  --elevation-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+/* ❌ 放扩展层：ErrorBoundary 这类全局组件引用它，但用户可能从没打开过 redesign 页面 */
+/* theme/redesign-tokens.css */
+:root {
+  --text-secondary: #a1a1aa;
+}
+```
+
+门禁：`node scripts/check-css-vars.mjs --gate`。变量只由非入口 CSS 定义、而引用方没 import 那份 CSS
+即判红（带回退值的引用只提示）。历史存量写在 `scripts/ci/css-vars-entry-baseline.json`，当前为空。
 
 ---
 

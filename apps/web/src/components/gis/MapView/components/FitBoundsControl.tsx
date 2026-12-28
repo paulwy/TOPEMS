@@ -25,7 +25,7 @@ const FitBoundsControl: React.FC<{
         padding: 1,
         backgroundColor: 'background.paper',
         borderRadius: 'var(--radius-md, 8px)',
-        boxShadow: designTokens.shadows.md,
+        boxShadow: 'var(--elevation-control)',
         '&:hover': {
           backgroundColor: 'var(--surface-2)',
         },
@@ -34,7 +34,7 @@ const FitBoundsControl: React.FC<{
     >
       <Maximize2
         size={20}
-        style={{ color: 'var(--mui-palette-text-secondary)' }}
+        style={{ color: 'var(--text-secondary)' }}
       />
     </IconButton>
   );

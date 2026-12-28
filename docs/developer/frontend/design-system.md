@@ -94,6 +94,78 @@ npx tsx scripts/generate-tokens.ts
 
 该脚本会自动同步 Layer 2（CSS 变量）和 Layer 3（TS 常量），确保三层始终一致。
 
+### 令牌分层：入口层 vs 懒加载扩展层（2026-12-27 定）
+
+同一套令牌如果分散在不同「加载层」的 CSS 里，取值就会随访问路径变化。判定只有一条：
+
+- **被全局组件依赖的令牌必须定义在入口 CSS 链**：`apps/web/src/index.css` 及其 `@import` 闭包
+  （`theme/generated-tokens.css` → `theme/semantic-surfaces.css` → `theme/interactions.css`）。
+- **`theme/redesign-tokens.css` / `theme/redesign-global.css` 属于懒加载扩展层**：只被用到它们的
+  页面/组件局部 import，未访问过那些路由时这些变量**根本不存在**。
+- 引用方不 import 定义它的那份 CSS 时：`var(--x)` 无值又无回退 → 整条声明被静默丢弃；
+  `var(--x, 亮色回退)` 则落到回退值。结果就是「投影/文字色只在一部分路由上是对的」，
+  而且只在访问顺序变化时才暴露。
+
+迁移后的归属（2026-12-27）：
+
+| 令牌家族 | 定义位置 |
+|---|---|
+| 表面层 `--surface-*`、渐变色块前景 `--surface-on-accent` / `--text-on-accent-muted` | `theme/semantic-surfaces.css` |
+| 主题翻转色：`--bg-primary/-elevated`、`--text-primary/-secondary/-tertiary/-disabled/-inverse`、`--border-default/-active`、`--divider`、`--success/-warning/-error/-info-text`、`--*-500`、`--accent-*` 别名 | 同上（本轮从 redesign-tokens 迁入） |
+| 阴影：`--elevation-card/-card-hover/-control/-control-hover/-dropdown/-panel/-tooltip/-drawer/-dialog/-command-palette/-xs..3xl/-float/-inner/-glow`、`--shadow-side/-topbar`；`--shadow-sm..xl` 由 `generated-tokens.css` 转发 `--elevation-*` | 同上 / 入口生成文件 |
+| 字体：`--text-xs..4xl`、`--font-ui/-brand/-normal/-medium/-semibold/-bold`、`--leading-none/-tight`、`--tracking-tight/-wide/-wider` | 同上 |
+| 布局与层级：`--topbar-height`、`--siderail-width/-expanded-width`、`--z-modal-backdrop`、`--z-toast`、`--layout-*` | 同上 |
+| 色阶扩展：`--amber-50/100/200/300/800/900`、`--cyan-100/200/300/800/900`、`--bg-secondary`、`--border-hover`、`--glow-amber/-cyan*`、间距/圆角/动效/`--z-*` | `theme/redesign-tokens.css`（只有 redesign 页面用得到） |
+
+门禁：`node scripts/check-css-vars.mjs --gate` 增加「定义层」检查 —— 变量若只由非入口 CSS 定义，
+则所有引用它的文件都必须 import 那份 CSS（`.module.css` 按同名组件 `.tsx/.ts` 认 owner），否则判红。
+历史存量登记在 `scripts/ci/css-vars-entry-baseline.json`（当前 0 条；修掉一条就必须从基线删除，
+基线里留着已修复项同样判红）。
+
+### 阴影：按「这块面是什么」选，不按「影子多深」选（2026-12-28 定）
+
+`--elevation-*` 分两层：**数值阶梯**（xs / sm / md / lg / xl / 2xl / 3xl）只描述投影浓度；
+**语义层级**才描述「这是哪一类面」。业务代码写语义层级，档位只留给主题内部做映射。
+
+| 语义令牌 | 指向 | 用在哪 |
+|---|---|---|
+| `--elevation-card` | 站点自定义双段投影 | 静置卡片（`MuiCard` 默认） |
+| `--elevation-card-hover` | 同上的加强版 | 可点击卡片的 `&:hover`（唯一允许的悬停投影） |
+| `--elevation-control` / `--elevation-control-hover` | `sm` / `md` | 实心按钮、可切换控件的静置/悬停 |
+| `--elevation-dropdown` | `lg` | Popover、Menu、Select、Autocomplete 的浮层 |
+| `--elevation-panel` | `lg` | 浮在地图 / 画布 / 表格之上的工具面板（图层树、属性面板、轨迹播放器、图例统计卡） |
+| `--elevation-tooltip` | `sm` | Tooltip、图表悬浮框、测量浮标 |
+| `--elevation-drawer` | `xl` | 抽屉（`MuiDrawer` / 自定义 Drawer） |
+| `--elevation-dialog` | 站点自定义双段重投影 | 对话框、模态框 |
+| `--elevation-command-palette` | `2xl` | 命令面板这类全屏浮层 |
+
+落地位置：`theme/semantic-surfaces.css` 定义语义令牌（别名只做 `var()` 转发，不重写投影值）；
+`theme/theme.ts` 在 `MuiCard / MuiDialog / MuiPopover / MuiMenu / MuiDrawer / MuiTooltip` 的
+`styleOverrides` 里各钉一次，业务组件不再自行挑档位。
+
+两条 eslint 门禁：
+
+1. `topems-design/no-numeric-shadow`：禁止 MUI 数字阶梯（`boxShadow: 1`、`theme.shadows[n]`）。
+2. `topems-design/no-tier-shadow-hover`：`&:hover` 里禁止按档位取（`shadows.xs/sm/md/lg/2xl`），
+   统一 `var(--elevation-card-hover)`。反例是第 26 轮之前：同一套卡片悬停同时出现 xs / sm / md /
+   lg / 2xl 五种强度，`FileCard`、`ProjectTemplateCard` 用 2xl（25px 偏移、50px 模糊），
+   `MonitorAlertsPage` 只给 sm——看起来像两种交互。
+3. `topems-design/no-tier-shadow-on-surface`：`Card` / `MuiCard` / `Paper` / `IconButton` 的
+   `sx.boxShadow` 里禁止按档位取（静置和条件表达式都算）。反例是第 27 轮之前的地图页：
+   同一块工具面板在 `LayerPanel` / `Toolbar` / `DetailsPanel` / `TrackPlayer` 分别写 xs / sm / md /
+   lg / xl / 2xl 六种，圆形地图控件在 5 个文件里写 xs / sm / md 三种，面板之间看不出层级。
+   允许 `boxShadow: 'none'`（刻意的平面卡，靠边框分界）。
+   注意 theme 的兜底只有 `MuiCard.root`（`--elevation-card`）与 `MuiButton-contained`
+   （`--elevation-control`）两处；`MuiPaper` / `MuiIconButton` **没有** boxShadow 覆盖，
+   删掉 `sx.boxShadow` 只会回落成 MUI `elevation` 数字档。所以这条规则的语义是
+   「必须显式写语义令牌」，不是「theme 会替你补」。这条规则的正反例固定在
+   `apps/web/src/__tests__/eslintRuleNoTierShadowOnSurface.test.ts`（RuleTester，5 正 5 反）。
+
+`theme.shadows` 的 0..24 阶梯仍在（MUI 内部按 `elevation={n}` 取），但修正了两处错位：
+下标 8（Menu / Popover / Select / Autocomplete 的默认档）原本映射到 `inner`，而内阴影在浮层上
+等于「没有影子」，现为 `md`；`inner` 不再占任何抬升档位，凹陷面只能用 `--elevation-inner` 显式写。
+门禁：`apps/web/src/__tests__/elevationSemanticsTheme.test.ts`。
+
 ## 组件使用规范
 
 ### 1. 优先使用 MUI 组件
@@ -599,7 +671,7 @@ import { TextField } from "@mui/material";
 | `rounded` | `borderRadius: 1` | 圆角 |
 | `rounded-lg` | `borderRadius: 2` | 大圆角 |
 | `border` | `border: "1px solid"` | 边框 |
-| `shadow-md` | `boxShadow: 1` | 阴影 |
+| `shadow-md` | `boxShadow: designTokens.shadows.md` | 阴影（禁用 MUI 数字阶梯） |
 
 #### 6. 交互类
 
@@ -690,7 +762,7 @@ import { TextField } from "@mui/material";
     p: 2,
     bgcolor: "white",
     borderRadius: 1,
-    boxShadow: 1,
+    boxShadow: designTokens.shadows.xs,
   }}
 >
   <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
@@ -735,10 +807,10 @@ import { TextField } from "@mui/material";
     p: 3,
     bgcolor: "white",
     borderRadius: 2,
-    boxShadow: 2,
+    boxShadow: designTokens.shadows.sm,
     transition: "box-shadow 0.2s",
     "&:hover": {
-      boxShadow: 3,
+      boxShadow: "var(--elevation-card-hover)",
     },
   }}
 >
@@ -840,7 +912,7 @@ src/
   sx={{
     p: 3,
     borderRadius: 2,
-    boxShadow: 2,
+    boxShadow: designTokens.shadows.sm,
   }}
 >
   卡片内容

@@ -235,7 +235,7 @@ pub(crate) async fn create_sales_forecast(
         r#"
         INSERT INTO crm.sales_forecasts (
             id, tenant_id, period_type, period, predicted_amount, trend, confidence_level, factors, status, created_at, updated_at
-        ) VALUES ($1, $2, $3, $4, 0, 'stable', 0.7, $5, $8, $6, $7)
+        ) VALUES ($1, $2, $3, $4, 0, 'stable', 0.7, $5, $6, $7, $8)
         RETURNING id, tenant_id, period_type, period, predicted_amount, actual_amount, accuracy, trend, confidence_level, factors, status, created_at, updated_at
         "#,
     )
@@ -362,7 +362,7 @@ pub async fn generate_forecast(
         r#"
         INSERT INTO crm.sales_forecasts (
             id, tenant_id, period_type, period, predicted_amount, trend, confidence_level, factors, status, created_at, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $11, $9, $10)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         RETURNING id, tenant_id, period_type, period, predicted_amount, actual_amount, accuracy, trend, confidence_level, factors, status, created_at, updated_at
         "#,
     )

@@ -1,0 +1,11 @@
+[Unit]
+Description=每 15 分钟校正一次 codeload 镜像上游 IP
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=15min
+AccuracySec=30s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

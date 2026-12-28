@@ -43,7 +43,7 @@ impl ProjectRepository {
             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
                       $16, $17, $18, $19, $20, $21, $22, $23)
             RETURNING id, name, code, description, project_type, status, leader,
-                      team_members, start_date, end_date, budget, progress,
+                      team_members, start_date, end_date, budget::float8 AS budget, progress,
                       created_by, created_at, updated_at, project_config,
                       benefit_target, risk_level, priority, tags, parent_id, workspace_id
             "#,
@@ -82,7 +82,7 @@ impl ProjectRepository {
         let project = sqlx::query_as::<_, Project>(
             r#"
             SELECT id, name, code, description, project_type, status, leader,
-                   team_members, start_date, end_date, budget, progress,
+                   team_members, start_date, end_date, budget::float8 AS budget, progress,
                    created_by, created_at, updated_at, project_config,
                    benefit_target, risk_level, priority, tags, parent_id, workspace_id
             FROM rs.projects
@@ -111,7 +111,7 @@ impl ProjectRepository {
         let results = sqlx::query_as::<_, Project>(
             r#"
             SELECT id, name, code, description, project_type, status, leader,
-                   team_members, start_date, end_date, budget, progress,
+                   team_members, start_date, end_date, budget::float8 AS budget, progress,
                    created_by, created_at, updated_at, project_config,
                    benefit_target, risk_level, priority, tags, parent_id, workspace_id
             FROM rs.projects
@@ -197,7 +197,7 @@ impl ProjectRepository {
                 parent_id = $17, workspace_id = $18, updated_at = $19
             WHERE id = $20 AND tenant_id = $21::uuid
             RETURNING id, tenant_id, name, code, description, project_type, status, leader,
-                      team_members, start_date, end_date, budget, progress,
+                      team_members, start_date, end_date, budget::float8 AS budget, progress,
                       created_by, created_at, updated_at, project_config,
                       benefit_target, risk_level, priority, tags, parent_id, workspace_id
             "#,
@@ -262,7 +262,7 @@ impl ProjectRepository {
                     created_at, updated_at, tenant_id
                 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
                 RETURNING id, name, code, description, project_type, status, leader,
-                          team_members, start_date, end_date, budget, progress,
+                          team_members, start_date, end_date, budget::float8 AS budget, progress,
                           created_by, created_at, updated_at
                 "#,
             )
@@ -312,7 +312,10 @@ impl ProjectRepository {
 }
 
 #[cfg(test)]
-mod tests {
+// 本模块用例直连库（PgPool），schema 未初始化时必报 42P01；
+// 按仓库约定以 `_db_tests` 结尾，由 no-database 步骤的 DB_FILTER 跳过，
+// 只在 `Initialize test schema` 之后的集成步骤执行。
+mod project_repository_db_tests {
     use super::*;
     use crate::models::ProjectType;
     use chrono::Utc;
@@ -381,7 +384,7 @@ mod tests {
                 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
                           $16, $17, $18, $19, $20, $21, $22, $23)
                 RETURNING id, name, code, description, project_type, status, leader,
-                          team_members, start_date, end_date, budget, progress,
+                          team_members, start_date, end_date, budget::float8 AS budget, progress,
                           created_by, created_at, updated_at, project_config,
                           benefit_target, risk_level, priority, tags, parent_id, workspace_id
                 "#,
@@ -419,7 +422,7 @@ mod tests {
             let project = sqlx::query_as::<_, Project>(
                 r#"
                 SELECT id, name, code, description, project_type, status, leader,
-                       team_members, start_date, end_date, budget, progress,
+                       team_members, start_date, end_date, budget::float8 AS budget, progress,
                        created_by, created_at, updated_at, project_config,
                        benefit_target, risk_level, priority, tags, parent_id, workspace_id
                 FROM rs.projects
@@ -447,7 +450,7 @@ mod tests {
             let results = sqlx::query_as::<_, Project>(
                 r#"
                 SELECT id, name, code, description, project_type, status, leader,
-                       team_members, start_date, end_date, budget, progress,
+                       team_members, start_date, end_date, budget::float8 AS budget, progress,
                        created_by, created_at, updated_at, project_config,
                        benefit_target, risk_level, priority, tags, parent_id, workspace_id
                 FROM rs.projects

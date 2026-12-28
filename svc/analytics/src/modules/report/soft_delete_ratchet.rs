@@ -12,7 +12,12 @@
 
 use std::path::PathBuf;
 
-const REPORT_TABLES: [&str; 2] = ["bi.report_subscriptions", "bi.report_schedules"];
+const REPORT_TABLES: [&str; 4] = [
+    "bi.report_subscriptions",
+    "bi.report_schedules",
+    "bi.reports",
+    "bi.report_templates",
+];
 
 fn read_source(file: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -39,7 +44,13 @@ fn sql_blocks(source: &str) -> Vec<String> {
 #[test]
 fn every_select_and_update_on_report_tables_filters_soft_deleted() {
     let mut checked = 0usize;
-    for file in ["subscription.rs", "schedule.rs", "scheduler.rs"] {
+    for file in [
+        "subscription.rs",
+        "schedule.rs",
+        "scheduler.rs",
+        "report.rs",
+        "template.rs",
+    ] {
         for block in sql_blocks(&read_source(file)) {
             let trimmed = block.trim_start();
             if !REPORT_TABLES.iter().any(|t| block.contains(t)) {
@@ -66,7 +77,13 @@ fn every_select_and_update_on_report_tables_filters_soft_deleted() {
 
 #[test]
 fn query_errors_are_not_swallowed() {
-    for file in ["subscription.rs", "schedule.rs", "scheduler.rs"] {
+    for file in [
+        "subscription.rs",
+        "schedule.rs",
+        "scheduler.rs",
+        "report.rs",
+        "template.rs",
+    ] {
         assert!(
             !read_source(file).contains(".unwrap_or_default()"),
             "{} 仍用 unwrap_or_default() 吞掉数据库错误（失败会变成成功 + 空列表）",
@@ -79,7 +96,12 @@ fn query_errors_are_not_swallowed() {
 fn mutation_handlers_guard_zero_rows() {
     // subscription.rs：update / delete 走 execute + rows_affected，toggle 走 fetch_optional 的 Ok(None)
     // schedule.rs：update / delete / execute / toggle 走 execute + rows_affected
-    for (file, min_guards) in [("subscription.rs", 2usize), ("schedule.rs", 4usize)] {
+    for (file, min_guards) in [
+        ("subscription.rs", 2usize),
+        ("schedule.rs", 4usize),
+        ("report.rs", 2usize),
+        ("template.rs", 2usize),
+    ] {
         let guards = read_source(file)
             .matches("not found or already deleted")
             .count();

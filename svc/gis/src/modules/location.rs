@@ -148,7 +148,7 @@ pub async fn list_locations(
         Err(e) => return ApiResponse::from(TopemsError::internal("数据库连接失败", e)),
     };
     let result = sqlx::query_as::<_, Location>(
-        only_own_schema_query!("gis", "SELECT id, tenant_id, name, code, location_type, position, address, description, properties, status, created_at, updated_at FROM gis.locations ORDER BY created_at DESC"),
+        only_own_schema_query!("gis", "SELECT id, tenant_id, name, code, location_type, position, address, description, properties, status, created_at, updated_at FROM gis.locations WHERE deleted_at IS NULL ORDER BY created_at DESC"),
     )
     .fetch_all(&mut scope)
     .await;
@@ -424,7 +424,7 @@ pub async fn nearby_locations(
     };
     // Get all locations and filter by distance
     let result = sqlx::query_as::<_, Location>(
-        only_own_schema_query!("gis", "SELECT id, tenant_id, name, code, location_type, position, address, description, properties, status, created_at, updated_at FROM gis.locations WHERE deleted_at IS NULL AND status = 'active'"),
+        only_own_schema_query!("gis", "SELECT id, tenant_id, name, code, location_type, position, address, description, properties, status, created_at, updated_at FROM gis.locations WHERE deleted_at IS NULL"),
     )
     .fetch_all(&mut scope)
     .await;

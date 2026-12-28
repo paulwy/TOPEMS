@@ -177,8 +177,7 @@ export const Pagination: React.FC<PaginationProps> = ({
                 color: page === displayCurrent ? 'var(--text-on-accent)' : 'var(--text-primary)',
                 borderColor:
                   page === displayCurrent ? 'var(--accent-primary)' : 'var(--border-default)',
-                fontWeight:
-                  page === displayCurrent ? 'var(--font-semibold)' : 'var(--font-regular)',
+                fontWeight: page === displayCurrent ? 'var(--font-semibold)' : 'var(--font-normal)',
               }}
               disabled={disabled}
               onClick={() => handlePageClick(page)}

@@ -1,0 +1,10 @@
+[Unit]
+Description=Run TOPEMS runner hang watchdog every 5min
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+RandomizedDelaySec=45
+
+[Install]
+WantedBy=timers.target

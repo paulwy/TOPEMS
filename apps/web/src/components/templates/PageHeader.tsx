@@ -6,7 +6,6 @@ import {
   IconButton,
   Tooltip,
   Paper,
-  Skeleton,
   TextField,
   Tabs,
   Tab,
@@ -15,6 +14,7 @@ import {
   useMediaQuery,
   Button,
 } from '@mui/material';
+import { SkeletonTitle, SkeletonLine } from '../common/SkeletonPrimitives';
 import i18n from '@/i18n';
 import { analyzeGradient } from '@/theme/gradientAnalysis';
 import { ChevronRight, RefreshCw, MoreHorizontal } from 'lucide-react';
@@ -478,12 +478,12 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
               <Box>
                 {loading ? (
                   <>
-                    <Skeleton
+                    <SkeletonTitle
                       width={200}
                       height={32}
                     />
                     {subtitle && (
-                      <Skeleton
+                      <SkeletonLine
                         width={150}
                         height={20}
                       />

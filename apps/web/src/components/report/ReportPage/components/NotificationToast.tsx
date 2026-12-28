@@ -1,6 +1,7 @@
 import React from 'react';
 import { Box } from '@mui/material';
 import { CheckCircle } from 'lucide-react';
+import { designTokens } from '@topems/tokens';
 
 interface NotificationToastProps {
   type: 'success' | 'error';
@@ -17,7 +18,7 @@ const NotificationToast: React.FC<NotificationToastProps> = ({ type, message }) 
         zIndex: (theme) => theme.zIndex.overlay,
         p: 2,
         borderRadius: 'var(--radius-lg, 12px)',
-        boxShadow: 2,
+        boxShadow: designTokens.shadows.sm,
         bgcolor: type === 'success' ? 'success.main' : 'error.main',
         color: 'common.white',
         display: 'flex',

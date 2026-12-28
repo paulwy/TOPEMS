@@ -39,7 +39,7 @@ const StatCard: React.FC<StatCardProps> = ({
     sx={{
       bgcolor: 'background.paper',
       borderRadius: 'var(--radius-lg, 12px)',
-      boxShadow: 1,
+      boxShadow: designTokens.shadows.xs,
       p: 3,
     }}
   >
@@ -108,7 +108,7 @@ const PmResourcePage: React.FC = () => {
           const q = String(params.search).toLowerCase();
           items = items.filter(
             (r) =>
-              r.resource_id.toLowerCase().includes(q) ||
+              (r.resource_id ?? '').toLowerCase().includes(q) ||
               (r.resource_service?.toLowerCase().includes(q) ?? false) ||
               r.resource_type.toLowerCase().includes(q)
           );

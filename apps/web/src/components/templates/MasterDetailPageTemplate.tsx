@@ -7,6 +7,7 @@
 import { iconSm, iconMd } from '../sharedStyles';
 import React, { useState, useCallback, useMemo } from 'react';
 import type { BoxProps } from '@mui/material';
+import { SkeletonBlock } from '../common/SkeletonPrimitives';
 import {
   Box,
   Paper,
@@ -15,7 +16,6 @@ import {
   InputAdornment,
   IconButton,
   Tooltip,
-  Skeleton,
   Drawer,
   useTheme,
   useMediaQuery,
@@ -656,10 +656,11 @@ export function MasterDetailPageTemplate<T>({
         {loading ? (
           <Box sx={{ p: 2 }}>
             {Array.from({ length: 8 }).map((_, i) => (
-              <Skeleton
+              <SkeletonBlock
                 key={i}
                 height={56}
-                sx={{ mb: 1, borderRadius: 'var(--radius-sm, 4px)' }}
+                radius='sm'
+                sx={{ mb: 1 }}
               />
             ))}
           </Box>

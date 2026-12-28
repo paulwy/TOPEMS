@@ -206,7 +206,7 @@ function MapControl({
       <Tooltip title={i18n.t('components.gis_map_template.k6')}>
         <IconButton
           onClick={onZoomIn}
-          sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
+          sx={{ bgcolor: 'background.paper', boxShadow: 'var(--elevation-control)' }}
           aria-label={i18n.t('components.gis_map_template.k7')}
         >
           <ZoomIn size={20} />
@@ -215,7 +215,7 @@ function MapControl({
       <Tooltip title={i18n.t('components.gis_map_template.k8')}>
         <IconButton
           onClick={onZoomOut}
-          sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
+          sx={{ bgcolor: 'background.paper', boxShadow: 'var(--elevation-control)' }}
           aria-label={i18n.t('components.gis_map_template.k9')}
         >
           <ZoomOut size={20} />
@@ -225,7 +225,7 @@ function MapControl({
       <Tooltip title={i18n.t('components.gis_map_template.k10')}>
         <IconButton
           onClick={onLocate}
-          sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
+          sx={{ bgcolor: 'background.paper', boxShadow: 'var(--elevation-control)' }}
           aria-label={i18n.t('components.gis_map_template.k11')}
         >
           <Locate size={20} />
@@ -240,7 +240,7 @@ function MapControl({
       >
         <IconButton
           onClick={onFullscreen}
-          sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
+          sx={{ bgcolor: 'background.paper', boxShadow: 'var(--elevation-control)' }}
           aria-label={i18n.t('components.gis_map_template.k14')}
         >
           {isFullscreen ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
@@ -423,7 +423,7 @@ function DrawControl({ onDraw, onClear, drawMode }: DrawControlProps) {
         bgcolor: 'background.paper',
         borderRadius: 'var(--radius-sm, 4px)',
         padding: 1,
-        boxShadow: 2,
+        boxShadow: designTokens.shadows.sm,
       }}
     >
       <Typography
@@ -699,7 +699,7 @@ export function GisMapTemplate({
     const color = colors[type] || colors.custom;
     return L.divIcon({
       className: 'custom-marker',
-      html: `<div style="width: 24px; height: 24px; background: ${color}; border-radius: 50%; border: 3px solid var(--color-primary-foreground); box-shadow: var(--shadow-custom, 0 2px 8px ${alpha(theme.palette.common.black, 0.3)});"></div>`,
+      html: `<div style="width: 24px; height: 24px; background: ${color}; border-radius: 50%; border: 3px solid var(--color-primary-foreground); box-shadow: 0 2px 8px ${alpha(theme.palette.common.black, 0.3)};"></div>`,
       iconSize: [24, 24],
       iconAnchor: [12, 12],
     });
@@ -784,7 +784,7 @@ export function GisMapTemplate({
             position={trackPoints[currentTrackIndex].position}
             icon={L.divIcon({
               className: 'track-marker',
-              html: `<div style="width: 30px; height: 30px; background: ${designTokens.colors.primary.dark}; border-radius: 50%; border: 4px solid var(--color-primary-foreground); box-shadow: var(--shadow-custom, 0 0 10px ${alpha(theme.palette.primary.main, 0.5)}); animation: pulse 1s infinite;"></div>`,
+              html: `<div style="width: 30px; height: 30px; background: ${designTokens.colors.primary.dark}; border-radius: 50%; border: 4px solid var(--color-primary-foreground); box-shadow: 0 0 10px ${alpha(theme.palette.primary.main, 0.5)}; animation: pulse 1s infinite;"></div>`,
               iconSize: [30, 30],
               iconAnchor: [15, 15],
             })}
@@ -809,7 +809,7 @@ export function GisMapTemplate({
           <Tooltip title={i18n.t('components.gis_map_template.k26')}>
             <IconButton
               onClick={() => setShowSearch(true)}
-              sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
+              sx={{ bgcolor: 'background.paper', boxShadow: 'var(--elevation-control)' }}
               aria-label={i18n.t('components.gis_map_template.k27')}
             >
               <Search size={20} />
@@ -820,7 +820,7 @@ export function GisMapTemplate({
           <Tooltip title={i18n.t('components.gis_map_template.k28')}>
             <IconButton
               onClick={() => setShowLayers(true)}
-              sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
+              sx={{ bgcolor: 'background.paper', boxShadow: 'var(--elevation-control)' }}
               aria-label={i18n.t('components.gis_map_template.k29')}
             >
               <Layers size={20} />
@@ -831,7 +831,7 @@ export function GisMapTemplate({
           <Tooltip title={i18n.t('components.gis_map_template.k30')}>
             <IconButton
               onClick={() => setShowTrackPlayback(true)}
-              sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
+              sx={{ bgcolor: 'background.paper', boxShadow: 'var(--elevation-control)' }}
               aria-label={i18n.t('components.gis_map_template.k31')}
             >
               <Navigation size={20} />

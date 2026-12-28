@@ -83,21 +83,21 @@ const getTrendIcon = (trend: string) => {
       return (
         <TrendingUp
           size={14}
-          color='var(--mui-palette-error-main)'
+          color='var(--error-500)'
         />
       );
     case 'falling':
       return (
         <TrendingDown
           size={14}
-          color='var(--mui-palette-success-main)'
+          color='var(--success-500)'
         />
       );
     default:
       return (
         <Minus
           size={14}
-          color='var(--mui-palette-grey-500)'
+          color='var(--text-tertiary)'
         />
       );
   }

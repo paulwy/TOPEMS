@@ -55,7 +55,7 @@ export const NodeLibrary: React.FC<NodeLibraryProps> = ({
                   gap: 1,
                   cursor: 'grab',
                   borderColor: NODE_TYPE_BORDER_COLOR[t],
-                  '&:hover': { boxShadow: 2 },
+                  '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
                   '&:active': { cursor: 'grabbing' },
                 }}
               >

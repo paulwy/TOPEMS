@@ -173,15 +173,17 @@ pub async fn list_templates(Extension(txn_cell): Extension<RlsTxnCell>) -> Respo
         r#"
         SELECT id, name, code, category, report_type, is_active, created_at
         FROM bi.report_templates
+        WHERE deleted_at IS NULL
         ORDER BY created_at DESC
         "#,
     )
     .fetch_all(&mut *tx)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::error!(error = %e, "查询报表模板列表失败，按空集继续");
-        Vec::new()
-    });
+    .await;
+
+    let templates = match templates {
+        Ok(rows) => rows,
+        Err(e) => return err_json(500, &format!("Failed to list templates: {}", e)),
+    };
 
     let result: Vec<serde_json::Value> = templates
         .into_iter()
@@ -303,6 +305,7 @@ pub async fn get_template(
         SELECT id, name, code, description, category, report_type, data_source, layout_config, filter_config, style_config, columns, output_format, is_active, created_at, updated_at
         FROM bi.report_templates
         WHERE id = $1
+          AND deleted_at IS NULL
         "#,
     )
     .bind(id)
@@ -394,6 +397,7 @@ pub async fn update_template(
             is_active = COALESCE($11, is_active),
             updated_at = $12
         WHERE id = $13
+          AND deleted_at IS NULL
         "#,
     )
     .bind(req.name)
@@ -413,6 +417,7 @@ pub async fn update_template(
     .await;
 
     match result {
+        Ok(r) if r.rows_affected() == 0 => err_json(404, "Template not found or already deleted"),
         Ok(_) => match tx.commit().await {
             Ok(()) => Json(serde_json::json!({
                 "success": true,
@@ -449,17 +454,19 @@ pub async fn delete_template(
         None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
-    let result = sqlx::query!(
+    let result = sqlx::query(
         r#"
         UPDATE bi.report_templates SET deleted_at = NOW()
         WHERE id = $1
+          AND deleted_at IS NULL
         "#,
-        id,
     )
+    .bind(id)
     .execute(&mut *tx)
     .await;
 
     match result {
+        Ok(r) if r.rows_affected() == 0 => err_json(404, "Template not found or already deleted"),
         Ok(_) => match tx.commit().await {
             Ok(()) => Json(serde_json::json!({
                 "success": true,

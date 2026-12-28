@@ -626,12 +626,6 @@
       "k6": "Configuration System Parameter",
       "k7": "System Settings"
     },
-    "loading_provider": {
-      "k0": "Load Time, Please Wait...",
-      "k1": "Loading...",
-      "k2": "Loading...",
-      "k3": "Loading..."
-    },
     "permission_gate": {
       "k0": "You Do Not Have Action of Permission",
       "k1": "You Do Not Have Role Permission",

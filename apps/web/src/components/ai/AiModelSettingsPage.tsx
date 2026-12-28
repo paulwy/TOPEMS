@@ -373,7 +373,7 @@ export const AiModelSettingsPage: React.FC = () => {
                         cursor: 'pointer',
                         transition: 'all 0.2s',
                         '&:hover': {
-                          boxShadow: 2,
+                          boxShadow: 'var(--elevation-card-hover)',
                         },
                       }}
                       onClick={() => setSelectedModelId(model.id)}

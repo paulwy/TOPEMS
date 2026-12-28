@@ -37,7 +37,7 @@ const LayerPanel: React.FC<LayerPanelProps> = ({
         right: 16,
         backgroundColor: 'background.paper',
         borderRadius: 'var(--radius-md, 8px)',
-        boxShadow: designTokens.shadows.md,
+        boxShadow: 'var(--elevation-panel)',
         overflow: 'hidden',
       }}
     >
@@ -57,7 +57,7 @@ const LayerPanel: React.FC<LayerPanelProps> = ({
         <MuiBox sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <Layers
             size={20}
-            style={{ color: 'var(--mui-palette-text-secondary)' }}
+            style={{ color: 'var(--text-secondary)' }}
           />
           <Typography
             variant='body2'

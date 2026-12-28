@@ -59,6 +59,7 @@ import {
 import type { CrudOperations } from '@/hooks';
 import { mapListParamsToBackend } from '@/utils/listParamMapping';
 import { FormDialog, FormDrawer } from '@/components/common';
+import { designTokens } from '@topems/tokens';
 // 从子组件导入类型和组件
 import type {
   ListPageTemplateProps,
@@ -2127,7 +2128,7 @@ export function ListPageTemplate<
                   sx={{
                     borderRadius: 'var(--radius-md, 8px)',
                     bgcolor: effectiveViewMode === mode ? 'background.paper' : 'transparent',
-                    boxShadow: effectiveViewMode === mode ? 1 : 'none',
+                    boxShadow: effectiveViewMode === mode ? 'var(--elevation-control)' : 'none',
                     color: effectiveViewMode === mode ? 'primary.main' : 'text.secondary',
                     '&:hover': {
                       bgcolor: effectiveViewMode === mode ? 'background.paper' : 'action.selected',

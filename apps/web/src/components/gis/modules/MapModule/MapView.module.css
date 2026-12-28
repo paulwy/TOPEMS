@@ -1,17 +1,17 @@
 /* ./components/gis/modules/MapModule/MapView.tsx inline-style migration (auto) */
 
 .il1 {
-  color: var(--mui-palette-text-secondary);
+  color: var(--text-secondary);
 }
 
 .il2 {
-  color: var(--mui-palette-text-secondary);
+  color: var(--text-secondary);
 }
 
 .il3 {
-  color: var(--mui-palette-text-secondary);
+  color: var(--text-secondary);
 }
 
 .il4 {
-  color: var(--mui-palette-text-secondary);
+  color: var(--text-secondary);
 }

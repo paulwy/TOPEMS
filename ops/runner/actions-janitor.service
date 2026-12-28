@@ -1,0 +1,7 @@
+[Unit]
+Description=TOPEMS runner action cache janitor
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/gh/actions-janitor.sh

@@ -358,24 +358,26 @@ pub async fn create_stock_take(
                                      warehouse_id, location_id, status, approval_status,
                                      adjustment_status, planned_date, remarks, created_at,
                                      updated_at, tenant_id, org_id)
-        VALUES ($1, $9, $2, 'full', $3, $4, $11, $13, $12, $5, $6, $7, $8, $9, $10)
+        VALUES ($1, $2, $3, 'full', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
         RETURNING id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, warehouse_id, location_id, stock_take_number, status,
                   start_time, end_time, remarks, created_at, updated_at
         "#),
     )
+
     .bind(id)
+    .bind(tenant_id)
     .bind(&req.stock_take_number)
     .bind(req.warehouse_id)
     .bind(req.location_id)
+    .bind(StockTakeStatus::DEFAULT.as_db_str())
+    .bind(StockTakeApprovalStatus::DEFAULT.as_db_str())
+    .bind(StockTakeAdjustmentStatus::DEFAULT.as_db_str())
     .bind(now.date_naive())
     .bind(&req.remarks)
     .bind(now)
     .bind(now)
     .bind(tenant_id)
     .bind(org_id)
-    .bind(StockTakeStatus::DEFAULT.as_db_str())
-    .bind(StockTakeAdjustmentStatus::DEFAULT.as_db_str())
-    .bind(StockTakeApprovalStatus::DEFAULT.as_db_str())
     .fetch_one(&mut **txn)
     .await;
 
@@ -1272,7 +1274,7 @@ pub async fn create_stock_take_item(
                                           discrepancy_type, status, adjustment_status,
                                           quality_status, unit, unit_price,
                                           notes, created_at, updated_at, tenant_id, org_id)
-        VALUES ($1, $17, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $19, $20, $21, $12, $13, $14, $15, $16, $17, $18)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
         RETURNING id, stock_take_id, line_number, material_code, material_name, specification,
                   batch_number, location_id, system_quantity::float8, counted_quantity::float8,
                   discrepancy_quantity::float8, discrepancy_value::float8, discrepancy_type,
@@ -1280,7 +1282,9 @@ pub async fn create_stock_take_item(
                   unit, unit_price::float8, notes as remarks
         "#),
     )
+
     .bind(item_id)
+    .bind(item_tenant)
     .bind(id)
     .bind(req.inventory_item_id.to_string())
     .bind("")
@@ -1291,6 +1295,9 @@ pub async fn create_stock_take_item(
     .bind(req.actual_quantity)
     .bind(variance)
     .bind(discrepancy_type)
+    .bind(initial_status.as_db_str())
+    .bind(StockTakeAdjustmentStatus::DEFAULT.as_db_str())
+    .bind(quality_status.as_db_str())
     .bind("")
     .bind(None::<f64>)
     .bind(&req.remarks)
@@ -1298,9 +1305,6 @@ pub async fn create_stock_take_item(
     .bind(now)
     .bind(item_tenant)
     .bind(org_id)
-    .bind(initial_status.as_db_str())
-    .bind(StockTakeAdjustmentStatus::DEFAULT.as_db_str())
-    .bind(quality_status.as_db_str())
     .fetch_one(&mut **txn)
     .await;
 
