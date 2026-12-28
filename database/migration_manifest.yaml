@@ -4398,6 +4398,13 @@ pending_forward_patches:
     ledger_evidence: "2026-12-21 由 20261220223828 改号而来——原号小于账本 max 20261220234519，被 migration-order 判插队，SQL 内容未改；待应用（2026-12-13 新增，账本待前移）。纯加列，本地 --check 走 validate 口径；应用后由 CI db-tests 在按 head 重建的库上验证。"
     effect: "给 public.core_doc_workspace_items 加 sort_order INTEGER NOT NULL DEFAULT 0，让 POST /api/core/doc/workspaces/{id}/sort 能把排序写回；读侧按 ORDER BY sort_order, created_at 兜底。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 ADD COLUMN IF NOT EXISTS + COMMENT ON COLUMN。"
+  - version: "20261228230453"
+    file: "database/migrations/20261228230453_pm_projects_status_vocabulary.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261209120000）。仅在本机临时 PG18.4 集群（端口 55432、库 topems_mig，1169 个迁移全量重放）连续重放两次均成功，约束 convalidated=t；生产 topems_prod 与本地 scratch 库实测应用前 pm.projects 上 contype='c' 为空集（该约束从未存在）。生产/预发应用后须回填 ledger_evidence 与 sha384。"
+    effect: "给 pm.projects 建 ck_projects_status_standard（取值集 = svc/pm/src/models/project.rs 的 ProjectStatus::DB_VALUES：draft/pending_approval/active/paused/completed/cancelled/rejected），先 NOT VALID 再 VALIDATE；建约束前把 067/068 旧字面量的残留值按固定映射归一（inactive→paused、archived→cancelled、pending→pending_approval）。同步补 docs/database/status-check-catalog.json 的 pm.projects 条目（从 uncovered 移入约束区）与 status-registry 生成物，值集分类表按 --update-classification 重算。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；三条 UPDATE 各带 WHERE 限定只改 status 列（生产当前仅 draft 325 行，映射为空）；DROP CONSTRAINT IF EXISTS 后重建同名约束；无其它结构变更。回滚 database/rollback/20261228230453_pm_projects_status_vocabulary.rollback.sql 只 DROP CONSTRAINT IF EXISTS，三条 UPDATE 不可逆（归一后的值保留），回滚后回到「无约束」的迁移前状态。"
+    note: "三处状态口径对不上：代码 DB_VALUES 一套、067/068 里 IF EXISTS 才重建的旧字面量一套、库里实际无任何 CHECK 才是一套（种子里 in_progress/planning 能写进去，接口 from_db_str 读回是空）。本迁移以代码词表为唯一来源建约束，并在归一后仍有越界值时 RAISE EXCEPTION 停住（fail-closed，不让约束把脏值截断隐藏）。067/068 属历史文件按不可变性不动。"
 backfilled_legacy_versions:
   # 2026-12-03：历史窗口遗留的 5 个版本（< 当时账本 max、长期 pending、apply-forward 正常模式永不扫描），
   # 由并行会话于 08:06:59–08:07:06 经 --apply-deferred 补投进生产账本（ticket CHG-2026-1203-MIG-BACKLOG）。
