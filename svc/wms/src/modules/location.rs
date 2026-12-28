@@ -15,6 +15,7 @@ use crate::modules::audit::log_audit_event;
 use crate::modules::location_status::LocationStatus;
 use crate::modules::ApiState;
 use crate::shared::permission::{check_permission, ModulePermission};
+use crate::shared::scope::tenant_of;
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
@@ -79,6 +80,7 @@ where
 pub async fn list_locations(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Query(params): Query<LocationPaginationParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
@@ -91,6 +93,10 @@ pub async fn list_locations(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
@@ -109,7 +115,13 @@ pub async fn list_locations(
         .iter()
         .map(|value| (*value).to_string())
         .collect();
-    let warehouse_id = params.warehouse_id.and_then(|s| Uuid::parse_str(&s).ok());
+    let warehouse_id: Option<Uuid> = match params.warehouse_id.as_deref() {
+        Some(raw) if !raw.trim().is_empty() => match Uuid::parse_str(raw.trim()) {
+            Ok(id) => Some(id),
+            Err(_) => return ApiResponse::bad_request("无效的仓库ID"),
+        },
+        _ => None,
+    };
 
     let result = sqlx::query_as::<_, Location>(
         only_own_schema_query!("wms", r#"
@@ -120,6 +132,7 @@ pub async fn list_locations(
           AND ($3::uuid IS NULL OR warehouse_id = $3)
           AND status = ANY($6::text[])
           AND deleted_at IS NULL
+          AND tenant_id = $7::uuid
         ORDER BY created_at DESC
         LIMIT $4 OFFSET $5
         "#),
@@ -130,6 +143,7 @@ pub async fn list_locations(
     .bind(page_size)
     .bind(offset)
     .bind(&canonical_statuses)
+    .bind(tenant)
     .fetch_all(&mut **txn)
     .await;
 
@@ -143,16 +157,26 @@ pub async fn list_locations(
                   AND ($2::text IS NULL OR status = $2)
                   AND ($3::uuid IS NULL OR warehouse_id = $3)
                   AND status = ANY($4::text[])
+                  AND tenant_id = $5::uuid
                 "#
             ))
             .bind(&search_pattern)
             .bind(status_filter)
             .bind(warehouse_id)
             .bind(&canonical_statuses)
+            .bind(tenant)
             .fetch_one(&mut **txn)
             .await;
 
-            let total = count_result.unwrap_or(0);
+            let total = match count_result {
+                Ok(total) => total,
+                Err(e) => {
+                    tracing::error!("统计库位总数失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "统计库位总数失败".to_string(),
+                    ));
+                }
+            };
 
             ApiResponse::success(
                 serde_json::json!({
@@ -203,14 +227,10 @@ pub async fn create_location(
     let id = Uuid::new_v4();
     let now = Utc::now();
 
-    // 租户绑定对齐新惯例：超管→SQL NULL（公共行），普通用户→claims.tenant_id。
-    let tenant_id: Option<Uuid> = match claims
-        .tenant_id
-        .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok())
-    {
-        Some(t) => Some(t),
-        None => return ApiResponse::bad_request("缺少租户上下文（超管需携带 x-tenant-id）"),
+    // 租户一律来自 tenant_of：超管必须显式携带 x-tenant-id，绝不落 NULL 公共行。
+    let tenant_id: Uuid = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
 
     let result = sqlx::query_as::<_, Location>(
@@ -294,6 +314,7 @@ pub async fn create_location(
 pub async fn get_location(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<Location> {
@@ -314,6 +335,10 @@ pub async fn get_location(
         }
     };
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let canonical_statuses: Vec<String> = LocationStatus::DB_VALUES
         .iter()
         .map(|value| (*value).to_string())
@@ -321,11 +346,12 @@ pub async fn get_location(
     let result = sqlx::query_as::<_, Location>(
         only_own_schema_query!("wms", r#"
         SELECT id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, warehouse_id, location_code AS code, location_name AS name, location_type AS type, capacity::float8 AS capacity, status, created_at, updated_at
-        FROM wms.locations WHERE id = $1 AND status = ANY($2::text[]) AND deleted_at IS NULL
+        FROM wms.locations WHERE id = $1 AND status = ANY($2::text[]) AND deleted_at IS NULL AND tenant_id = $3::uuid
         "#),
     )
     .bind(location_id)
     .bind(&canonical_statuses)
+    .bind(tenant)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -378,6 +404,10 @@ pub async fn update_location(
     };
 
     let request_data = serde_json::to_value(&req).ok();
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     let canonical_statuses: Vec<String> = LocationStatus::DB_VALUES
         .iter()
@@ -385,11 +415,12 @@ pub async fn update_location(
         .collect();
     let existing = sqlx::query_as::<_, Location>(
         only_own_schema_query!("wms", r#"
-        SELECT id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, warehouse_id, location_code AS code, location_name AS name, location_type AS type, capacity::float8 AS capacity, status, created_at, updated_at FROM wms.locations WHERE deleted_at IS NULL AND id = $1 AND status = ANY($2::text[])
+        SELECT id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, warehouse_id, location_code AS code, location_name AS name, location_type AS type, capacity::float8 AS capacity, status, created_at, updated_at FROM wms.locations WHERE deleted_at IS NULL AND id = $1 AND status = ANY($2::text[]) AND tenant_id = $3::uuid
         "#),
     )
     .bind(location_id)
     .bind(&canonical_statuses)
+    .bind(tenant)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -424,9 +455,9 @@ pub async fn update_location(
     let result = sqlx::query_as::<_, Location>(
         only_own_schema_query!("wms", r#"
         UPDATE wms.locations SET
-            warehouse_id = $2, location_code = $3, location_name = $4, location_type = $5, capacity = $6, 
+            warehouse_id = $2, location_code = $3, location_name = $4, location_type = $5, capacity = $6,
             status = $7, updated_at = $8
-        WHERE id = $1 AND status = $9 AND deleted_at IS NULL
+        WHERE id = $1 AND status = $9 AND deleted_at IS NULL AND tenant_id = $10::uuid
         RETURNING id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, warehouse_id, location_code AS code, location_name AS name, location_type AS type, capacity::float8 AS capacity, status, created_at, updated_at
         "#),
     )
@@ -439,6 +470,7 @@ pub async fn update_location(
     .bind(&status)
     .bind(now)
     .bind(&previous_status)
+    .bind(tenant)
     .fetch_one(&mut **txn)
     .await;
 
@@ -529,11 +561,17 @@ pub async fn delete_location(
         }
     };
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+
     let result = sqlx::query(only_own_schema_query!(
         "wms",
-        "UPDATE wms.locations SET deleted_at = NOW() WHERE id = $1"
+        "UPDATE wms.locations SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid"
     ))
     .bind(location_id)
+    .bind(tenant)
     .execute(&mut **txn)
     .await;
 
@@ -606,6 +644,7 @@ pub struct LocationStatusParams {
 pub async fn get_location_status(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Query(params): Query<LocationStatusParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<LocationStatusSummary> {
@@ -619,33 +658,56 @@ pub async fn get_location_status(
         Err(e) => return e.0,
     }
 
-    let warehouse_id: Option<Uuid> = params.warehouse_id.and_then(|s| Uuid::parse_str(&s).ok());
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+    let warehouse_id: Option<Uuid> = match params.warehouse_id.as_deref() {
+        Some(raw) if !raw.trim().is_empty() => match Uuid::parse_str(raw.trim()) {
+            Ok(id) => Some(id),
+            Err(_) => return ApiResponse::bad_request("无效的仓库ID"),
+        },
+        _ => None,
+    };
 
-    let result = sqlx::query!(
+    // 状态口径取自 LocationStatus 单一事实来源，避免字面量与枚举漂移。
+    let available = LocationStatus::Available.as_db_str();
+    let partial = LocationStatus::Partial.as_db_str();
+    let full = LocationStatus::Full.as_db_str();
+    let inactive = LocationStatus::Inactive.as_db_str();
+    let result = sqlx::query_as::<_, (i64, i64, i64, i64, i64)>(only_own_schema_query!(
+        "wms",
         r#"
-        SELECT 
-            COUNT(*) as total_locations,
-            SUM(CASE WHEN status = 'available' THEN 1 ELSE 0 END) as empty_locations,
-            SUM(CASE WHEN status = 'partial' THEN 1 ELSE 0 END) as partially_filled,
-            SUM(CASE WHEN status = 'full' THEN 1 ELSE 0 END) as full_locations,
-            SUM(CASE WHEN status = 'inactive' THEN 1 ELSE 0 END) as inactive_locations
+        SELECT
+            COUNT(*)::bigint AS total_locations,
+            COUNT(*) FILTER (WHERE status = $3)::bigint AS empty_locations,
+            COUNT(*) FILTER (WHERE status = $4)::bigint AS partially_filled,
+            COUNT(*) FILTER (WHERE status = $5)::bigint AS full_locations,
+            COUNT(*) FILTER (WHERE status = $6)::bigint AS inactive_locations
         FROM wms.locations
-        WHERE warehouse_id = $1 OR $1 IS NULL
-        "#,
-        warehouse_id
-    )
+        WHERE deleted_at IS NULL
+          AND tenant_id = $2::uuid
+          AND ($1::uuid IS NULL OR warehouse_id = $1::uuid)
+        "#
+    ))
+    .bind(warehouse_id)
+    .bind(tenant)
+    .bind(available)
+    .bind(partial)
+    .bind(full)
+    .bind(inactive)
     .fetch_one(&mut **txn)
     .await;
 
     match result {
-        Ok(row) => {
+        Ok((total, empty, partially, full_count, inactive_count)) => {
             let summary = LocationStatusSummary {
                 warehouse_id: warehouse_id.map(|id| id.to_string()).unwrap_or_default(),
-                total_locations: row.total_locations.unwrap_or(0),
-                empty_locations: row.empty_locations.unwrap_or(0),
-                partially_filled: row.partially_filled.unwrap_or(0),
-                full_locations: row.full_locations.unwrap_or(0),
-                inactive_locations: row.inactive_locations.unwrap_or(0),
+                total_locations: total,
+                empty_locations: empty,
+                partially_filled: partially,
+                full_locations: full_count,
+                inactive_locations: inactive_count,
             };
             ApiResponse::success(summary, "获取库位状态统计成功")
         }
@@ -671,6 +733,7 @@ pub async fn get_location_status(
 pub async fn batch_create_locations(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<Vec<CreateLocationRequest>>,
 ) -> ApiResponse<serde_json::Value> {
@@ -686,14 +749,10 @@ pub async fn batch_create_locations(
 
     let mut created_locations = Vec::new();
     let now = Utc::now();
-    // 租户绑定对齐新惯例：超管→SQL NULL（公共行），普通用户→claims.tenant_id。
-    let tenant_id: Option<Uuid> = match claims
-        .tenant_id
-        .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok())
-    {
-        Some(t) => Some(t),
-        None => return ApiResponse::bad_request("缺少租户上下文（超管需携带 x-tenant-id）"),
+    // 租户一律来自 tenant_of：超管必须显式携带 x-tenant-id，绝不落 NULL 公共行。
+    let tenant_id: Uuid = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
 
     for item in req {
@@ -748,6 +807,7 @@ pub async fn batch_create_locations(
 pub async fn batch_update_locations(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<BatchUpdateRequest>,
 ) -> ApiResponse<serde_json::Value> {
@@ -773,6 +833,10 @@ pub async fn batch_update_locations(
         ));
     }
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let now = Utc::now();
 
     let result = sqlx::query(only_own_schema_query!(
@@ -786,7 +850,7 @@ pub async fn batch_update_locations(
             capacity = COALESCE($5, capacity),
             status = COALESCE($6, status),
             updated_at = $7
-        WHERE id = ANY($8)
+        WHERE id = ANY($8) AND deleted_at IS NULL AND tenant_id = $9::uuid
         "#
     ))
     .bind(req.updates.warehouse_id)
@@ -797,6 +861,7 @@ pub async fn batch_update_locations(
     .bind(&req.updates.status)
     .bind(now)
     .bind(&ids)
+    .bind(tenant)
     .execute(&mut **txn)
     .await;
 
@@ -835,6 +900,7 @@ pub async fn batch_update_locations(
 pub async fn batch_delete_locations(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
@@ -864,11 +930,17 @@ pub async fn batch_delete_locations(
         ));
     }
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+
     let result = sqlx::query(only_own_schema_query!(
         "wms",
-        "UPDATE wms.locations SET deleted_at = NOW() WHERE id = ANY($1)"
+        "UPDATE wms.locations SET deleted_at = NOW() WHERE id = ANY($1) AND deleted_at IS NULL AND tenant_id = $2::uuid"
     ))
     .bind(&ids)
+    .bind(tenant)
     .execute(&mut **txn)
     .await;
 
