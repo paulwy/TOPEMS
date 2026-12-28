@@ -193,7 +193,11 @@ pub async fn create_transfer(
         Err(e) => return e.0,
     }
     let id = Uuid::new_v4();
-    let order_number = format!("TF{}", chrono::Local::now().format("%Y%m%d%H%M%S"));
+    let order_number = format!(
+        "TF{}{}",
+        chrono::Local::now().format("%Y%m%d%H%M%S"),
+        id.simple().to_string().get(..4).unwrap_or("0000")
+    );
     let now = Utc::now();
     let tenant_id = match require_tenant(&claims, &headers) {
         Ok(t) => t,
@@ -281,26 +285,58 @@ pub async fn create_transfer(
                 line_number += 1;
             }
 
-            let total_qty = sqlx::query_scalar::<_, Option<i64>>(only_own_schema_query!(
+            // SUM(bigint) 在 PostgreSQL 返回 numeric，必须显式收敛到 bigint/numeric(18,4) 才能解码
+            let totals = sqlx::query_as::<_, (i64, rust_decimal::Decimal)>(only_own_schema_query!(
                 "wms",
-                "SELECT SUM(planned_quantity) FROM wms.transfer_order_items WHERE transfer_id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+                "SELECT COALESCE(SUM(planned_quantity), 0)::bigint,
+                        COALESCE(SUM(total_amount), 0)::numeric(18,4)
+                 FROM wms.transfer_order_items
+                 WHERE transfer_id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
             ))
             .bind(id)
             .bind(tenant_id)
             .fetch_one(&mut **txn)
             .await;
-            let total_qty = match total_qty {
-                Ok(Some(v)) => v,
-                Ok(None) => 0,
+            let (total_qty, total_amount) = match totals {
+                Ok(v) => v,
                 Err(e) => {
-                    tracing::error!("汇总调拨明细数量失败: {}", e);
+                    tracing::error!("汇总调拨明细失败: {}", e);
                     return ApiResponse::from(TopemsError::Internal(
                         "创建调拨单失败：汇总明细失败".to_string(),
                     ));
                 }
             };
 
+            // 汇总值必须回写主表，否则列表/详情恒为 0/NULL（此前只改了内存里的响应对象）
+            let totals_written = sqlx::query(only_own_schema_query!(
+                "wms",
+                "UPDATE wms.transfer_orders SET total_quantity = $2, total_amount = $3, updated_at = $4
+                 WHERE id = $1 AND tenant_id = $5 AND deleted_at IS NULL"
+            ))
+            .bind(id)
+            .bind(total_qty)
+            .bind(total_amount)
+            .bind(now)
+            .bind(tenant_id)
+            .execute(&mut **txn)
+            .await;
+            match totals_written {
+                Ok(r) if r.rows_affected() == 1 => {}
+                Ok(_) => {
+                    return ApiResponse::from(TopemsError::Internal(
+                        "创建调拨单失败：汇总回写失败".to_string(),
+                    ))
+                }
+                Err(e) => {
+                    tracing::error!("回写调拨汇总失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "创建调拨单失败：汇总回写失败".to_string(),
+                    ));
+                }
+            }
+
             transfer.total_quantity = Some(total_qty);
+            transfer.total_amount = Some(total_amount);
 
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
@@ -390,8 +426,13 @@ pub async fn list_transfer_items(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -409,10 +450,21 @@ pub async fn list_transfer_items(
         }
     };
 
-    let result = sqlx::query_as::<_, TransferOrderItem>(
-        only_own_schema_query!("wms", "SELECT id, tenant_id, transfer_id, item_id, item_code, item_name, quantity, unit, line_number, created_at FROM wms.transfer_order_items WHERE transfer_id = $1 ORDER BY line_number"),
-    )
+    let result = sqlx::query_as::<_, TransferOrderItem>(only_own_schema_query!(
+        "wms",
+        r#"
+            SELECT id, COALESCE(tenant_id, $2::uuid) AS tenant_id, transfer_id, line_number,
+                   sku, material_name, specification, batch_number, unit,
+                   planned_quantity, shipped_quantity, received_quantity,
+                   unit_price, total_amount, from_location_id, to_location_id,
+                   status, remarks, created_at, updated_at
+            FROM wms.transfer_order_items
+            WHERE transfer_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL
+            ORDER BY line_number
+            "#
+    ))
     .bind(transfer_id)
+    .bind(tenant)
     .fetch_all(&mut **txn)
     .await;
 
