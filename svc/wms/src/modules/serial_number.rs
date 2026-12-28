@@ -407,6 +407,7 @@ pub async fn get_serial_number(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
+    headers: axum::http::HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<SerialNumber> {
     let mut guard = txn_arc.lock().await;
@@ -426,10 +427,15 @@ pub async fn get_serial_number(
         }
     };
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let result = sqlx::query_as::<_, SerialNumber>(
-        only_own_schema_query!("wms", "SELECT id, tenant_id, serial_no, sku, material_name, specification, unit, warehouse_id, warehouse_name, location_id, location_code, supplier_id, supplier_name, batch_no, production_date, expiry_date, quality_status, status, warranty_start_date, warranty_end_date, inbound_order_no, outbound_order_no, current_owner, unit_price, remark, created_at, updated_at FROM wms.serial_numbers WHERE deleted_at IS NULL AND id = $1 AND status = ANY(ARRAY['in_stock','reserved','out_stock','frozen','scrapped']) AND quality_status = ANY(ARRAY['pending','inspecting','qualified','unqualified'])"),
+        only_own_schema_query!("wms", "SELECT id, tenant_id, serial_no, sku, material_name, specification, unit, warehouse_id, warehouse_name, location_id, location_code, supplier_id, supplier_name, batch_no, production_date, expiry_date, quality_status, status, warranty_start_date, warranty_end_date, inbound_order_no, outbound_order_no, current_owner, unit_price, remark, created_at, updated_at FROM wms.serial_numbers WHERE deleted_at IS NULL AND tenant_id = $2::uuid AND id = $1 AND status = ANY(ARRAY['in_stock','reserved','out_stock','frozen','scrapped']) AND quality_status = ANY(ARRAY['pending','inspecting','qualified','unqualified'])"),
     )
     .bind(serial_id)
+    .bind(tenant)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -457,6 +463,7 @@ pub async fn get_by_serial_no(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(serial_no): Path<String>,
+    headers: axum::http::HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<SerialNumber> {
     let mut guard = txn_arc.lock().await;
@@ -469,10 +476,15 @@ pub async fn get_by_serial_no(
         Err(e) => return e.0,
     }
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let result = sqlx::query_as::<_, SerialNumber>(
-        only_own_schema_query!("wms", "SELECT id, tenant_id, serial_no, sku, material_name, specification, unit, warehouse_id, warehouse_name, location_id, location_code, supplier_id, supplier_name, batch_no, production_date, expiry_date, quality_status, status, warranty_start_date, warranty_end_date, inbound_order_no, outbound_order_no, current_owner, unit_price, remark, created_at, updated_at FROM wms.serial_numbers WHERE deleted_at IS NULL AND serial_no = $1 AND status = ANY(ARRAY['in_stock','reserved','out_stock','frozen','scrapped']) AND quality_status = ANY(ARRAY['pending','inspecting','qualified','unqualified'])"),
+        only_own_schema_query!("wms", "SELECT id, tenant_id, serial_no, sku, material_name, specification, unit, warehouse_id, warehouse_name, location_id, location_code, supplier_id, supplier_name, batch_no, production_date, expiry_date, quality_status, status, warranty_start_date, warranty_end_date, inbound_order_no, outbound_order_no, current_owner, unit_price, remark, created_at, updated_at FROM wms.serial_numbers WHERE deleted_at IS NULL AND tenant_id = $2::uuid AND serial_no = $1 AND status = ANY(ARRAY['in_stock','reserved','out_stock','frozen','scrapped']) AND quality_status = ANY(ARRAY['pending','inspecting','qualified','unqualified'])"),
     )
     .bind(serial_no)
+    .bind(tenant)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -500,6 +512,7 @@ pub async fn get_by_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(batch_no): Path<String>,
+    headers: axum::http::HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<Vec<SerialNumber>> {
     let mut guard = txn_arc.lock().await;
@@ -512,10 +525,15 @@ pub async fn get_by_batch(
         Err(e) => return e.0,
     }
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let result = sqlx::query_as::<_, SerialNumber>(
-        only_own_schema_query!("wms", "SELECT id, tenant_id, serial_no, sku, material_name, specification, unit, warehouse_id, warehouse_name, location_id, location_code, supplier_id, supplier_name, batch_no, production_date, expiry_date, quality_status, status, warranty_start_date, warranty_end_date, inbound_order_no, outbound_order_no, current_owner, unit_price, remark, created_at, updated_at FROM wms.serial_numbers WHERE deleted_at IS NULL AND batch_no = $1 AND status = ANY(ARRAY['in_stock','reserved','out_stock','frozen','scrapped']) AND quality_status = ANY(ARRAY['pending','inspecting','qualified','unqualified']) ORDER BY created_at DESC"),
+        only_own_schema_query!("wms", "SELECT id, tenant_id, serial_no, sku, material_name, specification, unit, warehouse_id, warehouse_name, location_id, location_code, supplier_id, supplier_name, batch_no, production_date, expiry_date, quality_status, status, warranty_start_date, warranty_end_date, inbound_order_no, outbound_order_no, current_owner, unit_price, remark, created_at, updated_at FROM wms.serial_numbers WHERE deleted_at IS NULL AND tenant_id = $2::uuid AND batch_no = $1 AND status = ANY(ARRAY['in_stock','reserved','out_stock','frozen','scrapped']) AND quality_status = ANY(ARRAY['pending','inspecting','qualified','unqualified']) ORDER BY created_at DESC"),
     )
     .bind(batch_no)
+    .bind(tenant)
     .fetch_all(&mut **txn)
     .await;
 
@@ -774,10 +792,14 @@ pub async fn get_serial_number_statistics(
         Err(e) => return e.0,
     }
 
-    let warehouse_id = params
-        .get("warehouse_id")
-        .and_then(|v| v.as_str())
-        .and_then(|s| Uuid::parse_str(s).ok());
+    // 非法 UUID 原先被静默忽略 → 退回「不限仓库」的全仓统计，这里显式 400
+    let warehouse_id = match params.get("warehouse_id").and_then(|v| v.as_str()) {
+        Some(raw) if !raw.trim().is_empty() => match Uuid::parse_str(raw.trim()) {
+            Ok(u) => Some(u),
+            Err(_) => return ApiResponse::bad_request("warehouse_id 不是合法 UUID"),
+        },
+        _ => None,
+    };
 
     let result = sqlx::query(
         only_own_schema_query!("wms", r#"
