@@ -860,8 +860,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
                 onClick={() => setViewMode('grid')}
                 sx={{
                   bgcolor: viewMode === 'grid' ? 'background.paper' : 'transparent',
-                  boxShadow:
-                    viewMode === 'grid' ? designTokens.shadows.xs : designTokens.shadows.none,
+                  boxShadow: viewMode === 'grid' ? 'var(--elevation-control)' : 'none',
                 }}
                 aria-label={i18n.t('templates.card_list_template.k1')}
               >
@@ -872,8 +871,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
                 onClick={() => setViewMode('list')}
                 sx={{
                   bgcolor: viewMode === 'list' ? 'background.paper' : 'transparent',
-                  boxShadow:
-                    viewMode === 'list' ? designTokens.shadows.xs : designTokens.shadows.none,
+                  boxShadow: viewMode === 'list' ? 'var(--elevation-control)' : 'none',
                 }}
                 aria-label={i18n.t('templates.card_list_template.k2')}
               >

@@ -1087,7 +1087,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                     ...(selectedTemplate?.id === template.id && {
                       outline: 2,
                       outlineColor: 'primary.main',
-                      boxShadow: designTokens.shadows.md,
+                      boxShadow: 'var(--elevation-card)',
                     }),
                   }}
                   onClick={() => handleTemplateSelect(template)}

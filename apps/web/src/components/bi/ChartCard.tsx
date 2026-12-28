@@ -145,7 +145,8 @@ export const ChartCard: React.FC<ChartCardProps> = ({
         transition: 'all 0.3s ease',
         '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
         border: bordered ? `1px solid ${designTokens.colors.action.hover}` : 'none',
-        boxShadow: designTokens.shadows.none,
+        // 图表容器刻意平面：靠边框分界，不再叠投影（hover 时才抬起）
+        boxShadow: 'none',
       }}
       className={`bi-chart-card ${className || ''}`.trim()}
     >

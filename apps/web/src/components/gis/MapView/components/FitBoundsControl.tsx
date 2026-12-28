@@ -25,7 +25,7 @@ const FitBoundsControl: React.FC<{
         padding: 1,
         backgroundColor: 'background.paper',
         borderRadius: 'var(--radius-md, 8px)',
-        boxShadow: designTokens.shadows.md,
+        boxShadow: 'var(--elevation-control)',
         '&:hover': {
           backgroundColor: 'var(--surface-2)',
         },

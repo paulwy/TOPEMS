@@ -755,7 +755,7 @@ const GisContent: React.FC = () => {
               sx={{
                 borderRadius: 'var(--radius-md, 8px)',
                 p: 4,
-                boxShadow: designTokens.shadows.xs,
+                boxShadow: 'var(--elevation-card)',
                 border: 1,
                 borderColor: 'grey.100',
               }}
@@ -797,7 +797,7 @@ const GisContent: React.FC = () => {
               sx={{
                 borderRadius: 'var(--radius-md, 8px)',
                 p: 4,
-                boxShadow: designTokens.shadows.xs,
+                boxShadow: 'var(--elevation-card)',
                 border: 1,
                 borderColor: 'grey.100',
               }}
@@ -839,7 +839,7 @@ const GisContent: React.FC = () => {
               sx={{
                 borderRadius: 'var(--radius-md, 8px)',
                 p: 4,
-                boxShadow: designTokens.shadows.xs,
+                boxShadow: 'var(--elevation-card)',
                 border: 1,
                 borderColor: 'grey.100',
               }}
@@ -881,7 +881,7 @@ const GisContent: React.FC = () => {
               sx={{
                 borderRadius: 'var(--radius-md, 8px)',
                 p: 4,
-                boxShadow: designTokens.shadows.xs,
+                boxShadow: 'var(--elevation-card)',
                 border: 1,
                 borderColor: 'grey.100',
               }}
@@ -923,7 +923,7 @@ const GisContent: React.FC = () => {
               sx={{
                 borderRadius: 'var(--radius-md, 8px)',
                 p: 4,
-                boxShadow: designTokens.shadows.xs,
+                boxShadow: 'var(--elevation-card)',
                 border: 1,
                 borderColor: 'grey.100',
               }}
@@ -965,7 +965,7 @@ const GisContent: React.FC = () => {
               sx={{
                 borderRadius: 'var(--radius-md, 8px)',
                 p: 4,
-                boxShadow: designTokens.shadows.xs,
+                boxShadow: 'var(--elevation-card)',
                 border: 1,
                 borderColor: 'grey.100',
               }}
@@ -1008,7 +1008,7 @@ const GisContent: React.FC = () => {
           <Paper
             sx={{
               borderRadius: 'var(--radius-md, 8px)',
-              boxShadow: designTokens.shadows.xs,
+              boxShadow: 'var(--elevation-card)',
               border: 1,
               borderColor: 'grey.100',
               overflow: 'hidden',

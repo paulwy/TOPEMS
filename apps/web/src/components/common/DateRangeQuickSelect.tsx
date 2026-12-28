@@ -222,7 +222,7 @@ export const DateRangeQuickSelect: React.FC<DateRangeQuickSelectProps> = ({
           '& .MuiPaper-root': {
             borderRadius: 'var(--radius-sm, 4px)',
             minWidth: 200,
-            boxShadow: designTokens.shadows.sm,
+            boxShadow: 'var(--elevation-dropdown)',
           },
         }}
       >

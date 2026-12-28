@@ -105,7 +105,9 @@ const TrackPlayer: React.FC<TrackPlayerProps> = ({
   const progress = track.points.length > 1 ? (currentIndex / (track.points.length - 1)) * 100 : 0;
 
   return (
-    <Paper sx={{ borderRadius: 'var(--radius-md, 8px)', boxShadow: designTokens.shadows.sm, p: 4 }}>
+    <Paper
+      sx={{ borderRadius: 'var(--radius-md, 8px)', boxShadow: 'var(--elevation-panel)', p: 4 }}
+    >
       {/* Track Info */}
       <Box sx={{ mb: 4 }}>
         <Typography

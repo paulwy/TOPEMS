@@ -412,10 +412,125 @@ const noTierShadowHover = {
   },
 };
 
+
+/**
+ * no-tier-shadow-on-surface：在「面」和「控件」元素上必须显式写语义投影，不许写档位。
+ *
+ * 名单：`Card` / `MuiCard` / `Paper` / `IconButton`。
+ *
+ * 注意 theme 层的兜底范围只有两处：`MuiCard.root` = `var(--elevation-card)`、
+ * `MuiButton-contained` = `var(--elevation-control)`。`MuiPaper` 与 `MuiIconButton`
+ * **没有** boxShadow 覆盖——它们的缺省阴影来自 MUI 的 `elevation` 数字档
+ * （`theme.shadows[1]` 等），也就是说删掉 `sx.boxShadow` 并不会得到语义投影，只会回落成档位。
+ * 所以这条规则的语义是「必须显式写」而不是「theme 会替你补」：
+ *   - 卡片面 → `var(--elevation-card)`
+ *   - 浮在画布/表格之上的面板 → `var(--elevation-panel)`
+ *   - 图标按钮 → `var(--elevation-control)`
+ *   - 刻意平面 → `'none'`（靠边框分界）
+ * 第 27 轮之前地图页同一个工具面板在 xs / sm / md / lg / xl / 2xl 之间飘，圆形控件是
+ * xs / sm / md 三种，单看代码无法判断哪块是浮层、哪块是卡片。
+ */
+const noTierShadowOnSurface = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: '卡片/面板/图标按钮上禁止手写档位阴影，改用 --elevation-card / -panel / -control',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      tierOnSurface:
+        '{{ tag }} 上必须显式写语义投影，不要写档位（{{ value }}）：卡片面 var(--elevation-card)、浮层面板 var(--elevation-panel)、图标按钮 var(--elevation-control)、刻意平面 \'none\'。theme 只给 MuiCard / MuiButton 兜底，Paper / IconButton 不会自动补。',
+    },
+  },
+  create(context) {
+    const SURFACES = new Set(['Card', 'MuiCard', 'Paper', 'IconButton']);
+    const stack = [];
+
+    function surfaceTag() {
+      for (let i = stack.length - 1; i >= 0; i -= 1) {
+        const frame = stack[i];
+        if (frame.kind === 'attr' && frame.name !== 'sx') return null;
+        if (frame.kind === 'tag') return frame.name;
+      }
+      return null;
+    }
+
+    function tierOf(node) {
+      if (!node) return null;
+      switch (node.type) {
+        case 'ConditionalExpression':
+          return tierOf(node.consequent) || tierOf(node.alternate);
+        case 'LogicalExpression':
+          return tierOf(node.left) || tierOf(node.right);
+        case 'TSAsExpression':
+        case 'TSNonNullExpression':
+        case 'ParenthesizedExpression':
+          return tierOf(node.expression);
+        case 'MemberExpression': {
+          const obj = node.object;
+          if (!obj || obj.type !== 'MemberExpression') return null;
+          if (!obj.property || obj.property.name !== 'shadows') return null;
+          if (node.computed) {
+            return node.property && node.property.type === 'Literal'
+              ? String(node.property.value)
+              : null;
+          }
+          return node.property && node.property.name;
+        }
+        default:
+          return null;
+      }
+    }
+
+    return {
+      JSXOpeningElement(node) {
+        const name = node.name && (node.name.name || (node.name.property && node.name.property.name));
+        stack.push({ kind: 'tag', name: typeof name === 'string' ? name : null });
+      },
+      'JSXOpeningElement:exit'() {
+        stack.pop();
+      },
+      JSXAttribute(node) {
+        const name = node.name && node.name.name;
+        stack.push({ kind: 'attr', name });
+      },
+      'JSXAttribute:exit'() {
+        stack.pop();
+      },
+      Property(node) {
+        const keyName = node.computed
+          ? null
+          : node.key && (node.key.name !== undefined ? node.key.name : node.key.value);
+        if (keyName === 'boxShadow') {
+          const tag = surfaceTag();
+          if (tag && SURFACES.has(tag)) {
+            const tier = tierOf(node.value);
+            if (tier) {
+              context.report({
+                node: node.value,
+                messageId: 'tierOnSurface',
+                data: { tag, value: 'designTokens.shadows.' + tier },
+              });
+            }
+          }
+        }
+        stack.push({ kind: 'prop' });
+      },
+      'Property:exit'() {
+        stack.pop();
+      },
+    };
+  },
+};
+
 module.exports = {
   rules: {
     'no-numeric-shadow': noNumericShadow,
     'no-tier-shadow-hover': noTierShadowHover,
+    'no-tier-shadow-on-surface': noTierShadowOnSurface,
     'no-hardcoded-colors': noHardcodedColors,
     'no-hardcoded-hex': noHardcodedHex,
     'no-hardcoded-spacing': noHardcodedSpacing,
@@ -427,6 +542,8 @@ module.exports = {
         'topems-design/no-hardcoded-colors': 'warn',
         'topems-design/no-hardcoded-spacing': 'warn',
         'topems-design/no-numeric-shadow': 'error',
+        'topems-design/no-tier-shadow-hover': 'error',
+        'topems-design/no-tier-shadow-on-surface': 'error',
       },
     },
   },
