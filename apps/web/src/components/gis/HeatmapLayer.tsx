@@ -221,7 +221,7 @@ const HeatmapLayer: React.FC<HeatmapLayerProps> = ({
 export const HeatmapLegend: React.FC<{ mode: 'density' | 'status' }> = ({ mode }) => {
   return (
     <Paper
-      sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)', boxShadow: designTokens.shadows.sm }}
+      sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)', boxShadow: 'var(--elevation-panel)' }}
     >
       <Typography
         variant='caption'

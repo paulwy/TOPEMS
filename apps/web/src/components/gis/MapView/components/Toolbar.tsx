@@ -65,7 +65,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
         left: 16,
         backgroundColor: 'background.paper',
         borderRadius: 'var(--radius-md, 8px)',
-        boxShadow: designTokens.shadows.md,
+        boxShadow: 'var(--elevation-panel)',
         overflow: 'hidden',
       }}
     >

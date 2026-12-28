@@ -288,6 +288,8 @@ fontFamily: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe U
 | `--elevation-card-hover` | 同上的加强版 | 可点击卡片 `&:hover` |
 | `--elevation-control` / `-control-hover` | `sm` / `md` | 实心按钮、可切换控件 |
 | `--elevation-dropdown` | `lg` | Popover / Menu / Select / Autocomplete |
+| `--elevation-panel` | `lg` | 浮在地图 / 画布 / 表格之上的工具面板（图层树、属性面板、播放器） |
+| `--elevation-card-flat` | `xs`（等值，语义不同） | 扁平面：统计块、工具簇、内嵌小卡等「有边框分界、影子只补厚度」的容器 |
 | `--elevation-tooltip` | `sm` | Tooltip / 图表悬浮框 |
 | `--elevation-drawer` | `xl` | 抽屉 |
 | `--elevation-dialog` | 站点自定义双段重投影 | 对话框 / 模态框 |
@@ -298,6 +300,18 @@ fontFamily: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe U
 <Card sx={{ '&:hover': { boxShadow: 'var(--elevation-card-hover)' } }} />
 // ❌ 规则 topems-design/no-tier-shadow-hover 会判红：不要在这里挑 sm / md / 2xl
 <Card sx={{ '&:hover': { boxShadow: designTokens.shadows['2xl'] } }} />
+```
+
+任何元素的 `sx` / `style` 里连**静置**阴影也不要再手写档位：`topems-design/no-tier-shadow-on-surface`（第 28 轮起覆盖全部元素，`Box` / `div` 与 `style` 属性同样在内）
+会把 `Card` / `MuiCard` / `Paper` / `IconButton` 的 `sx.boxShadow: designTokens.shadows.*` 判红。
+
+```tsx
+// ✅ 面板就写面板
+<Paper sx={{ boxShadow: 'var(--elevation-panel)' }} />
+// ❌ 同一个面板原来在不同文件里分别写 xs / sm / md / lg / xl / 2xl
+<Paper sx={{ boxShadow: designTokens.shadows.md }} />
+// ✅ 刻意平面（靠边框分界）仍然允许
+<Card sx={{ boxShadow: 'none', border: '1px solid' }} />
 ```
 
 #### 暗色模式阴影（darkShadows）

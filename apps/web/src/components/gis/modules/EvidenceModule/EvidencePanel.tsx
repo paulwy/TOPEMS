@@ -412,7 +412,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
             sx={{
               borderRadius: 'var(--radius-xl, 16px)',
               bgcolor: viewMode === 'grid' ? 'background.paper' : 'transparent',
-              boxShadow: viewMode === 'grid' ? designTokens.shadows.xs : designTokens.shadows.none,
+              boxShadow: viewMode === 'grid' ? 'var(--elevation-control)' : 'none',
               '&:hover': { bgcolor: viewMode === 'grid' ? 'background.paper' : 'action.hover' },
             }}
             aria-label={i18n.t('components.evidence_panel.k5')}
@@ -427,7 +427,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
             sx={{
               borderRadius: 'var(--radius-xl, 16px)',
               bgcolor: viewMode === 'list' ? 'background.paper' : 'transparent',
-              boxShadow: viewMode === 'list' ? designTokens.shadows.xs : designTokens.shadows.none,
+              boxShadow: viewMode === 'list' ? 'var(--elevation-control)' : 'none',
               '&:hover': { bgcolor: viewMode === 'list' ? 'background.paper' : 'action.hover' },
             }}
             aria-label={i18n.t('components.evidence_panel.k6')}

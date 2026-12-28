@@ -28,7 +28,7 @@ const ServiceDownState: React.FC = () => {
           p: 4,
           bgcolor: 'background.paper',
           borderRadius: 'var(--radius-lg, 12px)',
-          boxShadow: designTokens.shadows.sm,
+          boxShadow: 'var(--elevation-card-flat)',
         }}
       >
         <Box

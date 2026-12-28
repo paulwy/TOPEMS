@@ -26,7 +26,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
           bgcolor: 'background.paper',
           borderRadius: 'var(--radius-lg, 12px)',
           p: 3,
-          boxShadow: designTokens.shadows.xs,
+          boxShadow: 'var(--elevation-card-flat)',
         }}
       >
         <Box
@@ -70,7 +70,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
           bgcolor: 'background.paper',
           borderRadius: 'var(--radius-lg, 12px)',
           p: 3,
-          boxShadow: designTokens.shadows.xs,
+          boxShadow: 'var(--elevation-card-flat)',
         }}
       >
         <Box
@@ -118,7 +118,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
           bgcolor: 'background.paper',
           borderRadius: 'var(--radius-lg, 12px)',
           p: 3,
-          boxShadow: designTokens.shadows.xs,
+          boxShadow: 'var(--elevation-card-flat)',
         }}
       >
         <Box
@@ -166,7 +166,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
           bgcolor: 'background.paper',
           borderRadius: 'var(--radius-lg, 12px)',
           p: 3,
-          boxShadow: designTokens.shadows.xs,
+          boxShadow: 'var(--elevation-card-flat)',
         }}
       >
         <Box

@@ -22,7 +22,7 @@
 | `tail` | `[self-hosted, linux, x64, topems-ci, tail]` | 6 | 2 个收尾作业：`ci-fast`、`quality-gate`（§3.3），仅 push 事件。2026-12-28 从 14 收到 6（只留 `ws10-09…14`），目的是解除 `lane-2 ⊂ tail`（PR 的 lane-2 与 merge 后的 ci-fast 抢同一 8 台） |
 | `lane-1` | `[self-hosted, linux, x64, topems-ci, lane-1]` | 4 | 7 个长静态门禁（§4.1），`ws09-01…04` |
 | `lane-2` | `[self-hosted, linux, x64, topems-ci, lane-2]` | 8 | 15 个分钟级静态门禁（§4.2），`ws10-01…08` |
-| `spec` | `[self-hosted, linux, x64, topems-ci, spec]` | 6 | **OpenAPI spec 门禁专用**：每宿主 1 条（`ws03-07` / `ws06-02` / `ws07-01`/`02`/`04` / `ws09-06`），已由 `#2276` 把 `W6-C · spec` 从共享 `lane-2` 切过来，`runner-inventory.json` 里该池 `required: true`。此前的形态是 spec 与 15 条分钟级门禁抢同一批 `lane-2`，队列一深就先丢 spec（`runner=null` + `cancelled`） |
+| `spec` | `[self-hosted, linux, x64, topems-ci, spec]` | 8 | **OpenAPI spec 门禁专用**：`ws03-01`/`02`/`07` / `ws06-02` / `ws07-01`/`02`/`04` / `ws09-06`（2026-12-28 从 6 扩到 8：`ws03-01/02` 是两条空闲 `io` lane，同时带 `io` 与 `spec`），已由 `#2276` 把 `W6-C · spec` 从共享 `lane-2` 切过来，`runner-inventory.json` 里该池 `required: true`。此前的形态是 spec 与 15 条分钟级门禁抢同一批 `lane-2`，队列一深就先丢 spec（`runner=null` + `cancelled`） |
 | `rust` | `[self-hosted, linux, x64, topems-ci, rust]` | 6 | **Rust Tests 专用子集**（核数由宿主 cgroup `CPUQuota` 决定、不承诺机型，见 `runner-hardening.md` 坑 E）。2026-12-25 `#2205` 起 `ci-heavy.yml` 的 `rust-test` 已显式 `runs-on: …, rust`，不再是零引用，`check-runner-labels.py` 的 RL-3 豁免同 PR 收掉、该档 `required` 转 `true` |
 
 按宿主看实际标签组合（2026-12-28）：
@@ -30,7 +30,7 @@
 | 宿主 | 台数 | 自定义标签 |
 |---|---:|---|
 | WS01 | 2 | `heavy,rust` |
-| WS03 | 8 | 4× `io` + 3× `db` + 1× `spec` |
+| WS03 | 8 | 2× `io,spec`（`01`/`02`）+ 2× `io`（`03`/`04`）+ 3× `db` + 1× `spec`（`07`） |
 | WS04 | 9 | 5× `io` + 4× `db` |
 | WS06 | 2 | `heavy,rust`（其中 1 台另带 `spec`） |
 | WS07 | 4 | `heavy`（其中 3 台另带 `spec`） |
@@ -44,7 +44,7 @@
 - **`tail` 与 `lane-2` 已拆开，但仍与 `io` 重叠。** 2026-12-28 把 `tail` 从 14 台收到 6 台（`ws10-09…14`），`ws10-01…08` 只留 `lane-2`——原先「一次 merge 的 ci-fast 和 PR 的 lane-2 抢同一 8 台」的问题解除。剩下的形态是 `tail ⊂ io`：6 台同时带 `io`，push 的 `ci-fast`/`quality-gate` 仍可能排在 `io` 长作业后面；`tail` 需求只有 2 条并发（两个收尾 job），6 槽留了 3 倍余量，若 merge 高峰出现收尾排队超过 10 分钟，先查这 6 台的 `io` 占用再谈扩槽。
 - **`lane-1` / `lane-2` 互不重叠，也不再同池。** `lane-1` 4 台 = `ws09-01…04`（同时带 `heavy`），`lane-2` 8 台 = `ws10-01…08`（2026-12-28 起不带 `tail`）。其余宿主不带静态门禁标签。
 
-**并发上限不是固定值，而是「那一刻同时在线、且带该标签的机器数」——`io` 15、`db` 7、`heavy` 16、`tail` 6、`lane-1` 4、`lane-2` 8、`rust` 6、`spec` 6。** 池的总并发天花板是 47，`heavy` 的实际天花板是 16（16 台里 14 台兼了 `rust` / `lane-1` / `spec`，纯 `heavy` 只有 2 台）；`rust` 最多 6 并发，且 6 台全部与 `heavy` 共享。不要拿池 API 的 `status=offline` 判断可用性，它和作业能不能派发是脱钩的，看作业记录（`runner_name` 与 `busy`）才准。
+**并发上限不是固定值，而是「那一刻同时在线、且带该标签的机器数」——`io` 15、`db` 7、`heavy` 16、`tail` 6、`lane-1` 4、`lane-2` 8、`rust` 6、`spec` 8。** 池的总并发天花板是 47，`heavy` 的实际天花板是 16（16 台里 14 台兼了 `rust` / `lane-1` / `spec`，纯 `heavy` 只有 2 台）；`rust` 最多 6 并发，且 6 台全部与 `heavy` 共享。不要拿池 API 的 `status=offline` 判断可用性，它和作业能不能派发是脱钩的，看作业记录（`runner_name` 与 `busy`）才准。
 
 **台数是快照，改池后按下面的命令重数，别沿用本文数字**（2026-12-13 这版写 29 台、2026-12-15 的只读审计 33 台、现在是 47 台——两周涨 14 台，这一行烂得很快）：
 

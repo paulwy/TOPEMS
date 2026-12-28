@@ -394,6 +394,29 @@ if [ "${RUNNER_HEALTH_SCCACHE_PROBE:-1}" = "1" ]; then
   fi
 fi
 
+# 10) 温度采样新鲜度（2026-12-28 加）：只记 WARN、不动手。
+#   背景：八台的 CPU/GPU 温度由两条机制采，产物是同一个文件
+#   C:\ProgramData\topems\hwmon.json（WSL 侧 /mnt/c/ProgramData/topems/hwmon.json）。
+#   六台是 topems-hwmon.timer 每 60s 跑 hwmon-sample.sh；WS01/WS04 因 WSL interop
+#   的 Windows 令牌不是全权，改由 Windows SYSTEM 计划任务跑 hwmon-sample.ps1。
+#   两条机制共同的失效形态是「静默断采」：文件还在、内容不再更新，而此前巡检
+#   （drift / baseline / sccache / timer）都不看它，实测停更无人知晓。
+#   判据只看 json 自身 mtime 与传感器条数，不区分哪条机制，八台口径一致。
+HWMON_JSON="${RUNNER_HWMON_JSON:-/mnt/c/ProgramData/topems/hwmon.json}"
+HWMON_MAX_AGE="${RUNNER_HWMON_MAX_AGE:-900}"   # 秒；采样周期 60s，900s = 连续漏 15 轮
+if [ -f "$HWMON_JSON" ]; then
+  hm_mtime=$(stat -c %Y "$HWMON_JSON" 2>/dev/null || echo 0)
+  hm_age=$(( $(date +%s) - hm_mtime ))
+  hm_n=$(grep -o '"hw"' "$HWMON_JSON" 2>/dev/null | wc -l)
+  if [ "$hm_age" -gt "$HWMON_MAX_AGE" ]; then
+    log "WARN hwmon 采样停更：$HWMON_JSON 已 ${hm_age}s 未更新（阈值 ${HWMON_MAX_AGE}s，机上 ${hm_n} 个传感器）"
+  elif [ "$DRY_RUN" = "1" ]; then
+    echo "hwmon OK age=${hm_age}s sensors=${hm_n}"
+  fi
+else
+  log "WARN hwmon 采样缺失：$HWMON_JSON 不存在"
+fi
+
 if [ -f "$LOG" ]; then
   n=$(wc -l < "$LOG" 2>/dev/null || echo 0)
   if [ "$n" -gt 2000 ]; then tail -500 "$LOG" > "$LOG.tmp" && mv -f "$LOG.tmp" "$LOG"; fi

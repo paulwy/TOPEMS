@@ -84,7 +84,7 @@ const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: Toolti
           backgroundColor: 'var(--bg-elevated)',
           padding: `${designTokens.spacing.md} ${designTokens.spacing.md}px`,
           borderRadius: 'var(--radius-md)',
-          boxShadow: designTokens.shadows.md,
+          boxShadow: 'var(--elevation-tooltip)',
           border: '1px solid border.default',
           minWidth: '120px',
         }}
@@ -265,7 +265,7 @@ export const ChartComponent: React.FC<ChartConfig> = ({
         style={{
           backgroundColor: 'var(--bg-elevated)',
           borderRadius: 'var(--radius-lg)',
-          boxShadow: designTokens.shadows.sm,
+          boxShadow: 'var(--elevation-card-flat)',
           padding: 6,
           minHeight: '200px',
           display: 'flex',
@@ -680,7 +680,7 @@ export const ChartComponent: React.FC<ChartConfig> = ({
       style={{
         backgroundColor: 'var(--bg-elevated)',
         borderRadius: 'var(--radius-lg)',
-        boxShadow: designTokens.shadows.sm,
+        boxShadow: 'var(--elevation-card-flat)',
         padding: 6,
       }}
     >

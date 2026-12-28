@@ -299,9 +299,16 @@ ops/runner/wsl-session-hold.sh --check --host ws04
 ops/runner/wsl-session-hold.sh --check --audit ws01,ws03:Ubuntu-26.04,ws04,ws06,ws07:Ubuntu-26.04,ws08,ws09,ws10
 ```
 
-`--audit` 任一宿主缺常驻会话即退出 1 并逐条列出，可以挂到巡检里，避免「新机器漏装」再靠 flapping 发现。
+`--audit` 任一宿主缺常驻会话即退出 1（全池都「探不动」时退出 69，与「缺会话」分开）并逐条列出。
+已挂成巡检单元 `com.topems.wsl-session-hold-audit`（xingzhai，1800s，包装脚本 `scripts/ci/patrol-wsl-hold.sh`，
+RED/ERROR 落 `~/Library/Logs/topems/patrol/wsl-hold-last-{red,error}.log`，只在状态变化时弹通知；
+口径（宿主池、产物目录）由 plist 的 `EnvironmentVariables` 注入，脚本内只留同值兜底），避免「新机器漏装」再靠 flapping 发现。
+产物写在仓库外：巡检每 30 分钟追加日志，落在克隆目录里会让宿主仓库常驻未跟踪文件，
+`git status` 脏会干扰发布与体检脚本；`patrol-migration-drift` 那条属历史形态，暂不动。
 退出码约定：`0` 有常驻会话 / `1` 缺常驻会话（`--audit` 任一缺即 1）/ `64` 参数错误 /
 `69` 宿主不可达或 distro/用户不存在——直接可当巡检查询用，不需要再解析输出文本。
+混合情形单独说一句：**一台缺会话 + 一台不可达**退出 `1`（不是 69），「不可达」只体现在逐行输出里；
+`69` 只在「全池都探不动」时出现，对应包装脚本 `patrol-wsl-hold.sh` 的 ERROR 态。
 2026-12-27 实测：ws04/ws10 退出 0，ws03 退出 1——ws03 的发行版叫 `Ubuntu-26.04`，默认 `Ubuntu` 探不到，
 所以 spec 支持 `host[:distro[:user]]`。
 
@@ -396,6 +403,79 @@ ssh topems-prod 'bash /tmp/ws07win.sh "$(cat /tmp/wsl-fleet-audit.ps1)"'
 ```
 
 **修法**：把仓库版正文原样落盘（`wsl-watchdog.ps1` + `wsl-keepalive.cmd`），旧路径留一行 shim 指向仓库版，避免下次又各写各的；root 探活任务能改就改 `-u tykj`，改不动（无提权）就 `/disable` —— 保活任务本身就是 `-u tykj` 长驻，不需要额外的 root 探活。ws07 实测：置两个 `root` 引导任务为 Disabled、注册 `-u tykj` 保活与 10 分钟看门狗后，`journalctl | grep -c 'Shutting down runner listener'` 由周期性 8 连退到 0（uptime 6h56m 未再重启）。
+
+#### 无客户端 → `/init` 软关机：keepalive 必须落「会话 0 + S4U + 每分钟自愈」（2026-12-28 定稿）
+
+2026-12-28 上午 ws10 出现 14 条 lane 在同一秒集体掉线，journal 里连续出现
+`systemd-logind: The system will power off now!`，而 `uptime -s` 仍是当天 09:34:46 ——
+**kernel 没重启，是 distro 被 `/init` 软重启**。判据是「最后一条 `will power off` 时间」+ `uptime -s` 不变。
+触发条件是这一台没有任何 Windows 侧 `wsl.exe` 客户端：windows 侧任务一旦退成 `Ready`，20 秒级后就会被关机。
+
+三条候选路径都实测过：
+
+| 做法 | 结果 |
+| --- | --- |
+| distro 内 `systemctl mask poweroff.target` | **无效**。mask 成功（`LoadState=masked`、链接指向 `/dev/null`），10:55–10:58 仍连发三次 `will power off`；`/init` 的 `PowerOffWithFlags` 不看 mask |
+| distro 内 systemd 单元经 interop 反向拉 `wsl.exe`（即 `wsl-keepalive-ensure.*` 那套思路） | **无效**。单元确实起来了（`Main PID` 是 `wsl.exe`，distro 内有 `tail -f /dev/null`），掐掉 Windows 侧客户端后照样掉到 0/14；interop 起的进程不算客户端会话 |
+| 任务主体改 **S4U**（`TASK_LOGON=2`）+ Boot/Logon 触发器各带 `Repetition=PT1M` | **采用**。锚点落 `SessionId=0`，与谁登录无关 |
+
+`TASK_LOGON` 枚举必须记准，写错会得到 `0x80070057` / `0x80041318`，很容易误判成「宿主不支持 S4U」：
+
+```
+1=PASSWORD   2=S4U   3=INTERACTIVE_TOKEN   4=GROUP(需 GroupId)
+5=SERVICE_ACCOUNT(只认 SYSTEM/LOCAL SERVICE/NETWORK SERVICE)   6=INTERACTIVE_TOKEN_OR_PASSWORD
+```
+
+注册只走 COM（`ScheduledTasks` 模块经 ssh 写任务稳定 `0x80004005`）：
+`(New-Object -ComObject Schedule.Service).Connect()` → `GetFolder('\')` →
+`RegisterTaskDefinition($name,$def,6,$user,$null,2)`（第三参数 6 = CREATE_OR_UPDATE）。
+仓库脚本：`ops/runner/wsl-keepalive-s4u.ps1`（注册/改主体）、`ops/runner/wsl-keepalive-verify.ps1`（体检）。
+动作固定走 `C:\Temp\wsl-keepalive.cmd`，发行版名经 `RUNNER_WSL_DISTRO` 传入：
+
+```
+cmd.exe /c set "RUNNER_WSL_DISTRO=Ubuntu-26.04" && C:\Temp\wsl-keepalive.cmd
+```
+
+全池落地状态（2026-12-28 12:05 复核，`total=47 online=47`）：
+
+| 宿主 | IP | 发行版 | keepalive 任务 | logon / 触发器 / 重复 | 会话 0 客户端 |
+| --- | --- | --- | --- | --- | --- |
+| ws01 | .10 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-S4U` | 2 / 2 / PT1M×2 | 1 |
+| ws03 | .8 | `Ubuntu-26.04` | `TOPEMS-WSL-KeepAlive-S4U` | 2 / 2 / PT1M×2 | 1 |
+| ws04 | .6 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-S4U` | 2 / 2 / PT1M×2 | 7 |
+| ws06 | .5 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-S4U` | 2 / 2 / PT1M×2 | 1 |
+| ws07 | .9 | `Ubuntu-26.04` | legacy `TOPEMS-WSL-KeepAlive`（见下） | 1 / 1 / 无 | 1 |
+| ws08 | .11 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-S4U` | 2 / 2 / PT1M×2 | 1 |
+| ws09 | .3 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-User`（同参数） | 2 / 2 / PT1M×2 | 2 |
+| ws10 | .4 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-User`（同参数） | 2 / 3 / PT1M×3 | 2 |
+
+三点必须同时核：① 任务主体 `LogonType=2`；② `Repetition` 非空；③ `Get-CimInstance Win32_Process` 里有
+`wsl.exe` 的 `SessionId=0`。另外每台 `vmmem` 只应有 1 个 —— 新增客户端若拉起第二台 VM，说明发行版实例被分裂了。
+
+**ws07 是唯一例外**：它的 ssh 令牌是过滤令牌（`whoami /groups` 里 `BUILTIN\Administrators` 显示「仅用于拒绝」），
+`RegisterTaskDefinition` 在 `RunLevel=1` 和 `0` 下都是 `0x80070005`；从 distro 内走 interop 起的
+`powershell.exe` 同样是 `elev=False`（interop 令牌取决于实例启动身份，见 §七 上文）。
+它目前靠 legacy `TOPEMS-WSL-KeepAlive`（密码登录、会话 0、`pid` 常驻）+ `-Watchdog`（10 分钟）+
+已登录 console 会话维持，功能可用但不合口径。要统一必须在那一台开一次**交互提权会话**再跑
+`wsl-keepalive-s4u.ps1 -Distro Ubuntu-26.04`。
+
+**`wsl-keepalive-ensure.service/.timer` 一并作废**：它 `ExecStart` 里 `systemctl start wsl-keepalive.service`，
+而池内从来没有这个 unit，属于悬空设计；上面第二条实测也证明即使补上该 unit 也不成立。已从仓库与
+`systemd-manifest.tsv` 摘除，不要再部署。
+
+#### lane 重启限：`5 次/600s` 撑不住一次整机抖动，改成 `50 次/600s`
+
+同一次软关机把 14 条 lane 同时打挂后，部分单元进入 `start-limit-hit` 并永久停在 `failed`
+（日志 `Start request repeated too quickly.` / `Failed with result 'start-limit-hit'.`），表现成「某几条 lane 突然消失」。
+根因是 drop-in 冲突：`override.conf` 写 `StartLimitIntervalSec=0`（不限次），但 `restart.conf` 写
+`StartLimitIntervalSec=600 / StartLimitBurst=5`，按文件名字典序 `o` 先于 `r`，**`restart.conf` 生效**。
+
+落法：每条 lane 的 drop-in 目录加 `zzz-restart-limit.conf`（字典序在 `restart.conf` 之后，last-wins），
+内容 `StartLimitIntervalSec=600` + `StartLimitBurst=50`，再 `systemctl daemon-reload`。
+保留 50 次而不是 0：崩溃环仍能被 systemd 拦住留痕。脚本 `ops/runner/lane-restart-limit.sh`（只改当前宿主，
+支持 `--dry-run`，退出码按「无 failed」判）。8 台落地后 47 个单元全部 `active`、
+`systemctl --failed` 为 0；ws01 本来 `burst=0`（它没有 `restart.conf`），跳过未动。
+
 
 ## 八、sccache 的两个自建宿主坑：拉不到 tarball、服务端环境漂移
 

@@ -23,7 +23,7 @@ const TabSwitcher: React.FC<TabSwitcherProps> = ({ activeTab, onTabChange, templ
           display: 'inline-flex',
           bgcolor: 'background.paper',
           borderRadius: 'var(--radius-lg, 12px)',
-          boxShadow: designTokens.shadows.xs,
+          boxShadow: 'var(--elevation-card-flat)',
           p: 1,
         }}
       >

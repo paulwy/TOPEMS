@@ -801,7 +801,7 @@ export const createCustomTheme = (): Theme => {
           styleOverrides: {
             root: ({ theme }) => ({
               height: 56,
-              boxShadow: designTokens.shadows.sm,
+              boxShadow: 'var(--elevation-card-flat)',
               backgroundColor: semanticTokens.brand.glass.background,
               borderBottom: `1px solid ${semanticTokens.brand.glass.border}`,
               backdropFilter: semanticTokens.brand.glass.backdropFilter,
@@ -1152,7 +1152,7 @@ export const createCustomTheme = (): Theme => {
             thumb: {
               width: 16,
               height: 16,
-              boxShadow: designTokens.shadows.sm,
+              boxShadow: 'var(--elevation-control)',
             },
             track: {
               height: 4,
@@ -1197,7 +1197,7 @@ export const createCustomTheme = (): Theme => {
             },
             paper: {
               borderRadius: designTokens.borderRadius.md,
-              boxShadow: designTokens.shadows.lg,
+              boxShadow: 'var(--elevation-dropdown)',
             },
             option: {
               fontSize: designTokens.typography.fontSize.sm,

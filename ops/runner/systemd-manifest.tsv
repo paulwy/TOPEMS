@@ -28,6 +28,8 @@ topems-codeload-upstream-refresh.service.d/zzz-timeout.conf	all	b43e8b85c89e73c7
 topems-codeload-upstream-refresh.timer	all	2d6b13986f37db865a92036ffacd0364cfee02c4056a57d1b7458d86b34a900e	ops/runner/topems-codeload-upstream-refresh.timer
 topems-flap-watch.service	WS04	7226111fb5c8cfb80f188f19ab1007d6e4dde14abce93ca91071875a986baa45	ops/runner/topems-flap-watch.service
 topems-flap-watch.timer	WS04	97e71e4f760468209f87b1d5b91af2de862c65b188338ccd74ec3b822738275b	ops/runner/topems-flap-watch.timer
+topems-hwmon.service	all	a1bfb5d80850dd57fa92c4f1740272a502ff091a52c6bc90790b2e8c7b2827e8	ops/runner/topems-hwmon.service
+topems-hwmon.timer	all	2760ad774c0476b492fbdce6d64b70e4d36dabbeb3c7b4251aa916f5e8460aa0	ops/runner/topems-hwmon.timer
 topems-label-reconcile.service	WS04	020d98320dbff080ea792f7a718eaf533ad17242223ae2f1078c43827fa3bfd4	ops/runner/topems-label-reconcile.service
 topems-label-reconcile.service.d/zzz-timeout.conf	WS04	b7f1c9bec89300fc97f4c8815a498ff35ec422e16e7e97ab8e3705c3bcddacc1	ops/runner/dropins/topems-label-reconcile.service.d/zzz-timeout.conf
 topems-label-reconcile.timer	WS04	3f524bc301416c8a7b7264558a09175892660d1f30967e32dccbd93429709923	ops/runner/topems-label-reconcile.timer
@@ -48,8 +50,6 @@ topems-runner-watchdog.service	WS01,WS03,WS06,WS07,WS08,WS09,WS10	a49124e6a891a1
 topems-runner-watchdog.service.d/10-webhook.conf	all	11ee6a1277a9e918a15e7296535b6d0ba33e91077efae7ccf29be278551a16b5	ops/runner/dropins/topems-runner-watchdog.service.d/10-webhook.conf
 topems-runner-watchdog.service.d/zzz-timeout.conf	WS01,WS03,WS06,WS07,WS08,WS09,WS10	b7f1c9bec89300fc97f4c8815a498ff35ec422e16e7e97ab8e3705c3bcddacc1	ops/runner/dropins/topems-runner-watchdog.service.d/zzz-timeout.conf
 topems-runner-watchdog.timer	WS01,WS03,WS06,WS07,WS08,WS09,WS10	823fbf7841d8bc6244dd7ec40b2f5c8d230cb166118728272da3de29eb981943	ops/runner/topems-runner-watchdog.timer
-wsl-keepalive-ensure.service	WS04	540b760e3866d2f7cd3e7e3f0c55e12c5eeb642bc2925613a7156d6cf2e1eda7	ops/runner/wsl-keepalive-ensure.service
-wsl-keepalive-ensure.timer	WS04	bc7f00a2ab2634721534c40d6ca47103514a68825747225858b833e36b157b28	ops/runner/wsl-keepalive-ensure.timer
 codeload-warm.service	WS04	f38900831b07ef3e150947442cc184f71e6aab6bd4e344dc6220c2d483b80886	ops/runner/codeload-warm.service
 ws07-keepalive.service	WS04	125ff434a0128e5317d6f6fc39310e54627d2153b7997a88a700fb56c5b51ce2	ops/runner/ws07-keepalive.service
 topems-opt.service	WS04	18b8d399f998e92d59442ad93f7b923261fbf36a5cfb3ec2aeaccb1e652106b9	ops/runner/topems-opt.service
@@ -65,8 +65,9 @@ ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3
 /usr/local/bin/codeload-mirror-guard.sh	WS04	dbbd8e487467f44194fba3b939b6635d84dac7ebdb594ee962d0e6a2bfe9061a	ops/runner/codeload-mirror-guard.sh
 /usr/local/bin/codeload-warm.sh	WS04	985761f1af9ef7888bdc8f5028248467715f2e4c76e4b8e887ad8e4b1d52668f	ops/runner/codeload-warm.sh
 /usr/local/bin/docker-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	e96e166ed4fb263d543884f1fc34500211a27047251e9f104883c4a4df6a3164	ops/runner/docker-health.sh
+/usr/local/bin/hwmon-sample.sh	all	e22e29d7236200fd2a6c035c85a60781fc31478ed8d6e551ea6cc232dc9da0fd	ops/runner/hwmon-sample.sh
 /usr/local/bin/runner-health-guard.sh	WS04	a8376b7197ae953ba4ced2ff08ac7b5e10e47403c52d9fc6aafaf2c59192b4ab	ops/runner/runner-health-guard.sh
-/usr/local/bin/runner-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	8f7cccf8001dfd2f7bc8ff88949fb5ba7412baa424f4d50347d987b8c40c0502	ops/runner/runner-health.sh
+/usr/local/bin/runner-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	5467fd8e7d78d72b5c50b3f59d8d6cef443e1ef6f9862881cd1b5a45bbc9ca8c	ops/runner/runner-health.sh
 /usr/local/bin/runner-lane-guard.sh	WS01,WS03,WS06,WS07,WS08,WS09,WS10	3070821d1f503f3202cd6d78361c42cbf1e54624684facab155e090e75df4142	ops/runner/runner-lane-guard.sh
 /usr/local/bin/sccache-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	5227191d09a7b59812bc100b2994d5727dfdc546bc6128427f043c37876743c4	ops/runner/sccache-guard.sh
 /usr/local/bin/tool-perm-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	3cf6eba43a2c83be17c980adf1194cc9bca780bfeb11f2139cb2354cb531b1f5	ops/runner/tool-perm-guard.sh

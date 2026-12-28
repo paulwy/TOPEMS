@@ -52,10 +52,11 @@ impl FinanceService {
         let mut scope = self.read_scope(txn).await?;
 
         let rows = query.fetch_all(&mut scope).await?;
-        let total = count_query.fetch_one(&mut scope).await.unwrap_or_else(|e| {
-            tracing::warn!(error = %e, "预收台账总数统计失败，分页总数按 0 展示");
-            0
-        });
+        // 计数失败不能说成「一共 0 条」：列表有行、总数 0，前端分页与对账口径都会错。
+        let total = count_query
+            .fetch_one(&mut scope)
+            .await
+            .map_err(|e| TopemsError::Database(e.to_string()))?;
 
         let items: Vec<Value> = rows
             .iter()

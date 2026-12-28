@@ -21,6 +21,10 @@
 #
 # 白名单只收 .sh（脚本启动时校验）：降级路径的唯一校验是 shellcheck，它只覆盖 .sh。
 # .py / .mjs / .cjs / .js 一律不降级，这样不存在「零校验」的路径。
+#
+# 条目可以是通配（如 `scripts/ci/patrol-*.sh`），但**必须加引号**：数组赋值时裸通配会当场
+# 展开成当时存在的文件，等于退回逐条枚举，还会漏掉之后新增的脚本。通配条目在 selftest 里
+# 逐文件校验「不被任何 workflow 执行」，只要有一个匹配文件被 workflow 调用就整条 fail。
 # scripts/pr-merge.sh 刻意不在名单内：它不是「被门禁调用」的运维工具，而是合并判定本体
 # （读 check-runs 的六分类决定能否合入），改它等于改「门禁怎么判绿」，只能走全量；
 # 另外 run-gate-selftests.sh 里挂着它的 `--selftest`，把它放进降级名单会形成
@@ -49,6 +53,13 @@ OPS_ALLOW=(
   #   scripts/pr-rebase-stale.sh —— 无 workflow 引用，但会 rebase 并 force push 改写远端分支，
   #     与 pr-merge.sh 同属「改写分支状态」的机械件，改它必须走全量（复审建议 1）。
   scripts/topems.sh
+  # 巡检/保活类运维脚本（2026-12-27 第二批）。这一类只被 launchd / plist / 人手工调用，
+  # 不被任何 workflow 执行（下方不变量逐条校验），改它们改不动任何门禁结论；#2307 只加了
+  # 一个 patrol-wsl-hold.sh 就把 spec 门排上 91m37s，成本全错付。用目录级通配而不是逐条枚举：
+  # 新增一个 patrol 脚本不必再改这两处（漏枚举的代价是白跑 90 分钟，方向安全，但没必要）。
+  # 必须加引号：数组赋值时裸通配会当场展开成当前存在的文件，等于又变回逐条枚举（且漏掉
+  # 还没落地的新脚本 —— selftest 里 patrol-wsl-hold.sh 就因此判 full）。
+  'scripts/ci/patrol-*.sh'
 )
 
 MODE=""
@@ -66,11 +77,39 @@ while [[ $# -gt 0 ]]; do
 done
 
 is_ops_allowed() {
-  local f="$1" p
+  local f="$1" p pre
   for p in "${OPS_ALLOW[@]}"; do
-    [[ "$f" == "$p" ]] && return 0
+    # 故意让 $p 走 glob：白名单允许 `scripts/ci/patrol-*.sh` 这类目录级模式。
+    # shellcheck disable=SC2254
+    case "$f" in
+      $p)
+        # [2026-12-27 评审阻断] case 的 `*` **可以跨 `/`**：`scripts/ci/patrol-x/evil.sh` 命中
+        # `scripts/ci/patrol-*.sh`，而 expand_ops_entry 的 compgen -G 不跨目录 → 子目录脚本被判
+        # light，同时逃过「白名单逐文件不被 workflow 执行」的不变量（那条只校验 expand 出来的
+        # 文件）。这里补目录约束：模式静态前缀之后的部分含 `/` 就不算命中，与 compgen 口径对齐。
+        pre="${p%%[*?]*}"
+        [[ "${f#"$pre"}" == */* ]] && return 1
+        return 0
+        ;;
+    esac
   done
   return 1
+}
+
+# 白名单条目展开成实际文件（支持通配）。返回 1 表示一条都没匹配到——等于名单里写了不存在的路径。
+expand_ops_entry() { # $1 = 条目（可能是通配）
+  # 只展开 .sh：白名单的语义是「巡检/运维 **脚本**」，pattern 之外的附件（同名目录、
+  # 无扩展名文件）不该借空通配混进名单。
+  local root f
+  root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+  local hit=0
+  while IFS= read -r f; do
+    [[ -n "$f" ]] || continue
+    [[ "$f" == *.sh ]] || continue
+    printf '%s\n' "$f"
+    hit=1
+  done < <( cd "$root" && compgen -G "$1" )
+  [[ "$hit" == 1 ]] || return 1
 }
 
 # 白名单只收「不被任何 workflow 引用」的纯手工运维脚本。判据取 2026-12-23 评审建议 4 的口径：
@@ -143,6 +182,14 @@ selftest() {
 
   # 反证两侧：该降级的必须降，不该降级的必须挡住（后者才是这次评审的阻断点）。
   _t '只改运维 .sh -> light'                       light scripts/topems.sh
+  _t '只改 patrol 巡检脚本 -> light（第二批）'      light scripts/ci/patrol-wsl-hold.sh
+  _t 'patrol + 真门禁脚本 -> full'                  full  scripts/ci/patrol-wsl-hold.sh scripts/ci/check-shellcheck.sh
+  _t 'patrol + workflow -> full'                    full  scripts/ci/patrol-wsl-hold.sh .github/workflows/ci.yml
+  _t 'patrol + .github/actions -> full'             full  scripts/ci/patrol-wsl-hold.sh .github/actions/setup-rust/action.yml
+  _t 'patrol 的 .md 文档 -> full（白名单只收 .sh）'  full  scripts/ci/patrol-wsl-hold.md
+  # 阻断反证：case 的 `*` 可跨 /，compgen -G 不跨目录。子目录脚本必须落 full，别让它借通配混进 light。
+  _t 'patrol 子目录脚本 -> full（* 不跨 /）'        full  scripts/ci/patrol-x/evil.sh
+  _t 'patrol 子目录 + 顶层 patrol -> full'           full  scripts/ci/patrol-x/evil.sh scripts/ci/patrol-wsl-hold.sh
   _t '运维 .sh + 真门禁脚本 -> full（评审点 1）'    full  scripts/topems.sh scripts/check-design-tokens.mjs
   _t '只改门禁脚本 -> full'                        full  scripts/ci/check-shellcheck.sh
   _t '只改 pr-merge.sh -> full（自证挂它，评审点 2）' full  scripts/pr-merge.sh
@@ -182,20 +229,25 @@ selftest() {
   _r '不误报: 完全无关的行'              miss 'run: cargo test --all'
 
   # 白名单自身的两条不变量（评审建议 3/4 的机器化）：每一条都得存在，且不得被 workflow 引用。
-  local p hits
+  local p hits expanded f
   for p in "${OPS_ALLOW[@]}"; do
     total=$((total + 1))
-    if [[ -f "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/$p" ]]; then
-      printf '  [ok]   %-52s %s\n' "白名单条目存在: $p" "ok"
+    if expanded=$(expand_ops_entry "$p"); then
+      printf '  [ok]   %-52s %s\n' "白名单条目存在: $p" "$(printf '%s\n' "$expanded" | wc -l | tr -d ' ') 个"
     else
       fails=$((fails + 1)); printf '  [FAIL] %-52s 文件不存在\n' "白名单条目存在: $p"
+      continue
     fi
-    total=$((total + 1))
-    if hits=$(workflow_refs "$p") && [[ -n "$hits" ]]; then
-      fails=$((fails + 1)); printf '  [FAIL] %-52s 被 workflow 引用\n' "白名单不许收被执行的脚本: $p"
-    else
-      printf '  [ok]   %-52s ok\n' "白名单不许收被执行的脚本: $p"
-    fi
+    # 通配条目要逐文件校验：只要有一个匹配文件被 workflow 执行，整条就不许降级。
+    while IFS= read -r f; do
+      [[ -n "$f" ]] || continue
+      total=$((total + 1))
+      if hits=$(workflow_refs "$f") && [[ -n "$hits" ]]; then
+        fails=$((fails + 1)); printf '  [FAIL] %-52s 被 workflow 引用\n' "白名单不许收被执行的脚本: $f"
+      else
+        printf '  [ok]   %-52s ok\n' "白名单不许收被执行的脚本: $f"
+      fi
+    done <<< "$expanded"
   done
 
   rm -rf "$tmp"

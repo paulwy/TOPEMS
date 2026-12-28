@@ -117,7 +117,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
         sx={{
           backgroundColor: 'background.paper',
           borderRadius: '0.75rem',
-          boxShadow: designTokens.shadows['2xl'],
+          boxShadow: 'var(--elevation-dialog)',
           width: '100%',
           maxWidth: 768,
         }}

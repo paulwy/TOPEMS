@@ -137,6 +137,7 @@ export default ts.config(
       'topems-design/no-numeric-shadow': 'error',
       // 悬停态只表达「抬起来」一个语义：档位取值会让同一套卡片出现 xs..2xl 五种强度。
       'topems-design/no-tier-shadow-hover': 'error',
+      'topems-design/no-tier-shadow-on-surface': 'error',
     },
   },
   {
@@ -147,6 +148,7 @@ export default ts.config(
     rules: {
       'topems-design/no-numeric-shadow': 'error',
       'topems-design/no-tier-shadow-hover': 'error',
+      'topems-design/no-tier-shadow-on-surface': 'error',
     },
   },
   {
