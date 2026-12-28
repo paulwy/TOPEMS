@@ -50,8 +50,6 @@ topems-runner-watchdog.service	WS01,WS03,WS06,WS07,WS08,WS09,WS10	a49124e6a891a1
 topems-runner-watchdog.service.d/10-webhook.conf	all	11ee6a1277a9e918a15e7296535b6d0ba33e91077efae7ccf29be278551a16b5	ops/runner/dropins/topems-runner-watchdog.service.d/10-webhook.conf
 topems-runner-watchdog.service.d/zzz-timeout.conf	WS01,WS03,WS06,WS07,WS08,WS09,WS10	b7f1c9bec89300fc97f4c8815a498ff35ec422e16e7e97ab8e3705c3bcddacc1	ops/runner/dropins/topems-runner-watchdog.service.d/zzz-timeout.conf
 topems-runner-watchdog.timer	WS01,WS03,WS06,WS07,WS08,WS09,WS10	823fbf7841d8bc6244dd7ec40b2f5c8d230cb166118728272da3de29eb981943	ops/runner/topems-runner-watchdog.timer
-wsl-keepalive-ensure.service	WS04	540b760e3866d2f7cd3e7e3f0c55e12c5eeb642bc2925613a7156d6cf2e1eda7	ops/runner/wsl-keepalive-ensure.service
-wsl-keepalive-ensure.timer	WS04	bc7f00a2ab2634721534c40d6ca47103514a68825747225858b833e36b157b28	ops/runner/wsl-keepalive-ensure.timer
 codeload-warm.service	WS04	f38900831b07ef3e150947442cc184f71e6aab6bd4e344dc6220c2d483b80886	ops/runner/codeload-warm.service
 ws07-keepalive.service	WS04	125ff434a0128e5317d6f6fc39310e54627d2153b7997a88a700fb56c5b51ce2	ops/runner/ws07-keepalive.service
 topems-opt.service	WS04	18b8d399f998e92d59442ad93f7b923261fbf36a5cfb3ec2aeaccb1e652106b9	ops/runner/topems-opt.service
