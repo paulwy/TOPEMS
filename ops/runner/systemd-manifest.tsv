@@ -130,7 +130,7 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS07	d69517f68544d41e63433b5f1216f7ac1fbc14d20f221f59dcec3017b1891885	ops/runner/windows/WS07/wsl-watchdog.ps1
 /mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS08	849cbbe5abba45f77183b64364553774c5eb4f2f9253f870acfb9dd51ad7939b	ops/runner/windows/WS08/wsl-watchdog.ps1
 /mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS10	5beb51198f9e74328c10d760e3e434eada58b82c895c0593fdac12e11e9bdea6	ops/runner/windows/WS10/wsl-watchdog.ps1
-/mnt/c/ProgramData/topems/bin/wsl-watchdog-v2.ps1	all	e9d20493cea7bfeebe52f250791cdd759c4d3817c9109f3051b27e5fe27108c1	ops/runner/windows/shared/wsl-watchdog.ps1
+/mnt/c/ProgramData/topems/bin/wsl-watchdog-v2.ps1	all	cdbaa22cda440c178c0862027ebec51207169362b6bd6d216c874576612e0963	ops/runner/windows/shared/wsl-watchdog.ps1
 /mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS03	bac7400706a90f4d3494046d69623891ce39d62ffb5d21b74dbf277ae7525978	ops/runner/windows/WS03/window-reload-run.cmd
 /mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS04	f3660f656571ea14f1d362eb071eb516fa5beae8b8be4f660496807eb1d8f36f	ops/runner/windows/WS04/window-reload-run.cmd
 /mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS07	bac7400706a90f4d3494046d69623891ce39d62ffb5d21b74dbf277ae7525978	ops/runner/windows/WS07/window-reload-run.cmd
