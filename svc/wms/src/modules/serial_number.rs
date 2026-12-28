@@ -218,6 +218,25 @@ pub async fn create_serial_number(
         Ok(t) => t,
         Err((_, msg)) => return ApiResponse::error(400, &msg),
     };
+    // wms.serial_numbers.warehouse_id 是非空 uuid 但表上没有外键，
+    // 之前可以挂到不存在的仓库或他租户的仓库上。
+    let warehouse_existed = sqlx::query_scalar::<_, i32>(only_own_schema_query!(
+        "wms",
+        "SELECT 1 FROM wms.warehouses WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    ))
+    .bind(req.warehouse_id)
+    .bind(tenant_id)
+    .fetch_optional(&mut **txn)
+    .await;
+    match warehouse_existed {
+        Ok(Some(_)) => {}
+        Ok(None) => return ApiResponse::bad_request("仓库不存在或不属于当前租户"),
+        Err(e) => {
+            tracing::error!("校验序列号仓库失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("创建序列号失败".to_string()));
+        }
+    }
+
     let id = Uuid::new_v4();
     let now = Utc::now();
 
@@ -319,6 +338,20 @@ pub async fn bulk_create_serial_numbers(
         Ok(t) => t,
         Err((_, msg)) => return ApiResponse::error(400, &msg),
     };
+
+    // 原实现把 JSON 数组原样逐条插入，没有条数上限也没有空数组校验：
+    // 一个请求可以插入任意多条（内存与事务时长都不可控）。
+    const MAX_BULK_SERIALS: usize = 500;
+    if req.is_empty() {
+        return ApiResponse::bad_request("批量创建不能为空数组");
+    }
+    if req.len() > MAX_BULK_SERIALS {
+        return ApiResponse::bad_request(&format!(
+            "单次最多创建 {} 条序列号，本次 {} 条",
+            MAX_BULK_SERIALS,
+            req.len()
+        ));
+    }
 
     // 先全量校验质量状态，避免第一条写入成功后因后续非法值留下部分结果。
     for item in &req {
@@ -594,6 +627,26 @@ pub async fn update_serial_number(
             return ApiResponse::from(TopemsError::ValidationFailed(message));
         }
     };
+
+    // 更新允许改 warehouse_id，但此前不校验目标仓归属，可把序列号挪到他租户仓库。
+    if let Some(warehouse_id) = req.warehouse_id {
+        let warehouse_existed = sqlx::query_scalar::<_, i32>(only_own_schema_query!(
+            "wms",
+            "SELECT 1 FROM wms.warehouses WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
+        ))
+        .bind(warehouse_id)
+        .bind_tenant_scope(&tenant_scope)
+        .fetch_optional(&mut **txn)
+        .await;
+        match warehouse_existed {
+            Ok(Some(_)) => {}
+            Ok(None) => return ApiResponse::bad_request("仓库不存在或不属于当前租户"),
+            Err(e) => {
+                tracing::error!("校验序列号仓库失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("更新序列号失败".to_string()));
+            }
+        }
+    }
 
     let requested_quality = match req.quality_status.as_deref() {
         None => None,
@@ -1041,14 +1094,16 @@ pub async fn get_trace(
 
     match row {
         Ok(Some(r)) => {
+            // 原来用 Row::get 强解，status（列可空）/location_code 为 NULL 时会直接 panic；
+            // 追踪查询不该因为一行历史数据把请求打成 500。
             let record = serde_json::json!({
-                "id": r.get::<Uuid, _>("id"),
-                "serial_no": r.get::<String, _>("serial_no"),
-                "batch_no": r.get::<Option<String>, _>("batch_no"),
-                "status": r.get::<String, _>("status"),
-                "location": r.get::<Option<String>, _>("location_code"),
-                "created_at": r.get::<chrono::DateTime<Utc>, _>("created_at"),
-                "updated_at": r.get::<chrono::DateTime<Utc>, _>("updated_at"),
+                "id": r.try_get::<Uuid, _>("id").ok(),
+                "serial_no": r.try_get::<String, _>("serial_no").unwrap_or_default(),
+                "batch_no": r.try_get::<Option<String>, _>("batch_no").unwrap_or(None),
+                "status": r.try_get::<Option<String>, _>("status").unwrap_or(None),
+                "location": r.try_get::<Option<String>, _>("location_code").unwrap_or(None),
+                "created_at": r.try_get::<chrono::DateTime<Utc>, _>("created_at").ok(),
+                "updated_at": r.try_get::<chrono::DateTime<Utc>, _>("updated_at").ok(),
                 "event_type": "lifecycle",
             });
             ApiResponse::success(vec![record], "获取序列号追踪成功")
