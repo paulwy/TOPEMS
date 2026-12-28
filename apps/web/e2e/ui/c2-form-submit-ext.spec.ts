@@ -101,7 +101,7 @@ test.describe('C2-C4 模拟录入·扩展', () => {
     const orderNo = `IN-E2E-${ts()}`;
     const fails: string[] = [];
 
-    // 注意：/wms/inbound-orders 是旧 mock 页（routes/common.ts）；
+    // 注意：/wms/inbound-order 是旧 mock 页（routes/common.ts）；
     // 真实 schema 页在 /wms/inbound-order（wms/config.ts WMS_PATHS.inboundOrder）。
     await page.goto(`${BASE_URL}/wms/inbound-order`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
     await page.waitForTimeout(4500);
@@ -127,18 +127,20 @@ test.describe('C2-C4 模拟录入·扩展', () => {
     const woNo = `WO-E2E-${ts()}`;
     const fails: string[] = [];
 
-    await page.goto(`${BASE_URL}/mes/work-orders`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+    await page.goto(`${BASE_URL}/mes/work-order`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
     const dialog = await openCreateDialog(page, fails, /新增|创建|新建/);
     if (dialog) {
+      // MesWorkOrderPage 的创建弹窗用 id 挂 label（无 name 属性）：
+      // #wo-order-no / #wo-product-code / #wo-product-name / #wo-quantity
       const fields: Array<[string, string]> = [
-        ['work_order_no', woNo],
-        ['product_code', `P-${ts()}`],
-        ['product_name', `产品-${ts()}`],
-        ['planned_quantity', '50'],
+        ['#wo-order-no', woNo],
+        ['#wo-product-code', `P-${ts()}`],
+        ['#wo-product-name', `产品-${ts()}`],
+        ['#wo-quantity', '50'],
       ];
-      for (const [name, value] of fields) {
-        const input = dialog.locator(`input[name="${name}"]`);
-        if ((await input.count()) === 0) fails.push(`mes: input[name=${name}] 缺失`);
+      for (const [sel, value] of fields) {
+        const input = dialog.locator(sel);
+        if ((await input.count()) === 0) fails.push(`mes: ${sel} 缺失`);
         else await input.fill(value);
       }
       await submitDialog(page, dialog, fails);
