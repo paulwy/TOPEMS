@@ -26,6 +26,50 @@ use topems_shared_auth::require_tenant;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
 
+/// ILIKE 元字符转义：搜索词里的 % / _ / \ 会被当成通配符。
+fn escape_like(raw: &str) -> String {
+    raw.replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
+}
+
+/// 搜索词 → ILIKE 模式串：trim + 转义；空串返回 None 表示不过滤。
+fn like_pattern(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(format!("%{}%", escape_like(trimmed)))
+    }
+}
+
+/// 页码下界固定为 1。
+fn normalize_page(raw: Option<i64>) -> i64 {
+    raw.unwrap_or(1).max(1)
+}
+
+/// 每页条数夹在 1..=100：0 退化成 LIMIT 0，负数会被 PG 直接拒绝成 500。
+fn normalize_page_size(raw: Option<i64>) -> i64 {
+    raw.unwrap_or(20).clamp(1, 100)
+}
+
+/// 数量校验：必须是有限数值且非负（NaN 写进 NUMERIC 会让比较恒假）。
+fn validate_quantity(value: f64, field: &str) -> Result<f64, String> {
+    if !value.is_finite() {
+        Err(format!("{field} 必须是有限数值"))
+    } else if value < 0.0 {
+        Err(format!("{field} 不能为负数"))
+    } else {
+        Ok(value)
+    }
+}
+
+/// 可选文本归一：trim 后空串视为未填。
+fn normalize_optional_text(raw: Option<&str>) -> Option<String> {
+    raw.map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
 /// 盘点单行 JSON 的列清单（与 STOCK_TAKE_SELECT_COLUMNS 必须一致）。
 ///
 /// 历史上这里读了 `started_at/completed_at/adjusted_at/description` 四个
@@ -169,14 +213,15 @@ pub async fn list_stock_takes(
         Ok(_) => {}
         Err(e) => return e.0,
     }
-    let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
+    let page = normalize_page(params.page);
+    let page_size = normalize_page_size(params.page_size);
     let offset = (page - 1) * page_size;
 
-    let search_pattern = params.search.as_deref().map(|s| format!("%{}%", s));
+    // 搜索词 trim + 转义：原实现直接 format!("%{}%")，% / _ 会被当通配符。
+    let search_pattern = params.search.as_deref().and_then(like_pattern);
     let status_filter: Option<String> = match params.status.as_deref() {
         Some(raw) if raw != "all" && !raw.trim().is_empty() => {
-            match StockTakeStatus::from_db_str(raw) {
+            match StockTakeStatus::from_db_str(raw.trim()) {
                 Ok(status) => Some(status.as_db_str().to_string()),
                 Err(msg) => return ApiResponse::bad_request(&msg),
             }
@@ -214,7 +259,7 @@ pub async fn list_stock_takes(
           AND adjustment_status = ANY($7::text[])
           AND COALESCE(approval_status, 'pending') = ANY($8::text[])
           AND deleted_at IS NULL
-        ORDER BY created_at DESC
+        ORDER BY created_at DESC, id
         LIMIT $4 OFFSET $5
         "#
     ))
@@ -253,7 +298,16 @@ pub async fn list_stock_takes(
             .fetch_one(&mut **txn)
             .await;
 
-            let total = count_result.unwrap_or(0);
+            // COUNT 失败必须报错：原实现 unwrap_or(0) 会把「查不到」伪装成「没有数据」。
+            let total = match count_result {
+                Ok(total) => total,
+                Err(e) => {
+                    tracing::error!("统计盘点单总数失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "获取盘点列表失败".to_string(),
+                    ));
+                }
+            };
             let stock_takes_json: Vec<serde_json::Value> =
                 stock_takes.iter().map(stock_take_row_to_json).collect();
 
@@ -535,8 +589,8 @@ pub async fn update_stock_take(
     let existing = sqlx::query_as::<_, StockTake>(only_own_schema_query!(
         "wms",
         r#"
-        SELECT id, tenant_id, warehouse_id, location_id, stock_take_number, status, 
-               planned_date as start_time, actual_date as end_time, remarks, created_at, updated_at 
+        SELECT id, tenant_id, warehouse_id, location_id, stock_take_number, status,
+               planned_date as start_time, actual_date as end_time, remarks, created_at, updated_at
         FROM wms.stock_takes WHERE id = $1 AND deleted_at IS NULL
         "#
     ))
@@ -573,7 +627,7 @@ pub async fn update_stock_take(
         UPDATE wms.stock_takes SET
             warehouse_id = $2, location_id = $3, status = $4, actual_date = $5, remarks = $6, updated_at = $7
         WHERE id = $1 AND status = $8 AND deleted_at IS NULL
-        RETURNING id, tenant_id, warehouse_id, location_id, stock_take_number, status, 
+        RETURNING id, tenant_id, warehouse_id, location_id, stock_take_number, status,
                   planned_date as start_time, actual_date as end_time, remarks, created_at, updated_at
         "#),
     )
@@ -1128,25 +1182,36 @@ pub async fn list_stock_take_items(
 
     match result {
         Ok(items) => {
-            let total = items.len() as i64;
-            let completed_count = items
-                .iter()
-                .filter(|i| {
-                    i.try_get::<Option<f64>, _>("counted_quantity")
-                        .ok()
-                        .flatten()
-                        .is_some()
-                })
-                .count() as i64;
-            let discrepancy_count = items
-                .iter()
-                .filter(|i| {
-                    i.try_get::<Option<String>, _>("discrepancy_type")
-                        .ok()
-                        .flatten()
-                        != Some("none".to_string())
-                })
-                .count() as i64;
+            let total = i64::try_from(items.len()).unwrap_or(i64::MAX);
+            let completed_count = i64::try_from(
+                items
+                    .iter()
+                    .filter(|i| {
+                        i.try_get::<Option<f64>, _>("counted_quantity")
+                            .ok()
+                            .flatten()
+                            .is_some()
+                    })
+                    .count(),
+            )
+            .unwrap_or(i64::MAX);
+            // 差异数只统计「已判定的差异」：discrepancy_type 为 NULL（尚未盘点）或 'none'
+            // 都不算差异。原实现用 `!= Some("none")`，把未盘明细全算成了差异。
+            let discrepancy_count = i64::try_from(
+                items
+                    .iter()
+                    .filter(|i| {
+                        matches!(
+                            i.try_get::<Option<String>, _>("discrepancy_type")
+                                .ok()
+                                .flatten()
+                                .as_deref(),
+                            Some(kind) if kind != "none"
+                        )
+                    })
+                    .count(),
+            )
+            .unwrap_or(i64::MAX);
 
             let items_json: Vec<serde_json::Value> =
                 items.iter().map(stock_take_item_row_to_json).collect();
@@ -1632,8 +1697,8 @@ pub async fn update_stock_take_item(
     let existing = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
-        SELECT id, stock_take_id, system_quantity::float8, counted_quantity::float8, discrepancy_quantity::float8, 
-               discrepancy_type, status, notes FROM wms.stock_take_items 
+        SELECT id, stock_take_id, system_quantity::float8, counted_quantity::float8, discrepancy_quantity::float8,
+               discrepancy_type, status, notes FROM wms.stock_take_items
         WHERE stock_take_id = $1 AND id = $2 AND tenant_id = $3::uuid AND deleted_at IS NULL
           AND status = ANY($4::text[])
           AND quality_status = ANY($5::text[])
@@ -1734,7 +1799,7 @@ pub async fn update_stock_take_item(
         "wms",
         r#"
         UPDATE wms.stock_take_items SET
-            counted_quantity = $1, discrepancy_quantity = $2, discrepancy_type = $3, 
+            counted_quantity = $1, discrepancy_quantity = $2, discrepancy_type = $3,
             status = $4, notes = $5, updated_at = $6,
             quality_status = COALESCE($11, quality_status)
         WHERE stock_take_id = $7 AND id = $8 AND tenant_id = $9::uuid
@@ -1952,7 +2017,7 @@ pub async fn complete_stock_take(
 
     let stats_result = sqlx::query(
         only_own_schema_query!("wms", r#"
-        SELECT 
+        SELECT
             COUNT(*) as total_items,
             COUNT(CASE WHEN counted_quantity IS NOT NULL THEN 1 END) as counted_items,
             COUNT(CASE WHEN discrepancy_type != 'none' AND discrepancy_type IS NOT NULL THEN 1 END) as discrepancy_items,
@@ -2855,6 +2920,37 @@ pub async fn reject_stock_take(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_like_pattern_and_page_bounds() {
+        assert_eq!(escape_like("100%"), "100\\%");
+        assert_eq!(escape_like("a_b"), "a\\_b");
+        assert_eq!(like_pattern("   "), None);
+        assert_eq!(like_pattern(" ST001 "), Some("%ST001%".to_string()));
+        assert_eq!(normalize_page(None), 1);
+        assert_eq!(normalize_page(Some(-3)), 1);
+        assert_eq!(normalize_page_size(None), 20);
+        assert_eq!(normalize_page_size(Some(0)), 1);
+        assert_eq!(normalize_page_size(Some(999)), 100);
+    }
+
+    #[test]
+    fn test_validate_quantity_rejects_nan_and_negative() {
+        assert_eq!(validate_quantity(0.0, "实盘数量").unwrap(), 0.0);
+        assert!(validate_quantity(f64::NAN, "实盘数量").is_err());
+        assert!(validate_quantity(f64::INFINITY, "实盘数量").is_err());
+        assert!(validate_quantity(-0.5, "实盘数量").is_err());
+    }
+
+    #[test]
+    fn test_normalize_optional_text_blank_is_none() {
+        assert_eq!(normalize_optional_text(None), None);
+        assert_eq!(normalize_optional_text(Some("  ")), None);
+        assert_eq!(
+            normalize_optional_text(Some("  备注 ")),
+            Some("备注".to_string())
+        );
+    }
 
     #[test]
     fn test_stock_take_pagination_params_deserialize() {
