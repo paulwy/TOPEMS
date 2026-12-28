@@ -23,7 +23,7 @@
 
 **2026-12-28 现状**（#2300 基线唯一化、#2325/#2334 io 与 lane 重排、#2276 spec 上线之后）：
 
-- `lane-1` 与 `lane-2` 已**互不重叠**：`lane-1` 4 台（`ws09-01..04`）、`lane-2` 8 台（`ws10-01..08`）。RL-5 不再触发。
+- `lane-1` 与 `lane-2` 已**互不重叠**：`lane-1` 4 台（`ws09-01..04`）、`lane-2` 10 台（`ws10-01..08` + 2026-12-28 新增的 `ws06-03/04`）。RL-5 不再触发；`lane-2` 由此不再单宿主，`Gate ST` 不会因这一台宿主的 lane 全掉而永久排队。
 - `tail` 2026-12-28 从 14 台收到 **6 台**（`ws10-09..14`），`ws10-01..08` 只留 `lane-2` —— `lane-2 ⊂ tail` 已解除。剩下的形态是 `tail ⊂ io`（这 6 台同时带 `io`），`tail` 的需求只有 2 条并发，6 槽留 3 倍余量。
 - `rust` 6 台已有明确引用（`rust-test` 钉 `rust`），RL-3 不再触发。
 - `db` 是**现役池**，不是孤儿：#2314（2026-12-27 合入）把 7 条纯 `io` lane 摘 `io` 换 `db`，`ci-heavy.yml` 的 `db-tests`（180min）、`migration-test`、`hrm-setup-smoke` 钉 `db`，目的是把 DB 长跑与前端/服务型作业隔离（见 `runner-policy.md` §3.4）。
@@ -44,7 +44,7 @@
     "heavy":  {"count": 16, "hosts": ["topems-ws01","topems-ws06","topems-ws07","topems-ws08","topems-ws09"], "required": true},
     "tail":   {"count": 6,  "hosts": ["topems-ws10"], "required": true},
     "lane-1": {"count": 4,  "hosts": ["topems-ws09"], "required": true},
-    "lane-2": {"count": 8,  "hosts": ["topems-ws10"], "required": true},
+    "lane-2": {"count": 10, "hosts": ["topems-ws10","topems-ws06"], "required": true},
     "rust":   {"count": 6,  "hosts": ["topems-ws01","topems-ws06","topems-ws08"], "required": true},
     "spec":   {"count": 8,  "hosts": ["topems-ws03","topems-ws06","topems-ws07","topems-ws09"], "required": true},
     "db":     {"count": 7,  "hosts": ["topems-ws03","topems-ws04"], "required": true}

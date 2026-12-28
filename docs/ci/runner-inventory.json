@@ -11,7 +11,7 @@
   ],
   "generated_from": "GET /repos/paulwy/TOPEMS/actions/runners?per_page=100",
   "generated_at": "2026-12-27T17:17:40Z",
-  "total_count": 47,
+  "total_count": 49,
   "base_labels": [
     "self-hosted",
     "Linux",
@@ -55,12 +55,13 @@
       "note": "[2026-12-27] 收到 4 条（ws09-01..04）：ci-heavy.yml 的 `runtime SQL contract` 门禁在 PR 上仍是固定 lane-1、60 分钟，收到 2 条会把所有含 rust/ci 变更的 PR 串行化（AI review 指出），故保 4 条；其余 PR 侧 lane-1 作业走 ubuntu-latest。"
     },
     "lane-2": {
-      "count": 8,
+      "count": 10,
       "hosts": [
-        "topems-ws10"
+        "topems-ws10",
+        "topems-ws06"
       ],
       "required": true,
-      "note": "[2026-12-27] io 与长门禁解耦：ws10-01..08 专跑 lane-2 长门禁（OpenAPI/DB 级 60~120 分钟）；io 独占 ws03-01..08 / ws04-01..09 / ws10-09..14 共 22 条，短作业不再排长作业后面。原 db 标签零 workflow 引用（RL-3 孤儿），7 条已并入 io。"
+      "note": "2026-12-28 8→10：ws06-03/04 两条新增 lane 只带 lane-2（宿主 55G，两条兄弟 heavy 已占 High 42G，故按 400% CPU / High 6G / Max 8G 配；目的是给单点的 lane-2 池（原先只有 ws10-01..08 一台宿主）加第二宿主冗余，对应 `docs/ci/runner-hardening.md` 里 Gate ST 永久排队锁死合并的故障形态。"
     },
     "rust": {
       "count": 6,
@@ -265,6 +266,22 @@
         "rust",
         "spec",
         "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws06-03",
+      "host": "topems-ws06",
+      "labels": [
+        "topems-ci",
+        "lane-2"
+      ]
+    },
+    {
+      "name": "topems-ws06-04",
+      "host": "topems-ws06",
+      "labels": [
+        "topems-ci",
+        "lane-2"
       ]
     },
     {
