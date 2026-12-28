@@ -10,7 +10,10 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
 use uuid::Uuid;
 
-use crate::models::inventory_alert::{CreateCycleCountConfigRequest, CycleCountConfig};
+use crate::models::inventory_alert::{
+    normalize_count_frequency, CreateCycleCountConfigRequest, CycleCountConfig,
+    UpdateCycleCountConfigRequest,
+};
 use crate::modules::audit::log_audit_event;
 use crate::modules::stock_take_status::StockTakeStatus;
 use crate::modules::ApiState;
@@ -153,7 +156,15 @@ pub async fn list_cycle_count_configs(
           AND ($2::boolean IS NULL OR is_active = $2)
           AND deleted_at IS NULL
           AND tenant_id = $5::uuid
-        ORDER BY priority_level, next_count_date
+        ORDER BY CASE lower(COALESCE(priority_level, 'normal'))
+                     WHEN 'critical' THEN 0
+                     WHEN 'high' THEN 1
+                     WHEN 'medium' THEN 2
+                     WHEN 'normal' THEN 3
+                     WHEN 'low' THEN 4
+                     ELSE 5
+                 END,
+                 next_count_date NULLS LAST
         LIMIT $3 OFFSET $4
         "#
     ))
@@ -244,13 +255,20 @@ pub async fn create_cycle_count_config(
     let id = Uuid::new_v4();
     let now = Utc::now();
 
-    // 计算下次盘点日期
-    let next_count_date = match req.count_frequency.as_str() {
-        "daily" => now + Duration::days(1),
-        "weekly" => now + Duration::weeks(1),
-        "monthly" => now + Duration::days(30),
-        _ => now + Duration::days(30),
+    // 频率按固定取值域校验：原来未知值静默按 30 天算，quarterly / yearly 会被悄悄折成月盘。
+    let count_frequency = match normalize_count_frequency(&req.count_frequency) {
+        Some(f) => f,
+        None => {
+            return ApiResponse::bad_request(
+                "count_frequency 只支持 daily / weekly / monthly / quarterly / yearly",
+            )
+        }
     };
+    let priority_level = req
+        .priority_level
+        .clone()
+        .unwrap_or_else(|| "normal".to_string());
+    let next_count_date = next_count_from(now, Some(count_frequency.as_str()));
 
     // 租户解析统一走 tenant_of：超管由中间件按 x-tenant-id 写入 claims，这里再兜一次；
     // 直读 claims.tenant_id 会让超管代操作（x-tenant-id）失效。
@@ -300,8 +318,8 @@ pub async fn create_cycle_count_config(
     .bind(req.warehouse_id)
     .bind(req.location_id)
     .bind(&req.material_category)
-    .bind(&req.count_frequency)
-    .bind(&req.priority_level)
+    .bind(&count_frequency)
+    .bind(&priority_level)
     .bind(next_count_date)
     .bind(now)
     .bind(now)
@@ -441,7 +459,7 @@ pub async fn update_cycle_count_config(
     Path(id): Path<Uuid>,
     headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Json(req): Json<CreateCycleCountConfigRequest>,
+    Json(req): Json<UpdateCycleCountConfigRequest>,
 ) -> ApiResponse<CycleCountConfig> {
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -461,12 +479,101 @@ pub async fn update_cycle_count_config(
     let request_data = serde_json::to_value(&req).ok();
     let now = Utc::now();
 
-    // 计算新的下次盘点日期
-    let next_count_date = match req.count_frequency.as_str() {
-        "daily" => now + Duration::days(1),
-        "weekly" => now + Duration::weeks(1),
-        "monthly" => now + Duration::days(30),
-        _ => now + Duration::days(30),
+    // 先取旧行做合并：PUT 允许只传要改的字段。原实现要求整份 body（warehouse_id 必填、
+    // 且不能改 is_active），前端「启用/停用」与单字段修改都会被 422 拒掉。
+    let existing = sqlx::query_as::<_, CycleCountConfig>(only_own_schema_query!(
+        "wms",
+        r#"
+        SELECT id, tenant_id, warehouse_id, location_id, material_category, count_frequency, priority_level,
+               last_count_date, next_count_date, is_active, created_at, updated_at
+        FROM wms.cycle_count_configs
+        WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL
+        "#
+    ))
+    .bind(id)
+    .bind(tenant)
+    .fetch_optional(&mut **txn)
+    .await;
+    let existing = match existing {
+        Ok(Some(c)) => c,
+        Ok(None) => {
+            return ApiResponse::from(TopemsError::ResourceNotFound(
+                "循环盘点配置不存在".to_string(),
+            ))
+        }
+        Err(e) => {
+            tracing::error!("查询循环盘点配置失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("循环盘点配置更新失败".to_string()));
+        }
+    };
+
+    let (count_frequency, frequency_changed) = match req.count_frequency.as_deref() {
+        Some(raw) => match normalize_count_frequency(raw) {
+            Some(f) => (f, true),
+            None => {
+                return ApiResponse::bad_request(
+                    "count_frequency 只支持 daily / weekly / monthly / quarterly / yearly",
+                )
+            }
+        },
+        None => (
+            existing
+                .count_frequency
+                .clone()
+                .unwrap_or_else(|| "monthly".to_string()),
+            false,
+        ),
+    };
+    // 频率没改就保留原来的下次盘点时间；脏行（NULL）才按频率重算。
+    let next_count_date = match (frequency_changed, existing.next_count_date) {
+        (false, Some(d)) => d,
+        _ => next_count_from(now, Some(count_frequency.as_str())),
+    };
+    let warehouse_id = match req.warehouse_id.or(existing.warehouse_id) {
+        Some(v) => v,
+        None => return ApiResponse::conflict("循环盘点配置未绑定仓库，请指定 warehouse_id"),
+    };
+    let location_id = req.location_id.or(existing.location_id);
+    let material_category = req
+        .material_category
+        .clone()
+        .or_else(|| existing.material_category.clone());
+    let priority_level = req
+        .priority_level
+        .clone()
+        .or_else(|| existing.priority_level.clone())
+        .unwrap_or_else(|| "normal".to_string());
+    let is_active = req.is_active.or(existing.is_active).unwrap_or(true);
+
+    // 仓库可能被换掉：组织必须跟着重算，否则 organization_id 指向旧仓库的组织。
+    let org_id = {
+        let mut scope = match wms_db(&state.db).scope_with(txn).await {
+            Ok(scope) => scope,
+            Err(e) => {
+                tracing::error!("建立 RLS 事务作用域失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal(
+                    "循环盘点配置更新失败".to_string(),
+                ));
+            }
+        };
+        sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
+            "wms",
+            r#"SELECT org_id FROM wms.warehouses
+               WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"#
+        ))
+        .bind(warehouse_id)
+        .bind(tenant)
+        .fetch_optional(&mut scope)
+        .await
+    };
+    let org_id = match org_id {
+        Ok(Some(Some(v))) => v,
+        Ok(Some(None)) => return ApiResponse::conflict("仓库组织为空，无法更新循环盘点配置"),
+        Ok(None) => return ApiResponse::conflict("仓库不存在，无法更新循环盘点配置"),
+        Err(e) => {
+            tracing::error!("查询仓库组织失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("循环盘点配置更新失败".to_string()));
+        }
     };
 
     let result = sqlx::query_as::<_, CycleCountConfig>(only_own_schema_query!(
@@ -474,20 +581,22 @@ pub async fn update_cycle_count_config(
         r#"
         UPDATE wms.cycle_count_configs SET
             warehouse_id = $2, location_id = $3, material_category = $4, count_frequency = $5,
-            priority_level = $6, next_count_date = $7, updated_at = $8
-        WHERE id = $1 AND tenant_id = $9::uuid AND deleted_at IS NULL
+            priority_level = $6, next_count_date = $7, updated_at = $8, is_active = $9, org_id = $10
+        WHERE id = $1 AND tenant_id = $11::uuid AND deleted_at IS NULL
         RETURNING id, tenant_id, warehouse_id, location_id, material_category, count_frequency, priority_level,
                   last_count_date, next_count_date, is_active, created_at, updated_at
         "#
     ))
     .bind(id)
-    .bind(req.warehouse_id)
-    .bind(req.location_id)
-    .bind(&req.material_category)
-    .bind(&req.count_frequency)
-    .bind(&req.priority_level)
+    .bind(warehouse_id)
+    .bind(location_id)
+    .bind(&material_category)
+    .bind(&count_frequency)
+    .bind(&priority_level)
     .bind(next_count_date)
     .bind(now)
+    .bind(is_active)
+    .bind(org_id)
     .bind(tenant)
     .fetch_optional(&mut **txn)
     .await;
@@ -817,7 +926,7 @@ pub async fn generate_cycle_count(
     };
 
     // 更新配置的最后盘点日期和下次盘点日期
-    let next_count_date = next_count_from(now, Some(config.count_frequency.as_str()));
+    let next_count_date = next_count_from(now, config.count_frequency.as_deref());
 
     let cfg_updated = sqlx::query(only_own_schema_query!(
         "wms",
@@ -919,7 +1028,15 @@ pub async fn generate_all_cycle_counts(
         WHERE is_active = true AND (next_count_date IS NULL OR next_count_date <= $1)
           AND deleted_at IS NULL
           AND tenant_id = $2::uuid
-        ORDER BY priority_level DESC, next_count_date
+        ORDER BY CASE lower(COALESCE(priority_level, 'normal'))
+                     WHEN 'critical' THEN 0
+                     WHEN 'high' THEN 1
+                     WHEN 'medium' THEN 2
+                     WHEN 'normal' THEN 3
+                     WHEN 'low' THEN 4
+                     ELSE 5
+                 END,
+                 next_count_date NULLS LAST
         "#
     ))
     .bind(now)
@@ -1008,7 +1125,7 @@ pub async fn generate_all_cycle_counts(
             }
         };
 
-        let next_count_date = next_count_from(now, Some(config.count_frequency.as_str()));
+        let next_count_date = next_count_from(now, config.count_frequency.as_deref());
         let cfg_updated = sqlx::query(only_own_schema_query!(
             "wms",
             r#"

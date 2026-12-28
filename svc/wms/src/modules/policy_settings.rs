@@ -474,8 +474,16 @@ pub async fn put_cycle_count_policy(
                 "wms",
                 r#"
                 INSERT INTO wms.cycle_count_configs
-                    (id, tenant_id, organization_id, org_id, warehouse_id, count_frequency, priority_level, material_category, is_active, created_at, updated_at)
-                VALUES ($1, $2::uuid, $2::uuid, $2::uuid, $3, $4, $5, $6, $7, NOW(), NOW())
+                    (id, tenant_id, organization_id, org_id, warehouse_id, count_frequency, priority_level, material_category, is_active, next_count_date, created_at, updated_at)
+                VALUES ($1, $2::uuid, $2::uuid, $2::uuid, $3, $4, $5, $6, $7,
+                        NOW() + CASE lower($4::text)
+                                    WHEN 'daily' THEN interval '1 day'
+                                    WHEN 'weekly' THEN interval '7 days'
+                                    WHEN 'quarterly' THEN interval '90 days'
+                                    WHEN 'yearly' THEN interval '365 days'
+                                    ELSE interval '30 days'
+                                END,
+                        NOW(), NOW())
                 "#
             ))
             .bind(Uuid::new_v4())

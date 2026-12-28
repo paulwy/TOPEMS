@@ -123,13 +123,45 @@ pub struct CycleCountConfig {
     pub warehouse_id: Option<Uuid>,
     pub location_id: Option<Uuid>,
     pub material_category: Option<String>,
-    pub count_frequency: String,
-    pub priority_level: String,
+    /// 以下四个字段在表上同样可空（策略页历史写入没有 next_count_date），按 Option
+    /// 解码并在读取侧兜底，否则一行脏数据就会让整页配置列表 500。
+    pub count_frequency: Option<String>,
+    pub priority_level: Option<String>,
     pub last_count_date: Option<DateTime<Utc>>,
-    pub next_count_date: DateTime<Utc>,
-    pub is_active: bool,
+    pub next_count_date: Option<DateTime<Utc>>,
+    pub is_active: Option<bool>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+}
+
+/// 支持的循环盘点频率，与前端 `count_frequency` 取值域一致。
+pub const COUNT_FREQUENCIES: &[&str] = &["daily", "weekly", "monthly", "quarterly", "yearly"];
+
+/// 频率归一：容错大小写与空白，不在取值域内返回 None（由调用方返回 400）。
+pub fn normalize_count_frequency(raw: &str) -> Option<String> {
+    let f = raw.trim().to_ascii_lowercase();
+    COUNT_FREQUENCIES.contains(&f.as_str()).then_some(f)
+}
+
+/// 优先级反序列化：接受字符串或数字。
+///
+/// 前端 `priority_level` 早期声明成 `number`，直接按 String 解会 422；
+/// 数字原样转字符串，不做语义映射（库里存的就是 text）。
+fn de_optional_priority_level<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+    let raw = Option::<serde_json::Value>::deserialize(deserializer)?;
+    match raw {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::String(s)) => {
+            let s = s.trim().to_ascii_lowercase();
+            Ok(if s.is_empty() { None } else { Some(s) })
+        }
+        Some(serde_json::Value::Number(n)) => Ok(Some(n.to_string())),
+        Some(_) => Err(D::Error::custom("priority_level 只接受字符串或数字")),
+    }
 }
 
 /// 创建循环盘点配置请求
@@ -139,7 +171,20 @@ pub struct CreateCycleCountConfigRequest {
     pub location_id: Option<Uuid>,
     pub material_category: Option<String>,
     pub count_frequency: String,
-    pub priority_level: String,
+    #[serde(default, deserialize_with = "de_optional_priority_level")]
+    pub priority_level: Option<String>,
+}
+
+/// 更新循环盘点配置请求：字段全部可选，未给的沿用库中原值。
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+pub struct UpdateCycleCountConfigRequest {
+    pub warehouse_id: Option<Uuid>,
+    pub location_id: Option<Uuid>,
+    pub material_category: Option<String>,
+    pub count_frequency: Option<String>,
+    #[serde(default, deserialize_with = "de_optional_priority_level")]
+    pub priority_level: Option<String>,
+    pub is_active: Option<bool>,
 }
 
 /// 盘点差异处理记录
@@ -438,11 +483,11 @@ mod tests {
             warehouse_id: Some(Uuid::nil()),
             location_id: Some(Uuid::nil()),
             material_category: Some("category-A".into()),
-            count_frequency: "weekly".into(),
-            priority_level: "high".into(),
+            count_frequency: Some("weekly".into()),
+            priority_level: Some("high".into()),
             last_count_date: Some(Utc::now()),
-            next_count_date: Utc::now(),
-            is_active: true,
+            next_count_date: Some(Utc::now()),
+            is_active: Some(true),
             created_at: Utc::now(),
             updated_at: Utc::now(),
         };
@@ -461,11 +506,11 @@ mod tests {
             warehouse_id: Some(Uuid::nil()),
             location_id: None,
             material_category: None,
-            count_frequency: "monthly".into(),
-            priority_level: "low".into(),
+            count_frequency: Some("monthly".into()),
+            priority_level: Some("low".into()),
             last_count_date: None,
-            next_count_date: Utc::now(),
-            is_active: false,
+            next_count_date: Some(Utc::now()),
+            is_active: Some(false),
             created_at: Utc::now(),
             updated_at: Utc::now(),
         };
@@ -483,7 +528,7 @@ mod tests {
             location_id: Some(Uuid::nil()),
             material_category: Some("cat-1".into()),
             count_frequency: "daily".into(),
-            priority_level: "medium".into(),
+            priority_level: Some("medium".into()),
         };
         let v = serde_json::to_value(&req).unwrap();
         let back: CreateCycleCountConfigRequest = serde_json::from_value(v.clone()).unwrap();
@@ -498,12 +543,43 @@ mod tests {
             location_id: None,
             material_category: None,
             count_frequency: "quarterly".into(),
-            priority_level: "normal".into(),
+            priority_level: Some("normal".into()),
         };
         let v = serde_json::to_value(&req).unwrap();
         let back: CreateCycleCountConfigRequest = serde_json::from_value(v).unwrap();
         assert!(back.location_id.is_none());
         assert!(back.material_category.is_none());
+    }
+
+    #[test]
+    fn create_cycle_count_config_request_accepts_numeric_priority() {
+        let req: CreateCycleCountConfigRequest = serde_json::from_value(serde_json::json!({
+            "warehouse_id": Uuid::nil(),
+            "count_frequency": "weekly",
+            "priority_level": 2
+        }))
+        .unwrap();
+        assert_eq!(req.priority_level.as_deref(), Some("2"));
+    }
+
+    #[test]
+    fn create_cycle_count_config_request_priority_optional() {
+        let req: CreateCycleCountConfigRequest = serde_json::from_value(serde_json::json!({
+            "warehouse_id": Uuid::nil(),
+            "count_frequency": "weekly"
+        }))
+        .unwrap();
+        assert!(req.priority_level.is_none());
+    }
+
+    #[test]
+    fn normalize_count_frequency_normalizes_and_rejects_unknown() {
+        assert_eq!(
+            normalize_count_frequency("  WEEKLY ").as_deref(),
+            Some("weekly")
+        );
+        assert!(normalize_count_frequency("hourly").is_none());
+        assert!(normalize_count_frequency("").is_none());
     }
 
     #[test]
