@@ -252,13 +252,15 @@ async fn insert_bidirectional_friends(
 ) -> ImResult<()> {
     sqlx::query(
         "INSERT INTO communication.im_friends (tenant_id, user_id, friend_user_id)
-         VALUES ($1, $2, $3), ($1, $3, $2)
+         VALUES ($1, $2, $3), ($1, $4, $5)
          ON CONFLICT (tenant_id, user_id, friend_user_id) WHERE deleted_at IS NULL
          DO NOTHING",
     )
     .bind(tenant_id)
     .bind(user_a)
     .bind(user_b)
+    .bind(user_b)
+    .bind(user_a)
     .execute(&mut *conn)
     .await
     .map_err(db_err)?;

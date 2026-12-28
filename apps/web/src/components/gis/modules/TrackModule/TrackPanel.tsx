@@ -408,7 +408,7 @@ const TrackPanel: React.FC<TrackPanelProps> = ({ devicePoints, onClose }) => {
                       {currentTrack.points.slice(0, 50).map((point, index) => (
                         <tr
                           key={index}
-                          style={{ borderBottom: '1px solid var(--mui-palette-grey-100)' }}
+                          style={{ borderBottom: '1px solid var(--divider)' }}
                         >
                           <td
                             style={{
@@ -421,7 +421,7 @@ const TrackPanel: React.FC<TrackPanelProps> = ({ devicePoints, onClose }) => {
                           <td
                             style={{
                               padding: `${designTokens.spacing.sm}px 12px`,
-                              color: 'var(--mui-palette-text-secondary)',
+                              color: 'var(--text-secondary)',
                             }}
                           >
                             {new Date(point.timestamp).toLocaleTimeString()}
@@ -439,7 +439,7 @@ const TrackPanel: React.FC<TrackPanelProps> = ({ devicePoints, onClose }) => {
                           <td
                             style={{
                               padding: `${designTokens.spacing.sm}px 12px`,
-                              color: 'var(--mui-palette-text-secondary)',
+                              color: 'var(--text-secondary)',
                             }}
                           >
                             {point.speed?.toFixed(1) || '-'} km/h

@@ -55,7 +55,7 @@ const ColorSwatch = ({
         transition: 'transform 0.15s ease, box-shadow 0.15s ease',
         '&:hover': {
           transform: 'translateY(-2px)',
-          boxShadow: 3,
+          boxShadow: 'var(--elevation-card-hover)',
         },
         fontSize: '0.75rem',
         fontFamily: 'monospace',

@@ -124,7 +124,7 @@ const Toast = ({ id, title, message, type, duration, action, removeNotification 
         padding: `${designTokens.spacing.md} ${designTokens.spacing.md}px`,
         borderRadius: 'md',
         border: '1px solid',
-        boxShadow: designTokens.shadows.lg,
+        boxShadow: 'var(--elevation-panel)',
         transition: 'all 0.3s ease',
         animation: 'slideIn 0.3s ease',
         backgroundColor: styles.backgroundColor,

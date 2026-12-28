@@ -180,7 +180,7 @@ impl TicketService {
 
     pub async fn get_ticket(
         &self,
-        _tenant_id: Uuid,
+        tenant_id: Uuid,
         ticket_id: Uuid,
         txn_arc: &RlsTxnCell,
     ) -> Result<Ticket, sqlx::Error> {
@@ -195,10 +195,11 @@ impl TicketService {
                    source_service, source_business_id, assignee_id, reporter_id, sla_due_at,
                    resolved_at, closed_at, created_at, updated_at, tags, metadata
             FROM ticket.core_tickets
-            WHERE id = $1
+            WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
             "#,
         )
         .bind(ticket_id)
+        .bind(tenant_id)
         .fetch_one(&mut scope)
         .await?;
 
@@ -228,20 +229,23 @@ impl TicketService {
                    source_service, source_business_id, assignee_id, reporter_id, sla_due_at,
                    resolved_at, closed_at, created_at, updated_at, tags, metadata
             FROM ticket.core_tickets
-              WHERE ($1::text IS NULL OR status = $1)
-              AND ($2::text IS NULL OR severity = $2)
-              AND ($3::text IS NULL OR ticket_type = $3)
-              AND ($4::uuid IS NULL OR assignee_id = $4)
-              AND ($5::uuid IS NULL OR reporter_id = $5)
-              AND ($6::text IS NULL OR source_service = $6)
-              AND ($7::text IS NULL OR source_business_id = $7)
-              AND ($8::bool IS NULL OR (sla_due_at IS NOT NULL AND sla_due_at < NOW() AND status NOT IN ('resolved', 'closed', 'cancelled')) = $8)
-              AND ($9::text IS NULL OR ticket_no ILIKE '%' || $9 || '%' OR title ILIKE '%' || $9 || '%'
-                   OR description ILIKE '%' || $9 || '%')
+              WHERE tenant_id = $1
+              AND deleted_at IS NULL
+              AND ($2::text IS NULL OR status = $2)
+              AND ($3::text IS NULL OR severity = $3)
+              AND ($4::text IS NULL OR ticket_type = $4)
+              AND ($5::uuid IS NULL OR assignee_id = $5)
+              AND ($6::uuid IS NULL OR reporter_id = $6)
+              AND ($7::text IS NULL OR source_service = $7)
+              AND ($8::text IS NULL OR source_business_id = $8)
+              AND ($9::bool IS NULL OR (sla_due_at IS NOT NULL AND sla_due_at < NOW() AND status NOT IN ('resolved', 'closed', 'cancelled')) = $9)
+              AND ($10::text IS NULL OR ticket_no ILIKE '%' || $10 || '%' OR title ILIKE '%' || $10 || '%'
+                   OR description ILIKE '%' || $10 || '%')
             ORDER BY created_at DESC
-            LIMIT $10 OFFSET $11
+            LIMIT $11 OFFSET $12
             "#,
         )
+        .bind(tenant_id)
         .bind(&query.status)
         .bind(&query.severity)
         .bind(&query.ticket_type)
@@ -261,6 +265,7 @@ impl TicketService {
             SELECT COUNT(*)
             FROM ticket.core_tickets
             WHERE tenant_id = $1
+              AND deleted_at IS NULL
               AND ($2::text IS NULL OR status = $2)
               AND ($3::text IS NULL OR severity = $3)
               AND ($4::text IS NULL OR ticket_type = $4)
@@ -338,7 +343,7 @@ impl TicketService {
         };
         let mut scope = self.db.scope_with(txn).await?;
 
-        sqlx::query(
+        let updated = sqlx::query(
             r#"
             UPDATE ticket.core_tickets SET
               title = COALESCE($1, title),
@@ -368,6 +373,11 @@ impl TicketService {
         .bind(tenant_id)
         .execute(&mut scope)
         .await?;
+        // 影响行数为 0 说明工单在读取后被并发删除/改租户，不能当作更新成功返回旧快照。
+        if updated.rows_affected() == 0 {
+            let _ = scope.rollback().await;
+            return Err(TopemsError::ResourceNotFound("工单不存在".to_string()));
+        }
 
         if let Some(new_status) = &req.status {
             if new_status != &existing.status {
@@ -427,15 +437,28 @@ impl TicketService {
         user_name: Option<String>,
         req: AddCommentRequest,
         txn_arc: &RlsTxnCell,
-    ) -> Result<TicketComment, sqlx::Error> {
+    ) -> Result<TicketComment, TopemsError> {
         let comment_id = Uuid::new_v4();
         let now = Utc::now();
         let is_internal = req.is_internal.unwrap_or(false);
         let mut guard = txn_arc.lock().await;
         let Some(txn) = guard.as_mut() else {
-            return Err(sqlx::Error::Protocol("RLS 事务缺失：请求事务未注入".into()));
+            return Err(sqlx::Error::Protocol("RLS 事务缺失：请求事务未注入".into()).into());
         };
         let mut scope = self.db.scope_with(txn).await?;
+
+        // 旧实现先插评论再 UPDATE 工单，工单不存在/跨租户时会留下孤儿评论并返回 200。
+        let ticket_exists: Option<Uuid> = sqlx::query_scalar(
+            "SELECT id FROM ticket.core_tickets WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+        )
+        .bind(ticket_id)
+        .bind(tenant_id)
+        .fetch_optional(&mut scope)
+        .await?;
+        if ticket_exists.is_none() {
+            let _ = scope.rollback().await;
+            return Err(TopemsError::ResourceNotFound("工单不存在".to_string()));
+        }
 
         sqlx::query(
             r#"
@@ -481,7 +504,7 @@ impl TicketService {
 
     pub async fn list_comments(
         &self,
-        _tenant_id: Uuid,
+        tenant_id: Uuid,
         ticket_id: Uuid,
         txn_arc: &RlsTxnCell,
     ) -> Result<Vec<TicketComment>, sqlx::Error> {
@@ -494,11 +517,12 @@ impl TicketService {
             r#"
             SELECT id, ticket_id, tenant_id, user_id, user_name, content, is_internal, created_at
             FROM ticket.core_ticket_comments
-            WHERE ticket_id = $1
+            WHERE ticket_id = $1 AND tenant_id = $2
             ORDER BY created_at ASC
             "#,
         )
         .bind(ticket_id)
+        .bind(tenant_id)
         .fetch_all(&mut scope)
         .await?;
 
@@ -508,7 +532,7 @@ impl TicketService {
 
     pub async fn list_activities(
         &self,
-        _tenant_id: Uuid,
+        tenant_id: Uuid,
         ticket_id: Uuid,
         txn_arc: &RlsTxnCell,
     ) -> Result<Vec<TicketActivity>, sqlx::Error> {
@@ -521,11 +545,12 @@ impl TicketService {
             r#"
             SELECT id, ticket_id, tenant_id, user_id, action, from_value, to_value, created_at
             FROM ticket.core_ticket_activities
-            WHERE ticket_id = $1
+            WHERE ticket_id = $1 AND tenant_id = $2
             ORDER BY created_at ASC
             "#,
         )
         .bind(ticket_id)
+        .bind(tenant_id)
         .fetch_all(&mut scope)
         .await?;
 
@@ -592,42 +617,43 @@ impl TicketService {
             return Err(sqlx::Error::Protocol("RLS 事务缺失：请求事务未注入".into()));
         };
         let mut scope = self.db.scope_with(txn).await?;
-        let total: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM ticket.core_tickets WHERE tenant_id = $1")
-                .bind(tenant_id)
-                .fetch_one(&mut scope)
-                .await?;
+        let total: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM ticket.core_tickets WHERE tenant_id = $1 AND deleted_at IS NULL",
+        )
+        .bind(tenant_id)
+        .fetch_one(&mut scope)
+        .await?;
 
         let open: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM ticket.core_tickets WHERE tenant_id = $1 AND status = 'open'",
+            "SELECT COUNT(*) FROM ticket.core_tickets WHERE tenant_id = $1 AND deleted_at IS NULL AND status = 'open'",
         )
         .bind(tenant_id)
         .fetch_one(&mut scope)
         .await?;
 
         let in_progress: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM ticket.core_tickets WHERE tenant_id = $1 AND status = 'in_progress'",
+            "SELECT COUNT(*) FROM ticket.core_tickets WHERE tenant_id = $1 AND deleted_at IS NULL AND status = 'in_progress'",
         )
         .bind(tenant_id)
         .fetch_one(&mut scope)
         .await?;
 
         let pending: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM ticket.core_tickets WHERE tenant_id = $1 AND status = 'pending'",
+            "SELECT COUNT(*) FROM ticket.core_tickets WHERE tenant_id = $1 AND deleted_at IS NULL AND status = 'pending'",
         )
         .bind(tenant_id)
         .fetch_one(&mut scope)
         .await?;
 
         let resolved: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM ticket.core_tickets WHERE tenant_id = $1 AND status = 'resolved'",
+            "SELECT COUNT(*) FROM ticket.core_tickets WHERE tenant_id = $1 AND deleted_at IS NULL AND status = 'resolved'",
         )
         .bind(tenant_id)
         .fetch_one(&mut scope)
         .await?;
 
         let closed: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM ticket.core_tickets WHERE tenant_id = $1 AND status IN ('closed', 'cancelled')",
+            "SELECT COUNT(*) FROM ticket.core_tickets WHERE tenant_id = $1 AND deleted_at IS NULL AND status IN ('closed', 'cancelled')",
         )
         .bind(tenant_id)
         .fetch_one(&mut scope)
@@ -636,7 +662,7 @@ impl TicketService {
         let sla_breached: i64 = sqlx::query_scalar(
             r#"
             SELECT COUNT(*) FROM ticket.core_tickets
-            WHERE tenant_id = $1
+            WHERE tenant_id = $1 AND deleted_at IS NULL
               AND sla_due_at IS NOT NULL
               AND sla_due_at < NOW()
               AND status NOT IN ('resolved', 'closed', 'cancelled')
@@ -647,7 +673,7 @@ impl TicketService {
         .await?;
 
         let severity_rows = sqlx::query(
-            "SELECT severity, COUNT(*) AS cnt FROM ticket.core_tickets WHERE tenant_id = $1 GROUP BY severity",
+            "SELECT severity, COUNT(*) AS cnt FROM ticket.core_tickets WHERE tenant_id = $1 AND deleted_at IS NULL GROUP BY severity",
         )
         .bind(tenant_id)
         .fetch_all(&mut scope)
@@ -661,7 +687,7 @@ impl TicketService {
             .collect();
 
         let type_rows = sqlx::query(
-            "SELECT ticket_type, COUNT(*) AS cnt FROM ticket.core_tickets WHERE tenant_id = $1 GROUP BY ticket_type",
+            "SELECT ticket_type, COUNT(*) AS cnt FROM ticket.core_tickets WHERE tenant_id = $1 AND deleted_at IS NULL GROUP BY ticket_type",
         )
         .bind(tenant_id)
         .fetch_all(&mut scope)
@@ -675,7 +701,7 @@ impl TicketService {
             .collect();
 
         let source_rows = sqlx::query(
-            "SELECT source_service, COUNT(*) AS cnt FROM ticket.core_tickets WHERE tenant_id = $1 GROUP BY source_service",
+            "SELECT source_service, COUNT(*) AS cnt FROM ticket.core_tickets WHERE tenant_id = $1 AND deleted_at IS NULL GROUP BY source_service",
         )
         .bind(tenant_id)
         .fetch_all(&mut scope)
@@ -762,8 +788,10 @@ pub async fn list_tickets_handler(
     Query(query): Query<TicketQuery>,
 ) -> ApiResponse<TicketListResponse> {
     let service = TicketService::new(db);
-    let tenant_id =
-        Uuid::parse_str(claims.tenant_id.as_deref().unwrap_or("")).unwrap_or_else(|_| Uuid::nil());
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
 
     match service.list_tickets(tenant_id, query, &txn_arc).await {
         Ok(list) => ApiResponse::success(list, "查询成功"),
@@ -791,8 +819,10 @@ pub async fn get_ticket_handler(
     Path(id): Path<Uuid>,
 ) -> ApiResponse<Ticket> {
     let service = TicketService::new(db);
-    let tenant_id =
-        Uuid::parse_str(claims.tenant_id.as_deref().unwrap_or("")).unwrap_or_else(|_| Uuid::nil());
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
 
     match service.get_ticket(tenant_id, id, &txn_arc).await {
         Ok(ticket) => ApiResponse::success(ticket, "查询成功"),
@@ -840,6 +870,8 @@ pub async fn update_ticket_handler(
         Err(TopemsError::ValidationFailed(msg)) => ApiResponse::bad_request(&msg),
         // 假 UUID 探测：get_ticket 走 fetch_one RowNotFound → 记录不存在 → 404
         Err(TopemsError::DatabaseRecordNotFound(_)) => ApiResponse::not_found("工单不存在"),
+        // 并发删除是正常竞态，同样回 404，别让它落到 internal 变 500
+        Err(TopemsError::ResourceNotFound(msg)) => ApiResponse::not_found(&msg),
         Err(e) => ApiResponse::from(TopemsError::internal("更新工单失败", e)),
     }
 }
@@ -917,6 +949,7 @@ pub async fn add_comment_handler(
         .await
     {
         Ok(comment) => ApiResponse::success(comment, "评论已添加"),
+        Err(TopemsError::ResourceNotFound(msg)) => ApiResponse::not_found(&msg),
         Err(e) => ApiResponse::from(TopemsError::internal("添加评论失败", e)),
     }
 }
@@ -941,8 +974,10 @@ pub async fn list_comments_handler(
     Path(id): Path<Uuid>,
 ) -> ApiResponse<Vec<TicketComment>> {
     let service = TicketService::new(db);
-    let tenant_id =
-        Uuid::parse_str(claims.tenant_id.as_deref().unwrap_or("")).unwrap_or_else(|_| Uuid::nil());
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
 
     match service.list_comments(tenant_id, id, &txn_arc).await {
         Ok(list) => ApiResponse::success(list, "查询成功"),
@@ -970,8 +1005,10 @@ pub async fn list_activities_handler(
     Path(id): Path<Uuid>,
 ) -> ApiResponse<Vec<TicketActivity>> {
     let service = TicketService::new(db);
-    let tenant_id =
-        Uuid::parse_str(claims.tenant_id.as_deref().unwrap_or("")).unwrap_or_else(|_| Uuid::nil());
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
 
     match service.list_activities(tenant_id, id, &txn_arc).await {
         Ok(list) => ApiResponse::success(list, "查询成功"),
@@ -997,8 +1034,10 @@ pub async fn get_stats_handler(
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<TicketStats> {
     let service = TicketService::new(db);
-    let tenant_id =
-        Uuid::parse_str(claims.tenant_id.as_deref().unwrap_or("")).unwrap_or_else(|_| Uuid::nil());
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
 
     match service.get_stats(tenant_id, &txn_arc).await {
         Ok(stats) => ApiResponse::success(stats, "查询成功"),
@@ -1029,8 +1068,10 @@ pub async fn get_ticket_sla_handler(
 ) -> ApiResponse<TicketSlaInfo> {
     let ticket_service = TicketService::new(db.clone());
     let sla_service = TicketSlaService::new(db.clone());
-    let tenant_id =
-        Uuid::parse_str(claims.tenant_id.as_deref().unwrap_or("")).unwrap_or_else(|_| Uuid::nil());
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
 
     let ticket = match ticket_service.get_ticket(tenant_id, id, &txn_arc).await {
         Ok(t) => t,
@@ -1210,11 +1251,19 @@ pub struct SlaMatchQuery {
 pub async fn get_default_sla_policy_handler(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
+    Extension(claims): Extension<Claims>,
     headers: HeaderMap,
 ) -> ApiResponse<TicketSlaPolicy> {
     let service = TicketSlaService::new(db);
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
     let locale = Locale::from_headers(&headers).as_sql();
-    match service.get_default_policy(locale, &txn_arc).await {
+    match service
+        .get_default_policy(tenant_id, locale, &txn_arc)
+        .await
+    {
         Ok(Some(policy)) => ApiResponse::success(policy, "查询成功"),
         Ok(None) => ApiResponse::not_found("未配置默认 SLA 策略"),
         Err(e) => ApiResponse::from(TopemsError::internal("查询默认SLA策略失败", e)),
@@ -1239,13 +1288,19 @@ pub async fn get_default_sla_policy_handler(
 pub async fn match_sla_policy_handler(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
+    Extension(claims): Extension<Claims>,
     headers: HeaderMap,
     Query(q): Query<SlaMatchQuery>,
 ) -> ApiResponse<TicketSlaPolicy> {
     let service = TicketSlaService::new(db);
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
     let locale = Locale::from_headers(&headers).as_sql();
     match service
         .match_policy_for_criteria(
+            tenant_id,
             q.ticket_type.as_deref(),
             q.severity.as_deref(),
             locale,
@@ -1448,9 +1503,13 @@ pub async fn create_automation_rule_handler(
 pub async fn list_automation_rules_handler(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     headers: HeaderMap,
 ) -> ApiResponse<Vec<AutomationRule>> {
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
     let locale = Locale::from_headers(&headers).as_sql();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -1465,9 +1524,10 @@ pub async fn list_automation_rules_handler(
     };
     match sqlx::query_as::<_, AutomationRule>(
         "SELECT id, tenant_id, CASE WHEN $1 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, description, condition_field, condition_value, action_type, action_value, priority, enabled, created_at, updated_at
-         FROM ticket.ticket_automation_rules ORDER BY priority ASC, created_at ASC",
+         FROM ticket.ticket_automation_rules WHERE tenant_id = $2 ORDER BY priority ASC, created_at ASC",
     )
     .bind(locale)
+    .bind(tenant_id)
     .fetch_all(&mut scope)
     .await
     {
@@ -1498,10 +1558,14 @@ pub async fn list_automation_rules_handler(
 pub async fn get_automation_rule_handler(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     headers: HeaderMap,
 ) -> ApiResponse<AutomationRule> {
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
     let locale = Locale::from_headers(&headers).as_sql();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -1516,10 +1580,11 @@ pub async fn get_automation_rule_handler(
     };
     match sqlx::query_as::<_, AutomationRule>(
         "SELECT id, tenant_id, CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, description, condition_field, condition_value, action_type, action_value, priority, enabled, created_at, updated_at
-         FROM ticket.ticket_automation_rules WHERE id = $1",
+         FROM ticket.ticket_automation_rules WHERE id = $1 AND tenant_id = $3",
     )
     .bind(id)
     .bind(locale)
+    .bind(tenant_id)
     .fetch_optional(&mut scope)
     .await
     {
@@ -1759,8 +1824,10 @@ pub async fn list_knowledge_articles_handler(
     Extension(claims): Extension<Claims>,
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> ApiResponse<Vec<KnowledgeArticle>> {
-    let _tenant_id =
-        Uuid::parse_str(claims.tenant_id.as_deref().unwrap_or("")).unwrap_or_else(|_| Uuid::nil());
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
     let q = params.get("q").cloned().unwrap_or_default();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -1775,8 +1842,9 @@ pub async fn list_knowledge_articles_handler(
     };
     let articles = match sqlx::query_as::<_, KnowledgeArticle>(
         "SELECT id, tenant_id, title, content, category, keywords, created_at, updated_at
-         FROM ticket.ticket_knowledge_articles ORDER BY updated_at DESC",
+         FROM ticket.ticket_knowledge_articles WHERE tenant_id = $1 ORDER BY updated_at DESC",
     )
+    .bind(tenant_id)
     .fetch_all(&mut scope)
     .await
     {
@@ -1827,8 +1895,10 @@ pub async fn get_knowledge_article_handler(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<KnowledgeArticle> {
-    let _tenant_id =
-        Uuid::parse_str(claims.tenant_id.as_deref().unwrap_or("")).unwrap_or_else(|_| Uuid::nil());
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::internal(
@@ -1842,9 +1912,10 @@ pub async fn get_knowledge_article_handler(
     };
     match sqlx::query_as::<_, KnowledgeArticle>(
         "SELECT id, tenant_id, title, content, category, keywords, created_at, updated_at
-         FROM ticket.ticket_knowledge_articles WHERE id = $1",
+         FROM ticket.ticket_knowledge_articles WHERE id = $1 AND tenant_id = $2",
     )
     .bind(id)
+    .bind(tenant_id)
     .fetch_optional(&mut scope)
     .await
     {
@@ -2176,9 +2247,13 @@ pub async fn delete_comment_handler(
 pub async fn get_activity_handler(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Path((ticket_id, activity_id)): Path<(Uuid, Uuid)>,
 ) -> ApiResponse<TicketActivity> {
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::internal(
@@ -2193,10 +2268,11 @@ pub async fn get_activity_handler(
     match sqlx::query_as::<_, TicketActivity>(
         "SELECT id, ticket_id, tenant_id, user_id, action, from_value, to_value, created_at \
          FROM ticket.core_ticket_activities \
-         WHERE id = $1 AND ticket_id = $2",
+         WHERE id = $1 AND ticket_id = $2 AND tenant_id = $3",
     )
     .bind(activity_id)
     .bind(ticket_id)
+    .bind(tenant_id)
     .fetch_optional(&mut scope)
     .await
     {
@@ -2284,39 +2360,71 @@ pub async fn assign_ticket_handler(
             other => ApiResponse::from(TopemsError::internal("查询工单失败", other)),
         };
     }
-    let assignee_id = body
+    // 旧实现：body 里没有合法 assignee_id 时整段 if-let 跳过，接口仍返回 200「工单已指派」，
+    // 实际什么都没改。改为显式 400。
+    let Some(assignee_id) = body
         .get("assignee_id")
         .and_then(|v| v.as_str())
-        .and_then(|s| Uuid::parse_str(s).ok());
-    if let Some(a) = assignee_id {
-        let mut guard = txn_arc.lock().await;
-        let Some(txn) = guard.as_mut() else {
-            return ApiResponse::from(TopemsError::internal(
-                "数据库事务上下文缺失",
-                "请求事务未注入",
-            ));
-        };
-        let mut scope = match db.scope_with(txn).await {
-            Ok(s) => s,
-            Err(e) => return ApiResponse::from(TopemsError::internal("数据库连接失败", e)),
-        };
-        if let Err(e) = sqlx::query(
-            "UPDATE ticket.core_tickets SET assignee_id = $1, updated_at = $2 \
-             WHERE id = $3 AND tenant_id = $4",
-        )
-        .bind(a)
-        .bind(Utc::now())
-        .bind(id)
-        .bind(tenant_id)
-        .execute(&mut scope)
-        .await
-        {
+        .and_then(|s| Uuid::parse_str(s).ok())
+    else {
+        return ApiResponse::bad_request("assignee_id 缺失或不是合法 UUID");
+    };
+    let operator_id = Uuid::parse_str(&claims.sub).ok();
+    let now = Utc::now();
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::internal(
+            "数据库事务上下文缺失",
+            "请求事务未注入",
+        ));
+    };
+    let mut scope = match db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("数据库连接失败", e)),
+    };
+    let updated = match sqlx::query(
+        "UPDATE ticket.core_tickets SET assignee_id = $1, updated_at = $2 \
+         WHERE id = $3 AND tenant_id = $4",
+    )
+    .bind(assignee_id)
+    .bind(now)
+    .bind(id)
+    .bind(tenant_id)
+    .execute(&mut scope)
+    .await
+    {
+        Ok(r) => r,
+        Err(e) => {
             let _ = scope.rollback().await;
             return ApiResponse::from(TopemsError::internal("指派工单失败", e));
         }
-        if let Err(e) = scope.commit().await {
-            return ApiResponse::from(TopemsError::internal("提交失败", e));
-        }
+    };
+    if updated.rows_affected() == 0 {
+        let _ = scope.rollback().await;
+        return ApiResponse::not_found("工单不存在");
+    }
+    // 与 update_ticket 保持一致：指派也要落一条 assigned 活动，否则时间线缺这段历史。
+    if let Err(e) = sqlx::query(
+        r#"INSERT INTO ticket.core_ticket_activities
+             (id, ticket_id, tenant_id, user_id, action, from_value, to_value, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)"#,
+    )
+    .bind(Uuid::new_v4())
+    .bind(id)
+    .bind(tenant_id)
+    .bind(operator_id)
+    .bind("assigned")
+    .bind(None::<String>)
+    .bind(assignee_id.to_string())
+    .bind(now)
+    .execute(&mut scope)
+    .await
+    {
+        let _ = scope.rollback().await;
+        return ApiResponse::from(TopemsError::internal("记录指派活动失败", e));
+    }
+    if let Err(e) = scope.commit().await {
+        return ApiResponse::from(TopemsError::internal("提交失败", e));
     }
     match service.get_ticket(tenant_id, id, &txn_arc).await {
         Ok(t) => ApiResponse::success(t, "工单已指派"),
@@ -2369,10 +2477,12 @@ pub async fn resolve_ticket_handler(
         Ok(s) => s,
         Err(e) => return ApiResponse::from(TopemsError::internal("数据库连接失败", e)),
     };
-    if let Err(e) = sqlx::query(
+    // 已终结的工单再 resolve 会被静默改写状态，时间线也无记录；这里加状态守卫并落活动。
+    let resolved = match sqlx::query(
         "UPDATE ticket.core_tickets SET status = 'resolved', \
          resolved_at = COALESCE(resolved_at, $1), updated_at = $1 \
-         WHERE id = $2 AND tenant_id = $3",
+         WHERE id = $2 AND tenant_id = $3 \
+           AND status NOT IN ('resolved', 'closed', 'cancelled')",
     )
     .bind(now)
     .bind(id)
@@ -2380,8 +2490,33 @@ pub async fn resolve_ticket_handler(
     .execute(&mut scope)
     .await
     {
+        Ok(r) => r,
+        Err(e) => {
+            let _ = scope.rollback().await;
+            return ApiResponse::from(TopemsError::internal("解决工单失败", e));
+        }
+    };
+    if resolved.rows_affected() == 0 {
         let _ = scope.rollback().await;
-        return ApiResponse::from(TopemsError::internal("解决工单失败", e));
+        return ApiResponse::bad_request("工单已解决/关闭/取消，不能重复解决");
+    }
+    if let Err(e) = sqlx::query(
+        r#"INSERT INTO ticket.core_ticket_activities
+             (id, ticket_id, tenant_id, user_id, action, to_value, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)"#,
+    )
+    .bind(Uuid::new_v4())
+    .bind(id)
+    .bind(tenant_id)
+    .bind(Uuid::parse_str(&claims.sub).ok())
+    .bind("resolved")
+    .bind("resolved")
+    .bind(now)
+    .execute(&mut scope)
+    .await
+    {
+        let _ = scope.rollback().await;
+        return ApiResponse::from(TopemsError::internal("记录解决活动失败", e));
     }
     if let Err(e) = scope.commit().await {
         return ApiResponse::from(TopemsError::internal("提交失败", e));
@@ -2419,11 +2554,18 @@ pub async fn close_ticket_handler(
         Ok(t) => t,
         Err(resp) => return resp,
     };
-    if let Err(e) = service.get_ticket(tenant_id, id, &txn_arc).await {
-        return match e {
-            sqlx::Error::RowNotFound => ApiResponse::not_found("工单不存在"),
-            other => ApiResponse::from(TopemsError::internal("查询工单失败", other)),
-        };
+    // 关闭是不可逆动作：先按当前状态给出准确原因（已关闭 / 已取消），下面的 SQL 再兜一次并发。
+    // 只排除 closed 会让 cancelled 的工单被静默改写为 closed，与该守卫的初衷相反。
+    let current = match service.get_ticket(tenant_id, id, &txn_arc).await {
+        Ok(t) => t,
+        Err(sqlx::Error::RowNotFound) => return ApiResponse::not_found("工单不存在"),
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询工单失败", e)),
+    };
+    if current.status == "closed" {
+        return ApiResponse::bad_request("工单已关闭，不能重复关闭");
+    }
+    if current.status == "cancelled" {
+        return ApiResponse::bad_request("工单已取消，不能关闭");
     }
     let now = Utc::now();
     let mut guard = txn_arc.lock().await;
@@ -2437,10 +2579,11 @@ pub async fn close_ticket_handler(
         Ok(s) => s,
         Err(e) => return ApiResponse::from(TopemsError::internal("数据库连接失败", e)),
     };
-    if let Err(e) = sqlx::query(
+    // 与 resolve / batch_close 口径对齐：已关闭与已取消都拒绝，只允许关掉 open 系与 resolved 的工单。
+    let closed = match sqlx::query(
         "UPDATE ticket.core_tickets SET status = 'closed', \
          closed_at = COALESCE(closed_at, $1), updated_at = $1 \
-         WHERE id = $2 AND tenant_id = $3",
+         WHERE id = $2 AND tenant_id = $3 AND status NOT IN ('closed', 'cancelled')",
     )
     .bind(now)
     .bind(id)
@@ -2448,8 +2591,34 @@ pub async fn close_ticket_handler(
     .execute(&mut scope)
     .await
     {
+        Ok(r) => r,
+        Err(e) => {
+            let _ = scope.rollback().await;
+            return ApiResponse::from(TopemsError::internal("关闭工单失败", e));
+        }
+    };
+    if closed.rows_affected() == 0 {
         let _ = scope.rollback().await;
-        return ApiResponse::from(TopemsError::internal("关闭工单失败", e));
+        // 并发场景：上面读到状态后又被别的请求关掉/取消，这里只剩「状态已变」一种可能。
+        return ApiResponse::bad_request("工单状态已变更（已关闭或已取消），请刷新后重试");
+    }
+    if let Err(e) = sqlx::query(
+        r#"INSERT INTO ticket.core_ticket_activities
+             (id, ticket_id, tenant_id, user_id, action, to_value, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)"#,
+    )
+    .bind(Uuid::new_v4())
+    .bind(id)
+    .bind(tenant_id)
+    .bind(Uuid::parse_str(&claims.sub).ok())
+    .bind("closed")
+    .bind("closed")
+    .bind(now)
+    .execute(&mut scope)
+    .await
+    {
+        let _ = scope.rollback().await;
+        return ApiResponse::from(TopemsError::internal("记录关闭活动失败", e));
     }
     if let Err(e) = scope.commit().await {
         return ApiResponse::from(TopemsError::internal("提交失败", e));
@@ -2558,8 +2727,12 @@ pub async fn calculate_ticket_sla_handler(
 pub async fn dashboard_summary_handler(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
 ) -> ApiResponse<serde_json::Value> {
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::internal(
@@ -2571,50 +2744,51 @@ pub async fn dashboard_summary_handler(
         Ok(s) => s,
         Err(e) => return ApiResponse::from(TopemsError::internal("数据库连接失败", e)),
     };
-    let rows = match sqlx::query(
-        "SELECT status, count(*)::bigint AS c FROM ticket.core_tickets \
-         WHERE deleted_at IS NULL GROUP BY status",
+    // 旧实现按状态 GROUP BY 后把「全量 resolved / closed」当成「今日」，并把
+    // sla_breached / avg_resolution_hours / new_this_week 直接写死 0；这里逐项按
+    // 真实口径计算：resolved_at / closed_at / created_at / sla_due_at 各自落到对应窗口。
+    let row = match sqlx::query(
+        "SELECT jsonb_build_object( \
+           'total', COUNT(*), \
+           'open', COUNT(*) FILTER (WHERE status = 'open'), \
+           'in_progress', COUNT(*) FILTER (WHERE status = 'in_progress'), \
+           'pending', COUNT(*) FILTER (WHERE status = 'pending'), \
+           'resolved_today', COUNT(*) FILTER (WHERE status = 'resolved' AND resolved_at::date = CURRENT_DATE), \
+           'closed_today', COUNT(*) FILTER (WHERE status = 'closed' AND closed_at::date = CURRENT_DATE), \
+           'sla_breached', COUNT(*) FILTER (WHERE sla_due_at IS NOT NULL AND sla_due_at < NOW() \
+                                            AND status NOT IN ('resolved', 'closed', 'cancelled')), \
+           'avg_resolution_hours', COALESCE(ROUND(AVG(EXTRACT(EPOCH FROM (resolved_at - created_at)) / 3600.0)::numeric, 1), 0), \
+           'avg_response_hours', COALESCE(( \
+             SELECT ROUND(AVG(EXTRACT(EPOCH FROM (first_response_at - created_at)) / 3600.0)::numeric, 1) \
+             FROM ( \
+               SELECT t.created_at, MIN(c.created_at) AS first_response_at \
+               FROM ticket.core_tickets t \
+               JOIN ticket.core_ticket_comments c ON t.id = c.ticket_id \
+               WHERE t.tenant_id = $1 AND t.deleted_at IS NULL \
+                 AND c.user_id <> t.reporter_id \
+               GROUP BY t.id, t.created_at \
+             ) fr \
+           ), 0), \
+           'new_this_week', COUNT(*) FILTER (WHERE created_at >= date_trunc('week', NOW())), \
+           'resolved_this_week', COUNT(*) FILTER (WHERE resolved_at >= date_trunc('week', NOW())) \
+         ) AS summary \
+         FROM ticket.core_tickets WHERE tenant_id = $1 AND deleted_at IS NULL",
     )
-    .fetch_all(&mut scope)
+    .bind(tenant_id)
+    .fetch_one(&mut scope)
     .await
     {
-        Ok(rows) => {
+        Ok(row) => {
             let _ = scope.commit().await;
-            rows
+            row
         }
         Err(e) => {
             let _ = scope.rollback().await;
             return ApiResponse::from(TopemsError::internal("查询看板汇总失败", e));
         }
     };
-    let mut open = 0i64;
-    let mut in_progress = 0i64;
-    let mut pending = 0i64;
-    let mut resolved = 0i64;
-    let mut closed = 0i64;
-    let mut total = 0i64;
-    for r in &rows {
-        let status: String = r.get("status");
-        let c: i64 = r.get("c");
-        total += c;
-        match status.as_str() {
-            "open" => open = c,
-            "in_progress" => in_progress = c,
-            "pending" => pending = c,
-            "resolved" => resolved = c,
-            "closed" => closed = c,
-            _ => {}
-        }
-    }
-    ApiResponse::success(
-        json!({
-            "total": total, "open": open, "in_progress": in_progress, "pending": pending,
-            "resolved_today": resolved, "closed_today": closed, "sla_breached": 0,
-            "avg_resolution_hours": 0.0, "avg_response_hours": 0.0,
-            "new_this_week": 0, "resolved_this_week": resolved,
-        }),
-        "看板汇总",
-    )
+    let summary: serde_json::Value = row.get("summary");
+    ApiResponse::success(summary, "看板汇总")
 }
 
 /// GET /tickets/dashboard/trend —— 趋势序列（待 analytics 聚合：P2-8 degraded 占位）
@@ -2721,7 +2895,10 @@ pub async fn dashboard_my_handler(
         Ok(t) => t,
         Err(resp) => return resp,
     };
-    let me = Uuid::parse_str(&claims.sub).unwrap_or(Uuid::nil());
+    // sub 解析失败时无法确定"我的"范围，退成 nil 会静默返回全 0，改为 401。
+    let Ok(me) = Uuid::parse_str(&claims.sub) else {
+        return ApiResponse::unauthorized("Invalid user id");
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::internal(
@@ -2734,38 +2911,46 @@ pub async fn dashboard_my_handler(
         Err(e) => return ApiResponse::from(TopemsError::internal("数据库连接失败", e)),
     };
     let rows = match sqlx::query(
-        "SELECT status, count(*)::bigint AS c FROM ticket.core_tickets \
-         WHERE deleted_at IS NULL AND tenant_id = $1 AND assignee_id = $2 GROUP BY status",
+        "SELECT jsonb_build_object( \
+           'my_open', COUNT(*) FILTER (WHERE status = 'open'), \
+           'my_in_progress', COUNT(*) FILTER (WHERE status = 'in_progress'), \
+           'my_overdue', COUNT(*) FILTER (WHERE sla_due_at IS NOT NULL AND sla_due_at < NOW() \
+                                         AND status NOT IN ('resolved', 'closed', 'cancelled')), \
+           'recent_items', COALESCE(( \
+             SELECT jsonb_agg(to_jsonb(t)) FROM ( \
+               SELECT * FROM ticket.core_tickets \
+               WHERE tenant_id = $1 AND assignee_id = $2 AND deleted_at IS NULL \
+               ORDER BY created_at DESC LIMIT 5) t), '[]'::jsonb), \
+           'recent_total', COUNT(*) \
+         ) AS my \
+         FROM ticket.core_tickets \
+         WHERE tenant_id = $1 AND assignee_id = $2 AND deleted_at IS NULL",
     )
     .bind(tenant_id)
     .bind(me)
-    .fetch_all(&mut scope)
+    .fetch_one(&mut scope)
     .await
     {
-        Ok(rows) => {
+        Ok(row) => {
             let _ = scope.commit().await;
-            rows
+            row
         }
         Err(e) => {
             let _ = scope.rollback().await;
             return ApiResponse::from(TopemsError::internal("查询我的看板失败", e));
         }
     };
-    let mut open = 0i64;
-    let mut in_progress = 0i64;
-    for r in &rows {
-        let status: String = r.get("status");
-        let c: i64 = r.get("c");
-        match status.as_str() {
-            "open" => open = c,
-            "in_progress" => in_progress = c,
-            _ => {}
-        }
-    }
+    // 旧实现把 my_overdue 写死 0、my_recent 恒为空列表；改为按 sla_due_at 判逾期并
+    // 返回本人最近 5 条工单（to_jsonb 保留完整行，前端按 Ticket 结构渲染）。
+    let my: serde_json::Value = rows.get("my");
+    let items = my.get("recent_items").cloned().unwrap_or_else(|| json!([]));
+    let recent_total = my.get("recent_total").cloned().unwrap_or_else(|| json!(0));
     ApiResponse::success(
         json!({
-            "my_open": open, "my_in_progress": in_progress, "my_overdue": 0,
-            "my_recent": { "items": [], "total": 0, "page": 1, "page_size": 20 },
+            "my_open": my.get("my_open").cloned().unwrap_or_else(|| json!(0)),
+            "my_in_progress": my.get("my_in_progress").cloned().unwrap_or_else(|| json!(0)),
+            "my_overdue": my.get("my_overdue").cloned().unwrap_or_else(|| json!(0)),
+            "my_recent": { "items": items, "total": recent_total, "page": 1, "page_size": 5 },
         }),
         "我的看板",
     )
@@ -2792,8 +2977,10 @@ pub async fn my_tickets_handler(
     Query(mut query): Query<TicketQuery>,
 ) -> ApiResponse<TicketListResponse> {
     let service = TicketService::new(db);
-    let tenant_id =
-        Uuid::parse_str(claims.tenant_id.as_deref().unwrap_or("")).unwrap_or_else(|_| Uuid::nil());
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
     let Ok(user_id) = Uuid::parse_str(&claims.sub) else {
         return ApiResponse::unauthorized("Invalid user id");
     };
@@ -2823,8 +3010,10 @@ pub async fn search_tickets_handler(
     Query(query): Query<TicketQuery>,
 ) -> ApiResponse<TicketListResponse> {
     let service = TicketService::new(db);
-    let tenant_id =
-        Uuid::parse_str(claims.tenant_id.as_deref().unwrap_or("")).unwrap_or_else(|_| Uuid::nil());
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
     if query.q.as_deref().unwrap_or("").trim().is_empty() {
         return ApiResponse::bad_request("q 不能为空");
     }
@@ -2875,8 +3064,10 @@ pub async fn export_tickets_handler(
     Json(req): Json<TicketExportRequest>,
 ) -> ApiResponse<TicketExportResult> {
     let service = TicketService::new(db);
-    let tenant_id =
-        Uuid::parse_str(claims.tenant_id.as_deref().unwrap_or("")).unwrap_or_else(|_| Uuid::nil());
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
     let mut query = req.params.unwrap_or_default();
     let format = req.format.unwrap_or_else(|| "csv".to_string());
 
@@ -2948,8 +3139,10 @@ pub async fn dashboard_by_severity_handler(
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<Vec<SeverityCount>> {
     let service = TicketService::new(db);
-    let tenant_id =
-        Uuid::parse_str(claims.tenant_id.as_deref().unwrap_or("")).unwrap_or_else(|_| Uuid::nil());
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
     match service.get_stats(tenant_id, &txn_arc).await {
         Ok(stats) => ApiResponse::success(stats.by_severity, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("按严重度统计失败", e)),
@@ -2972,8 +3165,10 @@ pub async fn dashboard_by_type_handler(
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<Vec<TypeCount>> {
     let service = TicketService::new(db);
-    let tenant_id =
-        Uuid::parse_str(claims.tenant_id.as_deref().unwrap_or("")).unwrap_or_else(|_| Uuid::nil());
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
     match service.get_stats(tenant_id, &txn_arc).await {
         Ok(stats) => ApiResponse::success(stats.by_type, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("按类型统计失败", e)),
@@ -2996,8 +3191,10 @@ pub async fn dashboard_by_source_handler(
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<Vec<SourceCount>> {
     let service = TicketService::new(db);
-    let tenant_id =
-        Uuid::parse_str(claims.tenant_id.as_deref().unwrap_or("")).unwrap_or_else(|_| Uuid::nil());
+    let tenant_id = match require_tenant_id(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
     match service.get_stats(tenant_id, &txn_arc).await {
         Ok(stats) => ApiResponse::success(stats.by_source, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("按来源统计失败", e)),

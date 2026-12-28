@@ -290,12 +290,18 @@ pub async fn list_feedbacks(
     let page_size = params.page_size.unwrap_or(20);
     let offset = (page - 1) * page_size;
 
-    let mut conditions = vec!["ticket_type = 'customer_feedback'".to_string()];
+    // 软删工单不应出现在反馈列表：详情/回复/删除三条路径都带 deleted_at，这里跟上。
+    let mut conditions = vec![
+        "ticket_type = 'customer_feedback'".to_string(),
+        "deleted_at IS NULL".to_string(),
+    ];
     let mut args: Vec<String> = Vec::new();
 
-    // 租户隔离：与 ticket 主流程 list_tickets 一致，始终按当前租户过滤
-    let tenant_id =
-        Uuid::parse_str(claims.tenant_id.as_deref().unwrap_or("")).unwrap_or_else(|_| Uuid::nil());
+    // 租户隔离：与同文件其它三条路径一致，缺失/非法租户 fail-closed（原实现退成 nil 租户，静默返回空列表）
+    let tenant_id = match require_request_tenant(&claims) {
+        Ok(t) => t,
+        Err(msg) => return ApiResponse::bad_request(msg),
+    };
     conditions.push(format!("tenant_id = ${}::uuid", args.len() + 1));
     args.push(tenant_id.to_string());
 
@@ -354,11 +360,16 @@ pub async fn list_feedbacks(
             for arg in &args {
                 count_sqlx = count_sqlx.bind(arg);
             }
-            // 纯翻页计数：失败不影响条目内容，但必须显形。
-            let total = count_sqlx.fetch_one(&mut scope).await.unwrap_or_else(|e| {
-                tracing::error!(error = %e, "统计反馈总数失败");
-                0
-            });
+            // 纯翻页计数：失败不影响条目内容，但也不能按 0 条上报，
+            // 那会让「有 30 条反馈」的列表显示成「共 0 条」。
+            let total = match count_sqlx.fetch_one(&mut scope).await {
+                Ok(v) => v,
+                Err(e) => {
+                    let _ = scope.rollback().await;
+                    tracing::error!(error = %e, "统计反馈总数失败");
+                    return ApiResponse::server_error("统计反馈总数失败");
+                }
+            };
             if let Err(e) = scope.commit().await {
                 tracing::warn!("反馈列表读事务提交失败: {}", e);
             }

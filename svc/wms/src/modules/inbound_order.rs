@@ -296,8 +296,7 @@ pub async fn create_inbound_order(
         INSERT INTO wms.inbound_orders (id, order_number, order_type, warehouse_id,
                                        supplier_id, order_date, expected_arrival_date, total_value,
                                        status, notes, created_at, updated_at, tenant_id)
-        VALUES ($1, $2, 'purchase', $3, $4, $5, $6, $7,
-               $12, $8, $9, $10, $11)
+        VALUES ($1, $2, 'purchase', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
         RETURNING id, tenant_id AS tenant_id, order_number, order_type,
                   reference_number, reference_type, warehouse_id, COALESCE(warehouse_name, (SELECT w.warehouse_name FROM wms.warehouses w WHERE w.id = inbound_orders.warehouse_id AND w.deleted_at IS NULL)) AS warehouse_name,
                   supplier_id, supplier_name, supplier_code,
@@ -317,6 +316,7 @@ pub async fn create_inbound_order(
                   created_at, updated_at
         "#
     ))
+
     .bind(id)
     .bind(&req.order_number)
     .bind(req.warehouse_id)
@@ -324,11 +324,11 @@ pub async fn create_inbound_order(
     .bind(req.order_date.unwrap_or_else(Utc::now))
     .bind(req.expected_arrival)
     .bind(req.total_amount)
+    .bind(InboundStatus::DEFAULT.as_db_str())
     .bind(&req.remarks)
     .bind(now)
     .bind(now)
     .bind(tenant_id)
-    .bind(InboundStatus::DEFAULT.as_db_str())
     .fetch_one(&mut **txn)
     .await;
 
@@ -947,15 +947,17 @@ pub async fn create_inbound_order_item(
                                              specification, batch_number, lot_number, serial_number,
                                              expected_quantity, unit, location_id, quality_status, unit_price,
                                              total_value, notes, created_at, updated_at, tenant_id)
-        VALUES ($1, $20, $21, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-                $11, $12, $13, $22, $14, $15, $16, $17, $18, $19)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
         RETURNING id, line_number, material_code, material_name, specification, batch_number,
                   expected_quantity::float8, received_quantity::float8, rejected_quantity::float8, unit,
                   location_id, quality_status, unit_price, total_value, notes as remarks,
                   created_at, updated_at
         "#
     ))
+
     .bind(item_id)
+    .bind(org_id)
+    .bind(org_id)
     .bind(id)
     .bind(req.line_number)
     .bind(&req.material_code)
@@ -968,15 +970,13 @@ pub async fn create_inbound_order_item(
     .bind(req.expected_quantity)
     .bind(&req.unit)
     .bind(req.location_id)
+    .bind(InboundItemQualityStatus::DEFAULT.as_db_str())
     .bind(req.unit_price)
     .bind(total_value)
     .bind(&req.remarks)
     .bind(now)
     .bind(now)
     .bind(tenant_id)
-    .bind(org_id)
-    .bind(org_id)
-    .bind(InboundItemQualityStatus::DEFAULT.as_db_str())
     .fetch_one(&mut **txn)
     .await;
 

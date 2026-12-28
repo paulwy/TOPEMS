@@ -32,17 +32,17 @@ export const BIChartColors = {
   // 赛博朋克霓虹色板 — 高饱和度发光色，适配深空背景
   cyberpunk: {
     series: [
-      'var(--cyber-color-cyan)', // 霓虹青
-      'var(--cyber-color-magenta)', // 霓虹品红
-      'var(--cyber-color-gold)', // 霓虹金
-      'var(--cyber-color-green)', // 霓虹绿
-      'var(--cyber-color-danger)', // 霓虹红
-      'var(--cyber-color-blue)', // 电光蓝
-      'var(--color-warning)', // 霓虹橙
-      'var(--color-fallback-ant-purple)', // 紫电
+      designTokens.colors.neon.cyan[300], // 霓虹青
+      designTokens.colors.neon.magenta[300], // 霓虹品红
+      designTokens.colors.neon.yellow[300], // 霓虹金
+      designTokens.colors.neon.lime[400], // 霓虹绿
+      designTokens.colors.neon.red[400], // 霓虹红
+      designTokens.colors.blue[400], // 电光蓝
+      designTokens.colors.warning.main, // 霓虹橙
+      designTokens.colors.purple[400], // 紫电
     ],
     grid: alpha(designTokens.colors.cyan[500], 0.1),
-    text: 'var(--cyber-color-text-muted, var(--cyber-color-text-muted))',
+    text: designTokens.colors.grey[400],
     background: 'var(--surface-1)',
     border: alpha(designTokens.colors.cyan[500], 0.3),
   },

@@ -1829,7 +1829,15 @@ pub async fn get_apqp_progress(
     let mut phase_progress = Vec::new();
     if let Ok(phases) = phases_result {
         for (phase_id, phase_name, phase_code, status) in phases {
-            let pid = Uuid::parse_str(&phase_id).unwrap_or_default();
+            // 这里只解析库内读出的 phase_id（不是请求入参）：非法值跳过该阶段，
+            // 不让 nil 去查任务数，否则该阶段会恒显示 0 进度。
+            let pid = match Uuid::parse_str(&phase_id) {
+                Ok(v) => v,
+                Err(_) => {
+                    tracing::warn!(phase_id = %phase_id, "APQP 阶段 id 非法，跳过进度统计");
+                    continue;
+                }
+            };
             let phase_total: Option<i64> = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                 "qms",
                 r#"SELECT COUNT(*) FROM qms.qa_apqp_tasks WHERE phase_id = $1"#

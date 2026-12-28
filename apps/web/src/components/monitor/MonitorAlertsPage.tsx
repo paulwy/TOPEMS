@@ -103,7 +103,7 @@ const renderStatsCards = (rows: Record<string, unknown>[]): React.ReactNode => {
           key={item.id}
           sx={{
             transition: 'all 0.2s',
-            '&:hover': { boxShadow: 2 },
+            '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
           }}
         >
           <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>

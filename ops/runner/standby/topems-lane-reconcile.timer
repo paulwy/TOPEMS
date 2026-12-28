@@ -1,0 +1,11 @@
+[Unit]
+Description=TOPEMS lane reconcile timer (standby, every 5 min)
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+AccuracySec=30s
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

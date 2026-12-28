@@ -453,7 +453,7 @@ const TemplateManagementPage: React.FC = () => {
             key={template.id}
             sx={{
               bgcolor: 'var(--surface-2)',
-              '&:hover': { boxShadow: 3 },
+              '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
             }}
           >
             <CardContent>

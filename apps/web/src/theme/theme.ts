@@ -115,37 +115,40 @@ declare module '@mui/material/styles' {
   }
 }
 
-const lightShadows = [...Array(25)].map((_, i) => {
-  // MUI shadows 是 0..24 的数组（长度 25），以下为对齐设计 tokens 的合理映射
-  const shadows = [
-    designTokens.shadows.none, // 0
-    designTokens.shadows.xs, // 1
-    designTokens.shadows.sm, // 2
-    designTokens.shadows.md, // 3
-    designTokens.shadows.lg, // 4
-    designTokens.shadows.xl, // 5
-    designTokens.shadows['2xl'], // 6
-    designTokens.shadows['3xl'], // 7
-    designTokens.shadows.inner, // 8
-    designTokens.shadows.sm, // 9
-    designTokens.shadows.md, // 10
-    designTokens.shadows.lg, // 11
-    designTokens.shadows.xl, // 12
-    designTokens.shadows['2xl'], // 13
-    designTokens.shadows['3xl'], // 14
-    designTokens.shadows.inner, // 15
-    designTokens.shadows.sm, // 16
-    designTokens.shadows.md, // 17
-    designTokens.shadows.lg, // 18
-    designTokens.shadows.xl, // 19
-    designTokens.shadows['2xl'], // 20
-    designTokens.shadows['3xl'], // 21
-    designTokens.shadows.inner, // 22
-    designTokens.shadows.sm, // 23
-    designTokens.shadows.md, // 24
-  ];
-  return shadows[i] ?? designTokens.shadows.none;
-});
+// MUI 的 shadows 是长度 25 的数组（索引 0..24），组件内部的 `elevation={n}`
+// 最终都落到这张表上。这里只负责「下标 → 设计阶梯」的对齐，不承担语义：
+// 卡片静置 / 卡片悬停 / 下拉 / 对话框 / 抽屉 / tooltip 这些「这块面是什么」
+// 的判断在下面的 components 覆盖里用 --elevation-* 语义令牌显式写死。
+// inset（--elevation-inner）表达的是凹陷面，不属于抬升阶梯，故不占任何下标。
+const shadowLadder = [
+  designTokens.shadows.none, // 0 无阴影
+  designTokens.shadows.xs, // 1
+  designTokens.shadows.sm, // 2 静置卡片
+  designTokens.shadows.md, // 3 悬停
+  designTokens.shadows.lg, // 4
+  designTokens.shadows.xl, // 5
+  designTokens.shadows['2xl'], // 6
+  designTokens.shadows['3xl'], // 7
+  designTokens.shadows.md, // 8 下拉（Menu/Popover/Select/Autocomplete 默认档）
+  designTokens.shadows.sm, // 9
+  designTokens.shadows.md, // 10
+  designTokens.shadows.lg, // 11
+  designTokens.shadows.xl, // 12
+  designTokens.shadows['2xl'], // 13
+  designTokens.shadows['3xl'], // 14
+  designTokens.shadows.lg, // 15
+  designTokens.shadows.sm, // 16 抽屉（Drawer 移动端默认档）
+  designTokens.shadows.md, // 17
+  designTokens.shadows.lg, // 18
+  designTokens.shadows.xl, // 19
+  designTokens.shadows['2xl'], // 20
+  designTokens.shadows['3xl'], // 21
+  designTokens.shadows.xl, // 22
+  designTokens.shadows.sm, // 23
+  designTokens.shadows.md, // 24 对话框（Dialog 默认档）
+];
+
+const lightShadows = shadowLadder.map((shadow) => shadow ?? designTokens.shadows.none);
 
 /**
  * Cyberpunk 赛博朋克色彩方案
@@ -245,6 +248,49 @@ const LIGHT_PALETTE = {
     muted: designTokens.colors.text.muted,
   },
   divider: designTokens.colors.border.default,
+};
+
+/**
+ * 语义状态色 Chip — 第 18 轮令牌（--color-*-lighter / --color-*-text）的组件层落地。
+ *
+ * MUI 内置的实心状态 Chip 用 palette[color].main 做底、contrastText 做字，暗色下是一整块
+ * 高饱和色。这里改用令牌里的「浅底 + 同色系前景」，暗色走深底亮字、亮色走浅底深字。
+ * 选择器带上 &.MuiChip-color*，一是把优先级抬到内置 color 变体之上，二是只命中带色 Chip，
+ * 不影响 default 灰底 Chip。
+ */
+const statusChipStyleOverrides = (name: 'success' | 'warning' | 'error' | 'info') => {
+  const capitalized = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+  const background = `var(--color-${name}-lighter)`;
+  const foreground = `var(--color-${name}-text)`;
+  return {
+    [`&.MuiChip-color${capitalized}`]: {
+      backgroundColor: background,
+      color: foreground,
+      '& .MuiChip-icon': {
+        color: foreground,
+      },
+      '& .MuiChip-deleteIcon': {
+        color: foreground,
+        opacity: 0.7,
+        '&:hover, &:active': {
+          color: foreground,
+          opacity: 1,
+        },
+      },
+      // 可点击 Chip 的内置 hover 是 palette[color].dark 实心，改成在同色浅底上叠一层前景色
+      '&.MuiChip-clickable:hover, &.MuiChip-clickable:active': {
+        backgroundColor: `color-mix(in srgb, ${foreground} 18%, ${background})`,
+      },
+      // 描边变体保持透明底，只用同色系描边 + 文字
+      '&.MuiChip-outlined': {
+        backgroundColor: 'transparent',
+        borderColor: `color-mix(in srgb, ${foreground} 55%, transparent)`,
+        '&.MuiChip-clickable:hover, &.MuiChip-clickable:active': {
+          backgroundColor: `color-mix(in srgb, ${foreground} 12%, transparent)`,
+        },
+      },
+    },
+  };
 };
 
 export const createCustomTheme = (): Theme => {
@@ -461,9 +507,11 @@ export const createCustomTheme = (): Theme => {
               padding: `${designTokens.spacing.sm} 16px`,
               minWidth: 'auto',
               '&.MuiButton-contained': {
-                boxShadow: designTokens.shadows.sm,
+                // 控件面的静置/悬停走 --elevation-control*，与卡片的 card/card-hover 分开：
+                // 按钮抬得比卡片轻，避免表单里一排按钮压过页面主内容
+                boxShadow: 'var(--elevation-control)',
                 '&:hover': {
-                  boxShadow: designTokens.shadows.md,
+                  boxShadow: 'var(--elevation-control-hover)',
                 },
               },
               '&.MuiButton-outlined': {
@@ -519,13 +567,11 @@ export const createCustomTheme = (): Theme => {
               boxShadow: 'var(--elevation-card)',
               border: `1px solid ${theme.palette.divider}`,
               transition: `transform ${designTokens.motion.transition.base}, box-shadow ${designTokens.motion.transition.base}, border-color ${designTokens.motion.transition.base}`,
-              '&:hover': {
-                transform: 'translateY(-2px)',
-                boxShadow: 'var(--elevation-card-hover)',
-              },
-              '&:active': {
-                transform: 'translateY(0) scale(0.99)',
-              },
+              // 上浮 / 按压反馈只属于可点击卡片。此前每个 Card 都会随鼠标上浮，
+              // 统计卡、图表容器、表单区这些静态面板也跟着动，看上去像能点。
+              // 可点击卡片在自己的 sx 里声明 cursor: pointer 与 &:hover / &:active
+              // （全仓 18 处已各自有 hover 反馈）；静态卡片保持静止，触屏上也不会
+              // 出现点按后残留的悬浮位移。
             }),
           },
         },
@@ -544,14 +590,31 @@ export const createCustomTheme = (): Theme => {
           styleOverrides: {
             paper: {
               borderRadius: semanticTokens.radius.dialog,
+              boxShadow: 'var(--elevation-dialog)',
             },
           },
         },
+        // 浮层的阴影一律按「这块面是什么」取语义令牌，不再按档位深浅取：
+        // 下拉/菜单比对话框浅一档，抽屉与对话框同级，tooltip 最轻。
         MuiPopover: {
           styleOverrides: {
             paper: {
               borderRadius: semanticTokens.radius.dialog,
-              boxShadow: 'var(--elevation-dialog)',
+              boxShadow: 'var(--elevation-dropdown)',
+            },
+          },
+        },
+        MuiMenu: {
+          styleOverrides: {
+            paper: {
+              boxShadow: 'var(--elevation-dropdown)',
+            },
+          },
+        },
+        MuiDrawer: {
+          styleOverrides: {
+            paper: {
+              boxShadow: 'var(--elevation-drawer)',
             },
           },
         },
@@ -565,6 +628,7 @@ export const createCustomTheme = (): Theme => {
               borderRadius: semanticTokens.radius.small,
               fontSize: designTokens.typography.fontSize.xs,
               padding: `${designTokens.spacing.sm} 12px`,
+              boxShadow: 'var(--elevation-tooltip)',
             },
           },
         },
@@ -578,6 +642,11 @@ export const createCustomTheme = (): Theme => {
               fontSize: designTokens.typography.fontSize.xs,
               fontWeight: designTokens.typography.fontWeight.medium,
             },
+            // P2-5：状态色 Chip 从 palette 实心底收口到令牌化「浅底 + 同色系前景」
+            colorSuccess: statusChipStyleOverrides('success'),
+            colorWarning: statusChipStyleOverrides('warning'),
+            colorError: statusChipStyleOverrides('error'),
+            colorInfo: statusChipStyleOverrides('info'),
           },
         },
         MuiTable: {
@@ -732,7 +801,7 @@ export const createCustomTheme = (): Theme => {
           styleOverrides: {
             root: ({ theme }) => ({
               height: 56,
-              boxShadow: designTokens.shadows.sm,
+              boxShadow: 'var(--elevation-card-flat)',
               backgroundColor: semanticTokens.brand.glass.background,
               borderBottom: `1px solid ${semanticTokens.brand.glass.border}`,
               backdropFilter: semanticTokens.brand.glass.backdropFilter,
@@ -1083,7 +1152,7 @@ export const createCustomTheme = (): Theme => {
             thumb: {
               width: 16,
               height: 16,
-              boxShadow: designTokens.shadows.sm,
+              boxShadow: 'var(--elevation-control)',
             },
             track: {
               height: 4,
@@ -1128,7 +1197,7 @@ export const createCustomTheme = (): Theme => {
             },
             paper: {
               borderRadius: designTokens.borderRadius.md,
-              boxShadow: designTokens.shadows.lg,
+              boxShadow: 'var(--elevation-dropdown)',
             },
             option: {
               fontSize: designTokens.typography.fontSize.sm,

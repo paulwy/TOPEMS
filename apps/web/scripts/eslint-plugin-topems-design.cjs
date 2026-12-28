@@ -6,6 +6,7 @@
  * 规则:
  * - no-hardcoded-colors: 禁止硬编码颜色值（#fff, rgb(), 颜色名等）
  * - no-hardcoded-spacing: 禁止硬编码间距值（优先使用 theme spacing）
+ * - no-numeric-shadow: 禁止 boxShadow 数字阶梯，统一走 --elevation-* 令牌
  */
 
 'use strict';
@@ -234,8 +235,309 @@ const noHardcodedSpacing = {
   },
 };
 
+/**
+ * no-numeric-shadow：禁止用 MUI 的 shadow 数字阶梯（boxShadow: 1..24、theme.shadows[n]）。
+ *
+ * 为什么要管：theme.shadows 是 0..24 的下标数组，数字本身不表达层级语义——
+ * 同一张卡片写 1 / 2 / 3 只是「亮一点暗一点」，读代码的人无法判断该用哪档，
+ * 换主题时也无从统一。阴影一律走 designTokens.shadows.*（背后是 --elevation-*
+ * 亮/暗两套令牌）；要表达层级时用语义令牌 --elevation-card / -card-hover / -dialog。
+ */
+const noNumericShadow = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: '禁止用 MUI 数字阶梯写阴影，统一走 --elevation-* 令牌',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      numericShadow:
+        'boxShadow 用了 MUI 数字阶梯 {{ value }}，请改用 designTokens.shadows.*（--elevation-* 令牌）；层级语义用 --elevation-card / -card-hover / -dialog。',
+      numericShadowIndex:
+        'theme.shadows[{{ value }}] 是按数字下标取阴影，请改用 designTokens.shadows.*。',
+    },
+  },
+  create(context) {
+    // 只判「阴影值本身就是数字」：数字出现在 alpha() 或模板字符串的 rgba 分量里都不算
+    //（那是颜色透明度，不是 MUI 的 shadow 阶梯下标）。
+    function walkShadowValue(node, out) {
+      if (!node) return out;
+      switch (node.type) {
+        case 'ConditionalExpression':
+          walkShadowValue(node.consequent, out);
+          walkShadowValue(node.alternate, out);
+          break;
+        case 'LogicalExpression':
+          walkShadowValue(node.left, out);
+          walkShadowValue(node.right, out);
+          break;
+        case 'TSAsExpression':
+        case 'TSNonNullExpression':
+        case 'ParenthesizedExpression':
+          walkShadowValue(node.expression, out);
+          break;
+        case 'ChainExpression':
+          walkShadowValue(node.expression, out);
+          break;
+        case 'Literal':
+          if (typeof node.value === 'number') out.push(node);
+          break;
+        default:
+          break;
+      }
+      return out;
+    }
+
+    return {
+      Property(node) {
+        const keyName = node.key && (node.key.name !== undefined ? node.key.name : node.key.value);
+        if (keyName !== 'boxShadow') return;
+        for (const literal of walkShadowValue(node.value, [])) {
+          context.report({
+            node: literal,
+            messageId: 'numericShadow',
+            data: { value: String(literal.value) },
+          });
+        }
+      },
+      MemberExpression(node) {
+        if (!node.computed) return;
+        const object = node.object;
+        if (!object || object.type !== 'MemberExpression') return;
+        const propertyName = object.property && object.property.name;
+        if (propertyName !== 'shadows') return;
+        if (node.property.type === 'Literal' && typeof node.property.value === 'number') {
+          context.report({
+            node,
+            messageId: 'numericShadowIndex',
+            data: { value: String(node.property.value) },
+          });
+        }
+      },
+    };
+  },
+};
+
+
+/**
+ * no-tier-shadow-hover：悬停态里不要再按「档位」取阴影
+ * （designTokens.shadows.xs / sm / md / lg / 2xl ...），统一用语义令牌
+ * var(--elevation-card-hover)。
+ *
+ * 为什么要管：悬停表达的是同一个语义——「可交互表面被抬起来」——但全仓曾同时
+ * 出现 xs / sm / md / lg / 2xl 五种取法：FileCard、ProjectTemplateCard 用 2xl
+ * （25px 偏移 50px 模糊的巨影），MonitorAlertsPage 只给 sm，同一套 UI 看起来像
+ * 两种交互强度。档位令牌本身没错，错的是让每个页面自行决定「抬多高」。
+ */
+const noTierShadowHover = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: '悬停态阴影统一走 --elevation-card-hover，不再按档位令牌取值',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      tierHoverShadow:
+        '悬停态不要按档位取阴影（{{ value }}），统一用 var(--elevation-card-hover)；静态卡片用 var(--elevation-card)。',
+    },
+  },
+  create(context) {
+    const stack = [];
+
+    function insideHover() {
+      return stack.some(
+        (frame) =>
+          frame.type === 'Property' &&
+          typeof frame.keyName === 'string' &&
+          /hover/i.test(frame.keyName)
+      );
+    }
+
+    function tierOf(node) {
+      if (!node) return null;
+      switch (node.type) {
+        case 'ConditionalExpression':
+          return tierOf(node.consequent) || tierOf(node.alternate);
+        case 'LogicalExpression':
+          return tierOf(node.left) || tierOf(node.right);
+        case 'TSAsExpression':
+        case 'TSNonNullExpression':
+        case 'ParenthesizedExpression':
+          return tierOf(node.expression);
+        case 'MemberExpression': {
+          const obj = node.object;
+          if (!obj || obj.type !== 'MemberExpression') return null;
+          if (!obj.property || obj.property.name !== 'shadows') return null;
+          if (node.computed) {
+            return node.property && node.property.type === 'Literal'
+              ? String(node.property.value)
+              : null;
+          }
+          return node.property && node.property.name;
+        }
+        default:
+          return null;
+      }
+    }
+
+    return {
+      Property(node) {
+        const keyName = node.computed
+          ? null
+          : node.key && (node.key.name !== undefined ? node.key.name : node.key.value);
+
+        if (keyName === 'boxShadow' && insideHover()) {
+          const tier = tierOf(node.value);
+          if (tier) {
+            context.report({
+              node: node.value,
+              messageId: 'tierHoverShadow',
+              data: { value: 'designTokens.shadows.' + tier },
+            });
+          }
+        }
+
+        stack.push({ type: 'Property', keyName: typeof keyName === 'string' ? keyName : null });
+      },
+      'Property:exit'() {
+        stack.pop();
+      },
+    };
+  },
+};
+
+
+/**
+ * no-tier-shadow-on-surface：任何 JSX 元素的 `sx` / `style` 里都不许直接写 `designTokens.shadows.*`。
+ *
+ * 第 27 轮只覆盖 `Card` / `MuiCard` / `Paper` / `IconButton` 四类面，第 28 轮放开到全部元素：
+ * 剩下 47 处档位阴影全在 `Box` / `div` 上（`div` 多数走 `style` 而不是 `sx`），只守四类面等于
+ * 留一条主入口。规则名保留，语义改成「凡写 boxShadow 必须写语义令牌」。
+ *
+ * 覆盖范围包括不在 JSX 属性里的样式对象（theme `styleOverrides`、`slotProps.paper.sx`、
+ * 低代码 `default_style`）：`EnhancedExportModal` 的 `slotProps.paper.sx` 就是只查 sx/style
+ * 属性时漏掉的最后一处，所以第 28 轮不再要求「必须在某个 JSX 属性里」。
+ *
+ * 注意 theme 层的兜底范围只有 `MuiCard.root`（`--elevation-card`）与
+ * `MuiButton-contained`（`--elevation-control`）。`MuiPaper` / `MuiIconButton` **没有** boxShadow
+ * 覆盖——它们的缺省阴影来自 MUI 的 `elevation` 数字档（`theme.shadows[1]` 等），删掉 `sx.boxShadow`
+ * 只会回落成档位。所以这条规则的语义是「必须显式写」而不是「theme 会替你补」：
+ *   - 卡片面 → `var(--elevation-card)`
+ *   - 扁平面（有边框分界、影子只补厚度）→ `var(--elevation-card-flat)`
+ *   - 浮在画布/表格之上的面板 → `var(--elevation-panel)`
+ *   - 下拉 / 气泡 / 抽屉 / 对话框 → `--elevation-dropdown` / `-tooltip` / `-drawer` / `-dialog`
+ *   - 控件（图标按钮、圆形地图控件、滑块拇指）→ `var(--elevation-control)`
+ *   - 刻意平面 → `'none'`
+ * 第 27 轮之前地图页同一个工具面板在 xs / sm / md / lg / xl / 2xl 之间飘，圆形控件是
+ * xs / sm / md 三种，单看代码无法判断哪块是浮层、哪块是卡片。
+ */
+const noTierShadowOnSurface = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        '任何元素的 sx / style 里禁止手写档位阴影，改用 --elevation-card / -card-flat / -panel / -control 等语义令牌',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      tierOnSurface:
+        '{{ tag }} 上必须显式写语义投影，不要写档位（{{ value }}）：卡片 var(--elevation-card)、扁平面 var(--elevation-card-flat)、浮层面板 var(--elevation-panel)、下拉/气泡 var(--elevation-dropdown) / -tooltip、控件 var(--elevation-control)、刻意平面 none。theme 只给 MuiCard / MuiButton 兜底，Paper / IconButton 不会自动补。',
+    },
+  },
+  create(context) {
+    const stack = [];
+
+    /**
+     * 当前 boxShadow 所属的 JSX 标签名；在普通对象字面量里（theme `styleOverrides`、
+     * `slotProps.paper.sx`、低代码 `default_style`）返回 null——这些位置同样要管，只是没有标签名可报。
+     */
+    function enclosingTag() {
+      let attr = false;
+      for (let i = stack.length - 1; i >= 0; i -= 1) {
+        const frame = stack[i];
+        if (frame.kind === 'tag') return attr ? frame.name : null;
+        if (frame.kind === 'attr') attr = true;
+      }
+      return null;
+    }
+
+    function tierOf(node) {
+      if (!node) return null;
+      switch (node.type) {
+        case 'ConditionalExpression':
+          return tierOf(node.consequent) || tierOf(node.alternate);
+        case 'LogicalExpression':
+          return tierOf(node.left) || tierOf(node.right);
+        case 'TSAsExpression':
+        case 'TSNonNullExpression':
+        case 'ParenthesizedExpression':
+          return tierOf(node.expression);
+        case 'MemberExpression': {
+          const obj = node.object;
+          if (!obj || obj.type !== 'MemberExpression') return null;
+          if (!obj.property || obj.property.name !== 'shadows') return null;
+          if (node.computed) {
+            return node.property && node.property.type === 'Literal'
+              ? String(node.property.value)
+              : null;
+          }
+          return node.property && node.property.name;
+        }
+        default:
+          return null;
+      }
+    }
+
+    return {
+      JSXOpeningElement(node) {
+        const name = node.name && (node.name.name || (node.name.property && node.name.property.name));
+        stack.push({ kind: 'tag', name: typeof name === 'string' ? name : null });
+      },
+      'JSXOpeningElement:exit'() {
+        stack.pop();
+      },
+      JSXAttribute(node) {
+        const name = node.name && node.name.name;
+        stack.push({ kind: 'attr', name });
+      },
+      'JSXAttribute:exit'() {
+        stack.pop();
+      },
+      Property(node) {
+        const keyName = node.key && (node.key.name !== undefined ? node.key.name : node.key.value);
+        if (keyName === 'boxShadow') {
+          const tier = tierOf(node.value);
+          if (tier) {
+            context.report({
+              node: node.value,
+              messageId: 'tierOnSurface',
+              data: { tag: enclosingTag() || '这个样式对象', value: 'designTokens.shadows.' + tier },
+            });
+          }
+        }
+        stack.push({ kind: 'prop' });
+      },
+      'Property:exit'() {
+        stack.pop();
+      },
+    };
+  },
+};
+
 module.exports = {
   rules: {
+    'no-numeric-shadow': noNumericShadow,
+    'no-tier-shadow-hover': noTierShadowHover,
+    'no-tier-shadow-on-surface': noTierShadowOnSurface,
     'no-hardcoded-colors': noHardcodedColors,
     'no-hardcoded-hex': noHardcodedHex,
     'no-hardcoded-spacing': noHardcodedSpacing,
@@ -246,6 +548,9 @@ module.exports = {
       rules: {
         'topems-design/no-hardcoded-colors': 'warn',
         'topems-design/no-hardcoded-spacing': 'warn',
+        'topems-design/no-numeric-shadow': 'error',
+        'topems-design/no-tier-shadow-hover': 'error',
+        'topems-design/no-tier-shadow-on-surface': 'error',
       },
     },
   },

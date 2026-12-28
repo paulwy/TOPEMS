@@ -69,7 +69,7 @@ export const ModuleCard: React.FC<ModuleCardProps> = ({ item, onClick, size = 'm
           p: sizeStyles.padding,
           '&:hover': {
             borderColor: 'primary.main',
-            boxShadow: 2,
+            boxShadow: 'var(--elevation-card-hover)',
             transform: 'translateY(-1px)',
           },
         },

@@ -1,0 +1,9 @@
+[Unit]
+Description=TOPEMS lane reconcile (control plane, WS04)
+
+[Service]
+Type=oneshot
+User=tykj
+Environment=HOME=/home/tykj
+Environment=PATH=/usr/local/bin:/usr/bin:/bin:/home/tykj/.local/bin
+ExecStart=/home/tykj/.local/bin/topems-lane-reconcile.sh

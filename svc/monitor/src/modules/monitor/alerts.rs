@@ -355,6 +355,13 @@ const ALERT_FILTER_SQL: &str =
      AND ($3::text IS NULL OR status = ANY(string_to_array($3, ','))) \
      AND ($4::text IS NULL OR service_name = $4)";
 
+/// 单条读取的可见范围：本租户 + 平台级全局告警，与 `ALERT_FILTER_SQL` 的可见口径一致。
+/// 列表能返回平台级告警（scope=platform），详情/历史/时间线必须同样能读到，否则
+/// 前端点进去就是 404。平台行仍只读：写接口另外用超管 + `scope_with_system` 判断。
+const ALERT_VISIBLE_SQL: &str =
+    "id = $1 AND (tenant_id = $2 OR tenant_id = '00000000-0000-0000-0000-000000000000'::uuid) \
+     AND deleted_at IS NULL";
+
 fn assert_sql(sql: String) -> sqlx::AssertSqlSafe<String> {
     sqlx::AssertSqlSafe(sql)
 }
@@ -499,8 +506,7 @@ pub async fn get_alert(
     };
 
     let row = sqlx::query(assert_sql(format!(
-        "SELECT {ALERT_ITEM_JSON} AS item FROM public.alerts \
-         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+        "SELECT {ALERT_ITEM_JSON} AS item FROM public.alerts WHERE {ALERT_VISIBLE_SQL}"
     )))
     .bind(id)
     .bind(tenant_id)
@@ -544,7 +550,20 @@ pub async fn update_alert(
     let status = req
         .get("status")
         .and_then(|v| v.as_str())
+        .map(str::trim)
         .map(str::to_string);
+    // public.alerts.status 没有 CHECK 约束，这里不拦就会把任意字符串写进状态列，
+    // 前端状态映射与 statistics 的固定计数（active/acknowledged/resolved/...）随之失真。
+    if let Some(status) = status.as_deref() {
+        if !matches!(
+            status,
+            "active" | "acknowledged" | "resolved" | "suppressed" | "escalated"
+        ) {
+            return ApiResponse::from(TopemsError::ValidationFailed(format!(
+                "非法告警状态：{status}"
+            )));
+        }
+    }
     let title = req
         .get("title")
         .and_then(|v| v.as_str())
@@ -830,11 +849,17 @@ async fn set_alert_status(
     success_msg: &'static str,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    // 与 update_alert 一致：超管可处置平台级告警，普通租户仍只能动本租户的行。
+    let is_super = claims.is_superuser;
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return empty_scope_error();
     };
-    let mut scope = match state.db.scope_with(txn).await {
+    let mut scope = match if is_super {
+        state.db.scope_with_system(txn).await
+    } else {
+        state.db.scope_with(txn).await
+    } {
         Ok(s) => s,
         Err(e) => return ApiResponse::from(TopemsError::internal("处理告警失败", e)),
     };
@@ -847,7 +872,7 @@ async fn set_alert_status(
            resolved_at = CASE WHEN $6::bool AND resolved_at IS NULL THEN NOW() ELSE resolved_at END, \
            resolved_by = CASE WHEN $6::bool AND resolved_by IS NULL THEN $5::text ELSE resolved_by END, \
            updated_at = NOW() \
-         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL \
+         WHERE id = $1 AND ($7::bool OR tenant_id = $2) AND deleted_at IS NULL \
          RETURNING {ALERT_ITEM_JSON} AS item"
     )))
     .bind(id)
@@ -856,6 +881,7 @@ async fn set_alert_status(
     .bind(stamp_ack)
     .bind(&claims.username)
     .bind(stamp_resolve)
+    .bind(is_super)
     .fetch_optional(&mut scope)
     .await;
 
@@ -1183,6 +1209,13 @@ pub async fn update_rule(
     Json(req): Json<AlertRuleRequest>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    // 与 create_rule 同一口径：名称必须 trim 后非空，否则 PUT 能把规则改成空名。
+    let name = req.name.trim().to_string();
+    if name.is_empty() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "规则名称不能为空".to_string(),
+        ));
+    }
     let condition = serde_json::to_value(&req.condition).unwrap_or_else(|_| serde_json::json!({}));
     let actions = serde_json::to_value(&req.actions).unwrap_or_else(|_| serde_json::json!([]));
 
@@ -1204,7 +1237,7 @@ pub async fn update_rule(
     )))
     .bind(id)
     .bind(tenant_id)
-    .bind(&req.name)
+    .bind(&name)
     .bind(&req.description)
     .bind(&req.service_name)
     .bind(&req.severity)
@@ -1386,10 +1419,10 @@ pub async fn get_alert_history(
         Err(e) => return ApiResponse::from(TopemsError::internal("获取告警历史失败", e)),
     };
 
-    let row = sqlx::query(
-        "SELECT status, created_at, acknowledged_at, acknowledged_by, resolved_at, resolved_by \
-         FROM public.alerts WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
-    )
+    let row = sqlx::query(assert_sql(format!(
+        "SELECT status, created_at, updated_at, acknowledged_at, acknowledged_by, resolved_at, resolved_by \
+         FROM public.alerts WHERE {ALERT_VISIBLE_SQL}"
+    )))
     .bind(id)
     .bind(tenant_id)
     .fetch_optional(&mut scope)
@@ -1450,9 +1483,12 @@ pub async fn get_alert_history(
         }));
     }
     let status: Option<String> = r.try_get("status").ok();
-    if let Some(st) = status {
+    let updated_at: Option<chrono::DateTime<chrono::Utc>> = r.try_get("updated_at").ok();
+    if let (Some(st), Some(updated)) = (status, updated_at) {
         if !matches!(st.as_str(), "active" | "acknowledged" | "resolved") {
-            let now = chrono::Utc::now().to_rfc3339();
+            // 时间取 updated_at（状态变更时刻）。旧实现用 Utc::now()，同一告警每刷新
+            // 一次历史页，「当前状态」事件的时间就变成当前时刻，时间线不可信。
+            let at = updated.to_rfc3339();
             events.push(serde_json::json!({
                 "id": format!("{}-status", id),
                 "alert_id": id.to_string(),
@@ -1460,8 +1496,8 @@ pub async fn get_alert_history(
                 "event_type": "updated",
                 "performed_by": null,
                 "created_by": null,
-                "performed_at": now,
-                "created_at": now,
+                "performed_at": at,
+                "created_at": at,
                 "message": format!("当前状态：{}", st),
                 "details": { "status": st }
             }));
@@ -1500,10 +1536,10 @@ pub async fn get_alert_timeline(
         Err(e) => return ApiResponse::from(TopemsError::internal("获取告警时间线失败", e)),
     };
 
-    let row = sqlx::query(
-        "SELECT status, created_at, acknowledged_at, acknowledged_by, resolved_at, resolved_by \
-         FROM public.alerts WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
-    )
+    let row = sqlx::query(assert_sql(format!(
+        "SELECT status, created_at, updated_at, acknowledged_at, acknowledged_by, resolved_at, resolved_by \
+         FROM public.alerts WHERE {ALERT_VISIBLE_SQL}"
+    )))
     .bind(id)
     .bind(tenant_id)
     .fetch_optional(&mut scope)

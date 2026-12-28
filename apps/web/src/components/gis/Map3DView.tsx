@@ -74,7 +74,7 @@ function DeviceMarker({
           center
           style={{
             background: 'var(--text-secondary)',
-            color: `${designTokens.colors.common.white}`,
+            color: designTokens.colors.common.white,
             padding: `${designTokens.spacing.sm} 12px`,
             borderRadius: '4px',
             fontSize: '12px',
@@ -130,7 +130,7 @@ function StorageMarker({
           center
           style={{
             background: 'var(--text-secondary)',
-            color: `${designTokens.colors.common.white}`,
+            color: designTokens.colors.common.white,
             padding: `${designTokens.spacing.sm} 12px`,
             borderRadius: '4px',
             fontSize: '12px',
@@ -236,7 +236,7 @@ function Scene({
   const getStatusColor = (status: string) => {
     const s = status.toLowerCase();
     if (s.includes('active') || s.includes(i18n.t('gis.map3_d_view.k1')))
-      return 'var(--color-fallback-ant-blue)';
+      return 'var(--color-blue-500)';
     if (s.includes('pending') || s.includes(i18n.t('gis.map3_d_view.k2'))) return 'warning.main';
     if (s.includes('inactive') || s.includes(i18n.t('gis.map3_d_view.k3'))) return 'error.main';
     return 'text.secondary';
@@ -375,7 +375,7 @@ const Map3DView: React.FC<Map3DViewProps> = ({
         sx={{
           flex: 1,
           position: 'relative',
-          background: 'linear-gradient(180deg, var(--color-card) 0%, var(--color-border) 100%)',
+          background: 'linear-gradient(180deg, var(--surface-1) 0%, var(--color-border) 100%)',
         }}
       >
         <Canvas

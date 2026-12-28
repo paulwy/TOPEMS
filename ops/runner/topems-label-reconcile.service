@@ -1,0 +1,5 @@
+[Unit]
+Description=TOPEMS runner label reconcile
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/topems-label-reconcile.sh

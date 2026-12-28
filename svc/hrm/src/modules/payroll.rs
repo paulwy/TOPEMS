@@ -356,16 +356,16 @@ pub async fn create_payroll_run(
     let result = sqlx::query_as::<_, PayrollRun>(
         only_own_schema_query!("hrm", r#"
         INSERT INTO hrm.payroll_runs (id, pay_period, status, total_amount, employee_count, created_at, updated_at, tenant_id)
-        VALUES ($1, $2, $5, 0, 0, $3, $4,
+        VALUES ($1, $2, $3, 0, 0, $4, $5,
                 NULLIF(current_setting('app.tenant_id', true), '')::UUID)
         RETURNING id, pay_period, status, total_amount, employee_count, paid_at, created_at, updated_at
         "#)
     )
     .bind(id)
     .bind(&req.pay_period)
-    .bind(now)
-    .bind(now)
     .bind(PayrollRunStatus::DEFAULT.as_db_str())
+    .bind(now)
+    .bind(now)
     .fetch_one(&mut **txn)
     .await;
 

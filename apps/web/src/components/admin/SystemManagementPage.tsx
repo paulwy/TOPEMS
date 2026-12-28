@@ -85,7 +85,7 @@ const SystemManagementPage: React.FC<SystemManagementPageProps> = ({ onNavigate:
         <Box
           sx={{
             bgcolor: 'background.paper',
-            boxShadow: 1,
+            boxShadow: 'var(--elevation-card-flat)',
             borderBottom: 1,
             borderColor: 'divider',
             position: 'sticky',
@@ -121,7 +121,7 @@ const SystemManagementPage: React.FC<SystemManagementPageProps> = ({ onNavigate:
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    boxShadow: 2,
+                    boxShadow: 'var(--elevation-card-flat)',
                   }}
                 >
                   <Settings
@@ -174,8 +174,8 @@ const SystemManagementPage: React.FC<SystemManagementPageProps> = ({ onNavigate:
                   sx={{
                     bgcolor: 'background.paper',
                     borderRadius: 'var(--radius-lg, 12px)',
-                    boxShadow: 1,
-                    '&:hover': { boxShadow: 3 },
+                    boxShadow: 'var(--elevation-card-flat)',
+                    '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
                     cursor: 'pointer',
                     transition: 'all 0.2s',
                   }}
@@ -198,7 +198,7 @@ const SystemManagementPage: React.FC<SystemManagementPageProps> = ({ onNavigate:
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          boxShadow: 2,
+                          boxShadow: 'var(--elevation-card-flat)',
                           '&:hover': { transform: 'scale(1.1)' },
                           transition: 'transform 0.2s',
                         }}

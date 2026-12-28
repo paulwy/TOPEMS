@@ -108,7 +108,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
             </Typography>
             <Typography
               variant='body2'
-              sx={{ color: 'var(--mui-palette-text-secondary)', mb: 3 }}
+              sx={{ color: 'var(--text-secondary)', mb: 3 }}
             >
               {i18n.t('components.protected_route.k1')}
             </Typography>
@@ -159,7 +159,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
             </Typography>
             <Typography
               variant='body2'
-              sx={{ color: 'var(--mui-palette-text-secondary)', mb: 3 }}
+              sx={{ color: 'var(--text-secondary)', mb: 3 }}
             >
               {i18n.t('components.protected_route.k5')}
             </Typography>

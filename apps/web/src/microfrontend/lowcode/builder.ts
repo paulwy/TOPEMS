@@ -314,7 +314,7 @@ const PRESET_COMPONENTS: ComponentDefinition[] = [
       background: 'var(--surface-1)',
       borderRadius: 'md',
       padding: 4,
-      boxShadow: designTokens.shadows.sm,
+      boxShadow: 'var(--elevation-card-flat)',
     },
     prop_schema: [
       {

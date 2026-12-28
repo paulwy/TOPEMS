@@ -1,0 +1,13 @@
+[Unit]
+Description=WS07 runner worker 启动卡死取证看门狗（只读）
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/ws07-worker-stall-watch.sh
+Restart=always
+RestartSec=10
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

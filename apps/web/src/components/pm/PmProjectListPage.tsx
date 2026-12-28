@@ -103,7 +103,7 @@ const PmProjectListPage: React.FC = () => {
             sx={{
               bgcolor: 'background.paper',
               borderRadius: 'var(--radius-md, 8px)',
-              boxShadow: 1,
+              boxShadow: 'var(--elevation-card-flat)',
               p: 2,
             }}
           >
@@ -125,7 +125,7 @@ const PmProjectListPage: React.FC = () => {
             sx={{
               bgcolor: 'background.paper',
               borderRadius: 'var(--radius-md, 8px)',
-              boxShadow: 1,
+              boxShadow: 'var(--elevation-card-flat)',
               p: 2,
             }}
           >
@@ -151,7 +151,7 @@ const PmProjectListPage: React.FC = () => {
             sx={{
               bgcolor: 'background.paper',
               borderRadius: 'var(--radius-md, 8px)',
-              boxShadow: 1,
+              boxShadow: 'var(--elevation-card-flat)',
               p: 2,
             }}
           >
@@ -177,7 +177,7 @@ const PmProjectListPage: React.FC = () => {
             sx={{
               bgcolor: 'background.paper',
               borderRadius: 'var(--radius-md, 8px)',
-              boxShadow: 1,
+              boxShadow: 'var(--elevation-card-flat)',
               p: 2,
             }}
           >

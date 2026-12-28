@@ -1,0 +1,88 @@
+name: Runner Inventory Drift
+
+# 每日把 GitHub 上真实的 runner 列表与 docs/ci/runner-inventory.json 对一次账。
+#
+# 为什么必须单独一条、且不能进 PR 门禁
+# ────────────────────────────────────────────────────────────────────────────
+# GET /repos/{owner}/{repo}/actions/runners 需要 repo **admin** 权限，Actions 内置的
+# GITHUB_TOKEN 拿不到（只有 administration: write 才行），PR 上的 fork 更拿不到。
+# 实测：hbtykj / topmap163 身份调这个接口一律 403，只有 paulwy（owner）能读。
+# 所以「标签契约」拆成两层：
+#   · 文件级（inventory ↔ workflow 引用）→ ci.yml 的 gate-static-lite，每次 PR 跑
+#   · API 级（真实机器 ↔ inventory 漂移）→ 就是本文件，每天一次
+#
+# 什么时候会红
+# ────────────────────────────────────────────────────────────────────────────
+# RL-8（inventory 登记了但机器已不存在）判红——幽灵机器会让容量规划算错。
+# RL-7 / RL-9（新机未登记、标签漂移）只 WARN：机器上线当天未必同步改基线，
+# 给人一天缓冲；连续出现会在每日 summary 里累积可见。
+
+on:
+  schedule:
+    # 01:15 UTC（09:15 Asia/Shanghai）。刻意错开 02:00 的 CI nightly 与 03:00 的 E2E，
+    # 避免为了一次只读巡检去和长跑抢槽。
+    - cron: '15 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runner-inventory-drift
+  cancel-in-progress: false
+
+jobs:
+  drift:
+    name: runner inventory ↔ 真实机器
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ensure PyYAML 无关（本步只读 JSON）
+        run: python3 --version
+
+      - name: 对账
+        env:
+          RUNNER_ADMIN_TOKEN: ${{ secrets.RUNNER_ADMIN_TOKEN }}
+        run: |
+          set -uo pipefail
+          if [ -z "${RUNNER_ADMIN_TOKEN}" ]; then
+            echo "::warning::RUNNER_ADMIN_TOKEN 未配置，跳过 API 级对账。" \
+                 "配置方法见 docs/ci/runner-label-contract.md §5。"
+            echo "（文件级校验仍在 PR 门禁里跑，不受影响。）" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          GITHUB_TOKEN="$RUNNER_ADMIN_TOKEN" \
+            python3 scripts/ci/check-runner-labels.py --check --from-api --json \
+            > /tmp/labels.json 2>/tmp/labels.err || RC=$?
+          RC=${RC:-0}
+          cat /tmp/labels.err || true
+
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, pathlib
+          p = pathlib.Path('/tmp/labels.json')
+          if not p.is_file() or not p.read_text().strip():
+              print("## runner 标签契约：无输出（检查上一步日志）")
+              raise SystemExit(0)
+          d = json.loads(p.read_text())
+          s = d['summary']
+          print(f"## runner 标签契约：{s['error']} ERROR / {s['warn']} WARN / {s['info']} INFO")
+          print()
+          print(f"基线 `{d['inventory']}` — {d['runners']} 台")
+          print()
+          if not d['findings']:
+              print("机器与基线完全一致。")
+          else:
+              print("| 级别 | 规则 | 对象 | 说明 |")
+              print("|---|---|---|---|")
+              for f in d['findings']:
+                  subj = f['subject'].replace('|', r'\|')
+                  msg = f['msg'].replace('|', r'\|')
+                  print(f"| {f['level']} | {f['rule']} | `{subj}` | {msg} |")
+          PY
+
+          if [ "$RC" = "1" ]; then
+            echo "::error::runner 标签契约有 ERROR（inventory 与真实机器不一致，见 summary）"
+            exit 1
+          fi

@@ -7,7 +7,7 @@
 #
 # 用法：scripts/pr-infra-report.sh <PR号> [--repo owner/name] [--json]
 #       scripts/pr-infra-report.sh --selftest      # 判据自证（不碰网络）
-# 输出：每个失败一行分类，最后一行 VERDICT=infra|code|unknown|none
+# 输出：每个失败一行分类，最后一行 VERDICT=infra|code|cascade|unknown|none
 # 退出码恒 0，判定只读 VERDICT（与 pr-merge.sh --ci-state 同一约定）。
 #
 # 判定规则：
@@ -20,12 +20,13 @@
 #               `Failed to initialize container <image>`）
 #            或 job 被取消（failure 级注解只有一条 `The operation was canceled.`，
 #               且没有任何步骤的 conclusion 是 failure —— 真代码红一定有一个失败步骤）
-#   cascade  汇总 job（ci-fast / Quality Gate）的失败；它本身不产生代码结论
+#   cascade  汇总 job（ci-fast / Quality Gate / Heavy Verdict）的失败；它本身不产生代码结论
 #   code     其余失败（注解、日志、步骤三处至少读到一处）
 #   unknown  注解、日志、步骤三处全读不到（无证据，不是代码证据）
 #   VERDICT=infra   仅当「至少一条 infra 且没有 code」
 #   VERDICT=code    出现任意 code
-#   VERDICT=unknown 只有 cascade / unknown、没有任何可判定证据
+#   VERDICT=cascade 只有汇总 job 失败（下游有红、这一层无结论）：动作是重跑下游，不是查 diff
+#   VERDICT=unknown 只有 unknown、没有任何可判定证据
 #   VERDICT=none    没有失败
 set -uo pipefail
 
@@ -89,7 +90,13 @@ INFRA_PATTERN+='|One or more containers failed to start|Failed to initialize con
 # 不要求「没有失败步骤」：#2146 的 Install dependencies 就是被 SIGTERM 打断后记成 failure 的，
 # 那是后果不是判据；143 / canceled 只会由 runner 发出，代码本身跑不出这两个结论。
 CANCEL_PAT='The operation was canceled\.|Process completed with exit code 143\.'
-AGGREGATORS='ci-fast|Quality Gate|quality-gate'
+# 汇总 job：自身失败只表示「下游某个 job 红了」，没有独立信号，一律判 cascade。
+#   Heavy Verdict · 长跑汇总（2026-12-26 #2225 现场）：失败注解只有 `Process completed
+#   with exit code 1`、日志只有一行 `# skipped   Rust Heavy Verdict`，失败步骤名也是空的——
+#   它把两条 infra 红（Gate ST 自证、DB 集成）连坐成一条 code，报告因此说「有代码失败」，
+#   而真正的红必须去那两条各自的 job 上判。名称按 `Heavy Verdict` 前缀匹配，
+#   不要写成整串（job 名带 `· 长跑汇总` 后缀）。
+AGGREGATORS='ci-fast|Quality Gate|quality-gate|Heavy Verdict'
 
 # 日志通道能力探测（2026-12-23 本机 gh 2.107.0 实测）：
 # `gh api .../actions/jobs/<id>/logs` 在响应**含终端转义序列**时默认 rc=1，只吐一行
@@ -137,6 +144,23 @@ run_selftest() {
       fail=$((fail + 1)); printf '  [FAIL] %-46s %s (want %s)\n' "$name" "$got" "$want"
     fi
   }
+  # 名称 → 汇总（is_agg）的映射只在主循环里做，光测 decide_kind 覆盖不到它，
+  # 于是 #2225 那种「Heavy Verdict 不在 AGGREGATORS 里、被当普通 job 判 code」测不出来。
+  # 这里直接拿真实 job 名断言正则：汇总名必须命中，普通 job 名必须不命中。
+  _tn() { # name want(cascade|code)
+    local n="$1" want="$2" got=code
+    [[ "$n" =~ $AGGREGATORS ]] && got=cascade
+    if [[ "$got" == "$want" ]]; then
+      pass=$((pass + 1)); printf '  [ok]   %-46s %s\n' "名称判定: $n" "$got"
+    else
+      fail=$((fail + 1)); printf '  [FAIL] %-46s %s (want %s)\n' "名称判定: $n" "$got" "$want"
+    fi
+  }
+  _tn 'Heavy Verdict · 长跑汇总'        cascade
+  _tn 'ci-fast'                         cascade
+  _tn 'Quality Gate'                    cascade
+  _tn 'Rust Tests'                      code
+  _tn 'Gate ST · 门禁自证（全部 --selftest + 覆盖率基线）' code
   _t '汇总 job -> cascade'                        cascade 1 'Process completed with exit code 1' '' 'Build|Test'
   _t '零已结算步骤 -> infra'                      infra   0 'Process completed with exit code 1' '' ''
   _t '只结算 Set up job -> infra'                 infra   0 '' '' 'Set up job'
@@ -300,6 +324,9 @@ done < <(printf '%s' "$CHECKS" | jq -r '.[] | "\(.id)\t\(.name)"')
 
 if [[ "$code" -gt 0 ]]; then verdict=code
 elif [[ "$infra" -gt 0 ]]; then verdict=infra
+# 只剩汇总 job 失败：没有可判定证据，但也不能算 unknown——unknown 的语义是「三处全读不到」，
+# 而 cascade 的语义是「下游有红、这一层不产生结论」，动作都是「重跑下游」而不是「查 diff」。
+elif [[ "$cascade" -gt 0 ]]; then verdict=cascade
 else verdict=unknown; fi
 
 if [[ "$AS_JSON" -eq 1 ]]; then

@@ -1,0 +1,7 @@
+[Unit]
+Description=codeload 镜像健康检查
+After=nginx.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/codeload-mirror-guard.sh

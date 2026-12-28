@@ -2,8 +2,10 @@
 # =============================================================================
 # verify-web-full.sh — 前端单测 + 覆盖率全量验证（显式命令，不进 pre-push）
 # =============================================================================
-# 复刻 CI frontend-test（unit + 5 分片）与 frontend-coverage 两个 job：
-#   1. pnpm --filter topems-portal test:unit
+# 复刻 CI 的 frontend-test（component 5 分片）+ frontend-coverage（unit + 5 分片）两个 job：
+#   1. pnpm --filter topems-portal test:unit      ← CI 侧这一步只在 coverage 片跑（2026-12-27 起
+#                                                   frontend-test 去掉了 unit 片，避免同一套
+#                                                   `--project unit` 每 PR 跑两遍）；本地仍先跑一次
 #   2. pnpm --filter topems-portal test:shard:1..5
 #   3. unit + shard-1..5 各跑一次 --coverage，再用 scripts/merge-coverage.mjs 合并
 #

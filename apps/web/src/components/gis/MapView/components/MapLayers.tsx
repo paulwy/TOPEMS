@@ -100,7 +100,7 @@ const MapLayers: React.FC<MapLayersProps> = ({
                     backgroundColor: 'background.paper',
                     padding: `${designTokens.spacing.sm} 12px`,
                     borderRadius: 'var(--radius-md, 8px)',
-                    boxShadow: designTokens.shadows.lg,
+                    boxShadow: 'var(--elevation-panel)',
                     minWidth: '120px',
                   }}
                 >

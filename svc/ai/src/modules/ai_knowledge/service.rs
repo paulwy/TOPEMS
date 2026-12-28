@@ -73,7 +73,8 @@ pub async fn list_knowledge_bases(
         r#"SELECT id, tenant_id, name, description, kb_type, status,
                   document_count, created_by, created_at, updated_at
            FROM core.knowledge_bases
-           WHERE ($1::text IS NULL OR kb_type = $1)
+           WHERE deleted_at IS NULL
+             AND ($1::text IS NULL OR kb_type = $1)
              AND ($2::text IS NULL OR status = $2)
              AND ($3::text IS NULL OR name ILIKE $3)
            ORDER BY created_at DESC
@@ -108,7 +109,7 @@ pub async fn get_knowledge_base(
         r#"SELECT id, tenant_id, name, description, kb_type, status,
                   document_count, created_by, created_at, updated_at
            FROM core.knowledge_bases
-           WHERE id = $1"#,
+           WHERE id = $1 AND deleted_at IS NULL"#,
         "core"
     ))
     .bind(kb_id)
@@ -251,7 +252,8 @@ pub async fn list_documents(
                   file_size, chunk_count, status, error_message, created_by,
                   created_at, updated_at
            FROM core.knowledge_documents
-           WHERE ($1::uuid IS NULL OR kb_id = $1)
+           WHERE deleted_at IS NULL
+             AND ($1::uuid IS NULL OR kb_id = $1)
              AND ($2::text IS NULL OR status = $2)
              AND ($3::text IS NULL OR doc_type = $3)
              AND ($4::text IS NULL OR title ILIKE $4)
@@ -289,7 +291,7 @@ pub async fn get_document_detail(
                   file_size, chunk_count, status, error_message, created_by,
                   created_at, updated_at
            FROM core.knowledge_documents
-           WHERE id = $1"#,
+           WHERE id = $1 AND deleted_at IS NULL"#,
         "core"
     ))
     .bind(document_id)
@@ -305,7 +307,7 @@ pub async fn get_document_detail(
         r#"SELECT id, tenant_id, document_id, kb_id, chunk_index, content,
                   token_count, metadata, created_at
            FROM core.knowledge_chunks
-           WHERE document_id = $1
+           WHERE document_id = $1 AND deleted_at IS NULL
            ORDER BY chunk_index"#,
         "core"
     ))

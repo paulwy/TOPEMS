@@ -130,7 +130,7 @@ impl EhsEventHandlers {
 
         let result = sqlx::query_scalar::<_, uuid::Uuid>(
             only_own_schema_query!("ehs", "INSERT INTO ehs.qa_ehs_hazards (hazard_no, title, category, level, description, status, source, reported_by, tenant_id, created_at, updated_at)
-             VALUES ($1, $2, 'environment', 'high', $3, 'reported', 'lims_abnormal', 'system', $5, $4, $4)
+             VALUES ($1, $2, 'environment', 'high', $3, 'reported', 'lims_abnormal', 'system', $4, $5, $5)
              ON CONFLICT (hazard_no) DO NOTHING
              RETURNING id"),
         )
@@ -140,8 +140,8 @@ impl EhsEventHandlers {
             "检测任务: {}, 样品: {}, 检测项: {}, 结论: {}",
             payload.task_no, payload.sample_no, payload.test_item, payload.conclusion
         ))
-        .bind(now)
         .bind(tenant_id)
+        .bind(now)
         .fetch_optional(&mut scope)
         .await;
 
@@ -211,15 +211,15 @@ impl EhsEventHandlers {
 
         let result = sqlx::query_scalar::<_, uuid::Uuid>(
             only_own_schema_query!("ehs", "INSERT INTO ehs.qa_ehs_hazards (hazard_no, title, category, level, description, status, source, reported_by, tenant_id, created_at, updated_at)
-             VALUES ($1, $2, 'quality_corrective', 'medium', $3, 'reported', 'qms_corrective', 'system', $5, $4, $4)
+             VALUES ($1, $2, 'quality_corrective', 'medium', $3, 'reported', 'qms_corrective', 'system', $4, $5, $5)
              ON CONFLICT (hazard_no) DO NOTHING
              RETURNING id"),
         )
         .bind(&hazard_no)
         .bind(&payload.title)
         .bind(payload.description.unwrap_or_default())
-        .bind(now)
         .bind(tenant_id)
+        .bind(now)
         .fetch_optional(&mut scope)
         .await;
 

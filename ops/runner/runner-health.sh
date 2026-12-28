@@ -17,6 +17,24 @@
 #      剩下的下一轮（timer 每 5 分钟）继续。
 #   3) flock 串行，timer 与手工触发撞车时直接退出。
 #   4) 日志留在 /var/log/runner-health.log，超过 2000 行只留尾部 500 行。
+#   5) 幽灵单元（unit 文件已删、LoadState=not-found）直接跳过（2026-12-24 加）：
+#      WS10 残留 4 条旧零填充命名（`topems-ws10-010/011/012/014`），`is-active` 恒假、
+#      `restart` 恒失败。MAX_PER_RUN=1 时它们会吃掉本轮唯一名额，日志只剩
+#      `restart FAILED`，真正掉线的 lane 永远轮不到。
+#   6) 顺带做**宿主基线体检**（2026-12-24 加）：每轮以 runner 用户身份跑一次
+#      `host-baseline.sh --check`，把缺口写进日志。基线漂移（node 版本掉了、
+#      git 传输参数被别的脚本覆盖）过去只能等 job 判红才发现：实测 WS06/WS07/
+#      WS08/WS09 的 `http.version` 早就没了，而没人知道。
+#      体检只写日志、不动手；修不修由人按日志决定。
+#
+#   8) 顺带清理 **target 缓存**（2026-12-26 加）：~/target-cache 下超过 TTL 或超总量上限的
+#      缓存目录按最久未用淘汰；2 小时内有写入的一律跳过，不碰在编任务。
+#
+#   7) 顺带处置 **Conflict 死循环**（2026-12-25 加，并入原 runner-guard.sh 的独有能力）：
+#      同一 runner 名在 GitHub 侧仍挂着旧连接时，新进程会反复 `Runner connect error: Error: Conflict`，
+#      单纯 restart 会立刻再冲突。必须 stop 一段时间让对端连接释放再 start。
+#      原 runner-guard.sh 在 8 台里只有 WS09/WS10 装了且是 disabled，等于这条自愈根本没生效；
+#      并进本脚本后由 8 台统一的 runner-health 承担，不再单独维护一条 timer。
 #
 # 安装：/usr/local/bin/runner-health.sh + runner-health.{service,timer}（每 5 分钟）。
 #
@@ -24,12 +42,23 @@
 #   runner-health.sh            # 正常兜底
 #   runner-health.sh --dry-run  # 只打印会救哪些单元
 #   RUNNER_UNIT_PREFIX=actions.runner.paulwy-TOPEMS. runner-health.sh
+#   RUNNER_BASELINE_SH=/path/to/host-baseline.sh RUNNER_BASELINE_USER=tykj runner-health.sh
 set -u
 
 PREFIX="${RUNNER_UNIT_PREFIX:-actions.runner.paulwy-TOPEMS.}"
 LOG="${RUNNER_HEALTH_LOG:-/var/log/runner-health.log}"
 LOCK="${RUNNER_HEALTH_LOCK:-/run/runner-health.lock}"
 MAX_PER_RUN="${RUNNER_HEALTH_MAX_PER_RUN:-1}"
+CONFLICT_WINDOW="${RUNNER_CONFLICT_WINDOW:-600}"   # 只在启动后 10 分钟内判 Conflict
+CONFLICT_SINCE="${RUNNER_CONFLICT_SINCE:-3 min ago}"
+CONFLICT_MIN="${RUNNER_CONFLICT_MIN:-2}"           # 3 分钟内冲突次数阈值
+CONFLICT_HOLD="${RUNNER_CONFLICT_HOLD:-150}"       # stop 后等待秒数，等对端连接释放
+MAX_HEAL_PER_RUN="${RUNNER_CONFLICT_MAX_PER_RUN:-1}"
+# conflict-hold 标记目录（2026-12-27 加）：自愈 stop 期间在这里留标记，告诉其它「补起」脚本
+# 这段时间别把该 lane 拉起来。起因：docker-health.timer 每 2 分钟把 enabled+inactive 的 lane
+# 全部 start，而 conflict_heal 要 stop HOLD 秒等 GitHub 侧旧 session 过期 —— 实测 10:53:52
+# 被本脚本 stop、10:54:35 就被 docker-health 拉回，空窗从未成立，冲突自愈等于空转。
+HOLD_DIR="${RUNNER_CONFLICT_HOLD_DIR:-/run/topems/conflict-hold}"
 DRY_RUN=0
 [ "${1:-}" = "--dry-run" ] && DRY_RUN=1
 
@@ -42,29 +71,351 @@ units() {
     | awk '{print $1}' | grep -F "$PREFIX" || true
 }
 
+# Conflict 死循环处置：stop → 等 HOLD 秒（让 GitHub 侧旧连接超时释放）→ start。
+# 只对 active 且「刚启动」的单元动手；stop 不会误伤在跑作业——真冲突时该单元接不到活。
+conflict_heal() {
+  local svc="$1" start_ts age n
+  start_ts=$(date -d "$(systemctl show -p ActiveEnterTimestamp --value "$svc" 2>/dev/null)" +%s 2>/dev/null || echo 0)
+  [ "${start_ts:-0}" -gt 0 ] || return 0
+  age=$(( $(date +%s) - start_ts ))
+  [ "$age" -le "$CONFLICT_WINDOW" ] || return 0
+  n=$(journalctl -u "$svc" --since "$CONFLICT_SINCE" --no-pager 2>/dev/null \
+      | grep -c "Runner connect error: Error: Conflict" || true)
+  [ "${n:-0}" -ge "$CONFLICT_MIN" ] || return 0
+  if [ "$healed" -ge "$MAX_HEAL_PER_RUN" ]; then
+    log "defer conflict-heal $svc (已达本轮上限 $MAX_HEAL_PER_RUN)"
+    return 0
+  fi
+  if [ "$DRY_RUN" = "1" ]; then
+    echo "would conflict-heal $svc conflicts=$n age=${age}s"
+  else
+    log "conflict-heal $svc conflicts=$n age=${age}s (stop→${CONFLICT_HOLD}s→start)"
+    # 先打标记再 stop，docker-health 见到标记就跳过该 lane，HOLD 的空窗才守得住。
+    # 标记在本轮 start 后删除；若本脚本被中途杀掉，由 docker-health 按 900s 兜底清理。
+    mkdir -p "$HOLD_DIR" 2>/dev/null && : > "$HOLD_DIR/$svc" 2>/dev/null
+    systemctl stop "$svc" 2>/dev/null
+    sleep "$CONFLICT_HOLD"
+    systemctl start "$svc" 2>/dev/null
+    rm -f "$HOLD_DIR/$svc" 2>/dev/null
+  fi
+  healed=$((healed + 1))
+}
+
 exec 9>"$LOCK" 2>/dev/null || true
 flock -n 9 || exit 0
 
 fixed=0
 seen=0
+ghosts=0
+healed=0
+DISABLED=""
 for svc in $(units); do
   [ -n "$svc" ] || continue
+  # 幽灵单元：unit 文件已删、但 systemd 里还留着 not-found 的加载项（改名/缩容的残留）。
+  # WS10 实测有 4 条（`topems-ws10-010/011/012/014`，旧零填充命名），它们的 `is-active`
+  # 恒为假、`restart` 恒失败；MAX_PER_RUN=1 时第一条幽灵就把本轮唯一的救援名额吃掉，
+  # 日志每 5 分钟只留一行 `restart FAILED`，真正的掉线 lane 一次也救不到。
+  if [ "$(systemctl show -p LoadState --value "$svc" 2>/dev/null)" != "loaded" ]; then
+    ghosts=$((ghosts + 1))
+    continue
+  fi
   seen=$((seen + 1))
-  systemctl is-active --quiet "$svc" && continue
+  # 手工 disable 的 lane 既不会自愈、也不该被静默略过（WS04 曾有人在 11:37 stop+disable
+  # 一条 lane、11:52 再 enable+start，自动化全程无感）。这里只收集，循环后按集合变化记一行。
+  if ! systemctl is-enabled --quiet "$svc" 2>/dev/null; then
+    DISABLED="$DISABLED $svc"
+  fi
+  if systemctl is-active --quiet "$svc"; then
+    conflict_heal "$svc"
+    continue
+  fi
   if [ "$fixed" -ge "$MAX_PER_RUN" ]; then
     log "defer $svc (已达本轮上限 $MAX_PER_RUN)"
     continue
   fi
+  # 2026-12-27 修：这条自愈原先被自己的闸门拦住了。systemctl 已换成「取证 + 闸门」壳，
+  # 对 actions.runner.* 的 restart 要求 RUNNER_RESTART_OK=1，这里没带 → 被拒（exit 4），
+  # 日志只留下 "restart FAILED"，而实际是闸门在拦，容易误判成 systemd 故障。
+  # 这条路径动的是「已 inactive」的单元：里面没有 job，且每轮最多 1 个（MAX_PER_RUN），
+  # 属计划内单点自愈，故显式放行；闸门侧仍会照常记一行审计。
   if [ "$DRY_RUN" = "1" ]; then
     echo "would restart $svc"
   else
-    systemctl restart "$svc" 2>/dev/null && log "restarted $svc" || log "restart FAILED $svc"
+    RUNNER_RESTART_OK=1 systemctl restart "$svc" 2>/dev/null && log "restarted $svc" || log "restart FAILED $svc"
   fi
   fixed=$((fixed + 1))
 done
 
 # 一条单元都没看到 = 前缀配错或 systemd 没起来，比「全健康」更值得记一笔
 [ "$seen" -eq 0 ] && log "WARN 未匹配到任何单元（prefix=$PREFIX）"
+[ "$ghosts" -gt 0 ] && log "skip $ghosts 个幽灵单元（LoadState!=loaded，单元文件已删）"
+
+# 被 disable 的 runner 单元：只在集合变化时记一行，避免每 5 分钟刷屏。
+DISABLED_NORM=$(printf '%s\n' $DISABLED | sed '/^$/d' | sort | tr '\n' ' ')
+STATE="${RUNNER_DISABLED_STATE:-/run/topems/disabled-units.state}"
+if [ -n "${DISABLED_NORM// /}" ]; then
+  if [ "$(cat "$STATE" 2>/dev/null)" != "$DISABLED_NORM" ]; then
+    log "WARN runner 单元处于 disabled（不会自愈；要恢复：systemctl enable --now <unit>）:$DISABLED_NORM"
+    mkdir -p "${STATE%/*}" 2>/dev/null && printf '%s' "$DISABLED_NORM" > "$STATE" 2>/dev/null
+  fi
+else
+  if [ -s "$STATE" ]; then
+    log "runner 单元已全部 enabled（此前 disabled:$(cat "$STATE" 2>/dev/null)）"
+    rm -f "$STATE" 2>/dev/null
+  fi
+fi
+
+# timer 停滞诊断（2026-12-25 加，2026-12-27 改判据）：
+#   2026-12-25 的版本是「SubState=elapsed 就 restart timer」，依据是 WS08 docker-health
+#   停在 elapsed 9.5 小时且单调时钟连续。但这个判据本身站不住：elapsed 恰恰是只有
+#   OnBoot/OnUnitActive/OnUnitInactive 这类单调规则、且尚未到下次触发时 timer 的正常
+#   SubState（OnCalendar 型才是 waiting）。按 SubState 判断会把正常 timer 当成卡死。
+#
+#   2026-12-27 实测代价：WS04 topems-log-archive.timer 被每轮 restart，而
+#   OnUnitInactiveSec 以「unit 上次变 inactive 的时刻」为锚，restart 后锚点缺失
+#   → NextElapse=infinity，越修越死：归档从 03:31 到 07:04 零轮次（3.5 小时）。
+#   restart 一条 timer 并不能凭空造出锚点，真正的修法是让该 timer 改用日历触发（#2290）。
+#
+#   新判据：只看 NextElapse —— 单调与 realtime 两条都为空/0/infinity 才算「没有下次」，
+#   命中只记 WARN、不动手，与本脚本「基线只记录不修」的口径一致。
+#
+#   2026-12-27 二次修正：光看 NextElapse 还会误报一类——对偶 service 正在执行时，
+#   systemd 把 NextElapseUSecRealtime 清空、单调那条对纯日历 timer 恒为 infinity，
+#   于是每一轮执行期间都「看起来没有下次」。实测 10:22:15 那次 WARN 就是这么来的
+#   （topems-log-archive.service 当时 activating，10:20:15 触发、还在扫 backlog）。
+#   故先看对偶 service 状态：active/activating/reloading 说明是「正在跑」，跳过。
+TIMER_NONEXT=""
+TIMER_SCANNED=0
+# 动态发现：/etc/systemd/system 下全部单调触发型 timer（OnBoot/OnStartup/OnActive/
+#   OnUnitActive/OnUnitInactive）。不写死名单——实测各台集合差异极大
+#   （WS04 有 14 个、WS10 只有 7 个），名单法必然漏。系统自带 timer 在 /usr/lib，不在此列。
+#   排除模板 unit（含 @）与 runner-health 自身（自指无解）。
+for f in /etc/systemd/system/*.timer; do
+  [ -e "$f" ] || continue
+  t=$(basename "$f" .timer)
+  case "$t" in
+    *@*) continue ;;
+    runner-health) continue ;;
+  esac
+  grep -qE '^[[:space:]]*On(BootSys|Boot|Startup|Active|UnitActive|UnitInactive)Sec[[:space:]]*=' "$f" 2>/dev/null || continue
+  systemctl cat "$t.timer" >/dev/null 2>&1 || continue
+  # 对偶 service 正在执行 → 本轮没有「下次」是正常的，不是卡死。
+  case "$(systemctl is-active "$t.service" 2>/dev/null)" in
+    active|activating|reloading) continue ;;
+  esac
+  TIMER_SCANNED=$((TIMER_SCANNED + 1))
+  nm=$(systemctl show "$t.timer" -p NextElapseUSecMonotonic --value 2>/dev/null)
+  nr=$(systemctl show "$t.timer" -p NextElapseUSecRealtime --value 2>/dev/null)
+  case "$nm" in ""|0|infinity) ;; *) continue ;; esac
+  case "$nr" in ""|0|infinity) ;; *) continue ;; esac
+  TIMER_NONEXT="$TIMER_NONEXT $t"
+done
+if [ -n "$TIMER_NONEXT" ]; then
+  log "WARN timer 没有下次触发（仅记录，未处置）:$TIMER_NONEXT"
+elif [ "$DRY_RUN" = "1" ]; then
+  echo "timer 全部有下次触发（已扫 $TIMER_SCANNED 个）"
+fi
+
+# 宿主基线体检：只记录、不修。
+# 必须以 runner 用户（tykj）身份跑 —— git 的四条键写在 /home/tykj/.gitconfig 里，
+# 用 root 跑会读 /root/.gitconfig，八条全报「未设置」，看起来像整片漂移。
+BASELINE="${RUNNER_BASELINE_SH:-/usr/local/bin/host-baseline.sh}"
+BASELINE_USER="${RUNNER_BASELINE_USER:-tykj}"
+if [ -x "$BASELINE" ]; then
+  if command -v runuser >/dev/null 2>&1; then
+    bout="$(runuser -u "$BASELINE_USER" -- "$BASELINE" --check 2>&1)"; brc=$?
+  else
+    bout="$(su - "$BASELINE_USER" -c "$BASELINE --check" 2>&1)"; brc=$?
+  fi
+  if [ "$brc" -eq 0 ]; then
+    log "baseline OK"
+  else
+    gaps_oneline="$(printf '%s\n' "$bout" | grep -F '✗' | sed 's/^[[:space:]]*✗[[:space:]]*//' | tr '\n' ';' | sed 's/;$//')"
+    log "WARN baseline 未达标（rc=${brc}）：${gaps_oneline:-（无输出）}"
+  fi
+else
+  log "WARN 基线体检跳过：$BASELINE 不存在（宿主还没铺 host-baseline.sh）"
+fi
+
+# systemd 漂移自检（2026-12-26 加）：只读比对本机 unit / drop-in 与仓库基线 manifest。
+# 为什么挂这里而不是独立 timer：
+#   1) 本机 51 个文件的 sha256 用一次批量调用约 5ms，相对本脚本 ~900ms 的基线开销可忽略；
+#      独立 timer 违反「涉及 runner 的定时任务只留一条」的口径。
+#   2) 每台自检自己，不依赖 WS04 在线、不需要 ssh、不需要 ssh-pw，检测延迟仍是 5 分钟。
+# 结果同时写 /var/lib/topems/systemd-drift.state（kv 一行），供巡检集中汇总。
+# 只读：不 install、不 daemon-reload、不 restart、不 enable。
+DRIFT_SH="${RUNNER_DRIFT_SH:-/usr/local/bin/systemd-drift.sh}"
+DRIFT_STATE="${RUNNER_DRIFT_STATE:-/var/lib/topems/systemd-drift.state}"
+if [ -x "$DRIFT_SH" ]; then
+  dout="$("$DRIFT_SH" --local --quiet 2>&1)"; drc=$?
+  if [ "$drc" -eq 0 ]; then
+    if [ "$DRY_RUN" = "1" ]; then
+      echo "systemd-drift OK: $(cat "$DRIFT_STATE" 2>/dev/null || echo '(无状态文件)')"
+    fi
+  elif [ "$drc" -eq 2 ]; then
+    log "WARN systemd-drift 无法执行（rc=2）：$(printf '%s' "$dout" | head -1)"
+  else
+    while IFS= read -r dl; do
+      if [ -n "$dl" ]; then log "WARN systemd-drift $dl"; fi
+    done <<< "$dout"
+  fi
+else
+  log "WARN systemd-drift 跳过：$DRIFT_SH 不存在"
+fi
+
+# systemctl 审计壳自愈（2026-12-27 加）：/usr/bin/systemctl 是「取证 + 闸门」壳，真身在 .real。
+# 一次 apt upgrade systemd 会把壳换回真身：闸门与取证同时静默消失，而其它检查照旧全绿。
+# manifest 已纳管该路径，所以 systemd-drift 会报红 —— 但 drift 只检测、不自愈，这里补上自愈。
+# 边界：
+#   1) 期望 sha 取自 manifest（不硬编码），manifest 里没有这条就什么都不做；
+#   2) 只在「壳源码 + 幂等安装脚本」都在时动手，缺任何一个只记 WARN（不猜、不装半套）；
+#   3) 安装脚本自己保证：真身先备份、真身缺失或本身是壳就拒绝，不会把 systemctl 弄成递归。
+AUDIT_TGT="${RUNNER_AUDIT_TARGET:-/usr/bin/systemctl}"
+AUDIT_SRC="${RUNNER_AUDIT_SRC:-/usr/local/bin/systemctl-audit.sh}"
+AUDIT_INSTALL="${RUNNER_AUDIT_INSTALL:-/usr/local/bin/systemctl-audit-install.sh}"
+AUDIT_MANIFEST="${RUNNER_MANIFEST:-/etc/topems/systemd-manifest.tsv}"
+audit_expect=$(awk -F'\t' -v p="$AUDIT_TGT" '$1==p {print $3; exit}' "$AUDIT_MANIFEST" 2>/dev/null)
+audit_now=$(sha256sum "$AUDIT_TGT" 2>/dev/null | cut -d' ' -f1)
+if [ -n "$audit_expect" ] && [ "$audit_now" != "$audit_expect" ]; then
+  if [ -x "$AUDIT_INSTALL" ] && [ -f "$AUDIT_SRC" ]; then
+    if [ "$DRY_RUN" = "1" ]; then
+      echo "would reinstall systemctl audit wrapper (now=${audit_now:0:12} expect=${audit_expect:0:12})"
+    else
+      log "WARN systemctl 审计壳与清单不符（now=${audit_now:0:12} expect=${audit_expect:0:12}），用安装脚本恢复"
+      aout=$("$AUDIT_INSTALL" "$AUDIT_SRC" 2>&1); arc=$?
+      audit_new=$(sha256sum "$AUDIT_TGT" 2>/dev/null | cut -d' ' -f1)
+      if [ "$arc" -eq 0 ] && [ "$audit_new" = "$audit_expect" ]; then
+        log "systemctl 审计壳已恢复（now=${audit_new:0:12}）"
+      else
+        log "WARN systemctl 审计壳恢复失败（安装脚本 rc=$arc，now=${audit_new:0:12}）：$(printf '%s' "$aout" | tail -1)"
+      fi
+    fi
+  else
+    log "WARN systemctl 审计壳与清单不符（now=${audit_now:0:12} expect=${audit_expect:0:12}），缺安装脚本或壳源码，未处置"
+  fi
+fi
+
+# target 缓存清理（2026-12-26 加）：openapi-spec-gate 把真实 target 挪到了
+#   ~/target-cache/<cache-key>-<runner>（workspace 内只留符号链接），单 runner 实测 9744MB
+#   （1953 deps + 1.59GB openapi-gen，debuginfo=1）。14 台 lane-2 全暖约 133GB。
+# 为什么挂这里而不是独立 timer：贯彻「涉及 runner 的定时任务只留一条」，复用 5 分钟节拍。
+# 安全边界（三条，缺一不可）：
+#   1) 只碰 $CACHE_ROOT 下的直接子目录，不递归到别处、不碰 workspace；
+#   2) 目录内 2 小时内有任何写入 → 视为正在构建，整轮跳过（正在跑的 job 会持续写文件，
+#      mtime 一定新鲜；反过来 stale 才删，不会撞上在编任务）；
+#   3) 先按 TTL（默认 7 天）删陈旧，再按总量上限（默认 60G）从最久未用的开始淘汰。
+# 只写日志，动作前后各一条记录，便于回溯。
+CACHE_ROOT="${RUNNER_TARGET_CACHE_ROOT:-/home/tykj/target-cache}"
+CACHE_TTL_DAYS="${RUNNER_TARGET_CACHE_TTL_DAYS:-7}"
+CACHE_MAX_GB="${RUNNER_TARGET_CACHE_MAX_GB:-60}"
+CACHE_BUSY_WINDOW="${RUNNER_TARGET_CACHE_BUSY_MIN:-120}"   # 分钟内有写入即认为在跑
+if [ -d "$CACHE_ROOT" ]; then
+  now=$(date +%s)
+  cutoff=$((now - CACHE_TTL_DAYS * 86400))
+  pruned_n=0
+  pruned_mb=0
+  dry_hits=0
+  for d in "$CACHE_ROOT"/*/; do
+    [ -d "$d" ] || continue
+    name=$(basename "$d")
+    # 2) 有新鲜写入 → 在跑，整轮跳过这一条
+    if [ -n "$(find "$d" -newermt "-${CACHE_BUSY_WINDOW} minutes" -print -quit 2>/dev/null)" ]; then
+      [ "$DRY_RUN" = "1" ] && echo "skip target-cache $name（${CACHE_BUSY_WINDOW} 分钟内有写入，可能在跑）"
+      continue
+    fi
+    mtime=$(stat -c %Y "$d" 2>/dev/null || echo "$now")
+    if [ "$mtime" -lt "$cutoff" ]; then
+      mb=$(du -sm "$d" 2>/dev/null | cut -f1); mb=${mb:-0}
+      age_d=$(( (now - mtime) / 86400 ))
+      if [ "$DRY_RUN" = "1" ]; then
+        echo "would prune target-cache $name stale=${age_d}d size=${mb}MB"
+        dry_hits=$((dry_hits + 1))
+      else
+        rm -rf "$d" && log "pruned target-cache $name stale=${age_d}d size=${mb}MB"
+        pruned_n=$((pruned_n + 1)); pruned_mb=$((pruned_mb + mb))
+      fi
+    fi
+  done
+  # 3) 总量超上限：按 mtime 升序（最久未用先删），跳过新鲜目录
+  total_mb=$(du -sm "$CACHE_ROOT" 2>/dev/null | cut -f1); total_mb=${total_mb:-0}
+  limit_mb=$((CACHE_MAX_GB * 1024))
+  if [ "$total_mb" -gt "$limit_mb" ]; then
+    log "WARN target-cache 总量 ${total_mb}MB 超上限 ${limit_mb}MB，开始按最久未用淘汰"
+    while read -r _ d; do
+      [ -d "$d" ] || continue
+      total_mb=$(du -sm "$CACHE_ROOT" 2>/dev/null | cut -f1); total_mb=${total_mb:-0}
+      [ "$total_mb" -gt "$limit_mb" ] || break
+      [ -n "$(find "$d" -newermt "-${CACHE_BUSY_WINDOW} minutes" -print -quit 2>/dev/null)" ] && continue
+      mb=$(du -sm "$d" 2>/dev/null | cut -f1); mb=${mb:-0}
+      if [ "$DRY_RUN" = "1" ]; then
+        echo "would evict target-cache $(basename "$d") size=${mb}MB (over cap)"
+        dry_hits=$((dry_hits + 1))
+      else
+        rm -rf "$d" && log "evicted target-cache $(basename "$d") size=${mb}MB (over cap ${CACHE_MAX_GB}G)"
+        pruned_n=$((pruned_n + 1)); pruned_mb=$((pruned_mb + mb))
+      fi
+    done < <(for d in "$CACHE_ROOT"/*/; do [ -d "$d" ] && printf '%s %s\n' "$(stat -c %Y "$d" 2>/dev/null || date +%s)" "$d"; done | sort -n)
+  fi
+  if [ "$pruned_n" -gt 0 ]; then
+    log "target-cache 本轮清理 ${pruned_n} 项，回收 ${pruned_mb}MB，当前 $(du -sm "$CACHE_ROOT" 2>/dev/null | cut -f1)MB"
+  elif [ "$DRY_RUN" = "1" ] && [ "$dry_hits" -eq 0 ]; then
+    echo "target-cache 无需清理（当前 $(du -sm "$CACHE_ROOT" 2>/dev/null | cut -f1)MB / TTL ${CACHE_TTL_DAYS}d / 上限 ${CACHE_MAX_GB}G）"
+  fi
+fi
+
+# 9) 顺带体检 sccache 共享 server 的 jobserver 令牌池（2026-12-27 加）
+#    背景：sccache 0.21 的 server 会继承「先起它的那条 lane」的 cargo jobserver 令牌池，
+#    整机编译并发于是被钉成那条 lane 的 -jN。实测 ws10（20 核 / 14 lane）被钉成 2，
+#    24 个客户端在 recvfrom 上排队、CPU 只有 11~27%，单个 Build 步骤卡到 118 分钟；
+#    同一批作业换台无此问题的机器 40 分钟就完了。
+#    口径：只写日志告警、不动手。restart sccache server 会打断在编编译（客户端会
+#    `failed to execute compile`），属于人的决定；壳已经改成不带令牌池后，
+#    新起的 server 都是干净的，这里只是把「存量脏 server」暴露出来。
+if [ "${RUNNER_HEALTH_SCCACHE_PROBE:-1}" = "1" ]; then
+  # 谁是 server：以「谁占着 4226」为准，不看命令行。
+  # 2026-12-27 评审纠错：上一版写 pgrep -f '^/usr/local/bin/sccache\.real$'，锚定整串只命中
+  # 「裸二进制」这一种形态；客户端自举出来的 server 命令行常带 `--start-server <port>`，
+  # 也不排除被 sccache 改写进程标题。锚定写法会让整段体检空跑、日志里永远没有 WARN ——
+  # 宣称的保护层实际不生效，比不写更糟。
+  port="${SCCACHE_SERVER_PORT:-4226}"
+  srv=$(ss -ltnpH "sport = :$port" 2>/dev/null | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2)
+  # 兜底：没装 iproute2、或 ss 看不到对端 pid（跨 uid 且非 root）时按命令行找，
+  # 两种形态都收：裸路径、`--start-server [port]`。客户端那批带 rustc 参数的不会被匹配。
+  [ -n "$srv" ] || srv=$(pgrep -f 'sccache\.real( --start-server)?( [0-9]+)?$' 2>/dev/null | head -1)
+  if [ -n "$srv" ] && [ -r "/proc/$srv/environ" ]; then
+    jp=$(tr '\0' '\n' < "/proc/$srv/environ" 2>/dev/null | grep -E '^(MAKEFLAGS|MFLAGS|CARGO_MAKEFLAGS)=' | head -3 | tr '\n' ' ')
+    if [ -n "$jp" ]; then
+      log "WARN sccache server pid=$srv uid=$(stat -c %u "/proc/$srv" 2>/dev/null || echo ?) 继承了 cargo jobserver 令牌池 [$jp]，全局编译并发被钉死；"
+      log "WARN   处置：低峰期手工 pkill -9 该 server 后以 env -u MAKEFLAGS -u MFLAGS -u CARGO_MAKEFLAGS sccache.real --start-server 重启"
+    fi
+  elif [ -n "$srv" ]; then
+    # 读不到 environ（跨 uid 且非 root）时不能静默跳过：判不了就报出来。
+    log "WARN sccache server pid=$srv uid=$(stat -c %u "/proc/$srv" 2>/dev/null || echo ?) /proc/$srv/environ 不可读，无法判定是否带 jobserver 令牌池"
+  fi
+fi
+
+# 10) 温度采样新鲜度（2026-12-28 加）：只记 WARN、不动手。
+#   背景：八台的 CPU/GPU 温度由两条机制采，产物是同一个文件
+#   C:\ProgramData\topems\hwmon.json（WSL 侧 /mnt/c/ProgramData/topems/hwmon.json）。
+#   六台是 topems-hwmon.timer 每 60s 跑 hwmon-sample.sh；WS01/WS04 因 WSL interop
+#   的 Windows 令牌不是全权，改由 Windows SYSTEM 计划任务跑 hwmon-sample.ps1。
+#   两条机制共同的失效形态是「静默断采」：文件还在、内容不再更新，而此前巡检
+#   （drift / baseline / sccache / timer）都不看它，实测停更无人知晓。
+#   判据只看 json 自身 mtime 与传感器条数，不区分哪条机制，八台口径一致。
+HWMON_JSON="${RUNNER_HWMON_JSON:-/mnt/c/ProgramData/topems/hwmon.json}"
+HWMON_MAX_AGE="${RUNNER_HWMON_MAX_AGE:-900}"   # 秒；采样周期 60s，900s = 连续漏 15 轮
+if [ -f "$HWMON_JSON" ]; then
+  hm_mtime=$(stat -c %Y "$HWMON_JSON" 2>/dev/null || echo 0)
+  hm_age=$(( $(date +%s) - hm_mtime ))
+  hm_n=$(grep -o '"hw"' "$HWMON_JSON" 2>/dev/null | wc -l)
+  if [ "$hm_age" -gt "$HWMON_MAX_AGE" ]; then
+    log "WARN hwmon 采样停更：$HWMON_JSON 已 ${hm_age}s 未更新（阈值 ${HWMON_MAX_AGE}s，机上 ${hm_n} 个传感器）"
+  elif [ "$DRY_RUN" = "1" ]; then
+    echo "hwmon OK age=${hm_age}s sensors=${hm_n}"
+  fi
+else
+  log "WARN hwmon 采样缺失：$HWMON_JSON 不存在"
+fi
 
 if [ -f "$LOG" ]; then
   n=$(wc -l < "$LOG" 2>/dev/null || echo 0)

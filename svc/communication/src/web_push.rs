@@ -55,7 +55,17 @@ pub fn generate_vapid_keys() -> Result<(String, String), String> {
     let group = p256_group()?;
     let key = EcKey::generate(&group).map_err(|e| format!("生成 P-256 私钥失败: {e}"))?;
     let public = p256_public_from_key(&key, &group)?;
-    Ok((B64.encode(key.private_key().to_vec()), B64.encode(public)))
+    // `EcKey::private_key().to_vec()` 是大端去前导零字节串：随机标量高位为 0 时短于 32
+    // 字节（约 1/256 概率首字节为 0）。这里必须左补齐到定长 32，否则解码重建走
+    // `p256_private_from_raw` 会被长度校验拒收，表现为偶发 flaky（#2035）。
+    // 与 `ecdsa_der_to_raw` 对签名 r/s 的补零对齐，导出/重建两侧同一定长契约。
+    let priv_raw = key.private_key().to_vec();
+    if priv_raw.is_empty() || priv_raw.len() > 32 {
+        return Err("P-256 私钥导出长度非法".into());
+    }
+    let mut priv32 = [0u8; 32];
+    priv32[32 - priv_raw.len()..].copy_from_slice(&priv_raw);
+    Ok((B64.encode(priv32), B64.encode(public)))
 }
 
 fn p256_group() -> Result<EcGroup, String> {
@@ -76,9 +86,14 @@ fn p256_public_from_key(
 /// 之所以不直接 `EVP_PKEY_new_raw_private_key`：OpenSSL 对 EC 不提供裸私钥导入，
 /// 必须走 EC_KEY 组件构造。私钥只来自本服务的库内存储或 RFC 测试向量。
 fn p256_private_from_raw(raw: &[u8]) -> Result<PKey<Private>, String> {
-    if raw.len() != 32 {
-        return Err("P-256 私钥必须是 32 字节标量".into());
+    // 接受 1..=32 字节：兼容历史/外部落库的去前导零短标量，左补齐到定长 32 再构造。
+    // 新生成的私钥经 `generate_vapid_keys` 已是 32 字节；此兜底防止既有短标量落库后重建失败。
+    if raw.is_empty() || raw.len() > 32 {
+        return Err("P-256 私钥必须是 1..=32 字节标量".into());
     }
+    let mut padded = [0u8; 32];
+    padded[32 - raw.len()..].copy_from_slice(raw);
+    let raw = padded.as_slice();
     let group = p256_group()?;
     let private = BigNum::from_slice(raw).map_err(|e| format!("私钥标量非法: {e}"))?;
     let mut ctx = BigNumContext::new().map_err(|e| format!("初始化大数上下文失败: {e}"))?;
@@ -1115,6 +1130,60 @@ mod tests {
         assert_eq!(claims["sub"], "mailto:ops@topems.local");
         // 过期必须被拒
         assert!(verify_vapid_token(token, &public_b64, 1_800_043_200).is_err());
+    }
+
+    /// 固定 RFC 向量往返：不依赖随机密钥源，消除 #2035 这类「恰好随机到短标量」的 flaky。
+    #[test]
+    fn vapid_jwt_fixed_rfc_vector_roundtrip() {
+        let endpoint = "https://fcm.googleapis.com/fcm/send/abc123";
+        let authz = vapid_authorization(
+            endpoint,
+            RFC_AS_PRIVATE,
+            RFC_AS_PUBLIC,
+            "mailto:ops@topems.local",
+            1_800_000_000,
+        )
+        .unwrap();
+        let token = authz
+            .strip_prefix("vapid t=")
+            .unwrap()
+            .split(',')
+            .next()
+            .unwrap();
+        let claims = verify_vapid_token(token, RFC_AS_PUBLIC, 1_799_999_000).unwrap();
+        assert_eq!(claims["aud"], "https://fcm.googleapis.com");
+        assert_eq!(claims["sub"], "mailto:ops@topems.local");
+    }
+
+    /// 生成的私钥必须是定长 32 字节（导出侧左补零契约，#2035）。
+    #[test]
+    fn generated_vapid_private_is_padded_32_bytes() {
+        for _ in 0..20 {
+            let (private_b64, _) = generate_vapid_keys().unwrap();
+            let raw = B64.decode(&private_b64).unwrap();
+            assert_eq!(
+                raw.len(),
+                32,
+                "生成私钥必须补齐到 32 字节，实际 {}",
+                raw.len()
+            );
+        }
+    }
+
+    /// 去前导零的短标量（历史/外部落库形态）重建时左补齐，不应被长度校验拒收。
+    #[test]
+    fn private_raw_short_scalar_is_left_padded() {
+        let full = B64.decode(RFC_AS_PRIVATE).unwrap();
+        // 取后 31 字节作为短标量输入（31 字节 < 2^248 < P-256 阶，合法）。
+        let short = &full[1..];
+        assert_eq!(short.len(), 31);
+        let key = p256_private_from_raw(short).expect("31 字节短标量应被左补齐接受");
+        let public = p256_public_of(&key).unwrap();
+        assert_eq!(public.len(), 65);
+        assert_eq!(public[0], 0x04);
+        // 空与超长仍必须拒收。
+        assert!(p256_private_from_raw(&[]).is_err());
+        assert!(p256_private_from_raw(&[0u8; 33]).is_err());
     }
 
     #[test]

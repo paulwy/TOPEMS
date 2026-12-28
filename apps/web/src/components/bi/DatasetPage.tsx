@@ -52,6 +52,7 @@ import {
 } from '@/api/bi';
 import { logger } from '@/utils/logger';
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { designTokens } from '@topems/tokens';
 
 type ViewMode = 'list' | 'editor';
 const DatasetPage = () => {
@@ -802,7 +803,7 @@ const DatasetPage = () => {
             maxWidth: 960,
             maxHeight: '75vh',
             bgcolor: 'background.paper',
-            boxShadow: 24,
+            boxShadow: 'var(--elevation-dialog)',
             p: 3,
             borderRadius: 'var(--radius-md, 8px)',
             overflow: 'auto',

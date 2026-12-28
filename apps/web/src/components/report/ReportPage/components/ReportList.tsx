@@ -9,6 +9,7 @@ import {
   getModuleFromReportType,
 } from '@/components/report/ReportPageUtils';
 import i18n from '@/i18n';
+import { designTokens } from '@topems/tokens';
 
 interface ReportListProps {
   reports: ReportData[];
@@ -28,7 +29,13 @@ const ReportList: React.FC<ReportListProps> = ({
   onDelete,
 }) => {
   return (
-    <Box sx={{ bgcolor: 'background.paper', borderRadius: 'var(--radius-lg, 12px)', boxShadow: 1 }}>
+    <Box
+      sx={{
+        bgcolor: 'background.paper',
+        borderRadius: 'var(--radius-lg, 12px)',
+        boxShadow: 'var(--elevation-card-flat)',
+      }}
+    >
       <Box sx={{ p: 3, borderBottom: 1, borderColor: 'grey.200' }}>
         <Typography
           variant='h6'

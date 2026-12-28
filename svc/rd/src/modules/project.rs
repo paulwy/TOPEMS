@@ -116,7 +116,7 @@ pub async fn list_projects(
         SELECT id, tenant_id,
                name,
                code, description, project_type, status, leader,
-               team_members, start_date, end_date, budget, progress,
+               team_members, start_date, end_date, budget::float8 AS budget, progress,
                created_by, created_at, updated_at, project_config, benefit_target,
                risk_level, priority, tags, parent_id, workspace_id
         FROM rs.projects
@@ -219,7 +219,7 @@ pub async fn create_project(
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
                   $16, $17, $18, $19, $20, $21, $22, $23)
         RETURNING id, tenant_id, name, code, description, project_type, status, leader,
-                  team_members, start_date, end_date, budget, progress,
+                  team_members, start_date, end_date, budget::float8 AS budget, progress,
                   created_by, created_at, updated_at, project_config, benefit_target,
                   risk_level, priority, tags, parent_id, workspace_id
         "#,
@@ -393,7 +393,7 @@ pub async fn get_project(
         SELECT id, tenant_id,
                name,
                code, description, project_type, status, leader,
-               team_members, start_date, end_date, budget, progress,
+               team_members, start_date, end_date, budget::float8 AS budget, progress,
                created_by, created_at, updated_at, project_config, benefit_target,
                risk_level, priority, tags, parent_id, workspace_id
         FROM rs.projects WHERE id = $1
@@ -454,7 +454,7 @@ pub async fn update_project(
     }
 
     let existing = sqlx::query_as::<_, Project>(
-        "SELECT id, tenant_id, name, code, description, project_type, status, leader, team_members, start_date, end_date, budget, progress, created_by, created_at, updated_at, project_config, benefit_target, risk_level, priority, tags, parent_id, workspace_id FROM rs.projects WHERE deleted_at IS NULL AND id = $1",
+        "SELECT id, tenant_id, name, code, description, project_type, status, leader, team_members, start_date, end_date, budget::float8 AS budget, progress, created_by, created_at, updated_at, project_config, benefit_target, risk_level, priority, tags, parent_id, workspace_id FROM rs.projects WHERE deleted_at IS NULL AND id = $1",
     )
     .bind(id)
     .fetch_optional(&mut **txn)
@@ -504,7 +504,7 @@ pub async fn update_project(
             team_members = $6, end_date = $7, budget = $8, progress = $9, updated_at = $10
         WHERE id = $1
         RETURNING id, tenant_id, name, code, description, project_type, status, leader,
-                  team_members, start_date, end_date, budget, progress,
+                  team_members, start_date, end_date, budget::float8 AS budget, progress,
                   created_by, created_at, updated_at, project_config, benefit_target,
                   risk_level, priority, tags, parent_id, workspace_id
         "#,
@@ -975,7 +975,7 @@ pub async fn export_projects(
     let result = sqlx::query_as::<_, Project>(
         r#"
         SELECT id, tenant_id, name, code, description, project_type, status, leader,
-               team_members, start_date, end_date, budget, progress,
+               team_members, start_date, end_date, budget::float8 AS budget, progress,
                created_by, created_at, updated_at, project_config, benefit_target,
                risk_level, priority, tags, parent_id, workspace_id
         FROM rs.projects
@@ -1300,7 +1300,7 @@ pub async fn import_projects(
                     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
                               $16, $17, $18, $19, $20, $21, $22, $23)
                     RETURNING id, tenant_id, name, code, description, project_type, status, leader,
-                              team_members, start_date, end_date, budget, progress,
+                              team_members, start_date, end_date, budget::float8 AS budget, progress,
                               created_by, created_at, updated_at, project_config, benefit_target,
                               risk_level, priority, tags, parent_id, workspace_id
                     "#,
@@ -1442,7 +1442,7 @@ pub async fn get_project_dashboard(
     let project_result = sqlx::query_as::<_, Project>(
         r#"
         SELECT id, tenant_id, name, code, description, project_type, status, leader,
-               team_members, start_date, end_date, budget, progress,
+               team_members, start_date, end_date, budget::float8 AS budget, progress,
                created_by, created_at, updated_at,
                project_config, benefit_target, risk_level, priority, tags, parent_id, workspace_id
         FROM rs.projects WHERE id = $1

@@ -1,0 +1,8 @@
+[Unit]
+Description=Docker + runner health guard (WSL cold boot)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/docker-health.sh

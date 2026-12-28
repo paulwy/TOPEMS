@@ -44,18 +44,6 @@
       "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
     },
     {
-      "domain": "erp",
-      "value": "ordered",
-      "category": "backend_gap",
-      "reason": "已下单；采购进度态，后端未见"
-    },
-    {
-      "domain": "erp",
-      "value": "partially_received",
-      "category": "backend_gap",
-      "reason": "部分到货；采购收货进度态，后端未见"
-    },
-    {
       "domain": "finance",
       "value": "all",
       "category": "filter_meta",
@@ -63,45 +51,9 @@
     },
     {
       "domain": "finance",
-      "value": "calculating",
-      "category": "ui_transient",
-      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
-    },
-    {
-      "domain": "finance",
       "value": "partial_received",
       "category": "backend_gap",
       "reason": "部分收货；财务侧复用了采购进度态"
-    },
-    {
-      "domain": "finance",
-      "value": "repaying",
-      "category": "backend_gap",
-      "reason": "还款中；贷款/应付还款流程态，后端未见"
-    },
-    {
-      "domain": "hrm",
-      "value": "in_review",
-      "category": "backend_gap",
-      "reason": "复核中；人事流程态，后端未见"
-    },
-    {
-      "domain": "hrm",
-      "value": "leave",
-      "category": "backend_gap",
-      "reason": "请假态；考勤/人事写入未见"
-    },
-    {
-      "domain": "hrm",
-      "value": "probation",
-      "category": "backend_gap",
-      "reason": "试用期；员工状态枚举应含但后端未见"
-    },
-    {
-      "domain": "hrm",
-      "value": "resigned",
-      "category": "backend_gap",
-      "reason": "已离职；员工状态枚举应含但后端未见"
     },
     {
       "domain": "im",
@@ -120,24 +72,6 @@
       "value": "all",
       "category": "filter_meta",
       "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
-    },
-    {
-      "domain": "lims",
-      "value": "calculating",
-      "category": "ui_transient",
-      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
-    },
-    {
-      "domain": "lims",
-      "value": "printed",
-      "category": "backend_gap",
-      "reason": "样本已打印；条码打印执行态，后端未见"
-    },
-    {
-      "domain": "lims",
-      "value": "scanned",
-      "category": "backend_gap",
-      "reason": "样本已扫描；接收扫码态，后端未见"
     },
     {
       "domain": "master",
@@ -237,12 +171,6 @@
     },
     {
       "domain": "qms",
-      "value": "d1",
-      "category": "filter_meta",
-      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
-    },
-    {
-      "domain": "qms",
       "value": "default",
       "category": "filter_meta",
       "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
@@ -250,12 +178,6 @@
     {
       "domain": "qms",
       "value": "info",
-      "category": "filter_meta",
-      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
-    },
-    {
-      "domain": "rd",
-      "value": "all",
       "category": "filter_meta",
       "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
     },
@@ -444,12 +366,6 @@
       "value": "warn",
       "category": "ui_transient",
       "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
-    },
-    {
-      "domain": "wms",
-      "value": "quality_check",
-      "category": "backend_gap",
-      "reason": "质检中；wms 页面在用，后端未见该值（其余 wms 值均在后端有据）"
     },
     {
       "domain": "workflow",

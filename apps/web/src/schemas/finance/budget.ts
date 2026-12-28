@@ -57,10 +57,10 @@ const renderUsageBar = (row: Record<string, unknown>) => {
   const rate = Number(row.usage_rate ?? 0);
   const rateColor =
     rate >= 90
-      ? `var(--color-error-main, ${designTokens.colors.error['800']})`
+      ? designTokens.colors.error['800']
       : rate >= 70
-        ? `var(--color-warning-main, ${designTokens.colors.warning[500]}`
-        : `var(--color-primary-main, ${designTokens.colors.primary.dark})`;
+        ? designTokens.colors.warning[500]
+        : designTokens.colors.primary.dark;
 
   return React.createElement(
     'div',
@@ -84,10 +84,7 @@ const renderUsageBar = (row: Record<string, unknown>) => {
           style: {
             fontWeight: 700,
             fontSize: designTokens.typography.fontSize.scale['0.75rem'],
-            color:
-              rate > 80
-                ? `var(--color-error-main, ${designTokens.colors.error['800']})`
-                : `var(--color-primary-main, ${designTokens.colors.primary.dark})`,
+            color: rate > 80 ? designTokens.colors.error['800'] : designTokens.colors.primary.dark,
           },
         },
         `${rate.toFixed(1)}%`
@@ -121,9 +118,9 @@ const renderStatusBadge = (row: Record<string, unknown>) => {
   const label = getStatusLabels()[status] || status;
   const color = STATUS_COLORS[status] || 'default';
   const colorMap: Record<string, string> = {
-    primary: `var(--color-primary-main, ${designTokens.colors.primary.dark})`,
-    warning: `var(--color-warning-main, ${designTokens.colors.warning[500]}`,
-    error: `var(--color-error-main, ${designTokens.colors.error['800']})`,
+    primary: designTokens.colors.primary.dark,
+    warning: designTokens.colors.warning[500],
+    error: designTokens.colors.error['800'],
     default: `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow}`,
   };
   const bgColorMap: Record<string, string> = {
@@ -232,10 +229,7 @@ export const getBudgetSchema = (): EntitySchema => ({
       defaultValue: 0,
       listWidth: 140,
       renderCell: (row: Record<string, unknown>, _index: number) =>
-        formatMoney(
-          row.total_budget as number | undefined,
-          `var(--color-primary-main, ${designTokens.colors.primary.dark})`
-        ),
+        formatMoney(row.total_budget as number | undefined, designTokens.colors.primary.dark),
     },
     {
       name: 'used_amount',
@@ -258,8 +252,8 @@ export const getBudgetSchema = (): EntitySchema => ({
         const total = Number(row.total_budget ?? 0);
         const color =
           remaining < total * 0.2
-            ? `var(--color-error-main, ${designTokens.colors.error['800']})`
-            : `var(--color-success-main, ${designTokens.colors.success.dark})`;
+            ? designTokens.colors.error['800']
+            : designTokens.colors.success.dark;
         return formatMoney(remaining, color);
       },
     },

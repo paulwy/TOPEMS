@@ -91,7 +91,9 @@ export const DashboardPage: React.FC = () => {
     queryFn: async () => {
       const res = await attendanceApi.list();
       if (res.success && res.data) {
-        return (res.data.items as AttendanceRecord[]) || [];
+        // 后端 /attendance 列表信封键为 records（非 items）
+        const payload = res.data as { records?: AttendanceRecord[] };
+        return payload.records || [];
       }
       return [] as AttendanceRecord[];
     },

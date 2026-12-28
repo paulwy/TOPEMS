@@ -941,14 +941,10 @@ pub async fn ship_transfer(
                 material_id, material_code, material_name, quantity,
                 from_location_id, to_location_id, from_warehouse_id, to_warehouse_id,
                 status, performed_at, notes, created_at, updated_at
-            ) VALUES (
-                $1, $2, $3, 'transfer_out', $4, 'transfer_order',
-                NULL, $5, $6, $7,
-                $8, NULL, $9, NULL,
-                'completed', $10, $11, $10, $10
-            )
+            ) VALUES ($1, $2, $3, 'transfer_out', $4, 'transfer_order', NULL, $5, $6, $7, $8, NULL, $9, NULL, 'completed', $10, $11, $12, $12)
             "#
         ))
+
         .bind(Uuid::new_v4())
         .bind(movement_no(now))
         .bind(tenant)
@@ -960,6 +956,7 @@ pub async fn ship_transfer(
         .bind(from_warehouse_id)
         .bind(now)
         .bind(format!("调拨出库：单 {}", transfer_id))
+        .bind(now)
         .execute(&mut scope)
         .await;
         if let Err(e) = movement {
@@ -1310,14 +1307,10 @@ pub async fn receive_transfer(
                 material_id, material_code, material_name, quantity,
                 from_location_id, to_location_id, from_warehouse_id, to_warehouse_id,
                 status, performed_at, notes, created_at, updated_at
-            ) VALUES (
-                $1, $2, $3, 'transfer_in', $4, 'transfer_order',
-                NULL, $5, $6, $7,
-                NULL, $8, NULL, $9,
-                'completed', $10, $11, $10, $10
-            )
+            ) VALUES ($1, $2, $3, 'transfer_in', $4, 'transfer_order', NULL, $5, $6, $7, NULL, $8, NULL, $9, 'completed', $10, $11, $12, $12)
             "#
         ))
+
         .bind(Uuid::new_v4())
         .bind(movement_no(now))
         .bind(tenant)
@@ -1329,6 +1322,7 @@ pub async fn receive_transfer(
         .bind(to_warehouse_id)
         .bind(now)
         .bind(format!("调拨入库：单 {}", transfer_id))
+        .bind(now)
         .execute(&mut scope)
         .await;
         if let Err(e) = movement {

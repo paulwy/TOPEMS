@@ -160,8 +160,8 @@ export const bankAccountSchema: EntitySchema = {
         const label = STATUS_LABELS[status] || status;
         const color = STATUS_COLORS[status] || 'default';
         const colorMap: Record<string, string> = {
-          success: `var(--color-success-main, ${designTokens.colors.success.dark})`,
-          error: `var(--color-error-main, ${designTokens.colors.error['800']})`,
+          success: designTokens.colors.success.dark,
+          error: designTokens.colors.error['800'],
           default: `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow}`,
         };
         const bgColorMap: Record<string, string> = {
@@ -214,7 +214,7 @@ export const bankAccountSchema: EntitySchema = {
               fontSize: 12,
               fontWeight: 500,
               backgroundColor: `var(--color-warning-lighter)`,
-              color: `var(--color-warning-main, ${designTokens.colors.warning[500]}`,
+              color: designTokens.colors.warning[500],
             },
           },
           i18n.t('admin.bank_account.k13')

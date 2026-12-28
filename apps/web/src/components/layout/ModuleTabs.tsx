@@ -443,7 +443,7 @@ const LegacyModuleTabs: React.FC<LegacyModuleTabsProps> = ({ tabs, pluginCode, o
               transform: 'translateY(-50%)',
               zIndex: (theme) => theme.zIndex.stickyHeader,
               backgroundColor: 'background.paper',
-              boxShadow: 1,
+              boxShadow: 'var(--elevation-control)',
             }}
             aria-label={i18n.t('shared.module_tabs.k2')}
           >
@@ -459,7 +459,7 @@ const LegacyModuleTabs: React.FC<LegacyModuleTabsProps> = ({ tabs, pluginCode, o
               transform: 'translateY(-50%)',
               zIndex: (theme) => theme.zIndex.stickyHeader,
               backgroundColor: 'background.paper',
-              boxShadow: 1,
+              boxShadow: 'var(--elevation-control)',
             }}
             aria-label={i18n.t('shared.module_tabs.k3')}
           >

@@ -1,6 +1,6 @@
 # 模块 ↔ 服务 ↔ API 前缀 ↔ 主表 映射（自动生成，勿手改）
 # 生成器：scripts/generate-module-service-map.mjs --write
-# 生成日期：2026-12-20
+# 生成日期：2026-12-27
 # 说明：模块→服务 由「组件实际 import 的 @/api 目录 → 客户端 → /api 前缀」推导；
 #       服务→schema 取 scripts/schema_boundary.json；表数取迁移里的 CREATE TABLE 计数。
 version: 1
@@ -400,13 +400,13 @@ modules:
     unmatched_resources: [approval-tasks, categories, delegates, form-definitions, form-instances, history, instances, monitor, notification-templates, records, rules, tasks, templates, variables, workflows]
   - name: monitor
     route_prefix: /monitor
-    api_dirs: [monitor]
-    clients: [monitor]
-    api_prefixes: [/api/monitor]
-    services: [monitor]
-    schemas: [public]
-    primary_tables: [public.alerts, public.reports]
-    unmatched_resources: [business-metrics, performance, plugins, rules, slos, suppression, templates, thresholds]
+    api_dirs: [audit, monitor]
+    clients: [core, monitor]
+    api_prefixes: [/api/core, /api/monitor]
+    services: [monitor, unified-core]
+    schemas: [hrm, public]
+    primary_tables: [public.alerts, public.reports, hrm.performance_goals, hrm.performance_reviews]
+    unmatched_resources: [business-metrics, plugins, rules, slos, suppression, templates, thresholds]
   - name: notification
     route_prefix: /notification
     api_dirs: [notification]
