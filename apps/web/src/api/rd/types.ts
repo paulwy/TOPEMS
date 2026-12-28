@@ -285,12 +285,12 @@ interface DashboardProgress {
 }
 
 interface DashboardBudget {
-  /** 金额：Decimal 字符串（后端 numeric(18,4) 全链 Decimal） */
-  total: string | number;
-  spent: string | number;
-  remaining: string | number;
-  /** 比率仍为 number */
-  percentage: number;
+  /** 金额：Decimal 字符串（后端 numeric(18,4) 全链 Decimal）；项目无预算时为 null */
+  total: string | number | null;
+  spent: string | number | null;
+  remaining: string | number | null;
+  /** 投资使用率（比率，后端 utilization_rate，非金额） */
+  utilization_rate?: number;
 }
 
 interface DashboardMember {

@@ -459,6 +459,20 @@ mod tests {
     }
 
     #[test]
+    fn test_project_budget_serializes_as_decimal_string() {
+        // 契约（money-type-convention §3.3）：金额以 JSON 字符串出网——workspace 只开
+        // rust_decimal 的 serde、未开 serde-float。谁把 serde-float 打开，这条先红。
+        let p = sample_project();
+        let v = serde_json::to_value(&p).unwrap();
+        assert!(
+            v["budget"].is_string(),
+            "budget 必须序列化成字符串，实际为 {:?}",
+            v["budget"]
+        );
+        assert_eq!(v["budget"].as_str(), Some("100000"));
+    }
+
+    #[test]
     fn test_project_clone_preserves_serialization() {
         let p = sample_project();
         let cloned = p.clone();
