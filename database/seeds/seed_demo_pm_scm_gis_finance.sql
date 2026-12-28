@@ -93,6 +93,10 @@ SELECT v.po_no,
 
 -- ---------------------------------------------------------------------------
 -- 4) PM 项目（3 个；pm.projects 的 code 受唯一索引 ux_projects_*_active 约束）
+--    状态取值只认 svc/pm/src/models/project.rs 的 ProjectStatus::DB_VALUES
+--    （draft/pending_approval/active/paused/completed/cancelled/rejected）；
+--    写成 in_progress/planning 这类「流程图术语」会让 from_db_str 解析成 None，
+--    接口读回的状态是空。
 -- ---------------------------------------------------------------------------
 INSERT INTO pm.projects (code, name, description, project_type, status, leader,
                          start_date, end_date, budget, progress, risk_level, priority, tenant_id)
@@ -100,9 +104,9 @@ SELECT v.code, v.name, v.descr, v.ptype, v.status, v.leader,
        CURRENT_DATE - v.age_days, CURRENT_DATE + (v.duration - v.age_days),
        v.budget, v.progress, v.risk, v.priority, '00000000-0000-0000-0000-000000000001'
   FROM (VALUES
-        ('PRJ-2026-001', 'MES 与产线设备联调（一期）', '打通 MES 工单与产线设备数据采集，完成 3 条产线联调', 'implementation', 'in_progress', '赵磊', 60, 90,  2800000.00, 45, 'medium', 1),
-        ('PRJ-2026-002', '供应链协同平台升级',         '供应商门户与采购订单全流程线上化',               'implementation', 'in_progress', '孙敏', 40, 120, 1500000.00, 30, 'low',    2),
-        ('PRJ-2026-003', '质量数据中台（试点）',       'QMS 检验数据集中治理与看板',                     'research',       'planning',    '周涛', 10, 150,  900000.00, 10, 'high',   3)
+        ('PRJ-2026-001', 'MES 与产线设备联调（一期）', '打通 MES 工单与产线设备数据采集，完成 3 条产线联调', 'implementation', 'active',      '赵磊', 60, 90,  2800000.00, 45, 'medium', 1),
+        ('PRJ-2026-002', '供应链协同平台升级',         '供应商门户与采购订单全流程线上化',               'implementation', 'active',      '孙敏', 40, 120, 1500000.00, 30, 'low',    2),
+        ('PRJ-2026-003', '质量数据中台（试点）',       'QMS 检验数据集中治理与看板',                     'research',       'draft',       '周涛', 10, 150,  900000.00, 10, 'high',   3)
        ) AS v(code, name, descr, ptype, status, leader, age_days, duration, budget, progress, risk, priority)
  WHERE NOT EXISTS (
     SELECT 1 FROM pm.projects p
@@ -130,13 +134,22 @@ SELECT v.code, v.name, v.dtype, v.status, v.descr,
 --    见 svc/finance/src/services/finance/voucher.rs:list_vouchers）。
 --    必填：tenant_id / voucher_no / voucher_date / period / voucher_type /
 --    created_by / company_id；status 为 public.voucher_status 枚举。
+--    company_id 不许硬编码 uuid：该表只有 tenant_id 外键、没有 company 外键，
+--    写一个库里不存在的公司（如历史上的 ...00c1）不会报错，但凭证永远挂不上主体。
+--    这里按 code 现查——优先 seed_demo_master_data 的 C001，回落到生产基线
+--    COMP-0A0000000000；两个都没有就整段跳过（宁可不插，也不留下悬空 company_id）。
 -- ---------------------------------------------------------------------------
 INSERT INTO finance.core_finance_vouchers (tenant_id, voucher_no, voucher_date, period, voucher_type,
                                            status, total_debit, total_credit, description,
                                            company_id, created_by, created_at, updated_at)
 SELECT '00000000-0000-0000-0000-000000000001', v.no, CURRENT_DATE - v.age_days, v.period,
        v.vtype::public.voucher_type, v.status::public.voucher_status, v.debit, v.debit, v.descr,
-       '00000000-0000-0000-0000-0000000000c1', 'admin', now(), now()
+       COALESCE(
+         (SELECT c.id FROM hrm.companies c
+           WHERE c.tenant_id = '00000000-0000-0000-0000-000000000001' AND c.code = 'C001'),
+         (SELECT c.id FROM hrm.companies c
+           WHERE c.tenant_id = '00000000-0000-0000-0000-000000000001' AND c.code = 'COMP-0A0000000000')
+       ), 'admin', now(), now()
   FROM (VALUES
         ('PZ-2026-12-0001', 2, '202612', 'payment',  'posted', 128000.00, '支付华东精密零部件有限公司采购款'),
         ('PZ-2026-12-0002', 1, '202612', 'receipt',  'posted',  46800.00, '收到苏州钣金加工厂质量索赔退款'),
@@ -144,6 +157,10 @@ SELECT '00000000-0000-0000-0000-000000000001', v.no, CURRENT_DATE - v.age_days, 
        ) AS v(no, age_days, period, vtype, status, debit, descr)
  WHERE NOT EXISTS (
     SELECT 1 FROM finance.core_finance_vouchers f
-     WHERE f.voucher_no = v.no AND f.tenant_id = '00000000-0000-0000-0000-000000000001');
+     WHERE f.voucher_no = v.no AND f.tenant_id = '00000000-0000-0000-0000-000000000001')
+   AND EXISTS (
+    SELECT 1 FROM hrm.companies c
+     WHERE c.tenant_id = '00000000-0000-0000-0000-000000000001'
+       AND c.code IN ('C001', 'COMP-0A0000000000'));
 
 COMMIT;
