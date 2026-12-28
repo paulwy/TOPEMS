@@ -141,6 +141,71 @@ pub fn determine_replenishment_needed(
     }
 }
 
+/// 安全库存试算入参。全部字段都可缺省（业务默认值由调用方决定），
+/// 关键项缺失由调用方报 400，不要在这里猜。
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SafetyStockInputs {
+    pub available_stock: f64,
+    pub avg_daily_consumption: f64,
+    pub lead_time_days: i32,
+    pub safety_factor: f64,
+    /// 覆盖天数；<= 0 表示未配置，此时 max_stock 取入参 `max_stock`
+    pub days_of_stock: i32,
+    pub max_stock: f64,
+}
+
+/// 安全库存试算结果（不落库，只回显）。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SafetyStockPreview {
+    pub safety_stock: f64,
+    pub reorder_point: f64,
+    pub min_stock: f64,
+    pub max_stock: f64,
+    pub suggested_quantity: f64,
+}
+
+/// 按公式试算安全库存 / 补货点 / min-max / 建议补货量。
+///
+/// 覆盖天数没配（`days_of_stock <= 0`）时 `max_stock` 退回入参值，
+/// 避免「试算结果 max=0」让建议补货量直接归零、看起来像一切正常。
+pub fn preview_safety_stock(inputs: &SafetyStockInputs) -> SafetyStockPreview {
+    let safety_stock = calculate_safety_stock(
+        inputs.avg_daily_consumption,
+        inputs.lead_time_days,
+        inputs.safety_factor,
+    );
+    let reorder_point = calculate_reorder_point(
+        inputs.avg_daily_consumption,
+        inputs.lead_time_days,
+        safety_stock,
+    );
+    let (min_stock, max_from_days) = calculate_min_max_stock(
+        inputs.avg_daily_consumption,
+        inputs.lead_time_days,
+        inputs.safety_factor,
+        inputs.days_of_stock,
+    );
+    let max_stock = if max_from_days > 0.0 {
+        max_from_days
+    } else {
+        non_negative(inputs.max_stock)
+    };
+    let suggested_quantity = calculate_suggested_quantity(
+        inputs.available_stock,
+        max_stock,
+        reorder_point,
+        inputs.avg_daily_consumption,
+        inputs.lead_time_days,
+    );
+    SafetyStockPreview {
+        safety_stock,
+        reorder_point,
+        min_stock,
+        max_stock,
+        suggested_quantity,
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::as_conversions)]
 mod tests {
@@ -531,5 +596,61 @@ mod tests {
         assert!(determine_replenishment_needed(
             50.0, 100.0, 0.0, false, false
         ));
+    }
+
+    // -----------------------------------------------------------------------
+    // preview_safety_stock
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn test_preview_uses_formulas_and_days_of_stock() {
+        // avg 20 / lt 5 / z 1.5 → safety 150，reorder 100+150=250，max 20*30=600
+        let inputs = SafetyStockInputs {
+            available_stock: 80.0,
+            avg_daily_consumption: 20.0,
+            lead_time_days: 5,
+            safety_factor: 1.5,
+            days_of_stock: 30,
+            max_stock: 0.0,
+        };
+        let p = preview_safety_stock(&inputs);
+        assert!(approx_eq(p.safety_stock, 150.0));
+        assert!(approx_eq(p.reorder_point, 250.0));
+        assert!(approx_eq(p.min_stock, 150.0));
+        assert!(approx_eq(p.max_stock, 600.0));
+        assert!(approx_eq(p.suggested_quantity, 520.0)); // 600 - 80
+    }
+
+    #[test]
+    fn test_preview_falls_back_to_given_max_stock() {
+        // 没配覆盖天数 → max 退回入参 500
+        let inputs = SafetyStockInputs {
+            available_stock: 200.0,
+            avg_daily_consumption: 20.0,
+            lead_time_days: 5,
+            safety_factor: 1.5,
+            days_of_stock: 0,
+            max_stock: 500.0,
+        };
+        let p = preview_safety_stock(&inputs);
+        assert!(approx_eq(p.max_stock, 500.0));
+        assert!(approx_eq(p.suggested_quantity, 300.0)); // 500 - 200
+    }
+
+    #[test]
+    fn test_preview_zeroes_negative_inputs() {
+        let inputs = SafetyStockInputs {
+            available_stock: -50.0,
+            avg_daily_consumption: -20.0,
+            lead_time_days: -5,
+            safety_factor: -1.5,
+            days_of_stock: -30,
+            max_stock: -500.0,
+        };
+        let p = preview_safety_stock(&inputs);
+        assert_eq!(p.safety_stock, 0.0);
+        assert_eq!(p.reorder_point, 0.0);
+        assert_eq!(p.max_stock, 0.0);
+        assert_eq!(p.suggested_quantity, 0.0);
     }
 }
