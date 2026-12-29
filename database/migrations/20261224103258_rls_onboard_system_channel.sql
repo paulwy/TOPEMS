@@ -1,4 +1,4 @@
--- RLS 系统通道写放行收口 + WMS 库存/流水 fail-closed 收口（TENANT-ONBOARD-RLS-SYSTEM）
+-- RLS 系统通道写放行收口（TENANT-ONBOARD-RLS-SYSTEM）
 -- 背景：线上 topmap.net 开通新租户（POST /api/core/tenant/onboard）在
 --       activate_basic_modules 阶段写 public.core_tenant_modules 被 RLS WITH CHECK 拒行：
 --       `new row violates row-level security policy for table "core_tenant_modules"`，
@@ -11,12 +11,15 @@
 --   public.core_tenants / core_tenant_users / core_roles / core_tenant_settings /
 --   core_tenant_modules（线上阻断点）
 --   hrm.companies（onboard 第 7 步写默认法人主体；旧策略靠空上下文/零 UUID 放行，不认 GUC）
--- 附加段（P2）：wms.inventory / wms.inventory_movements 旧 fail-open 双策略含
---   `tenant_id IS NULL` / 空上下文放行；本迁移去掉空值放行，改为 fail-closed。
+-- 说明：本迁移不含 WMS 段。`wms.inventory` / `wms.inventory_movements` 的 fail-closed 收口
+--   已由 20261120210000_wms_schema_canonical.sql 完成（该迁移已 DROP 同名旧策略并重建为
+--   系统通道 OR 本租户、不含 tenant_id IS NULL），迁移链终态快照
+--   database/rls_policy_expected.json 对两表也只有这一条 fail-closed 策略；在此重复
+--   DROP + CREATE 不改变终态。若线上确为 fail-open，成因只能是 prod 未应用该迁移或存在
+--   未登记的策略名，须以 prod pg_policies 实测为准，不在本迁移内静默兜底。
 -- 口径（对齐 20261119131000 / 20261207170000 规范表达式）：
 --   public 段与 hrm：USING      = 系统通道 OR tenant_id IS NULL OR 本租户（读保留全局行）
 --                    WITH CHECK = 系统通道 OR 本租户（写不再放行 NULL）
---   WMS 段：USING 与 WITH CHECK 均为 系统通道 OR 本租户（无空值放行）
 --   系统通道放行只认 GUC，不依赖表 owner / BYPASSRLS；FORCE RLS 保持开启。
 --   WITH CHECK 必须与 USING 分开写：两侧共用同一谓词时，任一租户都能插入
 --   tenant_id IS NULL 的「全局」行（写入放行），随后所有租户可读（读穿透）。
@@ -126,39 +129,6 @@ BEGIN
   END IF;
 END $$;
 
--- 3) WMS 库存主表 + 流水：fail-open 收口为 fail-closed（去掉 tenant_id IS NULL / 空上下文放行）。
---    注意：策略收口只去掉空值放行；应用层列表 SQL 仍须带 tenant_id 谓词（见 svc/wms 补丁），
---    不能只依赖 RLS 兜底。
-DO $$
-DECLARE
-  t text;
-  v_schema text := 'wms';
-  v_pred text :=
-    '((COALESCE(current_setting(''app.rls_system''::text, true), ''off''::text) = ''on''::text)'
-    ' OR (tenant_id = (NULLIF(current_setting(''app.tenant_id''::text, true), ''''::text))::uuid))';
-BEGIN
-  FOREACH t IN ARRAY ARRAY[
-    'inventory',
-    'inventory_movements'
-  ] LOOP
-    IF to_regclass(v_schema || '.' || t) IS NULL THEN
-      RAISE NOTICE 'skip missing table %.%', v_schema, t;
-      CONTINUE;
-    END IF;
-
-    EXECUTE format('ALTER TABLE %I.%I ENABLE ROW LEVEL SECURITY', v_schema, t);
-    EXECUTE format('ALTER TABLE %I.%I FORCE ROW LEVEL SECURITY', v_schema, t);
-
-    EXECUTE format('DROP POLICY IF EXISTS rls_tenant_isolation ON %I.%I', v_schema, t);
-    EXECUTE format('DROP POLICY IF EXISTS tenant_isolation_%I ON %I.%I', t, v_schema, t);
-
-    EXECUTE format(
-      'CREATE POLICY rls_tenant_isolation ON %I.%I FOR ALL TO PUBLIC
-       USING (%s) WITH CHECK (%s)',
-      v_schema, t, v_pred, v_pred);
-  END LOOP;
-END $$;
-
 -- 验收（只读；应用后在测试库执行，核对六表策略含 rls_system 分支、WITH CHECK 非空）：
 -- SELECT schemaname, tablename, policyname,
 --        (with_check LIKE '%app.rls_system%') AS check_has_system,
@@ -176,11 +146,3 @@ END $$;
 --  ORDER BY policyname;
 -- 期望：core_tenant_modules_company_{select,insert,update,delete} + rls_tenant_isolation，
 --       不含 pol_core_tenant_modules_tenant；rls_tenant_isolation 的 with_check 非空且含 app.rls_system。
--- 附加段验收（WMS fail-closed，无空值放行）：
--- SELECT schemaname, tablename, policyname,
---        (qual NOT LIKE '%tenant_id IS NULL%') AS no_null_open,
---        (with_check LIKE '%app.rls_system%') AS check_has_system
---   FROM pg_policies
---  WHERE schemaname = 'wms'
---    AND tablename IN ('inventory','inventory_movements')
---  ORDER BY tablename;
