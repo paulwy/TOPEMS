@@ -23,6 +23,7 @@ status-flow-design 里有 35 列，写入时值是绑定参数、代码里没有
 from __future__ import annotations
 
 import argparse
+import bisect
 import json
 import os
 import re
@@ -80,7 +81,48 @@ def table_stem(table: str) -> str:
     return ''.join(p.capitalize() for p in base.split('_'))
 
 
-def evidence_for(col: str, schema: str, table: str, src: list[tuple[str, str, str]]) -> dict:
+def build_text_index(src: list[tuple[str, str, str]]) -> tuple[str, list[int], list[int]]:
+    """把所有源文件的小写正文拼成一段语料，供「表归属」证据一次检索。
+
+    旧实现里每判定一列，就要把正文从头扫两遍（`schema.table` 与 `"table"` 各一次），
+    35 列合计十几亿次字符比较，`--check` 单次 100 秒量级，CI 上两跑就撞 300 秒上限。
+    拼成语料后同一张表只扫一遍，判据口径不变，耗时降到秒级。
+    """
+    chunks: list[str] = []
+    starts: list[int] = []
+    order: list[int] = []
+    pos = 0
+    for i, (_path, _text, low) in enumerate(src):
+        starts.append(pos)
+        order.append(i)
+        chunks.append(low)
+        chunks.append('\x00')
+        pos += len(low) + 1
+    return ''.join(chunks), starts, order
+
+
+def files_containing(corpus: str, starts: list[int], order: list[int],
+                     probes: list[str]) -> set[int]:
+    """语料里出现过任一探针的文件下标集合（探针不含分隔符，不会跨文件）。"""
+    hit: set[int] = set()
+    for probe in probes:
+        pos = 0
+        while True:
+            k = corpus.find(probe, pos)
+            if k < 0:
+                break
+            hit.add(order[bisect.bisect_right(starts, k) - 1])
+            pos = k + 1
+    return hit
+
+
+def table_probes(schema: str, table: str) -> list[str]:
+    """一张表的两个正文归属探针：全限定名与带引号的裸表名。"""
+    return [f'{schema}.{table}'.lower(), f'"{table.lower()}"']
+
+
+def evidence_for(col: str, schema: str, table: str, src: list[tuple[str, str, str]],
+                 table_files: set[int]) -> dict:
     """只有三类证据算数：DTO 字段定义、SQL 里出现该列、名字对得上的枚举。
 
     弱证据（字符串里出现过一次）一律丢弃 —— 上一版就是被 `list_devices` 这种函数名
@@ -88,8 +130,8 @@ def evidence_for(col: str, schema: str, table: str, src: list[tuple[str, str, st
     """
     hits: list[tuple[str, str, str]] = []
     stem = table_stem(table)
-    qualified = f'{schema}.{table}'.lower()
     stem_low = stem.lower()
+    segs = [seg for seg in table.split('_') if len(seg) >= 6]
     # DTO 证据必须挂在「名字对得上的结构体」里：`struct InboundOrderItem { inspection_status: ... }`
     # 单纯在某个文件里出现 `status: String` 不算 —— 那是任意一张表的 status。
     parts = table.split('_')
@@ -103,14 +145,13 @@ def evidence_for(col: str, schema: str, table: str, src: list[tuple[str, str, st
         + '|'.join(re.escape(n) for n in sorted(names, key=len, reverse=True))
         + r')\w*\s*\{[^}]*?\b' + re.escape(col) + r'\s*:')
 
-    for path, text, low in src:
+    for idx, (path, text, low) in enumerate(src):
         # 归属约束：文件路径要带这个表的主体词，或正文里出现 schema.table 全限定名。
         # 少了这条，`HashMap` 会让 gis.maps 命中所有含 map 的文件，`device_id` 同理。
+        # 正文那一侧由 files_containing 预先算好（table_files），这里只查路径。
         path_low = path.lower().replace('_', '')
-        seg_ok = any(seg in path_low for seg in table.split('_') if len(seg) >= 6)
-        # 动态表名（list_typed(txn, "test_cases", ...)）用带引号的裸表名做归属证据
-        if (qualified not in low and stem_low not in path_low and not seg_ok
-                and f'"{table.lower()}"' not in low):
+        if idx not in table_files and stem_low not in path_low \
+                and not any(seg in path_low for seg in segs):
             continue
         is_contract = path.startswith(tuple(CONTRACT_DIRS))
 
@@ -136,10 +177,7 @@ def evidence_for(col: str, schema: str, table: str, src: list[tuple[str, str, st
                     hits.append((path, 'enum_def', name))
                     break
 
-    table_in_code = any(
-        f'{schema}.{table}'.lower() in low or f'"{table.lower()}"' in low
-        for _, _, low in src
-    )
+    table_in_code = bool(table_files)
     kinds = {k for _, k, _ in hits}
     if 'enum_def' in kinds:
         verdict = 'has_contract'
@@ -163,16 +201,24 @@ ACTION = {
 }
 
 
-def build() -> tuple[str, dict]:
+def build(only_keys: set[str] | None = None) -> tuple[str, dict]:
+    """重算决策单。`only_keys` 给出时只判这些列（`--check` 用，省掉无关列的重扫）。"""
     cols = load_blank_columns()
+    if only_keys is not None:
+        cols = [c for c in cols if c['key'] in only_keys]
     raw = read_tree(SRC_ROOTS, ('.rs', '.ts', '.tsx'))
     raw.update(read_tree(CONTRACT_DIRS, ('.yaml', '.yml', '.json')))
     src = [(p, t, t.lower()) for p, t in raw.items()]
+    corpus, starts, order = build_text_index(src)
+    table_cache: dict[tuple[str, str], set[int]] = {}
 
     rows = []
     for c in cols:
         schema, table, col = c['key'].split('.')
-        ev = evidence_for(col, schema, table, src)
+        key = (schema, table)
+        if key not in table_cache:
+            table_cache[key] = files_containing(corpus, starts, order, table_probes(schema, table))
+        ev = evidence_for(col, schema, table, src, table_cache[key])
         rows.append({**c, 'schema': schema, 'table': table, 'column': col, **ev})
 
     from collections import Counter
@@ -232,26 +278,29 @@ def main() -> int:
     ap.add_argument('--write', action='store_true')
     ap.add_argument('--check', action='store_true')
     a = ap.parse_args()
-    text, payload = build()
 
     if a.check:
-        fails = []
+        # `--check` 只需要回答「已判 unreferenced 的那批列是否仍然零引用」，
+        # 不必重算全部列；旧实现无条件跑完整 build()，在 CI 上曾连续撞 300 秒超时。
         if not OUT_JSON.exists():
-            fails.append('缺少 status-undecided json，先跑 --write')
-        else:
-            saved = json.loads(OUT_JSON.read_text(encoding='utf-8'))
-            now = {c['key']: c['verdict'] for c in payload['columns']}
-            for c in saved['columns']:
-                if c['verdict'] == 'unreferenced' and now.get(c['key']) != 'unreferenced':
-                    fails.append(f"{c['key']}: 已不再零引用（现在 {now.get(c['key'])}），判定过期")
+            print('[undecided] FAIL 1 处：', file=sys.stderr)
+            print('  - 缺少 status-undecided json，先跑 --write', file=sys.stderr)
+            return 1
+        saved = json.loads(OUT_JSON.read_text(encoding='utf-8'))
+        watched = [c['key'] for c in saved['columns'] if c['verdict'] == 'unreferenced']
+        _text, payload = build(only_keys=set(watched))
+        now = {c['key']: c['verdict'] for c in payload['columns']}
+        fails = [f"{k}: 已不再零引用（现在 {now.get(k)}），判定过期"
+                 for k in watched if now.get(k) != 'unreferenced']
         if fails:
             print(f'[undecided] FAIL {len(fails)} 处：', file=sys.stderr)
             for f in fails:
                 print(f'  - {f}', file=sys.stderr)
             return 1
-        print(f"[undecided] PASS {payload['stats'].get('unreferenced', 0)} 列仍无人定义")
+        print(f"[undecided] PASS {len(watched)} 列仍无人定义")
         return 0
 
+    text, payload = build()
     if a.write:
         OUT_MD.write_text(text, encoding='utf-8')
         OUT_JSON.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding='utf-8')
