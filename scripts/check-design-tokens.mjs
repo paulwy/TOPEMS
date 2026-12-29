@@ -103,6 +103,25 @@ const patterns = [
     // 没有「刻度外」的余地 —— 数字写法一律判红。
     regex: /font-weight\s*:\s*(?:300|400|500|600|700|800)\s*;/g,
   },
+  {
+    id: 'unitless-px',
+    description: '无单位属性被写成 px（迁移产物常见：opacity / line-height 加了 px 就整条失效）',
+    // 第 40 轮：inline-style 迁移脚本把 React 的无单位数值（opacity: 0.5、lineHeight: 1.6）
+    // 直接拼了 px，浏览器视为长度值 —— opacity 只吃 0–1 无单位数、line-height 的 px 是绝对长度，
+    // 两条都变成无效或错误声明。这类属性一律不该带单位。
+    regex:
+      /(?<![\w-])(?:line-height|opacity|z-index|flex|flex-grow|flex-shrink|order|font-weight|zoom)\s*:\s*[0-9.]+px\b/g,
+  },
+  {
+    id: 'legacy-line-height-var',
+    description: 'CSS 里比例行高只认 --leading-*，--line-height-{tight,normal,relaxed} 是 TS 口径',
+    // 第 40 轮：两套令牌同名不同值（--leading-tight 1.2 vs --line-height-tight 1.25、
+    // relaxed 1.65 vs 1.75）。值暂未合并（会改观感），但使用面先收口：CSS 里比例行高只用
+    // --leading-*；--line-height-xs..3xl 是尺寸型 rem 档，允许。
+    // 这条规则要抓的**就是** var(...) 引用本身，所以关掉「匹配串含 var(-- 就放过」的通用豁免。
+    matchVarRefs: true,
+    regex: /var\(--line-height-(?:tight|normal|relaxed)\)/g,
+  },
 ];
 
 const CANVAS_COLOR_API =
@@ -185,8 +204,10 @@ function collectFindings(filePath) {
         // HTML 实体（&#NNN; 如 &#039;）非颜色，跳过（匹配串可能是 #039，需看前置 &）
         if (trimmed[match.index - 1] === '&') return;
         // 值本身已引用 var(--token)（如 boxShadow: '...var(--border-default)'），非硬编码
-        if (pattern.id !== 'fixed-px-spacing' && match[0].includes('var(--')) return;
-        if (pattern.id !== 'fixed-px-spacing' && inVarFallback(match.index)) return;
+        if (pattern.id !== 'fixed-px-spacing' && !pattern.matchVarRefs && match[0].includes('var(--'))
+          return;
+        if (pattern.id !== 'fixed-px-spacing' && !pattern.matchVarRefs && inVarFallback(match.index))
+          return;
         findings.push({
           file: relativePath,
           line: index + 1,
@@ -233,6 +254,11 @@ if (argv.includes('--selftest')) {
     // 第 39 轮：CSS 字重数字要判红；令牌化写法必须放过
     write('apps/web/src/pages/weight-bad.css', '.a { font-weight: 600; }\n');
     write('apps/web/src/pages/weight-ok.css', '.a { font-weight: var(--font-weight-semibold); }\n');
+    // 第 40 轮：无单位属性带 px 要判红；比例行高只认 --leading-*
+    write('apps/web/src/pages/unit-bad.css', '.a { opacity: 0.5px; line-height: 1.6px; }\n');
+    write('apps/web/src/pages/unit-ok.css', '.a { opacity: 0.5; line-height: 1.6; }\n.b { flex: 1; z-index: 2; }\n');
+    write('apps/web/src/pages/lh-bad.css', '.a { line-height: var(--line-height-tight); }\n');
+    write('apps/web/src/pages/lh-ok.css', '.a { line-height: var(--leading-tight); }\n.b { line-height: var(--line-height-base); }\n');
     write('apps/web/src/pages/comment.tsx', '/* color: #abcdef; p: "9px" */\nconst x = 1;\n');
     write('apps/web/src/theme/tokens.ts', 'export const primary = "#0f62fe";\n');
     write(
@@ -256,6 +282,11 @@ if (argv.includes('--selftest')) {
     if (!grouped['font-weight-literal']) bad.push('CSS 字重数字 600 未命中');
     if (byFile('weight-ok.css').length)
       bad.push(`字重令牌被误报：${byFile('weight-ok.css')[0].sample}`);
+    if (!grouped['unitless-px']) bad.push('无单位属性带 px 未命中');
+    if (byFile('unit-ok.css').length) bad.push(`无单位数值被误报：${byFile('unit-ok.css')[0].sample}`);
+    if (!grouped['legacy-line-height-var']) bad.push('--line-height-tight 死写法未命中');
+    if (byFile('lh-ok.css').length)
+      bad.push(`--leading-* 或尺寸型行高被误报：${byFile('lh-ok.css')[0].sample}`);
     if (byFile('css-ok.css').length)
       bad.push(`刻度外/已令牌化字号误报：${byFile('css-ok.css')[0].sample}`);
     if (byFile('sx-ok.tsx').length)

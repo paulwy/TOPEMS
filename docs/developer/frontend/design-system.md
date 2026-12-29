@@ -687,7 +687,59 @@ CSS module 里用的是**紧凑刻度** `--type-*`（11/12/13/14/16/18/20/24/32/
 56 处 `font-family: var(--font-mono)` 拿到无效值、整条声明被浏览器丢弃（等宽字体全部回落到继承字体）。
 本轮在 `tokens.ts` 补 `typography.fontMono`（`'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo,
 Monaco, Consolas, monospace`，与 `redesign-tokens.css` 存量值一致），生成器改成「缺失令牌一律跳过」，
-不会再输出 `undefined`。
+不会再输出 `undefined`。（第 40 轮把 `redesign-tokens.css` 里那份重复定义也删了 —— `--font-mono`
+现在只有生成链路一个来源。）
+
+### 行高：CSS 比例档只认 `--leading-*`
+
+行高有两套令牌并存，同名不同值：
+
+| 名字 | CSS 比例档（`--leading-*`） | TS / 尺寸档（`--line-height-*`） |
+| --- | --- | --- |
+| tight | 1.2 | 1.25 |
+| normal | 1.5 | 1.5（一致） |
+| relaxed | 1.65 | 1.75 |
+| snug | 1.35 | 无 |
+| xs / sm / base / lg / xl / 2xl / 3xl | — | 1 / 1.25 / 1.5 / 1.75 / 1.75 / 2 / 2.25 **rem**（绝对尺寸） |
+
+第 40 轮的处置是**先把使用面收口、值的合并留到单独一轮**：
+
+1. `--leading-snug / normal / relaxed` 原来只定义在懒加载的 `redesign-tokens.css`（只有加载了 redesign
+   chunk 的路由才拿得到值），本轮迁进入口 `semantic-surfaces.css`，五个比例档现在全在入口层。
+2. `index.css` 的 `line-height: var(--line-height-normal)`（唯一一处 CSS 引用 TS 比例档）改成
+   `var(--leading-normal)`（值同为 1.5，等值）。
+3. `redesign-tokens.css` 那份重复的 `--font-mono` 一并删掉（入口 `generated-tokens.css` 已从
+   `tokens.ts` 生成同一值）。
+
+门禁 `scripts/check-design-tokens.mjs` 新增 `legacy-line-height-var`：CSS 里出现
+`var(--line-height-tight|normal|relaxed)` 即红；尺寸型 `--line-height-xs..3xl` 允许（它们是 rem 绝对行高，
+用途不同）。**不让用 ≠ 值已统一**：`--leading-tight` 1.2 与 `--line-height-tight` 1.25 的差异仍在，
+哪一套作为基准需要真实页面复核，属后续轮次。
+
+### 无单位属性不带 px（迁移产物的单位错）
+
+`.module.css` 里有一批 `/* … inline-style migration (auto) */` 的产物 —— 迁移脚本把 React 的无单位数值
+直接拼上 `px` 落成 CSS，而这类属性一律不收长度单位：
+
+```css
+/* ❌ opacity 只收 0–1 的无单位数，0.5px 是无效声明（整条被丢弃 → 元素完全不透明） */
+opacity: 0.5px;
+/* ❌ line-height 的 px 是绝对长度，1.6px 的行盒比字号还矮（文字互相压叠） */
+line-height: 1.6px;
+/* ✅ */
+opacity: 0.5;
+line-height: 1.6;
+```
+
+第 40 轮修了 **28 处**（`opacity` 21 处 / 19 个文件、`line-height` 7 处），另有 1 处
+`NotificationCenter.module.css` 同时丢了 `-webkit-` 前缀（`webkit-line-clamp: 2px` →
+`-webkit-line-clamp: 2`，`webkit-box-orient` → `-webkit-box-orient`）—— 那条两行截断从来没生效过。
+
+门禁新增 `unitless-px`：`line-height` / `opacity` / `z-index` / `flex` / `flex-grow` / `flex-shrink` /
+`order` / `font-weight` / `zoom` 写成 `<数字>px` 即红。
+
+> 这类修复会**改变可见结果**（淡化真正淡下去、行距恢复正常），但方向是「让本来就该生效的声明生效」，
+> 与改设计取值不是一回事 —— 提交说明里按「修复」记录，不按「观感调整」记录。
 
 ## 图标系统
 
