@@ -193,14 +193,20 @@ pub fn calc_experiment_duration_hours(start: NaiveDateTime, end: NaiveDateTime) 
     Some(dur.num_seconds() as f64 / 3600.0)
 }
 
-/// 计算预算使用率（0.0-1.0）。金额在 `Decimal` 域相除，只把比率收敛成 `f64`。
+/// 计算预算占用**比例**（0.0-1.0，字段名带 `_ratio` 的刻度）。
+///
+/// 口径（`money-type-convention.md` §2 刻度表）：`_ratio` 后缀 = 0–1 分数，
+/// `_rate` / `_pct` 后缀 = 0–100 百分数；若下游字段名是 `_rate`，在 DTO 层乘 100
+/// 再出网，不要把 0–1 值直接塞进 `_rate` 字段（前端会再乘一次 100，值放大 100 倍）。
+///
+/// 金额在 `Decimal` 域相除并 `round_dp(4)`，只在最后一步收敛成 `f64`；
 /// `total ≤ 0` 或除法溢出时返回 `None`。
-pub fn calc_budget_utilization(used: Decimal, total: Decimal) -> Option<f64> {
+pub fn calc_budget_usage_ratio(used: Decimal, total: Decimal) -> Option<f64> {
     if total <= Decimal::ZERO {
         return None;
     }
-    let rate = used.checked_div(total)?.to_f64()?;
-    Some(rate.clamp(0.0, 1.0))
+    let ratio = used.checked_div(total)?.round_dp(4);
+    Some(ratio.to_f64()?.clamp(0.0, 1.0))
 }
 
 /// 计算预算剩余金额（`Decimal` 域），不会小于 0。
@@ -722,44 +728,57 @@ mod tests {
         assert_eq!(calc_experiment_duration_hours(t, t), Some(0.0));
     }
 
-    // ===== calc_budget_utilization =====
+    // ===== calc_budget_usage_ratio =====
 
     #[test]
-    fn test_calc_budget_utilization_normal() {
+    fn test_calc_budget_usage_ratio_normal() {
         assert_eq!(
-            calc_budget_utilization(Decimal::from(50), Decimal::from(100)),
+            calc_budget_usage_ratio(Decimal::from(50), Decimal::from(100)),
             Some(0.5)
         );
         assert_eq!(
-            calc_budget_utilization(Decimal::from(100), Decimal::from(100)),
+            calc_budget_usage_ratio(Decimal::from(100), Decimal::from(100)),
             Some(1.0)
         );
         assert_eq!(
-            calc_budget_utilization(Decimal::ZERO, Decimal::from(100)),
+            calc_budget_usage_ratio(Decimal::ZERO, Decimal::from(100)),
+            Some(0.0)
+        );
+    }
+
+    /// 边界取整：1/3 不允许把 0.3333333333333333 这样的 f64 长尾带出 API。
+    #[test]
+    fn test_calc_budget_usage_ratio_rounds_to_four_dp() {
+        assert_eq!(
+            calc_budget_usage_ratio(Decimal::from(1), Decimal::from(3)),
+            Some(0.3333)
+        );
+        assert_eq!(
+            calc_budget_usage_ratio(Decimal::from(2), Decimal::from(3)),
+            Some(0.6667)
+        );
+    }
+
+    #[test]
+    fn test_calc_budget_usage_ratio_clamps() {
+        assert_eq!(
+            calc_budget_usage_ratio(Decimal::from(150), Decimal::from(100)),
+            Some(1.0)
+        );
+        assert_eq!(
+            calc_budget_usage_ratio(Decimal::from(-10), Decimal::from(100)),
             Some(0.0)
         );
     }
 
     #[test]
-    fn test_calc_budget_utilization_clamps() {
+    fn test_calc_budget_usage_ratio_zero_total() {
         assert_eq!(
-            calc_budget_utilization(Decimal::from(150), Decimal::from(100)),
-            Some(1.0)
-        );
-        assert_eq!(
-            calc_budget_utilization(Decimal::from(-10), Decimal::from(100)),
-            Some(0.0)
-        );
-    }
-
-    #[test]
-    fn test_calc_budget_utilization_zero_total() {
-        assert_eq!(
-            calc_budget_utilization(Decimal::from(50), Decimal::ZERO),
+            calc_budget_usage_ratio(Decimal::from(50), Decimal::ZERO),
             None
         );
         assert_eq!(
-            calc_budget_utilization(Decimal::from(50), Decimal::from(-10)),
+            calc_budget_usage_ratio(Decimal::from(50), Decimal::from(-10)),
             None
         );
     }
