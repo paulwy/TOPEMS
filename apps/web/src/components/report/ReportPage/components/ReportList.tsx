@@ -128,7 +128,7 @@ const ReportList: React.FC<ReportListProps> = ({
                       display: 'flex',
                       alignItems: 'center',
                       gap: 3,
-                      fontSize: 14,
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'grey.600',
                     }}
                   >

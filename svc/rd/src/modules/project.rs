@@ -9,7 +9,6 @@ use axum::{
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
-use std::str::FromStr;
 use std::time::Duration;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 
@@ -1287,10 +1286,21 @@ pub async fn import_projects(
                             .map(|d| d.with_timezone(&Utc))
                     }
                 });
-                let budget = record
-                    .get(10)
-                    .filter(|s| !s.is_empty())
-                    .and_then(|s| Decimal::from_str(s).ok());
+                // 预算解析失败必须进 errors：Excel「常规」列会把大额金额导成
+                // 1.23457E+11 这类科学计数法，旧实现 Decimal::from_str 失败后被 .ok()
+                // 吞成 None —— 项目照常入库、预算静默为空、导入结果里一句提示都没有。
+                // 走 money_helpers::parse_decimal（先 from_str，再试 from_scientific），
+                // 仍解析不了就记一行错误并跳过该行。
+                let budget = match record.get(10).filter(|s| !s.is_empty()) {
+                    None => None,
+                    Some(raw) => match crate::models::money_helpers::parse_decimal(raw) {
+                        Ok(v) => Some(v),
+                        Err(e) => {
+                            errors.push(format!("第 {} 行: 预算 {}", row_num, e));
+                            continue;
+                        }
+                    },
+                };
 
                 let id = Uuid::new_v4();
                 let now = Utc::now();

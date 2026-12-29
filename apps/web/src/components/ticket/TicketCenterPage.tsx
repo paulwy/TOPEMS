@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useMemo, useState } from 'react';
 import {
   Box,
@@ -352,7 +353,7 @@ const TicketDetailContent: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
             sx={{ bgcolor: 'action.hover', p: 1.5, borderRadius: 'var(--radius-sm, 4px)' }}
           >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-              <Avatar sx={{ width: 24, height: 24, fontSize: 12 }}>
+              <Avatar sx={{ width: 24, height: 24, fontSize: designTokens.typography.fontSize.xs }}>
                 {c.user_name?.[0] || '?'}
               </Avatar>
               <Typography

@@ -130,11 +130,41 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
 `/usr/local/bin/` 无同名脚本、`systemctl list-timers --all` 零命中；仓库内除本 README 与
 `SYSTEMD-INVENTORY.md` 外无任何引用。留着只会让「仓库有、机器没有」这条噪音长期存在。
 
-### 口令处理（历史记录，脚本已删除）
+### 口令处理（历史记录）
 
 `topems-lane-heal.sh` 曾在入库前把 `sshpass -p <明文>` 改为从 `/etc/topems/ssh-pw`（root:root 600）读取，
 失败回落环境变量 `TOPEMS_SSH_PW`。该脚本已于 2026-12-26 随 `topems-lane-heal` 一并删除；
 现行 `runner-fleet-check.py` 的 `_load_ssh_pw()` 仍是同口径。
+
+2026-12-29 复核：WS04 `/usr/local/sbin/topems-lane-heal.sh` 是 2026-12-26 删除动作漏掉的本机残留
+（无 systemd unit、无 timer、全仓无引用，最后修改 12-25 17:59），已移入
+`/root/archive/topems-lane-heal-20261229/` 归档，不入库、不进清单。
+
+### 巡检通道：公钥优先、口令回落（2026-12-29）
+
+`runner-fleet-check.py` 的 pspw 通道（WS01/WS06/WS08/WS09）与 `systemd-drift.sh` 同口径：
+先 `ssh -i /home/tykj/.ssh/id_ws_pool`（`BatchMode=yes`、`IdentitiesOnly=yes`），只有
+`Permission denied`（rc=255）才回落到 `sshpass`。回落不是兼容老机器，而是「授权面被改坏时
+巡检仍能取证」的保险丝；这四台的授权面自 2026-12-29 起都已含 `ws-pool`。
+日频口令认证量因此从每台约 190–200 次降到 0，`/etc/topems/ssh-pw` 只留给回落与迁移期。
+
+### 巡检口径三项校正（2026-12-29）
+
+- **sccache 上限**：`runner-fleet-check.py` 的水位判定改为**取该台 `sccache --show-stats` 的
+  `Max cache size`**（采集侧 `SCH|` 行第 4 列，`_size_to_mb()` 归一成 MB），`SCCACHE_CAP_BY_HOST`
+  只做兜底（WS10 已按拍板记 120G）。此前常量写死 80G，把 WS10 的 31.1G 算成 39%、并持续给出
+  「80G→120G」的过期建议。命中率 <95% 的告警文案也改为写「该台当前生效上限」而不是固定数字。
+- **`ram_low` 判据**：`RunnerMonitor/collect.ps1` 只看宿主 `FreePhysicalMemory < 4GB`，但 WSL2 的
+  vmmem 会把内存吃成 buff/cache（WS07 实测 host free 2.7GB / vmmem 63.9GB / WSL available 55.9GB）。
+  读写侧 `runner_hw_report.py` 遇 `ram_low` 时补一次 WSL `free -m`：available ≥ 8GB 降级为附注，
+  取不到读数时用「vmmem 占宿主 ≥30%」兜底，其余仍判异常。该模块同时入库
+  （原只存在于 WS04 `/home/tykj/bin/runner_hw_report.py`，清单外无版本），部署位置不变。
+- **WS07 命中率按已知接受项**：owner 2026-12-29 拍板 WS07 维持 80G（目录未触顶、根盘余量小、
+  升值收益低），因此该台命中率 <95% 只记账为附注（`SCCACHE_HIT_ACCEPTED`），不再作为异常项、
+  也不再提「应扩该台上限」。告警文案同时补一句：**改 `sccache-guard.env` 只对之后新起的 server
+  生效，运行中的 server 得停一次才会按新上限起**——否则会出现「env 写 120G、show-stats 仍 80 GiB」
+  的口径不一致（2026-12-29 WS10 实测：09:42 起的旧 server 一直按 80G 跑，停一次后新 server 为 120 GiB）。
+
 
 ### 补充台账（2026-12-25 晚）
 

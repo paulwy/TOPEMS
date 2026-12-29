@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { Menu, MenuItem, Box, Button } from '@mui/material';
 import React, { useState, useEffect } from 'react';
 import { Globe } from 'lucide-react';
@@ -88,7 +89,7 @@ const LanguageSelector: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: 12,
+                  fontSize: designTokens.typography.fontSize.xs,
                   fontWeight: 'bold',
                   backgroundColor: 'var(--surface-2)',
                   borderRadius: 'var(--radius-xs, 2px)',
@@ -100,7 +101,11 @@ const LanguageSelector: React.FC = () => {
               {currentLang === lang.code && (
                 <Box
                   component='span'
-                  sx={{ ml: 1, fontSize: 12, color: 'text.disabled' }}
+                  sx={{
+                    ml: 1,
+                    fontSize: designTokens.typography.fontSize.xs,
+                    color: 'text.disabled',
+                  }}
                 >
                   ✓
                 </Box>

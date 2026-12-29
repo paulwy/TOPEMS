@@ -2,6 +2,7 @@
  * @done V80 split
  * Control measures tab content: table of measures with delete action.
  */
+import { designTokens } from '@topems/tokens';
 import React, { useMemo } from 'react';
 import { Box, Typography, Button } from '@mui/material';
 import { Users, Clock, Shield, Trash2, Plus } from 'lucide-react';
@@ -39,7 +40,7 @@ const EhsHazardControlsSection: React.FC<EhsHazardControlsSectionProps> = ({
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
             <Box
               component={Users}
-              sx={{ fontSize: 16 }}
+              sx={{ fontSize: designTokens.typography.fontSize.base }}
             />
             <span>{row.original.responsible || '-'}</span>
           </Box>
@@ -52,7 +53,7 @@ const EhsHazardControlsSection: React.FC<EhsHazardControlsSectionProps> = ({
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
             <Box
               component={Clock}
-              sx={{ fontSize: 16 }}
+              sx={{ fontSize: designTokens.typography.fontSize.base }}
             />
             {row.original.deadline
               ? new Date(row.original.deadline).toLocaleDateString('zh-CN')
@@ -82,7 +83,7 @@ const EhsHazardControlsSection: React.FC<EhsHazardControlsSectionProps> = ({
             startIcon={
               <Box
                 component={Trash2}
-                sx={{ fontSize: 16 }}
+                sx={{ fontSize: designTokens.typography.fontSize.base }}
               />
             }
           />
@@ -129,7 +130,7 @@ const EhsHazardControlsSection: React.FC<EhsHazardControlsSectionProps> = ({
             startIcon={
               <Box
                 component={Plus}
-                sx={{ fontSize: 12 }}
+                sx={{ fontSize: designTokens.typography.fontSize.xs }}
               />
             }
           >

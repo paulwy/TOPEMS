@@ -65,11 +65,13 @@
       "note": "[2026-12-27] io 与长门禁解耦：ws10-01..08 专跑 lane-2 长门禁（OpenAPI/DB 级 60~120 分钟）；io 独占 ws03-01..08 / ws04-01..09 / ws10-09..14 共 22 条，短作业不再排长作业后面。原 db 标签零 workflow 引用（RL-3 孤儿），7 条已并入 io。 [2026-12-28] 增 2 台常备：ws06-03..04（同宿主 20 核/55G，专用 lane-2，CPU 400%/MemoryHigh 6G/MemoryMax 8G）。起因：lane-2 只在 ws10-01..08 上，这 8 条曾因 .runner/.credentials 丢失整体 offline，Gate ST 永久排队 → ci-fast 无法产出 → 所有合并锁死。"
     },
     "rust": {
-      "count": 6,
+      "count": 9,
       "hosts": [
         "topems-ws01",
         "topems-ws06",
-        "topems-ws08"
+        "topems-ws07",
+        "topems-ws08",
+        "topems-ws09"
       ],
       "required": true
     },
@@ -116,9 +118,10 @@
       "name": "topems-ws03-01",
       "host": "topems-ws03",
       "labels": [
-        "topems-ci",
+        "db",
         "io",
-        "spec"
+        "spec",
+        "topems-ci"
       ]
     },
     {
@@ -316,6 +319,7 @@
       "host": "topems-ws07",
       "labels": [
         "heavy",
+        "rust",
         "spec",
         "topems-ci"
       ]
@@ -344,6 +348,7 @@
       "labels": [
         "heavy",
         "lane-1",
+        "rust",
         "topems-ci"
       ]
     },
@@ -353,6 +358,7 @@
       "labels": [
         "heavy",
         "lane-1",
+        "rust",
         "topems-ci"
       ]
     },

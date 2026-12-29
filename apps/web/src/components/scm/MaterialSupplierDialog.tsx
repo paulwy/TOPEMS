@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -112,7 +113,7 @@ export default function MaterialSupplierDialog({
           size='small'
           variant='outlined'
           label={productCode}
-          sx={{ width: 'fit-content', height: 22, fontSize: 11 }}
+          sx={{ width: 'fit-content', height: 22, fontSize: 'var(--type-xs)' }}
         />
       </DialogTitle>
       <DialogContent dividers>
@@ -143,7 +144,7 @@ export default function MaterialSupplierDialog({
             <Typography
               variant='caption'
               color='text.secondary'
-              sx={{ fontSize: 11 }}
+              sx={{ fontSize: 'var(--type-xs)' }}
             >
               {t('scm.material_supplier.k3', { n: board?.selectableSuppliers ?? 0 })}
             </Typography>
@@ -160,7 +161,7 @@ export default function MaterialSupplierDialog({
             </Typography>
             <Typography
               variant='h6'
-              sx={{ fontSize: 16 }}
+              sx={{ fontSize: designTokens.typography.fontSize.base }}
               noWrap
             >
               {board && board.basePrice > 0 ? formatMoney(board.basePrice) : '-'}
@@ -168,7 +169,7 @@ export default function MaterialSupplierDialog({
             <Typography
               variant='caption'
               color='text.secondary'
-              sx={{ fontSize: 11 }}
+              sx={{ fontSize: 'var(--type-xs)' }}
             >
               {t('scm.material_supplier.k25')}
             </Typography>
@@ -195,7 +196,7 @@ export default function MaterialSupplierDialog({
             <Typography
               variant='caption'
               color='text.secondary'
-              sx={{ fontSize: 11 }}
+              sx={{ fontSize: 'var(--type-xs)' }}
               noWrap
             >
               {best ? `${t('scm.material_supplier.k11')} ${formatNumber(best.score, 1)}` : ' '}
@@ -304,7 +305,7 @@ export default function MaterialSupplierDialog({
                         <Typography
                           variant='body2'
                           sx={{
-                            fontSize: 12,
+                            fontSize: designTokens.typography.fontSize.xs,
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
@@ -326,7 +327,7 @@ export default function MaterialSupplierDialog({
                         <Typography
                           variant='caption'
                           color='text.secondary'
-                          sx={{ fontSize: 11 }}
+                          sx={{ fontSize: 'var(--type-xs)' }}
                         >
                           {t('scm.material_supplier.k27', { date: row.lastDate })}
                         </Typography>
@@ -342,13 +343,13 @@ export default function MaterialSupplierDialog({
                             ? t('scm.material_supplier.k28')
                             : t('scm.material_supplier.k15')
                         }
-                        sx={{ width: 'fit-content', height: 20, fontSize: 11 }}
+                        sx={{ width: 'fit-content', height: 20, fontSize: 'var(--type-xs)' }}
                       />
                     </TableCell>
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                       >
                         {row.orders}
                       </Typography>
@@ -356,7 +357,7 @@ export default function MaterialSupplierDialog({
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                         noWrap
                       >
                         {formatNumber(row.qty, 0)}
@@ -365,7 +366,7 @@ export default function MaterialSupplierDialog({
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                         noWrap
                       >
                         {row.avgPrice > 0 ? formatMoney(row.avgPrice) : '-'}
@@ -373,7 +374,7 @@ export default function MaterialSupplierDialog({
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ fontSize: 11 }}
+                        sx={{ fontSize: 'var(--type-xs)' }}
                       >
                         {row.minPrice > 0 ? formatMoney(row.minPrice) : '-'} /{' '}
                         {row.lastPrice > 0 ? formatMoney(row.lastPrice) : '-'}
@@ -382,7 +383,7 @@ export default function MaterialSupplierDialog({
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                         noWrap
                       >
                         {row.leadTimeDays != null
@@ -394,7 +395,10 @@ export default function MaterialSupplierDialog({
                       <Typography
                         variant='body2'
                         color={row.best ? 'success.main' : 'text.primary'}
-                        sx={{ fontSize: 12, fontWeight: row.best ? 600 : 400 }}
+                        sx={{
+                          fontSize: designTokens.typography.fontSize.xs,
+                          fontWeight: row.best ? 600 : 400,
+                        }}
                       >
                         {formatNumber(row.score, 1)}
                       </Typography>
@@ -415,7 +419,11 @@ export default function MaterialSupplierDialog({
                         disabled={!row.selectable}
                         onClick={() => setOrderTarget(row)}
                         title={row.selectable ? undefined : t('scm.quick_order.k18')}
-                        sx={{ fontSize: 12, whiteSpace: 'nowrap', minWidth: 0 }}
+                        sx={{
+                          fontSize: designTokens.typography.fontSize.xs,
+                          whiteSpace: 'nowrap',
+                          minWidth: 0,
+                        }}
                       >
                         {t('scm.quick_order.k17')}
                       </Button>

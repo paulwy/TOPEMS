@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import {
   Box,
   Typography,
@@ -144,7 +145,7 @@ function GanttView() {
                             whiteSpace: 'nowrap',
                             textOverflow: 'ellipsis',
                             color: 'common.white',
-                            fontSize: 12,
+                            fontSize: designTokens.typography.fontSize.xs,
                           }}
                         >
                           {task.name}
@@ -392,7 +393,7 @@ const ProductionSchedulePage: React.FC = () => {
               display: 'block',
               color: 'text.secondary',
               mb: 2,
-              fontSize: 14,
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.production_schedule_page.k6')}

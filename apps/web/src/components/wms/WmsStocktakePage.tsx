@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import styles from './WmsStocktakePage.module.css';
 import { useTranslation } from 'react-i18next';
@@ -879,7 +880,7 @@ const WmsStocktakePage: React.FC = () => {
                 style={{
                   display: 'block',
                   marginBottom: 'var(--space-1)',
-                  fontSize: 13,
+                  fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
                   fontWeight: 500,
                 }}
               >
@@ -898,7 +899,7 @@ const WmsStocktakePage: React.FC = () => {
               style={{
                 display: 'block',
                 marginBottom: 'var(--space-1)',
-                fontSize: 13,
+                fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
                 fontWeight: 500,
               }}
             >
@@ -918,7 +919,7 @@ const WmsStocktakePage: React.FC = () => {
               style={{
                 display: 'block',
                 marginBottom: 'var(--space-1)',
-                fontSize: 13,
+                fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
                 fontWeight: 500,
               }}
             >

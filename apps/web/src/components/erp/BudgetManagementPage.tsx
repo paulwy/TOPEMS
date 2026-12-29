@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState } from 'react';
 import styles from './BudgetManagementPage.module.css';
 import { Box, Tabs, Tab, useTheme } from '@mui/material';
@@ -106,12 +107,20 @@ const StatCard: React.FC<{
       <Box sx={{ display: 'flex', color: iconColor || 'secondary.700' }}>{icon}</Box>
       <Box
         component='span'
-        sx={{ color: 'text.secondary', fontSize: 14 }}
+        sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.sm }}
       >
         {label}
       </Box>
     </Box>
-    <Box sx={{ fontWeight: 700, fontSize: 24, color: 'var(--text-primary)' }}>{value}</Box>
+    <Box
+      sx={{
+        fontWeight: 700,
+        fontSize: designTokens.typography.fontSize['2xl'],
+        color: 'var(--text-primary)',
+      }}
+    >
+      {value}
+    </Box>
   </Box>
 );
 const BudgetManagementPage: React.FC = () => {

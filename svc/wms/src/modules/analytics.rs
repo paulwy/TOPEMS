@@ -574,8 +574,24 @@ pub async fn get_flow_trend(
     // 合并入库和出库数据
     let mut periods = std::collections::BTreeMap::new();
 
-    if let Ok(rows) = inbound_result {
-        for row in rows {
+    // 查询失败必须失败关闭：以前 if let Ok 吞错，SQL 出错也会 200 + 全 0 报表
+    let inbound_rows = match inbound_result {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!("flow_trend 入库趋势查询失败: {}", e);
+            return ApiResponse::server_error("流量趋势查询失败");
+        }
+    };
+    let outbound_rows = match outbound_result {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!("flow_trend 出库趋势查询失败: {}", e);
+            return ApiResponse::server_error("流量趋势查询失败");
+        }
+    };
+
+    {
+        for row in inbound_rows {
             let period: Option<chrono::DateTime<chrono::Utc>> =
                 row.try_get("period").ok().flatten();
             let qty: f64 = big_decimal_to_f64(
@@ -601,8 +617,8 @@ pub async fn get_flow_trend(
         }
     }
 
-    if let Ok(rows) = outbound_result {
-        for row in rows {
+    {
+        for row in outbound_rows {
             let period: Option<chrono::DateTime<chrono::Utc>> =
                 row.try_get("period").ok().flatten();
             let qty: f64 = big_decimal_to_f64(
@@ -731,7 +747,15 @@ pub async fn get_abc_analysis(
     let mut materials: Vec<(String, f64)> = Vec::new();
     let mut total_value = 0.0;
 
-    if let Ok(rows) = result {
+    let rows = match result {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!("abc_analysis 查询失败: {}", e);
+            return ApiResponse::server_error("ABC分析查询失败");
+        }
+    };
+
+    {
         for row in rows {
             let code: String = row.try_get("material_code").unwrap_or_default();
             let value: f64 = big_decimal_to_f64(
@@ -900,7 +924,15 @@ pub async fn get_age_pareto(
 
     let now = chrono::Utc::now().date_naive();
 
-    if let Ok(rows) = result {
+    let rows = match result {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!("age_pareto 查询失败: {}", e);
+            return ApiResponse::server_error("库龄分析查询失败");
+        }
+    };
+
+    {
         for row in rows {
             let value: f64 = big_decimal_to_f64(
                 row.try_get::<Option<bigdecimal::BigDecimal>, _>("total_value")
@@ -1042,7 +1074,15 @@ pub async fn get_location_utilization(
     let mut total_locations = 0i64;
     let mut used_locations = 0i64;
 
-    if let Ok(rows) = result {
+    let rows = match result {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!("location_utilization 查询失败: {}", e);
+            return ApiResponse::server_error("库位利用率查询失败");
+        }
+    };
+
+    {
         for row in rows {
             let warehouse_id: Option<Uuid> = row.try_get("warehouse_id").ok();
             let warehouse_name: String = row
