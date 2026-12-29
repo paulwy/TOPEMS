@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useMemo } from 'react';
 import styles from './SearchInput.module.css';
 import {
@@ -106,7 +107,7 @@ export const SearchInput: React.FC<SearchInputProps> = ({
           sx={{
             flex: 1,
             ml: 1.5,
-            fontSize: 14,
+            fontSize: designTokens.typography.fontSize.sm,
             '& .MuiInputBase-input': {
               py: 0.5,
             },
@@ -211,7 +212,7 @@ export const SearchInput: React.FC<SearchInputProps> = ({
                 py: 1,
                 px: 2,
                 textAlign: 'center',
-                fontSize: 12,
+                fontSize: designTokens.typography.fontSize.xs,
                 fontWeight: activeTab === 'module' ? 600 : 500,
                 color:
                   activeTab === 'module'
@@ -236,7 +237,7 @@ export const SearchInput: React.FC<SearchInputProps> = ({
                 py: 1,
                 px: 2,
                 textAlign: 'center',
-                fontSize: 12,
+                fontSize: designTokens.typography.fontSize.xs,
                 fontWeight: activeTab === 'type' ? 600 : 500,
                 color:
                   activeTab === 'type' ? theme.palette.primary.main : theme.palette.text.secondary,

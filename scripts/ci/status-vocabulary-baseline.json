@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T03:42:24.625Z",
+  "generated_at": "2026-12-29T07:09:47.900Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1497,7 +1497,7 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:350",
+            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:353",
             "apps/web/src/components/hrm/initChecklistRows.ts:38",
             "svc/hrm/src/models/training.rs:186"
           ]
@@ -4856,7 +4856,7 @@
     },
     "wms": {
       "value_count": 14,
-      "occurrences": 57,
+      "occurrences": 54,
       "values": [
         {
           "value": "completed",
@@ -4885,7 +4885,7 @@
           "samples": [
             "apps/web/src/components/wms/InboundPage.tsx:56",
             "apps/web/src/components/wms/OutboundPage.tsx:55",
-            "apps/web/src/components/wms/OutboundPage.tsx:298"
+            "apps/web/src/components/wms/OutboundPage.tsx:312"
           ]
         },
         {
@@ -4929,43 +4929,23 @@
           ]
         },
         {
-          "value": "cancelled",
-          "count": 4,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/wms/WmsInboundDetailPage.tsx:96",
-            "apps/web/src/components/wms/WmsOutboundDetailPage.tsx:142",
-            "apps/web/src/components/wms/WmsStocktakePage.tsx:519"
-          ]
-        },
-        {
-          "value": "packing",
+          "value": "shipping",
           "count": 3,
           "covered": false,
           "samples": [
-            "apps/web/src/components/wms/OutboundPage.tsx:58",
-            "apps/web/src/components/wms/OutboundPage.tsx:305",
-            "apps/web/src/components/wms/WmsOutboundDetailPage.tsx:130"
-          ]
-        },
-        {
-          "value": "picking",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/wms/OutboundPage.tsx:58",
-            "apps/web/src/components/wms/WmsOutboundDetailPage.tsx:133",
-            "svc/wms/src/models/wave_pick.rs:113"
-          ]
-        },
-        {
-          "value": "shipping",
-          "count": 2,
-          "covered": false,
-          "samples": [
             "apps/web/src/components/wms/OutboundPage.tsx:61",
-            "apps/web/src/components/wms/OutboundPage.tsx:312",
-            "svc/wms/src/models/outbound_order.rs:330"
+            "apps/web/src/components/wms/OutboundPage.tsx:320",
+            "apps/web/src/components/wms/OutboundPage.tsx:328"
+          ]
+        },
+        {
+          "value": "cancelled",
+          "count": 3,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/wms/WmsInboundDetailPage.tsx:113",
+            "apps/web/src/components/wms/WmsStocktakePage.tsx:519",
+            "apps/web/src/components/wms/WmsTransferDetailPage.tsx:212"
           ]
         },
         {
@@ -4986,6 +4966,26 @@
             "apps/web/src/components/wms/TransferPage.tsx:32",
             "apps/web/src/components/wms/TransferPage.tsx:513",
             "svc/wms/src/modules/data_sync.rs:239"
+          ]
+        },
+        {
+          "value": "picking",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/wms/OutboundPage.tsx:58",
+            "svc/wms/src/models/wave_pick.rs:113",
+            "svc/wms/src/modules/outbound_status.rs:67"
+          ]
+        },
+        {
+          "value": "packing",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/wms/OutboundPage.tsx:58",
+            "svc/wms/src/modules/outbound_order.rs:896",
+            "svc/wms/src/modules/outbound_status.rs:68"
           ]
         },
         {
@@ -6839,7 +6839,7 @@
           "covered": true,
           "samples": [
             "svc/finance/src/modules/audit_v52.rs:1118",
-            "svc/finance/src/modules/decision_v60.rs:1121",
+            "svc/finance/src/modules/decision_v60.rs:1165",
             "svc/finance/src/modules/forecasting.rs:700"
           ]
         },
@@ -6915,7 +6915,7 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/finance/src/modules/decision_v60.rs:1075",
+            "svc/finance/src/modules/decision_v60.rs:1119",
             "svc/finance/src/modules/forecasting.rs:699"
           ]
         },
@@ -7235,7 +7235,7 @@
           "count": 10,
           "covered": true,
           "samples": [
-            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:350",
+            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:353",
             "apps/web/src/components/hrm/initChecklistRows.ts:38",
             "svc/hrm/src/models/training.rs:186"
           ]
@@ -11424,7 +11424,7 @@
     },
     "wms": {
       "value_count": 42,
-      "occurrences": 217,
+      "occurrences": 223,
       "values": [
         {
           "value": "pending",
@@ -11448,7 +11448,7 @@
         },
         {
           "value": "completed",
-          "count": 24,
+          "count": 25,
           "covered": true,
           "samples": [
             "apps/web/src/components/wms/InboundPage.tsx:58",
@@ -11458,12 +11458,12 @@
         },
         {
           "value": "confirmed",
-          "count": 9,
+          "count": 11,
           "covered": false,
           "samples": [
             "apps/web/src/components/wms/InboundPage.tsx:56",
             "apps/web/src/components/wms/OutboundPage.tsx:55",
-            "apps/web/src/components/wms/OutboundPage.tsx:298"
+            "apps/web/src/components/wms/OutboundPage.tsx:312"
           ]
         },
         {
@@ -11487,6 +11487,16 @@
           ]
         },
         {
+          "value": "cancelled",
+          "count": 7,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/wms/WmsInboundDetailPage.tsx:113",
+            "apps/web/src/components/wms/WmsStocktakePage.tsx:519",
+            "apps/web/src/components/wms/WmsTransferDetailPage.tsx:212"
+          ]
+        },
+        {
           "value": "created",
           "count": 6,
           "covered": false,
@@ -11507,16 +11517,6 @@
           ]
         },
         {
-          "value": "cancelled",
-          "count": 6,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/wms/WmsInboundDetailPage.tsx:96",
-            "apps/web/src/components/wms/WmsOutboundDetailPage.tsx:142",
-            "apps/web/src/components/wms/WmsStocktakePage.tsx:519"
-          ]
-        },
-        {
           "value": "received",
           "count": 5,
           "covered": false,
@@ -11533,7 +11533,7 @@
           "samples": [
             "svc/wms/src/models/order_item.rs:106",
             "svc/wms/src/models/order_item.rs:127",
-            "svc/wms/src/modules/location.rs:629"
+            "svc/wms/src/modules/location.rs:649"
           ]
         },
         {
@@ -11572,8 +11572,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/wms/OutboundPage.tsx:58",
-            "apps/web/src/components/wms/WmsOutboundDetailPage.tsx:133",
-            "svc/wms/src/models/wave_pick.rs:113"
+            "svc/wms/src/models/wave_pick.rs:113",
+            "svc/wms/src/modules/outbound_status.rs:67"
           ]
         },
         {
@@ -11612,8 +11612,8 @@
           "covered": false,
           "samples": [
             "svc/wms/src/models/inventory_alert.rs:292",
-            "svc/wms/src/modules/inventory_alert.rs:1890",
-            "svc/wms/src/modules/inventory_alert.rs:1965"
+            "svc/wms/src/modules/inventory_alert.rs:2055",
+            "svc/wms/src/modules/inventory_alert.rs:2130"
           ]
         },
         {
@@ -11622,8 +11622,18 @@
           "covered": false,
           "samples": [
             "svc/wms/src/models/location.rs:56",
-            "svc/wms/src/modules/location.rs:628",
+            "svc/wms/src/modules/location.rs:648",
             "svc/wms/src/modules/location_status.rs:29"
+          ]
+        },
+        {
+          "value": "shipping",
+          "count": 3,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/wms/OutboundPage.tsx:61",
+            "apps/web/src/components/wms/OutboundPage.tsx:320",
+            "apps/web/src/components/wms/OutboundPage.tsx:328"
           ]
         },
         {
@@ -11641,19 +11651,9 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/wms/src/modules/smart_replenishment/status.rs:45",
+            "svc/wms/src/modules/smart_replenishment/status.rs:56",
             "svc/wms/src/modules/smart_replenishment/suggestions.rs:273",
             "svc/wms/src/modules/smart_replenishment/suggestions.rs:651"
-          ]
-        },
-        {
-          "value": "shipping",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/wms/OutboundPage.tsx:61",
-            "apps/web/src/components/wms/OutboundPage.tsx:312",
-            "svc/wms/src/models/outbound_order.rs:330"
           ]
         },
         {
@@ -11706,8 +11706,18 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/wms/src/modules/location.rs:630",
+            "svc/wms/src/modules/location.rs:650",
             "svc/wms/src/modules/location_status.rs:31"
+          ]
+        },
+        {
+          "value": "packing",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/wms/OutboundPage.tsx:58",
+            "svc/wms/src/modules/outbound_order.rs:896",
+            "svc/wms/src/modules/outbound_status.rs:68"
           ]
         },
         {
@@ -11748,17 +11758,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/wms/src/modules/analytics.rs:1225"
-          ]
-        },
-        {
-          "value": "packing",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/wms/OutboundPage.tsx:58",
-            "apps/web/src/components/wms/OutboundPage.tsx:305",
-            "apps/web/src/components/wms/WmsOutboundDetailPage.tsx:130"
+            "svc/wms/src/modules/analytics.rs:1265"
           ]
         },
         {

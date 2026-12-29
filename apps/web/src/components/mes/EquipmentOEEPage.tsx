@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import styles from './EquipmentOEEPage.module.css';
 import { Box, Typography, LinearProgress, InputLabel, useTheme } from '@mui/material';
@@ -54,7 +55,9 @@ const EquipmentOEEPage: React.FC = () => {
           }}
         >
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.equipment_oee_page.k0')}
             </InputLabel>
             <Box
@@ -65,19 +68,25 @@ const EquipmentOEEPage: React.FC = () => {
             </Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.equipment_oee_page.k1')}
             </InputLabel>
             <Box component='span'>{record.equipment_name}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.equipment_oee_page.k2')}
             </InputLabel>
             <Box component='span'>{new Date(record.record_date).toLocaleDateString('zh-CN')}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.equipment_oee_page.k3')}
             </InputLabel>
             <Box component='span'>{record.shift || '-'}</Box>
@@ -186,37 +195,49 @@ const EquipmentOEEPage: React.FC = () => {
           }}
         >
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.equipment_oee_page.k4')}
             </InputLabel>
             <Box component='span'>{i18n.t('pages.equipment_oee_page.k0')}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.equipment_oee_page.k5')}
             </InputLabel>
             <Box component='span'>{i18n.t('pages.equipment_oee_page.recordruntime_1')}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.equipment_oee_page.k6')}
             </InputLabel>
             <Box component='span'>{i18n.t('pages.equipment_oee_page.recorddowntime_2')}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.equipment_oee_page.k7')}
             </InputLabel>
             <Box component='span'>{i18n.t('pages.equipment_oee_page.k3')}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.equipment_oee_page.k8')}
             </InputLabel>
             <Box component='span'>{i18n.t('pages.equipment_oee_page.k4')}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.equipment_oee_page.k9')}
             </InputLabel>
             <Box
@@ -227,7 +248,9 @@ const EquipmentOEEPage: React.FC = () => {
             </Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.equipment_oee_page.k10')}
             </InputLabel>
             <Box
@@ -246,13 +269,17 @@ const EquipmentOEEPage: React.FC = () => {
           }}
         >
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.equipment_oee_page.k11')}
             </InputLabel>
             <Box component='span'>{new Date(record.created_at).toLocaleString('zh-CN')}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.equipment_oee_page.k12')}
             </InputLabel>
             <Box component='span'>{new Date(record.updated_at).toLocaleString('zh-CN')}</Box>

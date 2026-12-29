@@ -269,7 +269,7 @@ const FeatureCard: React.FC<FeatureCardProps> = ({
                   label={`${stat.label}: ${stat.value}`}
                   size='small'
                   variant='outlined'
-                  sx={{ fontSize: 11 }}
+                  sx={{ fontSize: 'var(--type-xs)' }}
                 />
               ))}
             </Box>

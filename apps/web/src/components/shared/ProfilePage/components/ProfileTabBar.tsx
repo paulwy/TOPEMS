@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useRef } from 'react';
 import styles from './ProfileTabBar.module.css';
 import { Card, CardContent, Tabs, Tab, Avatar, IconButton, Box, Typography } from '@mui/material';
@@ -33,7 +34,7 @@ const UserCard: React.FC<UserCardProps> = ({ user, avatarUrl, onAvatarUpload }) 
                 height: 96,
                 mb: 2,
                 bgcolor: 'primary.main',
-                fontSize: 36,
+                fontSize: designTokens.typography.fontSize['4xl'],
               }}
             >
               {user.full_name?.charAt(0).toUpperCase() || user.username.charAt(0).toUpperCase()}

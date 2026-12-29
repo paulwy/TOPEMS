@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useState, useEffect } from 'react';
 import styles from './ReportBuilderPage.module.css';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -263,7 +264,9 @@ const ReportBuilderPage = () => {
                 justifyContent: 'center',
               }}
             >
-              <FileText sx={{ color: 'warning.700', fontSize: 20 }} />
+              <FileText
+                sx={{ color: 'warning.700', fontSize: designTokens.typography.fontSize.xl }}
+              />
             </Box>
             <Box>
               <Typography

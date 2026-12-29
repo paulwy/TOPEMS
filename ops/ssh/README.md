@@ -7,9 +7,9 @@
 
 | 指纹 | 注释 | 允许来源 `from=` | 持钥方 | 用途 |
 | --- | --- | --- | --- | --- |
-| `SHA256:bIOgM2cyzeVeroOaQyte4qIJ4fFg4t1KAdeacSFIRM4` | `topems-deploy` | `192.168.130.6,192.168.100.104,192.168.110.61,192.168.100.106` | WS04 `admin`、xingzhai(110.61)、WS10（已归档至系统目录） | 部署与巡检；**常设管理权，永不回收**（2026-12-29 owner 拍板） |
+| `SHA256:bIOgM2cyzeVeroOaQyte4qIJ4fFg4t1KAdeacSFIRM4` | `topems-deploy` | `192.168.130.6,192.168.100.104,192.168.110.61` | WS04 `admin`、xingzhai(110.61)；WS10 已于 #2468 收回（私钥归档 `C:\ProgramData\topems\archive-20261229\pc-deploy-key\`） | 部署与巡检；**常设管理权，永不回收**（2026-12-29 owner 拍板） |
 | `SHA256:bg4GNgBN34Ax8hqMzbzyRLh1KZv0C0Tz7Op0Z5c/TuA` | `ws-pool@ws04` | `192.168.130.6,192.168.100.104` | WS04 WSL `tykj` | 池内互访（`systemd-drift.sh`、`lane-reconcile.sh`） |
-| `SHA256:OppazDvdYafzDYi2shZsEY5G2XDtHcN/0rcvhUoSbPw` | `mac-to-ws09` | `192.168.110.95,192.168.130.6,192.168.100.104` | Mac.lan(110.95)、WS04 | Mac 侧巡检 WS09 |
+| `SHA256:OppazDvdYafzDYi2shZsEY5G2XDtHcN/0rcvhUoSbPw` | `mac-to-ws09` | `192.168.110.95` | Mac.lan(110.95) | Mac 侧巡检 WS09；WS04 侧的私钥副本已于 2026-12-29 归档删除、`from` 收回（原从 WS04 发起的采集脚本改走 `ws-pool@ws04`） |
 | `SHA256:FLKQFPaQ8J7lQbQ3SZMqUf+XuGc534Dv4fMXhdg25cs` | `air-ws@192.168.110.95` | `192.168.110.95` | air 开发机 | 开发机直连 |
 
 `from=` 的取值来自 2026-12-29 对八台 `OpenSSH/Operational` 事件（Id=4，近 24h、按客户端端口去重）的实测来源集合，不是估算。
@@ -102,3 +102,4 @@ bash ops/runner/ssh-key-baseline.sh --brief    # 只列有问题的台
 - 证书登录在 `OpenSSH/Operational` Id=4 里带 `ID <key-id> (serial N) CA <指纹>`，可按签发记录归因——共用钥做不到。
 - 其余七台未启用。`ssh-key-baseline.sh` 已补 CA 面断言：灰度名单（`TOPEMS_CA_HOSTS`，默认 `WS03`）内的台必须配 `TrustedUserCAKeys`，且三条硬判据全过——路径就是 `ca_topems.pub`、**指令行号在首个 `Match` 行之前**、`ca_topems.pub` 的**公钥指纹**等于 `TOPEMS_CA_FP`（默认即 WS03 登记的那把）；名单外的台只要出现该指令、或只留下 `ca_topems.pub` 文件，即判 `CA_EXTRA`。判据一律用指纹而非文件 sha：仓库内为 LF、宿主为 CRLF（96B / 97B），同一把钥两处字节不同，文件 sha 比对会恒红。汇总行带 `ca_ok=… ca_bad=…`，`ca_bad` 计入退出码 1。
 - CA 私钥托管在 xingzhai（`192.168.110.61`，mini，不跑 lane）`~/.ssh/ca/id_ca_topems`（0600），**不在 WS04**；首版 WS04 CA 已停用，归档 `/root/archive/ssh-ca-20261229/ws04-ca-retired/`（700）。
+- ACL 面也在同一脚本里判（第三段，取 SDDL）：`administrators_authorized_keys`（全台）与 `ca_topems.pub`（灰度台）必须 DACL 受保护、无 Deny/继承 ACE、`SY` 与 `BA` 各一条 FullControl、其他主体不带写权限；汇总行带 `acl_ok=… acl_bad=…`。判据与基线形态见 [`ca-topems.md`](./ca-topems.md) 第十节。

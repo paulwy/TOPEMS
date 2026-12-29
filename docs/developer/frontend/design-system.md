@@ -171,6 +171,9 @@ npx tsx scripts/generate-tokens.ts
    `-card-flat`。判据只认能静态读出的数字字面量（含三元式/逻辑式任一支），变量透传不报；
    正反例固定在 `apps/web/src/__tests__/eslintRuleNoNumericElevation.test.ts`（RuleTester，5 正 6 反）。
 5. `topems-design/no-rem-keyed-font-size`：禁止用 `fontSize.scale['<刻度内 rem>']` 取字号。
+   （2026-12-29 第 37 轮补：`topems-design/no-rem-font-size-literal` 禁止 `fontSize: '<n>rem'` 字面量；
+   `packages/tokens/src/tokens.ts` 的 `FONT_SIZE` 是唯一允许写字面量的地方，且 `scale` 键已收紧为 `as const`。）（2026-12-29 第 38 轮再补：`topems-design/no-numeric-font-size` 禁 `sx` / `style` 里的等值 px 数字，
+recharts 的 `tick` / `label` 与无档细值放行。）
    字号在仓库里原来有四层写法并存：语义键 `designTokens.typography.fontSize.xs|sm|…`（22 处）、
    兼容桶 `fontSize.scale['0.875rem']`（**626 处**，第 30 轮前是事实标准）、CSS 紧凑刻度
    `var(--type-xs..4xl)`（279 处，只给 redesign 页面的 CSS module 用，刻度为 11/12/14/16/18/20/24/32/48，
@@ -309,6 +312,31 @@ TS/JS 3、文档 14），颜色侧一处未动，`semantic-surfaces.css` 的字�
 注入一处 `var(--text-xs)` 实测判红、恢复后归零。**可见变化为零**（纯改名）。两套刻度的同名不同值
 （`--type-sm` 12px 与 `--font-size-sm` 14px、`base` 14 vs 16、`xs` 11 vs 12、`3xl` 32 vs 30、
 `4xl` 48 vs 36）本轮不合并，单独留作候选。
+
+**2026-12-29 第五轮收口（字号的「第二份字面量」）**：`h1..overline` 十一个 MUI 变体在
+`packages/tokens/src/tokens.ts` 里各自重写了一遍 rem 值（h1 2.5rem、h2 2rem、h3 1.5rem…），
+与 `typography.fontSize` 的语义键并行存在 —— 改一档字号要改两处，两处之间没有任何编译期联系。
+本轮把刻度提成模块级常量 `FONT_SIZE`（含 10 个语义键 + 14 个刻度外 `scale` 值），
+`fontSize: FONT_SIZE` 与 `h1: { fontSize: FONT_SIZE['5xl'] }` 同源；`scale` 去掉了
+`as Record<string, string>` 断言，键收紧为字面量，拼错键编译期报错而不是静默 `undefined`；
+删掉 `0.6875rem`（全仓 0 引用）。新增 `topems-design/no-rem-font-size-literal`（只判
+`fontSize` 属性上的静态 rem 字符串，数字 / 语义键 / `var(--type-*)` / 带插值模板放行），
+同时清掉 stories 里 7 处字面量。可见变化零（纯同一份值的引用方式变化）。
+
+**2026-12-29 第六轮收口（`sx` 里的 px 字号）**：字号还剩最后一层写法 —— `sx` / `style` 里的原始
+px 数字（`fontSize: 12`），实测 **1024 处 / 235 文件**（第 30 轮记的 835 处已过期）。其中 917 处
+/ 217 文件与令牌**等值**，本轮一次性换掉：12 → `fontSize.xs`、14 → `.sm`、16 → `.base`、
+18 → `.lg`、20 → `.xl`、24 → `['2xl']`、36 → `['4xl']`、48 → `['5xl']`、32 → `scale['2rem']`、
+13 → `scale['0.8125rem']`、11 → `var(--type-xs)`（11px 在 TS 侧没有等值键，`scale['0.6875rem']`
+已在第 37 轮删除，故走 CSS 紧凑刻度）。**可见变化为零**：逐值等值，没有一档字号动过。
+剩下 106 处数字分两类，都不是遗漏：recharts 的 `tick` / `label` 必须是 `number`（28 处，
+`tick={{ fontSize: 12 }}` 这类），以及没有对应档位的细值（10 / 15 / 22 / 26 / 28 / 40 / 64 / 9 / 12.5，
+78 处，登记在案）。新增 `topems-design/no-numeric-font-size`：只对**已有令牌等值**的数字判红
+（12/13/14/16/18/20/24/32/36/48），动作向上 6 层找 `tick` / `label` / `ticks` / `tickProps`
+（`Property` 与 JSX `JSXAttribute` 两种写法都认）后放行，细值不报。`theme.ts` 的
+`typography.fontSize: 14`（MUI 类型要求 `number`）用带原因的 `eslint-disable-next-line` 单点豁免。
+`apps/mobile`（React Native，`TextStyle.fontSize` 只吃 `number`）整体排除在本轮之外。
+反例固定在 `apps/web/src/__tests__/eslintRuleNoNumericFontSize.test.ts`（RuleTester，5 正 5 反）。
 
 ## 组件使用规范
 

@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import {
   Box,
@@ -148,7 +149,7 @@ export function CrudAutoForm<T = Record<string, unknown>>({
             sx={{
               color: 'text.secondary',
               fontWeight: 500,
-              fontSize: 12,
+              fontSize: designTokens.typography.fontSize.xs,
             }}
           >
             {field.label}

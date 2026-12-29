@@ -169,7 +169,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         <div
           style={{
             marginTop: 8,
-            fontSize: 14,
+            fontSize: designTokens.typography.fontSize.sm,
             color: theme.palette.text.secondary,
             display: 'flex',
             alignItems: 'center',

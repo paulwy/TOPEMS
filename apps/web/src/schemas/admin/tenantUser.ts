@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import { Chip, Avatar, Box, Typography } from '@mui/material';
 import type { EntitySchema } from '@/schema-dsl';
@@ -28,7 +29,7 @@ function renderMemberCell(row: Record<string, unknown>) {
     sx: { display: 'flex', alignItems: 'center', gap: 2 },
     children: [
       React.createElement(Avatar, {
-        sx: { width: 36, height: 36, fontSize: 14 },
+        sx: { width: 36, height: 36, fontSize: designTokens.typography.fontSize.sm },
         children: email.charAt(0).toUpperCase(),
       }),
       React.createElement(Box, {
