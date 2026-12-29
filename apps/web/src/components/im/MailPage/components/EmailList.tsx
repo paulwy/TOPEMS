@@ -215,17 +215,13 @@ const EmailList: React.FC<EmailListProps> = ({
               <Box
                 sx={{
                   display: 'inline-block',
-                  animation: 'spin 1s linear infinite',
+                  animation: 'spin var(--motion-spin) linear infinite',
                   borderRadius: '50%',
                   height: 32,
                   width: 32,
                   border: 4,
                   borderColor: 'primary.main',
                   borderTopColor: 'transparent',
-                  '@keyframes spin': {
-                    '0%': { transform: 'rotate(0deg)' },
-                    '100%': { transform: 'rotate(360deg)' },
-                  },
                 }}
               />
               <Typography sx={{ mt: 1, color: 'text.secondary' }}>

@@ -416,7 +416,7 @@ export interface ListPageTemplateProps<T = Record<string, unknown>> extends BoxP
   /** 可用的导出格式列表，默认 ['csv', 'json'] */
   exportFormats?: Array<'csv' | 'excel' | 'json'>;
   /** 导出范围：当前页/全部数据/选中项，默认 ['current', 'all', 'selected'] */
-  exportScopes?: Array<'current' | 'all' | 'selected'>;
+  exportScopes?: Array<'current' | 'selected'>;
   /** 自定义导出数据转换函数 */
   exportTransform?: (row: T) => Record<string, unknown>;
   /** 导出列配置（指定导出哪些列） */
@@ -886,7 +886,7 @@ export interface ListPageCrudConfig<
   /**
    * 导出范围选项，默认 ['current', 'all', 'selected']
    */
-  exportScopes?: Array<'current' | 'all' | 'selected'>;
+  exportScopes?: Array<'current' | 'selected'>;
   /**
    * 是否在导出时隐藏的字段 key 列表
    */

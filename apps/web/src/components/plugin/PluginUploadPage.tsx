@@ -558,7 +558,11 @@ const PluginUploadPage: React.FC = () => {
                     startIcon={
                       isSubmitting ? (
                         <Loader2
-                          sx={{ width: 18, height: 18, animation: 'spin 1s linear infinite' }}
+                          sx={{
+                            width: 18,
+                            height: 18,
+                            animation: 'spin var(--motion-spin) linear infinite',
+                          }}
                         />
                       ) : (
                         <Send sx={{ width: 18, height: 18 }} />

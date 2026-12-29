@@ -661,7 +661,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
     <>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 'var(--text-xl)', fontWeight: 600 }}>
+          <h2 style={{ margin: 0, fontSize: 'var(--type-xl)', fontWeight: 600 }}>
             <GraduationCap
               size={20}
               style={{ verticalAlign: '-3px', marginRight: 'var(--space-2)' }}

@@ -113,7 +113,7 @@ npx tsx scripts/generate-tokens.ts
 | 表面层 `--surface-*`、渐变色块前景 `--surface-on-accent` / `--text-on-accent-muted` | `theme/semantic-surfaces.css` |
 | 主题翻转色：`--bg-primary/-elevated`、`--text-primary/-secondary/-tertiary/-disabled/-inverse`、`--border-default/-active`、`--divider`、`--success/-warning/-error/-info-text`、`--*-500`、`--accent-*` 别名 | 同上（本轮从 redesign-tokens 迁入） |
 | 阴影：`--elevation-card/-card-hover/-card-flat/-control/-control-hover/-dropdown/-panel/-tooltip/-drawer/-dialog/-command-palette/-xs..3xl/-float/-inner/-glow`、`--shadow-side/-topbar`；`--shadow-sm..xl` 由 `generated-tokens.css` 转发 `--elevation-*` | 同上 / 入口生成文件 |
-| 字体：`--text-xs..4xl`、`--font-ui/-brand/-normal/-medium/-semibold/-bold`、`--leading-none/-tight`、`--tracking-tight/-wide/-wider` | 同上 |
+| 字体：`--type-xs..4xl`、`--font-ui/-brand/-normal/-medium/-semibold/-bold`、`--leading-none/-tight`、`--tracking-tight/-wide/-wider` | 同上 |
 | 布局与层级：`--topbar-height`、`--siderail-width/-expanded-width`、`--z-modal-backdrop`、`--z-toast`、`--layout-*` | 同上 |
 | 色阶扩展：`--amber-50/100/200/300/800/900`、`--cyan-100/200/300/800/900`、`--bg-secondary`、`--border-hover`、`--glow-amber/-cyan*`、间距/圆角/动效/`--z-*` | `theme/redesign-tokens.css`（只有 redesign 页面用得到） |
 
@@ -173,9 +173,10 @@ npx tsx scripts/generate-tokens.ts
 5. `topems-design/no-rem-keyed-font-size`：禁止用 `fontSize.scale['<刻度内 rem>']` 取字号。
    字号在仓库里原来有四层写法并存：语义键 `designTokens.typography.fontSize.xs|sm|…`（22 处）、
    兼容桶 `fontSize.scale['0.875rem']`（**626 处**，第 30 轮前是事实标准）、CSS 紧凑刻度
-   `var(--text-xs..4xl)`（279 处，只给 redesign 页面的 CSS module 用，刻度为 11/12/14/16/18/20/24/32/48，
+   `var(--type-xs..4xl)`（279 处，只给 redesign 页面的 CSS module 用，刻度为 11/12/14/16/18/20/24/32/48，
    与 `--font-size-*` 同名不同值）、以及 `sx` 里直接写 `fontSize: 12` 这类原始 px（835 处）。
-   同一个 `sm` 因此可能是 12px（`--text-sm`）也可能是 14px（`fontSize.sm` / `--font-size-sm`），
+   同一个 `sm` 因此可能是 12px（`--type-sm`）也可能是 14px（`fontSize.sm` / `--font-size-sm`）
+   —— 两套刻度并存，但前缀已分开（字号 `--type-*`、前景色 `--text-*`，见第三十六轮），
    而 `fontSize.scale['0.875rem']` 读起来只有「14px」，看不出它在体系里叫 `sm`。
    规则只锁刻度内、已有等值语义键的十个 rem 值（0.75 / 0.875 / 1 / 1.125 / 1.25 / 1.5 / 1.875 /
    2.25 / 3 / 3.75rem），刻度外的精细值（`0.7rem` = 11.2px、`0.65rem` = 10.4px 这类密集表格/徽标
@@ -195,7 +196,7 @@ npx tsx scripts/generate-tokens.ts
    以及 `prefers-reduced-motion` 里把过渡压到不可感知的 `0.01ms`（2 处）。缓动函数本轮**不动**：
    88 处 `ease` 换成 `var(--ease-out)` 会改观感（`cubic-bezier(0.16, 1, 0.3, 1)` 起手更快），
    需要逐处判断，留作后续切片；`animation` 的时长（`1s` 32 处、`0.5s` 8 处等）同属另一套
-   （循环/骨架屏节奏），也不在本片范围。正反例固定在
+   （循环/骨架屏节奏），第 35 轮才单列为 `--motion-*` 令牌（见下）。正反例固定在
    `apps/web/src/__tests__/eslintRuleNoDurationLiteral.test.ts`（RuleTester，5 正 6 反）。
 
 `theme.shadows` 的 0..24 阶梯仍在（MUI 内部按 `elevation={n}` 取；业务代码已不再写 `n ≥ 1`），但修正了两处错位：
@@ -206,11 +207,19 @@ npx tsx scripts/generate-tokens.ts
 ### 动画：工具类与关键帧只在一处定义（2026-12-29 定）
 
 `animate-*` 工具类与 `@keyframes` 的**唯一来源是 `theme/animations.css`**，由 `index.css`
-在 `interactions.css` 之后引入（最后引入 ⇒ 同名类以它为准）。规则三条：
+在 `interactions.css` 之后引入（最后引入 ⇒ 同名类以它为准）。规则七条：
 
 1. TSX 里 `className` 用到的 `animate-*`，必须能在 `animations.css` 里找到定义；
 2. CSS 文件之间的 `@keyframes` 名字唯一，不允许在懒加载样式表里再写同名副本；
-3. 除 `animations.css` 外，任何样式表不得定义 `.animate-*` 工具类。
+3. 除 `animations.css` 外，任何样式表不得定义 `.animate-*` 工具类；
+4. 动效时长/缓动不在懒加载层重复定义（见下）；
+5. **TSX/TS 里不得出现 `@keyframes`** —— 既不许 `<style>{`…`}</style>` 注入，也不许在 `sx` 里写
+   `'@keyframes xxx': {...}` 嵌套。emotion 会把这种嵌套原样输出成全局 at-rule，等于在组件里
+   悄悄定义了一份全局关键帧，且随组件挂载顺序覆盖别人的同名帧；
+6. TSX 里 `animation` / `animationName` 引用的名字必须真在某个样式表里定义过
+   （MUI 自带的 Skeleton `wave` 在白名单里）。缺名字的动画不会报错、只是**静默不播放**；
+7. `animation` / `animationDuration` 的时长必须走 `var(--motion-*)` 或 `var(--duration-*)`；
+   确实需要偏离交互刻度的，按文件登记在测试的 `REGISTRY` 里（见「第三轮收口」）。
 
 为什么要立这条：`.animate-spin` 一度**只**写在懒加载的 `redesign-global.css` 里，而它被 19 处
 `className="animate-spin"`（lucide `Loader2` / `RefreshCw`）使用——只有 redesign 页面会真正加载那份
@@ -227,13 +236,79 @@ pulse-glow / float / gradient / shimmer）、`redesign-global.css` 里 8 个副�
 instant 80ms / slow 400ms 与 `--ease-spring`，因只被懒加载页面引入，**同一令牌在不同路由取值不同**
 （80 或 0、400 或 300）——已删除；`token-layers` 门禁的同名冲突数因此从 17 降到 15。
 
-守卫：`apps/web/src/__tests__/animationLayer.test.ts` 四条（类定义在入口、CSS 间 `@keyframes` 唯一、
-工具类不越界、动效令牌不在懒加载层重复定义）。反例自证：往 `redesign-global.css` 追加
-`.animate-spin{}` + 重复 `@keyframes spin` 后，第 2、3 条当场判红。
+循环类动画另有一套节奏，不走 `--duration-*`（第 35 轮单列）：`--motion-spin` 1s、`--motion-ping` 1s、
+`--motion-draw` 1s、`--motion-pulse` 2s、`--motion-pulse-slow` 1.5s、`--motion-shimmer` 1.5s、
+`--motion-scan` 2s，全部在 `generated-tokens.css` 的 Motion 段。理由见下一节：`spin` 的 1s 是「转一圈
+看着不晕」的观感值，跟 hover 的 150ms 不是同一把尺子；混在一起迟早为了「统一」把转圈调快或把 hover 调慢。
 
-尚未收口（下一轮）：TSX 里用 `<style>` 注入的关键帧（`drawLine` / `pulseDot` / `ripple-effect` /
-`scanLine` / `slideIn` 以及若干页面局部重写的 `pulse` / `fadeIn`）仍是页面级定义，`animationLayer`
-测试只覆盖 CSS 文件，还没管到它们。
+守卫：`apps/web/src/__tests__/animationLayer.test.ts` 七条，与上面规则一一对应。反例自证三层：
+往 `redesign-global.css` 追加 `.animate-spin{}` + 重复 `@keyframes spin` → 第 2、3 条判红；
+往 `MetricCard.tsx` 追加一行 `@keyframes ghostSpin` 与 `animation: 'ghostFade …'` → 第 5、6 条判红；
+往 `StatCard.tsx` 注入 `animationDuration: '1.7s'`、或把一处 `spin var(--motion-spin)` 还原成 `spin 1s`
+→ 第 7 条判红（两轮都实测 1 failed / 6 passed，恢复后 7/7 绿）。
+
+**2026-12-29 第二轮收口（TSX 内联清零）**：此前 15 个组件用 `<style>` 块或 `sx` 嵌套定义关键帧，
+共 15 处：
+
+| 原本内联的名字 | 处数 | 处置 |
+| --- | --- | --- |
+| `spin`（`sx['@keyframes spin']`） | 8 | 直删，走入口同名帧（内容完全等价，零视觉变化） |
+| `pulse`（`sx` 里 0.4 档 / GisMap 的 scale 版） | 2 | `sx` 那份直删（统一到 0.5 档）；GisMap 的是缩放脉冲，收成 `pulse-marker`（0.7 档，与 `pulse-dot` 的 0.6 档区分） |
+| `fadeInUp` 20px（Login / ForgotPassword / MetricCard） | 3 | 直删，走入口 8px 版——位移收紧，观感更克制 |
+| `fadeIn` 10px（PerformanceTestPage） | 1 | 改引用 `fadeInUp`（8px），删掉本地定义 |
+| `pulse` + `.animate-pulse` 副本（PerformanceTestPage） | 1 | 直删，工具类走入口 |
+| `drawLine` / `pulseDot`（MetricCard sparkline） | 2 | 搬进入口，`pulseDot` 改名 `dot-grow`（避免与 `pulse-dot` 混淆） |
+| `scanLine`（MobileScanPage / ScannerView） | 2 | 搬进入口，同名 |
+| `ripple-effect`（StatCard） | 1 | 搬进入口，同名 |
+| `tab-underline-slide`（`interactions.css`） | 1 | 同内容同语义的第三份，删掉，引用入口 `tab-underline` |
+
+**顺带修掉两个「写了但从未定义」的死动画**：`Drawer` 的面板用
+`` animation: `slideIn${isRight ? 'Right' : 'Left'} …` ``，而全仓从来没有 `slideInLeft/Right` ——
+抽屉从打开到关闭一直是直接出现；`NotificationProvider` 的 Toast 用 `animation: 'slideIn 0.3s ease'`，
+`slideIn` 同样不存在。本轮在入口补 `slideInLeft` / `slideInRight`（`translateX(±100%) → 0`），
+并把 Drawer 的拼接表达式改写成字符串字面量三元（
+`` `${isRight ? 'slideInRight' : 'slideInLeft'} …` ``），让第 6 条守卫能静态看见两个名字。
+
+`interactions.css` 里 `.interactive-tab.active::after` 的下划线动画改引用入口关键帧，
+`tab-underline-slide` 那份定义删除。到第 35 轮还剩 `tab-underline` 与 `tabUnderlineSlide` 两个同内容名字，
+已合并成一个 **`tabUnderlineSlide`**：`interactions.css` 与 `ui/primitives/Tabs.tsx` 都改用这个名字，
+`@keyframes tab-underline` 删除（`--tab-underline` 是渐变令牌，保留，但对关键帧不再有同名干扰）。
+
+**2026-12-29 第三轮收口（动画时长令牌化）**：前两轮回答「关键帧在哪」，这一轮回答「动画跑多久」。
+全仓 `animation` 里的时长字面量原本 **83 处**（CSS 11 / TSX 72），分布极偏：`spin 1s` 独占 34 处，
+`shimmer 1.5s` 2 处、`pulse 2s` 3 处、`scanLine 2s` 4 处，剩下的是 0.3–3s 的长尾。这些是**循环节奏**，
+与交互反馈的 `--duration-*` 不是一套刻度。处置：
+
+| 令牌 | 值 | 覆盖 |
+| --- | --- | --- |
+| `--motion-spin` | 1s | 34 处 `animation: 'spin …'` + `.animate-spin` |
+| `--motion-ping` | 1s | `.animate-ping` |
+| `--motion-draw` | 1s | `bi/MetricCard` 的 `drawLine` |
+| `--motion-pulse` | 2s | `.animate-pulse`、`ProjectMasterDetailPage`、`LoadingSpinner`、`Stepper` |
+| `--motion-pulse-slow` | 1.5s | `.animate-pulse-dot`、`RoleManagementPage`、`VideoCapture`、`DetailPageTemplate` |
+| `--motion-shimmer` | 1.5s | `index.css` / `redesign-global.css` 的 `shimmer` |
+| `--motion-scan` | 2s | 扫码线（2 处 CSS module + 2 处 TSX） |
+
+交互刻度内能等值的直接换：`fadeInUp 0.5s` 6 处、`dot-grow 0.5s` 1 处 → `var(--duration-deliberate)`；
+`slideInRight 0.3s` → `var(--duration-slow)`。剩余 **15 处**按文件登记为偏离（`REGISTRY`），每一条都写了理由：
+`PerformanceTestPage` 的级联延迟 0.5s、`DifyChatPage` 的打字光标 1s、`ProductionDashboardPage` 的 1.2s/2s、
+`GisMapTemplate` divIcon 的 1s、`FormDrawer` 的 0.8s、`StatCard` 的 0.6s、`MetricCard` 的 0.6s/0.8s、
+`interactions.css` 的 300ms（var fallback）、两处 0.01ms（`prefers-reduced-motion`）、`ProgressBar` 的 3s/1s。
+
+可见变化：**无**（全部等值）。真正的变化是「转圈多久」从此只有一个数字，且新增一处字面量会当场被测试拦住。
+
+
+**2026-12-29 第四轮收口（字号前缀去歧义）**：`--text-*` 此前同时承担两种含义 —— 10 个字号
+（`xs` / `sm` / `base` / `compact` / `md` / `lg` / `xl` / `2xl` / `3xl` / `4xl`，引用 333 处）与 7 个
+前景色（`primary` / `secondary` / `tertiary` / `disabled` / `inverse` / `on-accent` / `on-accent-muted`，
+引用 520 处）；同一份 CSS 里 `var(--text-sm)` 与 `var(--text-tertiary)` 并排出现，一个指字号、一个指颜色，
+读不出区别。本轮把字号侧 10 个名字**等值改名为** `--type-*`（全仓 361 处、89 文件：CSS 291、TSX 53、
+TS/JS 3、文档 14），颜色侧一处未动，`semantic-surfaces.css` 的字体段补了「紧凑刻度 vs `--font-size-*`」
+的说明。新增 `topems-design/no-text-font-size`（根与 `apps/web` 两份配置都注册），正反例在
+`apps/web/src/__tests__/eslintRuleNoTextFontSize.test.ts`（RuleTester，5 正 5 反）；往 `StatTile.tsx`
+注入一处 `var(--text-xs)` 实测判红、恢复后归零。**可见变化为零**（纯改名）。两套刻度的同名不同值
+（`--type-sm` 12px 与 `--font-size-sm` 14px、`base` 14 vs 16、`xs` 11 vs 12、`3xl` 32 vs 30、
+`4xl` 48 vs 36）本轮不合并，单独留作候选。
 
 ## 组件使用规范
 
@@ -526,15 +601,17 @@ import { Chip } from "@mui/material";
 // var(--spacing-xl) = 2rem (32px)
 ```
 
-### 字号：CSS 里也必须走 `var(--text-*)`
+### 字号：CSS 里也必须走 `var(--type-*)`
 
 `--font-size-*`（语义键，12/14/16/18/20/24/30/36/48/60）是 MUI `sx` 与 TS 侧的口径；
-CSS module 里用的是**紧凑刻度** `--text-*`（11/12/13/14/16/18/20/24/32/48），两套同名不同值，
-不要混用（`var(--text-sm)` = 12px，`--font-size-sm` = 14px）。
+CSS module 里用的是**紧凑刻度** `--type-*`（11/12/13/14/16/18/20/24/32/48），两套同名不同值，
+不要混用（`var(--type-sm)` = 12px，`--font-size-sm` = 14px）。字号侧前缀自 2026-12-29 起是
+`--type-`，`--text-` 只留给前景色（primary / secondary / tertiary / disabled / inverse / on-accent*），
+见本节末尾「第四轮收口」。
 
 第 32 轮之前，22 个 CSS 文件里还留着 114 处 `font-size: <px>`，等于绕开两套刻度直接写字面量：
 14px 36 处、13px 35 处、12px 28 处、11px 7 处、20px 3 处、16px 2 处。这轮把刻度内的 111 处换成等值令牌
-（`font-size: 14px` → `var(--text-base)`），并给占 35 处的 13px 立了一档 `--text-compact`
+（`font-size: 14px` → `var(--type-base)`），并给占 35 处的 13px 立了一档 `--type-compact`
 （0.8125rem，密集页面正文：表格单元、标签、说明）。刻度外的 15px 与 14.5px 各 1 处保留。
 
 守卫在 `scripts/check-design-tokens.mjs` 的 `fixed-px-font-size` 规则里：CSS 里出现

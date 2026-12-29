@@ -126,7 +126,7 @@ const Toast = ({ id, title, message, type, duration, action, removeNotification 
         border: '1px solid',
         boxShadow: 'var(--elevation-panel)',
         transition: 'all var(--duration-slow) ease',
-        animation: 'slideIn 0.3s ease',
+        animation: 'slideInRight var(--duration-slow) ease',
         backgroundColor: styles.backgroundColor,
         borderColor: styles.borderColor,
       }}

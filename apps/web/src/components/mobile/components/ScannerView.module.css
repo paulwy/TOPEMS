@@ -1,7 +1,7 @@
 /* ./pages/mobile/components/ScannerView.tsx inline-style migration (auto) */
 
 .il1 {
-  animation: scanLine 2s ease-in-out infinite;
+  animation: scanLine var(--motion-scan) ease-in-out infinite;
 }
 
 .il2 {

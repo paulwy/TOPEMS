@@ -88,7 +88,7 @@ const Sparkline: React.FC<SparklineProps> = ({
             ? {
                 strokeDasharray: pathLength,
                 strokeDashoffset: pathLength,
-                animation: 'drawLine 1s ease-out forwards',
+                animation: 'drawLine var(--motion-draw) ease-out forwards',
               }
             : {}
         }
@@ -101,21 +101,11 @@ const Sparkline: React.FC<SparklineProps> = ({
         style={
           isAnimated
             ? {
-                animation: 'pulseDot 0.5s ease-out 0.8s forwards',
+                animation: 'dot-grow var(--duration-deliberate) ease-out 0.8s forwards',
               }
             : {}
         }
       />
-      <style>{`
-        @keyframes drawLine {
-          to { stroke-dashoffset: 0; }
-        }
-        @keyframes pulseDot {
-          0% { r: 0; opacity: 0; }
-          50% { r: 5; opacity: 1; }
-          100% { r: 3; opacity: 1; }
-        }
-      `}</style>
     </svg>
   );
 };
@@ -529,19 +519,6 @@ export const MetricCard: React.FC<MetricCardProps> = ({
           )}
         </Box>
       </Box>
-
-      <style>{`
-        @keyframes fadeInUp {
-          from {
-            opacity: 0;
-            transform: translateY(20px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-      `}</style>
     </Box>
   );
 };

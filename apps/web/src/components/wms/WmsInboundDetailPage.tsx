@@ -218,7 +218,7 @@ export default function WmsInboundDetailPage() {
         id: 'created',
         title: i18n.t('pages.wms_inbound_detail_page.k20'),
         description: i18n.t('wms:wms_inbound_detail_page.v0_0', {
-          v0: order.created_by ?? 'system',
+          v0: order.created_by ?? i18n.t('common.unknown'),
         }),
         status: 'completed',
         time: order.created_at ? formatDateTime(order.created_at) : undefined,

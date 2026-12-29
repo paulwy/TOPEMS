@@ -1769,5 +1769,6 @@
   "components.dashboard_editor.link_duplicated": "The same link rule already exists",
   "components.dashboard_editor.link_limit": "At most 50 link rules",
   "components.export_button.pdf_unsupported": "PDF export is not supported yet in the client; please use Excel or CSV",
-  "components.export_modal.pdf_unsupported": "Not supported yet: choose Excel or CSV"
+  "components.export_modal.pdf_unsupported": "Not supported yet: choose Excel or CSV",
+  "components.list_page_template.export_failed": "Export failed. Please try again."
 }

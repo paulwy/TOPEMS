@@ -10,14 +10,14 @@
 .il2 {
   margin: 0 0 var(--space-1);
   font-family: var(--font-brand);
-  font-size: var(--text-lg);
+  font-size: var(--type-lg);
   font-weight: var(--font-semibold);
   color: var(--text-primary);
 }
 
 .il3 {
   margin: 0 0 var(--space-3);
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-secondary);
 }
 
@@ -29,7 +29,7 @@
 
 .il5 {
   font-family: var(--font-mono);
-  font-size: var(--text-xl);
+  font-size: var(--type-xl);
   font-weight: var(--font-bold);
   color: var(--text-primary);
 }
@@ -50,7 +50,7 @@
 .il8 {
   margin: 0;
   font-family: var(--font-brand);
-  font-size: var(--text-md);
+  font-size: var(--type-md);
   font-weight: var(--font-semibold);
   color: var(--text-primary);
 }
@@ -77,12 +77,12 @@
 }
 
 .il12 {
-  font-size: var(--text-xs);
+  font-size: var(--type-xs);
   color: var(--text-tertiary);
 }
 
 .il13 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-primary);
 }
 
@@ -96,7 +96,7 @@
 .il15 {
   margin: 0;
   font-family: var(--font-brand);
-  font-size: var(--text-md);
+  font-size: var(--type-md);
   font-weight: var(--font-semibold);
   color: var(--text-primary);
 }
@@ -123,12 +123,12 @@
 }
 
 .il19 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-primary);
 }
 
 .il20 {
-  font-size: var(--text-xs);
+  font-size: var(--type-xs);
   color: var(--text-tertiary);
 }
 
@@ -142,7 +142,7 @@
 .il22 {
   margin: 0;
   font-family: var(--font-brand);
-  font-size: var(--text-md);
+  font-size: var(--type-md);
   font-weight: var(--font-semibold);
   color: var(--text-primary);
 }
@@ -160,7 +160,7 @@
 }
 
 .il25 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-secondary);
 }
 
@@ -184,20 +184,20 @@
 .il29 {
   margin: 0;
   font-family: var(--font-brand);
-  font-size: var(--text-lg);
+  font-size: var(--type-lg);
   font-weight: var(--font-semibold);
   color: var(--text-primary);
 }
 
 .il30 {
   margin: 0 0 var(--space-3);
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-secondary);
 }
 
 .il31 {
   font-family: var(--font-mono);
-  font-size: var(--text-xl);
+  font-size: var(--type-xl);
   font-weight: var(--font-bold);
   color: var(--text-primary);
 }
@@ -215,7 +215,7 @@
 .il34 {
   margin: 0 0 var(--space-4);
   font-family: var(--font-brand);
-  font-size: var(--text-md);
+  font-size: var(--type-md);
   font-weight: var(--font-semibold);
   color: var(--text-primary);
 }
