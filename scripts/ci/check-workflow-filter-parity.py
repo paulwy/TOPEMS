@@ -369,10 +369,12 @@ def selftest() -> int:
         else:
             fails += 1
             print(f"  [FAIL] {cname}（want {'一致' if want_ok else '不一致'}）")
-        cases.append((cname, want_ok, block, jobs_body))
-
-    total = len(cases) + 1
-
+    # 汇总行必须带 SELFTEST 字样：Gate ST 的 run() 是双判据（退出码 + 输出命中
+    # SELFTEST_MARK_RE），少了它这一条会被判成「疑似空转」；退出码也必须随断言结果变，
+    # 否则断言不符时只打印 [FAIL] 而 rc=0，等于自证不能失败。
+    total = len(cases) + 1 + len(cov_cases)
+    print(f"[filter-parity] SELFTEST {'PASS' if fails == 0 else 'FAIL'}：{total} 例（不符 {fails} 例）")
+    return 1 if fails else 0
 
 def main(argv: list[str]) -> int:
     args = [a for a in argv[1:] if not a.startswith("--")]

@@ -343,8 +343,7 @@ jobs:
             # `Matching files` 里连否定项都在；不能一边说它失效一边依赖它。
             # patrol 脚本的免跑改由 K87 分类器承担：`decide` 判 light 时把 gate_scripts 置 false
             # （见 ci.yml 的同名合流），前提是 patrol-*.sh 进了 `classify-pr-scripts.sh` 的 OPS_ALLOW
-            # —— 那一条在另一支 PR 里（#2318）。在它合入前，只改 patrol 脚本仍会点亮这四条门，属
-            # 「还没省下来」而不是「少跑了」，方向安全。
+            # —— 那一条已随 #2318 合入（f93936e0d1）：patrol-*.sh 判 light 后这四条门不再排。
             gate_scripts:
               - 'scripts/ci/**'
               # 门禁**实跑**的脚本不一定都在 scripts/ci 下（2026-12-28 #2309 评审阻断）：

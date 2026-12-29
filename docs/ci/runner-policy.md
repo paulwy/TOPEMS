@@ -460,8 +460,8 @@ grep -rn 'gh cache\|gh api' .github/workflows/ci.yml   # 例：gh CLI 无先例 
 | `migration-test` | ci-heavy | `database/migrations/**`、`database/migration_manifest.yaml`、`scripts/check-migrations*.mjs`、`scripts/check-migration-names.mjs`、`scripts/audit_permission_codes.py`、`scripts/migration/*.sh`、`scripts/ci/check-{migration-archive,manifest-yaml,directed-migrations}.*` | 同上 |
 | `rust-audit` / `cargo-deny` | ci-heavy | `Cargo.lock`、`Cargo.toml`（workspace）、`deny.toml`、`rust-toolchain*`、`.cargo/**` | `scripts/ci/**` 的其余部分、前端、docs |
 | `rust-smoke` / `cargo-check` / `rust-test` / `db-tests` | ci-heavy | Rust 源码与 `Cargo.*`，`rust_policy` 那一维不参与（改 `deny.toml` 不该点亮 75 分钟编译） | 前端、docs、`ops/**` |
-| `hrm-setup-smoke` | ci-heavy | `scripts/hrm_setup_smoke.py` + HRM 侧路由 —— **这个脚本不在任何 filters 覆盖里**（该作业的 `if` 只认 `hrm` 维度，改脚本不触发），改它必须手跑一次 | — |
-| `mes-online-check` | ci-heavy | `scripts/mes_guard.sh` —— **不在任何 filters 覆盖里**（只在 `schedule` / `workflow_dispatch` 跑，PR 路径上不存在误跑成本，故本批不收） | — |
+| `hrm-setup-smoke` | ci-heavy | `scripts/hrm_setup_smoke.py` + HRM 侧路由 —— 脚本本身在 `hrm` 过滤器里（改它会触发本作业）；本作业 `if` 只认 `hrm` 维度，不走 `gate_scripts` | — |
+| `mes-online-check` | ci-heavy | `scripts/mes_guard.sh` —— 命中 `ci`=`scripts/**`；本作业 `if` 只在 `schedule` / `workflow_dispatch` 跑，PR 路径上不存在误跑成本，故本批不收 | — |
 
 维护方式：新增一条门禁脚本时，先在上面这张表里找到它属于哪一行；表里没有的输入就是「不该点亮」的。
 
