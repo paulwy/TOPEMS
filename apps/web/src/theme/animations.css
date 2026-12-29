@@ -120,6 +120,89 @@
   }
 }
 
+/* ── 组件专用关键帧（原由 TSX 内联注入，2026-12-29 收进来） ─── */
+
+/* 折线绘制：MetricCard sparkline 描边，stroke-dashoffset 从路径长度归零 */
+@keyframes drawLine {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* SVG 圆点长出来：MetricCard sparkline 末端点（动画的是 SVG 属性 r） */
+@keyframes dot-grow {
+  0% {
+    r: 0;
+    opacity: 0;
+  }
+  50% {
+    r: 5;
+    opacity: 1;
+  }
+  100% {
+    r: 3;
+    opacity: 1;
+  }
+}
+
+/* 扫码线上下往返：MobileScanPage / ScannerView */
+@keyframes scanLine {
+  0%,
+  100% {
+    top: 15%;
+  }
+  50% {
+    top: 85%;
+  }
+}
+
+/* 点击涟漪：StatCard */
+@keyframes ripple-effect {
+  0% {
+    transform: scale(0);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(4);
+    opacity: 0;
+  }
+}
+
+/* 抽屉面板滑入：Drawer（左侧/右侧两个方向，此前从未定义过，面板一直直接出现） */
+@keyframes slideInLeft {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* 地图轨迹点脉冲：GisMapTemplate 的 divIcon（缩放 + 淡出，与 pulse-dot 的 0.6 档不同） */
+@keyframes pulse-marker {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
 /* ── 工具类 ───────────────────────────────────────────────── */
 
 /* loading 转圈：19 处 `className="animate-spin"`（lucide Loader2 / RefreshCw） */

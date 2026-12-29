@@ -206,11 +206,17 @@ npx tsx scripts/generate-tokens.ts
 ### 动画：工具类与关键帧只在一处定义（2026-12-29 定）
 
 `animate-*` 工具类与 `@keyframes` 的**唯一来源是 `theme/animations.css`**，由 `index.css`
-在 `interactions.css` 之后引入（最后引入 ⇒ 同名类以它为准）。规则三条：
+在 `interactions.css` 之后引入（最后引入 ⇒ 同名类以它为准）。规则六条：
 
 1. TSX 里 `className` 用到的 `animate-*`，必须能在 `animations.css` 里找到定义；
 2. CSS 文件之间的 `@keyframes` 名字唯一，不允许在懒加载样式表里再写同名副本；
-3. 除 `animations.css` 外，任何样式表不得定义 `.animate-*` 工具类。
+3. 除 `animations.css` 外，任何样式表不得定义 `.animate-*` 工具类；
+4. 动效时长/缓动不在懒加载层重复定义（见下）；
+5. **TSX/TS 里不得出现 `@keyframes`** —— 既不许 `<style>{`…`}</style>` 注入，也不许在 `sx` 里写
+   `'@keyframes xxx': {...}` 嵌套。emotion 会把这种嵌套原样输出成全局 at-rule，等于在组件里
+   悄悄定义了一份全局关键帧，且随组件挂载顺序覆盖别人的同名帧；
+6. TSX 里 `animation` / `animationName` 引用的名字必须真在某个样式表里定义过
+   （MUI 自带的 Skeleton `wave` 在白名单里）。缺名字的动画不会报错、只是**静默不播放**。
 
 为什么要立这条：`.animate-spin` 一度**只**写在懒加载的 `redesign-global.css` 里，而它被 19 处
 `className="animate-spin"`（lucide `Loader2` / `RefreshCw`）使用——只有 redesign 页面会真正加载那份
@@ -227,13 +233,36 @@ pulse-glow / float / gradient / shimmer）、`redesign-global.css` 里 8 个副�
 instant 80ms / slow 400ms 与 `--ease-spring`，因只被懒加载页面引入，**同一令牌在不同路由取值不同**
 （80 或 0、400 或 300）——已删除；`token-layers` 门禁的同名冲突数因此从 17 降到 15。
 
-守卫：`apps/web/src/__tests__/animationLayer.test.ts` 四条（类定义在入口、CSS 间 `@keyframes` 唯一、
-工具类不越界、动效令牌不在懒加载层重复定义）。反例自证：往 `redesign-global.css` 追加
-`.animate-spin{}` + 重复 `@keyframes spin` 后，第 2、3 条当场判红。
+守卫：`apps/web/src/__tests__/animationLayer.test.ts` 六条，与上面规则一一对应。反例自证两层：
+往 `redesign-global.css` 追加 `.animate-spin{}` + 重复 `@keyframes spin` → 第 2、3 条判红；
+往 `MetricCard.tsx` 追加一行 `@keyframes ghostSpin` 与 `animation: 'ghostFade …'` → 第 5、6 条判红。
 
-尚未收口（下一轮）：TSX 里用 `<style>` 注入的关键帧（`drawLine` / `pulseDot` / `ripple-effect` /
-`scanLine` / `slideIn` 以及若干页面局部重写的 `pulse` / `fadeIn`）仍是页面级定义，`animationLayer`
-测试只覆盖 CSS 文件，还没管到它们。
+**2026-12-29 第二轮收口（TSX 内联清零）**：此前 15 个组件用 `<style>` 块或 `sx` 嵌套定义关键帧，
+共 15 处：
+
+| 原本内联的名字 | 处数 | 处置 |
+| --- | --- | --- |
+| `spin`（`sx['@keyframes spin']`） | 8 | 直删，走入口同名帧（内容完全等价，零视觉变化） |
+| `pulse`（`sx` 里 0.4 档 / GisMap 的 scale 版） | 2 | `sx` 那份直删（统一到 0.5 档）；GisMap 的是缩放脉冲，收成 `pulse-marker`（0.7 档，与 `pulse-dot` 的 0.6 档区分） |
+| `fadeInUp` 20px（Login / ForgotPassword / MetricCard） | 3 | 直删，走入口 8px 版——位移收紧，观感更克制 |
+| `fadeIn` 10px（PerformanceTestPage） | 1 | 改引用 `fadeInUp`（8px），删掉本地定义 |
+| `pulse` + `.animate-pulse` 副本（PerformanceTestPage） | 1 | 直删，工具类走入口 |
+| `drawLine` / `pulseDot`（MetricCard sparkline） | 2 | 搬进入口，`pulseDot` 改名 `dot-grow`（避免与 `pulse-dot` 混淆） |
+| `scanLine`（MobileScanPage / ScannerView） | 2 | 搬进入口，同名 |
+| `ripple-effect`（StatCard） | 1 | 搬进入口，同名 |
+| `tab-underline-slide`（`interactions.css`） | 1 | 同内容同语义的第三份，删掉，引用入口 `tab-underline` |
+
+**顺带修掉两个「写了但从未定义」的死动画**：`Drawer` 的面板用
+`` animation: `slideIn${isRight ? 'Right' : 'Left'} …` ``，而全仓从来没有 `slideInLeft/Right` ——
+抽屉从打开到关闭一直是直接出现；`NotificationProvider` 的 Toast 用 `animation: 'slideIn 0.3s ease'`，
+`slideIn` 同样不存在。本轮在入口补 `slideInLeft` / `slideInRight`（`translateX(±100%) → 0`），
+并把 Drawer 的拼接表达式改写成字符串字面量三元（
+`` `${isRight ? 'slideInRight' : 'slideInLeft'} …` ``），让第 6 条守卫能静态看见两个名字。
+
+`interactions.css` 里 `.interactive-tab.active::after` 的下划线动画改引用 `tab-underline`（入口），
+`tab-underline-slide` 那份定义删除；`animations.css` 里 `tab-underline` 与 `tabUnderlineSlide`
+内容相同但保留两个名字（前者给 `className` 与 CSS 引用，后者给 `components/ui/Tabs.tsx` 的模板字符串），
+属于「同内容双名」，不构成同名不同值。
 
 ## 组件使用规范
 

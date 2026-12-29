@@ -399,7 +399,24 @@ CSS module 里不许再写刻度内字号字面量（`scripts/check-design-token
 
 `animate-spin` / `animate-pulse` / `animate-ping` / `animate-pulse-dot` / `animate-fade-in-up`
 与全部 `@keyframes` 统一在 `theme/animations.css` 定义，由 `index.css` 最后引入。
-不要在组件 CSS module 或懒加载样式表里重写同名关键帧或同名工具类。
+不要在组件 CSS module 或懒加载样式表里重写同名关键帧或同名工具类，**也不要在 TSX 里用 `<style>` 或
+`sx` 的 `'@keyframes …'` 嵌套就地定义**（第 34 轮已把这 15 处全部清零，测试第 5、6 条守着）。
+
+| 关键帧 | 用途 | 谁在用 |
+| --- | --- | --- |
+| `spin` | 转圈 | 19 处 `animate-spin` + 8 处 `animation: 'spin …'` |
+| `fadeIn` / `fadeInScale` / `fadeInUp` | 入场 | Modal / Drawer、`animate-fade-in-up`、Login / ForgotPassword / MetricCard |
+| `pulse` / `ping` / `pulse-dot` | 呼吸 / 扩散点 / 状态灯 | `animate-pulse`、`animate-ping`、StatusLight、Badge |
+| `shimmer` | 骨架屏扫光 | `SkeletonPrimitives` |
+| `tab-underline` / `tabUnderlineSlide` | 滑动下划线（同内容双名） | `.interactive-tab`、`ui/primitives/Tabs`、`ui/Tabs` |
+| `drawLine` / `dot-grow` | 折线绘制 + 端点长出（SVG 属性动画） | `bi/MetricCard` 的 sparkline |
+| `scanLine` | 扫码线往返 | `mobile/MobileScanPage`、`mobile/components/ScannerView` |
+| `ripple-effect` | 点击涟漪 | `common/StatCard` |
+| `pulse-marker` | 地图轨迹点脉冲（缩放 + 淡出） | `templates/GisMapTemplate` 的 divIcon |
+| `slideInLeft` / `slideInRight` | 抽屉与 Toast 滑入 | `ui/overlay/Drawer`、`notification/NotificationProvider` |
+
+注意 `dot-grow` 动画的是 SVG 属性 `r`（不是 `transform`），只有 SVG `<circle>` 上生效；
+`pulse-marker` 用在 `divIcon` 的 `html` 字符串里，必须写成完整 `animation: pulse-marker 1s infinite`。
 
 ---
 

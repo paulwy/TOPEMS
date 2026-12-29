@@ -26,18 +26,28 @@
 - **9p 令牌边界**：`/mnt/c` 读权限跟拉起 distro 的 `wsl.exe` 客户端身份走 —— 提权任务拉起的 distro 能读，
   普通会话重启的 distro 读不了。drift 对这种情形报 `UNREAD`，不静默通过。
 
-## SSH 审计取证（WS03，2026-12-29）
+## SSH 审计取证（WS03，2026-12-29，2026-12-29 二次更正）
 
-WS03 的 `OpenSSH/Operational` ETW 通道坏了（事件在发、EventLog 不消费，重启与在线停 EventLog 都修不动，
-详见 `docs/audit` 同期记录），审计改走 **`sshd -E` 文件日志 + VSS 快照**，粒度比 ETW 更强
-（`Accepted publickey … from <ip> … SHA256:<fp>`）。两个工具（`C:\ProgramData\topems\tools\`）：
+**结论更正**：WS03 的 `OpenSSH/Operational` 通道本身没有问题（`wevtutil gp` 正常、通道 enabled、
+注册表与 WS09 一致、evtx 换新后仍为 0）。真正的开关是 **`sshd -E`**：同机同二进制（9.5.4.1）A/B 验证 ——
+不带 `-E` 时 sshd 注册提供程序并写事件（抓包 `ETL=57344B`、20 条；通道 `REC` 0→29，含
+`Accepted publickey … SHA256:<fp>`）；带 `-E` 时一条不写（`ETL=8192B`、0 条）。**`-E` 与 ETW 互斥**，
+服务启动带 `-E` 就等于把 ETW 静默关掉。
 
-- `ws03-sshd-audit.ps1`：按需取证。开 VSS 快照读 `C:\ProgramData\ssh\logs\sshd.log`（该文件被 sshd 独占，
-  普通读会“文件正由另一进程使用”），落一份快照副本，按 `-Pattern` 过滤或 `-Full` 全量输出。
+因此 WS03 的服务 ImagePath 改为 **不带 `-E`**（`"C:\Windows\System32\OpenSSH\sshd.exe"`），
+审计证据源从「`sshd.log` + VSS」改为 **ETW 通道增量收割**，粒度同样含
+`Accepted publickey … from <ip> … SHA256:<fp>`，且 evtx 可直接读、不再需要 VSS 快照与独占锁绕行。
+
 - `ws03-sshd-harvest.ps1`：增量收割，由 SYSTEM 计划任务 `TOPEMS-WS03-SSHDLogHarvest` 每 15 分钟跑一次。
-  用 `C:\ProgramData\topems\state\ws03-sshd-audit.state` 记上次读到的字符数，只把新增行按
-  `<抓取时间> | <原行>` 追加进 `C:\ProgramData\topems\log\ws03-sshd-audit.log`，超过 20MB 轮转为 `.1`。
-  时间戳是**抓取时间**，真实事件时间落在 [本批时间戳, 下一次抓取] 区间内。
+  用 `C:\ProgramData\topems\state\ws03-sshd-etw-cursor.state` 记上次的 `RecordId`，经
+  `Get-WinEvent -LogName 'OpenSSH/Operational'` 取新增事件，按 `<事件时间> | <消息>` 追加进
+  `C:\ProgramData\topems\log\ws03-sshd-audit.log`，超过 20MB 轮转为 `.1`。
+  通道被清空/轮转（cursor > max）时写一行 `[harvest] channel cursor …` 标记并从 0 重来；
+  单次取数上限 20000，若跳过区间会写 `[harvest] GAP …`，不静默丢。
+  时间戳是**事件时间**（不再有「抓取时间 vs 真实时间」的区间误差）。
+- `ws03-sshd-audit.ps1`：按需取证，保留原样（开 VSS 快照读 `sshd.log`，`-Pattern`/`-Full`）。
+  仅用于翻查 `-E` 时代的历史文件日志（`C:\ProgramData\ssh\logs\sshd.log` 已停止增长，归档保留）。
 
 放置口径：这两个脚本在 `tools/` 而不是 `bin/`；`bin/` 只放计划任务载荷。清单里对应
 `/mnt/c/ProgramData/topems/tools/ws03-sshd-*.ps1` 两行，hosts 只写 WS03，避免其他台报 MISSING。
+- **`-E` 与 ETW 互斥**：Windows OpenSSH 的 `sshd -E <file>` 只写文件日志、不写 ETW。要 ETW 就别加 `-E`，两者不可兼得。
