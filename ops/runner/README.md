@@ -186,7 +186,7 @@ systemd-drift.sh --host WS03      # 单台
 ```
 
 当前基线：**135 行覆盖 135 个文件，对应 8 台共 441 个实际文件**
-（51 行 unit / drop-in + 4 个 service-only 常驻单元 + 23 条被 systemd 调用的脚本 + 32 个 sccache drop-in）。
+（47 行 unit + 40 行 drop-in（含 32 个 sccache 容量 drop-in）+ 28 条被 systemd 调用的脚本 + 20 行 Windows 载荷）。
 其中 14 行为 `all`，其余按角色分布。
 
 2026-12-29 起 `/usr/local/bin/systemd-drift.sh`（drift 工具自身）也纳管：改工具必须同 PR 改它的期望 sha，否则每台自检会报 `DRIFT`。
