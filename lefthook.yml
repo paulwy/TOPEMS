@@ -258,6 +258,15 @@ pre-commit:
         # 按文件计数基线只降不升，见 docs/api/annotation-gate-baseline.json。
         python3 scripts/ci/check-annotation-gate-consistency.py --live-csv target/route-graph-live.csv --strict || exit 1
 
+    # [Gate I18N-NS] i18n 顶层命名空间引用（2026-12-30）
+    # `/dashboard` 曾把 70 条 `dashboard.dash_*` 全写在页面里，而语言包没有 dashboard 这组键，
+    # i18next 找不到就返回原 key，整页显示裸键；既有缺键门禁只查「EN 空值」，查不到这种整组缺失。
+    # 本钩子只判「引用的顶层命名空间是否存在」，零误报面。
+    i18n-namespace-refs:
+      tags: frontend i18n
+      glob: 'apps/web/src/**/*.{ts,tsx,json}'
+      run: node scripts/ci/check-i18n-namespace-refs.mjs
+
     # [Gate A11Y] aria-label 覆盖率（W6-D，2026-11-07 接线）
     # 存量 47 条 / 17 文件已冻结在 scripts/ci/a11y-baseline.json，
     # 仅阻断「改动文件超出基线」的新增违规（未改动文件的存量不误伤）。
