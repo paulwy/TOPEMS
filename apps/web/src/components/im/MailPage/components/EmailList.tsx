@@ -258,7 +258,7 @@ const EmailList: React.FC<EmailListProps> = ({
                         textAlign: 'left',
                         px: 1.5,
                         py: 1.5,
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                         fontWeight: 500,
                         color: 'text.secondary',
                         width: 48,
@@ -287,7 +287,7 @@ const EmailList: React.FC<EmailListProps> = ({
                         textAlign: 'left',
                         px: 3,
                         py: 1.5,
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                         fontWeight: 500,
                         color: 'text.secondary',
                       }}
@@ -300,7 +300,7 @@ const EmailList: React.FC<EmailListProps> = ({
                         textAlign: 'left',
                         px: 3,
                         py: 1.5,
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                         fontWeight: 500,
                         color: 'text.secondary',
                       }}
@@ -313,7 +313,7 @@ const EmailList: React.FC<EmailListProps> = ({
                         textAlign: 'left',
                         px: 3,
                         py: 1.5,
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                         fontWeight: 500,
                         color: 'text.secondary',
                       }}
@@ -326,7 +326,7 @@ const EmailList: React.FC<EmailListProps> = ({
                         textAlign: 'left',
                         px: 3,
                         py: 1.5,
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                         fontWeight: 500,
                         color: 'text.secondary',
                       }}
@@ -339,7 +339,7 @@ const EmailList: React.FC<EmailListProps> = ({
                         textAlign: 'left',
                         px: 3,
                         py: 1.5,
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                         fontWeight: 500,
                         color: 'text.secondary',
                       }}
@@ -352,7 +352,7 @@ const EmailList: React.FC<EmailListProps> = ({
                         textAlign: 'left',
                         px: 3,
                         py: 1.5,
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                         fontWeight: 500,
                         color: 'text.secondary',
                       }}
@@ -365,7 +365,7 @@ const EmailList: React.FC<EmailListProps> = ({
                         textAlign: 'right',
                         px: 3,
                         py: 1.5,
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                         fontWeight: 500,
                         color: 'text.secondary',
                       }}
@@ -428,7 +428,7 @@ const EmailList: React.FC<EmailListProps> = ({
                         sx={{
                           px: 3,
                           py: 2,
-                          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                          fontSize: designTokens.typography.fontSize.sm,
                           color: 'grey.600',
                         }}
                       >
@@ -441,7 +441,7 @@ const EmailList: React.FC<EmailListProps> = ({
                         sx={{
                           px: 3,
                           py: 2,
-                          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                          fontSize: designTokens.typography.fontSize.sm,
                           color: 'grey.600',
                         }}
                       >
@@ -464,7 +464,7 @@ const EmailList: React.FC<EmailListProps> = ({
                         sx={{
                           px: 3,
                           py: 2,
-                          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                          fontSize: designTokens.typography.fontSize.sm,
                           color: 'grey.600',
                         }}
                       >

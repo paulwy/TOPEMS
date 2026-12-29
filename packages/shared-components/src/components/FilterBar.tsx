@@ -319,7 +319,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
               label={activeCount}
               size='small'
               color='primary'
-              sx={{ height: 20, fontSize: designTokens.typography.fontSize.scale['0.75rem'] }}
+              sx={{ height: 20, fontSize: designTokens.typography.fontSize.xs }}
               aria-live='polite'
             />
           )}

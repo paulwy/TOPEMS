@@ -216,6 +216,29 @@ elif [ "$DRY_RUN" = "1" ]; then
   echo "timer 全部有下次触发（已扫 $TIMER_SCANNED 个）"
 fi
 
+# 客户端锚点体检：WSL 客户端会话（keepalive 计划任务拉起的 `tail -f /dev/null`）在发行版内可见。
+#   2026-12-28 新增（ws07 收尾时实测出来的口径）：任务 XML 的 Repetition 只有 Interval、没有 Duration，
+#   锚点被杀后并不保证按分钟重挂（实测 5 分钟未重建，兜底是下一次 boot/logon）。防关机主责是宿主
+#   `vmIdleTimeout=-1`，锚点只作 lane 起停加速器，所以这里只记录「当前有没有锚点」，不补、不重启。
+#   按 argv 整串精确比对，避免 pgrep -f / ps|grep 把自身命令行也数进去（WS04 实测会多数 1 条）。
+#   2026-12-28 追加：n>1 也记 WARN（「多余锚点」）。起因是 ws03 的 `TOPEMS-WSL-KeepAlive-Watchdog`
+#   停用后不再自动剪枝，多余的第二个锚点（人手工 ssh 直连、或旧的跨机保活）只能靠这行日志发现。
+ANCHOR_N=0
+for _cm in /proc/[0-9]*/cmdline; do
+  [ -r "$_cm" ] || continue
+  _a=$(tr '\0' '|' < "$_cm" 2>/dev/null) || continue
+  case "$_a" in
+    "tail|-f|/dev/null|"|"sleep|999999|"|"sleep|infinity|") ANCHOR_N=$((ANCHOR_N + 1));;
+  esac
+done
+if [ "$ANCHOR_N" -eq 0 ]; then
+  log "WARN anchor 0 个（发行版内无客户端会话；只记录不补锚，防关机归 vmIdleTimeout=-1）"
+elif [ "$ANCHOR_N" -gt 1 ]; then
+  log "WARN anchor 多余 n=$ANCHOR_N（>1 说明有第二来源在抢锚点；只记录不剪枝）"
+else
+  log "anchor OK n=$ANCHOR_N"
+fi
+
 # 宿主基线体检：只记录、不修。
 # 必须以 runner 用户（tykj）身份跑 —— git 的四条键写在 /home/tykj/.gitconfig 里，
 # 用 root 跑会读 /root/.gitconfig，八条全报「未设置」，看起来像整片漂移。

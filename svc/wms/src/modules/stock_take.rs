@@ -830,23 +830,33 @@ pub async fn start_stock_take(
         }
     }
 
-    let header = sqlx::query_as::<_, (Option<Uuid>, Option<Uuid>)>(only_own_schema_query!(
+    // 盘点范围取自单头：循环盘点按库位 / 物料类别限定，整仓盘点两者为空。
+    type StockTakeScope = (
+        Option<Uuid>,
+        Option<Uuid>,
+        Option<Uuid>,
+        Option<String>,
+        Option<String>,
+    );
+    let header = sqlx::query_as::<_, StockTakeScope>(only_own_schema_query!(
         "wms",
-        r#"SELECT warehouse_id, org_id FROM wms.stock_takes WHERE id = $1 AND tenant_id = $2"#
+        r#"SELECT warehouse_id, org_id, location_id, material_code, material_category
+           FROM wms.stock_takes WHERE id = $1 AND tenant_id = $2"#
     ))
     .bind(id)
     .bind(tenant)
     .fetch_optional(&mut scope)
     .await;
-    let (warehouse_id, org_id) = match header {
-        Ok(Some(row)) => row,
-        Ok(None) => (None, None),
-        Err(e) => {
-            tracing::error!("查询盘点仓库失败: {}", e);
-            let _ = scope.rollback().await;
-            return ApiResponse::server_error("开始盘点失败");
-        }
-    };
+    let (warehouse_id, org_id, take_location_id, take_material_code, take_material_category) =
+        match header {
+            Ok(Some(row)) => row,
+            Ok(None) => (None, None, None, None, None),
+            Err(e) => {
+                tracing::error!("查询盘点仓库失败: {}", e);
+                let _ = scope.rollback().await;
+                return ApiResponse::server_error("开始盘点失败");
+            }
+        };
     let org_id = org_id.unwrap_or(tenant);
 
     if let Some(warehouse_id) = warehouse_id {
@@ -869,6 +879,10 @@ pub async fn start_stock_take(
                    $6, $5, NOW(), NOW(), $3, $4
             FROM wms.inventory i
             WHERE i.warehouse_id = $2 AND i.tenant_id = $3 AND i.deleted_at IS NULL
+              AND ($8::uuid IS NULL OR i.location_id = $8)
+              -- 历史循环盘点单把物料类别写进了 material_code，两个字段都参与范围比对
+              AND ($9::text IS NULL OR i.material_code = $9 OR i.material_category = $9)
+              AND ($10::text IS NULL OR i.material_category = $10)
             "#
         ))
         .bind(id)
@@ -878,6 +892,9 @@ pub async fn start_stock_take(
         .bind(StockTakeItemStatus::DEFAULT.as_db_str())
         .bind(StockTakeAdjustmentStatus::DEFAULT.as_db_str())
         .bind(StockTakeItemQualityStatus::DEFAULT.as_db_str())
+        .bind(take_location_id)
+        .bind(&take_material_code)
+        .bind(&take_material_category)
         .execute(&mut scope)
         .await;
         if let Err(e) = seeded {

@@ -571,7 +571,7 @@ const ReportBuilderPage = () => {
                         cursor: 'pointer',
                         border: idx === 0 ? '2px solid indigo.main' : '1px solid',
                         borderColor: idx === 0 ? 'primary.main' : 'divider',
-                        transition: 'all 0.3s',
+                        transition: 'all var(--duration-slow)',
                         '&:hover': {
                           boxShadow: 'var(--elevation-card-hover)',
                         },

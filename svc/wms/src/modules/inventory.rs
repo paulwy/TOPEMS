@@ -22,23 +22,84 @@ use crate::shared::permission::{check_permission, ModulePermission};
 use crate::shared::scope::{arm_short_txn, movement_no, tenant_of, wms_db, ShortTxnTimer};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::{ApiResponse, ListResponse};
-use topems_shared_db::decimal::{big_decimal_to_f64, big_decimal_to_f64_non_opt};
+use topems_shared_db::decimal::big_decimal_to_f64;
+/// ILIKE 元字符转义：搜索词里的 % / _ / \ 会被当成通配符，拼模式串前必须转义。
+fn escape_like(raw: &str) -> String {
+    raw.replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
+}
+
+/// 搜索词 → ILIKE 模式串：trim + 转义；空串返回 None，表示不过滤。
+fn like_pattern(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(format!("%{}%", escape_like(trimmed)))
+    }
+}
+
+/// 页码下界固定为 1。
+fn normalize_page(raw: Option<i64>) -> i64 {
+    raw.unwrap_or(1).max(1)
+}
+
+/// 每页条数夹在 1..=100：0 会退化成 LIMIT 0，负数会被 PG 直接拒绝成 500。
+fn normalize_page_size(raw: Option<i64>) -> i64 {
+    raw.unwrap_or(20).clamp(1, 100)
+}
+
+/// 数量类字段校验：必须有限（挡住 NaN/Inf）、非负。
+fn validate_amount(label: &str, value: f64) -> Result<(), String> {
+    if !value.is_finite() {
+        return Err(format!("{label}必须是有效数字"));
+    }
+    if value < 0.0 {
+        return Err(format!("{label}不能为负数"));
+    }
+    Ok(())
+}
+
+/// 可用量口径：总量扣掉已预留给待出库单的部分；预留大于总量时按 0（账实已不一致）。
+fn available_after_reserve(quantity: f64, reserved: f64) -> f64 {
+    (quantity - reserved).max(0.0)
+}
+
 fn inventory_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
+    // 统一走 try_get：各查询返回的列集并不一致（按仓库列表原本不带 warehouse_id），
+    // 用 get 一旦缺列就是 panic → 整个接口 500，而不是一个字段为 null。
+    let dec = |col: &str| {
+        big_decimal_to_f64(
+            row.try_get::<Option<bigdecimal::BigDecimal>, _>(col)
+                .ok()
+                .flatten(),
+        )
+    };
     serde_json::json!({
-        "id": row.get::<uuid::Uuid, _>("id"),
-        "sku": row.get::<String, _>("sku"),
-        "name": row.get::<String, _>("name"),
-        "specification": row.get::<Option<String>, _>("specification"),
-        "unit": row.get::<Option<String>, _>("unit"),
-        "quantity": big_decimal_to_f64_non_opt(row.get::<bigdecimal::BigDecimal, _>("quantity")),
-        "available_quantity": big_decimal_to_f64(row.get::<Option<bigdecimal::BigDecimal>, _>("available_quantity")),
-        "location_id": row.get::<Option<Uuid>, _>("location_id"),
-        "warehouse_id": row.get::<Option<Uuid>, _>("warehouse_id"),
-        "min_quantity": big_decimal_to_f64(row.get::<Option<bigdecimal::BigDecimal>, _>("min_quantity")),
-        "max_quantity": big_decimal_to_f64(row.get::<Option<bigdecimal::BigDecimal>, _>("max_quantity")),
-        "status": row.get::<String, _>("status"),
-        "created_at": row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
-        "updated_at": row.get::<chrono::DateTime<chrono::Utc>, _>("updated_at"),
+        "id": row.try_get::<Uuid, _>("id").ok(),
+        "sku": row.try_get::<String, _>("sku").ok(),
+        "name": row.try_get::<String, _>("name").ok(),
+        "specification": row.try_get::<Option<String>, _>("specification").ok().flatten(),
+        "unit": row.try_get::<Option<String>, _>("unit").ok().flatten(),
+        "quantity": dec("quantity"),
+        "available_quantity": dec("available_quantity"),
+        "reserved_quantity": dec("reserved_quantity"),
+        "reorder_point": dec("reorder_point"),
+        "min_quantity": dec("min_quantity"),
+        "max_quantity": dec("max_quantity"),
+        "purchase_price": dec("purchase_price"),
+        "total_value": dec("total_value"),
+        "batch_number": row.try_get::<Option<String>, _>("batch_number").ok().flatten(),
+        "lot_number": row.try_get::<Option<String>, _>("lot_number").ok().flatten(),
+        "expiry_date": row.try_get::<Option<chrono::NaiveDate>, _>("expiry_date").ok().flatten(),
+        "supplier_name": row.try_get::<Option<String>, _>("supplier_name").ok().flatten(),
+        "supplier_code": row.try_get::<Option<String>, _>("supplier_code").ok().flatten(),
+        "location_id": row.try_get::<Option<Uuid>, _>("location_id").ok().flatten(),
+        "warehouse_id": row.try_get::<Option<Uuid>, _>("warehouse_id").ok().flatten(),
+        "status": row.try_get::<String, _>("status").ok(),
+        "created_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("created_at").ok(),
+        "updated_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("updated_at").ok(),
     })
 }
 
@@ -261,13 +322,15 @@ pub async fn list_inventory(
         Ok(t) => t,
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
-    let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
+    let page = normalize_page(params.page);
+    let page_size = normalize_page_size(params.page_size);
     let offset = (page - 1) * page_size;
-    let search_pattern = params.search.as_deref().map(|s| format!("%{}%", s));
+
+    // 搜索词 trim 后转义 ILIKE 元字符；空串按「不过滤」处理。
+    let search_pattern = params.search.as_deref().and_then(like_pattern);
     let status_filter = match params.status.as_deref() {
-        Some(raw) if raw != "all" && !raw.trim().is_empty() => {
-            match InventoryQualityStatus::from_db_str(raw) {
+        Some(raw) if raw.trim() != "all" && !raw.trim().is_empty() => {
+            match InventoryQualityStatus::from_db_str(raw.trim()) {
                 Ok(status) => Some(status.as_db_str()),
                 Err(msg) => return ApiResponse::bad_request(&msg),
             }
@@ -283,8 +346,8 @@ pub async fn list_inventory(
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
-        SELECT id, material_code as sku, material_name as name, specification, unit, quantity, 
-               available_quantity, reserved_quantity, location_id, warehouse_id, 
+        SELECT id, material_code as sku, material_name as name, specification, unit, quantity,
+               available_quantity, reserved_quantity, location_id, warehouse_id,
                min_quantity, max_quantity, reorder_point, quality_status as status,
                batch_number, lot_number, expiry_date, supplier_name, total_value,
                created_at, updated_at
@@ -295,7 +358,7 @@ pub async fn list_inventory(
           AND quality_status = ANY($6::text[])
           AND ($3::uuid IS NULL OR warehouse_id = $3)
           AND deleted_at IS NULL
-        ORDER BY created_at DESC
+        ORDER BY created_at DESC, id DESC
         LIMIT $4 OFFSET $5
         "#
     ))
@@ -331,7 +394,16 @@ pub async fn list_inventory(
             .fetch_one(&mut **txn)
             .await;
 
-            let total = count_result.unwrap_or(0);
+            // COUNT 失败不能静默当 0：会返回「有数据但 total=0」的假列表，前端分页直接错乱。
+            let total = match count_result {
+                Ok(total) => total,
+                Err(e) => {
+                    tracing::error!("统计库存总数失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "获取库存列表失败".to_string(),
+                    ));
+                }
+            };
             let items_json: Vec<serde_json::Value> =
                 items.iter().map(inventory_row_to_json).collect();
 
@@ -385,14 +457,70 @@ pub async fn create_inventory(
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
 
+    // 物料编码/名称是库存行的业务主键，trim 后必须非空。
+    let sku = req.sku.trim().to_string();
+    let name = req.name.trim().to_string();
+    if sku.is_empty() {
+        return ApiResponse::bad_request("物料编码不能为空");
+    }
+    if name.is_empty() {
+        return ApiResponse::bad_request("物料名称不能为空");
+    }
+    let quantity = req.quantity;
+    if let Err(msg) = validate_amount("库存数量", quantity) {
+        return ApiResponse::bad_request(&msg);
+    }
+    if let Some(min) = req.min_quantity {
+        if let Err(msg) = validate_amount("最低库存", min) {
+            return ApiResponse::bad_request(&msg);
+        }
+    }
+    if let Some(max) = req.max_quantity {
+        if let Err(msg) = validate_amount("最高库存", max) {
+            return ApiResponse::bad_request(&msg);
+        }
+    }
+    if let (Some(min), Some(max)) = (req.min_quantity, req.max_quantity) {
+        if min > max {
+            return ApiResponse::bad_request("最低库存不能高于最高库存");
+        }
+    }
+
+    // 唯一索引是 (organization_id, material_code, batch_number)，而本路径不写 batch_number（NULL）；
+    // PG 里 NULL 互不相等，索引拦不住同一物料被反复插入成多行「零批次」库存，这里按 COALESCE 口径先查一次。
+    let duplicate = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+        "wms",
+        r#"
+        SELECT id FROM wms.inventory
+        WHERE organization_id = $1 AND material_code = $2
+          AND COALESCE(batch_number, '') = ''
+          AND deleted_at IS NULL
+        LIMIT 1
+        "#
+    ))
+    .bind(tenant_id)
+    .bind(&sku)
+    .fetch_optional(&mut **txn)
+    .await;
+    match duplicate {
+        Ok(Some(_)) => {
+            return ApiResponse::conflict("该物料已存在库存记录，请直接在原记录上调整数量");
+        }
+        Ok(None) => {}
+        Err(e) => {
+            tracing::error!("校验库存重复失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("库存创建失败".to_string()));
+        }
+    }
+
     let result = sqlx::query_as::<_, InventoryItem>(
         only_own_schema_query!("wms", r#"
         INSERT INTO wms.inventory (id, org_id, organization_id, warehouse_id, location_id,
                                    material_code, material_name, specification,
                                    quantity, unit, available_quantity,
                                    min_quantity, max_quantity, quality_status, created_at, updated_at, tenant_id)
-        VALUES ($1, COALESCE($2, '00000000-0000-0000-0000-000000000002'::uuid), COALESCE($2, '00000000-0000-0000-0000-000000000002'::uuid), $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
-        RETURNING id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id,
+        VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+        RETURNING id, tenant_id,
                   material_code as sku, material_name as name, specification, unit, quantity::float8,
                   location_id, warehouse_id, min_quantity::float8, max_quantity::float8, quality_status as status,
                   created_at, updated_at
@@ -403,10 +531,10 @@ pub async fn create_inventory(
     .bind(tenant_id)
     .bind(req.warehouse_id)
     .bind(req.location_id)
-    .bind(&req.sku)
-    .bind(&req.name)
+    .bind(&sku)
+    .bind(&name)
     .bind(&req.specification)
-    .bind(req.quantity)
+    .bind(quantity)
     .bind(&req.unit)
     .bind(req.quantity)
     .bind(req.min_quantity)
@@ -439,6 +567,50 @@ pub async fn create_inventory(
     } else {
         None
     };
+
+    // 期初库存同样要有流水：只写主表会让周转/流水报表缺期初，账实无法对账
+    // （update_inventory 已在 V19.7 补过同一处断链，这里补齐创建路径）。
+    if result.is_ok() && quantity > 0.0 {
+        let movement_id = Uuid::new_v4();
+        let movement_no_value = movement_no(now);
+        let operator_id = Uuid::parse_str(&claims.sub).ok();
+        if let Err(e) = sqlx::query(only_own_schema_query!(
+            "wms",
+            r#"
+            INSERT INTO wms.inventory_movements (
+                id, movement_no, tenant_id, movement_type, reference_id, reference_type,
+                material_id, material_code, material_name, quantity,
+                from_location_id, to_location_id, from_warehouse_id, to_warehouse_id,
+                status, performed_by, performed_at, notes, created_at, updated_at
+            ) VALUES (
+                $1, $2, $3, 'adjustment_in', $4, 'inventory_initial',
+                $5, $6, $7, $8,
+                NULL, $9, NULL, $10,
+                'completed', $11, $12, $13, $14, $14
+            )
+            "#
+        ))
+        .bind(movement_id)
+        .bind(&movement_no_value)
+        .bind(tenant_id)
+        .bind(id.to_string())
+        .bind(id)
+        .bind(&sku)
+        .bind(&name)
+        .bind(quantity)
+        .bind(req.location_id)
+        .bind(req.warehouse_id)
+        .bind(operator_id)
+        .bind(now)
+        .bind(format!("期初建账：{}", quantity))
+        .bind(now)
+        .execute(&mut **txn)
+        .await
+        {
+            tracing::error!("写入期初库存流水失败: {}", e);
+            return ApiResponse::server_error("期初库存流水写入失败");
+        }
+    }
 
     log_audit_event(
         &state.db,
@@ -510,10 +682,10 @@ pub async fn get_inventory(
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
-        SELECT id, material_code as sku, material_name as name, specification, unit, quantity, 
-               available_quantity, reserved_quantity, location_id, warehouse_id, 
+        SELECT id, material_code as sku, material_name as name, specification, unit, quantity,
+               available_quantity, reserved_quantity, location_id, warehouse_id,
                min_quantity, max_quantity, reorder_point, quality_status as status,
-               batch_number, lot_number, expiry_date, supplier_name, supplier_code, 
+               batch_number, lot_number, expiry_date, supplier_name, supplier_code,
                purchase_price, total_value, last_movement_date, last_movement_type,
                created_at, updated_at
         FROM wms.inventory WHERE id = $1 AND tenant_id = $3 AND quality_status = ANY($2::text[]) AND deleted_at IS NULL
@@ -601,15 +773,17 @@ pub async fn update_inventory(
         .map(|value| (*value).to_string())
         .collect();
 
-    let existing_result = sqlx::query(
-        only_own_schema_query!("wms", r#"
-        SELECT id, material_code, material_name, specification, unit, quantity::float8, 
-               available_quantity::float8, location_id, warehouse_id, min_quantity::float8, max_quantity::float8, quality_status
+    let existing_result = sqlx::query(only_own_schema_query!(
+        "wms",
+        r#"
+        SELECT id, material_code, material_name, specification, unit, quantity::float8,
+               available_quantity::float8, reserved_quantity::float8, location_id, warehouse_id,
+               min_quantity::float8, max_quantity::float8, quality_status
         FROM wms.inventory WHERE id = $1 AND tenant_id = $2
           AND quality_status = ANY($3::text[]) AND deleted_at IS NULL
         FOR UPDATE
-        "#),
-    )
+        "#
+    ))
     .bind(id)
     .bind(tenant)
     .bind(&canonical_statuses)
@@ -648,14 +822,30 @@ pub async fn update_inventory(
     let unit = req
         .unit
         .or_else(|| existing.try_get::<Option<String>, _>("unit").ok().flatten());
+    // 数量类字段统一校验：NaN/负数写进 NUMERIC 列会污染后续所有汇总口径。
+    for (label, value) in [
+        ("库存数量", req.quantity),
+        ("最低库存", req.min_quantity),
+        ("最高库存", req.max_quantity),
+    ] {
+        if let Some(value) = value {
+            if let Err(msg) = validate_amount(label, value) {
+                let _ = scope.rollback().await;
+                return ApiResponse::bad_request(&msg);
+            }
+        }
+    }
     let quantity = req
         .quantity
         .unwrap_or_else(|| existing.try_get::<f64, _>("quantity").unwrap_or(0.0));
-    let available_quantity = req.quantity.unwrap_or_else(|| {
-        existing
-            .try_get::<f64, _>("available_quantity")
-            .unwrap_or(0.0)
-    });
+    // 可用量 = 总量 - 已预留。旧实现直接把 available 写成新的总量，
+    // 把已预留给待出库单的量重复计成可用，拣货时会超发。
+    let reserved_quantity = existing
+        .try_get::<Option<f64>, _>("reserved_quantity")
+        .ok()
+        .flatten()
+        .unwrap_or(0.0);
+    let available_quantity = available_after_reserve(quantity, reserved_quantity);
     let location_id = req.location_id.or_else(|| {
         existing
             .try_get::<Option<Uuid>, _>("location_id")
@@ -680,6 +870,12 @@ pub async fn update_inventory(
             .ok()
             .flatten()
     });
+    if let (Some(min), Some(max)) = (min_quantity, max_quantity) {
+        if min > max {
+            let _ = scope.rollback().await;
+            return ApiResponse::bad_request("最低库存不能高于最高库存");
+        }
+    }
     let current_quality = match existing.try_get::<String, _>("quality_status") {
         Ok(raw) => match InventoryQualityStatus::from_db_str(&raw) {
             Ok(status) => status,
@@ -713,8 +909,8 @@ pub async fn update_inventory(
         "wms",
         r#"
         UPDATE wms.inventory SET
-            material_code = $2, material_name = $3, specification = $4, unit = $5, 
-            quantity = $6, available_quantity = $7, location_id = $8, warehouse_id = $9, 
+            material_code = $2, material_name = $3, specification = $4, unit = $5,
+            quantity = $6, available_quantity = $7, location_id = $8, warehouse_id = $9,
             min_quantity = $10, max_quantity = $11, quality_status = $12, updated_at = $13
         WHERE id = $1 AND tenant_id = $14 AND quality_status = $15 AND deleted_at IS NULL
         RETURNING id, material_code as sku, material_name as name, specification, unit, quantity,
@@ -880,7 +1076,8 @@ pub async fn delete_inventory(
     };
     let result = sqlx::query(only_own_schema_query!(
         "wms",
-        r#"UPDATE wms.inventory SET deleted_at = NOW() WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"#
+        r#"UPDATE wms.inventory SET deleted_at = NOW() WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+           AND COALESCE(quantity, 0) = 0"#
     ))
     .bind(id)
     .bind(tenant)
@@ -901,11 +1098,37 @@ pub async fn delete_inventory(
                 None,
             )
         }
-        Ok(_) => (
-            ApiResponse::from(TopemsError::ResourceNotFound("库存不存在".to_string())),
-            "error",
-            Some("库存不存在".to_string()),
-        ),
+        Ok(_) => {
+            // 有结存的库存行不能删：删掉等于凭空销毁库存，流水里没有任何出库记录。
+            let remaining = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+                "wms",
+                "SELECT COUNT(*) FROM wms.inventory WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+            ))
+            .bind(id)
+            .bind(tenant)
+            .fetch_one(&mut **txn)
+            .await;
+            match remaining {
+                Ok(0) => (
+                    ApiResponse::from(TopemsError::ResourceNotFound("库存不存在".to_string())),
+                    "error",
+                    Some("库存不存在".to_string()),
+                ),
+                Ok(_) => (
+                    ApiResponse::conflict("库存数量不为 0，不能删除；请先出清或调整到 0"),
+                    "error",
+                    Some("库存数量不为 0".to_string()),
+                ),
+                Err(e) => {
+                    tracing::error!("校验库存结存失败: {}", e);
+                    (
+                        ApiResponse::from(TopemsError::Internal("库存删除失败".to_string())),
+                        "error",
+                        Some(e.to_string()),
+                    )
+                }
+            }
+        }
         Err(e) => {
             tracing::error!("删除库存失败: {}", e);
             (
@@ -982,7 +1205,7 @@ pub async fn list_low_stock_inventory(
                 (min_quantity IS NOT NULL AND quantity <= min_quantity)
              OR (reorder_point IS NOT NULL AND available_quantity <= reorder_point)
           )
-        ORDER BY quantity ASC
+        ORDER BY quantity ASC, id ASC
         "#
     ))
     .bind(tenant_id)
@@ -1043,9 +1266,10 @@ pub async fn list_inventory_by_warehouse(
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
-        SELECT id, material_code as sku, material_name as name, specification, unit, quantity, 
-               available_quantity, reserved_quantity, location_id, min_quantity, max_quantity, 
-               quality_status as status, batch_number, expiry_date, total_value,
+        SELECT id, material_code as sku, material_name as name, specification, unit, quantity,
+               available_quantity, reserved_quantity, location_id, min_quantity, max_quantity,
+               quality_status as status, warehouse_id, batch_number, lot_number, expiry_date,
+               supplier_name, supplier_code, purchase_price, total_value,
                quantity::float8 AS quantity_f8, total_value::float8 AS total_value_f8
         FROM wms.inventory
         WHERE tenant_id = $2::uuid AND warehouse_id = $1 AND deleted_at IS NULL
@@ -1302,7 +1526,7 @@ pub async fn get_abc_analysis(
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
-        SELECT 
+        SELECT
             material_code,
             material_name,
             SUM(total_value) as value
@@ -1417,15 +1641,15 @@ pub async fn get_turnover(
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
-        SELECT 
-            DATE_TRUNC('month', created_at) as period,
+        SELECT
+            DATE_TRUNC('month', performed_at) as period,
             COUNT(*) as transaction_count,
             SUM(quantity) as total_quantity
-        FROM wms.inventory
-        WHERE tenant_id = $1::uuid
-          AND deleted_at IS NULL
-          AND created_at >= NOW() - INTERVAL '6 months'
-        GROUP BY DATE_TRUNC('month', created_at)
+        FROM wms.inventory_movements
+        WHERE status = 'completed'
+          AND tenant_id = $1::uuid
+          AND performed_at >= NOW() - INTERVAL '6 months'
+        GROUP BY DATE_TRUNC('month', performed_at)
         ORDER BY period ASC
         "#
     ))
@@ -1502,7 +1726,7 @@ pub async fn get_value_by_warehouse(
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
-        SELECT 
+        SELECT
             i.warehouse_id,
             w.name as warehouse_name,
             SUM(i.total_value) as total_value,
@@ -1613,6 +1837,46 @@ mod tests {
         assert_eq!(params.page, Some(1));
         assert_eq!(params.page_size, Some(20));
         assert_eq!(params.search.as_deref(), Some("test"));
+    }
+
+    #[test]
+    fn test_validate_amount_rejects_negative_and_non_finite() {
+        assert!(validate_amount("库存数量", 0.0).is_ok());
+        assert!(validate_amount("库存数量", 12.5).is_ok());
+        assert!(validate_amount("库存数量", -0.01).is_err());
+        assert!(validate_amount("库存数量", f64::NAN).is_err());
+        assert!(validate_amount("库存数量", f64::INFINITY).is_err());
+    }
+
+    #[test]
+    fn test_available_after_reserve() {
+        assert_eq!(available_after_reserve(100.0, 30.0), 70.0);
+        assert_eq!(available_after_reserve(100.0, 0.0), 100.0);
+        // 预留大于总量（账实不一致）时不产出负可用量
+        assert_eq!(available_after_reserve(10.0, 30.0), 0.0);
+    }
+
+    #[test]
+    fn test_like_pattern_trims_and_escapes_wildcards() {
+        assert_eq!(like_pattern("   "), None);
+        assert_eq!(like_pattern("abc"), Some("%abc%".to_string()));
+        // trim 后 \ % _ 三个元字符都要转义，顺序是先转义反斜杠再转义通配符
+        assert_eq!(
+            like_pattern(" a%b_c\\d "),
+            Some("%a\\%b\\_c\\\\d%".to_string())
+        );
+    }
+
+    #[test]
+    fn test_normalize_pagination_bounds() {
+        assert_eq!(normalize_page(None), 1);
+        assert_eq!(normalize_page(Some(0)), 1);
+        assert_eq!(normalize_page(Some(-5)), 1);
+        assert_eq!(normalize_page(Some(3)), 3);
+        assert_eq!(normalize_page_size(None), 20);
+        assert_eq!(normalize_page_size(Some(0)), 1);
+        assert_eq!(normalize_page_size(Some(-3)), 1);
+        assert_eq!(normalize_page_size(Some(1000)), 100);
     }
 
     #[test]

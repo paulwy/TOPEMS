@@ -30,6 +30,7 @@
 
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
+import type { CalculateSafetyStockRequest, SafetyStockCalculationResult } from './types';
 
 /** 与后端 wms.replenishment_suggestions.status DB_VALUES 对齐：draft / active / confirmed */
 export type SuggestionStatus = 'draft' | 'active' | 'confirmed';
@@ -257,15 +258,6 @@ interface BatchUpdateSafetyStockRequest {
   }>;
 }
 
-interface CalculateSafetyStockRequest {
-  material_id: string;
-  warehouse_id: string;
-  service_level?: number;
-  lead_time_days?: number;
-  avg_demand?: number;
-  demand_variability?: number;
-}
-
 export const advancedReplenishmentApi = {
   // ==================== 建议 ====================
 
@@ -410,7 +402,7 @@ export const advancedReplenishmentApi = {
 
   calculateSafetyStock: async (
     data: CalculateSafetyStockRequest
-  ): Promise<ApiResponse<SafetyStock>> => {
+  ): Promise<ApiResponse<SafetyStockCalculationResult>> => {
     return apiClient.wms.post('/smart-replenishment/safety-stock/calculate', data);
   },
 };

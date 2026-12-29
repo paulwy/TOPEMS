@@ -605,7 +605,7 @@ const ErpInventoryRedesignPage: React.FC = () => {
                       width: `${Math.min(100, (selectedItem.quantity / (selectedItem.safety_stock * 2)) * 100)}%`,
                       height: '100%',
                       backgroundColor: getStockLevel(selectedItem).color,
-                      transition: 'width 0.3s',
+                      transition: 'width var(--duration-slow)',
                     }}
                   />
                 </div>

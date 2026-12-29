@@ -533,11 +533,224 @@ const noTierShadowOnSurface = {
   },
 };
 
+/**
+ * no-numeric-elevation：JSX 上不许用 `elevation={n}`（n ≥ 1）取 MUI 的数字档。
+ *
+ * 第 24~28 轮把 `boxShadow` 这条路从「写数字」收到「写语义令牌」：数字 → 档位 → 语义。
+ * 但 `<Paper elevation={2}>` 完全绕过 `sx`，走的是 Paper 的 `elevation` prop → `theme.shadows[n]`，
+ * 所以它是最后一条还能退回数字档的入口。存量 114 处：`{0}` 91 处（显式写「平面」，保留）、
+ * `{1}` 10 处、`{2}` 6 处、`{3}`/`{4}`/`{8}` 各 1 处、三元式 3 处。
+ *
+ * `{0}` 有意保留：它显式声明「这块面没有影子」，比不写更明确，也避免 Paper 的默认档。
+ * 判据只认能静态读出的数字字面量（含三元式/逻辑式的任一支），变量透传不报——那种情况
+ * 由调用方负责，报出来只会逼人加 eslint-disable。
+ */
+const noNumericElevation = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: '禁止 elevation={n≥1} 取数字档，改用 sx={{ boxShadow: var(--elevation-*) }}',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      numericElevation:
+        '不要用 elevation={n} 取数字档（{{ value }} 最终落到 theme.shadows[n]）：改成 sx 里写 boxShadow: var(--elevation-card / -card-flat / -panel / -control / -dropdown / -dialog)。elevation={0} 可以保留，用来显式声明「平面」。',
+    },
+  },
+  create(context) {
+    /** 返回命中的数字档（≥1），没有则 null。 */
+    function firstTier(node) {
+      if (!node) return null;
+      switch (node.type) {
+        case 'Literal':
+          return typeof node.value === 'number' && node.value >= 1 ? String(node.value) : null;
+        case 'ConditionalExpression':
+          return firstTier(node.consequent) || firstTier(node.alternate);
+        case 'LogicalExpression':
+          return firstTier(node.left) || firstTier(node.right);
+        case 'TSAsExpression':
+        case 'TSNonNullExpression':
+        case 'ParenthesizedExpression':
+          return firstTier(node.expression);
+        case 'UnaryExpression':
+          return node.operator === '-' ? null : firstTier(node.argument);
+        default:
+          return null;
+      }
+    }
+
+    return {
+      JSXAttribute(node) {
+        if (!node.name || node.name.name !== 'elevation') return;
+        const value = node.value;
+        if (!value || value.type !== 'JSXExpressionContainer') return;
+        const tier = firstTier(value.expression);
+        if (tier) {
+          context.report({ node, messageId: 'numericElevation', data: { value: tier } });
+        }
+      },
+    };
+  },
+};
+
+/**
+ * no-rem-keyed-font-size：不许再按 rem 字符串取「已有语义名」的字号。
+ *
+ * 设计系统里字号有两层：语义键（`designTokens.typography.fontSize.xs|sm|base|…`，同时产出
+ * `--font-size-*`）和兼容桶 `fontSize.scale['0.875rem']`。兼容桶的键是精确 rem 值，读起来
+ * 只是「14px」，看不出这一档在体系里叫 `sm`、也看不出它和 `--font-size-sm` 是同一档；
+ * 第 30 轮之前全仓 626 处字号都走这个桶，语义键只占 22 处。
+ *
+ * 规则只锁「刻度内的值」（0.75 / 0.875 / 1 / 1.125 / 1.25 / 1.5 / 1.875 / 2.25 / 3 / 3.75rem）：
+ * 这些值都有等值语义键，按 rem 取等于绕开命名。刻度外的精细值（0.7rem = 11.2px、
+ * 0.65rem = 10.4px 这类密集表格/徽标用值）**放行**——它们本来就没有语义名，也只能这样写。
+ */
+const noRemKeyedFontSize = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        '禁止用 fontSize.scale[\'<刻度内 rem>\'] 取字号，改用 designTokens.typography.fontSize.<语义键>',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      remKeyed:
+        "字号 {{ rem }} 已有语义键 {{ name }}（同值），不要在 fontSize.scale 里按 rem 字符串取：改用 designTokens.typography.fontSize.{{ name }}。刻度外的精细值（如 0.7rem）仍可走 scale。",
+    },
+  },
+  create(context) {
+    const SEMANTIC = {
+      '0.75rem': 'xs',
+      '0.875rem': 'sm',
+      '1rem': 'base',
+      '1.125rem': 'lg',
+      '1.25rem': 'xl',
+      '1.5rem': '2xl',
+      '1.875rem': '3xl',
+      '2.25rem': '4xl',
+      '3rem': '5xl',
+      '3.75rem': '6xl',
+    };
+
+    /** `designTokens.typography.fontSize.scale` 这个 MemberExpression 的判定。 */
+    function isFontSizeScale(node) {
+      if (!node || node.type !== 'MemberExpression') return false;
+      if (node.computed) return false;
+      if (!node.property || node.property.name !== 'scale') return false;
+      let cur = node.object;
+      const parts = [];
+      while (cur && cur.type === 'MemberExpression' && !cur.computed) {
+        parts.unshift(cur.property.name);
+        cur = cur.object;
+      }
+      if (cur && cur.type === 'Identifier') parts.unshift(cur.name);
+      return parts.join('.') === 'designTokens.typography.fontSize';
+    }
+
+    return {
+      MemberExpression(node) {
+        if (!node.computed) return;
+        if (!isFontSizeScale(node.object)) return;
+        const prop = node.property;
+        if (!prop || prop.type !== 'Literal' || typeof prop.value !== 'string') return;
+        const name = SEMANTIC[prop.value];
+        if (!name) return;
+        context.report({
+          node,
+          messageId: 'remKeyed',
+          data: { rem: prop.value, name },
+        });
+      },
+    };
+  },
+};
+
+/**
+ * no-duration-literal：transition 的时长必须走 `--duration-*` 令牌。
+ *
+ * 时长有六档：instant 0ms / fast 150ms / normal 200ms / slow 300ms / deliberate 500ms /
+ * skeleton 2000ms，另有 `--duration-base` 250ms。第 31 轮前 transition 声明 230 处里
+ * 214 处直接写字面量，同一类 hover 反馈在不同组件分别写 0.15s / 0.2s / 0.3s，快慢全靠
+ * 抄；这轮把刻度内 224 个字面量换成等值令牌（0.15s/150ms→fast、0.2s/200ms→normal、
+ * 0.25s→base、0.3s/300ms→slow、0.5s→deliberate），视觉零变化。
+ *
+ * 刻度外的值（0.1s 100ms、0.4s 400ms、0.6s 600ms）没有对应档，继续放行；`0.01ms` 是
+ * `prefers-reduced-motion` 里把过渡压到不可感知的惯用手法，也放行。
+ */
+const noDurationLiteral = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        '禁止在 transition / transitionDuration 里硬编码时长，改用 var(--duration-*) 令牌',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      durationLiteral:
+        "transition 时长 {{ value }} 是硬编码：刻度内请改用 var(--duration-fast) 150ms / var(--duration-normal) 200ms / var(--duration-base) 250ms / var(--duration-slow) 300ms / var(--duration-deliberate) 500ms。刻度外的 0.1s / 0.4s / 0.6s 与 prefers-reduced-motion 的 0.01ms 放行。",
+    },
+  },
+  create(context) {
+    const PROPS = new Set(['transition', 'transitionDuration']);
+    const ALLOW = new Set(['0.1s', '0.4s', '0.6s', '0.01ms']);
+    const DUR = /(?:^|[^\w.-])(\d*\.?\d+)(ms|s)\b/g;
+
+    function keyName(key) {
+      if (!key) return null;
+      if (key.type === 'Identifier') return key.name;
+      if (key.type === 'Literal' && typeof key.value === 'string') return key.value;
+      return null;
+    }
+
+    /** 静态字符串取值：字面量或「无插值」模板字符串；其余（含插值的模板/变量）不做判定。 */
+    function staticString(node) {
+      if (!node) return null;
+      if (node.type === 'Literal' && typeof node.value === 'string') return node.value;
+      if (node.type === 'TemplateLiteral' && node.expressions.length === 0 && node.quasis.length === 1) {
+        return node.quasis[0].value.cooked;
+      }
+      return null;
+    }
+
+    return {
+      Property(node) {
+        if (!PROPS.has(keyName(node.key))) return;
+        const value = node.value;
+        const raw = staticString(value);
+        if (raw === null) return;
+        DUR.lastIndex = 0;
+        let m;
+        while ((m = DUR.exec(raw)) !== null) {
+          const lit = m[1] + m[2];
+          if (ALLOW.has(lit)) continue;
+          context.report({
+            node: value,
+            messageId: 'durationLiteral',
+            data: { value: lit },
+          });
+        }
+      },
+    };
+  },
+};
+
 module.exports = {
   rules: {
     'no-numeric-shadow': noNumericShadow,
     'no-tier-shadow-hover': noTierShadowHover,
     'no-tier-shadow-on-surface': noTierShadowOnSurface,
+    'no-numeric-elevation': noNumericElevation,
+    'no-rem-keyed-font-size': noRemKeyedFontSize,
+    'no-duration-literal': noDurationLiteral,
     'no-hardcoded-colors': noHardcodedColors,
     'no-hardcoded-hex': noHardcodedHex,
     'no-hardcoded-spacing': noHardcodedSpacing,
@@ -551,6 +764,9 @@ module.exports = {
         'topems-design/no-numeric-shadow': 'error',
         'topems-design/no-tier-shadow-hover': 'error',
         'topems-design/no-tier-shadow-on-surface': 'error',
+        'topems-design/no-numeric-elevation': 'error',
+        'topems-design/no-rem-keyed-font-size': 'error',
+        'topems-design/no-duration-literal': 'error',
       },
     },
   },

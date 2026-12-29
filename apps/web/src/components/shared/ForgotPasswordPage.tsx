@@ -545,7 +545,7 @@ const ForgotPasswordPage: React.FC = () => {
               sx={{
                 color: theme.palette.secondary[400],
                 '&:hover': { color: theme.palette.secondary[600] },
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 background: 'transparent',
                 fontWeight: 500,
               }}

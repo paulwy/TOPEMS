@@ -121,9 +121,7 @@ const GisContent: React.FC = () => {
 
     return (
       <Box sx={{ overflowX: 'auto' }}>
-        <table
-          style={{ width: '100%', fontSize: designTokens.typography.fontSize.scale['0.875rem'] }}
-        >
+        <table style={{ width: '100%', fontSize: designTokens.typography.fontSize.sm }}>
           <thead>
             <tr style={{ backgroundColor: 'var(--surface-2)' }}>
               {type === 'devicePoints' && (
@@ -433,7 +431,7 @@ const GisContent: React.FC = () => {
                     style={{
                       padding: `${designTokens.spacing.md} ${designTokens.spacing.md}px`,
                       fontFamily: 'monospace',
-                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                      fontSize: designTokens.typography.fontSize.xs,
                     }}
                   >
                     {item.latitude?.toFixed(4)}, {item.longitude?.toFixed(4)}
@@ -465,7 +463,7 @@ const GisContent: React.FC = () => {
                     style={{
                       padding: `${designTokens.spacing.md} ${designTokens.spacing.md}px`,
                       fontFamily: 'monospace',
-                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                      fontSize: designTokens.typography.fontSize.xs,
                     }}
                   >
                     {item.start_point
@@ -476,7 +474,7 @@ const GisContent: React.FC = () => {
                     style={{
                       padding: `${designTokens.spacing.md} ${designTokens.spacing.md}px`,
                       fontFamily: 'monospace',
-                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                      fontSize: designTokens.typography.fontSize.xs,
                     }}
                   >
                     {item.end_point
@@ -515,7 +513,7 @@ const GisContent: React.FC = () => {
                     style={{
                       padding: `${designTokens.spacing.md} ${designTokens.spacing.md}px`,
                       fontFamily: 'monospace',
-                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                      fontSize: designTokens.typography.fontSize.xs,
                     }}
                   >
                     {item.latitude?.toFixed(4)}, {item.longitude?.toFixed(4)}
@@ -698,7 +696,7 @@ const GisContent: React.FC = () => {
               >
                 <Typography
                   sx={{
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                     fontWeight: 500,
                   }}
                 >
@@ -1032,7 +1030,7 @@ const GisContent: React.FC = () => {
                     gap: 2,
                     px: 20,
                     py: 12,
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                     fontWeight: 500,
                     whiteSpace: 'nowrap',
                     color:

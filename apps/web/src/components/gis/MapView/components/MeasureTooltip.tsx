@@ -12,7 +12,7 @@ const MeasureTooltip: React.FC<{
         position: 'absolute',
         backgroundColor: 'text.primary',
         color: 'common.white',
-        fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+        fontSize: designTokens.typography.fontSize.xs,
         padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
         borderRadius: 'var(--radius-sm, 4px)',
         boxShadow: 'var(--elevation-tooltip)',

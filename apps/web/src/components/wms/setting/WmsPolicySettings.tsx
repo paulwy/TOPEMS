@@ -4,7 +4,11 @@ import { Settings } from 'lucide-react';
 import { SettingsPageTemplate, type SettingSection } from '@/components/templates';
 import i18n from '@/i18n';
 import { logger } from '@/utils/logger';
-import { wmsPolicyApi, type WmsPolicyKey } from '@/api/wms/policySettings';
+import {
+  wmsPolicyApi,
+  type WmsPolicyKey,
+  type PickingSequencePolicy,
+} from '@/api/wms/policySettings';
 import { useNotificationStore } from '@/store';
 
 type PolicyData = Record<string, unknown> & { configured?: boolean };
@@ -27,7 +31,13 @@ const savers: Record<WmsPolicyKey, (data: Record<string, unknown>) => Promise<un
   'inventory-threshold': (data) => wmsPolicyApi.updateInventoryThreshold(data),
   'cycle-count': (data) => wmsPolicyApi.updateCycleCount(data),
   slotting: (data) => wmsPolicyApi.updateSlotting(data),
-  'picking-sequence': (data) => wmsPolicyApi.updatePickingSequence(data),
+  // picking-sequence 的 pick_strategy 是必填项（后端字段非 Option），
+  // 这里显式构造请求体，避免把表单里其它键一起发给后端。
+  'picking-sequence': (data) =>
+    wmsPolicyApi.updatePickingSequence({
+      pick_strategy:
+        (data.pick_strategy as PickingSequencePolicy['pick_strategy']) ?? 'expiry_first',
+    }),
 };
 
 const t = (key: string) => i18n.t(`wms.policy.${key}`);
@@ -61,11 +71,13 @@ function buildSections(policyKey: WmsPolicyKey, data: PolicyData): SettingSectio
               id: 'alert_type',
               label: t('threshold.alert_type'),
               type: 'select',
-              value: str(data.alert_type, 'low_stock'),
+              value: str(data.alert_type, 'below_min'),
+              // 取值必须落在后端 inventory_alert::ALERT_TYPES 规范集合内，
+              // 原来的 low_stock / reorder 不在集合内，写进去后规则列表按类型过滤查不到。
               options: [
-                { label: t('threshold.alert_type_low'), value: 'low_stock' },
+                { label: t('threshold.alert_type_low'), value: 'below_min' },
                 { label: t('threshold.alert_type_out'), value: 'out_of_stock' },
-                { label: t('threshold.alert_type_reorder'), value: 'reorder' },
+                { label: t('threshold.alert_type_reorder'), value: 'reorder_needed' },
               ],
               description: t('threshold.alert_type_desc'),
             },
@@ -287,6 +299,9 @@ export const WmsPolicySettings: React.FC<WmsPolicySettingsProps> = ({
     for (const [key, raw] of Object.entries(values)) {
       if (key === 'threshold_value' || key === 'priority') {
         payload[key] = Number(raw);
+      } else if (key === 'material_category') {
+        // 空串必须透传：后端把空串当“清空类别”，在这里 continue 掉就永远清不掉。
+        payload[key] = typeof raw === 'string' ? raw.trim() : '';
       } else if (raw === '' || raw === null || raw === undefined) {
         continue;
       } else {

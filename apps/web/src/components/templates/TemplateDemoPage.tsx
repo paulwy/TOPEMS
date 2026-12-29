@@ -1080,7 +1080,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                   key={template.id}
                   sx={{
                     cursor: 'pointer',
-                    transition: 'all 0.2s',
+                    transition: 'all var(--duration-normal)',
                     '&:hover': {
                       boxShadow: 'var(--elevation-card-hover)',
                     },

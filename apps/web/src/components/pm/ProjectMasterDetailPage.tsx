@@ -314,7 +314,7 @@ export const ProjectMasterDetailPage: React.FC = () => {
                 height: '100%',
                 bgcolor: item.status === 'completed' ? 'success.main' : 'primary.main',
                 borderRadius: 'var(--radius-xl, 16px)',
-                transition: 'width 0.3s',
+                transition: 'width var(--duration-slow)',
               }}
             />
           </Box>

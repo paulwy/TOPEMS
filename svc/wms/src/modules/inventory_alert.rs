@@ -159,7 +159,7 @@ fn normalize_page_size(raw: Option<i64>) -> i64 {
 }
 
 /// 预警规则与记录表允许的 alert_type（与实时计算口径保持一致）。
-const ALERT_TYPES: [&str; 5] = [
+pub(crate) const ALERT_TYPES: [&str; 5] = [
     "below_min",
     "above_max",
     "reorder_needed",
@@ -168,10 +168,10 @@ const ALERT_TYPES: [&str; 5] = [
 ];
 
 /// 严重度枚举。
-const SEVERITIES: [&str; 3] = ["critical", "warning", "info"];
+pub(crate) const SEVERITIES: [&str; 3] = ["critical", "warning", "info"];
 
 /// 枚举字段归一：trim + 小写后必须落在允许集合内，否则给出可读的 400 文案。
-fn normalize_choice(raw: &str, allowed: &[&str], field: &str) -> Result<String, String> {
+pub(crate) fn normalize_choice(raw: &str, allowed: &[&str], field: &str) -> Result<String, String> {
     let value = raw.trim().to_ascii_lowercase();
     if allowed.contains(&value.as_str()) {
         Ok(value)

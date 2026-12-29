@@ -476,7 +476,7 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
                     sx={{
                       color: theme.palette.secondary[600],
                       '&:hover': { color: theme.palette.secondary[700] },
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       background: 'transparent',
                       fontWeight: 500,
                       padding: 0,
@@ -523,7 +523,7 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
               sx={{
                 color: theme.palette.secondary[600],
                 '&:hover': { color: theme.palette.secondary[700] },
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 background: 'transparent',
                 fontWeight: 500,
               }}

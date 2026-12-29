@@ -144,7 +144,7 @@ npx tsx scripts/generate-tokens.ts
 `theme/theme.ts` 在 `MuiCard / MuiDialog / MuiPopover / MuiMenu / MuiDrawer / MuiTooltip` 的
 `styleOverrides` 里各钉一次，业务组件不再自行挑档位。
 
-两条 eslint 门禁：
+六条 eslint 门禁：
 
 1. `topems-design/no-numeric-shadow`：禁止 MUI 数字阶梯（`boxShadow: 1`、`theme.shadows[n]`）。
 2. `topems-design/no-tier-shadow-hover`：`&:hover` 里禁止按档位取（`shadows.xs/sm/md/lg/2xl`），
@@ -161,12 +161,79 @@ npx tsx scripts/generate-tokens.ts
    （`--elevation-control`）两处；`MuiPaper` / `MuiIconButton` **没有** boxShadow 覆盖，
    删掉 `sx.boxShadow` 只会回落成 MUI `elevation` 数字档。所以这条规则的语义是
    「必须显式写语义令牌」，不是「theme 会替你补」。这条规则的正反例固定在
-   `apps/web/src/__tests__/eslintRuleNoTierShadowOnSurface.test.ts`（RuleTester，5 正 5 反）。
+   `apps/web/src/__tests__/eslintRuleNoTierShadowOnSurface.test.ts`（RuleTester，6 正 10 反）。
+4. `topems-design/no-numeric-elevation`：JSX 上禁止 `elevation={n}`（n ≥ 1）。它是 `boxShadow`
+   收口之后**唯一还能退回数字档的入口**——`<Paper elevation={2}>` 走的是 Paper 的 prop →
+   `theme.shadows[2]`，完全绕过 `sx`。存量 113 处（另有 `theme.ts` 注释里一处字样）：`{0}` 91 处**保留**（显式声明「平面」），
+   其余 22 处（`{1}` 10 / `{2}` 6 / `{3}`·`{4}`·`{8}` 各 1 / 三元式 3）第 29 轮已改成
+   `sx` 里的语义令牌：设计器三块面板 → `-panel`、画布节点与模块磁贴的选中态 → `-card` /
+   `-card-flat`、搜索下拉 → `-dropdown`、底部标签栏 → `-panel`、移动端顶栏与页内块 →
+   `-card-flat`。判据只认能静态读出的数字字面量（含三元式/逻辑式任一支），变量透传不报；
+   正反例固定在 `apps/web/src/__tests__/eslintRuleNoNumericElevation.test.ts`（RuleTester，5 正 6 反）。
+5. `topems-design/no-rem-keyed-font-size`：禁止用 `fontSize.scale['<刻度内 rem>']` 取字号。
+   字号在仓库里原来有四层写法并存：语义键 `designTokens.typography.fontSize.xs|sm|…`（22 处）、
+   兼容桶 `fontSize.scale['0.875rem']`（**626 处**，第 30 轮前是事实标准）、CSS 紧凑刻度
+   `var(--text-xs..4xl)`（279 处，只给 redesign 页面的 CSS module 用，刻度为 11/12/14/16/18/20/24/32/48，
+   与 `--font-size-*` 同名不同值）、以及 `sx` 里直接写 `fontSize: 12` 这类原始 px（835 处）。
+   同一个 `sm` 因此可能是 12px（`--text-sm`）也可能是 14px（`fontSize.sm` / `--font-size-sm`），
+   而 `fontSize.scale['0.875rem']` 读起来只有「14px」，看不出它在体系里叫 `sm`。
+   规则只锁刻度内、已有等值语义键的十个 rem 值（0.75 / 0.875 / 1 / 1.125 / 1.25 / 1.5 / 1.875 /
+   2.25 / 3 / 3.75rem），刻度外的精细值（`0.7rem` = 11.2px、`0.65rem` = 10.4px 这类密集表格/徽标
+   用值，共 107 处）**放行**——它们没有语义名，也只能这样写。第 30 轮把 626 处全部换成语义键，
+   并把十个刻度内键从 `packages/tokens/src/tokens.ts` 的 `scale` 桶里删掉（桶里只留刻度外值）。
+   正反例固定在 `apps/web/src/__tests__/eslintRuleNoRemKeyedFontSize.test.ts`（RuleTester，5 正 6 反）。
+6. `topems-design/no-duration-literal`：`transition` / `transitionDuration` 里禁止硬编码时长。
+   时长刻度有六档：`--duration-instant` 0ms、`--duration-fast` 150ms、`--duration-normal` 200ms、
+   `--duration-slow` 300ms、`--duration-deliberate` 500ms、`--duration-skeleton` 2000ms，另有
+   `semantic-surfaces.css` 里的 `--duration-base` 250ms。第 31 轮前 230 处 `transition` 声明里
+   214 处直接写字面量，同一类 hover 反馈在 `MetricCard` 写 `0.3s`、在 `Avatar` 写 `all`（无时长）、
+   在列表表格写 `0.2s`——快慢全靠抄，改档位要全仓搜字符串。第 31 轮把刻度内 **224** 个字面量
+   换成等值令牌：`0.15s` / `150ms` → `var(--duration-fast)`（27 + 27）、`0.2s` / `200ms` → `var(--duration-normal)`
+   （109 + 6）、`0.25s` → `var(--duration-base)`（1）、`0.3s` / `300ms` → `var(--duration-slow)`（48 + 3）、
+   `0.5s` → `var(--duration-deliberate)`（3）——**值完全相等，视觉零变化**。
+   刻度外的值没有对应档，继续放行：`0.1s`（100ms）1 处、`0.4s`（400ms）5 处、`0.6s`（600ms）2 处，
+   以及 `prefers-reduced-motion` 里把过渡压到不可感知的 `0.01ms`（2 处）。缓动函数本轮**不动**：
+   88 处 `ease` 换成 `var(--ease-out)` 会改观感（`cubic-bezier(0.16, 1, 0.3, 1)` 起手更快），
+   需要逐处判断，留作后续切片；`animation` 的时长（`1s` 32 处、`0.5s` 8 处等）同属另一套
+   （循环/骨架屏节奏），也不在本片范围。正反例固定在
+   `apps/web/src/__tests__/eslintRuleNoDurationLiteral.test.ts`（RuleTester，5 正 6 反）。
 
-`theme.shadows` 的 0..24 阶梯仍在（MUI 内部按 `elevation={n}` 取），但修正了两处错位：
+`theme.shadows` 的 0..24 阶梯仍在（MUI 内部按 `elevation={n}` 取；业务代码已不再写 `n ≥ 1`），但修正了两处错位：
 下标 8（Menu / Popover / Select / Autocomplete 的默认档）原本映射到 `inner`，而内阴影在浮层上
 等于「没有影子」，现为 `md`；`inner` 不再占任何抬升档位，凹陷面只能用 `--elevation-inner` 显式写。
 门禁：`apps/web/src/__tests__/elevationSemanticsTheme.test.ts`。
+
+### 动画：工具类与关键帧只在一处定义（2026-12-29 定）
+
+`animate-*` 工具类与 `@keyframes` 的**唯一来源是 `theme/animations.css`**，由 `index.css`
+在 `interactions.css` 之后引入（最后引入 ⇒ 同名类以它为准）。规则三条：
+
+1. TSX 里 `className` 用到的 `animate-*`，必须能在 `animations.css` 里找到定义；
+2. CSS 文件之间的 `@keyframes` 名字唯一，不允许在懒加载样式表里再写同名副本；
+3. 除 `animations.css` 外，任何样式表不得定义 `.animate-*` 工具类。
+
+为什么要立这条：`.animate-spin` 一度**只**写在懒加载的 `redesign-global.css` 里，而它被 19 处
+`className="animate-spin"`（lucide `Loader2` / `RefreshCw`）使用——只有 redesign 页面会真正加载那份
+CSS，于是**其它路由上的 loading 图标一直是静止的**。同类问题还有 `fadeIn`（Modal / Drawer 入场）、
+`fadeInScale`（Modal 内容）、`pulse-dot`（`StatusLight` / `Badge`）、`tab-underline`（`Tabs`）；
+`animate-pulse` 与 `animate-ping` 则是**全仓从未定义过**的死类。本轮把这些帧与类一次性搬到入口，
+并把 `index.css` 里 8 个零引用的 `animate-*`（fade-in / slide-up / slide-in / scale-in /
+pulse-glow / float / gradient / shimmer）、`redesign-global.css` 里 8 个副本与两套 `stagger-1..8`
+一并删除；同名不同值的 `pulse-glow`（入口是主色光晕 20/40px，懒加载层是琥珀 16px）随死类一起清掉。
+
+动效令牌同样只留一套权威：**时长** `--duration-instant/fast/normal/slow/deliberate/skeleton`
+（`generated-tokens.css`，0/150/200/300/500/2000ms + `semantic-surfaces.css` 的 `base` 250ms）、
+**缓动** `--ease-out` / `--ease-in-out`（`semantic-surfaces.css`）。`redesign-tokens.css` 原先另写
+instant 80ms / slow 400ms 与 `--ease-spring`，因只被懒加载页面引入，**同一令牌在不同路由取值不同**
+（80 或 0、400 或 300）——已删除；`token-layers` 门禁的同名冲突数因此从 17 降到 15。
+
+守卫：`apps/web/src/__tests__/animationLayer.test.ts` 四条（类定义在入口、CSS 间 `@keyframes` 唯一、
+工具类不越界、动效令牌不在懒加载层重复定义）。反例自证：往 `redesign-global.css` 追加
+`.animate-spin{}` + 重复 `@keyframes spin` 后，第 2、3 条当场判红。
+
+尚未收口（下一轮）：TSX 里用 `<style>` 注入的关键帧（`drawLine` / `pulseDot` / `ripple-effect` /
+`scanLine` / `slideIn` 以及若干页面局部重写的 `pulse` / `fadeIn`）仍是页面级定义，`animationLayer`
+测试只覆盖 CSS 文件，还没管到它们。
 
 ## 组件使用规范
 
@@ -458,6 +525,25 @@ import { Chip } from "@mui/material";
 // var(--spacing-lg) = 1.5rem (24px)
 // var(--spacing-xl) = 2rem (32px)
 ```
+
+### 字号：CSS 里也必须走 `var(--text-*)`
+
+`--font-size-*`（语义键，12/14/16/18/20/24/30/36/48/60）是 MUI `sx` 与 TS 侧的口径；
+CSS module 里用的是**紧凑刻度** `--text-*`（11/12/13/14/16/18/20/24/32/48），两套同名不同值，
+不要混用（`var(--text-sm)` = 12px，`--font-size-sm` = 14px）。
+
+第 32 轮之前，22 个 CSS 文件里还留着 114 处 `font-size: <px>`，等于绕开两套刻度直接写字面量：
+14px 36 处、13px 35 处、12px 28 处、11px 7 处、20px 3 处、16px 2 处。这轮把刻度内的 111 处换成等值令牌
+（`font-size: 14px` → `var(--text-base)`），并给占 35 处的 13px 立了一档 `--text-compact`
+（0.8125rem，密集页面正文：表格单元、标签、说明）。刻度外的 15px 与 14.5px 各 1 处保留。
+
+守卫在 `scripts/check-design-tokens.mjs` 的 `fixed-px-font-size` 规则里：CSS 里出现
+11/12/13/14/16/18/20/24/32/48px 的字号即红；`sx` 的 `fontSize: '14px'` 与刻度外值放行
+（recharts 的 `tick.fontSize` 必须是数字，不能一视同仁）。
+
+顺带修掉一处真 bug：`components/common/DataExport.tsx` 的打印模板里，`padding: designTokens.spacing.lg`、
+`background-color: grey.100`、`var(--divider)` 这几行既没有插值、打印窗口也没有应用的样式表，
+导出的预览其实是无样式裸表。已改成具体值并把该文件列入 allowedFiles（打印 HTML 必须自带具体值）。
 
 ## 图标系统
 

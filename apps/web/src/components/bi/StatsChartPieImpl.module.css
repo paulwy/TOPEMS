@@ -6,6 +6,6 @@
 }
 
 .il2 {
-  font-size: 14px;
+  font-size: var(--text-base);
   color: var(--text-secondary);
 }

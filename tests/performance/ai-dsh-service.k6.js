@@ -17,6 +17,14 @@ const apiLatency = new Trend('dsh_api_latency_ms', true);
 const apiSuccess = new Counter('dsh_api_success_count');
 const apiError = new Counter('dsh_api_error_count');
 
+// 401 是未携带令牌时的预期响应：脚本的 check 已按「200 或 401」判定通过，
+// 但 k6 默认把所有 4xx 计入 http_req_failed，会把预期内的 401 当成失败，
+// 从而让 http_req_failed: ['rate<0.1'] 这条阈值被 81%+ 的 401 打穿。
+// 显式声明预期状态码，使 http_req_failed 只统计真正非预期响应。
+if (typeof http.setResponseCallback === 'function' && http.expectedStatuses) {
+  http.setResponseCallback(http.expectedStatuses({ min: 200, max: 399 }, 401));
+}
+
 // 配置
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8013';
 const SCENARIO = __ENV.SCENARIO || 'smoke';

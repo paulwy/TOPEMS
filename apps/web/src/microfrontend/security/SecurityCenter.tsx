@@ -179,7 +179,7 @@ const SecurityScoreGauge: React.FC<{ score: number }> = ({ score }) => {
           strokeDasharray={circumference}
           strokeDashoffset={offset}
           transform='rotate(-90 100 100)'
-          style={{ transition: 'stroke-dashoffset 0.5s ease' }}
+          style={{ transition: 'stroke-dashoffset var(--duration-deliberate) ease' }}
         />
         <text
           x='100'
@@ -312,7 +312,7 @@ const IssueItem: React.FC<{
           style={{
             color: 'var(--text-secondary)',
             transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
-            transition: 'transform 0.2s',
+            transition: 'transform var(--duration-normal)',
           }}
         />
       </Box>

@@ -124,7 +124,7 @@ const EhsDrillPage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'slate.600',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {i18n.t('pages.ehs_drill_page.k0')}
@@ -160,7 +160,7 @@ const EhsDrillPage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'slate.600',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {i18n.t('pages.ehs_drill_page.k1')}
@@ -196,7 +196,7 @@ const EhsDrillPage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'slate.600',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {i18n.t('pages.ehs_drill_page.k2')}
@@ -239,7 +239,7 @@ const EhsDrillPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_drill_page.k3')}
@@ -251,7 +251,7 @@ const EhsDrillPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_drill_page.k4')}
@@ -263,7 +263,7 @@ const EhsDrillPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_drill_page.k5')}
@@ -275,7 +275,7 @@ const EhsDrillPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_drill_page.k6')}
@@ -287,7 +287,7 @@ const EhsDrillPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_drill_page.k7')}
@@ -299,7 +299,7 @@ const EhsDrillPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_drill_page.k8')}
@@ -321,7 +321,7 @@ const EhsDrillPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_drill_page.k9')}
@@ -336,7 +336,7 @@ const EhsDrillPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_drill_page.k10')}
@@ -348,7 +348,7 @@ const EhsDrillPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_drill_page.k11')}
@@ -360,7 +360,7 @@ const EhsDrillPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.ehs_drill_page.k12')}

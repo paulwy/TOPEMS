@@ -280,7 +280,7 @@ const AuditLogDetailDialog: React.FC<AuditLogDetailDialogProps> = ({
                     style={{
                       whiteSpace: 'pre-wrap',
                       wordBreak: 'break-all',
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'var(--text-primary)',
                     }}
                   >
@@ -305,7 +305,7 @@ const AuditLogDetailDialog: React.FC<AuditLogDetailDialogProps> = ({
                     style={{
                       whiteSpace: 'pre-wrap',
                       wordBreak: 'break-all',
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'var(--text-primary)',
                     }}
                   >

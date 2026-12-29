@@ -208,7 +208,7 @@ const AudioCapture: React.FC<AudioCaptureProps> = ({
             <Typography
               sx={{
                 color: 'error.light',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {error}
@@ -219,7 +219,7 @@ const AudioCapture: React.FC<AudioCaptureProps> = ({
         {/* Timer Display */}
         <Typography
           sx={{
-            fontSize: designTokens.typography.fontSize.scale['3.75rem'],
+            fontSize: designTokens.typography.fontSize['6xl'],
             fontFamily: 'monospace',
             color: 'common.white',
             mb: 32,
@@ -232,7 +232,7 @@ const AudioCapture: React.FC<AudioCaptureProps> = ({
         <Typography
           sx={{
             color: 'text.secondary',
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
             mb: 32,
           }}
         >

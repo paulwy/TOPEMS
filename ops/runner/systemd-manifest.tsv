@@ -21,7 +21,7 @@ runner-health.service	all	a66e0fe975ce9b13f26839d4281aea40aa2ee6c3f2cac7472c39ed
 runner-health.timer	all	536ce5c3ff4573147bfb676dbc47937a3d10d4e7985dba4ebde8de59ee523d4b	ops/runner/runner-health.timer
 runner-lane-guard.service	WS01,WS03,WS06,WS07,WS08,WS09,WS10	8d75d593ba057fc32b892f8b519fe73292bf876851afeba702c8367e992d67ff	ops/runner/runner-lane-guard.service
 runner-lane-guard.timer	WS01,WS03,WS06,WS07,WS08,WS09,WS10	0852fa9be26e50e351a2e5dce1857495b62609527680aefbfe5c01d459d99274	ops/runner/runner-lane-guard.timer
-sccache-guard.service	all	a262c84307cc1c73012f6684eb2769590730730a4c2b09b6943b103b2feb5587	ops/runner/sccache-guard.service
+sccache-guard.service	all	4749da82af27fdb41696eb70e5c5072329e4d1387093df1bf484b333891ae8bf	ops/runner/sccache-guard.service
 sccache-guard.timer	all	630603fd8c64f763fcb08500a097b738d920b4c6fbad8d5e9eaada8e73c9437e	ops/runner/sccache-guard.timer
 tool-perm-guard.service	all	3dff3f806e41b992fb1df4e9bcbaf725231ccfc82cbd1c0651382b5c9c006123	ops/runner/tool-perm-guard.service
 tool-perm-guard.timer	all	d29cdfb87d01e685357495d94020b7ab56771c2b05ca5df21d81852a8d66aacb	ops/runner/tool-perm-guard.timer
@@ -53,7 +53,6 @@ topems-runner-watchdog.service.d/10-webhook.conf	all	11ee6a1277a9e918a15e7296535
 topems-runner-watchdog.service.d/zzz-timeout.conf	WS01,WS03,WS06,WS07,WS08,WS09,WS10	b7f1c9bec89300fc97f4c8815a498ff35ec422e16e7e97ab8e3705c3bcddacc1	ops/runner/dropins/topems-runner-watchdog.service.d/zzz-timeout.conf
 topems-runner-watchdog.timer	WS01,WS03,WS06,WS07,WS08,WS09,WS10	823fbf7841d8bc6244dd7ec40b2f5c8d230cb166118728272da3de29eb981943	ops/runner/topems-runner-watchdog.timer
 codeload-warm.service	WS04	f38900831b07ef3e150947442cc184f71e6aab6bd4e344dc6220c2d483b80886	ops/runner/codeload-warm.service
-ws07-keepalive.service	WS04	125ff434a0128e5317d6f6fc39310e54627d2153b7997a88a700fb56c5b51ce2	ops/runner/ws07-keepalive.service
 topems-opt.service	WS04	18b8d399f998e92d59442ad93f7b923261fbf36a5cfb3ec2aeaccb1e652106b9	ops/runner/topems-opt.service
 ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3c9b1a95d1580a834eb826	ops/runner/ws07-worker-stall-watch.service
 /home/tykj/.local/bin/topems-lane-reconcile.sh	WS04,WS09	4dde884d7e3c510cd357e24a6fd8df6acee1f9f04a2a5d7c13226f4d43a8a765	ops/runner/lane-reconcile.sh
@@ -70,12 +69,11 @@ ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3
 /usr/local/bin/docker-vol-gc.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	5a47f9a4ac338977e7c0dc7a242c5288dc5630b0ab56c24ab12075e443eb5d34	ops/runner/docker-vol-gc.sh
 /usr/local/bin/hwmon-sample.sh	all	e22e29d7236200fd2a6c035c85a60781fc31478ed8d6e551ea6cc232dc9da0fd	ops/runner/hwmon-sample.sh
 /usr/local/bin/runner-health-guard.sh	WS04	a8376b7197ae953ba4ced2ff08ac7b5e10e47403c52d9fc6aafaf2c59192b4ab	ops/runner/runner-health-guard.sh
-/usr/local/bin/runner-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	5467fd8e7d78d72b5c50b3f59d8d6cef443e1ef6f9862881cd1b5a45bbc9ca8c	ops/runner/runner-health.sh
+/usr/local/bin/runner-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	b2bee41e849e12a74d6f9df280ce9339126e02f73ea925761e46dcd467f1cf6d	ops/runner/runner-health.sh
 /usr/local/bin/runner-lane-guard.sh	WS01,WS03,WS06,WS07,WS08,WS09,WS10	9716921c1692f80800b93283e574b120ff9fbd6c23dbc9271b7dc41ddf401ed8	ops/runner/runner-lane-guard.sh
-/usr/local/bin/sccache-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	5227191d09a7b59812bc100b2994d5727dfdc546bc6128427f043c37876743c4	ops/runner/sccache-guard.sh
+/usr/local/bin/sccache-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	1a95c5533c95dec018ef44f02742647252f46ba33842f02ae99416178a60b992	ops/runner/sccache-guard.sh
 /usr/local/bin/tool-perm-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	3cf6eba43a2c83be17c980adf1194cc9bca780bfeb11f2139cb2354cb531b1f5	ops/runner/tool-perm-guard.sh
 /usr/local/bin/topems-mirror-sync.sh	WS01,WS06,WS08	39bd975382a9ce7d5b7b1b9d65b60cd269d6b14466e0af270afc4b7d3ba25ff8	ops/runner/topems-mirror-sync.sh
-/usr/local/bin/ws07-keepalive.sh	WS04	c0e627c9a9a8e3761b4b3fbd299825da8d4462b7155c709ea979a3a288465840	ops/runner/ws07-keepalive.sh
 /usr/local/bin/ws07-worker-stall-watch.sh	WS07	eaeebf8aeb06a3ae88103b67e6c6412e453f02f423fa4f787c5adbf1b19c7446	ops/runner/ws07-worker-stall-watch.sh
 /usr/local/sbin/topems-codeload-upstream-refresh.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	ec8f3cf53a66b1c7c1c198cbc7499815350095d67a62534a5cf4b436217902b2	ops/runner/codeload-upstream-refresh.sh
 /usr/local/sbin/topems-label-reconcile.sh	WS04	eabcbb4c1b11304c5d5c02d0b09de2dee76267f4c72420685eea99079ec03434	ops/runner/topems-label-reconcile.sh
@@ -118,4 +116,26 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /usr/bin/systemctl	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh
 /usr/local/bin/systemctl-audit.sh	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh
 /usr/local/bin/systemctl-audit-install.sh	all	b0897317d639fc4846518c9411a1523f745f07fc99a97aaa602714813d7445fe	ops/runner/systemctl-audit-install.sh
-
+# 2026-12-29 加：drift 工具自身纳管——此前不在基线，工具被改无法被自检发现；
+# 同时修掉 --local 退出码漏算 UNREAD（文件在但取不到指纹时静默通过）。
+/usr/local/bin/systemd-drift.sh	all	fce3f0ae666f5d28e8f2fa7b8a05d1fb81c8227d0080b7c012d560a3f8cea688	ops/runner/systemd-drift.sh
+/mnt/c/ProgramData/topems/bin/wsl-keepalive.cmd	all	c65a744ee04b98f3e244dfe6b0c854f16b7cde4bd537cdbe902ed4cc4e58bb74	ops/runner/windows/shared/wsl-keepalive.cmd
+/mnt/c/ProgramData/topems/bin/wsl-keepalive-run.cmd	WS01,WS06,WS08,WS10	9ad4ffdf36c6ef413e8856ae7f416727d575fdcb631c759451a029ee7055d431	ops/runner/windows/shared/wsl-keepalive-run.cmd
+/mnt/c/ProgramData/topems/bin/wsl-idle-reload.ps1	WS03,WS04,WS07,WS08,WS10	1603591f84a1fdca903816dc7c9d2ccb127f6b5f27afe12f6b61fc5418578e10	ops/runner/windows/shared/wsl-idle-reload.ps1
+/mnt/c/ProgramData/topems/bin/runner-idle-maintain.ps1	WS04,WS07	466cfbf57d42291200e7fc6f139fee4cea3622c7e9b4270daeb517569face8c1	ops/runner/windows/shared/runner-idle-maintain.ps1
+/mnt/c/ProgramData/topems/bin/runner-idle-wait.ps1	WS04	713a2ac65d4b581670d3a10ff8fdbe2a15258033a0bd9b381dafe187c5347b02	ops/runner/windows/WS04/runner-idle-wait.ps1
+/mnt/c/ProgramData/topems/bin/runner-idle-wait.ps1	WS07	3fc53acecd8c8fdf360c4dd76609606f685ef3ff7fc7c16958c9094966899254	ops/runner/windows/WS07/runner-idle-wait.ps1
+/mnt/c/ProgramData/topems/bin/ws01-runner-health.ps1	WS01	363e006cc0489b648e456c6d8e64cc4ee7487b30a75d5a8f24c73420d2dc3196	ops/runner/windows/WS01/ws01-runner-health.ps1
+/mnt/c/ProgramData/topems/bin/ws01-runner-health.sh	WS01	5a779fe5e27d12ac79f7813ad74e67640df1c324ffcece5c0295c14d8d013c21	ops/runner/windows/WS01/ws01-runner-health.sh
+/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS01	b871e28e4a3d107b49dbb46d8dda283abb4a3f82075ea049d4971916979356c8	ops/runner/windows/WS01/wsl-watchdog.ps1
+/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS03	205cacea9b57561b2f5d8ae082e7377ef9dfbee72285c1bcb3322157a4c5847c	ops/runner/windows/WS03/wsl-watchdog.ps1
+/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS06	77e1016f89538f3b5c0cf682587d6bf70cdd2d2fd2a2b82dbe7565ad946be7cf	ops/runner/windows/WS06/wsl-watchdog.ps1
+/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS07	d69517f68544d41e63433b5f1216f7ac1fbc14d20f221f59dcec3017b1891885	ops/runner/windows/WS07/wsl-watchdog.ps1
+/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS08	849cbbe5abba45f77183b64364553774c5eb4f2f9253f870acfb9dd51ad7939b	ops/runner/windows/WS08/wsl-watchdog.ps1
+/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS10	5beb51198f9e74328c10d760e3e434eada58b82c895c0593fdac12e11e9bdea6	ops/runner/windows/WS10/wsl-watchdog.ps1
+/mnt/c/ProgramData/topems/bin/wsl-watchdog-v2.ps1	all	cdbaa22cda440c178c0862027ebec51207169362b6bd6d216c874576612e0963	ops/runner/windows/shared/wsl-watchdog.ps1
+/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS03	bac7400706a90f4d3494046d69623891ce39d62ffb5d21b74dbf277ae7525978	ops/runner/windows/WS03/window-reload-run.cmd
+/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS04	f3660f656571ea14f1d362eb071eb516fa5beae8b8be4f660496807eb1d8f36f	ops/runner/windows/WS04/window-reload-run.cmd
+/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS07	bac7400706a90f4d3494046d69623891ce39d62ffb5d21b74dbf277ae7525978	ops/runner/windows/WS07/window-reload-run.cmd
+/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS08	719be9d139f3b555f0dd8104f9315a0d4f01a0ab28eb1e6498325905dae90f12	ops/runner/windows/WS08/window-reload-run.cmd
+/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS10	719be9d139f3b555f0dd8104f9315a0d4f01a0ab28eb1e6498325905dae90f12	ops/runner/windows/WS10/window-reload-run.cmd

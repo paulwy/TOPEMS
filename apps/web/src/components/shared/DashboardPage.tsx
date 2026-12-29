@@ -582,7 +582,7 @@ const DashboardPage: React.FC = () => {
                   borderRadius: 'var(--radius-sm)',
                   border: '1px solid var(--border-default)',
                   cursor: 'pointer',
-                  transition: 'border-color 0.2s',
+                  transition: 'border-color var(--duration-normal)',
                 }}
               >
                 <div className={styles.il18}>

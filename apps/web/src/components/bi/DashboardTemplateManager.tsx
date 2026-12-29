@@ -283,7 +283,7 @@ export const DashboardTemplateManager: React.FC<{
               key={template.id}
               sx={{
                 position: 'relative',
-                transition: 'all 0.3s',
+                transition: 'all var(--duration-slow)',
                 '&:hover': {
                   boxShadow: 'var(--elevation-card-hover)',
                   transform: 'translateY(-2px)',

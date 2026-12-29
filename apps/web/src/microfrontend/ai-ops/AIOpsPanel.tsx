@@ -474,7 +474,7 @@ const AIOpsPanel: React.FC<AIOpsPanelProps> = ({ onClose, refreshInterval = 3000
                         width: '100%',
                         bgcolor: getSeverityColor(sev),
                         borderRadius: 'var(--radius-md)',
-                        transition: 'height 0.5s ease',
+                        transition: 'height var(--duration-deliberate) ease',
                         minHeight: 4,
                       }}
                       style={{ height: `${(count / max) * 140}px` }}
