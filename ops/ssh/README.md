@@ -14,24 +14,32 @@
 
 `from=` 的取值来自 2026-12-29 对八台 `OpenSSH/Operational` 事件（Id=4，近 24h、按客户端端口去重）的实测来源集合，不是估算。
 
-## 二、主机专用钥匙（七把，2026-12-29 起；WS03 那把当日已拆除）
+## 二、主机专用钥匙（2026-12-29 生成，同日下午全部回收）
 
-每台宿主**只再信任自己那把**，钥匙由 WS04 生成并持有：`/home/tykj/.ssh/ws_keys/id_ws_<host>`（0600），
+每台宿主曾各持一把 `ws-deploy@ws04-<host>`，私钥由 WS04 生成并持有：`/home/tykj/.ssh/ws_keys/id_ws_<host>`（0600），
 公钥以 `from="192.168.100.104,192.168.130.6"` 追加进该台授权文件，注释 `ws-deploy@ws04-<host>`。
 
-| 主机 | 指纹 |
-| --- | --- |
-| WS01 | `SHA256:V3hyZpfzo6C+QaC4sre5jWMeX1CRFGyCck2uUGbmmJQ` |
-| WS04 | `SHA256:qyBaRrqPKqWsDxfT07oINoMnVXzlpIOx2K2grl4hnBI` |
-| WS06 | `SHA256:uuCLGZ1mPB/0g/p6X91LuZYPYyyhrOz+0g4CKX0LZBI` |
-| WS07 | `SHA256:gd3zmWdWumqM7dC3R0HKWJL7opCe6ZeESLNtTiDuy7A` |
-| WS08 | `SHA256:t8rjiAhM4+THMa4kB13omXKwAWs8j3sd7aAFg7wIsRg` |
-| WS09 | `SHA256:0/dBfcxrwOC3U1IprKa8NbCbSOfBGFg8y5PpigRRozs` |
-| WS10 | `SHA256:RMjYEbDDIKKc31ifn24RWQZI7dKY2HFQpHoeQeJzCKM` |
+**2026-12-29 全部回收（owner 拍板，八把 → 0 把）**：
 
-八把均已实测：`ssh -i ws_keys/id_ws_<host> -o IdentitiesOnly=yes admin@<ip>` 全部 `NEWKEY_OK`。
+- WS03 那把（`ws-deploy@ws04-ws03`）上午先拆：该钥 11:27:37 被用于一次外部「按旧基线重装工具」的换版；
+- 其余七把（WS01/WS04/WS06/WS07/WS08/WS09/WS10）下午整体回收，八台授权文件各删本机行：**784B → 645B、五把 → 四把**，八台内容一致（sha256 前缀 `e32626cb938de363`，2026-12-29 12:53 实测）；
+- WS04 `/home/tykj/.ssh/ws_keys/` 与 `ws_keys_gray/` 已清空，私钥移入 `/root/archive/ssh-ws_keys-20261229/`（WS03 那把）与 `/root/archive/ssh-ws_keys-recall-20261229/`（其余七把），目录 700；
+- 回收后跨机一律走共用 `ws-pool@ws04`，实测 `id_ws_pool` 连八台全部返回正确主机名（WS01/WS03/WS04/WS06/WS07/WS08/WS09/WS10）。
 
-### 灰度开关（当前状态：已收回，全部走共用钥匙）
+下表是原八把指纹，仅存档备查——授权面已无对应行：
+
+| 主机 | 指纹 | 状态 |
+| --- | --- | --- |
+| WS01 | `SHA256:V3hyZpfzo6C+QaC4sre5jWMeX1CRFGyCck2uUGbmmJQ` | 已回收 2026-12-29 12:53 |
+| WS03 | `SHA256:K5RoXFpFodDG7…` | 已回收 2026-12-29 12:27 |
+| WS04 | `SHA256:qyBaRrqPKqWsDxfT07oINoMnVXzlpIOx2K2grl4hnBI` | 已回收 2026-12-29 12:53 |
+| WS06 | `SHA256:uuCLGZ1mPB/0g/p6X91LuZYPYyyhrOz+0g4CKX0LZBI` | 已回收 2026-12-29 12:53 |
+| WS07 | `SHA256:gd3zmWdWumqM7dC3R0HKWJL7opCe6ZeESLNtTiDuy7A` | 已回收 2026-12-29 12:53 |
+| WS08 | `SHA256:t8rjiAhM4+THMa4kB13omXKwAWs8j3sd7aAFg7wIsRg` | 已回收 2026-12-29 12:53 |
+| WS09 | `SHA256:0/dBfcxrwOC3U1IprKa8NbCbSOfBGFg8y5PpigRRozs` | 已回收 2026-12-29 12:53 |
+| WS10 | `SHA256:RMjYEbDDIKKc31ifn24RWQZI7dKY2HFQpHoeQeJzCKM` | 已回收 2026-12-29 12:53 |
+
+### 灰度开关（当前状态：整条链路已作废，全部走共用钥匙）
 
 脚本按台选钥匙的入口有两级，都不设时维持共用钥匙（行为与拆分前完全一致）：
 
@@ -40,7 +48,7 @@
 
 目录里存在 `id_ws_<host 小写>` 就用它，否则回退 `id_ws_pool`。**单台灰度 = 只把那一台放进目录**。
 
-2026-12-29 下午的灰度（WS03 单台，`ws_keys_gray/id_ws_ws03`）已收回：
+2026-12-29 下午的灰度（WS03 单台，`ws_keys_gray/id_ws_ws03`）已收回，且当日随后专用钥整体回收，按台选钥匙已无对象：
 - `ws_keys_gray/` 清空，WS03 的私钥归档，`/etc/topems/ssh-key-dir` 不存在 ⇒ 两级入口都不设，全台回退 `id_ws_pool`；
 - 顺带修掉一个错名配置：此前 `/etc/topems/ssh-key-di`（少一个 `r`）写了 `ws_keys_gray` 路径，
   两个脚本读的是 `ssh-key-dir`，所以这条灰度开关**从未真正生效**（这正是 11:27 那次只能手工指定钥的原因）。
@@ -71,7 +79,7 @@ bash ops/runner/ssh-key-baseline.sh --brief    # 只列有问题的台
 ## 五、已知缺口与后续
 
 - **WS03 的 `OpenSSH/Operational` 已恢复**：2026-12-29 复核该通道 `IsEnabled=True`、有事件，并且 `sshd.log`+VSS 兜底与 15 分钟收割任务（`TOPEMS-WS03-SSHDLogHarvest`）在跑，`ws03-sshd-audit.log` 已有 401 条 `Accepted publickey`。审计面不再是空的；此前"24h accepts=0"的结论作废。
-- **共用钥匙回收**：八台专用钥匙稳定运行一周后，把 `topems-deploy` / `ws-pool@ws04` 从八台授权文件移除，脚本切到 `ws_keys`（整目录），再删清单里的共用行。回收前这两行不能删，否则 checker 报 `MISSING`。
+- **共用钥匙仍是唯一授权面**：主机专用钥已于 2026-12-29 全部回收（八把 → 0 把），八台授权面只剩共用四把（`topems-deploy` / `ws-pool@ws04` / `mac-to-ws09` / `air-ws@192.168.110.95`），基线 `ok=4 drift=0 extra=0`。原「专用钥稳定一周后回收共用钥」路线图随之作废：下一步要收的是共用钥的发放面（`topems-deploy` 由 WS04 管理员与 xingzhai(110.61) 共用），需单独设计，不能直接删行。
 
 ## 六、历史
 
@@ -79,3 +87,4 @@ bash ops/runner/ssh-key-baseline.sh --brief    # 只列有问题的台
 - 2026-12-29 上午：按实测来源收紧 `from=`；回收 WS10 非管理员用户 `pc` 手中的 `topems-deploy` 私钥到 `C:\ProgramData\topems\archive-20261229\pc-deploy-key\`（ACL 仅 SYSTEM/Administrators）。
 - 2026-12-29 下午：WS03 专用钥拆除、灰度收回，WS04→WS03 改走池内钥（同 PR 同步基线文件与清单 sha）
 - 2026-12-29 下午：生成并铺设八把主机专用钥匙（各台备份在 `C:\ProgramData\topems\archive-20261229\ak2\`），WS03 单台灰度；基线文件加 hosts 列，checker 支持按台期望集。
+- 2026-12-29 下午：七把主机专用钥匙整体回收（八台授权文件 784B → 645B、五把 → 四把，sha256 前缀 `e32626cb938de363`），WS04 私钥目录清空归档，基线文件改为只登记共用四把；清单同日同步 sha。
