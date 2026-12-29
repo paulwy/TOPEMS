@@ -188,7 +188,11 @@ export const PluginCard: React.FC<PluginCardProps> = ({
                     startIcon={
                       isInstalling ? (
                         <Loader2
-                          sx={{ width: 16, height: 16, animation: 'spin 1s linear infinite' }}
+                          sx={{
+                            width: 16,
+                            height: 16,
+                            animation: 'spin var(--motion-spin) linear infinite',
+                          }}
                         />
                       ) : (
                         <ShoppingCart sx={{ width: 16, height: 16 }} />
@@ -348,7 +352,13 @@ export const PluginCard: React.FC<PluginCardProps> = ({
               disabled={isInstalling}
               startIcon={
                 isInstalling ? (
-                  <Loader2 sx={{ width: 16, height: 16, animation: 'spin 1s linear infinite' }} />
+                  <Loader2
+                    sx={{
+                      width: 16,
+                      height: 16,
+                      animation: 'spin var(--motion-spin) linear infinite',
+                    }}
+                  />
                 ) : (
                   <ShoppingCart sx={{ width: 16, height: 16 }} />
                 )

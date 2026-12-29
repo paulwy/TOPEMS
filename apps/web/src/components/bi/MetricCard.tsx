@@ -88,7 +88,7 @@ const Sparkline: React.FC<SparklineProps> = ({
             ? {
                 strokeDasharray: pathLength,
                 strokeDashoffset: pathLength,
-                animation: 'drawLine 1s ease-out forwards',
+                animation: 'drawLine var(--motion-draw) ease-out forwards',
               }
             : {}
         }
@@ -101,7 +101,7 @@ const Sparkline: React.FC<SparklineProps> = ({
         style={
           isAnimated
             ? {
-                animation: 'dot-grow 0.5s ease-out 0.8s forwards',
+                animation: 'dot-grow var(--duration-deliberate) ease-out 0.8s forwards',
               }
             : {}
         }

@@ -195,7 +195,7 @@ npx tsx scripts/generate-tokens.ts
    以及 `prefers-reduced-motion` 里把过渡压到不可感知的 `0.01ms`（2 处）。缓动函数本轮**不动**：
    88 处 `ease` 换成 `var(--ease-out)` 会改观感（`cubic-bezier(0.16, 1, 0.3, 1)` 起手更快），
    需要逐处判断，留作后续切片；`animation` 的时长（`1s` 32 处、`0.5s` 8 处等）同属另一套
-   （循环/骨架屏节奏），也不在本片范围。正反例固定在
+   （循环/骨架屏节奏），第 35 轮才单列为 `--motion-*` 令牌（见下）。正反例固定在
    `apps/web/src/__tests__/eslintRuleNoDurationLiteral.test.ts`（RuleTester，5 正 6 反）。
 
 `theme.shadows` 的 0..24 阶梯仍在（MUI 内部按 `elevation={n}` 取；业务代码已不再写 `n ≥ 1`），但修正了两处错位：
@@ -206,7 +206,7 @@ npx tsx scripts/generate-tokens.ts
 ### 动画：工具类与关键帧只在一处定义（2026-12-29 定）
 
 `animate-*` 工具类与 `@keyframes` 的**唯一来源是 `theme/animations.css`**，由 `index.css`
-在 `interactions.css` 之后引入（最后引入 ⇒ 同名类以它为准）。规则六条：
+在 `interactions.css` 之后引入（最后引入 ⇒ 同名类以它为准）。规则七条：
 
 1. TSX 里 `className` 用到的 `animate-*`，必须能在 `animations.css` 里找到定义；
 2. CSS 文件之间的 `@keyframes` 名字唯一，不允许在懒加载样式表里再写同名副本；
@@ -216,7 +216,9 @@ npx tsx scripts/generate-tokens.ts
    `'@keyframes xxx': {...}` 嵌套。emotion 会把这种嵌套原样输出成全局 at-rule，等于在组件里
    悄悄定义了一份全局关键帧，且随组件挂载顺序覆盖别人的同名帧；
 6. TSX 里 `animation` / `animationName` 引用的名字必须真在某个样式表里定义过
-   （MUI 自带的 Skeleton `wave` 在白名单里）。缺名字的动画不会报错、只是**静默不播放**。
+   （MUI 自带的 Skeleton `wave` 在白名单里）。缺名字的动画不会报错、只是**静默不播放**；
+7. `animation` / `animationDuration` 的时长必须走 `var(--motion-*)` 或 `var(--duration-*)`；
+   确实需要偏离交互刻度的，按文件登记在测试的 `REGISTRY` 里（见「第三轮收口」）。
 
 为什么要立这条：`.animate-spin` 一度**只**写在懒加载的 `redesign-global.css` 里，而它被 19 处
 `className="animate-spin"`（lucide `Loader2` / `RefreshCw`）使用——只有 redesign 页面会真正加载那份
@@ -233,9 +235,16 @@ pulse-glow / float / gradient / shimmer）、`redesign-global.css` 里 8 个副�
 instant 80ms / slow 400ms 与 `--ease-spring`，因只被懒加载页面引入，**同一令牌在不同路由取值不同**
 （80 或 0、400 或 300）——已删除；`token-layers` 门禁的同名冲突数因此从 17 降到 15。
 
-守卫：`apps/web/src/__tests__/animationLayer.test.ts` 六条，与上面规则一一对应。反例自证两层：
+循环类动画另有一套节奏，不走 `--duration-*`（第 35 轮单列）：`--motion-spin` 1s、`--motion-ping` 1s、
+`--motion-draw` 1s、`--motion-pulse` 2s、`--motion-pulse-slow` 1.5s、`--motion-shimmer` 1.5s、
+`--motion-scan` 2s，全部在 `generated-tokens.css` 的 Motion 段。理由见下一节：`spin` 的 1s 是「转一圈
+看着不晕」的观感值，跟 hover 的 150ms 不是同一把尺子；混在一起迟早为了「统一」把转圈调快或把 hover 调慢。
+
+守卫：`apps/web/src/__tests__/animationLayer.test.ts` 七条，与上面规则一一对应。反例自证三层：
 往 `redesign-global.css` 追加 `.animate-spin{}` + 重复 `@keyframes spin` → 第 2、3 条判红；
-往 `MetricCard.tsx` 追加一行 `@keyframes ghostSpin` 与 `animation: 'ghostFade …'` → 第 5、6 条判红。
+往 `MetricCard.tsx` 追加一行 `@keyframes ghostSpin` 与 `animation: 'ghostFade …'` → 第 5、6 条判红；
+往 `StatCard.tsx` 注入 `animationDuration: '1.7s'`、或把一处 `spin var(--motion-spin)` 还原成 `spin 1s`
+→ 第 7 条判红（两轮都实测 1 failed / 6 passed，恢复后 7/7 绿）。
 
 **2026-12-29 第二轮收口（TSX 内联清零）**：此前 15 个组件用 `<style>` 块或 `sx` 嵌套定义关键帧，
 共 15 处：
@@ -259,10 +268,34 @@ instant 80ms / slow 400ms 与 `--ease-spring`，因只被懒加载页面引入�
 并把 Drawer 的拼接表达式改写成字符串字面量三元（
 `` `${isRight ? 'slideInRight' : 'slideInLeft'} …` ``），让第 6 条守卫能静态看见两个名字。
 
-`interactions.css` 里 `.interactive-tab.active::after` 的下划线动画改引用 `tab-underline`（入口），
-`tab-underline-slide` 那份定义删除；`animations.css` 里 `tab-underline` 与 `tabUnderlineSlide`
-内容相同但保留两个名字（前者给 `className` 与 CSS 引用，后者给 `components/ui/Tabs.tsx` 的模板字符串），
-属于「同内容双名」，不构成同名不同值。
+`interactions.css` 里 `.interactive-tab.active::after` 的下划线动画改引用入口关键帧，
+`tab-underline-slide` 那份定义删除。到第 35 轮还剩 `tab-underline` 与 `tabUnderlineSlide` 两个同内容名字，
+已合并成一个 **`tabUnderlineSlide`**：`interactions.css` 与 `ui/primitives/Tabs.tsx` 都改用这个名字，
+`@keyframes tab-underline` 删除（`--tab-underline` 是渐变令牌，保留，但对关键帧不再有同名干扰）。
+
+**2026-12-29 第三轮收口（动画时长令牌化）**：前两轮回答「关键帧在哪」，这一轮回答「动画跑多久」。
+全仓 `animation` 里的时长字面量原本 **83 处**（CSS 11 / TSX 72），分布极偏：`spin 1s` 独占 34 处，
+`shimmer 1.5s` 2 处、`pulse 2s` 3 处、`scanLine 2s` 4 处，剩下的是 0.3–3s 的长尾。这些是**循环节奏**，
+与交互反馈的 `--duration-*` 不是一套刻度。处置：
+
+| 令牌 | 值 | 覆盖 |
+| --- | --- | --- |
+| `--motion-spin` | 1s | 34 处 `animation: 'spin …'` + `.animate-spin` |
+| `--motion-ping` | 1s | `.animate-ping` |
+| `--motion-draw` | 1s | `bi/MetricCard` 的 `drawLine` |
+| `--motion-pulse` | 2s | `.animate-pulse`、`ProjectMasterDetailPage`、`LoadingSpinner`、`Stepper` |
+| `--motion-pulse-slow` | 1.5s | `.animate-pulse-dot`、`RoleManagementPage`、`VideoCapture`、`DetailPageTemplate` |
+| `--motion-shimmer` | 1.5s | `index.css` / `redesign-global.css` 的 `shimmer` |
+| `--motion-scan` | 2s | 扫码线（2 处 CSS module + 2 处 TSX） |
+
+交互刻度内能等值的直接换：`fadeInUp 0.5s` 6 处、`dot-grow 0.5s` 1 处 → `var(--duration-deliberate)`；
+`slideInRight 0.3s` → `var(--duration-slow)`。剩余 **15 处**按文件登记为偏离（`REGISTRY`），每一条都写了理由：
+`PerformanceTestPage` 的级联延迟 0.5s、`DifyChatPage` 的打字光标 1s、`ProductionDashboardPage` 的 1.2s/2s、
+`GisMapTemplate` divIcon 的 1s、`FormDrawer` 的 0.8s、`StatCard` 的 0.6s、`MetricCard` 的 0.6s/0.8s、
+`interactions.css` 的 300ms（var fallback）、两处 0.01ms（`prefers-reduced-motion`）、`ProgressBar` 的 3s/1s。
+
+可见变化：**无**（全部等值）。真正的变化是「转圈多久」从此只有一个数字，且新增一处字面量会当场被测试拦住。
+
 
 ## 组件使用规范
 

@@ -397,7 +397,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
                   height: 64,
                   color: 'primary.700',
                   margin: `0 auto ${designTokens.spacing.md}px`,
-                  animation: 'spin 1s linear infinite',
+                  animation: 'spin var(--motion-spin) linear infinite',
                 }}
               />
               <Typography

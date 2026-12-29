@@ -594,7 +594,7 @@ export const TreePageTemplate: React.FC<TreePageTemplateProps> = ({
                   sx={{
                     width: 18,
                     height: 18,
-                    animation: loading ? 'spin 1s linear infinite' : 'none',
+                    animation: loading ? 'spin var(--motion-spin) linear infinite' : 'none',
                   }}
                 />
               </IconButton>

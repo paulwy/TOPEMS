@@ -395,7 +395,7 @@ const LimsTaskDetailPage: React.FC = () => {
               border: `4px solid ${theme.palette.purple[200]}`,
               borderTop: `4px solid ${theme.palette.purple[600]}`,
               borderRadius: '50%',
-              animation: 'spin 1s linear infinite',
+              animation: 'spin var(--motion-spin) linear infinite',
               margin: `0 auto ${designTokens.spacing.md}px auto`,
             }}
           ></div>
