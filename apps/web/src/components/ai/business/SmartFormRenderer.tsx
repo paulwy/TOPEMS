@@ -401,8 +401,7 @@ export const SmartFormRenderer: React.FC<SmartFormRendererProps> = ({
 
   return (
     <Paper
-      elevation={2}
-      sx={{ p: 3, borderRadius: 'var(--radius-md, 8px)' }}
+      sx={{ boxShadow: 'var(--elevation-card-flat)', p: 3, borderRadius: 'var(--radius-md, 8px)' }}
     >
       <Box sx={{ mb: 3 }}>
         <Typography

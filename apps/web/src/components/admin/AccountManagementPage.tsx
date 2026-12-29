@@ -119,7 +119,7 @@ const AccountManagementPage: React.FC = () => {
           <Typography
             sx={{
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {String(row.code || '')}
@@ -304,7 +304,7 @@ const AccountManagementPage: React.FC = () => {
             <Typography
               sx={{
                 fontFamily: 'monospace',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: amount >= 0 ? 'green' : 'red',
               }}
             >

@@ -40,7 +40,7 @@ const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: Toolti
           backgroundColor: 'var(--bg-elevated)',
           padding: 3,
           borderRadius: 'var(--radius-md)',
-          boxShadow: designTokens.shadows.md,
+          boxShadow: 'var(--elevation-tooltip)',
           border: '1px solid border.default',
         }}
       >
@@ -68,7 +68,7 @@ export const StatsChartPieImpl: React.FC<StatsChartPieProps> = ({
       style={{
         backgroundColor: 'var(--bg-elevated)',
         borderRadius: 'var(--radius-lg)',
-        boxShadow: designTokens.shadows.sm,
+        boxShadow: 'var(--elevation-card-flat)',
         padding: 6,
       }}
     >

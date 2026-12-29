@@ -391,7 +391,7 @@ const MobileTaskListPage: React.FC = () => {
           mb: 1,
           '& .MuiTab-root': {
             minHeight: 44,
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
           },
         }}
       >

@@ -133,7 +133,7 @@ export default function MaterialPage() {
               variant='body2'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 mb: 1,
               }}
             >
@@ -142,7 +142,7 @@ export default function MaterialPage() {
             <Typography
               sx={{
                 fontWeight: 'bold',
-                fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+                fontSize: designTokens.typography.fontSize['2xl'],
               }}
             >
               {t('pdm.material_page.m1', { v1: stats.total })}
@@ -161,7 +161,7 @@ export default function MaterialPage() {
               variant='body2'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 mb: 1,
               }}
             >
@@ -170,7 +170,7 @@ export default function MaterialPage() {
             <Typography
               sx={{
                 fontWeight: 'bold',
-                fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+                fontSize: designTokens.typography.fontSize['2xl'],
                 color: 'primary.main',
               }}
             >
@@ -190,7 +190,7 @@ export default function MaterialPage() {
               variant='body2'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 mb: 1,
               }}
             >
@@ -199,7 +199,7 @@ export default function MaterialPage() {
             <Typography
               sx={{
                 fontWeight: 'bold',
-                fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+                fontSize: designTokens.typography.fontSize['2xl'],
                 color: 'success.700',
               }}
             >

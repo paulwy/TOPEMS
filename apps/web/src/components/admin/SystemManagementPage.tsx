@@ -85,7 +85,7 @@ const SystemManagementPage: React.FC<SystemManagementPageProps> = ({ onNavigate:
         <Box
           sx={{
             bgcolor: 'background.paper',
-            boxShadow: designTokens.shadows.xs,
+            boxShadow: 'var(--elevation-card-flat)',
             borderBottom: 1,
             borderColor: 'divider',
             position: 'sticky',
@@ -121,7 +121,7 @@ const SystemManagementPage: React.FC<SystemManagementPageProps> = ({ onNavigate:
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    boxShadow: designTokens.shadows.sm,
+                    boxShadow: 'var(--elevation-card-flat)',
                   }}
                 >
                   <Settings
@@ -174,10 +174,10 @@ const SystemManagementPage: React.FC<SystemManagementPageProps> = ({ onNavigate:
                   sx={{
                     bgcolor: 'background.paper',
                     borderRadius: 'var(--radius-lg, 12px)',
-                    boxShadow: designTokens.shadows.xs,
+                    boxShadow: 'var(--elevation-card-flat)',
                     '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
                     cursor: 'pointer',
-                    transition: 'all 0.2s',
+                    transition: 'all var(--duration-normal)',
                   }}
                 >
                   <Box sx={{ p: 3 }}>
@@ -198,9 +198,9 @@ const SystemManagementPage: React.FC<SystemManagementPageProps> = ({ onNavigate:
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          boxShadow: designTokens.shadows.sm,
+                          boxShadow: 'var(--elevation-card-flat)',
                           '&:hover': { transform: 'scale(1.1)' },
-                          transition: 'transform 0.2s',
+                          transition: 'transform var(--duration-normal)',
                         }}
                       >
                         <Icon
@@ -229,7 +229,7 @@ const SystemManagementPage: React.FC<SystemManagementPageProps> = ({ onNavigate:
                         display: 'flex',
                         alignItems: 'center',
                         color: 'primary.main',
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                         fontWeight: 500,
                       }}
                     >

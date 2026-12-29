@@ -1,13 +1,13 @@
 /* ./components/bi/PivotTable.tsx inline-style migration (auto) */
 
 .il1 {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--text-secondary);
   margin-bottom: 4px;
 }
 
 .il2 {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--text-secondary);
   margin-bottom: 4px;
 }

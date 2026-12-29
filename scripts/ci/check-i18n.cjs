@@ -875,7 +875,10 @@ function runQualityCheck(opts) {
     const hasTodoGrowth = summary.todo_translate.total > 0 && summary.todo_translate.baseline_total === null
       ? false
       : summary.todo_translate.exceeded.length > 0;
-    strictFail = hasFake || hasMixed || hasDivergent || hasDupGrowth || hasBadPh || hasPhParity || hasTodoGrowth || hasHeaderWord;
+    // ② key 一致性偏差：en/zh 任一侧缺键或空值即判红。
+    // 基线已清零，不再接受「存量待清理」——单侧加键会让另一语言直接渲染出原始 key。
+    const hasKeyMismatch = summary.key_mismatch.total > 0;
+    strictFail = hasFake || hasMixed || hasDivergent || hasDupGrowth || hasBadPh || hasPhParity || hasTodoGrowth || hasHeaderWord || hasKeyMismatch;
     if (opts.updateBaseline) {
       saveStructureBaseline({
         generated_at: new Date().toISOString(),
@@ -888,7 +891,7 @@ function runQualityCheck(opts) {
       });
       summary.structure.duplicates.baseline_total = summary.structure.duplicates.total;
       summary.structure.duplicates.exceeded = [];
-      strictFail = hasFake || hasMixed || hasDivergent || hasBadPh || hasPhParity;
+      strictFail = hasFake || hasMixed || hasDivergent || hasBadPh || hasPhParity || hasKeyMismatch;
     }
   }
   const sevenInOne = runR12SevenInOne();
@@ -982,6 +985,7 @@ function printQualityHuman(q) {
   if (km.total === 0) {
     console.log('   ✅ en/zh 完全对齐');
   } else {
+    console.log('   ❌ 判定为门禁失败（en/zh 必须逐键对齐）');
     console.log(`   · en 缺 key:       ${km.missing_in_en}`);
     console.log(`   · zh 缺 key:       ${km.missing_in_zh}`);
     console.log(`   · en 空值:         ${km.empty_in_en}`);

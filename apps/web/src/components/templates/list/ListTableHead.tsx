@@ -204,7 +204,7 @@ export function ListTableHead<T>({
                     width: 4,
                     cursor: 'col-resize',
                     bgcolor: isResizing ? 'primary.main' : 'transparent',
-                    transition: 'background-color 0.2s',
+                    transition: 'background-color var(--duration-normal)',
                     '&:hover': {
                       bgcolor: 'primary.main',
                     },

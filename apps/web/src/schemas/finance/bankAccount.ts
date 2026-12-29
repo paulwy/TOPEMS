@@ -64,7 +64,7 @@ export const bankAccountSchema: EntitySchema = {
           {
             style: {
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             },
           },
           String(row.account_number || '')
@@ -131,7 +131,7 @@ export const bankAccountSchema: EntitySchema = {
           {
             style: {
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
               textAlign: 'right',
               display: 'inline-block',
               width: '100%',

@@ -4,19 +4,19 @@ import { Box, Typography, LinearProgress, keyframes, useTheme, alpha } from '@mu
 // 尺寸配置
 const SIZE_CONFIG = {
   small: {
-    linear: { height: 6, fontSize: designTokens.typography.fontSize.scale['0.75rem'] },
-    circular: { size: 40, fontSize: designTokens.typography.fontSize.scale['0.75rem'] },
-    segmented: { height: 8, fontSize: designTokens.typography.fontSize.scale['0.75rem'] },
+    linear: { height: 6, fontSize: designTokens.typography.fontSize.xs },
+    circular: { size: 40, fontSize: designTokens.typography.fontSize.xs },
+    segmented: { height: 8, fontSize: designTokens.typography.fontSize.xs },
   },
   medium: {
-    linear: { height: 10, fontSize: designTokens.typography.fontSize.scale['0.875rem'] },
-    circular: { size: 60, fontSize: designTokens.typography.fontSize.scale['0.875rem'] },
-    segmented: { height: 12, fontSize: designTokens.typography.fontSize.scale['0.875rem'] },
+    linear: { height: 10, fontSize: designTokens.typography.fontSize.sm },
+    circular: { size: 60, fontSize: designTokens.typography.fontSize.sm },
+    segmented: { height: 12, fontSize: designTokens.typography.fontSize.sm },
   },
   large: {
-    linear: { height: 14, fontSize: designTokens.typography.fontSize.scale['1rem'] },
-    circular: { size: 80, fontSize: designTokens.typography.fontSize.scale['1rem'] },
-    segmented: { height: 16, fontSize: designTokens.typography.fontSize.scale['1rem'] },
+    linear: { height: 14, fontSize: designTokens.typography.fontSize.base },
+    circular: { size: 80, fontSize: designTokens.typography.fontSize.base },
+    segmented: { height: 16, fontSize: designTokens.typography.fontSize.base },
   },
 };
 
@@ -195,7 +195,7 @@ export default function ProgressBar({
                 2 * Math.PI * ((sizeConfig.circular.size - 8) / 2) * (1 - percentage / 100)
               }
               style={{
-                transition: 'stroke-dashoffset 0.3s ease',
+                transition: 'stroke-dashoffset var(--duration-slow) ease',
               }}
             />
             <defs>
@@ -328,7 +328,7 @@ export default function ProgressBar({
                   height: '100%',
                   borderRadius: 4,
                   backgroundColor: isFilled ? 'transparent' : theme.palette.grey[200],
-                  transition: 'all 0.3s ease',
+                  transition: 'all var(--duration-slow) ease',
                   ...(isFilled && {
                     background: gradientColor || theme.palette.primary.main,
                     backgroundSize: animated ? '200% 200%' : '100% 100%',

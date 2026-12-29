@@ -19,15 +19,25 @@ window.addEventListener('appinstalled', () => {
 });
 
 const registerSW = async (): Promise<ServiceWorkerRegistration | null> => {
-  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
+  // `'serviceWorker' in navigator` 在两个场景下仍为 true 但对象不存在：
+  // 浏览器禁用 SW、以及自动化里 serviceWorkers:'block'（Playwright）。
+  // 只判 in 会在下面 `.register` 抛 TypeError 并打红控制台。
+  if (typeof window === 'undefined' || !navigator.serviceWorker) {
     logger.debug('Service Worker not supported');
     return null;
   }
 
   try {
-    registration = await navigator.serviceWorker.register(SW_PATH, {
+    // serviceWorkers:'block'（Playwright）下 register() 解析为 undefined 而不抛错，
+    // 直接对返回值挂 addEventListener 会崩在控制台。这里显式校验返回值。
+    const reg = await navigator.serviceWorker.register(SW_PATH, {
       scope: '/',
     });
+    if (!reg) {
+      logger.debug('Service Worker registration returned no registration');
+      return null;
+    }
+    registration = reg;
 
     logger.info('Service Worker registered successfully');
 

@@ -255,7 +255,7 @@ const VideoCapture: React.FC<VideoCaptureProps> = ({
                 <Typography
                   sx={{
                     color: 'common.white',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                     fontWeight: 500,
                   }}
                 >

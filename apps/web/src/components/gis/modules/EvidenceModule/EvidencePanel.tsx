@@ -186,7 +186,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
       >
         <Typography
           sx={{
-            fontSize: designTokens.typography.fontSize.scale['1.125rem'],
+            fontSize: designTokens.typography.fontSize.lg,
             fontWeight: 600,
             color: 'text.primary',
           }}
@@ -219,7 +219,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
       >
         <Typography
           sx={{
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
             color: 'text.secondary',
             mb: 12,
           }}
@@ -252,7 +252,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
             </Box>
             <Typography
               sx={{
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 fontWeight: 500,
                 color: 'grey.700',
               }}
@@ -285,7 +285,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
             </Box>
             <Typography
               sx={{
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 fontWeight: 500,
                 color: 'grey.700',
               }}
@@ -318,7 +318,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
             </Box>
             <Typography
               sx={{
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 fontWeight: 500,
                 color: 'grey.700',
               }}
@@ -352,7 +352,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
               width: '100%',
               '& .MuiOutlinedInput-root': {
                 pl: 36,
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 '& fieldset': { borderColor: 'grey.200' },
                 '&:hover fieldset': { borderColor: 'grey.300' },
                 '&.Mui-focused fieldset': { borderColor: 'primary.main' },
@@ -375,7 +375,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
               }
               onClick={() => setFilterType(type)}
               sx={{
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 bgcolor: filterType === type ? 'primary.main' : 'grey.100',
                 color: filterType === type ? 'var(--color-primary-foreground)' : 'text.secondary',
                 '&:hover': {
@@ -412,7 +412,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
             sx={{
               borderRadius: 'var(--radius-xl, 16px)',
               bgcolor: viewMode === 'grid' ? 'background.paper' : 'transparent',
-              boxShadow: viewMode === 'grid' ? designTokens.shadows.xs : designTokens.shadows.none,
+              boxShadow: viewMode === 'grid' ? 'var(--elevation-control)' : 'none',
               '&:hover': { bgcolor: viewMode === 'grid' ? 'background.paper' : 'action.hover' },
             }}
             aria-label={i18n.t('components.evidence_panel.k5')}
@@ -427,7 +427,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
             sx={{
               borderRadius: 'var(--radius-xl, 16px)',
               bgcolor: viewMode === 'list' ? 'background.paper' : 'transparent',
-              boxShadow: viewMode === 'list' ? designTokens.shadows.xs : designTokens.shadows.none,
+              boxShadow: viewMode === 'list' ? 'var(--elevation-control)' : 'none',
               '&:hover': { bgcolor: viewMode === 'list' ? 'background.paper' : 'action.hover' },
             }}
             aria-label={i18n.t('components.evidence_panel.k6')}
@@ -457,7 +457,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
               size={48}
               sx={{ color: 'action.disabled', mb: 1.5 }}
             />
-            <Typography sx={{ fontSize: designTokens.typography.fontSize.scale['0.875rem'] }}>
+            <Typography sx={{ fontSize: designTokens.typography.fontSize.sm }}>
               {i18n.t('components.evidence_panel.k7')}
             </Typography>
           </Box>
@@ -522,7 +522,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
                   <Box sx={{ p: 8 }}>
                     <Typography
                       sx={{
-                        fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                        fontSize: designTokens.typography.fontSize.xs,
                         fontWeight: 500,
                         color: 'text.primary',
                         overflow: 'hidden',
@@ -534,7 +534,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
                     </Typography>
                     <Typography
                       sx={{
-                        fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                        fontSize: designTokens.typography.fontSize.xs,
                         color: 'text.secondary',
                       }}
                     >
@@ -625,7 +625,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
                   </Typography>
                   <Typography
                     sx={{
-                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                      fontSize: designTokens.typography.fontSize.xs,
                       color: 'text.secondary',
                     }}
                   >
@@ -635,13 +635,13 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
                 <Box
                   sx={{
                     textAlign: 'right',
-                    fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                    fontSize: designTokens.typography.fontSize.xs,
                     color: 'text.secondary',
                   }}
                 >
                   <Typography
                     sx={{
-                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                      fontSize: designTokens.typography.fontSize.xs,
                       color: 'text.secondary',
                     }}
                   >
@@ -650,7 +650,7 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
                   {record.duration && (
                     <Typography
                       sx={{
-                        fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                        fontSize: designTokens.typography.fontSize.xs,
                         color: 'text.secondary',
                       }}
                     >

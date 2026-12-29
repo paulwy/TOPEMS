@@ -505,7 +505,7 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
                 color: grad ? gradFg : 'inherit',
                 position: 'relative',
                 overflow: 'hidden',
-                transition: 'all 0.2s ease',
+                transition: 'all var(--duration-normal) ease',
                 cursor: stat.onClick ? 'pointer' : 'default',
                 '&:hover': {
                   transform: 'translateY(-2px)',
@@ -762,10 +762,10 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
                     fontWeight: 600,
                     bgcolor: 'var(--surface-2)',
                     color: 'text.secondary',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   },
                   '& td': {
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   },
                 }}
               >

@@ -1,0 +1,7 @@
+[Unit]
+Description=reclaim orphan docker volumes every 30min
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=30min
+[Install]
+WantedBy=timers.target

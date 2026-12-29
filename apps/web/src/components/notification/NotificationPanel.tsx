@@ -145,7 +145,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
         width: 384,
         backgroundColor: 'var(--bg-elevated)',
         borderRadius: 'var(--radius-md, 8px)',
-        boxShadow: designTokens.shadows['2xl'],
+        boxShadow: 'var(--elevation-dropdown)',
         border: '1px solid var(--divider)',
         zIndex: designTokens.zIndex.overlay,
       }}
@@ -191,7 +191,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
               border: 'none',
               borderRadius: 'var(--radius-md, 8px)',
               cursor: 'pointer',
-              transition: 'all 0.15s',
+              transition: 'all var(--duration-fast)',
             }}
             title={i18n.t('shared.notification_panel.k3')}
           >
@@ -206,7 +206,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
               border: 'none',
               borderRadius: 'var(--radius-md, 8px)',
               cursor: 'pointer',
-              transition: 'all 0.15s',
+              transition: 'all var(--duration-fast)',
             }}
             title={i18n.t('shared.notification_panel.k4')}
           >
@@ -221,7 +221,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
               border: 'none',
               borderRadius: 'var(--radius-md, 8px)',
               cursor: 'pointer',
-              transition: 'all 0.15s',
+              transition: 'all var(--duration-fast)',
             }}
           >
             <svg
@@ -251,7 +251,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
             padding: `10px ${designTokens.spacing.md}px`,
             fontSize: 14,
             fontWeight: 500,
-            transition: 'all 0.15s',
+            transition: 'all var(--duration-fast)',
             backgroundColor: 'transparent',
             border: 'none',
             cursor: 'pointer',
@@ -268,7 +268,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
             padding: `10px ${designTokens.spacing.md}px`,
             fontSize: 14,
             fontWeight: 500,
-            transition: 'all 0.15s',
+            transition: 'all var(--duration-fast)',
             backgroundColor: 'transparent',
             border: 'none',
             cursor: 'pointer',

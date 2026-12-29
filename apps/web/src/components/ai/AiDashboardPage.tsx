@@ -87,7 +87,7 @@ const QuickAction: React.FC<QuickActionProps> = ({ label, icon, color, onClick, 
         borderColor: 'divider',
         cursor: 'pointer',
         textAlign: 'center',
-        transition: 'all 0.2s',
+        transition: 'all var(--duration-normal)',
         '&:hover': {
           boxShadow: 'var(--elevation-card-hover)',
           borderColor: colorMap[color],
@@ -162,7 +162,7 @@ const RecentItem: React.FC<RecentItemProps> = ({ title, description, status, typ
         border: 1,
         borderColor: 'divider',
         cursor: 'pointer',
-        transition: 'all 0.2s',
+        transition: 'all var(--duration-normal)',
         '&:hover': {
           backgroundColor: 'action.hover',
           borderColor: 'primary.main',

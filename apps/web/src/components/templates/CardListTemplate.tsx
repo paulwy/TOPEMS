@@ -567,7 +567,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
           borderRadius: 'var(--radius-lg, 12px)',
           overflow: 'hidden',
           cursor: onCardClick ? 'pointer' : 'default',
-          transition: 'all 0.2s ease',
+          transition: 'all var(--duration-normal) ease',
           '&:hover': {
             boxShadow: onCardClick ? 'var(--elevation-card-hover)' : 'var(--elevation-xs)',
             transform: onCardClick ? 'translateY(-2px)' : 'none',
@@ -860,8 +860,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
                 onClick={() => setViewMode('grid')}
                 sx={{
                   bgcolor: viewMode === 'grid' ? 'background.paper' : 'transparent',
-                  boxShadow:
-                    viewMode === 'grid' ? designTokens.shadows.xs : designTokens.shadows.none,
+                  boxShadow: viewMode === 'grid' ? 'var(--elevation-control)' : 'none',
                 }}
                 aria-label={i18n.t('templates.card_list_template.k1')}
               >
@@ -872,8 +871,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
                 onClick={() => setViewMode('list')}
                 sx={{
                   bgcolor: viewMode === 'list' ? 'background.paper' : 'transparent',
-                  boxShadow:
-                    viewMode === 'list' ? designTokens.shadows.xs : designTokens.shadows.none,
+                  boxShadow: viewMode === 'list' ? 'var(--elevation-control)' : 'none',
                 }}
                 aria-label={i18n.t('templates.card_list_template.k2')}
               >

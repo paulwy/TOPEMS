@@ -2,7 +2,7 @@
 
 .il1 {
   font-family: monospace;
-  font-size: 14px;
+  font-size: var(--text-base);
 }
 
 .il2 {

@@ -530,7 +530,7 @@ const MesWorkOrderPage: React.FC = () => {
                       ? 'var(--accent-primary)'
                       : 'var(--text-secondary)',
                 borderRadius: 'var(--radius-lg, 12px)',
-                transition: 'width 0.3s',
+                transition: 'width var(--duration-slow)',
               }}
             />
           </div>
@@ -823,7 +823,7 @@ const MesWorkOrderPage: React.FC = () => {
                             ? 'var(--accent-primary)'
                             : 'var(--text-secondary)',
                       borderRadius: 'var(--radius-full, 9999px)',
-                      transition: 'width 0.3s',
+                      transition: 'width var(--duration-slow)',
                     }}
                   />
                 </div>

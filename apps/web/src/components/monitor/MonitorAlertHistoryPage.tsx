@@ -115,7 +115,7 @@ const renderStatsCards = (rows: Record<string, unknown>[], total: number): React
         <Card
           key={item.id}
           sx={{
-            transition: 'all 0.2s',
+            transition: 'all var(--duration-normal)',
             '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
           }}
         >

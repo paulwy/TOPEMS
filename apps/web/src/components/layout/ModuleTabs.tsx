@@ -125,9 +125,9 @@ const SimpleTabBar: React.FC<{
               borderBottom: isActive ? '2px solid' : '2px solid transparent',
               borderColor: isActive ? 'primary.main' : 'transparent',
               textTransform: 'none',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
               cursor: 'pointer',
-              transition: 'all 150ms ease',
+              transition: 'all var(--duration-fast) ease',
               whiteSpace: 'nowrap',
               flexShrink: 0,
               userSelect: 'none',
@@ -344,9 +344,9 @@ const LegacyModuleTabs: React.FC<LegacyModuleTabsProps> = ({ tabs, pluginCode, o
           backgroundColor: isActive ? 'background.paper' : 'transparent',
           color: isActive ? 'primary.main' : 'text.secondary',
           fontWeight: isActive ? 600 : 400,
-          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+          fontSize: designTokens.typography.fontSize.sm,
           position: 'relative',
-          transition: 'all 0.2s ease',
+          transition: 'all var(--duration-normal) ease',
           // 顶部激活指示条
           '&::before': isActive
             ? {
@@ -443,7 +443,7 @@ const LegacyModuleTabs: React.FC<LegacyModuleTabsProps> = ({ tabs, pluginCode, o
               transform: 'translateY(-50%)',
               zIndex: (theme) => theme.zIndex.stickyHeader,
               backgroundColor: 'background.paper',
-              boxShadow: designTokens.shadows.xs,
+              boxShadow: 'var(--elevation-control)',
             }}
             aria-label={i18n.t('shared.module_tabs.k2')}
           >
@@ -459,7 +459,7 @@ const LegacyModuleTabs: React.FC<LegacyModuleTabsProps> = ({ tabs, pluginCode, o
               transform: 'translateY(-50%)',
               zIndex: (theme) => theme.zIndex.stickyHeader,
               backgroundColor: 'background.paper',
-              boxShadow: designTokens.shadows.xs,
+              boxShadow: 'var(--elevation-control)',
             }}
             aria-label={i18n.t('shared.module_tabs.k3')}
           >

@@ -109,7 +109,7 @@ export default function ProductPage() {
               variant='body2'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 mb: 1,
               }}
             >
@@ -118,7 +118,7 @@ export default function ProductPage() {
             <Typography
               sx={{
                 fontWeight: 'bold',
-                fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+                fontSize: designTokens.typography.fontSize['2xl'],
               }}
             >
               {t('pdm.product_page.m1', { v1: stats.total })}
@@ -137,7 +137,7 @@ export default function ProductPage() {
               variant='body2'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 mb: 1,
               }}
             >
@@ -146,7 +146,7 @@ export default function ProductPage() {
             <Typography
               sx={{
                 fontWeight: 'bold',
-                fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+                fontSize: designTokens.typography.fontSize['2xl'],
                 color: 'success.700',
               }}
             >
@@ -166,7 +166,7 @@ export default function ProductPage() {
               variant='body2'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 mb: 1,
               }}
             >
@@ -175,7 +175,7 @@ export default function ProductPage() {
             <Typography
               sx={{
                 fontWeight: 'bold',
-                fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+                fontSize: designTokens.typography.fontSize['2xl'],
                 color: 'warning.700',
               }}
             >

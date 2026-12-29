@@ -23,7 +23,7 @@ const dictItemFields: SchemaField[] = [
         {
           style: {
             color: 'text.secondary',
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
           },
         },
         String(order)
@@ -75,7 +75,7 @@ const dictItemFields: SchemaField[] = [
         {
           style: {
             color: 'text.secondary',
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
           },
         },
         value
@@ -108,7 +108,7 @@ const dictItemFields: SchemaField[] = [
           'span',
           {
             style: {
-              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+              fontSize: designTokens.typography.fontSize.xs,
               fontWeight: 500,
               color: isActive ? 'success.main' : 'text.disabled',
             },

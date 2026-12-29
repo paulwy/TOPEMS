@@ -522,7 +522,7 @@ export const DashboardEditor: React.FC<{
             minHeight: GRID_ROWS * CELL_HEIGHT,
             backgroundColor: 'background.paper',
             borderRadius: 'var(--radius-lg, 12px)',
-            boxShadow: designTokens.shadows.xs,
+            boxShadow: 'var(--elevation-card-flat)',
             overflow: 'hidden',
           }}
         >
@@ -575,7 +575,7 @@ export const DashboardEditor: React.FC<{
                     : `0 1px 3px 0 ${alpha(theme.palette.common.black, 0.1)}`,
                 overflow: 'hidden',
                 cursor: isPreviewMode ? 'default' : 'move',
-                transition: 'box-shadow 0.2s',
+                transition: 'box-shadow var(--duration-normal)',
               }}
               onClick={() => !isPreviewMode && setSelectedWidgetId(widget.id)}
               onMouseDown={(e) => handleMouseDown(e, widget.id)}

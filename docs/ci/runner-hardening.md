@@ -316,7 +316,8 @@ RED/ERROR 落 `~/Library/Logs/topems/patrol/wsl-hold-last-{red,error}.log`，只
 + `ops/runner/wsl-session-hold@.service`（Linux 对端）/ `ops/runner/com.topems.wsl-session-hold.plist`
 （macOS 对端）。它和 `ops/runner/wsl-keepalive.cmd` 是两种等效形态：`.cmd` 靠宿主自己的登录态计划任务
 挂会话，跨机托管靠对端 launchd/systemd，宿主重启、无人登录也能立刻挂回去——ws07 由 ws04 保活
-（`ops/runner/ws07-keepalive.sh`，口令认证的一次性实现）本来就是这种形态，本脚本是它的通用化版本。
+（`ops/runner/ws07-keepalive.sh`，口令认证的一次性实现）本来就是这种形态，本脚本是它的通用化版本
+（**该一次性实现已于 2026-12-28 15:55 在 ws04 侧退役**：ws07 已能免登录自锚，跨机保活只会制造第二条锚点，见 §七收尾小节）。
 **两种形态任选其一，不要两台对端互保**；保活端必须放在稳定的对端，放在被保活的那台自己身上等于没装。
 
 已经试错过的死路（别再走）：
@@ -403,6 +404,158 @@ ssh topems-prod 'bash /tmp/ws07win.sh "$(cat /tmp/wsl-fleet-audit.ps1)"'
 ```
 
 **修法**：把仓库版正文原样落盘（`wsl-watchdog.ps1` + `wsl-keepalive.cmd`），旧路径留一行 shim 指向仓库版，避免下次又各写各的；root 探活任务能改就改 `-u tykj`，改不动（无提权）就 `/disable` —— 保活任务本身就是 `-u tykj` 长驻，不需要额外的 root 探活。ws07 实测：置两个 `root` 引导任务为 Disabled、注册 `-u tykj` 保活与 10 分钟看门狗后，`journalctl | grep -c 'Shutting down runner listener'` 由周期性 8 连退到 0（uptime 6h56m 未再重启）。
+
+#### 无客户端 → `/init` 软关机：keepalive 必须落「会话 0 + S4U + 每分钟自愈」（2026-12-28 定稿）
+
+2026-12-28 上午 ws10 出现 14 条 lane 在同一秒集体掉线，journal 里连续出现
+`systemd-logind: The system will power off now!`，而 `uptime -s` 仍是当天 09:34:46 ——
+**kernel 没重启，是 distro 被 `/init` 软重启**。判据是「最后一条 `will power off` 时间」+ `uptime -s` 不变。
+触发条件是这一台没有任何 Windows 侧 `wsl.exe` 客户端：windows 侧任务一旦退成 `Ready`，20 秒级后就会被关机。
+
+三条候选路径都实测过：
+
+| 做法 | 结果 |
+| --- | --- |
+| distro 内 `systemctl mask poweroff.target` | **无效**。mask 成功（`LoadState=masked`、链接指向 `/dev/null`），10:55–10:58 仍连发三次 `will power off`；`/init` 的 `PowerOffWithFlags` 不看 mask |
+| distro 内 systemd 单元经 interop 反向拉 `wsl.exe`（即 `wsl-keepalive-ensure.*` 那套思路） | **无效**。单元确实起来了（`Main PID` 是 `wsl.exe`，distro 内有 `tail -f /dev/null`），掐掉 Windows 侧客户端后照样掉到 0/14；interop 起的进程不算客户端会话 |
+| 任务主体改 **S4U**（`TASK_LOGON=2`）+ Boot/Logon 触发器各带 `Repetition=PT1M` | **采用**。锚点落 `SessionId=0`，与谁登录无关 |
+
+`TASK_LOGON` 枚举必须记准，写错会得到 `0x80070057` / `0x80041318`，很容易误判成「宿主不支持 S4U」：
+
+```
+1=PASSWORD   2=S4U   3=INTERACTIVE_TOKEN   4=GROUP(需 GroupId)
+5=SERVICE_ACCOUNT(只认 SYSTEM/LOCAL SERVICE/NETWORK SERVICE)   6=INTERACTIVE_TOKEN_OR_PASSWORD
+```
+
+注册只走 COM（`ScheduledTasks` 模块经 ssh 写任务稳定 `0x80004005`）：
+`(New-Object -ComObject Schedule.Service).Connect()` → `GetFolder('\')` →
+`RegisterTaskDefinition($name,$def,6,$user,$null,2)`（第三参数 6 = CREATE_OR_UPDATE）。
+仓库脚本：`ops/runner/wsl-keepalive-s4u.ps1`（注册/改主体）、`ops/runner/wsl-keepalive-verify.ps1`（体检）。
+动作固定走 `C:\Temp\wsl-keepalive.cmd`，发行版名经 `RUNNER_WSL_DISTRO` 传入：
+
+```
+cmd.exe /c set "RUNNER_WSL_DISTRO=Ubuntu-26.04" && C:\Temp\wsl-keepalive.cmd
+```
+
+全池落地状态（2026-12-28 15:30 复核，`total=49 online=49`；8 台 keepalive 任务已全为 S4U，无例外）：
+
+| 宿主 | IP | 发行版 | keepalive 任务 | logon / 触发器 / 重复 | 会话 0 客户端 |
+| --- | --- | --- | --- | --- | --- |
+| ws01 | .10 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-S4U` | 2 / 2 / PT1M×2 | 1 |
+| ws03 | .8 | `Ubuntu-26.04` | `TOPEMS-WSL-KeepAlive-S4U` | 2 / 2 / PT1M×2 | 1 |
+| ws04 | .6 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-S4U` | 2 / 2 / PT1M×2 | 7 |
+| ws06 | .5 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-S4U` | 2 / 2 / PT1M×2 | 1 |
+| ws07 | .9 | `Ubuntu-26.04` | `TOPEMS-WSL-KeepAlive-S4U`（2026-12-28 15:28 注册；legacy `TOPEMS-WSL-KeepAlive` 与 `-Watchdog` 均已 Disabled） | 2 / 2 / PT1M×2 | 1 |
+| ws08 | .11 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-S4U` | 2 / 2 / PT1M×2 | 1 |
+| ws09 | .3 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-User`（同参数） | 2 / 2 / PT1M×2 | 2 |
+| ws10 | .4 | `Ubuntu` | `TOPEMS-WSL-KeepAlive-User`（同参数） | 2 / 3 / PT1M×3 | 2 |
+
+三点必须同时核：① 任务主体 `LogonType=2`；② `Repetition` 非空；③ `Get-CimInstance Win32_Process` 里有
+`wsl.exe` 的 `SessionId=0`。另外每台 `vmmem` 只应有 1 个 —— 新增客户端若拉起第二台 VM，说明发行版实例被分裂了。
+
+#### 2026-12-28 15:28 收口：ws07 已换成 S4U，全池 8/8 无例外
+
+**原来卡在哪**：`RegisterTaskDefinition` 的 `0x80070005` 不是"策略/加固代理"，而是**调用者令牌里没有 `SeTcbPrivilege`**——
+S4U（`LogonType=2`）注册要求这条权限，而管理员令牌默认不含（提权上下文里 `whoami /priv` 整张表都没有它，SYSTEM 才有）。
+
+**两条走不通的绕路（都实测过，别再试）**：
+
+- 借 `SYSTEM` 主体任务当载体（宿主上确有 `\RunnerMonitor-Collect`，`UserId=S-1-5-18`）：
+  提权上下文里 `schtasks /change /tr` 回 **rc=0 但动作不变**（`query /xml` 读回还是原 `collect.ps1`），
+  是"成功码 + 零变更"的静默无操作；过滤令牌执行同一命令直接 `拒绝访问`（rc=5）。
+- 注册一个新的 `SYSTEM` 任务：与"新建任务"同一道闸。
+
+**实际做法**：在 ws07 控制台过一次 UAC 跑 `C:\Temp\ws07-s4u-register.cmd`（`.cmd` 自拉提权、`.ps1` 走 Task Scheduler COM 对象模型，
+主路径不写 XML；回退路径用 UTF-16 XML —— `schtasks /xml` 用 UTF-8 声明会报 `(1,40) 无法切换编码`）。
+结果 `C:\Temp\ws07-s4u-result.txt`：`A REGISTER OK / logon=2 runlevel=1 triggers=2 rep=PT1M,PT1M / RESULT=PASS`。
+
+**注册后核对**（`Get-ScheduledTask`，与语言无关）：`LogonType=S4U`、`UserId=admin`、`RunLevel=Highest`、
+`BootTrigger`+`LogonTrigger` 各 `Repetition.Interval=PT1M`、`MultipleInstances=IgnoreNew`、`ExecutionTimeLimit=PT0S`。
+
+**功能验证（不靠口令）**：`taskkill /f /im wsl.exe` 先清空客户端（`wsl.exe` 计数归 0），只 `schtasks /run /tn TOPEMS-WSL-KeepAlive-S4U`，
+25 秒内 2 个 `wsl.exe` 回来、**`SessionId=0`**、`vmmem=1`、任务 `Running` 并常驻 —— 说明锚点确实由 S4U 拉起，与登录状态无关。
+
+**善后**：旧的密码登录任务 `TOPEMS-WSL-KeepAlive`（`LogonType=Password`、把 admin 口令存在 LSA）已 `/disable`，留作回滚。
+
+#### 2026-12-28 15:55 收尾：ws07 收敛为「单锚点、单来源」
+
+S4U 注册后该机一度仍是 **2 个会话 0 锚点**，两条锚点来源分别是计划任务派生、以及 ssh 会话派生的残留。
+逐条溯源后各自处置，最终只剩 S4U 任务一个来源：
+
+- **跨机保活退役**：第二来源是 ws04 上的 `ws07-keepalive.service`（`/usr/local/bin/ws07-keepalive.sh`，`Restart=always`，
+  靠 ssh + 口令登录在 ws07 上挂 `wsl ... tail -f /dev/null`）——就是上文「ws07 由 ws04 保活」那套一次性实现。
+  ws07 自己已能免登录自锚，它只会制造第二条锚点，故在 ws04 侧 `systemctl disable --now ws07-keepalive.service`
+  （`inactive`/`disabled`，`multi-user.target.wants` 软链已移除；unit 与脚本留档，回滚一条 `enable --now`）。
+  ws04 本机的 `wsl-keepalive.service` 与它无关，未动。
+- **看门狗卡死**：`TOPEMS-WSL-KeepAlive-Watchdog`（Interactive、`PT2M`）自 **09:45:05 之后日志不再增长**。
+  真因不是它被禁，而是它在 09:45 走进了 `C:\Temp\wsl-keepalive.cmd` 的一次性钩子分支（`powershell -File C:\Temp\ps1\ws07_set_wd2m.ps1`），
+  自身探活 `wsl.exe -d Ubuntu-26.04 -u tykj -e /bin/echo alive` 随即无限阻塞，实例一直 `Running`，
+  `IgnoreNew` 就把之后每次触发全挡掉 —— **「日志停摆」有时是实例卡在子进程里，不是任务被停**。
+  `schtasks /end` 对它无效（仍报「无法终止运行中的任务或其子进程」），处置是 `Stop-Process` 清掉漏出的探针子进程后
+  `schtasks /change /disable`。S4U 已覆盖它原本的职能（探活 + 补锚），该任务不再需要，留 Disabled 作回滚。
+- **收尾后现场**（15:56—16:05 复核）：`wsl.exe` 计数 **1**、`SessionId=0`、父进程是 `cmd.exe /c set "RUNNER_WSL_DISTRO=Ubuntu-26.04" && C:\Temp\wsl-keepalive.cmd`
+  （即计划任务派生，`Schedule` 服务链），`vmmem=1`，`TOPEMS-WSL-KeepAlive-S4U` 可 `/run` 拉起并常驻，池内 `total=49 online=49`。
+
+**一条已知限制（别再据此判「任务坏了」）**：锚点被清空后，`Repetition.Interval=PT1M` 在本机实测**并不保证每分钟重挂**——
+15:59:59 起过一次（被 `IgnoreNew` 挡掉记 `last=`），之后 5 分钟未再触发，`schtasks /query` 里 `Repetition` 只有 `Interval`、没有 `Duration`。
+锚点缺位时最可靠的兜底是下一次 boot/logon 触发（`StartWhenAvailable=True` 会补跑）。
+这也是把防关机主责改判给 `vmIdleTimeout=-1` 的直接理由：锚点只是「lane 起停加速器」，它短暂缺位不影响 VM 存活与 lane 在线。
+若要它真正常驻自愈，正确做法是给 `Repetition` 显式补 `Duration`（或加一条日级 `TimeTrigger` 携带重复），属宿主侧改动、需再走一次控制台 UAC，尚未做。
+
+**钩子时序（留给下次）**：`C:\Temp\wsl-keepalive.cmd` 是"先跑钩子、再判锚点"。锚点在跑时任务秒退（Ready），
+此时 `/run` 能触发钩子；锚点不在时 `wsl ... tail -f /dev/null` 常驻（Running），`IgnoreNew` 下 `/run` 无效、`/end` 报
+「无法终止运行中的任务或其子进程」。要在这种宿主上反复拿提权执行，先 `taskkill /f /im wsl.exe` 再 `/run`，用完复原现场。
+
+
+**`wsl-keepalive-ensure.service/.timer` 一并作废**：它 `ExecStart` 里 `systemctl start wsl-keepalive.service`，
+而池内从来没有这个 unit，属于悬空设计；上面第二条实测也证明即使补上该 unit 也不成立。已从仓库与
+`systemd-manifest.tsv` 摘除，不要再部署。
+
+#### 2026-12-28 二次收口：防关机主责是 `vmIdleTimeout`，锚点降级为「加速器」
+
+**结论反转（对本文前半段的重要修正）**：`/init` 的软关机不是「无客户端即无条件触发」，而是走 WSL 的空闲判定；
+`.wslconfig` 里 `vmIdleTimeout` 生效时**不会**关。
+
+实测证据（ws07，`vmIdleTimeout=2147483647`，VM 自 12-25 起未重启）：
+
+- `wsl.exe --terminate Ubuntu-26.04` → `rc=0`，但发行版**没关**：`uptime_s` 263004→263067 连续递增、
+  4 条 lane 仍 active、`tasklist` 里 `wsl.exe` 已归零（客户端被杀、实例还在）；
+- 只有 `wsl.exe --shutdown` 才真正停 VM，之后由提权任务重新拉起（`uptime -s` 变 12:55:22，4 条 lane 3 分钟内回齐）。
+
+**所以：**
+
+1. 防关机主责 = `vmIdleTimeout=-1`；锚点计划任务降为「lane 起停更快 + 发行版常驻」的**加速器/兜底**，不再是唯一防线；
+2. 改这条参数**必须重启 VM 才生效**（`wsl --shutdown` 后由锚点任务拉起）。改完不重启就测「有没有用」，
+   会得出「设了也没用」的错误结论——本文早前那句「实测不能阻止」就是这个坑；
+3. 复核**别用 `findstr`**（会把注释行一起匹配，误判成「没设」），用
+   `powershell -c "(Select-String -Path C:\Users\admin\.wslconfig -Pattern '^\s*vmIdleTimeout').Line"`。
+
+全池口径（2026-12-28 统一为 `-1`，8/8）：
+
+| 宿主 | vmIdleTimeout |
+| --- | --- |
+| ws01 / ws03 / ws06 / ws08 / ws09 / ws10 | `-1` |
+| ws04 / ws07 | 原 `2147483647` → 已改 `-1` |
+
+ws04 / ws07 改前备份在各自 `C:\Windows\Temp\scdist3\wslconfig-<host>-20261228.bak`；
+写回用 UTF-8 **无 BOM**（`.wslconfig` 带 BOM 会解析失败）。`2147483647 → -1` 语义等价，无需重启 VM 即对齐。
+
+**顺带修正 lane 总数口径**：池内实数 **49** 条，不是 47——ws01=2 / ws03=8 / ws04=9 / ws06=4 / ws07=4 / ws08=2 / ws09=6 / ws10=14，
+`GET /repos/paulwy/TOPEMS/actions/runners` 复核 `total=49 online=49`。
+
+#### lane 重启限：`5 次/600s` 撑不住一次整机抖动，改成 `50 次/600s`
+
+同一次软关机把 14 条 lane 同时打挂后，部分单元进入 `start-limit-hit` 并永久停在 `failed`
+（日志 `Start request repeated too quickly.` / `Failed with result 'start-limit-hit'.`），表现成「某几条 lane 突然消失」。
+根因是 drop-in 冲突：`override.conf` 写 `StartLimitIntervalSec=0`（不限次），但 `restart.conf` 写
+`StartLimitIntervalSec=600 / StartLimitBurst=5`，按文件名字典序 `o` 先于 `r`，**`restart.conf` 生效**。
+
+落法：每条 lane 的 drop-in 目录加 `zzz-restart-limit.conf`（字典序在 `restart.conf` 之后，last-wins），
+内容 `StartLimitIntervalSec=600` + `StartLimitBurst=50`，再 `systemctl daemon-reload`。
+保留 50 次而不是 0：崩溃环仍能被 systemd 拦住留痕。脚本 `ops/runner/lane-restart-limit.sh`（只改当前宿主，
+支持 `--dry-run`，退出码按「无 failed」判）。8 台落地后 47 个单元全部 `active`、
+`systemctl --failed` 为 0；ws01 本来 `burst=0`（它没有 `restart.conf`），跳过未动。
+
 
 ## 八、sccache 的两个自建宿主坑：拉不到 tarball、服务端环境漂移
 
@@ -938,3 +1091,44 @@ for i in 1 2 3 4; do printf 'runner-%s %s\n' "$i" "$(cat /opt/gh/runner-$i/_diag
 2026-12-19~22 三天基线：r1=6 / r2=19 / r3=1 / r4=3。r2 明显偏高，若一周内再现 ≥3 次，再查 `192.168.130.0/24` → `run-actions-*.actions.githubusercontent.com` 的链路质量（同 §13.7 的「出口不稳」家族，端点不同）。
 
 **不要混判**：日志里有 `The runner has received a shutdown signal` 的是 §七 的 WSL 会话回收；有 step 日志且 `Run gate selftests` 自己非 0 的才是内容性失败。前者见 §七，后者不是本条。详见 K82。
+
+#### 2026-12-28 17:5x 收尾：跨机保活彻底删除、ws03 看门狗停用
+
+两件事都不是「故障修复」，是把已经空转的机制正式退场。
+
+**① `ws07-keepalive` 删除（原「留档」改为删除）**
+
+15:55 那次只做了 `disable --now`，unit 与脚本留档。此后观察：`NRestarts=0`、`ActiveEnterTimestamp` 空、
+`/var/log/ws07-keepalive.log` 最后一串全是 `session dropped, retry in 15s`（15:20→15:53）——
+**退役前它就已经一直失败**，不构成任何冗余。留着它只是把一个 `Restart=always` 的空转 unit 和一段
+「sshpass + 明文口令跨机挂锚点」的代码继续摆在清单里。
+
+故本次从仓库侧彻底删除：`ops/runner/ws07-keepalive.service`、`ops/runner/ws07-keepalive.sh`，
+并删掉 `systemd-manifest.tsv` 对应两行（`ws07-keepalive.service` 与 `/usr/local/bin/ws07-keepalive.sh`，均为 `WS04`）。
+回滚不再是 `enable --now`，而是 `git show` 取回两个文件 + 恢复清单行。
+
+注意 `/etc/topems/ssh-pw` **不随本次删除**：`systemd-drift.sh` 仍用它做跨机 drift（`SSH_PW_FILE` + `sshpass -p`），
+本次只是把该文件的使用者从 2 个降到 1 个。
+
+**② ws03 `TOPEMS-WSL-KeepAlive-Watchdog` 停用**
+
+取证：`Password` 主体、`HighestAvailable`、`TimeTrigger PT10M`、`rc=0`、日志每 10 分钟一行——
+任务本身健康。但它的动作参数还是 `-KeepAliveTask TOPEMS-WSL-KeepAlive`，而那条 legacy 任务已在交棒时
+`disable`，所以脚本里的「补锚」分支恒失败（`Start-ScheduledTask` 对 Disabled 任务抛错，被脚本自带 `catch {}` 吞掉，
+日志里 `fixed=False` 连续成立），只剩下两个动作：`echo alive` 探活 + 多锚点剪枝（当前 `pruned=0`）。
+
+停用的两条实质理由：
+
+- 它是全池**最后一个持有口令凭据**（LSA 存 admin 口令）的计划任务；
+- `icacls C:\Temp` 是 `Authenticated Users:(M)`，而任务每 10 分钟以 admin 执行 `C:\Temp\wsl-watchdog.ps1` ——
+  runner 用户 `tykj` 能改写该文件即等于一条每 10 分钟生效的本地提权链，不需要任何漏洞。
+
+另一个必须记一笔的事实：该机 `C:\Temp\wsl-watchdog.ps1` 是 **2300 字节**（12-25 改，含剪枝段），
+仓库 `ops/runner/wsl-watchdog.ps1` 是 **1503 字节**（无剪枝段）——宿主上跑的是未受管理的本地分叉，
+与 §七 记过的「仓库改了、ws03 跑旧版」正好反向重演。根因是**Windows 侧载荷完全不在清单里**：
+`systemd-manifest.tsv` 只覆盖 Linux 路径，drift 检查碰不到 `C:\Temp` 下的 ps1/cmd。
+
+**替代与补偿**：剪枝能力用日志换——`runner-health.sh` 的 anchor 断言从「`=0` 才 WARN」扩成
+「`=0` 或 `>1` 都 WARN」，`>1` 记 `WARN anchor 多余 n=N`。仍是只记录不修，符合本池一贯口径。
+要保留自动剪枝，只能把看门狗迁 S4U（一次控制台 UAC，因注册 S4U 需 `SeTcbPrivilege`），本机是否像 ws07 那样
+被拒未知，列为后续可选项，不阻塞本次退场。

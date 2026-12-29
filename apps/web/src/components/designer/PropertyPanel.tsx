@@ -34,8 +34,8 @@ export function PropertyPanel({ node, onUpdateProp, onUpdateLabel }: PropertyPan
   if (!node) {
     return (
       <Paper
-        elevation={1}
         sx={{
+          boxShadow: 'var(--elevation-panel)',
           width: 280,
           height: '100%',
           p: 2,
@@ -166,7 +166,7 @@ export function PropertyPanel({ node, onUpdateProp, onUpdateLabel }: PropertyPan
             size='small'
             sx={{
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+              fontSize: designTokens.typography.fontSize.xs,
             }}
           />
         );
@@ -188,8 +188,8 @@ export function PropertyPanel({ node, onUpdateProp, onUpdateLabel }: PropertyPan
 
   return (
     <Paper
-      elevation={1}
       sx={{
+        boxShadow: 'var(--elevation-panel)',
         width: 280,
         height: '100%',
         overflow: 'auto',

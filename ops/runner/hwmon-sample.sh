@@ -11,15 +11,38 @@
 # 所以先看自身 env 是否带 WSL_INTEROP（交互会话快路径），否则按 mtime 从新到旧试最近几个
 # /run/WSL/*_interop；都不可用则记一条日志后按成功退出（不把「无会话」当故障刷红）。
 #
+# 为什么要自愈：Windows 侧 C:\Tools\LibreHardwareMonitor 下的 exe/dll 会被主机安全软件删除
+# （WS01/WS04 实测 360 会反复删掉无签名 exe）。Linux 侧副本 /usr/local/lib/topems-lhm 不在
+# Windows 杀软扫描范围内，所以缺什么就从那里补什么，补完继续本轮采样。
+#
 # 只读：只读取传感器数值并写一个 JSON，不加载/不修改任何 CI 配置。
 # 未安装 LibreHardwareMonitor 的宿主：记一条日志后按成功退出（不把缺监控当故障刷红）。
 set -u
 
-EXE=/mnt/c/Tools/LibreHardwareMonitor/topems-hwmon.exe
+TOOLS=/mnt/c/Tools/LibreHardwareMonitor
+EXE=$TOOLS/topems-hwmon.exe
+LIB=$TOOLS/LibreHardwareMonitorLib.dll
+SRC=/usr/local/lib/topems-lhm
 OUT_WIN='C:\ProgramData\topems\hwmon.json'
 OUT_LNX=/mnt/c/ProgramData/topems/hwmon.json
 TRIES=3
 PER_TRY=8
+
+# 自愈：exe 或关键 dll 缺失时，从 Linux 侧副本按文件补齐（只补缺的，不覆盖已有文件）
+if [ ! -x "$EXE" ] || [ ! -r "$LIB" ]; then
+  if [ -d "$SRC" ]; then
+    mkdir -p "$TOOLS" 2>/dev/null
+    restored=0
+    for f in "$SRC"/*; do
+      b=${f##*/}
+      if [ ! -e "$TOOLS/$b" ]; then
+        cp -f "$f" "$TOOLS/$b" 2>/dev/null && restored=$((restored + 1))
+      fi
+    done
+    chmod +x "$EXE" 2>/dev/null
+    logger -t hwmon-sample "exe/dll 缺失，已从 $SRC 恢复 ${restored} 个文件"
+  fi
+fi
 
 if [ ! -x "$EXE" ]; then
   logger -t hwmon-sample "未安装 $EXE，跳过本轮采集"

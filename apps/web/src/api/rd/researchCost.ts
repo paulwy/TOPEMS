@@ -24,7 +24,8 @@ export interface ResearchCost {
   project_id: string;
   category: string;
   sub_category: string;
-  amount: number;
+  /** 金额：出参为 Decimal 字符串（numeric(18,4)），入参 number/字符串双收 */
+  amount: string | number;
   currency: string;
   description?: string | null;
   cost_date: string;
@@ -41,7 +42,8 @@ export interface CreateResearchCostRequest {
   project_id: string;
   category: string;
   sub_category: string;
-  amount: number;
+  /** 金额：入参 number/字符串双收（后端 Decimal） */
+  amount: string | number;
   currency?: string;
   description?: string;
   /** RFC3339，缺省后端取当前时间 */
@@ -56,7 +58,8 @@ export interface CreateResearchCostRequest {
 export interface UpdateResearchCostRequest {
   category?: string;
   sub_category?: string;
-  amount?: number;
+  /** 金额：入参 number/字符串双收（后端 Decimal） */
+  amount?: string | number;
   currency?: string;
   description?: string;
   cost_date?: string;

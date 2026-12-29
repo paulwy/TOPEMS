@@ -121,9 +121,7 @@ const GisContent: React.FC = () => {
 
     return (
       <Box sx={{ overflowX: 'auto' }}>
-        <table
-          style={{ width: '100%', fontSize: designTokens.typography.fontSize.scale['0.875rem'] }}
-        >
+        <table style={{ width: '100%', fontSize: designTokens.typography.fontSize.sm }}>
           <thead>
             <tr style={{ backgroundColor: 'var(--surface-2)' }}>
               {type === 'devicePoints' && (
@@ -433,7 +431,7 @@ const GisContent: React.FC = () => {
                     style={{
                       padding: `${designTokens.spacing.md} ${designTokens.spacing.md}px`,
                       fontFamily: 'monospace',
-                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                      fontSize: designTokens.typography.fontSize.xs,
                     }}
                   >
                     {item.latitude?.toFixed(4)}, {item.longitude?.toFixed(4)}
@@ -465,7 +463,7 @@ const GisContent: React.FC = () => {
                     style={{
                       padding: `${designTokens.spacing.md} ${designTokens.spacing.md}px`,
                       fontFamily: 'monospace',
-                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                      fontSize: designTokens.typography.fontSize.xs,
                     }}
                   >
                     {item.start_point
@@ -476,7 +474,7 @@ const GisContent: React.FC = () => {
                     style={{
                       padding: `${designTokens.spacing.md} ${designTokens.spacing.md}px`,
                       fontFamily: 'monospace',
-                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                      fontSize: designTokens.typography.fontSize.xs,
                     }}
                   >
                     {item.end_point
@@ -515,7 +513,7 @@ const GisContent: React.FC = () => {
                     style={{
                       padding: `${designTokens.spacing.md} ${designTokens.spacing.md}px`,
                       fontFamily: 'monospace',
-                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                      fontSize: designTokens.typography.fontSize.xs,
                     }}
                   >
                     {item.latitude?.toFixed(4)}, {item.longitude?.toFixed(4)}
@@ -698,7 +696,7 @@ const GisContent: React.FC = () => {
               >
                 <Typography
                   sx={{
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                     fontWeight: 500,
                   }}
                 >
@@ -755,7 +753,7 @@ const GisContent: React.FC = () => {
               sx={{
                 borderRadius: 'var(--radius-md, 8px)',
                 p: 4,
-                boxShadow: designTokens.shadows.xs,
+                boxShadow: 'var(--elevation-card)',
                 border: 1,
                 borderColor: 'grey.100',
               }}
@@ -797,7 +795,7 @@ const GisContent: React.FC = () => {
               sx={{
                 borderRadius: 'var(--radius-md, 8px)',
                 p: 4,
-                boxShadow: designTokens.shadows.xs,
+                boxShadow: 'var(--elevation-card)',
                 border: 1,
                 borderColor: 'grey.100',
               }}
@@ -839,7 +837,7 @@ const GisContent: React.FC = () => {
               sx={{
                 borderRadius: 'var(--radius-md, 8px)',
                 p: 4,
-                boxShadow: designTokens.shadows.xs,
+                boxShadow: 'var(--elevation-card)',
                 border: 1,
                 borderColor: 'grey.100',
               }}
@@ -881,7 +879,7 @@ const GisContent: React.FC = () => {
               sx={{
                 borderRadius: 'var(--radius-md, 8px)',
                 p: 4,
-                boxShadow: designTokens.shadows.xs,
+                boxShadow: 'var(--elevation-card)',
                 border: 1,
                 borderColor: 'grey.100',
               }}
@@ -923,7 +921,7 @@ const GisContent: React.FC = () => {
               sx={{
                 borderRadius: 'var(--radius-md, 8px)',
                 p: 4,
-                boxShadow: designTokens.shadows.xs,
+                boxShadow: 'var(--elevation-card)',
                 border: 1,
                 borderColor: 'grey.100',
               }}
@@ -965,7 +963,7 @@ const GisContent: React.FC = () => {
               sx={{
                 borderRadius: 'var(--radius-md, 8px)',
                 p: 4,
-                boxShadow: designTokens.shadows.xs,
+                boxShadow: 'var(--elevation-card)',
                 border: 1,
                 borderColor: 'grey.100',
               }}
@@ -1008,7 +1006,7 @@ const GisContent: React.FC = () => {
           <Paper
             sx={{
               borderRadius: 'var(--radius-md, 8px)',
-              boxShadow: designTokens.shadows.xs,
+              boxShadow: 'var(--elevation-card)',
               border: 1,
               borderColor: 'grey.100',
               overflow: 'hidden',
@@ -1032,7 +1030,7 @@ const GisContent: React.FC = () => {
                     gap: 2,
                     px: 20,
                     py: 12,
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                     fontWeight: 500,
                     whiteSpace: 'nowrap',
                     color:
