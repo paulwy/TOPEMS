@@ -116,6 +116,9 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /usr/bin/systemctl	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh
 /usr/local/bin/systemctl-audit.sh	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh
 /usr/local/bin/systemctl-audit-install.sh	all	b0897317d639fc4846518c9411a1523f745f07fc99a97aaa602714813d7445fe	ops/runner/systemctl-audit-install.sh
+# 2026-12-29 加：drift 工具自身纳管——此前不在基线，工具被改无法被自检发现；
+# 同时修掉 --local 退出码漏算 UNREAD（文件在但取不到指纹时静默通过）。
+/usr/local/bin/systemd-drift.sh	all	fce3f0ae666f5d28e8f2fa7b8a05d1fb81c8227d0080b7c012d560a3f8cea688	ops/runner/systemd-drift.sh
 /mnt/c/ProgramData/topems/bin/wsl-keepalive.cmd	all	c65a744ee04b98f3e244dfe6b0c854f16b7cde4bd537cdbe902ed4cc4e58bb74	ops/runner/windows/shared/wsl-keepalive.cmd
 /mnt/c/ProgramData/topems/bin/wsl-keepalive-run.cmd	WS01,WS06,WS08,WS10	9ad4ffdf36c6ef413e8856ae7f416727d575fdcb631c759451a029ee7055d431	ops/runner/windows/shared/wsl-keepalive-run.cmd
 /mnt/c/ProgramData/topems/bin/wsl-idle-reload.ps1	WS03,WS04,WS07,WS08,WS10	1603591f84a1fdca903816dc7c9d2ccb127f6b5f27afe12f6b61fc5418578e10	ops/runner/windows/shared/wsl-idle-reload.ps1

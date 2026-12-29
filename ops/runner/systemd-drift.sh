@@ -153,7 +153,8 @@ if [ "$LOCAL" -eq 1 ]; then
 
   write_state "$MY_HOST" "$C_OK" "${#C_D[@]}" "$(( ${#C_M[@]} + ${#C_U[@]} ))" "${#C_E[@]}"
   report_host "$MY_HOST"
-  nb=$(( ${#C_D[@]} + ${#C_M[@]} + ${#C_E[@]} ))
+  # UNREAD 也是异常：文件在但取不到指纹同样要计入退出码，否则单台自检静默通过
+  nb=$(( ${#C_D[@]} + ${#C_M[@]} + ${#C_U[@]} + ${#C_E[@]} ))
   [ "$nb" -gt 0 ] && exit 1
   exit 0
 fi
