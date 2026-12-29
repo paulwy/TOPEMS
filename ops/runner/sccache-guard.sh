@@ -55,6 +55,11 @@ mk_wrapper() { # $1=wrapper 路径  $2=真实二进制路径
     'fi' \
     "export SCCACHE_DIR=$CACHE_DIR" \
     "export SCCACHE_CACHE_SIZE=$CACHE_SIZE" \
+    '# 2026-12-29 加：server 默认 SCCACHE_IDLE_TIMEOUT=600s，空闲 10 分钟就自己退出。' \
+    '# 退出若落在 job 的非编译阶段，同一 job 下一次编译会拿到「server looks like it' \
+    '# shut down unexpectedly」并退化为本地编译（12-28 全池冷编的残留形态）。' \
+    '# 0 = 永不因空闲退出；停 server 仍然只由人来做（与 --stop-server 口径一致）。' \
+    'export SCCACHE_IDLE_TIMEOUT=0' \
     '# 共用 server 不允许被单个 job 停掉（会连带打断同宿主其它 lane 的在编任务）' \
     'for a in "$@"; do [ "$a" = "--stop-server" ] && exit 0; done' \
     '# topems-no-jobserver' \
@@ -90,6 +95,9 @@ is_wrapped() { # $1=wrapper 路径
   # 判成「已归位」而永不重写，换机/重装后这层防护就静默丢失（判据不升级等于没改，同
   # 2026-12-27 jobserver 那次）。
   grep -q '拒绝以 root 运行' "$1" 2>/dev/null || return 1
+  # 2026-12-29 加：空闲不退出也进「已归位」口径。缺这条的话存量壳永远满足前几条，
+  # timer 每分钟跑也不会把 idle 退出修掉（判据不升级等于没改，同 12-27/12-28 两次）。
+  grep -q 'SCCACHE_IDLE_TIMEOUT=0' "$1" 2>/dev/null || return 1
   return 0
 }
 
@@ -105,7 +113,7 @@ ensure_server() {
   ss -ltn 2>/dev/null | grep -q ':4226' && return 0
   RUNNER_USER="${SCCACHE_GUARD_USER:-tykj}"
   id "$RUNNER_USER" >/dev/null 2>&1 || return 0
-  if runuser -u "$RUNNER_USER" -- env SCCACHE_DIR="$CACHE_DIR" SCCACHE_CACHE_SIZE="$CACHE_SIZE"        /usr/local/bin/sccache --start-server >/dev/null 2>&1; then
+  if runuser -u "$RUNNER_USER" -- env SCCACHE_DIR="$CACHE_DIR" SCCACHE_CACHE_SIZE="$CACHE_SIZE" SCCACHE_IDLE_TIMEOUT=0        /usr/local/bin/sccache --start-server >/dev/null 2>&1; then
     sleep 1
     if ss -ltn 2>/dev/null | grep -q ':4226'; then
       logger -t sccache-guard "server 不在（127.0.0.1:4226 无监听），已以 ${RUNNER_USER} 拉起 dir=${CACHE_DIR}"
