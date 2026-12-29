@@ -105,7 +105,7 @@ pub fn create_routes() -> Router<AppState> {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:reconciliation:write"])),
-    path = "/reconciliation/sessions",
+    path = "/api/finance/reconciliation/sessions",
     responses(
         (status = 200, description = "成功"),
         (status = 201, description = "创建成功"),
@@ -230,7 +230,7 @@ pub async fn list_sessions_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:reconciliation:write"])),
-    path = "/reconciliation/sessions/{session_id}/items/import",
+    path = "/api/finance/reconciliation/sessions/{session_id}/items/import",
     responses(
         (status = 200, description = "成功"),
         (status = 201, description = "创建成功"),
@@ -339,7 +339,7 @@ pub async fn complete_session_handler(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["finance:reconciliation:read"])),
-    path = "/reconciliation/sessions/{session_id}/items",
+    path = "/api/finance/reconciliation/sessions/{session_id}/items",
     responses(
         (status = 200, description = "成功"),
         (status = 400, description = "请求参数错误"),
@@ -430,7 +430,7 @@ pub async fn get_summary_handler(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:reconciliation:write"])),
-    path = "/reconciliation/items/{item_id}/diff",
+    path = "/api/finance/reconciliation/items/{item_id}/diff",
     responses(
         (status = 200, description = "成功"),
         (status = 400, description = "请求参数错误"),
@@ -608,7 +608,7 @@ async fn create_ticket_for_reconciliation(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:reconciliation:write"])),
-    path = "/reconciliation/items/diff/batch",
+    path = "/api/finance/reconciliation/items/diff/batch",
     responses(
         (status = 200, description = "成功"),
         (status = 201, description = "创建成功"),
@@ -903,11 +903,19 @@ mod tests {
         let (read, write) = recon_route_blocks(src);
         let anns = recon_annotations(src);
 
-        // 注解写的是对外路径（部分带 /api/finance 前缀），Router 里是服务内相对路径
+        // 注解统一写对外路径（必须带 /api/finance 前缀，本文件不再允许服务内相对写法）；
+        // Router 里是服务内相对路径，比对前去掉前缀。缺前缀直接判为坏注解。
+        let mut prefix_problems: Vec<String> = Vec::new();
         let mut by_route: Vec<((String, String), String)> = anns
             .iter()
             .map(|(v, p, c)| {
-                let rel = p.strip_prefix("/api/finance").unwrap_or(p).to_string();
+                let rel = match p.strip_prefix("/api/finance/") {
+                    Some(rest) => format!("/{rest}"),
+                    None => {
+                        prefix_problems.push(format!("{v} {p}: 注解 path 缺 /api/finance/ 前缀"));
+                        p.clone()
+                    }
+                };
                 ((v.clone(), rel), c.clone())
             })
             .collect();
@@ -920,7 +928,7 @@ mod tests {
             "同一 method+path 出现多条注解: {by_route:?}"
         );
 
-        let mut problems: Vec<String> = Vec::new();
+        let mut problems: Vec<String> = prefix_problems;
         let check_gate = |routes: &[(String, String)], want: &str, problems: &mut Vec<String>| {
             for (verb, path) in routes {
                 match by_route.iter().find(|((v, p), _)| v == verb && p == path) {
