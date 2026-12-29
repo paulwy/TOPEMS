@@ -119,7 +119,7 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /usr/local/bin/systemctl-audit-install.sh	all	b0897317d639fc4846518c9411a1523f745f07fc99a97aaa602714813d7445fe	ops/runner/systemctl-audit-install.sh
 # 2026-12-29 加：drift 工具自身纳管——此前不在基线，工具被改无法被自检发现；
 # 同时修掉 --local 退出码漏算 UNREAD（文件在但取不到指纹时静默通过）。
-/usr/local/bin/systemd-drift.sh	all	1a5c1518a488f01f113222df4f0dd7c64b6f2b420466231f81c35b464a1ffdad	ops/runner/systemd-drift.sh
+/usr/local/bin/systemd-drift.sh	all	6d936670fdbe7f42a91191988c79cae9791dd41c86d16f52f852ca4bfe6c1dd8	ops/runner/systemd-drift.sh
 /usr/local/bin/systemd-apply.sh	all	8855e8dc355f2d3db5a414273581dfaf9dbefc61623320db9241c7a4f2941d21	ops/runner/systemd-apply.sh
 /mnt/c/ProgramData/topems/bin/wsl-keepalive.cmd	all	c65a744ee04b98f3e244dfe6b0c854f16b7cde4bd537cdbe902ed4cc4e58bb74	ops/runner/windows/shared/wsl-keepalive.cmd
 /mnt/c/ProgramData/topems/bin/wsl-keepalive-run.cmd	WS01,WS06,WS08,WS10	9ad4ffdf36c6ef413e8856ae7f416727d575fdcb631c759451a029ee7055d431	ops/runner/windows/shared/wsl-keepalive-run.cmd
@@ -144,6 +144,6 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /mnt/c/ProgramData/topems/tools/ws03-sshd-audit.ps1	WS03	13d9fb3a08b922de4552db8c7d61799de17fd52afce9e5f61aefb099c069f837	ops/runner/windows/WS03/ws03-sshd-audit.ps1
 /mnt/c/ProgramData/topems/tools/ws03-sshd-harvest.ps1	WS03	bcfe07a91dff7435a44762bc7ed3b9006da8d1cab05c9af3585b50c12dd19872	ops/runner/windows/WS03/ws03-sshd-harvest.ps1
 /mnt/c/ProgramData/topems/bin/host-drain.ps1	all	0552715cd918afbef8a264df495e267c265c1216ec777a54c49989039d712a7a	ops/runner/windows/shared/host-drain.ps1
-/usr/local/bin/ssh-key-baseline.sh	WS04	0922739185244e4183b0b37884412386acf93dfc090da24251fb314d7335962f	ops/runner/ssh-key-baseline.sh
+/usr/local/bin/ssh-key-baseline.sh	WS04	6f0e3e92e8e0591adc95c029844be6d2ecd9cb8208c11c0af6a26cd4d74446a3	ops/runner/ssh-key-baseline.sh
 /etc/topems/admin-authorized-keys.tsv	WS04	2a5ccc687e88407fb459dda4584072029d84b6f107fcb810e25619feb90b1d4a	ops/ssh/admin-authorized-keys.tsv
 /mnt/c/ProgramData/ssh/ca_topems.pub	WS03	4ebab26659c9a34508d71eb986b41ae1e15eecf52beab9f51cf199da8b173019	ops/ssh/ca-topems.pub
