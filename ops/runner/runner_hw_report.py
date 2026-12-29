@@ -240,7 +240,15 @@ def _is_vmmem_cache(data):
         tail += "，vmmem %.1fGB" % vmmem
     tail += "）"
     if vmmem is not None and vmmem / total >= RAM_VMMEM_RATIO:
-        return True, tail
+        # 2026-12-29 owner 拍板 A（#2521）：注释宣称的第二道保护必须真的生效——只有
+        # host free + vmmem 仍过半（说明大头确实被 vmmem 占着、free 低只是表象）才按缓存处理。
+        # 否则「占比到 30% 就给降级」会把真实内存短缺静默降级成附注。
+        if free is None:
+            return True, tail + "，free 缺失，仅按 vmmem 占比判定"
+        if (free + vmmem) >= total / 2.0:
+            return True, tail
+        return False, tail + "，free+vmmem=%.1fGB 未过半数（<%.1fGB），按真实内存短缺处理" % (
+            free + vmmem, total / 2.0)
     return False, tail
 
 

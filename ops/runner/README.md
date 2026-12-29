@@ -159,7 +159,8 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
   vmmem 63.9GB / WSL MemAvailable 53GB）。`runner_hw_report.py` 遇 `ram_low` 时补一次 WSL
   `/proc/meminfo` 的 `MemAvailable` 与 `/proc/pressure/memory` 的 PSI，**以 PSI 为主判据**：
   `PSI some avg10 ≥ 5.0` 判真实压力（异常）；`MemAvailable ≥ 8GB`、或（`PSI some avg10 < 1.0`
-  且 `MemAvailable ≥ 2GB`）降级为附注；其余判异常。取不到 WSL 读数时仍用「vmmem 占宿主 ≥30%」兜底。
+  且 `MemAvailable ≥ 2GB`）降级为附注；其余判异常。取不到 WSL 读数时用 vmmem 兜底，兜底判据是**两个条件同时成立**——vmmem 占宿主 ≥30% **且**
+  `host free + vmmem` 仍过半数（只到 30% 就降级会把真实内存短缺静默成附注）。
   读数按 `WSL_DISTRO` 显式 `-d` 取（WS03/WS07 是 `Ubuntu-26.04`，其余 `Ubuntu`），且当 System32
   `wsl.exe` 回的不是预期内容时自动改用 AppX `C:\Program Files\WSL\wsl.exe`（WS01 非交互会话
   只回本地化报错）。该模块部署位置不变（WS04 `/home/tykj/bin/runner_hw_report.py`）。
