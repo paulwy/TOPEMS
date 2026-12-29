@@ -122,4 +122,32 @@ WS04 的 `/home/tykj/.ssh` 里除 `id_ws_pool` 外还有 `id_ed25519_topems`、`
 | WS04 侧 | `id_ca_topems`(私) 与 `.pub` 移入 `/root/archive/ssh-ca-20261229/ws04-ca-retired/`；`/home/tykj/.ssh` 内已无 `id_ca_*` |
 | 清单 | `systemd-manifest.tsv` 新增 `/mnt/c/ProgramData/ssh/ca_topems.pub`（hosts=WS03，源 `ops/ssh/ca-topems.pub`）；`ssh-key-baseline.sh` 行 sha 随 `CA_FP` 变更同步 |
 | **仍未验证** | 新 CA 的正向签发—登录链路：私钥只在 mini，需在 mini 签一张证书并登录 WS03 一次，之后补 `Id=4` 新指纹证据 |
-| 后续（评审建议，记一笔） | `ca_topems.pub` 的 ACL（SYSTEM + Administrators）未纳入断言，建议后续巡检补一条 ACL 断言 |
+| ACL 断言 | 已由 #2491 落地（判据与实测见 §十）；本行原写「未纳入断言、建议后续补」，已过期——避免后来者照它重做一遍 |
+
+## 十、ACL 断言（2026-12-29 补充）
+
+`ssh-key-baseline.sh` 第三段把 `administrators_authorized_keys`（全台）与 `ca_topems.pub`（仅灰度台）的 DACL 纳入比对，采集走 SDDL（`(Get-Acl …).Sddl`），不做文本 ACL 解析——SDDL 里主体是 `SY`/`BA`/`AU` 固定别名、权限是 `FA`/`0x…` 掩码，不受系统语言本地化影响，且 `D:PAI` 直接给出「DACL 是否受保护」。
+
+四条判据与对应结果：
+
+| 判据 | 不合格结果 |
+| --- | --- |
+| DACL 受保护（`D:P…`，无继承） | `ACL_DRIFT  … 的 DACL 未受保护（存在继承）` |
+| 无 Deny、无仅继承 ACE | `ACL_DRIFT  … 存在非 Allow ACE` / `存在继承/仅继承 ACE` |
+| `SY` 与 `BA` 各一条 `FA`（FullControl） | `ACL_WEAK  … 缺 SYSTEM(SY) / Administrators(BA) 的 FullControl` |
+| 其他主体不带写权限 | `ACL_DRIFT  … 给非特权主体 AU 带写权限` |
+
+补充：读权限不判（`AU` 的 `0x1200a9`、`FR` 这类通过）；`ca_topems.pub` 的「该不该存在」仍由 CA 面（`CA_MISSING`/`CA_EXTRA`）负责，ACL 面只管「存在时权限对不对」。基线形态（WS03 实测）：
+
+```
+ca_topems.pub                  O:BAG:S-1-5-21-…-513D:PAI(A;;FA;;;SY)(A;;FA;;;BA)
+administrators_authorized_keys O:BAG:S-1-5-21-…-513D:PAI(A;;FA;;;SY)(A;;FA;;;BA)
+```
+
+这两条即 `icacls <文件> /inheritance:r /grant:r "SYSTEM:(F)" "Administrators:(F)"` 后的形态。
+
+验证（2026-12-29 16:45，跑在 WS04，脚本为 main 版 `09227391…`）：
+
+- 单测 `judge_acl`（纯函数，喂合成 SDDL）：真实 `D:PAI(A;;FA;;;SY)(A;;FA;;;BA)` → `ok`；改 `D:AI` → `ACL_DRIFT 未受保护`；加 `(D;;FA;;;AU)` → `ACL_DRIFT 非 Allow ACE`；加 `(A;ID;FA;;;AU)` → `ACL_DRIFT 继承/仅继承 ACE`；`SY` 权限换 `0x1301bf` → `ACL_WEAK 不是 FullControl`；删 BA → `ACL_WEAK 缺 BA`；加 `(A;;FA;;;AU)` → `ACL_DRIFT 给非特权主体 AU 带写权限`；加 `(A;;FR;;;AU)` → `ok`（读不判）；`ABSENT` → `ACL_ABSENT`；空串 → `ACL_UNREAD`。
+- 现场负向（不碰真实 ak）：WS03 上复制 ak 成 `C:\Windows\Temp\ak_test` 并 `icacls … /grant '*S-1-5-11:(W)'`，SDDL 变 `D:AI(A;;0x100116;;;AU)(A;ID;FA;;;BA)(A;ID;FA;;;SY)`；把脚本副本的 `AK` 指向该文件跑 `--host WS03` → `acl=bad`、`ACL_DRIFT … DACL 未受保护（存在继承）`、`acl_bad=1`；删副本后用正式脚本复跑恢复 `acl=ok`。
+- 八台全量：`acl_ok=8 acl_bad=0`，与 `ca_ok=8 ca_bad=0`、`ok=32 drift=0` 同一次运行。
