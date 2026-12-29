@@ -124,7 +124,7 @@ const ProfileShortcuts: React.FC<ProfileShortcutsProps> = ({ profile }) => {
                 p: 2,
                 borderRadius: 'var(--radius-sm, 4px)',
                 cursor: 'pointer',
-                transition: 'all 0.2s',
+                transition: 'all var(--duration-normal)',
                 border: 2,
                 borderColor: isSelected ? 'primary.main' : 'transparent',
                 bgcolor: isSelected ? 'primary.50' : 'grey.100',

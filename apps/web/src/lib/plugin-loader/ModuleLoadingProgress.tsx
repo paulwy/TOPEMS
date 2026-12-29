@@ -90,7 +90,7 @@ export const ModuleLoadingProgress: React.FC<ModuleLoadingProgressProps> = ({
             strokeDasharray={circumference}
             strokeDashoffset={strokeDashoffset}
             style={{
-              transition: 'stroke-dashoffset 0.3s ease',
+              transition: 'stroke-dashoffset var(--duration-slow) ease',
             }}
           />
         </svg>

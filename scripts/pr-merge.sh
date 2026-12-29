@@ -2,6 +2,8 @@
 # 合并闸门：拒绝「零审批」「存在未解决 CHANGES_REQUESTED」「CI 红」「CI 未完成且本地等价门禁未过」的 PR 进入 main。
 # 用法：scripts/pr-merge.sh <PR号> [--squash|--merge|--rebase] [--repo owner/name] [--require-ci] [--allow-local-gates] [--check-only]
 #       scripts/pr-merge.sh <PR号> --ci-state [--from-file <check-runs.json>]   # 只输出 CI 判定，不做任何合并动作
+#       scripts/pr-merge.sh 0 --selftest   # 离线夹具自证：PR 号位必须先传占位 0，--selftest 不能放首位
+#                                          # （首位会被 $1 当 PR 号消费，裸跑 --selftest 会走进联网分支 404）
 # 紧急放行（三道闸缺一不可）：
 #   TOPEMS_MERGE_BYPASS="原因（≥10 字）" TOPEMS_ALLOW_RULESET_BYPASS=1 scripts/pr-merge.sh <PR号> --admin
 #   1) 规则集豁免通路默认关闭，必须显式 TOPEMS_ALLOW_RULESET_BYPASS=1；
@@ -16,7 +18,7 @@
 #   - cancelled 全部已完成、无红，但存在 conclusion=cancelled → **未判定，不是红**
 #               （runner 掉线/重启/被并发组掐掉整轮时，GitHub 把整轮记成 cancelled，
 #                `gh pr checks` 把它显示成 fail；据此判红会让同一 sha 永久卡在「已判不合入」）
-#   - green     全部完成且绿，且 required context（默认 ci-fast，可被 TOPEMS_REQUIRED_CONTEXTS 覆盖）
+#   - green     全部完成且绿，且 required context（默认 ci-fast + Heavy Verdict，可被 TOPEMS_REQUIRED_CONTEXTS 覆盖）
 #               真的跑过并成功 → 放行
 #   - infra-red 全绿，但 required context（默认 ci-fast）上挂着 title=infra-red 的注解：
 #              那是「因基础设施故障放行、门禁在本 commit 上没有结论」的自述。绿 ≠ 跑过，
@@ -94,7 +96,14 @@ required_contexts() {
     fi
   fi
   if [[ -z "$prot" ]]; then
-    echo "ci-fast"
+    # 回落清单（本地口径）。**与平台实测一致**：平台的必过集合有两处来源，
+    #   · ruleset `main-protect`：`ci-fast`（一条）；
+    #   · legacy branch protection：`ci-fast` + `Heavy Verdict · 长跑汇总`（两条，2026-12-27 实测）。
+    # GitHub 对两处同时生效，effective = 并集 = 本条清单，所以「平台只需要 ci-fast」是误判：
+    # 2026-12-27 #2273 现场，ci-fast 已 success、ruleset 也全过，`PUT /pulls/2273/merge` 仍回
+    # `the base branch policy prohibits the merge`，读 legacy protection 才看到缺 Heavy Verdict。
+    # 结论：别把回落清单按 ruleset 减配——那样脚本会比平台宽，合到一半被服务端拒。
+    printf '%s\n' "ci-fast" "Heavy Verdict · 长跑汇总"
   else
     printf '%s\n' "$prot"
   fi
@@ -312,6 +321,14 @@ ruleset_next_actors() { # ruleset_next_actors on|off <current_actors_json> [<sna
   esac
 }
 
+# 逐账号取「最后一条实质评审」的 jq 口径（live 路径与 --selftest 共用同一份，避免自证测的不是线上那段）。
+# 关键点：**COMMENTED 不是撤销信号**。GitHub 的 reviewDecision 里一条评论不撤销更早的 APPROVED，
+# 但「取最后一条 review」的写法会让任何后续评论把审批清空——2026-12-26 #2194 现场：
+# topmap163 23:31 APPROVED，23:59 车道守望自动评论（COMMENTED），PR 页面仍是 APPROVED、
+# 43 项全绿、mergeable=MERGEABLE，脚本却判「零审批」拒绝合并。撤销审批只能靠
+# CHANGES_REQUESTED 或 dismiss，评论不算。因此先剔除 COMMENTED 再取最后一条。
+REVIEW_LAST_JQ='[.[] | select(.state != "COMMENTED") | {login:.user.login, state:.state, at:.submitted_at}] | group_by(.login) | map(sort_by(.at) | last)'
+
 if [[ "$SELFTEST" -eq 1 ]]; then
   # 反证九条：cancelled 不得判红、真红不得被 cancelled 掩盖、pending 优先于 cancelled、超时算红、
   # 空集不算绿、全绿放行、读不到 check-run 算 error 而非 empty、
@@ -366,6 +383,24 @@ if [[ "$SELFTEST" -eq 1 ]]; then
     '[{"id":4243,"name":"ci-fast","status":"completed","conclusion":"success"}]'
   st_case "注解读不到算 error" error \
     '[{"id":9999,"name":"ci-fast","status":"completed","conclusion":"success"}]'
+  # 2026-12-26 #2194 现场：GitHub 侧 required 除 ci-fast 还有 Heavy Verdict，脚本侧要同口径，
+  # 否则「闸门通过」之后被合并 API 拒（脚本与平台判定必须一致，不能靠人肉再试一次）。
+  TOPEMS_REQUIRED_CONTEXTS="ci-fast,Heavy Verdict · 长跑汇总"
+  st_case "缺 Heavy Verdict 不算绿" incomplete \
+    '[{"name":"ci-fast","status":"completed","conclusion":"success"},{"name":"Rust Tests","status":"completed","conclusion":"success"}]' \
+    "Heavy Verdict · 长跑汇总"
+  st_case "Heavy Verdict 绿才放行" green \
+    '[{"name":"ci-fast","status":"completed","conclusion":"success"},{"name":"Heavy Verdict · 长跑汇总","status":"completed","conclusion":"success"}]'
+  TOPEMS_REQUIRED_CONTEXTS="ci-fast"
+  # 读不到保护规则时的回落清单（本机 topmap163 读 legacy protection 恒 404）
+  unset TOPEMS_REQUIRED_CONTEXTS
+  st_dflt=$(REPO=fixture required_contexts | paste -sd, -)
+  if [[ "$st_dflt" == "ci-fast,Heavy Verdict · 长跑汇总" ]]; then
+    printf '  ✓ %-28s → %s\n' "回落清单（本地严于平台：平台现仅 ci-fast）" "$st_dflt"
+  else
+    printf '  ✗ %-28s → %s（期望 ci-fast,Heavy Verdict · 长跑汇总）\n' "回落清单（本地严于平台：平台现仅 ci-fast）" "$st_dflt"; ST_FAIL=1
+  fi
+  TOPEMS_REQUIRED_CONTEXTS="ci-fast"
   # 放行门禁的收紧判据（非绿态默认拒绝，本地替代要显式开关 + 满 60 分钟）
   st_gate() {  # st_gate <名称> <期望 pass|deny> <ALLOW_LOCAL> <AGE_MIN> [REQUIRE_CI]
     ALLOW_LOCAL="$3"; CI_AGE_MIN="$4"; REQUIRE_CI="${5:-0}"
@@ -441,11 +476,35 @@ if [[ "$SELFTEST" -eq 1 ]]; then
   if ruleset_next_actors off '[]' '' >/dev/null 2>&1; then rc_nosnap=0; else rc_nosnap=$?; fi
   st_rs "off 无快照必须拒绝" fail "$rc_nosnap" "3"
 
+  # 评审口径自证：COMMENTED 不得撤销审批，CHANGES_REQUESTED 必须保留阻塞语义。
+  # 夹具直接过线上那段 REVIEW_LAST_JQ，输出固定成 "A=<审批人> B=<阻塞人>" 再比对。
+  st_rv() { # st_rv <名称> <期望> <reviews json>
+    local name="$1" want="$2" got
+    got=$(printf '%s' "$3" | jq -rc "$REVIEW_LAST_JQ"' | "A=\(map(select(.state=="APPROVED")|.login)|sort|join(",")) B=\(map(select(.state=="CHANGES_REQUESTED")|.login)|sort|join(","))"')
+    if [[ "$got" == "$want" ]]; then
+      echo "  [ok]   ${name}：$got"
+    else
+      echo "  [FAIL] ${name}：${got}（期望 ${want}）" >&2; ST_FAIL=1
+    fi
+  }
+  st_rv "批准后被自动评论 -> 审批保留" "A=topmap163 B=" \
+    '[{"user":{"login":"topmap163"},"state":"APPROVED","submitted_at":"2026-12-26T00:31:19Z"},{"user":{"login":"topmap163"},"state":"COMMENTED","submitted_at":"2026-12-26T00:59:38Z"}]'
+  st_rv "同一人批准后 CR -> 审批撤销、阻塞生效" "A= B=topmap163" \
+    '[{"user":{"login":"topmap163"},"state":"APPROVED","submitted_at":"2026-12-26T00:31:19Z"},{"user":{"login":"topmap163"},"state":"CHANGES_REQUESTED","submitted_at":"2026-12-26T00:40:00Z"}]'
+  st_rv "一人批准、另一人 CR -> 两者各自成立" "A=topmap163 B=hbtykj" \
+    '[{"user":{"login":"topmap163"},"state":"APPROVED","submitted_at":"2026-12-26T00:31:19Z"},{"user":{"login":"hbtykj"},"state":"CHANGES_REQUESTED","submitted_at":"2026-12-26T00:40:00Z"}]'
+  st_rv "先 CR 后批准 -> 审批（CR 已解除）" "A=topmap163 B=" \
+    '[{"user":{"login":"topmap163"},"state":"CHANGES_REQUESTED","submitted_at":"2026-12-26T00:10:00Z"},{"user":{"login":"topmap163"},"state":"APPROVED","submitted_at":"2026-12-26T00:20:00Z"}]'
+  st_rv "只有评论 -> 零审批" "A= B=" \
+    '[{"user":{"login":"topmap163"},"state":"COMMENTED","submitted_at":"2026-12-26T00:59:38Z"}]'
+  st_rv "一人批准另一人评论 -> 审批保留" "A=topmap163 B=" \
+    '[{"user":{"login":"topmap163"},"state":"APPROVED","submitted_at":"2026-12-26T00:11:00Z"},{"user":{"login":"sqchc2"},"state":"COMMENTED","submitted_at":"2026-12-26T00:20:00Z"}]'
+
   if [[ "$ST_FAIL" -ne 0 ]]; then
-    echo "SELFTEST FAIL：CI 判据、放行门禁、审批别名集、独立评审集或规则集通路不成立" >&2
+    echo "SELFTEST FAIL：CI 判据、放行门禁、审批别名集、独立评审集、评审口径或规则集通路不成立" >&2
     exit 1
   fi
-  echo "SELFTEST PASS：33 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / 缺 required / required skipped / error / infra-red 3 条 + 放行门禁 5 条 + 审批别名集 6 条（3 空集 + 3 非空集回归） + 独立评审集 5 条（3 空集 + 2 非空集回归） + 规则集通路 5 条）"
+  echo "SELFTEST PASS：42 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / 缺 required / required skipped / error / infra-red 3 条 + 放行门禁 5 条 + 审批别名集 6 条（3 空集 + 3 非空集回归） + 独立评审集 5 条（3 空集 + 2 非空集回归） + 评审口径 6 条（评论不撤审批 / 同人 CR 撤销 / 双人各自成立 / CR 后批准 / 只有评论 / 他人评论） + required 回落清单 3 条（缺 Heavy Verdict / 齐了放行 / 回落口径） + 规则集通路 5 条）"
   exit 0
 fi
 
@@ -462,9 +521,9 @@ if [[ "$PR_STATE" != "open" ]]; then
   exit 0
 fi
 
-# 按登录名取各自最新一条 review，判断是否存在「有审批、且无更晚的 CHANGES_REQUESTED」
+# 按登录名取各自最新一条**实质**评审（跳过 COMMENTED），判断是否存在「有审批、且无更晚的 CHANGES_REQUESTED」
 VERDICT=$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" \
-  --jq '[.[] | {login:.user.login, state:.state, at:.submitted_at}] | group_by(.login) | map(sort_by(.at) | last)')
+  --jq "$REVIEW_LAST_JQ")
 
 APPROVERS=$(echo "$VERDICT" | jq -r '[.[] | select(.state=="APPROVED") | .login] | join(",")')
 BLOCKERS=$(echo "$VERDICT" | jq -r '[.[] | select(.state=="CHANGES_REQUESTED") | .login] | join(",")')
@@ -488,10 +547,16 @@ if [[ -n "$SELF_APPROVE" ]]; then
   echo "✗ 作者本人审批（${AUTHOR}），不得自审自合" >&2; FAIL=1; FAIL_KIND=review
 fi
 # 本段只在「作者属同人别名集」时执行。当前别名集为空（四账号皆独立），本段不触发；
-# 将来用 TOPEMS_SELF_ACCOUNTS 登记同人账号后才生效。非别名集作者的 PR，脚本对独立
-# 评审不做额外判定，平台侧 require_code_owner_reviews 按 .github/CODEOWNERS 的路径
-# owner 集合兜——作者本人批准不计，须由该路径 owner 中的他人批准。走 §bypass 双锁并
-# 回填台账时，不要因为这里没报错就认为评审已满足。
+# 将来用 TOPEMS_SELF_ACCOUNTS 登记同人账号后才生效。
+#
+# 2026-12-26 明确边界（#2033 TODO 的收口口径）：非别名集作者不是「免检」——
+#   上面的零审批（APPROVERS 为空）、未解决 CHANGES_REQUESTED、作者自批三条判据**无条件**判，
+#   集外作者一样适用（sqchc2 有写权限，自批仍会被 self-approve 拦下）。
+#   本段缺的只是「独立评审」这一维，而它在别名集为空时语义为空：作者自己不是批准人时，
+#   任何批准人都相对作者独立，无需再判。集外作者与台账/审计的关系由
+#   scripts/ci/merge-audit-criteria.mjs 的 zero-approval / self-only 分支兜（夹具
+#   「空集 · 集外作者零审批」「空集 · 集外作者自批」已覆盖）。
+# 走 §bypass 双锁并回填台账时，不要因为这里没报错就认为评审已满足。
 if in_alias "$AUTHOR"; then
   ALIAS_APPROVER=$(alias_approver "$APPROVERS")
   if [[ -n "$ALIAS_APPROVER" ]]; then

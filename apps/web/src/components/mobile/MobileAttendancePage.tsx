@@ -459,7 +459,7 @@ const MobileAttendancePage: React.FC = () => {
         sx={{
           '& .MuiTab-root': {
             minHeight: 44,
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
           },
         }}
       >
@@ -525,7 +525,7 @@ const MobileAttendancePage: React.FC = () => {
                         ? alpha(theme.palette.common.white, 0.18)
                         : 'action.disabledBackground',
                       cursor: checkingIn ? 'not-allowed' : 'pointer',
-                      transition: 'transform 0.2s',
+                      transition: 'transform var(--duration-normal)',
                       '&:active': {
                         transform: 'scale(0.95)',
                       },
@@ -837,7 +837,7 @@ const MobileAttendancePage: React.FC = () => {
                                 color='primary'
                                 sx={{
                                   height: 22,
-                                  fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                                  fontSize: designTokens.typography.fontSize.xs,
                                 }}
                               />
                               <Chip
@@ -850,7 +850,7 @@ const MobileAttendancePage: React.FC = () => {
                                 }
                                 sx={{
                                   height: 22,
-                                  fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                                  fontSize: designTokens.typography.fontSize.xs,
                                 }}
                               />
                             </Box>

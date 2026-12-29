@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -410,7 +411,7 @@ export default function OrderFulfillmentDialog({
                     <TableCell>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12, whiteSpace: 'nowrap' }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs, whiteSpace: 'nowrap' }}
                       >
                         {row.poNo}
                       </Typography>
@@ -428,7 +429,11 @@ export default function OrderFulfillmentDialog({
                         {row.supplierName ?? '-'}
                       </Typography>
                     </TableCell>
-                    <TableCell sx={{ whiteSpace: 'nowrap', fontSize: 12 }}>{row.status}</TableCell>
+                    <TableCell
+                      sx={{ whiteSpace: 'nowrap', fontSize: designTokens.typography.fontSize.xs }}
+                    >
+                      {row.status}
+                    </TableCell>
                     <TableCell
                       align='right'
                       sx={{ whiteSpace: 'nowrap' }}

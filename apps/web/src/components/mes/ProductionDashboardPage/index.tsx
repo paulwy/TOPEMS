@@ -412,10 +412,6 @@ export const ProductionDashboardPage: React.FC = () => {
                       ? 'error.main'
                       : 'success.main',
                 animation: refreshStatus === 'loading' ? 'pulse 1.2s ease-in-out infinite' : 'none',
-                '@keyframes pulse': {
-                  '0%, 100%': { opacity: 1 },
-                  '50%': { opacity: 0.4 },
-                },
               }}
             />
             <Typography
@@ -468,10 +464,6 @@ export const ProductionDashboardPage: React.FC = () => {
                 sx={{
                   color: 'warning.main',
                   animation: 'spin 2s linear infinite',
-                  '@keyframes spin': {
-                    from: { transform: 'rotate(0deg)' },
-                    to: { transform: 'rotate(360deg)' },
-                  },
                 }}
               />
             ) : (

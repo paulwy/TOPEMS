@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -142,7 +143,7 @@ export default function SupplierFreezeCostDialog({
             <Typography
               variant='caption'
               color='text.secondary'
-              sx={{ fontSize: 11 }}
+              sx={{ fontSize: 'var(--type-xs)' }}
             >
               {t('scm.freeze_cost.k18', {
                 high: summary?.highCount ?? 0,
@@ -164,14 +165,14 @@ export default function SupplierFreezeCostDialog({
             <Typography
               variant='h6'
               noWrap
-              sx={{ fontSize: 16 }}
+              sx={{ fontSize: designTokens.typography.fontSize.base }}
             >
               {formatMoney(summary?.blockedAmount ?? 0)}
             </Typography>
             <Typography
               variant='caption'
               color='text.secondary'
-              sx={{ fontSize: 11 }}
+              sx={{ fontSize: 'var(--type-xs)' }}
             >
               {t('scm.freeze_cost.k19', { n: summary?.blockedEvents ?? 0 })}
             </Typography>
@@ -189,14 +190,14 @@ export default function SupplierFreezeCostDialog({
             <Typography
               variant='h6'
               noWrap
-              sx={{ fontSize: 16 }}
+              sx={{ fontSize: designTokens.typography.fontSize.base }}
             >
               {formatMoney(summary?.switchedAmount ?? 0)}
             </Typography>
             <Typography
               variant='caption'
               color='text.secondary'
-              sx={{ fontSize: 11 }}
+              sx={{ fontSize: 'var(--type-xs)' }}
             >
               {t('scm.freeze_cost.k20', { n: summary?.switchedOrders ?? 0 })}
             </Typography>
@@ -214,14 +215,14 @@ export default function SupplierFreezeCostDialog({
             <Typography
               variant='h6'
               noWrap
-              sx={{ fontSize: 16, color: 'error.main' }}
+              sx={{ fontSize: designTokens.typography.fontSize.base, color: 'error.main' }}
             >
               {formatMoney(summary?.totalExposure ?? 0)}
             </Typography>
             <Typography
               variant='caption'
               color='text.secondary'
-              sx={{ fontSize: 11 }}
+              sx={{ fontSize: 'var(--type-xs)' }}
             >
               {t('scm.freeze_cost.k21', {
                 n: summary?.inflightOrders ?? 0,
@@ -312,12 +313,12 @@ export default function SupplierFreezeCostDialog({
                           size='small'
                           color={levelColor(row.costLevel)}
                           label={t(levelKey(row.costLevel))}
-                          sx={{ width: 'fit-content', height: 20, fontSize: 11 }}
+                          sx={{ width: 'fit-content', height: 20, fontSize: 'var(--type-xs)' }}
                         />
                         <Typography
                           variant='body2'
                           sx={{
-                            fontSize: 12,
+                            fontSize: designTokens.typography.fontSize.xs,
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
@@ -332,7 +333,11 @@ export default function SupplierFreezeCostDialog({
                       {row.action === 'release' ? (
                         <Button
                           size='small'
-                          sx={{ fontSize: 12, minWidth: 0, px: 0.6 }}
+                          sx={{
+                            fontSize: designTokens.typography.fontSize.xs,
+                            minWidth: 0,
+                            px: 0.6,
+                          }}
                           onClick={() => onAct?.(row.supplierId, 'release')}
                         >
                           {t('scm.freeze_cost.k23')}
@@ -341,7 +346,11 @@ export default function SupplierFreezeCostDialog({
                         <Button
                           size='small'
                           color='warning'
-                          sx={{ fontSize: 12, minWidth: 0, px: 0.6 }}
+                          sx={{
+                            fontSize: designTokens.typography.fontSize.xs,
+                            minWidth: 0,
+                            px: 0.6,
+                          }}
                           onClick={() => onAct?.(row.supplierId, 'switch')}
                         >
                           {t('scm.freeze_cost.k24')}
@@ -350,7 +359,7 @@ export default function SupplierFreezeCostDialog({
                         <Typography
                           variant='caption'
                           color='text.secondary'
-                          sx={{ fontSize: 11 }}
+                          sx={{ fontSize: 'var(--type-xs)' }}
                         >
                           {t('scm.freeze_cost.k25')}
                         </Typography>
@@ -359,7 +368,7 @@ export default function SupplierFreezeCostDialog({
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                       >
                         {row.frozenDays}
                       </Typography>
@@ -367,14 +376,14 @@ export default function SupplierFreezeCostDialog({
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                       >
                         {row.blockedEvents}
                       </Typography>
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ fontSize: 11 }}
+                        sx={{ fontSize: 'var(--type-xs)' }}
                       >
                         {formatMoney(row.blockedAmount)}
                       </Typography>
@@ -382,14 +391,14 @@ export default function SupplierFreezeCostDialog({
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                       >
                         {row.switchedOrders}
                       </Typography>
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ fontSize: 11 }}
+                        sx={{ fontSize: 'var(--type-xs)' }}
                       >
                         {row.switchedOrders > 0 ? formatMoney(row.switchedAmount) : '-'}
                       </Typography>
@@ -397,14 +406,14 @@ export default function SupplierFreezeCostDialog({
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                       >
                         {row.inflightOrders}
                       </Typography>
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ fontSize: 11 }}
+                        sx={{ fontSize: 'var(--type-xs)' }}
                       >
                         {formatMoney(row.inflightAmount)}
                       </Typography>
@@ -412,7 +421,7 @@ export default function SupplierFreezeCostDialog({
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12, fontWeight: 600 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs, fontWeight: 600 }}
                         noWrap
                       >
                         {formatMoney(row.exposure)}

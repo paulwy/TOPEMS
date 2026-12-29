@@ -2,6 +2,7 @@ import { designTokens } from '@topems/tokens';
 import { iconSm, iconMd } from '../sharedStyles';
 import React, { useState, useCallback } from 'react';
 import type { BoxProps } from '@mui/material';
+import { SkeletonBlock } from '../common/SkeletonPrimitives';
 import {
   Box,
   Paper,
@@ -12,7 +13,6 @@ import {
   Tooltip,
   Avatar,
   Badge,
-  Skeleton,
   useTheme,
 } from '@mui/material';
 import i18n from '@/i18n';
@@ -267,7 +267,7 @@ export const TimelinePageTemplate: React.FC<TimelinePageTemplateProps> = ({
                   borderRadius: 'var(--radius-md, 8px)',
                   border: '1px solid',
                   borderColor: theme.palette.divider,
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                   outline: 'none',
                 } as React.CSSProperties
               }
@@ -590,11 +590,10 @@ export const TimelinePageTemplate: React.FC<TimelinePageTemplateProps> = ({
         <Box sx={{ p: 2 }}>
           {loading ? (
             Array.from({ length: 3 }).map((_, index) => (
-              <Skeleton
+              <SkeletonBlock
                 key={index}
-                variant='rectangular'
                 height={60}
-                sx={{ borderRadius: 'var(--radius-sm, 4px)', mb: 1 }}
+                sx={{ mb: 1 }}
               />
             ))
           ) : group.nodes.length === 0 ? (
@@ -638,11 +637,10 @@ export const TimelinePageTemplate: React.FC<TimelinePageTemplateProps> = ({
         <Box sx={{ p: 3 }}>
           {loading ? (
             Array.from({ length: 5 }).map((_, index) => (
-              <Skeleton
+              <SkeletonBlock
                 key={index}
-                variant='rectangular'
                 height={80}
-                sx={{ borderRadius: 'var(--radius-sm, 4px)', mb: 2 }}
+                sx={{ mb: 2 }}
               />
             ))
           ) : nodes.length === 0 ? (

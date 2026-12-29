@@ -1,0 +1,15 @@
+[Unit]
+Description=本地 codeload 镜像预热循环（每轮补齐 action 包）
+After=network-online.target nginx.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/codeload-warm.sh --loop /etc/codeload-mirror/warm-urls.txt
+Restart=always
+RestartSec=15
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

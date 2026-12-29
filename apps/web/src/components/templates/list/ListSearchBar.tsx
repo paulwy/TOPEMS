@@ -244,14 +244,12 @@ export const ListSearchBar: React.FC<ListSearchBarProps> = ({
               border: isActive
                 ? `1px solid ${designTokens.colors.primary.dark}`
                 : `1px solid ${designTokens.colors.grey['300']}`,
-              backgroundColor: isActive
-                ? designTokens.colors.primary[50]
-                : 'var(--color-surface-light, var(--color-surface-light))',
+              backgroundColor: isActive ? designTokens.colors.primary[50] : 'var(--surface-2)',
               cursor: 'pointer',
               fontSize: '12px',
               fontWeight: isActive ? 600 : 500,
               color: isActive ? designTokens.colors.primary.dark : 'var(--color-grey-800)',
-              transition: 'all 0.2s',
+              transition: 'all var(--duration-normal)',
             }}
           >
             {quickFilter.label}

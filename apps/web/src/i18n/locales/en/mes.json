@@ -1046,12 +1046,6 @@
       "k11": "Disabled",
       "k12": "Active"
     },
-    "wip_page": {
-      "k0": "Transfer",
-      "k1": "WIP Management",
-      "k2": "WIP Transfer",
-      "k3": "Cancel"
-    },
     "work_order_page": {
       "k6": "Suspend",
       "k10": "Work Order Management"

@@ -121,10 +121,10 @@ $line
 
 exec 9>/tmp/topems-lane-reconcile.lock; flock -n 9 || exit 0
 
-TARGETS="ws10:14 ws09:6 ws03:4 ws07:4"
+TARGETS="ws10:14 ws09:6 ws03:8 ws07:4"
 WATCH="ws04:9 ws06:2 ws08:2 ws01:1"
 KEY=/home/tykj/.ssh/id_ws_pool
-SSHO="-i $KEY -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o LogLevel=ERROR"
+SSHO="-i $KEY -o IdentitiesOnly=yes -o PubkeyAuthentication=yes -o PreferredAuthentications=publickey -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o LogLevel=ERROR"
 
 command -v gh >/dev/null 2>&1 || { say "$(hostname) 无 gh，仅监控模式，跳过（缺口请人工或主控处理）"; exit 0; }
 NAMES=$(gh api "repos/$REPO/actions/runners?per_page=100" --jq '.runners[].name' 2>/dev/null) || { say "gh api 失败，本轮跳过"; exit 1; }
@@ -165,9 +165,9 @@ nm=topems-\$H-\$(printf %02d \$i)
 cd "\$d" || { echo "DIR_MISSING"; exit 1; }
 sudo -n systemctl stop "\$u" 2>/dev/null
 sudo -n ./svc.sh uninstall >/dev/null 2>&1
-./config.sh remove --token "\$tok" >/dev/null 2>&1
+sudo -u tykj -H ./config.sh remove --token "\$tok" >/dev/null 2>&1
 rm -f .runner .credentials .credentials_rsaparams
-out=\$(./config.sh --unattended --url 'https://github.com/paulwy/TOPEMS' --token "\$tok" --name "\$nm" --labels "\$lbl" --work "_work-\$i" --replace 2>&1 | grep -aE 'Runner successfully added|Error|Failed|Cannot' | tail -2)
+out=\$(sudo -u tykj -H ./config.sh --unattended --url 'https://github.com/paulwy/TOPEMS' --token "\$tok" --name "\$nm" --labels "\$lbl" --work "_work-\$i" --replace 2>&1 | grep -aE 'Runner successfully added|Error|Failed|Cannot' | tail -2)
 echo "CONFIG=\$(printf '%s' "\$out" | tr '\n' ' ')"
 sudo -n ./svc.sh install tykj >/dev/null 2>&1
 sudo -n systemctl enable "\$u" >/dev/null 2>&1

@@ -187,7 +187,7 @@ pub async fn get_picking_list(
                 r#"
                 SELECT id, wave_pick_id, outbound_order_id, outbound_order_number,
                        material_code, material_name, location_id, location_code,
-                       planned_quantity, picked_quantity, status, remarks,
+                       planned_quantity::float8, picked_quantity::float8, status, remarks,
                        created_at, updated_at
                 FROM wms.wave_pick_items
                 WHERE deleted_at IS NULL

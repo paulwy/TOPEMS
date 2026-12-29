@@ -1,0 +1,11 @@
+[Unit]
+Description=Sample TOPEMS hardware temperatures every minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=5s
+Persistent=false
+Unit=topems-hwmon.service
+
+[Install]
+WantedBy=timers.target

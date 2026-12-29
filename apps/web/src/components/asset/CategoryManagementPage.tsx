@@ -14,7 +14,7 @@ import {
   useTheme,
 } from '@mui/material';
 import { Folder, FolderOpen, ChevronRight, ChevronDown } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import CrudPage from '@/components/templates/CrudPage';
@@ -26,13 +26,6 @@ import { PageContainer } from '@/components/common';
 import { designTokens } from '@/theme/tokens';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
-
-const baseAdapter = createCrudPageAdapter<AssetCategory, CreateAssetCategoryRequest>({
-  list: assetCategoryApi.list,
-  create: assetCategoryApi.create,
-  update: assetCategoryApi.update,
-  delete: assetCategoryApi.delete,
-});
 
 interface TreeNode {
   id: string;
@@ -131,12 +124,12 @@ const TreeItem: React.FC<{
                   (isExpanded ? (
                     <FolderOpen
                       size={14}
-                      style={{ color: isSelected ? 'var(--mui-palette-primary-main)' : undefined }}
+                      style={{ color: isSelected ? 'var(--color-primary-500)' : undefined }}
                     />
                   ) : (
                     <Folder
                       size={14}
-                      style={{ color: isSelected ? 'var(--mui-palette-primary-main)' : undefined }}
+                      style={{ color: isSelected ? 'var(--color-primary-500)' : undefined }}
                     />
                   ))}
                 <Typography
@@ -154,7 +147,7 @@ const TreeItem: React.FC<{
             slotProps={{
               secondary: {
                 variant: 'caption',
-                sx: { fontSize: designTokens.typography.fontSize.scale['0.75rem'] },
+                sx: { fontSize: designTokens.typography.fontSize.xs },
               },
             }}
           />
@@ -191,6 +184,7 @@ const TreeItem: React.FC<{
 export const CategoryManagementPage: React.FC = () => {
   const theme = useTheme();
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
@@ -199,6 +193,31 @@ export const CategoryManagementPage: React.FC = () => {
     queryFn: () => assetCategoryApi.listAll(),
     staleTime: 5 * 60 * 1000,
   });
+
+  // 分类树的 queryKey 与列表独立，增删改后必须显式失效，否则左树要等 staleTime 到期才更新
+  const baseAdapter = useMemo(() => {
+    const refreshTree = () =>
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AD_HOC.ASSET_CATEGORIES_BASE });
+
+    return createCrudPageAdapter<AssetCategory, CreateAssetCategoryRequest>({
+      list: assetCategoryApi.list,
+      create: async (payload) => {
+        const response = await assetCategoryApi.create(payload);
+        await refreshTree();
+        return response;
+      },
+      update: async (id, payload) => {
+        const response = await assetCategoryApi.update(id, payload);
+        await refreshTree();
+        return response;
+      },
+      delete: async (id) => {
+        const response = await assetCategoryApi.delete(id);
+        await refreshTree();
+        return response;
+      },
+    });
+  }, [queryClient]);
 
   const tree = useMemo(() => buildTree(categories), [categories]);
 
@@ -255,7 +274,7 @@ export const CategoryManagementPage: React.FC = () => {
             sx={{
               ml: 'auto',
               height: 20,
-              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+              fontSize: designTokens.typography.fontSize.xs,
             }}
           />
         </Box>
@@ -320,6 +339,8 @@ export const CategoryManagementPage: React.FC = () => {
           <CrudPage
             schema={assetCategorySchema}
             apiAdapter={baseAdapter}
+            // 左树选中节点后，右表只看该节点及其全部后代（后端 parent_id 子树筛选）
+            extraQueryParams={selectedCategoryId ? { parentId: selectedCategoryId } : undefined}
             breadcrumbs={[
               { label: t('asset:categorymanagement.breadcrumb_asset_management') },
               { label: t('asset:categorymanagement.breadcrumb_asset_category') },

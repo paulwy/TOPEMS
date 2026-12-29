@@ -637,7 +637,9 @@
       "k8": "Pending samples: ",
       "k9": "In-progress tasks: ",
       "k10": "Inspection workflow service is unavailable",
-      "k11": "Unable to load inspection workflow statistics. Please try again later."
+      "k11": "Unable to load inspection workflow statistics. Please try again later.",
+      "error_load_statistics": "Failed to load LIMS statistics, please retry later",
+      "retry": "Retry"
     },
     "lims_proficiency_testing_page": {
       "k6": "Unsatisfactory",

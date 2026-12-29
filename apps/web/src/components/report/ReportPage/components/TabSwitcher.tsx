@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import i18n from '@/i18n';
+import { designTokens } from '@topems/tokens';
 
 interface TabSwitcherProps {
   activeTab: 'reports' | 'templates';
@@ -22,7 +23,7 @@ const TabSwitcher: React.FC<TabSwitcherProps> = ({ activeTab, onTabChange, templ
           display: 'inline-flex',
           bgcolor: 'background.paper',
           borderRadius: 'var(--radius-lg, 12px)',
-          boxShadow: 1,
+          boxShadow: 'var(--elevation-card-flat)',
           p: 1,
         }}
       >

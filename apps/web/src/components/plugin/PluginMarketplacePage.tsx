@@ -106,8 +106,8 @@ const PluginCard: React.FC<PluginCardProps> = ({ plugin, healthStatus, onViewDet
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-        '&:hover': { boxShadow: 4 },
-        transition: 'box-shadow 0.3s ease',
+        '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
+        transition: 'box-shadow var(--duration-slow) ease',
         borderRadius: 'var(--radius-lg, 12px)',
       }}
     >
@@ -238,7 +238,13 @@ const PluginCard: React.FC<PluginCardProps> = ({ plugin, healthStatus, onViewDet
               disabled={isInstalling}
               startIcon={
                 isInstalling ? (
-                  <Loader2 sx={{ width: 16, height: 16, animation: 'spin 1s linear infinite' }} />
+                  <Loader2
+                    sx={{
+                      width: 16,
+                      height: 16,
+                      animation: 'spin var(--motion-spin) linear infinite',
+                    }}
+                  />
                 ) : (
                   <ShoppingCart sx={{ width: 16, height: 16 }} />
                 )
@@ -678,7 +684,11 @@ const PluginDetailModal: React.FC<{
                       <CheckCircle sx={{ width: 20, height: 20 }} />
                     ) : isInstalling ? (
                       <Loader2
-                        sx={{ width: 20, height: 20, animation: 'spin 1s linear infinite' }}
+                        sx={{
+                          width: 20,
+                          height: 20,
+                          animation: 'spin var(--motion-spin) linear infinite',
+                        }}
                       />
                     ) : (
                       <ShoppingCart sx={{ width: 20, height: 20 }} />
@@ -815,7 +825,9 @@ const PluginActionsCell: React.FC<{ plugin: Plugin; onViewDetails: () => void }>
           disabled={isInstalling}
           startIcon={
             isInstalling ? (
-              <Loader2 sx={{ width: 16, height: 16, animation: 'spin 1s linear infinite' }} />
+              <Loader2
+                sx={{ width: 16, height: 16, animation: 'spin var(--motion-spin) linear infinite' }}
+              />
             ) : (
               <ShoppingCart sx={{ width: 16, height: 16 }} />
             )
@@ -1174,8 +1186,8 @@ const PluginMarketplacePage: React.FC = () => {
               key={suite.id}
               sx={{
                 cursor: 'pointer',
-                '&:hover': { boxShadow: 4 },
-                transition: 'box-shadow 0.3s ease',
+                '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
+                transition: 'box-shadow var(--duration-slow) ease',
               }}
               onClick={() => setSelectedSuite(suite.code)}
             >

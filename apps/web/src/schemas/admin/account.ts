@@ -70,11 +70,11 @@ const renderBadge = (
   color: 'primary' | 'error' | 'success' | 'info' | 'warning' | 'default'
 ) => {
   const colorMap: Record<string, string> = {
-    primary: `var(--color-primary-main, ${designTokens.colors.primary.dark})`,
-    success: `var(--color-success-main, ${designTokens.colors.success.dark})`,
-    error: `var(--color-error-main, ${designTokens.colors.error['800']})`,
-    info: `var(--color-info-main, ${designTokens.colors.info[600]}`,
-    warning: `var(--color-warning-main, ${designTokens.colors.warning[500]}`,
+    primary: designTokens.colors.primary.dark,
+    success: designTokens.colors.success.dark,
+    error: designTokens.colors.error['800'],
+    info: designTokens.colors.info[600],
+    warning: designTokens.colors.warning[500],
     default: `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow}`,
   };
   const bgColorMap: Record<string, string> = {
@@ -92,7 +92,7 @@ const renderBadge = (
         display: 'inline-block',
         padding: `${designTokens.spacing.xs} 8px`,
         borderRadius: 'var(--radius-lg)',
-        fontSize: 12,
+        fontSize: designTokens.typography.fontSize.xs,
         fontWeight: 500,
         backgroundColor: bgColorMap[color],
         color: colorMap[color],
@@ -130,7 +130,7 @@ export const getAccountSchema = (): EntitySchema => ({
           {
             style: {
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             },
           },
           String(row.code || '')
@@ -215,12 +215,12 @@ export const getAccountSchema = (): EntitySchema => ({
               display: 'inline-block',
               padding: `${designTokens.spacing.xs} 8px`,
               borderRadius: 'var(--radius-lg)',
-              fontSize: 12,
+              fontSize: designTokens.typography.fontSize.xs,
               fontWeight: 500,
-              border: `1px solid ${isDetail ? `var(--color-primary-main, ${designTokens.colors.primary[700]}` : `var(--color-divider, ${designTokens.colors.action.selected}`}`,
+              border: `1px solid ${isDetail ? designTokens.colors.primary[700] : designTokens.colors.action.selected}`,
               backgroundColor: isDetail ? `var(--color-primary-lighter)` : 'transparent',
               color: isDetail
-                ? `var(--color-primary-main, ${designTokens.colors.primary.dark})`
+                ? designTokens.colors.primary.dark
                 : `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow}`,
             },
           },
@@ -237,7 +237,7 @@ export const getAccountSchema = (): EntitySchema => ({
       renderCell: (row: Record<string, unknown>, _index: number) => {
         const isActive = row.isactive !== false;
         const colorMap: Record<string, string> = {
-          success: `var(--color-success-main, ${designTokens.colors.success.dark})`,
+          success: designTokens.colors.success.dark,
           default: `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow}`,
         };
         const bgColorMap: Record<string, string> = {
@@ -253,7 +253,7 @@ export const getAccountSchema = (): EntitySchema => ({
               gap: 4,
               padding: `${designTokens.spacing.xs} 8px`,
               borderRadius: 'var(--radius-lg)',
-              fontSize: 12,
+              fontSize: designTokens.typography.fontSize.xs,
               fontWeight: 500,
               backgroundColor: bgColorMap[isActive ? 'success' : 'default'],
               color: colorMap[isActive ? 'success' : 'default'],

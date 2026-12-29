@@ -1,0 +1,8 @@
+[Unit]
+Description=TOPEMS runner hang watchdog
+After=network-online.target
+
+[Service]
+Environment=HOME=/root
+Type=oneshot
+ExecStart=/usr/local/sbin/topems-runner-watchdog.sh

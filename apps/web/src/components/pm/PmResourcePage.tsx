@@ -39,7 +39,7 @@ const StatCard: React.FC<StatCardProps> = ({
     sx={{
       bgcolor: 'background.paper',
       borderRadius: 'var(--radius-lg, 12px)',
-      boxShadow: 1,
+      boxShadow: 'var(--elevation-card-flat)',
       p: 3,
     }}
   >
@@ -52,7 +52,7 @@ const StatCard: React.FC<StatCardProps> = ({
       <Box>
         <Box
           sx={{
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
             color: 'text.secondary',
           }}
         >
@@ -60,7 +60,7 @@ const StatCard: React.FC<StatCardProps> = ({
         </Box>
         <Box
           sx={{
-            fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+            fontSize: designTokens.typography.fontSize['2xl'],
             fontWeight: 700,
             color: valueColor,
           }}
@@ -108,7 +108,7 @@ const PmResourcePage: React.FC = () => {
           const q = String(params.search).toLowerCase();
           items = items.filter(
             (r) =>
-              r.resource_id.toLowerCase().includes(q) ||
+              (r.resource_id ?? '').toLowerCase().includes(q) ||
               (r.resource_service?.toLowerCase().includes(q) ?? false) ||
               r.resource_type.toLowerCase().includes(q)
           );

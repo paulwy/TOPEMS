@@ -28,26 +28,6 @@
   "pages.mobile_attendance_page.k15": "days",
   "pages.mobile_attendance_page.k16": "to",
   "pages": {
-    "serial_number_page": {
-      "k1": "Non-Conforming",
-      "k15": "Tip",
-      "k0": "Qualified",
-      "k2": "Pending Inspection",
-      "k3": "Inspecting",
-      "k4": "Serial Number",
-      "k5": "Will Expire",
-      "k6": "Material Information",
-      "k7": "Quality Status",
-      "k8": "Warranty Period",
-      "k9": "Traceability",
-      "k10": "Traceability Information",
-      "k11": "Traceability Query failed",
-      "k12": "Traceability failed",
-      "k13": "None Method Get Traceability Record",
-      "k14": "Transfer",
-      "k16": "Transfer Feature Development Middle",
-      "k17": "Serial Number Management"
-    },
     "stock_take_page": {
       "k0": "Create failed",
       "k1": "Update failed",
@@ -726,10 +706,6 @@
       "2024_0": "2024Q1 quality assessment results"
     },
     "dashboard_page": {
-      "k20": "Tip",
-      "k23": "Tip",
-      "k26": "Tip",
-      "k29": "Tip",
       "k1": "Just Now",
       "k2": "System Action",
       "k3": "Good Morning",
@@ -748,13 +724,9 @@
       "k17": "All Task Completed, Maintain!",
       "k18": "Document Statistics",
       "k19": "Upload Document",
-      "k21": "Upload Document Feature Development Middle",
       "k22": "Create New Folder",
-      "k24": "Create New Folder Feature Development Middle",
       "k25": "Document Template",
-      "k27": "Document Template Feature Development Middle",
       "k28": "Recycle Bin",
-      "k30": "Recycle Bin Feature Development Middle",
       "k31": "Dashboard",
       "k32": "Recent Document",
       "k33": "Quick Action",
@@ -2246,6 +2218,7 @@
       "k19": "Action Log",
       "k20": "Create Inbound",
       "k21": "Approval Pass",
+      "receive_nothing_pending": "Nothing left to receive",
       "k1": "Created At {order.created_at.slice(0, 10)}"
     },
     "wms_inventory_movement_detail_page": {
@@ -2270,7 +2243,10 @@
       "k5": "Complete",
       "k6": "Outbound Progress",
       "k7": "Warehouse",
-      "k8": "Total Amount"
+      "k8": "Total Amount",
+      "ship_nothing_pending": "Nothing left to ship",
+      "approval_pending": "In Approval",
+      "approval_pending_tooltip": "Submitted by {v0}"
     },
     "wms_stock_take_detail_page": {
       "k0": "Inventory Loss(Loss)",
@@ -3298,10 +3274,6 @@
       "k16": "Qualified Count",
       "k17": "Nonconforming Count",
       "k18": "Average Pass Rate"
-    },
-    "wip_page": {
-      "k0": "At Product",
-      "k1": "Feature Development Middle..."
     },
     "work_order_page": {
       "k0": "Unknown Action:",
@@ -4638,6 +4610,13 @@
     "qms_cost_analysis_page": {
       "k0": "Compliance / Compliance Cost:{ratio}",
       "pf_1": "PAF Cost Structure(Pie Chart)"
+    },
+    "report_page": {
+      "error_load_templates": "Failed to load report templates, please retry later",
+      "service_unavailable": "Report service request failed, please retry later",
+      "retry": "Retry",
+      "error_load": "Failed to load reports",
+      "module_unclassified": "Unclassified"
     }
   },
   "pages.workflow_definitions_page.k3": "Version History",

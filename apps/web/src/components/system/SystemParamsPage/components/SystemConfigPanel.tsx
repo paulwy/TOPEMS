@@ -222,7 +222,7 @@ const SystemConfigPanel: React.FC<SystemConfigPanelProps> = ({
                     primary_color: e.target.value,
                   }))
                 }
-                placeholder='var(--color-fallback-ant-blue)'
+                placeholder='var(--color-blue-500)'
               />
             </Grid>
             <Grid
@@ -239,7 +239,7 @@ const SystemConfigPanel: React.FC<SystemConfigPanelProps> = ({
                     secondary_color: e.target.value,
                   }))
                 }
-                placeholder='var(--color-fallback-ant-purple)'
+                placeholder='var(--color-purple-500)'
               />
             </Grid>
             <Grid

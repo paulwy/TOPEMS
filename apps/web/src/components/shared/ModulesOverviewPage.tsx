@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Box,
@@ -29,7 +30,7 @@ const renderIcon = (iconName?: string, size = 26): React.ReactNode => {
   return (
     <Icon
       size={size}
-      style={{ color: 'var(--mui-palette-background-paper)' }}
+      style={{ color: 'var(--text-on-accent)' }}
     />
   );
 };
@@ -60,10 +61,11 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ card, onClick }) => {
         p: 2,
         borderRadius: 'var(--radius-lg, 12px)',
         cursor: 'pointer',
-        transition: 'transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out',
+        transition:
+          'transform var(--duration-normal) ease-in-out, box-shadow var(--duration-normal) ease-in-out',
         '&:hover': {
           transform: 'translateY(-2px)',
-          boxShadow: 3,
+          boxShadow: 'var(--elevation-card-hover)',
         },
         display: 'flex',
         flexDirection: 'column',
@@ -101,7 +103,7 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ card, onClick }) => {
       {/* English code */}
       <Typography
         sx={{
-          fontSize: 11,
+          fontSize: 'var(--type-xs)',
           color: 'text.disabled',
           textTransform: 'uppercase' as const,
           letterSpacing: 0.5,
@@ -125,7 +127,7 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ card, onClick }) => {
           label={card.status === 'beta' ? 'Beta' : 'New'}
           size='small'
           color={card.status === 'beta' ? 'warning' : 'primary'}
-          sx={{ mt: 0.5, height: 20, fontSize: 11 }}
+          sx={{ mt: 0.5, height: 20, fontSize: 'var(--type-xs)' }}
         />
       )}
 

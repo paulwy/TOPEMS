@@ -328,7 +328,8 @@ export const SearchResultList: React.FC<SearchResultListProps> = ({
                       '&.Mui-selected:hover': {
                         backgroundColor: alpha(theme.palette.primary.main, isDark ? 0.18 : 0.12),
                       },
-                      transition: 'background-color 0.15s ease, border-color 0.15s ease',
+                      transition:
+                        'background-color var(--duration-fast) ease, border-color var(--duration-fast) ease',
                     }}
                     role='option'
                     aria-selected={isSelected}
@@ -357,7 +358,7 @@ export const SearchResultList: React.FC<SearchResultListProps> = ({
                       }
                       sx={{
                         '& .MuiListItemText-primary': {
-                          fontSize: 13,
+                          fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
                           fontWeight: isSelected ? 600 : 500,
                           color: isSelected
                             ? isDark
@@ -366,7 +367,7 @@ export const SearchResultList: React.FC<SearchResultListProps> = ({
                             : undefined,
                         },
                         '& .MuiListItemText-secondary': {
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',

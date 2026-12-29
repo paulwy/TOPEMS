@@ -37,6 +37,7 @@ import type { EntitySchema, BatchActionConfig } from '@/schema-dsl';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import i18n from '@/i18n';
+import { designTokens } from '@topems/tokens';
 
 const BudgetManagementPage: React.FC = () => {
   const { t } = useTranslation();
@@ -274,7 +275,7 @@ const BudgetManagementPage: React.FC = () => {
       <Box
         sx={{
           bgcolor: 'background.paper',
-          boxShadow: 1,
+          boxShadow: 'var(--elevation-card-flat)',
           borderBottom: 1,
           borderColor: 'divider',
         }}

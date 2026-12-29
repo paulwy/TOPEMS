@@ -100,7 +100,7 @@ const MapLayers: React.FC<MapLayersProps> = ({
                     backgroundColor: 'background.paper',
                     padding: `${designTokens.spacing.sm} 12px`,
                     borderRadius: 'var(--radius-md, 8px)',
-                    boxShadow: designTokens.shadows.lg,
+                    boxShadow: 'var(--elevation-panel)',
                     minWidth: '120px',
                   }}
                 >
@@ -158,7 +158,7 @@ const MapLayers: React.FC<MapLayersProps> = ({
                 </MuiBox>
                 <MuiBox
                   sx={{
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                     color: 'text.secondary',
                   }}
                 >
@@ -184,7 +184,7 @@ const MapLayers: React.FC<MapLayersProps> = ({
                 {point.description && (
                   <MuiBox
                     sx={{
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'text.secondary',
                       borderTop: '1px solid var(--divider)',
                       paddingTop: 1,
@@ -204,7 +204,7 @@ const MapLayers: React.FC<MapLayersProps> = ({
                     '&:hover': {
                       backgroundColor: ct.info[50],
                     },
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                     padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
                   }}
                 >
@@ -246,7 +246,7 @@ const MapLayers: React.FC<MapLayersProps> = ({
                 </MuiBox>
                 <MuiBox
                   sx={{
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                     color: 'text.secondary',
                   }}
                 >
@@ -281,7 +281,7 @@ const MapLayers: React.FC<MapLayersProps> = ({
                     '&:hover': {
                       backgroundColor: ct.info[50],
                     },
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                     padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
                   }}
                 >

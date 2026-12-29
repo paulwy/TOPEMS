@@ -241,9 +241,10 @@ const ForgotPasswordPage: React.FC = () => {
           bgcolor: 'background.paper',
           backdropFilter: 'blur(20px)',
           borderRadius: 'var(--radius-lg, 12px)',
-          boxShadow: designTokens.shadows['2xl'],
+          // 登录卡是页面里唯一的独立浮层，按 dialog 档，不用卡片面
+          boxShadow: 'var(--elevation-dialog)',
           overflow: 'hidden',
-          animation: 'fadeInUp 0.5s ease-out',
+          animation: 'fadeInUp var(--duration-deliberate) ease-out',
         }}
       >
         <Box
@@ -544,7 +545,7 @@ const ForgotPasswordPage: React.FC = () => {
               sx={{
                 color: theme.palette.secondary[400],
                 '&:hover': { color: theme.palette.secondary[600] },
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 background: 'transparent',
                 fontWeight: 500,
               }}
@@ -554,19 +555,6 @@ const ForgotPasswordPage: React.FC = () => {
           </Box>
         </CardContent>
       </MuiCard>
-
-      <style>{`
-        @keyframes fadeInUp {
-          from {
-            opacity: 0;
-            transform: translateY(20px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-      `}</style>
     </AuthPageTemplate>
   );
 };

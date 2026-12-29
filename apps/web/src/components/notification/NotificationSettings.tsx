@@ -36,7 +36,7 @@ const NotificationSettings: React.FC = () => {
               width: 44,
               alignItems: 'center',
               borderRadius: 'var(--radius-full, 9999px)',
-              transition: 'background-color 0.15s',
+              transition: 'background-color var(--duration-fast)',
               backgroundColor: settings.enableDesktop
                 ? 'var(--accent-primary-active)'
                 : 'var(--surface-3)',
@@ -51,7 +51,7 @@ const NotificationSettings: React.FC = () => {
                 width: 16,
                 borderRadius: 'var(--radius-full)',
                 backgroundColor: 'var(--bg-elevated)',
-                transition: 'transform 0.15s',
+                transition: 'transform var(--duration-fast)',
                 transform: settings.enableDesktop ? 'translateX(20px)' : 'translateX(4px)',
               }}
             />
@@ -76,7 +76,7 @@ const NotificationSettings: React.FC = () => {
               width: 44,
               alignItems: 'center',
               borderRadius: 'var(--radius-full, 9999px)',
-              transition: 'background-color 0.15s',
+              transition: 'background-color var(--duration-fast)',
               backgroundColor: settings.enableSound
                 ? 'var(--accent-primary-active)'
                 : 'var(--surface-3)',
@@ -91,7 +91,7 @@ const NotificationSettings: React.FC = () => {
                 width: 16,
                 borderRadius: 'var(--radius-full)',
                 backgroundColor: 'var(--bg-elevated)',
-                transition: 'transform 0.15s',
+                transition: 'transform var(--duration-fast)',
                 transform: settings.enableSound ? 'translateX(20px)' : 'translateX(4px)',
               }}
             />
@@ -112,7 +112,7 @@ const NotificationSettings: React.FC = () => {
               width: 44,
               alignItems: 'center',
               borderRadius: 'var(--radius-full, 9999px)',
-              transition: 'background-color 0.15s',
+              transition: 'background-color var(--duration-fast)',
               backgroundColor: settings.enableMobilePush
                 ? 'var(--accent-primary-active)'
                 : 'var(--surface-3)',
@@ -127,7 +127,7 @@ const NotificationSettings: React.FC = () => {
                 width: 16,
                 borderRadius: 'var(--radius-full)',
                 backgroundColor: 'var(--bg-elevated)',
-                transition: 'transform 0.15s',
+                transition: 'transform var(--duration-fast)',
                 transform: settings.enableMobilePush ? 'translateX(20px)' : 'translateX(4px)',
               }}
             />
@@ -137,12 +137,12 @@ const NotificationSettings: React.FC = () => {
         <div
           style={{
             paddingTop: 'var(--space-3)',
-            borderTop: '1px solid var(--mui-palette-divider)',
+            borderTop: '1px solid var(--divider)',
           }}
         >
           <h5
             style={{
-              fontSize: 12,
+              fontSize: designTokens.typography.fontSize.xs,
               fontWeight: 500,
               color: 'var(--text-secondary)',
               marginBottom: 12,
@@ -174,7 +174,7 @@ const NotificationSettings: React.FC = () => {
                     width: 36,
                     alignItems: 'center',
                     borderRadius: 'var(--radius-full, 9999px)',
-                    transition: 'background-color 0.15s',
+                    transition: 'background-color var(--duration-fast)',
                     backgroundColor: enabled ? 'var(--accent-primary-active)' : 'var(--surface-3)',
                     border: 'none',
                     cursor: 'pointer',
@@ -187,7 +187,7 @@ const NotificationSettings: React.FC = () => {
                       width: 12,
                       borderRadius: 'var(--radius-full)',
                       backgroundColor: 'var(--bg-elevated)',
-                      transition: 'transform 0.15s',
+                      transition: 'transform var(--duration-fast)',
                       transform: enabled ? 'translateX(16px)' : 'translateX(4px)',
                     }}
                   />
@@ -200,7 +200,7 @@ const NotificationSettings: React.FC = () => {
         <div
           style={{
             paddingTop: 'var(--space-3)',
-            borderTop: '1px solid var(--mui-palette-divider)',
+            borderTop: '1px solid var(--divider)',
           }}
         >
           <div className={styles.il12}>
@@ -214,7 +214,7 @@ const NotificationSettings: React.FC = () => {
                 width: 36,
                 alignItems: 'center',
                 borderRadius: 'var(--radius-full, 9999px)',
-                transition: 'background-color 0.15s',
+                transition: 'background-color var(--duration-fast)',
                 backgroundColor: settings.quietHours.enabled
                   ? 'var(--accent-primary-active)'
                   : 'var(--surface-3)',
@@ -229,7 +229,7 @@ const NotificationSettings: React.FC = () => {
                   width: 12,
                   borderRadius: 'var(--radius-full)',
                   backgroundColor: 'var(--bg-elevated)',
-                  transition: 'transform 0.15s',
+                  transition: 'transform var(--duration-fast)',
                   transform: settings.quietHours.enabled ? 'translateX(16px)' : 'translateX(4px)',
                 }}
               />
@@ -245,7 +245,7 @@ const NotificationSettings: React.FC = () => {
                 style={{
                   flex: 1,
                   padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
-                  fontSize: 12,
+                  fontSize: designTokens.typography.fontSize.xs,
                   border: '1px solid var(--border-default)',
                   borderRadius: 'var(--radius-xl, 16px)',
                   outline: 'none',
@@ -259,7 +259,7 @@ const NotificationSettings: React.FC = () => {
                 style={{
                   flex: 1,
                   padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
-                  fontSize: 12,
+                  fontSize: designTokens.typography.fontSize.xs,
                   border: '1px solid var(--border-default)',
                   borderRadius: 'var(--radius-xl, 16px)',
                   outline: 'none',

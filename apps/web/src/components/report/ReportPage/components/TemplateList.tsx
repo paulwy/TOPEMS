@@ -5,6 +5,7 @@ import type { ReportTemplate, ReportTypeInfo } from '@/api/bi/report';
 import { getReportTypeName } from '@/components/report/ReportPageUtils';
 import i18n from '@/i18n';
 import { semanticTileSx } from '@/theme/semanticTile';
+import { designTokens } from '@topems/tokens';
 
 interface TemplateListProps {
   templates: ReportTemplate[];
@@ -50,7 +51,11 @@ const TemplateList: React.FC<TemplateListProps> = ({
       </Box>
 
       <Box
-        sx={{ bgcolor: 'background.paper', borderRadius: 'var(--radius-lg, 12px)', boxShadow: 1 }}
+        sx={{
+          bgcolor: 'background.paper',
+          borderRadius: 'var(--radius-lg, 12px)',
+          boxShadow: 'var(--elevation-card-flat)',
+        }}
       >
         {templates.length === 0 ? (
           <Box sx={{ p: 6, textAlign: 'center' }}>
@@ -138,7 +143,7 @@ const TemplateList: React.FC<TemplateListProps> = ({
                         display: 'flex',
                         alignItems: 'center',
                         gap: 3,
-                        fontSize: 14,
+                        fontSize: designTokens.typography.fontSize.sm,
                         color: 'grey.600',
                       }}
                     >

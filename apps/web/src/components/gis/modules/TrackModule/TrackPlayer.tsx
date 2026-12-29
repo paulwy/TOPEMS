@@ -93,7 +93,7 @@ const TrackPlayer: React.FC<TrackPlayerProps> = ({
         <Typography
           sx={{
             color: 'text.secondary',
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
           }}
         >
           {i18n.t('components.track_player.k0')}
@@ -105,7 +105,9 @@ const TrackPlayer: React.FC<TrackPlayerProps> = ({
   const progress = track.points.length > 1 ? (currentIndex / (track.points.length - 1)) * 100 : 0;
 
   return (
-    <Paper sx={{ borderRadius: 'var(--radius-md, 8px)', boxShadow: 2, p: 4 }}>
+    <Paper
+      sx={{ borderRadius: 'var(--radius-md, 8px)', boxShadow: 'var(--elevation-panel)', p: 4 }}
+    >
       {/* Track Info */}
       <Box sx={{ mb: 4 }}>
         <Typography
@@ -217,7 +219,7 @@ const TrackPlayer: React.FC<TrackPlayerProps> = ({
               sx={{
                 px: 2,
                 py: 1,
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 borderRadius: 'var(--radius-sm, 4px)',
                 bgcolor: playbackSpeed === speed ? 'primary.dark' : 'grey.100',
                 color:
@@ -292,7 +294,7 @@ const TrackPlayer: React.FC<TrackPlayerProps> = ({
           <Typography
             sx={{
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
               color: 'grey.700',
             }}
           >

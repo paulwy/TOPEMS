@@ -1,5 +1,6 @@
 import React from 'react';
-import { Box, Typography, Chip, Skeleton } from '@mui/material';
+import { Box, Typography, Chip } from '@mui/material';
+import { SkeletonAvatar } from './SkeletonPrimitives';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { Circle, CheckCircle, XCircle, Clock, AlertCircle, type LucideIcon } from 'lucide-react';
 import { designTokens } from '@topems/tokens';
@@ -119,17 +120,13 @@ export const Timeline: React.FC<TimelineProps> = ({
                 mb: 1,
                 cursor: onItemClick ? 'pointer' : 'default',
                 '&:hover': onItemClick
-                  ? { transform: 'scale(1.1)', transition: 'transform 0.2s' }
+                  ? { transform: 'scale(1.1)', transition: 'transform var(--duration-normal)' }
                   : {},
               }}
               onClick={() => onItemClick?.(item)}
             >
               {item.loading ? (
-                <Skeleton
-                  variant='circular'
-                  width={config.iconSize - 8}
-                  height={config.iconSize - 8}
-                />
+                <SkeletonAvatar size={config.iconSize - 8} />
               ) : (
                 item.icon ||
                 (() => {
@@ -222,17 +219,13 @@ export const Timeline: React.FC<TimelineProps> = ({
               zIndex: (theme) => theme.zIndex.raised,
               cursor: onItemClick ? 'pointer' : 'default',
               '&:hover': onItemClick
-                ? { transform: 'scale(1.1)', transition: 'transform 0.2s' }
+                ? { transform: 'scale(1.1)', transition: 'transform var(--duration-normal)' }
                 : {},
             }}
             onClick={() => onItemClick?.(item)}
           >
             {item.loading ? (
-              <Skeleton
-                variant='circular'
-                width={config.iconSize - 8}
-                height={config.iconSize - 8}
-              />
+              <SkeletonAvatar size={config.iconSize - 8} />
             ) : (
               item.icon ||
               (() => {

@@ -17,7 +17,7 @@ export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({ size = 'md' }) =
         style={{
           width: size === 'sm' ? 16 : size === 'md' ? 24 : 32,
           height: size === 'sm' ? 16 : size === 'md' ? 24 : 32,
-          animation: 'spin 1s linear infinite',
+          animation: 'spin var(--motion-spin) linear infinite',
         }}
       />
     </div>
@@ -70,7 +70,7 @@ export const SkeletonLoader: React.FC = () => {
   return (
     <div
       style={{
-        animation: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+        animation: 'pulse var(--motion-pulse) cubic-bezier(0.4, 0, 0.6, 1) infinite',
         backgroundColor: 'var(--mui-palette-action-hover)',
         borderRadius: '8px',
       }}

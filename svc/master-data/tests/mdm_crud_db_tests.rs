@@ -12,13 +12,15 @@
 //! 建 PgPool，quality_v51 handler 实际访问 `master_data.mdm_quality_rules` 等表），
 //! 因此文件名必须以 `_db_tests` 结尾，不能按「纯单测」处理。
 //!
-//! **文件名契约（2026-12-24）**：本文件的名字必须以 `_db_tests` 结尾。`ci-heavy.yml` 的
-//! `Rust Tests` 分两段跑：`Initialize test schema` 之前先用 `cargo nextest run -E "not test(/_db_tests/)"`
-//! 跑不依赖库的用例（这一段 `TEST_DATABASE_URL` 已经由首步写进 $GITHUB_ENV，但业务表还没回放），
-//! schema 回放之后才跑全量。原文件名 `mdm_crud_integration.rs` 不匹配 `_db_tests`，于是这 11 条
-//! 「接真表」的用例落进了无库阶段，首条 SQL 即 42P01 `relation "master_data.mdm_quality_rules" does not exist`，
-//! 把整条 `Rust Tests` 判红（2026-12-24 #2190 的 run 51554394692 实测：10663 过 / 11 红，全在本文件）。
-
+//! **执行时机契约（2026-12-25 口径）**：`ci-heavy.yml` 的 `Rust Tests` 分两段跑，
+//! `Initialize test schema` 之前只跑「不接库」的用例，过滤表达式为
+//! `(kind(lib) | kind(bin)) & not test(/_db_tests/)`：凡是 `tests/*.rs`（cargo target kind=test）
+//! 一律不在本段执行——按 target kind 判，不看文件名，所以本文件的 `_db_tests` 后缀不再是
+//! 「挡在无库段之外」的唯一手段，只作为 lib/bin 内模块名的判据保留。schema 回放之后才跑全量。
+//! 历史：原文件名 `mdm_crud_integration.rs` 时，旧的 `not test(/_db_tests/)` 既不匹配文件名、
+//! 又因为 `tests/*.rs` 被当作普通二进制而漏进来，11 条「接真表」用例在无库段首条 SQL 即 42P01
+//! `relation "master_data.mdm_quality_rules" does not exist`，把整条 `Rust Tests` 判红
+//! （2026-12-24 #2190 的 run 51554394692 实测：10663 过 / 11 红，全在本文件）。
 use std::sync::Arc;
 use std::time::Instant;
 

@@ -29,7 +29,7 @@ const EmptyFallback: React.FC<{ title?: string }> = ({ title }) => (
     style={{
       backgroundColor: 'var(--bg-elevated)',
       borderRadius: 'var(--radius-lg)',
-      boxShadow: designTokens.shadows.sm,
+      boxShadow: 'var(--elevation-card-flat)',
       padding: 6,
     }}
   >

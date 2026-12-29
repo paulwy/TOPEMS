@@ -53,35 +53,35 @@ WHERE NOT EXISTS (
 
 -- 1) 物料（5 种，库存条目外键引用）
 INSERT INTO erp.materials (code, name, unit, category, tenant_id)
-SELECT 'MAT-BRG-001', '主轴承 6205-2RS', '件', '标准件', '00000000-0000-0000-0000-000000000001'
+SELECT 'MAT-BRG-001', '主轴承 6205-2RS', '件', 'standard_part', '00000000-0000-0000-0000-000000000001'
 WHERE NOT EXISTS (
     SELECT 1 FROM erp.materials
     WHERE code = 'MAT-BRG-001' AND tenant_id = '00000000-0000-0000-0000-000000000001'
 );
 
 INSERT INTO erp.materials (code, name, unit, category, tenant_id)
-SELECT 'MAT-CAB-004', '控制线缆 4×1.5mm²', '米', '线缆', '00000000-0000-0000-0000-000000000001'
+SELECT 'MAT-CAB-004', '控制线缆 4×1.5mm²', '米', 'cable', '00000000-0000-0000-0000-000000000001'
 WHERE NOT EXISTS (
     SELECT 1 FROM erp.materials
     WHERE code = 'MAT-CAB-004' AND tenant_id = '00000000-0000-0000-0000-000000000001'
 );
 
 INSERT INTO erp.materials (code, name, unit, category, tenant_id)
-SELECT 'MAT-SHT-009', '机柜钣金壳体', '套', '结构件', '00000000-0000-0000-0000-000000000001'
+SELECT 'MAT-SHT-009', '机柜钣金壳体', '套', 'structural', '00000000-0000-0000-0000-000000000001'
 WHERE NOT EXISTS (
     SELECT 1 FROM erp.materials
     WHERE code = 'MAT-SHT-009' AND tenant_id = '00000000-0000-0000-0000-000000000001'
 );
 
 INSERT INTO erp.materials (code, name, unit, category, tenant_id)
-SELECT 'MAT-PLC-002', 'PLC 控制器 S7-1200', '台', '电气', '00000000-0000-0000-0000-000000000001'
+SELECT 'MAT-PLC-002', 'PLC 控制器 S7-1200', '台', 'electrical', '00000000-0000-0000-0000-000000000001'
 WHERE NOT EXISTS (
     SELECT 1 FROM erp.materials
     WHERE code = 'MAT-PLC-002' AND tenant_id = '00000000-0000-0000-0000-000000000001'
 );
 
 INSERT INTO erp.materials (code, name, unit, category, tenant_id)
-SELECT 'MAT-FLT-003', '液压油滤芯 HF-60', '只', '易耗件', '00000000-0000-0000-0000-000000000001'
+SELECT 'MAT-FLT-003', '液压油滤芯 HF-60', '只', 'consumable', '00000000-0000-0000-0000-000000000001'
 WHERE NOT EXISTS (
     SELECT 1 FROM erp.materials
     WHERE code = 'MAT-FLT-003' AND tenant_id = '00000000-0000-0000-0000-000000000001'

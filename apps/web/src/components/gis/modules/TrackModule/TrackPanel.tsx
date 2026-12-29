@@ -293,7 +293,7 @@ const TrackPanel: React.FC<TrackPanelProps> = ({ devicePoints, onClose }) => {
                   py: 8,
                   textAlign: 'center',
                   color: 'text.secondary',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {i18n.t('components.track_panel.k2')}
@@ -351,7 +351,7 @@ const TrackPanel: React.FC<TrackPanelProps> = ({ devicePoints, onClose }) => {
                   <table
                     style={{
                       width: '100%',
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                     }}
                   >
                     <thead
@@ -408,7 +408,7 @@ const TrackPanel: React.FC<TrackPanelProps> = ({ devicePoints, onClose }) => {
                       {currentTrack.points.slice(0, 50).map((point, index) => (
                         <tr
                           key={index}
-                          style={{ borderBottom: '1px solid var(--mui-palette-grey-100)' }}
+                          style={{ borderBottom: '1px solid var(--divider)' }}
                         >
                           <td
                             style={{
@@ -421,7 +421,7 @@ const TrackPanel: React.FC<TrackPanelProps> = ({ devicePoints, onClose }) => {
                           <td
                             style={{
                               padding: `${designTokens.spacing.sm}px 12px`,
-                              color: 'var(--mui-palette-text-secondary)',
+                              color: 'var(--text-secondary)',
                             }}
                           >
                             {new Date(point.timestamp).toLocaleTimeString()}
@@ -430,7 +430,7 @@ const TrackPanel: React.FC<TrackPanelProps> = ({ devicePoints, onClose }) => {
                             style={{
                               padding: `${designTokens.spacing.sm}px 12px`,
                               fontFamily: 'monospace',
-                              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                              fontSize: designTokens.typography.fontSize.xs,
                               color: theme.palette.text.secondary,
                             }}
                           >
@@ -439,7 +439,7 @@ const TrackPanel: React.FC<TrackPanelProps> = ({ devicePoints, onClose }) => {
                           <td
                             style={{
                               padding: `${designTokens.spacing.sm}px 12px`,
-                              color: 'var(--mui-palette-text-secondary)',
+                              color: 'var(--text-secondary)',
                             }}
                           >
                             {point.speed?.toFixed(1) || '-'} km/h
@@ -454,7 +454,7 @@ const TrackPanel: React.FC<TrackPanelProps> = ({ devicePoints, onClose }) => {
                         px: 3,
                         py: 2,
                         textAlign: 'center',
-                        fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                        fontSize: designTokens.typography.fontSize.xs,
                         color: 'text.secondary',
                         bgcolor: 'var(--surface-2)',
                       }}
@@ -483,7 +483,7 @@ const TrackPanel: React.FC<TrackPanelProps> = ({ devicePoints, onClose }) => {
                 <Typography
                   sx={{
                     color: 'text.secondary',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {i18n.t('components.track_panel.k7')}

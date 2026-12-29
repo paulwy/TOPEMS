@@ -134,7 +134,9 @@ const ReturnDetailPage: React.FC = () => {
         sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: 2 }}
       >
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.returnDetail.field_return_no')}
           </InputLabel>
           <Typography sx={{ fontWeight: 600, fontFamily: 'monospace', mt: 0.5 }}>
@@ -142,13 +144,17 @@ const ReturnDetailPage: React.FC = () => {
           </Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.returnDetail.field_customer_id')}
           </InputLabel>
           <Typography sx={{ fontFamily: 'monospace', mt: 0.5 }}>{record.customer_id}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.returnDetail.field_order_id')}
           </InputLabel>
           <Typography sx={{ fontFamily: 'monospace', mt: 0.5 }}>
@@ -156,25 +162,33 @@ const ReturnDetailPage: React.FC = () => {
           </Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.returnDetail.field_type')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{returnTypeLabelMap[record.return_type]}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.returnDetail.field_reason')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{record.reason}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.returnDetail.field_status')}
           </InputLabel>
           <Box sx={{ mt: 0.5 }}>{getStatusChip(record.status)}</Box>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.returnDetail.field_refund_amount')}
           </InputLabel>
           <Typography
@@ -188,7 +202,9 @@ const ReturnDetailPage: React.FC = () => {
           </Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.returnDetail.field_warehouse_id')}
           </InputLabel>
           <Typography sx={{ fontFamily: 'monospace', mt: 0.5 }}>
@@ -196,7 +212,9 @@ const ReturnDetailPage: React.FC = () => {
           </Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.returnDetail.field_ticket_id')}
           </InputLabel>
           <Typography sx={{ fontFamily: 'monospace', mt: 0.5 }}>
@@ -205,7 +223,9 @@ const ReturnDetailPage: React.FC = () => {
         </Box>
         {record.reason_detail && (
           <Box sx={{ gridColumn: 'span 3' }}>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {t('crm.returnDetail.field_reason_detail')}
             </InputLabel>
             <Typography sx={{ mt: 0.5, color: 'text.secondary' }}>
@@ -303,7 +323,7 @@ const ReturnDetailPage: React.FC = () => {
                 style={{
                   textAlign: 'left',
                   padding: `${designTokens.spacing.sm} 12px`,
-                  fontSize: 12,
+                  fontSize: designTokens.typography.fontSize.xs,
                   color: 'surface.400',
                 }}
               >
@@ -313,7 +333,7 @@ const ReturnDetailPage: React.FC = () => {
                 style={{
                   textAlign: 'right',
                   padding: `${designTokens.spacing.sm} 12px`,
-                  fontSize: 12,
+                  fontSize: designTokens.typography.fontSize.xs,
                   color: 'surface.400',
                 }}
               >
@@ -323,7 +343,7 @@ const ReturnDetailPage: React.FC = () => {
                 style={{
                   textAlign: 'right',
                   padding: `${designTokens.spacing.sm} 12px`,
-                  fontSize: 12,
+                  fontSize: designTokens.typography.fontSize.xs,
                   color: 'surface.400',
                 }}
               >
@@ -333,7 +353,7 @@ const ReturnDetailPage: React.FC = () => {
                 style={{
                   textAlign: 'right',
                   padding: `${designTokens.spacing.sm} 12px`,
-                  fontSize: 12,
+                  fontSize: designTokens.typography.fontSize.xs,
                   color: 'surface.400',
                 }}
               >
@@ -400,7 +420,9 @@ const ReturnDetailPage: React.FC = () => {
         sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: 2 }}
       >
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.returnDetail.field_refund_amount')}
           </InputLabel>
           <Typography sx={{ fontFamily: 'monospace', color: theme.palette.primary.main, mt: 0.5 }}>
@@ -408,7 +430,9 @@ const ReturnDetailPage: React.FC = () => {
           </Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.returnDetail.field_refund_status')}
           </InputLabel>
           <Chip
@@ -419,7 +443,9 @@ const ReturnDetailPage: React.FC = () => {
           />
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.returnDetail.field_refund_time')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatDateTime(financeStatus.refunded_at)}</Typography>
@@ -438,7 +464,9 @@ const ReturnDetailPage: React.FC = () => {
         sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)' }, gap: 2 }}
       >
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.returnDetail.field_received')}
           </InputLabel>
           <Chip
@@ -453,13 +481,17 @@ const ReturnDetailPage: React.FC = () => {
           />
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.returnDetail.field_received_time')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatDateTime(inventoryStatus.received_at)}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.returnDetail.field_warehouse_id')}
           </InputLabel>
           <Typography sx={{ fontFamily: 'monospace', mt: 0.5 }}>
@@ -467,7 +499,9 @@ const ReturnDetailPage: React.FC = () => {
           </Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.returnDetail.field_items_count')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{inventoryStatus.items_count}</Typography>

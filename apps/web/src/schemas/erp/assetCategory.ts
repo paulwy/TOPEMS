@@ -40,11 +40,11 @@ async function loadParentCategories(
   deps?: Record<string, unknown>
 ): Promise<{ value: string; label: string }[]> {
   try {
-    const response = await assetCategoryApi.list({ page_size: 1000 });
-    if (!response.success || !response.data?.items) {
+    // 必须走 listAll：后端 page_size 上限 100，单页请求在分类超过 100 条时会截断父级候选
+    const items = await assetCategoryApi.listAll();
+    if (items.length === 0) {
       return [];
     }
-    const items = response.data.items;
 
     const selfCode = typeof deps?.code === 'string' ? deps.code : '';
     const self = selfCode ? items.find((c) => c.code === selfCode) : undefined;

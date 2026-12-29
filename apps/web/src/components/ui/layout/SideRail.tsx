@@ -556,8 +556,10 @@ export const SideRail: React.FC<SideRailProps> = ({
                   {expanded && (
                     <span
                       style={{
-                        fontSize: 'var(--text-base)',
-                        fontWeight: showActive ? 'var(--font-semibold)' : 'var(--font-normal)',
+                        fontSize: 'var(--type-base)',
+                        fontWeight: showActive
+                          ? 'var(--font-weight-semibold)'
+                          : 'var(--font-weight-normal)',
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
@@ -584,7 +586,7 @@ export const SideRail: React.FC<SideRailProps> = ({
                       justifyContent: 'center',
                       fontFamily: 'var(--font-mono)',
                       fontSize: '10px',
-                      fontWeight: 'var(--font-bold)',
+                      fontWeight: 'var(--font-weight-bold)',
                       color: 'var(--text-inverse)',
                       backgroundColor: 'var(--error-500)',
                       borderRadius: 'var(--radius-full)',
@@ -635,8 +637,8 @@ export const SideRail: React.FC<SideRailProps> = ({
                                 border: 'none',
                                 borderRadius: 'var(--radius-sm)',
                                 color: 'var(--text-tertiary)',
-                                fontSize: 'var(--text-xs)',
-                                fontWeight: 'var(--font-medium)',
+                                fontSize: 'var(--type-xs)',
+                                fontWeight: 'var(--font-weight-medium)',
                                 letterSpacing: '0.04em',
                                 cursor: 'pointer',
                                 textAlign: 'left',
@@ -678,14 +680,14 @@ export const SideRail: React.FC<SideRailProps> = ({
                                         height: '36px',
                                         padding: '0 var(--space-3)',
                                         backgroundColor: showChildActive
-                                          ? 'var(--bg-hover)'
+                                          ? 'var(--surface-2)'
                                           : 'transparent',
                                         border: 'none',
                                         borderRadius: 'var(--radius-sm)',
                                         color: showChildActive
                                           ? 'var(--accent-primary-text)'
                                           : 'var(--text-secondary)',
-                                        fontSize: 'var(--text-sm)',
+                                        fontSize: 'var(--type-sm)',
                                         cursor: 'pointer',
                                         textAlign: 'left',
                                         transition: 'all var(--duration-fast) var(--ease-out)',
@@ -760,14 +762,14 @@ export const SideRail: React.FC<SideRailProps> = ({
                                               height: '32px',
                                               padding: '0 var(--space-3)',
                                               backgroundColor: isNavActive
-                                                ? 'var(--bg-hover)'
+                                                ? 'var(--surface-2)'
                                                 : 'transparent',
                                               border: 'none',
                                               borderRadius: 'var(--radius-sm)',
                                               color: isNavActive
                                                 ? 'var(--accent-primary-text)'
                                                 : 'var(--text-tertiary)',
-                                              fontSize: 'var(--text-xs)',
+                                              fontSize: 'var(--type-xs)',
                                               cursor: 'pointer',
                                               textAlign: 'left',
                                               transition:

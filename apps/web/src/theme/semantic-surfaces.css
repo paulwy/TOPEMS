@@ -8,16 +8,23 @@
  *   chunk 的路由上求值，变量未定义 → background-color 在计算值阶段失效，回落到
  *   初始值 transparent（不是回落成灰色），面板底色会直接消失。
  *
- *   因此把「被全局组件依赖」的表面色与渐变前景令牌提到这里，由 `src/index.css`
- *   在入口统一 import，保证任何路由下都有值。`redesign-tokens.css` 转而
- *   @import 本文件，避免两处各写一份、取值漂移。
+ *   因此把「被全局组件依赖」的令牌提到这里，由 `src/index.css` 在入口统一 import，
+ *   保证任何路由下都有值。`redesign-tokens.css` 转而 @import 本文件，避免两处各写
+ *   一份、取值漂移。
+ *
+ *   目前这里承载三类：
+ *     1. 表面层（--surface-*）与渐变色块前景；
+ *     2. 主题翻转色：文本 / 描边 / 背景 / 语义状态色；
+ *     3. 阴影与层级（--elevation-*、--shadow-side/-topbar）+ 字体阶梯 + 布局尺寸 + z 层。
+ *   第 2、3 类原先只写在 `redesign-tokens.css` 里，导致「访问过 redesign 页面才生效」，
+ *   同一组件在不同路由上文字/描边/投影取值不一致，2026-12-27 迁入这里。
  *
  * ⚠ 改取值时同时看 `theme.ts` 里 MUI palette 的 background.paper / default，
  *   两边视觉要对得上（暗色 #111113 系，亮色 #ffffff 系）。
  */
 
 :root {
-  /* 表面层：1=卡片 2=面板 3=更高一层 4=浮层 */
+  /* ── 1. 表面层：1=卡片 2=面板 3=更高一层 4=浮层 ── */
   --surface-1: #111113;
   --surface-2: #1a1a1d;
   --surface-3: #232326;
@@ -27,12 +34,183 @@
   --surface-on-accent: rgba(255, 255, 255, 0.14);
   --text-on-accent-muted: rgba(255, 255, 255, 0.86);
 
+  /* ── 2. 主题翻转色：背景 / 描边 / 文本 ── */
+  --bg-primary: #09090b;
+  --bg-elevated: #111113;
+
+  --border-default: #27272a;
+  --border-active: #52525b;
+  --divider: rgba(255, 255, 255, 0.08);
+
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-tertiary: #8f8f99;
+  --text-disabled: #52525b;
+  --text-inverse: #09090b;
+
+  /* 强调色背景上的文字（amber 上深色字，对比度 ≥7:1） */
+  --text-on-accent: #18181b;
+  /* 实体/品牌色块上的字（明暗两式都保持纯白，不随主题翻转） */
+  --on-solid: #ffffff;
+
+  /* ── 3. 调色板（色阶本身不随主题翻转）──
+     被 accent 别名引用到的档位必须留在这一层，否则别名在未加载 redesign chunk
+     的路由上会解析成空值。 */
+  --amber-400: #fbbf24;
+  --amber-500: #f59e0b;
+  --amber-600: #d97706;
+  --amber-700: #b45309;
+  --cyan-50: #ecfeff;
+  --cyan-400: #22d3ee;
+  --cyan-500: #06b6d4;
+  --cyan-600: #0891b2;
+  --cyan-700: #0e7490;
+  --teal-500: #14b8a6;
+  --violet-500: #8b5cf6;
+  --fuchsia-500: #ec4899;
+
+  /* ── 4. 语义状态色：浅底 + 前景成对使用（暗色下浅底是深色、前景是亮色） ── */
+  --color-primary-lighter: #121e3f;
+  --color-secondary-lighter: #1d1841;
+  --color-success-lighter: #0d2927;
+  --color-warning-lighter: #2c221c;
+  --color-error-lighter: #2c1521;
+  --color-info-lighter: #0a243b;
+
+  --color-primary-text: #93c5fd;
+  --color-secondary-text: #c4b5fd;
+  --color-success-text: #4ade80;
+  --color-warning-text: #fbbf24;
+  --color-error-text: #f87171;
+  --color-info-text: #60a5fa;
+
+  /* 底色/描边档位（ChartCard、StatusLight、Badge 等直接用） */
+  --success-500: #22c55e;
+  --success-600: #16a34a;
+  --warning-500: #f59e0b;
+  --warning-600: #d97706;
+  --error-500: #ef4444;
+  --error-600: #dc2626;
+  --info-500: #3b82f6;
+
+  /* 「当文字用」的取色档位（暗色面用亮阶，亮色面在下面覆盖成深阶） */
+  --success-text: var(--color-success-text);
+  --warning-text: var(--color-warning-text);
+  --error-text: var(--color-error-text);
+  --info-text: var(--color-info-text);
+
+  /* ── 5. accent 快捷别名 ── */
+  --accent-primary: var(--amber-500);
+  --accent-primary-hover: var(--amber-400);
+  --accent-primary-active: var(--amber-600);
+  --accent-secondary: var(--cyan-500);
+  /* accent 500 只适合做底色/描边，当文字落在浅色面上对比度不足
+     （amber-500/#f59e0b 在白底约 2.1:1），所以文字另开一档。 */
+  --accent-primary-text: var(--amber-500);
+  --accent-secondary-text: var(--cyan-500);
+
+  /* ── 6. 阴影与层级（暗色：黑投影在 #09090b 上几乎不可见，必须提高 alpha） ── */
+  --shadow-side: 2px 0 8px rgba(0, 0, 0, 0.3);
+  --shadow-topbar: 0 4px 12px rgba(0, 0, 0, 0.15);
+  --glow-error: 0 0 20px rgba(239, 68, 68, 0.2);
+
+  /* 语义层级（theme.ts 的 elevation 与 designTokens.shadows 都指向这里） */
+  --elevation-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.35);
+  --elevation-dialog: 0 12px 32px rgba(0, 0, 0, 0.55), 0 24px 64px rgba(0, 0, 0, 0.6);
+  --elevation-card-hover: 0 4px 12px rgba(0, 0, 0, 0.45), 0 12px 32px rgba(0, 0, 0, 0.5);
+
+  /* 数值阶梯 */
+  --elevation-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+  --elevation-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.35), 0 1px 2px -1px rgba(0, 0, 0, 0.3);
+  --elevation-md: 0 4px 6px -1px rgba(0, 0, 0, 0.35), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
+  --elevation-lg: 0 10px 20px -3px rgba(0, 0, 0, 0.4), 0 4px 8px -4px rgba(0, 0, 0, 0.3);
+  --elevation-xl: 0 20px 32px -5px rgba(0, 0, 0, 0.45), 0 8px 12px -6px rgba(0, 0, 0, 0.35);
+  --elevation-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+  --elevation-float: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+  --elevation-3xl: 0 35px 60px -15px rgba(0, 0, 0, 0.65);
+  --elevation-inner: inset 0 2px 4px 0 rgba(0, 0, 0, 0.35);
+  --elevation-glow: 0 0 24px rgba(118, 156, 245, 0.35);
+
+  /* 语义层级别名：按「这块面是什么」选，而不是按「影子多深」选 */
+  --elevation-dropdown: var(--elevation-lg);
+  --elevation-tooltip: var(--elevation-sm);
+  --elevation-drawer: var(--elevation-xl);
+  --elevation-panel: var(--elevation-lg);
+  --elevation-command-palette: var(--elevation-2xl);
+  /* 控件（按钮、可切换的 chip）的静置/悬停：与卡片是两个面类，强度也更轻 */
+  --elevation-control: var(--elevation-sm);
+  --elevation-control-hover: var(--elevation-md);
+  /* 扁平面：统计块/工具簇/内嵌小卡这类「有边框分界、影子只补厚度」的容器。
+     取值刻意与 `--elevation-xs` 等值——它表达的是「薄」，不是「浮」，
+     所以不许在扁平面上写 --elevation-card（那会让整站卡片变厚）。 */
+  --elevation-card-flat: var(--elevation-xs);
+
+  /* ── 7. 字体阶梯（字号） ──
+     第 36 轮把字号侧前缀从 `--text-*` 改成 `--type-*`：此前字号 `--text-sm`（12px）与
+     前景色 `--text-primary` 共用前缀，同一份 CSS 里字号 `--text-sm` 与前景色 `--text-tertiary`
+     并排出现读不出区别。颜色侧保持 `--text-primary/secondary/tertiary/disabled/inverse/on-accent*`
+     不变（520 处引用未动）。
+     注意这是「紧凑刻度」，与 generated-tokens.css 的 `--font-size-*`（16px 基准）同名不同值：
+     sm 12 vs 14、base 14 vs 16、xs 11 vs 12、3xl 32 vs 30、4xl 48 vs 36。两套并存源于
+     redesign/密集页面按紧凑档设计，合并刻度需要单独一轮，本片只解决前缀歧义。
+     eslint `topems-design/no-text-font-size` 守着这条边界。 */
+  --font-ui: 'DM Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-brand: 'Sora', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  /* 等宽字体 --font-mono 由 generated-tokens.css 从 tokens.ts 的 typography.fontMono 生成，
+     这里不再重复定义。2026-12-29 第 39 轮修：此前 tokens 里没有 fontMono 键，生成器直接插值
+     输出 `--font-mono: undefined`，而它有 56 处引用 —— 那些位置拿到无效值，font-family 整条
+     声明被浏览器丢弃、回落继承字体，等宽对齐一直是坏的。 */
+
+  --type-xs: 0.6875rem; /* 11px */
+  --type-sm: 0.75rem; /* 12px */
+  /* 13px：密集页面正文（表格单元、标签、说明），比 --type-base 14px 再紧一档，
+     由第 32 轮从 CSS module 里 35 处 `font-size: 13px` 提上来，等值命名。 */
+  --type-compact: 0.8125rem; /* 13px */
+  --type-base: 0.875rem; /* 14px */
+  --type-md: 1rem; /* 16px */
+  --type-lg: 1.125rem; /* 18px */
+  --type-xl: 1.25rem; /* 20px */
+  --type-2xl: 1.5rem; /* 24px */
+  --type-3xl: 2rem; /* 32px */
+  --type-4xl: 3rem; /* 48px */
+
+  /* 字重：唯一来源是 generated-tokens.css 的 --font-weight-*（由 tokens.ts 的
+     typography.fontWeight 生成）。这里不再重复定义 --font-normal/medium/semibold/bold ——
+     它们与字族 --font-ui/-brand/-mono 抢同一个前缀（读不出是字重还是字族），
+     第 39 轮已把 108 处引用等值改名到 --font-weight-*，旧名一并删除。 */
+
+  /* 行高：比例档唯一来源。第 40 轮把 snug / normal / relaxed 从懒加载的 redesign-tokens.css
+     迁进来 —— 那三个值原来只在该文件里，只有加载了 redesign chunk 的路由才拿得到。 */
+  --leading-none: 1;
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.65;
+
+  /* 字间距 */
+  --tracking-tight: -0.02em;
+  --tracking-wide: 0.04em;
+  --tracking-wider: 0.08em;
+
+  /* ── 8. 动效补充 ── */
+  --duration-base: 250ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* ── 9. 布局尺寸与层级 z ── */
   /* 顶部吸顶偏移（PageHeader + 全局 topbar 高度） */
   --layout-sticky-top: 80px;
 
   /* 页面纵向节奏：模块之间 24px，模块内相邻区块 16px */
   --layout-section-gap: var(--space-6);
   --layout-block-gap: var(--space-4);
+
+  --topbar-height: 64px;
+  --siderail-width: 72px;
+  --siderail-expanded-width: 280px;
+
+  --z-modal-backdrop: 600;
+  --z-toast: 800;
 }
 
 /* 浅色模式 */
@@ -42,6 +220,51 @@
   --surface-2: #f4f4f5;
   --surface-3: #e4e4e7;
   --surface-4: #d4d4d8;
+
+  --bg-primary: #fafafa;
+  --bg-elevated: #ffffff;
+
+  --border-default: #e4e4e7;
+  --border-active: #a1a1aa;
+  --divider: rgba(0, 0, 0, 0.08);
+
+  --text-primary: #18181b;
+  --text-secondary: #52525b;
+  --text-tertiary: #71717a;
+  --text-disabled: #a1a1aa;
+  --text-inverse: #ffffff;
+
+  --color-primary-lighter: #eef4ff;
+  --color-secondary-lighter: #f5f3ff;
+  --color-success-lighter: #f0fdf4;
+  --color-warning-lighter: #fffbeb;
+  --color-error-lighter: #fef2f2;
+  --color-info-lighter: #f0f9ff;
+
+  --color-primary-text: #1d4ed8;
+  --color-secondary-text: #6d28d9;
+  --color-success-text: #15803d;
+  --color-warning-text: #b45309;
+  --color-error-text: #b91c1c;
+  --color-info-text: #1d4ed8;
+
+  --accent-primary-text: var(--amber-700);
+  --accent-secondary-text: var(--cyan-700);
+
+  /* 亮色下投影用 slate 调、低 alpha，避免灰糊 */
+  --elevation-card: 0 1px 2px rgba(2, 6, 23, 0.06), 0 4px 12px rgba(2, 6, 23, 0.05);
+  --elevation-card-hover: 0 4px 12px rgba(2, 6, 23, 0.1), 0 12px 32px rgba(2, 6, 23, 0.08);
+  --elevation-dialog: 0 12px 32px rgba(2, 6, 23, 0.14), 0 24px 64px rgba(2, 6, 23, 0.12);
+  --elevation-xs: 0 1px 2px 0 rgba(2, 6, 23, 0.04);
+  --elevation-sm: 0 1px 3px 0 rgba(2, 6, 23, 0.04), 0 1px 2px -1px rgba(2, 6, 23, 0.04);
+  --elevation-md: 0 4px 6px -1px rgba(2, 6, 23, 0.04), 0 2px 4px -2px rgba(2, 6, 23, 0.04);
+  --elevation-lg: 0 10px 15px -3px rgba(2, 6, 23, 0.04), 0 4px 6px -4px rgba(2, 6, 23, 0.04);
+  --elevation-xl: 0 20px 25px -5px rgba(2, 6, 23, 0.04), 0 8px 10px -6px rgba(2, 6, 23, 0.04);
+  --elevation-2xl: 0 25px 50px -12px rgba(2, 6, 23, 0.08);
+  --elevation-float: 0 25px 50px -12px rgba(2, 6, 23, 0.08);
+  --elevation-3xl: 0 35px 60px -15px rgba(2, 6, 23, 0.12);
+  --elevation-inner: inset 0 2px 4px 0 rgba(2, 6, 23, 0.04);
+  --elevation-glow: 0 0 20px rgba(79, 120, 237, 0.15);
 }
 
 /* 兜底：html 上没有 data-theme 时（首屏脚本未执行、微前端内嵌、单测环境），
@@ -53,5 +276,49 @@
     --surface-2: #f4f4f5;
     --surface-3: #e4e4e7;
     --surface-4: #d4d4d8;
+
+    --bg-primary: #fafafa;
+    --bg-elevated: #ffffff;
+
+    --border-default: #e4e4e7;
+    --border-active: #a1a1aa;
+    --divider: rgba(0, 0, 0, 0.08);
+
+    --text-primary: #18181b;
+    --text-secondary: #52525b;
+    --text-tertiary: #71717a;
+    --text-disabled: #a1a1aa;
+    --text-inverse: #ffffff;
+
+    --color-primary-lighter: #eef4ff;
+    --color-secondary-lighter: #f5f3ff;
+    --color-success-lighter: #f0fdf4;
+    --color-warning-lighter: #fffbeb;
+    --color-error-lighter: #fef2f2;
+    --color-info-lighter: #f0f9ff;
+
+    --color-primary-text: #1d4ed8;
+    --color-secondary-text: #6d28d9;
+    --color-success-text: #15803d;
+    --color-warning-text: #b45309;
+    --color-error-text: #b91c1c;
+    --color-info-text: #1d4ed8;
+
+    --accent-primary-text: var(--amber-700);
+    --accent-secondary-text: var(--cyan-700);
+
+    --elevation-card: 0 1px 2px rgba(2, 6, 23, 0.06), 0 4px 12px rgba(2, 6, 23, 0.05);
+    --elevation-dialog: 0 12px 32px rgba(2, 6, 23, 0.14), 0 24px 64px rgba(2, 6, 23, 0.12);
+    --elevation-card-hover: 0 4px 12px rgba(2, 6, 23, 0.1), 0 12px 32px rgba(2, 6, 23, 0.08);
+    --elevation-xs: 0 1px 2px 0 rgba(2, 6, 23, 0.04);
+    --elevation-sm: 0 1px 3px 0 rgba(2, 6, 23, 0.04), 0 1px 2px -1px rgba(2, 6, 23, 0.04);
+    --elevation-md: 0 4px 6px -1px rgba(2, 6, 23, 0.04), 0 2px 4px -2px rgba(2, 6, 23, 0.04);
+    --elevation-lg: 0 10px 15px -3px rgba(2, 6, 23, 0.04), 0 4px 6px -4px rgba(2, 6, 23, 0.04);
+    --elevation-xl: 0 20px 25px -5px rgba(2, 6, 23, 0.04), 0 8px 10px -6px rgba(2, 6, 23, 0.04);
+    --elevation-2xl: 0 25px 50px -12px rgba(2, 6, 23, 0.08);
+    --elevation-float: 0 25px 50px -12px rgba(2, 6, 23, 0.08);
+    --elevation-3xl: 0 35px 60px -15px rgba(2, 6, 23, 0.12);
+    --elevation-inner: inset 0 2px 4px 0 rgba(2, 6, 23, 0.04);
+    --elevation-glow: 0 0 20px rgba(79, 120, 237, 0.15);
   }
 }

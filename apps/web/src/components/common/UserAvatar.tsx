@@ -63,7 +63,7 @@ const fallbackColors = [
     bg: `${designTokens.colors.common.white}8E1`,
     fg: 'var(--color-warning)',
   },
-  { bg: 'var(--color-success-50)', fg: 'var(--color-fallback-ant-green)' },
+  { bg: 'var(--color-success-50)', fg: 'var(--success-500)' },
 ];
 
 const hashString = (s: string): number => {

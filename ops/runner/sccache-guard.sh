@@ -27,7 +27,11 @@ if [ -z "${SCCACHE_GUARD_DIR:-}" ] && [ -r /etc/topems/sccache-guard.env ]; then
 fi
 
 CACHE_DIR="${SCCACHE_GUARD_DIR:-/opt/gh/sccache}"
-CACHE_SIZE="${SCCACHE_GUARD_SIZE:-50G}"
+# 2026-12-28 owner 拍板「只升不降」：默认上限 50G -> 80G，任何一台都不许因此变小；
+# 单机可在 /etc/topems/sccache-guard.env 覆盖，但降值要 owner 单独拍板。
+# 上限是口径：改它必须同 PR 回填 systemd-manifest.tsv 的期望 sha，否则 timer 会
+# 每分钟把 8 台的壳重写一遍、drift 全红（12-27 清单纪律）。
+CACHE_SIZE="${SCCACHE_GUARD_SIZE:-80G}"
 
 mkdir -p "$CACHE_DIR"
 
@@ -41,10 +45,32 @@ mk_wrapper() { # $1=wrapper 路径  $2=真实二进制路径
   local tmp="$1.tmp.$$"
   printf '%s\n' \
     '#!/usr/bin/env bash' \
+    '# root 不许起 server：一台宿主只有一个 server（127.0.0.1:4226），谁先起谁当服务端。' \
+    '# root 起的 server 会以 root 派生 rustc，把 target/debug/deps 的 *.d/*.rlib 写成' \
+    '# root:root 640，随后同一 lane 的 tykj job 读回就是 Permission denied (os error 13)。' \
+    '# 2026-12-28 实测：ws01-02 的 Gate L 在 Run cargo check 上 2 秒即 exit 101。' \
+    'if [ "$(id -u)" = "0" ]; then' \
+    '  echo "sccache: 拒绝以 root 运行（root server 会把编译产物写成 root，毒化 lane 产物属主）；请以 tykj 身份调用" >&2' \
+    '  exit 1' \
+    'fi' \
     "export SCCACHE_DIR=$CACHE_DIR" \
     "export SCCACHE_CACHE_SIZE=$CACHE_SIZE" \
+    '# 2026-12-29 加：server 默认 SCCACHE_IDLE_TIMEOUT=600s，空闲 10 分钟就自己退出。' \
+    '# 退出若落在 job 的非编译阶段，同一 job 下一次编译会拿到「server looks like it' \
+    '# shut down unexpectedly」并退化为本地编译（12-28 全池冷编的残留形态）。' \
+    '# 0 = 永不因空闲退出；停 server 仍然只由人来做（与 --stop-server 口径一致）。' \
+    'export SCCACHE_IDLE_TIMEOUT=0' \
     '# 共用 server 不允许被单个 job 停掉（会连带打断同宿主其它 lane 的在编任务）' \
     'for a in "$@"; do [ "$a" = "--stop-server" ] && exit 0; done' \
+    '# topems-no-jobserver' \
+    '# sccache 0.21 会把 cargo 的 jobserver 令牌池收进共享 server：哪个 lane 先起 server，' \
+    '# 整机编译并发就被钉成那份 -jN，server 侧串行化而 CPU 大量空闲。' \
+    '# 2026-12-27 实测：ws10 20 核 / 14 条 lane 被钉成 2，24 个 sccache 客户端全在 recvfrom' \
+    '# 阻塞、CPU 11~27%、单步 Build 卡到 118 分钟。清掉这三个变量后客户端不再向 server' \
+    '# 传递令牌池，server 端并发只受 CPU 与 SCCACHE 自身队列约束。' \
+    '# 注意：cargo 自己的并行度（CARGO_BUILD_JOBS / 命令行 -j）不受影响，因为 cargo' \
+    '# 不依赖 sccache 的令牌，它自己就是调度者。' \
+    'unset MAKEFLAGS MFLAGS CARGO_MAKEFLAGS' \
     "exec $2 \"\$@\"" > "$tmp" || return 1
   chmod +x "$tmp" || { rm -f "$tmp"; return 1; }
   mv -f "$tmp" "$1"
@@ -62,8 +88,43 @@ is_wrapped() { # $1=wrapper 路径
   grep -q "SCCACHE_DIR=$CACHE_DIR" "$1" 2>/dev/null || return 1
   grep -q "SCCACHE_CACHE_SIZE=$CACHE_SIZE" "$1" 2>/dev/null || return 1
   grep -q -- "--stop-server" "$1" 2>/dev/null || return 1
+  # 2026-12-27 加：不带 jobserver 的壳才允许判「已归位」。缺这一条的话存量的旧壳
+  # 永远满足前三条，timer 每分钟跑一遍也不会把令牌池问题修掉（判据不升级等于没改）。
+  grep -q 'topems-no-jobserver' "$1" 2>/dev/null || return 1
+  # 2026-12-28 加：root 拒绝判据也进已归位口径。缺这一条的话，靠人手插过判据的壳会被
+  # 判成「已归位」而永不重写，换机/重装后这层防护就静默丢失（判据不升级等于没改，同
+  # 2026-12-27 jobserver 那次）。
+  grep -q '拒绝以 root 运行' "$1" 2>/dev/null || return 1
+  # 2026-12-29 加：空闲不退出也进「已归位」口径。缺这条的话存量壳永远满足前几条，
+  # timer 每分钟跑也不会把 idle 退出修掉（判据不升级等于没改，同 12-27/12-28 两次）。
+  grep -q 'SCCACHE_IDLE_TIMEOUT=0' "$1" 2>/dev/null || return 1
   return 0
 }
+
+# 0) 存活检查：server 不在就拉起来（2026-12-28 实测 WS03/WS09/WS10 三台 server 已死，
+#    job 日志里只有 `sccache: warning: The server looks like it shut down unexpectedly,
+#    compiling locally instead`，全池随机退化成冷编译，并且中途崩溃会留下 0 字节 .o，
+#    rustc 报 `failed to build archive ...: memory map must have a non-zero length`
+#    （ws03-07 的 OpenAPI Gate 就是这样红的）。停共用 server 只能由人来做，但「没人起」
+#    必须由这里兜住：每秒一次的 timer 已经是天然的重启探针，不需要额外 unit。
+ensure_server() {
+  # 只允许 root 侧的 timer 做拉起：server 必须属于 tykj（wrapper 也拦了 root，见上）
+  [ "$(id -u)" = "0" ] || return 0
+  ss -ltn 2>/dev/null | grep -q ':4226' && return 0
+  RUNNER_USER="${SCCACHE_GUARD_USER:-tykj}"
+  id "$RUNNER_USER" >/dev/null 2>&1 || return 0
+  if runuser -u "$RUNNER_USER" -- env SCCACHE_DIR="$CACHE_DIR" SCCACHE_CACHE_SIZE="$CACHE_SIZE" SCCACHE_IDLE_TIMEOUT=0        /usr/local/bin/sccache --start-server >/dev/null 2>&1; then
+    sleep 1
+    if ss -ltn 2>/dev/null | grep -q ':4226'; then
+      logger -t sccache-guard "server 不在（127.0.0.1:4226 无监听），已以 ${RUNNER_USER} 拉起 dir=${CACHE_DIR}"
+    else
+      logger -t sccache-guard "start-server 返回成功但 127.0.0.1:4226 仍无监听，需人工介入"
+    fi
+  else
+    logger -t sccache-guard "start-server 失败（${RUNNER_USER} / dir=${CACHE_DIR}），该宿主 Rust 作业将退化为本地编译"
+  fi
+}
+ensure_server
 
 # 1) 系统 PATH 里的入口
 # 2026-12-24 教训：这一段原先无条件 mk_wrapper，等于每分钟重写一次

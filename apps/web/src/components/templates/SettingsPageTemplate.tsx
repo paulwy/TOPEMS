@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { iconSm, iconLg } from '../sharedStyles';
 import type { BoxProps } from '@mui/material';
+import { SkeletonBlock, SkeletonAvatar } from '../common/SkeletonPrimitives';
 import {
   Box,
   Paper,
@@ -16,7 +17,6 @@ import {
   InputLabel,
   IconButton,
   Tooltip,
-  Skeleton,
   useTheme,
   useMediaQuery,
   Alert,
@@ -543,7 +543,7 @@ export const SettingsPageTemplate: React.FC<SettingsPageTemplateProps> = ({
                   width: 18,
                   height: 18,
                   transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
-                  transition: 'transform 0.2s',
+                  transition: 'transform var(--duration-normal)',
                 }}
               />
             </IconButton>
@@ -553,11 +553,11 @@ export const SettingsPageTemplate: React.FC<SettingsPageTemplateProps> = ({
         <Box sx={{ p: 3 }}>
           {loading ? (
             Array.from({ length: 3 }).map((_, index) => (
-              <Skeleton
+              <SkeletonBlock
                 key={index}
-                variant='rectangular'
                 height={48}
-                sx={{ borderRadius: 'var(--radius-md, 8px)', mb: 2 }}
+                radius='md'
+                sx={{ mb: 2 }}
               />
             ))
           ) : section.content ? (
@@ -659,17 +659,7 @@ export const SettingsPageTemplate: React.FC<SettingsPageTemplateProps> = ({
               className='settings-page-save-btn'
               onClick={handleSave}
               disabled={saving || loading || !hasChanges}
-              startIcon={
-                saving ? (
-                  <Skeleton
-                    variant='circular'
-                    width={16}
-                    height={16}
-                  />
-                ) : (
-                  <Save style={iconSm} />
-                )
-              }
+              startIcon={saving ? <SkeletonAvatar size={16} /> : <Save style={iconSm} />}
             >
               {saving ? i18n.t('components.settings_page_template.k1') : saveButtonText}
             </Button>

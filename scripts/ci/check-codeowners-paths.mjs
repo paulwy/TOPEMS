@@ -1,27 +1,35 @@
 #!/usr/bin/env node
 /**
- * CODEOWNERS 兜底 owner 集合与别名默认值防回归断言（离线，毫秒级，不联网）。
+ * CODEOWNERS owner 集合、别名默认值一致性与「批准人 ∩ 变更路径 owner」判据（离线，毫秒级，不联网）。
  *
- * 背景（2026-12-23）：CODEOWNERS 改为扁平互审——不按前后端 / 路径细分，全仓只留一条
- * 兜底 `*`，列两个集外独立复审人 `@hbtykj @topmap163`。本脚本把下列口径固化成可回归
- * 断言，避免下次改 CODEOWNERS 时悄悄退回单 owner 结构债或错配复审人：
+ * 背景（2026-12-23）：CODEOWNERS 为扁平互审——不按前后端 / 路径细分，全仓只留一条
+ * 兜底 `*`，列集外独立复审人。本脚本把下列口径固化成可回归断言，避免下次改 CODEOWNERS
+ * 时悄悄退回单 owner 结构债或错配复审人：
  *
- *   1. 兜底 owner 集合：`*` pattern 必须恰好是预期的两个不同账号；单人兜底（结构上凑不齐
- *      复审）或错配成其他账号都判红。
+ *   1. 兜底 owner 集合：`*` pattern 必须恰好是预期的复审人集合（当前
+ *      `@hbtykj @topmap163 @paulwy`；paulwy 于 2026-12-24 按 K84 审批通路入列：hbtykj
+ *      作为作者的 PR 只剩 topmap163 一人可批，而 pr-merge.sh 闸门 B 拒绝自审自合）。
+ *      单人兜底（结构上凑不齐复审）或错配成其他账号都判红。
  *   2. 样本路径 owner 集合：最后匹配的 pattern 决定 owner；断言 16 条样本（覆盖后端 / 前端 /
- *      脚本 / 部署 / DB / 配置 / 运维 / CI / 文档 / 示例）都落在兜底两人集合上。
+ *      脚本 / 部署 / DB / 配置 / 运维 / CI / 文档 / 示例）都落在兜底集合上。
  *   3. 别名默认值一致：scripts/pr-merge.sh 与 .github/workflows/merge-audit.yml 的
  *      SELF_ALIAS 默认值必须同源；两份不一致是硬红，非空只提示（非空代表已登记同人，
- *      须同步注释与台账依据）。当前四账号 paulwy / topmap163 / hbtykj / sqchc2 皆独立，
- *      两份默认值应为空。
+ *      须同步注释与台账依据）。
  *   4. 别名集不相交：SELF_ALIAS 登记的同人账号不得出现在 CODEOWNERS owner 位——
- *      「必须批」与「批了不计数」不能落在同一账号；当前别名集为空，校验无对象，将来登记后生效。
+ *      「必须批」与「批了不计数」不能落在同一账号。
+ *   5. 批准人 ∩ 变更路径 owner（`--approvers` 模式，2026-12-24 follow-up）：合并后审计
+ *      用，判据实现在本文件的 `judgeApprovers()`，**pattern 语义全仓只有这一份**，
+ *      workflow 不复刻解析（复刻就会漂移）。单 owner 路径（作者即 owner，结构上拿不到
+ *      第三方 owner 复审）只记 exempt，由 §bypass 双锁 + 台账覆盖，不重复拦。
  *
  * 用法：
- *   node scripts/ci/check-codeowners-paths.mjs            # 读仓库文件
- *   node scripts/ci/check-codeowners-paths.mjs --selftest # 夹具自证，不读文件
+ *   node scripts/ci/check-codeowners-paths.mjs                # 读仓库文件，真实断言
+ *   node scripts/ci/check-codeowners-paths.mjs --selftest     # 夹具自证，不读文件
+ *   node scripts/ci/check-codeowners-paths.mjs --approvers hbtykj,topmap163 \
+ *        --files /tmp/changed.txt [--codeowners .github/CODEOWNERS] [--json]
+ *                                                             # 批准人 ∩ owner 交集判据
  *
- * 退出码：0 通过 / 1 有漂移。
+ * 退出码：0 通过 / 1 有漂移或违规。
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +37,7 @@ import { dirname, resolve } from 'node:path';
 
 const args = process.argv.slice(2);
 const SELFTEST = args.includes('--selftest');
+const AS_JSON = args.includes('--json');
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../..');
@@ -76,6 +85,15 @@ function ownersFor(entries, path) {
   return [...new Set(owners)].sort();
 }
 
+/** 取路径命中的最后一条 pattern（审计正文用，便于人读「谁必须批」）。 */
+function governingPattern(entries, path) {
+  let hit = null;
+  for (const e of entries) {
+    if (patternMatches(e.pattern, path)) hit = e;
+  }
+  return hit;
+}
+
 function parseCodeowners(text) {
   const entries = [];
   for (const line of text.split('\n')) {
@@ -85,8 +103,8 @@ function parseCodeowners(text) {
   return entries;
 }
 
-/** 扁平互审兜底的预期复审人（排序后比较）。作者被剔除后另一人可批，≥2 个不同账号。 */
-const EXPECTED_OWNERS = ['hbtykj', 'topmap163'];
+/** 兜底互审的预期复审人（排序后比较）。作者被剔除后仍有另一人可批，≥2 个不同账号。 */
+const EXPECTED_OWNERS = ['hbtykj', 'paulwy', 'topmap163'];
 
 /** 样本断言表：路径 → 期望 owner 集合（排序后比较）。覆盖后端/前端/脚本/部署/DB/配置/运维/CI/文档/示例。 */
 const SAMPLES = [
@@ -120,7 +138,7 @@ function checkSamples(entries) {
   return failures;
 }
 
-/** 兜底 `*` 行必须恰好是预期的两个复审人；单人兜底（结构债）或缺兜底行都判红。 */
+/** 兜底 `*` 行必须恰好是预期的复审人集合；单人兜底（结构债）或缺兜底行都判红。 */
 function checkFallbackOwners(entries) {
   const failures = [];
   const fallback = entries.find((e) => e.pattern === '*');
@@ -200,6 +218,50 @@ function checkAliasOwnerIntersection(entries, aliasAccounts) {
   return failures;
 }
 
+/**
+ * 批准人 ∩ 变更路径 owner 判据（合并后审计用）。
+ * - owners.length === 1 → 结构上只有一位 owner：该作者自己提交时拿不到第三方 owner 复审，
+ *   记 exempt（由 §bypass 双锁 + 台账覆盖），不判违规。
+ * - 否则要求 批准人集合 与 owner 集合 有交集，否则记 violation。
+ * @param {Array<{pattern:string,owners:string[]}>} entries
+ * @param {string[]} approvers 独立批准人登录名
+ * @param {string[]} files 变更路径
+ */
+function judgeApprovers(entries, approvers, files) {
+  const approverSet = new Set(approvers.map((a) => a.trim().replace(/^@/, '').toLowerCase()).filter(Boolean));
+  const violations = [];
+  const exempt = [];
+  for (const path of files.map((f) => f.trim()).filter(Boolean)) {
+    const owners = ownersFor(entries, path);
+    const ownerSet = new Set(owners.map((o) => o.toLowerCase()));
+    if (owners.length === 1) {
+      exempt.push({ path, owners, reason: 'single-owner：结构上无第三方 owner 可批，走 §bypass 双锁 + 台账' });
+      continue;
+    }
+    const hit = [...approverSet].filter((a) => ownerSet.has(a));
+    if (owners.length === 0) {
+      violations.push({ path, owners, reason: 'no-owner：CODEOWNERS 未覆盖该路径' });
+    } else if (hit.length === 0) {
+      violations.push({
+        path,
+        owners,
+        reason: `批准人 {${[...approverSet].join(',')}} 与 owner {${owners.join(',')}} 无交集`,
+      });
+    }
+  }
+  return { ok: violations.length === 0, violations, exempt };
+}
+
+/** 从 argv 里取 --flag value 形式的参数。 */
+function argValue(flag) {
+  const i = args.indexOf(flag);
+  return i >= 0 && i + 1 < args.length ? args[i + 1] : null;
+}
+
+const APPROVERS = argValue('--approvers');
+const FILES = argValue('--files');
+const CODEOWNERS_PATH = argValue('--codeowners');
+
 function runAgainst(entries, mergeShText, auditYmlText) {
   const alias = checkAliasDefaults(mergeShText, auditYmlText);
   return {
@@ -214,20 +276,23 @@ function runAgainst(entries, mergeShText, auditYmlText) {
 }
 
 if (SELFTEST) {
-  // 夹具必须与真实 CODEOWNERS 同形：扁平兜底两人，样本表覆盖各类路径。
+  // 夹具必须与真实 CODEOWNERS 同形：扁平兜底三人，样本表覆盖各类路径。
   const goodText = [
     '# 扁平互审兜底',
-    '*  @hbtykj @topmap163',
+    '*  @hbtykj @topmap163 @paulwy',
   ].join('\n');
   const badSingleText = '*  @hbtykj';
   const badMismatchText = '*  @hbtykj @sqchc2';
   // 别名集取不出现在兜底 owner 的两个账号，避免「同人登记」合规用例触发相交校验。
-  const aliasOwnerText = '*  @hbtykj @paulwy'; // paulwy 落在别名集内，必须红
+  const aliasOwnerText = '*  @hbtykj @sqchc2'; // sqchc2 落在别名集内，必须红
   const goodSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-}"';
   const goodYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || '' }}";
   const staleSh = "SELF_ALIAS=\"${TOPEMS_SELF_ACCOUNTS:-paulwy,sqchc2}\"";
   const pairedSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-paulwy,sqchc2}"';
   const pairedYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'paulwy,sqchc2' }}";
+  // 登记的是「不在 owner 位」的同人账号：只提示、不阻断（兜底三人集里没有 sqchc2）。
+  const warnSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-sqchc2}"';
+  const warnYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'sqchc2' }}";
 
   const cases = [
     ['合规扁平兜底 + 空别名默认值', goodText, goodSh, goodYml, 0],
@@ -235,7 +300,7 @@ if (SELFTEST) {
     ['兜底错配复审人必须红', badMismatchText, goodSh, goodYml, 1],
     ['两份别名默认值不一致', goodText, staleSh, goodYml, 1],
     ['别名集账号被登记成 owner 必须红', aliasOwnerText, pairedSh, pairedYml, 1],
-    ['两份一致地登记同人（仅 warning，不阻断）', goodText, pairedSh, pairedYml, 0],
+    ['两份一致地登记同人（不在 owner 位，仅 warning，不阻断）', goodText, warnSh, warnYml, 0],
   ];
   let fail = 0;
   for (const [name, text, sh, yml, wantBad] of cases) {
@@ -244,9 +309,56 @@ if (SELFTEST) {
     console.log(`  ${ok ? '✓' : '✗'} ${name} → ${failures.length} 条不符${warnings.length ? `，${warnings.length} 条提示` : ''}${ok ? '' : `（期望 ${wantBad}）`}`);
     if (!ok) { fail = 1; failures.forEach((f) => console.log(`      - ${f}`)); }
   }
+
+  // 批准人 ∩ owner 五态夹具
+  const flat = parseCodeowners(goodText);
+  const single = parseCodeowners(['*  @hbtykj', 'svc/hrm/  @hbtykj'].join('\n'));
+  const narrowed = parseCodeowners(['*  @hbtykj @topmap163', 'svc/hrm/  @hbtykj'].join('\n'));
+  const approverCases = [
+    ['交集：兜底 owner 之一批准任意路径 → 合规', flat, ['paulwy'], ['svc/hrm/src/a.rs', 'apps/web/src/App.tsx'], 0, 0],
+    ['无交集：集外账号（既非 owner 也非别名）批准 → 违规', flat, ['sqchc2'], ['svc/hrm/src/a.rs'], 1, 0],
+    ['零批准 → 违规（无交集）', flat, [], ['docs/developer/git-workflow.md'], 1, 0],
+    ['单 owner 路径 → exempt，不违规', single, ['topmap163'], ['svc/hrm/src/a.rs'], 0, 1],
+    ['混合：一条命中兜底、一条单 owner → 合规 + 1 exempt', narrowed, ['topmap163'], ['svc/hrm/src/a.rs', 'apps/web/src/App.tsx'], 0, 1],
+  ];
+  for (const [name, entries, approvers, files, wantViol, wantExempt] of approverCases) {
+    const r = judgeApprovers(entries, approvers, files);
+    const ok = r.violations.length === wantViol && r.exempt.length === wantExempt;
+    console.log(`  ${ok ? '✓' : '✗'} ${name} → ${r.violations.length} 违规 / ${r.exempt.length} 豁免${ok ? '' : `（期望 ${wantViol} 违规 / ${wantExempt} 豁免）`}`);
+    if (!ok) fail = 1;
+  }
   if (fail) { console.error('SELFTEST FAIL：判据不成立'); process.exit(1); }
-  console.log(`SELFTEST PASS：${cases.length} 条夹具（合规兜底 / 单人兜底 / 错配复审人 / 一致性失配 / 别名不相交 / 同人登记仅提示）`);
+  console.log(`SELFTEST PASS：${cases.length + approverCases.length} 条夹具（合规兜底 / 单人兜底 / 错配复审人 / 一致性失配 / 别名不相交 / 同人登记仅提示 / 批准人∩owner 五态：交集·无交集·零批准·单 owner 豁免·混合）`);
   process.exit(0);
+}
+
+// ---- 真实模式：--approvers 分支（审计用，不读默认仓库树）----
+if (APPROVERS !== null) {
+  const entries = parseCodeowners(
+    readFileSync(CODEOWNERS_PATH ? resolve(process.cwd(), CODEOWNERS_PATH) : resolve(repoRoot, '.github/CODEOWNERS'), 'utf8'),
+  );
+  const files = FILES ? readFileSync(FILES, 'utf8').split('\n') : [];
+  const approvers = APPROVERS.split(',').map((s) => s.trim()).filter(Boolean);
+  const r = judgeApprovers(entries, approvers, files);
+  if (AS_JSON) {
+    const out = {
+      ok: r.ok,
+      approvers,
+      files: files.filter((f) => f.trim()).length,
+      violations: r.violations,
+      exempt: r.exempt,
+    };
+    console.log(JSON.stringify(out));
+  } else {
+    r.violations.forEach((v) => console.error(`✗ ${v.path} → ${v.reason}（命中 pattern：${governingPattern(entries, v.path)?.pattern ?? 'n/a'}）`));
+    r.exempt.forEach((e) => console.warn(`  ⚠ ${e.path} → 豁免：${e.reason}`));
+    if (!r.ok) {
+      console.error(`✗ 批准人 ∩ 变更路径 owner：${r.violations.length} 条违规（${files.length} 条路径，${r.exempt.length} 条豁免）`);
+    } else {
+      console.log(`✓ 批准人 ∩ 变更路径 owner 成立（${files.length} 条路径，${r.exempt.length} 条单 owner 豁免）`);
+    }
+  }
+  process.exit(r.ok ? 0 : 1);
 }
 
 const codeownersText = readFileSync(resolve(repoRoot, '.github/CODEOWNERS'), 'utf8');

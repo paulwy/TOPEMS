@@ -88,8 +88,7 @@ const formatArea = (squareMeters: number): string => {
 const getStatusColor = (status: string) => {
   if (!status) return 'text.secondary';
   const s = status.toLowerCase();
-  if (s.includes('active') || s.includes(i18n.t('gis.map_view.k0')))
-    return 'var(--color-fallback-ant-blue)';
+  if (s.includes('active') || s.includes(i18n.t('gis.map_view.k0'))) return 'var(--color-blue-500)';
   if (s.includes('pending') || s.includes(i18n.t('gis.map_view.k1'))) return 'warning.main';
   if (s.includes('inactive') || s.includes(i18n.t('gis.map_view.k2'))) return 'error.main';
   return 'text.secondary';
@@ -117,9 +116,9 @@ const MeasureTooltip: React.FC<{
   <div
     style={{
       position: 'absolute',
-      backgroundColor: 'var(--mui-palette-grey-800)',
-      color: 'var(--mui-palette-common-var(--color-primary-foreground))',
-      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+      backgroundColor: 'var(--surface-3)',
+      color: 'var(--text-inverse)',
+      fontSize: designTokens.typography.fontSize.xs,
       padding: '0.25rem 0.5rem',
       borderRadius: '0.25rem',
       boxShadow: `0 10px 15px -3px ${designTokens.colors.action.selected}, 0 4px 6px -2px ${designTokens.colors.action.hover}`,
@@ -189,7 +188,7 @@ const DetailsPanel: React.FC<{
           style={{
             padding: '0.25rem',
             borderRadius: '0.25rem',
-            transition: 'background-color 0.2s',
+            transition: 'background-color var(--duration-normal)',
             background: 'transparent',
             border: 'none',
             cursor: 'pointer',
@@ -205,7 +204,7 @@ const DetailsPanel: React.FC<{
             style={{
               width: '1.25rem',
               height: '1.25rem',
-              color: `${designTokens.colors.common.white}`,
+              color: designTokens.colors.common.white,
             }}
           />
         </button>
@@ -214,7 +213,7 @@ const DetailsPanel: React.FC<{
         <div className={styles.il3}>
           <div
             style={{
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
               color: theme.palette.text.secondary,
               marginBottom: '0.25rem',
             }}
@@ -229,7 +228,7 @@ const DetailsPanel: React.FC<{
           <div className={styles.il4}>
             <div
               style={{
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: theme.palette.text.secondary,
                 marginBottom: '0.25rem',
               }}
@@ -243,7 +242,7 @@ const DetailsPanel: React.FC<{
           <div className={styles.il5}>
             <div
               style={{
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: theme.palette.text.secondary,
                 marginBottom: '0.25rem',
               }}
@@ -257,7 +256,7 @@ const DetailsPanel: React.FC<{
           <div className={styles.il6}>
             <div
               style={{
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: theme.palette.text.secondary,
                 marginBottom: '0.25rem',
               }}
@@ -268,7 +267,7 @@ const DetailsPanel: React.FC<{
               style={{
                 padding: '0.25rem 0.5rem',
                 borderRadius: '9999px',
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
                 fontWeight: 500,
                 ...getStatusStyles(selectedItem.status),
               }}
@@ -281,7 +280,7 @@ const DetailsPanel: React.FC<{
           <div className={styles.il7}>
             <div
               style={{
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: theme.palette.text.secondary,
                 marginBottom: '0.25rem',
               }}
@@ -295,7 +294,7 @@ const DetailsPanel: React.FC<{
           <div className={styles.il8}>
             <div
               style={{
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: theme.palette.text.secondary,
                 marginBottom: '0.25rem',
               }}
@@ -309,7 +308,7 @@ const DetailsPanel: React.FC<{
           <div className={styles.il9}>
             <div
               style={{
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: theme.palette.text.secondary,
                 marginBottom: '0.25rem',
               }}
@@ -319,7 +318,7 @@ const DetailsPanel: React.FC<{
             <div
               style={{
                 color: theme.palette.text.secondary,
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {selectedItem.description}
@@ -334,7 +333,7 @@ const DetailsPanel: React.FC<{
         >
           <div
             style={{
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
               color: theme.palette.text.secondary,
               marginBottom: '0.25rem',
             }}
@@ -343,8 +342,8 @@ const DetailsPanel: React.FC<{
           </div>
           <div
             style={{
-              color: 'var(--mui-palette-text-secondary)',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              color: 'var(--text-secondary)',
+              fontSize: designTokens.typography.fontSize.sm,
               fontFamily: 'monospace',
             }}
           >
@@ -690,7 +689,7 @@ const MapView: React.FC<MapViewProps> = ({
                       </div>
                       <div
                         style={{
-                          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                          fontSize: designTokens.typography.fontSize.sm,
                           color: theme.palette.text.secondary,
                         }}
                       >
@@ -740,7 +739,7 @@ const MapView: React.FC<MapViewProps> = ({
                     </div>
                     <div
                       style={{
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                         color: theme.palette.text.secondary,
                       }}
                     >
@@ -766,7 +765,7 @@ const MapView: React.FC<MapViewProps> = ({
                     {point.description && (
                       <div
                         style={{
-                          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                          fontSize: designTokens.typography.fontSize.sm,
                           color: theme.palette.text.secondary,
                           borderTop: '1px solid var(--divider)',
                           paddingTop: '0.5rem',
@@ -782,13 +781,13 @@ const MapView: React.FC<MapViewProps> = ({
                         width: '100%',
                         marginTop: '0.5rem',
                         padding: '0.25rem 0.5rem',
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                         color: 'var(--cyan-600)',
                         backgroundColor: 'var(--cyan-50)',
                         borderRadius: '0.25rem',
                         border: 'none',
                         cursor: 'pointer',
-                        transition: 'background-color 0.2s',
+                        transition: 'background-color var(--duration-normal)',
                       }}
                       onMouseEnter={(e) => {
                         e.currentTarget.style.backgroundColor = designTokens.colors.cyan[100];
@@ -842,7 +841,7 @@ const MapView: React.FC<MapViewProps> = ({
                     </div>
                     <div
                       style={{
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                         color: theme.palette.text.secondary,
                       }}
                     >
@@ -877,13 +876,13 @@ const MapView: React.FC<MapViewProps> = ({
                         width: '100%',
                         marginTop: '0.5rem',
                         padding: '0.25rem 0.5rem',
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                         color: 'var(--cyan-600)',
                         backgroundColor: 'var(--cyan-50)',
                         borderRadius: '0.25rem',
                         border: 'none',
                         cursor: 'pointer',
-                        transition: 'background-color 0.2s',
+                        transition: 'background-color var(--duration-normal)',
                       }}
                       onMouseEnter={(e) => {
                         e.currentTarget.style.backgroundColor = designTokens.colors.cyan[100];
@@ -1063,9 +1062,9 @@ const MapView: React.FC<MapViewProps> = ({
         >
           <span
             style={{
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
               fontWeight: 500,
-              color: 'var(--mui-palette-text-secondary)',
+              color: 'var(--text-secondary)',
             }}
           >
             {measureResult}
@@ -1088,7 +1087,7 @@ const MapView: React.FC<MapViewProps> = ({
         >
           <span
             style={{
-              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+              fontSize: designTokens.typography.fontSize.xs,
               color: 'yellow.700',
             }}
           >
@@ -1152,7 +1151,7 @@ const MapView: React.FC<MapViewProps> = ({
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderRadius: '0.75rem',
-              boxShadow: designTokens.shadows['2xl'],
+              boxShadow: 'var(--elevation-dialog)',
               width: '90%',
               maxWidth: '1024px',
               height: '80%',
@@ -1192,7 +1191,7 @@ const MapView: React.FC<MapViewProps> = ({
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderRadius: '0.75rem',
-              boxShadow: designTokens.shadows['2xl'],
+              boxShadow: 'var(--elevation-dialog)',
               width: '95%',
               maxWidth: '1152px',
               height: '90%',

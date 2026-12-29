@@ -1,0 +1,8 @@
+[Unit]
+Description=TOPEMS mirror sync every 5 minutes
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Unit=topems-mirror-sync.service
+[Install]
+WantedBy=timers.target

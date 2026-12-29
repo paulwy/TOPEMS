@@ -1,22 +1,22 @@
 /* ./pages/crm/CrmCustomerRedesignPage.tsx inline-style migration (auto) */
 
 .il1 {
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-weight-semibold);
   color: var(--accent-primary-text);
   font-family: var(--font-mono);
 }
 
 .il2 {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .il3 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
 }
 
 .il4 {
   font-family: var(--font-mono);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-weight-semibold);
 }
 
 .il5 {
@@ -51,31 +51,31 @@
 }
 
 .il11 {
-  font-size: var(--text-lg);
-  font-weight: var(--font-bold);
+  font-size: var(--type-lg);
+  font-weight: var(--font-weight-bold);
   margin-top: var(--space-1);
 }
 
 .il12 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-secondary);
 }
 
 .il13 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   font-family: var(--font-mono);
 }
 
 .il14 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
 }
 
 .il15 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
 }
 
 .il16 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
 }
 
 .il17 {

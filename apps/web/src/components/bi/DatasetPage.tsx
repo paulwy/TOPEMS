@@ -52,6 +52,7 @@ import {
 } from '@/api/bi';
 import { logger } from '@/utils/logger';
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { designTokens } from '@topems/tokens';
 
 type ViewMode = 'list' | 'editor';
 const DatasetPage = () => {
@@ -317,7 +318,9 @@ const DatasetPage = () => {
               justifyContent: 'center',
             }}
           >
-            <Database sx={{ color: 'success.700', fontSize: 20 }} />
+            <Database
+              sx={{ color: 'success.700', fontSize: designTokens.typography.fontSize.xl }}
+            />
           </Box>
           <Box>
             <Typography
@@ -708,7 +711,7 @@ const DatasetPage = () => {
                 sx={{
                   '& .MuiInputBase-input': {
                     fontFamily: 'monospace',
-                    fontSize: 14,
+                    fontSize: designTokens.typography.fontSize.sm,
                   },
                 }}
               />
@@ -802,7 +805,7 @@ const DatasetPage = () => {
             maxWidth: 960,
             maxHeight: '75vh',
             bgcolor: 'background.paper',
-            boxShadow: 24,
+            boxShadow: 'var(--elevation-dialog)',
             p: 3,
             borderRadius: 'var(--radius-md, 8px)',
             overflow: 'auto',

@@ -3,6 +3,7 @@ import styles from './PullToRefresh.stories.module.css';
 import { Box, List, ListItemButton, ListItemText, ListItemIcon } from '@mui/material';
 import { FileText, Clock, CheckCircle } from 'lucide-react';
 
+import { designTokens } from '@topems/tokens';
 import { PullToRefresh } from './PullToRefresh';
 
 const meta = {
@@ -148,7 +149,9 @@ export const StaticPreview: Story = {
       >
         <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, mb: 2 }}>
           <Clock className={styles.il1} />
-          <Box sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>下拉刷新</Box>
+          <Box sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}>
+            下拉刷新
+          </Box>
         </Box>
         <List disablePadding>
           {mockItems.slice(0, 3).map((item) => (

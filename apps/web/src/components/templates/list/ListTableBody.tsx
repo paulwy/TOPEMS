@@ -1,14 +1,6 @@
 import React from 'react';
-import {
-  Box,
-  Checkbox,
-  Collapse,
-  IconButton,
-  Skeleton,
-  TableCell,
-  TableRow,
-  Tooltip,
-} from '@mui/material';
+import { Box, Checkbox, Collapse, IconButton, TableCell, TableRow, Tooltip } from '@mui/material';
+import { SkeletonBlock, SkeletonLine } from '../../common/SkeletonPrimitives';
 import type { Theme } from '@mui/material/styles';
 import { ChevronRight, MoreHorizontal } from 'lucide-react';
 import i18n from '@/i18n';
@@ -137,44 +129,35 @@ export function ListTableBody<T>({
       <TableRow key={index}>
         {selectable && (
           <TableCell padding='checkbox'>
-            <Skeleton
-              variant='rectangular'
+            <SkeletonBlock
               width={20}
               height={20}
+              radius='xs'
             />
           </TableCell>
         )}
         {showRowNumber && (
           <TableCell>
-            <Skeleton
-              variant='text'
-              width={30}
-            />
+            <SkeletonLine width={30} />
           </TableCell>
         )}
         {expandable && (
           <TableCell padding='checkbox'>
-            <Skeleton
-              variant='rectangular'
+            <SkeletonBlock
               width={20}
               height={20}
+              radius='xs'
             />
           </TableCell>
         )}
         {visibleColumns.map((column) => (
           <TableCell key={column.id}>
-            <Skeleton
-              variant='text'
-              width='80%'
-            />
+            <SkeletonLine width='80%' />
           </TableCell>
         ))}
         {(renderRowActions || (resolvedRowActions && resolvedRowActions.length > 0)) && (
           <TableCell>
-            <Skeleton
-              variant='text'
-              width={60}
-            />
+            <SkeletonLine width={60} />
           </TableCell>
         )}
         {columnConfigurable && <TableCell />}
@@ -256,13 +239,13 @@ export function ListTableBody<T>({
             '&:nth-of-type(even)': striped ? { bgcolor: 'action.hover' } : {},
             '&:hover': {
               bgcolor: theme.palette.mode === 'dark' ? 'glass.line' : 'primary.50',
-              transition: 'background-color 150ms ease',
+              transition: 'background-color var(--duration-fast) ease',
             },
             '&.Mui-selected': {
               bgcolor: theme.palette.mode === 'dark' ? 'background.selectedDark' : 'primary.50',
             },
             cursor: resolvedOnRowClick ? 'pointer' : 'default',
-            transition: 'background-color 150ms ease',
+            transition: 'background-color var(--duration-fast) ease',
           }}
         >
           {selectable && (
@@ -336,7 +319,7 @@ export function ListTableBody<T>({
                     width: 18,
                     height: 18,
                     transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
-                    transition: 'transform 0.2s',
+                    transition: 'transform var(--duration-normal)',
                   }}
                 />
               </IconButton>
@@ -367,7 +350,7 @@ export function ListTableBody<T>({
                       width: 18,
                       height: 18,
                       transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
-                      transition: 'transform 0.2s',
+                      transition: 'transform var(--duration-normal)',
                     }}
                   />
                 </IconButton>

@@ -194,7 +194,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
         style={{
           backgroundColor: 'var(--bg-elevated)',
           borderRadius: 'var(--radius-lg)',
-          boxShadow: designTokens.shadows['2xl'],
+          boxShadow: 'var(--elevation-dialog)',
           width: '100%',
           maxWidth: '1024px',
           maxHeight: '90vh',
@@ -235,7 +235,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
               border: 'none',
               background: 'transparent',
               cursor: 'pointer',
-              transition: 'background-color 0.2s',
+              transition: 'background-color var(--duration-normal)',
             }}
           >
             <X sx={{ width: 20, height: 20, color: 'text.secondary' }} />
@@ -270,7 +270,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                   width: 40,
                   height: 40,
                   color: 'primary.700',
-                  animation: 'spin 1s linear infinite',
+                  animation: 'spin var(--motion-spin) linear infinite',
                   marginBottom: 1.5,
                 }}
               />
@@ -313,7 +313,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                   borderRadius: 'var(--radius-md)',
                   border: 'none',
                   cursor: 'pointer',
-                  transition: 'background-color 0.2s',
+                  transition: 'background-color var(--duration-normal)',
                 }}
               >
                 {i18n.t('components.document_preview_modal.close')}
@@ -346,7 +346,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
               borderRadius: 'var(--radius-md)',
               border: 'none',
               cursor: 'pointer',
-              transition: 'background-color 0.2s',
+              transition: 'background-color var(--duration-normal)',
             }}
           >
             {i18n.t('components.document_preview_modal.k14')}

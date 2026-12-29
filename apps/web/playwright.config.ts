@@ -13,6 +13,13 @@ export default defineConfig({
 
   use: {
     baseURL: process.env.BASE_URL || 'http://localhost:3001',
+    // 前端是 PWA（src/lib/pwa.ts 注册 Service Worker）。SW 接管的 fetch 不经过
+    // page.route 拦截，且会缓存 API GET：mock 类用例 routeHits=0、数据被旧缓存顶掉
+    // 都由此而来。UI 矩阵不测 SW 行为，统一屏蔽，保证网络可观测、可 mock。
+    // 本项与 playwright.config.api.ts 保持一致——CI 矩阵跑的是本文件（见
+    // .github/workflows/e2e-web.yml 头部「playwright.config.ts，testDir ./e2e/ui」），
+    // 只改 api 配置的话 CI 上收益为零、本地与 CI 行为不一致。
+    serviceWorkers: 'block',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'off',

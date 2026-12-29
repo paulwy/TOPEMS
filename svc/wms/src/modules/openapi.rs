@@ -138,6 +138,8 @@ pub struct OutboundOrder {
         crate::modules::outbound_order::pack_outbound_order,
         crate::modules::outbound_order::ship_outbound_order,
         crate::modules::outbound_order::complete_outbound_order,
+        crate::modules::outbound_order::cancel_outbound_order,
+        crate::modules::outbound_order::get_outbound_approval,
         crate::modules::serial_number::list_serial_numbers,
         crate::modules::serial_number::create_serial_number,
         crate::modules::serial_number::bulk_create_serial_numbers,
@@ -215,9 +217,6 @@ pub struct OutboundOrder {
         crate::modules::picking::picking_strategies,
         crate::modules::wms_plugin::get_plugin_info,
         crate::modules::wms_plugin::plugin_health_check,
-
-        crate::modules::replenishment_logic::calculate_safety_stock,
-
         crate::modules::analytics::get_flow_trend,
         crate::modules::analytics::get_dashboard_summary,
         crate::modules::analytics::get_inventory_distribution,

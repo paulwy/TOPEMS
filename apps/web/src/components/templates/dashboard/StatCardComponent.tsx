@@ -1,7 +1,8 @@
 import { designTokens } from '@topems/tokens';
 import styles from './StatCardComponent.module.css';
 import React from 'react';
-import { Box, Card, CardContent, Skeleton, Typography, Chip, Stack } from '@mui/material';
+import { Box, Card, CardContent, Typography, Chip, Stack } from '@mui/material';
+import { SkeletonLine, SkeletonStatValue } from '../../common/SkeletonPrimitives';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import type { StatCard as StatCardType } from './types';
 import i18n from '@/i18n';
@@ -84,8 +85,10 @@ export const StatCardComponent: React.FC<StatCardType & { loading?: boolean }> =
       sx={{
         borderRadius: 'var(--radius-md, 8px)',
         cursor: onClick ? 'pointer' : 'default',
-        transition: 'transform 0.2s, box-shadow 0.2s',
-        '&:hover': onClick ? { transform: 'translateY(-2px)', boxShadow: 4 } : {},
+        transition: 'transform var(--duration-normal), box-shadow var(--duration-normal)',
+        '&:hover': onClick
+          ? { transform: 'translateY(-2px)', boxShadow: 'var(--elevation-card-hover)' }
+          : {},
       }}
       onClick={onClick}
     >
@@ -134,11 +137,11 @@ export const StatCardComponent: React.FC<StatCardType & { loading?: boolean }> =
             )}
             {loading ? (
               <>
-                <Skeleton
+                <SkeletonStatValue
                   width={80}
                   height={32}
                 />
-                <Skeleton
+                <SkeletonLine
                   width={60}
                   height={20}
                 />
@@ -220,7 +223,7 @@ export const StatCardComponent: React.FC<StatCardType & { loading?: boolean }> =
                           ...(customGradient
                             ? { background: customGradient, bgcolor: 'unset' }
                             : {}),
-                          transition: 'width 0.3s ease',
+                          transition: 'width var(--duration-slow) ease',
                         }}
                       />
                     </Box>

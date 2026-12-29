@@ -4,8 +4,10 @@
  * 在当前页面中嵌入关联模块的数据摘要卡片。
  * 仅在关联模块已安装时显示，通过 usePluginContext.isPluginInstalled 判断。
  */
+import { designTokens } from '@topems/tokens';
 import React from 'react';
-import { Box, Typography, Card, CardContent, Button, Skeleton, Divider } from '@mui/material';
+import { Box, Typography, Card, CardContent, Button, Divider } from '@mui/material';
+import { SkeletonBlock } from './SkeletonPrimitives';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { ExternalLink, TrendingUp, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -77,7 +79,10 @@ const RelatedModuleCardInner: React.FC<RelatedModuleCardProps> = ({
             {moduleIcon || <ExternalLink sx={{ width: 16, height: 16, color: 'primary.main' }} />}
             <Typography
               variant='subtitle2'
-              sx={{ fontWeight: 600, fontSize: 13 }}
+              sx={{
+                fontWeight: 600,
+                fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+              }}
             >
               {i18n.t('components.related_module_card.k0')}
               {moduleName})
@@ -87,7 +92,7 @@ const RelatedModuleCardInner: React.FC<RelatedModuleCardProps> = ({
             size='small'
             endIcon={<ArrowRight sx={{ width: 14 }} />}
             onClick={() => navigate(detailPath)}
-            sx={{ textTransform: 'none', fontSize: 12 }}
+            sx={{ textTransform: 'none', fontSize: designTokens.typography.fontSize.xs }}
           >
             {linkText}
           </Button>
@@ -99,10 +104,9 @@ const RelatedModuleCardInner: React.FC<RelatedModuleCardProps> = ({
         {loading ? (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             {[1, 2, 3].map((i) => (
-              <Skeleton
+              <SkeletonBlock
                 key={i}
                 height={28}
-                sx={{ borderRadius: 'var(--radius-sm, 4px)' }}
               />
             ))}
           </Box>
@@ -121,14 +125,17 @@ const RelatedModuleCardInner: React.FC<RelatedModuleCardProps> = ({
                 <Typography
                   variant='body2'
                   color='text.secondary'
-                  sx={{ fontSize: 13 }}
+                  sx={{ fontSize: designTokens.typography.fontSize.scale['0.8125rem'] }}
                 >
                   {item.label}
                 </Typography>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                   <Typography
                     variant='body2'
-                    sx={{ fontWeight: 600, fontSize: 13 }}
+                    sx={{
+                      fontWeight: 600,
+                      fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+                    }}
                   >
                     {item.value}
                   </Typography>
@@ -143,7 +150,11 @@ const RelatedModuleCardInner: React.FC<RelatedModuleCardProps> = ({
           <Typography
             variant='body2'
             color='text.secondary'
-            sx={{ fontSize: 13, textAlign: 'center', py: 1 }}
+            sx={{
+              fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+              textAlign: 'center',
+              py: 1,
+            }}
           >
             {i18n.t('components.related_module_card.k0')}
           </Typography>

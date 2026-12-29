@@ -4,6 +4,7 @@ import { useFormDynamicFields } from './useFormDynamicFields';
 import { useFormMisc } from './useFormMisc';
 import { iconSm, iconMd, iconLg } from '../sharedStyles';
 import type { BoxProps } from '@mui/material';
+import { SkeletonBlock, SkeletonAvatar } from '../common/SkeletonPrimitives';
 import {
   Box,
   Paper,
@@ -11,7 +12,6 @@ import {
   TextField,
   IconButton,
   Tooltip,
-  Skeleton,
   Alert,
   Collapse,
   FormControl,
@@ -1173,10 +1173,9 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
                     md={Math.floor(12 / columns) * (field.span || 1)}
                     size={{ xs: 12, sm: 6 }}
                   >
-                    <Skeleton
-                      variant='rectangular'
+                    <SkeletonBlock
                       height={56}
-                      sx={{ borderRadius: 'var(--radius-md, 8px)' }}
+                      radius='md'
                     />
                   </Grid>
                 ))}
@@ -1370,17 +1369,7 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
             type='submit'
             variant='contained'
             disabled={submitting || loading}
-            startIcon={
-              submitting ? (
-                <Skeleton
-                  variant='circular'
-                  width={16}
-                  height={16}
-                />
-              ) : (
-                <Save style={iconSm} />
-              )
-            }
+            startIcon={submitting ? <SkeletonAvatar size={16} /> : <Save style={iconSm} />}
           >
             {submitting ? i18n.t('components.form_page_template.k4') : submitText}
           </Button>

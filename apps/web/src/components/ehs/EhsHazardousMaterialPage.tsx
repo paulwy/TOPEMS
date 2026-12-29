@@ -141,7 +141,7 @@ const StatCard: React.FC<{
             variant='body2'
             sx={{
               color: 'slate.600',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {label}
@@ -352,7 +352,7 @@ const EhsHazardousMaterialPage: React.FC = () => {
                       borderColor: 'primary.main',
                       borderTopColor: 'transparent',
                       borderRadius: '50%',
-                      animation: 'spin 1s linear infinite',
+                      animation: 'spin var(--motion-spin) linear infinite',
                       mx: 'auto',
                       mb: 2,
                     }}
@@ -368,7 +368,7 @@ const EhsHazardousMaterialPage: React.FC = () => {
                       <Typography
                         sx={{
                           color: 'text.secondary',
-                          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                          fontSize: designTokens.typography.fontSize.sm,
                         }}
                       >
                         {i18n.t('pages.ehs_hazardous_material_page.k0')}
@@ -381,7 +381,7 @@ const EhsHazardousMaterialPage: React.FC = () => {
                       <Typography
                         sx={{
                           color: 'text.secondary',
-                          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                          fontSize: designTokens.typography.fontSize.sm,
                         }}
                       >
                         {i18n.t('pages.ehs_hazardous_material_page.k1')}
@@ -392,7 +392,7 @@ const EhsHazardousMaterialPage: React.FC = () => {
                       <Typography
                         sx={{
                           color: 'text.secondary',
-                          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                          fontSize: designTokens.typography.fontSize.sm,
                         }}
                       >
                         {i18n.t('pages.ehs_hazardous_material_page.k2')}
@@ -403,7 +403,7 @@ const EhsHazardousMaterialPage: React.FC = () => {
                       <Typography
                         sx={{
                           color: 'text.secondary',
-                          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                          fontSize: designTokens.typography.fontSize.sm,
                         }}
                       >
                         {i18n.t('pages.ehs_hazardous_material_page.k3')}

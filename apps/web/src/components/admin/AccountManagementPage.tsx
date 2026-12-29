@@ -119,7 +119,7 @@ const AccountManagementPage: React.FC = () => {
           <Typography
             sx={{
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {String(row.code || '')}
@@ -151,13 +151,15 @@ const AccountManagementPage: React.FC = () => {
             expense: i18n.t('admin.account_management_page.k16'),
             cost: i18n.t('admin.account_management_page.k17'),
           };
+          // 浅底与前景成对取令牌：--color-X-lighter 作背景、--color-X-text 作文字，
+          // 暗色下是「深底 + 亮字」，亮色下是「浅底 + 深字」，不会出现高饱和色块过亮。
           const colors: Record<string, string> = {
-            asset: `var(--color-primary-main, ${theme.palette.primary.dark})`,
-            liability: `var(--color-error-main, ${theme.palette.error['800']})`,
-            equity: `var(--color-success-main, ${theme.palette.success.dark})`,
-            revenue: `var(--color-info-main, ${theme.palette.info[600]}`,
-            expense: `var(--color-warning-main, ${theme.palette.warning[500]}`,
-            cost: `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow}`,
+            asset: `var(--color-primary-text)`,
+            liability: `var(--color-error-text)`,
+            equity: `var(--color-success-text)`,
+            revenue: `var(--color-info-text)`,
+            expense: `var(--color-warning-text)`,
+            cost: `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow})`,
           };
           const bgColors: Record<string, string> = {
             asset: `var(--color-primary-lighter)`,
@@ -176,7 +178,7 @@ const AccountManagementPage: React.FC = () => {
                 display: 'inline-block',
                 padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
                 borderRadius: 'var(--radius-lg, 12px)',
-                fontSize: 12,
+                fontSize: designTokens.typography.fontSize.xs,
                 fontWeight: 500,
                 backgroundColor: bgColor,
                 color,
@@ -200,9 +202,7 @@ const AccountManagementPage: React.FC = () => {
                 ? i18n.t('admin.account_management_page.k19')
                 : direction;
           const color =
-            direction === 'debit'
-              ? `var(--color-primary-main, ${theme.palette.primary.dark})`
-              : `var(--color-error-main, ${theme.palette.error['800']})`;
+            direction === 'debit' ? `var(--color-primary-text)` : `var(--color-error-text)`;
           const bgColor =
             direction === 'debit' ? `var(--color-primary-lighter)` : `var(--color-error-lighter)`;
           return (
@@ -211,7 +211,7 @@ const AccountManagementPage: React.FC = () => {
                 display: 'inline-block',
                 padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
                 borderRadius: 'var(--radius-lg, 12px)',
-                fontSize: 12,
+                fontSize: designTokens.typography.fontSize.xs,
                 fontWeight: 500,
                 backgroundColor: bgColor,
                 color,
@@ -234,12 +234,12 @@ const AccountManagementPage: React.FC = () => {
                 display: 'inline-block',
                 padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
                 borderRadius: 'var(--radius-lg, 12px)',
-                fontSize: 12,
+                fontSize: designTokens.typography.fontSize.xs,
                 fontWeight: 500,
-                border: `1px solid ${isDetail ? `var(--color-primary-main, ${theme.palette.primary[700]}` : `var(--color-divider, ${theme.palette.action.selected}`}`,
+                border: `1px solid ${isDetail ? theme.palette.primary[700] : theme.palette.action.selected}`,
                 backgroundColor: isDetail ? `var(--color-primary-lighter)` : 'transparent',
                 color: isDetail
-                  ? `var(--color-primary-main, ${theme.palette.primary.dark})`
+                  ? theme.palette.primary.dark
                   : `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow}`,
               }}
             >
@@ -257,8 +257,8 @@ const AccountManagementPage: React.FC = () => {
         render: (row) => {
           const isActive = row.isactive !== false;
           const color = isActive
-            ? `var(--color-success-main, ${theme.palette.success.dark})`
-            : `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow}`;
+            ? `var(--color-success-text)`
+            : `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow})`;
           const bgColor = isActive
             ? `var(--color-success-lighter)`
             : `var(--color-action-hover, ${theme.palette.action.hover}`;
@@ -270,7 +270,7 @@ const AccountManagementPage: React.FC = () => {
                 gap: 4,
                 padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
                 borderRadius: 'var(--radius-lg, 12px)',
-                fontSize: 12,
+                fontSize: designTokens.typography.fontSize.xs,
                 fontWeight: 500,
                 backgroundColor: bgColor,
                 color,
@@ -304,7 +304,7 @@ const AccountManagementPage: React.FC = () => {
             <Typography
               sx={{
                 fontFamily: 'monospace',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: amount >= 0 ? 'green' : 'red',
               }}
             >

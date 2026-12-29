@@ -18,6 +18,9 @@ pub struct ConfirmSuggestionRequest {
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct CreateReplenishmentRuleRequest {
+    /// 前端 `smartReplenishment.ts` 的 `CreateReplenishmentRuleRequest` 把名字叫 `name`，
+    /// 后端只认 `rule_name` → 从该页面提交必然因缺字段被 axum 拒成 422。这里收两个名字。
+    #[serde(alias = "name")]
     pub rule_name: String,
     pub rule_type: Option<String>,
     pub warehouse_id: Option<Uuid>,

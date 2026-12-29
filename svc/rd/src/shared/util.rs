@@ -4,6 +4,8 @@
 //! 专利编号格式化与校验、物料编号归一化、预算与收率计算等。
 
 use chrono::NaiveDateTime;
+use rust_decimal::prelude::ToPrimitive;
+use rust_decimal::Decimal;
 use std::cmp::Ordering;
 
 /// 校验实验编号：非空、≤64 字符、仅允许字母数字 / `-` / `_`。
@@ -191,20 +193,27 @@ pub fn calc_experiment_duration_hours(start: NaiveDateTime, end: NaiveDateTime) 
     Some(dur.num_seconds() as f64 / 3600.0)
 }
 
-/// 计算预算使用率（0.0-1.0）。`total ≤ 0` 时返回 `None`。
-pub fn calc_budget_utilization(used: f64, total: f64) -> Option<f64> {
-    if total <= 0.0 {
+/// 计算预算占用**比例**（0.0-1.0，字段名带 `_ratio` 的刻度）。
+///
+/// 口径（`money-type-convention.md` §2 刻度表）：`_ratio` 后缀 = 0–1 分数，
+/// `_rate` / `_pct` 后缀 = 0–100 百分数；若下游字段名是 `_rate`，在 DTO 层乘 100
+/// 再出网，不要把 0–1 值直接塞进 `_rate` 字段（前端会再乘一次 100，值放大 100 倍）。
+///
+/// 金额在 `Decimal` 域相除并 `round_dp(4)`，只在最后一步收敛成 `f64`；
+/// `total ≤ 0` 或除法溢出时返回 `None`。
+pub fn calc_budget_usage_ratio(used: Decimal, total: Decimal) -> Option<f64> {
+    if total <= Decimal::ZERO {
         return None;
     }
-    let rate = used / total;
-    Some(rate.clamp(0.0, 1.0))
+    let ratio = used.checked_div(total)?.round_dp(4);
+    Some(ratio.to_f64()?.clamp(0.0, 1.0))
 }
 
-/// 计算预算剩余金额，不会小于 0。
-pub fn calc_budget_remaining(total: f64, used: f64) -> f64 {
+/// 计算预算剩余金额（`Decimal` 域），不会小于 0。
+pub fn calc_budget_remaining(total: Decimal, used: Decimal) -> Decimal {
     let remaining = total - used;
-    if remaining < 0.0 {
-        0.0
+    if remaining < Decimal::ZERO {
+        Decimal::ZERO
     } else {
         remaining
     }
@@ -719,43 +728,89 @@ mod tests {
         assert_eq!(calc_experiment_duration_hours(t, t), Some(0.0));
     }
 
-    // ===== calc_budget_utilization =====
+    // ===== calc_budget_usage_ratio =====
 
     #[test]
-    fn test_calc_budget_utilization_normal() {
-        assert_eq!(calc_budget_utilization(50.0, 100.0), Some(0.5));
-        assert_eq!(calc_budget_utilization(100.0, 100.0), Some(1.0));
-        assert_eq!(calc_budget_utilization(0.0, 100.0), Some(0.0));
+    fn test_calc_budget_usage_ratio_normal() {
+        assert_eq!(
+            calc_budget_usage_ratio(Decimal::from(50), Decimal::from(100)),
+            Some(0.5)
+        );
+        assert_eq!(
+            calc_budget_usage_ratio(Decimal::from(100), Decimal::from(100)),
+            Some(1.0)
+        );
+        assert_eq!(
+            calc_budget_usage_ratio(Decimal::ZERO, Decimal::from(100)),
+            Some(0.0)
+        );
+    }
+
+    /// 边界取整：1/3 不允许把 0.3333333333333333 这样的 f64 长尾带出 API。
+    #[test]
+    fn test_calc_budget_usage_ratio_rounds_to_four_dp() {
+        assert_eq!(
+            calc_budget_usage_ratio(Decimal::from(1), Decimal::from(3)),
+            Some(0.3333)
+        );
+        assert_eq!(
+            calc_budget_usage_ratio(Decimal::from(2), Decimal::from(3)),
+            Some(0.6667)
+        );
     }
 
     #[test]
-    fn test_calc_budget_utilization_clamps() {
-        assert_eq!(calc_budget_utilization(150.0, 100.0), Some(1.0));
-        assert_eq!(calc_budget_utilization(-10.0, 100.0), Some(0.0));
+    fn test_calc_budget_usage_ratio_clamps() {
+        assert_eq!(
+            calc_budget_usage_ratio(Decimal::from(150), Decimal::from(100)),
+            Some(1.0)
+        );
+        assert_eq!(
+            calc_budget_usage_ratio(Decimal::from(-10), Decimal::from(100)),
+            Some(0.0)
+        );
     }
 
     #[test]
-    fn test_calc_budget_utilization_zero_total() {
-        assert_eq!(calc_budget_utilization(50.0, 0.0), None);
-        assert_eq!(calc_budget_utilization(50.0, -10.0), None);
+    fn test_calc_budget_usage_ratio_zero_total() {
+        assert_eq!(
+            calc_budget_usage_ratio(Decimal::from(50), Decimal::ZERO),
+            None
+        );
+        assert_eq!(
+            calc_budget_usage_ratio(Decimal::from(50), Decimal::from(-10)),
+            None
+        );
     }
 
     // ===== calc_budget_remaining =====
 
     #[test]
     fn test_calc_budget_remaining_normal() {
-        assert_eq!(calc_budget_remaining(100.0, 30.0), 70.0);
-        assert_eq!(calc_budget_remaining(100.0, 100.0), 0.0);
+        assert_eq!(
+            calc_budget_remaining(Decimal::from(100), Decimal::from(30)),
+            Decimal::from(70)
+        );
+        assert_eq!(
+            calc_budget_remaining(Decimal::from(100), Decimal::from(100)),
+            Decimal::ZERO
+        );
     }
 
     #[test]
     fn test_calc_budget_remaining_overdraw() {
-        assert_eq!(calc_budget_remaining(100.0, 150.0), 0.0);
+        assert_eq!(
+            calc_budget_remaining(Decimal::from(100), Decimal::from(150)),
+            Decimal::ZERO
+        );
     }
 
     #[test]
     fn test_calc_budget_remaining_zero() {
-        assert_eq!(calc_budget_remaining(0.0, 0.0), 0.0);
+        assert_eq!(
+            calc_budget_remaining(Decimal::ZERO, Decimal::ZERO),
+            Decimal::ZERO
+        );
     }
 
     // ===== is_valid_risk_level =====

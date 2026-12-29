@@ -135,6 +135,8 @@ pub struct ApsScheduleItem {
     pub product_name: String,
     pub product_code: String,
     pub quantity: f64,
+    /// 产品 ID：落库 `mes.production_schedules.product_id` 的真实来源
+    pub product_id: Option<Uuid>,
     pub priority: Option<String>,
     pub planned_start: DateTime<Utc>,
     pub planned_end: DateTime<Utc>,
@@ -293,18 +295,39 @@ pub struct SimulateRequest {
 #[derive(Debug, Clone, Deserialize)]
 pub struct SimulateOrder {
     pub order_id: Uuid,
-    pub priority: Option<i32>,
+    /// 优先级标签，取值域与 `mes.production_orders.priority`（varchar(20)）一致：
+    /// `low` / `normal` / `high` / `urgent`；未知值按 `normal` 参与排序。
+    pub priority: Option<String>,
+    /// 覆盖交期：参与展望裁剪、延期判定与风险等级，只影响本次试算
     pub desired_delivery: Option<DateTime<Utc>>,
 }
+
+/// 单个订单的试算覆盖项（只影响本次计算，不写库）。
+#[derive(Debug, Clone, Default)]
+pub struct OrderOverride {
+    pub priority: Option<String>,
+    pub desired_delivery: Option<DateTime<Utc>>,
+}
+
+/// `order_id → 覆盖项`；`None` 表示完全按库内字段排程。
+pub type OrderOverrides = HashMap<Uuid, OrderOverride>;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct SimulateResult {
     pub scenario_name: String,
     pub simulated_schedules: Vec<ApsScheduleItem>,
     pub total_makespan_hours: f64,
+    /// 准时率（0-100）：`(scheduled_orders - tardy_count) / scheduled_orders`
     pub on_time_rate: f64,
     pub resource_utilization: HashMap<String, f64>,
-    pub comparison_with_current: Option<String>,
+    /// 试算中实际排入的订单数（此前引擎算了却没返回，前端只能看 items.len()）
+    pub scheduled_orders: i32,
+    /// 未排入数量：超出计划展望或无可用工位
+    pub unscheduled_orders: i32,
+    /// 相对交期延期的订单数
+    pub tardy_count: i32,
+    /// 引擎告警（超展望不排、无可用工位等），此前被静默丢弃
+    pub warnings: Vec<String>,
 }
 
 // ==================== Internal Data Structures ====================
@@ -372,6 +395,37 @@ fn opt_naive_to_utc(dt: Option<DateTime<Utc>>) -> Option<DateTime<Utc>> {
     dt
 }
 
+/// 优先级语义等级：`urgent=3 > high=2 > normal=1 > low=0`，未知/空按 1（normal）。
+///
+/// 历史实现直接按字符串 `cmp`：`high`('h') 会排在 `normal`('n') 之后，与业务语义相反；
+/// 落库时又把标签 `parse::<i32>()` 失败一律写成 0，等价于「所有排程都是最低优先级」。
+fn priority_rank(label: Option<&str>) -> i32 {
+    match label.map(str::trim).map(str::to_ascii_lowercase).as_deref() {
+        Some("urgent") => 3,
+        Some("high") => 2,
+        Some("low") => 0,
+        _ => 1,
+    }
+}
+
+/// 试算覆盖优先于库内字段（what-if 语义）。
+fn effective_priority_label(
+    order_priority: Option<&str>,
+    override_priority: Option<&str>,
+) -> Option<String> {
+    override_priority
+        .or(order_priority)
+        .map(|s| s.trim().to_string())
+}
+
+/// 覆盖交期优先于库内计划交期。
+fn effective_due(
+    order_due: Option<DateTime<Utc>>,
+    override_due: Option<DateTime<Utc>>,
+) -> Option<DateTime<Utc>> {
+    override_due.or(order_due)
+}
+
 /// 计算加工时间（简化模型：基础时间 + 数量系数）
 fn calculate_processing_time(quantity: f64, base_time_per_unit_hours: f64) -> f64 {
     let setup_time = 0.5; // 0.5小时换型时间
@@ -431,6 +485,7 @@ async fn run_aps_scheduling(
     request: &ApsScheduleRequest,
     simulate_only: bool,
     tenant_id: Uuid,
+    overrides: Option<&OrderOverrides>,
 ) -> Result<ApsScheduleResult, TopemsError> {
     let schedule_start = request.schedule_start.unwrap_or_else(Utc::now);
     let strategy = request.strategy.clone().unwrap_or_default();
@@ -476,12 +531,25 @@ async fn run_aps_scheduling(
     // 3. 获取设备信息
     let equipment_map = fetch_equipment_map(scope, tenant_id).await?;
 
-    // 4. 按优先级排序订单
+    // 4. 按优先级排序订单（试算覆盖优先；等级降序，同等级按计划开始时间升序）
+    let override_rank = |order: &WorkOrderInfo| {
+        let ov = overrides.and_then(|m| m.get(&order.id));
+        priority_rank(
+            effective_priority_label(
+                order.priority.as_deref(),
+                ov.and_then(|o| o.priority.as_deref()),
+            )
+            .as_deref(),
+        )
+    };
+    let override_due = |order: &WorkOrderInfo| {
+        let ov = overrides.and_then(|m| m.get(&order.id));
+        effective_due(order.planned_end_date, ov.and_then(|o| o.desired_delivery))
+    };
     let mut sorted_orders = orders.clone();
     sorted_orders.sort_by(|a, b| {
-        // 优先级降序，同优先级按计划开始时间升序
-        b.priority
-            .cmp(&a.priority)
+        override_rank(b)
+            .cmp(&override_rank(a))
             .then_with(|| a.planned_start_date.cmp(&b.planned_start_date))
     });
 
@@ -500,7 +568,7 @@ async fn run_aps_scheduling(
     let horizon_end = schedule_start + Duration::days(horizon_days);
     let mut in_horizon = Vec::new();
     for order in sorted_orders {
-        match order.planned_end_date {
+        match override_due(&order) {
             Some(due) if due > horizon_end => {
                 unscheduled_count += 1;
                 warnings.push(format!(
@@ -614,8 +682,9 @@ async fn run_aps_scheduling(
             station_timeline.insert(selected_station.id, end_time);
         }
 
-        // 6.6 检查延期
-        if let Some(desired_end) = order.planned_end_date {
+        // 6.6 检查延期（试算覆盖交期优先）
+        let due = override_due(order);
+        if let Some(desired_end) = due {
             if end_time > desired_end {
                 tardy_count += 1;
             }
@@ -637,7 +706,7 @@ async fn run_aps_scheduling(
         // 6.9 计算风险等级
         let risk = calculate_risk_level(
             end_time,
-            order.planned_end_date,
+            due,
             material_ready,
             selected_station.status == "active",
         );
@@ -652,7 +721,13 @@ async fn run_aps_scheduling(
             product_name: order.product_name.clone(),
             product_code: order.product_code.clone(),
             quantity: order.quantity,
-            priority: order.priority.clone(),
+            product_id: order.product_id,
+            priority: effective_priority_label(
+                order.priority.as_deref(),
+                overrides
+                    .and_then(|m| m.get(&order.id))
+                    .and_then(|o| o.priority.as_deref()),
+            ),
             planned_start: start_time,
             planned_end: end_time,
             work_station_id: selected_station.id,
@@ -955,7 +1030,7 @@ async fn save_schedule_result(
     ))
     .bind(item.order_id)
     .bind(&item.order_no)
-    .bind(None::<Uuid>) // product_id 简化
+    .bind(item.product_id)
     .bind(&item.product_name)
     .bind(&item.product_code)
     .bind(BigDecimal::from_str(&item.quantity.to_string()).unwrap_or_default())
@@ -964,13 +1039,14 @@ async fn save_schedule_result(
     .bind(item.process_id)
     .bind(item.planned_start)
     .bind(item.planned_end)
-    .bind(
-        item.priority
-            .as_deref()
-            .and_then(|p| p.parse::<i32>().ok())
-            .unwrap_or(0),
-    )
-    .bind(format!("APS排程，可行性: {:.0}%", item.feasibility_score))
+    // production_schedules.priority 是 integer：标签按语义等级落库（urgent>high>normal>low），
+    // 标签原文写进 notes，避免解析失败一律 0（此前所有 APS 排程都写成 0）。
+    .bind(priority_rank(item.priority.as_deref()))
+    .bind(format!(
+        "APS排程，可行性: {:.0}%，优先级: {}",
+        item.feasibility_score,
+        item.priority.as_deref().unwrap_or("normal")
+    ))
     .bind(now)
     .bind(tenant_id)
     .bind(ProductionScheduleStatus::APS_DEFAULT.as_db_str())
@@ -1030,7 +1106,7 @@ pub async fn execute_aps_schedule(
         }
     };
 
-    match run_aps_scheduling(&mut scope, &req, false, tenant_id).await {
+    match run_aps_scheduling(&mut scope, &req, false, tenant_id, None).await {
         Ok(result) => {
             if let Err(e) = scope.commit().await {
                 tracing::error!("APS排程提交失败: {}", e);
@@ -1067,7 +1143,8 @@ pub async fn simulate_aps_schedule(
         return e;
     }
 
-    // 将 SimulateRequest 转换为 ApsScheduleRequest
+    // 将 SimulateRequest 转换为 ApsScheduleRequest，并把「优先级/交期覆盖」带进引擎：
+    // 试算的价值就在 what-if，旧实现只取 order_id，priority/desired_delivery 全部丢弃。
     let aps_req = ApsScheduleRequest {
         order_ids: Some(req.orders.iter().map(|o| o.order_id).collect()),
         schedule_start: req.start_time,
@@ -1075,6 +1152,19 @@ pub async fn simulate_aps_schedule(
         optimization_weights: None,
         overwrite_existing: Some(false),
     };
+    let overrides: OrderOverrides = req
+        .orders
+        .iter()
+        .map(|o| {
+            (
+                o.order_id,
+                OrderOverride {
+                    priority: o.priority.clone(),
+                    desired_delivery: o.desired_delivery,
+                },
+            )
+        })
+        .collect();
 
     // 超管也按真实租户排程：之前超管一律用 Uuid::nil()，导致业务表按租户查不到订单，
     // 排程结果恒为 0 单（控制台明明是超管却“没有待排程订单”）。
@@ -1098,7 +1188,7 @@ pub async fn simulate_aps_schedule(
         }
     };
 
-    match run_aps_scheduling(&mut scope, &aps_req, true, tenant_id).await {
+    match run_aps_scheduling(&mut scope, &aps_req, true, tenant_id, Some(&overrides)).await {
         Ok(result) => {
             // 计算资源利用率
             let mut resource_utilization: HashMap<String, f64> = HashMap::new();
@@ -1114,8 +1204,11 @@ pub async fn simulate_aps_schedule(
                 *hours = (*hours / total_hours * 100.0).min(100.0);
             }
 
-            let on_time_rate = if result.total_orders > 0 {
-                (result.total_orders - result.tardy_count) as f64 / result.total_orders as f64
+            // 准时率按「真正排入的订单」算：未排入（超展望/无工位）不计入分母，
+            // 否则未排订单会被当成准时单，把准时率抬到 100%。
+            let on_time_rate = if result.scheduled_orders > 0 {
+                (result.scheduled_orders - result.tardy_count) as f64
+                    / result.scheduled_orders as f64
                     * 100.0
             } else {
                 100.0
@@ -1127,7 +1220,10 @@ pub async fn simulate_aps_schedule(
                 total_makespan_hours: result.total_makespan_hours,
                 on_time_rate,
                 resource_utilization,
-                comparison_with_current: None,
+                scheduled_orders: result.scheduled_orders,
+                unscheduled_orders: result.unscheduled_orders,
+                tardy_count: result.tardy_count,
+                warnings: result.warnings,
             };
 
             ApiResponse::success(simulate_result, "排程模拟完成")
@@ -2055,6 +2151,99 @@ mod tests {
             minimize_idle_time: 0.1,
         };
         roundtrip(&w);
+    }
+
+    // ---- priority_rank / effective_* ----
+    #[test]
+    fn priority_rank_orders_by_business_semantics() {
+        // 语义等级：urgent > high > normal > low
+        assert_eq!(priority_rank(Some("urgent")), 3);
+        assert_eq!(priority_rank(Some("high")), 2);
+        assert_eq!(priority_rank(Some("normal")), 1);
+        assert_eq!(priority_rank(Some("low")), 0);
+        // 大小写/空白不影响；未知标签按 normal，不丢单也不越级
+        assert_eq!(priority_rank(Some("  Urgent ")), 3);
+        assert_eq!(priority_rank(Some("whatever")), 1);
+        assert_eq!(priority_rank(None), 1);
+    }
+
+    #[test]
+    fn priority_rank_beats_lexicographic_compare() {
+        // 回归：旧实现按字符串 cmp，'high' < 'normal' 会排到 normal 之后
+        assert!(priority_rank(Some("high")) > priority_rank(Some("normal")));
+    }
+
+    #[test]
+    fn effective_priority_prefers_override() {
+        assert_eq!(
+            effective_priority_label(Some("normal"), Some("urgent")).as_deref(),
+            Some("urgent")
+        );
+        assert_eq!(
+            effective_priority_label(Some("high"), None).as_deref(),
+            Some("high")
+        );
+        assert_eq!(effective_priority_label(None, None), None);
+    }
+
+    #[test]
+    fn effective_due_prefers_override() {
+        let now = Utc::now();
+        let base = now + chrono::Duration::days(3);
+        let ov = now + chrono::Duration::days(1);
+        assert_eq!(effective_due(Some(base), Some(ov)), Some(ov));
+        assert_eq!(effective_due(Some(base), None), Some(base));
+        assert_eq!(effective_due(None, None), None);
+    }
+
+    #[test]
+    fn simulate_request_parses_priority_label_and_due() {
+        // 试算请求：priority 是标签（与 production_orders.priority 同域），不是数字
+        let raw = serde_json::json!({
+            "scenario_name": "加急插单",
+            "orders": [{
+                "order_id": "11111111-1111-1111-1111-111111111111",
+                "priority": "urgent",
+                "desired_delivery": "2026-12-31T00:00:00Z"
+            }],
+            "strategy": "forward",
+            "start_time": "2026-12-27T00:00:00Z"
+        });
+        let req: SimulateRequest = serde_json::from_value(raw).unwrap();
+        assert_eq!(req.orders.len(), 1);
+        assert_eq!(req.orders[0].priority.as_deref(), Some("urgent"));
+        assert!(req.orders[0].desired_delivery.is_some());
+    }
+
+    /// 覆盖项 → 引擎实际使用的等级/交期：验证「试算覆盖真的改变排序与交期判定」。
+    #[test]
+    fn overrides_change_rank_and_due() {
+        let now = Utc::now();
+        let order_id = Uuid::new_v4();
+        let mut overrides: OrderOverrides = HashMap::new();
+        overrides.insert(
+            order_id,
+            OrderOverride {
+                priority: Some("urgent".to_string()),
+                desired_delivery: Some(now + chrono::Duration::hours(2)),
+            },
+        );
+
+        // 库内是 normal / 三天后交付
+        let db_priority = Some("normal");
+        let db_due = Some(now + chrono::Duration::days(3));
+        let ov = overrides.get(&order_id);
+        assert_eq!(
+            priority_rank(
+                effective_priority_label(db_priority, ov.and_then(|o| o.priority.as_deref()))
+                    .as_deref()
+            ),
+            3
+        );
+        assert_eq!(
+            effective_due(db_due, ov.and_then(|o| o.desired_delivery)),
+            Some(now + chrono::Duration::hours(2))
+        );
     }
 
     // ---- calculate_processing_time ----

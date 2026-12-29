@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Bell, Send } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -130,7 +131,7 @@ export const WebPushSettings: React.FC<WebPushSettingsProps> = ({ onNotify }) =>
         flexDirection: 'column',
         gap: 'var(--space-2)',
         padding: 'var(--space-3)',
-        border: '1px solid var(--border-subtle)',
+        border: '1px solid var(--divider)',
         borderRadius: 'var(--radius-md, 8px)',
       }}
     >
@@ -155,11 +156,21 @@ export const WebPushSettings: React.FC<WebPushSettingsProps> = ({ onNotify }) =>
             {t('notification.web_push.label')}
           </div>
           <div
-            style={{ color: 'var(--text-secondary)', fontSize: 12, marginTop: 'var(--space-1)' }}
+            style={{
+              color: 'var(--text-secondary)',
+              fontSize: designTokens.typography.fontSize.xs,
+              marginTop: 'var(--space-1)',
+            }}
           >
             {t('notification.web_push.desc')}
           </div>
-          <div style={{ color: 'var(--text-tertiary)', fontSize: 12, marginTop: 'var(--space-1)' }}>
+          <div
+            style={{
+              color: 'var(--text-tertiary)',
+              fontSize: designTokens.typography.fontSize.xs,
+              marginTop: 'var(--space-1)',
+            }}
+          >
             {t(statusKey[state] ?? 'notification.web_push.status_error')}
             {deviceCount > 0 ? ` · ${t('notification.web_push.devices')}: ${deviceCount}` : ''}
           </div>

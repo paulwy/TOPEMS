@@ -364,7 +364,7 @@ const PmProjectDetailPage: React.FC = () => {
         >
           <Typography
             variant='h6'
-            sx={{ fontSize: designTokens.typography.fontSize.scale['1.125rem'] }}
+            sx={{ fontSize: designTokens.typography.fontSize.lg }}
           >
             {i18n.t('pages.pm_project_detail_page.k3')}
           </Typography>
@@ -459,7 +459,7 @@ const PmProjectDetailPage: React.FC = () => {
                       </TableCell>
                       <TableCell
                         sx={{
-                          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                          fontSize: designTokens.typography.fontSize.sm,
                           color: 'grey.600',
                         }}
                       >
@@ -469,7 +469,7 @@ const PmProjectDetailPage: React.FC = () => {
                             variant='body2'
                             sx={{
                               color: 'grey.400',
-                              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                              fontSize: designTokens.typography.fontSize.xs,
                             }}
                           >
                             {i18n.t('pages.pm_project_detail_page.k0')} {formatDate(phase.end_date)}
@@ -510,7 +510,7 @@ const PmProjectDetailPage: React.FC = () => {
         >
           <Typography
             variant='h6'
-            sx={{ fontSize: designTokens.typography.fontSize.scale['1.125rem'] }}
+            sx={{ fontSize: designTokens.typography.fontSize.lg }}
           >
             {t('pm.project_detail.milestone_list')}
           </Typography>
@@ -570,7 +570,7 @@ const PmProjectDetailPage: React.FC = () => {
                       </TableCell>
                       <TableCell
                         sx={{
-                          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                          fontSize: designTokens.typography.fontSize.sm,
                           color: 'grey.600',
                         }}
                       >
@@ -597,7 +597,7 @@ const PmProjectDetailPage: React.FC = () => {
                       </TableCell>
                       <TableCell
                         sx={{
-                          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                          fontSize: designTokens.typography.fontSize.sm,
                           color: 'grey.600',
                         }}
                       >
@@ -641,7 +641,7 @@ const PmProjectDetailPage: React.FC = () => {
           <CardHeader sx={{ pb: 2 }}>
             <Typography
               variant='h6'
-              sx={{ fontSize: designTokens.typography.fontSize.scale['1.125rem'] }}
+              sx={{ fontSize: designTokens.typography.fontSize.lg }}
             >
               {t('pm.project_detail.budget_execution_overview')}
             </Typography>
@@ -759,7 +759,7 @@ const PmProjectDetailPage: React.FC = () => {
           <CardHeader sx={{ pb: 2 }}>
             <Typography
               variant='h6'
-              sx={{ fontSize: designTokens.typography.fontSize.scale['1.125rem'] }}
+              sx={{ fontSize: designTokens.typography.fontSize.lg }}
             >
               {t('pm.project_detail.revenue_and_profit')}
             </Typography>
@@ -865,7 +865,7 @@ const PmProjectDetailPage: React.FC = () => {
           >
             <Typography
               variant='h6'
-              sx={{ fontSize: designTokens.typography.fontSize.scale['1.125rem'] }}
+              sx={{ fontSize: designTokens.typography.fontSize.lg }}
             >
               {t('pm.project_detail.cost_composition_analysis')}
             </Typography>
@@ -995,7 +995,7 @@ const PmProjectDetailPage: React.FC = () => {
           <CardHeader sx={{ pb: 2 }}>
             <Typography
               variant='h6'
-              sx={{ fontSize: designTokens.typography.fontSize.scale['1.125rem'] }}
+              sx={{ fontSize: designTokens.typography.fontSize.lg }}
             >
               {t('pm.project_detail.cost_center_info')}
             </Typography>
@@ -1077,7 +1077,7 @@ const PmProjectDetailPage: React.FC = () => {
           <CardHeader sx={{ pb: 2 }}>
             <Typography
               variant='h6'
-              sx={{ fontSize: designTokens.typography.fontSize.scale['1.125rem'] }}
+              sx={{ fontSize: designTokens.typography.fontSize.lg }}
             >
               {t('pm.project_detail.quick_actions')}
             </Typography>
@@ -1131,7 +1131,7 @@ const PmProjectDetailPage: React.FC = () => {
                 <CardHeader sx={{ pb: 2 }}>
                   <Typography
                     variant='h6'
-                    sx={{ fontSize: designTokens.typography.fontSize.scale['1.125rem'] }}
+                    sx={{ fontSize: designTokens.typography.fontSize.lg }}
                   >
                     {section.title}
                   </Typography>
@@ -1150,7 +1150,7 @@ const PmProjectDetailPage: React.FC = () => {
             <CardHeader sx={{ pb: 2 }}>
               <Typography
                 variant='h6'
-                sx={{ fontSize: designTokens.typography.fontSize.scale['1.125rem'] }}
+                sx={{ fontSize: designTokens.typography.fontSize.lg }}
               >
                 {t('pm.project_detail.project_gantt_chart')}
               </Typography>

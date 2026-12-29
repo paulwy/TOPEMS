@@ -146,10 +146,10 @@ const ModuleCard: React.FC<{
       display: 'flex',
       flexDirection: 'column',
       cursor: 'pointer',
-      transition: 'all 0.2s',
+      transition: 'all var(--duration-normal)',
       '&:hover': {
         transform: 'translateY(-2px)',
-        boxShadow: 4,
+        boxShadow: 'var(--elevation-card-hover)',
       },
     }}
     onClick={onClick}
@@ -177,7 +177,7 @@ const ModuleCard: React.FC<{
             label={mod.version}
             size='small'
             variant='outlined'
-            sx={{ mt: 0.5, fontSize: designTokens.typography.fontSize.scale['0.75rem'] }}
+            sx={{ mt: 0.5, fontSize: designTokens.typography.fontSize.xs }}
           />
         </Box>
         {mod.installed && (
@@ -337,7 +337,7 @@ const ModuleDetailDialog: React.FC<{
               </Typography>
               <DownloadIcon
                 size={14}
-                style={{ color: 'var(--mui-palette-text-secondary)' }}
+                style={{ color: 'var(--text-secondary)' }}
               />
               <Typography
                 variant='caption'
@@ -566,7 +566,7 @@ const ModuleDetailDialog: React.FC<{
                       sx={{
                         width: 32,
                         height: 32,
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                       }}
                     >
                       {review.user_name[0]}
@@ -753,7 +753,7 @@ const ModuleMarketplace: React.FC<ModuleMarketplaceProps> = ({ onClose }) => {
         )}
         <StoreIcon
           size={24}
-          style={{ color: 'var(--mui-palette-primary-main)' }}
+          style={{ color: 'var(--color-primary-500)' }}
         />
         <Typography
           variant='h6'

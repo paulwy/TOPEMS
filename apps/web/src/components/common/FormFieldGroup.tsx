@@ -102,7 +102,7 @@ const FormFieldGroup: React.FC<FormFieldGroupProps> = ({
               size={16}
               style={{
                 transform: expanded ? 'rotate(0deg)' : 'rotate(-90deg)',
-                transition: 'transform 0.2s',
+                transition: 'transform var(--duration-normal)',
               }}
             />
           </IconButton>

@@ -16,11 +16,14 @@ interface ApsScheduleRequest {
 
 export interface ApsScheduleItem {
   order_id: string;
-  orderNo: string;
+  /** 后端字段为 `order_no`（此前误写成 orderNo，导致排程结果表格「订单号」列恒空） */
+  order_no: string;
+  product_id?: string | null;
   product_name: string;
   product_code: string;
   quantity: number;
-  priority: number;
+  /** 优先级标签（与 mes.production_orders.priority 同域：low/normal/high/urgent） */
+  priority?: string | null;
   planned_start: string;
   planned_end: string;
   work_station_id: string;
@@ -88,7 +91,8 @@ interface PersonnelConstraint {
 
 interface ConstraintCheckResult {
   order_id: string;
-  orderNo: string;
+  /** 后端字段为 `order_no` */
+  order_no: string;
   overall_passed: boolean;
   material_constraints: MaterialConstraint[];
   equipment_constraints: EquipmentConstraint[];
@@ -98,9 +102,11 @@ interface ConstraintCheckResult {
 
 interface SimulateRequest {
   scenario_name: string;
+  /** priority/desired_delivery 会覆盖库内字段参与本次试算（what-if），优先级取值与
+   *  `mes.production_orders.priority` 同域：low / normal / high / urgent */
   orders: Array<{
     order_id: string;
-    priority?: number;
+    priority?: string;
     desired_delivery?: string;
   }>;
   strategy?: 'forward' | 'backward' | 'bidirectional' | 'bottleneck_driven';
@@ -113,7 +119,11 @@ interface SimulateResult {
   total_makespan_hours: number;
   on_time_rate: number;
   resource_utilization: Record<string, number>;
-  comparison_with_current?: string;
+  scheduled_orders: number;
+  unscheduled_orders: number;
+  tardy_count: number;
+  /** 引擎告警：超出计划展望未排、无可用工位等 */
+  warnings: string[];
 }
 
 interface BottleneckResource {

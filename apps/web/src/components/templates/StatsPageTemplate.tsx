@@ -20,7 +20,6 @@ import {
   MenuItem,
   FormControl,
   Chip,
-  Skeleton,
   Tooltip,
   Tabs,
   Tab,
@@ -28,6 +27,7 @@ import {
   alpha,
   useTheme,
 } from '@mui/material';
+import { SkeletonTitle, SkeletonBlock } from '../common/SkeletonPrimitives';
 import i18n from '@/i18n';
 import { Search, RefreshCw, Download, Calendar } from 'lucide-react';
 import { EmptyState } from '@topems/shared-components';
@@ -505,11 +505,11 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
                 color: grad ? gradFg : 'inherit',
                 position: 'relative',
                 overflow: 'hidden',
-                transition: 'all 0.2s ease',
+                transition: 'all var(--duration-normal) ease',
                 cursor: stat.onClick ? 'pointer' : 'default',
                 '&:hover': {
                   transform: 'translateY(-2px)',
-                  boxShadow: 4,
+                  boxShadow: 'var(--elevation-card-hover)',
                 },
               }}
             >
@@ -762,10 +762,10 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
                     fontWeight: 600,
                     bgcolor: 'var(--surface-2)',
                     color: 'text.secondary',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   },
                   '& td': {
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   },
                 }}
               >
@@ -844,15 +844,12 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
       <Box sx={{ p: { xs: 2, md: 3 } }}>
         {/* 页面标题栏 */}
         <Box sx={{ mb: 3 }}>
-          <Skeleton
-            variant='text'
+          <SkeletonTitle
             width={200}
             height={40}
           />
-          <Skeleton
-            variant='text'
+          <SkeletonTitle
             width={300}
-            height={24}
             sx={{ mt: 1 }}
           />
         </Box>
@@ -870,10 +867,10 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
           }}
         >
           {[1, 2, 3, 4].map((i) => (
-            <Skeleton
+            <SkeletonBlock
               key={i}
               height={120}
-              sx={{ borderRadius: 'var(--radius-lg, 12px)' }}
+              radius='lg'
             />
           ))}
         </Box>
@@ -887,10 +884,10 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
           }}
         >
           {[1, 2].map((i) => (
-            <Skeleton
+            <SkeletonBlock
               key={i}
               height={300}
-              sx={{ borderRadius: 'var(--radius-lg, 12px)' }}
+              radius='lg'
             />
           ))}
         </Box>
@@ -974,11 +971,7 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
                   sx={{
                     width: 18,
                     height: 18,
-                    animation: loading ? 'spin 1s linear infinite' : 'none',
-                    '@keyframes spin': {
-                      '0%': { transform: 'rotate(0deg)' },
-                      '100%': { transform: 'rotate(360deg)' },
-                    },
+                    animation: loading ? 'spin var(--motion-spin) linear infinite' : 'none',
                   }}
                 />
               </IconButton>

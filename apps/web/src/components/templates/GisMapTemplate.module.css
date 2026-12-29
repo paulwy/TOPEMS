@@ -4,3 +4,9 @@
   width: 100%;
   height: 100%;
 }
+
+/* divIcon 运行时插入的类名（不受 CSS Module 哈希），marker 不拦截鼠标事件 */
+:global(.custom-marker),
+:global(.track-marker) {
+  pointer-events: none;
+}

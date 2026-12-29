@@ -159,7 +159,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
           </IconButton>
           <Typography
             sx={{
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
               color: 'text.secondary',
             }}
           >
@@ -195,7 +195,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
           >
             <Typography
               sx={{
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 fontWeight: 500,
                 color: 'text.secondary',
               }}
@@ -221,7 +221,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
                   <Typography
                     sx={{
                       fontWeight: 500,
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'text.primary',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
@@ -232,7 +232,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
                   {phase.progress > 0 && (
                     <Typography
                       sx={{
-                        fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                        fontSize: designTokens.typography.fontSize.xs,
                         color: 'text.secondary',
                       }}
                     >
@@ -270,7 +270,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
                       backgroundColor: 'var(--surface-2)',
                       px: 2,
                       py: 1,
-                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                      fontSize: designTokens.typography.fontSize.xs,
                       fontWeight: 500,
                       color: 'text.secondary',
                       left: `${48 + label.offset * (zoom / 100) * 20}px`,
@@ -291,7 +291,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
                     sx={{
                       flexShrink: 0,
                       textAlign: 'center',
-                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                      fontSize: designTokens.typography.fontSize.xs,
                       color: 'text.disabled',
                       width: `${(zoom / 100) * 140}px`,
                     }}
@@ -323,7 +323,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
                       px: 2,
                       cursor: 'pointer',
                       transition: 'all',
-                      '&:hover': { boxShadow: 3 },
+                      '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
                       left: `${48 + getDayOffset(phase.start_date) * (zoom / 100) * 20}px`,
                       width: `${getBarWidth(phase.start_date, phase.end_date) * (zoom / 100) * 20 - 4}px`,
                       backgroundColor:
@@ -336,7 +336,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
                   >
                     <Typography
                       sx={{
-                        fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                        fontSize: designTokens.typography.fontSize.xs,
                         color: 'common.white',
                         fontWeight: 500,
                         overflow: 'hidden',
@@ -407,7 +407,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
           />
           <Typography
             sx={{
-              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+              fontSize: designTokens.typography.fontSize.xs,
               color: 'text.secondary',
             }}
           >
@@ -425,7 +425,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
           />
           <Typography
             sx={{
-              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+              fontSize: designTokens.typography.fontSize.xs,
               color: 'text.secondary',
             }}
           >
@@ -444,7 +444,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
           />
           <Typography
             sx={{
-              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+              fontSize: designTokens.typography.fontSize.xs,
               color: 'text.secondary',
             }}
           >
@@ -462,7 +462,7 @@ const GanttChart: React.FC<GanttChartProps> = ({
           />
           <Typography
             sx={{
-              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+              fontSize: designTokens.typography.fontSize.xs,
               color: 'text.secondary',
             }}
           >

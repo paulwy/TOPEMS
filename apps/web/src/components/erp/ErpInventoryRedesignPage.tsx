@@ -39,12 +39,12 @@ const QUERY_KEY = ['erp', 'inventory'];
 
 // 详情/卡片重复样式（等价抽取，值不变）
 const detailLabel: React.CSSProperties = {
-  fontSize: 'var(--text-xs)',
+  fontSize: 'var(--type-xs)',
   color: 'var(--text-secondary)',
 };
 const detailValue: React.CSSProperties = {
-  fontSize: 'var(--text-sm)',
-  fontWeight: 'var(--font-medium)',
+  fontSize: 'var(--type-sm)',
+  fontWeight: 'var(--font-weight-medium)',
 };
 
 interface InventoryItem {
@@ -313,14 +313,20 @@ const ErpInventoryRedesignPage: React.FC = () => {
     const ratio = item.quantity / item.safety_stock;
     if (ratio >= 2)
       return {
-        color: 'var(--success)',
+        color: 'var(--success-500)',
         label: t('erp.erp_inventory_redesign.stock_level.sufficient'),
       };
     if (ratio >= 1)
-      return { color: 'var(--warning)', label: t('erp.erp_inventory_redesign.stock_level.normal') };
+      return {
+        color: 'var(--warning-500)',
+        label: t('erp.erp_inventory_redesign.stock_level.normal'),
+      };
     if (ratio >= 0.5)
-      return { color: 'var(--error)', label: t('erp.erp_inventory_redesign.stock_level.low') };
-    return { color: 'var(--error)', label: t('erp.erp_inventory_redesign.stock_level.critical') };
+      return { color: 'var(--error-500)', label: t('erp.erp_inventory_redesign.stock_level.low') };
+    return {
+      color: 'var(--error-500)',
+      label: t('erp.erp_inventory_redesign.stock_level.critical'),
+    };
   };
 
   const columns: DataTableColumn<InventoryItem>[] = [
@@ -599,7 +605,7 @@ const ErpInventoryRedesignPage: React.FC = () => {
                       width: `${Math.min(100, (selectedItem.quantity / (selectedItem.safety_stock * 2)) * 100)}%`,
                       height: '100%',
                       backgroundColor: getStockLevel(selectedItem).color,
-                      transition: 'width 0.3s',
+                      transition: 'width var(--duration-slow)',
                     }}
                   />
                 </div>

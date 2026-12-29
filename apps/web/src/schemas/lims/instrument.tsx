@@ -123,7 +123,7 @@ export const instrumentSchema: EntitySchema = {
           'span',
           {
             style: {
-              color: needsCalibration ? 'var(--mui-palette-warning-main)' : 'inherit',
+              color: needsCalibration ? 'var(--warning-500)' : 'inherit',
             },
           },
           date.toLocaleDateString()

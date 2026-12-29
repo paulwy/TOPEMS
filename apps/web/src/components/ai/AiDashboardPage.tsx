@@ -87,9 +87,9 @@ const QuickAction: React.FC<QuickActionProps> = ({ label, icon, color, onClick, 
         borderColor: 'divider',
         cursor: 'pointer',
         textAlign: 'center',
-        transition: 'all 0.2s',
+        transition: 'all var(--duration-normal)',
         '&:hover': {
-          boxShadow: 2,
+          boxShadow: 'var(--elevation-card-hover)',
           borderColor: colorMap[color],
           backgroundColor: 'action.hover',
         },
@@ -162,7 +162,7 @@ const RecentItem: React.FC<RecentItemProps> = ({ title, description, status, typ
         border: 1,
         borderColor: 'divider',
         cursor: 'pointer',
-        transition: 'all 0.2s',
+        transition: 'all var(--duration-normal)',
         '&:hover': {
           backgroundColor: 'action.hover',
           borderColor: 'primary.main',
@@ -269,7 +269,7 @@ const FeatureCard: React.FC<FeatureCardProps> = ({
                   label={`${stat.label}: ${stat.value}`}
                   size='small'
                   variant='outlined'
-                  sx={{ fontSize: 11 }}
+                  sx={{ fontSize: 'var(--type-xs)' }}
                 />
               ))}
             </Box>

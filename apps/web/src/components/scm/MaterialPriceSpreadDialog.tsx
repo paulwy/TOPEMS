@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useCallback, useEffect, useState } from 'react';
 import { formatMoney, formatNumber } from '@/utils/format';
 import {
@@ -351,7 +352,7 @@ export default function MaterialPriceSpreadDialog({
                             size='small'
                             variant='outlined'
                             label={`${s.supplierName} ${formatMoney(s.unitPrice)}`}
-                            sx={{ height: 22, fontSize: 11 }}
+                            sx={{ height: 22, fontSize: 'var(--type-xs)' }}
                           />
                         ))}
                       </Stack>

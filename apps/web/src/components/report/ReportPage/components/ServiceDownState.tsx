@@ -4,6 +4,7 @@ import { FileText } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { DASHBOARD_PATHS } from '@/routes/dashboard';
 import i18n from '@/i18n';
+import { designTokens } from '@topems/tokens';
 
 const ServiceDownState: React.FC = () => {
   const theme = useTheme();
@@ -27,7 +28,7 @@ const ServiceDownState: React.FC = () => {
           p: 4,
           bgcolor: 'background.paper',
           borderRadius: 'var(--radius-lg, 12px)',
-          boxShadow: 2,
+          boxShadow: 'var(--elevation-card-flat)',
         }}
       >
         <Box

@@ -1,4 +1,6 @@
 use chrono::Utc;
+#[cfg(test)]
+use rust_decimal::Decimal;
 use serde_json;
 use sqlx::postgres::PgPool;
 use uuid::Uuid;
@@ -312,7 +314,10 @@ impl ProjectRepository {
 }
 
 #[cfg(test)]
-mod tests {
+// 本模块用例直连库（PgPool），schema 未初始化时必报 42P01；
+// 按仓库约定以 `_db_tests` 结尾，由 no-database 步骤的 DB_FILTER 跳过，
+// 只在 `Initialize test schema` 之后的集成步骤执行。
+mod project_repository_db_tests {
     use super::*;
     use crate::models::ProjectType;
     use chrono::Utc;
@@ -505,7 +510,7 @@ mod tests {
             team_members: Some(serde_json::json!(["user1", "user2"])),
             start_date: Utc::now(),
             end_date: Some(Utc::now() + chrono::Duration::days(30)),
-            budget: Some(100000.00),
+            budget: Some(Decimal::from(100000)),
             project_config: None,
             benefit_target: None,
             risk_level: None,

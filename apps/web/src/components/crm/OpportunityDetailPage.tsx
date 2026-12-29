@@ -118,13 +118,17 @@ const OpportunityDetailPage: React.FC = () => {
         }}
       >
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.opportunityDetail.field_name')}
           </InputLabel>
           <Typography sx={{ fontWeight: 'medium', mt: 0.5 }}>{opportunity.name}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.opportunityDetail.field_amount')}
           </InputLabel>
           <Typography sx={{ fontWeight: 'medium', mt: 0.5, color: 'primary.main' }}>
@@ -132,7 +136,9 @@ const OpportunityDetailPage: React.FC = () => {
           </Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.opportunityDetail.field_stage')}
           </InputLabel>
           <Box sx={{ mt: 0.5 }}>
@@ -144,26 +150,34 @@ const OpportunityDetailPage: React.FC = () => {
           </Box>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.opportunityDetail.field_customer')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{customerName || opportunity.customer_id || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.opportunityDetail.field_close_date')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatDate(opportunity.close_date)}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.opportunityDetail.field_probability')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{opportunity.win_rate || 0}%</Typography>
         </Box>
         {opportunity.notes && (
           <Box sx={{ gridColumn: 'span 3', mt: 2 }}>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {t('crm.opportunityDetail.field_notes')}
             </InputLabel>
             <Typography sx={{ mt: 0.5, color: 'text.secondary' }}>{opportunity.notes}</Typography>
@@ -254,7 +268,7 @@ const OpportunityDetailPage: React.FC = () => {
                 fontWeight: 'medium',
                 mt: 0.5,
                 fontFamily: 'monospace',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {opportunity.id.substring(0, 8)}...

@@ -59,7 +59,7 @@ export const pluginSchema: EntitySchema = {
                 'span',
                 {
                   style: {
-                    fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                    fontSize: designTokens.typography.fontSize.xs,
                     color: `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow}`,
                     maxWidth: 300,
                     overflow: 'hidden',
@@ -80,7 +80,11 @@ export const pluginSchema: EntitySchema = {
       type: 'text',
       listWidth: 120,
       renderCell: (row: Record<string, unknown>, _index: number) =>
-        React.createElement('code', { style: { fontSize: 12 } }, String(row.code || '')),
+        React.createElement(
+          'code',
+          { style: { fontSize: designTokens.typography.fontSize.xs } },
+          String(row.code || '')
+        ),
       validation: [{ type: 'maxLength', value: 64 }],
     },
     {
@@ -95,7 +99,11 @@ export const pluginSchema: EntitySchema = {
         return React.createElement(
           'div',
           { style: { display: 'flex', alignItems: 'center', gap: 8 } },
-          React.createElement('code', { style: { fontSize: 12 } }, version),
+          React.createElement(
+            'code',
+            { style: { fontSize: designTokens.typography.fontSize.xs } },
+            version
+          ),
           hasUpdate
             ? React.createElement(
                 'span',
@@ -103,10 +111,10 @@ export const pluginSchema: EntitySchema = {
                   style: {
                     padding: `${designTokens.spacing.xs} 6px`,
                     borderRadius: 'var(--radius-lg)',
-                    fontSize: 11,
+                    fontSize: 'var(--type-xs)',
                     backgroundColor: `var(--color-success-lighter)`,
-                    color: `var(--color-success-main, ${designTokens.colors.success.dark})`,
-                    border: `1px solid var(--color-success-main, ${designTokens.colors.success.dark})`,
+                    color: designTokens.colors.success.dark,
+                    border: `1px solid ${designTokens.colors.success.dark}`,
                   },
                 },
                 latestVersion
@@ -137,9 +145,9 @@ export const pluginSchema: EntitySchema = {
               display: 'inline-block',
               padding: `${designTokens.spacing.xs} 8px`,
               borderRadius: 'var(--radius-lg)',
-              fontSize: 12,
+              fontSize: designTokens.typography.fontSize.xs,
               fontWeight: 500,
-              border: `1px solid var(--color-divider, ${designTokens.colors.action.selected})`,
+              border: `1px solid ${designTokens.colors.action.selected}`,
             },
           },
           PLUGIN_TYPE_LABELS[pluginType] || pluginType
@@ -157,9 +165,9 @@ export const pluginSchema: EntitySchema = {
         const label = RUNTIME_STATUS_LABELS[status] || status;
         const color = RUNTIME_STATUS_COLORS[status] || 'warning';
         const colorMap: Record<string, string> = {
-          success: `var(--color-success-main, ${designTokens.colors.success.dark})`,
-          error: `var(--color-error-main, ${designTokens.colors.error['800']})`,
-          warning: `var(--color-warning-main, ${designTokens.colors.warning[500]}`,
+          success: designTokens.colors.success.dark,
+          error: designTokens.colors.error['800'],
+          warning: designTokens.colors.warning[500],
         };
         const bgColorMap: Record<string, string> = {
           success: `var(--color-success-lighter)`,
@@ -175,7 +183,7 @@ export const pluginSchema: EntitySchema = {
               gap: 4,
               padding: `${designTokens.spacing.xs} 8px`,
               borderRadius: 'var(--radius-lg)',
-              fontSize: 12,
+              fontSize: designTokens.typography.fontSize.xs,
               fontWeight: 500,
               backgroundColor: bgColorMap[color],
               color: colorMap[color],
@@ -205,7 +213,7 @@ export const pluginSchema: EntitySchema = {
           {
             style: {
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+              fontSize: designTokens.typography.fontSize.xs,
               color: `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow}`,
             },
           },

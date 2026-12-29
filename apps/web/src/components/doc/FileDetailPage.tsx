@@ -101,25 +101,33 @@ const DocsFileDetailPage: React.FC = () => {
         }}
       >
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('pages.file_detail_page.k6')}
           </InputLabel>
           <Typography sx={{ fontWeight: 'medium', mt: 0.5 }}>{file.name}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('pages.file_detail_page.k7')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{file.content_type || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('pages.file_detail_page.k8')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatFileSize(file.size)}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('pages.file_detail_page.k9')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>
@@ -127,20 +135,24 @@ const DocsFileDetailPage: React.FC = () => {
           </Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('pages.file_detail_page.k11')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{file.created_by || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('pages.file_detail_page.id_12')}
           </InputLabel>
           <Typography
             sx={{
               mt: 0.5,
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {file.id.substring(0, 8)}...
@@ -161,13 +173,17 @@ const DocsFileDetailPage: React.FC = () => {
         }}
       >
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('pages.file_detail_page.k13')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatDate(file.created_at)}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('pages.file_detail_page.k14')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatDate(file.updated_at)}</Typography>

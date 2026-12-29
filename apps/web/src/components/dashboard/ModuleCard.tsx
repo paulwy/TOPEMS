@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import styles from './ModuleCard.module.css';
 import { Box, Typography, Button } from '@mui/material';
@@ -69,7 +70,7 @@ export const ModuleCard: React.FC<ModuleCardProps> = ({ item, onClick, size = 'm
           p: sizeStyles.padding,
           '&:hover': {
             borderColor: 'primary.main',
-            boxShadow: 2,
+            boxShadow: 'var(--elevation-card-hover)',
             transform: 'translateY(-1px)',
           },
         },
@@ -144,7 +145,7 @@ export const ModuleCard: React.FC<ModuleCardProps> = ({ item, onClick, size = 'm
             e.stopPropagation();
             onClick();
           }}
-          sx={{ fontSize: 12, py: 0.5, minHeight: 30 }}
+          sx={{ fontSize: designTokens.typography.fontSize.xs, py: 0.5, minHeight: 30 }}
         >
           {i18n.t('components.module_card.k0')}
         </Button>

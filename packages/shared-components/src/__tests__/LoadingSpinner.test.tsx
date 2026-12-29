@@ -33,7 +33,7 @@ describe('LoadingSpinner Component', () => {
   it('has loading animation', () => {
     const { container } = render(<LoadingSpinner />);
     const svg = container.querySelector('svg');
-    expect(svg).toHaveStyle({ animation: 'spin 1s linear infinite' });
+    expect(svg).toHaveStyle({ animation: 'spin var(--motion-spin) linear infinite' });
   });
 
   it('has aria-label', () => {
@@ -80,7 +80,7 @@ describe('SkeletonLoader Component', () => {
   it('renders skeleton loader', () => {
     const { container } = render(<SkeletonLoader />);
     const div = container.firstChild;
-    expect(div).toHaveStyle({ animation: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite' });
+    expect(div).toHaveStyle({ animation: 'pulse var(--motion-pulse) cubic-bezier(0.4, 0, 0.6, 1) infinite' });
     expect(div).toHaveStyle({ borderRadius: '8px' });
   });
 });

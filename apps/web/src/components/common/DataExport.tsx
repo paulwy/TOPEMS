@@ -296,12 +296,16 @@ const DataExport: React.FC<DataExportProps> = ({
           <head>
             <title>${name}</title>
             <style>
-              body { font-family: Arial, sans-serif; padding: designTokens.spacing.lg; }
+              /* 打印窗口与应用样式表完全分离：这里必须是具体值（不随主题切换）。
+                 第 32 轮之前这几行写的是 designTokens.spacing.lg / grey.100 /
+                 var(--divider) 这类同一套写法，落进打印页后是无效 CSS（既不是插值，
+                 也没有样式表定义变量），导出预览因此是无样式裸表。 */
+              body { font-family: Arial, sans-serif; padding: 24px; }
               table { width: 100%; border-collapse: collapse; }
-              th, td { border: 1px solid var(--color-fallback-border-light); padding: designTokens.spacing.sm; text-align: left; }
-              th { background-color: grey.100; }
+              th, td { border: 1px solid #e4e4e7; padding: 8px; text-align: left; }
+              th { background-color: #f4f4f5; }
               h1 { font-size: 18px; margin-bottom: 20px; }
-              .export-time { color: var(--color-fallback-neutral-grey); font-size: 12px; margin-bottom: 10px; }
+              .export-time { color: #71717a; font-size: 12px; margin-bottom: 10px; }
             </style>
           </head>
           <body>

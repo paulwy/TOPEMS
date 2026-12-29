@@ -17,13 +17,13 @@ import {
   FormControl,
   InputLabel,
   Chip,
-  Skeleton,
   Tooltip,
   Pagination,
   Collapse,
   useTheme,
   Button,
 } from '@mui/material';
+import { SkeletonBlock } from '../common/SkeletonPrimitives';
 import { alpha } from '@mui/material/styles';
 import i18n from '@/i18n';
 import { PageSizeSelect } from '@/components/ui/data/PageSizeSelect';
@@ -31,6 +31,7 @@ import { usePaginationClamp } from '@/hooks/usePaginationClamp';
 import { semanticTileSx } from '@/theme/semanticTile';
 import { Search, RefreshCw, Filter, Plus, ChevronDown, ChevronUp, Grid, List } from 'lucide-react';
 import { EmptyState } from '@topems/shared-components';
+import { designTokens } from '@topems/tokens';
 
 /**
  * 统计卡片类型
@@ -566,9 +567,9 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
           borderRadius: 'var(--radius-lg, 12px)',
           overflow: 'hidden',
           cursor: onCardClick ? 'pointer' : 'default',
-          transition: 'all 0.2s ease',
+          transition: 'all var(--duration-normal) ease',
           '&:hover': {
-            boxShadow: onCardClick ? 4 : 1,
+            boxShadow: onCardClick ? 'var(--elevation-card-hover)' : 'var(--elevation-xs)',
             transform: onCardClick ? 'translateY(-2px)' : 'none',
           },
           height: fixedCardHeight,
@@ -859,7 +860,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
                 onClick={() => setViewMode('grid')}
                 sx={{
                   bgcolor: viewMode === 'grid' ? 'background.paper' : 'transparent',
-                  boxShadow: viewMode === 'grid' ? 1 : 0,
+                  boxShadow: viewMode === 'grid' ? 'var(--elevation-control)' : 'none',
                 }}
                 aria-label={i18n.t('templates.card_list_template.k1')}
               >
@@ -870,7 +871,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
                 onClick={() => setViewMode('list')}
                 sx={{
                   bgcolor: viewMode === 'list' ? 'background.paper' : 'transparent',
-                  boxShadow: viewMode === 'list' ? 1 : 0,
+                  boxShadow: viewMode === 'list' ? 'var(--elevation-control)' : 'none',
                 }}
                 aria-label={i18n.t('templates.card_list_template.k2')}
               >
@@ -890,11 +891,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
                   sx={{
                     width: 18,
                     height: 18,
-                    animation: loading ? 'spin 1s linear infinite' : 'none',
-                    '@keyframes spin': {
-                      '0%': { transform: 'rotate(0deg)' },
-                      '100%': { transform: 'rotate(360deg)' },
-                    },
+                    animation: loading ? 'spin var(--motion-spin) linear infinite' : 'none',
                   }}
                 />
               </IconButton>
@@ -975,10 +972,10 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
                 }}
               >
                 {[1, 2, 3, 4, 5, 6].map((i) => (
-                  <Skeleton
+                  <SkeletonBlock
                     key={i}
                     height={200}
-                    sx={{ borderRadius: 'var(--radius-lg, 12px)' }}
+                    radius='lg'
                   />
                 ))}
               </Box>

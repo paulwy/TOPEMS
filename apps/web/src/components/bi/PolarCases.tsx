@@ -38,7 +38,7 @@ const CustomTooltipPolar: React.FC<CustomTooltipProps> = ({ active, payload }) =
           backgroundColor: 'var(--bg-elevated)',
           padding: `${designTokens.spacing.md} ${designTokens.spacing.md}px`,
           borderRadius: 'var(--radius-md)',
-          boxShadow: designTokens.shadows.md,
+          boxShadow: 'var(--elevation-tooltip)',
           border: '1px solid border.default',
           minWidth: '120px',
         }}
@@ -49,7 +49,7 @@ const CustomTooltipPolar: React.FC<CustomTooltipProps> = ({ active, payload }) =
             key={index}
             style={{
               fontSize: '14px',
-              color: 'var(--mui-palette-text-secondary)',
+              color: 'var(--text-secondary)',
               margin: `${designTokens.spacing.xs} 0`,
             }}
           >

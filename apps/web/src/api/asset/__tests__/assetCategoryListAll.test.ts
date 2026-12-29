@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import apiClient from '../../client';
-import { assetCategoryApi, type AssetCategory } from '../assetCategory';
+import {
+  assetCategoryApi,
+  type AssetCategory,
+  type AssetCategoryListParams,
+} from '../assetCategory';
 
 vi.mock('../../client', () => ({
   default: {
@@ -80,5 +84,41 @@ describe('assetCategoryApi.listAll', () => {
 
     expect(items).toEqual([]);
     expect(getMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('assetCategoryApi.list', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('parentId 透传为后端 parent_id 子树筛选参数', async () => {
+    const getMock = vi.mocked(apiClient.erp.get);
+    getMock.mockResolvedValue({
+      data: { items: [], total: 0, page: 1, pagesize: 20, total_pages: 0 },
+    } as Awaited<ReturnType<typeof apiClient.erp.get>>);
+
+    await assetCategoryApi.list({
+      page: 1,
+      page_size: 20,
+      search: '设备',
+      parentId: 'root-1',
+    } as AssetCategoryListParams);
+
+    const url = getMock.mock.calls[0][0] as string;
+    expect(url).toContain('parent_id=root-1');
+    expect(url).toContain('search=');
+  });
+
+  it('未传 parentId 时不带 parent_id 参数', async () => {
+    const getMock = vi.mocked(apiClient.erp.get);
+    getMock.mockResolvedValue({
+      data: { items: [], total: 0, page: 1, pagesize: 20, total_pages: 0 },
+    } as Awaited<ReturnType<typeof apiClient.erp.get>>);
+
+    await assetCategoryApi.list({ page: 1, page_size: 20 });
+
+    const url = getMock.mock.calls[0][0] as string;
+    expect(url).not.toContain('parent_id=');
   });
 });

@@ -35,7 +35,7 @@ const getGradeBadge = (scoreLevel: string) => {
         bgcolor: config.color,
         color: 'common.white',
         fontWeight: 'bold',
-        fontSize: designTokens.typography.fontSize.scale['1.125rem'],
+        fontSize: designTokens.typography.fontSize.lg,
         px: 1.5,
       }}
       label={config.label}
@@ -104,7 +104,7 @@ const StatCard: React.FC<StatCardProps> = ({ label, value, color, bgColor: _bgCo
           sx={{
             color: textOf(color),
             fontWeight: 500,
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
           }}
         >
           {label}

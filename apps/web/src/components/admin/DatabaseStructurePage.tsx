@@ -446,7 +446,7 @@ const DatabaseStructurePage: React.FC = () => {
                               <TableCell
                                 sx={{
                                   fontWeight: 600,
-                                  fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                                  fontSize: designTokens.typography.fontSize.xs,
                                   color: 'text.secondary',
                                   textTransform: 'uppercase',
                                 }}
@@ -456,7 +456,7 @@ const DatabaseStructurePage: React.FC = () => {
                               <TableCell
                                 sx={{
                                   fontWeight: 600,
-                                  fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                                  fontSize: designTokens.typography.fontSize.xs,
                                   color: 'text.secondary',
                                   textTransform: 'uppercase',
                                 }}
@@ -466,7 +466,7 @@ const DatabaseStructurePage: React.FC = () => {
                               <TableCell
                                 sx={{
                                   fontWeight: 600,
-                                  fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                                  fontSize: designTokens.typography.fontSize.xs,
                                   color: 'text.secondary',
                                   textTransform: 'uppercase',
                                 }}
@@ -476,7 +476,7 @@ const DatabaseStructurePage: React.FC = () => {
                               <TableCell
                                 sx={{
                                   fontWeight: 600,
-                                  fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                                  fontSize: designTokens.typography.fontSize.xs,
                                   color: 'text.secondary',
                                   textTransform: 'uppercase',
                                 }}
@@ -486,7 +486,7 @@ const DatabaseStructurePage: React.FC = () => {
                               <TableCell
                                 sx={{
                                   fontWeight: 600,
-                                  fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                                  fontSize: designTokens.typography.fontSize.xs,
                                   color: 'text.secondary',
                                   textTransform: 'uppercase',
                                 }}
@@ -497,7 +497,7 @@ const DatabaseStructurePage: React.FC = () => {
                                 align='right'
                                 sx={{
                                   fontWeight: 600,
-                                  fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                                  fontSize: designTokens.typography.fontSize.xs,
                                   color: 'text.secondary',
                                   textTransform: 'uppercase',
                                 }}
@@ -517,7 +517,7 @@ const DatabaseStructurePage: React.FC = () => {
                                 <TableCell
                                   sx={{
                                     color: 'text.secondary',
-                                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                                    fontSize: designTokens.typography.fontSize.sm,
                                   }}
                                 >
                                   {col.ordinal_position}
@@ -526,7 +526,7 @@ const DatabaseStructurePage: React.FC = () => {
                                   sx={{
                                     fontFamily:
                                       'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-                                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                                    fontSize: designTokens.typography.fontSize.sm,
                                     fontWeight: 500,
                                   }}
                                 >
@@ -534,7 +534,7 @@ const DatabaseStructurePage: React.FC = () => {
                                 </TableCell>
                                 <TableCell
                                   sx={{
-                                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                                    fontSize: designTokens.typography.fontSize.sm,
                                     color: 'text.secondary',
                                   }}
                                 >
@@ -550,13 +550,13 @@ const DatabaseStructurePage: React.FC = () => {
                                       color:
                                         col.is_nullable === 'YES' ? 'warning.700' : 'success.700',
                                       fontWeight: 500,
-                                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                                      fontSize: designTokens.typography.fontSize.xs,
                                     }}
                                   />
                                 </TableCell>
                                 <TableCell
                                   sx={{
-                                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                                    fontSize: designTokens.typography.fontSize.sm,
                                     color: 'text.secondary',
                                     fontFamily:
                                       'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
@@ -619,7 +619,7 @@ const DatabaseStructurePage: React.FC = () => {
                             <TableCell
                               sx={{
                                 fontWeight: 600,
-                                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                                fontSize: designTokens.typography.fontSize.xs,
                                 color: 'text.secondary',
                                 textTransform: 'uppercase',
                               }}
@@ -629,7 +629,7 @@ const DatabaseStructurePage: React.FC = () => {
                             <TableCell
                               sx={{
                                 fontWeight: 600,
-                                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                                fontSize: designTokens.typography.fontSize.xs,
                                 color: 'text.secondary',
                                 textTransform: 'uppercase',
                               }}
@@ -639,7 +639,7 @@ const DatabaseStructurePage: React.FC = () => {
                             <TableCell
                               sx={{
                                 fontWeight: 600,
-                                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                                fontSize: designTokens.typography.fontSize.xs,
                                 color: 'text.secondary',
                                 textTransform: 'uppercase',
                               }}
@@ -649,7 +649,7 @@ const DatabaseStructurePage: React.FC = () => {
                             <TableCell
                               sx={{
                                 fontWeight: 600,
-                                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                                fontSize: designTokens.typography.fontSize.xs,
                                 color: 'text.secondary',
                                 textTransform: 'uppercase',
                               }}
@@ -659,7 +659,7 @@ const DatabaseStructurePage: React.FC = () => {
                             <TableCell
                               sx={{
                                 fontWeight: 600,
-                                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                                fontSize: designTokens.typography.fontSize.xs,
                                 color: 'text.secondary',
                                 textTransform: 'uppercase',
                               }}
@@ -680,7 +680,7 @@ const DatabaseStructurePage: React.FC = () => {
                               >
                                 <TableCell
                                   sx={{
-                                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                                    fontSize: designTokens.typography.fontSize.sm,
                                     color: 'text.secondary',
                                   }}
                                 >
@@ -696,7 +696,7 @@ const DatabaseStructurePage: React.FC = () => {
                                       bgcolor: style.bgcolor,
                                       color: style.color,
                                       fontWeight: 500,
-                                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                                      fontSize: designTokens.typography.fontSize.xs,
                                     }}
                                   />
                                 </TableCell>
@@ -704,7 +704,7 @@ const DatabaseStructurePage: React.FC = () => {
                                   sx={{
                                     fontFamily:
                                       'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-                                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                                    fontSize: designTokens.typography.fontSize.sm,
                                     fontWeight: 500,
                                   }}
                                 >
@@ -712,7 +712,7 @@ const DatabaseStructurePage: React.FC = () => {
                                 </TableCell>
                                 <TableCell
                                   sx={{
-                                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                                    fontSize: designTokens.typography.fontSize.sm,
                                     color: 'text.secondary',
                                   }}
                                 >
@@ -720,7 +720,7 @@ const DatabaseStructurePage: React.FC = () => {
                                 </TableCell>
                                 <TableCell
                                   sx={{
-                                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                                    fontSize: designTokens.typography.fontSize.sm,
                                     color: 'text.secondary',
                                     fontFamily:
                                       'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
@@ -913,7 +913,7 @@ const DatabaseStructurePage: React.FC = () => {
                 component='pre'
                 sx={{
                   m: 0,
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                   color: 'success.400',
                   fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
                   whiteSpace: 'pre-wrap',
@@ -1007,7 +1007,7 @@ const DatabaseStructurePage: React.FC = () => {
               component='pre'
               sx={{
                 m: 0,
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: 'warning.300',
                 fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
                 whiteSpace: 'pre-wrap',

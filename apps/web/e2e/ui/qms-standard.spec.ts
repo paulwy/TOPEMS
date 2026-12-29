@@ -20,10 +20,12 @@ async function pageLoginAsSuperAdmin(page: import('@playwright/test').Page): Pro
 /**
  * QMS 质量标准数据流 E2E（真后端断言，非「可达不崩」级）
  *
- * 方法：先以 admin 调真后端 /api/qms/standards 取造数标记记录（空库域，仅
- * 1 条 E2E 造数「E2E质量标准2099」，信封键 standards），再以登录态打开
- * 列表页 / 详情弹窗，断言前端确实渲染后端返回的 code + name 双真实键——
- * 证明接的是真数据。
+ * 方法：先以 admin 调真后端 /api/qms/standards 取列表首条（信封键 standards），
+ * 再以登录态打开列表页 / 详情弹窗，断言前端确实渲染后端返回的 code + name
+ * 双真实键——证明接的是真数据。
+ *
+ * 历史：早期依赖手造「E2E质量标准2099」标记记录，该记录从未入库；
+ * database/seeds/seed_demo_qms_inspections.sql 现在提供 6 条演示标准，改为取首条。
  *
  * 注意：后端 POST /standards 忽略传入 code、自动编号（QS-XXXXXXXX），断言
  * 键必须取列表实际返回值而非造数请求值。
@@ -57,9 +59,9 @@ async function markerStandard(token: string): Promise<StandardRecord> {
   const data = await res.json();
   const d = data?.data;
   const items: StandardRecord[] = d?.standards ?? d?.items ?? (Array.isArray(d) ? d : []);
-  // 取造数标记记录（name 含 2099，空库域仅 1 条）
-  const s = items.find((r) => r?.id && r?.code && r?.name?.includes('2099'));
-  if (!s) throw new Error('后端 QMS 标准列表无 2099 造数记录，无法做数据流断言');
+  // 取首条 code + name 双键齐全的记录（演示种子保证至少 6 条）
+  const s = items.find((r) => r?.id && r?.code && r?.name);
+  if (!s) throw new Error('后端 QMS 标准列表为空，无法做数据流断言（先跑演示种子）');
   return s;
 }
 
@@ -87,19 +89,15 @@ test.describe('QMS 质量标准数据流（真后端断言）', () => {
     await navigateTo(page, '/qms/standards');
     await expect(page.locator('body')).toContainText(standard.code, { timeout: 10000 });
 
-    // 打开造数记录所在行的「查看」详情弹窗（CrudPage 行操作，MUI Dialog +
-    // FormBuilder view 模式：文本值渲染在禁用 input 的 value 上，须用 toHaveValue 断言）
+    // 打开记录所在行的「查看」详情弹窗（CrudPage 行操作）。质量标准详情是
+    // 「描述列表」纯文本（实测 dialog 内无 input[name=...]），断言正文即可。
     await page
       .locator('tr', { hasText: standard.code })
       .getByRole('button', { name: '查看' })
       .click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 5000 });
-    await expect(dialog.locator('input[name="code"]')).toHaveValue(standard.code, {
-      timeout: 5000,
-    });
-    await expect(dialog.locator('input[name="name"]')).toHaveValue(standard.name, {
-      timeout: 5000,
-    });
+    await expect(dialog).toContainText(standard.code, { timeout: 5000 });
+    await expect(dialog).toContainText(standard.name, { timeout: 5000 });
   });
 });

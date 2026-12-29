@@ -1,4 +1,5 @@
 use chrono::{DateTime, Utc};
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use utoipa::ToSchema;
@@ -91,9 +92,21 @@ pub struct ProjectMember {
     pub join_date: DateTime<Utc>,
     pub leave_date: Option<DateTime<Utc>>,
     pub status: String,
-    pub hourly_rate: Option<f64>,
-    pub cost_rate: Option<f64>,
-    pub budgeted_hours: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "crate::models::money_helpers::deserialize_option"
+    )]
+    pub hourly_rate: Option<Decimal>,
+    #[serde(
+        default,
+        deserialize_with = "crate::models::money_helpers::deserialize_option"
+    )]
+    pub cost_rate: Option<Decimal>,
+    #[serde(
+        default,
+        deserialize_with = "crate::models::money_helpers::deserialize_option"
+    )]
+    pub budgeted_hours: Option<Decimal>,
     pub actual_hours: Option<f64>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -107,9 +120,21 @@ pub struct CreateMemberRequest {
     pub responsibility: Option<String>,
     pub allocation: Option<f64>,
     pub join_date: DateTime<Utc>,
-    pub hourly_rate: Option<f64>,
-    pub cost_rate: Option<f64>,
-    pub budgeted_hours: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "crate::models::money_helpers::deserialize_option"
+    )]
+    pub hourly_rate: Option<Decimal>,
+    #[serde(
+        default,
+        deserialize_with = "crate::models::money_helpers::deserialize_option"
+    )]
+    pub cost_rate: Option<Decimal>,
+    #[serde(
+        default,
+        deserialize_with = "crate::models::money_helpers::deserialize_option"
+    )]
+    pub budgeted_hours: Option<Decimal>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -119,9 +144,21 @@ pub struct UpdateMemberRequest {
     pub allocation: Option<f64>,
     pub leave_date: Option<DateTime<Utc>>,
     pub status: Option<MemberStatus>,
-    pub hourly_rate: Option<f64>,
-    pub cost_rate: Option<f64>,
-    pub budgeted_hours: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "crate::models::money_helpers::deserialize_option"
+    )]
+    pub hourly_rate: Option<Decimal>,
+    #[serde(
+        default,
+        deserialize_with = "crate::models::money_helpers::deserialize_option"
+    )]
+    pub cost_rate: Option<Decimal>,
+    #[serde(
+        default,
+        deserialize_with = "crate::models::money_helpers::deserialize_option"
+    )]
+    pub budgeted_hours: Option<Decimal>,
     pub actual_hours: Option<f64>,
 }
 
@@ -211,9 +248,9 @@ mod tests {
             join_date: now(),
             leave_date: None,
             status: "active".to_string(),
-            hourly_rate: Some(120.0),
-            cost_rate: Some(80.0),
-            budgeted_hours: Some(160.0),
+            hourly_rate: Some(Decimal::from(120)),
+            cost_rate: Some(Decimal::from(80)),
+            budgeted_hours: Some(Decimal::from(160)),
             actual_hours: Some(40.0),
             created_at: now(),
             updated_at: now(),
@@ -234,7 +271,7 @@ mod tests {
             responsibility: None,
             allocation: Some(1.0),
             join_date: now(),
-            hourly_rate: Some(200.0),
+            hourly_rate: Some(Decimal::from(200)),
             cost_rate: None,
             budgeted_hours: None,
         };

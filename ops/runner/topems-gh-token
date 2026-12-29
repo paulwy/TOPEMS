@@ -1,0 +1,29 @@
+#!/bin/bash
+# topems-gh-token —— 统一解析 TOPEMS 池脚本（topems-pool / topems-pool-health.sh）用的 GitHub 令牌
+#
+# 取令牌顺序：
+#   1. tykj 的 gh 凭据库（账号 paulwy）—— 令牌只存在 gh 的 hosts.yml 里，脚本内不落字面量
+#   2. 兼容期回退 /etc/topems/gh-token（root 0600，待消费者全部切换后删除）
+#
+# 用法：TOK=$(topems-gh-token) || 失败（非 0 退出、无输出）
+# 注意：本脚本把令牌打到 stdout，调用方必须自行收口，禁止写日志、禁止落盘。
+set -u
+
+GH_HOME="${TOPEMS_GH_HOME:-/home/tykj}"
+GH_USER="${TOPEMS_GH_USER:-paulwy}"
+
+tok=""
+if command -v gh >/dev/null 2>&1; then
+  tok=$(HOME="$GH_HOME" gh auth token --hostname github.com --user "$GH_USER" 2>/dev/null || true)
+fi
+tok=$(printf '%s' "$tok" | tr -d '[:space:]')
+
+if [ -z "$tok" ] && [ -r /etc/topems/gh-token ]; then
+  tok=$(tr -d '[:space:]' < /etc/topems/gh-token)
+fi
+
+if [ -z "$tok" ]; then
+  echo "topems-gh-token: 取不到令牌（gh 凭据库与 /etc/topems/gh-token 均不可用）" >&2
+  exit 1
+fi
+printf '%s\n' "$tok"

@@ -378,7 +378,7 @@ const MrpPlanPage: React.FC = () => {
     >
       <Box
         sx={{
-          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+          fontSize: designTokens.typography.fontSize.sm,
           color: 'text.secondary',
         }}
       >
@@ -386,7 +386,7 @@ const MrpPlanPage: React.FC = () => {
       </Box>
       <Box
         sx={{
-          fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+          fontSize: designTokens.typography.fontSize['2xl'],
           fontWeight: 500,
           color: highlight ? 'primary.main' : 'text.primary',
         }}

@@ -934,7 +934,11 @@ pub async fn start_concession_approval(
         Ok(uid) => uid,
         Err(_) => return ApiResponse::unauthorized("无效的用户身份"),
     };
-    let record_id = Uuid::parse_str(&id).unwrap_or_default();
+    // 非法 id 早退 400：nil 会让审批行与审计日志挂到不存在的检验记录上。
+    let record_id = match Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的检验记录ID"),
+    };
     let approval_id = match create_approval_and_log_db(
         &state.db,
         "quality_inspection",
@@ -979,7 +983,11 @@ pub async fn approve_concession(
         return e;
     }
     // 校验 approval_id 与版本，执行 failed→concession_received 转换并写入 audit log
-    let record_id = Uuid::parse_str(&id).unwrap_or_default();
+    // 非法 id 早退 400：nil 会让审批行与审计日志挂到不存在的检验记录上。
+    let record_id = match Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的检验记录ID"),
+    };
     if let Err(e) = execute_transition_and_log_db(
         &state.db,
         Some("quality_inspections"),
@@ -1022,7 +1030,11 @@ pub async fn reject_concession(
         return e;
     }
     // 校验 approval_id 与版本，记录驳回并写入 audit log
-    let record_id = Uuid::parse_str(&id).unwrap_or_default();
+    // 非法 id 早退 400：nil 会让审批行与审计日志挂到不存在的检验记录上。
+    let record_id = match Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的检验记录ID"),
+    };
     if let Err(e) = reject_and_log_db(
         &state.db,
         "quality_inspection",

@@ -1,11 +1,11 @@
 /* ./components/im/ChatInput.tsx inline-style migration (auto) */
 
 .il1 {
-  font-size: 14px;
-  color: var(--mui-palette-text-secondary);
+  font-size: var(--type-base);
+  color: var(--text-secondary);
 }
 
 .il2 {
-  font-size: 14px;
-  color: var(--mui-palette-text-secondary);
+  font-size: var(--type-base);
+  color: var(--text-secondary);
 }

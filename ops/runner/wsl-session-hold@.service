@@ -1,0 +1,22 @@
+[Unit]
+# 模板单元：wsl-session-hold@<宿主>.service（Linux 对端用；macOS 对端用同目录 plist）
+# 部署在**稳定的对端**上，不要部署在它要保活的那台自己身上——那台一被回收，保活进程跟着死，成环失效。
+# 装机：install -m755 ops/runner/wsl-session-hold.sh /usr/local/bin/
+#       cp ops/runner/wsl-session-hold@.service /etc/systemd/system/
+#       systemctl daemon-reload && systemctl enable --now wsl-session-hold@ws04
+# 发行版名不是 Ubuntu 的宿主用 instance 名带 spec：wsl-session-hold@ws03:Ubuntu-26.04
+# 口径与判据见 docs/ci/runner-hardening.md §七。
+Description=TOPEMS WSL session hold for %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=SSH_KEY=/home/tykj/.ssh/id_ws_pool
+ExecStart=/usr/local/bin/wsl-session-hold.sh --host %i
+Restart=always
+RestartSec=10
+Nice=19
+
+[Install]
+WantedBy=multi-user.target

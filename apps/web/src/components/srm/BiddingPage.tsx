@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useCallback } from 'react';
 import i18n from '@/i18n';
 import { localizedName } from '@/utils/i18n';
@@ -242,8 +243,18 @@ const BiddingPage: React.FC = () => {
               textAlign: 'center',
             })}
           >
-            <Box sx={{ fontSize: 20, fontWeight: 600, color: 'text.primary' }}>{stat.value}</Box>
-            <Box sx={{ fontSize: 12, color: 'text.secondary' }}>{stat.label}</Box>
+            <Box
+              sx={{
+                fontSize: designTokens.typography.fontSize.xl,
+                fontWeight: 600,
+                color: 'text.primary',
+              }}
+            >
+              {stat.value}
+            </Box>
+            <Box sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}>
+              {stat.label}
+            </Box>
           </Box>
         ))}
       </Box>
@@ -266,7 +277,7 @@ const BiddingPage: React.FC = () => {
       </Box>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 2, mb: 2 }}>
         <Box>
-          <Box sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <Box sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}>
             {i18n.t('pages.bidding_page.k20')}
           </Box>
           <Box sx={{ fontWeight: 600 }}>
@@ -274,7 +285,7 @@ const BiddingPage: React.FC = () => {
           </Box>
         </Box>
         <Box>
-          <Box sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <Box sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}>
             {i18n.t('pages.bidding_page.k21')}
           </Box>
           <Box sx={{ fontWeight: 600 }}>
@@ -288,10 +299,12 @@ const BiddingPage: React.FC = () => {
       </Box>
       {bidding.description && (
         <Box sx={{ mt: 2 }}>
-          <Box sx={{ fontSize: 12, color: 'text.secondary', mb: 0.5 }}>
+          <Box
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary', mb: 0.5 }}
+          >
             {i18n.t('pages.bidding_page.k22')}
           </Box>
-          <Box sx={{ fontSize: 14 }}>{bidding.description}</Box>
+          <Box sx={{ fontSize: designTokens.typography.fontSize.sm }}>{bidding.description}</Box>
         </Box>
       )}
     </Box>

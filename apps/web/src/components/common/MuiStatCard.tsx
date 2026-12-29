@@ -4,7 +4,8 @@
  * 支持丰富的交互和动画效果
  */
 import React from 'react';
-import { Box, Typography, Card, CardContent, Skeleton, Tooltip, useTheme } from '@mui/material';
+import { Box, Typography, Card, CardContent, Tooltip, useTheme } from '@mui/material';
+import { SkeletonLine, SkeletonStatValue } from './SkeletonPrimitives';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { designTokens } from '@topems/tokens';
 
@@ -100,13 +101,13 @@ export const StatCard: React.FC<StatCardProps> = ({
       sx={{
         borderRadius: 'var(--radius-md, 8px)',
         cursor: onClick ? 'pointer' : 'default',
-        transition: 'all 0.2s ease-in-out',
+        transition: 'all var(--duration-normal) ease-in-out',
         overflow: 'hidden',
         position: 'relative',
         '&:hover': onClick
           ? {
               transform: 'translateY(-2px)',
-              boxShadow: 4,
+              boxShadow: 'var(--elevation-card-hover)',
             }
           : {},
         ...(gradient && {
@@ -158,11 +159,11 @@ export const StatCard: React.FC<StatCardProps> = ({
             {/* 数值 */}
             {loading ? (
               <>
-                <Skeleton
+                <SkeletonStatValue
                   width={100}
                   height={40}
                 />
-                <Skeleton
+                <SkeletonLine
                   width={60}
                   height={20}
                   sx={{ mt: 0.5 }}

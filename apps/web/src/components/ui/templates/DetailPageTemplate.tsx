@@ -82,7 +82,7 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
                     width: '60%',
                     backgroundColor: 'var(--surface-3)',
                     borderRadius: 'var(--radius-sm)',
-                    animation: 'pulse 1.5s ease-in-out infinite',
+                    animation: 'pulse var(--motion-pulse-slow) ease-in-out infinite',
                   }}
                 />
               ) : (

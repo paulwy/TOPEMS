@@ -280,7 +280,7 @@ export const BomPage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'text.secondary',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {t('pdm.bom_page.e12')}
@@ -316,7 +316,7 @@ export const BomPage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'text.secondary',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {t('pdm.bom_page.e2')}
@@ -352,7 +352,7 @@ export const BomPage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'text.secondary',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {t('pdm.bom_page.e3')}
@@ -392,7 +392,7 @@ export const BomPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {t('pdm.bom_page.e2')}
@@ -404,7 +404,7 @@ export const BomPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {t('pdm.bom_page.e4')}
@@ -416,7 +416,7 @@ export const BomPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {t('pdm.bom_page.e3')}
@@ -428,7 +428,7 @@ export const BomPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {t('pdm.bom_page.e5')}
@@ -440,7 +440,7 @@ export const BomPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {t('pdm.bom_page.e6')}
@@ -462,7 +462,7 @@ export const BomPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {t('pdm.bom_page.e7')}
@@ -474,7 +474,7 @@ export const BomPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {t('pdm.bom_page.e8')}
@@ -487,7 +487,7 @@ export const BomPage: React.FC = () => {
               component='span'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {t('pdm.bom_page.e9')}
