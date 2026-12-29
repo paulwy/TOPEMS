@@ -23,8 +23,9 @@ type MovementType =
   | 'return'
   | 'adjustment'
   | 'adjustment_in'
-  | 'adjustment_out'
-  | 'cycle_count_adjustment';
+  | 'adjustment_out';
+// 不含 'cycle_count_adjustment'：流水表 movement_type 是 varchar(20)，该值 22 字符，
+// 提交必被 PG 以 22001 拒绝。它只出现在 inventory.last_movement_type（varchar(50)）。
 
 type MovementStatus = 'pending' | 'completed' | 'cancelled';
 

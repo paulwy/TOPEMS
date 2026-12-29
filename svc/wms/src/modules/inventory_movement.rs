@@ -69,8 +69,16 @@ fn normalize_page_size(raw: Option<i64>) -> i64 {
     }
 }
 /// 库存流水允许的移动类型：与库内实际写入的取值对齐
-/// （`shared::util::VALID_STOCK_MOVE_TYPES` 是旧五值口径，缺 `adjustment_in/out`、`cycle_count_adjustment`，
+/// （`shared::util::VALID_STOCK_MOVE_TYPES` 是旧五值口径，缺 `adjustment_in/out`，
 /// 直接拿来校验会把盘点调整与差异调整都拒掉）。
+///
+/// 不收 `cycle_count_adjustment`（22 字符）：`wms.inventory_movements.movement_type`
+/// 是 `character varying(20)`
+/// （`database/migrations/20261120210000_wms_schema_canonical.sql:343`、
+/// `20260725000000_business_base_tables.sql:2719`），放进来就会「通过白名单 → 入库报
+/// 22001 value too long → 500」。该值只用于 `wms.inventory.last_movement_type`
+/// （varchar(50)，见 `discrepancy.rs` 的盘点差异回写），盘点产生的流水按
+/// `adjustment_in` / `adjustment_out` 记账；要放宽列宽得单独走迁移治理 PR。
 const ALLOWED_MOVEMENT_TYPES: &[&str] = &[
     "inbound",
     "outbound",
@@ -79,7 +87,6 @@ const ALLOWED_MOVEMENT_TYPES: &[&str] = &[
     "adjustment",
     "adjustment_in",
     "adjustment_out",
-    "cycle_count_adjustment",
 ];
 
 /// 方向校验：流水没有仓库/库位方向就无法归属，报表按仓库聚合时这类行会被丢掉。
@@ -518,7 +525,8 @@ mod tests {
 
     #[test]
     fn test_allowed_movement_types_covers_codebase_writes() {
-        // 这些是库内实际会写入的取值（inventory.rs / discrepancy.rs / stock_take.rs）
+        // 这些是库内实际会写入 wms.inventory_movements.movement_type 的取值
+        // （inventory.rs 初始化/调整、discrepancy.rs 差异调整）。
         for value in [
             "inbound",
             "outbound",
@@ -527,10 +535,19 @@ mod tests {
             "adjustment",
             "adjustment_in",
             "adjustment_out",
-            "cycle_count_adjustment",
         ] {
             assert!(ALLOWED_MOVEMENT_TYPES.contains(&value), "missing {value}");
         }
+        // 列宽棘轮：movement_type 是 varchar(20)，白名单里任何超长值都等于
+        // 「通过校验 → 入库 22001 → 500」。cycle_count_adjustment(22 字符) 就是这样被剔掉的，
+        // 它只属于 inventory.last_movement_type（varchar(50)）。
+        for value in ALLOWED_MOVEMENT_TYPES {
+            assert!(
+                value.chars().count() <= 20,
+                "{value} 超过 movement_type 列宽 20"
+            );
+        }
+        assert!(!ALLOWED_MOVEMENT_TYPES.contains(&"cycle_count_adjustment"));
     }
 
     #[test]
