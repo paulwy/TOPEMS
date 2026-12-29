@@ -66,12 +66,12 @@
   /* ============================================================
      2. 字体系统补充
      ============================================================ */
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* --font-mono 由入口 generated-tokens.css 从 tokens.ts 的 typography.fontMono 生成，
+     这里不再重复定义（第 39 轮补令牌、第 40 轮清掉这份懒加载层副本）。 */
 
-  /* 行高 / 字间距 */
-  --leading-snug: 1.35;
-  --leading-normal: 1.5;
-  --leading-relaxed: 1.65;
+  /* 行高 / 字间距
+     行高比例档（none / tight / snug / normal / relaxed）统一由入口 semantic-surfaces.css 定义，
+     这个文件是懒加载层，第 40 轮把 snug / normal / relaxed 迁走了，不再重复一份。 */
   --tracking-normal: 0;
 
   /* ============================================================

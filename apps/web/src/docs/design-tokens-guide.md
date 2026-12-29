@@ -359,6 +359,18 @@ fontFamily: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe U
 `typography.fontMono`），56 处 `font-family: var(--font-mono)` 的整条声明被浏览器丢弃；本轮补了
 `typography.fontMono` 令牌并让生成器跳过缺失键。
 
+**2026-12-30（第 40 轮）补：行高与无单位属性**
+
+- CSS 的比例行高只用 `--leading-none / tight / snug / normal / relaxed`（1 / 1.2 / 1.35 / 1.5 / 1.65）；
+  `--line-height-tight|normal|relaxed` 是 TS 口径（1.25 / 1.5 / 1.75），CSS 里写它会被
+  `check-design-tokens` 的 `legacy-line-height-var` 判红。尺寸型 `--line-height-xs..3xl`（rem）可以用。
+- `--leading-snug / normal / relaxed` 第 40 轮从懒加载的 `redesign-tokens.css` 迁进入口，现在五个比例档
+  全部在 `semantic-surfaces.css`。
+- 无单位属性不许带 `px`：`opacity: 0.5px`、`line-height: 1.6px` 都是无效/错误声明（前者整条被丢弃），
+  门禁 `unitless-px` 覆盖 `line-height / opacity / z-index / flex / flex-grow / flex-shrink / order /
+  font-weight / zoom`。这批错来自 `inline-style migration (auto)` 产物，修完是「恢复本该生效的样式」，
+  不是改设计。
+
 `theme.ts` 的 `typography.fontSize: 14` 是唯一豁免点（MUI 类型只接受 `number`，注释里写明原因）；
 `apps/mobile` 是 React Native，`TextStyle.fontSize` 只吃 `number`，不适用本条。注意 `var(--type-xs..4xl)` 是另一套**紧凑刻度**，只给 CSS module 用，与 `--font-size-*` 同名不同值，
 混用会差 1–2px（前缀是 2026-12-29 从 `--text-*` 改名而来：`--text-*` 现在只表示前景色，

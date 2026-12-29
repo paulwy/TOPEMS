@@ -179,9 +179,13 @@
      它们与字族 --font-ui/-brand/-mono 抢同一个前缀（读不出是字重还是字族），
      第 39 轮已把 108 处引用等值改名到 --font-weight-*，旧名一并删除。 */
 
-  /* 行高 */
+  /* 行高：比例档唯一来源。第 40 轮把 snug / normal / relaxed 从懒加载的 redesign-tokens.css
+     迁进来 —— 那三个值原来只在该文件里，只有加载了 redesign chunk 的路由才拿得到。 */
   --leading-none: 1;
   --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.65;
 
   /* 字间距 */
   --tracking-tight: -0.02em;

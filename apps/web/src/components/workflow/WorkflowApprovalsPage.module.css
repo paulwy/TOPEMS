@@ -89,7 +89,7 @@
 .il16 {
   margin: 0;
   color: var(--text-secondary);
-  line-height: 1.6px;
+  line-height: 1.6;
 }
 
 .il17 {
