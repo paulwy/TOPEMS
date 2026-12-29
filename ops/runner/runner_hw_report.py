@@ -7,8 +7,16 @@
 同时修正 `ram_low` 判据：采集侧（RunnerMonitor/collect.ps1）只看宿主
 `FreePhysicalMemory < 4GB` 就报 `ram_low`，但 WSL2 的 vmmem 会把大块内存吃成
 buff/cache（WS07 实测 host free 2.7GB / vmmem 63.9GB，WSL 内 available 55.9GB），
-这类「宿主空闲低但 WSL 可回收充足」不是内存压力。现在遇到 `ram_low` 会补一次
-WSL `available` 读数：>= RAM_WSL_OK_GB 降级为附注，取不到时用 vmmem 占比兜底。
+这类「宿主空闲低但 WSL 可回收充足」不是内存压力。
+
+2026-12-30 起判据改用 WSL 口径（owner 拍板「改用」）：遇到 `ram_low` 取一次 WSL
+`MemAvailable` 与 `/proc/pressure/memory`，以 PSI 作主判据——
+  · PSI some avg10 >= PSI_SOME_BAD(5.0)  → 真实内存压力，判异常
+  · MemAvailable >= RAM_WSL_OK_GB(8.0)   → 降级为附注（宿主空闲低属 vmmem 缓存）
+  · PSI some avg10 < PSI_SOME_OK(1.0) 且 MemAvailable >= RAM_WSL_MIN_GB(2.0)
+                                          → 降级为附注（余量偏低但无可测压力）
+  · 其余                                  → 判异常
+取不到 WSL 读数时仍用 vmmem 占比兜底（RAM_VMMEM_RATIO）。
 """
 import json
 import os
@@ -44,8 +52,21 @@ def _load_ssh_pw():
 
 SSH_PW = _load_ssh_pw()
 STALE_MIN = 20
-# ram_low 复核阈值：WSL 内 available >= 8GB 视为「宿主空闲低是 vmmem 缓存」，不判异常
+# ram_low 复核阈值（WSL 口径；2026-12-30 起以 PSI 为主判据）
+# MemAvailable >= 8GB：直接按 vmmem 缓存处理，不判异常
 RAM_WSL_OK_GB = 8.0
+# MemAvailable 低于该值且 PSI 也无可测压力以外的情况，仍判异常
+RAM_WSL_MIN_GB = 2.0
+# PSI some avg10：>= 5.0 判真实内存压力；< 1.0 视为无可测压力
+PSI_SOME_BAD = 5.0
+PSI_SOME_OK = 1.0
+# AppX wsl.exe 的绝对路径：远端 ssh 会话里 System32 的 wsl.exe 是 inbox stub，只回报错
+_WSL_APPX = 'C:\\Program Files\\WSL\\wsl.exe'
+# 各宿主 runner 所在发行版（显式 -d，避免默认发行版不是 runner 那个；取不到时回退默认）
+WSL_DISTRO = {
+    "WS01": "Ubuntu", "WS03": "Ubuntu-26.04", "WS04": "Ubuntu", "WS06": "Ubuntu",
+    "WS07": "Ubuntu-26.04", "WS08": "Ubuntu", "WS09": "Ubuntu", "WS10": "Ubuntu",
+}
 # 取不到 WSL 读数时的兜底：vmmem 占宿主内存 >= 30% 且 host free+vmmem 仍过半，按缓存处理
 RAM_VMMEM_RATIO = 0.30
 
@@ -100,29 +121,104 @@ def _read(host, target):
         return None, "快照解析失败"
 
 
-def _wsl_avail_gb(target):
-    """取该宿主的 WSL2 available（GB）。取不到返回 None。
+def _psi_field(line, key):
+    """从 PSI 行里取 `key=value`（如 avg10=0.00）。取不到返回 None。"""
+    for tok in line.split():
+        if tok.startswith(key + "="):
+            try:
+                return float(tok.split("=", 1)[1])
+            except ValueError:
+                return None
+    return None
 
-    只在出现 ram_low 时调用，正常轮次不产生额外 ssh。
+
+def _wsl_out(target, argv, distro=None, appx=False):
+    """在宿主的 WSL 里跑一条无 shell 元字符的命令，返回 stdout（取不到返回空串）。
+
+    argv 只传简单词（如 ["-e", "cat", "/proc/meminfo"]）：远端 ssh 经 cmd.exe，
+    带空格/引号/分号的复合命令会被 cmd 吃掉，一律不传复合命令。
+    appx=True 时用 AppX 包的 wsl.exe（WinAppSDK 路径）：WS01 这类机器的
+    System32 `wsl.exe`（inbox stub）在非交互会话只回一句本地化报错，必须走 AppX。
     """
+    if appx:
+        head = ['"' + _WSL_APPX + '"'] if target is not None else ["/mnt/c/Program Files/WSL/wsl.exe"]
+
+    else:
+        head = ["wsl.exe"] if target is not None else ["/mnt/c/Windows/System32/wsl.exe"]
+    base = head if distro is None else head + ["-d", distro]
     if target is None:
-        cmd = ["/mnt/c/Windows/System32/wsl.exe", "-e", "free", "-m"]
+        cmd = base + argv
     else:
         cmd = ["ssh", "-i", KEY, "-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=8",
-               "-o", "BatchMode=yes", target, "wsl.exe", "-e", "free", "-m"]
+               "-o", "BatchMode=yes", target] + base + argv
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=25)
     except Exception:
-        return None
-    for ln in (r.stdout or "").splitlines():
-        if ln.strip().startswith("Mem:"):
-            cols = ln.split()
-            if len(cols) >= 2:
-                try:
-                    return float(cols[-1]) / 1024.0
-                except ValueError:
-                    return None
-    return None
+        return ""
+    out = r.stdout or ""
+    if out or target is None or not SSH_PW:
+        return out
+    # 该机没装公钥：回退密码认证（与 _read 同一套路）
+    fb = ["sshpass", "-p", SSH_PW, "ssh", "-o", "StrictHostKeyChecking=no",
+          "-o", "PreferredAuthentications=password", "-o", "ConnectTimeout=8", target] + base + argv
+    try:
+        r2 = subprocess.run(fb, capture_output=True, text=True, timeout=25)
+    except Exception:
+        return out
+    return r2.stdout or out
+
+
+def _wsl_read(target, path, distro, marker):
+    """读 WSL 内某个 proc 文件，直到拿到含 marker 的输出；读不到返回空串。
+
+    依次尝试：显式发行版 → 默认发行版 → 以上两者配 AppX wsl.exe。
+    """
+    variants = []
+    if distro is not None:
+        variants.append((distro, False))
+    variants.append((None, False))
+    if distro is not None:
+        variants.append((distro, True))
+    variants.append((None, True))
+    for d, appx in variants:
+        out = _wsl_out(target, ["-e", "cat", path], d, appx)
+        if marker in out:
+            return out
+    return ""
+
+
+def _wsl_mem(target):
+    """取该宿主的 WSL2 内存读数：MemAvailable(GB)、PSI some/full avg10。
+
+    只在出现 ram_low 时调用，正常轮次不产生额外 ssh。
+    返回 (avail_gb, psi_some, psi_full)，任一项取不到为 None。
+    """
+    host = None
+    for h, t in HOSTS:
+        if t == target:
+            host = h
+            break
+    distro = WSL_DISTRO.get(host or "", None)
+    mi = _wsl_read(target, "/proc/meminfo", distro, "MemAvailable:")
+    avail = None
+    for ln in mi.splitlines():
+        if ln.startswith("MemAvailable:"):
+            try:
+                avail = float(ln.split()[1]) / 1048576.0
+            except (IndexError, ValueError):
+                avail = None
+            break
+    pr = _wsl_read(target, "/proc/pressure/memory", distro, "some ")
+    psi_some, psi_full = None, None
+    for ln in pr.splitlines():
+        s = ln.strip()
+        if s.startswith("some "):
+            psi_some = _psi_field(s, "avg10")
+        elif s.startswith("full "):
+            psi_full = _psi_field(s, "avg10")
+    return avail, psi_some, psi_full
+
+
 
 
 def _is_vmmem_cache(data):
@@ -189,14 +285,28 @@ def hw_report():
             code, _, detail = a.partition(":")
             zh = ALERT_ZH.get(code, code)
             if code == "ram_low":
-                wa = _wsl_avail_gb(target)
-                if wa is not None and wa >= RAM_WSL_OK_GB:
-                    notes.append("%s 宿主可用内存 %s，WSL available %.0fGB（vmmem 缓存，可回收）：不判异常"
-                                 % (host, detail.replace(":", " ").strip(), wa))
+                wa, psi_s, psi_f = _wsl_mem(target)
+                d = detail.replace(":", " ").strip()
+                psi_txt = ("PSI some avg10 %.2f" % psi_s) if psi_s is not None else "PSI 未取到"
+                if wa is not None:
+                    if psi_s is not None and psi_s >= PSI_SOME_BAD:
+                        problems.append("%s 硬件告警：%s %s（WSL MemAvailable %.0fG，%s，判真实内存压力）"
+                                        % (host, zh, d, wa, psi_txt))
+                        continue
+                    if wa >= RAM_WSL_OK_GB:
+                        notes.append("%s 宿主可用内存 %s，WSL MemAvailable %.0fGB（%s）：不判异常"
+                                     % (host, d, wa, psi_txt))
+                        continue
+                    if psi_s is not None and psi_s < PSI_SOME_OK and wa >= RAM_WSL_MIN_GB:
+                        notes.append("%s 宿主可用内存 %s，WSL MemAvailable %.0fGB 偏低但%s，无可测压力：不判异常"
+                                     % (host, d, wa, psi_txt))
+                        continue
+                    problems.append("%s 硬件告警：%s %s（WSL MemAvailable %.0fG，%s）"
+                                    % (host, zh, d, wa, psi_txt))
                     continue
                 cache, tail = _is_vmmem_cache(data)
                 if cache:
-                    notes.append("%s 宿主可用内存 %s%s，按 vmmem 缓存观察（WSL available 未取到）"
+                    notes.append("%s 宿主可用内存 %s%s，按 vmmem 缓存观察（WSL 读数未取到）"
                                  % (host, detail.replace(":", " ").strip(), tail))
                     continue
                 problems.append("%s 硬件告警：%s %s%s" % (host, zh, detail.replace(":", " ").strip(), tail))
