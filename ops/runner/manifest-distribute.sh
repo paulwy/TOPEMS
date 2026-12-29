@@ -111,7 +111,14 @@ for h in $HOSTS_ALL; do
   [ -n "$ONLY" ] && case ",$ONLY," in *",$h,"*) ;; *) continue;; esac
   case "$h" in
     WS04)
-      [ "$SRC" = /etc/topems/systemd-manifest.tsv ] || cp -f "$SRC" /etc/topems/systemd-manifest.tsv
+      # 本机清单落在 /etc/topems（root 所有）：tykj 身份跑时走 sudo -n，root 身份直接写
+      if [ "$SRC" != /etc/topems/systemd-manifest.tsv ]; then
+        if [ "$(id -u)" -eq 0 ]; then
+          cp -f "$SRC" /etc/topems/systemd-manifest.tsv || echo "WS04 CP-FAIL"
+        else
+          sudo -n cp -f "$SRC" /etc/topems/systemd-manifest.tsv && sudo -n chmod 644 /etc/topems/systemd-manifest.tsv || echo "WS04 CP-FAIL"
+        fi
+      fi
       s=$(sha256sum /etc/topems/systemd-manifest.tsv | cut -c1-64)
       echo "WS04 local sha=${s:0:12}"
       if [ "$s" = "$WANT" ]; then ok=$((ok+1)); else bad=$((bad+1)); fi ;;
