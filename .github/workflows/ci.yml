@@ -1106,6 +1106,11 @@ jobs:
         continue-on-error: true
         run: node scripts/ci/check-frontend-mock-fallback.mjs
 
+      - name: Dev-only demo routes gate
+        id: dev_demo_routes
+        continue-on-error: true
+        run: node scripts/ci/check-dev-only-demo-routes.mjs
+
       - name: Run type check for all shared packages
         id: tsc_packages
         continue-on-error: true
@@ -1167,6 +1172,7 @@ jobs:
             "Token deviation=${{ steps.tokens_check.outcome }}" \
             "TypeScript (portal)=${{ steps.tsc_portal.outcome }}" \
             "Frontend mock fallback=${{ steps.mock_fallback.outcome }}" \
+            "Dev-only demo routes=${{ steps.dev_demo_routes.outcome }}" \
             "TypeScript (packages)=${{ steps.tsc_packages.outcome }}" \
             "Dependency audit (npm)=${{ steps.npm_audit.outcome }}" \
             "表单值门禁（译名当值）=${{ steps.form_values.outcome }}" \
