@@ -438,6 +438,47 @@ grep -rn 'gh cache\|gh api' .github/workflows/ci.yml   # 例：gh CLI 无先例 
 
 判据是「有能力缺口就别迁」，不是「能用 hosted 就别迁」。
 
+**改 `ci-heavy.yml` 的三条配套规则**（2026-12-27 收窄后新增，改前先看）：
+
+1. 改任一作业的 `if` **必须同步改 `heavy-verdict` 的同名 `want` 行**：`want` 行重算「这条作业本该
+   跑吗」，与 `if` 不一致时，跳过的作业会被判成「该跑没跑」（假红），或真没跑也没人发现。
+   口径由 `$RUST_OR_POLICY` / `$RUST_OR_GATE` / `$MIG_OR_GATE` / `$RUST_DOCS_GATE` 四个变量表达。
+2. `gate_scripts` 的路径过滤器在 `ci.yml` 与 `ci-heavy.yml` 各写一份，`changes` job 里的
+   `scripts/ci/check-workflow-filter-parity.py --check` 逐条比对（只比条目集合）；改一处不改另一处
+   会当场红，不要靠记忆同步。
+3. **路由标签（`io` / `db` / `heavy` / `spec` …）不属于触发口径**：收窄或补门禁的 PR 不要顺手改
+   `runs-on`。标签与台数的唯一来源是 `docs/ci/runner-inventory.json`，调整走单独 PR 并说明宿主机
+   侧的 lane 台账依据（仓内无法验证）。
+
+**「门 × 真实输入」速查**（收窄口径的依据表，改 `gate_scripts` / 新增门禁输入时照这张表核）：
+
+| 作业 | 位置 | 真读的输入 | 不读（收窄前被 `ci` 白点亮） |
+|---|---|---|---|
+| `openapi-spec-gate` | ci-heavy | `docs/api/**`、Rust 路由注解（`svc/**`）、`scripts/ci/spec-*.mjs`、`scripts/ci/check-openapi-aggregated.cjs` | `ops/**`、`scripts/pr-*.sh`、`scripts/release/*`、`deploy/docker/**` |
+| `openapi-ast-gate` | ci.yml | 同上（AST 侧） + `docs_contract` | 同上 |
+| `runtime-sql-contract-gate` | ci-heavy | `svc/**/*.sql` 与内嵌 SQL、`scripts/dev/check-runtime-sql-contract.py`、`scripts/ci/init-test-db.sh` | 同上 |
+| `migration-test` | ci-heavy | `database/migrations/**`、`database/migration_manifest.yaml`、`scripts/check-migrations*.mjs`、`scripts/check-migration-names.mjs`、`scripts/audit_permission_codes.py`、`scripts/migration/*.sh`、`scripts/ci/check-{migration-archive,manifest-yaml,directed-migrations}.*` | 同上 |
+| `rust-audit` / `cargo-deny` | ci-heavy | `Cargo.lock`、`Cargo.toml`（workspace）、`deny.toml`、`rust-toolchain*`、`.cargo/**` | `scripts/ci/**` 的其余部分、前端、docs |
+| `rust-smoke` / `cargo-check` / `rust-test` / `db-tests` | ci-heavy | Rust 源码与 `Cargo.*`，`rust_policy` 那一维不参与（改 `deny.toml` 不该点亮 75 分钟编译） | 前端、docs、`ops/**` |
+| `hrm-setup-smoke` | ci-heavy | `scripts/hrm_setup_smoke.py` + HRM 侧路由 —— 脚本本身在 `hrm` 过滤器里（改它会触发本作业）；本作业 `if` 只认 `hrm` 维度，不走 `gate_scripts` | — |
+| `mes-online-check` | ci-heavy | `scripts/mes_guard.sh` —— 命中 `ci`=`scripts/**`；本作业 `if` 只在 `schedule` / `workflow_dispatch` 跑，PR 路径上不存在误跑成本，故本批不收 | — |
+
+维护方式：新增一条门禁脚本时，先在上面这张表里找到它属于哪一行；表里没有的输入就是「不该点亮」的。
+
+`gate_scripts` 收的是**「各门自己实跑的东西」**，现在共 5 类：`scripts/ci/**`（整目录）、
+`scripts/check-*.mjs`、`scripts/audit_permission_codes.py`、`scripts/migration/**`、
+`scripts/dev/check-runtime-sql-contract.py`，外加 `.github/workflows/**` 与 `.github/actions/**`。
+其中几条是被 2026-12-28 的评审阻断补进来的：runtime SQL 门实跑
+`scripts/dev/check-runtime-sql-contract.py`、migration 门实跑 `scripts/check-migrations.mjs`、
+`scripts/check-migration-names.mjs`、`scripts/audit_permission_codes.py`、`scripts/migration/*.sh`
+——收窄前靠 `ci`= `scripts/**` 兜底覆盖，收窄后不收 = 「把 checker 改弱」可以静默合入。
+
+这条口径不再靠人记：`scripts/ci/check-workflow-filter-parity.py --check` 除了比对两份
+`gate_scripts` 是否逐条一致，还会**从每个引用 `gate_scripts` 的作业里取它实跑的 `scripts/*` 路径**，
+逐条对照过滤器，漏一条就 FAIL；同时要求 `scripts/ci/**` 必须是整目录条目（不许拆成名单，
+否则以后新增脚本又回到漏枚举）。新增门禁脚本时只要把路径写进某个门作业的 `steps`，这条判据就会
+替你把「过滤器没收」这件事拦在 pre-push / CI。
+
 **数字自查**（改完 `ci.yml` 跑一遍，输出必须与 §3/§4/§6 的清单逐行对上）：
 
 ```bash
