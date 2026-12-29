@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T03:42:24.625Z",
+  "generated_at": "2026-12-29T08:30:14.587Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1497,7 +1497,7 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:350",
+            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:353",
             "apps/web/src/components/hrm/initChecklistRows.ts:38",
             "svc/hrm/src/models/training.rs:186"
           ]
@@ -6839,7 +6839,7 @@
           "covered": true,
           "samples": [
             "svc/finance/src/modules/audit_v52.rs:1118",
-            "svc/finance/src/modules/decision_v60.rs:1121",
+            "svc/finance/src/modules/decision_v60.rs:1165",
             "svc/finance/src/modules/forecasting.rs:700"
           ]
         },
@@ -6915,7 +6915,7 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/finance/src/modules/decision_v60.rs:1075",
+            "svc/finance/src/modules/decision_v60.rs:1119",
             "svc/finance/src/modules/forecasting.rs:699"
           ]
         },
@@ -7235,7 +7235,7 @@
           "count": 10,
           "covered": true,
           "samples": [
-            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:350",
+            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:353",
             "apps/web/src/components/hrm/initChecklistRows.ts:38",
             "svc/hrm/src/models/training.rs:186"
           ]
@@ -8228,7 +8228,7 @@
     },
     "mes": {
       "value_count": 60,
-      "occurrences": 229,
+      "occurrences": 228,
       "values": [
         {
           "value": "completed",
@@ -8241,16 +8241,6 @@
           ]
         },
         {
-          "value": "in_progress",
-          "count": 22,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:445",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:529",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:822"
-          ]
-        },
-        {
           "value": "active",
           "count": 22,
           "covered": true,
@@ -8258,6 +8248,16 @@
             "apps/web/src/components/mes/CapacityPage.tsx:206",
             "apps/web/src/components/mes/EnergyManagementPage.tsx:512",
             "apps/web/src/components/mes/MaterialBOMPage.tsx:206"
+          ]
+        },
+        {
+          "value": "in_progress",
+          "count": 21,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:445",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:529",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:822"
           ]
         },
         {
@@ -11641,7 +11641,7 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/wms/src/modules/smart_replenishment/status.rs:45",
+            "svc/wms/src/modules/smart_replenishment/status.rs:56",
             "svc/wms/src/modules/smart_replenishment/suggestions.rs:273",
             "svc/wms/src/modules/smart_replenishment/suggestions.rs:651"
           ]
