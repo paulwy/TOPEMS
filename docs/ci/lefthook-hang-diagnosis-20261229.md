@@ -3,7 +3,8 @@
 > 现场机器：air（macOS，Apple Silicon）｜ lefthook 2.2.2 ｜ sccache 0.18.0 → 0.21.0（同日本机升级）
 > 关联记录：[docs/developer/lefthook-guide.md](../developer/lefthook-guide.md) 的「本机提交排障」一节（2026-12-15 那次卡 24 分钟）
 > 本文只做定性与修法比较，不含已落地的改动；两种修法都还没实施。
-> **2026-12-30 更新**：方案 B 已落地为 [scripts/dev/hooks.sh](../../scripts/dev/hooks.sh)（PR 待合并），实测数据见本文「B 的实测」一节；A 不单独实施，收编为 124 之后的处置条款。
+> **2026-12-30 更新**：方案 B 已落地为 [scripts/dev/hooks.sh](../../scripts/dev/hooks.sh)（PR #2539，已并入 main `b0f863a815`），实测数据见本文「B 的实测」一节；A 不单独实施，收编为 124 之后的处置条款。
+> **2026-12-30 追加**：补「版本回归 2.1.10 与 2.2.2 对照」（结论：不归因版本）与 sccache 客户端/服务端版本错配这一独立故障模式；文末两张表可用 [scripts/dev/lefthook-regress.sh](../../scripts/dev/lefthook-regress.sh) 复跑。
 
 ## 结论
 
@@ -35,6 +36,8 @@ pgrep -P <pid> | head                             # ④ 子进程空 / 全 defun
 ```
 
 ③ 命中 `.sandbox_exec` 就按本文第 4 条走；只有 ①②④ 命中而 ③ 干净，则回到 2026-12-15 的「管道无人消费」结论。
+
+**别用 `ps` 的 CPU 时间当判据（2026-12-30 实测）**：本机上 `ps -o time` 对已跑 70 分钟、完成上千次编译的 sccache 服务端也报 `0:00.00`，长跑 `cargo` / `lefthook` 一律显示 0。所以「TIME 为 0 ⇒ 卡死」在这台机器上会系统性误判——2026-12-30 就有一个存活 14 分钟的 `cargo check`（`/private/tmp/mesutil`）被这条错误判据当成挂死，实际它的 `target/debug/deps` 在 60 秒内有新写入，只是冷编慢。判死活只看两件事：**子进程树是否为空** + **产物目录/日志的 mtime 是否还在动**。
 
 ## 候选修法 A：调用层纪律（不改仓库，今天就能用）
 
@@ -95,3 +98,29 @@ bash scripts/dev/hooks.sh pre-push      # 内部：alarm 900 包住 lefthook run
 ## 与 sccache 的关系（别混成一条）
 
 同一天这机器上还有 `sccache 0.18.0` 在并发重编译时自杀（`server looks like it shut down unexpectedly`，严重时 `E0463 can't find crate for std`、`clippy-driver -vV` 被拒）。两件事**没有因果**：一个是 runner 的进程/管道死等，一个是编译缓存服务端崩。唯一共同点是都只在「并发 + 重定向 + 壳层包装」的本机环境里复现，容易在复盘时被误当成一条。
+
+补充一条 2026-12-30 查清的**独立故障模式**（仍然不是本挂死的因果，但会让 agent 会话里的编译看起来像挂死）：
+
+- 现象：`/opt/homebrew/bin/sccache --version` 在 agent 会话里报 `0.18.0`，而磁盘上该路径（经 Homebrew 软链）已经是指向 `0.21.0` 的文件；同一时刻 `/opt/homebrew/Cellar/sccache/0.21.0/bin/sccache --version` 报 `0.21.0`。判为**会话级 exec 镜像按路径返回了旧 inode**（`lsof` 的 `txt` 段可看到镜像路径），只影响 agent 会话，不影响用户真实终端。
+- 后果：旧版客户端打新版服务端会直接失败——实样为 `sccache: error: failed to get stats from server` / `caused by: Mismatch of client/server versions?`。用它当 `rustc-wrapper` 时，编译请求会卡在服务端协商阶段，表现为 `cargo` 长时间无输出。
+- 口径：**别用 `which sccache` 或裸 `sccache` 判断版本**，一律用 keg 绝对路径；服务端与客户端要同一个 keg。查服务端是不是新版看 `lsof -p <server> | awk '$4=="txt" && /sccache/'` 的 inode，与 `stat -f "%i %z"` 比对 keg 文件。
+- 恢复：`/opt/homebrew/Cellar/sccache/<ver>/bin/sccache --stop-server` 再让下一次编译拉起；服务端健康时 `--show-stats` 秒回（本次实测 1572 请求 / 1012 次编译、`Cache errors 0`）。
+
+## 版本回归：2.1.10 与 2.2.2 对照（2026-12-30）
+
+目标是排除「2026-12-29 的挂死是不是 2.2.2 引入的」。做法是把 2.1.10 的官方 macOS arm64 二进制下到 `/tmp` 独立目录，与 Homebrew 的 2.2.2 跑同一批用例，**不改仓库任何配置**。
+
+| 用例 | 2.1.10 | 2.2.2 |
+|---|---|---|
+| 最小仓库（3 条 parallel 命令，各 sleep 1s），stdout→普通文件、stdin=/dev/null，各 8 轮 | 8/8 rc=0，墙钟 2.1s，日志 2028B | 8/8 rc=0，墙钟 2.1s，日志 681B |
+| 真实仓库 `pre-commit`（暂存 1 个探针文件），同样重定向，各 3 轮 | 3/3 rc=0，6.6–8.6s | 3/3 rc=0，8.2–8.6s |
+| 第 2 行用例的日志体积 | 8940B | 7592B |
+
+结论三条：
+
+1. **2.2.2 不是充分原因。** 在两版都「输出重定向到普通文件、stdin 关掉、parallel 开」的完全相同 IO 形态下，两版 22 轮零挂死。2026-12-29 的挂死因此不能归因于版本升级，仍指向第 4 条（`.sandbox_exec` 垫片）。
+2. **两版可见差异只有输出排版**（日志体积 ~15% 少），没有调度语义差异可观测。
+3. 该结论只覆盖「同一台机器、同样的命令集、重定向形态」。要在别的机器或 CI runner 上复现，仍需现场取证，不能拿这张表当普适结论。
+
+顺带说明：验证期间在 `/tmp/mesutil` 抓到一个**看起来像挂死、实际不是**的活体（`lefthook run pre-push` 存活 13 分钟）：它的子进程链完整（`sh -c` → `cargo check` → `sccache` → `rustc`），且 `target/debug/deps` 有新写入，属于冷编慢 + 与另一条 release 构建争抢。这类样本正好用来校准 5 秒判据：**子进程非空就不是本文这种挂死**。
+
