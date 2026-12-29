@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useEffect, useMemo } from 'react';
 import styles from './QmsAuditRedesignPage.module.css';
 import { useTranslation } from 'react-i18next';
@@ -43,7 +44,7 @@ const QUERY_KEY = ['qms', 'audit'];
 
 // 详情/卡片重复样式（等价抽取，值不变）
 const detailLabel: React.CSSProperties = {
-  fontSize: 'var(--text-xs)',
+  fontSize: 'var(--type-xs)',
   color: 'var(--text-secondary)',
 };
 const rowGap2: React.CSSProperties = { display: 'flex', gap: 'var(--space-2)' };
@@ -55,7 +56,7 @@ const colGap4: React.CSSProperties = {
 const sectionTitle: React.CSSProperties = {
   display: 'block',
   marginBottom: 4,
-  fontSize: 13,
+  fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
   fontWeight: 500,
 };
 

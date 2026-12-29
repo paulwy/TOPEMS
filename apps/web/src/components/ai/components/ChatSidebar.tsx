@@ -1,6 +1,7 @@
 /**
  * Chat sidebar - session list, mode chips, and quick prompts.
  */
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import { Plus, X, Lightbulb, FileText, Code, FileCode, MessageSquare } from 'lucide-react';
 import { Box, Typography, IconButton, Button, Paper, Chip } from '@mui/material';
@@ -120,7 +121,7 @@ const ChatSidebar: React.FC<ChatSidebarProps> = ({
               variant={activeTab === tab.id ? 'filled' : 'outlined'}
               color={activeTab === tab.id ? 'primary' : 'default'}
               onClick={() => onChangeMode(tab.id)}
-              sx={{ fontSize: 11 }}
+              sx={{ fontSize: 'var(--type-xs)' }}
             />
           ))}
         </Box>
@@ -215,7 +216,7 @@ const ChatSidebar: React.FC<ChatSidebarProps> = ({
               size='small'
               variant='outlined'
               onClick={() => onQuickPrompt(prompt)}
-              sx={{ fontSize: 11 }}
+              sx={{ fontSize: 'var(--type-xs)' }}
             />
           ))}
         </Box>

@@ -22,16 +22,23 @@
 # 退出码：0 全一致；1 存在 DRIFT / MISSING / EXTRA；2 基线缺失或主机不可达
 #
 # 钥匙：默认共用 /home/tykj/.ssh/id_ws_pool（TOPEMS_SSH_KEY 可覆盖）。
-#   按主机拆分钥匙的灰度开关是 TOPEMS_SSH_KEY_DIR=<目录>：该目录下存在
+#   按主机拆分钥匙的开关是 TOPEMS_SSH_KEY_DIR=<目录>：该目录下存在
 #   id_ws_<host 小写>（如 id_ws_ws01）就按台用它，不存在则回退共用钥匙。
-#   不设这个变量时行为与拆分前完全一致（8 台仍共用一把）。
+#   环境变量没设时读 /etc/topems/ssh-key-dir（首行非空即目录，# 开头忽略）；
+#   两处都没有 = 8 台共用一把，与拆分前完全一致。
+#   用 -i 指定钥匙时必须配 IdentitiesOnly=yes：否则 ssh-agent 里的旧钥匙会先被命中，
+#   灰度看着「生效」但实际仍在用共用钥匙（2026-12-29 实测踩到）。
 #   背景见 ops/ssh/README.md「按主机拆分钥匙」一节。
 
 set -uo pipefail
 
 SSH_PW_FILE=/etc/topems/ssh-pw
 SSH_KEY="${TOPEMS_SSH_KEY:-/home/tykj/.ssh/id_ws_pool}"
+KEY_DIRFILE=/etc/topems/ssh-key-dir
 KEY_DIR="${TOPEMS_SSH_KEY_DIR:-}"
+if [ -z "$KEY_DIR" ] && [ -r "$KEY_DIRFILE" ]; then
+  KEY_DIR=$(sed -n 's/#.*//; s/[[:space:]]//g; /^$/d; p; q' "$KEY_DIRFILE" 2>/dev/null)
+fi
 SSH_TIMEOUT=40
 STATE_FILE=/var/lib/topems/systemd-drift.state
 SYSD=/etc/systemd/system
@@ -52,7 +59,7 @@ HOSTS=(
   "WS10|wsl|Ubuntu|admin@192.168.100.106"
 )
 
-usage() { sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -190,16 +197,21 @@ run_host() {
   case "$kind" in
     local) timeout "$SSH_TIMEOUT" bash -s ;;
     pspw)
+      # 2026-12-29：先走钥匙（这四台的授权面都含 ws-pool），钥匙不通才回落到口令；
+      # 保留回落是为了「授权文件被改坏时漂移仍然测得出来」。
       inner="\"C:\\Program Files\\WSL\\wsl.exe\" -d $distro -u root -- bash -s"
+      timeout $((SSH_TIMEOUT+20)) ssh -i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
+        -o BatchMode=yes -o ConnectTimeout=15 "$tgt" "$inner" 2>/dev/null && return 0
+      [ -z "$SSH_PW" ] && return 8
       timeout $((SSH_TIMEOUT+20)) sshpass -p "$SSH_PW" ssh -o StrictHostKeyChecking=no \
         -o PreferredAuthentications=password -o ConnectTimeout=15 "$tgt" "$inner" 2>/dev/null ;;
     ps)
       inner="wsl.exe -d $distro -u root -- bash -s"
-      timeout $((SSH_TIMEOUT+20)) ssh -i "$key" -o StrictHostKeyChecking=no \
+      timeout $((SSH_TIMEOUT+20)) ssh -i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
         -o BatchMode=yes -o ConnectTimeout=15 "$tgt" "$inner" 2>/dev/null ;;
     wsl)
       inner="\"C:\\Program Files\\WSL\\wsl.exe\" -d $distro -u root -- bash -s"
-      timeout $((SSH_TIMEOUT+20)) ssh -i "$key" -o StrictHostKeyChecking=no \
+      timeout $((SSH_TIMEOUT+20)) ssh -i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
         -o BatchMode=yes -o ConnectTimeout=15 "$tgt" "$inner" 2>/dev/null ;;
     *) return 9 ;;
   esac

@@ -307,18 +307,84 @@ fontFamily: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe U
 字号同理：`designTokens.typography.fontSize.xs|sm|base|lg|xl|2xl|3xl|4xl|5xl|6xl` 是唯一语义刻度
 （同时也产出 `--font-size-*`），**不要**再写 `fontSize.scale['0.875rem']` 这种按 rem 取值的写法
 （`topems-design/no-rem-keyed-font-size` 守着；只有刻度外的精细值如 `0.7rem` 允许留在 scale 桶里）。
-注意 `var(--text-xs..4xl)` 是另一套**紧凑刻度**，只给 CSS module 用，与 `--font-size-*` 同名不同值，
-混用会差 1–2px：
+
+**2026-12-29（第 37 轮）补的三条**：
+
+1. `fontSize: '0.875rem'` 这类**字面量**也不再放行（`topems-design/no-rem-font-size-literal`）：
+   刻度内写语义键，刻度外写 `scale['0.7rem']`。业务代码原剩 7 处（全在 stories），已改完。
+2. MUI 的 `typography` 变体（`h1..overline`）不再各自重写一遍 rem 值：`packages/tokens/src/tokens.ts`
+   把刻度提成模块级常量 `FONT_SIZE`，`fontSize: FONT_SIZE` 与 `h1: { fontSize: FONT_SIZE['5xl'] }` 同源，
+   改一档字号全站跟随。
+3. `scale` 桶的键收紧为字面量（`as const`，不再 `as Record<string,string>`），拼错键在编译期报错；
+   同时删掉 `0.6875rem`（全仓 0 引用的死值）。**不要再往 scale 加键** —— 新值先看能否量化到刻度。
+
+
+**2026-12-29（第 38 轮）补：`sx` / `style` 里的数字字号也收口**
+
+`sx={{ fontSize: 14 }}` 与 `fontSize: designTokens.typography.fontSize.sm` 是同一档字号，前者改了
+不会跟着令牌走。本轮把 917 处等值 px 数字换成令牌（`12` → `xs`、`14` → `sm`、`16` → `base`、
+`18` → `lg`、`20` → `xl`、`24` → `['2xl']`、`36` → `['4xl']`、`48` → `['5xl']`、
+`32` → `scale['2rem']`、`13` → `scale['0.8125rem']`、`11` → `var(--type-xs)`），并新增
+`topems-design/no-numeric-font-size`：
+
+```tsx
+// ✅ 令牌
+<Box sx={{ fontSize: designTokens.typography.fontSize.sm }} />
+// ❌ 规则判红：14 已有等值令牌
+<Box sx={{ fontSize: 14 }} />
+// ✅ recharts 的 tick / label 必须 number，规则在这里放行
+<YAxis tick={{ fontSize: 12 }} />
+// ✅ 没有对应档位的细值放行（10 / 15 / 22 / 26 / 28 / 40 / 64 / 9 / 12.5）
+<Box sx={{ fontSize: 10 }} />
+```
+
+
+**2026-12-29（第 39 轮）补：字重不再走 `--font-*` 旧名**
+
+`--font-*` 前缀此前三重歧义（字族 / 字重 / 字号），本轮把字重收口到生成链路的
+`--font-weight-*`：业务侧 108 处 `var(--font-normal|medium|semibold|bold)` 全部等值改名为
+`var(--font-weight-*)`，CSS 里 74 处 `font-weight: 500/600/700;` 也换成令牌。
+
+```css
+/* ✅ */
+.h { font-weight: var(--font-weight-semibold); }
+/* ❌ topems-design/no-legacy-font-weight-var */
+.h { font-weight: var(--font-medium); }
+/* ❌ scripts/check-design-tokens.mjs 的 font-weight-literal */
+.h { font-weight: 600; }
+```
+
+`--font-*` 现在只表示**字族**：`--font-sans`（Inter 栈）、`--font-mono`（JetBrains Mono 栈）、
+`--font-ui` / `--font-brand`。其中 `--font-mono` 此前生成成字面量 `undefined`（生成器插值了不存在的
+`typography.fontMono`），56 处 `font-family: var(--font-mono)` 的整条声明被浏览器丢弃；本轮补了
+`typography.fontMono` 令牌并让生成器跳过缺失键。
+
+**2026-12-30（第 40 轮）补：行高与无单位属性**
+
+- CSS 的比例行高只用 `--leading-none / tight / snug / normal / relaxed`（1 / 1.2 / 1.35 / 1.5 / 1.65）；
+  `--line-height-tight|normal|relaxed` 是 TS 口径（1.25 / 1.5 / 1.75），CSS 里写它会被
+  `check-design-tokens` 的 `legacy-line-height-var` 判红。尺寸型 `--line-height-xs..3xl`（rem）可以用。
+- `--leading-snug / normal / relaxed` 第 40 轮从懒加载的 `redesign-tokens.css` 迁进入口，现在五个比例档
+  全部在 `semantic-surfaces.css`。
+- 无单位属性不许带 `px`：`opacity: 0.5px`、`line-height: 1.6px` 都是无效/错误声明（前者整条被丢弃），
+  门禁 `unitless-px` 覆盖 `line-height / opacity / z-index / flex / flex-grow / flex-shrink / order /
+  font-weight / zoom`。这批错来自 `inline-style migration (auto)` 产物，修完是「恢复本该生效的样式」，
+  不是改设计。
+
+`theme.ts` 的 `typography.fontSize: 14` 是唯一豁免点（MUI 类型只接受 `number`，注释里写明原因）；
+`apps/mobile` 是 React Native，`TextStyle.fontSize` 只吃 `number`，不适用本条。注意 `var(--type-xs..4xl)` 是另一套**紧凑刻度**，只给 CSS module 用，与 `--font-size-*` 同名不同值，
+混用会差 1–2px（前缀是 2026-12-29 从 `--text-*` 改名而来：`--text-*` 现在只表示前景色，
+`topems-design/no-text-font-size` 守着这条边界）：
 
 | 紧凑刻度 | 值 | 用途 |
 | --- | --- | --- |
-| `--text-xs` | 0.6875rem（11px） | 徽标、极小说明 |
-| `--text-sm` | 0.75rem（12px） | 密集表格副文本 |
-| `--text-compact` | 0.8125rem（13px） | 密集页面正文（表格单元、标签、说明） |
-| `--text-base` | 0.875rem（14px） | 默认正文 |
-| `--text-md` | 1rem（16px） | 强调正文 |
-| `--text-lg` / `-xl` | 1.125 / 1.25rem | 小标题、卡片标题 |
-| `--text-2xl` / `-3xl` / `-4xl` | 1.5 / 2 / 3rem | 区块标题、页面标题 |
+| `--type-xs` | 0.6875rem（11px） | 徽标、极小说明 |
+| `--type-sm` | 0.75rem（12px） | 密集表格副文本 |
+| `--type-compact` | 0.8125rem（13px） | 密集页面正文（表格单元、标签、说明） |
+| `--type-base` | 0.875rem（14px） | 默认正文 |
+| `--type-md` | 1rem（16px） | 强调正文 |
+| `--type-lg` / `-xl` | 1.125 / 1.25rem | 小标题、卡片标题 |
+| `--type-2xl` / `-3xl` / `-4xl` | 1.5 / 2 / 3rem | 区块标题、页面标题 |
 
 CSS module 里不许再写刻度内字号字面量（`scripts/check-design-tokens.mjs` 的 `fixed-px-font-size`
 守着）；刻度外的 15px / 14.5px（`index.css` 两处特例）放行。
@@ -388,6 +454,13 @@ CSS module 里不许再写刻度内字号字面量（`scripts/check-design-token
 | `--duration-slow` | `300ms` | 较慢过渡、入场动画 |
 | `--duration-deliberate` | `500ms` | 有意识的动画 |
 | `--duration-skeleton` | `2000ms` | 骨架屏 |
+| `--motion-spin` | `1s` | 循环转圈（`animate-spin`） |
+| `--motion-ping` | `1s` | 扩散点（`animate-ping`） |
+| `--motion-draw` | `1s` | 折线绘制（sparkline） |
+| `--motion-pulse` | `2s` | 呼吸（`animate-pulse`） |
+| `--motion-pulse-slow` | `1.5s` | 状态灯呼吸（`animate-pulse-dot`） |
+| `--motion-shimmer` | `1.5s` | 骨架屏扫光 |
+| `--motion-scan` | `2s` | 扫码线往返 |
 | `--ease-out` | `cubic-bezier(0.16, 1, 0.3, 1)` | 起手快、收尾缓（默认用这个） |
 | `--ease-in-out` | `cubic-bezier(0.65, 0, 0.35, 1)` | 循环动效（呼吸、扫描、状态灯） |
 
@@ -401,14 +474,16 @@ CSS module 里不许再写刻度内字号字面量（`scripts/check-design-token
 与全部 `@keyframes` 统一在 `theme/animations.css` 定义，由 `index.css` 最后引入。
 不要在组件 CSS module 或懒加载样式表里重写同名关键帧或同名工具类，**也不要在 TSX 里用 `<style>` 或
 `sx` 的 `'@keyframes …'` 嵌套就地定义**（第 34 轮已把这 15 处全部清零，测试第 5、6 条守着）。
+`animation` 的时长走 `var(--motion-*)`（循环节奏）或 `var(--duration-*)`（一次性入场/反馈），
+不再写字面量——测试第 7 条按文件登记偏离（第 35 轮，83 处字面量收敛到 7 个令牌）。
 
 | 关键帧 | 用途 | 谁在用 |
 | --- | --- | --- |
-| `spin` | 转圈 | 19 处 `animate-spin` + 8 处 `animation: 'spin …'` |
+| `spin` | 转圈 | 19 处 `animate-spin` + 34 处 `animation: 'spin var(--motion-spin) …'` |
 | `fadeIn` / `fadeInScale` / `fadeInUp` | 入场 | Modal / Drawer、`animate-fade-in-up`、Login / ForgotPassword / MetricCard |
 | `pulse` / `ping` / `pulse-dot` | 呼吸 / 扩散点 / 状态灯 | `animate-pulse`、`animate-ping`、StatusLight、Badge |
 | `shimmer` | 骨架屏扫光 | `SkeletonPrimitives` |
-| `tab-underline` / `tabUnderlineSlide` | 滑动下划线（同内容双名） | `.interactive-tab`、`ui/primitives/Tabs`、`ui/Tabs` |
+| `tabUnderlineSlide` | 滑动下划线（第 35 轮把同内容双名合并为单名） | `.interactive-tab`、`ui/primitives/Tabs`、`ui/Tabs` |
 | `drawLine` / `dot-grow` | 折线绘制 + 端点长出（SVG 属性动画） | `bi/MetricCard` 的 sparkline |
 | `scanLine` | 扫码线往返 | `mobile/MobileScanPage`、`mobile/components/ScannerView` |
 | `ripple-effect` | 点击涟漪 | `common/StatCard` |

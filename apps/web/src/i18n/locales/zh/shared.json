@@ -12,9 +12,6 @@
     "operation_success": "操作成功",
     "data_updated": "数据已更新"
   },
-  "favorites": {
-    "document_const_newfavid_setnewfavid_uses": "('document');\n  const [newFavId, setNewFavId] = useState('');\n  const [newFavName, setNewFavName] = useState('');\n\n  // 搜索建议\n  const [suggestions, setSuggestions] = useState"
-  },
   "forgotpassword": {
     "log_request_response": "密码重置请求响应:",
     "log_request_error": "密码重置请求错误:",

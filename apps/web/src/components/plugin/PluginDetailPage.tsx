@@ -450,7 +450,13 @@ const PluginDetailPage: React.FC = () => {
               disabled={rating === 0 || submitReviewMutation.isPending}
               startIcon={
                 submitReviewMutation.isPending ? (
-                  <Loader2 sx={{ width: 18, height: 18, animation: 'spin 1s linear infinite' }} />
+                  <Loader2
+                    sx={{
+                      width: 18,
+                      height: 18,
+                      animation: 'spin var(--motion-spin) linear infinite',
+                    }}
+                  />
                 ) : (
                   <Send sx={{ width: 18, height: 18 }} />
                 )
@@ -608,7 +614,13 @@ const PluginDetailPage: React.FC = () => {
               installed ? (
                 <CheckCircle sx={{ width: 20, height: 20 }} />
               ) : isInstalling ? (
-                <Loader2 sx={{ width: 20, height: 20, animation: 'spin 1s linear infinite' }} />
+                <Loader2
+                  sx={{
+                    width: 20,
+                    height: 20,
+                    animation: 'spin var(--motion-spin) linear infinite',
+                  }}
+                />
               ) : (
                 <ShoppingCart sx={{ width: 20, height: 20 }} />
               )
@@ -791,7 +803,9 @@ const PluginDetailPage: React.FC = () => {
           icon: installed ? (
             <CheckCircle sx={{ width: 20, height: 20 }} />
           ) : isInstalling ? (
-            <Loader2 sx={{ width: 20, height: 20, animation: 'spin 1s linear infinite' }} />
+            <Loader2
+              sx={{ width: 20, height: 20, animation: 'spin var(--motion-spin) linear infinite' }}
+            />
           ) : (
             <ShoppingCart sx={{ width: 20, height: 20 }} />
           ),

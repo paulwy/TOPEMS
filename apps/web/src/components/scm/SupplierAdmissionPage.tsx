@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Send, Check, XCircle, Building2 } from 'lucide-react';
@@ -93,9 +94,25 @@ const OnboardingHeader: React.FC = () => {
               borderRadius: 'var(--radius-lg, 12px)',
             }}
           >
-            <Box sx={{ color: 'text.secondary', fontSize: 14, mb: 0.5 }}>{c.label}</Box>
+            <Box
+              sx={{
+                color: 'text.secondary',
+                fontSize: designTokens.typography.fontSize.sm,
+                mb: 0.5,
+              }}
+            >
+              {c.label}
+            </Box>
             <Box sx={{ fontSize: 28, fontWeight: 600, color: c.color }}>{c.value}</Box>
-            <Box sx={{ color: 'text.secondary', fontSize: 12, mt: 0.5 }}>{c.sub}</Box>
+            <Box
+              sx={{
+                color: 'text.secondary',
+                fontSize: designTokens.typography.fontSize.xs,
+                mt: 0.5,
+              }}
+            >
+              {c.sub}
+            </Box>
           </Paper>
         ))}
       </Stack>

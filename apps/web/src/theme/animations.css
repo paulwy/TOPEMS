@@ -109,17 +109,6 @@
   }
 }
 
-@keyframes tab-underline {
-  from {
-    transform: scaleX(0);
-    opacity: 0;
-  }
-  to {
-    transform: scaleX(1);
-    opacity: 1;
-  }
-}
-
 /* ── 组件专用关键帧（原由 TSX 内联注入，2026-12-29 收进来） ─── */
 
 /* 折线绘制：MetricCard sparkline 描边，stroke-dashoffset 从路径长度归零 */
@@ -207,22 +196,22 @@
 
 /* loading 转圈：19 处 `className="animate-spin"`（lucide Loader2 / RefreshCw） */
 .animate-spin {
-  animation: spin 1s linear infinite;
+  animation: spin var(--motion-spin) linear infinite;
 }
 
 /* 呼吸：AiPromptLibraryPage / PerformanceTestPage 使用 */
 .animate-pulse {
-  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  animation: pulse var(--motion-pulse) cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 /* 扩散点：NotificationBell 的红点 */
 .animate-ping {
-  animation: ping 1s cubic-bezier(0, 0, 0.2, 1) infinite;
+  animation: ping var(--motion-ping) cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
 /* 状态灯：StatusLight / Badge */
 .animate-pulse-dot {
-  animation: pulse-dot 1.5s var(--ease-in-out) infinite;
+  animation: pulse-dot var(--motion-pulse-slow) var(--ease-in-out) infinite;
 }
 
 /* 入场：OPACITY 先置 0，避免动画开始前闪一帧 */

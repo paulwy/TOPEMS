@@ -1,3 +1,53 @@
+/**
+ * 字号刻度（唯一源）。
+ *
+ * `designTokens.typography.fontSize` 与 MUI 的 `typography` 变体（h1..overline）必须指
+ * 同一份值：第 37 轮之前 h1..overline 把 rem 字面量又写了一遍，改一档字号要改两处、
+ * 且两处之间没有任何编译期联系。提成模块级常量后，`fontSize: FONT_SIZE` 与
+ * `h1: { fontSize: FONT_SIZE['5xl'] }` 同源，改刻度即全站生效。
+ *
+ * 16px 基准刻度：xs 12 / sm 14 / base 16 / lg 18 / xl 20 / 2xl 24 / 3xl 30 / 4xl 36 /
+ * 5xl 48 / 6xl 60（px）。
+ */
+const FONT_SIZE = {
+  xs: '0.75rem',
+  sm: '0.875rem',
+  base: '1rem',
+  lg: '1.125rem',
+  xl: '1.25rem',
+  '2xl': '1.5rem',
+  '3xl': '1.875rem',
+  '4xl': '2.25rem',
+  '5xl': '3rem',
+  '6xl': '3.75rem',
+  /**
+   * 刻度外的精细 rem 值（如 0.7rem = 11.2px，用于密集表格/徽标）。
+   *
+   * 规则：刻度内（0.75/0.875/1/1.125/1.25/1.5/1.875/2.25/3/3.75rem）一律用上方语义键，
+   * 这里只留没有语义名的值。键已收紧为字面量（`as const`，不再 `as Record<string,string>`），
+   * 拼错键在编译期报错，而不是静默 undefined。
+   *
+   * 2026-12-29（第 37 轮）删掉 `0.6875rem`：全仓 0 引用，纯死值。不要再往这里加键 ——
+   * 新值先看能否量化到刻度，否则先拍板。
+   */
+  scale: {
+    '0.55rem': '0.55rem',
+    '0.6rem': '0.6rem',
+    '0.625rem': '0.625rem',
+    '0.65rem': '0.65rem',
+    '0.7rem': '0.7rem',
+    '0.8rem': '0.8rem',
+    '0.8125rem': '0.8125rem',
+    '0.85rem': '0.85rem',
+    '0.9rem': '0.9rem',
+    '0.9375rem': '0.9375rem',
+    '0.95rem': '0.95rem',
+    '1.1rem': '1.1rem',
+    '2rem': '2rem',
+    '2.5rem': '2.5rem',
+  },
+} as const;
+
 export const designTokens = {
   colors: {
     common: {
@@ -513,46 +563,30 @@ export const designTokens = {
       slow: '300ms cubic-bezier(0.4, 0, 0.2, 1)',
       bounce: '300ms cubic-bezier(0.34, 1.56, 0.64, 1)',
     },
+    // 动画循环节奏：与交互反馈（duration / transition 的 150–500ms 一套）不是同一个刻度，
+    // 第 35 轮在 CSS 侧单列。此前只手工写进了 generated-tokens.css，生成器并不知道这组键 ——
+    // 2026-12-29 第 39 轮重跑生成器时整段被抹掉，48 处 var(--motion-*) 变成死引用、
+    // 动画声明被浏览器丢弃。补进令牌与生成器，让「重跑生成器」不再丢内容。
+    loop: {
+      spin: '1s',
+      ping: '1s',
+      draw: '1s',
+      pulse: '2s',
+      pulseSlow: '1.5s',
+      shimmer: '1.5s',
+      scan: '2s',
+    },
   } as const,
 
   typography: {
     fontFamily:
       '"Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    fontSize: {
-      xs: '0.75rem',
-      sm: '0.875rem',
-      base: '1rem',
-      lg: '1.125rem',
-      xl: '1.25rem',
-      '2xl': '1.5rem',
-      '3xl': '1.875rem',
-      '4xl': '2.25rem',
-      '5xl': '3rem',
-      '6xl': '3.75rem',
-      /**
-       * 刻度外的精细 rem 值（如 0.7rem = 11.2px，用于密集表格/徽标）。
-       * 规则：刻度内（0.75/0.875/1/1.125/1.25/1.5/1.875/2.25/3/3.75rem）一律用
-       * 上方语义键 xs / sm / base / lg / xl / 2xl / 3xl / 4xl / 5xl / 6xl，
-       * 不要再按 rem 字符串取；这里只留没有语义名的值。
-       */
-      scale: {
-        '0.55rem': '0.55rem',
-        '0.6rem': '0.6rem',
-        '0.625rem': '0.625rem',
-        '0.65rem': '0.65rem',
-        '0.6875rem': '0.6875rem',
-        '0.7rem': '0.7rem',
-        '0.8rem': '0.8rem',
-        '0.8125rem': '0.8125rem',
-        '0.85rem': '0.85rem',
-        '0.9rem': '0.9rem',
-        '0.9375rem': '0.9375rem',
-        '0.95rem': '0.95rem',
-        '1.1rem': '1.1rem',
-        '2rem': '2rem',
-        '2.5rem': '2.5rem',
-      } as Record<string, string>,
-    },
+    // 等宽字体栈：代码/日志/表格数字用。2026-12-29 第 39 轮补 —— 此前 tokens 里没有这个键，
+    // 生成器把它写成了字面量 "undefined"，而 --font-mono 有 56 处引用，等于这 56 处
+    // font-family 整条声明无效（被浏览器丢弃、回落继承字体）。
+    fontMono:
+      "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+    fontSize: FONT_SIZE,
     fontWeight: {
       light: 300,
       normal: 400,
@@ -581,62 +615,62 @@ export const designTokens = {
       wider: '0.05em',
     },
     h1: {
-      fontSize: '2.5rem',
+      fontSize: FONT_SIZE.scale['2.5rem'],
       fontWeight: 700,
       lineHeight: 1.2,
       letterSpacing: '-0.025em',
     },
     h2: {
-      fontSize: '2rem',
+      fontSize: FONT_SIZE.scale['2rem'],
       fontWeight: 600,
       lineHeight: 1.3,
       letterSpacing: '-0.025em',
     },
     h3: {
-      fontSize: '1.5rem',
+      fontSize: FONT_SIZE['2xl'],
       fontWeight: 600,
       lineHeight: 1.4,
     },
     h4: {
-      fontSize: '1.25rem',
+      fontSize: FONT_SIZE.xl,
       fontWeight: 600,
       lineHeight: 1.4,
     },
     h5: {
-      fontSize: '1rem',
+      fontSize: FONT_SIZE.base,
       fontWeight: 600,
       lineHeight: 1.5,
     },
     h6: {
-      fontSize: '0.875rem',
+      fontSize: FONT_SIZE.sm,
       fontWeight: 600,
       lineHeight: 1.5,
     },
     body1: {
-      fontSize: '1rem',
+      fontSize: FONT_SIZE.base,
       fontWeight: 400,
       lineHeight: 1.5,
     },
     body2: {
-      fontSize: '0.875rem',
+      fontSize: FONT_SIZE.sm,
       fontWeight: 400,
       lineHeight: 1.5,
     },
     caption: {
-      fontSize: '0.75rem',
+      fontSize: FONT_SIZE.xs,
       fontWeight: 400,
       lineHeight: 1.5,
       letterSpacing: '0.025em',
     },
     button: {
-      fontSize: '0.875rem',
+      fontSize: FONT_SIZE.sm,
       fontWeight: 500,
       lineHeight: 1.5,
       letterSpacing: '0.025em',
       textTransform: 'none',
     },
     overline: {
-      fontSize: '0.75rem',
+      fontSize: FONT_SIZE.xs,
       fontWeight: 600,
       lineHeight: 1.5,
       letterSpacing: '0.1em',
@@ -932,7 +966,7 @@ export const semanticTokens = {
     itemHeight: 40,
     itemGap: 2,
     groupTitle: {
-      fontSize: 12,
+      fontSize: FONT_SIZE.xs,
       fontWeight: 600 as const,
       color: designTokens.colors.text.secondary,
       textTransform: 'uppercase' as const,
@@ -945,7 +979,7 @@ export const semanticTokens = {
     },
     badge: {
       size: 16,
-      fontSize: '0.625rem',
+      fontSize: FONT_SIZE.scale['0.625rem'],
       fontWeight: 600 as const,
     },
     activeIndicator: {

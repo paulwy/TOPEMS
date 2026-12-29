@@ -101,7 +101,9 @@ const ExportButton: React.FC<ExportButtonProps> = ({
     >
       {exporting ? (
         <>
-          <Loader2 sx={{ width: 16, height: 16, animation: 'spin 1s linear infinite' }} />
+          <Loader2
+            sx={{ width: 16, height: 16, animation: 'spin var(--motion-spin) linear infinite' }}
+          />
           <span>{i18n.t('components.export_button.k2')}</span>
         </>
       ) : exportComplete ? (

@@ -206,3 +206,81 @@ async fn test_decision_history() {
     );
     assert!(resp["data"].is_array(), "data 应该是数组");
 }
+
+#[tokio::test]
+#[ignore = "需要本地服务运行（HTTP 集成测试；服务不可用则 skip）"]
+async fn test_create_alert_rule_accepts_standard_severity_and_defaults() {
+    if !common::service_available().await {
+        return;
+    }
+    let ctx = TestContext::new().await;
+
+    // 前端表单已对齐后端四态词表；显式 medium 应创建成功并原样回写。
+    let body = json!({
+        "name": "severity 合法级别规则",
+        "metric_name": "cash_ratio",
+        "threshold": 1.0,
+        "severity": "medium"
+    });
+    let (status, resp) = ctx
+        .request("POST", "/finance-v60/alert/rule", Some(body))
+        .await;
+    assert_eq!(status, 200, "合法 severity 应创建成功: {resp}");
+    assert_eq!(
+        resp["success"].as_bool(),
+        Some(true),
+        "响应 success 应为 true: {resp}"
+    );
+    assert_eq!(
+        resp["data"]["severity"].as_str(),
+        Some("medium"),
+        "响应应回写落库 severity: {resp}"
+    );
+
+    // 缺省 severity 应归一化为 medium，并通过 INSERT ... RETURNING 回写，而非静默存成其它值。
+    let body_default = json!({
+        "name": "severity 缺省归一化规则",
+        "metric_name": "cash_ratio",
+        "threshold": 1.0
+    });
+    let (status2, resp2) = ctx
+        .request("POST", "/finance-v60/alert/rule", Some(body_default))
+        .await;
+    assert_eq!(status2, 200, "缺省 severity 应创建成功: {resp2}");
+    assert_eq!(
+        resp2["data"]["severity"].as_str(),
+        Some("medium"),
+        "缺省 severity 应归一化为 medium 并回写: {resp2}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "需要本地服务运行（HTTP 集成测试；服务不可用则 skip）"]
+async fn test_create_alert_rule_rejects_unknown_severity_with_choices() {
+    if !common::service_available().await {
+        return;
+    }
+    let ctx = TestContext::new().await;
+
+    // 后端契约仅 low/medium/high/critical；前端旧词表 warning/info 与未知值应在触库前返回 400，
+    // 且错误文案列出全部可选值，便于前端直接展示。
+    let body = json!({
+        "name": "severity 非法级别规则",
+        "metric_name": "cash_ratio",
+        "severity": "warning"
+    });
+    let (status, resp) = ctx
+        .request("POST", "/finance-v60/alert/rule", Some(body))
+        .await;
+    assert_eq!(status, 400, "非契约 severity 应返回 400: {resp}");
+    assert_eq!(resp["success"].as_bool(), Some(false));
+    let message = resp["message"].as_str().unwrap_or("");
+    assert!(
+        message.contains("low/medium/high/critical"),
+        "错误文案应包含可选值清单: {message}"
+    );
+    assert!(
+        message.contains("warning"),
+        "错误文案应回显非法值 warning: {message}"
+    );
+}

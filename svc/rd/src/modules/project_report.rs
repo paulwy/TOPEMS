@@ -42,6 +42,8 @@ pub struct ProjectTypeStats {
     pub avg_progress: f64,
 }
 
+/// 绩效指标。三个 `_rate` 字段按 `money-type-convention.md` §2 刻度表出 **0–100 百分数**
+/// （`_rate` = 百分数、`_ratio` = 0–1 分数）；分子分母都是计数而非金额，故保持 `f64`。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PerformanceMetrics {
     pub on_time_delivery_rate: f64,
@@ -365,36 +367,46 @@ pub async fn get_performance_metrics(
         utilization_result,
     ) {
         (Ok(on_time), Ok(budget), Ok(duration), Ok(utilization)) => {
-            let total_on_time: i64 = on_time.get("total");
+            // 注意：这里的分母是 `COUNT(*)`（已完工项目数），不是预算金额——
+            // SQL 别名 `total` 曾被误读成金额字段，改名以消除歧义。
+            let completed_on_schedule: i64 = on_time.get("total");
             let on_time_count: i64 = on_time.get("on_time");
-            let on_time_rate = if total_on_time > 0 {
-                (on_time_count as f64 / total_on_time as f64) * 100.0
+            let on_time_rate = if completed_on_schedule > 0 {
+                (on_time_count as f64 / completed_on_schedule as f64) * 100.0
             } else {
                 0.0
             };
 
-            let total_budget: i64 = budget.get("total");
+            let completed_with_budget: i64 = budget.get("total");
             let on_budget_count: i64 = budget.get("on_budget");
-            let budget_rate = if total_budget > 0 {
-                (on_budget_count as f64 / total_budget as f64) * 100.0
+            let budget_rate = if completed_with_budget > 0 {
+                (on_budget_count as f64 / completed_with_budget as f64) * 100.0
             } else {
                 0.0
             };
 
             let metrics = PerformanceMetrics {
-                on_time_delivery_rate: on_time_rate,
-                budget_adherence_rate: budget_rate,
+                on_time_delivery_rate: round_ratio_to_4dp(on_time_rate),
+                budget_adherence_rate: round_ratio_to_4dp(budget_rate),
                 avg_completion_time_days: duration.get::<Option<f64>, _>("avg_days").unwrap_or(0.0),
-                resource_utilization_rate: utilization
-                    .get::<Option<f64>, _>("avg_allocation")
-                    .unwrap_or(0.0)
-                    * 100.0,
+                resource_utilization_rate: round_ratio_to_4dp(
+                    utilization
+                        .get::<Option<f64>, _>("avg_allocation")
+                        .unwrap_or(0.0)
+                        * 100.0,
+                ),
             };
 
             ApiResponse::success(metrics, "获取绩效指标成功")
         }
         _ => ApiResponse::server_error("获取绩效指标失败"),
     }
+}
+
+/// 比率出网前统一保留 4 位小数（`money-type-convention.md` §3.4），
+/// 避免 `1/3` 这类除法把 f64 的浮点长尾带进响应体。
+fn round_ratio_to_4dp(value: f64) -> f64 {
+    (value * 10_000.0).round() / 10_000.0
 }
 
 #[derive(Debug, Clone, Serialize, FromRow)]
@@ -468,5 +480,20 @@ pub async fn get_project_detail_report(
             tracing::error!("获取项目详情报告失败: {}", e);
             ApiResponse::server_error("获取项目详情报告失败")
         }
+    }
+}
+
+#[cfg(test)]
+mod ratio_scale_tests {
+    use super::round_ratio_to_4dp;
+
+    #[test]
+    fn test_round_ratio_to_4dp_strips_float_tail() {
+        // 1/3 = 33.33333333333333，出网必须是 33.3333
+        assert_eq!(round_ratio_to_4dp(100.0 / 3.0), 33.3333);
+        assert_eq!(round_ratio_to_4dp(2.0 / 3.0 * 100.0), 66.6667);
+        // 整数与 0 不被改变
+        assert_eq!(round_ratio_to_4dp(0.0), 0.0);
+        assert_eq!(round_ratio_to_4dp(75.0), 75.0);
     }
 }

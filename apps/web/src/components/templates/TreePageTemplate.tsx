@@ -521,11 +521,26 @@ export const TreePageTemplate: React.FC<TreePageTemplateProps> = ({
                   {stat.trend && (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, ml: 1 }}>
                       {stat.trend.direction === 'down' ? (
-                        <TrendingDown sx={{ fontSize: 14, color: 'error.main' }} />
+                        <TrendingDown
+                          sx={{
+                            fontSize: designTokens.typography.fontSize.sm,
+                            color: 'error.main',
+                          }}
+                        />
                       ) : stat.trend.direction === 'neutral' ? (
-                        <Minus sx={{ fontSize: 14, color: 'text.secondary' }} />
+                        <Minus
+                          sx={{
+                            fontSize: designTokens.typography.fontSize.sm,
+                            color: 'text.secondary',
+                          }}
+                        />
                       ) : (
-                        <TrendingUp sx={{ fontSize: 14, color: 'success.700' }} />
+                        <TrendingUp
+                          sx={{
+                            fontSize: designTokens.typography.fontSize.sm,
+                            color: 'success.700',
+                          }}
+                        />
                       )}
                       <Typography
                         variant='caption'
@@ -594,7 +609,7 @@ export const TreePageTemplate: React.FC<TreePageTemplateProps> = ({
                   sx={{
                     width: 18,
                     height: 18,
-                    animation: loading ? 'spin 1s linear infinite' : 'none',
+                    animation: loading ? 'spin var(--motion-spin) linear infinite' : 'none',
                   }}
                 />
               </IconButton>

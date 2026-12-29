@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useMemo, useCallback } from 'react';
 import {
   Dialog,
@@ -323,7 +324,9 @@ const DepreciationPage: React.FC = () => {
         >
           {selectedIds.length > 0 && (
             <Box>
-              <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+              <InputLabel
+                sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+              >
                 {t('asset.depreciation_page.selected_assets', { count: selectedIds.length })}
               </InputLabel>
             </Box>

@@ -16,35 +16,35 @@
 
 | 标签 | label 写法 | 台数 | 承接 |
 |---|---|---|---|
-| `io` | `[self-hosted, linux, x64, topems-ci, io]` | 15 | 12 个 IO / 服务型作业（§3.1） |
-| `db` | `[self-hosted, linux, x64, topems-ci, db]` | 7 | **DB 长跑专用**（§3.4）：`ci-heavy.yml` 的 `db-tests`（180min）、`migration-test`、`hrm-setup-smoke`。2026-12-27 从 `io` 拆出 7 条纯 io lane（`ws03-05/06/08`、`ws04-05/06/08/09`）并摘掉其 `io`，只为把 DB 长跑与前端/服务型作业彻底隔离 |
+| `io` | `[self-hosted, linux, x64, topems-ci, io]` | 30 | 12 个 IO / 服务型作业（§3.1）。2026-12-30 从 22 增量到 30：`ws10-01…08` 八条原本只带 `lane-2`+`tail` 的空闲 lane 增量补 `io`（原标签全部保留），依据是近 24 小时 543 个 job 的排队实测——唯一有真实等待的就是 `io`（avg 1.6min / p90 6.8min / max 11.8min，全是 `Frontend Tests`·`Coverage` 的 shard-4/5），`heavy`/`db`/`rust`/`spec`/`lane-1`/`lane-2` 全部 ≤0.1min 零排队，因此只补 `io`、不扩其它池。这 8 台 `MemoryHigh=12G`（`ws10-01` 为 17G）、`MemoryMax=16–23G`，既有 `io` lane 实测峰值 6.6–7.5G，远低于门槛，故未动内存上限 |
+| `db` | `[self-hosted, linux, x64, topems-ci, db]` | 8 | **DB 长跑专用**（§3.4）：`ci-heavy.yml` 的 `db-tests`（180min）、`migration-test`、`hrm-setup-smoke`。`ws03-01/05/06/08` + `ws04-05/06/08/09`。⚠ 2026-12-30 实测：这 8 台**全部同时带 `io`**（`db ⊂ io`）。2026-12-27 记录的「从 `io` 拆出 7 条纯 io lane 并摘掉其 `io`」没有落到 runner 侧，`db` 与 `io` 的隔离并未真正建立，容量规划要按重叠算 |
 | `heavy` | `[self-hosted, linux, x64, topems-ci, heavy]` | 16 | 7 个 Rust / 编译型作业（§3.2） |
-| `tail` | `[self-hosted, linux, x64, topems-ci, tail]` | 6 | 2 个收尾作业：`ci-fast`、`quality-gate`（§3.3），仅 push 事件。2026-12-28 从 14 收到 6（只留 `ws10-09…14`），目的是解除 `lane-2 ⊂ tail`（PR 的 lane-2 与 merge 后的 ci-fast 抢同一 8 台） |
+| `tail` | `[self-hosted, linux, x64, topems-ci, tail]` | 14 | 2 个收尾作业：`ci-fast`、`quality-gate`（§3.3），仅 push 事件。⚠ 2026-12-30 实测 14 台（`ws10-01…14` 全部带 `tail`）：2026-12-28 记录的「从 14 收到 6（只留 `ws10-09…14`）」没有落到 runner 侧，因此 `lane-2 ⊂ tail` 的重叠仍然存在（`ws10-01…08` 同时带 `lane-2` 与 `tail`） |
 | `lane-1` | `[self-hosted, linux, x64, topems-ci, lane-1]` | 4 | 7 个长静态门禁（§4.1），`ws09-01…04` |
 | `lane-2` | `[self-hosted, linux, x64, topems-ci, lane-2]` | 10 | 15 个分钟级静态门禁（§4.2），`ws10-01…08` + `ws06-03`/`04`（2026-12-28 新增第二宿主，消掉 lane-2 单点） |
 | `spec` | `[self-hosted, linux, x64, topems-ci, spec]` | 8 | **OpenAPI spec 门禁专用**：`ws03-01`/`02`/`07` / `ws06-02` / `ws07-01`/`02`/`04` / `ws09-06`（2026-12-28 从 6 扩到 8：`ws03-01/02` 是两条空闲 `io` lane，同时带 `io` 与 `spec`），已由 `#2276` 把 `W6-C · spec` 从共享 `lane-2` 切过来，`runner-inventory.json` 里该池 `required: true`。此前的形态是 spec 与 15 条分钟级门禁抢同一批 `lane-2`，队列一深就先丢 spec（`runner=null` + `cancelled`） |
-| `rust` | `[self-hosted, linux, x64, topems-ci, rust]` | 6 | **Rust Tests 专用子集**（核数由宿主 cgroup `CPUQuota` 决定、不承诺机型，见 `runner-hardening.md` 坑 E）。2026-12-25 `#2205` 起 `ci-heavy.yml` 的 `rust-test` 已显式 `runs-on: …, rust`，不再是零引用，`check-runner-labels.py` 的 RL-3 豁免同 PR 收掉、该档 `required` 转 `true` |
+| `rust` | `[self-hosted, linux, x64, topems-ci, rust]` | 9 | **Rust Tests 专用子集**（核数由宿主 cgroup `CPUQuota` 决定、不承诺机型，见 `runner-hardening.md` 坑 E）。⚠ 2026-12-30 实测 9 台：`ws01-01/02`、`ws06-01/02`、`ws07-04`、`ws08-01/02`、`ws09-01/02`（2026-12-25 记录的 6 台已过期）。2026-12-25 `#2205` 起 `ci-heavy.yml` 的 `rust-test` 已显式 `runs-on: …, rust`，不再是零引用 |
 
-按宿主看实际标签组合（2026-12-28）：
+按宿主看实际标签组合（2026-12-30 按池 API 实测）：
 
 | 宿主 | 台数 | 自定义标签 |
 |---|---:|---|
 | WS01 | 2 | `heavy,rust` |
-| WS03 | 8 | 2× `io,spec`（`01`/`02`）+ 2× `io`（`03`/`04`）+ 3× `db` + 1× `spec`（`07`） |
-| WS04 | 9 | 5× `io` + 4× `db` |
-| WS06 | 2 | `heavy,rust`（其中 1 台另带 `spec`） |
-| WS07 | 4 | `heavy`（其中 3 台另带 `spec`） |
+| WS03 | 8 | 1× `db,io,spec`（`01`）+ 1× `io,spec`（`02`）+ 2× `io`（`03`/`04`）+ 3× `db,io`（`05`/`06`/`08`）+ 1× `spec`（`07`） |
+| WS04 | 9 | 5× `io`（`01…04`、`07`）+ 4× `db,io`（`05`/`06`/`08`/`09`） |
+| WS06 | 4 | 2× `heavy,rust`（`01`，其中 `02` 另带 `spec`）+ 2× `lane-2`（`03`/`04`） |
+| WS07 | 4 | `heavy`（`01`/`02` 另带 `spec`，`04` 另带 `rust,spec`） |
 | WS08 | 2 | `heavy,rust` |
-| WS09 | 6 | `heavy`（`01…04` 另带 `lane-1`，`06` 另带 `spec`） |
-| WS10 | 14 | 8× `lane-2`（`01…08`，2026-12-28 起不再带 `tail`）+ 6× `io,tail`（`09…14`） |
+| WS09 | 6 | `heavy`（`01…04` 另带 `lane-1`，`01`/`02` 另带 `rust`，`06` 另带 `spec`） |
+| WS10 | 14 | 8× `io,lane-2,tail`（`01…08`）+ 6× `io,tail`（`09…14`） |
 
 组合并不整齐，三处要点，都是踩过的：
 
-- **`rust` 不是 `heavy` 的子集别名。** 6 台全部同时带 `heavy`（`ws01-01/02`、`ws06-01/02`、`ws08-01/02`）——一台机器同一时刻只跑一个 job，所以 `rust` 作业是**直接和 `heavy` 抢这 6 台**；`ws01-01/02` 是 WS01 上的两个实例；按 `#2162` 正文自述，该机跨境链路 SYN 重传 20–30%、曾在 `#10466` 丢过一次 Cargo Test。`#2162` 的现场：同一条 `rust-test` 落到 `ws01-01` 时 `Build tests with nextest` 跑 90 分钟仍未出 `Summary`、整条 run 被 cancel，落到 `ws08-01` 则 90 分钟以上才走完编译。**算 `rust` 的期望值要把 `ws01-01/02` 单独拎出来。** 2026-12-25 `#2205` 的处置：**保留 6 台**，但落 `ws01-01/02` 的 `rust-test` 一律按「跨境链路问题」处理——允许直接重跑，**不作为门禁结论**（判据：`Build tests with nextest` 超 90 分钟，**拉全量日志命中 `Could not resolve host` 即判**；无该串但 build 步没有 `Summary`——被上限终止时日志尾部常常为空——同样按跨境归因处理，不当作代码结论）。要根治只能把 `ws01-01/02` 的 `rust` 标签摘掉（池缩到 4 台、与 `heavy` 完全重叠），摘标签属 admin 级操作，待有 admin 令牌时执行。
-- **`tail` 与 `lane-2` 已拆开，但仍与 `io` 重叠。** 2026-12-28 把 `tail` 从 14 台收到 6 台（`ws10-09…14`），`ws10-01…08` 只留 `lane-2`——原先「一次 merge 的 ci-fast 和 PR 的 lane-2 抢同一 8 台」的问题解除。剩下的形态是 `tail ⊂ io`：6 台同时带 `io`，push 的 `ci-fast`/`quality-gate` 仍可能排在 `io` 长作业后面；`tail` 需求只有 2 条并发（两个收尾 job），6 槽留了 3 倍余量，若 merge 高峰出现收尾排队超过 10 分钟，先查这 6 台的 `io` 占用再谈扩槽。
-- **`lane-1` / `lane-2` 互不重叠，也不再同池。** `lane-1` 4 台 = `ws09-01…04`（同时带 `heavy`），`lane-2` 10 台 = `ws10-01…08`（2026-12-28 起不带 `tail`）+ `ws06-03`/`04`（2026-12-28 新增，使 `lane-2` 不再单宿主）。其余宿主不带静态门禁标签。
+- **`rust` 不是 `heavy` 的子集别名。** 9 台全部同时带 `heavy`（`ws01-01/02`、`ws06-01/02`、`ws07-04`、`ws08-01/02`、`ws09-01/02`）——一台机器同一时刻只跑一个 job，所以 `rust` 作业是**直接和 `heavy` 抢这 9 台**；`ws01-01/02` 是 WS01 上的两个实例；按 `#2162` 正文自述，该机跨境链路 SYN 重传 20–30%、曾在 `#10466` 丢过一次 Cargo Test。`#2162` 的现场：同一条 `rust-test` 落到 `ws01-01` 时 `Build tests with nextest` 跑 90 分钟仍未出 `Summary`、整条 run 被 cancel，落到 `ws08-01` 则 90 分钟以上才走完编译。**算 `rust` 的期望值要把 `ws01-01/02` 单独拎出来。** 落 `ws01-01/02` 的 `rust-test` 一律按「跨境链路问题」处理——允许直接重跑，**不作为门禁结论**（判据：`Build tests with nextest` 超 90 分钟，**拉全量日志命中 `Could not resolve host` 即判**；无该串但 build 步没有 `Summary`——被上限终止时日志尾部常常为空——同样按跨境归因处理，不当作代码结论）。
+- **`tail` / `lane-2` / `io` 在 `ws10-01…08` 上三者重叠。** 2026-12-30 实测 `ws10-01…08` 同时带 `io,lane-2,tail`：12-28 计划的「`tail` 收到 6 台、把 `lane-2` 与 merge 后的 `ci-fast` 拆开」没有落到 runner 侧，所以「一次 merge 的 `ci-fast` 和 PR 的 `lane-2` 抢同一 8 台」的问题**依然存在**；`tail ⊂ io`（14 台全在 `io` 的 30 台内）同理。若要按 12-28 的设计真正拆开，得对 `ws10-01…08` 执行摘 `tail` ——属 RL-9 方向的变更，需先改 `runner-inventory.json` 再动 runner 侧。
+- **`lane-1` / `lane-2` 互不重叠，也不再同池。** `lane-1` 4 台 = `ws09-01…04`（同时带 `heavy`），`lane-2` 10 台 = `ws10-01…08` + `ws06-03`/`04`（2026-12-28 新增，使 `lane-2` 不再单宿主）。其余宿主不带静态门禁标签。
 
-**并发上限不是固定值，而是「那一刻同时在线、且带该标签的机器数」——`io` 15、`db` 7、`heavy` 16、`tail` 6、`lane-1` 4、`lane-2` 10、`rust` 6、`spec` 8。** 池的总并发天花板是 49，`heavy` 的实际天花板是 16（16 台里 14 台兼了 `rust` / `lane-1` / `spec`，纯 `heavy` 只有 2 台）；`rust` 最多 6 并发，且 6 台全部与 `heavy` 共享。不要拿池 API 的 `status=offline` 判断可用性，它和作业能不能派发是脱钩的，看作业记录（`runner_name` 与 `busy`）才准。
+**并发上限不是固定值，而是「那一刻同时在线、且带该标签的机器数」——`io` 30、`db` 8、`heavy` 16、`tail` 14、`lane-1` 4、`lane-2` 10、`rust` 9、`spec` 8。** 池的总并发天花板是 49，`heavy` 的实际天花板是 16（16 台里 14 台兼了 `rust` / `lane-1` / `spec`，纯 `heavy` 只有 2 台）；`rust` 最多 9 并发，且 9 台全部与 `heavy` 共享；`db` 8 台与 `tail` 14 台都落在 `io` 之内。不要拿池 API 的 `status=offline` 判断可用性，它和作业能不能派发是脱钩的，看作业记录（`runner_name` 与 `busy`）才准。
 
 **台数是快照，改池后按下面的命令重数，别沿用本文数字**（2026-12-13 这版写 29 台、2026-12-15 的只读审计 33 台、现在是 49 台——两周涨 14 台，这一行烂得很快）：
 
@@ -91,7 +91,7 @@ gh api --paginate 'repos/paulwy/TOPEMS/actions/runners?per_page=100' \
 
 `db-tests`、`frontend-build`、`frontend-coverage`、`frontend-gate`、`frontend-test`、`frontend-typecheck`、`hrm-setup-smoke`、`lighthouse`、`migration-test`、`security-scan`、`slow-db-startup-test`、`web-form-value-gates`。
 
-判据：要么起 `services:` 容器（pg 类，见 `runner-hardening.md` 第一节），要么必须完整 `pnpm install` / browser 依赖，要么是扫描器。共同点是**重 IO、轻 CPU**，跑在 31 台带 `io` 的机器上，不会挤占 Rust 编译的 CPU。
+判据：要么起 `services:` 容器（pg 类，见 `runner-hardening.md` 第一节），要么必须完整 `pnpm install` / browser 依赖，要么是扫描器。共同点是**重 IO、轻 CPU**，跑在 30 台带 `io` 的机器上（2026-12-30 实测），不会挤占 Rust 编译的 CPU。
 
 ### 3.2 `heavy` 的 6 条
 
@@ -99,13 +99,13 @@ gh api --paginate 'repos/paulwy/TOPEMS/actions/runners?per_page=100' \
 
 `rust-test` 已于 2026-12-25（`#2205`）迁到 `rust` 档：它在 `heavy` 落 4 核 lane 时 `Build tests with nextest` 三次撞满 60 分钟 step 上限（job `159392824875` ws09-02 60m13s、`159606542446` ws09-03 60m16s、`159774532871` ws07-04 60m31s），而 `rust` 档是从 `heavy` 长跑里拆出来的 6 条独立 lane（核数由 cgroup `CPUQuota` 决定，不按机型承诺）。另有一次 `159706925628` 是 `cancelled`（51m52s，被新 run 取代），不算超时，仅作旁证。
 
-判据：Rust 编译 / llvm-cov 插桩，单条峰值 8–10 GB 内存、吃满多核。只有 **14 台**带 `heavy`（2026-12-24：`ws06` 2 + `ws07` 4 + `ws08` 2 + `ws09` 6），**这是全池最紧的一档**。加 `heavy` 作业前先按 §1 的命令重数——这一档的构成变动最频繁（2026-12-13 这版记的是 19 台，并写「`ws09` 整组没有 `heavy`」；现状是 `ws09` 6 台全带 `heavy`，别信历史数字）。同机核数与单 job 配额见 `/etc/topems/pool.yaml` 的实测 `cores`（`runner-hardening.md` 的主机表是 2026-12-15 事故快照，不是现状）；按 `#2162` 的采样，`ws09` 是每 job 最少的一档（`ws09-01` 上 55 分钟只吃到 0.29 核 / 配额 4 核），`rust-test` 这种 35 分钟量级的活落上去会拖到 80 分钟以上——`rust`（§1）就是为此拆出来的子集。
+判据：Rust 编译 / llvm-cov 插桩，单条峰值 8–10 GB 内存、吃满多核。2026-12-30 实测 **16 台**带 `heavy`（`ws01` 2 + `ws06` 2 + `ws07` 4 + `ws08` 2 + `ws09` 6；2026-12-24 记的是 14 台，`ws01` 两台当时没算进来），**全池 16 台里有 14 台还兼了 `rust`/`lane-1`/`spec`，纯 `heavy` 只剩 2 台**，这是最紧的一档。加 `heavy` 作业前先按 §1 的命令重数——这一档的构成变动最频繁（2026-12-13 这版记的是 19 台，并写「`ws09` 整组没有 `heavy`」；现状是 `ws09` 6 台全带 `heavy`，别信历史数字）。同机核数与单 job 配额见 `/etc/topems/pool.yaml` 的实测 `cores`（`runner-hardening.md` 的主机表是 2026-12-15 事故快照，不是现状）；按 `#2162` 的采样，`ws09` 是每 job 最少的一档（`ws09-01` 上 55 分钟只吃到 0.29 核 / 配额 4 核），`rust-test` 这种 35 分钟量级的活落上去会拖到 80 分钟以上——`rust`（§1）就是为此拆出来的子集。
 
 ### 3.3 `tail` 的 2 条
 
 `ci-fast`（main 唯一必过 check）、`quality-gate`（收敛判定）。
 
-`ci-fast` 不干活、只汇总：它必须**最后跑、且不能被别的 job 堵住**。所以单独给 `tail` 标签，**6 台**（2026-12-28 起：`ws10-09…14`；改前是 WS10 整组 14 台，其中 `ws10-01…08` 还叠了 `lane-2`，会让一次 merge 的 `ci-fast` 和 PR 的 lane-2 抢同一批机器，故拆开）。注意这 6 台**不是独占槽位**——它们全都带 `io`，收尾 job 会和 `io` 作业抢机器；`tail` 的需求只有 2 条并发，6 槽对 2 并发留了 3 倍余量；旧版「`win-10` / `win-11` 只带 `tail`、不参与 `io` / `heavy` 竞争」的形态已经不存在。`ci-fast` 排队变长时先查这一条，再考虑给 `tail` 留独占实例。
+`ci-fast` 不干活、只汇总：它必须**最后跑、且不能被别的 job 堵住**。所以单独给 `tail` 标签。⚠ 2026-12-30 实测是 **14 台**（`ws10-01…14` 全部带 `tail`）：12-28 计划的「收到 6 台（只留 `ws10-09…14`）」没有落到 runner 侧，`ws10-01…08` 仍叠着 `lane-2`+`tail`，一次 merge 的 `ci-fast` 与 PR 的 `lane-2` 依旧抢同一批机器。这 14 台**不是独占槽位**——它们全都带 `io`，收尾 job 会和 `io` 作业抢机器；`tail` 的需求只有 2 条并发，14 槽的余量很大，队列问题更可能来自同槽被 `lane-2`/`io` 长作业占住，先查占用再谈扩槽；旧版「`win-10` / `win-11` 只带 `tail`、不参与 `io` / `heavy` 竞争」的形态已经不存在。`ci-fast` 排队变长时先查这一条，再考虑给 `tail` 留独占实例。
 
 **吞吐事实**（2026-12-09 16:43 观测）：单条 `Rust Smoke` 跑过 14 分钟以上，一次 run 的扇出远大于当时可用的并发槽。所以「全是 queued」是容量现实，不是池故障——判故障看 `busy` 与作业是否长期停在 0 步骤，别拿队列长度当指标。
 
@@ -113,11 +113,11 @@ gh api --paginate 'repos/paulwy/TOPEMS/actions/runners?per_page=100' \
 
 `db-tests`（`Gate · DB integration tests`，180min）、`migration-test`（`Migration Up-Down-Up Test`，45min）、`hrm-setup-smoke`（`Gate · HRM setup API smoke`，45min）。三者都要起真实 PostgreSQL（`services.postgres`）+ 建库/迁库，单条能吃到几十分钟到 3 小时。
 
-**为什么单开一池**（2026-12-27 实测）：这三个作业原先挂 `io`，与 `frontend-gate`（50min）、`frontend-test` 等 PR 侧作业抢同一批 22 台机器。中午 11:5x 的现场是 43 个 pending job 里 `io` 占 29，其中 db 系列并发达 8——一条 180min 的 `db-tests` 压上去，前端作业就被顶到十几分钟起步。拆走后 `db` 与 `io` **零重叠**（7 条纯 io lane 摘 `io` 只留 `db`），DB 长跑再堵也堵不到前端；`io` 15 台对非 DB 的 io 作业（实测峰值并发 7）绰绰有余。
+**为什么单开一池**（2026-12-27 实测）：这三个作业原先挂 `io`，与 `frontend-gate`（50min）、`frontend-test` 等 PR 侧作业抢同一批 22 台机器。中午 11:5x 的现场是 43 个 pending job 里 `io` 占 29，其中 db 系列并发达 8——一条 180min 的 `db-tests` 压上去，前端作业就被顶到十几分钟起步。当时的计划是拆走后 `db` 与 `io` **零重叠**（7 条纯 io lane 摘 `io` 只留 `db`）。⚠ 2026-12-30 实测：这个摘除**没有落到 runner 侧**，8 台 `db` lane 仍全部带 `io`（`db ⊂ io`），所以「DB 长跑堵不到前端」这条隔离目前只是名义上的——db 与前端仍在抢同一批槽。
 
 **代价与边界**：
-- `io` 从 22 降到 15，容量确实变薄；但中午那波 29 个 io pending 里 8 个是 db 系列，扣掉后仍在余量内。
-- `db` 只有 7 台，`db-tests` 并发上限 7（实测峰值 8，极端时刻会排队 1 条）；要扩只能从 `io` 再切，不要在 `db` 机器上再叠 `io`/`lane-2`，否则隔离立刻失效。
+- `io` 在 2026-12-27 从 22 降到 15（当时口径），2026-12-30 实测已回到 30（`ws10-01…08` 补 `io`）；中午那波 29 个 io pending 里 8 个是 db 系列，扣掉后仍在余量内。
+- `db` 实测 8 台（`ws03-01/05/06/08` + `ws04-05/06/08/09`），`db-tests` 并发上限 8（历史实测峰值 8）；8 台本来就全部带 `io`，要真隔离必须先按 RL-9 方向先改清单再摘 `io`，不能在文档里假定已隔离。
 - 拆池动作包含「摘 `io`」，属 `check-runner-labels.py` 的 RL-9（摘 required 池标签）方向；按 §1 契约必须**先改 `runner-inventory.json` 与 `ci-heavy.yml`、再动 runner 侧**，否则 PR 门禁会报 7 台 ERROR。
 
 ## 4. 轻作业组：lane-1 / lane-2
@@ -533,7 +533,10 @@ PY
 | 2026-12-27 | 拆出 `db` 池：7 条纯 io lane（`ws03-05/06/08`、`ws04-05/06/08/09`）摘 `io` 换 `db`，`ci-heavy.yml` 的 `db-tests`/`migration-test`/`hrm-setup-smoke` 改 `runs-on: …, db`；`io` 31→24。`SCCACHE_GUARD_SIZE` 与 `SCCACHE_CACHE_SIZE` 统一到 50G（**已被 #2345 的 80G 取代，以 §5.9 为准**），并加 §5.9 分级降级政策 | #2314 |
 | 2026-12-24 | 台数再对齐 47 台 / `rust` 6 台（`topems-ws01-02` 已上线并带 `rust`），并把台数与标签的**唯一来源**改为 `docs/ci/runner-inventory.json` + `check-runner-labels.py`（PR 门禁）+ 每日 API 对账（`runner-inventory-drift.yml`）。本文台数降级为「人读快照」，冲突时以 JSON 为准 | #2191 / 本 PR |
 | 2026-12-28 | 本文台数跟着基线改到 **49 台 / `lane-2` 10**：`ws06-03`/`04` 此前已进 `runner-inventory.json`（同批基线 PR），但本文 §1 还停在 47 台 / `lane-2` 8 / 天花板 47，属「JSON 改了、人读快照没改」的过期，本次一并改齐（§4.2 池行、按宿主表 WS06 2→4、并发天花板句） | 本 PR |
+| 2026-12-30 | 按池 API 实测把 §1 台数改齐**与 `runner-inventory.json` 一致**：`io` 22→30（`ws10-01…08` 增量补 `io`）、`tail` 6→14、`db` 7→8（且 8 台全部兼带 `io`）、`rust` 6→9、`heavy` 14→16，并记入「12-27 摘 `io`、12-28 收 `tail`」两项只在文档里、没有落到 runner 侧的事实 | 本 PR |
 | 2026-12-28 | `tail` 14→6（只留 `ws10-09…14`），解除 `lane-2 ⊂ tail`；供给表与按宿主表按 12-28 实测改齐（`io` 15 / `db` 7 / `heavy` 16 / `tail` 6 / `lane-1` 4（`ws09-01…04`）/ `lane-2` 8（`ws10-01…08`）/ `rust` 6 / `spec` 6），旧值 `heavy 14`、`lane-* 各 10`、`spec 5`、WS01 只带 `rust` 一并更正 | #2354 |
+| 2026-12-30 | `Detect Changes` 与 `Heavy Verdict · 长跑汇总` 从 `ubuntu-latest` 迁回通用池（全事件 `[self-hosted, Linux, X64, topems-ci]`，后者超时 5→10 分钟兜 lane 调度）。依据：PR #2372（run 52543785610）run 创建于 14:41Z，第一个作业 `Detect Changes` 的 createdAt 是 16:06:43Z（**85 分钟无任何作业被物化**），长跑汇总 17:44Z 才算出结论；同期 16 条 heavy lane 14 条空转、排队作业 0 个——瓶颈在托管侧而非池子。`heavy-verdict` 同时把宿主 `jq` 换成 gh 内建 `--jq`，避免迁移后「缺 jq」把必过 check 判红 | 本 PR |
+| 2026-12-30 | `rust-test` 在 CI 上给 test profile 关优化、关调试信息（`CARGO_PROFILE_TEST_OPT_LEVEL=0` / `CARGO_PROFILE_TEST_DEBUG=0`，job 级 env，不动仓库 profile）。依据 job 162635599027（ws08-01）：`Build tests with nextest` 55m12s 里 **44.5 分钟只有一行** `Compiling topems-server`（`svc/server` 自身仅 8.7k 行，耗时在把 29 个业务模块 + 依赖链进单个测试二进制），其余 208 个 crate 合计≈5 分钟——按包拆分片最大收益 4 分钟，故改压这一条的体积；若仍 >25 分钟，下一步是宿主侧装 lld 后 `-fuse-ld=lld`（ops 改动，另 PR） | 本 PR |
 
 ## 10. 2026-12-29 owner 拍板：sccache 判据换成命中率（阈值 95%，连续 3 轮）
 

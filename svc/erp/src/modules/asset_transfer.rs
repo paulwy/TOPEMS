@@ -130,9 +130,15 @@ async fn next_transfer_no(
     attempt: u32,
 ) -> Result<String, sqlx::Error> {
     let prefix = format!("AT-{}-", Utc::now().format("%Y%m%d"));
+    // 取当日最大尾号 +1，而不是 COUNT(*)+1：软删行仍占号、历史跳号也不会
+    // 撞上已存在的单号，唯一索引只用于并发兜底（冲突后按 attempt 顺延）。
+    // 尾号非纯数字的行由 ~ 正则过滤掉，避免 ::bigint 转换报错。
     let seq: i64 = sqlx::query_scalar(only_own_schema_query!(
         "erp",
-        "SELECT COUNT(*) + 1 FROM erp.asset_transfers WHERE transfer_no LIKE $1"
+        "SELECT COALESCE(MAX(split_part(transfer_no, '-', 3)::bigint), 0) + 1
+         FROM erp.asset_transfers
+         WHERE transfer_no LIKE $1
+           AND split_part(transfer_no, '-', 3) ~ '^[0-9]{1,9}$'"
     ))
     .bind(format!("{prefix}%"))
     .fetch_one(&mut *txn)
@@ -305,12 +311,16 @@ pub async fn create_asset_transfer(
     }
     let applicant_id = claim_uuid(&claims);
 
-    // 资产必须存在且未软删：调拨的是真实资产，不是任意 UUID
+    // 资产必须存在且未软删：调拨的是真实资产，不是任意 UUID。
+    // FOR UPDATE 是「同一资产只允许一张 pending」的真正实现：默认 READ COMMITTED 下
+    // 两个并发创建都能读到「无 pending」再各自 INSERT，应用层先查后写挡不住；
+    // 锁住资产行后，同一资产的 create 在本事务提交前互相串行，后到的一方
+    // 重新看到前一张 pending 单并返回 409/400，而不是写出第二张 pending。
     let asset: Result<Option<(Uuid, Option<String>, Option<String>, Option<Uuid>)>, sqlx::Error> =
         sqlx::query_as(
         only_own_schema_query!(
             "erp",
-            "SELECT id, department, location, responsible_id FROM erp.assets WHERE id = $1 AND deleted_at IS NULL"
+            "SELECT id, department, location, responsible_id FROM erp.assets WHERE id = $1 AND deleted_at IS NULL FOR UPDATE"
         ),
     )
     .bind(req.asset_id)
@@ -332,6 +342,39 @@ pub async fn create_asset_transfer(
             ApiResponse::bad_request("资产不存在或已删除")
         };
     };
+
+    // 同一资产同时只允许一张待审批单：否则两张 pending 先后审批通过，资产按后
+    // 一张回写、台账却留下两条 approved，账实与台账自相矛盾。
+    let pending_no: Result<Option<(String,)>, sqlx::Error> =
+        sqlx::query_as(only_own_schema_query!(
+            "erp",
+            "SELECT transfer_no FROM erp.asset_transfers
+         WHERE asset_id = $1 AND status = 'pending' AND deleted_at IS NULL
+         ORDER BY created_at DESC LIMIT 1"
+        ))
+        .bind(asset_id)
+        .fetch_optional(&mut **txn)
+        .await;
+    match pending_no {
+        Ok(Some((no,))) => {
+            return {
+                let _ = guard.take();
+                ApiResponse::bad_request(&format!(
+                    "该资产已有待审批的调拨单 {no}，请先审批或撤回后再提交"
+                ))
+            }
+        }
+        Ok(None) => {}
+        Err(e) => {
+            tracing::error!("校验资产待审批调拨单失败: {}", e);
+            return {
+                let _ = guard.take();
+                ApiResponse::from(TopemsError::Internal(
+                    "校验资产待审批调拨单失败".to_string(),
+                ))
+            };
+        }
+    }
 
     // 调出侧缺省取资产现状：前端不填就不会写出空白的「从哪来」
     let effective_from_department = req.from_department.clone().or(asset_department);
@@ -370,6 +413,21 @@ pub async fn create_asset_transfer(
                 };
             }
         };
+        // 每次 INSERT 先开 SAVEPOINT：PG 报 23505 后当前事务立即进 aborted 状态，
+        // 就地 continue 会让下一轮 next_transfer_no 以 25P02「current transaction is
+        // aborted」失败并走 500 —— 所谓「按 attempt 顺延」并不成立。
+        // 用 SAVEPOINT + ROLLBACK TO SAVEPOINT，失败的那一次 INSERT 回滚掉、事务继续可用。
+        if let Err(e) = sqlx::query("SAVEPOINT sp_asset_transfer_insert")
+            .execute(&mut **txn)
+            .await
+        {
+            tracing::error!("创建调拨单 SAVEPOINT 失败: {}", e);
+            return {
+                let _ = guard.take();
+                ApiResponse::from(TopemsError::Internal("创建调拨单失败".to_string()))
+            };
+        }
+
         let res: Result<(Uuid,), sqlx::Error> = sqlx::query_as(only_own_schema_query!(
             "erp",
             "INSERT INTO erp.asset_transfers
@@ -397,8 +455,26 @@ pub async fn create_asset_transfer(
                 .fetch_one(&mut **txn)
                 .await;
         match res {
-            Ok((id,)) => break id,
+            Ok((id,)) => {
+                if let Err(e) = sqlx::query("RELEASE SAVEPOINT sp_asset_transfer_insert")
+                    .execute(&mut **txn)
+                    .await
+                {
+                    tracing::error!("释放调拨单 SAVEPOINT 失败: {}", e);
+                }
+                break id;
+            }
             Err(sqlx::Error::Database(e)) if e.is_unique_violation() && attempt < 2 => {
+                if let Err(re) = sqlx::query("ROLLBACK TO SAVEPOINT sp_asset_transfer_insert")
+                    .execute(&mut **txn)
+                    .await
+                {
+                    tracing::error!("回滚调拨单 SAVEPOINT 失败: {}", re);
+                    return {
+                        let _ = guard.take();
+                        ApiResponse::from(TopemsError::Internal("创建调拨单失败".to_string()))
+                    };
+                }
                 attempt += 1;
                 continue;
             }
@@ -616,7 +692,7 @@ pub async fn approve_asset_transfer(
     }
 
     let approver = claim_uuid(&claims);
-    if let Err(e) = sqlx::query(only_own_schema_query!(
+    let affected = match sqlx::query(only_own_schema_query!(
         "erp",
         "UPDATE erp.asset_transfers
          SET status = 'approved', approver_id = $2, approved_at = now(), updated_at = now()
@@ -627,10 +703,21 @@ pub async fn approve_asset_transfer(
     .execute(&mut **txn)
     .await
     {
-        tracing::error!("审批调拨单失败: {}", e);
+        Ok(done) => done.rows_affected(),
+        Err(e) => {
+            tracing::error!("审批调拨单失败: {}", e);
+            return {
+                let _ = guard.take();
+                ApiResponse::from(TopemsError::Internal("审批调拨单失败".to_string()))
+            };
+        }
+    };
+    // 并发下另一请求可能已先批掉/驳回这张单：0 行更新必须中止事务
+    // （drop 即回滚），否则会继续把资产按本单回写一遍。
+    if affected == 0 {
         return {
             let _ = guard.take();
-            ApiResponse::from(TopemsError::Internal("审批调拨单失败".to_string()))
+            ApiResponse::error(409, "调拨单状态已变更，请刷新后重试")
         };
     }
 
@@ -787,7 +874,7 @@ pub async fn reject_asset_transfer(
             ApiResponse::bad_request("只有待审批的调拨单可以驳回")
         };
     }
-    if let Err(e) = sqlx::query(only_own_schema_query!(
+    let rejected = match sqlx::query(only_own_schema_query!(
         "erp",
         "UPDATE erp.asset_transfers
          SET status = 'rejected', approver_id = $2, approved_at = now(), reject_reason = $3, updated_at = now()
@@ -799,8 +886,22 @@ pub async fn reject_asset_transfer(
     .execute(&mut **txn)
     .await
     {
-        tracing::error!("驳回调拨单失败: {}", e);
-        return { let _ = guard.take(); ApiResponse::from(TopemsError::Internal("驳回调拨单失败".to_string())) };
+        Ok(done) => done.rows_affected(),
+        Err(e) => {
+            tracing::error!("驳回调拨单失败: {}", e);
+            return {
+                let _ = guard.take();
+                ApiResponse::from(TopemsError::Internal(
+                    "驳回调拨单失败".to_string(),
+                ))
+            };
+        }
+    };
+    if rejected == 0 {
+        return {
+            let _ = guard.take();
+            ApiResponse::error(409, "调拨单状态已变更，请刷新后重试")
+        };
     }
 
     let updated = match sqlx::query_as::<_, AssetTransfer>(only_own_schema_query!(
@@ -933,7 +1034,7 @@ pub async fn cancel_asset_transfer(
         }
     }
 
-    if let Err(e) = sqlx::query(only_own_schema_query!(
+    let cancelled = match sqlx::query(only_own_schema_query!(
         "erp",
         "UPDATE erp.asset_transfers
          SET status = 'cancelled', updated_at = now()
@@ -943,10 +1044,19 @@ pub async fn cancel_asset_transfer(
     .execute(&mut **txn)
     .await
     {
-        tracing::error!("撤回调拨单失败: {}", e);
+        Ok(done) => done.rows_affected(),
+        Err(e) => {
+            tracing::error!("撤回调拨单失败: {}", e);
+            return {
+                let _ = guard.take();
+                ApiResponse::from(TopemsError::Internal("撤回调拨单失败".to_string()))
+            };
+        }
+    };
+    if cancelled == 0 {
         return {
             let _ = guard.take();
-            ApiResponse::from(TopemsError::Internal("撤回调拨单失败".to_string()))
+            ApiResponse::error(409, "调拨单状态已变更，请刷新后重试")
         };
     }
 

@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useEffect, useState, useCallback } from 'react';
 import styles from './DesktopMonitorPage.module.css';
 import { useTranslation } from 'react-i18next';
@@ -232,7 +233,7 @@ const DesktopMonitorPage = () => {
               component='span'
               sx={{
                 display: 'inline-flex',
-                animation: loading ? 'spin 1s linear infinite' : 'none',
+                animation: loading ? 'spin var(--motion-spin) linear infinite' : 'none',
               }}
             >
               <RefreshCw size={18} />
@@ -333,7 +334,7 @@ const DesktopMonitorPage = () => {
                   <Typography
                     component='pre'
                     sx={{
-                      fontSize: 12,
+                      fontSize: designTokens.typography.fontSize.xs,
                       bgcolor: 'var(--surface-2)',
                       p: 2,
                       borderRadius: 'var(--radius-sm, 4px)',

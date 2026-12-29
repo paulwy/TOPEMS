@@ -839,6 +839,14 @@ jobs:
         continue-on-error: true
         run: node scripts/ci/check-gate-defect-entries.mjs --check
 
+      # [2026-12-24 follow-up] CODEOWNERS 路径 owner 断言此前只有 `--selftest`（Gate ST）与
+      # lefthook pre-push，`--no-verify` 或网页端 Merge 都能绕过去——判据在 CI 里从未真实跑过。
+      # 本步每次 PR 真实读 .github/CODEOWNERS + pr-merge.sh + merge-audit.yml 跑无参模式：
+      # 兜底 owner 集合、16 条样本路径、两份 SELF_ALIAS 同源、别名集不相交。
+      - name: Gate — CODEOWNERS 路径 owner 真实断言（不只跑 selftest）
+        id: codeowners_paths
+        continue-on-error: true
+        run: node scripts/ci/check-codeowners-paths.mjs
       # [Gate SQLORD] 运行时 SQL 的 INSERT 占位符必须与列清单同序（2026-12-22，PR #2040 复盘）
       # hrm.payroll_items 的 INSERT 把 $10(tenant uuid) 填在 status 位、$9(text) 填在 tenant_id 位，
       # 只要名册上有可发薪员工，calculate 必 500。PREPARE 型契约门禁（PG 自己反推参数类型）
@@ -889,6 +897,7 @@ jobs:
           add "schema-boundary-py"   "${{ steps.schema_boundary_py.outcome }}"
           add "schema-boundary-node" "${{ steps.schema_boundary_node.outcome }}"
           add "k-entries"            "${{ steps.k_entries.outcome }}"
+          add "codeowners-paths"     "${{ steps.codeowners_paths.outcome }}"
           add "concurrency-policy"  "${{ steps.concurrency_policy.outcome }}"
           add "runner-label"        "${{ steps.runner_label.outcome }}"
           add "sql-param-order"     "${{ steps.sql_param_order.outcome }}"
@@ -1132,6 +1141,11 @@ jobs:
         continue-on-error: true
         run: node scripts/ci/check-frontend-mock-fallback.mjs
 
+      - name: Dev-only demo routes gate
+        id: dev_demo_routes
+        continue-on-error: true
+        run: node scripts/ci/check-dev-only-demo-routes.mjs
+
       - name: Run type check for all shared packages
         id: tsc_packages
         continue-on-error: true
@@ -1193,6 +1207,7 @@ jobs:
             "Token deviation=${{ steps.tokens_check.outcome }}" \
             "TypeScript (portal)=${{ steps.tsc_portal.outcome }}" \
             "Frontend mock fallback=${{ steps.mock_fallback.outcome }}" \
+            "Dev-only demo routes=${{ steps.dev_demo_routes.outcome }}" \
             "TypeScript (packages)=${{ steps.tsc_packages.outcome }}" \
             "Dependency audit (npm)=${{ steps.npm_audit.outcome }}" \
             "表单值门禁（译名当值）=${{ steps.form_values.outcome }}" \

@@ -7,6 +7,9 @@
  *   1. `mock<Upper>...` 形式的 mock 数据/适配器标识（mockOrders / mockApiAdapter / mockCustomers ...）
  *   2. “已降级为本地模拟数据” 之类的降级文案
  *   3. `.mock_banner` / `isMockData` 这类 mock 演示态开关
+ *   4. 操作人/作者缺失时用 `?? 'system'` / `|| 'admin'` 顶上一个伪造身份
+ *      （审计痕迹造假：读视图会把「不知道谁做的」显示成「system 做的」，
+ *        写请求则会把一条伪造的操作人写进业务记录）
  * 测试文件（__tests__、*.test.*、*.spec.*）不计入。
  *
  * 存量债务登记在 scripts/ci/frontend-mock-fallback-baseline.json：
@@ -44,6 +47,13 @@ const PATTERNS = [
   { id: 'mock-adapter', re: /\bmockApiAdapter\b/, desc: 'mock CRUD 适配器' },
   { id: 'mock-banner', re: /\bmock_banner\b/, desc: 'mock 演示态横幅' },
   { id: 'mock-state', re: /\bisMockData\b/, desc: 'mock 演示态开关' },
+  {
+    id: 'fabricated-actor',
+    // 只抓「回退常量身份」：`?? 'system'` / `|| 'admin'`。
+    // 主题模式里的 `theme === 'dark' ? 'system' : 'light'` 是枚举值，不是兜底，不算。
+    re: /(?:\?\?|\|\|)\s*['"](?:system|admin)['"]/i,
+    desc: '缺失操作人回退成 system/admin 伪造身份',
+  },
 ];
 
 function walk(dir, out = []) {
@@ -126,9 +136,25 @@ if (args.includes('--selftest')) {
     );
     const afterN = scan(tmp).size;
 
+    // 伪造身份：兜底常量命中，主题枚举不命中
+    fs.writeFileSync(
+      path.join(tmp, 'pages', 'actor.tsx'),
+      [
+        "const who = move.created_by ?? 'system';",
+        "const by = order.approved_by || 'admin';",
+        "const theme = mode === 'dark' ? 'system' : 'light';",
+        '',
+      ].join('\n'),
+      'utf8'
+    );
+    const actorN = scan(tmp).size - afterN;
+    fs.rmSync(path.join(tmp, 'pages', 'actor.tsx'));
+
     if (cleanN !== 0) bad.push(`干净文件：期望 0 处，实际 ${cleanN} 处（mockConfig 不该算违规）`);
     if (badN !== 1) bad.push(`catch 返回 mock：期望 1 处，实际 ${badN} 处`);
     if (afterN !== 1) bad.push(`__tests__/注释行：期望仍为 1 处，实际 ${afterN} 处（跳过规则失效）`);
+    // 违规以「文件::规则」为键聚合（同文件同规则的多行记在 lines 里），故这里是 1 个键
+    if (actorN !== 1) bad.push(`伪造身份：期望 1 个命中键，实际 ${actorN} 个（主题枚举 'system' 不该算）`);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -137,7 +163,7 @@ if (args.includes('--selftest')) {
     for (const b of bad) console.error(`  - ${b}`);
     process.exit(1);
   }
-  console.log('[mock-gate] SELFTEST PASS：干净放行 / catch 返回 mock 命中 / 测试与注释跳过');
+  console.log('[mock-gate] SELFTEST PASS：干净放行 / catch 返回 mock 命中 / 测试与注释跳过 / 伪造身份命中而主题枚举放行');
   process.exit(0);
 }
 
