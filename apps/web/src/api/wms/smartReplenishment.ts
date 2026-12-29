@@ -39,24 +39,46 @@ type RuleType = 'reorder_point' | 'safety_stock' | 'eoq' | 'periodic';
 export type OrderStatus = 'pending' | 'confirmed' | 'completed';
 type OrderType = 'purchase' | 'transfer' | 'production';
 
+/**
+ * 与后端 GET /wms/smart-replenishment/suggestions 的返回体逐字段对齐
+ * （见 svc/wms/src/modules/smart_replenishment/suggestions.rs::suggestion_row_to_json）。
+ *
+ * 曾经这里写的是 `current_quantity` / `suggestion_date` / `min_order_quantity` / `rule_id` / `reason`，
+ * 后端一个都不返回，界面永远显示空值；`material_id` 也不返回 —— `wms.replenishment_suggestions`
+ * 表里没有这一列，要补得走迁移。
+ */
 export interface ReplenishmentSuggestion {
   id: string;
-  material_id: string;
-  material_code: string;
-  material_name: string;
-  warehouse_id: string;
-  warehouse_name: string;
-  current_quantity: number;
-  reorder_point: number;
-  suggested_quantity: number;
-  min_order_quantity?: number;
-  unit: string;
-  suggestion_date: string;
+  suggestion_number?: string;
+  material_code?: string;
+  material_name?: string;
+  specification?: string;
+  unit?: string;
+  warehouse_id?: string;
+  warehouse_name?: string;
+  location_id?: string;
+  current_stock?: number;
+  available_stock?: number;
+  safety_stock?: number;
+  reorder_point?: number;
+  max_stock?: number;
+  consumption_rate?: number;
+  lead_time_days?: number;
+  suggested_quantity?: number;
+  supplier_id?: string;
+  supplier_name?: string;
   status: SuggestionStatus;
-  rule_id?: string;
-  reason?: string;
-  created_at: string;
-  updated_at: string;
+  priority?: string;
+  trigger_type?: string;
+  remarks?: string;
+  created_at?: string;
+  updated_at?: string;
+  /** @deprecated 后端未返回（表内无 material_id 列），待补迁移后启用 */
+  material_id?: string;
+  /** @deprecated 后端未返回，建单请用 material_code */
+  sku?: string;
+  /** @deprecated 后端未返回，建议不含单价 */
+  unit_price?: number;
 }
 
 // 与 GET /smart-replenishment/rules 的真实响应字段对齐：后端没有 material_id /
@@ -217,16 +239,20 @@ interface UpdateReplenishmentRuleRequest {
   remarks?: string | null;
 }
 
+/** 与后端 POST /wms/smart-replenishment/suggestions/generate 的 ReplenishmentComputeRequest 对齐 */
 interface ComputeReplenishmentRequest {
   warehouse_id?: string;
-  material_ids?: string[];
-  rule_ids?: string[];
-  min_quantity?: number;
+  include_all_warehouses?: boolean;
+  rule_based_only?: boolean;
+  /** 1..=365，后端越界直接 400 */
+  consumption_period_days?: number;
 }
 
+/** 与后端 ConfirmSuggestionRequest 对齐：confirmed_quantity / supplier_id / remarks（原写 notes，被后端静默丢弃） */
 interface ConfirmSuggestionRequest {
   confirmed_quantity?: number;
-  notes?: string;
+  supplier_id?: string;
+  remarks?: string;
 }
 
 export interface CreateReplenishmentOrderRequest {
@@ -274,15 +300,16 @@ export const advancedReplenishmentApi = {
     page_size?: number;
     status?: SuggestionStatus;
     warehouse_id?: string;
-    material_id?: string;
+    /** 后端按 material_name / material_code 模糊匹配，原 material_id 参数被静默忽略 */
+    search?: string;
   }): Promise<ApiResponse<SuggestionListResponse>> => {
     return apiClient.wms.get('/smart-replenishment/suggestions', { params });
   },
 
   generateSuggestions: async (
-    data: ComputeReplenishmentRequest
+    data?: ComputeReplenishmentRequest
   ): Promise<ApiResponse<SuggestionListResponse>> => {
-    return apiClient.wms.post('/smart-replenishment/suggestions/generate', data);
+    return apiClient.wms.post('/smart-replenishment/suggestions/generate', data ?? {});
   },
 
   getSuggestion: async (id: string): Promise<ApiResponse<ReplenishmentSuggestion>> => {

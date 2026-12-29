@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatMoney, formatNumber } from '@/utils/format';
 import {
@@ -450,7 +451,7 @@ export default function ContractRenewalDialog({
                         variant='body2'
                         sx={{
                           fontFamily: 'monospace',
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',

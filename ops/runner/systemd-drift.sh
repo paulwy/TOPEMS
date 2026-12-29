@@ -197,7 +197,12 @@ run_host() {
   case "$kind" in
     local) timeout "$SSH_TIMEOUT" bash -s ;;
     pspw)
+      # 2026-12-29：先走钥匙（这四台的授权面都含 ws-pool），钥匙不通才回落到口令；
+      # 保留回落是为了「授权文件被改坏时漂移仍然测得出来」。
       inner="\"C:\\Program Files\\WSL\\wsl.exe\" -d $distro -u root -- bash -s"
+      timeout $((SSH_TIMEOUT+20)) ssh -i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
+        -o BatchMode=yes -o ConnectTimeout=15 "$tgt" "$inner" 2>/dev/null && return 0
+      [ -z "$SSH_PW" ] && return 8
       timeout $((SSH_TIMEOUT+20)) sshpass -p "$SSH_PW" ssh -o StrictHostKeyChecking=no \
         -o PreferredAuthentications=password -o ConnectTimeout=15 "$tgt" "$inner" 2>/dev/null ;;
     ps)

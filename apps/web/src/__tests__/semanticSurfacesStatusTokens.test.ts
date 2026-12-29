@@ -88,7 +88,6 @@ describe('semantic-surfaces.css 状态色令牌', () => {
     '--type-xs',
     '--type-4xl',
     '--font-ui',
-    '--font-semibold',
     '--leading-tight',
     '--tracking-wider',
     '--topbar-height',
@@ -100,6 +99,22 @@ describe('semantic-surfaces.css 状态色令牌', () => {
   it.each(sharedTokens)('%s 定义在全局入口，不再出现在 redesign-tokens.css', (token) => {
     expect(surfaces).toMatch(new RegExp(`${token}\\s*:`));
     expect(redesign).not.toMatch(new RegExp(`${token}\\s*:`));
+  });
+
+  // 第 39 轮：字重从前缀歧义的 --font-* 旧名收口到生成层的 --font-weight-*
+  it('字重令牌只在 generated-tokens.css，旧名不再定义', () => {
+    const generated = read('../theme/generated-tokens.css');
+    for (const weight of ['normal', 'medium', 'semibold', 'bold']) {
+      expect(generated, `--font-weight-${weight} 缺失`).toContain(`--font-weight-${weight}:`);
+      expect(surfaces).not.toMatch(new RegExp(`--font-${weight}\\s*:`));
+      expect(redesign).not.toMatch(new RegExp(`--font-${weight}\\s*:`));
+    }
+  });
+
+  it('--font-mono 是字体栈而不是 undefined', () => {
+    const generated = read('../theme/generated-tokens.css');
+    expect(generated).not.toContain('--font-mono: undefined');
+    expect(generated).toMatch(/--font-mono:\s*'JetBrains Mono'/);
   });
 
   it('--elevation-card-hover 三套取值都有定义（暗色 / 亮色 / 媒体查询兜底）', () => {

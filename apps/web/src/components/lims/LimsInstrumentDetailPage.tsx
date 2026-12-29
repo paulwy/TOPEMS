@@ -240,7 +240,7 @@ function SidebarTasks({
         variant='subtitle1'
         sx={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}
       >
-        <FileText sx={{ fontSize: 20, color: 'primary.700' }} />
+        <FileText sx={{ fontSize: designTokens.typography.fontSize.xl, color: 'primary.700' }} />
         {i18n.t('pages.lims_instrument_detail_page.k6')}
       </Typography>
       {tasks.length > 0 ? (

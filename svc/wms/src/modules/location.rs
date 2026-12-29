@@ -670,9 +670,11 @@ pub async fn delete_location(
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
 
+    // 库位上还有库存时不允许删除：删除只是软删库位，库存行会继续指着它，
+    // 之后盘点/出库按库位取行就会落到一个「已删除」的库位上。
     let occupied = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "wms",
-        "SELECT COUNT(*) FROM wms.inventory WHERE location_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL AND quantity > 0"
+        "SELECT COUNT(*) FROM wms.inventory WHERE location_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL AND quantity <> 0"
     ))
     .bind(location_id)
     .bind(tenant)
@@ -1127,6 +1129,30 @@ pub async fn batch_delete_locations(
             return ApiResponse::conflict(&format!("{count} 个库位仍有库存，请先移库后再删除"));
         }
         Err(e) => return ApiResponse::from(TopemsError::internal("校验库位库存失败", e)),
+    }
+
+    // 批量删除同样要守住「库位上还有库存」：只要有占用就整批拒绝，
+    // 不做「删一部分、跳一部分」的静默取舍。
+    let occupied = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "wms",
+        "SELECT COUNT(*) FROM wms.inventory \
+         WHERE location_id = ANY($1) AND deleted_at IS NULL AND quantity <> 0"
+    ))
+    .bind(&ids)
+    .fetch_one(&mut **txn)
+    .await;
+    match occupied {
+        Ok(c) if c > 0 => {
+            return ApiResponse::conflict(&format!(
+                "选中的库位中有 {} 条库存占用，请先移库或清空后再删除",
+                c
+            ))
+        }
+        Ok(_) => {}
+        Err(e) => {
+            tracing::error!("检查库位占用失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("批量删除库位失败".to_string()));
+        }
     }
 
     let result = sqlx::query(only_own_schema_query!(

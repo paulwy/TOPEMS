@@ -34,7 +34,7 @@
 .il6 {
   font-family: var(--font-mono);
   font-size: var(--type-3xl);
-  font-weight: var(--font-bold);
+  font-weight: var(--font-weight-bold);
   letter-spacing: var(--tracking-tight);
   color: var(--text-primary);
   line-height: var(--leading-tight);

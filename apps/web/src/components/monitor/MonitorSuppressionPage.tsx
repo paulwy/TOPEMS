@@ -9,6 +9,7 @@
  * conditions 结构 `[{field, operator, value}]`（value 为任意 JSON），用文本区编辑并在前端校验形态，
  * 不臆造一套固定的 field/operator 枚举。
  */
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import {
   Alert,
@@ -359,7 +360,12 @@ const MonitorSuppressionPage: React.FC = () => {
               helperText={i18n.t('monitor.suppression_page.field_conditions_hint')}
               value={form.conditionsText}
               onChange={(e) => setForm((f) => ({ ...f, conditionsText: e.target.value }))}
-              sx={{ '& textarea': { fontFamily: 'monospace', fontSize: 13 } }}
+              sx={{
+                '& textarea': {
+                  fontFamily: 'monospace',
+                  fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+                },
+              }}
             />
             {formError && <Alert severity='error'>{formError}</Alert>}
           </Box>

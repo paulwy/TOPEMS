@@ -76,62 +76,77 @@ const ALLOWED_TRANSITIONS: Record<WmsFsm, FSMTransition[]> = {
   outbound: [
     {
       action: 'confirm',
-      label: i18n.t('components.fsm_action_buttons.k7'),
+      label: i18n.t('components.fsm_action_buttons.k50'),
       from: 'created',
       to: 'confirmed',
     },
     {
       action: 'start_pick',
-      label: i18n.t('components.fsm_action_buttons.k8'),
+      label: i18n.t('components.fsm_action_buttons.k51'),
       from: 'confirmed',
       to: 'picking',
     },
     {
       action: 'start_pack',
-      label: i18n.t('components.fsm_action_buttons.k9'),
+      label: i18n.t('components.fsm_action_buttons.k52'),
       from: 'picking',
       to: 'packing',
     },
     {
       action: 'reject_pack',
-      label: i18n.t('components.fsm_action_buttons.k10'),
+      label: i18n.t('components.fsm_action_buttons.k53'),
       from: 'packing',
       to: 'picking',
     },
     {
-      action: 'start_ship',
-      label: i18n.t('components.fsm_action_buttons.k11'),
+      // packing → shipping 是审批迁移：提交审批只落审批事件，不改单据状态
+      action: 'start_approval',
+      label: i18n.t('components.fsm_action_buttons.k0'),
+      from: 'packing',
+      to: 'packing',
+    },
+    {
+      action: 'approve',
+      label: i18n.t('components.fsm_action_buttons.k2'),
       from: 'packing',
       to: 'shipping',
       requiresApproval: true,
     },
     {
+      // 发货的真实前置状态是 shipping（审批通过后），此前放在 packing 上点必 409
+      action: 'start_ship',
+      label: i18n.t('components.fsm_action_buttons.k54'),
+      from: 'shipping',
+      to: 'shipping',
+      requiresApproval: false,
+    },
+    {
       action: 'complete',
-      label: i18n.t('components.fsm_action_buttons.k12'),
+      label: i18n.t('components.fsm_action_buttons.k55'),
       from: 'shipping',
       to: 'completed',
     },
     {
       action: 'cancel',
-      label: i18n.t('components.fsm_action_buttons.k13'),
+      label: i18n.t('components.fsm_action_buttons.k56'),
       from: 'created',
       to: 'cancelled',
     },
     {
       action: 'cancel',
-      label: i18n.t('components.fsm_action_buttons.k14'),
+      label: i18n.t('components.fsm_action_buttons.k56'),
       from: 'confirmed',
       to: 'cancelled',
     },
     {
       action: 'cancel',
-      label: i18n.t('components.fsm_action_buttons.k15'),
+      label: i18n.t('components.fsm_action_buttons.k56'),
       from: 'picking',
       to: 'cancelled',
     },
     {
       action: 'cancel',
-      label: i18n.t('components.fsm_action_buttons.k16'),
+      label: i18n.t('components.fsm_action_buttons.k56'),
       from: 'packing',
       to: 'cancelled',
     },
@@ -327,6 +342,12 @@ interface WmsFSMActionButtonsProps {
   currentStatus: string;
   onAction: (action: string, from: string, to: string) => void;
   disabled?: boolean;
+  /**
+   * 需要隐藏的动作名。用于按业务状态（如「已在审批中」不能再提交审批）
+   * 或按权限（无审批权不显示「审批通过」）过滤按钮，
+   * 避免让用户点了才吃到 403/409。
+   */
+  hiddenActions?: string[];
 }
 
 export function WmsFSMActionButtons({
@@ -334,9 +355,13 @@ export function WmsFSMActionButtons({
   currentStatus,
   onAction,
   disabled,
+  hiddenActions,
 }: WmsFSMActionButtonsProps) {
   const statusLower = currentStatus?.toLowerCase() ?? '';
-  const transitions = ALLOWED_TRANSITIONS[fsm]?.filter((t) => t.from === statusLower) ?? [];
+  const hidden = hiddenActions ?? [];
+  const transitions =
+    ALLOWED_TRANSITIONS[fsm]?.filter((t) => t.from === statusLower && !hidden.includes(t.action)) ??
+    [];
 
   if (transitions.length === 0) {
     return null;
@@ -360,7 +385,9 @@ export function WmsFSMActionButtons({
             }
           >
             {t.label}
-            {requiresApproval && i18n.t('components.fsm_action_buttons.k43')}
+            {/* 审批后缀以前误用 k43（zh=「进入试点」/en="Enter"），审批按钮会显示成
+                「审批通过进入试点」；k49 才是 " (审批)" */}
+            {requiresApproval && i18n.t('components.fsm_action_buttons.k49')}
           </button>
         );
       })}

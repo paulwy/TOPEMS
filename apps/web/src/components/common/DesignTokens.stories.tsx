@@ -57,13 +57,15 @@ const ColorSwatch = ({
           transform: 'translateY(-2px)',
           boxShadow: 'var(--elevation-card-hover)',
         },
-        fontSize: '0.75rem',
+        fontSize: designTokens.typography.fontSize.xs,
         fontFamily: 'monospace',
       }}
       onClick={() => onClick?.(hex)}
     >
       <Box sx={{ fontWeight: 600, opacity: 0.9 }}>{name}</Box>
-      <Box sx={{ opacity: 0.7, fontSize: '0.625rem' }}>{hex}</Box>
+      <Box sx={{ opacity: 0.7, fontSize: designTokens.typography.fontSize.scale['0.625rem'] }}>
+        {hex}
+      </Box>
     </Box>
   </Tooltip>
 );
@@ -469,7 +471,9 @@ const TypographyComponent = () => {
               size='small'
               sx={{ minWidth: 120 }}
             />
-            <Typography sx={{ fontWeight: value, fontSize: '1rem', flex: 1 }}>
+            <Typography
+              sx={{ fontWeight: value, fontSize: designTokens.typography.fontSize.base, flex: 1 }}
+            >
               TOPEMS 设计系统 (weight: {value})
             </Typography>
           </Box>
@@ -520,7 +524,7 @@ const SpacingComponent = () => (
             alignItems: 'center',
             justifyContent: 'center',
             color: 'primary.contrastText',
-            fontSize: '0.75rem',
+            fontSize: designTokens.typography.fontSize.xs,
             fontFamily: 'monospace',
             fontWeight: 600,
           }}
@@ -557,7 +561,9 @@ const SpacingComponent = () => (
           {Object.entries(semanticTokens.space).flatMap(([group, entries]) =>
             Object.entries(entries as Record<string, string>).map(([key, value]) => (
               <TableRow key={`${group}.${key}`}>
-                <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>
+                <TableCell
+                  sx={{ fontFamily: 'monospace', fontSize: designTokens.typography.fontSize.xs }}
+                >
                   space.{group}.{key}
                 </TableCell>
                 <TableCell sx={{ fontFamily: 'monospace' }}>{value}</TableCell>

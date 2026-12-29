@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useEffect, useState } from 'react';
 import { formatMoney } from '@/utils/format';
 import {
@@ -394,7 +395,10 @@ export default function FreezeReviewDialog({
                       {h.note ? (
                         <Typography
                           variant='body2'
-                          sx={{ fontSize: 13, mt: 0.5 }}
+                          sx={{
+                            fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+                            mt: 0.5,
+                          }}
                         >
                           {h.note}
                         </Typography>

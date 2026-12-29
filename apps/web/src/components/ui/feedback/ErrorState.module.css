@@ -27,7 +27,7 @@
 .il4 {
   font-family: var(--font-mono);
   font-size: var(--type-4xl);
-  font-weight: var(--font-bold);
+  font-weight: var(--font-weight-bold);
   color: var(--error-text);
   line-height: var(--leading-none);
 }
@@ -36,7 +36,7 @@
   margin: 0;
   font-family: var(--font-brand);
   font-size: var(--type-2xl);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
 }
 

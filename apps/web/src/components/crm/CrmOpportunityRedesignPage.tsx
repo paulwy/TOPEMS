@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useEffect, useMemo } from 'react';
 import styles from './CrmOpportunityRedesignPage.module.css';
 import { useTranslation } from 'react-i18next';
@@ -47,11 +48,11 @@ const detailLabel: React.CSSProperties = {
 };
 const detailValue: React.CSSProperties = {
   fontSize: 'var(--type-sm)',
-  fontWeight: 'var(--font-medium)',
+  fontWeight: 'var(--font-weight-medium)',
 };
 const heroValue: React.CSSProperties = {
   fontSize: 'var(--type-lg)',
-  fontWeight: 'var(--font-bold)',
+  fontWeight: 'var(--font-weight-bold)',
 };
 const colGap4: React.CSSProperties = {
   display: 'flex',
@@ -61,7 +62,7 @@ const colGap4: React.CSSProperties = {
 const sectionTitle: React.CSSProperties = {
   display: 'block',
   marginBottom: 4,
-  fontSize: 13,
+  fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
   fontWeight: 500,
 };
 

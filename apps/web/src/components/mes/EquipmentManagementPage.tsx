@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useState, useMemo } from 'react';
 import styles from './EquipmentManagementPage.module.css';
 import {
@@ -282,7 +283,7 @@ export default function EquipmentManagementPage() {
               display: 'block',
               color: 'text.secondary',
               mb: 2,
-              fontSize: 14,
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('mes:equipment_management_page.k4', { v0: selectedEquipment?.name })}

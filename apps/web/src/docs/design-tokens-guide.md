@@ -307,7 +307,60 @@ fontFamily: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe U
 字号同理：`designTokens.typography.fontSize.xs|sm|base|lg|xl|2xl|3xl|4xl|5xl|6xl` 是唯一语义刻度
 （同时也产出 `--font-size-*`），**不要**再写 `fontSize.scale['0.875rem']` 这种按 rem 取值的写法
 （`topems-design/no-rem-keyed-font-size` 守着；只有刻度外的精细值如 `0.7rem` 允许留在 scale 桶里）。
-注意 `var(--type-xs..4xl)` 是另一套**紧凑刻度**，只给 CSS module 用，与 `--font-size-*` 同名不同值，
+
+**2026-12-29（第 37 轮）补的三条**：
+
+1. `fontSize: '0.875rem'` 这类**字面量**也不再放行（`topems-design/no-rem-font-size-literal`）：
+   刻度内写语义键，刻度外写 `scale['0.7rem']`。业务代码原剩 7 处（全在 stories），已改完。
+2. MUI 的 `typography` 变体（`h1..overline`）不再各自重写一遍 rem 值：`packages/tokens/src/tokens.ts`
+   把刻度提成模块级常量 `FONT_SIZE`，`fontSize: FONT_SIZE` 与 `h1: { fontSize: FONT_SIZE['5xl'] }` 同源，
+   改一档字号全站跟随。
+3. `scale` 桶的键收紧为字面量（`as const`，不再 `as Record<string,string>`），拼错键在编译期报错；
+   同时删掉 `0.6875rem`（全仓 0 引用的死值）。**不要再往 scale 加键** —— 新值先看能否量化到刻度。
+
+
+**2026-12-29（第 38 轮）补：`sx` / `style` 里的数字字号也收口**
+
+`sx={{ fontSize: 14 }}` 与 `fontSize: designTokens.typography.fontSize.sm` 是同一档字号，前者改了
+不会跟着令牌走。本轮把 917 处等值 px 数字换成令牌（`12` → `xs`、`14` → `sm`、`16` → `base`、
+`18` → `lg`、`20` → `xl`、`24` → `['2xl']`、`36` → `['4xl']`、`48` → `['5xl']`、
+`32` → `scale['2rem']`、`13` → `scale['0.8125rem']`、`11` → `var(--type-xs)`），并新增
+`topems-design/no-numeric-font-size`：
+
+```tsx
+// ✅ 令牌
+<Box sx={{ fontSize: designTokens.typography.fontSize.sm }} />
+// ❌ 规则判红：14 已有等值令牌
+<Box sx={{ fontSize: 14 }} />
+// ✅ recharts 的 tick / label 必须 number，规则在这里放行
+<YAxis tick={{ fontSize: 12 }} />
+// ✅ 没有对应档位的细值放行（10 / 15 / 22 / 26 / 28 / 40 / 64 / 9 / 12.5）
+<Box sx={{ fontSize: 10 }} />
+```
+
+
+**2026-12-29（第 39 轮）补：字重不再走 `--font-*` 旧名**
+
+`--font-*` 前缀此前三重歧义（字族 / 字重 / 字号），本轮把字重收口到生成链路的
+`--font-weight-*`：业务侧 108 处 `var(--font-normal|medium|semibold|bold)` 全部等值改名为
+`var(--font-weight-*)`，CSS 里 74 处 `font-weight: 500/600/700;` 也换成令牌。
+
+```css
+/* ✅ */
+.h { font-weight: var(--font-weight-semibold); }
+/* ❌ topems-design/no-legacy-font-weight-var */
+.h { font-weight: var(--font-medium); }
+/* ❌ scripts/check-design-tokens.mjs 的 font-weight-literal */
+.h { font-weight: 600; }
+```
+
+`--font-*` 现在只表示**字族**：`--font-sans`（Inter 栈）、`--font-mono`（JetBrains Mono 栈）、
+`--font-ui` / `--font-brand`。其中 `--font-mono` 此前生成成字面量 `undefined`（生成器插值了不存在的
+`typography.fontMono`），56 处 `font-family: var(--font-mono)` 的整条声明被浏览器丢弃；本轮补了
+`typography.fontMono` 令牌并让生成器跳过缺失键。
+
+`theme.ts` 的 `typography.fontSize: 14` 是唯一豁免点（MUI 类型只接受 `number`，注释里写明原因）；
+`apps/mobile` 是 React Native，`TextStyle.fontSize` 只吃 `number`，不适用本条。注意 `var(--type-xs..4xl)` 是另一套**紧凑刻度**，只给 CSS module 用，与 `--font-size-*` 同名不同值，
 混用会差 1–2px（前缀是 2026-12-29 从 `--text-*` 改名而来：`--text-*` 现在只表示前景色，
 `topems-design/no-text-font-size` 守着这条边界）：
 
