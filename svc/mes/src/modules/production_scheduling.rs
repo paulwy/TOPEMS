@@ -1686,18 +1686,18 @@ async fn transition_schedule(
     let updated = sqlx::query(
         r#"
         UPDATE mes.production_schedules SET
-            status = $1,
+            status = $1::text,
             notes = CASE
                 WHEN $2::text IS NULL THEN notes
                 WHEN notes IS NULL OR btrim(notes) = '' THEN $2::text
                 ELSE notes || E'\n' || $2::text
             END,
             actual_start_time = CASE
-                WHEN $1 = 'running' THEN COALESCE(actual_start_time, $3)
+                WHEN $1::text = 'running' THEN COALESCE(actual_start_time, $3)
                 ELSE actual_start_time
             END,
             actual_end_time = CASE
-                WHEN $1 = 'completed' THEN COALESCE(actual_end_time, $3)
+                WHEN $1::text = 'completed' THEN COALESCE(actual_end_time, $3)
                 ELSE actual_end_time
             END,
             updated_at = $3
