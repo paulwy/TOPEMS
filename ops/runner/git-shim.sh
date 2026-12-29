@@ -1,10 +1,18 @@
 #!/bin/bash
-# topems-git-shim v10
+# topems-git-shim v11
 # 目的：在「外网只有 ~16KB/s、CI 代码只能走局域网镜像」的前提下，让 actions/checkout 能完成。
 #
 # 部署：`install -m 0755 ops/runner/git-shim.sh /usr/bin/git`（真 git 必须已在 /usr/bin/git.real）。
 # 关闭镜像改写：TOPEMS_GIT_MIRROR="" ；改端点：TOPEMS_GIT_MIRROR / TOPEMS_GIT_PROXY。
 # 说明见 docs/ci/lan-mirror.md。
+#
+# v11 相对 v10：merge sha 不可达时的替换**不再拿任意 parent 兜**。v7–v10 挑的是「镜像里存在的
+#   非 main 分支头」，实测会挑到 base 侧（main 前移后的旧头/别的 PR head），于是整整一条 job
+#   跑在别人的树上、却挂着本 PR 的 SHA 记 success（2026-12-29 #2309 的 Gate ST 就这么假绿：
+#   日志 `替换为 parent 472d58f3`，而 head 是 aa882e5e）。
+#   v11 只认 **parents 的最后一个**（GitHub 的 PR merge 提交 parents 恒为 [base, head]），
+#   按 sha 直接从镜像取；取不到就不替换、让 fetch 失败，并打 `[infra-red]` 注解，不用影子树顶绿。
+#   逃生开关 `TOPEMS_GIT_SHIM_SUBST`：head（默认）/ parents（v10 旧行为，仅定位用）/ off（一律不替换）。
 #
 # v10 相对 v9：merge-sha 的 parents 不再向 .61 的自建服务要，直接查 GitHub REST（仓库是公开的，
 #   无 token 也能读；限流 60 次/小时/IP，可用 TOPEMS_GITHUB_TOKEN 提高）。`.61` 从此与 shim 无关。
@@ -32,6 +40,7 @@ REAL="${TOPEMS_GIT_REAL-/usr/bin/git.real}"
 FALLBACKS="${TOPEMS_GIT_FALLBACKS-https://ghfast.top/,https://gh-proxy.com/}"
 PARENTS_API="${TOPEMS_GIT_PARENTS_API-}"
 GH_API="${TOPEMS_GIT_GH_API-https://api.github.com}"
+SUBST="${TOPEMS_GIT_SHIM_SUBST-head}"
 REPO_PATH="paulwy/TOPEMS"
 
 # run_with_mode <mirror|prefix|none> <prefix> <args...>
@@ -98,6 +107,32 @@ for p in d.get("parents") or []:
     if s: print(s)' 2>/dev/null
 }
 
+# 替换目标选择（v11）：只认 head，绝不拿 base/main 影子跑。
+#   $1 mode=head|parents|off
+#   $2 parents 文件（一行一个 sha，GitHub 顺序 [base, head]）
+#   $3 非 main 的 ref tips 文件（只有 parents 旧行为用得到）
+# 输出：可替换的 sha，或空串（表示不替换）。
+choose_subst_parent() {
+  local mode="$1" pf="$2" tf="$3" n p
+  case "$mode" in
+    off) return 0 ;;
+    head)
+      # parents 恒为 [base, head]：取最后一个；只有一条（不是 merge 提交）时不替换。
+      n="$(awk 'NF{n++} END{print n+0}' "$pf" 2>/dev/null)"
+      [ "${n:-0}" -ge 2 ] || return 0
+      awk 'NF{s=$0} END{if (s) print s}' "$pf" 2>/dev/null | tr -d '\r'
+      return 0
+      ;;
+    parents)
+      for p in $(cat "$pf" 2>/dev/null); do
+        if grep -qxF "$p" "$tf" 2>/dev/null; then printf '%s' "$p"; return 0; fi
+      done
+      return 0
+      ;;
+  esac
+  return 0
+}
+
 # 替换表：<repo>/.git/gitshim-subst，一行「<原 sha> <替换 sha>」。
 subst_file() {
   local d="$PWD" top
@@ -110,7 +145,9 @@ subst_file() {
   return 1
 }
 
-# --selftest：只验「替换表改写 checkout 目标」这一条纯逻辑（不碰镜像、不碰网络）。
+# --selftest：验两条纯逻辑（不碰镜像、不碰网络）：
+#   1) 替换表改写 checkout / reset 目标；
+#   2) v11 的替换目标选择：head 模式只取 parents 的最后一个，且拒绝单 parent / base 侧。
 # 部署前在任一台宿主上跑：ops/runner/git-shim.sh --selftest
 if [ "${1-}" = "--selftest" ]; then
   t="$(mktemp -d 2>/dev/null || echo /tmp/git-shim-selftest.$$)"; mkdir -p "$t/.git"
@@ -124,8 +161,29 @@ if [ "${1-}" = "--selftest" ]; then
   case "$out" in *"$B"*) ;; *) echo "✗ 有映射时未改写成替换 sha：$out" >&2; rc=1;; esac
   case "$out" in *"$A"*) echo "✗ 原 sha 仍出现在参数里：$out" >&2; rc=1;; esac
   case "$nofile_out" in *"$A"*) ;; *) echo "✗ 无映射时不该改写：$nofile_out" >&2; rc=1;; esac
+
+  # 替换目标选择的自证（纯函数，与线上同一份实现）
+  BASE=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  HEAD=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  OTHER=cccccccccccccccccccccccccccccccccccccccc
+  printf '%s\n%s\n' "$BASE" "$HEAD" > "$t/parents"      # GitHub 顺序 [base, head]
+  printf '%s\n%s\n' "$BASE" "$OTHER" > "$t/tips"
+  _sel() { choose_subst_parent "$1" "$t/parents" "$t/tips"; }
+  case "$(_sel head)" in
+    "$HEAD") ;;
+    *) echo "✗ v11：head 模式应取 parents 的最后一个，实得「$(_sel head)」" >&2; rc=1 ;;
+  esac
+  # 单 parent（不是 merge 提交）时必须拒绝替换——拿到 base 就顶树等于没测 PR
+  printf '%s\n' "$BASE" > "$t/one"
+  [ -z "$(choose_subst_parent head "$t/one" "$t/tips")" ] \
+    || { echo "✗ v11：单 parent 时不得替换" >&2; rc=1; }
+  # parents 旧行为仍然可用（只在显式 opt-in 时），且它会拿 tips 里的其它 head
+  [ "$(choose_subst_parent parents "$t/parents" "$t/tips")" = "$BASE" ] \
+    || { echo "✗ parents 模式应按 tips 命中挑（本用例应命中 base）" >&2; rc=1; }
+  # off 一律不替换
+  [ -z "$(_sel off)" ] || { echo "✗ off 模式不得替换，实得「$(_sel off)」" >&2; rc=1; }
   rm -rf "$t"
-  [ $rc -eq 0 ] && echo "[git-shim] SELFTEST PASS：checkout 目标按替换表改写 / 无表时不改写"
+  [ $rc -eq 0 ] && echo "[git-shim] SELFTEST PASS：替换表改写 checkout / v11 只认 parents 最后一个（head|parents|off 三模式）"
   exit $rc
 fi
 
@@ -165,35 +223,38 @@ esac
 ERRF="$(mktemp 2>/dev/null || echo /tmp/git-shim.$$)"
 run_with_mode mirror "" "$@" 2>"$ERRF"; rc=$?
 
+miss=""
 if [ $rc -ne 0 ]; then
   case "$sub" in
     clone|fetch|pull|ls-remote|remote)
       miss="$(grep -o 'not our ref [0-9a-f]\{7,40\}' "$ERRF" 2>/dev/null | head -1 | awk '{print $4}')"
-      if [ -n "$miss" ]; then
-        if [ ${#miss} -eq 40 ]; then
-          sub_ok=""
-          parents="$(get_parents "$miss")"
-          TIPS="$(mktemp 2>/dev/null || echo /tmp/git-tips.$$)"
+      if [ -n "$miss" ] && [ ${#miss} -eq 40 ]; then
+        sub_ok=""
+        TD="$(mktemp -d 2>/dev/null || echo /tmp/git-subst.$$)"; mkdir -p "$TD"
+        PF="$TD/parents"; TF="$TD/tips"
+        get_parents "$miss" > "$PF"
+        if [ "$SUBST" = parents ]; then
           MAINSHA="$("$REAL" ls-remote --refs "$MIRROR" refs/heads/main 2>/dev/null | awk '{print $1}')"
           "$REAL" ls-remote --refs "$MIRROR" 'refs/pull/*/head' 'refs/heads/*' 2>/dev/null \
-            | awk '{print $1}' | grep -vxF "${MAINSHA:-x}" > "$TIPS" 2>/dev/null
-          for p in $parents; do
-            if grep -qxF "$p" "$TIPS" 2>/dev/null; then
-                echo "topems-git-shim: WARN merge sha ${miss:0:8} 镜像不可达，替换为 parent ${p:0:8} 重试（本 job 测 head 而非 merge）" >&2
-                args=()
-                for a in "$@"; do [ "$a" = "$miss" ] && a="$p"; args+=("$a"); done
-                run_with_mode mirror "" "${args[@]}"; rc=$?
-                if [ $rc -eq 0 ]; then
-                  sub_ok=1
-                  SUBSTTGT="$(subst_file 2>/dev/null || true)"
-                  [ -n "$SUBSTTGT" ] && printf '%s %s\n' "$miss" "$p" >> "$SUBSTTGT" 2>/dev/null
-                fi
-                break
-            fi
-          done
-          rm -f "$TIPS"
-          [ -n "$sub_ok" ] && { rm -f "$ERRF"; exit 0; }
+            | awk '{print $1}' | grep -vxF "${MAINSHA:-x}" | sort -u > "$TF" 2>/dev/null
         fi
+        P="$(choose_subst_parent "$SUBST" "$PF" "$TF")"
+        if [ -n "$P" ]; then
+          echo "topems-git-shim: WARN merge sha ${miss:0:8} 镜像不可达，替换为 PR head ${P:0:8} 重试（本 job 测 head 树，不是 merge 结果）" >&2
+          echo "::warning title=git-shim 替换::本 job 将测 PR head ${P:0:8} 的树，而非 merge 提交 ${miss:0:8}（镜像窗口内不可达）" >&2
+          args=()
+          for a in "$@"; do [ "$a" = "$miss" ] && a="$P"; args+=("$a"); done
+          run_with_mode mirror "" "${args[@]}"; rc=$?
+          if [ $rc -eq 0 ]; then
+            sub_ok=1
+            SUBSTTGT="$(subst_file 2>/dev/null || true)"
+            [ -n "$SUBSTTGT" ] && printf '%s %s\n' "$miss" "$P" >> "$SUBSTTGT" 2>/dev/null
+          fi
+        else
+          echo "topems-git-shim: merge sha ${miss:0:8} 镜像不可达，SUBST=${SUBST} 下没有可用替换（不拿 base/main 影子顶树），继续回退代理/直连" >&2
+        fi
+        rm -rf "$TD"
+        [ -n "$sub_ok" ] && { rm -f "$ERRF"; exit 0; }
       fi
       # v9：代理回退链
       fb_ok=""
@@ -210,6 +271,11 @@ if [ $rc -ne 0 ]; then
         echo "topems-git-shim: 代理也不可用（$sub），回退 github 直连重试" >&2
         run_with_mode none "" "$@"; rc=$?
         [ $rc -ne 0 ] && cat "$ERRF" >&2
+      fi
+      # v11：整条链都没拿到目标提交时，明确标成 infra，别让上游把「没测到树」当成代码结论。
+      if [ $rc -ne 0 ] && [ ${#miss} -eq 40 ]; then
+        echo "topems-git-shim: ERROR merge sha ${miss:0:8} 全链不可达且未做替换（SUBST=${SUBST}），本 job 未测到目标树" >&2
+        echo "::error title=infra-red::[infra-red] topems-git-shim: merge sha ${miss:0:8} 不可达且拒绝用 parent 冒充（SUBST=${SUBST}），宿主侧传输问题" >&2
       fi
       ;;
   esac

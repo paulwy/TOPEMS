@@ -438,6 +438,47 @@ grep -rn 'gh cache\|gh api' .github/workflows/ci.yml   # 例：gh CLI 无先例 
 
 判据是「有能力缺口就别迁」，不是「能用 hosted 就别迁」。
 
+**改 `ci-heavy.yml` 的三条配套规则**（2026-12-27 收窄后新增，改前先看）：
+
+1. 改任一作业的 `if` **必须同步改 `heavy-verdict` 的同名 `want` 行**：`want` 行重算「这条作业本该
+   跑吗」，与 `if` 不一致时，跳过的作业会被判成「该跑没跑」（假红），或真没跑也没人发现。
+   口径由 `$RUST_OR_POLICY` / `$RUST_OR_GATE` / `$MIG_OR_GATE` / `$RUST_DOCS_GATE` 四个变量表达。
+2. `gate_scripts` 的路径过滤器在 `ci.yml` 与 `ci-heavy.yml` 各写一份，`changes` job 里的
+   `scripts/ci/check-workflow-filter-parity.py --check` 逐条比对（只比条目集合）；改一处不改另一处
+   会当场红，不要靠记忆同步。
+3. **路由标签（`io` / `db` / `heavy` / `spec` …）不属于触发口径**：收窄或补门禁的 PR 不要顺手改
+   `runs-on`。标签与台数的唯一来源是 `docs/ci/runner-inventory.json`，调整走单独 PR 并说明宿主机
+   侧的 lane 台账依据（仓内无法验证）。
+
+**「门 × 真实输入」速查**（收窄口径的依据表，改 `gate_scripts` / 新增门禁输入时照这张表核）：
+
+| 作业 | 位置 | 真读的输入 | 不读（收窄前被 `ci` 白点亮） |
+|---|---|---|---|
+| `openapi-spec-gate` | ci-heavy | `docs/api/**`、Rust 路由注解（`svc/**`）、`scripts/ci/spec-*.mjs`、`scripts/ci/check-openapi-aggregated.cjs` | `ops/**`、`scripts/pr-*.sh`、`scripts/release/*`、`deploy/docker/**` |
+| `openapi-ast-gate` | ci.yml | 同上（AST 侧） + `docs_contract` | 同上 |
+| `runtime-sql-contract-gate` | ci-heavy | `svc/**/*.sql` 与内嵌 SQL、`scripts/dev/check-runtime-sql-contract.py`、`scripts/ci/init-test-db.sh` | 同上 |
+| `migration-test` | ci-heavy | `database/migrations/**`、`database/migration_manifest.yaml`、`scripts/check-migrations*.mjs`、`scripts/check-migration-names.mjs`、`scripts/audit_permission_codes.py`、`scripts/migration/*.sh`、`scripts/ci/check-{migration-archive,manifest-yaml,directed-migrations}.*` | 同上 |
+| `rust-audit` / `cargo-deny` | ci-heavy | `Cargo.lock`、`Cargo.toml`（workspace）、`deny.toml`、`rust-toolchain*`、`.cargo/**` | `scripts/ci/**` 的其余部分、前端、docs |
+| `rust-smoke` / `cargo-check` / `rust-test` / `db-tests` | ci-heavy | Rust 源码与 `Cargo.*`，`rust_policy` 那一维不参与（改 `deny.toml` 不该点亮 75 分钟编译） | 前端、docs、`ops/**` |
+| `hrm-setup-smoke` | ci-heavy | `scripts/hrm_setup_smoke.py` + HRM 侧路由 —— 脚本本身在 `hrm` 过滤器里（改它会触发本作业）；本作业 `if` 只认 `hrm` 维度，不走 `gate_scripts` | — |
+| `mes-online-check` | ci-heavy | `scripts/mes_guard.sh` —— 命中 `ci`=`scripts/**`；本作业 `if` 只在 `schedule` / `workflow_dispatch` 跑，PR 路径上不存在误跑成本，故本批不收 | — |
+
+维护方式：新增一条门禁脚本时，先在上面这张表里找到它属于哪一行；表里没有的输入就是「不该点亮」的。
+
+`gate_scripts` 收的是**「各门自己实跑的东西」**，现在共 5 类：`scripts/ci/**`（整目录）、
+`scripts/check-*.mjs`、`scripts/audit_permission_codes.py`、`scripts/migration/**`、
+`scripts/dev/check-runtime-sql-contract.py`，外加 `.github/workflows/**` 与 `.github/actions/**`。
+其中几条是被 2026-12-28 的评审阻断补进来的：runtime SQL 门实跑
+`scripts/dev/check-runtime-sql-contract.py`、migration 门实跑 `scripts/check-migrations.mjs`、
+`scripts/check-migration-names.mjs`、`scripts/audit_permission_codes.py`、`scripts/migration/*.sh`
+——收窄前靠 `ci`= `scripts/**` 兜底覆盖，收窄后不收 = 「把 checker 改弱」可以静默合入。
+
+这条口径不再靠人记：`scripts/ci/check-workflow-filter-parity.py --check` 除了比对两份
+`gate_scripts` 是否逐条一致，还会**从每个引用 `gate_scripts` 的作业里取它实跑的 `scripts/*` 路径**，
+逐条对照过滤器，漏一条就 FAIL；同时要求 `scripts/ci/**` 必须是整目录条目（不许拆成名单，
+否则以后新增脚本又回到漏枚举）。新增门禁脚本时只要把路径写进某个门作业的 `steps`，这条判据就会
+替你把「过滤器没收」这件事拦在 pre-push / CI。
+
 **数字自查**（改完 `ci.yml` 跑一遍，输出必须与 §3/§4/§6 的清单逐行对上）：
 
 ```bash
@@ -494,6 +535,8 @@ PY
 | 2026-12-28 | 本文台数跟着基线改到 **49 台 / `lane-2` 10**：`ws06-03`/`04` 此前已进 `runner-inventory.json`（同批基线 PR），但本文 §1 还停在 47 台 / `lane-2` 8 / 天花板 47，属「JSON 改了、人读快照没改」的过期，本次一并改齐（§4.2 池行、按宿主表 WS06 2→4、并发天花板句） | 本 PR |
 | 2026-12-30 | 按池 API 实测把 §1 台数改齐**与 `runner-inventory.json` 一致**：`io` 22→30（`ws10-01…08` 增量补 `io`）、`tail` 6→14、`db` 7→8（且 8 台全部兼带 `io`）、`rust` 6→9、`heavy` 14→16，并记入「12-27 摘 `io`、12-28 收 `tail`」两项只在文档里、没有落到 runner 侧的事实 | 本 PR |
 | 2026-12-28 | `tail` 14→6（只留 `ws10-09…14`），解除 `lane-2 ⊂ tail`；供给表与按宿主表按 12-28 实测改齐（`io` 15 / `db` 7 / `heavy` 16 / `tail` 6 / `lane-1` 4（`ws09-01…04`）/ `lane-2` 8（`ws10-01…08`）/ `rust` 6 / `spec` 6），旧值 `heavy 14`、`lane-* 各 10`、`spec 5`、WS01 只带 `rust` 一并更正 | #2354 |
+| 2026-12-30 | `Detect Changes` 与 `Heavy Verdict · 长跑汇总` 从 `ubuntu-latest` 迁回通用池（全事件 `[self-hosted, Linux, X64, topems-ci]`，后者超时 5→10 分钟兜 lane 调度）。依据：PR #2372（run 52543785610）run 创建于 14:41Z，第一个作业 `Detect Changes` 的 createdAt 是 16:06:43Z（**85 分钟无任何作业被物化**），长跑汇总 17:44Z 才算出结论；同期 16 条 heavy lane 14 条空转、排队作业 0 个——瓶颈在托管侧而非池子。`heavy-verdict` 同时把宿主 `jq` 换成 gh 内建 `--jq`，避免迁移后「缺 jq」把必过 check 判红 | 本 PR |
+| 2026-12-30 | `rust-test` 在 CI 上给 test profile 关优化、关调试信息（`CARGO_PROFILE_TEST_OPT_LEVEL=0` / `CARGO_PROFILE_TEST_DEBUG=0`，job 级 env，不动仓库 profile）。依据 job 162635599027（ws08-01）：`Build tests with nextest` 55m12s 里 **44.5 分钟只有一行** `Compiling topems-server`（`svc/server` 自身仅 8.7k 行，耗时在把 29 个业务模块 + 依赖链进单个测试二进制），其余 208 个 crate 合计≈5 分钟——按包拆分片最大收益 4 分钟，故改压这一条的体积；若仍 >25 分钟，下一步是宿主侧装 lld 后 `-fuse-ld=lld`（ops 改动，另 PR） | 本 PR |
 
 ## 10. 2026-12-29 owner 拍板：sccache 判据换成命中率（阈值 95%，连续 3 轮）
 

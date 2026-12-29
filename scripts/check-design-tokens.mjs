@@ -120,6 +120,10 @@ const patterns = [
     // --leading-*；--line-height-xs..3xl 是尺寸型 rem 档，允许。
     // 这条规则要抓的**就是** var(...) 引用本身，所以关掉「匹配串含 var(-- 就放过」的通用豁免。
     matchVarRefs: true,
+    // 第 41 轮：CSS 语义层把 --leading-* 改成别名转发（`--leading-tight: var(--line-height-tight)`），
+    // 那是**定义**、不是使用处，必须放行；在 `line-height:` 里直接写 var(--line-height-tight) 仍判红。
+    allowLineRegex:
+      /--leading-(?:none|tight|snug|normal|relaxed)\s*:\s*var\(--line-height-(?:none|tight|snug|normal|relaxed)\)\s*;/,
     regex: /var\(--line-height-(?:tight|normal|relaxed)\)/g,
   },
 ];
@@ -192,6 +196,8 @@ function collectFindings(filePath) {
 
     for (const pattern of patterns) {
       if (pattern.lineFilter && !pattern.lineFilter.test(trimmed)) continue;
+      // 第 41 轮：别名定义行（--leading-x: var(--line-height-x)）放行，使用处仍判红
+      if (pattern.allowLineRegex && pattern.allowLineRegex.test(trimmed)) continue;
       if (
         canvasColorLine &&
         (pattern.id === 'hardcoded-color' || pattern.id === 'rgb-color')
@@ -222,9 +228,44 @@ function collectFindings(filePath) {
   return findings;
 }
 
+/**
+ * 令牌定义文件的字面量守卫（第 42 轮）。
+ *
+ * `scanRoots` 只到 `apps/web/src`，`packages/` 不在扫描面里 —— 所以「tokens.ts 的变体行高不许写字面量」
+ * 不能写成 pattern（写了也永远不命中，还会让 `--gate` 显示 0 偏差的假绿）。这里单列一个只读该文件的检查：
+ * 只认 `lineHeight: <数字>`，注释行跳过。
+ */
+const TOKEN_DEF_FILE = 'packages/tokens/src/tokens.ts';
+
+function checkTokenLineHeights() {
+  const abs = path.join(rootDir, TOKEN_DEF_FILE);
+  if (!fs.existsSync(abs)) return [];
+
+  const content = fs.readFileSync(abs, 'utf8');
+  const noBlockComments = content.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
+  const findings = [];
+
+  noBlockComments.split(/\r?\n/).forEach((line, index) => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('//') || trimmed.startsWith('*')) return;
+    const re = /lineHeight\s*:\s*[\d.]+/g;
+    for (const match of trimmed.matchAll(re)) {
+      findings.push({
+        file: TOKEN_DEF_FILE,
+        line: index + 1,
+        rule: 'numeric-line-height-in-tokens',
+        message: '令牌定义里的变体行高必须来自 LINE_HEIGHT 常量，不写字面量',
+        sample: match[0],
+      });
+    }
+  });
+
+  return findings;
+}
+
 function runScan() {
   const files = scanRoots.flatMap((scanRoot) => walk(path.join(rootDir, scanRoot)));
-  const findings = files.flatMap(collectFindings);
+  const findings = files.flatMap(collectFindings).concat(checkTokenLineHeights());
   const grouped = findings.reduce((acc, finding) => {
     acc[finding.rule] = (acc[finding.rule] || 0) + 1;
     return acc;
@@ -259,6 +300,11 @@ if (argv.includes('--selftest')) {
     write('apps/web/src/pages/unit-ok.css', '.a { opacity: 0.5; line-height: 1.6; }\n.b { flex: 1; z-index: 2; }\n');
     write('apps/web/src/pages/lh-bad.css', '.a { line-height: var(--line-height-tight); }\n');
     write('apps/web/src/pages/lh-ok.css', '.a { line-height: var(--leading-tight); }\n.b { line-height: var(--line-height-base); }\n');
+    // 第 41 轮：--leading-* 的别名定义行必须放过（那是定义，不是使用处）
+    write('apps/web/src/pages/lh-alias-ok.css', '.a { --leading-tight: var(--line-height-tight); }\n');
+    // 第 42 轮：令牌定义文件里的数字行高必须判红；业务文件里的同样写法不受这条约束
+    write('packages/tokens/src/tokens.ts', 'const t = { h1: { lineHeight: 1.2 } };\n');
+    write('apps/web/src/pages/inline-lh-ok.tsx', 'const s = { lineHeight: 1.4 };\n');
     write('apps/web/src/pages/comment.tsx', '/* color: #abcdef; p: "9px" */\nconst x = 1;\n');
     write('apps/web/src/theme/tokens.ts', 'export const primary = "#0f62fe";\n');
     write(
@@ -287,6 +333,11 @@ if (argv.includes('--selftest')) {
     if (!grouped['legacy-line-height-var']) bad.push('--line-height-tight 死写法未命中');
     if (byFile('lh-ok.css').length)
       bad.push(`--leading-* 或尺寸型行高被误报：${byFile('lh-ok.css')[0].sample}`);
+    if (byFile('lh-alias-ok.css').length)
+      bad.push(`--leading-* 别名定义被误报：${byFile('lh-alias-ok.css')[0].sample}`);
+    if (!grouped['numeric-line-height-in-tokens']) bad.push('tokens.ts 里的数字变体行高未命中');
+    if (byFile('inline-lh-ok.tsx').length)
+      bad.push(`业务文件的内联 lineHeight 被误报：${byFile('inline-lh-ok.tsx')[0].sample}`);
     if (byFile('css-ok.css').length)
       bad.push(`刻度外/已令牌化字号误报：${byFile('css-ok.css')[0].sample}`);
     if (byFile('sx-ok.tsx').length)

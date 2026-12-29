@@ -117,6 +117,20 @@ describe('semantic-surfaces.css 状态色令牌', () => {
     expect(generated).toMatch(/--font-mono:\s*'JetBrains Mono'/);
   });
 
+  // 第 41 轮：比例行高的值只有一份（tokens.ts 的 typography.lineHeight），CSS 只做别名转发。
+  // 断言方向是「CSS 里不许再出现数字」——有人把 1.2 写回 semantic-surfaces.css 就红。
+  it('比例行高在 CSS 里只做别名，值以 tokens.ts 为准', () => {
+    const generated = read('../theme/generated-tokens.css');
+    for (const key of ['none', 'tight', 'snug', 'normal', 'relaxed']) {
+      expect(surfaces, `--leading-${key} 未别名到生成层`).toMatch(
+        new RegExp(`--leading-${key}:\\s*var\\(--line-height-${key}\\)`)
+      );
+      expect(generated, `--line-height-${key} 缺失`).toMatch(
+        new RegExp(`--line-height-${key}:\\s*[\\d.]+;`)
+      );
+    }
+  });
+
   it('--elevation-card-hover 三套取值都有定义（暗色 / 亮色 / 媒体查询兜底）', () => {
     for (const [name, block] of [
       ['暗色', darkBlock],

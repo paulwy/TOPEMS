@@ -37,7 +37,7 @@ prod: /Users/xingzhai/mirror/TOPEMS.git  (git daemon :9418, --export-all)
 | 增量同步 | `/home/tykj/bin/gh-mirror-sync.sh`：`flock -n 9` 互斥、`timeout 240`、三镜像轮换 `ghfast.top → ghproxy.net → gh-proxy.com`、用 `/usr/bin/git.real`（**必须绕开 shim**，否则自己改写自己）；日志 `/home/tykj/gh-mirror/sync.log` |
 | cron | `/etc/cron.d/topems-gh-mirror`：ws04 `*/2`，其余 7 台 `*/3` |
 | daemon | `topems-git-daemon.service`：`User=tykj`、`Restart=always`、`git daemon --reuseaddr --base-path=/home/tykj/gh-mirror --export-all --listen=127.0.0.1 --port=9418 --informative-errors` |
-| shim 默认改写 | `/usr/bin/git`（topems-git-shim **v10**，源文件 `ops/runner/git-shim.sh`，`install -m 0755` 部署）默认 `MIRROR=git://127.0.0.1/TOPEMS.git`；可用 `TOPEMS_GIT_MIRROR` / `TOPEMS_GIT_PROXY` / `TOPEMS_GIT_FALLBACKS` / `TOPEMS_GITHUB_TOKEN` 覆盖，`TOPEMS_GIT_MIRROR=""` 关闭改写；部署前 `ops/runner/git-shim.sh --selftest` |
+| shim 默认改写 | `/usr/bin/git`（topems-git-shim **v11**，源文件 `ops/runner/git-shim.sh`，`install -m 0755` 部署）默认 `MIRROR=git://127.0.0.1/TOPEMS.git`；可用 `TOPEMS_GIT_MIRROR` / `TOPEMS_GIT_PROXY` / `TOPEMS_GIT_FALLBACKS` / `TOPEMS_GITHUB_TOKEN` / `TOPEMS_GIT_SHIM_SUBST` 覆盖，`TOPEMS_GIT_MIRROR=""` 关闭改写；部署前 `ops/runner/git-shim.sh --selftest` |
 
 **为什么是每台各自起 daemon，而不是共用一台**：8 台宿主都是 WSL NAT（`172.x`），彼此不可达；
 `git daemon` 只监听 `127.0.0.1`，不占 LAN 端口、不需要 Windows `portproxy`、不用提权。
@@ -192,7 +192,7 @@ action 下载从未经过它。结论：**不需要改 `.61`，也不需要给�
 - 缓存验证：同一个包第二次请求应 `x-codeload-cache: HIT`；给 URL 加一个没见过的 query（如 `?probe=1`）
   应 `MISS` 且 `200`，说明回源通路也通。
 
-## merge 提交被 GitHub 重算（shim v7 的替换兜底）
+## merge 提交被 GitHub 重算（shim v11：只认 PR head，不再拿 parent 顶树）
 
 PR 事件下 `GITHUB_SHA` 指向 GitHub 现场合成的 merge 提交。**队列一长，GitHub 会重算该 PR 的
 merge 提交**（base 一动就换 sha），先前那个 sha 变成不可达：镜像抓不到，外网也拉不动。
@@ -201,22 +201,35 @@ merge 提交**（base 一动就换 sha），先前那个 sha 变成不可达：�
 `merge_commit_sha` 已是 `3274003630`；两个提交的 parents 完全相同（`3356ae0` + `1a92b0b`），
 只是提交对象不同 —— 说明它是被重算掉的旧合成提交。
 
-shim v7 的处置：镜像报 `not our ref <sha>` 时，向内网端点取该 sha 的 parents，
-挑一个「镜像里存在的分支头或 PR head」替换后重试，并打一行 WARN：
+v7–v10 的处置是「挑一个镜像里存在的、非 main 的分支头替换」。**这条兜底本身就是假绿来源**：实测它会挑到
+base 侧的头（main 前移后的旧 tip），于是整条 job 跑在 main 树上、却挂在 PR 的 SHA 上记 success
+（2026-12-29 #2309 的 Gate ST：日志 `替换为 parent 472d58f3`，而该 sha 既不是 head 也不是 event base）。
 
-```
-topems-git-shim: WARN merge sha 9c743e45 镜像不可达，替换为 parent 1a92b0b4 重试（本 job 测 head 而非 merge）
-```
+v11 起：
+
+- 只在 parent 里挑 **PR head 的 tip**（镜像 `refs/pull/*/head`）替换，同时打 WARN 与一条 `::warning` 注解：
+  ```
+  topems-git-shim: WARN merge sha 9c743e45 镜像不可达，替换为 PR head 1a92b0b4 重试（本 job 测 head 树，不是 merge 结果）
+  ```
+- 挑不到（只剩 base 侧 parent、或镜像还没同步到该 PR head）就**不替换**，继续回退代理 → 直连；
+  整条链仍拿不到目标提交时打
+  `::error title=infra-red::[infra-red] topems-git-shim: merge sha … 不可达且拒绝用 parent 冒充`
+  并以非零退出 —— `scripts/pr-infra-report.sh` 的 `INFRA_PATTERN` 已含 `[infra-red]`，这一类红归 infra，
+  不会被当成代码结论，也不再有任何影子树顶绿。
+- 逃生开关 `TOPEMS_GIT_SHIM_SUBST`：
+  `head`（默认）/ `parents`（v10 旧行为，仅供定位，会把 job 跑在非 head 树上）/
+  `off`（一律不替换，直接走代理 → 直连）。
 
 - parents 查询（v10 起）：直接 `GET https://api.github.com/repos/paulwy/TOPEMS/commits/<sha>`。
   仓库是 **public**，不经认证也能读，**宿主上不需要落任何凭据**；`.61:8891`（`ci-proxy/commitinfo.py`）不再被调用。
-  未认证限流 60/h/IP，只有「merge sha 被重算」这一条冷路径会打它（一次事故 1 个请求），
-  真被打满（403）时 shim 只是跳过替换、原样回退代理/直连，不会把 job 判红；
+  未认证限流 60/h/IP，只有「merge sha 被重算」这一条冷路径会打它（一次事故 1 个请求）；
+  真被打满（403）时 shim 取不到 parents，按「挑不到 head」处理（回退代理/直连，全链失败即 infra-red）。
   需要更高额度时隔环境变量给 `TOPEMS_GITHUB_TOKEN`（设了就走 Bearer）。
   实测：`0d38e0f78` 的 parents 取到 `3c27ce69281e…`，与 `git rev-parse ^@` 一致；不存在的 sha 返回空。
-- 替换只对 40 位完整 sha 生效；优先 PR head，退而取非 `main` 的分支头；找不到就回退直连。
-- 语义代价写进 WARN：**本 job 测的是 head，不是 merge 结果**。这是可接受的取舍——合成状态在队列正常时由
-  GitHub 自己的 merge 提交覆盖，队列异常时宁可少测一次，也不要整条 PR 红。
+- 替换只对 40 位完整 sha 生效。
+- 语义代价写进 WARN：即便替换成功，**本 job 测的是 head 树，不是 merge 结果**。这是可接受的取舍——
+  合成状态在队列正常时由 GitHub 自己的 merge 提交覆盖；但**绝不允许替换成 base/main 侧的树**，
+  那等于 PR 的改动根本没被跑过。
 
 ## 排障顺序（避免把仓库真问题误判成网络）
 
@@ -247,7 +260,7 @@ fatal: index-pack failed    → rc=128
 同时 `objects/pack/` 会堆出一批 `tmp_pack_*`（失败的半成品，实测 37 个 / 420MB）。**注意这不是镜像被写坏**：
 
 - `git count-objects -vH` 显示 `garbage: 37 / size-garbage: 420MiB`，把这些 `tmp_pack_*` 删掉即可，不需要 `gc --prune=now`；
-- 镜像的 ref 只是「停在旧值」，读服务（`git daemon :9418`）仍然正常，宿主 fetch 命中旧 ref 时会走 shim 的 parent 替换或直连回退。
+- 镜像的 ref 只是「停在旧值」，读服务（`git daemon :9418`）仍然正常，宿主 fetch 命中旧 ref 时会走 shim 的 head 替换或直连回退。
 
 ### 处置：镜像同步改由开发机 `push` 维持
 
@@ -258,7 +271,7 @@ fatal: index-pack failed    → rc=128
 git push --no-verify ssh://topems-prod/Users/xingzhai/mirror/TOPEMS.git origin/main:refs/heads/main
 ```
 
-- `refs/pull/*` **必须搬**，不能指望 shim 的 parent 替换兜底（2026-12-12 实测推翻旧结论）：
+- `refs/pull/*` **必须搬**，不能指望 shim 的替换兜底（2026-12-12 实测推翻旧结论）：
   shim 只在 `fetch` 那一步把不可达的 merge sha 换成 parent，紧接着 `actions/checkout` 仍然按
   **原 merge sha** 执行 `git checkout --force`，对象不存在 → `exit code 128`，25–40 秒整条 job 死。
   日志特征就是这两行连在一起：

@@ -165,6 +165,15 @@ release/v1.1.0
 release/v2.0.0
 ```
 
+### 并入 main 的身份纪律
+
+main 的 ruleset 里 `require_last_push_approval=true`，于是「谁推的」这件事直接决定「谁能批」。因此「把最新 main 并进自己的 PR 分支」这一步必须由**分支作者本人**执行：
+
+- **分支作者** = 本分支相对 `origin/main` 的第一个自有提交的 author（不是「谁最近碰过这个分支」）。
+- **不要用另一台机器的身份往别人的分支推**。实例：`topmap163` 的 PR #2503 在 xingzhai 上被以 `paulwy`/`pw` 身份合并 main 后推送 —— 该 head 变成「只有非 pw 身份能批」，同时 `dismiss_stale_reviews_on_push` 作废了原有批准；结果作者不能自批、推送者不能自批、原批准已失效，三方都不成立，白卡一轮。
+- **统一入口**：`bash scripts/dev/sync-main.sh`。有界行为：工作区不干净直接拒、在 `main` 上直接拒、推送身份与分支作者不一致直接拒（确需例外用 `ALLOW_IDENTITY_MISMATCH=1` 并在 PR 里写理由）；合并提交的 author/committer 都写成分支作者；`--dry-run` 只做检查。推完它会打印「批准已作废，需非本次推送者重批」。
+- **已经错推了怎么办**：不要尝试自批，也不要 `--admin` 合并。请第三人（`hbtykj` 或任一非本次推送者）在**新 head** 上重批，然后立刻合；下一次同步改用脚本。
+
 ### 分支保护规则
 
 以下分支受到保护，不能直接推送，必须通过 Pull Request 合并：
@@ -172,12 +181,34 @@ release/v2.0.0
 - `main` - 主分支，生产环境
 - `develop` - 开发分支
 
-保护规则：
-- 必须通过 Pull Request 合并
-- 至少需要 1 名审查者批准
-- 必须通过所有 CI 检查
-- 不能强制推送（force push）
-- 不能直接删除
+`main` 的实际合并约束由 **ruleset `main-protect`（id `28758341`）** 定义，它比 `branches/main/protection` 接口读到的更严；两者不一致时一律以 ruleset 为准：
+
+```bash
+gh api repos/paulwy/TOPEMS/rulesets/28758341
+```
+
+| 参数 | 实际值 | 含义 |
+|---|---|---|
+| `required_status_checks` | `ci-fast`、`Heavy Verdict · 长跑汇总` | 这两条必过；其余 check 红不拦合并，但要自己看清是不是真红 |
+| `required_approving_review_count` | 1 | 至少 1 人批准 |
+| `require_code_owner_review` | true | 批准人须在 CODEOWNERS 内（`.github/CODEOWNERS` 为 `* @hbtykj @topmap163 @paulwy`） |
+| `require_last_push_approval` | **true** | **最后一次推送必须由非推送者批准** |
+| `require_extra_approval_for_unattributed_changes` | **true** | 无账号归属的改动需要额外一次批准 |
+| `dismiss_stale_reviews_on_push` | true | 新推送作废已有批准（**但不清 request-changes**） |
+| `required_review_thread_resolution` | true | 讨论线程必须全部 resolved |
+| `allowed_merge_methods` | merge / squash / rebase | 三种都允许（仓库惯例用 squash） |
+
+其余：不能强制推送、不能直接删除、不能绕过 PR 直接推 main。
+
+#### 批准为什么会被「吞掉」
+
+下面三种情况都会让 `reviewDecision` 停在 `REVIEW_REQUIRED`，看着像批准没生效，其实是规则在起作用：
+
+1. **批完又推送**：`dismiss_stale_reviews_on_push` 把批准作废了。批之前先确认 head 没变：`gh pr view <n> --json headRefOid`。
+2. **批的人就是最后推送者**：`require_last_push_approval` 只认非推送者的批准。例如用 `paulwy`/`pw` 身份「并入最新 main」产生 merge 提交后，paulwy 自己的 APPROVE 不计入，必须由 hbtykj 等非推送者来批。
+3. **request-changes 不会因新推送自动消失**：`dismiss_stale_reviews` 只清 approval。挂在旧 head 上的 request-changes 要显式 dismiss：`gh api -X POST repos/paulwy/TOPEMS/pulls/<n>/reviews/<review_id>/dismissals -f message="..."`。
+
+所以正常节奏是：**先把代码推完 → 等 check 绿（head 不再变）→ 再请人批 → 批完立刻合**。批准后再并入 main 产生新 head，这一次批准就白费了，得重批。
 
 ---
 

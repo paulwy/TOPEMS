@@ -256,9 +256,11 @@
   --font-size-4xl: 2.25rem;
   --font-size-5xl: 3rem;
   --font-size-6xl: 3.75rem;
-  --line-height-tight: 1.25;
+  --line-height-none: 1;
+  --line-height-tight: 1.2;
+  --line-height-snug: 1.35;
   --line-height-normal: 1.5;
-  --line-height-relaxed: 1.75;
+  --line-height-relaxed: 1.65;
   --line-height-xs: 1rem;
   --line-height-sm: 1.25rem;
   --line-height-base: 1.5rem;
