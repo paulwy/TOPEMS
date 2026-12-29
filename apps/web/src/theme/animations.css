@@ -1,0 +1,176 @@
+/**
+ * 动画工具类与关键帧（入口层，唯一来源）
+ *
+ * 规则（2026-12-29 定）：
+ *   1. TSX 里通过 `className` 使用的 `animate-*` 类，只在本文件定义；
+ *   2. CSS 文件之间的 `@keyframes` 名字唯一，不允许在懒加载样式表里再写同名副本；
+ *   3. 本文件由 `index.css` 在 `interactions.css` 之后引入，同名类以这里为准；
+ *   4. 时长一律走 `--duration-*`，缓动走 `--ease-*`，不写字面量。
+ * 由 `__tests__/animationLayer.test.ts` 守。
+ *
+ * 背景：`.animate-spin` 原先只写在懒加载的 `redesign-global.css`，非 redesign 路由上
+ * 19 处 loading 图标一直是静止的；`fadeIn` / `fadeInScale` / `pulse-dot` / `tab-underline`
+ * 同理，`animate-pulse` / `animate-ping` 全仓从未定义过。
+ */
+
+/* ── 关键帧 ───────────────────────────────────────────────── */
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fadeInScale {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes ping {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  75%,
+  100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.6;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes tabUnderlineSlide {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes tab-underline {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+/* ── 工具类 ───────────────────────────────────────────────── */
+
+/* loading 转圈：19 处 `className="animate-spin"`（lucide Loader2 / RefreshCw） */
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
+
+/* 呼吸：AiPromptLibraryPage / PerformanceTestPage 使用 */
+.animate-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* 扩散点：NotificationBell 的红点 */
+.animate-ping {
+  animation: ping 1s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* 状态灯：StatusLight / Badge */
+.animate-pulse-dot {
+  animation: pulse-dot 1.5s var(--ease-in-out) infinite;
+}
+
+/* 入场：OPACITY 先置 0，避免动画开始前闪一帧 */
+.animate-fade-in-up {
+  animation: fadeInUp var(--duration-slow) var(--ease-out) forwards;
+  opacity: 0;
+}
+
+/* ── 级联入场延迟（配合 .animate-fade-in-up） ─────────────── */
+
+.stagger-1 {
+  animation-delay: 40ms;
+}
+.stagger-2 {
+  animation-delay: 80ms;
+}
+.stagger-3 {
+  animation-delay: 120ms;
+}
+.stagger-4 {
+  animation-delay: 160ms;
+}
+.stagger-5 {
+  animation-delay: 200ms;
+}
+.stagger-6 {
+  animation-delay: 240ms;
+}
+.stagger-7 {
+  animation-delay: 280ms;
+}
+.stagger-8 {
+  animation-delay: 320ms;
+}
