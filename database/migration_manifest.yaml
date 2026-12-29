@@ -4405,6 +4405,13 @@ pending_forward_patches:
     effect: "给 pm.projects 建 ck_projects_status_standard（取值集 = svc/pm/src/models/project.rs 的 ProjectStatus::DB_VALUES：draft/pending_approval/active/paused/completed/cancelled/rejected），先 NOT VALID 再 VALIDATE；建约束前把 067/068 旧字面量的残留值按固定映射归一（inactive→paused、archived→cancelled、pending→pending_approval）。同步补 docs/database/status-check-catalog.json 的 pm.projects 条目（从 uncovered 移入约束区）与 status-registry 生成物，值集分类表按 --update-classification 重算。"
     destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；三条 UPDATE 各带 WHERE 限定只改 status 列（生产当前仅 draft 325 行，映射为空）；DROP CONSTRAINT IF EXISTS 后重建同名约束；无其它结构变更。回滚 database/rollback/20261228230453_pm_projects_status_vocabulary.rollback.sql 只 DROP CONSTRAINT IF EXISTS，三条 UPDATE 不可逆（归一后的值保留），回滚后回到「无约束」的迁移前状态。"
     note: "三处状态口径对不上：代码 DB_VALUES 一套、067/068 里 IF EXISTS 才重建的旧字面量一套、库里实际无任何 CHECK 才是一套（种子里 in_progress/planning 能写进去，接口 from_db_str 读回是空）。本迁移以代码词表为唯一来源建约束，并在归一后仍有越界值时 RAISE EXCEPTION 停住（fail-closed，不让约束把脏值截断隐藏）。067/068 属历史文件按不可变性不动。"
+  - version: "20261229170844"
+    file: "database/migrations/20261229170844_asset_transfers_validate_check_constraints.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version 20261229170844 > 生产水位 20261228230453）。dev 与生产口径实测在 2026-12-29 窗口后回填。"
+    effect: "把 erp.asset_transfers 上三条 NOT VALID 的 CHECK（ck_asset_transfers_changed / ck_asset_transfers_reject_reason / ck_asset_transfers_reason）从「只对新行生效」收成已校验：逐条判 pg_constraint.convalidated，未校验的执行 ALTER TABLE ... VALIDATE CONSTRAINT。不改列、不动数据、不加减约束，VALIDATE 成功后 convalidated=true，约束开始对历史行成立并参与规划器推导。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；只有 VALIDATE CONSTRAINT（SHARE UPDATE EXCLUSIVE 锁，扫描表但不改行；失败时约束保持 NOT VALID 原状）。回滚 database/rollback/20261229170844_asset_transfers_validate_check_constraints.rollback.sql 用 DROP CONSTRAINT IF EXISTS + ADD CONSTRAINT ... NOT VALID 按 20261221205007 原文重建同名约束，回到迁移前状态。"
+    note: "出处：2026-12-29 生产收窗只读核对 hardening-baseline 的 not_valid_constraints=3，逐一定位全部落在 erp.asset_transfers，均由 20261221205007 以 NOT VALID 加入（当时为不扫历史数据刻意延后 VALIDATE），此后从未收口。生产实测该表 0 行、三条各自违规 0 行，VALIDATE 无数据风险。同时修正核对脚本口径（另开 PR #2501）：float8_amount_cols 不再把 pg_stat_statements 的 total_exec_time/total_plan_time 当业务金额列。"
 backfilled_legacy_versions:
   # 2026-12-03：历史窗口遗留的 5 个版本（< 当时账本 max、长期 pending、apply-forward 正常模式永不扫描），
   # 由并行会话于 08:06:59–08:07:06 经 --apply-deferred 补投进生产账本（ticket CHG-2026-1203-MIG-BACKLOG）。
