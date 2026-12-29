@@ -371,6 +371,16 @@ fontFamily: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe U
   font-weight / zoom`。这批错来自 `inline-style migration (auto)` 产物，修完是「恢复本该生效的样式」，
   不是改设计。
 
+**2026-12-30（第 41 轮）补：比例行高的值只有一份**
+
+- `typography.lineHeight` 现在是 `none 1 / tight 1.2 / snug 1.35 / normal 1.5 / relaxed 1.65`，与
+  `--leading-*` 逐档等值；`semantic-surfaces.css` 那五行改成 `var(--line-height-*)` 别名，**别再把数字写回 CSS**。
+- 此前 TS 侧是 1.25 / 1.5 / 1.75：1.25 与 1.75 全仓零界面使用（MUI 变体用的是 1.2 / 1.3 / 1.4 / 1.5
+  字面量），只有 `relaxed` 被 `InteractiveCard` 引用 —— 所以本轮按「界面在用的值」校正，唯一观感变化是
+  那张卡片描述的行距 1.75 → 1.65。
+- `legacy-line-height-var` 现在放行 `--leading-x: var(--line-height-x)` 这种**定义行**（`allowLineRegex`），
+  在 `line-height:` 里直接引用 `--line-height-tight|normal|relaxed` 仍判红。
+
 `theme.ts` 的 `typography.fontSize: 14` 是唯一豁免点（MUI 类型只接受 `number`，注释里写明原因）；
 `apps/mobile` 是 React Native，`TextStyle.fontSize` 只吃 `number`，不适用本条。注意 `var(--type-xs..4xl)` 是另一套**紧凑刻度**，只给 CSS module 用，与 `--font-size-*` 同名不同值，
 混用会差 1–2px（前缀是 2026-12-29 从 `--text-*` 改名而来：`--text-*` 现在只表示前景色，
