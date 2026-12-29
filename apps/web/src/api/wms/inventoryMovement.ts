@@ -11,7 +11,21 @@
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
 
-type MovementType = 'putaway' | 'pick' | 'transfer' | 'adjustment' | 'return' | 'scrap' | 'count';
+/**
+ * 与后端 `svc/wms/src/modules/inventory_movement.rs` 的 ALLOWED_MOVEMENT_TYPES 对齐。
+ * 原值（putaway / pick / scrap / count）与库内实际写入的 movement_type 完全不同，
+ * 用它做筛选/提交都会被后端判为非法或查不到数据。
+ */
+type MovementType =
+  | 'inbound'
+  | 'outbound'
+  | 'transfer'
+  | 'return'
+  | 'adjustment'
+  | 'adjustment_in'
+  | 'adjustment_out';
+// 不含 'cycle_count_adjustment'：流水表 movement_type 是 varchar(20)，该值 22 字符，
+// 提交必被 PG 以 22001 拒绝。它只出现在 inventory.last_movement_type（varchar(50)）。
 
 type MovementStatus = 'pending' | 'completed' | 'cancelled';
 
@@ -23,8 +37,9 @@ export interface InventoryMovement {
   reference_id?: string;
   reference_type?: string;
   material_id?: string;
-  material_code: string;
-  material_name: string;
+  // 后端 material_code / material_name 可空（与 material_id 二者至少其一），不能写成必填 string。
+  material_code?: string | null;
+  material_name?: string | null;
   quantity: number;
   from_location_id?: string;
   to_location_id?: string;
@@ -43,8 +58,9 @@ export interface CreateInventoryMovementRequest {
   reference_id?: string;
   reference_type?: string;
   material_id?: string;
-  material_code: string;
-  material_name: string;
+  // 后端 material_code / material_name 可空（与 material_id 二者至少其一），不能写成必填 string。
+  material_code?: string | null;
+  material_name?: string | null;
   quantity: number;
   from_location_id?: string;
   to_location_id?: string;
