@@ -76,8 +76,10 @@ sshd: Accepted publickey for admin from 192.168.100.104 port 61158 ssh2: ED25519
 - 基线不受影响：`ssh-key-baseline.sh` 只比对 `administrators_authorized_keys`，CA 面单列；灰度后八台 `ok=32 drift=0 missing=0 extra=0`、
   `systemd-drift.sh` 全量 `ok=469 drift=0`。
 - 待拍板：① 证书 TTL（现 8h）与 CA 私钥是否加口令 / 双人保管；② principal 是否按人分（现统一 `admin`）；
-  ③ 灰度满一周（至 2026-01-05）后的推开节奏与共用钥回收顺序；④ `sshd_config` 与 `ca_topems.pub` 目前**不在** `systemd-manifest.tsv`
-  覆盖范围（巡检盲区），是否纳入清单或给 `runner-health.sh` 加 `trustedusercakeys` 断言。
+  ③ 灰度满一周（至 2026-01-05）后的推开节奏与共用钥回收顺序；④ ~~`sshd_config` 与 `ca_topems.pub` 不在清单覆盖范围（巡检盲区）~~ ——
+  **已关闭（2026-12-29）**：CA 面由 `ssh-key-baseline.sh` 的 CA 段断言，三项硬判据为「指令在首个 `Match` 之前」「路径为 `ca_topems.pub`」
+  「公钥指纹 = `CA_FP`」，另加「未登记台出现指令或留 pub 即 `CA_EXTRA`」；汇总行 `ca_ok/ca_bad` 计入退出码。
+  `ca_topems.pub` 本体是否再单列进 `systemd-manifest.tsv` 仍延后（§六 3：等 CA 在 mini 落定后一次到位）。
 
 ## 八、owner 拍板记录（2026-12-29，四项）
 
@@ -89,7 +91,7 @@ sshd: Accepted publickey for admin from 192.168.100.104 port 61158 ssh2: ED25519
    `Permission denied`），需在 mini 上手动作一次。
 2. **证书 TTL 保持 8h**（不缩到 2h）。归因改进照做：key-id 规范为 `<持有人>@<签发机>/<用途>/<签发时刻>`，例如
    `tykj@xingzhai/ops-drift/2027-01-06T09:00`；`principal` 保持 `admin`（Windows 侧登录账户只有 `admin`，principal 必须等于账户名，无法按人分）。
-3. **巡检**：`ssh-key-baseline.sh` 增加 CA 面断言（本文件 §五 的盲区已关闭）；`ca_topems.pub` 单独纳管到 `systemd-manifest.tsv`
+3. **巡检**：`ssh-key-baseline.sh` 增加 CA 面断言（本文件 §五 的盲区已关闭；位置 / 路径 / 指纹三条判据 + 越界 pub，见 §五 ④）；`ca_topems.pub` 单独纳管到 `systemd-manifest.tsv`
    延到 CA 在 mini 上落定后一次到位，避免同一行 sha 连改两次。
 4. **共用钥回收顺序改为「外部设备优先」**：`mac-to-ws09`、`air-ws@192.168.110.95`（持钥方是管不到的外部机器，属真第三方长期权）先行；
    `ws-pool@ws04` 放最后——它与 CI job 同机同信任域，在 CA 未迁出 WS04 前回收它只有形式收益。`topems-deploy` 永久保留不变。
