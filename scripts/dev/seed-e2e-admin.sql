@@ -36,14 +36,15 @@ INSERT INTO iam.users (
     status, email_verified, is_active, is_superuser
 )
 SELECT 'admin', 'admin@e2e.local', '$2b$10$ECWlEOw87Lufej1.C7HgeOtjy/N.bvp477vRJhfza5zlLJsjODj/2', 'E2E Administrator', 'active', true, true, true
-WHERE NOT EXISTS (SELECT 1 FROM iam.users WHERE lower(username) = lower('admin'));
+WHERE NOT EXISTS (SELECT 1 FROM iam.users WHERE lower(username) = lower('admin'))
+ON CONFLICT DO NOTHING;
 
 -- 角色绑定：登录后的权限集合取自 core_user_roles → core_roles(name='admin')
 INSERT INTO public.core_user_roles (user_id, role_id)
 SELECT u.id, r.id
 FROM iam.users u
 CROSS JOIN public.core_roles r
-WHERE u.username = 'admin'
+WHERE lower(u.username) = lower('admin')
   AND r.name = 'admin'
   AND r.deleted_at IS NULL
 ON CONFLICT DO NOTHING;
@@ -76,13 +77,14 @@ INSERT INTO iam.users (
     status, email_verified, is_active, is_superuser
 )
 SELECT 'operator', 'operator@e2e.local', '$2b$10$UJUGTbFuZa.6e.jD9tHFLe6o79qDgBb27R4RnjRrxvtu1KpLJd0GO', 'E2E Operator', 'active', true, true, false
-WHERE NOT EXISTS (SELECT 1 FROM iam.users WHERE lower(username) = lower('operator'));
+WHERE NOT EXISTS (SELECT 1 FROM iam.users WHERE lower(username) = lower('operator'))
+ON CONFLICT DO NOTHING;
 
 INSERT INTO public.core_user_roles (user_id, role_id)
 SELECT u.id, r.id
 FROM iam.users u
 CROSS JOIN public.core_roles r
-WHERE u.username = 'operator'
+WHERE lower(u.username) = lower('operator')
   AND r.name = 'tenant_admin'
   AND r.deleted_at IS NULL
 ON CONFLICT DO NOTHING;
@@ -114,13 +116,14 @@ INSERT INTO iam.users (
     status, email_verified, is_active, is_superuser
 )
 SELECT 'test_admin', 'test_admin@e2e.local', '$2b$10$ECWlEOw87Lufej1.C7HgeOtjy/N.bvp477vRJhfza5zlLJsjODj/2', 'E2E Test Admin', 'active', true, true, true
-WHERE NOT EXISTS (SELECT 1 FROM iam.users WHERE lower(username) = lower('test_admin'));
+WHERE NOT EXISTS (SELECT 1 FROM iam.users WHERE lower(username) = lower('test_admin'))
+ON CONFLICT DO NOTHING;
 
 INSERT INTO public.core_user_roles (user_id, role_id)
 SELECT u.id, r.id
 FROM iam.users u
 CROSS JOIN public.core_roles r
-WHERE u.username = 'test_admin'
+WHERE lower(u.username) = lower('test_admin')
   AND r.name = 'admin'
   AND r.deleted_at IS NULL
 ON CONFLICT DO NOTHING;
