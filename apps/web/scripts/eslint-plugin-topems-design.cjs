@@ -946,6 +946,56 @@ const noNumericFontSize = {
   },
 };
 
+
+/**
+ * no-legacy-font-weight-var：字重令牌只认 --font-weight-*。
+ *
+ * 第 39 轮把 `var(--font-medium)` 这类旧名（108 处 / 49 文件）等值改名成
+ * `var(--font-weight-medium)`：`--font-*` 这个前缀此前同时承担字族（`--font-ui` /
+ * `--font-brand` / `--font-mono`）、字重（`--font-medium`）与字号（`--font-size-*`）三种含义，
+ * 与第 36 轮 `--text-*` 的歧义同构。generated-tokens.css 早已产出 `--font-weight-*`，
+ * 业务侧却一直在用旧名 —— 本规则把「旧名还能用」这条路封掉。
+ */
+const noLegacyFontWeightVar = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: '字重令牌用 --font-weight-*，不要再写 --font-normal/medium/semibold/bold',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      legacyFontWeightVar:
+        '--font-{{ name }} 是旧名（第 39 轮已改名）：字重用 --font-weight-{{ name }}，--font-* 前缀只留给字族（ui / brand / mono）。',
+    },
+  },
+  create(context) {
+    const OLD = /--font-(normal|medium|semibold|bold)(?![\w-])/g;
+
+    function scan(node, raw) {
+      if (!raw) return;
+      OLD.lastIndex = 0;
+      let m;
+      while ((m = OLD.exec(raw)) !== null) {
+        context.report({ node, messageId: 'legacyFontWeightVar', data: { name: m[1] } });
+      }
+    }
+
+    return {
+      Literal(node) {
+        if (typeof node.value === 'string') scan(node, node.value);
+      },
+      TemplateElement(node) {
+        const cooked = node.value && node.value.cooked;
+        const raw = node.value && node.value.raw;
+        scan(node, cooked || raw || '');
+      },
+    };
+  },
+};
+
 module.exports = {
   rules: {
     'no-numeric-shadow': noNumericShadow,
@@ -957,6 +1007,7 @@ module.exports = {
     'no-text-font-size': noTextFontSize,
     'no-rem-font-size-literal': noRemFontSizeLiteral,
     'no-numeric-font-size': noNumericFontSize,
+    'no-legacy-font-weight-var': noLegacyFontWeightVar,
     'no-hardcoded-colors': noHardcodedColors,
     'no-hardcoded-hex': noHardcodedHex,
     'no-hardcoded-spacing': noHardcodedSpacing,
@@ -976,6 +1027,7 @@ module.exports = {
         'topems-design/no-text-font-size': 'error',
         'topems-design/no-rem-font-size-literal': 'error',
         'topems-design/no-numeric-font-size': 'error',
+        'topems-design/no-legacy-font-weight-var': 'error',
       },
     },
   },

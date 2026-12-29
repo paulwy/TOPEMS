@@ -157,7 +157,7 @@ export function DataTable<T extends object>({
                   borderBottom: '1px solid var(--border-default)',
                   fontFamily: 'var(--font-ui)',
                   fontSize: 'var(--type-xs)',
-                  fontWeight: 'var(--font-semibold)',
+                  fontWeight: 'var(--font-weight-semibold)',
                   letterSpacing: 'var(--tracking-wider)',
                   textTransform: 'uppercase',
                   color: 'var(--text-secondary)',

@@ -53,7 +53,7 @@ const detailLabel: React.CSSProperties = {
 };
 const detailValue: React.CSSProperties = {
   fontSize: 'var(--type-sm)',
-  fontWeight: 'var(--font-medium)',
+  fontWeight: 'var(--font-weight-medium)',
 };
 const rowGap2: React.CSSProperties = { display: 'flex', gap: 'var(--space-2)' };
 const colGap4: React.CSSProperties = {
@@ -431,7 +431,7 @@ const HrmPerformanceRedesignPage: React.FC = () => {
           <span
             style={{
               fontFamily: 'var(--font-mono)',
-              fontWeight: 'var(--font-bold)',
+              fontWeight: 'var(--font-weight-bold)',
               color: (row.score ?? 0) >= 90 ? 'var(--accent-primary)' : 'var(--text-primary)',
             }}
           >
@@ -663,7 +663,7 @@ const HrmPerformanceRedesignPage: React.FC = () => {
                 <div
                   style={{
                     fontSize: 'var(--type-4xl)',
-                    fontWeight: 'var(--font-bold)',
+                    fontWeight: 'var(--font-weight-bold)',
                     textAlign: 'center',
                     color:
                       selectedReview.score >= 90 ? 'var(--accent-primary)' : 'var(--text-primary)',

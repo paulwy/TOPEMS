@@ -5,7 +5,7 @@
 }
 
 .il2 {
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
 }
 
@@ -58,7 +58,7 @@
 .il12 {
   margin: 0 0 var(--space-3) 0;
   font-size: var(--type-xs);
-  font-weight: var(--font-bold);
+  font-weight: var(--font-weight-bold);
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
   color: var(--text-tertiary);
@@ -76,7 +76,7 @@
 }
 
 .il15 {
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
 }
 

@@ -338,6 +338,27 @@ fontFamily: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe U
 <Box sx={{ fontSize: 10 }} />
 ```
 
+
+**2026-12-29（第 39 轮）补：字重不再走 `--font-*` 旧名**
+
+`--font-*` 前缀此前三重歧义（字族 / 字重 / 字号），本轮把字重收口到生成链路的
+`--font-weight-*`：业务侧 108 处 `var(--font-normal|medium|semibold|bold)` 全部等值改名为
+`var(--font-weight-*)`，CSS 里 74 处 `font-weight: 500/600/700;` 也换成令牌。
+
+```css
+/* ✅ */
+.h { font-weight: var(--font-weight-semibold); }
+/* ❌ topems-design/no-legacy-font-weight-var */
+.h { font-weight: var(--font-medium); }
+/* ❌ scripts/check-design-tokens.mjs 的 font-weight-literal */
+.h { font-weight: 600; }
+```
+
+`--font-*` 现在只表示**字族**：`--font-sans`（Inter 栈）、`--font-mono`（JetBrains Mono 栈）、
+`--font-ui` / `--font-brand`。其中 `--font-mono` 此前生成成字面量 `undefined`（生成器插值了不存在的
+`typography.fontMono`），56 处 `font-family: var(--font-mono)` 的整条声明被浏览器丢弃；本轮补了
+`typography.fontMono` 令牌并让生成器跳过缺失键。
+
 `theme.ts` 的 `typography.fontSize: 14` 是唯一豁免点（MUI 类型只接受 `number`，注释里写明原因）；
 `apps/mobile` 是 React Native，`TextStyle.fontSize` 只吃 `number`，不适用本条。注意 `var(--type-xs..4xl)` 是另一套**紧凑刻度**，只给 CSS module 用，与 `--font-size-*` 同名不同值，
 混用会差 1–2px（前缀是 2026-12-29 从 `--text-*` 改名而来：`--text-*` 现在只表示前景色，

@@ -113,7 +113,8 @@ npx tsx scripts/generate-tokens.ts
 | 表面层 `--surface-*`、渐变色块前景 `--surface-on-accent` / `--text-on-accent-muted` | `theme/semantic-surfaces.css` |
 | 主题翻转色：`--bg-primary/-elevated`、`--text-primary/-secondary/-tertiary/-disabled/-inverse`、`--border-default/-active`、`--divider`、`--success/-warning/-error/-info-text`、`--*-500`、`--accent-*` 别名 | 同上（本轮从 redesign-tokens 迁入） |
 | 阴影：`--elevation-card/-card-hover/-card-flat/-control/-control-hover/-dropdown/-panel/-tooltip/-drawer/-dialog/-command-palette/-xs..3xl/-float/-inner/-glow`、`--shadow-side/-topbar`；`--shadow-sm..xl` 由 `generated-tokens.css` 转发 `--elevation-*` | 同上 / 入口生成文件 |
-| 字体：`--type-xs..4xl`、`--font-ui/-brand/-normal/-medium/-semibold/-bold`、`--leading-none/-tight`、`--tracking-tight/-wide/-wider` | 同上 |
+| 字体：`--type-xs..4xl`、`--font-ui/-brand`、`--leading-none/-tight`、`--tracking-tight/-wide/-wider` | 同上 |
+| 字族与字重：`--font-sans/-mono`、`--font-weight-light..extrabold`（六档 300–800） | `theme/generated-tokens.css`（由 `packages/tokens/src/tokens.ts` 生成，第 39 轮起字重唯一来源） |
 | 布局与层级：`--topbar-height`、`--siderail-width/-expanded-width`、`--z-modal-backdrop`、`--z-toast`、`--layout-*` | 同上 |
 | 色阶扩展：`--amber-50/100/200/300/800/900`、`--cyan-100/200/300/800/900`、`--bg-secondary`、`--border-hover`、`--glow-amber/-cyan*`、间距/圆角/动效/`--z-*` | `theme/redesign-tokens.css`（只有 redesign 页面用得到） |
 
@@ -649,6 +650,44 @@ CSS module 里用的是**紧凑刻度** `--type-*`（11/12/13/14/16/18/20/24/32/
 顺带修掉一处真 bug：`components/common/DataExport.tsx` 的打印模板里，`padding: designTokens.spacing.lg`、
 `background-color: grey.100`、`var(--divider)` 这几行既没有插值、打印窗口也没有应用的样式表，
 导出的预览其实是无样式裸表。已改成具体值并把该文件列入 allowedFiles（打印 HTML 必须自带具体值）。
+
+
+### 字重：`--font-weight-*` 是唯一来源
+
+`--font-*` 这个前缀在第 39 轮之前同时承担三种含义，是继 `--text-*`（第 36 轮）之后的第二处前缀歧义：
+
+| 含义 | 旧写法 | 引用 | 现状 |
+| --- | --- | --- | --- |
+| 字族 | `--font-ui` / `--font-brand` / `--font-mono` / `--font-sans` | 12 / 13 / 56 / 1 | 保留（`--font-mono` 本轮修好，见下） |
+| 字重 | `--font-normal` / `--font-medium` / `--font-semibold` / `--font-bold` | 3 / 20 / 49 / 36 = **108 处 / 49 文件** | 改名为 `--font-weight-*` |
+| 字号 | `--font-size-*` | 0 | MUI/TS 侧口径，与 CSS 的 `--type-*` 并存 |
+
+`generated-tokens.css` 一直在产出 `--font-weight-light/normal/medium/semibold/bold/extrabold`（300–800 六档），
+但业务侧 108 处引用全用的是 `semantic-surfaces.css` 里手写的旧名 —— 改名后字重回到生成链路，
+改 `typography.fontWeight` 一档全站跟随。同时 CSS 里 74 处 `font-weight: 500/600/700;`（56/17/1）也换成了
+`var(--font-weight-medium|semibold|bold)`，不再散落数字。
+
+```css
+/* ✅ 第 39 轮之后 */
+.title { font-weight: var(--font-weight-semibold); }   /* 600 */
+.body  { font-family: var(--font-mono); }              /* 字族，前缀不同义 */
+/* ❌ 旧名，topems-design/no-legacy-font-weight-var 判红 */
+.legacy { font-weight: var(--font-semibold); }
+/* ❌ 数字字面量，check-design-tokens 的 font-weight-literal 判红 */
+.legacy2 { font-weight: 600; }
+```
+
+守卫两侧各一条：TS/CSS-in-JS 侧的 `topems-design/no-legacy-font-weight-var`（扫 `Literal` 与
+`TemplateElement`，`--font-normal|medium|semibold|bold` 命中即红），CSS 侧的
+`scripts/check-design-tokens.mjs` 新增 `font-weight-literal`（`font-weight: 300|400|500|600|700|800;` 判红，
+六档与令牌逐档等值，没有「刻度外」余地）。
+
+顺带修掉一处真 bug：`scripts/generate-tokens.ts` 输出 `--font-mono` 时直接插值
+`designTokens.typography.fontMono`，而这个键此前不存在，生成结果是字面量 `--font-mono: undefined`，
+56 处 `font-family: var(--font-mono)` 拿到无效值、整条声明被浏览器丢弃（等宽字体全部回落到继承字体）。
+本轮在 `tokens.ts` 补 `typography.fontMono`（`'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo,
+Monaco, Consolas, monospace`，与 `redesign-tokens.css` 存量值一致），生成器改成「缺失令牌一律跳过」，
+不会再输出 `undefined`。
 
 ## 图标系统
 
