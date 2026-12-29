@@ -79,7 +79,7 @@ bash ops/runner/ssh-key-baseline.sh --brief    # 只列有问题的台
 ## 五、已知缺口与后续
 
 - **WS03 的 `OpenSSH/Operational` 已恢复**：2026-12-29 复核该通道 `IsEnabled=True`、有事件，并且 `sshd.log`+VSS 兜底与 15 分钟收割任务（`TOPEMS-WS03-SSHDLogHarvest`）在跑，`ws03-sshd-audit.log` 已有 401 条 `Accepted publickey`。审计面不再是空的；此前"24h accepts=0"的结论作废。
-- **共用钥匙仍是唯一授权面**：主机专用钥已于 2026-12-29 全部回收（八把 → 0 把），八台授权面只剩共用四把（`topems-deploy` / `ws-pool@ws04` / `mac-to-ws09` / `air-ws@192.168.110.95`），基线 `ok=4 drift=0 extra=0`。原「专用钥稳定一周后回收共用钥」路线图随之作废。
+- **授权面 = 共用四把钥 +（灰度中）CA 证书通道**：主机专用钥已于 2026-12-29 全部回收（八把 → 0 把），`administrators_authorized_keys` 里只剩共用四把（`topems-deploy` / `ws-pool@ws04` / `mac-to-ws09` / `air-ws@192.168.110.95`），基线 `ok=4 drift=0 extra=0`。原「专用钥稳定一周后回收共用钥」路线图随之作废。
 - **`topems-deploy` 永久保留（owner 2026-12-29 拍板）**：WS04 管理员与 xingzhai(`192.168.110.61`，mini 管理机) 对八台的管理权是**常设权利**，`topems-deploy`（`SHA256:bIOgM2cy…`）必须长期留在授权面与基线里，**不得列入任何「共用钥回收」清单**。要收共用钥只能针对其他钥（`ws-pool@ws04` / `mac-to-ws09` / `air-ws@192.168.110.95`），且须先设计替代通道并单独拍板。
 
 ## 六、历史
@@ -89,3 +89,16 @@ bash ops/runner/ssh-key-baseline.sh --brief    # 只列有问题的台
 - 2026-12-29 下午：WS03 专用钥拆除、灰度收回，WS04→WS03 改走池内钥（同 PR 同步基线文件与清单 sha）
 - 2026-12-29 下午：生成并铺设八把主机专用钥匙（各台备份在 `C:\ProgramData\topems\archive-20261229\ak2\`），WS03 单台灰度；基线文件加 hosts 列，checker 支持按台期望集。
 - 2026-12-29 下午：七把主机专用钥匙整体回收（八台授权文件 784B → 645B、五把 → 四把，sha256 前缀 `e32626cb938de363`），WS04 私钥目录清空归档，基线文件改为只登记共用四把；清单同日同步 sha。
+- 2026-12-29 傍晚：SSH CA 短期证书在 WS03 单台灰度打通（`TrustedUserCAKeys` + 重启 sshd，证书登录与 Id=4 归因均实测）；CA 公钥与设计文档入库。
+
+## 七、SSH CA 短期证书（P1 灰度：仅 WS03）
+
+2026-12-29 起，WS03 额外信任一把 SSH CA（`ca-topems@ws04`，ed25519，`SHA256:G1xecqhcJzS4eu1Ydhyan5RQQIicJ3mZCtUX9qnZRcw`），
+用 8h 短期证书登录，作为「共用长期钥」的第一条替代腿。设计、启用步骤、签发命令、审计证据、踩坑与回滚见
+[`ca-topems.md`](./ca-topems.md)，CA 公钥在 [`ca-topems.pub`](./ca-topems.pub)。
+
+- 宿主侧靠 `TrustedUserCAKeys C:\ProgramData\ssh\ca_topems.pub`（**必须写在 `Match` 块之前**）+ 重启 sshd 生效；
+  `@cert-authority` 写法在 Windows OpenSSH 9.5p1 的 `administrators_authorized_keys` 上无效，别试。
+- 证书登录在 `OpenSSH/Operational` Id=4 里带 `ID <key-id> (serial N) CA <指纹>`，可按签发记录归因——共用钥做不到。
+- 其余七台未启用；`ssh-key-baseline.sh` 只比对授权文件，CA 面不在其覆盖里（巡检盲区，待拍板是否纳入清单）。
+- CA 私钥托管与共用钥同约定：`/home/tykj/.ssh/id_ca_topems`（0600 `tykj:tykj`），归档 `/root/archive/ssh-ca-20261229/`（700）。

@@ -1,0 +1,80 @@
+# TOPEMS SSH CA 短期证书（P1 灰度）
+
+状态：**灰度中，仅 WS03（192.168.100.103）信任本 CA**，2026-12-29 17:49 落地并实测。
+定位：为「共用长期钥」准备替代通道。先单台灰度验证「可归因、可撤销、不破基线」，再按台推进；
+`topems-deploy` 属常设管理权（owner 2026-12-29 拍板），**不在任何回收对象里**。
+
+## 一、CA 本体与托管位置
+
+| 项 | 值 |
+| --- | --- |
+| 类型 | ed25519 |
+| 公钥 | `ca-topems@ws04`，`SHA256:G1xecqhcJzS4eu1Ydhyan5RQQIicJ3mZCtUX9qnZRcw`（本目录 `ca-topems.pub`，96B/单行） |
+| 私钥托管 | WS04 WSL：`/home/tykj/.ssh/id_ca_topems`（`0600 tykj:tykj`，411B） |
+| 归档副本 | `/root/archive/ssh-ca-20261229/id_ca_topems`（目录 `700`、文件 `600 root`） |
+| 已退役 | RSA 3072 CA `ca-topems-rsa@ws04`（`SHA256:1CCoqABnzqWQEH1bTormhewrR0v6wTuqWAbptPyHCoA`）仅用于对照实验：证书可通，但密钥尺寸与收益不符，已移 `/root/archive/ssh-ca-20261229/retired/` 并从宿主信任文件撤出 |
+
+托管口径与既有约定一致：**私钥由 WS04 生成并持有 `/home/tykj/.ssh/…`（0600）**，与共用钥 `id_ws_pool` 同目录、同属主、同权限；
+退役件一律移 `/root/archive/…`（700）。Windows 侧规则「非管理员 profile 内不得存在能登宿主的私钥」不受影响——CA 私钥不落 Windows。
+
+## 二、宿主侧启用（每台三步，缺一不可）
+
+1. **落 CA 公钥**：`C:\ProgramData\ssh\ca_topems.pub`（单行；`icacls /inheritance:r /grant SYSTEM:(F) /grant "BUILTIN\Administrators":(F)`）。
+2. **sshd_config 指令**：`TrustedUserCAKeys C:\ProgramData\ssh\ca_topems.pub`，**必须插在 `Match` 行之前**；
+   `& sshd.exe -T -f <候选配置>` 必须回显该路径才允许安装。
+3. **重启 sshd**（Windows 无 reload）：S4U 一次性任务 `TOPEMS-SSHD-CA-Restart`（`admin` / S4U / `RunLevel Highest`），
+   脚本 `restartsshd.ps1`（`Start-Sleep 3` → `Restart-Service sshd -Force` → 记 `service=` 状态），跑完注销任务。
+   日志 `C:\Windows\Temp\ws03-restart.log`。
+
+## 三、签发与登录
+
+```bash
+ssh-keygen -q -s /home/tykj/.ssh/id_ca_topems -I "tykj@ws04-<日期T时刻>" -n admin -V +8h -z <serial> <key>.pub
+ssh -F /dev/null -o IdentitiesOnly=yes -o PreferredAuthentications=publickey -o BatchMode=yes \
+    -i <key> -o CertificateFile=<key>-cert.pub admin@<host>
+```
+
+当前约定：TTL 8h、principal `admin`、serial 单调递增（`ssh-keygen -Lf` 可读）、key-id 里带签发时刻。
+
+## 四、审计归因（实测证据）
+
+WS03 `OpenSSH/Operational` Id=4：
+
+```
+sshd: Accepted publickey for admin from 192.168.100.104 port 61158 ssh2: ED25519-CERT
+  SHA256:dU4j3U8rwKNSyjroUEhfjfYvSJuhwqvQybOfBLCH0RE
+  ID tykj@ws04-ed/2026-12-29T13:49 (serial 2) CA ED25519 SHA256:G1xecqhcJzS4eu1Ydhyan5RQQIicJ3mZCtUX9qnZRcw
+```
+
+证书指纹、key-id（谁/何时签发）、serial、CA 指纹齐全 —— 这是共用钥做不到的归因能力，也是 P1 的主要收益。
+
+## 五、踩坑（均已实测，勿重走）
+
+1. **`@cert-authority * …` 不能写在 Windows 的 `administrators_authorized_keys` 里**：OpenSSH 9.5p1 上 ed25519、RSA 两种 CA 均被拒
+   （客户端 `-v` 已 Offered `ED25519-CERT`，服务器仍回 `Permission denied`），必须走 `TrustedUserCAKeys`。
+2. **`TrustedUserCAKeys` 追加到 `sshd_config` 末尾无效**：文件末尾是 `Match Group administrators` 块，指令落在 `Match` 内被静默忽略，
+   `sshd -T` 回 `trustedusercakeys none` 且 `rc=0`。必须前置到 `Match` 之前并断言回显。
+3. **`sshd -d -p 2222` 调试不可用**：2222 被防火墙挡（connect timed out），不要在灰度机上指望这个法子。
+4. **测试证书必须 `-F /dev/null` + `IdentitiesOnly=yes`**：`~/.ssh/config` 的 `IdentityFile`、或 agent 里的旧钥，会在证书被拒后顶替成功，
+   造成「证书通了」的假阳性（2026-12-29 踩过一次）。
+5. **CA 信任文件内容变更立即生效，不需重启**：撤掉 RSA CA 行后同一张证书当场 `Permission denied`，ed25519 证书不受影响；
+   但 **`sshd_config` 改动必须重启**。
+6. **远端 `.ps1` 必须纯 ASCII**（含中文注释会被按 GBK 解码，ParseError）；带引号的内联 `powershell -Command` 会被吃掉引号，
+   一律写成 `.ps1` 用 `-File` 调；PowerShell 里调用可执行要 `& $exe -T -f $f`（`$exe -T` 语法错误）。
+
+## 六、回滚与吊销
+
+- **单台回滚**：删 `sshd_config` 里那一行 `TrustedUserCAKeys` + 重启 sshd。备份与母本：
+  `C:\ProgramData\topems\archive-20261229\sshd_config.bak-20261229-134711`、`C:\ProgramData\ssh\sshd_config.orig-ca`。
+  `ca_topems.pub` 可留着（无指令即不信任）。
+- **吊销 CA**：从 `ca_topems.pub` 删行，立即生效（无需重启）。
+- **吊销单张证书**：当前只有 8h TTL 兜底（无 KRL），故 TTL 就是吊销窗口。
+
+## 七、灰度边界与待拍板
+
+- 灰度范围：**仅 WS03**；其余七台未装 `ca_topems.pub`、未改 `sshd_config`，仍只认共用四把钥。
+- 基线不受影响：`ssh-key-baseline.sh` 只比对 `administrators_authorized_keys`，CA 面单列；灰度后八台 `ok=32 drift=0 missing=0 extra=0`、
+  `systemd-drift.sh` 全量 `ok=469 drift=0`。
+- 待拍板：① 证书 TTL（现 8h）与 CA 私钥是否加口令 / 双人保管；② principal 是否按人分（现统一 `admin`）；
+  ③ 灰度满一周（至 2026-01-05）后的推开节奏与共用钥回收顺序；④ `sshd_config` 与 `ca_topems.pub` 目前**不在** `systemd-manifest.tsv`
+  覆盖范围（巡检盲区），是否纳入清单或给 `runner-health.sh` 加 `trustedusercakeys` 断言。
