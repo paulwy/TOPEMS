@@ -1217,6 +1217,16 @@ jobs:
         run: node scripts/check-css-vars.mjs --gate
 
 
+      # 前端 API 端点重复绑定（2026-12-29）：同一端点被两个 API 模块各绑一次，
+      # 后端改契约时必然漏改一处，页面调到哪份真相信运气。存量基线冻结在
+      # scripts/ci/api-endpoint-duplicates-baseline.json（只减不增，陈旧必核销）；
+      # 口径为「手写 ↔ 手写」跨文件重复，generated/ 生成客户端不参与。
+      # 注意：本步骤 continue-on-error，**不代表最终判定**——红由下面汇总段给出。
+      - name: Run duplicate API endpoint ratchet
+        id: dup_api
+        continue-on-error: true
+        run: node scripts/ci/check-duplicate-api-endpoints.mjs
+
       - name: 汇总判定（任一检查 failure 即红）
         if: always()
         run: |
@@ -1240,7 +1250,8 @@ jobs:
             "schema 译值棘轮=${{ steps.schema_ratchet.outcome }}" \
             "CSS 变量死引用=${{ steps.css_vars.outcome }}" \
             "i18n 命名空间引用=${{ steps.i18n_ns.outcome }}" \
-            "i18n 引用键存在性=${{ steps.i18n_keys.outcome }}"; do
+            "i18n 引用键存在性=${{ steps.i18n_keys.outcome }}" \
+            "前端 API 端点重复=${{ steps.dup_api.outcome }}"; do
             label=${pair%%=*}
             outcome=${pair#*=}
             case "$outcome" in

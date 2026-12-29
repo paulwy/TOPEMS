@@ -25,7 +25,6 @@ import { batchApi } from './batch';
 import { serialNumberApi } from './serialNumber';
 import { inventoryAlertApi } from './inventoryAlert';
 import { inventoryMovementApi } from './inventoryMovement';
-import { advancedReplenishmentApi } from './smartReplenishment';
 import { slottingApi } from './slotting';
 import { laborApi } from './labor';
 import { pickingApi } from './picking';
@@ -154,7 +153,6 @@ export const wmsApi = {
   serialNumbers: serialNumberApi,
   inventoryAlert: inventoryAlertApi,
   inventoryMovements: inventoryMovementApi,
-  advancedReplenishment: advancedReplenishmentApi,
   slotting: slottingApi,
   labor: laborApi,
   picking: pickingApi,

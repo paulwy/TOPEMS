@@ -307,6 +307,15 @@ pre-commit:
         [ -z "$STAGED" ] && exit 0
         node scripts/ci/check-design-tokens.cjs --staged --strict --baseline scripts/ci/design-tokens-baseline.json
 
+    # [Gate DUP-API] 前端 API 端点重复绑定棘轮（2026-12-29）
+    # 同一 apiClient 分组 + 方法 + 路径在两个以上 API 模块各绑一次，就等于同一份
+    # 契约有两个真相源：一边改路径、一边补类型，后端改契约时必然漏改一处。
+    # 存量 82 条冻结在 scripts/ci/api-endpoint-duplicates-baseline.json（只减不增）。
+    duplicate-api-endpoints:
+      tags: frontend api
+      glob: 'apps/web/src/api/**/*.ts'
+      run: node scripts/ci/check-duplicate-api-endpoints.mjs
+
     # [Gate G] Permission matrix 3-way gate (blocking: R1/R4/R5/R6)
     perm-matrix:
       tags: permission security
