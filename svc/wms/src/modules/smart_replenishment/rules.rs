@@ -840,6 +840,8 @@ pub async fn delete_rule(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    // 软删必须带 deleted_at IS NULL（重复删除不再谎报成功）；tenant_id 收窄到本租户；
+    // 并走 only_own_schema_query! 固定 schema，别依赖会话 search_path。
     let tenant = match tenant_of_claims(&claims) {
         Some(t) => t,
         None => return ApiResponse::bad_request("缺少租户上下文：无法删除补货规则"),
