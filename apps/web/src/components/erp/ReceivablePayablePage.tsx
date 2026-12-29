@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useMemo } from 'react';
 import styles from './ReceivablePayablePage.module.css';
 import { Box, Tabs, Tab, useTheme } from '@mui/material';
@@ -118,12 +119,18 @@ const ReceivablePayablePage: React.FC = () => {
             )}
             <Box
               component='span'
-              sx={{ color: 'text.secondary', fontSize: 14 }}
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.sm }}
             >
               {i18n.t('pages.receivable_payable_page.k0')}
             </Box>
           </Box>
-          <Box sx={{ fontWeight: 700, fontSize: 24, color: 'var(--accent-secondary-text)' }}>
+          <Box
+            sx={{
+              fontWeight: 700,
+              fontSize: designTokens.typography.fontSize['2xl'],
+              color: 'var(--accent-secondary-text)',
+            }}
+          >
             {total}
           </Box>
         </Box>
@@ -136,10 +143,18 @@ const ReceivablePayablePage: React.FC = () => {
             borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
-          <Box sx={{ color: 'text.secondary', fontSize: 14, mb: 1 }}>
+          <Box
+            sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.sm, mb: 1 }}
+          >
             {i18n.t('erp.receivable_payable_page.k4')}
           </Box>
-          <Box sx={{ fontWeight: 700, fontSize: 24, color: 'var(--success-text)' }}>
+          <Box
+            sx={{
+              fontWeight: 700,
+              fontSize: designTokens.typography.fontSize['2xl'],
+              color: 'var(--success-text)',
+            }}
+          >
             {totalAmount.toFixed(2)}
           </Box>
         </Box>
@@ -152,10 +167,18 @@ const ReceivablePayablePage: React.FC = () => {
             borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
-          <Box sx={{ color: 'text.secondary', fontSize: 14, mb: 1 }}>
+          <Box
+            sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.sm, mb: 1 }}
+          >
             {i18n.t('erp.receivable_payable_page.k5')}
           </Box>
-          <Box sx={{ fontWeight: 700, fontSize: 24, color: 'var(--warning-text)' }}>
+          <Box
+            sx={{
+              fontWeight: 700,
+              fontSize: designTokens.typography.fontSize['2xl'],
+              color: 'var(--warning-text)',
+            }}
+          >
             {pendingAmount.toFixed(2)}
           </Box>
         </Box>
@@ -168,10 +191,20 @@ const ReceivablePayablePage: React.FC = () => {
             borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
-          <Box sx={{ color: 'text.secondary', fontSize: 14, mb: 1 }}>
+          <Box
+            sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.sm, mb: 1 }}
+          >
             {i18n.t('erp.receivable_payable_page.k6')}
           </Box>
-          <Box sx={{ fontWeight: 700, fontSize: 24, color: 'error.700' }}>{overdueCount}</Box>
+          <Box
+            sx={{
+              fontWeight: 700,
+              fontSize: designTokens.typography.fontSize['2xl'],
+              color: 'error.700',
+            }}
+          >
+            {overdueCount}
+          </Box>
         </Box>
       </Box>
     );

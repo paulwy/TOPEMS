@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useEffect, useMemo } from 'react';
 import styles from './QmsNonconformanceRedesignPage.module.css';
 import { useTranslation } from 'react-i18next';
@@ -59,7 +60,7 @@ const colGap4: React.CSSProperties = {
 const sectionTitle: React.CSSProperties = {
   display: 'block',
   marginBottom: 4,
-  fontSize: 13,
+  fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
   fontWeight: 500,
 };
 

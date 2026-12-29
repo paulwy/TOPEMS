@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useCallback, useEffect, useState } from 'react';
 import { formatMoney } from '@/utils/format';
 import {
@@ -150,7 +151,9 @@ export default function PoChangeLedgerDialog({ open, onClose }: PoChangeLedgerDi
           onKeyDown={(e) => {
             if (e.key === 'Enter') void load(days, keyword);
           }}
-          slotProps={{ htmlInput: { sx: { fontSize: 13 } } }}
+          slotProps={{
+            htmlInput: { sx: { fontSize: designTokens.typography.fontSize.scale['0.8125rem'] } },
+          }}
           sx={{ width: 220, mr: 1 }}
         />
         <Button
@@ -305,7 +308,7 @@ export default function PoChangeLedgerDialog({ open, onClose }: PoChangeLedgerDi
                         variant='body2'
                         sx={{
                           fontFamily: 'monospace',
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',

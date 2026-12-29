@@ -68,7 +68,7 @@ export const assetSchema: EntitySchema = {
               display: 'inline-block',
               padding: `${designTokens.spacing.xs} 8px`,
               borderRadius: 'var(--radius-lg)',
-              fontSize: 12,
+              fontSize: designTokens.typography.fontSize.xs,
               fontWeight: 500,
               backgroundColor: `var(--color-primary-lighter)`,
               color: designTokens.colors.primary.dark,

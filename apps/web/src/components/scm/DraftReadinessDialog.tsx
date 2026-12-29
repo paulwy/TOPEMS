@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
@@ -215,7 +216,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
             <Typography
               variant='h6'
               color='success.main'
-              sx={{ fontSize: 16 }}
+              sx={{ fontSize: designTokens.typography.fontSize.base }}
             >
               {summary?.ready ?? 0}
             </Typography>
@@ -233,7 +234,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
             <Typography
               variant='h6'
               color='error.main'
-              sx={{ fontSize: 16 }}
+              sx={{ fontSize: designTokens.typography.fontSize.base }}
             >
               {summary?.blocked ?? 0}
             </Typography>
@@ -251,7 +252,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
             <Typography
               variant='h6'
               color='warning.main'
-              sx={{ fontSize: 16 }}
+              sx={{ fontSize: designTokens.typography.fontSize.base }}
             >
               {summary?.warnOnly ?? 0}
             </Typography>
@@ -300,7 +301,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
           >
             <Typography
               variant='body2'
-              sx={{ fontSize: 13 }}
+              sx={{ fontSize: designTokens.typography.fontSize.scale['0.8125rem'] }}
             >
               {fixResult.hint}
             </Typography>
@@ -309,7 +310,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                 key={`fx-${t}`}
                 variant='caption'
                 color='success.main'
-                sx={{ display: 'block', fontSize: 12 }}
+                sx={{ display: 'block', fontSize: designTokens.typography.fontSize.xs }}
               >
                 ✓ {t}
               </Typography>
@@ -319,7 +320,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                 key={`rm-${t}`}
                 variant='caption'
                 color='error.main'
-                sx={{ display: 'block', fontSize: 12 }}
+                sx={{ display: 'block', fontSize: designTokens.typography.fontSize.xs }}
               >
                 ✕ {t}
               </Typography>
@@ -335,7 +336,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
           >
             <Typography
               variant='body2'
-              sx={{ fontSize: 13 }}
+              sx={{ fontSize: designTokens.typography.fontSize.scale['0.8125rem'] }}
             >
               {batchResult.hint}
             </Typography>
@@ -343,7 +344,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
               <Typography
                 variant='caption'
                 color='success.main'
-                sx={{ display: 'block', fontSize: 12 }}
+                sx={{ display: 'block', fontSize: designTokens.typography.fontSize.xs }}
               >
                 ✓ {batchResult.submittedNos.join('、')}
               </Typography>
@@ -353,7 +354,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                 key={`bs-${d.orderId}`}
                 variant='caption'
                 color='error.main'
-                sx={{ display: 'block', fontSize: 12 }}
+                sx={{ display: 'block', fontSize: designTokens.typography.fontSize.xs }}
               >
                 ✕ {d.orderNo}：{d.reasons.join('；')}
               </Typography>
@@ -369,7 +370,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
           >
             <Typography
               variant='body2'
-              sx={{ fontSize: 13 }}
+              sx={{ fontSize: designTokens.typography.fontSize.scale['0.8125rem'] }}
             >
               {swapMsg}
             </Typography>
@@ -446,7 +447,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                     <TableCell>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                         noWrap
                         title={row.orderNo}
                       >
@@ -456,7 +457,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                         <Typography
                           variant='caption'
                           color='text.secondary'
-                          sx={{ fontSize: 11 }}
+                          sx={{ fontSize: 'var(--type-xs)' }}
                         >
                           {row.firstCode}
                         </Typography>
@@ -466,7 +467,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                       <Typography
                         variant='body2'
                         sx={{
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -479,7 +480,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                         noWrap
                       >
                         {formatMoney(row.headAmount)}
@@ -488,7 +489,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                         noWrap
                       >
                         {formatMoney(row.itemAmount)}
@@ -496,7 +497,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ fontSize: 11 }}
+                        sx={{ fontSize: 'var(--type-xs)' }}
                       >
                         {t('scm.draft_readiness.k16', { n: row.itemCount })}
                       </Typography>
@@ -504,7 +505,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                     <TableCell>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                         noWrap
                       >
                         {row.expectedDate || '-'}
@@ -518,7 +519,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                         label={
                           row.ready ? t('scm.draft_readiness.k17') : t('scm.draft_readiness.k18')
                         }
-                        sx={{ width: 'fit-content', height: 20, fontSize: 11 }}
+                        sx={{ width: 'fit-content', height: 20, fontSize: 'var(--type-xs)' }}
                       />
                     </TableCell>
                     <TableCell>
@@ -552,7 +553,11 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                         disabled={!canAutoFix(row) || fixingId === row.orderId}
                         onClick={() => void fixOne(row)}
                         title={canAutoFix(row) ? undefined : t('scm.draft_readiness.k22')}
-                        sx={{ fontSize: 12, whiteSpace: 'nowrap', minWidth: 0 }}
+                        sx={{
+                          fontSize: designTokens.typography.fontSize.xs,
+                          whiteSpace: 'nowrap',
+                          minWidth: 0,
+                        }}
                       >
                         {fixingId === row.orderId
                           ? t('scm.draft_readiness.k23')
@@ -570,7 +575,12 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                               size='small'
                               variant='text'
                               onClick={() => setAddLineFor(row)}
-                              sx={{ fontSize: 12, whiteSpace: 'nowrap', minWidth: 0, py: 0 }}
+                              sx={{
+                                fontSize: designTokens.typography.fontSize.xs,
+                                whiteSpace: 'nowrap',
+                                minWidth: 0,
+                                py: 0,
+                              }}
                             >
                               {t('scm.draft_readiness.k26')}
                             </Button>
@@ -581,7 +591,12 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                               variant='text'
                               disabled={extendingId === row.orderId}
                               onClick={() => void extendOne(row)}
-                              sx={{ fontSize: 12, whiteSpace: 'nowrap', minWidth: 0, py: 0 }}
+                              sx={{
+                                fontSize: designTokens.typography.fontSize.xs,
+                                whiteSpace: 'nowrap',
+                                minWidth: 0,
+                                py: 0,
+                              }}
                             >
                               {extendingId === row.orderId
                                 ? t('scm.draft_readiness.k28')
@@ -593,7 +608,12 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                               size='small'
                               variant='text'
                               onClick={() => setSwapFor(row)}
-                              sx={{ fontSize: 12, whiteSpace: 'nowrap', minWidth: 0, py: 0 }}
+                              sx={{
+                                fontSize: designTokens.typography.fontSize.xs,
+                                whiteSpace: 'nowrap',
+                                minWidth: 0,
+                                py: 0,
+                              }}
                             >
                               {t('scm.draft_readiness.k24')}
                             </Button>
@@ -616,7 +636,11 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                         disabled={!canSubmit(row) || submittingId === row.orderId}
                         onClick={() => void submitOne(row)}
                         title={canSubmit(row) ? undefined : t('scm.draft_readiness.k32')}
-                        sx={{ fontSize: 12, whiteSpace: 'nowrap', minWidth: 0 }}
+                        sx={{
+                          fontSize: designTokens.typography.fontSize.xs,
+                          whiteSpace: 'nowrap',
+                          minWidth: 0,
+                        }}
                       >
                         {submittingId === row.orderId
                           ? t('scm.draft_readiness.k33')

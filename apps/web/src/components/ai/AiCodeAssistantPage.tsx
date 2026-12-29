@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useCallback } from 'react';
 import styles from './AiCodeAssistantPage.module.css';
 import { useQuery } from '@tanstack/react-query';
@@ -540,7 +541,7 @@ export const AiCodeAssistantPage: React.FC = () => {
                       mb: 2,
                       '& .MuiInputBase-input': {
                         fontFamily: 'monospace',
-                        fontSize: 13,
+                        fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
                       },
                     }}
                   />

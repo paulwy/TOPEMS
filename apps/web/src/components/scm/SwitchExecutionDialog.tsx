@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -213,7 +214,7 @@ export default function SwitchExecutionDialog({
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                       >
                         {row.createdAt ?? '-'}
                       </Typography>
@@ -222,7 +223,7 @@ export default function SwitchExecutionDialog({
                       <Typography
                         variant='body2'
                         sx={{
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -236,7 +237,7 @@ export default function SwitchExecutionDialog({
                           variant='caption'
                           color='text.secondary'
                           sx={{
-                            fontSize: 11,
+                            fontSize: 'var(--type-xs)',
                             display: 'block',
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
@@ -251,7 +252,7 @@ export default function SwitchExecutionDialog({
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                       >
                         {row.transferredOrders}
                       </Typography>
@@ -259,7 +260,7 @@ export default function SwitchExecutionDialog({
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                         noWrap
                       >
                         {formatMoney(row.transferredAmount)}
@@ -268,7 +269,7 @@ export default function SwitchExecutionDialog({
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                       >
                         {row.handoverQuota ? row.quotaMaterials : '-'}
                       </Typography>
@@ -276,7 +277,7 @@ export default function SwitchExecutionDialog({
                     <TableCell>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                         noWrap
                       >
                         {row.owner ?? '-'}

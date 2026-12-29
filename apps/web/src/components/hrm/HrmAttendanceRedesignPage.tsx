@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useEffect, useMemo } from 'react';
 import styles from './HrmAttendanceRedesignPage.module.css';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -68,7 +69,7 @@ const headingReset: React.CSSProperties = {
 const sectionTitle: React.CSSProperties = {
   display: 'block',
   marginBottom: 4,
-  fontSize: 13,
+  fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
   fontWeight: 500,
 };
 
@@ -410,7 +411,7 @@ const HrmAttendanceRedesignPage: React.FC = () => {
                 style={{
                   marginLeft: 'var(--space-2)',
                   color: 'var(--text-tertiary)',
-                  fontSize: 12,
+                  fontSize: designTokens.typography.fontSize.xs,
                 }}
               >
                 {row.department}
