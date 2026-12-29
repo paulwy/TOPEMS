@@ -78,3 +78,23 @@ sshd: Accepted publickey for admin from 192.168.100.104 port 61158 ssh2: ED25519
 - 待拍板：① 证书 TTL（现 8h）与 CA 私钥是否加口令 / 双人保管；② principal 是否按人分（现统一 `admin`）；
   ③ 灰度满一周（至 2026-01-05）后的推开节奏与共用钥回收顺序；④ `sshd_config` 与 `ca_topems.pub` 目前**不在** `systemd-manifest.tsv`
   覆盖范围（巡检盲区），是否纳入清单或给 `runner-health.sh` 加 `trustedusercakeys` 断言。
+
+## 八、owner 拍板记录（2026-12-29，四项）
+
+1. **CA 私钥迁出 runner 宿主**：目标是 xingzhai（`192.168.110.61`，mini，不跑 lane）。理由是 WS04 的 runner 以 `tykj` 运行、
+   该用户在 WSL 内 `NOPASSWD: ALL`、属 `docker` 组，**任何 CI job 在 WS04 上等价 root**，所以 CA 私钥放哪一级目录都不构成隔离；
+   只有换机器才改变信任域。ADR 要点：此决定**偏离**「私钥托管与共用钥同约定（WS04 `/home/tykj/.ssh`）」的口径，按「保护等级优先」处理。
+   落地方式：mini 侧新生成 CA，只回传公钥（私钥不经过 WS04、不经过任何聊天渠道）；WS04 侧旧 CA 归入 `/root/archive/` 并停用。
+   当前阻塞：WS04 → `110.61` **无授权通道**（`id_ws_pool` / `id_xingzhai_topems` / `id_ed25519_topems` × `admin`/`tykj` 全部
+   `Permission denied`），需在 mini 上手动作一次。
+2. **证书 TTL 保持 8h**（不缩到 2h）。归因改进照做：key-id 规范为 `<持有人>@<签发机>/<用途>/<签发时刻>`，例如
+   `tykj@xingzhai/ops-drift/2027-01-06T09:00`；`principal` 保持 `admin`（Windows 侧登录账户只有 `admin`，principal 必须等于账户名，无法按人分）。
+3. **巡检**：`ssh-key-baseline.sh` 增加 CA 面断言（本文件 §五 的盲区已关闭）；`ca_topems.pub` 单独纳管到 `systemd-manifest.tsv`
+   延到 CA 在 mini 上落定后一次到位，避免同一行 sha 连改两次。
+4. **共用钥回收顺序改为「外部设备优先」**：`mac-to-ws09`、`air-ws@192.168.110.95`（持钥方是管不到的外部机器，属真第三方长期权）先行；
+   `ws-pool@ws04` 放最后——它与 CI job 同机同信任域，在 CA 未迁出 WS04 前回收它只有形式收益。`topems-deploy` 永久保留不变。
+
+### 已知风险（记录，不隐藏）
+
+WS04 的 `/home/tykj/.ssh` 里除 `id_ws_pool` 外还有 `id_ed25519_topems`、`id_topems_pool`、`userkey_topems`、`id_xingzhai_topems`
+四把私钥，全部在 CI job 可读面内；CA 私钥迁走后这个面仍在，属既有问题，需单独一轮处理。
