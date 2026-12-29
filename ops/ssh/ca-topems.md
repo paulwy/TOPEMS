@@ -72,6 +72,14 @@ sshd: Accepted publickey for admin from 192.168.100.104 port 61158 ssh2: ED25519
 - **吊销 CA**：从 `ca_topems.pub` 删行，立即生效（无需重启）。
 - **吊销单张证书**：当前只有 8h TTL 兜底（无 KRL），故 TTL 就是吊销窗口。
 
+- **换 CA（整把替换）**：换 CA 和「基线认为哪把 CA 对」是同一个变更的两半，**必须在同一个 PR 里**完成前三项，否则八台巡检恒报 `CA_DRIFT`：
+  1. `ops/ssh/ca-topems.pub` 换成新公钥——尽量直接落宿主原字节，避免 LF/CRLF 差异造成同钥不同 sha；
+  2. `ops/runner/ssh-key-baseline.sh` 的 `CA_FP` 默认值换成新公钥指纹（`ssh-keygen -lf` 的 `SHA256:…`）；
+  3. `ops/runner/systemd-manifest.tsv` 回填脚本新 sha（脚本一改 sha 必变）与 `ca_topems.pub` 那行的宿主 sha；
+  4. 分发后 WS03 重启 sshd（Windows 无 reload），再八台 `systemd-drift.sh --local` + 全量 `ssh-key-baseline.sh` 复验，期望 `drift=0`、`ca_ok=8 ca_bad=0`。
+  两个方向都不静默放行，这是有意设计：只改宿主 pub 不改 `CA_FP` → `CA_DRIFT`（期望值过期）；只改 `CA_FP` 不改宿主 pub → `CA_DRIFT`（宿主没换）。
+  2026-12-29 第一次换 CA（`ca-topems@ws04` → `ca-topems@xingzhai`）就是只改了 pub、漏了 `CA_FP`，巡检当场报 `ca_bad=1`，按本清单补齐后转 `ca_ok=8`。
+
 ## 七、灰度边界与待拍板
 
 - 灰度范围：**仅 WS03**；其余七台未装 `ca_topems.pub`、未改 `sshd_config`，仍只认共用四把钥。
@@ -115,3 +123,25 @@ WS04 的 `/home/tykj/.ssh` 里除 `id_ws_pool` 外还有 `id_ed25519_topems`、`
 | 清单 | `systemd-manifest.tsv` 新增 `/mnt/c/ProgramData/ssh/ca_topems.pub`（hosts=WS03，源 `ops/ssh/ca-topems.pub`）；`ssh-key-baseline.sh` 行 sha 随 `CA_FP` 变更同步 |
 | **仍未验证** | 新 CA 的正向签发—登录链路：私钥只在 mini，需在 mini 签一张证书并登录 WS03 一次，之后补 `Id=4` 新指纹证据 |
 | 后续（评审建议，记一笔） | `ca_topems.pub` 的 ACL（SYSTEM + Administrators）未纳入断言，建议后续巡检补一条 ACL 断言 |
+
+## 十、ACL 断言（2026-12-29 补充）
+
+`ssh-key-baseline.sh` 第三段把 `administrators_authorized_keys`（全台）与 `ca_topems.pub`（仅灰度台）的 DACL 纳入比对，采集走 SDDL（`(Get-Acl …).Sddl`），不做文本 ACL 解析——SDDL 里主体是 `SY`/`BA`/`AU` 固定别名、权限是 `FA`/`0x…` 掩码，不受系统语言本地化影响，且 `D:PAI` 直接给出「DACL 是否受保护」。
+
+四条判据与对应结果：
+
+| 判据 | 不合格结果 |
+| --- | --- |
+| DACL 受保护（`D:P…`，无继承） | `ACL_DRIFT  … 的 DACL 未受保护（存在继承）` |
+| 无 Deny、无仅继承 ACE | `ACL_DRIFT  … 存在非 Allow ACE` / `存在继承/仅继承 ACE` |
+| `SY` 与 `BA` 各一条 `FA`（FullControl） | `ACL_WEAK  … 缺 SYSTEM(SY) / Administrators(BA) 的 FullControl` |
+| 其他主体不带写权限 | `ACL_DRIFT  … 给非特权主体 AU 带写权限` |
+
+补充：读权限不判（`AU` 的 `0x1200a9`、`FR` 这类通过）；`ca_topems.pub` 的「该不该存在」仍由 CA 面（`CA_MISSING`/`CA_EXTRA`）负责，ACL 面只管「存在时权限对不对」。基线形态（WS03 实测）：
+
+```
+ca_topems.pub                  O:BAG:S-1-5-21-…-513D:PAI(A;;FA;;;SY)(A;;FA;;;BA)
+administrators_authorized_keys O:BAG:S-1-5-21-…-513D:PAI(A;;FA;;;SY)(A;;FA;;;BA)
+```
+
+这两条即 `icacls <文件> /inheritance:r /grant:r "SYSTEM:(F)" "Administrators:(F)"` 后的形态。

@@ -795,6 +795,66 @@ const noTextFontSize = {
   },
 };
 
+
+/**
+ * no-rem-font-size-literal：字号值不许直接写 rem 字面量。
+ *
+ * 第 30 轮把刻度内 626 处 `scale['x.xxrem']` 换成语义键、第 36 轮把 CSS 侧 `--text-*` 改名
+ * `--type-*`，但 `fontSize: '0.75rem'` 这种「绕过令牌直接写字面量」的写法一直没被拦。
+ * 第 37 轮取证：业务代码里剩 7 处（全在 stories），`packages/tokens/src/tokens.ts` 的
+ * MUI 变体定义里另有 12 处（h1..overline 各写一遍）。
+ *
+ * 规则只判 Property 的 key 为 `fontSize`、值为静态 rem 字符串（字面量或无插值模板）。
+ * `fontSize: 14`（数字）、`fontSize: FONT_SIZE.sm`、`fontSize: 'var(--type-sm)'` 都不报。
+ */
+const noRemFontSizeLiteral = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        '禁止 fontSize 直接写 rem 字面量，改用 designTokens.typography.fontSize.<语义键> 或 .scale[<值>]',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      remLiteral:
+        "字号 {{ value }} 是 rem 字面量：刻度内用 designTokens.typography.fontSize.<语义键>（xs/sm/base/lg/xl/2xl/3xl/4xl/5xl/6xl），刻度外用 designTokens.typography.fontSize.scale['{{ value }}']。字面量只允许出现在 packages/tokens/src/tokens.ts 的 FONT_SIZE 定义里。",
+    },
+  },
+  create(context) {
+    const REM = /^\d*\.?\d+rem$/;
+
+    function keyName(key) {
+      if (!key) return null;
+      if (key.type === 'Identifier') return key.name;
+      if (key.type === 'Literal' && typeof key.value === 'string') return key.value;
+      return null;
+    }
+
+    function staticString(node) {
+      if (!node) return null;
+      if (node.type === 'Literal' && typeof node.value === 'string') return node.value;
+      if (node.type === 'TemplateLiteral' && node.expressions.length === 0 && node.quasis.length === 1) {
+        return node.quasis[0].value.cooked;
+      }
+      return null;
+    }
+
+    return {
+      Property(node) {
+        if (keyName(node.key) !== 'fontSize') return;
+        const raw = staticString(node.value);
+        if (raw === null) return;
+        const v = raw.trim();
+        if (!REM.test(v)) return;
+        context.report({ node: node.value, messageId: 'remLiteral', data: { value: v } });
+      },
+    };
+  },
+};
+
 module.exports = {
   rules: {
     'no-numeric-shadow': noNumericShadow,
@@ -804,6 +864,7 @@ module.exports = {
     'no-rem-keyed-font-size': noRemKeyedFontSize,
     'no-duration-literal': noDurationLiteral,
     'no-text-font-size': noTextFontSize,
+    'no-rem-font-size-literal': noRemFontSizeLiteral,
     'no-hardcoded-colors': noHardcodedColors,
     'no-hardcoded-hex': noHardcodedHex,
     'no-hardcoded-spacing': noHardcodedSpacing,
@@ -821,6 +882,7 @@ module.exports = {
         'topems-design/no-rem-keyed-font-size': 'error',
         'topems-design/no-duration-literal': 'error',
         'topems-design/no-text-font-size': 'error',
+        'topems-design/no-rem-font-size-literal': 'error',
       },
     },
   },
