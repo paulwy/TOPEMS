@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import { Box, Typography, useTheme } from '@mui/material';
 import { Package, AlertTriangle, DollarSign, CheckCircle } from 'lucide-react';
@@ -111,7 +112,7 @@ const StatCard: React.FC<{
         </Box>
         <Box
           component='span'
-          sx={{ color: 'text.secondary', fontSize: 14 }}
+          sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.sm }}
         >
           {label}
         </Box>

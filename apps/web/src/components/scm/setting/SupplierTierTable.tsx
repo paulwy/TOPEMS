@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
@@ -92,7 +93,12 @@ export default function SupplierTierTable() {
               borderRadius: 'var(--radius-md, 8px)',
             }}
           >
-            <Box sx={{ color: 'text.secondary', fontSize: 13 }}>
+            <Box
+              sx={{
+                color: 'text.secondary',
+                fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+              }}
+            >
               {t(`scm.supplier_tier.k${TIER_KEY[tier]}`)}
             </Box>
             <Box sx={{ fontSize: 22, fontWeight: 600 }}>{buckets[tier].length}</Box>

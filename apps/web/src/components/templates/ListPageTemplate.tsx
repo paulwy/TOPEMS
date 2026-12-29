@@ -1809,7 +1809,12 @@ export function ListPageTemplate<
                             disabled
                             sx={{ pointerEvents: 'none', opacity: 0.6 }}
                           >
-                            <ListItemText sx={{ fontWeight: 600, fontSize: 12 }}>
+                            <ListItemText
+                              sx={{
+                                fontWeight: 600,
+                                fontSize: designTokens.typography.fontSize.xs,
+                              }}
+                            >
                               {i18n.t('components.list_page_template.k3')}
                             </ListItemText>
                           </MenuItem>
@@ -1846,7 +1851,12 @@ export function ListPageTemplate<
                             disabled
                             sx={{ pointerEvents: 'none', opacity: 0.6 }}
                           >
-                            <ListItemText sx={{ fontWeight: 600, fontSize: 12 }}>
+                            <ListItemText
+                              sx={{
+                                fontWeight: 600,
+                                fontSize: designTokens.typography.fontSize.xs,
+                              }}
+                            >
                               {i18n.t('templates.listPage.k3')}
                               {selectedIds.size})
                             </ListItemText>

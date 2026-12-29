@@ -948,7 +948,7 @@ export const semanticTokens = {
     itemHeight: 40,
     itemGap: 2,
     groupTitle: {
-      fontSize: 12,
+      fontSize: FONT_SIZE.xs,
       fontWeight: 600 as const,
       color: designTokens.colors.text.secondary,
       textTransform: 'uppercase' as const,

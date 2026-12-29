@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import styles from './MaterialReturnPage.module.css';
 import {
@@ -42,7 +43,9 @@ const MaterialReturnPage: React.FC = () => {
           }}
         >
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_return_page.k0')}
             </InputLabel>
             <Box
@@ -53,19 +56,25 @@ const MaterialReturnPage: React.FC = () => {
             </Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_return_page.k1')}
             </InputLabel>
             <Box component='span'>{ret.order_number || '-'}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_return_page.k2')}
             </InputLabel>
             <Box component='span'>{ret.operator}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_return_page.k3')}
             </InputLabel>
             <Box component='span'>
@@ -73,13 +82,17 @@ const MaterialReturnPage: React.FC = () => {
             </Box>
           </Box>
           <Box sx={{ gridColumn: '1 / -1' }}>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_return_page.k4')}
             </InputLabel>
             <Box component='span'>{ret.reason || '-'}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_return_page.k5')}
             </InputLabel>
             <Box component='span'>{new Date(ret.created_at).toLocaleString('zh-CN')}</Box>

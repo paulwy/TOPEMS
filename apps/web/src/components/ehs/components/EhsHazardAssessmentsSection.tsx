@@ -2,6 +2,7 @@
  * @done V80 split
  * Risk assessments tab content: table of historical risk assessments.
  */
+import { designTokens } from '@topems/tokens';
 import React, { useMemo } from 'react';
 import { Box, Typography, Chip, useTheme } from '@mui/material';
 import { Users, AlertTriangle } from 'lucide-react';
@@ -41,7 +42,7 @@ const EhsHazardAssessmentsSection: React.FC<EhsHazardAssessmentsSectionProps> = 
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
             <Box
               component={Users}
-              sx={{ fontSize: 16 }}
+              sx={{ fontSize: designTokens.typography.fontSize.base }}
             />
             <span>{row.original.assessor || '-'}</span>
           </Box>

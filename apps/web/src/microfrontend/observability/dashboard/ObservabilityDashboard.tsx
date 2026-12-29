@@ -432,7 +432,12 @@ const ObservabilityDashboard: React.FC<DashboardProps> = ({ onClose, refreshInte
                         variant={idx < 3 ? 'filled' : 'outlined'}
                       />
                     </TableCell>
-                    <TableCell sx={{ fontFamily: 'monospace', fontSize: 13 }}>
+                    <TableCell
+                      sx={{
+                        fontFamily: 'monospace',
+                        fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+                      }}
+                    >
                       {m.moduleId}
                     </TableCell>
                     <TableCell
@@ -705,7 +710,12 @@ const ObservabilityDashboard: React.FC<DashboardProps> = ({ onClose, refreshInte
                     key={err.id}
                     hover
                   >
-                    <TableCell sx={{ fontFamily: 'monospace', fontSize: 12 }}>
+                    <TableCell
+                      sx={{
+                        fontFamily: 'monospace',
+                        fontSize: designTokens.typography.fontSize.xs,
+                      }}
+                    >
                       {err.moduleId || '-'}
                     </TableCell>
                     <TableCell
@@ -835,7 +845,12 @@ const ObservabilityDashboard: React.FC<DashboardProps> = ({ onClose, refreshInte
                         variant={idx < 3 ? 'filled' : 'outlined'}
                       />
                     </TableCell>
-                    <TableCell sx={{ fontFamily: 'monospace', fontSize: 13 }}>
+                    <TableCell
+                      sx={{
+                        fontFamily: 'monospace',
+                        fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+                      }}
+                    >
                       {s.moduleId}
                     </TableCell>
                     <TableCell sx={{ fontWeight: 600 }}>{s.visitCount}</TableCell>
@@ -917,7 +932,12 @@ const ObservabilityDashboard: React.FC<DashboardProps> = ({ onClose, refreshInte
                             variant={idx < 3 ? 'filled' : 'outlined'}
                           />
                         </TableCell>
-                        <TableCell sx={{ fontFamily: 'monospace', fontSize: 12 }}>
+                        <TableCell
+                          sx={{
+                            fontFamily: 'monospace',
+                            fontSize: designTokens.typography.fontSize.xs,
+                          }}
+                        >
                           {p.path}
                         </TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{p.count}</TableCell>
@@ -1198,7 +1218,7 @@ const ObservabilityDashboard: React.FC<DashboardProps> = ({ onClose, refreshInte
                                 <TableCell
                                   sx={{
                                     fontFamily: 'monospace',
-                                    fontSize: 12,
+                                    fontSize: designTokens.typography.fontSize.xs,
                                     maxWidth: 400,
                                     overflow: 'hidden',
                                     textOverflow: 'ellipsis',

@@ -251,7 +251,9 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose, onOpen }) =
                 justifyContent: 'center',
               }}
             >
-              <Typography sx={{ fontWeight: 700, fontSize: 14 }}>T</Typography>
+              <Typography sx={{ fontWeight: 700, fontSize: designTokens.typography.fontSize.sm }}>
+                T
+              </Typography>
             </Box>
             <Typography
               variant='subtitle1'

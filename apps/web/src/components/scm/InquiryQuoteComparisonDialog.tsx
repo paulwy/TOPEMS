@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -356,7 +357,11 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                       {!row.submitted && data.status !== 'cancelled' && (
                         <Button
                           size='small'
-                          sx={{ minWidth: 0, px: 0.75, fontSize: 12 }}
+                          sx={{
+                            minWidth: 0,
+                            px: 0.75,
+                            fontSize: designTokens.typography.fontSize.xs,
+                          }}
                           onClick={() => setQuoteTarget(row)}
                         >
                           {i18n.t('scm.quote_compare.k12')}

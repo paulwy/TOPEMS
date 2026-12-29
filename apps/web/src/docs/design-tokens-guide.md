@@ -317,7 +317,29 @@ fontFamily: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe U
    改一档字号全站跟随。
 3. `scale` 桶的键收紧为字面量（`as const`，不再 `as Record<string,string>`），拼错键在编译期报错；
    同时删掉 `0.6875rem`（全仓 0 引用的死值）。**不要再往 scale 加键** —— 新值先看能否量化到刻度。
-注意 `var(--type-xs..4xl)` 是另一套**紧凑刻度**，只给 CSS module 用，与 `--font-size-*` 同名不同值，
+
+
+**2026-12-29（第 38 轮）补：`sx` / `style` 里的数字字号也收口**
+
+`sx={{ fontSize: 14 }}` 与 `fontSize: designTokens.typography.fontSize.sm` 是同一档字号，前者改了
+不会跟着令牌走。本轮把 917 处等值 px 数字换成令牌（`12` → `xs`、`14` → `sm`、`16` → `base`、
+`18` → `lg`、`20` → `xl`、`24` → `['2xl']`、`36` → `['4xl']`、`48` → `['5xl']`、
+`32` → `scale['2rem']`、`13` → `scale['0.8125rem']`、`11` → `var(--type-xs)`），并新增
+`topems-design/no-numeric-font-size`：
+
+```tsx
+// ✅ 令牌
+<Box sx={{ fontSize: designTokens.typography.fontSize.sm }} />
+// ❌ 规则判红：14 已有等值令牌
+<Box sx={{ fontSize: 14 }} />
+// ✅ recharts 的 tick / label 必须 number，规则在这里放行
+<YAxis tick={{ fontSize: 12 }} />
+// ✅ 没有对应档位的细值放行（10 / 15 / 22 / 26 / 28 / 40 / 64 / 9 / 12.5）
+<Box sx={{ fontSize: 10 }} />
+```
+
+`theme.ts` 的 `typography.fontSize: 14` 是唯一豁免点（MUI 类型只接受 `number`，注释里写明原因）；
+`apps/mobile` 是 React Native，`TextStyle.fontSize` 只吃 `number`，不适用本条。注意 `var(--type-xs..4xl)` 是另一套**紧凑刻度**，只给 CSS module 用，与 `--font-size-*` 同名不同值，
 混用会差 1–2px（前缀是 2026-12-29 从 `--text-*` 改名而来：`--text-*` 现在只表示前景色，
 `topems-design/no-text-font-size` 守着这条边界）：
 

@@ -518,7 +518,14 @@ const DynamicLoaderTab: React.FC = () => {
                       key={mod.id}
                       hover
                     >
-                      <TableCell sx={{ fontFamily: 'monospace', fontSize: 13 }}>{mod.id}</TableCell>
+                      <TableCell
+                        sx={{
+                          fontFamily: 'monospace',
+                          fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+                        }}
+                      >
+                        {mod.id}
+                      </TableCell>
                       <TableCell>{mod.name}</TableCell>
                       <TableCell>
                         <Chip
@@ -527,7 +534,7 @@ const DynamicLoaderTab: React.FC = () => {
                           sx={{
                             bgcolor: statusColors[mod.status],
                             color: 'common.white',
-                            fontSize: 11,
+                            fontSize: 'var(--type-xs)',
                           }}
                         />
                       </TableCell>
@@ -872,7 +879,12 @@ const CrossFrameworkTab: React.FC = () => {
                       key={comp.id}
                       hover
                     >
-                      <TableCell sx={{ fontFamily: 'monospace', fontSize: 13 }}>
+                      <TableCell
+                        sx={{
+                          fontFamily: 'monospace',
+                          fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+                        }}
+                      >
                         {comp.id}
                       </TableCell>
                       <TableCell>
@@ -882,7 +894,7 @@ const CrossFrameworkTab: React.FC = () => {
                           sx={{
                             bgcolor: frameworkColors[comp.framework],
                             color: 'common.white',
-                            fontSize: 11,
+                            fontSize: 'var(--type-xs)',
                           }}
                         />
                       </TableCell>
@@ -1065,14 +1077,28 @@ const DesignSystemTab: React.FC = () => {
                 }}
               >
                 <Typography
-                  sx={{ color: theme.text_colors.primary, fontSize: 14, fontWeight: 600 }}
+                  sx={{
+                    color: theme.text_colors.primary,
+                    fontSize: designTokens.typography.fontSize.sm,
+                    fontWeight: 600,
+                  }}
                 >
                   {i18n.t('microfrontend.runtime_dashboard.k15')}
                 </Typography>
-                <Typography sx={{ color: theme.text_colors.secondary, fontSize: 13 }}>
+                <Typography
+                  sx={{
+                    color: theme.text_colors.secondary,
+                    fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+                  }}
+                >
                   {i18n.t('microfrontend.runtime_dashboard.k16')}
                 </Typography>
-                <Typography sx={{ color: theme.text_colors.disabled, fontSize: 12 }}>
+                <Typography
+                  sx={{
+                    color: theme.text_colors.disabled,
+                    fontSize: designTokens.typography.fontSize.xs,
+                  }}
+                >
                   {i18n.t('microfrontend.runtime_dashboard.k17')}
                 </Typography>
                 <Box sx={{ mt: 1, display: 'flex', gap: 1 }}>
@@ -1198,7 +1224,12 @@ const DesignSystemTab: React.FC = () => {
                     key={token.name}
                     hover
                   >
-                    <TableCell sx={{ fontFamily: 'monospace', fontSize: 12 }}>
+                    <TableCell
+                      sx={{
+                        fontFamily: 'monospace',
+                        fontSize: designTokens.typography.fontSize.xs,
+                      }}
+                    >
                       {token.name}
                     </TableCell>
                     <TableCell>
@@ -1208,8 +1239,15 @@ const DesignSystemTab: React.FC = () => {
                         sx={{ fontSize: 10 }}
                       />
                     </TableCell>
-                    <TableCell sx={{ fontSize: 12 }}>{tokenTypeLabels[token.type]}</TableCell>
-                    <TableCell sx={{ fontFamily: 'monospace', fontSize: 12 }}>
+                    <TableCell sx={{ fontSize: designTokens.typography.fontSize.xs }}>
+                      {tokenTypeLabels[token.type]}
+                    </TableCell>
+                    <TableCell
+                      sx={{
+                        fontFamily: 'monospace',
+                        fontSize: designTokens.typography.fontSize.xs,
+                      }}
+                    >
                       {String(token.value)}
                     </TableCell>
                     <TableCell>
@@ -1238,7 +1276,11 @@ const DesignSystemTab: React.FC = () => {
                       )}
                     </TableCell>
                     <TableCell
-                      sx={{ fontFamily: 'monospace', fontSize: 11, color: 'text.secondary' }}
+                      sx={{
+                        fontFamily: 'monospace',
+                        fontSize: 'var(--type-xs)',
+                        color: 'text.secondary',
+                      }}
                     >
                       {designSystemManager.toCssVarName(token)}
                     </TableCell>
@@ -1267,7 +1309,7 @@ const DesignSystemTab: React.FC = () => {
               p: 2,
               borderRadius: 'var(--radius-md)',
               fontFamily: 'monospace',
-              fontSize: 12,
+              fontSize: designTokens.typography.fontSize.xs,
               maxHeight: 250,
               overflow: 'auto',
             }}
@@ -1511,7 +1553,7 @@ const LifecycleTab: React.FC = () => {
                   sx={{
                     bgcolor: lifecycleStateColors[flow.from],
                     color: 'common.white',
-                    fontSize: 11,
+                    fontSize: 'var(--type-xs)',
                   }}
                 />
                 <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
@@ -1526,7 +1568,7 @@ const LifecycleTab: React.FC = () => {
                   sx={{
                     bgcolor: lifecycleStateColors[flow.to],
                     color: 'common.white',
-                    fontSize: 11,
+                    fontSize: 'var(--type-xs)',
                   }}
                 />
                 {idx < stateFlow.length - 1 && (
@@ -1607,7 +1649,12 @@ const LifecycleTab: React.FC = () => {
                           onClick={() => setSelectedModule(rec.id)}
                           sx={{ cursor: 'pointer' }}
                         >
-                          <TableCell sx={{ fontFamily: 'monospace', fontSize: 13 }}>
+                          <TableCell
+                            sx={{
+                              fontFamily: 'monospace',
+                              fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+                            }}
+                          >
                             {rec.id}
                           </TableCell>
                           <TableCell>{rec.name}</TableCell>
@@ -1618,7 +1665,7 @@ const LifecycleTab: React.FC = () => {
                               sx={{
                                 bgcolor: lifecycleStateColors[rec.state],
                                 color: 'common.white',
-                                fontSize: 11,
+                                fontSize: 'var(--type-xs)',
                               }}
                             />
                           </TableCell>
@@ -1811,10 +1858,15 @@ const LifecycleTab: React.FC = () => {
                       key={idx}
                       hover
                     >
-                      <TableCell sx={{ fontSize: 11, color: 'text.secondary' }}>
+                      <TableCell sx={{ fontSize: 'var(--type-xs)', color: 'text.secondary' }}>
                         {new Date(evt.timestamp).toLocaleTimeString('zh-CN')}
                       </TableCell>
-                      <TableCell sx={{ fontFamily: 'monospace', fontSize: 12 }}>
+                      <TableCell
+                        sx={{
+                          fontFamily: 'monospace',
+                          fontSize: designTokens.typography.fontSize.xs,
+                        }}
+                      >
                         {evt.module_id}
                       </TableCell>
                       <TableCell>
@@ -1826,7 +1878,7 @@ const LifecycleTab: React.FC = () => {
                       </TableCell>
                       <TableCell
                         sx={{
-                          fontSize: 11,
+                          fontSize: 'var(--type-xs)',
                           color: 'text.secondary',
                           maxWidth: 300,
                           overflow: 'hidden',
@@ -1877,7 +1929,7 @@ const StatCard: React.FC<{
           <Typography
             variant='body2'
             color='text.secondary'
-            sx={{ fontSize: 11, mb: 0.5 }}
+            sx={{ fontSize: 'var(--type-xs)', mb: 0.5 }}
           >
             {label}
           </Typography>

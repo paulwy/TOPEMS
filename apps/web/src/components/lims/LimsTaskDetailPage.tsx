@@ -232,7 +232,7 @@ const LimsTaskDetailPage: React.FC = () => {
           >
             <Box
               component={CheckCircle}
-              sx={{ fontSize: 20, color: 'success.700' }}
+              sx={{ fontSize: designTokens.typography.fontSize.xl, color: 'success.700' }}
             />
             {i18n.t('pages.lims_task_detail_page.k2')}
           </Typography>
