@@ -7,6 +7,7 @@ use axum::{
     routing::get,
     Json, Router,
 };
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sqlx::types::Uuid;
 use topems_shared_auth::auth::Claims;
@@ -30,13 +31,16 @@ pub struct CapacityUtilizationItem {
     pub equipment: String,
     pub date: String,
     pub shift: String,
-    pub utilization: f64,
+    /// 列 `mes.capacities.utilization_rate numeric(5,2)`、刻度 0–100；
+    /// 按 §2「列类型优先」以 `Decimal` 读、出网 JSON 字符串。
+    pub utilization: Decimal,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CapacityUtilizationResponse {
     pub heatmap: Vec<CapacityUtilizationItem>,
-    pub avg_utilization: f64,
+    /// 热力点 `utilization` 的算术平均，`Decimal` 域算完 `round_dp(2)`；刻度 0–100。
+    pub avg_utilization: Decimal,
     pub total_equipment: i64,
 }
 
@@ -231,7 +235,7 @@ pub async fn get_capacity_utilization(
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
         return Json(CapacityUtilizationResponse {
             heatmap: vec![],
-            avg_utilization: 0.0,
+            avg_utilization: Decimal::ZERO,
             total_equipment: 0,
         });
     };
@@ -242,19 +246,19 @@ pub async fn get_capacity_utilization(
             error!("建立只读作用域失败: {}", e);
             return Json(CapacityUtilizationResponse {
                 heatmap: vec![],
-                avg_utilization: 0.0,
+                avg_utilization: Decimal::ZERO,
                 total_equipment: 0,
             });
         }
     };
 
-    let result = sqlx::query_as::<_, (String, String, String, Option<f64>)>(
+    let result = sqlx::query_as::<_, (String, String, String, Option<Decimal>)>(
         r#"
         SELECT
             COALESCE(c.work_center_name, '未知') as equipment,
             c.capacity_date::text as date,
             COALESCE(c.shift, '白班') as shift,
-            c.utilization_rate::float8 as utilization
+            c.utilization_rate as utilization
         FROM mes.capacities c
         WHERE c.capacity_date >= CURRENT_DATE - $1 * INTERVAL '1 day'
           AND c.tenant_id = $2::uuid
@@ -276,15 +280,18 @@ pub async fn get_capacity_utilization(
                         equipment,
                         date,
                         shift,
-                        utilization: utilization.unwrap_or(0.0),
+                        utilization: utilization.unwrap_or(Decimal::ZERO),
                     },
                 )
                 .collect();
 
             let avg_utilization = if heatmap.is_empty() {
-                0.0
+                Decimal::ZERO
             } else {
-                heatmap.iter().map(|h| h.utilization).sum::<f64>() / heatmap.len() as f64
+                let sum: Decimal = heatmap.iter().map(|h| h.utilization).sum();
+                sum.checked_div(Decimal::from(heatmap.len()))
+                    .map(|v| v.round_dp(2))
+                    .unwrap_or(Decimal::ZERO)
             };
 
             let total_equipment = heatmap
@@ -303,7 +310,7 @@ pub async fn get_capacity_utilization(
             error!("获取产能利用率失败: {}", e);
             Json(CapacityUtilizationResponse {
                 heatmap: vec![],
-                avg_utilization: 0.0,
+                avg_utilization: Decimal::ZERO,
                 total_equipment: 0,
             })
         }

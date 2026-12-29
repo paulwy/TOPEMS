@@ -7,6 +7,7 @@ use axum::{
     Json, Router,
 };
 use chrono::{DateTime, NaiveDate, Utc};
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use uuid::Uuid;
@@ -44,7 +45,8 @@ pub struct Capacity {
     pub capacity_date: Option<NaiveDate>,
     pub available_hours: Option<f64>,
     pub used_hours: Option<f64>,
-    pub utilization_rate: Option<f64>,
+    /// 列 `numeric(5,2)`、刻度 0–100；按 §2「列类型优先」以 `Decimal` 读、出网 JSON 字符串。
+    pub utilization_rate: Option<Decimal>,
     pub status: Option<String>,
     pub tenant_id: Option<Uuid>,
     pub created_at: Option<DateTime<Utc>>,
@@ -101,9 +103,24 @@ fn can_transition(from: &str, to: &str) -> bool {
     capacity_can_transition(from, to).is_ok()
 }
 
-fn calc_utilization(available: Option<f64>, used: Option<f64>) -> Option<f64> {
+/// 产能利用率（0–100 百分数，字段名带 `_rate` 的刻度）。
+///
+/// `mes.capacities.utilization_rate` 是 `numeric(5,2)`：按
+/// `money-type-convention.md` §2「列类型优先」必须在 `Decimal` 域算完并**以 `Decimal`
+/// 读回**，禁止 `::float8` / `row.get::<f64>` 过渡。入参工时仍是 `f64`（`numeric(10,2)`
+/// 的工时列不在契约强制范围内），在这里一次性转 `Decimal` 后相除，`round_dp(2)` 对齐列精度。
+fn calc_utilization(available: Option<f64>, used: Option<f64>) -> Option<Decimal> {
     match (available, used) {
-        (Some(a), Some(u)) if a > 0.0 => Some((u / a) * 100.0),
+        (Some(a), Some(u)) if a > 0.0 => {
+            let used_dec = Decimal::from_f64_retain(u)?;
+            let available_dec = Decimal::from_f64_retain(a)?;
+            Some(
+                used_dec
+                    .checked_div(available_dec)?
+                    .checked_mul(Decimal::from(100i32))?
+                    .round_dp(2),
+            )
+        }
         _ => None,
     }
 }
@@ -183,7 +200,7 @@ pub async fn list_capacities(
     let result = sqlx::query_as::<_, Capacity>(
         r#"
         SELECT id, work_center_id, work_center_name, capacity_date,
-               available_hours::float8, used_hours::float8, utilization_rate::float8,
+               available_hours::float8, used_hours::float8, utilization_rate,
                status, tenant_id, created_at::timestamptz, updated_at::timestamptz
         FROM mes.capacities
         WHERE tenant_id = $1
@@ -296,7 +313,7 @@ pub async fn get_capacity(
     let result = sqlx::query_as::<_, Capacity>(
         r#"
         SELECT id, work_center_id, work_center_name, capacity_date,
-               available_hours::float8, used_hours::float8, utilization_rate::float8,
+               available_hours::float8, used_hours::float8, utilization_rate,
                status, tenant_id, created_at::timestamptz, updated_at::timestamptz
         FROM mes.capacities
         WHERE id = $1 AND status IN ('available','allocated','consumed','maintenance','released') AND tenant_id = $2
@@ -387,7 +404,7 @@ pub async fn create_capacity(
              used_hours, utilization_rate, status, tenant_id, created_at, updated_at)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         RETURNING id, work_center_id, work_center_name, capacity_date,
-                  available_hours::float8, used_hours::float8, utilization_rate::float8,
+                  available_hours::float8, used_hours::float8, utilization_rate,
                   status, tenant_id, created_at::timestamptz, updated_at::timestamptz
         "#,
     )
@@ -502,7 +519,7 @@ pub async fn update_capacity(
         WHERE id = $8 AND tenant_id = $9
           AND status IN ('available','allocated','consumed','maintenance','released')
         RETURNING id, work_center_id, work_center_name, capacity_date,
-                  available_hours::float8, used_hours::float8, utilization_rate::float8,
+                  available_hours::float8, used_hours::float8, utilization_rate,
                   status, tenant_id, created_at::timestamptz, updated_at::timestamptz
         "#,
     )
@@ -692,7 +709,7 @@ pub async fn allocate_capacity(
             used_hours = $1, utilization_rate = $2, status = 'allocated', updated_at = $3
         WHERE id = $4 AND status = 'available' AND tenant_id = $5
         RETURNING id, work_center_id, work_center_name, capacity_date,
-                  available_hours::float8, used_hours::float8, utilization_rate::float8,
+                  available_hours::float8, used_hours::float8, utilization_rate,
                   status, tenant_id, created_at::timestamptz, updated_at::timestamptz
         "#,
     )
@@ -780,7 +797,7 @@ pub async fn release_capacity(
             used_hours = $1, utilization_rate = $2, status = 'released', updated_at = $3
         WHERE id = $4 AND status = 'allocated' AND tenant_id = $5
         RETURNING id, work_center_id, work_center_name, capacity_date,
-                  available_hours::float8, used_hours::float8, utilization_rate::float8,
+                  available_hours::float8, used_hours::float8, utilization_rate,
                   status, tenant_id, created_at::timestamptz, updated_at::timestamptz
         "#,
     )
@@ -870,7 +887,7 @@ pub async fn maintenance_capacity(
         UPDATE mes.capacities SET status = $1, updated_at = $2
         WHERE id = $3 AND status = ANY($5::text[]) AND tenant_id = $4
         RETURNING id, work_center_id, work_center_name, capacity_date,
-                  available_hours::float8, used_hours::float8, utilization_rate::float8,
+                  available_hours::float8, used_hours::float8, utilization_rate,
                   status, tenant_id, created_at::timestamptz, updated_at::timestamptz
         "#,
     )
@@ -908,11 +925,22 @@ mod tests {
 
     #[test]
     fn test_calc_utilization() {
-        assert_eq!(calc_utilization(Some(100.0), Some(50.0)), Some(50.0));
-        assert_eq!(calc_utilization(Some(100.0), Some(0.0)), Some(0.0));
+        assert_eq!(
+            calc_utilization(Some(100.0), Some(50.0)),
+            Some(Decimal::from(50))
+        );
+        assert_eq!(
+            calc_utilization(Some(100.0), Some(0.0)),
+            Some(Decimal::ZERO)
+        );
         assert_eq!(calc_utilization(Some(0.0), Some(50.0)), None);
         assert_eq!(calc_utilization(None, Some(50.0)), None);
         assert_eq!(calc_utilization(Some(100.0), None), None);
+        // 3 小时 / 8 小时 = 37.5%，列精度 numeric(5,2) ⇒ 保留两位
+        assert_eq!(
+            calc_utilization(Some(8.0), Some(3.0)),
+            Some(Decimal::new(3750, 2))
+        );
     }
 
     #[test]
@@ -1001,7 +1029,7 @@ pub async fn submit_capacity(
             status = 'allocated', updated_at = $1
         WHERE id = $2 AND status = 'available' AND tenant_id = $3
         RETURNING id, work_center_id, work_center_name, capacity_date,
-                  available_hours::float8, used_hours::float8, utilization_rate::float8,
+                  available_hours::float8, used_hours::float8, utilization_rate,
                   status, tenant_id, created_at::timestamptz, updated_at::timestamptz
         "#,
     )
