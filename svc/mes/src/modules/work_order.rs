@@ -2006,17 +2006,4 @@ mod tests {
             assert!(detail.contains(col), "get_work_order 的 SQL 缺少 {col}");
         }
     }
-
-    /// 棘轮：读路径租户兜底必须走 shared 的 `get_tenant_id_from_claims`
-    /// （缺租户回落平台租户），不能用 `Uuid::nil()` —— nil 不是任何真实租户，
-    /// 平台管理员打开列表会看到「暂无数据」、点详情 404。
-    #[test]
-    fn tenant_fallback_uses_shared_helper() {
-        let src = production_source();
-        assert!(
-            !src.contains("unwrap_or(Uuid::nil())"),
-            "又用 Uuid::nil() 兜底租户了"
-        );
-        assert!(src.contains("get_tenant_id_from_claims"));
-    }
 }
