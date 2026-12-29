@@ -457,18 +457,27 @@ grep -rn 'gh cache\|gh api' .github/workflows/ci.yml   # 例：gh CLI 无先例 
 | `openapi-spec-gate` | ci-heavy | `docs/api/**`、Rust 路由注解（`svc/**`）、`scripts/ci/spec-*.mjs`、`scripts/ci/check-openapi-aggregated.cjs` | `ops/**`、`scripts/pr-*.sh`、`scripts/release/*`、`deploy/docker/**` |
 | `openapi-ast-gate` | ci.yml | 同上（AST 侧） + `docs_contract` | 同上 |
 | `runtime-sql-contract-gate` | ci-heavy | `svc/**/*.sql` 与内嵌 SQL、`scripts/dev/check-runtime-sql-contract.py`、`scripts/ci/init-test-db.sh` | 同上 |
-| `migration-test` | ci-heavy | `database/migrations/**`、`database/migration_manifest.yaml`、`scripts/check-migrations*.mjs`、`scripts/ci/check-{migration-archive,manifest-yaml,directed-migrations}.*` | 同上 |
+| `migration-test` | ci-heavy | `database/migrations/**`、`database/migration_manifest.yaml`、`scripts/check-migrations*.mjs`、`scripts/check-migration-names.mjs`、`scripts/audit_permission_codes.py`、`scripts/migration/*.sh`、`scripts/ci/check-{migration-archive,manifest-yaml,directed-migrations}.*` | 同上 |
 | `rust-audit` / `cargo-deny` | ci-heavy | `Cargo.lock`、`Cargo.toml`（workspace）、`deny.toml`、`rust-toolchain*`、`.cargo/**` | `scripts/ci/**` 的其余部分、前端、docs |
 | `rust-smoke` / `cargo-check` / `rust-test` / `db-tests` | ci-heavy | Rust 源码与 `Cargo.*`，`rust_policy` 那一维不参与（改 `deny.toml` 不该点亮 75 分钟编译） | 前端、docs、`ops/**` |
+| `hrm-setup-smoke` | ci-heavy | `scripts/hrm_setup_smoke.py` + HRM 侧路由 —— **这个脚本不在任何 filters 覆盖里**（该作业的 `if` 只认 `hrm` 维度，改脚本不触发），改它必须手跑一次 | — |
+| `mes-online-check` | ci-heavy | `scripts/mes_guard.sh` —— **不在任何 filters 覆盖里**（只在 `schedule` / `workflow_dispatch` 跑，PR 路径上不存在误跑成本，故本批不收） | — |
 
 维护方式：新增一条门禁脚本时，先在上面这张表里找到它属于哪一行；表里没有的输入就是「不该点亮」的。
 
-`gate_scripts` 只收 `scripts/ci/**` + `.github/workflows/**` + `.github/actions/**` 三类。不在
-`scripts/ci/` 下的历史门禁脚本（如 `scripts/check-migrations.mjs`、`scripts/check-migration-names.mjs`）
-由各作业自己的专用维度覆盖——`migration` 过滤器里已经显式写了 `scripts/check-migrat*`，
-`docs_contract` 覆盖 `docs/api/**`。**新增这类脚本必须同时往对应过滤器里加一条**，否则改它不会
-点亮那个门（收窄前是靠 `ci` 兜底才碰巧覆盖到的）。这也是这张表要逐行写清输入的原因：靠 `ci` 兜底
-等于把全部长跑门都点亮一遍，靠记忆补过滤器则一定漏。
+`gate_scripts` 收的是**「各门自己实跑的东西」**，现在共 5 类：`scripts/ci/**`（整目录）、
+`scripts/check-*.mjs`、`scripts/audit_permission_codes.py`、`scripts/migration/**`、
+`scripts/dev/check-runtime-sql-contract.py`，外加 `.github/workflows/**` 与 `.github/actions/**`。
+其中几条是被 2026-12-28 的评审阻断补进来的：runtime SQL 门实跑
+`scripts/dev/check-runtime-sql-contract.py`、migration 门实跑 `scripts/check-migrations.mjs`、
+`scripts/check-migration-names.mjs`、`scripts/audit_permission_codes.py`、`scripts/migration/*.sh`
+——收窄前靠 `ci`= `scripts/**` 兜底覆盖，收窄后不收 = 「把 checker 改弱」可以静默合入。
+
+这条口径不再靠人记：`scripts/ci/check-workflow-filter-parity.py --check` 除了比对两份
+`gate_scripts` 是否逐条一致，还会**从每个引用 `gate_scripts` 的作业里取它实跑的 `scripts/*` 路径**，
+逐条对照过滤器，漏一条就 FAIL；同时要求 `scripts/ci/**` 必须是整目录条目（不许拆成名单，
+否则以后新增脚本又回到漏枚举）。新增门禁脚本时只要把路径写进某个门作业的 `steps`，这条判据就会
+替你把「过滤器没收」这件事拦在 pre-push / CI。
 
 **数字自查**（改完 `ci.yml` 跑一遍，输出必须与 §3/§4/§6 的清单逐行对上）：
 

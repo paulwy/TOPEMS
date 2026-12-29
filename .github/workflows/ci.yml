@@ -368,6 +368,18 @@ jobs:
             # 与定义这些门 workflow。scripts/** 其余部分（pr-*.sh、运维 .sh）不影响契约门结论。
             gate_scripts:
               - 'scripts/ci/**'
+              # 门禁**实跑**的脚本不一定都在 scripts/ci 下（2026-12-28 #2309 评审阻断）：
+              # runtime SQL 门跑 scripts/dev/check-runtime-sql-contract.py，migration 门跑
+              # scripts/check-migrations.mjs / check-migration-names.mjs /
+              # scripts/audit_permission_codes.py / scripts/migration/*.sh。
+              # 收窄前 `ci`=scripts/** 覆盖了它们，收窄后不覆盖 = 「把 checker 改弱」可以静默合入。
+              # 下面这几条就是那批真输入；漏一条会被
+              # `scripts/ci/check-workflow-filter-parity.py --check` 的「门 × 真输入」判据当场拦下
+              # （它从各门作业的 steps 里取 scripts 路径，逐条对照本过滤器）。
+              - 'scripts/check-*.mjs'
+              - 'scripts/audit_permission_codes.py'
+              - 'scripts/migration/**'
+              - 'scripts/dev/check-runtime-sql-contract.py'
               # 所有 workflow 都算门禁定义：openapi-aggregated.yml 等也实跑 scripts/ci 下的棘轮脚本
               - '.github/workflows/**'
               # 门禁运行底座：setup-rust 等 composite action 决定门禁作业的工具链与缓存，

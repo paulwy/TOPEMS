@@ -347,6 +347,18 @@ jobs:
             # 「还没省下来」而不是「少跑了」，方向安全。
             gate_scripts:
               - 'scripts/ci/**'
+              # 门禁**实跑**的脚本不一定都在 scripts/ci 下（2026-12-28 #2309 评审阻断）：
+              # runtime SQL 门跑 scripts/dev/check-runtime-sql-contract.py，migration 门跑
+              # scripts/check-migrations.mjs / check-migration-names.mjs /
+              # scripts/audit_permission_codes.py / scripts/migration/*.sh。
+              # 收窄前 `ci`=scripts/** 覆盖了它们，收窄后不覆盖 = 「把 checker 改弱」可以静默合入。
+              # 下面这几条就是那批真输入；漏一条会被
+              # `scripts/ci/check-workflow-filter-parity.py --check` 的「门 × 真输入」判据当场拦下
+              # （它从各门作业的 steps 里取 scripts 路径，逐条对照本过滤器）。
+              - 'scripts/check-*.mjs'
+              - 'scripts/audit_permission_codes.py'
+              - 'scripts/migration/**'
+              - 'scripts/dev/check-runtime-sql-contract.py'
               - '.github/workflows/**'
               - '.github/actions/**'
             # 依赖策略 + 门禁定义：改 deny.toml 必须重跑 cargo-deny 与 cargo-audit，但不该点亮整条
@@ -2268,7 +2280,6 @@ jobs:
           # 所以本批不把它们并进 gate_scripts / rust_policy（评审建议 1：不是漏改，是有意的）。
           RUST_OR_CI=false; { [ "$RUST_CHANGED" = "true" ] || [ "$CI_CHANGED" = "true" ]; } && RUST_OR_CI=true
           RUST_OR_MIG=false; { [ "$RUST_CHANGED" = "true" ] || [ "$MIG_CHANGED" = "true" ]; } && RUST_OR_MIG=true
-          RUST_DOCS_CI=false; { [ "$RUST_CHANGED" = "true" ] || [ "$DOCS_CHANGED" = "true" ] || [ "$CI_CHANGED" = "true" ]; } && RUST_DOCS_CI=true
           # [2026-12-27] 与各作业 if 一一对应：安全门只看 Rust 依赖策略，契约/SQL/迁移门只看门禁脚本。
           RUST_OR_POLICY=false; { [ "$RUST_CHANGED" = "true" ] || [ "$POLICY_CHANGED" = "true" ]; } && RUST_OR_POLICY=true
           RUST_OR_GATE=false;   { [ "$RUST_CHANGED" = "true" ] || [ "$GATE_CHANGED" = "true" ]; } && RUST_OR_GATE=true

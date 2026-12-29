@@ -20,13 +20,26 @@ review 与 Gate ST 兜。另外，条目里出现 `!` 否定模式时会额外�
 `predicate-quantifier: some` 下「全量 + !」失效（实测记录见 `ci-heavy.yml` 的 docs_contract 段），
 否定条目写进去等于没写，这里把它当可疑而非错误。
 
+判据二：「门 × 真输入」全覆盖
+----------------------------
+只比两份定义是否一致，防不住「两侧一起漏」——2026-12-28 的评审阻断就是这种：
+`gate_scripts` 收 `scripts/ci/**`，而 runtime SQL 门实跑的是
+`scripts/dev/check-runtime-sql-contract.py`、migration 门实跑 `scripts/check-migrations.mjs` 等，
+收窄后这些路径不在任何参与 `if` 的维度里，改 checker 不会触发 → 「把门禁改弱」可以静默合入。
+
+所以第二条判据从 workflow 自己取事实，不另外维护一份名单：切出 `jobs:` 下的作业块，取其中
+引用了 `gate_scripts` 且有 `if:` 的作业，扫它们 `steps` 里出现的 `scripts/*.py|sh|mjs|cjs|js|ts`
+路径（注释行不计），逐条要求被本文件的 `gate_scripts` 条目覆盖。另外要求
+`scripts/ci/**` 必须作为**整目录条目**存在：拆成逐条名单就等于回到「漏枚举就是漏检」。
+新增门禁脚本只要写进某个门作业的 `steps`，这条判据就会替你把「过滤器没收」拦下来。
+
 用法::
 
-    python3 scripts/ci/check-workflow-filter-parity.py            # 打印两份定义
-    python3 scripts/ci/check-workflow-filter-parity.py --check    # 不一致即 FAIL（退出码 1）
-    python3 scripts/ci/check-workflow-filter-parity.py --selftest # 反证判据本身
+    python3 scripts/ci/check-workflow-filter-parity.py            # 打印两份定义 + 覆盖报告
+    python3 scripts/ci/check-workflow-filter-parity.py --check    # 任一判据不过即 FAIL（退出码 1）
+    python3 scripts/ci/check-workflow-filter-parity.py --selftest # 反证两条判据本身
 
-退出码：0 一致 / 1 不一致 / 2 读不到定义（解析失败也算 2——不能「解析不出来就当一致」）。
+退出码：0 通过 / 1 不一致（含覆盖漏点） / 2 读不到定义（解析失败也算 2——不能「解析不出来就当一致」）。
 """
 
 from __future__ import annotations
@@ -136,6 +149,122 @@ def compare(files: list[str], name: str) -> tuple[bool, str]:
     return ok, "\n".join(report)
 
 
+def _strip_filters_block(text: str) -> str:
+    """把 `filters: |` 块整段抹掉：那里写的是过滤器定义本身，不是门禁作业的 run 内容。"""
+    out: list[str] = []
+    in_block = False
+    base = 0
+    for line in text.splitlines():
+        if not in_block and re.match(r"^\s*filters:\s*\|", line):
+            in_block = True
+            base = len(line) - len(line.lstrip())
+            continue
+        if in_block:
+            if not line.strip():
+                continue
+            indent = len(line) - len(line.lstrip())
+            if indent <= base:
+                in_block = False
+            else:
+                continue
+        out.append(line)
+    return "\n".join(out)
+
+
+def job_blocks(path: str) -> dict[str, str]:
+    """按 `jobs:` 下 2 空格缩进的键切作业块（不依赖 PyYAML）。"""
+    with open(path, encoding="utf-8") as fh:
+        lines = fh.read().splitlines()
+
+    start = None
+    for i, line in enumerate(lines):
+        if re.match(r"^jobs:\s*$", line):
+            start = i + 1
+            break
+    if start is None:
+        raise ValueError(f"{path}: 找不到 `jobs:` 顶层键")
+
+    idx = [i for i in range(start, len(lines)) if re.match(r"^  [A-Za-z0-9_.\-]+:\s*$", lines[i])]
+    if not idx:
+        raise ValueError(f"{path}: `jobs:` 下没有任何作业")
+    out: dict[str, str] = {}
+    for k, i in enumerate(idx):
+        end = idx[k + 1] if k + 1 < len(idx) else len(lines)
+        out[lines[i].strip()[:-1]] = _strip_filters_block("\n".join(lines[i:end]))
+    return out
+
+
+# 门禁作业实跑的脚本：`python3 scripts/dev/x.py`、`bash scripts/migration/y.sh`、`node scripts/z.mjs`…
+GATE_SCRIPT_RE = re.compile(r"scripts/[A-Za-z0-9_.\-/]+\.(?:py|sh|mjs|cjs|js|ts)")
+WHOLE_DIR_ENTRY = "scripts/ci/**"
+
+
+def glob_to_re(pat: str) -> str:
+    """把 dorny 风格 glob 转成正则：`**` 跨目录，`*`/`?` 不跨 `/`。"""
+    out = []
+    i = 0
+    while i < len(pat):
+        if pat.startswith("**", i):
+            out.append(".*")
+            i += 2
+        elif pat[i] == "*":
+            out.append("[^/]*")
+            i += 1
+        elif pat[i] == "?":
+            out.append("[^/]")
+            i += 1
+        else:
+            out.append(re.escape(pat[i]))
+            i += 1
+    return "".join(out)
+
+
+def gate_inputs(path: str) -> dict[str, list[str]]:
+    """取「参与 gate_scripts 判定的作业」各自实跑的 scripts 路径。
+
+    判据只看作业块里是否引用 `gate_scripts` 这一维——`changes` 作业只是产出该维度，
+    它的 filters 块已被抹掉，不会把条目自己算成输入。
+    """
+    out: dict[str, list[str]] = {}
+    for name, body in job_blocks(path).items():
+        if "gate_scripts" not in body:
+            continue
+        if not re.search(r"^\s*if:", body, re.MULTILINE):
+            # 没有 if 的作业 unconditional 跑，不需要这一维兜
+            continue
+        found = set()
+        for line in body.splitlines():
+            if line.strip().startswith("#"):
+                continue
+            found.update(GATE_SCRIPT_RE.findall(line))
+        out[name] = sorted(found)
+    return out
+
+
+def coverage(files: list[str], name: str = DEFAULT_FILTER) -> tuple[bool, str]:
+    """每个门禁作业实跑的 scripts 路径都必须被同名过滤器的条目覆盖。"""
+    ok = True
+    report: list[str] = []
+    for path in files:
+        try:
+            pats = filters_block(path)[name]
+            jobs = gate_inputs(path)
+        except (OSError, ValueError) as exc:
+            return False, f"解析失败：{exc}"
+        if WHOLE_DIR_ENTRY not in pats:
+            ok = False
+            report.append(f"  - {path}: `{name}` 缺整目录条目 `{WHOLE_DIR_ENTRY}`（不许拆成名单）")
+        regs = [re.compile("^" + glob_to_re(p) + "$") for p in pats if not p.startswith("!")]
+        for job in sorted(jobs):
+            missing = [f for f in jobs[job] if not any(r.match(f) for r in regs)]
+            if missing:
+                ok = False
+                report.append(f"  - {path} / {job}: 实跑但过滤器不覆盖 -> {', '.join(missing)}")
+        report.insert(0, f"{path}: {len(jobs)} 个门禁作业，实跑脚本 {sum(len(v) for v in jobs.values())} 处")
+    report.append("门 × 真输入 全覆盖" if ok else "门 × 真输入 有漏点（改 checker 会静默不触发）")
+    return ok, "\n".join(report)
+
+
 def selftest() -> int:
     """反证判据：一致 / 只差一条 / 只差注释 / 缺过滤器 / 缺块，五种情形各一条。"""
 
@@ -200,12 +329,49 @@ def selftest() -> int:
         fails += 1
         print("  [FAIL] 缺 filters 块却判一致")
 
+    # 覆盖判据（门 × 真输入）三条反证：漏覆盖 / 覆盖 / 拆掉整目录条目。
+    cov_cases = [
+        (
+            "门实跑 scripts/dev 但过滤器不覆盖 -> 不一致",
+            False,
+            "            gate_scripts:\n              - 'scripts/ci/**'\n",
+            "  runtime-sql-contract-gate:\n    if: needs.changes.outputs.gate_scripts == 'true'\n"
+            "    steps:\n      - run: python3 scripts/dev/check-runtime-sql-contract.py\n",
+        ),
+        (
+            "门实跑 scripts/dev 且过滤器覆盖 -> 通过",
+            True,
+            "            gate_scripts:\n              - 'scripts/ci/**'\n"
+            "              - 'scripts/dev/check-runtime-sql-contract.py'\n",
+            "  runtime-sql-contract-gate:\n    if: needs.changes.outputs.gate_scripts == 'true'\n"
+            "    steps:\n      - run: python3 scripts/dev/check-runtime-sql-contract.py\n",
+        ),
+        (
+            "整目录条目被拆成名单 -> 不一致",
+            False,
+            "            gate_scripts:\n              - 'scripts/ci/check-a.py'\n",
+            "  runtime-sql-contract-gate:\n    if: needs.changes.outputs.gate_scripts == 'true'\n"
+            "    steps:\n      - run: python3 scripts/ci/check-a.py\n",
+        ),
+    ]
+    for cname, want_ok, block, jobs_body in cov_cases:
+        with tempfile.TemporaryDirectory() as tmp:
+            pc = f"{tmp}/c.yml"
+            with open(pc, "w", encoding="utf-8") as fh:
+                fh.write(
+                    "name: x\non: push\njobs:\n  changes:\n    steps:\n"
+                    "      - uses: dorny/paths-filter@v4\n        with:\n"
+                    "          filters: |\n" + block + jobs_body
+                )
+            got_ok, _ = coverage([pc])
+        if got_ok == want_ok:
+            print(f"  [ok]   {cname}")
+        else:
+            fails += 1
+            print(f"  [FAIL] {cname}（want {'一致' if want_ok else '不一致'}）")
+        cases.append((cname, want_ok, block, jobs_body))
+
     total = len(cases) + 1
-    if fails:
-        print(f"[filter-parity] SELFTEST FAIL：{fails}/{total} 例不符")
-        return 1
-    print(f"[filter-parity] SELFTEST PASS：{total} 例")
-    return 0
 
 
 def main(argv: list[str]) -> int:
@@ -219,8 +385,10 @@ def main(argv: list[str]) -> int:
     files = args or DEFAULT_FILES
     ok, report = compare(files, name)
     print(report)
+    cov_ok, cov_report = coverage(files, name)
+    print(cov_report)
     if "--check" in flags:
-        return 0 if ok else 1
+        return 0 if (ok and cov_ok) else 1
     return 0
 
 
