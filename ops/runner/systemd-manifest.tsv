@@ -57,9 +57,7 @@ topems-opt.service	WS04	18b8d399f998e92d59442ad93f7b923261fbf36a5cfb3ec2aeaccb1e
 ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3c9b1a95d1580a834eb826	ops/runner/ws07-worker-stall-watch.service
 /home/tykj/.local/bin/topems-lane-reconcile.sh	WS04,WS09	4dde884d7e3c510cd357e24a6fd8df6acee1f9f04a2a5d7c13226f4d43a8a765	ops/runner/lane-reconcile.sh
 /home/tykj/.local/bin/topems-log-archive.sh	WS04	2248f11830ae9dc4ba414206957642b3a5ab1f69139aba208a4664ae8a05a7d2	ops/runner/topems-log-archive.sh
-/home/tykj/bin/opt-loop.sh	WS04	9c40129558c8b72905e31e1422831c5400794da5e1fe964134f6b547941b4d04	ops/runner/opt-loop.sh
-/home/tykj/bin/topems-flap-watch.sh	WS04	37362393aabe94067ab7bd20e83cafcb03a0b65051c0819c768a1ccfccd9a95e	ops/runner/topems-flap-watch.sh
-/opt/gh/actions-janitor.sh	WS04,WS09	a468c6dd977d653bd0e46c69b4bb7deabfd04cb0fdcdac3eeb8168c5a9546035	ops/runner/actions-janitor.sh
+/opt/gh/actions-janitor.sh	WS04,WS09	2dc5935b80bd74f2bf1c4fdefa5876b1f70089d92a0962b2cc0522d224b6c8f9	ops/runner/actions-janitor.sh
 /usr/local/bin/ci-auto-rerun.py	WS04	1b4a931e2c215ae4eebc71233ff9f5707e1d3d59cd3621db44ebd70e51b8bfc0	ops/runner/ci-auto-rerun.py
 /usr/local/bin/ci-image-prewarm.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	142e137db0fd8a284a830057c3395100ab73fde4f1125e275d69115956f112d8	ops/runner/ci-image-prewarm.sh
 /usr/local/bin/ci-watch-snapshot.sh	WS04	1369e02d968aee8631adda6a7bfb3629aa0e05d6f8963514ca7991c5613227a6	ops/runner/ci-watch-snapshot.sh
@@ -121,6 +119,7 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 # 同时修掉 --local 退出码漏算 UNREAD（文件在但取不到指纹时静默通过）。
 /usr/local/bin/systemd-drift.sh	all	6d936670fdbe7f42a91191988c79cae9791dd41c86d16f52f852ca4bfe6c1dd8	ops/runner/systemd-drift.sh
 /usr/local/bin/systemd-apply.sh	all	8855e8dc355f2d3db5a414273581dfaf9dbefc61623320db9241c7a4f2941d21	ops/runner/systemd-apply.sh
+/usr/local/bin/manifest-distribute.sh	all	90e77f2667730b6abfea64f2326f59ca5e249d8d98d83a84b8044853378762dc	ops/runner/manifest-distribute.sh
 /mnt/c/ProgramData/topems/bin/wsl-keepalive.cmd	all	c65a744ee04b98f3e244dfe6b0c854f16b7cde4bd537cdbe902ed4cc4e58bb74	ops/runner/windows/shared/wsl-keepalive.cmd
 /mnt/c/ProgramData/topems/bin/wsl-keepalive-run.cmd	WS01,WS06,WS08,WS10	9ad4ffdf36c6ef413e8856ae7f416727d575fdcb631c759451a029ee7055d431	ops/runner/windows/shared/wsl-keepalive-run.cmd
 /mnt/c/ProgramData/topems/bin/wsl-idle-reload.ps1	WS03,WS04,WS07,WS08,WS10	1603591f84a1fdca903816dc7c9d2ccb127f6b5f27afe12f6b61fc5418578e10	ops/runner/windows/shared/wsl-idle-reload.ps1
