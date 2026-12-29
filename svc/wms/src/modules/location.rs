@@ -12,9 +12,10 @@ use uuid::Uuid;
 
 use crate::models::{CreateLocationRequest, Location, UpdateLocationRequest};
 use crate::modules::audit::log_audit_event;
-use crate::modules::location_status::LocationStatus;
+use crate::modules::location_status::{readable_values, LocationStatus};
 use crate::modules::ApiState;
 use crate::shared::permission::{check_permission, ModulePermission};
+use crate::shared::scope::tenant_of;
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
@@ -69,6 +70,51 @@ where
         .route("/locations/batch-delete", post(batch_delete_locations))
 }
 
+/// 批量写入条数上限，与其它 WMS 批量接口保持一致。
+const MAX_BATCH_ITEMS: usize = 500;
+
+/// 容量入参校验：必须有限且非负。
+fn validate_capacity(capacity: Option<f64>) -> Result<(), String> {
+    if let Some(capacity) = capacity {
+        if !capacity.is_finite() || capacity < 0.0 {
+            return Err("库位容量必须为非负数".to_string());
+        }
+    }
+    Ok(())
+}
+
+/// 库位编码与容量入参校验。
+fn validate_location_input(code: &str, capacity: Option<f64>) -> Result<(), String> {
+    if code.trim().is_empty() {
+        return Err("库位编码不能为空".to_string());
+    }
+    validate_capacity(capacity)
+}
+
+/// 仓库归属校验：仓库必须存在、未软删且属于当前租户。
+///
+/// `wms.locations.warehouse_id` 上没有外键，不校验就能挂到别的租户或不存在的仓库上。
+async fn ensure_warehouse_owned(
+    conn: &mut sqlx::PgConnection,
+    tenant: Uuid,
+    warehouse_id: Uuid,
+) -> Result<(), String> {
+    let exists = sqlx::query_scalar::<_, bool>(only_own_schema_query!(
+        "wms",
+        "SELECT EXISTS(SELECT 1 FROM wms.warehouses WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid)"
+    ))
+    .bind(warehouse_id)
+    .bind(tenant)
+    .fetch_one(conn)
+    .await
+    .map_err(|e| format!("校验仓库归属失败: {e}"))?;
+    if exists {
+        Ok(())
+    } else {
+        Err("仓库不存在或不属于当前租户".to_string())
+    }
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:location:read"])),
@@ -79,6 +125,7 @@ where
 pub async fn list_locations(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Query(params): Query<LocationPaginationParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
@@ -91,45 +138,77 @@ pub async fn list_locations(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
 
+    // wms.locations 上没有 zone_id / storage_type 列，静默忽略会让前端筛选「看起来生效」。
+    if params
+        .zone_id
+        .as_deref()
+        .is_some_and(|value| !value.trim().is_empty())
+        || params
+            .storage_type
+            .as_deref()
+            .is_some_and(|value| !value.trim().is_empty())
+    {
+        return ApiResponse::bad_request("暂不支持按 zone_id / storage_type 过滤库位");
+    }
     let search_pattern = params.search.as_deref().map(|s| format!("%{}%", s));
-    let status_filter = match params.status.as_deref() {
+    let status_filter: Option<Vec<String>> = match params.status.as_deref() {
         Some(raw) if raw != "all" && !raw.trim().is_empty() => {
-            match LocationStatus::from_read_str(raw) {
-                Ok(status) => Some(status.as_db_str()),
+            match LocationStatus::from_read_str(raw.trim()) {
+                Ok(status) => Some(status.read_values_owned()),
                 Err(msg) => return ApiResponse::bad_request(&msg),
             }
         }
         _ => None,
     };
-    let canonical_statuses: Vec<String> = LocationStatus::DB_VALUES
-        .iter()
-        .map(|value| (*value).to_string())
-        .collect();
-    let warehouse_id = params.warehouse_id.and_then(|s| Uuid::parse_str(&s).ok());
+    // 读侧接受规范值与历史别名，否则旧行在列表里查不到也改不了。
+    let readable_statuses: Vec<String> = readable_values();
+    let location_type = params
+        .location_type
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let is_active = params.isactive;
+    let warehouse_id: Option<Uuid> = match params.warehouse_id.as_deref() {
+        Some(raw) if !raw.trim().is_empty() => match Uuid::parse_str(raw.trim()) {
+            Ok(id) => Some(id),
+            Err(_) => return ApiResponse::bad_request("无效的仓库ID"),
+        },
+        _ => None,
+    };
 
     let result = sqlx::query_as::<_, Location>(
         only_own_schema_query!("wms", r#"
         SELECT id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, warehouse_id, location_code AS code, location_name AS name, location_type AS type, capacity::float8 AS capacity, status, created_at, updated_at
         FROM wms.locations
         WHERE ($1::text IS NULL OR location_name ILIKE $1 OR location_code ILIKE $1)
-          AND ($2::text IS NULL OR status = $2)
+          AND ($2::text[] IS NULL OR status = ANY($2))
           AND ($3::uuid IS NULL OR warehouse_id = $3)
           AND status = ANY($6::text[])
+          AND ($8::text IS NULL OR location_type = $8)
+          AND ($9::boolean IS NULL OR COALESCE(is_active, true) = $9)
           AND deleted_at IS NULL
+          AND tenant_id = $7::uuid
         ORDER BY created_at DESC
         LIMIT $4 OFFSET $5
         "#),
     )
     .bind(&search_pattern)
-    .bind(status_filter)
+    .bind(&status_filter)
     .bind(warehouse_id)
     .bind(page_size)
     .bind(offset)
-    .bind(&canonical_statuses)
+    .bind(&readable_statuses)
+    .bind(tenant)
+    .bind(location_type)
+    .bind(is_active)
     .fetch_all(&mut **txn)
     .await;
 
@@ -140,19 +219,33 @@ pub async fn list_locations(
                 r#"
                 SELECT COUNT(*) FROM wms.locations
                 WHERE deleted_at IS NULL AND ($1::text IS NULL OR location_name ILIKE $1 OR location_code ILIKE $1)
-                  AND ($2::text IS NULL OR status = $2)
+                  AND ($2::text[] IS NULL OR status = ANY($2))
                   AND ($3::uuid IS NULL OR warehouse_id = $3)
                   AND status = ANY($4::text[])
+                  AND ($5::text IS NULL OR location_type = $5)
+                  AND ($6::boolean IS NULL OR COALESCE(is_active, true) = $6)
+                  AND tenant_id = $7::uuid
                 "#
             ))
             .bind(&search_pattern)
-            .bind(status_filter)
+            .bind(&status_filter)
             .bind(warehouse_id)
-            .bind(&canonical_statuses)
+            .bind(&readable_statuses)
+            .bind(location_type)
+            .bind(is_active)
+            .bind(tenant)
             .fetch_one(&mut **txn)
             .await;
 
-            let total = count_result.unwrap_or(0);
+            let total = match count_result {
+                Ok(total) => total,
+                Err(e) => {
+                    tracing::error!("统计库位总数失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "统计库位总数失败".to_string(),
+                    ));
+                }
+            };
 
             ApiResponse::success(
                 serde_json::json!({
@@ -203,15 +296,19 @@ pub async fn create_location(
     let id = Uuid::new_v4();
     let now = Utc::now();
 
-    // 租户绑定对齐新惯例：超管→SQL NULL（公共行），普通用户→claims.tenant_id。
-    let tenant_id: Option<Uuid> = match claims
-        .tenant_id
-        .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok())
-    {
-        Some(t) => Some(t),
-        None => return ApiResponse::bad_request("缺少租户上下文（超管需携带 x-tenant-id）"),
+    // 租户一律来自 tenant_of：超管必须显式携带 x-tenant-id，绝不落 NULL 公共行。
+    let tenant_id: Uuid = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
+    if let Err(msg) = validate_location_input(&req.code, req.capacity) {
+        return ApiResponse::bad_request(&msg);
+    }
+    if let Some(warehouse_id) = req.warehouse_id {
+        if let Err(msg) = ensure_warehouse_owned(&mut **txn, tenant_id, warehouse_id).await {
+            return ApiResponse::bad_request(&msg);
+        }
+    }
 
     let result = sqlx::query_as::<_, Location>(
         only_own_schema_query!("wms", r#"
@@ -294,6 +391,7 @@ pub async fn create_location(
 pub async fn get_location(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<Location> {
@@ -314,18 +412,20 @@ pub async fn get_location(
         }
     };
 
-    let canonical_statuses: Vec<String> = LocationStatus::DB_VALUES
-        .iter()
-        .map(|value| (*value).to_string())
-        .collect();
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+    let readable_statuses: Vec<String> = readable_values();
     let result = sqlx::query_as::<_, Location>(
         only_own_schema_query!("wms", r#"
         SELECT id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, warehouse_id, location_code AS code, location_name AS name, location_type AS type, capacity::float8 AS capacity, status, created_at, updated_at
-        FROM wms.locations WHERE id = $1 AND status = ANY($2::text[]) AND deleted_at IS NULL
+        FROM wms.locations WHERE id = $1 AND status = ANY($2::text[]) AND deleted_at IS NULL AND tenant_id = $3::uuid
         "#),
     )
     .bind(location_id)
-    .bind(&canonical_statuses)
+    .bind(&readable_statuses)
+    .bind(tenant)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -378,18 +478,51 @@ pub async fn update_location(
     };
 
     let request_data = serde_json::to_value(&req).ok();
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+    if let Some(code) = req.code.as_deref() {
+        if code.trim().is_empty() {
+            return ApiResponse::bad_request("库位编码不能为空");
+        }
+    }
+    if let Err(msg) = validate_capacity(req.capacity) {
+        return ApiResponse::bad_request(&msg);
+    }
+    if let Some(warehouse_id) = req.warehouse_id {
+        if let Err(msg) = ensure_warehouse_owned(&mut **txn, tenant, warehouse_id).await {
+            return ApiResponse::bad_request(&msg);
+        }
+    }
+    // 容量下调到低于在库数量会让 current_quantity > capacity，先拦在入口。
+    if let Some(capacity) = req.capacity {
+        let current_quantity = sqlx::query_scalar::<_, f64>(only_own_schema_query!(
+            "wms",
+            "SELECT COALESCE(current_quantity, 0)::float8 FROM wms.locations WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
+        ))
+        .bind(location_id)
+        .bind(tenant)
+        .fetch_optional(&mut **txn)
+        .await;
+        match current_quantity {
+            Ok(Some(current)) if current > capacity => {
+                return ApiResponse::bad_request("库位容量不能小于当前库存数量");
+            }
+            Ok(_) => {}
+            Err(e) => return ApiResponse::from(TopemsError::internal("查询库位库存失败", e)),
+        }
+    }
 
-    let canonical_statuses: Vec<String> = LocationStatus::DB_VALUES
-        .iter()
-        .map(|value| (*value).to_string())
-        .collect();
+    let readable_statuses: Vec<String> = readable_values();
     let existing = sqlx::query_as::<_, Location>(
         only_own_schema_query!("wms", r#"
-        SELECT id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, warehouse_id, location_code AS code, location_name AS name, location_type AS type, capacity::float8 AS capacity, status, created_at, updated_at FROM wms.locations WHERE deleted_at IS NULL AND id = $1 AND status = ANY($2::text[])
+        SELECT id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, warehouse_id, location_code AS code, location_name AS name, location_type AS type, capacity::float8 AS capacity, status, created_at, updated_at FROM wms.locations WHERE deleted_at IS NULL AND id = $1 AND status = ANY($2::text[]) AND tenant_id = $3::uuid
         "#),
     )
     .bind(location_id)
-    .bind(&canonical_statuses)
+    .bind(&readable_statuses)
+    .bind(tenant)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -406,7 +539,8 @@ pub async fn update_location(
     let name = req.name.or(existing.name);
     let r#type = req.r#type.or(existing.r#type);
     let capacity = req.capacity.or(existing.capacity);
-    let current_status = match LocationStatus::from_db_str(&existing.status) {
+    // 旧行可能存的是历史别名（empty / partially_filled），读侧按别名归一，写侧仍只落规范值。
+    let current_status = match LocationStatus::from_read_str(&existing.status) {
         Ok(status) => status,
         Err(msg) => return ApiResponse::bad_request(&msg),
     };
@@ -418,15 +552,16 @@ pub async fn update_location(
         None => current_status,
     };
     let status = requested_status.as_db_str().to_string();
-    let previous_status = current_status.as_db_str().to_string();
+    // 乐观锁条件用库里原值，否则别名行永远匹配不上、更新恒 conflict。
+    let previous_status = existing.status.clone();
     let now = Utc::now();
 
     let result = sqlx::query_as::<_, Location>(
         only_own_schema_query!("wms", r#"
         UPDATE wms.locations SET
-            warehouse_id = $2, location_code = $3, location_name = $4, location_type = $5, capacity = $6, 
+            warehouse_id = $2, location_code = $3, location_name = $4, location_type = $5, capacity = $6,
             status = $7, updated_at = $8
-        WHERE id = $1 AND status = $9 AND deleted_at IS NULL
+        WHERE id = $1 AND status = $9 AND deleted_at IS NULL AND tenant_id = $10::uuid
         RETURNING id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, warehouse_id, location_code AS code, location_name AS name, location_type AS type, capacity::float8 AS capacity, status, created_at, updated_at
         "#),
     )
@@ -439,6 +574,7 @@ pub async fn update_location(
     .bind(&status)
     .bind(now)
     .bind(&previous_status)
+    .bind(tenant)
     .fetch_one(&mut **txn)
     .await;
 
@@ -529,31 +665,35 @@ pub async fn delete_location(
         }
     };
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+
     // 库位上还有库存时不允许删除：删除只是软删库位，库存行会继续指着它，
     // 之后盘点/出库按库位取行就会落到一个「已删除」的库位上。
     let occupied = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "wms",
-        "SELECT COUNT(*) FROM wms.inventory \
-         WHERE location_id = $1 AND deleted_at IS NULL AND quantity <> 0"
+        "SELECT COUNT(*) FROM wms.inventory WHERE location_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL AND quantity <> 0"
     ))
     .bind(location_id)
+    .bind(tenant)
     .fetch_one(&mut **txn)
     .await;
     match occupied {
-        Ok(c) if c > 0 => return ApiResponse::conflict("该库位上仍有库存，请先移库或清空后再删除"),
-        Ok(_) => {}
-        Err(e) => {
-            tracing::error!("检查库位占用失败: {}", e);
-            return ApiResponse::from(TopemsError::Internal("库位删除失败".to_string()));
+        Ok(0) => {}
+        Ok(_) => {
+            return ApiResponse::conflict("库位仍有库存，请先移库后再删除");
         }
+        Err(e) => return ApiResponse::from(TopemsError::internal("校验库位库存失败", e)),
     }
 
     let result = sqlx::query(only_own_schema_query!(
         "wms",
-        "UPDATE wms.locations SET deleted_at = NOW() \
-         WHERE id = $1 AND deleted_at IS NULL"
+        "UPDATE wms.locations SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid"
     ))
     .bind(location_id)
+    .bind(tenant)
     .execute(&mut **txn)
     .await;
 
@@ -626,6 +766,7 @@ pub struct LocationStatusParams {
 pub async fn get_location_status(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Query(params): Query<LocationStatusParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<LocationStatusSummary> {
@@ -639,33 +780,56 @@ pub async fn get_location_status(
         Err(e) => return e.0,
     }
 
-    let warehouse_id: Option<Uuid> = params.warehouse_id.and_then(|s| Uuid::parse_str(&s).ok());
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+    let warehouse_id: Option<Uuid> = match params.warehouse_id.as_deref() {
+        Some(raw) if !raw.trim().is_empty() => match Uuid::parse_str(raw.trim()) {
+            Ok(id) => Some(id),
+            Err(_) => return ApiResponse::bad_request("无效的仓库ID"),
+        },
+        _ => None,
+    };
 
-    let result = sqlx::query!(
+    // 状态口径取自 LocationStatus 单一事实来源，并并入历史别名，避免旧行不计入任何桶。
+    let available = LocationStatus::Available.read_values_owned();
+    let partial = LocationStatus::Partial.read_values_owned();
+    let full = LocationStatus::Full.read_values_owned();
+    let inactive = LocationStatus::Inactive.read_values_owned();
+    let result = sqlx::query_as::<_, (i64, i64, i64, i64, i64)>(only_own_schema_query!(
+        "wms",
         r#"
-        SELECT 
-            COUNT(*) as total_locations,
-            SUM(CASE WHEN status = 'available' THEN 1 ELSE 0 END) as empty_locations,
-            SUM(CASE WHEN status = 'partial' THEN 1 ELSE 0 END) as partially_filled,
-            SUM(CASE WHEN status = 'full' THEN 1 ELSE 0 END) as full_locations,
-            SUM(CASE WHEN status = 'inactive' THEN 1 ELSE 0 END) as inactive_locations
+        SELECT
+            COUNT(*)::bigint AS total_locations,
+            COUNT(*) FILTER (WHERE status = ANY($3))::bigint AS empty_locations,
+            COUNT(*) FILTER (WHERE status = ANY($4))::bigint AS partially_filled,
+            COUNT(*) FILTER (WHERE status = ANY($5))::bigint AS full_locations,
+            COUNT(*) FILTER (WHERE status = ANY($6))::bigint AS inactive_locations
         FROM wms.locations
-        WHERE warehouse_id = $1 OR $1 IS NULL
-        "#,
-        warehouse_id
-    )
+        WHERE deleted_at IS NULL
+          AND tenant_id = $2::uuid
+          AND ($1::uuid IS NULL OR warehouse_id = $1::uuid)
+        "#
+    ))
+    .bind(warehouse_id)
+    .bind(tenant)
+    .bind(available)
+    .bind(partial)
+    .bind(full)
+    .bind(inactive)
     .fetch_one(&mut **txn)
     .await;
 
     match result {
-        Ok(row) => {
+        Ok((total, empty, partially, full_count, inactive_count)) => {
             let summary = LocationStatusSummary {
                 warehouse_id: warehouse_id.map(|id| id.to_string()).unwrap_or_default(),
-                total_locations: row.total_locations.unwrap_or(0),
-                empty_locations: row.empty_locations.unwrap_or(0),
-                partially_filled: row.partially_filled.unwrap_or(0),
-                full_locations: row.full_locations.unwrap_or(0),
-                inactive_locations: row.inactive_locations.unwrap_or(0),
+                total_locations: total,
+                empty_locations: empty,
+                partially_filled: partially,
+                full_locations: full_count,
+                inactive_locations: inactive_count,
             };
             ApiResponse::success(summary, "获取库位状态统计成功")
         }
@@ -691,6 +855,7 @@ pub async fn get_location_status(
 pub async fn batch_create_locations(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<Vec<CreateLocationRequest>>,
 ) -> ApiResponse<serde_json::Value> {
@@ -706,22 +871,41 @@ pub async fn batch_create_locations(
 
     let mut created_locations = Vec::new();
     let now = Utc::now();
-    // 租户绑定对齐新惯例：超管→SQL NULL（公共行），普通用户→claims.tenant_id。
-    let tenant_id: Option<Uuid> = match claims
-        .tenant_id
-        .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok())
-    {
-        Some(t) => Some(t),
-        None => return ApiResponse::bad_request("缺少租户上下文（超管需携带 x-tenant-id）"),
+    // 租户一律来自 tenant_of：超管必须显式携带 x-tenant-id，绝不落 NULL 公共行。
+    let tenant_id: Uuid = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
 
+    if req.is_empty() {
+        return ApiResponse::bad_request("批量创建库位列表不能为空");
+    }
+    if req.len() > MAX_BATCH_ITEMS {
+        return ApiResponse::bad_request("单次批量创建不能超过 500 条");
+    }
+
+    // 先整批校验再写入：原来对单条失败静默跳过，会把部分失败报成全部成功。
+    for (index, item) in req.iter().enumerate() {
+        if let Err(msg) = validate_location_input(&item.code, item.capacity) {
+            return ApiResponse::bad_request(&format!("第 {} 条：{msg}", index + 1));
+        }
+    }
+    let mut warehouse_ids: Vec<Uuid> = req.iter().filter_map(|item| item.warehouse_id).collect();
+    warehouse_ids.sort();
+    warehouse_ids.dedup();
+    for warehouse_id in warehouse_ids {
+        if let Err(msg) = ensure_warehouse_owned(&mut **txn, tenant_id, warehouse_id).await {
+            return ApiResponse::bad_request(&format!("{msg}：{warehouse_id}"));
+        }
+    }
+
+    let default_status = LocationStatus::DEFAULT.as_db_str();
     for item in req {
         let id = Uuid::new_v4();
         let result = sqlx::query_as::<_, Location>(
             only_own_schema_query!("wms", r#"
-            INSERT INTO wms.locations (id, warehouse_id, location_code, location_name, location_type, capacity, status, created_at, updated_at, tenant_id, organization_id)
-            VALUES ($1, $2, $3, $4, $5, $6, 'available', $7, $8, $9, $9)
+            INSERT INTO wms.locations (id, warehouse_id, location_code, location_name, location_type, capacity, status, created_at, updated_at, tenant_id, organization_id, org_id)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $10)
             RETURNING id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, warehouse_id, location_code AS code, location_name AS name, location_type AS type, capacity::float8 AS capacity, status, created_at, updated_at
             "#),
         )
@@ -731,14 +915,19 @@ pub async fn batch_create_locations(
         .bind(&item.name)
         .bind(&item.r#type)
         .bind(item.capacity)
+        .bind(default_status)
         .bind(now)
         .bind(now)
         .bind(tenant_id)
         .fetch_one(&mut **txn)
         .await;
 
-        if let Ok(location) = result {
-            created_locations.push(location);
+        match result {
+            Ok(location) => created_locations.push(location),
+            Err(e) => {
+                tracing::error!("批量创建库位失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("批量创建库位失败".to_string()));
+            }
         }
     }
 
@@ -768,6 +957,7 @@ pub async fn batch_create_locations(
 pub async fn batch_update_locations(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<BatchUpdateRequest>,
 ) -> ApiResponse<serde_json::Value> {
@@ -781,18 +971,48 @@ pub async fn batch_update_locations(
         Err(e) => return e.0,
     }
 
-    let ids: Vec<Uuid> = req
-        .ids
-        .into_iter()
-        .filter_map(|id| Uuid::parse_str(&id).ok())
-        .collect();
-
-    if ids.is_empty() {
+    if req.ids.is_empty() {
         return ApiResponse::from(TopemsError::ValidationFailed(
             "无效的库位ID列表".to_string(),
         ));
     }
+    if req.ids.len() > MAX_BATCH_ITEMS {
+        return ApiResponse::bad_request("单次批量更新不能超过 500 条");
+    }
+    // 逐个解析，任一条非法即 400；原来静默丢弃会把「改 3 条成功 1 条」报成成功。
+    let mut ids: Vec<Uuid> = Vec::with_capacity(req.ids.len());
+    for raw in &req.ids {
+        match Uuid::parse_str(raw.trim()) {
+            Ok(id) => ids.push(id),
+            Err(_) => return ApiResponse::bad_request(&format!("无效的库位ID：{raw}")),
+        }
+    }
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+    if let Some(code) = req.updates.code.as_deref() {
+        if code.trim().is_empty() {
+            return ApiResponse::bad_request("库位编码不能为空");
+        }
+    }
+    if let Err(msg) = validate_capacity(req.updates.capacity) {
+        return ApiResponse::bad_request(&msg);
+    }
+    if let Some(warehouse_id) = req.updates.warehouse_id {
+        if let Err(msg) = ensure_warehouse_owned(&mut **txn, tenant, warehouse_id).await {
+            return ApiResponse::bad_request(&msg);
+        }
+    }
+    // 状态必须落在 LocationStatus 规范集内，原实现把前端字符串原样写库。
+    let status = match req.updates.status.as_deref() {
+        Some(raw) => match LocationStatus::from_db_str(raw) {
+            Ok(status) => Some(status.as_db_str()),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
+    };
     let now = Utc::now();
 
     let result = sqlx::query(only_own_schema_query!(
@@ -806,7 +1026,7 @@ pub async fn batch_update_locations(
             capacity = COALESCE($5, capacity),
             status = COALESCE($6, status),
             updated_at = $7
-        WHERE id = ANY($8)
+        WHERE id = ANY($8) AND deleted_at IS NULL AND tenant_id = $9::uuid
         "#
     ))
     .bind(req.updates.warehouse_id)
@@ -814,9 +1034,10 @@ pub async fn batch_update_locations(
     .bind(&req.updates.name)
     .bind(&req.updates.r#type)
     .bind(req.updates.capacity)
-    .bind(&req.updates.status)
+    .bind(status)
     .bind(now)
     .bind(&ids)
+    .bind(tenant)
     .execute(&mut **txn)
     .await;
 
@@ -855,6 +1076,7 @@ pub async fn batch_update_locations(
 pub async fn batch_delete_locations(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
@@ -868,20 +1090,45 @@ pub async fn batch_delete_locations(
         Err(e) => return e.0,
     }
 
-    let ids: Vec<Uuid> = req
-        .get("ids")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|id| id.as_str().and_then(|s| Uuid::parse_str(s).ok()))
-                .collect()
-        })
-        .unwrap_or_default();
+    let raw_ids = match req.get("ids").and_then(|v| v.as_array()) {
+        Some(arr) if !arr.is_empty() => arr,
+        _ => {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "无效的库位ID列表".to_string(),
+            ))
+        }
+    };
+    if raw_ids.len() > MAX_BATCH_ITEMS {
+        return ApiResponse::bad_request("单次批量删除不能超过 500 条");
+    }
+    // 逐个解析，任一条非法即 400：原来静默丢弃会让「删 3 条成功 1 条」报成成功。
+    let mut ids: Vec<Uuid> = Vec::with_capacity(raw_ids.len());
+    for raw in raw_ids {
+        match raw.as_str().and_then(|s| Uuid::parse_str(s.trim()).ok()) {
+            Some(id) => ids.push(id),
+            None => return ApiResponse::bad_request("ids 必须是非空 UUID 字符串数组"),
+        }
+    }
 
-    if ids.is_empty() {
-        return ApiResponse::from(TopemsError::ValidationFailed(
-            "无效的库位ID列表".to_string(),
-        ));
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+
+    let occupied = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "wms",
+        "SELECT COUNT(DISTINCT location_id) FROM wms.inventory WHERE location_id = ANY($1) AND tenant_id = $2::uuid AND deleted_at IS NULL AND quantity > 0"
+    ))
+    .bind(&ids)
+    .bind(tenant)
+    .fetch_one(&mut **txn)
+    .await;
+    match occupied {
+        Ok(0) => {}
+        Ok(count) => {
+            return ApiResponse::conflict(&format!("{count} 个库位仍有库存，请先移库后再删除"));
+        }
+        Err(e) => return ApiResponse::from(TopemsError::internal("校验库位库存失败", e)),
     }
 
     // 批量删除同样要守住「库位上还有库存」：只要有占用就整批拒绝，
@@ -910,10 +1157,10 @@ pub async fn batch_delete_locations(
 
     let result = sqlx::query(only_own_schema_query!(
         "wms",
-        "UPDATE wms.locations SET deleted_at = NOW() \
-         WHERE id = ANY($1) AND deleted_at IS NULL"
+        "UPDATE wms.locations SET deleted_at = NOW() WHERE id = ANY($1) AND deleted_at IS NULL AND tenant_id = $2::uuid"
     ))
     .bind(&ids)
+    .bind(tenant)
     .execute(&mut **txn)
     .await;
 
@@ -1044,5 +1291,23 @@ mod tests {
         let query = "";
         let params: LocationStatusParams = serde_urlencoded::from_str(query).unwrap();
         assert!(params.warehouse_id.is_none());
+    }
+
+    #[test]
+    fn test_validate_capacity_rejects_negative_and_non_finite() {
+        assert!(validate_capacity(None).is_ok());
+        assert!(validate_capacity(Some(0.0)).is_ok());
+        assert!(validate_capacity(Some(12.5)).is_ok());
+        assert!(validate_capacity(Some(-1.0)).is_err());
+        assert!(validate_capacity(Some(f64::NAN)).is_err());
+        assert!(validate_capacity(Some(f64::INFINITY)).is_err());
+    }
+
+    #[test]
+    fn test_validate_location_input_requires_code() {
+        assert!(validate_location_input("A-01", None).is_ok());
+        assert!(validate_location_input("   ", None).is_err());
+        assert!(validate_location_input("", Some(1.0)).is_err());
+        assert!(validate_location_input("A-01", Some(-0.5)).is_err());
     }
 }

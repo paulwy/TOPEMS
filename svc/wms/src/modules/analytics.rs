@@ -1046,6 +1046,15 @@ pub async fn get_location_utilization(
         }
     };
 
+    // warehouse_id 直接进 $1::uuid，非法值会变成 500，这里先收敛成 400。
+    let warehouse_id: Option<Uuid> = match params.warehouse_id.as_deref() {
+        Some(raw) if !raw.trim().is_empty() => match Uuid::parse_str(raw.trim()) {
+            Ok(id) => Some(id),
+            Err(_) => return ApiResponse::bad_request("无效的仓库ID"),
+        },
+        _ => None,
+    };
+
     let result = sqlx::query(
         r#"
         SELECT
@@ -1058,14 +1067,14 @@ pub async fn get_location_utilization(
         FROM wms.locations l
         LEFT JOIN wms.warehouses w ON l.warehouse_id = w.id AND w.tenant_id = $2::uuid
         WHERE l.deleted_at IS NULL
-          AND l.is_active = true
+          AND COALESCE(l.is_active, true)
           AND l.tenant_id = $2::uuid
           AND ($1::uuid IS NULL OR l.warehouse_id = $1::uuid)
         GROUP BY l.warehouse_id, w.warehouse_name
         ORDER BY total_locations DESC
         "#,
     )
-    .bind(params.warehouse_id.as_deref())
+    .bind(warehouse_id)
     .bind(tenant)
     .fetch_all(&mut scope)
     .await;
@@ -1262,7 +1271,7 @@ pub async fn get_dashboard_summary(
     // 库位利用率（简化：已使用库位/总库位）
     // 失败关闭：库位利用率是看板结论，失败按 0 会显示「库位全空」。
     let location_util: f64 = match sqlx::query_scalar::<_, f64>(
-        "SELECT CASE WHEN COUNT(*) > 0 THEN (COUNT(*) FILTER (WHERE status = 'occupied')::float / COUNT(*)::float) * 100 ELSE 0 END FROM wms.locations WHERE deleted_at IS NULL AND tenant_id = $1::uuid"
+        "SELECT CASE WHEN COUNT(*) > 0 THEN (COUNT(*) FILTER (WHERE status = ANY(ARRAY['partial','partially_filled','full']))::float / COUNT(*)::float) * 100 ELSE 0 END FROM wms.locations WHERE deleted_at IS NULL AND tenant_id = $1::uuid"
     )
     .bind(tenant)
     .fetch_one(&mut scope)

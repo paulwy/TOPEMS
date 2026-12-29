@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T12:29:17.165Z",
+  "generated_at": "2026-12-29T14:13:24.489Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -2195,7 +2195,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/mes/MaterialRequirementPage.tsx:197",
-            "svc/mes/src/modules/anomaly_detection.rs:1281",
+            "svc/mes/src/modules/anomaly_detection.rs:1402",
             "svc/mes/src/modules/material_requirement_status.rs:25"
           ]
         },
@@ -2214,8 +2214,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/mes/MesWorkOrderPage.tsx:391",
-            "svc/mes/src/modules/anomaly_detection.rs:1228",
-            "svc/mes/src/modules/anomaly_detection.rs:1536"
+            "svc/mes/src/modules/anomaly_detection.rs:1351",
+            "svc/mes/src/modules/anomaly_detection.rs:1660"
           ]
         },
         {
@@ -8295,9 +8295,9 @@
           "count": 9,
           "covered": false,
           "samples": [
-            "svc/mes/src/modules/anomaly_detection.rs:866",
-            "svc/mes/src/modules/anomaly_detection.rs:894",
-            "svc/mes/src/modules/anomaly_detection.rs:936"
+            "svc/mes/src/modules/anomaly_detection.rs:975",
+            "svc/mes/src/modules/anomaly_detection.rs:1003",
+            "svc/mes/src/modules/anomaly_detection.rs:1045"
           ]
         },
         {
@@ -8356,8 +8356,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/mes/MesWorkOrderPage.tsx:391",
-            "svc/mes/src/modules/anomaly_detection.rs:1228",
-            "svc/mes/src/modules/anomaly_detection.rs:1536"
+            "svc/mes/src/modules/anomaly_detection.rs:1351",
+            "svc/mes/src/modules/anomaly_detection.rs:1660"
           ]
         },
         {
@@ -8466,7 +8466,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/mes/MaterialRequirementPage.tsx:197",
-            "svc/mes/src/modules/anomaly_detection.rs:1281",
+            "svc/mes/src/modules/anomaly_detection.rs:1402",
             "svc/mes/src/modules/material_requirement_status.rs:25"
           ]
         },
@@ -11423,8 +11423,8 @@
       "note": "该 schema 无任何 status 约束"
     },
     "wms": {
-      "value_count": 42,
-      "occurrences": 222,
+      "value_count": 41,
+      "occurrences": 217,
       "values": [
         {
           "value": "pending",
@@ -11467,16 +11467,6 @@
           ]
         },
         {
-          "value": "inactive",
-          "count": 7,
-          "covered": true,
-          "samples": [
-            "svc/wms/src/models/batch.rs:315",
-            "svc/wms/src/models/inventory.rs:186",
-            "svc/wms/src/models/warehouse.rs:157"
-          ]
-        },
-        {
           "value": "in_progress",
           "count": 7,
           "covered": true,
@@ -11494,6 +11484,16 @@
             "apps/web/src/components/wms/WmsInboundDetailPage.tsx:113",
             "apps/web/src/components/wms/WmsStocktakePage.tsx:520",
             "apps/web/src/components/wms/WmsTransferDetailPage.tsx:212"
+          ]
+        },
+        {
+          "value": "inactive",
+          "count": 6,
+          "covered": true,
+          "samples": [
+            "svc/wms/src/models/batch.rs:315",
+            "svc/wms/src/models/inventory.rs:186",
+            "svc/wms/src/models/warehouse.rs:157"
           ]
         },
         {
@@ -11527,16 +11527,6 @@
           ]
         },
         {
-          "value": "partial",
-          "count": 5,
-          "covered": false,
-          "samples": [
-            "svc/wms/src/models/order_item.rs:106",
-            "svc/wms/src/models/order_item.rs:127",
-            "svc/wms/src/modules/location.rs:649"
-          ]
-        },
-        {
           "value": "in_stock",
           "count": 5,
           "covered": false,
@@ -11554,6 +11544,16 @@
             "svc/wms/src/modules/batch_status.rs:104",
             "svc/wms/src/modules/inbound_item_quality_status.rs:31",
             "svc/wms/src/modules/inventory_quality_status.rs:23"
+          ]
+        },
+        {
+          "value": "partial",
+          "count": 4,
+          "covered": false,
+          "samples": [
+            "svc/wms/src/models/order_item.rs:106",
+            "svc/wms/src/models/order_item.rs:127",
+            "svc/wms/src/modules/location_status.rs:69"
           ]
         },
         {
@@ -11617,16 +11617,6 @@
           ]
         },
         {
-          "value": "available",
-          "count": 3,
-          "covered": false,
-          "samples": [
-            "svc/wms/src/models/location.rs:56",
-            "svc/wms/src/modules/location.rs:648",
-            "svc/wms/src/modules/location_status.rs:29"
-          ]
-        },
-        {
           "value": "shipping",
           "count": 3,
           "covered": false,
@@ -11644,6 +11634,15 @@
             "apps/web/src/components/wms/SerialNumberPage.tsx:164",
             "svc/wms/src/modules/data_sync.rs:391",
             "svc/wms/src/modules/discrepancy_status.rs:51"
+          ]
+        },
+        {
+          "value": "available",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "svc/wms/src/models/location.rs:56",
+            "svc/wms/src/modules/location_status.rs:68"
           ]
         },
         {
@@ -11689,15 +11688,6 @@
           "samples": [
             "svc/wms/src/modules/batch_status.rs:103",
             "svc/wms/src/modules/serial_number_status.rs:89"
-          ]
-        },
-        {
-          "value": "full",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "svc/wms/src/modules/location.rs:650",
-            "svc/wms/src/modules/location_status.rs:31"
           ]
         },
         {
@@ -11753,11 +11743,11 @@
           ]
         },
         {
-          "value": "occupied",
+          "value": "full",
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/wms/src/modules/analytics.rs:1265"
+            "svc/wms/src/modules/location_status.rs:70"
           ]
         },
         {
@@ -11817,7 +11807,7 @@
           ]
         }
       ],
-      "uncovered_count": 29,
+      "uncovered_count": 28,
       "note": ""
     }
   },
@@ -11825,8 +11815,8 @@
     "frontend_domains": 41,
     "backend_services": 29,
     "frontend_values": 513,
-    "backend_values": 709,
-    "uncovered_values": 825,
+    "backend_values": 708,
+    "uncovered_values": 824,
     "db_constrained_columns": 175
   }
 }
