@@ -296,3 +296,19 @@ manifest 里以 `/mnt/c/ProgramData/topems/bin/<name>` 作 path（WSL 内可直�
   2026-12-28 把根上的 `wsl-watchdog-v2.ps1` 挪进 `archive-*/root-strays/` 后，8 台的看护任务
   全部以 `0xFFFD0000`（动作文件不存在）失败；搬动前先 `schtasks /query /xml` 核一遍动作路径。
 - **判据**：锚点进程恰 1（keepalive 带幂等守卫，锚点在时任务退出、状态 Ready），不以外层任务 Running 为准。
+
+## runner-fleet-check-run.sh（只读巡检包装）
+
+把巡检的 `timeout` 与无缓冲输出固化成代码：`ops/runner/runner-fleet-check.py` 只在结束时一次性落盘，
+被 `timeout` 杀掉就留下 0 字节日志，而这种空日志很容易被误读成「无异常」。2026-12-29 实测
+275s 包装撞线（exit=124、日志 0 字节），放宽到 600s 才完整跑完（约 8 分钟），因此包装器把下限锁在 600s。
+
+- **部署位置**：WS04 `/home/tykj/bin/runner-fleet-check-run.sh`，由「runner 池巡检」定时任务经
+  `wsl.exe -d Ubuntu -u root -e bash -lc '...'` 调用。
+- **行为**：`timeout ${FLEET_TIMEOUT:-600} python3 -u runner-fleet-check.py`；stdout 写
+  `/mnt/c/Temp/<PREFIX>NNNN.log`（自动取现有最大编号 +1，不覆盖历史证据），stderr 写 `/tmp/<PREFIX>NNNN.err`。
+- **下限保护**：`FLEET_TIMEOUT` 低于 600 时打警告并按 600 执行；`flock`（`/var/tmp/.runner-fleet-check-run.lock`）
+  保证同刻只有一轮，重叠请求直接跳过。
+- **退出码**：透传检查脚本（0 全部正常 / 1 存在异常项 / 2 采集失败）；另有 `124` 撞 timeout、
+  `9` 并发跳过、`127` 检查脚本缺失。
+- **只读**：不执行任何 systemctl 变更、不重注册 runner、不搬目录、不删文件、不动 PR。
