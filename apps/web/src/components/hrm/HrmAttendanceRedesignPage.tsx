@@ -48,7 +48,7 @@ const QUERY_KEY = ['hrm', 'attendance'];
 
 // 详情/卡片重复样式（等价抽取，值不变）
 const detailLabel: React.CSSProperties = {
-  fontSize: 'var(--text-xs)',
+  fontSize: 'var(--type-xs)',
   color: 'var(--text-secondary)',
 };
 const colGap4: React.CSSProperties = {
@@ -680,7 +680,7 @@ const HrmAttendanceRedesignPage: React.FC = () => {
                 <div>
                   {/* 后端无加班列，原"加班时长"恒显示"无"；改为真实可读的备注 */}
                   <div style={detailLabel}>{t('hrm.attendance_redesign_page.k43')}</div>
-                  <div style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)' }}>
+                  <div style={{ fontSize: 'var(--type-sm)', color: 'var(--text-secondary)' }}>
                     {selectedRecord.remark || t('hrm.attendance_redesign_page.k42')}
                   </div>
                 </div>

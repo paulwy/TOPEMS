@@ -21,7 +21,7 @@ const LoadingState: React.FC = () => {
             width: 48,
             height: 48,
             color: 'primary.main',
-            animation: 'spin 1s linear infinite',
+            animation: 'spin var(--motion-spin) linear infinite',
             mx: 'auto',
             mb: 2,
           }}

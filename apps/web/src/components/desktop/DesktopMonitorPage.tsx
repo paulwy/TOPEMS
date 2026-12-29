@@ -232,7 +232,7 @@ const DesktopMonitorPage = () => {
               component='span'
               sx={{
                 display: 'inline-flex',
-                animation: loading ? 'spin 1s linear infinite' : 'none',
+                animation: loading ? 'spin var(--motion-spin) linear infinite' : 'none',
               }}
             >
               <RefreshCw size={18} />

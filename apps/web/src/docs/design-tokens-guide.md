@@ -307,18 +307,19 @@ fontFamily: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe U
 字号同理：`designTokens.typography.fontSize.xs|sm|base|lg|xl|2xl|3xl|4xl|5xl|6xl` 是唯一语义刻度
 （同时也产出 `--font-size-*`），**不要**再写 `fontSize.scale['0.875rem']` 这种按 rem 取值的写法
 （`topems-design/no-rem-keyed-font-size` 守着；只有刻度外的精细值如 `0.7rem` 允许留在 scale 桶里）。
-注意 `var(--text-xs..4xl)` 是另一套**紧凑刻度**，只给 CSS module 用，与 `--font-size-*` 同名不同值，
-混用会差 1–2px：
+注意 `var(--type-xs..4xl)` 是另一套**紧凑刻度**，只给 CSS module 用，与 `--font-size-*` 同名不同值，
+混用会差 1–2px（前缀是 2026-12-29 从 `--text-*` 改名而来：`--text-*` 现在只表示前景色，
+`topems-design/no-text-font-size` 守着这条边界）：
 
 | 紧凑刻度 | 值 | 用途 |
 | --- | --- | --- |
-| `--text-xs` | 0.6875rem（11px） | 徽标、极小说明 |
-| `--text-sm` | 0.75rem（12px） | 密集表格副文本 |
-| `--text-compact` | 0.8125rem（13px） | 密集页面正文（表格单元、标签、说明） |
-| `--text-base` | 0.875rem（14px） | 默认正文 |
-| `--text-md` | 1rem（16px） | 强调正文 |
-| `--text-lg` / `-xl` | 1.125 / 1.25rem | 小标题、卡片标题 |
-| `--text-2xl` / `-3xl` / `-4xl` | 1.5 / 2 / 3rem | 区块标题、页面标题 |
+| `--type-xs` | 0.6875rem（11px） | 徽标、极小说明 |
+| `--type-sm` | 0.75rem（12px） | 密集表格副文本 |
+| `--type-compact` | 0.8125rem（13px） | 密集页面正文（表格单元、标签、说明） |
+| `--type-base` | 0.875rem（14px） | 默认正文 |
+| `--type-md` | 1rem（16px） | 强调正文 |
+| `--type-lg` / `-xl` | 1.125 / 1.25rem | 小标题、卡片标题 |
+| `--type-2xl` / `-3xl` / `-4xl` | 1.5 / 2 / 3rem | 区块标题、页面标题 |
 
 CSS module 里不许再写刻度内字号字面量（`scripts/check-design-tokens.mjs` 的 `fixed-px-font-size`
 守着）；刻度外的 15px / 14.5px（`index.css` 两处特例）放行。
@@ -388,6 +389,13 @@ CSS module 里不许再写刻度内字号字面量（`scripts/check-design-token
 | `--duration-slow` | `300ms` | 较慢过渡、入场动画 |
 | `--duration-deliberate` | `500ms` | 有意识的动画 |
 | `--duration-skeleton` | `2000ms` | 骨架屏 |
+| `--motion-spin` | `1s` | 循环转圈（`animate-spin`） |
+| `--motion-ping` | `1s` | 扩散点（`animate-ping`） |
+| `--motion-draw` | `1s` | 折线绘制（sparkline） |
+| `--motion-pulse` | `2s` | 呼吸（`animate-pulse`） |
+| `--motion-pulse-slow` | `1.5s` | 状态灯呼吸（`animate-pulse-dot`） |
+| `--motion-shimmer` | `1.5s` | 骨架屏扫光 |
+| `--motion-scan` | `2s` | 扫码线往返 |
 | `--ease-out` | `cubic-bezier(0.16, 1, 0.3, 1)` | 起手快、收尾缓（默认用这个） |
 | `--ease-in-out` | `cubic-bezier(0.65, 0, 0.35, 1)` | 循环动效（呼吸、扫描、状态灯） |
 
@@ -401,14 +409,16 @@ CSS module 里不许再写刻度内字号字面量（`scripts/check-design-token
 与全部 `@keyframes` 统一在 `theme/animations.css` 定义，由 `index.css` 最后引入。
 不要在组件 CSS module 或懒加载样式表里重写同名关键帧或同名工具类，**也不要在 TSX 里用 `<style>` 或
 `sx` 的 `'@keyframes …'` 嵌套就地定义**（第 34 轮已把这 15 处全部清零，测试第 5、6 条守着）。
+`animation` 的时长走 `var(--motion-*)`（循环节奏）或 `var(--duration-*)`（一次性入场/反馈），
+不再写字面量——测试第 7 条按文件登记偏离（第 35 轮，83 处字面量收敛到 7 个令牌）。
 
 | 关键帧 | 用途 | 谁在用 |
 | --- | --- | --- |
-| `spin` | 转圈 | 19 处 `animate-spin` + 8 处 `animation: 'spin …'` |
+| `spin` | 转圈 | 19 处 `animate-spin` + 34 处 `animation: 'spin var(--motion-spin) …'` |
 | `fadeIn` / `fadeInScale` / `fadeInUp` | 入场 | Modal / Drawer、`animate-fade-in-up`、Login / ForgotPassword / MetricCard |
 | `pulse` / `ping` / `pulse-dot` | 呼吸 / 扩散点 / 状态灯 | `animate-pulse`、`animate-ping`、StatusLight、Badge |
 | `shimmer` | 骨架屏扫光 | `SkeletonPrimitives` |
-| `tab-underline` / `tabUnderlineSlide` | 滑动下划线（同内容双名） | `.interactive-tab`、`ui/primitives/Tabs`、`ui/Tabs` |
+| `tabUnderlineSlide` | 滑动下划线（第 35 轮把同内容双名合并为单名） | `.interactive-tab`、`ui/primitives/Tabs`、`ui/Tabs` |
 | `drawLine` / `dot-grow` | 折线绘制 + 端点长出（SVG 属性动画） | `bi/MetricCard` 的 sparkline |
 | `scanLine` | 扫码线往返 | `mobile/MobileScanPage`、`mobile/components/ScannerView` |
 | `ripple-effect` | 点击涟漪 | `common/StatCard` |

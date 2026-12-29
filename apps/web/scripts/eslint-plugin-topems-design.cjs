@@ -743,6 +743,58 @@ const noDurationLiteral = {
   },
 };
 
+
+/**
+ * no-text-font-size：字号令牌统一用 `--type-*`，`--text-*` 只留给前景色。
+ *
+ * 第 36 轮之前字号叫 `--text-xs|sm|base|compact|md|lg|xl|2xl|3xl|4xl`（10 个名字），与前景色
+ * `--text-primary|secondary|tertiary|disabled|inverse|on-accent*`（7 个名字）共用前缀：同一份
+ * CSS 里 `var(--text-sm)` 和 `var(--text-tertiary)` 并排出现，看不出一个是字号、一个是颜色。
+ * 本轮把字号侧 361 处（89 文件）等值改名为 `--type-*`，颜色侧 520 处引用未动。
+ *
+ * 规则只看静态字符串（字面量 + 模板准字面量），变量拼接不做判定；报的是旧名字，提示改成
+ * `--type-<同名>`。
+ */
+const noTextFontSize = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: '字号令牌用 --type-*，--text-* 只留给前景色',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      textFontSize:
+        '字号令牌已改名为 --type-{{ name }}（第 36 轮）：--text-* 现在只表示前景色（primary / secondary / tertiary / disabled / inverse / on-accent*）。',
+    },
+  },
+  create(context) {
+    const OLD = /--text-(xs|sm|base|compact|md|lg|xl|2xl|3xl|4xl)(?![\w-])/g;
+
+    function scan(node, raw) {
+      if (!raw) return;
+      OLD.lastIndex = 0;
+      let m;
+      while ((m = OLD.exec(raw)) !== null) {
+        context.report({ node, messageId: 'textFontSize', data: { name: m[1] } });
+      }
+    }
+
+    return {
+      Literal(node) {
+        if (typeof node.value === 'string') scan(node, node.value);
+      },
+      TemplateElement(node) {
+        const cooked = node.value && node.value.cooked;
+        const raw = node.value && node.value.raw;
+        scan(node, cooked || raw || '');
+      },
+    };
+  },
+};
+
 module.exports = {
   rules: {
     'no-numeric-shadow': noNumericShadow,
@@ -751,6 +803,7 @@ module.exports = {
     'no-numeric-elevation': noNumericElevation,
     'no-rem-keyed-font-size': noRemKeyedFontSize,
     'no-duration-literal': noDurationLiteral,
+    'no-text-font-size': noTextFontSize,
     'no-hardcoded-colors': noHardcodedColors,
     'no-hardcoded-hex': noHardcodedHex,
     'no-hardcoded-spacing': noHardcodedSpacing,
@@ -767,6 +820,7 @@ module.exports = {
         'topems-design/no-numeric-elevation': 'error',
         'topems-design/no-rem-keyed-font-size': 'error',
         'topems-design/no-duration-literal': 'error',
+        'topems-design/no-text-font-size': 'error',
       },
     },
   },

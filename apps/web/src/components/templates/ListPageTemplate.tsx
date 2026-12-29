@@ -1839,8 +1839,7 @@ export function ListPageTemplate<
                           )}
                         </>
                       )}
-                      {(resolvedExportScopes.includes('all') ||
-                        resolvedExportScopes.includes('selected')) && <Divider sx={{ my: 0.5 }} />}
+                      {resolvedExportScopes.includes('selected') && <Divider sx={{ my: 0.5 }} />}
                       {resolvedExportScopes.includes('selected') && (
                         <>
                           <MenuItem

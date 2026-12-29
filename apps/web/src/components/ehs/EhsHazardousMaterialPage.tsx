@@ -352,7 +352,7 @@ const EhsHazardousMaterialPage: React.FC = () => {
                       borderColor: 'primary.main',
                       borderTopColor: 'transparent',
                       borderRadius: '50%',
-                      animation: 'spin 1s linear infinite',
+                      animation: 'spin var(--motion-spin) linear infinite',
                       mx: 'auto',
                       mb: 2,
                     }}

@@ -215,7 +215,7 @@ const EmailList: React.FC<EmailListProps> = ({
               <Box
                 sx={{
                   display: 'inline-block',
-                  animation: 'spin 1s linear infinite',
+                  animation: 'spin var(--motion-spin) linear infinite',
                   borderRadius: '50%',
                   height: 32,
                   width: 32,
