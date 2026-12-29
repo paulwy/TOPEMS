@@ -120,6 +120,10 @@ const patterns = [
     // --leading-*；--line-height-xs..3xl 是尺寸型 rem 档，允许。
     // 这条规则要抓的**就是** var(...) 引用本身，所以关掉「匹配串含 var(-- 就放过」的通用豁免。
     matchVarRefs: true,
+    // 第 41 轮：CSS 语义层把 --leading-* 改成别名转发（`--leading-tight: var(--line-height-tight)`），
+    // 那是**定义**、不是使用处，必须放行；在 `line-height:` 里直接写 var(--line-height-tight) 仍判红。
+    allowLineRegex:
+      /--leading-(?:none|tight|snug|normal|relaxed)\s*:\s*var\(--line-height-(?:none|tight|snug|normal|relaxed)\)\s*;/,
     regex: /var\(--line-height-(?:tight|normal|relaxed)\)/g,
   },
 ];
@@ -192,6 +196,8 @@ function collectFindings(filePath) {
 
     for (const pattern of patterns) {
       if (pattern.lineFilter && !pattern.lineFilter.test(trimmed)) continue;
+      // 第 41 轮：别名定义行（--leading-x: var(--line-height-x)）放行，使用处仍判红
+      if (pattern.allowLineRegex && pattern.allowLineRegex.test(trimmed)) continue;
       if (
         canvasColorLine &&
         (pattern.id === 'hardcoded-color' || pattern.id === 'rgb-color')
@@ -259,6 +265,8 @@ if (argv.includes('--selftest')) {
     write('apps/web/src/pages/unit-ok.css', '.a { opacity: 0.5; line-height: 1.6; }\n.b { flex: 1; z-index: 2; }\n');
     write('apps/web/src/pages/lh-bad.css', '.a { line-height: var(--line-height-tight); }\n');
     write('apps/web/src/pages/lh-ok.css', '.a { line-height: var(--leading-tight); }\n.b { line-height: var(--line-height-base); }\n');
+    // 第 41 轮：--leading-* 的别名定义行必须放过（那是定义，不是使用处）
+    write('apps/web/src/pages/lh-alias-ok.css', '.a { --leading-tight: var(--line-height-tight); }\n');
     write('apps/web/src/pages/comment.tsx', '/* color: #abcdef; p: "9px" */\nconst x = 1;\n');
     write('apps/web/src/theme/tokens.ts', 'export const primary = "#0f62fe";\n');
     write(
@@ -287,6 +295,8 @@ if (argv.includes('--selftest')) {
     if (!grouped['legacy-line-height-var']) bad.push('--line-height-tight 死写法未命中');
     if (byFile('lh-ok.css').length)
       bad.push(`--leading-* 或尺寸型行高被误报：${byFile('lh-ok.css')[0].sample}`);
+    if (byFile('lh-alias-ok.css').length)
+      bad.push(`--leading-* 别名定义被误报：${byFile('lh-alias-ok.css')[0].sample}`);
     if (byFile('css-ok.css').length)
       bad.push(`刻度外/已令牌化字号误报：${byFile('css-ok.css')[0].sample}`);
     if (byFile('sx-ok.tsx').length)

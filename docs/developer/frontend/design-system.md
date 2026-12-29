@@ -690,31 +690,47 @@ Monaco, Consolas, monospace`，与 `redesign-tokens.css` 存量值一致），�
 不会再输出 `undefined`。（第 40 轮把 `redesign-tokens.css` 里那份重复定义也删了 —— `--font-mono`
 现在只有生成链路一个来源。）
 
-### 行高：CSS 比例档只认 `--leading-*`
+### 行高：值只有一份（`tokens.ts`），CSS 只做别名
 
-行高有两套令牌并存，同名不同值：
+比例行高的值定义在 `packages/tokens/src/tokens.ts` 的 `typography.lineHeight`，经生成器输出成
+`--line-height-*`；CSS 语义层的 `--leading-*` 只是**别名转发**，不再有自己的数字：
 
-| 名字 | CSS 比例档（`--leading-*`） | TS / 尺寸档（`--line-height-*`） |
+```css
+/* semantic-surfaces.css —— 只是转发，改值去 tokens.ts */
+--leading-none: var(--line-height-none);
+--leading-tight: var(--line-height-tight);
+--leading-snug: var(--line-height-snug);
+--leading-normal: var(--line-height-normal);
+--leading-relaxed: var(--line-height-relaxed);
+```
+
+| 名字 | 比例（`--leading-*` ≡ `--line-height-*`） | 典型用途 |
 | --- | --- | --- |
-| tight | 1.2 | 1.25 |
-| normal | 1.5 | 1.5（一致） |
-| relaxed | 1.65 | 1.75 |
-| snug | 1.35 | 无 |
-| xs / sm / base / lg / xl / 2xl / 3xl | — | 1 / 1.25 / 1.5 / 1.75 / 1.75 / 2 / 2.25 **rem**（绝对尺寸） |
+| none | 1 | 图标行、单行数字 |
+| tight | 1.2 | 大标题（h1） |
+| snug | 1.35 | 卡片标题、表格表头 |
+| normal | 1.5 | 正文默认 |
+| relaxed | 1.65 | 长段说明、卡片描述 |
 
-第 40 轮的处置是**先把使用面收口、值的合并留到单独一轮**：
+尺寸型 `--line-height-xs / sm / base / lg / xl / 2xl / 3xl`（1 / 1.25 / 1.5 / 1.75 / 1.75 / 2 / 2.25 **rem**）
+是**绝对行高**，与上面的比例档用途不同，不受影响。
 
-1. `--leading-snug / normal / relaxed` 原来只定义在懒加载的 `redesign-tokens.css`（只有加载了 redesign
-   chunk 的路由才拿得到值），本轮迁进入口 `semantic-surfaces.css`，五个比例档现在全在入口层。
-2. `index.css` 的 `line-height: var(--line-height-normal)`（唯一一处 CSS 引用 TS 比例档）改成
-   `var(--leading-normal)`（值同为 1.5，等值）。
-3. `redesign-tokens.css` 那份重复的 `--font-mono` 一并删掉（入口 `generated-tokens.css` 已从
-   `tokens.ts` 生成同一值）。
+历史上分两轮收敛：
 
-门禁 `scripts/check-design-tokens.mjs` 新增 `legacy-line-height-var`：CSS 里出现
-`var(--line-height-tight|normal|relaxed)` 即红；尺寸型 `--line-height-xs..3xl` 允许（它们是 rem 绝对行高，
-用途不同）。**不让用 ≠ 值已统一**：`--leading-tight` 1.2 与 `--line-height-tight` 1.25 的差异仍在，
-哪一套作为基准需要真实页面复核，属后续轮次。
+1. **第 40 轮（使用面）**：`--leading-snug / normal / relaxed` 原来只定义在懒加载的 `redesign-tokens.css`
+   （只有加载了 redesign chunk 的路由才拿得到值），迁进入口；`index.css` 唯一一处 CSS 引用 TS 比例档的
+   `var(--line-height-normal)` 改成 `var(--leading-normal)`（同为 1.5，等值）；门禁新增
+   `legacy-line-height-var`，禁止在 CSS 的 `line-height:` 里写 `var(--line-height-tight|normal|relaxed)`。
+2. **第 41 轮（值）**：`tokens.ts` 原先是 `tight 1.25 / normal 1.5 / relaxed 1.75`，其中 1.25 与 1.75
+   **全仓零界面使用**（MUI 变体 h1..overline 用的是 1.2 / 1.3 / 1.4 / 1.5 字面量，只 `relaxed` 被
+   `InteractiveCard` 的卡片描述引用）；而 CSS 语义层是 `tight 1.2 / relaxed 1.65`。本轮以
+   **「界面实际在用的值」为准**把 TS 侧校正为 `none 1 / tight 1.2 / snug 1.35 / normal 1.5 / relaxed 1.65`
+   （顺带补齐 TS 缺失的 none / snug），CSS 五行改成别名 —— 值只有一份，改动点只有一个文件。
+   **唯一的观感变化**是 `InteractiveCard` 卡片描述的行距 1.75 → 1.65（略紧一档），其余全仓等值。
+
+门禁 `legacy-line-height-var` 认「`--leading-*: var(--line-height-*)`」这一行是**定义**（`allowLineRegex`
+放行），在 `line-height:` 里直接引用 `--line-height-tight|normal|relaxed` 仍判红 —— 别名可以用，
+绕过别名直接用 TS 口径不行。
 
 ### 无单位属性不带 px（迁移产物的单位错）
 

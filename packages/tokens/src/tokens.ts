@@ -595,10 +595,19 @@ export const designTokens = {
       bold: 700,
       extrabold: 800,
     },
+    // 比例行高：**五档，与 CSS 的 --leading-* 逐档等值**（2026-12-30 第 41 轮）。
+    // 此前这里是三步「幽灵刻度」1.25 / 1.5 / 1.75：1.25 与 1.75 全仓零界面使用
+    // （MUI 变体 h1..overline 用的是 1.2 / 1.3 / 1.4 / 1.5 字面量），只有 1.75 被
+    // InteractiveCard 的卡片描述引用；而 CSS 语义层 --leading-tight 是 1.2、
+    // --leading-relaxed 是 1.65 —— 两套值同名不同义。现在以本对象为唯一权威，
+    // semantic-surfaces.css 那五行改为 var(--line-height-*) 别名。
+    // none / snug 是 CSS 侧早就在用、TS 侧缺失的两档，本轮补齐。
     lineHeight: {
-      tight: 1.25,
+      none: 1,
+      tight: 1.2,
+      snug: 1.35,
       normal: 1.5,
-      relaxed: 1.75,
+      relaxed: 1.65,
       xs: '1rem',
       sm: '1.25rem',
       base: '1.5rem',
