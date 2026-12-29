@@ -12,7 +12,10 @@ import { describe, expect, it } from 'vitest';
  * 三条判据：
  *   1. TSX 里出现的 `animate-*` 类，必须在入口 `theme/animations.css` 有定义；
  *   2. CSS 文件之间的 `@keyframes` 名字唯一（同一帧只允许一处定义）；
- *   3. 除 `animations.css` 外，其它样式表不再定义 `.animate-*` 工具类。
+ *   3. 除 `animations.css` 外，其它样式表不再定义 `.animate-*` 工具类；
+ *   4. 动效时长/缓动不在懒加载层重复定义；
+ *   5. TSX/TS 里不得再出现 `@keyframes`（第 34 轮：内联注入清零）；
+ *   6. TSX 里 `animation` 引用的关键帧名必须真在某个样式表里定义过（第 34 轮）。
  */
 
 const SRC = path.resolve(__dirname, '..');
@@ -106,5 +109,48 @@ describe('动画层：入口唯一', () => {
       .map((f) => path.relative(SRC, f).replace(/\\/g, '/'))
       .filter((rel) => /--ease-in-out\s*:/.test(read(rel)));
     expect(holders).toEqual(['theme/semantic-surfaces.css']);
+  });
+
+  it('TSX/TS 里不再内联 @keyframes（含 sx 里的 @keyframes 嵌套与 <style> 注入）', () => {
+    const offenders: string[] = [];
+    for (const f of codeFiles) {
+      const rel = path.relative(SRC, f).replace(/\\/g, '/');
+      const txt = fs.readFileSync(f, 'utf8');
+      if (txt.includes('@keyframes')) offenders.push(rel);
+    }
+    expect(offenders, `关键帧只允许在主题样式表里定义，越界: ${offenders.join(', ')}`).toEqual([]);
+  });
+
+  it('TSX 里 animation 引用的关键帧名都在样式表中定义过', () => {
+    const defined = new Set<string>();
+    for (const f of cssFiles) {
+      for (const m of fs.readFileSync(f, 'utf8').matchAll(/@keyframes\s+([\w-]+)/g))
+        defined.add(m[1]);
+    }
+    // MUI 自带的 Skeleton 动画名（由 @mui/material 内部注入）
+    const BUILTIN = new Set(['wave']);
+    // CSS 关键字与函数式写法，不是关键帧名
+    const KEYWORDS = new Set(['none', 'var', 'inherit', 'initial', 'unset', 'revert', 'all']);
+
+    const missing: string[] = [];
+    for (const f of codeFiles) {
+      const rel = path.relative(SRC, f).replace(/\\/g, '/');
+      const txt = fs.readFileSync(f, 'utf8');
+      for (const m of txt.matchAll(/animation(?:Name)?\s*[:=]\s*([`'"])([\s\S]*?)\1/g)) {
+        const raw = m[2];
+        const cands: string[] = [];
+        const first = raw.trim().split(/\s+/)[0] ?? '';
+        if (first && !first.includes('${')) cands.push(first);
+        for (const lit of raw.matchAll(/'([A-Za-z][\w-]*)'/g)) cands.push(lit[1]);
+        for (const cand of cands) {
+          if (!/^[A-Za-z][\w-]*$/.test(cand)) continue;
+          if (KEYWORDS.has(cand) || BUILTIN.has(cand)) continue;
+          if (!defined.has(cand)) missing.push(`${rel}: ${cand}`);
+        }
+      }
+    }
+    expect(missing, `animation 引用了未定义的关键帧: ${[...new Set(missing)].join(', ')}`).toEqual(
+      []
+    );
   });
 });

@@ -892,10 +892,6 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
                     width: 18,
                     height: 18,
                     animation: loading ? 'spin 1s linear infinite' : 'none',
-                    '@keyframes spin': {
-                      '0%': { transform: 'rotate(0deg)' },
-                      '100%': { transform: 'rotate(360deg)' },
-                    },
                   }}
                 />
               </IconButton>

@@ -112,7 +112,7 @@ export const Drawer: React.FC<DrawerProps> = ({
           borderLeft: isRight ? '1px solid var(--border-default)' : 'none',
           borderRight: isRight ? 'none' : '1px solid var(--border-default)',
           boxShadow: 'var(--elevation-drawer)',
-          animation: `slideIn${isRight ? 'Right' : 'Left'} var(--duration-base) var(--ease-out)`,
+          animation: `${isRight ? 'slideInRight' : 'slideInLeft'} var(--duration-base) var(--ease-out)`,
           outline: 'none',
         }}
       >

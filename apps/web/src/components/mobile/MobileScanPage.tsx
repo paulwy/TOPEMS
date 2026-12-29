@@ -318,12 +318,6 @@ const MobileScanPage: React.FC = () => {
                   />
                 )}
               </Box>
-              <style>{`
-                @keyframes scanLine {
-                  0%, 100% { top: 15%; }
-                  50% { top: 85%; }
-                }
-              `}</style>
             </Box>
             {scanResult && (
               <Box

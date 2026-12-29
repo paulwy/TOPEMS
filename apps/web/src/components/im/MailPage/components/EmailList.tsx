@@ -222,10 +222,6 @@ const EmailList: React.FC<EmailListProps> = ({
                   border: 4,
                   borderColor: 'primary.main',
                   borderTopColor: 'transparent',
-                  '@keyframes spin': {
-                    '0%': { transform: 'rotate(0deg)' },
-                    '100%': { transform: 'rotate(360deg)' },
-                  },
                 }}
               />
               <Typography sx={{ mt: 1, color: 'text.secondary' }}>
