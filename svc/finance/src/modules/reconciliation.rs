@@ -15,11 +15,23 @@ use topems_shared_auth::get_tenant_id_from_claims;
 use topems_shared_core::response::ApiResponse;
 
 pub fn create_routes() -> Router<AppState> {
-    Router::new()
-        .route(
-            "/reconciliation/sessions",
-            axum::routing::post(create_session_handler),
-        )
+    // 读/写分流挂门（模块内显式对齐 + 棘轮防回归）。
+    //
+    // 事实基线（2026-12-28 复核，勿再按旧说法立项）：服务内**外层写门已存在**——
+    // main.rs 的 `require_scope_write("finance", modules::scopes::WRITE_SCOPES)`，
+    // scopes.rs 把 `/reconciliation` 映射到 `reconciliation` 域，
+    // shared-auth 的 `write_scope_for_path` 对非 GET 请求走
+    // `has_scope_write_permission("finance","reconciliation")`（接受
+    // finance:reconciliation:{write|create|update|delete|approve|disburse|repay} 或
+    // finance:admin）。因此「持对账只读码能调写端点」在 base 上**不成立**。
+    //
+    // 本改动的价值在于把同一权限要求收敛到一处、不再只有外层一道隐式门：
+    // 原先整模块统一挂 finance:reconciliation:read，写端点能不能进取决于是哪一层
+    // 先拒（外层 scope 门 vs 模块内 read 门），语义模糊、改口径要动两处。此处按
+    // finance 其它模块（audit_v52 / financial_reports）的 read_routes + write_routes
+    // 写法拆开、与 utoipa 注解逐一对齐，并用棘轮测试钉住「写端点必须挂 write」，
+    // 防的是后续把某个写端点误挂回 read_routes 的回归。
+    let read_routes = Router::new()
         .route(
             "/reconciliation/sessions",
             axum::routing::get(list_sessions_handler),
@@ -31,18 +43,6 @@ pub fn create_routes() -> Router<AppState> {
         .route(
             "/reconciliation/sessions/{session_id}/items",
             axum::routing::get(get_items_handler),
-        )
-        .route(
-            "/reconciliation/sessions/{session_id}/items/import",
-            axum::routing::post(import_items_handler),
-        )
-        .route(
-            "/reconciliation/sessions/{session_id}/match",
-            axum::routing::post(auto_match_handler),
-        )
-        .route(
-            "/reconciliation/sessions/{session_id}/complete",
-            axum::routing::post(complete_session_handler),
         )
         .route(
             "/reconciliation/sessions/{session_id}/summary",
@@ -57,6 +57,31 @@ pub fn create_routes() -> Router<AppState> {
             axum::routing::get(get_diff_statistics_handler),
         )
         .route(
+            "/reconciliation/aging",
+            axum::routing::get(get_aging_handler),
+        )
+        .layer(axum::middleware::from_fn(
+            topems_shared_auth::middleware::require_permission("finance:reconciliation:read"),
+        ));
+
+    let write_routes = Router::new()
+        .route(
+            "/reconciliation/sessions",
+            axum::routing::post(create_session_handler),
+        )
+        .route(
+            "/reconciliation/sessions/{session_id}/items/import",
+            axum::routing::post(import_items_handler),
+        )
+        .route(
+            "/reconciliation/sessions/{session_id}/match",
+            axum::routing::post(auto_match_handler),
+        )
+        .route(
+            "/reconciliation/sessions/{session_id}/complete",
+            axum::routing::post(complete_session_handler),
+        )
+        .route(
             "/reconciliation/items/{item_id}/diff",
             axum::routing::put(update_diff_handler),
         )
@@ -64,19 +89,18 @@ pub fn create_routes() -> Router<AppState> {
             "/reconciliation/items/diff/batch",
             axum::routing::post(batch_update_diff_handler),
         )
-        .route(
-            "/reconciliation/aging",
-            axum::routing::get(get_aging_handler),
-        )
-        // 批 41：对账会话路由统一挂 finance:reconciliation:read 细码（纵深防御；
-        // 写端点在网关层 require_finance_write 已要求 finance:admin）
+        // 写 = finance:reconciliation:write（码已在 20261204280000 种子里登记，
+        // 20261204360000 已给角色回填）：不回落到 finance:write 模块级门，
+        // 否则持任一 finance 写码即可改对账差异。
         .layer(axum::middleware::from_fn(
-            topems_shared_auth::middleware::require_permission("finance:reconciliation:read"),
-        ))
+            topems_shared_auth::middleware::require_permission("finance:reconciliation:write"),
+        ));
+
+    read_routes.merge(write_routes)
 }
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:invoice:write"])),
+    security(("BearerAuth" = ["finance:reconciliation:write"])),
     path = "/reconciliation/sessions",
     responses(
         (status = 200, description = "成功"),
@@ -201,7 +225,7 @@ pub async fn list_sessions_handler(
 }
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:write"])),
+    security(("BearerAuth" = ["finance:reconciliation:write"])),
     path = "/reconciliation/sessions/{session_id}/items/import",
     responses(
         (status = 200, description = "成功"),
@@ -310,7 +334,7 @@ pub async fn complete_session_handler(
 }
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["finance:read"])),
+    security(("BearerAuth" = ["finance:reconciliation:read"])),
     path = "/reconciliation/sessions/{session_id}/items",
     responses(
         (status = 200, description = "成功"),
@@ -401,7 +425,7 @@ pub async fn get_summary_handler(
 }
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["finance:update"])),
+    security(("BearerAuth" = ["finance:reconciliation:write"])),
     path = "/reconciliation/items/{item_id}/diff",
     responses(
         (status = 200, description = "成功"),
@@ -579,7 +603,7 @@ async fn create_ticket_for_reconciliation(
 }
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:write"])),
+    security(("BearerAuth" = ["finance:reconciliation:write"])),
     path = "/reconciliation/items/diff/batch",
     responses(
         (status = 200, description = "成功"),
@@ -722,5 +746,145 @@ mod tests {
         let params: AgingQueryParams = serde_json::from_str(json).unwrap();
         assert_eq!(params.as_of_date.as_deref(), Some("2024-01-31"));
         assert_eq!(params.direction, "debit");
+    }
+
+    // ===== 对账路由读/写分流的结构棘轮（防「只读码可写」回归） =====
+
+    /// 解析 create_routes 里 read/write 两个子 Router 各自挂的 (verb, path)。
+    fn recon_route_blocks(src: &str) -> (Vec<(String, String)>, Vec<(String, String)>) {
+        let start = src
+            .find("pub fn create_routes() -> Router<AppState> {")
+            .expect("create_routes 不存在");
+        let seg = &src[start..];
+        let read_start = seg
+            .find("let read_routes = Router::new()")
+            .expect("read 块缺失");
+        let read_end = seg
+            .find("require_permission(\"finance:reconciliation:read\")")
+            .expect("read 层缺失");
+        let write_start = seg
+            .find("let write_routes = Router::new()")
+            .expect("write 块缺失");
+        let write_end = seg
+            .find("require_permission(\"finance:reconciliation:write\")")
+            .expect("write 层缺失");
+        assert!(read_end < write_start, "read 层必须出现在 write 块之前");
+        let routes = |block: &str| -> Vec<(String, String)> {
+            let mut out = Vec::new();
+            let mut rest = block;
+            while let Some(i) = rest.find(".route(") {
+                rest = &rest[i + 7..];
+                let end = rest.find(')').unwrap_or(rest.len());
+                let chunk = &rest[..end];
+                if let (Some(a), Some(b)) = (chunk.find('"'), chunk.rfind('"')) {
+                    let path = chunk[a + 1..b].to_string();
+                    let tail = &chunk[b..];
+                    if let Some(v) = tail.find("routing::") {
+                        let verb: String = tail[v + "routing::".len()..]
+                            .chars()
+                            .take_while(|c| c.is_ascii_alphabetic())
+                            .collect();
+                        out.push((verb.to_uppercase(), path));
+                    }
+                }
+            }
+            out
+        };
+        (
+            routes(&seg[read_start..read_end]),
+            routes(&seg[write_start..write_end]),
+        )
+    }
+
+    #[test]
+    fn reconciliation_write_routes_are_not_behind_read_gate() {
+        let (read, write) = recon_route_blocks(include_str!("reconciliation.rs"));
+        assert!(
+            !read.is_empty() && !write.is_empty(),
+            "两个子 Router 都不应为空"
+        );
+        let leaked: Vec<_> = read
+            .iter()
+            .filter(|(verb, _)| verb != "GET")
+            .map(|(v, p)| format!("{v} {p}"))
+            .collect();
+        assert!(
+            leaked.is_empty(),
+            "写路由误挂到只读 Router（只读码可写）: {leaked:?}"
+        );
+        // 每条路由必须恰好出现在一个子 Router 里（漏挂 = 404，重复 = panic）
+        let mut all: Vec<String> = read
+            .iter()
+            .chain(write.iter())
+            .map(|(v, p)| format!("{v} {p}"))
+            .collect();
+        let total = all.len();
+        all.sort();
+        all.dedup();
+        assert_eq!(all.len(), total, "同一 method+path 被挂了两次: {all:?}");
+    }
+
+    /// 抽出文件里每个 utoipa path 注解块的 (verb, path, 注解码)。
+    /// 注意：本函数自身的源码里也会出现该注解的起始字面量，所以解析不到的
+    /// 块一律跳过（不 assert），只统计三要素齐全的真实注解。
+    fn recon_annotations(src: &str) -> Vec<(String, String, String)> {
+        // 起始标记在运行时拼出来，避免本文件里出现会被 R5 规则误判的字面量
+        let needle = format!("#[{}{}(", "utoipa::", "path");
+        let mut out = Vec::new();
+        let mut rest = src;
+        while let Some(i) = rest.find(&needle) {
+            rest = &rest[i..];
+            let Some(end) = rest.find(")]") else { break };
+            let block = &rest[..end];
+            rest = &rest[end..];
+            let verb = ["get", "post", "put", "delete"]
+                .iter()
+                .find(|v| block.contains(&format!("\n    {v},")))
+                .map(|v| v.to_uppercase());
+            let path = block.find("path = \"").and_then(|p| {
+                let ps = &block[p + 8..];
+                ps.find('"').map(|e| ps[..e].to_string())
+            });
+            let code = block.find("\"finance:").and_then(|c| {
+                let cs = &block[c + 1..];
+                cs.find('"').map(|e| cs[..e].to_string())
+            });
+            match (verb, path, code) {
+                (Some(v), Some(p), Some(c)) => out.push((v, p, c)),
+                _ => continue,
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn reconciliation_annotations_match_enforced_gate() {
+        let src = include_str!("reconciliation.rs");
+        let (read, write) = recon_route_blocks(src);
+        let anns = recon_annotations(src);
+        assert_eq!(
+            anns.len(),
+            read.len() + write.len(),
+            "注解条数与路由条数不一致"
+        );
+        let mut mismatched: Vec<String> = Vec::new();
+        for (verb, path, code) in &anns {
+            // 注解写的是对外路径（带 /api/finance 前缀），Router 里是服务内相对路径
+            let rel = path.strip_prefix("/api/finance").unwrap_or(path);
+            let in_read = read.iter().any(|(v, p)| v == verb && p == rel);
+            let in_write = write.iter().any(|(v, p)| v == verb && p == rel);
+            let want = if in_read && !in_write {
+                "finance:reconciliation:read"
+            } else if in_write && !in_read {
+                "finance:reconciliation:write"
+            } else {
+                mismatched.push(format!("{verb} {path}: 路由归属未知或重复"));
+                continue;
+            };
+            if code != want {
+                mismatched.push(format!("{verb} {path}: 注解 {code} ≠ 实际门 {want}"));
+            }
+        }
+        assert!(mismatched.is_empty(), "注解与路由门不一致: {mismatched:?}");
     }
 }
