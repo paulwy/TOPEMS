@@ -4,10 +4,19 @@
 # 校验：bash ops/runner/ssh-key-baseline.sh
 #
 # 共用四把：八台都持有，是专用钥全部回收后唯一的授权面（行删不得，否则 checker 报 MISSING）。
-SHA256:bIOgM2cyzeVeroOaQyte4qIJ4fFg4t1KAdeacSFIRM4	topems-deploy	192.168.130.6,192.168.100.104,192.168.110.61,192.168.100.106	all	WS04-admin/xingzhai/WS10-archive
+SHA256:bIOgM2cyzeVeroOaQyte4qIJ4fFg4t1KAdeacSFIRM4	topems-deploy	192.168.130.6,192.168.100.104,192.168.110.61	all	WS04-admin/xingzhai
 SHA256:bg4GNgBN34Ax8hqMzbzyRLh1KZv0C0Tz7Op0Z5c/TuA	ws-pool@ws04	192.168.130.6,192.168.100.104	all	WS04-WSL-tykj
 SHA256:OppazDvdYafzDYi2shZsEY5G2XDtHcN/0rcvhUoSbPw	mac-to-ws09	192.168.110.95,192.168.130.6,192.168.100.104	all	MacLan-110.95/WS04
 SHA256:FLKQFPaQ8J7lQbQ3SZMqUf+XuGc534Dv4fMXhdg25cs	air-ws@192.168.110.95	192.168.110.95	all	air-110.95
+#
+# 2026-12-29 owner 拍板（A 路线 P0 第一步）：取消 WS10（192.168.100.106）对 topems-deploy 的使用权。
+#   钥本体保留在八台授权面与基线（行不删、hosts 仍为 all），只收紧 from 段与持钥方；
+#   WS04 管理员（100.104 / 130.6）与 xingzhai（110.61，mini）为常设管理身份，长期保留。
+#   取证（2026-12-29 各台 OpenSSH/Operational Id=4，近 7 天）：
+#     WS03 / WS06 / WS07 / WS08 来自 100.106 的记录 0 条；
+#     WS09 1 条（07:48:44 Connection closed，未认证成功）、WS10 1 条（07:48:45 自身 banner aborted）；
+#     WS04 35 条，集中在 07:48:44–08:03:42，由 WS10 上 ad-hoc 的 applyak.ps1 / apply_hosts.ps1 触发，非常设任务。
+#   影响：WS10 从此不能再用该钥登录任何宿主；上述 ad-hoc 脚本会失效，跨机操作一律从 WS04 发起。
 #
 # 主机专用钥匙已于 2026-12-29 全部回收（owner 拍板）：八把 → 0 把，跨机一律走共用 `ws-pool@ws04`。
 # WS03 那把（`ws-deploy@ws04-ws03`，`SHA256:K5RoXFpFodDG7…`）当天上午先拆：该钥 11:27:37 被用于一次外部换版，
