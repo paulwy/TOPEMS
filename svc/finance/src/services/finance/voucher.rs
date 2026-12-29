@@ -221,9 +221,13 @@ impl FinanceService {
         .await?;
         // 取该号段「未删除凭证」的最大顺序号 +1：MAX 比 COUNT 更稳，
         // 删除中间号后不会因计数回退而与仍存在的大号相撞。
+        // 前缀字符长度由应用层按 Unicode 字符数计算并绑定为整数起始位；
+        // 不在 SQL 内写 LENGTH($1)，避免 SUBSTRING ... FROM LENGTH(...) 被
+        // schema-prefix 静态检查把函数名误判为裸表名（UNKNOWN）。
+        let prefix_len = period_prefix.chars().count() as i32;
         let seq: (i64,) = sqlx::query_as(only_own_schema_query!(
             "finance",
-            "SELECT COALESCE(MAX(CAST(SUBSTRING(voucher_no FROM LENGTH($1) + 1) AS BIGINT)), 0) AS max_seq
+            "SELECT COALESCE(MAX(CAST(SUBSTRING(voucher_no FROM $1 + 1) AS BIGINT)), 0) AS max_seq
              FROM finance.core_finance_vouchers
              WHERE deleted_at IS NULL
                AND tenant_id = $2
@@ -231,7 +235,7 @@ impl FinanceService {
                AND voucher_no LIKE $4
                AND voucher_no ~ $5"
         ))
-        .bind(&period_prefix)
+        .bind(prefix_len)
         .bind(tenant_id)
         .bind(company_id)
         .bind(format!("{period_prefix}%"))
