@@ -150,6 +150,10 @@ SCCACHE_OVERSHOOT = 105.0
 # 2026-12-29 owner 拍板：sccache 命中率 <95% 连续 3 轮 -> 建议该台上限 80G->120G（只升不降）；
 # 判据不再是目录大小（顶到上限是稳态），而是命中率。采样只读、server 不在就不取，不拉起新 server。
 SCCACHE_HIT_MIN = 95.0
+# 2026-12-29 owner 拍板（已知接受项）：WS07 维持 80G、不升 120G —— 该台 sccache 目录
+# 未触顶、根盘 251G 仅余 49G，升值会挤爆根盘且收益低。故该台命中率 <95% 只记账、不判异常，
+# 也不在告警里重复提议升值（此前文案一直在提“应扩该台上限”，与拍板冲突）。
+SCCACHE_HIT_ACCEPTED = {"WS07": "owner 2026-12-29 拍板：维持 80G 上限，命中率偏低按已知接受项记录"}
 
 CHECK = r"""
 for f in /etc/systemd/system/__PFX__*.service; do
@@ -906,15 +910,22 @@ def main():
             if _pv < SCCACHE_HIT_MIN:
                 _c = int(_hit_state.get(h, 0)) + 1
                 _hit_state[h] = _c
-                if _c >= 3:
+                if h in SCCACHE_HIT_ACCEPTED:
+                    # owner 已知接受项：记账即可，不判异常、不再提议升值
+                    notes.append("%s sccache 命中率 %.2f%% < %.0f%%（连续 %d 轮）：%s"
+                                 % (h, _pv, SCCACHE_HIT_MIN, _c, SCCACHE_HIT_ACCEPTED[h]))
+                elif _c >= 3:
                     _capg = (scc_cap.get(h) or SCCACHE_CAP_BY_HOST.get(h, SCCACHE_CAP_MB)) / 1024.0
                     problems.append("%s sccache 命中率 %.2f%% < %.0f%%（连续 %d 轮）："
-                                    "按 2026-12-29 拍板应扩该台上限（只升不降；参考 WS10 已 80G->120G）。"
+                                    "按 2026-12-29 拍板应扩该台上限（只升不降；"
+                                    "WS10 已 80G->120G：env 与 show-stats Max cache size 均 120 GiB）。"
                                     "该台当前生效上限 %.0fG（取自 show-stats Max cache size）。"
                                     "处置：只改该台 /etc/topems/sccache-guard.env 的 env 覆盖值时"
                                     "属宿主侧口径、不进清单（清单无 /etc/topems/*.env 行）；"
                                     "只有同时改 sccache-guard.sh 脚本默认值，才回填 "
                                     "systemd-manifest.tsv 第 74 行期望 sha 并复验 drift=0"
+                                    "（注意：改 env 只对之后新起的 server 生效，"
+                                    "运行中的 server 要停一次才会按新上限起）"
                                     % (h, _pv, SCCACHE_HIT_MIN, _c, _capg))
                 else:
                     notes.append("%s sccache 命中率 %.2f%% < %.0f%%（连续 %d 轮，到 3 轮触发扩容）"
