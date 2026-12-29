@@ -44,7 +44,7 @@ CA_CFG='C:\ProgramData\ssh\sshd_config'
 CA_PUB="${TOPEMS_CA_PUB:-C:\\ProgramData\\ssh\\ca_topems.pub}"
 CA_ON_HOSTS="${TOPEMS_CA_HOSTS:-WS03}"
 # 期望的 CA 公钥指纹（ssh-keygen -lf 的 SHA256:… 形式）。换 CA 时必须同步改这里，否则判 CA_DRIFT。
-CA_FP="${TOPEMS_CA_FP:-SHA256:G1xecqhcJzS4eu1Ydhyan5RQQIicJ3mZCtUX9qnZRcw}"
+CA_FP="${TOPEMS_CA_FP:-SHA256:YIv5z4fR+RWeCldNik6c2fwijbvnMDMGWn8pHLNdKGo}"
 BASELINE=""
 BRIEF=0
 ONLY=()

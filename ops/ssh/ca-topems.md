@@ -1,6 +1,6 @@
 # TOPEMS SSH CA 短期证书（P1 灰度）
 
-状态：**灰度中，仅 WS03（192.168.100.103）信任本 CA**，2026-12-29 17:49 落地并实测。
+状态：**灰度中，仅 WS03（192.168.100.103）信任本 CA**。2026-12-29 17:49 首版落地并实测；2026-12-29 18:39 CA 本体迁至 xingzhai（mini）并换新，WS03 信任文件随之切换（旧证书即刻失效）。
 定位：为「共用长期钥」准备替代通道。先单台灰度验证「可归因、可撤销、不破基线」，再按台推进；
 `topems-deploy` 属常设管理权（owner 2026-12-29 拍板），**不在任何回收对象里**。
 
@@ -9,13 +9,13 @@
 | 项 | 值 |
 | --- | --- |
 | 类型 | ed25519 |
-| 公钥 | `ca-topems@ws04`，`SHA256:G1xecqhcJzS4eu1Ydhyan5RQQIicJ3mZCtUX9qnZRcw`（本目录 `ca-topems.pub`，96B/单行） |
-| 私钥托管 | WS04 WSL：`/home/tykj/.ssh/id_ca_topems`（`0600 tykj:tykj`，411B） |
-| 归档副本 | `/root/archive/ssh-ca-20261229/id_ca_topems`（目录 `700`、文件 `600 root`） |
+| 公钥 | `ca-topems@xingzhai`，`SHA256:YIv5z4fR+RWeCldNik6c2fwijbvnMDMGWn8pHLNdKGo`（本目录 `ca-topems.pub`，100B/单行；宿主侧文件 sha256 `4ebab26659c9…`） |
+| 私钥托管 | xingzhai（`192.168.110.61`，mini，**不跑 lane**）`~/.ssh/ca/id_ca_topems`（`0600`），由 owner 在 mini 侧生成，**私钥从未经过 WS04 与聊天渠道**；WS04 侧已无 CA 私钥 |
+| 旧 CA 归档 | 首版 WS04 CA `ca-topems@ws04`（`SHA256:G1xecqhc…`）私钥已停用，移 `/root/archive/ssh-ca-20261229/ws04-ca-retired/`（目录 `700`）；mini 侧备份由 owner 自持 |
 | 已退役 | RSA 3072 CA `ca-topems-rsa@ws04`（`SHA256:1CCoqABnzqWQEH1bTormhewrR0v6wTuqWAbptPyHCoA`）仅用于对照实验：证书可通，但密钥尺寸与收益不符，已移 `/root/archive/ssh-ca-20261229/retired/` 并从宿主信任文件撤出 |
 
-托管口径与既有约定一致：**私钥由 WS04 生成并持有 `/home/tykj/.ssh/…`（0600）**，与共用钥 `id_ws_pool` 同目录、同属主、同权限；
-退役件一律移 `/root/archive/…`（700）。Windows 侧规则「非管理员 profile 内不得存在能登宿主的私钥」不受影响——CA 私钥不落 Windows。
+托管口径（2026-12-29 owner 拍板后调整）：**CA 私钥不在跑 CI 的机器上**。WS04 的 runner 以 `tykj` 运行、该用户在 WSL 内 `NOPASSWD: ALL`、属 `docker` 组，任何 CI job 在 WS04 上等价 root，所以「与共用钥同目录 0600」不构成隔离；改为在 mini 侧生成与保管。
+退役件仍一律移 `/root/archive/…`（700）。Windows 侧规则「非管理员 profile 内不得存在能登宿主的私钥」不受影响——CA 私钥不落 Windows。
 
 ## 二、宿主侧启用（每台三步，缺一不可）
 
@@ -29,7 +29,8 @@
 ## 三、签发与登录
 
 ```bash
-ssh-keygen -q -s /home/tykj/.ssh/id_ca_topems -I "tykj@ws04-<日期T时刻>" -n admin -V +8h -z <serial> <key>.pub
+# 在 xingzhai（mini）上执行；key-id 约定 <持有人>@<签发机>/<用途>/<日期T时刻>
+ssh-keygen -q -s ~/.ssh/ca/id_ca_topems -I "xingzhai@xingzhai/<用途>/<日期T时刻>" -n admin -V +8h -z <serial> <key>.pub
 ssh -F /dev/null -o IdentitiesOnly=yes -o PreferredAuthentications=publickey -o BatchMode=yes \
     -i <key> -o CertificateFile=<key>-cert.pub admin@<host>
 ```
@@ -44,6 +45,7 @@ WS03 `OpenSSH/Operational` Id=4：
 sshd: Accepted publickey for admin from 192.168.100.104 port 61158 ssh2: ED25519-CERT
   SHA256:dU4j3U8rwKNSyjroUEhfjfYvSJuhwqvQybOfBLCH0RE
   ID tykj@ws04-ed/2026-12-29T13:49 (serial 2) CA ED25519 SHA256:G1xecqhcJzS4eu1Ydhyan5RQQIicJ3mZCtUX9qnZRcw
+  ← 旧 CA（`ca-topems@ws04`）的取证，保留作格式样例：换 CA 只换指纹，key-id / serial 字段不变
 ```
 
 证书指纹、key-id（谁/何时签发）、serial、CA 指纹齐全 —— 这是共用钥做不到的归因能力，也是 P1 的主要收益。
@@ -100,3 +102,16 @@ sshd: Accepted publickey for admin from 192.168.100.104 port 61158 ssh2: ED25519
 
 WS04 的 `/home/tykj/.ssh` 里除 `id_ws_pool` 外还有 `id_ed25519_topems`、`id_topems_pool`、`userkey_topems`、`id_xingzhai_topems`
 四把私钥，全部在 CI job 可读面内；CA 私钥迁走后这个面仍在，属既有问题，需单独一轮处理。
+
+## 九、迁移执行记录（2026-12-29 18:39）
+
+| 项 | 值 |
+| --- | --- |
+| 新 CA | `ca-topems@xingzhai`，ed25519，`SHA256:YIv5z4fR+RWeCldNik6c2fwijbvnMDMGWn8pHLNdKGo`，私钥 `~/.ssh/ca/id_ca_topems`（mini，0600） |
+| WS03 信任文件 | `C:\ProgramData\ssh\ca_topems.pub`：97B（旧）→ 100B，sha256 `4ebab26659c9a34508d71eb986b41ae1e15eecf52beab9f51cf199da8b173019`；备份 `C:\ProgramData\topems\archive-20261229\ca_topems.pub.bak-20261229-143936-ws04ca`；ACL 仅 SYSTEM/Administrators |
+| 生效方式 | 仅替换文件内容，`sshd_config` 路径未变 ⇒ **无需重启**；旧 CA 证书当场 `Permission denied` |
+| 回归 | 池内钥 `POOL-OK`；`ssh-key-baseline.sh --host WS03` → `ca=on`、`ca_bad=0`（CA_FP 随本 PR 同步为新指纹） |
+| WS04 侧 | `id_ca_topems`(私) 与 `.pub` 移入 `/root/archive/ssh-ca-20261229/ws04-ca-retired/`；`/home/tykj/.ssh` 内已无 `id_ca_*` |
+| 清单 | `systemd-manifest.tsv` 新增 `/mnt/c/ProgramData/ssh/ca_topems.pub`（hosts=WS03，源 `ops/ssh/ca-topems.pub`）；`ssh-key-baseline.sh` 行 sha 随 `CA_FP` 变更同步 |
+| **仍未验证** | 新 CA 的正向签发—登录链路：私钥只在 mini，需在 mini 签一张证书并登录 WS03 一次，之后补 `Id=4` 新指纹证据 |
+| 后续（评审建议，记一笔） | `ca_topems.pub` 的 ACL（SYSTEM + Administrators）未纳入断言，建议后续巡检补一条 ACL 断言 |
