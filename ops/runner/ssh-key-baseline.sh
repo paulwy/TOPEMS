@@ -21,6 +21,12 @@
 #           / EXTRA（宿主有、基线没登记）/ UNREAD（取不到，按异常计）
 # 退出码：0 全一致；1 存在漂移/缺失/多余；2 基线缺失或主机不可达
 #
+# CA 面（2026-12-29 加）：`/etc/topems/ca-trust.tsv` 登记「哪台信任 TOPEMS SSH CA」，
+#       三列：主机 <TAB> ca_topems.pub 的 SHA256 指纹 <TAB> 说明。该文件不存在则整段跳过（ca=off）。
+#       每台经受管探针 `C:\ProgramData\topems\bin\ssh-ca-probe.ps1` 取四项判据：
+#         TrustedUserCAKeys 是否存在、指向哪个文件、行号是否在第一个 Match 块之前、ca_topems.pub 指纹。
+#       基线登记台缺指令 = CA-MISSING；指纹/路径/位置不符 = CA-DRIFT；未登记台却有通道 = CA-EXTRA。
+#
 # 依赖：ssh（id_ws_pool 钥匙）、sshpass（口令类宿主的 /etc/topems/ssh-pw）、ssh-keygen
 # 备注：授权文件在 Windows 侧（SYSTEM/Administrators ACL），WSL 内不可读，
 #       故采集统一走 `ssh <host> powershell -Command Get-Content`。
@@ -67,6 +73,26 @@ if [ -z "$BASELINE" ] || [ ! -f "$BASELINE" ]; then
   echo "ERR 找不到 admin-authorized-keys.tsv（用 --baseline 指定）" >&2
   exit 2
 fi
+
+# CA 面基线（2026-12-29 加）：登记哪台信任 TOPEMS SSH CA 短期证书。
+# 不在基线上的台必须既没有 TrustedUserCAKeys 指令、也没有 ca_topems.pub —— 出现即视为灰度越界。
+# 探针是受管载荷 C:\ProgramData\topems\bin\ssh-ca-probe.ps1（纯 ASCII，只读）。
+CA_BASELINE=""
+for c in /etc/topems/ca-trust.tsv "$(cd "$(dirname "$0")" && pwd)/../ssh/ca-trust.tsv" ./ca-trust.tsv; do
+  [ -f "$c" ] && { CA_BASELINE="$c"; break; }
+done
+CA_ON=0
+declare -A CA_EXP=()
+if [ -n "$CA_BASELINE" ]; then
+  CA_ON=1
+  while IFS=$'\t' read -r ch cfp cnote; do
+    case "$ch" in ''|\#*) continue ;; esac
+    : "$cnote"   # 说明列仅供人读
+    CA_EXP["${ch^^}"]="$cfp"
+  done < "$CA_BASELINE"
+  [ ${#CA_EXP[@]} -eq 0 ] && CA_ON=0
+fi
+CA_PROBE='C:\ProgramData\topems\bin\ssh-ca-probe.ps1'
 
 declare -A EXP_FROM=() EXP_CM=() EXP_HOSTS=()
 while IFS=$'\t' read -r fp cm fr hosts holder; do
@@ -117,6 +143,70 @@ collect() {   # $1=kind  $2=target  $3=host
   esac
 }
 
+# CA 面采集：调受管探针取一行 `CA|DIR=|PATH=|LN=|MN=|PUB=|FP=|SHA=`
+collect_ca() {   # $1=kind  $2=target  $3=host
+  local kind="$1" tgt="$2" host="$3" key cmd
+  key=$(key_for_host "${host,,}")
+  cmd="powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File '$CA_PROBE'"
+  case "$kind" in
+    key)
+      timeout $((SSH_TIMEOUT+20)) ssh -i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
+        -o BatchMode=yes -o ConnectTimeout=15 "$tgt" "$cmd" 2>/dev/null ;;
+    pw)
+      [ -z "$SSH_PW" ] && return 8
+      timeout $((SSH_TIMEOUT+20)) sshpass -p "$SSH_PW" ssh -o StrictHostKeyChecking=no \
+        -o PreferredAuthentications=password -o ConnectTimeout=15 "$tgt" "$cmd" 2>/dev/null ;;
+    *) return 9 ;;
+  esac
+}
+
+# CA 面判定：$1=host  $2=探针原始输出（可为空）  $3=探针退出码
+# 输出两行：状态（ok/missing/drift/extra/unread/off）与明细（无问题则空）
+judge_ca() {
+  local h="$1" out="$2" rc="$3" exp dir=0 cpath='-' ln=0 mn=0 pub0=0 fp='-' p base
+  exp="${CA_EXP["${h^^}"]:-}"
+  if [ "$CA_ON" -eq 0 ]; then echo "off"; return; fi
+  if [ "$rc" -ne 0 ] || [ -z "$out" ]; then
+    echo "unread"; echo "探针取不到（$CA_PROBE 未部署或 ssh 失败）"; return
+  fi
+  out="$(printf '%s' "$out" | tr -d '\r' | grep '^CA|' | head -1)"
+  if [ -z "$out" ]; then echo "unread"; echo "探针输出无 CA 行"; return; fi
+  local -a parts=()
+  IFS='|' read -ra parts <<< "$out"
+  for p in "${parts[@]}"; do
+    case "$p" in
+      DIR=*)  dir="${p#DIR=}" ;;
+      PATH=*) cpath="${p#PATH=}" ;;
+      LN=*)   ln="${p#LN=}" ;;
+      MN=*)   mn="${p#MN=}" ;;
+      PUB=*)  pub0="${p#PUB=}" ;;
+      FP=*)   fp="${p#FP=}" ;;
+    esac
+  done
+  if [ -n "$exp" ]; then
+    if [ "$dir" -eq 0 ]; then
+      echo "missing"; echo "基线登记该台信任 CA，但 sshd_config 无 TrustedUserCAKeys"
+    elif [ "$fp" != "$exp" ]; then
+      echo "drift"; echo "CA 指纹不符：host=$fp want=$exp"
+    else
+      base="${cpath##*\\}"; base="${base##*/}"
+      if [ "$base" != "ca_topems.pub" ]; then
+        echo "drift"; echo "TrustedUserCAKeys 指向 $cpath（期望 ca_topems.pub）"
+      elif [ "$mn" -gt 0 ] && [ "$ln" -gt "$mn" ]; then
+        echo "drift"; echo "TrustedUserCAKeys 在第 ${ln} 行、Match 块起于第 ${mn} 行 —— 落在 Match 内会被静默忽略"
+      else
+        echo "ok"
+      fi
+    fi
+  else
+    if [ "$dir" -ne 0 ] || [ "$pub0" -ne 0 ]; then
+      echo "extra"; echo "未登记该台却启用 CA（dir=${dir} pub=${pub0}）—— 灰度越界"
+    else
+      echo "off"
+    fi
+  fi
+}
+
 # 从一行授权记录解析出指纹、来源、注释
 parse_line() {   # $1=line -> "fingerprint<TAB>from<TAB>comment" 或 U
   local line="$1" opts="" from="" type="" blob="" comment="" ti=-1 i
@@ -142,6 +232,7 @@ parse_line() {   # $1=line -> "fingerprint<TAB>from<TAB>comment" 或 U
 }
 
 T_OK=0; T_DRIFT=0; T_MISS=0; T_EXTRA=0; T_UNREAD=0
+T_CA_OK=0; T_CA_BAD=0
 BAD=0; UNREACH=()
 
 for entry in "${HOSTS[@]}"; do
@@ -189,23 +280,42 @@ for entry in "${HOSTS[@]}"; do
   nb=$(( ${#D[@]} + ${#M[@]} + ${#E[@]} + UR ))
   T_OK=$((T_OK+ok)); T_DRIFT=$((T_DRIFT+${#D[@]})); T_MISS=$((T_MISS+${#M[@]}))
   T_EXTRA=$((T_EXTRA+${#E[@]})); T_UNREAD=$((T_UNREAD+UR))
+
+  # CA 面（仅在 ca-trust.tsv 存在时启用）
+  CA_ST="off"; C=(); ca_add=0
+  if [ "$CA_ON" -eq 1 ]; then
+    caout=$(collect_ca "$kind" "$tgt" "$h"); carc=$?
+    { read -r CA_ST; read -r ca_note; } <<< "$(judge_ca "$h" "$caout" "$carc")"
+    [ -n "${ca_note:-}" ] && C+=("$ca_note")
+    case "$CA_ST" in
+      ok) T_CA_OK=$((T_CA_OK+1)) ;;
+      off) : ;;
+      *) T_CA_BAD=$((T_CA_BAD+1)); ca_add=1 ;;
+    esac
+    nb=$((nb+ca_add))
+  fi
+
   [ "$nb" -gt 0 ] && BAD=$((BAD+1))
   [ "$BRIEF" -eq 1 ] && [ "$nb" -eq 0 ] && continue
 
-  printf '== %-4s == ok=%d drift=%d missing=%d extra=%d unread=%d\n' "$h" "$ok" "${#D[@]}" "${#M[@]}" "${#E[@]}" "$UR"
+  printf '== %-4s == ok=%d drift=%d missing=%d extra=%d unread=%d ca=%s\n' \
+    "$h" "$ok" "${#D[@]}" "${#M[@]}" "${#E[@]}" "$UR" "$CA_ST"
   for x in "${D[@]:-}"; do [ -n "$x" ] && echo "   DRIFT   $x"; done
   for x in "${M[@]:-}"; do [ -n "$x" ] && echo "   MISSING $x"; done
   for x in "${E[@]:-}"; do [ -n "$x" ] && echo "   EXTRA   $x"; done
   [ "$UR" -gt 0 ] && echo "   UNREAD  $UR 条取不到指纹（ACL/权限/powershell 输出被截断？）"
+  for x in "${C[@]:-}"; do [ -n "$x" ] && echo "   CA-${CA_ST^^}  $x"; done
 done
 
 if [ "$BRIEF" -eq 0 ]; then
   echo "---"
   printf 'summary: ok=%d drift=%d missing=%d extra=%d unread=%d | bad_hosts=%d unreach=%d\n' \
     "$T_OK" "$T_DRIFT" "$T_MISS" "$T_EXTRA" "$T_UNREAD" "$BAD" "${#UNREACH[@]}"
+  [ "$CA_ON" -eq 1 ] && printf 'ca-summary: ok=%d bad=%d (基线 %s，未登记的台必须无 CA 通道)\n' \
+    "$T_CA_OK" "$T_CA_BAD" "${CA_BASELINE##*/}"
   [ ${#UNREACH[@]} -gt 0 ] && echo "unreach: ${UNREACH[*]}"
 fi
 
 if [ ${#UNREACH[@]} -gt 0 ] && [ "$BAD" -eq 0 ] && [ "$T_OK" -eq 0 ]; then exit 2; fi
-[ $((T_DRIFT + T_MISS + T_EXTRA + T_UNREAD)) -gt 0 ] && exit 1
+[ $((T_DRIFT + T_MISS + T_EXTRA + T_UNREAD + T_CA_BAD)) -gt 0 ] && exit 1
 exit 0

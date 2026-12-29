@@ -76,6 +76,11 @@ bash ops/runner/ssh-key-baseline.sh --brief    # 只列有问题的台
 只读脚本：只取指纹比对，不写文件、不 ssh 改任何东西。退出码 0 全一致 / 1 有漂移 / 2 基线缺失或主机不可达。
 已挂进 `runner-health.sh`（只在 WS04、每小时一次），结果进 `/var/log/runner-health.log`，前缀 `ak-baseline`。
 
+**CA 面也在同一脚本里校验**（2026-12-29 加）：基线是 [`ca-trust.tsv`](./ca-trust.tsv)（主机 + `ca_topems.pub` 指纹），
+每台经受管探针 `C:\ProgramData\topems\bin\ssh-ca-probe.ps1` 取四项判据——指令是否存在、指向哪个文件、
+行号是否在第一个 `Match` 块之前、公钥指纹。输出每台多一列 `ca=ok|off|missing|drift|extra|unread`，
+汇总多一行 `ca-summary`。`/etc/topems/ca-trust.tsv` 不存在时整段跳过（`ca=off`），故未启用 CA 的环境不受影响。
+
 ## 五、已知缺口与后续
 
 - **WS03 的 `OpenSSH/Operational` 已恢复**：2026-12-29 复核该通道 `IsEnabled=True`、有事件，并且 `sshd.log`+VSS 兜底与 15 分钟收割任务（`TOPEMS-WS03-SSHDLogHarvest`）在跑，`ws03-sshd-audit.log` 已有 401 条 `Accepted publickey`。审计面不再是空的；此前"24h accepts=0"的结论作废。
@@ -100,5 +105,6 @@ bash ops/runner/ssh-key-baseline.sh --brief    # 只列有问题的台
 - 宿主侧靠 `TrustedUserCAKeys C:\ProgramData\ssh\ca_topems.pub`（**必须写在 `Match` 块之前**）+ 重启 sshd 生效；
   `@cert-authority` 写法在 Windows OpenSSH 9.5p1 的 `administrators_authorized_keys` 上无效，别试。
 - 证书登录在 `OpenSSH/Operational` Id=4 里带 `ID <key-id> (serial N) CA <指纹>`，可按签发记录归因——共用钥做不到。
-- 其余七台未启用；`ssh-key-baseline.sh` 只比对授权文件，CA 面不在其覆盖里（巡检盲区，待拍板是否纳入清单）。
+- 其余七台未启用，仍只认共用四把钥；**CA 面已不再是巡检盲区**：`ssh-key-baseline.sh` 按 [`ca-trust.tsv`](./ca-trust.tsv) 逐台断言
+  指令存在、指纹匹配、且指令在 `Match` 之前，未登记的台出现 CA 通道直接判 `CA-EXTRA`。新开一台灰度的顺序见该表头注。
 - CA 私钥托管与共用钥同约定：`/home/tykj/.ssh/id_ca_topems`（0600 `tykj:tykj`），归档 `/root/archive/ssh-ca-20261229/`（700）。

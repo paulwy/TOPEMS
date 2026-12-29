@@ -76,5 +76,8 @@ sshd: Accepted publickey for admin from 192.168.100.104 port 61158 ssh2: ED25519
 - 基线不受影响：`ssh-key-baseline.sh` 只比对 `administrators_authorized_keys`，CA 面单列；灰度后八台 `ok=32 drift=0 missing=0 extra=0`、
   `systemd-drift.sh` 全量 `ok=469 drift=0`。
 - 待拍板：① 证书 TTL（现 8h）与 CA 私钥是否加口令 / 双人保管；② principal 是否按人分（现统一 `admin`）；
-  ③ 灰度满一周（至 2026-01-05）后的推开节奏与共用钥回收顺序；④ `sshd_config` 与 `ca_topems.pub` 目前**不在** `systemd-manifest.tsv`
-  覆盖范围（巡检盲区），是否纳入清单或给 `runner-health.sh` 加 `trustedusercakeys` 断言。
+  ③ 灰度满一周（至 2026-01-05）后的推开节奏与共用钥回收顺序。
+- 已办（2026-12-29）：④ 原「`sshd_config` 与 `ca_topems.pub` 不在巡检覆盖里」的盲区已闭合 ——
+  新增基线 [`ca-trust.tsv`](./ca-trust.tsv) 与受管探针 `C:\ProgramData\topems\bin\ssh-ca-probe.ps1`，
+  `ssh-key-baseline.sh` 每台断言「指令存在 / 指纹匹配 / 指令在第一个 `Match` 之前 / 未登记台无通道」。
+  注意这不是把 `sshd_config` 整文件纳入清单（那样任何无关改动都会判红），而是只钉 CA 相关的四个判据。
