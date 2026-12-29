@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-29T14:13:24.489Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-29T17:08:34.665Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -376,7 +376,7 @@ active(9)、**delivered**(4)、**cancelled**(2)、**in_transit**(2)、**pending*
 
 ### wms
 
-pending(43)、active(30)、completed(25)、**confirmed**(11)、in_progress(7)、**cancelled**(7)、inactive(6)、**created**(6)、**shipped**(6)、**received**(5)、**in_stock**(5)、qualified(5)、**partial**(4)、**out_stock**(4)、**picking**(4)、unqualified(4)、rejected(4)、**planned**(3)、**open**(3)、**shipping**(3)、approved(3)、**available**(2)、**assigned**(2)、**reserved**(2)、**frozen**(2)、**scrapped**(2)、inspecting(2)、**packing**(2)、**draft**(2)、success(2)、**resolved**(1)、**blocked**(1)、**counted**(1)、**full**(1)、**applied**(1)、**running**(1)、failed(1)、**maintenance**(1)、archived(1)、**picked**(1)、**short_picked**(1)
+pending(42)、active(30)、completed(25)、**confirmed**(11)、**created**(7)、**cancelled**(7)、inactive(6)、**shipped**(6)、in_progress(5)、**received**(5)、**in_stock**(5)、**picking**(5)、qualified(5)、**partial**(4)、**out_stock**(4)、unqualified(4)、rejected(4)、**planned**(3)、**open**(3)、**shipping**(3)、approved(3)、**available**(2)、**assigned**(2)、**reserved**(2)、**frozen**(2)、**scrapped**(2)、inspecting(2)、**packing**(2)、**draft**(2)、success(2)、**short_picked**(2)、**resolved**(1)、**blocked**(1)、**counted**(1)、**full**(1)、**applied**(1)、**running**(1)、failed(1)、**maintenance**(1)、archived(1)、**picked**(1)
 
 </details>
 
