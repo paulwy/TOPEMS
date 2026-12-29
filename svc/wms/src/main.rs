@@ -9,7 +9,6 @@ mod shared;
 pub mod modules;
 
 use anyhow::Result;
-use axum::{routing::get, Router};
 use std::sync::Arc;
 use std::time::Duration;
 use utoipa::OpenApi;
@@ -19,7 +18,7 @@ use topems_shared_bootstrap::{
     create_standard_health_routes, run, ServiceConfig,
 };
 
-use modules::wms_plugin::{auto_register_to_core, get_plugin_info, plugin_health_check};
+use modules::wms_plugin::auto_register_to_core;
 use modules::ApiState;
 use topems_shared_auth::middleware::{require_module_access, require_scope_write};
 use topems_shared_core::cache::{
@@ -227,10 +226,10 @@ async fn main() -> Result<()> {
     // 标准健康检查路由（使用 BootstrapAppState）
     let health_state = create_health_state(&ctx, &config);
     // 插件路由（需要 ApiState）
-    let plugin_routes = Router::new()
-        .route("/api/plugins/info", get(get_plugin_info))
-        .route("/api/plugins/health", get(plugin_health_check))
-        .with_state(api_state.clone());
+    //
+    // 原来这里手抄了一遍 `/api/plugins/info|health`，与 `wms_plugin::create_routes()`
+    // 完全重复（后者因此变成死代码，谁改了 `create_routes` 都不生效）。
+    let plugin_routes = modules::wms_plugin::create_routes().with_state(api_state.clone());
     let public_routes = create_standard_health_routes(health_state).merge(plugin_routes);
 
     // 业务路由
