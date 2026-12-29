@@ -24,7 +24,6 @@ set -euo pipefail
 
 RU=tykj
 BIN_DIR=/usr/local/bin
-REAL_DIR=/home/tykj/.cargo/bin
 TOOLS="${TOOLS:-cargo rustc rustdoc}"
 MARK='拒绝以 root 运行'
 QUIET=0
@@ -82,7 +81,7 @@ selftest() {
   # 注意：本脚本在宿主上是以 root 跑的（timer），所以「正常路径」必须借 tykj 身份验，
   # 否则 root 一调 wrapper 就被自己的判据挡住，selftest 自己先失败。
   set +e
-  local d ok=0 fail=0 out rc as_root=0 as_user=1
+  local d ok=0 fail=0 out rc as_root=0
   [ "$(id -u)" = 0 ] && as_root=1
   d=$(mktemp -d); chmod 755 "$d"
   printf '#!/usr/bin/env bash\necho "REAL:$*"\n' > "$d/demo.real"; chmod 755 "$d/demo.real"
