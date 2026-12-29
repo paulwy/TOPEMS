@@ -8,6 +8,34 @@ $ErrorActionPreference = 'Stop'
 
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $AuditPath),(Split-Path -Parent $StatePath) | Out-Null
 
+# Self-integrity: record which build actually ran, so an out-of-band replacement of this
+# script shows up in the audit log itself (the audit chain must not be silently switched).
+$selfSha = ''
+try {
+    $selfPath = $PSCommandPath
+    if (-not $selfPath) { $selfPath = $MyInvocation.MyCommand.Path }
+    if ($selfPath -and (Test-Path -LiteralPath $selfPath)) {
+        $selfSha = (Get-FileHash -LiteralPath $selfPath -Algorithm SHA256).Hash.ToLower()
+    }
+} catch { $selfSha = '' }
+
+if ($selfSha) {
+    $selfState = Join-Path (Split-Path -Parent $StatePath) 'ws03-sshd-etw-selfsha.state'
+    $prev = ''
+    if (Test-Path $selfState) { $prev = (Get-Content $selfState -Raw -ErrorAction SilentlyContinue) }
+    if ($prev) { $prev = $prev.Trim() }
+    if ($prev -ne $selfSha) {
+        $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
+        if ($prev) {
+            $line = '{0} | [harvest] self sha {1} -> {2} (harvest script replaced)' -f $stamp, $prev.Substring(0, [Math]::Min(16, $prev.Length)), $selfSha.Substring(0, 16)
+        } else {
+            $line = '{0} | [harvest] self sha {1} (baseline)' -f $stamp, $selfSha.Substring(0, 16)
+        }
+        Add-Content -Path $AuditPath -Value $line -Encoding UTF8
+        Set-Content -Path $selfState -Value $selfSha -Encoding ASCII
+    }
+}
+
 $cursor = 0
 if (Test-Path $StatePath) {
     $v = (Get-Content $StatePath -Raw -ErrorAction SilentlyContinue)
