@@ -20,11 +20,18 @@
 #
 # 状态文件：/var/lib/topems/systemd-drift.state（--local 时写，kv 一行，巡检可解析）
 # 退出码：0 全一致；1 存在 DRIFT / MISSING / EXTRA；2 基线缺失或主机不可达
+#
+# 钥匙：默认共用 /home/tykj/.ssh/id_ws_pool（TOPEMS_SSH_KEY 可覆盖）。
+#   按主机拆分钥匙的灰度开关是 TOPEMS_SSH_KEY_DIR=<目录>：该目录下存在
+#   id_ws_<host 小写>（如 id_ws_ws01）就按台用它，不存在则回退共用钥匙。
+#   不设这个变量时行为与拆分前完全一致（8 台仍共用一把）。
+#   背景见 ops/ssh/README.md「按主机拆分钥匙」一节。
 
 set -uo pipefail
 
 SSH_PW_FILE=/etc/topems/ssh-pw
-SSH_KEY=/home/tykj/.ssh/id_ws_pool
+SSH_KEY="${TOPEMS_SSH_KEY:-/home/tykj/.ssh/id_ws_pool}"
+KEY_DIR="${TOPEMS_SSH_KEY_DIR:-}"
 SSH_TIMEOUT=40
 STATE_FILE=/var/lib/topems/systemd-drift.state
 SYSD=/etc/systemd/system
@@ -45,7 +52,7 @@ HOSTS=(
   "WS10|wsl|Ubuntu|admin@192.168.100.106"
 )
 
-usage() { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -165,8 +172,21 @@ if [ -r "$SSH_PW_FILE" ]; then
   SSH_PW=$(tr -d '\r\n' < "$SSH_PW_FILE"); SSH_PW="${SSH_PW#*:}"
 fi
 
+# 按主机选钥匙：TOPEMS_SSH_KEY_DIR 下存在 id_ws_<host 小写> 就用它，
+# 否则回退共用 id_ws_pool（不设这个变量时行为与拆分前完全一致）。
+key_for_host() {
+  local h k
+  h=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+  if [ -n "$KEY_DIR" ]; then
+    k="$KEY_DIR/id_ws_$h"
+    [ -r "$k" ] && { printf '%s' "$k"; return 0; }
+  fi
+  printf '%s' "$SSH_KEY"
+}
+
 run_host() {
-  local kind="$1" tgt="$2" distro="$3" inner
+  local kind="$1" tgt="$2" distro="$3" host="$4" inner key
+  key=$(key_for_host "$host")
   case "$kind" in
     local) timeout "$SSH_TIMEOUT" bash -s ;;
     pspw)
@@ -175,11 +195,11 @@ run_host() {
         -o PreferredAuthentications=password -o ConnectTimeout=15 "$tgt" "$inner" 2>/dev/null ;;
     ps)
       inner="wsl.exe -d $distro -u root -- bash -s"
-      timeout $((SSH_TIMEOUT+20)) ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no \
+      timeout $((SSH_TIMEOUT+20)) ssh -i "$key" -o StrictHostKeyChecking=no \
         -o BatchMode=yes -o ConnectTimeout=15 "$tgt" "$inner" 2>/dev/null ;;
     wsl)
       inner="\"C:\\Program Files\\WSL\\wsl.exe\" -d $distro -u root -- bash -s"
-      timeout $((SSH_TIMEOUT+20)) ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no \
+      timeout $((SSH_TIMEOUT+20)) ssh -i "$key" -o StrictHostKeyChecking=no \
         -o BatchMode=yes -o ConnectTimeout=15 "$tgt" "$inner" 2>/dev/null ;;
     *) return 9 ;;
   esac
@@ -202,7 +222,7 @@ for entry in "${HOSTS[@]}"; do
     echo 'for p in '"${paths[*]}"'; do case "$p" in /*) a="$p" ;; *) a="'$SYSD'/$p" ;; esac; if [ ! -f "$a" ]; then if [ "${a#/mnt/}" != "$a" ] && ! ls -1 "$(dirname "$a")" >/dev/null 2>&1; then printf "U\t%s\t-\n" "$p"; else printf "M\t%s\t-\n" "$p"; fi; continue; fi; s=$(sha256sum "$a" 2>/dev/null | cut -d" " -f1); if [ -n "$s" ]; then printf "F\t%s\t%s\n" "$p" "$s"; else printf "U\t%s\t-\n" "$p"; fi; done'
     echo 'cd '$SYSD' || { echo ERR-CDDIR; exit 3; }; ls -1 *.timer 2>/dev/null | grep -v "@" | sed "s/^/T\t/"'
   )
-  out=$(printf '%s\n' "$rscript" | run_host "$kind" "$tgt" "$distro"); rc=$?
+  out=$(printf '%s\n' "$rscript" | run_host "$kind" "$tgt" "$distro" "$h"); rc=$?
   if [ "$rc" -ne 0 ] || [ -z "$out" ]; then UNREACH+=("$h"); continue; fi
 
   compare_host "$h" <<< "$out"
