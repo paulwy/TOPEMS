@@ -570,9 +570,6 @@
   "shared.code-completion.url_22": "Remote Entry URL",
   "shared.code-completion.id_26": "Remote Module ID",
   "shared.code-completion.url_27": "Remote Entry URL",
-  "favorites": {
-    "document_const_newfavid_setnewfavid_uses": "('document'); const [new Fav Id, set New Fav Id] = use State(''); const [new Fav Name, set New Fav Name] = use State(''); // Search suggestions\n  const [suggestions, set Suggestions] = use State"
-  },
   "forgotpassword": {
     "log_request_response": "Password reset request response:",
     "log_request_error": "Password reset request error:",

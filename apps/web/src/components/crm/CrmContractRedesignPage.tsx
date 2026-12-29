@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useEffect, useMemo } from 'react';
 import styles from './CrmContractRedesignPage.module.css';
 import { useTranslation } from 'react-i18next';
@@ -46,7 +47,7 @@ const detailLabel: React.CSSProperties = {
 };
 const detailValue: React.CSSProperties = {
   fontSize: 'var(--type-sm)',
-  fontWeight: 'var(--font-medium)',
+  fontWeight: 'var(--font-weight-medium)',
 };
 const rowGap2: React.CSSProperties = { display: 'flex', gap: 'var(--space-2)' };
 const colGap4: React.CSSProperties = {
@@ -57,7 +58,7 @@ const colGap4: React.CSSProperties = {
 const sectionTitle: React.CSSProperties = {
   display: 'block',
   marginBottom: 4,
-  fontSize: 13,
+  fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
   fontWeight: 500,
 };
 

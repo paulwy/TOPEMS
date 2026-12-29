@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -356,7 +357,14 @@ function SummaryCell({ label, value, tone }: { label: string; value: number; ton
         borderRadius: 'var(--radius-md, 8px)',
       }}
     >
-      <Box sx={{ color: 'text.secondary', fontSize: 13 }}>{label}</Box>
+      <Box
+        sx={{
+          color: 'text.secondary',
+          fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+        }}
+      >
+        {label}
+      </Box>
       <Box sx={{ fontSize: 22, fontWeight: 600, color: tone ?? 'text.primary' }}>{value}</Box>
     </Box>
   );

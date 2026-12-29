@@ -306,6 +306,7 @@ export default defineConfig({
             'src/components/**/__tests__/**/*.{test,spec}.{ts,tsx}',
             'src/pages/**/__tests__/**/*.{test,spec}.{ts,tsx}',
             'src/hooks/__tests__/**/*.{test,spec}.{ts,tsx}',
+            'src/routes/__tests__/**/*.{test,spec}.{ts,tsx}',
             'src/store/__tests__/**/*.{test,spec}.{ts,tsx}',
             'src/types/__tests__/**/*.{test,spec}.{ts,tsx}',
             'src/__tests__/**/*.{test,spec}.{ts,tsx}',

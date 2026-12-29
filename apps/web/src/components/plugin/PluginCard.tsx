@@ -141,7 +141,7 @@ export const PluginCard: React.FC<PluginCardProps> = ({
                     label={tag}
                     size='small'
                     variant='outlined'
-                    sx={{ fontSize: 11 }}
+                    sx={{ fontSize: 'var(--type-xs)' }}
                   />
                 ))}
               </Box>

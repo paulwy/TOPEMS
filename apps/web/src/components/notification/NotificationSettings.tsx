@@ -142,7 +142,7 @@ const NotificationSettings: React.FC = () => {
         >
           <h5
             style={{
-              fontSize: 12,
+              fontSize: designTokens.typography.fontSize.xs,
               fontWeight: 500,
               color: 'var(--text-secondary)',
               marginBottom: 12,
@@ -245,7 +245,7 @@ const NotificationSettings: React.FC = () => {
                 style={{
                   flex: 1,
                   padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
-                  fontSize: 12,
+                  fontSize: designTokens.typography.fontSize.xs,
                   border: '1px solid var(--border-default)',
                   borderRadius: 'var(--radius-xl, 16px)',
                   outline: 'none',
@@ -259,7 +259,7 @@ const NotificationSettings: React.FC = () => {
                 style={{
                   flex: 1,
                   padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
-                  fontSize: 12,
+                  fontSize: designTokens.typography.fontSize.xs,
                   border: '1px solid var(--border-default)',
                   borderRadius: 'var(--radius-xl, 16px)',
                   outline: 'none',

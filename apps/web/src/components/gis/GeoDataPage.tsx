@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState } from 'react';
 import {
   Box,
@@ -448,7 +449,7 @@ const GeoDataPage: React.FC = () => {
                   borderRadius: 'var(--radius-sm, 4px)',
                   maxHeight: 260,
                   overflow: 'auto',
-                  fontSize: 12,
+                  fontSize: designTokens.typography.fontSize.xs,
                 }}
               >
                 {detail.geojson_data ? JSON.stringify(detail.geojson_data, null, 2) : '-'}

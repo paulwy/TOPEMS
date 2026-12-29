@@ -26,7 +26,7 @@
 
 .il5 {
   font-size: var(--type-xl);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   color: var(--text-primary);
   margin-bottom: 2px;
 }
@@ -48,7 +48,7 @@
 }
 
 .il9 {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   font-size: var(--type-base);
 }
 

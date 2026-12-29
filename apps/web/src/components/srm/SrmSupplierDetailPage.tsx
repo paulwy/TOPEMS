@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useEffect, useMemo } from 'react';
 import { Box, Typography, Chip, Avatar, InputLabel, useTheme } from '@mui/material';
 import { Building2, Phone, Mail, MapPin, CreditCard, AlertTriangle } from 'lucide-react';
@@ -92,7 +93,9 @@ const SrmSupplierDetailPage: React.FC = () => {
                 <Building2 sx={{ width: 16, height: 16, color: 'primary.main' }} />
               </Avatar>
               <Box>
-                <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+                <InputLabel
+                  sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+                >
                   {i18n.t('pages.srm_supplier_detail_page.k8')}
                 </InputLabel>
                 <Typography sx={{ mt: 0.5 }}>{supplier.contact_person}</Typography>
@@ -105,7 +108,9 @@ const SrmSupplierDetailPage: React.FC = () => {
                 <Phone sx={{ width: 16, height: 16, color: 'primary.main' }} />
               </Avatar>
               <Box>
-                <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+                <InputLabel
+                  sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+                >
                   {i18n.t('pages.srm_supplier_detail_page.k9')}
                 </InputLabel>
                 <Typography sx={{ mt: 0.5 }}>{supplier.phone}</Typography>
@@ -118,7 +123,9 @@ const SrmSupplierDetailPage: React.FC = () => {
                 <Mail sx={{ width: 16, height: 16, color: 'primary.main' }} />
               </Avatar>
               <Box>
-                <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+                <InputLabel
+                  sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+                >
                   {i18n.t('pages.srm_supplier_detail_page.k10')}
                 </InputLabel>
                 <Typography sx={{ mt: 0.5 }}>{supplier.email}</Typography>
@@ -131,7 +138,9 @@ const SrmSupplierDetailPage: React.FC = () => {
                 <MapPin sx={{ width: 16, height: 16, color: 'primary.main' }} />
               </Avatar>
               <Box>
-                <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+                <InputLabel
+                  sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+                >
                   {i18n.t('pages.srm_supplier_detail_page.k11')}
                 </InputLabel>
                 <Typography sx={{ mt: 0.5 }}>{supplier.address}</Typography>
@@ -144,7 +153,9 @@ const SrmSupplierDetailPage: React.FC = () => {
                 <Building2 sx={{ width: 16, height: 16, color: 'primary.main' }} />
               </Avatar>
               <Box>
-                <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+                <InputLabel
+                  sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+                >
                   {i18n.t('pages.srm_supplier_detail_page.k12')}
                 </InputLabel>
                 <Typography sx={{ mt: 0.5 }}>{supplier.website}</Typography>
@@ -176,7 +187,9 @@ const SrmSupplierDetailPage: React.FC = () => {
         >
           {supplier.legal_name && (
             <Box>
-              <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+              <InputLabel
+                sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+              >
                 {i18n.t('pages.srm_supplier_detail_page.k14')}
               </InputLabel>
               <Typography sx={{ mt: 0.5 }}>{supplier.legal_name}</Typography>
@@ -184,20 +197,26 @@ const SrmSupplierDetailPage: React.FC = () => {
           )}
           {supplier.tax_id && (
             <Box>
-              <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+              <InputLabel
+                sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+              >
                 {i18n.t('pages.srm_supplier_detail_page.k15')}
               </InputLabel>
               <Typography sx={{ mt: 0.5 }}>{supplier.tax_id}</Typography>
             </Box>
           )}
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {i18n.t('pages.srm_supplier_detail_page.k16')}
             </InputLabel>
             <Typography sx={{ mt: 0.5 }}>{categoryDisplay}</Typography>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {i18n.t('pages.srm_supplier_detail_page.k17')}
             </InputLabel>
             <Box sx={{ mt: 0.5 }}>
@@ -219,7 +238,9 @@ const SrmSupplierDetailPage: React.FC = () => {
           </Box>
           {supplier.credit_rating && (
             <Box>
-              <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+              <InputLabel
+                sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+              >
                 {i18n.t('pages.srm_supplier_detail_page.k21')}
               </InputLabel>
               <Box sx={{ mt: 0.5 }}>
@@ -232,7 +253,9 @@ const SrmSupplierDetailPage: React.FC = () => {
             </Box>
           )}
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {i18n.t('pages.srm_supplier_detail_page.k22')}
             </InputLabel>
             <Typography sx={{ mt: 0.5 }}>

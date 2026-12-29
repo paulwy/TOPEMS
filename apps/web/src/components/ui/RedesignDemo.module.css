@@ -11,7 +11,7 @@
   margin: 0 0 var(--space-1);
   font-family: var(--font-brand);
   font-size: var(--type-lg);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
 }
 
@@ -30,7 +30,7 @@
 .il5 {
   font-family: var(--font-mono);
   font-size: var(--type-xl);
-  font-weight: var(--font-bold);
+  font-weight: var(--font-weight-bold);
   color: var(--text-primary);
 }
 
@@ -51,7 +51,7 @@
   margin: 0;
   font-family: var(--font-brand);
   font-size: var(--type-md);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
 }
 
@@ -97,7 +97,7 @@
   margin: 0;
   font-family: var(--font-brand);
   font-size: var(--type-md);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
 }
 
@@ -143,7 +143,7 @@
   margin: 0;
   font-family: var(--font-brand);
   font-size: var(--type-md);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
 }
 
@@ -185,7 +185,7 @@
   margin: 0;
   font-family: var(--font-brand);
   font-size: var(--type-lg);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
 }
 
@@ -198,7 +198,7 @@
 .il31 {
   font-family: var(--font-mono);
   font-size: var(--type-xl);
-  font-weight: var(--font-bold);
+  font-weight: var(--font-weight-bold);
   color: var(--text-primary);
 }
 
@@ -216,7 +216,7 @@
   margin: 0 0 var(--space-4);
   font-family: var(--font-brand);
   font-size: var(--type-md);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
 }
 

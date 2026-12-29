@@ -30,7 +30,7 @@ export const FilterChip: React.FC<FilterChipProps> = ({
         padding: '0 var(--space-3)',
         fontFamily: 'var(--font-ui)',
         fontSize: 'var(--type-xs)',
-        fontWeight: 'var(--font-semibold)',
+        fontWeight: 'var(--font-weight-semibold)',
         letterSpacing: 'var(--tracking-wide)',
         color: active ? 'var(--text-on-accent)' : 'var(--text-secondary)',
         backgroundColor: active ? 'var(--accent-primary)' : 'var(--surface-2)',

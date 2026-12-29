@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -152,9 +153,20 @@ export default function InboundReceiptDialog({
                   borderRadius: 'var(--radius-md, 8px)',
                 }}
               >
-                <Box sx={{ color: 'text.secondary', fontSize: 13 }}>{c.label}</Box>
+                <Box
+                  sx={{
+                    color: 'text.secondary',
+                    fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+                  }}
+                >
+                  {c.label}
+                </Box>
                 <Box sx={{ fontSize: 22, fontWeight: 600, color: c.color }}>{c.value}</Box>
-                <Box sx={{ color: 'text.secondary', fontSize: 12 }}>{c.sub}</Box>
+                <Box
+                  sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+                >
+                  {c.sub}
+                </Box>
               </Paper>
             ))}
           </Stack>

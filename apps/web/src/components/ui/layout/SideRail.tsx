@@ -557,7 +557,9 @@ export const SideRail: React.FC<SideRailProps> = ({
                     <span
                       style={{
                         fontSize: 'var(--type-base)',
-                        fontWeight: showActive ? 'var(--font-semibold)' : 'var(--font-normal)',
+                        fontWeight: showActive
+                          ? 'var(--font-weight-semibold)'
+                          : 'var(--font-weight-normal)',
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
@@ -584,7 +586,7 @@ export const SideRail: React.FC<SideRailProps> = ({
                       justifyContent: 'center',
                       fontFamily: 'var(--font-mono)',
                       fontSize: '10px',
-                      fontWeight: 'var(--font-bold)',
+                      fontWeight: 'var(--font-weight-bold)',
                       color: 'var(--text-inverse)',
                       backgroundColor: 'var(--error-500)',
                       borderRadius: 'var(--radius-full)',
@@ -636,7 +638,7 @@ export const SideRail: React.FC<SideRailProps> = ({
                                 borderRadius: 'var(--radius-sm)',
                                 color: 'var(--text-tertiary)',
                                 fontSize: 'var(--type-xs)',
-                                fontWeight: 'var(--font-medium)',
+                                fontWeight: 'var(--font-weight-medium)',
                                 letterSpacing: '0.04em',
                                 cursor: 'pointer',
                                 textAlign: 'left',

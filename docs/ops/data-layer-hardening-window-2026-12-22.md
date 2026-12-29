@@ -63,3 +63,15 @@ bash scripts/migration/apply-forward.sh --prod --db topems_prod \
 - 快车道定时器 `com.topems.release-fastlane` 已 `bootout` + `disable`，避免在 401 修复未合入时白跑一轮「构建 45 分钟 + 自证失败回滚」。合入后用
   `launchctl enable gui/$(id -u)/com.topems.release-fastlane && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.release-fastlane.plist` 恢复（周期 300s）。
 - 机制性缺口：`~/topems-release/bin/fastlane-release.sh` 只调 `check-destructive-sql.mjs --check-file`，没有 `--allow-destructive` 通路，因此任何带票据的破坏性迁移都会让快车道永久 `skip destructive_migration`，必须靠人工 `apply-forward.sh` 开窗。建议后续给快车道加「显式窗口票据 + 单版本白名单」入参，否则每次硬化都要人工介入。
+
+## 5. 收窗遗留的处置（2026-12-26）
+
+第 3 节的两条口径偏差与第 4 节的快车道缺口，已在 PR `#2279` 一次性收口：
+
+| 收窗读数 | 真实原因 | 处置 |
+|---|---|---|
+| `hardening_ledger_rows` = 0 | 指标写死旧号区间 `20261219183322..183330`，改号后恒不命中——**0 是假读数** | `scripts/ci/sql/hardening-baseline.sql` 改为显式列举 `20261221205000..205004`（现行）与 `20261219124107..111`（旧号），任一侧命中即计入 |
+| `duplicate_index_groups` = 7（阈值 ≤6） | 原 `GROUP BY` 只含 `indkey`，把「同列但 `WHERE` 谓词不同」的部分索引算成重复。`erp.asset_transfers` 那组（`idx_asset_transfers_pending` / `idx_asset_transfers_tenant_created`）属误报，真正冗余的是 `ai.ai_settings` 主键与同名 UNIQUE 同列同谓词 | 分组补 `indpred, indexprs`（dev 实测 6 → 1）；残留那组由迁移 `20261226111605_ai_settings_drop_redundant_unique.sql` 删除约束副本、保留主键 |
+| 快车道永久 `skip destructive_migration` | 跳过时只写「等人工窗口」，操作者需自行翻文档拼命令 | `fastlane-release.sh` 跳过分支直接打印可复制的 `apply-forward --allow-destructive <版本>` 入口（仍不自动放行）。**自动放行入参仍未实现**，本轮只补齐可操作性 |
+
+据此重跑核查时，`hardening_ledger_rows` 应读到 5（本轮窗口 5 个版本）而非 0；`duplicate_index_groups` 在 `20261226111605` 应用后应为 0。

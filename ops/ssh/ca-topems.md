@@ -1,6 +1,6 @@
 # TOPEMS SSH CA 短期证书（P1 灰度）
 
-状态：**灰度中，仅 WS03（192.168.100.103）信任本 CA**。2026-12-29 17:49 首版落地并实测；2026-12-29 18:39 CA 本体迁至 xingzhai（mini）并换新，WS03 信任文件随之切换（旧证书即刻失效）。
+状态：**已全八台生效（2026-12-29 19:09）**。2026-12-29 17:49 首版在 WS03 落地并实测；18:39 CA 本体迁至 xingzhai（mini）并换新；19:03–19:09 按 owner「确认，执行」把 `TrustedUserCAKeys` 铺到其余七台（WS01/WS04/WS06/WS07/WS08/WS09/WS10），八台 `sshd -T` 全部回显 `C:\ProgramData\ssh\ca_topems.pub`，`sshd` 全 Running、22 端口全 Listen。新 CA 的**正向签发—登录只在 WS03 实测过**，其余七台待 owner 在 mini 签证书各验一次（§十 末「仍未验证」）。
 定位：为「共用长期钥」准备替代通道。先单台灰度验证「可归因、可撤销、不破基线」，再按台推进；
 `topems-deploy` 属常设管理权（owner 2026-12-29 拍板），**不在任何回收对象里**。
 
@@ -82,11 +82,11 @@ sshd: Accepted publickey for admin from 192.168.100.104 port 61158 ssh2: ED25519
 
 ## 七、灰度边界与待拍板
 
-- 灰度范围：**仅 WS03**；其余七台未装 `ca_topems.pub`、未改 `sshd_config`，仍只认共用四把钥。
+- 覆盖范围：**全八台**（2026-12-29 19:03–19:09 扩铺，见 §十一）。每台都有 `C:\ProgramData\ssh\ca_topems.pub`（100B、`D:PAI` 仅 SY/BA、指纹 `SHA256:YIv5z4fR+…`）且 `sshd_config` 首行为 `TrustedUserCAKeys`；基线 `CA_ON_HOSTS` 默认已改为八台全列，名单外再出现指令或 pub 仍判 `CA_EXTRA`（留判据，避免边界被悄悄改回来）。
 - 基线不受影响：`ssh-key-baseline.sh` 只比对 `administrators_authorized_keys`，CA 面单列；灰度后八台 `ok=32 drift=0 missing=0 extra=0`、
-  `systemd-drift.sh` 全量 `ok=469 drift=0`。
+  `systemd-drift.sh` 全量 `ok=470 drift=0`。
 - 待拍板：① 证书 TTL（现 8h）与 CA 私钥是否加口令 / 双人保管；② principal 是否按人分（现统一 `admin`）；
-  ③ 灰度满一周（至 2026-01-05）后的推开节奏与共用钥回收顺序；④ ~~`sshd_config` 与 `ca_topems.pub` 不在清单覆盖范围（巡检盲区）~~ ——
+  ③ ~~灰度满一周（至 2026-01-05）后的推开节奏~~ 与共用钥回收顺序 —— 推开节奏作废：owner 2026-12-29 晚「确认，执行」，扩铺未等满一周即推到八台；回收顺序仍按第 4 项拍板「外部设备优先」执行；④ ~~`sshd_config` 与 `ca_topems.pub` 不在清单覆盖范围（巡检盲区）~~ ——
   **已关闭（2026-12-29）**：CA 面由 `ssh-key-baseline.sh` 的 CA 段断言，三项硬判据为「指令在首个 `Match` 之前」「路径为 `ca_topems.pub`」
   「公钥指纹 = `CA_FP`」，另加「未登记台出现指令或留 pub 即 `CA_EXTRA`」；汇总行 `ca_ok/ca_bad` 计入退出码。
   `ca_topems.pub` 本体是否再单列进 `systemd-manifest.tsv` 仍延后（§六 3：等 CA 在 mini 落定后一次到位）。
@@ -122,4 +122,55 @@ WS04 的 `/home/tykj/.ssh` 里除 `id_ws_pool` 外还有 `id_ed25519_topems`、`
 | WS04 侧 | `id_ca_topems`(私) 与 `.pub` 移入 `/root/archive/ssh-ca-20261229/ws04-ca-retired/`；`/home/tykj/.ssh` 内已无 `id_ca_*` |
 | 清单 | `systemd-manifest.tsv` 新增 `/mnt/c/ProgramData/ssh/ca_topems.pub`（hosts=WS03，源 `ops/ssh/ca-topems.pub`）；`ssh-key-baseline.sh` 行 sha 随 `CA_FP` 变更同步 |
 | **仍未验证** | 新 CA 的正向签发—登录链路：私钥只在 mini，需在 mini 签一张证书并登录 WS03 一次，之后补 `Id=4` 新指纹证据 |
-| 后续（评审建议，记一笔） | `ca_topems.pub` 的 ACL（SYSTEM + Administrators）未纳入断言，建议后续巡检补一条 ACL 断言 |
+| ACL 断言 | 已由 #2491 落地（判据与实测见 §十）；本行原写「未纳入断言、建议后续补」，已过期——避免后来者照它重做一遍 |
+
+## 十、ACL 断言（2026-12-29 补充）
+
+`ssh-key-baseline.sh` 第三段把 `administrators_authorized_keys`（全台）与 `ca_topems.pub`（仅灰度台）的 DACL 纳入比对，采集走 SDDL（`(Get-Acl …).Sddl`），不做文本 ACL 解析——SDDL 里主体是 `SY`/`BA`/`AU` 固定别名、权限是 `FA`/`0x…` 掩码，不受系统语言本地化影响，且 `D:PAI` 直接给出「DACL 是否受保护」。
+
+四条判据与对应结果：
+
+| 判据 | 不合格结果 |
+| --- | --- |
+| DACL 受保护（`D:P…`，无继承） | `ACL_DRIFT  … 的 DACL 未受保护（存在继承）` |
+| 无 Deny、无仅继承 ACE | `ACL_DRIFT  … 存在非 Allow ACE` / `存在继承/仅继承 ACE` |
+| `SY` 与 `BA` 各一条 `FA`（FullControl） | `ACL_WEAK  … 缺 SYSTEM(SY) / Administrators(BA) 的 FullControl` |
+| 其他主体不带写权限 | `ACL_DRIFT  … 给非特权主体 AU 带写权限` |
+
+补充：读权限不判（`AU` 的 `0x1200a9`、`FR` 这类通过）；`ca_topems.pub` 的「该不该存在」仍由 CA 面（`CA_MISSING`/`CA_EXTRA`）负责，ACL 面只管「存在时权限对不对」。基线形态（WS03 实测）：
+
+```
+ca_topems.pub                  O:BAG:S-1-5-21-…-513D:PAI(A;;FA;;;SY)(A;;FA;;;BA)
+administrators_authorized_keys O:BAG:S-1-5-21-…-513D:PAI(A;;FA;;;SY)(A;;FA;;;BA)
+```
+
+这两条即 `icacls <文件> /inheritance:r /grant:r "SYSTEM:(F)" "Administrators:(F)"` 后的形态。
+
+验证（2026-12-29 16:45，跑在 WS04，脚本为 main 版 `09227391…`）：
+
+- 单测 `judge_acl`（纯函数，喂合成 SDDL）：真实 `D:PAI(A;;FA;;;SY)(A;;FA;;;BA)` → `ok`；改 `D:AI` → `ACL_DRIFT 未受保护`；加 `(D;;FA;;;AU)` → `ACL_DRIFT 非 Allow ACE`；加 `(A;ID;FA;;;AU)` → `ACL_DRIFT 继承/仅继承 ACE`；`SY` 权限换 `0x1301bf` → `ACL_WEAK 不是 FullControl`；删 BA → `ACL_WEAK 缺 BA`；加 `(A;;FA;;;AU)` → `ACL_DRIFT 给非特权主体 AU 带写权限`；加 `(A;;FR;;;AU)` → `ok`（读不判）；`ABSENT` → `ACL_ABSENT`；空串 → `ACL_UNREAD`。
+- 现场负向（不碰真实 ak）：WS03 上复制 ak 成 `C:\Windows\Temp\ak_test` 并 `icacls … /grant '*S-1-5-11:(W)'`，SDDL 变 `D:AI(A;;0x100116;;;AU)(A;ID;FA;;;BA)(A;ID;FA;;;SY)`；把脚本副本的 `AK` 指向该文件跑 `--host WS03` → `acl=bad`、`ACL_DRIFT … DACL 未受保护（存在继承）`、`acl_bad=1`；删副本后用正式脚本复跑恢复 `acl=ok`。
+- 八台全量：`acl_ok=8 acl_bad=0`，与 `ca_ok=8 ca_bad=0`、`ok=32 drift=0` 同一次运行。
+
+## 十一、2026-12-29 19:03–19:09 扩铺全八台（owner「确认，执行」）
+
+做法（单台串行，每台同一套动作，失败自动回滚）：`sshd_config` 归档到 `C:\ProgramData\topems\archive-20261230-sshdca\sshd_config.bak-<host>-<ts>` → 落 `ca_topems.pub`（100B，`D:PAI` 仅 SY/BA）→ 在**首行**插入 `TrustedUserCAKeys C:\ProgramData\ssh\ca_topems.pub` → `sshd -T` 断言生效值 → 用 `Win32_Process.Create` detach 起 reload 脚本（`Restart-Service sshd`），脚本自己复查 `SVC`/`EFF`/`LISTEN22`，服务没起来就还原最近备份再起一次。
+
+| 宿主 | sshd | 改后 `sshd_config` sha256 | `sshd -T` 生效值 | 重启后 |
+| --- | --- | --- | --- | --- |
+| WS01 | 8.1p1 | `6fc9e5a1f61e9e55c38f9583d1aa19accba14cd5a2c31ed270f73bc4a3a45c8c` | ok | Running / LISTEN22=True |
+| WS04 | 9.5p1 | 同上 `6fc9e5a1…` | ok | Running / LISTEN22=True |
+| WS06 | 8.1p1 | `cc15056a59276e53ea8697fc713f5e411f8750edcaa3c5a222263b9ee0cfb81f` | ok | Running / LISTEN22=True |
+| WS07 | 9.5p1 | `9e934ed0de42e7de7790b69153b86b282c361835bf057f2e4237f66e124e1c90` | ok | Running / LISTEN22=True |
+| WS08 | 9.5p1 | `6fc9e5a1f61e9e55c38f9583d1aa19accba14cd5a2c31ed270f73bc4a3a45c8c` | ok | Running / LISTEN22=True |
+| WS09 | 9.5p2 | 同上 `6fc9e5a1…` | ok | Running / LISTEN22=True |
+| WS10 | 9.5p1 | `131a0911756309989abb2345f1d0b6e611b5c3e15192235d5baa29b6a33dfd76` | ok | Running / LISTEN22=True |
+
+要点与坑：
+1. **扩铺前先做无创支持性验证**：把 `sshd_config` 复制到临时文件、首行插 `TrustedUserCAKeys` 指向一个**哑 CA 公钥**（放 `C:\Windows\Temp`，不进 `C:\ProgramData\ssh`），跑 `sshd -T -f <副本>`。八台（含最老 8.1p1）全部 `rc=0` 且回显生效值 ⇒ 不需要为这条指令升级 sshd。
+2. **只看 `rc=0` 会假绿**：必须回读 `sshd -T` 的 `trustedusercakeys` 值，且指令必须在首个 `Match` 之前（本仓踩过「追加末尾被 `Match Group administrators` 吞掉、`sshd -T` 回 `none` 但 rc=0」）。
+3. **重启 sshd 会掐断当前 SSH 会话**：reload 必须 detach（`Invoke-CimMethod Win32_Process Create`），并把 `SVC`/`EFF`/`LISTEN22` 写日志 `C:\ProgramData\topems\logs\sshd-ca.log`，否则会话一断就拿不到结果。
+4. **WS10 首次尝试无效**：脚本从 WS04 的 `C:\Windows\Temp` 取件，而本机非提权会话对该目录的读写被拒（`Get-Acl` 都 `Unauthorized`，目录列不出来），`scp` 报 `No such file`；改从 `C:\Users\admin\ca-stage-20261230\` 取件后一次通过。WS10 当时**未改任何配置**（`sshd_config` sha 仍 `a8132098…`、无 pub 文件），属零变更。
+5. 回滚素材齐备：八台各有一份 `sshd_config.bak-<host>-<ts>`（含 WS03 旧的 `archive-20261229` 备份），还原后 `Restart-Service sshd` 即回到铺开前状态。
+
+未做：没删 `ca-gray` 测试钥、没动 `administrators_authorized_keys`、没回收任何共用钥、没改 `tykj` 的 `NOPASSWD` 面。

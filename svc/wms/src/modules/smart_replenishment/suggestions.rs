@@ -6,6 +6,7 @@ use axum::{
 use chrono::Utc;
 use sqlx::Row;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
+use topems_shared_boundary::only_own_schema_query;
 use uuid::Uuid;
 
 use crate::modules::audit::log_audit_event;
@@ -18,6 +19,18 @@ use topems_shared_core::response::{ApiResponse, PaginationParams};
 use topems_shared_core::TopemsError;
 
 use super::models::{ConfirmSuggestionRequest, ReplenishmentComputeRequest};
+
+/// `status.rs` 声明的建议状态集合，绑进 `status = ANY($n::text[])`。
+///
+/// 原实现把 `ARRAY['draft','active','confirmed']` 硬编码在 4 条 SQL 里 —— status.rs 号称
+/// 「唯一值源」，但只要那边加一个值（比如以后要加 `cancelled`），这里 4 处全漏，列表/详情/
+/// 统计会开始默默吞行。
+fn suggestion_status_array() -> Vec<String> {
+    ReplenishmentSuggestionStatus::DB_VALUES
+        .iter()
+        .map(|s| (*s).to_string())
+        .collect()
+}
 
 pub(crate) fn suggestion_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     serde_json::json!({
@@ -80,19 +93,33 @@ pub async fn list_suggestions(
         Err(e) => return e.0,
     }
     let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
+    // .min(100) 让 0 变成 LIMIT 0、负数被 PG 拒绝成 500。
+    let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
 
-    let search_pattern = params.search.as_deref().map(|s| format!("%{}%", s));
+    // 空串曾经被格式化成 '%%'（匹配全部），等同于没传筛选但绕过了 NULL 分支。
+    let search_pattern = params
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("%{s}%"));
     let status_filter = match params.status.as_deref() {
         None => None,
         Some(raw) => match ReplenishmentSuggestionStatus::from_db_str(raw) {
-            Some(status) => Some(status.as_db_str()),
-            None => return ApiResponse::bad_request("无效的补货建议状态"),
+            Some(status) => Some(status.as_db_str().to_string()),
+            None => {
+                return ApiResponse::bad_request(&format!(
+                    "无效的补货建议状态：{raw}（可选：{}）",
+                    ReplenishmentSuggestionStatus::DB_VALUES.join(" / ")
+                ))
+            }
         },
     };
+    let all_statuses = suggestion_status_array();
 
-    let result = sqlx::query(
+    let result = sqlx::query(only_own_schema_query!(
+        "wms",
         r#"
         SELECT id, suggestion_number, material_code, material_name, specification, unit,
                warehouse_id, warehouse_name, location_id, current_stock::float8, available_stock::float8,
@@ -104,7 +131,7 @@ pub async fn list_suggestions(
           AND tenant_id = $5
           AND ($1::text IS NULL OR material_name ILIKE $1 OR material_code ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
-          AND status = ANY(ARRAY['draft','active','confirmed'])
+          AND status = ANY($6::text[])
         ORDER BY
             CASE priority
                 WHEN 'urgent' THEN 1
@@ -114,35 +141,47 @@ pub async fn list_suggestions(
             END,
             created_at DESC
         LIMIT $3 OFFSET $4
-        "#,
-    )
+        "#
+    ))
     .bind(&search_pattern)
-    .bind(status_filter)
+    .bind(&status_filter)
     .bind(page_size)
     .bind(offset)
     .bind(tenant)
+    .bind(&all_statuses)
     .fetch_all(&mut **txn)
     .await;
 
     match result {
         Ok(items) => {
-            let count_result = sqlx::query_scalar::<_, i64>(
+            // 原来 count 失败 unwrap_or(0)，total 静默变 0 → 前端分页错乱。
+            let count_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+                "wms",
                 r#"
                 SELECT COUNT(*) FROM wms.replenishment_suggestions
                 WHERE deleted_at IS NULL
                   AND tenant_id = $3
                   AND ($1::text IS NULL OR material_name ILIKE $1 OR material_code ILIKE $1)
                   AND ($2::text IS NULL OR status = $2)
-                  AND status = ANY(ARRAY['draft','active','confirmed'])
-                "#,
-            )
+                  AND status = ANY($4::text[])
+                "#
+            ))
             .bind(&search_pattern)
-            .bind(status_filter)
+            .bind(&status_filter)
             .bind(tenant)
+            .bind(&all_statuses)
             .fetch_one(&mut **txn)
             .await;
 
-            let total = count_result.unwrap_or(0);
+            let total = match count_result {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("统计补货建议总数失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "统计补货建议总数失败".to_string(),
+                    ));
+                }
+            };
             let items_json: Vec<serde_json::Value> =
                 items.iter().map(suggestion_row_to_json).collect();
 
@@ -193,7 +232,9 @@ pub async fn get_suggestion(
         Ok(_) => {}
         Err(e) => return e.0,
     }
-    let result = sqlx::query(
+    let all_statuses = suggestion_status_array();
+    let result = sqlx::query(only_own_schema_query!(
+        "wms",
         r#"
         SELECT id, suggestion_number, material_code, material_name, specification, unit,
                warehouse_id, warehouse_name, location_id, current_stock::float8, available_stock::float8,
@@ -202,11 +243,12 @@ pub async fn get_suggestion(
                trigger_type, remarks, created_at, updated_at
         FROM wms.replenishment_suggestions
         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
-          AND status = ANY(ARRAY['draft','active','confirmed'])
-        "#,
-    )
+          AND status = ANY($3::text[])
+        "#
+    ))
     .bind(id)
     .bind(tenant)
+    .bind(&all_statuses)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -247,7 +289,23 @@ pub async fn compute_replenishment(
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
     let request_data = serde_json::to_value(&req).ok();
-    let consumption_days = req.consumption_period_days.unwrap_or(30);
+    // 原实现直接把 consumption_period_days 当除数（SUM(quantity) / $3）和 INTERVAL 天数用：
+    // 传 0 变成除零（整批 500）、传负数变成「取未来区间」（永远 0），都没有校验。
+    let consumption_days = match req.consumption_period_days {
+        Some(d) if !(1..=365).contains(&d) => {
+            return ApiResponse::bad_request(&format!(
+                "consumption_period_days 必须在 1..=365 之间，本次 {d}"
+            ));
+        }
+        Some(d) => d,
+        None => 30,
+    };
+
+    // include_all_warehouses 之前完全没被读取：前端传 false（只想算某个仓）却漏 warehouse_id 时，
+    // 后端照样按全仓生成，用户看不出任何异常。现在显式拦。
+    if req.include_all_warehouses == Some(false) && req.warehouse_id.is_none() {
+        return ApiResponse::bad_request("include_all_warehouses=false 时必须指定 warehouse_id");
+    }
 
     // 草稿清理与建议生成必须在同一事务里（B 路线：直接就是请求事务，DEC-WMS-B-01 窗口已开）。
     let txn_timer = ShortTxnTimer::start("replenishment.compute");
@@ -269,10 +327,15 @@ pub async fn compute_replenishment(
         return ApiResponse::from(TopemsError::Internal("补货计算失败".to_string()));
     }
 
-    let clear_result = sqlx::query(
-        "UPDATE wms.replenishment_suggestions SET deleted_at = NOW() WHERE status = 'draft' AND tenant_id = $1",
-    )
+    let clear_result = sqlx::query(only_own_schema_query!(
+        "wms",
+        r#"
+        UPDATE wms.replenishment_suggestions SET deleted_at = NOW()
+        WHERE status = $2 AND deleted_at IS NULL AND tenant_id = $1
+        "#
+    ))
     .bind(tenant)
+    .bind(ReplenishmentSuggestionStatus::Draft.as_db_str())
     .execute(&mut tx)
     .await;
 
@@ -283,9 +346,17 @@ pub async fn compute_replenishment(
     }
 
     let now = Utc::now();
-    let suggestion_number = format!("REP{}", now.format("%Y%m%d%H%M%S"));
+    // 原来号段只到秒（REP%Y%m%d%H%M%S + 行号），两个会话在同一秒各点一次「生成」就会撞号，
+    // 而 suggestion_number 没有唯一约束、撞了也没人报错。补毫秒 + 随机后缀把碰撞概率压到底。
+    let suggestion_number = format!(
+        "REP{}{:03}{}",
+        now.format("%Y%m%d%H%M%S"),
+        now.timestamp_subsec_millis(),
+        &Uuid::new_v4().simple().to_string()[..6]
+    );
 
-    let insert_result = sqlx::query(
+    let insert_result = sqlx::query(only_own_schema_query!(
+        "wms",
         r#"
         INSERT INTO wms.replenishment_suggestions
         (id, suggestion_number, material_code, material_name, specification, unit,
@@ -337,11 +408,29 @@ pub async fn compute_replenishment(
             $6
         FROM wms.inventory i
         LEFT JOIN wms.warehouses w ON i.warehouse_id = w.id AND w.tenant_id = $6
-        LEFT JOIN wms.replenishment_rules r ON 
-            (r.material_code = i.material_code OR r.material_category IS NOT NULL)
-            AND (r.warehouse_id = i.warehouse_id OR r.warehouse_id IS NULL)
-            AND r.enabled = true
-            AND r.tenant_id = $6
+        -- 原来这里是普通 LEFT JOIN：
+        --   (r.material_code = i.material_code OR r.material_category IS NOT NULL)
+        -- 只要租户里存在「按物料分类」的规则（material_code 为空、category 非空），条件恒真，
+        -- 一条库存会按规则条数被放大成 N 条建议；而且没有 deleted_at 条件，软删规则继续生效。
+        -- 改成 LATERAL 取「最具体的一条」：物料编码 > 物料分类 > 仓库范围不限，再按优先级取一条。
+        LEFT JOIN LATERAL (
+            SELECT r.id, r.safety_stock, r.reorder_point, r.max_stock,
+                   r.lead_time_days, r.priority_order
+            FROM wms.replenishment_rules r
+            WHERE r.tenant_id = $6
+              AND r.enabled = true
+              AND r.deleted_at IS NULL
+              AND (r.material_code IS NULL OR r.material_code = i.material_code)
+              AND (r.material_category IS NULL OR r.material_category = i.material_category)
+              AND (r.warehouse_id IS NULL OR r.warehouse_id = i.warehouse_id)
+            ORDER BY
+                (r.material_code IS NOT NULL) DESC,
+                (r.material_category IS NOT NULL) DESC,
+                (r.warehouse_id IS NOT NULL) DESC,
+                r.priority_order ASC,
+                r.created_at DESC
+            LIMIT 1
+        ) r ON true
         LEFT JOIN (
             SELECT material_code, from_warehouse_id AS warehouse_id,
                    SUM(quantity) / $3 as avg_daily
@@ -374,10 +463,10 @@ pub async fn compute_replenishment(
                   safety_stock::float8, reorder_point::float8, max_stock::float8, consumption_rate::float8, lead_time_days,
                   suggested_quantity::float8, supplier_id, supplier_name, status, priority,
                   trigger_type, remarks, created_at, updated_at
-        "#,
-    )
+        "#
+    ))
     .bind(&suggestion_number)
-    .bind(now.naive_utc())
+    .bind(now)
     .bind(consumption_days)
     .bind(req.warehouse_id)
     .bind(req.rule_based_only.unwrap_or(false))
@@ -487,12 +576,21 @@ pub async fn confirm_suggestion(
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
     let request_data = serde_json::to_value(&req).ok();
-    let now = Utc::now().naive_utc();
+    let now = Utc::now();
 
-    let existing = sqlx::query(
+    // 确认数量会被写回 suggested_quantity（下游按它开采购/调拨），未校验时负数、
+    // NaN/Infinity（JSON 里 1e400 之类的溢出）都能落库。
+    if let Some(qty) = req.confirmed_quantity {
+        if !qty.is_finite() || qty < 0.0 {
+            return ApiResponse::bad_request("确认数量必须是不小于 0 的有限数值");
+        }
+    }
+
+    let existing = sqlx::query(only_own_schema_query!(
+        "wms",
         "SELECT id, status, suggested_quantity::float8 FROM wms.replenishment_suggestions
-         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
-    )
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    ))
     .bind(id)
     .bind(tenant)
     .fetch_optional(&mut **txn)
@@ -506,7 +604,17 @@ pub async fn confirm_suggestion(
         Err(e) => return ApiResponse::from(TopemsError::internal("查询补货建议失败", e)),
     };
 
-    let status: String = existing.try_get("status").unwrap_or_default();
+    // status 列可空且无默认值：历史行 NULL 会被 unwrap_or_default() 读成空串，
+    // 报错文案变成「当前状态为，无法确认」，既看不出原因也没法自助处理。
+    let status: Option<String> = existing.try_get("status").ok();
+    let status = match status.as_deref().map(str::trim) {
+        Some(s) if !s.is_empty() => s.to_string(),
+        _ => {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "补货建议状态为空（历史脏数据），请重新生成补货建议后再确认".to_string(),
+            ))
+        }
+    };
     let current = match ReplenishmentSuggestionStatus::from_db_str(&status) {
         Some(v) => v,
         None => {
@@ -527,26 +635,26 @@ pub async fn confirm_suggestion(
         .confirmed_quantity
         .unwrap_or_else(|| existing.try_get("suggested_quantity").unwrap_or(0.0));
 
-    let result = sqlx::query(
+    let result = sqlx::query(only_own_schema_query!(
+        "wms",
         r#"
         UPDATE wms.replenishment_suggestions SET
             status = $6,
             suggested_quantity = $2,
             supplier_id = COALESCE($3, supplier_id),
-            remarks = CASE 
-                WHEN remarks IS NOT NULL THEN remarks || ' | ' || $4
-                ELSE $4
-            END,
+            -- 原来用 remarks || ' | ' || $4 无限追加，同一条建议反复确认（状态回退后）会越滚越长，
+            -- 且前端展示不下。对齐 rules 的口径：本次确认意见覆盖备注。
+            remarks = $4,
             updated_at = $5
-        WHERE id = $1 AND status = ANY($7)
+        WHERE id = $1 AND status = ANY($7::text[])
           AND tenant_id = $8 AND deleted_at IS NULL
         RETURNING id, suggestion_number, material_code, material_name, specification, unit,
                   warehouse_id, warehouse_name, location_id, current_stock::float8, available_stock::float8,
                   safety_stock::float8, reorder_point::float8, max_stock::float8, consumption_rate::float8, lead_time_days,
                   suggested_quantity::float8, supplier_id, supplier_name, status, priority,
                   trigger_type, remarks, created_at, updated_at
-        "#,
-    )
+        "#
+    ))
     .bind(id)
     .bind(confirmed_qty)
     .bind(req.supplier_id)
@@ -641,10 +749,20 @@ pub async fn get_statistics(
         Err(e) => return e.0,
     }
 
-    let warehouse_id_str = params.get("warehouse_id").and_then(|v| v.as_str());
-    let warehouse_id: Option<Uuid> = warehouse_id_str.and_then(|s| Uuid::parse_str(s).ok());
+    // 原来 and_then(... .ok())：传个非法 UUID 静默变 None → 返回全仓统计，前端以为筛了仓库。
+    let warehouse_id = match params.get("warehouse_id") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(serde_json::Value::String(raw)) if raw.trim().is_empty() => None,
+        Some(serde_json::Value::String(raw)) => match Uuid::parse_str(raw.trim()) {
+            Ok(id) => Some(id),
+            Err(_) => return ApiResponse::bad_request("warehouse_id 不是合法的 UUID"),
+        },
+        Some(_) => return ApiResponse::bad_request("warehouse_id 必须是字符串"),
+    };
+    let all_statuses = suggestion_status_array();
 
-    let result = sqlx::query(
+    let result = sqlx::query(only_own_schema_query!(
+        "wms",
         r#"
         SELECT
             COUNT(*)::bigint AS total_suggestions,
@@ -658,11 +776,12 @@ pub async fn get_statistics(
         WHERE deleted_at IS NULL
           AND tenant_id = $2
           AND ($1::uuid IS NULL OR warehouse_id = $1)
-          AND status = ANY(ARRAY['draft','active','confirmed'])
-        "#,
-    )
+          AND status = ANY($3::text[])
+        "#
+    ))
     .bind(warehouse_id)
     .bind(tenant)
+    .bind(&all_statuses)
     .fetch_one(&mut **txn)
     .await;
 

@@ -50,6 +50,10 @@ pub enum MesPermission {
     MesReworkApprove,
     MesConcessionApprove,
     MesAnomalyApprove,
+    /// 异常预警读取（列表/汇总/规则/趋势）
+    AnomalyRead,
+    /// 异常预警写入（改规则/触发扫描）
+    AnomalyWrite,
     All,
 }
 
@@ -172,6 +176,12 @@ impl MesPermission {
             }
             MesPermission::MesAnomalyApprove => {
                 SharedModulePermission::new(ModuleCode::Mes, PermissionAction::Approve)
+            }
+            MesPermission::AnomalyRead => {
+                SharedModulePermission::new(ModuleCode::Mes, PermissionAction::Read)
+            }
+            MesPermission::AnomalyWrite => {
+                SharedModulePermission::new(ModuleCode::Mes, PermissionAction::Write)
             }
             MesPermission::All => {
                 SharedModulePermission::new(ModuleCode::Mes, PermissionAction::Admin)
@@ -490,9 +500,11 @@ mod tests {
             MesPermission::MesReworkApprove,
             MesPermission::MesConcessionApprove,
             MesPermission::MesAnomalyApprove,
+            MesPermission::AnomalyRead,
+            MesPermission::AnomalyWrite,
             MesPermission::All,
         ];
-        assert_eq!(all.len(), 32, "应该有32个权限变体");
+        assert_eq!(all.len(), 34, "应该有34个权限变体");
         for p in &all {
             assert_eq!(p.to_shared().module, ModuleCode::Mes);
         }

@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useEffect, useMemo } from 'react';
 import styles from './HrmPerformanceRedesignPage.module.css';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -52,7 +53,7 @@ const detailLabel: React.CSSProperties = {
 };
 const detailValue: React.CSSProperties = {
   fontSize: 'var(--type-sm)',
-  fontWeight: 'var(--font-medium)',
+  fontWeight: 'var(--font-weight-medium)',
 };
 const rowGap2: React.CSSProperties = { display: 'flex', gap: 'var(--space-2)' };
 const colGap4: React.CSSProperties = {
@@ -67,7 +68,7 @@ const headingReset: React.CSSProperties = {
 const sectionTitle: React.CSSProperties = {
   display: 'block',
   marginBottom: 4,
-  fontSize: 13,
+  fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
   fontWeight: 500,
 };
 
@@ -430,7 +431,7 @@ const HrmPerformanceRedesignPage: React.FC = () => {
           <span
             style={{
               fontFamily: 'var(--font-mono)',
-              fontWeight: 'var(--font-bold)',
+              fontWeight: 'var(--font-weight-bold)',
               color: (row.score ?? 0) >= 90 ? 'var(--accent-primary)' : 'var(--text-primary)',
             }}
           >
@@ -662,7 +663,7 @@ const HrmPerformanceRedesignPage: React.FC = () => {
                 <div
                   style={{
                     fontSize: 'var(--type-4xl)',
-                    fontWeight: 'var(--font-bold)',
+                    fontWeight: 'var(--font-weight-bold)',
                     textAlign: 'center',
                     color:
                       selectedReview.score >= 90 ? 'var(--accent-primary)' : 'var(--text-primary)',

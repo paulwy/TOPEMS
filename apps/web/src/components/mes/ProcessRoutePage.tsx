@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useCallback } from 'react';
 import styles from './ProcessRoutePage.module.css';
 import { Box, Chip, Typography, InputLabel, Stack, useTheme } from '@mui/material';
@@ -113,7 +114,9 @@ const ProcessRoutePage: React.FC = () => {
           }}
         >
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.process_route_page.k4')}
             </InputLabel>
             <Box
@@ -124,37 +127,49 @@ const ProcessRoutePage: React.FC = () => {
             </Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.process_route_page.k5')}
             </InputLabel>
             <Box component='span'>{route.name}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.process_route_page.k6')}
             </InputLabel>
             <Box component='span'>{route.version || '-'}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.process_route_page.k7')}
             </InputLabel>
             <Box>{getStatusBadge(route.status)}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.process_route_page.k8')}
             </InputLabel>
             <Box component='span'>{i18n.t('pages.process_route_page.k0')}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.process_route_page.k9')}
             </InputLabel>
             <Box component='span'>{new Date(route.created_at).toLocaleString('zh-CN')}</Box>
           </Box>
           <Box sx={{ gridColumn: '1 / -1' }}>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.process_route_page.k10')}
             </InputLabel>
             <Box component='span'>{route.description || '-'}</Box>
@@ -190,7 +205,7 @@ const ProcessRoutePage: React.FC = () => {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    fontSize: 12,
+                    fontSize: designTokens.typography.fontSize.xs,
                   }}
                 >
                   {index + 1}
