@@ -9,9 +9,11 @@ SHA256:bg4GNgBN34Ax8hqMzbzyRLh1KZv0C0Tz7Op0Z5c/TuA	ws-pool@ws04	192.168.130.6,19
 SHA256:OppazDvdYafzDYi2shZsEY5G2XDtHcN/0rcvhUoSbPw	mac-to-ws09	192.168.110.95,192.168.130.6,192.168.100.104	all	MacLan-110.95/WS04
 SHA256:FLKQFPaQ8J7lQbQ3SZMqUf+XuGc534Dv4fMXhdg25cs	air-ws@192.168.110.95	192.168.110.95	all	air-110.95
 #
-# 主机专用八把（2026-12-29 生成，只钉在各自宿主；私钥在 WS04 /home/tykj/.ssh/ws_keys/，0600）
+# 主机专用七把（2026-12-29 生成，只钉在各自宿主；私钥在 WS04 /home/tykj/.ssh/ws_keys/，0600）
+# WS03 那把（`ws-deploy@ws04-ws03`，`SHA256:K5RoXFpFodDG7…`）已于 2026-12-29 owner 拍板拆除：
+# 该钥当天 11:27:37 被用于一次外部「按旧基线重装工具」的换版，WS03 授权文件已删该行，
+# WS04 侧私钥移入 /root/archive/ssh-ws_keys-20261229/，WS04→WS03 改走共用 `ws-pool@ws04`。
 SHA256:V3hyZpfzo6C+QaC4sre5jWMeX1CRFGyCck2uUGbmmJQ	ws-deploy@ws04-ws01	192.168.100.104,192.168.130.6	WS01	WS04-id_ws_ws01
-SHA256:K5RoXFpFodDG7j7SF8GadltFT/SbFjxArlhPgyEN7hA	ws-deploy@ws04-ws03	192.168.100.104,192.168.130.6	WS03	WS04-id_ws_ws03
 SHA256:qyBaRrqPKqWsDxfT07oINoMnVXzlpIOx2K2grl4hnBI	ws-deploy@ws04-ws04	192.168.100.104,192.168.130.6	WS04	WS04-id_ws_ws04
 SHA256:uuCLGZ1mPB/0g/p6X91LuZYPYyyhrOz+0g4CKX0LZBI	ws-deploy@ws04-ws06	192.168.100.104,192.168.130.6	WS06	WS04-id_ws_ws06
 SHA256:gd3zmWdWumqM7dC3R0HKWJL7opCe6ZeESLNtTiDuy7A	ws-deploy@ws04-ws07	192.168.100.104,192.168.130.6	WS07	WS04-id_ws_ws07

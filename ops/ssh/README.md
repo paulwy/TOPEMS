@@ -14,7 +14,7 @@
 
 `from=` 的取值来自 2026-12-29 对八台 `OpenSSH/Operational` 事件（Id=4，近 24h、按客户端端口去重）的实测来源集合，不是估算。
 
-## 二、主机专用钥匙（八把，2026-12-29 起）
+## 二、主机专用钥匙（七把，2026-12-29 起；WS03 那把当日已拆除）
 
 每台宿主**只再信任自己那把**，钥匙由 WS04 生成并持有：`/home/tykj/.ssh/ws_keys/id_ws_<host>`（0600），
 公钥以 `from="192.168.100.104,192.168.130.6"` 追加进该台授权文件，注释 `ws-deploy@ws04-<host>`。
@@ -22,7 +22,6 @@
 | 主机 | 指纹 |
 | --- | --- |
 | WS01 | `SHA256:V3hyZpfzo6C+QaC4sre5jWMeX1CRFGyCck2uUGbmmJQ` |
-| WS03 | `SHA256:K5RoXFpFodDG7j7SF8GadltFT/SbFjxArlhPgyEN7hA` |
 | WS04 | `SHA256:qyBaRrqPKqWsDxfT07oINoMnVXzlpIOx2K2grl4hnBI` |
 | WS06 | `SHA256:uuCLGZ1mPB/0g/p6X91LuZYPYyyhrOz+0g4CKX0LZBI` |
 | WS07 | `SHA256:gd3zmWdWumqM7dC3R0HKWJL7opCe6ZeESLNtTiDuy7A` |
@@ -32,15 +31,20 @@
 
 八把均已实测：`ssh -i ws_keys/id_ws_<host> -o IdentitiesOnly=yes admin@<ip>` 全部 `NEWKEY_OK`。
 
-### 灰度开关（当前状态：WS03 单台）
+### 灰度开关（当前状态：已收回，全部走共用钥匙）
 
 脚本按台选钥匙的入口有两级，都不设时维持共用钥匙（行为与拆分前完全一致）：
 
 1. 环境变量 `TOPEMS_SSH_KEY_DIR=<目录>`；
 2. 环境变量没设时读 `/etc/topems/ssh-key-dir`（一行，`#` 可注释）。
 
-目录里存在 `id_ws_<host 小写>` 就用它，否则回退 `id_ws_pool`。**单台灰度 = 只把那一台放进目录**：
-现在 WS04 上的 `/home/tykj/.ssh/ws_keys_gray/` 里只有 `id_ws_ws03`，其余七台仍走共用钥匙。
+目录里存在 `id_ws_<host 小写>` 就用它，否则回退 `id_ws_pool`。**单台灰度 = 只把那一台放进目录**。
+
+2026-12-29 下午的灰度（WS03 单台，`ws_keys_gray/id_ws_ws03`）已收回：
+- `ws_keys_gray/` 清空，WS03 的私钥归档，`/etc/topems/ssh-key-dir` 不存在 ⇒ 两级入口都不设，全台回退 `id_ws_pool`；
+- 顺带修掉一个错名配置：此前 `/etc/topems/ssh-key-di`（少一个 `r`）写了 `ws_keys_gray` 路径，
+  两个脚本读的是 `ssh-key-dir`，所以这条灰度开关**从未真正生效**（这正是 11:27 那次只能手工指定钥的原因）。
+  该文件已移入 `/root/archive/etc-topems-20261229/ssh-key-di.typo-retired`。
 
 用 `-i` 时必须同时带 `-o IdentitiesOnly=yes`：否则 ssh-agent 里的旧钥匙会先被服务器接受，
 灰度看起来"生效"、审计日志里却还是旧指纹——2026-12-29 实测踩过一次。
@@ -73,4 +77,5 @@ bash ops/runner/ssh-key-baseline.sh --brief    # 只列有问题的台
 
 - 2026-08~2026-12：四条钥匙按网段放行，私钥散落多机。
 - 2026-12-29 上午：按实测来源收紧 `from=`；回收 WS10 非管理员用户 `pc` 手中的 `topems-deploy` 私钥到 `C:\ProgramData\topems\archive-20261229\pc-deploy-key\`（ACL 仅 SYSTEM/Administrators）。
+- 2026-12-29 下午：WS03 专用钥拆除、灰度收回，WS04→WS03 改走池内钥（同 PR 同步基线文件与清单 sha）
 - 2026-12-29 下午：生成并铺设八把主机专用钥匙（各台备份在 `C:\ProgramData\topems\archive-20261229\ak2\`），WS03 单台灰度；基线文件加 hosts 列，checker 支持按台期望集。
