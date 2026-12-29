@@ -16,16 +16,9 @@ use sqlx::{types::Uuid, Row};
 use std::str::FromStr;
 
 use topems_shared_auth::auth::Claims;
+use topems_shared_auth::middleware::get_tenant_id_from_claims as get_tenant_id;
 use topems_shared_auth::middleware::require_tenant;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
-
-fn get_tenant_id(claims: &Claims) -> Uuid {
-    claims
-        .tenant_id
-        .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok())
-        .unwrap_or(Uuid::nil())
-}
 
 #[derive(sqlx::FromRow)]
 struct WipTransferSource {
@@ -94,9 +87,11 @@ async fn stub_wip_transfer_detail(
     let row = sqlx::query(
         r#"SELECT id, transfer_no, wip_id, from_process_id, from_work_station_id,
                   to_process_id, to_work_station_id, quantity, transfer_time, operator, transfer_type, notes
-           FROM mes.wip_transfers WHERE id = $1"#,
+           FROM mes.wip_transfers
+           WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"#,
     )
     .bind(id)
+    .bind(get_tenant_id(&claims))
     .fetch_optional(&mut scope)
     .await;
 
@@ -118,7 +113,9 @@ async fn stub_wip_transfer_detail(
             });
             ApiResponse::success(vec![record], "调拨记录查询成功")
         }
-        Ok(None) => ApiResponse::success(vec![], "调拨单不存在"),
+        // 单条详情接口返回空数组 + 200 会让前端分不清「不存在」和「查到了空」，
+        // 与列表接口语义混淆；这里按详情接口口径返回 404。
+        Ok(None) => ApiResponse::not_found("调拨单不存在"),
         Err(e) => ApiResponse::server_error(&format!("查询失败: {e}")),
     }
 }
@@ -288,6 +285,27 @@ fn opt_naive_to_utc(dt: Option<DateTime<Utc>>) -> Option<DateTime<Utc>> {
     dt
 }
 
+/// 分页归一：页号至少 1，每页条数夹在 1..=200（此前 `page_size` 直接绑 LIMIT，无上限）。
+fn normalize_page(page: Option<i64>, page_size: Option<i64>) -> (i64, i64) {
+    let page = page.unwrap_or(1).max(1);
+    let page_size = page_size.unwrap_or(10).clamp(1, 200);
+    (page, page_size)
+}
+
+/// 单号后缀：6 位随机（`WIP…` / `TRF…` 都有 UNIQUE 约束，4 位只有 1 万槽位，
+/// 一天几百条就有两位数概率撞号，撞了直接 500 且无重试）。
+fn random_seq() -> u32 {
+    rand::random::<u32>() % 1_000_000
+}
+
+/// 数量校验：必须为大于 0 的有限数（列是 numeric(12,2)）。
+fn validate_quantity(v: f64) -> Result<(), String> {
+    if !v.is_finite() || v <= 0.0 {
+        return Err("数量必须大于 0".to_string());
+    }
+    Ok(())
+}
+
 // ==================== WIP Handlers ====================
 
 #[utoipa::path(
@@ -331,8 +349,8 @@ pub async fn list_wips(
         }
     };
 
-    let page = query.page.unwrap_or(1) as i64;
-    let page_size = query.page_size.unwrap_or(10) as i64;
+    let page = normalize_page(query.page.map(i64::from), query.page_size.map(i64::from));
+    let (page, page_size) = page;
     let offset = (page - 1) * page_size;
 
     // 固定占位符：$1 status、$2 search（四列共用）、$3/$4 LIMIT/OFFSET。
@@ -346,22 +364,28 @@ pub async fn list_wips(
         _ => None,
     };
     let search: Option<String> = query.search.map(|s| format!("%{}%", s));
+    let tenant_id = get_tenant_id(&claims);
 
-    macro_rules! w_where {
-        () => {
-            " WHERE ($1::text IS NULL OR w.status = $1::text) \
-             AND ($2::text IS NULL OR w.wip_no ILIKE $2::text \
-                             OR w.order_no ILIKE $2::text \
-                             OR w.product_name ILIKE $2::text \
-                             OR w.product_code ILIKE $2::text)"
-        };
-    }
+    // 两条语句各写完整 WHERE：count 只有 3 个参数（status/search/tenant），
+    // fetch 多两个（LIMIT/OFFSET），共用一个宏会让参数编号对不上。
+    //
+    // 此前这里既没有 `deleted_at IS NULL` 也没有 `tenant_id`：
+    // 软删的 WIP 仍出现在列表里；而 `mes.wips` 至今没有 RLS 策略
+    // （迁移里只有 work_orders 等表 ENABLE/FORCE ROW LEVEL SECURITY），
+    // 缺 tenant_id 等于把全部租户的在制品都列出来。
+    const COUNT_SQL: &str = "SELECT COUNT(*) as total FROM mes.wips w \
+         WHERE w.deleted_at IS NULL \
+           AND ($1::text IS NULL OR w.status = $1::text) \
+           AND ($2::text IS NULL OR w.wip_no ILIKE $2::text \
+                           OR w.order_no ILIKE $2::text \
+                           OR w.product_name ILIKE $2::text \
+                           OR w.product_code ILIKE $2::text) \
+           AND w.tenant_id = $3::uuid";
 
-    let count_sql = concat!("SELECT COUNT(*) as total FROM mes.wips w", w_where!());
-
-    let count_result = sqlx::query_scalar::<_, i64>(count_sql)
+    let count_result = sqlx::query_scalar::<_, i64>(COUNT_SQL)
         .bind(status.as_deref())
         .bind(search.as_deref())
+        .bind(tenant_id)
         .fetch_one(&mut scope)
         .await;
     let total: i64 = match count_result {
@@ -372,8 +396,7 @@ pub async fn list_wips(
         }
     };
 
-    let fetch_sql = concat!(
-        r#"
+    const FETCH_SQL: &str = r#"
         SELECT 
             w.id, w.wip_no, w.order_id, w.order_no,
             w.product_id, w.product_name, w.product_code,
@@ -384,19 +407,24 @@ pub async fn list_wips(
             ws.station_name as work_station_name
         FROM mes.wips w
         LEFT JOIN mes.production_processes pp ON w.current_process_id = pp.id
-        LEFT JOIN mes.work_stations ws ON w.current_work_station_id = ws.id"#,
-        w_where!(),
-        r#"
+        LEFT JOIN mes.work_stations ws ON w.current_work_station_id = ws.id
+        WHERE w.deleted_at IS NULL
+          AND ($1::text IS NULL OR w.status = $1::text)
+          AND ($2::text IS NULL OR w.wip_no ILIKE $2::text
+                          OR w.order_no ILIKE $2::text
+                          OR w.product_name ILIKE $2::text
+                          OR w.product_code ILIKE $2::text)
+          AND w.tenant_id = $5::uuid
         ORDER BY w.created_at DESC
         LIMIT $3 OFFSET $4
-        "#
-    );
+        "#;
 
-    let fetch_query = sqlx::query(fetch_sql)
+    let fetch_query = sqlx::query(FETCH_SQL)
         .bind(status.as_deref())
         .bind(search.as_deref())
         .bind(page_size)
-        .bind(offset);
+        .bind(offset)
+        .bind(tenant_id);
 
     let wips = match fetch_query.fetch_all(&mut scope).await {
         Ok(w) => w,
@@ -502,17 +530,21 @@ pub async fn create_wip(
     }
 
     // 写操作必须携带有效租户：缺失/零租户返回 400。
-    let tenant_id = match crate::shared::permission::require_write_tenant(&claims) {
+    //
+    // 这里只解析一次并全程复用。此前是「先 require_write_tenant 查订单、再
+    // require_tenant 覆盖同名变量做 INSERT」：两个函数取值口径不同（后者看
+    // x-tenant-id 头），头与 claims 不一致时会把 A 租户的订单号/产品名写进
+    // B 租户的 WIP 行。
+    let tenant_id: Uuid = match require_tenant(&claims, &headers) {
         Ok(t) => t,
-        Err(resp) => return resp,
+        Err((_code, msg)) => return ApiResponse::bad_request(&msg),
     };
+    if let Err(msg) = validate_quantity(req.quantity) {
+        return ApiResponse::bad_request(&msg);
+    }
 
     let now = Utc::now();
-    let wip_no = format!(
-        "WIP{}{:04}",
-        now.format("%Y%m%d"),
-        rand::random::<u16>() % 10000
-    );
+    let wip_no = format!("WIP{}{:06}", now.format("%Y%m%d"), random_seq());
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -590,12 +622,6 @@ pub async fn create_wip(
         return ApiResponse::bad_request("产品名称不能为空：请选择生产订单，或填写产品名称");
     }
 
-    // wips 是业务表：服务身份缺租户头同样 400，写路径必须有确定租户。
-    let tenant_id: Uuid = match require_tenant(&claims, &headers) {
-        Ok(t) => t,
-        Err((_code, msg)) => return ApiResponse::bad_request(&msg),
-    };
-
     let result = sqlx::query_as::<_, WipCreateRow>(
         r#"
         INSERT INTO mes.wips (
@@ -642,6 +668,11 @@ pub async fn create_wip(
     let result = match result {
         Ok(r) => r,
         Err(e) => {
+            if let Some(db_err) = e.as_database_error() {
+                if db_err.is_unique_violation() {
+                    return ApiResponse::conflict("在制品单号已存在，请重试");
+                }
+            }
             tracing::error!("Failed to create WIP: {}", e);
             return ApiResponse::server_error("创建WIP失败");
         }
@@ -651,7 +682,9 @@ pub async fn create_wip(
         id: result.id,
         wip_no: result.wip_no,
         order_id: result.order_id,
-        order_no: Some(result.order_no.unwrap_or_default()),
+        // 没有关联订单时 order_no 列是 NULL；此前这里包成 Some("")，
+        // 列表返回 null、创建返回空串，同一字段两种形态。
+        order_no: result.order_no,
         product_id: result.product_id,
         product_name: result.product_name,
         product_code: result.product_code,
@@ -712,7 +745,9 @@ pub async fn get_wip(
         }
     };
 
-    let result = sqlx::query!(
+    // 改非宏查询：原 `sqlx::query!` 加了 tenant_id 谓词就要重刷 .sqlx 离线缓存，
+    // 而本环境 `SQLX_OFFLINE=true` 无法重刷。
+    let result = sqlx::query(
         r#"
         SELECT 
             w.id, w.wip_no, w.order_id, w.order_no,
@@ -725,10 +760,11 @@ pub async fn get_wip(
         FROM mes.wips w
         LEFT JOIN mes.production_processes pp ON w.current_process_id = pp.id
         LEFT JOIN mes.work_stations ws ON w.current_work_station_id = ws.id
-        WHERE w.id = $1
+        WHERE w.id = $1 AND w.tenant_id = $2::uuid
         "#,
-        id,
     )
+    .bind(id)
+    .bind(get_tenant_id(&claims))
     .fetch_optional(&mut scope)
     .await;
 
@@ -743,26 +779,62 @@ pub async fn get_wip(
     match result {
         Some(r) => {
             let wip = WipResponse {
-                id: r.id,
-                wip_no: r.wip_no,
-                order_id: r.order_id,
-                order_no: r.order_no,
-                product_id: r.product_id,
-                product_name: r.product_name,
-                product_code: r.product_code,
-                quantity: big_decimal_to_f64(Some(r.quantity)),
-                current_process_id: r.current_process_id,
-                current_process_name: r.process_name,
-                current_work_station_id: r.current_work_station_id,
-                current_work_station_name: r.work_station_name,
-                status: r.status,
-                batch_no: r.batch_no,
-                start_time: r.start_time,
-                last_transfer_time: r.last_transfer_time,
-                operator: r.operator,
-                notes: r.notes,
-                created_at: r.created_at.unwrap_or_else(Utc::now),
-                updated_at: r.updated_at.unwrap_or_else(Utc::now),
+                id: r.try_get::<Uuid, _>("id").unwrap_or_default(),
+                wip_no: r.try_get::<String, _>("wip_no").unwrap_or_default(),
+                order_id: r.try_get::<Option<Uuid>, _>("order_id").ok().flatten(),
+                order_no: r.try_get::<Option<String>, _>("order_no").ok().flatten(),
+                product_id: r.try_get::<Option<Uuid>, _>("product_id").ok().flatten(),
+                product_name: r.try_get::<String, _>("product_name").unwrap_or_default(),
+                product_code: r.try_get::<String, _>("product_code").unwrap_or_default(),
+                quantity: big_decimal_to_f64(
+                    r.try_get::<Option<BigDecimal>, _>("quantity")
+                        .ok()
+                        .flatten(),
+                ),
+                current_process_id: r
+                    .try_get::<Option<Uuid>, _>("current_process_id")
+                    .ok()
+                    .flatten(),
+                current_process_name: r
+                    .try_get::<Option<String>, _>("process_name")
+                    .ok()
+                    .flatten(),
+                current_work_station_id: r
+                    .try_get::<Option<Uuid>, _>("current_work_station_id")
+                    .ok()
+                    .flatten(),
+                current_work_station_name: r
+                    .try_get::<Option<String>, _>("work_station_name")
+                    .ok()
+                    .flatten(),
+                status: r
+                    .try_get::<Option<String>, _>("status")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_else(|| WipStatus::DEFAULT.as_db_str().to_string()),
+                batch_no: r.try_get::<Option<String>, _>("batch_no").ok().flatten(),
+                start_time: opt_naive_to_utc(
+                    r.try_get::<Option<DateTime<Utc>>, _>("start_time")
+                        .ok()
+                        .flatten(),
+                ),
+                last_transfer_time: opt_naive_to_utc(
+                    r.try_get::<Option<DateTime<Utc>>, _>("last_transfer_time")
+                        .ok()
+                        .flatten(),
+                ),
+                operator: r.try_get::<Option<String>, _>("operator").ok().flatten(),
+                notes: r.try_get::<Option<String>, _>("notes").ok().flatten(),
+                created_at: naive_to_utc(
+                    r.try_get::<Option<DateTime<Utc>>, _>("created_at")
+                        .ok()
+                        .flatten(),
+                ),
+                updated_at: naive_to_utc(
+                    r.try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                        .ok()
+                        .flatten(),
+                ),
             };
             ApiResponse::success(wip, "获取WIP成功")
         }
@@ -822,6 +894,11 @@ pub async fn update_wip(
             None => return ApiResponse::bad_request("无效的在制品状态"),
         },
     };
+    if let Some(q) = req.quantity {
+        if let Err(msg) = validate_quantity(q) {
+            return ApiResponse::bad_request(&msg);
+        }
+    }
 
     // 先读未删除当前态（按租户），终态 completed/transferred 不再接受更新
     let current: Option<(Option<String>,)> = match sqlx::query_as(
@@ -1053,11 +1130,7 @@ pub async fn transfer_wip(
     };
 
     let now = Utc::now();
-    let transfer_no = format!(
-        "TRF{}{:04}",
-        now.format("%Y%m%d"),
-        rand::random::<u16>() % 10000
-    );
+    let transfer_no = format!("TRF{}{:06}", now.format("%Y%m%d"), random_seq());
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -1225,67 +1298,91 @@ pub async fn transfer_wip(
         }
     }
 
-    let from_process_name = if let Some(pid) = req.from_process_id {
-        sqlx::query!(
-            "SELECT process_name AS name FROM mes.production_processes WHERE id = $1",
-            pid
+    // 目标工序/工位必须属于本租户，否则可以把他租户的主数据 id 挂到本租户流水上
+    // （wip_transfers 的 to_* 外键不做租户约束）。顺带一次查齐四个名字，
+    // 替代此前四次不带 tenant_id 的往返查询。
+    if let Some(pid) = req.to_process_id {
+        match sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS(SELECT 1 FROM mes.production_processes WHERE id = $1 AND tenant_id = $2::uuid)",
         )
-        .fetch_optional(&mut scope)
+        .bind(pid)
+        .bind(tenant_id)
+        .fetch_one(&mut scope)
         .await
-        .unwrap_or_else(|e| {
-            tracing::error!(error = %e, "查询源工序名称失败，转移记录中该字段留空");
-            None
-        })
-        .map(|p| p.name)
-    } else {
-        None
-    };
+        {
+            Ok(true) => {}
+            Ok(false) => {
+                let _ = scope.rollback().await;
+                return ApiResponse::bad_request("目标工序不存在或不属于当前租户");
+            }
+            Err(e) => {
+                tracing::error!(error = %e, "校验目标工序归属失败");
+                let _ = scope.rollback().await;
+                return ApiResponse::server_error("WIP转移失败");
+            }
+        }
+    }
+    if let Some(wid) = req.to_work_station_id {
+        match sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS(SELECT 1 FROM mes.work_stations WHERE id = $1 AND tenant_id = $2::uuid)",
+        )
+        .bind(wid)
+        .bind(tenant_id)
+        .fetch_one(&mut scope)
+        .await
+        {
+            Ok(true) => {}
+            Ok(false) => {
+                let _ = scope.rollback().await;
+                return ApiResponse::bad_request("目标工位不存在或不属于当前租户");
+            }
+            Err(e) => {
+                tracing::error!(error = %e, "校验目标工位归属失败");
+                let _ = scope.rollback().await;
+                return ApiResponse::server_error("WIP转移失败");
+            }
+        }
+    }
 
-    let to_process_name = if let Some(pid) = req.to_process_id {
-        sqlx::query!(
-            "SELECT process_name AS name FROM mes.production_processes WHERE id = $1",
-            pid
-        )
-        .fetch_optional(&mut scope)
-        .await
-        .unwrap_or_else(|e| {
-            tracing::error!(error = %e, "查询目标工序名称失败，转移记录中该字段留空");
-            None
-        })
-        .map(|p| p.name)
-    } else {
-        None
-    };
+    let names = sqlx::query(
+        r#"
+        SELECT
+            (SELECT process_name FROM mes.production_processes WHERE id = $1 AND tenant_id = $5::uuid) AS from_process_name,
+            (SELECT process_name FROM mes.production_processes WHERE id = $2 AND tenant_id = $5::uuid) AS to_process_name,
+            (SELECT station_name FROM mes.work_stations WHERE id = $3 AND tenant_id = $5::uuid) AS from_work_station_name,
+            (SELECT station_name FROM mes.work_stations WHERE id = $4 AND tenant_id = $5::uuid) AS to_work_station_name
+        "#,
+    )
+    .bind(req.from_process_id)
+    .bind(req.to_process_id)
+    .bind(req.from_work_station_id)
+    .bind(req.to_work_station_id)
+    .bind(tenant_id)
+    .fetch_one(&mut scope)
+    .await;
 
-    let from_workstation_name = if let Some(wid) = req.from_work_station_id {
-        sqlx::query!(
-            "SELECT station_name AS name FROM mes.work_stations WHERE id = $1",
-            wid
-        )
-        .fetch_optional(&mut scope)
-        .await
-        .unwrap_or_else(|e| {
-            tracing::error!(error = %e, "查询源工位名称失败，转移记录中该字段留空");
-            None
-        })
-        .map(|w| w.name)
-    } else {
-        None
-    };
-
-    let to_workstation_name = if let Some(wid) = req.to_work_station_id {
-        sqlx::query!(
-            "SELECT station_name AS name FROM mes.work_stations WHERE id = $1",
-            wid
-        )
-        .fetch_optional(&mut scope)
-        .await
-        .ok()
-        .flatten()
-        .map(|w| w.name)
-    } else {
-        None
-    };
+    let (from_process_name, to_process_name, from_workstation_name, to_workstation_name) =
+        match names {
+            Ok(r) => (
+                r.try_get::<Option<String>, _>("from_process_name")
+                    .ok()
+                    .flatten(),
+                r.try_get::<Option<String>, _>("to_process_name")
+                    .ok()
+                    .flatten(),
+                r.try_get::<Option<String>, _>("from_work_station_name")
+                    .ok()
+                    .flatten(),
+                r.try_get::<Option<String>, _>("to_work_station_name")
+                    .ok()
+                    .flatten(),
+            ),
+            Err(e) => {
+                tracing::error!(error = %e, "查询调拨涉及工序/工位名称失败");
+                let _ = scope.rollback().await;
+                return ApiResponse::server_error("WIP转移失败");
+            }
+        };
 
     if let Err(e) = scope.commit().await {
         tracing::error!("Failed to commit transaction: {}", e);
@@ -1369,7 +1466,7 @@ pub async fn list_all_wip_transfers(
         return e;
     }
     let page = q.page.unwrap_or(1).max(1);
-    let page_size = q.page_size.unwrap_or(20).min(200);
+    let page_size = q.page_size.unwrap_or(20).clamp(1, 200);
     let offset = (page - 1) * page_size;
 
     let mut guard = txn_arc.lock().await;
@@ -1403,6 +1500,7 @@ pub async fn list_all_wip_transfers(
         WHERE wt.deleted_at IS NULL
           AND ($1::uuid IS NULL OR wt.wip_id = $1)
           AND ($2::text IS NULL OR wt.transfer_type = $2)
+          AND wt.tenant_id = $5::uuid
         ORDER BY wt.transfer_time DESC
         LIMIT $3 OFFSET $4
         "#,
@@ -1411,6 +1509,7 @@ pub async fn list_all_wip_transfers(
     .bind(q.transfer_type.as_deref())
     .bind(page_size)
     .bind(offset)
+    .bind(get_tenant_id(&claims))
     .fetch_all(&mut scope)
     .await;
 
@@ -1428,10 +1527,12 @@ pub async fn list_all_wip_transfers(
         WHERE wt.deleted_at IS NULL
           AND ($1::uuid IS NULL OR wt.wip_id = $1)
           AND ($2::text IS NULL OR wt.transfer_type = $2)
+          AND wt.tenant_id = $3::uuid
         "#,
     )
     .bind(q.wip_id)
     .bind(q.transfer_type.as_deref())
+    .bind(get_tenant_id(&claims))
     .fetch_one(&mut scope)
     .await
     {
@@ -1509,7 +1610,11 @@ pub async fn list_wip_transfers(
         }
     };
 
-    let result = sqlx::query!(
+    // 改非宏：原 `sqlx::query!` 的 LEFT JOIN 列在宏里按非空推断，而
+    // `from_process_id`/`to_*` 为 NULL 的流水（首发工序、只改工位）JOIN 出的名字
+    // 必然是 NULL，映射里 `Some(r.from_process_name)` 就会 decode 失败，整个接口 500。
+    // 顺带补上 tenant_id 与 deleted_at 过滤（此前漏删、漏租户，与列表页口径不一致）。
+    let result = sqlx::query(
         r#"
         SELECT 
             wt.id, wt.transfer_no, wt.wip_id,
@@ -1526,10 +1631,13 @@ pub async fn list_wip_transfers(
         LEFT JOIN mes.work_stations fws ON wt.from_work_station_id = fws.id
         LEFT JOIN mes.work_stations tws ON wt.to_work_station_id = tws.id
         WHERE wt.wip_id = $1
+          AND wt.tenant_id = $2::uuid
+          AND wt.deleted_at IS NULL
         ORDER BY wt.transfer_time DESC
         "#,
-        wip_id,
     )
+    .bind(wip_id)
+    .bind(get_tenant_id(&claims))
     .fetch_all(&mut scope)
     .await;
 
@@ -1544,24 +1652,55 @@ pub async fn list_wip_transfers(
     let transfer_list: Vec<WipTransferResponse> = transfers
         .into_iter()
         .map(|r| WipTransferResponse {
-            id: r.id,
-            transfer_no: r.transfer_no,
-            wip_id: r.wip_id,
-            from_process_id: r.from_process_id,
-            from_process_name: Some(r.from_process_name),
-            from_work_station_id: r.from_work_station_id,
-            from_work_station_name: Some(r.from_work_station_name),
-            to_process_id: r.to_process_id,
-            to_process_name: Some(r.to_process_name),
-            to_work_station_id: r.to_work_station_id,
-            to_work_station_name: Some(r.to_work_station_name),
-            quantity: big_decimal_to_f64(Some(r.quantity)),
-            transfer_time: r.transfer_time,
-            operator: r.operator,
+            id: r.try_get::<Uuid, _>("id").unwrap_or_default(),
+            transfer_no: r.try_get::<String, _>("transfer_no").unwrap_or_default(),
+            wip_id: r.try_get::<Uuid, _>("wip_id").unwrap_or_default(),
+            from_process_id: r
+                .try_get::<Option<Uuid>, _>("from_process_id")
+                .ok()
+                .flatten(),
+            from_process_name: r
+                .try_get::<Option<String>, _>("from_process_name")
+                .ok()
+                .flatten(),
+            from_work_station_id: r
+                .try_get::<Option<Uuid>, _>("from_work_station_id")
+                .ok()
+                .flatten(),
+            from_work_station_name: r
+                .try_get::<Option<String>, _>("from_work_station_name")
+                .ok()
+                .flatten(),
+            to_process_id: r.try_get::<Option<Uuid>, _>("to_process_id").ok().flatten(),
+            to_process_name: r
+                .try_get::<Option<String>, _>("to_process_name")
+                .ok()
+                .flatten(),
+            to_work_station_id: r
+                .try_get::<Option<Uuid>, _>("to_work_station_id")
+                .ok()
+                .flatten(),
+            to_work_station_name: r
+                .try_get::<Option<String>, _>("to_work_station_name")
+                .ok()
+                .flatten(),
+            quantity: big_decimal_to_f64(
+                r.try_get::<Option<BigDecimal>, _>("quantity")
+                    .ok()
+                    .flatten(),
+            ),
+            transfer_time: r
+                .try_get::<Option<DateTime<Utc>>, _>("transfer_time")
+                .ok()
+                .flatten()
+                .unwrap_or_else(Utc::now),
+            operator: r.try_get::<Option<String>, _>("operator").ok().flatten(),
             transfer_type: r
-                .transfer_type
+                .try_get::<Option<String>, _>("transfer_type")
+                .ok()
+                .flatten()
                 .unwrap_or_else(|| "process_transfer".to_string()),
-            notes: r.notes,
+            notes: r.try_get::<Option<String>, _>("notes").ok().flatten(),
         })
         .collect();
 
@@ -1601,16 +1740,21 @@ pub async fn get_wip_statistics(
         }
     };
 
+    let tenant_id = get_tenant_id(&claims);
+
+    // 三条统计各自带 tenant_id 且排除软删：`mes.wips` 没有 RLS 策略，
+    // 此前这里是全租户聚合（连已删除的在制品也算进 total）。
     let total_result = sqlx::query(
         r#"
         SELECT 
             COUNT(*) as total_wip,
             COALESCE(SUM(quantity), 0) as total_quantity
         FROM mes.wips
-        WHERE status = $1
+        WHERE status = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL
         "#,
     )
     .bind(WipStatus::InProgress.as_db_str())
+    .bind(tenant_id)
     .fetch_one(&mut scope)
     .await;
 
@@ -1634,10 +1778,12 @@ pub async fn get_wip_statistics(
             COUNT(*) as count,
             COALESCE(SUM(quantity), 0) as quantity
         FROM mes.wips
+        WHERE tenant_id = $1::uuid AND deleted_at IS NULL
         GROUP BY status
         ORDER BY status
         "#,
     )
+    .bind(tenant_id)
     .fetch_all(&mut scope)
     .await;
 
@@ -1668,11 +1814,13 @@ pub async fn get_wip_statistics(
             COALESCE(SUM(w.quantity), 0) as quantity
         FROM mes.wips w
         LEFT JOIN mes.production_processes pp ON w.current_process_id = pp.id
-        WHERE w.status = 'in_progress'
+        WHERE w.status = $1 AND w.tenant_id = $2::uuid AND w.deleted_at IS NULL
         GROUP BY w.current_process_id, pp.process_name
         ORDER BY quantity DESC
         "#,
     )
+    .bind(WipStatus::InProgress.as_db_str())
+    .bind(tenant_id)
     .fetch_all(&mut scope)
     .await;
 
@@ -1742,6 +1890,105 @@ mod tests {
     #[test]
     fn opt_naive_to_utc_none() {
         assert!(opt_naive_to_utc(None).is_none());
+    }
+
+    #[test]
+    fn normalize_page_clamps_page_size() {
+        assert_eq!(normalize_page(None, None), (1, 10));
+        assert_eq!(normalize_page(Some(0), Some(0)), (1, 1));
+        assert_eq!(normalize_page(Some(-5), Some(100_000)), (1, 200));
+        assert_eq!(normalize_page(Some(3), Some(50)), (3, 50));
+    }
+
+    #[test]
+    fn validate_quantity_rejects_non_positive_and_non_finite() {
+        assert!(validate_quantity(1.0).is_ok());
+        assert!(validate_quantity(0.0).is_err());
+        assert!(validate_quantity(-2.0).is_err());
+        assert!(validate_quantity(f64::NAN).is_err());
+        assert!(validate_quantity(f64::INFINITY).is_err());
+    }
+
+    #[test]
+    fn random_seq_stays_in_six_digit_range() {
+        // 6 位随机：WIP…/TRF… 都有 UNIQUE 约束，4 位（1 万槽位）一天几百条就会撞。
+        for _ in 0..200 {
+            assert!(random_seq() < 1_000_000);
+        }
+    }
+
+    /// 只取 `#[cfg(test)]` 之前的生产代码，避免断言串被自身命中。
+    fn production_source() -> &'static str {
+        let src = include_str!("wip.rs");
+        match src.find("#[cfg(test)]") {
+            Some(i) => &src[..i],
+            None => src,
+        }
+    }
+
+    /// 棘轮：每个 `FROM mes.wips` / `FROM mes.wip_transfers` 的查询块都必须带
+    /// `tenant_id` 谓词。
+    ///
+    /// 这两张表至今没有 RLS 策略（迁移里只有 work_orders 等表 ENABLE/FORCE
+    /// ROW LEVEL SECURITY），缺少 tenant_id 就是跨租户读：列表、详情、统计、
+    /// 调拨流水都曾是这个状态，任何租户登录都能看到别家的在制品。
+    #[test]
+    fn every_wip_query_filters_by_tenant() {
+        let src = production_source();
+        let mut checked = 0usize;
+        for table in ["mes.wips", "mes.wip_transfers"] {
+            let mut rest = src;
+            while let Some(i) = rest.find(&format!("FROM {table}")) {
+                // 取该查询到下一个分号或字符串结束的片段（SQL 都在 raw string 里）
+                rest = &rest[i..];
+                let end = rest
+                    .find('"')
+                    .into_iter()
+                    .chain(rest.find(';'))
+                    .min()
+                    .unwrap_or(rest.len());
+                let block = &rest[..end];
+                assert!(
+                    block.contains("tenant_id"),
+                    "查询缺少 tenant_id 过滤：\n{block}"
+                );
+                checked += 1;
+                rest = &rest[end.max(1)..];
+            }
+        }
+        assert!(
+            checked >= 6,
+            "只扫到 {checked} 处 wips 查询，扫描逻辑可能已失效"
+        );
+    }
+
+    /// 棘轮：在制品列表与统计必须排除软删行（`deleted_at IS NULL`）。
+    /// 此前列表与统计都不看 deleted_at，删掉的 WIP 还留在列表和产能里。
+    #[test]
+    fn wip_list_and_stats_exclude_soft_deleted() {
+        let src = production_source();
+        for marker in ["pub async fn list_wips", "pub async fn get_wip_statistics"] {
+            let start = src.find(marker).unwrap_or(0);
+            let rest = &src[start..];
+            let end = rest.find("\npub async fn ").unwrap_or(rest.len());
+            let body = &rest[..end];
+            assert!(
+                body.contains("deleted_at IS NULL"),
+                "{marker} 没有排除软删行"
+            );
+        }
+    }
+
+    /// 棘轮：读路径租户兜底必须走 shared 的 `get_tenant_id_from_claims`，
+    /// 不能用 `Uuid::nil()`（nil 不是真实租户，查询恒空）。
+    #[test]
+    fn tenant_fallback_uses_shared_helper() {
+        let src = production_source();
+        assert!(
+            !src.contains("unwrap_or(Uuid::nil())"),
+            "又用 Uuid::nil() 兜底租户了"
+        );
+        assert!(src.contains("get_tenant_id_from_claims"));
     }
 
     #[test]
