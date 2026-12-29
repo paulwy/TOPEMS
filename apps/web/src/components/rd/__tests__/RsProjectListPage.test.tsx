@@ -22,7 +22,7 @@ vi.mock('@/api/rd', () => ({
             progress: 60,
             start_date: '2026-01-01',
             end_date: '2026-12-31',
-            budget: '100万',
+            budget: '1000000',
           },
         ],
         total: 1,

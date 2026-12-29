@@ -44,7 +44,7 @@ VALUES
   ('QC-2026-1015','final','减速机 RV-40','Reducer RV-40',25,NULL,NULL,NULL,'pending','pending',NULL,'孙悦',NULL,'待排产完工后取样','admin', now() - interval '8 days', now() - interval '8 days','00000000-0000-0000-0000-000000000001'),
   ('QC-2026-1020','final','变频器 VF-90','Inverter VF-90',18,10,8,55.56,'in_progress','pending','周涛','孙悦', now() - interval '3 days','已完成 10 台绝缘耐压，余 8 台待测','admin', now() - interval '5 days', now() - interval '2 days','00000000-0000-0000-0000-000000000001'),
   ('QC-2026-1025','incoming','不锈钢管 304 Φ25','Stainless tube 304 D25',600,NULL,NULL,NULL,'pending','pending',NULL,'刘敏',NULL,'到货待检','admin', now() - interval '2 days', now() - interval '2 days','00000000-0000-0000-0000-000000000001'),
-  ('QC-2026-1028','process','冲压件 B-118','Stamped part B-118',900,0,18,0.00,'rejected','unqualified',NULL,'赵磊',NULL,'工艺变更后首件不合格，整批退回','admin', now() - interval '1 days', now() - interval '1 days','00000000-0000-0000-0000-000000000001')
+  ('QC-2026-1028','process','冲压件 B-118','Stamped part B-118',900,882,18,98.00,'rejected','unqualified',NULL,'赵磊',NULL,'工艺变更后首件不合格，整批退回','admin', now() - interval '1 days', now() - interval '1 days','00000000-0000-0000-0000-000000000001')
 ON CONFLICT (inspection_no) DO UPDATE SET
   inspection_type       = EXCLUDED.inspection_type,
   product_name          = EXCLUDED.product_name,

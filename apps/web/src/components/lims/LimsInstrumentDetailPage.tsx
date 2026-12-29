@@ -266,7 +266,7 @@ function SidebarTasks({
                       sx={{
                         fontWeight: 500,
                         color: 'grey.900',
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                       }}
                     >
                       {task.task_no || task.id}
@@ -282,7 +282,7 @@ function SidebarTasks({
                       display: 'flex',
                       alignItems: 'center',
                       gap: 2,
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'text.secondary',
                     }}
                   >
@@ -527,7 +527,7 @@ const LimsInstrumentDetailPage: React.FC = () => {
               borderColor: 'info.main',
               borderTopColor: 'cyan.dark',
               borderRadius: '50%',
-              animation: 'spin 1s linear infinite',
+              animation: 'spin var(--motion-spin) linear infinite',
               mx: 'auto',
               mb: 2,
             }}

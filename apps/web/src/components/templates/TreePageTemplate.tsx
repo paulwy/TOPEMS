@@ -357,7 +357,7 @@ export const TreePageTemplate: React.FC<TreePageTemplateProps> = ({
               '&:hover': {
                 bgcolor: isSelected ? selectedBg : 'action.hover',
               },
-              transition: 'all 0.15s ease',
+              transition: 'all var(--duration-fast) ease',
             }}
             onClick={() => !node.disabled && handleSelect(node)}
           >
@@ -438,7 +438,7 @@ export const TreePageTemplate: React.FC<TreePageTemplateProps> = ({
                 label={node.children?.length}
                 sx={{
                   height: 20,
-                  fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                  fontSize: designTokens.typography.fontSize.xs,
                   bgcolor: isSelected ? nodeAccentColor || 'primary.main' : 'var(--surface-3)',
                   color: isSelected ? 'var(--color-primary-foreground)' : 'text.secondary',
                 }}
@@ -594,11 +594,7 @@ export const TreePageTemplate: React.FC<TreePageTemplateProps> = ({
                   sx={{
                     width: 18,
                     height: 18,
-                    animation: loading ? 'spin 1s linear infinite' : 'none',
-                    '@keyframes spin': {
-                      '0%': { transform: 'rotate(0deg)' },
-                      '100%': { transform: 'rotate(360deg)' },
-                    },
+                    animation: loading ? 'spin var(--motion-spin) linear infinite' : 'none',
                   }}
                 />
               </IconButton>

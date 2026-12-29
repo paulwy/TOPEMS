@@ -53,7 +53,10 @@ pre-commit:
     # 只要名册上有可发薪员工，calculate 必 500；而 check-runtime-sql-contract 用 PREPARE
     # 让 PG 反推参数类型，错位在服务端看仍然合法，静态门禁又只校验列名，整条链路漏过。
     # 判据只认「VALUES 里占位符左到右不下降」这一条可判定的形态：按列位手填序号正是错位来源。
-    # 存量 46 处冻结在 scripts/ci/sql-insert-param-order-baseline.json（只减不增）。
+    # 存量冻结在 scripts/ci/sql-insert-param-order-baseline.json（只减不增，条数以该文件为准，
+    # 不要在这里写死）；够不着的跳过项（无列清单 / 格子数≠列数）会带 reason 报给 --json 与 --audit。
+    # 判据差异：这里走 --changed-only（只扫暂存区、不判基线增长）；CI 恒传 --baseline-ref
+    # origin/<base>（全仓口径 + 只减不增硬校验），两处口径不同，别只按 pre-commit 的绿下结论。
     sql-insert-param-order:
       tags: database
       run: python3 scripts/ci/check-sql-insert-param-order.py --changed-only

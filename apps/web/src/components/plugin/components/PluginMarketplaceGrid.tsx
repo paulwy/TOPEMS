@@ -24,7 +24,7 @@ export const PluginCard: React.FC<PluginCardProps> = ({ plugin, healthStatus, on
         display: 'flex',
         flexDirection: 'column',
         '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
-        transition: 'box-shadow 0.3s ease',
+        transition: 'box-shadow var(--duration-slow) ease',
         borderRadius: 'var(--radius-lg, 12px)',
       }}
     >

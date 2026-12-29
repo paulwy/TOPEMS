@@ -600,7 +600,17 @@ jobs:
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 60
+    # [2026-12-28] 60 → 120：本作业收敛为 doctest 之后仍要编整仓（实测日志 540 条
+    # `Compiling` 才走到一半），而 lane 只有 4 核配额，落 ws09-xx 时整条作业被 60 分钟
+    # job 上限腰斩。证据（都是真超时，不是被新 run 取代）：
+    #   run 52177125460 / job 161345813837（topems-ws09-04）：21:54:09Z 起，`Run doctests
+    #     only` 21:54:34Z→22:54:21Z 正好 60 分钟被掐，日志尾部只有容器收尾、无 `test result:`；
+    #   run 52185795620（topems-ws09-02）同样 60 分钟。
+    # 已知绿的历史时长分布（同一作业）：18 / 23 / 32 / 47 / 47 / 56 / 59 分钟——最长的 59 分钟
+    # 就贴在 60 上限边上，所以只要落 4 核 lane 就必红。只加预算，不改判定口径、不改 step 内容。
+    # 120 = pre-build(≈1m) + step 上限 110 + Test summary 收尾，满足「job 上限必须大于
+    # step 上限 + 收尾」。
+    timeout-minutes: 120
     # V251: 已连续 3 版守绿，切换为 blocking
     # V278+: shared-bootstrap default_init_db 单元测试需要真实 PostgreSQL 连接
     # （ensure_master_data_refs_table CREATE TABLE / information_schema EXISTS 查询）
@@ -638,6 +648,10 @@ jobs:
             sleep 1
           done
       - name: Run doctests only
+        # [2026-12-28] 显式 step 上限 110：撞上限时报的是
+        # `The action 'Run doctests only' has timed out after 110 minutes.`，
+        # 比整条 job 被 job 上限静默 cancel（日志尾部只剩容器收尾、看不出卡在哪）可诊断得多。
+        timeout-minutes: 110
         # C4: workspace 的单元/集成用例由 rust-test（nextest）单一路径覆盖；
         # nextest 不执行 doctest，故本 job 收敛为 doctest 专用，避免全量重复跑。
         # V278: topems-shared-core testing 模块写 tmp/openapi/*.json 到 workspace 根；

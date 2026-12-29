@@ -234,7 +234,7 @@ const NotificationStatsPage: React.FC = () => {
                 />
                 <span
                   style={{
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                     fontWeight: 500,
                     color: theme.palette.grey[800],
                   }}
@@ -250,7 +250,7 @@ const NotificationStatsPage: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   gap: 24,
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                   color: 'var(--text-secondary)',
                 }}
               >

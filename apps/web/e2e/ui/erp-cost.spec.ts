@@ -67,15 +67,17 @@ async function firstBudget(token: string): Promise<BudgetRecord> {
   return b;
 }
 
-/** 取造数标记报销单（expense_number=EXP2099） */
+/** 取后端报销单首条（列表默认按创建时间倒序，页面首页首行即它）
+ *  历史：早期靠 EXP2099 手造标记记录，该记录从未入库；现由
+ *  database/seeds/seed_demo_expense_admin_data.sql 提供演示报销单，改为取真首条。 */
 async function markerExpense(token: string): Promise<ExpenseRecord> {
-  const res = await fetch(`${API_URL}/api/finance/expenses?page=1&page_size=100`, {
+  const res = await fetch(`${API_URL}/api/finance/expenses?page=1&page_size=10`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   const data = await res.json();
   const items: ExpenseRecord[] = data?.data?.items ?? [];
-  const e = items.find((r) => r?.id && r?.expense_number === 'EXP2099');
-  if (!e) throw new Error('后端费用报销列表无 EXP2099 造数记录，无法做数据流断言');
+  const e = items.find((r) => r?.id && r?.expense_number);
+  if (!e) throw new Error('后端费用报销列表为空，无法做数据流断言（先跑演示种子）');
   return e;
 }
 
@@ -89,12 +91,17 @@ test.describe('ERP 成本域数据流（真后端断言）', () => {
     await navigateTo(page, '/erp/budget-management');
     await expectUrl(page, /erp\/budget-management/);
 
-    // 列表首行必须出现后端取到的会计年度与格式化金额（真数据流，而非占位/mock；
-    // 2099 造数在 128 条中排 100+，首页分页不渲染，故断言首页首条后端真值）
+    // 列表首行必须出现后端取到的会计年度与格式化金额（真数据流，而非占位/mock）
     await expect(page.locator('tbody tr').first()).toContainText(budget.fiscal_year, {
       timeout: 10000,
     });
-    await expect(page.locator('tbody tr').first()).toContainText('¥0.00', { timeout: 10000 });
+    // 金额按页面口径 ¥ + 千分位 + 两位小数（如 ¥600,000.00）；早先写死 '¥0.00'
+    // 是空态基线，灌入演示预算后首行已有真金额，改按后端值现算。
+    const formatted = `¥${Number(budget.total_budget).toLocaleString('zh-CN', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+    await expect(page.locator('tbody tr').first()).toContainText(formatted, { timeout: 10000 });
   });
 
   // TC-ERP-012：预算详情弹窗渲染后端预算记录

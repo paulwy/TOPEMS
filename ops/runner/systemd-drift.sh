@@ -15,13 +15,30 @@
 #   systemd-drift.sh --brief                  # 只列有问题的台
 #   systemd-drift.sh --local --quiet          # 有异常才输出（定时任务用）
 #
+# 采集 tag：F 指纹 / M 缺文件 / U 存在但读不了（ACL/9p/权限）/ T timer 清单
+# U 计入 missing 计数（状态仍 ok 会掩盖权限故障，故一律按异常处理）
+#
 # 状态文件：/var/lib/topems/systemd-drift.state（--local 时写，kv 一行，巡检可解析）
 # 退出码：0 全一致；1 存在 DRIFT / MISSING / EXTRA；2 基线缺失或主机不可达
+#
+# 钥匙：默认共用 /home/tykj/.ssh/id_ws_pool（TOPEMS_SSH_KEY 可覆盖）。
+#   按主机拆分钥匙的开关是 TOPEMS_SSH_KEY_DIR=<目录>：该目录下存在
+#   id_ws_<host 小写>（如 id_ws_ws01）就按台用它，不存在则回退共用钥匙。
+#   环境变量没设时读 /etc/topems/ssh-key-dir（首行非空即目录，# 开头忽略）；
+#   两处都没有 = 8 台共用一把，与拆分前完全一致。
+#   用 -i 指定钥匙时必须配 IdentitiesOnly=yes：否则 ssh-agent 里的旧钥匙会先被命中，
+#   灰度看着「生效」但实际仍在用共用钥匙（2026-12-29 实测踩到）。
+#   背景见 ops/ssh/README.md「按主机拆分钥匙」一节。
 
 set -uo pipefail
 
 SSH_PW_FILE=/etc/topems/ssh-pw
-SSH_KEY=/home/tykj/.ssh/id_ws_pool
+SSH_KEY="${TOPEMS_SSH_KEY:-/home/tykj/.ssh/id_ws_pool}"
+KEY_DIRFILE=/etc/topems/ssh-key-dir
+KEY_DIR="${TOPEMS_SSH_KEY_DIR:-}"
+if [ -z "$KEY_DIR" ] && [ -r "$KEY_DIRFILE" ]; then
+  KEY_DIR=$(sed -n 's/#.*//; s/[[:space:]]//g; /^$/d; p; q' "$KEY_DIRFILE" 2>/dev/null)
+fi
 SSH_TIMEOUT=40
 STATE_FILE=/var/lib/topems/systemd-drift.state
 SYSD=/etc/systemd/system
@@ -42,7 +59,7 @@ HOSTS=(
   "WS10|wsl|Ubuntu|admin@192.168.100.106"
 )
 
-usage() { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -75,12 +92,12 @@ while IFS=$'\t' read -r path hosts sha src; do
 done < "$MANIFEST"
 
 MY_HOST="$(hostname -s 2>/dev/null || hostname)"
-C_OK=0; C_D=(); C_M=(); C_E=()
+C_OK=0; C_D=(); C_M=(); C_U=(); C_E=()
 
 # 从 stdin 解析采集结果并比对（tag \t path \t sha）
 compare_host() {
   local h="$1" tag p s want
-  C_OK=0; C_D=(); C_M=(); C_E=()
+  C_OK=0; C_D=(); C_M=(); C_U=(); C_E=()
   while IFS=$'\t' read -r tag p s; do
     case "$tag" in
       F)
@@ -89,20 +106,23 @@ compare_host() {
         if [ "$s" = "$want" ]; then C_OK=$((C_OK+1))
         else C_D+=("$p  host=${s:0:12} want=${want:0:12} src=${EXP_SRC["$h:$p"]}"); fi ;;
       M) C_M+=("$p") ;;
+      U) C_U+=("$p") ;;
       T) [ -z "$p" ] && continue; [ -n "${KNOWN["$p"]:-}" ] || C_E+=("$p") ;;
     esac
   done
 }
 
 report_host() {   # $1=host
-  local h="$1" nb
-  nb=$(( ${#C_D[@]} + ${#C_M[@]} + ${#C_E[@]} ))
+  local h="$1" nb nu
+  nu=${#C_U[@]}
+  nb=$(( ${#C_D[@]} + ${#C_M[@]} + nu + ${#C_E[@]} ))
   if [ "$QUIET" -eq 1 ] && [ "$nb" -eq 0 ]; then return 0; fi
   if [ "$BRIEF" -eq 1 ] && [ "$nb" -eq 0 ]; then return 0; fi
-  printf '== %-4s == ok=%d drift=%d missing=%d extra=%d\n' "$h" "$C_OK" "${#C_D[@]}" "${#C_M[@]}" "${#C_E[@]}"
+  printf '== %-4s == ok=%d drift=%d missing=%d extra=%d\n' "$h" "$C_OK" "${#C_D[@]}" "$(( ${#C_M[@]} + nu ))" "${#C_E[@]}"
   local x
   for x in "${C_D[@]:-}"; do [ -n "$x" ] && echo "   DRIFT   $x"; done
   for x in "${C_M[@]:-}"; do [ -n "$x" ] && echo "   MISSING $x"; done
+  for x in "${C_U[@]:-}"; do [ -n "$x" ] && echo "   UNREAD  $x  （文件在但取不到指纹：ACL/权限/9p？）"; done
   for x in "${C_E[@]:-}"; do [ -n "$x" ] && echo "   EXTRA   $x  （$SYSD 下有、基线里没有的 timer）"; done
   return 0
 }
@@ -126,28 +146,29 @@ if [ "$LOCAL" -eq 1 ]; then
     exit 2
   fi
   loc_out=$(
-    ex=()
     for p in "${paths[@]}"; do
       case "$p" in
         /*) a="$p" ;;
         *)  a="$SYSD/$p" ;;
       esac
-      if [ -f "$a" ]; then ex+=("$a"); else printf 'M\t%s\t-\n' "$p"; fi
+      if [ ! -f "$a" ]; then
+        # /mnt/* 上 stat 失败多半是 9p 客户端身份不够（目录都看不见），报 U 更诚实
+        if [ "${a#/mnt/}" != "$a" ] && ! ls -1 "$(dirname "$a")" >/dev/null 2>&1; then printf 'U\t%s\t-\n' "$p"; else printf 'M\t%s\t-\n' "$p"; fi
+        continue
+      fi
+      # 单项取指纹：文件存在但读不了（ACL / 9p / 权限）必须报 U，不能静默丢行
+      s=$(sha256sum "$a" 2>/dev/null | cut -d' ' -f1)
+      if [ -n "${s:-}" ]; then printf 'F\t%s\t%s\n' "$p" "$s"; else printf 'U\t%s\t-\n' "$p"; fi
     done
-    if [ ${#ex[@]} -gt 0 ]; then
-      sha256sum "${ex[@]}" 2>/dev/null | while read -r s f; do
-        f="${f#$SYSD/}"
-        printf 'F\t%s\t%s\n' "$f" "$s"
-      done
-    fi
     ( cd "$SYSD" && ls -1 *.timer 2>/dev/null ) | grep -v '@' | sed 's/^/T\t/'
   )
   # 必须用 herestring 而不是管道：管道会让 compare_host 跑在子 shell，C_OK/C_D 赋值丢失
   compare_host "$MY_HOST" <<< "$loc_out"
 
-  write_state "$MY_HOST" "$C_OK" "${#C_D[@]}" "${#C_M[@]}" "${#C_E[@]}"
+  write_state "$MY_HOST" "$C_OK" "${#C_D[@]}" "$(( ${#C_M[@]} + ${#C_U[@]} ))" "${#C_E[@]}"
   report_host "$MY_HOST"
-  nb=$(( ${#C_D[@]} + ${#C_M[@]} + ${#C_E[@]} ))
+  # UNREAD 也是异常：文件在但取不到指纹同样要计入退出码，否则单台自检静默通过
+  nb=$(( ${#C_D[@]} + ${#C_M[@]} + ${#C_U[@]} + ${#C_E[@]} ))
   [ "$nb" -gt 0 ] && exit 1
   exit 0
 fi
@@ -158,8 +179,21 @@ if [ -r "$SSH_PW_FILE" ]; then
   SSH_PW=$(tr -d '\r\n' < "$SSH_PW_FILE"); SSH_PW="${SSH_PW#*:}"
 fi
 
+# 按主机选钥匙：TOPEMS_SSH_KEY_DIR 下存在 id_ws_<host 小写> 就用它，
+# 否则回退共用 id_ws_pool（不设这个变量时行为与拆分前完全一致）。
+key_for_host() {
+  local h k
+  h=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+  if [ -n "$KEY_DIR" ]; then
+    k="$KEY_DIR/id_ws_$h"
+    [ -r "$k" ] && { printf '%s' "$k"; return 0; }
+  fi
+  printf '%s' "$SSH_KEY"
+}
+
 run_host() {
-  local kind="$1" tgt="$2" distro="$3" inner
+  local kind="$1" tgt="$2" distro="$3" host="$4" inner key
+  key=$(key_for_host "$host")
   case "$kind" in
     local) timeout "$SSH_TIMEOUT" bash -s ;;
     pspw)
@@ -168,11 +202,11 @@ run_host() {
         -o PreferredAuthentications=password -o ConnectTimeout=15 "$tgt" "$inner" 2>/dev/null ;;
     ps)
       inner="wsl.exe -d $distro -u root -- bash -s"
-      timeout $((SSH_TIMEOUT+20)) ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no \
+      timeout $((SSH_TIMEOUT+20)) ssh -i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
         -o BatchMode=yes -o ConnectTimeout=15 "$tgt" "$inner" 2>/dev/null ;;
     wsl)
       inner="\"C:\\Program Files\\WSL\\wsl.exe\" -d $distro -u root -- bash -s"
-      timeout $((SSH_TIMEOUT+20)) ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no \
+      timeout $((SSH_TIMEOUT+20)) ssh -i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
         -o BatchMode=yes -o ConnectTimeout=15 "$tgt" "$inner" 2>/dev/null ;;
     *) return 9 ;;
   esac
@@ -192,17 +226,16 @@ for entry in "${HOSTS[@]}"; do
   [ ${#paths[@]} -eq 0 ] && continue
 
   rscript=$(
-    echo 'ex=(); for p in '"${paths[*]}"'; do case "$p" in /*) a="$p" ;; *) a="'$SYSD'/$p" ;; esac; [ -f "$a" ] && ex+=("$a") || printf "M\t%s\t-\n" "$p"; done'
-    echo '[ ${#ex[@]} -gt 0 ] && sha256sum "${ex[@]}" 2>/dev/null | while read -r s f; do f="${f#'$SYSD'/}"; printf "F\t%s\t%s\n" "$f" "$s"; done'
+    echo 'for p in '"${paths[*]}"'; do case "$p" in /*) a="$p" ;; *) a="'$SYSD'/$p" ;; esac; if [ ! -f "$a" ]; then if [ "${a#/mnt/}" != "$a" ] && ! ls -1 "$(dirname "$a")" >/dev/null 2>&1; then printf "U\t%s\t-\n" "$p"; else printf "M\t%s\t-\n" "$p"; fi; continue; fi; s=$(sha256sum "$a" 2>/dev/null | cut -d" " -f1); if [ -n "$s" ]; then printf "F\t%s\t%s\n" "$p" "$s"; else printf "U\t%s\t-\n" "$p"; fi; done'
     echo 'cd '$SYSD' || { echo ERR-CDDIR; exit 3; }; ls -1 *.timer 2>/dev/null | grep -v "@" | sed "s/^/T\t/"'
   )
-  out=$(printf '%s\n' "$rscript" | run_host "$kind" "$tgt" "$distro"); rc=$?
+  out=$(printf '%s\n' "$rscript" | run_host "$kind" "$tgt" "$distro" "$h"); rc=$?
   if [ "$rc" -ne 0 ] || [ -z "$out" ]; then UNREACH+=("$h"); continue; fi
 
   compare_host "$h" <<< "$out"
   T_OK=$((T_OK+C_OK)); T_DRIFT=$((T_DRIFT+${#C_D[@]}))
-  T_MISS=$((T_MISS+${#C_M[@]})); T_EXTRA=$((T_EXTRA+${#C_E[@]}))
-  nb=$(( ${#C_D[@]} + ${#C_M[@]} + ${#C_E[@]} ))
+  T_MISS=$((T_MISS+${#C_M[@]}+${#C_U[@]})); T_EXTRA=$((T_EXTRA+${#C_E[@]}))
+  nb=$(( ${#C_D[@]} + ${#C_M[@]} + ${#C_U[@]} + ${#C_E[@]} ))
   [ "$nb" -gt 0 ] && BAD_HOSTS=$((BAD_HOSTS+1))
   report_host "$h"
 done

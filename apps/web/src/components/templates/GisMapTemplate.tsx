@@ -784,7 +784,7 @@ export function GisMapTemplate({
             position={trackPoints[currentTrackIndex].position}
             icon={L.divIcon({
               className: 'track-marker',
-              html: `<div style="width: 30px; height: 30px; background: ${designTokens.colors.primary.dark}; border-radius: 50%; border: 4px solid var(--color-primary-foreground); box-shadow: 0 0 10px ${alpha(theme.palette.primary.main, 0.5)}; animation: pulse 1s infinite;"></div>`,
+              html: `<div style="width: 30px; height: 30px; background: ${designTokens.colors.primary.dark}; border-radius: 50%; border: 4px solid var(--color-primary-foreground); box-shadow: 0 0 10px ${alpha(theme.palette.primary.main, 0.5)}; animation: pulse-marker 1s infinite;"></div>`,
               iconSize: [30, 30],
               iconAnchor: [15, 15],
             })}
@@ -884,15 +884,6 @@ export function GisMapTemplate({
         onReset={handleTrackReset}
         onSpeedChange={handleSpeedChange}
       />
-
-      <style>{`
-        @keyframes pulse {
-          0% { transform: scale(1); opacity: 1; }
-          50% { transform: scale(1.2); opacity: 0.7; }
-          100% { transform: scale(1); opacity: 1; }
-        }
-        .custom-marker, .track-marker { pointer-events: none; }
-      `}</style>
     </Box>
   );
 }

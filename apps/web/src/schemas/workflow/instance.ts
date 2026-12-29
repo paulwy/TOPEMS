@@ -130,7 +130,7 @@ export const workflowInstanceSchema: EntitySchema = {
             sx: {
               width: 24,
               height: 24,
-              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+              fontSize: designTokens.typography.fontSize.xs,
               bgcolor: 'primary.50',
               color: 'primary.main',
             },

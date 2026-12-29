@@ -37,7 +37,7 @@ export const MobileProductionFilters: React.FC<MobileProductionFiltersProps> = (
         sx={{
           '& .MuiTab-root': {
             minHeight: 44,
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
           },
         }}
       >

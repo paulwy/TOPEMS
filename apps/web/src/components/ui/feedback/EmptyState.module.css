@@ -28,7 +28,7 @@
 .il4 {
   margin: 0;
   font-family: var(--font-brand);
-  font-size: var(--text-lg);
+  font-size: var(--type-lg);
   font-weight: var(--font-semibold);
   color: var(--text-primary);
 }

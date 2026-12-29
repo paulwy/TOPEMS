@@ -328,7 +328,8 @@ export const SearchResultList: React.FC<SearchResultListProps> = ({
                       '&.Mui-selected:hover': {
                         backgroundColor: alpha(theme.palette.primary.main, isDark ? 0.18 : 0.12),
                       },
-                      transition: 'background-color 0.15s ease, border-color 0.15s ease',
+                      transition:
+                        'background-color var(--duration-fast) ease, border-color var(--duration-fast) ease',
                     }}
                     role='option'
                     aria-selected={isSelected}

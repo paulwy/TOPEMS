@@ -225,7 +225,7 @@ const NotificationDetailPage: React.FC = () => {
               sx={{
                 mt: 0.5,
                 fontFamily: 'monospace',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {notification.source_id || '-'}
@@ -285,7 +285,7 @@ const NotificationDetailPage: React.FC = () => {
             sx={{
               mt: 0.5,
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {notification.id.substring(0, 8)}...

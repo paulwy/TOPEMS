@@ -485,7 +485,7 @@ export const StatCardBase: React.FC<StatCardBaseProps> = ({
           width: 128,
           height: 128,
           opacity: isHovered ? 0.15 : 0.05,
-          transition: 'opacity 0.3s',
+          transition: 'opacity var(--duration-slow)',
         }}
       >
         <Box
@@ -530,7 +530,7 @@ export const StatCardBase: React.FC<StatCardBaseProps> = ({
               sx={{
                 color: 'text.secondary',
                 fontWeight: 500,
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
                 textTransform: 'uppercase',
                 letterSpacing: '0.05em',
                 mb: 0.5,
@@ -556,7 +556,7 @@ export const StatCardBase: React.FC<StatCardBaseProps> = ({
                   sx={{
                     color: 'text.secondary',
                     fontWeight: 600,
-                    fontSize: designTokens.typography.fontSize.scale['1rem'],
+                    fontSize: designTokens.typography.fontSize.base,
                   }}
                 >
                   {unit}
@@ -567,7 +567,7 @@ export const StatCardBase: React.FC<StatCardBaseProps> = ({
                   variant='body2'
                   sx={{
                     color: 'text.disabled',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {suffix}
@@ -597,7 +597,7 @@ export const StatCardBase: React.FC<StatCardBaseProps> = ({
                 boxShadow: isHovered
                   ? `0 8px 25px ${designTokens.colors.action.selected}`
                   : `0 4px 15px ${designTokens.colors.action.selected}`,
-                transition: 'all 0.3s',
+                transition: 'all var(--duration-slow)',
                 transform: isHovered ? 'scale(1.05)' : 'scale(1)',
                 color: 'common.white',
               }}
@@ -630,7 +630,7 @@ export const StatCardBase: React.FC<StatCardBaseProps> = ({
                 sx={{
                   fontWeight: 700,
                   color: getTrendColor(),
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {change > 0 ? '+' : ''}
@@ -665,18 +665,6 @@ export const StatCardBase: React.FC<StatCardBaseProps> = ({
           }}
         />
       ))}
-      <style>{`
-        @keyframes ripple-effect {
-          0% {
-            transform: scale(0);
-            opacity: 0.5;
-          }
-          100% {
-            transform: scale(4);
-            opacity: 0;
-          }
-        }
-      `}</style>
     </Box>
   );
 };
@@ -858,7 +846,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
     <Card
       sx={{
         overflow: 'hidden',
-        transition: 'all 0.3s',
+        transition: 'all var(--duration-slow)',
         '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
         ...sx,
       }}

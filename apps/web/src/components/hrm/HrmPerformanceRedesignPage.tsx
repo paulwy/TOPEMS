@@ -34,8 +34,11 @@ import type { DataTableColumn, Toast } from '@/components/ui';
 import { formatDateTime } from '@/utils/format';
 import { performanceReviewApi } from '@/api/hrm/performance';
 import { departmentApi, employeeApi } from '@/api/hrm';
-import type { PerformanceReview as ApiPerformanceReview } from '@/api/hrm/types';
-import type { Department, Employee } from '@/api/hrm/types';
+import type {
+  PerformanceReview as ApiPerformanceReview,
+  Department,
+  Employee,
+} from '@/api/hrm/types';
 
 import '@/theme/redesign-tokens.css';
 import '@/theme/redesign-global.css';
@@ -44,11 +47,11 @@ const QUERY_KEY = ['hrm', 'performance'];
 
 // 详情/卡片重复样式（等价抽取，值不变）
 const detailLabel: React.CSSProperties = {
-  fontSize: 'var(--text-xs)',
+  fontSize: 'var(--type-xs)',
   color: 'var(--text-secondary)',
 };
 const detailValue: React.CSSProperties = {
-  fontSize: 'var(--text-sm)',
+  fontSize: 'var(--type-sm)',
   fontWeight: 'var(--font-medium)',
 };
 const rowGap2: React.CSSProperties = { display: 'flex', gap: 'var(--space-2)' };
@@ -658,7 +661,7 @@ const HrmPerformanceRedesignPage: React.FC = () => {
               <Card title={t('hrm.performance_redesign_page.k23')}>
                 <div
                   style={{
-                    fontSize: 'var(--text-4xl)',
+                    fontSize: 'var(--type-4xl)',
                     fontWeight: 'var(--font-bold)',
                     textAlign: 'center',
                     color:

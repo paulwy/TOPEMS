@@ -648,7 +648,7 @@ const BIVisualizationPage = () => {
                 borderColor: 'divider',
                 borderRadius: 'var(--radius-sm, 4px)',
                 cursor: 'grab',
-                transition: 'all 0.2s',
+                transition: 'all var(--duration-normal)',
                 '&:hover': {
                   borderColor: 'primary.main',
                   bgcolor: 'primary.50',
@@ -1392,7 +1392,7 @@ const BIVisualizationPage = () => {
                     borderRadius: 'var(--radius-sm, 4px)',
                     bgcolor: 'var(--surface-2)',
                     cursor: 'move',
-                    transition: 'border-color 0.2s',
+                    transition: 'border-color var(--duration-normal)',
                     '&:hover': {
                       borderColor: selectedComponent === comp.id ? 'primary.main' : 'grey.300',
                     },

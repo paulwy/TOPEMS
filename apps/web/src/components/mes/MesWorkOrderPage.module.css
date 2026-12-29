@@ -7,17 +7,17 @@
 }
 
 .il2 {
-  font-size: 12px;
+  font-size: var(--type-sm);
   color: var(--text-secondary);
 }
 
 .il3 {
-  font-size: 13px;
+  font-size: var(--type-compact);
   color: var(--text-primary);
 }
 
 .il4 {
-  font-size: 11px;
+  font-size: var(--type-xs);
   color: var(--text-secondary);
 }
 
@@ -26,7 +26,7 @@
 }
 
 .il6 {
-  font-size: 13px;
+  font-size: var(--type-compact);
   color: var(--text-primary);
   margin-bottom: 4px;
 }
@@ -39,7 +39,7 @@
 }
 
 .il8 {
-  font-size: 11px;
+  font-size: var(--type-xs);
   color: var(--text-secondary);
   margin-top: 2px;
 }
@@ -51,12 +51,12 @@
 }
 
 .il10 {
-  font-size: 13px;
+  font-size: var(--type-compact);
   color: var(--text-primary);
 }
 
 .il11 {
-  font-size: 11px;
+  font-size: var(--type-xs);
   color: var(--text-secondary);
 }
 
@@ -69,16 +69,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: var(--type-xs);
   font-weight: 600;
 }
 
 .il13 {
-  font-size: 13px;
+  font-size: var(--type-compact);
 }
 
 .il14 {
-  font-size: 12px;
+  font-size: var(--type-sm);
   color: var(--text-secondary);
 }
 
@@ -127,14 +127,14 @@
 }
 
 .il24 {
-  font-size: 20px;
+  font-size: var(--type-xl);
   font-weight: 600;
   color: var(--accent-primary-text);
   margin-bottom: 4px;
 }
 
 .il25 {
-  font-size: 14px;
+  font-size: var(--type-base);
   color: var(--text-secondary);
 }
 
@@ -154,12 +154,12 @@
 }
 
 .il29 {
-  font-size: 13px;
+  font-size: var(--type-compact);
   color: var(--text-secondary);
 }
 
 .il30 {
-  font-size: 13px;
+  font-size: var(--type-compact);
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -190,19 +190,19 @@
   border: 1px solid var(--border-default);
   background-color: var(--surface-1);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--type-base);
   resize: vertical;
   font-family: inherit;
 }
 
 .il35 {
-  font-size: 12px;
+  font-size: var(--type-sm);
   color: var(--text-secondary);
   margin-bottom: 4px;
 }
 
 .il36 {
-  font-size: 14px;
+  font-size: var(--type-base);
   color: var(--text-primary);
   font-weight: 500;
 }

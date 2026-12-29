@@ -68,7 +68,7 @@ export const Tabs: React.FC<TabsProps> = ({
               height: '36px',
               padding: variant === 'pills' ? '0 var(--space-3)' : '0 var(--space-1)',
               fontFamily: 'var(--font-ui)',
-              fontSize: variant === 'pills' ? 'var(--text-xs)' : 'var(--text-sm)',
+              fontSize: variant === 'pills' ? 'var(--type-xs)' : 'var(--type-sm)',
               fontWeight: isActive ? 'var(--font-semibold)' : 'var(--font-medium)',
               letterSpacing: 'var(--tracking-wide)',
               textTransform: variant === 'pills' ? 'uppercase' : 'none',
@@ -112,7 +112,7 @@ export const Tabs: React.FC<TabsProps> = ({
                   right: 0,
                   height: '2px',
                   backgroundColor: 'var(--accent-primary)',
-                  animation: 'tab-underline var(--duration-base) var(--ease-out) forwards',
+                  animation: 'tabUnderlineSlide var(--duration-base) var(--ease-out) forwards',
                 }}
                 aria-hidden='true'
               />

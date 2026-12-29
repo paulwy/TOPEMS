@@ -390,7 +390,7 @@ export const AiPromptLibraryPage: React.FC = () => {
               sx={{
                 height: '100%',
                 borderRadius: 'var(--radius-lg, 12px)',
-                transition: 'all 0.2s',
+                transition: 'all var(--duration-normal)',
                 '&:hover': {
                   boxShadow: 'var(--elevation-card-hover)',
                   borderColor: 'primary.main',

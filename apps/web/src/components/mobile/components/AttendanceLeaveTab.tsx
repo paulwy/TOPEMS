@@ -120,7 +120,7 @@ export const AttendanceLeaveTab: React.FC<AttendanceLeaveTabProps> = ({
                       color='primary'
                       sx={{
                         height: 22,
-                        fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                        fontSize: designTokens.typography.fontSize.xs,
                       }}
                     />
                     <Chip
@@ -133,7 +133,7 @@ export const AttendanceLeaveTab: React.FC<AttendanceLeaveTabProps> = ({
                       }
                       sx={{
                         height: 22,
-                        fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                        fontSize: designTokens.typography.fontSize.xs,
                       }}
                     />
                   </Box>

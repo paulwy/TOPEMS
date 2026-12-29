@@ -47,14 +47,14 @@ const QUERY_KEY = ['erp', 'purchase-orders'];
 
 // 头像/hero 重复样式（字号迁 token，px 精确等价；其余值不变）
 const heroOrder: React.CSSProperties = {
-  fontSize: 'var(--text-xl)',
+  fontSize: 'var(--type-xl)',
   fontWeight: 600,
   color: 'var(--accent-primary-text)',
   marginBottom: 4,
 };
 const heroAmount: React.CSSProperties = {
   marginTop: 'var(--space-4)',
-  fontSize: 'var(--text-2xl)',
+  fontSize: 'var(--type-2xl)',
   fontWeight: 700,
   color: 'var(--text-primary)',
 };

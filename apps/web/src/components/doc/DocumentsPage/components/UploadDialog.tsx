@@ -54,7 +54,7 @@ const UploadDialog: React.FC<UploadDialogProps> = ({ uploading, uploadProgress }
                 bgcolor: 'primary.main',
                 height: 8,
                 borderRadius: 'var(--radius-sm, 4px)',
-                transition: 'width 0.3s',
+                transition: 'width var(--duration-slow)',
                 width: `${uploadProgress}%`,
               }}
             />

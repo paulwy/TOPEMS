@@ -529,7 +529,12 @@ export const designTokens = {
       '4xl': '2.25rem',
       '5xl': '3rem',
       '6xl': '3.75rem',
-      /** 历史代码兼容用精确 rem 尺寸（逐步收敛到语义化 token） */
+      /**
+       * 刻度外的精细 rem 值（如 0.7rem = 11.2px，用于密集表格/徽标）。
+       * 规则：刻度内（0.75/0.875/1/1.125/1.25/1.5/1.875/2.25/3/3.75rem）一律用
+       * 上方语义键 xs / sm / base / lg / xl / 2xl / 3xl / 4xl / 5xl / 6xl，
+       * 不要再按 rem 字符串取；这里只留没有语义名的值。
+       */
       scale: {
         '0.55rem': '0.55rem',
         '0.6rem': '0.6rem',
@@ -537,23 +542,15 @@ export const designTokens = {
         '0.65rem': '0.65rem',
         '0.6875rem': '0.6875rem',
         '0.7rem': '0.7rem',
-        '0.75rem': '0.75rem',
         '0.8rem': '0.8rem',
         '0.8125rem': '0.8125rem',
         '0.85rem': '0.85rem',
-        '0.875rem': '0.875rem',
         '0.9rem': '0.9rem',
         '0.9375rem': '0.9375rem',
         '0.95rem': '0.95rem',
-        '1rem': '1rem',
         '1.1rem': '1.1rem',
-        '1.125rem': '1.125rem',
-        '1.25rem': '1.25rem',
-        '1.5rem': '1.5rem',
-        '1.875rem': '1.875rem',
         '2rem': '2rem',
         '2.5rem': '2.5rem',
-        '3.75rem': '3.75rem',
       } as Record<string, string>,
     },
     fontWeight: {

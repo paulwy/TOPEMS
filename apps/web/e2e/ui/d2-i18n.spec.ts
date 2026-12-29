@@ -2,14 +2,17 @@ import { test, expect } from '@playwright/test';
 import { createAuthenticatedContext } from '../utils/testUtils';
 
 // D2 i18n alignment: verify no raw-key leakage after backfilling zh<->en keys
+// 注意：必须用相对路径 goto（走 playwright baseURL）。早先写死 http://localhost:3001
+// 时，storageState 里的登录态存在 127.0.0.1 源下，跳到 localhost 源等于未登录，
+// 断言拿到的是登录页正文（三个用例同时误红）。
 test.describe('D2 i18n render sanity', () => {
   async function openPage(browser: any, url: string, lang: string) {
     const context = await createAuthenticatedContext(browser, 'test_admin', 'admin123');
     const page = context.pages()[0] ?? (await context.newPage());
-    await page.goto('http://localhost:3001/');
+    await page.goto('/');
     await page.evaluate((l) => localStorage.setItem('language', l), lang);
-    await page.goto(`http://localhost:3001${url}`);
-    await page.waitForLoadState('networkidle');
+    await page.goto(url);
+    await page.waitForLoadState('domcontentloaded');
     await page.waitForTimeout(1500);
     return { context, page };
   }

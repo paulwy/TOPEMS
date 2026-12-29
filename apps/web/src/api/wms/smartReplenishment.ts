@@ -30,6 +30,7 @@
 
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
+import type { CalculateSafetyStockRequest, SafetyStockCalculationResult } from './types';
 
 /** 与后端 wms.replenishment_suggestions.status DB_VALUES 对齐：draft / active / confirmed */
 export type SuggestionStatus = 'draft' | 'active' | 'confirmed';
@@ -58,23 +59,25 @@ export interface ReplenishmentSuggestion {
   updated_at: string;
 }
 
+// 与 GET /smart-replenishment/rules 的真实响应字段对齐：后端没有 material_id /
+// min_quantity / max_quantity / eoq / review_period_days，名字字段是 rule_name。
 interface ReplenishmentRule {
   id: string;
-  name: string;
+  rule_name: string;
   rule_type: RuleType;
-  material_id?: string;
-  material_code?: string;
-  warehouse_id?: string;
-  min_quantity?: number;
-  max_quantity?: number;
-  reorder_point?: number;
-  safety_stock?: number;
-  eoq?: number;
-  review_period_days?: number;
-  lead_time_days?: number;
+  warehouse_id?: string | null;
+  warehouse_name?: string | null;
+  material_category?: string | null;
+  material_code?: string | null;
+  safety_stock?: number | null;
+  reorder_point?: number | null;
+  max_stock?: number | null;
+  safety_factor?: number | null;
+  lead_time_days?: number | null;
+  consumption_days?: number | null;
   enabled: boolean;
-  priority?: number;
-  remarks?: string;
+  priority_order: number;
+  remarks?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -175,37 +178,43 @@ export interface ReplenishmentStatistics {
   total_suggested_quantity: number;
 }
 
+// 后端 CreateReplenishmentRuleRequest：必填 rule_name（同时接受 `name` 别名），
+// rule_type 走白名单 reorder_point / safety_stock / eoq / periodic / custom。
 interface CreateReplenishmentRuleRequest {
   name: string;
-  rule_type: RuleType;
-  material_id?: string;
-  material_code?: string;
-  warehouse_id?: string;
-  min_quantity?: number;
-  max_quantity?: number;
-  reorder_point?: number;
-  safety_stock?: number;
-  eoq?: number;
-  review_period_days?: number;
-  lead_time_days?: number;
+  rule_type?: RuleType;
+  warehouse_id?: string | null;
+  warehouse_name?: string | null;
+  material_category?: string | null;
+  material_code?: string | null;
+  safety_stock?: number | null;
+  reorder_point?: number | null;
+  max_stock?: number | null;
+  safety_factor?: number | null;
+  lead_time_days?: number | null;
+  consumption_days?: number | null;
   enabled?: boolean;
-  priority?: number;
-  remarks?: string;
+  priority_order?: number;
+  remarks?: string | null;
 }
 
+// PUT 允许改仓库与物料范围；传 null 表示清空该列，缺省表示保持不变。
 interface UpdateReplenishmentRuleRequest {
   name?: string;
   rule_type?: RuleType;
-  min_quantity?: number;
-  max_quantity?: number;
-  reorder_point?: number;
-  safety_stock?: number;
-  eoq?: number;
-  review_period_days?: number;
-  lead_time_days?: number;
+  warehouse_id?: string | null;
+  warehouse_name?: string | null;
+  material_category?: string | null;
+  material_code?: string | null;
+  safety_stock?: number | null;
+  reorder_point?: number | null;
+  max_stock?: number | null;
+  safety_factor?: number | null;
+  lead_time_days?: number | null;
+  consumption_days?: number | null;
   enabled?: boolean;
-  priority?: number;
-  remarks?: string;
+  priority_order?: number;
+  remarks?: string | null;
 }
 
 interface ComputeReplenishmentRequest {
@@ -255,15 +264,6 @@ interface BatchUpdateSafetyStockRequest {
     reorder_point: number;
     max_stock?: number;
   }>;
-}
-
-interface CalculateSafetyStockRequest {
-  material_id: string;
-  warehouse_id: string;
-  service_level?: number;
-  lead_time_days?: number;
-  avg_demand?: number;
-  demand_variability?: number;
 }
 
 export const advancedReplenishmentApi = {
@@ -410,7 +410,7 @@ export const advancedReplenishmentApi = {
 
   calculateSafetyStock: async (
     data: CalculateSafetyStockRequest
-  ): Promise<ApiResponse<SafetyStock>> => {
+  ): Promise<ApiResponse<SafetyStockCalculationResult>> => {
     return apiClient.wms.post('/smart-replenishment/safety-stock/calculate', data);
   },
 };

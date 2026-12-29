@@ -128,7 +128,7 @@ function ThemePresetSwitcher({ sx }: ThemePresetSwitcherProps) {
               sx={{
                 border: `2px solid ${activePreset === preset.id ? preset.primary?.main || 'primary.main' : 'transparent'}`,
                 borderRadius: 'var(--radius-lg, 12px)',
-                transition: 'border-color 0.2s',
+                transition: 'border-color var(--duration-normal)',
               }}
             >
               <CardActionArea

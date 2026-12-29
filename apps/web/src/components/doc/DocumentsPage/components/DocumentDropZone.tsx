@@ -36,7 +36,7 @@ const DocumentDropZone: React.FC<DocumentDropZoneProps> = ({
         borderColor: isDragging ? 'primary.main' : 'grey.300',
         bgcolor: isDragging ? 'primary.50' : 'transparent',
         '&:hover': { borderColor: 'grey.400' },
-        transition: 'all 0.2s',
+        transition: 'all var(--duration-normal)',
       }}
     >
       <Upload

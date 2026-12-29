@@ -541,7 +541,7 @@ export function SubTableBuilder<T extends Record<string, unknown> = Record<strin
               sx={{
                 ml: 1,
                 height: 20,
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
               }}
             />
           </Typography>
@@ -570,7 +570,7 @@ export function SubTableBuilder<T extends Record<string, unknown> = Record<strin
               py: 1,
               bgcolor: 'error.50',
               color: 'error.700',
-              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+              fontSize: designTokens.typography.fontSize.xs,
               borderBottom: 1,
               borderColor: 'error.main',
             }}
@@ -648,7 +648,7 @@ export function SubTableBuilder<T extends Record<string, unknown> = Record<strin
                       width: col.width,
                       minWidth: col.minWidth,
                       color: 'text.primary',
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                     }}
                   >
                     {col.render ? (

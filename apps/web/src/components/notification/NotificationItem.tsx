@@ -278,7 +278,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
           : undefined,
         opacity: isDeleting ? 0.5 : 1,
         cursor: 'pointer',
-        transition: 'background-color 0.15s',
+        transition: 'background-color var(--duration-fast)',
       }}
       role='button'
       tabIndex={0}
@@ -364,7 +364,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
                 border: 'none',
                 borderRadius: 'var(--radius-md, 8px)',
                 cursor: 'pointer',
-                transition: 'all 0.15s',
+                transition: 'all var(--duration-fast)',
               }}
               title={i18n.t('shared.notification_item.k5')}
             >
@@ -380,7 +380,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
               border: 'none',
               borderRadius: 'var(--radius-md, 8px)',
               cursor: 'pointer',
-              transition: 'all 0.15s',
+              transition: 'all var(--duration-fast)',
             }}
             title={i18n.t('shared.notification_item.k6')}
           >
@@ -399,7 +399,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
                 border: 'none',
                 borderRadius: 'var(--radius-md, 8px)',
                 cursor: 'pointer',
-                transition: 'all 0.15s',
+                transition: 'all var(--duration-fast)',
               }}
               title={i18n.t('shared.notification_item.k7')}
             >

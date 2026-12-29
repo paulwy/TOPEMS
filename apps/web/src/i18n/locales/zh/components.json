@@ -587,6 +587,7 @@
   "components.list_page_template.k25": "新建",
   "components.list_page_template.k26": "编辑",
   "components.list_page_template.k27": "查看",
+  "components.list_page_template.export_failed": "导出失败，请重试",
   "components.markdown_editor_template.k0": "已导出为",
   "components.markdown_editor_template.k1": "字 /",
   "components.markdown_editor_template.k2": "字符",

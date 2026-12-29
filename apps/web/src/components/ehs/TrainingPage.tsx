@@ -138,7 +138,7 @@ const TrainingPage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'slate.600',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {t('ehs.training_page.plan_2')}
@@ -174,7 +174,7 @@ const TrainingPage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'slate.600',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {t('ehs.training_page.in_progress')}
@@ -210,7 +210,7 @@ const TrainingPage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'slate.600',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {t('ehs.training_page.completed')}
@@ -246,7 +246,7 @@ const TrainingPage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'slate.600',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {t('ehs.training_page.k0')}

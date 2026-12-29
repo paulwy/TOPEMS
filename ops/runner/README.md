@@ -185,9 +185,11 @@ systemd-drift.sh --brief          # 只列有问题的台
 systemd-drift.sh --host WS03      # 单台
 ```
 
-当前基线：**109 行覆盖 109 个文件，对应 8 台共 302 个实际文件**
-（51 行 unit / drop-in + 4 个 service-only 常驻单元 + 23 条被 systemd 调用的脚本 + 32 个 sccache drop-in）。
-其中 14 行为 `all`，其余按角色分布。
+当前基线：**138 行覆盖 138 个文件，对应 8 台共 451 个实际文件**
+（47 行 unit + 40 行 drop-in（含 32 个 sccache 容量 drop-in）+ 29 条被 systemd 调用的脚本 + 22 行 Windows 载荷）。
+其中 29 行为 `all`，其余按角色分布。
+
+2026-12-29 起 `/usr/local/bin/systemd-drift.sh`（drift 工具自身）与 `/usr/local/bin/systemd-apply.sh`（落盘工具自身）都纳管：改工具必须同 PR 改它的期望 sha，否则每台自检会报 `DRIFT`。后者此前一直没进清单，8 台 `/usr/local/bin` 上都没有它，每次落盘只能临时从仓库源跑，属口径不一致。
 
 **已知盲区**：`EXTRA` 只比对 `*.timer`。一个只有 `.service`、没有 timer 的常驻单元，只要不在基线里，
 `EXTRA` 也发现不了它——这正是 2026-12-26 之前那 5 个 service-only 单元能长期躲在视野外的原因。
@@ -270,3 +272,52 @@ systemd-drift.sh --host WS03      # 单台
 `systemd-apply.sh` 落盘前先校验源文件 sha256 与 manifest 一致（不符报 `SRC-BAD` 并拒装），所以
 「机器上被手改的文件」不会被当成基线回灌；`--apply` 前把原文件备份到 `/var/backups/topems-systemd/<ts>/`。
 退出码：`0` 一致或已修好、`1` dry-run 仍有差异或源不匹配、`2` 用法/环境错误。
+## Windows 载荷基线（2026-12-28）
+
+覆盖 `C:\ProgramData\topems\bin` 下 8 台 Windows 计划任务载荷，来源文件在 `ops/runner/windows/`。
+manifest 里以 `/mnt/c/ProgramData/topems/bin/<name>` 作 path（WSL 内可直接比对），`hosts` 按实际部署集合分组；
+同一路径不同内容分多行（watchdog 6 份、idle-wait 2 份、window-reload-run 3 份），共 19 行。
+
+- **v0 现状导入例外**：本期不强行把历史分叉合成一份，先把「每台实际是什么」锁进基线；
+  keepalive 已在 2026-12-28 统一成 `windows/shared/wsl-keepalive.cmd` 一份（全池 919B / c65a744e）。
+- **drift 不再静默吞权限故障**（2026-12-28）：原来 `sha256sum "${ex[@]}"` 对「存在但读不了」的文件
+  既不产 `F` 也不产 `M`，ok 少一个、status 仍 ok = 假阴性。现在逐项取指纹，读不了报 `U`，
+  `report` 打 `UNREAD`，并计入 `missing` 与退出码。
+- **状态文件字段顺序不变**：`ts= host= ok= drift= missing= extra= status=`，UNREAD 并入 missing，
+  既有解析器不用改。
+- **9p 令牌边界**：`/mnt/c` 的读权限跟拉起 distro 的 `wsl.exe` 客户端身份走（提权任务拉起的能读，
+  普通会话重启后的不能）。看到一批 `/mnt/c` 行同时报 UNREAD，先查 distro 是谁拉起的，别当内容漂移。
+- **部署**：`systemd-apply.sh` 的 `/mnt/c/*` 行只 `cp` 字节，不改属主/模式、不触发 daemon-reload；
+  Windows 侧 ACL 单独用 `icacls` 管（`bin/state/log/etc` 为 SYSTEM+Administrators 独占）。
+- **值守件只有一份**：`bin\wsl-watchdog-v2.ps1`（`shared/wsl-watchdog.ps1`，8 台同一字节）是
+  唯一被计划任务 `TOPEMS-WSL-KeepAlive-Watchdog` 调用的看护脚本；`WSxx/wsl-watchdog.ps1`
+  那几条是 2026-12-28 之前的历史变体（v0 导入，已无任务引用，保留只为可追溯）。
+- **不要随手把 `C:\ProgramData\topems` 根目录下的文件搬走**：计划任务动作路径是绝对路径，
+  2026-12-28 把根上的 `wsl-watchdog-v2.ps1` 挪进 `archive-*/root-strays/` 后，8 台的看护任务
+  全部以 `0xFFFD0000`（动作文件不存在）失败；搬动前先 `schtasks /query /xml` 核一遍动作路径。
+- **判据**：锚点进程恰 1（keepalive 带幂等守卫，锚点在时任务退出、状态 Ready），不以外层任务 Running 为准。
+
+## runner-fleet-check-run.sh（只读巡检包装）
+
+把巡检的 `timeout` 与无缓冲输出固化成代码：`ops/runner/runner-fleet-check.py` 只在结束时一次性落盘，
+被 `timeout` 杀掉就留下 0 字节日志，而这种空日志很容易被误读成「无异常」。2026-12-29 实测
+275s 包装撞线（exit=124、日志 0 字节），放宽到 600s 才完整跑完（约 8 分钟），因此包装器把下限锁在 600s。
+
+- **部署位置**：WS04 `/home/tykj/bin/runner-fleet-check-run.sh`，由「runner 池巡检」定时任务经
+  `wsl.exe -d Ubuntu -u root -e bash -lc '...'` 调用。
+- **行为**：`timeout ${FLEET_TIMEOUT:-600} python3 -u runner-fleet-check.py`；stdout 写
+  `/mnt/c/Temp/<PREFIX>NNNN.log`（自动取现有最大编号 +1，不覆盖历史证据），stderr 写 `/tmp/<PREFIX>NNNN.err`。
+- **下限保护**：`FLEET_TIMEOUT` 低于 600 时打警告并按 600 执行；`flock`（`/var/tmp/.runner-fleet-check-run.lock`）
+  保证同刻只有一轮，重叠请求直接跳过。
+- **退出码**：透传检查脚本（0 全部正常 / 1 存在异常项 / 2 采集失败）；另有 `124` 撞 timeout、
+  `9` 并发跳过、`127` 检查脚本缺失。
+- **只读**：不执行任何 systemctl 变更、不重注册 runner、不搬目录、不删文件、不动 PR。
+
+## provision-noble-runner.sh
+
+新 noble（24.04）发行版内的主机对齐脚本：aliyun apt 源、PGDG `noble-pgdg`、PG18/pgvector/client-18、
+Node 22.23.5 + pnpm 9.15.9、`tykj` 视角 Rust `nightly-2026-07-01`。`--check` 只读复核（不落变更），
+`--apply` 才写配置/安装。
+
+脚本**不做**发行版重建、`_work` 迁移、runner 重注册（人工停机窗口流程，见
+`docs/ops/runbooks/runner-noble-provision.md`）。钉版锚点改前先核对仓库 `rust-toolchain.toml`、根 `package.json`。

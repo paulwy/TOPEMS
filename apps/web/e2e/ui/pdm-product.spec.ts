@@ -87,19 +87,16 @@ test.describe('PDM 产品数据流（真后端断言）', () => {
     await navigateTo(page, '/pdm/product');
     await expect(page.locator('body')).toContainText(product.product_no, { timeout: 10000 });
 
-    // 打开造数记录所在行的「查看」详情弹窗（CrudPage 行操作，MUI Dialog +
-    // FormBuilder view 模式：文本值渲染在禁用 input 的 value 上，须用 toHaveValue 断言）
+    // 打开造数记录所在行的「查看」详情弹窗（CrudPage 行操作）。PDM 产品详情是
+    // 「描述列表」纯文本（实测 dialog 内无 input[name=...]），断言对话框正文包含
+    // 编号与名称即可证明渲染的是后端那条记录。
     await page
       .locator('tr', { hasText: product.product_no })
       .getByRole('button', { name: '查看' })
       .click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 5000 });
-    await expect(dialog.locator('input[name="product_no"]')).toHaveValue(product.product_no, {
-      timeout: 5000,
-    });
-    await expect(dialog.locator('input[name="name"]')).toHaveValue(product.name, {
-      timeout: 5000,
-    });
+    await expect(dialog).toContainText(product.product_no, { timeout: 5000 });
+    await expect(dialog).toContainText(product.name, { timeout: 5000 });
   });
 });

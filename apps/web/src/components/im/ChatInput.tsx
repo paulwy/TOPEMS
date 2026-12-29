@@ -183,7 +183,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               borderRadius: 'var(--radius-full)',
               border: '2px solid var(--border-default)',
               borderTopColor: theme.palette.primary.light,
-              animation: 'spin 1s linear infinite',
+              animation: 'spin var(--motion-spin) linear infinite',
             }}
           />
           {i18n.t('components.chat_input.k2')}

@@ -347,6 +347,15 @@
   --duration-slow: 300ms;
   --duration-deliberate: 500ms;
   --duration-skeleton: 2000ms;
+
+  /* 动画循环节奏：与交互反馈（--duration-*）不是一套刻度，第 35 轮单列 */
+  --motion-spin: 1s;
+  --motion-ping: 1s;
+  --motion-draw: 1s;
+  --motion-pulse: 2s;
+  --motion-pulse-slow: 1.5s;
+  --motion-shimmer: 1.5s;
+  --motion-scan: 2s;
   --easing-default: cubic-bezier(0.4, 0, 0.2, 1);
   --easing-decelerate: cubic-bezier(0, 0, 0.2, 1);
   --easing-accelerate: cubic-bezier(0.4, 0, 1, 1);

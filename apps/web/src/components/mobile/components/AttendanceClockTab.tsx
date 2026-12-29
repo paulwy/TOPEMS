@@ -76,7 +76,7 @@ export const AttendanceClockTab: React.FC<AttendanceClockTabProps> = ({
             justifyContent: 'center',
             bgcolor: 'alpha(common.white, 0.2)',
             cursor: checkingIn ? 'not-allowed' : 'pointer',
-            transition: 'transform 0.2s',
+            transition: 'transform var(--duration-normal)',
             '&:active': {
               transform: 'scale(0.95)',
             },

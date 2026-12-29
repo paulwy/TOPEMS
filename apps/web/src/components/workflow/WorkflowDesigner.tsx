@@ -187,7 +187,7 @@ export const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
       >
         <Typography
           sx={{
-            fontSize: designTokens.typography.fontSize.scale['1.125rem'],
+            fontSize: designTokens.typography.fontSize.lg,
             fontWeight: 'bold',
             color: 'grey.800',
             marginRight: 2,
@@ -238,7 +238,7 @@ export const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
           </Button>
           <Typography
             sx={{
-              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+              fontSize: designTokens.typography.fontSize.xs,
               width: 48,
               textAlign: 'center',
             }}
@@ -371,7 +371,7 @@ export const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         selectedNode?.id === node.id
                           ? `0 10px 15px -3px ${designTokens.colors.action.selected}`
                           : 'none',
-                      transition: 'all 0.2s',
+                      transition: 'all var(--duration-normal)',
                     }}
                   />
                   <rect
@@ -544,7 +544,7 @@ export const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     opacity: 0.5,
                   }}
                 />
-                <Typography sx={{ fontSize: designTokens.typography.fontSize.scale['0.875rem'] }}>
+                <Typography sx={{ fontSize: designTokens.typography.fontSize.sm }}>
                   {i18n.t('components.workflow_designer.k16')}
                 </Typography>
               </Box>

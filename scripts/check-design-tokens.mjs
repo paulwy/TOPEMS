@@ -53,6 +53,8 @@ const allowedFiles = new Set([
   'apps/web/src/theme/tokens.ts',
   // G2/AntV 演示色板：Storybook 示例数据的色板定义源，与 token 定义层同性质
   'apps/web/src/components/charts/chartPalette.ts',
+  // 打印导出 HTML：脱离应用样式表渲染，字号/颜色必须是具体值（第 32 轮定）
+  'apps/web/src/components/common/DataExport.tsx',
 ]);
 
 const patterns = [
@@ -85,6 +87,14 @@ const patterns = [
     id: 'box-shadow',
     description: '硬编码阴影，优先使用 theme.shadows 或设计系统 shadow token',
     regex: /boxShadow\s*:\s*['"][^'"]*(?:rgba|#|\d+px)[^'"]*['"]/g,
+  },
+  {
+    id: 'fixed-px-font-size',
+    description: 'CSS 里刻度内字号字面量，优先使用 var(--type-*) 紧凑刻度',
+    // 只认 CSS 的 `font-size:` 声明；sx 里的 `fontSize: '14px'` 属第 30 轮语义键那条线，
+    // 且 recharts 的 tick.fontSize 必须是数字，不能一视同仁。
+    // 刻度外的 15px / 14.5px 没有对应档位（见 index.css 的两处特例），放行。
+    regex: /font-size\s*:\s*(?:11|12|13|14|16|18|20|24|32|48)px\b/g,
   },
 ];
 
@@ -209,6 +219,10 @@ if (argv.includes('--selftest')) {
   try {
     write('apps/web/src/pages/clean.tsx', 'const s = { color: "var(--fc-primary, #abc)" };\n');
     write('apps/web/src/pages/bad.tsx', 'const s = { color: "#123456", p: "8px" };\n');
+    // 第 32 轮：CSS 刻度内字号要判红；刻度外 15px 与 sx 的 fontSize 必须放过
+    write('apps/web/src/pages/css-bad.css', '.a { font-size: 14px; }\n');
+    write('apps/web/src/pages/css-ok.css', '.a { font-size: var(--type-base); }\n.b { font-size: 15px; }\n');
+    write('apps/web/src/pages/sx-ok.tsx', 'const s = { fontSize: "14px" };\n');
     write('apps/web/src/pages/comment.tsx', '/* color: #abcdef; p: "9px" */\nconst x = 1;\n');
     write('apps/web/src/theme/tokens.ts', 'export const primary = "#0f62fe";\n');
     write(
@@ -228,6 +242,11 @@ if (argv.includes('--selftest')) {
     if (byFile('clean.tsx').length) bad.push(`var() 兜底值误报：${byFile('clean.tsx')[0].sample}`);
     if (!grouped['hardcoded-color']) bad.push('硬编码色 #123456 未命中');
     if (!grouped['fixed-px-spacing']) bad.push('固定 px 间距未命中');
+    if (!grouped['fixed-px-font-size']) bad.push('CSS 刻度内字号 14px 未命中');
+    if (byFile('css-ok.css').length)
+      bad.push(`刻度外/已令牌化字号误报：${byFile('css-ok.css')[0].sample}`);
+    if (byFile('sx-ok.tsx').length)
+      bad.push(`sx 的 fontSize 被误报：${byFile('sx-ok.tsx')[0].sample}`);
     if (byFile('comment.tsx').length) bad.push(`块注释里的示例值误报：${byFile('comment.tsx')[0].sample}`);
     if (findings.some((f) => f.file.endsWith('theme/tokens.ts')))
       bad.push('allowedFiles 里的 token 定义源被误报');
@@ -241,7 +260,7 @@ if (argv.includes('--selftest')) {
     for (const b of bad) console.error(`  - ${b}`);
     process.exit(1);
   }
-  console.log('[Gate DESIGN-TOKENS] SELFTEST PASS：硬编码命中 / var 兜底·注释·定义源·canvas 上下文放过');
+  console.log('[Gate DESIGN-TOKENS] SELFTEST PASS：硬编码与刻度内字号命中 / var 兜底·注释·定义源·canvas·刻度外字号·sx fontSize 放过');
   process.exit(0);
 }
 

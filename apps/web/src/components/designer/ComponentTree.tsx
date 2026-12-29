@@ -25,8 +25,8 @@ export function ComponentTree({ nodes, selectedNodeId, onSelectNode }: Component
   if (nodes.length === 0) {
     return (
       <Paper
-        elevation={1}
         sx={{
+          boxShadow: 'var(--elevation-panel)',
           width: 200,
           height: '100%',
           p: 1.5,
@@ -79,8 +79,8 @@ export function ComponentTree({ nodes, selectedNodeId, onSelectNode }: Component
 
   return (
     <Paper
-      elevation={1}
       sx={{
+        boxShadow: 'var(--elevation-panel)',
         width: 200,
         height: '100%',
         overflow: 'auto',

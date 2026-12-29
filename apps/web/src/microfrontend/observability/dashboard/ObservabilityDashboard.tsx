@@ -196,7 +196,7 @@ const ObservabilityDashboard: React.FC<DashboardProps> = ({ onClose, refreshInte
                 width: '100%',
                 bgcolor: d.color || 'primary.main',
                 borderRadius: 'var(--radius-md)',
-                transition: 'height 0.3s ease',
+                transition: 'height var(--duration-slow) ease',
                 minHeight: 4,
               }}
               style={{ height: `${(d.value / max) * (height - 40)}px` }}

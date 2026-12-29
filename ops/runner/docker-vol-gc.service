@@ -1,0 +1,6 @@
+[Unit]
+Description=reclaim anonymous docker volumes left by Actions service containers
+After=docker.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/docker-vol-gc.sh

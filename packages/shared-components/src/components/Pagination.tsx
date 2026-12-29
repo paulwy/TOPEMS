@@ -54,7 +54,7 @@ export default function PaginationComponent({
   return (
     <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, ...sx, opacity: disabled ? 0.5 : 1, pointerEvents: disabled ? 'none' as const : 'auto' as const }}>
       {showTotal && totalItems && (
-        <Typography sx={{ fontSize: designTokens.typography.fontSize.scale['0.875rem'], color: 'text.secondary' }}>
+        <Typography sx={{ fontSize: designTokens.typography.fontSize.sm, color: 'text.secondary' }}>
           {i18next.t('components.pagination.total', {
             total: totalItems,
             current: page,
@@ -118,7 +118,7 @@ export default function PaginationComponent({
                 height: 32,
                 px: 3,
                 borderRadius: 2,
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 fontWeight: 500,
                 cursor: disabled ? 'not-allowed' : 'pointer',
                 backgroundColor: page === pageNum ? 'primary.main' : 'transparent',
@@ -171,7 +171,7 @@ export default function PaginationComponent({
       </Box>
       {showPageSize && onPageSizeChange && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <Typography sx={{ fontSize: designTokens.typography.fontSize.scale['0.875rem'], color: 'text.secondary' }}>
+          <Typography sx={{ fontSize: designTokens.typography.fontSize.sm, color: 'text.secondary' }}>
             {i18next.t('components.pagination.per_page', { defaultValue: 'per page' })}
           </Typography>
           <FormControl size='small'>
@@ -181,7 +181,7 @@ export default function PaginationComponent({
               disabled={disabled}
               sx={{
                 height: 32,
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {pageSizeOptions.map((size) => (

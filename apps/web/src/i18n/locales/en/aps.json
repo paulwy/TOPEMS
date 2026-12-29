@@ -245,6 +245,14 @@
       "k12": "Availability Rate",
       "k13": "Performance Rate",
       "k14": "Quality Rate"
+    },
+    "shared_detail": {
+      "load_failed": "Failed to load detail, please retry later",
+      "load_retry": "Retry",
+      "action_title": "Status action",
+      "action_success": "Action submitted, data refreshed",
+      "action_failed": "Action failed, please retry later",
+      "operator_missing": "No signed-in user found, action cancelled"
     }
   },
   "oee_dashboard_page": {

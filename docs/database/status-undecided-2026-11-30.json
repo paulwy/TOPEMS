@@ -76,6 +76,10 @@
    "table_in_code": true,
    "hits": [
     {
+     "file": "svc/gis/src/modules/openapi.rs",
+     "kind": "dto"
+    },
+    {
      "file": "svc/gis/src/modules/device.rs",
      "kind": "sql"
     },
@@ -99,6 +103,14 @@
     {
      "file": "svc/gis/src/modules/geodata.rs",
      "kind": "sql"
+    },
+    {
+     "file": "apps/web/src/api/gis/geodata.ts",
+     "kind": "fe_type"
+    },
+    {
+     "file": "apps/web/src/components/gis/GeoDataPage.tsx",
+     "kind": "fe_type"
     }
    ]
   },
@@ -124,6 +136,10 @@
     },
     {
      "file": "apps/web/src/components/integration/IntegrationMappingsPage.tsx",
+     "kind": "fe_type"
+    },
+    {
+     "file": "apps/web/src/components/gis/BaseMapPage.tsx",
      "kind": "fe_type"
     }
    ]
@@ -155,11 +171,11 @@
    "table_in_code": true,
    "hits": [
     {
-     "file": "svc/gis/src/modules/import_export.rs",
+     "file": "svc/gis/src/modules/warehouse.rs",
      "kind": "sql"
     },
     {
-     "file": "svc/gis/src/modules/warehouse.rs",
+     "file": "svc/gis/src/modules/import_export.rs",
      "kind": "sql"
     }
    ]
@@ -172,21 +188,6 @@
     {
      "file": "svc/hrm/src/modules/salary_adjustment_status.rs",
      "kind": "enum_def"
-    }
-   ]
-  },
-  {
-   "key": "lims.inspection_records.status",
-   "verdict": "has_contract",
-   "table_in_code": false,
-   "hits": [
-    {
-     "file": "svc/mes/src/modules/equipment_inspection_record_status.rs",
-     "kind": "enum_def"
-    },
-    {
-     "file": "apps/web/src/api/ehs/types/inspection.ts",
-     "kind": "fe_type"
     }
    ]
   },
@@ -265,16 +266,16 @@
    "table_in_code": true,
    "hits": [
     {
-     "file": "svc/rd/src/models/project_milestone.rs",
-     "kind": "dto"
-    },
-    {
      "file": "svc/rd/src/modules/project_milestone.rs",
      "kind": "sql"
     },
     {
      "file": "svc/rd/src/modules/project.rs",
      "kind": "sql"
+    },
+    {
+     "file": "svc/rd/src/models/project_milestone.rs",
+     "kind": "dto"
     }
    ]
   },
@@ -284,15 +285,15 @@
    "table_in_code": true,
    "hits": [
     {
-     "file": "svc/wms/src/modules/data_sync.rs",
-     "kind": "sql"
-    },
-    {
      "file": "svc/integration/tests/core_inter_module_sync_company_scope_tests.rs",
      "kind": "sql"
     },
     {
      "file": "svc/srm/src/modules/data_sync.rs",
+     "kind": "sql"
+    },
+    {
+     "file": "svc/wms/src/modules/data_sync.rs",
      "kind": "sql"
     }
    ]
@@ -309,23 +310,12 @@
    ]
   },
   {
-   "key": "wms.inbound_order_items.quality_status",
-   "verdict": "passthrough",
-   "table_in_code": true,
-   "hits": [
-    {
-     "file": "svc/wms/src/modules/inbound_order.rs",
-     "kind": "sql"
-    }
-   ]
-  },
-  {
    "key": "wms.inbound_orders.inspection_status",
    "verdict": "passthrough",
    "table_in_code": true,
    "hits": [
     {
-     "file": "svc/wms/tests/inbound_order_e2e.rs",
+     "file": "svc/wms/src/modules/inbound_order.rs",
      "kind": "sql"
     },
     {
@@ -333,7 +323,7 @@
      "kind": "dto"
     },
     {
-     "file": "svc/wms/src/modules/inbound_order.rs",
+     "file": "svc/wms/tests/inbound_order_e2e.rs",
      "kind": "sql"
     }
    ]
@@ -344,12 +334,12 @@
    "table_in_code": true,
    "hits": [
     {
-     "file": "svc/wms/src/models/outbound_order.rs",
-     "kind": "dto"
-    },
-    {
      "file": "svc/wms/src/modules/outbound_order.rs",
      "kind": "sql"
+    },
+    {
+     "file": "svc/wms/src/models/outbound_order.rs",
+     "kind": "dto"
     }
    ]
   },
@@ -359,12 +349,12 @@
    "table_in_code": true,
    "hits": [
     {
-     "file": "svc/wms/src/models/outbound_order.rs",
-     "kind": "dto"
-    },
-    {
      "file": "svc/wms/src/modules/outbound_order.rs",
      "kind": "sql"
+    },
+    {
+     "file": "svc/wms/src/models/outbound_order.rs",
+     "kind": "dto"
     }
    ]
   }
@@ -372,8 +362,8 @@
  "stats": {
   "unreferenced": 11,
   "fe_only": 2,
-  "passthrough": 16,
+  "passthrough": 15,
   "contract": 2,
-  "has_contract": 2
+  "has_contract": 1
  }
 }

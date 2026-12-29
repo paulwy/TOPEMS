@@ -234,7 +234,7 @@ const ProductionGantt: React.FC<{
                     alignItems: 'center',
                     height: 36,
                     borderRadius: 'var(--radius-sm, 4px)',
-                    transition: 'all 0.2s',
+                    transition: 'all var(--duration-normal)',
                     '&:hover': { backgroundColor: 'var(--surface-2)' },
                   }}
                 >
@@ -309,7 +309,8 @@ const ProductionGantt: React.FC<{
                           px: 1,
                           cursor: 'pointer',
                           boxShadow: `0 1px 2px ${theme.palette.action.selected}`,
-                          transition: 'transform 0.2s, box-shadow 0.2s',
+                          transition:
+                            'transform var(--duration-normal), box-shadow var(--duration-normal)',
                           '&:hover': {
                             transform: 'translateY(-1px)',
                             boxShadow: `0 4px 8px ${theme.palette.action.selected}`,

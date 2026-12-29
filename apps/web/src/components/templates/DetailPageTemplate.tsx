@@ -284,7 +284,7 @@ export const DetailPageTemplate: React.FC<DetailPageTemplateProps> = ({
                         sx={{
                           bgcolor: 'var(--surface-on-accent)',
                           color: 'common.white',
-                          fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                          fontSize: designTokens.typography.fontSize.xs,
                         }}
                       />
                     ))}

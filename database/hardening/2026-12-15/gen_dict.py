@@ -2,19 +2,25 @@
 """把生产导出的字典参考种子清洗成唯一权威种子。
 
 输入：database/baseline/dict_reference_seed.sql（78 类 / 397 项，含冒烟测试行与软删行）
-输出：database/seeds/default_dict_data.sql（平台租户 0000 的全量激活字典，按 id 幂等 UPSERT）
+输出：database/seeds/default_dict_data.sql（平台租户 0000 的全量激活字典，按 code 键幂等 UPSERT）
 
 清洗规则（决定，不再讨论）：
   1. deleted_at 非空的行走（软删即废弃）；
   2. code 以 TST_ 开头、category=test 的行走（冒烟测试残留）；
   3. name 为空的行走（无法展示）；
-  4. 输出改为 ON CONFLICT (id) DO UPDATE，内容可刷新而不新增重复。
+  4. 输出按 (tenant_id, code) / (dict_type_id, code) UPSERT，与库里的部分唯一索引
+     `ux_core_dict_types_*_active` / `ux_core_dict_items_*_active` 对齐——
+     这两个索引带 `WHERE deleted_at IS NULL` 谓词，冲突目标必须带上同样的谓词，
+     否则 PostgreSQL 报 'no unique or exclusion constraint matching the ON CONFLICT specification'。
 """
 import re
 import sys
+from pathlib import Path
 
-SRC = "/Users/air/TOPEMS/database/baseline/dict_reference_seed.sql"
-DST = "/Users/air/TOPEMS/database/seeds/default_dict_data.sql"
+# 仓库相对：CI / Linux 上也能直接重跑（原来写死 macOS 绝对路径，跑一次就 FileNotFoundError）
+REPO = Path(__file__).resolve().parents[3]
+SRC = REPO / "database/baseline/dict_reference_seed.sql"
+DST = REPO / "database/seeds/default_dict_data.sql"
 PLATFORM = "00000000-0000-0000-0000-000000000000"
 
 
@@ -74,27 +80,58 @@ def keep(row):
     return True
 
 
-def emit(rows, table, conflict_cols):
+TYPE_COLS = ["code", "name", "name_en", "category", "description", "status"]
+ITEM_COLS = ["code", "name", "name_en", "value", "sort_order", "status"]
+
+TYPE_SET = ("DO UPDATE SET name = EXCLUDED.name, name_en = EXCLUDED.name_en, "
+            "category = EXCLUDED.category, description = EXCLUDED.description, "
+            "status = EXCLUDED.status, deleted_at = NULL, updated_at = NOW();")
+ITEM_SET = ("DO UPDATE SET name = EXCLUDED.name, name_en = EXCLUDED.name_en, "
+            "value = EXCLUDED.value, sort_order = EXCLUDED.sort_order, "
+            "status = EXCLUDED.status, deleted_at = NULL, updated_at = NOW();")
+
+
+def emit_types(rows):
+    """类型：不写死 UUID，冲突键 (tenant_id, code)，命中即刷新内容。"""
     lines = []
     for r in rows:
-        cols = list(r.keys())
-        vals = [r[c] for c in cols]
-        updates = [c for c in cols if c not in conflict_cols]
-        set_clause = ", ".join(f"{c} = EXCLUDED.{c}" for c in updates)
+        vals = ", ".join(r.get(c, "NULL") for c in TYPE_COLS)
         lines.append(
-            f"INSERT INTO public.{table} ({', '.join(cols)}) VALUES ({', '.join(vals)}) "
-            f"ON CONFLICT ({', '.join(conflict_cols)}) DO UPDATE SET {set_clause};"
+            "INSERT INTO public.core_dict_types "
+            "(id, code, name, name_en, category, description, status, tenant_id) "
+            f"VALUES (gen_random_uuid(), {vals}, '{PLATFORM}') "
+            "ON CONFLICT (tenant_id, code) WHERE deleted_at IS NULL " + TYPE_SET
+        )
+    return "\n".join(lines)
+
+
+def emit_items(rows, code_by_id):
+    """条目：父类型按 code 现查（不依赖固定 dict_type_id），冲突键 (dict_type_id, code)。"""
+    lines = []
+    for r in rows:
+        type_code = code_by_id.get(r["dict_type_id"].strip("'"))
+        if type_code is None:
+            continue
+        vals = ", ".join(r.get(c, "NULL") for c in ITEM_COLS)
+        lines.append(
+            "INSERT INTO public.core_dict_items "
+            "(id, dict_type_id, code, name, name_en, value, sort_order, status, tenant_id) "
+            f"SELECT gen_random_uuid(), t.id, {vals}, '{PLATFORM}' "
+            "FROM public.core_dict_types t "
+            f"WHERE t.tenant_id = '{PLATFORM}' AND t.code = '{type_code}' "
+            "ON CONFLICT (dict_type_id, code) WHERE deleted_at IS NULL " + ITEM_SET
         )
     return "\n".join(lines)
 
 
 def main():
-    types, items = parse(SRC)
+    types, items = parse(str(SRC))
     types = [r for r in types if keep(r)]
     codes = {r["code"].strip("'") for r in types}
     items = [r for r in items if keep(r)]
     # 只保留仍存在的类型的项
-    type_ids = {r["id"].strip("'") for r in types}
+    type_ids = {r["id"].strip("'"): r["code"].strip("'") for r in types}
+    code_by_id = type_ids
     items = [r for r in items if r["dict_type_id"].strip("'") in type_ids]
 
     header = f"""-- ============================================================================
@@ -106,7 +143,9 @@ def main():
 -- 口径：
 --   · 平台字典挂在租户 {PLATFORM}，作为模板；
 --   · 租户字典由 public.fn_seed_tenant_dicts(tenant_id) 从模板复制，不在应用层拼 SQL；
---   · 幂等：ON CONFLICT (id) DO UPDATE，内容可刷新，不产生重复；
+--   · 幂等：类型按 ON CONFLICT (tenant_id, code) WHERE deleted_at IS NULL、
+--     条目按 ON CONFLICT (dict_type_id, code) WHERE deleted_at IS NULL UPSERT（唯一索引是部分索引，必须带谓词），
+--     内容可刷新、不产生重复，且不依赖固定 UUID（兼容历史上由不同来源创建的同 code 字典）；
 --   · 已剔除：软删行、TST_ 冒烟行、category=test、name 为空的行。
 --
 -- 体量：{len(types)} 类 / {len(items)} 项。
@@ -118,9 +157,9 @@ BEGIN;
 SELECT set_config('app.tenant_id', '{PLATFORM}', true);
 SELECT set_config('app.rls_system', 'on', true);
 
-{emit(types, 'core_dict_types', ['id'])}
+{emit_types(types)}
 
-{emit(items, 'core_dict_items', ['id'])}
+{emit_items(items, code_by_id)}
 
 DO $$
 DECLARE t INTEGER; i INTEGER;

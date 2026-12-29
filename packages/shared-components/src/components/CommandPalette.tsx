@@ -221,7 +221,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          sx={{ flex: 1, fontSize: designTokens.typography.fontSize.scale['1rem'] }}
+          sx={{ flex: 1, fontSize: designTokens.typography.fontSize.base }}
           endAdornment={
             <InputAdornment position='end'>
               <Chip

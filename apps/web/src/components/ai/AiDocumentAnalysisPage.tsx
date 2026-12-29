@@ -313,7 +313,7 @@ export const AiDocumentAnalysisPage: React.FC = () => {
                 p: 3,
                 textAlign: 'center',
                 cursor: 'pointer',
-                transition: 'all 0.2s',
+                transition: 'all var(--duration-normal)',
                 mb: 2,
                 '&:hover': {
                   borderColor: 'primary.main',

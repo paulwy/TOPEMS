@@ -347,7 +347,7 @@ const LimsSampleDetailPage: React.FC = () => {
                     display: 'flex',
                     alignItems: 'center',
                     gap: 2,
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                     color: 'text.secondary',
                   }}
                 >
@@ -439,7 +439,7 @@ const LimsSampleDetailPage: React.FC = () => {
             >
               <Typography
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+                  fontSize: designTokens.typography.fontSize['2xl'],
                   fontWeight: 700,
                   color: 'grey.900',
                 }}
@@ -463,7 +463,7 @@ const LimsSampleDetailPage: React.FC = () => {
             >
               <Typography
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+                  fontSize: designTokens.typography.fontSize['2xl'],
                   fontWeight: 700,
                   color: 'success.700',
                 }}
@@ -487,7 +487,7 @@ const LimsSampleDetailPage: React.FC = () => {
             >
               <Typography
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+                  fontSize: designTokens.typography.fontSize['2xl'],
                   fontWeight: 700,
                   color: 'error.700',
                 }}
@@ -511,7 +511,7 @@ const LimsSampleDetailPage: React.FC = () => {
             >
               <Typography
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+                  fontSize: designTokens.typography.fontSize['2xl'],
                   fontWeight: 700,
                   color: theme.palette.yellow[600],
                 }}
@@ -570,7 +570,7 @@ const LimsSampleDetailPage: React.FC = () => {
               border: `4px solid ${theme.palette.purple[200]}`,
               borderTop: `4px solid ${theme.palette.purple[600]}`,
               borderRadius: '50%',
-              animation: 'spin 1s linear infinite',
+              animation: 'spin var(--motion-spin) linear infinite',
               margin: `0 auto ${designTokens.spacing.md}px auto`,
             }}
           ></div>

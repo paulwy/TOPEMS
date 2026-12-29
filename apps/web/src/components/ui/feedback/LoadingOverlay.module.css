@@ -9,7 +9,7 @@
 }
 
 .il2 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   font-weight: var(--font-medium);
   color: var(--text-secondary);
   letter-spacing: var(--tracking-wide);

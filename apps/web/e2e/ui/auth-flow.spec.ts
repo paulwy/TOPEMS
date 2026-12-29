@@ -42,7 +42,7 @@ test.describe('认证流程测试', () => {
     await page.waitForLoadState('networkidle');
 
     // UI V3 壳（GlobalLayoutV3 → SideRail <nav aria-label='Main navigation'>），旧壳选择器已过时
-    const sidebar = page.getByRole('navigation', { name: 'Main navigation' });
+    const sidebar = page.getByRole('navigation', { name: /主导航|Main navigation/ });
     await expect(sidebar).toBeVisible();
     
     await context.close();

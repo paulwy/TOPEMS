@@ -83,9 +83,7 @@ function DeviceMarker({
           }}
         >
           <div className={styles.il1}>{name}</div>
-          <div
-            style={{ fontSize: designTokens.typography.fontSize.scale['0.75rem'], opacity: 0.75 }}
-          >
+          <div style={{ fontSize: designTokens.typography.fontSize.xs, opacity: 0.75 }}>
             {status}
           </div>
         </Html>
@@ -139,9 +137,7 @@ function StorageMarker({
           }}
         >
           <div className={styles.il2}>{name}</div>
-          <div
-            style={{ fontSize: designTokens.typography.fontSize.scale['0.75rem'], opacity: 0.75 }}
-          >
+          <div style={{ fontSize: designTokens.typography.fontSize.xs, opacity: 0.75 }}>
             {i18n.t('gis.map3_d_view.k0')}
           </div>
         </Html>
@@ -401,7 +397,7 @@ const Map3DView: React.FC<Map3DViewProps> = ({
             color: 'common.white',
           }}
         >
-          <MuiBox sx={{ fontSize: designTokens.typography.fontSize.scale['0.75rem'] }}>
+          <MuiBox sx={{ fontSize: designTokens.typography.fontSize.xs }}>
             <Typography sx={{ fontWeight: 500, mb: 2 }}>
               {i18n.t('gis:map3_d_view.3d_6')}
             </Typography>
@@ -459,7 +455,7 @@ const Map3DView: React.FC<Map3DViewProps> = ({
             color: 'common.white',
           }}
         >
-          <MuiBox sx={{ fontSize: designTokens.typography.fontSize.scale['0.75rem'] }}>
+          <MuiBox sx={{ fontSize: designTokens.typography.fontSize.xs }}>
             <Typography sx={{ fontWeight: 500, mb: 1 }}>{i18n.t('gis.map3_d_view.k10')}</Typography>
             <Typography variant='caption'>
               {i18n.t('gis:map3_d_view.v0_2', { v0: devicePoints.length })}

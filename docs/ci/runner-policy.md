@@ -8,7 +8,7 @@
 
 ## 1. 池构成
 
-注册了 **47 台**（2026-12-24 09:15 UTC 池 API 实测，全部 `online`）：`topems-ws01-01…02`、`topems-ws03-01…08`、`topems-ws04-01…09`、`topems-ws06-01…02`、`topems-ws07-01…04`、`topems-ws08-01…02`、`topems-ws09-01…06`、`topems-ws10-01…14`。全部是 WSL2 上的 Ubuntu，系统用户 `tykj`、`$HOME=/home/tykj`。
+注册了 **49 台**（2026-12-28 06:40 UTC 池 API 实测，全部 `online`）：`topems-ws01-01…02`、`topems-ws03-01…08`、`topems-ws04-01…09`、`topems-ws06-01…04`、`topems-ws07-01…04`、`topems-ws08-01…02`、`topems-ws09-01…06`、`topems-ws10-01…14`。全部是 WSL2 上的 Ubuntu，系统用户 `tykj`、`$HOME=/home/tykj`。
 
 命名的第一段是**宿主**（`ws01` / `ws03` / `ws04` / `ws06` / `ws07` / `ws08` / `ws09` / `ws10`），第二段是该宿主上的实例序号。2026-12-13 那版写的 `topems-win-01…11` 已经不存在：原来的 `win-*` 是 WS04 上的旧注册名，现统一为 `topems-ws04-01…09`。翻旧日志时注意这两套名字指的是同一批宿主。
 
@@ -21,7 +21,7 @@
 | `heavy` | `[self-hosted, linux, x64, topems-ci, heavy]` | 16 | 7 个 Rust / 编译型作业（§3.2） |
 | `tail` | `[self-hosted, linux, x64, topems-ci, tail]` | 6 | 2 个收尾作业：`ci-fast`、`quality-gate`（§3.3），仅 push 事件。2026-12-28 从 14 收到 6（只留 `ws10-09…14`），目的是解除 `lane-2 ⊂ tail`（PR 的 lane-2 与 merge 后的 ci-fast 抢同一 8 台） |
 | `lane-1` | `[self-hosted, linux, x64, topems-ci, lane-1]` | 4 | 7 个长静态门禁（§4.1），`ws09-01…04` |
-| `lane-2` | `[self-hosted, linux, x64, topems-ci, lane-2]` | 8 | 15 个分钟级静态门禁（§4.2），`ws10-01…08` |
+| `lane-2` | `[self-hosted, linux, x64, topems-ci, lane-2]` | 10 | 15 个分钟级静态门禁（§4.2），`ws10-01…08` + `ws06-03`/`04`（2026-12-28 新增第二宿主，消掉 lane-2 单点） |
 | `spec` | `[self-hosted, linux, x64, topems-ci, spec]` | 8 | **OpenAPI spec 门禁专用**：`ws03-01`/`02`/`07` / `ws06-02` / `ws07-01`/`02`/`04` / `ws09-06`（2026-12-28 从 6 扩到 8：`ws03-01/02` 是两条空闲 `io` lane，同时带 `io` 与 `spec`），已由 `#2276` 把 `W6-C · spec` 从共享 `lane-2` 切过来，`runner-inventory.json` 里该池 `required: true`。此前的形态是 spec 与 15 条分钟级门禁抢同一批 `lane-2`，队列一深就先丢 spec（`runner=null` + `cancelled`） |
 | `rust` | `[self-hosted, linux, x64, topems-ci, rust]` | 6 | **Rust Tests 专用子集**（核数由宿主 cgroup `CPUQuota` 决定、不承诺机型，见 `runner-hardening.md` 坑 E）。2026-12-25 `#2205` 起 `ci-heavy.yml` 的 `rust-test` 已显式 `runs-on: …, rust`，不再是零引用，`check-runner-labels.py` 的 RL-3 豁免同 PR 收掉、该档 `required` 转 `true` |
 
@@ -42,11 +42,11 @@
 
 - **`rust` 不是 `heavy` 的子集别名。** 6 台全部同时带 `heavy`（`ws01-01/02`、`ws06-01/02`、`ws08-01/02`）——一台机器同一时刻只跑一个 job，所以 `rust` 作业是**直接和 `heavy` 抢这 6 台**；`ws01-01/02` 是 WS01 上的两个实例；按 `#2162` 正文自述，该机跨境链路 SYN 重传 20–30%、曾在 `#10466` 丢过一次 Cargo Test。`#2162` 的现场：同一条 `rust-test` 落到 `ws01-01` 时 `Build tests with nextest` 跑 90 分钟仍未出 `Summary`、整条 run 被 cancel，落到 `ws08-01` 则 90 分钟以上才走完编译。**算 `rust` 的期望值要把 `ws01-01/02` 单独拎出来。** 2026-12-25 `#2205` 的处置：**保留 6 台**，但落 `ws01-01/02` 的 `rust-test` 一律按「跨境链路问题」处理——允许直接重跑，**不作为门禁结论**（判据：`Build tests with nextest` 超 90 分钟，**拉全量日志命中 `Could not resolve host` 即判**；无该串但 build 步没有 `Summary`——被上限终止时日志尾部常常为空——同样按跨境归因处理，不当作代码结论）。要根治只能把 `ws01-01/02` 的 `rust` 标签摘掉（池缩到 4 台、与 `heavy` 完全重叠），摘标签属 admin 级操作，待有 admin 令牌时执行。
 - **`tail` 与 `lane-2` 已拆开，但仍与 `io` 重叠。** 2026-12-28 把 `tail` 从 14 台收到 6 台（`ws10-09…14`），`ws10-01…08` 只留 `lane-2`——原先「一次 merge 的 ci-fast 和 PR 的 lane-2 抢同一 8 台」的问题解除。剩下的形态是 `tail ⊂ io`：6 台同时带 `io`，push 的 `ci-fast`/`quality-gate` 仍可能排在 `io` 长作业后面；`tail` 需求只有 2 条并发（两个收尾 job），6 槽留了 3 倍余量，若 merge 高峰出现收尾排队超过 10 分钟，先查这 6 台的 `io` 占用再谈扩槽。
-- **`lane-1` / `lane-2` 互不重叠，也不再同池。** `lane-1` 4 台 = `ws09-01…04`（同时带 `heavy`），`lane-2` 8 台 = `ws10-01…08`（2026-12-28 起不带 `tail`）。其余宿主不带静态门禁标签。
+- **`lane-1` / `lane-2` 互不重叠，也不再同池。** `lane-1` 4 台 = `ws09-01…04`（同时带 `heavy`），`lane-2` 10 台 = `ws10-01…08`（2026-12-28 起不带 `tail`）+ `ws06-03`/`04`（2026-12-28 新增，使 `lane-2` 不再单宿主）。其余宿主不带静态门禁标签。
 
-**并发上限不是固定值，而是「那一刻同时在线、且带该标签的机器数」——`io` 15、`db` 7、`heavy` 16、`tail` 6、`lane-1` 4、`lane-2` 8、`rust` 6、`spec` 8。** 池的总并发天花板是 47，`heavy` 的实际天花板是 16（16 台里 14 台兼了 `rust` / `lane-1` / `spec`，纯 `heavy` 只有 2 台）；`rust` 最多 6 并发，且 6 台全部与 `heavy` 共享。不要拿池 API 的 `status=offline` 判断可用性，它和作业能不能派发是脱钩的，看作业记录（`runner_name` 与 `busy`）才准。
+**并发上限不是固定值，而是「那一刻同时在线、且带该标签的机器数」——`io` 15、`db` 7、`heavy` 16、`tail` 6、`lane-1` 4、`lane-2` 10、`rust` 6、`spec` 8。** 池的总并发天花板是 49，`heavy` 的实际天花板是 16（16 台里 14 台兼了 `rust` / `lane-1` / `spec`，纯 `heavy` 只有 2 台）；`rust` 最多 6 并发，且 6 台全部与 `heavy` 共享。不要拿池 API 的 `status=offline` 判断可用性，它和作业能不能派发是脱钩的，看作业记录（`runner_name` 与 `busy`）才准。
 
-**台数是快照，改池后按下面的命令重数，别沿用本文数字**（2026-12-13 这版写 29 台、2026-12-15 的只读审计 33 台、现在是 47 台——两周涨 14 台，这一行烂得很快）：
+**台数是快照，改池后按下面的命令重数，别沿用本文数字**（2026-12-13 这版写 29 台、2026-12-15 的只读审计 33 台、现在是 49 台——两周涨 14 台，这一行烂得很快）：
 
 ```bash
 # 这个接口要 repo admin：hbtykj / topmap163 的 token 都是 403，
@@ -491,4 +491,28 @@ PY
 | 2026-12-24 | §1 池子快照按 API 重数并对齐 46 台（8 个宿主，`win-*` 命名已并入 `ws04-*`），补 `rust` 档（5 台：`ws01-01` + `ws06-01/02` + `ws08-01/02`，其中 4 台与 `heavy` 重叠）与按宿主的标签矩阵；同步 §2/§3.1/§3.2/§3.3 台数（`io` 31、`heavy` 14、`tail` 14、`lane-*` 各 10），并写明重数需要 repo admin、非 admin token 403 | 本 PR |
 | 2026-12-27 | 拆出 `db` 池：7 条纯 io lane（`ws03-05/06/08`、`ws04-05/06/08/09`）摘 `io` 换 `db`，`ci-heavy.yml` 的 `db-tests`/`migration-test`/`hrm-setup-smoke` 改 `runs-on: …, db`；`io` 31→24。`SCCACHE_GUARD_SIZE` 与 `SCCACHE_CACHE_SIZE` 统一到 50G（**已被 #2345 的 80G 取代，以 §5.9 为准**），并加 §5.9 分级降级政策 | #2314 |
 | 2026-12-24 | 台数再对齐 47 台 / `rust` 6 台（`topems-ws01-02` 已上线并带 `rust`），并把台数与标签的**唯一来源**改为 `docs/ci/runner-inventory.json` + `check-runner-labels.py`（PR 门禁）+ 每日 API 对账（`runner-inventory-drift.yml`）。本文台数降级为「人读快照」，冲突时以 JSON 为准 | #2191 / 本 PR |
+| 2026-12-28 | 本文台数跟着基线改到 **49 台 / `lane-2` 10**：`ws06-03`/`04` 此前已进 `runner-inventory.json`（同批基线 PR），但本文 §1 还停在 47 台 / `lane-2` 8 / 天花板 47，属「JSON 改了、人读快照没改」的过期，本次一并改齐（§4.2 池行、按宿主表 WS06 2→4、并发天花板句） | 本 PR |
 | 2026-12-28 | `tail` 14→6（只留 `ws10-09…14`），解除 `lane-2 ⊂ tail`；供给表与按宿主表按 12-28 实测改齐（`io` 15 / `db` 7 / `heavy` 16 / `tail` 6 / `lane-1` 4（`ws09-01…04`）/ `lane-2` 8（`ws10-01…08`）/ `rust` 6 / `spec` 6），旧值 `heavy 14`、`lane-* 各 10`、`spec 5`、WS01 只带 `rust` 一并更正 | #2354 |
+
+## 10. 2026-12-29 owner 拍板：sccache 判据换成命中率（阈值 95%，连续 3 轮）
+
+- 背景：§5.9 只看目录大小；80G 顶满属稳态淘汰，无法回答「该不该扩」。
+- 实测（2026-12-29 09:2x，8 台 server 在跑）：WS01 96.77%、WS03 97.79%、WS04 99.55%、WS06 92.86%、WS07 92.16%、WS08 98.12%、WS09 94.16%、WS10 100.00%，目录 31–80G。
+- 规则：命中率 <95% 连续 3 轮 → 该台上限 80G→120G（只升不降；降值须 owner 单独拍板）。阈值数字的唯一来源是脚本常量 `SCCACHE_HIT_MIN`（`ops/runner/runner-fleet-check.py`），本文只记口径，不再维护第二份数字。
+- 清单回填分两种情形，别混：①改 `sccache-guard.sh` 的**脚本默认值** → 受管脚本，必须同 PR 回填 `systemd-manifest.tsv` 第 74 行期望 sha，分发后 `systemd-drift.sh --local` 复验 `drift=0`；②只改某台宿主 `/etc/topems/sccache-guard.env` 的 env 覆盖值 → 属宿主侧口径，**不进清单**（清单里没有 `/etc/topems/*.env` 行，硬回填只会把第 74 行改漂）。
+- 迁移缓存目录**不做**：`sccache-guard.service` 注释已写明「迁移等于把 30–80G 热缓存作废、给所有 Rust job 换成冷编译」；且 WS01/03/06/08 根盘余 790–893G，扩容成本近乎零。
+- 采样实现：`ops/runner/runner-fleet-check.py` 新增 `SCH|` 行，只读；先 `pgrep -c -u tykj sccache` 判 server 在跑，不在跑就记「未取到」且不拉起新 server（`show-stats` 会顺带起 server）。解析侧要求 `SCH|` 至少 4 列，列不足单独告警。
+- 「连续 3 轮」计数落 `/var/tmp/.fleet-sccache-hit.json`（带 `updated_at`）；本轮采不到（server 未跑/解析失败）一律清零该台计数 —— 掉线两轮、第三轮回到 92% 不应被判成「连续 3 轮」。
+
+## 11. 2026-12-29 owner 拍板：lane-1 不扩容，触发线 p95 > 180s 连续 3 轮
+
+- 事实（按 `runs-on` 逐 job 解析 `ci.yml` 33 job + `ci-heavy.yml` 17 job）：PR 事件定向 lane-1 仅 3 条（`Gate · seed-quality`、`Gate · core-menu`、`Gate · runtime SQL contract`），合入 main 后再加 4 条；lane-2 在 PR 时仅 2 条固定（`Gate ST`、`OpenAPI AST`），其余十余条走 hosted。
+- 实测排队（#11389 / #11391，push）：lane-1 28–35s、lane-2 32–39s、tail 64–91s；单 job 最长 528–538s（OpenAPI Contract Gate）。
+- 规则：不扩台，4 台对 3–7 条 job 有一到两波余量。触发线 = lane-1/lane-2 **p95 等待 >180s 连续 3 轮**（判据待下一片实现：巡检脚本尚无排队时长采样，当前只能按 `gh api .../jobs` 的 created→started 人工算，落地前不视作已生效门禁）；触发后优先给同宿主 `ws09-05/06` 加 `lane-1`（不动 io 宿主），并同一个 PR 同步 `/etc/topems/lane-inventory.tsv` 与控制面 reconcile 期望状态。
+
+## 12. 2026-12-29 owner 拍板：停用 `topems-pool-health`
+
+- 事实：`/etc/cron.d/topems-pool-health`（每 10 分钟 root）调用 `/usr/local/bin/topems-pool-health.sh`；该脚本不在 `systemd-manifest.tsv` 管理范围；自愈动作含 docker volume prune（>88%）、全量 prune（>92%）、sccache 目录裁剪（实测 WS07 33G→29G）与 sccache server 停止/拉起，与「磁盘 ≥90% 只告警」「sccache 超水位只告警、不删缓存」口径冲突；restart 调用不带 `RUNNER_RESTART_OK=1`，被 systemctl 闸门拒绝后 stdout/stderr 丢 `/dev/null`（自愈静默失效）。
+- 处置：cron 全行注释、脚本移 `/root/archive/usr-local-bin-20261229/`（不删除），cron 文件头保留原因、替代能力与还原命令。
+- 能力替代：unit 起停 → `runner-health.timer`（5 分钟，仅重启 inactive 单元，走闸门）；sccache server → 首个编译自动拉起（`SCCACHE_IDLE_TIMEOUT=0`、wrapper 过滤 `--stop-server`）；`_work` 属主 → `topems-runner-chown.timer`；僵尸 worker 与磁盘 → 巡检只读告警。
+- 遗留（另 PR 收口）：`/etc/topems/pool.yaml` 的 `health_script:` 仍指向该脚本，`/etc/topems/README` 第 67 行仍写 cron 调度，均属过期文档。
