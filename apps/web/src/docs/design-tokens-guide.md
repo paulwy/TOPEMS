@@ -307,6 +307,16 @@ fontFamily: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe U
 字号同理：`designTokens.typography.fontSize.xs|sm|base|lg|xl|2xl|3xl|4xl|5xl|6xl` 是唯一语义刻度
 （同时也产出 `--font-size-*`），**不要**再写 `fontSize.scale['0.875rem']` 这种按 rem 取值的写法
 （`topems-design/no-rem-keyed-font-size` 守着；只有刻度外的精细值如 `0.7rem` 允许留在 scale 桶里）。
+
+**2026-12-29（第 37 轮）补的三条**：
+
+1. `fontSize: '0.875rem'` 这类**字面量**也不再放行（`topems-design/no-rem-font-size-literal`）：
+   刻度内写语义键，刻度外写 `scale['0.7rem']`。业务代码原剩 7 处（全在 stories），已改完。
+2. MUI 的 `typography` 变体（`h1..overline`）不再各自重写一遍 rem 值：`packages/tokens/src/tokens.ts`
+   把刻度提成模块级常量 `FONT_SIZE`，`fontSize: FONT_SIZE` 与 `h1: { fontSize: FONT_SIZE['5xl'] }` 同源，
+   改一档字号全站跟随。
+3. `scale` 桶的键收紧为字面量（`as const`，不再 `as Record<string,string>`），拼错键在编译期报错；
+   同时删掉 `0.6875rem`（全仓 0 引用的死值）。**不要再往 scale 加键** —— 新值先看能否量化到刻度。
 注意 `var(--type-xs..4xl)` 是另一套**紧凑刻度**，只给 CSS module 用，与 `--font-size-*` 同名不同值，
 混用会差 1–2px（前缀是 2026-12-29 从 `--text-*` 改名而来：`--text-*` 现在只表示前景色，
 `topems-design/no-text-font-size` 守着这条边界）：
