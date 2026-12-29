@@ -51,18 +51,15 @@ fn queries_never_degrade_into_empty_result_sets() {
 fn detectors_and_callers_propagate_failures() {
     require(SOURCE, "-> Result<Vec<AnomalyAlert>, String>");
     require(SOURCE, "async fn collect_all_alerts(");
-    require(
-        SOURCE,
-        "ApiResponse::server_error(&format!(\"设备异常检测失败: {e}\"))",
-    );
-    require(
-        SOURCE,
-        "ApiResponse::server_error(&format!(\"异常检测失败: {e}\"))",
-    );
-    require(
-        SOURCE,
-        "ApiResponse::server_error(&format!(\"异常趋势获取失败: {e}\"))",
-    );
+    // 失败必须显形为 500，且原始错误只进日志、不进响应体
+    require(SOURCE, "ApiResponse::server_error(\"设备异常检测失败\")");
+    require(SOURCE, "ApiResponse::server_error(\"异常检测失败\")");
+    require(SOURCE, "ApiResponse::server_error(\"异常趋势获取失败\")");
+    require(SOURCE, "tracing::error!(\"设备异常检测失败: {e}\")");
+    require(SOURCE, "tracing::error!(\"异常趋势获取失败: {e}\")");
+    // 内部错误原文（含 SQL/schema 细节）不得拼进响应体
+    forbid(SOURCE, "ApiResponse::server_error(&format!");
+    forbid(SOURCE, "ApiResponse::server_error(&e)");
 }
 
 #[test]
@@ -83,7 +80,20 @@ fn missing_readings_are_never_treated_as_zero() {
 fn numeric_parse_failures_never_become_zero() {
     forbid(SOURCE, ".parse().unwrap_or(0.0)");
     forbid(SOURCE, "parse().unwrap_or(0.0)");
-    require(SOURCE, "数值解析失败");
+    // 解析失败只跳过该行（continue），绝不降级为 0 参与阈值与比率计算
+    require(SOURCE, "fn decimal_to_f64(");
+    require(
+        SOURCE,
+        "let Some(total_qty) = decimal_to_f64(&row, \"total_qty\") else {",
+    );
+    require(
+        SOURCE,
+        "let Some(total_defective) = decimal_to_f64(&row, \"total_defective\") else {",
+    );
+    require(
+        SOURCE,
+        "let Some(quantity) = decimal_to_f64(&row, \"quantity\") else {",
+    );
     require(SOURCE, "fn read_order_quantities(");
     require(SOURCE, "数量读取失败");
 }
