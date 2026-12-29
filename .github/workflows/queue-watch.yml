@@ -1,0 +1,48 @@
+name: Queue Watch
+
+# 池队列停滞告警（只读）：required check「等不到结论」在其它看板上没有任何红灯。
+# 判据与自证全在 scripts/ci/queue-watch.py（--selftest 不碰网络）。
+#
+# 由来（2026-12-28 #2294）：`Heavy Verdict · 长跑汇总` 是 ruleset 的必过 check，
+# 却因为同 PR 旧 SHA 的 CI Heavy run 占着并发组跑了 11 小时而从未产生；新 run
+# pending 40 分钟、作业数仍是 0，`gh pr checks` 里看不到它，也没有任何红灯。
+# 这类「整条 run 挂着不动」只能靠人反复 gh run list 猜，量级是小时。
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      strict:
+        description: '排队超过 90 分钟也判红（默认只出 warning）'
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: read
+
+# 与 sweep-stale-runs.yml 同理（K37）：本 job 只读、幂等、秒级，多轮并发无副作用。
+# 一旦加 workflow 级 concurrency，池被占满时它自己会先被挡成 pending，
+# 于是「队列需要告警 → 告警在队列里」自我死锁。
+
+jobs:
+  watch:
+    name: Queue Watch · 排队停滞检测
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # 只取脚本本体：托管 runner 上没有工具链，全量 checkout 白拉几百 MB
+          ref: main
+          fetch-depth: 1
+          sparse-checkout: scripts/ci/queue-watch.py
+          sparse-checkout-cone-mode: false
+
+      - name: Detect stalled queue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          EXTRA=""
+          [ "${{ inputs.strict }}" = "true" ] && EXTRA="--strict"
+          python3 scripts/ci/queue-watch.py $EXTRA
