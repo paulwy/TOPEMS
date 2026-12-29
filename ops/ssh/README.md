@@ -93,7 +93,7 @@ bash ops/runner/ssh-key-baseline.sh --brief    # 只列有问题的台
 
 ## 七、SSH CA 短期证书（P1 灰度：仅 WS03）
 
-2026-12-29 起，WS03 额外信任一把 SSH CA（`ca-topems@ws04`，ed25519，`SHA256:G1xecqhcJzS4eu1Ydhyan5RQQIicJ3mZCtUX9qnZRcw`），
+2026-12-29 起，WS03 额外信任一把 SSH CA（`ca-topems@xingzhai`，ed25519，`SHA256:YIv5z4fR+RWeCldNik6c2fwijbvnMDMGWn8pHLNdKGo`；私钥托管在 xingzhai mini，**不在 WS04**），
 用 8h 短期证书登录，作为「共用长期钥」的第一条替代腿。设计、启用步骤、签发命令、审计证据、踩坑与回滚见
 [`ca-topems.md`](./ca-topems.md)，CA 公钥在 [`ca-topems.pub`](./ca-topems.pub)。
 
@@ -101,4 +101,4 @@ bash ops/runner/ssh-key-baseline.sh --brief    # 只列有问题的台
   `@cert-authority` 写法在 Windows OpenSSH 9.5p1 的 `administrators_authorized_keys` 上无效，别试。
 - 证书登录在 `OpenSSH/Operational` Id=4 里带 `ID <key-id> (serial N) CA <指纹>`，可按签发记录归因——共用钥做不到。
 - 其余七台未启用。`ssh-key-baseline.sh` 已补 CA 面断言：灰度名单（`TOPEMS_CA_HOSTS`，默认 `WS03`）内的台必须配 `TrustedUserCAKeys`，且三条硬判据全过——路径就是 `ca_topems.pub`、**指令行号在首个 `Match` 行之前**、`ca_topems.pub` 的**公钥指纹**等于 `TOPEMS_CA_FP`（默认即 WS03 登记的那把）；名单外的台只要出现该指令、或只留下 `ca_topems.pub` 文件，即判 `CA_EXTRA`。判据一律用指纹而非文件 sha：仓库内为 LF、宿主为 CRLF（96B / 97B），同一把钥两处字节不同，文件 sha 比对会恒红。汇总行带 `ca_ok=… ca_bad=…`，`ca_bad` 计入退出码 1。
-- CA 私钥托管与共用钥同约定：`/home/tykj/.ssh/id_ca_topems`（0600 `tykj:tykj`），归档 `/root/archive/ssh-ca-20261229/`（700）。
+- CA 私钥托管在 xingzhai（`192.168.110.61`，mini，不跑 lane）`~/.ssh/ca/id_ca_topems`（0600），**不在 WS04**；首版 WS04 CA 已停用，归档 `/root/archive/ssh-ca-20261229/ws04-ca-retired/`（700）。
