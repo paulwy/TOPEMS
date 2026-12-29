@@ -25,6 +25,8 @@ use topems_shared_db::scope::ScopedTxn;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use crate::models::inventory_alert::normalize_count_frequency;
+use crate::modules::inventory_alert::{normalize_choice, ALERT_TYPES, SEVERITIES};
 use crate::modules::ApiState;
 use crate::shared::permission::{check_permission, ModulePermission};
 use crate::shared::scope::tenant_of;
@@ -84,7 +86,9 @@ pub struct UpdateInventoryThresholdRequest {
 fn default_threshold() -> InventoryThresholdView {
     InventoryThresholdView {
         rule_name: "默认库存阈值规则".to_string(),
-        alert_type: "low_stock".to_string(),
+        // 与 inventory_alert::ALERT_TYPES 的规范口径一致；原来默认写 low_stock，
+        // 不在规范集合内，规则列表按 alert_type 过滤时永远看不到这条。
+        alert_type: "below_min".to_string(),
         threshold_value: 0.0,
         severity: "warning".to_string(),
         enabled: true,
@@ -186,6 +190,22 @@ pub async fn put_inventory_threshold(
             return ApiResponse::bad_request("阈值必须是不小于 0 的数值");
         }
     }
+    // 取值域校验：页面只提供固定选项，后端原来一律照单收下，
+    // 写进不在规范集合内的 alert_type 后，规则列表按类型过滤永远查不到这条。
+    let alert_type = match payload.alert_type.as_deref() {
+        None => None,
+        Some(raw) => match normalize_choice(raw, &ALERT_TYPES, "alert_type") {
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+    };
+    let severity = match payload.severity.as_deref() {
+        None => None,
+        Some(raw) => match normalize_choice(raw, &SEVERITIES, "severity") {
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::server_error("rls transaction unavailable");
@@ -232,9 +252,9 @@ pub async fn put_inventory_threshold(
         ))
         .bind(id)
         .bind(payload.rule_name.clone())
-        .bind(payload.alert_type.clone())
+        .bind(alert_type.clone())
         .bind(payload.threshold_value)
-        .bind(payload.severity.clone())
+        .bind(severity.clone())
         .bind(payload.enabled)
         .bind(tenant)
         .execute(&mut scope)
@@ -252,9 +272,9 @@ pub async fn put_inventory_threshold(
         .bind(Uuid::new_v4())
         .bind(tenant)
         .bind(payload.rule_name.unwrap_or_else(|| default_threshold().rule_name))
-        .bind(payload.alert_type.unwrap_or_else(|| default_threshold().alert_type))
+        .bind(alert_type.unwrap_or_else(|| default_threshold().alert_type))
         .bind(payload.threshold_value.unwrap_or(0.0))
-        .bind(payload.severity.unwrap_or_else(|| default_threshold().severity))
+        .bind(severity.unwrap_or_else(|| default_threshold().severity))
         .bind(payload.enabled.unwrap_or(true))
         .fetch_one(&mut scope)
         .await,
@@ -405,6 +425,19 @@ pub async fn put_cycle_count_policy(
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::InventoryWrite).await {
         return e.0;
     }
+    // 频率取值域与 cycle_count 模块共用同一归一函数：原来未知值静默落库，
+    // 派发侧按 30 天兜底，quarterly / yearly 会被悄悄折成月盘。
+    let count_frequency = match payload.count_frequency.as_deref() {
+        None => None,
+        Some(raw) => match normalize_count_frequency(raw) {
+            Some(v) => Some(v),
+            None => {
+                return ApiResponse::bad_request(
+                    "count_frequency 只支持 daily / weekly / monthly / quarterly / yearly",
+                )
+            }
+        },
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::server_error("rls transaction unavailable");
@@ -419,9 +452,11 @@ pub async fn put_cycle_count_policy(
             return ApiResponse::server_error("建立事务作用域失败");
         }
     };
+    // 选择的行必须与 GET / read_cycle_policy 完全同序，否则页面显示的是 A 行、
+    // UPDATE 改的却是 B 行，保存后回读也不是被改的那行。
     let existing: Option<Uuid> = match sqlx::query_scalar(only_own_schema_query!(
         "wms",
-        "SELECT id FROM wms.cycle_count_configs WHERE tenant_id = $1::uuid AND deleted_at IS NULL ORDER BY is_active DESC, created_at LIMIT 1"
+        "SELECT id FROM wms.cycle_count_configs WHERE tenant_id = $1::uuid AND deleted_at IS NULL ORDER BY is_active DESC, priority_level, created_at, id LIMIT 1"
     ))
     .bind(tenant)
     .fetch_optional(&mut scope)
@@ -454,14 +489,32 @@ pub async fn put_cycle_count_policy(
             UPDATE wms.cycle_count_configs SET
                 count_frequency = COALESCE($2, count_frequency),
                 priority_level = COALESCE($3, priority_level),
-                material_category = COALESCE($4, material_category),
+                -- 传空串表示清空类别；不传（NULL）才保留原值。
+                material_category = CASE
+                    WHEN $4::text IS NULL THEN material_category
+                    ELSE NULLIF(btrim($4::text), '')
+                END,
                 is_active = COALESCE($5, is_active),
+                -- 改频率必须同步下次盘点日期：派发侧只按 next_count_date 取待盘点配置，
+                -- 不同步会让「改成 daily」之后仍按旧的 30 天后才盘点。
+                next_count_date = CASE
+                    WHEN $2::text IS NULL
+                         OR lower($2::text) = lower(COALESCE(count_frequency, ''))
+                        THEN next_count_date
+                    ELSE NOW() + CASE lower($2::text)
+                                     WHEN 'daily' THEN interval '1 day'
+                                     WHEN 'weekly' THEN interval '7 days'
+                                     WHEN 'quarterly' THEN interval '90 days'
+                                     WHEN 'yearly' THEN interval '365 days'
+                                     ELSE interval '30 days'
+                                 END
+                END,
                 updated_at = NOW()
             WHERE id = $1 AND tenant_id = $6::uuid AND deleted_at IS NULL
             "#
         ))
         .bind(id)
-        .bind(payload.count_frequency.clone())
+        .bind(count_frequency.clone())
         .bind(payload.priority_level.clone())
         .bind(payload.material_category.clone())
         .bind(payload.is_active)
@@ -489,9 +542,20 @@ pub async fn put_cycle_count_policy(
             .bind(Uuid::new_v4())
             .bind(tenant)
             .bind(warehouse_id)
-            .bind(payload.count_frequency.unwrap_or_else(|| "monthly".into()))
+            .bind(
+                count_frequency
+                    .clone()
+                    .unwrap_or_else(|| "monthly".into()),
+            )
             .bind(payload.priority_level.unwrap_or_else(|| "normal".into()))
-            .bind(payload.material_category)
+            .bind(
+                payload
+                    .material_category
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string),
+            )
             .bind(payload.is_active.unwrap_or(true))
             .execute(&mut scope)
             .await
@@ -581,53 +645,11 @@ pub async fn get_slotting_policy(
             return ApiResponse::server_error("建立事务作用域失败");
         }
     };
-    let warehouse_available: bool = match sqlx::query_scalar::<_, bool>(only_own_schema_query!(
-        "wms",
-        "SELECT EXISTS (SELECT 1 FROM wms.warehouses WHERE tenant_id = $1::uuid AND deleted_at IS NULL)"
-    ))
-    .bind(tenant)
-    .fetch_one(&mut scope)
-    .await
-    {
-        Ok(v) => v,
-        Err(e) => {
-            tracing::error!("查询仓库是否存在失败: {}", e);
-            return ApiResponse::server_error("查询仓库是否存在失败");
-        }
-    };
-    let row = sqlx::query(only_own_schema_query!(
-        "wms",
-        r#"
-        SELECT rule_type, priority, is_active
-        FROM wms.slotting_rules
-        WHERE tenant_id = $1::uuid AND deleted_at IS NULL
-        ORDER BY priority, created_at
-        LIMIT 1
-        "#
-    ))
-    .bind(tenant)
-    .fetch_optional(&mut scope)
-    .await;
-    match row {
-        Ok(Some(r)) => ApiResponse::success(
-            SlottingPolicyView {
-                rule_type: r
-                    .try_get("rule_type")
-                    .unwrap_or_else(|_| "velocity_class".into()),
-                priority: r.try_get("priority").unwrap_or(10),
-                is_active: r.try_get("is_active").unwrap_or(true),
-                warehouse_available: true,
-                configured: true,
-            },
-            "上架规则",
-        ),
-        Ok(None) => ApiResponse::success(
-            SlottingPolicyView {
-                warehouse_available,
-                ..default_slotting_policy()
-            },
-            "尚未配置上架规则",
-        ),
+    // 与 PUT 后的回读共用同一读取函数：原来这里硬写 warehouse_available: true，
+    // 而有规则但已无仓库时 PUT 回读会给 false，同一条数据两个 GET 两个答案。
+    match read_slotting_policy(&mut scope, tenant).await {
+        Ok(view) if view.configured => ApiResponse::success(view, "上架规则"),
+        Ok(view) => ApiResponse::success(view, "尚未配置上架规则"),
         Err(e) => {
             tracing::error!("读取上架规则失败: {}", e);
             ApiResponse::server_error("读取上架规则失败")
@@ -904,26 +926,6 @@ pub async fn put_picking_sequence(
             ApiResponse::server_error("保存拣货顺序策略失败")
         }
     }
-}
-
-/// 读取租户的出库拣货顺序策略（供出库分配复用）；无配置时按有效期优先。
-pub async fn load_pick_strategy(txn: &mut sqlx::PgConnection, tenant: Uuid) -> String {
-    let row = sqlx::query_scalar::<_, String>(only_own_schema_query!(
-        "wms",
-        "SELECT pick_strategy FROM wms.picking_policy WHERE tenant_id = $1::uuid AND deleted_at IS NULL LIMIT 1"
-    ))
-    .bind(tenant)
-    .fetch_optional(&mut *txn)
-    .await;
-    row.ok()
-        .flatten()
-        .filter(|s| {
-            matches!(
-                s.as_str(),
-                PICK_STRATEGY_EXPIRY_FIRST | PICK_STRATEGY_FIFO | PICK_STRATEGY_LIFO
-            )
-        })
-        .unwrap_or_else(|| PICK_STRATEGY_EXPIRY_FIRST.to_string())
 }
 
 // ---------------------------------------------------------------------------
