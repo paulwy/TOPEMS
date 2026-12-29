@@ -55,8 +55,9 @@ HOST_FALLBACK = {
     "WS09": ["admin@192.168.130.3"],
     "WS10": ["admin@192.168.130.4"],
 }
-# WS01/WS06/WS08/WS09 的 sshd 仍是密码认证、且裸 wsl.exe 在它们的 shell 里不可用，
-# 统一走 pspw（sshpass + wsl.exe 全路径 + stdin）。WS03/WS07 走公钥。
+# WS01/WS06/WS08/WS09 的裸 wsl.exe 在它们的默认 shell 里不可用，统一走 pspw 通道
+# （wsl.exe 全路径 + stdin）。通道内是「公钥优先、口令回落」：2026-12-29 起这四台授权面
+# 都含 ws-pool，常态走公钥，只有钥匙失效才 sshpass。WS03/WS07 走 wsl 通道。
 def _load_ssh_pw():
     """sshpass 密码来源：/etc/topems/ssh-pw（root:root 600）优先，其次环境变量。
     2026-12-25 入库前移除明文硬编码，改用受控文件。"""
@@ -80,6 +81,30 @@ def _load_ssh_pw():
 
 
 SSH_PW = _load_ssh_pw()
+
+
+def _keyfirst_pw(inner, target, payload=None, timeout=180):
+    """公钥优先、口令回落（2026-12-29）。
+
+    WS01/WS06/WS08/WS09 的授权面都已含 ws-pool，常态应走公钥；
+    只有授权文件被改坏、钥匙失效时才回落到 sshpass，保证巡检仍能取证。
+    与 ssh-key-baseline.sh / systemd-drift.sh 的 pspw 分支同口径。
+    payload 传 bytes 时返回值也是 bytes。
+    """
+    key_cmd = ["ssh", "-i", SSH_KEY, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+               "-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=15", target, inner]
+    r = subprocess.run(key_cmd, input=payload, capture_output=True, timeout=timeout)
+    err = r.stderr or b""
+    if isinstance(err, str):
+        err = err.encode()
+    if r.returncode == 255 and b"Permission denied" in err and SSH_PW:
+        pw_cmd = ["sshpass", "-p", SSH_PW, "ssh", "-o", "StrictHostKeyChecking=no",
+                  "-o", "PreferredAuthentications=password", "-o", "ConnectTimeout=15",
+                  target, inner]
+        r = subprocess.run(pw_cmd, input=payload, capture_output=True, timeout=timeout)
+    return r
+
+
 KNOWN_UNMONITORED = set()
 # sccache 缓存上限（对齐 SCCACHE_CACHE_SIZE），超过 90% 开始淘汰旧分片
 # 各宿主实际生效的 SCCACHE_CACHE_SIZE（2026-12-17 统一后）
@@ -311,14 +336,12 @@ def run_remote(kind, target, distro, script):
                "-o", "ConnectTimeout=15", target, inner]
         return subprocess.run(cmd, input=s, capture_output=True, text=True, timeout=180)
     if kind == "pspw":
-        # 密码认证 + wsl.exe 全路径：这三台没装公钥，且裸 wsl.exe 在其默认 shell 里不可用
+        # 钥匙优先、口令回落（2026-12-29）：这四台授权面都含 ws-pool，常态走公钥；
+        # 裸 wsl.exe 在其默认 shell 里不可用，所以 inner 仍用 wsl.exe 全路径。
         inner = '"C:\\Program Files\\WSL\\wsl.exe" -d %s -u root -- bash -s' % distro
-        cmd = ["sshpass", "-p", SSH_PW, "ssh", "-o", "StrictHostKeyChecking=no",
-               "-o", "PreferredAuthentications=password", "-o", "ConnectTimeout=15",
-               target, inner]
-        r = subprocess.run(cmd, input=s.encode(), capture_output=True, timeout=180)
+        r = _keyfirst_pw(inner, target, s.encode(), 180)
         return subprocess.CompletedProcess(
-            cmd, r.returncode,
+            ["ssh", target], r.returncode,
             (r.stdout or b"").decode("utf-8", "replace"),
             (r.stderr or b"").decode("utf-8", "replace"))
     # ps: Windows 宿主，SSH 进 Windows 后拉起 WSL，脚本走 stdin
@@ -363,16 +386,20 @@ def host_session(kind, target):
         cmd = [_ps if os.path.exists(_ps) else "powershell.exe",
                "-NoProfile", "-NonInteractive", "-EncodedCommand", SESS_B64]
     elif kind == "pspw":
-        cmd = ["sshpass", "-p", SSH_PW, "ssh", "-o", "StrictHostKeyChecking=no",
-               "-o", "PreferredAuthentications=password", "-o", "ConnectTimeout=10",
-               target, tail]
+        # 钥匙优先、口令回落（同 run_remote）
+        try:
+            r = _keyfirst_pw(tail, target, None, 40)
+        except Exception:
+            return None
+        cmd = ["ssh", target]
     else:
         cmd = ["ssh", "-i", SSH_KEY, "-o", "StrictHostKeyChecking=no", "-o", "BatchMode=yes",
                "-o", "ConnectTimeout=10", target, tail]
-    try:
-        r = subprocess.run(cmd, capture_output=True, timeout=25)
-    except Exception:
-        return None
+    if kind != "pspw":
+        try:
+            r = subprocess.run(cmd, capture_output=True, timeout=25)
+        except Exception:
+            return None
     out = (r.stdout or b"").decode("utf-8", "replace") if isinstance(r.stdout, bytes) else (r.stdout or "")
     m = re.search(r"SESSION wslhost=(\d+) sleepers=(\d+) svc_handles=(\d+)", out)
     if not m:
@@ -418,11 +445,13 @@ fi
                "-o", "ConnectTimeout=15", target, inner]
         r = subprocess.run(cmd, input=script, capture_output=True, text=True, timeout=120)
     elif kind == "pspw":
+        # 钥匙优先、口令回落（同 run_remote）
         inner = '"C:\\Program Files\\WSL\\wsl.exe" -d %s -u root -- bash -s' % distro
-        cmd = ["sshpass", "-p", SSH_PW, "ssh", "-o", "StrictHostKeyChecking=no",
-               "-o", "PreferredAuthentications=password", "-o", "ConnectTimeout=15",
-               target, inner]
-        r = subprocess.run(cmd, input=script, capture_output=True, text=True, timeout=120)
+        r = _keyfirst_pw(inner, target, script.encode(), 120)
+        r = subprocess.CompletedProcess(
+            ["ssh", target], r.returncode,
+            (r.stdout or b"").decode("utf-8", "replace"),
+            (r.stderr or b"").decode("utf-8", "replace"))
     else:
         inner = 'wsl.exe -d %s -u root -- bash -s' % distro
         cmd = ["ssh", "-i", SSH_KEY, "-o", "StrictHostKeyChecking=no", "-o", "BatchMode=yes",
