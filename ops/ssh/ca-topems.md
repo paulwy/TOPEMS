@@ -72,6 +72,14 @@ sshd: Accepted publickey for admin from 192.168.100.104 port 61158 ssh2: ED25519
 - **吊销 CA**：从 `ca_topems.pub` 删行，立即生效（无需重启）。
 - **吊销单张证书**：当前只有 8h TTL 兜底（无 KRL），故 TTL 就是吊销窗口。
 
+- **换 CA（整把替换）**：换 CA 和「基线认为哪把 CA 对」是同一个变更的两半，**必须在同一个 PR 里**完成前三项，否则八台巡检恒报 `CA_DRIFT`：
+  1. `ops/ssh/ca-topems.pub` 换成新公钥——尽量直接落宿主原字节，避免 LF/CRLF 差异造成同钥不同 sha；
+  2. `ops/runner/ssh-key-baseline.sh` 的 `CA_FP` 默认值换成新公钥指纹（`ssh-keygen -lf` 的 `SHA256:…`）；
+  3. `ops/runner/systemd-manifest.tsv` 回填脚本新 sha（脚本一改 sha 必变）与 `ca_topems.pub` 那行的宿主 sha；
+  4. 分发后 WS03 重启 sshd（Windows 无 reload），再八台 `systemd-drift.sh --local` + 全量 `ssh-key-baseline.sh` 复验，期望 `drift=0`、`ca_ok=8 ca_bad=0`。
+  两个方向都不静默放行，这是有意设计：只改宿主 pub 不改 `CA_FP` → `CA_DRIFT`（期望值过期）；只改 `CA_FP` 不改宿主 pub → `CA_DRIFT`（宿主没换）。
+  2026-12-29 第一次换 CA（`ca-topems@ws04` → `ca-topems@xingzhai`）就是只改了 pub、漏了 `CA_FP`，巡检当场报 `ca_bad=1`，按本清单补齐后转 `ca_ok=8`。
+
 ## 七、灰度边界与待拍板
 
 - 灰度范围：**仅 WS03**；其余七台未装 `ca_topems.pub`、未改 `sshd_config`，仍只认共用四把钥。
