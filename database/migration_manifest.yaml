@@ -4405,6 +4405,13 @@ pending_forward_patches:
     effect: "给 pm.projects 建 ck_projects_status_standard（取值集 = svc/pm/src/models/project.rs 的 ProjectStatus::DB_VALUES：draft/pending_approval/active/paused/completed/cancelled/rejected），先 NOT VALID 再 VALIDATE；建约束前把 067/068 旧字面量的残留值按固定映射归一（inactive→paused、archived→cancelled、pending→pending_approval）。同步补 docs/database/status-check-catalog.json 的 pm.projects 条目（从 uncovered 移入约束区）与 status-registry 生成物，值集分类表按 --update-classification 重算。"
     destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；三条 UPDATE 各带 WHERE 限定只改 status 列（生产当前仅 draft 325 行，映射为空）；DROP CONSTRAINT IF EXISTS 后重建同名约束；无其它结构变更。回滚 database/rollback/20261228230453_pm_projects_status_vocabulary.rollback.sql 只 DROP CONSTRAINT IF EXISTS，三条 UPDATE 不可逆（归一后的值保留），回滚后回到「无约束」的迁移前状态。"
     note: "三处状态口径对不上：代码 DB_VALUES 一套、067/068 里 IF EXISTS 才重建的旧字面量一套、库里实际无任何 CHECK 才是一套（种子里 in_progress/planning 能写进去，接口 from_db_str 读回是空）。本迁移以代码词表为唯一来源建约束，并在归一后仍有越界值时 RAISE EXCEPTION 停住（fail-closed，不让约束把脏值截断隐藏）。067/068 属历史文件按不可变性不动。"
+  - version: "20261229093000"
+    file: "database/migrations/20261229093000_wms_inventory_alert_type_vocabulary_backfill.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261209120000）。本机临时 PG18 库实测：按真实策略建 wms.inventory_alert_rules / inventory_alert_records（FORCE RLS + 租户策略）并造 low_stock / reorder / tenant_id 为 NULL 三类存量行，应用两次——第一次 rules low_stock=2 reorder=1、records low_stock=1 reorder=1 全部归一，第二次 0 行（幂等）；无 wms 表的空库应用 rc=0 仅 NOTICE 跳过；rollback 文件 rc=0。生产/预发应用后须回填 ledger_evidence 与 sha384。"
+    effect: "把 wms.inventory_alert_rules 与 wms.inventory_alert_records 里退出词表的 alert_type 归一：low_stock→below_min、reorder→reorder_needed，并刷新 updated_at。不动表结构、不加 CHECK 约束。目的是让策略页（GET/PUT /api/wms/settings/inventory-threshold）对存量行能正常显示与保存，不再出现「下拉空白、改了才被动修好一条、不改就保存 400」。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP；四条 UPDATE 各带 WHERE 限定，只改 alert_type 与 updated_at；词表外未知值只 RAISE WARNING 不改；DO 块开头的 set_config('app.rls_system','on',false) 只作用于本迁移会话，让维护通道能看见 tenant_id 为 NULL 的存量行，不改策略定义。回滚 database/rollback/20261229093000_wms_inventory_alert_type_vocabulary_backfill.rollback.sql 为空操作（映射不可逆，文件内已注明原因）。"
+    note: "#2426 把 alert_type 默认值从 low_stock 改成 below_min 并加了 normalize_choice 取值校验，但存量行没有跟着迁移：老行在页面下拉里显示空白，用户不动就保存会被判 400。该列无 CHECK、也不在 docs/database/status-check-catalog.json 登记范围，旧值不会被任何门禁发现，只能靠本迁移收口。补 CHECK 约束属另一件事（要同步 catalog 与 status-registry 生成物），未混进来。"
 backfilled_legacy_versions:
   # 2026-12-03：历史窗口遗留的 5 个版本（< 当时账本 max、长期 pending、apply-forward 正常模式永不扫描），
   # 由并行会话于 08:06:59–08:07:06 经 --apply-deferred 补投进生产账本（ticket CHG-2026-1203-MIG-BACKLOG）。
