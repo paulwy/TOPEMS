@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T17:08:34.665Z",
+  "generated_at": "2026-12-29T19:38:57.020Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -8228,8 +8228,18 @@
     },
     "mes": {
       "value_count": 60,
-      "occurrences": 229,
+      "occurrences": 230,
       "values": [
+        {
+          "value": "active",
+          "count": 23,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/mes/CapacityPage.tsx:206",
+            "apps/web/src/components/mes/EnergyManagementPage.tsx:512",
+            "apps/web/src/components/mes/MaterialBOMPage.tsx:221"
+          ]
+        },
         {
           "value": "completed",
           "count": 23,
@@ -8248,16 +8258,6 @@
             "apps/web/src/components/mes/MesWorkOrderPage.tsx:451",
             "apps/web/src/components/mes/MesWorkOrderPage.tsx:535",
             "apps/web/src/components/mes/MesWorkOrderPage.tsx:828"
-          ]
-        },
-        {
-          "value": "active",
-          "count": 22,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/mes/CapacityPage.tsx:206",
-            "apps/web/src/components/mes/EnergyManagementPage.tsx:512",
-            "apps/web/src/components/mes/MaterialBOMPage.tsx:221"
           ]
         },
         {
