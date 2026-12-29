@@ -100,7 +100,7 @@ selftest() {
   else
     out=$(TOPEMS_GUARD_SIMULATE_ROOT=1 "$d/demo" --version 2>&1); rc=$?
   fi
-  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q "$MARK"; then ok=$((ok+1)); else fail=$((fail+1)); echo "FAIL root 未被拦：rc=$rc out=$out"; fi
+  if [ "$rc" = 1 ] && [[ "$out" == *"$MARK"* ]]; then ok=$((ok+1)); else fail=$((fail+1)); echo "FAIL root 未被拦：rc=$rc out=$out"; fi
 
   if is_wrapped "$d/demo"; then ok=$((ok+1)); else fail=$((fail+1)); echo "FAIL is_wrapped 判据没命中"; fi
   printf 'plain\n' > "$d/plain"; chmod 755 "$d/plain"
