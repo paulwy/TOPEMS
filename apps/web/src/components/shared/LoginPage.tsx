@@ -232,7 +232,7 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
           // 登录卡是页面里唯一的独立浮层，按 dialog 档，不用卡片面
           boxShadow: 'var(--elevation-dialog)',
           overflow: 'hidden',
-          animation: 'fadeInUp 0.5s ease-out',
+          animation: 'fadeInUp var(--duration-deliberate) ease-out',
         }}
       >
         <Box

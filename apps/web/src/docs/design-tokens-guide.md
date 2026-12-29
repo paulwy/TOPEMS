@@ -388,6 +388,13 @@ CSS module 里不许再写刻度内字号字面量（`scripts/check-design-token
 | `--duration-slow` | `300ms` | 较慢过渡、入场动画 |
 | `--duration-deliberate` | `500ms` | 有意识的动画 |
 | `--duration-skeleton` | `2000ms` | 骨架屏 |
+| `--motion-spin` | `1s` | 循环转圈（`animate-spin`） |
+| `--motion-ping` | `1s` | 扩散点（`animate-ping`） |
+| `--motion-draw` | `1s` | 折线绘制（sparkline） |
+| `--motion-pulse` | `2s` | 呼吸（`animate-pulse`） |
+| `--motion-pulse-slow` | `1.5s` | 状态灯呼吸（`animate-pulse-dot`） |
+| `--motion-shimmer` | `1.5s` | 骨架屏扫光 |
+| `--motion-scan` | `2s` | 扫码线往返 |
 | `--ease-out` | `cubic-bezier(0.16, 1, 0.3, 1)` | 起手快、收尾缓（默认用这个） |
 | `--ease-in-out` | `cubic-bezier(0.65, 0, 0.35, 1)` | 循环动效（呼吸、扫描、状态灯） |
 
@@ -401,14 +408,16 @@ CSS module 里不许再写刻度内字号字面量（`scripts/check-design-token
 与全部 `@keyframes` 统一在 `theme/animations.css` 定义，由 `index.css` 最后引入。
 不要在组件 CSS module 或懒加载样式表里重写同名关键帧或同名工具类，**也不要在 TSX 里用 `<style>` 或
 `sx` 的 `'@keyframes …'` 嵌套就地定义**（第 34 轮已把这 15 处全部清零，测试第 5、6 条守着）。
+`animation` 的时长走 `var(--motion-*)`（循环节奏）或 `var(--duration-*)`（一次性入场/反馈），
+不再写字面量——测试第 7 条按文件登记偏离（第 35 轮，83 处字面量收敛到 7 个令牌）。
 
 | 关键帧 | 用途 | 谁在用 |
 | --- | --- | --- |
-| `spin` | 转圈 | 19 处 `animate-spin` + 8 处 `animation: 'spin …'` |
+| `spin` | 转圈 | 19 处 `animate-spin` + 34 处 `animation: 'spin var(--motion-spin) …'` |
 | `fadeIn` / `fadeInScale` / `fadeInUp` | 入场 | Modal / Drawer、`animate-fade-in-up`、Login / ForgotPassword / MetricCard |
 | `pulse` / `ping` / `pulse-dot` | 呼吸 / 扩散点 / 状态灯 | `animate-pulse`、`animate-ping`、StatusLight、Badge |
 | `shimmer` | 骨架屏扫光 | `SkeletonPrimitives` |
-| `tab-underline` / `tabUnderlineSlide` | 滑动下划线（同内容双名） | `.interactive-tab`、`ui/primitives/Tabs`、`ui/Tabs` |
+| `tabUnderlineSlide` | 滑动下划线（第 35 轮把同内容双名合并为单名） | `.interactive-tab`、`ui/primitives/Tabs`、`ui/Tabs` |
 | `drawLine` / `dot-grow` | 折线绘制 + 端点长出（SVG 属性动画） | `bi/MetricCard` 的 sparkline |
 | `scanLine` | 扫码线往返 | `mobile/MobileScanPage`、`mobile/components/ScannerView` |
 | `ripple-effect` | 点击涟漪 | `common/StatCard` |

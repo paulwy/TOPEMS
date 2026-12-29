@@ -527,7 +527,7 @@ const LimsInstrumentDetailPage: React.FC = () => {
               borderColor: 'info.main',
               borderTopColor: 'cyan.dark',
               borderRadius: '50%',
-              animation: 'spin 1s linear infinite',
+              animation: 'spin var(--motion-spin) linear infinite',
               mx: 'auto',
               mb: 2,
             }}

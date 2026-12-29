@@ -112,7 +112,7 @@ export const Tabs: React.FC<TabsProps> = ({
                   right: 0,
                   height: '2px',
                   backgroundColor: 'var(--accent-primary)',
-                  animation: 'tab-underline var(--duration-base) var(--ease-out) forwards',
+                  animation: 'tabUnderlineSlide var(--duration-base) var(--ease-out) forwards',
                 }}
                 aria-hidden='true'
               />

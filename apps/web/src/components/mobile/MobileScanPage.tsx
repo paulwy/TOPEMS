@@ -312,7 +312,7 @@ const MobileScanPage: React.FC = () => {
                       height: 2,
                       bgcolor: 'primary.main',
                       boxShadow: `0 0 10px ${alpha(theme.palette.info.main, 0.8)}`,
-                      animation: 'scanLine 2s ease-in-out infinite',
+                      animation: 'scanLine var(--motion-scan) ease-in-out infinite',
                     }}
                     className={styles.il6}
                   />

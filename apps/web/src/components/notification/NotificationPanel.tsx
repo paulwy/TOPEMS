@@ -335,7 +335,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
                 borderRadius: 'var(--radius-full)',
                 border: '2px solid var(--border-default)',
                 borderTopColor: theme.palette.primary.dark,
-                animation: 'spin 1s linear infinite',
+                animation: 'spin var(--motion-spin) linear infinite',
               }}
             />
           </div>
