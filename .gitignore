@@ -102,6 +102,14 @@ test-results*.json
 test-latest.json
 junit.xml
 
+# Playwright 视觉基线必须带工程名（`<用例>-<project>-<platform>.png`）。
+# 不带工程名的 `*-darwin.png` 出自「用没声明 projects 的 playwright.config.api.ts 跑
+# e2e/ui 用例」，是 macOS 本地产物而非基线；`git add -A` 不该把它们带进仓库。
+# 已验证的工程名逐个放行：chromium、mobile-iphone（见 apps/web/playwright.config.ts）。
+apps/web/e2e/**/*-darwin.png
+!apps/web/e2e/**/*-chromium-darwin.png
+!apps/web/e2e/**/*-mobile-iphone-darwin.png
+
 # Performance test results
 **/*-performance-report.json
 **/performance-report.json
