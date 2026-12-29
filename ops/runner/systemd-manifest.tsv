@@ -21,7 +21,7 @@ runner-health.service	all	a66e0fe975ce9b13f26839d4281aea40aa2ee6c3f2cac7472c39ed
 runner-health.timer	all	536ce5c3ff4573147bfb676dbc47937a3d10d4e7985dba4ebde8de59ee523d4b	ops/runner/runner-health.timer
 runner-lane-guard.service	WS01,WS03,WS06,WS07,WS08,WS09,WS10	8d75d593ba057fc32b892f8b519fe73292bf876851afeba702c8367e992d67ff	ops/runner/runner-lane-guard.service
 runner-lane-guard.timer	WS01,WS03,WS06,WS07,WS08,WS09,WS10	0852fa9be26e50e351a2e5dce1857495b62609527680aefbfe5c01d459d99274	ops/runner/runner-lane-guard.timer
-sccache-guard.service	all	a262c84307cc1c73012f6684eb2769590730730a4c2b09b6943b103b2feb5587	ops/runner/sccache-guard.service
+sccache-guard.service	all	4749da82af27fdb41696eb70e5c5072329e4d1387093df1bf484b333891ae8bf	ops/runner/sccache-guard.service
 sccache-guard.timer	all	630603fd8c64f763fcb08500a097b738d920b4c6fbad8d5e9eaada8e73c9437e	ops/runner/sccache-guard.timer
 tool-perm-guard.service	all	3dff3f806e41b992fb1df4e9bcbaf725231ccfc82cbd1c0651382b5c9c006123	ops/runner/tool-perm-guard.service
 tool-perm-guard.timer	all	d29cdfb87d01e685357495d94020b7ab56771c2b05ca5df21d81852a8d66aacb	ops/runner/tool-perm-guard.timer
