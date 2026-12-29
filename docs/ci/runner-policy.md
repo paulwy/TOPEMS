@@ -498,9 +498,11 @@ PY
 
 - 背景：§5.9 只看目录大小；80G 顶满属稳态淘汰，无法回答「该不该扩」。
 - 实测（2026-12-29 09:2x，8 台 server 在跑）：WS01 96.77%、WS03 97.79%、WS04 99.55%、WS06 92.86%、WS07 92.16%、WS08 98.12%、WS09 94.16%、WS10 100.00%，目录 31–80G。
-- 规则：命中率 <95% 连续 3 轮 → 该台上限 80G→120G（只升不降；降值须 owner 单独拍板）。改 `/etc/topems/sccache-guard.env` 必须同 PR 更新 `systemd-manifest.tsv` 期望 sha，并在各宿主分发后 `systemd-drift.sh --local` 复验 `drift=0`。
+- 规则：命中率 <95% 连续 3 轮 → 该台上限 80G→120G（只升不降；降值须 owner 单独拍板）。阈值数字的唯一来源是脚本常量 `SCCACHE_HIT_MIN`（`ops/runner/runner-fleet-check.py`），本文只记口径，不再维护第二份数字。
+- 清单回填分两种情形，别混：①改 `sccache-guard.sh` 的**脚本默认值** → 受管脚本，必须同 PR 回填 `systemd-manifest.tsv` 第 74 行期望 sha，分发后 `systemd-drift.sh --local` 复验 `drift=0`；②只改某台宿主 `/etc/topems/sccache-guard.env` 的 env 覆盖值 → 属宿主侧口径，**不进清单**（清单里没有 `/etc/topems/*.env` 行，硬回填只会把第 74 行改漂）。
 - 迁移缓存目录**不做**：`sccache-guard.service` 注释已写明「迁移等于把 30–80G 热缓存作废、给所有 Rust job 换成冷编译」；且 WS01/03/06/08 根盘余 790–893G，扩容成本近乎零。
-- 采样实现：`ops/runner/runner-fleet-check.py` 新增 `SCH|` 行，只读；server 不在跑就记「未取到」且不拉起新 server。
+- 采样实现：`ops/runner/runner-fleet-check.py` 新增 `SCH|` 行，只读；先 `pgrep -c -u tykj sccache` 判 server 在跑，不在跑就记「未取到」且不拉起新 server（`show-stats` 会顺带起 server）。解析侧要求 `SCH|` 至少 4 列，列不足单独告警。
+- 「连续 3 轮」计数落 `/var/tmp/.fleet-sccache-hit.json`（带 `updated_at`）；本轮采不到（server 未跑/解析失败）一律清零该台计数 —— 掉线两轮、第三轮回到 92% 不应被判成「连续 3 轮」。
 
 ## 11. 2026-12-29 owner 拍板：lane-1 不扩容，触发线 p95 > 180s 连续 3 轮
 
