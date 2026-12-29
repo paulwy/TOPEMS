@@ -8,8 +8,9 @@
 //! - 数据质量规则验证
 //! - 重复检测洞察（conflict detection 的等价能力）
 //!
-//! 这些测试直接调用 handler 函数，使用内存存储（LazyLock），
-//! 无需数据库或外部服务，属于"单元级集成测试"。
+//! 这些测试直接调用 handler 函数，但**接真表**（`make_test_state()` 读 `TEST_DATABASE_URL`
+//! 建 PgPool，quality_v51 handler 实际访问 `master_data.mdm_quality_rules` 等表），
+//! 因此文件名必须以 `_db_tests` 结尾，不能按「纯单测」处理。
 //!
 //! **文件名契约（2026-12-24）**：本文件的名字必须以 `_db_tests` 结尾。`ci-heavy.yml` 的
 //! `Rust Tests` 分两段跑：`Initialize test schema` 之前先用 `cargo nextest run -E "not test(/_db_tests/)"`
