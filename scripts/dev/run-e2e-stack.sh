@@ -51,13 +51,56 @@ seed_e2e_account() {
   if [ "${db:-}" = "topems_prod" ] && [ "${E2E_ALLOW_PROD:-0}" != "1" ]; then
     die "拒绝向生产库 ${db} 种子 e2e 账号（会复制 admin 凭据）。改用测试库，或显式设置 E2E_ALLOW_PROD=1"
   fi
-  info "种子 e2e 账号 test_admin（复制 admin 凭据哈希）..."
-  PGPASSWORD="$pw" psql -h "${host:-127.0.0.1}" -U topems_app -d "${db:-topems}" -q -c \
-    "INSERT INTO iam.users (username,email,password_hash,full_name,role_id,status,email_verified,is_superuser)
-     SELECT 'test_admin','test_admin@test.local',password_hash,'E2E 管理员',role_id,'active',true,true
-     FROM iam.users WHERE username='admin'
-     ON CONFLICT (username) DO UPDATE SET password_hash=(SELECT password_hash FROM iam.users WHERE username='admin'), status='active', is_superuser=true;" \
-    >/dev/null 2>&1 && ok "test_admin 就绪" || warn "test_admin 种子失败（可能表不存在）——smoke 将走 admin"
+  # 部分数据流 spec（scm/srm/pm/gis/finance）用 admin + 固定开发口令真登录；dev 库里
+  # admin 的口令与 E2E_PASS 不一致时，这些用例在登录阶段就红。默认同步（仅非生产库），
+  # 想保留库里原口令时显式 E2E_SYNC_ADMIN=0。
+  if [ "${E2E_SYNC_ADMIN:-1}" = "1" ] && [ -n "${E2E_PASS:-}" ]; then
+    local ahash
+    ahash=$(python3 -c "import bcrypt,sys;print(bcrypt.hashpw(sys.argv[1].encode(),bcrypt.gensalt(10)).decode())" "$E2E_PASS" 2>/dev/null || true)
+    if [ -z "$ahash" ]; then
+      warn "未装 python bcrypt，跳过 admin 口令同步（固定开发口令类 spec 仍会红）"
+    else
+      PGPASSWORD="$pw" psql -h "${host:-127.0.0.1}" -U topems_app -d "${db:-topems}" -q -v ON_ERROR_STOP=1 \
+        -c "UPDATE iam.users SET password_hash='${ahash}' WHERE username='admin' AND deleted_at IS NULL;" >/dev/null 2>&1 \
+        && ok "admin 口令已同步为 E2E_PASS（dev 专用，E2E_SYNC_ADMIN=0 可关）" \
+        || warn "admin 口令同步失败"
+    fi
+  fi
+
+  info "种子 e2e 账号 test_admin / employee（复制 admin 凭据哈希 + 租户成员关系）..."
+  # 三处 schema 漂移是这里踩过的坑，改动前先看：
+  #   1) 部署库 iam.users 没有 role_id 列（权限走 core_* 关联表；canonical
+  #      database/init/06_iam_schema.sql 仍保留该列，属 init↔部署库的 schema 漂移，
+  #      这里只写部署库真实存在的列，不依赖它）；
+  #   2) iam.users.username 没有唯一约束，不能 ON CONFLICT (username)，只能 DELETE + INSERT；
+  #   3) core_tenant_users 是 FORCE RLS，必须在一个事务里先 set_config('app.rls_system','on',true)
+  #      才写得到；同时**超管也要有成员行**，否则 shared-auth 的 ensure_superuser_tenant_membership
+  #      会判定「无权访问该租户」返 403（b3-list-render 等 spec 用 test_admin 正是踩这个）。
+  local tenant="${DEFAULT_TENANT_ID:-00000000-0000-0000-0000-000000000001}"
+  PGPASSWORD="$pw" psql -h "${host:-127.0.0.1}" -U topems_app -d "${db:-topems}" -q -v ON_ERROR_STOP=1 \
+    -v tenant="$tenant" <<'SQL' >/dev/null 2>&1 \
+    && ok "e2e 账号就绪（test_admin=超管 / employee=普通成员，密码同 admin）" \
+    || warn "e2e 账号种子失败（admin 不存在或表结构变更）——b3/iam 类 spec 会失败"
+BEGIN;
+SELECT set_config('app.rls_system','on',true);
+-- 先删成员行再删用户：core_tenant_users.user_id 外键若不带级联，顺序反了会因外键约束整段回滚
+DELETE FROM public.core_tenant_users
+ WHERE user_id IN (SELECT id FROM iam.users WHERE username IN ('test_admin','employee'));
+DELETE FROM iam.users WHERE username = 'test_admin';
+INSERT INTO iam.users (username,email,password_hash,full_name,status,email_verified,is_superuser)
+SELECT 'test_admin','test_admin@test.local',password_hash,'E2E 管理员','active',true,true
+  FROM iam.users WHERE username='admin' AND deleted_at IS NULL;
+DELETE FROM iam.users WHERE username = 'employee';
+INSERT INTO iam.users (username,email,password_hash,full_name,status,email_verified,is_superuser)
+SELECT 'employee','employee@test.local',password_hash,'E2E 普通员工','active',true,false
+  FROM iam.users WHERE username='admin' AND deleted_at IS NULL;
+INSERT INTO public.core_tenant_users (tenant_id,user_id,email,role,status)
+SELECT :'tenant', u.id, u.email,
+       CASE WHEN u.username='test_admin' THEN 'owner' ELSE 'member' END, 'active'
+  FROM iam.users u
+ WHERE u.username IN ('test_admin','employee') AND u.deleted_at IS NULL;
+COMMIT;
+SQL
 }
 
 wait_health() {

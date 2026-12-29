@@ -662,7 +662,7 @@ const VoucherCreatePage: React.FC = () => {
                               sx={{
                                 color: 'error.main',
                                 mr: 0.5,
-                                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                                fontSize: designTokens.typography.fontSize.sm,
                               }}
                             >
                               ¥
@@ -695,7 +695,7 @@ const VoucherCreatePage: React.FC = () => {
                               sx={{
                                 color: 'success.700',
                                 mr: 0.5,
-                                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                                fontSize: designTokens.typography.fontSize.sm,
                               }}
                             >
                               ¥

@@ -24,7 +24,8 @@ test.describe('首页组件测试', () => {
     await page.waitForLoadState('domcontentloaded');
 
     await expect(page.locator('text=工作台').first()).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('text=概览')).toBeVisible();
+    // 「概览」同时出现在段落文案里（系统概览、概览…），用 tab 角色收敛到唯一元素
+    await expect(page.getByRole('tab', { name: '概览' }).first()).toBeVisible();
     await expect(page.locator('text=模块状态').first()).toBeVisible();
     await expect(page.locator('text=实时告警').first()).toBeVisible();
     await expect(page.locator('text=待办任务').first()).toBeVisible();
@@ -37,8 +38,8 @@ test.describe('首页组件测试', () => {
     await page.goto('/dashboard');
     await page.waitForLoadState('domcontentloaded');
 
-    await expect(page.locator('text=系统健康')).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('text=服务状态监控')).toBeVisible();
+    // V3 首页把旧「服务状态监控」卡片并入「系统健康」区块，旧文案已不存在
+    await expect(page.locator('text=系统健康').first()).toBeVisible({ timeout: 10000 });
 
     const refreshButton = page.locator('[data-testid="service-refresh-button"]');
     if (await refreshButton.isVisible().catch(() => false)) {
@@ -85,10 +86,11 @@ test.describe('导航组件测试', () => {
     await page.goto('/dashboard');
     await page.waitForLoadState('domcontentloaded');
 
-    await expect(page.locator('text=首页')).toBeVisible();
-    await expect(page.locator('text=制造执行')).toBeVisible();
-    await expect(page.locator('text=人力资源')).toBeVisible();
-    await expect(page.locator('text=客户管理')).toBeVisible();
+    // V3 壳：一级模块是 SideRail 里的 nav 按钮，旧扁平顶栏标签（制造执行/客户管理）已不在
+    const nav = page.getByRole('navigation', { name: /主导航|Main navigation/ });
+    for (const name of ['首页', '生产制造', '供应链', '财务', '人力资源', '质量', '平台管理']) {
+      await expect(nav.getByRole('button', { name, exact: true }).first()).toBeVisible();
+    }
 
     await page.close();
   });
@@ -98,9 +100,27 @@ test.describe('导航组件测试', () => {
     await page.goto('/dashboard');
     await page.waitForLoadState('domcontentloaded');
 
-    await page.click('text=人力资源');
-    await expect(page.locator('text=员工管理')).toBeVisible();
-    await expect(page.locator('text=组织架构')).toBeVisible();
+    const nav = page.getByRole('navigation', { name: /主导航|Main navigation/ });
+    // V3 侧栏是两级折叠：模块 → 子分组（带「展开」按钮）→ 叶子菜单
+    await nav.getByRole('button', { name: '人力资源', exact: true }).first().click();
+    for (let i = 0; i < 3; i += 1) {
+      if (
+        await nav
+          .getByRole('button', { name: '员工管理', exact: true })
+          .first()
+          .isVisible()
+          .catch(() => false)
+      ) {
+        break;
+      }
+      const expander = nav.getByRole('button', { name: /展开$/ }).first();
+      if (!(await expander.isVisible().catch(() => false))) break;
+      await expander.click().catch(() => {});
+      await page.waitForTimeout(400);
+    }
+    await expect(nav.getByRole('button', { name: '员工管理', exact: true }).first()).toBeVisible({
+      timeout: 10000,
+    });
 
     await page.close();
   });
@@ -110,9 +130,12 @@ test.describe('导航组件测试', () => {
     await page.goto('/dashboard');
     await page.waitForLoadState('domcontentloaded');
 
-    await page.click('text=制造执行');
-    await page.click('text=生产订单');
-    await expect(page).toHaveURL(/\/mes\/production-orders/);
+    const nav = page.getByRole('navigation', { name: /主导航|Main navigation/ });
+    await nav.getByRole('button', { name: '生产制造', exact: true }).first().click();
+    // 展开「制造执行」子分组后叶子菜单才可见
+    await nav.getByRole('button', { name: '制造执行 展开' }).first().click();
+    await nav.getByRole('button', { name: '生产订单', exact: true }).first().click();
+    await expect(page).toHaveURL(/\/mes\/production-orders/, { timeout: 15000 });
 
     await page.close();
   });

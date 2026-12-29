@@ -103,7 +103,7 @@ const EhsCheckPage: React.FC = () => {
                   variant='body2'
                   sx={{
                     color: 'slate.600',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {t('ehs.ehs_check_page.plan') || i18n.t('pages.ehs_check_page.k0')}
@@ -139,7 +139,7 @@ const EhsCheckPage: React.FC = () => {
                   variant='body2'
                   sx={{
                     color: 'slate.600',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {t('ehs.ehs_check_page.active') || i18n.t('pages.ehs_check_page.k1')}
@@ -175,7 +175,7 @@ const EhsCheckPage: React.FC = () => {
                   variant='body2'
                   sx={{
                     color: 'slate.600',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {t('ehs.ehs_check_page.in_progress') || i18n.t('pages.ehs_check_page.k2')}

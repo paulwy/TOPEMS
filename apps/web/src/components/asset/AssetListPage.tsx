@@ -213,7 +213,7 @@ export const AssetListPage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'text.secondary',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {t('asset:assetlist.stat_total')}
@@ -249,7 +249,7 @@ export const AssetListPage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'text.secondary',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {t('asset:assetlist.stat_active')}
@@ -285,7 +285,7 @@ export const AssetListPage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'text.secondary',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {t('asset:assetlist.stat_maintenance')}
@@ -321,7 +321,7 @@ export const AssetListPage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'text.secondary',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {t('asset:assetlist.stat_total_value')}

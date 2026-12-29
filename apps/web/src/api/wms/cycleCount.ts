@@ -15,18 +15,22 @@
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
 
+type CycleCountFrequency = 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly';
+
 interface CycleCountConfig {
   id: string;
-  warehouse_id: string;
+  /** 后端模型按 Option 解码（表上可空），历史脏行可能为空 */
+  warehouse_id?: string;
   warehouse_name?: string;
   location_id?: string;
   location_name?: string;
   material_category?: string;
-  count_frequency: 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly';
-  priority_level?: number;
+  count_frequency?: CycleCountFrequency;
+  /** 库里是 text（low / normal / medium / high / critical） */
+  priority_level?: string;
   last_count_date?: string;
   next_count_date?: string;
-  is_active: boolean;
+  is_active?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -35,16 +39,18 @@ interface CreateCycleCountConfigRequest {
   warehouse_id: string;
   location_id?: string;
   material_category?: string;
-  count_frequency: 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly';
-  priority_level?: number;
+  count_frequency: CycleCountFrequency;
+  /** 后端同时接受字符串与数字 */
+  priority_level?: string | number;
 }
 
+/** PUT 支持只传要改的字段，未传的沿用原值 */
 interface UpdateCycleCountConfigRequest {
   warehouse_id?: string;
   location_id?: string;
   material_category?: string;
-  count_frequency?: 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly';
-  priority_level?: number;
+  count_frequency?: CycleCountFrequency;
+  priority_level?: string | number;
   is_active?: boolean;
 }
 
@@ -97,7 +103,7 @@ export const cycleCountApi = {
     return apiClient.wms.put(`/cycle-counts/${id}`, data);
   },
 
-  deleteConfig: async (id: string): Promise<ApiResponse<boolean>> => {
+  deleteConfig: async (id: string): Promise<ApiResponse<string>> => {
     return apiClient.wms.delete(`/cycle-counts/${id}`);
   },
 
@@ -106,6 +112,7 @@ export const cycleCountApi = {
   ): Promise<
     ApiResponse<{
       stock_take_id: string;
+      stock_take_number: string;
       message: string;
     }>
   > => {
@@ -115,6 +122,14 @@ export const cycleCountApi = {
   generateAll: async (): Promise<
     ApiResponse<{
       generated_count: number;
+      results: Array<{
+        config_id: string;
+        stock_take_id: string;
+        stock_take_number: string;
+      }>;
+      /** 已有未完成盘点单 / 未绑定仓库 / 建单失败等跳过原因 */
+      skipped_count: number;
+      skipped: Array<{ config_id: string; reason: string }>;
       message: string;
     }>
   > => {

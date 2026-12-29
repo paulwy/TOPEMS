@@ -371,7 +371,7 @@ export const AiModelSettingsPage: React.FC = () => {
                         borderRadius: 'var(--radius-lg, 12px)',
                         borderColor: selectedModel?.id === model.id ? 'primary.main' : 'divider',
                         cursor: 'pointer',
-                        transition: 'all 0.2s',
+                        transition: 'all var(--duration-normal)',
                         '&:hover': {
                           boxShadow: 'var(--elevation-card-hover)',
                         },

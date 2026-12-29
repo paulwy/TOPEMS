@@ -243,7 +243,7 @@ const LimsTaskDetailPage: React.FC = () => {
               sx={{
                 display: 'flex',
                 justifyContent: 'space-between',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               <span style={{ color: theme.palette.grey[600] }}>
@@ -266,14 +266,14 @@ const LimsTaskDetailPage: React.FC = () => {
                   height: '100%',
                   background: `linear-gradient(to right, ${theme.palette.purple[500]}, ${theme.palette.pink[500]})`,
                   width: `${progressPercent}%`,
-                  transition: 'all 0.3s',
+                  transition: 'all var(--duration-slow)',
                 }}
               />
             </Box>
             <Box sx={{ textAlign: 'center' }}>
               <Typography
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['1.875rem'],
+                  fontSize: designTokens.typography.fontSize['3xl'],
                   fontWeight: 700,
                   color: 'secondary.main',
                 }}
@@ -312,7 +312,7 @@ const LimsTaskDetailPage: React.FC = () => {
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                          fontSize: designTokens.typography.fontSize.sm,
                           fontWeight: 500,
                           bgcolor: isCompleted ? 'success.dark' : 'grey.400',
                           color: isCompleted ? 'var(--color-primary-foreground)' : 'grey.600',
@@ -323,7 +323,7 @@ const LimsTaskDetailPage: React.FC = () => {
                       <Typography
                         sx={{
                           color: isCompleted ? 'success.700' : 'grey.600',
-                          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                          fontSize: designTokens.typography.fontSize.sm,
                         }}
                       >
                         {step.name}
@@ -606,7 +606,7 @@ const LimsTaskDetailPage: React.FC = () => {
               }}
             >
               <AlertCircle sx={{ width: 20, height: 20 }} />
-              <span style={{ fontSize: designTokens.typography.fontSize.scale['0.875rem'] }}>
+              <span style={{ fontSize: designTokens.typography.fontSize.sm }}>
                 {i18n.t('pages.lims_task_detail_page.k0')}
               </span>
             </Box>

@@ -160,7 +160,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
         style={{
           backgroundColor: theme.palette.common.white,
           borderRadius: 'var(--radius-md, 8px)',
-          boxShadow: designTokens.shadows.sm,
+          boxShadow: 'var(--elevation-card-flat)',
           padding: 6,
           minHeight: '200px',
           display: 'flex',
@@ -221,7 +221,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
       style={{
         backgroundColor: theme.palette.common.white,
         borderRadius: 'var(--radius-md, 8px)',
-        boxShadow: designTokens.shadows.sm,
+        boxShadow: 'var(--elevation-card-flat)',
         padding: 6,
       }}
     >

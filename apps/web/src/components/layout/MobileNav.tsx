@@ -128,7 +128,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose, onOpen }) =
               backgroundColor: isActive ? 'primary.50' : 'transparent',
               borderLeft: isActive ? '3px solid' : '3px solid transparent',
               borderColor: isActive ? 'primary.main' : 'transparent',
-              transition: 'all 0.2s ease-in-out',
+              transition: 'all var(--duration-normal) ease-in-out',
               position: 'relative',
               '&:hover': {
                 backgroundColor: isActive ? 'primary.50' : 'action.hover',
@@ -146,7 +146,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose, onOpen }) =
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  transition: 'all 0.2s ease-in-out',
+                  transition: 'all var(--duration-normal) ease-in-out',
                   color: isActive ? 'common.white' : 'text.secondary',
                 }}
               >
@@ -169,7 +169,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose, onOpen }) =
                   display: 'flex',
                   alignItems: 'center',
                   transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
-                  transition: 'transform 0.25s ease-in-out',
+                  transition: 'transform var(--duration-base) ease-in-out',
                   color: 'text.secondary',
                 }}
               >
@@ -291,7 +291,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose, onOpen }) =
                 flex: 1,
                 border: 'none',
                 background: 'transparent',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 outline: 'none',
                 color: 'inherit',
               }}
@@ -327,7 +327,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose, onOpen }) =
                       ? '3px solid'
                       : '3px solid transparent',
                   borderColor: 'primary.main',
-                  transition: 'all 0.2s ease-in-out',
+                  transition: 'all var(--duration-normal) ease-in-out',
                   '&:hover': {
                     backgroundColor: 'action.hover',
                     transform: 'translateX(2px)',
@@ -347,7 +347,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose, onOpen }) =
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      transition: 'all 0.2s ease-in-out',
+                      transition: 'all var(--duration-normal) ease-in-out',
                       color:
                         location.pathname === DASHBOARD_PATHS.dashboard
                           ? 'common.white'

@@ -459,7 +459,7 @@ const MapView: React.FC<MapViewProps> = ({
             left: 128,
             backgroundColor: 'background.paper',
             borderRadius: 'var(--radius-md, 8px)',
-            boxShadow: designTokens.shadows.md,
+            boxShadow: 'var(--elevation-panel)',
             padding: `${designTokens.spacing.sm} ${designTokens.spacing.md}px`,
           }}
         >
@@ -511,7 +511,7 @@ const MapView: React.FC<MapViewProps> = ({
             padding: 1,
             backgroundColor: 'background.paper',
             borderRadius: 'var(--radius-md, 8px)',
-            boxShadow: designTokens.shadows.md,
+            boxShadow: 'var(--elevation-control)',
             '&:hover': {
               backgroundColor: 'var(--surface-2)',
             },
@@ -530,7 +530,7 @@ const MapView: React.FC<MapViewProps> = ({
             padding: 1,
             backgroundColor: 'background.paper',
             borderRadius: 'var(--radius-md, 8px)',
-            boxShadow: designTokens.shadows.md,
+            boxShadow: 'var(--elevation-control)',
             '&:hover': {
               backgroundColor: 'var(--surface-2)',
             },
@@ -587,7 +587,7 @@ const MapView: React.FC<MapViewProps> = ({
             sx={{
               backgroundColor: 'background.paper',
               borderRadius: 'var(--radius-lg, 12px)',
-              boxShadow: designTokens.shadows['2xl'],
+              boxShadow: 'var(--elevation-panel)',
               width: '90%',
               maxWidth: '1024px',
               height: '80%',
@@ -625,7 +625,7 @@ const MapView: React.FC<MapViewProps> = ({
             sx={{
               backgroundColor: 'background.paper',
               borderRadius: 'var(--radius-lg, 12px)',
-              boxShadow: designTokens.shadows['2xl'],
+              boxShadow: 'var(--elevation-panel)',
               width: '95%',
               maxWidth: '1536px',
               height: '90%',

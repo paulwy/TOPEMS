@@ -140,7 +140,7 @@ export const projectSchema: EntitySchema = {
             Typography,
             {
               sx: {
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: 'grey.600',
               },
             },

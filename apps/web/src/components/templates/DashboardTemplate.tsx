@@ -200,7 +200,7 @@ export const StatCard: React.FC<StatCardConfig> = ({
       sx={{
         borderRadius: 'var(--radius-lg, 12px)',
         height: '100%',
-        transition: 'transform 0.2s, box-shadow 0.2s',
+        transition: 'transform var(--duration-normal), box-shadow var(--duration-normal)',
         '&:hover': {
           transform: 'translateY(-2px)',
           boxShadow: 'var(--elevation-card-hover)',
@@ -1037,7 +1037,7 @@ export const DashboardTemplate: React.FC<DashboardTemplateProps> = ({
                       sx={{
                         cursor: action.disabled ? 'default' : 'pointer',
                         opacity: action.disabled ? 0.6 : 1,
-                        transition: 'box-shadow 0.15s ease',
+                        transition: 'box-shadow var(--duration-fast) ease',
                         '&:hover': action.disabled
                           ? {}
                           : { boxShadow: 'var(--elevation-card-hover)' },

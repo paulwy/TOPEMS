@@ -81,8 +81,8 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
   return (
     <Paper
       className='bottom-tab-bar'
-      elevation={8}
       sx={{
+        boxShadow: 'var(--elevation-panel)',
         position: 'fixed',
         bottom: 0,
         left: 0,

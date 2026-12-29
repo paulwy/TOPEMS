@@ -715,7 +715,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
         component='header'
         sx={{
           bgcolor: 'background.paper',
-          boxShadow: designTokens.shadows.xs,
+          boxShadow: 'var(--elevation-card-flat)',
           borderBottom: 1,
           borderColor: 'divider',
         }}
@@ -1080,14 +1080,14 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                   key={template.id}
                   sx={{
                     cursor: 'pointer',
-                    transition: 'all 0.2s',
+                    transition: 'all var(--duration-normal)',
                     '&:hover': {
                       boxShadow: 'var(--elevation-card-hover)',
                     },
                     ...(selectedTemplate?.id === template.id && {
                       outline: 2,
                       outlineColor: 'primary.main',
-                      boxShadow: designTokens.shadows.md,
+                      boxShadow: 'var(--elevation-card)',
                     }),
                   }}
                   onClick={() => handleTemplateSelect(template)}

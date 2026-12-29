@@ -33,7 +33,7 @@ const LayerToggle: React.FC<{
     />
     <Typography
       variant='body2'
-      sx={{ color: 'grey.700', fontSize: designTokens.typography.fontSize.scale['0.875rem'] }}
+      sx={{ color: 'grey.700', fontSize: designTokens.typography.fontSize.sm }}
     >
       {label}
     </Typography>

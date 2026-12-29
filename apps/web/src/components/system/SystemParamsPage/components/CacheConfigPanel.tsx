@@ -169,7 +169,7 @@ const CacheConfigPanel: React.FC<CacheConfigPanelProps> = ({
                       {cacheStats.memory_used_mb.toFixed(2)}
                       <span
                         style={{
-                          fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                          fontSize: designTokens.typography.fontSize.xs,
                           fontWeight: 400,
                           marginLeft: 4,
                         }}
@@ -204,7 +204,7 @@ const CacheConfigPanel: React.FC<CacheConfigPanelProps> = ({
                       {((cacheStats.hit_rate || 0) * 100).toFixed(1)}
                       <span
                         style={{
-                          fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                          fontSize: designTokens.typography.fontSize.xs,
                           fontWeight: 400,
                           marginLeft: 4,
                         }}

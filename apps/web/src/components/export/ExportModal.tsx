@@ -117,7 +117,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
         sx={{
           backgroundColor: 'background.paper',
           borderRadius: '0.75rem',
-          boxShadow: designTokens.shadows['2xl'],
+          boxShadow: 'var(--elevation-dialog)',
           width: '100%',
           maxWidth: 768,
         }}
@@ -139,7 +139,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
             <Box>
               <Typography
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['1.25rem'],
+                  fontSize: designTokens.typography.fontSize.xl,
                   fontWeight: 'semibold',
                   color: 'grey.900',
                 }}
@@ -148,7 +148,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
               </Typography>
               <Typography
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                   color: 'grey.600',
                   marginTop: 0.5,
                 }}
@@ -176,7 +176,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
               <Box>
                 <Typography
                   sx={{
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                     fontWeight: 'medium',
                     color: 'grey.700',
                     marginBottom: 2,
@@ -211,7 +211,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
                           backgroundColor: isSelected ? 'primary.light' : option.bgColor,
                           cursor: isDisabled ? 'not-allowed' : 'pointer',
                           opacity: isDisabled ? 0.55 : 1,
-                          transition: 'all 0.2s',
+                          transition: 'all var(--duration-normal)',
                           '&:hover': isDisabled ? {} : { transform: 'scale(1.02)' },
                         }}
                       >
@@ -232,7 +232,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
                         </Box>
                         <Typography
                           sx={{
-                            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                            fontSize: designTokens.typography.fontSize.sm,
                             fontWeight: 'medium',
                             color: 'grey.900',
                             textAlign: 'center',
@@ -242,7 +242,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
                         </Typography>
                         <Typography
                           sx={{
-                            fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                            fontSize: designTokens.typography.fontSize.xs,
                             color: 'grey.600',
                             textAlign: 'center',
                             marginTop: 0.5,
@@ -260,7 +260,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
                 <Box>
                   <Typography
                     sx={{
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       fontWeight: 'medium',
                       color: 'grey.700',
                       marginBottom: 1,
@@ -281,7 +281,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
                   />
                   <Typography
                     sx={{
-                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                      fontSize: designTokens.typography.fontSize.xs,
                       color: 'grey.600',
                       marginTop: 0.5,
                     }}
@@ -302,7 +302,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
                     />
                     <Typography
                       sx={{
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                         color: 'grey.700',
                       }}
                     >
@@ -330,7 +330,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
                   <Columns sx={{ width: 16, height: 16, color: 'grey.600' }} />
                   <Typography
                     sx={{
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       fontWeight: 'medium',
                       color: 'grey.700',
                     }}
@@ -341,7 +341,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
                   <Typography
                     sx={{
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'grey.600',
                     }}
                   >
@@ -350,7 +350,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
                   </Typography>
                   <Typography
                     sx={{
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'grey.600',
                     }}
                   >
@@ -359,7 +359,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
                   </Typography>
                   <Typography
                     sx={{
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'grey.600',
                     }}
                   >
@@ -368,7 +368,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
                   </Typography>
                   <Typography
                     sx={{
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'grey.600',
                     }}
                   >
@@ -377,7 +377,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
                   </Typography>
                   <Typography
                     sx={{
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'grey.600',
                     }}
                   >
@@ -402,7 +402,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
               />
               <Typography
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['1.125rem'],
+                  fontSize: designTokens.typography.fontSize.lg,
                   fontWeight: 'medium',
                   color: 'grey.900',
                 }}
@@ -426,7 +426,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
               </Box>
               <Typography
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                   color: 'grey.600',
                   marginTop: 1,
                 }}
@@ -454,7 +454,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
               </Box>
               <Typography
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['1.125rem'],
+                  fontSize: designTokens.typography.fontSize.lg,
                   fontWeight: 'medium',
                   color: 'grey.900',
                 }}
@@ -463,7 +463,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
               </Typography>
               <Typography
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                   color: 'grey.600',
                   marginTop: 1,
                 }}
@@ -491,7 +491,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
               </Box>
               <Typography
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['1.125rem'],
+                  fontSize: designTokens.typography.fontSize.lg,
                   fontWeight: 'medium',
                   color: 'error.700',
                 }}

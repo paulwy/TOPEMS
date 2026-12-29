@@ -201,7 +201,7 @@ const CRMCustomerSegmentationPage: React.FC = () => {
                 p: 1.5,
                 bgcolor: 'var(--surface-2)',
                 borderRadius: 'var(--radius-sm, 4px)',
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
                 overflow: 'auto',
                 whiteSpace: 'pre-wrap',
                 wordBreak: 'break-all',
@@ -488,7 +488,7 @@ const CRMCustomerSegmentationPage: React.FC = () => {
                           color: `${color}.contrastText`,
                           fontSize: 10,
                           fontWeight: 600,
-                          boxShadow: designTokens.shadows.xs,
+                          boxShadow: 'var(--elevation-card-flat)',
                         }}
                         title={`${valueLabel} / ${activityLabel}: ${row.customer_count}`}
                       >

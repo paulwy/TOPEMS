@@ -81,7 +81,7 @@ function renderMaterialCodeCell(row: Record<string, unknown>, _index: number) {
   const v = row.material_no as string | null | undefined;
   if (!v) return '-';
   return React.createElement(Typography, {
-    sx: { fontFamily: 'monospace', fontSize: designTokens.typography.fontSize.scale['0.875rem'] },
+    sx: { fontFamily: 'monospace', fontSize: designTokens.typography.fontSize.sm },
     children: v,
   });
 }

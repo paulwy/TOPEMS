@@ -390,9 +390,9 @@ const ApsSchedulingPage: React.FC = () => {
           title: i18n.t('pages.aps_scheduling_page.k15'),
           columns: [
             {
-              id: 'orderNo',
+              id: 'order_no',
               label: i18n.t('pages.aps_scheduling_page.k21'),
-              field: 'orderNo',
+              field: 'order_no',
             },
             {
               id: 'product_name',
@@ -808,7 +808,7 @@ const ApsSchedulingPage: React.FC = () => {
                   >
                     {i18n.t('pages.aps_scheduling_page.k40')}
                   </Typography>
-                  <Typography variant='body1'>{selectedItem.orderNo}</Typography>
+                  <Typography variant='body1'>{selectedItem.order_no}</Typography>
                 </Grid>
                 <Grid size={{ xs: 6 }}>
                   <Typography

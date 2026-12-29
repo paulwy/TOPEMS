@@ -81,7 +81,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
         top: 16,
         left: 16,
         borderRadius: 'var(--radius-lg, 12px)',
-        boxShadow: designTokens.shadows.sm,
+        boxShadow: 'var(--elevation-panel)',
         overflow: 'hidden',
       }}
     >
@@ -419,7 +419,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
                   bgcolor: heatmapMode === 'density' ? 'error.50' : 'grey.100',
                 },
                 textTransform: 'none',
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
               }}
             >
               {i18n.t('components.tool_panel.k1')}
@@ -437,7 +437,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
                   bgcolor: heatmapMode === 'status' ? 'error.50' : 'grey.100',
                 },
                 textTransform: 'none',
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
                 mt: 1,
               }}
             >

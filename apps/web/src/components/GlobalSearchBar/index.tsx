@@ -125,8 +125,8 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ variant = 'ful
 
       {open && (
         <Paper
-          elevation={4}
           sx={{
+            boxShadow: 'var(--elevation-dropdown)',
             position: 'absolute',
             top: '100%',
             left: 0,

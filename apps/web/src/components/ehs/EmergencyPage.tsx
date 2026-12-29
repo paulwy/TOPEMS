@@ -128,7 +128,7 @@ const EmergencyPage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'slate.600',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {i18n.t('pages.emergency_page.k0')}
@@ -164,7 +164,7 @@ const EmergencyPage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'slate.600',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {i18n.t('pages.emergency_page.k1')}
@@ -200,7 +200,7 @@ const EmergencyPage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'slate.600',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {i18n.t('pages.emergency_page.k2')}
@@ -243,7 +243,7 @@ const EmergencyPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.emergency_page.k3')}
@@ -255,7 +255,7 @@ const EmergencyPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.emergency_page.k4')}
@@ -267,7 +267,7 @@ const EmergencyPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.emergency_page.k5')}
@@ -279,7 +279,7 @@ const EmergencyPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.emergency_page.k6')}
@@ -291,7 +291,7 @@ const EmergencyPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.emergency_page.k7')}
@@ -303,7 +303,7 @@ const EmergencyPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.emergency_page.k8')}
@@ -325,7 +325,7 @@ const EmergencyPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.emergency_page.k9')}
@@ -340,7 +340,7 @@ const EmergencyPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.emergency_page.k10')}
@@ -352,7 +352,7 @@ const EmergencyPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.emergency_page.k11')}
@@ -364,7 +364,7 @@ const EmergencyPage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {i18n.t('pages.emergency_page.k12')}

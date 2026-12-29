@@ -229,7 +229,8 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
           bgcolor: 'background.paper',
           backdropFilter: 'blur(20px)',
           borderRadius: 'var(--radius-lg, 12px)',
-          boxShadow: designTokens.shadows['2xl'],
+          // 登录卡是页面里唯一的独立浮层，按 dialog 档，不用卡片面
+          boxShadow: 'var(--elevation-dialog)',
           overflow: 'hidden',
           animation: 'fadeInUp 0.5s ease-out',
         }}
@@ -475,7 +476,7 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
                     sx={{
                       color: theme.palette.secondary[600],
                       '&:hover': { color: theme.palette.secondary[700] },
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       background: 'transparent',
                       fontWeight: 500,
                       padding: 0,
@@ -522,7 +523,7 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
               sx={{
                 color: theme.palette.secondary[600],
                 '&:hover': { color: theme.palette.secondary[700] },
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 background: 'transparent',
                 fontWeight: 500,
               }}

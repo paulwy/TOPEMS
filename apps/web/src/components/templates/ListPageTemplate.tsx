@@ -2128,7 +2128,7 @@ export function ListPageTemplate<
                   sx={{
                     borderRadius: 'var(--radius-md, 8px)',
                     bgcolor: effectiveViewMode === mode ? 'background.paper' : 'transparent',
-                    boxShadow: effectiveViewMode === mode ? designTokens.shadows.xs : 'none',
+                    boxShadow: effectiveViewMode === mode ? 'var(--elevation-control)' : 'none',
                     color: effectiveViewMode === mode ? 'primary.main' : 'text.secondary',
                     '&:hover': {
                       bgcolor: effectiveViewMode === mode ? 'background.paper' : 'action.selected',

@@ -35,7 +35,15 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-[[ "$DB" =~ (verify|test|tmp|mig|baseline) ]] || { echo "拒绝：目标库名需含 verify/test/tmp/mig/baseline" >&2; exit 2; }
+# 库名闸门：默认要求含 verify/test/tmp/mig/baseline，避免误 DROP 产品库。
+# 例外：CI 里的一次性服务库按“精确名”登记（子串匹配会误放行，例如 main 含 ai）。
+SAFE_EXACT_DBS=(topems_ai)
+safe_db=0
+for _n in "${SAFE_EXACT_DBS[@]}"; do [[ "$DB" == "$_n" ]] && safe_db=1; done
+if (( safe_db == 0 )) && [[ ! "$DB" =~ (verify|test|tmp|mig|baseline) ]]; then
+  echo "拒绝：目标库名需含 verify/test/tmp/mig/baseline，或为已登记的一次性 CI 库（${SAFE_EXACT_DBS[*]}）" >&2
+  exit 2
+fi
 
 if [[ -z "$META" ]]; then
   LATEST=0

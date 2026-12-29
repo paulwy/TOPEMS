@@ -7,7 +7,7 @@
 # 扁平互审（2026-12-23 拍板）：不按前后端 / 路径细分 owner。团队小、提交交叉全栈
 # （hbtykj 既改后端也改前端，topmap163 改后端 / 门禁 / CI），按目录把人钉成「前端 owner /
 # 后端 owner」既脱离真实贡献面，又会给单 owner 路径留下结构债。因此全仓只留一条兜底，
-# 列两个集外独立复审人 @hbtykj @topmap163：任何路径的 PR，由这两人中作者之外的一方批准。
+# 列集外独立复审人 @hbtykj @topmap163 @paulwy：任何路径的 PR，由这几人中作者之外的一方批准。
 #
 # 语义解耦：CODEOWNERS 只登记「谁必须批」，不表示「谁负责这块代码」；认领 / 分工归属由
 # PR label（lane:web、lock:* 等）与车道守望脚本承担，不在本文件表达。
@@ -22,7 +22,12 @@
 #   而 pr-merge.sh:803-813 的闸门 B 明确拒绝对「作者==放行身份」的 PR 走 --admin，
 #   导致 topmap163 离线期 hbtykj 作者的 PR 结构性卡死。paulwy 入列后用正常 approve 即可解，
 #   不削弱 require_code_owner_review（仍要求非作者的 code owner 批）。
-# 未进兜底的账号：sqchc2 的前端
-# 车道守望另由 label / scripts/pr-web-lane.sh 承担，不参与本复审兜底。
+# 未进兜底的账号：sqchc2（前端车道守望，只做变基与标注，不投票）——其车道守望另由
+#   label / scripts/pr-web-lane.sh 承担，不参与本复审兜底。
+#
+# 2026-12-25 修订：兜底三人集合与以下三处口径同步（此前 #2189 把 paulwy 加进兜底却未同步
+#   断言，main 上 `node scripts/ci/check-codeowners-paths.mjs` 直接退出 1、17 条漂移）：
+#   scripts/ci/check-codeowners-paths.mjs 的 EXPECTED_OWNERS / 夹具、
+#   docs/developer/git-workflow.md、docs/ci/merge-bypass-runbook.md。
 
 *  @hbtykj @topmap163 @paulwy

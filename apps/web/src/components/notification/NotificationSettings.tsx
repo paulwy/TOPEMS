@@ -36,7 +36,7 @@ const NotificationSettings: React.FC = () => {
               width: 44,
               alignItems: 'center',
               borderRadius: 'var(--radius-full, 9999px)',
-              transition: 'background-color 0.15s',
+              transition: 'background-color var(--duration-fast)',
               backgroundColor: settings.enableDesktop
                 ? 'var(--accent-primary-active)'
                 : 'var(--surface-3)',
@@ -51,7 +51,7 @@ const NotificationSettings: React.FC = () => {
                 width: 16,
                 borderRadius: 'var(--radius-full)',
                 backgroundColor: 'var(--bg-elevated)',
-                transition: 'transform 0.15s',
+                transition: 'transform var(--duration-fast)',
                 transform: settings.enableDesktop ? 'translateX(20px)' : 'translateX(4px)',
               }}
             />
@@ -76,7 +76,7 @@ const NotificationSettings: React.FC = () => {
               width: 44,
               alignItems: 'center',
               borderRadius: 'var(--radius-full, 9999px)',
-              transition: 'background-color 0.15s',
+              transition: 'background-color var(--duration-fast)',
               backgroundColor: settings.enableSound
                 ? 'var(--accent-primary-active)'
                 : 'var(--surface-3)',
@@ -91,7 +91,7 @@ const NotificationSettings: React.FC = () => {
                 width: 16,
                 borderRadius: 'var(--radius-full)',
                 backgroundColor: 'var(--bg-elevated)',
-                transition: 'transform 0.15s',
+                transition: 'transform var(--duration-fast)',
                 transform: settings.enableSound ? 'translateX(20px)' : 'translateX(4px)',
               }}
             />
@@ -112,7 +112,7 @@ const NotificationSettings: React.FC = () => {
               width: 44,
               alignItems: 'center',
               borderRadius: 'var(--radius-full, 9999px)',
-              transition: 'background-color 0.15s',
+              transition: 'background-color var(--duration-fast)',
               backgroundColor: settings.enableMobilePush
                 ? 'var(--accent-primary-active)'
                 : 'var(--surface-3)',
@@ -127,7 +127,7 @@ const NotificationSettings: React.FC = () => {
                 width: 16,
                 borderRadius: 'var(--radius-full)',
                 backgroundColor: 'var(--bg-elevated)',
-                transition: 'transform 0.15s',
+                transition: 'transform var(--duration-fast)',
                 transform: settings.enableMobilePush ? 'translateX(20px)' : 'translateX(4px)',
               }}
             />
@@ -174,7 +174,7 @@ const NotificationSettings: React.FC = () => {
                     width: 36,
                     alignItems: 'center',
                     borderRadius: 'var(--radius-full, 9999px)',
-                    transition: 'background-color 0.15s',
+                    transition: 'background-color var(--duration-fast)',
                     backgroundColor: enabled ? 'var(--accent-primary-active)' : 'var(--surface-3)',
                     border: 'none',
                     cursor: 'pointer',
@@ -187,7 +187,7 @@ const NotificationSettings: React.FC = () => {
                       width: 12,
                       borderRadius: 'var(--radius-full)',
                       backgroundColor: 'var(--bg-elevated)',
-                      transition: 'transform 0.15s',
+                      transition: 'transform var(--duration-fast)',
                       transform: enabled ? 'translateX(16px)' : 'translateX(4px)',
                     }}
                   />
@@ -214,7 +214,7 @@ const NotificationSettings: React.FC = () => {
                 width: 36,
                 alignItems: 'center',
                 borderRadius: 'var(--radius-full, 9999px)',
-                transition: 'background-color 0.15s',
+                transition: 'background-color var(--duration-fast)',
                 backgroundColor: settings.quietHours.enabled
                   ? 'var(--accent-primary-active)'
                   : 'var(--surface-3)',
@@ -229,7 +229,7 @@ const NotificationSettings: React.FC = () => {
                   width: 12,
                   borderRadius: 'var(--radius-full)',
                   backgroundColor: 'var(--bg-elevated)',
-                  transition: 'transform 0.15s',
+                  transition: 'transform var(--duration-fast)',
                   transform: settings.quietHours.enabled ? 'translateX(16px)' : 'translateX(4px)',
                 }}
               />

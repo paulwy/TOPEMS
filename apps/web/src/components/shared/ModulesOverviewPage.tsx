@@ -60,7 +60,8 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ card, onClick }) => {
         p: 2,
         borderRadius: 'var(--radius-lg, 12px)',
         cursor: 'pointer',
-        transition: 'transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out',
+        transition:
+          'transform var(--duration-normal) ease-in-out, box-shadow var(--duration-normal) ease-in-out',
         '&:hover': {
           transform: 'translateY(-2px)',
           boxShadow: 'var(--elevation-card-hover)',

@@ -27,6 +27,7 @@ use axum::{
     Router,
 };
 use chrono::{DateTime, Utc};
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::TopemsError;
@@ -852,7 +853,7 @@ pub struct AlertV60 {
     pub id: Uuid,
     pub rule_id: Uuid,
     pub metric_name: String,
-    pub current_value: f64,
+    pub current_value: Decimal,
     pub threshold: f64,
     pub severity: String,
     pub status: String,
@@ -997,7 +998,7 @@ impl AlertEngine {
                         .bind(tenant_id)
                         .bind(rule.id)
                         .bind(&rule.metric_name)
-                        .bind(item.current_value)
+                        .bind(Decimal::from_f64_retain(item.current_value).unwrap_or(Decimal::ZERO))
                         .bind(rule.threshold)
                         .bind(&rule.severity)
                         .bind(now)
@@ -2415,6 +2416,11 @@ mod tests {
         assert_eq!(v1, v2);
     }
 
+    fn d(v: f64) -> Decimal {
+        // 经十进制文本解析，避免 f64 尾差（如 0.20 带入 200.0000000000000111）。
+        v.to_string().parse::<Decimal>().unwrap_or(Decimal::ZERO)
+    }
+
     #[test]
     fn rq_decision_scenario_type() {
         roundtrip(&DecisionScenarioType::Investment);
@@ -2524,7 +2530,7 @@ mod tests {
             id: Uuid::new_v4(),
             rule_id: Uuid::new_v4(),
             metric_name: "m".to_string(),
-            current_value: 0.0,
+            current_value: d(0.0),
             threshold: 0.0,
             severity: "medium".to_string(),
             status: "active".to_string(),

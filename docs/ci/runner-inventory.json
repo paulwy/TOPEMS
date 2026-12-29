@@ -7,11 +7,12 @@
     "与宿主 /etc/topems/lane-inventory.tsv 及 GitHub 实际三方不一致；#2282 起纠偏脚本改为「按本文件只加不删」，",
     "差集因此沉淀成 10 条 prune 待办。本次按「以现状可操作为准」重生成：lane-2 16 台、lane-1 10 台、heavy 16 台，",
     "并摘掉 ws04-05/06 上多余的 lane-1（这两台 6G/8G 只接 io/lane-1 轻作业，lane-1 由 ws03-01..04+ws10-01..06 覆盖）。",
-    "lane-1 与 lane-2 不再同集合（10 vs 16，lane-1 ⊂ lane-2），故删除原 RL-5「lane-1==lane-2」豁免。"
+    "lane-1 与 lane-2 不再同集合（10 vs 16，lane-1 ⊂ lane-2），故删除原 RL-5「lane-1==lane-2」豁免。",
+    "2026-12-28：lane-2 由 8 台扩到 10 台（新增 ws06-03/04 常备），洗掉 lane-2 单宿主单点。"
   ],
   "generated_from": "GET /repos/paulwy/TOPEMS/actions/runners?per_page=100",
-  "generated_at": "2026-12-27T17:17:40Z",
-  "total_count": 47,
+  "generated_at": "2026-12-28T06:37:36Z",
+  "total_count": 49,
   "base_labels": [
     "self-hosted",
     "Linux",
@@ -55,12 +56,13 @@
       "note": "[2026-12-27] 收到 4 条（ws09-01..04）：ci-heavy.yml 的 `runtime SQL contract` 门禁在 PR 上仍是固定 lane-1、60 分钟，收到 2 条会把所有含 rust/ci 变更的 PR 串行化（AI review 指出），故保 4 条；其余 PR 侧 lane-1 作业走 ubuntu-latest。"
     },
     "lane-2": {
-      "count": 8,
+      "count": 10,
       "hosts": [
+        "topems-ws06",
         "topems-ws10"
       ],
       "required": true,
-      "note": "[2026-12-27] io 与长门禁解耦：ws10-01..08 专跑 lane-2 长门禁（OpenAPI/DB 级 60~120 分钟）；io 独占 ws03-01..08 / ws04-01..09 / ws10-09..14 共 22 条，短作业不再排长作业后面。原 db 标签零 workflow 引用（RL-3 孤儿），7 条已并入 io。"
+      "note": "[2026-12-27] io 与长门禁解耦：ws10-01..08 专跑 lane-2 长门禁（OpenAPI/DB 级 60~120 分钟）；io 独占 ws03-01..08 / ws04-01..09 / ws10-09..14 共 22 条，短作业不再排长作业后面。原 db 标签零 workflow 引用（RL-3 孤儿），7 条已并入 io。 [2026-12-28] 增 2 台常备：ws06-03..04（同宿主 20 核/55G，专用 lane-2，CPU 400%/MemoryHigh 6G/MemoryMax 8G）。起因：lane-2 只在 ws10-01..08 上，这 8 条曾因 .runner/.credentials 丢失整体 offline，Gate ST 永久排队 → ci-fast 无法产出 → 所有合并锁死。"
     },
     "rust": {
       "count": 6,
@@ -72,7 +74,7 @@
       "required": true
     },
     "spec": {
-      "count": 6,
+      "count": 8,
       "hosts": [
         "topems-ws03",
         "topems-ws06",
@@ -80,7 +82,7 @@
         "topems-ws09"
       ],
       "required": true,
-      "note": "OpenAPI spec 门禁专用，每宿主 1 条；#2276 已把 ci-heavy.yml 的 W6-C 切到 spec，故 required=true。2026-12-27 按 lane CPUQuota 实测重排：摘掉 ws10-13(1.5 核)/ws04-07(2.2 核·6G)，改由 ws06-02(10 核)/ws07-01(5 核) 承接。"
+      "note": "2026-12-28 起 6→8 条：spec 队列积压 13 条（02:17–03:55Z 创建、6 条 spec lane 全 busy，单条 spec gate 40–60 分钟），#2362 的 OpenAPI 门禁自 02:27Z 排队 80 分钟未起。用 ws03 上两条空闲 io lane（ws03-01/02，20 核 74G，无 cgroup 上限）补 spec，落标签后两条 lane 立即接走 2 条排队 spec 作业。heavy 池未动，故 §2.1 的包含关系不变。"
     },
     "db": {
       "count": 7,
@@ -114,16 +116,18 @@
       "name": "topems-ws03-01",
       "host": "topems-ws03",
       "labels": [
+        "topems-ci",
         "io",
-        "topems-ci"
+        "spec"
       ]
     },
     {
       "name": "topems-ws03-02",
       "host": "topems-ws03",
       "labels": [
+        "topems-ci",
         "io",
-        "topems-ci"
+        "spec"
       ]
     },
     {
@@ -262,6 +266,22 @@
         "heavy",
         "rust",
         "spec",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws06-03",
+      "host": "topems-ws06",
+      "labels": [
+        "lane-2",
+        "topems-ci"
+      ]
+    },
+    {
+      "name": "topems-ws06-04",
+      "host": "topems-ws06",
+      "labels": [
+        "lane-2",
         "topems-ci"
       ]
     },

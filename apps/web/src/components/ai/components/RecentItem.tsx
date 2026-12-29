@@ -37,7 +37,7 @@ export const RecentItem: React.FC<RecentItemData> = ({
         border: 1,
         borderColor: 'divider',
         cursor: 'pointer',
-        transition: 'all 0.2s',
+        transition: 'all var(--duration-normal)',
         '&:hover': {
           backgroundColor: 'action.hover',
           borderColor: 'primary.main',

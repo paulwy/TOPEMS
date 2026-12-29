@@ -59,7 +59,8 @@ test.describe('C2-C4 模拟录入', () => {
     const context = await createAuthenticatedContext(browser, 'test_admin', 'admin123');
     const page = await context.newPage();
     const empName = `巡检测试员工-${ts()}`;
-    const empNo = `T${ts()}`;
+    // 后端校验员工编号格式：EMP + 3~6 位数字（或带租户前缀 QA26-EMP-014）
+    const empNo = `EMP${ts().slice(-6)}`;
     const fails: string[] = [];
 
     await page.goto(`${BASE_URL}/hrm/employees/create`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
@@ -98,21 +99,30 @@ test.describe('C2-C4 模拟录入', () => {
 
     await page.locator('input[name="name"]').fill(projName).catch((e) => fails.push(`pm: name 填失败 ${String(e).slice(0, 60)}`));
     await page.locator('input[name="code"]').fill(projCode).catch((e) => fails.push(`pm: code 填失败 ${String(e).slice(0, 60)}`));
-    // project_type 下拉（MUI Select）
-    const typeSelect = page.locator('input[name="project_type"], [role="combobox"]').first();
-    if ((await typeSelect.count()) > 0) {
-      await typeSelect.click().catch(() => {});
+    // project_type 是 MUI Select：name 落在隐藏 input 上，点它不展开菜单；
+    // 必须点可见的 div[role=combobox]（aria-labelledby 指向「项目类型」文案）。
+    const combos = page.locator('div[role="combobox"]');
+    const n = await combos.count();
+    let typeCombo = null as any;
+    for (let i = 0; i < n; i++) {
+      const c = combos.nth(i);
+      const label = ((await c.getAttribute('aria-labelledby')) || '') + ' ' + ((await c.innerText().catch(() => '')) || '');
+      const byLabel = label.includes('类型');
+      const near = await c.evaluate((el) => (el.closest('.MuiFormControl-root')?.textContent || '')).catch(() => '');
+      if (byLabel || String(near).includes('类型')) { typeCombo = c; break; }
+    }
+    if (typeCombo) {
+      await typeCombo.click().catch(() => fails.push('pm: 类型下拉点不开'));
       await page.waitForTimeout(700);
-      const opt = page.locator('[role="option"]').first();
-      if ((await opt.count()) > 0) {
-        await opt.click().catch(() => fails.push('pm: 类型选项不可点'));
-      } else fails.push('pm: 类型选项缺失');
+      const opts = page.getByRole('option');
+      const optCount = await opts.count();
+      if (optCount < 2) fails.push(`pm: 类型选项缺失（option=${optCount}）`);
+      else await opts.nth(1).click().catch(() => fails.push('pm: 类型选项不可点'));
       await page.waitForTimeout(400);
-      // 关闭可能残留的菜单（防止遮挡提交按钮导致 click 挂起）
       await page.keyboard.press('Escape').catch(() => {});
       await page.waitForTimeout(300);
     } else {
-      fails.push('pm: 类型选择器缺失');
+      fails.push(`pm: 未找到「项目类型」下拉（combobox=${n}）`);
     }
     // 日期必填（start_date/end_date min(1)）：此处留空，提交应被必填校验拦截
     // ——pm 完整提交闭环（含日期）由后端 curl 验证：ISO8601 日期 200 OK；
@@ -140,10 +150,15 @@ test.describe('C2-C4 模拟录入', () => {
     const fails: string[] = [];
 
     // wms 入库单
-    await page.goto(`${BASE_URL}/wms/inbound-orders`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+    await page.goto(`${BASE_URL}/wms/inbound-order`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
     await page.waitForTimeout(1800);
-    const wmsCreateBtn = page.getByRole('button', { name: /新增|创建|入库/ }).first();
-    if ((await wmsCreateBtn.count()) > 0) {
+    // 「新建」按钮在列表数据加载后才渲染，不能只看固定等待后的 count
+    const wmsCreateBtn = page.getByRole('button', { name: /新建|新增|创建|入库/ }).first();
+    const wmsReady = await wmsCreateBtn
+      .waitFor({ state: 'visible', timeout: 20_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (wmsReady) {
       await wmsCreateBtn.click().catch(() => {});
       await page.waitForTimeout(1000);
       const wmsDialog = page.locator('[role="dialog"]');
@@ -159,10 +174,14 @@ test.describe('C2-C4 模拟录入', () => {
     }
 
     // mes 工单
-    await page.goto(`${BASE_URL}/mes/work-orders`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+    await page.goto(`${BASE_URL}/mes/work-order`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
     await page.waitForTimeout(1800);
     const mesCreateBtn = page.getByRole('button', { name: /新增|创建|新建/ }).first();
-    if ((await mesCreateBtn.count()) > 0) {
+    const mesReady = await mesCreateBtn
+      .waitFor({ state: 'visible', timeout: 20_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (mesReady) {
       await mesCreateBtn.click().catch(() => {});
       await page.waitForTimeout(1000);
       if ((await page.locator('[role="dialog"]').count()) > 0) {

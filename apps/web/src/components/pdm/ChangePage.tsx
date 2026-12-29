@@ -198,7 +198,7 @@ export const ChangePage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'text.secondary',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {t('pdm.change_page.e1')}
@@ -234,7 +234,7 @@ export const ChangePage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'text.secondary',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {t('pdm.change_page.e2')}
@@ -270,7 +270,7 @@ export const ChangePage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'text.secondary',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {t('pdm.change_page.e3')}
@@ -306,7 +306,7 @@ export const ChangePage: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'text.secondary',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {t('pdm.change_page.e4')}
@@ -346,7 +346,7 @@ export const ChangePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {t('pdm.change_page.e5')}
@@ -358,7 +358,7 @@ export const ChangePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {t('pdm.change_page.e6')}
@@ -372,7 +372,7 @@ export const ChangePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {t('pdm.change_page.e7')}
@@ -384,7 +384,7 @@ export const ChangePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {t('pdm.change_page.e8')}
@@ -396,7 +396,7 @@ export const ChangePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {t('pdm.change_page.e9')}
@@ -408,7 +408,7 @@ export const ChangePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {t('pdm.change_page.e10')}
@@ -420,7 +420,7 @@ export const ChangePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {t('pdm.bom_page.e6')}
@@ -443,7 +443,7 @@ export const ChangePage: React.FC = () => {
               component='span'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {t('pdm.change_page.e12')}
@@ -457,7 +457,7 @@ export const ChangePage: React.FC = () => {
               component='span'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {t('pdm.change_page.e13')}
@@ -470,7 +470,7 @@ export const ChangePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {t('pdm.change_page.e14')}
@@ -482,7 +482,7 @@ export const ChangePage: React.FC = () => {
             component='span'
             sx={{
               color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {t('pdm.change_page.e15')}
@@ -495,7 +495,7 @@ export const ChangePage: React.FC = () => {
               component='span'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {t('pdm.change_page.e16')}
@@ -509,7 +509,7 @@ export const ChangePage: React.FC = () => {
               component='span'
               sx={{
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {t('pdm.change_page.e17')}

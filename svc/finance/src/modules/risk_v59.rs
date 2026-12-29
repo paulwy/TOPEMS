@@ -27,6 +27,7 @@ use axum::{
     Router,
 };
 use chrono::{DateTime, Utc};
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use topems_shared_boundary::only_own_schema_query;
 use topems_shared_db::scope::Db;
@@ -288,7 +289,7 @@ pub struct StressResult {
     pub id: Uuid,
     pub scenario_id: Uuid,
     pub entity_id: String,
-    pub impact_value: f64,
+    pub impact_value: Decimal,
     pub capital_adequacy: f64,
     pub liquidity_ratio: f64,
     pub pass_fail: bool,
@@ -1112,7 +1113,7 @@ impl StressTestEngine {
         .bind(tenant_id)
         .bind(req.scenario_id)
         .bind(&req.entity_id)
-        .bind(impact_value)
+        .bind(Decimal::from_f64_retain(impact_value).unwrap_or(Decimal::ZERO))
         .bind(capital_adequacy)
         .bind(liquidity_ratio)
         .bind(pass_fail)
@@ -1187,7 +1188,7 @@ impl StressTestEngine {
                 .fetch_all(&mut scope)
                 .await?;
 
-                let total_impact: f64 = results.iter().map(|r| r.impact_value).sum();
+                let total_impact: Decimal = results.iter().map(|r| r.impact_value).sum();
                 let pass_count = results.iter().filter(|r| r.pass_fail).count() as i64;
                 let fail_count = results.len() as i64 - pass_count;
                 let avg_capital = if !results.is_empty() {
@@ -1312,7 +1313,7 @@ impl StressTestEngine {
 
         let mut scope = db.scope_with(txn).await?;
         let mut summary_data = Vec::new();
-        let mut total_impact = 0.0f64;
+        let mut total_impact = Decimal::ZERO;
         let mut pass_count = 0i64;
         let mut fail_count = 0i64;
 
@@ -1324,7 +1325,7 @@ impl StressTestEngine {
             .fetch_all(&mut scope)
             .await?;
 
-            let scenario_impact: f64 = results.iter().map(|r| r.impact_value).sum();
+            let scenario_impact: Decimal = results.iter().map(|r| r.impact_value).sum();
             total_impact += scenario_impact;
             pass_count += results.iter().filter(|r| r.pass_fail).count() as i64;
             fail_count +=
@@ -2150,6 +2151,11 @@ mod tests {
         assert_eq!(v1, v2);
     }
 
+    fn d(v: f64) -> Decimal {
+        // 经十进制文本解析，避免 f64 尾差（如 0.20 带入 200.0000000000000111）。
+        v.to_string().parse::<Decimal>().unwrap_or(Decimal::ZERO)
+    }
+
     #[test]
     fn enum_fraud_signal_type() {
         roundtrip(&FraudSignalType::Velocity);
@@ -2296,7 +2302,7 @@ mod tests {
             id: Uuid::new_v4(),
             scenario_id: Uuid::new_v4(),
             entity_id: "Bank-A".into(),
-            impact_value: -5000000.0,
+            impact_value: d(-5000000.0),
             capital_adequacy: 0.08,
             liquidity_ratio: 1.2,
             pass_fail: true,

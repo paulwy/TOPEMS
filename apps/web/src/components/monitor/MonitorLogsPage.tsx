@@ -296,7 +296,7 @@ const MonitorLogsPage: React.FC = () => {
                     <Typography
                       variant='body2'
                       color='text.secondary'
-                      sx={{ fontSize: designTokens.typography.fontSize.scale['0.875rem'] }}
+                      sx={{ fontSize: designTokens.typography.fontSize.sm }}
                     >
                       {stat.title}
                     </Typography>

@@ -640,6 +640,52 @@ export interface SafetyStockSetting {
   updated_at: string;
 }
 
+/** 服务水平可选项：与后端 SERVICE_LEVEL_Z 固定档位一一对应 */
+export type ServiceLevel = 0.9 | 0.95 | 0.975 | 0.99 | 0.995;
+
+/**
+ * 安全库存试算入参：与后端 POST /smart-replenishment/safety-stock/calculate 对齐。
+ * `avg_demand`、`lead_time_days` 必填，`safety_factor` 与 `service_level` 二选一
+ * （同时给出时后端以 safety_factor 为准）；缺关键项后端返回 400 并列出缺哪几项。
+ */
+export interface CalculateSafetyStockRequest {
+  material_id?: string;
+  warehouse_id?: string;
+  /** 日均消耗量（后端别名 avg_daily_consumption） */
+  avg_demand: number;
+  /** 提前期天数 */
+  lead_time_days: number;
+  /** 安全系数 z；与 service_level 二选一 */
+  safety_factor?: number;
+  /** 服务水平，仅支持 0.9 / 0.95 / 0.975 / 0.99 / 0.995 */
+  service_level?: ServiceLevel;
+  /** 当前可用库存（后端别名 current_stock），缺省按 0 计 */
+  current_stock?: number;
+  /** 覆盖天数，缺省时 max_stock 取请求里的 max_stock */
+  days_of_stock?: number;
+  max_stock?: number;
+}
+
+/** 安全库存试算结果：接口只试算不落库，persisted 恒为 false、updated_count 恒为 0 */
+export interface SafetyStockCalculationResult {
+  updated_count: number;
+  persisted: false;
+  computed: {
+    available_stock: number;
+    avg_daily_consumption: number;
+    lead_time_days: number;
+    safety_factor: number;
+    days_of_stock: number;
+    safety_stock: number;
+    reorder_point: number;
+    min_stock: number;
+    max_stock: number;
+    suggested_quantity: number;
+    priority: 'urgent' | 'high' | 'medium';
+    replenishment_needed: boolean;
+  };
+}
+
 /**
  * 补货建议统计：后端 GET /api/wms/smart-replenishment/statistics 仅聚合建议维度，
  * 不含补货订单数量；订单总数/完成数由订单列表接口单独统计。

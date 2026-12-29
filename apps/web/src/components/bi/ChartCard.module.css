@@ -27,7 +27,7 @@
 }
 
 .il5 {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 500;
 }
 

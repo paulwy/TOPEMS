@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-16"?>
+<!--
+  hwmon-task.xml —— WS01/WS04 的采样计划任务模板（SYSTEM 身份，每分钟一次）
+
+  用途：这两台不能用 WSL 内 timer（原因见 hwmon-sample.ps1 头部），改由 Windows 计划任务
+  以 SYSTEM 直接跑 powershell + hwmon-sample.ps1。
+
+  注册（需要管理员令牌；WS04 因 EnableLUA=1 必须在提权窗口执行）：
+    schtasks /Create /TN "topems-hwmon" /XML hwmon-task.xml /F
+  注意：schtasks /XML 只吃 UTF-16，从仓库取出后先转码：
+    Get-Content .\hwmon-task.xml | Out-File -Encoding Unicode C:\ProgramData\topems\hwmon-task16.xml
+  镜像到 C:\ProgramData\topems\ 之后即为部署态；该任务不在 systemd-manifest.tsv 覆盖范围内。
+-->
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Author>TOPEMS</Author>
+    <Description>TOPEMS CPU/GPU temperature sampler (SYSTEM, direct exe, no WSL)</Description>
+  </RegistrationInfo>
+  <Triggers>
+    <TimeTrigger>
+      <Repetition>
+        <Interval>PT1M</Interval>
+        <StopAtDurationEnd>false</StopAtDurationEnd>
+      </Repetition>
+      <StartBoundary>2026-12-28T00:00:00</StartBoundary>
+      <Enabled>true</Enabled>
+    </TimeTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <UserId>S-1-5-18</UserId>
+      <RunLevel>HighestAvailable</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <ExecutionTimeLimit>PT2M</ExecutionTimeLimit>
+    <Enabled>true</Enabled>
+    <Hidden>false</Hidden>
+    <RunOnlyIfIdle>false</RunOnlyIfIdle>
+    <WakeToRun>false</WakeToRun>
+    <Priority>7</Priority>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>powershell.exe</Command>
+      <Arguments>-NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\ProgramData\topems\hwmon-sample.ps1</Arguments>
+    </Exec>
+  </Actions>
+</Task>
