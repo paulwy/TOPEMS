@@ -157,17 +157,8 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
 - **`ram_low` 判据**：`RunnerMonitor/collect.ps1` 只看宿主 `FreePhysicalMemory < 4GB`，但 WSL2 的
   vmmem 会把内存吃成 buff/cache（WS07 实测 host free 2.7GB / vmmem 63.9GB / WSL available 55.9GB）。
   读写侧 `runner_hw_report.py` 遇 `ram_low` 时补一次 WSL `free -m`：available ≥ 8GB 降级为附注，
-  取不到读数时用 vmmem 兜底，兜底判据是**两个条件同时成立**——vmmem 占宿主 ≥30% **且**
-  `host free + vmmem` 仍过半数（只到 30% 就降级会把真实内存短缺静默成附注）。其余仍判异常。
-  该模块同时入库（原只存在于 WS04 `/home/tykj/bin/runner_hw_report.py`），部署位置不变。
-- **WSL 复核的取数通道（2026-12-29，#2521）**：远端一律先试 AppX 全路径
-  （`C:\Program Files\WSL\wsl.exe`），再退 `%SystemRoot%\System32\wsl.exe`、最后才裸名；
-  没装公钥的四台（WS01/WS06/WS08/WS09）补 admin 口令回退。取不到读数时附注里会写清原因
-  （`wsl.exe 未命中或该台无公钥/口令` / `WSL available 仅 x.xGB`），不再静默落到 vmmem 兜底。
-- **两个巡检脚本已纳清单**（2026-12-29，#2521 建议④）：`/home/tykj/bin/runner-fleet-check.py`、
-  `/home/tykj/bin/runner_hw_report.py` 已进 `systemd-manifest.tsv`（hosts=WS04，绝对路径行），
-  宿主被手改可在 `systemd-drift.sh --local` 的 DRIFT 里看见；改这两个脚本须同 PR 更新清单第 3 列 sha，
-  合并后把脚本与清单分发到 WS04 再复验 `drift=0`。
+  取不到读数时用「vmmem 占宿主 ≥30%」兜底，其余仍判异常。该模块同时入库
+  （原只存在于 WS04 `/home/tykj/bin/runner_hw_report.py`，清单外无版本），部署位置不变。
 - **WS07 命中率按已知接受项**：owner 2026-12-29 拍板 WS07 维持 80G（目录未触顶、根盘余量小、
   升值收益低），因此该台命中率 <95% 只记账为附注（`SCCACHE_HIT_ACCEPTED`），不再作为异常项、
   也不再提「应扩该台上限」。告警文案同时补一句：**改 `sccache-guard.env` 只对之后新起的 server
