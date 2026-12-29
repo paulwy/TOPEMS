@@ -14,6 +14,7 @@ use sqlx::{types::Uuid, Row};
 use std::str::FromStr;
 
 use topems_shared_auth::auth::Claims;
+use topems_shared_auth::middleware::get_tenant_id_from_claims as get_tenant_id;
 use topems_shared_auth::middleware::require_tenant;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use utoipa::ToSchema;
@@ -141,14 +142,6 @@ pub struct WorkOrderResponse {
 
 // ==================== Helper Functions ====================
 
-fn get_tenant_id(claims: &Claims) -> Uuid {
-    claims
-        .tenant_id
-        .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok())
-        .unwrap_or(Uuid::nil())
-}
-
 fn row_to_work_order(r: &sqlx::postgres::PgRow) -> WorkOrderResponse {
     WorkOrderResponse {
         id: r.try_get::<Uuid, _>("id").unwrap_or_default().to_string(),
@@ -215,9 +208,18 @@ fn row_to_work_order(r: &sqlx::postgres::PgRow) -> WorkOrderResponse {
             .flatten()
             .map(|u| u.to_string()),
         operator: r.try_get::<Option<String>, _>("operator").ok().flatten(),
-        process_name: None,
-        work_station_name: None,
-        team_name: None,
+        // 工序名 / 工位名 / 班组名由调用方 SQL LEFT JOIN 带出；没带的查询
+        // （各状态动作的 RETURNING）取不到这三列，try_get 出错退化为 None，
+        // 不会被误报成某个值。
+        process_name: r
+            .try_get::<Option<String>, _>("process_name")
+            .ok()
+            .flatten(),
+        work_station_name: r
+            .try_get::<Option<String>, _>("work_station_name")
+            .ok()
+            .flatten(),
+        team_name: r.try_get::<Option<String>, _>("team_name").ok().flatten(),
         status: r
             .try_get::<Option<String>, _>("status")
             .ok()
@@ -283,6 +285,61 @@ fn parse_opt_datetime(s: &Option<String>) -> Option<DateTime<Utc>> {
 
 fn parse_opt_big_decimal(v: &Option<f64>) -> Option<BigDecimal> {
     v.and_then(|x| BigDecimal::from_str(&x.to_string()).ok())
+}
+
+/// 解析 `priority`（integer 列，请求体为字符串）。
+///
+/// 返回 `Ok(None)` 表示调用方未传该字段；空串等同未传。**非整数字符串必须报错**：
+/// 此前 `parse::<i32>().ok().unwrap_or(0)` 会把非法值静默写成 0，把用户设置的
+/// 优先级悄悄清成最低。
+fn parse_opt_priority(raw: Option<&str>) -> Result<Option<i32>, String> {
+    match raw.map(str::trim).filter(|s| !s.is_empty()) {
+        None => Ok(None),
+        Some(s) => s
+            .parse::<i32>()
+            .map(Some)
+            .map_err(|_| format!("优先级需为整数（当前值：{s}）")),
+    }
+}
+
+/// 计划数量必须为大于 0 的有限数（`plannable_quantity` 列是 numeric(12,2)）。
+fn validate_planned_quantity(v: f64) -> Result<(), String> {
+    if !v.is_finite() || v <= 0.0 {
+        return Err("计划数量必须大于 0".to_string());
+    }
+    Ok(())
+}
+
+/// 完成数量必须为不小于 0 的有限数。是否允许超产属业务口径，这里不拦上限。
+fn validate_completed_quantity(v: f64) -> Result<(), String> {
+    if !v.is_finite() || v < 0.0 {
+        return Err("完成数量不能为负数".to_string());
+    }
+    Ok(())
+}
+
+/// 可选字符串字段的写入口径：未传（`None`）表示不改；传了就必须 trim 后非空。
+fn optional_trimmed_non_empty(raw: Option<&str>, field: &str) -> Result<Option<String>, String> {
+    match raw {
+        None => Ok(None),
+        Some(v) => {
+            let trimmed = v.trim();
+            if trimmed.is_empty() {
+                return Err(format!("{field}不能为空"));
+            }
+            Ok(Some(trimmed.to_string()))
+        }
+    }
+}
+
+/// 分页参数归一：页号至少 1；每页条数夹在 1..=200。
+///
+/// `page_size` 此前直接绑进 `LIMIT`，没有任何上限 —— 传 `page_size=1000000`
+/// 就是一次全表拉取（numeric/timestamptz 全量物化 + 序列化）。
+fn normalize_page_params(page: Option<i32>, page_size: Option<i32>) -> (i64, i64) {
+    let page = i64::from(page.unwrap_or(1)).max(1);
+    let page_size = i64::from(page_size.unwrap_or(10)).clamp(1, 200);
+    (page, page_size)
 }
 
 // ==================== Handlers ====================
@@ -384,8 +441,7 @@ pub async fn list_work_orders(
         }
     };
 
-    let page = query.page.unwrap_or(1) as i64;
-    let page_size = query.page_size.unwrap_or(10) as i64;
+    let (page, page_size) = normalize_page_params(query.page, query.page_size);
     let offset = (page - 1) * page_size;
 
     // 过滤条件改为「固定占位符 + 条件表达式」，SQL 文本不再随条件组合变化：
@@ -721,16 +777,19 @@ pub async fn get_work_order(
     let result = sqlx::query(
         r#"
         SELECT 
-            id, work_order_no, order_id, order_no,
-            product_code, product_name,
-            work_station_id, process_id,
-            planned_quantity, completed_quantity,
-            plan_start_date, plan_end_date,
-            actual_start_date, actual_end_date,
-            team_id, operator,
-            status, priority, remark,
-            created_at, updated_at
+            wo.id, wo.work_order_no, wo.order_id, wo.order_no,
+            wo.product_code, wo.product_name,
+            wo.work_station_id, wo.process_id,
+            wo.planned_quantity, wo.completed_quantity,
+            wo.plan_start_date, wo.plan_end_date,
+            wo.actual_start_date, wo.actual_end_date,
+            wo.team_id, wo.operator,
+            wo.status, wo.priority, wo.remark,
+            wo.created_at, wo.updated_at,
+            pp.process_name, pp.work_station_name, tm.team_name
         FROM mes.work_orders wo
+        LEFT JOIN mes.production_processes pp ON pp.id = wo.process_id
+        LEFT JOIN mes.teams tm ON tm.id = wo.team_id
         WHERE wo.id = $1 AND wo.status IN ('pending','in_progress','paused','completed','cancelled')
           AND wo.tenant_id = $2::uuid
         "#,
@@ -792,9 +851,15 @@ pub async fn create_work_order(
     if product_name.is_empty() {
         return ApiResponse::bad_request("产品名称不能为空");
     }
-    if !body.planned_quantity.is_finite() || body.planned_quantity <= 0.0 {
-        return ApiResponse::bad_request("计划数量必须大于 0");
+    if let Err(msg) = validate_planned_quantity(body.planned_quantity) {
+        return ApiResponse::bad_request(&msg);
     }
+    // priority 是 integer 列，请求体却是字符串：此前 `parse::<i32>().ok().unwrap_or(0)`
+    // 会把「高/普通」之类非法值静默写成 0（最低优先级）。
+    let priority = match parse_opt_priority(body.priority.as_deref()) {
+        Ok(p) => p.unwrap_or(0),
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -816,11 +881,6 @@ pub async fn create_work_order(
     let plan_end_date = parse_opt_datetime(&body.plan_end_date);
     let planned_quantity =
         BigDecimal::from_str(&body.planned_quantity.to_string()).unwrap_or_default();
-    let priority = body
-        .priority
-        .as_ref()
-        .and_then(|p| p.parse::<i32>().ok())
-        .unwrap_or(0);
 
     let result = sqlx::query(
         r#"
@@ -984,14 +1044,52 @@ pub async fn update_work_order(
         }
     };
 
+    // 与 create 同口径的必填校验：create 拦了空串与非正数量，update 此前一条都不校验，
+    // 于是可以把工单号/产品编码/产品名称改成空串、把计划数量改成 0 或负数，
+    // 绕过前端校验直接落到同一张表。
+    let work_order_no = match optional_trimmed_non_empty(body.work_order_no.as_deref(), "工单号")
+    {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let product_code = match optional_trimmed_non_empty(body.product_code.as_deref(), "产品编码")
+    {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let product_name = match optional_trimmed_non_empty(body.product_name.as_deref(), "产品名称")
+    {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
     let order_id = parse_opt_uuid(&body.order_id);
     let work_station_id = parse_opt_uuid(&body.work_station_id);
     let process_id = parse_opt_uuid(&body.process_id);
     let team_id = parse_opt_uuid(&body.team_id);
     let plan_start_date = parse_opt_datetime(&body.plan_start_date);
     let plan_end_date = parse_opt_datetime(&body.plan_end_date);
-    let planned_quantity = parse_opt_big_decimal(&body.planned_quantity);
-    let completed_quantity = parse_opt_big_decimal(&body.completed_quantity);
+    let planned_quantity = match body.planned_quantity {
+        Some(v) => {
+            if let Err(msg) = validate_planned_quantity(v) {
+                return ApiResponse::bad_request(&msg);
+            }
+            parse_opt_big_decimal(&Some(v))
+        }
+        None => None,
+    };
+    let completed_quantity = match body.completed_quantity {
+        Some(v) => {
+            if let Err(msg) = validate_completed_quantity(v) {
+                return ApiResponse::bad_request(&msg);
+            }
+            parse_opt_big_decimal(&Some(v))
+        }
+        None => None,
+    };
+    let priority: Option<i32> = match parse_opt_priority(body.priority.as_deref()) {
+        Ok(p) => p,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
     let tenant_id = match crate::shared::permission::require_write_tenant(&claims) {
         Ok(t) => t,
         Err(resp) => return resp,
@@ -1051,11 +1149,11 @@ pub async fn update_work_order(
             created_at, updated_at
         "#,
     )
-    .bind(body.work_order_no)
+    .bind(work_order_no.as_deref())
     .bind(order_id)
     .bind(body.order_no)
-    .bind(body.product_code)
-    .bind(body.product_name)
+    .bind(product_code.as_deref())
+    .bind(product_name.as_deref())
     .bind(work_station_id)
     .bind(process_id)
     .bind(planned_quantity)
@@ -1064,7 +1162,7 @@ pub async fn update_work_order(
     .bind(plan_end_date)
     .bind(team_id)
     .bind(body.operator)
-    .bind(body.priority.map(|v| v.parse::<i32>().unwrap_or(0)))
+    .bind(priority)
     .bind(body.remark)
     .bind(uuid)
     .bind(tenant_id)
@@ -1792,5 +1890,133 @@ mod tests {
 
         let none_result = opt_datetime_to_string(None);
         assert!(none_result.is_none());
+    }
+
+    #[test]
+    fn test_parse_opt_priority_accepts_integer_and_rejects_slugs() {
+        assert_eq!(parse_opt_priority(None), Ok(None));
+        assert_eq!(parse_opt_priority(Some("")), Ok(None));
+        assert_eq!(parse_opt_priority(Some("   ")), Ok(None));
+        assert_eq!(parse_opt_priority(Some("3")), Ok(Some(3)));
+        assert_eq!(parse_opt_priority(Some(" 0 ")), Ok(Some(0)));
+        // 非整数字符串必须报错，而不是静默写成 0（会清掉用户设置的优先级）
+        assert!(parse_opt_priority(Some("high")).is_err());
+        assert!(parse_opt_priority(Some("1.5")).is_err());
+    }
+
+    #[test]
+    fn test_validate_quantities() {
+        assert!(validate_planned_quantity(1.0).is_ok());
+        assert!(validate_planned_quantity(0.0).is_err());
+        assert!(validate_planned_quantity(-1.0).is_err());
+        assert!(validate_planned_quantity(f64::NAN).is_err());
+        assert!(validate_planned_quantity(f64::INFINITY).is_err());
+
+        assert!(validate_completed_quantity(0.0).is_ok());
+        assert!(validate_completed_quantity(-0.01).is_err());
+        assert!(validate_completed_quantity(f64::NAN).is_err());
+    }
+
+    #[test]
+    fn test_optional_trimmed_non_empty() {
+        assert_eq!(optional_trimmed_non_empty(None, "工单号"), Ok(None));
+        assert_eq!(
+            optional_trimmed_non_empty(Some("  MO-1  "), "工单号"),
+            Ok(Some("MO-1".to_string()))
+        );
+        // 空串 / 纯空格必须报错：create 拦了，update 以前不拦
+        assert!(optional_trimmed_non_empty(Some(""), "工单号").is_err());
+        assert!(optional_trimmed_non_empty(Some("   "), "工单号").is_err());
+    }
+
+    #[test]
+    fn test_normalize_page_params_clamps_page_size() {
+        assert_eq!(normalize_page_params(None, None), (1, 10));
+        assert_eq!(normalize_page_params(Some(0), Some(0)), (1, 1));
+        assert_eq!(normalize_page_params(Some(-3), Some(-1)), (1, 1));
+        // 上限 200：此前 page_size 直绑 LIMIT，传多大就拉多大
+        assert_eq!(normalize_page_params(Some(2), Some(100_000)), (2, 200));
+        assert_eq!(normalize_page_params(Some(1), Some(20)), (1, 20));
+    }
+
+    /// 取源文件里所有 `status IN (...)` 的括号内容。
+    ///
+    /// 只扫生产代码：`#[cfg(test)]` 之后的测试块本身就含 `status IN (` 与
+    /// `unwrap_or(Uuid::nil())` 这些字面量，一起扫会把断言串当成缺陷命中。
+    fn production_source() -> &'static str {
+        let src = include_str!("work_order.rs");
+        match src.find("#[cfg(test)]") {
+            Some(i) => &src[..i],
+            None => src,
+        }
+    }
+
+    fn status_in_lists(src: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut rest = src;
+        while let Some(i) = rest.find("status IN (") {
+            rest = &rest[i + "status IN (".len()..];
+            let Some(end) = rest.find(')') else { break };
+            out.push(rest[..end].to_string());
+            rest = &rest[end..];
+        }
+        out
+    }
+
+    /// 棘轮：列表/详情里的 `status IN (...)` 是手写字面量，必须覆盖
+    /// `WorkOrderStatus::DB_VALUES` 全集 —— 漏一个不会报错，只会让该状态的行
+    /// 在列表和详情里静默消失（库里 status 已 NOT NULL + 五态 CHECK）。
+    #[test]
+    fn every_status_in_filter_covers_all_db_values() {
+        let src = production_source();
+        let lists = status_in_lists(src);
+        assert!(
+            !lists.is_empty(),
+            "没扫到任何 status IN (...) 过滤，扫描逻辑可能已失效"
+        );
+        for list in &lists {
+            for v in WorkOrderStatus::DB_VALUES {
+                assert!(
+                    list.contains(&format!("'{v}'")),
+                    "status IN ({list}) 漏了 {v}"
+                );
+            }
+        }
+    }
+
+    /// 棘轮：工序名 / 工位名 / 班组名必须从 JOIN 结果读，不能硬写 None。
+    /// 详情接口曾把这三个字段恒置 None（SQL 也没 JOIN），列表页有名字、
+    /// 详情页三列空白。
+    #[test]
+    fn row_mapping_reads_joined_names() {
+        let src = production_source();
+        let start = src.find("fn row_to_work_order").unwrap_or(0);
+        let end = src.find("fn naive_to_utc").unwrap_or(src.len());
+        let mapper = &src[start..end];
+        for field in ["process_name", "work_station_name", "team_name"] {
+            assert!(
+                !mapper.contains(&format!("{field}: None")),
+                "row_to_work_order 里 `{field}: None` 又出现了：JOIN 出来的名字被丢掉"
+            );
+        }
+        // 详情查询必须 JOIN 出这三列，否则映射读不到
+        let detail_start = src.find("pub async fn get_work_order").unwrap_or(0);
+        let detail = &src[detail_start..];
+        for col in ["pp.process_name", "pp.work_station_name", "tm.team_name"] {
+            assert!(detail.contains(col), "get_work_order 的 SQL 缺少 {col}");
+        }
+    }
+
+    /// 棘轮：读路径租户兜底必须走 shared 的 `get_tenant_id_from_claims`
+    /// （缺租户回落平台租户），不能用 `Uuid::nil()` —— nil 不是任何真实租户，
+    /// 平台管理员打开列表会看到「暂无数据」、点详情 404。
+    #[test]
+    fn tenant_fallback_uses_shared_helper() {
+        let src = production_source();
+        assert!(
+            !src.contains("unwrap_or(Uuid::nil())"),
+            "又用 Uuid::nil() 兜底租户了"
+        );
+        assert!(src.contains("get_tenant_id_from_claims"));
     }
 }
