@@ -223,18 +223,29 @@ fi
 #   按 argv 整串精确比对，避免 pgrep -f / ps|grep 把自身命令行也数进去（WS04 实测会多数 1 条）。
 #   2026-12-28 追加：n>1 也记 WARN（「多余锚点」）。起因是 ws03 的 `TOPEMS-WSL-KeepAlive-Watchdog`
 #   停用后不再自动剪枝，多余的第二个锚点（人手工 ssh 直连、或旧的跨机保活）只能靠这行日志发现。
+# 2026-12-29 改：n>1 时把每个锚点的 pid/uid/ppid/存活时长/argv 一并写进日志。
+#   起因：WS04 连续两轮报 "anchor 多余 n=2"，日志里只有个数，得手工再跑一遍遍历才知道多出来的是
+#   谁。实查= `sleep 999999`（root、ppid=1、来自 WS04 独有的 /etc/systemd/system/wsl-keepalive.service）
+#   与 `tail -f /dev/null`（tykj、任务侧锚点）并存 —— 即「两套保活机制叠在一起」，不是外来会话。
+#   判据改了，日志就该自带定位信息；否则每次都得多跑一次人工排查。
 ANCHOR_N=0
+ANCHOR_DETAIL=""
 for _cm in /proc/[0-9]*/cmdline; do
   [ -r "$_cm" ] || continue
   _a=$(tr '\0' '|' < "$_cm" 2>/dev/null) || continue
   case "$_a" in
-    "tail|-f|/dev/null|"|"sleep|999999|"|"sleep|infinity|") ANCHOR_N=$((ANCHOR_N + 1));;
+    "tail|-f|/dev/null|"|"sleep|999999|"|"sleep|infinity|")
+      ANCHOR_N=$((ANCHOR_N + 1))
+      _pid=$(basename "$(dirname "$_cm")")
+      _pp=$(ps -o ppid= -p "$_pid" 2>/dev/null | tr -d ' ')
+      ANCHOR_DETAIL="$ANCHOR_DETAIL pid=$_pid uid=$(stat -c %u "/proc/$_pid" 2>/dev/null || echo '?') ppid=${_pp:-?} etime=$(ps -o etime= -p "$_pid" 2>/dev/null | tr -d ' ' || echo '?') argv=[${_a//|/ }];"
+      ;;
   esac
 done
 if [ "$ANCHOR_N" -eq 0 ]; then
   log "WARN anchor 0 个（发行版内无客户端会话；只记录不补锚，防关机归 vmIdleTimeout=-1）"
 elif [ "$ANCHOR_N" -gt 1 ]; then
-  log "WARN anchor 多余 n=$ANCHOR_N（>1 说明有第二来源在抢锚点；只记录不剪枝）"
+  log "WARN anchor 多余 n=$ANCHOR_N（>1 通常是两套保活机制叠加或外来会话；只记录不剪枝）：$ANCHOR_DETAIL"
 else
   log "anchor OK n=$ANCHOR_N"
 fi
@@ -499,7 +510,7 @@ fi
 #    口径：只报不动手 —— 清理要定位来源会话与命令，盲目 kill 可能断掉别人的作业。
 #    去重：pid 集合与上一轮一致就不重复记，集合变化（新起/清零）各记一行。
 ANCHOR_STATE="${RUNNER_ANCHOR_STATE:-/tmp/runner-health-anchors.txt}"
-anchors=$(pgrep -u 0 -f '(^|/)(tail -f /dev/null|sleep infinity)' 2>/dev/null | sort -n | tr '\n' ' ' || true)
+anchors=$(pgrep -u 0 -f '(^|/)(tail -f /dev/null|sleep infinity|sleep [0-9]{6,})' 2>/dev/null | sort -n | tr '\n' ' ' || true)
 anchors=$(echo ${anchors:-} | sed 's/ *$//')
 prev=$(cat "$ANCHOR_STATE" 2>/dev/null || echo "")
 if [ -z "$anchors" ]; then
