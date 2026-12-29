@@ -674,7 +674,7 @@ def main():
     if _busy_host:
         print("%s 正在压缩虚拟盘（compact.lock 存在），本轮跳过巡检，避免拉起 WSL 打断 diskpart。" % _busy_host)
         return 0
-    rows, problems, notes, scc = [], [], [], {}
+    rows, problems, notes, mentions, scc = [], [], [], [], {}
     scc_cap = {}
     sch = {}
     wks, cpu1, cpu2, cpu3, cpu4 = {}, {}, {}, {}, {}
@@ -782,8 +782,12 @@ def main():
             elif line.startswith("MP|"):
                 _, mp, use, avail = line.split("|")
                 notes.append("%s %s %s%% 余 %sKB" % (name, mp, use, avail))
+                # 2026-12-30 owner 拍板（issue #2547）：数据盘 85-89% 单列「点名」档，
+                # 只记录不动手；>=90% 仍是异常。root 盘不走本判据（保持原口径）。
                 if int(use) >= 90:
                     problems.append("%s %s 使用率 %s%%（余 %sKB），接近写满" % (name, mp, use, avail))
+                elif int(use) >= 85:
+                    mentions.append("%s %s %s%% 余 %sKB" % (name, mp, use, avail))
             elif line.startswith("KEEPALIVE|"):
                 if line.split("|")[1] == "0":
                     problems.append("%s WSL 保活进程缺失（实例随时可能被终止）" % name)
@@ -1255,6 +1259,11 @@ def main():
               " ".join("%s:%s" % (x["unit"].replace("topems-", ""), x["active"][:3]) for x in lst)))
     for n in notes:
         print("  · " + n)
+
+    if mentions:
+        print("\n=== 点名 %d 项（85-89%%，仅记录不动手；口径见 issue #2547）===" % len(mentions))
+        for m in mentions:
+            print("  ~ " + m)
 
     if problems:
         print("\n=== 异常 %d 项 ===" % len(problems))
