@@ -31,6 +31,10 @@ pub fn create_routes() -> Router<AppState> {
     // finance 其它模块（audit_v52 / financial_reports）的 read_routes + write_routes
     // 写法拆开、与 utoipa 注解逐一对齐，并用棘轮测试钉住「写端点必须挂 write」，
     // 防的是后续把某个写端点误挂回 read_routes 的回归。
+    //
+    // 注：对账域在权限种子里只登记了 `:write` 一个细码
+    // （`20261204280000_finance_scope_write_permissions.sql`），没有 :create/
+    // :update/:delete 变体；外层 scope 门接受这四类，本域只需判 :write。
     let read_routes = Router::new()
         .route(
             "/reconciliation/sessions",
@@ -825,36 +829,72 @@ mod tests {
     }
 
     /// 抽出文件里每个 utoipa path 注解块的 (verb, path, 注解码)。
-    /// 注意：本函数自身的源码里也会出现该注解的起始字面量，所以解析不到的
-    /// 块一律跳过（不 assert），只统计三要素齐全的真实注解。
+    ///
+    /// 解析不出三要素就带着块内容直接 panic —— 不再「解析不到就跳过」：跳过一个
+    /// 再靠条数断言报错，会把「哪条注解坏了」变成「条数不对」，排障要多跑一轮。
+    ///
+    /// 起始标记在运行时拼出来，避免本文件里出现会被 R5 规则误判的字面量。
     fn recon_annotations(src: &str) -> Vec<(String, String, String)> {
-        // 起始标记在运行时拼出来，避免本文件里出现会被 R5 规则误判的字面量
         let needle = format!("#[{}{}(", "utoipa::", "path");
         let mut out = Vec::new();
         let mut rest = src;
         while let Some(i) = rest.find(&needle) {
             rest = &rest[i..];
-            let Some(end) = rest.find(")]") else { break };
+            let Some(end) = rest.find(")]") else {
+                panic!("utoipa 注解块未闭合: {}", &rest[..rest.len().min(200)]);
+            };
             let block = &rest[..end];
             rest = &rest[end..];
-            let verb = ["get", "post", "put", "delete"]
+            let verb = match ["get", "post", "put", "delete", "patch"]
                 .iter()
                 .find(|v| block.contains(&format!("\n    {v},")))
-                .map(|v| v.to_uppercase());
-            let path = block.find("path = \"").and_then(|p| {
-                let ps = &block[p + 8..];
-                ps.find('"').map(|e| ps[..e].to_string())
-            });
-            let code = block.find("\"finance:").and_then(|c| {
-                let cs = &block[c + 1..];
-                cs.find('"').map(|e| cs[..e].to_string())
-            });
-            match (verb, path, code) {
-                (Some(v), Some(p), Some(c)) => out.push((v, p, c)),
-                _ => continue,
-            }
+            {
+                Some(v) => v.to_uppercase(),
+                None => panic!(
+                    "注解块缺少 http 方法（期望 4 空格缩进的 get/post/put/delete/patch）: {}",
+                    &block[..block.len().min(200)]
+                ),
+            };
+            let path = match block.find("path = \"") {
+                Some(p) => {
+                    let ps = &block[p + 8..];
+                    let e = ps.find('"').unwrap_or_else(|| {
+                        panic!("path 引号未闭合: {}", &block[..block.len().min(200)])
+                    });
+                    ps[..e].to_string()
+                }
+                None => panic!(
+                    "注解块缺少 path = \"...\": {}",
+                    &block[..block.len().min(200)]
+                ),
+            };
+            let code = match block.find("\"finance:") {
+                Some(c) => {
+                    let cs = &block[c + 1..];
+                    let e = cs.find('"').unwrap_or_else(|| {
+                        panic!("security 码引号未闭合: {}", &block[..block.len().min(200)])
+                    });
+                    cs[..e].to_string()
+                }
+                None => panic!(
+                    "注解块缺少 security((\"BearerAuth\" = [\"finance:...\"])): {}",
+                    &block[..block.len().min(200)]
+                ),
+            };
+            out.push((verb, path, code));
         }
         out
+    }
+
+    /// 反证：注解块写坏（缺 http 方法）必须被 panic 抓到，而不是被静默跳过。
+    #[test]
+    #[should_panic(expected = "注解块缺少 http 方法")]
+    fn recon_annotations_panics_on_bad_block() {
+        let bad = format!(
+            "#[{}{}(\n    path = \"/reconciliation/sessions\",\n    security((\"BearerAuth\" = [\"finance:reconciliation:read\"])),\n)]",
+            "utoipa::", "path"
+        );
+        let _ = recon_annotations(&bad);
     }
 
     #[test]
@@ -862,29 +902,47 @@ mod tests {
         let src = include_str!("reconciliation.rs");
         let (read, write) = recon_route_blocks(src);
         let anns = recon_annotations(src);
+
+        // 注解写的是对外路径（部分带 /api/finance 前缀），Router 里是服务内相对路径
+        let mut by_route: Vec<((String, String), String)> = anns
+            .iter()
+            .map(|(v, p, c)| {
+                let rel = p.strip_prefix("/api/finance").unwrap_or(p).to_string();
+                ((v.clone(), rel), c.clone())
+            })
+            .collect();
+        by_route.sort();
+        let before = by_route.len();
+        by_route.dedup();
         assert_eq!(
-            anns.len(),
-            read.len() + write.len(),
-            "注解条数与路由条数不一致"
+            before,
+            by_route.len(),
+            "同一 method+path 出现多条注解: {by_route:?}"
         );
-        let mut mismatched: Vec<String> = Vec::new();
-        for (verb, path, code) in &anns {
-            // 注解写的是对外路径（带 /api/finance 前缀），Router 里是服务内相对路径
-            let rel = path.strip_prefix("/api/finance").unwrap_or(path);
-            let in_read = read.iter().any(|(v, p)| v == verb && p == rel);
-            let in_write = write.iter().any(|(v, p)| v == verb && p == rel);
-            let want = if in_read && !in_write {
-                "finance:reconciliation:read"
-            } else if in_write && !in_read {
-                "finance:reconciliation:write"
-            } else {
-                mismatched.push(format!("{verb} {path}: 路由归属未知或重复"));
-                continue;
-            };
-            if code != want {
-                mismatched.push(format!("{verb} {path}: 注解 {code} ≠ 实际门 {want}"));
+
+        let mut problems: Vec<String> = Vec::new();
+        let check_gate = |routes: &[(String, String)], want: &str, problems: &mut Vec<String>| {
+            for (verb, path) in routes {
+                match by_route.iter().find(|((v, p), _)| v == verb && p == path) {
+                    None => problems.push(format!("{verb} {path}: 缺 utoipa 注解")),
+                    Some((_, code)) if code != want => {
+                        problems.push(format!("{verb} {path}: 注解 {code} ≠ 实际门 {want}"))
+                    }
+                    Some(_) => {}
+                }
             }
+        };
+        check_gate(&read, "finance:reconciliation:read", &mut problems);
+        check_gate(&write, "finance:reconciliation:write", &mut problems);
+
+        let total = read.len() + write.len();
+        if by_route.len() != total {
+            problems.push(format!(
+                "注解条数 {} ≠ 路由条数 {}：存在没有对应路由的注解",
+                by_route.len(),
+                total
+            ));
         }
-        assert!(mismatched.is_empty(), "注解与路由门不一致: {mismatched:?}");
+        assert!(problems.is_empty(), "路由与注解不一致: {problems:?}");
     }
 }
