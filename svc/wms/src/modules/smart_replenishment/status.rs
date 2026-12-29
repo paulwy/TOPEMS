@@ -5,6 +5,12 @@
 //! 订单：`pending` → `confirmed` → `completed`。
 //! 明细：随订单动作推进，`pending` → `confirmed` → `completed`。
 //! 注意：B37 之前订单创建写 `active`，但确认谓词只认 `pending`，创建出来的订单永远无法确认。
+//!
+//! 两套口径必须一起看：
+//! - `DB_VALUES` / `from_db_str`：库里**允许写入**的集合（写路径、筛选校验）；
+//! - `confirm_from()` / `complete_from()`：SQL 谓词允许的**起始态**集合，比 `DB_VALUES` 宽，
+//!   因为要兼容历史行（订单的 `active`、明细漏跑确认步骤留下的 `pending`）。
+//! 下面的回归测试把「起始态集合」与「迁移矩阵」钉在一起，避免以后一边改另一边忘。
 
 use serde::{Deserialize, Serialize};
 
@@ -38,6 +44,11 @@ impl ReplenishmentSuggestionStatus {
             "confirmed" => Some(Self::Confirmed),
             _ => None,
         }
+    }
+
+    /// 该字符串是否属于本列允许的取值集合（用于筛选参数校验）。
+    pub fn accepts_db_value(s: &str) -> bool {
+        Self::from_db_str(s).is_some()
     }
 
     pub fn as_db_str(&self) -> &'static str {
@@ -84,6 +95,10 @@ impl ReplenishmentOrderStatus {
     /// `wms.replenishment_orders.status` 允许的唯一集合
     pub const DB_VALUES: [&'static str; 3] = ["pending", "confirmed", "completed"];
 
+    /// 只读兼容的历史值：B37 之前创建订单写 `active`，语义等于 `pending`。
+    /// 这些值不允许再写入，但读取/筛选/确认谓词必须认。
+    pub const LEGACY_READ_VALUES: [&'static str; 1] = ["active"];
+
     /// 创建订单的初始态（与确认谓词一致）
     pub const DEFAULT: Self = Self::Pending;
 
@@ -112,6 +127,21 @@ impl ReplenishmentOrderStatus {
             "active" => Some(Self::Pending),
             other => Self::from_db_str(other),
         }
+    }
+
+    /// 该字符串是否可被读路径接受（`DB_VALUES` ∪ `LEGACY_READ_VALUES`）。
+    pub fn accepts_read_value(s: &str) -> bool {
+        Self::from_read_str(s).is_some()
+    }
+
+    /// 该字符串是否属于本列允许**写入**的集合（`active` 不在其中）。
+    pub fn accepts_db_value(s: &str) -> bool {
+        Self::from_db_str(s).is_some()
+    }
+
+    /// 终态判定：`completed` 之后不允许任何外发动作。
+    pub fn is_terminal(&self) -> bool {
+        matches!(self, Self::Completed)
     }
 
     /// 主状态迁移矩阵；同态回写视为幂等更新，`completed` 为终态。
@@ -190,12 +220,16 @@ impl ReplenishmentOrderItemStatus {
     }
 
     /// 明细状态迁移矩阵；同态回写视为幂等，`completed` 为终态。
+    ///
+    /// `pending → completed` 是**允许**的：`complete_from()` 一直把 `pending` 当作合法起始态
+    /// （订单确认动作缺席的历史行，例如确认事务里明细 UPDATE 未命中的行），
+    /// 原矩阵却把这一步判成非法 —— 两套口径自相矛盾。以 SQL 谓词为准，矩阵对齐。
     pub fn can_transition_to(&self, target: Self) -> Result<(), String> {
         if *self == target {
             return Ok(());
         }
         let allowed = match self {
-            Self::Pending => target == Self::Confirmed,
+            Self::Pending => matches!(target, Self::Confirmed | Self::Completed),
             Self::Confirmed => target == Self::Completed,
             Self::Completed => false,
         };
@@ -208,6 +242,11 @@ impl ReplenishmentOrderItemStatus {
                 target.as_db_str()
             ))
         }
+    }
+
+    /// 该字符串是否属于本列允许的取值集合（用于筛选参数校验）。
+    pub fn accepts_db_value(s: &str) -> bool {
+        Self::from_db_str(s).is_some()
     }
 }
 
@@ -286,7 +325,9 @@ mod tests {
                 ReplenishmentOrderItemStatus::from_db_str(s).map(|v| v.as_db_str()),
                 Some(s)
             );
+            assert!(ReplenishmentOrderItemStatus::accepts_db_value(s));
         }
+        assert!(!ReplenishmentOrderItemStatus::accepts_db_value("bogus"));
         assert_eq!(ReplenishmentOrderItemStatus::DEFAULT.as_db_str(), "pending");
         assert!(ReplenishmentOrderItemStatus::Pending
             .can_transition_to(ReplenishmentOrderItemStatus::Confirmed)
@@ -294,11 +335,84 @@ mod tests {
         assert!(ReplenishmentOrderItemStatus::Confirmed
             .can_transition_to(ReplenishmentOrderItemStatus::Completed)
             .is_ok());
+        // complete_from() 认 pending，矩阵必须同步认（否则两套口径互相打脸）
         assert!(ReplenishmentOrderItemStatus::Pending
             .can_transition_to(ReplenishmentOrderItemStatus::Completed)
-            .is_err());
+            .is_ok());
         assert!(ReplenishmentOrderItemStatus::Completed
             .can_transition_to(ReplenishmentOrderItemStatus::Confirmed)
             .is_err());
+        assert!(ReplenishmentOrderItemStatus::Completed
+            .can_transition_to(ReplenishmentOrderItemStatus::Pending)
+            .is_err());
+    }
+
+    /// 起始态集合必须与迁移矩阵一致：`*_from()` 里每个值都能解析成枚举，且该枚举
+    /// 到目标态的迁移是 Ok。
+    #[test]
+    fn start_sets_agree_with_transition_matrix() {
+        for raw in ReplenishmentSuggestionStatus::confirm_from() {
+            let from = ReplenishmentSuggestionStatus::from_db_str(raw)
+                .unwrap_or_else(|| panic!("建议确认起始态 {raw} 不在 DB_VALUES 内"));
+            assert!(
+                from.can_transition_to(ReplenishmentSuggestionStatus::Confirmed)
+                    .is_ok(),
+                "建议起始态 {raw} 无法迁移到 confirmed"
+            );
+        }
+
+        for raw in ReplenishmentOrderStatus::confirm_from() {
+            let from = ReplenishmentOrderStatus::from_read_str(raw)
+                .unwrap_or_else(|| panic!("订单确认起始态 {raw} 无法解析"));
+            assert!(
+                from.can_transition_to(ReplenishmentOrderStatus::Confirmed)
+                    .is_ok(),
+                "订单起始态 {raw} 无法迁移到 confirmed"
+            );
+        }
+        for raw in ReplenishmentOrderStatus::complete_from() {
+            let from = ReplenishmentOrderStatus::from_read_str(raw)
+                .unwrap_or_else(|| panic!("订单完成起始态 {raw} 无法解析"));
+            assert!(
+                from.can_transition_to(ReplenishmentOrderStatus::Completed)
+                    .is_ok(),
+                "订单起始态 {raw} 无法迁移到 completed"
+            );
+        }
+        for raw in ReplenishmentOrderItemStatus::confirm_from() {
+            let from = ReplenishmentOrderItemStatus::from_db_str(raw)
+                .unwrap_or_else(|| panic!("明细确认起始态 {raw} 不在 DB_VALUES 内"));
+            assert!(
+                from.can_transition_to(ReplenishmentOrderItemStatus::Confirmed)
+                    .is_ok(),
+                "明细起始态 {raw} 无法迁移到 confirmed"
+            );
+        }
+        for raw in ReplenishmentOrderItemStatus::complete_from() {
+            let from = ReplenishmentOrderItemStatus::from_db_str(raw)
+                .unwrap_or_else(|| panic!("明细完成起始态 {raw} 不在 DB_VALUES 内"));
+            assert!(
+                from.can_transition_to(ReplenishmentOrderItemStatus::Completed)
+                    .is_ok(),
+                "明细起始态 {raw} 无法迁移到 completed"
+            );
+        }
+    }
+
+    /// 历史 `active` 只能读、不能再写；读路径与写路径的集合不能混用。
+    #[test]
+    fn legacy_active_is_read_only() {
+        assert!(ReplenishmentOrderStatus::accepts_read_value("active"));
+        assert!(ReplenishmentOrderStatus::accepts_read_value("ACTIVE"));
+        assert!(!ReplenishmentOrderStatus::accepts_db_value("active"));
+        assert_ne!(
+            ReplenishmentOrderStatus::from_db_str("active").map(|v| v.as_db_str()),
+            Some("active")
+        );
+        for legacy in ReplenishmentOrderStatus::LEGACY_READ_VALUES {
+            assert!(!ReplenishmentOrderStatus::DB_VALUES.contains(&legacy));
+        }
+        assert!(ReplenishmentOrderStatus::Completed.is_terminal());
+        assert!(!ReplenishmentOrderStatus::Pending.is_terminal());
     }
 }
