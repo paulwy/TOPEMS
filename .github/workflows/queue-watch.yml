@@ -8,8 +8,16 @@ name: Queue Watch
 # pending 40 分钟、作业数仍是 0，`gh pr checks` 里看不到它，也没有任何红灯。
 # 这类「整条 run 挂着不动」只能靠人反复 gh run list 猜，量级是小时。
 on:
+  # [K40] schedule 在本仓不投递：sweep-stale-runs.yml 已验证过（workflow state=active，
+  # 但 `*/15` 一条 schedule run 都没落），所以 schedule 不作为唯一入口，保留只当兜底。
   schedule:
     - cron: '*/30 * * * *'
+  # 主入口：任何一条 CI run 收敛（含 cancelled / failure）就查一次队列。
+  # 选 CI 而不是 CI Heavy，是因为「heavy 作业排队不跑」正是要查的对象——等 heavy 收敛
+  # 再查等于只在不需要的时候触发。不加 branches 限定（K41：池满时 main 的 CI 也排不上）。
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       strict:
