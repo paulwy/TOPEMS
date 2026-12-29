@@ -69,7 +69,7 @@ ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3
 /usr/local/bin/docker-vol-gc.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	5a47f9a4ac338977e7c0dc7a242c5288dc5630b0ab56c24ab12075e443eb5d34	ops/runner/docker-vol-gc.sh
 /usr/local/bin/hwmon-sample.sh	all	e22e29d7236200fd2a6c035c85a60781fc31478ed8d6e551ea6cc232dc9da0fd	ops/runner/hwmon-sample.sh
 /usr/local/bin/runner-health-guard.sh	WS04	a8376b7197ae953ba4ced2ff08ac7b5e10e47403c52d9fc6aafaf2c59192b4ab	ops/runner/runner-health-guard.sh
-/usr/local/bin/runner-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	9016e68032ed23c75ed2bc5872eb3e0bf7db711d6f2072eb1f7ef335a3b73d98	ops/runner/runner-health.sh
+/usr/local/bin/runner-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	6276bdddb21901069ba83a8dcb2870a61ff36db8055ca6205356072926bce315	ops/runner/runner-health.sh
 /usr/local/bin/runner-lane-guard.sh	WS01,WS03,WS06,WS07,WS08,WS09,WS10	9716921c1692f80800b93283e574b120ff9fbd6c23dbc9271b7dc41ddf401ed8	ops/runner/runner-lane-guard.sh
 /usr/local/bin/sccache-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	1a95c5533c95dec018ef44f02742647252f46ba33842f02ae99416178a60b992	ops/runner/sccache-guard.sh
 /usr/local/bin/tool-perm-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	3cf6eba43a2c83be17c980adf1194cc9bca780bfeb11f2139cb2354cb531b1f5	ops/runner/tool-perm-guard.sh
@@ -118,7 +118,7 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /usr/local/bin/systemctl-audit-install.sh	all	b0897317d639fc4846518c9411a1523f745f07fc99a97aaa602714813d7445fe	ops/runner/systemctl-audit-install.sh
 # 2026-12-29 加：drift 工具自身纳管——此前不在基线，工具被改无法被自检发现；
 # 同时修掉 --local 退出码漏算 UNREAD（文件在但取不到指纹时静默通过）。
-/usr/local/bin/systemd-drift.sh	all	16caae10dc6e2c31612194b1428023ed99f6884658b6f03e731e59f250921e79	ops/runner/systemd-drift.sh
+/usr/local/bin/systemd-drift.sh	all	1a5c1518a488f01f113222df4f0dd7c64b6f2b420466231f81c35b464a1ffdad	ops/runner/systemd-drift.sh
 /usr/local/bin/systemd-apply.sh	all	8855e8dc355f2d3db5a414273581dfaf9dbefc61623320db9241c7a4f2941d21	ops/runner/systemd-apply.sh
 /mnt/c/ProgramData/topems/bin/wsl-keepalive.cmd	all	c65a744ee04b98f3e244dfe6b0c854f16b7cde4bd537cdbe902ed4cc4e58bb74	ops/runner/windows/shared/wsl-keepalive.cmd
 /mnt/c/ProgramData/topems/bin/wsl-keepalive-run.cmd	WS01,WS06,WS08,WS10	9ad4ffdf36c6ef413e8856ae7f416727d575fdcb631c759451a029ee7055d431	ops/runner/windows/shared/wsl-keepalive-run.cmd
@@ -143,3 +143,5 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /mnt/c/ProgramData/topems/tools/ws03-sshd-audit.ps1	WS03	13d9fb3a08b922de4552db8c7d61799de17fd52afce9e5f61aefb099c069f837	ops/runner/windows/WS03/ws03-sshd-audit.ps1
 /mnt/c/ProgramData/topems/tools/ws03-sshd-harvest.ps1	WS03	134feee6fb741859d5961bb24ed1e31cda029bbf5be3526a094feeda20698f16	ops/runner/windows/WS03/ws03-sshd-harvest.ps1
 /mnt/c/ProgramData/topems/bin/host-drain.ps1	all	0552715cd918afbef8a264df495e267c265c1216ec777a54c49989039d712a7a	ops/runner/windows/shared/host-drain.ps1
+/usr/local/bin/ssh-key-baseline.sh	WS04	37b3ccf6dc72b278cdb5d358adfdfe79c893a8a9986dceed81add8e2db7c76a5	ops/runner/ssh-key-baseline.sh
+/etc/topems/admin-authorized-keys.tsv	WS04	edce293acaacf6c403cc2eaa4b5531b7b587d9cb7197ff35700a097bae35168e	ops/ssh/admin-authorized-keys.tsv

@@ -2,8 +2,13 @@
 # ssh-key-baseline.sh —— 八台宿主 administrators_authorized_keys 与仓库基线的只读比对
 #
 # 定位：**只读**。只取指纹、只打印，绝不写授权文件、不重启 sshd。
-# 基线：admin-authorized-keys.tsv（随仓库 ops/ssh/ 分发，四列：
-#       指纹<TAB>注释<TAB>允许来源 from=<TAB>持钥方）
+# 基线：admin-authorized-keys.tsv（随仓库 ops/ssh/ 分发，五列：
+#       指纹<TAB>注释<TAB>允许来源 from=<TAB>期望持有该钥匙的主机（all 或 WS01,WS03…）<TAB>持钥方）
+#       按台拆分后每台各有一把专用钥匙，hosts 列把它们钉在各自宿主上：某台出现别人的专用钥匙 = EXTRA。
+#
+# 钥匙：默认共用 /home/tykj/.ssh/id_ws_pool；TOPEMS_SSH_KEY_DIR 或 /etc/topems/ssh-key-dir
+#       指向的目录里存在 id_ws_<host 小写> 就按台用它（与 systemd-drift.sh 同一口径）。
+#       `-i` 必须配 IdentitiesOnly=yes，否则 ssh-agent 里的旧钥匙会抢先命中、灰度假生效。
 #
 # 用法：
 #   ssh-key-baseline.sh                     # 八台集中比对（跑在 WS04 WSL）
@@ -41,7 +46,7 @@ HOSTS=(
   "WS10|key|admin@192.168.100.106"
 )
 
-usage() { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -63,25 +68,46 @@ if [ -z "$BASELINE" ] || [ ! -f "$BASELINE" ]; then
   exit 2
 fi
 
-declare -A EXP_KEY=() EXP_FROM=() EXP_CM=()
-while IFS=$'\t' read -r fp cm fr holder; do
+declare -A EXP_FROM=() EXP_CM=() EXP_HOSTS=()
+while IFS=$'\t' read -r fp cm fr hosts holder; do
   case "$fp" in ''|\#*) continue ;; esac
   : "$holder"   # 持钥方列仅供人读，比对不参与
-  EXP_KEY["$fp"]=1; EXP_FROM["$fp"]="$fr"; EXP_CM["$fp"]="$cm"
+  EXP_FROM["$fp"]="$fr"; EXP_CM["$fp"]="$cm"; EXP_HOSTS["$fp"]="${hosts:-all}"
 done < "$BASELINE"
-[ ${#EXP_KEY[@]} -eq 0 ] && { echo "ERR 基线为空" >&2; exit 2; }
+[ ${#EXP_FROM[@]} -eq 0 ] && { echo "ERR 基线为空" >&2; exit 2; }
+
+# 某把钥匙是否被该台期望持有：hosts 列为 all 或逗号分隔主机名（大小写不敏感）
+expects() {   # $1=fingerprint  $2=host
+  local hs="${EXP_HOSTS[$1]:-all}" h
+  [ "$hs" = "all" ] && return 0
+  for h in ${hs//,/ }; do
+    [ "${h^^}" = "${2^^}" ] && return 0
+  done
+  return 1
+}
 
 SSH_PW=""
 if [ -r "$SSH_PW_FILE" ]; then
   SSH_PW=$(tr -d '\r\n' < "$SSH_PW_FILE"); SSH_PW="${SSH_PW#*:}"
 fi
 
-collect() {   # $1=kind  $2=target
-  local kind="$1" tgt="$2" cmd
+KEY_DIRFILE=/etc/topems/ssh-key-dir
+KEY_DIR="${TOPEMS_SSH_KEY_DIR:-}"
+if [ -z "$KEY_DIR" ] && [ -r "$KEY_DIRFILE" ]; then
+  KEY_DIR=$(sed -n 's/#.*//; s/[[:space:]]//g; /^$/d; p; q' "$KEY_DIRFILE" 2>/dev/null)
+fi
+key_for_host() {   # $1=host（小写）
+  local k="$KEY_DIR/id_ws_$1"
+  if [ -n "$KEY_DIR" ] && [ -r "$k" ]; then printf '%s' "$k"; else printf '%s' "$SSH_KEY"; fi
+}
+
+collect() {   # $1=kind  $2=target  $3=host
+  local kind="$1" tgt="$2" host="$3" cmd key
+  key=$(key_for_host "${host,,}")
   cmd="powershell -NoProfile -NonInteractive -Command \"Get-Content '$AK'\""
   case "$kind" in
     key)
-      timeout $((SSH_TIMEOUT+20)) ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no \
+      timeout $((SSH_TIMEOUT+20)) ssh -i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
         -o BatchMode=yes -o ConnectTimeout=15 "$tgt" "$cmd" 2>/dev/null ;;
     pw)
       [ -z "$SSH_PW" ] && return 8
@@ -125,7 +151,7 @@ for entry in "${HOSTS[@]}"; do
     [ "$hit" -eq 1 ] || continue
   fi
 
-  raw=$(collect "$kind" "$tgt"); rc=$?
+  raw=$(collect "$kind" "$tgt" "$h"); rc=$?
   if [ "$rc" -ne 0 ] || [ -z "$raw" ]; then UNREACH+=("$h"); continue; fi
 
   seen=(); D=(); M=(); E=(); UR=0; ok=0
@@ -137,8 +163,12 @@ for entry in "${HOSTS[@]}"; do
     if [ "$rec" = "U" ]; then UR=$((UR+1)); continue; fi
     IFS=$'\t' read -r fp from cm <<< "$rec"
     seen+=("$fp")
-    if [ -z "${EXP_KEY["$fp"]:-}" ]; then
+    if [ -z "${EXP_FROM["$fp"]+x}" ]; then
       E+=("$fp  from=${from} cm=${cm}")
+      continue
+    fi
+    if ! expects "$fp" "$h"; then
+      E+=("$fp  from=${from} cm=${cm}  （基线登记在 ${EXP_HOSTS["$fp"]}，不含 $h）")
       continue
     fi
     if [ "${EXP_FROM["$fp"]}" != "$from" ]; then
@@ -150,7 +180,8 @@ for entry in "${HOSTS[@]}"; do
     fi
   done <<< "$raw"
 
-  for fp in "${!EXP_KEY[@]}"; do
+  for fp in "${!EXP_FROM[@]}"; do
+    expects "$fp" "$h" || continue
     hit=0; for s in "${seen[@]:-}"; do [ "$s" = "$fp" ] && hit=1; done
     [ "$hit" -eq 1 ] || M+=("$fp  ${EXP_CM["$fp"]}")
   done
