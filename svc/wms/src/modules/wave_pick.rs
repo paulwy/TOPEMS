@@ -45,11 +45,16 @@ pub struct WavePick {
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct CreateWavePickRequest {
-    pub wave_pick_number: String,
-    pub wave_pick_type: String,
+    /// 留空时由后端按 `WP` + 时间 + 随机后缀生成。
+    #[serde(default)]
+    pub wave_pick_number: Option<String>,
+    /// 缺省 `standard`，取值 standard / order / batch / zone / wave / manual。
+    #[serde(default)]
+    pub wave_pick_type: Option<String>,
     pub warehouse_id: Uuid,
     pub priority: Option<String>,
     pub batch_id: Option<Uuid>,
+    #[serde(default, alias = "remark")]
     pub remarks: Option<String>,
 }
 
@@ -90,7 +95,7 @@ where
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["wms:wave:read"])),
+    security(("BearerAuth" = ["wms:read"])),
     path = "/api/wms/wave-picks",
     tag = "wms",
     responses((status = 200, description = "OK"))
@@ -204,7 +209,7 @@ pub async fn list_wave_picks(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["wms:wave:write"])),
+    security(("BearerAuth" = ["wms:write"])),
     path = "/api/wms/wave-picks",
     tag = "wms",
     responses((status = 200, description = "OK"))
@@ -229,8 +234,45 @@ pub async fn create_wave_pick(
     let id = Uuid::new_v4();
     let now = Utc::now();
 
+    // 入参白名单：类型与优先级落库前校验，不让任意字符串进枚举列
+    let wave_pick_type = match req.wave_pick_type.as_deref().map(str::trim) {
+        None | Some("") => "standard",
+        Some(t)
+            if matches!(
+                t,
+                "standard" | "order" | "batch" | "zone" | "wave" | "manual"
+            ) =>
+        {
+            t
+        }
+        Some(_) => {
+            return ApiResponse::bad_request(
+                "wave_pick_type 只支持 standard/order/batch/zone/wave/manual",
+            )
+        }
+    };
+    let priority = match req.priority.as_deref().map(str::trim) {
+        None | Some("") => "medium".to_string(),
+        Some(p) => {
+            let p = p.to_ascii_lowercase();
+            if !matches!(p.as_str(), "low" | "normal" | "medium" | "high" | "urgent") {
+                return ApiResponse::bad_request("priority 只支持 low/normal/medium/high/urgent");
+            }
+            p
+        }
+    };
+    // 单号可缺省：前端只传仓库与策略，缺号时按 WP+时间+随机后缀生成
+    let wave_pick_number = match req.wave_pick_number.as_deref().map(str::trim) {
+        Some(v) if !v.is_empty() => v.to_string(),
+        _ => format!(
+            "WP{}{}",
+            now.format("%Y%m%d%H%M%S"),
+            id.simple().to_string().get(..4).unwrap_or("0000")
+        ),
+    };
+
     // 租户绑定对齐新惯例：超管→SQL NULL（公共行），普通用户→claims.tenant_id。
-    // organization_id 仍写租户值；org_id 取仓库，避免 canonical NOT NULL 列无绑定。
+    // organization_id 仍写租户值；org_id/warehouse_name 取仓库，避免 canonical 列无绑定。
     let tenant_id: Option<Uuid> = match claims
         .tenant_id
         .as_deref()
@@ -239,7 +281,25 @@ pub async fn create_wave_pick(
         Some(t) => Some(t),
         None => return ApiResponse::bad_request("缺少租户上下文（超管需携带 x-tenant-id）"),
     };
-    let org_id = {
+    // 该表无单号唯一索引，落库前先查重，避免同一单号静默并存
+    let duplicate = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "wms",
+        r#"SELECT COUNT(*) FROM wms.wave_picks
+           WHERE wave_pick_number = $1 AND tenant_id = $2 AND deleted_at IS NULL"#
+    ))
+    .bind(&wave_pick_number)
+    .bind(tenant_id)
+    .fetch_one(&mut **txn)
+    .await;
+    match duplicate {
+        Ok(0) => {}
+        Ok(_) => return ApiResponse::conflict("波次拣货单号已存在"),
+        Err(e) => {
+            tracing::error!("校验波次拣货单号失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("波次拣货创建失败".to_string()));
+        }
+    }
+    let warehouse = {
         let mut scope = match wms_db(&state.db).scope_with(txn).await {
             Ok(scope) => scope,
             Err(e) => {
@@ -247,9 +307,9 @@ pub async fn create_wave_pick(
                 return ApiResponse::from(TopemsError::Internal("波次拣货创建失败".to_string()));
             }
         };
-        sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
+        sqlx::query_as::<_, (Option<Uuid>, Option<String>)>(only_own_schema_query!(
             "wms",
-            r#"SELECT org_id FROM wms.warehouses
+            r#"SELECT org_id, name FROM wms.warehouses
                WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"#
         ))
         .bind(req.warehouse_id)
@@ -257,12 +317,12 @@ pub async fn create_wave_pick(
         .fetch_optional(&mut scope)
         .await
     };
-    let org_id = match org_id {
-        Ok(Some(Some(v))) => v,
-        Ok(Some(None)) => return ApiResponse::conflict("仓库组织为空，无法继续"),
+    let (org_id, warehouse_name) = match warehouse {
+        Ok(Some((Some(org_id), name))) => (org_id, name),
+        Ok(Some((None, _))) => return ApiResponse::conflict("仓库组织为空，无法继续"),
         Ok(None) => return ApiResponse::conflict("仓库不存在，无法创建波次拣货"),
         Err(e) => {
-            tracing::error!("查询仓库组织失败: {}", e);
+            tracing::error!("查询仓库信息失败: {}", e);
             return ApiResponse::from(TopemsError::Internal("波次拣货创建失败".to_string()));
         }
     };
@@ -271,10 +331,10 @@ pub async fn create_wave_pick(
         "wms",
         r#"
         INSERT INTO wms.wave_picks (id, organization_id, wave_pick_number, wave_pick_type,
-                                    warehouse_id, status, priority, batch_id, remarks,
+                                    warehouse_id, warehouse_name, status, priority, batch_id, remarks,
                                     total_items, picked_items, total_quantity, picked_quantity,
                                     created_at, updated_at, tenant_id, org_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 0, 0, 0, 0, $10, $11, $12, $13)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 0, 0, 0, 0, $11, $12, $13, $14)
         RETURNING id, wave_pick_number, wave_pick_type, warehouse_id, warehouse_name,
                   status, priority, assigned_to, assigned_user_name, batch_id,
                   start_time, end_time, total_items, picked_items,
@@ -283,11 +343,12 @@ pub async fn create_wave_pick(
     ))
     .bind(id)
     .bind(tenant_id)
-    .bind(&req.wave_pick_number)
-    .bind(&req.wave_pick_type)
+    .bind(&wave_pick_number)
+    .bind(wave_pick_type)
     .bind(req.warehouse_id)
+    .bind(&warehouse_name)
     .bind(WavePickStatus::DEFAULT.as_db_str())
-    .bind(&req.priority)
+    .bind(&priority)
     .bind(req.batch_id)
     .bind(&req.remarks)
     .bind(now)
@@ -345,7 +406,7 @@ pub async fn create_wave_pick(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["wms:wave:read"])),
+    security(("BearerAuth" = ["wms:read"])),
     path = "/api/wms/wave-picks/{id}",
     tag = "wms",
     responses((status = 200, description = "OK"))
@@ -354,8 +415,13 @@ pub async fn get_wave_pick(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<WavePick> {
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -375,12 +441,13 @@ pub async fn get_wave_pick(
                start_time, end_time, total_items, picked_items,
                total_quantity::float8, picked_quantity::float8, remarks, created_at, updated_at
         FROM wms.wave_picks
-        WHERE id = $1 AND deleted_at IS NULL
+        WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL
           AND (status = ANY(ARRAY['created','assigned','picking','completed','cancelled'])
                OR status = 'pending')
         "#
     ))
     .bind(id)
+    .bind(tenant)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -396,7 +463,7 @@ pub async fn get_wave_pick(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["wms:wave:write"])),
+    security(("BearerAuth" = ["wms:write"])),
     path = "/api/wms/wave-picks/{id}",
     tag = "wms",
     responses((status = 200, description = "OK"))
@@ -420,15 +487,25 @@ pub async fn update_wave_pick(
     }
     let request_data = Some(req.clone());
     let now = Utc::now();
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     if req.get("status").is_some() {
         return ApiResponse::bad_request("通用更新不能修改状态，请使用分配/开始/完成/取消接口");
     }
 
-    let priority: Option<String> = req
-        .get("priority")
-        .and_then(|v| v.as_str())
-        .map(|s| s.to_string());
+    let priority: Option<String> = match req.get("priority").and_then(|v| v.as_str()) {
+        None => None,
+        Some(raw) => {
+            let p = raw.trim().to_ascii_lowercase();
+            if !matches!(p.as_str(), "low" | "normal" | "medium" | "high" | "urgent") {
+                return ApiResponse::bad_request("priority 只支持 low/normal/medium/high/urgent");
+            }
+            Some(p)
+        }
+    };
     let remarks: Option<String> = req
         .get("remarks")
         .and_then(|v| v.as_str())
@@ -441,8 +518,8 @@ pub async fn update_wave_pick(
             priority = COALESCE($2, priority),
             remarks = COALESCE($3, remarks),
             updated_at = $4
-        WHERE id = $1 AND deleted_at IS NULL
-          AND status IN ($5, $6)
+        WHERE id = $1 AND tenant_id = $7::uuid AND deleted_at IS NULL
+          AND status = ANY(ARRAY[$5, $6, 'pending'])
         RETURNING id, wave_pick_number, wave_pick_type, warehouse_id, warehouse_name,
                   CASE WHEN status = 'pending' THEN 'created' ELSE status END AS status,
                   priority, assigned_to, assigned_user_name, batch_id,
@@ -456,6 +533,7 @@ pub async fn update_wave_pick(
     .bind(now)
     .bind(WavePickStatus::Created.as_db_str())
     .bind(WavePickStatus::Assigned.as_db_str())
+    .bind(tenant)
     .fetch_one(&mut **txn)
     .await;
 
@@ -513,7 +591,7 @@ pub async fn update_wave_pick(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["wms:wave:write"])),
+    security(("BearerAuth" = ["wms:write"])),
     path = "/api/wms/wave-picks/{id}",
     tag = "wms",
     responses((status = 200, description = "OK"))
@@ -535,15 +613,20 @@ pub async fn delete_wave_pick(
         Err(e) => return e.0,
     }
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         "UPDATE wms.wave_picks SET deleted_at = NOW()
-         WHERE id = $1 AND deleted_at IS NULL
-           AND status IN ($2, $3)"
+         WHERE id = $1 AND tenant_id = $4::uuid AND deleted_at IS NULL
+           AND status = ANY(ARRAY[$2, $3, 'pending'])"
     ))
     .bind(id)
     .bind(WavePickStatus::Created.as_db_str())
     .bind(WavePickStatus::Cancelled.as_db_str())
+    .bind(tenant)
     .execute(&mut **txn)
     .await;
 
@@ -618,7 +701,7 @@ pub struct WavePickItem {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["wms:wave:read"])),
+    security(("BearerAuth" = ["wms:read"])),
     path = "/api/wms/wave-picks/{id}/items",
     tag = "wms",
     responses((status = 200, description = "OK"))
@@ -683,7 +766,7 @@ pub async fn list_wave_pick_items(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["wms:wave:write"])),
+    security(("BearerAuth" = ["wms:write"])),
     path = "/api/wms/wave-picks/{id}/assign",
     tag = "wms",
     responses((status = 200, description = "OK"))
@@ -707,6 +790,10 @@ pub async fn assign_wave_pick(
     }
     let request_data = serde_json::to_value(&req).ok();
     let now = Utc::now();
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     let (assigned_to, assigned_user_name) = if req.assigned_to == "current" {
         match claims.user_id() {
@@ -728,8 +815,8 @@ pub async fn assign_wave_pick(
             assigned_user_name = COALESCE($4, assigned_user_name),
             status = $5,
             updated_at = $3
-        WHERE id = $1 AND deleted_at IS NULL
-          AND status = $6
+        WHERE id = $1 AND tenant_id = $7::uuid AND deleted_at IS NULL
+          AND status IN ($6, 'pending')
         RETURNING id, wave_pick_number, wave_pick_type, warehouse_id, warehouse_name,
                   status, priority, assigned_to, assigned_user_name, batch_id,
                   start_time, end_time, total_items, picked_items,
@@ -742,6 +829,7 @@ pub async fn assign_wave_pick(
     .bind(assigned_user_name)
     .bind(WavePickStatus::Assigned.as_db_str())
     .bind(WavePickStatus::Created.as_db_str())
+    .bind(tenant)
     .fetch_one(&mut **txn)
     .await;
 
@@ -799,7 +887,7 @@ pub async fn assign_wave_pick(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["wms:wave:write"])),
+    security(("BearerAuth" = ["wms:write"])),
     path = "/api/wms/wave-picks/{id}/start",
     tag = "wms",
     responses((status = 200, description = "OK"))
@@ -821,6 +909,10 @@ pub async fn start_wave_pick(
         Err(e) => return e.0,
     }
     let now = Utc::now();
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     let result = sqlx::query_as::<_, WavePick>(only_own_schema_query!(
         "wms",
@@ -829,7 +921,7 @@ pub async fn start_wave_pick(
             status = $2,
             start_time = $3,
             updated_at = $4
-        WHERE id = $1 AND deleted_at IS NULL
+        WHERE id = $1 AND tenant_id = $6::uuid AND deleted_at IS NULL
           AND status = $5
           AND assigned_to IS NOT NULL
         RETURNING id, wave_pick_number, wave_pick_type, warehouse_id, warehouse_name,
@@ -843,6 +935,7 @@ pub async fn start_wave_pick(
     .bind(now)
     .bind(now)
     .bind(WavePickStatus::Assigned.as_db_str())
+    .bind(tenant)
     .fetch_one(&mut **txn)
     .await;
 
@@ -900,7 +993,7 @@ pub async fn start_wave_pick(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["wms:wave:write"])),
+    security(("BearerAuth" = ["wms:write"])),
     path = "/api/wms/wave-picks/{id}/complete",
     tag = "wms",
     responses((status = 200, description = "OK"))
@@ -922,6 +1015,10 @@ pub async fn complete_wave_pick(
         Err(e) => return e.0,
     }
     let now = Utc::now();
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     let result = sqlx::query_as::<_, WavePick>(only_own_schema_query!(
         "wms",
@@ -941,7 +1038,7 @@ pub async fn complete_wave_pick(
             picked_quantity = (SELECT COALESCE(SUM(i.picked_quantity), 0)::float8
                                FROM wms.wave_pick_items i
                                WHERE i.wave_pick_id = w.id AND i.deleted_at IS NULL)
-        WHERE w.id = $1 AND w.deleted_at IS NULL AND w.status = $5
+        WHERE w.id = $1 AND w.tenant_id = $6::uuid AND w.deleted_at IS NULL AND w.status = $5
           AND EXISTS (SELECT 1 FROM wms.wave_pick_items i
                       WHERE i.wave_pick_id = w.id AND i.deleted_at IS NULL)
           AND NOT EXISTS (SELECT 1 FROM wms.wave_pick_items i
@@ -961,6 +1058,7 @@ pub async fn complete_wave_pick(
     .bind(now)
     .bind(now)
     .bind(WavePickStatus::Picking.as_db_str())
+    .bind(tenant)
     .fetch_one(&mut **txn)
     .await;
 
@@ -1018,7 +1116,7 @@ pub async fn complete_wave_pick(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["wms:wave:write"])),
+    security(("BearerAuth" = ["wms:write"])),
     path = "/api/wms/wave-picks/{id}/cancel",
     tag = "wms",
     responses((status = 200, description = "OK"))
@@ -1040,6 +1138,10 @@ pub async fn cancel_wave_pick(
         Err(e) => return e.0,
     }
     let now = Utc::now();
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     let result = sqlx::query_as::<_, WavePick>(only_own_schema_query!(
         "wms",
@@ -1047,8 +1149,8 @@ pub async fn cancel_wave_pick(
         UPDATE wms.wave_picks SET
             status = $2,
             updated_at = $3
-        WHERE id = $1 AND deleted_at IS NULL
-          AND status IN ($4, $5, $6)
+        WHERE id = $1 AND tenant_id = $7::uuid AND deleted_at IS NULL
+          AND status = ANY(ARRAY[$4, $5, $6, 'pending'])
         RETURNING id, wave_pick_number, wave_pick_type, warehouse_id, warehouse_name,
                   status, priority, assigned_to, assigned_user_name, batch_id,
                   start_time, end_time, total_items, picked_items,
@@ -1061,6 +1163,7 @@ pub async fn cancel_wave_pick(
     .bind(WavePickStatus::Created.as_db_str())
     .bind(WavePickStatus::Assigned.as_db_str())
     .bind(WavePickStatus::Picking.as_db_str())
+    .bind(tenant)
     .fetch_one(&mut **txn)
     .await;
 
@@ -1168,6 +1271,7 @@ pub async fn pick_line(
             SET picked_quantity = COALESCE($3, planned_quantity),
                 status = $7,
                 remarks = COALESCE($4, remarks),
+                location_code = COALESCE($10, location_code),
                 updated_at = $5
             WHERE id = $1 AND wave_pick_id = $2 AND deleted_at IS NULL AND tenant_id = $6::uuid
               AND status = $8
@@ -1190,6 +1294,7 @@ pub async fn pick_line(
     .bind(WavePickItemStatus::Picked.as_db_str())
     .bind(WavePickItemStatus::Pending.as_db_str())
     .bind(WavePickStatus::Picking.as_db_str())
+    .bind(&req.location_code)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -1201,6 +1306,8 @@ pub async fn pick_line(
                 tracing::error!("回写波次拣货进度失败: {}", e);
                 return ApiResponse::from(TopemsError::Internal("拣货提交失败".to_string()));
             }
+            let planned = row.get::<f64, _>("planned_quantity");
+            let picked = row.get::<f64, _>("picked_quantity");
             let value = serde_json::json!({
                 "id": row.get::<Uuid, _>("id"),
                 "task_id": row.get::<Uuid, _>("wave_pick_id"),
@@ -1210,9 +1317,9 @@ pub async fn pick_line(
                 "material_name": row.get::<String, _>("material_name"),
                 "location_id": row.get::<Option<Uuid>, _>("location_id"),
                 "location_name": row.get::<Option<String>, _>("location_code"),
-                "required_quantity": row.get::<f64, _>("planned_quantity"),
-                "picked_quantity": row.get::<f64, _>("picked_quantity"),
-                "short_picked_quantity": 0.0,
+                "required_quantity": planned,
+                "picked_quantity": picked,
+                "short_picked_quantity": (planned - picked).max(0.0),
                 "status": row.get::<String, _>("status"),
                 "remark": row.get::<Option<String>, _>("remarks"),
                 "pick_sequence": 0,
@@ -1275,6 +1382,7 @@ pub async fn short_pick_line(
             SET picked_quantity = COALESCE($3, 0),
                 status = $7,
                 remarks = COALESCE($4, remarks),
+                location_code = COALESCE($10, location_code),
                 updated_at = $5
             WHERE id = $1 AND wave_pick_id = $2 AND deleted_at IS NULL AND tenant_id = $6::uuid
               AND status = $8
@@ -1297,6 +1405,7 @@ pub async fn short_pick_line(
     .bind(WavePickItemStatus::ShortPicked.as_db_str())
     .bind(WavePickItemStatus::Pending.as_db_str())
     .bind(WavePickStatus::Picking.as_db_str())
+    .bind(&req.location_code)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -1306,6 +1415,8 @@ pub async fn short_pick_line(
                 tracing::error!("回写波次拣货进度失败: {}", e);
                 return ApiResponse::from(TopemsError::Internal("缺量拣货提交失败".to_string()));
             }
+            let planned = row.get::<f64, _>("planned_quantity");
+            let picked = row.get::<f64, _>("picked_quantity");
             let value = serde_json::json!({
                 "id": row.get::<Uuid, _>("id"),
                 "task_id": row.get::<Uuid, _>("wave_pick_id"),
@@ -1315,9 +1426,9 @@ pub async fn short_pick_line(
                 "material_name": row.get::<String, _>("material_name"),
                 "location_id": row.get::<Option<Uuid>, _>("location_id"),
                 "location_name": row.get::<Option<String>, _>("location_code"),
-                "required_quantity": row.get::<f64, _>("planned_quantity"),
-                "picked_quantity": row.get::<f64, _>("picked_quantity"),
-                "short_picked_quantity": row.get::<f64, _>("picked_quantity"),
+                "required_quantity": planned,
+                "picked_quantity": picked,
+                "short_picked_quantity": (planned - picked).max(0.0),
                 "status": row.get::<String, _>("status"),
                 "remark": row.get::<Option<String>, _>("remarks"),
                 "pick_sequence": 0,
@@ -1393,7 +1504,7 @@ mod tests {
             wave_pick_type: "order".to_string(),
             warehouse_id: Uuid::nil(),
             warehouse_name: Some("主仓库".to_string()),
-            status: "pending".to_string(),
+            status: "created".to_string(),
             priority: Some("high".to_string()),
             assigned_to: None,
             assigned_user_name: None,
@@ -1411,7 +1522,7 @@ mod tests {
         let json = serde_json::to_value(&wave).unwrap();
         assert_eq!(json["wave_pick_number"], "WP001");
         assert_eq!(json["wave_pick_type"], "order");
-        assert_eq!(json["status"], "pending");
+        assert_eq!(json["status"], "created");
         assert_eq!(json["priority"], "high");
         assert_eq!(json["total_items"], 10);
         assert_eq!(json["picked_items"], 0);
@@ -1427,7 +1538,7 @@ mod tests {
             wave_pick_type: "batch".to_string(),
             warehouse_id: Uuid::nil(),
             warehouse_name: None,
-            status: "in_progress".to_string(),
+            status: "picking".to_string(),
             priority: None,
             assigned_to: Some(Uuid::nil()),
             assigned_user_name: Some("张三".to_string()),
@@ -1452,8 +1563,8 @@ mod tests {
     #[test]
     fn test_create_wave_pick_request_serialization() {
         let request = CreateWavePickRequest {
-            wave_pick_number: "WP003".to_string(),
-            wave_pick_type: "order".to_string(),
+            wave_pick_number: Some("WP003".to_string()),
+            wave_pick_type: Some("order".to_string()),
             warehouse_id: Uuid::nil(),
             priority: Some("medium".to_string()),
             batch_id: None,
@@ -1470,8 +1581,8 @@ mod tests {
     #[test]
     fn test_create_wave_pick_request_minimal() {
         let request = CreateWavePickRequest {
-            wave_pick_number: "WP004".to_string(),
-            wave_pick_type: "batch".to_string(),
+            wave_pick_number: Some("WP004".to_string()),
+            wave_pick_type: Some("batch".to_string()),
             warehouse_id: Uuid::nil(),
             priority: None,
             batch_id: None,
@@ -1494,10 +1605,19 @@ mod tests {
             "remarks": "反序列化测试"
         }"#;
         let request: CreateWavePickRequest = serde_json::from_str(json).unwrap();
-        assert_eq!(request.wave_pick_number, "WP005");
-        assert_eq!(request.wave_pick_type, "order");
+        assert_eq!(request.wave_pick_number.as_deref(), Some("WP005"));
+        assert_eq!(request.wave_pick_type.as_deref(), Some("order"));
         assert_eq!(request.priority.as_deref(), Some("high"));
         assert_eq!(request.remarks.as_deref(), Some("反序列化测试"));
+    }
+
+    #[test]
+    fn test_create_wave_pick_request_minimal_body() {
+        let json = r#"{"warehouse_id":"00000000-0000-0000-0000-000000000000","strategy":"wave","remark":"仅仓库与策略"}"#;
+        let request: CreateWavePickRequest = serde_json::from_str(json).unwrap();
+        assert!(request.wave_pick_number.is_none());
+        assert!(request.wave_pick_type.is_none());
+        assert_eq!(request.remarks.as_deref(), Some("仅仓库与策略"));
     }
 
     #[test]
@@ -1529,7 +1649,7 @@ mod tests {
             location_code: Some("A-01-01".to_string()),
             planned_quantity: 10.0,
             picked_quantity: 5.0,
-            status: "in_progress".to_string(),
+            status: "short_picked".to_string(),
             remarks: Some("部分拣货".to_string()),
             created_at: Utc::now(),
             updated_at: Utc::now(),
@@ -1539,7 +1659,7 @@ mod tests {
         assert_eq!(json["material_name"], "测试物料");
         assert_eq!(json["planned_quantity"], 10.0);
         assert_eq!(json["picked_quantity"], 5.0);
-        assert_eq!(json["status"], "in_progress");
+        assert_eq!(json["status"], "short_picked");
         assert_eq!(json["outbound_order_number"], "OUT001");
     }
 
