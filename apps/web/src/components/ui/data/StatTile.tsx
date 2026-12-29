@@ -133,7 +133,7 @@ export const StatTile = React.forwardRef<HTMLDivElement, StatTileProps>(
                 <span
                   style={{
                     fontFamily: 'var(--font-mono)',
-                    fontSize: 'var(--text-xs)',
+                    fontSize: 'var(--type-xs)',
                     fontWeight: 'var(--font-semibold)',
                     color: trendColor,
                   }}

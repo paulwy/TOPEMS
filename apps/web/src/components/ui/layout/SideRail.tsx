@@ -556,7 +556,7 @@ export const SideRail: React.FC<SideRailProps> = ({
                   {expanded && (
                     <span
                       style={{
-                        fontSize: 'var(--text-base)',
+                        fontSize: 'var(--type-base)',
                         fontWeight: showActive ? 'var(--font-semibold)' : 'var(--font-normal)',
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
@@ -635,7 +635,7 @@ export const SideRail: React.FC<SideRailProps> = ({
                                 border: 'none',
                                 borderRadius: 'var(--radius-sm)',
                                 color: 'var(--text-tertiary)',
-                                fontSize: 'var(--text-xs)',
+                                fontSize: 'var(--type-xs)',
                                 fontWeight: 'var(--font-medium)',
                                 letterSpacing: '0.04em',
                                 cursor: 'pointer',
@@ -685,7 +685,7 @@ export const SideRail: React.FC<SideRailProps> = ({
                                         color: showChildActive
                                           ? 'var(--accent-primary-text)'
                                           : 'var(--text-secondary)',
-                                        fontSize: 'var(--text-sm)',
+                                        fontSize: 'var(--type-sm)',
                                         cursor: 'pointer',
                                         textAlign: 'left',
                                         transition: 'all var(--duration-fast) var(--ease-out)',
@@ -767,7 +767,7 @@ export const SideRail: React.FC<SideRailProps> = ({
                                               color: isNavActive
                                                 ? 'var(--accent-primary-text)'
                                                 : 'var(--text-tertiary)',
-                                              fontSize: 'var(--text-xs)',
+                                              fontSize: 'var(--type-xs)',
                                               cursor: 'pointer',
                                               textAlign: 'left',
                                               transition:

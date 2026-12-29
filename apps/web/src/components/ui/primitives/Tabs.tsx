@@ -68,7 +68,7 @@ export const Tabs: React.FC<TabsProps> = ({
               height: '36px',
               padding: variant === 'pills' ? '0 var(--space-3)' : '0 var(--space-1)',
               fontFamily: 'var(--font-ui)',
-              fontSize: variant === 'pills' ? 'var(--text-xs)' : 'var(--text-sm)',
+              fontSize: variant === 'pills' ? 'var(--type-xs)' : 'var(--type-sm)',
               fontWeight: isActive ? 'var(--font-semibold)' : 'var(--font-medium)',
               letterSpacing: 'var(--tracking-wide)',
               textTransform: variant === 'pills' ? 'uppercase' : 'none',

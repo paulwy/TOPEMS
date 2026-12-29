@@ -90,7 +90,7 @@ const patterns = [
   },
   {
     id: 'fixed-px-font-size',
-    description: 'CSS 里刻度内字号字面量，优先使用 var(--text-*) 紧凑刻度',
+    description: 'CSS 里刻度内字号字面量，优先使用 var(--type-*) 紧凑刻度',
     // 只认 CSS 的 `font-size:` 声明；sx 里的 `fontSize: '14px'` 属第 30 轮语义键那条线，
     // 且 recharts 的 tick.fontSize 必须是数字，不能一视同仁。
     // 刻度外的 15px / 14.5px 没有对应档位（见 index.css 的两处特例），放行。
@@ -221,7 +221,7 @@ if (argv.includes('--selftest')) {
     write('apps/web/src/pages/bad.tsx', 'const s = { color: "#123456", p: "8px" };\n');
     // 第 32 轮：CSS 刻度内字号要判红；刻度外 15px 与 sx 的 fontSize 必须放过
     write('apps/web/src/pages/css-bad.css', '.a { font-size: 14px; }\n');
-    write('apps/web/src/pages/css-ok.css', '.a { font-size: var(--text-base); }\n.b { font-size: 15px; }\n');
+    write('apps/web/src/pages/css-ok.css', '.a { font-size: var(--type-base); }\n.b { font-size: 15px; }\n');
     write('apps/web/src/pages/sx-ok.tsx', 'const s = { fontSize: "14px" };\n');
     write('apps/web/src/pages/comment.tsx', '/* color: #abcdef; p: "9px" */\nconst x = 1;\n');
     write('apps/web/src/theme/tokens.ts', 'export const primary = "#0f62fe";\n');

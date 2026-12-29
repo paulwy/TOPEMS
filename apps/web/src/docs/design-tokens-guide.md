@@ -307,18 +307,19 @@ fontFamily: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe U
 字号同理：`designTokens.typography.fontSize.xs|sm|base|lg|xl|2xl|3xl|4xl|5xl|6xl` 是唯一语义刻度
 （同时也产出 `--font-size-*`），**不要**再写 `fontSize.scale['0.875rem']` 这种按 rem 取值的写法
 （`topems-design/no-rem-keyed-font-size` 守着；只有刻度外的精细值如 `0.7rem` 允许留在 scale 桶里）。
-注意 `var(--text-xs..4xl)` 是另一套**紧凑刻度**，只给 CSS module 用，与 `--font-size-*` 同名不同值，
-混用会差 1–2px：
+注意 `var(--type-xs..4xl)` 是另一套**紧凑刻度**，只给 CSS module 用，与 `--font-size-*` 同名不同值，
+混用会差 1–2px（前缀是 2026-12-29 从 `--text-*` 改名而来：`--text-*` 现在只表示前景色，
+`topems-design/no-text-font-size` 守着这条边界）：
 
 | 紧凑刻度 | 值 | 用途 |
 | --- | --- | --- |
-| `--text-xs` | 0.6875rem（11px） | 徽标、极小说明 |
-| `--text-sm` | 0.75rem（12px） | 密集表格副文本 |
-| `--text-compact` | 0.8125rem（13px） | 密集页面正文（表格单元、标签、说明） |
-| `--text-base` | 0.875rem（14px） | 默认正文 |
-| `--text-md` | 1rem（16px） | 强调正文 |
-| `--text-lg` / `-xl` | 1.125 / 1.25rem | 小标题、卡片标题 |
-| `--text-2xl` / `-3xl` / `-4xl` | 1.5 / 2 / 3rem | 区块标题、页面标题 |
+| `--type-xs` | 0.6875rem（11px） | 徽标、极小说明 |
+| `--type-sm` | 0.75rem（12px） | 密集表格副文本 |
+| `--type-compact` | 0.8125rem（13px） | 密集页面正文（表格单元、标签、说明） |
+| `--type-base` | 0.875rem（14px） | 默认正文 |
+| `--type-md` | 1rem（16px） | 强调正文 |
+| `--type-lg` / `-xl` | 1.125 / 1.25rem | 小标题、卡片标题 |
+| `--type-2xl` / `-3xl` / `-4xl` | 1.5 / 2 / 3rem | 区块标题、页面标题 |
 
 CSS module 里不许再写刻度内字号字面量（`scripts/check-design-tokens.mjs` 的 `fixed-px-font-size`
 守着）；刻度外的 15px / 14.5px（`index.css` 两处特例）放行。

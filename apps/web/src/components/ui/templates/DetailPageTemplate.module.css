@@ -7,7 +7,7 @@
 }
 
 .il2 {
-  font-size: var(--text-xs);
+  font-size: var(--type-xs);
   font-weight: var(--font-medium);
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
@@ -15,7 +15,7 @@
 }
 
 .il3 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   font-weight: var(--font-medium);
   color: var(--text-primary);
 }

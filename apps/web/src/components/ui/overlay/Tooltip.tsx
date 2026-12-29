@@ -99,7 +99,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
               zIndex: 'var(--z-tooltip)',
               maxWidth: '240px',
               padding: 'var(--space-2) var(--space-3)',
-              fontSize: 'var(--text-xs)',
+              fontSize: 'var(--type-xs)',
               color: 'var(--text-inverse)',
               backgroundColor: 'var(--surface-3)',
               border: '1px solid var(--border-default)',

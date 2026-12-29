@@ -697,7 +697,7 @@ const WmsStocktakePage: React.FC = () => {
             <Card>
               <div className={styles.il13}>
                 <div>
-                  <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)' }}>
+                  <div style={{ fontSize: 'var(--type-xs)', color: 'var(--text-secondary)' }}>
                     {detailTarget.stock_take_number}
                   </div>
                   <div className={styles.il14}>{detailTarget.warehouse_name || '-'}</div>
@@ -740,10 +740,10 @@ const WmsStocktakePage: React.FC = () => {
                   ],
                 ].map(([label, value]) => (
                   <div key={label}>
-                    <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)' }}>
+                    <div style={{ fontSize: 'var(--type-xs)', color: 'var(--text-secondary)' }}>
                       {label}
                     </div>
-                    <div style={{ fontSize: 'var(--text-sm)', fontWeight: 'var(--font-medium)' }}>
+                    <div style={{ fontSize: 'var(--type-sm)', fontWeight: 'var(--font-medium)' }}>
                       {value}
                     </div>
                   </div>
@@ -762,7 +762,7 @@ const WmsStocktakePage: React.FC = () => {
                     style={{
                       width: '100%',
                       borderCollapse: 'collapse',
-                      fontSize: 'var(--text-sm)',
+                      fontSize: 'var(--type-sm)',
                     }}
                   >
                     <thead>
@@ -931,7 +931,7 @@ const WmsStocktakePage: React.FC = () => {
             />
           </div>
           {formError && (
-            <div style={{ color: 'var(--error-text)', fontSize: 'var(--text-sm)' }}>
+            <div style={{ color: 'var(--error-text)', fontSize: 'var(--type-sm)' }}>
               {formError}
             </div>
           )}
