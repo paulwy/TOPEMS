@@ -1850,7 +1850,13 @@ jobs:
           # 会走满 3 次重试、退成带 infra-red 注解的显式结论，不再冒充代码红。
           ok=0
           SHA=""
+          # 每次尝试前清掉 FETCH_HEAD（2026-12-30）：actions/checkout 自己写过它（PR 场景指向
+          # merge ref），宿主 shim 又会「短路成功」——fetch 退出 0 但不写 FETCH_HEAD，于是
+          # 上面的 rev-parse 读回 checkout 的残留，base ref 被 update-ref 指到 merge 提交
+          # （= 本 PR 自己的树），迁移门禁就退化成「自己比自己」恒绿。判「拿到 FETCH_HEAD」
+          # 必须建立在「这次 fetch 真的写了它」之上，所以先删再 fetch。
           for i in 1 2 3; do
+            rm -f "$(git rev-parse --git-dir)/FETCH_HEAD"
             git fetch --no-tags --depth=1 --refmap= origin "refs/heads/${BASE}" || true
             SHA="$(git rev-parse --verify -q 'FETCH_HEAD^{commit}' || true)"
             if [ -n "${SHA}" ]; then
