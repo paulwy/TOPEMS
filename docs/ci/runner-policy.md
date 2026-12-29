@@ -493,6 +493,8 @@ PY
 | 2026-12-24 | 台数再对齐 47 台 / `rust` 6 台（`topems-ws01-02` 已上线并带 `rust`），并把台数与标签的**唯一来源**改为 `docs/ci/runner-inventory.json` + `check-runner-labels.py`（PR 门禁）+ 每日 API 对账（`runner-inventory-drift.yml`）。本文台数降级为「人读快照」，冲突时以 JSON 为准 | #2191 / 本 PR |
 | 2026-12-28 | 本文台数跟着基线改到 **49 台 / `lane-2` 10**：`ws06-03`/`04` 此前已进 `runner-inventory.json`（同批基线 PR），但本文 §1 还停在 47 台 / `lane-2` 8 / 天花板 47，属「JSON 改了、人读快照没改」的过期，本次一并改齐（§4.2 池行、按宿主表 WS06 2→4、并发天花板句） | 本 PR |
 | 2026-12-28 | `tail` 14→6（只留 `ws10-09…14`），解除 `lane-2 ⊂ tail`；供给表与按宿主表按 12-28 实测改齐（`io` 15 / `db` 7 / `heavy` 16 / `tail` 6 / `lane-1` 4（`ws09-01…04`）/ `lane-2` 8（`ws10-01…08`）/ `rust` 6 / `spec` 6），旧值 `heavy 14`、`lane-* 各 10`、`spec 5`、WS01 只带 `rust` 一并更正 | #2354 |
+| 2026-12-30 | `Detect Changes` 与 `Heavy Verdict · 长跑汇总` 从 `ubuntu-latest` 迁回通用池（全事件 `[self-hosted, Linux, X64, topems-ci]`，后者超时 5→10 分钟兜 lane 调度）。依据：PR #2372（run 52543785610）run 创建于 14:41Z，第一个作业 `Detect Changes` 的 createdAt 是 16:06:43Z（**85 分钟无任何作业被物化**），长跑汇总 17:44Z 才算出结论；同期 16 条 heavy lane 14 条空转、排队作业 0 个——瓶颈在托管侧而非池子。`heavy-verdict` 同时把宿主 `jq` 换成 gh 内建 `--jq`，避免迁移后「缺 jq」把必过 check 判红 | 本 PR |
+| 2026-12-30 | `rust-test` 在 CI 上给 test profile 关优化、关调试信息（`CARGO_PROFILE_TEST_OPT_LEVEL=0` / `CARGO_PROFILE_TEST_DEBUG=0`，job 级 env，不动仓库 profile）。依据 job 162635599027（ws08-01）：`Build tests with nextest` 55m12s 里 **44.5 分钟只有一行** `Compiling topems-server`（`svc/server` 自身仅 8.7k 行，耗时在把 29 个业务模块 + 依赖链进单个测试二进制），其余 208 个 crate 合计≈5 分钟——按包拆分片最大收益 4 分钟，故改压这一条的体积；若仍 >25 分钟，下一步是宿主侧装 lld 后 `-fuse-ld=lld`（ops 改动，另 PR） | 本 PR |
 
 ## 10. 2026-12-29 owner 拍板：sccache 判据换成命中率（阈值 95%，连续 3 轮）
 
