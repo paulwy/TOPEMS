@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-28T15:23:33.949Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-29T01:48:58.274Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -238,7 +238,7 @@ completed(9)、**received**(7)、**confirmed**(6)、**planned**(6)、**created**
 | erp | 62 | 261 | 48 |
 | finance | 51 | 246 | 17 |
 | gis | 7 | 16 | 5 |
-| hrm | 35 | 162 | 21 |
+| hrm | 35 | 164 | 21 |
 | integration | 12 | 76 | 5 |
 | lims | 30 | 64 | 16 |
 | master-data | 36 | 74 | 36（该 schema 无任何 status 约束） |
@@ -258,7 +258,7 @@ completed(9)、**received**(7)、**confirmed**(6)、**planned**(6)、**created**
 | ticket | 6 | 17 | 0 |
 | tms | 11 | 26 | 5 |
 | unified-core | 26 | 194 | 26（该 schema 无任何 status 约束） |
-| wms | 42 | 216 | 29 |
+| wms | 42 | 217 | 29 |
 
 <details><summary>展开明细</summary>
 
@@ -296,7 +296,7 @@ active(8)、inactive(2)、**online**(2)、**published**(1)、**processed**(1)、
 
 ### hrm
 
-active(43)、pending(14)、approved(14)、**draft**(11)、completed(10)、inactive(9)、**paid**(9)、rejected(8)、**calculated**(5)、**late**(4)、**submitted**(3)、in_progress(3)、**absent**(2)、**early_leave**(2)、**normal**(2)、cancelled(2)、**scheduled**(2)、**published**(2)、**present**(1)、**left_early**(1)、**executed**(1)、expired(1)、terminated(1)、**open**(1)、**applied**(1)、**interview**(1)、**closed**(1)、**on_time**(1)、registered(1)、attended(1)、failed(1)、archived(1)、**probation**(1)、**resigned**(1)、**healthy**(1)
+active(44)、pending(14)、approved(14)、**draft**(11)、completed(10)、inactive(9)、**paid**(9)、rejected(8)、**calculated**(5)、**late**(4)、cancelled(3)、**submitted**(3)、in_progress(3)、**absent**(2)、**early_leave**(2)、**normal**(2)、**scheduled**(2)、**published**(2)、**present**(1)、**left_early**(1)、**executed**(1)、expired(1)、terminated(1)、**open**(1)、**applied**(1)、**interview**(1)、**closed**(1)、**on_time**(1)、registered(1)、attended(1)、failed(1)、archived(1)、**probation**(1)、**resigned**(1)、**healthy**(1)
 
 ### integration
 
@@ -376,7 +376,7 @@ active(9)、**delivered**(4)、**cancelled**(2)、**in_transit**(2)、**pending*
 
 ### wms
 
-pending(43)、active(30)、completed(23)、**confirmed**(9)、inactive(7)、in_progress(7)、**created**(6)、**shipped**(6)、**cancelled**(6)、**received**(5)、**partial**(5)、**in_stock**(5)、qualified(5)、**out_stock**(4)、**picking**(4)、unqualified(4)、rejected(4)、**planned**(3)、**open**(3)、**available**(3)、approved(3)、**draft**(3)、**shipping**(2)、**assigned**(2)、**reserved**(2)、**frozen**(2)、**scrapped**(2)、inspecting(2)、**full**(2)、success(2)、**resolved**(1)、**blocked**(1)、**counted**(1)、**occupied**(1)、**packing**(1)、**applied**(1)、**running**(1)、failed(1)、**maintenance**(1)、archived(1)、**picked**(1)、**short_picked**(1)
+pending(43)、active(30)、completed(24)、**confirmed**(9)、inactive(7)、in_progress(7)、**created**(6)、**shipped**(6)、**cancelled**(6)、**received**(5)、**partial**(5)、**in_stock**(5)、qualified(5)、**out_stock**(4)、**picking**(4)、unqualified(4)、rejected(4)、**planned**(3)、**open**(3)、**available**(3)、approved(3)、**draft**(3)、**shipping**(2)、**assigned**(2)、**reserved**(2)、**frozen**(2)、**scrapped**(2)、inspecting(2)、**full**(2)、success(2)、**resolved**(1)、**blocked**(1)、**counted**(1)、**occupied**(1)、**packing**(1)、**applied**(1)、**running**(1)、failed(1)、**maintenance**(1)、archived(1)、**picked**(1)、**short_picked**(1)
 
 </details>
 

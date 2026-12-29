@@ -935,7 +935,8 @@ pub async fn export_employees(
                        d.name as department_name
                 FROM hrm.employees e
                 LEFT JOIN hrm.departments d ON e.department_id = d.id
-                WHERE ($2::uuid = '00000000-0000-0000-0000-000000000000' OR e.tenant_id = $2::uuid) AND e.id = ANY($1)
+                WHERE e.deleted_at IS NULL
+                  AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR e.tenant_id = $2::uuid) AND e.id = ANY($1)
                 LIMIT $3
                 "#
             ))
@@ -960,7 +961,8 @@ pub async fn export_employees(
                        d.name as department_name
                 FROM hrm.employees e
                 LEFT JOIN hrm.departments d ON e.department_id = d.id
-                WHERE ($1::uuid = '00000000-0000-0000-0000-000000000000' OR e.tenant_id = $1::uuid)
+                WHERE e.deleted_at IS NULL
+                  AND ($1::uuid = '00000000-0000-0000-0000-000000000000' OR e.tenant_id = $1::uuid)
                 LIMIT $2
                 "#
             ))
