@@ -6,6 +6,7 @@ use axum::{
 use chrono::Utc;
 use sqlx::Row;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
+use topems_shared_boundary::only_own_schema_query;
 use uuid::Uuid;
 
 use crate::modules::audit::log_audit_event;
@@ -450,10 +451,16 @@ pub async fn delete_rule(
         Ok(_) => {}
         Err(e) => return e.0,
     }
-    let result = sqlx::query("UPDATE wms.replenishment_rules SET deleted_at = NOW() WHERE id = $1")
-        .bind(id)
-        .execute(&mut **txn)
-        .await;
+    // 软删必须带 deleted_at IS NULL，否则重复删除会一直返回「成功」；
+    // 并且走 only_own_schema_query! 固定 schema，别依赖会话 search_path。
+    let result = sqlx::query(only_own_schema_query!(
+        "wms",
+        "UPDATE wms.replenishment_rules SET deleted_at = NOW() \
+         WHERE id = $1 AND deleted_at IS NULL"
+    ))
+    .bind(id)
+    .execute(&mut **txn)
+    .await;
 
     let (response, status_str, error_msg, response_data) = match &result {
         Ok(r) if r.rows_affected() > 0 => {
