@@ -7,7 +7,7 @@
 
 | 指纹 | 注释 | 允许来源 `from=` | 持钥方 | 用途 |
 | --- | --- | --- | --- | --- |
-| `SHA256:bIOgM2cyzeVeroOaQyte4qIJ4fFg4t1KAdeacSFIRM4` | `topems-deploy` | `192.168.130.6,192.168.100.104,192.168.110.61,192.168.100.106` | WS04 `admin`、xingzhai(110.61)、WS10（已归档至系统目录） | 部署与巡检 |
+| `SHA256:bIOgM2cyzeVeroOaQyte4qIJ4fFg4t1KAdeacSFIRM4` | `topems-deploy` | `192.168.130.6,192.168.100.104,192.168.110.61,192.168.100.106` | WS04 `admin`、xingzhai(110.61)、WS10（已归档至系统目录） | 部署与巡检；**常设管理权，永不回收**（2026-12-29 owner 拍板） |
 | `SHA256:bg4GNgBN34Ax8hqMzbzyRLh1KZv0C0Tz7Op0Z5c/TuA` | `ws-pool@ws04` | `192.168.130.6,192.168.100.104` | WS04 WSL `tykj` | 池内互访（`systemd-drift.sh`、`lane-reconcile.sh`） |
 | `SHA256:OppazDvdYafzDYi2shZsEY5G2XDtHcN/0rcvhUoSbPw` | `mac-to-ws09` | `192.168.110.95,192.168.130.6,192.168.100.104` | Mac.lan(110.95)、WS04 | Mac 侧巡检 WS09 |
 | `SHA256:FLKQFPaQ8J7lQbQ3SZMqUf+XuGc534Dv4fMXhdg25cs` | `air-ws@192.168.110.95` | `192.168.110.95` | air 开发机 | 开发机直连 |
@@ -79,7 +79,8 @@ bash ops/runner/ssh-key-baseline.sh --brief    # 只列有问题的台
 ## 五、已知缺口与后续
 
 - **WS03 的 `OpenSSH/Operational` 已恢复**：2026-12-29 复核该通道 `IsEnabled=True`、有事件，并且 `sshd.log`+VSS 兜底与 15 分钟收割任务（`TOPEMS-WS03-SSHDLogHarvest`）在跑，`ws03-sshd-audit.log` 已有 401 条 `Accepted publickey`。审计面不再是空的；此前"24h accepts=0"的结论作废。
-- **共用钥匙仍是唯一授权面**：主机专用钥已于 2026-12-29 全部回收（八把 → 0 把），八台授权面只剩共用四把（`topems-deploy` / `ws-pool@ws04` / `mac-to-ws09` / `air-ws@192.168.110.95`），基线 `ok=4 drift=0 extra=0`。原「专用钥稳定一周后回收共用钥」路线图随之作废：下一步要收的是共用钥的发放面（`topems-deploy` 由 WS04 管理员与 xingzhai(110.61) 共用），需单独设计，不能直接删行。
+- **共用钥匙仍是唯一授权面**：主机专用钥已于 2026-12-29 全部回收（八把 → 0 把），八台授权面只剩共用四把（`topems-deploy` / `ws-pool@ws04` / `mac-to-ws09` / `air-ws@192.168.110.95`），基线 `ok=4 drift=0 extra=0`。原「专用钥稳定一周后回收共用钥」路线图随之作废。
+- **`topems-deploy` 永久保留（owner 2026-12-29 拍板）**：WS04 管理员与 xingzhai(`192.168.110.61`，mini 管理机) 对八台的管理权是**常设权利**，`topems-deploy`（`SHA256:bIOgM2cy…`）必须长期留在授权面与基线里，**不得列入任何「共用钥回收」清单**。要收共用钥只能针对其他钥（`ws-pool@ws04` / `mac-to-ws09` / `air-ws@192.168.110.95`），且须先设计替代通道并单独拍板。
 
 ## 六、历史
 
