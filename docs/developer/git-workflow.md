@@ -165,6 +165,15 @@ release/v1.1.0
 release/v2.0.0
 ```
 
+### 并入 main 的身份纪律
+
+main 的 ruleset 里 `require_last_push_approval=true`，于是「谁推的」这件事直接决定「谁能批」。因此「把最新 main 并进自己的 PR 分支」这一步必须由**分支作者本人**执行：
+
+- **分支作者** = 本分支相对 `origin/main` 的第一个自有提交的 author（不是「谁最近碰过这个分支」）。
+- **不要用另一台机器的身份往别人的分支推**。实例：`topmap163` 的 PR #2503 在 xingzhai 上被以 `paulwy`/`pw` 身份合并 main 后推送 —— 该 head 变成「只有非 pw 身份能批」，同时 `dismiss_stale_reviews_on_push` 作废了原有批准；结果作者不能自批、推送者不能自批、原批准已失效，三方都不成立，白卡一轮。
+- **统一入口**：`bash scripts/dev/sync-main.sh`。有界行为：工作区不干净直接拒、在 `main` 上直接拒、推送身份与分支作者不一致直接拒（确需例外用 `ALLOW_IDENTITY_MISMATCH=1` 并在 PR 里写理由）；合并提交的 author/committer 都写成分支作者；`--dry-run` 只做检查。推完它会打印「批准已作废，需非本次推送者重批」。
+- **已经错推了怎么办**：不要尝试自批，也不要 `--admin` 合并。请第三人（`hbtykj` 或任一非本次推送者）在**新 head** 上重批，然后立刻合；下一次同步改用脚本。
+
 ### 分支保护规则
 
 以下分支受到保护，不能直接推送，必须通过 Pull Request 合并：
