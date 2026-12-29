@@ -48,6 +48,31 @@ const FONT_SIZE = {
   },
 } as const;
 
+/**
+ * 行高常量（唯一源）。
+ *
+ * 比例档五档（none / tight / snug / normal / relaxed）与 CSS 的 `--leading-*` 一一对应 ——
+ * 第 41 轮把 `--leading-*` 改成 `var(--line-height-*)` 别名后，值只在这里定义一次。
+ *
+ * heading(1.3) / subheading(1.4) 是 **MUI 变体专用**的标题过渡档：标题行高比正文紧是排版惯例，
+ * 但它们不属于比例档的语义（比例档回答「这块文本要多松」，标题档回答「标题比同级正文紧多少」）。
+ * 第 42 轮之前 h1..overline 把 1.2 / 1.3 / 1.4 / 1.5 四个数字各写一遍，既与上面的比例档没有
+ * 编译期联系，又让 1.3 / 1.4 连名字都没有 —— 改一档标题行高要翻 11 处变体去数哪个是 1.4。
+ *
+ * 规则：改标题行高改这里；变体里不许再写数字（`numeric-line-height-in-tokens` 门禁守着）。
+ */
+const LINE_HEIGHT = {
+  none: 1,
+  tight: 1.2,
+  snug: 1.35,
+  normal: 1.5,
+  relaxed: 1.65,
+  /** 标题过渡档：h2 */
+  heading: 1.3,
+  /** 标题过渡档：h3 / h4 */
+  subheading: 1.4,
+};
+
 export const designTokens = {
   colors: {
     common: {
@@ -603,11 +628,11 @@ export const designTokens = {
     // semantic-surfaces.css 那五行改为 var(--line-height-*) 别名。
     // none / snug 是 CSS 侧早就在用、TS 侧缺失的两档，本轮补齐。
     lineHeight: {
-      none: 1,
-      tight: 1.2,
-      snug: 1.35,
-      normal: 1.5,
-      relaxed: 1.65,
+      none: LINE_HEIGHT.none,
+      tight: LINE_HEIGHT.tight,
+      snug: LINE_HEIGHT.snug,
+      normal: LINE_HEIGHT.normal,
+      relaxed: LINE_HEIGHT.relaxed,
       xs: '1rem',
       sm: '1.25rem',
       base: '1.5rem',
@@ -626,62 +651,62 @@ export const designTokens = {
     h1: {
       fontSize: FONT_SIZE.scale['2.5rem'],
       fontWeight: 700,
-      lineHeight: 1.2,
+      lineHeight: LINE_HEIGHT.tight,
       letterSpacing: '-0.025em',
     },
     h2: {
       fontSize: FONT_SIZE.scale['2rem'],
       fontWeight: 600,
-      lineHeight: 1.3,
+      lineHeight: LINE_HEIGHT.heading,
       letterSpacing: '-0.025em',
     },
     h3: {
       fontSize: FONT_SIZE['2xl'],
       fontWeight: 600,
-      lineHeight: 1.4,
+      lineHeight: LINE_HEIGHT.subheading,
     },
     h4: {
       fontSize: FONT_SIZE.xl,
       fontWeight: 600,
-      lineHeight: 1.4,
+      lineHeight: LINE_HEIGHT.subheading,
     },
     h5: {
       fontSize: FONT_SIZE.base,
       fontWeight: 600,
-      lineHeight: 1.5,
+      lineHeight: LINE_HEIGHT.normal,
     },
     h6: {
       fontSize: FONT_SIZE.sm,
       fontWeight: 600,
-      lineHeight: 1.5,
+      lineHeight: LINE_HEIGHT.normal,
     },
     body1: {
       fontSize: FONT_SIZE.base,
       fontWeight: 400,
-      lineHeight: 1.5,
+      lineHeight: LINE_HEIGHT.normal,
     },
     body2: {
       fontSize: FONT_SIZE.sm,
       fontWeight: 400,
-      lineHeight: 1.5,
+      lineHeight: LINE_HEIGHT.normal,
     },
     caption: {
       fontSize: FONT_SIZE.xs,
       fontWeight: 400,
-      lineHeight: 1.5,
+      lineHeight: LINE_HEIGHT.normal,
       letterSpacing: '0.025em',
     },
     button: {
       fontSize: FONT_SIZE.sm,
       fontWeight: 500,
-      lineHeight: 1.5,
+      lineHeight: LINE_HEIGHT.normal,
       letterSpacing: '0.025em',
       textTransform: 'none',
     },
     overline: {
       fontSize: FONT_SIZE.xs,
       fontWeight: 600,
-      lineHeight: 1.5,
+      lineHeight: LINE_HEIGHT.normal,
       letterSpacing: '0.1em',
       textTransform: 'uppercase',
     },

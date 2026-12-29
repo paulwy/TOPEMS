@@ -381,6 +381,14 @@ fontFamily: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe U
 - `legacy-line-height-var` 现在放行 `--leading-x: var(--line-height-x)` 这种**定义行**（`allowLineRegex`），
   在 `line-height:` 里直接引用 `--line-height-tight|normal|relaxed` 仍判红。
 
+**2026-12-30（第 42 轮）补：标题行高来自常量**
+
+- `tokens.ts` 新增 `LINE_HEIGHT` 常量：五档比例 + `heading 1.3`（h2）/ `subheading 1.4`（h3、h4）。
+  `h1..overline` 不再写 `1.2 / 1.3 / 1.4 / 1.5` 字面量。
+- 门禁 `numeric-line-height-in-tokens` 只检查 `packages/tokens/src/tokens.ts`：该文件的变体段再出现
+  `lineHeight: <数字>` 即红。`scanRoots` 只覆盖 `apps/web/src`，所以它是独立检查函数，不是 pattern。
+- 本轮等值：重跑 `npm run generate:tokens` 后 `generated-tokens.css` 零 diff。
+
 `theme.ts` 的 `typography.fontSize: 14` 是唯一豁免点（MUI 类型只接受 `number`，注释里写明原因）；
 `apps/mobile` 是 React Native，`TextStyle.fontSize` 只吃 `number`，不适用本条。注意 `var(--type-xs..4xl)` 是另一套**紧凑刻度**，只给 CSS module 用，与 `--font-size-*` 同名不同值，
 混用会差 1–2px（前缀是 2026-12-29 从 `--text-*` 改名而来：`--text-*` 现在只表示前景色，
