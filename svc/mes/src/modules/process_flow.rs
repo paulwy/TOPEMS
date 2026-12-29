@@ -1417,7 +1417,7 @@ pub async fn update_flow_step(
             wait_time = COALESCE($5::float8, wait_time),
             transfer_time = COALESCE(NULLIF($6, ''), transfer_time),
             quality_check_required = COALESCE($7, quality_check_required),
-            description = COALESCE($8, description)
+            description = COALESCE($8, pfs.description)
         FROM mes.process_flows pf
         WHERE pfs.id = $9
           AND pfs.flow_id = $10
