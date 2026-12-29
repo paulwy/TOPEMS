@@ -11,7 +11,7 @@ ci-watch-snapshot.timer	WS04	34ae8d5da83c4366b74e3593335046a321e35df223d7bd5ceb6
 codeload-mirror-guard.service	WS04	bacd8ac6cb2a24a5d1e9798a11c361a71b3e92018daa70d4ff8004b685ce9738	ops/runner/codeload-mirror-guard.service
 codeload-mirror-guard.timer	WS04	c85e92708a67c1085943085bde01c9891b4dea789c94eda53f8cd2908f05c25a	ops/runner/codeload-mirror-guard.timer
 docker-health.service	all	ca6dbfffb3ca95c51a3484302e1fd60fec1920483717015ead80b75f8c62d000	ops/runner/docker-health.service
-docker-health.timer	all	f822970ed1d7fcab2ab08caa6053442d56995fedf46f71e711f7e795b7c7d5d5	ops/runner/docker-health.timer
+docker-health.timer	all	ba1fc5c133d4c5e2359e47842c796e728c5341fa5a8cf272f390c3c672db76c1	ops/runner/docker-health.timer
 docker-vol-gc.service	all	16e5ef56a67ae726cf5e017b45849c342825ca07645d0e2f4910154233226161	ops/runner/docker-vol-gc.service
 docker-vol-gc.timer	all	a35eb898634f0392ae4468a24afde72018007f0199804eb1d4d4df4f1a9f4d6e	ops/runner/docker-vol-gc.timer
 runner-health-guard.service	WS04	dddd9dfc16bf037142e907ebd8e24f12e178e9ebfb650c53399cf690454eedb3	ops/runner/runner-health-guard.service
