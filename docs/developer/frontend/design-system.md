@@ -732,6 +732,22 @@ Monaco, Consolas, monospace`，与 `redesign-tokens.css` 存量值一致），�
 放行），在 `line-height:` 里直接引用 `--line-height-tight|normal|relaxed` 仍判红 —— 别名可以用，
 绕过别名直接用 TS 口径不行。
 
+**第 42 轮（标题行高）**：MUI 变体 `h1..overline` 原本各写一遍 `1.2 / 1.3 / 1.4 / 1.5`，与上面的五档没有
+编译期联系 —— 其中 `1.3`（h2）与 `1.4`（h3 / h4）连名字都没有，改一档标题行高要去 11 个变体里数哪个是 1.4。
+现在提成 `LINE_HEIGHT` 常量：
+
+| 常量键 | 值 | 用在哪 |
+| --- | --- | --- |
+| `none` / `tight` / `snug` / `normal` / `relaxed` | 1 / 1.2 / 1.35 / 1.5 / 1.65 | `typography.lineHeight` 五档（→ `--line-height-*`）；`h1` 用 `tight`，`h5..overline` 用 `normal` |
+| `heading` | 1.3 | `h2` |
+| `subheading` | 1.4 | `h3` / `h4` |
+
+`heading` / `subheading` 单列、不塞进五档：它们回答的是「标题比同级正文紧多少」，而五档回答的是
+「这块文本要多松」，混进比例档会污染 `--leading-*` 的语义。门禁 `numeric-line-height-in-tokens` 只盯
+`packages/tokens/src/tokens.ts` —— `scanRoots` 到不了 `packages/`，所以它是一条**独立检查函数**而不是
+pattern（写成 pattern 会永远不命中，`--gate` 反而显示 0 偏差的假绿）；业务代码里的内联 `lineHeight`
+不受这条约束。本轮零观感变更：重跑生成器后 `generated-tokens.css` **零 diff**，即等值的证据。
+
 ### 无单位属性不带 px（迁移产物的单位错）
 
 `.module.css` 里有一批 `/* … inline-style migration (auto) */` 的产物 —— 迁移脚本把 React 的无单位数值
