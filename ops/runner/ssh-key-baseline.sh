@@ -28,6 +28,10 @@
 # CA 结果：CA_MISSING（该台期望信任却没有指令）/ CA_DRIFT（路径、位置、指纹不符或有重复）
 #           / CA_EXTRA（不该信任的台出现了指令，或只留了 pub 文件）/ CA_PUB_MISSING（指了路径但文件不在）
 #           / CA_PUB_UNREAD（pub 在但指纹算不出来）
+#           / CA_ACL_LOOSE（pub 的 ACL 除 SYSTEM/Administrators 全控外还有别的 ACE）/ CA_ACL_UNREAD
+#       ACL 面（默认开，TOPEMS_CA_ACL=0 关）：只对灰度名单内、pub 在位且指纹正确的台跑 icacls，
+#       要求每个 ACE 的主体都是 SYSTEM 或 Administrators 且权限含 (F)；出现任何其他主体即 CA_ACL_LOOSE——
+#       CA 公钥能被非管理员改写，等于整池登录可被伪造。
 # 退出码：0 全一致；1 存在漂移/缺失/多余；2 基线缺失或主机不可达
 #
 # 依赖：ssh（id_ws_pool 钥匙）、sshpass（口令类宿主的 /etc/topems/ssh-pw）、ssh-keygen
@@ -45,6 +49,7 @@ CA_PUB="${TOPEMS_CA_PUB:-C:\\ProgramData\\ssh\\ca_topems.pub}"
 CA_ON_HOSTS="${TOPEMS_CA_HOSTS:-WS03}"
 # 期望的 CA 公钥指纹（ssh-keygen -lf 的 SHA256:… 形式）。换 CA 时必须同步改这里，否则判 CA_DRIFT。
 CA_FP="${TOPEMS_CA_FP:-SHA256:YIv5z4fR+RWeCldNik6c2fwijbvnMDMGWn8pHLNdKGo}"
+CA_ACL="${TOPEMS_CA_ACL:-1}"
 BASELINE=""
 BRIEF=0
 ONLY=()
@@ -179,6 +184,56 @@ pub_fp_from_b64() {   # $1=base64
   printf '%s' "${fp:-}"
 }
 
+
+# CA 公钥 ACL 采集：icacls 文本 -> 每行 "ACE\t<主体>\t<权限标记>"
+#   icacls 对单文件输出形如：第 1 行 "<路径> <主体>:(F)"，后续行只有前导空格的 "<主体>:(F)"。
+#   故先按 CA_PUB 原文切掉路径段（大小写不敏感、不用文件名正则：换路径时也能对齐），再去前导空白；
+#   主体名里没有冒号，冒号即分隔符。
+collect_ca_acl() {   # $1=kind  $2=target  $3=host
+  local kind="$1" tgt="$2" h="$3" raw rc
+  raw=$(run_remote "$kind" "$tgt" "powershell -NoProfile -NonInteractive -Command \"icacls '$CA_PUB'\"" "$h"); rc=$?
+  if [ "$rc" -ne 0 ] || [ -z "$raw" ]; then printf 'ACLERR\trc=%s\n' "$rc"; return 1; fi
+  printf '%s\n' "$raw" | tr -d '\r' | LC_ALL=C P="$CA_PUB" awk '
+    BEGIN { p = tolower(ENVIRON["P"]); n = length(p) }
+    { line=$0
+      i = index(tolower(line), p)
+      if (i > 0) line = substr(line, i + n); else if (line ~ /^[A-Za-z]:[\\\/]/) next
+      sub(/^[ \t]+/, "", line)
+      if (line !~ /[(]/ || line !~ /:/) next
+      p=substr(line, 1, index(line, ":") - 1)
+      f=substr(line, index(line, ":"))
+      sub(/[ \t]+$/, "", p)
+      printf "ACE\t%s\t%s\n", p, f }'
+}
+
+# ACL 判定 -> "<state>\t<消息>"。纯函数：不取远端、不改宿主，便于单测。
+judge_ca_acl() {   # $1=collect_ca_acl 的输出
+  local out="$1" t p f pu total=0 okn=0
+  local -a bad=()
+  while IFS=$'\t' read -r t p f; do
+    case "$t" in
+      ACE)
+        total=$((total+1)); pu="${p^^}"
+        if { [ "$pu" = "SYSTEM" ] || [ "$pu" = "NT AUTHORITY\\SYSTEM" ] \
+             || [ "$pu" = "ADMINISTRATORS" ] || [ "$pu" = "BUILTIN\\ADMINISTRATORS" ]; } \
+           && printf '%s' "$f" | grep -q '[(]F[)]'; then
+          okn=$((okn+1))
+        else
+          bad+=("${p}${f}")
+        fi ;;
+      ACLERR)
+        printf 'unread\tCA_ACL_UNREAD  icacls 取不到（%s）\n' "${p:-rc}"; return ;;
+    esac
+  done <<< "$out"
+  if [ "$total" -eq 0 ]; then
+    printf 'unread\tCA_ACL_UNREAD  icacls 输出里解析不出任何 ACE\n'; return
+  fi
+  if [ "${#bad[@]}" -gt 0 ]; then
+    printf 'drift\tCA_ACL_LOOSE  %s 有非预期 ACE：%s\n' "$CA_PUB" "${bad[*]}"; return
+  fi
+  printf 'ok\t\n'
+}
+
 # 判据摘要 -> "<state>\t<消息>"。纯函数：不取远端、不改宿主，便于单测。
 #   state: on / off / missing / drift / extra / unread
 judge_ca() {   # $1=host  $2=摘要行
@@ -310,6 +365,17 @@ for entry in "${HOSTS[@]}"; do
       [ -n "$jmsg" ] && CA+=("$jmsg")
       ;;
   esac
+
+  # --- CA 公钥 ACL 断言（只对灰度名单内、pub 在位且指纹正确的台做）---
+  if [ "$CA_ACL" = "1" ] && [ "$ca_state" = "on" ]; then
+    aout=$(collect_ca_acl "$kind" "$tgt" "$h")
+    ajout=$(judge_ca_acl "$aout")
+    a_msg="${ajout#*$'\t'}"
+    if [ -n "$a_msg" ]; then
+      CA+=("$a_msg")
+      ca_state="on+acl_bad"
+    fi
+  fi
 
   nb=$(( ${#D[@]} + ${#M[@]} + ${#E[@]} + UR + ${#CA[@]} ))
   T_OK=$((T_OK+ok)); T_DRIFT=$((T_DRIFT+${#D[@]})); T_MISS=$((T_MISS+${#M[@]}))

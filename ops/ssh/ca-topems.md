@@ -122,4 +122,4 @@ WS04 的 `/home/tykj/.ssh` 里除 `id_ws_pool` 外还有 `id_ed25519_topems`、`
 | WS04 侧 | `id_ca_topems`(私) 与 `.pub` 移入 `/root/archive/ssh-ca-20261229/ws04-ca-retired/`；`/home/tykj/.ssh` 内已无 `id_ca_*` |
 | 清单 | `systemd-manifest.tsv` 新增 `/mnt/c/ProgramData/ssh/ca_topems.pub`（hosts=WS03，源 `ops/ssh/ca-topems.pub`）；`ssh-key-baseline.sh` 行 sha 随 `CA_FP` 变更同步 |
 | **仍未验证** | 新 CA 的正向签发—登录链路：私钥只在 mini，需在 mini 签一张证书并登录 WS03 一次，之后补 `Id=4` 新指纹证据 |
-| 后续（评审建议，记一笔） | `ca_topems.pub` 的 ACL（SYSTEM + Administrators）未纳入断言，建议后续巡检补一条 ACL 断言 |
+| ACL 断言（2026-12-29 落地） | `ssh-key-baseline.sh` 已把 ACL 纳入断言：灰度台的 `ca_topems.pub` 每个 ACE 都须属 SYSTEM/Administrators 且含 `(F)`，否则 `CA_ACL_LOOSE`；`icacls` 取不到判 `CA_ACL_UNREAD`（`TOPEMS_CA_ACL=0` 可关）。WS03 实测 ACE=2：`BUILTIN\\Administrators:(F)` + `NT AUTHORITY\\SYSTEM:(F)`，属主 `BUILTIN\\Administrators` |
