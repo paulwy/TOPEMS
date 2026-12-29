@@ -141,3 +141,4 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS10	719be9d139f3b555f0dd8104f9315a0d4f01a0ab28eb1e6498325905dae90f12	ops/runner/windows/WS10/window-reload-run.cmd
 /mnt/c/ProgramData/topems/tools/ws03-sshd-audit.ps1	WS03	13d9fb3a08b922de4552db8c7d61799de17fd52afce9e5f61aefb099c069f837	ops/runner/windows/WS03/ws03-sshd-audit.ps1
 /mnt/c/ProgramData/topems/tools/ws03-sshd-harvest.ps1	WS03	134feee6fb741859d5961bb24ed1e31cda029bbf5be3526a094feeda20698f16	ops/runner/windows/WS03/ws03-sshd-harvest.ps1
+/mnt/c/ProgramData/topems/bin/host-drain.ps1	all	0552715cd918afbef8a264df495e267c265c1216ec777a54c49989039d712a7a	ops/runner/windows/shared/host-drain.ps1
