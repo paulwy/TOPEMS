@@ -122,7 +122,7 @@ WS04 的 `/home/tykj/.ssh` 里除 `id_ws_pool` 外还有 `id_ed25519_topems`、`
 | WS04 侧 | `id_ca_topems`(私) 与 `.pub` 移入 `/root/archive/ssh-ca-20261229/ws04-ca-retired/`；`/home/tykj/.ssh` 内已无 `id_ca_*` |
 | 清单 | `systemd-manifest.tsv` 新增 `/mnt/c/ProgramData/ssh/ca_topems.pub`（hosts=WS03，源 `ops/ssh/ca-topems.pub`）；`ssh-key-baseline.sh` 行 sha 随 `CA_FP` 变更同步 |
 | **仍未验证** | 新 CA 的正向签发—登录链路：私钥只在 mini，需在 mini 签一张证书并登录 WS03 一次，之后补 `Id=4` 新指纹证据 |
-| 后续（评审建议，记一笔） | `ca_topems.pub` 的 ACL（SYSTEM + Administrators）未纳入断言，建议后续巡检补一条 ACL 断言 |
+| ACL 断言 | 已由 #2491 落地（判据与实测见 §十）；本行原写「未纳入断言、建议后续补」，已过期——避免后来者照它重做一遍 |
 
 ## 十、ACL 断言（2026-12-29 补充）
 
@@ -145,3 +145,9 @@ administrators_authorized_keys O:BAG:S-1-5-21-…-513D:PAI(A;;FA;;;SY)(A;;FA;;;B
 ```
 
 这两条即 `icacls <文件> /inheritance:r /grant:r "SYSTEM:(F)" "Administrators:(F)"` 后的形态。
+
+验证（2026-12-29 16:45，跑在 WS04，脚本为 main 版 `09227391…`）：
+
+- 单测 `judge_acl`（纯函数，喂合成 SDDL）：真实 `D:PAI(A;;FA;;;SY)(A;;FA;;;BA)` → `ok`；改 `D:AI` → `ACL_DRIFT 未受保护`；加 `(D;;FA;;;AU)` → `ACL_DRIFT 非 Allow ACE`；加 `(A;ID;FA;;;AU)` → `ACL_DRIFT 继承/仅继承 ACE`；`SY` 权限换 `0x1301bf` → `ACL_WEAK 不是 FullControl`；删 BA → `ACL_WEAK 缺 BA`；加 `(A;;FA;;;AU)` → `ACL_DRIFT 给非特权主体 AU 带写权限`；加 `(A;;FR;;;AU)` → `ok`（读不判）；`ABSENT` → `ACL_ABSENT`；空串 → `ACL_UNREAD`。
+- 现场负向（不碰真实 ak）：WS03 上复制 ak 成 `C:\Windows\Temp\ak_test` 并 `icacls … /grant '*S-1-5-11:(W)'`，SDDL 变 `D:AI(A;;0x100116;;;AU)(A;ID;FA;;;BA)(A;ID;FA;;;SY)`；把脚本副本的 `AK` 指向该文件跑 `--host WS03` → `acl=bad`、`ACL_DRIFT … DACL 未受保护（存在继承）`、`acl_bad=1`；删副本后用正式脚本复跑恢复 `acl=ok`。
+- 八台全量：`acl_ok=8 acl_bad=0`，与 `ca_ok=8 ca_bad=0`、`ok=32 drift=0` 同一次运行。
