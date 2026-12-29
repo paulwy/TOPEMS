@@ -148,6 +148,18 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
 巡检仍能取证」的保险丝；这四台的授权面自 2026-12-29 起都已含 `ws-pool`。
 日频口令认证量因此从每台约 190–200 次降到 0，`/etc/topems/ssh-pw` 只留给回落与迁移期。
 
+### 巡检口径两项校正（2026-12-29）
+
+- **sccache 上限**：`runner-fleet-check.py` 的水位判定改为**取该台 `sccache --show-stats` 的
+  `Max cache size`**（采集侧 `SCH|` 行第 4 列，`_size_to_mb()` 归一成 MB），`SCCACHE_CAP_BY_HOST`
+  只做兜底（WS10 已按拍板记 120G）。此前常量写死 80G，把 WS10 的 31.1G 算成 39%、并持续给出
+  「80G→120G」的过期建议。命中率 <95% 的告警文案也改为写「该台当前生效上限」而不是固定数字。
+- **`ram_low` 判据**：`RunnerMonitor/collect.ps1` 只看宿主 `FreePhysicalMemory < 4GB`，但 WSL2 的
+  vmmem 会把内存吃成 buff/cache（WS07 实测 host free 2.7GB / vmmem 63.9GB / WSL available 55.9GB）。
+  读写侧 `runner_hw_report.py` 遇 `ram_low` 时补一次 WSL `free -m`：available ≥ 8GB 降级为附注，
+  取不到读数时用「vmmem 占宿主 ≥30%」兜底，其余仍判异常。该模块同时入库
+  （原只存在于 WS04 `/home/tykj/bin/runner_hw_report.py`，清单外无版本），部署位置不变。
+
 ### 补充台账（2026-12-25 晚）
 
 | timer | 周期 | 脚本 | 职责 | 部署范围 |
