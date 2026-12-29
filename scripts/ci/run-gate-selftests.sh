@@ -134,6 +134,7 @@ run "search_path 必须带 env" node scripts/ci/check-search-path-env.mjs --self
 run "模块写入对等" node scripts/ci/check-module-write-parity.mjs --selftest
 run "rust 审计不变量" python3 scripts/ci/check-rust-audit-invariants.py --selftest
 run "前端 mock 兜底" node scripts/ci/check-frontend-mock-fallback.mjs --selftest
+run "demo 路由只进开发环境" node scripts/ci/check-dev-only-demo-routes.mjs --selftest
 run "静默兜底" node scripts/ci/check-silent-fallback.mjs --selftest
 run "Query 入参丢弃" node scripts/ci/check-query-param-discard.cjs --selftest
 run "stale base" bash scripts/ci/check-stale-base.sh --selftest < /dev/null
