@@ -170,6 +170,13 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
   生效，运行中的 server 得停一次才会按新上限起**——否则会出现「env 写 120G、show-stats 仍 80 GiB」
   的口径不一致（2026-12-29 WS10 实测：09:42 起的旧 server 一直按 80G 跑，停一次后新 server 为 120 GiB）。
 
+- **`runner-nic-check.sh` 入库 + 钥匙优先（2026-12-29）**：该脚本原只在 WS04 `/home/tykj/bin/`（清单外、无版本），
+  且对 WS01/03/06/07/08/09 六台**只走口令**（`sshpass` + `PreferredAuthentications=password`）。
+  主机侧 `OpenSSH/Operational` 近 24h 实录口令登录 WS01 279、WS06 262、WS08 260、WS09 263 次，
+  而这些台用 `/home/tykj/.ssh/id_ws_pool` 本来就通。现改为 `probe()` 统一「钥匙优先、取不到结果行才口令回落」，
+  WS10/WS04 走同一函数；部署路径不变（`/home/tykj/bin/runner-nic-check.sh`），由巡检调用。
+  实测口径：改造后一轮巡检六台应为 `Accepted publickey`，`Accepted password` 归零。
+
 
 ### 补充台账（2026-12-25 晚）
 
