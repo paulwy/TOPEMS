@@ -40,6 +40,9 @@
 #      用 ssh-key-baseline.sh --brief 比八台 administrators_authorized_keys 与仓库清单。
 #      只写 WARN 日志。为什么不能每台自检：授权文件 ACL 只给 SYSTEM/Administrators，
 #      本机 WSL 读不到（drift 报 UNREAD），控制机走 ssh 拿的是管理员令牌才读得到。
+#   10) 顺带核对 **清单与 main 一致**（2026-12-29 加，保险）：只在 WS04 跑，每小时最多一次，
+#      比 /etc/topems/systemd-manifest.tsv 与仓库 main 的字节 sha；不一致只记 WARN，不改写、不回填。
+#      要防的是：宿主实测值被回填进清单后，systemd-drift 变成自己跟自己比、恒绿且毫无异常日志。
 #
 # 安装：/usr/local/bin/runner-health.sh + runner-health.{service,timer}（每 5 分钟）。
 #
@@ -329,6 +332,47 @@ if [ -x "$AK_SH" ] && [ "$(hostname -s 2>/dev/null || hostname)" = "WS04" ]; the
       log "WARN ak-baseline rc=${akrc}：$(printf '%s' "$aout" | grep -v '^---' | tr '\n' ';' | cut -c1-400)"
     fi
     date +%s > "$AK_STAMP" 2>/dev/null || true
+  fi
+fi
+
+# 清单与本机一致性（2026-12-29 加，保险）：/etc/topems/systemd-manifest.tsv 是否与仓库 main 逐字节一致。
+# 为什么要它：drift 的期望 sha 全部取自本机清单。若有人把宿主实测 sha 回填进清单、或手改清单，
+#   drift 就变成「自己跟自己比」而恒绿 —— 治理面被蒙住眼睛，且日志上看不出任何异常。
+# 口径：
+#   1) 只在本机（WS04）跑，每小时最多一次（gh api 一次），stamp 限流；
+#   2) 只读、只记日志：绝不改写清单，绝不回填；
+#   3) 本机清单 mtime 未超过 MAN_GRACE（默认 1800s）时不一致记 manifest-main PENDING 不判错 ——
+#      合并到部署之间存在正常窗口，这段不该刷告警；
+#   4) 超窗口仍不一致记 WARN manifest-main DIVERGE；取不到 main 记 WARN manifest-main FETCH-FAIL，下一轮再试。
+MAN_SH="${RUNNER_MAN_SH:-/etc/topems/systemd-manifest.tsv}"
+MAN_USER="${RUNNER_MAN_USER:-tykj}"
+MAN_STAMP="${RUNNER_MAN_STAMP:-/var/lib/topems/manifest-main.stamp}"
+MAN_EVERY="${RUNNER_MAN_EVERY:-3600}"
+MAN_GRACE="${RUNNER_MAN_GRACE:-1800}"
+if [ -f "$MAN_SH" ] && [ "$(hostname -s 2>/dev/null || hostname)" = "WS04" ]; then
+  man_age=99999999
+  if [ -f "$MAN_STAMP" ]; then
+    man_age=$(( $(date +%s) - $(stat -c %Y "$MAN_STAMP" 2>/dev/null || echo 0) ))
+  fi
+  if [ "$man_age" -ge "$MAN_EVERY" ]; then
+    man_local="$(sha256sum "$MAN_SH" 2>/dev/null | cut -d' ' -f1)"
+    man_snip="set -o pipefail; export PATH=/usr/local/bin:/usr/bin:/bin; timeout 25 gh api --hostname github.com 'repos/paulwy/TOPEMS/contents/ops/runner/systemd-manifest.tsv?ref=main' --jq .content | base64 -d | sha256sum | cut -d' ' -f1"
+    if command -v runuser >/dev/null 2>&1; then
+      man_main="$(runuser -u "$MAN_USER" -- env HOME="/home/$MAN_USER" bash -c "$man_snip" 2>/dev/null)"; manrc=$?
+    else
+      man_main="$(su - "$MAN_USER" -c "$man_snip" 2>/dev/null)"; manrc=$?
+    fi
+    man_mtime_age=$(( $(date +%s) - $(stat -c %Y "$MAN_SH" 2>/dev/null || echo 0) ))
+    if [ "$manrc" -ne 0 ] || [ -z "$man_main" ]; then
+      log "WARN manifest-main FETCH-FAIL（取不到 main，跳过本轮）"
+    elif [ "$man_local" = "$man_main" ]; then
+      log "manifest-main OK"
+    elif [ "$man_mtime_age" -lt "$MAN_GRACE" ]; then
+      log "manifest-main PENDING（本机清单 ${man_mtime_age}s 前刚更新，等部署窗口）"
+    else
+      log "WARN manifest-main DIVERGE（local=${man_local:0:12} main=${man_main:0:12}，本机清单 ${man_mtime_age}s 未更新）"
+    fi
+    date +%s > "$MAN_STAMP" 2>/dev/null || true
   fi
 fi
 
