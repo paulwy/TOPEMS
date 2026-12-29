@@ -104,6 +104,9 @@ SCCACHE_WARN_PCT = 90.0
 # 不是故障。>=95% 只做 note；只有真超出配置上限（>105%）才判异常。
 SCCACHE_AT_MAX_PCT = 95.0
 SCCACHE_OVERSHOOT = 105.0
+# 2026-12-29 owner 拍板：sccache 命中率 <95% 连续 3 轮 -> 建议该台上限 80G->120G（只升不降）；
+# 判据不再是目录大小（顶到上限是稳态），而是命中率。采样只读、server 不在就不取，不拉起新 server。
+SCCACHE_HIT_MIN = 95.0
 
 CHECK = r"""
 for f in /etc/systemd/system/__PFX__*.service; do
@@ -163,6 +166,23 @@ if [ -z "${_h}${_g}" ]; then
   _age=0
 fi
 echo "SCC|${_h}|${_g}|${_age}"
+# 命中率（2026-12-29 新增，只读）：server 在跑才查，不在就记 - 并不拉起（show-stats 会顺带起 server）
+# pgrep -c 无匹配时自己打印 0 且 rc=1；再 `|| echo 0` 会追加第二行，把 _sn 变成 "0\n0"，
+# [ -gt ] 与 SCH| 行都会被拆坏（2026-12-29 评审阻断项）。只留 `${_sn:-0}` 兜底。
+# _sn 只用来判「server 在不在跑」，不是实例数：wrapper/客户端并发时会 >1，别拿它当 server 数。
+_sn=$(pgrep -c -u tykj sccache 2>/dev/null)
+_sn=${_sn:-0}
+_hr=-; _cs=-; _mx=-
+if [ "${_sn:-0}" -gt 0 ]; then
+  # 不靠 sudo secure_path：先以 tykj 身份解析绝对路径，解析不到才退回裸名
+  _sb=$(sudo -n -u tykj -H bash -lc "command -v sccache" 2>/dev/null)
+  [ -n "$_sb" ] || _sb=sccache
+  _st=$(timeout 20 sudo -n -u tykj -H "$_sb" --show-stats 2>/dev/null)
+  _hr=$(echo "$_st" | awk '$1=="Cache" && $2=="hits" && $3=="rate" && $4 ~ /^[0-9]+(\.[0-9]+)?$/ {print $4; exit}')
+  _cs=$(echo "$_st" | awk '$1=="Cache" && $2=="size" {print $3" "$4; exit}')
+  _mx=$(echo "$_st" | awk '$1=="Max" && $2=="cache" && $3=="size" {print $4" "$5; exit}')
+fi
+echo "SCH|${_sn}|${_hr}|${_cs}|${_mx}"
 n=0
 for f in /home/tykj/actions-runner*/_diag/Worker_*.log; do
   [ -f "$f" ] || continue
@@ -604,6 +624,7 @@ def main():
         print("%s 正在压缩虚拟盘（compact.lock 存在），本轮跳过巡检，避免拉起 WSL 打断 diskpart。" % _busy_host)
         return 0
     rows, problems, notes, scc = [], [], [], {}
+    sch = {}
     wks, cpu1, cpu2, cpu3, cpu4 = {}, {}, {}, {}, {}
     cw = {}
     busy_u, dl_stuck = {}, []
@@ -732,6 +753,13 @@ def main():
                             scc.setdefault(name, []).append((label, int(v)))
                         except ValueError:
                             pass
+            elif line.startswith("SCH|"):
+                _v = line.split("|")[1:]
+                if len(_v) >= 4:
+                    sch[name] = _v
+                else:
+                    notes.append("%s sccache 命中率采样列不足（%d/4，行被截断）：%s"
+                                 % (name, len(_v)))
 
     # systemd 漂移自检汇总：每台 runner-health（5 分钟）本地跑 systemd-drift.sh --local 写 state
     if drift_state:
@@ -800,6 +828,56 @@ def main():
             elif pct >= SCCACHE_AT_MAX_PCT:
                 notes.append("%s sccache(%s) 已到配置上限（%.0f%%，sccache 稳态淘汰，命中率未掉即正常）"
                              % (h, label, pct))
+
+    # sccache 命中率（2026-12-29 拍板）：<95% 连续 3 轮 -> 建议扩该台上限（只升不降）
+    if sch:
+        _hit_p = "/var/tmp/.fleet-sccache-hit.json"
+        try:
+            _hit_state = json.load(open(_hit_p))
+        except Exception:
+            _hit_state = {}
+        _hit_now = []
+        for h, _v in sorted(sch.items()):
+            _sn = (_v[0].strip() if len(_v) > 0 else "")
+            _hr = (_v[1].strip() if len(_v) > 1 else "")
+            if not _hr or _hr == "-":
+                _hit_state[h] = 0  # 采不到即链断：不把断线前后的低命中拼成“连续 3 轮”
+                notes.append("%s sccache 命中率未取到（server 未在跑，未拉起新 server；该台连续计数清零）" % h)
+                continue
+            try:
+                _pv = float(_hr)
+            except ValueError:
+                _hit_state[h] = 0  # 同上：解析不了也算链条断开
+                notes.append("%s sccache 命中率无法解析：%s（该台连续计数清零）" % (h, _hr))
+                continue
+            _hit_now.append("%s %.2f%%" % (h, _pv))
+            if _pv < SCCACHE_HIT_MIN:
+                _c = int(_hit_state.get(h, 0)) + 1
+                _hit_state[h] = _c
+                if _c >= 3:
+                    problems.append("%s sccache 命中率 %.2f%% < %.0f%%（连续 %d 轮）："
+                                    "按 2026-12-29 拍板应把该台上限 80G->120G（只升不降）。"
+                                    "处置：只改该台 /etc/topems/sccache-guard.env 的 env 覆盖值时"
+                                    "属宿主侧口径、不进清单（清单无 /etc/topems/*.env 行）；"
+                                    "只有同时改 sccache-guard.sh 脚本默认值，才回填 "
+                                    "systemd-manifest.tsv 第 74 行期望 sha 并复验 drift=0"
+                                    % (h, _pv, SCCACHE_HIT_MIN, _c))
+                else:
+                    notes.append("%s sccache 命中率 %.2f%% < %.0f%%（连续 %d 轮，到 3 轮触发扩容）"
+                                 % (h, _pv, SCCACHE_HIT_MIN, _c))
+            else:
+                _hit_state[h] = 0
+        # 剔除已不在宿主清单里的陈旧键（退役/改名），免长期攒键
+        _keep = {_h[0] for _h in HOSTS}
+        for _k in [_k for _k in _hit_state if _k != "updated_at" and _k not in _keep]:
+            del _hit_state[_k]
+        _hit_state["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+        try:
+            json.dump(_hit_state, open(_hit_p, "w"))
+        except Exception:
+            pass
+        if _hit_now:
+            notes.append("sccache 命中率（阈值 %.0f%%）：%s" % (SCCACHE_HIT_MIN, "、".join(_hit_now)))
 
     # 卡死 worker：跑得久却几乎不吃 CPU —— 是在某个 step 上等（网络/DB/锁），不是编译慢。
     # 只告警，不重启（可能在跑有效 job，重启会白扔两小时）。

@@ -1053,10 +1053,6 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                   fontSize: 24,
                   color: 'primary.main',
                   animation: 'spin 1s linear infinite',
-                  '@keyframes spin': {
-                    '0%': { transform: 'rotate(0deg)' },
-                    '100%': { transform: 'rotate(360deg)' },
-                  },
                 }}
               />
               <Typography sx={{ ml: 1, color: 'text.secondary' }}>
@@ -1287,10 +1283,6 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                         sx={{
                           fontSize: 18,
                           animation: 'spin 1s linear infinite',
-                          '@keyframes spin': {
-                            '0%': { transform: 'rotate(0deg)' },
-                            '100%': { transform: 'rotate(360deg)' },
-                          },
                         }}
                       />
                     ) : (

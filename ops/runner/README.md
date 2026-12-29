@@ -185,11 +185,11 @@ systemd-drift.sh --brief          # 只列有问题的台
 systemd-drift.sh --host WS03      # 单台
 ```
 
-当前基线：**135 行覆盖 135 个文件，对应 8 台共 441 个实际文件**
-（47 行 unit + 40 行 drop-in（含 32 个 sccache 容量 drop-in）+ 28 条被 systemd 调用的脚本 + 20 行 Windows 载荷）。
-其中 14 行为 `all`，其余按角色分布。
+当前基线：**138 行覆盖 138 个文件，对应 8 台共 451 个实际文件**
+（47 行 unit + 40 行 drop-in（含 32 个 sccache 容量 drop-in）+ 29 条被 systemd 调用的脚本 + 22 行 Windows 载荷）。
+其中 29 行为 `all`，其余按角色分布。
 
-2026-12-29 起 `/usr/local/bin/systemd-drift.sh`（drift 工具自身）也纳管：改工具必须同 PR 改它的期望 sha，否则每台自检会报 `DRIFT`。
+2026-12-29 起 `/usr/local/bin/systemd-drift.sh`（drift 工具自身）与 `/usr/local/bin/systemd-apply.sh`（落盘工具自身）都纳管：改工具必须同 PR 改它的期望 sha，否则每台自检会报 `DRIFT`。后者此前一直没进清单，8 台 `/usr/local/bin` 上都没有它，每次落盘只能临时从仓库源跑，属口径不一致。
 
 **已知盲区**：`EXTRA` 只比对 `*.timer`。一个只有 `.service`、没有 timer 的常驻单元，只要不在基线里，
 `EXTRA` 也发现不了它——这正是 2026-12-26 之前那 5 个 service-only 单元能长期躲在视野外的原因。
