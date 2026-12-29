@@ -146,4 +146,4 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /etc/topems/admin-authorized-keys.tsv	WS04	2a5ccc687e88407fb459dda4584072029d84b6f107fcb810e25619feb90b1d4a	ops/ssh/admin-authorized-keys.tsv
 /mnt/c/ProgramData/ssh/ca_topems.pub	WS03	4ebab26659c9a34508d71eb986b41ae1e15eecf52beab9f51cf199da8b173019	ops/ssh/ca-topems.pub
 /home/tykj/bin/runner-fleet-check.py	WS04	61231233e42cd3dc2199d43eb59b665a162908f6bc3c99de81ac505ee53ed7a4	ops/runner/runner-fleet-check.py
-/home/tykj/bin/runner_hw_report.py	WS04	1da5d235f8d91ec9cfc737c10064c7b35b56359328b1ae80505201239653189f	ops/runner/runner_hw_report.py
+/home/tykj/bin/runner_hw_report.py	WS04	cbcd4d5a820136e296b0a00e79942bf5506959f08ea84ba23269ae39855440e4	ops/runner/runner_hw_report.py
