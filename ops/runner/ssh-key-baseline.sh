@@ -36,7 +36,7 @@
 #           / ACL_ABSENT（该有的文件不在）/ ACL_UNREAD（SDDL 取不到）
 # 退出码：0 全一致；1 存在漂移/缺失/多余；2 基线缺失或主机不可达
 #
-# 依赖：ssh（id_ws_pool 钥匙）、sshpass（口令类宿主的 /etc/topems/ssh-pw）、ssh-keygen
+# 依赖：ssh（id_ws_pool 钥匙）、sshpass 与 /etc/topems/ssh-pw（仅作授权面损坏时的取证回落）、ssh-keygen
 # 备注：授权文件在 Windows 侧（SYSTEM/Administrators ACL），WSL 内不可读，
 #       故采集统一走 `ssh <host> powershell -Command Get-Content`。
 
@@ -138,6 +138,11 @@ run_remote() {   # $1=kind  $2=target  $3=command
       timeout $((SSH_TIMEOUT+20)) ssh -i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
         -o BatchMode=yes -o ConnectTimeout=15 "$tgt" "$cmd" 2>/dev/null ;;
     pw)
+      # 2026-12-29：这四台（WS01/06/08/09）的授权面早已含 ws-pool，先走钥匙；
+      # 钥匙失败（典型：administrators_authorized_keys 被改坏、这条被删）才回落到口令，
+      # 保住「授权面坏掉时仍能取证」的能力，同时把日常口令认证降到 0。
+      timeout $((SSH_TIMEOUT+20)) ssh -i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
+        -o BatchMode=yes -o ConnectTimeout=15 "$tgt" "$cmd" 2>/dev/null && return 0
       [ -z "$SSH_PW" ] && return 8
       timeout $((SSH_TIMEOUT+20)) sshpass -p "$SSH_PW" ssh -o StrictHostKeyChecking=no \
         -o PreferredAuthentications=password -o ConnectTimeout=15 "$tgt" "$cmd" 2>/dev/null ;;
