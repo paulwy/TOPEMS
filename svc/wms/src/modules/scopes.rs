@@ -41,6 +41,11 @@ pub const WRITE_SCOPES: &[(&str, &str)] = &[
     // 数据同步
     ("/sync-records", "sync"),
     ("/sync", "sync"),
+    // 智能补货（子目录 smart_replenishment）。此前缺这一条，且棘轮只扫顶层 .rs，
+    // 11 条 /smart-replenishment/* 路由从未被覆盖：写请求落到
+    // `has_module_write_permission("wms")` 的兜底分支，持 wms:replenishment:update
+    // 的身份写不进，持模块级写权的身份反而能改规则/建单。
+    ("/smart-replenishment", "replenishment"),
 ];
 
 /// 插件信息与健康检查走 public 路由。
@@ -59,18 +64,29 @@ mod tests {
             || (path.starts_with(prefix) && path.as_bytes().get(prefix.len()) == Some(&b'/'))
     }
 
-    fn all_route_paths() -> Vec<String> {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/modules");
-        let mut out = Vec::new();
-        for entry in fs::read_dir(&dir).unwrap() {
-            let path = entry.unwrap().path();
+    /// 递归收集 `src/modules/**` 下所有 `.route("...")` 路径。
+    ///
+    /// 原来只 `read_dir` 顶层、不递归、且遇到子目录直接跳过：`smart_replenishment/mod.rs`
+    /// 里的 11 条路由因此从未进入棘轮视野，写门漏了整整一个子模块也没人发现。
+    fn collect_route_paths(dir: &Path, out: &mut Vec<String>) {
+        let entries = match fs::read_dir(dir) {
+            Ok(e) => e,
+            Err(e) => panic!("读取目录失败 {}: {e}", dir.display()),
+        };
+        for entry in entries {
+            let path = entry.expect("目录项读取失败").path();
+            if path.is_dir() {
+                collect_route_paths(&path, out);
+                continue;
+            }
             if path.extension().and_then(|e| e.to_str()) != Some("rs") {
                 continue;
             }
             if path.file_name().and_then(|n| n.to_str()) == Some("scopes.rs") {
                 continue;
             }
-            let src = fs::read_to_string(&path).unwrap();
+            let src = fs::read_to_string(&path)
+                .unwrap_or_else(|e| panic!("读取 {} 失败: {e}", path.display()));
             let mut rest = src.as_str();
             while let Some(idx) = rest.find(".route(") {
                 rest = &rest[idx + ".route(".len()..];
@@ -80,6 +96,12 @@ mod tests {
                 out.push(after[..q2].to_string());
             }
         }
+    }
+
+    fn all_route_paths() -> Vec<String> {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/modules");
+        let mut out = Vec::new();
+        collect_route_paths(&dir, &mut out);
         out
     }
 
@@ -87,6 +109,11 @@ mod tests {
     fn every_route_maps_to_a_scope() {
         let paths = all_route_paths();
         assert!(!paths.is_empty(), "未扫到任何路由，检查扫描路径");
+        // 递归反证：子目录里的路由必须在扫描结果里，否则「扫描退化成只看顶层」时本测试会假绿。
+        assert!(
+            paths.iter().any(|p| p.starts_with("/smart-replenishment/")),
+            "子目录模块路由未被扫到，递归扫描可能退化：{paths:?}"
+        );
         let mut unmapped = Vec::new();
         for path in paths {
             if EXEMPT_PREFIXES.iter().any(|p| matches_prefix(&path, p)) {
@@ -124,5 +151,12 @@ mod tests {
         assert_eq!(pick("/wave-picks"), Some("wavepick"));
         assert_eq!(pick("/inventoryx"), None);
         assert_eq!(pick("/unknown"), None);
+        // 智能补货：子目录模块，写门必须落到 replenishment 域（码 wms:replenishment:*）
+        assert_eq!(pick("/smart-replenishment"), Some("replenishment"));
+        assert_eq!(pick("/smart-replenishment/rules/9"), Some("replenishment"));
+        assert_eq!(
+            pick("/smart-replenishment/orders/9/confirm"),
+            Some("replenishment")
+        );
     }
 }
