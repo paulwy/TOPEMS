@@ -147,3 +147,5 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /usr/local/bin/ssh-key-baseline.sh	WS04	de9a9d2733c38f077c0220b933801ab7ac743ac973cf8c37b80056b394f1670d	ops/runner/ssh-key-baseline.sh
 /etc/topems/admin-authorized-keys.tsv	WS04	2a5ccc687e88407fb459dda4584072029d84b6f107fcb810e25619feb90b1d4a	ops/ssh/admin-authorized-keys.tsv
 /mnt/c/ProgramData/ssh/ca_topems.pub	WS03	4ebab26659c9a34508d71eb986b41ae1e15eecf52beab9f51cf199da8b173019	ops/ssh/ca-topems.pub
+/home/tykj/bin/runner-fleet-check.py	WS04	61231233e42cd3dc2199d43eb59b665a162908f6bc3c99de81ac505ee53ed7a4	ops/runner/runner-fleet-check.py
+/home/tykj/bin/runner_hw_report.py	WS04	e7fb8bddb636a56ffee3b792b2fac4df31785ebdd9575f65e0a0b4b5a371422e	ops/runner/runner_hw_report.py

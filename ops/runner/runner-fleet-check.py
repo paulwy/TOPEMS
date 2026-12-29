@@ -814,8 +814,16 @@ def main():
                 if _cap_mb:
                     scc_cap[name] = _cap_mb
                 else:
-                    notes.append("%s sccache 命中率采样列不足（%d/4，行被截断）：%s"
-                                 % (name, len(_v)))
+                    # 2026-12-29（#2521 建议②）：两种情况口径分开——列数不足才是「行被截断」；
+                    # 列齐但 Max cache size 解析不了（server 未在跑时为 `-`）是「上限未取到，用兜底」。
+                    # 旧文案把两者都写成「列不足（4/4）」，且占位符 3 个只给了 2 个参数，
+                    # 一旦命中会 TypeError 打挂整轮巡检。
+                    if len(_v) < 4:
+                        notes.append("%s sccache 命中率采样行被截断（%d/4 列）：%s"
+                                     % (name, len(_v), line))
+                    else:
+                        notes.append("%s sccache 上限未取到（show-stats Max cache size=%r），按兜底 %dG 判定"
+                                     % (name, _v[3], SCCACHE_CAP_BY_HOST.get(name, SCCACHE_CAP_MB) // 1024))
 
     # systemd 漂移自检汇总：每台 runner-health（5 分钟）本地跑 systemd-drift.sh --local 写 state
     if drift_state:

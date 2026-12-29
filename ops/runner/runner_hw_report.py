@@ -100,29 +100,53 @@ def _read(host, target):
         return None, "快照解析失败"
 
 
-def _wsl_avail_gb(target):
-    """取该宿主的 WSL2 available（GB）。取不到返回 None。
+# 2026-12-29（#2521 建议①）：远端先试 AppX 全路径，再退 %SystemRoot% 全路径、最后才裸名——
+# 裸 wsl.exe 在 WS01/WS06/WS08/WS09 的默认 shell 里不可用，那四台还会因未装公钥直接失败，
+# 之前会静默落到 vmmem 兜底、让「WSL available 复核」在它们身上形同虚设。
+WSL_EXE_CANDIDATES = (
+    r'"C:\Program Files\WSL\wsl.exe"',
+    r'"%SystemRoot%\System32\wsl.exe"',
+    "wsl.exe",
+)
 
-    只在出现 ram_low 时调用，正常轮次不产生额外 ssh。
+
+def _wsl_avail_gb(target):
+    """取该宿主的 WSL2 available（GB）。返回 (available_gb, 取不到时的原因)。
+
+    只在出现 ram_low 时调用，正常轮次不产生额外 ssh。口令回退与 _read 同一套通道
+    （WS01/WS06/WS08/WS09 没装公钥，只能走 sshpass）。
     """
     if target is None:
-        cmd = ["/mnt/c/Windows/System32/wsl.exe", "-e", "free", "-m"]
+        cmds = [["/mnt/c/Windows/System32/wsl.exe", "-e", "free", "-m"]]
     else:
-        cmd = ["ssh", "-i", KEY, "-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=8",
-               "-o", "BatchMode=yes", target, "wsl.exe", "-e", "free", "-m"]
-    try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=25)
-    except Exception:
-        return None
-    for ln in (r.stdout or "").splitlines():
-        if ln.strip().startswith("Mem:"):
-            cols = ln.split()
-            if len(cols) >= 2:
-                try:
-                    return float(cols[-1]) / 1024.0
-                except ValueError:
-                    return None
-    return None
+        cmds = [["ssh", "-i", KEY, "-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=8",
+                 "-o", "BatchMode=yes", target, "%s -e free -m" % exe]
+                for exe in WSL_EXE_CANDIDATES]
+    why = None
+    for cmd in cmds:
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=25)
+            out = (r.stdout or "").strip()
+        except Exception:
+            out = ""
+        if not out and target is not None and SSH_PW:
+            fb = ["sshpass", "-p", SSH_PW, "ssh", "-o", "StrictHostKeyChecking=no",
+                  "-o", "PreferredAuthentications=password", "-o", "ConnectTimeout=8",
+                  target, cmd[-1]]
+            try:
+                out = (subprocess.run(fb, capture_output=True, text=True, timeout=25).stdout or "").strip()
+            except Exception:
+                out = ""
+        for ln in out.splitlines():
+            if ln.strip().startswith("Mem:"):
+                cols = ln.split()
+                if len(cols) >= 2:
+                    try:
+                        return float(cols[-1]) / 1024.0, ""
+                    except ValueError:
+                        why = "free -m 输出无法解析"
+                        break
+    return None, why or "wsl.exe 未命中或该台无公钥/口令"
 
 
 def _is_vmmem_cache(data):
@@ -144,7 +168,15 @@ def _is_vmmem_cache(data):
         tail += "，vmmem %.1fGB" % vmmem
     tail += "）"
     if vmmem is not None and vmmem / total >= RAM_VMMEM_RATIO:
-        return True, tail
+        # 2026-12-29 owner 拍板 A（#2521）：注释宣称的第二道保护必须真的生效——只有
+        # host free + vmmem 仍过半（说明大头确实被 vmmem 占着、free 低只是表象）才按缓存处理。
+        # 否则「占比到 30% 就给降级」会把真实内存短缺静默降级成附注。
+        if free is None:
+            return True, tail + "，free 缺失，仅按 vmmem 占比判定"
+        if (free + vmmem) >= total / 2.0:
+            return True, tail
+        return False, tail + "，free+vmmem=%.1fGB 未过半数（<%.1fGB），按真实内存短缺处理" % (
+            free + vmmem, total / 2.0)
     return False, tail
 
 
@@ -189,15 +221,19 @@ def hw_report():
             code, _, detail = a.partition(":")
             zh = ALERT_ZH.get(code, code)
             if code == "ram_low":
-                wa = _wsl_avail_gb(target)
+                wa, wa_why = _wsl_avail_gb(target)
                 if wa is not None and wa >= RAM_WSL_OK_GB:
                     notes.append("%s 宿主可用内存 %s，WSL available %.0fGB（vmmem 缓存，可回收）：不判异常"
                                  % (host, detail.replace(":", " ").strip(), wa))
                     continue
                 cache, tail = _is_vmmem_cache(data)
                 if cache:
-                    notes.append("%s 宿主可用内存 %s%s，按 vmmem 缓存观察（WSL available 未取到）"
-                                 % (host, detail.replace(":", " ").strip(), tail))
+                    if wa is None:
+                        _why = "WSL available 未取到：%s" % wa_why
+                    else:
+                        _why = "WSL available 仅 %.1fGB（<%.0fGB）" % (wa, RAM_WSL_OK_GB)
+                    notes.append("%s 宿主可用内存 %s%s，按 vmmem 缓存观察（%s）"
+                                 % (host, detail.replace(":", " ").strip(), tail, _why))
                     continue
                 problems.append("%s 硬件告警：%s %s%s" % (host, zh, detail.replace(":", " ").strip(), tail))
                 continue
