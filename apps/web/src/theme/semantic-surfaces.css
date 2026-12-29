@@ -145,22 +145,30 @@
      所以不许在扁平面上写 --elevation-card（那会让整站卡片变厚）。 */
   --elevation-card-flat: var(--elevation-xs);
 
-  /* ── 7. 字体阶梯（字号） ── */
+  /* ── 7. 字体阶梯（字号） ──
+     第 36 轮把字号侧前缀从 `--text-*` 改成 `--type-*`：此前字号 `--text-sm`（12px）与
+     前景色 `--text-primary` 共用前缀，同一份 CSS 里字号 `--text-sm` 与前景色 `--text-tertiary`
+     并排出现读不出区别。颜色侧保持 `--text-primary/secondary/tertiary/disabled/inverse/on-accent*`
+     不变（520 处引用未动）。
+     注意这是「紧凑刻度」，与 generated-tokens.css 的 `--font-size-*`（16px 基准）同名不同值：
+     sm 12 vs 14、base 14 vs 16、xs 11 vs 12、3xl 32 vs 30、4xl 48 vs 36。两套并存源于
+     redesign/密集页面按紧凑档设计，合并刻度需要单独一轮，本片只解决前缀歧义。
+     eslint `topems-design/no-text-font-size` 守着这条边界。 */
   --font-ui: 'DM Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-brand: 'Sora', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
 
-  --text-xs: 0.6875rem; /* 11px */
-  --text-sm: 0.75rem; /* 12px */
-  /* 13px：密集页面正文（表格单元、标签、说明），比 --text-base 14px 再紧一档，
+  --type-xs: 0.6875rem; /* 11px */
+  --type-sm: 0.75rem; /* 12px */
+  /* 13px：密集页面正文（表格单元、标签、说明），比 --type-base 14px 再紧一档，
      由第 32 轮从 CSS module 里 35 处 `font-size: 13px` 提上来，等值命名。 */
-  --text-compact: 0.8125rem; /* 13px */
-  --text-base: 0.875rem; /* 14px */
-  --text-md: 1rem; /* 16px */
-  --text-lg: 1.125rem; /* 18px */
-  --text-xl: 1.25rem; /* 20px */
-  --text-2xl: 1.5rem; /* 24px */
-  --text-3xl: 2rem; /* 32px */
-  --text-4xl: 3rem; /* 48px */
+  --type-compact: 0.8125rem; /* 13px */
+  --type-base: 0.875rem; /* 14px */
+  --type-md: 1rem; /* 16px */
+  --type-lg: 1.125rem; /* 18px */
+  --type-xl: 1.25rem; /* 20px */
+  --type-2xl: 1.5rem; /* 24px */
+  --type-3xl: 2rem; /* 32px */
+  --type-4xl: 3rem; /* 48px */
 
   /* 字重 */
   --font-normal: 400;

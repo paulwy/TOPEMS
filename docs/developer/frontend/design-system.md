@@ -113,7 +113,7 @@ npx tsx scripts/generate-tokens.ts
 | 表面层 `--surface-*`、渐变色块前景 `--surface-on-accent` / `--text-on-accent-muted` | `theme/semantic-surfaces.css` |
 | 主题翻转色：`--bg-primary/-elevated`、`--text-primary/-secondary/-tertiary/-disabled/-inverse`、`--border-default/-active`、`--divider`、`--success/-warning/-error/-info-text`、`--*-500`、`--accent-*` 别名 | 同上（本轮从 redesign-tokens 迁入） |
 | 阴影：`--elevation-card/-card-hover/-card-flat/-control/-control-hover/-dropdown/-panel/-tooltip/-drawer/-dialog/-command-palette/-xs..3xl/-float/-inner/-glow`、`--shadow-side/-topbar`；`--shadow-sm..xl` 由 `generated-tokens.css` 转发 `--elevation-*` | 同上 / 入口生成文件 |
-| 字体：`--text-xs..4xl`、`--font-ui/-brand/-normal/-medium/-semibold/-bold`、`--leading-none/-tight`、`--tracking-tight/-wide/-wider` | 同上 |
+| 字体：`--type-xs..4xl`、`--font-ui/-brand/-normal/-medium/-semibold/-bold`、`--leading-none/-tight`、`--tracking-tight/-wide/-wider` | 同上 |
 | 布局与层级：`--topbar-height`、`--siderail-width/-expanded-width`、`--z-modal-backdrop`、`--z-toast`、`--layout-*` | 同上 |
 | 色阶扩展：`--amber-50/100/200/300/800/900`、`--cyan-100/200/300/800/900`、`--bg-secondary`、`--border-hover`、`--glow-amber/-cyan*`、间距/圆角/动效/`--z-*` | `theme/redesign-tokens.css`（只有 redesign 页面用得到） |
 
@@ -173,9 +173,10 @@ npx tsx scripts/generate-tokens.ts
 5. `topems-design/no-rem-keyed-font-size`：禁止用 `fontSize.scale['<刻度内 rem>']` 取字号。
    字号在仓库里原来有四层写法并存：语义键 `designTokens.typography.fontSize.xs|sm|…`（22 处）、
    兼容桶 `fontSize.scale['0.875rem']`（**626 处**，第 30 轮前是事实标准）、CSS 紧凑刻度
-   `var(--text-xs..4xl)`（279 处，只给 redesign 页面的 CSS module 用，刻度为 11/12/14/16/18/20/24/32/48，
+   `var(--type-xs..4xl)`（279 处，只给 redesign 页面的 CSS module 用，刻度为 11/12/14/16/18/20/24/32/48，
    与 `--font-size-*` 同名不同值）、以及 `sx` 里直接写 `fontSize: 12` 这类原始 px（835 处）。
-   同一个 `sm` 因此可能是 12px（`--text-sm`）也可能是 14px（`fontSize.sm` / `--font-size-sm`），
+   同一个 `sm` 因此可能是 12px（`--type-sm`）也可能是 14px（`fontSize.sm` / `--font-size-sm`）
+   —— 两套刻度并存，但前缀已分开（字号 `--type-*`、前景色 `--text-*`，见第三十六轮），
    而 `fontSize.scale['0.875rem']` 读起来只有「14px」，看不出它在体系里叫 `sm`。
    规则只锁刻度内、已有等值语义键的十个 rem 值（0.75 / 0.875 / 1 / 1.125 / 1.25 / 1.5 / 1.875 /
    2.25 / 3 / 3.75rem），刻度外的精细值（`0.7rem` = 11.2px、`0.65rem` = 10.4px 这类密集表格/徽标
@@ -296,6 +297,18 @@ instant 80ms / slow 400ms 与 `--ease-spring`，因只被懒加载页面引入�
 
 可见变化：**无**（全部等值）。真正的变化是「转圈多久」从此只有一个数字，且新增一处字面量会当场被测试拦住。
 
+
+**2026-12-29 第四轮收口（字号前缀去歧义）**：`--text-*` 此前同时承担两种含义 —— 10 个字号
+（`xs` / `sm` / `base` / `compact` / `md` / `lg` / `xl` / `2xl` / `3xl` / `4xl`，引用 333 处）与 7 个
+前景色（`primary` / `secondary` / `tertiary` / `disabled` / `inverse` / `on-accent` / `on-accent-muted`，
+引用 520 处）；同一份 CSS 里 `var(--text-sm)` 与 `var(--text-tertiary)` 并排出现，一个指字号、一个指颜色，
+读不出区别。本轮把字号侧 10 个名字**等值改名为** `--type-*`（全仓 361 处、89 文件：CSS 291、TSX 53、
+TS/JS 3、文档 14），颜色侧一处未动，`semantic-surfaces.css` 的字体段补了「紧凑刻度 vs `--font-size-*`」
+的说明。新增 `topems-design/no-text-font-size`（根与 `apps/web` 两份配置都注册），正反例在
+`apps/web/src/__tests__/eslintRuleNoTextFontSize.test.ts`（RuleTester，5 正 5 反）；往 `StatTile.tsx`
+注入一处 `var(--text-xs)` 实测判红、恢复后归零。**可见变化为零**（纯改名）。两套刻度的同名不同值
+（`--type-sm` 12px 与 `--font-size-sm` 14px、`base` 14 vs 16、`xs` 11 vs 12、`3xl` 32 vs 30、
+`4xl` 48 vs 36）本轮不合并，单独留作候选。
 
 ## 组件使用规范
 
@@ -588,15 +601,17 @@ import { Chip } from "@mui/material";
 // var(--spacing-xl) = 2rem (32px)
 ```
 
-### 字号：CSS 里也必须走 `var(--text-*)`
+### 字号：CSS 里也必须走 `var(--type-*)`
 
 `--font-size-*`（语义键，12/14/16/18/20/24/30/36/48/60）是 MUI `sx` 与 TS 侧的口径；
-CSS module 里用的是**紧凑刻度** `--text-*`（11/12/13/14/16/18/20/24/32/48），两套同名不同值，
-不要混用（`var(--text-sm)` = 12px，`--font-size-sm` = 14px）。
+CSS module 里用的是**紧凑刻度** `--type-*`（11/12/13/14/16/18/20/24/32/48），两套同名不同值，
+不要混用（`var(--type-sm)` = 12px，`--font-size-sm` = 14px）。字号侧前缀自 2026-12-29 起是
+`--type-`，`--text-` 只留给前景色（primary / secondary / tertiary / disabled / inverse / on-accent*），
+见本节末尾「第四轮收口」。
 
 第 32 轮之前，22 个 CSS 文件里还留着 114 处 `font-size: <px>`，等于绕开两套刻度直接写字面量：
 14px 36 处、13px 35 处、12px 28 处、11px 7 处、20px 3 处、16px 2 处。这轮把刻度内的 111 处换成等值令牌
-（`font-size: 14px` → `var(--text-base)`），并给占 35 处的 13px 立了一档 `--text-compact`
+（`font-size: 14px` → `var(--type-base)`），并给占 35 处的 13px 立了一档 `--type-compact`
 （0.8125rem，密集页面正文：表格单元、标签、说明）。刻度外的 15px 与 14.5px 各 1 处保留。
 
 守卫在 `scripts/check-design-tokens.mjs` 的 `fixed-px-font-size` 规则里：CSS 里出现

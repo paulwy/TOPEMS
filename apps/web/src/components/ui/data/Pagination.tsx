@@ -110,7 +110,7 @@ export const Pagination: React.FC<PaginationProps> = ({
     border: '1px solid var(--border-default)',
     backgroundColor: 'var(--surface-1)',
     color: 'var(--text-primary)',
-    fontSize: 'var(--text-sm)',
+    fontSize: 'var(--type-sm)',
     cursor: disabled ? 'not-allowed' : 'pointer',
     opacity: disabled ? 0.5 : 1,
     transition: 'all var(--duration-fast) var(--ease-out)',
@@ -222,7 +222,7 @@ export const Pagination: React.FC<PaginationProps> = ({
             hideLabel
             testId='pagination-page-size'
             sx={{
-              '& .MuiSelect-select': { py: 0.25, fontSize: 'var(--text-sm)' },
+              '& .MuiSelect-select': { py: 0.25, fontSize: 'var(--type-sm)' },
               minWidth: 72,
             }}
           />

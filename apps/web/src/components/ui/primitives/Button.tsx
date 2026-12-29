@@ -49,9 +49,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     };
 
     const sizeStyles: Record<string, React.CSSProperties> = {
-      sm: { height: '28px', padding: '0 var(--space-3)', fontSize: 'var(--text-xs)' },
-      md: { height: '36px', padding: '0 var(--space-4)', fontSize: 'var(--text-xs)' },
-      lg: { height: '44px', padding: '0 var(--space-5)', fontSize: 'var(--text-sm)' },
+      sm: { height: '28px', padding: '0 var(--space-3)', fontSize: 'var(--type-xs)' },
+      md: { height: '36px', padding: '0 var(--space-4)', fontSize: 'var(--type-xs)' },
+      lg: { height: '44px', padding: '0 var(--space-5)', fontSize: 'var(--type-sm)' },
     };
 
     const variantStyles: Record<string, React.CSSProperties> = {

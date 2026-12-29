@@ -42,15 +42,15 @@ const QUERY_KEY = ['crm', 'opportunities'];
 
 // 详情/卡片重复样式（等价抽取，值不变）
 const detailLabel: React.CSSProperties = {
-  fontSize: 'var(--text-xs)',
+  fontSize: 'var(--type-xs)',
   color: 'var(--text-secondary)',
 };
 const detailValue: React.CSSProperties = {
-  fontSize: 'var(--text-sm)',
+  fontSize: 'var(--type-sm)',
   fontWeight: 'var(--font-medium)',
 };
 const heroValue: React.CSSProperties = {
-  fontSize: 'var(--text-lg)',
+  fontSize: 'var(--type-lg)',
   fontWeight: 'var(--font-bold)',
 };
 const colGap4: React.CSSProperties = {
@@ -607,7 +607,7 @@ const CrmOpportunityRedesignPage: React.FC = () => {
                           borderRadius: 'var(--radius-sm)',
                           backgroundColor: isActive ? 'var(--accent-primary)' : 'var(--surface-2)',
                           color: isActive ? 'var(--text-on-accent)' : 'var(--text-secondary)',
-                          fontSize: 'var(--text-xs)',
+                          fontSize: 'var(--type-xs)',
                         }}
                       >
                         {config?.label}

@@ -16,7 +16,7 @@
 }
 
 .il4 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
 }
 
 .il5 {
@@ -66,13 +66,13 @@
 }
 
 .il14 {
-  font-size: var(--text-lg);
+  font-size: var(--type-lg);
   font-weight: var(--font-bold);
   margin-top: var(--space-1);
 }
 
 .il15 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-secondary);
 }
 
@@ -92,11 +92,11 @@
 }
 
 .il19 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
 }
 
 .il20 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
 }
 
 .il21 {

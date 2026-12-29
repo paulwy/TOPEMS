@@ -42,19 +42,19 @@ const QUERY_KEY = ['crm', 'customers'];
 
 // 详情/卡片重复样式（等价抽取，值不变）
 const detailLabel: React.CSSProperties = {
-  fontSize: 'var(--text-xs)',
+  fontSize: 'var(--type-xs)',
   color: 'var(--text-secondary)',
 };
 const cellSub: React.CSSProperties = {
-  fontSize: 'var(--text-xs)',
+  fontSize: 'var(--type-xs)',
   color: 'var(--text-tertiary)',
 };
 const detailValue: React.CSSProperties = {
-  fontSize: 'var(--text-sm)',
+  fontSize: 'var(--type-sm)',
   fontWeight: 'var(--font-medium)',
 };
 const heroValue: React.CSSProperties = {
-  fontSize: 'var(--text-lg)',
+  fontSize: 'var(--type-lg)',
   fontWeight: 'var(--font-bold)',
 };
 const rowGap2: React.CSSProperties = { display: 'flex', gap: 'var(--space-2)' };

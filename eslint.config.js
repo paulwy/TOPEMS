@@ -141,6 +141,7 @@ export default ts.config(
       'topems-design/no-numeric-elevation': 'error',
       'topems-design/no-rem-keyed-font-size': 'error',
       'topems-design/no-duration-literal': 'error',
+      'topems-design/no-text-font-size': 'error',
     },
   },
   {
@@ -155,6 +156,7 @@ export default ts.config(
       'topems-design/no-numeric-elevation': 'error',
       'topems-design/no-rem-keyed-font-size': 'error',
       'topems-design/no-duration-literal': 'error',
+      'topems-design/no-text-font-size': 'error',
     },
   },
   {
