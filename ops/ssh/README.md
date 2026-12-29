@@ -100,5 +100,5 @@ bash ops/runner/ssh-key-baseline.sh --brief    # 只列有问题的台
 - 宿主侧靠 `TrustedUserCAKeys C:\ProgramData\ssh\ca_topems.pub`（**必须写在 `Match` 块之前**）+ 重启 sshd 生效；
   `@cert-authority` 写法在 Windows OpenSSH 9.5p1 的 `administrators_authorized_keys` 上无效，别试。
 - 证书登录在 `OpenSSH/Operational` Id=4 里带 `ID <key-id> (serial N) CA <指纹>`，可按签发记录归因——共用钥做不到。
-- 其余七台未启用。`ssh-key-baseline.sh` 已补 CA 面断言：灰度名单（`TOPEMS_CA_HOSTS`，默认 `WS03`）内的台必须配 `TrustedUserCAKeys` 且路径一致、`ca_topems.pub` 能取到 sha；名单外的台出现该指令即判 `CA_EXTRA`；汇总行带 `ca_ok=… ca_bad=…`，`ca_bad` 计入退出码 1。
+- 其余七台未启用。`ssh-key-baseline.sh` 已补 CA 面断言：灰度名单（`TOPEMS_CA_HOSTS`，默认 `WS03`）内的台必须配 `TrustedUserCAKeys`，且三条硬判据全过——路径就是 `ca_topems.pub`、**指令行号在首个 `Match` 行之前**、`ca_topems.pub` 的**公钥指纹**等于 `TOPEMS_CA_FP`（默认即 WS03 登记的那把）；名单外的台只要出现该指令、或只留下 `ca_topems.pub` 文件，即判 `CA_EXTRA`。判据一律用指纹而非文件 sha：仓库内为 LF、宿主为 CRLF（96B / 97B），同一把钥两处字节不同，文件 sha 比对会恒红。汇总行带 `ca_ok=… ca_bad=…`，`ca_bad` 计入退出码 1。
 - CA 私钥托管与共用钥同约定：`/home/tykj/.ssh/id_ca_topems`（0600 `tykj:tykj`），归档 `/root/archive/ssh-ca-20261229/`（700）。
