@@ -1,7 +1,7 @@
 /* ./components/bi/ChartLibrary.tsx inline-style migration (auto) */
 
 .il1 {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
   margin-bottom: 2px;
 }

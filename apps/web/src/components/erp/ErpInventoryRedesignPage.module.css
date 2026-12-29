@@ -1,13 +1,13 @@
 /* ./pages/erp/ErpInventoryRedesignPage.tsx inline-style migration (auto) */
 
 .il1 {
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-weight-semibold);
   color: var(--accent-primary-text);
   font-family: var(--font-mono);
 }
 
 .il2 {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .il3 {
@@ -27,7 +27,7 @@
 
 .il6 {
   font-family: var(--font-mono);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-weight-semibold);
 }
 
 .il7 {
@@ -46,7 +46,7 @@
 
 .il9 {
   font-family: var(--font-mono);
-  font-weight: var(--font-medium);
+  font-weight: var(--font-weight-medium);
 }
 
 .il10 {
@@ -93,7 +93,7 @@
 
 .il18 {
   font-size: var(--type-lg);
-  font-weight: var(--font-bold);
+  font-weight: var(--font-weight-bold);
   margin-top: var(--space-1);
 }
 
@@ -114,7 +114,7 @@
 }
 
 .il22 {
-  font-weight: var(--font-bold);
+  font-weight: var(--font-weight-bold);
   font-family: var(--font-mono);
 }
 
@@ -147,7 +147,7 @@
 
 .il27 {
   font-size: var(--type-sm);
-  font-weight: var(--font-bold);
+  font-weight: var(--font-weight-bold);
   font-family: var(--font-mono);
 }
 

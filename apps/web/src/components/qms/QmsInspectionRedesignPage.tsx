@@ -54,7 +54,7 @@ const detailLabel: React.CSSProperties = {
 };
 const detailValue: React.CSSProperties = {
   fontSize: 'var(--type-sm)',
-  fontWeight: 'var(--font-medium)',
+  fontWeight: 'var(--font-weight-medium)',
 };
 const rowGap2: React.CSSProperties = { display: 'flex', gap: 'var(--space-2)' };
 const colGap4: React.CSSProperties = {

@@ -744,7 +744,12 @@ const WmsStocktakePage: React.FC = () => {
                     <div style={{ fontSize: 'var(--type-xs)', color: 'var(--text-secondary)' }}>
                       {label}
                     </div>
-                    <div style={{ fontSize: 'var(--type-sm)', fontWeight: 'var(--font-medium)' }}>
+                    <div
+                      style={{
+                        fontSize: 'var(--type-sm)',
+                        fontWeight: 'var(--font-weight-medium)',
+                      }}
+                    >
                       {value}
                     </div>
                   </div>

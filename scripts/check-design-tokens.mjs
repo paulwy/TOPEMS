@@ -96,6 +96,13 @@ const patterns = [
     // 刻度外的 15px / 14.5px 没有对应档位（见 index.css 的两处特例），放行。
     regex: /font-size\s*:\s*(?:11|12|13|14|16|18|20|24|32|48)px\b/g,
   },
+  {
+    id: 'font-weight-literal',
+    description: 'CSS 里字重数字字面量，改用 var(--font-weight-*)',
+    // 第 39 轮：字重刻度六档 300/400/500/600/700/800，与 --font-weight-* 逐档等值，
+    // 没有「刻度外」的余地 —— 数字写法一律判红。
+    regex: /font-weight\s*:\s*(?:300|400|500|600|700|800)\s*;/g,
+  },
 ];
 
 const CANVAS_COLOR_API =
@@ -223,6 +230,9 @@ if (argv.includes('--selftest')) {
     write('apps/web/src/pages/css-bad.css', '.a { font-size: 14px; }\n');
     write('apps/web/src/pages/css-ok.css', '.a { font-size: var(--type-base); }\n.b { font-size: 15px; }\n');
     write('apps/web/src/pages/sx-ok.tsx', 'const s = { fontSize: "14px" };\n');
+    // 第 39 轮：CSS 字重数字要判红；令牌化写法必须放过
+    write('apps/web/src/pages/weight-bad.css', '.a { font-weight: 600; }\n');
+    write('apps/web/src/pages/weight-ok.css', '.a { font-weight: var(--font-weight-semibold); }\n');
     write('apps/web/src/pages/comment.tsx', '/* color: #abcdef; p: "9px" */\nconst x = 1;\n');
     write('apps/web/src/theme/tokens.ts', 'export const primary = "#0f62fe";\n');
     write(
@@ -243,6 +253,9 @@ if (argv.includes('--selftest')) {
     if (!grouped['hardcoded-color']) bad.push('硬编码色 #123456 未命中');
     if (!grouped['fixed-px-spacing']) bad.push('固定 px 间距未命中');
     if (!grouped['fixed-px-font-size']) bad.push('CSS 刻度内字号 14px 未命中');
+    if (!grouped['font-weight-literal']) bad.push('CSS 字重数字 600 未命中');
+    if (byFile('weight-ok.css').length)
+      bad.push(`字重令牌被误报：${byFile('weight-ok.css')[0].sample}`);
     if (byFile('css-ok.css').length)
       bad.push(`刻度外/已令牌化字号误报：${byFile('css-ok.css')[0].sample}`);
     if (byFile('sx-ok.tsx').length)

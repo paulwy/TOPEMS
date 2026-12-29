@@ -159,16 +159,16 @@ a:hover {
 }
 
 .font-normal {
-  font-weight: var(--font-normal);
+  font-weight: var(--font-weight-normal);
 }
 .font-medium {
-  font-weight: var(--font-medium);
+  font-weight: var(--font-weight-medium);
 }
 .font-semibold {
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-weight-semibold);
 }
 .font-bold {
-  font-weight: var(--font-bold);
+  font-weight: var(--font-weight-bold);
 }
 
 .leading-none {
@@ -199,7 +199,7 @@ a:hover {
 
 .uppercase-label {
   font-size: var(--type-xs);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-weight-semibold);
   letter-spacing: var(--tracking-wider);
   text-transform: uppercase;
   color: var(--text-secondary);

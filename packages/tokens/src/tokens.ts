@@ -563,11 +563,29 @@ export const designTokens = {
       slow: '300ms cubic-bezier(0.4, 0, 0.2, 1)',
       bounce: '300ms cubic-bezier(0.34, 1.56, 0.64, 1)',
     },
+    // 动画循环节奏：与交互反馈（duration / transition 的 150–500ms 一套）不是同一个刻度，
+    // 第 35 轮在 CSS 侧单列。此前只手工写进了 generated-tokens.css，生成器并不知道这组键 ——
+    // 2026-12-29 第 39 轮重跑生成器时整段被抹掉，48 处 var(--motion-*) 变成死引用、
+    // 动画声明被浏览器丢弃。补进令牌与生成器，让「重跑生成器」不再丢内容。
+    loop: {
+      spin: '1s',
+      ping: '1s',
+      draw: '1s',
+      pulse: '2s',
+      pulseSlow: '1.5s',
+      shimmer: '1.5s',
+      scan: '2s',
+    },
   } as const,
 
   typography: {
     fontFamily:
       '"Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    // 等宽字体栈：代码/日志/表格数字用。2026-12-29 第 39 轮补 —— 此前 tokens 里没有这个键，
+    // 生成器把它写成了字面量 "undefined"，而 --font-mono 有 56 处引用，等于这 56 处
+    // font-family 整条声明无效（被浏览器丢弃、回落继承字体）。
+    fontMono:
+      "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
     fontSize: FONT_SIZE,
     fontWeight: {
       light: 300,

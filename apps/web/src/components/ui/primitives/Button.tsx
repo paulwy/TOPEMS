@@ -35,7 +35,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       justifyContent: 'center',
       gap: 'var(--space-2)',
       fontFamily: 'var(--font-ui)',
-      fontWeight: 'var(--font-semibold)',
+      fontWeight: 'var(--font-weight-semibold)',
       letterSpacing: 'var(--tracking-wide)',
       textTransform: 'uppercase',
       borderRadius: 'var(--radius-none)',
