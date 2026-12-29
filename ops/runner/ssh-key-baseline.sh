@@ -299,7 +299,7 @@ for entry in "${HOSTS[@]}"; do
 
   # --- CA 面（采集 -> 纯函数判定）---
   CA=(); ca_state="off"; ca_fp=""
-  crawl=$(collect_ca "$kind" "$tgt" "$h"); crc=$?
+  crawl=$(collect_ca "$kind" "$tgt" "$h")
   case "$crawl" in
     CA\|ERR*) ca_state="unread"; CA+=("CA_UNREAD  sshd_config 取不到（${crawl##*|}）") ;;
     *)

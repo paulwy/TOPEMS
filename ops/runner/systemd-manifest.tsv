@@ -144,5 +144,5 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /mnt/c/ProgramData/topems/tools/ws03-sshd-audit.ps1	WS03	13d9fb3a08b922de4552db8c7d61799de17fd52afce9e5f61aefb099c069f837	ops/runner/windows/WS03/ws03-sshd-audit.ps1
 /mnt/c/ProgramData/topems/tools/ws03-sshd-harvest.ps1	WS03	bcfe07a91dff7435a44762bc7ed3b9006da8d1cab05c9af3585b50c12dd19872	ops/runner/windows/WS03/ws03-sshd-harvest.ps1
 /mnt/c/ProgramData/topems/bin/host-drain.ps1	all	0552715cd918afbef8a264df495e267c265c1216ec777a54c49989039d712a7a	ops/runner/windows/shared/host-drain.ps1
-/usr/local/bin/ssh-key-baseline.sh	WS04	b5e143b131e8bd56fad8b0b419a5efe0e0cf166bc7e404acae2ba926922347f2	ops/runner/ssh-key-baseline.sh
+/usr/local/bin/ssh-key-baseline.sh	WS04	103c4a750179d9b4dce1b89e19968a719dd3099267248eed78e5c3f75a90bdb5	ops/runner/ssh-key-baseline.sh
 /etc/topems/admin-authorized-keys.tsv	WS04	1ce7891affd04299f2afc91af5f861dec9ffc54d571d7bf38e474dfd1e7e4725	ops/ssh/admin-authorized-keys.tsv
