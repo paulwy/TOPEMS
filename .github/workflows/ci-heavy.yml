@@ -156,7 +156,12 @@ jobs:
     # 表现为「main 的 CI 永远不收敛」。
     # 现在改回自托管，且**不限定 lane**：池里 9 条 lane 谁空谁接，20 秒级的路径过滤
     # 不会占住任何一条。K34 担心的「抢不到 lane-2」由不限定 lane 直接消掉。
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci"]') }}
+    # [2026-12-30] 上面这段注释与实现自相矛盾了半年：K39 说「改回自托管」，表达式却把
+    # PR 事件仍送到 ubuntu-latest。实测代价（PR #2372 / run 52543785610）：run 14:41Z
+    # 创建，第一个作业 `Detect Changes` 的 createdAt 是 16:06:43Z —— **85 分钟**没有任何
+    # 作业被物化，同期池里 16 条 heavy/rust lane 14 条空转、排队作业 0 个。它不是某个
+    # lane 慢，而是「run 里一个 job 都还没落地」。此处按 K39 的原意改成**全事件自托管**。
+    runs-on: [self-hosted, Linux, X64, topems-ci]
     timeout-minutes: 10
     outputs:
       rust: ${{ steps.decide.outputs.rust }}
@@ -694,6 +699,20 @@ jobs:
     #   159606542446（ws09-03）pre-build 31m + build 60m16s 撞上限 → 31+90=121 > 120
     # 新预算 33 + 90 + init schema 7 + 跑用例 4 + 诊断 4 ≈ 138，取 150 留余量。
     timeout-minutes: 150
+    env:
+      # [2026-12-30] CI 只求「编得动、跑得起来」：test profile 关优化、关调试信息。
+      # 实测 PR #2372（job 162635599027 / topems-ws08-01）：`Build tests with nextest`
+      # 共 55m12s，其中 **44.5 分钟只有一行** `Compiling topems-server`；而 svc/server
+      # 自身源码仅 8.7k 行，耗时不在 codegen，而在把 29 个业务模块 + 依赖一起链进这个
+      # 测试二进制（gnu ld 单线程、opt-level=1 + line-tables 的调试信息）。
+      # 同期另外 208 个 crate 的编译合计 ≈5 分钟 —— 所以「按包拆分片」对这条链无用
+      # （最大收益 4 分钟，反而多花 2 份公共依赖的编译），真正能压的是这一条的体积：
+      #   * opt-level 1 → 0：测试用例不追运行时性能，codegen 与最终镜像都小一档
+      #   * debug 1 → 0：仍保留 panic 消息与 `--no-fail-fast` 的用例名，仅丢行号级回溯
+      # 收益断言点：本 job `Build tests with nextest` 的 `Finished \`test\` profile` 行。
+      # 若压不到预期（<25 分钟），下一步是宿主侧装 lld 后 `-fuse-ld=lld`，那是 ops 改动。
+      CARGO_PROFILE_TEST_OPT_LEVEL: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
     # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
     # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
     # 随机宿主端口：两个 DSN 在首步 echo 进 $GITHUB_ENV。
@@ -2047,8 +2066,14 @@ jobs:
     # 真判据作业（不是恒绿锚点）：只等结果，自身秒级。
     # 口径与 ci.yml 的 quality-gate 对齐：failure / timed_out 判红；
     # cancelled 不过半放行（单台 runner 掉线不该判红），过半判红（整轮报废）。
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # [2026-12-30] 从 ubuntu-latest 迁到自托管：它是必过 check（`Heavy Verdict · 长跑汇总`），
+    # 却和 `Detect Changes` 一样挂在托管侧。实测 PR #2372：run 14:41Z 创建，长跑作业 17:44Z
+    # 才全部收完并算出结论，合并等待被托管侧的排队/卡死直接拉长一个多小时。本作业自身秒级、
+    # 只用 gh + 内建 --jq（不依赖宿主的 jq），落任意一条 topems-ci lane 即可，不限定档位。
+    runs-on: [self-hosted, Linux, X64, topems-ci]
+    # 5 → 10：自托管要等 lane 调度（池内 49 条，正常秒级；极端满载时留出余量），
+    # 判定本身仍是秒级，超时只用来兜「lane 卡住」。
+    timeout-minutes: 10
     if: always()
     needs:
       - changes
@@ -2184,11 +2209,16 @@ jobs:
             INFRA_RE='^(Initialize containers|Start containers|Fetch base branch for migration gate|Set up job|Complete job)$'
             ALL_INFRA=true
             DETAIL=""
+            # [2026-12-30] 下两处原先 pipe 给宿主的 `jq`。本作业从托管迁到自托管后
+            # 宿主不一定装了 jq（只有 ops/runner 的守卫脚本自己断言过），故改用 gh 内建
+            # `--jq`（同一套表达式语义），把「缺 jq」这类环境差异从必过 check 里彻底去掉。
             JOBS_JSON=$(gh api "repos/$REPO_SLUG/actions/runs/$RUN_ID/jobs?per_page=100" 2>/dev/null) || JOBS_JSON=""
             if [ -z "$JOBS_JSON" ]; then
               ALL_INFRA=false
               DETAIL="- 读不到作业列表，无法分类，按代码红处理"
             else
+              FAIL_STEPS=$(gh api "repos/$REPO_SLUG/actions/runs/$RUN_ID/jobs?per_page=100" \
+                --jq '.jobs[] | select(.conclusion=="failure") | .name as $n | (.steps[]? | select(.conclusion=="failure") | "\($n)\t\(.name)")' 2>/dev/null) || FAIL_STEPS=""
               while IFS=$'\t' read -r jn sn; do
                 [ -n "$jn" ] || continue
                 if printf '%s' "$sn" | grep -Eq "$INFRA_RE"; then
@@ -2197,8 +2227,9 @@ jobs:
                   ALL_INFRA=false
                   DETAIL="${DETAIL}- ${jn} → \`${sn}\`（**不是**基础设施）"$'\n'
                 fi
-              done < <(printf '%s' "$JOBS_JSON" | jq -r '.jobs[] | select(.conclusion=="failure") | .name as $n | (.steps[]? | select(.conclusion=="failure") | "\($n)\t\(.name)")')
-              NO_STEP=$(printf '%s' "$JOBS_JSON" | jq -r '[.jobs[] | select(.conclusion=="failure") | select(([.steps[]?|select(.conclusion=="failure")]|length)==0)] | length')
+              done < <(printf '%s' "$FAIL_STEPS")
+              NO_STEP=$(gh api "repos/$REPO_SLUG/actions/runs/$RUN_ID/jobs?per_page=100" \
+                --jq '[.jobs[] | select(.conclusion=="failure") | select(([.steps[]?|select(.conclusion=="failure")]|length)==0)] | length' 2>/dev/null) || NO_STEP=""
               if [ "${NO_STEP:-0}" != "0" ]; then
                 ALL_INFRA=false
                 DETAIL="${DETAIL}- 有 ${NO_STEP} 个作业失败但没有失败 step（疑似 runner 掉线），无法归因"$'\n'
