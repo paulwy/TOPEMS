@@ -440,6 +440,85 @@ else
   log "WARN hwmon 采样缺失：$HWMON_JSON 不存在"
 fi
 
+# 11) 宿主停机 / WSL 重载窗口痕迹（2026-12-29 加）
+#    背景：WS03 在 2026-12-29 09:52:58 发生**整机重启**（Windows System 日志 Event 1074
+#    wininit.exe 代表 WS03\admin 发起、原因码 0x800000ff；随后 SCM 7034 OpenSSH 意外停止、
+#    Kernel-Power 109 关机原因 Kernel API、VmSwitch NIC 全删重建），打断了 09:52:59 起的
+#    Migration 作业。当时所有巡检口径（drift / baseline / sccache / timer / hwmon）都是绿的——
+#    因为它们都在重启之后重新采样，天然看不到"中间断过一段"。
+#    缺口就是：没有任何一条口径记录"本机从什么时候开始活着"。
+#    判据三条，全部只读、全部在 WSL 侧可判、不依赖 interop（WS01/WS04 的 interop 令牌不是全权）：
+#      a) WSL 实例启动时刻与开机时长：不足 BOOT_WARN_MIN 分钟就记一行提示（不是异常本身，
+#         而是"这台刚重启过，若同时间段有作业失败按重启取证"）。
+#      b) 停机窗口：hwmon.json（每 60s 采样、八台都在写）的 mtime 早于 WSL 启动时刻超过
+#         HOST_DOWN_GAP 秒 → 说明中间整段采样器不在线，即存在停机/断电窗口，记 WARN 并给出空窗秒数。
+#      c) WSL 重载：wsl-idle-reload.ps1 的 'WINDOW:' 行（格式 `[YYYY-MM-DD HH:MM:SS] WINDOW: ...`）
+#         在最近 WINDOW_SCAN_H 小时内出现过 → 发生过 stop units + wsl --terminate，
+#         每次都会终止在跑作业，记 WARN 含次数与最后一条原文。
+#    去重：a/b 按本次 WSL 启动时刻做标记（/tmp/runner-health-boot-<epoch>），一次启动只报一次，
+#    否则每 5 分钟刷屏；c 每轮按窗口统计，够大就报。
+BOOT_WARN_MIN="${RUNNER_BOOT_WARN_MIN:-120}"
+HOST_DOWN_GAP="${RUNNER_HOST_DOWN_GAP:-600}"
+WINDOW_LOG="${RUNNER_WINDOW_RELOAD_LOG:-/mnt/c/ProgramData/topems/log/wsl-window-reload.log}"
+WINDOW_SCAN_H="${RUNNER_WINDOW_SCAN_HOURS:-6}"
+boot_s=$(date -d "$(uptime -s 2>/dev/null)" +%s 2>/dev/null || echo 0)
+if [ "${boot_s:-0}" -gt 0 ]; then
+  up_min=$(( ( $(date +%s) - boot_s ) / 60 ))
+  bm="/tmp/runner-health-boot-${boot_s}"
+  if [ "$up_min" -lt "$BOOT_WARN_MIN" ] && [ ! -f "$bm" ]; then
+    : > "$bm" 2>/dev/null || true
+    log "INFO 本机 WSL 实例启动于 $(uptime -s)，已运行 ${up_min} 分钟（<${BOOT_WARN_MIN}）；若同时间段有作业中断，按宿主重启取证：Windows Event 1074/1076/6008、Kernel-Power 109"
+  fi
+  if [ -f "$HWMON_JSON" ] && [ ! -f "$bm.gap" ]; then
+    hm_m=$(stat -c %Y "$HWMON_JSON" 2>/dev/null || echo 0)
+    if [ "${hm_m:-0}" -gt 0 ] && [ "$hm_m" -lt "$boot_s" ]; then
+      gap=$(( boot_s - hm_m ))
+      if [ "$gap" -gt "$HOST_DOWN_GAP" ]; then
+        : > "$bm.gap" 2>/dev/null || true
+        log "WARN 宿主停机窗口：hwmon 采样在 $(date -Is -d "@$hm_m") 之后中断，直到本机启动 $(date -Is -d "@$boot_s")，空窗 ${gap}s（阈值 ${HOST_DOWN_GAP}s）"
+      fi
+    fi
+  fi
+fi
+if [ -f "$WINDOW_LOG" ]; then
+  wsince=$(date -d "-${WINDOW_SCAN_H} hours" '+%Y-%m-%d %H' 2>/dev/null || echo "")
+  if [ -n "$wsince" ]; then
+    # 计数与「最后一条」都按同一时间窗取，避免把窗口外的旧行当证据报出去
+    wagg=$(awk -v since="$wsince" 'substr($0,1,1)=="[" { ts=substr($0,2,13); if (/WINDOW:/ && ts>=since) { n++; l=$0 } } END { print n+0 "\t" l }' "$WINDOW_LOG" 2>/dev/null || printf '0\t')
+    wn=${wagg%%	*}; wlast=${wagg#*	}
+    if [ "${wn:-0}" -gt 0 ]; then
+      log "WARN 近 ${WINDOW_SCAN_H}h 内 wsl-idle-reload 执行过 ${wn} 次 WSL 重载（每次终止在跑作业），最后一条：${wlast:-?}"
+    fi
+  fi
+fi
+
+# 12) 禁 root 保活锚点（2026-12-29 加）
+#    背景：在 ssh 会话里跑 `wsl.exe … tail -f /dev/null` 这类 root 锚点，会让该 distro 永远
+#    "有客户端"，从而整个防关机 / 窗口重载链路失效；外来会话还能反复拉起重复锚点（WS04 踩过）。
+#    判据：扫 uid=0 的 `tail -f /dev/null` / `sleep infinity`（含带路径写法）。
+#    口径：只报不动手 —— 清理要定位来源会话与命令，盲目 kill 可能断掉别人的作业。
+#    去重：pid 集合与上一轮一致就不重复记，集合变化（新起/清零）各记一行。
+ANCHOR_STATE="${RUNNER_ANCHOR_STATE:-/tmp/runner-health-anchors.txt}"
+anchors=$(pgrep -u 0 -f '(^|/)(tail -f /dev/null|sleep infinity)' 2>/dev/null | sort -n | tr '\n' ' ' || true)
+anchors=$(echo ${anchors:-} | sed 's/ *$//')
+prev=$(cat "$ANCHOR_STATE" 2>/dev/null || echo "")
+if [ -z "$anchors" ]; then
+  [ -n "$prev" ] && log "root 保活锚点已清零（上一轮 pid: $prev）"
+else
+  if [ "$anchors" != "$prev" ]; then
+    for ap in $anchors; do
+      app=$(ps -o ppid= -p "$ap" 2>/dev/null | tr -d ' ')
+      acmd=$(tr '\0' ' ' < "/proc/$ap/cmdline" 2>/dev/null || echo '?')
+      acmd=${acmd% }
+      apar=$(tr '\0' ' ' < "/proc/${app:-0}/cmdline" 2>/dev/null || echo '?')
+      apar=${apar% }
+      log "WARN root 保活锚点 pid=$ap ppid=${app:-?} 存活 $(ps -o etime= -p "$ap" 2>/dev/null | tr -d ' ' || echo '?') cmd=[$acmd] parent=[$apar]"
+    done
+    log "WARN root 锚点合计 $(echo $anchors | wc -w) 个：会让 WSL 永远有客户端、防关机/重载链路失效，需定位来源会话后清理"
+  fi
+fi
+printf '%s' "$anchors" > "$ANCHOR_STATE" 2>/dev/null || true
+
 if [ -f "$LOG" ]; then
   n=$(wc -l < "$LOG" 2>/dev/null || echo 0)
   if [ "$n" -gt 2000 ]; then tail -500 "$LOG" > "$LOG.tmp" && mv -f "$LOG.tmp" "$LOG"; fi
