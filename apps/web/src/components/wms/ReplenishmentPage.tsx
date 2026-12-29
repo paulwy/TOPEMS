@@ -271,20 +271,18 @@ const ReplenishmentPage: React.FC = () => {
         show: (row) => row.status === 'active',
         onClick: async (row) => {
           const suggestion = row as unknown as ReplenishmentSuggestion;
+          // wms.replenishment_orders / replenishment_order_items 只有 sku、material_name、
+          // specification、unit、quantity、unit_price；原来的 supplier_*、expected_date、
+          // priority、remarks、material_id 后端无对应列（会被静默丢弃），这里不再传。
           await createOrderFromSuggestionMutation.mutateAsync({
             warehouse_id: suggestion.warehouse_id,
-            supplier_id: suggestion.supplier_id,
-            supplier_name: suggestion.supplier_name,
-            expected_date: '',
-            priority: suggestion.priority,
-            remarks: `${i18n.t('pages.replenishment_page.k3')}${suggestion.suggestion_number}${i18n.t('pages.replenishment_page.k4')}`,
             items: [
               {
-                sku: suggestion.sku,
-                material_name: suggestion.material_name,
+                sku: suggestion.material_code ?? suggestion.sku ?? '',
+                material_name: suggestion.material_name ?? '',
                 specification: suggestion.specification,
-                unit: suggestion.unit,
-                quantity: suggestion.suggested_quantity,
+                unit: suggestion.unit ?? '',
+                quantity: suggestion.suggested_quantity ?? 0,
                 unit_price: suggestion.unit_price,
               },
             ],
