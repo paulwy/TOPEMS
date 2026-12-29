@@ -508,7 +508,7 @@ PY
 
 - 事实（按 `runs-on` 逐 job 解析 `ci.yml` 33 job + `ci-heavy.yml` 17 job）：PR 事件定向 lane-1 仅 3 条（`Gate · seed-quality`、`Gate · core-menu`、`Gate · runtime SQL contract`），合入 main 后再加 4 条；lane-2 在 PR 时仅 2 条固定（`Gate ST`、`OpenAPI AST`），其余十余条走 hosted。
 - 实测排队（#11389 / #11391，push）：lane-1 28–35s、lane-2 32–39s、tail 64–91s；单 job 最长 528–538s（OpenAPI Contract Gate）。
-- 规则：不扩台，4 台对 3–7 条 job 有一到两波余量。触发线 = lane-1/lane-2 **p95 等待 >180s 连续 3 轮**；触发后优先给同宿主 `ws09-05/06` 加 `lane-1`（不动 io 宿主），并同一个 PR 同步 `/etc/topems/lane-inventory.tsv` 与控制面 reconcile 期望状态。
+- 规则：不扩台，4 台对 3–7 条 job 有一到两波余量。触发线 = lane-1/lane-2 **p95 等待 >180s 连续 3 轮**（判据待下一片实现：巡检脚本尚无排队时长采样，当前只能按 `gh api .../jobs` 的 created→started 人工算，落地前不视作已生效门禁）；触发后优先给同宿主 `ws09-05/06` 加 `lane-1`（不动 io 宿主），并同一个 PR 同步 `/etc/topems/lane-inventory.tsv` 与控制面 reconcile 期望状态。
 
 ## 12. 2026-12-29 owner 拍板：停用 `topems-pool-health`
 
