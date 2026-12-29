@@ -154,11 +154,15 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
   `Max cache size`**（采集侧 `SCH|` 行第 4 列，`_size_to_mb()` 归一成 MB），`SCCACHE_CAP_BY_HOST`
   只做兜底（WS10 已按拍板记 120G）。此前常量写死 80G，把 WS10 的 31.1G 算成 39%、并持续给出
   「80G→120G」的过期建议。命中率 <95% 的告警文案也改为写「该台当前生效上限」而不是固定数字。
-- **`ram_low` 判据**：`RunnerMonitor/collect.ps1` 只看宿主 `FreePhysicalMemory < 4GB`，但 WSL2 的
-  vmmem 会把内存吃成 buff/cache（WS07 实测 host free 2.7GB / vmmem 63.9GB / WSL available 55.9GB）。
-  读写侧 `runner_hw_report.py` 遇 `ram_low` 时补一次 WSL `free -m`：available ≥ 8GB 降级为附注，
-  取不到读数时用「vmmem 占宿主 ≥30%」兜底，其余仍判异常。该模块同时入库
-  （原只存在于 WS04 `/home/tykj/bin/runner_hw_report.py`，清单外无版本），部署位置不变。
+- **`ram_low` 判据（2026-12-30 起改用 WSL 口径）**：`RunnerMonitor/collect.ps1` 只看宿主
+  `FreePhysicalMemory < 4GB`，但 WSL2 的 vmmem 会把内存吃成 buff/cache（WS07 实测 host free 2.7GB /
+  vmmem 63.9GB / WSL MemAvailable 53GB）。`runner_hw_report.py` 遇 `ram_low` 时补一次 WSL
+  `/proc/meminfo` 的 `MemAvailable` 与 `/proc/pressure/memory` 的 PSI，**以 PSI 为主判据**：
+  `PSI some avg10 ≥ 5.0` 判真实压力（异常）；`MemAvailable ≥ 8GB`、或（`PSI some avg10 < 1.0`
+  且 `MemAvailable ≥ 2GB`）降级为附注；其余判异常。取不到 WSL 读数时仍用「vmmem 占宿主 ≥30%」兜底。
+  读数按 `WSL_DISTRO` 显式 `-d` 取（WS03/WS07 是 `Ubuntu-26.04`，其余 `Ubuntu`），且当 System32
+  `wsl.exe` 回的不是预期内容时自动改用 AppX `C:\Program Files\WSL\wsl.exe`（WS01 非交互会话
+  只回本地化报错）。该模块部署位置不变（WS04 `/home/tykj/bin/runner_hw_report.py`）。
 - **WS07 命中率按已知接受项**：owner 2026-12-29 拍板 WS07 维持 80G（目录未触顶、根盘余量小、
   升值收益低），因此该台命中率 <95% 只记账为附注（`SCCACHE_HIT_ACCEPTED`），不再作为异常项、
   也不再提「应扩该台上限」。告警文案同时补一句：**改 `sccache-guard.env` 只对之后新起的 server
