@@ -23,11 +23,11 @@ pub struct FixedAsset {
     pub asset_code: String,
     pub asset_name: String,
     pub asset_type: String,
-    pub asset_category: String,
+    pub asset_category: Option<String>,
     pub purchase_date: Option<NaiveDate>,
     pub original_value: f64,
-    pub accumulated_depreciation: f64,
-    pub net_value: f64,
+    pub accumulated_depreciation: Option<f64>,
+    pub net_value: Option<f64>,
     pub depreciation_method: String,
     pub useful_life_months: i32,
     pub depreciation_period: String,
@@ -414,12 +414,13 @@ pub async fn update_fixed_asset(
 
     let asset_name = req.asset_name.or(Some(existing.asset_name));
     let asset_type = req.asset_type.or(Some(existing.asset_type));
-    let asset_category = req.asset_category.or(Some(existing.asset_category));
+    let asset_category = req.asset_category.or(existing.asset_category);
     let purchase_date = req.purchase_date.or(existing.purchase_date);
     let original_value = req.original_value.unwrap_or(existing.original_value);
     let accumulated_depreciation = req
         .accumulated_depreciation
-        .unwrap_or(existing.accumulated_depreciation);
+        .or(existing.accumulated_depreciation)
+        .unwrap_or(0.0);
     let _net_value = original_value - accumulated_depreciation;
     let depreciation_method = req
         .depreciation_method
@@ -726,7 +727,7 @@ pub async fn depreciate_assets(
             for asset in assets {
                 let calc = match compute_depreciation_step(
                     asset.original_value,
-                    asset.accumulated_depreciation,
+                    asset.accumulated_depreciation.unwrap_or(0.0),
                     asset.useful_life_months,
                 ) {
                     Some(c) => c,
