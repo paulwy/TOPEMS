@@ -36,6 +36,11 @@
 #      原 runner-guard.sh 在 8 台里只有 WS09/WS10 装了且是 disabled，等于这条自愈根本没生效；
 #      并进本脚本后由 8 台统一的 runner-health 承担，不再单独维护一条 timer。
 #
+#   9) 顺带核对 **SSH 授权基线**（2026-12-29 加）：只在 WS04 跑，每小时最多一次，
+#      用 ssh-key-baseline.sh --brief 比八台 administrators_authorized_keys 与仓库清单。
+#      只写 WARN 日志。为什么不能每台自检：授权文件 ACL 只给 SYSTEM/Administrators，
+#      本机 WSL 读不到（drift 报 UNREAD），控制机走 ssh 拿的是管理员令牌才读得到。
+#
 # 安装：/usr/local/bin/runner-health.sh + runner-health.{service,timer}（每 5 分钟）。
 #
 # 用法：
@@ -295,6 +300,36 @@ if [ -x "$DRIFT_SH" ]; then
   fi
 else
   log "WARN systemd-drift 跳过：$DRIFT_SH 不存在"
+fi
+
+# SSH 授权基线（2026-12-29 加）：八台 administrators_authorized_keys 是否仍是基线里那几条。
+# 为什么只在本机（WS04）跑：授权文件在 Windows 侧、ACL 只给 SYSTEM/Administrators，
+#   每台自检读不到自己的文件（drift 对本机 /mnt/c 只能报 UNREAD）；从 WS04 走 ssh
+#   进去的是管理员令牌，读得到。所以这条是「控制机侧」检查，只在一台跑。
+# 频率：每小时一次（8 台 × 1 次 ssh，5 分钟一轮太重），stamp 文件限流。
+# 只读：只取指纹比对，绝不写授权文件；失败只记 WARN，不动手。
+AK_SH="${RUNNER_AK_SH:-/usr/local/bin/ssh-key-baseline.sh}"
+AK_USER="${RUNNER_AK_USER:-tykj}"
+AK_STAMP="${RUNNER_AK_STAMP:-/var/lib/topems/ssh-key-baseline.stamp}"
+AK_EVERY="${RUNNER_AK_EVERY:-3600}"
+if [ -x "$AK_SH" ] && [ "$(hostname -s 2>/dev/null || hostname)" = "WS04" ]; then
+  ak_age=99999999
+  if [ -f "$AK_STAMP" ]; then
+    ak_age=$(( $(date +%s) - $(stat -c %Y "$AK_STAMP" 2>/dev/null || echo 0) ))
+  fi
+  if [ "$ak_age" -ge "$AK_EVERY" ]; then
+    if command -v runuser >/dev/null 2>&1; then
+      aout="$(runuser -u "$AK_USER" -- "$AK_SH" --brief 2>&1)"; akrc=$?
+    else
+      aout="$(su - "$AK_USER" -c "$AK_SH --brief" 2>&1)"; akrc=$?
+    fi
+    if [ "$akrc" -eq 0 ]; then
+      log "ak-baseline OK"
+    else
+      log "WARN ak-baseline rc=${akrc}：$(printf '%s' "$aout" | grep -v '^---' | tr '\n' ';' | cut -c1-400)"
+    fi
+    date +%s > "$AK_STAMP" 2>/dev/null || true
+  fi
 fi
 
 # systemctl 审计壳自愈（2026-12-27 加）：/usr/bin/systemctl 是「取证 + 闸门」壳，真身在 .real。
