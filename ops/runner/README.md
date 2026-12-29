@@ -312,3 +312,12 @@ manifest 里以 `/mnt/c/ProgramData/topems/bin/<name>` 作 path（WSL 内可直�
 - **退出码**：透传检查脚本（0 全部正常 / 1 存在异常项 / 2 采集失败）；另有 `124` 撞 timeout、
   `9` 并发跳过、`127` 检查脚本缺失。
 - **只读**：不执行任何 systemctl 变更、不重注册 runner、不搬目录、不删文件、不动 PR。
+
+## provision-noble-runner.sh
+
+新 noble（24.04）发行版内的主机对齐脚本：aliyun apt 源、PGDG `noble-pgdg`、PG18/pgvector/client-18、
+Node 22.23.5 + pnpm 9.15.9、`tykj` 视角 Rust `nightly-2026-07-01`。`--check` 只读复核（不落变更），
+`--apply` 才写配置/安装。
+
+脚本**不做**发行版重建、`_work` 迁移、runner 重注册（人工停机窗口流程，见
+`docs/ops/runbooks/runner-noble-provision.md`）。钉版锚点改前先核对仓库 `rust-toolchain.toml`、根 `package.json`。
