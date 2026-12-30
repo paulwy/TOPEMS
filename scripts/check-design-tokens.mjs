@@ -90,11 +90,42 @@ const patterns = [
   },
   {
     id: 'fixed-px-font-size',
-    description: 'CSS 里刻度内字号字面量，优先使用 var(--text-*) 紧凑刻度',
+    description: 'CSS 里刻度内字号字面量，优先使用 var(--type-*) 紧凑刻度',
     // 只认 CSS 的 `font-size:` 声明；sx 里的 `fontSize: '14px'` 属第 30 轮语义键那条线，
     // 且 recharts 的 tick.fontSize 必须是数字，不能一视同仁。
     // 刻度外的 15px / 14.5px 没有对应档位（见 index.css 的两处特例），放行。
     regex: /font-size\s*:\s*(?:11|12|13|14|16|18|20|24|32|48)px\b/g,
+  },
+  {
+    id: 'font-weight-literal',
+    description: 'CSS 里字重数字字面量，改用 var(--font-weight-*)',
+    // 第 39 轮：字重刻度六档 300/400/500/600/700/800，与 --font-weight-* 逐档等值，
+    // 没有「刻度外」的余地 —— 数字写法一律判红。
+    regex: /font-weight\s*:\s*(?:300|400|500|600|700|800)\s*;/g,
+  },
+  {
+    id: 'unitless-px',
+    description: '无单位属性被写成 px（迁移产物常见：opacity / line-height 加了 px 就整条失效）',
+    // 第 40 轮：inline-style 迁移脚本把 React 的无单位数值（opacity: 0.5、lineHeight: 1.6）
+    // 直接拼了 px，浏览器视为长度值 —— opacity 只吃 0–1 无单位数、line-height 的 px 是绝对长度，
+    // 两条都变成无效或错误声明。这类属性一律不该带单位。
+    regex:
+      /(?<![\w-])(?:line-height|opacity|z-index|flex|flex-grow|flex-shrink|order|font-weight|zoom)\s*:\s*[0-9.]+px\b/g,
+  },
+  {
+    id: 'legacy-line-height-var',
+    description: 'CSS 里比例行高只认 --leading-*，--line-height-{tight,normal,relaxed,reading} 是 TS 口径',
+    // 第 40 轮：两套令牌同名不同值（--leading-tight 1.2 vs --line-height-tight 1.25、
+    // relaxed 1.65 vs 1.75）。值暂未合并（会改观感），但使用面先收口：CSS 里比例行高只用
+    // --leading-*；--line-height-xs..3xl 是尺寸型 rem 档，允许。
+    // 这条规则要抓的**就是** var(...) 引用本身，所以关掉「匹配串含 var(-- 就放过」的通用豁免。
+    matchVarRefs: true,
+    // 第 41 轮：CSS 语义层把 --leading-* 改成别名转发（`--leading-tight: var(--line-height-tight)`），
+    // 那是**定义**、不是使用处，必须放行；在 `line-height:` 里直接写 var(--line-height-tight) 仍判红。
+    // 第 44 轮：新增 reading 档（长文 1.8），别名与使用面同步纳入。
+    allowLineRegex:
+      /--leading-(?:none|tight|snug|normal|relaxed|reading)\s*:\s*var\(--line-height-(?:none|tight|snug|normal|relaxed|reading)\)\s*;/,
+    regex: /var\(--line-height-(?:tight|normal|relaxed|reading)\)/g,
   },
 ];
 
@@ -166,6 +197,8 @@ function collectFindings(filePath) {
 
     for (const pattern of patterns) {
       if (pattern.lineFilter && !pattern.lineFilter.test(trimmed)) continue;
+      // 第 41 轮：别名定义行（--leading-x: var(--line-height-x)）放行，使用处仍判红
+      if (pattern.allowLineRegex && pattern.allowLineRegex.test(trimmed)) continue;
       if (
         canvasColorLine &&
         (pattern.id === 'hardcoded-color' || pattern.id === 'rgb-color')
@@ -178,8 +211,10 @@ function collectFindings(filePath) {
         // HTML 实体（&#NNN; 如 &#039;）非颜色，跳过（匹配串可能是 #039，需看前置 &）
         if (trimmed[match.index - 1] === '&') return;
         // 值本身已引用 var(--token)（如 boxShadow: '...var(--border-default)'），非硬编码
-        if (pattern.id !== 'fixed-px-spacing' && match[0].includes('var(--')) return;
-        if (pattern.id !== 'fixed-px-spacing' && inVarFallback(match.index)) return;
+        if (pattern.id !== 'fixed-px-spacing' && !pattern.matchVarRefs && match[0].includes('var(--'))
+          return;
+        if (pattern.id !== 'fixed-px-spacing' && !pattern.matchVarRefs && inVarFallback(match.index))
+          return;
         findings.push({
           file: relativePath,
           line: index + 1,
@@ -194,9 +229,44 @@ function collectFindings(filePath) {
   return findings;
 }
 
+/**
+ * 令牌定义文件的字面量守卫（第 42 轮）。
+ *
+ * `scanRoots` 只到 `apps/web/src`，`packages/` 不在扫描面里 —— 所以「tokens.ts 的变体行高不许写字面量」
+ * 不能写成 pattern（写了也永远不命中，还会让 `--gate` 显示 0 偏差的假绿）。这里单列一个只读该文件的检查：
+ * 只认 `lineHeight: <数字>`，注释行跳过。
+ */
+const TOKEN_DEF_FILE = 'packages/tokens/src/tokens.ts';
+
+function checkTokenLineHeights() {
+  const abs = path.join(rootDir, TOKEN_DEF_FILE);
+  if (!fs.existsSync(abs)) return [];
+
+  const content = fs.readFileSync(abs, 'utf8');
+  const noBlockComments = content.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
+  const findings = [];
+
+  noBlockComments.split(/\r?\n/).forEach((line, index) => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('//') || trimmed.startsWith('*')) return;
+    const re = /lineHeight\s*:\s*[\d.]+/g;
+    for (const match of trimmed.matchAll(re)) {
+      findings.push({
+        file: TOKEN_DEF_FILE,
+        line: index + 1,
+        rule: 'numeric-line-height-in-tokens',
+        message: '令牌定义里的变体行高必须来自 LINE_HEIGHT 常量，不写字面量',
+        sample: match[0],
+      });
+    }
+  });
+
+  return findings;
+}
+
 function runScan() {
   const files = scanRoots.flatMap((scanRoot) => walk(path.join(rootDir, scanRoot)));
-  const findings = files.flatMap(collectFindings);
+  const findings = files.flatMap(collectFindings).concat(checkTokenLineHeights());
   const grouped = findings.reduce((acc, finding) => {
     acc[finding.rule] = (acc[finding.rule] || 0) + 1;
     return acc;
@@ -221,8 +291,24 @@ if (argv.includes('--selftest')) {
     write('apps/web/src/pages/bad.tsx', 'const s = { color: "#123456", p: "8px" };\n');
     // 第 32 轮：CSS 刻度内字号要判红；刻度外 15px 与 sx 的 fontSize 必须放过
     write('apps/web/src/pages/css-bad.css', '.a { font-size: 14px; }\n');
-    write('apps/web/src/pages/css-ok.css', '.a { font-size: var(--text-base); }\n.b { font-size: 15px; }\n');
+    write('apps/web/src/pages/css-ok.css', '.a { font-size: var(--type-base); }\n.b { font-size: 15px; }\n');
     write('apps/web/src/pages/sx-ok.tsx', 'const s = { fontSize: "14px" };\n');
+    // 第 39 轮：CSS 字重数字要判红；令牌化写法必须放过
+    write('apps/web/src/pages/weight-bad.css', '.a { font-weight: 600; }\n');
+    write('apps/web/src/pages/weight-ok.css', '.a { font-weight: var(--font-weight-semibold); }\n');
+    // 第 40 轮：无单位属性带 px 要判红；比例行高只认 --leading-*
+    write('apps/web/src/pages/unit-bad.css', '.a { opacity: 0.5px; line-height: 1.6px; }\n');
+    write('apps/web/src/pages/unit-ok.css', '.a { opacity: 0.5; line-height: 1.6; }\n.b { flex: 1; z-index: 2; }\n');
+    write('apps/web/src/pages/lh-bad.css', '.a { line-height: var(--line-height-tight); }\n');
+    write('apps/web/src/pages/lh-ok.css', '.a { line-height: var(--leading-tight); }\n.b { line-height: var(--line-height-base); }\n');
+    // 第 41 轮：--leading-* 的别名定义行必须放过（那是定义，不是使用处）
+    write(
+      'apps/web/src/pages/lh-alias-ok.css',
+      '.a { --leading-tight: var(--line-height-tight); }\n.b { --leading-reading: var(--line-height-reading); }\n'
+    );
+    // 第 42 轮：令牌定义文件里的数字行高必须判红；业务文件里的同样写法不受这条约束
+    write('packages/tokens/src/tokens.ts', 'const t = { h1: { lineHeight: 1.2 } };\n');
+    write('apps/web/src/pages/inline-lh-ok.tsx', 'const s = { lineHeight: 1.4 };\n');
     write('apps/web/src/pages/comment.tsx', '/* color: #abcdef; p: "9px" */\nconst x = 1;\n');
     write('apps/web/src/theme/tokens.ts', 'export const primary = "#0f62fe";\n');
     write(
@@ -243,6 +329,19 @@ if (argv.includes('--selftest')) {
     if (!grouped['hardcoded-color']) bad.push('硬编码色 #123456 未命中');
     if (!grouped['fixed-px-spacing']) bad.push('固定 px 间距未命中');
     if (!grouped['fixed-px-font-size']) bad.push('CSS 刻度内字号 14px 未命中');
+    if (!grouped['font-weight-literal']) bad.push('CSS 字重数字 600 未命中');
+    if (byFile('weight-ok.css').length)
+      bad.push(`字重令牌被误报：${byFile('weight-ok.css')[0].sample}`);
+    if (!grouped['unitless-px']) bad.push('无单位属性带 px 未命中');
+    if (byFile('unit-ok.css').length) bad.push(`无单位数值被误报：${byFile('unit-ok.css')[0].sample}`);
+    if (!grouped['legacy-line-height-var']) bad.push('--line-height-tight 死写法未命中');
+    if (byFile('lh-ok.css').length)
+      bad.push(`--leading-* 或尺寸型行高被误报：${byFile('lh-ok.css')[0].sample}`);
+    if (byFile('lh-alias-ok.css').length)
+      bad.push(`--leading-* 别名定义被误报：${byFile('lh-alias-ok.css')[0].sample}`);
+    if (!grouped['numeric-line-height-in-tokens']) bad.push('tokens.ts 里的数字变体行高未命中');
+    if (byFile('inline-lh-ok.tsx').length)
+      bad.push(`业务文件的内联 lineHeight 被误报：${byFile('inline-lh-ok.tsx')[0].sample}`);
     if (byFile('css-ok.css').length)
       bad.push(`刻度外/已令牌化字号误报：${byFile('css-ok.css')[0].sample}`);
     if (byFile('sx-ok.tsx').length)

@@ -277,7 +277,7 @@ const LimsSampleDetailPage: React.FC = () => {
         variant='subtitle1'
         sx={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}
       >
-        <FileText sx={{ fontSize: 20, color: 'primary.700' }} />
+        <FileText sx={{ fontSize: designTokens.typography.fontSize.xl, color: 'primary.700' }} />
         {i18n.t('pages.lims_sample_detail_page.k8')}
       </Typography>
       {tasks.length > 0 ? (
@@ -570,7 +570,7 @@ const LimsSampleDetailPage: React.FC = () => {
               border: `4px solid ${theme.palette.purple[200]}`,
               borderTop: `4px solid ${theme.palette.purple[600]}`,
               borderRadius: '50%',
-              animation: 'spin 1s linear infinite',
+              animation: 'spin var(--motion-spin) linear infinite',
               margin: `0 auto ${designTokens.spacing.md}px auto`,
             }}
           ></div>

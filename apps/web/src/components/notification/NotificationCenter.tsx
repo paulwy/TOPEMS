@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useEffect, useMemo } from 'react';
 import css from './NotificationCenter.module.css';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -46,7 +47,11 @@ const QUERY_KEY = ['notifications', 'list'];
 
 // L14 B类：文件内同构重复布局等价抽常量，值逐字不变，视觉零差异
 const styles: Record<string, React.CSSProperties> = {
-  sectionHeading: { margin: '0 0 var(--space-3) 0', fontSize: 14, fontWeight: 600 },
+  sectionHeading: {
+    margin: '0 0 var(--space-3) 0',
+    fontSize: designTokens.typography.fontSize.sm,
+    fontWeight: 600,
+  },
   sectionStack: { display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' },
 };
 
@@ -415,7 +420,7 @@ const NotificationCenter: React.FC = () => {
                       <span
                         style={{
                           fontWeight: notification.is_read ? 400 : 600,
-                          fontSize: 14,
+                          fontSize: designTokens.typography.fontSize.sm,
                           color: 'var(--text-primary)',
                         }}
                       >

@@ -8,7 +8,7 @@ import { useAuth } from '@/hooks';
 import { getUserDisplayName } from '@topems/shared-types';
 import { DASHBOARD_PATHS } from '@/routes/dashboard';
 import { HRM_PATHS } from '@/module-configs/hrm/config';
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import i18n from '@/i18n';
 import { taskApi } from '@/api/workflow/task';
 import type { Task } from '@/api/workflow/types';
@@ -123,7 +123,7 @@ const PersonalInfoCard: React.FC = () => {
         <Box>
           <Typography
             variant='h6'
-            sx={{ fontWeight: 600, lineHeight: 1.3 }}
+            sx={{ fontWeight: 600, lineHeight: LINE_HEIGHT.heading }}
           >
             {greeting}，{name}
           </Typography>
@@ -249,7 +249,7 @@ const TodoList: React.FC<{ items: TodoItem[]; isLoading: boolean }> = ({ items, 
             color='primary'
             sx={{
               '& .MuiBadge-badge': {
-                fontSize: 11,
+                fontSize: 'var(--type-xs)',
                 height: 18,
                 minWidth: 18,
               },
@@ -258,7 +258,11 @@ const TodoList: React.FC<{ items: TodoItem[]; isLoading: boolean }> = ({ items, 
             <span />
           </Badge>
           <Typography
-            sx={{ fontSize: 13, color: 'primary.main', cursor: 'pointer' }}
+            sx={{
+              fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+              color: 'primary.main',
+              cursor: 'pointer',
+            }}
             onClick={() => navigate(DASHBOARD_PATHS.dashboard)}
           >
             {i18n.t('components.hybrid_dashboard.k5')}
@@ -340,7 +344,11 @@ const RecentActivities: React.FC<{ items: ActivityItem[]; isLoading: boolean }> 
           {i18n.t('components.hybrid_dashboard.k6')}
         </Typography>
         <Typography
-          sx={{ fontSize: 13, color: 'primary.main', cursor: 'pointer' }}
+          sx={{
+            fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+            color: 'primary.main',
+            cursor: 'pointer',
+          }}
           onClick={() => navigate(DASHBOARD_PATHS.dashboard)}
         >
           {i18n.t('components.hybrid_dashboard.k7')}
@@ -427,7 +435,11 @@ const FrequentContacts: React.FC<{ items: ContactItem[]; isLoading: boolean }> =
           {i18n.t('components.hybrid_dashboard.k8')}
         </Typography>
         <Typography
-          sx={{ fontSize: 13, color: 'primary.main', cursor: 'pointer' }}
+          sx={{
+            fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+            color: 'primary.main',
+            cursor: 'pointer',
+          }}
           // ERP 通讯录前端未建设（/addressbook 无路由，点了是死链），
           // 这里跳员工花名册，数据本身也来自 HRM 员工库
           onClick={() => navigate(HRM_PATHS.employees)}

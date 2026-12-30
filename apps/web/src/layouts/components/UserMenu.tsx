@@ -128,7 +128,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
             sx={{
               width: 36,
               height: 36,
-              fontSize: 14,
+              fontSize: designTokens.typography.fontSize.sm,
               background: `linear-gradient(135deg, ${designTokens.colors.primary.main}, ${designTokens.colors.secondary.main})`,
               color: 'common.white',
               fontWeight: 600,
@@ -176,7 +176,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
                 background: `linear-gradient(135deg, ${designTokens.colors.primary.main}, ${designTokens.colors.secondary.main})`,
                 color: 'common.white',
                 fontWeight: 600,
-                fontSize: 16,
+                fontSize: designTokens.typography.fontSize.base,
               }}
             >
               {initials}

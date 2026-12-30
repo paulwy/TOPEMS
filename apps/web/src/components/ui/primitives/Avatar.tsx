@@ -1,5 +1,6 @@
 import React, { useId } from 'react';
 import clsx from 'clsx';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 export type AvatarStatus = 'online' | 'offline' | 'busy' | 'away';
@@ -157,7 +158,7 @@ export const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
           backgroundColor: avatarBg,
           color: textColor,
           fontSize: fontSizeMap[size],
-          fontWeight: 'var(--font-semibold)',
+          fontWeight: 'var(--font-weight-semibold)',
           fontFamily: 'var(--font-ui)',
           overflow: 'hidden',
           flexShrink: 0,
@@ -231,12 +232,12 @@ export const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
               backgroundColor: badgeColorMap[badgeColor] || badgeColorMap.error,
               color: 'var(--text-inverse)',
               fontSize: '11px',
-              fontWeight: 'var(--font-bold)',
+              fontWeight: 'var(--font-weight-bold)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               border: '2px solid var(--bg-primary)',
-              lineHeight: 1,
+              lineHeight: LINE_HEIGHT.none,
             }}
           >
             {typeof badge === 'number' && badge > 99 ? '99+' : badge}

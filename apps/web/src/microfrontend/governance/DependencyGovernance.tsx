@@ -239,7 +239,11 @@ const DependencyGraphVisualization: React.FC<{ graph: DependencyGraph }> = ({ gr
                   x={pos.x + 70}
                   y={pos.y + 16}
                   textAnchor='middle'
-                  style={{ fontSize: 12, fontWeight: 600, fill: color }}
+                  style={{
+                    fontSize: designTokens.typography.fontSize.xs,
+                    fontWeight: 600,
+                    fill: color,
+                  }}
                 >
                   {node.name.length > 10 ? `${node.name.slice(0, 10)}...` : node.name}
                 </text>

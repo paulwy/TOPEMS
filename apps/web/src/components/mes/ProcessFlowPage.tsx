@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { Box, Typography, Chip, Stack, useTheme } from '@mui/material';
 import styles from './ProcessFlowPage.module.css';
 import { useQuery } from '@tanstack/react-query';
@@ -259,7 +260,7 @@ function ProcessFlowDetailContent({ row }: { row: Record<string, unknown> }) {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: 12,
+                  fontSize: designTokens.typography.fontSize.xs,
                 }}
               >
                 {index + 1}

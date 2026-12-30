@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useCallback, useEffect, useState } from 'react';
 import { formatMoney, formatNumber } from '@/utils/format';
 import {
@@ -27,6 +28,7 @@ import { materialPriceSpreadApi } from '@/api/scm/materialPriceSpread';
 import type { SpreadBoard } from '@/api/scm/materialPriceSpread';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { lineClampSx } from '../sharedSx';
 
 interface MaterialPriceSpreadDialogProps {
   open: boolean;
@@ -351,7 +353,7 @@ export default function MaterialPriceSpreadDialog({
                             size='small'
                             variant='outlined'
                             label={`${s.supplierName} ${formatMoney(s.unitPrice)}`}
-                            sx={{ height: 22, fontSize: 11 }}
+                            sx={{ height: 22, fontSize: 'var(--type-xs)' }}
                           />
                         ))}
                       </Stack>
@@ -361,13 +363,7 @@ export default function MaterialPriceSpreadDialog({
                         variant='caption'
                         color='text.secondary'
                         title={row.hint}
-                        sx={{
-                          display: '-webkit-box',
-                          WebkitLineClamp: 3,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
-                          lineHeight: 1.4,
-                        }}
+                        sx={lineClampSx(3)}
                       >
                         {row.hint}
                       </Typography>

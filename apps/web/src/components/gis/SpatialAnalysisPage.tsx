@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState } from 'react';
 import {
   Alert,
@@ -227,7 +228,7 @@ const SpatialAnalysisPage: React.FC = () => {
               borderRadius: 'var(--radius-sm, 4px)',
               maxHeight: 420,
               overflow: 'auto',
-              fontSize: 12,
+              fontSize: designTokens.typography.fontSize.xs,
             }}
           >
             {JSON.stringify(result.result, null, 2)}

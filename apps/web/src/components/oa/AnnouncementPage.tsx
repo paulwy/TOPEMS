@@ -502,12 +502,19 @@ const AnnouncementPage: React.FC = () => {
             <Button
               variant='primary'
               onClick={() => {
+                // 后端 CreateAnnouncementRequest.author 必填，但「当前登录人」缺失时
+                // 不能拿 'system' 之类的常量顶上——那会把一条伪造的操作人写进公告记录。
+                // 这里明确拒绝并提示，让用户重新登录，而不是安静地伪造身份。
+                if (!displayName) {
+                  pushToast('error', i18n.t('oa.announcement_page.author_unavailable'));
+                  return;
+                }
                 const payload: CreateAnnouncementRequest = {
                   title: formData.title.trim(),
                   content: formData.content.trim(),
                   category: formData.category,
                   priority: formData.priority,
-                  author: displayName || 'system',
+                  author: displayName,
                 };
                 if (selectedAnnouncement) {
                   updateMutation.mutate({ id: selectedAnnouncement.id, data: payload });

@@ -26,7 +26,7 @@
 }
 
 .il6 {
-  animation: scanLine 2s ease-in-out infinite;
+  animation: scanLine var(--motion-scan) ease-in-out infinite;
 }
 
 .il7 {

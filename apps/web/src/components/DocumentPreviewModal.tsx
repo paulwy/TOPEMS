@@ -270,7 +270,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                   width: 40,
                   height: 40,
                   color: 'primary.700',
-                  animation: 'spin 1s linear infinite',
+                  animation: 'spin var(--motion-spin) linear infinite',
                   marginBottom: 1.5,
                 }}
               />

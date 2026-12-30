@@ -165,6 +165,24 @@ release/v1.1.0
 release/v2.0.0
 ```
 
+### 并入 main 的身份纪律
+
+**2026-12-30 起 `require_last_push_approval=false`**（本轮改动，见下面变更记录）。「谁推的」不再决定「谁能批」，
+作者之外任何一位 CODEOWNERS 批准都有效。这条纪律剩下的约束来自两处，都仍然生效：
+
+- **`dismiss_stale_reviews_on_push=true`**：批完再推送，批准作废。所以顺序仍是
+  「代码推完 → check 绿、head 不再变 → 请人批 → 批完立刻合」。批之前先确认 head：
+  `gh pr view <n> --json headRefOid`。
+- **作者不能自批**（GitHub 硬约束，`required_approving_review_count` / code-owner 复审都不计）：
+  `paulwy` 作者的 PR 只能由 `topmap163` / `hbtykj` 批，反之亦然。
+
+把最新 main 并进 PR 分支仍建议由**分支作者本人**执行 —— 理由不再是审批互锁，而是
+`sync-main.sh` 会把合并提交的 author/committer 写成分支作者，身份错配会让 `git blame` 与
+「作者 ≠ 最后推送者」的历史审计变脏（2026-12-29 前它会直接卡审批，实例见 PR #2503）。
+
+- **统一入口**：`bash scripts/dev/sync-main.sh`。有界行为：工作区不干净直接拒、在 `main` 上直接拒、推送身份与分支作者不一致直接拒（确需例外用 `ALLOW_IDENTITY_MISMATCH=1` 并在 PR 里写理由）；合并提交的 author/committer 都写成分支作者；`--dry-run` 只做检查。
+- **已经错推了怎么办**：批一次就能合，不必再找「非本次推送者」；但仍不要 `--admin`。
+
 ### 分支保护规则
 
 以下分支受到保护，不能直接推送，必须通过 Pull Request 合并：
@@ -172,12 +190,59 @@ release/v2.0.0
 - `main` - 主分支，生产环境
 - `develop` - 开发分支
 
-保护规则：
-- 必须通过 Pull Request 合并
-- 至少需要 1 名审查者批准
-- 必须通过所有 CI 检查
-- 不能强制推送（force push）
-- 不能直接删除
+`main` 的实际合并约束由 **ruleset `main-protect`（id `28758341`）** 定义，它比 `branches/main/protection` 接口读到的更严；两者不一致时一律以 ruleset 为准：
+
+```bash
+gh api repos/paulwy/TOPEMS/rulesets/28758341
+```
+
+| 参数 | 实际值 | 含义 |
+|---|---|---|
+| `required_status_checks` | `ci-fast`、`Heavy Verdict · 长跑汇总` | 这两条必过；其余 check 红不拦合并，但要自己看清是不是真红 |
+| `required_approving_review_count` | 1 | 至少 1 人批准 |
+| `require_code_owner_review` | true | 批准人须在 CODEOWNERS 内（`.github/CODEOWNERS` 为 `* @hbtykj @topmap163 @paulwy`） |
+| `require_last_push_approval` | **false**（2026-12-30 起） | 最后推送者与「谁能批」解耦：作者之外的任一 CODEOWNERS 批准即有效；关闭前该条会要求「非最后推送者」才能批 |
+| `require_extra_approval_for_unattributed_changes` | **true** | 无账号归属的改动需要额外一次批准 |
+| `dismiss_stale_reviews_on_push` | true | 新推送作废已有批准（**但不清 request-changes**） |
+| `required_review_thread_resolution` | true | 讨论线程必须全部 resolved |
+| `allowed_merge_methods` | merge / squash / rebase | 三种都允许（仓库惯例用 squash） |
+
+其余：不能强制推送、不能直接删除、不能绕过 PR 直接推 main。
+
+#### 批准为什么会被「吞掉」
+
+下面三种情况都会让 `reviewDecision` 停在 `REVIEW_REQUIRED`，看着像批准没生效，其实是规则在起作用：
+
+1. **批完又推送**：`dismiss_stale_reviews_on_push` 把批准作废了。批之前先确认 head 没变：`gh pr view <n> --json headRefOid`。
+2. **（2026-12-30 前）批的人就是最后推送者**：`require_last_push_approval` 只认非推送者的批准。这条已于 2026-12-30 关闭；保留在此是因为它解释了为什么历史上一批 PR 卡在 `REVIEW_REQUIRED`。现在的等价判断只剩「作者不能自批」。
+3. **request-changes 不会因新推送自动消失**：`dismiss_stale_reviews` 只清 approval。挂在旧 head 上的 request-changes 要显式 dismiss：`gh api -X POST repos/paulwy/TOPEMS/pulls/<n>/reviews/<review_id>/dismissals -f message="..."`。
+
+所以正常节奏是：**先把代码推完 → 等 check 绿（head 不再变）→ 再请人批 → 批完立刻合**。批准后再并入 main 产生新 head，这一次批准就白费了，得重批。
+
+#### 变更记录：2026-12-30 关闭 `require_last_push_approval`
+
+**起因**：`paulwy` 作者的 PR 只要分支最后一次推送来自 `topmap163`（本机 SSH 身份），就会形成互锁——
+`paulwy` 是作者不能自批，`topmap163` 是最后推送者批准无效，`hbtykj` 对 `.github/workflows/**` 这类治理路径
+只评论不批准，PR 结构上合不进去（#2515、#2473，以及本轮的 #2540）。
+
+**处置**：只改这一项，关掉 `require_last_push_approval`；其余参数原样保留
+（`required_approving_review_count=1`、`require_code_owner_review=true`、`dismiss_stale_reviews_on_push=true`、
+`required_review_thread_resolution=true`、`require_extra_approval_for_unattributed_changes=true`、
+`bypass_actors=[]`）。没有引入第三个账号，也没有打开 Admin Merge 通路。
+
+**验证**：#2540（作者 `paulwy`，最后推送者 `topmap163`）在规则关闭后由 `topmap163` 批准并通过
+`scripts/pr-merge.sh` 合入，squash `ddb14fe957`；同一 PR 在规则开启时被
+`New changes require approval from someone other than topmap163 because they were the last pusher` 拒绝。
+
+**回读方式**（改规则一律以此为准，`branches/main/protection` 接口读到的是过期镜像）：
+
+```bash
+gh api repos/paulwy/TOPEMS/rulesets/28758341   # 与上表逐项核对
+```
+
+**已知偏差**：ruleset 里 `required_status_checks` 目前只有 `ci-fast`，而本仓库要求的必过集合是
+`ci-fast` + `Heavy Verdict · 长跑汇总`。脚本侧 `scripts/pr-merge.sh` 默认按这两条判（`TOPEMS_REQUIRED_CONTEXTS`），
+所以合并闸门不会漏；ruleset 侧补第二条需要单独一次变更（先确保该 context 在 main 上出现过，再设 required）。
 
 ---
 
@@ -589,13 +654,15 @@ git push origin develop
 `main` 保护同时开了 `Require review from Code Owners` 与 `Require approval of the most recent reviewable push`，因此**每条 CODEOWNERS pattern 至少要有 2 个不同 owner**：
 
 - 作者本人的 approve 既不算 `required_approving_review_count`，也不算 code-owner 复审。某条路径只有 1 个 owner 时，一旦该作者就是 PR 作者，这条 PR 结构上永远合不进去（#1234、#1236 都撞在这里）。
-- CODEOWNERS 为扁平互审：全仓一条兜底 `*`，列三个集外独立复审人 `@hbtykj @topmap163 @paulwy`（2026-12-24 加 paulwy，2026-12-25 自证断言同步）；兜底必须 ≥2 个不同 handle——单人兜底会让作者自批后结构上凑不齐 code-owner 复审（回归断言见 `scripts/ci/check-codeowners-paths.mjs`）。
+- CODEOWNERS 为扁平互审：全仓一条兜底 `*`，列两个集外独立复审人 `@hbtykj @topmap163`；兜底必须 ≥2 个不同 handle——单人兜底会让作者自批后结构上凑不齐 code-owner 复审（回归断言见 `scripts/ci/check-codeowners-paths.mjs`）。
 - 生产执行类脚本（`scripts/ops/`）的风险在「被执行」而非「被改」：合并前由非作者一侧给出证据（`bash -n`、`shellcheck`、目标脚本只读试跑或 `--dry-run` 输出），缺证据直接 request changes。
 - 推送身份与作者一致：`paulwy` 作者的分支必须以 `paulwy` 身份推送，否则最近一次 push 的审批要求会让「作者」与「最后推送者」互锁。
 - **四个账号均为独立自然人（2026-12-23 owner 拍板）**：`paulwy`（xingzhai，库所有人 / 第一人，admin）、`topmap163`（air，topmap@163.com）、`hbtykj`（runner 8 台）、`sqchc2`（CHI 个人机），互不为同人，各自的批准都是独立评审。`topmap163` 与 `paulwy` 的凭证层分离可远程核验：SSH 公钥指纹、提交邮箱、git 署名、账号注册时间均不重合（指纹比对台账见仓外运维台账，不入库）；背后自然人独立由 owner 拍板背书。脚本里的别名集 `SELF_ALIAS` 当前为空；「集内互批不计」的机制保留，将来确有同人双账号时再用 `TOPEMS_SELF_ACCOUNTS` 登记。作者本人自批由 `SELF_APPROVE` 单独拦截，与别名集无关。
-- **独立评审人 = 上述四账号中作者与推送者之外的任一方**。CODEOWNERS 扁平互审，不按前后端 / 路径细分：兜底复审人为 `@hbtykj @topmap163 @paulwy`，任何路径改动由这几人中作者之外的一方批准（见 `.github/CODEOWNERS`）。涉及生产执行类脚本（`scripts/ops/`、`scripts/release/`）、发布 / 重启 / 数据库变更的改动，必须经 code owner 批准；作者自批不构成复核。
-- **角色权限口径（2026-12-23 拍板）**：`topmap163` 为 `write` 并已列入 CODEOWNERS 兜底复审人（与 `hbtykj` 并列）；不升 admin。CODEOWNERS owner 是「谁必须批」的复审责任位，与代码认领分工解耦；`write` 已覆盖独立审批所需权限。admin 涉及仓库设置 / 角色 / 规则集治理，属人工决策，不在仓内脚本或 PR 里自主提升；`enforce_admins=true` 下 admin 也不能绕过 main 保护。`paulwy`（admin）于 2026-12-24 进兜底：不这样做时 hbtykj 作者的 PR 只剩 topmap163 一人可批，topmap163 离线即结构性卡死；自审张力由「作者自批不计」兜住（作者本人 approve 不算 code-owner 复审）。`sqchc2` 的前端车道守望由 label / `scripts/pr-web-lane.sh` 承担。
-- **P2-1 分工（路径 owner 校验）**：路径 owner 复审由平台 `require_code_owner_review` 在合并前强制；`pr-merge.sh` / `merge-audit.yml` 只判独立评审存在性，不重复做「批准人 ∩ 变更路径 owner 集合」交集校验——避免在 workflow/脚本里复刻 CODEOWNERS pattern 解析造成漂移。将来若规则关闭、或需要脚本侧离线复核，再复用 `scripts/ci/check-codeowners-paths.mjs` 的解析实现 `ownersFor()`。
+- **独立评审人 = 上述四账号中作者与推送者之外的任一方**。CODEOWNERS 扁平互审，不按前后端 / 路径细分：兜底复审人为 `@hbtykj @topmap163 @paulwy`（`@paulwy` 于 2026-12-24 按 K84 审批通路入列），任何路径改动由这三人中作者之外的一方批准（见 `.github/CODEOWNERS`）。涉及生产执行类脚本（`scripts/ops/`、`scripts/release/`）、发布 / 重启 / 数据库变更的改动，必须经 code owner 批准；作者自批不构成复核。
+- **角色权限口径（2026-12-23 拍板）**：`topmap163` 为 `write` 并已列入 CODEOWNERS 兜底复审人（与 `hbtykj` 并列）；不升 admin。CODEOWNERS owner 是「谁必须批」的复审责任位，与代码认领分工解耦；`write` 已覆盖独立审批所需权限。admin 涉及仓库设置 / 角色 / 规则集治理，属人工决策，不在仓内脚本或 PR 里自主提升；`enforce_admins=true` 下 admin 也不能绕过 main 保护。`paulwy`（admin）2026-12-24 起进兜底：hbtykj 作者的 PR 只剩 topmap163 一人可批，而 `pr-merge.sh` 闸门 B 拒绝自审自合，不引入第二审批身份就会结构性卡死（K84）；`require_code_owner_review` 仍要求非作者的 code owner 批，故自审张力由「非作者」条件约束，不靠排除 owner；`sqchc2` 的前端车道守望由 label / `scripts/pr-web-lane.sh` 承担。
+- **P2-1 分工（路径 owner 校验）**：合并前的硬闸仍是平台 ruleset `require_code_owner_review`；`pr-merge.sh` 只判独立评审存在性，不做「批准人 ∩ 变更路径 owner」交集（合并前多一道脚本闸门会与 ruleset 重复判定，且单 owner 豁免路径必然误判）。
+- **合并后审计补交集（2026-12-24 follow-up）**：`merge-audit.yml` 逐路径断言「变更路径 owner ∩ 独立批准人 ≠ ∅」，判据实现在 `scripts/ci/check-codeowners-paths.mjs` 的 `judgeApprovers()`（`--approvers` 模式），**pattern 语义全仓只有那一份**，workflow 用 sparse checkout 取脚本后 `node … --json` 调用，不复刻解析——判据同源，就不会出现「两套实现各判各的」。单 owner 且命中 `SINGLE_OWNER_EXEMPT` 的路径只记一行 exempt，由 §bypass 双锁 + 台账覆盖，不重复拦。原因：只判「有人批」时，「前端 owner 批后端 / 运维 / `.github` 改动」在审计里合规、ruleset 那边也因为 owner 集合确实含这个人而放行，两处都不报。
+- **门禁真实执行（同日）**：`check-codeowners-paths.mjs` 此前只有 `--selftest`（Gate ST）与 lefthook pre-push（`--no-verify` 可绕），CI 里从未真实跑过；现在 `ci.yml` 的 `gate-static-lite` 每次 PR 跑一次无参真实断言并计入「汇总判定」，门禁红在 PR 页面可见。顺带修一处口径漂移：`2b08e683` 把 `@paulwy` 加入兜底（K84 审批通路：hbtykj 作者的 PR 只剩 topmap163 一人可批，而 `pr-merge.sh` 闸门 B 拒绝自审自合）后，脚本的 `EXPECTED_OWNERS` 仍是两人集，真实跑会报 17 条漂移；本单把期望集合对齐为 `@hbtykj @topmap163 @paulwy`。
 - 切换身份的封装 `topems-push-as-author <branch>` **只在装有 `paulwy` 私钥的机器上可用**，不要假设每台机器都有。它没有进仓库 `scripts/`，是机器级命令：先 `type topems-push-as-author` 确认，报 not found 就说明本机没装。
 - 本机 `air` 只有 `topmap163` 私钥（见 `AGENTS.md` 环境前提），没有 `paulwy` 私钥，所以本机**无法**以 `paulwy` 身份推送。口径是：在 `air` 上提交与推送都用 `topmap163`（`git log -1 --format='%an <%ae>'` 自查署名）；接手别人的 `paulwy` 分支时，要么换到有该私钥的机器上推，要么先确认 PR 作者与最后推送者已同为人，别在本机硬推。
 

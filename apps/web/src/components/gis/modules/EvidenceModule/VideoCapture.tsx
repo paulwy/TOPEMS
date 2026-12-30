@@ -249,7 +249,7 @@ const VideoCapture: React.FC<VideoCaptureProps> = ({
                     height: 8,
                     bgcolor: 'background.paper',
                     borderRadius: 'full',
-                    animation: 'pulse 1.5s infinite',
+                    animation: 'pulse var(--motion-pulse-slow) infinite',
                   }}
                 />
                 <Typography

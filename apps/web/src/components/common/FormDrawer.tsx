@@ -99,7 +99,7 @@ export const FormDrawer = React.memo(function FormDrawer({
           border: `1px solid ${designTokens.colors.grey[300]}`,
           backgroundColor: 'var(--bg-elevated)',
           cursor: loading ? 'not-allowed' : 'pointer',
-          fontSize: 14,
+          fontSize: designTokens.typography.fontSize.sm,
           color: 'var(--text-primary)',
         }}
       >
@@ -118,7 +118,7 @@ export const FormDrawer = React.memo(function FormDrawer({
               ? designTokens.colors.info[200]
               : designTokens.colors.primary.dark,
           cursor: loading || disableSubmit ? 'not-allowed' : 'pointer',
-          fontSize: 14,
+          fontSize: designTokens.typography.fontSize.sm,
           color: `${designTokens.colors.common.white}`,
           fontWeight: 500,
           display: 'flex',
