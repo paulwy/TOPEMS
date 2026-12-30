@@ -5385,3 +5385,10 @@ backfilled_legacy_versions:
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅一条 ALTER TABLE ... DROP CONSTRAINT IF EXISTS（删约束副本，主键仍在）。回滚：database/rollback/20261226111605_ai_settings_drop_redundant_unique.rollback.sql 以 ADD CONSTRAINT UNIQUE 重建同名约束（先判 pg_constraint，幂等）；dev 上已做 删→回滚→再删→再回滚 往返验证，约束数 1→0→1→1。"
     note: "出处：docs/ops/data-layer-hardening-window-2026-12-22.md 收窗核对 duplicate_index_groups 实测 7（期望 ≤6），逐一定位后该组为真正完全重复（PK 与 UNIQUE 同列）。同时修正核对脚本口径：同列但 WHERE 谓词不同、opclass/collation 不同、ASC-DESC 次序（indoption）不同的索引不再计入重复，无效索引改由 invalid_indexes 单列（erp.asset_transfers 的 pending 索引、text_pattern_ops 前缀索引均属此类，必须保留）。顺序依赖：该唯一约束由 20261007000005_align_missing_constraints_selfheal.sql 补建，本迁移更晚，正常顺序重放不会建回；若有人重置/手工重跑那条 selfheal，需按本文件重放一次。fixtures/full_schema_contract.sql 已同步移除该约束，避免新库 schema 自检出现假差量。"
 
+  - version: "20261230160558"
+    file: "database/migrations/20261230160558_tenant_user_default_flag.sql"
+    status: to_apply
+    ledger_evidence: "新增（2026-12-30，租户多用户与差异化权限缺口 8「一人多租户无切换」）；version 由 scripts/migration/new.sh 取号。仅本地/CI 门禁库可 apply，生产与预发应用后须回填 ledger_evidence 与 sha384。"
+    effect: "给 public.core_tenant_users 增加 is_default boolean NOT NULL DEFAULT false，并建 (user_id) WHERE is_default AND deleted_at IS NULL 的部分唯一索引，保证每个用户至多一条默认成员行；回填口径与迁移前 pick_membership_tenant 的排序规则完全一致（每用户最早一条 active 未软删成员行），因此本次迁移本身不改变任何人的登录落点。应用侧同步改：登录/刷新按 is_default 优先选租户，POST /tenant/switch 成功后把目标租户写成该用户的默认行，GET /tenant/my 不再按当前 JWT 的 tenant_id 过滤（一人多租户时才能列出全部可切租户）。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ALTER TABLE ADD COLUMN IF NOT EXISTS、DO $$ 块内 1 条回填 UPDATE（目标为 DISTINCT ON (user_id) 的每用户一行，且已有 is_default 行即跳过，可重放）、CREATE UNIQUE INDEX IF NOT EXISTS、COMMENT。回滚 database/rollback/20261230160558_tenant_user_default_flag.rollback.sql 先 DROP INDEX 再按 pg_attribute 判存删列。"
+    note: "出处：TOPEMS-租户多用户与差异化权限能力分析-20261229.md §4.2 缺口 8（及 §5 步骤 8）。没有 is_default 时 switch 切过去的租户在下次登录会被 created_at 排序覆盖回去，前端切换器等于白做；auth.rs 的 pick_membership_tenant 注释里也登记了这条 TODO。"

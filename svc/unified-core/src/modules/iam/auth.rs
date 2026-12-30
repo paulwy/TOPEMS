@@ -2347,30 +2347,34 @@ struct MembershipRow {
     status: Option<String>,
     deleted_at: Option<chrono::DateTime<chrono::Utc>>,
     created_at: Option<chrono::DateTime<chrono::Utc>>,
+    /// 该用户在此租户是否为默认落点（`POST /tenant/switch` 会写它）。
+    is_default: Option<bool>,
 }
 
-/// 在候选 membership 中做**确定性排序**（不是“默认公司/默认租户”语义）。
+/// 在候选 membership 中选出登录落点。
 ///
 /// 规则（与产品口径一致）：
 /// 1) 只保留 `status='active'` 且未软删的行；
-/// 2) 首次绑定优先（`created_at` 早者优先，NULL 视为最晚）；
-/// 3) 同一时刻按 `id` 兜底，保证同一用户每次登录得到同一租户。
-///
-/// 表上目前没有 `is_default` 列；若产品需要“默认租户”语义，应新增该列并
-/// 调整本函数优先级（TODO 已登记），不得用排序规则去模拟产品默认值。
+/// 2) `is_default = true` 的行优先（用户主动切过的租户，见 `POST /tenant/switch`）；
+/// 3) 没有默认行时「首次绑定优先」（`created_at` 早者优先，NULL 视为最晚）；
+/// 4) 同一时刻按 `id` 兜底，保证同一用户每次登录得到同一租户。
 fn pick_membership_tenant(rows: Vec<MembershipRow>) -> Option<Uuid> {
     use std::cmp::Ordering;
 
     rows.into_iter()
         .filter(|r| r.status.as_deref() == Some("active") && r.deleted_at.is_none())
         .min_by(|a, b| {
-            match (a.created_at, b.created_at) {
-                (Some(x), Some(y)) => x.cmp(&y),
-                (Some(_), None) => Ordering::Less,
-                (None, Some(_)) => Ordering::Greater,
-                (None, None) => Ordering::Equal,
-            }
-            .then_with(|| a.id.cmp(&b.id))
+            // is_default 优先：true 排前面（min_by 里用 Reverse 表达「true 更小」）。
+            b.is_default
+                .unwrap_or(false)
+                .cmp(&a.is_default.unwrap_or(false))
+                .then_with(|| match (a.created_at, b.created_at) {
+                    (Some(x), Some(y)) => x.cmp(&y),
+                    (Some(_), None) => Ordering::Less,
+                    (None, Some(_)) => Ordering::Greater,
+                    (None, None) => Ordering::Equal,
+                })
+                .then_with(|| a.id.cmp(&b.id))
         })
         .map(|r| r.tenant_id)
 }
@@ -2388,9 +2392,9 @@ fn pick_membership_tenant(rows: Vec<MembershipRow>) -> Option<Uuid> {
 async fn resolve_membership_tenant(db: &Db, user_id: Uuid) -> Result<Option<Uuid>, sqlx::Error> {
     let mut scope = db.scope_read_system().await?;
     let rows = sqlx::query_as::<_, MembershipRow>(
-        "SELECT id, tenant_id, status, deleted_at, created_at \
+        "SELECT id, tenant_id, status, deleted_at, created_at, is_default \
          FROM public.core_tenant_users WHERE user_id = $1 \
-         ORDER BY created_at ASC NULLS LAST, id ASC",
+         ORDER BY is_default DESC, created_at ASC NULLS LAST, id ASC",
     )
     .bind(user_id)
     .fetch_all(&mut scope)
@@ -2439,6 +2443,17 @@ mod membership_tests {
     use super::*;
 
     fn row(id: u128, tenant: u128, status: &str, deleted: bool, secs: i64) -> MembershipRow {
+        row_with_default(id, tenant, status, deleted, secs, false)
+    }
+
+    fn row_with_default(
+        id: u128,
+        tenant: u128,
+        status: &str,
+        deleted: bool,
+        secs: i64,
+        is_default: bool,
+    ) -> MembershipRow {
         MembershipRow {
             id: Uuid::from_u128(id),
             tenant_id: Uuid::from_u128(tenant),
@@ -2447,6 +2462,7 @@ mod membership_tests {
                 chrono::DateTime::<chrono::Utc>::from_timestamp(secs + 1_000, 0).unwrap_or_default()
             }),
             created_at: chrono::DateTime::<chrono::Utc>::from_timestamp(secs, 0),
+            is_default: Some(is_default),
         }
     }
 
@@ -2489,6 +2505,37 @@ mod membership_tests {
             pick_membership_tenant(vec![row(0x60, 0x6, "active", true, 1)]),
             None
         );
+    }
+
+    #[test]
+    fn default_membership_wins_over_earliest_created_at() {
+        // 默认行即使更晚绑定，也要压过「最早绑定」的旧规则。
+        let picked = pick_membership_tenant(vec![
+            row_with_default(0x10, 0x1, "active", false, 100, false),
+            row_with_default(0x20, 0x2, "active", false, 200, true),
+        ]);
+        assert_eq!(picked, Some(Uuid::from_u128(0x2)));
+    }
+
+    #[test]
+    fn default_flag_on_ignored_row_does_not_leak() {
+        // 默认行被停用/软删后，不得再作为落点；回落到最早绑定的 active 行。
+        let picked = pick_membership_tenant(vec![
+            row_with_default(0x10, 0x1, "active", false, 100, false),
+            row_with_default(0x20, 0x2, "inactive", false, 200, true),
+            row_with_default(0x30, 0x3, "active", true, 300, true),
+        ]);
+        assert_eq!(picked, Some(Uuid::from_u128(0x1)));
+    }
+
+    #[test]
+    fn non_default_rows_keep_old_ordering() {
+        // 没有默认行时行为与迁移前完全一致：最早绑定优先，与入参顺序无关。
+        let picked = pick_membership_tenant(vec![
+            row_with_default(0x50, 0x5, "active", false, 500, false),
+            row_with_default(0x40, 0x4, "active", false, 400, false),
+        ]);
+        assert_eq!(picked, Some(Uuid::from_u128(0x4)));
     }
 }
 

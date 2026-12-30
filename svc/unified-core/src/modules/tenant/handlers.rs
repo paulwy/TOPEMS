@@ -2454,14 +2454,9 @@ pub async fn get_my_tenants(
         Err(_) => return core_err(axum::http::StatusCode::BAD_REQUEST, "Invalid user ID"),
     };
 
-    let opt_tenant_id: Option<Uuid> = if claims.is_superuser {
-        None
-    } else {
-        claims
-            .tenant_id
-            .as_deref()
-            .and_then(|s| Uuid::parse_str(s).ok())
-    };
+    // 「我的租户」= 该用户全部 active 成员关系所在的租户，**不按当前 JWT 的 tenant_id 过滤**：
+    // 否则一人多租户时永远只能看到自己当前那一个，切换器无内容可切（缺口 8）。
+    // 归属校验完全由 `tu.user_id = $1 AND tu.status = 'active'` 承担，不需要依赖 RLS 收窄。
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -2483,11 +2478,10 @@ pub async fn get_my_tenants(
     let tenants: Vec<Tenant> = match  sqlx::query_as(
         "SELECT t.* FROM public.core_tenants t
          INNER JOIN public.core_tenant_users tu ON t.id = tu.tenant_id
-         WHERE t.deleted_at IS NULL AND tu.user_id = $1 AND tu.status = 'active' AND ($2::uuid IS NULL OR t.tenant_id = $2)
-         ORDER BY t.created_at DESC",
+         WHERE t.deleted_at IS NULL AND tu.user_id = $1 AND tu.status = 'active' AND tu.deleted_at IS NULL
+         ORDER BY tu.is_default DESC, t.created_at DESC",
     )
     .bind(user_id)
-    .bind(opt_tenant_id)
     .fetch_all(&mut scope)
     .await {
         Ok(v) => v,
@@ -2607,12 +2601,52 @@ pub async fn switch_tenant(
             }
         };
 
-    let _ = scope.commit().await;
-
     let tenant = match tenant {
         Some(t) => t,
         None => return core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found"),
     };
+
+    // 记住默认租户：下次登录/刷新时 pick_membership_tenant 优先取这一行。
+    // 分两步写（先整体清零、再置位），避免单条 UPDATE 里 (user_id) 唯一部分索引
+    // 在逐行判重时撞车；本次请求已通过成员关系与租户存在性校验。
+    let clear_default = sqlx::query(
+        "UPDATE public.core_tenant_users SET is_default = false \
+         WHERE user_id = $1 AND is_default AND deleted_at IS NULL",
+    )
+    .bind(user_id)
+    .execute(&mut scope)
+    .await;
+    if let Err(e) = clear_default {
+        tracing::error!("[Tenant] 清理默认租户标记失败: {}", e);
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "切换租户失败（默认租户标记未更新）",
+        );
+    }
+
+    let set_default = sqlx::query(
+        "UPDATE public.core_tenant_users SET is_default = true \
+         WHERE user_id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(user_id)
+    .bind(tenant_id)
+    .execute(&mut scope)
+    .await;
+    if let Err(e) = set_default {
+        tracing::error!("[Tenant] 写入默认租户标记失败: {}", e);
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "切换租户失败（默认租户标记未更新）",
+        );
+    }
+
+    if let Err(e) = scope.commit().await {
+        tracing::error!("[Tenant] 提交租户切换事务失败: {}", e);
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "切换租户失败",
+        );
+    }
 
     // 生成新的 JWT token（带新的 tenant_id）
     let jwt_expire_minutes = state.auth_state.token_expiry_hours * 60;
