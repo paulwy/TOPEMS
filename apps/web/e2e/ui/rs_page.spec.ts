@@ -11,16 +11,23 @@ test.describe('RS Page Tests', () => {
     // Use direct URL navigation instead of sidebar click
     // /rs 旧路由已废弃（404）；研发项目列表在 /rd/project
     await page.goto('/rd/project');
-    await page.waitForLoadState('networkidle');
+    // 页面有持续轮询，networkidle 永远等不到；用 domcontentloaded + 固定等待
+    await page.waitForLoadState('domcontentloaded');
+    await page.waitForTimeout(1500);
   });
 
+  // 页面没有「项目列表」字样（旧壳遗留断言）：现壳用面包屑「研发项目」+ 表格表头定位
   test('displays RS page correctly', async ({ page }) => {
-    await expect(page.locator('text=项目列表').first()).toBeVisible({ timeout: 30000 });
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('研发项目', {
+      timeout: 30000,
+    });
+    await expect(page.getByRole('columnheader', { name: '项目编号' })).toBeVisible();
   });
 
   test('displays projects section', async ({ page }) => {
-    const projectsSection = page.locator('text=项目列表').first();
-    await expect(projectsSection).toBeVisible({ timeout: 30000 });
+    await expect(page.getByRole('columnheader', { name: '项目名称' })).toBeVisible({
+      timeout: 30000,
+    });
   });
 
   test('displays experiments section', async ({ page }) => {
@@ -60,7 +67,7 @@ test.describe('RS Page Tests', () => {
   });
 
   test('searches projects', async ({ page }) => {
-    await page.getByPlaceholder(/搜索/i).fill('测试');
+    await page.getByPlaceholder(/搜索/i).first().fill('测试');
     await page.waitForTimeout(500);
   });
 

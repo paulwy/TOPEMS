@@ -3,6 +3,7 @@ import { fn } from 'storybook/test';
 
 import { Timeline } from './Timeline';
 import { Box, Paper } from '@mui/material';
+import { designTokens } from '@topems/tokens';
 import type { TimelineItem } from './Timeline';
 
 const meta = {
@@ -165,7 +166,7 @@ const WithContent: Story = {
             sx={{ p: 2, mt: 1 }}
             variant='outlined'
           >
-            <Box sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>
+            <Box sx={{ fontFamily: 'monospace', fontSize: designTokens.typography.fontSize.xs }}>
               feat: add user authentication module
             </Box>
           </Paper>

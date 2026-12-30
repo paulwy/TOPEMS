@@ -376,7 +376,7 @@ export const AiChatPage: React.FC = () => {
               variant={activeTab === tab.id ? 'filled' : 'outlined'}
               color={activeTab === tab.id ? 'primary' : 'default'}
               onClick={() => setActiveTab(tab.id as typeof activeTab)}
-              sx={{ fontSize: 11 }}
+              sx={{ fontSize: 'var(--type-xs)' }}
             />
           ))}
         </Box>
@@ -478,7 +478,7 @@ export const AiChatPage: React.FC = () => {
               size='small'
               variant='outlined'
               onClick={() => handleQuickPrompt(prompt)}
-              sx={{ fontSize: 11 }}
+              sx={{ fontSize: 'var(--type-xs)' }}
             />
           ))}
         </Box>
@@ -557,7 +557,7 @@ export const AiChatPage: React.FC = () => {
           minHeight: 36,
           '& .MuiTab-root': {
             minHeight: 36,
-            fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+            fontSize: designTokens.typography.fontSize.xs,
           },
         }}
       >
@@ -641,7 +641,7 @@ export const AiChatPage: React.FC = () => {
                 <Box
                   sx={{
                     fontFamily: 'monospace',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {msg.content.split('```').map((part, i) =>

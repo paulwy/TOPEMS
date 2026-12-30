@@ -112,7 +112,7 @@ export function MobileDataTable<T extends Record<string, unknown>>({
                 p: 2,
                 cursor: onRowClick ? 'pointer' : 'default',
                 '&:active': onRowClick ? { backgroundColor: 'action.hover' } : undefined,
-                transition: 'background-color 0.15s',
+                transition: 'background-color var(--duration-fast)',
               }}
             >
               {/* Content */}

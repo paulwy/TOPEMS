@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import { Box, Checkbox, IconButton, Typography } from '@mui/material';
 import { SkeletonBlock } from '../../common/SkeletonPrimitives';
@@ -130,7 +131,7 @@ export function ListMobileCardView<T>({
               p: 1.5,
               minHeight: 44,
               '&:active': resolvedOnRowClick ? { bgcolor: 'action.hover' } : {},
-              transition: 'background-color 150ms',
+              transition: 'background-color var(--duration-fast)',
             }}
           >
             {/* 卡片头部：标题 + 选择框 + 行操作 */}
@@ -160,7 +161,7 @@ export function ListMobileCardView<T>({
                     variant='body2'
                     color='text.secondary'
                     sx={{
-                      fontSize: 12,
+                      fontSize: designTokens.typography.fontSize.xs,
                       mt: 0.25,
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
@@ -215,14 +216,14 @@ export function ListMobileCardView<T>({
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ fontSize: 11, fontWeight: 500 }}
+                        sx={{ fontSize: 'var(--type-xs)', fontWeight: 500 }}
                       >
                         {label}
                       </Typography>
                       <Typography
                         variant='body2'
                         sx={{
-                          fontSize: 13,
+                          fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',

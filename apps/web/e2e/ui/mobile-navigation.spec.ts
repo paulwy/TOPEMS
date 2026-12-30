@@ -41,7 +41,7 @@ test.describe('移动端导航 e2e', () => {
     await page.goto('/mobile/workbench');
     await page.waitForLoadState('networkidle');
     // 桌面 V3 侧边导航不存在（ProtectedRouteWrapper 对 module==='mobile' 跳过全局壳）
-    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: /主导航|Main navigation/ })).toHaveCount(0);
     // 移动端壳的头部（MUI AppBar → <header role=banner>）存在
     await expect(page.getByRole('banner')).toBeVisible();
     // 头部标题由 MobileHeader 的 h1 渲染（MobileWorkbenchPage 的 title = 工作台）
@@ -83,7 +83,7 @@ test.describe('移动端导航 e2e', () => {
     await page.waitForLoadState('networkidle');
     // SideRail 恒渲染：已核实 index.css / redesign-tokens.css 无针对 .redesign-siderail
     // 的窄屏隐藏规则（仅 --siderail-width / --siderail-expanded-width 两个宽度变量）
-    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: /主导航|Main navigation/ })).toBeVisible();
     // TopBar 品牌文案（GlobalLayoutV3 传入 title='TOPEMS'，在 <header> 内）
     await expect(page.getByText('TOPEMS', { exact: true })).toBeVisible();
     // 移动端底部导航仅出现在 /mobile/*，主路由不应渲染

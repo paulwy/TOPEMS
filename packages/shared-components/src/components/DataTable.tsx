@@ -557,7 +557,7 @@ export function MobileCardView<TData>({
               p: 1.5,
               minHeight: 44,
               '&:active': onRowClick ? { bgcolor: 'action.hover' } : {},
-              transition: 'background-color 150ms',
+              transition: 'background-color var(--duration-fast)',
             }}
           >
             <Box
@@ -586,7 +586,7 @@ export function MobileCardView<TData>({
                     variant='body2'
                     color='text.secondary'
                     sx={{
-                      fontSize: 12,
+                      fontSize: designTokens.typography.fontSize.xs,
                       mt: 0.25,
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
@@ -640,14 +640,14 @@ export function MobileCardView<TData>({
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ fontSize: 11, fontWeight: 500 }}
+                        sx={{ fontSize: 'var(--type-xs)', fontWeight: 500 }}
                       >
                         {label}
                       </Typography>
                       <Typography
                         variant='body2'
                         sx={{
-                          fontSize: 13,
+                          fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
@@ -719,7 +719,7 @@ function DataTableVirtualRow({ index, style, data }: ListChildComponentProps<Vir
           },
           '&:last-child td': { borderBottom: 0 },
           bgcolor: striped && row.index % 2 === 0 ? 'action.hover' : 'inherit',
-          ...(compact && { fontSize: designTokens.typography.fontSize.scale['0.875rem'] }),
+          ...(compact && { fontSize: designTokens.typography.fontSize.sm }),
         }}
       >
         {showSelection && (
@@ -744,7 +744,7 @@ function DataTableVirtualRow({ index, style, data }: ListChildComponentProps<Vir
           <TableCell
             sx={{
               whiteSpace: 'nowrap',
-              fontSize: 14,
+              fontSize: designTokens.typography.fontSize.sm,
               fontWeight: 500,
               position: showSelection ? 'sticky' : 'relative',
               left: showSelection ? 56 : 0,
@@ -759,7 +759,7 @@ function DataTableVirtualRow({ index, style, data }: ListChildComponentProps<Vir
           <TableCell
             sx={{
               whiteSpace: 'nowrap',
-              fontSize: 14,
+              fontSize: designTokens.typography.fontSize.sm,
               position: showSelection || showRowNumber ? 'sticky' : 'relative',
               left: (showSelection ? 56 : 0) + (showRowNumber ? 64 : 0),
               zIndex: 1,
@@ -787,7 +787,7 @@ function DataTableVirtualRow({ index, style, data }: ListChildComponentProps<Vir
             key={cell.id}
             sx={{
               whiteSpace: 'nowrap',
-              fontSize: 14,
+              fontSize: designTokens.typography.fontSize.sm,
               ...(compact && { py: 1 }),
             }}
           >
@@ -1295,7 +1295,7 @@ export function DataTable<TData, TValue>({
             },
             '&:last-child td': { borderBottom: 0 },
             bgcolor: striped && row.index % 2 === 0 ? 'action.hover' : 'inherit',
-            ...(compact && { fontSize: designTokens.typography.fontSize.scale['0.875rem'] }),
+            ...(compact && { fontSize: designTokens.typography.fontSize.sm }),
           }}
         >
           {showSelection && (
@@ -1320,7 +1320,7 @@ export function DataTable<TData, TValue>({
             <TableCell
               sx={{
                 whiteSpace: 'nowrap',
-                fontSize: 14,
+                fontSize: designTokens.typography.fontSize.sm,
                 fontWeight: 500,
                 position: showSelection ? 'sticky' : 'relative',
                 left: showSelection ? 56 : 0,
@@ -1335,7 +1335,7 @@ export function DataTable<TData, TValue>({
             <TableCell
               sx={{
                 whiteSpace: 'nowrap',
-                fontSize: 14,
+                fontSize: designTokens.typography.fontSize.sm,
                 position: showSelection || showRowNumber ? 'sticky' : 'relative',
                 left: (showSelection ? 56 : 0) + (showRowNumber ? 64 : 0),
                 zIndex: 1,
@@ -1369,7 +1369,7 @@ export function DataTable<TData, TValue>({
                 key={cell.id}
                 sx={{
                   whiteSpace: 'nowrap',
-                  fontSize: 14,
+                  fontSize: designTokens.typography.fontSize.sm,
                   ...(compact && { py: 1 }),
                   ...(isEditing && { backgroundColor: theme.palette.warning.light }),
                 }}
@@ -1607,7 +1607,7 @@ export function DataTable<TData, TValue>({
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
               <Box
                 component='span'
-                sx={{ fontSize: designTokens.typography.fontSize.scale['0.875rem'], color: 'primary.dark' }}
+                sx={{ fontSize: designTokens.typography.fontSize.sm, color: 'primary.dark' }}
               >
                 {mergedLabels.selectedLabel}{' '}
                 <Chip
@@ -1638,7 +1638,7 @@ export function DataTable<TData, TValue>({
         open={Boolean(anchorEl)}
         onClose={handleMenuClose}
       >
-        <MenuItem sx={{ fontWeight: 600, fontSize: 14 }}>
+        <MenuItem sx={{ fontWeight: 600, fontSize: designTokens.typography.fontSize.sm }}>
           {mergedLabels.showHideColumnsLabel}
         </MenuItem>
         <Divider />
@@ -1764,7 +1764,7 @@ export function DataTable<TData, TValue>({
                         sx={{
                           whiteSpace: 'nowrap',
                           fontWeight: 600,
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           textTransform: 'uppercase',
                           letterSpacing: 0.5,
                           color: 'text.secondary',
@@ -1782,7 +1782,7 @@ export function DataTable<TData, TValue>({
                         sx={{
                           whiteSpace: 'nowrap',
                           fontWeight: 600,
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           textTransform: 'uppercase',
                           letterSpacing: 0.5,
                           color: 'text.secondary',
@@ -1801,7 +1801,7 @@ export function DataTable<TData, TValue>({
                         sx={{
                           whiteSpace: 'nowrap',
                           fontWeight: 600,
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           textTransform: 'uppercase',
                           letterSpacing: 0.5,
                           color: 'text.secondary',
@@ -2024,7 +2024,7 @@ export function DataTable<TData, TValue>({
                 >
                   <Box
                     sx={{
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       fontWeight: 500,
                       color: 'text.primary',
                     }}
@@ -2045,7 +2045,7 @@ export function DataTable<TData, TValue>({
                         borderRadius: 1,
                         px: 1.5,
                         py: 1,
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                         outline: 'none',
                         '&:focus': { borderColor: 'primary.main' },
                       }}

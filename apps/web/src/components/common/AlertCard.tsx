@@ -405,7 +405,7 @@ export const AlertCard: React.FC<AlertCardProps> = ({
           borderColor: config.borderColor,
           bgcolor: config.bgColor,
           cursor: onClick ? 'pointer' : 'default',
-          transition: 'all 0.2s',
+          transition: 'all var(--duration-normal)',
           '&:hover': onClick
             ? {
                 boxShadow: 'var(--elevation-card-hover)',
@@ -556,7 +556,7 @@ export const AlertCard: React.FC<AlertCardProps> = ({
         borderColor: config.borderColor,
         bgcolor: config.bgColor,
         cursor: onClick ? 'pointer' : 'default',
-        transition: 'all 0.2s',
+        transition: 'all var(--duration-normal)',
         '&:hover': onClick
           ? {
               boxShadow: 'var(--elevation-card-hover)',

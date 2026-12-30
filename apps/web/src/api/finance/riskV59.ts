@@ -76,7 +76,7 @@ export interface StressResult {
   id: string;
   scenario_id: string;
   entity_id: string;
-  impact_value: number;
+  impact_value: number | string;
   capital_adequacy: number;
   liquidity_ratio: number;
   pass_fail: boolean;

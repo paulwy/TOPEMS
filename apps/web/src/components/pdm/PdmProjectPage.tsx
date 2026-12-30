@@ -419,7 +419,7 @@ const PdmProjectPage: React.FC = () => {
                       sx={{
                         width: 32,
                         height: 32,
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                       }}
                     >
                       {member.user_name?.charAt(0) || 'U'}

@@ -927,23 +927,33 @@ pub async fn start_stock_take(
         }
     }
 
-    let header = sqlx::query_as::<_, (Option<Uuid>, Option<Uuid>, Option<Uuid>)>(only_own_schema_query!(
+    // 盘点范围取自单头：循环盘点按库位 / 物料类别限定，整仓盘点两者为空。
+    type StockTakeScope = (
+        Option<Uuid>,
+        Option<Uuid>,
+        Option<Uuid>,
+        Option<String>,
+        Option<String>,
+    );
+    let header = sqlx::query_as::<_, StockTakeScope>(only_own_schema_query!(
         "wms",
-        r#"SELECT warehouse_id, org_id, location_id FROM wms.stock_takes WHERE id = $1 AND tenant_id = $2"#
+        r#"SELECT warehouse_id, org_id, location_id, material_code, material_category
+           FROM wms.stock_takes WHERE id = $1 AND tenant_id = $2"#
     ))
     .bind(id)
     .bind(tenant)
     .fetch_optional(&mut scope)
     .await;
-    let (warehouse_id, org_id, take_location_id) = match header {
-        Ok(Some(row)) => row,
-        Ok(None) => (None, None, None),
-        Err(e) => {
-            tracing::error!("查询盘点仓库失败: {}", e);
-            let _ = scope.rollback().await;
-            return ApiResponse::server_error("开始盘点失败");
-        }
-    };
+    let (warehouse_id, org_id, take_location_id, take_material_code, take_material_category) =
+        match header {
+            Ok(Some(row)) => row,
+            Ok(None) => (None, None, None, None, None),
+            Err(e) => {
+                tracing::error!("查询盘点仓库失败: {}", e);
+                let _ = scope.rollback().await;
+                return ApiResponse::server_error("开始盘点失败");
+            }
+        };
     let org_id = org_id.unwrap_or(tenant);
 
     if let Some(warehouse_id) = warehouse_id {
@@ -967,7 +977,10 @@ pub async fn start_stock_take(
             FROM wms.inventory i
             -- 按库位盘点的单子只导该库位：原实现忽略 location_id，按库位盘点会拉全仓库存。
             WHERE i.warehouse_id = $2 AND i.tenant_id = $3 AND i.deleted_at IS NULL
-              AND ($8::uuid IS NULL OR i.location_id = $8::uuid)
+              AND ($8::uuid IS NULL OR i.location_id = $8)
+              -- 历史循环盘点单把物料类别写进了 material_code，两个字段都参与范围比对
+              AND ($9::text IS NULL OR i.material_code = $9 OR i.material_category = $9)
+              AND ($10::text IS NULL OR i.material_category = $10)
             "#
         ))
         .bind(id)
@@ -978,6 +991,8 @@ pub async fn start_stock_take(
         .bind(StockTakeAdjustmentStatus::DEFAULT.as_db_str())
         .bind(StockTakeItemQualityStatus::DEFAULT.as_db_str())
         .bind(take_location_id)
+        .bind(&take_material_code)
+        .bind(&take_material_category)
         .execute(&mut scope)
         .await;
         if let Err(e) = seeded {
@@ -2405,65 +2420,6 @@ pub async fn complete_stock_take(
     response
 }
 
-/// 盘点调整流水：与 `modules::inventory` 的 V19.7 写法保持一致，
-/// 只补差异绝对值 + 方向（adjustment_in / adjustment_out）。
-#[allow(clippy::too_many_arguments)]
-async fn write_stock_take_movement<'e, E>(
-    scope: E,
-    tenant: Uuid,
-    inventory_id: Uuid,
-    material_code: &str,
-    material_name: Option<&str>,
-    location_id: Option<Uuid>,
-    warehouse_id: Option<Uuid>,
-    delta: f64,
-    stock_take_id: Uuid,
-    operator_id: Option<Uuid>,
-    now: DateTime<Utc>,
-) -> Result<(), sqlx::Error>
-where
-    E: sqlx::PgExecutor<'e>,
-{
-    let movement_type = if delta > 0.0 {
-        "adjustment_in"
-    } else {
-        "adjustment_out"
-    };
-    sqlx::query(only_own_schema_query!(
-        "wms",
-        r#"
-        INSERT INTO wms.inventory_movements (
-            id, movement_no, tenant_id, movement_type, reference_id, reference_type,
-            material_id, material_code, material_name, quantity,
-            from_location_id, to_location_id, from_warehouse_id, to_warehouse_id,
-            status, performed_by, performed_at, notes, created_at, updated_at
-        ) VALUES (
-            $1, $2, $3, $4, $5, 'stock_take_adjustment',
-            $6, $7, $8, $9,
-            NULL, $10, NULL, $11,
-            'completed', $12, $13, $14, $15, $15
-        )
-        "#
-    ))
-    .bind(Uuid::new_v4())
-    .bind(movement_no(now))
-    .bind(tenant)
-    .bind(movement_type)
-    .bind(stock_take_id.to_string())
-    .bind(inventory_id)
-    .bind(material_code)
-    .bind(material_name)
-    .bind(delta.abs())
-    .bind(location_id)
-    .bind(warehouse_id)
-    .bind(operator_id)
-    .bind(now)
-    .bind(format!("盘点调整：差异 {delta}"))
-    .bind(now)
-    .execute(scope)
-    .await?;
-    Ok(())
-}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:stocktake:admin"])),
@@ -2515,30 +2471,35 @@ pub async fn adjust_stock_take(
         return ApiResponse::server_error("开启事务失败");
     }
 
-    let header =
-        sqlx::query_as::<_, (Uuid, String, Option<String>, Option<Uuid>)>(only_own_schema_query!(
+    let header = sqlx::query_as::<_, (Uuid, String, Option<String>, Option<Uuid>, Option<Uuid>)>(
+        only_own_schema_query!(
             "wms",
             r#"
-        SELECT organization_id, status, adjustment_status, warehouse_id FROM wms.stock_takes
+        SELECT organization_id, status, adjustment_status, warehouse_id, location_id
+        FROM wms.stock_takes
         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
         "#
-        ))
-        .bind(id)
-        .bind(tenant)
-        .fetch_optional(&mut scope)
-        .await;
-    let (organization_id, current_status, adjustment_status, take_warehouse_id) = match header {
-        Ok(Some(v)) => v,
-        Ok(None) => {
-            let _ = scope.rollback().await;
-            return ApiResponse::from(TopemsError::ResourceNotFound("盘点单不存在".to_string()));
-        }
-        Err(e) => {
-            tracing::error!("查询盘点单失败: {}", e);
-            let _ = scope.rollback().await;
-            return ApiResponse::server_error("库存调整失败");
-        }
-    };
+        ),
+    )
+    .bind(id)
+    .bind(tenant)
+    .fetch_optional(&mut scope)
+    .await;
+    let (organization_id, current_status, adjustment_status, warehouse_id, location_id) =
+        match header {
+            Ok(Some(v)) => v,
+            Ok(None) => {
+                let _ = scope.rollback().await;
+                return ApiResponse::from(TopemsError::ResourceNotFound(
+                    "盘点单不存在".to_string(),
+                ));
+            }
+            Err(e) => {
+                tracing::error!("查询盘点单失败: {}", e);
+                let _ = scope.rollback().await;
+                return ApiResponse::server_error("库存调整失败");
+            }
+        };
     let current_status = match StockTakeStatus::from_db_str(&current_status) {
         Ok(status) => status,
         Err(msg) => {
@@ -2565,13 +2526,15 @@ pub async fn adjust_stock_take(
         return ApiResponse::conflict("盘点单已调整库存，不能重复调整");
     }
 
+    // 差异行带上库位：库存调整必须落到「这张盘点单盘的那个库位」，只按
+    // org + 物料 + 批次取第一行会把差异加到别的库位/仓库的货上。
     let discrepancies = sqlx::query_as::<
         _,
-        (String, Option<String>, Option<String>, Option<Uuid>, f64),
+        (String, Option<String>, Option<String>, f64, Option<Uuid>),
     >(only_own_schema_query!(
         "wms",
         r#"
-        SELECT material_code, material_name, batch_number, location_id, discrepancy_quantity::float8
+        SELECT material_code, material_name, batch_number, discrepancy_quantity::float8, location_id
         FROM wms.stock_take_items
         WHERE stock_take_id = $1 AND tenant_id = $2
           AND discrepancy_type != 'none' AND discrepancy_type IS NOT NULL
@@ -2592,19 +2555,15 @@ pub async fn adjust_stock_take(
         }
     };
 
-    let operator_id = Uuid::parse_str(&claims.sub).ok();
-    let operator_name = claims.username.clone();
-
-    for (material_code, material_name, batch_number, item_location_id, discrepancy_qty) in
+    for (material_code, material_name, batch_number, discrepancy_qty, item_location_id) in
         discrepancies
     {
         if discrepancy_qty == 0.0 {
             continue;
         }
 
-        // 一次只锁一行（带批次则精确到批次，带库位则精确到库位；否则按最早到期取一行），
-        // 杜绝「同物料多批次 / 多仓多库位各加一次差异」。
-        // 原实现缺 warehouse_id / location_id 条件：同物料多仓时会随便挑一行调错仓库。
+        // 一次只锁一行：仓 + 库位（明细优先，其次单头）+ 批次精确定位，
+        // 都为空时才回落到「该物料最早到期的一行」。
         let stock_id = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
             "wms",
             r#"
@@ -2625,8 +2584,8 @@ pub async fn adjust_stock_take(
         .bind(&material_code)
         .bind(tenant)
         .bind(batch_number.as_deref())
-        .bind(take_warehouse_id)
-        .bind(item_location_id)
+        .bind(warehouse_id)
+        .bind(item_location_id.or(location_id))
         .fetch_optional(&mut scope)
         .await;
         let stock_id = match stock_id {
@@ -2678,25 +2637,63 @@ pub async fn adjust_stock_take(
             }
         }
 
-        // 盘点调整必须落流水：原实现只改主表库存，周转 / 流水报表与库存对不上（同 inventory 模块 V19.7 修复口径）。
-        if let Err(e) = write_stock_take_movement(
-            &mut scope,
-            tenant,
-            stock_id,
-            &material_code,
-            material_name.as_deref(),
-            item_location_id,
-            take_warehouse_id,
-            discrepancy_qty,
-            id,
-            operator_id,
-            now,
-        )
-        .await
-        {
-            tracing::error!("写入盘点调整流水失败: {}", e);
-            let _ = scope.rollback().await;
-            return ApiResponse::server_error("库存调整失败");
+        // 盘点调整同样要留流水：此前只改 wms.inventory 的数量，
+        // 库存流水里查不到这次盘盈/盘亏，账实差异没有来源可追。
+        let is_gain = discrepancy_qty > 0.0;
+        let movement_inserted = sqlx::query(only_own_schema_query!(
+            "wms",
+            r#"
+            INSERT INTO wms.inventory_movements (
+                id, movement_no, tenant_id, movement_type, reference_id, reference_type,
+                material_id, material_code, material_name, quantity,
+                from_location_id, to_location_id, from_warehouse_id, to_warehouse_id,
+                status, performed_by, performed_at, notes, created_at, updated_at
+            )
+            SELECT $1, $2, $3, $4, $5, 'stock_take',
+                   NULL, $6, $7, $8,
+                   CASE WHEN $9::boolean THEN NULL ELSE i.location_id END,
+                   CASE WHEN $9::boolean THEN i.location_id ELSE NULL END,
+                   CASE WHEN $9::boolean THEN NULL ELSE i.warehouse_id END,
+                   CASE WHEN $9::boolean THEN i.warehouse_id ELSE NULL END,
+                   'completed', $10, $11, $12, $11, $11
+            FROM wms.inventory i
+            WHERE i.id = $13 AND i.tenant_id = $3 AND i.deleted_at IS NULL
+            "#
+        ))
+        .bind(Uuid::new_v4())
+        .bind(movement_no(now))
+        .bind(tenant)
+        .bind(if is_gain {
+            "adjustment_in"
+        } else {
+            "adjustment_out"
+        })
+        .bind(id.to_string())
+        .bind(&material_code)
+        .bind(&material_name)
+        .bind(discrepancy_qty.abs())
+        .bind(is_gain)
+        .bind(Uuid::parse_str(&claims.sub).ok())
+        .bind(now)
+        .bind(format!(
+            "盘点差异调整：盘点单 {}，差异 {:+}",
+            id, discrepancy_qty
+        ))
+        .bind(stock_id)
+        .execute(&mut scope)
+        .await;
+        match movement_inserted {
+            Ok(r) if r.rows_affected() == 1 => {}
+            Ok(_) => {
+                tracing::error!("盘点调整流水写入 0 行: stock_id={}", stock_id);
+                let _ = scope.rollback().await;
+                return ApiResponse::server_error("库存调整流水写入失败");
+            }
+            Err(e) => {
+                tracing::error!("盘点调整流水写入失败: {}", e);
+                let _ = scope.rollback().await;
+                return ApiResponse::server_error("库存调整流水写入失败");
+            }
         }
     }
 
@@ -2720,8 +2717,8 @@ pub async fn adjust_stock_take(
     .bind(StockTakeStatus::Completed.as_db_str())
     .bind(StockTakeAdjustmentStatus::Completed.as_db_str())
     .bind(StockTakeAdjustmentStatus::Pending.as_db_str())
-    .bind(&operator_name)
-    .bind(operator_id)
+    .bind(&claims.username)
+    .bind(Uuid::parse_str(&claims.sub).ok())
     .execute(&mut scope)
     .await;
     match updated {

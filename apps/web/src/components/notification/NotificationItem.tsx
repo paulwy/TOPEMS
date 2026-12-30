@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState } from 'react';
 import styles from './NotificationItem.module.css';
 import { useTheme } from '@mui/material';
@@ -278,7 +279,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
           : undefined,
         opacity: isDeleting ? 0.5 : 1,
         cursor: 'pointer',
-        transition: 'background-color 0.15s',
+        transition: 'background-color var(--duration-fast)',
       }}
       role='button'
       tabIndex={0}
@@ -299,7 +300,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
           <div className={styles.il5}>
             <h4
               style={{
-                fontSize: 14,
+                fontSize: designTokens.typography.fontSize.sm,
                 fontWeight: 500,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
@@ -325,7 +326,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
 
           <p
             style={{
-              fontSize: 14,
+              fontSize: designTokens.typography.fontSize.sm,
               color: theme.palette.text.secondary,
               marginBottom: 8,
               overflow: 'hidden',
@@ -342,7 +343,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
               display: 'flex',
               alignItems: 'center',
               gap: 12,
-              fontSize: 12,
+              fontSize: designTokens.typography.fontSize.xs,
               color: theme.palette.text.secondary,
             }}
           >
@@ -364,7 +365,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
                 border: 'none',
                 borderRadius: 'var(--radius-md, 8px)',
                 cursor: 'pointer',
-                transition: 'all 0.15s',
+                transition: 'all var(--duration-fast)',
               }}
               title={i18n.t('shared.notification_item.k5')}
             >
@@ -380,7 +381,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
               border: 'none',
               borderRadius: 'var(--radius-md, 8px)',
               cursor: 'pointer',
-              transition: 'all 0.15s',
+              transition: 'all var(--duration-fast)',
             }}
             title={i18n.t('shared.notification_item.k6')}
           >
@@ -399,7 +400,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
                 border: 'none',
                 borderRadius: 'var(--radius-md, 8px)',
                 cursor: 'pointer',
-                transition: 'all 0.15s',
+                transition: 'all var(--duration-fast)',
               }}
               title={i18n.t('shared.notification_item.k7')}
             >

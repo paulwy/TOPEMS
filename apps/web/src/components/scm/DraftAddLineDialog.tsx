@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
@@ -239,14 +240,14 @@ export default function DraftAddLineDialog({
                     <TableCell>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 13 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.scale['0.8125rem'] }}
                       >
                         {r.productName}
                       </Typography>
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ fontSize: 11 }}
+                        sx={{ fontSize: 'var(--type-xs)' }}
                       >
                         {r.productCode}
                       </Typography>
@@ -270,7 +271,7 @@ export default function DraftAddLineDialog({
                         color={
                           picked?.productCode === r.productCode ? 'primary.main' : 'text.secondary'
                         }
-                        sx={{ fontSize: 11 }}
+                        sx={{ fontSize: 'var(--type-xs)' }}
                       >
                         {picked?.productCode === r.productCode
                           ? t('scm.draft_fill.k10')
@@ -288,7 +289,7 @@ export default function DraftAddLineDialog({
           <Box sx={{ mt: 1.5 }}>
             <Typography
               variant='body2'
-              sx={{ fontSize: 13, mb: 0.5 }}
+              sx={{ fontSize: designTokens.typography.fontSize.scale['0.8125rem'], mb: 0.5 }}
             >
               {t('scm.draft_fill.k12', { name: picked.productName })}
             </Typography>
@@ -328,12 +329,15 @@ export default function DraftAddLineDialog({
               <Box sx={{ pt: 2.25 }}>
                 <Typography
                   variant='body2'
-                  sx={{ fontSize: 13 }}
+                  sx={{ fontSize: designTokens.typography.fontSize.scale['0.8125rem'] }}
                 >
                   {t('scm.draft_fill.k16')}
                   <Typography
                     component='span'
-                    sx={{ fontWeight: 600, fontSize: 13 }}
+                    sx={{
+                      fontWeight: 600,
+                      fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+                    }}
                   >
                     {formatMoney(total)}
                   </Typography>
@@ -350,7 +354,7 @@ export default function DraftAddLineDialog({
           >
             <Typography
               variant='body2'
-              sx={{ fontSize: 13 }}
+              sx={{ fontSize: designTokens.typography.fontSize.scale['0.8125rem'] }}
             >
               {errorText}
             </Typography>

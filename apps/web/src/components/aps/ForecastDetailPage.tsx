@@ -4,7 +4,6 @@
  * 展示需求预测详细信息，包含 StatusBadge 和 FSMActionButtons。
  * 使用 APS API client 获取数据。
  */
-import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Box, Grid, Typography, Alert, Button } from '@mui/material';
 import { forecastApi } from '@/api/mes/aps';
@@ -14,39 +13,57 @@ import { FSMActionButtons } from '@/components/aps/FSMActionButtons';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
 import { DetailPageTemplate } from '@/components/templates';
+import { useDetailResource } from '@/hooks/useDetailResource';
+import { useApsStatusAction } from './useApsStatusAction';
 import { type SectionConfig } from '@/components/templates/DetailPageTemplate';
 
 export default function ForecastDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { t } = useTranslation('aps');
   const navigate = useNavigate();
-  const [forecast, setForecast] = useState<DemandForecast | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!id) return;
-    setLoading(true);
-    forecastApi
-      .get(id)
-      .then((res) => {
-        if (res.success && res.data) {
-          setForecast(res.data);
-        }
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [id]);
+  const {
+    data: forecast,
+    loading,
+    error,
+    reload,
+  } = useDetailResource<DemandForecast>(
+    (detailId) => forecastApi.get(detailId),
+    id,
+    i18n.t('aps.shared_detail.load_failed')
+  );
+  const { runStatusAction } = useApsStatusAction(reload);
 
   const handleAction = (targetStatus: string, _requiresApproval: boolean) => {
     if (!id || !forecast) return;
     if (targetStatus === 'calculated') {
-      forecastApi.calculate(id).catch(() => {});
+      void runStatusAction(() => forecastApi.calculate(id));
     } else if (targetStatus === 'validated') {
-      forecastApi.validate(id).catch(() => {});
+      void runStatusAction(() => forecastApi.validate(id));
     }
     // adopted/superseded/cancelled would call additional approval APIs
     // which are not yet defined for forecast in the backend
   };
+
+  if (error) {
+    return (
+      <Box sx={{ p: 3 }}>
+        <Alert
+          severity='error'
+          action={
+            <Button
+              color='inherit'
+              size='small'
+              onClick={() => void reload()}
+            >
+              {i18n.t('aps.shared_detail.load_retry')}
+            </Button>
+          }
+        >
+          {error}
+        </Alert>
+      </Box>
+    );
+  }
 
   if (!forecast && !loading) {
     return (

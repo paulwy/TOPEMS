@@ -465,7 +465,7 @@ const AuditLogPage: React.FC = () => {
           <Typography
             sx={{
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {row.ip_address || '-'}

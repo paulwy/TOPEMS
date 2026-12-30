@@ -419,7 +419,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
                   bgcolor: heatmapMode === 'density' ? 'error.50' : 'grey.100',
                 },
                 textTransform: 'none',
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
               }}
             >
               {i18n.t('components.tool_panel.k1')}
@@ -437,7 +437,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
                   bgcolor: heatmapMode === 'status' ? 'error.50' : 'grey.100',
                 },
                 textTransform: 'none',
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
                 mt: 1,
               }}
             >

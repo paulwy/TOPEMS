@@ -227,7 +227,7 @@ const EvaluationStats: React.FC = () => {
                   variant='body2'
                   sx={{
                     color: 'text.secondary',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {card.label}

@@ -54,7 +54,7 @@ const TemplateList: React.FC<TemplateListProps> = ({
         sx={{
           bgcolor: 'background.paper',
           borderRadius: 'var(--radius-lg, 12px)',
-          boxShadow: designTokens.shadows.xs,
+          boxShadow: 'var(--elevation-card-flat)',
         }}
       >
         {templates.length === 0 ? (
@@ -143,7 +143,7 @@ const TemplateList: React.FC<TemplateListProps> = ({
                         display: 'flex',
                         alignItems: 'center',
                         gap: 3,
-                        fontSize: 14,
+                        fontSize: designTokens.typography.fontSize.sm,
                         color: 'grey.600',
                       }}
                     >

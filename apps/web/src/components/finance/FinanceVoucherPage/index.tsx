@@ -688,7 +688,7 @@ const FinanceVoucherPage: React.FC = () => {
         sx={{
           bgcolor: 'background.paper',
           dark: { bgcolor: 'slate.800' },
-          boxShadow: designTokens.shadows.xs,
+          boxShadow: 'var(--elevation-card-flat)',
           borderBottom: 1,
           borderColor: 'divider',
         }}

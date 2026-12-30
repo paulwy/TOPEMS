@@ -54,7 +54,7 @@ function QualityCostStatsCards({ rows }: { rows: QualityCost[] }) {
                 sx={{
                   color: 'common.white',
                   opacity: 0.85,
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {i18n.t('qms.qms_quality_cost_page.k0')}
@@ -83,7 +83,7 @@ function QualityCostStatsCards({ rows }: { rows: QualityCost[] }) {
                 sx={{
                   color: 'common.white',
                   opacity: 0.85,
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {i18n.t('pages.qms_quality_cost_page.k0')}
@@ -112,7 +112,7 @@ function QualityCostStatsCards({ rows }: { rows: QualityCost[] }) {
                 sx={{
                   color: 'common.white',
                   opacity: 0.85,
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {i18n.t('pages.qms_quality_cost_page.k1')}
@@ -141,7 +141,7 @@ function QualityCostStatsCards({ rows }: { rows: QualityCost[] }) {
                 sx={{
                   color: 'common.white',
                   opacity: 0.85,
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {i18n.t('pages.qms_quality_cost_page.k2')}
@@ -170,7 +170,7 @@ function QualityCostStatsCards({ rows }: { rows: QualityCost[] }) {
                 sx={{
                   color: 'common.white',
                   opacity: 0.85,
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {i18n.t('qms.qms_quality_cost_page.k1')}

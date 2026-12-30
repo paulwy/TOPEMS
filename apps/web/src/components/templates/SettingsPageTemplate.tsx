@@ -543,7 +543,7 @@ export const SettingsPageTemplate: React.FC<SettingsPageTemplateProps> = ({
                   width: 18,
                   height: 18,
                   transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
-                  transition: 'transform 0.2s',
+                  transition: 'transform var(--duration-normal)',
                 }}
               />
             </IconButton>

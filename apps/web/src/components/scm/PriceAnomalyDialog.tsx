@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useEffect, useState } from 'react';
 import { formatMoney } from '@/utils/format';
 import {
@@ -393,7 +394,7 @@ export default function PriceAnomalyDialog({ open, onClose, onChanged }: PriceAn
             </Typography>
             <Typography
               variant='h6'
-              sx={{ fontSize: 16 }}
+              sx={{ fontSize: designTokens.typography.fontSize.base }}
             >
               {summary?.worstItem
                 ? t('scm.price_anomaly.k60', {
@@ -476,7 +477,7 @@ export default function PriceAnomalyDialog({ open, onClose, onChanged }: PriceAn
                       <Typography
                         variant='body2'
                         sx={{
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -488,7 +489,7 @@ export default function PriceAnomalyDialog({ open, onClose, onChanged }: PriceAn
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ fontSize: 11 }}
+                        sx={{ fontSize: 'var(--type-xs)' }}
                       >
                         {t('scm.price_anomaly.k56', { count: row.dealCount })} ·{' '}
                         {row.lastOrderNo ?? '-'}
@@ -498,7 +499,7 @@ export default function PriceAnomalyDialog({ open, onClose, onChanged }: PriceAn
                       <Typography
                         variant='body2'
                         sx={{
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -554,7 +555,7 @@ export default function PriceAnomalyDialog({ open, onClose, onChanged }: PriceAn
                       {row.taskNo ? (
                         <Typography
                           variant='caption'
-                          sx={{ fontSize: 11 }}
+                          sx={{ fontSize: 'var(--type-xs)' }}
                           title={row.taskNo}
                         >
                           {row.taskNo}
@@ -680,7 +681,7 @@ export default function PriceAnomalyDialog({ open, onClose, onChanged }: PriceAn
                       <TableCell>
                         <Typography
                           variant='caption'
-                          sx={{ fontSize: 11 }}
+                          sx={{ fontSize: 'var(--type-xs)' }}
                         >
                           {task.taskNo}
                         </Typography>
@@ -689,7 +690,7 @@ export default function PriceAnomalyDialog({ open, onClose, onChanged }: PriceAn
                         <Typography
                           variant='body2'
                           sx={{
-                            fontSize: 12,
+                            fontSize: designTokens.typography.fontSize.xs,
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
@@ -733,7 +734,7 @@ export default function PriceAnomalyDialog({ open, onClose, onChanged }: PriceAn
                       <TableCell>
                         <Typography
                           variant='caption'
-                          sx={{ fontSize: 11 }}
+                          sx={{ fontSize: 'var(--type-xs)' }}
                         >
                           {task.owner ?? '-'}
                         </Typography>
@@ -857,7 +858,7 @@ export default function PriceAnomalyDialog({ open, onClose, onChanged }: PriceAn
             <X size={18} />
             <Typography
               variant='h6'
-              sx={{ fontSize: 16 }}
+              sx={{ fontSize: designTokens.typography.fontSize.base }}
             >
               {t('scm.price_anomaly.k41')}
             </Typography>

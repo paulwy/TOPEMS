@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -415,7 +416,7 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
                       <Typography
                         variant='body2'
                         sx={{
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -427,7 +428,7 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ fontSize: 11 }}
+                        sx={{ fontSize: 'var(--type-xs)' }}
                       >
                         {row.status}
                       </Typography>
@@ -436,7 +437,7 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
                       <Typography
                         variant='body2'
                         sx={{
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -489,7 +490,7 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
                     <TableCell>
                       <Typography
                         variant='caption'
-                        sx={{ fontSize: 11 }}
+                        sx={{ fontSize: 'var(--type-xs)' }}
                         color='text.secondary'
                       >
                         {row.lastUrgeAt ?? '-'}
@@ -555,7 +556,7 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
             {mode === 'urge' ? <Send size={18} /> : <Truck size={18} />}
             <Typography
               variant='h6'
-              sx={{ fontSize: 16 }}
+              sx={{ fontSize: designTokens.typography.fontSize.base }}
             >
               {mode === 'urge' ? t('scm.order_delay.k34') : t('scm.order_delay.k35')}
             </Typography>
@@ -633,7 +634,7 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
         <DialogTitle sx={{ pb: 1 }}>
           <Typography
             variant='h6'
-            sx={{ fontSize: 16 }}
+            sx={{ fontSize: designTokens.typography.fontSize.base }}
           >
             {t('scm.order_delay.k36')} · {target?.poNo}
           </Typography>

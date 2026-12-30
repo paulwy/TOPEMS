@@ -415,11 +415,8 @@
         "plugin_type": "Plugin Type",
         "author": "Author Name",
         "website": "Official Website",
-        "license": "License",
-        "min_app_version": "Minimum App Version",
         "is_free": "Free Plugin",
-        "price": "Price (CNY)",
-        "release_notes": "Release Notes"
+        "price": "Price (CNY)"
       },
       "helper": {
         "name": "Displayed in the plugin marketplace",
@@ -427,20 +424,7 @@
         "version": "Follow semantic versioning, e.g. 1.0.0",
         "description": "Briefly describe the plugin's features and usage",
         "tags": "Separate multiple tags with commas",
-        "website": "Optional, the official website URL of the plugin",
-        "license": "e.g. MIT, Apache-2.0, GPL, etc.",
-        "min_app_version": "The minimum TOPEMS version required by the plugin",
-        "release_notes": "Describe the updates in this version"
-      },
-      "upload": {
-        "package_title": "Upload Plugin Package",
-        "package_hint": "Click or drag a .zip or .tar.gz file here",
-        "package_max_size": "Max 100MB",
-        "package_alert": "The plugin package must contain a plugin.json configuration file",
-        "screenshot_title": "Upload Screenshots",
-        "screenshot_hint": "Click or drag image files here",
-        "screenshot_format": "Supports JPG, PNG, up to 6 images",
-        "screenshot_alert": "Recommended screenshot resolution: 1280x800"
+        "website": "Optional, the official website URL of the plugin"
       },
       "preview": {
         "name_placeholder": "Plugin Name",

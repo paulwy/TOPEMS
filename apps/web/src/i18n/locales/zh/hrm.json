@@ -2749,5 +2749,13 @@
   "hrm.payroll_detail_page.k13": "补录工资条目下的明细行（收入 / 扣款 / 税项）",
   "hrm.payroll_detail_page.k14": "首页",
   "hrm.payroll_detail_page.k15": "人力资源",
-  "hrm.payroll_detail_page.k16": "工资明细"
+  "hrm.payroll_detail_page.k16": "工资明细",
+  "hrm": {
+    "employee": {
+      "employment_fulltime": "全职",
+      "employment_parttime": "兼职",
+      "employment_contractor": "外包",
+      "employment_intern": "实习"
+    }
+  }
 }

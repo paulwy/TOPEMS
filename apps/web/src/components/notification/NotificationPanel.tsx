@@ -145,7 +145,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
         width: 384,
         backgroundColor: 'var(--bg-elevated)',
         borderRadius: 'var(--radius-md, 8px)',
-        boxShadow: designTokens.shadows['2xl'],
+        boxShadow: 'var(--elevation-dropdown)',
         border: '1px solid var(--divider)',
         zIndex: designTokens.zIndex.overlay,
       }}
@@ -159,7 +159,13 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
           borderBottom: '1px solid var(--divider)',
         }}
       >
-        <h3 style={{ fontSize: 18, fontWeight: 600, color: theme.palette.text.primary }}>
+        <h3
+          style={{
+            fontSize: designTokens.typography.fontSize.lg,
+            fontWeight: 600,
+            color: theme.palette.text.primary,
+          }}
+        >
           {i18n.t('components.notification_panel.k0')}
         </h3>
         <div className={styles.il1}>
@@ -170,7 +176,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
               size='small'
               color='success'
               variant='outlined'
-              sx={{ height: 24, fontSize: 12 }}
+              sx={{ height: 24, fontSize: designTokens.typography.fontSize.xs }}
             />
           ) : (
             <Chip
@@ -179,7 +185,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
               size='small'
               color='default'
               variant='outlined'
-              sx={{ height: 24, fontSize: 12 }}
+              sx={{ height: 24, fontSize: designTokens.typography.fontSize.xs }}
             />
           )}
           <button
@@ -191,7 +197,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
               border: 'none',
               borderRadius: 'var(--radius-md, 8px)',
               cursor: 'pointer',
-              transition: 'all 0.15s',
+              transition: 'all var(--duration-fast)',
             }}
             title={i18n.t('shared.notification_panel.k3')}
           >
@@ -206,7 +212,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
               border: 'none',
               borderRadius: 'var(--radius-md, 8px)',
               cursor: 'pointer',
-              transition: 'all 0.15s',
+              transition: 'all var(--duration-fast)',
             }}
             title={i18n.t('shared.notification_panel.k4')}
           >
@@ -221,7 +227,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
               border: 'none',
               borderRadius: 'var(--radius-md, 8px)',
               cursor: 'pointer',
-              transition: 'all 0.15s',
+              transition: 'all var(--duration-fast)',
             }}
           >
             <svg
@@ -249,9 +255,9 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
           style={{
             flex: 1,
             padding: `10px ${designTokens.spacing.md}px`,
-            fontSize: 14,
+            fontSize: designTokens.typography.fontSize.sm,
             fontWeight: 500,
-            transition: 'all 0.15s',
+            transition: 'all var(--duration-fast)',
             backgroundColor: 'transparent',
             border: 'none',
             cursor: 'pointer',
@@ -266,9 +272,9 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
           style={{
             flex: 1,
             padding: `10px ${designTokens.spacing.md}px`,
-            fontSize: 14,
+            fontSize: designTokens.typography.fontSize.sm,
             fontWeight: 500,
-            transition: 'all 0.15s',
+            transition: 'all var(--duration-fast)',
             backgroundColor: 'transparent',
             border: 'none',
             cursor: 'pointer',
@@ -286,7 +292,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
                 marginLeft: 6,
                 backgroundColor: theme.palette.error.main,
                 color: designTokens.colors.common.white,
-                fontSize: 12,
+                fontSize: designTokens.typography.fontSize.xs,
                 borderRadius: 'var(--radius-full, 9999px)',
                 padding: `${designTokens.spacing.xs} 6px`,
               }}
@@ -311,7 +317,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
               display: 'flex',
               alignItems: 'center',
               gap: 8,
-              fontSize: 14,
+              fontSize: designTokens.typography.fontSize.sm,
               color: theme.palette.primary.dark,
               fontWeight: 500,
               backgroundColor: 'transparent',
@@ -335,7 +341,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
                 borderRadius: 'var(--radius-full)',
                 border: '2px solid var(--border-default)',
                 borderTopColor: theme.palette.primary.dark,
-                animation: 'spin 1s linear infinite',
+                animation: 'spin var(--motion-spin) linear infinite',
               }}
             />
           </div>
@@ -401,7 +407,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
             style={{
               display: 'block',
               textAlign: 'center',
-              fontSize: 14,
+              fontSize: designTokens.typography.fontSize.sm,
               color: theme.palette.primary.dark,
               fontWeight: 500,
             }}

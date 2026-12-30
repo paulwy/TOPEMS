@@ -26,6 +26,16 @@ except ImportError:  # pragma: no cover - 环境缺依赖时给出可执行提�
 DOC_REL = "docs/ci/gate-index.md"
 
 
+# 同一脚本在两处入口判据不同时，投影只给命令首行会看不出差别 —— 这类注释在这里登记，
+# 生成时挂在对应条目下面（键 = lefthook 的 command 名）。只登记「口径确实不同」的条目。
+NOTES = {
+    "sql-insert-param-order": (
+        "pre-commit 走 `--changed-only`：只扫暂存区 `.rs`、不校验「基线只减不增」、不报 stale；"
+        "CI 恒传 `--baseline-ref origin/<base>`：全仓口径 + 基线只减不增硬校验（ref 读不到即硬失败）"
+    ),
+}
+
+
 def first_cmd_line(spec: dict) -> str:
     for line in str(spec.get("run", "")).splitlines():
         s = line.strip()
@@ -70,6 +80,8 @@ def render(repo: pathlib.Path) -> str:
             for name, run, needs_db in groups[tag]:
                 mark = " ⛁" if needs_db else ""
                 lines.append(f"- `{name}`{mark} — `{run[:220]}`")
+                if name in NOTES:
+                    lines.append(f"  - 判据差异：{NOTES[name]}")
             lines.append("")
 
     return "\n".join(lines).rstrip() + "\n"

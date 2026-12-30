@@ -201,7 +201,7 @@ const CRMCustomerSegmentationPage: React.FC = () => {
                 p: 1.5,
                 bgcolor: 'var(--surface-2)',
                 borderRadius: 'var(--radius-sm, 4px)',
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
                 overflow: 'auto',
                 whiteSpace: 'pre-wrap',
                 wordBreak: 'break-all',
@@ -393,7 +393,7 @@ const CRMCustomerSegmentationPage: React.FC = () => {
                     position: 'absolute',
                     left: 8,
                     top: 8,
-                    fontSize: 12,
+                    fontSize: designTokens.typography.fontSize.xs,
                     color: 'success.700',
                     fontWeight: 600,
                   }}
@@ -406,7 +406,7 @@ const CRMCustomerSegmentationPage: React.FC = () => {
                     position: 'absolute',
                     right: 8,
                     top: 8,
-                    fontSize: 12,
+                    fontSize: designTokens.typography.fontSize.xs,
                     color: 'primary.700',
                     fontWeight: 600,
                   }}
@@ -419,7 +419,7 @@ const CRMCustomerSegmentationPage: React.FC = () => {
                     position: 'absolute',
                     left: 8,
                     bottom: 8,
-                    fontSize: 12,
+                    fontSize: designTokens.typography.fontSize.xs,
                     color: 'warning.700',
                     fontWeight: 600,
                   }}
@@ -432,7 +432,7 @@ const CRMCustomerSegmentationPage: React.FC = () => {
                     position: 'absolute',
                     right: 8,
                     bottom: 8,
-                    fontSize: 12,
+                    fontSize: designTokens.typography.fontSize.xs,
                     color: 'error.700',
                     fontWeight: 600,
                   }}
@@ -488,7 +488,7 @@ const CRMCustomerSegmentationPage: React.FC = () => {
                           color: `${color}.contrastText`,
                           fontSize: 10,
                           fontWeight: 600,
-                          boxShadow: designTokens.shadows.xs,
+                          boxShadow: 'var(--elevation-card-flat)',
                         }}
                         title={`${valueLabel} / ${activityLabel}: ${row.customer_count}`}
                       >
@@ -504,7 +504,7 @@ const CRMCustomerSegmentationPage: React.FC = () => {
                   justifyContent: 'space-between',
                   mt: 1,
                   px: 1,
-                  fontSize: 12,
+                  fontSize: designTokens.typography.fontSize.xs,
                   color: 'text.secondary',
                 }}
               >

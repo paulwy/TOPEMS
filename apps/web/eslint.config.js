@@ -276,6 +276,13 @@ export default [
       // 悬停态只表达「抬起来」一个语义，档位取值会让同一套卡片出现 xs..2xl 五种强度
       'topems-design/no-tier-shadow-hover': 'error',
       'topems-design/no-tier-shadow-on-surface': 'error',
+      'topems-design/no-numeric-elevation': 'error',
+      'topems-design/no-rem-keyed-font-size': 'error',
+      'topems-design/no-duration-literal': 'error',
+      'topems-design/no-text-font-size': 'error',
+      'topems-design/no-rem-font-size-literal': 'error',
+      'topems-design/no-numeric-font-size': 'error',
+      'topems-design/no-legacy-font-weight-var': 'error',
     },
   },
   {

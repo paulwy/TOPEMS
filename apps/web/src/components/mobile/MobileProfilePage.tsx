@@ -294,7 +294,7 @@ const MobileSettingsPage: React.FC = () => {
             sx={{
               width: 64,
               height: 64,
-              fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+              fontSize: designTokens.typography.fontSize['2xl'],
               bgcolor: 'primary.main',
             }}
           >
@@ -319,7 +319,7 @@ const MobileSettingsPage: React.FC = () => {
               size='small'
               color='primary'
               variant='outlined'
-              sx={{ height: 22, fontSize: designTokens.typography.fontSize.scale['0.75rem'] }}
+              sx={{ height: 22, fontSize: designTokens.typography.fontSize.xs }}
             />
           </Box>
           <ChevronRight style={{ width: 20, height: 20, color: theme.palette.text.secondary }} />

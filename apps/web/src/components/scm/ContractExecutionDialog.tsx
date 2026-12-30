@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
 import { formatNumber } from '@/utils/format';
 import {
@@ -148,7 +149,14 @@ const ContractExecutionDialog: React.FC<ContractExecutionDialogProps> = ({
                     borderRadius: 'var(--radius-lg, 12px)',
                   }}
                 >
-                  <Box sx={{ color: 'text.secondary', fontSize: 13 }}>{m.label}</Box>
+                  <Box
+                    sx={{
+                      color: 'text.secondary',
+                      fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+                    }}
+                  >
+                    {m.label}
+                  </Box>
                   <Box sx={{ fontSize: 22, fontWeight: 600, color: m.color }}>{m.value}</Box>
                 </Paper>
               ))}

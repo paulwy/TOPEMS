@@ -169,7 +169,7 @@ export const PreviewContent: React.FC<PreviewContentProps> = ({
                         bgcolor: chartColors[yIdx % chartColors.length],
                         borderRadius: '4px 4px 0 0',
                         minHeight: 10,
-                        transition: 'height 0.3s',
+                        transition: 'height var(--duration-slow)',
                       }}
                     />
                   );

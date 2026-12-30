@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useCallback, useEffect, useState } from 'react';
 import { formatMoney } from '@/utils/format';
 import {
@@ -27,6 +28,7 @@ import { requisitionSourceApi } from '@/api/scm/requisitionSource';
 import type { SourceAudit, SourceRow } from '@/api/scm/requisitionSource';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { lineClampSx } from '../sharedSx';
 
 interface RequisitionSourceDialogProps {
   open: boolean;
@@ -313,7 +315,7 @@ export default function RequisitionSourceDialog({ open, onClose }: RequisitionSo
                         variant='body2'
                         sx={{
                           fontFamily: 'monospace',
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
@@ -364,13 +366,7 @@ export default function RequisitionSourceDialog({ open, onClose }: RequisitionSo
                         variant='caption'
                         color='text.secondary'
                         title={row.hint}
-                        sx={{
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
-                          lineHeight: 1.4,
-                        }}
+                        sx={lineClampSx(2)}
                       >
                         {row.hint}
                       </Typography>

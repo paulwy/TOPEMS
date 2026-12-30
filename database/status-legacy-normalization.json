@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "policy": "状态词表外的历史残留值归一登记表。已合入的 fail-closed 迁移（词表外值直接 RAISE EXCEPTION 停链）不能为了补映射再改字节——版本一旦在任一环境应用成功，改文件即触发 sqlx checksum VersionMismatch。因此把「老种子/演示库里的词表外值」交给 scripts/db/normalize-legacy-status.py 一次归一：登记表只写表、列、目标词表与允许的映射，脚本幂等执行、可 --dry-run 预演、遇到未登记的残留值直接失败（不猜）。新增表按同样结构追加条目即可，不必新写脚本。",
+  "entries": [
+    {
+      "id": "pm-projects-legacy-status",
+      "table": "pm.projects",
+      "column": "status",
+      "touch_updated_at": true,
+      "allowed": [
+        "draft",
+        "pending_approval",
+        "active",
+        "paused",
+        "completed",
+        "cancelled",
+        "rejected"
+      ],
+      "map": {
+        "inactive": "paused",
+        "archived": "cancelled",
+        "pending": "pending_approval",
+        "in_progress": "active",
+        "planning": "draft"
+      },
+      "fail_closed_migration": "20261228230453_pm_projects_status_vocabulary.sql",
+      "why": "该迁移只内置三条映射（inactive/paused、archived/cancelled、pending/pending_approval），其余值一律 fail-closed。开发库与演示库的老种子还留有 in_progress / planning：in_progress 是「正在推进」，对应词表里唯一的进行态 active；planning 是「立项未开工」，词表里未开工起点只有 draft（状态机 draft→pending_approval 允许）。archived→cancelled 与迁移保持一致，不改成 completed：completed 只应由真实完成流转（Active→Completed）产生，用 progress/end_date 猜完成度比显式映射更隐晦。"
+    }
+  ]
+}

@@ -63,7 +63,7 @@ export const HeaderLogo: React.FC<HeaderLogoProps> = ({
             sx={{
               color: 'common.white',
               fontWeight: 700,
-              fontSize: 16,
+              fontSize: designTokens.typography.fontSize.base,
             }}
           >
             T
