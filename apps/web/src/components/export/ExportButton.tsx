@@ -84,7 +84,7 @@ const ExportButton: React.FC<ExportButtonProps> = ({
         padding: `${designTokens.spacing.sm} ${designTokens.spacing.md}px`,
         borderRadius: 'var(--radius-md)',
         fontWeight: 500,
-        transition: 'all 0.2s',
+        transition: 'all var(--duration-normal)',
         display: 'flex',
         alignItems: 'center',
         gap: 2,
@@ -101,7 +101,9 @@ const ExportButton: React.FC<ExportButtonProps> = ({
     >
       {exporting ? (
         <>
-          <Loader2 sx={{ width: 16, height: 16, animation: 'spin 1s linear infinite' }} />
+          <Loader2
+            sx={{ width: 16, height: 16, animation: 'spin var(--motion-spin) linear infinite' }}
+          />
           <span>{i18n.t('components.export_button.k2')}</span>
         </>
       ) : exportComplete ? (

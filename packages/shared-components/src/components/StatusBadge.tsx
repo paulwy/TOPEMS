@@ -600,17 +600,17 @@ const SIZE_CONFIG: Record<StatusSize, 'small' | 'medium'> = {
 const SIZE_STYLES: Record<StatusSize, React.CSSProperties> = {
   sm: {
     height: 24,
-    fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+    fontSize: designTokens.typography.fontSize.xs,
     fontWeight: 500,
   },
   md: {
     height: 32,
-    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+    fontSize: designTokens.typography.fontSize.sm,
     fontWeight: 500,
   },
   lg: {
     height: 40,
-    fontSize: designTokens.typography.fontSize.scale['1rem'],
+    fontSize: designTokens.typography.fontSize.base,
     fontWeight: 600,
   },
 };

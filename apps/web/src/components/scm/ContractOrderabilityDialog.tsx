@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useCallback, useEffect, useState } from 'react';
 import { formatMoney, formatNumber } from '@/utils/format';
 import {
@@ -31,6 +32,7 @@ import type {
 } from '@/api/scm/contractOrderability';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { lineClampSx } from '../sharedSx';
 
 interface ContractOrderabilityDialogProps {
   open: boolean;
@@ -287,7 +289,7 @@ export default function ContractOrderabilityDialog({
                         variant='body2'
                         sx={{
                           fontFamily: 'monospace',
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
@@ -375,13 +377,7 @@ export default function ContractOrderabilityDialog({
                           variant='caption'
                           color='error'
                           title={row.reason ?? ''}
-                          sx={{
-                            display: '-webkit-box',
-                            WebkitLineClamp: 2,
-                            WebkitBoxOrient: 'vertical',
-                            overflow: 'hidden',
-                            lineHeight: 1.4,
-                          }}
+                          sx={lineClampSx(2)}
                         >
                           {row.reason}
                         </Typography>

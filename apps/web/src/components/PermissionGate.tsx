@@ -48,7 +48,7 @@ export const ModuleGate: React.FC<ModuleGateProps> = ({
             width: 16,
             height: 16,
             color: 'text.disabled',
-            animation: 'spin 1s linear infinite',
+            animation: 'spin var(--motion-spin) linear infinite',
           }}
         />
       </div>

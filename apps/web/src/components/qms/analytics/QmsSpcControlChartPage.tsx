@@ -6,6 +6,7 @@
  * - 样本均值点（超限标红）
  * 数据来自 useQmsMock 的 spcCharts + spcDataPoints。
  */
+import { designTokens } from '@topems/tokens';
 import { useMemo, useState, useEffect } from 'react';
 import {
   ResponsiveContainer,
@@ -196,19 +197,19 @@ export default function QmsSpcControlChartPage() {
                 y={ucl}
                 stroke={theme.palette.error.main}
                 strokeDasharray='4 4'
-                label={{ value: `UCL=${ucl}`, position: 'right', fontSize: 11 }}
+                label={{ value: `UCL=${ucl}`, position: 'right', fontSize: 'var(--type-xs)' }}
               />
               <ReferenceLine
                 y={cl}
                 stroke={theme.palette.success.dark}
                 strokeDasharray='2 2'
-                label={{ value: `CL=${cl}`, position: 'right', fontSize: 11 }}
+                label={{ value: `CL=${cl}`, position: 'right', fontSize: 'var(--type-xs)' }}
               />
               <ReferenceLine
                 y={lcl}
                 stroke={theme.palette.warning.main}
                 strokeDasharray='4 4'
-                label={{ value: `LCL=${lcl}`, position: 'right', fontSize: 11 }}
+                label={{ value: `LCL=${lcl}`, position: 'right', fontSize: 'var(--type-xs)' }}
               />
               <Line
                 type='monotone'

@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import {
   Typography,
   Box,
@@ -105,37 +106,49 @@ const ProductionOrderDetailPage: React.FC = () => {
         }}
       >
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.production_order_detail_page.k0')}
           </InputLabel>
           <Typography sx={{ fontWeight: 'medium', mt: 0.5 }}>{order.order_no || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.production_order_detail_page.k1')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{order.product_name || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.production_order_detail_page.k2')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{order.product_code || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.production_order_detail_page.k3')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{order.quantity}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.production_order_detail_page.k4')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>-</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.production_order_detail_page.k5')}
           </InputLabel>
           <Box sx={{ mt: 0.5 }}>
@@ -161,25 +174,33 @@ const ProductionOrderDetailPage: React.FC = () => {
         }}
       >
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.production_order_detail_page.k6')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatDate(order.planned_start_date)}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.production_order_detail_page.k7')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatDate(order.planned_end_date)}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.production_order_detail_page.k8')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatDate(order.actual_start_date)}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.production_order_detail_page.k9')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatDate(order.actual_end_date)}</Typography>
@@ -245,7 +266,7 @@ const ProductionOrderDetailPage: React.FC = () => {
                 }}
               >
                 <Box>
-                  <InputLabel sx={{ fontSize: 11, color: 'text.secondary' }}>
+                  <InputLabel sx={{ fontSize: 'var(--type-xs)', color: 'text.secondary' }}>
                     {i18n.t('mes.production_order_detail_page.k11')}
                   </InputLabel>
                   <Typography
@@ -256,7 +277,7 @@ const ProductionOrderDetailPage: React.FC = () => {
                   </Typography>
                 </Box>
                 <Box>
-                  <InputLabel sx={{ fontSize: 11, color: 'text.secondary' }}>
+                  <InputLabel sx={{ fontSize: 'var(--type-xs)', color: 'text.secondary' }}>
                     {i18n.t('mes.production_order_detail_page.k12')}
                   </InputLabel>
                   <Typography
@@ -267,13 +288,13 @@ const ProductionOrderDetailPage: React.FC = () => {
                   </Typography>
                 </Box>
                 <Box>
-                  <InputLabel sx={{ fontSize: 11, color: 'text.secondary' }}>
+                  <InputLabel sx={{ fontSize: 'var(--type-xs)', color: 'text.secondary' }}>
                     {i18n.t('mes.production_order_detail_page.k13')}
                   </InputLabel>
                   <Typography variant='body2'>{record.process_id || '-'}</Typography>
                 </Box>
                 <Box>
-                  <InputLabel sx={{ fontSize: 11, color: 'text.secondary' }}>
+                  <InputLabel sx={{ fontSize: 'var(--type-xs)', color: 'text.secondary' }}>
                     {i18n.t('mes.production_order_detail_page.k14')}
                   </InputLabel>
                   <Typography variant='body2'>{record.work_station_id || '-'}</Typography>
@@ -281,7 +302,7 @@ const ProductionOrderDetailPage: React.FC = () => {
               </Box>
               {record.notes && (
                 <Box sx={{ mt: 2, pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
-                  <InputLabel sx={{ fontSize: 11, color: 'text.secondary' }}>
+                  <InputLabel sx={{ fontSize: 'var(--type-xs)', color: 'text.secondary' }}>
                     {i18n.t('mes.production_order_detail_page.k15')}
                   </InputLabel>
                   <Typography variant='body2'>{record.notes}</Typography>
@@ -351,7 +372,7 @@ const ProductionOrderDetailPage: React.FC = () => {
                 }}
               >
                 <Box>
-                  <InputLabel sx={{ fontSize: 11, color: 'text.secondary' }}>
+                  <InputLabel sx={{ fontSize: 'var(--type-xs)', color: 'text.secondary' }}>
                     {i18n.t('mes.production_order_detail_page.k17')}
                   </InputLabel>
                   <Typography
@@ -362,7 +383,7 @@ const ProductionOrderDetailPage: React.FC = () => {
                   </Typography>
                 </Box>
                 <Box>
-                  <InputLabel sx={{ fontSize: 11, color: 'text.secondary' }}>
+                  <InputLabel sx={{ fontSize: 'var(--type-xs)', color: 'text.secondary' }}>
                     {i18n.t('mes.production_order_detail_page.k18')}
                   </InputLabel>
                   <Typography
@@ -373,7 +394,7 @@ const ProductionOrderDetailPage: React.FC = () => {
                   </Typography>
                 </Box>
                 <Box>
-                  <InputLabel sx={{ fontSize: 11, color: 'text.secondary' }}>
+                  <InputLabel sx={{ fontSize: 'var(--type-xs)', color: 'text.secondary' }}>
                     {i18n.t('mes.production_order_detail_page.k19')}
                   </InputLabel>
                   <Typography
@@ -384,7 +405,7 @@ const ProductionOrderDetailPage: React.FC = () => {
                   </Typography>
                 </Box>
                 <Box>
-                  <InputLabel sx={{ fontSize: 11, color: 'text.secondary' }}>
+                  <InputLabel sx={{ fontSize: 'var(--type-xs)', color: 'text.secondary' }}>
                     {i18n.t('mes.production_order_detail_page.k20')}
                   </InputLabel>
                   <Typography
@@ -397,7 +418,7 @@ const ProductionOrderDetailPage: React.FC = () => {
               </Box>
               {record.result && (
                 <Box sx={{ mt: 2, pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
-                  <InputLabel sx={{ fontSize: 11, color: 'text.secondary' }}>
+                  <InputLabel sx={{ fontSize: 'var(--type-xs)', color: 'text.secondary' }}>
                     {i18n.t('mes.production_order_detail_page.k21')}
                   </InputLabel>
                   <Typography variant='body2'>{record.result}</Typography>
@@ -433,7 +454,9 @@ const ProductionOrderDetailPage: React.FC = () => {
                 size={18}
                 color={theme.palette.primary.dark}
               />
-              <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+              <InputLabel
+                sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+              >
                 {i18n.t('mes.production_order_detail_page.k22')}
               </InputLabel>
             </Box>
@@ -455,7 +478,9 @@ const ProductionOrderDetailPage: React.FC = () => {
                 size={18}
                 color='success.700'
               />
-              <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+              <InputLabel
+                sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+              >
                 {i18n.t('mes.production_order_detail_page.k23')}
               </InputLabel>
             </Box>
@@ -477,7 +502,9 @@ const ProductionOrderDetailPage: React.FC = () => {
                 size={18}
                 color={theme.palette.error[700]}
               />
-              <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+              <InputLabel
+                sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+              >
                 {i18n.t('mes.production_order_detail_page.k24')}
               </InputLabel>
             </Box>
@@ -499,7 +526,9 @@ const ProductionOrderDetailPage: React.FC = () => {
                 size={18}
                 color='warning.700'
               />
-              <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+              <InputLabel
+                sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+              >
                 {i18n.t('mes.production_order_detail_page.k25')}
               </InputLabel>
             </Box>

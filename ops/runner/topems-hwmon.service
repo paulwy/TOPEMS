@@ -1,0 +1,11 @@
+[Unit]
+Description=TOPEMS hardware temperature sample (read-only, LibreHardwareMonitorLib via WSL interop)
+Documentation=https://github.com/paulwy/TOPEMS/blob/main/ops/runner/hwmon-sample.sh
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/hwmon-sample.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=60

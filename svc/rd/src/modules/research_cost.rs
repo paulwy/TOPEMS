@@ -4,6 +4,7 @@ use axum::{
     Json, Router,
 };
 use chrono::{DateTime, Utc};
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, Row};
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
@@ -18,7 +19,7 @@ pub struct ResearchCost {
     pub project_id: Uuid,
     pub category: String,
     pub sub_category: Option<String>,
-    pub amount: f64,
+    pub amount: Decimal,
     pub currency: String,
     pub description: Option<String>,
     pub cost_date: DateTime<Utc>,
@@ -36,7 +37,8 @@ pub struct CreateResearchCostRequest {
     pub project_id: Uuid,
     pub category: String,
     pub sub_category: String,
-    pub amount: f64,
+    #[serde(deserialize_with = "crate::models::money_helpers::deserialize_required")]
+    pub amount: Decimal,
     pub currency: Option<String>,
     pub description: Option<String>,
     pub cost_date: Option<String>,
@@ -50,7 +52,11 @@ pub struct CreateResearchCostRequest {
 pub struct UpdateResearchCostRequest {
     pub category: Option<String>,
     pub sub_category: Option<String>,
-    pub amount: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "crate::models::money_helpers::deserialize_option"
+    )]
+    pub amount: Option<Decimal>,
     pub currency: Option<String>,
     pub description: Option<String>,
     pub cost_date: Option<String>,
@@ -278,7 +284,7 @@ pub async fn create_cost(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if req.amount <= 0.0 {
+    if req.amount <= Decimal::ZERO {
         return ApiResponse::bad_request("费用金额必须大于0");
     }
 
@@ -644,12 +650,12 @@ pub async fn get_cost_statistics(
     match result {
         Ok(rows) => {
             let mut statistics = Vec::new();
-            let mut total_amount = 0.0;
+            let mut total_amount = Decimal::ZERO;
             let mut total_count = 0;
 
             for row in rows {
                 let category: String = row.get(0);
-                let amount: f64 = row.get(1);
+                let amount: Decimal = row.get(1);
                 let count: i64 = row.get(2);
 
                 total_amount += amount;

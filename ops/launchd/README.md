@@ -5,6 +5,7 @@
 | 单元 | 机器 | 频率 | 查什么 / 做什么 | 包装脚本 | 产出 |
 |------|------|------|----------------|----------|------|
 | `com.topems.patrol-migration-drift` | xingzhai | 1800s | 迁移插队 + 状态词表 | `scripts/ci/patrol-launchd-wrapper.sh` | `ops/patrol/` |
+| `com.topems.wsl-session-hold-audit` | xingzhai | 1800s | WSL 宿主是否真有常驻客户端会话（跨机保活是否真挂住；判据 age>300s 的 `tail -f /dev/null`） | `scripts/ci/patrol-wsl-hold.sh`（+ `ops/runner/wsl-session-hold.sh`，装在 `~/bin`） | `ops/patrol/wsl-hold.log`、`wsl-hold.state`、`wsl-hold-last-{red,error}.log` |
 | `com.topems.ledger-drift-watch` | xingzhai | 3600s | 生产账本 checksum ↔ 仓库字节 | `scripts/ci/ledger-drift-launchd-wrapper.sh` | `ops/ledger/` |
 | `com.topems.qnap-mount` | xingzhai | 300s | QNAP SMB 共享断线/死挂载自愈 | `scripts/ops/qnap-mount.sh` | `ops/qnap-mount.{state,log,root}`、`ops/qnap-keychain.state` |
 | `com.topems.backup-hourly` | xingzhai | 每小时 :17 | 小时级逻辑 pg_dump（留 24） | `backup-hourly.sh` | `~/topems/backups-hourly/` |

@@ -43,14 +43,14 @@ const EmailStatsCards: React.FC<EmailStatsCardsProps> = ({ stats, statsLoading }
               <Typography
                 sx={{
                   color: 'primary.light',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {t('im.mail_page_components_email_stats_cards.e1')}
               </Typography>
               <Typography
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['1.875rem'],
+                  fontSize: designTokens.typography.fontSize['3xl'],
                   fontWeight: 700,
                   color: 'common.white',
                   mt: 0.5,
@@ -96,14 +96,14 @@ const EmailStatsCards: React.FC<EmailStatsCardsProps> = ({ stats, statsLoading }
               <Typography
                 sx={{
                   color: 'success.light',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {t('im.email_stats_cards.k0')}
               </Typography>
               <Typography
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['1.875rem'],
+                  fontSize: designTokens.typography.fontSize['3xl'],
                   fontWeight: 700,
                   color: 'common.white',
                   mt: 0.5,
@@ -149,14 +149,14 @@ const EmailStatsCards: React.FC<EmailStatsCardsProps> = ({ stats, statsLoading }
               <Typography
                 sx={{
                   color: 'warning.100',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {t('im.email_stats_cards.k1')}
               </Typography>
               <Typography
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['1.875rem'],
+                  fontSize: designTokens.typography.fontSize['3xl'],
                   fontWeight: 700,
                   color: 'common.white',
                   mt: 0.5,
@@ -202,14 +202,14 @@ const EmailStatsCards: React.FC<EmailStatsCardsProps> = ({ stats, statsLoading }
               <Typography
                 sx={{
                   color: 'error.light',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {t('im.email_stats_cards.k2')}
               </Typography>
               <Typography
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['1.875rem'],
+                  fontSize: designTokens.typography.fontSize['3xl'],
                   fontWeight: 700,
                   color: 'common.white',
                   mt: 0.5,

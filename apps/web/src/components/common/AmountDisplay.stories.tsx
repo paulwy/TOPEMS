@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import AmountDisplay from './AmountDisplay';
@@ -54,7 +55,7 @@ export const CustomStyled: Story = {
     thousandSeparator: true,
     decimalPlaces: 0,
     bold: true,
-    fontSize: 20,
+    fontSize: designTokens.typography.fontSize.xl,
     color: '#d32f2f',
     prefix: '合计: ',
     suffix: ' 元',

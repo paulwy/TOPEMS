@@ -1,332 +1,202 @@
 /**
- * 系统日志 Schema — 驱动 MonitorLogsPage 的 CrudPage
+ * 系统日志（访问审计）Schema — 驱动 MonitorLogsPage 的 CrudPage
  *
- * 使用 CrudPage 组件实现 schema 驱动的日志查看管理，
- * 支持列表展示、详情查看、批量删除、导出等操作。
+ * 数据源固定为 `/api/core/audit/access-logs`（`public.audit_logs`），字段与后端
+ * `AuditLogEntry` 1:1。此前的 level / service / message / trace_id / type /
+ * duration_ms 等字段后端从未返回，页面只能靠本地常量兜底（`MOCK_LOGS = []`），
+ * 列表因此恒空；这里按真实列重写，不再保留任何臆造字段。
  */
 
 import React from 'react';
-import { Box, Chip, Typography, Paper, Stack, Tooltip } from '@mui/material';
-import { Clock, AlertCircle, AlertTriangle, Info, Bug, Server } from 'lucide-react';
+import { Box, Chip, Typography, Paper, Stack } from '@mui/material';
+import { Clock, CheckCircle2, XCircle, Globe } from 'lucide-react';
 import type { EntitySchema, SchemaField } from '@/schema-dsl';
 import { designTokens } from '@/theme/tokens';
 import i18n from '@/i18n';
 
-const ct = designTokens.colors;
+/** 等宽字体栈：仓库 tokens 未导出具名 mono 变量，与详情弹窗既有写法保持一致。 */
+const MONO = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+const ICON_COLOR = designTokens.colors.grey[500];
 
-type LogLevel = 'error' | 'warn' | 'info' | 'debug';
-type LogType = 'access' | 'error' | 'application' | 'slow_query';
-
-const getLevelLabels = (): Record<LogLevel, string> => ({
-  error: i18n.t('shared.logs.k0'),
-  warn: i18n.t('shared.logs.k1'),
-  info: i18n.t('shared.logs.k2'),
-  debug: i18n.t('shared.logs.k3'),
-});
-
-const getTypeLabels = (): Record<LogType, string> => ({
-  access: i18n.t('shared.logs.k4'),
-  error: i18n.t('shared.logs.k5'),
-  application: i18n.t('shared.logs.k6'),
-  slow_query: i18n.t('shared.logs.k7'),
-});
-
-const LEVEL_COLORS: Record<LogLevel, { bg: string; color: string; border: string }> = {
-  error: { bg: 'error.100', color: 'var(--error-text)', border: ct.error.light },
-  warn: { bg: ct.orange[100], color: 'warning.600', border: ct.orange[300] },
-  info: { bg: 'primary.100', color: 'primary.700', border: ct.primary[300] },
-  debug: { bg: 'grey.100', color: 'text.secondary', border: ct.grey[300] },
-};
-
-const getServices = (): string[] => [
-  i18n.t('shared.logs.k8'),
-  i18n.t('shared.logs.k9'),
-  i18n.t('shared.logs.k10'),
-  i18n.t('shared.logs.k11'),
-  i18n.t('shared.logs.k12'),
-  i18n.t('shared.logs.k13'),
-  i18n.t('shared.logs.k14'),
-  i18n.t('shared.logs.k15'),
-];
-
-const formatTimeWithMs = (isoString: string): string => {
+const formatDateTime = (isoString?: string | null): string => {
+  if (!isoString) return '-';
   const date = new Date(isoString);
-  const pad = (n: number, len = 2) => String(n).padStart(len, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`;
+  if (Number.isNaN(date.getTime())) return '-';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 };
 
-const truncateText = (text: string, maxLength: number): string => {
+const truncate = (text: string, maxLength: number): string => {
   if (text.length <= maxLength) return text;
   return `${text.slice(0, maxLength)}...`;
 };
 
-const getLevelChip = (level: LogLevel): React.ReactNode => {
-  const colors = LEVEL_COLORS[level];
-  const icons = {
-    error: <AlertCircle size={14} />,
-    warn: <AlertTriangle size={14} />,
-    info: <Info size={14} />,
-    debug: <Bug size={14} />,
-  };
-  return (
-    <Chip
-      size='small'
-      label={getLevelLabels()[level]}
-      icon={icons[level]}
-      sx={{
-        bgcolor: colors.bg,
-        color: colors.color,
-        border: `1px solid ${colors.border}`,
-        fontWeight: 500,
-        height: 24,
-        '& .MuiChip-icon': { ml: 0.5, color: colors.color },
-      }}
-      variant='outlined'
-    />
-  );
-};
-
-const highlightText = (text: string, keyword: string): React.ReactNode => {
-  if (!keyword) return text;
-  const index = text.toLowerCase().indexOf(keyword.toLowerCase());
-  if (index === -1) return text;
-  return (
-    <>
-      {text.slice(0, index)}
-      <Box
-        component='span'
-        sx={{ bgcolor: 'warning.50', px: 0.25, borderRadius: 'var(--radius-xs)' }}
-      >
-        {text.slice(index, index + keyword.length)}
-      </Box>
-      {text.slice(index + keyword.length)}
-    </>
-  );
+const renderSuccessChip = (success: boolean | null | undefined): React.ReactNode => {
+  if (success === true) {
+    return (
+      <Chip
+        size='small'
+        icon={<CheckCircle2 size={14} />}
+        label={i18n.t('monitor.access_logs.result.success')}
+        color='success'
+        variant='outlined'
+      />
+    );
+  }
+  if (success === false) {
+    return (
+      <Chip
+        size='small'
+        icon={<XCircle size={14} />}
+        label={i18n.t('monitor.access_logs.result.failed')}
+        color='error'
+        variant='outlined'
+      />
+    );
+  }
+  return <Typography variant='body2'>-</Typography>;
 };
 
 const getLogFields = (): SchemaField[] => [
   {
-    name: 'timestamp',
-    label: i18n.t('shared.logs.k16'),
+    name: 'created_at',
+    label: i18n.t('monitor.access_logs.col.time'),
     type: 'datetime',
     sortable: true,
-    listWidth: 180,
-    renderCell: (row: Record<string, unknown>, _index: number) => {
-      const ts = row.timestamp as string;
-      return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Clock
-            size={14}
-            color='text.disabled'
-          />
-          <Typography
-            variant='body2'
-            color='text.secondary'
-            sx={{
-              fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
-            }}
-          >
-            {formatTimeWithMs(ts)}
-          </Typography>
-        </Box>
-      );
-    },
+    listWidth: 175,
+    renderCell: (row: Record<string, unknown>, _index: number) => (
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Clock
+          size={14}
+          color={ICON_COLOR}
+        />
+        <Typography variant='body2'>
+          {formatDateTime(row.created_at as string | null | undefined)}
+        </Typography>
+      </Box>
+    ),
   },
   {
-    name: 'level',
-    label: i18n.t('shared.logs.k17'),
-    type: 'select',
-    listWidth: 100,
-    renderCell: (row: Record<string, unknown>, _index: number) =>
-      getLevelChip(row.level as LogLevel),
+    name: 'action',
+    label: i18n.t('monitor.access_logs.col.action'),
+    type: 'text',
+    listWidth: 170,
+    renderCell: (row: Record<string, unknown>, _index: number) => (
+      <Chip
+        size='small'
+        variant='outlined'
+        label={truncate(String(row.action ?? '-'), 28)}
+      />
+    ),
   },
   {
-    name: 'service',
-    label: i18n.t('shared.logs.k18'),
+    name: 'username',
+    label: i18n.t('monitor.access_logs.col.user'),
     type: 'text',
     listWidth: 140,
     renderCell: (row: Record<string, unknown>, _index: number) => (
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Box
-          sx={{
-            width: 24,
-            height: 24,
-            borderRadius: '50%',
-            bgcolor: 'primary.50',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Server
-            size={12}
-            color='primary.main'
-          />
-        </Box>
-        <Typography
-          variant='body2'
-          sx={{ fontWeight: 500 }}
-        >
-          {row.service as string}
-        </Typography>
-      </Box>
+      <Typography variant='body2'>
+        {(row.username as string | null | undefined) ||
+          (row.user_id as string | null | undefined) ||
+          '-'}
+      </Typography>
     ),
   },
   {
-    name: 'message',
-    label: i18n.t('shared.logs.k19'),
-    type: 'textarea',
-    listWidth: 400,
+    name: 'entity_type',
+    label: i18n.t('monitor.access_logs.col.resource_type'),
+    type: 'text',
+    listWidth: 130,
+    renderCell: (row: Record<string, unknown>, _index: number) => (
+      <Typography variant='body2'>{(row.entity_type as string | null) || '-'}</Typography>
+    ),
+  },
+  {
+    name: 'entity_id',
+    label: i18n.t('monitor.access_logs.col.resource_id'),
+    type: 'text',
+    listWidth: 210,
     renderCell: (row: Record<string, unknown>, _index: number) => {
-      const msg = row.message as string;
-      const keyword = (row._searchQuery as string) || '';
+      const entityId = row.entity_id as string | null | undefined;
       return (
-        <Tooltip
-          title={msg}
-          placement='top-start'
+        <Typography
+          variant='body2'
+          title={entityId ?? undefined}
+          sx={{
+            fontFamily: MONO,
+            fontSize: designTokens.typography.fontSize.xs,
+            maxWidth: 200,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
         >
-          <Typography
-            variant='body2'
-            sx={{
-              maxWidth: 400,
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-          >
-            {highlightText(truncateText(msg, 80), keyword)}
-          </Typography>
-        </Tooltip>
+          {entityId || '-'}
+        </Typography>
       );
     },
   },
   {
-    name: 'trace_id',
-    label: i18n.t('shared.logs.k39'),
+    name: 'ip_address',
+    label: i18n.t('monitor.access_logs.col.ip'),
     type: 'text',
-    listWidth: 160,
+    listWidth: 130,
     renderCell: (row: Record<string, unknown>, _index: number) => (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Typography
-          variant='body2'
-          sx={{
-            fontFamily: 'monospace',
-            fontSize: designTokens.typography.fontSize.scale['0.75rem'],
-            color: 'text.secondary',
-          }}
-        >
-          {row.trace_id as string}
-        </Typography>
+        <Globe
+          size={14}
+          color={ICON_COLOR}
+        />
+        <Typography variant='body2'>{(row.ip_address as string | null) || '-'}</Typography>
       </Box>
     ),
   },
   {
-    name: 'duration_ms',
-    label: i18n.t('shared.logs.k20'),
-    type: 'number',
-    listWidth: 80,
-    renderCell: (row: Record<string, unknown>, _index: number) => {
-      const dur = row.duration_ms as number | undefined;
-      if (!dur)
-        return (
-          <Typography
-            variant='body2'
-            color='text.disabled'
-          >
-            -
-          </Typography>
-        );
-      const isSlow = dur > 1000;
-      return (
-        <Typography
-          variant='body2'
-          sx={{ fontWeight: 500, color: isSlow ? 'error.main' : 'text.secondary' }}
-        >
-          {dur}ms
-        </Typography>
-      );
-    },
-  },
-  {
-    name: 'type',
-    label: i18n.t('shared.logs.k21'),
+    name: 'success',
+    label: i18n.t('monitor.access_logs.col.result'),
     type: 'select',
     listWidth: 110,
-    renderCell: (row: Record<string, unknown>, _index: number) => {
-      const t = row.type as LogType;
-      return (
-        <Chip
-          size='small'
-          label={getTypeLabels()[t]}
-          variant='outlined'
-        />
-      );
-    },
+    options: [
+      { label: i18n.t('monitor.access_logs.result.success'), value: 'success' },
+      { label: i18n.t('monitor.access_logs.result.failed'), value: 'failed' },
+    ],
+    renderCell: (row: Record<string, unknown>, _index: number) =>
+      renderSuccessChip(row.success as boolean | null | undefined),
   },
 ];
 
 export const getLogSchema = (): EntitySchema => {
   const logFields = getLogFields();
-  const LEVEL_LABELS = getLevelLabels();
-  const TYPE_LABELS = getTypeLabels();
-  const SERVICES = getServices();
 
   return {
-    entity: 'monitor_log',
-    // 批 23：写权限资源前缀（DB 实查 create/update/delete 三码齐全）
-    permissionResource: 'monitor:log',
-    title: i18n.t('shared.logs.k22'),
-    description: i18n.t('shared.logs.k23'),
+    entity: 'monitor_access_log',
+    // 访问审计只读：后端未提供日志删除/编辑写入端点，不声明写权限前缀
+    title: i18n.t('monitor.access_logs.title'),
+    description: i18n.t('monitor.access_logs.description'),
 
     api: {
       module: 'monitor',
-      resource: 'logs',
+      resource: 'auditAccessLogs',
     },
 
     fields: logFields,
 
     list: {
-      searchFields: ['message', 'service', 'trace_id'],
+      // CrudPage 的搜索框只发 `search` 一个参数；后端 list_access_logs 仅对
+      // `user_name` 做 ILIKE（main 上 `search` 被丢弃），故这里只声明操作人。
+      searchFields: ['username'],
       pageSize: 20,
       filters: [
         {
-          id: 'level',
-          label: i18n.t('shared.logs.k24'),
-          type: 'select',
-          options: [
-            { label: i18n.t('shared.logs.k25'), value: 'all' },
-            ...Object.entries(LEVEL_LABELS).map(([value, label]) => ({ label, value })),
-          ],
-        },
-        {
-          id: 'service',
-          label: i18n.t('shared.logs.k26'),
-          type: 'select',
-          options: [
-            { label: i18n.t('shared.logs.k27'), value: 'all' },
-            ...SERVICES.map((s) => ({ label: s, value: s })),
-          ],
-        },
-        {
-          id: 'type',
-          label: i18n.t('shared.logs.k28'),
-          type: 'select',
-          options: [
-            { label: i18n.t('shared.logs.k29'), value: 'all' },
-            ...Object.entries(TYPE_LABELS).map(([value, label]) => ({ label, value })),
-          ],
-        },
-        {
           id: 'timeRange',
-          label: i18n.t('shared.logs.k30'),
+          label: i18n.t('monitor.access_logs.filter.time_range'),
           type: 'select',
           options: [
-            { label: i18n.t('shared.logs.1_31'), value: '1h' },
-            { label: i18n.t('shared.logs.6_32'), value: '6h' },
-            { label: i18n.t('shared.logs.24_33'), value: '24h' },
-            { label: i18n.t('shared.logs.7_34'), value: '7d' },
-            { label: i18n.t('shared.logs.30_35'), value: '30d' },
+            { label: i18n.t('monitor.access_logs.range.1h'), value: '1h' },
+            { label: i18n.t('monitor.access_logs.range.6h'), value: '6h' },
+            { label: i18n.t('monitor.access_logs.range.24h'), value: '24h' },
+            { label: i18n.t('monitor.access_logs.range.7d'), value: '7d' },
+            { label: i18n.t('monitor.access_logs.range.30d'), value: '30d' },
           ],
         },
       ],
@@ -334,11 +204,33 @@ export const getLogSchema = (): EntitySchema => {
 
     actions: ['detail'],
 
-    detailTitle: i18n.t('shared.logs.k38'),
+    detailTitle: i18n.t('monitor.access_logs.detail_title'),
     detailMaxWidth: 'lg',
 
     renderDetail: (row) => {
-      const level = row.level as LogLevel;
+      const success = row.success as boolean | null | undefined;
+      const details = row.details as Record<string, unknown> | null | undefined;
+      const detailText = details ? JSON.stringify(details, null, 2) : '-';
+      const pair = (label: string, value: React.ReactNode) => (
+        <Box
+          key={label}
+          sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}
+        >
+          <Typography
+            variant='body2'
+            color='text.secondary'
+          >
+            {label}
+          </Typography>
+          <Typography
+            variant='body2'
+            sx={{ fontWeight: 500, textAlign: 'right', wordBreak: 'break-all' }}
+          >
+            {value}
+          </Typography>
+        </Box>
+      );
+
       return (
         <Stack
           spacing={3}
@@ -352,61 +244,25 @@ export const getLogSchema = (): EntitySchema => {
                   color='text.secondary'
                   gutterBottom
                 >
-                  {i18n.t('schemas.logs.k0')}
+                  {i18n.t('monitor.access_logs.detail.basic')}
                 </Typography>
                 <Stack spacing={1.5}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <Typography
-                      variant='body2'
-                      color='text.secondary'
+                  {pair(
+                    i18n.t('monitor.access_logs.detail.id'),
+                    <Box
+                      component='span'
+                      sx={{ fontFamily: MONO }}
                     >
-                      {i18n.t('schemas.logs.id_1')}
-                    </Typography>
-                    <Typography
-                      variant='body2'
-                      sx={{ fontWeight: 500, fontFamily: 'monospace' }}
-                    >
-                      {row.id as string}
-                    </Typography>
-                  </Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <Typography
-                      variant='body2'
-                      color='text.secondary'
-                    >
-                      {i18n.t('schemas.logs.k2')}
-                    </Typography>
-                    <Typography
-                      variant='body2'
-                      sx={{ fontFamily: 'monospace' }}
-                    >
-                      {formatTimeWithMs(row.timestamp as string)}
-                    </Typography>
-                  </Box>
-                  <Box
-                    sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-                  >
-                    <Typography
-                      variant='body2'
-                      color='text.secondary'
-                    >
-                      {i18n.t('schemas.logs.k3')}
-                    </Typography>
-                    {getLevelChip(level)}
-                  </Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <Typography
-                      variant='body2'
-                      color='text.secondary'
-                    >
-                      {i18n.t('schemas.logs.k4')}
-                    </Typography>
-                    <Chip
-                      size='small'
-                      label={TYPE_LABELS[row.type as LogType]}
-                      variant='outlined'
-                    />
-                  </Box>
+                      {String(row.id ?? '-')}
+                    </Box>
+                  )}
+                  {pair(
+                    i18n.t('monitor.access_logs.col.time'),
+                    formatDateTime(row.created_at as string)
+                  )}
+                  {pair(i18n.t('monitor.access_logs.detail.source'), String(row.source ?? '-'))}
+                  {pair(i18n.t('monitor.access_logs.detail.result'), renderSuccessChip(success))}
+                  {pair(i18n.t('monitor.access_logs.detail.status'), String(row.status ?? '-'))}
                 </Stack>
               </Paper>
             </Box>
@@ -417,109 +273,48 @@ export const getLogSchema = (): EntitySchema => {
                   color='text.secondary'
                   gutterBottom
                 >
-                  {i18n.t('schemas.logs.k5')}
+                  {i18n.t('monitor.access_logs.detail.subject')}
                 </Typography>
                 <Stack spacing={1.5}>
-                  <Box
-                    sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-                  >
-                    <Typography
-                      variant='body2'
-                      color='text.secondary'
-                    >
-                      {i18n.t('schemas.logs.k6')}
-                    </Typography>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Box
-                        sx={{
-                          width: 20,
-                          height: 20,
-                          borderRadius: '50%',
-                          bgcolor: 'primary.50',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <Server
-                          size={10}
-                          color='primary.main'
-                        />
-                      </Box>
-                      <Typography
-                        variant='body2'
-                        sx={{ fontWeight: 500 }}
-                      >
-                        {row.service as string}
-                      </Typography>
-                    </Box>
-                  </Box>
-                  <Box
-                    sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-                  >
-                    <Typography
-                      variant='body2'
-                      color='text.secondary'
-                    >
-                      {i18n.t('shared.logs.k39')}
-                    </Typography>
-                    <Typography
-                      variant='body2'
-                      sx={{
-                        fontFamily: 'monospace',
-                        fontSize: designTokens.typography.fontSize.scale['0.75rem'],
-                      }}
-                    >
-                      {row.trace_id as string}
-                    </Typography>
-                  </Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <Typography
-                      variant='body2'
-                      color='text.secondary'
-                    >
-                      {i18n.t('schemas.logs.k7')}
-                    </Typography>
-                    <Typography
-                      variant='body2'
-                      sx={{
-                        fontWeight: 500,
-                        color:
-                          row.duration_ms && (row.duration_ms as number) > 1000
-                            ? 'error.main'
-                            : 'text.primary',
-                      }}
-                    >
-                      {row.duration_ms ? `${row.duration_ms}ms` : '-'}
-                    </Typography>
-                  </Box>
+                  {pair(
+                    i18n.t('monitor.access_logs.col.user'),
+                    String(row.username ?? row.user_id ?? '-')
+                  )}
+                  {pair(i18n.t('monitor.access_logs.col.action'), String(row.action ?? '-'))}
+                  {pair(
+                    i18n.t('monitor.access_logs.col.resource_type'),
+                    String(row.entity_type ?? '-')
+                  )}
+                  {pair(
+                    i18n.t('monitor.access_logs.col.resource_id'),
+                    String(row.entity_id ?? '-')
+                  )}
+                  {pair(i18n.t('monitor.access_logs.col.ip'), String(row.ip_address ?? '-'))}
                 </Stack>
               </Paper>
             </Box>
             <Box sx={{ width: '100%' }}>
-              <Paper
-                sx={{
-                  p: 2,
-                  bgcolor: level === 'error' ? 'error.light' : 'grey.50',
-                }}
-              >
+              <Paper sx={{ p: 2, bgcolor: success === false ? 'error.50' : 'grey.50' }}>
                 <Typography
                   variant='subtitle2'
                   color='text.secondary'
                   gutterBottom
                 >
-                  {i18n.t('schemas.logs.k8')}
+                  {i18n.t('monitor.access_logs.detail.payload')}
                 </Typography>
                 <Typography
+                  component='pre'
                   variant='body2'
                   sx={{
-                    fontFamily: 'monospace',
+                    fontFamily: MONO,
+                    fontSize: designTokens.typography.fontSize.xs,
                     whiteSpace: 'pre-wrap',
                     wordBreak: 'break-all',
-                    color: level === 'error' ? 'error.main' : 'text.primary',
+                    m: 0,
+                    color: success === false ? 'error.main' : 'text.primary',
                   }}
                 >
-                  {row.message as string}
+                  {detailText}
                 </Typography>
               </Paper>
             </Box>

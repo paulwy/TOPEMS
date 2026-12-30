@@ -29,9 +29,9 @@ export const QuickAction: React.FC<QuickActionData> = ({
         borderColor: 'divider',
         cursor: 'pointer',
         textAlign: 'center',
-        transition: 'all 0.2s',
+        transition: 'all var(--duration-normal)',
         '&:hover': {
-          boxShadow: 2,
+          boxShadow: 'var(--elevation-card-hover)',
           borderColor: colorMap[color],
           backgroundColor: 'action.hover',
         },

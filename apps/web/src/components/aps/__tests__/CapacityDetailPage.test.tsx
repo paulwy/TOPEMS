@@ -1,9 +1,11 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { within } from '@testing-library/react';
-import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
+import { renderWithProviders, screen, waitFor, fireEvent } from '@/__tests__/test-utils';
 
 import CapacityDetailPage from '../CapacityDetailPage';
+import { capacityApi } from '@/api/mes/aps';
+import i18n from '@/i18n';
 
 vi.mock('react-router-dom', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
@@ -85,6 +87,22 @@ describe('CapacityDetailPage', () => {
     renderWithProviders(<CapacityDetailPage />);
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: '装配一线' })).toBeInTheDocument();
+    });
+  });
+
+  it('加载失败时展示真实原因与重试按钮，点击后重新请求', async () => {
+    const mockedGet = vi.mocked(capacityApi.get);
+    mockedGet.mockResolvedValueOnce({ success: false, message: '工作中心容量记录不存在' } as never);
+
+    renderWithProviders(<CapacityDetailPage />);
+
+    expect(await screen.findByText('工作中心容量记录不存在')).toBeInTheDocument();
+    // 不再把失败一律当成"数据不存在"的 info 空态
+    expect(screen.queryByText(i18n.t('pages.capacity_detail_page.k0'))).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('aps.shared_detail.load_retry') }));
+    await waitFor(() => {
+      expect(mockedGet).toHaveBeenCalledTimes(2);
     });
   });
 });

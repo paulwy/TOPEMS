@@ -7,6 +7,7 @@ use axum::{
     Json, Router,
 };
 use chrono::{DateTime, Utc};
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
@@ -1285,7 +1286,21 @@ pub async fn import_projects(
                             .map(|d| d.with_timezone(&Utc))
                     }
                 });
-                let budget = record.get(10).and_then(|s| s.parse::<f64>().ok());
+                // 预算解析失败必须进 errors：Excel「常规」列会把大额金额导成
+                // 1.23457E+11 这类科学计数法，旧实现 Decimal::from_str 失败后被 .ok()
+                // 吞成 None —— 项目照常入库、预算静默为空、导入结果里一句提示都没有。
+                // 走 money_helpers::parse_decimal（先 from_str，再试 from_scientific），
+                // 仍解析不了就记一行错误并跳过该行。
+                let budget = match record.get(10).filter(|s| !s.is_empty()) {
+                    None => None,
+                    Some(raw) => match crate::models::money_helpers::parse_decimal(raw) {
+                        Ok(v) => Some(v),
+                        Err(e) => {
+                            errors.push(format!("第 {} 行: 预算 {}", row_num, e));
+                            continue;
+                        }
+                    },
+                };
 
                 let id = Uuid::new_v4();
                 let now = Utc::now();
@@ -1491,9 +1506,12 @@ pub async fn get_project_dashboard(
         "trend": if avg_progress >= project.progress { "ahead" } else { "behind" }
     });
 
+    // TODO(rd-dashboard)：`spent` 与 `utilization_rate` 仍是占位值——数据源应为
+    // rs.research_costs 按 project_id 汇总（金额 Decimal 域求和，比率再收敛 f64）。
+    // 这里只保证金额字段的 JSON 类型与契约一致（Decimal → 字符串），不代表语义已实现。
     let budget_data = serde_json::json!({
         "total": project.budget,
-        "spent": 0.0,
+        "spent": Decimal::ZERO,
         "remaining": project.budget,
         "utilization_rate": 0.0
     });

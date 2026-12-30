@@ -24,12 +24,12 @@ import {
   CardContent,
   Menu,
   MenuItem,
-  Skeleton,
   Typography,
   Chip,
   Box,
   Button,
 } from '@mui/material';
+import { SkeletonLine, SkeletonBlock } from '../common/SkeletonPrimitives';
 import { designTokens } from '@topems/tokens';
 
 type ChartType = 'bar' | 'line' | 'area' | 'pie' | 'histogram' | 'gauge' | 'scatter' | 'radar';
@@ -80,7 +80,6 @@ interface ChartCardProps {
   onDrillDown?: () => void;
   showDrillDown?: boolean;
   bordered?: boolean;
-  elevation?: number;
 }
 
 const ChartCardIcon: Record<ChartType, React.ReactNode> = {
@@ -121,7 +120,6 @@ export const ChartCard: React.FC<ChartCardProps> = ({
   onDrillDown,
   showDrillDown = false,
   bordered = true,
-  elevation = 0,
 }) => {
   const [timeMenuAnchor, setTimeMenuAnchor] = useState<null | HTMLElement>(null);
   const [actionMenuAnchor, setActionMenuAnchor] = useState<null | HTMLElement>(null);
@@ -144,10 +142,11 @@ export const ChartCard: React.FC<ChartCardProps> = ({
     <Card
       sx={{
         overflow: 'hidden',
-        transition: 'all 0.3s ease',
-        '&:hover': { boxShadow: elevation + 2 },
+        transition: 'all var(--duration-slow) ease',
+        '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
         border: bordered ? `1px solid ${designTokens.colors.action.hover}` : 'none',
-        boxShadow: elevation || 0,
+        // 图表容器刻意平面：靠边框分界，不再叠投影（hover 时才抬起）
+        boxShadow: 'none',
       }}
       className={`bi-chart-card ${className || ''}`.trim()}
     >
@@ -189,7 +188,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
                         activeChartType === type
                           ? `0 1px 2px ${designTokens.colors.action.selected}`
                           : 'none',
-                      transition: 'all 0.2s ease',
+                      transition: 'all var(--duration-normal) ease',
                     }}
                     title={type}
                   >
@@ -272,9 +271,10 @@ export const ChartCard: React.FC<ChartCardProps> = ({
       <CardContent sx={{ padding: 24 }}>
         {loading ? (
           <div className={styles.il6}>
-            <Skeleton sx={{ width: '33%', height: 16 }} />
-            <Skeleton
-              sx={{ width: '100%', height: height - 40, borderRadius: 'var(--radius-md, 8px)' }}
+            <SkeletonLine width='33%' />
+            <SkeletonBlock
+              height={height - 40}
+              radius='md'
             />
           </div>
         ) : error ? (

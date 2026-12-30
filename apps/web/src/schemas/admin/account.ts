@@ -92,7 +92,7 @@ const renderBadge = (
         display: 'inline-block',
         padding: `${designTokens.spacing.xs} 8px`,
         borderRadius: 'var(--radius-lg)',
-        fontSize: 12,
+        fontSize: designTokens.typography.fontSize.xs,
         fontWeight: 500,
         backgroundColor: bgColorMap[color],
         color: colorMap[color],
@@ -130,7 +130,7 @@ export const getAccountSchema = (): EntitySchema => ({
           {
             style: {
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             },
           },
           String(row.code || '')
@@ -215,7 +215,7 @@ export const getAccountSchema = (): EntitySchema => ({
               display: 'inline-block',
               padding: `${designTokens.spacing.xs} 8px`,
               borderRadius: 'var(--radius-lg)',
-              fontSize: 12,
+              fontSize: designTokens.typography.fontSize.xs,
               fontWeight: 500,
               border: `1px solid ${isDetail ? designTokens.colors.primary[700] : designTokens.colors.action.selected}`,
               backgroundColor: isDetail ? `var(--color-primary-lighter)` : 'transparent',
@@ -253,7 +253,7 @@ export const getAccountSchema = (): EntitySchema => ({
               gap: 4,
               padding: `${designTokens.spacing.xs} 8px`,
               borderRadius: 'var(--radius-lg)',
-              fontSize: 12,
+              fontSize: designTokens.typography.fontSize.xs,
               fontWeight: 500,
               backgroundColor: bgColorMap[isActive ? 'success' : 'default'],
               color: colorMap[isActive ? 'success' : 'default'],

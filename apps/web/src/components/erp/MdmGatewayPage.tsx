@@ -5,6 +5,7 @@
  * 实现是**进程内内存态**网关（lazy_static ApiGatewayStore，路由表硬编码、响应不落库也不转发下游），
  * 页面据此定位为「联调/自测台」，并在顶部明确标注，避免被当成生产级网关能力。
  */
+import { designTokens } from '@topems/tokens';
 import React, { useState } from 'react';
 import {
   Alert,
@@ -305,7 +306,7 @@ const MdmGatewayPage: React.FC = () => {
                           <TableCell>
                             <Box
                               component='code'
-                              sx={{ fontSize: 12 }}
+                              sx={{ fontSize: designTokens.typography.fontSize.xs }}
                             >
                               {JSON.stringify(res.body)}
                             </Box>

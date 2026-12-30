@@ -127,10 +127,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
     color: string;
     progress?: number;
   }> = ({ title, value, subtitle, icon, color, progress }) => (
-    <Card
-      elevation={1}
-      sx={{ height: '100%' }}
-    >
+    <Card sx={{ boxShadow: 'var(--elevation-card-flat)', height: '100%' }}>
       <CardContent sx={{ p: 2 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
           <Typography
@@ -176,8 +173,8 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
     <Box>
       {/* 总体评分 */}
       <Paper
-        elevation={2}
         sx={{
+          boxShadow: 'var(--elevation-card-flat)',
           p: 3,
           mb: 3,
           borderRadius: 'var(--radius-md, 8px)',
@@ -331,10 +328,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
             xs={12}
             md={6}
           >
-            <Card
-              elevation={1}
-              sx={{ height: '100%' }}
-            >
+            <Card sx={{ boxShadow: 'var(--elevation-card-flat)', height: '100%' }}>
               <CardContent sx={{ p: 2.5 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
                   <AlertTriangle
@@ -449,7 +443,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
               sx={{ height: '100%' }}
             >
               {/* 合规状态 */}
-              <Card elevation={1}>
+              <Card sx={{ boxShadow: 'var(--elevation-card-flat)' }}>
                 <CardContent sx={{ p: 2.5 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
                     <Shield
@@ -569,7 +563,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
               </Card>
 
               {/* 成本分析 */}
-              <Card elevation={1}>
+              <Card sx={{ boxShadow: 'var(--elevation-card-flat)' }}>
                 <CardContent sx={{ p: 2.5 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
                     <DollarSign

@@ -64,7 +64,7 @@ export const bankAccountSchema: EntitySchema = {
           {
             style: {
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             },
           },
           String(row.account_number || '')
@@ -131,7 +131,7 @@ export const bankAccountSchema: EntitySchema = {
           {
             style: {
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
               textAlign: 'right',
               display: 'inline-block',
               width: '100%',
@@ -178,7 +178,7 @@ export const bankAccountSchema: EntitySchema = {
               gap: 4,
               padding: `${designTokens.spacing.xs} 8px`,
               borderRadius: 'var(--radius-lg)',
-              fontSize: 12,
+              fontSize: designTokens.typography.fontSize.xs,
               fontWeight: 500,
               backgroundColor: bgColorMap[color],
               color: colorMap[color],
@@ -211,7 +211,7 @@ export const bankAccountSchema: EntitySchema = {
               display: 'inline-block',
               padding: `${designTokens.spacing.xs} 8px`,
               borderRadius: 'var(--radius-lg)',
-              fontSize: 12,
+              fontSize: designTokens.typography.fontSize.xs,
               fontWeight: 500,
               backgroundColor: `var(--color-warning-lighter)`,
               color: designTokens.colors.warning[500],

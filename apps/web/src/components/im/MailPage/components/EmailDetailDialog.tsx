@@ -169,7 +169,7 @@ const EmailDetailDialog: React.FC<EmailDetailDialogProps> = ({
                   p: 2,
                   bgcolor: 'var(--surface-2)',
                   borderRadius: 'var(--radius-sm, 4px)',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                   whiteSpace: 'pre-wrap',
                   maxHeight: 256,
                   overflow: 'auto',

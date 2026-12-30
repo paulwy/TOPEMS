@@ -1,7 +1,8 @@
 import { designTokens } from '@topems/tokens';
 import React from 'react';
 import styles from './QmsDashboardPage.module.css';
-import { Box, Typography, Skeleton, useTheme } from '@mui/material';
+import { Box, Typography, useTheme } from '@mui/material';
+import { SkeletonBlock } from '../common/SkeletonPrimitives';
 import { useQuery } from '@tanstack/react-query';
 import {
   ClipboardCheck,
@@ -111,10 +112,10 @@ const QmsDashboardPage: React.FC = () => {
       chart: (
         <Box sx={{ height: 300, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           {effectiveLoading ? (
-            <Skeleton
-              variant='rectangular'
+            <SkeletonBlock
               width='100%'
               height='100%'
+              radius='md'
             />
           ) : effectiveOverview?.trendData && effectiveOverview.trendData.length > 0 ? (
             <Box sx={{ width: '100%', height: '100%', p: 2 }}>
@@ -156,10 +157,10 @@ const QmsDashboardPage: React.FC = () => {
       chart: (
         <Box sx={{ height: 300, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           {effectiveLoading ? (
-            <Skeleton
-              variant='rectangular'
+            <SkeletonBlock
               width='100%'
               height='100%'
+              radius='md'
             />
           ) : effectiveOverview?.topIssues && effectiveOverview.topIssues.length > 0 ? (
             <Box sx={{ width: '100%', p: 2 }}>
@@ -221,10 +222,10 @@ const QmsDashboardPage: React.FC = () => {
       chart: (
         <Box sx={{ height: 300, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           {effectiveLoading ? (
-            <Skeleton
-              variant='rectangular'
+            <SkeletonBlock
               width='100%'
               height='100%'
+              radius='md'
             />
           ) : effectiveOverview?.trendData && effectiveOverview.trendData.length > 0 ? (
             <Box sx={{ width: '100%', p: 2 }}>

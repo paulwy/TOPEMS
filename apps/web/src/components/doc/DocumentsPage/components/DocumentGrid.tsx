@@ -49,8 +49,8 @@ const DocumentGrid: React.FC<DocumentGridProps> = ({
             key={item.id}
             onClick={() => onFolderSelect(item.id)}
             sx={{
-              '&:hover': { boxShadow: 6 },
-              transition: 'box-shadow 0.2s',
+              '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
+              transition: 'box-shadow var(--duration-normal)',
               cursor: 'pointer',
             }}
           >

@@ -294,7 +294,7 @@ const ObservabilityPanel: React.FC = () => {
                           sx={{
                             display: 'flex',
                             gap: 2,
-                            fontSize: 11,
+                            fontSize: 'var(--type-xs)',
                             color: 'text.secondary',
                           }}
                         >
@@ -523,7 +523,7 @@ const ObservabilityPanel: React.FC = () => {
                           sx={{
                             display: 'flex',
                             gap: 2,
-                            fontSize: 11,
+                            fontSize: 'var(--type-xs)',
                             color: 'text.secondary',
                           }}
                         >

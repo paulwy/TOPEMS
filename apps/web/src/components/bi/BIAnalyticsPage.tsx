@@ -18,7 +18,8 @@ import {
 import { fetchAnalyticsOverview, fetchModuleData } from '@/api/bi';
 import { isHttpStatus } from '@/utils/errors';
 import { BIChartColors } from '@/components/charts/chartTheme';
-import { Box, Typography, Skeleton, Alert, useTheme } from '@mui/material';
+import { Box, Typography, Alert, useTheme } from '@mui/material';
+import { SkeletonStatValue, SkeletonLine, SkeletonBlock } from '../common/SkeletonPrimitives';
 import {
   DashboardTemplate,
   type StatCard,
@@ -56,15 +57,15 @@ const ModuleCard = ({
         position: 'relative',
         bgcolor: 'background.paper',
         borderRadius: 'var(--radius-lg, 12px)',
-        boxShadow: 1,
+        boxShadow: 'var(--elevation-card-flat)',
         border: '1px solid',
         borderColor: 'divider',
         p: 3,
         cursor: 'pointer',
-        transition: 'all 0.3s',
+        transition: 'all var(--duration-slow)',
         overflow: 'hidden',
         '&:hover': {
-          boxShadow: 2,
+          boxShadow: 'var(--elevation-card-hover)',
           borderColor: 'divider',
           transform: 'scale(1.02)',
         },
@@ -118,7 +119,7 @@ const ModuleCard = ({
               width: 20,
               height: 20,
               color: 'text.disabled',
-              transition: 'all 0.3s',
+              transition: 'all var(--duration-slow)',
               '.group:hover &': {
                 color: 'text.secondary',
                 transform: 'translateX(4px)',
@@ -401,11 +402,17 @@ const BIAnalyticsPage = () => {
             }}
           >
             <Box>
-              <Skeleton sx={{ height: 32, width: 128, mb: 1 }} />
-              <Skeleton sx={{ height: 16, width: 96 }} />
+              <SkeletonStatValue
+                width={128}
+                sx={{ mb: 1 }}
+              />
+              <SkeletonLine width={96} />
             </Box>
           </Box>
-          <Skeleton sx={{ height: 64, width: '100%', borderRadius: 'var(--radius-lg, 12px)' }} />
+          <SkeletonBlock
+            height={64}
+            radius='lg'
+          />
           <Box
             sx={{
               display: 'grid',
@@ -416,14 +423,15 @@ const BIAnalyticsPage = () => {
               gap: 3,
             }}
           >
-            <Skeleton
-              sx={{
-                gridColumn: { lg: 'span 2' },
-                height: 320,
-                borderRadius: 'var(--radius-lg, 12px)',
-              }}
+            <SkeletonBlock
+              height={320}
+              radius='lg'
+              sx={{ gridColumn: { lg: 'span 2' } }}
             />
-            <Skeleton sx={{ height: 320, borderRadius: 'var(--radius-lg, 12px)' }} />
+            <SkeletonBlock
+              height={320}
+              radius='lg'
+            />
           </Box>
           <Box
             sx={{
@@ -437,9 +445,10 @@ const BIAnalyticsPage = () => {
             }}
           >
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <Skeleton
+              <SkeletonBlock
                 key={i}
-                sx={{ height: 160, borderRadius: 'var(--radius-lg, 12px)' }}
+                height={160}
+                radius='lg'
               />
             ))}
           </Box>
@@ -652,7 +661,7 @@ const BIAnalyticsPage = () => {
           sx={{
             bgcolor: 'background.paper',
             borderRadius: 'var(--radius-lg, 12px)',
-            boxShadow: 1,
+            boxShadow: 'var(--elevation-card-flat)',
             border: '1px solid',
             borderColor: 'divider',
             p: 3,

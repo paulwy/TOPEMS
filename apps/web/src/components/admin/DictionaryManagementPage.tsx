@@ -514,7 +514,7 @@ const DictionaryManagementPage: React.FC<DictionaryManagementPageProps> = ({}) =
                                 p: 1.5,
                                 borderRadius: 'var(--radius-sm, 4px)',
                                 cursor: 'pointer',
-                                transition: 'all 0.2s',
+                                transition: 'all var(--duration-normal)',
                                 border: 1,
                                 borderColor:
                                   selectedType?.id === type.id ? 'primary.main' : 'transparent',

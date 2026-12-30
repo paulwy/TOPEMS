@@ -1071,10 +1071,7 @@
       "k3": "No audit plan data found.",
       "k5": "Plan Code",
       "k6": "Audit Type",
-      "k7": "Lead Auditor",
       "k8": "Audit Scope",
-      "k9": "Departments Involved",
-      "k10": "Audit Team Members",
       "k11": "Start Date",
       "k12": "End Date",
       "k13": "Plan Description",
@@ -1094,8 +1091,6 @@
       "k29": "Audit task created",
       "k30": "Operation succeeded",
       "k31": "Operation failed",
-      "k32": "Cannot cancel",
-      "k33": "The backend does not expose a cancel endpoint for audit plans; use another process instead",
       "k34": "Audit finding created",
       "k35": "Title is required",
       "k36": "Select a task first",
@@ -1108,7 +1103,11 @@
       "k43": "Responsible",
       "k44": "Target Date",
       "k45": "Save",
-      "k46": "Cancel"
+      "k46": "Cancel",
+      "k47": "Applicable Standard",
+      "k48": "Actual Start",
+      "k49": "Actual End",
+      "k50": "Created By"
     },
     "qms_quality_control_page": {
       "k0": "Total Non-Conforming Products",

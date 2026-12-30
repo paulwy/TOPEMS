@@ -1,4 +1,4 @@
-export { designTokens, semanticTokens } from './tokens';
+export { designTokens, semanticTokens, LINE_HEIGHT } from './tokens';
 export { gradients } from './gradients';
 export {
   API_TIMEOUT,

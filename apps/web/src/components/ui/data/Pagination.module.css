@@ -9,7 +9,7 @@
 }
 
 .il2 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-secondary);
 }
 
@@ -22,7 +22,7 @@
 .il4 {
   padding: 0 4px;
   color: var(--text-tertiary);
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
 }
 
 .il5 {
@@ -32,7 +32,7 @@
 }
 
 .il6 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-secondary);
 }
 
@@ -44,11 +44,11 @@
   border: 1px solid var(--border-default);
   background-color: var(--surface-1);
   color: var(--text-primary);
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   text-align: center;
 }
 
 .il8 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-secondary);
 }

@@ -56,7 +56,13 @@ const PluginDetailSidebar: React.FC<PluginDetailSidebarProps> = ({
               installed ? (
                 <CheckCircle sx={{ width: 20, height: 20 }} />
               ) : isInstalling ? (
-                <Loader2 sx={{ width: 20, height: 20, animation: 'spin 1s linear infinite' }} />
+                <Loader2
+                  sx={{
+                    width: 20,
+                    height: 20,
+                    animation: 'spin var(--motion-spin) linear infinite',
+                  }}
+                />
               ) : (
                 <ShoppingCart sx={{ width: 20, height: 20 }} />
               )
@@ -159,7 +165,7 @@ const PluginDetailSidebar: React.FC<PluginDetailSidebarProps> = ({
                       height: '100%',
                       bgcolor: 'warning.main',
                       borderRadius: 'var(--radius-xl, 16px)',
-                      transition: 'width 0.3s ease',
+                      transition: 'width var(--duration-slow) ease',
                     }}
                   />
                 </Box>

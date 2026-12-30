@@ -27,8 +27,8 @@ const FileCard: React.FC<FileCardProps> = ({
   return (
     <Card
       sx={{
-        '&:hover': { boxShadow: 6 },
-        transition: 'box-shadow 0.2s',
+        '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
+        transition: 'box-shadow var(--duration-normal)',
         cursor: 'pointer',
         position: 'relative',
         '&:hover .hidden-actions': { opacity: 1 },
@@ -51,7 +51,7 @@ const FileCard: React.FC<FileCardProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              transition: 'all 0.2s',
+              transition: 'all var(--duration-normal)',
               borderColor: isSelected ? 'primary.main' : 'grey.300',
               bgcolor: isSelected ? 'primary.main' : 'var(--color-primary-foreground)',
               cursor: 'pointer',
@@ -145,7 +145,7 @@ const FileCard: React.FC<FileCardProps> = ({
           sx={{
             display: 'flex',
             alignItems: 'center',
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
             color: 'text.secondary',
             mb: 1.5,
           }}

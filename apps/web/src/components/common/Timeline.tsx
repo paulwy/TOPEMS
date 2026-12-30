@@ -120,7 +120,7 @@ export const Timeline: React.FC<TimelineProps> = ({
                 mb: 1,
                 cursor: onItemClick ? 'pointer' : 'default',
                 '&:hover': onItemClick
-                  ? { transform: 'scale(1.1)', transition: 'transform 0.2s' }
+                  ? { transform: 'scale(1.1)', transition: 'transform var(--duration-normal)' }
                   : {},
               }}
               onClick={() => onItemClick?.(item)}
@@ -219,7 +219,7 @@ export const Timeline: React.FC<TimelineProps> = ({
               zIndex: (theme) => theme.zIndex.raised,
               cursor: onItemClick ? 'pointer' : 'default',
               '&:hover': onItemClick
-                ? { transform: 'scale(1.1)', transition: 'transform 0.2s' }
+                ? { transform: 'scale(1.1)', transition: 'transform var(--duration-normal)' }
                 : {},
             }}
             onClick={() => onItemClick?.(item)}

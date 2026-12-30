@@ -213,7 +213,7 @@ const UploadArea = styled(Box, {
       ? theme.palette.grey[50]
       : 'transparent',
   cursor: isDisabled || isFull ? 'not-allowed' : 'pointer',
-  transition: 'all 0.2s',
+  transition: 'all var(--duration-normal)',
   color: isDisabled ? theme.palette.grey[400] : theme.palette.text.secondary,
   '&:hover': {
     borderColor: isDisabled ? theme.palette.grey[300] : theme.palette.primary.main,
@@ -687,7 +687,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
               justifyContent: 'center',
               gap: 0.5,
               opacity: 0,
-              transition: 'opacity 0.2s',
+              transition: 'opacity var(--duration-normal)',
               '& .MuiIconButton-root': {
                 color: 'common.white',
                 '&:hover': {
@@ -817,7 +817,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                   transform: `scale(${cropZoom}) rotate(${cropRotation}deg)`,
                   maxWidth: '100%',
                   maxHeight: '50vh',
-                  transition: 'transform 0.2s',
+                  transition: 'transform var(--duration-normal)',
                 }}
               />
             )}

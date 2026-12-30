@@ -169,6 +169,11 @@ function selftest() {
     ['空集 · 零审批', 'paulwy', [], empty, false, 'zero-approval', 0, false],
     ['空集 · 仅作者自批', 'paulwy', ['paulwy'], empty, false, 'self-only', 0, false],
     ['空集 · 作者 + 集外他人批准（合规）', 'paulwy', ['paulwy', 'hbtykj'], empty, false, 'compliant', 1, true],
+    // 现网别名集为空（四账号皆独立），集外作者（sqchc2 是仓库协作者、有写权限）的三种形态必须与集内同判：
+    // 零审批照开单、自批照判 self-only、他人批准即算独立——这三条钉住「集外不等于免检」。
+    ['空集 · 集外作者零审批（硬违规，与集内一致）', 'sqchc2', [], empty, false, 'zero-approval', 0, false],
+    ['空集 · 集外作者自批（有写权限也判 self-only）', 'sqchc2', ['sqchc2'], empty, false, 'self-only', 0, false],
+    ['空集 · 集外作者 + 他人批准（批准人即独立，合规）', 'sqchc2', ['paulwy'], empty, false, 'compliant', 1, true],
     ['非空集 · 集外作者 + 集内批准（重扫仍未登记→开单）', 'hbtykj', ['paulwy'], aliased, false, 'alias-chain', 0, false],
     ['非空集 · 集内作者 + 集内批准（仅集内互批）', 'paulwy', ['topmap163'], aliased, false, 'alias-mutual', 0, false],
     ['非空集 · 集内作者自批（优先集内互批支）', 'paulwy', ['paulwy'], aliased, false, 'alias-mutual', 0, false],

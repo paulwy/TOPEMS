@@ -218,7 +218,9 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
                 </Typography>
               </Box>
               {report.config.description && (
-                <Typography sx={{ color: 'primary.light', fontSize: 14 }}>
+                <Typography
+                  sx={{ color: 'primary.light', fontSize: designTokens.typography.fontSize.sm }}
+                >
                   {report.config.description}
                 </Typography>
               )}
@@ -262,7 +264,7 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
                 display: 'flex',
                 alignItems: 'center',
                 gap: 4,
-                fontSize: 14,
+                fontSize: designTokens.typography.fontSize.sm,
                 color: 'grey.600',
               }}
             >
@@ -358,7 +360,9 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
             >
               {showAllColumns ? i18n.t('pages.report_viewer.k3') : i18n.t('pages.report_viewer.k2')}
             </Button>
-            <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+            <Typography
+              sx={{ fontSize: designTokens.typography.fontSize.sm, color: 'text.secondary' }}
+            >
               {i18n.t('report:report_viewer.v0_2', { v0: filteredData.length })}
             </Typography>
           </Box>
@@ -450,7 +454,7 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
                 justifyContent: 'space-between',
               }}
             >
-              <Box sx={{ fontSize: 14, color: 'grey.600' }}>
+              <Box sx={{ fontSize: designTokens.typography.fontSize.sm, color: 'grey.600' }}>
                 {i18n.t('report:report_viewer.k1', {
                   v0: (currentPage - 1) * itemsPerPage + 1,
                   v1: ' ',
@@ -536,7 +540,7 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
               sx={{
                 display: 'flex',
                 alignItems: 'center',
-                fontSize: 14,
+                fontSize: designTokens.typography.fontSize.sm,
                 color: 'grey.600',
               }}
             >

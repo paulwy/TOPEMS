@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import styles from './LimsProficiencyTestingPage.module.css';
@@ -78,12 +79,16 @@ const StatCard: React.FC<{
       <Box sx={{ display: 'flex', color: iconColor }}>{icon}</Box>
       <Box
         component='span'
-        sx={{ color: 'text.secondary', fontSize: 14 }}
+        sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.sm }}
       >
         {label}
       </Box>
     </Box>
-    <Box sx={{ fontWeight: 700, fontSize: 24, color: iconColor }}>{value}</Box>
+    <Box
+      sx={{ fontWeight: 700, fontSize: designTokens.typography.fontSize['2xl'], color: iconColor }}
+    >
+      {value}
+    </Box>
   </Box>
 );
 const LimsProficiencyTestingPage: React.FC = () => {

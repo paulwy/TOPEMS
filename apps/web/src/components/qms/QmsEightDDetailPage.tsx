@@ -350,7 +350,7 @@ export default function QmsEightDDetailPage() {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                    fontSize: designTokens.typography.fontSize.xs,
                     fontWeight: 700,
                   }}
                 >

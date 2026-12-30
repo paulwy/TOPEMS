@@ -177,10 +177,68 @@ fn parse_report_date(s: &str) -> Result<NaiveDate, TopemsError> {
         .map_err(|e| TopemsError::ValidationFailed(format!("无效的 report_date: {}", e)))
 }
 
+/// 可选 UUID 入参：空 / 全空白视为「不设置」，非法字符串必须报错。
+/// 原实现统一用 `.and_then(|id| Uuid::parse_str(id).ok())`，非法值被静默当成 NULL，
+/// 前端传错 id 时接口照样 200，数据却落到了「未关联工单」的报工上。
+fn parse_optional_uuid(
+    raw: Option<&str>,
+    field: &'static str,
+) -> std::result::Result<Option<Uuid>, String> {
+    match raw.map(str::trim) {
+        None => Ok(None),
+        Some(v) if v.is_empty() => Ok(None),
+        Some(v) => match Uuid::parse_str(v) {
+            Ok(u) => Ok(Some(u)),
+            Err(_) => Err(format!("{} 格式非法，需为 UUID", field)),
+        },
+    }
+}
+
+/// 报工数量/工时：落库列是 numeric，原生实现把 f64 直接 `BigDecimal::from_str`
+/// 失败就 `.ok()` 丢掉 —— NaN、负数、科学计数法超长都会静默变成「未填」。
+fn parse_quantity(
+    raw: Option<f64>,
+    field: &'static str,
+) -> std::result::Result<Option<BigDecimal>, String> {
+    let Some(v) = raw else { return Ok(None) };
+    if !v.is_finite() {
+        return Err(format!("{} 必须是有限数值", field));
+    }
+    if v < 0.0 {
+        return Err(format!("{} 不能为负数", field));
+    }
+    if v > 1_000_000_000.0 {
+        return Err(format!("{} 超出允许范围", field));
+    }
+    BigDecimal::from_str(&v.to_string())
+        .map(Some)
+        .map_err(|e| format!("{} 数值非法: {}", field, e))
+}
+
+/// 报工号：`WR` + 秒级时间戳 + 4 位随机后缀。
+/// 原实现只有秒级时间戳，同一秒内的两条报工必然重号（表上 report_no 无唯一约束，
+/// 所以不会报错，而是留下两张同号单据，追溯与对账时无法区分）。
 fn generate_report_no() -> String {
     let now = Utc::now();
-    format!("WR{}", now.format("%Y%m%d%H%M%S"))
+    let suffix = Uuid::new_v4().simple().to_string();
+    let suffix = &suffix[..4];
+    format!(
+        "WR{}{}",
+        now.format("%Y%m%d%H%M%S"),
+        suffix.to_ascii_uppercase()
+    )
 }
+
+/// 今日产量汇总 SQL（常量，无外部拼接）。
+/// 业务日按 Asia/Shanghai 取边界：`created_at >= CURRENT_DATE` 用的是数据库会话时区，
+/// 容器多为 UTC，北京时间 08:00 之前的报工会被算到前一天。
+const TODAY_OUTPUT_SQL: &str = "SELECT COALESCE(SUM(wr.output_quantity), 0)::bigint \
+     FROM mes.work_reports wr \
+     WHERE wr.reporter_name = $1 \
+       AND wr.tenant_id = $2::uuid \
+       AND wr.deleted_at IS NULL \
+       AND (wr.created_at AT TIME ZONE 'Asia/Shanghai')::date \
+         = (NOW() AT TIME ZONE 'Asia/Shanghai')::date";
 
 // ==================== Handlers ====================
 
@@ -191,10 +249,13 @@ pub struct TodayOutputQuery {
 
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 #[utoipa::path(
-    security(("BearerAuth" = ["mes:work_report:read"])),
+    security(("BearerAuth" = ["mes:read"])),
     get,
-    path = "/work-reports/today-output",
+    path = "/api/mes/work-reports/today-output",
     tag = "mes",
+    params(
+        ("operator" = Option<String>, Query, description = "操作员姓名（必填）"),
+    ),
     responses((status = 200, description = "OK"))
 )]
 pub async fn get_today_production_output(
@@ -203,6 +264,12 @@ pub async fn get_today_production_output(
     Extension(claims): Extension<Claims>,
     Query(query): Query<TodayOutputQuery>,
 ) -> ApiResponse<serde_json::Value> {
+    // 注解声明了 mes:read 但函数体原先没有任何权限校验 —— 只有全局 JWT 中间件兜底，
+    // 任何登录用户都能读本租户产量汇总。与其它 handler 对齐补上。
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
+        return e;
+    }
+
     // Mobile BFF 数据迁移已完成：改为查询 MES 自有表 work_reports。
     // Mobile 端通过 MesApi.create_work_report（由 TypedServiceClient<MesApi> 转发）
     // 直接写入 MES 表，无需跨 schema 查询 plugin_mobile。
@@ -212,9 +279,9 @@ pub async fn get_today_production_output(
     //   good_quantity   → output_quantity
     //
     // 跟踪: docs/project/TODO.md "V62.x Mobile BFF 数据迁移" 章节
-    let operator = match query.operator {
-        Some(op) => op,
-        None => {
+    let operator = match query.operator.as_deref().map(str::trim) {
+        Some(op) if !op.is_empty() => op.to_string(),
+        _ => {
             return ApiResponse::<serde_json::Value>::bad_request("operator 参数是必需的");
         }
     };
@@ -236,26 +303,23 @@ pub async fn get_today_production_output(
         }
     };
 
-    let output: Option<BigDecimal> = sqlx::query_scalar(
-        "SELECT COALESCE(SUM(output_quantity), 0) FROM mes.work_reports \
-         WHERE reporter_name = $1 AND created_at >= CURRENT_DATE \
-           AND tenant_id = $2::uuid",
-    )
-    .bind(&operator)
-    .bind(tenant_id)
-    .fetch_one(&mut scope)
-    .await
-    .ok();
+    // 补 deleted_at 谓词：被软删的报工原先仍计入今日产量。
+    // 数量列是 numeric，直接按 i64 求和，不再走 BigDecimal→String→f64 的往返。
+    let output: i64 = match sqlx::query_scalar(TODAY_OUTPUT_SQL)
+        .bind(&operator)
+        .bind(tenant_id)
+        .fetch_one(&mut scope)
+        .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            // 原来是 .ok() 静默吞掉，接口返回 0 —— 与「今天真没产量」无法区分。
+            tracing::error!("统计今日产量失败: {}", e);
+            return ApiResponse::server_error("获取今日产量失败");
+        }
+    };
 
-    let output_i64: i64 = output
-        .and_then(|v| v.to_string().parse::<f64>().ok())
-        .map(|v| v.round() as i64)
-        .unwrap_or(0);
-
-    ApiResponse::success(
-        serde_json::json!({ "output": output_i64 }),
-        "获取今日产量成功",
-    )
+    ApiResponse::success(serde_json::json!({ "output": output }), "获取今日产量成功")
 }
 
 #[utoipa::path(
@@ -285,8 +349,10 @@ pub async fn list_work_reports(
         return e;
     }
 
-    let page = query.page.unwrap_or(1) as i64;
-    let page_size = query.page_size.unwrap_or(10) as i64;
+    // page=0 或负数会让 offset 变负，PostgreSQL 直接抛 "OFFSET must not be negative" → 500；
+    // page_size 无上限则可被拉成全表扫描。
+    let page = query.page.unwrap_or(1).max(1) as i64;
+    let page_size = query.page_size.unwrap_or(10).clamp(1, 200) as i64;
     let offset = (page - 1) * page_size;
 
     // 租户作用域读：work_reports 受 RLS 保护，裸 pool 无 app.tenant_id GUC 会返回 0 行。
@@ -315,11 +381,18 @@ pub async fn list_work_reports(
         }
         _ => None,
     };
-    let search: Option<String> = query.search.map(|s| format!("%{}%", s));
+    let search: Option<String> = query
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("%{}%", s));
 
     macro_rules! wr_where {
         () => {
+            // deleted_at 谓词原先缺失：软删的报工仍会出现在列表与总数里。
             " WHERE wr.tenant_id = $1::uuid \
+             AND wr.deleted_at IS NULL \
              AND ($2::text IS NULL OR wr.status = $2::text) \
              AND ($3::text IS NULL OR wr.report_no ILIKE $3::text \
                              OR wr.reporter_name ILIKE $3::text \
@@ -382,7 +455,12 @@ pub async fn list_work_reports(
     let reports: Vec<WorkReportResponse> = rows
         .into_iter()
         .map(|r| WorkReportResponse {
-            id: r.try_get::<Uuid, _>("id").unwrap_or_default().to_string(),
+            id: r
+                .try_get::<Option<Uuid>, _>("id")
+                .ok()
+                .flatten()
+                .map(|u| u.to_string())
+                .unwrap_or_default(),
             report_no: r
                 .try_get::<Option<String>, _>("report_no")
                 .ok()
@@ -418,10 +496,12 @@ pub async fn list_work_reports(
                 .flatten()
                 .unwrap_or_default(),
             report_date: r
-                .try_get::<Option<NaiveDate>, _>("report_date")
+                // report_date 列是 timestamp with time zone（见 20261007000004 自愈迁移），
+                // 原实现按 NaiveDate 解码必然类型不匹配，被 .ok() 吞掉后列表里的报工日期恒为空串。
+                .try_get::<Option<DateTime<Utc>>, _>("report_date")
                 .ok()
                 .flatten()
-                .map(|d| d.to_string())
+                .map(|d| d.date_naive().to_string())
                 .unwrap_or_default(),
             shift: r.try_get::<Option<String>, _>("shift").ok().flatten(),
             output_quantity: big_decimal_to_f64(
@@ -523,7 +603,7 @@ pub async fn get_work_report(
         }
     };
 
-    let result = sqlx::query!(
+    let result = sqlx::query_as::<_, WorkReportRow>(
         r#"
         SELECT
             wr.id, wr.report_no, wr.work_order_id, wr.work_order_no,
@@ -534,9 +614,12 @@ pub async fn get_work_report(
             wr.created_at, wr.updated_at
         FROM mes.work_reports wr
         WHERE wr.id = $1
+          AND wr.tenant_id = $2::uuid
+          AND wr.deleted_at IS NULL
         "#,
-        uuid,
     )
+    .bind(uuid)
+    .bind(get_tenant_id(&claims))
     .fetch_one(&mut scope)
     .await;
 
@@ -552,14 +635,17 @@ pub async fn get_work_report(
                 work_station_id: r.work_station_id.map(|u| u.to_string()),
                 work_station_name: r.work_station_name,
                 reporter_name: r.reporter_name.unwrap_or_default(),
-                report_date: r.report_date.map(|d| d.to_string()).unwrap_or_default(),
+                report_date: r
+                    .report_date
+                    .map(|d| d.date_naive().to_string())
+                    .unwrap_or_default(),
                 shift: r.shift,
                 output_quantity: big_decimal_to_f64(r.output_quantity),
                 defect_quantity: big_decimal_to_f64(r.defect_quantity),
                 labor_hours: big_decimal_to_f64(r.labor_hours),
                 remark: r.remark,
                 status: r.status.unwrap_or_default(),
-                approved_by: r.approved_by.map(|u| u.to_string()),
+                approved_by: r.approved_by,
                 approved_at: opt_datetime_to_string(r.approved_at),
                 approval_remark: r.approval_remark,
                 created_at: naive_to_utc(r.created_at),
@@ -600,20 +686,27 @@ pub async fn create_work_report(
         Err(resp) => return resp,
     };
 
-    let work_order_id = body
-        .work_order_id
-        .as_ref()
-        .and_then(|id| Uuid::parse_str(id).ok());
-    let order_id = body
-        .order_id
-        .as_ref()
-        .and_then(|id| Uuid::parse_str(id).ok());
-    let work_station_id = body
-        .work_station_id
-        .as_ref()
-        .and_then(|id| Uuid::parse_str(id).ok());
+    // 三个外键严格解析：原实现对非法 UUID 一律静默变 NULL，
+    // 前端传错 id 时接口照样 200，报工落库后却与工单/工位「失联」。
+    let work_order_id = match parse_optional_uuid(body.work_order_id.as_deref(), "工单 ID") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let order_id = match parse_optional_uuid(body.order_id.as_deref(), "订单 ID") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let work_station_id = match parse_optional_uuid(body.work_station_id.as_deref(), "工位 ID") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
 
-    let report_date = match parse_report_date(&body.report_date) {
+    let reporter_name = body.reporter_name.trim().to_string();
+    if reporter_name.is_empty() {
+        return ApiResponse::bad_request("报工人不能为空");
+    }
+
+    let report_date = match parse_report_date(body.report_date.trim()) {
         Ok(d) => d,
         Err(e) => {
             return ApiResponse::from(e);
@@ -624,15 +717,18 @@ pub async fn create_work_report(
         Utc,
     );
 
-    let output_quantity = body
-        .output_quantity
-        .and_then(|v| BigDecimal::from_str(&v.to_string()).ok());
-    let defect_quantity = body
-        .defect_quantity
-        .and_then(|v| BigDecimal::from_str(&v.to_string()).ok());
-    let labor_hours = body
-        .labor_hours
-        .and_then(|v| BigDecimal::from_str(&v.to_string()).ok());
+    let output_quantity = match parse_quantity(body.output_quantity, "报工数量") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let defect_quantity = match parse_quantity(body.defect_quantity, "不良数量") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let labor_hours = match parse_quantity(body.labor_hours, "工时") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
 
     let report_no = generate_report_no();
 
@@ -674,12 +770,27 @@ pub async fn create_work_report(
     )
     .bind(report_no)
     .bind(work_order_id)
-    .bind(body.work_order_no)
+    .bind(
+        body.work_order_no
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty()),
+    )
     .bind(order_id)
-    .bind(body.order_no)
+    .bind(
+        body.order_no
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty()),
+    )
     .bind(work_station_id)
-    .bind(body.work_station_name)
-    .bind(body.reporter_name)
+    .bind(
+        body.work_station_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty()),
+    )
+    .bind(&reporter_name)
     .bind(report_date)
     .bind(body.shift)
     .bind(output_quantity)
@@ -697,9 +808,11 @@ pub async fn create_work_report(
             // 既多占一条连接，也与请求上下文脱节；改为一并复用当前事务，spawn 内只发事件。
             let erp_order_id: Option<Uuid> = match r.work_order_id {
                 Some(mes_order_id) => sqlx::query_scalar::<_, Option<Uuid>>(
-                    "SELECT source_order_id FROM mes.production_orders WHERE id = $1",
+                    "SELECT source_order_id FROM mes.production_orders \
+                     WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL",
                 )
                 .bind(mes_order_id)
+                .bind(tenant_id)
                 .fetch_optional(&mut scope)
                 .await
                 .ok()
@@ -770,7 +883,7 @@ pub async fn create_work_report(
                     labor_hours: big_decimal_to_f64(r.labor_hours),
                     remark: r.remark,
                     status: r.status.unwrap_or_default(),
-                    approved_by: r.approved_by.map(|u| u.to_string()),
+                    approved_by: r.approved_by,
                     approved_at: opt_datetime_to_string(r.approved_at),
                     approval_remark: r.approval_remark,
                     created_at: naive_to_utc(r.created_at),
@@ -788,7 +901,7 @@ pub async fn create_work_report(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["mes:update"])),
+    security(("BearerAuth" = ["mes:write"])),
     path = "/api/mes/work-reports/{id}",
     tag = "WorkReport",
     params(
@@ -818,39 +931,42 @@ pub async fn update_work_report(
         }
     };
 
-    let work_order_id = body
-        .work_order_id
-        .as_ref()
-        .and_then(|id| Uuid::parse_str(id).ok());
-    let order_id = body
-        .order_id
-        .as_ref()
-        .and_then(|id| Uuid::parse_str(id).ok());
-    let work_station_id = body
-        .work_station_id
-        .as_ref()
-        .and_then(|id| Uuid::parse_str(id).ok());
+    let work_order_id = match parse_optional_uuid(body.work_order_id.as_deref(), "工单 ID") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let order_id = match parse_optional_uuid(body.order_id.as_deref(), "订单 ID") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let work_station_id = match parse_optional_uuid(body.work_station_id.as_deref(), "工位 ID") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
 
-    let report_date = match body.report_date.as_ref() {
-        Some(s) => match parse_report_date(s) {
+    let report_date = match body.report_date.as_deref().map(str::trim) {
+        Some(s) if !s.is_empty() => match parse_report_date(s) {
             Ok(d) => Some(DateTime::<Utc>::from_naive_utc_and_offset(
                 chrono::NaiveDateTime::new(d, chrono::NaiveTime::MIN),
                 Utc,
             )),
             Err(e) => return ApiResponse::from(e),
         },
-        None => None,
+        _ => None,
     };
 
-    let output_quantity = body
-        .output_quantity
-        .and_then(|v| BigDecimal::from_str(&v.to_string()).ok());
-    let defect_quantity = body
-        .defect_quantity
-        .and_then(|v| BigDecimal::from_str(&v.to_string()).ok());
-    let labor_hours = body
-        .labor_hours
-        .and_then(|v| BigDecimal::from_str(&v.to_string()).ok());
+    let output_quantity = match parse_quantity(body.output_quantity, "报工数量") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let defect_quantity = match parse_quantity(body.defect_quantity, "不良数量") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let labor_hours = match parse_quantity(body.labor_hours, "工时") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
 
     let tenant_id = match crate::shared::permission::require_write_tenant(&claims) {
         Ok(t) => t,
@@ -941,12 +1057,32 @@ pub async fn update_work_report(
         "#,
     )
     .bind(work_order_id)
-    .bind(body.work_order_no)
+    .bind(
+        body.work_order_no
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty()),
+    )
     .bind(order_id)
-    .bind(body.order_no)
+    .bind(
+        body.order_no
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty()),
+    )
     .bind(work_station_id)
-    .bind(body.work_station_name)
-    .bind(body.reporter_name)
+    .bind(
+        body.work_station_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty()),
+    )
+    .bind(
+        body.reporter_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty()),
+    )
     .bind(report_date)
     .bind(body.shift)
     .bind(output_quantity)
@@ -984,7 +1120,7 @@ pub async fn update_work_report(
                     labor_hours: big_decimal_to_f64(r.labor_hours),
                     remark: r.remark,
                     status: r.status.unwrap_or_default(),
-                    approved_by: r.approved_by.map(|u| u.to_string()),
+                    approved_by: r.approved_by,
                     approved_at: opt_datetime_to_string(r.approved_at),
                     approval_remark: r.approval_remark,
                     created_at: naive_to_utc(r.created_at),
@@ -1003,7 +1139,7 @@ pub async fn update_work_report(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["mes:delete"])),
+    security(("BearerAuth" = ["mes:write"])),
     path = "/api/mes/work-reports/{id}",
     tag = "WorkReport",
     params(
@@ -1084,7 +1220,7 @@ pub async fn delete_work_report(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["mes:update"])),
+    security(("BearerAuth" = ["mes:write"])),
     path = "/api/mes/work-reports/{id}/approve",
     tag = "WorkReport",
     params(
@@ -1118,6 +1254,7 @@ pub async fn approve_work_report(
     };
 
     let approver = claims.user_id().ok();
+    let approver_str = approver.map(|u| u.to_string());
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -1133,12 +1270,16 @@ pub async fn approve_work_report(
         }
     };
 
+    // approved_by 列在自愈迁移里是 character varying(128)（20261007000004），
+    // 原写法 `approved_by = $1::uuid` 会报
+    // "column approved_by is of type character varying but expression is of type uuid"，
+    // 审批通过接口因此必然 500。改为按文本绑定。
     let result = sqlx::query_as::<_, WorkReportRow>(
         r#"
         UPDATE mes.work_reports
         SET
             status = $4,
-            approved_by = $1::uuid,
+            approved_by = $1::text,
             approved_at = NOW(),
             updated_at = NOW()
         WHERE id = $2
@@ -1154,7 +1295,7 @@ pub async fn approve_work_report(
             created_at, updated_at
         "#,
     )
-    .bind(approver)
+    .bind(approver_str.as_deref())
     .bind(uuid)
     .bind(tenant_id)
     .bind(WorkReportStatus::Approved.as_db_str())
@@ -1185,7 +1326,7 @@ pub async fn approve_work_report(
                     labor_hours: big_decimal_to_f64(r.labor_hours),
                     remark: r.remark,
                     status: r.status.unwrap_or_default(),
-                    approved_by: r.approved_by.map(|u| u.to_string()),
+                    approved_by: r.approved_by,
                     approved_at: opt_datetime_to_string(r.approved_at),
                     approval_remark: r.approval_remark,
                     created_at: naive_to_utc(r.created_at),
@@ -1204,7 +1345,7 @@ pub async fn approve_work_report(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["mes:update"])),
+    security(("BearerAuth" = ["mes:write"])),
     path = "/api/mes/work-reports/{id}/reject",
     tag = "WorkReport",
     params(
@@ -1240,6 +1381,7 @@ pub async fn reject_work_report(
     };
 
     let approver = claims.user_id().ok();
+    let approver_str = approver.map(|u| u.to_string());
     let remark = body.remark.unwrap_or_default();
 
     let mut guard = txn_arc.lock().await;
@@ -1261,7 +1403,7 @@ pub async fn reject_work_report(
         UPDATE mes.work_reports
         SET
             status = $5,
-            approved_by = $1::uuid,
+            approved_by = $1::text,
             approval_remark = $2,
             updated_at = NOW()
         WHERE id = $3
@@ -1277,7 +1419,7 @@ pub async fn reject_work_report(
             created_at, updated_at
         "#,
     )
-    .bind(approver)
+    .bind(approver_str.as_deref())
     .bind(remark)
     .bind(uuid)
     .bind(tenant_id)
@@ -1309,7 +1451,7 @@ pub async fn reject_work_report(
                     labor_hours: big_decimal_to_f64(r.labor_hours),
                     remark: r.remark,
                     status: r.status.unwrap_or_default(),
-                    approved_by: r.approved_by.map(|u| u.to_string()),
+                    approved_by: r.approved_by,
                     approved_at: opt_datetime_to_string(r.approved_at),
                     approval_remark: r.approval_remark,
                     created_at: naive_to_utc(r.created_at),
@@ -1346,7 +1488,7 @@ pub struct ReworkApprovalDecisionRequest {
 /// 发起返工审批（rejected→reworking）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["mes:write"])),
+    security(("BearerAuth" = ["mes:approve"])),
     path = "/api/mes/work-reports/{id}/approval/start",
     tag = "WorkReport",
     params(
@@ -1372,7 +1514,11 @@ pub async fn start_rework_approval(
         Ok(uid) => uid,
         Err(_) => return ApiResponse::unauthorized("无效的用户身份"),
     };
-    let record_id = Uuid::parse_str(&id).unwrap_or_default();
+    // 非法 id 早退 400：nil 会让审批行与审计日志挂到不存在的报工上。
+    let record_id = match Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的工报ID"),
+    };
     let approval_id = match create_approval_and_log_db(
         &state.db,
         "work_report",
@@ -1389,13 +1535,37 @@ pub async fn start_rework_approval(
             return ApiResponse::server_error("发起审批失败");
         }
     };
+    // 发起原因原先只是接进请求体后被 `#[allow(unused_variables)]` 掩盖，
+    // 没有落任何地方 —— 审计链上看不出「为什么发起返工」。补一条带 reason 的审计。
+    let reason = req.reason.trim();
+    if !reason.is_empty() {
+        let approver_str = approver_id.to_string();
+        let svc = topems_shared_db::AuditLogService::from_db(state.db.clone());
+        if let Err(e) = svc
+            .log_operation(
+                "rework_start",
+                "work_report",
+                Some(record_id),
+                Some(&approver_str),
+                Some(serde_json::json!({
+                    "approval_id": approval_id.to_string(),
+                    "reason": reason,
+                })),
+                "success",
+                None,
+            )
+            .await
+        {
+            tracing::error!("记录返工发起审计失败: {}", e);
+        }
+    }
     ApiResponse::success(build_start_response(approval_id), "返工审批已发起")
 }
 
 /// 返工审批通过
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["mes:write"])),
+    security(("BearerAuth" = ["mes:approve"])),
     path = "/api/mes/work-reports/{id}/approval/approve",
     tag = "WorkReport",
     params(
@@ -1417,10 +1587,16 @@ pub async fn approve_rework(
         return e;
     }
     // 校验 approval_id 与版本，执行 rejected→reworking 转换并写入 audit log
-    let record_id = Uuid::parse_str(&id).unwrap_or_default();
+    // 非法 id 早退 400：nil 会让审批行与审计日志挂到不存在的报工上。
+    let record_id = match Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的工报ID"),
+    };
     if let Err(e) = execute_transition_and_log_db(
         &state.db,
-        Some("work_reports"),
+        // 原值为 Some("work_reports")：缺 schema 前缀，而本 handler 不经过请求级
+        // search_path 作用域，`UPDATE work_reports` 会报 relation does not exist。
+        Some("mes.work_reports"),
         "work_report",
         record_id,
         req.approval_id,
@@ -1438,7 +1614,7 @@ pub async fn approve_rework(
 /// 返工审批驳回
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["mes:write"])),
+    security(("BearerAuth" = ["mes:approve"])),
     path = "/api/mes/work-reports/{id}/approval/reject",
     tag = "WorkReport",
     params(
@@ -1460,7 +1636,11 @@ pub async fn reject_rework(
         return e;
     }
     // 校验 approval_id 与版本，记录驳回并写入 audit log
-    let record_id = Uuid::parse_str(&id).unwrap_or_default();
+    // 非法 id 早退 400：nil 会让审批行与审计日志挂到不存在的报工上。
+    let record_id = match Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的工报ID"),
+    };
     if let Err(e) = reject_and_log_db(
         &state.db,
         "work_report",
@@ -1604,14 +1784,46 @@ mod tests {
 
     #[test]
     fn generate_report_no_length() {
-        // "WR" + YYYYMMDDHHMMSS(14) = 16
-        assert_eq!(generate_report_no().len(), 16);
+        // "WR" + YYYYMMDDHHMMSS(14) + 随机后缀(4) = 20
+        assert_eq!(generate_report_no().len(), 20);
     }
 
     #[test]
     fn generate_report_no_has_digits_only_after_prefix() {
         let no = generate_report_no();
-        let digits = &no[2..];
-        assert!(digits.chars().all(|c| c.is_ascii_digit()));
+        assert!(no.starts_with("WR"));
+        assert_eq!(no.len(), 20, "WR + 14 位时间戳 + 4 位随机后缀，got {}", no);
+        assert!(no[2..].chars().all(|c| c.is_ascii_alphanumeric()));
+    }
+
+    #[test]
+    fn generate_report_no_does_not_collide_in_same_second() {
+        // 秒级时间戳在并发下必撞号，加了随机后缀后同一进程内连续生成也应不同
+        let a = generate_report_no();
+        let b = generate_report_no();
+        assert_ne!(a, b, "同一秒内生成的报工号不应相同: {} / {}", a, b);
+    }
+
+    // ---- parse_optional_uuid / parse_quantity ----
+    #[test]
+    fn optional_uuid_rejects_invalid_instead_of_nulling() {
+        assert_eq!(parse_optional_uuid(None, "工单 ID"), Ok(None));
+        assert_eq!(parse_optional_uuid(Some("  "), "工单 ID"), Ok(None));
+        assert!(
+            parse_optional_uuid(Some("3f2504e0-4f89-11d3-9a0c-0305e82c3301"), "工单 ID")
+                .unwrap_or_else(|e| panic!("{e}"))
+                .is_some()
+        );
+        assert!(parse_optional_uuid(Some("not-a-uuid"), "工单 ID").is_err());
+    }
+
+    #[test]
+    fn quantity_rejects_negative_and_non_finite() {
+        assert_eq!(parse_quantity(None, "报工数量"), Ok(None));
+        assert!(parse_quantity(Some(0.0), "报工数量").is_ok());
+        assert!(parse_quantity(Some(-1.0), "报工数量").is_err());
+        assert!(parse_quantity(Some(f64::NAN), "报工数量").is_err());
+        assert!(parse_quantity(Some(f64::INFINITY), "报工数量").is_err());
+        assert!(parse_quantity(Some(2_000_000_000.0), "报工数量").is_err());
     }
 }

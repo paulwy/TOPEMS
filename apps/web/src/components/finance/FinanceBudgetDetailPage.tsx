@@ -251,13 +251,17 @@ const FinanceBudgetDetailPage: React.FC = () => {
           }}
         >
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {t('finance.finance_budget_detail_page.k1')}
             </InputLabel>
             <Typography sx={{ mt: 0.5 }}>{getBudgetTypeName(budget.type)}</Typography>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {t('finance.finance_budget_detail_page.k2')}
             </InputLabel>
             <Typography sx={{ mt: 0.5 }}>
@@ -265,13 +269,17 @@ const FinanceBudgetDetailPage: React.FC = () => {
             </Typography>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {t('finance.finance_budget_detail_page.k3')}
             </InputLabel>
             <Typography sx={{ mt: 0.5 }}>{budget.department}</Typography>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {t('finance.finance_budget_detail_page.k4')}
             </InputLabel>
             <Box sx={{ mt: 0.5 }}>
@@ -283,14 +291,16 @@ const FinanceBudgetDetailPage: React.FC = () => {
             </Box>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {t('finance.finance_budget_detail_page.id_5')}
             </InputLabel>
             <Typography
               sx={{
                 mt: 0.5,
                 fontFamily: 'monospace',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {budget.id.substring(0, 8)}...

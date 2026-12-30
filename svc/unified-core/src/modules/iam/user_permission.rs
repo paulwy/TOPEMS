@@ -282,7 +282,15 @@ pub async fn update_user_permissions(
 
     // 添加新的角色关联
     for role_id in &role_ids {
-        let role_uuid = Uuid::parse_str(role_id).unwrap_or_default();
+        let role_uuid = match Uuid::parse_str(role_id) {
+            Ok(v) => v,
+            // L244 已对全部 role_ids 做过格式校验，走到这里说明前置校验被改动过：
+            // 跳过而不是写 nil，避免把关联挂到全零角色上。
+            Err(_) => {
+                tracing::warn!(role_id = %role_id, "角色 id 非法，跳过关联写入");
+                continue;
+            }
+        };
         if let Err(e) = sqlx::query(
             "INSERT INTO public.core_user_roles (user_id, role_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
         )

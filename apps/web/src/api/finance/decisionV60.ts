@@ -38,7 +38,7 @@ export interface AlertV60 {
   id: string;
   rule_id: string;
   metric_name: string;
-  current_value: number;
+  current_value: number | string;
   threshold: number;
   severity: string;
   status: string;

@@ -65,8 +65,8 @@ pub struct FixedAsset {
     pub asset_category: Option<String>,
     pub purchase_date: Option<NaiveDate>,
     pub original_value: f64,
-    pub accumulated_depreciation: f64,
-    pub net_value: f64,
+    pub accumulated_depreciation: Option<f64>,
+    pub net_value: Option<f64>,
     pub salvage_value: f64,
     pub expected_life: i32,
     pub monthly_depreciation: f64,
@@ -306,7 +306,8 @@ pub async fn list_fixed_assets(
         "erp",
         r#"
         SELECT id, asset_code, asset_name, asset_type, asset_category, purchase_date,
-               original_value, accumulated_depreciation, net_value::float8 AS net_value,
+               original_value,
+               accumulated_depreciation::float8 AS accumulated_depreciation, net_value::float8 AS net_value,
                COALESCE(salvage_value, 0)::float8 AS salvage_value, expected_life,
                CASE WHEN useful_life_months > 0
                     THEN (original_value / useful_life_months::double precision)
@@ -512,7 +513,8 @@ pub async fn create_fixed_asset(
                department_id, location, status, created_at, updated_at, tenant_id)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
         RETURNING id, asset_code, asset_name, asset_type, asset_category, purchase_date,
-                  original_value, accumulated_depreciation, net_value::float8 AS net_value,
+                  original_value,
+                  accumulated_depreciation::float8 AS accumulated_depreciation, net_value::float8 AS net_value,
                   COALESCE(salvage_value, 0)::float8 AS salvage_value, expected_life,
                   CASE WHEN useful_life_months > 0
                        THEN (original_value / useful_life_months::double precision)
@@ -623,7 +625,8 @@ pub async fn get_fixed_asset(
         "erp",
         r#"
         SELECT id, asset_code, asset_name, asset_type, asset_category, purchase_date,
-               original_value, accumulated_depreciation, net_value::float8 AS net_value,
+               original_value,
+               accumulated_depreciation::float8 AS accumulated_depreciation, net_value::float8 AS net_value,
                COALESCE(salvage_value, 0)::float8 AS salvage_value, expected_life,
                CASE WHEN useful_life_months > 0
                     THEN (original_value / useful_life_months::double precision)
@@ -676,7 +679,8 @@ pub async fn update_fixed_asset(
         "erp",
         r#"
         SELECT id, asset_code, asset_name, asset_type, asset_category, purchase_date,
-               original_value, accumulated_depreciation, net_value::float8 AS net_value,
+               original_value,
+               accumulated_depreciation::float8 AS accumulated_depreciation, net_value::float8 AS net_value,
                COALESCE(salvage_value, 0)::float8 AS salvage_value, expected_life,
                CASE WHEN useful_life_months > 0
                     THEN (original_value / useful_life_months::double precision)
@@ -763,7 +767,8 @@ pub async fn update_fixed_asset(
 
     let accumulated_depreciation = req
         .accumulated_depreciation
-        .unwrap_or(existing.accumulated_depreciation);
+        .or(existing.accumulated_depreciation)
+        .unwrap_or(0.0);
     if !accumulated_depreciation.is_finite() || accumulated_depreciation < 0.0 {
         return ApiResponse::from(TopemsError::ValidationFailed(
             "累计折旧不能为负".to_string(),
@@ -1191,7 +1196,10 @@ pub async fn depreciate_assets(
             skipped_count += 1;
             continue;
         }
-        if is_fully_depreciated(asset.original_value, asset.accumulated_depreciation) {
+        if is_fully_depreciated(
+            asset.original_value,
+            asset.accumulated_depreciation.unwrap_or(0.0),
+        ) {
             skipped_fully_depreciated += 1;
             continue;
         }
@@ -1206,7 +1214,7 @@ pub async fn depreciate_assets(
 
         let calc = match compute_depreciation_step(
             asset.original_value,
-            asset.accumulated_depreciation,
+            asset.accumulated_depreciation.unwrap_or(0.0),
             asset.useful_life_months,
         ) {
             Some(c) => c,

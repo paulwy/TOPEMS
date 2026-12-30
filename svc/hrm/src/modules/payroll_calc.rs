@@ -2,7 +2,7 @@
 //! 参考：国税发〔2018〕164 号《个人所得税法》
 //! 21.75 天/月、8 小时/日为国标折算系数（劳社部发〔2008〕3 号）
 
-use bigdecimal::{BigDecimal, ToPrimitive};
+use bigdecimal::BigDecimal;
 use chrono::{DateTime, Utc};
 use std::str::FromStr;
 
@@ -22,6 +22,23 @@ pub const ANNUAL_TAX_BRACKETS: [(i64, u32, i64); 7] = [
     (420000, 30, 52920),
     (660000, 35, 85920),
     (960000, 45, 181920),
+];
+
+/// 7 级累进税率表（**月度**换算：年度档位 ÷ 12，速算扣除数 ÷ 12）
+///
+/// 单月发放、不累计预扣时（`payroll_amounts_from_gross`）必须用这张表：
+/// 直接拿月度应纳税所得额去套年度档位，会把月应税 10000 算成 3% 档（300 元），
+/// 正确的是 10% 档减 210 = 790 元；超过 36000 的月薪则整档落到「速算扣除数大于税额」，
+/// 税额被 max(0) 抹成 0，等于整月不缴税。
+/// (月度应纳税所得额下界元, 税率%, 速算扣除数元)
+pub const MONTHLY_TAX_BRACKETS: [(i64, u32, i64); 7] = [
+    (0, 3, 0),
+    (3000, 10, 210),
+    (12000, 20, 1410),
+    (25000, 25, 2660),
+    (35000, 30, 4410),
+    (55000, 35, 7160),
+    (80000, 45, 15160),
 ];
 
 /// 工作日折算系数（劳社部发〔2008〕3 号）
@@ -131,24 +148,38 @@ pub fn attendance_deduction(
     total
 }
 
-/// 累进税额计算（基于速算扣除数）
-/// 输入：应纳税所得额（元），返回：税额（元）
+/// 累进税额计算（基于速算扣除数，**年度**档位表）
+/// 输入：年度应纳税所得额（元），返回：年度税额（元）
+///
+/// 单月发放的税额请用 [`monthly_progressive_tax`]，不要直接传月度应税所得。
 pub fn progressive_tax(taxable_income: &BigDecimal) -> BigDecimal {
-    let income_i64 = taxable_income.to_i64().unwrap_or(0);
-    if income_i64 <= 0 {
-        return BigDecimal::from(0);
+    tax_of_brackets(taxable_income, &ANNUAL_TAX_BRACKETS)
+}
+
+/// 单月发放口径的个税：用月度档位表直接算月度应纳税所得额
+/// （等价于「年度应纳税所得额套年度表后 ÷ 12」的月度换算）。
+pub fn monthly_progressive_tax(monthly_taxable_income: &BigDecimal) -> BigDecimal {
+    tax_of_brackets(monthly_taxable_income, &MONTHLY_TAX_BRACKETS)
+}
+
+/// 通用档位计算：档位判断用 BigDecimal 精确比较
+/// （先 `to_i64()` 截断会让 36000.99 落进 3% 档，临界点附近少征一档）
+fn tax_of_brackets(taxable_income: &BigDecimal, brackets: &[(i64, u32, i64)]) -> BigDecimal {
+    let zero = BigDecimal::from(0);
+    if *taxable_income <= zero {
+        return zero;
     }
 
-    // 找到对应档位
-    for (lower, rate, deduction) in ANNUAL_TAX_BRACKETS.iter().rev() {
-        if income_i64 > *lower {
+    for (lower, rate, deduction) in brackets.iter().rev() {
+        let lower_bd = BigDecimal::from(*lower);
+        if *taxable_income > lower_bd {
             let rate_bd = BigDecimal::from(*rate) / BigDecimal::from(100);
             let deduction_bd = BigDecimal::from(*deduction);
             let tax = (taxable_income * &rate_bd) - deduction_bd;
-            return tax.max(BigDecimal::from(0));
+            return tax.max(zero);
         }
     }
-    BigDecimal::from(0)
+    zero
 }
 
 /// 累计预扣预缴个税计算
@@ -327,8 +358,8 @@ pub fn calculate_monthly_payroll(input: &PayrollInput) -> PayrollResult {
         &input.special_deductions,
     );
 
-    // 个税（单月简化版，非累计预扣）
-    let tax = progressive_tax(&taxable);
+    // 个税（单月简化版，非累计预扣）：必须用月度档位表
+    let tax = monthly_progressive_tax(&taxable);
 
     // 实发 = 应发 - 社保个人 - 考勤扣款 - 个税
     let net = &gross - &insurance.total_personal - &deduction - &tax;
@@ -375,7 +406,7 @@ pub fn payroll_amounts_from_gross(monthly_gross: &BigDecimal) -> PayrollItemAmou
 
     let insurance = calculate_insurance(&gross, &InsuranceConfig::default());
     let taxable = monthly_taxable_income(&gross, &insurance.total_personal, &zero, &zero);
-    let taxes = progressive_tax(&taxable);
+    let taxes = monthly_progressive_tax(&taxable);
     let deductions = insurance.total_personal;
     let net = (&gross - &deductions - &taxes).max(zero);
 
@@ -515,16 +546,34 @@ pub struct PayrollVoucherSummary<'a> {
     pub total_gross: &'a BigDecimal,
     pub total_tax: &'a BigDecimal,
     pub total_social_security: &'a BigDecimal,
+    /// 个人公积金部分（与社保分开挂账，不能并进社保科目）
+    pub total_housing_fund: &'a BigDecimal,
     pub net_salary: &'a BigDecimal,
 }
 
-/// 构造标准薪资凭证的 4 条分录：
-///   1. 借：工资           （gross）
-///   2. 贷：银行存款-基本户 （net）
-///   3. 贷：应交个税        （tax）
-///   4. 贷：其他应付款-社保 （social）
+/// 社保个人部分占「社保+公积金个人合计」的默认比重：默认 (8%+2%+0.5%)/22.5% ≈ 0.466667。
 ///
-/// 通过借贷合计平衡校验，保证任一情况下 sum(debit) == sum(credit)
+/// 只用于把 `payroll_items.deductions` 这个合计数还原成社保/公积金两笔应付款；
+/// 比例取自计算引擎同一套 `InsuranceConfig::default()`，不做硬编码 80/20。
+pub fn default_social_security_ratio() -> BigDecimal {
+    let cfg = InsuranceConfig::default();
+    let social = &cfg.pension_personal + &cfg.medical_personal + &cfg.unemployment_personal;
+    let total = &social + &cfg.housing_fund_personal;
+    if total <= BigDecimal::from(0) {
+        return BigDecimal::from(1);
+    }
+    (&social / &total).round(6)
+}
+
+/// 构造标准薪资凭证的 5 条分录：
+///   1. 借：工资             （gross）
+///   2. 贷：银行存款-基本户   （net = gross - tax - social - housing）
+///   3. 贷：应交个税          （tax）
+///   4. 贷：其他应付款-社保   （social）
+///   5. 贷：其他应付款-公积金 （housing）
+///
+/// 通过借贷合计平衡校验，保证任一情况下 sum(debit) == sum(credit)。
+/// net 由 gross 减去各贷方倒推，与 `payroll_items.net_amount`（gross - 扣款 - 个税）同口径。
 pub fn build_payroll_voucher_entries(summary: &PayrollVoucherSummary<'_>) -> Vec<VoucherEntry> {
     let zero = BigDecimal::from(0);
     let max_owned = |a: &BigDecimal, b: &BigDecimal| -> BigDecimal {
@@ -537,17 +586,17 @@ pub fn build_payroll_voucher_entries(summary: &PayrollVoucherSummary<'_>) -> Vec
     let gross = max_owned(summary.total_gross, &zero);
     let tax = max_owned(summary.total_tax, &zero);
     let social = max_owned(summary.total_social_security, &zero);
+    let housing = max_owned(summary.total_housing_fund, &zero);
     let net_raw = max_owned(summary.net_salary, &zero);
 
-    // 借贷平衡：若 sum(credit) != gross，则调整 net 使 credit 合计 = gross
-    // 钳制后的 net 为非负
-    let credit_sum_ex_net = &tax + &social;
+    // 借贷平衡：net = gross - (tax + social + housing)，钳制后非负
+    let credit_sum_ex_net = &tax + &social + &housing;
     let expected_net = if gross >= credit_sum_ex_net {
         gross.clone() - credit_sum_ex_net
     } else {
         zero.clone()
     };
-    // 若调用方提供的 net 偏离，优先用期望净工资保持借贷平衡
+    // 以平衡后的净额入账；调用方口径若与之一致（正常情况）则两者相等
     let net = expected_net;
 
     let _ = net_raw; // 保留入参兼容（钳制有效，但平衡优先级更高）
@@ -578,8 +627,15 @@ pub fn build_payroll_voucher_entries(summary: &PayrollVoucherSummary<'_>) -> Vec
             line: 4,
             subject_code: "224101",
             subject_name: "其他应付款-社保",
-            debit: zero,
+            debit: zero.clone(),
             credit: social,
+        },
+        VoucherEntry {
+            line: 5,
+            subject_code: "224102",
+            subject_name: "其他应付款-住房公积金",
+            debit: zero,
+            credit: housing,
         },
     ]
 }
@@ -587,6 +643,7 @@ pub fn build_payroll_voucher_entries(summary: &PayrollVoucherSummary<'_>) -> Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bigdecimal::ToPrimitive;
 
     fn bd(s: &str) -> BigDecimal {
         BigDecimal::from_str(s).unwrap()
@@ -719,6 +776,26 @@ mod tests {
     #[test]
     fn test_progressive_tax_negative_returns_zero() {
         assert_eq!(progressive_tax(&bd("-100")), BigDecimal::from(0));
+    }
+
+    #[test]
+    fn test_monthly_progressive_tax_uses_monthly_brackets() {
+        // 月度应税 10000：10% 档 - 210 = 790（用年度档位会算成 3% 档 300）
+        let f = monthly_progressive_tax(&bd("10000")).to_f64().unwrap();
+        assert!((f - 790.0).abs() < 0.01);
+        // 月度应税 20000：20% 档 - 1410 = 2590（用年度档位会算成负数被抹成 0）
+        let f = monthly_progressive_tax(&bd("20000")).to_f64().unwrap();
+        assert!((f - 2590.0).abs() < 0.01);
+        // 月度应税 3000 及以下仍是 3%
+        let f = monthly_progressive_tax(&bd("2750")).to_f64().unwrap();
+        assert!((f - 82.5).abs() < 0.01);
+    }
+
+    #[test]
+    fn test_monthly_progressive_tax_boundary_not_truncated() {
+        // 3000.99 应落 10% 档（截断成 3000 会少征一档）
+        let f = monthly_progressive_tax(&bd("3000.99")).to_f64().unwrap();
+        assert!((f - 90.099).abs() < 0.01, "got {f}");
     }
 
     // ========== 月度应纳税所得额 ==========
@@ -1060,19 +1137,21 @@ mod tests {
     }
 
     #[test]
-    fn test_voucher_entries_has_four_lines() {
+    fn test_voucher_entries_has_five_lines() {
         let g = bd_ref("100000");
         let t = bd_ref("5000");
         let s = bd_ref("20000");
+        let h = bd_ref("0");
         let n = bd_ref("75000");
         let summary = PayrollVoucherSummary {
             total_gross: &g,
             total_tax: &t,
             total_social_security: &s,
+            total_housing_fund: &h,
             net_salary: &n,
         };
         let entries = build_payroll_voucher_entries(&summary);
-        assert_eq!(entries.len(), 4);
+        assert_eq!(entries.len(), 5);
     }
 
     #[test]
@@ -1083,10 +1162,12 @@ mod tests {
         let s = bd_ref("80000");
         let n = bd_ref("395000");
         // 校验测试数据本身正确：500000 = 395000 + 25000 + 80000
+        let h = bd_ref("0");
         let summary = PayrollVoucherSummary {
             total_gross: &g,
             total_tax: &t,
             total_social_security: &s,
+            total_housing_fund: &h,
             net_salary: &n,
         };
         let entries = build_payroll_voucher_entries(&summary);
@@ -1105,11 +1186,13 @@ mod tests {
         let g = bd_ref("100");
         let t = bd_ref("10");
         let s = bd_ref("20");
+        let h = bd_ref("0");
         let n = bd_ref("70");
         let summary = PayrollVoucherSummary {
             total_gross: &g,
             total_tax: &t,
             total_social_security: &s,
+            total_housing_fund: &h,
             net_salary: &n,
         };
         let entries = build_payroll_voucher_entries(&summary);
@@ -1131,6 +1214,7 @@ mod tests {
             total_gross: &zero,
             total_tax: &zero,
             total_social_security: &zero,
+            total_housing_fund: &zero,
             net_salary: &zero,
         };
         let entries = build_payroll_voucher_entries(&summary);
@@ -1150,11 +1234,13 @@ mod tests {
         let g = bd_ref("1000");
         let t = bd_ref("-50"); // 非法
         let s = bd_ref("-200"); // 非法
+        let h = bd_ref("-30"); // 非法
         let n = bd_ref("1250"); // net + 200 + 50 钳制后 = 1000 (gross 不变)
         let summary = PayrollVoucherSummary {
             total_gross: &g,
             total_tax: &t,
             total_social_security: &s,
+            total_housing_fund: &h,
             net_salary: &n,
         };
         let entries = build_payroll_voucher_entries(&summary);
@@ -1165,5 +1251,12 @@ mod tests {
             sum_c += &e.credit;
         }
         assert_eq!(sum_d, sum_c);
+    }
+
+    #[test]
+    fn test_default_social_security_ratio_matches_config() {
+        // 默认 8%+2%+0.5% = 10.5%，合计 22.5% → 0.466667
+        let r = default_social_security_ratio();
+        assert_eq!(r, bd("0.466667"));
     }
 }

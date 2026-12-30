@@ -13,13 +13,23 @@
 | 标签发了但没 workflow 用（孤儿） | 机器闲着 | 「池子明明很大」 |
 | 两个标签覆盖同一批机器 | 两台标签的引用互相抢槽 | 「lane-2 怎么越加越慢」 |
 
-2026-12-24 实测到的三个具体形态：
+2026-12-24 立契约时实测到的三个形态（保留作历史记录，说明这些故障为什么必须被断言）：
 
 - `lane-1` 与 `lane-2` 覆盖**完全相同的 10 台**（`ws03-01..04` + `ws10-01..06`）。引用计数上 `lane-2` 有 17 处、`lane-1` 有 7 处，看起来是两个池，实际是一批。给 `lane-2` 加负载等于给 `lane-1` 加负载。
-- `tail` 的 14 台**全部**同时带 `io`，且在同一个宿主 `ws10`。抢 `tail` 的槽就是抢 `io` 的槽。
+- `tail` 的 6 台（`ws10-09..14`）**全部**同时带 `io`，且在同一个宿主 `ws10`。抢 `tail` 的槽就是抢 `io` 的槽。
 - `rust` 标签发给 6 台，但**全部 workflow 零引用**。这 6 台带着一个没人用的标签——不排查就永远不知道它是「预留」还是「接错了」。
 
-这三种都是「靠作业记录反推」才能发现的问题。这份契约把它们变成 CI 里的断言。
+这三种都是「靠作业记录反推」才能发现的问题——这份契约把它们变成 CI 里的断言。
+
+**2026-12-28 现状**（#2300 基线唯一化、#2325/#2334 io 与 lane 重排、#2276 spec 上线之后）：
+
+- `lane-1` 与 `lane-2` 已**互不重叠**：`lane-1` 4 台（`ws09-01..04`）、`lane-2` 10 台（`ws10-01..08` + `ws06-03..04`）。RL-5 不再触发。
+- `tail` 2026-12-28 从 14 台收到 **6 台**（`ws10-09..14`），`ws10-01..08` 只留 `lane-2` —— `lane-2 ⊂ tail` 已解除。剩下的形态是 `tail ⊂ io`（这 6 台同时带 `io`），`tail` 的需求只有 2 条并发，6 槽留 3 倍余量。
+- `rust` 6 台已有明确引用（`rust-test` 钉 `rust`），RL-3 不再触发。
+- `db` 是**现役池**，不是孤儿：#2314（2026-12-27 合入）把 7 条纯 `io` lane 摘 `io` 换 `db`，`ci-heavy.yml` 的 `db-tests`（180min）、`migration-test`、`hrm-setup-smoke` 钉 `db`，目的是把 DB 长跑与前端/服务型作业隔离（见 `runner-policy.md` §3.4）。
+- `spec` 2026-12-28 从 6 扩到 **8**：`ws03-01`/`02` 两条原先只带 `io` 的空闲 lane 同时补上 `spec`（保留 `io`，不是替换）。触发证据：spec 池 13 条排队（02:17–03:55Z 创建）、6 条 spec lane 全 busy、单条 gate 40–60 分钟，`#2362` 的 OpenAPI 门禁 02:27Z 排队 80 分钟未起；落标签后两条 lane 立即接走 2 条排队作业。容量口径要跟着改，`spec` **不再整体落在 `heavy` 池内**：新增的 `ws03-01/02` 只带 `io`，占的是 io 槽；`heavy` 池 16 台与「纯 heavy 2 台」的结论不变（§2.1 的三条包含关系 `lane-1 ⊂ heavy`、`rust ⊂ heavy`、`tail ⊂ io` 也都没变）。代价是 spec 队列一深就会吃掉 2 个 `io` 槽（§2.1 的 `io 10/15 富余` 降为 8/15），扩 spec 不是免费扩容。
+- 该隔离在 2026-12-28 一度失效：#2334 先给这 7 台加回了 `io`，#2314 随后合入又把 `db` 加回，于是 7 台同时带 `io` 与 `db`（`io` 实际 22 台、基线却写 15 台）。2026-12-28 已摘掉这 7 台的 `io`，恢复 `io 15 / db 7` 零重叠。
+
 
 ## 2. 基线只有一个：`docs/ci/runner-inventory.json`
 
@@ -29,20 +39,36 @@
 {
   "total_count": 47,
   "base_labels": ["self-hosted", "Linux", "X64", "topems-ci"],   // 每台都有，不参与校验
-  "pool_labels": {
-    "io":     {"count": 31, "hosts": ["topems-ws03","topems-ws04","topems-ws10"], "required": true},
-    "heavy":  {"count": 14, "hosts": ["topems-ws06","topems-ws07","topems-ws08","topems-ws09"], "required": true},
-    "tail":   {"count": 14, "hosts": ["topems-ws10"], "required": true},
-    "lane-1": {"count": 10, "hosts": ["topems-ws03","topems-ws10"], "required": true},
-    "lane-2": {"count": 10, "hosts": ["topems-ws03","topems-ws10"], "required": true},
-    "rust":   {"count": 6,  "hosts": ["topems-ws01","topems-ws06","topems-ws08"], "required": false}
+  "pool_labels": {                                                // 台数与宿主以 2026-12-27T16:55Z 快照为准
+    "io":     {"count": 15, "hosts": ["topems-ws03","topems-ws04","topems-ws10"], "required": true},
+    "heavy":  {"count": 16, "hosts": ["topems-ws01","topems-ws06","topems-ws07","topems-ws08","topems-ws09"], "required": true},
+    "tail":   {"count": 6,  "hosts": ["topems-ws10"], "required": true},
+    "lane-1": {"count": 4,  "hosts": ["topems-ws09"], "required": true},
+    "lane-2": {"count": 10, "hosts": ["topems-ws06", "topems-ws10"], "required": true},
+    "rust":   {"count": 6,  "hosts": ["topems-ws01","topems-ws06","topems-ws08"], "required": true},
+    "spec":   {"count": 8,  "hosts": ["topems-ws03","topems-ws06","topems-ws07","topems-ws09"], "required": true},
+    "db":     {"count": 7,  "hosts": ["topems-ws03","topems-ws04"], "required": true}
   },
-  "runners": [ {"name": "topems-ws01-01", "host": "topems-ws01", "labels": ["topems-ci","rust"]}, ... ],
-  "exemptions": [ {"rule": "RL-5", "subject": "lane-1==lane-2", "reason": "..."} ]
+  "runners": [ {"name": "topems-ws01-01", "host": "topems-ws01", "labels": ["topems-ci","heavy","rust"]}, ... ],
+  "exemptions": []
 }
 ```
 
 `exemptions` 是**精确匹配**（规则 + 对象），不做通配——豁免本身也要能被审计和到期。
+
+## 2.1 名义台数 ≠ 可用槽（2026-12-28 实测）
+
+`python3 scripts/ci/check-runner-labels.py --check` 在现版基线上的结果是 `0 ERROR / 0 WARN / 3 INFO`，三条 INFO 全是 RL-6 单向包含。它们不是噪声，是容量口径：
+
+| 包含关系 | 物理事实 | 规划含义 |
+|---|---|---|
+| `lane-1` ⊂ `heavy` | `ws09-01..04` 同时是 heavy | 抢 lane-1 的槽等于占 heavy 的槽 |
+| `rust` ⊂ `heavy` | 6 台 rust 全在 heavy 池内 | `rust-test` 是最长作业，占住 6 台时 heavy 只剩 10 台 |
+| `tail` ⊂ `io` | `ws10-09..14` 这 6 台同时带 `io` | push 的 `ci-fast`/`quality-gate` 可能排在 `io` 长作业后面；需求仅 2 并发，6 槽有 3 倍余量，收尾排队超 10 分钟先查这 6 台的 io 占用 |
+
+按台折算：heavy 的 16 台里 14 台兼了 `rust` / `lane-1` / `spec`，**纯 heavy 只有 `ws07-03`、`ws09-05` 两台**。所以容量叙事必须按单向包含算，把各池台数直接相加会高估。
+
+需求侧对照（19 个 workflow 的 `runs-on` 行 vs 2026-12-28 摘掉 db lane 上 `io` 之后的供给）：`lane-2` 16/10 最紧、`lane-1` 7/4 偏紧，`io` 10/15、`heavy` 6/16 富余，`tail` 2/6、`db` 3/7 够用。`db` 与 `io` 摘干净后互不重叠，DB 长跑不再挤前端槽位。2026-12-28 的队列证据是 46/47 全忙、最长排队 13 分钟仍落在最长的 `rust` 作业上——**当时的瓶颈是 CPU，不是槽位**，加标签不会更快。
 
 ## 3. 规则
 
@@ -101,10 +127,19 @@ python3 scripts/ci/check-runner-labels.py --check --json
 
 ## 6. 当前豁免与到期条件
 
-| 豁免 | 内容 | 到期条件 |
+现版 `exemptions` 为**空**：2026-12-24 登记的两条历史豁免都已关闭。
+
+| 历史豁免 | 关闭依据 | 关闭时间 |
 |---|---|---|
-| `RL-5 / lane-1==lane-2` | 两个标签覆盖同一批 10 台 | 确认是「有意共池」则写入 runner-policy.md 的分层说明并保留豁免；确认是「漏摘」则摘掉其中一个标签并删除本条 |
-| `RL-3 / rust` | 6 台带 `rust` 但零引用 | 有 workflow 显式把 Rust 作业钉到 `rust`（而不是像现在这样全走 `heavy`）后删除本条；若确认是误发则摘标签 |
+| `RL-5 / lane-1==lane-2` | `lane-1` 收到 4 台（`ws09-01..04`）、`lane-2` 收敛 10 台（`ws10-01..08` + `ws06-03..04`），两个机器集合已互不重叠 | 2026-12-27（#2300 基线唯一化 + #2325/#2334 lane 重排） |
+| `RL-4 / lane-2 单宿主` | `lane-2` 原 8 台全部在 ws10 单宿主；`.runner`/`.credentials` 丢失时整池归零，Gate ST 永久排队 → `ci-fast` 无法产出 → 所有 PR 合并锁死。增 `ws06-03..04` 两台常备（专用 lane-2，CPU 400% / MemoryHigh 6G / MemoryMax 8G），16/10 仍有 1.6 引用/台 | 2026-12-28（#2380 之后） |
+| `RL-3 / rust` | `rust-test` 已显式钉 `rust`，不再是零引用 | 2026-12-27（rust 作业固定标签） |
+
+待办（不豁免，靠人工，回归判据写在这里）：
+
+| 事项 | 处置与到期条件 |
+|---|---|
+| 机器侧 7 台 `db` lane 上的残留 `io`（`ws03-05/06/08`、`ws04-05/06/08/09`） | **2026-12-28 已处置**：按 #2314 的隔离口径人工 `DELETE /actions/runners/<id>/labels/io`，摘后 `io 15 / db 7` 与 `runner-policy.md` §2 表一致、reconcile 的 `prune 待人工` 归零。以后再动标签仍按 §4 的三步顺序 |
 
 ## 7. 与 runner-policy.md 的分工
 

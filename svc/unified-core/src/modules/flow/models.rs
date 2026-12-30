@@ -350,7 +350,7 @@ pub struct WorkflowStat {
     pub avg_duration: f64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, FromRow, Serialize, Deserialize, ToSchema)]
 #[schema(as = MonthlyData)]
 pub struct MonthlyData {
     pub month: String,

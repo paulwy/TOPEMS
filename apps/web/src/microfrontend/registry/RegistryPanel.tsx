@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
@@ -347,7 +348,13 @@ const RegistryPanel: React.FC<RegistryPanelProps> = ({ onClose }) => {
                   onClick={() => setSelectedModule(m)}
                   sx={{ cursor: 'pointer' }}
                 >
-                  <TableCell sx={{ fontFamily: 'monospace', fontSize: 12, fontWeight: 600 }}>
+                  <TableCell
+                    sx={{
+                      fontFamily: 'monospace',
+                      fontSize: designTokens.typography.fontSize.xs,
+                      fontWeight: 600,
+                    }}
+                  >
                     {m.id}
                   </TableCell>
                   <TableCell>{m.name}</TableCell>
@@ -370,7 +377,7 @@ const RegistryPanel: React.FC<RegistryPanelProps> = ({ onClose }) => {
                   <TableCell
                     sx={{
                       fontFamily: 'monospace',
-                      fontSize: 11,
+                      fontSize: 'var(--type-xs)',
                       maxWidth: 200,
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',

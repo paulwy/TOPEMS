@@ -227,26 +227,53 @@ pub async fn list_meetings(
             return ApiResponse::server_error("数据库作用域创建失败");
         }
     };
+    // 过滤条件：日期范围非法直接 400（与 list_calendar_events 同口径）。
+    let start_date = match parse_calendar_date(q.start_date.as_deref(), "start_date") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let end_date = match parse_calendar_date(q.end_date.as_deref(), "end_date") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    if let (Some(from), Some(to)) = (start_date, end_date) {
+        if from > to {
+            return ApiResponse::bad_request("start_date 不能晚于 end_date");
+        }
+    }
+    let status_filter = q.status.filter(|s| !s.trim().is_empty());
     let page = q.page.unwrap_or(1).max(1);
     let page_size = q.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
     let __mobile_response = {
         match sqlx::query_as::<_, OaMeeting>(only_own_schema_query!(
             "mobile",
-            "SELECT * FROM mobile.oa_meetings WHERE ($1::text IS NULL OR status = $1) \
-         ORDER BY start_time DESC LIMIT $2 OFFSET $3"
+            "SELECT * FROM mobile.oa_meetings WHERE deleted_at IS NULL \
+             AND ($1::text IS NULL OR status = $1) \
+             AND ($2::date IS NULL OR start_time::date >= $2) \
+             AND ($3::date IS NULL OR start_time::date <= $3) \
+             ORDER BY start_time DESC LIMIT $4 OFFSET $5"
         ))
-        .bind(q.status)
+        .bind(&status_filter)
+        .bind(start_date)
+        .bind(end_date)
         .bind(page_size)
         .bind(offset)
         .fetch_all(&mut scope)
         .await
         {
             Ok(rows) => {
+                // 与列表同条件计数：否则带筛选时 total 是全表数，前端分页器会按总数翻页。
                 let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                     "mobile",
-                    "SELECT COUNT(*) FROM mobile.oa_meetings"
+                    "SELECT COUNT(*) FROM mobile.oa_meetings WHERE deleted_at IS NULL \
+                     AND ($1::text IS NULL OR status = $1) \
+                     AND ($2::date IS NULL OR start_time::date >= $2) \
+                     AND ($3::date IS NULL OR start_time::date <= $3)"
                 ))
+                .bind(&status_filter)
+                .bind(start_date)
+                .bind(end_date)
                 .fetch_one(&mut scope)
                 .await
                 {
@@ -354,12 +381,19 @@ pub async fn create_meeting(
         return ApiResponse::server_error("RLS context missing: 无租户上下文");
     };
     let id = Uuid::new_v4();
-    let start = DateTime::parse_from_rfc3339(&req.start_time)
-        .unwrap_or_else(|_| Utc::now().into())
-        .with_timezone(&Utc);
-    let end = DateTime::parse_from_rfc3339(&req.end_time)
-        .unwrap_or_else(|_| Utc::now().into())
-        .with_timezone(&Utc);
+    // 时间严格解析：非法值直接 400，不再静默退化成 `Utc::now()` 把用户填的时间吃掉
+    // （同文件 `parse_event_timestamp` 的既定口径，`list_calendar_events` 已按此实现）。
+    let start = match parse_event_timestamp(&req.start_time, "start_time") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let end = match parse_event_timestamp(&req.end_time, "end_time") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    if end <= start {
+        return ApiResponse::bad_request("end_time 必须晚于 start_time");
+    }
     let attendees = req
         .attendee_ids
         .map(|ids| serde_json::json!(ids.iter().map(|uid| serde_json::json!({"user_id": uid, "role": "guest", "response": "pending"})).collect::<Vec<_>>()))
@@ -438,6 +472,28 @@ pub async fn update_meeting(
     let video_url = req
         .get("video_url")
         .and_then(|v| v.as_str().map(String::from));
+    // 前端 updateMeeting 传的是 Partial<CreateMeetingRequest>，type/start_time/end_time
+    // 一直在请求体里但旧实现整段丢弃——改时间、改会议类型全部静默无效。
+    let meeting_type = req.get("type").and_then(|v| v.as_str().map(String::from));
+    let start_time = match req.get("start_time").and_then(|v| v.as_str()) {
+        Some(raw) => match parse_event_timestamp(raw, "start_time") {
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
+    };
+    let end_time = match req.get("end_time").and_then(|v| v.as_str()) {
+        Some(raw) => match parse_event_timestamp(raw, "end_time") {
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
+    };
+    if let (Some(s), Some(e)) = (start_time, end_time) {
+        if e <= s {
+            return ApiResponse::bad_request("end_time 必须晚于 start_time");
+        }
+    }
     let Some(tenant_ctx) = topems_shared_auth::middleware::tenant::current_request_tenant() else {
         return ApiResponse::server_error("RLS context missing: 无租户上下文");
     };
@@ -446,13 +502,19 @@ pub async fn update_meeting(
         "mobile",
         "UPDATE mobile.oa_meetings SET title = COALESCE($1, title), description = COALESCE($2, description), \
          status = COALESCE($3, status), location = COALESCE($4, location), video_url = COALESCE($5, video_url), \
-         updated_at = NOW() WHERE id = $6 AND tenant_id = $7 RETURNING *"
+         type = COALESCE($6, type), start_time = COALESCE($7, start_time), end_time = COALESCE($8, end_time), \
+         updated_at = NOW() \
+         WHERE id = $9 AND tenant_id = $10 \
+           AND COALESCE($7, start_time) < COALESCE($8, end_time) RETURNING *"
     ))
     .bind(title)
     .bind(description)
     .bind(status)
     .bind(location)
     .bind(video_url)
+    .bind(meeting_type)
+    .bind(start_time)
+    .bind(end_time)
     .bind(id)
     .bind(tenant_ctx.tenant)
     .fetch_optional(&mut scope)
@@ -460,7 +522,22 @@ pub async fn update_meeting(
     .await
     {
         Ok(Some(m)) => ApiResponse::success(m, "更新成功"),
-        Ok(None) => ApiResponse::not_found("会议不存在"),
+        Ok(None) => {
+            // 区分「会议不存在」与「只改一侧时间导致区间非法」。
+            match sqlx::query_scalar::<_, bool>(only_own_schema_query!(
+                "mobile",
+                "SELECT EXISTS(SELECT 1 FROM mobile.oa_meetings WHERE id = $1 AND tenant_id = $2)"
+            ))
+            .bind(id)
+            .bind(tenant_ctx.tenant)
+            .fetch_one(&mut scope)
+            .await
+            {
+                Ok(true) => ApiResponse::bad_request("end_time 必须晚于 start_time"),
+                Ok(false) => ApiResponse::not_found("会议不存在"),
+                Err(e) => ApiResponse::from(TopemsError::internal("查询失败", e)),
+            }
+        }
         Err(e) => ApiResponse::from(TopemsError::internal("更新失败", e)),
     }
     };
@@ -527,6 +604,77 @@ pub async fn delete_meeting(
     __mobile_response
 }
 
+/// 把某个用户在 `attendees` 里的应答改成 `response`。
+///
+/// 参会/离开是**个人动作**，只改 `attendees` 里自己的那条，不触碰会议生命周期
+/// 状态（旧实现把整场会议置为 in_progress/completed，一个人点「离开」全组都看到
+/// 会议已结束）。`append_if_missing=false` 表示用户本不在名单里时保持原状（幂等）。
+async fn set_attendee_response(
+    scope: &mut ScopedTxn<'_>,
+    meeting_id: Uuid,
+    tenant: Uuid,
+    user_id: &str,
+    response: &str,
+    append_if_missing: bool,
+) -> Result<Option<OaMeeting>, sqlx::Error> {
+    let current = sqlx::query_scalar::<_, Option<serde_json::Value>>(only_own_schema_query!(
+        "mobile",
+        "SELECT attendees FROM mobile.oa_meetings WHERE id = $1 AND tenant_id = $2 FOR UPDATE"
+    ))
+    .bind(meeting_id)
+    .bind(tenant)
+    .fetch_optional(&mut *scope)
+    .await?;
+    let Some(current) = current else {
+        return Ok(None);
+    };
+    let mut attendees: Vec<serde_json::Value> = match current {
+        Some(serde_json::Value::Array(items)) => items,
+        _ => Vec::new(),
+    };
+    let stamp = Utc::now().to_rfc3339();
+    let mut matched = false;
+    for attendee in attendees.iter_mut() {
+        if attendee.get("user_id").and_then(|v| v.as_str()) == Some(user_id) {
+            matched = true;
+            if let Some(obj) = attendee.as_object_mut() {
+                obj.insert("response".to_string(), serde_json::json!(response));
+                obj.insert("joined_at".to_string(), serde_json::json!(stamp.as_str()));
+            }
+        }
+    }
+    if !matched {
+        if !append_if_missing {
+            // 不在名单里：不改数据，直接返回会议当前状态。
+            return sqlx::query_as::<_, OaMeeting>(only_own_schema_query!(
+                "mobile",
+                "SELECT * FROM mobile.oa_meetings WHERE id = $1 AND tenant_id = $2"
+            ))
+            .bind(meeting_id)
+            .bind(tenant)
+            .fetch_optional(&mut *scope)
+            .await;
+        }
+        attendees.push(serde_json::json!({
+            "user_id": user_id,
+            "role": "guest",
+            "response": response,
+            "joined_at": stamp,
+        }));
+    }
+    let attendees = serde_json::Value::Array(attendees);
+    sqlx::query_as::<_, OaMeeting>(only_own_schema_query!(
+        "mobile",
+        "UPDATE mobile.oa_meetings SET attendees = $3, updated_at = NOW() \
+         WHERE id = $1 AND tenant_id = $2 RETURNING *"
+    ))
+    .bind(meeting_id)
+    .bind(tenant)
+    .bind(&attendees)
+    .fetch_optional(&mut *scope)
+    .await
+}
+
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["mobile:meetings:write"])),
@@ -543,6 +691,7 @@ pub async fn delete_meeting(
 pub async fn join_meeting(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<OaMeeting> {
     // 数据库作用域（事务级 search_path）。
@@ -562,21 +711,23 @@ pub async fn join_meeting(
     let Some(tenant_ctx) = topems_shared_auth::middleware::tenant::current_request_tenant() else {
         return ApiResponse::server_error("RLS context missing: 无租户上下文");
     };
+    // 参会只记录自己的应答与加入时间，不改会议状态（否则一个人「加入」全组都看到进行中）。
+    let user_id = claims.sub.clone();
     let __mobile_response = {
-        match sqlx::query_as::<_, OaMeeting>(only_own_schema_query!(
-        "mobile",
-        "UPDATE mobile.oa_meetings SET status = 'in_progress', updated_at = NOW() WHERE id = $1 AND tenant_id = $2 RETURNING *"
-    ))
-    .bind(id)
-    .bind(tenant_ctx.tenant)
-    .fetch_optional(&mut scope)
-
-    .await
-    {
-        Ok(Some(m)) => ApiResponse::success(m, "已加入会议"),
-        Ok(None) => ApiResponse::not_found("会议不存在"),
-        Err(e) => ApiResponse::from(TopemsError::internal("操作失败", e)),
-    }
+        match set_attendee_response(
+            &mut scope,
+            id,
+            tenant_ctx.tenant,
+            &user_id,
+            "accepted",
+            true,
+        )
+        .await
+        {
+            Ok(Some(m)) => ApiResponse::success(m, "已加入会议"),
+            Ok(None) => ApiResponse::not_found("会议不存在"),
+            Err(e) => ApiResponse::from(TopemsError::internal("操作失败", e)),
+        }
     };
     if let Err(e) = scope.commit().await {
         tracing::error!(error = %e, "OA 事务提交失败");
@@ -601,6 +752,7 @@ pub async fn join_meeting(
 pub async fn leave_meeting(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<OaMeeting> {
     // 数据库作用域（事务级 search_path）。
@@ -620,21 +772,23 @@ pub async fn leave_meeting(
     let Some(tenant_ctx) = topems_shared_auth::middleware::tenant::current_request_tenant() else {
         return ApiResponse::server_error("RLS context missing: 无租户上下文");
     };
+    // 离开同样只改自己的应答，不改会议状态；不在名单里时幂等返回会议当前状态。
+    let user_id = claims.sub.clone();
     let __mobile_response = {
-        match sqlx::query_as::<_, OaMeeting>(only_own_schema_query!(
-        "mobile",
-        "UPDATE mobile.oa_meetings SET status = 'completed', updated_at = NOW() WHERE id = $1 AND tenant_id = $2 RETURNING *"
-    ))
-    .bind(id)
-    .bind(tenant_ctx.tenant)
-    .fetch_optional(&mut scope)
-
-    .await
-    {
-        Ok(Some(m)) => ApiResponse::success(m, "已离开会议"),
-        Ok(None) => ApiResponse::not_found("会议不存在"),
-        Err(e) => ApiResponse::from(TopemsError::internal("操作失败", e)),
-    }
+        match set_attendee_response(
+            &mut scope,
+            id,
+            tenant_ctx.tenant,
+            &user_id,
+            "declined",
+            false,
+        )
+        .await
+        {
+            Ok(Some(m)) => ApiResponse::success(m, "已离开会议"),
+            Ok(None) => ApiResponse::not_found("会议不存在"),
+            Err(e) => ApiResponse::from(TopemsError::internal("操作失败", e)),
+        }
     };
     if let Err(e) = scope.commit().await {
         tracing::error!(error = %e, "OA 事务提交失败");
@@ -1587,29 +1741,47 @@ pub async fn list_oa_tasks(
             return ApiResponse::server_error("数据库作用域创建失败");
         }
     };
+    // 空串按「不筛选」处理：前端清空下拉常传空字符串，按字面值匹配会返回 0 条。
+    let status_filter = q.status.filter(|s| !s.trim().is_empty());
+    let priority_filter = q.priority.filter(|s| !s.trim().is_empty());
+    let assignee_filter = q.assignee.filter(|s| !s.trim().is_empty());
+    let project_filter = q.project_id.filter(|s| !s.trim().is_empty());
     let page = q.page.unwrap_or(1).max(1);
     let page_size = q.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
     let __mobile_response = {
         match sqlx::query_as::<_, OaTask>(only_own_schema_query!(
             "mobile",
-            "SELECT * FROM mobile.oa_tasks WHERE ($1::text IS NULL OR status = $1) \
-         AND ($2::text IS NULL OR priority = $2) \
-         ORDER BY created_at DESC LIMIT $3 OFFSET $4"
+            "SELECT * FROM mobile.oa_tasks WHERE deleted_at IS NULL \
+             AND ($1::text IS NULL OR status = $1) \
+             AND ($2::text IS NULL OR priority = $2) \
+             AND ($3::text IS NULL OR assignee = $3) \
+             AND ($4::text IS NULL OR project_id = $4) \
+             ORDER BY created_at DESC LIMIT $5 OFFSET $6"
         ))
-        .bind(q.status)
-        .bind(q.priority)
+        .bind(&status_filter)
+        .bind(&priority_filter)
+        .bind(&assignee_filter)
+        .bind(&project_filter)
         .bind(page_size)
         .bind(offset)
         .fetch_all(&mut scope)
         .await
         {
             Ok(rows) => {
-                // 纯翻页计数：失败不影响列表内容，但必须显形。
+                // 与列表同条件计数：否则带筛选时 total 是全表数。
                 let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                     "mobile",
-                    "SELECT COUNT(*) FROM mobile.oa_tasks"
+                    "SELECT COUNT(*) FROM mobile.oa_tasks WHERE deleted_at IS NULL \
+                     AND ($1::text IS NULL OR status = $1) \
+                     AND ($2::text IS NULL OR priority = $2) \
+                     AND ($3::text IS NULL OR assignee = $3) \
+                     AND ($4::text IS NULL OR project_id = $4)"
                 ))
+                .bind(&status_filter)
+                .bind(&priority_filter)
+                .bind(&assignee_filter)
+                .bind(&project_filter)
                 .fetch_one(&mut scope)
                 .await
                 {
@@ -1720,11 +1892,14 @@ pub async fn create_oa_task(
         return ApiResponse::server_error("RLS context missing: 无租户上下文");
     };
     let id = Uuid::new_v4();
-    let due = req.due_date.and_then(|d| {
-        DateTime::parse_from_rfc3339(&d)
-            .ok()
-            .map(|dt| dt.with_timezone(&Utc))
-    });
+    // 截止时间严格解析：非法值 400，不再 `.ok()` 静默变成「无截止日」。
+    let due = match req.due_date.as_deref() {
+        Some(raw) => match parse_event_timestamp(raw, "due_date") {
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
+    };
     let tags = req
         .tags
         .map(|t| serde_json::json!(t))
@@ -1802,6 +1977,18 @@ pub async fn update_oa_task(
     let assignee = req
         .get("assignee")
         .and_then(|v| v.as_str().map(String::from));
+    // 前端 updateTask 传 Partial<CreateOaTaskRequest & {status}>，这三个字段旧实现整段丢弃。
+    let due_date = match req.get("due_date").and_then(|v| v.as_str()) {
+        Some(raw) => match parse_event_timestamp(raw, "due_date") {
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
+    };
+    let tags = req.get("tags").cloned();
+    let project_id = req
+        .get("project_id")
+        .and_then(|v| v.as_str().map(String::from));
     let Some(tenant_ctx) = topems_shared_auth::middleware::tenant::current_request_tenant() else {
         return ApiResponse::server_error("RLS context missing: 无租户上下文");
     };
@@ -1810,13 +1997,18 @@ pub async fn update_oa_task(
         "mobile",
         "UPDATE mobile.oa_tasks SET title = COALESCE($1, title), description = COALESCE($2, description), \
          status = COALESCE($3, status), priority = COALESCE($4, priority), assignee = COALESCE($5, assignee), \
-         updated_at = NOW() WHERE id = $6 AND tenant_id = $7 RETURNING *"
+         due_date = COALESCE($6::timestamptz, due_date), tags = COALESCE($7::jsonb, tags), \
+         project_id = COALESCE($8, project_id), \
+         updated_at = NOW() WHERE id = $9 AND tenant_id = $10 RETURNING *"
     ))
     .bind(title)
     .bind(description)
     .bind(status)
     .bind(priority)
     .bind(assignee)
+    .bind(due_date)
+    .bind(tags)
+    .bind(project_id)
     .bind(id)
     .bind(tenant_ctx.tenant)
     .fetch_optional(&mut scope)
@@ -1980,27 +2172,32 @@ pub async fn list_announcements(
             return ApiResponse::server_error("数据库作用域创建失败");
         }
     };
+    // 空串按「不筛选」处理（前端清空下拉常传空字符串）。
+    let priority_filter = q.priority.filter(|s| !s.trim().is_empty());
     let page = q.page.unwrap_or(1).max(1);
     let page_size = q.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
     let __mobile_response = {
         match sqlx::query_as::<_, OaAnnouncement>(only_own_schema_query!(
             "mobile",
-            "SELECT * FROM mobile.oa_announcements WHERE ($1::text IS NULL OR priority = $1) \
-         ORDER BY published_at DESC LIMIT $2 OFFSET $3"
+            "SELECT * FROM mobile.oa_announcements WHERE deleted_at IS NULL \
+             AND ($1::text IS NULL OR priority = $1) \
+             ORDER BY published_at DESC LIMIT $2 OFFSET $3"
         ))
-        .bind(q.priority)
+        .bind(&priority_filter)
         .bind(page_size)
         .bind(offset)
         .fetch_all(&mut scope)
         .await
         {
             Ok(rows) => {
-                // 纯翻页计数：失败不影响列表内容，但必须显形。
+                // 与列表同条件计数：否则带筛选时 total 是全表数。
                 let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                     "mobile",
-                    "SELECT COUNT(*) FROM mobile.oa_announcements"
+                    "SELECT COUNT(*) FROM mobile.oa_announcements WHERE deleted_at IS NULL \
+                     AND ($1::text IS NULL OR priority = $1)"
                 ))
+                .bind(&priority_filter)
                 .fetch_one(&mut scope)
                 .await
                 {
@@ -2140,6 +2337,18 @@ pub async fn mark_announcement_read(
 
 // ===== OA Stats =====
 
+/// OA 概览的一次性标量统计结果（每条都来自真实表，不再用「今日会议数」复用多个字段）。
+#[derive(sqlx::FromRow)]
+struct OaStatsRow {
+    meetings_today: i64,
+    upcoming_meetings: i64,
+    meetings_this_week: i64,
+    pending_tasks: i64,
+    completed_tasks_today: i64,
+    unread_announcements: i64,
+    calendar_events_today: i64,
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["mobile:task:read"])),
@@ -2153,6 +2362,7 @@ pub async fn mark_announcement_read(
 pub async fn get_oa_stats(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
 ) -> ApiResponse<serde_json::Value> {
     // 数据库作用域（事务级 search_path）。
     let mut guard = txn_arc.lock().await;
@@ -2169,60 +2379,83 @@ pub async fn get_oa_stats(
         }
     };
     // 失败关闭：统计失败按 0 会让 OA 概览显示「今日无会议/无待办」。
-    let meetings_today = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    // 一次往返取全部标量，每个字段各查各的表，不再用「今日会议数」冒充本周/即将开始。
+    let user_id = claims.sub.clone();
+    let row = match sqlx::query_as::<_, OaStatsRow>(only_own_schema_query!(
         "mobile",
-        "SELECT COUNT(*) FROM mobile.oa_meetings WHERE start_time::date = CURRENT_DATE"
+        r#"SELECT
+            (SELECT COUNT(*) FROM mobile.oa_meetings
+              WHERE deleted_at IS NULL AND start_time::date = CURRENT_DATE) AS meetings_today,
+            (SELECT COUNT(*) FROM mobile.oa_meetings
+              WHERE deleted_at IS NULL AND status = 'scheduled' AND start_time > NOW()) AS upcoming_meetings,
+            (SELECT COUNT(*) FROM mobile.oa_meetings
+              WHERE deleted_at IS NULL
+                AND start_time >= date_trunc('week', NOW())
+                AND start_time < date_trunc('week', NOW()) + interval '7 days') AS meetings_this_week,
+            (SELECT COUNT(*) FROM mobile.oa_tasks
+              WHERE deleted_at IS NULL AND status IN ('todo', 'in_progress')) AS pending_tasks,
+            (SELECT COUNT(*) FROM mobile.oa_tasks
+              WHERE deleted_at IS NULL AND status = 'completed'
+                AND completed_at::date = CURRENT_DATE) AS completed_tasks_today,
+            (SELECT COUNT(*) FROM mobile.oa_announcements a
+              WHERE a.deleted_at IS NULL
+                AND NOT EXISTS (
+                  SELECT 1 FROM mobile.oa_announcement_reads r
+                  WHERE r.announcement_id = a.id
+                    AND r.tenant_id = a.tenant_id
+                    AND r.user_id = $1
+                )) AS unread_announcements,
+            (SELECT COUNT(*) FROM mobile.oa_calendar_events
+              WHERE deleted_at IS NULL AND start_time::date = CURRENT_DATE) AS calendar_events_today"#
     ))
+    .bind(&user_id)
     .fetch_one(&mut scope)
     .await
     {
         Ok(v) => v,
         Err(e) => {
-            tracing::error!(error = %e, "统计今日会议数失败");
+            tracing::error!(error = %e, "OA 统计查询失败");
             return ApiResponse::server_error("获取 OA 统计数据失败");
         }
     };
-    let pending_tasks = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    // 待办按优先级分布，口径与 pending_tasks 完全一致，未出现的档位补 0。
+    let priority_rows = match sqlx::query_as::<_, (String, i64)>(only_own_schema_query!(
         "mobile",
-        "SELECT COUNT(*) FROM mobile.oa_tasks WHERE status != 'completed'"
+        "SELECT priority, COUNT(*) FROM mobile.oa_tasks \
+         WHERE deleted_at IS NULL AND status IN ('todo', 'in_progress') GROUP BY priority"
     ))
-    .fetch_one(&mut scope)
+    .fetch_all(&mut scope)
     .await
     {
         Ok(v) => v,
         Err(e) => {
-            tracing::error!(error = %e, "统计待办任务数失败");
+            tracing::error!(error = %e, "统计待办任务优先级失败");
             return ApiResponse::server_error("获取 OA 统计数据失败");
         }
     };
-    let total_announcements = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
-        "mobile",
-        "SELECT COUNT(*) FROM mobile.oa_announcements"
-    ))
-    .fetch_one(&mut scope)
-    .await
-    {
-        Ok(v) => v,
-        Err(e) => {
-            tracing::error!(error = %e, "统计公告总数失败");
-            return ApiResponse::server_error("获取 OA 统计数据失败");
-        }
+    let count_of = |priority: &str| -> i64 {
+        priority_rows
+            .iter()
+            .find(|(key, _)| key == priority)
+            .map(|(_, count)| *count)
+            .unwrap_or(0)
     };
 
     let __mobile_response = {
         ApiResponse::success(
             serde_json::json!({
-                "total_meetings_today": meetings_today,
-                "upcoming_meetings": meetings_today,
-                "meetings_this_week": meetings_today,
-                "pending_tasks": pending_tasks,
-                "completed_tasks_today": 0,
-                "unread_announcements": total_announcements,
-                "calendar_events_today": 0,
+                "total_meetings_today": row.meetings_today,
+                "upcoming_meetings": row.upcoming_meetings,
+                "meetings_this_week": row.meetings_this_week,
+                "pending_tasks": row.pending_tasks,
+                "completed_tasks_today": row.completed_tasks_today,
+                "unread_announcements": row.unread_announcements,
+                "calendar_events_today": row.calendar_events_today,
                 "by_priority": [
-                    {"priority": "high", "count": 0},
-                    {"priority": "medium", "count": 0},
-                    {"priority": "low", "count": 0}
+                    {"priority": "urgent", "count": count_of("urgent")},
+                    {"priority": "high", "count": count_of("high")},
+                    {"priority": "medium", "count": count_of("medium")},
+                    {"priority": "low", "count": count_of("low")}
                 ]
             }),
             "ok",

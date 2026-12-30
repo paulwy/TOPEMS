@@ -2,6 +2,7 @@ import { designTokens } from '@topems/tokens';
 import { iconSm, iconMd } from '../sharedStyles';
 import React, { useState, useCallback, useMemo } from 'react';
 import type { BoxProps } from '@mui/material';
+import { SkeletonBlock } from '../common/SkeletonPrimitives';
 import {
   Box,
   Paper,
@@ -12,7 +13,6 @@ import {
   Tooltip,
   Avatar,
   Badge,
-  Skeleton,
   useTheme,
   useMediaQuery,
 } from '@mui/material';
@@ -400,7 +400,7 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
                   borderRadius: 'var(--radius-md, 8px)',
                   border: '1px solid',
                   borderColor: theme.palette.divider,
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                   outline: 'none',
                 } as React.CSSProperties
               }
@@ -447,9 +447,9 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
           marginBottom: 1,
           opacity: isDragging ? 0.5 : 1,
           transform: isDragging ? 'rotate(3deg)' : 'none',
-          transition: 'all 0.2s',
+          transition: 'all var(--duration-normal)',
           '&:hover': {
-            boxShadow: 2,
+            boxShadow: 'var(--elevation-card-hover)',
           },
         }}
         onClick={card.onClick}
@@ -713,7 +713,7 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
                         width: 16,
                         height: 16,
                         transform: isCollapsed ? 'rotate(90deg)' : 'rotate(0deg)',
-                        transition: 'transform 0.2s',
+                        transition: 'transform var(--duration-normal)',
                       }}
                     />
                   </IconButton>
@@ -725,11 +725,11 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
           <Box sx={{ p: 1, overflow: 'auto', flex: 1, minHeight: 200 }}>
             {loading ? (
               Array.from({ length: 3 }).map((_, index) => (
-                <Skeleton
+                <SkeletonBlock
                   key={index}
-                  variant='rectangular'
                   height={80}
-                  sx={{ borderRadius: 'var(--radius-md, 8px)', mb: 1 }}
+                  radius='md'
+                  sx={{ mb: 1 }}
                 />
               ))
             ) : isCollapsed ? (

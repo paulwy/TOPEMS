@@ -115,37 +115,40 @@ declare module '@mui/material/styles' {
   }
 }
 
-const lightShadows = [...Array(25)].map((_, i) => {
-  // MUI shadows 是 0..24 的数组（长度 25），以下为对齐设计 tokens 的合理映射
-  const shadows = [
-    designTokens.shadows.none, // 0
-    designTokens.shadows.xs, // 1
-    designTokens.shadows.sm, // 2
-    designTokens.shadows.md, // 3
-    designTokens.shadows.lg, // 4
-    designTokens.shadows.xl, // 5
-    designTokens.shadows['2xl'], // 6
-    designTokens.shadows['3xl'], // 7
-    designTokens.shadows.inner, // 8
-    designTokens.shadows.sm, // 9
-    designTokens.shadows.md, // 10
-    designTokens.shadows.lg, // 11
-    designTokens.shadows.xl, // 12
-    designTokens.shadows['2xl'], // 13
-    designTokens.shadows['3xl'], // 14
-    designTokens.shadows.inner, // 15
-    designTokens.shadows.sm, // 16
-    designTokens.shadows.md, // 17
-    designTokens.shadows.lg, // 18
-    designTokens.shadows.xl, // 19
-    designTokens.shadows['2xl'], // 20
-    designTokens.shadows['3xl'], // 21
-    designTokens.shadows.inner, // 22
-    designTokens.shadows.sm, // 23
-    designTokens.shadows.md, // 24
-  ];
-  return shadows[i] ?? designTokens.shadows.none;
-});
+// MUI 的 shadows 是长度 25 的数组（索引 0..24），组件内部的 `elevation={n}`
+// 最终都落到这张表上。这里只负责「下标 → 设计阶梯」的对齐，不承担语义：
+// 卡片静置 / 卡片悬停 / 下拉 / 对话框 / 抽屉 / tooltip 这些「这块面是什么」
+// 的判断在下面的 components 覆盖里用 --elevation-* 语义令牌显式写死。
+// inset（--elevation-inner）表达的是凹陷面，不属于抬升阶梯，故不占任何下标。
+const shadowLadder = [
+  designTokens.shadows.none, // 0 无阴影
+  designTokens.shadows.xs, // 1
+  designTokens.shadows.sm, // 2 静置卡片
+  designTokens.shadows.md, // 3 悬停
+  designTokens.shadows.lg, // 4
+  designTokens.shadows.xl, // 5
+  designTokens.shadows['2xl'], // 6
+  designTokens.shadows['3xl'], // 7
+  designTokens.shadows.md, // 8 下拉（Menu/Popover/Select/Autocomplete 默认档）
+  designTokens.shadows.sm, // 9
+  designTokens.shadows.md, // 10
+  designTokens.shadows.lg, // 11
+  designTokens.shadows.xl, // 12
+  designTokens.shadows['2xl'], // 13
+  designTokens.shadows['3xl'], // 14
+  designTokens.shadows.lg, // 15
+  designTokens.shadows.sm, // 16 抽屉（Drawer 移动端默认档）
+  designTokens.shadows.md, // 17
+  designTokens.shadows.lg, // 18
+  designTokens.shadows.xl, // 19
+  designTokens.shadows['2xl'], // 20
+  designTokens.shadows['3xl'], // 21
+  designTokens.shadows.xl, // 22
+  designTokens.shadows.sm, // 23
+  designTokens.shadows.md, // 24 对话框（Dialog 默认档）
+];
+
+const lightShadows = shadowLadder.map((shadow) => shadow ?? designTokens.shadows.none);
 
 /**
  * Cyberpunk 赛博朋克色彩方案
@@ -453,6 +456,8 @@ export const createCustomTheme = (): Theme => {
       } as ThemeOptions['colorSchemes'],
       typography: {
         fontFamily: designTokens.typography.fontFamily,
+        // MUI 的 theme.typography.fontSize 类型是 number（px），这里不能收 rem 字符串
+        // eslint-disable-next-line topems-design/no-numeric-font-size -- MUI 类型限制，值 14 与 designTokens.typography.fontSize.sm 等值
         fontSize: 14,
         h1: designTokens.typography.h1,
         h2: designTokens.typography.h2,
@@ -504,9 +509,11 @@ export const createCustomTheme = (): Theme => {
               padding: `${designTokens.spacing.sm} 16px`,
               minWidth: 'auto',
               '&.MuiButton-contained': {
-                boxShadow: designTokens.shadows.sm,
+                // 控件面的静置/悬停走 --elevation-control*，与卡片的 card/card-hover 分开：
+                // 按钮抬得比卡片轻，避免表单里一排按钮压过页面主内容
+                boxShadow: 'var(--elevation-control)',
                 '&:hover': {
-                  boxShadow: designTokens.shadows.md,
+                  boxShadow: 'var(--elevation-control-hover)',
                 },
               },
               '&.MuiButton-outlined': {
@@ -585,14 +592,31 @@ export const createCustomTheme = (): Theme => {
           styleOverrides: {
             paper: {
               borderRadius: semanticTokens.radius.dialog,
+              boxShadow: 'var(--elevation-dialog)',
             },
           },
         },
+        // 浮层的阴影一律按「这块面是什么」取语义令牌，不再按档位深浅取：
+        // 下拉/菜单比对话框浅一档，抽屉与对话框同级，tooltip 最轻。
         MuiPopover: {
           styleOverrides: {
             paper: {
               borderRadius: semanticTokens.radius.dialog,
-              boxShadow: 'var(--elevation-dialog)',
+              boxShadow: 'var(--elevation-dropdown)',
+            },
+          },
+        },
+        MuiMenu: {
+          styleOverrides: {
+            paper: {
+              boxShadow: 'var(--elevation-dropdown)',
+            },
+          },
+        },
+        MuiDrawer: {
+          styleOverrides: {
+            paper: {
+              boxShadow: 'var(--elevation-drawer)',
             },
           },
         },
@@ -606,6 +630,7 @@ export const createCustomTheme = (): Theme => {
               borderRadius: semanticTokens.radius.small,
               fontSize: designTokens.typography.fontSize.xs,
               padding: `${designTokens.spacing.sm} 12px`,
+              boxShadow: 'var(--elevation-tooltip)',
             },
           },
         },
@@ -778,7 +803,7 @@ export const createCustomTheme = (): Theme => {
           styleOverrides: {
             root: ({ theme }) => ({
               height: 56,
-              boxShadow: designTokens.shadows.sm,
+              boxShadow: 'var(--elevation-card-flat)',
               backgroundColor: semanticTokens.brand.glass.background,
               borderBottom: `1px solid ${semanticTokens.brand.glass.border}`,
               backdropFilter: semanticTokens.brand.glass.backdropFilter,
@@ -920,7 +945,7 @@ export const createCustomTheme = (): Theme => {
           styleOverrides: {
             root: ({ theme }) => ({
               borderRadius: designTokens.borderRadius.md,
-              transition: 'all 150ms ease',
+              transition: 'all var(--duration-fast) ease',
               '&:hover': {
                 backgroundColor: theme.palette.action.hover,
               },
@@ -1023,7 +1048,7 @@ export const createCustomTheme = (): Theme => {
                 // transform scale(0.75), so 14px x 0.75 = 10.5px visual < 12px
                 // (Lighthouse legible-text audit failure). Bump to 16px -> 12px
                 // visual, clears the audit with a negligible visual change.
-                fontSize: 16,
+                fontSize: designTokens.typography.fontSize.base,
               },
             }),
           },
@@ -1036,7 +1061,7 @@ export const createCustomTheme = (): Theme => {
               // audit failure). Override to 12px, aligned with the shrink label
               // visual (16px x 0.75 = 12px).
               '& legend': {
-                fontSize: 12,
+                fontSize: designTokens.typography.fontSize.xs,
               },
             },
           },
@@ -1129,7 +1154,7 @@ export const createCustomTheme = (): Theme => {
             thumb: {
               width: 16,
               height: 16,
-              boxShadow: designTokens.shadows.sm,
+              boxShadow: 'var(--elevation-control)',
             },
             track: {
               height: 4,
@@ -1174,7 +1199,7 @@ export const createCustomTheme = (): Theme => {
             },
             paper: {
               borderRadius: designTokens.borderRadius.md,
-              boxShadow: designTokens.shadows.lg,
+              boxShadow: 'var(--elevation-dropdown)',
             },
             option: {
               fontSize: designTokens.typography.fontSize.sm,

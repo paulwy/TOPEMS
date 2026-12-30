@@ -28,11 +28,39 @@ use topems_shared_db::approval::{
 use topems_shared_db::scope::ScopedTxn;
 
 fn get_tenant_id(claims: &Claims) -> uuid::Uuid {
-    claims
+    match claims
         .tenant_id
         .as_deref()
         .and_then(|s| uuid::Uuid::parse_str(s).ok())
-        .unwrap_or(uuid::Uuid::nil())
+    {
+        Some(t) => t,
+        None => {
+            // nil 租户在 RLS 里等价于「系统/超管」，业务查询落到这里说明调用方没带租户
+            tracing::warn!("claims 缺少 tenant_id，异常检测回落到零租户查询");
+            uuid::Uuid::nil()
+        }
+    }
+}
+
+/// 解析时间范围查询参数。
+/// 支持 `YYYY-MM-DD` 与 RFC3339；纯日期时 start 取当日零点、end 取次日零点（右开区间），
+/// 否则用户传 end_date=今天 会把今天的告警全部漏掉。
+fn parse_date_bound(raw: &str, is_end: bool) -> Option<DateTime<Utc>> {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    if let Ok(d) = chrono::NaiveDate::parse_from_str(raw, "%Y-%m-%d") {
+        let base = d.and_hms_opt(0, 0, 0)?;
+        return Some(if is_end {
+            (base + Duration::days(1)).and_utc()
+        } else {
+            base.and_utc()
+        });
+    }
+    DateTime::parse_from_rfc3339(raw)
+        .ok()
+        .map(|dt| dt.with_timezone(&Utc))
 }
 
 // ==================== Data Types ====================
@@ -161,6 +189,9 @@ pub async fn list_anomaly_alerts(
     Extension(claims): Extension<Claims>,
     Query(params): Query<AnomalyQueryParams>,
 ) -> ApiResponse<Vec<AnomalyAlert>> {
+    if let Err(e) = check_permission(&claims, &ModulePermission::AnomalyRead).await {
+        return e;
+    }
     let mut alerts = Vec::new();
     let tenant_id = get_tenant_id(&claims);
 
@@ -183,28 +214,28 @@ pub async fn list_anomaly_alerts(
         Ok(r) => r,
         Err(e) => {
             tracing::error!("读取预警规则失败: {e}");
-            return ApiResponse::server_error(&format!("读取预警规则失败: {e}"));
+            return ApiResponse::server_error("读取预警规则失败");
         }
     };
     let equipment_alerts = match detect_equipment_anomalies(&mut scope, tenant_id, &rules).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("设备异常检测失败: {e}");
-            return ApiResponse::server_error(&format!("设备异常检测失败: {e}"));
+            return ApiResponse::server_error("设备异常检测失败");
         }
     };
     let quality_alerts = match detect_quality_anomalies(&mut scope, tenant_id, &rules).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("质量异常检测失败: {e}");
-            return ApiResponse::server_error(&format!("质量异常检测失败: {e}"));
+            return ApiResponse::server_error("质量异常检测失败");
         }
     };
     let production_alerts = match detect_production_anomalies(&mut scope, tenant_id, &rules).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("生产异常检测失败: {e}");
-            return ApiResponse::server_error(&format!("生产异常检测失败: {e}"));
+            return ApiResponse::server_error("生产异常检测失败");
         }
     };
 
@@ -221,6 +252,27 @@ pub async fn list_anomaly_alerts(
         };
         severity_order(&a.severity).cmp(&severity_order(&b.severity))
     });
+
+    // 时间范围过滤：start_date/end_date 此前完全未生效（前端传了等于没传）。
+    // 告警是每次请求实时计算出来的，没有持久化行，只能在内存里按 detected_at 裁剪。
+    let start_bound = match params.start_date.as_deref() {
+        Some(s) if !s.trim().is_empty() => match parse_date_bound(s, false) {
+            Some(dt) => Some(dt),
+            None => {
+                return ApiResponse::error(400, "start_date 格式无效，应为 YYYY-MM-DD 或 RFC3339")
+            }
+        },
+        _ => None,
+    };
+    let end_bound = match params.end_date.as_deref() {
+        Some(s) if !s.trim().is_empty() => match parse_date_bound(s, true) {
+            Some(dt) => Some(dt),
+            None => {
+                return ApiResponse::error(400, "end_date 格式无效，应为 YYYY-MM-DD 或 RFC3339")
+            }
+        },
+        _ => None,
+    };
 
     // 应用过滤
     let filtered: Vec<AnomalyAlert> = alerts
@@ -243,6 +295,16 @@ pub async fn list_anomaly_alerts(
             }
             if let Some(ref eid) = params.equipment_id {
                 if &a.source_id != eid {
+                    return false;
+                }
+            }
+            if let Some(start) = start_bound {
+                if a.detected_at < start {
+                    return false;
+                }
+            }
+            if let Some(end) = end_bound {
+                if a.detected_at >= end {
                     return false;
                 }
             }
@@ -269,6 +331,9 @@ pub async fn get_anomaly_summary(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<AnomalySummary> {
+    if let Err(e) = check_permission(&claims, &ModulePermission::AnomalyRead).await {
+        return e;
+    }
     let tenant_id = get_tenant_id(&claims);
 
     let mut guard = txn_arc.lock().await;
@@ -289,14 +354,14 @@ pub async fn get_anomaly_summary(
         Ok(r) => r,
         Err(e) => {
             tracing::error!("读取预警规则失败: {e}");
-            return ApiResponse::server_error(&format!("读取预警规则失败: {e}"));
+            return ApiResponse::server_error("读取预警规则失败");
         }
     };
     let all_alerts = match collect_all_alerts(&mut scope, tenant_id, &rules).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("异常检测失败: {e}");
-            return ApiResponse::server_error(&format!("异常检测失败: {e}"));
+            return ApiResponse::server_error("异常检测失败");
         }
     };
 
@@ -334,7 +399,10 @@ pub async fn get_anomaly_summary(
 
     let recent_trend = match get_recent_anomaly_trend(&mut scope, tenant_id).await {
         Ok(v) => v,
-        Err(e) => return ApiResponse::server_error(&format!("异常趋势获取失败: {e}")),
+        Err(e) => {
+            tracing::error!("异常趋势获取失败: {e}");
+            return ApiResponse::server_error("异常趋势获取失败");
+        }
     };
 
     let summary = AnomalySummary {
@@ -376,6 +444,9 @@ pub async fn get_equipment_anomalies(
     Extension(claims): Extension<Claims>,
     axum::extract::Path(equipment_id): axum::extract::Path<String>,
 ) -> ApiResponse<Vec<AnomalyAlert>> {
+    if let Err(e) = check_permission(&claims, &ModulePermission::AnomalyRead).await {
+        return e;
+    }
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -394,14 +465,14 @@ pub async fn get_equipment_anomalies(
         Ok(r) => r,
         Err(e) => {
             tracing::error!("读取预警规则失败: {e}");
-            return ApiResponse::server_error(&format!("读取预警规则失败: {e}"));
+            return ApiResponse::server_error("读取预警规则失败");
         }
     };
     let all_alerts = match collect_all_alerts(&mut scope, get_tenant_id(&claims), &rules).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("异常检测失败: {e}");
-            return ApiResponse::server_error(&format!("异常检测失败: {e}"));
+            return ApiResponse::server_error("异常检测失败");
         }
     };
     let filtered: Vec<AnomalyAlert> = all_alerts
@@ -428,6 +499,9 @@ pub async fn list_anomaly_rules(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<Vec<AnomalyRule>> {
+    if let Err(e) = check_permission(&claims, &ModulePermission::AnomalyRead).await {
+        return e;
+    }
     let tenant_id = get_tenant_id(&claims);
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -443,7 +517,10 @@ pub async fn list_anomaly_rules(
     };
     match load_effective_rules(&mut scope, tenant_id).await {
         Ok(rules) => ApiResponse::success(rules, "预警规则列表获取成功"),
-        Err(e) => ApiResponse::server_error(&e),
+        Err(e) => {
+            tracing::error!("读取预警规则失败: {e}");
+            ApiResponse::server_error("读取预警规则失败")
+        }
     }
 }
 
@@ -467,6 +544,9 @@ pub async fn get_anomaly_rule(
     Extension(claims): Extension<Claims>,
     axum::extract::Path(rule_id): axum::extract::Path<String>,
 ) -> ApiResponse<AnomalyRule> {
+    if let Err(e) = check_permission(&claims, &ModulePermission::AnomalyRead).await {
+        return e;
+    }
     let tenant_id = get_tenant_id(&claims);
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -482,7 +562,10 @@ pub async fn get_anomaly_rule(
     };
     let rules = match load_effective_rules(&mut scope, tenant_id).await {
         Ok(rules) => rules,
-        Err(e) => return ApiResponse::server_error(&e),
+        Err(e) => {
+            tracing::error!("读取预警规则失败: {e}");
+            return ApiResponse::server_error("读取预警规则失败");
+        }
     };
     if let Some(rule) = rules.into_iter().find(|r| r.id == rule_id) {
         ApiResponse::success(rule, "预警规则获取成功")
@@ -514,6 +597,9 @@ pub async fn update_anomaly_rule(
     axum::extract::Path(rule_id): axum::extract::Path<String>,
     Json(req): Json<UpdateRuleRequest>,
 ) -> ApiResponse<AnomalyRule> {
+    if let Err(e) = check_permission(&claims, &ModulePermission::AnomalyWrite).await {
+        return e;
+    }
     let tenant_id = get_tenant_id(&claims);
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -534,7 +620,10 @@ pub async fn update_anomaly_rule(
     };
     let persisted = match load_persisted_rules(&mut scope, tenant_id).await {
         Ok(v) => v,
-        Err(e) => return ApiResponse::server_error(&e),
+        Err(e) => {
+            tracing::error!("读取预警规则失败: {e}");
+            return ApiResponse::server_error("读取预警规则失败");
+        }
     };
     let current = persisted
         .iter()
@@ -577,7 +666,7 @@ pub async fn update_anomaly_rule(
 
     if let Err(e) = saved {
         tracing::error!("保存预警规则失败: {e}");
-        return ApiResponse::server_error(&format!("保存预警规则失败: {e}"));
+        return ApiResponse::server_error("保存预警规则失败");
     }
 
     ApiResponse::success(
@@ -607,6 +696,9 @@ pub async fn trigger_anomaly_scan(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_permission(&claims, &ModulePermission::AnomalyWrite).await {
+        return e;
+    }
     let tenant_id = get_tenant_id(&claims);
 
     let mut guard = txn_arc.lock().await;
@@ -627,28 +719,28 @@ pub async fn trigger_anomaly_scan(
         Ok(r) => r,
         Err(e) => {
             tracing::error!("读取预警规则失败: {e}");
-            return ApiResponse::server_error(&format!("读取预警规则失败: {e}"));
+            return ApiResponse::server_error("读取预警规则失败");
         }
     };
     let equipment_alerts = match detect_equipment_anomalies(&mut scope, tenant_id, &rules).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("设备异常检测失败: {e}");
-            return ApiResponse::server_error(&format!("设备异常检测失败: {e}"));
+            return ApiResponse::server_error("设备异常检测失败");
         }
     };
     let quality_alerts = match detect_quality_anomalies(&mut scope, tenant_id, &rules).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("质量异常检测失败: {e}");
-            return ApiResponse::server_error(&format!("质量异常检测失败: {e}"));
+            return ApiResponse::server_error("质量异常检测失败");
         }
     };
     let production_alerts = match detect_production_anomalies(&mut scope, tenant_id, &rules).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("生产异常检测失败: {e}");
-            return ApiResponse::server_error(&format!("生产异常检测失败: {e}"));
+            return ApiResponse::server_error("生产异常检测失败");
         }
     };
 
@@ -689,22 +781,23 @@ pub async fn get_anomaly_trend(
     Extension(claims): Extension<Claims>,
     Query(params): Query<AnomalyQueryParams>,
 ) -> ApiResponse<Vec<DailyAnomalyCount>> {
-    let days = if let Some(ref start) = params.start_date {
-        if let Some(ref end) = params.end_date {
-            if let (Ok(s), Ok(e)) = (
-                start.parse::<chrono::NaiveDate>(),
-                end.parse::<chrono::NaiveDate>(),
-            ) {
-                e.signed_duration_since(s).num_days().max(1) as usize
-            } else {
-                30
-            }
-        } else {
-            30
-        }
-    } else {
-        30
+    if let Err(e) = check_permission(&claims, &ModulePermission::AnomalyRead).await {
+        return e;
+    }
+
+    // 天数区间：起止都支持 YYYY-MM-DD / RFC3339；上限 365 天，
+    // 否则一次请求能被要求生成十万级空分桶
+    let raw_days = match (params.start_date.as_deref(), params.end_date.as_deref()) {
+        (Some(s), Some(e)) => match (parse_date_bound(s, false), parse_date_bound(e, true)) {
+            (Some(s), Some(e)) => e
+                .date_naive()
+                .signed_duration_since(s.date_naive())
+                .num_days(),
+            _ => 30,
+        },
+        _ => 30,
     };
+    let days = usize::try_from(raw_days).unwrap_or(30).clamp(1, 365);
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -724,7 +817,10 @@ pub async fn get_anomaly_trend(
         match get_recent_anomaly_trend_days(&mut scope, get_tenant_id(&claims), days.min(90)).await
         {
             Ok(v) => v,
-            Err(e) => return ApiResponse::server_error(&format!("异常趋势获取失败: {e}")),
+            Err(e) => {
+                tracing::error!("异常趋势获取失败: {e}");
+                return ApiResponse::server_error("异常趋势获取失败");
+            }
         };
     ApiResponse::success(trend, "异常趋势获取成功")
 }
@@ -755,22 +851,35 @@ async fn detect_equipment_anomalies(
     let mut failures: Vec<String> = Vec::new();
 
     // 1. 基于设备巡检数据检测温度/振动/噪音异常
+    //    ei.inspection_date 是 varchar(32) 存 RFC3339 字符串，直接 `::date` 会报
+    //    「invalid input syntax for type date」，必须经 timestamptz 再比较；
+    //    并按设备取各自最近 5 条，避免 LIMIT 100 被少数设备占满导致其它设备漏检。
     let rows = match sqlx::query(
         r#"
-        SELECT e.id, e.equipment_code AS equipment_no, e.equipment_name AS name,
-               ei.temperature::float8, ei.vibration::float8, ei.noiselevel::float8, ei.inspection_date,
-               ei.status
-        FROM mes.equipment_inspections ei
-        JOIN mes.equipment e ON e.id = ei.equipment_id
-        WHERE ei.inspection_date::date >= CURRENT_DATE - INTERVAL '7 days'
-          AND e.tenant_id = $1::uuid
-        ORDER BY ei.inspection_date DESC
-        LIMIT 100
+        SELECT t.id, t.equipment_no, t.name, t.temperature, t.vibration, t.noiselevel,
+               t.inspection_date, t.status
+        FROM (
+            SELECT e.id, e.equipment_code AS equipment_no, e.equipment_name AS name,
+                   ei.temperature::float8 AS temperature, ei.vibration::float8 AS vibration,
+                   ei.noiselevel::float8 AS noiselevel, ei.inspection_date, ei.status,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY e.id ORDER BY ei.inspection_date::timestamptz DESC
+                   ) AS rn
+            FROM mes.equipment_inspections ei
+            JOIN mes.equipment e ON e.id = ei.equipment_id
+            WHERE ei.inspection_date::timestamptz >= NOW() - INTERVAL '7 days'
+              AND ei.deleted_at IS NULL
+              AND e.tenant_id = $1::uuid
+              AND e.deleted_at IS NULL
+        ) t
+        WHERE t.rn <= 5
+        ORDER BY t.inspection_date::timestamptz DESC
         "#,
     )
     .bind(tenant_id)
     .fetch_all(&mut *scope)
-    .await {
+    .await
+    {
         Ok(rows) => rows,
         Err(e) => {
             tracing::error!("设备巡检读数查询失败: {e}");
@@ -974,7 +1083,7 @@ async fn detect_equipment_anomalies(
         match sqlx::query(
             r#"
         SELECT e.id, e.equipment_code AS equipment_no, e.equipment_name AS name,
-               AVG(eo.oee)::numeric as avg_oee,
+               AVG(eo.oee)::float8 as avg_oee,
                MAX(eo.oee) as max_oee,
                MIN(eo.oee) as min_oee,
                COUNT(eo.id) as record_count
@@ -982,6 +1091,8 @@ async fn detect_equipment_anomalies(
         JOIN mes.equipment e ON e.id = eo.equipment_id
         WHERE eo.record_date >= CURRENT_DATE - INTERVAL '30 days'
           AND eo.tenant_id = $1::uuid
+          AND eo.deleted_at IS NULL
+          AND e.deleted_at IS NULL
         GROUP BY e.id, e.equipment_code, e.equipment_name
         HAVING AVG(eo.oee) < $2::float8
         "#,
@@ -1008,11 +1119,15 @@ async fn detect_equipment_anomalies(
             .ok()
             .flatten()
             .unwrap_or_default();
-        let avg_oee: f64 = row
-            .get::<sqlx::types::BigDecimal, _>("avg_oee")
-            .to_string()
-            .parse()
-            .map_err(|e| format!("数值解析失败: {e}"))?;
+        // 单行解析失败只跳过该设备，不能中断整批检测（否则一个脏值让整次扫描 500）
+        let avg_oee = match row.try_get::<Option<f64>, _>("avg_oee") {
+            Ok(Some(v)) => v,
+            Ok(None) => continue,
+            Err(e) => {
+                tracing::warn!("OEE 平均值解码失败，跳过该设备: {e}");
+                continue;
+            }
+        };
         let record_count: i64 = row.get("record_count");
 
         let severity = if avg_oee < oee_rule.critical_threshold {
@@ -1052,6 +1167,7 @@ async fn detect_equipment_anomalies(
         FROM mes.equipment
         WHERE status != 'scrapped'
           AND tenant_id = $1::uuid
+          AND deleted_at IS NULL
           AND (next_maintenance_date IS NOT NULL AND next_maintenance_date < CURRENT_DATE
                OR (last_maintenance_date IS NULL AND purchase_date < CURRENT_DATE - INTERVAL '90 days'))
         "#,
@@ -1075,10 +1191,10 @@ async fn detect_equipment_anomalies(
             .unwrap_or_default();
         let next_maint: Option<chrono::NaiveDate> = row.get("next_maintenance_date");
 
+        // 用日期差而非时刻差：把 NaiveDate 当 UTC 零点再与 Utc::now() 相减会
+        // 因时区偏移产生 ±1 天误差（东八区每天多算近 1 天）
         let days_overdue = if let Some(nm) = next_maint {
-            Utc::now()
-                .signed_duration_since(nm.and_hms_opt(0, 0, 0).unwrap().and_utc())
-                .num_days()
+            Utc::now().date_naive().signed_duration_since(nm).num_days()
         } else {
             90
         };
@@ -1116,6 +1232,19 @@ async fn detect_equipment_anomalies(
     }
 }
 
+/// 把 numeric 列解码成 f64。列不存在/为空/无法解析时返回 None，
+/// 由调用方跳过该行——单个脏值不能中断整批异常检测。
+fn decimal_to_f64(row: &sqlx::postgres::PgRow, column: &str) -> Option<f64> {
+    match row.try_get::<Option<sqlx::types::BigDecimal>, _>(column) {
+        Ok(Some(v)) => v.to_string().parse::<f64>().ok(),
+        Ok(None) => None,
+        Err(e) => {
+            tracing::warn!("列 {column} 解码失败: {e}");
+            None
+        }
+    }
+}
+
 /// 质量异常检测
 async fn detect_quality_anomalies(
     scope: &mut ScopedTxn<'_>,
@@ -1138,7 +1267,7 @@ async fn detect_quality_anomalies(
         WHERE qr.created_at >= NOW() - INTERVAL '7 days'
           AND EXISTS (
                    SELECT 1 FROM mes.production_orders po
-                   WHERE po.id = qr.order_id AND po.tenant_id = $1::uuid
+                   WHERE po.id = qr.order_id AND po.tenant_id = $1::uuid AND po.deleted_at IS NULL
                )
         GROUP BY order_no, product_name
         HAVING SUM(quantity) > 0 AND SUM(defective_quantity)::float / SUM(quantity) > $2::float8
@@ -1162,18 +1291,12 @@ async fn detect_quality_anomalies(
     for row in rows {
         let order_no: Option<String> = row.get("order_no");
         let product_name: Option<String> = row.get("product_name");
-        let total_qty: f64 = row
-            .get::<sqlx::types::BigDecimal, _>("total_qty")
-            .to_string()
-            .parse()
-            .map_err(|e| format!("数值解析失败: {e}"))?;
-        let total_defective: f64 = row
-            .try_get::<Option<sqlx::types::BigDecimal>, _>("total_defective")
-            .map_err(|e| format!("total_defective 缺失: {e}"))?
-            .ok_or_else(|| "total_defective 为空".to_string())?
-            .to_string()
-            .parse()
-            .map_err(|e| format!("数值解析失败: {e}"))?;
+        let Some(total_qty) = decimal_to_f64(&row, "total_qty") else {
+            continue;
+        };
+        let Some(total_defective) = decimal_to_f64(&row, "total_defective") else {
+            continue;
+        };
         let record_count: i64 = row.get("record_count");
 
         let defect_rate = if total_qty > 0.0 {
@@ -1229,7 +1352,7 @@ async fn detect_quality_anomalies(
           AND qr.created_at >= NOW() - INTERVAL '24 hours'
           AND EXISTS (
                    SELECT 1 FROM mes.production_orders po
-                   WHERE po.id = qr.order_id AND po.tenant_id = $1::uuid
+                   WHERE po.id = qr.order_id AND po.tenant_id = $1::uuid AND po.deleted_at IS NULL
                )
         "#,
     )
@@ -1247,11 +1370,9 @@ async fn detect_quality_anomalies(
     for row in rows {
         let product_name: Option<String> = row.get("product_name");
         let batch_no: Option<String> = row.get("batch_no");
-        let quantity: f64 = row
-            .get::<sqlx::types::BigDecimal, _>("quantity")
-            .to_string()
-            .parse()
-            .map_err(|e| format!("数值解析失败: {e}"))?;
+        let Some(quantity) = decimal_to_f64(&row, "quantity") else {
+            continue;
+        };
         let defect_reason: Option<String> = row.get("defect_reason");
 
         let source_name = product_name.unwrap_or_else(|| "未知产品".to_string());
@@ -1316,6 +1437,7 @@ async fn detect_production_anomalies(
           AND planned_end_date IS NOT NULL
           AND planned_end_date < NOW()
           AND tenant_id = $1::uuid
+          AND deleted_at IS NULL
         "#,
     )
     .bind(tenant_id)
@@ -1393,11 +1515,13 @@ async fn detect_production_anomalies(
         FROM mes.wips w
         LEFT JOIN mes.work_stations ws ON ws.id = w.current_work_station_id
         WHERE w.status = 'in_progress'
+          AND w.deleted_at IS NULL
           AND w.start_time IS NOT NULL
-          AND w.start_time < NOW() - ($2 || ' hours')::interval
+          AND w.start_time < NOW() - make_interval(hours => ($2::bigint)::int)
           AND EXISTS (
                    SELECT 1 FROM mes.production_orders po
                    WHERE po.id = w.order_id AND po.tenant_id = $1::uuid
+                     AND po.deleted_at IS NULL
                )
         "#,
     )
@@ -1535,14 +1659,14 @@ async fn get_recent_anomaly_trend_days(
                COUNT(*) as count,
                COUNT(*) FILTER (WHERE quality_status = 'rejected') as critical
         FROM mes.quality_records qr
-        WHERE qr.created_at >= NOW() - INTERVAL '90 days'
+        WHERE qr.created_at >= NOW() - make_interval(days => ($1::bigint)::int)
           AND EXISTS (
                    SELECT 1 FROM mes.production_orders po
                    WHERE po.id = qr.order_id AND po.tenant_id = $2::uuid
+                     AND po.deleted_at IS NULL
                )
         GROUP BY DATE(created_at)
         ORDER BY DATE(created_at) DESC
-        LIMIT $1
         "#,
     )
     .bind(days as i64)
@@ -1567,17 +1691,18 @@ async fn get_recent_anomaly_trend_days(
         });
     }
 
-    // 如果没有历史数据，生成空趋势
+    // 如果没有历史数据，生成空趋势：天数与 DB 分支同口径（days，而不是永远 7 天），
+    // 日期格式也对齐 DB 分支的 `YYYY-MM-DD`（原来用 DateTime 的 to_string 带时分秒）
     if result.is_empty() {
-        for i in 0..days.min(7) {
-            let date = Utc::now() - Duration::days(i as i64);
+        let today = Utc::now().date_naive();
+        for i in (0..days).rev() {
+            let date = today - Duration::days(i as i64);
             result.push(DailyAnomalyCount {
-                date: date.to_string(),
+                date: date.format("%Y-%m-%d").to_string(),
                 count: 0,
                 critical: 0,
             });
         }
-        result.reverse();
     }
 
     Ok(result)
@@ -1864,7 +1989,11 @@ pub async fn start_anomaly_handling_approval(
         Ok(uid) => uid,
         Err(_) => return ApiResponse::unauthorized("无效的用户身份"),
     };
-    let record_id = uuid::Uuid::parse_str(&id).unwrap_or_default();
+    // 非法 id 早退 400：nil 会让审批行与审计日志挂到不存在的异常预警上。
+    let record_id = match uuid::Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的异常预警ID"),
+    };
     let approval_id = match create_approval_and_log_db(
         &state.db,
         "anomaly_alert",
@@ -1909,7 +2038,11 @@ pub async fn approve_anomaly_handling(
         return e;
     }
     // 校验 approval_id 与版本，执行 acknowledged→handling 转换并写入 audit log
-    let record_id = uuid::Uuid::parse_str(&id).unwrap_or_default();
+    // 非法 id 早退 400：nil 会让审批行与审计日志挂到不存在的异常预警上。
+    let record_id = match uuid::Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的异常预警ID"),
+    };
     if let Err(e) = execute_transition_and_log_db(
         &state.db,
         None,
@@ -1955,7 +2088,11 @@ pub async fn reject_anomaly_handling(
         return e;
     }
     // 校验 approval_id 与版本，记录驳回并写入 audit log
-    let record_id = uuid::Uuid::parse_str(&id).unwrap_or_default();
+    // 非法 id 早退 400：nil 会让审批行与审计日志挂到不存在的异常预警上。
+    let record_id = match uuid::Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的异常预警ID"),
+    };
     if let Err(e) = reject_and_log_db(
         &state.db,
         "anomaly_alert",
@@ -2158,5 +2295,38 @@ mod tests {
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), n, "规则 id 应唯一");
+    }
+
+    #[test]
+    fn date_bound_parses_plain_date() {
+        // 纯日期：start 取当日零点
+        let s = parse_date_bound("2026-12-01", false).expect("应解析成功");
+        assert_eq!(s.to_rfc3339(), "2026-12-01T00:00:00+00:00");
+        // 纯日期：end 取次日零点（右开），否则 end_date=今天 会漏掉今天的告警
+        let e = parse_date_bound("2026-12-01", true).expect("应解析成功");
+        assert_eq!(e.to_rfc3339(), "2026-12-02T00:00:00+00:00");
+    }
+
+    #[test]
+    fn date_bound_parses_rfc3339() {
+        let s = parse_date_bound("2026-12-01T08:00:00+08:00", false).expect("应解析成功");
+        assert_eq!(s.to_rfc3339(), "2026-12-01T00:00:00+00:00");
+    }
+
+    #[test]
+    fn date_bound_rejects_garbage_and_empty() {
+        assert!(parse_date_bound("不是日期", false).is_none());
+        assert!(parse_date_bound("", false).is_none());
+        assert!(parse_date_bound("   ", true).is_none());
+    }
+
+    #[test]
+    fn trend_days_clamped_to_range() {
+        // 与 get_anomaly_trend 同口径：负数回落 30，超大值截到 365
+        let clamp = |raw: i64| usize::try_from(raw).unwrap_or(30).clamp(1, 365);
+        assert_eq!(clamp(-5), 30);
+        assert_eq!(clamp(0).max(1), 1);
+        assert_eq!(clamp(7), 7);
+        assert_eq!(clamp(10_000), 365);
     }
 }

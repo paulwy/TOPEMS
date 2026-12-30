@@ -72,7 +72,8 @@ export const wmsPolicyApi = {
     apiClient.wms.get('/settings/picking-sequence'),
 
   updatePickingSequence: async (
-    data: Partial<Omit<PickingSequencePolicy, 'configured'>>
+    // 后端字段非可选：漏传 pick_strategy 会 422，而不是“局部更新”
+    data: Pick<PickingSequencePolicy, 'pick_strategy'>
   ): Promise<ApiResponse<PickingSequencePolicy>> =>
     apiClient.wms.put('/settings/picking-sequence', data),
 };

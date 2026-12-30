@@ -1,11 +1,11 @@
 /* ./components/bi/StatsChartBarImpl.tsx inline-style migration (auto) */
 
 .il1 {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   color: var(--text-primary);
 }
 
 .il2 {
-  font-size: 14px;
+  font-size: var(--type-base);
   color: var(--text-secondary);
 }

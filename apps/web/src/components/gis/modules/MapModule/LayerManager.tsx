@@ -75,7 +75,7 @@ const LayerManager: React.FC<LayerManagerProps> = ({
         top: 16,
         right: 16,
         borderRadius: 'var(--radius-md, 8px)',
-        boxShadow: 2,
+        boxShadow: 'var(--elevation-panel)',
         overflow: 'hidden',
       }}
     >

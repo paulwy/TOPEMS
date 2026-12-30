@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useState, useEffect } from 'react';
 import styles from './BiPermissionPage.module.css';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -285,7 +286,7 @@ const BiPermissionPage = () => {
             px: 1.5,
             py: 0.5,
             fontFamily: 'monospace',
-            fontSize: 12,
+            fontSize: designTokens.typography.fontSize.xs,
             bgcolor: 'var(--surface-2)',
             maxWidth: 300,
             overflow: 'hidden',
@@ -808,7 +809,7 @@ const BiPermissionPage = () => {
                   sx={{
                     '& .MuiInputBase-input': {
                       fontFamily: 'monospace',
-                      fontSize: 14,
+                      fontSize: designTokens.typography.fontSize.sm,
                     },
                   }}
                   helperText={i18n.t('bi.bi_permission_page.sql_condition_hint')}

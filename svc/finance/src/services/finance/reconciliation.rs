@@ -153,10 +153,11 @@ impl ReconciliationService {
             .bind(reco_type_param.as_deref())
             .bind(status_param.as_deref());
 
-        let total: i64 = count_qb.fetch_one(&mut scope).await.unwrap_or_else(|e| {
-            tracing::warn!(error = %e, "对账会话总数统计失败，分页总数按 0 展示");
-            0
-        });
+        // 计数失败不能说成「一共 0 个对账会话」。
+        let total: i64 = count_qb
+            .fetch_one(&mut scope)
+            .await
+            .map_err(|e| TopemsError::Database(e.to_string()))?;
 
         Ok((sessions, total))
     }

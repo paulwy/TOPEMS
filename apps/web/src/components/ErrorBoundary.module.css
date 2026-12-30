@@ -25,8 +25,8 @@
 }
 
 .il5 {
-  font-size: 20px;
-  font-weight: 700;
+  font-size: var(--type-xl);
+  font-weight: var(--font-weight-bold);
   color: var(--text-primary);
   margin-bottom: 2px;
 }
@@ -48,8 +48,8 @@
 }
 
 .il9 {
-  font-weight: 600;
-  font-size: 14px;
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--type-base);
 }
 
 .il10 {
@@ -57,13 +57,13 @@
 }
 
 .il11 {
-  font-size: 12px;
+  font-size: var(--type-sm);
   color: var(--text-disabled);
   margin-bottom: 1px;
 }
 
 .il12 {
-  font-size: 13px;
+  font-size: var(--type-compact);
   font-family: monospace;
 }
 
@@ -72,13 +72,13 @@
 }
 
 .il14 {
-  font-size: 12px;
+  font-size: var(--type-sm);
   color: var(--text-disabled);
   margin-bottom: 1px;
 }
 
 .il15 {
-  font-size: 13px;
+  font-size: var(--type-compact);
   font-family: monospace;
 }
 
@@ -87,13 +87,13 @@
 }
 
 .il17 {
-  font-size: 12px;
+  font-size: var(--type-sm);
   color: var(--text-disabled);
   margin-bottom: 1px;
 }
 
 .il18 {
-  font-size: 13px;
+  font-size: var(--type-compact);
   font-family: monospace;
 }
 
@@ -102,13 +102,13 @@
 }
 
 .il20 {
-  font-size: 12px;
+  font-size: var(--type-sm);
   color: var(--text-disabled);
   margin-bottom: 1px;
 }
 
 .il21 {
-  font-size: 13px;
+  font-size: var(--type-compact);
   font-family: monospace;
 }
 
@@ -117,13 +117,13 @@
 }
 
 .il23 {
-  font-size: 12px;
+  font-size: var(--type-sm);
   color: var(--text-disabled);
   margin-bottom: 1px;
 }
 
 .il24 {
-  font-size: 11px;
+  font-size: var(--type-xs);
   font-family: monospace;
   word-break: break-all;
 }
@@ -133,24 +133,24 @@
 }
 
 .il26 {
-  font-size: 12px;
+  font-size: var(--type-sm);
   color: var(--text-disabled);
   margin-bottom: 1px;
 }
 
 .il27 {
-  font-size: 13px;
+  font-size: var(--type-compact);
   font-family: monospace;
 }
 
 .il28 {
-  font-size: 12px;
+  font-size: var(--type-sm);
   color: var(--text-disabled);
   margin-bottom: 1px;
 }
 
 .il29 {
-  font-size: 12px;
+  font-size: var(--type-sm);
   font-family: monospace;
   white-space: pre-wrap;
   word-break: break-word;
