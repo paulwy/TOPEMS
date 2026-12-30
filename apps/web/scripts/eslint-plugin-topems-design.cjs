@@ -743,6 +743,259 @@ const noDurationLiteral = {
   },
 };
 
+
+/**
+ * no-text-font-size：字号令牌统一用 `--type-*`，`--text-*` 只留给前景色。
+ *
+ * 第 36 轮之前字号叫 `--text-xs|sm|base|compact|md|lg|xl|2xl|3xl|4xl`（10 个名字），与前景色
+ * `--text-primary|secondary|tertiary|disabled|inverse|on-accent*`（7 个名字）共用前缀：同一份
+ * CSS 里 `var(--text-sm)` 和 `var(--text-tertiary)` 并排出现，看不出一个是字号、一个是颜色。
+ * 本轮把字号侧 361 处（89 文件）等值改名为 `--type-*`，颜色侧 520 处引用未动。
+ *
+ * 规则只看静态字符串（字面量 + 模板准字面量），变量拼接不做判定；报的是旧名字，提示改成
+ * `--type-<同名>`。
+ */
+const noTextFontSize = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: '字号令牌用 --type-*，--text-* 只留给前景色',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      textFontSize:
+        '字号令牌已改名为 --type-{{ name }}（第 36 轮）：--text-* 现在只表示前景色（primary / secondary / tertiary / disabled / inverse / on-accent*）。',
+    },
+  },
+  create(context) {
+    const OLD = /--text-(xs|sm|base|compact|md|lg|xl|2xl|3xl|4xl)(?![\w-])/g;
+
+    function scan(node, raw) {
+      if (!raw) return;
+      OLD.lastIndex = 0;
+      let m;
+      while ((m = OLD.exec(raw)) !== null) {
+        context.report({ node, messageId: 'textFontSize', data: { name: m[1] } });
+      }
+    }
+
+    return {
+      Literal(node) {
+        if (typeof node.value === 'string') scan(node, node.value);
+      },
+      TemplateElement(node) {
+        const cooked = node.value && node.value.cooked;
+        const raw = node.value && node.value.raw;
+        scan(node, cooked || raw || '');
+      },
+    };
+  },
+};
+
+
+/**
+ * no-rem-font-size-literal：字号值不许直接写 rem 字面量。
+ *
+ * 第 30 轮把刻度内 626 处 `scale['x.xxrem']` 换成语义键、第 36 轮把 CSS 侧 `--text-*` 改名
+ * `--type-*`，但 `fontSize: '0.75rem'` 这种「绕过令牌直接写字面量」的写法一直没被拦。
+ * 第 37 轮取证：业务代码里剩 7 处（全在 stories），`packages/tokens/src/tokens.ts` 的
+ * MUI 变体定义里另有 12 处（h1..overline 各写一遍）。
+ *
+ * 规则只判 Property 的 key 为 `fontSize`、值为静态 rem 字符串（字面量或无插值模板）。
+ * `fontSize: 14`（数字）、`fontSize: FONT_SIZE.sm`、`fontSize: 'var(--type-sm)'` 都不报。
+ */
+const noRemFontSizeLiteral = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        '禁止 fontSize 直接写 rem 字面量，改用 designTokens.typography.fontSize.<语义键> 或 .scale[<值>]',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      remLiteral:
+        "字号 {{ value }} 是 rem 字面量：刻度内用 designTokens.typography.fontSize.<语义键>（xs/sm/base/lg/xl/2xl/3xl/4xl/5xl/6xl），刻度外用 designTokens.typography.fontSize.scale['{{ value }}']。字面量只允许出现在 packages/tokens/src/tokens.ts 的 FONT_SIZE 定义里。",
+    },
+  },
+  create(context) {
+    const REM = /^\d*\.?\d+rem$/;
+
+    function keyName(key) {
+      if (!key) return null;
+      if (key.type === 'Identifier') return key.name;
+      if (key.type === 'Literal' && typeof key.value === 'string') return key.value;
+      return null;
+    }
+
+    function staticString(node) {
+      if (!node) return null;
+      if (node.type === 'Literal' && typeof node.value === 'string') return node.value;
+      if (node.type === 'TemplateLiteral' && node.expressions.length === 0 && node.quasis.length === 1) {
+        return node.quasis[0].value.cooked;
+      }
+      return null;
+    }
+
+    return {
+      Property(node) {
+        if (keyName(node.key) !== 'fontSize') return;
+        const raw = staticString(node.value);
+        if (raw === null) return;
+        const v = raw.trim();
+        if (!REM.test(v)) return;
+        context.report({ node: node.value, messageId: 'remLiteral', data: { value: v } });
+      },
+    };
+  },
+};
+
+
+/**
+ * no-numeric-font-size：有令牌的 px 字号不要再写数字。
+ *
+ * 第 38 轮把 `sx` / `style` 里 917 处等值 px 字号换成 `designTokens.typography.fontSize.*`
+ * 与 `var(--type-xs)`（11px）；剩下 106 处数字分两类：recharts 的 `tick` / `label`
+ * 必须是 number（28 处），以及没有对应档位的细值（10 / 15 / 22 / 26 / 28 / 40 / 64 / 9 / 12.5，78 处）。
+ *
+ * 规则只对「已有令牌等值」的数字判红（12/13/14/16/18/20/24/32/36/48），
+ * 并且跳过 recharts 的 `tick={{...}}` / `label={{...}}` 对象内部 —— 那里是图表库的类型要求。
+ */
+const noNumericFontSize = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        'fontSize 的 px 数字若已有令牌等值，改用 designTokens.typography.fontSize.* 或 var(--type-*)',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      numericFontSize:
+        'fontSize: {{ value }} 已有等值令牌 {{ token }}：sx / style 里请改用令牌（recharts 的 tick / label 内部不受此规则约束）。',
+    },
+  },
+  create(context) {
+    const VALUE_TOKEN = {
+      12: 'designTokens.typography.fontSize.xs（12px）',
+      13: "designTokens.typography.fontSize.scale['0.8125rem']（13px）",
+      14: 'designTokens.typography.fontSize.sm（14px）',
+      16: 'designTokens.typography.fontSize.base（16px）',
+      18: 'designTokens.typography.fontSize.lg（18px）',
+      20: 'designTokens.typography.fontSize.xl（20px）',
+      24: "designTokens.typography.fontSize['2xl']（24px）",
+      32: "designTokens.typography.fontSize.scale['2rem']（32px）",
+      36: "designTokens.typography.fontSize['4xl']（36px）",
+      48: "designTokens.typography.fontSize['5xl']（48px）",
+    };
+    const CHART_KEYS = new Set(['tick', 'label', 'ticks', 'tickProps']);
+
+    function keyName(key) {
+      if (!key) return null;
+      if (key.type === 'Identifier') return key.name;
+      if (key.type === 'Literal' && typeof key.value === 'string') return key.value;
+      return null;
+    }
+
+    /**
+     * 向上找：这个 fontSize 是否落在 tick / label 这类图表配置对象里。
+     * 两种写法都要认：对象字面量 `{ label: {...} }` 走 Property，
+     * JSX 属性 `<YAxis tick={{...}} />` 走 JSXAttribute。
+     */
+    function insideChartConfig(node) {
+      let cur = node.parent;
+      let depth = 0;
+      while (cur && depth < 6) {
+        if (cur.type === 'Property' && CHART_KEYS.has(keyName(cur.key))) return true;
+        if (
+          cur.type === 'JSXAttribute' &&
+          cur.name &&
+          cur.name.type === 'JSXIdentifier' &&
+          CHART_KEYS.has(cur.name.name)
+        ) {
+          return true;
+        }
+        cur = cur.parent;
+        depth += 1;
+      }
+      return false;
+    }
+
+    return {
+      Property(node) {
+        if (keyName(node.key) !== 'fontSize') return;
+        const v = node.value;
+        if (!v || v.type !== 'Literal' || typeof v.value !== 'number') return;
+        const token = VALUE_TOKEN[v.value];
+        if (!token) return;
+        if (insideChartConfig(node)) return;
+        context.report({
+          node: v,
+          messageId: 'numericFontSize',
+          data: { value: String(v.value), token },
+        });
+      },
+    };
+  },
+};
+
+
+/**
+ * no-legacy-font-weight-var：字重令牌只认 --font-weight-*。
+ *
+ * 第 39 轮把 `var(--font-medium)` 这类旧名（108 处 / 49 文件）等值改名成
+ * `var(--font-weight-medium)`：`--font-*` 这个前缀此前同时承担字族（`--font-ui` /
+ * `--font-brand` / `--font-mono`）、字重（`--font-medium`）与字号（`--font-size-*`）三种含义，
+ * 与第 36 轮 `--text-*` 的歧义同构。generated-tokens.css 早已产出 `--font-weight-*`，
+ * 业务侧却一直在用旧名 —— 本规则把「旧名还能用」这条路封掉。
+ */
+const noLegacyFontWeightVar = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: '字重令牌用 --font-weight-*，不要再写 --font-normal/medium/semibold/bold',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      legacyFontWeightVar:
+        '--font-{{ name }} 是旧名（第 39 轮已改名）：字重用 --font-weight-{{ name }}，--font-* 前缀只留给字族（ui / brand / mono）。',
+    },
+  },
+  create(context) {
+    const OLD = /--font-(normal|medium|semibold|bold)(?![\w-])/g;
+
+    function scan(node, raw) {
+      if (!raw) return;
+      OLD.lastIndex = 0;
+      let m;
+      while ((m = OLD.exec(raw)) !== null) {
+        context.report({ node, messageId: 'legacyFontWeightVar', data: { name: m[1] } });
+      }
+    }
+
+    return {
+      Literal(node) {
+        if (typeof node.value === 'string') scan(node, node.value);
+      },
+      TemplateElement(node) {
+        const cooked = node.value && node.value.cooked;
+        const raw = node.value && node.value.raw;
+        scan(node, cooked || raw || '');
+      },
+    };
+  },
+};
+
 module.exports = {
   rules: {
     'no-numeric-shadow': noNumericShadow,
@@ -751,6 +1004,10 @@ module.exports = {
     'no-numeric-elevation': noNumericElevation,
     'no-rem-keyed-font-size': noRemKeyedFontSize,
     'no-duration-literal': noDurationLiteral,
+    'no-text-font-size': noTextFontSize,
+    'no-rem-font-size-literal': noRemFontSizeLiteral,
+    'no-numeric-font-size': noNumericFontSize,
+    'no-legacy-font-weight-var': noLegacyFontWeightVar,
     'no-hardcoded-colors': noHardcodedColors,
     'no-hardcoded-hex': noHardcodedHex,
     'no-hardcoded-spacing': noHardcodedSpacing,
@@ -767,6 +1024,10 @@ module.exports = {
         'topems-design/no-numeric-elevation': 'error',
         'topems-design/no-rem-keyed-font-size': 'error',
         'topems-design/no-duration-literal': 'error',
+        'topems-design/no-text-font-size': 'error',
+        'topems-design/no-rem-font-size-literal': 'error',
+        'topems-design/no-numeric-font-size': 'error',
+        'topems-design/no-legacy-font-weight-var': 'error',
       },
     },
   },

@@ -115,7 +115,11 @@ export default function ConsolidationScopePage() {
               size={16}
               color={theme.palette.primary.dark}
             />
-            <Typography sx={{ fontFamily: 'monospace', fontSize: 14 }}>{row.code}</Typography>
+            <Typography
+              sx={{ fontFamily: 'monospace', fontSize: designTokens.typography.fontSize.sm }}
+            >
+              {row.code}
+            </Typography>
           </Box>
         ),
       },

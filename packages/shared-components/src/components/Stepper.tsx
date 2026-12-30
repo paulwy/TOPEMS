@@ -105,7 +105,7 @@ const CustomStepIcon: React.FC<
         border: variant === 'outlined' ? `2px solid ${getBorderColor()}` : 'none',
         color: status === 'pending' ? theme.palette.text.secondary : theme.palette.common.white,
         transition: 'all var(--duration-slow) ease',
-        animation: status === 'active' ? `${pulse} 2s infinite` : 'none',
+        animation: status === 'active' ? `${pulse} var(--motion-pulse) infinite` : 'none',
         '& svg': {
           width: 20,
           height: 20,

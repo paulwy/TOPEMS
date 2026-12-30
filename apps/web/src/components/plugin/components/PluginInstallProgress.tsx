@@ -75,7 +75,11 @@ export const PluginInstallProgress: React.FC<PluginInstallProgressProps> = ({
           <CheckCircle sx={{ width: iconSize, height: iconSize }} />
         ) : isInstalling ? (
           <Loader2
-            sx={{ width: iconSize, height: iconSize, animation: 'spin 1s linear infinite' }}
+            sx={{
+              width: iconSize,
+              height: iconSize,
+              animation: 'spin var(--motion-spin) linear infinite',
+            }}
           />
         ) : (
           <ShoppingCart sx={{ width: iconSize, height: iconSize }} />

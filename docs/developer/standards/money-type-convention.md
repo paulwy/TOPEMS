@@ -31,6 +31,16 @@ double precision → f64                       → f64（仅限比率/分数/阈
 
 **列类型优先于语义分类**：比率 / 指标列若已被迁移改成 `numeric(18,4)`（如 hardening 迁移 `20261221205000_data_layer_hardening_tx.sql` 已迁的 `tax_rate`、`rate`、`compliance_rate`、`current_value`、`impact_value` 等），该字段必须按列类型读 **`Decimal`**，**禁止再走 `::float8` / `row.get::<f64>` 过渡**；这类比率只在 `Decimal` 域算完、展示前最后一步才转 `f64`。上表「比率 → `f64`」仅适用于列仍为 `double precision` 的字段。
 
+**刻度由字段名决定（0–100 vs 0–1）**：比率类字段名同时承担刻度声明，避免同一值被前端乘两次 100。
+
+| 字段名后缀 | 刻度 | 典型 | 前端处理 |
+|---|---|---|---|
+| `_rate` / `_pct` / `*_percentage` | **0–100 百分数** | `on_time_delivery_rate`、`budget_adherence_rate`、`resource_utilization_rate`、`utilization_rate`、`budget_utilization_rate` | 直接拼 `%`，**不得再 `* 100`** |
+| `_ratio`（无 rate 后缀的分数） | **0–1 分数** | `calc_budget_usage_ratio`、`completion_ratio` | 展示时 `* 100` 或交格式化函数 |
+
+- 计算型分数若下游字段名以 `_rate` 结尾，必须在 DTO 边界乘 100 换成百分数，**不要**把 0–1 值直接塞进 `_rate` 字段；反之亦然。
+- 存量核对结论（2026-12-29）：`rd` 的 `project_report` 三个 `_rate` 已按 0–100 出网并 `round_dp(4)`；`rd` 内部工具函数按 0–1 命名 `calc_budget_usage_ratio`；`mes` 的 `ProcessFlowPage.tsx` 对 `utilization_rate`（列 `numeric(5,2)`，按 0–100 存）再乘 100，属刻度错配待修。
+
 ## 3. 各层细则
 
 ### 3.1 数据库层（`database/migrations/*.sql`）
@@ -63,17 +73,20 @@ double precision → f64                       → f64（仅限比率/分数/阈
 - 入参：`Decimal` 的 `Deserialize` 走 `deserialize_any`，number 与字符串都接受，前端传十进制字面量即可；入参不强制改成字符串。
 - OpenAPI 表达：字段类型是 `Decimal`，utoipa 的 `decimal` feature 恒把 schema 标成 `string`；而入参实际 number/字符串双收，OpenAPI 表达不出这种联合类型。按 spec 生成客户端时一律按 `string` 处理，调用侧再按「入参双收」传值即可，不要据此把后端改成只能收字符串。
 - 比率/分数/阈值字段保持 `f64` 出参（列已迁 `numeric(18,4)` 的比率按 §2「列类型优先」以 `Decimal` 出参，序列化同金额走字符串）；增长率等派生比率在 `Decimal` 域算完，**最后一步**才转 `f64` 用于展示（参照 `financial_reports` 的 `decimal_growth_rate`）。
+- **派生比率/分数不得字符串化出网**：0–1 分数与 0–100 百分数一律保持 number。理由：比率的精度需求是 4 位小数级，用不上 `numeric(18,4)` 的 18 位；一旦改成字符串，进度条、图表（recharts）、`Math.min`、排序、阈值判断全都要先 `parseFloat`，且与 `formatNumber` 的格式化路径割裂。金额走字符串、比率走 number 是两条并列口径，不要相互套用。
+- 刻度按 §2 刻度表：`_rate` 出 0–100、`_ratio` 出 0–1；字段改名时若同时改刻度，必须在 PR 正文列为破坏性变更并同步前端。
 
 ### 3.4 计算与边界
 
 - 金额的比较、求和、分摊、税额计算一律在 `Decimal` 域完成（`Decimal::ZERO`、`Decimal::from`、`sum()`），不在中间步骤落 `f64`。
+- 比率出网前统一保留 **4 位小数**：`Decimal` 域用 `round_dp(4)` 后再 `to_f64()`（如 `calc_budget_usage_ratio`），`f64` 域用 `(v * 10_000.0).round() / 10_000.0`（如 `project_report::round_ratio_to_4dp`）。否则 `1/3` 会把 `0.3333333333333333` 的浮点长尾带进响应体，前端表格与导出都得再截一次。
 - `Decimal` 仅用于进程内与 DB/API 边界；不写进日志、不拼进业务编号字符串（业务派生串豁免）。
 - 既有豁免需在 struct 旁注释 `// money-type-convention: exempt <理由>`；新增代码不得再引入豁免型 f64 金额字段。
 
 ## 4. 审计与验收
 
 - 当前隐患清单为 2026-12-26 复核台账（运行期解码路径，按 erp / rd / pdm / scm / finance 分批），离线 `query!` 缓存与单测段拦不住运行期解码，改完必须补跑对应 `*_db_tests` 连库用例。
-- 后续可补一个静态审计脚本（类比 `scripts/date-type-audit.py`）：扫实体层 `f64` 金额字段、聚合路径 `row.get::<f64>>`、出参 `Decimal → f64` 转换，纳入 CI。
+- 后续可补一个静态审计脚本（类比 `scripts/date-type-audit.py`）：扫实体层 `f64` 金额字段、聚合路径 `row.get::<f64>>`、出参 `Decimal → f64` 转换，纳入 CI。判据需含两条区间/刻度检查：`_rate` 字段取值超出 `[0, 100]`、`_ratio` 字段取值超出 `[0, 1]` 时告警（`clamp` 会掩盖刻度错配，只能靠取值分布发现）。
 - 验收口径：新增提交不得引入实体层 f64 金额字段、不得给金额列新建浮点类型；存量债按批次归零。
 
 ## 5. 当前基线（2026-12-26 首次复核）

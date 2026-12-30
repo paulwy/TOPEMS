@@ -366,7 +366,7 @@ pub async fn get_cycle_count_policy(
         SELECT count_frequency, priority_level, material_category, is_active
         FROM wms.cycle_count_configs
         WHERE tenant_id = $1::uuid AND deleted_at IS NULL
-        ORDER BY is_active DESC, priority_level, created_at
+        ORDER BY is_active DESC, priority_level, created_at, id
         LIMIT 1
         "#
     ))
@@ -695,7 +695,7 @@ pub async fn put_slotting_policy(
     };
     let existing: Option<Uuid> = match sqlx::query_scalar(only_own_schema_query!(
         "wms",
-        "SELECT id FROM wms.slotting_rules WHERE tenant_id = $1::uuid AND deleted_at IS NULL ORDER BY priority, created_at LIMIT 1"
+        "SELECT id FROM wms.slotting_rules WHERE tenant_id = $1::uuid AND deleted_at IS NULL ORDER BY priority, created_at, id LIMIT 1"
     ))
     .bind(tenant)
     .fetch_optional(&mut scope)
@@ -972,7 +972,7 @@ async fn read_cycle_policy(
         SELECT count_frequency, priority_level, material_category, is_active
         FROM wms.cycle_count_configs
         WHERE tenant_id = $1::uuid AND deleted_at IS NULL
-        ORDER BY is_active DESC, priority_level, created_at
+        ORDER BY is_active DESC, priority_level, created_at, id
         LIMIT 1
         "#
     ))
@@ -1019,7 +1019,7 @@ async fn read_slotting_policy(
         SELECT rule_type, priority, is_active
         FROM wms.slotting_rules
         WHERE tenant_id = $1::uuid AND deleted_at IS NULL
-        ORDER BY priority, created_at
+        ORDER BY priority, created_at, id
         LIMIT 1
         "#
     ))

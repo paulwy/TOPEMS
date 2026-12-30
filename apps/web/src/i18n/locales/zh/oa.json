@@ -122,5 +122,6 @@
   "oa.announcement_page.error_load": "公告加载失败，请重试",
   "oa.announcement_page.toast.create_failed": "公告发布失败，请重试",
   "oa.announcement_page.toast.update_failed": "公告更新失败，请重试",
-  "oa.announcement_page.toast.delete_failed": "删除公告失败，请重试"
+  "oa.announcement_page.toast.delete_failed": "删除公告失败，请重试",
+  "oa.announcement_page.author_unavailable": "无法识别当前登录用户，请重新登录后再提交"
 }

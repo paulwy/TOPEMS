@@ -43,19 +43,19 @@
 }
 
 html {
-  font-size: var(--text-md);
+  font-size: var(--type-md);
   scroll-behavior: smooth;
 }
 
 @media (max-width: 640px) {
   html {
-    font-size: var(--text-base);
+    font-size: var(--type-base);
   }
 }
 
 @media (max-width: 480px) {
   html {
-    font-size: var(--text-compact);
+    font-size: var(--type-compact);
   }
 }
 
@@ -68,7 +68,7 @@ body {
   color: var(--color-text-primary);
   min-height: 100vh;
   min-height: 100dvh;
-  line-height: var(--line-height-normal);
+  line-height: var(--leading-normal);
 }
 
 #root {
@@ -262,7 +262,7 @@ button:disabled {
     var(--surface-1) 75%
   );
   background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
+  animation: shimmer var(--motion-shimmer) infinite;
   border-radius: var(--radius-md);
 }
 

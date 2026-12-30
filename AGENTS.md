@@ -17,7 +17,7 @@ Rust 模块化单体（Cargo workspace 43 个 crate，`svc/` 下 28 个服务）
 - 前端 `pnpm@9.15.9`，工作区定义见根 `package.json`。
 - 数据库默认离线。需要连库时显式 `SQLX_OFFLINE=false`，且只连测试库（`TEST_DATABASE_URL`）；DSN 指向 `*_prod` 一律拒绝。
 - `.github/workflows/` 的写入只走 SSH push（`git push`），不走 token 的 API/HTTPS：缺 `workflow` scope 时 GitHub 对这类文件统一返回 404，会把真实原因藏起来。远端是否可达先实测（`git ls-remote origin HEAD` / `gh api rate_limit`）再下结论，不要凭一次失败断言「不可达」。
-- **本机（`air`）的 GitHub 身份是协作账号 `topmap163`**：gh 活跃账号 `topmap163`（`paulwy` 虽已登录但 inactive），SSH 私钥 `~/.ssh/id_ed25519_topmap163_v2`（`github.com` 经 `ssh.github.com` 转发，仓库 `core.sshCommand` 已固定该私钥），提交身份 `topmap163 <topmap163@users.noreply.github.com>`。对 `paulwy/TOPEMS` 有 push、无 admin（改不了分支保护）；token 含 `workflow` scope，`paulwy` 的不含。本机没有 paulwy 私钥，`paulwy` 作者的分支用本机推送会触发「作者 ≠ 最后推送者」的审批互锁（见 `docs/developer/git-workflow.md`）。
+- **本机（`air`）的 GitHub 身份是协作账号 `topmap163`**：gh 活跃账号 `topmap163`（`paulwy` 虽已登录但 inactive），SSH 私钥 `~/.ssh/id_ed25519_topmap163_v2`（`github.com` 经 `ssh.github.com` 转发，仓库 `core.sshCommand` 已固定该私钥），提交身份 `topmap163 <topmap163@users.noreply.github.com>`。对 `paulwy/TOPEMS` 有 push、无 admin（改不了分支保护）；token 含 `workflow` scope，`paulwy` 的不含。本机没有 paulwy 私钥，`paulwy` 作者的分支用本机推送会触发「作者 ≠ 最后推送者」的审批互锁（见 `docs/developer/git-workflow.md`）。反向同理：`topmap163` 的分支不要在 xingzhai 上用 `paulwy` 身份合并 main 后推送；同步 main 统一走 `bash scripts/dev/sync-main.sh`（身份不符直接拒）。
 
 ## 命令粒度：默认窄，全量只在合并前
 
@@ -72,7 +72,9 @@ sccache 命中率掉下来先查 `sccache --show-stats`，通常是 dev/release 
 
 改路由或改模块归属后，先跑这一步，再提交。否则 `openapi-gate`、`manifest-drift`、`module-service-map` 三处会一起红。
 
-**main 的必过 check 只有 `ci-fast`**（`ci.yml` 最后一个汇总 job）：它只汇总 `changes` / `shellcheck` / `config-registry-gate` / `changelog-gate` / 前端 lint·i18n·令牌 / axum·错误处理·静默兜底·status-provenance / `gate-selftest` / `environment-check` 这些分钟级门禁，外加 `migration validate --check` 与 `gen-manifest.sh --check`（派生漂移在合并前就拦）。重活（cargo-check/test/coverage、db-tests、前端 build、migration drill）照常在 PR 与 main 上跑，但**不进 required**——单池排队把它们设成必过，等于把合并卡成小时级。改这个 job 的名字要同步改分支保护（`gh api -X PATCH repos/paulwy/TOPEMS/branches/main/protection/required_status_checks`）。**改动顺序固定**：先把带该 job 的 PR 合进 main，再 `gh api -X PATCH` 设 required；反序会让所有 PR 卡在「这条 check 在 main 上还从未出现」的窗口里。
+**main 的必过 check 是两条：`ci-fast` 与 `Heavy Verdict · 长跑汇总`。** `ci-fast` 是 `ci.yml` 最后一个汇总 job，只汇总 `changes` / `shellcheck` / `config-registry-gate` / `changelog-gate` / 前端 lint·i18n·令牌 / axum·错误处理·静默兜底·status-provenance / `gate-selftest` / `environment-check` 这些分钟级门禁，外加 `migration validate --check` 与 `gen-manifest.sh --check`（派生漂移在合并前就拦）。重活（cargo-check/test/coverage、db-tests、前端 build、migration drill）照常在 PR 与 main 上跑，但**不逐条进 required**——只通过 `Heavy Verdict` 这一个汇总口进；逐条设必过等于把合并卡成小时级。`Heavy Verdict` 会把被 cancel 的重活判红，所以撞 `timeout-minutes` 或 runner 抖动的 run 要 rerun 到真绿，而不是当成「跳过」。
+
+required 集合、审批参数由 **ruleset `main-protect`（#28758341）** 定义，**不是** `branches/main/protection` 接口——后者会读到过期的 `require_last_push_approval=false`，按它推理会把「批准没生效」误判成 GitHub 故障。要改先读 `gh api repos/paulwy/TOPEMS/rulesets/28758341`；审批侧的三个坑（推送作废批准、最后推送者不能自批、request-changes 不会自动消失）写在 `docs/developer/git-workflow.md` 的「分支保护规则」。**改动顺序固定**：先把带该 job 的 PR 合进 main，再设 required；反序会让所有 PR 卡在「这条 check 在 main 上还从未出现」的窗口里。
 
 ## 迁移变更五步
 

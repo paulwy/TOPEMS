@@ -244,7 +244,7 @@ const ForgotPasswordPage: React.FC = () => {
           // 登录卡是页面里唯一的独立浮层，按 dialog 档，不用卡片面
           boxShadow: 'var(--elevation-dialog)',
           overflow: 'hidden',
-          animation: 'fadeInUp 0.5s ease-out',
+          animation: 'fadeInUp var(--duration-deliberate) ease-out',
         }}
       >
         <Box
@@ -550,24 +550,11 @@ const ForgotPasswordPage: React.FC = () => {
                 fontWeight: 500,
               }}
             >
-              {i18n.t('pages.forgot_password_page.backToLogin')}
+              {i18n.t('pages.forgot_password_page.back_to_login')}
             </Button>
           </Box>
         </CardContent>
       </MuiCard>
-
-      <style>{`
-        @keyframes fadeInUp {
-          from {
-            opacity: 0;
-            transform: translateY(20px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-      `}</style>
     </AuthPageTemplate>
   );
 };

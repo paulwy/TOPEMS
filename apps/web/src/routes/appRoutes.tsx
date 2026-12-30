@@ -9,18 +9,14 @@ import { PageErrorBoundary } from '../components/ErrorBoundary';
 import { useAppInit } from '../hooks/useAppInit';
 import { ensureNamespacesLoaded } from '../i18n';
 import { createSafeLazy, lazyWithPreload } from '../utils/createSafeLazy';
+import { DEMO_ROUTES } from './devDemoRoutes';
 import { authRoutes, dashboardRoutes, commonRoutes, type RouteConfig } from './index';
 import { DASHBOARD_PATHS } from './dashboard';
 import { AUTH_PATHS } from './auth';
 
 // 懒加载页面：避免影响首屏体积
-const TemplateDemoPage = createSafeLazy(
-  () => import('../components/templates/index').then((m) => ({ default: m.TemplateDemoPage })),
-  { moduleName: 'TemplateDemoPage' }
-);
-const RedesignDemoPage = createSafeLazy(() => import('../components/ui/RedesignDemo'), {
-  moduleName: 'RedesignDemoPage',
-});
+// 演示页（模板演示 / 设计系统演示）只在开发环境存在，生产构建里两个 chunk 会被摇掉。
+// 见 routes/devDemoRoutes.tsx —— 那里是唯一的开关处，非 DEV 时这两个常量是 null。
 const DynamicRouter = createSafeLazy(() => import('../lib/plugin-loader/DynamicRouter'), {
   moduleName: 'DynamicRouter',
 });
@@ -277,14 +273,18 @@ const AppRoutes: React.FC = () => {
             }
           />
 
-          <Route
-            path='/template-demo'
-            element={
-              <ProtectedRoute>
-                <TemplateDemoPage />
-              </ProtectedRoute>
-            }
-          />
+          {/* 演示页（模板演示 / 设计系统演示）仅开发环境注册，见 routes/devDemoRoutes.tsx */}
+          {DEMO_ROUTES.map(({ path, page: Page }) => (
+            <Route
+              key={path}
+              path={path}
+              element={
+                <ProtectedRoute>
+                  <Page />
+                </ProtectedRoute>
+              }
+            />
+          ))}
           {/* G10 修复：/settings 旧路径重定向到 /system/settings（顶栏"系统设置"现指向后者） */}
           <Route
             path='/settings'
@@ -293,14 +293,6 @@ const AppRoutes: React.FC = () => {
                 to={DASHBOARD_PATHS.systemSettings}
                 replace
               />
-            }
-          />
-          <Route
-            path='/redesign-demo'
-            element={
-              <ProtectedRoute>
-                <RedesignDemoPage />
-              </ProtectedRoute>
             }
           />
           <Route

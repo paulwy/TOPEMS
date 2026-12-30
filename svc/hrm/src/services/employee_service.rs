@@ -174,7 +174,8 @@ impl EmployeeService {
                    d.name as department_name
             FROM hrm.employees e
             LEFT JOIN hrm.departments d ON e.department_id = d.id
-            WHERE e.id = $1 AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR e.tenant_id = $2::uuid)
+            WHERE e.id = $1 AND e.deleted_at IS NULL
+              AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR e.tenant_id = $2::uuid)
             "#,
         )
         .bind(id)
@@ -453,7 +454,7 @@ impl EmployeeService {
                    d.name as department_name
             FROM hrm.employees e
             LEFT JOIN hrm.departments d ON e.department_id = d.id
-            WHERE e.id = $1 AND e.tenant_id = $2
+            WHERE e.id = $1 AND e.tenant_id = $2 AND e.deleted_at IS NULL
             "#,
         )
         .bind(id)
@@ -595,7 +596,7 @@ impl EmployeeService {
                 employee_type = $26, user_id = $27,
                 status = $28, updated_at = $29,
                 name_en = COALESCE($30, name_en)
-            WHERE id = $1 AND tenant_id = $2
+            WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
             RETURNING id, tenant_id, org_id, department_id, position_id,
                       employee_number,
                       CASE WHEN $31 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
@@ -677,7 +678,7 @@ impl EmployeeService {
         conn: &mut sqlx::PgConnection,
     ) -> ApiResponse<String> {
         let result = sqlx::query(
-            "UPDATE hrm.employees SET deleted_at = NOW() WHERE id = $1 AND tenant_id = $2",
+            "UPDATE hrm.employees SET deleted_at = NOW() WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
         )
         .bind(id)
         .bind(self.tenant_id)

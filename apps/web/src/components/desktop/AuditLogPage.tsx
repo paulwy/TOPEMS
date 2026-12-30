@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import {
   Box,
@@ -214,7 +215,13 @@ const AuditLogPage = () => {
         label: t('admin.audit_log.timestamp'),
         sortable: true,
         render: (row) => (
-          <Typography sx={{ whiteSpace: 'nowrap', color: 'text.secondary', fontSize: 12 }}>
+          <Typography
+            sx={{
+              whiteSpace: 'nowrap',
+              color: 'text.secondary',
+              fontSize: designTokens.typography.fontSize.xs,
+            }}
+          >
             {new Date(row.timestamp).toLocaleString()}
           </Typography>
         ),
@@ -243,7 +250,11 @@ const AuditLogPage = () => {
         label: t('admin.audit_log.target_id'),
         sortable: false,
         render: (row) => (
-          <Typography sx={{ fontFamily: 'monospace', fontSize: 12 }}>{row.target_id}</Typography>
+          <Typography
+            sx={{ fontFamily: 'monospace', fontSize: designTokens.typography.fontSize.xs }}
+          >
+            {row.target_id}
+          </Typography>
         ),
       },
       {
@@ -251,7 +262,11 @@ const AuditLogPage = () => {
         label: t('admin.audit_log.user_id'),
         sortable: false,
         render: (row) => (
-          <Typography sx={{ fontFamily: 'monospace', fontSize: 12 }}>{row.user_id}</Typography>
+          <Typography
+            sx={{ fontFamily: 'monospace', fontSize: designTokens.typography.fontSize.xs }}
+          >
+            {row.user_id}
+          </Typography>
         ),
       },
     ],
@@ -487,7 +502,7 @@ const AuditLogPage = () => {
             >
               <Typography
                 component='pre'
-                sx={{ fontSize: 12, m: 0, overflow: 'auto' }}
+                sx={{ fontSize: designTokens.typography.fontSize.xs, m: 0, overflow: 'auto' }}
               >
                 {JSON.stringify(row.details, null, 2)}
               </Typography>

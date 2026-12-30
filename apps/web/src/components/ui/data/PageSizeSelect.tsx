@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import { Box, MenuItem, Select, Typography } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
@@ -63,7 +64,7 @@ export const PageSizeSelect: React.FC<PageSizeSelectProps> = ({
         disabled={disabled}
         onChange={(event) => onChange(Number(event.target.value))}
         inputProps={{ 'aria-label': resolvedLabel, ...(testId ? { 'data-testid': testId } : {}) }}
-        sx={{ minWidth: 96, fontSize: 14 }}
+        sx={{ minWidth: 96, fontSize: designTokens.typography.fontSize.sm }}
       >
         {resolvedOptions.map((size) => (
           <MenuItem

@@ -23,11 +23,11 @@ pub struct FixedAsset {
     pub asset_code: String,
     pub asset_name: String,
     pub asset_type: String,
-    pub asset_category: String,
+    pub asset_category: Option<String>,
     pub purchase_date: Option<NaiveDate>,
     pub original_value: f64,
-    pub accumulated_depreciation: f64,
-    pub net_value: f64,
+    pub accumulated_depreciation: Option<f64>,
+    pub net_value: Option<f64>,
     pub depreciation_method: String,
     pub useful_life_months: i32,
     pub depreciation_period: String,
@@ -124,7 +124,7 @@ pub async fn list_fixed_assets(
         "erp",
         r#"
         SELECT id, asset_code, asset_name, asset_type, asset_category, purchase_date,
-               original_value, accumulated_depreciation, net_value::float8 AS net_value, depreciation_method,
+               original_value::float8 AS original_value, accumulated_depreciation::float8 AS accumulated_depreciation, net_value::float8 AS net_value, depreciation_method,
                useful_life_months, depreciation_period, department_id,
                location, status, created_at, updated_at
         FROM erp.fixed_assets
@@ -242,7 +242,7 @@ pub async fn create_fixed_asset(
                department_id, location, status, created_at, updated_at, tenant_id)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NULLIF(current_setting('app.tenant_id', true), '')::UUID)
         RETURNING id, asset_code, asset_name, asset_type, asset_category, purchase_date, 
-                  original_value, accumulated_depreciation, net_value::float8 AS net_value, depreciation_method, 
+                  original_value::float8 AS original_value, accumulated_depreciation::float8 AS accumulated_depreciation, net_value::float8 AS net_value, depreciation_method, 
                   useful_life_months, depreciation_period, department_id, 
                   location, status, created_at, updated_at
         "#
@@ -346,7 +346,7 @@ pub async fn get_fixed_asset(
         "erp",
         r#"
         SELECT id, asset_code, asset_name, asset_type, asset_category, purchase_date, 
-               original_value, accumulated_depreciation, net_value::float8 AS net_value, depreciation_method, 
+               original_value::float8 AS original_value, accumulated_depreciation::float8 AS accumulated_depreciation, net_value::float8 AS net_value, depreciation_method, 
                useful_life_months, depreciation_period, department_id, 
                location, status, created_at, updated_at
         FROM erp.fixed_assets WHERE id = $1
@@ -394,7 +394,7 @@ pub async fn update_fixed_asset(
     let existing = sqlx::query_as::<_, FixedAsset>(only_own_schema_query!(
         "erp",
         "SELECT id, asset_code, asset_name, asset_type, asset_category, purchase_date, 
-                original_value, accumulated_depreciation, net_value::float8 AS net_value, depreciation_method, 
+                original_value::float8 AS original_value, accumulated_depreciation::float8 AS accumulated_depreciation, net_value::float8 AS net_value, depreciation_method, 
                 useful_life_months, depreciation_period, department_id, 
                 location, status, created_at, updated_at FROM erp.fixed_assets WHERE id = $1"
     ))
@@ -414,12 +414,13 @@ pub async fn update_fixed_asset(
 
     let asset_name = req.asset_name.or(Some(existing.asset_name));
     let asset_type = req.asset_type.or(Some(existing.asset_type));
-    let asset_category = req.asset_category.or(Some(existing.asset_category));
+    let asset_category = req.asset_category.or(existing.asset_category);
     let purchase_date = req.purchase_date.or(existing.purchase_date);
     let original_value = req.original_value.unwrap_or(existing.original_value);
     let accumulated_depreciation = req
         .accumulated_depreciation
-        .unwrap_or(existing.accumulated_depreciation);
+        .or(existing.accumulated_depreciation)
+        .unwrap_or(0.0);
     let _net_value = original_value - accumulated_depreciation;
     let depreciation_method = req
         .depreciation_method
@@ -443,7 +444,7 @@ pub async fn update_fixed_asset(
             updated_at = $13
         WHERE id = $1 AND (tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid)
         RETURNING id, asset_code, asset_name, asset_type, asset_category, purchase_date, 
-                  original_value, accumulated_depreciation, net_value::float8 AS net_value, depreciation_method, 
+                  original_value::float8 AS original_value, accumulated_depreciation::float8 AS accumulated_depreciation, net_value::float8 AS net_value, depreciation_method, 
                   useful_life_months, depreciation_period, department_id, 
                   location, status, created_at, updated_at
         "#
@@ -705,7 +706,7 @@ pub async fn depreciate_assets(
     let assets = match req.asset_ids {
         Some(ref ids) => {
             sqlx::query_as::<_, FixedAsset>(
-                "SELECT * FROM erp.fixed_assets WHERE deleted_at IS NULL AND id IN (SELECT unnest($1::uuid[])) AND status = 'active'",
+                "SELECT id, asset_code, asset_name, asset_type, asset_category, purchase_date, original_value::float8 AS original_value, accumulated_depreciation::float8 AS accumulated_depreciation, net_value::float8 AS net_value, depreciation_method, useful_life_months, depreciation_period, department_id, location, status, created_at, updated_at FROM erp.fixed_assets WHERE deleted_at IS NULL AND id IN (SELECT unnest($1::uuid[])) AND status = 'active'",
             )
             .bind(ids)
             .fetch_all(&mut **txn)
@@ -714,7 +715,7 @@ pub async fn depreciate_assets(
         None => {
             sqlx::query_as::<_, FixedAsset>(only_own_schema_query!(
                 "erp",
-                "SELECT * FROM erp.fixed_assets WHERE deleted_at IS NULL AND status = 'active'"
+                "SELECT id, asset_code, asset_name, asset_type, asset_category, purchase_date, original_value::float8 AS original_value, accumulated_depreciation::float8 AS accumulated_depreciation, net_value::float8 AS net_value, depreciation_method, useful_life_months, depreciation_period, department_id, location, status, created_at, updated_at FROM erp.fixed_assets WHERE deleted_at IS NULL AND status = 'active'"
             ))
             .fetch_all(&mut **txn)
             .await
@@ -726,7 +727,7 @@ pub async fn depreciate_assets(
             for asset in assets {
                 let calc = match compute_depreciation_step(
                     asset.original_value,
-                    asset.accumulated_depreciation,
+                    asset.accumulated_depreciation.unwrap_or(0.0),
                     asset.useful_life_months,
                 ) {
                     Some(c) => c,

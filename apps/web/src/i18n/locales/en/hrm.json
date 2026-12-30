@@ -1599,7 +1599,11 @@
       "k35": "Status",
       "k36": "Add Employee",
       "k37": "Edit Employee",
-      "k38": "Employee Details"
+      "k38": "Employee Details",
+      "employment_fulltime": "Full-time",
+      "employment_parttime": "Part-time",
+      "employment_contractor": "Contractor",
+      "employment_intern": "Intern"
     },
     "leave": {
       "k37": "All Statuses",

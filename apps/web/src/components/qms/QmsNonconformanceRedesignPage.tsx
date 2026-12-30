@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useEffect, useMemo } from 'react';
 import styles from './QmsNonconformanceRedesignPage.module.css';
 import { useTranslation } from 'react-i18next';
@@ -43,12 +44,12 @@ const QUERY_KEY = ['qms', 'nonconformance'];
 
 // 详情/卡片重复样式（等价抽取，值不变）
 const detailLabel: React.CSSProperties = {
-  fontSize: 'var(--text-xs)',
+  fontSize: 'var(--type-xs)',
   color: 'var(--text-secondary)',
 };
 const detailValue: React.CSSProperties = {
-  fontSize: 'var(--text-sm)',
-  fontWeight: 'var(--font-medium)',
+  fontSize: 'var(--type-sm)',
+  fontWeight: 'var(--font-weight-medium)',
 };
 const rowGap2: React.CSSProperties = { display: 'flex', gap: 'var(--space-2)' };
 const colGap4: React.CSSProperties = {
@@ -59,7 +60,7 @@ const colGap4: React.CSSProperties = {
 const sectionTitle: React.CSSProperties = {
   display: 'block',
   marginBottom: 4,
-  fontSize: 13,
+  fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
   fontWeight: 500,
 };
 

@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
@@ -167,7 +168,7 @@ export default function DraftSwapSupplierDialog({
               >
                 <Typography
                   variant='body2'
-                  sx={{ fontSize: 13 }}
+                  sx={{ fontSize: designTokens.typography.fontSize.scale['0.8125rem'] }}
                 >
                   {data.currentBlockReason}
                 </Typography>
@@ -238,7 +239,7 @@ export default function DraftSwapSupplierDialog({
                           >
                             <Typography
                               variant='body2'
-                              sx={{ fontSize: 13 }}
+                              sx={{ fontSize: designTokens.typography.fontSize.scale['0.8125rem'] }}
                             >
                               {o.supplierName}
                             </Typography>
@@ -247,7 +248,11 @@ export default function DraftSwapSupplierDialog({
                                 size='small'
                                 variant='outlined'
                                 label={t('scm.draft_swap.k9')}
-                                sx={{ width: 'fit-content', height: 18, fontSize: 11 }}
+                                sx={{
+                                  width: 'fit-content',
+                                  height: 18,
+                                  fontSize: 'var(--type-xs)',
+                                }}
                               />
                             ) : null}
                           </Stack>
@@ -258,7 +263,7 @@ export default function DraftSwapSupplierDialog({
                             variant='outlined'
                             color={blocked ? 'error' : 'success'}
                             label={o.status}
-                            sx={{ width: 'fit-content', height: 20, fontSize: 11 }}
+                            sx={{ width: 'fit-content', height: 20, fontSize: 'var(--type-xs)' }}
                           />
                         </TableCell>
                         <TableCell align='right'>
@@ -278,7 +283,7 @@ export default function DraftSwapSupplierDialog({
                             <Typography
                               variant='caption'
                               color='error.main'
-                              sx={{ fontSize: 11 }}
+                              sx={{ fontSize: 'var(--type-xs)' }}
                             >
                               {t('scm.draft_swap.k12')}
                             </Typography>
@@ -287,13 +292,13 @@ export default function DraftSwapSupplierDialog({
                               size='small'
                               color='primary'
                               label={t('scm.draft_swap.k13')}
-                              sx={{ width: 'fit-content', height: 20, fontSize: 11 }}
+                              sx={{ width: 'fit-content', height: 20, fontSize: 'var(--type-xs)' }}
                             />
                           ) : (
                             <Typography
                               variant='caption'
                               color='text.secondary'
-                              sx={{ fontSize: 11 }}
+                              sx={{ fontSize: 'var(--type-xs)' }}
                             >
                               {t('scm.draft_swap.k14')}
                             </Typography>
@@ -340,7 +345,7 @@ export default function DraftSwapSupplierDialog({
               >
                 <Typography
                   variant='body2'
-                  sx={{ fontSize: 13 }}
+                  sx={{ fontSize: designTokens.typography.fontSize.scale['0.8125rem'] }}
                 >
                   {errorText}
                 </Typography>

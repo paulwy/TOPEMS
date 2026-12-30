@@ -1,3 +1,4 @@
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import { useCallback, useEffect, useState } from 'react';
 import { formatMoney } from '@/utils/format';
 import {
@@ -28,6 +29,7 @@ import { poChangeLedgerApi } from '@/api/scm/poChangeLedger';
 import type { ChangeLedger, ChangeLedgerRow } from '@/api/scm/poChangeLedger';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { lineClampSx } from '../sharedSx';
 
 interface PoChangeLedgerDialogProps {
   open: boolean;
@@ -150,7 +152,9 @@ export default function PoChangeLedgerDialog({ open, onClose }: PoChangeLedgerDi
           onKeyDown={(e) => {
             if (e.key === 'Enter') void load(days, keyword);
           }}
-          slotProps={{ htmlInput: { sx: { fontSize: 13 } } }}
+          slotProps={{
+            htmlInput: { sx: { fontSize: designTokens.typography.fontSize.scale['0.8125rem'] } },
+          }}
           sx={{ width: 220, mr: 1 }}
         />
         <Button
@@ -305,7 +309,7 @@ export default function PoChangeLedgerDialog({ open, onClose }: PoChangeLedgerDi
                         variant='body2'
                         sx={{
                           fontFamily: 'monospace',
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
@@ -339,7 +343,7 @@ export default function PoChangeLedgerDialog({ open, onClose }: PoChangeLedgerDi
                       {row.dateChanged ? (
                         <Typography
                           variant='caption'
-                          sx={{ display: 'block', lineHeight: 1.4 }}
+                          sx={{ display: 'block', lineHeight: LINE_HEIGHT.compact }}
                         >
                           {row.beforeExpectedDate || '-'} → {row.afterExpectedDate || '-'}
                         </Typography>
@@ -356,13 +360,7 @@ export default function PoChangeLedgerDialog({ open, onClose }: PoChangeLedgerDi
                       <Typography
                         variant='caption'
                         title={row.reason}
-                        sx={{
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
-                          lineHeight: 1.4,
-                        }}
+                        sx={lineClampSx(2)}
                       >
                         {row.reason || '-'}
                       </Typography>

@@ -92,7 +92,7 @@ export const DashboardQuickActions: React.FC<DashboardQuickActionsProps> = ({
             </Box>
             <Typography
               sx={{
-                fontSize: 12,
+                fontSize: designTokens.typography.fontSize.xs,
                 fontWeight: 500,
                 color: action.color,
                 transition: 'color var(--duration-slow) ease',

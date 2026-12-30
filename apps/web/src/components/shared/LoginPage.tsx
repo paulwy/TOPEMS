@@ -232,7 +232,7 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
           // 登录卡是页面里唯一的独立浮层，按 dialog 档，不用卡片面
           boxShadow: 'var(--elevation-dialog)',
           overflow: 'hidden',
-          animation: 'fadeInUp 0.5s ease-out',
+          animation: 'fadeInUp var(--duration-deliberate) ease-out',
         }}
       >
         <Box
@@ -545,19 +545,6 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
           )}
         </CardContent>
       </MuiCard>
-
-      <style>{`
-        @keyframes fadeInUp {
-          from {
-            opacity: 0;
-            transform: translateY(20px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-      `}</style>
     </AuthPageTemplate>
   );
 };

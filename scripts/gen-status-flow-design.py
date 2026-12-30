@@ -30,6 +30,7 @@ WHERE status='A'` 这种语句就是一条现成的迁移边。本脚本把这�
 from __future__ import annotations
 
 import argparse
+import bisect
 import json
 import os
 import re
@@ -78,17 +79,59 @@ def read_sources() -> dict[str, str]:
     return src
 
 
-def enclosing_fn(text: str, pos: int) -> str:
-    """往上找最近的 `fn name` 或 `async fn name`。"""
-    head = text[:pos]
-    m = None
-    for m in re.finditer(r'(?:pub\s+)?(?:async\s+)?fn\s+([a-z_][a-z_0-9]*)', head):
-        pass
-    return m.group(1) if m else '?'
+# 每列的判定都要看「文件正文小写」「所在 fn」「行号」，旧实现把这些在 56 列 × 2233 文件
+# 的循环里逐次重算：`text.lower()` 被调 15 万次、单次 --check 69 秒，Gate ST 里是最大耗时段。
+# 三者都是同一份文件的纯函数，按路径缓存一次即可，判定结果逐字不变。
+_LOWER: dict[str, str] = {}
+_FNS: dict[str, tuple[list[int], list[str]]] = {}
+_LINE_STARTS: dict[str, list[int]] = {}
+_FN_RE = re.compile(r'(?:pub\s+)?(?:async\s+)?fn\s+([a-z_][a-z_0-9]*)')
 
 
-def line_of(text: str, pos: int) -> int:
-    return text.count('\n', 0, pos) + 1
+def lower_of(path: str, text: str) -> str:
+    low = _LOWER.get(path)
+    if low is None:
+        low = text.lower()
+        _LOWER[path] = low
+    return low
+
+
+def fn_index(path: str, text: str) -> tuple[list[int], list[str]]:
+    got = _FNS.get(path)
+    if got is None:
+        starts: list[int] = []
+        names: list[str] = []
+        for m in _FN_RE.finditer(text):
+            starts.append(m.start())
+            names.append(m.group(1))
+        got = (starts, names)
+        _FNS[path] = got
+    return got
+
+
+def nl_index(path: str, text: str) -> list[int]:
+    got = _LINE_STARTS.get(path)
+    if got is None:
+        got = [0] + [i + 1 for i, ch in enumerate(text) if ch == '\n']
+        _LINE_STARTS[path] = got
+    return got
+
+
+def enclosing_fn(path: str, text: str, pos: int) -> str:
+    """往上找最近的 `fn name` 或 `async fn name`。
+
+    旧实现每遇到一处命中就把整个文件前缀重扫一遍（56 列 × 数千处命中 → 分钟级），
+    这里把每个文件的 fn 位置建一次索引，按位置二分。
+    """
+    starts, names = fn_index(path, text)
+    i = bisect.bisect_left(starts, pos) - 1
+    return names[i] if i >= 0 else '?'
+
+
+def line_of(path: str, text: str, pos: int) -> int:
+    """行号：一次性记下行首偏移，按位置二分（旧实现每次从头 number 换行，重复 O(n)）。"""
+    starts = nl_index(path, text)
+    return bisect.bisect_right(starts, pos)
 
 
 def split_top(s: str) -> list[str]:
@@ -211,19 +254,19 @@ def scan_column(full: str, col: str, src: dict[str, str], real: str | None = Non
     checks: list[tuple[str, int, str, str]] = []
 
     for path, text in src.items():
-        low = text.lower()
+        low = lower_of(path, text)
         if not any(n in low for n in names):
             continue
         # 该文件的比较点（Rust 侧的 == / != 判断），用于确认值「有分支语义」
         for m in sql_free_cmp(text, col):
-            checks.append((path, line_of(text, m[0]), enclosing_fn(text, m[0]), m[1]))
+            checks.append((path, line_of(path, text, m[0]), enclosing_fn(path, text, m[0]), m[1]))
         for sm in SQL_LIT.finditer(text):
             body = sm.group(2) if sm.group(2) is not None else sm.group(0)
             if not body or not any(n in body.lower() for n in names):
                 continue
             offset = sm.start() + (sm.group(0).find(body) if sm.group(2) is not None else 0)
-            fn = enclosing_fn(text, sm.start())
-            ln = line_of(text, sm.start())
+            fn = enclosing_fn(path, text, sm.start())
+            ln = line_of(path, text, sm.start())
 
             full_pat = '|'.join(re.escape(n) for n in names)
             m = re.search(rf'(?is)INSERT\s+INTO\s+(?:{full_pat})\s*\(([^)]*)\)\s*VALUES\s*\((.*?)\)', body)

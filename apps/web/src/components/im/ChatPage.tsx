@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -303,7 +304,9 @@ export const ChatPage: React.FC = () => {
                   data-testid={`im-chat-room-${room.id}`}
                 >
                   <ListItemAvatar>
-                    <Avatar sx={{ width: 32, height: 32, fontSize: 14 }}>
+                    <Avatar
+                      sx={{ width: 32, height: 32, fontSize: designTokens.typography.fontSize.sm }}
+                    >
                       {(room.name || t('im.chat_page.k4')).slice(0, 1)}
                     </Avatar>
                   </ListItemAvatar>
@@ -445,7 +448,7 @@ export const ChatPage: React.FC = () => {
                                 sx={{
                                   display: 'inline-block',
                                   mt: 0.5,
-                                  fontSize: 12,
+                                  fontSize: designTokens.typography.fontSize.xs,
                                   color: 'primary.main',
                                 }}
                               >
