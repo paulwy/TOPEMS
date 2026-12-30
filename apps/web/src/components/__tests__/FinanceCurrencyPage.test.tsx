@@ -90,9 +90,7 @@ describe('FinanceCurrencyPage', () => {
     render(<FinanceCurrencyPage />);
 
     expect(await screen.findByText('币种管理')).toBeInTheDocument();
-    expect(
-      screen.getByPlaceholderText('搜索币种')
-    ).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('搜索币种')).toBeInTheDocument();
     expect(screen.getByText('新增')).toBeInTheDocument();
 
     // 表头
