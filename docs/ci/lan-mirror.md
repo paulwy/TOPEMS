@@ -37,7 +37,7 @@ prod: /Users/xingzhai/mirror/TOPEMS.git  (git daemon :9418, --export-all)
 | 增量同步 | `/home/tykj/bin/gh-mirror-sync.sh`：`flock -n 9` 互斥、`timeout 240`、三镜像轮换 `ghfast.top → ghproxy.net → gh-proxy.com`、用 `/usr/bin/git.real`（**必须绕开 shim**，否则自己改写自己）；日志 `/home/tykj/gh-mirror/sync.log` |
 | cron | `/etc/cron.d/topems-gh-mirror`：ws04 `*/2`，其余 7 台 `*/3` |
 | daemon | `topems-git-daemon.service`：`User=tykj`、`Restart=always`、`git daemon --reuseaddr --base-path=/home/tykj/gh-mirror --export-all --listen=127.0.0.1 --port=9418 --informative-errors` |
-| shim 默认改写 | `/usr/bin/git`（topems-git-shim **v11**，源文件 `ops/runner/git-shim.sh`，`install -m 0755` 部署）默认 `MIRROR=git://127.0.0.1/TOPEMS.git`；可用 `TOPEMS_GIT_MIRROR` / `TOPEMS_GIT_PROXY` / `TOPEMS_GIT_FALLBACKS` / `TOPEMS_GITHUB_TOKEN` / `TOPEMS_GIT_SHIM_SUBST` 覆盖，`TOPEMS_GIT_MIRROR=""` 关闭改写；部署前 `ops/runner/git-shim.sh --selftest` |
+| shim 默认改写 | `/usr/bin/git`（topems-git-shim **v12**，源文件 `ops/runner/git-shim.sh`，`install -m 0755` 部署）默认 `MIRROR=git://127.0.0.1/TOPEMS.git`；可用 `TOPEMS_GIT_MIRROR` / `TOPEMS_GIT_PROXY` / `TOPEMS_GIT_FALLBACKS` / `TOPEMS_GITHUB_TOKEN` / `TOPEMS_GIT_SHIM_SUBST` 覆盖，`TOPEMS_GIT_MIRROR=""` 关闭改写；部署前 `ops/runner/git-shim.sh --selftest` |
 
 **为什么是每台各自起 daemon，而不是共用一台**：8 台宿主都是 WSL NAT（`172.x`），彼此不可达；
 `git daemon` 只监听 `127.0.0.1`，不占 LAN 端口、不需要 Windows `portproxy`、不用提权。
@@ -192,7 +192,7 @@ action 下载从未经过它。结论：**不需要改 `.61`，也不需要给�
 - 缓存验证：同一个包第二次请求应 `x-codeload-cache: HIT`；给 URL 加一个没见过的 query（如 `?probe=1`）
   应 `MISS` 且 `200`，说明回源通路也通。
 
-## merge 提交被 GitHub 重算（shim v11：只认 PR head，不再拿 parent 顶树）
+## merge 提交被 GitHub 重算（shim v12：只认 head 侧，按事件判 parents 顺序）
 
 PR 事件下 `GITHUB_SHA` 指向 GitHub 现场合成的 merge 提交。**队列一长，GitHub 会重算该 PR 的
 merge 提交**（base 一动就换 sha），先前那个 sha 变成不可达：镜像抓不到，外网也拉不动。
@@ -207,7 +207,7 @@ base 侧的头（main 前移后的旧 tip），于是整条 job 跑在 main 树�
 
 v11 起：
 
-- 只在 parent 里挑 **PR head 的 tip**（镜像 `refs/pull/*/head`）替换，同时打 WARN 与一条 `::warning` 注解：
+- 只在 parent 里挑 **head 侧**替换（v12 按事件判 parents 顺序，见下条），同时打 WARN 与一条 `::warning` 注解：
   ```
   topems-git-shim: WARN merge sha 9c743e45 镜像不可达，替换为 PR head 1a92b0b4 重试（本 job 测 head 树，不是 merge 结果）
   ```
@@ -219,6 +219,18 @@ v11 起：
 - 逃生开关 `TOPEMS_GIT_SHIM_SUBST`：
   `head`（默认）/ `parents`（v10 旧行为，仅供定位，会把 job 跑在非 head 树上）/
   `off`（一律不替换，直接走代理 → 直连）。
+
+- **v12 修正（2026-12-30，实机推翻 v11 的假设）**：v11 认定「merge 提交 parents 恒为 `[base, head]`，
+  取最后一个即 head」。这只在 `pull_request` 事件成立。分支上本地 `git merge origin/main` 造出的
+  merge 提交是 **`[分支侧, main]`**：实测 `575d10f22`（`Merge remote-tracking branch
+  'refs/remotes/origin/main' into p2488`）parents = `bbd2da8b`、`d5a4f1d2`（后者正是当时的 main tip），
+  v11 取最后一个拿到 **main**，于是 Detect Changes 又在 main 的树上跑、挂着分支的 SHA
+  （方向与 #2309 相反，同样是影子树）。v12 规则：
+  - `pull_request*` 取最后一个 parent，其余事件（push / merge_group 等）取第一个；
+  - 两种顺序下若选中的正好是镜像 `refs/heads/main` 的 tip，一律当「挑不到」处理（拒绝替换 →
+    代理 → 直连 → `infra-red`）；
+  - WARN 文案区分 `替换为 PR head …` 与 `替换为 分支侧父提交 …`，日志里一眼能看出测的是哪一侧。
+  `--selftest` 覆盖：pull_request 取 head、push 的 merge 提交取分支侧、选中 main tip 拒绝、单 parent 拒绝。
 
 - parents 查询（v10 起）：直接 `GET https://api.github.com/repos/paulwy/TOPEMS/commits/<sha>`。
   仓库是 **public**，不经认证也能读，**宿主上不需要落任何凭据**；`.61:8891`（`ci-proxy/commitinfo.py`）不再被调用。

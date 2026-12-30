@@ -1,16 +1,22 @@
 #!/bin/bash
-# topems-git-shim v11
+# topems-git-shim v12
 # 目的：在「外网只有 ~16KB/s、CI 代码只能走局域网镜像」的前提下，让 actions/checkout 能完成。
 #
 # 部署：`install -m 0755 ops/runner/git-shim.sh /usr/bin/git`（真 git 必须已在 /usr/bin/git.real）。
 # 关闭镜像改写：TOPEMS_GIT_MIRROR="" ；改端点：TOPEMS_GIT_MIRROR / TOPEMS_GIT_PROXY。
 # 说明见 docs/ci/lan-mirror.md。
 #
+# v12 相对 v11：#2488 的实机日志推翻「parents 最后一个恒为 head」。分支上本地
+#   `git merge origin/main` 造出的 merge 提交 parents 是 [分支侧, main]（575d10f2 → bbd2da8b, d5a4f1d2），
+#   v11 取最后一个拿到的是 **main**，job 又在 main 的树上跑、挂着本分支的 SHA（只是方向反了）。
+#   v12 按事件判序：pull_request* 取最后一个（GitHub 的 PR merge 提交是 [base, head]），
+#   其余（push 等）取第一个；两种顺序下若选中的正好是镜像 refs/heads/main 的 tip，一律当没得替换。
+#
 # v11 相对 v10：merge sha 不可达时的替换**不再拿任意 parent 兜**。v7–v10 挑的是「镜像里存在的
 #   非 main 分支头」，实测会挑到 base 侧（main 前移后的旧头/别的 PR head），于是整整一条 job
 #   跑在别人的树上、却挂着本 PR 的 SHA 记 success（2026-12-29 #2309 的 Gate ST 就这么假绿：
 #   日志 `替换为 parent 472d58f3`，而 head 是 aa882e5e）。
-#   v11 只认 **parents 的最后一个**（GitHub 的 PR merge 提交 parents 恒为 [base, head]），
+#   v11 起只认 head 侧、绝不拿 base/main 顶树（v12 修正了 head 侧的判定，见上）；
 #   按 sha 直接从镜像取；取不到就不替换、让 fetch 失败，并打 `[infra-red]` 注解，不用影子树顶绿。
 #   逃生开关 `TOPEMS_GIT_SHIM_SUBST`：head（默认）/ parents（v10 旧行为，仅定位用）/ off（一律不替换）。
 #
@@ -107,20 +113,30 @@ for p in d.get("parents") or []:
     if s: print(s)' 2>/dev/null
 }
 
-# 替换目标选择（v11）：只认 head，绝不拿 base/main 影子跑。
+# 替换目标选择（v12）：只认 head 侧，绝不拿 base/main 影子跑。
 #   $1 mode=head|parents|off
-#   $2 parents 文件（一行一个 sha，GitHub 顺序 [base, head]）
+#   $2 parents 文件（一行一个 sha）
 #   $3 非 main 的 ref tips 文件（只有 parents 旧行为用得到）
+#   $4 事件名：pull_request* 的 merge 提交 parents 是 [base, head]；分支上本地 merge main
+#      造出的提交是 [分支侧, main]（#2488 实测 575d10f2 → bbd2da8b, d5a4f1d2）
+#   $5 镜像 refs/heads/main 的 tip（选中它等于拿 base 顶树，拒绝）
 # 输出：可替换的 sha，或空串（表示不替换）。
 choose_subst_parent() {
   local mode="$1" pf="$2" tf="$3" n p
   case "$mode" in
     off) return 0 ;;
     head)
-      # parents 恒为 [base, head]：取最后一个；只有一条（不是 merge 提交）时不替换。
+      # 只有一条 parent（不是 merge 提交）时不替换。
       n="$(awk 'NF{n++} END{print n+0}' "$pf" 2>/dev/null)"
       [ "${n:-0}" -ge 2 ] || return 0
-      awk 'NF{s=$0} END{if (s) print s}' "$pf" 2>/dev/null | tr -d '\r'
+      case "${4:-}" in
+        pull_request*) p="$(awk 'NF{s=$0} END{if (s) print s}' "$pf" 2>/dev/null)" ;;
+        *)             p="$(awk 'NF{if (!f) {print; f=1}}' "$pf" 2>/dev/null)" ;;
+      esac
+      p="$(printf '%s' "$p" | tr -d '\r')"
+      [ -n "$p" ] || return 0
+      if [ -n "${5:-}" ] && [ "$p" = "$5" ]; then return 0; fi
+      printf '%s' "$p"
       return 0
       ;;
     parents)
@@ -147,7 +163,7 @@ subst_file() {
 
 # --selftest：验两条纯逻辑（不碰镜像、不碰网络）：
 #   1) 替换表改写 checkout / reset 目标；
-#   2) v11 的替换目标选择：head 模式只取 parents 的最后一个，且拒绝单 parent / base 侧。
+#   2) v12 的替换目标选择：head 侧按事件判序，且拒绝单 parent / 选到 main tip。
 # 部署前在任一台宿主上跑：ops/runner/git-shim.sh --selftest
 if [ "${1-}" = "--selftest" ]; then
   t="$(mktemp -d 2>/dev/null || echo /tmp/git-shim-selftest.$$)"; mkdir -p "$t/.git"
@@ -166,24 +182,35 @@ if [ "${1-}" = "--selftest" ]; then
   BASE=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
   HEAD=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
   OTHER=cccccccccccccccccccccccccccccccccccccccc
-  printf '%s\n%s\n' "$BASE" "$HEAD" > "$t/parents"      # GitHub 顺序 [base, head]
-  printf '%s\n%s\n' "$BASE" "$OTHER" > "$t/tips"
-  _sel() { choose_subst_parent "$1" "$t/parents" "$t/tips"; }
-  case "$(_sel head)" in
+  MAIN=dddddddddddddddddddddddddddddddddddddddd
+  printf '%s\n%s\n' "$BASE" "$HEAD" > "$t/parents"      # GitHub PR merge： [base, head]
+  printf '%s\n%s\n' "$HEAD" "$MAIN" > "$t/pushmerge"     # 分支上本地 merge main： [分支侧, main]
+  printf '%s\n%s\n' "$OTHER" "$HEAD" > "$t/tips"
+  _sel() { choose_subst_parent "$1" "$t/parents" "$t/tips" "${2-}" "${3-}"; }
+  # pull_request 事件：[base, head] → 取 last = head
+  case "$(_sel head pull_request "$MAIN")" in
     "$HEAD") ;;
-    *) echo "✗ v11：head 模式应取 parents 的最后一个，实得「$(_sel head)」" >&2; rc=1 ;;
+    *) echo "✗ v12：pull_request 下应取 head，实得「$(_sel head pull_request "$MAIN")」" >&2; rc=1 ;;
   esac
+  # push 事件上的分支 merge 提交：[分支侧, main] → 取 first，绝不能落到 main（#2488 的 v11 缺陷）
+  [ "$(choose_subst_parent head "$t/pushmerge" "$t/tips" push "$MAIN")" = "$HEAD" ] \
+    || { echo "✗ v12：push 的 merge 提交应取分支侧父提交，实得「$(choose_subst_parent head "$t/pushmerge" "$t/tips" push "$MAIN")」" >&2; rc=1; }
+  # 选中的正好是镜像 main tip 时，一律当没得替换（那是 base 侧）
+  [ -z "$(choose_subst_parent head "$t/pushmerge" "$t/tips" push "$HEAD")" ] \
+    || { echo "✗ v12：选中 main tip 时不得替换" >&2; rc=1; }
+  [ -z "$(choose_subst_parent head "$t/parents" "$t/tips" pull_request "$HEAD")" ] \
+    || { echo "✗ v12：pull_request 且 last==main tip 时不得替换" >&2; rc=1; }
   # 单 parent（不是 merge 提交）时必须拒绝替换——拿到 base 就顶树等于没测 PR
   printf '%s\n' "$BASE" > "$t/one"
-  [ -z "$(choose_subst_parent head "$t/one" "$t/tips")" ] \
-    || { echo "✗ v11：单 parent 时不得替换" >&2; rc=1; }
+  [ -z "$(choose_subst_parent head "$t/one" "$t/tips" push "$MAIN")" ] \
+    || { echo "✗ v12：单 parent 时不得替换" >&2; rc=1; }
   # parents 旧行为仍然可用（只在显式 opt-in 时），且它会拿 tips 里的其它 head
-  [ "$(choose_subst_parent parents "$t/parents" "$t/tips")" = "$BASE" ] \
-    || { echo "✗ parents 模式应按 tips 命中挑（本用例应命中 base）" >&2; rc=1; }
+  [ "$(choose_subst_parent parents "$t/parents" "$t/tips" pull_request "$MAIN")" = "$HEAD" ] \
+    || { echo "✗ parents 模式应按 tips 命中挑（本用例 parents 里命中 head）" >&2; rc=1; }
   # off 一律不替换
   [ -z "$(_sel off)" ] || { echo "✗ off 模式不得替换，实得「$(_sel off)」" >&2; rc=1; }
   rm -rf "$t"
-  [ $rc -eq 0 ] && echo "[git-shim] SELFTEST PASS：替换表改写 checkout / v11 只认 parents 最后一个（head|parents|off 三模式）"
+  [ $rc -eq 0 ] && echo "[git-shim] SELFTEST PASS：替换表改写 checkout / v12 head 侧按事件判序且拒绝 main tip（head|parents|off 三模式）"
   exit $rc
 fi
 
@@ -233,15 +260,20 @@ if [ $rc -ne 0 ]; then
         TD="$(mktemp -d 2>/dev/null || echo /tmp/git-subst.$$)"; mkdir -p "$TD"
         PF="$TD/parents"; TF="$TD/tips"
         get_parents "$miss" > "$PF"
+        # 镜像 main tip：v12 用它挡住「选到 base 侧」的替换（两种 parents 顺序都要挡）
+        MAINSHA="$("$REAL" ls-remote --refs "$MIRROR" refs/heads/main 2>/dev/null | awk '{print $1}')"
         if [ "$SUBST" = parents ]; then
-          MAINSHA="$("$REAL" ls-remote --refs "$MIRROR" refs/heads/main 2>/dev/null | awk '{print $1}')"
           "$REAL" ls-remote --refs "$MIRROR" 'refs/pull/*/head' 'refs/heads/*' 2>/dev/null \
             | awk '{print $1}' | grep -vxF "${MAINSHA:-x}" | sort -u > "$TF" 2>/dev/null
         fi
-        P="$(choose_subst_parent "$SUBST" "$PF" "$TF")"
+        P="$(choose_subst_parent "$SUBST" "$PF" "$TF" "${GITHUB_EVENT_NAME:-}" "$MAINSHA")"
         if [ -n "$P" ]; then
-          echo "topems-git-shim: WARN merge sha ${miss:0:8} 镜像不可达，替换为 PR head ${P:0:8} 重试（本 job 测 head 树，不是 merge 结果）" >&2
-          echo "::warning title=git-shim 替换::本 job 将测 PR head ${P:0:8} 的树，而非 merge 提交 ${miss:0:8}（镜像窗口内不可达）" >&2
+          case "${GITHUB_EVENT_NAME:-}" in
+            pull_request*) SLABEL="PR head" ;;
+            *)             SLABEL="分支侧父提交" ;;
+          esac
+          echo "topems-git-shim: WARN merge sha ${miss:0:8} 镜像不可达，替换为 ${SLABEL} ${P:0:8} 重试（本 job 测 head 树，不是 merge 结果）" >&2
+          echo "::warning title=git-shim 替换::本 job 将测 ${SLABEL} ${P:0:8} 的树，而非 merge 提交 ${miss:0:8}（镜像窗口内不可达）" >&2
           args=()
           for a in "$@"; do [ "$a" = "$miss" ] && a="$P"; args+=("$a"); done
           run_with_mode mirror "" "${args[@]}"; rc=$?
