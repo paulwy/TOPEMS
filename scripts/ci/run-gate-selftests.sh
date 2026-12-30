@@ -225,6 +225,7 @@ run "前端调用 ↔ OpenAPI 对账尺子" node scripts/ci/api-contract.mjs --s
 # 命名空间尺子：判据错了只会「全部放行」，所以四种夹具态（存在 / 整组缺失 / 扁平键首段 /
 # 无点号不判）必须自证。
 run "i18n 顶层命名空间引用" node scripts/ci/check-i18n-namespace-refs.mjs --selftest
+run "i18n 引用键逐条存在性" node scripts/ci/check-i18n-referenced-keys.mjs --selftest
 # 行尾门禁：--staged 必须按索引 blob 判定（autocrlf 下「索引 LF / 工作区 CRLF」不得误判），
 # 策略与 .gitattributes 必须一致。两条都是「静默放行」高发点，夹具进 CI 才作数。
 run "行尾策略与索引语义（索引/工作区分开判）" node scripts/ci/check-eol.mjs --selftest

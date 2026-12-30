@@ -550,7 +550,7 @@ const ForgotPasswordPage: React.FC = () => {
                 fontWeight: 500,
               }}
             >
-              {i18n.t('pages.forgot_password_page.backToLogin')}
+              {i18n.t('pages.forgot_password_page.back_to_login')}
             </Button>
           </Box>
         </CardContent>
