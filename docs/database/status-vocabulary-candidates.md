@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-31T04:35:27.301Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-31T07:37:29.318Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -236,7 +236,7 @@ completed(9)、**received**(7)、**confirmed**(6)、**planned**(6)、**created**
 | crm | 29 | 117 | 16 |
 | ehs | 33 | 84 | 17 |
 | erp | 62 | 262 | 48 |
-| finance | 51 | 248 | 17 |
+| finance | 51 | 249 | 17 |
 | gis | 7 | 16 | 5 |
 | hrm | 35 | 164 | 21 |
 | integration | 12 | 76 | 5 |
@@ -288,7 +288,7 @@ active(50)、pending(28)、draft(16)、inactive(14)、approved(13)、cancelled(1
 
 ### finance
 
-approved(27)、draft(25)、pending(25)、active(17)、rejected(11)、completed(10)、cancelled(10)、submitted(8)、matched(8)、diff(8)、open(7)、**posted**(7)、written_off(6)、**x**(6)、inactive(5)、confirmed(5)、paid(4)、unpaid(4)、unmatched(4)、resolved(3)、archived(3)、locked(3)、**linked**(3)、**verified**(3)、closed(3)、**sent**(2)、**success**(2)、processing(2)、acknowledged(2)、**disputed**(2)、issued(2)、**recognized**(2)、failed(1)、frozen(1)、exhausted(1)、partial(1)、**reimbursed**(1)、**suppressed**(1)、disbursed(1)、**running**(1)、**suspended**(1)、**error**(1)、**in_progress**(1)、overdue(1)、manual(1)、**accepted**(1)、**calculated**(1)、settled(1)、refunded(1)、rolled_back(1)、**closing**(1)
+approved(27)、draft(26)、pending(25)、active(17)、rejected(11)、completed(10)、cancelled(10)、submitted(8)、matched(8)、diff(8)、open(7)、**posted**(7)、written_off(6)、**x**(6)、inactive(5)、confirmed(5)、paid(4)、unpaid(4)、unmatched(4)、resolved(3)、archived(3)、locked(3)、**linked**(3)、**verified**(3)、closed(3)、**sent**(2)、**success**(2)、processing(2)、acknowledged(2)、**disputed**(2)、issued(2)、**recognized**(2)、failed(1)、frozen(1)、exhausted(1)、partial(1)、**reimbursed**(1)、**suppressed**(1)、disbursed(1)、**running**(1)、**suspended**(1)、**error**(1)、**in_progress**(1)、overdue(1)、manual(1)、**accepted**(1)、**calculated**(1)、settled(1)、refunded(1)、rolled_back(1)、**closing**(1)
 
 ### gis
 
