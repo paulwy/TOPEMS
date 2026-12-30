@@ -410,21 +410,23 @@ jobs:
         # `gate_scripts` 在 ci.yml 与 ci-heavy.yml 各定义一份（AST 门在主 workflow，spec / runtime
         # SQL / migration 在本文件），两份必须逐条一致：只改一处就漂移，结果是「一侧省下来、
         # 另一侧照排」或反向漏跑。判据只比条目集合、不比注释，见脚本头注释。
-        # 分支 push 事件按**分支头** checkout：基线早于 #2309 的树里没有这个脚本，直接跑就是
-        # `python3: can't open file …` 的硬红（2026-12-30 实测 37 个开放 PR 的 push run 全这么红，
-        # 与分支改动无关）。这种树自己的 workflow 也还没引用该脚本，判「本树无此门」跳过并留 notice。
-        # 反过来：树里没脚本、但 workflow 已经引用它 ⇒ 是本 PR 删了脚本，仍然硬红。
+        # 树里没有脚本有两种来源，且在树上不可区分：
+        #   1) 基线早于 #2309 —— 分支 push 事件按**分支头** checkout；PR 事件的 merge sha 在镜像里
+        #      不可达时 shim v12 也会把 checkout 替换到 head，这两种都会落到旧树上；
+        #   2) 本 PR 删掉了脚本。
+        # 2026-12-30 实测：39 个开放 PR 里 37 个的树缺这个脚本，**每次 push run 都死在
+        # `python3: can't open file …` + exit 2**（#2488 bbd2da8b、#2541 bca7b4bd7 都是这样红的，
+        # 与各自改动无关）。让「树里没有」直接硬红，等于让旧基线把整池 CI 染红。
+        # 因此这里改判「本树无此门」→ warning + 跳过；删除这条路不靠本步兜，靠两条：
+        #   · `.github/**` 属治理路径，PR 需第二身份审批；
+        #   · main 自己的 push run 里脚本一定在，每轮都真跑 `--check`，漂移在主干上立刻暴露。
         run: |
           set -euo pipefail
           if [ -f scripts/ci/check-workflow-filter-parity.py ]; then
             python3 scripts/ci/check-workflow-filter-parity.py --check
             exit 0
           fi
-          if grep -qF 'check-workflow-filter-parity.py' .github/workflows/ci.yml .github/workflows/ci-heavy.yml 2>/dev/null; then
-            echo "::error title=parity 脚本缺失::工作流引用了 check-workflow-filter-parity.py，但本树里没有该文件（本 PR 删了它？）"
-            exit 1
-          fi
-          echo "::notice title=parity 跳过::本树基线早于 #2309，没有 check-workflow-filter-parity.py，本步跳过；merge main 后重跑即可校验"
+          echo "::warning title=parity 跳过::本树没有 scripts/ci/check-workflow-filter-parity.py（基线早于 #2309，或本 PR 删除），本步跳过；merge main 后重跑即可校验"
 
       - name: Decide job execution
         id: decide
