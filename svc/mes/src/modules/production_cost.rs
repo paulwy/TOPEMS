@@ -10,6 +10,7 @@ use axum::{
     extract::Path,
     extract::Query,
     extract::State,
+    http::HeaderMap,
     routing::{get, post},
     Json, Router,
 };
@@ -22,6 +23,7 @@ use topems_shared_db::decimal::big_decimal_to_f64;
 
 use std::collections::{BTreeMap, HashMap};
 use topems_shared_auth::auth::Claims;
+use topems_shared_auth::middleware::require_tenant;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 
 use crate::shared::permission::{check_permission, ModulePermission};
@@ -236,14 +238,43 @@ pub struct PeriodQuery {
 
 // ==================== Helper Functions ====================
 
-fn get_tenant_id(claims: &Claims) -> Uuid {
-    claims
-        .tenant_id
-        .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok())
-        .unwrap_or(Uuid::nil())
+/// 统一租户解析：业务表必须有确定租户，缺 X-Tenant-Id 一律 400。
+///
+/// 原实现回落 `Uuid::nil()`：缺租户时所有 `tenant_id = $n` 都查不到行，接口表现成
+/// 「工单不存在 / 报告全 0」而不是权限问题，排查时会被误导。
+fn require_tenant_id(claims: &Claims, headers: &HeaderMap) -> Result<Uuid, String> {
+    require_tenant(claims, headers).map_err(|(_code, msg)| msg)
 }
 
+/// 时间窗口上限：按天归集成本是 N+1 查询，窗口过大必然超时。
+const MAX_PERIOD_DAYS: i64 = 366;
+
+/// 生成 [start, end] 之间的自然月键（年份, 月份），含首尾月。
+///
+/// 成本报表原先写死「end_date 往前 6 个月」，请求窗口指向去年时月份轴与明细完全错位。
+fn month_keys(start: DateTime<Utc>, end: DateTime<Utc>) -> Vec<(i32, u32)> {
+    let mut keys: Vec<(i32, u32)> = Vec::new();
+    let last = (end.year(), end.month());
+    let mut year = start.year();
+    let mut month = start.month();
+    loop {
+        keys.push((year, month));
+        if (year, month) == last {
+            break;
+        }
+        if month == 12 {
+            year += 1;
+            month = 1;
+        } else {
+            month += 1;
+        }
+        // 窗口上限已在 parse_period_window 卡住（<=366 天），这里只做兜底防死循环。
+        if keys.len() >= 24 {
+            break;
+        }
+    }
+    keys
+}
 /// 解析请求时间窗口：显式传入的时间解析失败就报错，不静默回落到默认窗口。
 fn parse_period_window(
     params: &PeriodQuery,
@@ -265,6 +296,12 @@ fn parse_period_window(
     if start_date > end_date {
         return Err(format!("{label}: start_date 晚于 end_date"));
     }
+    // 每张工单归集要跑 3 条 SQL（工单/BOM/库存价），窗口不设限时一次请求可放大成上万次查询。
+    if (end_date - start_date) > Duration::days(MAX_PERIOD_DAYS) {
+        return Err(format!(
+            "{label}: 时间窗口最长 {MAX_PERIOD_DAYS} 天，请拆分区间后再查"
+        ));
+    }
     Ok((start_date, end_date))
 }
 
@@ -285,7 +322,6 @@ fn naive_to_utc(dt: Option<DateTime<Utc>>) -> DateTime<Utc> {
 // ==================== Cost Calculation Logic ====================
 
 #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
-#[allow(unused_assignments)]
 async fn calculate_work_order_cost_detail_db(
     scope: &mut topems_shared_db::scope::ScopedTxn<'_>,
     work_order_id: Uuid,
@@ -552,7 +588,7 @@ async fn calculate_work_order_cost_detail_db(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["mes:cost:read"])),
-    path = "/cost/work-order/{id}",
+    path = "/api/mes/cost/work-order/{id}",
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -566,12 +602,18 @@ pub async fn calculate_work_order_cost(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<WorkOrderCostResult> {
     if let Err(e) = check_permission(&claims, &ModulePermission::ProductionCostRead).await {
         return e;
     }
 
+    // 业务表统一要求显式租户头：缺租户直接 400，不再回落 nil UUID（nil 只会让查询悄悄查空）。
+    let tenant_id: Uuid = match require_tenant_id(&claims, &headers) {
+        Ok(t) => t,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -586,7 +628,7 @@ pub async fn calculate_work_order_cost(
         }
     };
 
-    match calculate_work_order_cost_detail_db(&mut scope, id, get_tenant_id(&claims)).await {
+    match calculate_work_order_cost_detail_db(&mut scope, id, tenant_id).await {
         Ok((result, _)) => ApiResponse::success(result, "工单成本计算成功"),
         Err(err) => {
             tracing::error!("计算工单成本失败: {}", err);
@@ -602,7 +644,7 @@ pub async fn calculate_work_order_cost(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["mes:cost:read"])),
-    path = "/cost/work-order/{id}/detail",
+    path = "/api/mes/cost/work-order/{id}/detail",
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -616,12 +658,18 @@ pub async fn get_work_order_cost_detail(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<WorkOrderCostResult> {
     if let Err(e) = check_permission(&claims, &ModulePermission::ProductionCostRead).await {
         return e;
     }
 
+    // 业务表统一要求显式租户头：缺租户直接 400，不再回落 nil UUID（nil 只会让查询悄悄查空）。
+    let tenant_id: Uuid = match require_tenant_id(&claims, &headers) {
+        Ok(t) => t,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -636,7 +684,7 @@ pub async fn get_work_order_cost_detail(
         }
     };
 
-    match calculate_work_order_cost_detail_db(&mut scope, id, get_tenant_id(&claims)).await {
+    match calculate_work_order_cost_detail_db(&mut scope, id, tenant_id).await {
         Ok((result, _)) => ApiResponse::success(result, "获取工单成本详情成功"),
         Err(err) => {
             tracing::error!("获取工单成本详情失败: {}", err);
@@ -651,7 +699,7 @@ pub async fn get_work_order_cost_detail(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["mes:cost:read"])),
-    path = "/cost/production-order/{id}",
+    path = "/api/mes/cost/production-order/{id}",
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -665,12 +713,18 @@ pub async fn calculate_production_order_cost(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<ProductionOrderCostResult> {
     if let Err(e) = check_permission(&claims, &ModulePermission::ProductionCostRead).await {
         return e;
     }
 
+    // 业务表统一要求显式租户头：缺租户直接 400，不再回落 nil UUID（nil 只会让查询悄悄查空）。
+    let tenant_id: Uuid = match require_tenant_id(&claims, &headers) {
+        Ok(t) => t,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -684,8 +738,6 @@ pub async fn calculate_production_order_cost(
             return ApiResponse::server_error("查询生产订单失败");
         }
     };
-
-    let tenant_id = get_tenant_id(&claims);
 
     let order = sqlx::query(
         r#"
@@ -726,8 +778,12 @@ pub async fn calculate_production_order_cost(
 
     let work_order_ids = sqlx::query(
         r#"
-        SELECT id FROM mes.work_orders WHERE order_id = $1
-          AND tenant_id = $2::uuid
+        SELECT wo.id FROM mes.work_orders wo
+        WHERE wo.order_id = $1
+          AND EXISTS (
+                   SELECT 1 FROM mes.production_orders po
+                   WHERE po.id = wo.order_id AND po.tenant_id = $2::uuid
+               )
         "#,
     )
     .bind(id)
@@ -809,7 +865,7 @@ pub async fn calculate_production_order_cost(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["mes:cost:read"])),
-    path = "/cost/period",
+    path = "/api/mes/cost/period",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -820,12 +876,18 @@ pub async fn get_period_cost_report(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Query(params): Query<PeriodQuery>,
 ) -> ApiResponse<PeriodCostReport> {
     if let Err(e) = check_permission(&claims, &ModulePermission::ProductionCostRead).await {
         return e;
     }
 
+    // 业务表统一要求显式租户头：缺租户直接 400，不再回落 nil UUID（nil 只会让查询悄悄查空）。
+    let tenant_id: Uuid = match require_tenant_id(&claims, &headers) {
+        Ok(t) => t,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -840,19 +902,18 @@ pub async fn get_period_cost_report(
         }
     };
 
-    let end_date = params
-        .end_date
-        .and_then(|d| DateTime::parse_from_rfc3339(&d).ok())
-        .map(|d| d.with_timezone(&Utc))
-        .unwrap_or_else(Utc::now);
+    // 与 /cost/trend 共用同一套窗口解析：原先这里是「解析失败就静默回落近 30 天」，
+    // 同一个 PeriodQuery 在两个端点上行为不一致，传错日期时报表照常出数、看不出问错。
+    if let Some(pt) = params.period_type.as_deref() {
+        return ApiResponse::bad_request(&format!(
+            "周期成本报告不支持 period_type={pt}（输出固定为按月聚合），该参数未实现，不静默忽略"
+        ));
+    }
+    let (start_date, end_date) = match parse_period_window(&params, 30, "周期成本报告") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
 
-    let start_date = params
-        .start_date
-        .and_then(|d| DateTime::parse_from_rfc3339(&d).ok())
-        .map(|d| d.with_timezone(&Utc))
-        .unwrap_or_else(|| end_date - Duration::days(30));
-
-    let tenant_id = get_tenant_id(&claims);
     let mut total_material = 0.0;
     let mut total_labor = 0.0;
     let mut total_overhead = 0.0;
@@ -902,10 +963,7 @@ pub async fn get_period_cost_report(
             Ok(v) => v.unwrap_or_default(),
             Err(e) => return ApiResponse::from(TopemsError::internal("读取产品名称失败", e)),
         };
-        let completed_qty = match row.try_get::<Option<BigDecimal>, _>("completed_quantity") {
-            Ok(v) => big_decimal_to_f64(v),
-            Err(e) => return ApiResponse::from(TopemsError::internal("读取完工数量失败", e)),
-        };
+
         let ws_id: Option<Uuid> = match row.try_get("work_station_id") {
             Ok(v) => v,
             Err(e) => return ApiResponse::from(TopemsError::internal("读取工位 id 失败", e)),
@@ -946,7 +1004,9 @@ pub async fn get_period_cost_report(
         }
         let entry = product_costs.entry(product_code).or_insert((0.0, 0.0));
         entry.0 += cost.total_cost;
-        entry.1 += completed_qty;
+        // 数量口径必须与成本一致：cost.quantity 是「完工量优先、否则计划量」的产出量，
+        // 原先这里用 completed_quantity，未完工工单（成本按计划量计入）会被算成 0 分母。
+        entry.1 += cost.quantity;
 
         // 工位维度：键与展示名都取真实工位（原先用产品名当工位名）
         if let Some(wid) = ws_id {
@@ -1002,23 +1062,10 @@ pub async fn get_period_cost_report(
         })
         .collect();
 
-    // 近 6 个自然月：只填真实有工单的月份，其余月份如实为 0
+    // 月份桶按请求窗口生成：原先固定「end_date 往前 6 个月」，窗口指向去年时整段月份与
+    // 明细区间完全错位。
     let mut monthly_costs = Vec::new();
-    let mut cursor = end_date;
-    let mut keys: Vec<(i32, u32)> = Vec::new();
-    for _ in 0..6 {
-        keys.push((cursor.year(), cursor.month()));
-        let first = cursor
-            .date_naive()
-            .with_day(1)
-            .unwrap_or(cursor.date_naive());
-        let prev_last = first - Duration::days(1);
-        cursor = DateTime::<Utc>::from_naive_utc_and_offset(
-            prev_last.and_hms_opt(12, 0, 0).unwrap_or_default(),
-            Utc,
-        );
-    }
-    keys.reverse();
+    let keys = month_keys(start_date, end_date);
     for (y, m) in keys {
         let (material, labor, overhead) =
             month_costs.get(&(y, m)).copied().unwrap_or((0.0, 0.0, 0.0));
@@ -1050,7 +1097,7 @@ pub async fn get_period_cost_report(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["mes:cost:read"])),
-    path = "/cost/trend",
+    path = "/api/mes/cost/trend",
     params(
         ("start_date" = Option<String>, Query, description = "RFC3339 起始时间，缺省为 end_date 前 90 天"),
         ("end_date" = Option<String>, Query, description = "RFC3339 结束时间，缺省为当前时间"),
@@ -1067,6 +1114,7 @@ pub async fn get_cost_trend(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Query(params): Query<PeriodQuery>,
 ) -> ApiResponse<CostTrendData> {
     if let Err(e) = check_permission(&claims, &ModulePermission::ProductionCostRead).await {
@@ -1090,6 +1138,11 @@ pub async fn get_cost_trend(
         Err(msg) => return ApiResponse::bad_request(&msg),
     };
 
+    // 业务表统一要求显式租户头：缺租户直接 400，不再回落 nil UUID（nil 只会让查询悄悄查空）。
+    let tenant_id: Uuid = match require_tenant_id(&claims, &headers) {
+        Ok(t) => t,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -1103,7 +1156,6 @@ pub async fn get_cost_trend(
         }
     };
 
-    let tenant_id = get_tenant_id(&claims);
     let rows = sqlx::query(
         r#"
         SELECT wo.id, wo.completed_quantity, wo.actual_start_date
@@ -1134,10 +1186,7 @@ pub async fn get_cost_trend(
             Ok(v) => v,
             Err(e) => return ApiResponse::from(TopemsError::internal("读取工单 id 失败", e)),
         };
-        let quantity = match row.try_get::<Option<BigDecimal>, _>("completed_quantity") {
-            Ok(v) => big_decimal_to_f64(v),
-            Err(e) => return ApiResponse::from(TopemsError::internal("读取完工数量失败", e)),
-        };
+
         let started_at: Option<DateTime<Utc>> = match row.try_get("actual_start_date") {
             Ok(v) => v,
             Err(e) => return ApiResponse::from(TopemsError::internal("读取实际开工时间失败", e)),
@@ -1164,7 +1213,8 @@ pub async fn get_cost_trend(
         bucket.material += cost.material_cost;
         bucket.labor += cost.labor_cost;
         bucket.overhead += cost.overhead_cost;
-        bucket.quantity += quantity;
+        // 与 cost.quantity 同口径（完工量优先、否则计划量），避免有成本无数量的桶
+        bucket.quantity += cost.quantity;
     }
 
     let mut labels = Vec::with_capacity(buckets.len());
@@ -1208,8 +1258,8 @@ pub async fn get_cost_trend(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["mes:cost:write"])),
-    path = "/cost/comparison",
+    security(("BearerAuth" = ["mes:cost:read"])),
+    path = "/api/mes/cost/comparison",
     responses(
         (status = 503, description = "成本对比未接入真实口径"),
     ),
@@ -1237,7 +1287,7 @@ pub async fn get_cost_comparison(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["mes:cost:read"])),
-    path = "/cost/forecast",
+    path = "/api/mes/cost/forecast",
     responses(
         (status = 503, description = "成本预测模型未接入"),
     ),
@@ -1298,5 +1348,70 @@ mod tests {
     fn big_decimal_to_f64_negative() {
         let bd: BigDecimal = "-7.5".parse().unwrap();
         assert_eq!(big_decimal_to_f64(Some(bd)), -7.5);
+    }
+
+    fn q(s: &str) -> PeriodQuery {
+        PeriodQuery {
+            start_date: Some(s.to_string()),
+            end_date: None,
+            period_type: None,
+        }
+    }
+
+    #[test]
+    fn period_window_rejects_unparsable_dates() {
+        // 原先 period 报告把解析失败静默吞成「近 30 天」，这里必须显式报错
+        let err = parse_period_window(&q("2026-13-99"), 30, "t").unwrap_err();
+        assert!(err.contains("start_date"), "got {}", err);
+    }
+
+    #[test]
+    fn period_window_rejects_reversed_range() {
+        let params = PeriodQuery {
+            start_date: Some("2026-03-10T00:00:00Z".to_string()),
+            end_date: Some("2026-03-01T00:00:00Z".to_string()),
+            period_type: None,
+        };
+        assert!(parse_period_window(&params, 30, "t").is_err());
+    }
+
+    #[test]
+    fn period_window_rejects_too_wide_range() {
+        let params = PeriodQuery {
+            start_date: Some("2024-01-01T00:00:00Z".to_string()),
+            end_date: Some("2026-01-01T00:00:00Z".to_string()),
+            period_type: None,
+        };
+        let err = parse_period_window(&params, 30, "t").unwrap_err();
+        assert!(err.contains("最长"), "got {}", err);
+    }
+
+    #[test]
+    fn period_window_defaults_to_label_days() {
+        let params = PeriodQuery {
+            start_date: None,
+            end_date: Some("2026-06-30T00:00:00Z".to_string()),
+            period_type: None,
+        };
+        let (start, end) = parse_period_window(&params, 30, "t").unwrap();
+        assert_eq!(end.to_rfc3339(), "2026-06-30T00:00:00+00:00");
+        assert_eq!((end - start).num_days(), 30);
+    }
+
+    #[test]
+    fn month_keys_covers_window_inclusively() {
+        let start = Utc.with_ymd_and_hms(2025, 11, 20, 0, 0, 0).unwrap();
+        let end = Utc.with_ymd_and_hms(2026, 2, 3, 0, 0, 0).unwrap();
+        assert_eq!(
+            month_keys(start, end),
+            vec![(2025, 11), (2025, 12), (2026, 1), (2026, 2)]
+        );
+    }
+
+    #[test]
+    fn month_keys_single_month_window() {
+        let start = Utc.with_ymd_and_hms(2026, 3, 5, 0, 0, 0).unwrap();
+        let end = Utc.with_ymd_and_hms(2026, 3, 28, 0, 0, 0).unwrap();
+        assert_eq!(month_keys(start, end), vec![(2026, 3)]);
     }
 }
