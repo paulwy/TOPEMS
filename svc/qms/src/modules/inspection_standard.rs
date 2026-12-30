@@ -1183,6 +1183,7 @@ pub(crate) async fn get_inspection_plan(
     post,
     security(("BearerAuth" = ["qms:inspection_standard:write"])),
     path = "/inspection-plans",
+    request_body = CreateInspectionPlanRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")

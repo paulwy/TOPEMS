@@ -563,6 +563,7 @@ pub async fn submit_plan(
     post,
     security(("BearerAuth" = ["mes:production-plan:write"])),
     path = "/production-plans/{id}/approve",
+    request_body = ApprovalRequest,
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -639,6 +640,7 @@ pub async fn approve_plan(
     post,
     security(("BearerAuth" = ["mes:production-plan:write"])),
     path = "/production-plans/{id}/reject",
+    request_body = ApprovalRequest,
     params(
 ("id" = String, Path, description = "id")
     ),

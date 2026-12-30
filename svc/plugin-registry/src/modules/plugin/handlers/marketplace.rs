@@ -529,6 +529,7 @@ pub async fn get_plugin_reviews(
     post,
     security(("BearerAuth" = ["plugin-registry:plugin:write"])),
     path = "/api/plugin/plugins/{plugin_id}/reviews",
+    request_body = CreateReviewRequest,
     params(
 ("plugin_id" = String, Path, description = "plugin_id")
     ),
