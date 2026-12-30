@@ -463,6 +463,7 @@ pub async fn change_password(
     security(("BearerAuth" = ["admin:iam:write", "tenant:iam:user:write"])),
     path = "/iam/users/{id}/password/reset",
     tag = "Core-IAM",
+    request_body = serde_json::Value,
     params(
         ("id" = String, Path, description = "id"),
     ),

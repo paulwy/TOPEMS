@@ -140,10 +140,7 @@ const UserManagementPage: React.FC = () => {
       setResetTarget(null);
       setResetPassword('');
       setResetPasswordConfirm('');
-      pushToast(
-        'success',
-        res?.message || i18n.t('iam.user_management.reset_password_success')
-      );
+      pushToast('success', res?.message || i18n.t('iam.user_management.reset_password_success'));
     },
     onError: (err: Error) => pushToast('error', err.message),
   });
