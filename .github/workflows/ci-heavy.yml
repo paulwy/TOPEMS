@@ -410,7 +410,21 @@ jobs:
         # `gate_scripts` 在 ci.yml 与 ci-heavy.yml 各定义一份（AST 门在主 workflow，spec / runtime
         # SQL / migration 在本文件），两份必须逐条一致：只改一处就漂移，结果是「一侧省下来、
         # 另一侧照排」或反向漏跑。判据只比条目集合、不比注释，见脚本头注释。
-        run: python3 scripts/ci/check-workflow-filter-parity.py --check
+        # 分支 push 事件按**分支头** checkout：基线早于 #2309 的树里没有这个脚本，直接跑就是
+        # `python3: can't open file …` 的硬红（2026-12-30 实测 37 个开放 PR 的 push run 全这么红，
+        # 与分支改动无关）。这种树自己的 workflow 也还没引用该脚本，判「本树无此门」跳过并留 notice。
+        # 反过来：树里没脚本、但 workflow 已经引用它 ⇒ 是本 PR 删了脚本，仍然硬红。
+        run: |
+          set -euo pipefail
+          if [ -f scripts/ci/check-workflow-filter-parity.py ]; then
+            python3 scripts/ci/check-workflow-filter-parity.py --check
+            exit 0
+          fi
+          if grep -qF 'check-workflow-filter-parity.py' .github/workflows/ci.yml .github/workflows/ci-heavy.yml 2>/dev/null; then
+            echo "::error title=parity 脚本缺失::工作流引用了 check-workflow-filter-parity.py，但本树里没有该文件（本 PR 删了它？）"
+            exit 1
+          fi
+          echo "::notice title=parity 跳过::本树基线早于 #2309，没有 check-workflow-filter-parity.py，本步跳过；merge main 后重跑即可校验"
 
       - name: Decide job execution
         id: decide
