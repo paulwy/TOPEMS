@@ -84,9 +84,9 @@ interface TaskItem {
 // 默认模块状态（API 无数据时的兜底）
 
 const tabs = [
-  { id: 'overview', labelKey: 'dashboard.dash_overview' },
-  { id: 'modules', labelKey: 'dashboard.dash_modules', badge: 6 },
-  { id: 'alerts', labelKey: 'dashboard.dash_alerts', badge: 3 },
+  { id: 'overview', labelKey: 'pages.dashboard.overview' },
+  { id: 'modules', labelKey: 'pages.dashboard.modules', badge: 6 },
+  { id: 'alerts', labelKey: 'pages.dashboard.alerts', badge: 3 },
 ];
 
 const DashboardPage: React.FC = () => {
@@ -167,55 +167,55 @@ const DashboardPage: React.FC = () => {
     if (!data?.services || data.services.length === 0) return [];
     const knownMeta: Record<string, { name: string; desc: string; icon: LucideIcon }> = {
       mes: {
-        name: i18n.t('dashboard.dash_mes_name'),
-        desc: i18n.t('dashboard.dash_mes_desc'),
+        name: i18n.t('pages.dashboard.mes_name'),
+        desc: i18n.t('pages.dashboard.mes_desc'),
         icon: Factory,
       },
       erp: {
-        name: i18n.t('dashboard.dash_erp_name'),
-        desc: i18n.t('dashboard.dash_erp_desc'),
+        name: i18n.t('pages.dashboard.erp_name'),
+        desc: i18n.t('pages.dashboard.erp_desc'),
         icon: Box,
       },
       scm: {
-        name: i18n.t('dashboard.dash_scm_name'),
-        desc: i18n.t('dashboard.dash_scm_desc'),
+        name: i18n.t('pages.dashboard.scm_name'),
+        desc: i18n.t('pages.dashboard.scm_desc'),
         icon: Truck,
       },
       qms: {
-        name: i18n.t('dashboard.dash_qms_name'),
-        desc: i18n.t('dashboard.dash_qms_desc'),
+        name: i18n.t('pages.dashboard.qms_name'),
+        desc: i18n.t('pages.dashboard.qms_desc'),
         icon: CheckCircle2,
       },
       wms: {
-        name: i18n.t('dashboard.dash_wms_name'),
-        desc: i18n.t('dashboard.dash_wms_desc'),
+        name: i18n.t('pages.dashboard.wms_name'),
+        desc: i18n.t('pages.dashboard.wms_desc'),
         icon: Package,
       },
       bi: {
-        name: i18n.t('dashboard.dash_bi_name'),
-        desc: i18n.t('dashboard.dash_bi_desc'),
+        name: i18n.t('pages.dashboard.bi_name'),
+        desc: i18n.t('pages.dashboard.bi_desc'),
         icon: TrendingUp,
       },
       crm: {
-        name: i18n.t('dashboard.dash_crm_name'),
-        desc: i18n.t('dashboard.dash_crm_desc'),
+        name: i18n.t('pages.dashboard.crm_name'),
+        desc: i18n.t('pages.dashboard.crm_desc'),
         icon: Activity,
       },
       hrm: {
-        name: i18n.t('dashboard.dash_hrm_name'),
-        desc: i18n.t('dashboard.dash_hrm_desc'),
+        name: i18n.t('pages.dashboard.hrm_name'),
+        desc: i18n.t('pages.dashboard.hrm_desc'),
         icon: Cpu,
       },
       finance: {
-        name: i18n.t('dashboard.dash_finance_name'),
-        desc: i18n.t('dashboard.dash_finance_desc'),
+        name: i18n.t('pages.dashboard.finance_name'),
+        desc: i18n.t('pages.dashboard.finance_desc'),
         icon: TrendingUp,
       },
     };
     return data.services.slice(0, 6).map((s) => {
       const meta = knownMeta[s.service] || {
         name: s.service.toUpperCase(),
-        desc: i18n.t('dashboard.dash_business_module'),
+        desc: i18n.t('pages.dashboard.business_module'),
         icon: Box,
       };
       return {
@@ -224,7 +224,7 @@ const DashboardPage: React.FC = () => {
         desc: meta.desc,
         icon: meta.icon,
         status: (s.healthy ? 'running' : 'error') as 'running' | 'error',
-        stat: s.healthy ? i18n.t('dashboard.dash_running') : i18n.t('dashboard.dash_error'),
+        stat: s.healthy ? i18n.t('pages.dashboard.running') : i18n.t('pages.dashboard.error'),
       };
     });
   }, [data]);
@@ -243,8 +243,8 @@ const DashboardPage: React.FC = () => {
       list.push({
         id: `down-${svc.service}`,
         level: 'error',
-        message: i18n.t('dashboard.dash_service_down', { svc: svc.service.toUpperCase() }),
-        time: i18n.t('dashboard.dash_realtime'),
+        message: i18n.t('pages.dashboard.service_down', { svc: svc.service.toUpperCase() }),
+        time: i18n.t('pages.dashboard.realtime'),
       });
     });
 
@@ -261,16 +261,16 @@ const DashboardPage: React.FC = () => {
         level: active === 0 ? 'info' : 'warning',
         message:
           active === 0
-            ? i18n.t('dashboard.dash_service_heartbeat_missing', {
+            ? i18n.t('pages.dashboard.service_heartbeat_missing', {
                 svc: svc.toUpperCase(),
                 total,
               })
-            : i18n.t('dashboard.dash_service_online', {
+            : i18n.t('pages.dashboard.service_online', {
                 svc: svc.toUpperCase(),
                 active,
                 total,
               }),
-        time: i18n.t('dashboard.dash_realtime'),
+        time: i18n.t('pages.dashboard.realtime'),
       });
     });
 
@@ -284,7 +284,7 @@ const DashboardPage: React.FC = () => {
       title: t.title,
       priority: (t.priority === 1 ? 'high' : t.priority === 2 ? 'medium' : 'low') as
         'high' | 'medium' | 'low',
-      due: t.createdAt || t.created_at || i18n.t('dashboard.dash_pending'),
+      due: t.createdAt || t.created_at || i18n.t('pages.dashboard.pending'),
     }));
   }, [data]);
 
@@ -319,7 +319,7 @@ const DashboardPage: React.FC = () => {
         }}
       >
         <StatTile
-          label={i18n.t('dashboard.dash_kpi_oee')}
+          label={i18n.t('pages.dashboard.kpi_oee')}
           loading={oeeQuery.isLoading}
           value={kpis.oee === undefined ? undefined : kpis.oee.toString()}
           unit='%'
@@ -327,15 +327,15 @@ const DashboardPage: React.FC = () => {
           accent='amber'
         />
         <StatTile
-          label={i18n.t('dashboard.dash_kpi_production')}
+          label={i18n.t('pages.dashboard.kpi_production')}
           loading={ordersQuery.isLoading}
           value={kpis.production === undefined ? undefined : kpis.production.toLocaleString()}
-          unit={i18n.t('dashboard.dash_unit_pcs')}
+          unit={i18n.t('pages.dashboard.unit_pcs')}
           icon={Factory}
           accent='cyan'
         />
         <StatTile
-          label={i18n.t('dashboard.dash_kpi_delivery')}
+          label={i18n.t('pages.dashboard.kpi_delivery')}
           loading={deliveryQuery.isLoading}
           value={kpis.deliveryRate === undefined ? undefined : kpis.deliveryRate.toString()}
           unit='%'
@@ -343,7 +343,7 @@ const DashboardPage: React.FC = () => {
           accent='success'
         />
         <StatTile
-          label={i18n.t('dashboard.dash_kpi_quality')}
+          label={i18n.t('pages.dashboard.kpi_quality')}
           loading={qualityQuery.isLoading}
           value={kpis.qualityRate === undefined ? undefined : kpis.qualityRate.toString()}
           unit='%'
@@ -364,8 +364,8 @@ const DashboardPage: React.FC = () => {
         {/* 模块状态 */}
         <div style={{ gridColumn: 'span 8 / span 8' }}>
           <Card
-            title={i18n.t('dashboard.dash_modules_title')}
-            subtitle={i18n.t('dashboard.dash_modules_subtitle')}
+            title={i18n.t('pages.dashboard.modules_title')}
+            subtitle={i18n.t('pages.dashboard.modules_subtitle')}
           >
             <div
               style={{
@@ -402,11 +402,11 @@ const DashboardPage: React.FC = () => {
         {/* 告警列表 */}
         <div style={{ gridColumn: 'span 4 / span 4' }}>
           <Card
-            title={i18n.t('dashboard.dash_alerts_title')}
-            subtitle={i18n.t('dashboard.dash_alerts_subtitle')}
+            title={i18n.t('pages.dashboard.alerts_title')}
+            subtitle={i18n.t('pages.dashboard.alerts_subtitle')}
             action={
               <Badge variant='error'>
-                {alerts.length} {i18n.t('dashboard.dash_count_unit')}
+                {alerts.length} {i18n.t('pages.dashboard.count_unit')}
               </Badge>
             }
           >
@@ -452,11 +452,11 @@ const DashboardPage: React.FC = () => {
         {/* 待办任务 */}
         <div style={{ gridColumn: 'span 7 / span 7' }}>
           <Card
-            title={i18n.t('dashboard.dash_todos_title')}
-            subtitle={i18n.t('dashboard.dash_todos_subtitle')}
+            title={i18n.t('pages.dashboard.todos_title')}
+            subtitle={i18n.t('pages.dashboard.todos_subtitle')}
             action={
               <Badge variant='default'>
-                {tasks.length} {i18n.t('dashboard.dash_item_unit')}
+                {tasks.length} {i18n.t('pages.dashboard.item_unit')}
               </Badge>
             }
           >
@@ -491,10 +491,10 @@ const DashboardPage: React.FC = () => {
                     }
                   >
                     {task.priority === 'high'
-                      ? i18n.t('dashboard.dash_priority_high')
+                      ? i18n.t('pages.dashboard.priority_high')
                       : task.priority === 'medium'
-                        ? i18n.t('dashboard.dash_priority_medium')
-                        : i18n.t('dashboard.dash_priority_low')}
+                        ? i18n.t('pages.dashboard.priority_medium')
+                        : i18n.t('pages.dashboard.priority_low')}
                   </Tag>
                   <div className={styles.il14}>
                     <Clock size={12} />
@@ -509,31 +509,31 @@ const DashboardPage: React.FC = () => {
         {/* 系统健康 */}
         <div style={{ gridColumn: 'span 5 / span 5' }}>
           <Card
-            title={i18n.t('dashboard.dash_health_title')}
-            subtitle={i18n.t('dashboard.dash_health_subtitle')}
+            title={i18n.t('pages.dashboard.health_title')}
+            subtitle={i18n.t('pages.dashboard.health_subtitle')}
           >
             <div className={styles.il15}>
               <HealthItem
                 icon={Cpu}
-                label={i18n.t('dashboard.dash_health_api_gateway')}
+                label={i18n.t('pages.dashboard.health_api_gateway')}
                 status={healthStatus(healthOf('api_gateway').status)}
                 value={healthOf('api_gateway').value}
               />
               <HealthItem
                 icon={Zap}
-                label={i18n.t('dashboard.dash_health_message_queue')}
+                label={i18n.t('pages.dashboard.health_message_queue')}
                 status={healthStatus(healthOf('message_queue').status)}
                 value={healthOf('message_queue').value}
               />
               <HealthItem
                 icon={Inbox}
-                label={i18n.t('dashboard.dash_health_database')}
+                label={i18n.t('pages.dashboard.health_database')}
                 status={healthStatus(healthOf('database').status)}
                 value={healthOf('database').value}
               />
               <HealthItem
                 icon={FileQuestion}
-                label={i18n.t('dashboard.dash_health_cache')}
+                label={i18n.t('pages.dashboard.health_cache')}
                 status={healthStatus(healthOf('cache').status)}
                 value={healthOf('cache').value}
               />
@@ -546,12 +546,12 @@ const DashboardPage: React.FC = () => {
 
   const renderModules = () => (
     <Card
-      title={i18n.t('dashboard.dash_all_modules')}
-      subtitle={i18n.t('dashboard.dash_all_modules_subtitle')}
+      title={i18n.t('pages.dashboard.all_modules')}
+      subtitle={i18n.t('pages.dashboard.all_modules_subtitle')}
     >
       <div className={styles.il16}>
         <Input
-          placeholder={i18n.t('dashboard.dash_search_placeholder')}
+          placeholder={i18n.t('pages.dashboard.search_placeholder')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           leftIcon={<Search size={16} />}
@@ -560,8 +560,8 @@ const DashboardPage: React.FC = () => {
       </div>
       {filteredModules.length === 0 ? (
         <EmptyState
-          title={i18n.t('dashboard.dash_no_modules')}
-          description={i18n.t('dashboard.dash_no_modules_desc')}
+          title={i18n.t('pages.dashboard.no_modules')}
+          description={i18n.t('pages.dashboard.no_modules_desc')}
         />
       ) : (
         <div
@@ -582,7 +582,7 @@ const DashboardPage: React.FC = () => {
                   borderRadius: 'var(--radius-sm)',
                   border: '1px solid var(--border-default)',
                   cursor: 'pointer',
-                  transition: 'border-color 0.2s',
+                  transition: 'border-color var(--duration-normal)',
                 }}
               >
                 <div className={styles.il18}>
@@ -606,13 +606,13 @@ const DashboardPage: React.FC = () => {
 
   const renderAlerts = () => (
     <Card
-      title={i18n.t('dashboard.dash_all_alerts')}
-      subtitle={i18n.t('dashboard.dash_alerts_subtitle_hist')}
+      title={i18n.t('pages.dashboard.all_alerts')}
+      subtitle={i18n.t('pages.dashboard.alerts_subtitle_hist')}
     >
       {alerts.length === 0 ? (
         <EmptyState
-          title={i18n.t('dashboard.dash_no_alerts')}
-          description={i18n.t('dashboard.dash_no_alerts_desc')}
+          title={i18n.t('pages.dashboard.no_alerts')}
+          description={i18n.t('pages.dashboard.no_alerts_desc')}
           icon={CheckCircle2}
         />
       ) : (
@@ -668,10 +668,10 @@ const DashboardPage: React.FC = () => {
                 }
               >
                 {alert.level === 'error'
-                  ? i18n.t('dashboard.dash_level_error')
+                  ? i18n.t('pages.dashboard.level_error')
                   : alert.level === 'warning'
-                    ? i18n.t('dashboard.dash_level_warning')
-                    : i18n.t('dashboard.dash_level_info')}
+                    ? i18n.t('pages.dashboard.level_warning')
+                    : i18n.t('pages.dashboard.level_info')}
               </Tag>
             </div>
           ))}
@@ -684,11 +684,11 @@ const DashboardPage: React.FC = () => {
     <PageContainer autoTitle>
       <div className={styles.il27}>
         <PageHeader
-          title={i18n.t('dashboard.dash_workspace')}
-          subtitle={i18n.t('dashboard.dash_workspace_subtitle')}
+          title={i18n.t('pages.dashboard.workspace')}
+          subtitle={i18n.t('pages.dashboard.workspace_subtitle')}
           secondaryActions={[
             {
-              label: i18n.t('dashboard.dash_refresh'),
+              label: i18n.t('pages.dashboard.refresh'),
               onClick: () => refetch(),
               icon: <RefreshCw size={16} />,
             },
@@ -699,15 +699,15 @@ const DashboardPage: React.FC = () => {
           {error && (
             <Alert
               variant='warning'
-              title={i18n.t('dashboard.dash_load_error')}
+              title={i18n.t('pages.dashboard.load_error')}
             >
-              {i18n.t('dashboard.dash_load_error_desc')}
+              {i18n.t('pages.dashboard.load_error_desc')}
               <Button
                 size='sm'
                 variant='ghost'
                 onClick={() => refetch()}
               >
-                {i18n.t('dashboard.dash_retry')}
+                {i18n.t('pages.dashboard.retry')}
               </Button>
             </Alert>
           )}
@@ -725,7 +725,7 @@ const DashboardPage: React.FC = () => {
 
           <div className={styles.il31}>
             {isLoading ? (
-              <div className={styles.il32}>{i18n.t('dashboard.dash_loading')}</div>
+              <div className={styles.il32}>{i18n.t('pages.dashboard.loading')}</div>
             ) : activeTab === 'overview' ? (
               renderOverview()
             ) : activeTab === 'modules' ? (

@@ -68,7 +68,7 @@ export const PluginCard: React.FC<PluginCardProps> = ({
       <Card
         sx={{
           '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
-          transition: 'box-shadow 0.3s ease',
+          transition: 'box-shadow var(--duration-slow) ease',
           borderRadius: 'var(--radius-lg, 12px)',
         }}
       >
@@ -141,7 +141,7 @@ export const PluginCard: React.FC<PluginCardProps> = ({
                     label={tag}
                     size='small'
                     variant='outlined'
-                    sx={{ fontSize: 11 }}
+                    sx={{ fontSize: 'var(--type-xs)' }}
                   />
                 ))}
               </Box>
@@ -188,7 +188,11 @@ export const PluginCard: React.FC<PluginCardProps> = ({
                     startIcon={
                       isInstalling ? (
                         <Loader2
-                          sx={{ width: 16, height: 16, animation: 'spin 1s linear infinite' }}
+                          sx={{
+                            width: 16,
+                            height: 16,
+                            animation: 'spin var(--motion-spin) linear infinite',
+                          }}
                         />
                       ) : (
                         <ShoppingCart sx={{ width: 16, height: 16 }} />
@@ -217,7 +221,7 @@ export const PluginCard: React.FC<PluginCardProps> = ({
         display: 'flex',
         flexDirection: 'column',
         '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
-        transition: 'box-shadow 0.3s ease',
+        transition: 'box-shadow var(--duration-slow) ease',
         borderRadius: 'var(--radius-lg, 12px)',
       }}
     >
@@ -348,7 +352,13 @@ export const PluginCard: React.FC<PluginCardProps> = ({
               disabled={isInstalling}
               startIcon={
                 isInstalling ? (
-                  <Loader2 sx={{ width: 16, height: 16, animation: 'spin 1s linear infinite' }} />
+                  <Loader2
+                    sx={{
+                      width: 16,
+                      height: 16,
+                      animation: 'spin var(--motion-spin) linear infinite',
+                    }}
+                  />
                 ) : (
                   <ShoppingCart sx={{ width: 16, height: 16 }} />
                 )

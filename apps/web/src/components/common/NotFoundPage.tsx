@@ -1,4 +1,4 @@
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import React, { useMemo } from 'react';
 import { alpha, Box, Button, Typography, Paper, useTheme } from '@mui/material';
 import { Home, Search, FileQuestion } from 'lucide-react';
@@ -52,7 +52,7 @@ const NotFoundPage: React.FC = () => {
           sx={{
             fontSize: { xs: 96, sm: 144 },
             fontWeight: 800,
-            lineHeight: 1,
+            lineHeight: LINE_HEIGHT.none,
             letterSpacing: '-0.05em',
             background: `linear-gradient(135deg, ${designTokens.colors.primary.main} 0%, ${designTokens.colors.secondary.main} 100%)`,
             backgroundClip: 'text',
@@ -179,7 +179,7 @@ const NotFoundPage: React.FC = () => {
                         gap: 1.25,
                         textDecoration: 'none',
                         color: 'inherit',
-                        transition: 'all 0.2s ease',
+                        transition: 'all var(--duration-normal) ease',
                         '&:hover': {
                           borderColor: 'primary.main',
                           bgcolor: 'action.hover',
@@ -206,7 +206,7 @@ const NotFoundPage: React.FC = () => {
                       <Box sx={{ minWidth: 0, flex: 1 }}>
                         <Typography
                           sx={{
-                            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                            fontSize: designTokens.typography.fontSize.sm,
                             fontWeight: 600,
                             color: 'text.primary',
                             whiteSpace: 'nowrap',
@@ -228,7 +228,7 @@ const NotFoundPage: React.FC = () => {
                           return (
                             <Typography
                               sx={{
-                                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                                fontSize: designTokens.typography.fontSize.xs,
                                 color: 'text.secondary',
                                 whiteSpace: 'nowrap',
                                 overflow: 'hidden',

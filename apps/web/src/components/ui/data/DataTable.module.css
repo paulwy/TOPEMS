@@ -60,6 +60,6 @@
 
 .il13 {
   border-bottom: 1px solid var(--border-default);
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-primary);
 }

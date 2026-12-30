@@ -474,7 +474,7 @@ const AIOpsPanel: React.FC<AIOpsPanelProps> = ({ onClose, refreshInterval = 3000
                         width: '100%',
                         bgcolor: getSeverityColor(sev),
                         borderRadius: 'var(--radius-md)',
-                        transition: 'height 0.5s ease',
+                        transition: 'height var(--duration-deliberate) ease',
                         minHeight: 4,
                       }}
                       style={{ height: `${(count / max) * 140}px` }}
@@ -822,10 +822,20 @@ const AIOpsPanel: React.FC<AIOpsPanelProps> = ({ onClose, refreshInterval = 3000
                             }}
                           />
                         </TableCell>
-                        <TableCell sx={{ fontFamily: 'monospace', fontSize: 12 }}>
+                        <TableCell
+                          sx={{
+                            fontFamily: 'monospace',
+                            fontSize: designTokens.typography.fontSize.xs,
+                          }}
+                        >
                           {a.metricName}
                         </TableCell>
-                        <TableCell sx={{ fontFamily: 'monospace', fontSize: 12 }}>
+                        <TableCell
+                          sx={{
+                            fontFamily: 'monospace',
+                            fontSize: designTokens.typography.fontSize.xs,
+                          }}
+                        >
                           {a.moduleId || '-'}
                         </TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{a.value.toFixed(2)}</TableCell>
@@ -950,7 +960,7 @@ const AIOpsPanel: React.FC<AIOpsPanelProps> = ({ onClose, refreshInterval = 3000
                       sx={{
                         display: 'flex',
                         justifyContent: 'space-between',
-                        fontSize: 12,
+                        fontSize: designTokens.typography.fontSize.xs,
                         mb: 0.5,
                       }}
                     >
@@ -966,7 +976,7 @@ const AIOpsPanel: React.FC<AIOpsPanelProps> = ({ onClose, refreshInterval = 3000
                       sx={{
                         display: 'flex',
                         justifyContent: 'space-between',
-                        fontSize: 11,
+                        fontSize: 'var(--type-xs)',
                         color: 'text.secondary',
                         mt: 0.5,
                       }}
@@ -1001,7 +1011,10 @@ const AIOpsPanel: React.FC<AIOpsPanelProps> = ({ onClose, refreshInterval = 3000
                         <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
                           <Typography
                             variant='body2'
-                            sx={{ fontFamily: 'monospace', fontSize: 12 }}
+                            sx={{
+                              fontFamily: 'monospace',
+                              fontSize: designTokens.typography.fontSize.xs,
+                            }}
                           >
                             {moduleId}
                           </Typography>
@@ -1138,10 +1151,20 @@ const AIOpsPanel: React.FC<AIOpsPanelProps> = ({ onClose, refreshInterval = 3000
                           }}
                         />
                       </TableCell>
-                      <TableCell sx={{ fontFamily: 'monospace', fontSize: 12 }}>
+                      <TableCell
+                        sx={{
+                          fontFamily: 'monospace',
+                          fontSize: designTokens.typography.fontSize.xs,
+                        }}
+                      >
                         {alert.metricName}
                       </TableCell>
-                      <TableCell sx={{ fontFamily: 'monospace', fontSize: 12 }}>
+                      <TableCell
+                        sx={{
+                          fontFamily: 'monospace',
+                          fontSize: designTokens.typography.fontSize.xs,
+                        }}
+                      >
                         {alert.moduleId || '-'}
                       </TableCell>
                       <TableCell>{alert.value.toFixed(2)}</TableCell>
@@ -2139,7 +2162,12 @@ const AIOpsPanel: React.FC<AIOpsPanelProps> = ({ onClose, refreshInterval = 3000
                         key={e.id}
                         hover
                       >
-                        <TableCell sx={{ fontFamily: 'monospace', fontSize: 12 }}>
+                        <TableCell
+                          sx={{
+                            fontFamily: 'monospace',
+                            fontSize: designTokens.typography.fontSize.xs,
+                          }}
+                        >
                           {e.moduleId}
                         </TableCell>
                         <TableCell>

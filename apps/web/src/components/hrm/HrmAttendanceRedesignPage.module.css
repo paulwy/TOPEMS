@@ -2,17 +2,17 @@
 
 .il1 {
   font-family: var(--font-mono);
-  font-weight: var(--font-medium);
+  font-weight: var(--font-weight-medium);
 }
 
 .il2 {
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-weight-semibold);
   color: var(--accent-primary-text);
   font-family: var(--font-mono);
 }
 
 .il3 {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .il4 {
@@ -64,31 +64,31 @@
 }
 
 .il14 {
-  font-size: var(--text-lg);
-  font-weight: var(--font-bold);
+  font-size: var(--type-lg);
+  font-weight: var(--font-weight-bold);
   margin-top: var(--space-1);
 }
 
 .il15 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-secondary);
 }
 
 .il16 {
-  font-size: var(--text-xl);
-  font-weight: var(--font-bold);
+  font-size: var(--type-xl);
+  font-weight: var(--font-weight-bold);
   font-family: var(--font-mono);
 }
 
 .il17 {
-  font-size: var(--text-xl);
-  font-weight: var(--font-bold);
+  font-size: var(--type-xl);
+  font-weight: var(--font-weight-bold);
   font-family: var(--font-mono);
 }
 
 .il18 {
-  font-size: var(--text-lg);
-  font-weight: var(--font-bold);
+  font-size: var(--type-lg);
+  font-weight: var(--font-weight-bold);
 }
 
 .il19 {

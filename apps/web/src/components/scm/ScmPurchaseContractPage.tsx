@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatNumber } from '@/utils/format';
 import {
@@ -112,9 +113,17 @@ const StatsCards: React.FC = () => {
             borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
-          <Box sx={{ color: 'text.secondary', fontSize: 14, mb: 0.5 }}>{c.label}</Box>
+          <Box
+            sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.sm, mb: 0.5 }}
+          >
+            {c.label}
+          </Box>
           <Box sx={{ fontSize: 26, fontWeight: 600, color: c.color }}>{c.value}</Box>
-          <Box sx={{ color: 'text.secondary', fontSize: 12, mt: 0.5 }}>{c.sub}</Box>
+          <Box
+            sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs, mt: 0.5 }}
+          >
+            {c.sub}
+          </Box>
         </Paper>
       ))}
     </Stack>

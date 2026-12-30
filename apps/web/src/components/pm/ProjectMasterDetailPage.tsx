@@ -314,7 +314,7 @@ export const ProjectMasterDetailPage: React.FC = () => {
                 height: '100%',
                 bgcolor: item.status === 'completed' ? 'success.main' : 'primary.main',
                 borderRadius: 'var(--radius-xl, 16px)',
-                transition: 'width 0.3s',
+                transition: 'width var(--duration-slow)',
               }}
             />
           </Box>
@@ -342,7 +342,7 @@ export const ProjectMasterDetailPage: React.FC = () => {
                 height: 12,
                 borderRadius: '50%',
                 bgcolor: 'success.main',
-                animation: 'pulse 2s infinite',
+                animation: 'pulse var(--motion-pulse) infinite',
               }}
             />
           ) : (

@@ -188,7 +188,7 @@ const GaugeChart = ({
           strokeDasharray={`${circumference} ${circumference}`}
           strokeDashoffset={offset}
           transform='rotate(-135 100 120)'
-          style={{ transition: 'stroke-dashoffset 0.5s ease' }}
+          style={{ transition: 'stroke-dashoffset var(--duration-deliberate) ease' }}
         />
         <g transform={`translate(100, ${120 - radius + 20})`}>
           <text
@@ -265,7 +265,7 @@ export const ChartComponent: React.FC<ChartConfig> = ({
         style={{
           backgroundColor: 'var(--bg-elevated)',
           borderRadius: 'var(--radius-lg)',
-          boxShadow: designTokens.shadows.sm,
+          boxShadow: 'var(--elevation-card-flat)',
           padding: 6,
           minHeight: '200px',
           display: 'flex',
@@ -680,7 +680,7 @@ export const ChartComponent: React.FC<ChartConfig> = ({
       style={{
         backgroundColor: 'var(--bg-elevated)',
         borderRadius: 'var(--radius-lg)',
-        boxShadow: designTokens.shadows.sm,
+        boxShadow: 'var(--elevation-card-flat)',
         padding: 6,
       }}
     >

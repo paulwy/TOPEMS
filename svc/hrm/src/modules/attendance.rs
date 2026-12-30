@@ -120,7 +120,7 @@ pub async fn get_today_status(
         r#"
         SELECT check_in_time, check_out_time
         FROM hrm.attendance_records
-        WHERE employee_id = $1 AND date::date = CURRENT_DATE
+        WHERE employee_id = $1 AND date::date = (now() AT TIME ZONE 'Asia/Shanghai')::date
         ORDER BY date DESC
         LIMIT 1
         "#,
@@ -983,7 +983,9 @@ pub async fn check_in(
                   check_in_time::TEXT AS check_in, check_out_time::TEXT AS check_out,
                   status, work_hours::float8 AS work_hours, notes, created_at, updated_at
            FROM hrm.attendance_records
-           WHERE employee_id = $1 AND date::date = CURRENT_DATE
+           WHERE employee_id = $1
+             AND deleted_at IS NULL
+             AND date = (now() AT TIME ZONE 'Asia/Shanghai')::date
            ORDER BY created_at DESC LIMIT 1"#
     ))
     .bind(employee_id)
@@ -995,14 +997,14 @@ pub async fn check_in(
             let result = sqlx::query_as::<_, AttendanceRecord>(only_own_schema_query!(
                 "hrm",
                 r#"UPDATE hrm.attendance_records
-                   SET check_in_time = $2::TIME, status = COALESCE(status, $3), updated_at = now()
-                   WHERE id = $1
+                   SET check_in_time = (now() AT TIME ZONE 'Asia/Shanghai')::time,
+                       status = COALESCE(status, $2), updated_at = now()
+                   WHERE id = $1 AND deleted_at IS NULL
                    RETURNING id, tenant_id, employee_id, date::timestamptz AS date,
                              check_in_time::TEXT AS check_in, check_out_time::TEXT AS check_out,
                              status, work_hours::float8 AS work_hours, notes, created_at, updated_at"#
             ))
             .bind(record.id)
-            .bind(now)
             .bind(AttendanceStatus::Active.as_db_str())
             .fetch_one(&mut **txn)
             .await;
@@ -1023,7 +1025,11 @@ pub async fn check_in(
                 r#"INSERT INTO hrm.attendance_records (
                        id, tenant_id, employee_id, date, check_in_time, check_out_time,
                        status, work_hours, notes, created_at, updated_at
-                   ) VALUES ($1, $2, $3, $4, $5::TIME, NULL, 'active', NULL, NULL, $6, $6)
+                   ) VALUES (
+                       $1, $2, $3,
+                       (now() AT TIME ZONE 'Asia/Shanghai')::date,
+                       (now() AT TIME ZONE 'Asia/Shanghai')::time,
+                       NULL, 'active', NULL, NULL, $4, $4)
                    RETURNING id, tenant_id, employee_id, date::timestamptz AS date,
                              check_in_time::TEXT AS check_in, check_out_time::TEXT AS check_out,
                              status, work_hours::float8 AS work_hours, notes, created_at, updated_at"#
@@ -1031,8 +1037,6 @@ pub async fn check_in(
             .bind(id)
             .bind(org_id)
             .bind(employee_id)
-            .bind(now)
-            .bind(now)
             .bind(now)
             .fetch_one(&mut **txn)
             .await;
@@ -1087,7 +1091,6 @@ pub async fn check_out(
                 return ApiResponse::from(TopemsError::Internal("解析员工信息失败".to_string()));
             }
         };
-    let now = Utc::now();
 
     let existing = sqlx::query_as::<_, AttendanceRecord>(only_own_schema_query!(
         "hrm",
@@ -1095,7 +1098,9 @@ pub async fn check_out(
                   check_in_time::TEXT AS check_in, check_out_time::TEXT AS check_out,
                   status, work_hours::float8 AS work_hours, notes, created_at, updated_at
            FROM hrm.attendance_records
-           WHERE employee_id = $1 AND date::date = CURRENT_DATE
+           WHERE employee_id = $1
+             AND deleted_at IS NULL
+             AND date = (now() AT TIME ZONE 'Asia/Shanghai')::date
            ORDER BY created_at DESC LIMIT 1"#
     ))
     .bind(employee_id)
@@ -1117,17 +1122,20 @@ pub async fn check_out(
 
     let result = sqlx::query_as::<_, AttendanceRecord>(only_own_schema_query!(
         "hrm",
+        // 注意：SET 右侧引用的是**旧行**，不能写 check_out_time，
+        // 否则首次下班打卡时 (NULL - check_in_time) 为 NULL，工时永远为空。
         r#"UPDATE hrm.attendance_records
-           SET check_out_time = $2::TIME,
-               work_hours = EXTRACT(EPOCH FROM (check_out_time - check_in_time)) / 3600.0,
+           SET check_out_time = (now() AT TIME ZONE 'Asia/Shanghai')::time,
+               work_hours = EXTRACT(EPOCH FROM (
+                   (now() AT TIME ZONE 'Asia/Shanghai')::time - check_in_time
+               )) / 3600.0,
                updated_at = now()
-           WHERE id = $1
+           WHERE id = $1 AND deleted_at IS NULL
            RETURNING id, tenant_id, employee_id, date::timestamptz AS date,
                      check_in_time::TEXT AS check_in, check_out_time::TEXT AS check_out,
                      status, work_hours::float8 AS work_hours, notes, created_at, updated_at"#
     ))
     .bind(record.id)
-    .bind(now)
     .fetch_one(&mut **txn)
     .await;
 
@@ -1202,16 +1210,19 @@ pub async fn get_attendance_stats(
         }
     };
 
-    // 月度聚合（当月 attendance_records 明细）
+    // 月度聚合（当月 attendance_records 明细；月份与「今天」都按业务时区 Asia/Shanghai 取，
+    // 不依赖库会话时区）
     let agg = sqlx::query(
         r#"
         SELECT
-            COUNT(*) FILTER (WHERE date >= date_trunc('month', CURRENT_DATE))::int8 AS work_days,
-            COUNT(*) FILTER (WHERE date >= date_trunc('month', CURRENT_DATE) AND status = 'late')::int8 AS late_days,
-            COUNT(*) FILTER (WHERE date >= date_trunc('month', CURRENT_DATE) AND status = 'early_leave')::int8 AS early_leave_days,
-            COALESCE(SUM(work_hours) FILTER (WHERE date >= date_trunc('month', CURRENT_DATE)), 0)::float8 AS total_work_hours
+            COUNT(*) FILTER (WHERE date >= date_trunc('month', (now() AT TIME ZONE 'Asia/Shanghai')::date))::int8 AS work_days,
+            COUNT(*) FILTER (WHERE date >= date_trunc('month', (now() AT TIME ZONE 'Asia/Shanghai')::date) AND status = 'late')::int8 AS late_days,
+            COUNT(*) FILTER (WHERE date >= date_trunc('month', (now() AT TIME ZONE 'Asia/Shanghai')::date) AND status = 'early_leave')::int8 AS early_leave_days,
+            COALESCE(SUM(work_hours) FILTER (WHERE date >= date_trunc('month', (now() AT TIME ZONE 'Asia/Shanghai')::date)), 0)::float8 AS total_work_hours
         FROM hrm.attendance_records
-        WHERE employee_id = $1 AND date >= date_trunc('month', CURRENT_DATE)
+        WHERE deleted_at IS NULL
+          AND employee_id = $1
+          AND date >= date_trunc('month', (now() AT TIME ZONE 'Asia/Shanghai')::date)
         "#,
     )
     .bind(eid)
@@ -1236,7 +1247,7 @@ pub async fn get_attendance_stats(
         r#"
         SELECT check_in_time, check_out_time
         FROM hrm.attendance_records
-        WHERE employee_id = $1 AND date::date = CURRENT_DATE
+        WHERE employee_id = $1 AND date::date = (now() AT TIME ZONE 'Asia/Shanghai')::date
         ORDER BY date DESC
         LIMIT 1
         "#,
@@ -1270,16 +1281,30 @@ pub async fn get_attendance_stats(
     };
 
     // 当月应出勤工作日估算（周一~周五，不扣除法定节假日）
-    let now = chrono::Local::now();
-    let month_start = chrono::NaiveDate::from_ymd_opt(now.year(), now.month(), 1)
-        .unwrap_or_else(|| now.date_naive());
+    // 只统计到「今天」为止：整月口径会把本月剩余工作日算成旷工。
+    // 「今天」与上面 SQL 同源（库内 Asia/Shanghai），不使用服务端本地时区。
+    let business_today: chrono::NaiveDate =
+        sqlx::query_scalar("SELECT (now() AT TIME ZONE 'Asia/Shanghai')::date")
+            .fetch_one(&mut **txn)
+            .await
+            .unwrap_or_else(|_| Utc::now().date_naive());
+    let month_start =
+        chrono::NaiveDate::from_ymd_opt(business_today.year(), business_today.month(), 1)
+            .unwrap_or(business_today);
     let month_len = month_start
         .checked_add_months(chrono::Months::new(1))
         .map(|m| m - chrono::Duration::days(1))
         .unwrap_or(month_start);
+    let expect_until = if business_today < month_start {
+        month_start
+    } else if business_today > month_len {
+        month_len
+    } else {
+        business_today
+    };
     let mut expect_days: i64 = 0;
     let mut d = month_start;
-    while d <= month_len {
+    while d <= expect_until {
         let dow = d.weekday();
         if dow != chrono::Weekday::Sat && dow != chrono::Weekday::Sun {
             expect_days += 1;

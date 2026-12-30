@@ -79,7 +79,7 @@ export const StatsChartBarImpl: React.FC<StatsChartBarProps> = ({
       style={{
         backgroundColor: 'var(--bg-elevated)',
         borderRadius: 'var(--radius-lg)',
-        boxShadow: designTokens.shadows.sm,
+        boxShadow: 'var(--elevation-card-flat)',
         padding: 6,
       }}
     >

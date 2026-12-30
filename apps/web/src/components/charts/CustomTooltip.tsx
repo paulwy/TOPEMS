@@ -49,7 +49,7 @@ export const CustomTooltip: React.FC<CustomTooltipProps> = ({
       {label && (
         <Typography
           sx={{
-            fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+            fontSize: designTokens.typography.fontSize.xs,
             fontWeight: 500,
             color: labelColor,
             mb: 2,
@@ -90,7 +90,7 @@ export const CustomTooltip: React.FC<CustomTooltipProps> = ({
                 />
                 <Typography
                   sx={{
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                     color: nameColor,
                   }}
                 >
@@ -99,7 +99,7 @@ export const CustomTooltip: React.FC<CustomTooltipProps> = ({
               </Box>
               <Typography
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                   fontWeight: 600,
                   color: valueColor,
                 }}

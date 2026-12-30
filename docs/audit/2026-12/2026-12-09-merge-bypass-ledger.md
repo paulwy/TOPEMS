@@ -55,3 +55,4 @@
 | 2026-12-24T01:13:41Z | #2167 | paulwy | 新 push 后 ci-fast 仍在排队未出结论；DB 集成/前端门两条红因 self-hosted runner shutdown(exit 143) 属 infra 抖动非代码问题；脚本本地 --selftest 19 例 PASS、bash -n 通过，单文件 scripts/ 改动 | 12cde5cdabf6427ee210155e5cfe8e6751a817fe |
 | 2026-12-24T07:17:28Z | #2146 | paulwy | §bypass 双锁（评审）：作者 hbtykj、批准 topmap163 非自合；红项均 infra：Rust Tests runner shutdown(exit 143)、前端 shard-1 pnpm store 缺件 ENOENT、Quality Gate 汇总上游失败；改动为 WMS 页面状态词对齐+前端测试与状态词基线 | 064cd0ef0d7c43d55adc6d8eac93249fd876ac42 |
 | 2026-12-27T21:52:31Z | #2278 | paulwy | §bypass 双锁（CI）：Heavy Verdict/Rust Tests 红因存量缺陷：lib/test-support 的 DSN 守卫在 nextest --list 阶段直接 abort(exit 104)，已由 #2317 专修；本 PR 仅 tenant.rs 7 行与文档，ci-fast/Gate L/Gate LL/Gate ST 均绿，改动有本地 282/282 矩阵与 403→200 实测覆盖 | 16431ae8eaacc5489ab48402a4abad93bf15d041 |
+| 2026-12-29T10:03:36Z | #2381 | paulwy | §bypass 双锁（CI）：CI Heavy 长跑在宿主池排队无结论（run 52490889440 queued），ci-fast 与 16 条门禁全绿、无代码侧红，按 runbook 放行 | dd97ef10c5bb1348ea5d1e0483aa29b2209c7b19 |

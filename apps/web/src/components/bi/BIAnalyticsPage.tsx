@@ -57,12 +57,12 @@ const ModuleCard = ({
         position: 'relative',
         bgcolor: 'background.paper',
         borderRadius: 'var(--radius-lg, 12px)',
-        boxShadow: designTokens.shadows.xs,
+        boxShadow: 'var(--elevation-card-flat)',
         border: '1px solid',
         borderColor: 'divider',
         p: 3,
         cursor: 'pointer',
-        transition: 'all 0.3s',
+        transition: 'all var(--duration-slow)',
         overflow: 'hidden',
         '&:hover': {
           boxShadow: 'var(--elevation-card-hover)',
@@ -119,7 +119,7 @@ const ModuleCard = ({
               width: 20,
               height: 20,
               color: 'text.disabled',
-              transition: 'all 0.3s',
+              transition: 'all var(--duration-slow)',
               '.group:hover &': {
                 color: 'text.secondary',
                 transform: 'translateX(4px)',
@@ -661,7 +661,7 @@ const BIAnalyticsPage = () => {
           sx={{
             bgcolor: 'background.paper',
             borderRadius: 'var(--radius-lg, 12px)',
-            boxShadow: designTokens.shadows.xs,
+            boxShadow: 'var(--elevation-card-flat)',
             border: '1px solid',
             borderColor: 'divider',
             p: 3,

@@ -70,7 +70,7 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
     border: '1px solid var(--border-default)',
     borderRadius: 'var(--radius-sm)',
     color: 'var(--text-primary)',
-    fontSize: 'var(--text-sm)',
+    fontSize: 'var(--type-sm)',
     fontFamily: 'var(--font-ui)',
     outline: 'none',
     transition: 'border-color var(--duration-fast) var(--ease-out)',
@@ -128,7 +128,7 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
               disabled={disabled}
               style={{
                 padding: '4px 12px',
-                fontSize: 'var(--text-xs)',
+                fontSize: 'var(--type-xs)',
                 color: 'var(--text-secondary)',
                 backgroundColor: 'var(--surface-2)',
                 border: '1px solid var(--border-default)',

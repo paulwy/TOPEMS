@@ -112,7 +112,7 @@ const UploadArea = styled(Box, {
       ? theme.palette.grey[50]
       : 'transparent',
   cursor: isDisabled ? 'not-allowed' : 'pointer',
-  transition: 'all 0.2s',
+  transition: 'all var(--duration-normal)',
   color: isDisabled ? theme.palette.grey[400] : theme.palette.text.secondary,
   '&:hover': {
     borderColor: isDisabled ? theme.palette.grey[300] : theme.palette.primary.main,

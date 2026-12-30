@@ -159,7 +159,7 @@ export default function MarkdownPreview({ content }: MarkdownPreviewProps) {
           h2: ({ children }) => (
             <h2
               style={{
-                fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+                fontSize: designTokens.typography.fontSize['2xl'],
                 fontWeight: 600,
                 margin: '1.25rem 0 0.75rem',
                 borderBottom: '1px solid var(--divider)',
@@ -172,7 +172,7 @@ export default function MarkdownPreview({ content }: MarkdownPreviewProps) {
           h3: ({ children }) => (
             <h3
               style={{
-                fontSize: designTokens.typography.fontSize.scale['1.25rem'],
+                fontSize: designTokens.typography.fontSize.xl,
                 fontWeight: 600,
                 margin: '1rem 0 0.5rem',
               }}

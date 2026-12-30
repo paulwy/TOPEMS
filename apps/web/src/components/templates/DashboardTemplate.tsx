@@ -1,3 +1,4 @@
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -200,7 +201,7 @@ export const StatCard: React.FC<StatCardConfig> = ({
       sx={{
         borderRadius: 'var(--radius-lg, 12px)',
         height: '100%',
-        transition: 'transform 0.2s, box-shadow 0.2s',
+        transition: 'transform var(--duration-normal), box-shadow var(--duration-normal)',
         '&:hover': {
           transform: 'translateY(-2px)',
           boxShadow: 'var(--elevation-card-hover)',
@@ -219,7 +220,7 @@ export const StatCard: React.FC<StatCardConfig> = ({
             </Typography>
             <Typography
               variant='h4'
-              sx={{ fontWeight: 700, lineHeight: 1.2 }}
+              sx={{ fontWeight: 700, lineHeight: LINE_HEIGHT.tight }}
             >
               {value}
             </Typography>
@@ -255,7 +256,7 @@ export const StatCard: React.FC<StatCardConfig> = ({
                 ...semanticTileSx(color, 0.14),
               }}
             >
-              <Box sx={{ fontSize: 24 }}>{icon}</Box>
+              <Box sx={{ fontSize: designTokens.typography.fontSize['2xl'] }}>{icon}</Box>
             </Box>
           )}
         </Box>
@@ -337,7 +338,7 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
               justifyContent: 'center',
               // 空态文案是有效信息，用次要文字色而不是 disabled（后者白底仅 2.7:1）
               color: 'text.secondary',
-              fontSize: 14,
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {/* k0 是搜索框占位词（“搜索…”），空态单独用 empty 键，避免两处共用同一文案（A-17） */}
@@ -578,7 +579,7 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
                 px: 1,
                 py: 0.5,
                 borderRadius: 'var(--radius-sm, 4px)',
-                fontSize: 12,
+                fontSize: designTokens.typography.fontSize.xs,
                 zIndex: (theme) => theme.zIndex.contentLayer,
               }}
             >
@@ -1037,7 +1038,7 @@ export const DashboardTemplate: React.FC<DashboardTemplateProps> = ({
                       sx={{
                         cursor: action.disabled ? 'default' : 'pointer',
                         opacity: action.disabled ? 0.6 : 1,
-                        transition: 'box-shadow 0.15s ease',
+                        transition: 'box-shadow var(--duration-fast) ease',
                         '&:hover': action.disabled
                           ? {}
                           : { boxShadow: 'var(--elevation-card-hover)' },

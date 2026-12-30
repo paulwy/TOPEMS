@@ -119,7 +119,7 @@ const AccountManagementPage: React.FC = () => {
           <Typography
             sx={{
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {String(row.code || '')}
@@ -178,7 +178,7 @@ const AccountManagementPage: React.FC = () => {
                 display: 'inline-block',
                 padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
                 borderRadius: 'var(--radius-lg, 12px)',
-                fontSize: 12,
+                fontSize: designTokens.typography.fontSize.xs,
                 fontWeight: 500,
                 backgroundColor: bgColor,
                 color,
@@ -211,7 +211,7 @@ const AccountManagementPage: React.FC = () => {
                 display: 'inline-block',
                 padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
                 borderRadius: 'var(--radius-lg, 12px)',
-                fontSize: 12,
+                fontSize: designTokens.typography.fontSize.xs,
                 fontWeight: 500,
                 backgroundColor: bgColor,
                 color,
@@ -234,7 +234,7 @@ const AccountManagementPage: React.FC = () => {
                 display: 'inline-block',
                 padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
                 borderRadius: 'var(--radius-lg, 12px)',
-                fontSize: 12,
+                fontSize: designTokens.typography.fontSize.xs,
                 fontWeight: 500,
                 border: `1px solid ${isDetail ? theme.palette.primary[700] : theme.palette.action.selected}`,
                 backgroundColor: isDetail ? `var(--color-primary-lighter)` : 'transparent',
@@ -270,7 +270,7 @@ const AccountManagementPage: React.FC = () => {
                 gap: 4,
                 padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
                 borderRadius: 'var(--radius-lg, 12px)',
-                fontSize: 12,
+                fontSize: designTokens.typography.fontSize.xs,
                 fontWeight: 500,
                 backgroundColor: bgColor,
                 color,
@@ -304,7 +304,7 @@ const AccountManagementPage: React.FC = () => {
             <Typography
               sx={{
                 fontFamily: 'monospace',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: amount >= 0 ? 'green' : 'red',
               }}
             >

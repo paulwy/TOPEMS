@@ -106,7 +106,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 width: 192,
                 backgroundColor: 'var(--bg-elevated)',
                 borderRadius: 'var(--radius-md, 8px)',
-                boxShadow: designTokens.shadows['2xl'],
+                boxShadow: 'var(--elevation-dropdown)',
                 border: '1px solid var(--divider)',
                 padding: 4,
                 zIndex: designTokens.zIndex.contentLayer,
@@ -169,7 +169,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         <div
           style={{
             marginTop: 8,
-            fontSize: 14,
+            fontSize: designTokens.typography.fontSize.sm,
             color: theme.palette.text.secondary,
             display: 'flex',
             alignItems: 'center',
@@ -183,7 +183,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               borderRadius: 'var(--radius-full)',
               border: '2px solid var(--border-default)',
               borderTopColor: theme.palette.primary.light,
-              animation: 'spin 1s linear infinite',
+              animation: 'spin var(--motion-spin) linear infinite',
             }}
           />
           {i18n.t('components.chat_input.k2')}

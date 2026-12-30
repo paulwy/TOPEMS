@@ -33,7 +33,7 @@ const ReportList: React.FC<ReportListProps> = ({
       sx={{
         bgcolor: 'background.paper',
         borderRadius: 'var(--radius-lg, 12px)',
-        boxShadow: designTokens.shadows.xs,
+        boxShadow: 'var(--elevation-card-flat)',
       }}
     >
       <Box sx={{ p: 3, borderBottom: 1, borderColor: 'grey.200' }}>
@@ -128,7 +128,7 @@ const ReportList: React.FC<ReportListProps> = ({
                       display: 'flex',
                       alignItems: 'center',
                       gap: 3,
-                      fontSize: 14,
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'grey.600',
                     }}
                   >

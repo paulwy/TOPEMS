@@ -100,7 +100,7 @@ const CreateFolderModal: React.FC<{
                 variant='body2'
                 sx={{
                   color: 'error.main',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                   mt: 2,
                 }}
               >

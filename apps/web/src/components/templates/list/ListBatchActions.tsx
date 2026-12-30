@@ -63,7 +63,7 @@ export const ListBatchActions = <T,>({
         position: sticky ? 'sticky' : 'static',
         top: sticky ? 0 : undefined,
         zIndex: sticky ? 100 : undefined,
-        boxShadow: sticky ? designTokens.shadows.sm : undefined,
+        boxShadow: sticky ? (sticky ? 'var(--elevation-panel)' : undefined) : undefined,
       }}
     >
       <Typography

@@ -16,32 +16,35 @@
 --       workflow 固定 --db topems_e2e_baseline，绝不指向生产库。
 -- =============================================================
 
-INSERT INTO iam.users (
-    username, email, password_hash, full_name,
-    status, email_verified, is_active, is_superuser
-) VALUES (
-    'admin', 'admin@e2e.local',
-    '$2b$10$ECWlEOw87Lufej1.C7HgeOtjy/N.bvp477vRJhfza5zlLJsjODj/2',
-    'E2E Administrator',
-    'active', true, true, true
-)
-ON CONFLICT (username) DO UPDATE SET
-    password_hash = EXCLUDED.password_hash,
+-- 幂等写入：基线恢复后 iam.users 的唯一性由函数索引
+-- ux_users_lower_username UNIQUE (lower(username)) 承担，按 username 做冲突推断
+-- 匹配不到该索引（表达式索引），因此改为显式 UPDATE + 条件 INSERT。
+UPDATE iam.users SET
+    password_hash = '$2b$10$ECWlEOw87Lufej1.C7HgeOtjy/N.bvp477vRJhfza5zlLJsjODj/2',
     status = 'active',
+    email_verified = true,
     is_active = true,
     is_superuser = true,
-    email_verified = true,
     deleted_at = NULL,
     failed_login_attempts = 0,
     locked_until = NULL,
-    updated_at = now();
+    updated_at = now()
+WHERE lower(username) = lower('admin');
+
+INSERT INTO iam.users (
+    username, email, password_hash, full_name,
+    status, email_verified, is_active, is_superuser
+)
+SELECT 'admin', 'admin@e2e.local', '$2b$10$ECWlEOw87Lufej1.C7HgeOtjy/N.bvp477vRJhfza5zlLJsjODj/2', 'E2E Administrator', 'active', true, true, true
+WHERE NOT EXISTS (SELECT 1 FROM iam.users WHERE lower(username) = lower('admin'))
+ON CONFLICT DO NOTHING;
 
 -- 角色绑定：登录后的权限集合取自 core_user_roles → core_roles(name='admin')
 INSERT INTO public.core_user_roles (user_id, role_id)
 SELECT u.id, r.id
 FROM iam.users u
 CROSS JOIN public.core_roles r
-WHERE u.username = 'admin'
+WHERE lower(u.username) = lower('admin')
   AND r.name = 'admin'
   AND r.deleted_at IS NULL
 ON CONFLICT DO NOTHING;
@@ -54,31 +57,34 @@ ON CONFLICT DO NOTHING;
 -- 绑定 tenant_admin（非 superuser，权限足够进 dashboard）。
 -- 密码哈希为 bcrypt(operator123)。
 -- -------------------------------------------------------------
-INSERT INTO iam.users (
-    username, email, password_hash, full_name,
-    status, email_verified, is_active, is_superuser
-) VALUES (
-    'operator', 'operator@e2e.local',
-    '$2b$10$UJUGTbFuZa.6e.jD9tHFLe6o79qDgBb27R4RnjRrxvtu1KpLJd0GO',
-    'E2E Operator',
-    'active', true, true, false
-)
-ON CONFLICT (username) DO UPDATE SET
-    password_hash = EXCLUDED.password_hash,
+-- 幂等写入：基线恢复后 iam.users 的唯一性由函数索引
+-- ux_users_lower_username UNIQUE (lower(username)) 承担，按 username 做冲突推断
+-- 匹配不到该索引（表达式索引），因此改为显式 UPDATE + 条件 INSERT。
+UPDATE iam.users SET
+    password_hash = '$2b$10$UJUGTbFuZa.6e.jD9tHFLe6o79qDgBb27R4RnjRrxvtu1KpLJd0GO',
     status = 'active',
+    email_verified = true,
     is_active = true,
     is_superuser = false,
-    email_verified = true,
     deleted_at = NULL,
     failed_login_attempts = 0,
     locked_until = NULL,
-    updated_at = now();
+    updated_at = now()
+WHERE lower(username) = lower('operator');
+
+INSERT INTO iam.users (
+    username, email, password_hash, full_name,
+    status, email_verified, is_active, is_superuser
+)
+SELECT 'operator', 'operator@e2e.local', '$2b$10$UJUGTbFuZa.6e.jD9tHFLe6o79qDgBb27R4RnjRrxvtu1KpLJd0GO', 'E2E Operator', 'active', true, true, false
+WHERE NOT EXISTS (SELECT 1 FROM iam.users WHERE lower(username) = lower('operator'))
+ON CONFLICT DO NOTHING;
 
 INSERT INTO public.core_user_roles (user_id, role_id)
 SELECT u.id, r.id
 FROM iam.users u
 CROSS JOIN public.core_roles r
-WHERE u.username = 'operator'
+WHERE lower(u.username) = lower('operator')
   AND r.name = 'tenant_admin'
   AND r.deleted_at IS NULL
 ON CONFLICT DO NOTHING;
@@ -90,31 +96,34 @@ ON CONFLICT DO NOTHING;
 -- 这里按超管建同名账号（与 admin 同权限），避免逐个 spec 改账号口径。
 -- 密码哈希同 admin123。
 -- -------------------------------------------------------------
-INSERT INTO iam.users (
-    username, email, password_hash, full_name,
-    status, email_verified, is_active, is_superuser
-) VALUES (
-    'test_admin', 'test_admin@e2e.local',
-    '$2b$10$ECWlEOw87Lufej1.C7HgeOtjy/N.bvp477vRJhfza5zlLJsjODj/2',
-    'E2E Test Admin',
-    'active', true, true, true
-)
-ON CONFLICT (username) DO UPDATE SET
-    password_hash = EXCLUDED.password_hash,
+-- 幂等写入：基线恢复后 iam.users 的唯一性由函数索引
+-- ux_users_lower_username UNIQUE (lower(username)) 承担，按 username 做冲突推断
+-- 匹配不到该索引（表达式索引），因此改为显式 UPDATE + 条件 INSERT。
+UPDATE iam.users SET
+    password_hash = '$2b$10$ECWlEOw87Lufej1.C7HgeOtjy/N.bvp477vRJhfza5zlLJsjODj/2',
     status = 'active',
+    email_verified = true,
     is_active = true,
     is_superuser = true,
-    email_verified = true,
     deleted_at = NULL,
     failed_login_attempts = 0,
     locked_until = NULL,
-    updated_at = now();
+    updated_at = now()
+WHERE lower(username) = lower('test_admin');
+
+INSERT INTO iam.users (
+    username, email, password_hash, full_name,
+    status, email_verified, is_active, is_superuser
+)
+SELECT 'test_admin', 'test_admin@e2e.local', '$2b$10$ECWlEOw87Lufej1.C7HgeOtjy/N.bvp477vRJhfza5zlLJsjODj/2', 'E2E Test Admin', 'active', true, true, true
+WHERE NOT EXISTS (SELECT 1 FROM iam.users WHERE lower(username) = lower('test_admin'))
+ON CONFLICT DO NOTHING;
 
 INSERT INTO public.core_user_roles (user_id, role_id)
 SELECT u.id, r.id
 FROM iam.users u
 CROSS JOIN public.core_roles r
-WHERE u.username = 'test_admin'
+WHERE lower(u.username) = lower('test_admin')
   AND r.name = 'admin'
   AND r.deleted_at IS NULL
 ON CONFLICT DO NOTHING;

@@ -275,7 +275,7 @@ const BudgetManagementPage: React.FC = () => {
       <Box
         sx={{
           bgcolor: 'background.paper',
-          boxShadow: designTokens.shadows.xs,
+          boxShadow: 'var(--elevation-card-flat)',
           borderBottom: 1,
           borderColor: 'divider',
         }}

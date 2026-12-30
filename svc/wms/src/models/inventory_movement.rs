@@ -56,6 +56,9 @@ pub struct InventoryMovementQueryParams {
     pub material_id: Option<Uuid>,
     pub ref_id: Option<String>,
     pub ref_type: Option<String>,
+    /// 发生日期区间（含端点，按 created_at 过滤）。前端一直在传，后端原实现整个忽略。
+    pub start_date: Option<chrono::NaiveDate>,
+    pub end_date: Option<chrono::NaiveDate>,
 }
 
 #[cfg(test)]
@@ -185,6 +188,8 @@ mod tests {
             material_id: Some(Uuid::new_v4()),
             ref_id: Some("ref2".into()),
             ref_type: None,
+            start_date: Some(chrono::NaiveDate::from_ymd_opt(2026, 12, 1).unwrap()),
+            end_date: Some(chrono::NaiveDate::from_ymd_opt(2026, 12, 31).unwrap()),
         };
         let v = serde_json::to_value(&p).unwrap();
         let back: InventoryMovementQueryParams = serde_json::from_value(v.clone()).unwrap();
@@ -204,6 +209,8 @@ mod tests {
             material_id: None,
             ref_id: None,
             ref_type: None,
+            start_date: None,
+            end_date: None,
         };
         let v = serde_json::to_value(&p).unwrap();
         let back: InventoryMovementQueryParams = serde_json::from_value(v).unwrap();

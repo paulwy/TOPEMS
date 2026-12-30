@@ -1409,16 +1409,13 @@ pub async fn receive_transfer(
                                       batch_number, quantity, unit, available_quantity,
                                       quality_status, created_at, updated_at, tenant_id)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'qualified', $11, $12, $13)
-            ON CONFLICT (organization_id, material_code, batch_number) DO UPDATE SET
-                quantity = wms.inventory.quantity + $8,
-                available_quantity = wms.inventory.available_quantity + $10,
+            ON CONFLICT (organization_id, warehouse_id, material_code, (COALESCE(batch_number, '')))
+                WHERE deleted_at IS NULL
+            DO UPDATE SET
+                quantity = wms.inventory.quantity + EXCLUDED.quantity,
+                available_quantity = wms.inventory.available_quantity + EXCLUDED.available_quantity,
                 updated_at = $12
-            -- uq_inventory_org_material_batch 不含 warehouse_id：跨仓同物料同批次会命中
-            -- 源仓那一行，把货加回源仓。这里加仓守卫让该情形影响 0 行、走显式报错，
-            -- 而不是静默串账（彻底修需迁移把 warehouse_id 并入唯一索引）。
             WHERE wms.inventory.tenant_id = $13
-              AND wms.inventory.deleted_at IS NULL
-              AND wms.inventory.warehouse_id = $2
             "#
         ))
         .bind(organization_id)
@@ -1473,7 +1470,7 @@ pub async fn receive_transfer(
         .bind(transfer_id)
         .bind(tenant)
         .bind(vec![
-            TransferOrderStatus::Shipped.as_db_str().to_string(),
+            TransferItemStatus::Shipped.as_db_str().to_string(),
             TransferItemStatus::Partial.as_db_str().to_string(),
         ])
         .bind(TransferItemStatus::Completed.as_db_str())
@@ -1526,6 +1523,37 @@ pub async fn receive_transfer(
         }
     }
 
+    // 部分收货放行：只要有明细还没收完（status 不在 completed/cancelled），
+    // 单据就留在 shipped，允许再次调用本接口收剩下的量；
+    // 之前无条件置 received，剩余明细再也收不了，也不满足 complete 的全完成条件。
+    let unfinished = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "wms",
+        r#"
+        SELECT COUNT(*) FROM wms.transfer_order_items i
+        WHERE i.transfer_id = $1 AND i.tenant_id = $2 AND i.deleted_at IS NULL
+          AND COALESCE(i.status, 'pending') NOT IN ($3, $4)
+        "#
+    ))
+    .bind(transfer_id)
+    .bind(tenant)
+    .bind(TransferItemStatus::Completed.as_db_str())
+    .bind(TransferItemStatus::Cancelled.as_db_str())
+    .fetch_one(&mut scope)
+    .await;
+    let unfinished = match unfinished {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计调拨未收完明细失败: {}", e);
+            let _ = scope.rollback().await;
+            return ApiResponse::from(TopemsError::Internal("收货失败".to_string()));
+        }
+    };
+    let next_status = if unfinished == 0 {
+        TransferOrderStatus::Received
+    } else {
+        TransferOrderStatus::Shipped
+    };
+
     let order_updated = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
@@ -1537,7 +1565,7 @@ pub async fn receive_transfer(
         WHERE id = $4 AND tenant_id = $5 AND deleted_at IS NULL AND status = ANY($6::text[])
         "#
     ))
-    .bind(TransferOrderStatus::Received.as_db_str())
+    .bind(next_status.as_db_str())
     .bind(now)
     .bind(now)
     .bind(transfer_id)

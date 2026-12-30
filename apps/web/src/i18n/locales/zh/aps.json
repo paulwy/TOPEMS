@@ -251,5 +251,11 @@
   "aps.aps_dashboard_page.status_released": "已下达",
   "aps.aps_dashboard_page.status_completed": "已完成",
   "aps.aps_dashboard_page.k29": "计划状态分布",
-  "aps.aps_dashboard_page.k30": "排程状态分布"
+  "aps.aps_dashboard_page.k30": "排程状态分布",
+  "aps.shared_detail.load_failed": "详情加载失败，请稍后重试",
+  "aps.shared_detail.load_retry": "重试",
+  "aps.shared_detail.action_title": "状态操作",
+  "aps.shared_detail.action_success": "操作已提交，数据已刷新",
+  "aps.shared_detail.action_failed": "操作失败，请稍后重试",
+  "aps.shared_detail.operator_missing": "未获取到当前登录用户，操作已取消"
 }

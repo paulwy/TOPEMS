@@ -98,7 +98,7 @@ const HealthManagementPage: React.FC = () => {
                   variant='body2'
                   sx={{
                     color: 'slate.600',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {t('ehs.health_management_page.total_records')}
@@ -134,7 +134,7 @@ const HealthManagementPage: React.FC = () => {
                   variant='body2'
                   sx={{
                     color: 'slate.600',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {t('ehs.health_management_page.normal')}
@@ -170,7 +170,7 @@ const HealthManagementPage: React.FC = () => {
                   variant='body2'
                   sx={{
                     color: 'slate.600',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {t('ehs.health_management_page.disabled')}
@@ -230,7 +230,7 @@ const HealthManagementPage: React.FC = () => {
           component='span'
           sx={{
             color: 'text.secondary',
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
           }}
         >
           {label}

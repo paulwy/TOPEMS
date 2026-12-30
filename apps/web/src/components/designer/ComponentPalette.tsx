@@ -71,8 +71,8 @@ export function ComponentPalette({ onDragStart, onDragEnd }: ComponentPalettePro
 
   return (
     <Paper
-      elevation={1}
       sx={{
+        boxShadow: 'var(--elevation-panel)',
         width: 240,
         height: '100%',
         overflow: 'auto',

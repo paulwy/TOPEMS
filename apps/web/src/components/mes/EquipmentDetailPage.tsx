@@ -111,7 +111,9 @@ const EquipmentDetailPage: React.FC = () => {
         }}
       >
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.equipment_detail_page.field_equipment_number')}
           </InputLabel>
           <Typography sx={{ fontWeight: 'medium', mt: 0.5 }}>
@@ -119,31 +121,41 @@ const EquipmentDetailPage: React.FC = () => {
           </Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.equipment_detail_page.field_equipment_name')}
           </InputLabel>
           <Typography sx={{ fontWeight: 'medium', mt: 0.5 }}>{equipment.name || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.equipment_detail_page.field_equipment_category')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{equipment.type || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.equipment_detail_page.field_manufacturer')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{equipment.manufacturer || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.equipment_detail_page.field_model')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{equipment.model || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.equipment_detail_page.field_status')}
           </InputLabel>
           <Box sx={{ mt: 0.5 }}>
@@ -168,7 +180,9 @@ const EquipmentDetailPage: React.FC = () => {
         }}
       >
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.equipment_detail_page.field_maintenance_frequency')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>
@@ -176,31 +190,41 @@ const EquipmentDetailPage: React.FC = () => {
           </Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.equipment_detail_page.field_last_maintenance')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatDate(equipment.last_maintenance_date)}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.equipment_detail_page.field_next_maintenance')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatDate(equipment.next_maintenance_date)}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.equipment_detail_page.field_warranty_expiry')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatDate(equipment.warranty_expiry_date)}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.equipment_detail_page.field_location')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{equipment.location || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.equipment_detail_page.field_description')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{equipment.description || '-'}</Typography>
@@ -219,13 +243,17 @@ const EquipmentDetailPage: React.FC = () => {
         }}
       >
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.equipment_detail_page.field_purchase_date')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatDate(equipment.purchase_date)}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('mes.equipment_detail_page.field_purchase_amount')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatMoney(equipment.value)}</Typography>
@@ -280,7 +308,7 @@ const EquipmentDetailPage: React.FC = () => {
                 fontWeight: 'medium',
                 mt: 0.5,
                 fontFamily: 'monospace',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {equipment.id.substring(0, 8)}...

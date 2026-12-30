@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import styles from './ConsolidationReportsPage.module.css';
+import { formatMoney, isZeroAmount } from './statutory/reportFormat';
+import { parseMoney } from '@/utils/money';
 import {
   Building2,
   TrendingUp,
@@ -490,7 +492,7 @@ export default function ConsolidationReportsPage() {
             </Box>
           </DialogTitle>
           <DialogContent dividers>
-            {selectedReport.total_assets && (
+            {!isZeroAmount(selectedReport.total_assets) && (
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 2, mb: 3 }}>
                 <Box
                   sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
@@ -505,10 +507,10 @@ export default function ConsolidationReportsPage() {
                     variant='h6'
                     sx={{ fontWeight: 'bold', mt: 0.5 }}
                   >
-                    ¥{(Number(selectedReport.total_assets) || 0).toLocaleString('zh-CN')}
+                    ¥{formatMoney(selectedReport.total_assets)}
                   </Typography>
                 </Box>
-                {selectedReport.total_liabilities && (
+                {!isZeroAmount(selectedReport.total_liabilities) && (
                   <Box
                     sx={{
                       p: 2,
@@ -526,11 +528,11 @@ export default function ConsolidationReportsPage() {
                       variant='h6'
                       sx={{ fontWeight: 'bold', mt: 0.5 }}
                     >
-                      ¥{(Number(selectedReport.total_liabilities) || 0).toLocaleString('zh-CN')}
+                      ¥{formatMoney(selectedReport.total_liabilities)}
                     </Typography>
                   </Box>
                 )}
-                {selectedReport.total_equity && (
+                {!isZeroAmount(selectedReport.total_equity) && (
                   <Box
                     sx={{
                       p: 2,
@@ -548,11 +550,11 @@ export default function ConsolidationReportsPage() {
                       variant='h6'
                       sx={{ fontWeight: 'bold', mt: 0.5 }}
                     >
-                      ¥{(Number(selectedReport.total_equity) || 0).toLocaleString('zh-CN')}
+                      ¥{formatMoney(selectedReport.total_equity)}
                     </Typography>
                   </Box>
                 )}
-                {selectedReport.net_profit && (
+                {!isZeroAmount(selectedReport.net_profit) && (
                   <Box
                     sx={{
                       p: 2,
@@ -572,10 +574,12 @@ export default function ConsolidationReportsPage() {
                         fontWeight: 'bold',
                         mt: 0.5,
                         color:
-                          Number(selectedReport.net_profit) >= 0 ? 'success.main' : 'error.main',
+                          parseMoney(selectedReport.net_profit) >= 0
+                            ? 'success.main'
+                            : 'error.main',
                       }}
                     >
-                      ¥{(Number(selectedReport.net_profit) || 0).toLocaleString('zh-CN')}
+                      ¥{formatMoney(selectedReport.net_profit)}
                     </Typography>
                   </Box>
                 )}

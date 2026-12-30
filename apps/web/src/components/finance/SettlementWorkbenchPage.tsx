@@ -30,6 +30,7 @@ import { Ban, CheckCircle2, FileText, Plus, RefreshCw, Search, Send } from 'luci
 import { useTranslation } from 'react-i18next';
 import { PageContainer } from '@/components/common';
 import { ErrorEmptyState, ListEmptyState } from '@topems/shared-components';
+import { formatMoneyWithCurrency } from '@/utils/money';
 import {
   settlementV55Api,
   type BankTransaction,
@@ -46,12 +47,6 @@ type TabKey = 'reconcile' | 'invoice' | 'payment';
 
 const todayInput = (): string => new Date().toISOString().slice(0, 10);
 const nowInput = (): string => new Date().toISOString().slice(0, 16);
-
-const formatMoney = (value: number, currency = 'CNY'): string =>
-  `${currency} ${Number(value ?? 0).toLocaleString('zh-CN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
 
 const statusColor = (status: string): 'success' | 'warning' | 'error' | 'default' => {
   if (['matched', 'completed', 'verified', 'posted'].includes(status)) return 'success';
@@ -537,7 +532,9 @@ const SettlementWorkbenchPage: React.FC = () => {
                       />
                     </TableCell>
                     <TableCell align='right'>{row.confidence.toFixed(2)}</TableCell>
-                    <TableCell align='right'>{formatMoney(row.difference_amount)}</TableCell>
+                    <TableCell align='right'>
+                      {formatMoneyWithCurrency(row.difference_amount)}
+                    </TableCell>
                     <TableCell>
                       <Button
                         size='small'
@@ -643,8 +640,12 @@ const SettlementWorkbenchPage: React.FC = () => {
                     <TableCell>{invoice.number}</TableCell>
                     <TableCell>{invoice.vendor}</TableCell>
                     <TableCell>{invoice.invoice_date.slice(0, 10)}</TableCell>
-                    <TableCell align='right'>{formatMoney(invoice.total_amount)}</TableCell>
-                    <TableCell align='right'>{formatMoney(invoice.tax_amount)}</TableCell>
+                    <TableCell align='right'>
+                      {formatMoneyWithCurrency(invoice.total_amount)}
+                    </TableCell>
+                    <TableCell align='right'>
+                      {formatMoneyWithCurrency(invoice.tax_amount)}
+                    </TableCell>
                     <TableCell>
                       <Chip
                         size='small'
@@ -797,7 +798,9 @@ const SettlementWorkbenchPage: React.FC = () => {
                 {payments.map((row: PaymentRequest) => (
                   <TableRow key={row.id}>
                     <TableCell>{row.id}</TableCell>
-                    <TableCell align='right'>{formatMoney(row.amount, row.currency)}</TableCell>
+                    <TableCell align='right'>
+                      {formatMoneyWithCurrency(row.amount, row.currency)}
+                    </TableCell>
                     <TableCell>{row.from_account}</TableCell>
                     <TableCell>{row.to_account}</TableCell>
                     <TableCell>{row.method}</TableCell>
@@ -1177,8 +1180,9 @@ const SettlementWorkbenchPage: React.FC = () => {
                 {invoiceDetail.status}
               </Typography>
               <Typography sx={{ mt: 1 }}>
-                {formatMoney(invoiceDetail.total_amount)} / {t('finance.settlement_v55.col_tax')}{' '}
-                {formatMoney(invoiceDetail.tax_amount)}
+                {formatMoneyWithCurrency(invoiceDetail.total_amount)} /{' '}
+                {t('finance.settlement_v55.col_tax')}{' '}
+                {formatMoneyWithCurrency(invoiceDetail.tax_amount)}
               </Typography>
               <Table
                 size='small'
@@ -1198,8 +1202,10 @@ const SettlementWorkbenchPage: React.FC = () => {
                     <TableRow key={item.id}>
                       <TableCell>{item.description}</TableCell>
                       <TableCell align='right'>{item.quantity}</TableCell>
-                      <TableCell align='right'>{formatMoney(item.unit_price)}</TableCell>
-                      <TableCell align='right'>{formatMoney(item.amount)}</TableCell>
+                      <TableCell align='right'>
+                        {formatMoneyWithCurrency(item.unit_price)}
+                      </TableCell>
+                      <TableCell align='right'>{formatMoneyWithCurrency(item.amount)}</TableCell>
                       <TableCell align='right'>{item.tax_rate}</TableCell>
                     </TableRow>
                   ))}

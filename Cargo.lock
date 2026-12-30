@@ -6217,6 +6217,7 @@ dependencies = [
  "once_cell",
  "prometheus",
  "reqwest",
+ "rust_decimal",
  "serde",
  "serde_json",
  "sqlx",

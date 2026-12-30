@@ -124,7 +124,7 @@ const MasterSemanticSearchPage: React.FC = () => {
   const tabStyle = { textTransform: 'none', fontWeight: 600 };
   const cellStyle = {
     color: 'text.secondary',
-    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+    fontSize: designTokens.typography.fontSize.sm,
   };
   const emptyRow = (colspan: number) => (
     <TableRow>

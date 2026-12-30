@@ -863,7 +863,7 @@ const NetworkInspectorTab: React.FC = () => {
                       outline: 'none',
                       flex: 1,
                       padding: `${designTokens.spacing.xs}px 0`,
-                      fontSize: 14,
+                      fontSize: designTokens.typography.fontSize.sm,
                     }}
                   />
                 </Box>
@@ -936,7 +936,7 @@ const NetworkInspectorTab: React.FC = () => {
                               textOverflow: 'ellipsis',
                               whiteSpace: 'nowrap',
                               fontFamily: 'monospace',
-                              fontSize: 12,
+                              fontSize: designTokens.typography.fontSize.xs,
                             }}
                           >
                             {req.url}
@@ -985,7 +985,12 @@ const NetworkInspectorTab: React.FC = () => {
                 <Box>
                   <Typography
                     variant='subtitle2'
-                    sx={{ fontFamily: 'monospace', fontSize: 12, mb: 1, wordBreak: 'break-all' }}
+                    sx={{
+                      fontFamily: 'monospace',
+                      fontSize: designTokens.typography.fontSize.xs,
+                      mb: 1,
+                      wordBreak: 'break-all',
+                    }}
                   >
                     {selected.url}
                   </Typography>
@@ -1305,7 +1310,7 @@ const DebugSessionsTab: React.FC = () => {
                     borderColor: 'divider',
                     borderRadius: 'var(--radius-md)',
                     padding: `${designTokens.spacing.xs}px ${designTokens.spacing.sm}px`,
-                    fontSize: 14,
+                    fontSize: designTokens.typography.fontSize.sm,
                     outline: 'none',
                   }}
                 />

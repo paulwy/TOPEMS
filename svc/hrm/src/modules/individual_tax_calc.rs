@@ -7,7 +7,7 @@
 //! - 解除劳动关系一次性补偿收入计税（当地上年社平 3 倍内免税）
 //! - 劳务报酬预扣预缴（三级累进预扣率）
 
-use bigdecimal::{BigDecimal, ToPrimitive};
+use bigdecimal::BigDecimal;
 use std::str::FromStr;
 
 // ── 常量 ──────────────────────────────────────────
@@ -53,23 +53,24 @@ fn bd(s: &str) -> BigDecimal {
 }
 
 /// 在给定档位表中计算税额（通用）
+///
+/// 档位判断必须用 BigDecimal 精确比较：先 `to_i64()` 截断会让 36000.99 落进
+/// 3% 档（截成 36000），临界点附近少征一个档差。
 fn tax_by_brackets(taxable_yuan: &BigDecimal, brackets: &[(i64, u32, i64)]) -> BigDecimal {
-    let income_i64 = match taxable_yuan.to_i64() {
-        Some(v) => v,
-        None => return bd("0"),
-    };
-    if income_i64 <= 0 {
-        return bd("0");
+    let zero = bd("0");
+    if taxable_yuan <= &zero {
+        return zero;
     }
     for (lower, rate, deduction) in brackets.iter().rev() {
-        if income_i64 > *lower {
+        let lower_bd = BigDecimal::from(*lower);
+        if taxable_yuan > &lower_bd {
             let rate_bd = BigDecimal::from(*rate) / bd("100");
             let deduct_bd = BigDecimal::from(*deduction);
             let tax = taxable_yuan * &rate_bd - deduct_bd;
-            return tax.max(bd("0"));
+            return tax.max(zero);
         }
     }
-    bd("0")
+    zero
 }
 
 // ── 1. 累计预扣预缴（居民个人综合所得月度）───────────

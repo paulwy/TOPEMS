@@ -10,6 +10,8 @@ import type {
   UpdateSafetyStockRequest,
   AlertPaginationParams,
   PaginationParams,
+  CalculateSafetyStockRequest,
+  SafetyStockCalculationResult,
 } from './types';
 
 /** 与后端 GET /smart-replenishment/suggestions 对齐：列表字段名为 suggestions 而非 items */
@@ -110,11 +112,9 @@ export const smartReplenishmentApi = {
     return apiClient.wms.post('/smart-replenishment/safety-stock/batch-update', data);
   },
 
-  calculateSafetyStock: async (data?: {
-    warehouse_id?: string;
-    sku?: string;
-    category_id?: string;
-  }): Promise<ApiResponse<{ updated_count: number }>> => {
+  calculateSafetyStock: async (
+    data: CalculateSafetyStockRequest
+  ): Promise<ApiResponse<SafetyStockCalculationResult>> => {
     return apiClient.wms.post('/smart-replenishment/safety-stock/calculate', data);
   },
 };

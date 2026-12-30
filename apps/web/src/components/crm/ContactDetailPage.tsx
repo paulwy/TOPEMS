@@ -95,7 +95,9 @@ const ContactDetailPage: React.FC = () => {
         }}
       >
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.contactDetail.field_name')}
           </InputLabel>
           <Typography sx={{ fontWeight: 'medium', mt: 0.5 }}>
@@ -103,38 +105,50 @@ const ContactDetailPage: React.FC = () => {
           </Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.contactDetail.field_customer')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{customerName || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.contactDetail.field_position')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{contact.position || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.contactDetail.field_phone')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{contact.phone || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.contactDetail.field_email')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{contact.email || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {t('crm.contactDetail.field_status')}
           </InputLabel>
           <Box sx={{ mt: 0.5 }}>{getStatusBadge(contact.status)}</Box>
         </Box>
         {contact.notes && (
           <Box sx={{ gridColumn: 'span 3', mt: 2 }}>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {t('crm.contactDetail.field_notes')}
             </InputLabel>
             <Typography sx={{ mt: 0.5, color: 'text.secondary' }}>{contact.notes}</Typography>
@@ -265,7 +279,7 @@ const ContactDetailPage: React.FC = () => {
                 fontWeight: 'medium',
                 mt: 0.5,
                 fontFamily: 'monospace',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {contact.id.substring(0, 8)}...

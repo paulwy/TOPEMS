@@ -33,8 +33,18 @@ check-sql-insert-param-order.py — 运行时 SQL 的「INSERT 列清单 ↔ 占
   * 一行的**格子数（含字面量/函数格）≠ 列数** → 该行跳过，不判红（列清单可能省略了
     带默认值的列，这类无法按列位对位）。参数位可以少于列数 —— `now()`、`'x'` 只是占了格子；
   * 参数序号左到右**非降序**（允许复用同一值，如 `($1,$2,$2)`）→ 通过；出现回退 → 判红。
+  * 跳过 ≠ 合法：跳过项（`no_column_list` / `cells_mismatch` / `lt2_params` / `no_values`）
+    逐条带 reason 交给 `--json` 的 `skipped_rows` / `skipped`，并在 `--audit` 里列明细。
+    已知缺口：VALUES 省略尾部靠默认值的列时，前面几格即使降序也判不出来 —— 它会计入
+    `cells_mismatch`，而不是静默消失（#2052 评审建议 1）。
 历史遗留（迁入本判据前就存在）冻结在 `scripts/ci/sql-insert-param-order-baseline.json`，
 只减不增：新写的错位必红，存量逐步收敛。
+
+判据差异（同一脚本两处入口，口径不同）
+  * pre-commit：`--changed-only`，只扫暂存区的 `.rs`，且不校验「基线只减不增」，
+    也不报 stale（只看到一部分文件，不能推断基线过期）；
+  * CI：恒传 `--baseline-ref origin/<base>`，全仓口径 + 「基线只减不增」硬校验；
+    ref 读不到直接硬失败，不退回 HEAD。
 
 用法::
 
@@ -42,7 +52,8 @@ check-sql-insert-param-order.py — 运行时 SQL 的「INSERT 列清单 ↔ 占
     python3 scripts/ci/check-sql-insert-param-order.py --check
     python3 scripts/ci/check-sql-insert-param-order.py --write-baseline
     python3 scripts/ci/check-sql-insert-param-order.py --selftest
-    python3 scripts/ci/check-sql-insert-param-order.py --json     # 机读
+    python3 scripts/ci/check-sql-insert-param-order.py --json     # 机读（含 skipped_rows / skipped）
+    python3 scripts/ci/check-sql-insert-param-order.py --audit --binds   # 存量逐条裁决
 
 退出码：0 通过 / 1 判据失败（--selftest 失败同样是 1）。
 """
@@ -83,7 +94,9 @@ SQL_START = re.compile(
 # 这类表达式——命中不了就整条跳过（宁可漏判，也不按错的列位判红）。当前仓库存量里没有这种写法；
 # 真要支持，得把列清单也换成括号配对扫描。
 INSERT_RE = re.compile(
-    r"\binsert\s+into\s+(?P<tbl>[A-Za-z0-9_.\"]+)\s*(?P<cols>\([^()]*\))\s*values\s*",
+    # 列清单故意可选：`INSERT INTO t VALUES (...)` 也必须被认出来并记成「无法对位」，
+    # 否则它既不在判红里、也不在跳过里 —— 等于整条语句从覆盖面里消失。
+    r"\binsert\s+into\s+(?P<tbl>[A-Za-z0-9_.\"]+)\s*(?P<cols>\([^()]*\))?\s*values\s*",
     re.IGNORECASE | re.DOTALL,
 )
 PH_RE = re.compile(r"\$(\d+)")
@@ -239,14 +252,28 @@ def find_violations(sql: str) -> list[dict]:
       * 格子数与列数不等 → 该行跳过（无法用列位对位），不判红；参数位可以少于列数；
       * 多行 VALUES 逐行判，`row` 记录第几行（从 1 起）。
     """
-    found = []
+    return analyze(sql)[0]
+
+
+def analyze(sql: str) -> tuple[list[dict], list[dict]]:
+    """把一个 SQL 字面量拆成 (错位 INSERT, 够不着的跳过项)。
+
+    「跳过」不等于「合法」：它是判据看不见的位置。静默跳过会让「跳过」和「通过」在
+    机读口径里长得一样（#2052 评审建议 1），所以每条跳过都带 reason 交出去，由 --json /
+    --audit 数出来。
+    """
+    found: list[dict] = []
+    skipped: list[dict] = []
     for m in INSERT_RE.finditer(sql):
-        cols_raw = m.group("cols").strip()[1:-1]
-        cols = [c.strip().strip('"') for c in cols_raw.split(",")]
-        if not cols or any(not c for c in cols):
+        tbl = m.group("tbl")
+        cols_raw = (m.group("cols") or "").strip()
+        cols = [c.strip().strip('"') for c in cols_raw[1:-1].split(",")]
+        if not cols_raw or not cols or any(not c for c in cols):
+            skipped.append({"table": tbl, "row": 0, "reason": "no_column_list"})
             continue
         rows = _values_rows(sql, m.end())
         if not rows:
+            skipped.append({"table": tbl, "row": 0, "reason": "no_values"})
             continue
         for row_no, vals in enumerate(rows, start=1):
             exprs = split_top_level(vals[1:-1])
@@ -258,15 +285,18 @@ def find_violations(sql: str) -> list[dict]:
                     col_of_ph.append((idx, int(mm.group(1))))
             ph = [p for _, p in col_of_ph]
             if len(exprs) != len(cols):
-                # 格子数与列数不等（列清单省略了带默认值的列 / 整行复用同一组参数）→ 无法按列位对位
+                # 格子数与列数不等（VALUES 省略了尾部靠默认值的列 / 整行复用同一组参数）
+                # → 无法按列位对位。已知缺口：VALUES 省略尾部列时前几格即使降序也判不出。
+                skipped.append({"table": tbl, "row": row_no, "reason": "cells_mismatch"})
                 continue
             if len(ph) < 2:
+                skipped.append({"table": tbl, "row": row_no, "reason": "lt2_params"})
                 continue
             if ph == sorted(ph):
                 continue
             drops = [i for i in range(len(ph) - 1) if ph[i] > ph[i + 1]]
             found.append({
-                "table": m.group("tbl"),
+                "table": tbl,
                 "columns": cols,
                 "exprs": exprs,
                 "col_of_ph": col_of_ph,
@@ -275,7 +305,7 @@ def find_violations(sql: str) -> list[dict]:
                 "row": row_no,
                 "rows_total": len(rows),
             })
-    return found
+    return found, skipped
 
 
 def _changed_rs_files() -> list[Path]:
@@ -299,13 +329,19 @@ def _changed_rs_files() -> list[Path]:
     return files
 
 
-def scan(changed_only: bool = False) -> list[dict]:
+def scan(changed_only: bool = False) -> tuple[list[dict], list[dict]]:
+    """全仓（或暂存区）扫一遍，返回 (错位 INSERT, 够不着的跳过项)。
+
+    跳过项必须交给调用方数出来：只报「判红多少条」而不报「跳过多少处」，等于把
+    覆盖面缩水藏起来（#2052 评审建议 1）。
+    """
     hits: list[dict] = []
+    skips: list[dict] = []
     files: list[Path] = []
     if changed_only:
         files = _changed_rs_files()
         if not files:
-            return []
+            return [], []
     else:
         for root_name in SCAN_ROOTS:
             root = ROOT / root_name
@@ -317,16 +353,19 @@ def scan(changed_only: bool = False) -> list[dict]:
                 text = f.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 continue
+            rel = f.relative_to(ROOT).as_posix()
             for sql, line, end in extract_sql(text):
-                for v in find_violations(sql):
+                viols, skipped = analyze(sql)
+                for v in viols:
                     v["_end"] = end
-                    v["_src"] = f.read_text(encoding="utf-8", errors="replace")
-                    rel = f.relative_to(ROOT).as_posix()
+                    v["_src"] = text
                     v["file"] = rel
                     v["line"] = line
                     v["key"] = baseline_key(rel, sql, v["table"], v["row"])
                     hits.append(v)
-    return hits
+                for s in skipped:
+                    skips.append({**s, "file": rel, "line": line})
+    return hits, skips
 
 
 def ref_state(ref: str | None):
@@ -568,7 +607,39 @@ def selftest() -> int:
         print(f"{'✓' if ok else '✗'} selftest: {title}（want={want} got={got}）")
         if not ok:
             bad += 1
-    total = len(SELFTEST_CASES) + 4 + 1 + len(cases)
+    # ── 跳过项必须被数出来，不是静默消失（#2052 评审建议 1） ──
+    # 已知缺口登记：VALUES 省略尾部靠默认值的列时格子数与列数不等，判据按列位对不了位，
+    # 此时前几格即使降序也判不出。这不是「已确认合法」，只是看得见判不着——
+    # 所以它必须出现在 skipped 里（reason=cells_mismatch），而不是被 continue 吞掉。
+    viols, skips = analyze("insert into t (a,b,c) values ($3,$2)")
+    ok = (viols == [] and [s["reason"] for s in skips] == ["cells_mismatch"])
+    print(f"{'✓' if ok else '✗'} selftest: 已知缺口（省略默认值列 + 乱序）→ 判不出但计入 skipped"
+          f"（viols={len(viols)} skips={[s['reason'] for s in skips]}）")
+    if not ok:
+        bad += 1
+    # 剥掉同一条字面量里已判红的行，剩余跳过项仍要逐条带 reason 出来
+    viols, skips = analyze("insert into t (a,b) values ($2,$1); insert into t values ($2,$1);"
+                           " insert into t (a) values ($3)")
+    ok = (len(viols) == 1
+          and [s["reason"] for s in skips] == ["no_column_list", "lt2_params"])
+    print(f"{'✓' if ok else '✗'} selftest: 跳过项逐条带 reason（got viols={len(viols)}"
+          f" skips={[s['reason'] for s in skips]}）")
+    if not ok:
+        bad += 1
+    # --json 必须把跳过项报出来（机读口径里「跳过」不能长得像「通过」）
+    rc_json = subprocess.run(
+        [sys.executable, os.path.abspath(__file__), "--json", "--changed-only"],
+        capture_output=True, text=True, cwd=ROOT).stdout
+    try:
+        # --json 之后还会打一行 PASS/结论，取第一个完整 JSON 对象即可
+        payload, _ = json.JSONDecoder().raw_decode(rc_json[rc_json.index("{"):])
+        ok = "skipped_rows" in payload and isinstance(payload.get("skipped"), list)
+    except (ValueError, json.JSONDecodeError):
+        ok = False
+    print(f"{'✓' if ok else '✗'} selftest: --json 输出含 skipped_rows / skipped（got {rc_json.strip()[:60]!r}）")
+    if not ok:
+        bad += 1
+    total = len(SELFTEST_CASES) + 4 + 1 + len(cases) + 3
     print(f"selftest: {total - bad}/{total} passed")
     return 0 if bad == 0 else 1
 
@@ -590,7 +661,7 @@ def main() -> int:
     if args.selftest:
         return selftest()
 
-    hits = scan(changed_only=args.changed_only)
+    hits, skips = scan(changed_only=args.changed_only)
     if args.write_baseline:
         write_baseline(hits)
         return 0
@@ -598,6 +669,13 @@ def main() -> int:
     baseline = load_baseline()["entries"]
     if args.audit:
         audit(baseline, hits, with_binds=args.binds)
+        if skips:
+            print(f"\n跳过 {len(skips)} 处（判据够不着，不等于合法）：")
+            for s in skips[:20]:
+                where = f"第{s['row']}行 VALUES" if s["row"] else "整条"
+                print(f"  · {s['file']}:{s['line']}  {s['table']}（{where}）  {s['reason']}")
+            if len(skips) > 20:
+                print(f"  … 其余 {len(skips) - 20} 处用 --json 取全量")
         return 0
     new = [h for h in hits if h["key"] not in baseline]
     grown = None
@@ -632,11 +710,28 @@ def main() -> int:
             "baselined": len(hits) - len(new),
             "new": [{k: h[k] for k in ("file", "line", "table", "placeholders", "drops")} for h in new],
             "stale_baseline_entries": stale,
+            # 跳过项机读化：判据看不见的位置要能被数出来，否则「跳过」与「通过」同形（#2052 建议 1）
+            "skipped_rows": len(skips),
+            "skipped": [{k: s[k] for k in ("file", "line", "table", "row", "reason")} for s in skips],
         }, ensure_ascii=False, indent=2))
     else:
         scope = "暂存区" if args.changed_only else "全仓"
         print(f"[sql-insert-param-order] {scope}非升序 INSERT = {len(hits)}"
               f"（基线 {len(hits) - len(new)}，新增 {len(new)}）")
+        if skips:
+            # 「够不着」与「本来就无所谓」分开数：lt2_params 是整行只有一个占位符，
+            # 谈不上错位，不算覆盖面损失；cells_mismatch / no_column_list 才是真盲区。
+            gap = [s for s in skips if s["reason"] in ("cells_mismatch", "no_column_list", "no_values")]
+            trivial = len(skips) - len(gap)
+            if gap:
+                reasons: dict[str, int] = {}
+                for s in gap:
+                    reasons[s["reason"]] = reasons.get(s["reason"], 0) + 1
+                detail = "、".join(f"{k}×{v}" for k, v in sorted(reasons.items()))
+                print(f"    · 无法对位 {len(gap)} 处（{detail}）：跳过 ≠ 合法，"
+                      "VALUES 省略尾部靠默认值的列时前面的降序判不出来；明细见 --audit / --json")
+            if trivial:
+                print(f"    · 另有 {trivial} 处整行只有一个占位符（谈不上错位），不计覆盖面损失")
         for h in new:
             print(f"    ✗ HARD {describe(h)}")
         if stale:

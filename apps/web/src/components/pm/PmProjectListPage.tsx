@@ -103,21 +103,19 @@ const PmProjectListPage: React.FC = () => {
             sx={{
               bgcolor: 'background.paper',
               borderRadius: 'var(--radius-md, 8px)',
-              boxShadow: designTokens.shadows.xs,
+              boxShadow: 'var(--elevation-card-flat)',
               p: 2,
             }}
           >
             <Box
               sx={{
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: 'grey.600',
               }}
             >
               {i18n.t('pm.pm_project_list_page.k6')}
             </Box>
-            <Box
-              sx={{ fontSize: designTokens.typography.fontSize.scale['1.5rem'], fontWeight: 700 }}
-            >
+            <Box sx={{ fontSize: designTokens.typography.fontSize['2xl'], fontWeight: 700 }}>
               {rows.length}
             </Box>
           </Box>
@@ -125,13 +123,13 @@ const PmProjectListPage: React.FC = () => {
             sx={{
               bgcolor: 'background.paper',
               borderRadius: 'var(--radius-md, 8px)',
-              boxShadow: designTokens.shadows.xs,
+              boxShadow: 'var(--elevation-card-flat)',
               p: 2,
             }}
           >
             <Box
               sx={{
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: 'success.700',
               }}
             >
@@ -139,7 +137,7 @@ const PmProjectListPage: React.FC = () => {
             </Box>
             <Box
               sx={{
-                fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+                fontSize: designTokens.typography.fontSize['2xl'],
                 fontWeight: 700,
                 color: 'success.700',
               }}
@@ -151,13 +149,13 @@ const PmProjectListPage: React.FC = () => {
             sx={{
               bgcolor: 'background.paper',
               borderRadius: 'var(--radius-md, 8px)',
-              boxShadow: designTokens.shadows.xs,
+              boxShadow: 'var(--elevation-card-flat)',
               p: 2,
             }}
           >
             <Box
               sx={{
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: 'warning.700',
               }}
             >
@@ -165,7 +163,7 @@ const PmProjectListPage: React.FC = () => {
             </Box>
             <Box
               sx={{
-                fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+                fontSize: designTokens.typography.fontSize['2xl'],
                 fontWeight: 700,
                 color: 'warning.700',
               }}
@@ -177,13 +175,13 @@ const PmProjectListPage: React.FC = () => {
             sx={{
               bgcolor: 'background.paper',
               borderRadius: 'var(--radius-md, 8px)',
-              boxShadow: designTokens.shadows.xs,
+              boxShadow: 'var(--elevation-card-flat)',
               p: 2,
             }}
           >
             <Box
               sx={{
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: 'primary.700',
               }}
             >
@@ -191,7 +189,7 @@ const PmProjectListPage: React.FC = () => {
             </Box>
             <Box
               sx={{
-                fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+                fontSize: designTokens.typography.fontSize['2xl'],
                 fontWeight: 700,
                 color: 'primary.700',
               }}

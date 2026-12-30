@@ -75,6 +75,16 @@ const { tMock } = vi.hoisted(() => {
     'components.fsm_action_buttons.k41': '使用',
     'components.fsm_action_buttons.k42': '归档',
     'components.fsm_action_buttons.k43': ' (审批)',
+    // 审批后缀的真实 key 是 k49（k43 被生产/试点 FSM 占用），出库 FSM 的标签
+    // 在 2026-12 重排到 k50..k56，这里与 zh/components.json 保持一致
+    'components.fsm_action_buttons.k49': ' (审批)',
+    'components.fsm_action_buttons.k50': '确认出库',
+    'components.fsm_action_buttons.k51': '开始拣货',
+    'components.fsm_action_buttons.k52': '开始打包',
+    'components.fsm_action_buttons.k53': '退回拣货',
+    'components.fsm_action_buttons.k54': '发货',
+    'components.fsm_action_buttons.k55': '完成出库',
+    'components.fsm_action_buttons.k56': '取消出库',
   };
 
   const tMock = (key: string): string => {
@@ -485,15 +495,27 @@ describe('WMS FSMActionButtons', () => {
   });
 
   it('marks outbound packing → shipping as approval', () => {
-    render(
+    const { rerender } = render(
       <WmsFSMActionButtons
         fsm='outbound'
         currentStatus='packing'
         onAction={() => {}}
       />
     );
-    expect(screen.getByText('取消')).toBeInTheDocument();
-    expect(screen.getByText(/开始运行.*审批/)).toBeInTheDocument();
+    // packing 上是「提交审批」（只落审批事件，不改单据状态）与「审批通过 (审批)」，
+    // 发货按钮已挪到 shipping——此前放在 packing 上点必然 409
+    expect(screen.getByText('提交审批')).toBeInTheDocument();
+    expect(screen.getByText(/审批通过.*审批/)).toBeInTheDocument();
+    expect(screen.getByText('取消出库')).toBeInTheDocument();
+    rerender(
+      <WmsFSMActionButtons
+        fsm='outbound'
+        currentStatus='shipping'
+        onAction={() => {}}
+      />
+    );
+    expect(screen.getByText('发货')).toBeInTheDocument();
+    expect(screen.getByText('完成出库')).toBeInTheDocument();
   });
 
   it('renders stocktake full transition chain', () => {

@@ -81,6 +81,16 @@ git commit -m "<msg>" > /tmp/hook.log 2>&1
 
 **实测基线**（2026-12-15，暂存 `.github/workflows/ci.yml` + 一篇 `docs/**/*.md`）：整轮 pre-commit 墙钟 5.9s，单 hook 1.5–4.5s（最慢 `no-prod-dsn-defaults` 4.50s）。这批 docs/ci 变更门禁 5 秒内就能出结论，所以「跑了几分钟没动静」基本可判为管道问题，而不是门禁在算。
 
+**有界失败入口（2026-12-30 起）**：在 agent / 沙箱 / 脚本壳这类「输出被重定向、没人盯终端」的调用里，别直接 `git commit`，改走 [scripts/dev/hooks.sh](../../scripts/dev/hooks.sh)，它给 runner 加硬超时、超时后清整个进程组、并回放日志尾部：
+
+```bash
+bash scripts/dev/hooks.sh pre-commit                 # 默认 900s 超时
+bash scripts/dev/hooks.sh pre-push origin <url>      # 钩子实参原样透传（{1}/{2} 生效）
+HOOKS_TIMEOUT=300 bash scripts/dev/hooks.sh pre-push # 改超时
+```
+
+退出码只有三种语义：`0` 通过、`124` **超时=未验证（不是通过）**、其他为 lefthook 原码。124 时要按本节的等价门禁清单手动补跑并留证据，不能当绿灯用。2026-12-29 那类「父子互等、挂 6 小时不退出」的记录见 [docs/ci/lefthook-hang-diagnosis-20261229.md](../ci/lefthook-hang-diagnosis-20261229.md)。
+
 **附：`docs-index` 的基线陷阱**。分类分支基线落后 main 时，改 `docs/**/*.md` 会在 pre-commit 被判 `[Gate DOCS-INDEX] FAIL：1 份索引过期`（典型是 `docs/audit/README.md` 在 main 上已更新）。这不是本次改动的错：`origin/main` 上同一脚本是 PASS（audit 634 份 / quality 活文档 7 份）。处置二选一：① 提交前 `node scripts/generate-docs-index.mjs`（会把 main 侧索引变更一并带进来，注意别把无关文件混进本次提交）；② 先把分支 rebase 到最新 main 再提交。
 
 ---

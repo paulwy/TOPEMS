@@ -230,9 +230,7 @@ const V4DemoPage: React.FC = () => {
                         </Typography>
                       }
                       secondary={
-                        <Typography
-                          sx={{ fontSize: designTokens.typography.fontSize.scale['0.75rem'] }}
-                        >
+                        <Typography sx={{ fontSize: designTokens.typography.fontSize.xs }}>
                           {item.path}
                         </Typography>
                       }
@@ -423,7 +421,7 @@ const V4DemoPage: React.FC = () => {
                   bgcolor: 'var(--surface-2)',
                   p: 2,
                   borderRadius: 'var(--radius-sm, 4px)',
-                  fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                  fontSize: designTokens.typography.fontSize.xs,
                   overflowX: 'auto',
                 }}
               >

@@ -232,7 +232,7 @@ const DatabaseManagementPage: React.FC = () => {
               p: 2.5,
               bgcolor: 'background.paper',
               borderRadius: 'var(--radius-lg, 12px)',
-              boxShadow: designTokens.shadows.xs,
+              boxShadow: 'var(--elevation-card-flat)',
               display: 'flex',
               alignItems: 'center',
               gap: 2,
@@ -326,7 +326,7 @@ const DatabaseManagementPage: React.FC = () => {
                 fontWeight: 500,
                 color: 'primary.main',
                 fontFamily: 'monospace',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {row.table_name}
@@ -400,7 +400,7 @@ const DatabaseManagementPage: React.FC = () => {
               sx={{
                 fontWeight: 500,
                 fontFamily: 'monospace',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {row.table_name}
@@ -427,7 +427,7 @@ const DatabaseManagementPage: React.FC = () => {
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
                 fontFamily: 'monospace',
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
                 color: 'text.secondary',
               }}
             >

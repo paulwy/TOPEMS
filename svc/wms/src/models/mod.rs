@@ -27,7 +27,7 @@ pub use inventory_alert::{
     AlertQueryParams, AlertStatistics, AlertSummary, AlertType, ApproveDiscrepancyRequest,
     CreateAlertRequest, CreateCycleCountConfigRequest, CreateDiscrepancyRequest, CycleCountConfig,
     DiscrepancyRecord, InventoryAlert, MaterialAlertCount, UpdateAlertStatusRequest,
-    WarehouseAlertCount,
+    UpdateCycleCountConfigRequest, WarehouseAlertCount,
 };
 pub use inventory_movement::{
     CreateInventoryMovementRequest, InventoryMovement, InventoryMovementQueryParams,

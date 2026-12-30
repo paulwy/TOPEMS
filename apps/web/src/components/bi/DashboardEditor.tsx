@@ -445,7 +445,11 @@ export const DashboardEditor: React.FC<{
               value={dashboardName}
               onChange={(e) => setDashboardName(e.target.value)}
               variant='standard'
-              sx={{ fontSize: 24, fontWeight: 700, width: 300 }}
+              sx={{
+                fontSize: designTokens.typography.fontSize['2xl'],
+                fontWeight: 700,
+                width: 300,
+              }}
               placeholder={i18n.t('components.dashboard_editor.k28')}
             />
             <Typography
@@ -522,7 +526,7 @@ export const DashboardEditor: React.FC<{
             minHeight: GRID_ROWS * CELL_HEIGHT,
             backgroundColor: 'background.paper',
             borderRadius: 'var(--radius-lg, 12px)',
-            boxShadow: designTokens.shadows.xs,
+            boxShadow: 'var(--elevation-card-flat)',
             overflow: 'hidden',
           }}
         >
@@ -575,7 +579,7 @@ export const DashboardEditor: React.FC<{
                     : `0 1px 3px 0 ${alpha(theme.palette.common.black, 0.1)}`,
                 overflow: 'hidden',
                 cursor: isPreviewMode ? 'default' : 'move',
-                transition: 'box-shadow 0.2s',
+                transition: 'box-shadow var(--duration-normal)',
               }}
               onClick={() => !isPreviewMode && setSelectedWidgetId(widget.id)}
               onMouseDown={(e) => handleMouseDown(e, widget.id)}
@@ -600,7 +604,10 @@ export const DashboardEditor: React.FC<{
                 >
                   <Typography
                     variant='body1'
-                    sx={{ fontWeight: 600, fontSize: 13 }}
+                    sx={{
+                      fontWeight: 600,
+                      fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+                    }}
                   >
                     {widget.title}
                   </Typography>

@@ -93,7 +93,10 @@ export const Avatar: React.FC<CustomAvatarProps> = ({
         cursor: disabled ? 'not-allowed' : onClick ? 'pointer' : 'default',
         opacity: disabled ? 0.5 : 1,
         ...(!disabled && onClick
-          ? { '&:hover': { opacity: 0.85, transform: 'scale(1.05)' }, transition: 'all 0.2s' }
+          ? {
+              '&:hover': { opacity: 0.85, transform: 'scale(1.05)' },
+              transition: 'all var(--duration-normal)',
+            }
           : {}),
         ...sx,
       }}

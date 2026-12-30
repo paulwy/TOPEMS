@@ -29,7 +29,7 @@ const FitBoundsControl: React.FC<{
         '&:hover': {
           backgroundColor: 'var(--surface-2)',
         },
-        transition: 'background-color 0.2s',
+        transition: 'background-color var(--duration-normal)',
       }}
     >
       <Maximize2

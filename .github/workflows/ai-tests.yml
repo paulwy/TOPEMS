@@ -423,13 +423,17 @@ jobs:
         with:
           cache-prefix: "ai-perf-nightly-2026-07-01"
 
+      # 2026-12-28：原实现用 `gpg --recv-keys <40 位十六进制 keyid>`，在 gnupg >= 2.4 上
+      # 直接红：`gpg: "C5AD...": not a key ID: skipping` → exit 2（job 161661940940249）。
+      # gnupg 2.4 起裸 40 位 keyid 不再被接受（要 0x 前缀），而且 keyserver 走 hkp:80 本身也不稳。
+      # 改为按 k6 官方文档直接取他们发布的 keyring，避开 keyserver 与 keyid 解析两处不确定性。
       - name: Install k6
         run: |
           sudo gpg -k
-          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D6
+          curl -fsSL https://dl.k6.io/key.gpg | sudo gpg --dearmor -o /usr/share/keyrings/k6-archive-keyring.gpg
           echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
           sudo apt-get update
-          sudo apt-get install k6
+          sudo apt-get install -y k6
 
       - name: Build AI service (release)
         env:

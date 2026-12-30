@@ -123,8 +123,8 @@ export const DocumentIntelligence: React.FC<DocumentIntelligenceProps> = ({
   if (!document) {
     return (
       <Paper
-        elevation={2}
         sx={{
+          boxShadow: 'var(--elevation-card-flat)',
           p: 4,
           textAlign: 'center',
           borderRadius: 'var(--radius-md, 8px)',
@@ -132,7 +132,7 @@ export const DocumentIntelligence: React.FC<DocumentIntelligenceProps> = ({
           borderStyle: isDragging ? 'solid' : 'dashed',
           borderColor: isDragging ? theme.palette.primary.main : 'divider',
           bgcolor: isDragging ? `${theme.palette.primary.main}05` : 'background.paper',
-          transition: 'all 0.2s ease',
+          transition: 'all var(--duration-normal) ease',
         }}
         onDragOver={(e) => {
           e.preventDefault();
@@ -191,8 +191,12 @@ export const DocumentIntelligence: React.FC<DocumentIntelligenceProps> = ({
     <Box>
       {/* 文档信息头部 */}
       <Paper
-        elevation={2}
-        sx={{ p: 2.5, mb: 2, borderRadius: 'var(--radius-md, 8px)' }}
+        sx={{
+          boxShadow: 'var(--elevation-card-flat)',
+          p: 2.5,
+          mb: 2,
+          borderRadius: 'var(--radius-md, 8px)',
+        }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
           <Box
@@ -293,8 +297,11 @@ export const DocumentIntelligence: React.FC<DocumentIntelligenceProps> = ({
 
       {/* 标签页 */}
       <Paper
-        elevation={2}
-        sx={{ borderRadius: 'var(--radius-md, 8px)', overflow: 'hidden' }}
+        sx={{
+          boxShadow: 'var(--elevation-card-flat)',
+          borderRadius: 'var(--radius-md, 8px)',
+          overflow: 'hidden',
+        }}
       >
         <Tabs
           value={activeTab}

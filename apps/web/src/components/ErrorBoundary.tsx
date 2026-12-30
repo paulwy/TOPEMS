@@ -391,7 +391,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderRadius: 'var(--radius-lg)',
-              boxShadow: designTokens.shadows.lg,
+              boxShadow: 'var(--elevation-dialog)',
               padding: 8,
               maxWidth: '600px',
               width: '100%',
@@ -539,7 +539,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                     borderRadius: 'var(--radius-md)',
                     border: 'none',
                     cursor: 'pointer',
-                    transition: 'background-color 0.2s',
+                    transition: 'background-color var(--duration-normal)',
                     fontWeight: 500,
                     fontSize: '14px',
                   }}
@@ -561,7 +561,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                   borderRadius: 'var(--radius-md)',
                   border: 'none',
                   cursor: 'pointer',
-                  transition: 'background-color 0.2s',
+                  transition: 'background-color var(--duration-normal)',
                   fontWeight: 500,
                   fontSize: '14px',
                 }}
@@ -582,7 +582,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                   borderRadius: 'var(--radius-md)',
                   border: 'none',
                   cursor: 'pointer',
-                  transition: 'background-color 0.2s',
+                  transition: 'background-color var(--duration-normal)',
                   fontWeight: 500,
                   fontSize: '14px',
                 }}
@@ -603,7 +603,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                   borderRadius: 'var(--radius-md)',
                   border: 'none',
                   cursor: 'pointer',
-                  transition: 'background-color 0.2s',
+                  transition: 'background-color var(--duration-normal)',
                   fontWeight: 500,
                   fontSize: '14px',
                 }}
@@ -628,7 +628,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                     borderRadius: 'var(--radius-md)',
                     border: 'none',
                     cursor: this.state.isReporting ? 'not-allowed' : 'pointer',
-                    transition: 'background-color 0.2s',
+                    transition: 'background-color var(--duration-normal)',
                     fontWeight: 500,
                     fontSize: '14px',
                   }}
