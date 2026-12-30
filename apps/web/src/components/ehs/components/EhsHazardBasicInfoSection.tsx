@@ -2,7 +2,7 @@
  * @done V80 split
  * Basic info tab content: risk badge, category, location, severity/exposure/likelihood tiles, description.
  */
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import React, { useMemo } from 'react';
 import { Box, Typography, useTheme } from '@mui/material';
 import { Shield, MapPin } from 'lucide-react';
@@ -177,7 +177,7 @@ const EhsHazardBasicInfoSection: React.FC<EhsHazardBasicInfoSectionProps> = ({ h
               color: 'text.primary',
               mt: 0.5,
               fontSize: designTokens.typography.fontSize.sm,
-              lineHeight: 1.6,
+              lineHeight: LINE_HEIGHT.relaxed,
             }}
           >
             {hazard.description || t('ehs.ehs_hazard_detail_page.description_1')}
