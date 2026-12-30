@@ -549,7 +549,7 @@ const UserManagementPage: React.FC = () => {
           </>
         }
       >
-        <div style={{ display: 'grid', gap: '12px' }}>
+        <div style={{ display: 'grid', gap: 'var(--space-3)' }}>
           <Input
             label={i18n.t('iam.user_management.reset_password_new')}
             type='password'

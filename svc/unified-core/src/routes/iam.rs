@@ -241,7 +241,7 @@ pub fn iam_routes(state: &AppState) -> Router<AppState> {
         )
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
-            require_any_permission(&["admin:iam:write", tenant_scope::TENANT_USER_WRITE]),
+            require_any_permission(USER_WRITE_PERMS),
         ));
 
     // 平台专属写端点：租户管理员继续 403。
