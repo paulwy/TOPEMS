@@ -20,6 +20,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { Grid } from '@/components/common';
 import { FileText, FileType, Layers, Search, Sparkles, Upload } from 'lucide-react';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 export interface DocumentInfo {
   document_id: string;
@@ -346,7 +347,7 @@ export const DocumentIntelligence: React.FC<DocumentIntelligenceProps> = ({
                 >
                   <Typography
                     variant='body2'
-                    sx={{ whiteSpace: 'pre-wrap', lineHeight: 1.8 }}
+                    sx={{ whiteSpace: 'pre-wrap', lineHeight: LINE_HEIGHT.reading }}
                   >
                     {document.content}
                   </Typography>
@@ -391,7 +392,7 @@ export const DocumentIntelligence: React.FC<DocumentIntelligenceProps> = ({
                     >
                       <Typography
                         variant='body1'
-                        sx={{ lineHeight: 1.8 }}
+                        sx={{ lineHeight: LINE_HEIGHT.reading }}
                       >
                         {summary.content}
                       </Typography>

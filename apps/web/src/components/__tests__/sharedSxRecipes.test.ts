@@ -34,6 +34,11 @@ describe('sharedSx 行高配方', () => {
     expect(asRecord(captionHintSx).lineHeight).toBe(LINE_HEIGHT.snug);
   });
 
+  it('reading 是长文档 1.8，比 relaxed 松 0.15', () => {
+    expect(LINE_HEIGHT.reading).toBe(1.8);
+    expect(LINE_HEIGHT.reading - LINE_HEIGHT.relaxed).toBeCloseTo(0.15, 10);
+  });
+
   it('compact 与 subheading 同值但独立（正文不借标题语义）', () => {
     expect(LINE_HEIGHT.compact).toBe(1.4);
     expect(LINE_HEIGHT.subheading).toBe(1.4);

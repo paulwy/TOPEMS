@@ -78,6 +78,12 @@ export const LINE_HEIGHT = {
    * 单独立键，避免正文截断在代码里借用标题语义。
    */
   compact: 1.4,
+  /**
+   * 长文阅读档：`pre-wrap` 的长文本区（通知详情、AI 文档分析、插件介绍、
+   * Markdown 预览）。比 `relaxed` 再松 0.15，14px 正文下每行差 2.1px ——
+   * 长段落连续多行读下来，这个差是可辨的，所以才单独立一档而不是并进 `relaxed`。
+   */
+  reading: 1.8,
 };
 
 export const designTokens = {
@@ -640,6 +646,7 @@ export const designTokens = {
       snug: LINE_HEIGHT.snug,
       normal: LINE_HEIGHT.normal,
       relaxed: LINE_HEIGHT.relaxed,
+      reading: LINE_HEIGHT.reading,
       xs: '1rem',
       sm: '1.25rem',
       base: '1.5rem',
