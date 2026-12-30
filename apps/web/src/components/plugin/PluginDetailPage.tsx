@@ -42,6 +42,7 @@ import { PLUGIN_PATHS } from '@/module-configs/plugin/config';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 const PluginDetailPage: React.FC = () => {
   const { t } = useTranslation();
@@ -268,7 +269,7 @@ const PluginDetailPage: React.FC = () => {
       </Typography>
       <Typography
         variant='body1'
-        sx={{ mb: 4, lineHeight: 1.8 }}
+        sx={{ mb: 4, lineHeight: LINE_HEIGHT.reading }}
       >
         {plugin.description}
       </Typography>

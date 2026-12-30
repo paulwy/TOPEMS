@@ -114,7 +114,7 @@ const patterns = [
   },
   {
     id: 'legacy-line-height-var',
-    description: 'CSS 里比例行高只认 --leading-*，--line-height-{tight,normal,relaxed} 是 TS 口径',
+    description: 'CSS 里比例行高只认 --leading-*，--line-height-{tight,normal,relaxed,reading} 是 TS 口径',
     // 第 40 轮：两套令牌同名不同值（--leading-tight 1.2 vs --line-height-tight 1.25、
     // relaxed 1.65 vs 1.75）。值暂未合并（会改观感），但使用面先收口：CSS 里比例行高只用
     // --leading-*；--line-height-xs..3xl 是尺寸型 rem 档，允许。
@@ -122,9 +122,10 @@ const patterns = [
     matchVarRefs: true,
     // 第 41 轮：CSS 语义层把 --leading-* 改成别名转发（`--leading-tight: var(--line-height-tight)`），
     // 那是**定义**、不是使用处，必须放行；在 `line-height:` 里直接写 var(--line-height-tight) 仍判红。
+    // 第 44 轮：新增 reading 档（长文 1.8），别名与使用面同步纳入。
     allowLineRegex:
-      /--leading-(?:none|tight|snug|normal|relaxed)\s*:\s*var\(--line-height-(?:none|tight|snug|normal|relaxed)\)\s*;/,
-    regex: /var\(--line-height-(?:tight|normal|relaxed)\)/g,
+      /--leading-(?:none|tight|snug|normal|relaxed|reading)\s*:\s*var\(--line-height-(?:none|tight|snug|normal|relaxed|reading)\)\s*;/,
+    regex: /var\(--line-height-(?:tight|normal|relaxed|reading)\)/g,
   },
 ];
 
@@ -301,7 +302,10 @@ if (argv.includes('--selftest')) {
     write('apps/web/src/pages/lh-bad.css', '.a { line-height: var(--line-height-tight); }\n');
     write('apps/web/src/pages/lh-ok.css', '.a { line-height: var(--leading-tight); }\n.b { line-height: var(--line-height-base); }\n');
     // 第 41 轮：--leading-* 的别名定义行必须放过（那是定义，不是使用处）
-    write('apps/web/src/pages/lh-alias-ok.css', '.a { --leading-tight: var(--line-height-tight); }\n');
+    write(
+      'apps/web/src/pages/lh-alias-ok.css',
+      '.a { --leading-tight: var(--line-height-tight); }\n.b { --leading-reading: var(--line-height-reading); }\n'
+    );
     // 第 42 轮：令牌定义文件里的数字行高必须判红；业务文件里的同样写法不受这条约束
     write('packages/tokens/src/tokens.ts', 'const t = { h1: { lineHeight: 1.2 } };\n');
     write('apps/web/src/pages/inline-lh-ok.tsx', 'const s = { lineHeight: 1.4 };\n');

@@ -26,6 +26,7 @@ import { useCrudMutations } from '@/hooks';
 import { designTokens } from '@/theme/tokens';
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
 import { QMS_PATHS } from '@/module-configs/qms/config';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 const QmsStandardDetailPage: React.FC = () => {
   const theme = useTheme();
@@ -446,7 +447,7 @@ const QmsStandardDetailPage: React.FC = () => {
                     sx={{
                       mt: 1,
                       fontSize: designTokens.typography.fontSize.sm,
-                      lineHeight: 1.6,
+                      lineHeight: LINE_HEIGHT.relaxed,
                     }}
                   >
                     {standard?.description || i18n.t('pages.qms_standard_detail_page.k22')}
