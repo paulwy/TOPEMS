@@ -162,5 +162,6 @@
   "common.ui.mark_paid": "Mark as paid",
   "common.ui.rollback": "Rollback",
   "common.ui.show_password": "Show password",
-  "common.ui.hide_password": "Hide password"
+  "common.ui.hide_password": "Hide password",
+  "common.no_data": "No Data"
 }
