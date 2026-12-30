@@ -46,6 +46,7 @@ pub enum MesPermission {
     WipWrite,
     WipTransfer,
     ProductionCostRead,
+    AnalyticsRead,
     MesOrderApprove,
     MesReworkApprove,
     MesConcessionApprove,
@@ -159,6 +160,9 @@ impl MesPermission {
                 SharedModulePermission::new(ModuleCode::Mes, PermissionAction::Write)
             }
             MesPermission::ProductionCostRead => {
+                SharedModulePermission::new(ModuleCode::Mes, PermissionAction::Read)
+            }
+            MesPermission::AnalyticsRead => {
                 SharedModulePermission::new(ModuleCode::Mes, PermissionAction::Read)
             }
             MesPermission::MesOrderApprove => {
@@ -408,6 +412,14 @@ mod tests {
         assert_eq!(p.action, PermissionAction::Read);
     }
 
+    #[test]
+    fn analytics_read_maps_to_mes_read() {
+        // 分析聚合接口只读，回收站/越权隔离靠 mes:read 这一条判定。
+        let p = MesPermission::AnalyticsRead.to_shared();
+        assert_eq!(p.module, ModuleCode::Mes);
+        assert_eq!(p.action, PermissionAction::Read);
+    }
+
     // ── 审批权限映射测试 ─────────────────────────────────
 
     #[test]
@@ -486,13 +498,14 @@ mod tests {
             MesPermission::WipWrite,
             MesPermission::WipTransfer,
             MesPermission::ProductionCostRead,
+            MesPermission::AnalyticsRead,
             MesPermission::MesOrderApprove,
             MesPermission::MesReworkApprove,
             MesPermission::MesConcessionApprove,
             MesPermission::MesAnomalyApprove,
             MesPermission::All,
         ];
-        assert_eq!(all.len(), 32, "应该有32个权限变体");
+        assert_eq!(all.len(), 33, "应该有33个权限变体");
         for p in &all {
             assert_eq!(p.to_shared().module, ModuleCode::Mes);
         }
