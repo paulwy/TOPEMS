@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Select, MenuItem, FormControl, InputLabel, Box, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { useAuth } from '@/hooks/useAuth';
+import { useOptionalAuth } from '@/hooks/useAuth';
 import { tenantApi } from '@/api/unified-core/tenant';
 
 interface TenantOption {
@@ -22,7 +22,9 @@ interface TenantOption {
  */
 export const TenantSwitcher: React.FC = () => {
   const { t } = useTranslation();
-  const auth = useAuth();
+  // 可选 auth：AppHeader 会被单测 / a11y 扫描裸渲染（不套 AuthProvider），
+  // 这里用 useAuth() 会直接抛错把整棵树打崩，见 AppHeader.test.tsx。
+  const auth = useOptionalAuth();
   const [tenants, setTenants] = useState<TenantOption[]>([]);
   const [currentTenantId, setCurrentTenantId] = useState<string>('');
   const [loading, setLoading] = useState(false);
