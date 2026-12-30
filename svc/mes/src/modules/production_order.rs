@@ -486,7 +486,8 @@ pub async fn create_production_order(
     }
 
     // 入参语义校验：数量必须是大于 0 的整数。此前负数会直接落库（quantity=-1 返回 200）；
-    // `quantity` 列是 INTEGER，`as i32` 会把 1.5 静默截成 1，所以小数也要拒。
+    // `quantity` 列终态是 BIGINT（`20261122100000_mes_production_orders_quantity_finalize_bigint.sql`
+    // 按 prod 实测定稿），所以用 `as i64` 精确转换；小数在被 i64 截断前先拒掉。
     if !req.quantity.is_finite() || req.quantity <= 0.0 || req.quantity.fract() != 0.0 {
         return ApiResponse::unprocessable("数量必须为大于 0 的整数");
     }
@@ -560,7 +561,7 @@ pub async fn create_production_order(
     .bind(&order_no)
     .bind(&req.product_name)
     .bind(&req.product_code)
-    .bind(req.quantity as i32)
+    .bind(req.quantity as i64)
     .bind(req.planned_start_date.map(|d| d.date_naive()))
     .bind(req.planned_end_date.map(|d| d.date_naive()))
     .bind(req.workshop_id)
@@ -717,7 +718,7 @@ pub async fn create_order_from_erp(
         return e;
     }
 
-    // ERP 来源的建单此前完全没校验数量：负数、0、小数经 `as i32` 直接落库。
+    // ERP 来源的建单此前完全没校验数量：负数、0、小数经 `as i64` 直接落库。
     if !req.erp_order.quantity.is_finite()
         || req.erp_order.quantity <= 0.0
         || req.erp_order.quantity.fract() != 0.0
@@ -800,7 +801,7 @@ pub async fn create_order_from_erp(
     .bind(&order_no)
     .bind(&req.erp_order.product_name)
     .bind(&req.erp_order.product_code)
-    .bind(req.erp_order.quantity as i32)
+    .bind(req.erp_order.quantity as i64)
     .bind(ProductionOrderSource::ErpSalesOrder.to_string())
     .bind(req.erp_order.order_id)
     .bind(&req.erp_order.order_number)
