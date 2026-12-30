@@ -38,6 +38,7 @@ import type { FmeaAnalysis, FmeaItem } from '@/api/qms/types';
 import { StatusBadge } from '@/components/qms/StatusBadge';
 import { QMS_PATHS } from '@/module-configs/qms/config';
 import { DetailPageTemplate } from '@/components/templates/DetailPageTemplate';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 function riskLevel(rpn: number): 'high' | 'medium' | 'low' {
   if (rpn >= 200) return 'high';
@@ -333,7 +334,7 @@ export default function QmsFmeaDetailPage() {
                 </Typography>
                 <Typography
                   variant='body2'
-                  sx={{ mt: 0.5, lineHeight: 1.6 }}
+                  sx={{ mt: 0.5, lineHeight: LINE_HEIGHT.relaxed }}
                 >
                   {analysis.description ?? '-'}
                 </Typography>

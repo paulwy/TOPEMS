@@ -5,7 +5,7 @@
  * 使用 StatusBadge + FSMActionButtons 组件。
  * 数据来自真实 API。
  */
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -288,7 +288,9 @@ export default function QmsAuditPlanDetailPage() {
                 >
                   {i18n.t('qms.qms_audit_plan_detail_page.k13')}
                 </InputLabel>
-                <Typography sx={{ mt: 1, lineHeight: 1.6 }}>{plan.description ?? '-'}</Typography>
+                <Typography sx={{ mt: 1, lineHeight: LINE_HEIGHT.relaxed }}>
+                  {plan.description ?? '-'}
+                </Typography>
               </Paper>
             </Grid>
           </Grid>
