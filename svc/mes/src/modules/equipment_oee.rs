@@ -1614,7 +1614,7 @@ mod tests {
         assert!(ensure_non_negative("字段", f64::NAN).is_err());
         assert!(ensure_non_negative("字段", f64::INFINITY).is_err());
         assert!(ensure_non_negative("字段", f64::NEG_INFINITY).is_err());
-        assert_eq!(ensure_non_negative("字段", 0.0).unwrap(), 0.0);
-        assert_eq!(ensure_non_negative("字段", 12.5).unwrap(), 12.5);
+        assert_eq!(ensure_non_negative("字段", 0.0).ok(), Some(0.0));
+        assert_eq!(ensure_non_negative("字段", 12.5).ok(), Some(12.5));
     }
 }
