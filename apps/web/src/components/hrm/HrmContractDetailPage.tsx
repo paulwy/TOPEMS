@@ -251,7 +251,7 @@ const HrmContractDetailPage: React.FC = () => {
               color={statusConfig.color}
               icon={statusConfig.icon}
               sx={{
-                fontSize: 14,
+                fontSize: designTokens.typography.fontSize.sm,
                 padding: `${designTokens.spacing.xs} ${designTokens.spacing.md}px`,
               }}
             />
@@ -266,7 +266,9 @@ const HrmContractDetailPage: React.FC = () => {
           }}
         >
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {t('hrm.hrm_contract_detail_page.k0')}
             </InputLabel>
             <Typography sx={{ mt: 0.5, fontFamily: 'monospace' }}>
@@ -274,7 +276,9 @@ const HrmContractDetailPage: React.FC = () => {
             </Typography>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {t('hrm.hrm_contract_detail_page.k1')}
             </InputLabel>
             <Typography sx={{ mt: 0.5 }}>
@@ -282,7 +286,9 @@ const HrmContractDetailPage: React.FC = () => {
             </Typography>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {t('hrm.hrm_contract_detail_page.k2')}
             </InputLabel>
             <Typography sx={{ mt: 0.5 }}>{contract.contract_name || '-'}</Typography>
@@ -303,19 +309,25 @@ const HrmContractDetailPage: React.FC = () => {
         }}
       >
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_contract_detail_page.k3')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatDate(contract.start_date)}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_contract_detail_page.k4')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatDate(contract.end_date)}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_contract_detail_page.k5')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>
@@ -323,19 +335,25 @@ const HrmContractDetailPage: React.FC = () => {
           </Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_contract_detail_page.k6')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatDate(contract.probation_end_date)}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_contract_detail_page.k7')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{contract.work_location || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_contract_detail_page.k8')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{getSalaryTypeLabel(contract.salary_type || '')}</Typography>
@@ -355,7 +373,9 @@ const HrmContractDetailPage: React.FC = () => {
         }}
       >
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_contract_detail_page.k9')}
           </InputLabel>
           <Typography
@@ -366,13 +386,17 @@ const HrmContractDetailPage: React.FC = () => {
           </Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_contract_detail_page.k10')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{contract.currency || 'CNY'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_contract_detail_page.k11')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{contract.remark || '-'}</Typography>

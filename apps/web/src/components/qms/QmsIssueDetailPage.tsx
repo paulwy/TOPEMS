@@ -5,6 +5,7 @@
  * 使用 StatusBadge + FSMActionButtons 组件。
  * 数据来自真实 API。
  */
+import { designTokens } from '@topems/tokens';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -63,7 +64,9 @@ function DetailFieldItem({ label, value }: DetailField) {
       variant='outlined'
       sx={{ p: 2, height: '100%' }}
     >
-      <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>{label}</InputLabel>
+      <InputLabel sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}>
+        {label}
+      </InputLabel>
       <Typography sx={{ fontWeight: 'medium', mt: 0.5 }}>{value}</Typography>
     </Paper>
   );
@@ -201,7 +204,9 @@ export default function QmsIssueDetailPage() {
               variant='outlined'
               sx={{ p: 3 }}
             >
-              <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+              <InputLabel
+                sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+              >
                 {i18n.t('qms.qms_issue_detail_page.k14')}
               </InputLabel>
               <Typography sx={{ mt: 1, lineHeight: 1.6 }}>{issue.description}</Typography>
@@ -215,7 +220,12 @@ export default function QmsIssueDetailPage() {
                   borderColor: theme.palette.success[200],
                 }}
               >
-                <InputLabel sx={{ fontSize: 12, color: theme.palette.success[700] }}>
+                <InputLabel
+                  sx={{
+                    fontSize: designTokens.typography.fontSize.xs,
+                    color: theme.palette.success[700],
+                  }}
+                >
                   {i18n.t('qms.qms_issue_detail_page.k15')}
                 </InputLabel>
                 <Typography sx={{ mt: 1, color: theme.palette.success[800], lineHeight: 1.6 }}>

@@ -21,7 +21,7 @@ import {
   type DesignerCanvasEdge,
   type DesignerNodeItem,
 } from '../shared';
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import { useTranslation } from 'react-i18next';
 
 interface DesignerCanvasProps {
@@ -350,7 +350,12 @@ export const DesignerCanvas: React.FC<DesignerCanvasProps> = ({
           </svg>
           <Typography
             variant='caption'
-            sx={{ display: 'block', textAlign: 'center', lineHeight: 1, fontSize: 9 }}
+            sx={{
+              display: 'block',
+              textAlign: 'center',
+              lineHeight: LINE_HEIGHT.none,
+              fontSize: 9,
+            }}
           >
             {t('automation.automation_designer_page_components_designer_canvas.e3')}
           </Typography>

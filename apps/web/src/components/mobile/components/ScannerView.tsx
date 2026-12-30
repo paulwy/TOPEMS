@@ -118,18 +118,12 @@ const ScannerView: React.FC<ScannerViewProps> = ({
                   height: 2,
                   bgcolor: 'primary.main',
                   boxShadow: (theme) => `0 0 10px ${alpha(theme.palette.info.main, 0.8)}`,
-                  animation: 'scanLine 2s ease-in-out infinite',
+                  animation: 'scanLine var(--motion-scan) ease-in-out infinite',
                 }}
                 className={styles.il1}
               />
             )}
           </Box>
-          <style>{`
-            @keyframes scanLine {
-              0%, 100% { top: 15%; }
-              50% { top: 85%; }
-            }
-          `}</style>
         </Box>
         {scanResult && (
           <Box

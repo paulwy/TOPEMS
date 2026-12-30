@@ -445,7 +445,11 @@ export const DashboardEditor: React.FC<{
               value={dashboardName}
               onChange={(e) => setDashboardName(e.target.value)}
               variant='standard'
-              sx={{ fontSize: 24, fontWeight: 700, width: 300 }}
+              sx={{
+                fontSize: designTokens.typography.fontSize['2xl'],
+                fontWeight: 700,
+                width: 300,
+              }}
               placeholder={i18n.t('components.dashboard_editor.k28')}
             />
             <Typography
@@ -600,7 +604,10 @@ export const DashboardEditor: React.FC<{
                 >
                   <Typography
                     variant='body1'
-                    sx={{ fontWeight: 600, fontSize: 13 }}
+                    sx={{
+                      fontWeight: 600,
+                      fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+                    }}
                   >
                     {widget.title}
                   </Typography>

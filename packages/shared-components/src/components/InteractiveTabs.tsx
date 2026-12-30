@@ -194,7 +194,6 @@ export const InteractiveTabs: React.FC<InteractiveTabsProps> = ({
 
       {animated && mounted && (
         <Box
-          className="tab-underline"
           aria-hidden="true"
           sx={{
             position: 'absolute',

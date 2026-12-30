@@ -1,4 +1,4 @@
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import styles from './ModuleMarketplace.module.css';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -169,7 +169,7 @@ const ModuleCard: React.FC<{
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography
             variant='subtitle1'
-            sx={{ fontWeight: 600, lineHeight: 1.2 }}
+            sx={{ fontWeight: 600, lineHeight: LINE_HEIGHT.tight }}
           >
             {mod.name}
           </Typography>

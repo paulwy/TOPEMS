@@ -35,7 +35,16 @@ import path from 'node:path';
 import process from 'node:process';
 
 const exts = new Set(['.ts', '.tsx', '.css', '.scss']);
-const ignoredPathParts = ['/node_modules/', '/dist/', '/build/', '/coverage/', '/storybook-static/'];
+const ignoredPathParts = [
+  '/node_modules/',
+  '/dist/',
+  '/build/',
+  '/coverage/',
+  '/storybook-static/',
+  // 测试文件里的 `var(--…)` 是断言/反例字符串，不是真实 CSS 引用（第 36 轮的
+  // eslintRuleNoTextFontSize.test.ts 就要故意写旧名当反例），不计入死引用。
+  '/__tests__/',
+];
 
 const varRef = /var\(\s*(--[A-Za-z0-9_-]+)\s*([,)])/g;
 const cssDef = /(--[A-Za-z0-9_-]+)\s*:/g;

@@ -78,18 +78,8 @@ pub async fn outbound_to_shipping(
     };
     let outbound_order_id = match Uuid::parse_str(&req.outbound_order_id) {
         Ok(id) => id,
-        Err(_) => {
-            return ApiResponse::success(
-                serde_json::json!({
-                    "success": false,
-                    "message": "出库单ID格式错误".to_string(),
-                    "outbound_order_id": null,
-                    "shipping_order_id": null,
-                    "shipping_order_number": null,
-                }),
-                "出库单ID格式错误",
-            );
-        }
+        // 原来是 200 + success:false：格式错误被伪装成业务成功，调用方无法按状态码分流。
+        Err(_) => return ApiResponse::bad_request("出库单ID格式错误"),
     };
 
     let customer_id = req
@@ -187,19 +177,8 @@ pub async fn create_shipping_from_outbound_internal(
     let outbound_order = match outbound_order {
         Ok(Some(oo)) => oo,
         Ok(None) => {
-            return (
-                ApiResponse::success(
-                    serde_json::json!({
-                        "success": false,
-                        "message": "出库单不存在或状态不是已确认".to_string(),
-                        "outbound_order_id": outbound_order_id,
-                        "shipping_order_id": null,
-                        "shipping_order_number": null,
-                    }),
-                    "出库单不存在或状态不是已确认",
-                ),
-                None,
-            );
+            // 原来是 200 + success:false：单据不存在被当成「业务处理完毕」，调用方据此认为同步成功。
+            return (ApiResponse::not_found("出库单不存在或状态不是已确认"), None);
         }
         Err(e) => {
             tracing::error!("查询出库单失败: {}", e);
@@ -211,16 +190,18 @@ pub async fn create_shipping_from_outbound_internal(
     };
 
     if outbound_order.sales_order_id.is_some() {
+        // 重复同步按幂等成功返回既有单据（原来是 success:false，调用方会把「已同步」当失败重试）。
         return (
             ApiResponse::success(
                 serde_json::json!({
-                    "success": false,
-                    "message": "该出库单已创建销售订单".to_string(),
+                    "success": true,
+                    "idempotent": true,
+                    "message": "该出库单已同步销售订单，返回既有单据".to_string(),
                     "outbound_order_id": outbound_order_id,
                     "shipping_order_id": outbound_order.sales_order_id,
                     "shipping_order_number": outbound_order.sales_order_number,
                 }),
-                "该出库单已创建销售订单",
+                "该出库单已同步销售订单，未重复创建",
             ),
             None,
         );
@@ -230,15 +211,9 @@ pub async fn create_shipping_from_outbound_internal(
     let now = Utc::now();
     let shipping_order_number = format!("SHP-{}", outbound_order.order_number);
 
-    let tenant_id: Option<Uuid> = sqlx::query_scalar(
-        "SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid",
-    )
-    .fetch_optional(&mut scope)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取当前租户失败，事件 payload 不带租户，下游需按事件主键回查");
-        None
-    });
+    // 归属直接取出库单自身的 tenant_id：原来另查一次 current_setting，
+    // 取不到时 payload 不带租户，且下面 UPDATE 的 WHERE tenant_id = NULL 会 0 行命中。
+    let tenant_id = Some(outbound_order.tenant_id);
     let payload = ShippingOrderRequestedPayload {
         outbound_order_id,
         outbound_order_number: outbound_order.order_number.clone(),
@@ -394,16 +369,31 @@ pub async fn create_inbound_from_scm(
         }
     };
 
+    // 入库单 tenant_id 归当前租户：RLS 策略是 `tenant_id = app.tenant_id`（或 rls_system=on），
+    // 原来绑 SQL NULL 会被 WITH CHECK 直接拒掉（500）；即便放行也是所有租户都看不到的单据。
+    let tenant: Option<Uuid> =
+        sqlx::query_scalar("SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid")
+            .fetch_one(&mut **txn)
+            .await
+            .unwrap_or_else(|e| {
+                tracing::error!(error = %e, "读取当前租户失败");
+                None
+            });
+    let Some(tenant) = tenant else {
+        return ApiResponse::bad_request("缺少租户上下文：无法从 SCM 创建入库单");
+    };
+
     let purchase_order = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
         SELECT id, order_number, supplier_id, total_amount, status
         FROM wms.purchase_order_snapshots
-        WHERE id = $1 AND status = 'approved'
+        WHERE id = $1 AND status = 'approved' AND tenant_id = $2
         "#,
         "wms"
     ))
     .bind(purchase_order_id)
+    .bind(tenant)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -431,6 +421,44 @@ pub async fn create_inbound_from_scm(
         }
     };
 
+    // 幂等：同一采购单重复同步时返回既有入库单，不再每次追加一张新单。
+    let existing = sqlx::query(only_own_schema_query!(
+        "wms",
+        r#"
+        SELECT id, order_number FROM wms.inbound_orders
+        WHERE purchase_order_id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+        ORDER BY created_at DESC
+        LIMIT 1
+        "#,
+        "wms"
+    ))
+    .bind(purchase_order_id)
+    .bind(tenant)
+    .fetch_optional(&mut **txn)
+    .await;
+    match existing {
+        Ok(Some(row)) => {
+            let existing_id: Uuid = row.get("id");
+            let existing_number: String = row.get("order_number");
+            return ApiResponse::success(
+                serde_json::json!({
+                    "success": true,
+                    "idempotent": true,
+                    "message": "该采购订单已生成入库单，返回既有单据".to_string(),
+                    "purchase_order_id": purchase_order_id,
+                    "inbound_order_id": existing_id,
+                    "inbound_order_number": existing_number,
+                }),
+                "该采购订单已有入库单，未重复创建",
+            );
+        }
+        Ok(None) => {}
+        Err(e) => {
+            tracing::error!("查询既有入库单失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("查询既有入库单失败".to_string()));
+        }
+    }
+
     let inbound_id = Uuid::new_v4();
     let now = Utc::now();
     let inbound_order_number = format!("WMS-INB-{}", po_number);
@@ -438,20 +466,22 @@ pub async fn create_inbound_from_scm(
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
-        INSERT INTO wms.inbound_orders (id, order_number, supplier_id,
+        INSERT INTO wms.inbound_orders (id, order_number, supplier_id, purchase_order_id, purchase_order_number,
                                               order_type, status, order_date, created_at, updated_at, tenant_id, org_id)
-        VALUES ($1, $2, $3, 'purchase', 'pending', $4, $4, $5, $6, $6)
+        VALUES ($1, $2, $3, $4, $5, 'purchase', 'created', $6, $6, $7, $8, $8)
         "#,
         "wms"
     ))
     .bind(inbound_id)
     .bind(&inbound_order_number)
     .bind(po_supplier_id)
+    .bind(purchase_order_id)
+    .bind(&po_number)
     .bind(now)
     .bind(now)
-    // 纯内部 SCM→WMS 同步路径（无用户 claims）：tenant_id 绑 SQL NULL（公共行），
-    // 命中 RLS 严格策略 `tenant_id IS NULL` 分支，零 uuid/NULL/污染真实租户任何上下文放行。
-    .bind(None::<Uuid>)
+    // org_id 与 tenant_id 同值（现行不变式：org_id 逐行等于 tenant_id，见
+    // 20261121235900_w5c_wms_audit_inbound_drop_organization_id.sql）。
+    .bind(tenant)
     .execute(&mut **txn)
     .await;
 
@@ -522,9 +552,39 @@ pub async fn get_sync_logs(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    // 同步日志表 tenant_id NOT NULL，且 RLS 只按当前租户放行；查询侧原来完全不带租户条件，
+    // 只能靠 RLS 兜底，显式过滤后口径与其余模块一致。
+    let tenant: Option<Uuid> =
+        sqlx::query_scalar("SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid")
+            .fetch_one(&mut **txn)
+            .await
+            .unwrap_or_else(|e| {
+                tracing::error!(error = %e, "读取当前租户失败");
+                None
+            });
+    let Some(tenant) = tenant else {
+        return ApiResponse::bad_request("缺少租户上下文：无法查询同步日志");
+    };
     let page = req.page.unwrap_or(1).max(1);
-    let page_size = req.page_size.unwrap_or(20).min(100);
+    // page_size 原来只做 .min(100)：0 会退化成 LIMIT 0，负数被 PG 直接拒绝成 500。
+    let page_size = req.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
+    // 空串等价于不筛选，否则前端清空输入框会变成「查 sync_type = ''」恒空。
+    let sync_type = req
+        .sync_type
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let status = req
+        .status
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let source_module = req
+        .source_module
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
 
     let rows = sqlx::query(only_own_schema_query!(
         "wms",
@@ -533,16 +593,18 @@ pub async fn get_sync_logs(
                source_id, source_code, target_id, target_code, operation, status,
                error_message, retry_count, executed_at, created_at
         FROM unified_core.inter_module_sync
-        WHERE ($1::text IS NULL OR sync_type = $1)
+        WHERE tenant_id = $4
+          AND ($1::text IS NULL OR sync_type = $1)
           AND ($2::text IS NULL OR status = $2)
           AND ($3::text IS NULL OR source_module = $3)
         ORDER BY created_at DESC
-        LIMIT $4 OFFSET $5
+        LIMIT $5 OFFSET $6
         "#
     ))
-    .bind(&req.sync_type)
-    .bind(&req.status)
-    .bind(&req.source_module)
+    .bind(sync_type)
+    .bind(status)
+    .bind(source_module)
+    .bind(tenant)
     .bind(page_size)
     .bind(offset)
     .fetch_all(&mut **txn)
@@ -550,6 +612,31 @@ pub async fn get_sync_logs(
 
     match rows {
         Ok(rows) => {
+            let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+                "wms",
+                r#"
+                SELECT COUNT(*) FROM unified_core.inter_module_sync
+                WHERE tenant_id = $4
+                  AND ($1::text IS NULL OR sync_type = $1)
+                  AND ($2::text IS NULL OR status = $2)
+                  AND ($3::text IS NULL OR source_module = $3)
+                "#
+            ))
+            .bind(sync_type)
+            .bind(status)
+            .bind(source_module)
+            .bind(tenant)
+            .fetch_one(&mut **txn)
+            .await
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("统计同步日志总数失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "统计同步日志总数失败".to_string(),
+                    ));
+                }
+            };
             let logs: Vec<serde_json::Value> = rows
                 .into_iter()
                 .map(|row| {
@@ -573,7 +660,16 @@ pub async fn get_sync_logs(
                     })
                 })
                 .collect();
-            ApiResponse::success(serde_json::json!({ "logs": logs }), "同步日志查询成功")
+            ApiResponse::success(
+                serde_json::json!({
+                    "logs": logs,
+                    "total": total,
+                    "page": page,
+                    "page_size": page_size,
+                    "total_pages": topems_shared_core::response::total_pages_of(total, page_size),
+                }),
+                "同步日志查询成功",
+            )
         }
         Err(e) => {
             tracing::error!("查询同步日志失败: {}", e);
@@ -601,6 +697,21 @@ pub async fn record_sync_log(
     let mut scope = crate::shared::scope::wms_db(&state.db)
         .scope_with(txn)
         .await?;
+    // 原来这里硬绑 Uuid::from_u128(1)（= 默认租户 ...0001）：所有租户的同步日志都被
+    // 记到默认租户名下，别的租户在 RLS 下看不到自己的日志，默认租户反而看到别人的。
+    // tenant_id 列 NOT NULL + 外键，取不到租户上下文时只能跳过日志，不能伪造归属。
+    let tenant: Option<Uuid> =
+        sqlx::query_scalar("SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid")
+            .fetch_one(&mut scope)
+            .await?;
+    let Some(tenant) = tenant else {
+        tracing::warn!(
+            sync_type,
+            source_entity,
+            "无租户上下文，跳过同步日志写入（不伪造 tenant_id）"
+        );
+        return Ok(());
+    };
     sqlx::query(only_own_schema_query!(
         "wms",
         r#"
@@ -611,7 +722,7 @@ pub async fn record_sync_log(
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
         "#
     ))
-    .bind(Uuid::from_u128(1))
+    .bind(tenant)
     .bind(sync_type)
     .bind(source_module)
     .bind(target_module)

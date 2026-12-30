@@ -98,7 +98,7 @@ const getAlertFields = (): SchemaField[] => [
                   color='warning'
                   variant='outlined'
                   label={i18n.t('monitor.alert_scope.platform')}
-                  sx={{ height: 20, fontSize: 11 }}
+                  sx={{ height: 20, fontSize: 'var(--type-xs)' }}
                 />
               )}
             </Box>

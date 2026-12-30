@@ -48,7 +48,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
               borderColor: 'primary.main',
               borderBottom: '4px solid transparent',
               borderRadius: 'full',
-              animation: 'spin 1s linear infinite',
+              animation: 'spin var(--motion-spin) linear infinite',
               margin: 'auto',
               marginBottom: 2,
             }}

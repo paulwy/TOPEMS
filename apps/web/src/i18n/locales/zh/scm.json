@@ -5124,5 +5124,6 @@
   "scm.po_health_owner.unassigned_label": "未指派",
   "scm.dashboard_page.k44": "生成补货建议快照",
   "scm.dashboard_page.k45": "已生成 {{count}} 条补货建议草稿",
-  "scm.dashboard_page.k46": "生成补货建议快照失败"
+  "scm.dashboard_page.k46": "生成补货建议快照失败",
+  "scm.nav.section": "供应链"
 }

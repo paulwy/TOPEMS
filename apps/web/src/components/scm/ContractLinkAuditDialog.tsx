@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useCallback, useEffect, useState } from 'react';
 import { formatMoney } from '@/utils/format';
 import {
@@ -27,6 +28,7 @@ import { contractLinkAuditApi } from '@/api/scm/contractLinkAudit';
 import type { LinkAudit, LinkAuditRow, LinkIssue } from '@/api/scm/contractLinkAudit';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { lineClampSx } from '../sharedSx';
 
 interface ContractLinkAuditDialogProps {
   open: boolean;
@@ -324,7 +326,7 @@ export default function ContractLinkAuditDialog({ open, onClose }: ContractLinkA
                         variant='body2'
                         sx={{
                           fontFamily: 'monospace',
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
@@ -395,13 +397,7 @@ export default function ContractLinkAuditDialog({ open, onClose }: ContractLinkA
                         variant='caption'
                         color='text.secondary'
                         title={row.hint}
-                        sx={{
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
-                          lineHeight: 1.4,
-                        }}
+                        sx={lineClampSx(2)}
                       >
                         {row.hint}
                       </Typography>

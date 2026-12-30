@@ -8,9 +8,19 @@
 //! - 数据质量规则验证
 //! - 重复检测洞察（conflict detection 的等价能力）
 //!
-//! 这些测试直接调用 handler 函数，使用内存存储（LazyLock），
-//! 无需数据库或外部服务，属于"单元级集成测试"。
-
+//! 这些测试直接调用 handler 函数，但**接真表**（`make_test_state()` 读 `TEST_DATABASE_URL`
+//! 建 PgPool，quality_v51 handler 实际访问 `master_data.mdm_quality_rules` 等表），
+//! 因此文件名必须以 `_db_tests` 结尾，不能按「纯单测」处理。
+//!
+//! **执行时机契约（2026-12-25 口径）**：`ci-heavy.yml` 的 `Rust Tests` 分两段跑，
+//! `Initialize test schema` 之前只跑「不接库」的用例，过滤表达式为
+//! `(kind(lib) | kind(bin)) & not test(/_db_tests/)`：凡是 `tests/*.rs`（cargo target kind=test）
+//! 一律不在本段执行——按 target kind 判，不看文件名，所以本文件的 `_db_tests` 后缀不再是
+//! 「挡在无库段之外」的唯一手段，只作为 lib/bin 内模块名的判据保留。schema 回放之后才跑全量。
+//! 历史：原文件名 `mdm_crud_integration.rs` 时，旧的 `not test(/_db_tests/)` 既不匹配文件名、
+//! 又因为 `tests/*.rs` 被当作普通二进制而漏进来，11 条「接真表」用例在无库段首条 SQL 即 42P01
+//! `relation "master_data.mdm_quality_rules" does not exist`，把整条 `Rust Tests` 判红
+//! （2026-12-24 #2190 的 run 51554394692 实测：10663 过 / 11 红，全在本文件）。
 use std::sync::Arc;
 use std::time::Instant;
 

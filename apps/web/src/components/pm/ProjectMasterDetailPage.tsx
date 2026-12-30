@@ -342,7 +342,7 @@ export const ProjectMasterDetailPage: React.FC = () => {
                 height: 12,
                 borderRadius: '50%',
                 bgcolor: 'success.main',
-                animation: 'pulse 2s infinite',
+                animation: 'pulse var(--motion-pulse) infinite',
               }}
             />
           ) : (
