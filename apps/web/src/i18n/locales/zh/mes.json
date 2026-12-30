@@ -1433,6 +1433,35 @@
     "nav": {
       "mes-capacity": "产能日历",
       "mes-capacity_desc": "各工作中心产能日历管理"
+    },
+    "material_issue": {
+      "k30": "物料编码",
+      "k31": "物料名称",
+      "k32": "单位",
+      "k33": "个",
+      "k34": "计划数量",
+      "k35": "实际数量",
+      "k36": "批次号",
+      "k37": "备注",
+      "k38": "物料明细",
+      "k39": "添加明细",
+      "k40": "工单",
+      "k41": "仓库"
+    },
+    "material_return": {
+      "k17": "备注",
+      "k30": "物料编码",
+      "k31": "物料名称",
+      "k32": "单位",
+      "k33": "个",
+      "k34": "退料数量",
+      "k35": "退料原因",
+      "k36": "批次号",
+      "k37": "备注",
+      "k38": "物料明细",
+      "k39": "添加明细",
+      "k40": "工单",
+      "k41": "仓库"
     }
   },
   "mes.capacity.empty": "暂无产能数据",
@@ -1443,5 +1472,14 @@
   "mes.work_report.k45": "返工中",
   "mes.work_report.k46": "已归档",
   "mes.work_order_page.toast_action_failed": "工单状态更新失败",
-  "mes.settings.not_configured": "尚未配置，当前显示默认值"
+  "mes.settings.not_configured": "尚未配置，当前显示默认值",
+  "mes.production_cost_page.b374_total": "期间总成本",
+  "mes.production_cost_page.b374_avg_unit": "单位平均成本",
+  "mes.production_cost_page.b374_forecast_unavailable": "成本预测依赖后端预测口径，当前仅展示实测分桶数据",
+  "mes.production_cost_page.b374_gaps_title": "数据缺口：以下口径暂无数据",
+  "mes.production_cost_page.b374_sub": "子项",
+  "mes.production_cost_page.b374_desc": "说明",
+  "mes.production_cost_page.b374_qty": "数量",
+  "mes.production_cost_page.b374_price": "单价",
+  "mes.anomaly_detection_page.k62": "请输入有效的预警阈值与严重阈值"
 }

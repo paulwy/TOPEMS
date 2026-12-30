@@ -778,7 +778,9 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
           <CardHeader
             title={
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Sparkles sx={{ color: 'warning.700', fontSize: 20 }} />
+                <Sparkles
+                  sx={{ color: 'warning.700', fontSize: designTokens.typography.fontSize.xl }}
+                />
                 <Typography variant='h6'>{i18n.t('components.template_demo_page.k68')}</Typography>
               </Box>
             }
@@ -817,7 +819,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                   sx={{
                     color: 'common.white',
                     fontWeight: 700,
-                    fontSize: 14,
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   1
@@ -864,7 +866,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                   sx={{
                     color: 'common.white',
                     fontWeight: 700,
-                    fontSize: 14,
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   2
@@ -911,7 +913,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                   sx={{
                     color: 'common.white',
                     fontWeight: 700,
-                    fontSize: 14,
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   3
@@ -943,18 +945,18 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
             variant='fullWidth'
           >
             <Tab
-              icon={<FileText sx={{ fontSize: 18 }} />}
+              icon={<FileText sx={{ fontSize: designTokens.typography.fontSize.lg }} />}
               iconPosition='start'
               label={i18n.t('components.template_demo_page.k70')}
             />
             <Tab
-              icon={<Settings sx={{ fontSize: 18 }} />}
+              icon={<Settings sx={{ fontSize: designTokens.typography.fontSize.lg }} />}
               iconPosition='start'
               label={i18n.t('components.template_demo_page.k71')}
               disabled={!selectedTemplate}
             />
             <Tab
-              icon={<Play sx={{ fontSize: 18 }} />}
+              icon={<Play sx={{ fontSize: designTokens.typography.fontSize.lg }} />}
               iconPosition='start'
               label={i18n.t('components.template_demo_page.k72')}
               disabled={!selectedTemplate}
@@ -1006,7 +1008,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                     left: 2,
                     top: '50%',
                     transform: 'translateY(-50%)',
-                    fontSize: 18,
+                    fontSize: designTokens.typography.fontSize.lg,
                     color: 'grey.400',
                   }}
                 />
@@ -1050,13 +1052,9 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
             >
               <RefreshCw
                 sx={{
-                  fontSize: 24,
+                  fontSize: designTokens.typography.fontSize['2xl'],
                   color: 'primary.main',
-                  animation: 'spin 1s linear infinite',
-                  '@keyframes spin': {
-                    '0%': { transform: 'rotate(0deg)' },
-                    '100%': { transform: 'rotate(360deg)' },
-                  },
+                  animation: 'spin var(--motion-spin) linear infinite',
                 }}
               />
               <Typography sx={{ ml: 1, color: 'text.secondary' }}>
@@ -1080,7 +1078,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                   key={template.id}
                   sx={{
                     cursor: 'pointer',
-                    transition: 'all 0.2s',
+                    transition: 'all var(--duration-normal)',
                     '&:hover': {
                       boxShadow: 'var(--elevation-card-hover)',
                     },
@@ -1116,7 +1114,12 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                           </Typography>
                         </Box>
                         {template.ai_enabled && (
-                          <Sparkles sx={{ fontSize: 16, color: 'warning.700' }} />
+                          <Sparkles
+                            sx={{
+                              fontSize: designTokens.typography.fontSize.base,
+                              color: 'warning.700',
+                            }}
+                          />
                         )}
                       </Box>
                     }
@@ -1135,7 +1138,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                         size='small'
                         sx={{
                           ...semanticTileSx('info', 0.14),
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                         }}
                       />
                       <Chip
@@ -1143,7 +1146,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                         size='small'
                         sx={{
                           ...semanticTileSx('success', 0.14),
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                         }}
                       />
                     </Box>
@@ -1152,7 +1155,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        fontSize: 12,
+                        fontSize: designTokens.typography.fontSize.xs,
                         color: 'grey.400',
                       }}
                     >
@@ -1194,7 +1197,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                 <CardHeader
                   title={
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Settings sx={{ fontSize: 18 }} />
+                      <Settings sx={{ fontSize: designTokens.typography.fontSize.lg }} />
                       <Typography variant='h6'>
                         {i18n.t('components.template_demo_page.k74')}
                       </Typography>
@@ -1285,16 +1288,12 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                     isLoading ? (
                       <RefreshCw
                         sx={{
-                          fontSize: 18,
-                          animation: 'spin 1s linear infinite',
-                          '@keyframes spin': {
-                            '0%': { transform: 'rotate(0deg)' },
-                            '100%': { transform: 'rotate(360deg)' },
-                          },
+                          fontSize: designTokens.typography.fontSize.lg,
+                          animation: 'spin var(--motion-spin) linear infinite',
                         }}
                       />
                     ) : (
-                      <Play sx={{ fontSize: 18 }} />
+                      <Play sx={{ fontSize: designTokens.typography.fontSize.lg }} />
                     )
                   }
                 >
@@ -1325,7 +1324,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                       }}
                     >
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <Play sx={{ fontSize: 18 }} />
+                        <Play sx={{ fontSize: designTokens.typography.fontSize.lg }} />
                         <Typography variant='h6'>
                           {i18n.t('components.template_demo_page.k78')}
                         </Typography>
@@ -1334,7 +1333,9 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                         <Button
                           variant='outlined'
                           size='small'
-                          startIcon={<Download sx={{ fontSize: 16 }} />}
+                          startIcon={
+                            <Download sx={{ fontSize: designTokens.typography.fontSize.base }} />
+                          }
                         >
                           {i18n.t('components.template_demo_page.k75')}
                         </Button>
@@ -1420,7 +1421,7 @@ const TemplateDemoPage: React.FC<TemplateDemoPageProps> = ({ onClose: _onClose }
                   variant='contained'
                   color='success'
                   sx={{ flex: 1 }}
-                  startIcon={<Play sx={{ fontSize: 18 }} />}
+                  startIcon={<Play sx={{ fontSize: designTokens.typography.fontSize.lg }} />}
                 >
                   {i18n.t('components.template_demo_page.k78')}
                 </Button>

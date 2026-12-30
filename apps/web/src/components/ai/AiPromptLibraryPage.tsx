@@ -390,7 +390,7 @@ export const AiPromptLibraryPage: React.FC = () => {
               sx={{
                 height: '100%',
                 borderRadius: 'var(--radius-lg, 12px)',
-                transition: 'all 0.2s',
+                transition: 'all var(--duration-normal)',
                 '&:hover': {
                   boxShadow: 'var(--elevation-card-hover)',
                   borderColor: 'primary.main',
@@ -470,7 +470,7 @@ export const AiPromptLibraryPage: React.FC = () => {
                         label={`{${v}}`}
                         size='small'
                         variant='outlined'
-                        sx={{ fontSize: 11 }}
+                        sx={{ fontSize: 'var(--type-xs)' }}
                       />
                     ))}
                     {prompt.variables.length > 3 && (
@@ -478,7 +478,7 @@ export const AiPromptLibraryPage: React.FC = () => {
                         label={`+${prompt.variables.length - 3}`}
                         size='small'
                         variant='outlined'
-                        sx={{ fontSize: 11 }}
+                        sx={{ fontSize: 'var(--type-xs)' }}
                       />
                     )}
                   </Box>

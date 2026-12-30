@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import {
   Box,
@@ -77,7 +78,7 @@ export const ListColumnConfig: React.FC<ListColumnConfigProps> = ({
         <Typography
           variant='body2'
           color='text.secondary'
-          sx={{ mb: 2, fontSize: 12 }}
+          sx={{ mb: 2, fontSize: designTokens.typography.fontSize.xs }}
         >
           {i18n.t('components.list_column_config.k2')}
         </Typography>

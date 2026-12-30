@@ -172,7 +172,7 @@ export const HeaderNotifications: React.FC = () => {
                 sx={{
                   ml: 1,
                   color: 'error.main',
-                  fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                  fontSize: designTokens.typography.fontSize.xs,
                 }}
               >
                 ({unreadCount}
@@ -222,7 +222,7 @@ export const HeaderNotifications: React.FC = () => {
                 p: 6,
                 textAlign: 'center',
                 color: 'text.secondary',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {i18n.t('components.header_notifications.k1')}
@@ -259,7 +259,7 @@ export const HeaderNotifications: React.FC = () => {
                       height: 32,
                       flexShrink: 0,
                       bgcolor: avatar.color,
-                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                      fontSize: designTokens.typography.fontSize.xs,
                     }}
                   >
                     {avatar.icon}
@@ -267,7 +267,7 @@ export const HeaderNotifications: React.FC = () => {
                   <Box sx={{ flex: 1, minWidth: 0, pr: 4 }}>
                     <Typography
                       sx={{
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                         fontWeight: read ? 400 : 600,
                         color: 'text.primary',
                       }}
@@ -286,7 +286,7 @@ export const HeaderNotifications: React.FC = () => {
                     </Typography>
                     <Typography
                       sx={{
-                        fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                        fontSize: designTokens.typography.fontSize.xs,
                         color: 'text.disabled',
                         mt: 0.5,
                         display: 'block',

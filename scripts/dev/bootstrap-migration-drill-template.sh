@@ -112,6 +112,13 @@ USER_OBJECTS="$(psql_template -tAc "
     WHERE c.relkind IN ('r','p','v','m','S','f')
       AND n.nspname NOT IN ('pg_catalog','information_schema')
       AND n.nspname NOT LIKE 'pg_toast%'
+      -- 扩展自带对象不算「用户对象」：本脚本幂等重跑时模板里必然已有上次装的扩展。
+      -- pg_stat_statements 会在 public 建视图 + 函数，漏掉这条排除就会把干净模板判成脏库，
+      -- 于是 bootstrap 永远停在标记 IS_TEMPLATE 之前（CI 与本机同样受影响）。
+      AND NOT EXISTS (
+          SELECT 1 FROM pg_depend d
+          WHERE d.objid = c.oid AND d.deptype = 'e'
+      )
 ")"
 if [[ "$USER_OBJECTS" != "0" ]]; then
     echo "FAIL: 模板库 ${TEMPLATE_DB} 含非扩展用户对象（count=${USER_OBJECTS}），拒绝把脏库当模板" >&2

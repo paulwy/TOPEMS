@@ -79,6 +79,7 @@
 ### database（5 条）
 
 - `sql-insert-param-order` — `python3 scripts/ci/check-sql-insert-param-order.py --changed-only`
+  - 判据差异：pre-commit 走 `--changed-only`：只扫暂存区 `.rs`、不校验「基线只减不增」、不报 stale；CI 恒传 `--baseline-ref origin/<base>`：全仓口径 + 基线只减不增硬校验（ref 读不到即硬失败）
 - `bare-user-table` — `python3 scripts/ci/check-bare-user-table.py --changed-only`
 - `iam-legacy-rbac` — `python3 scripts/ci/check-iam-legacy-rbac.py --changed-only`
 - `migration-deletion` — `python3 scripts/ci/check-migration-deletion.py --changed-only`
@@ -299,7 +300,7 @@
 
 - `web-contract-smoke` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/api/|apps/web/src/utils/apiPath.ts|svc/server/src/|lib/shared-service-client/src/)' || true)`
 
-## pre-push（74 条）
+## pre-push（75 条）
 
 ### architecture（1 条）
 
@@ -420,9 +421,10 @@
 - `fe-permission-codes` — `node scripts/audit-fe-permission-codes.mjs --gate`
 - `status-vocab` — `if node scripts/audit-status-vocabulary.mjs --gate && node scripts/audit-status-vocabulary.mjs --check; then`
 
-### frontend design-tokens（2 条）
+### frontend design-tokens（3 条）
 
 - `design-tokens-all` — `node scripts/check-design-tokens.mjs --gate`
+- `css-vars-all` — `node scripts/check-css-vars.mjs --gate`
 - `token-layer-conflicts` — `node scripts/check-token-layers.mjs --gate`
 
 ### frontend i18n（1 条）

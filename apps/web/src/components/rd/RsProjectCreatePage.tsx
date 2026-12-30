@@ -300,7 +300,8 @@ const RsProjectCreatePage: React.FC = () => {
       team_members: teamMembers.length > 0 ? teamMembers : undefined,
       start_date: toIsoDateTime(formData.start_date as string) ?? '',
       end_date: toIsoDateTime((formData.end_date as string) || undefined),
-      budget: formData.budget ? Number(formData.budget) : undefined,
+      // 金额按契约以字符串提交，避免 number 中转丢精度（后端 number/字符串双收）
+      budget: formData.budget ? String(formData.budget).trim() : undefined,
       risk_level: formData.risklevel as string,
       priority: formData.priority ? Number(formData.priority) : undefined,
       tags: tags.length > 0 ? tags : undefined,

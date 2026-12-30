@@ -21,7 +21,7 @@ import {
   type DesignerCanvasEdge,
   type DesignerNodeItem,
 } from '../shared';
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import { useTranslation } from 'react-i18next';
 
 interface DesignerCanvasProps {
@@ -144,9 +144,9 @@ export const DesignerCanvas: React.FC<DesignerCanvasProps> = ({
             return (
               <Paper
                 key={node.id}
-                elevation={isSelected ? 4 : 1}
                 onMouseDown={(e) => onNodeMouseDown(e, node)}
                 sx={{
+                  boxShadow: isSelected ? 'var(--elevation-card)' : 'var(--elevation-card-flat)',
                   position: 'absolute',
                   left: node.position.x,
                   top: node.position.y,
@@ -290,8 +290,8 @@ export const DesignerCanvas: React.FC<DesignerCanvasProps> = ({
 
       {nodes.length > 0 && (
         <Paper
-          elevation={2}
           sx={{
+            boxShadow: 'var(--elevation-panel)',
             position: 'absolute',
             top: 8,
             right: 8,
@@ -350,7 +350,12 @@ export const DesignerCanvas: React.FC<DesignerCanvasProps> = ({
           </svg>
           <Typography
             variant='caption'
-            sx={{ display: 'block', textAlign: 'center', lineHeight: 1, fontSize: 9 }}
+            sx={{
+              display: 'block',
+              textAlign: 'center',
+              lineHeight: LINE_HEIGHT.none,
+              fontSize: 9,
+            }}
           >
             {t('automation.automation_designer_page_components_designer_canvas.e3')}
           </Typography>

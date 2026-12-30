@@ -142,7 +142,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
     <Card
       sx={{
         overflow: 'hidden',
-        transition: 'all 0.3s ease',
+        transition: 'all var(--duration-slow) ease',
         '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
         border: bordered ? `1px solid ${designTokens.colors.action.hover}` : 'none',
         // 图表容器刻意平面：靠边框分界，不再叠投影（hover 时才抬起）
@@ -188,7 +188,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
                         activeChartType === type
                           ? `0 1px 2px ${designTokens.colors.action.selected}`
                           : 'none',
-                      transition: 'all 0.2s ease',
+                      transition: 'all var(--duration-normal) ease',
                     }}
                     title={type}
                   >

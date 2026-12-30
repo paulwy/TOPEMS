@@ -258,7 +258,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
                 padding: `6px 12px 6px ${designTokens.spacing.xl}px`,
                 borderRadius: 'var(--radius-sm)',
                 border: `1px solid ${theme.palette.divider}`,
-                fontSize: 14,
+                fontSize: designTokens.typography.fontSize.sm,
                 outline: 'none',
               }}
               onFocus={(e) => {
@@ -296,7 +296,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
               borderRadius: 'var(--radius-sm)',
               border: `1px solid ${theme.palette.divider}`,
               backgroundColor: 'var(--surface-2)',
-              fontSize: 12,
+              fontSize: designTokens.typography.fontSize.xs,
               cursor: 'pointer',
               outline: 'none',
             }}
@@ -363,7 +363,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
         >
           <div
             style={{
-              fontSize: 14,
+              fontSize: designTokens.typography.fontSize.sm,
               fontWeight: 500,
               color: theme.palette.grey[700],
               marginBottom: 8,
@@ -380,7 +380,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
                     padding: 4,
                     borderRadius: 'var(--radius-xl, 16px)',
                     border: `1px solid ${theme.palette.divider}`,
-                    fontSize: 12,
+                    fontSize: designTokens.typography.fontSize.xs,
                   }}
                 >
                   <option value=''>{i18n.t('components.pivot_table.k9')}</option>
@@ -403,7 +403,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
                     padding: 4,
                     borderRadius: 'var(--radius-xl, 16px)',
                     border: `1px solid ${theme.palette.divider}`,
-                    fontSize: 12,
+                    fontSize: designTokens.typography.fontSize.xs,
                   }}
                 >
                   <option value=''>{i18n.t('components.pivot_table.k10')}</option>
@@ -505,7 +505,7 @@ export const PivotTable: React.FC<PivotConfig> = ({
                           style={{
                             marginLeft: 2,
                             color: theme.palette.primary.light,
-                            fontSize: 12,
+                            fontSize: designTokens.typography.fontSize.xs,
                           }}
                         >
                           {sortConfig.direction === 'asc' ? '↑' : '↓'}

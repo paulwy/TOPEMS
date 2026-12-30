@@ -39,7 +39,7 @@ INSERT INTO erp.customers
     (code, name, short_name, contact_person, contact_phone, province, city,
      industry, customer_type, credit_limit, status, tenant_id)
 SELECT 'CUS-2026-01', '北京华创机电设备有限公司', '华创机电', '赵磊', '13900000001',
-       '北京', '北京', '制造业', 'enterprise', 500000.00, 'active',
+       '北京', '北京', 'machinery', 'large_enterprise', 500000.00, 'active',
        '00000000-0000-0000-0000-000000000001'
 WHERE NOT EXISTS (
     SELECT 1 FROM erp.customers
@@ -50,7 +50,7 @@ INSERT INTO erp.customers
     (code, name, short_name, contact_person, contact_phone, province, city,
      industry, customer_type, credit_limit, status, tenant_id)
 SELECT 'CUS-2026-02', '天津恒通金属制品有限公司', '恒通金属', '孙敏', '13900000002',
-       '天津', '天津', '金属加工', 'enterprise', 300000.00, 'active',
+       '天津', '天津', 'machinery', 'medium_enterprise', 300000.00, 'active',
        '00000000-0000-0000-0000-000000000001'
 WHERE NOT EXISTS (
     SELECT 1 FROM erp.customers
@@ -60,8 +60,8 @@ WHERE NOT EXISTS (
 INSERT INTO erp.customers
     (code, name, short_name, contact_person, contact_phone, province, city,
      industry, customer_type, credit_limit, status, tenant_id)
-SELECT 'CUS-2026-03', '石家庄信达贸易有限公司', '信达贸易', '周涛', '13900000003',
-       '河北', '石家庄', '商贸', 'distributor', 200000.00, 'active',
+SELECT 'CUS-2026-03', '石家庄信达化工贸易有限公司', '信达化工', '周涛', '13900000003',
+       '河北', '石家庄', 'chemical', 'small_enterprise', 200000.00, 'active',
        '00000000-0000-0000-0000-000000000001'
 WHERE NOT EXISTS (
     SELECT 1 FROM erp.customers

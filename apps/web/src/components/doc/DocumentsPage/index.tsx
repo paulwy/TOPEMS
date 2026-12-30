@@ -657,7 +657,7 @@ const DocumentsPage: React.FC = () => {
                     border: 'none',
                     borderRadius: 'var(--radius-md, 8px)',
                     padding: '6px 12px',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   <option value='all'>{i18n.t('pages.index.k30')}</option>

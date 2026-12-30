@@ -147,7 +147,7 @@ const TreeItem: React.FC<{
             slotProps={{
               secondary: {
                 variant: 'caption',
-                sx: { fontSize: designTokens.typography.fontSize.scale['0.75rem'] },
+                sx: { fontSize: designTokens.typography.fontSize.xs },
               },
             }}
           />
@@ -274,7 +274,7 @@ export const CategoryManagementPage: React.FC = () => {
             sx={{
               ml: 'auto',
               height: 20,
-              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+              fontSize: designTokens.typography.fontSize.xs,
             }}
           />
         </Box>

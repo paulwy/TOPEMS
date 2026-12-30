@@ -504,6 +504,13 @@
   "components.fsm_action_buttons.k47": "项目完成",
   "components.fsm_action_buttons.k48": "取消",
   "components.fsm_action_buttons.k49": " (审批)",
+  "components.fsm_action_buttons.k50": "确认出库",
+  "components.fsm_action_buttons.k51": "开始拣货",
+  "components.fsm_action_buttons.k52": "开始打包",
+  "components.fsm_action_buttons.k53": "退回拣货",
+  "components.fsm_action_buttons.k54": "发货",
+  "components.fsm_action_buttons.k55": "完成出库",
+  "components.fsm_action_buttons.k56": "取消出库",
   "components.crud_page.k0": "查看",
   "components.crud_page.k1": "编辑",
   "components.crud_page.k2": "删除",
@@ -587,6 +594,7 @@
   "components.list_page_template.k25": "新建",
   "components.list_page_template.k26": "编辑",
   "components.list_page_template.k27": "查看",
+  "components.list_page_template.export_failed": "导出失败，请重试",
   "components.markdown_editor_template.k0": "已导出为",
   "components.markdown_editor_template.k1": "字 /",
   "components.markdown_editor_template.k2": "字符",
@@ -1514,5 +1522,6 @@
   "components.dashboard_editor.link_duplicated": "已存在相同的联动规则",
   "components.dashboard_editor.link_limit": "联动规则最多 50 条",
   "components.export_button.pdf_unsupported": "PDF 导出暂未支持（客户端未集成 PDF 生成能力），请改用 Excel 或 CSV",
-  "components.export_modal.pdf_unsupported": "暂未支持：请选择 Excel 或 CSV"
+  "components.export_modal.pdf_unsupported": "暂未支持：请选择 Excel 或 CSV",
+  "components.fsm_action_buttons.k30": "已计算"
 }

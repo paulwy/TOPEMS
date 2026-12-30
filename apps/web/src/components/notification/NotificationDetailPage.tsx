@@ -12,6 +12,7 @@ import { designTokens } from '@/theme/tokens';
 import { NOTIFICATION_PATHS } from '@/module-configs/notification/config';
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
 import i18n from '@/i18n';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 const NotificationDetailPage: React.FC = () => {
   const theme = useTheme();
@@ -156,7 +157,7 @@ const NotificationDetailPage: React.FC = () => {
           </Typography>
           <Typography
             variant='body1'
-            sx={{ lineHeight: 1.8, whiteSpace: 'pre-wrap' }}
+            sx={{ lineHeight: LINE_HEIGHT.reading, whiteSpace: 'pre-wrap' }}
           >
             {notification.content}
           </Typography>
@@ -169,7 +170,9 @@ const NotificationDetailPage: React.FC = () => {
           }}
         >
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {i18n.t('notification.notification_detail_page.k18')}
             </InputLabel>
             <Box sx={{ mt: 0.5 }}>
@@ -181,7 +184,9 @@ const NotificationDetailPage: React.FC = () => {
             </Box>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {i18n.t('notification.notification_detail_page.k19')}
             </InputLabel>
             <Box sx={{ mt: 0.5 }}>
@@ -194,7 +199,9 @@ const NotificationDetailPage: React.FC = () => {
             </Box>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {i18n.t('notification.notification_detail_page.k20')}
             </InputLabel>
             <Box sx={{ mt: 0.5 }}>
@@ -206,26 +213,32 @@ const NotificationDetailPage: React.FC = () => {
             </Box>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {i18n.t('notification.notification_detail_page.k21')}
             </InputLabel>
             <Typography sx={{ mt: 0.5 }}>{formatDate(notification.created_at)}</Typography>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {i18n.t('notification.notification_detail_page.k22')}
             </InputLabel>
             <Typography sx={{ mt: 0.5 }}>{notification.source_module || '-'}</Typography>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {i18n.t('notification.notification_detail_page.id_23')}
             </InputLabel>
             <Typography
               sx={{
                 mt: 0.5,
                 fontFamily: 'monospace',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {notification.source_id || '-'}
@@ -278,21 +291,25 @@ const NotificationDetailPage: React.FC = () => {
         }}
       >
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('notification.notification_detail_page.id_24')}
           </InputLabel>
           <Typography
             sx={{
               mt: 0.5,
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             {notification.id.substring(0, 8)}...
           </Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('notification.notification_detail_page.k25')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>
@@ -300,13 +317,17 @@ const NotificationDetailPage: React.FC = () => {
           </Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('notification.notification_detail_page.k27')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{notification.recipient_name || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('notification.notification_detail_page.k28')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>
@@ -316,7 +337,9 @@ const NotificationDetailPage: React.FC = () => {
           </Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('notification.notification_detail_page.k31')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>
@@ -326,7 +349,9 @@ const NotificationDetailPage: React.FC = () => {
           </Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('notification.notification_detail_page.k34')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatDate(notification.updated_at)}</Typography>

@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useMemo } from 'react';
 import styles from './LimsInstrumentMaintenancePage.module.css';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -156,7 +157,10 @@ const LimsInstrumentMaintenancePage: React.FC = () => {
             >
               <Box
                 component={Wrench}
-                sx={{ fontSize: 20, color: theme.palette.teal[400] }}
+                sx={{
+                  fontSize: designTokens.typography.fontSize.xl,
+                  color: theme.palette.teal[400],
+                }}
               />
               {i18n.t('pages.lims_instrument_maintenance_page.k0')}
             </Typography>
@@ -331,7 +335,7 @@ const MaintenanceStatsCard: React.FC = () => {
         >
           <Box
             component={DollarSign}
-            sx={{ fontSize: 20, color: 'success.700' }}
+            sx={{ fontSize: designTokens.typography.fontSize.xl, color: 'success.700' }}
           />
           {i18n.t('pages.lims_instrument_maintenance_page.k9')}
         </Typography>

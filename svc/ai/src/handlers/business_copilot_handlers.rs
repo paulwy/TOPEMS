@@ -359,8 +359,14 @@ pub async fn create_session(
 
     {
         let manager = state.session_manager.read().await;
-        // `create_session` 返回上下文对象（不是 Result），无失败分支，丢弃的是返回值本身
-        let _ = manager.create_session(&user_id, &tenant_uuid.to_string(), business_module);
+        // 关键：内存会话必须与 core.ai_conversations.id 同键，否则后续
+        // POST /sessions/{id}/messages 会因内存表查不到而误报 404（真实缺陷，2026-12-27 矩阵实测）。
+        let _ = manager.create_session_with_id(
+            &session_id,
+            &user_id,
+            &tenant_uuid.to_string(),
+            business_module,
+        );
     }
 
     (
@@ -550,6 +556,125 @@ pub async fn delete_session(
     }
 }
 
+/// jsonb → 内存态结构的反序列化兜底：坏数据降级为空，但必须留一条 warn
+/// （静默降级会让「会话历史消失」在排障时查无实据）
+fn json_or_default<T: serde::de::DeserializeOwned + Default>(
+    value: serde_json::Value,
+    field: &'static str,
+    session_id: &str,
+) -> T {
+    match serde_json::from_value(value) {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!(
+                error = %e,
+                field,
+                session_id,
+                "hydrate_session: jsonb 反序列化失败，按空值回填"
+            );
+            T::default()
+        }
+    }
+}
+
+/// 会话不存在/不可见的统一 404（不泄露跨租户/跨用户存在性）
+fn session_not_found_response(session_id: &str) -> axum::response::Response {
+    (
+        StatusCode::NOT_FOUND,
+        Json(ApiError {
+            error: "session_not_found".to_string(),
+            message: format!("Session {} not found", session_id),
+        }),
+    )
+        .into_response()
+}
+
+/// 从 core.ai_conversations 回填内存会话态。
+///
+/// 内存表是进程级缓存（重启/多实例即空），DB 才是会话的权威来源：
+/// 只要 DB 有该会话，就应当可继续对话，而不是 404。
+async fn hydrate_session_from_db(
+    state: &CopilotAppState,
+    txn_arc: &RlsTxnCell,
+    claims: &Claims,
+    session_id: &str,
+) -> Result<(), axum::response::Response> {
+    let sid = match Uuid::parse_str(session_id) {
+        Ok(s) => s,
+        Err(_) => return Err(session_not_found_response(session_id)),
+    };
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return Err(session_not_found_response(session_id));
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "hydrate_session begin failed");
+            return Err(session_not_found_response(session_id));
+        }
+    };
+    let row: Option<(
+        String,
+        String,
+        String,
+        serde_json::Value,
+        serde_json::Value,
+        serde_json::Value,
+        chrono::DateTime<chrono::Utc>,
+        chrono::DateTime<chrono::Utc>,
+    )> = sqlx::query_as(
+        "SELECT module, user_id, tenant_id::text, messages, selected_records, context_data,
+                created_at, updated_at
+         FROM core.ai_conversations WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(sid)
+    .fetch_optional(&mut scope)
+    .await
+    .map_err(|e| {
+        tracing::error!(error = %e, "hydrate_session 查询失败");
+        session_not_found_response(session_id)
+    })?;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "hydrate_session 提交失败");
+    }
+
+    let Some((
+        module,
+        user_id,
+        tenant_id,
+        messages,
+        selected_records,
+        context_data,
+        created_at,
+        updated_at,
+    )) = row
+    else {
+        return Err(session_not_found_response(session_id));
+    };
+
+    // 归属校验：普通用户只能续自己的会话（超管/服务身份放行）
+    if !claims.is_superuser && !is_service_claims(claims) && claims.sub != user_id {
+        return Err(session_not_found_response(session_id));
+    }
+
+    let manager = state.session_manager.read().await;
+    let mut context = manager.create_session_with_id(
+        session_id,
+        &user_id,
+        &tenant_id,
+        parse_business_module(&module),
+    );
+    context.conversation_history = json_or_default(messages, "messages", session_id);
+    context.selected_records = json_or_default(selected_records, "selected_records", session_id);
+    context.context_data = json_or_default(context_data, "context_data", session_id);
+    context.created_at = created_at;
+    context.updated_at = updated_at;
+    manager.upsert_session(context);
+    Ok(())
+}
+
 /// 发送消息并获取响应
 #[utoipa::path(
     post,
@@ -565,7 +690,9 @@ pub async fn delete_session(
     tag = "ai"
 )]
 pub async fn send_message(
+    Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<CopilotAppState>,
+    Extension(claims): Extension<Claims>,
     Path(session_id): Path<String>,
     Json(req): Json<SendMessageRequest>,
 ) -> impl IntoResponse {
@@ -579,6 +706,19 @@ pub async fn send_message(
         timestamp: chrono::Utc::now().to_rfc3339(),
         tool_calls: vec![],
     };
+
+    // 内存态缺失（进程重启 / 多实例 / 历史会话）时先从 core.ai_conversations 回填，
+    // 不能直接判 404 —— DB 里存在即视为有效会话。
+    {
+        let manager = state.session_manager.read().await;
+        if manager.get_session(&session_id).is_none() {
+            drop(manager);
+            if let Err(resp) = hydrate_session_from_db(&state, &txn_arc, &claims, &session_id).await
+            {
+                return resp;
+            }
+        }
+    }
 
     // 添加用户消息
     {

@@ -292,7 +292,7 @@ const DetailContent: React.FC<{ row: Record<string, unknown> }> = ({ row }) => {
               style={{
                 whiteSpace: 'pre-wrap',
                 wordBreak: 'break-all',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: theme.palette.grey[800],
                 margin: 0,
               }}
@@ -316,7 +316,7 @@ const DetailContent: React.FC<{ row: Record<string, unknown> }> = ({ row }) => {
               style={{
                 whiteSpace: 'pre-wrap',
                 wordBreak: 'break-all',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: theme.palette.grey[800],
                 margin: 0,
               }}
@@ -604,7 +604,7 @@ const AuditLogPage: React.FC = () => {
               <Typography
                 variant='body2'
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                  fontSize: designTokens.typography.fontSize.xs,
                   color: 'error.main',
                 }}
               >
@@ -615,7 +615,7 @@ const AuditLogPage: React.FC = () => {
               <Typography
                 variant='body2'
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                  fontSize: designTokens.typography.fontSize.xs,
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap',

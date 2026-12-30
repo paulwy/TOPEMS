@@ -4,7 +4,6 @@
  * 展示物料计划详细信息，包含 StatusBadge 和 FSMActionButtons。
  * 使用 APS API client 获取数据。
  */
-import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Box, Grid, Typography, Alert, Button } from '@mui/material';
 import { materialPlanApi } from '@/api/mes/aps';
@@ -14,37 +13,55 @@ import { FSMActionButtons } from '@/components/aps/FSMActionButtons';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
 import { DetailPageTemplate } from '@/components/templates';
+import { useDetailResource } from '@/hooks/useDetailResource';
+import { useApsStatusAction } from './useApsStatusAction';
 import { type SectionConfig } from '@/components/templates/DetailPageTemplate';
 
 export default function MaterialPlanDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { t } = useTranslation('aps');
   const navigate = useNavigate();
-  const [plan, setPlan] = useState<MaterialPlan | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!id) return;
-    setLoading(true);
-    materialPlanApi
-      .get(id)
-      .then((res) => {
-        if (res.success && res.data) {
-          setPlan(res.data);
-        }
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [id]);
+  const {
+    data: plan,
+    loading,
+    error,
+    reload,
+  } = useDetailResource<MaterialPlan>(
+    (detailId) => materialPlanApi.get(detailId),
+    id,
+    i18n.t('aps.shared_detail.load_failed')
+  );
+  const { runStatusAction } = useApsStatusAction(reload);
 
   const handleAction = (targetStatus: string, requiresApproval: boolean) => {
     if (!id || !plan) return;
     if (requiresApproval && targetStatus === 'requisitioned') {
-      materialPlanApi.requisition(id, 'system').catch(() => {});
+      void runStatusAction((operator) => materialPlanApi.requisition(id, operator));
     } else if (targetStatus === 'cancelled') {
-      materialPlanApi.cancel(id, 'system').catch(() => {});
+      void runStatusAction((operator) => materialPlanApi.cancel(id, operator));
     }
   };
+
+  if (error) {
+    return (
+      <Box sx={{ p: 3 }}>
+        <Alert
+          severity='error'
+          action={
+            <Button
+              color='inherit'
+              size='small'
+              onClick={() => void reload()}
+            >
+              {i18n.t('aps.shared_detail.load_retry')}
+            </Button>
+          }
+        >
+          {error}
+        </Alert>
+      </Box>
+    );
+  }
 
   if (!plan && !loading) {
     return (

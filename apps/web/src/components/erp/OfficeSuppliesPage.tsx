@@ -1,6 +1,7 @@
 /**
  * 办公用品管理页面 — Schema 驱动的 CRUD 页面
  */
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import CrudPage from '@/components/templates/CrudPage';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
@@ -80,7 +81,7 @@ const OfficeSuppliesStats: React.FC = () => {
             />
             <Typography
               variant='body2'
-              sx={{ color: 'text.secondary', fontSize: 14 }}
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.sm }}
             >
               {stat.label}
             </Typography>

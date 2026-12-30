@@ -318,7 +318,9 @@ const DatasetPage = () => {
               justifyContent: 'center',
             }}
           >
-            <Database sx={{ color: 'success.700', fontSize: 20 }} />
+            <Database
+              sx={{ color: 'success.700', fontSize: designTokens.typography.fontSize.xl }}
+            />
           </Box>
           <Box>
             <Typography
@@ -709,7 +711,7 @@ const DatasetPage = () => {
                 sx={{
                   '& .MuiInputBase-input': {
                     fontFamily: 'monospace',
-                    fontSize: 14,
+                    fontSize: designTokens.typography.fontSize.sm,
                   },
                 }}
               />

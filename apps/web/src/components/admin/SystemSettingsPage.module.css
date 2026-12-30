@@ -31,8 +31,8 @@
 
 .il6 {
   margin: 0 0 var(--space-3) 0;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--type-base);
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
 }
 
@@ -45,8 +45,8 @@
 .il8 {
   display: block;
   margin-bottom: var(--space-1);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--type-compact);
+  font-weight: var(--font-weight-medium);
   color: var(--text-secondary);
 }
 

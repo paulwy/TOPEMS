@@ -27,6 +27,7 @@ use axum::{
     Router,
 };
 use chrono::{DateTime, Utc};
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::TopemsError;
@@ -169,6 +170,9 @@ pub enum AlertSeverity {
 }
 
 impl AlertSeverity {
+    pub const DB_VALUES: [&'static str; 4] = ["low", "medium", "high", "critical"];
+    pub const DEFAULT: Self = Self::Medium;
+
     fn as_str(&self) -> &'static str {
         match self {
             AlertSeverity::Low => "low",
@@ -176,6 +180,35 @@ impl AlertSeverity {
             AlertSeverity::High => "high",
             AlertSeverity::Critical => "critical",
         }
+    }
+
+    fn try_from_str(s: &str) -> Option<Self> {
+        match s.trim() {
+            "low" => Some(Self::Low),
+            "medium" => Some(Self::Medium),
+            "high" => Some(Self::High),
+            "critical" => Some(Self::Critical),
+            _ => None,
+        }
+    }
+
+    /// 解析创建预警规则请求中的 severity，是 HTTP 入口与引擎共用的唯一校验/归一化口径。
+    ///
+    /// - `None`、空串或纯空白：归一化为 [`Self::DEFAULT`]（medium，与列默认值一致）；
+    /// - 合法值（trim 后精确匹配 [`Self::DB_VALUES`]）：返回对应枚举；
+    /// - 其它取值（如前端旧词表 `info`/`warning`、大小写不符或未知值）：返回
+    ///   [`TopemsError::ValidationFailed`]，错误文案携带完整可选值清单，避免前端默认路径被 400 拒绝，
+    ///   也避免引擎侧再用 `unwrap_or(DEFAULT)` 静默改级造成「调用方以为存进去了」。
+    pub fn parse_request(raw: Option<&str>) -> Result<Self, TopemsError> {
+        let Some(raw) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
+            return Ok(Self::DEFAULT);
+        };
+        Self::try_from_str(raw).ok_or_else(|| {
+            TopemsError::ValidationFailed(format!(
+                "非法预警级别: {raw}，可选值: {}",
+                Self::DB_VALUES.as_slice().join("/")
+            ))
+        })
     }
 }
 
@@ -852,7 +885,7 @@ pub struct AlertV60 {
     pub id: Uuid,
     pub rule_id: Uuid,
     pub metric_name: String,
-    pub current_value: f64,
+    pub current_value: Decimal,
     pub threshold: f64,
     pub severity: String,
     pub status: String,
@@ -880,6 +913,16 @@ pub struct CreateAlertRuleRequest {
     pub threshold: Option<f64>,
     pub severity: Option<String>,
     pub enabled: Option<bool>,
+}
+
+impl CreateAlertRuleRequest {
+    /// 校验并归一化请求里的 severity：缺省/空白归一化为 medium，非法值返回 400 校验错误。
+    ///
+    /// 所有创建预警规则的入口都应通过本方法取得落库级别，避免在 handler 与引擎里
+    /// 各写一套「拒绝 / 静默回落」策略。
+    pub fn normalized_severity(&self) -> Result<AlertSeverity, TopemsError> {
+        AlertSeverity::parse_request(self.severity.as_deref())
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -914,6 +957,9 @@ impl AlertEngine {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
         req: CreateAlertRuleRequest,
+        // 已由 `CreateAlertRuleRequest::normalized_severity` 校验并归一化；
+        // 引擎不再对非法/缺失值做静默回落，避免与 handler 的 400 校验形成两套策略。
+        severity: AlertSeverity,
     ) -> Result<AlertRule, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
         let id = Uuid::new_v4();
@@ -923,7 +969,6 @@ impl AlertEngine {
             .map(AlertCondition::from_str)
             .unwrap_or(AlertCondition::Above);
         let threshold = req.threshold.unwrap_or(0.0);
-        let severity = req.severity.unwrap_or_else(|| "medium".to_string());
         let enabled = req.enabled.unwrap_or(true);
 
         let result = sqlx::query_as::<_, AlertRule>(only_own_schema_query!(
@@ -939,7 +984,7 @@ impl AlertEngine {
         .bind(&req.metric_name)
         .bind(condition.as_str())
         .bind(threshold)
-        .bind(&severity)
+        .bind(severity.as_str())
         .bind(enabled)
         .fetch_one(&mut scope)
         .await?;
@@ -997,7 +1042,7 @@ impl AlertEngine {
                         .bind(tenant_id)
                         .bind(rule.id)
                         .bind(&rule.metric_name)
-                        .bind(item.current_value)
+                        .bind(Decimal::from_f64_retain(item.current_value).unwrap_or(Decimal::ZERO))
                         .bind(rule.threshold)
                         .bind(&rule.severity)
                         .bind(now)
@@ -1786,12 +1831,18 @@ pub async fn create_alert_rule_handler(
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateAlertRuleRequest>,
 ) -> ApiResponse<AlertRule> {
+    // 校验/归一化集中在 DTO：非法 severity 在此返回 400（文案含可选值清单），
+    // 缺省/空白归一化为 medium；归一化结果随 INSERT ... RETURNING 回写到响应 data。
+    let severity = match req.normalized_severity() {
+        Ok(severity) => severity,
+        Err(e) => return ApiResponse::from(e),
+    };
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失");
     };
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match AlertEngine::create_alert_rule(&state.db, txn, tenant_id, req).await {
+    match AlertEngine::create_alert_rule(&state.db, txn, tenant_id, req, severity).await {
         Ok(rule) => ApiResponse::success(rule, "预警规则创建成功"),
         Err(e) => crate::shared::err_resp(e),
     }
@@ -2415,6 +2466,11 @@ mod tests {
         assert_eq!(v1, v2);
     }
 
+    fn d(v: f64) -> Decimal {
+        // 经十进制文本解析，避免 f64 尾差（如 0.20 带入 200.0000000000000111）。
+        v.to_string().parse::<Decimal>().unwrap_or(Decimal::ZERO)
+    }
+
     #[test]
     fn rq_decision_scenario_type() {
         roundtrip(&DecisionScenarioType::Investment);
@@ -2524,7 +2580,7 @@ mod tests {
             id: Uuid::new_v4(),
             rule_id: Uuid::new_v4(),
             metric_name: "m".to_string(),
-            current_value: 0.0,
+            current_value: d(0.0),
             threshold: 0.0,
             severity: "medium".to_string(),
             status: "active".to_string(),
@@ -2667,6 +2723,76 @@ mod tests {
         assert_eq!(AlertSeverity::Medium.as_str(), "medium");
         assert_eq!(AlertSeverity::High.as_str(), "high");
         assert_eq!(AlertSeverity::Critical.as_str(), "critical");
+    }
+
+    #[test]
+    fn alert_severity_parses_only_known_values() {
+        // 底层解析器只接受契约内的四态（trim 后精确匹配）；warning/info 是前端旧词表，
+        // 不是后端 DB 词表，因此在解析层为 None，由 parse_request 统一转成 400 校验错误。
+        assert_eq!(AlertSeverity::try_from_str("low"), Some(AlertSeverity::Low));
+        assert_eq!(
+            AlertSeverity::try_from_str("medium"),
+            Some(AlertSeverity::Medium)
+        );
+        assert_eq!(
+            AlertSeverity::try_from_str("high"),
+            Some(AlertSeverity::High)
+        );
+        assert_eq!(
+            AlertSeverity::try_from_str("critical"),
+            Some(AlertSeverity::Critical)
+        );
+        assert_eq!(AlertSeverity::try_from_str("warning"), None);
+        assert_eq!(AlertSeverity::try_from_str("info"), None);
+        assert_eq!(AlertSeverity::try_from_str(""), None);
+        assert_eq!(AlertSeverity::DEFAULT, AlertSeverity::Medium);
+    }
+
+    #[test]
+    fn alert_severity_request_normalization_and_error_list() {
+        // 缺省 / 空串 / 纯空白统一归一化为 medium（与列 DEFAULT 'medium' 一致）。
+        assert_eq!(
+            AlertSeverity::parse_request(None).unwrap(),
+            AlertSeverity::Medium
+        );
+        assert_eq!(
+            AlertSeverity::parse_request(Some("")).unwrap(),
+            AlertSeverity::Medium
+        );
+        assert_eq!(
+            AlertSeverity::parse_request(Some("   ")).unwrap(),
+            AlertSeverity::Medium
+        );
+        // 合法值允许首尾空白，并映射到对应枚举。
+        assert_eq!(
+            AlertSeverity::parse_request(Some("low")).unwrap(),
+            AlertSeverity::Low
+        );
+        assert_eq!(
+            AlertSeverity::parse_request(Some("medium")).unwrap(),
+            AlertSeverity::Medium
+        );
+        assert_eq!(
+            AlertSeverity::parse_request(Some(" high ")).unwrap(),
+            AlertSeverity::High
+        );
+        assert_eq!(
+            AlertSeverity::parse_request(Some("critical")).unwrap(),
+            AlertSeverity::Critical
+        );
+        // 非法值（含前端旧词表 warning/info、大小写不符、未知值）返回校验错误，
+        // 文案回显原始值并列出全部可选值，供前端直接展示。
+        for bad in ["warning", "info", "error", "LOW", "fatal"] {
+            let err = AlertSeverity::parse_request(Some(bad)).unwrap_err();
+            let msg = err.to_string();
+            assert!(msg.contains(bad), "错误文案应回显非法值 {bad}: {msg}");
+            for allowed in AlertSeverity::DB_VALUES {
+                assert!(
+                    msg.contains(allowed),
+                    "错误文案应包含可选值 {allowed}: {msg}"
+                );
+            }
+        }
     }
 
     #[test]

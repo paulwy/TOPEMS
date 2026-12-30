@@ -92,7 +92,7 @@ const BatchManagementPage: React.FC = () => {
             <Box sx={{ fontWeight: 500 }}>{batch.material_name}</Box>
             <Box
               sx={{
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
                 color: 'text.secondary',
               }}
             >
@@ -101,7 +101,7 @@ const BatchManagementPage: React.FC = () => {
             {batch.specification && (
               <Box
                 sx={{
-                  fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                  fontSize: designTokens.typography.fontSize.xs,
                   color: 'text.secondary',
                 }}
               >
@@ -126,7 +126,7 @@ const BatchManagementPage: React.FC = () => {
             </Box>
             <Box
               sx={{
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
                 color: 'text.secondary',
               }}
             >
@@ -184,7 +184,7 @@ const BatchManagementPage: React.FC = () => {
           >
             {batch.expiry_date ? new Date(batch.expiry_date).toLocaleDateString('zh-CN') : '-'}
             {batch.remaining_days !== undefined && batch.remaining_days >= 0 && (
-              <Box sx={{ fontSize: designTokens.typography.fontSize.scale['0.75rem'] }}>
+              <Box sx={{ fontSize: designTokens.typography.fontSize.xs }}>
                 {i18n.t('pages.batch_management_page.k0')}
               </Box>
             )}

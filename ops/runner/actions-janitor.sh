@@ -65,7 +65,29 @@ for d in /opt/gh/runner-*/_work-*/_actions /home/*/actions-runner-*/_work-*/_act
     changed=1
   done < <(find "$d" -maxdepth 1 -name '_temp_*' -mmin +30 2>/dev/null)
 
-  # 3) 近期「删除被拒」= 这条 lane 的下一个 job 必死在 Set up job
+  # 3) target 下的 0 字节编译产物：job 被 cancel / 超时打断时，cargo 会留下半截
+  #    .rlib / .rmeta / .d，下一个 job 编译时报
+  #    `failed to build archive ...: memory map must have a non-zero length` 直接红。
+  #    2026-12-28 #2294：ws03 一次 15 个，OpenAPI Gate 连红两轮；人工清了三台机器。
+  #    只删「0 字节且 10 分钟没动过」的：正在写的文件也有瞬时 0 字节。
+  #    maxdepth 3 覆盖 <target>/*/deps；incremental 的哈希目录由 cargo 自己重建，
+  #    不扫（单轮少几十万次 stat）。
+  while IFS= read -r t; do
+    [ -n "$t" ] || continue
+    zeros=$(find "$t" -maxdepth 3 -type f -size 0 -mmin +10 \
+      \( -name '*.rlib' -o -name '*.rmeta' -o -name '*.d' -o -name '*.o' \) 2>/dev/null | head -200)
+    [ -n "$zeros" ] || continue
+    n=$(printf '%s\n' "$zeros" | wc -l | tr -d ' ')
+    if [ "$DRY" -eq 1 ]; then
+      note "[DRY-ZERO] $t 有 ${n} 个 0 字节产物（示例 $(printf '%s' "$zeros" | head -1)）"
+    else
+      printf '%s\n' "$zeros" | while IFS= read -r z; do rm -f "$z"; done
+      note "[ZERO] $t 删除 ${n} 个 0 字节编译产物"
+    fi
+    changed=1
+  done < <(find "$lane" -maxdepth 4 -type d -name target 2>/dev/null)
+
+  # 4) 近期「删除被拒」= 这条 lane 的下一个 job 必死在 Set up job
   f=$(ls -t "$lane"/_diag/Worker_*.log 2>/dev/null | head -1)
   if [ -n "${f:-}" ] && [ -n "$(find "$f" -mmin -60 2>/dev/null)" ] \
      && grep -aqE "Access to the path '[^']*_actions/[^']*' is denied" "$f"; then

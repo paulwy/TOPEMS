@@ -42,7 +42,7 @@ const DepartmentItem: React.FC<{
           {hasChildren && (
             <ChevronRight
               style={{
-                transition: 'transform 0.2s',
+                transition: 'transform var(--duration-normal)',
                 transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
               }}
             />

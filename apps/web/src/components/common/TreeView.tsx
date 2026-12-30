@@ -37,19 +37,19 @@ interface TreeNodeItemProps {
 const densityStyles = {
   compact: {
     padding: `${designTokens.spacing.xs} 8px`,
-    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+    fontSize: designTokens.typography.fontSize.sm,
     iconSize: 16,
     indent: 16,
   },
   normal: {
     padding: `${designTokens.spacing.sm} 12px`,
-    fontSize: designTokens.typography.fontSize.scale['1rem'],
+    fontSize: designTokens.typography.fontSize.base,
     iconSize: 20,
     indent: 24,
   },
   comfortable: {
     padding: `${designTokens.spacing.md} 16px`,
-    fontSize: designTokens.typography.fontSize.scale['1.125rem'],
+    fontSize: designTokens.typography.fontSize.lg,
     iconSize: 24,
     indent: 32,
   },
@@ -124,7 +124,7 @@ function TreeNodeItem({
           '&:hover': {
             backgroundColor: isDisabled ? 'transparent' : 'action.hover',
           },
-          transition: 'background-color 150ms cubic-bezier(0.4, 0, 0.2, 1)',
+          transition: 'background-color var(--duration-fast) cubic-bezier(0.4, 0, 0.2, 1)',
           userSelect: 'none',
         }}
       >
@@ -181,7 +181,7 @@ function TreeNodeItem({
               color='primary'
               sx={{
                 '& .MuiBadge-badge': {
-                  fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                  fontSize: designTokens.typography.fontSize.xs,
                   height: designTokens.spacing.lg,
                   minWidth: '20px',
                 },

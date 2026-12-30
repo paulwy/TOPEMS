@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { iconMd, iconLg } from '../sharedStyles';
 import React from 'react';
 import {
@@ -175,13 +176,19 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
         {resolvedPathTabs.map((tab, index) => (
           <React.Fragment key={index}>
             {index > 0 && (
-              <ChevronRight sx={{ fontSize: 14, color: 'text.disabled', flexShrink: 0 }} />
+              <ChevronRight
+                sx={{
+                  fontSize: designTokens.typography.fontSize.sm,
+                  color: 'text.disabled',
+                  flexShrink: 0,
+                }}
+              />
             )}
             <Box
               component='span'
               onClick={() => tab.href && navigate(tab.href)}
               sx={{
-                fontSize: 13,
+                fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
                 color: tab.active ? 'primary.main' : 'text.secondary',
                 fontWeight: tab.active ? 600 : 400,
                 cursor: tab.href ? 'pointer' : 'default',

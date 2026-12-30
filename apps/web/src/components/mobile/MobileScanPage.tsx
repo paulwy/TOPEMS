@@ -209,7 +209,7 @@ const MobileScanPage: React.FC = () => {
         sx={{
           '& .MuiTab-root': {
             minHeight: 44,
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
           },
         }}
       >
@@ -312,18 +312,12 @@ const MobileScanPage: React.FC = () => {
                       height: 2,
                       bgcolor: 'primary.main',
                       boxShadow: `0 0 10px ${alpha(theme.palette.info.main, 0.8)}`,
-                      animation: 'scanLine 2s ease-in-out infinite',
+                      animation: 'scanLine var(--motion-scan) ease-in-out infinite',
                     }}
                     className={styles.il6}
                   />
                 )}
               </Box>
-              <style>{`
-                @keyframes scanLine {
-                  0%, 100% { top: 15%; }
-                  50% { top: 85%; }
-                }
-              `}</style>
             </Box>
             {scanResult && (
               <Box

@@ -9,7 +9,7 @@
  */
 import { useTheme } from '@mui/material';
 import styles from './MarkdownPreview.module.css';
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import React, { Suspense, lazy, useEffect, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -159,7 +159,7 @@ export default function MarkdownPreview({ content }: MarkdownPreviewProps) {
           h2: ({ children }) => (
             <h2
               style={{
-                fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+                fontSize: designTokens.typography.fontSize['2xl'],
                 fontWeight: 600,
                 margin: '1.25rem 0 0.75rem',
                 borderBottom: '1px solid var(--divider)',
@@ -172,7 +172,7 @@ export default function MarkdownPreview({ content }: MarkdownPreviewProps) {
           h3: ({ children }) => (
             <h3
               style={{
-                fontSize: designTokens.typography.fontSize.scale['1.25rem'],
+                fontSize: designTokens.typography.fontSize.xl,
                 fontWeight: 600,
                 margin: '1rem 0 0.5rem',
               }}
@@ -192,7 +192,9 @@ export default function MarkdownPreview({ content }: MarkdownPreviewProps) {
           ),
           li: ({ children }) => <li style={{ margin: 'var(--space-1) 0' }}>{children}</li>,
           p: ({ children }) => (
-            <p style={{ margin: 'var(--space-3) 0', lineHeight: '1.8' }}>{children}</p>
+            <p style={{ margin: 'var(--space-3) 0', lineHeight: LINE_HEIGHT.reading }}>
+              {children}
+            </p>
           ),
           a: ({ href, children }) => (
             <a

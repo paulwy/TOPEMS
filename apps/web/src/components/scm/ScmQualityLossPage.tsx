@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next';
 
 import { scmApi } from '@/api/scm';
 import type { QualityLossOverview } from '@/api/scm/qualityLoss';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 const num = (v: number) => formatQuantity(v);
 
@@ -67,7 +68,7 @@ const Stat: React.FC<{ label: string; value: string; hint?: string; tone?: strin
     <Typography
       variant='h6'
       color={tone || 'text.primary'}
-      sx={{ lineHeight: 1.2 }}
+      sx={{ lineHeight: LINE_HEIGHT.tight }}
     >
       {value}
     </Typography>

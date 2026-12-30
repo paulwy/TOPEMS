@@ -85,7 +85,7 @@ export const StatCardComponent: React.FC<StatCardType & { loading?: boolean }> =
       sx={{
         borderRadius: 'var(--radius-md, 8px)',
         cursor: onClick ? 'pointer' : 'default',
-        transition: 'transform 0.2s, box-shadow 0.2s',
+        transition: 'transform var(--duration-normal), box-shadow var(--duration-normal)',
         '&:hover': onClick
           ? { transform: 'translateY(-2px)', boxShadow: 'var(--elevation-card-hover)' }
           : {},
@@ -223,7 +223,7 @@ export const StatCardComponent: React.FC<StatCardType & { loading?: boolean }> =
                           ...(customGradient
                             ? { background: customGradient, bgcolor: 'unset' }
                             : {}),
-                          transition: 'width 0.3s ease',
+                          transition: 'width var(--duration-slow) ease',
                         }}
                       />
                     </Box>

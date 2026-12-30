@@ -6,7 +6,10 @@
  * 支持两种使用模式：
  * - 'center'：报表中心仪表盘模式（统计头 + 选项卡 + 搜索过滤栏 + 内容区）
  * - 'viewer'：报表查看器模式（操作工具栏 + 参数过滤区 + 渲染内容区 + 底部分页）
- * - 也提供 children 透传模式，当页面结构特殊时仅用外壳 PageContainer。
+ * - `children` 可以与结构化插槽共存：children 作为页面自定义头部渲染在最前
+ *   （报表中心的标题/操作按钮就属于这一层），结构化插槽随后依次渲染。
+ *   旧实现一旦收到 children 就走「仅外壳」分支、静默丢弃 statsHeader / filterBar /
+ *   tabs / content，报表中心因此只渲染出标题与「生成报表」按钮，列表与统计全部消失。
  *
  * 全部使用 designTokens，不硬编码 px/rem。
  */
@@ -48,7 +51,11 @@ export interface ReportViewerTemplateProps {
   error?: string | null;
   /** 错误时的重试按钮（viewer/center 返回或重试） */
   errorAction?: React.ReactNode;
-  /** children 透传模式：页面结构特殊时使用，仅保留外壳 + 加载错误统一处理 */
+  /**
+   * 页面自定义头部（渲染在结构化插槽之前）。
+   * 与 statsHeader / filterBar / tabs / content 共存，不会被丢弃；
+   * 只传 children 时等价于「仅外壳 + children」。
+   */
   children?: React.ReactNode;
   /** PageContainer 额外属性透传 */
   pageContainerProps?: Partial<Omit<React.ComponentProps<typeof PageContainer>, 'children'>>;
@@ -141,19 +148,6 @@ export const ReportViewerTemplate: React.FC<ReportViewerTemplateProps> = ({
     );
   }
 
-  // children 透传模式
-  if (children) {
-    return (
-      <PageContainer
-        title={title}
-        subtitle={subtitle}
-        {...pageContainerProps}
-      >
-        {children}
-      </PageContainer>
-    );
-  }
-
   // 结构化模式（center 或 viewer）
   return (
     <PageContainer
@@ -168,6 +162,9 @@ export const ReportViewerTemplate: React.FC<ReportViewerTemplateProps> = ({
           gap: designTokens.spacing.lg,
         }}
       >
+        {/* 页面自定义头部（报表中心标题/操作按钮等），与下方插槽共存而非互斥 */}
+        {children && <Box>{children}</Box>}
+
         {/* mode=viewer: 顶部操作工具栏（返回 + 标题 + 下载/打印） */}
         {mode === 'viewer' && toolbar && <Box>{toolbar}</Box>}
 

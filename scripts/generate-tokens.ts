@@ -123,7 +123,11 @@ for (const [key, value] of Object.entries(surface)) {
 cssVars.push('');
 cssVars.push('  /* ===== Typography ===== */');
 cssVars.push(`  --font-sans: ${designTokens.typography.fontFamily};`);
-cssVars.push(`  --font-mono: ${designTokens.typography.fontMono};`);
+if (designTokens.typography.fontMono) {
+  cssVars.push(`  --font-mono: ${designTokens.typography.fontMono};`);
+}
+// 缺失的令牌一律跳过：以前这里直接插值，缺键会生成字面量 "undefined"，
+// 引用方拿到的是无效声明（第 39 轮 --font-mono 就踩过）。
 for (const [key, value] of Object.entries(designTokens.typography.fontSize)) {
   if (typeof value === 'string' && !key.includes('.')) {
     cssVars.push(`  --font-size-${toKebab(key)}: ${value};`);
@@ -165,6 +169,12 @@ cssVars.push('');
 cssVars.push('  /* ===== Motion ===== */');
 for (const [key, value] of Object.entries(designTokens.motion.duration)) {
   cssVars.push(`  --duration-${toKebab(key)}: ${value};`);
+}
+// 动画循环节奏（第 35 轮单列，第 39 轮并入令牌）：与 --duration-* 不是一套刻度
+cssVars.push('');
+cssVars.push('  /* animation loop cadence: not the same scale as --duration-* (round 35) */');
+for (const [key, value] of Object.entries(designTokens.motion.loop)) {
+  cssVars.push(`  --motion-${toKebab(key)}: ${value};`);
 }
 for (const [key, value] of Object.entries(designTokens.motion.easing)) {
   cssVars.push(`  --easing-${toKebab(key)}: ${value};`);

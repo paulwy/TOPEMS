@@ -61,7 +61,7 @@ export const DashboardQuickActions: React.FC<DashboardQuickActionsProps> = ({
               padding: 2,
               borderRadius: 'var(--radius-lg, 12px)',
               backgroundColor: action.bgColor,
-              transition: 'all 0.3s ease',
+              transition: 'all var(--duration-slow) ease',
               '&:hover': {
                 backgroundColor: action.hoverColor,
                 boxShadow: `0 8px 24px ${designTokens.colors.action.selected}`,
@@ -81,7 +81,7 @@ export const DashboardQuickActions: React.FC<DashboardQuickActionsProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                transition: 'backgroundColor 0.3s ease',
+                transition: 'backgroundColor var(--duration-slow) ease',
                 '&:hover': {
                   backgroundColor: 'background.paper',
                 },
@@ -92,10 +92,10 @@ export const DashboardQuickActions: React.FC<DashboardQuickActionsProps> = ({
             </Box>
             <Typography
               sx={{
-                fontSize: 12,
+                fontSize: designTokens.typography.fontSize.xs,
                 fontWeight: 500,
                 color: action.color,
-                transition: 'color 0.3s ease',
+                transition: 'color var(--duration-slow) ease',
               }}
             >
               {action.label}

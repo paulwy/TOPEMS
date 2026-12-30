@@ -144,9 +144,12 @@ export const BusinessModuleSelector: React.FC<BusinessModuleSelectorProps> = ({
             key={mod.id}
           >
             <Paper
-              elevation={selectedModule === mod.id ? 3 : 1}
               onClick={() => onSelect?.(mod.id)}
               sx={{
+                boxShadow:
+                  selectedModule === mod.id
+                    ? 'var(--elevation-card)'
+                    : 'var(--elevation-card-flat)',
                 p: 1.5,
                 cursor: 'pointer',
                 border: 2,
@@ -158,7 +161,7 @@ export const BusinessModuleSelector: React.FC<BusinessModuleSelectorProps> = ({
                   selectedModule === mod.id
                     ? `${resolveModuleColor(mod.colorKey, theme)}08`
                     : 'background.paper',
-                transition: 'all 0.2s ease',
+                transition: 'all var(--duration-normal) ease',
                 '&:hover': {
                   borderColor: resolveModuleColor(mod.colorKey, theme),
                   bgcolor: `${resolveModuleColor(mod.colorKey, theme)}05`,

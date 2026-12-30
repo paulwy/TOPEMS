@@ -42,6 +42,7 @@ import { PLUGIN_PATHS } from '@/module-configs/plugin/config';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 const PluginDetailPage: React.FC = () => {
   const { t } = useTranslation();
@@ -268,7 +269,7 @@ const PluginDetailPage: React.FC = () => {
       </Typography>
       <Typography
         variant='body1'
-        sx={{ mb: 4, lineHeight: 1.8 }}
+        sx={{ mb: 4, lineHeight: LINE_HEIGHT.reading }}
       >
         {plugin.description}
       </Typography>
@@ -450,7 +451,13 @@ const PluginDetailPage: React.FC = () => {
               disabled={rating === 0 || submitReviewMutation.isPending}
               startIcon={
                 submitReviewMutation.isPending ? (
-                  <Loader2 sx={{ width: 18, height: 18, animation: 'spin 1s linear infinite' }} />
+                  <Loader2
+                    sx={{
+                      width: 18,
+                      height: 18,
+                      animation: 'spin var(--motion-spin) linear infinite',
+                    }}
+                  />
                 ) : (
                   <Send sx={{ width: 18, height: 18 }} />
                 )
@@ -608,7 +615,13 @@ const PluginDetailPage: React.FC = () => {
               installed ? (
                 <CheckCircle sx={{ width: 20, height: 20 }} />
               ) : isInstalling ? (
-                <Loader2 sx={{ width: 20, height: 20, animation: 'spin 1s linear infinite' }} />
+                <Loader2
+                  sx={{
+                    width: 20,
+                    height: 20,
+                    animation: 'spin var(--motion-spin) linear infinite',
+                  }}
+                />
               ) : (
                 <ShoppingCart sx={{ width: 20, height: 20 }} />
               )
@@ -713,7 +726,7 @@ const PluginDetailPage: React.FC = () => {
                       height: '100%',
                       bgcolor: 'warning.main',
                       borderRadius: 'var(--radius-xl, 16px)',
-                      transition: 'width 0.3s ease',
+                      transition: 'width var(--duration-slow) ease',
                     }}
                   />
                 </Box>
@@ -791,7 +804,9 @@ const PluginDetailPage: React.FC = () => {
           icon: installed ? (
             <CheckCircle sx={{ width: 20, height: 20 }} />
           ) : isInstalling ? (
-            <Loader2 sx={{ width: 20, height: 20, animation: 'spin 1s linear infinite' }} />
+            <Loader2
+              sx={{ width: 20, height: 20, animation: 'spin var(--motion-spin) linear infinite' }}
+            />
           ) : (
             <ShoppingCart sx={{ width: 20, height: 20 }} />
           ),

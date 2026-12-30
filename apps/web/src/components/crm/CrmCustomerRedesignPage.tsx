@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useEffect, useMemo } from 'react';
 import styles from './CrmCustomerRedesignPage.module.css';
 import { useTranslation } from 'react-i18next';
@@ -42,20 +43,20 @@ const QUERY_KEY = ['crm', 'customers'];
 
 // 详情/卡片重复样式（等价抽取，值不变）
 const detailLabel: React.CSSProperties = {
-  fontSize: 'var(--text-xs)',
+  fontSize: 'var(--type-xs)',
   color: 'var(--text-secondary)',
 };
 const cellSub: React.CSSProperties = {
-  fontSize: 'var(--text-xs)',
+  fontSize: 'var(--type-xs)',
   color: 'var(--text-tertiary)',
 };
 const detailValue: React.CSSProperties = {
-  fontSize: 'var(--text-sm)',
-  fontWeight: 'var(--font-medium)',
+  fontSize: 'var(--type-sm)',
+  fontWeight: 'var(--font-weight-medium)',
 };
 const heroValue: React.CSSProperties = {
-  fontSize: 'var(--text-lg)',
-  fontWeight: 'var(--font-bold)',
+  fontSize: 'var(--type-lg)',
+  fontWeight: 'var(--font-weight-bold)',
 };
 const rowGap2: React.CSSProperties = { display: 'flex', gap: 'var(--space-2)' };
 const colGap4: React.CSSProperties = {
@@ -71,7 +72,7 @@ const gridTwoCol: React.CSSProperties = {
 const sectionTitle: React.CSSProperties = {
   display: 'block',
   marginBottom: 4,
-  fontSize: 13,
+  fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
   fontWeight: 500,
 };
 

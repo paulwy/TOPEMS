@@ -267,7 +267,7 @@ export const TimelinePageTemplate: React.FC<TimelinePageTemplateProps> = ({
                   borderRadius: 'var(--radius-md, 8px)',
                   border: '1px solid',
                   borderColor: theme.palette.divider,
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                   outline: 'none',
                 } as React.CSSProperties
               }

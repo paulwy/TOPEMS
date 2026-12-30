@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import styles from './MaterialRequirementPage.module.css';
 import { Box, Typography, InputLabel, useTheme } from '@mui/material';
@@ -27,7 +28,9 @@ const MaterialRequirementPage: React.FC = () => {
           }}
         >
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_requirement_page.k0')}
             </InputLabel>
             <Box
@@ -38,61 +41,81 @@ const MaterialRequirementPage: React.FC = () => {
             </Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_requirement_page.k1')}
             </InputLabel>
             <Box component='span'>{req.order_number || '-'}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_requirement_page.k2')}
             </InputLabel>
             <Box component='span'>{req.product_code}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_requirement_page.k3')}
             </InputLabel>
             <Box component='span'>{req.product_name}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_requirement_page.k4')}
             </InputLabel>
             <Box component='span'>{req.material_code}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_requirement_page.k5')}
             </InputLabel>
             <Box component='span'>{req.material_name}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_requirement_page.k6')}
             </InputLabel>
             <Box component='span'>{req.specification || '-'}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_requirement_page.k7')}
             </InputLabel>
             <Box component='span'>{req.unit || '-'}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_requirement_page.k8')}
             </InputLabel>
             <Box component='span'>{req.required_quantity}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_requirement_page.k9')}
             </InputLabel>
             <Box component='span'>{req.available_quantity || 0}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_requirement_page.k10')}
             </InputLabel>
             <Box
@@ -106,7 +129,9 @@ const MaterialRequirementPage: React.FC = () => {
             </Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_requirement_page.k11')}
             </InputLabel>
             <Box component='span'>
@@ -114,37 +139,49 @@ const MaterialRequirementPage: React.FC = () => {
             </Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_requirement_page.k12')}
             </InputLabel>
             <Box component='span'>{req.priority || '-'}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_requirement_page.k13')}
             </InputLabel>
             <Box component='span'>{req.status}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_requirement_page.k14')}
             </InputLabel>
             <Box component='span'>{req.source_type || '-'}</Box>
           </Box>
           <Box sx={{ gridColumn: '1 / -1' }}>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_requirement_page.k15')}
             </InputLabel>
             <Box component='span'>{req.remark || '-'}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_requirement_page.k16')}
             </InputLabel>
             <Box component='span'>{new Date(req.created_at).toLocaleString('zh-CN')}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_requirement_page.k17')}
             </InputLabel>
             <Box component='span'>{new Date(req.updated_at).toLocaleString('zh-CN')}</Box>

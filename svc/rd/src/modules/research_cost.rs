@@ -4,6 +4,7 @@ use axum::{
     Json, Router,
 };
 use chrono::{DateTime, Utc};
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, Row};
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
@@ -18,7 +19,7 @@ pub struct ResearchCost {
     pub project_id: Uuid,
     pub category: String,
     pub sub_category: Option<String>,
-    pub amount: f64,
+    pub amount: Decimal,
     pub currency: String,
     pub description: Option<String>,
     pub cost_date: DateTime<Utc>,
@@ -36,7 +37,8 @@ pub struct CreateResearchCostRequest {
     pub project_id: Uuid,
     pub category: String,
     pub sub_category: String,
-    pub amount: f64,
+    #[serde(deserialize_with = "crate::models::money_helpers::deserialize_required")]
+    pub amount: Decimal,
     pub currency: Option<String>,
     pub description: Option<String>,
     pub cost_date: Option<String>,
@@ -50,7 +52,11 @@ pub struct CreateResearchCostRequest {
 pub struct UpdateResearchCostRequest {
     pub category: Option<String>,
     pub sub_category: Option<String>,
-    pub amount: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "crate::models::money_helpers::deserialize_option"
+    )]
+    pub amount: Option<Decimal>,
     pub currency: Option<String>,
     pub description: Option<String>,
     pub cost_date: Option<String>,
@@ -149,7 +155,7 @@ pub async fn list_costs(
 
     let mut query = String::from(
         r#"
-        SELECT id, project_id, category, sub_category, amount::float8 AS amount, currency,
+        SELECT id, project_id, category, sub_category, amount, currency,
                description, cost_date, payer, payment_method, receipt_no,
                status, created_by, created_at, updated_at
         FROM rs.research_costs
@@ -278,7 +284,7 @@ pub async fn create_cost(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if req.amount <= 0.0 {
+    if req.amount <= Decimal::ZERO {
         return ApiResponse::bad_request("费用金额必须大于0");
     }
 
@@ -300,7 +306,7 @@ pub async fn create_cost(
             description, cost_date, payer, payment_method, receipt_no,
             status, created_by, created_at, updated_at
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-        RETURNING id, project_id, category, sub_category, amount::float8 AS amount, currency,
+        RETURNING id, project_id, category, sub_category, amount, currency,
                   description, cost_date, payer, payment_method, receipt_no,
                   status, created_by, created_at, updated_at
         "#,
@@ -365,7 +371,7 @@ pub async fn get_cost(
     };
     let result = sqlx::query_as::<_, ResearchCost>(
         r#"
-        SELECT id, project_id, category, sub_category, amount::float8 AS amount, currency,
+        SELECT id, project_id, category, sub_category, amount, currency,
                description, cost_date, payer, payment_method, receipt_no,
                status, created_by, created_at, updated_at
         FROM rs.research_costs WHERE id = $1
@@ -409,7 +415,7 @@ pub async fn update_cost(
     };
     let existing = sqlx::query_as::<_, ResearchCost>(
         r#"
-        SELECT id, project_id, category, sub_category, amount::float8 AS amount, currency,
+        SELECT id, project_id, category, sub_category, amount, currency,
                description, cost_date, payer, payment_method, receipt_no,
                status, created_by, created_at, updated_at
         FROM rs.research_costs WHERE id = $1
@@ -454,7 +460,7 @@ pub async fn update_cost(
             description = $6, cost_date = $7, payer = $8, payment_method = $9,
             receipt_no = $10, status = $11, updated_at = $12
         WHERE id = $1
-        RETURNING id, project_id, category, sub_category, amount::float8 AS amount, currency,
+        RETURNING id, project_id, category, sub_category, amount, currency,
                   description, cost_date, payer, payment_method, receipt_no,
                   status, created_by, created_at, updated_at
         "#,
@@ -561,7 +567,7 @@ pub async fn list_costs_by_project(
     };
     let result = sqlx::query_as::<_, ResearchCost>(
         r#"
-        SELECT id, project_id, category, sub_category, amount::float8 AS amount, currency,
+        SELECT id, project_id, category, sub_category, amount, currency,
                description, cost_date, payer, payment_method, receipt_no,
                status, created_by, created_at, updated_at
         FROM rs.research_costs
@@ -611,7 +617,7 @@ pub async fn get_cost_statistics(
         r#"
         SELECT 
             category,
-            SUM(amount::float8) as total_amount,
+            SUM(amount) as total_amount,
             COUNT(*) as count
         FROM rs.research_costs
         WHERE 1=1
@@ -644,12 +650,12 @@ pub async fn get_cost_statistics(
     match result {
         Ok(rows) => {
             let mut statistics = Vec::new();
-            let mut total_amount = 0.0;
+            let mut total_amount = Decimal::ZERO;
             let mut total_count = 0;
 
             for row in rows {
                 let category: String = row.get(0);
-                let amount: f64 = row.get(1);
+                let amount: Decimal = row.get(1);
                 let count: i64 = row.get(2);
 
                 total_amount += amount;

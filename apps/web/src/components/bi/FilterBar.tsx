@@ -167,7 +167,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
               size={18}
               style={{
                 transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                transition: 'transform 0.3s',
+                transition: 'transform var(--duration-slow)',
               }}
             />
           </IconButton>

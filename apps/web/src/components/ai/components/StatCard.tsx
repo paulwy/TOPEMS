@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import { Paper, Box, Typography, Chip } from '@mui/material';
 import type { StatCardData } from '../hooks/UseAiDashboard';
@@ -29,7 +30,7 @@ export const StatCard: React.FC<StatCardData> = ({
         p: 3,
         borderRadius: 'var(--radius-md, 8px)',
         cursor: onClick ? 'pointer' : 'default',
-        transition: 'all 0.2s',
+        transition: 'all var(--duration-normal)',
         '&:hover': onClick
           ? { boxShadow: 'var(--elevation-card-hover)', borderColor: colors.border }
           : {},
@@ -59,7 +60,7 @@ export const StatCard: React.FC<StatCardData> = ({
           label={`${isPositive ? '+' : ''}${change}%`}
           size='small'
           color={isPositive ? 'success' : 'error'}
-          sx={{ fontSize: 11 }}
+          sx={{ fontSize: 'var(--type-xs)' }}
         />
       </Box>
       <Typography

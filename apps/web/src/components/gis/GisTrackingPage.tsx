@@ -605,7 +605,7 @@ export const GisTrackingPage: React.FC = () => {
                         sx={{
                           fontWeight: 500,
                           fontFamily: 'monospace',
-                          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                          fontSize: designTokens.typography.fontSize.sm,
                         }}
                       >
                         {selectedDeviceData.latitude.toFixed(4)},{' '}
