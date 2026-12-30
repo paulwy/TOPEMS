@@ -184,6 +184,33 @@ pub async fn list_serial_numbers(
     }
 }
 
+/// 写入前的仓库归属校验：返回不属于当前租户（或已删除/不存在）的 warehouse_id。
+///
+/// `wms.serial_numbers.warehouse_id` 是非空 uuid 但表上没有外键，写入口必须自己拦，
+/// 否则可以挂到不存在的仓库或他租户的仓库上。单条 / 更新 / 批量三个入口共用本函数，
+/// 批量只查一次，避免逐条 N 次往返。
+async fn missing_warehouses(
+    txn: &mut sqlx::PgConnection,
+    warehouse_ids: &[Uuid],
+    tenant_id: Uuid,
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    let mut ids: Vec<Uuid> = warehouse_ids.to_vec();
+    ids.sort();
+    ids.dedup();
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let found: Vec<Uuid> = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+        "wms",
+        "SELECT id FROM wms.warehouses WHERE id = ANY($1::uuid[]) AND tenant_id = $2::uuid AND deleted_at IS NULL"
+    ))
+    .bind(&ids)
+    .bind(tenant_id)
+    .fetch_all(&mut *txn)
+    .await?;
+    Ok(ids.into_iter().filter(|id| !found.contains(id)).collect())
+}
+
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:serial_number:create"])),
@@ -220,17 +247,9 @@ pub async fn create_serial_number(
     };
     // wms.serial_numbers.warehouse_id 是非空 uuid 但表上没有外键，
     // 之前可以挂到不存在的仓库或他租户的仓库上。
-    let warehouse_existed = sqlx::query_scalar::<_, i32>(only_own_schema_query!(
-        "wms",
-        "SELECT 1 FROM wms.warehouses WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
-    ))
-    .bind(req.warehouse_id)
-    .bind(tenant_id)
-    .fetch_optional(&mut **txn)
-    .await;
-    match warehouse_existed {
-        Ok(Some(_)) => {}
-        Ok(None) => return ApiResponse::bad_request("仓库不存在或不属于当前租户"),
+    match missing_warehouses(&mut **txn, &[req.warehouse_id], tenant_id).await {
+        Ok(missing) if missing.is_empty() => {}
+        Ok(_) => return ApiResponse::bad_request("仓库不存在或不属于当前租户"),
         Err(e) => {
             tracing::error!("校验序列号仓库失败: {}", e);
             return ApiResponse::from(TopemsError::Internal("创建序列号失败".to_string()));
@@ -351,6 +370,25 @@ pub async fn bulk_create_serial_numbers(
             MAX_BULK_SERIALS,
             req.len()
         ));
+    }
+
+    // 与单条创建同口径：先一次性核对所有目标仓库都在当前租户且未删除。
+    // 原实现只在单条 / 更新入口校验仓库归属，批量入口可把序列号写到不存在或他租户的仓库。
+    let warehouse_ids: Vec<Uuid> = req.iter().map(|item| item.warehouse_id).collect();
+    match missing_warehouses(&mut **txn, &warehouse_ids, tenant_id).await {
+        Ok(missing) if missing.is_empty() => {}
+        Ok(missing) => {
+            let listed = missing
+                .iter()
+                .map(|id| id.to_string())
+                .collect::<Vec<_>>()
+                .join(", ");
+            return ApiResponse::bad_request(&format!("仓库不存在或不属于当前租户：{listed}"));
+        }
+        Err(e) => {
+            tracing::error!("校验序列号仓库失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("批量创建序列号失败".to_string()));
+        }
     }
 
     // 先全量校验质量状态，避免第一条写入成功后因后续非法值留下部分结果。
