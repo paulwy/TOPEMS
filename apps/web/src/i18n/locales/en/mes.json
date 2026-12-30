@@ -1589,7 +1589,7 @@
   "mes.production_cost_page.b374_avg_unit": "Average Unit Cost",
   "mes.production_cost_page.b374_forecast_unavailable": "Cost forecast depends on backend forecast logic; only measured bucket data is shown",
   "mes.production_cost_page.b374_gaps_title": "Data gaps: no data for the following metrics",
-  "mes.production_cost_page.b374_sub": "Item",
+  "mes.production_cost_page.b374_sub": "Sub-item",
   "mes.production_cost_page.b374_desc": "Description",
   "mes.production_cost_page.b374_qty": "Quantity",
   "mes.production_cost_page.b374_price": "Unit Price",

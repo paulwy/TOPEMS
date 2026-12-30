@@ -409,6 +409,6 @@
   "notification.notification_list_page.starred_removed": "Removed important mark",
   "notification.notification_list_page.star_toggle_failed": "Failed to update important mark",
   "notification.notification_list_page.star_toggle_failed_fallback": "Failed to update important mark, please retry",
-  "notification.notification_list_page.k12": "Success",
+  "notification.notification_list_page.k12": "Operation succeeded",
   "notification.notification_archive_page.k29": "Archive Notification"
 }
