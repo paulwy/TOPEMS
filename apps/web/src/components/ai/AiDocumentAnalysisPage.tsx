@@ -43,6 +43,7 @@ import { designTokens } from '@/theme/tokens';
 import i18n from '@/i18n';
 import { aiApi, type Document } from '@/api/ai';
 import { formatDate } from '@/utils/date';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 type AnalysisTab = 'summary' | 'translate' | 'qa' | 'extract' | 'ocr';
 
@@ -639,7 +640,7 @@ export const AiDocumentAnalysisPage: React.FC = () => {
                     >
                       <Typography
                         variant='body1'
-                        sx={{ lineHeight: 1.8, whiteSpace: 'pre-wrap' }}
+                        sx={{ lineHeight: LINE_HEIGHT.reading, whiteSpace: 'pre-wrap' }}
                       >
                         {summary}
                       </Typography>
@@ -768,7 +769,7 @@ export const AiDocumentAnalysisPage: React.FC = () => {
                         </Box>
                         <Typography
                           variant='body1'
-                          sx={{ lineHeight: 1.8 }}
+                          sx={{ lineHeight: LINE_HEIGHT.reading }}
                         >
                           {translatedText}
                         </Typography>
