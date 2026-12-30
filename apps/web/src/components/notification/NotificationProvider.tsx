@@ -1,4 +1,4 @@
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import css from './NotificationProvider.module.css';
 import i18n from '@/i18n';
 
@@ -145,7 +145,7 @@ const Toast = ({ id, title, message, type, duration, action, removeNotification 
             fontSize: '14px',
             margin: title ? '4px 0 0' : 0,
             color: styles.messageColor,
-            lineHeight: 1.5,
+            lineHeight: LINE_HEIGHT.normal,
           }}
         >
           {message}

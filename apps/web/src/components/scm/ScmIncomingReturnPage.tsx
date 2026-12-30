@@ -38,6 +38,7 @@ import type {
 } from '@/api/scm';
 import { useNotificationStore } from '@/store/notificationStore';
 import i18n from '@/i18n';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 type ReturnRow = ReturnOrder & { followup_label?: string };
 
@@ -134,7 +135,7 @@ const StatCard: React.FC<{ label: string; value: string; hint?: string; color?: 
     <Typography
       variant='h6'
       color={color || 'text.primary'}
-      sx={{ lineHeight: 1.2 }}
+      sx={{ lineHeight: LINE_HEIGHT.tight }}
     >
       {value}
     </Typography>

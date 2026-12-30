@@ -39,7 +39,7 @@ import {
 } from 'lucide-react';
 import { useTouchFeedback } from '@/hooks/useTouchFeedback';
 import { useCountUp, countUpEasings } from '@/hooks/useCountUp';
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 
 // ============ 类型定义 ============
 
@@ -545,7 +545,7 @@ export const StatCardBase: React.FC<StatCardBaseProps> = ({
                   fontWeight: 800,
                   color: 'text.primary',
                   fontSize: designTokens.typography.fontSize.scale['2rem'],
-                  lineHeight: 1.2,
+                  lineHeight: LINE_HEIGHT.tight,
                 }}
               >
                 {displayValue}

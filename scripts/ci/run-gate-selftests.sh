@@ -123,6 +123,7 @@ run "零租户写入源" node scripts/ci/check-tenant-write-sources.cjs --selfte
 run "池直连+系统身份" python3 scripts/ci/check-pool-direct-system-scope.py --selftest
 run "依赖审计" node scripts/ci/check-dependency-audit.cjs --selftest
 run "OpenAPI 覆盖率" node scripts/ci/check-openapi-coverage.cjs --selftest
+run "utoipa 请求体声明" node scripts/ci/check-openapi-request-body.mjs --selftest
 run "RLS 策略形态" bash scripts/ci/check-rls-policy-shape.sh --selftest
 # RLS 策略快照契约：判据是逐字比对，漏掉策略的任一字段就等于「策略被放宽也放行」。
 run "RLS 策略快照契约（逐字/双向/对称）" node scripts/ci/check-rls-policy-snapshot.mjs --selftest
@@ -220,6 +221,11 @@ run "pnpm store 自愈（坏 store 重试一次 / 业务红不重试）" bash sc
 # 前端契约尺子：它的三层判据（路径归一 / 命名空间解析 / 台账失效）错了都不会报错，
 # 只会「一条都不缺」地放行，必须自证。
 run "前端调用 ↔ OpenAPI 对账尺子" node scripts/ci/api-contract.mjs --selftest
+
+# 命名空间尺子：判据错了只会「全部放行」，所以四种夹具态（存在 / 整组缺失 / 扁平键首段 /
+# 无点号不判）必须自证。
+run "i18n 顶层命名空间引用" node scripts/ci/check-i18n-namespace-refs.mjs --selftest
+run "i18n 引用键逐条存在性" node scripts/ci/check-i18n-referenced-keys.mjs --selftest
 # 行尾门禁：--staged 必须按索引 blob 判定（autocrlf 下「索引 LF / 工作区 CRLF」不得误判），
 # 策略与 .gitattributes 必须一致。两条都是「静默放行」高发点，夹具进 CI 才作数。
 run "行尾策略与索引语义（索引/工作区分开判）" node scripts/ci/check-eol.mjs --selftest

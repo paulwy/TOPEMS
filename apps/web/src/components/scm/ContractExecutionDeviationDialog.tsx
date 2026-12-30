@@ -29,6 +29,7 @@ import { contractExecutionDeviationApi } from '@/api/scm/contractExecutionDeviat
 import type { DeviationBoard, DeviationRow } from '@/api/scm/contractExecutionDeviation';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { lineClampSx } from '../sharedSx';
 
 interface ContractExecutionDeviationDialogProps {
   open: boolean;
@@ -413,13 +414,7 @@ export default function ContractExecutionDeviationDialog({
                               : 'text.secondary'
                         }
                         title={row.hint}
-                        sx={{
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
-                          lineHeight: 1.4,
-                        }}
+                        sx={lineClampSx(2)}
                       >
                         {row.hint}
                       </Typography>
