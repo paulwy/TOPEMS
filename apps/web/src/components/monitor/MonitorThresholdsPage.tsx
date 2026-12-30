@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Box, Typography, Chip } from '@mui/material';
 import { PageContainer } from '@/components/common';
@@ -147,7 +148,7 @@ const MonitorThresholdsPage: React.FC = () => {
                     color='warning'
                     variant='outlined'
                     label={i18n.t('monitor.threshold.k23')}
-                    sx={{ height: 20, fontSize: 11 }}
+                    sx={{ height: 20, fontSize: 'var(--type-xs)' }}
                   />
                 )}
               </Box>

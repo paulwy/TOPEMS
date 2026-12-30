@@ -113,7 +113,8 @@ npx tsx scripts/generate-tokens.ts
 | 表面层 `--surface-*`、渐变色块前景 `--surface-on-accent` / `--text-on-accent-muted` | `theme/semantic-surfaces.css` |
 | 主题翻转色：`--bg-primary/-elevated`、`--text-primary/-secondary/-tertiary/-disabled/-inverse`、`--border-default/-active`、`--divider`、`--success/-warning/-error/-info-text`、`--*-500`、`--accent-*` 别名 | 同上（本轮从 redesign-tokens 迁入） |
 | 阴影：`--elevation-card/-card-hover/-card-flat/-control/-control-hover/-dropdown/-panel/-tooltip/-drawer/-dialog/-command-palette/-xs..3xl/-float/-inner/-glow`、`--shadow-side/-topbar`；`--shadow-sm..xl` 由 `generated-tokens.css` 转发 `--elevation-*` | 同上 / 入口生成文件 |
-| 字体：`--type-xs..4xl`、`--font-ui/-brand/-normal/-medium/-semibold/-bold`、`--leading-none/-tight`、`--tracking-tight/-wide/-wider` | 同上 |
+| 字体：`--type-xs..4xl`、`--font-ui/-brand`、`--leading-none/-tight`、`--tracking-tight/-wide/-wider` | 同上 |
+| 字族与字重：`--font-sans/-mono`、`--font-weight-light..extrabold`（六档 300–800） | `theme/generated-tokens.css`（由 `packages/tokens/src/tokens.ts` 生成，第 39 轮起字重唯一来源） |
 | 布局与层级：`--topbar-height`、`--siderail-width/-expanded-width`、`--z-modal-backdrop`、`--z-toast`、`--layout-*` | 同上 |
 | 色阶扩展：`--amber-50/100/200/300/800/900`、`--cyan-100/200/300/800/900`、`--bg-secondary`、`--border-hover`、`--glow-amber/-cyan*`、间距/圆角/动效/`--z-*` | `theme/redesign-tokens.css`（只有 redesign 页面用得到） |
 
@@ -171,6 +172,9 @@ npx tsx scripts/generate-tokens.ts
    `-card-flat`。判据只认能静态读出的数字字面量（含三元式/逻辑式任一支），变量透传不报；
    正反例固定在 `apps/web/src/__tests__/eslintRuleNoNumericElevation.test.ts`（RuleTester，5 正 6 反）。
 5. `topems-design/no-rem-keyed-font-size`：禁止用 `fontSize.scale['<刻度内 rem>']` 取字号。
+   （2026-12-29 第 37 轮补：`topems-design/no-rem-font-size-literal` 禁止 `fontSize: '<n>rem'` 字面量；
+   `packages/tokens/src/tokens.ts` 的 `FONT_SIZE` 是唯一允许写字面量的地方，且 `scale` 键已收紧为 `as const`。）（2026-12-29 第 38 轮再补：`topems-design/no-numeric-font-size` 禁 `sx` / `style` 里的等值 px 数字，
+recharts 的 `tick` / `label` 与无档细值放行。）
    字号在仓库里原来有四层写法并存：语义键 `designTokens.typography.fontSize.xs|sm|…`（22 处）、
    兼容桶 `fontSize.scale['0.875rem']`（**626 处**，第 30 轮前是事实标准）、CSS 紧凑刻度
    `var(--type-xs..4xl)`（279 处，只给 redesign 页面的 CSS module 用，刻度为 11/12/14/16/18/20/24/32/48，
@@ -309,6 +313,31 @@ TS/JS 3、文档 14），颜色侧一处未动，`semantic-surfaces.css` 的字�
 注入一处 `var(--text-xs)` 实测判红、恢复后归零。**可见变化为零**（纯改名）。两套刻度的同名不同值
 （`--type-sm` 12px 与 `--font-size-sm` 14px、`base` 14 vs 16、`xs` 11 vs 12、`3xl` 32 vs 30、
 `4xl` 48 vs 36）本轮不合并，单独留作候选。
+
+**2026-12-29 第五轮收口（字号的「第二份字面量」）**：`h1..overline` 十一个 MUI 变体在
+`packages/tokens/src/tokens.ts` 里各自重写了一遍 rem 值（h1 2.5rem、h2 2rem、h3 1.5rem…），
+与 `typography.fontSize` 的语义键并行存在 —— 改一档字号要改两处，两处之间没有任何编译期联系。
+本轮把刻度提成模块级常量 `FONT_SIZE`（含 10 个语义键 + 14 个刻度外 `scale` 值），
+`fontSize: FONT_SIZE` 与 `h1: { fontSize: FONT_SIZE['5xl'] }` 同源；`scale` 去掉了
+`as Record<string, string>` 断言，键收紧为字面量，拼错键编译期报错而不是静默 `undefined`；
+删掉 `0.6875rem`（全仓 0 引用）。新增 `topems-design/no-rem-font-size-literal`（只判
+`fontSize` 属性上的静态 rem 字符串，数字 / 语义键 / `var(--type-*)` / 带插值模板放行），
+同时清掉 stories 里 7 处字面量。可见变化零（纯同一份值的引用方式变化）。
+
+**2026-12-29 第六轮收口（`sx` 里的 px 字号）**：字号还剩最后一层写法 —— `sx` / `style` 里的原始
+px 数字（`fontSize: 12`），实测 **1024 处 / 235 文件**（第 30 轮记的 835 处已过期）。其中 917 处
+/ 217 文件与令牌**等值**，本轮一次性换掉：12 → `fontSize.xs`、14 → `.sm`、16 → `.base`、
+18 → `.lg`、20 → `.xl`、24 → `['2xl']`、36 → `['4xl']`、48 → `['5xl']`、32 → `scale['2rem']`、
+13 → `scale['0.8125rem']`、11 → `var(--type-xs)`（11px 在 TS 侧没有等值键，`scale['0.6875rem']`
+已在第 37 轮删除，故走 CSS 紧凑刻度）。**可见变化为零**：逐值等值，没有一档字号动过。
+剩下 106 处数字分两类，都不是遗漏：recharts 的 `tick` / `label` 必须是 `number`（28 处，
+`tick={{ fontSize: 12 }}` 这类），以及没有对应档位的细值（10 / 15 / 22 / 26 / 28 / 40 / 64 / 9 / 12.5，
+78 处，登记在案）。新增 `topems-design/no-numeric-font-size`：只对**已有令牌等值**的数字判红
+（12/13/14/16/18/20/24/32/36/48），动作向上 6 层找 `tick` / `label` / `ticks` / `tickProps`
+（`Property` 与 JSX `JSXAttribute` 两种写法都认）后放行，细值不报。`theme.ts` 的
+`typography.fontSize: 14`（MUI 类型要求 `number`）用带原因的 `eslint-disable-next-line` 单点豁免。
+`apps/mobile`（React Native，`TextStyle.fontSize` 只吃 `number`）整体排除在本轮之外。
+反例固定在 `apps/web/src/__tests__/eslintRuleNoNumericFontSize.test.ts`（RuleTester，5 正 5 反）。
 
 ## 组件使用规范
 
@@ -621,6 +650,128 @@ CSS module 里用的是**紧凑刻度** `--type-*`（11/12/13/14/16/18/20/24/32/
 顺带修掉一处真 bug：`components/common/DataExport.tsx` 的打印模板里，`padding: designTokens.spacing.lg`、
 `background-color: grey.100`、`var(--divider)` 这几行既没有插值、打印窗口也没有应用的样式表，
 导出的预览其实是无样式裸表。已改成具体值并把该文件列入 allowedFiles（打印 HTML 必须自带具体值）。
+
+
+### 字重：`--font-weight-*` 是唯一来源
+
+`--font-*` 这个前缀在第 39 轮之前同时承担三种含义，是继 `--text-*`（第 36 轮）之后的第二处前缀歧义：
+
+| 含义 | 旧写法 | 引用 | 现状 |
+| --- | --- | --- | --- |
+| 字族 | `--font-ui` / `--font-brand` / `--font-mono` / `--font-sans` | 12 / 13 / 56 / 1 | 保留（`--font-mono` 本轮修好，见下） |
+| 字重 | `--font-normal` / `--font-medium` / `--font-semibold` / `--font-bold` | 3 / 20 / 49 / 36 = **108 处 / 49 文件** | 改名为 `--font-weight-*` |
+| 字号 | `--font-size-*` | 0 | MUI/TS 侧口径，与 CSS 的 `--type-*` 并存 |
+
+`generated-tokens.css` 一直在产出 `--font-weight-light/normal/medium/semibold/bold/extrabold`（300–800 六档），
+但业务侧 108 处引用全用的是 `semantic-surfaces.css` 里手写的旧名 —— 改名后字重回到生成链路，
+改 `typography.fontWeight` 一档全站跟随。同时 CSS 里 74 处 `font-weight: 500/600/700;`（56/17/1）也换成了
+`var(--font-weight-medium|semibold|bold)`，不再散落数字。
+
+```css
+/* ✅ 第 39 轮之后 */
+.title { font-weight: var(--font-weight-semibold); }   /* 600 */
+.body  { font-family: var(--font-mono); }              /* 字族，前缀不同义 */
+/* ❌ 旧名，topems-design/no-legacy-font-weight-var 判红 */
+.legacy { font-weight: var(--font-semibold); }
+/* ❌ 数字字面量，check-design-tokens 的 font-weight-literal 判红 */
+.legacy2 { font-weight: 600; }
+```
+
+守卫两侧各一条：TS/CSS-in-JS 侧的 `topems-design/no-legacy-font-weight-var`（扫 `Literal` 与
+`TemplateElement`，`--font-normal|medium|semibold|bold` 命中即红），CSS 侧的
+`scripts/check-design-tokens.mjs` 新增 `font-weight-literal`（`font-weight: 300|400|500|600|700|800;` 判红，
+六档与令牌逐档等值，没有「刻度外」余地）。
+
+顺带修掉一处真 bug：`scripts/generate-tokens.ts` 输出 `--font-mono` 时直接插值
+`designTokens.typography.fontMono`，而这个键此前不存在，生成结果是字面量 `--font-mono: undefined`，
+56 处 `font-family: var(--font-mono)` 拿到无效值、整条声明被浏览器丢弃（等宽字体全部回落到继承字体）。
+本轮在 `tokens.ts` 补 `typography.fontMono`（`'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo,
+Monaco, Consolas, monospace`，与 `redesign-tokens.css` 存量值一致），生成器改成「缺失令牌一律跳过」，
+不会再输出 `undefined`。（第 40 轮把 `redesign-tokens.css` 里那份重复定义也删了 —— `--font-mono`
+现在只有生成链路一个来源。）
+
+### 行高：值只有一份（`tokens.ts`），CSS 只做别名
+
+比例行高的值定义在 `packages/tokens/src/tokens.ts` 的 `typography.lineHeight`，经生成器输出成
+`--line-height-*`；CSS 语义层的 `--leading-*` 只是**别名转发**，不再有自己的数字：
+
+```css
+/* semantic-surfaces.css —— 只是转发，改值去 tokens.ts */
+--leading-none: var(--line-height-none);
+--leading-tight: var(--line-height-tight);
+--leading-snug: var(--line-height-snug);
+--leading-normal: var(--line-height-normal);
+--leading-relaxed: var(--line-height-relaxed);
+```
+
+| 名字 | 比例（`--leading-*` ≡ `--line-height-*`） | 典型用途 |
+| --- | --- | --- |
+| none | 1 | 图标行、单行数字 |
+| tight | 1.2 | 大标题（h1） |
+| snug | 1.35 | 卡片标题、表格表头 |
+| normal | 1.5 | 正文默认 |
+| relaxed | 1.65 | 长段说明、卡片描述 |
+
+尺寸型 `--line-height-xs / sm / base / lg / xl / 2xl / 3xl`（1 / 1.25 / 1.5 / 1.75 / 1.75 / 2 / 2.25 **rem**）
+是**绝对行高**，与上面的比例档用途不同，不受影响。
+
+历史上分两轮收敛：
+
+1. **第 40 轮（使用面）**：`--leading-snug / normal / relaxed` 原来只定义在懒加载的 `redesign-tokens.css`
+   （只有加载了 redesign chunk 的路由才拿得到值），迁进入口；`index.css` 唯一一处 CSS 引用 TS 比例档的
+   `var(--line-height-normal)` 改成 `var(--leading-normal)`（同为 1.5，等值）；门禁新增
+   `legacy-line-height-var`，禁止在 CSS 的 `line-height:` 里写 `var(--line-height-tight|normal|relaxed)`。
+2. **第 41 轮（值）**：`tokens.ts` 原先是 `tight 1.25 / normal 1.5 / relaxed 1.75`，其中 1.25 与 1.75
+   **全仓零界面使用**（MUI 变体 h1..overline 用的是 1.2 / 1.3 / 1.4 / 1.5 字面量，只 `relaxed` 被
+   `InteractiveCard` 的卡片描述引用）；而 CSS 语义层是 `tight 1.2 / relaxed 1.65`。本轮以
+   **「界面实际在用的值」为准**把 TS 侧校正为 `none 1 / tight 1.2 / snug 1.35 / normal 1.5 / relaxed 1.65`
+   （顺带补齐 TS 缺失的 none / snug），CSS 五行改成别名 —— 值只有一份，改动点只有一个文件。
+   **唯一的观感变化**是 `InteractiveCard` 卡片描述的行距 1.75 → 1.65（略紧一档），其余全仓等值。
+
+门禁 `legacy-line-height-var` 认「`--leading-*: var(--line-height-*)`」这一行是**定义**（`allowLineRegex`
+放行），在 `line-height:` 里直接引用 `--line-height-tight|normal|relaxed` 仍判红 —— 别名可以用，
+绕过别名直接用 TS 口径不行。
+
+**第 42 轮（标题行高）**：MUI 变体 `h1..overline` 原本各写一遍 `1.2 / 1.3 / 1.4 / 1.5`，与上面的五档没有
+编译期联系 —— 其中 `1.3`（h2）与 `1.4`（h3 / h4）连名字都没有，改一档标题行高要去 11 个变体里数哪个是 1.4。
+现在提成 `LINE_HEIGHT` 常量：
+
+| 常量键 | 值 | 用在哪 |
+| --- | --- | --- |
+| `none` / `tight` / `snug` / `normal` / `relaxed` | 1 / 1.2 / 1.35 / 1.5 / 1.65 | `typography.lineHeight` 五档（→ `--line-height-*`）；`h1` 用 `tight`，`h5..overline` 用 `normal` |
+| `heading` | 1.3 | `h2` |
+| `subheading` | 1.4 | `h3` / `h4` |
+
+`heading` / `subheading` 单列、不塞进五档：它们回答的是「标题比同级正文紧多少」，而五档回答的是
+「这块文本要多松」，混进比例档会污染 `--leading-*` 的语义。门禁 `numeric-line-height-in-tokens` 只盯
+`packages/tokens/src/tokens.ts` —— `scanRoots` 到不了 `packages/`，所以它是一条**独立检查函数**而不是
+pattern（写成 pattern 会永远不命中，`--gate` 反而显示 0 偏差的假绿）；业务代码里的内联 `lineHeight`
+不受这条约束。本轮零观感变更：重跑生成器后 `generated-tokens.css` **零 diff**，即等值的证据。
+
+### 无单位属性不带 px（迁移产物的单位错）
+
+`.module.css` 里有一批 `/* … inline-style migration (auto) */` 的产物 —— 迁移脚本把 React 的无单位数值
+直接拼上 `px` 落成 CSS，而这类属性一律不收长度单位：
+
+```css
+/* ❌ opacity 只收 0–1 的无单位数，0.5px 是无效声明（整条被丢弃 → 元素完全不透明） */
+opacity: 0.5px;
+/* ❌ line-height 的 px 是绝对长度，1.6px 的行盒比字号还矮（文字互相压叠） */
+line-height: 1.6px;
+/* ✅ */
+opacity: 0.5;
+line-height: 1.6;
+```
+
+第 40 轮修了 **28 处**（`opacity` 21 处 / 19 个文件、`line-height` 7 处），另有 1 处
+`NotificationCenter.module.css` 同时丢了 `-webkit-` 前缀（`webkit-line-clamp: 2px` →
+`-webkit-line-clamp: 2`，`webkit-box-orient` → `-webkit-box-orient`）—— 那条两行截断从来没生效过。
+
+门禁新增 `unitless-px`：`line-height` / `opacity` / `z-index` / `flex` / `flex-grow` / `flex-shrink` /
+`order` / `font-weight` / `zoom` 写成 `<数字>px` 即红。
+
+> 这类修复会**改变可见结果**（淡化真正淡下去、行距恢复正常），但方向是「让本来就该生效的声明生效」，
+> 与改设计取值不是一回事 —— 提交说明里按「修复」记录，不按「观感调整」记录。
 
 ## 图标系统
 

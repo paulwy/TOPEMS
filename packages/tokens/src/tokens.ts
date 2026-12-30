@@ -1,3 +1,78 @@
+/**
+ * 字号刻度（唯一源）。
+ *
+ * `designTokens.typography.fontSize` 与 MUI 的 `typography` 变体（h1..overline）必须指
+ * 同一份值：第 37 轮之前 h1..overline 把 rem 字面量又写了一遍，改一档字号要改两处、
+ * 且两处之间没有任何编译期联系。提成模块级常量后，`fontSize: FONT_SIZE` 与
+ * `h1: { fontSize: FONT_SIZE['5xl'] }` 同源，改刻度即全站生效。
+ *
+ * 16px 基准刻度：xs 12 / sm 14 / base 16 / lg 18 / xl 20 / 2xl 24 / 3xl 30 / 4xl 36 /
+ * 5xl 48 / 6xl 60（px）。
+ */
+const FONT_SIZE = {
+  xs: '0.75rem',
+  sm: '0.875rem',
+  base: '1rem',
+  lg: '1.125rem',
+  xl: '1.25rem',
+  '2xl': '1.5rem',
+  '3xl': '1.875rem',
+  '4xl': '2.25rem',
+  '5xl': '3rem',
+  '6xl': '3.75rem',
+  /**
+   * 刻度外的精细 rem 值（如 0.7rem = 11.2px，用于密集表格/徽标）。
+   *
+   * 规则：刻度内（0.75/0.875/1/1.125/1.25/1.5/1.875/2.25/3/3.75rem）一律用上方语义键，
+   * 这里只留没有语义名的值。键已收紧为字面量（`as const`，不再 `as Record<string,string>`），
+   * 拼错键在编译期报错，而不是静默 undefined。
+   *
+   * 2026-12-29（第 37 轮）删掉 `0.6875rem`：全仓 0 引用，纯死值。不要再往这里加键 ——
+   * 新值先看能否量化到刻度，否则先拍板。
+   */
+  scale: {
+    '0.55rem': '0.55rem',
+    '0.6rem': '0.6rem',
+    '0.625rem': '0.625rem',
+    '0.65rem': '0.65rem',
+    '0.7rem': '0.7rem',
+    '0.8rem': '0.8rem',
+    '0.8125rem': '0.8125rem',
+    '0.85rem': '0.85rem',
+    '0.9rem': '0.9rem',
+    '0.9375rem': '0.9375rem',
+    '0.95rem': '0.95rem',
+    '1.1rem': '1.1rem',
+    '2rem': '2rem',
+    '2.5rem': '2.5rem',
+  },
+} as const;
+
+/**
+ * 行高常量（唯一源）。
+ *
+ * 比例档五档（none / tight / snug / normal / relaxed）与 CSS 的 `--leading-*` 一一对应 ——
+ * 第 41 轮把 `--leading-*` 改成 `var(--line-height-*)` 别名后，值只在这里定义一次。
+ *
+ * heading(1.3) / subheading(1.4) 是 **MUI 变体专用**的标题过渡档：标题行高比正文紧是排版惯例，
+ * 但它们不属于比例档的语义（比例档回答「这块文本要多松」，标题档回答「标题比同级正文紧多少」）。
+ * 第 42 轮之前 h1..overline 把 1.2 / 1.3 / 1.4 / 1.5 四个数字各写一遍，既与上面的比例档没有
+ * 编译期联系，又让 1.3 / 1.4 连名字都没有 —— 改一档标题行高要翻 11 处变体去数哪个是 1.4。
+ *
+ * 规则：改标题行高改这里；变体里不许再写数字（`numeric-line-height-in-tokens` 门禁守着）。
+ */
+const LINE_HEIGHT = {
+  none: 1,
+  tight: 1.2,
+  snug: 1.35,
+  normal: 1.5,
+  relaxed: 1.65,
+  /** 标题过渡档：h2 */
+  heading: 1.3,
+  /** 标题过渡档：h3 / h4 */
+  subheading: 1.4,
+};
+
 export const designTokens = {
   colors: {
     common: {
@@ -513,46 +588,30 @@ export const designTokens = {
       slow: '300ms cubic-bezier(0.4, 0, 0.2, 1)',
       bounce: '300ms cubic-bezier(0.34, 1.56, 0.64, 1)',
     },
+    // 动画循环节奏：与交互反馈（duration / transition 的 150–500ms 一套）不是同一个刻度，
+    // 第 35 轮在 CSS 侧单列。此前只手工写进了 generated-tokens.css，生成器并不知道这组键 ——
+    // 2026-12-29 第 39 轮重跑生成器时整段被抹掉，48 处 var(--motion-*) 变成死引用、
+    // 动画声明被浏览器丢弃。补进令牌与生成器，让「重跑生成器」不再丢内容。
+    loop: {
+      spin: '1s',
+      ping: '1s',
+      draw: '1s',
+      pulse: '2s',
+      pulseSlow: '1.5s',
+      shimmer: '1.5s',
+      scan: '2s',
+    },
   } as const,
 
   typography: {
     fontFamily:
       '"Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    fontSize: {
-      xs: '0.75rem',
-      sm: '0.875rem',
-      base: '1rem',
-      lg: '1.125rem',
-      xl: '1.25rem',
-      '2xl': '1.5rem',
-      '3xl': '1.875rem',
-      '4xl': '2.25rem',
-      '5xl': '3rem',
-      '6xl': '3.75rem',
-      /**
-       * 刻度外的精细 rem 值（如 0.7rem = 11.2px，用于密集表格/徽标）。
-       * 规则：刻度内（0.75/0.875/1/1.125/1.25/1.5/1.875/2.25/3/3.75rem）一律用
-       * 上方语义键 xs / sm / base / lg / xl / 2xl / 3xl / 4xl / 5xl / 6xl，
-       * 不要再按 rem 字符串取；这里只留没有语义名的值。
-       */
-      scale: {
-        '0.55rem': '0.55rem',
-        '0.6rem': '0.6rem',
-        '0.625rem': '0.625rem',
-        '0.65rem': '0.65rem',
-        '0.6875rem': '0.6875rem',
-        '0.7rem': '0.7rem',
-        '0.8rem': '0.8rem',
-        '0.8125rem': '0.8125rem',
-        '0.85rem': '0.85rem',
-        '0.9rem': '0.9rem',
-        '0.9375rem': '0.9375rem',
-        '0.95rem': '0.95rem',
-        '1.1rem': '1.1rem',
-        '2rem': '2rem',
-        '2.5rem': '2.5rem',
-      } as Record<string, string>,
-    },
+    // 等宽字体栈：代码/日志/表格数字用。2026-12-29 第 39 轮补 —— 此前 tokens 里没有这个键，
+    // 生成器把它写成了字面量 "undefined"，而 --font-mono 有 56 处引用，等于这 56 处
+    // font-family 整条声明无效（被浏览器丢弃、回落继承字体）。
+    fontMono:
+      "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+    fontSize: FONT_SIZE,
     fontWeight: {
       light: 300,
       normal: 400,
@@ -561,10 +620,19 @@ export const designTokens = {
       bold: 700,
       extrabold: 800,
     },
+    // 比例行高：**五档，与 CSS 的 --leading-* 逐档等值**（2026-12-30 第 41 轮）。
+    // 此前这里是三步「幽灵刻度」1.25 / 1.5 / 1.75：1.25 与 1.75 全仓零界面使用
+    // （MUI 变体 h1..overline 用的是 1.2 / 1.3 / 1.4 / 1.5 字面量），只有 1.75 被
+    // InteractiveCard 的卡片描述引用；而 CSS 语义层 --leading-tight 是 1.2、
+    // --leading-relaxed 是 1.65 —— 两套值同名不同义。现在以本对象为唯一权威，
+    // semantic-surfaces.css 那五行改为 var(--line-height-*) 别名。
+    // none / snug 是 CSS 侧早就在用、TS 侧缺失的两档，本轮补齐。
     lineHeight: {
-      tight: 1.25,
-      normal: 1.5,
-      relaxed: 1.75,
+      none: LINE_HEIGHT.none,
+      tight: LINE_HEIGHT.tight,
+      snug: LINE_HEIGHT.snug,
+      normal: LINE_HEIGHT.normal,
+      relaxed: LINE_HEIGHT.relaxed,
       xs: '1rem',
       sm: '1.25rem',
       base: '1.5rem',
@@ -581,64 +649,64 @@ export const designTokens = {
       wider: '0.05em',
     },
     h1: {
-      fontSize: '2.5rem',
+      fontSize: FONT_SIZE.scale['2.5rem'],
       fontWeight: 700,
-      lineHeight: 1.2,
+      lineHeight: LINE_HEIGHT.tight,
       letterSpacing: '-0.025em',
     },
     h2: {
-      fontSize: '2rem',
+      fontSize: FONT_SIZE.scale['2rem'],
       fontWeight: 600,
-      lineHeight: 1.3,
+      lineHeight: LINE_HEIGHT.heading,
       letterSpacing: '-0.025em',
     },
     h3: {
-      fontSize: '1.5rem',
+      fontSize: FONT_SIZE['2xl'],
       fontWeight: 600,
-      lineHeight: 1.4,
+      lineHeight: LINE_HEIGHT.subheading,
     },
     h4: {
-      fontSize: '1.25rem',
+      fontSize: FONT_SIZE.xl,
       fontWeight: 600,
-      lineHeight: 1.4,
+      lineHeight: LINE_HEIGHT.subheading,
     },
     h5: {
-      fontSize: '1rem',
+      fontSize: FONT_SIZE.base,
       fontWeight: 600,
-      lineHeight: 1.5,
+      lineHeight: LINE_HEIGHT.normal,
     },
     h6: {
-      fontSize: '0.875rem',
+      fontSize: FONT_SIZE.sm,
       fontWeight: 600,
-      lineHeight: 1.5,
+      lineHeight: LINE_HEIGHT.normal,
     },
     body1: {
-      fontSize: '1rem',
+      fontSize: FONT_SIZE.base,
       fontWeight: 400,
-      lineHeight: 1.5,
+      lineHeight: LINE_HEIGHT.normal,
     },
     body2: {
-      fontSize: '0.875rem',
+      fontSize: FONT_SIZE.sm,
       fontWeight: 400,
-      lineHeight: 1.5,
+      lineHeight: LINE_HEIGHT.normal,
     },
     caption: {
-      fontSize: '0.75rem',
+      fontSize: FONT_SIZE.xs,
       fontWeight: 400,
-      lineHeight: 1.5,
+      lineHeight: LINE_HEIGHT.normal,
       letterSpacing: '0.025em',
     },
     button: {
-      fontSize: '0.875rem',
+      fontSize: FONT_SIZE.sm,
       fontWeight: 500,
-      lineHeight: 1.5,
+      lineHeight: LINE_HEIGHT.normal,
       letterSpacing: '0.025em',
       textTransform: 'none',
     },
     overline: {
-      fontSize: '0.75rem',
+      fontSize: FONT_SIZE.xs,
       fontWeight: 600,
-      lineHeight: 1.5,
+      lineHeight: LINE_HEIGHT.normal,
       letterSpacing: '0.1em',
       textTransform: 'uppercase',
     },
@@ -932,7 +1000,7 @@ export const semanticTokens = {
     itemHeight: 40,
     itemGap: 2,
     groupTitle: {
-      fontSize: 12,
+      fontSize: FONT_SIZE.xs,
       fontWeight: 600 as const,
       color: designTokens.colors.text.secondary,
       textTransform: 'uppercase' as const,
@@ -945,7 +1013,7 @@ export const semanticTokens = {
     },
     badge: {
       size: 16,
-      fontSize: '0.625rem',
+      fontSize: FONT_SIZE.scale['0.625rem'],
       fontWeight: 600 as const,
     },
     activeIndicator: {

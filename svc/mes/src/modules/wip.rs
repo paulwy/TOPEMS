@@ -370,9 +370,11 @@ pub async fn list_wips(
     // fetch 多两个（LIMIT/OFFSET），共用一个宏会让参数编号对不上。
     //
     // 此前这里既没有 `deleted_at IS NULL` 也没有 `tenant_id`：
-    // 软删的 WIP 仍出现在列表里；而 `mes.wips` 至今没有 RLS 策略
-    // （迁移里只有 work_orders 等表 ENABLE/FORCE ROW LEVEL SECURITY），
-    // 缺 tenant_id 等于把全部租户的在制品都列出来。
+    // 软删的 WIP 仍出现在列表里；租户隔离当时只靠 RLS 单点——
+    // `mes.wips` 已在 20261112093000_w7_b4_mes_rls_policies.sql 里 ENABLE+FORCE
+    // ROW LEVEL SECURITY 并建了 rls_tenant_isolation 策略，但 RLS 只在连接设了
+    // `app.tenant_id`（RlsTxnCell）时才生效；读路径一旦落到未设 GUC 的裸池，
+    // 缺 tenant_id 就等于把全部租户的在制品都列出来。应用层补谓词是纵深防御。
     const COUNT_SQL: &str = "SELECT COUNT(*) as total FROM mes.wips w \
          WHERE w.deleted_at IS NULL \
            AND ($1::text IS NULL OR w.status = $1::text) \
@@ -1742,8 +1744,10 @@ pub async fn get_wip_statistics(
 
     let tenant_id = get_tenant_id(&claims);
 
-    // 三条统计各自带 tenant_id 且排除软删：`mes.wips` 没有 RLS 策略，
-    // 此前这里是全租户聚合（连已删除的在制品也算进 total）。
+    // 三条统计各自带 tenant_id 且排除软删：`mes.wips` 的租户隔离主防线是 RLS
+    // （20261112093000_w7_b4_mes_rls_policies.sql 对该表 ENABLE+FORCE 并建了
+    // rls_tenant_isolation 策略），应用层显式带谓词属纵深防御；此前这里既缺谓词
+    // 又是全租户聚合（连已删除的在制品也算进 total）。
     let total_result = sqlx::query(
         r#"
         SELECT 
@@ -1929,9 +1933,12 @@ mod tests {
     /// 棘轮：每个 `FROM mes.wips` / `FROM mes.wip_transfers` 的查询块都必须带
     /// `tenant_id` 谓词。
     ///
-    /// 这两张表至今没有 RLS 策略（迁移里只有 work_orders 等表 ENABLE/FORCE
-    /// ROW LEVEL SECURITY），缺少 tenant_id 就是跨租户读：列表、详情、统计、
-    /// 调拨流水都曾是这个状态，任何租户登录都能看到别家的在制品。
+    /// 这两张表的租户隔离主防线是 RLS：20261112093000_w7_b4_mes_rls_policies.sql
+    /// 对 `wips` / `wip_transfers` 均 ENABLE+FORCE ROW LEVEL SECURITY 并建了
+    /// rls_tenant_isolation 策略。但 RLS 只在连接设了 `app.tenant_id`（RlsTxnCell）
+    /// 时生效，读路径落到未设 GUC 的裸池就等于没有隔离。故本棘轮要求每个查询块
+    /// 显式带 `tenant_id` 谓词，把安全从「全押 RLS 单点」变成纵深防御；列表、
+    /// 详情、统计、调拨流水此前都缺这条谓词。
     #[test]
     fn every_wip_query_filters_by_tenant() {
         let src = production_source();

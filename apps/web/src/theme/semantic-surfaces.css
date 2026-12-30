@@ -156,6 +156,10 @@
      eslint `topems-design/no-text-font-size` 守着这条边界。 */
   --font-ui: 'DM Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-brand: 'Sora', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  /* 等宽字体 --font-mono 由 generated-tokens.css 从 tokens.ts 的 typography.fontMono 生成，
+     这里不再重复定义。2026-12-29 第 39 轮修：此前 tokens 里没有 fontMono 键，生成器直接插值
+     输出 `--font-mono: undefined`，而它有 56 处引用 —— 那些位置拿到无效值，font-family 整条
+     声明被浏览器丢弃、回落继承字体，等宽对齐一直是坏的。 */
 
   --type-xs: 0.6875rem; /* 11px */
   --type-sm: 0.75rem; /* 12px */
@@ -170,15 +174,21 @@
   --type-3xl: 2rem; /* 32px */
   --type-4xl: 3rem; /* 48px */
 
-  /* 字重 */
-  --font-normal: 400;
-  --font-medium: 500;
-  --font-semibold: 600;
-  --font-bold: 700;
+  /* 字重：唯一来源是 generated-tokens.css 的 --font-weight-*（由 tokens.ts 的
+     typography.fontWeight 生成）。这里不再重复定义 --font-normal/medium/semibold/bold ——
+     它们与字族 --font-ui/-brand/-mono 抢同一个前缀（读不出是字重还是字族），
+     第 39 轮已把 108 处引用等值改名到 --font-weight-*，旧名一并删除。 */
 
-  /* 行高 */
-  --leading-none: 1;
-  --leading-tight: 1.2;
+  /* 行高：比例档只有一份值，权威在 packages/tokens/src/tokens.ts 的 typography.lineHeight，
+     这里只做别名转发（第 41 轮）。第 40 轮已把 snug / normal / relaxed 从懒加载的
+     redesign-tokens.css 迁进本文件；本轮再把值本身收成单一来源 —— 此前 tokens.ts 是
+     1.25 / 1.5 / 1.75（前两档全仓零使用），CSS 是 1.2 / 1.5 / 1.65，两套值同名不同义。
+     别再往这五行写数字：--leading-* 是「用哪个比例」的语义别名，值去 tokens.ts 改。 */
+  --leading-none: var(--line-height-none);
+  --leading-tight: var(--line-height-tight);
+  --leading-snug: var(--line-height-snug);
+  --leading-normal: var(--line-height-normal);
+  --leading-relaxed: var(--line-height-relaxed);
 
   /* 字间距 */
   --tracking-tight: -0.02em;

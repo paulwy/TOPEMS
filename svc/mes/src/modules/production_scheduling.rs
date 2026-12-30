@@ -227,8 +227,32 @@ pub struct GanttResource {
     pub category: String,
 }
 
+/// 可承接排程的工位状态。`mes.work_stations.status` 的合法集合是
+/// `available|active|inactive`（建表默认值与历史种子写的是 `available`），
+/// 这里按「未停用」判定，与 APS 排程侧的口径保持一致。
+const WORK_STATION_ADJUSTABLE_STATUSES: &[&str] = &["active", "available"];
+
 fn naive_to_utc(dt: Option<DateTime<Utc>>) -> DateTime<Utc> {
     dt.unwrap_or_else(Utc::now)
+}
+
+/// `mes.production_schedules.quantity` 是 `numeric(12,2)`：整数部分最多 10 位、小数 2 位。
+/// 0、负数、NaN/∞ 与超出精度的值原来都会走到 INSERT，由 PostgreSQL 抛错并统一变成 500；
+/// 这里提前判掉，交给调用方返回 400。
+const SCHEDULE_QUANTITY_MAX: f64 = 9_999_999_999.99;
+
+fn build_schedule_quantity(raw: f64) -> Result<BigDecimal, &'static str> {
+    if !raw.is_finite() {
+        return Err("排产数量必须是有限数值");
+    }
+    if raw <= 0.0 {
+        return Err("排产数量必须大于 0");
+    }
+    if raw > SCHEDULE_QUANTITY_MAX {
+        return Err("排产数量超出上限（最大 9999999999.99）");
+    }
+    // 统一保留两位小数，避免 1.005 这类二进制浮点尾数被写成 1.00499999…
+    BigDecimal::from_str(&format!("{:.2}", raw)).map_err(|_| "排产数量格式非法")
 }
 
 fn opt_naive_to_utc(dt: Option<DateTime<Utc>>) -> Option<DateTime<Utc>> {
@@ -239,7 +263,7 @@ fn opt_naive_to_utc(dt: Option<DateTime<Utc>>) -> Option<DateTime<Utc>> {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:production:read"])),
+    security(("BearerAuth" = ["mes:read"])),
     path = "/api/mes/schedules",
     tag = "ProductionScheduling",
     params(
@@ -280,8 +304,10 @@ pub async fn list_production_schedules(
         }
     };
 
-    let page = query.page.unwrap_or(1) as i64;
-    let page_size = query.page_size.unwrap_or(10) as i64;
+    // page=0 / 负数会让 offset 变负，PostgreSQL 直接抛 "OFFSET must not be negative"；
+    // page_size 无上限则可被拉成全表扫描。两侧都夹紧。
+    let page = query.page.unwrap_or(1).max(1) as i64;
+    let page_size = query.page_size.unwrap_or(10).clamp(1, 200) as i64;
     let offset = (page - 1) * page_size;
 
     // 固定占位符：$1 tenant、$2 status、$3 search（四列共用）、$4/$5 LIMIT/OFFSET。
@@ -341,8 +367,11 @@ pub async fn list_production_schedules(
             COALESCE(pp.process_name, NULL) as process_name
         FROM mes.production_schedules ps
         LEFT JOIN mes.work_stations ws ON ps.work_station_id = ws.id
+            AND ws.tenant_id = $1::uuid AND ws.deleted_at IS NULL
         LEFT JOIN mes.equipment e ON ps.equipment_id = e.id
-        LEFT JOIN mes.production_processes pp ON ps.process_id = pp.id"#,
+            AND e.tenant_id = $1::uuid AND e.deleted_at IS NULL
+        LEFT JOIN mes.production_processes pp ON ps.process_id = pp.id
+            AND pp.tenant_id = $1::uuid AND pp.deleted_at IS NULL"#,
         ps_where!(),
         r#"
         ORDER BY ps.planned_start_time DESC, ps.priority DESC
@@ -460,7 +489,7 @@ pub async fn list_production_schedules(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["mes:production:write"])),
+    security(("BearerAuth" = ["mes:write"])),
     path = "/api/mes/schedules",
     tag = "ProductionScheduling",
     request_body = CreateProductionScheduleRequest,
@@ -500,72 +529,70 @@ pub async fn create_production_schedule(
         }
     };
 
+    // 排产号容量核算：唯一约束 production_schedules_schedule_no_key 在 schedule_no 上，
+    // 原来是「日期 + 4 位随机数」，同日 100 条时碰撞概率已接近 40%，碰撞直接 500。
+    // 改成「日期 + 时分秒 + 微秒 + 4 位随机」，同日并发下碰撞概率可忽略。
     let schedule_no = format!(
-        "PS{}{:04}",
-        now.format("%Y%m%d"),
+        "PS{}{:06}{:04}",
+        now.format("%Y%m%d%H%M%S"),
+        now.timestamp_subsec_micros(),
         rand::random::<u16>() % 10000
     );
 
-    // 订单号仍走既有宏查询（离线缓存已存在，避免牵动 .sqlx 重刷）
-    let order_no_flat = if let Some(order_id) = req.order_id {
-        let order = sqlx::query!(
-            r#"SELECT order_number AS order_no FROM mes.production_orders WHERE id = $1 AND tenant_id = $2::uuid"#,
-            order_id,
-            tenant_id
-        )
-        .fetch_optional(&mut scope)
-        .await;
-        let order = match order {
-            Ok(v) => v,
-            Err(e) => {
-                tracing::error!(error = %e, "查询排产来源订单号失败");
-                return ApiResponse::server_error("查询订单信息失败，请重试");
-            }
-        };
-        order.map(|o| o.order_no)
-    } else {
-        None
-    };
-    let order_no_arg = order_no_flat;
-
-    // 产品信息兜底：非宏查询，无需更新 sqlx 离线缓存
-    let order_product = if let Some(order_id) = req.order_id {
-        let order_product_row = sqlx::query_as::<_, (String, Option<String>)>(
-            r#"SELECT product_name, product_code FROM mes.production_orders WHERE id = $1 AND tenant_id = $2::uuid"#,
+    // 来源订单一次性取回订单号与产品信息：既省一次往返，也用它做归属校验。
+    // 原实现分两次查且查不到时静默继续 —— 传入他租户的 order_id 时，
+    // 只要前端同时填了产品名称，就能创建出一条挂在别人订单上的排产。
+    let order_info = if let Some(order_id) = req.order_id {
+        let row = sqlx::query_as::<_, (String, String, Option<String>)>(
+            r#"SELECT order_number, product_name, product_code
+               FROM mes.production_orders
+               WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"#,
         )
         .bind(order_id)
         .bind(tenant_id)
         .fetch_optional(&mut scope)
         .await;
-        let order_product = match order_product_row {
-            Ok(v) => v,
-            Err(e) => {
-                tracing::error!(error = %e, "查询排产产品信息失败");
-                return ApiResponse::server_error("查询订单产品信息失败，请重试");
+        match row {
+            Ok(Some(v)) => Some(v),
+            Ok(None) => {
+                return ApiResponse::bad_request("生产订单不存在或不属于当前租户");
             }
-        };
-        order_product
+            Err(e) => {
+                tracing::error!(error = %e, "查询排产来源订单信息失败");
+                return ApiResponse::server_error("查询订单信息失败，请重试");
+            }
+        }
     } else {
         None
     };
+    let order_no_arg = order_info.as_ref().map(|o| o.0.clone());
     let product_name = if req.product_name.trim().is_empty() {
-        order_product
-            .as_ref()
-            .map(|o| o.0.clone())
-            .unwrap_or_default()
+        order_info.as_ref().map(|o| o.1.clone()).unwrap_or_default()
     } else {
-        req.product_name.clone()
+        req.product_name.trim().to_string()
     };
     let product_code = if req.product_code.trim().is_empty() {
-        order_product
+        order_info
             .as_ref()
-            .and_then(|o| o.1.clone())
+            .and_then(|o| o.2.clone())
             .unwrap_or_default()
     } else {
-        req.product_code.clone()
+        req.product_code.trim().to_string()
     };
     if product_name.trim().is_empty() {
         return ApiResponse::bad_request("产品名称不能为空：请选择生产订单，或填写产品名称");
+    }
+
+    // quantity 是 numeric(12,2)：0 / 负数 / 非有限值都不该落库，
+    // 超出精度的值原来会在 INSERT 时被 PostgreSQL 拒掉并返回 500，改为 400 说明原因。
+    let quantity = match build_schedule_quantity(req.quantity) {
+        Ok(q) => q,
+        Err(msg) => return ApiResponse::bad_request(msg),
+    };
+    if let (Some(start), Some(end)) = (req.planned_start_time, req.planned_end_time) {
+        if end <= start {
+            return ApiResponse::bad_request("计划结束时间必须晚于计划开始时间");
+        }
     }
     let result = sqlx::query!(
         r#"
@@ -586,19 +613,20 @@ pub async fn create_production_schedule(
         "#,
         schedule_no,
         req.order_id,
-        order_no_arg.unwrap_or_default(),        req.product_id,
+        order_no_arg,
+        req.product_id,
         product_name,
         product_code,
-        BigDecimal::from_str(&req.quantity.to_string()).unwrap_or_default(),
+        quantity,
         req.work_station_id,
         req.equipment_id,
         req.process_id,
-req.planned_start_time,
-req.planned_end_time,
+        req.planned_start_time,
+        req.planned_end_time,
         req.priority.unwrap_or(0),
         req.sequence.unwrap_or(0),
         req.notes,
-Utc::now(),
+        Utc::now(),
         tenant_id,
     )
     .fetch_one(&mut scope)
@@ -621,7 +649,7 @@ Utc::now(),
         id: result.id,
         schedule_no: result.schedule_no,
         order_id: result.order_id,
-        order_no: Some(result.order_no.unwrap_or_default()),
+        order_no: result.order_no.filter(|s| !s.trim().is_empty()),
         product_id: result.product_id,
         product_name: result.product_name,
         product_code: result.product_code,
@@ -649,7 +677,7 @@ Utc::now(),
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:production:read"])),
+    security(("BearerAuth" = ["mes:read"])),
     path = "/api/mes/schedules/{id}",
     tag = "ProductionScheduling",
     params(
@@ -762,7 +790,7 @@ pub async fn get_production_schedule(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["mes:production:write"])),
+    security(("BearerAuth" = ["mes:write"])),
     path = "/api/mes/schedules/{id}",
     tag = "ProductionScheduling",
     params(
@@ -813,21 +841,23 @@ pub async fn update_production_schedule(
     };
 
     // 无论是否改状态都先读当前态，并对状态与软删做并发谓词
-    let current: Option<(Option<String>,)> = match sqlx::query_as(
-        "SELECT status FROM mes.production_schedules WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
-    )
-    .bind(id)
-    .bind(tenant_id)
-    .fetch_optional(&mut scope)
-    .await
-    {
-        Ok(row) => row,
-        Err(e) => {
-            tracing::error!("查询排产单当前状态失败: {}", e);
-            return ApiResponse::server_error("更新生产排产失败");
-        }
-    };
-    let Some((current_raw,)) = current else {
+    let current: Option<(Option<String>, Option<DateTime<Utc>>, Option<DateTime<Utc>>)> =
+        match sqlx::query_as(
+            "SELECT status, planned_start_time, planned_end_time FROM mes.production_schedules \
+             WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+        )
+        .bind(id)
+        .bind(tenant_id)
+        .fetch_optional(&mut scope)
+        .await
+        {
+            Ok(row) => row,
+            Err(e) => {
+                tracing::error!("查询排产单当前状态失败: {}", e);
+                return ApiResponse::server_error("更新生产排产失败");
+            }
+        };
+    let Some((current_raw, cur_start, cur_end)) = current else {
         return ApiResponse::not_found("排产单不存在");
     };
     let Some(current_raw) = current_raw else {
@@ -851,6 +881,26 @@ pub async fn update_production_schedule(
         ));
     }
     let status_value = Some(target_status.as_db_str().to_string());
+
+    // 时间窗校验按「合并后」的值判，与下面 COALESCE 的语义一致：
+    // 只改一端时，另一端沿用库里现值。原来完全不校验，可以把结束时间改到开始时间之前。
+    let merged_start = req.planned_start_time.or(cur_start);
+    let merged_end = req.planned_end_time.or(cur_end);
+    if let (Some(start), Some(end)) = (merged_start, merged_end) {
+        if end <= start {
+            return ApiResponse::bad_request("计划结束时间必须晚于计划开始时间");
+        }
+    }
+    if let Some(priority) = req.priority {
+        if priority < 0 {
+            return ApiResponse::bad_request("优先级不能为负数");
+        }
+    }
+    if let Some(sequence) = req.sequence {
+        if sequence < 0 {
+            return ApiResponse::bad_request("工序序号不能为负数");
+        }
+    }
 
     let result = sqlx::query_as::<_, ProductionScheduleRow>(
         r#"
@@ -902,6 +952,36 @@ pub async fn update_production_schedule(
 
     match result {
         Some(r) => {
+            // UPDATE ... RETURNING 不能带 join，这里在提交前补一次名称回填：
+            // 原来固定返回 None，前端保存后工位/设备/工序名会变空白，需要再刷一次列表才恢复。
+            let names: Option<(Option<String>, Option<String>, Option<String>)> =
+                match sqlx::query_as(
+                    r#"
+                SELECT ws.station_name, e.equipment_name, pp.process_name
+                FROM mes.production_schedules ps
+                LEFT JOIN mes.work_stations ws ON ps.work_station_id = ws.id
+                    AND ws.tenant_id = $2::uuid AND ws.deleted_at IS NULL
+                LEFT JOIN mes.equipment e ON ps.equipment_id = e.id
+                    AND e.tenant_id = $2::uuid AND e.deleted_at IS NULL
+                LEFT JOIN mes.production_processes pp ON ps.process_id = pp.id
+                    AND pp.tenant_id = $2::uuid AND pp.deleted_at IS NULL
+                WHERE ps.id = $1 AND ps.tenant_id = $2::uuid
+                "#,
+                )
+                .bind(r.id)
+                .bind(tenant_id)
+                .fetch_optional(&mut scope)
+                .await
+                {
+                    Ok(v) => v,
+                    Err(e) => {
+                        // 名称只用于回显，查询失败不应把已成功的更新整体回滚
+                        tracing::error!("回填排产关联名称失败: {}", e);
+                        None
+                    }
+                };
+            let (work_station_name, equipment_name, process_name) =
+                names.unwrap_or((None, None, None));
             if let Err(e) = scope.commit().await {
                 tracing::error!("提交生产排产事务失败: {}", e);
                 return ApiResponse::server_error("更新生产排产失败");
@@ -916,11 +996,11 @@ pub async fn update_production_schedule(
                 product_code: r.product_code,
                 quantity: big_decimal_to_f64(Some(r.quantity)),
                 work_station_id: r.work_station_id,
-                work_station_name: None,
+                work_station_name,
                 equipment_id: r.equipment_id,
-                equipment_name: None,
+                equipment_name,
                 process_id: r.process_id,
-                process_name: None,
+                process_name,
                 planned_start_time: r.planned_start_time,
                 planned_end_time: r.planned_end_time,
                 actual_start_time: r.actual_start_time,
@@ -940,7 +1020,7 @@ pub async fn update_production_schedule(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["mes:production:write"])),
+    security(("BearerAuth" = ["mes:write"])),
     path = "/api/mes/schedules/{id}",
     tag = "ProductionScheduling",
     params(
@@ -1015,7 +1095,7 @@ pub async fn delete_production_schedule(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["mes:update"])),
+    security(("BearerAuth" = ["mes:write"])),
     path = "/api/mes/schedules/{id}/adjust",
     tag = "ProductionScheduling",
     params(
@@ -1063,13 +1143,54 @@ pub async fn adjust_schedule(
         return ApiResponse::bad_request("未选择需要调整的排产记录");
     }
 
+    // 目标工位先校验归属与可用态：原来只把 id 写进列里，
+    // 传他租户 / 已删除 / 已停用的工位都能落库，排程会指向一个并不存在的产能。
+    if let Some(station_id) = req.new_work_station_id {
+        let usable_statuses: Vec<String> = WORK_STATION_ADJUSTABLE_STATUSES
+            .iter()
+            .map(|s| (*s).to_string())
+            .collect();
+        let exists: Option<(i32,)> = match sqlx::query_as(
+            "SELECT 1 FROM mes.work_stations \
+             WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL \
+               AND status = ANY($3)",
+        )
+        .bind(station_id)
+        .bind(tenant_id)
+        .bind(usable_statuses)
+        .fetch_optional(&mut scope)
+        .await
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("校验目标工位失败: {}", e);
+                let _ = scope.rollback().await;
+                return ApiResponse::server_error("调整生产排产失败");
+            }
+        };
+        if exists.is_none() {
+            let _ = scope.rollback().await;
+            return ApiResponse::bad_request("目标工位不存在、已删除或已停用");
+        }
+    }
+
     let mut invalid_ids: Vec<String> = Vec::new();
     let mut updated_count = 0u64;
     for schedule_id in &req.schedule_ids {
+        // 结束时间随开始时间整体平移，保持原计划工期：
+        // 原实现只改 planned_start_time，开始推后而结束不变，工期被压缩甚至出现 end < start。
+        // PostgreSQL 的 SET 表达式右侧一律取旧行值，故此处与 planned_start_time 的赋值顺序无关。
         let result = sqlx::query(
             r#"
             UPDATE mes.production_schedules SET
                 work_station_id = COALESCE($2, work_station_id),
+                planned_end_time = CASE
+                    WHEN $3::timestamptz IS NOT NULL
+                         AND planned_start_time IS NOT NULL
+                         AND planned_end_time IS NOT NULL
+                    THEN planned_end_time + ($3::timestamptz - planned_start_time)
+                    ELSE planned_end_time
+                END,
                 planned_start_time = COALESCE($3, planned_start_time),
                 updated_at = $4
             WHERE id = $1 AND status = ANY($6) AND tenant_id = $5::uuid
@@ -1151,32 +1272,95 @@ pub async fn get_gantt_data(
         }
     };
 
-    let schedules = sqlx::query!(
+    // 原宏查询缺 deleted_at 谓词：已软删的排程仍会画到甘特图上。
+    // 这里改用运行时查询，顺带把工位 join 的软删谓词补齐。
+    let schedules = sqlx::query(
         r#"
         SELECT
             ps.id, ps.schedule_no, ps.order_no, ps.product_name,
             ps.planned_start_time, ps.planned_end_time,
-            ps.actual_start_time, ps.actual_end_time,
             ps.status, ps.quantity, ps.completed_quantity,
-            COALESCE(ws.station_name, NULL) as work_station_name
+            ws.station_name
         FROM mes.production_schedules ps
         LEFT JOIN mes.work_stations ws ON ps.work_station_id = ws.id
-            AND ws.tenant_id = $1::uuid
+            AND ws.tenant_id = $1::uuid AND ws.deleted_at IS NULL
         WHERE ps.planned_start_time IS NOT NULL
           AND ps.planned_end_time IS NOT NULL
           AND ps.tenant_id = $1::uuid
+          AND ps.deleted_at IS NULL
         ORDER BY ps.planned_start_time ASC
         "#,
-        tenant_id,
     )
+    .bind(tenant_id)
     .fetch_all(&mut scope)
     .await;
 
     let schedules = match schedules {
-        Ok(s) => s
-            .into_iter()
-            .filter(|row| ProductionScheduleStatus::from_db_str(&row.status).is_some())
-            .collect::<Vec<_>>(),
+        Ok(rows) => {
+            let mut out: Vec<GanttScheduleRow> = Vec::with_capacity(rows.len());
+            for row in rows {
+                let status = match row.try_get::<Option<String>, _>("status") {
+                    Ok(v) => v.unwrap_or_default(),
+                    Err(e) => {
+                        tracing::error!("解析甘特图排程状态失败: {}", e);
+                        return ApiResponse::server_error("获取甘特图数据失败");
+                    }
+                };
+                // 历史脏状态（如已废弃的 in_progress）不进甘特图，但要留痕便于排查
+                let Some(parsed) = ProductionScheduleStatus::from_db_str(&status) else {
+                    tracing::warn!(schedule_no = %row.try_get::<String, _>("schedule_no").unwrap_or_default(), status = %status, "甘特图跳过未知排程状态");
+                    continue;
+                };
+                let start = match row.try_get::<Option<DateTime<Utc>>, _>("planned_start_time") {
+                    Ok(Some(v)) => v,
+                    Ok(None) => continue,
+                    Err(e) => {
+                        tracing::error!("解析甘特图计划开始时间失败: {}", e);
+                        return ApiResponse::server_error("获取甘特图数据失败");
+                    }
+                };
+                let end = match row.try_get::<Option<DateTime<Utc>>, _>("planned_end_time") {
+                    Ok(Some(v)) => v,
+                    Ok(None) => continue,
+                    Err(e) => {
+                        tracing::error!("解析甘特图计划结束时间失败: {}", e);
+                        return ApiResponse::server_error("获取甘特图数据失败");
+                    }
+                };
+                let quantity = match row.try_get::<Option<BigDecimal>, _>("quantity") {
+                    Ok(v) => v,
+                    Err(e) => {
+                        tracing::error!("解析甘特图排产数量失败: {}", e);
+                        return ApiResponse::server_error("获取甘特图数据失败");
+                    }
+                };
+                let completed_quantity =
+                    match row.try_get::<Option<BigDecimal>, _>("completed_quantity") {
+                        Ok(v) => v,
+                        Err(e) => {
+                            tracing::error!("解析甘特图完成数量失败: {}", e);
+                            return ApiResponse::server_error("获取甘特图数据失败");
+                        }
+                    };
+                out.push(GanttScheduleRow {
+                    id: row.try_get::<Uuid, _>("id").unwrap_or_default(),
+                    schedule_no: row.try_get::<String, _>("schedule_no").unwrap_or_default(),
+                    order_no: row.try_get::<Option<String>, _>("order_no").ok().flatten(),
+                    product_name: row.try_get::<String, _>("product_name").unwrap_or_default(),
+                    start,
+                    end,
+                    status: parsed.as_db_str().to_string(),
+                    quantity: big_decimal_to_f64(quantity),
+                    completed_quantity: big_decimal_to_f64(completed_quantity),
+                    work_station_name: row
+                        .try_get::<Option<String>, _>("station_name")
+                        .ok()
+                        .flatten()
+                        .filter(|n| !n.trim().is_empty()),
+                });
+            }
+            out
+        }
         Err(e) => {
             tracing::error!("Failed to fetch gantt data: {}", e);
             return ApiResponse::server_error("获取甘特图数据失败");
@@ -1188,41 +1372,38 @@ pub async fn get_gantt_data(
     let mut resource_ids = std::collections::HashSet::new();
 
     for s in &schedules {
-        let start = s.planned_start_time.unwrap_or_else(Utc::now);
-        let end = s
-            .planned_end_time
-            .unwrap_or_else(|| Utc::now() + chrono::Duration::hours(1));
-
-        let total = big_decimal_to_f64(Some(s.quantity.clone()));
-        let completed = big_decimal_to_f64(s.completed_quantity.clone());
-        let progress = if total > 0.0 {
-            (completed / total) * 100.0
+        let progress = if s.quantity > 0.0 {
+            (s.completed_quantity / s.quantity) * 100.0
         } else {
             0.0
         };
 
-        let resource_name = s.work_station_name.clone().unwrap_or_default();
-        if resource_ids.insert(resource_name.clone()) {
-            resources.push(GanttResource {
-                id: resource_name.clone(),
-                name: resource_name.clone(),
-                category: "workstation".to_string(),
-            });
+        // 未指派工位的排程原来会生成一个 id/name 都是空串的「幽灵资源」，
+        // 前端甘特图左侧会多出一行空白。改为不登记资源、task.resource 留空。
+        if let Some(station) = &s.work_station_name {
+            if resource_ids.insert(station.clone()) {
+                resources.push(GanttResource {
+                    id: station.clone(),
+                    name: station.clone(),
+                    category: "workstation".to_string(),
+                });
+            }
         }
 
         tasks.push(GanttTask {
             id: s.id.to_string(),
-            name: format!("{} - {}", s.schedule_no.clone(), s.product_name.clone()),
+            name: format!("{} - {}", s.schedule_no, s.product_name),
             order_no: s.order_no.clone(),
-            start,
-            end,
+            start: s.start,
+            end: s.end,
             progress,
             status: s.status.clone(),
-            resource: Some(resource_name),
+            resource: s.work_station_name.clone(),
             parent: None,
         });
     }
 
+    // 空排程时原来返回空串 start/end，前端日期解析会直接抛错，退化成当天范围
     let date_range = {
         let mut min_start: Option<DateTime<Utc>> = None;
         let mut max_end: Option<DateTime<Utc>> = None;
@@ -1230,9 +1411,12 @@ pub async fn get_gantt_data(
             min_start = Some(min_start.map_or(t.start, |m| m.min(t.start)));
             max_end = Some(max_end.map_or(t.end, |m| m.max(t.end)));
         }
+        let today = Utc::now();
         GanttDateRange {
-            start: min_start.map(|d| d.to_rfc3339()).unwrap_or_default(),
-            end: max_end.map(|d| d.to_rfc3339()).unwrap_or_default(),
+            start: min_start.unwrap_or(today).to_rfc3339(),
+            end: max_end
+                .unwrap_or_else(|| today + chrono::Duration::days(1))
+                .to_rfc3339(),
         }
     };
     ApiResponse::success(
@@ -1243,6 +1427,20 @@ pub async fn get_gantt_data(
         },
         "获取甘特图数据成功",
     )
+}
+
+/// 甘特图查询的行缓存：只在函数内部使用，避免把解码失败散落到闭包里
+struct GanttScheduleRow {
+    id: Uuid,
+    schedule_no: String,
+    order_no: Option<String>,
+    product_name: String,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+    status: String,
+    quantity: f64,
+    completed_quantity: f64,
+    work_station_name: Option<String>,
 }
 
 #[cfg(test)]
@@ -1333,6 +1531,40 @@ mod tests {
     #[test]
     fn opt_naive_to_utc_none() {
         assert!(opt_naive_to_utc(None).is_none());
+    }
+
+    // ---- build_schedule_quantity ----
+    #[test]
+    fn schedule_quantity_keeps_two_decimals() {
+        let q = build_schedule_quantity(12.5).expect("合法数量应通过");
+        assert_eq!(q.to_string(), "12.50");
+    }
+
+    #[test]
+    fn schedule_quantity_rejects_non_positive() {
+        assert!(build_schedule_quantity(0.0).is_err());
+        assert!(build_schedule_quantity(-1.0).is_err());
+    }
+
+    #[test]
+    fn schedule_quantity_rejects_non_finite() {
+        assert!(build_schedule_quantity(f64::NAN).is_err());
+        assert!(build_schedule_quantity(f64::INFINITY).is_err());
+    }
+
+    #[test]
+    fn schedule_quantity_rejects_overflow_of_numeric_12_2() {
+        // numeric(12,2) 的上界是 9999999999.99
+        assert!(build_schedule_quantity(10_000_000_000.0).is_err());
+        assert!(build_schedule_quantity(9_999_999_999.99).is_ok());
+    }
+
+    // ---- 工位可调整状态 ----
+    #[test]
+    fn workstation_adjustable_covers_active_and_legacy_available() {
+        assert!(WORK_STATION_ADJUSTABLE_STATUSES.contains(&"active"));
+        assert!(WORK_STATION_ADJUSTABLE_STATUSES.contains(&"available"));
+        assert!(!WORK_STATION_ADJUSTABLE_STATUSES.contains(&"inactive"));
     }
 
     // ---- big_decimal_to_f64 ----
@@ -1440,12 +1672,40 @@ async fn transition_schedule(
         ));
     }
 
+    // 备注追加而不是覆盖：原实现 notes = COALESCE($2, notes) 会把排产原有备注整段冲掉，
+    // 只留下本次操作的一句话。操作人取 claims.username（请求体里的 operator 可伪造，不入审计）。
+    let audit_note = match comment {
+        Some(c) if !c.trim().is_empty() => Some(format!("{} {}", claims.username, c.trim())),
+        _ => None,
+    };
+
     let now = Utc::now();
+    // 实际开工/完工时间只有这里会写：转到 running 记 actual_start_time，
+    // 转到 completed 记 actual_end_time（均为「首次写入」，重复流转不覆盖）。
+    // 原实现从不写这两列，甘特图与工时统计拿到的实际时间永远是空。
     let updated = sqlx::query(
-        "UPDATE mes.production_schedules SET status = $1, notes = COALESCE($2, notes), updated_at = $3 WHERE id = $4 AND status = $6 AND tenant_id = $5 AND deleted_at IS NULL",
+        r#"
+        UPDATE mes.production_schedules SET
+            status = $1::text,
+            notes = CASE
+                WHEN $2::text IS NULL THEN notes
+                WHEN notes IS NULL OR btrim(notes) = '' THEN $2::text
+                ELSE notes || E'\n' || $2::text
+            END,
+            actual_start_time = CASE
+                WHEN $1::text = 'running' THEN COALESCE(actual_start_time, $3)
+                ELSE actual_start_time
+            END,
+            actual_end_time = CASE
+                WHEN $1::text = 'completed' THEN COALESCE(actual_end_time, $3)
+                ELSE actual_end_time
+            END,
+            updated_at = $3
+        WHERE id = $4 AND status = $6 AND tenant_id = $5 AND deleted_at IS NULL
+        "#,
     )
     .bind(target.as_db_str())
-    .bind(&comment)
+    .bind(audit_note.as_deref())
     .bind(now)
     .bind(id)
     .bind(tenant_id)
@@ -1486,8 +1746,8 @@ fn get_schedule_tenant_id(claims: &Claims) -> Option<Uuid> {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["mes:scheduling:write"])),
-    path = "/schedules/{id}/submit",
+    security(("BearerAuth" = ["mes:write"])),
+    path = "/api/mes/schedules/{id}/submit",
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -1509,8 +1769,8 @@ pub async fn submit_schedule(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["mes:scheduling:write"])),
-    path = "/schedules/{id}/release",
+    security(("BearerAuth" = ["mes:write"])),
+    path = "/api/mes/schedules/{id}/release",
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -1532,8 +1792,8 @@ pub async fn release_schedule(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["mes:scheduling:write"])),
-    path = "/schedules/{id}/hold",
+    security(("BearerAuth" = ["mes:write"])),
+    path = "/api/mes/schedules/{id}/hold",
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -1555,8 +1815,8 @@ pub async fn hold_schedule(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["mes:scheduling:write"])),
-    path = "/schedules/{id}/start",
+    security(("BearerAuth" = ["mes:write"])),
+    path = "/api/mes/schedules/{id}/start",
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -1578,8 +1838,8 @@ pub async fn start_schedule(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["mes:scheduling:write"])),
-    path = "/schedules/{id}/complete",
+    security(("BearerAuth" = ["mes:write"])),
+    path = "/api/mes/schedules/{id}/complete",
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -1601,8 +1861,8 @@ pub async fn complete_schedule(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["mes:scheduling:write"])),
-    path = "/schedules/{id}/cancel",
+    security(("BearerAuth" = ["mes:write"])),
+    path = "/api/mes/schedules/{id}/cancel",
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -1625,7 +1885,7 @@ pub async fn cancel_schedule(
 // 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:production_schedule:read"])),
+    security(("BearerAuth" = ["mes:read"])),
     path = "/api/mes/schedules/gantt/{_id}",
     tag = "MES",
     responses((status = 200, description = "get /api/mes/schedules/gantt/{_id}"), (status = 500, description = "服务内部错误")),

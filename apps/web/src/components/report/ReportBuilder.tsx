@@ -292,7 +292,9 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
           </Button>
         )}
       </Box>
-      <Typography sx={{ color: 'primary.light', fontSize: 14, mt: 1 }}>
+      <Typography
+        sx={{ color: 'primary.light', fontSize: designTokens.typography.fontSize.sm, mt: 1 }}
+      >
         {i18n.t('pages.report_builder.k1')}
       </Typography>
     </Box>
@@ -357,7 +359,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
                 alignItems: 'center',
                 mt: 0.5,
                 color: 'error.main',
-                fontSize: 14,
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               <AlertCircle sx={{ width: 16, height: 16, mr: 0.5 }} />
@@ -451,7 +453,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
               display: 'flex',
               alignItems: 'center',
               color: 'error.main',
-              fontSize: 14,
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             <AlertCircle sx={{ width: 16, height: 16, mr: 0.5 }} />
@@ -521,7 +523,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
               display: 'flex',
               alignItems: 'center',
               color: 'error.main',
-              fontSize: 14,
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             <AlertCircle sx={{ width: 16, height: 16, mr: 0.5 }} />
@@ -632,7 +634,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 color: 'error.main',
-                fontSize: 14,
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               <AlertCircle sx={{ width: 16, height: 16, mr: 0.5 }} />
@@ -721,7 +723,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
           justifyContent: 'space-between',
         }}
       >
-        <Box sx={{ fontSize: 14, color: 'grey.600' }}>
+        <Box sx={{ fontSize: designTokens.typography.fontSize.sm, color: 'grey.600' }}>
           {formData.selectedColumns.length > 0 && (
             <Box sx={{ display: 'flex', alignItems: 'center' }}>
               <CheckCircle
@@ -790,7 +792,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
           sx={{
             mt: 1,
             color: 'error.main',
-            fontSize: 14,
+            fontSize: designTokens.typography.fontSize.sm,
             display: 'flex',
             alignItems: 'center',
           }}

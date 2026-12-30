@@ -9,6 +9,7 @@
  * 页面用 JSON 文本录入（这是离线客户端导出的原始形态），前端只校验结构与必填字段，
  * 不替用户臆造字段映射；`recorded_by` 为取证记录的上传人 UUID，由数据本身携带。
  */
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import {
   Alert,
@@ -234,7 +235,12 @@ const GisSyncPage: React.FC = () => {
             value={positionsText}
             placeholder={POSITION_TEMPLATE}
             onChange={(e) => setPositionsText(e.target.value)}
-            sx={{ '& textarea': { fontFamily: 'monospace', fontSize: 13 } }}
+            sx={{
+              '& textarea': {
+                fontFamily: 'monospace',
+                fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+              },
+            }}
           />
           {positionError && <Alert severity='error'>{positionError}</Alert>}
           {syncedCount != null && !positionError && (
@@ -295,7 +301,12 @@ const GisSyncPage: React.FC = () => {
             value={evidenceText}
             placeholder={buildEvidenceTemplate()}
             onChange={(e) => setEvidenceText(e.target.value)}
-            sx={{ '& textarea': { fontFamily: 'monospace', fontSize: 13 } }}
+            sx={{
+              '& textarea': {
+                fontFamily: 'monospace',
+                fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+              },
+            }}
           />
           {evidenceError && <Alert severity='error'>{evidenceError}</Alert>}
           <Box sx={{ display: 'flex', gap: 1 }}>

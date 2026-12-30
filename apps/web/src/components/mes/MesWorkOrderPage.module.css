@@ -1,7 +1,7 @@
 /* src/pages/mes/MesWorkOrderPage.tsx 内联样式迁移（自动生成） */
 
 .il1 {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--accent-primary-text);
   margin-bottom: 2px;
 }
@@ -70,7 +70,7 @@
   align-items: center;
   justify-content: center;
   font-size: var(--type-xs);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .il13 {
@@ -128,7 +128,7 @@
 
 .il24 {
   font-size: var(--type-xl);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--accent-primary-text);
   margin-bottom: 4px;
 }
@@ -160,7 +160,7 @@
 
 .il30 {
   font-size: var(--type-compact);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
 }
 
@@ -174,7 +174,7 @@
 .il32 {
   margin: 0;
   color: var(--text-secondary);
-  line-height: 1.6px;
+  line-height: 1.6;
 }
 
 .il33 {
@@ -204,5 +204,5 @@
 .il36 {
   font-size: var(--type-base);
   color: var(--text-primary);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }

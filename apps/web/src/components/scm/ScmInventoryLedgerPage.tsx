@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { formatNumber } from '@/utils/format';
@@ -87,9 +88,25 @@ const OverviewCards: React.FC<{ data: InventoryOverview | null }> = ({ data }) =
             borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
-          <Box sx={{ color: 'text.secondary', fontSize: 14, mb: 0.5 }}>{c.label}</Box>
-          <Box sx={{ fontSize: 24, fontWeight: 600, color: c.color }}>{c.value}</Box>
-          <Box sx={{ color: 'text.secondary', fontSize: 12, mt: 0.5 }}>{c.sub}</Box>
+          <Box
+            sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.sm, mb: 0.5 }}
+          >
+            {c.label}
+          </Box>
+          <Box
+            sx={{
+              fontSize: designTokens.typography.fontSize['2xl'],
+              fontWeight: 600,
+              color: c.color,
+            }}
+          >
+            {c.value}
+          </Box>
+          <Box
+            sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs, mt: 0.5 }}
+          >
+            {c.sub}
+          </Box>
         </Paper>
       ))}
     </Stack>

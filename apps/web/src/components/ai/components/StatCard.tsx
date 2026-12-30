@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import { Paper, Box, Typography, Chip } from '@mui/material';
 import type { StatCardData } from '../hooks/UseAiDashboard';
@@ -59,7 +60,7 @@ export const StatCard: React.FC<StatCardData> = ({
           label={`${isPositive ? '+' : ''}${change}%`}
           size='small'
           color={isPositive ? 'success' : 'error'}
-          sx={{ fontSize: 11 }}
+          sx={{ fontSize: 'var(--type-xs)' }}
         />
       </Box>
       <Typography

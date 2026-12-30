@@ -1,3 +1,5 @@
+import type { Money } from '../utils/money';
+
 export type {
   ApiResponse,
   PaginationParams,
@@ -54,10 +56,10 @@ export type {
 // === B1 API迁移: 从@/api/erp/types.ts迁移的14个类型定义 ===
 // 这些类型暂未在 shared-types 中定义，本地声明以保证编译通过
 export interface BusinessOverview {
-  total_assets: number;
-  total_liabilities: number;
-  total_revenue: number;
-  net_profit: number;
+  total_assets: Money;
+  total_liabilities: Money;
+  total_revenue: Money;
+  net_profit: Money;
   [key: string]: unknown;
 }
 export interface ProjectFinancialSummary {

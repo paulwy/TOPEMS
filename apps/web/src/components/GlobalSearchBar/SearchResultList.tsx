@@ -358,7 +358,7 @@ export const SearchResultList: React.FC<SearchResultListProps> = ({
                       }
                       sx={{
                         '& .MuiListItemText-primary': {
-                          fontSize: 13,
+                          fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
                           fontWeight: isSelected ? 600 : 500,
                           color: isSelected
                             ? isDark
@@ -367,7 +367,7 @@ export const SearchResultList: React.FC<SearchResultListProps> = ({
                             : undefined,
                         },
                         '& .MuiListItemText-secondary': {
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',

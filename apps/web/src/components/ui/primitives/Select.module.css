@@ -9,7 +9,7 @@
 
 .il2 {
   font-size: var(--type-xs);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-weight-semibold);
   letter-spacing: var(--tracking-wider);
   text-transform: uppercase;
   color: var(--text-secondary);

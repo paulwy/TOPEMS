@@ -15,7 +15,7 @@
 .il3 {
   font-family: var(--font-brand);
   font-size: var(--type-xl);
-  font-weight: var(--font-bold);
+  font-weight: var(--font-weight-bold);
   letter-spacing: var(--tracking-tight);
   color: var(--text-primary);
 }
@@ -55,7 +55,7 @@
 
 .il9 {
   font-size: var(--type-base);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
 }
 
