@@ -418,8 +418,8 @@ pub async fn list_oee_records(
     }
 
     // 分页收缩到 [1, 200]：page=0 会让 OFFSET 变负（PG 报错 500），page_size 无上限等于拉全表。
-    let page = query.page.unwrap_or(1).clamp(1, i32::MAX) as i64;
-    let page_size = query.page_size.unwrap_or(10).clamp(1, 200) as i64;
+    let page = i64::from(query.page.unwrap_or(1).clamp(1, i32::MAX));
+    let page_size = i64::from(query.page_size.unwrap_or(10).clamp(1, 200));
     let offset = (page - 1) * page_size;
 
     // 固定占位符：$1 tenant、$2 shift、$3 search（三列共用）、$4/$5 LIMIT/OFFSET。
