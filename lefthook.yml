@@ -277,6 +277,15 @@ pre-commit:
       glob: 'apps/web/src/**/*.{ts,tsx,json}'
       run: node scripts/ci/check-i18n-namespace-refs.mjs
 
+    # [Gate I18N-KEYS] i18n 引用键逐条存在性（2026-12-30 接线）
+    # 上一道 i18n-namespace-refs 只判「整组命名空间不存在」；这条再下一层：
+    # `i18n.t('mes.material_issue.k30')` 组内单条缺键时页面同样显示裸 key。
+    # 只认纯字面量键，动态拼接/模板段不判；当前零欠账（无基线豁免）。
+    i18n-referenced-keys:
+      tags: frontend i18n
+      glob: 'apps/web/src/**/*.{ts,tsx,json}'
+      run: node scripts/ci/check-i18n-referenced-keys.mjs
+
     # [Gate A11Y] aria-label 覆盖率（W6-D，2026-11-07 接线）
     # 存量 47 条 / 17 文件已冻结在 scripts/ci/a11y-baseline.json，
     # 仅阻断「改动文件超出基线」的新增违规（未改动文件的存量不误伤）。

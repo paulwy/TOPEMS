@@ -4872,5 +4872,9 @@
   "pages.dashboard.hrm_desc": "Employees, attendance and payroll",
   "pages.dashboard.finance_name": "Finance",
   "pages.dashboard.finance_desc": "Vouchers, general ledger and statements",
-  "pages.dashboard.all_alerts": "All alerts"
+  "pages.dashboard.all_alerts": "All alerts",
+  "pages.forgot_password_page.submitting": "Submitting…",
+  "pages.forgot_password_page.resetting": "Resetting…",
+  "pages.forgot_password_page.back_to_login": "Back to sign in",
+  "pages.notification_archive_page.k29": "Archived At"
 }

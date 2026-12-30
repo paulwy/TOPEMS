@@ -4262,5 +4262,9 @@
   "pages.dashboard.hrm_desc": "员工、考勤与薪酬",
   "pages.dashboard.finance_name": "财务管理",
   "pages.dashboard.finance_desc": "凭证、总账与报表",
-  "pages.dashboard.all_alerts": "全部告警"
+  "pages.dashboard.all_alerts": "全部告警",
+  "pages.forgot_password_page.submitting": "提交中…",
+  "pages.forgot_password_page.resetting": "重置中…",
+  "pages.forgot_password_page.back_to_login": "返回登录",
+  "pages.notification_archive_page.k29": "归档时间"
 }
