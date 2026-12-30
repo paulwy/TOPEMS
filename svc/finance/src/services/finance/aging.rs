@@ -716,8 +716,12 @@ mod b3_aging_db_tests {
         let last_month = Utc::now()
             .checked_sub_signed(Duration::days(40))
             .expect("上月时点换算");
-        // 本月创建、到期日当天 10；上月创建、120 天到期 30。
-        // trend 桶以月末为基准日，到期日当天确保落入 0-30 桶。
+        // 本月创建、到期日当天 10；上月创建、到期日 150 天前 30。
+        // trend 桶以该段月末为基准日按 due_date 分桶：90 天以上桶要求
+        // `due_date < 月末-90天`。到期日按 `now - N 天` 推算，N 必须大到在
+        // 任何月长下都满足该不等式：N=120 时临界式为 `now < 月末+30`，
+        // 在 31 天月份的月末两天（如 2026-12-30/31）会落到 61-90 桶致红；
+        // 取 N=150（临界式 `now < 月末+60`）恒成立，避免跨日期抖动。
         seed_receivable_full(
             &db,
             tenant,
@@ -739,7 +743,7 @@ mod b3_aging_db_tests {
             "unpaid",
             "unpaid",
             None,
-            120,
+            150,
             false,
             Some(last_month),
         )

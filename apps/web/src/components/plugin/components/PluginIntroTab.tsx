@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { CheckCircle } from 'lucide-react';
 import { Box, Typography, Chip } from '@mui/material';
 import type { Plugin } from '@/api/plugin';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 interface PluginIntroTabProps {
   plugin: Plugin;
@@ -30,7 +31,7 @@ const PluginIntroTab: React.FC<PluginIntroTabProps> = ({ plugin }) => {
       </Typography>
       <Typography
         variant='body1'
-        sx={{ mb: 4, lineHeight: 1.8 }}
+        sx={{ mb: 4, lineHeight: LINE_HEIGHT.reading }}
       >
         {plugin.description}
       </Typography>
