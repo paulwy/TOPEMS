@@ -556,6 +556,9 @@ mod tests {
         let mut ops = 0_usize;
         let mut untagged = Vec::new();
         let mut unsecured = Vec::new();
+        // 公开探针：这两个 handler 挂在 main.rs 的 `public_routes` 上、不经 JWT 中间件
+        // （插件注册中心与网关探活直接调用），因此文档里也不该给它们声明 `security`。
+        const PUBLIC_PROBE_PATHS: [&str; 2] = ["/api/plugins/info", "/api/plugins/health"];
         if let Some(paths) = value["paths"].as_object() {
             for (path, item) in paths {
                 let Some(methods) = item.as_object() else {
@@ -580,7 +583,7 @@ mod tests {
                         .get("security")
                         .and_then(serde_json::Value::as_array)
                         .is_some_and(|a| !a.is_empty());
-                    if !secured {
+                    if !secured && !PUBLIC_PROBE_PATHS.contains(&path.as_str()) {
                         unsecured.push(format!("{method} {path}"));
                     }
                 }
