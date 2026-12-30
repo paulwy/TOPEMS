@@ -705,6 +705,16 @@ pub async fn update_equipment(
         },
         None => None,
     };
+    // 型号/制造商与 create 同口径：trim 后空视为未提供，超列宽（model 100 / manufacturer 255，
+    // 见 fixtures/full_schema_contract.sql:12121/12125）在入参处拒掉，避免 22001 打成 500。
+    let model = match optional_text(req.model.as_deref(), "规格型号", 100) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let manufacturer = match optional_text(req.manufacturer.as_deref(), "制造商", 255) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
     if let Some(days) = req.maintenance_frequency_days {
         if !(1..=3650).contains(&days) {
             return ApiResponse::bad_request("维保周期天数需在 1 到 3650 之间");
@@ -766,8 +776,8 @@ pub async fn update_equipment(
     )
     .bind(id)
     .bind(&name)
-    .bind(&req.model)
-    .bind(&req.manufacturer)
+    .bind(&model)
+    .bind(&manufacturer)
     .bind(status.map(EquipmentStatus::as_db_str))
     .bind(&req.location)
     .bind(req.purchase_date)
