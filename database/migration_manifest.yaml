@@ -5385,3 +5385,10 @@ backfilled_legacy_versions:
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅一条 ALTER TABLE ... DROP CONSTRAINT IF EXISTS（删约束副本，主键仍在）。回滚：database/rollback/20261226111605_ai_settings_drop_redundant_unique.rollback.sql 以 ADD CONSTRAINT UNIQUE 重建同名约束（先判 pg_constraint，幂等）；dev 上已做 删→回滚→再删→再回滚 往返验证，约束数 1→0→1→1。"
     note: "出处：docs/ops/data-layer-hardening-window-2026-12-22.md 收窗核对 duplicate_index_groups 实测 7（期望 ≤6），逐一定位后该组为真正完全重复（PK 与 UNIQUE 同列）。同时修正核对脚本口径：同列但 WHERE 谓词不同、opclass/collation 不同、ASC-DESC 次序（indoption）不同的索引不再计入重复，无效索引改由 invalid_indexes 单列（erp.asset_transfers 的 pending 索引、text_pattern_ops 前缀索引均属此类，必须保留）。顺序依赖：该唯一约束由 20261007000005_align_missing_constraints_selfheal.sql 补建，本迁移更晚，正常顺序重放不会建回；若有人重置/手工重跑那条 selfheal，需按本文件重放一次。fixtures/full_schema_contract.sql 已同步移除该约束，避免新库 schema 自检出现假差量。"
 
+  - version: "20261230092258"
+    file: "database/migrations/20261230092258_iam_tenant_menu_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261209120000）；2026-12-30 本机无生产库写权限，未 apply。落库后在 dev/演练库按 BEGIN→迁移→ROLLBACK 事务内试跑，记录 core_menus 两行 permissions 变更与回滚还原。"
+    effect: "IAM 用户管理/角色管理两条全局菜单（tenant_id IS NULL）的 permissions JSON 增加租户域权限码：iam-user 写 permission=iam:user:read + permissions=[iam:user:read,tenant:iam:user:read]，iam-role 同理换 role。目的是让 tenant_admin（只持 tenant:iam:*，20261210150000 起 iam:* 全排除）能拿到菜单入口，同时保留平台码使平台 IAM 角色与旧二进制行为不变。不动租户自定义菜单行、不改 path/status/icon。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；2 条 UPDATE public.core_menus（各带 destructive-gate 标记块，ticket=IAM-TENANT-MENU-20261230，destructive-max-rows=1，按 code + tenant_id IS NULL + deleted_at IS NULL 精确定位单行，重复执行结果一致）。回滚 database/rollback/20261230092258_iam_tenant_menu_codes.rollback.sql 还原为单 permission 平台码；回滚只影响菜单可见性，不涉及业务数据。"
+    note: "前置：svc/unified-core menu_visible_to_claims 支持 permissions 数组（同 PR 代码）；迁移可先于二进制落地（旧后端先命中 permission 平台码，租户管理员入口仍隐藏，不会误放行全员）。部署后菜单缓存按租户 60s TTL 自动过期，或重启 unified-core 立即生效。自查：node scripts/ci/check-menu-permission-codes.mjs 需两码均在 core_permissions（tenant:iam:user:read / tenant:iam:role:read 由 20261108110000 播种）；check-core-menu-tenant 门禁不涉零 UUID 字面量。"

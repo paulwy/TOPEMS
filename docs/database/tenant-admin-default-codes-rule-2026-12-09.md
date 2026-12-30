@@ -163,3 +163,19 @@ schema 事实（`\d public.core_roles`）：
 
 对应实现：`seed_tenant_defaults` 里的 `ensure_tenant_admin_default_codes` 只「缺则建、缺则补授」，
 不尝试克隆角色；校验用「默认码集条数 == 实授条数」，同一事务内跑，不等即回滚。
+
+## 12. 2026-12-30 更新：IAM 菜单入口对租户管理员开放
+
+- 菜单是全局基线（`core_menus.tenant_id IS NULL`，见 `[Gate CMT]`），此前 `iam-user` /
+  `iam-role` 只声明平台码 `iam:user:read` / `iam:role:read`，与 §1 的码集规则冲突：
+  后端 `/iam/users`、`/iam/roles` 已按 `tenant:iam:*` 放行，租户管理员侧边栏却没有入口。
+- 迁移 `20261230092258_iam_tenant_menu_codes.sql` 把两行菜单的 `permissions` 改成
+  `{"permission": 平台码, "permissions":[平台码, 租户域码]}`；后端 `menu_visible_to_claims`
+  先看 `permissions` 数组（任一命中即可见），再回退 `permission` 单码。
+- 前端 `usePermission.resolvePermissionAliases` 对 `iam:dashboard:read` / `iam:user:read` /
+  `iam:role:read` 做「平台码 → `tenant:iam:*`」单向等价，菜单、导航、路由三处声明不用改；
+  反向不成立，平台管理员行为不变。
+- 仍属平台专属、租户管理员不放行的 IAM 入口：权限管理（`iam:permission:read`）、
+  组织架构（`iam:structure:read`）、资源 ACL（`iam:resource_acl:*`）、身份仪表盘
+  （`iam:dashboard:read` 作为页面，仅模块入口借用别名）；用户页里的岗位分配入口在
+  前端按原始权限码隐藏，避免调用 `/iam/positions` 才 403。

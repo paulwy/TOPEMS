@@ -965,6 +965,15 @@ fn menu_visible_to_claims(permissions: &Option<serde_json::Value>, claims: &Clai
     let Some(value) = permissions else {
         return true;
     };
+    // 租户域菜单（2026-12-30）：permissions 数组任一命中即可见。
+    // 迁移 20261230092258 给 iam-user / iam-role 同时写了平台码（permission）与
+    // [平台码, tenant:iam:*]（permissions）；数组优先，旧数据只有 permission 时行为不变。
+    if let Some(list) = value.get("permissions").and_then(|v| v.as_array()) {
+        let codes: Vec<&str> = list.iter().filter_map(|v| v.as_str()).collect();
+        if !codes.is_empty() {
+            return codes.into_iter().any(|code| claims.has_permission(code));
+        }
+    }
     if let Some(permission) = value.get("permission").and_then(|v| v.as_str()) {
         return claims.has_permission(permission);
     }
@@ -1185,4 +1194,97 @@ pub async fn my_menu_tree(
         response.headers_mut().insert(header::ETAG, value);
     }
     response
+}
+
+#[cfg(test)]
+mod menu_visible_tests {
+    use super::menu_visible_to_claims;
+    use serde_json::json;
+    use topems_shared_auth::auth::Claims;
+
+    fn claims_with(permissions: &[&str]) -> Claims {
+        Claims {
+            sub: "00000000-0000-0000-0000-0000000000aa".to_string(),
+            username: "tester".to_string(),
+            role: "member".to_string(),
+            roles: vec!["member".to_string()],
+            permissions: permissions.iter().map(|p| (*p).to_string()).collect(),
+            is_superuser: false,
+            exp: 0,
+            iat: 0,
+            email: None,
+            department: None,
+            tenant_id: Some("00000000-0000-0000-0000-000000000001".to_string()),
+            department_id: None,
+            position_id: None,
+            position_code: None,
+            must_change_password: false,
+        }
+    }
+
+    #[test]
+    fn legacy_single_permission_unchanged() {
+        let value = Some(json!({"permission": "iam:user:read"}));
+        assert!(menu_visible_to_claims(
+            &value,
+            &claims_with(&["iam:user:read"])
+        ));
+        // 旧数据不认租户域码：迁移落库但二进制未升级时，租户管理员仍看不到（安全侧）
+        assert!(!menu_visible_to_claims(
+            &value,
+            &claims_with(&["tenant:iam:user:read"])
+        ));
+    }
+
+    #[test]
+    fn permissions_array_hits_either_side() {
+        let value = Some(json!({
+            "permission": "iam:user:read",
+            "permissions": ["iam:user:read", "tenant:iam:user:read"]
+        }));
+        assert!(menu_visible_to_claims(
+            &value,
+            &claims_with(&["iam:user:read"])
+        ));
+        assert!(menu_visible_to_claims(
+            &value,
+            &claims_with(&["tenant:iam:user:read"])
+        ));
+        assert!(!menu_visible_to_claims(
+            &value,
+            &claims_with(&["tenant:iam:role:read"])
+        ));
+    }
+
+    #[test]
+    fn empty_or_malformed_array_falls_back_to_permission() {
+        let empty = Some(json!({"permission": "iam:role:read", "permissions": []}));
+        assert!(menu_visible_to_claims(
+            &empty,
+            &claims_with(&["iam:role:read"])
+        ));
+
+        let malformed = Some(json!({"permission": "iam:role:read", "permissions": [1, null]}));
+        assert!(menu_visible_to_claims(
+            &malformed,
+            &claims_with(&["iam:role:read"])
+        ));
+        assert!(!menu_visible_to_claims(
+            &malformed,
+            &claims_with(&["tenant:iam:role:read"])
+        ));
+    }
+
+    #[test]
+    fn no_permission_declared_is_visible_and_superuser_wins() {
+        assert!(menu_visible_to_claims(&Some(json!({})), &claims_with(&[])));
+        assert!(menu_visible_to_claims(&None, &claims_with(&[])));
+
+        let mut superuser = claims_with(&[]);
+        superuser.is_superuser = true;
+        assert!(menu_visible_to_claims(
+            &Some(json!({"permissions": ["tenant:iam:user:read"]})),
+            &superuser
+        ));
+    }
 }

@@ -38,6 +38,7 @@ import i18n from '@/i18n';
 import CompanyScopeDialog from './CompanyScopeDialog';
 import PositionDialog from './PositionDialog';
 import BatchPositionDialog from './BatchPositionDialog';
+import { useAuth } from '@/hooks/useAuth';
 
 import '@/theme/redesign-tokens.css';
 import '@/theme/redesign-global.css';
@@ -46,6 +47,10 @@ const QUERY_KEY = ['iam', 'users'];
 
 const UserManagementPage: React.FC = () => {
   const queryClient = useQueryClient();
+  // 岗位分配走平台专属端点（GET/POST /iam/positions → iam:read），
+  // 租户管理员（只有 tenant:iam:*）调用会 403，入口按原始权限码隐藏，避免点了才报错。
+  const { permissions } = useAuth();
+  const canManagePositions = permissions.includes('iam:read');
 
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -234,14 +239,16 @@ const UserManagementPage: React.FC = () => {
             >
               <Building2 size={14} />
             </Button>
-            <Button
-              variant='ghost'
-              size='sm'
-              onClick={() => setPositionTarget(row)}
-              aria-label={i18n.t('iam.user_management.position_button')}
-            >
-              <Briefcase size={14} />
-            </Button>
+            {canManagePositions && (
+              <Button
+                variant='ghost'
+                size='sm'
+                onClick={() => setPositionTarget(row)}
+                aria-label={i18n.t('iam.user_management.position_button')}
+              >
+                <Briefcase size={14} />
+              </Button>
+            )}
             <Button
               variant='ghost'
               size='sm'
@@ -332,13 +339,15 @@ const UserManagementPage: React.FC = () => {
         >
           {i18n.t('iam.user_management_page.k13')}
         </Button>
-        <Button
-          variant='secondary'
-          leftIcon={<Users size={16} />}
-          onClick={() => setBatchPositionOpen(true)}
-        >
-          {i18n.t('iam.user_management.batch_position')}
-        </Button>
+        {canManagePositions && (
+          <Button
+            variant='secondary'
+            leftIcon={<Users size={16} />}
+            onClick={() => setBatchPositionOpen(true)}
+          >
+            {i18n.t('iam.user_management.batch_position')}
+          </Button>
+        )}
         <Button
           variant='primary'
           leftIcon={<Plus size={16} />}
@@ -477,18 +486,22 @@ const UserManagementPage: React.FC = () => {
         <></>
       </Modal>
 
-      <PositionDialog
-        open={!!positionTarget}
-        user={positionTarget}
-        onClose={() => setPositionTarget(null)}
-        onSaved={() => queryClient.invalidateQueries({ queryKey: QUERY_KEY })}
-      />
+      {canManagePositions && (
+        <>
+          <PositionDialog
+            open={!!positionTarget}
+            user={positionTarget}
+            onClose={() => setPositionTarget(null)}
+            onSaved={() => queryClient.invalidateQueries({ queryKey: QUERY_KEY })}
+          />
 
-      <BatchPositionDialog
-        open={batchPositionOpen}
-        onClose={() => setBatchPositionOpen(false)}
-        onSaved={() => queryClient.invalidateQueries({ queryKey: QUERY_KEY })}
-      />
+          <BatchPositionDialog
+            open={batchPositionOpen}
+            onClose={() => setBatchPositionOpen(false)}
+            onSaved={() => queryClient.invalidateQueries({ queryKey: QUERY_KEY })}
+          />
+        </>
+      )}
 
       <ToastContainer
         toasts={toasts}
