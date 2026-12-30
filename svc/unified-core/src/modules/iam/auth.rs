@@ -34,8 +34,13 @@ fn err_json(code: u16, message: &str) -> Response {
 ///
 /// 失败**不回落默认租户**：宁可 5xx，也不能把用户静默签到错误租户。
 static MEMBERSHIP_LOOKUP_ERRORS: OnceLock<IntCounterVec> = OnceLock::new();
-/// 无 active membership、回落默认租户的计数（`path` = login / refresh / logout）。
+/// 无 active membership、回落默认租户的计数（`path` = login / refresh）。
+///
+/// 2026-12-30 起只有超管（`is_superuser`，平台侧身份）还会走回落；
+/// 普通账号无成员关系一律拒绝登录，计入 `MEMBERSHIP_REJECTIONS`。
 static MEMBERSHIP_FALLBACKS: OnceLock<IntCounterVec> = OnceLock::new();
+/// 非超管账号无 active membership、被拒绝登录的计数（`path` = login / refresh）。
+static MEMBERSHIP_REJECTIONS: OnceLock<IntCounterVec> = OnceLock::new();
 
 #[allow(clippy::expect_used)]
 fn membership_lookup_error_metric() -> &'static IntCounterVec {
@@ -54,10 +59,22 @@ fn membership_fallback_metric() -> &'static IntCounterVec {
     MEMBERSHIP_FALLBACKS.get_or_init(|| {
         register_int_counter_vec!(
             "auth_membership_fallback_total",
-            "Login/refresh/logout falling back to default tenant because user has no active membership",
+            "Platform superuser without active membership falling back to default tenant",
             &["path"]
         )
         .expect("failed to register auth_membership_fallback_total")
+    })
+}
+
+#[allow(clippy::expect_used)]
+fn membership_rejection_metric() -> &'static IntCounterVec {
+    MEMBERSHIP_REJECTIONS.get_or_init(|| {
+        register_int_counter_vec!(
+            "auth_membership_rejected_total",
+            "Login/refresh rejected because a non-superuser account has no active tenant membership",
+            &["path"]
+        )
+        .expect("failed to register auth_membership_rejected_total")
     })
 }
 
@@ -427,9 +444,22 @@ pub async fn login(
     // login 无 JWT、tenant_middleware 不会设置 `app.tenant_id`：membership 解析发生在
     // 租户确定之前，走系统通道（显式 nil 租户 + rls_system='on'）只读取该用户自身的
     // membership 行；之后的会话写入仍按解析出的真实租户设置 GUC。
-    let tenant_id = match resolve_login_tenant(&state.db, user.id, "login").await {
+    let tenant_id = match resolve_login_tenant(&state.db, user.id, "login", user.is_superuser).await
+    {
         Ok(t) => Some(t),
-        Err(_) => {
+        // 普通账号没有 active 成员关系：明确拒绝，不再落到自己不是成员的租户
+        // （否则前端表现为「登录成功但列表全空 + 业务接口 403」，排障成本极高）。
+        Err(LoginTenantError::NoMembership) => {
+            return (
+                axum::http::StatusCode::FORBIDDEN,
+                Json(topems_shared_core::response::error_value(
+                    403,
+                    "账号未加入任何有效租户（成员关系缺失或已停用），请联系租户管理员",
+                )),
+            )
+                .into_response();
+        }
+        Err(LoginTenantError::Lookup(_)) => {
             return (
                 axum::http::StatusCode::INTERNAL_SERVER_ERROR,
                 Json(topems_shared_core::response::error_value(
@@ -544,7 +574,7 @@ pub async fn login(
 
         // 登录审计与 session 同事务（成功只记一条，不重复写）。
         //
-        // 登录已解析出真实租户（resolve_login_tenant 有默认租户兜底），审计行必须落
+        // 登录已解析出真实租户（只有超管在无成员关系时才落默认租户），审计行必须落
         // 真实租户：写 nil 会让租户用户在自己的登录列表里看不到记录，并持续产出零租户行。
         // 事务上下文本就是真实租户，无需为审计切回 nil。
         crate::modules::audit::insert_login_log(
@@ -997,10 +1027,21 @@ pub async fn refresh_token(
             .unwrap_or_default()
     };
 
-    // 查询用户所属租户；查询失败不回落默认租户（宁可 5xx），无 membership 才回落
-    let tenant_id = match resolve_login_tenant(&state.db, user_id, "refresh").await {
+    // 查询用户所属租户；查询失败不回落默认租户（宁可 5xx），普通账号无 membership 直接拒绝
+    let tenant_id = match resolve_login_tenant(&state.db, user_id, "refresh", is_superuser).await {
         Ok(t) => Some(t),
-        Err(_) => {
+        // 登录后被移出租户 / 成员关系被停用：刷新令牌一并失效，强制重新登录。
+        Err(LoginTenantError::NoMembership) => {
+            return (
+                axum::http::StatusCode::FORBIDDEN,
+                Json(topems_shared_core::response::error_value(
+                    403,
+                    "账号已不在任何有效租户内（成员关系被移除或停用），请重新登录",
+                )),
+            )
+                .into_response();
+        }
+        Err(LoginTenantError::Lookup(_)) => {
             return (
                 axum::http::StatusCode::INTERNAL_SERVER_ERROR,
                 Json(topems_shared_core::response::error_value(
@@ -1358,11 +1399,25 @@ pub async fn logout(
 
     tracing::info!("IAM auth logout called for user_id: {}", user_id);
 
-    // 删除/吊销需真实租户上下文（logout 无 JWT，按 core_tenant_users 解析租户，
-    // 未关联时 fallback 到默认租户，与 login/refresh 同口径；解析走系统通道读）
-    let tenant_id = match resolve_login_tenant(&state.db, user_id, "logout").await {
-        Ok(t) => Some(t),
-        Err(_) => {
+    // 删除/吊销需租户上下文（logout 无 JWT，按 core_tenant_users 解析租户）。
+    // 与 login/refresh 不同：登出必须永远成功，不能因为成员关系缺失把人卡在会话里，
+    // 所以这里对「无 active membership」仍回落默认租户（下面两条 SQL 均以 user_id 定位，
+    // 且本事务显式开 app.rls_system='on'，租户值只用于满足策略 GUC）。
+    let tenant_id = match resolve_membership_tenant(&state.db, user_id).await {
+        Ok(Some(t)) => Some(t.to_string()),
+        Ok(None) => {
+            membership_fallback_metric()
+                .with_label_values(&["logout"])
+                .inc();
+            tracing::warn!(
+                user_id = %user_id,
+                default_tenant = DEFAULT_TENANT_ID,
+                "logout: 账号无 active membership，回落默认租户（仅用于清会话）"
+            );
+            Some(DEFAULT_TENANT_ID.to_string())
+        }
+        Err(e) => {
+            tracing::error!("logout: 查询用户 membership 失败: {}", e);
             return (
                 axum::http::StatusCode::INTERNAL_SERVER_ERROR,
                 Json(topems_shared_core::response::error_value(500, "登出失败")),
@@ -2399,26 +2454,49 @@ async fn resolve_membership_tenant(db: &Db, user_id: Uuid) -> Result<Option<Uuid
     Ok(pick_membership_tenant(rows))
 }
 
-/// 登录链路统一入口：`Err` 不回落；`Ok(None)` 回落默认租户并留痕。
+/// 登录链路租户解析结论（纯函数，便于单测）。
+#[derive(Debug, PartialEq, Eq)]
+enum LoginTenantDecision {
+    /// 命中 active membership，按该租户签发。
+    UseMembership(Uuid),
+    /// 超管无成员关系：平台侧身份，允许落默认租户（与历史行为一致）。
+    PlatformFallback,
+    /// 普通账号无成员关系：**拒绝登录**，不再静默落到默认租户。
+    Reject,
+}
+
+/// 无成员关系时的处置：只有超管可以回落默认租户。
+///
+/// 为什么不一刀切全部拒绝：`is_superuser` 是平台运营身份（`admin:iam:*` 全量码），
+/// 它本来就不需要租户成员关系；生产上 admin 缺默认租户成员行正是靠这条回落才能
+/// 进系统补数据（见根目录 `协助请求-生产admin全站403补租户成员-20261225.md`）。
+/// 普通账号落进一个自己不是成员的租户，只会得到空列表 + 混杂 403，因此改为明确拒绝。
+fn decide_login_tenant(membership: Option<Uuid>, is_superuser: bool) -> LoginTenantDecision {
+    match (membership, is_superuser) {
+        (Some(tenant), _) => LoginTenantDecision::UseMembership(tenant),
+        (None, true) => LoginTenantDecision::PlatformFallback,
+        (None, false) => LoginTenantDecision::Reject,
+    }
+}
+
+/// 登录链路租户解析失败原因。
+enum LoginTenantError {
+    /// membership 查询本身失败（DB/RLS 异常）→ 调用方保持 5xx。
+    Lookup(sqlx::Error),
+    /// 非超管账号没有任何 active membership → 调用方返回 403 + 明确文案。
+    NoMembership,
+}
+
+/// 登录链路统一入口：查询失败 5xx；普通账号无成员关系时返回 `NoMembership`，
+/// 由调用方拒绝登录并给出明确错误码，不再静默回落默认租户。
 async fn resolve_login_tenant(
     db: &Db,
     user_id: Uuid,
     path: &'static str,
-) -> Result<String, sqlx::Error> {
-    match resolve_membership_tenant(db, user_id).await {
-        Ok(Some(tenant)) => Ok(tenant.to_string()),
-        Ok(None) => {
-            membership_fallback_metric()
-                .with_label_values(&[path])
-                .inc();
-            tracing::warn!(
-                user_id = %user_id,
-                path = path,
-                default_tenant = DEFAULT_TENANT_ID,
-                "用户无 active membership，回落默认租户"
-            );
-            Ok(DEFAULT_TENANT_ID.to_string())
-        }
+    is_superuser: bool,
+) -> Result<String, LoginTenantError> {
+    let membership = match resolve_membership_tenant(db, user_id).await {
+        Ok(m) => m,
         Err(e) => {
             membership_lookup_error_metric()
                 .with_label_values(&[path])
@@ -2429,7 +2507,34 @@ async fn resolve_login_tenant(
                 "查询用户 membership 失败，拒绝回落默认租户: {}",
                 e
             );
-            Err(e)
+            return Err(LoginTenantError::Lookup(e));
+        }
+    };
+
+    match decide_login_tenant(membership, is_superuser) {
+        LoginTenantDecision::UseMembership(tenant) => Ok(tenant.to_string()),
+        LoginTenantDecision::PlatformFallback => {
+            membership_fallback_metric()
+                .with_label_values(&[path])
+                .inc();
+            tracing::warn!(
+                user_id = %user_id,
+                path = path,
+                default_tenant = DEFAULT_TENANT_ID,
+                "超管无 active membership，回落默认租户"
+            );
+            Ok(DEFAULT_TENANT_ID.to_string())
+        }
+        LoginTenantDecision::Reject => {
+            membership_rejection_metric()
+                .with_label_values(&[path])
+                .inc();
+            tracing::warn!(
+                user_id = %user_id,
+                path = path,
+                "账号无 active membership 且非超管，拒绝签发会话"
+            );
+            Err(LoginTenantError::NoMembership)
         }
     }
 }
@@ -2488,6 +2593,35 @@ mod membership_tests {
         assert_eq!(
             pick_membership_tenant(vec![row(0x60, 0x6, "active", true, 1)]),
             None
+        );
+    }
+
+    #[test]
+    fn membership_hit_uses_tenant_even_for_superuser() {
+        let tenant = Uuid::from_u128(0x703);
+        assert_eq!(
+            decide_login_tenant(Some(tenant), true),
+            LoginTenantDecision::UseMembership(tenant)
+        );
+        assert_eq!(
+            decide_login_tenant(Some(tenant), false),
+            LoginTenantDecision::UseMembership(tenant)
+        );
+    }
+
+    #[test]
+    fn superuser_without_membership_falls_back_to_default_tenant() {
+        assert_eq!(
+            decide_login_tenant(None, true),
+            LoginTenantDecision::PlatformFallback
+        );
+    }
+
+    #[test]
+    fn normal_user_without_membership_is_rejected() {
+        assert_eq!(
+            decide_login_tenant(None, false),
+            LoginTenantDecision::Reject
         );
     }
 }
