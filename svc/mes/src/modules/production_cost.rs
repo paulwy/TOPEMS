@@ -904,10 +904,15 @@ pub async fn get_period_cost_report(
 
     // 与 /cost/trend 共用同一套窗口解析：原先这里是「解析失败就静默回落近 30 天」，
     // 同一个 PeriodQuery 在两个端点上行为不一致，传错日期时报表照常出数、看不出问错。
+    // 本端点输出固定按月聚合，因此 month 与缺省等价、直接接受；只有真正未实现的粒度才拒。
+    // （前端 ProductionCostPage 每次加载都带 period_type=month，一律拒绝会让整页 400。）
     if let Some(pt) = params.period_type.as_deref() {
-        return ApiResponse::bad_request(&format!(
-            "周期成本报告不支持 period_type={pt}（输出固定为按月聚合），该参数未实现，不静默忽略"
-        ));
+        let pt = pt.trim();
+        if !pt.is_empty() && !pt.eq_ignore_ascii_case("month") {
+            return ApiResponse::bad_request(&format!(
+                "周期成本报告不支持 period_type={pt}（输出固定为按月聚合，仅接受 month 或缺省）"
+            ));
+        }
     }
     let (start_date, end_date) = match parse_period_window(&params, 30, "周期成本报告") {
         Ok(v) => v,
