@@ -167,12 +167,21 @@ release/v2.0.0
 
 ### 并入 main 的身份纪律
 
-main 的 ruleset 里 `require_last_push_approval=true`，于是「谁推的」这件事直接决定「谁能批」。因此「把最新 main 并进自己的 PR 分支」这一步必须由**分支作者本人**执行：
+**2026-12-30 起 `require_last_push_approval=false`**（本轮改动，见下面变更记录）。「谁推的」不再决定「谁能批」，
+作者之外任何一位 CODEOWNERS 批准都有效。这条纪律剩下的约束来自两处，都仍然生效：
 
-- **分支作者** = 本分支相对 `origin/main` 的第一个自有提交的 author（不是「谁最近碰过这个分支」）。
-- **不要用另一台机器的身份往别人的分支推**。实例：`topmap163` 的 PR #2503 在 xingzhai 上被以 `paulwy`/`pw` 身份合并 main 后推送 —— 该 head 变成「只有非 pw 身份能批」，同时 `dismiss_stale_reviews_on_push` 作废了原有批准；结果作者不能自批、推送者不能自批、原批准已失效，三方都不成立，白卡一轮。
-- **统一入口**：`bash scripts/dev/sync-main.sh`。有界行为：工作区不干净直接拒、在 `main` 上直接拒、推送身份与分支作者不一致直接拒（确需例外用 `ALLOW_IDENTITY_MISMATCH=1` 并在 PR 里写理由）；合并提交的 author/committer 都写成分支作者；`--dry-run` 只做检查。推完它会打印「批准已作废，需非本次推送者重批」。
-- **已经错推了怎么办**：不要尝试自批，也不要 `--admin` 合并。请第三人（`hbtykj` 或任一非本次推送者）在**新 head** 上重批，然后立刻合；下一次同步改用脚本。
+- **`dismiss_stale_reviews_on_push=true`**：批完再推送，批准作废。所以顺序仍是
+  「代码推完 → check 绿、head 不再变 → 请人批 → 批完立刻合」。批之前先确认 head：
+  `gh pr view <n> --json headRefOid`。
+- **作者不能自批**（GitHub 硬约束，`required_approving_review_count` / code-owner 复审都不计）：
+  `paulwy` 作者的 PR 只能由 `topmap163` / `hbtykj` 批，反之亦然。
+
+把最新 main 并进 PR 分支仍建议由**分支作者本人**执行 —— 理由不再是审批互锁，而是
+`sync-main.sh` 会把合并提交的 author/committer 写成分支作者，身份错配会让 `git blame` 与
+「作者 ≠ 最后推送者」的历史审计变脏（2026-12-29 前它会直接卡审批，实例见 PR #2503）。
+
+- **统一入口**：`bash scripts/dev/sync-main.sh`。有界行为：工作区不干净直接拒、在 `main` 上直接拒、推送身份与分支作者不一致直接拒（确需例外用 `ALLOW_IDENTITY_MISMATCH=1` 并在 PR 里写理由）；合并提交的 author/committer 都写成分支作者；`--dry-run` 只做检查。
+- **已经错推了怎么办**：批一次就能合，不必再找「非本次推送者」；但仍不要 `--admin`。
 
 ### 分支保护规则
 
@@ -192,7 +201,7 @@ gh api repos/paulwy/TOPEMS/rulesets/28758341
 | `required_status_checks` | `ci-fast`、`Heavy Verdict · 长跑汇总` | 这两条必过；其余 check 红不拦合并，但要自己看清是不是真红 |
 | `required_approving_review_count` | 1 | 至少 1 人批准 |
 | `require_code_owner_review` | true | 批准人须在 CODEOWNERS 内（`.github/CODEOWNERS` 为 `* @hbtykj @topmap163 @paulwy`） |
-| `require_last_push_approval` | **true** | **最后一次推送必须由非推送者批准** |
+| `require_last_push_approval` | **false**（2026-12-30 起） | 最后推送者与「谁能批」解耦：作者之外的任一 CODEOWNERS 批准即有效；关闭前该条会要求「非最后推送者」才能批 |
 | `require_extra_approval_for_unattributed_changes` | **true** | 无账号归属的改动需要额外一次批准 |
 | `dismiss_stale_reviews_on_push` | true | 新推送作废已有批准（**但不清 request-changes**） |
 | `required_review_thread_resolution` | true | 讨论线程必须全部 resolved |
@@ -205,10 +214,35 @@ gh api repos/paulwy/TOPEMS/rulesets/28758341
 下面三种情况都会让 `reviewDecision` 停在 `REVIEW_REQUIRED`，看着像批准没生效，其实是规则在起作用：
 
 1. **批完又推送**：`dismiss_stale_reviews_on_push` 把批准作废了。批之前先确认 head 没变：`gh pr view <n> --json headRefOid`。
-2. **批的人就是最后推送者**：`require_last_push_approval` 只认非推送者的批准。例如用 `paulwy`/`pw` 身份「并入最新 main」产生 merge 提交后，paulwy 自己的 APPROVE 不计入，必须由 hbtykj 等非推送者来批。
+2. **（2026-12-30 前）批的人就是最后推送者**：`require_last_push_approval` 只认非推送者的批准。这条已于 2026-12-30 关闭；保留在此是因为它解释了为什么历史上一批 PR 卡在 `REVIEW_REQUIRED`。现在的等价判断只剩「作者不能自批」。
 3. **request-changes 不会因新推送自动消失**：`dismiss_stale_reviews` 只清 approval。挂在旧 head 上的 request-changes 要显式 dismiss：`gh api -X POST repos/paulwy/TOPEMS/pulls/<n>/reviews/<review_id>/dismissals -f message="..."`。
 
 所以正常节奏是：**先把代码推完 → 等 check 绿（head 不再变）→ 再请人批 → 批完立刻合**。批准后再并入 main 产生新 head，这一次批准就白费了，得重批。
+
+#### 变更记录：2026-12-30 关闭 `require_last_push_approval`
+
+**起因**：`paulwy` 作者的 PR 只要分支最后一次推送来自 `topmap163`（本机 SSH 身份），就会形成互锁——
+`paulwy` 是作者不能自批，`topmap163` 是最后推送者批准无效，`hbtykj` 对 `.github/workflows/**` 这类治理路径
+只评论不批准，PR 结构上合不进去（#2515、#2473，以及本轮的 #2540）。
+
+**处置**：只改这一项，关掉 `require_last_push_approval`；其余参数原样保留
+（`required_approving_review_count=1`、`require_code_owner_review=true`、`dismiss_stale_reviews_on_push=true`、
+`required_review_thread_resolution=true`、`require_extra_approval_for_unattributed_changes=true`、
+`bypass_actors=[]`）。没有引入第三个账号，也没有打开 Admin Merge 通路。
+
+**验证**：#2540（作者 `paulwy`，最后推送者 `topmap163`）在规则关闭后由 `topmap163` 批准并通过
+`scripts/pr-merge.sh` 合入，squash `ddb14fe957`；同一 PR 在规则开启时被
+`New changes require approval from someone other than topmap163 because they were the last pusher` 拒绝。
+
+**回读方式**（改规则一律以此为准，`branches/main/protection` 接口读到的是过期镜像）：
+
+```bash
+gh api repos/paulwy/TOPEMS/rulesets/28758341   # 与上表逐项核对
+```
+
+**已知偏差**：ruleset 里 `required_status_checks` 目前只有 `ci-fast`，而本仓库要求的必过集合是
+`ci-fast` + `Heavy Verdict · 长跑汇总`。脚本侧 `scripts/pr-merge.sh` 默认按这两条判（`TOPEMS_REQUIRED_CONTEXTS`），
+所以合并闸门不会漏；ruleset 侧补第二条需要单独一次变更（先确保该 context 在 main 上出现过，再设 required）。
 
 ---
 
