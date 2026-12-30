@@ -310,7 +310,7 @@ pub async fn list_fixed_assets(
                accumulated_depreciation::float8 AS accumulated_depreciation, net_value::float8 AS net_value,
                COALESCE(salvage_value, 0)::float8 AS salvage_value, expected_life,
                CASE WHEN useful_life_months > 0
-                    THEN (original_value / useful_life_months::double precision)
+                    THEN ((original_value - COALESCE(salvage_value, 0)) / useful_life_months::double precision)
                     ELSE 0::double precision END AS monthly_depreciation,
                depreciation_method, useful_life_months, depreciation_period, department_id,
                location, status, created_at, updated_at
@@ -517,7 +517,7 @@ pub async fn create_fixed_asset(
                   accumulated_depreciation::float8 AS accumulated_depreciation, net_value::float8 AS net_value,
                   COALESCE(salvage_value, 0)::float8 AS salvage_value, expected_life,
                   CASE WHEN useful_life_months > 0
-                       THEN (original_value / useful_life_months::double precision)
+                       THEN ((original_value - COALESCE(salvage_value, 0)) / useful_life_months::double precision)
                        ELSE 0::double precision END AS monthly_depreciation,
                   depreciation_method, useful_life_months, depreciation_period, department_id,
                   location, status, created_at, updated_at
@@ -629,7 +629,7 @@ pub async fn get_fixed_asset(
                accumulated_depreciation::float8 AS accumulated_depreciation, net_value::float8 AS net_value,
                COALESCE(salvage_value, 0)::float8 AS salvage_value, expected_life,
                CASE WHEN useful_life_months > 0
-                    THEN (original_value / useful_life_months::double precision)
+                    THEN ((original_value - COALESCE(salvage_value, 0)) / useful_life_months::double precision)
                     ELSE 0::double precision END AS monthly_depreciation,
                depreciation_method, useful_life_months, depreciation_period, department_id,
                location, status, created_at, updated_at
@@ -683,7 +683,7 @@ pub async fn update_fixed_asset(
                accumulated_depreciation::float8 AS accumulated_depreciation, net_value::float8 AS net_value,
                COALESCE(salvage_value, 0)::float8 AS salvage_value, expected_life,
                CASE WHEN useful_life_months > 0
-                    THEN (original_value / useful_life_months::double precision)
+                    THEN ((original_value - COALESCE(salvage_value, 0)) / useful_life_months::double precision)
                     ELSE 0::double precision END AS monthly_depreciation,
                depreciation_method, useful_life_months, depreciation_period, department_id,
                location, status, created_at, updated_at
@@ -839,7 +839,7 @@ pub async fn update_fixed_asset(
                   original_value, accumulated_depreciation, net_value::float8 AS net_value,
                   COALESCE(salvage_value, 0)::float8 AS salvage_value, expected_life,
                   CASE WHEN useful_life_months > 0
-                       THEN (original_value / useful_life_months::double precision)
+                       THEN ((original_value - COALESCE(salvage_value, 0)) / useful_life_months::double precision)
                        ELSE 0::double precision END AS monthly_depreciation,
                   depreciation_method, useful_life_months, depreciation_period, department_id,
                   location, status, created_at, updated_at
@@ -1013,48 +1013,71 @@ pub async fn delete_fixed_asset(
 /// 单次月度折旧计算结果
 #[derive(Debug, Clone, PartialEq)]
 pub struct DepreciationCalculation {
-    /// 本月应计提折旧额（直线法：原值 / 使用月数）
+    /// 本月应计提折旧额（直线法：应计折旧额 原值-残值 / 使用月数）
     pub monthly_depreciation: f64,
-    /// 本次折旧后的累计折旧额（如足额则钳制为 = 原值）
+    /// 本次折旧后的累计折旧额（足额时钳制为应计折旧额 = 原值 - 残值）
     pub new_accumulated_depreciation: f64,
-    /// 本次折旧后的净值（原值 - 累计折旧；足额时钳为 0）
+    /// 本次折旧后的净值（原值 - 累计折旧；足额时钳为残值）
     pub new_net_value: f64,
-    /// 是否足额折旧完毕（累计折旧 ≥ 原值）
+    /// 是否足额折旧完毕（累计折旧 ≥ 应计折旧额）
     pub is_fully_depreciated: bool,
+}
+
+/// 残值取值：负数或非有限值按 0 处理（入库前已校验，这里只做纯函数兜底）
+fn normalized_salvage_value(salvage_value: f64) -> f64 {
+    if salvage_value.is_finite() && salvage_value > 0.0 {
+        salvage_value
+    } else {
+        0.0
+    }
 }
 
 #[allow(clippy::as_conversions)]
 /// 直线法月度折旧额计算
 ///
+/// 应计折旧额 = 原值 - 残值；残值不参与摊销，提足后净值停在残值。
+///
 /// # 返回
-/// - `Some(monthly)`：`original_value > 0` 且 `useful_life_months > 0` 时返回月度折旧额
-/// - `None`：输入无效（值非正或使用寿命非正）
-pub fn calculate_monthly_depreciation(original_value: f64, useful_life_months: i32) -> Option<f64> {
+/// - `Some(monthly)`：`original_value > 0`、`useful_life_months > 0` 且 `salvage_value < original_value`
+/// - `None`：输入无效（原值非正、寿命非正、残值 ≥ 原值）
+pub fn calculate_monthly_depreciation(
+    original_value: f64,
+    salvage_value: f64,
+    useful_life_months: i32,
+) -> Option<f64> {
     if original_value <= 0.0 || useful_life_months <= 0 {
         return None;
     }
-    Some(original_value / useful_life_months as f64)
+    let salvage = normalized_salvage_value(salvage_value);
+    if salvage >= original_value {
+        return None;
+    }
+    Some((original_value - salvage) / useful_life_months as f64)
 }
 
 /// 单次计提前一步纯计算
 ///
 /// # 规则（直线法）
-/// 1. 若 `useful_life_months <= 0` 或 `original_value <= 0`，返回 `None`
-/// 2. 本月折旧 = `original_value / useful_life_months`
+/// 1. 若 `useful_life_months <= 0`、`original_value <= 0` 或 `salvage_value >= original_value`，返回 `None`
+/// 2. 应计折旧额 = `original_value - salvage_value`；本月折旧 = 应计折旧额 / `useful_life_months`
 /// 3. 新累计折旧 = 原累计 + 本月折旧
-/// 4. 若新累计 ≥ 原值：标记「已足额」，钳制累计=原值、净值=0
+/// 4. 若新累计 ≥ 应计折旧额：标记「已足额」，钳制累计=应计折旧额、净值=残值
 /// 5. 否则：新净值 = 原值 - 新累计
 pub fn compute_depreciation_step(
     original_value: f64,
+    salvage_value: f64,
     accumulated_depreciation: f64,
     useful_life_months: i32,
 ) -> Option<DepreciationCalculation> {
-    let monthly = calculate_monthly_depreciation(original_value, useful_life_months)?;
+    let monthly =
+        calculate_monthly_depreciation(original_value, salvage_value, useful_life_months)?;
+    let salvage = normalized_salvage_value(salvage_value);
+    let depreciable_base = original_value - salvage;
     let new_accumulated = accumulated_depreciation + monthly;
 
-    let (final_accumulated, final_net, fully) = if new_accumulated >= original_value {
-        // 足额折旧：钳制累计=原值、净值=0，不再继续计提
-        (original_value, 0.0, true)
+    let (final_accumulated, final_net, fully) = if new_accumulated >= depreciable_base {
+        // 足额折旧：钳制累计=应计折旧额、净值=残值，不再继续计提
+        (depreciable_base, salvage, true)
     } else {
         (new_accumulated, original_value - new_accumulated, false)
     };
@@ -1072,9 +1095,14 @@ pub fn is_depreciable_status(status: &str) -> bool {
     DEPRECIABLE_STATUSES.contains(&status.trim().to_ascii_lowercase().as_str())
 }
 
-/// 是否已提足（累计 ≥ 原值）
-pub fn is_fully_depreciated(original_value: f64, accumulated_depreciation: f64) -> bool {
-    original_value > 0.0 && accumulated_depreciation >= original_value
+/// 是否已提足（累计 ≥ 应计折旧额 = 原值 - 残值）
+pub fn is_fully_depreciated(
+    original_value: f64,
+    salvage_value: f64,
+    accumulated_depreciation: f64,
+) -> bool {
+    original_value > 0.0
+        && accumulated_depreciation >= original_value - normalized_salvage_value(salvage_value)
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -1085,12 +1113,12 @@ pub struct DepreciateRequest {
     pub asset_ids: Option<Vec<Uuid>>,
 }
 
-// 权限口径：`scripts/ci/perm-code-mapping.json` 把 `*depreciate*` 固定映射到 `erp:asset:admin`，
-// 注解必须与门禁映射一致；实际 check_permission 仍用 FixedAssetDepreciate(=Write)，
-// 是否需要收紧到独立 admin 码属产品口径，见 PR 说明的未纳入项。
+// 权限口径：计提折旧与其余固定资产写操作同为写权限（`FixedAssetDepreciate => Write`），
+// 注解、`scripts/ci/perm-code-mapping.json` 的 `*depreciate*` 与运行时判定三者一致为
+// `erp:asset:write`；是否另立独立 admin 码属产品口径，不在本 PR 收窄。
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["erp:asset:admin"])),
+    security(("BearerAuth" = ["erp:asset:write"])),
     path = "/erp/fixed-assets/depreciate",
     tag = "Assets",
     responses((status = 200, description = "固定资产折旧完成"))
@@ -1147,7 +1175,7 @@ pub async fn depreciate_assets(
                        original_value, accumulated_depreciation, net_value::float8 AS net_value,
                        COALESCE(salvage_value, 0)::float8 AS salvage_value, expected_life,
                        CASE WHEN useful_life_months > 0
-                            THEN (original_value / useful_life_months::double precision)
+                            THEN ((original_value - COALESCE(salvage_value, 0)) / useful_life_months::double precision)
                             ELSE 0::double precision END AS monthly_depreciation,
                        depreciation_method, useful_life_months, depreciation_period, department_id,
                        location, status, created_at, updated_at
@@ -1168,7 +1196,7 @@ pub async fn depreciate_assets(
                        original_value, accumulated_depreciation, net_value::float8 AS net_value,
                        COALESCE(salvage_value, 0)::float8 AS salvage_value, expected_life,
                        CASE WHEN useful_life_months > 0
-                            THEN (original_value / useful_life_months::double precision)
+                            THEN ((original_value - COALESCE(salvage_value, 0)) / useful_life_months::double precision)
                             ELSE 0::double precision END AS monthly_depreciation,
                        depreciation_method, useful_life_months, depreciation_period, department_id,
                        location, status, created_at, updated_at
@@ -1198,6 +1226,7 @@ pub async fn depreciate_assets(
         }
         if is_fully_depreciated(
             asset.original_value,
+            asset.salvage_value,
             asset.accumulated_depreciation.unwrap_or(0.0),
         ) {
             skipped_fully_depreciated += 1;
@@ -1214,6 +1243,7 @@ pub async fn depreciate_assets(
 
         let calc = match compute_depreciation_step(
             asset.original_value,
+            asset.salvage_value,
             asset.accumulated_depreciation.unwrap_or(0.0),
             asset.useful_life_months,
         ) {
@@ -1228,7 +1258,7 @@ pub async fn depreciate_assets(
         };
 
         let query_result = if calc.is_fully_depreciated {
-            // 足额折旧：累计=原值、净值=0（生成列自动跟随），状态切换为 'depreciated'
+            // 足额折旧：累计=应计折旧额（原值-残值）、净值=残值（生成列自动跟随），状态切换为 'depreciated'
             sqlx::query(only_own_schema_query!(
                 "erp",
                 "UPDATE erp.fixed_assets SET accumulated_depreciation = $2, status = 'depreciated', \
@@ -1326,41 +1356,41 @@ mod tests {
     #[test]
     fn test_monthly_basic_straight_line() {
         // 原值 12000，寿命 12 个月 → 每月 1000
-        let m = calculate_monthly_depreciation(12000.0, 12).unwrap();
+        let m = calculate_monthly_depreciation(12000.0, 0.0, 12).unwrap();
         assert!(approx_eq(m, 1000.0, 1e-9), "m={}", m);
     }
 
     #[test]
     fn test_monthly_float_value() {
         // 原值 100000，寿命 36 个月 → ≈ 2777.777...
-        let m = calculate_monthly_depreciation(100000.0, 36).unwrap();
+        let m = calculate_monthly_depreciation(100000.0, 0.0, 36).unwrap();
         assert!(approx_eq(m, 2_777.777_777_777_778, 1e-6), "m={}", m);
     }
 
     #[test]
     fn test_monthly_invalid_original_value_zero() {
-        assert_eq!(calculate_monthly_depreciation(0.0, 12), None);
+        assert_eq!(calculate_monthly_depreciation(0.0, 0.0, 12), None);
     }
 
     #[test]
     fn test_monthly_invalid_original_value_negative() {
-        assert_eq!(calculate_monthly_depreciation(-5000.0, 12), None);
+        assert_eq!(calculate_monthly_depreciation(-5000.0, 0.0, 12), None);
     }
 
     #[test]
     fn test_monthly_invalid_life_zero() {
-        assert_eq!(calculate_monthly_depreciation(1000.0, 0), None);
+        assert_eq!(calculate_monthly_depreciation(1000.0, 0.0, 0), None);
     }
 
     #[test]
     fn test_monthly_invalid_life_negative() {
-        assert_eq!(calculate_monthly_depreciation(1000.0, -3), None);
+        assert_eq!(calculate_monthly_depreciation(1000.0, 0.0, -3), None);
     }
 
     #[test]
     fn test_monthly_one_month_life() {
         // 1 个月寿命：当月折旧 = 全额
-        let m = calculate_monthly_depreciation(5000.0, 1).unwrap();
+        let m = calculate_monthly_depreciation(5000.0, 0.0, 1).unwrap();
         assert!(approx_eq(m, 5000.0, 1e-9));
     }
 
@@ -1369,7 +1399,7 @@ mod tests {
     #[test]
     fn test_step_first_month_normal() {
         // 原值 12000，寿命 12 个月，累计 0 → first month
-        let calc = compute_depreciation_step(12000.0, 0.0, 12).unwrap();
+        let calc = compute_depreciation_step(12000.0, 0.0, 0.0, 12).unwrap();
         assert!(approx_eq(calc.monthly_depreciation, 1000.0, 1e-9));
         assert!(approx_eq(calc.new_accumulated_depreciation, 1000.0, 1e-9));
         assert!(approx_eq(calc.new_net_value, 11000.0, 1e-9));
@@ -1379,7 +1409,7 @@ mod tests {
     #[test]
     fn test_step_mid_cycle_normal() {
         // 原值 12000，寿命 12，累计 5000 → 第 6 个月：累计 6000，净值 6000
-        let calc = compute_depreciation_step(12000.0, 5000.0, 12).unwrap();
+        let calc = compute_depreciation_step(12000.0, 0.0, 5000.0, 12).unwrap();
         assert!(approx_eq(calc.new_accumulated_depreciation, 6000.0, 1e-9));
         assert!(approx_eq(calc.new_net_value, 6000.0, 1e-9));
         assert!(!calc.is_fully_depreciated);
@@ -1388,7 +1418,7 @@ mod tests {
     #[test]
     fn test_step_penultimate_month_before_full() {
         // 累计 11000（已提 11 个月）+ 本月 1000 → 累计 = 12000，足额
-        let calc = compute_depreciation_step(12000.0, 11000.0, 12).unwrap();
+        let calc = compute_depreciation_step(12000.0, 0.0, 11000.0, 12).unwrap();
         assert!(approx_eq(calc.new_accumulated_depreciation, 12000.0, 1e-9));
         assert!(approx_eq(calc.new_net_value, 0.0, 1e-9));
         assert!(calc.is_fully_depreciated);
@@ -1399,7 +1429,7 @@ mod tests {
         // 累计刚好还差 monthly 就满额：足额分支
         // 原值 2400，寿命 24 → monthly = 100
         // 累计 = 2300，本次后 = 2400，足额
-        let calc = compute_depreciation_step(2400.0, 2300.0, 24).unwrap();
+        let calc = compute_depreciation_step(2400.0, 0.0, 2300.0, 24).unwrap();
         assert!(approx_eq(calc.new_accumulated_depreciation, 2400.0, 1e-9));
         assert!(approx_eq(calc.new_net_value, 0.0, 1e-9));
         assert!(calc.is_fully_depreciated);
@@ -1411,7 +1441,7 @@ mod tests {
         // 原值 1000，寿命 3 → monthly ≈ 333.3333
         // 假设已累计 900（超过 2 个月 666.66，可能是之前的会计修正）
         // 新累计 = 900 + 333.333 = 1233.333，应钳制为 1000 / 净值 0
-        let calc = compute_depreciation_step(1000.0, 900.0, 3).unwrap();
+        let calc = compute_depreciation_step(1000.0, 0.0, 900.0, 3).unwrap();
         assert!(calc.is_fully_depreciated);
         assert!(approx_eq(calc.new_accumulated_depreciation, 1000.0, 1e-9));
         assert!(approx_eq(calc.new_net_value, 0.0, 1e-9));
@@ -1419,18 +1449,18 @@ mod tests {
 
     #[test]
     fn test_step_invalid_life_zero_returns_none() {
-        assert_eq!(compute_depreciation_step(1000.0, 0.0, 0), None);
+        assert_eq!(compute_depreciation_step(1000.0, 0.0, 0.0, 0), None);
     }
 
     #[test]
     fn test_step_invalid_original_value_returns_none() {
-        assert_eq!(compute_depreciation_step(-100.0, 0.0, 12), None);
+        assert_eq!(compute_depreciation_step(-100.0, 0.0, 0.0, 12), None);
     }
 
     #[test]
     fn test_step_one_month_life_immediately_full() {
         // 原值 5000，寿命 1 个月 → first month = 足额
-        let calc = compute_depreciation_step(5000.0, 0.0, 1).unwrap();
+        let calc = compute_depreciation_step(5000.0, 0.0, 0.0, 1).unwrap();
         assert!(calc.is_fully_depreciated);
         assert!(approx_eq(calc.new_accumulated_depreciation, 5000.0, 1e-9));
         assert!(approx_eq(calc.new_net_value, 0.0, 1e-9));
@@ -1440,7 +1470,7 @@ mod tests {
     fn test_step_already_fully_depreciated_still_reports_full() {
         // 累计已等于原值（资产已足额，但 handler 又被调用）
         // 此时 accumulated=12000，加 monthly 1000=13000>12000 → 足额分支
-        let calc = compute_depreciation_step(12000.0, 12000.0, 12).unwrap();
+        let calc = compute_depreciation_step(12000.0, 0.0, 12000.0, 12).unwrap();
         assert!(calc.is_fully_depreciated);
         assert!(approx_eq(calc.new_accumulated_depreciation, 12000.0, 1e-9));
         assert!(approx_eq(calc.new_net_value, 0.0, 1e-9));
@@ -1453,7 +1483,7 @@ mod tests {
         let life = 24; // 每月 1000
         let mut acc = 0.0;
         for month in 1..=6 {
-            let calc = compute_depreciation_step(original, acc, life).unwrap();
+            let calc = compute_depreciation_step(original, 0.0, acc, life).unwrap();
             assert!(!calc.is_fully_depreciated, "month {}", month);
             assert!(approx_eq(calc.monthly_depreciation, 1000.0, 1e-9));
             assert!(approx_eq(
@@ -1476,7 +1506,7 @@ mod tests {
         // 在足额边界附近反复测试，确保 new_net_value >= 0
         for i in (900..=1100).step_by(1) {
             let acc = i as f64;
-            let calc = compute_depreciation_step(1000.0, acc, 10).unwrap();
+            let calc = compute_depreciation_step(1000.0, 0.0, acc, 10).unwrap();
             assert!(
                 calc.new_net_value >= -1e-9,
                 "net_value({} acc={}) = {} 不应为负",
@@ -1631,10 +1661,59 @@ mod tests {
 
     #[test]
     fn test_is_fully_depreciated_boundaries() {
-        assert!(!is_fully_depreciated(1000.0, 999.99));
-        assert!(is_fully_depreciated(1000.0, 1000.0));
-        assert!(is_fully_depreciated(1000.0, 1200.0));
+        assert!(!is_fully_depreciated(1000.0, 0.0, 999.99));
+        assert!(is_fully_depreciated(1000.0, 0.0, 1000.0));
+        assert!(is_fully_depreciated(1000.0, 0.0, 1200.0));
         // 原值异常时不判为提足，交给 compute_depreciation_step 报错
-        assert!(!is_fully_depreciated(0.0, 0.0));
+        assert!(!is_fully_depreciated(0.0, 0.0, 0.0));
+        // 有残值时按应计折旧额（原值 - 残值）判足额：累计到 800 即提足，净值停在 200
+        assert!(!is_fully_depreciated(1000.0, 200.0, 799.99));
+        assert!(is_fully_depreciated(1000.0, 200.0, 800.0));
+        assert!(is_fully_depreciated(1000.0, 200.0, 1000.0));
+    }
+
+    // ===== 残值参与计提（原值 - 残值 才摊销） =====
+
+    #[test]
+    fn test_monthly_with_salvage_depreciates_base_only() {
+        // 原值 12000、残值 2000、寿命 12 → 每月摊 (12000-2000)/12 ≈ 833.3333
+        let m = calculate_monthly_depreciation(12000.0, 2000.0, 12).unwrap();
+        assert!(approx_eq(m, 10_000.0 / 12.0, 1e-9), "m={}", m);
+    }
+
+    #[test]
+    fn test_monthly_salvage_not_less_than_original_returns_none() {
+        assert_eq!(calculate_monthly_depreciation(1000.0, 1000.0, 12), None);
+        assert_eq!(calculate_monthly_depreciation(1000.0, 1500.0, 12), None);
+    }
+
+    #[test]
+    fn test_monthly_negative_salvage_treated_as_zero() {
+        // 负数残值不应放大折旧额（入库前已拦，纯函数兜底按 0）
+        let m = calculate_monthly_depreciation(1200.0, -200.0, 12).unwrap();
+        assert!(approx_eq(m, 100.0, 1e-9), "m={}", m);
+    }
+
+    #[test]
+    fn test_step_with_salvage_stops_at_salvage() {
+        // 原值 1200、残值 200、寿命 10 → 每月 100、应计 1000
+        // 累计 950 + 100 = 1050 ≥ 1000 → 足额分支：累计钳 1000、净值 = 200
+        let calc = compute_depreciation_step(1200.0, 200.0, 950.0, 10).unwrap();
+        assert!(calc.is_fully_depreciated);
+        assert!(
+            approx_eq(calc.new_accumulated_depreciation, 1000.0, 1e-9),
+            "acc={}",
+            calc.new_accumulated_depreciation
+        );
+        assert!(approx_eq(calc.new_net_value, 200.0, 1e-9));
+    }
+
+    #[test]
+    fn test_step_with_salvage_mid_cycle_net_value() {
+        // 原值 1200、残值 200、寿命 10、累计 300 + 本月 100 = 400 → 净值 800
+        let calc = compute_depreciation_step(1200.0, 200.0, 300.0, 10).unwrap();
+        assert!(!calc.is_fully_depreciated);
+        assert!(approx_eq(calc.new_accumulated_depreciation, 400.0, 1e-9));
+        assert!(approx_eq(calc.new_net_value, 800.0, 1e-9));
     }
 }

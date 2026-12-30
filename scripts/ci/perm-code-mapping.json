@@ -168,7 +168,7 @@
     "*consolidation*": "erp:consolidation:write",
     "*approval_report*": "erp:consolidation:admin",
     "*fixed_asset*": "erp:asset:write",
-    "*depreciate*": "erp:asset:admin"
+    "*depreciate*": "erp:asset:write"
   },
   "hrm": {
     "_comment_default": "V256 P1-1 HRM：employee/department/salary/attendance/training 5 域预留",
