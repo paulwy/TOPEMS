@@ -16,6 +16,7 @@ import {
   DialogActions,
   Tabs,
   Tab,
+  MenuItem,
   Avatar,
   Divider,
   List,
@@ -192,6 +193,40 @@ export const AiPromptLibraryPage: React.FC = () => {
     },
   });
 
+  const createPromptMutation = useMutation({
+    mutationFn: async (payload: {
+      name: string;
+      category: string;
+      description: string;
+      content: string;
+    }) => {
+      const res = await aiApi.createPromptTemplate(payload);
+      if (!res.success || !res.data) {
+        throw new Error(
+          res.message || i18n.t('ai.prompt_library.create.error', '创建提示词模板失败')
+        );
+      }
+      return res.data;
+    },
+    onSuccess: async () => {
+      await refetch();
+      addNotification({
+        title: i18n.t('ai.prompt_library.create.success_title'),
+        message: i18n.t('ai.prompt_library.create.success_message'),
+        type: 'success',
+      });
+      setCreateDialogOpen(false);
+      setCreateForm({ name: '', category: 'writing', description: '', content: '' });
+    },
+    onError: (err: unknown) => {
+      addNotification({
+        title: i18n.t('ai.prompt_library.create.error_title'),
+        message: err instanceof Error ? err.message : String(err),
+        type: 'error',
+      });
+    },
+  });
+
   const [activeCategory, setActiveCategory] = useState<PromptCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
@@ -201,6 +236,13 @@ export const AiPromptLibraryPage: React.FC = () => {
   const [generatedResult, setGeneratedResult] = useState('');
   const [generating, setGenerating] = useState(false);
   const [viewTab, setViewTab] = useState<'all' | 'mine'>('all');
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [createForm, setCreateForm] = useState({
+    name: '',
+    category: 'writing',
+    description: '',
+    content: '',
+  });
 
   const categories = useMemo(
     () =>
@@ -341,17 +383,11 @@ export const AiPromptLibraryPage: React.FC = () => {
       {
         label: t('prompt_library.button.new_template'),
         icon: <Plus size={18} />,
-        onClick: () => {
-          addNotification({
-            title: t('prompt_library.button.new_template'),
-            message: t('prompt_library.message.coming_soon'),
-            type: 'info',
-          });
-        },
+        onClick: () => setCreateDialogOpen(true),
         variant: 'contained' as const,
       },
     ],
-    [t, addNotification]
+    [t]
   );
 
   const renderPromptCards = (data: PromptTemplate[]) => {
@@ -818,6 +854,93 @@ export const AiPromptLibraryPage: React.FC = () => {
             {generating
               ? i18n.t('ai.prompt_library.button.generating')
               : i18n.t('ai.prompt_library.button.generate')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* 新建模板对话框 */}
+      <Dialog
+        open={createDialogOpen}
+        onClose={() => setCreateDialogOpen(false)}
+        maxWidth='sm'
+        fullWidth
+      >
+        <DialogTitle>{i18n.t('ai.prompt_library.create.title')}</DialogTitle>
+        <DialogContent dividers>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
+            <TextField
+              label={i18n.t('ai.prompt_library.create.label.name')}
+              value={createForm.name}
+              onChange={(e) => setCreateForm((prev) => ({ ...prev, name: e.target.value }))}
+              placeholder={i18n.t('ai.prompt_library.create.placeholder.name')}
+              required
+              size='small'
+              fullWidth
+            />
+            <TextField
+              select
+              label={i18n.t('ai.prompt_library.create.label.category')}
+              value={createForm.category}
+              onChange={(e) => setCreateForm((prev) => ({ ...prev, category: e.target.value }))}
+              size='small'
+              fullWidth
+            >
+              {categoryIds
+                .filter((id) => id !== 'all')
+                .map((id) => (
+                  <MenuItem
+                    key={id}
+                    value={id}
+                  >
+                    {t(`ai.prompt_library.category.${id}`)}
+                  </MenuItem>
+                ))}
+            </TextField>
+            <TextField
+              label={i18n.t('ai.prompt_library.create.label.description')}
+              value={createForm.description}
+              onChange={(e) => setCreateForm((prev) => ({ ...prev, description: e.target.value }))}
+              size='small'
+              fullWidth
+              multiline
+              maxRows={3}
+            />
+            <TextField
+              label={i18n.t('ai.prompt_library.create.label.content')}
+              value={createForm.content}
+              onChange={(e) => setCreateForm((prev) => ({ ...prev, content: e.target.value }))}
+              placeholder={i18n.t('ai.prompt_library.create.placeholder.content')}
+              required
+              size='small'
+              fullWidth
+              multiline
+              minRows={6}
+            />
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
+              {i18n.t('ai.prompt_library.create.hint')}
+            </Typography>
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setCreateDialogOpen(false)}>
+            {i18n.t('ai.prompt_library.button.cancel')}
+          </Button>
+          <Button
+            variant='contained'
+            startIcon={<Plus size={16} />}
+            onClick={() => createPromptMutation.mutate(createForm)}
+            disabled={
+              createPromptMutation.isPending ||
+              !createForm.name.trim() ||
+              !createForm.content.trim()
+            }
+          >
+            {createPromptMutation.isPending
+              ? i18n.t('ai.prompt_library.create.submitting')
+              : i18n.t('ai.prompt_library.create.submit')}
           </Button>
         </DialogActions>
       </Dialog>
