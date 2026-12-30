@@ -520,10 +520,12 @@ pub async fn create_process_route(
 
     // status 必须显式写入：列 DEFAULT 是 'active'，而 ck_process_routes_status_sc 的值集
     // 不含 'active'，走默认值会让每次创建都撞 23514。
+    // organization_id 同理：NOT NULL 且无 DEFAULT（20261007000013），口径与 mes 其他写路径
+    // （含本文件 process_route_steps 的 INSERT）一致取 tenant_id。
     let sql = format!(
         "INSERT INTO mes.process_routes AS pr \
-         (route_code, route_name, description, version, total_time_minutes, status, tenant_id) \
-         VALUES ($1, $2, $3, COALESCE($4, '1.0'), $5, $6, $7) \
+         (route_code, route_name, description, version, total_time_minutes, status, tenant_id, organization_id) \
+         VALUES ($1, $2, $3, COALESCE($4, '1.0'), $5, $6, $7, $7) \
          RETURNING {}",
         ROUTE_RETURNING_MINIMAL
     );
