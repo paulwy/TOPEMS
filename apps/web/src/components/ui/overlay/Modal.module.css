@@ -18,8 +18,8 @@
 .il3 {
   margin: 0;
   font-family: var(--font-brand);
-  font-size: var(--text-xl);
-  font-weight: var(--font-semibold);
+  font-size: var(--type-xl);
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
 }
 

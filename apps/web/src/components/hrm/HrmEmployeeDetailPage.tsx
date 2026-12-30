@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useMemo, useCallback } from 'react';
 import styles from './HrmEmployeeDetailPage.module.css';
 import { useQuery } from '@tanstack/react-query';
@@ -130,7 +131,11 @@ const HrmEmployeeDetailPage: React.FC = () => {
             mb: 4,
           }}
         >
-          <Avatar sx={{ width: 80, height: 80, fontSize: 32 }}>{employee.name?.charAt(0)}</Avatar>
+          <Avatar
+            sx={{ width: 80, height: 80, fontSize: designTokens.typography.fontSize.scale['2rem'] }}
+          >
+            {employee.name?.charAt(0)}
+          </Avatar>
           <Box sx={{ flex: 1 }}>
             <Typography
               variant='h4'
@@ -172,7 +177,9 @@ const HrmEmployeeDetailPage: React.FC = () => {
           }}
         >
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {t('hrm.hrm_employee_detail_page.k0')}
             </InputLabel>
             <Typography sx={{ mt: 0.5, fontFamily: 'monospace' }}>
@@ -180,7 +187,9 @@ const HrmEmployeeDetailPage: React.FC = () => {
             </Typography>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {t('hrm.hrm_employee_detail_page.k1')}
             </InputLabel>
             <Typography sx={{ mt: 0.5, fontFamily: 'monospace' }}>
@@ -190,25 +199,33 @@ const HrmEmployeeDetailPage: React.FC = () => {
             </Typography>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {t('hrm.hrm_employee_detail_page.k2')}
             </InputLabel>
             <Typography sx={{ mt: 0.5 }}>{formatDate(employee.birth_date)}</Typography>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {t('hrm.hrm_employee_detail_page.k3')}
             </InputLabel>
             <Typography sx={{ mt: 0.5 }}>{employee.phone || '-'}</Typography>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {t('hrm.hrm_employee_detail_page.k4')}
             </InputLabel>
             <Typography sx={{ mt: 0.5 }}>{employee.email || '-'}</Typography>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {t('hrm.hrm_employee_detail_page.k5')}
             </InputLabel>
             <Typography sx={{ mt: 0.5 }}>{getEducationLabel(employee.education || '')}</Typography>
@@ -229,19 +246,25 @@ const HrmEmployeeDetailPage: React.FC = () => {
         }}
       >
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_employee_detail_page.k6')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatDate(employee.hire_date)}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_employee_detail_page.k7')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{formatDate(employee.regular_date)}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_employee_detail_page.k8')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>
@@ -249,37 +272,49 @@ const HrmEmployeeDetailPage: React.FC = () => {
           </Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_employee_detail_page.k9')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{employee.department_name || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_employee_detail_page.k10')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{employee.position || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_employee_detail_page.k11')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{employee.joblevel || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_employee_detail_page.k12')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{employee.work_location || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_employee_detail_page.k13')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{employee.report_to_name || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_employee_detail_page.k14')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>
@@ -308,37 +343,49 @@ const HrmEmployeeDetailPage: React.FC = () => {
         }}
       >
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_employee_detail_page.k15')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{employee.emergency_contact || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_employee_detail_page.k16')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{employee.emergency_phone || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_employee_detail_page.k17')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{employee.emergency_relation || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_employee_detail_page.k18')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{employee.address || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_employee_detail_page.k19')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{employee.hukou_location || '-'}</Typography>
         </Box>
         <Box>
-          <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <InputLabel
+            sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+          >
             {i18n.t('hrm.hrm_employee_detail_page.k20')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>{employee.remark || '-'}</Typography>

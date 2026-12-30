@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import styles from './WmsStocktakePage.module.css';
 import { useTranslation } from 'react-i18next';
@@ -697,7 +698,7 @@ const WmsStocktakePage: React.FC = () => {
             <Card>
               <div className={styles.il13}>
                 <div>
-                  <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)' }}>
+                  <div style={{ fontSize: 'var(--type-xs)', color: 'var(--text-secondary)' }}>
                     {detailTarget.stock_take_number}
                   </div>
                   <div className={styles.il14}>{detailTarget.warehouse_name || '-'}</div>
@@ -740,10 +741,15 @@ const WmsStocktakePage: React.FC = () => {
                   ],
                 ].map(([label, value]) => (
                   <div key={label}>
-                    <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)' }}>
+                    <div style={{ fontSize: 'var(--type-xs)', color: 'var(--text-secondary)' }}>
                       {label}
                     </div>
-                    <div style={{ fontSize: 'var(--text-sm)', fontWeight: 'var(--font-medium)' }}>
+                    <div
+                      style={{
+                        fontSize: 'var(--type-sm)',
+                        fontWeight: 'var(--font-weight-medium)',
+                      }}
+                    >
                       {value}
                     </div>
                   </div>
@@ -762,7 +768,7 @@ const WmsStocktakePage: React.FC = () => {
                     style={{
                       width: '100%',
                       borderCollapse: 'collapse',
-                      fontSize: 'var(--text-sm)',
+                      fontSize: 'var(--type-sm)',
                     }}
                   >
                     <thead>
@@ -879,7 +885,7 @@ const WmsStocktakePage: React.FC = () => {
                 style={{
                   display: 'block',
                   marginBottom: 'var(--space-1)',
-                  fontSize: 13,
+                  fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
                   fontWeight: 500,
                 }}
               >
@@ -898,7 +904,7 @@ const WmsStocktakePage: React.FC = () => {
               style={{
                 display: 'block',
                 marginBottom: 'var(--space-1)',
-                fontSize: 13,
+                fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
                 fontWeight: 500,
               }}
             >
@@ -918,7 +924,7 @@ const WmsStocktakePage: React.FC = () => {
               style={{
                 display: 'block',
                 marginBottom: 'var(--space-1)',
-                fontSize: 13,
+                fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
                 fontWeight: 500,
               }}
             >
@@ -931,7 +937,7 @@ const WmsStocktakePage: React.FC = () => {
             />
           </div>
           {formError && (
-            <div style={{ color: 'var(--error-text)', fontSize: 'var(--text-sm)' }}>
+            <div style={{ color: 'var(--error-text)', fontSize: 'var(--type-sm)' }}>
               {formError}
             </div>
           )}

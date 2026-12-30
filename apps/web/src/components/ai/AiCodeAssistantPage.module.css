@@ -8,8 +8,8 @@
 .il2 {
   margin: 0;
   font-family: monospace;
-  font-size: var(--text-compact);
-  line-height: 1.6px;
+  font-size: var(--type-compact);
+  line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
 }

@@ -2,6 +2,7 @@
  * @done V80 split
  * Basic info tab content: risk badge, category, location, severity/exposure/likelihood tiles, description.
  */
+import { designTokens } from '@topems/tokens';
 import React, { useMemo } from 'react';
 import { Box, Typography, useTheme } from '@mui/material';
 import { Shield, MapPin } from 'lucide-react';
@@ -34,15 +35,17 @@ const EhsHazardBasicInfoSection: React.FC<EhsHazardBasicInfoSectionProps> = ({ h
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <Box
               component={Shield}
-              sx={{ fontSize: 48, color: 'warning.600' }}
+              sx={{ fontSize: designTokens.typography.fontSize['5xl'], color: 'warning.600' }}
             />
             <Box>
-              <Typography sx={{ color: 'warning.600', fontSize: 14 }}>
+              <Typography
+                sx={{ color: 'warning.600', fontSize: designTokens.typography.fontSize.sm }}
+              >
                 {t('ehs.ehshazarddetailpage.basic_information')}
               </Typography>
               <Typography
                 sx={{
-                  fontSize: 24,
+                  fontSize: designTokens.typography.fontSize['2xl'],
                   fontWeight: 700,
                   mt: 0.5,
                   px: 2,
@@ -65,7 +68,9 @@ const EhsHazardBasicInfoSection: React.FC<EhsHazardBasicInfoSectionProps> = ({ h
 
         <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
           <Box>
-            <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>
+            <Typography
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.sm }}
+            >
               {t('ehs.ehshazarddetailpage.hazard_category')}
             </Typography>
             <Typography sx={{ color: 'text.primary', mt: 0.5 }}>
@@ -73,13 +78,15 @@ const EhsHazardBasicInfoSection: React.FC<EhsHazardBasicInfoSectionProps> = ({ h
             </Typography>
           </Box>
           <Box>
-            <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>
+            <Typography
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.sm }}
+            >
               {t('ehs.ehshazarddetailpage.risk_level')}
             </Typography>
             <Typography sx={{ color: 'text.primary', mt: 0.5 }}>
               <Box
                 component={MapPin}
-                sx={{ fontSize: 16, mr: 0.5, display: 'inline' }}
+                sx={{ fontSize: designTokens.typography.fontSize.base, mr: 0.5, display: 'inline' }}
               />
               {hazard.location || '-'}
             </Typography>
@@ -97,7 +104,7 @@ const EhsHazardBasicInfoSection: React.FC<EhsHazardBasicInfoSectionProps> = ({ h
               borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
-            <Typography sx={{ color: 'error.700', fontSize: 12 }}>
+            <Typography sx={{ color: 'error.700', fontSize: designTokens.typography.fontSize.xs }}>
               {t('ehs.ehshazarddetailpage.critical_level')}
             </Typography>
             <Typography sx={{ fontWeight: 500, color: 'error.700', mt: 0.5 }}>
@@ -118,7 +125,12 @@ const EhsHazardBasicInfoSection: React.FC<EhsHazardBasicInfoSectionProps> = ({ h
               borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
-            <Typography sx={{ color: theme.palette.yellow[600], fontSize: 12 }}>
+            <Typography
+              sx={{
+                color: theme.palette.yellow[600],
+                fontSize: designTokens.typography.fontSize.xs,
+              }}
+            >
               {t('ehs.ehshazarddetailpage.exposure_level')}
             </Typography>
             <Typography sx={{ fontWeight: 500, color: theme.palette.yellow[700], mt: 0.5 }}>
@@ -139,7 +151,9 @@ const EhsHazardBasicInfoSection: React.FC<EhsHazardBasicInfoSectionProps> = ({ h
               borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
-            <Typography sx={{ color: 'primary.700', fontSize: 12 }}>
+            <Typography
+              sx={{ color: 'primary.700', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {t('ehs.ehshazarddetailpage.likelihood')}
             </Typography>
             <Typography sx={{ fontWeight: 500, color: 'primary.700', mt: 0.5 }}>
@@ -153,10 +167,19 @@ const EhsHazardBasicInfoSection: React.FC<EhsHazardBasicInfoSectionProps> = ({ h
         </Box>
 
         <Box sx={{ pt: 2, borderTop: 1, borderColor: 'divider' }}>
-          <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>
+          <Typography
+            sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.sm }}
+          >
             {t('ehs.ehshazarddetailpage.hazard_description')}
           </Typography>
-          <Typography sx={{ color: 'text.primary', mt: 0.5, fontSize: 14, lineHeight: 1.6 }}>
+          <Typography
+            sx={{
+              color: 'text.primary',
+              mt: 0.5,
+              fontSize: designTokens.typography.fontSize.sm,
+              lineHeight: 1.6,
+            }}
+          >
             {hazard.description || t('ehs.ehs_hazard_detail_page.description_1')}
           </Typography>
         </Box>

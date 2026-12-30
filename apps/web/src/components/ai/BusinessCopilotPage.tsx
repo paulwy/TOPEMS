@@ -5,6 +5,7 @@
  * 提供完整的业务 AI 助手体验。
  */
 
+import { designTokens } from '@topems/tokens';
 import React, { useState, useEffect } from 'react';
 import {
   Box,
@@ -828,7 +829,12 @@ const BusinessCopilotPage: React.FC = () => {
                               minRows={4}
                               value={recordsText}
                               onChange={(e) => setRecordsText(e.target.value)}
-                              sx={{ '& textarea': { fontFamily: 'monospace', fontSize: 12 } }}
+                              sx={{
+                                '& textarea': {
+                                  fontFamily: 'monospace',
+                                  fontSize: designTokens.typography.fontSize.xs,
+                                },
+                              }}
                             />
                             {recordsError && <Alert severity='error'>{recordsError}</Alert>}
                             <Button

@@ -487,24 +487,10 @@ const PerformanceTestPage: React.FC = () => {
           minHeight: '100vh',
           background: `linear-gradient(135deg, ${theme.palette.primary[900]} 0%, ${theme.palette.primary.main} 50%, ${theme.palette.primary['400']} 100%)`,
           padding: '2rem',
-          animation: 'fadeIn 0.5s ease-out',
+          animation: 'fadeInUp var(--duration-deliberate) ease-out',
           fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
         }}
       >
-        <style>{`
-        @keyframes fadeIn {
-          from { opacity: 0; transform: translateY(10px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes pulse {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0.5; }
-        }
-        .animate-pulse {
-          animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-        }
-      `}</style>
-
         <div className={styles.il1}>
           <div style={{ textAlign: 'center', marginBottom: designTokens.spacing['2xl'] }}>
             <div className={styles.il2}>
@@ -578,7 +564,7 @@ const PerformanceTestPage: React.FC = () => {
                   padding: '1.5rem',
                   transition:
                     'transform var(--duration-slow) ease, box-shadow var(--duration-slow) ease',
-                  animation: `fadeIn 0.5s ease-out ${index * 0.1}s both`,
+                  animation: `fadeInUp var(--duration-deliberate) ease-out ${index * 0.1}s both`,
                 }}
                 onMouseEnter={(e) => {
                   (e.currentTarget as HTMLElement).style.transform = 'translateY(-4px)';
@@ -665,7 +651,7 @@ const PerformanceTestPage: React.FC = () => {
                 maxWidth: '600px',
                 margin: '0 auto',
                 padding: '2rem',
-                animation: 'fadeIn 0.5s ease-out 0.5s both',
+                animation: 'fadeInUp var(--duration-deliberate) ease-out 0.5s both',
               }}
             >
               <div

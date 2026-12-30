@@ -36,6 +36,14 @@
 #      原 runner-guard.sh 在 8 台里只有 WS09/WS10 装了且是 disabled，等于这条自愈根本没生效；
 #      并进本脚本后由 8 台统一的 runner-health 承担，不再单独维护一条 timer。
 #
+#   9) 顺带核对 **SSH 授权基线**（2026-12-29 加）：只在 WS04 跑，每小时最多一次，
+#      用 ssh-key-baseline.sh --brief 比八台 administrators_authorized_keys 与仓库清单。
+#      只写 WARN 日志。为什么不能每台自检：授权文件 ACL 只给 SYSTEM/Administrators，
+#      本机 WSL 读不到（drift 报 UNREAD），控制机走 ssh 拿的是管理员令牌才读得到。
+#   10) 顺带核对 **清单与 main 一致**（2026-12-29 加，保险）：只在 WS04 跑，每小时最多一次，
+#      比 /etc/topems/systemd-manifest.tsv 与仓库 main 的字节 sha；不一致只记 WARN，不改写、不回填。
+#      要防的是：宿主实测值被回填进清单后，systemd-drift 变成自己跟自己比、恒绿且毫无异常日志。
+#
 # 安装：/usr/local/bin/runner-health.sh + runner-health.{service,timer}（每 5 分钟）。
 #
 # 用法：
@@ -223,18 +231,29 @@ fi
 #   按 argv 整串精确比对，避免 pgrep -f / ps|grep 把自身命令行也数进去（WS04 实测会多数 1 条）。
 #   2026-12-28 追加：n>1 也记 WARN（「多余锚点」）。起因是 ws03 的 `TOPEMS-WSL-KeepAlive-Watchdog`
 #   停用后不再自动剪枝，多余的第二个锚点（人手工 ssh 直连、或旧的跨机保活）只能靠这行日志发现。
+# 2026-12-29 改：n>1 时把每个锚点的 pid/uid/ppid/存活时长/argv 一并写进日志。
+#   起因：WS04 连续两轮报 "anchor 多余 n=2"，日志里只有个数，得手工再跑一遍遍历才知道多出来的是
+#   谁。实查= `sleep 999999`（root、ppid=1、来自 WS04 独有的 /etc/systemd/system/wsl-keepalive.service）
+#   与 `tail -f /dev/null`（tykj、任务侧锚点）并存 —— 即「两套保活机制叠在一起」，不是外来会话。
+#   判据改了，日志就该自带定位信息；否则每次都得多跑一次人工排查。
 ANCHOR_N=0
+ANCHOR_DETAIL=""
 for _cm in /proc/[0-9]*/cmdline; do
   [ -r "$_cm" ] || continue
   _a=$(tr '\0' '|' < "$_cm" 2>/dev/null) || continue
   case "$_a" in
-    "tail|-f|/dev/null|"|"sleep|999999|"|"sleep|infinity|") ANCHOR_N=$((ANCHOR_N + 1));;
+    "tail|-f|/dev/null|"|"sleep|999999|"|"sleep|infinity|")
+      ANCHOR_N=$((ANCHOR_N + 1))
+      _pid=$(basename "$(dirname "$_cm")")
+      _pp=$(ps -o ppid= -p "$_pid" 2>/dev/null | tr -d ' ')
+      ANCHOR_DETAIL="$ANCHOR_DETAIL pid=$_pid uid=$(stat -c %u "/proc/$_pid" 2>/dev/null || echo '?') ppid=${_pp:-?} etime=$(ps -o etime= -p "$_pid" 2>/dev/null | tr -d ' ' || echo '?') argv=[${_a//|/ }];"
+      ;;
   esac
 done
 if [ "$ANCHOR_N" -eq 0 ]; then
   log "WARN anchor 0 个（发行版内无客户端会话；只记录不补锚，防关机归 vmIdleTimeout=-1）"
 elif [ "$ANCHOR_N" -gt 1 ]; then
-  log "WARN anchor 多余 n=$ANCHOR_N（>1 说明有第二来源在抢锚点；只记录不剪枝）"
+  log "WARN anchor 多余 n=$ANCHOR_N（>1 通常是两套保活机制叠加或外来会话；只记录不剪枝）：$ANCHOR_DETAIL"
 else
   log "anchor OK n=$ANCHOR_N"
 fi
@@ -284,6 +303,77 @@ if [ -x "$DRIFT_SH" ]; then
   fi
 else
   log "WARN systemd-drift 跳过：$DRIFT_SH 不存在"
+fi
+
+# SSH 授权基线（2026-12-29 加）：八台 administrators_authorized_keys 是否仍是基线里那几条。
+# 为什么只在本机（WS04）跑：授权文件在 Windows 侧、ACL 只给 SYSTEM/Administrators，
+#   每台自检读不到自己的文件（drift 对本机 /mnt/c 只能报 UNREAD）；从 WS04 走 ssh
+#   进去的是管理员令牌，读得到。所以这条是「控制机侧」检查，只在一台跑。
+# 频率：每小时一次（8 台 × 1 次 ssh，5 分钟一轮太重），stamp 文件限流。
+# 只读：只取指纹比对，绝不写授权文件；失败只记 WARN，不动手。
+AK_SH="${RUNNER_AK_SH:-/usr/local/bin/ssh-key-baseline.sh}"
+AK_USER="${RUNNER_AK_USER:-tykj}"
+AK_STAMP="${RUNNER_AK_STAMP:-/var/lib/topems/ssh-key-baseline.stamp}"
+AK_EVERY="${RUNNER_AK_EVERY:-3600}"
+if [ -x "$AK_SH" ] && [ "$(hostname -s 2>/dev/null || hostname)" = "WS04" ]; then
+  ak_age=99999999
+  if [ -f "$AK_STAMP" ]; then
+    ak_age=$(( $(date +%s) - $(stat -c %Y "$AK_STAMP" 2>/dev/null || echo 0) ))
+  fi
+  if [ "$ak_age" -ge "$AK_EVERY" ]; then
+    if command -v runuser >/dev/null 2>&1; then
+      aout="$(runuser -u "$AK_USER" -- "$AK_SH" --brief 2>&1)"; akrc=$?
+    else
+      aout="$(su - "$AK_USER" -c "$AK_SH --brief" 2>&1)"; akrc=$?
+    fi
+    if [ "$akrc" -eq 0 ]; then
+      log "ak-baseline OK"
+    else
+      log "WARN ak-baseline rc=${akrc}：$(printf '%s' "$aout" | grep -v '^---' | tr '\n' ';' | cut -c1-400)"
+    fi
+    date +%s > "$AK_STAMP" 2>/dev/null || true
+  fi
+fi
+
+# 清单与本机一致性（2026-12-29 加，保险）：/etc/topems/systemd-manifest.tsv 是否与仓库 main 逐字节一致。
+# 为什么要它：drift 的期望 sha 全部取自本机清单。若有人把宿主实测 sha 回填进清单、或手改清单，
+#   drift 就变成「自己跟自己比」而恒绿 —— 治理面被蒙住眼睛，且日志上看不出任何异常。
+# 口径：
+#   1) 只在本机（WS04）跑，每小时最多一次（gh api 一次），stamp 限流；
+#   2) 只读、只记日志：绝不改写清单，绝不回填；
+#   3) 本机清单 mtime 未超过 MAN_GRACE（默认 1800s）时不一致记 manifest-main PENDING 不判错 ——
+#      合并到部署之间存在正常窗口，这段不该刷告警；
+#   4) 超窗口仍不一致记 WARN manifest-main DIVERGE；取不到 main 记 WARN manifest-main FETCH-FAIL，下一轮再试。
+MAN_SH="${RUNNER_MAN_SH:-/etc/topems/systemd-manifest.tsv}"
+MAN_USER="${RUNNER_MAN_USER:-tykj}"
+MAN_STAMP="${RUNNER_MAN_STAMP:-/var/lib/topems/manifest-main.stamp}"
+MAN_EVERY="${RUNNER_MAN_EVERY:-3600}"
+MAN_GRACE="${RUNNER_MAN_GRACE:-1800}"
+if [ -f "$MAN_SH" ] && [ "$(hostname -s 2>/dev/null || hostname)" = "WS04" ]; then
+  man_age=99999999
+  if [ -f "$MAN_STAMP" ]; then
+    man_age=$(( $(date +%s) - $(stat -c %Y "$MAN_STAMP" 2>/dev/null || echo 0) ))
+  fi
+  if [ "$man_age" -ge "$MAN_EVERY" ]; then
+    man_local="$(sha256sum "$MAN_SH" 2>/dev/null | cut -d' ' -f1)"
+    man_snip="set -o pipefail; export PATH=/usr/local/bin:/usr/bin:/bin; timeout 25 gh api --hostname github.com 'repos/paulwy/TOPEMS/contents/ops/runner/systemd-manifest.tsv?ref=main' --jq .content | base64 -d | sha256sum | cut -d' ' -f1"
+    if command -v runuser >/dev/null 2>&1; then
+      man_main="$(runuser -u "$MAN_USER" -- env HOME="/home/$MAN_USER" bash -c "$man_snip" 2>/dev/null)"; manrc=$?
+    else
+      man_main="$(su - "$MAN_USER" -c "$man_snip" 2>/dev/null)"; manrc=$?
+    fi
+    man_mtime_age=$(( $(date +%s) - $(stat -c %Y "$MAN_SH" 2>/dev/null || echo 0) ))
+    if [ "$manrc" -ne 0 ] || [ -z "$man_main" ]; then
+      log "WARN manifest-main FETCH-FAIL（取不到 main，跳过本轮）"
+    elif [ "$man_local" = "$man_main" ]; then
+      log "manifest-main OK"
+    elif [ "$man_mtime_age" -lt "$MAN_GRACE" ]; then
+      log "manifest-main PENDING（本机清单 ${man_mtime_age}s 前刚更新，等部署窗口）"
+    else
+      log "WARN manifest-main DIVERGE（local=${man_local:0:12} main=${man_main:0:12}，本机清单 ${man_mtime_age}s 未更新）"
+    fi
+    date +%s > "$MAN_STAMP" 2>/dev/null || true
+  fi
 fi
 
 # systemctl 审计壳自愈（2026-12-27 加）：/usr/bin/systemctl 是「取证 + 闸门」壳，真身在 .real。
@@ -439,6 +529,85 @@ if [ -f "$HWMON_JSON" ]; then
 else
   log "WARN hwmon 采样缺失：$HWMON_JSON 不存在"
 fi
+
+# 11) 宿主停机 / WSL 重载窗口痕迹（2026-12-29 加）
+#    背景：WS03 在 2026-12-29 09:52:58 发生**整机重启**（Windows System 日志 Event 1074
+#    wininit.exe 代表 WS03\admin 发起、原因码 0x800000ff；随后 SCM 7034 OpenSSH 意外停止、
+#    Kernel-Power 109 关机原因 Kernel API、VmSwitch NIC 全删重建），打断了 09:52:59 起的
+#    Migration 作业。当时所有巡检口径（drift / baseline / sccache / timer / hwmon）都是绿的——
+#    因为它们都在重启之后重新采样，天然看不到"中间断过一段"。
+#    缺口就是：没有任何一条口径记录"本机从什么时候开始活着"。
+#    判据三条，全部只读、全部在 WSL 侧可判、不依赖 interop（WS01/WS04 的 interop 令牌不是全权）：
+#      a) WSL 实例启动时刻与开机时长：不足 BOOT_WARN_MIN 分钟就记一行提示（不是异常本身，
+#         而是"这台刚重启过，若同时间段有作业失败按重启取证"）。
+#      b) 停机窗口：hwmon.json（每 60s 采样、八台都在写）的 mtime 早于 WSL 启动时刻超过
+#         HOST_DOWN_GAP 秒 → 说明中间整段采样器不在线，即存在停机/断电窗口，记 WARN 并给出空窗秒数。
+#      c) WSL 重载：wsl-idle-reload.ps1 的 'WINDOW:' 行（格式 `[YYYY-MM-DD HH:MM:SS] WINDOW: ...`）
+#         在最近 WINDOW_SCAN_H 小时内出现过 → 发生过 stop units + wsl --terminate，
+#         每次都会终止在跑作业，记 WARN 含次数与最后一条原文。
+#    去重：a/b 按本次 WSL 启动时刻做标记（/tmp/runner-health-boot-<epoch>），一次启动只报一次，
+#    否则每 5 分钟刷屏；c 每轮按窗口统计，够大就报。
+BOOT_WARN_MIN="${RUNNER_BOOT_WARN_MIN:-120}"
+HOST_DOWN_GAP="${RUNNER_HOST_DOWN_GAP:-600}"
+WINDOW_LOG="${RUNNER_WINDOW_RELOAD_LOG:-/mnt/c/ProgramData/topems/log/wsl-window-reload.log}"
+WINDOW_SCAN_H="${RUNNER_WINDOW_SCAN_HOURS:-6}"
+boot_s=$(date -d "$(uptime -s 2>/dev/null)" +%s 2>/dev/null || echo 0)
+if [ "${boot_s:-0}" -gt 0 ]; then
+  up_min=$(( ( $(date +%s) - boot_s ) / 60 ))
+  bm="/tmp/runner-health-boot-${boot_s}"
+  if [ "$up_min" -lt "$BOOT_WARN_MIN" ] && [ ! -f "$bm" ]; then
+    : > "$bm" 2>/dev/null || true
+    log "INFO 本机 WSL 实例启动于 $(uptime -s)，已运行 ${up_min} 分钟（<${BOOT_WARN_MIN}）；若同时间段有作业中断，按宿主重启取证：Windows Event 1074/1076/6008、Kernel-Power 109"
+  fi
+  if [ -f "$HWMON_JSON" ] && [ ! -f "$bm.gap" ]; then
+    hm_m=$(stat -c %Y "$HWMON_JSON" 2>/dev/null || echo 0)
+    if [ "${hm_m:-0}" -gt 0 ] && [ "$hm_m" -lt "$boot_s" ]; then
+      gap=$(( boot_s - hm_m ))
+      if [ "$gap" -gt "$HOST_DOWN_GAP" ]; then
+        : > "$bm.gap" 2>/dev/null || true
+        log "WARN 宿主停机窗口：hwmon 采样在 $(date -Is -d "@$hm_m") 之后中断，直到本机启动 $(date -Is -d "@$boot_s")，空窗 ${gap}s（阈值 ${HOST_DOWN_GAP}s）"
+      fi
+    fi
+  fi
+fi
+if [ -f "$WINDOW_LOG" ]; then
+  wsince=$(date -d "-${WINDOW_SCAN_H} hours" '+%Y-%m-%d %H' 2>/dev/null || echo "")
+  if [ -n "$wsince" ]; then
+    # 计数与「最后一条」都按同一时间窗取，避免把窗口外的旧行当证据报出去
+    wagg=$(awk -v since="$wsince" 'substr($0,1,1)=="[" { ts=substr($0,2,13); if (/WINDOW:/ && ts>=since) { n++; l=$0 } } END { print n+0 "\t" l }' "$WINDOW_LOG" 2>/dev/null || printf '0\t')
+    wn=${wagg%%	*}; wlast=${wagg#*	}
+    if [ "${wn:-0}" -gt 0 ]; then
+      log "WARN 近 ${WINDOW_SCAN_H}h 内 wsl-idle-reload 执行过 ${wn} 次 WSL 重载（每次终止在跑作业），最后一条：${wlast:-?}"
+    fi
+  fi
+fi
+
+# 12) 禁 root 保活锚点（2026-12-29 加）
+#    背景：在 ssh 会话里跑 `wsl.exe … tail -f /dev/null` 这类 root 锚点，会让该 distro 永远
+#    "有客户端"，从而整个防关机 / 窗口重载链路失效；外来会话还能反复拉起重复锚点（WS04 踩过）。
+#    判据：扫 uid=0 的 `tail -f /dev/null` / `sleep infinity`（含带路径写法）。
+#    口径：只报不动手 —— 清理要定位来源会话与命令，盲目 kill 可能断掉别人的作业。
+#    去重：pid 集合与上一轮一致就不重复记，集合变化（新起/清零）各记一行。
+ANCHOR_STATE="${RUNNER_ANCHOR_STATE:-/tmp/runner-health-anchors.txt}"
+anchors=$(pgrep -u 0 -f '(^|/)(tail -f /dev/null|sleep infinity|sleep [0-9]{6,})' 2>/dev/null | sort -n | tr '\n' ' ' || true)
+anchors=$(echo ${anchors:-} | sed 's/ *$//')
+prev=$(cat "$ANCHOR_STATE" 2>/dev/null || echo "")
+if [ -z "$anchors" ]; then
+  [ -n "$prev" ] && log "root 保活锚点已清零（上一轮 pid: $prev）"
+else
+  if [ "$anchors" != "$prev" ]; then
+    for ap in $anchors; do
+      app=$(ps -o ppid= -p "$ap" 2>/dev/null | tr -d ' ')
+      acmd=$(tr '\0' ' ' < "/proc/$ap/cmdline" 2>/dev/null || echo '?')
+      acmd=${acmd% }
+      apar=$(tr '\0' ' ' < "/proc/${app:-0}/cmdline" 2>/dev/null || echo '?')
+      apar=${apar% }
+      log "WARN root 保活锚点 pid=$ap ppid=${app:-?} 存活 $(ps -o etime= -p "$ap" 2>/dev/null | tr -d ' ' || echo '?') cmd=[$acmd] parent=[$apar]"
+    done
+    log "WARN root 锚点合计 $(echo $anchors | wc -w) 个：会让 WSL 永远有客户端、防关机/重载链路失效，需定位来源会话后清理"
+  fi
+fi
+printf '%s' "$anchors" > "$ANCHOR_STATE" 2>/dev/null || true
 
 if [ -f "$LOG" ]; then
   n=$(wc -l < "$LOG" 2>/dev/null || echo 0)

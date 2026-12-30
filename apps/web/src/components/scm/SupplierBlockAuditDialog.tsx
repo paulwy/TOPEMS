@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -253,7 +254,7 @@ export default function SupplierBlockAuditDialog({
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                       >
                         {row.occurredAt}
                       </Typography>
@@ -262,7 +263,7 @@ export default function SupplierBlockAuditDialog({
                       <Typography
                         variant='body2'
                         sx={{
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -274,7 +275,7 @@ export default function SupplierBlockAuditDialog({
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ fontSize: 11 }}
+                        sx={{ fontSize: 'var(--type-xs)' }}
                       >
                         {row.supplierNo ?? '-'}
                       </Typography>
@@ -302,7 +303,7 @@ export default function SupplierBlockAuditDialog({
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                       >
                         {row.requesterName ?? '-'}
                       </Typography>
@@ -317,7 +318,7 @@ export default function SupplierBlockAuditDialog({
                       <Typography
                         variant='body2'
                         sx={{
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           display: '-webkit-box',

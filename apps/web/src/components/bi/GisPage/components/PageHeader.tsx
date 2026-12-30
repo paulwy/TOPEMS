@@ -89,7 +89,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
             size={20}
             className={loading ? 'animate-spin' : ''}
             style={{
-              animation: loading ? 'spin 1s linear infinite' : undefined,
+              animation: loading ? 'spin var(--motion-spin) linear infinite' : undefined,
             }}
           />
         </IconButton>

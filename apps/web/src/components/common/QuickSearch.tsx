@@ -397,7 +397,7 @@ export const QuickSearch: React.FC<QuickSearchProps> = ({
               <Box
                 component='span'
                 sx={{
-                  fontSize: 14,
+                  fontSize: designTokens.typography.fontSize.sm,
                   fontWeight: 'bold',
                   fontFamily: 'monospace',
                 }}

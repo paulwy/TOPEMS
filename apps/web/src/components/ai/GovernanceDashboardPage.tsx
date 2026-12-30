@@ -12,6 +12,7 @@
  * - 建议和改进项
  */
 
+import { designTokens } from '@topems/tokens';
 import React, { useState } from 'react';
 import {
   Box,
@@ -423,7 +424,7 @@ const GovernanceDashboardPage: React.FC = () => {
                       <Box sx={{ textAlign: 'center' }}>
                         <CheckCircleIcon
                           color='success'
-                          sx={{ fontSize: 32 }}
+                          sx={{ fontSize: designTokens.typography.fontSize.scale['2rem'] }}
                         />
                         <Typography variant='h6'>
                           {dashboard.compliance_status.passed_checks}
@@ -440,7 +441,7 @@ const GovernanceDashboardPage: React.FC = () => {
                       <Box sx={{ textAlign: 'center' }}>
                         <ErrorIcon
                           color='error'
-                          sx={{ fontSize: 32 }}
+                          sx={{ fontSize: designTokens.typography.fontSize.scale['2rem'] }}
                         />
                         <Typography variant='h6'>
                           {dashboard.compliance_status.failed_checks}
@@ -457,7 +458,7 @@ const GovernanceDashboardPage: React.FC = () => {
                       <Box sx={{ textAlign: 'center' }}>
                         <InfoIcon
                           color='info'
-                          sx={{ fontSize: 32 }}
+                          sx={{ fontSize: designTokens.typography.fontSize.scale['2rem'] }}
                         />
                         <Typography variant='h6'>
                           {dashboard.compliance_status.pending_checks}

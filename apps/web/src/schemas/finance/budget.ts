@@ -136,7 +136,7 @@ const renderStatusBadge = (row: Record<string, unknown>) => {
         display: 'inline-block',
         padding: `${designTokens.spacing.xs} 8px`,
         borderRadius: 'var(--radius-lg)',
-        fontSize: 12,
+        fontSize: designTokens.typography.fontSize.xs,
         fontWeight: 500,
         backgroundColor: bgColorMap[color],
         color: colorMap[color],

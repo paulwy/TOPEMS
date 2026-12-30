@@ -486,7 +486,7 @@ export const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   <Box
                     sx={{
                       marginTop: 1,
-                      fontSize: 14,
+                      fontSize: designTokens.typography.fontSize.sm,
                       padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
                       borderRadius: 'var(--radius-sm, 4px)',
                       backgroundColor: 'var(--surface-2)',

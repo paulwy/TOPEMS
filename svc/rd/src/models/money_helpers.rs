@@ -12,7 +12,7 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer};
 use std::str::FromStr;
 
-fn parse_decimal(raw: &str) -> Result<Decimal, String> {
+pub(crate) fn parse_decimal(raw: &str) -> Result<Decimal, String> {
     let s = raw.trim();
     Decimal::from_str(s)
         .or_else(|_| Decimal::from_scientific(s))

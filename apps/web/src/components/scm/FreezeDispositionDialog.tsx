@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useEffect, useState } from 'react';
 import { formatMoney } from '@/utils/format';
 import {
@@ -388,14 +389,14 @@ export default function FreezeDispositionDialog({
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>
                         <Typography
                           variant='body2'
-                          sx={{ fontSize: 12 }}
+                          sx={{ fontSize: designTokens.typography.fontSize.xs }}
                         >
                           {row.poNo ?? '-'}
                         </Typography>
                         <Typography
                           variant='caption'
                           color='text.secondary'
-                          sx={{ fontSize: 11 }}
+                          sx={{ fontSize: 'var(--type-xs)' }}
                         >
                           {row.orderStatus ?? '-'}
                           {row.expectedDate ? ` · ${row.expectedDate}` : ''}

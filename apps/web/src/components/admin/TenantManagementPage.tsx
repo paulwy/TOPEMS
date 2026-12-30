@@ -48,7 +48,7 @@ const QUERY_KEY = ['admin', 'tenants'];
 const formLabel: React.CSSProperties = {
   display: 'block',
   marginBottom: 'var(--space-1)',
-  fontSize: 'var(--text-base)',
+  fontSize: 'var(--type-base)',
   fontWeight: 500,
 };
 

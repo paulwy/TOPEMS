@@ -291,34 +291,6 @@
       "k0": "Templates Name *"
     }
   },
-  "list_page_template": {
-    "k3": "selected data items to execute",
-    "k12": "Export selected items ({{v0}})",
-    "k19": "{{v0}}, [internal List State Result?.debounced Search, on Debounced Search, internal List State Result]); // Handle row actions menu\n  const handle Row Action Click = use Callback((event: React.Mouse Event",
-    "k26": "(null); // Anchor status for mobile overflow menu\n // Originally called React.use State inside L3825 IIFE violating hooks/rules-of-hooks, hoisted to top level\n  const [mobile Menu El, set Mobile Menu El] = React.use State",
-    "k29": "(default Expanded Ids); // Internal column Config status (lazy-initialized, synced with resolved Columns after first render)\n  const [column Config, set Column Config] = use State",
-    "k30": "(null); // Row expanded status\n  const [expanded Ids, set Expanded Ids] = use State",
-    "k31": "(null); // Batch actions confirm dialog\n  const [confirm Dialog Open, set Confirm Dialog Open] = use State(false); const [pending Action, set Pending Action] = use State",
-    "k32": "({{v0}}); // Batch actions cancel controller\n  const batch Abort Controller = use Ref",
-    "k33": "{{v0}}); // Batch actions status\n  const [batch Operation State, set Batch Operation State] = use State",
-    "k34": "(null); // Batch selection status - restored from local Storage\n  const [selected Ids, set Selected Ids] = use State",
-    "k40": "({{v0}}); // Build initial form data from form Fields\n  const build Initial Form Data = use Callback(\n  (mode: 'create' | 'edit' | 'view', record?: T): Record",
-    "k43": "{{v0}}, [search Placeholder, crud, title]); // Auto-generate filter config from form Fields in crud mode\n  const resolved Filters = use Memo",
-    "k2": "Confirm operation?",
-    "k0": "\n          Processing {{v0}}\n         ",
-    "k4": "\n        Are you sure you want to ",
-    "k6": "\n   ) : (\n    // Table View (default)\n    ",
-    "k7": "\n   ) : effective View Mode === 'card' &&\n    (render Card View || render Card Item || resolved Card View Config) ? (\n    // Card View\n    ",
-    "k8": "\n           {{v0}} items selected\n          "
-  },
-  "layout_panel": {
-    "50_0": "50 per page",
-    "20_1": "20 per page",
-    "10_2": "10 per page",
-    "k3": "5 per page",
-    "k4": "Y-axis Field",
-    "k5": "X-axis Field"
-  },
   "templates.listPage.selected_items": "items",
   "templates.detail_page_template.k3": "Record not found",
   "templates.detail_page_template.k4": "The record does not exist or has been deleted"

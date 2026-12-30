@@ -185,7 +185,11 @@ const SecurityScoreGauge: React.FC<{ score: number }> = ({ score }) => {
           x='100'
           y='95'
           textAnchor='middle'
-          style={{ fontSize: 36, fontWeight: 700, fill: color }}
+          style={{
+            fontSize: designTokens.typography.fontSize['4xl'],
+            fontWeight: 700,
+            fill: color,
+          }}
         >
           {score}
         </text>
@@ -193,7 +197,7 @@ const SecurityScoreGauge: React.FC<{ score: number }> = ({ score }) => {
           x='100'
           y='120'
           textAnchor='middle'
-          style={{ fontSize: 14, fill: 'var(--text-tertiary)' }}
+          style={{ fontSize: designTokens.typography.fontSize.sm, fill: 'var(--text-tertiary)' }}
         >
           {i18n.t('microfrontend.security_center.k0')}
         </text>

@@ -13,18 +13,18 @@
 }
 
 .il3 {
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
 }
 
 .il4 {
-  font-size: var(--text-xs);
+  font-size: var(--type-xs);
   color: var(--text-tertiary);
 }
 
 .il5 {
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-size: var(--type-xs);
 }
 
 .il6 {
