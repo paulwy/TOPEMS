@@ -839,6 +839,16 @@ jobs:
         continue-on-error: true
         run: node scripts/ci/check-gate-defect-entries.mjs --check
 
+      # [2026-12-29 follow-up] utoipa `request_body` 棘轮此前只挂在 lefthook pre-commit
+      # 与本仓 run-gate-selftests.sh 的自证里：PR 作者加 `--no-verify`、或网页端 Merge
+      # 不跑任何本地钩子，服务端都不会红——与「新增阻断门禁」的宣称不符（#2488 评审阻断）。
+      # 本步在 gate-static-lite 里真实跑无参模式：存量 1495 处缺失冻结在
+      # scripts/ci/openapi-request-body-baseline.json（只减不增），新增缺失直接判红。
+      # 不加 continue-on-error：gate-static-lite 是 ci-fast 的 needs，红即真阻断。
+      - name: OpenAPI request_body ratchet（utoipa 声明缺失只减不增）
+        id: openapi_request_body
+        run: node scripts/ci/check-openapi-request-body.mjs
+
       # [2026-12-24 follow-up] CODEOWNERS 路径 owner 断言此前只有 `--selftest`（Gate ST）与
       # lefthook pre-push，`--no-verify` 或网页端 Merge 都能绕过去——判据在 CI 里从未真实跑过。
       # 本步每次 PR 真实读 .github/CODEOWNERS + pr-merge.sh + merge-audit.yml 跑无参模式：

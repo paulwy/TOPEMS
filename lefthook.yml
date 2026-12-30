@@ -234,6 +234,16 @@ pre-commit:
         node scripts/ci/check-openapi-coverage.cjs || exit 1
         node scripts/ci/check-openapi-aggregated.cjs --allow-missing || exit 1
 
+    # [Gate API-BODY] utoipa 注解取 Json<T> 就必须声明 request_body
+    # 背景：1495 处写接口 handler 读请求体，但注解里没有 request_body，生成的契约
+    # 把「需要 body 的接口」和「纯动作 POST」写成一模一样，对接方只能靠试。
+    # 存量按 scripts/ci/openapi-request-body-baseline.json 放行：新增阻断、陈旧必核销（只减不增）。
+    openapi-request-body:
+      tags: contract api openapi
+      glob: 'svc/**/*.rs'
+      run: |
+        node scripts/ci/check-openapi-request-body.mjs
+
     # [Gate RNA] utoipa 注解 path vs 真实挂载路径（2026-12-04 接线）
     # 背景：openapi-gen 的规范化是「注解带 /api/ 前缀就原样保留」，注解写错前缀
     # 会与 spec 一起自洽地错下去（settlement-center 双前缀事故即此），
