@@ -391,7 +391,8 @@ pub async fn list_sales_invoices(
     };
 
     let total: i64 = match sqlx::query(
-        "SELECT COUNT(*) FROM finance.sales_invoices WHERE ($1::uuid IS NULL OR customer_id = $1)
+        "SELECT COUNT(*) FROM finance.sales_invoices WHERE deleted_at IS NULL
+        AND ($1::uuid IS NULL OR customer_id = $1)
         AND ($2::text IS NULL OR status = $2)
         AND ($3::text IS NULL OR invoice_type = $3)
         AND ($4::date IS NULL OR invoice_date >= $4::date)
@@ -420,7 +421,8 @@ pub async fn list_sales_invoices(
                 CASE WHEN due_date IS NULL THEN NULL ELSE to_char(due_date, 'YYYY-MM-DD') END AS due_date,
                 amount, tax_amount, total_amount, paid_amount,
                 status, invoice_type, cancel_reason, red_flush_of
-         FROM finance.sales_invoices WHERE ($1::uuid IS NULL OR customer_id = $1)
+         FROM finance.sales_invoices WHERE deleted_at IS NULL
+        AND ($1::uuid IS NULL OR customer_id = $1)
         AND ($2::text IS NULL OR status = $2)
         AND ($3::text IS NULL OR invoice_type = $3)
         AND ($4::date IS NULL OR invoice_date >= $4::date)
@@ -553,6 +555,15 @@ pub async fn create_sales_invoice(
     if tenant_id.is_nil() {
         return ApiResponse::<SalesInvoiceOut>::bad_request("缺少租户上下文");
     }
+    // 入参闸口：票号空串会绕过唯一索引的「同租户同票号」约束（空串互相相等，
+    // 只有第一张能落库，后续直接 23505），负数金额会把应收/账龄报表带成负值。
+    let invoice_number = payload.invoice_number.trim();
+    if invoice_number.is_empty() {
+        return ApiResponse::<SalesInvoiceOut>::unprocessable("发票编号不能为空");
+    }
+    if payload.amount < Decimal::ZERO || payload.tax_amount < Decimal::ZERO {
+        return ApiResponse::<SalesInvoiceOut>::unprocessable("发票金额与税额不能为负数");
+    }
     let inv_type = if payload.invoice_type.trim().is_empty() {
         "tax".to_string()
     } else {
@@ -570,6 +581,9 @@ pub async fn create_sales_invoice(
     } else {
         payload.amount + payload.tax_amount
     };
+    if total <= Decimal::ZERO {
+        return ApiResponse::<SalesInvoiceOut>::unprocessable("发票金额必须大于 0");
+    }
     let inv_date = payload.invoice_date.unwrap_or_else(|| today().to_string());
     let due = payload.due_date.clone();
 
@@ -591,7 +605,7 @@ pub async fn create_sales_invoice(
          RETURNING id",
     )
     .bind(tenant_id)
-    .bind(&payload.invoice_number)
+    .bind(invoice_number)
     .bind(payload.customer_id)
     .bind(&payload.customer_name)
     .bind(&inv_date)
@@ -639,6 +653,13 @@ pub async fn update_sales_invoice(
     let tenant_id = get_tenant_id_from_claims(&claims);
     if tenant_id.is_nil() {
         return ApiResponse::<SalesInvoiceOut>::bad_request("缺少租户上下文");
+    }
+    // 草稿改金额同样要拦负数：total_amount 由 amount + tax_amount 现算，
+    // 负值会直接污染应收台账与账龄分桶。
+    if payload.amount.is_some_and(|v| v < Decimal::ZERO)
+        || payload.tax_amount.is_some_and(|v| v < Decimal::ZERO)
+    {
+        return ApiResponse::<SalesInvoiceOut>::unprocessable("发票金额与税额不能为负数");
     }
     let inv_type_update: Option<String> = match payload.invoice_type.as_deref() {
         None => None,
@@ -778,6 +799,28 @@ pub async fn issue_sales_invoice(
         Ok(s) => s,
         Err(e) => return crate::shared::err_resp(e),
     };
+    // 0 元发票不可开具：`ensure_receivable_from_invoice` 会拒绝 amount <= 0，
+    // 放在状态流转之前拦，避免先置 issued 再由下游报错回滚（错误信息也更准确）。
+    let draft_total: Option<Decimal> = match sqlx::query_scalar(
+        "SELECT total_amount FROM finance.sales_invoices
+         WHERE id = $1 AND tenant_id = $2 AND status = 'draft' AND deleted_at IS NULL",
+    )
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => return crate::shared::err_resp(e),
+    };
+    match draft_total {
+        None => return ApiResponse::<SalesInvoiceOut>::conflict("仅草稿可开具"),
+        Some(total) if total <= Decimal::ZERO => {
+            return ApiResponse::<SalesInvoiceOut>::conflict("发票金额为 0，不可开具")
+        }
+        Some(_) => {}
+    }
+
     let issued = match sqlx::query(
         "UPDATE finance.sales_invoices SET status = 'issued', issued_at = NOW(), updated_at = NOW()
          WHERE id = $1 AND tenant_id = $2 AND status = 'draft'
@@ -1027,7 +1070,8 @@ where
         "SELECT id,
                 COALESCE(collection_no, '') AS collection_number,
                 (SELECT si.id FROM finance.sales_invoices si
-                 WHERE si.invoice_number = erc.invoice_no AND si.tenant_id = erc.tenant_id) AS invoice_id,
+                 WHERE si.invoice_number = erc.invoice_no AND si.tenant_id = erc.tenant_id
+                   AND si.deleted_at IS NULL) AS invoice_id,
                 customer_id, customer_name,
                 CASE WHEN collection_date IS NULL THEN NULL ELSE to_char(collection_date, 'YYYY-MM-DD') END AS collection_date,
                 amount, payment_method, NULL AS bank_account, remark, status, confirmed_by,
@@ -1113,7 +1157,8 @@ pub async fn list_collections(
         "SELECT id,
                 COALESCE(collection_no, '') AS collection_number,
                 (SELECT si.id FROM finance.sales_invoices si
-                 WHERE si.invoice_number = erc.invoice_no AND si.tenant_id = erc.tenant_id) AS invoice_id,
+                 WHERE si.invoice_number = erc.invoice_no AND si.tenant_id = erc.tenant_id
+                   AND si.deleted_at IS NULL) AS invoice_id,
                 customer_id, customer_name,
                 CASE WHEN collection_date IS NULL THEN NULL ELSE to_char(collection_date, 'YYYY-MM-DD') END AS collection_date,
                 amount, payment_method, NULL AS bank_account, remark, status, confirmed_by,
@@ -1243,6 +1288,11 @@ pub async fn create_collection(
     Json(payload): Json<CollectionCreatePayload>,
 ) -> ApiResponse<CollectionOut> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    // 负数或 0 回款会在确认时把发票 paid_amount 拉低、把应收推成负余额；
+    // 入参闸口挡在事务之前，省一次 scope 建立。
+    if payload.amount <= Decimal::ZERO {
+        return ApiResponse::<CollectionOut>::unprocessable("回款金额必须大于 0");
+    }
     // 连接级租户上下文：复用请求级 RLS 事务，裸池写入在严格 RLS 策略下会被拒绝。
     // 写入后必须在本事务内读回，否则中间件提交前用池读不到新行。
     let db = state.db.clone();
@@ -1275,14 +1325,22 @@ pub async fn create_collection(
     // 前端传销售发票 uuid → 落库存发票号文本（erp_collection_records.invoice_no）
     let invoice_number: Option<String> = match payload.invoice_id {
         Some(inv_id) => match sqlx::query_scalar(
-            "SELECT invoice_number FROM finance.sales_invoices WHERE id = $1 AND tenant_id = $2",
+            "SELECT invoice_number FROM finance.sales_invoices
+             WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
         )
         .bind(inv_id)
         .bind(tenant_id)
         .fetch_optional(&mut scope)
         .await
         {
-            Ok(v) => v,
+            Ok(Some(v)) => Some(v),
+            // 传了发票 ID 却查不到（不属于本租户 / 已软删 / 不存在）：直接拒绝。
+            // 原实现落库 invoice_no = NULL，回款与发票静默脱钩，确认时永不回写 paid_amount。
+            Ok(None) => {
+                return ApiResponse::<CollectionOut>::unprocessable(
+                    "关联发票不存在或不属于当前租户",
+                )
+            }
             Err(e) => {
                 tracing::error!(error = %e, "查询销售发票号失败，拒绝落库无发票号的收款单");
                 return ApiResponse::server_error("发票信息查询失败，请重试");
@@ -1359,7 +1417,7 @@ pub async fn confirm_collection(
 
     let rec = match sqlx::query(
         "SELECT erc.amount, COALESCE(erc.status, 'pending') AS status,
-                (SELECT si.id FROM finance.sales_invoices si WHERE si.invoice_number = erc.invoice_no AND si.tenant_id = erc.tenant_id) AS invoice_id
+                (SELECT si.id FROM finance.sales_invoices si WHERE si.invoice_number = erc.invoice_no AND si.tenant_id = erc.tenant_id AND si.deleted_at IS NULL) AS invoice_id
          FROM finance.erp_collection_records erc
          WHERE erc.id = $1 AND erc.tenant_id = $2 AND erc.deleted_at IS NULL
          FOR UPDATE",
@@ -1500,7 +1558,7 @@ pub async fn batch_confirm_collections(
     for rid in payload.record_ids {
         // 与单条 confirm_collection 1011-1027 相同的读取口径：金额 + 匹配发票 + 状态
         let rec = match sqlx::query(
-            "SELECT amount, (SELECT si.id FROM finance.sales_invoices si WHERE si.invoice_number = erc.invoice_no AND si.tenant_id = erc.tenant_id) AS invoice_id, COALESCE(status, 'pending') AS status FROM finance.erp_collection_records erc
+            "SELECT amount, (SELECT si.id FROM finance.sales_invoices si WHERE si.invoice_number = erc.invoice_no AND si.tenant_id = erc.tenant_id AND si.deleted_at IS NULL) AS invoice_id, COALESCE(status, 'pending') AS status FROM finance.erp_collection_records erc
              WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
         )
         .bind(rid)
@@ -1652,7 +1710,7 @@ pub async fn get_receivable_aging(
     let rows = match sqlx::query(
         "SELECT id, due_date, total_amount::float8, paid_amount::float8, status
          FROM finance.sales_invoices
-         WHERE status IN ('issued', 'overdue')",
+         WHERE status IN ('issued', 'overdue') AND deleted_at IS NULL",
     )
     .fetch_all(&mut scope)
     .await
@@ -1721,7 +1779,7 @@ pub async fn get_receivable_summary(
     };
     let rows = match sqlx::query(
         "SELECT total_amount::float8, paid_amount::float8, due_date, status
-         FROM finance.sales_invoices WHERE status <> 'cancelled'",
+         FROM finance.sales_invoices WHERE status <> 'cancelled' AND deleted_at IS NULL",
     )
     .fetch_all(&mut scope)
     .await
@@ -1792,7 +1850,7 @@ pub async fn get_overdue_receivables(
                 CASE WHEN due_date IS NULL THEN NULL ELSE to_char(due_date, 'YYYY-MM-DD') END AS due_date,
                 total_amount::float8, paid_amount::float8, due_date AS d
          FROM finance.sales_invoices
-         WHERE status IN ('issued', 'overdue')",
+         WHERE status IN ('issued', 'overdue') AND deleted_at IS NULL",
     )
     .fetch_all(&mut scope)
     .await
@@ -1872,7 +1930,7 @@ pub async fn export_sales_invoices(
         "SELECT invoice_number, customer_name,
                 to_char(invoice_date, 'YYYY-MM-DD') AS invoice_date,
                 total_amount::float8, paid_amount::float8, status
-         FROM finance.sales_invoices ORDER BY created_at",
+         FROM finance.sales_invoices WHERE deleted_at IS NULL ORDER BY created_at",
     )
     .fetch_all(&mut scope)
     .await
@@ -1986,7 +2044,7 @@ pub async fn export_receivable_aging(
                 CASE WHEN due_date IS NULL THEN NULL ELSE to_char(due_date, 'YYYY-MM-DD') END AS due_date,
                 total_amount::float8, paid_amount::float8, due_date AS d
          FROM finance.sales_invoices
-         WHERE status IN ('issued', 'overdue')",
+         WHERE status IN ('issued', 'overdue') AND deleted_at IS NULL",
     )
     .fetch_all(&mut scope)
     .await
