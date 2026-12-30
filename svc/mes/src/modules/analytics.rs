@@ -20,7 +20,7 @@ use topems_shared_core::response::ApiResponse;
 use tracing::{error, info};
 use utoipa::ToSchema;
 
-use crate::shared::permission::{check_permission, MesPermission};
+use crate::shared::permission::check_subdomain_permission;
 use crate::shared::AppState;
 
 /// 分析窗口上限：超过一年的聚合会让全表扫描失去意义，同时防止 `days` 被当成扫描开关。
@@ -258,7 +258,7 @@ pub fn create_routes() -> Router<AppState> {
 /// 产能利用率热力图
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:read"])),
+    security(("BearerAuth" = ["mes:analytics:read"])),
     path = "/api/mes/analytics/capacity-utilization",
     params(
         ("days" = Option<i64>, Query, description = "统计窗口天数（1-365，默认 7）"),
@@ -284,7 +284,7 @@ pub async fn get_capacity_utilization(
     Query(query): Query<AnalyticsQuery>,
 ) -> AnalyticsResult<CapacityUtilizationResponse> {
     info!("获取产能利用率数据");
-    check_permission(&claims, &MesPermission::AnalyticsRead).await?;
+    check_subdomain_permission(&claims, "mes:analytics:read").await?;
     let tenant_id = require_tenant_id(&claims)?;
     let days = window_days(query.days, 7);
     let workshop = workshop_filter(&query);
@@ -361,7 +361,7 @@ pub async fn get_capacity_utilization(
 /// 能源成本分析
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:read"])),
+    security(("BearerAuth" = ["mes:analytics:read"])),
     path = "/api/mes/analytics/energy-cost",
     params(
         ("days" = Option<i64>, Query, description = "统计窗口天数（1-365，默认 30）"),
@@ -382,7 +382,7 @@ pub async fn get_energy_cost(
     Query(query): Query<AnalyticsQuery>,
 ) -> AnalyticsResult<EnergyCostResponse> {
     info!("获取能源成本数据");
-    check_permission(&claims, &MesPermission::AnalyticsRead).await?;
+    check_subdomain_permission(&claims, "mes:analytics:read").await?;
     let tenant_id = require_tenant_id(&claims)?;
     let days = window_days(query.days, 30);
     let workshop = workshop_filter(&query);
@@ -523,7 +523,7 @@ pub async fn get_energy_cost(
 /// 设备 MTBF 分析
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:read"])),
+    security(("BearerAuth" = ["mes:analytics:read"])),
     path = "/api/mes/analytics/equipment-mtbf",
     params(("days" = Option<i64>, Query, description = "统计窗口天数（1-365，默认 90）")),
     responses(
@@ -542,7 +542,7 @@ pub async fn get_equipment_mtbf(
     Query(query): Query<AnalyticsQuery>,
 ) -> AnalyticsResult<EquipmentMtbfResponse> {
     info!("获取设备MTBF数据");
-    check_permission(&claims, &MesPermission::AnalyticsRead).await?;
+    check_subdomain_permission(&claims, "mes:analytics:read").await?;
     let tenant_id = require_tenant_id(&claims)?;
     let days = window_days(query.days, 90);
 
@@ -704,7 +704,7 @@ pub async fn get_equipment_mtbf(
 /// 交付分析
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:read"])),
+    security(("BearerAuth" = ["mes:analytics:read"])),
     path = "/api/mes/analytics/delivery-analytics",
     params(("days" = Option<i64>, Query, description = "统计窗口天数（1-365，默认 30）")),
     responses(
@@ -723,7 +723,7 @@ pub async fn get_delivery_analytics(
     Query(query): Query<AnalyticsQuery>,
 ) -> AnalyticsResult<DeliveryAnalyticsResponse> {
     info!("获取交付分析数据");
-    check_permission(&claims, &MesPermission::AnalyticsRead).await?;
+    check_subdomain_permission(&claims, "mes:analytics:read").await?;
     let tenant_id = require_tenant_id(&claims)?;
     let days = window_days(query.days, 30);
 
@@ -807,7 +807,7 @@ pub async fn get_delivery_analytics(
 /// OEE 仪表盘
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:read"])),
+    security(("BearerAuth" = ["mes:analytics:read"])),
     path = "/api/mes/analytics/oee-dashboard",
     params(("days" = Option<i64>, Query, description = "统计窗口天数（1-365，默认 7）")),
     responses(
@@ -826,7 +826,7 @@ pub async fn get_oee_dashboard(
     Query(query): Query<AnalyticsQuery>,
 ) -> AnalyticsResult<OeeDashboardResponse> {
     info!("获取OEE仪表盘数据");
-    check_permission(&claims, &MesPermission::AnalyticsRead).await?;
+    check_subdomain_permission(&claims, "mes:analytics:read").await?;
     let tenant_id = require_tenant_id(&claims)?;
     let days = window_days(query.days, 7);
 
@@ -949,7 +949,7 @@ pub async fn get_oee_dashboard(
 /// 质量帕累托
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:read"])),
+    security(("BearerAuth" = ["mes:analytics:read"])),
     path = "/api/mes/analytics/quality-pareto",
     params(("days" = Option<i64>, Query, description = "统计窗口天数（1-365，默认 30）")),
     responses(
@@ -968,7 +968,7 @@ pub async fn get_quality_pareto(
     Query(query): Query<AnalyticsQuery>,
 ) -> AnalyticsResult<QualityParetoResponse> {
     info!("获取质量帕累托数据");
-    check_permission(&claims, &MesPermission::AnalyticsRead).await?;
+    check_subdomain_permission(&claims, "mes:analytics:read").await?;
     let tenant_id = require_tenant_id(&claims)?;
     let days = window_days(query.days, 30);
 
@@ -1098,7 +1098,7 @@ pub async fn get_quality_pareto(
 // 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:read"])),
+    security(("BearerAuth" = ["mes:analytics:read"])),
     path = "/api/mes/analytics/capacity-utilization/{_id}",
     tag = "mes",
     params(("_id" = String, Path, description = "占位段，忽略")),
@@ -1122,7 +1122,7 @@ pub async fn get_capacity_utilization_alias(
 // 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:read"])),
+    security(("BearerAuth" = ["mes:analytics:read"])),
     path = "/api/mes/analytics/delivery-analytics/{_id}",
     tag = "mes",
     params(("_id" = String, Path, description = "占位段，忽略")),
@@ -1146,7 +1146,7 @@ pub async fn get_delivery_analytics_alias(
 // 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:read"])),
+    security(("BearerAuth" = ["mes:analytics:read"])),
     path = "/api/mes/analytics/energy-cost/{_id}",
     tag = "mes",
     params(("_id" = String, Path, description = "占位段，忽略")),
@@ -1170,7 +1170,7 @@ pub async fn get_energy_cost_alias(
 // 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:read"])),
+    security(("BearerAuth" = ["mes:analytics:read"])),
     path = "/api/mes/analytics/equipment-mtbf/{_id}",
     tag = "mes",
     params(("_id" = String, Path, description = "占位段，忽略")),
@@ -1194,7 +1194,7 @@ pub async fn get_equipment_mtbf_alias(
 // 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:read"])),
+    security(("BearerAuth" = ["mes:analytics:read"])),
     path = "/api/mes/analytics/oee-dashboard/{_id}",
     tag = "mes",
     params(("_id" = String, Path, description = "占位段，忽略")),
@@ -1218,7 +1218,7 @@ pub async fn get_oee_dashboard_alias(
 // 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:read"])),
+    security(("BearerAuth" = ["mes:analytics:read"])),
     path = "/api/mes/analytics/quality-pareto/{_id}",
     tag = "mes",
     params(("_id" = String, Path, description = "占位段，忽略")),

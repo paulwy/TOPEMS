@@ -46,7 +46,6 @@ pub enum MesPermission {
     WipWrite,
     WipTransfer,
     ProductionCostRead,
-    AnalyticsRead,
     MesOrderApprove,
     MesReworkApprove,
     MesConcessionApprove,
@@ -166,9 +165,6 @@ impl MesPermission {
             MesPermission::ProductionCostRead => {
                 SharedModulePermission::new(ModuleCode::Mes, PermissionAction::Read)
             }
-            MesPermission::AnalyticsRead => {
-                SharedModulePermission::new(ModuleCode::Mes, PermissionAction::Read)
-            }
             MesPermission::MesOrderApprove => {
                 SharedModulePermission::new(ModuleCode::Mes, PermissionAction::Approve)
             }
@@ -212,6 +208,24 @@ pub async fn check_permission<T>(
     check_module_permission_claims(claims, &shared_perm)
         .await
         .map_err(|e| e.0)
+}
+
+/// 子域权限码校验（`mes:<子域>:<动作>`，如 `mes:analytics:read`、`mes:capacity:read`）。
+///
+/// `SharedModulePermission` 只能产出 `mes:<action>`，表达不了子域码；而 analytics / capacity
+/// 这几条码在库里已注册、被 `mes_manager` 等角色实际授过，前端 gate 也判它们（
+/// `apps/web/src/module-configs/mes/config.ts`）。若在服务端改判 `mes:read`，这类角色会变成
+/// 「页面可见、接口 403」，所以这里按字符串校验 claims：超管、`all`/`*`、`mes:admin`
+/// 仍由 `Claims::has_permission` 放开。
+pub async fn check_subdomain_permission<T>(
+    claims: &Claims,
+    code: &'static str,
+) -> Result<(), ApiResponse<T>> {
+    if claims.has_permission(code) {
+        Ok(())
+    } else {
+        Err(ApiResponse::error(403, &format!("缺少权限：{code}")))
+    }
 }
 
 /// 写操作必须携带有效租户：缺失或为零租户时返回 400，禁止把业务数据写入零 UUID 区间。
@@ -422,14 +436,6 @@ mod tests {
         assert_eq!(p.action, PermissionAction::Read);
     }
 
-    #[test]
-    fn analytics_read_maps_to_mes_read() {
-        // 分析聚合接口只读，回收站/越权隔离靠 mes:read 这一条判定。
-        let p = MesPermission::AnalyticsRead.to_shared();
-        assert_eq!(p.module, ModuleCode::Mes);
-        assert_eq!(p.action, PermissionAction::Read);
-    }
-
     // ── 审批权限映射测试 ─────────────────────────────────
 
     #[test]
@@ -508,7 +514,6 @@ mod tests {
             MesPermission::WipWrite,
             MesPermission::WipTransfer,
             MesPermission::ProductionCostRead,
-            MesPermission::AnalyticsRead,
             MesPermission::MesOrderApprove,
             MesPermission::MesReworkApprove,
             MesPermission::MesConcessionApprove,
@@ -517,8 +522,9 @@ mod tests {
             MesPermission::AnomalyWrite,
             MesPermission::All,
         ];
-        // 35 = 原 32 + AnalyticsRead（本支新增）+ AnomalyRead / AnomalyWrite（#2502）
-        assert_eq!(all.len(), 35, "应该有35个权限变体");
+        // 34 = 原 32 + AnomalyRead / AnomalyWrite（#2502）；AnalyticsRead 已移除——
+        // 分析端点改用子域码 `mes:analytics:read`（见 check_subdomain_permission）。
+        assert_eq!(all.len(), 34, "应该有34个权限变体");
         for p in &all {
             assert_eq!(p.to_shared().module, ModuleCode::Mes);
         }
