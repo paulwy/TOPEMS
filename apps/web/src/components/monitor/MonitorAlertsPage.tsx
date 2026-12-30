@@ -41,6 +41,7 @@ import { monitorApi, type Alert, type AlertQueryParams } from '@/api/monitor';
 import { getAlertSchema, getSeverityLabels, getStatusLabels } from '@/schemas/monitor';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { semanticTileSx } from '@/theme/semanticTile';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 type AlertSeverity = 'critical' | 'warning' | 'info';
 type AlertStatus = 'active' | 'acknowledged' | 'resolved';
@@ -128,7 +129,7 @@ const renderStatsCards = (rows: Record<string, unknown>[]): React.ReactNode => {
               <Box>
                 <Typography
                   variant='h4'
-                  sx={{ fontWeight: 700, lineHeight: 1.2 }}
+                  sx={{ fontWeight: 700, lineHeight: LINE_HEIGHT.tight }}
                 >
                   {item.value}
                 </Typography>

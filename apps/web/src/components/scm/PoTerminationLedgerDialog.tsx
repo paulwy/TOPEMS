@@ -29,6 +29,7 @@ import { poTerminationLedgerApi } from '@/api/scm/poTerminationLedger';
 import type { TerminationLedger } from '@/api/scm/poTerminationLedger';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { lineClampSx } from '../sharedSx';
 
 interface PoTerminationLedgerDialogProps {
   open: boolean;
@@ -362,13 +363,7 @@ export default function PoTerminationLedgerDialog({
                       <Typography
                         variant='caption'
                         title={row.reason}
-                        sx={{
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
-                          lineHeight: 1.4,
-                        }}
+                        sx={lineClampSx(2)}
                       >
                         {row.reason}
                       </Typography>

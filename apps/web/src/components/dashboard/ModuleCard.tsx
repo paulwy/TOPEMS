@@ -1,4 +1,4 @@
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import React from 'react';
 import styles from './ModuleCard.module.css';
 import { Box, Typography, Button } from '@mui/material';
@@ -129,7 +129,7 @@ export const ModuleCard: React.FC<ModuleCardProps> = ({ item, onClick, size = 'm
           WebkitBoxOrient: 'vertical',
           overflow: 'hidden',
           fontSize: sizeStyles.descSize,
-          lineHeight: 1.5,
+          lineHeight: LINE_HEIGHT.normal,
           mb: 1.5,
           flex: 1,
         }}

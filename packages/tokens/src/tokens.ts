@@ -61,7 +61,7 @@ const FONT_SIZE = {
  *
  * 规则：改标题行高改这里；变体里不许再写数字（`numeric-line-height-in-tokens` 门禁守着）。
  */
-const LINE_HEIGHT = {
+export const LINE_HEIGHT = {
   none: 1,
   tight: 1.2,
   snug: 1.35,
@@ -71,6 +71,13 @@ const LINE_HEIGHT = {
   heading: 1.3,
   /** 标题过渡档：h3 / h4 */
   subheading: 1.4,
+  /**
+   * 紧凑正文档：多行截断（`-webkit-box`）与单行附注正文。
+   *
+   * 值与 `subheading` 相同，但语义不同 —— 这里是正文行距，不是标题行距。
+   * 单独立键，避免正文截断在代码里借用标题语义。
+   */
+  compact: 1.4,
 };
 
 export const designTokens = {

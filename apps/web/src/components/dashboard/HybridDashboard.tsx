@@ -8,7 +8,7 @@ import { useAuth } from '@/hooks';
 import { getUserDisplayName } from '@topems/shared-types';
 import { DASHBOARD_PATHS } from '@/routes/dashboard';
 import { HRM_PATHS } from '@/module-configs/hrm/config';
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import i18n from '@/i18n';
 import { taskApi } from '@/api/workflow/task';
 import type { Task } from '@/api/workflow/types';
@@ -123,7 +123,7 @@ const PersonalInfoCard: React.FC = () => {
         <Box>
           <Typography
             variant='h6'
-            sx={{ fontWeight: 600, lineHeight: 1.3 }}
+            sx={{ fontWeight: 600, lineHeight: LINE_HEIGHT.heading }}
           >
             {greeting}，{name}
           </Typography>

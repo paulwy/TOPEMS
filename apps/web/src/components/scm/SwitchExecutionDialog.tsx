@@ -25,6 +25,7 @@ import { switchExecuteApi } from '@/api/scm/switchExecute';
 import type { ExecutionBoard } from '@/api/scm/switchExecute';
 import { formatMoney } from '@/utils/format';
 import { useTranslation } from 'react-i18next';
+import { captionHintSx } from '../sharedSx';
 
 interface SwitchExecutionDialogProps {
   open: boolean;
@@ -287,7 +288,7 @@ export default function SwitchExecutionDialog({
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ display: 'block', lineHeight: 1.35 }}
+                        sx={captionHintSx}
                       >
                         {row.note?.trim() || row.receipt}
                       </Typography>

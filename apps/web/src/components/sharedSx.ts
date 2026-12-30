@@ -6,6 +6,10 @@
  * 其它页面错位。这里统一走 CSS 间距令牌：xs `--space-4`(16px)、sm 及以上
  * `--space-6`(24px)，与原来的 2/3 倍数取值等价，视觉不变。
  */
+
+import type { SxProps, Theme } from '@mui/material';
+import { LINE_HEIGHT } from '@topems/tokens';
+
 export const pagePadXSx = {
   px: { xs: 'var(--space-4)', sm: 'var(--space-6)' },
 } as const;
@@ -20,3 +24,35 @@ export const pagePadXSx = {
  */
 export const sectionGapSx = { mb: 'var(--layout-section-gap)' } as const;
 export const blockGapSx = { mb: 'var(--layout-block-gap)' } as const;
+
+/**
+ * P1-4：多行截断配方。
+ *
+ * SCM 各弹窗此前逐处手写 `display: '-webkit-box'` + `WebkitLineClamp` +
+ * `WebkitBoxOrient: 'vertical'` + `overflow: 'hidden'` + `lineHeight: 1.4`
+ * 五个属性（13 处），任一处漏写就不生效。收敛成一个工厂：行数显式传入，
+ * 行高走 `LINE_HEIGHT.compact`。
+ *
+ * 三者必须同时成立才生效 —— `-webkit-box` 提供截断盒、`vertical` 决定
+ * 按行截、`hidden` 负责裁掉溢出。
+ */
+export const lineClampSx = (lines: number): SxProps<Theme> => ({
+  display: '-webkit-box',
+  WebkitLineClamp: lines,
+  WebkitBoxOrient: 'vertical',
+  overflow: 'hidden',
+  lineHeight: LINE_HEIGHT.compact,
+});
+
+/**
+ * P1-4：附注小字配方。
+ *
+ * `caption` 变体下的整块说明文字（`display: 'block'` 让多行文案按块排版，
+ * 不吃到 flex/inline 的基线），行高取 `snug`（5 处原为 1.35）。
+ * 颜色仍按语义由调用处传入（`text.secondary` / `error.main` / 条件表达式），
+ * 不在配方里固定。
+ */
+export const captionHintSx = {
+  display: 'block',
+  lineHeight: LINE_HEIGHT.snug,
+} as const;
