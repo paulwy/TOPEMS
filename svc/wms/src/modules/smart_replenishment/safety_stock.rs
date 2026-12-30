@@ -81,7 +81,7 @@ fn pick_nullable_i32(req: &serde_json::Value, key: &str) -> Result<Option<Option
         None => Ok(None),
         Some(serde_json::Value::Null) => Ok(Some(None)),
         Some(v) => match v.as_i64() {
-            Some(n) if (0..=i64::from(i32::MAX)).contains(&n) => Ok(Some(Some(n as i32))),
+            Some(n) if (0..=i64::from(i32::MAX)).contains(&n) => Ok(Some(i32::try_from(n).ok())),
             Some(_) => Err(format!("{key} 必须是 0 以上的整数")),
             None => Err(format!("{key} 必须是整数或 null")),
         },
@@ -479,7 +479,7 @@ pub async fn batch_update_safety_stock(
         // 原来 `if let Ok(r)`：单条失败被静默跳过，接口仍然回「成功，共更新 N 条」。
         match result {
             Ok(r) if r.rows_affected() == 0 => missing_ids.push(id),
-            Ok(r) => updated_count += r.rows_affected() as i64,
+            Ok(r) => updated_count += r.rows_affected().cast_signed(),
             Err(e) => {
                 tracing::error!("批量更新安全库存设置失败 id={}: {}", id, e);
                 return ApiResponse::from(TopemsError::Internal(format!(
