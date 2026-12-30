@@ -123,6 +123,7 @@ run "零租户写入源" node scripts/ci/check-tenant-write-sources.cjs --selfte
 run "池直连+系统身份" python3 scripts/ci/check-pool-direct-system-scope.py --selftest
 run "依赖审计" node scripts/ci/check-dependency-audit.cjs --selftest
 run "OpenAPI 覆盖率" node scripts/ci/check-openapi-coverage.cjs --selftest
+run "utoipa 请求体声明" node scripts/ci/check-openapi-request-body.mjs --selftest
 run "RLS 策略形态" bash scripts/ci/check-rls-policy-shape.sh --selftest
 # RLS 策略快照契约：判据是逐字比对，漏掉策略的任一字段就等于「策略被放宽也放行」。
 run "RLS 策略快照契约（逐字/双向/对称）" node scripts/ci/check-rls-policy-snapshot.mjs --selftest
