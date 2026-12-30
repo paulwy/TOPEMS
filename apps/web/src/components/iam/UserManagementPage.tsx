@@ -6,6 +6,7 @@ import {
   Briefcase,
   Building2,
   Edit2,
+  KeyRound,
   Plus,
   RefreshCw,
   Search,
@@ -57,6 +58,10 @@ const UserManagementPage: React.FC = () => {
   const [editingUser, setEditingUser] = useState<User | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
+  // 重置密码：目标用户 + 两次输入
+  const [resetTarget, setResetTarget] = useState<User | null>(null);
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetPasswordConfirm, setResetPasswordConfirm] = useState('');
   const [scopeTarget, setScopeTarget] = useState<User | null>(null);
   const [positionTarget, setPositionTarget] = useState<User | null>(null);
   const [batchPositionOpen, setBatchPositionOpen] = useState(false);
@@ -128,6 +133,21 @@ const UserManagementPage: React.FC = () => {
     setToasts((prev) => [...prev, { id, variant, message }]);
   };
 
+  const resetPasswordMutation = useMutation({
+    mutationFn: (payload: { userId: string; newPassword: string }) =>
+      userApi.resetUserPassword(payload.userId, payload.newPassword),
+    onSuccess: (res) => {
+      setResetTarget(null);
+      setResetPassword('');
+      setResetPasswordConfirm('');
+      pushToast(
+        'success',
+        res?.message || i18n.t('iam.user_management.reset_password_success')
+      );
+    },
+    onError: (err: Error) => pushToast('error', err.message),
+  });
+
   const dismissToast = (id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
@@ -140,6 +160,20 @@ const UserManagementPage: React.FC = () => {
   const handleCreate = () => {
     setEditingUser(null);
     setDrawerOpen(true);
+  };
+
+  // 重置密码前先做本地校验：长度与两次一致，避免打到后端才报错。
+  const handleResetPassword = () => {
+    if (!resetTarget) return;
+    if (resetPassword.length < 8) {
+      pushToast('error', i18n.t('iam.user_management.reset_password_too_short'));
+      return;
+    }
+    if (resetPassword !== resetPasswordConfirm) {
+      pushToast('error', i18n.t('iam.user_management.reset_password_mismatch'));
+      return;
+    }
+    resetPasswordMutation.mutate({ userId: resetTarget.id, newPassword: resetPassword });
   };
 
   const handleSubmit = (formData: UserFormData) => {
@@ -261,6 +295,18 @@ const UserManagementPage: React.FC = () => {
               aria-label={i18n.t('iam.user_management_page.k33')}
             >
               <Edit2 size={14} />
+            </Button>
+            <Button
+              variant='ghost'
+              size='sm'
+              onClick={() => {
+                setResetTarget(row);
+                setResetPassword('');
+                setResetPasswordConfirm('');
+              }}
+              aria-label={i18n.t('iam.user_management.reset_password_button')}
+            >
+              <KeyRound size={14} />
             </Button>
             <Button
               variant='ghost'
@@ -475,6 +521,48 @@ const UserManagementPage: React.FC = () => {
         }
       >
         <></>
+      </Modal>
+
+      <Modal
+        open={!!resetTarget}
+        onClose={() => setResetTarget(null)}
+        title={i18n.t('iam.user_management.reset_password_title')}
+        description={i18n
+          .t('iam.user_management.reset_password_desc')
+          .replace('{name}', resetTarget?.username ?? '')}
+        size='sm'
+        footer={
+          <>
+            <Button
+              variant='secondary'
+              onClick={() => setResetTarget(null)}
+            >
+              {i18n.t('iam.user_management.cancel')}
+            </Button>
+            <Button
+              variant='primary'
+              loading={resetPasswordMutation.isPending}
+              onClick={handleResetPassword}
+            >
+              {i18n.t('iam.user_management.reset_password_submit')}
+            </Button>
+          </>
+        }
+      >
+        <div style={{ display: 'grid', gap: '12px' }}>
+          <Input
+            label={i18n.t('iam.user_management.reset_password_new')}
+            type='password'
+            value={resetPassword}
+            onChange={(e) => setResetPassword(e.target.value)}
+          />
+          <Input
+            label={i18n.t('iam.user_management.reset_password_confirm')}
+            type='password'
+            value={resetPasswordConfirm}
+            onChange={(e) => setResetPasswordConfirm(e.target.value)}
+          />
+        </div>
       </Modal>
 
       <PositionDialog

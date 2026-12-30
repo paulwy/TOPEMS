@@ -232,6 +232,18 @@ pub fn iam_routes(state: &AppState) -> Router<AppState> {
             require_any_permission(ROLE_DELETE_PERMS),
         ));
 
+    // 重置他人密码：平台管理员与租户管理员共用入口，作用域与目标校验在 handler 内。
+    // 目标为超管、跨租户成员一律 403/404；重置后置 must_change_password=true 并吊销会话。
+    let user_password_reset = Router::new()
+        .route(
+            "/users/{id}/password/reset",
+            put(modules::iam::user::reset_user_password),
+        )
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            require_any_permission(&["admin:iam:write", tenant_scope::TENANT_USER_WRITE]),
+        ));
+
     // 平台专属写端点：租户管理员继续 403。
     let write = Router::new()
         .route(
@@ -342,6 +354,7 @@ pub fn iam_routes(state: &AppState) -> Router<AppState> {
         "/iam",
         read.merge(me)
             .merge(write)
+            .merge(user_password_reset)
             .merge(delete_routes)
             .merge(tenant_user_read)
             .merge(tenant_user_write)
