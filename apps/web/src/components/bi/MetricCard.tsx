@@ -4,7 +4,7 @@ import { TrendingUp, TrendingDown, Minus, Activity } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Box, Typography, useTheme } from '@mui/material';
 import { useCountUp, countUpEasings } from '@/hooks/useCountUp';
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import i18n from '@/i18n';
 
 interface SparklineProps {
@@ -373,7 +373,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
                   fontWeight: 800,
                   color: 'text.primary',
                   fontSize: designTokens.typography.fontSize.scale['2rem'],
-                  lineHeight: 1.2,
+                  lineHeight: LINE_HEIGHT.tight,
                 }}
               >
                 {displayValue}

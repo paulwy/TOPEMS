@@ -25,6 +25,7 @@ import { freezeCostApi } from '@/api/scm/freezeCost';
 import type { CostBoard, CostRow } from '@/api/scm/freezeCost';
 import { formatMoney } from '@/utils/format';
 import { useTranslation } from 'react-i18next';
+import { captionHintSx } from '../sharedSx';
 
 interface SupplierFreezeCostDialogProps {
   open: boolean;
@@ -431,7 +432,7 @@ export default function SupplierFreezeCostDialog({
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ display: 'block', lineHeight: 1.35 }}
+                        sx={captionHintSx}
                       >
                         {row.hint}
                       </Typography>

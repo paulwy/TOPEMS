@@ -1,4 +1,4 @@
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Box,
@@ -92,7 +92,7 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ card, onClick }) => {
               color: theme.palette.background.paper,
               fontWeight: 700,
               fontSize: 22,
-              lineHeight: 1,
+              lineHeight: LINE_HEIGHT.none,
             }}
           >
             {fallbackLetter(card.code)}

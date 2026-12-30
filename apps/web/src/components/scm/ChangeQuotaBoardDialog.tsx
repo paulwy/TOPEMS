@@ -28,6 +28,7 @@ import { changeQuotaBoardApi } from '@/api/scm/changeQuotaBoard';
 import type { ChangeQuotaBoard, ChangeQuotaRow } from '@/api/scm/changeQuotaBoard';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { lineClampSx } from '../sharedSx';
 
 interface ChangeQuotaBoardDialogProps {
   open: boolean;
@@ -368,13 +369,7 @@ export default function ChangeQuotaBoardDialog({ open, onClose }: ChangeQuotaBoa
                         variant='caption'
                         color={row.blockedReason || row.tight ? 'warning.main' : 'text.secondary'}
                         title={row.hint}
-                        sx={{
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
-                          lineHeight: 1.4,
-                        }}
+                        sx={lineClampSx(2)}
                       >
                         {row.hint}
                       </Typography>

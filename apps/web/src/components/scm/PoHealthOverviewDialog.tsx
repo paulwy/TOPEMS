@@ -42,6 +42,7 @@ import type { HealthOverview, OverviewItem } from '@/api/scm/poHealthOverview';
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 interface PoHealthOverviewDialogProps {
   open: boolean;
@@ -158,7 +159,7 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
                 </Typography>
                 <Typography
                   variant='h3'
-                  sx={{ color: `${scoreColor}.main`, lineHeight: 1.2 }}
+                  sx={{ color: `${scoreColor}.main`, lineHeight: LINE_HEIGHT.tight }}
                 >
                   {formatNumber(data?.score ?? 0, 0)}
                 </Typography>
