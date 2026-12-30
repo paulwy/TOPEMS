@@ -12,6 +12,7 @@ import { designTokens } from '@/theme/tokens';
 import { NOTIFICATION_PATHS } from '@/module-configs/notification/config';
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
 import i18n from '@/i18n';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 const NotificationDetailPage: React.FC = () => {
   const theme = useTheme();
@@ -156,7 +157,7 @@ const NotificationDetailPage: React.FC = () => {
           </Typography>
           <Typography
             variant='body1'
-            sx={{ lineHeight: 1.8, whiteSpace: 'pre-wrap' }}
+            sx={{ lineHeight: LINE_HEIGHT.reading, whiteSpace: 'pre-wrap' }}
           >
             {notification.content}
           </Typography>
