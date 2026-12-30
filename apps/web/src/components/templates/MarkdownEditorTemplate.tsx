@@ -55,6 +55,7 @@ import {
 import type { BreadcrumbItem } from './PageHeader';
 import { PageHeader } from './PageHeader';
 import { logger } from '@/utils/logger';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 // Lazy markdown renderer: react-markdown/remark-gfm/syntax-highlighter stay out of first paint.
 const MarkdownPreview = lazy(() => import('./MarkdownPreview'));
@@ -736,7 +737,7 @@ ${content
                   resize: 'none',
                   fontFamily: 'monospace',
                   fontSize: '14px',
-                  lineHeight: '1.6',
+                  lineHeight: LINE_HEIGHT.relaxed,
                   backgroundColor: 'transparent',
                   color: theme.palette.text.primary,
                 }}
