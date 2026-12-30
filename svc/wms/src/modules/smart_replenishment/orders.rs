@@ -25,7 +25,14 @@ use super::models::{CreateOrderRequest, OrderListQuery, UpdateOrderRequest};
 ///
 /// 原实现把 `ARRAY['pending','confirmed','completed']` 与 `status = 'active'` 硬编码在 4 条 SQL 里，
 /// `status.rs` 号称唯一值源却管不到这些位置。
-const LEGACY_ORDER_READ_STATUSES: [&'static str; 1] = ["active"];
+const LEGACY_ORDER_READ_STATUSES: [&str; 1] = ["active"];
+
+/// 订单行数量是库里的 `bigint` 正整数，换成金额用的 `f64` 时只有超过 2^53 才失精，
+/// 业务上进不了这个量级；这里集中一处显式允许，避免散落裸 `as` 被 lint 逐个挑出来。
+#[allow(clippy::cast_precision_loss, clippy::as_conversions)]
+fn qty_as_f64(quantity: i64) -> f64 {
+    quantity as f64
+}
 
 fn order_read_statuses() -> Vec<String> {
     ReplenishmentOrderStatus::DB_VALUES
@@ -266,7 +273,7 @@ pub async fn create_order(
     let total_amount: f64 = req
         .items
         .iter()
-        .map(|i| i.quantity as f64 * i.unit_price.unwrap_or(0.0))
+        .map(|i| qty_as_f64(i.quantity) * i.unit_price.unwrap_or(0.0))
         .sum();
 
     let id = Uuid::new_v4();
@@ -335,7 +342,7 @@ pub async fn create_order(
 
     let mut line_number = 1_i32;
     for item in &req.items {
-        let line_total = (item.quantity as f64) * item.unit_price.unwrap_or(0.0);
+        let line_total = qty_as_f64(item.quantity) * item.unit_price.unwrap_or(0.0);
         let inserted = sqlx::query(only_own_schema_query!(
             "wms",
             r#"

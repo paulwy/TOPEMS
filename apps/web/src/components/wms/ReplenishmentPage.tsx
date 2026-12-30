@@ -278,7 +278,7 @@ const ReplenishmentPage: React.FC = () => {
             warehouse_id: suggestion.warehouse_id,
             items: [
               {
-                sku: suggestion.material_code ?? suggestion.sku ?? '',
+                sku: suggestion.sku || '',
                 material_name: suggestion.material_name ?? '',
                 specification: suggestion.specification,
                 unit: suggestion.unit ?? '',
