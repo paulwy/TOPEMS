@@ -38,7 +38,7 @@ import i18n from '@/i18n';
 import CompanyScopeDialog from './CompanyScopeDialog';
 import PositionDialog from './PositionDialog';
 import BatchPositionDialog from './BatchPositionDialog';
-import { useAuth } from '@/hooks/useAuth';
+import { useOptionalAuth } from '@/hooks/useAuth';
 
 import '@/theme/redesign-tokens.css';
 import '@/theme/redesign-global.css';
@@ -49,8 +49,10 @@ const UserManagementPage: React.FC = () => {
   const queryClient = useQueryClient();
   // 岗位分配走平台专属端点（GET/POST /iam/positions → iam:read），
   // 租户管理员（只有 tenant:iam:*）调用会 403，入口按原始权限码隐藏，避免点了才报错。
-  const { permissions } = useAuth();
-  const canManagePositions = permissions.includes('iam:read');
+  // 用可选 auth：本页会被单测直接渲染（不套 AuthProvider），取不到上下文时
+  // 按旧行为放行，只有明确拿到权限集且缺 iam:read 时才隐藏。
+  const auth = useOptionalAuth();
+  const canManagePositions = auth ? auth.permissions.includes('iam:read') : true;
 
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
