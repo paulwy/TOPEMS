@@ -300,6 +300,38 @@ fn normalize_rule_text(value: &str, label: &str) -> Result<String, String> {
     }
 }
 
+/// 取 SQL 的首个标识符词（跳过前导空白与 `(`），用于判断语句类型。
+fn leading_keyword(sql_lower: &str) -> Option<&str> {
+    let start = sql_lower.find(|c: char| c.is_ascii_alphanumeric() || c == '_')?;
+    let rest = &sql_lower[start..];
+    let end = rest
+        .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .unwrap_or(rest.len());
+    Some(&rest[..end])
+}
+
+/// 按「完整标识符词」判断是否出现禁用关键字。
+///
+/// 原实现直接 `lower.contains("update")`，会把列名 `updated_at` / `deleted_at` /
+/// `created_at` 当成写操作，导致带软删或时间过滤的合法只读规则在执行期被判非法。
+fn contains_forbidden_keyword(sql_lower: &str, keywords: &[&str]) -> bool {
+    let mut word = String::new();
+    for ch in sql_lower.chars() {
+        if ch.is_ascii_alphanumeric() || ch == '_' {
+            word.push(ch);
+        } else if !word.is_empty() {
+            if keywords.contains(&word.as_str()) {
+                return true;
+            }
+            word.clear();
+        }
+    }
+    if !word.is_empty() && keywords.contains(&word.as_str()) {
+        return true;
+    }
+    false
+}
+
 /// 自定义规则 SQL 只读守卫
 ///
 /// 自定义规则会直接执行库里存的 SQL 文本，不加约束等于给规则维护者一个任意
@@ -311,14 +343,15 @@ fn is_read_only_query(sql: &str) -> bool {
         return false;
     }
     let lower = trimmed.to_ascii_lowercase();
-    if !(lower.starts_with("select") || lower.starts_with("with")) {
+    // 首词必须是 select / with：用完整词判断，避免 `selectivity` 这类标识符混过
+    if !matches!(leading_keyword(&lower), Some("select") | Some("with")) {
         return false;
     }
     const FORBIDDEN: [&str; 11] = [
         "insert", "update", "delete", "drop", "alter", "truncate", "grant", "create", "copy",
         "call", "vacuum",
     ];
-    !FORBIDDEN.iter().any(|kw| lower.contains(kw))
+    !contains_forbidden_keyword(&lower, &FORBIDDEN)
 }
 
 // --- CRUD handlers ---
@@ -1596,6 +1629,17 @@ mod tests {
     }
 
     #[test]
+    fn test_is_read_only_query_allows_lifecycle_columns() {
+        // 列名里含 create/update/delete 子串的合法只读查询不能被当成写操作
+        assert!(is_read_only_query(
+            "SELECT master_data_id FROM erp.t WHERE deleted_at IS NULL AND created_at > now()"
+        ));
+        assert!(is_read_only_query(
+            "SELECT updated_at, created_by FROM erp.t ORDER BY updated_at DESC"
+        ));
+    }
+
+    #[test]
     fn test_is_read_only_query_rejects_writes_and_multi_statement() {
         assert!(!is_read_only_query("UPDATE erp.t SET name = 'x'"));
         assert!(!is_read_only_query("DELETE FROM erp.t"));
@@ -1603,5 +1647,8 @@ mod tests {
         // 分号拼多语句必须拦下（去掉尾部一个分号后仍含分号）
         assert!(!is_read_only_query("SELECT 1; DROP TABLE erp.t"));
         assert!(!is_read_only_query(""));
+        // 首词不是 select/with 的变体仍要拦下
+        assert!(!is_read_only_query("INSERT INTO erp.t VALUES (1)"));
+        assert!(!is_read_only_query("TRUNCATE erp.t"));
     }
 }
