@@ -898,8 +898,8 @@
   "erp.erp_sales_order_redesign.tab.approved": "Approved",
   "erp.erp_sales_order_redesign.tab.completed": "Completed",
   "erp.erp_sales_order_redesign.tab.pending": "Pending Review",
-  "erp.erp_sales_order_redesign.toast.action_failed": "Action failed",
-  "erp.erp_sales_order_redesign.toast.action_success": "Action succeeded",
+  "erp.erp_sales_order_redesign.toast.action_failed": "Operation failed",
+  "erp.erp_sales_order_redesign.toast.action_success": "Operation succeeded",
   "erp.erp_sales_order_redesign.toast.validation_customer": "Select a customer",
   "erp.erp_sales_order_redesign.toast.validation_order_no": "Enter the order No."
 }

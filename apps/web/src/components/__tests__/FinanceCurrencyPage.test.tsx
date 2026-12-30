@@ -6,8 +6,8 @@ import { financeApi } from '@/api/finance';
 
 // 自绘列表页（PageContainer + MUI Table/Dialog/Switch），走 DevicePage 形态：
 // mock 页面实际 import 的 api 模块，断言 list 参数归一化、行渲染、空态、弹窗与增删改调用。
-// 注：zh locale 未收录 finance.currency_page.* 文案，harness 下 t() 回退为原始 key，
-// 故渲染断言以原始 i18n key 作为期望值。
+// 注：finance.currency_page.* 与 common.no_data 现已收录进 zh 语言包，渲染断言直接对齐真实中文文案；
+// 若文案改动，这里要同步改，不能退回用原始 i18n key 当期望值。
 vi.mock('@/api/finance', () => ({
   financeApi: {
     currency: {
@@ -89,17 +89,17 @@ describe('FinanceCurrencyPage', () => {
   it('renders heading, table headers and currency rows with list params', async () => {
     render(<FinanceCurrencyPage />);
 
-    expect(await screen.findByText('finance.currency_page.title')).toBeInTheDocument();
+    expect(await screen.findByText('币种管理')).toBeInTheDocument();
     expect(
-      screen.getByPlaceholderText('finance.currency_page.search_placeholder')
+      screen.getByPlaceholderText('搜索币种')
     ).toBeInTheDocument();
-    expect(screen.getByText('finance.currency_page.add')).toBeInTheDocument();
+    expect(screen.getByText('新增')).toBeInTheDocument();
 
     // 表头
-    expect(screen.getByText('finance.currency_page.col_code')).toBeInTheDocument();
-    expect(screen.getByText('finance.currency_page.col_name')).toBeInTheDocument();
-    expect(screen.getByText('finance.currency_page.col_symbol')).toBeInTheDocument();
-    expect(screen.getByText('finance.currency_page.col_rate')).toBeInTheDocument();
+    expect(screen.getByText('币种代码')).toBeInTheDocument();
+    expect(screen.getByText('币种名称')).toBeInTheDocument();
+    expect(screen.getByText('符号')).toBeInTheDocument();
+    expect(screen.getByText('汇率')).toBeInTheDocument();
 
     // 行数据渲染（exchange_rate 保留 4 位小数）
     expect(await screen.findByText('USD')).toBeInTheDocument();
@@ -125,8 +125,8 @@ describe('FinanceCurrencyPage', () => {
 
     render(<FinanceCurrencyPage />);
 
-    expect(await screen.findByText('finance.currency_page.title')).toBeInTheDocument();
-    expect(await screen.findByText('common.no_data')).toBeInTheDocument();
+    expect(await screen.findByText('币种管理')).toBeInTheDocument();
+    expect(await screen.findByText('暂无数据')).toBeInTheDocument();
     expect(screen.queryByText('USD')).not.toBeInTheDocument();
   });
 
@@ -134,7 +134,7 @@ describe('FinanceCurrencyPage', () => {
     render(<FinanceCurrencyPage />);
     await screen.findByText('USD');
 
-    fireEvent.change(screen.getByPlaceholderText('finance.currency_page.search_placeholder'), {
+    fireEvent.change(screen.getByPlaceholderText('搜索币种'), {
       target: { value: 'EUR' },
     });
 
@@ -151,20 +151,20 @@ describe('FinanceCurrencyPage', () => {
     render(<FinanceCurrencyPage />);
     await screen.findByText('USD');
 
-    fireEvent.click(screen.getByText('finance.currency_page.add'));
+    fireEvent.click(screen.getByText('新增'));
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('finance.currency_page.add_title');
+    expect(dialog).toHaveTextContent('新增币种');
 
-    const codeInput = within(dialog).getByLabelText('finance.currency_page.col_code');
+    const codeInput = within(dialog).getByLabelText('币种代码');
     fireEvent.change(codeInput, { target: { value: ' usd ' } });
     expect(codeInput).toHaveValue(' usd ');
-    fireEvent.change(within(dialog).getByLabelText('finance.currency_page.col_name'), {
+    fireEvent.change(within(dialog).getByLabelText('币种名称'), {
       target: { value: '欧元' },
     });
-    fireEvent.change(within(dialog).getByLabelText('finance.currency_page.col_symbol'), {
+    fireEvent.change(within(dialog).getByLabelText('符号'), {
       target: { value: '€' },
     });
-    fireEvent.change(within(dialog).getByLabelText('finance.currency_page.col_rate'), {
+    fireEvent.change(within(dialog).getByLabelText('汇率'), {
       target: { value: '7.8' },
     });
 
@@ -182,7 +182,7 @@ describe('FinanceCurrencyPage', () => {
     );
     await waitFor(() =>
       expect(mockAddNotification).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'success', message: 'finance.currency_page.created' })
+        expect.objectContaining({ type: 'success', message: '新增成功' })
       )
     );
   });
@@ -191,7 +191,7 @@ describe('FinanceCurrencyPage', () => {
     render(<FinanceCurrencyPage />);
     await screen.findByText('USD');
 
-    fireEvent.click(screen.getByText('finance.currency_page.add'));
+    fireEvent.click(screen.getByText('新增'));
     const dialog = await screen.findByRole('dialog');
 
     // code 留空 → 前端校验拦截，不发起 API 调用
@@ -199,7 +199,7 @@ describe('FinanceCurrencyPage', () => {
 
     await waitFor(() =>
       expect(mockAddNotification).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'error', message: 'finance.currency_page.invalid_form' })
+        expect.objectContaining({ type: 'error', message: '请填写币种代码、名称与汇率' })
       )
     );
     expect(financeApi.currency.create).not.toHaveBeenCalled();
@@ -213,13 +213,13 @@ describe('FinanceCurrencyPage', () => {
     // 行内按钮顺序：编辑（Pencil）在前，删除（Trash2）在后
     fireEvent.click(within(row).getAllByRole('button')[0]);
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('finance.currency_page.edit_title');
+    expect(dialog).toHaveTextContent('编辑币种');
 
-    expect(within(dialog).getByLabelText('finance.currency_page.col_code')).toHaveValue('USD');
-    expect(within(dialog).getByLabelText('finance.currency_page.col_name')).toHaveValue('美元');
-    expect(within(dialog).getByLabelText('finance.currency_page.col_symbol')).toHaveValue('$');
+    expect(within(dialog).getByLabelText('币种代码')).toHaveValue('USD');
+    expect(within(dialog).getByLabelText('币种名称')).toHaveValue('美元');
+    expect(within(dialog).getByLabelText('符号')).toHaveValue('$');
     // number 型输入框 RTL 以 valueAsNumber 取值
-    expect(within(dialog).getByLabelText('finance.currency_page.col_rate')).toHaveValue(7.2);
+    expect(within(dialog).getByLabelText('汇率')).toHaveValue(7.2);
   });
 
   it('calls update with row id and flipped active flag when toggling switch', async () => {
@@ -234,7 +234,7 @@ describe('FinanceCurrencyPage', () => {
     );
     await waitFor(() =>
       expect(mockAddNotification).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'success', message: 'finance.currency_page.updated' })
+        expect.objectContaining({ type: 'success', message: '更新成功' })
       )
     );
   });
@@ -249,7 +249,7 @@ describe('FinanceCurrencyPage', () => {
     await waitFor(() => expect(financeApi.currency.remove).toHaveBeenCalledWith('c1'));
     await waitFor(() =>
       expect(mockAddNotification).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'success', message: 'finance.currency_page.deleted' })
+        expect.objectContaining({ type: 'success', message: '删除成功' })
       )
     );
   });
