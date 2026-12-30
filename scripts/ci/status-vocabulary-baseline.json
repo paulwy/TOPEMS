@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T11:11:59.274Z",
+  "generated_at": "2026-12-31T13:39:06.780Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -3376,7 +3376,7 @@
           "count": 9,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:391",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:392",
             "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:327",
             "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:332"
           ]
@@ -3446,8 +3446,8 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:59",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:435",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:60",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:431",
             "apps/web/src/components/scm/PoHealthDueRequestDialog.tsx:59"
           ]
         },
@@ -3476,8 +3476,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:60",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:95",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:61",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:96",
             "svc/scm/src/modules/po_health_actions.rs:58"
           ]
         },
@@ -8224,7 +8224,7 @@
     },
     "mes": {
       "value_count": 60,
-      "occurrences": 225,
+      "occurrences": 229,
       "values": [
         {
           "value": "completed",
@@ -8237,6 +8237,16 @@
           ]
         },
         {
+          "value": "active",
+          "count": 22,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/mes/CapacityPage.tsx:206",
+            "apps/web/src/components/mes/EnergyManagementPage.tsx:512",
+            "apps/web/src/components/mes/MaterialBOMPage.tsx:221"
+          ]
+        },
+        {
           "value": "in_progress",
           "count": 21,
           "covered": true,
@@ -8244,16 +8254,6 @@
             "apps/web/src/components/mes/MesWorkOrderPage.tsx:451",
             "apps/web/src/components/mes/MesWorkOrderPage.tsx:535",
             "apps/web/src/components/mes/MesWorkOrderPage.tsx:828"
-          ]
-        },
-        {
-          "value": "active",
-          "count": 19,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/mes/CapacityPage.tsx:206",
-            "apps/web/src/components/mes/EnergyManagementPage.tsx:512",
-            "apps/web/src/components/mes/MaterialBOMPage.tsx:221"
           ]
         },
         {
@@ -8278,7 +8278,7 @@
         },
         {
           "value": "inactive",
-          "count": 10,
+          "count": 11,
           "covered": true,
           "samples": [
             "apps/web/src/components/mes/MaterialBOMPage.tsx:243",
@@ -10307,7 +10307,7 @@
           "count": 30,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:391",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:392",
             "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:327",
             "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:332"
           ]
@@ -10317,8 +10317,8 @@
           "count": 28,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:59",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:435",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:60",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:431",
             "apps/web/src/components/scm/PoHealthDueRequestDialog.tsx:59"
           ]
         },
@@ -10457,8 +10457,8 @@
           "count": 7,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:60",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:95",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:61",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:96",
             "svc/scm/src/modules/po_health_actions.rs:58"
           ]
         },

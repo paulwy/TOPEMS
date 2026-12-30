@@ -2137,20 +2137,14 @@ mod tests {
     fn derive_overnight_night_shift() {
         let start = chrono::NaiveTime::from_hms_opt(22, 0, 0).unwrap();
         let end = chrono::NaiveTime::from_hms_opt(6, 0, 0).unwrap();
-        assert_eq!(
-            derive_overnight::<serde_json::Value>(start, end).unwrap(),
-            true
-        );
+        assert!(derive_overnight::<serde_json::Value>(start, end).unwrap());
     }
 
     #[test]
     fn derive_overnight_day_shift() {
         let start = chrono::NaiveTime::from_hms_opt(8, 0, 0).unwrap();
         let end = chrono::NaiveTime::from_hms_opt(17, 0, 0).unwrap();
-        assert_eq!(
-            derive_overnight::<serde_json::Value>(start, end).unwrap(),
-            false
-        );
+        assert!(!derive_overnight::<serde_json::Value>(start, end).unwrap());
     }
 
     #[test]
