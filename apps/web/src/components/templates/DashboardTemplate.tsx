@@ -1,4 +1,4 @@
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -220,7 +220,7 @@ export const StatCard: React.FC<StatCardConfig> = ({
             </Typography>
             <Typography
               variant='h4'
-              sx={{ fontWeight: 700, lineHeight: 1.2 }}
+              sx={{ fontWeight: 700, lineHeight: LINE_HEIGHT.tight }}
             >
               {value}
             </Typography>

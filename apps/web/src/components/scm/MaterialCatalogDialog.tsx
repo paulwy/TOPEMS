@@ -28,6 +28,7 @@ import MaterialSupplierDialog from './MaterialSupplierDialog';
 import type { CatalogBoard, CatalogRow } from '@/api/scm/materialCatalog';
 import { formatMoney, formatNumber } from '@/utils/format';
 import { useTranslation } from 'react-i18next';
+import { captionHintSx } from '../sharedSx';
 
 interface MaterialCatalogDialogProps {
   open: boolean;
@@ -483,7 +484,7 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ display: 'block', lineHeight: 1.35 }}
+                        sx={captionHintSx}
                       >
                         {row.hint}
                       </Typography>

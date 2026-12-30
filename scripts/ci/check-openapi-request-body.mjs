@@ -19,7 +19,7 @@
  * 用法：
  *   node scripts/ci/check-openapi-request-body.mjs                  # 校验
  *   node scripts/ci/check-openapi-request-body.mjs --report         # 只报数（按服务分组）
- *   node scripts/ci/check-openapi-request-body.mjs --update-baseline # 人工核销（仅削减）
+ *   node scripts/ci/check-openapi-request-body.mjs --update-baseline # 人工核销（仅削减：移除已消失项，拒绝收录基线外新 key）
  *   node scripts/ci/check-openapi-request-body.mjs --root <dir>     # 指定扫描根（自测用）
  *   node scripts/ci/check-openapi-request-body.mjs --selftest
  */
@@ -100,6 +100,22 @@ function readBaseline() {
   return { entries: raw.entries ?? {} };
 }
 
+/**
+ * 只减不增对账：把基线 known 与当前 violations 对齐。
+ * @param {Set<string>} known 基线已有 key 集合
+ * @param {{key:string,file:string,method:string,path:string,fn:string}[]} violations 当前命中
+ * @returns {{fresh:object[], stale:string[], kept:object[]}}
+ *   fresh: 当前命中但基线没有（新增违规，禁止进入基线）
+ *   stale: 基线有但当前已消失（可核销移除）
+ *   kept:  两者交集（核销后应保留的条目）
+ */
+function reconcile(known, violations) {
+  const fresh = violations.filter((v) => !known.has(v.key));
+  const stale = [...known].filter((k) => !violations.some((v) => v.key === k));
+  const kept = violations.filter((v) => known.has(v.key));
+  return { fresh, stale, kept };
+}
+
 // ---------------------------------------------------------------- selftest
 // 四态：无 Json 放行 / 有 Json 且有 request_body 放行 / 有 Json 无 request_body 命中 /
 //       非写方法（get）不判。
@@ -143,6 +159,17 @@ if (args.includes('--selftest')) {
     if (hit.length !== 1) bad.push(`缺 request_body：期望 1 处，实际 ${hit.length} 处`);
     else if (hit[0].fn !== 'update_e') bad.push(`命中 handler 错误：${hit[0].fn}`);
     else if (hit[0].method !== 'put') bad.push(`命中方法错误：${hit[0].method}`);
+
+    // 只减不增对账：fresh 拒绝入库、stale 核销、kept 保留交集
+    const knownSet = new Set(['svc/a.rs::keep', 'svc/a.rs::stale']);
+    const sample = [
+      { key: 'svc/a.rs::keep', file: 'svc/a.rs', method: 'post', path: '/k', fn: 'keep' },
+      { key: 'svc/a.rs::fresh', file: 'svc/a.rs', method: 'post', path: '/f', fn: 'fresh' },
+    ];
+    const r = reconcile(knownSet, sample);
+    if (r.fresh.length !== 1 || r.fresh[0].key !== 'svc/a.rs::fresh') bad.push('只减保护：fresh 判定错误');
+    if (r.stale.length !== 1 || r.stale[0] !== 'svc/a.rs::stale') bad.push('只减保护：stale 判定错误');
+    if (r.kept.length !== 1 || r.kept[0].key !== 'svc/a.rs::keep') bad.push('只减保护：kept 判定错误');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -175,23 +202,32 @@ const baseline = readBaseline();
 const known = new Set(Object.keys(baseline.entries));
 
 if (updateBaseline) {
+  const { fresh, stale, kept } = reconcile(known, violations);
+  if (fresh.length) {
+    console.error(
+      `[api-body-gate] --update-baseline 只减不增：拒绝写入 ${fresh.length} 个基线外新 key（须先在代码里补 request_body，不得经基线洗白）：`
+    );
+    for (const v of fresh.slice(0, 10)) console.error(`  ${v.file}  ${v.method.toUpperCase()} ${v.path}  fn=${v.fn}`);
+    if (fresh.length > 10) console.error(`  … 另外 ${fresh.length - 10} 条`);
+    process.exit(1);
+  }
   const entries = {};
-  for (const v of violations) entries[v.key] = `${v.method.toUpperCase()} ${v.path}`;
+  for (const v of kept) entries[v.key] = `${v.method.toUpperCase()} ${v.path}`;
   const payload = {
     generated: new Date().toISOString().slice(0, 10),
     scope: 'svc/**/*.rs 的 #[utoipa::path] 写接口（post/put/patch）',
-    note: '取 Json<T> 却未声明 request_body 的存量清单：只减不增，修一处核销一处',
-    count: violations.length,
+    note: '取 Json<T> 却未声明 request_body 的存量清单：只减不增，修一处核销一处；新违规不得经 --update-baseline 收录',
+    count: kept.length,
     entries,
   };
   fs.writeFileSync(baselinePath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
-  console.log(`[api-body-gate] 基线已更新：${violations.length} 条`);
+  console.log(`[api-body-gate] 基线已核销：保留 ${kept.length} 条（新增 0，陈旧 ${stale.length} 条已移除）`);
   process.exit(0);
 }
 
-const fresh = violations.filter((v) => !known.has(v.key));
+const { fresh, stale: staleAll } = reconcile(known, violations);
 // --root 指向外部目录（夹具/单服务）时，仓库基线对它没有意义，陈旧判据跳过
-const stale = rootArgIdx >= 0 ? [] : [...known].filter((k) => !violations.some((v) => v.key === k));
+const stale = rootArgIdx >= 0 ? [] : staleAll;
 
 if (fresh.length) {
   console.error(`[api-body-gate] FAIL 新增 ${fresh.length} 处「取 Json<T> 但注解未声明 request_body」：`);

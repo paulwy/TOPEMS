@@ -28,6 +28,7 @@ import { contractPriceCheckApi, contractPriceFixApi } from '@/api/scm/contractPr
 import type { ContractPriceBoard, FixSummary, PriceStatus } from '@/api/scm/contractPriceCheck';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { lineClampSx } from '../sharedSx';
 
 interface ContractPriceCheckDialogProps {
   open: boolean;
@@ -461,13 +462,7 @@ export default function ContractPriceCheckDialog({ open, onClose }: ContractPric
                         variant='caption'
                         color='text.secondary'
                         title={row.hint}
-                        sx={{
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
-                          lineHeight: 1.4,
-                        }}
+                        sx={lineClampSx(2)}
                       >
                         {row.hint}
                       </Typography>

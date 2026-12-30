@@ -37,6 +37,7 @@ import { formatMoney } from '@/utils/format';
 import DraftSwapSupplierDialog from './DraftSwapSupplierDialog';
 import DraftAddLineDialog from './DraftAddLineDialog';
 import { useTranslation } from 'react-i18next';
+import { captionHintSx } from '../sharedSx';
 
 interface DraftReadinessDialogProps {
   open: boolean;
@@ -537,7 +538,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                               key={`${row.orderId}-${issue.code}`}
                               variant='caption'
                               color={issue.level === 'block' ? 'error.main' : 'warning.main'}
-                              sx={{ display: 'block', lineHeight: 1.35 }}
+                              sx={captionHintSx}
                             >
                               {issue.level === 'block' ? '● ' : '○ '}
                               {issue.text}

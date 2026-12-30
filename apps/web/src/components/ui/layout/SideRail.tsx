@@ -27,6 +27,7 @@ import {
   Truck,
   Users,
 } from 'lucide-react';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 export interface NavItem {
   id: string;
@@ -81,7 +82,7 @@ function renderLeafBadge(badge: number | string | null | undefined) {
         fontFamily: 'var(--font-mono)',
         fontSize: 10,
         fontWeight: 700,
-        lineHeight: 1,
+        lineHeight: LINE_HEIGHT.none,
         color: 'var(--text-inverse)',
         backgroundColor: 'var(--error-500)',
         borderRadius: 'var(--radius-full)',

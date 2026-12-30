@@ -26,6 +26,7 @@ import type { MaterialSupplierBoard, MaterialSupplierRow } from '@/api/scm/mater
 import QuickOrderDialog from './QuickOrderDialog';
 import { formatMoney, formatNumber } from '@/utils/format';
 import { useTranslation } from 'react-i18next';
+import { captionHintSx } from '../sharedSx';
 
 interface MaterialSupplierDialogProps {
   open: boolean;
@@ -407,7 +408,7 @@ export default function MaterialSupplierDialog({
                       <Typography
                         variant='caption'
                         color={row.selectable ? 'text.secondary' : 'error.main'}
-                        sx={{ display: 'block', lineHeight: 1.35 }}
+                        sx={captionHintSx}
                       >
                         {row.reason}
                       </Typography>

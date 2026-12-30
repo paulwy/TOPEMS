@@ -16,7 +16,7 @@ import { Pin, PinOff, X, GripVertical, ChevronLeft, ChevronRight, Home } from 'l
 import { useNavigate, useLocation } from 'react-router-dom';
 import { navigationRegistryV2 } from '../../lib/navigation';
 import type { NavItem } from '../../lib/navigation/types';
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 
 // ─── Legacy Types (kept for backward compatibility) ─────────────────────────
 
@@ -155,7 +155,7 @@ const SimpleTabBar: React.FC<{
                 fontWeight: 'inherit',
                 fontSize: 'inherit',
                 color: 'inherit',
-                lineHeight: 1,
+                lineHeight: LINE_HEIGHT.none,
               }}
             >
               {tab.label}

@@ -28,6 +28,7 @@ import { contractItemExecutionApi } from '@/api/scm/contractItemExecution';
 import type { ExecStatus, ItemExecutionBoard } from '@/api/scm/contractItemExecution';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { lineClampSx } from '../sharedSx';
 
 interface ContractItemExecutionDialogProps {
   open: boolean;
@@ -383,13 +384,7 @@ export default function ContractItemExecutionDialog({
                         variant='caption'
                         color='text.secondary'
                         title={row.hint}
-                        sx={{
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
-                          lineHeight: 1.4,
-                        }}
+                        sx={lineClampSx(2)}
                       >
                         {row.hint}
                       </Typography>

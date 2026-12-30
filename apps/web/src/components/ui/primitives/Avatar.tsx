@@ -1,5 +1,6 @@
 import React, { useId } from 'react';
 import clsx from 'clsx';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 export type AvatarStatus = 'online' | 'offline' | 'busy' | 'away';
@@ -236,7 +237,7 @@ export const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
               alignItems: 'center',
               justifyContent: 'center',
               border: '2px solid var(--bg-primary)',
-              lineHeight: 1,
+              lineHeight: LINE_HEIGHT.none,
             }}
           >
             {typeof badge === 'number' && badge > 99 ? '99+' : badge}

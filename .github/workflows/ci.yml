@@ -1192,6 +1192,22 @@ jobs:
         continue-on-error: true
         run: node scripts/ci/check-schema-translated-values.mjs
 
+      # i18n 顶层命名空间引用（2026-12-30）：页面引用整组不存在的命名空间时，
+      # i18next 直接返回原 key，用户看到 `dashboard.dash_overview` 这类裸键。
+      # 注意：本步骤 continue-on-error，最终判定由下面汇总段给出。
+      - name: Run i18n namespace reference gate
+        id: i18n_ns
+        continue-on-error: true
+        run: node scripts/ci/check-i18n-namespace-refs.mjs
+
+      # i18n 引用键逐条存在性（2026-12-30）：命名空间存在但组内单条键缺失时，
+      # `mes.material_issue.k30` 这类裸 key 一样会直接显示。只判字面量键，当前零欠账。
+      # 注意：本步骤 continue-on-error，最终判定由下面汇总段给出。
+      - name: Run i18n referenced key gate
+        id: i18n_keys
+        continue-on-error: true
+        run: node scripts/ci/check-i18n-referenced-keys.mjs
+
       # CSS 变量死引用（2026-12-27）：var(--x) 未定义且无回退时整条声明被静默丢弃。
       # 2026-12-26 全仓扫出 195 处（--mui-palette-* 73 / --color-*-main 56 / 零散 66），
       # 已在 PR 内一次性清零，基线恒 0。
@@ -1222,7 +1238,9 @@ jobs:
             "Dependency audit (npm)=${{ steps.npm_audit.outcome }}" \
             "表单值门禁（译名当值）=${{ steps.form_values.outcome }}" \
             "schema 译值棘轮=${{ steps.schema_ratchet.outcome }}" \
-            "CSS 变量死引用=${{ steps.css_vars.outcome }}"; do
+            "CSS 变量死引用=${{ steps.css_vars.outcome }}" \
+            "i18n 命名空间引用=${{ steps.i18n_ns.outcome }}" \
+            "i18n 引用键存在性=${{ steps.i18n_keys.outcome }}"; do
             label=${pair%%=*}
             outcome=${pair#*=}
             case "$outcome" in

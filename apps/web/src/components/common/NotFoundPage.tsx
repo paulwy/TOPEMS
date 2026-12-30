@@ -1,4 +1,4 @@
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import React, { useMemo } from 'react';
 import { alpha, Box, Button, Typography, Paper, useTheme } from '@mui/material';
 import { Home, Search, FileQuestion } from 'lucide-react';
@@ -52,7 +52,7 @@ const NotFoundPage: React.FC = () => {
           sx={{
             fontSize: { xs: 96, sm: 144 },
             fontWeight: 800,
-            lineHeight: 1,
+            lineHeight: LINE_HEIGHT.none,
             letterSpacing: '-0.05em',
             background: `linear-gradient(135deg, ${designTokens.colors.primary.main} 0%, ${designTokens.colors.secondary.main} 100%)`,
             backgroundClip: 'text',
