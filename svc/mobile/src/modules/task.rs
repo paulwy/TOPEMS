@@ -318,6 +318,7 @@ pub async fn get_task(
     security(("BearerAuth" = ["mobile:write"])),
     path = "/api/mobile/mobile-tasks",
     tag = "mobile",
+    request_body = CreateTaskRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 400, description = "Bad request"),

@@ -73,6 +73,10 @@ use utoipa::OpenApi;
         crate::modules::shipment::Shipment,
         crate::modules::shipment::CreateShipmentRequest,
         crate::modules::shipment::UpdateShipmentRequest,
+        // 运力优化/运费报价的请求体（2026-12-31 随 #request_body 注解补齐）
+        crate::modules::optimization::AssignmentPlanRequest,
+        crate::modules::optimization::RouteOptimizeRequest,
+        crate::modules::optimization::FreightQuoteRequest,
     )),
     tags(
         (name = "TMS - Vehicle", description = "车辆管理 API"),

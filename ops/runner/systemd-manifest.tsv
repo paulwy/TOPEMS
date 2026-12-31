@@ -1,150 +1,172 @@
-# path	hosts	sha256	source
+# path	hosts	sha256	source	mode
 # path 相对 /etc/systemd/system；以 / 开头表示绝对路径（脚本）。全量：8 台 host 上的 unit / drop-in / 被 systemd 调用的脚本。
-actions-janitor.service	WS04,WS09	91b92a95e97b0d9f35e0316006636ed63dfcc53bd771bc87491c53ae8300ff88	ops/runner/actions-janitor.service
-actions-janitor.timer	WS04,WS09	f7dabd5d484f5c5ac65d305c929fb975ffcd10a97253bd684b6478f2fd3036c7	ops/runner/actions-janitor.timer
-ci-auto-rerun.service	WS04	a2d959cd86a2ec43c6caefc77b2fd9ecf00b60a48a2544381ce6b90afb822bc1	ops/runner/ci-auto-rerun.service
-ci-auto-rerun.timer	WS04	90a1af5eab348089597fa3abb8408fd4eb86260e2186a58059614850175c2dce	ops/runner/ci-auto-rerun.timer
-ci-image-prewarm.service	all	3b50f5cd5d772d15353d8407066ec9f164690c5880b5a93216cc03dfe171f6c7	ops/runner/ci-image-prewarm.service
-ci-image-prewarm.timer	all	5cb6de5aa1a82f4d8956d84f556fcd9e142cb02efab729f95c495d7a8d23ec44	ops/runner/ci-image-prewarm.timer
-ci-watch-snapshot.service	WS04	5cb0ca68497c3accbba12acd87cccf817cea6bafd55e47dd81d45b8f131afb59	ops/runner/ci-watch-snapshot.service
-ci-watch-snapshot.timer	WS04	34ae8d5da83c4366b74e3593335046a321e35df223d7bd5ceb62ea414e90383c	ops/runner/ci-watch-snapshot.timer
-codeload-mirror-guard.service	WS04	bacd8ac6cb2a24a5d1e9798a11c361a71b3e92018daa70d4ff8004b685ce9738	ops/runner/codeload-mirror-guard.service
-codeload-mirror-guard.timer	WS04	c85e92708a67c1085943085bde01c9891b4dea789c94eda53f8cd2908f05c25a	ops/runner/codeload-mirror-guard.timer
-docker-health.service	all	ca6dbfffb3ca95c51a3484302e1fd60fec1920483717015ead80b75f8c62d000	ops/runner/docker-health.service
-docker-health.timer	all	ba1fc5c133d4c5e2359e47842c796e728c5341fa5a8cf272f390c3c672db76c1	ops/runner/docker-health.timer
-docker-vol-gc.service	all	16e5ef56a67ae726cf5e017b45849c342825ca07645d0e2f4910154233226161	ops/runner/docker-vol-gc.service
-docker-vol-gc.timer	all	a35eb898634f0392ae4468a24afde72018007f0199804eb1d4d4df4f1a9f4d6e	ops/runner/docker-vol-gc.timer
-runner-health-guard.service	WS04	dddd9dfc16bf037142e907ebd8e24f12e178e9ebfb650c53399cf690454eedb3	ops/runner/runner-health-guard.service
-runner-health-guard.service.d/zzz-timeout.conf	WS04	38772ce18f7a7e1a3ad7064ff8d87140d0b08d0efd414d21196ed367f43f0b1f	ops/runner/dropins/runner-health-guard.service.d/zzz-timeout.conf
-runner-health-guard.timer	WS04	fdc3fe51d46cba899e6d8a146959bd13afd51a1aff196180aa08515bd4daeaa7	ops/runner/runner-health-guard.timer
-runner-health.service	all	a66e0fe975ce9b13f26839d4281aea40aa2ee6c3f2cac7472c39eddba317b332	ops/runner/runner-health.service
-runner-health.timer	all	536ce5c3ff4573147bfb676dbc47937a3d10d4e7985dba4ebde8de59ee523d4b	ops/runner/runner-health.timer
-runner-lane-guard.service	WS01,WS03,WS06,WS07,WS08,WS09,WS10	8d75d593ba057fc32b892f8b519fe73292bf876851afeba702c8367e992d67ff	ops/runner/runner-lane-guard.service
-runner-lane-guard.timer	WS01,WS03,WS06,WS07,WS08,WS09,WS10	0852fa9be26e50e351a2e5dce1857495b62609527680aefbfe5c01d459d99274	ops/runner/runner-lane-guard.timer
-sccache-guard.service	all	4749da82af27fdb41696eb70e5c5072329e4d1387093df1bf484b333891ae8bf	ops/runner/sccache-guard.service
-sccache-guard.timer	all	630603fd8c64f763fcb08500a097b738d920b4c6fbad8d5e9eaada8e73c9437e	ops/runner/sccache-guard.timer
-tool-perm-guard.service	all	3dff3f806e41b992fb1df4e9bcbaf725231ccfc82cbd1c0651382b5c9c006123	ops/runner/tool-perm-guard.service
-tool-perm-guard.timer	all	d29cdfb87d01e685357495d94020b7ab56771c2b05ca5df21d81852a8d66aacb	ops/runner/tool-perm-guard.timer
-topems-codeload-upstream-refresh.service	all	8aabcb5b033fa3d5ba56a90faf779726a34f7812473761ae1e2f429c27117a29	ops/runner/topems-codeload-upstream-refresh.service
-topems-codeload-upstream-refresh.service.d/zzz-timeout.conf	all	b43e8b85c89e73c755e8675f6e93b3b81e8dc1f70fe54843fb3eda4343ef237e	ops/runner/dropins/topems-codeload-upstream-refresh.service.d/zzz-timeout.conf
-topems-codeload-upstream-refresh.timer	all	2d6b13986f37db865a92036ffacd0364cfee02c4056a57d1b7458d86b34a900e	ops/runner/topems-codeload-upstream-refresh.timer
-topems-flap-watch.service	WS04	7226111fb5c8cfb80f188f19ab1007d6e4dde14abce93ca91071875a986baa45	ops/runner/topems-flap-watch.service
-topems-flap-watch.timer	WS04	97e71e4f760468209f87b1d5b91af2de862c65b188338ccd74ec3b822738275b	ops/runner/topems-flap-watch.timer
-topems-hwmon.service	all	a1bfb5d80850dd57fa92c4f1740272a502ff091a52c6bc90790b2e8c7b2827e8	ops/runner/topems-hwmon.service
-topems-hwmon.timer	all	2760ad774c0476b492fbdce6d64b70e4d36dabbeb3c7b4251aa916f5e8460aa0	ops/runner/topems-hwmon.timer
-topems-label-reconcile.service	WS04	020d98320dbff080ea792f7a718eaf533ad17242223ae2f1078c43827fa3bfd4	ops/runner/topems-label-reconcile.service
-topems-label-reconcile.service.d/zzz-timeout.conf	WS04	b7f1c9bec89300fc97f4c8815a498ff35ec422e16e7e97ab8e3705c3bcddacc1	ops/runner/dropins/topems-label-reconcile.service.d/zzz-timeout.conf
-topems-label-reconcile.timer	WS04	3f524bc301416c8a7b7264558a09175892660d1f30967e32dccbd93429709923	ops/runner/topems-label-reconcile.timer
-topems-lane-reconcile.service	WS04	b09dc829dd472de1bb70141914ff2ed51dd5531ddbbd2380b1c94e4ea5a067ec	ops/runner/topems-lane-reconcile.service
-topems-lane-reconcile.service	WS09	65c8d77906df65a621273d73e8e4ebd3c623430d62cfc761bff6dd29135bcc13	ops/runner/standby/topems-lane-reconcile.service
-topems-lane-reconcile.service.d/zzz-timeout.conf	WS04,WS09	b7f1c9bec89300fc97f4c8815a498ff35ec422e16e7e97ab8e3705c3bcddacc1	ops/runner/dropins/topems-lane-reconcile.service.d/zzz-timeout.conf
-topems-lane-reconcile.timer	WS04	41ec9912b033e0f0166a926965f5334f3b8160fe7cfe006dc1e05cd7fec0c749	ops/runner/topems-lane-reconcile.timer
-topems-lane-reconcile.timer	WS09	92e78c9fca8c36caa3da4406b71562d2dc93bbf403c558c5d9b6714437f79e7e	ops/runner/standby/topems-lane-reconcile.timer
-topems-log-archive.service	WS04	a25e210bbe229e404e617b4afdc57c5aec367d80e73bd6fee8c0d926e96ebf33	ops/runner/topems-log-archive.service
-topems-log-archive.service.d/zzz-timeout.conf	WS04	1c14d8dc14a43f1eacdce80daf129430a0b8e1feece6dd7bda1f3dc91f26bbf5	ops/runner/dropins/topems-log-archive.service.d/zzz-timeout.conf
-topems-log-archive.timer	WS04	bcc99eeaf343dfd3ed0313d762defd7b779a3f7102d5603c74200e9bf0f88edb	ops/runner/topems-log-archive.timer
-topems-log-archive.timer.d/zzz-interval.conf	WS04	b2e86b9d6c6bd3cce5b632e32ec5fd9c1bdeed58db92e000b281f5946ac0a006	ops/runner/dropins/topems-log-archive.timer.d/zzz-interval.conf
-topems-mirror-sync.service	WS01,WS06,WS08	95f2749ae70c259e515d1b281cabda5dd146ff0846ff989f42e6b5d68696fb8b	ops/runner/topems-mirror-sync.service
-topems-mirror-sync.timer	WS01,WS06,WS08	33dc155ee2e7e02aa392069a7027c875846c13b43f6428d5e3a284bbe6639f8c	ops/runner/topems-mirror-sync.timer
-topems-runner-chown.service	all	a76343dbe6b2c097b4eff7740e54d4b41e96535586b4ab7ac06e2646895d88f6	ops/runner/topems-runner-chown.service
-topems-runner-chown.timer	all	a490b75f6de2da269deb0716d35c01769c8124636ee90b0b3a99efe3035da548	ops/runner/topems-runner-chown.timer
-topems-runner-watchdog.service	WS01,WS03,WS06,WS07,WS08,WS09,WS10	a49124e6a891a16a1e62e8bcdc8ed6a0b7818aa1f7dbffd44b76d8364c09c31a	ops/runner/topems-runner-watchdog.service
-topems-runner-watchdog.service.d/10-webhook.conf	all	11ee6a1277a9e918a15e7296535b6d0ba33e91077efae7ccf29be278551a16b5	ops/runner/dropins/topems-runner-watchdog.service.d/10-webhook.conf
-topems-runner-watchdog.service.d/zzz-timeout.conf	WS01,WS03,WS06,WS07,WS08,WS09,WS10	b7f1c9bec89300fc97f4c8815a498ff35ec422e16e7e97ab8e3705c3bcddacc1	ops/runner/dropins/topems-runner-watchdog.service.d/zzz-timeout.conf
-topems-runner-watchdog.timer	WS01,WS03,WS06,WS07,WS08,WS09,WS10	823fbf7841d8bc6244dd7ec40b2f5c8d230cb166118728272da3de29eb981943	ops/runner/topems-runner-watchdog.timer
-codeload-warm.service	WS04	f38900831b07ef3e150947442cc184f71e6aab6bd4e344dc6220c2d483b80886	ops/runner/codeload-warm.service
-topems-opt.service	WS04	18b8d399f998e92d59442ad93f7b923261fbf36a5cfb3ec2aeaccb1e652106b9	ops/runner/topems-opt.service
-ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3c9b1a95d1580a834eb826	ops/runner/ws07-worker-stall-watch.service
-/home/tykj/.local/bin/topems-lane-reconcile.sh	WS04,WS09	4dde884d7e3c510cd357e24a6fd8df6acee1f9f04a2a5d7c13226f4d43a8a765	ops/runner/lane-reconcile.sh
-/home/tykj/.local/bin/topems-log-archive.sh	WS04	2248f11830ae9dc4ba414206957642b3a5ab1f69139aba208a4664ae8a05a7d2	ops/runner/topems-log-archive.sh
-/opt/gh/actions-janitor.sh	WS04,WS09	2dc5935b80bd74f2bf1c4fdefa5876b1f70089d92a0962b2cc0522d224b6c8f9	ops/runner/actions-janitor.sh
-/usr/local/bin/ci-auto-rerun.py	WS04	1b4a931e2c215ae4eebc71233ff9f5707e1d3d59cd3621db44ebd70e51b8bfc0	ops/runner/ci-auto-rerun.py
-/usr/local/bin/ci-image-prewarm.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	142e137db0fd8a284a830057c3395100ab73fde4f1125e275d69115956f112d8	ops/runner/ci-image-prewarm.sh
-/usr/local/bin/ci-watch-snapshot.sh	WS04	1369e02d968aee8631adda6a7bfb3629aa0e05d6f8963514ca7991c5613227a6	ops/runner/ci-watch-snapshot.sh
-/usr/local/bin/codeload-mirror-guard.sh	WS04	dbbd8e487467f44194fba3b939b6635d84dac7ebdb594ee962d0e6a2bfe9061a	ops/runner/codeload-mirror-guard.sh
-/usr/local/bin/codeload-warm.sh	WS04	985761f1af9ef7888bdc8f5028248467715f2e4c76e4b8e887ad8e4b1d52668f	ops/runner/codeload-warm.sh
-/usr/local/bin/docker-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	e96e166ed4fb263d543884f1fc34500211a27047251e9f104883c4a4df6a3164	ops/runner/docker-health.sh
-/usr/local/bin/docker-vol-gc.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	5a47f9a4ac338977e7c0dc7a242c5288dc5630b0ab56c24ab12075e443eb5d34	ops/runner/docker-vol-gc.sh
-/usr/local/bin/hwmon-sample.sh	all	e22e29d7236200fd2a6c035c85a60781fc31478ed8d6e551ea6cc232dc9da0fd	ops/runner/hwmon-sample.sh
-/usr/local/bin/runner-health-guard.sh	WS04	a8376b7197ae953ba4ced2ff08ac7b5e10e47403c52d9fc6aafaf2c59192b4ab	ops/runner/runner-health-guard.sh
-/usr/local/bin/runner-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	b5e46ab128cbe862cf362762906ca3a96e452525ba066a2deaa4881e3d5c8f8f	ops/runner/runner-health.sh
-/usr/local/bin/runner-lane-guard.sh	WS01,WS03,WS06,WS07,WS08,WS09,WS10	9716921c1692f80800b93283e574b120ff9fbd6c23dbc9271b7dc41ddf401ed8	ops/runner/runner-lane-guard.sh
-/usr/local/bin/sccache-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	1a95c5533c95dec018ef44f02742647252f46ba33842f02ae99416178a60b992	ops/runner/sccache-guard.sh
-/usr/local/bin/tool-perm-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	3cf6eba43a2c83be17c980adf1194cc9bca780bfeb11f2139cb2354cb531b1f5	ops/runner/tool-perm-guard.sh
-/usr/local/bin/topems-mirror-sync.sh	WS01,WS06,WS08	39bd975382a9ce7d5b7b1b9d65b60cd269d6b14466e0af270afc4b7d3ba25ff8	ops/runner/topems-mirror-sync.sh
-/usr/local/bin/ws07-worker-stall-watch.sh	WS07	eaeebf8aeb06a3ae88103b67e6c6412e453f02f423fa4f787c5adbf1b19c7446	ops/runner/ws07-worker-stall-watch.sh
-/usr/local/sbin/topems-codeload-upstream-refresh.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	ec8f3cf53a66b1c7c1c198cbc7499815350095d67a62534a5cf4b436217902b2	ops/runner/codeload-upstream-refresh.sh
-/usr/local/sbin/topems-label-reconcile.sh	WS04	eabcbb4c1b11304c5d5c02d0b09de2dee76267f4c72420685eea99079ec03434	ops/runner/topems-label-reconcile.sh
-/usr/local/sbin/topems-root-toolchain-guard.sh	all	2f0db41d1572faf73f357b894c3a4527e20cfd3146d3ba3e80164d3212f55736	ops/runner/root-toolchain-guard.sh
-/usr/local/sbin/topems-runner-chown.sh	all	eca98290c253a8a32ff94ce52ee565440a7c0d07e3f3681f14090cf93ee8191c	ops/runner/topems-runner-chown.sh
-/usr/local/sbin/topems-runner-watchdog.sh	WS01,WS03,WS06,WS07,WS08,WS09,WS10	30530857b01d0dcd093ed6f87d0805206d983d9e58ebc35937fa0c6548659aed	ops/runner/runner-watchdog.sh
-topems-ai.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-analytics.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-communication.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-crm.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-ehs.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-erp.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-finance.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-gis.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-hrm.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-integration.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-lims.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-master-data.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-mes.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-mobile.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-monitor.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-opt.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-pdm.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-plugin-registry.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-pm.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-portal.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-qms.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-rd.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-runner-chown.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-scm.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-search.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-server.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-srm.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-ticket.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-tms.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-unified-core.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-wms.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf
-topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88c648031b2f03c235b06c6fd	ops/runner/dropins/sccache-optgh-30g.conf
-# 2026-12-27 加：/usr/bin/systemctl 是审计+闸门壳（真身 /usr/bin/systemctl.real），
-# 之前没纳管 —— apt 升级 systemd 会把壳换成真身，闸门与取证静默消失而巡检无感。
-/usr/bin/systemctl	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh
-/usr/local/bin/systemctl-audit.sh	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh
-/usr/local/bin/systemctl-audit-install.sh	all	b0897317d639fc4846518c9411a1523f745f07fc99a97aaa602714813d7445fe	ops/runner/systemctl-audit-install.sh
-# 2026-12-29 加：drift 工具自身纳管——此前不在基线，工具被改无法被自检发现；
-# 同时修掉 --local 退出码漏算 UNREAD（文件在但取不到指纹时静默通过）。
-/usr/local/bin/systemd-drift.sh	all	6d936670fdbe7f42a91191988c79cae9791dd41c86d16f52f852ca4bfe6c1dd8	ops/runner/systemd-drift.sh
-/usr/local/bin/systemd-apply.sh	all	8855e8dc355f2d3db5a414273581dfaf9dbefc61623320db9241c7a4f2941d21	ops/runner/systemd-apply.sh
-/usr/local/bin/manifest-distribute.sh	all	8b40d8daba4266d8d76f7dc3467575077e572a4687cfceb0fc2168ae96e68ea9	ops/runner/manifest-distribute.sh
-/mnt/c/ProgramData/topems/bin/wsl-keepalive.cmd	all	c65a744ee04b98f3e244dfe6b0c854f16b7cde4bd537cdbe902ed4cc4e58bb74	ops/runner/windows/shared/wsl-keepalive.cmd
-/mnt/c/ProgramData/topems/bin/wsl-keepalive-run.cmd	WS01,WS06,WS08,WS10	9ad4ffdf36c6ef413e8856ae7f416727d575fdcb631c759451a029ee7055d431	ops/runner/windows/shared/wsl-keepalive-run.cmd
-/mnt/c/ProgramData/topems/bin/wsl-idle-reload.ps1	WS03,WS04,WS07,WS08,WS10	1603591f84a1fdca903816dc7c9d2ccb127f6b5f27afe12f6b61fc5418578e10	ops/runner/windows/shared/wsl-idle-reload.ps1
-/mnt/c/ProgramData/topems/bin/runner-idle-maintain.ps1	WS04,WS07	466cfbf57d42291200e7fc6f139fee4cea3622c7e9b4270daeb517569face8c1	ops/runner/windows/shared/runner-idle-maintain.ps1
-/mnt/c/ProgramData/topems/bin/runner-idle-wait.ps1	WS04	713a2ac65d4b581670d3a10ff8fdbe2a15258033a0bd9b381dafe187c5347b02	ops/runner/windows/WS04/runner-idle-wait.ps1
-/mnt/c/ProgramData/topems/bin/runner-idle-wait.ps1	WS07	3fc53acecd8c8fdf360c4dd76609606f685ef3ff7fc7c16958c9094966899254	ops/runner/windows/WS07/runner-idle-wait.ps1
-/mnt/c/ProgramData/topems/bin/ws01-runner-health.ps1	WS01	363e006cc0489b648e456c6d8e64cc4ee7487b30a75d5a8f24c73420d2dc3196	ops/runner/windows/WS01/ws01-runner-health.ps1
-/mnt/c/ProgramData/topems/bin/ws01-runner-health.sh	WS01	5a779fe5e27d12ac79f7813ad74e67640df1c324ffcece5c0295c14d8d013c21	ops/runner/windows/WS01/ws01-runner-health.sh
-/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS01	b871e28e4a3d107b49dbb46d8dda283abb4a3f82075ea049d4971916979356c8	ops/runner/windows/WS01/wsl-watchdog.ps1
-/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS03	205cacea9b57561b2f5d8ae082e7377ef9dfbee72285c1bcb3322157a4c5847c	ops/runner/windows/WS03/wsl-watchdog.ps1
-/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS06	77e1016f89538f3b5c0cf682587d6bf70cdd2d2fd2a2b82dbe7565ad946be7cf	ops/runner/windows/WS06/wsl-watchdog.ps1
-/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS07	d69517f68544d41e63433b5f1216f7ac1fbc14d20f221f59dcec3017b1891885	ops/runner/windows/WS07/wsl-watchdog.ps1
-/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS08	849cbbe5abba45f77183b64364553774c5eb4f2f9253f870acfb9dd51ad7939b	ops/runner/windows/WS08/wsl-watchdog.ps1
-/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS10	5beb51198f9e74328c10d760e3e434eada58b82c895c0593fdac12e11e9bdea6	ops/runner/windows/WS10/wsl-watchdog.ps1
-/mnt/c/ProgramData/topems/bin/wsl-watchdog-v2.ps1	all	cdbaa22cda440c178c0862027ebec51207169362b6bd6d216c874576612e0963	ops/runner/windows/shared/wsl-watchdog.ps1
-/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS03	bac7400706a90f4d3494046d69623891ce39d62ffb5d21b74dbf277ae7525978	ops/runner/windows/WS03/window-reload-run.cmd
-/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS04	f3660f656571ea14f1d362eb071eb516fa5beae8b8be4f660496807eb1d8f36f	ops/runner/windows/WS04/window-reload-run.cmd
-/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS07	bac7400706a90f4d3494046d69623891ce39d62ffb5d21b74dbf277ae7525978	ops/runner/windows/WS07/window-reload-run.cmd
-/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS08	719be9d139f3b555f0dd8104f9315a0d4f01a0ab28eb1e6498325905dae90f12	ops/runner/windows/WS08/window-reload-run.cmd
-/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS10	719be9d139f3b555f0dd8104f9315a0d4f01a0ab28eb1e6498325905dae90f12	ops/runner/windows/WS10/window-reload-run.cmd
-/mnt/c/ProgramData/topems/tools/ws03-sshd-audit.ps1	WS03	13d9fb3a08b922de4552db8c7d61799de17fd52afce9e5f61aefb099c069f837	ops/runner/windows/WS03/ws03-sshd-audit.ps1
-/mnt/c/ProgramData/topems/tools/ws03-sshd-harvest.ps1	WS03	bcfe07a91dff7435a44762bc7ed3b9006da8d1cab05c9af3585b50c12dd19872	ops/runner/windows/WS03/ws03-sshd-harvest.ps1
-/mnt/c/ProgramData/topems/bin/host-drain.ps1	all	0552715cd918afbef8a264df495e267c265c1216ec777a54c49989039d712a7a	ops/runner/windows/shared/host-drain.ps1
-/usr/local/bin/ssh-key-baseline.sh	WS04	de9a9d2733c38f077c0220b933801ab7ac743ac973cf8c37b80056b394f1670d	ops/runner/ssh-key-baseline.sh
-/etc/topems/admin-authorized-keys.tsv	WS04	2a5ccc687e88407fb459dda4584072029d84b6f107fcb810e25619feb90b1d4a	ops/ssh/admin-authorized-keys.tsv
-/mnt/c/ProgramData/ssh/ca_topems.pub	WS03	4ebab26659c9a34508d71eb986b41ae1e15eecf52beab9f51cf199da8b173019	ops/ssh/ca-topems.pub
-/home/tykj/bin/runner-fleet-check.py	WS04	661838e065b01eda7202ad25bb291779e96059669c06452cb992166f0c6920d3	ops/runner/runner-fleet-check.py
-/home/tykj/bin/runner_hw_report.py	WS04	cbcd4d5a820136e296b0a00e79942bf5506959f08ea84ba23269ae39855440e4	ops/runner/runner_hw_report.py
+actions-janitor.service	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	91b92a95e97b0d9f35e0316006636ed63dfcc53bd771bc87491c53ae8300ff88	ops/runner/actions-janitor.service	0644
+actions-janitor.timer	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	f7dabd5d484f5c5ac65d305c929fb975ffcd10a97253bd684b6478f2fd3036c7	ops/runner/actions-janitor.timer	0644
+ci-auto-rerun.service	WS04	a2d959cd86a2ec43c6caefc77b2fd9ecf00b60a48a2544381ce6b90afb822bc1	ops/runner/ci-auto-rerun.service	0644
+ci-auto-rerun.timer	WS04	90a1af5eab348089597fa3abb8408fd4eb86260e2186a58059614850175c2dce	ops/runner/ci-auto-rerun.timer	0644
+ci-image-prewarm.service	all	3b50f5cd5d772d15353d8407066ec9f164690c5880b5a93216cc03dfe171f6c7	ops/runner/ci-image-prewarm.service	0644
+ci-image-prewarm.timer	all	5cb6de5aa1a82f4d8956d84f556fcd9e142cb02efab729f95c495d7a8d23ec44	ops/runner/ci-image-prewarm.timer	0644
+ci-watch-snapshot.service	WS04	5cb0ca68497c3accbba12acd87cccf817cea6bafd55e47dd81d45b8f131afb59	ops/runner/ci-watch-snapshot.service	0644
+ci-watch-snapshot.timer	WS04	34ae8d5da83c4366b74e3593335046a321e35df223d7bd5ceb62ea414e90383c	ops/runner/ci-watch-snapshot.timer	0644
+codeload-mirror-guard.service	WS04	bacd8ac6cb2a24a5d1e9798a11c361a71b3e92018daa70d4ff8004b685ce9738	ops/runner/codeload-mirror-guard.service	0644
+codeload-mirror-guard.timer	WS04	c85e92708a67c1085943085bde01c9891b4dea789c94eda53f8cd2908f05c25a	ops/runner/codeload-mirror-guard.timer	0644
+docker-health.service	all	ca6dbfffb3ca95c51a3484302e1fd60fec1920483717015ead80b75f8c62d000	ops/runner/docker-health.service	0644
+docker-health.timer	all	ba1fc5c133d4c5e2359e47842c796e728c5341fa5a8cf272f390c3c672db76c1	ops/runner/docker-health.timer	0644
+docker-vol-gc.service	all	16e5ef56a67ae726cf5e017b45849c342825ca07645d0e2f4910154233226161	ops/runner/docker-vol-gc.service	0644
+docker-vol-gc.timer	all	a35eb898634f0392ae4468a24afde72018007f0199804eb1d4d4df4f1a9f4d6e	ops/runner/docker-vol-gc.timer	0644
+runner-health-guard.service	WS04	dddd9dfc16bf037142e907ebd8e24f12e178e9ebfb650c53399cf690454eedb3	ops/runner/runner-health-guard.service	0644
+runner-health-guard.service.d/zzz-timeout.conf	WS04	38772ce18f7a7e1a3ad7064ff8d87140d0b08d0efd414d21196ed367f43f0b1f	ops/runner/dropins/runner-health-guard.service.d/zzz-timeout.conf	0644
+runner-health-guard.timer	WS04	fdc3fe51d46cba899e6d8a146959bd13afd51a1aff196180aa08515bd4daeaa7	ops/runner/runner-health-guard.timer	0644
+runner-health.service	all	a66e0fe975ce9b13f26839d4281aea40aa2ee6c3f2cac7472c39eddba317b332	ops/runner/runner-health.service	0644
+runner-health.timer	all	536ce5c3ff4573147bfb676dbc47937a3d10d4e7985dba4ebde8de59ee523d4b	ops/runner/runner-health.timer	0644
+runner-health.service.d/zzz-target-cache.conf	WS04	17a94c4debe600be3cc957806bdab8dcdc6030de7d19ccc89a3d8cd59ae5f415	ops/runner/dropins/runner-health.service.d/ws04-zzz-target-cache.conf	0644
+runner-health.service.d/zzz-target-cache.conf	WS03	df2267dc9fc079174aebe7430989711a76dc910979329899763372c7f4c0ff9f	ops/runner/dropins/runner-health.service.d/ws03-zzz-target-cache.conf	0644
+runner-health.service.d/zzz-target-cache.conf	WS09	177e4c3a335f8fb15c7bf32d021030fc40fe1accda3e37906a7300ca2cea57c1	ops/runner/dropins/runner-health.service.d/ws09-zzz-target-cache.conf	0644
+runner-health.service.d/zzz-target-cache.conf	WS10	7b37a2e9ee479ae535876cf32e7767b48ed681a23d0f56d704ae72c211ee9fa6	ops/runner/dropins/runner-health.service.d/ws10-zzz-target-cache.conf	0644
+runner-health.service.d/zzz-run-as-tykj.conf	WS04	7f0d9fb71172af2bd52e9e5b3913c753a55ead0e5a89e944ecde3278900aae22	ops/runner/dropins/runner-health.service.d/ws04-zzz-run-as-tykj.conf	0644
+runner-lane-guard.service	WS01,WS03,WS06,WS07,WS08,WS09,WS10	8d75d593ba057fc32b892f8b519fe73292bf876851afeba702c8367e992d67ff	ops/runner/runner-lane-guard.service	0644
+runner-lane-guard.timer	WS01,WS03,WS06,WS07,WS08,WS09,WS10	0852fa9be26e50e351a2e5dce1857495b62609527680aefbfe5c01d459d99274	ops/runner/runner-lane-guard.timer	0644
+sccache-guard.service	all	4749da82af27fdb41696eb70e5c5072329e4d1387093df1bf484b333891ae8bf	ops/runner/sccache-guard.service	0644
+sccache-guard.timer	all	630603fd8c64f763fcb08500a097b738d920b4c6fbad8d5e9eaada8e73c9437e	ops/runner/sccache-guard.timer	0644
+tool-perm-guard.service	all	3dff3f806e41b992fb1df4e9bcbaf725231ccfc82cbd1c0651382b5c9c006123	ops/runner/tool-perm-guard.service	0644
+tool-perm-guard.timer	all	d29cdfb87d01e685357495d94020b7ab56771c2b05ca5df21d81852a8d66aacb	ops/runner/tool-perm-guard.timer	0644
+topems-codeload-upstream-refresh.service	all	8aabcb5b033fa3d5ba56a90faf779726a34f7812473761ae1e2f429c27117a29	ops/runner/topems-codeload-upstream-refresh.service	0644
+topems-codeload-upstream-refresh.service.d/zzz-timeout.conf	all	b43e8b85c89e73c755e8675f6e93b3b81e8dc1f70fe54843fb3eda4343ef237e	ops/runner/dropins/topems-codeload-upstream-refresh.service.d/zzz-timeout.conf	0644
+topems-codeload-upstream-refresh.timer	all	2d6b13986f37db865a92036ffacd0364cfee02c4056a57d1b7458d86b34a900e	ops/runner/topems-codeload-upstream-refresh.timer	0644
+topems-flap-watch.service	WS04	7226111fb5c8cfb80f188f19ab1007d6e4dde14abce93ca91071875a986baa45	ops/runner/topems-flap-watch.service	0644
+topems-flap-watch.timer	WS04	97e71e4f760468209f87b1d5b91af2de862c65b188338ccd74ec3b822738275b	ops/runner/topems-flap-watch.timer	0644
+topems-hwmon.service	all	a1bfb5d80850dd57fa92c4f1740272a502ff091a52c6bc90790b2e8c7b2827e8	ops/runner/topems-hwmon.service	0644
+topems-hwmon.timer	all	2760ad774c0476b492fbdce6d64b70e4d36dabbeb3c7b4251aa916f5e8460aa0	ops/runner/topems-hwmon.timer	0644
+topems-label-reconcile.service	WS04	020d98320dbff080ea792f7a718eaf533ad17242223ae2f1078c43827fa3bfd4	ops/runner/topems-label-reconcile.service	0644
+topems-label-reconcile.service.d/zzz-timeout.conf	WS04	b7f1c9bec89300fc97f4c8815a498ff35ec422e16e7e97ab8e3705c3bcddacc1	ops/runner/dropins/topems-label-reconcile.service.d/zzz-timeout.conf	0644
+topems-label-reconcile.timer	WS04	3f524bc301416c8a7b7264558a09175892660d1f30967e32dccbd93429709923	ops/runner/topems-label-reconcile.timer	0644
+topems-lane-reconcile.service	WS04	b09dc829dd472de1bb70141914ff2ed51dd5531ddbbd2380b1c94e4ea5a067ec	ops/runner/topems-lane-reconcile.service	0644
+topems-lane-reconcile.service	WS09	65c8d77906df65a621273d73e8e4ebd3c623430d62cfc761bff6dd29135bcc13	ops/runner/standby/topems-lane-reconcile.service	0644
+topems-lane-reconcile.service.d/zzz-timeout.conf	WS04,WS09	b7f1c9bec89300fc97f4c8815a498ff35ec422e16e7e97ab8e3705c3bcddacc1	ops/runner/dropins/topems-lane-reconcile.service.d/zzz-timeout.conf	0644
+topems-lane-reconcile.timer	WS04	41ec9912b033e0f0166a926965f5334f3b8160fe7cfe006dc1e05cd7fec0c749	ops/runner/topems-lane-reconcile.timer	0644
+topems-lane-reconcile.timer	WS09	92e78c9fca8c36caa3da4406b71562d2dc93bbf403c558c5d9b6714437f79e7e	ops/runner/standby/topems-lane-reconcile.timer	0644
+topems-log-archive.service	WS04	a25e210bbe229e404e617b4afdc57c5aec367d80e73bd6fee8c0d926e96ebf33	ops/runner/topems-log-archive.service	0644
+topems-log-archive.service.d/zzz-timeout.conf	WS04	1c14d8dc14a43f1eacdce80daf129430a0b8e1feece6dd7bda1f3dc91f26bbf5	ops/runner/dropins/topems-log-archive.service.d/zzz-timeout.conf	0644
+topems-log-archive.timer	WS04	bcc99eeaf343dfd3ed0313d762defd7b779a3f7102d5603c74200e9bf0f88edb	ops/runner/topems-log-archive.timer	0644
+topems-log-archive.timer.d/zzz-interval.conf	WS04	b2e86b9d6c6bd3cce5b632e32ec5fd9c1bdeed58db92e000b281f5946ac0a006	ops/runner/dropins/topems-log-archive.timer.d/zzz-interval.conf	0644
+topems-mirror-sync.service	WS01,WS06,WS08	95f2749ae70c259e515d1b281cabda5dd146ff0846ff989f42e6b5d68696fb8b	ops/runner/topems-mirror-sync.service	0644
+topems-mirror-sync.timer	WS01,WS06,WS08	33dc155ee2e7e02aa392069a7027c875846c13b43f6428d5e3a284bbe6639f8c	ops/runner/topems-mirror-sync.timer	0644
+topems-runner-chown.service	all	a76343dbe6b2c097b4eff7740e54d4b41e96535586b4ab7ac06e2646895d88f6	ops/runner/topems-runner-chown.service	0644
+topems-runner-chown.timer	all	a490b75f6de2da269deb0716d35c01769c8124636ee90b0b3a99efe3035da548	ops/runner/topems-runner-chown.timer	0644
+topems-runner-watchdog.service	WS01,WS03,WS06,WS07,WS08,WS09,WS10	a49124e6a891a16a1e62e8bcdc8ed6a0b7818aa1f7dbffd44b76d8364c09c31a	ops/runner/topems-runner-watchdog.service	0644
+topems-runner-watchdog.service.d/10-webhook.conf	all	11ee6a1277a9e918a15e7296535b6d0ba33e91077efae7ccf29be278551a16b5	ops/runner/dropins/topems-runner-watchdog.service.d/10-webhook.conf	0644
+topems-runner-watchdog.service.d/zzz-timeout.conf	WS01,WS03,WS06,WS07,WS08,WS09,WS10	b7f1c9bec89300fc97f4c8815a498ff35ec422e16e7e97ab8e3705c3bcddacc1	ops/runner/dropins/topems-runner-watchdog.service.d/zzz-timeout.conf	0644
+topems-runner-watchdog.timer	WS01,WS03,WS06,WS07,WS08,WS09,WS10	823fbf7841d8bc6244dd7ec40b2f5c8d230cb166118728272da3de29eb981943	ops/runner/topems-runner-watchdog.timer	0644
+codeload-warm.service	WS04	f38900831b07ef3e150947442cc184f71e6aab6bd4e344dc6220c2d483b80886	ops/runner/codeload-warm.service	0644
+topems-opt.service	WS04	18b8d399f998e92d59442ad93f7b923261fbf36a5cfb3ec2aeaccb1e652106b9	ops/runner/topems-opt.service	0644
+ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3c9b1a95d1580a834eb826	ops/runner/ws07-worker-stall-watch.service	0644
+/home/tykj/.local/bin/topems-lane-reconcile.sh	WS04,WS09	4dde884d7e3c510cd357e24a6fd8df6acee1f9f04a2a5d7c13226f4d43a8a765	ops/runner/lane-reconcile.sh	0755
+/home/tykj/.local/bin/topems-log-archive.sh	WS04	2248f11830ae9dc4ba414206957642b3a5ab1f69139aba208a4664ae8a05a7d2	ops/runner/topems-log-archive.sh	0755
+/home/tykj/bin/gh-mirror-sync.sh	all	6b463eb335692270a99a8a533705992e0784ccdf43d5bb7bcf4e9f30e14fda41	ops/runner/gh-mirror-sync.sh	0755
+/home/tykj/bin/opt-loop.sh	WS04	9c40129558c8b72905e31e1422831c5400794da5e1fe964134f6b547941b4d04	ops/runner/opt-loop.sh	0755
+/home/tykj/bin/topems-flap-watch.sh	WS04	37362393aabe94067ab7bd20e83cafcb03a0b65051c0819c768a1ccfccd9a95e	ops/runner/topems-flap-watch.sh	0755
+/opt/gh/actions-janitor.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	a468c6dd977d653bd0e46c69b4bb7deabfd04cb0fdcdac3eeb8168c5a9546035	ops/runner/actions-janitor.sh	0755
+/usr/local/bin/ci-auto-rerun.py	WS04	1b4a931e2c215ae4eebc71233ff9f5707e1d3d59cd3621db44ebd70e51b8bfc0	ops/runner/ci-auto-rerun.py	0755
+/usr/local/bin/ci-image-prewarm.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	142e137db0fd8a284a830057c3395100ab73fde4f1125e275d69115956f112d8	ops/runner/ci-image-prewarm.sh	0755
+/usr/local/bin/ci-watch-snapshot.sh	WS04	1369e02d968aee8631adda6a7bfb3629aa0e05d6f8963514ca7991c5613227a6	ops/runner/ci-watch-snapshot.sh	0755
+/usr/local/bin/codeload-mirror-guard.sh	WS04	dbbd8e487467f44194fba3b939b6635d84dac7ebdb594ee962d0e6a2bfe9061a	ops/runner/codeload-mirror-guard.sh	0755
+/usr/local/bin/codeload-warm.sh	WS04	985761f1af9ef7888bdc8f5028248467715f2e4c76e4b8e887ad8e4b1d52668f	ops/runner/codeload-warm.sh	0755
+/usr/local/bin/docker-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	e96e166ed4fb263d543884f1fc34500211a27047251e9f104883c4a4df6a3164	ops/runner/docker-health.sh	0755
+/usr/local/bin/docker-vol-gc.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	5a47f9a4ac338977e7c0dc7a242c5288dc5630b0ab56c24ab12075e443eb5d34	ops/runner/docker-vol-gc.sh	0755
+/usr/local/bin/host-baseline.sh	all	763d5cc44c76707fd81a3e0c24a64bade3a97a65f7f683e1a0e711765685d329	ops/runner/host-baseline.sh	0755
+/usr/local/bin/hwmon-sample.sh	all	e22e29d7236200fd2a6c035c85a60781fc31478ed8d6e551ea6cc232dc9da0fd	ops/runner/hwmon-sample.sh	0755
+/usr/local/bin/runner-health-guard.sh	WS04	a8376b7197ae953ba4ced2ff08ac7b5e10e47403c52d9fc6aafaf2c59192b4ab	ops/runner/runner-health-guard.sh	0755
+/usr/local/bin/runner-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	388c3bbcf4a9f023cf330ec898349b766ab3580cd9abaa63c5fa0c9de1ff6685	ops/runner/runner-health.sh	0755
+/usr/local/bin/runner-lane-guard.sh	WS01,WS03,WS06,WS07,WS08,WS09,WS10	9716921c1692f80800b93283e574b120ff9fbd6c23dbc9271b7dc41ddf401ed8	ops/runner/runner-lane-guard.sh	0755
+/usr/local/bin/sccache-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	1a95c5533c95dec018ef44f02742647252f46ba33842f02ae99416178a60b992	ops/runner/sccache-guard.sh	0755
+/usr/local/bin/tool-perm-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	3cf6eba43a2c83be17c980adf1194cc9bca780bfeb11f2139cb2354cb531b1f5	ops/runner/tool-perm-guard.sh	0755
+/usr/local/bin/topems-mirror-sync.sh	WS01,WS06,WS08	39bd975382a9ce7d5b7b1b9d65b60cd269d6b14466e0af270afc4b7d3ba25ff8	ops/runner/topems-mirror-sync.sh	0755
+/usr/local/bin/ws07-worker-stall-watch.sh	WS07	eaeebf8aeb06a3ae88103b67e6c6412e453f02f423fa4f787c5adbf1b19c7446	ops/runner/ws07-worker-stall-watch.sh	0755
+/usr/local/sbin/topems-codeload-upstream-refresh.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	ec8f3cf53a66b1c7c1c198cbc7499815350095d67a62534a5cf4b436217902b2	ops/runner/codeload-upstream-refresh.sh	0755
+/usr/local/sbin/topems-label-reconcile.sh	WS04	eabcbb4c1b11304c5d5c02d0b09de2dee76267f4c72420685eea99079ec03434	ops/runner/topems-label-reconcile.sh	0755
+/usr/local/sbin/topems-root-toolchain-guard.sh	all	2f0db41d1572faf73f357b894c3a4527e20cfd3146d3ba3e80164d3212f55736	ops/runner/root-toolchain-guard.sh	0755
+/usr/local/sbin/topems-runner-chown.sh	all	eca98290c253a8a32ff94ce52ee565440a7c0d07e3f3681f14090cf93ee8191c	ops/runner/topems-runner-chown.sh	0755
+/usr/local/sbin/topems-runner-watchdog.sh	WS01,WS03,WS06,WS07,WS08,WS09,WS10	30530857b01d0dcd093ed6f87d0805206d983d9e58ebc35937fa0c6548659aed	ops/runner/runner-watchdog.sh	0755
+topems-ai.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-analytics.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-communication.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-crm.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-ehs.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-erp.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-finance.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-gis.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-hrm.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-integration.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-lims.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-master-data.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-mes.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-mobile.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-monitor.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-opt.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-pdm.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-plugin-registry.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-pm.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-portal.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-qms.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-rd.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-runner-chown.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-scm.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-search.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-server.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-srm.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-ticket.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-tms.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-unified-core.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-wms.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
+topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88c648031b2f03c235b06c6fd	ops/runner/dropins/sccache-optgh-30g.conf	0644
+# mode（第 5 列，2026-12-31 加）：期望权限，4 位八进制；空或 "-" = 不校验。systemd-drift.sh 判它，systemd-apply.sh 按它落盘，
+#   优先于 apply 的扩展名推定（无扩展名的 /etc/sudoers.d/* 必须显式声明 0440，否则会被推定成 0755）。
+/usr/bin/systemctl	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh	0755
+/usr/local/bin/systemctl-audit.sh	all	14b5dfaee9b1d6fd834dca1b3af153421c42ef89dd2cf496a09a4c41fcabc783	ops/runner/systemctl-audit.sh	0755
+/usr/local/bin/systemctl-audit-install.sh	all	b0897317d639fc4846518c9411a1523f745f07fc99a97aaa602714813d7445fe	ops/runner/systemctl-audit-install.sh	0755
+#   /mnt/c 下的 Windows 载荷一律 "-"：drvfs 上 mode 不可靠（实测 8 台里 777/555 混杂），校验只会制造假红。
+# 同一 path 出现多行是允许用法（按台不同源）：drift 的 (host,path) 键以末行为准，例：wsl-watchdog.ps1 六行、
+/usr/local/bin/systemd-drift.sh	all	087af69188e8c328126f984d31c0f7f9bedeee494aa2edfde136773f8faa0c8b	ops/runner/systemd-drift.sh	0755
+/usr/local/bin/systemd-apply.sh	all	610880e98fc8dcf2e31a31c97a0489feccadab32211d41400aed4189c6c70f17	ops/runner/systemd-apply.sh	0755
+/usr/local/bin/manifest-distribute.sh	all	9fa5f242d3425bcfc6a7bc76de98aba0da7b5bb711a504830dac61458405f6a4	ops/runner/manifest-distribute.sh	0755
+/mnt/c/ProgramData/topems/bin/wsl-keepalive.cmd	all	c65a744ee04b98f3e244dfe6b0c854f16b7cde4bd537cdbe902ed4cc4e58bb74	ops/runner/windows/shared/wsl-keepalive.cmd	-
+/mnt/c/ProgramData/topems/bin/wsl-keepalive-run.cmd	WS01,WS06,WS08,WS10	9ad4ffdf36c6ef413e8856ae7f416727d575fdcb631c759451a029ee7055d431	ops/runner/windows/shared/wsl-keepalive-run.cmd	-
+/mnt/c/ProgramData/topems/bin/wsl-idle-reload.ps1	WS03,WS04,WS07,WS08,WS10	1603591f84a1fdca903816dc7c9d2ccb127f6b5f27afe12f6b61fc5418578e10	ops/runner/windows/shared/wsl-idle-reload.ps1	-
+/mnt/c/ProgramData/topems/bin/runner-idle-maintain.ps1	WS04,WS07	466cfbf57d42291200e7fc6f139fee4cea3622c7e9b4270daeb517569face8c1	ops/runner/windows/shared/runner-idle-maintain.ps1	-
+/mnt/c/ProgramData/topems/bin/runner-idle-wait.ps1	WS04	713a2ac65d4b581670d3a10ff8fdbe2a15258033a0bd9b381dafe187c5347b02	ops/runner/windows/WS04/runner-idle-wait.ps1	-
+/mnt/c/ProgramData/topems/bin/runner-idle-wait.ps1	WS07	3fc53acecd8c8fdf360c4dd76609606f685ef3ff7fc7c16958c9094966899254	ops/runner/windows/WS07/runner-idle-wait.ps1	-
+/mnt/c/ProgramData/topems/bin/ws01-runner-health.ps1	WS01	363e006cc0489b648e456c6d8e64cc4ee7487b30a75d5a8f24c73420d2dc3196	ops/runner/windows/WS01/ws01-runner-health.ps1	-
+/mnt/c/ProgramData/topems/bin/ws01-runner-health.sh	WS01	5a779fe5e27d12ac79f7813ad74e67640df1c324ffcece5c0295c14d8d013c21	ops/runner/windows/WS01/ws01-runner-health.sh	-
+/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS01	b871e28e4a3d107b49dbb46d8dda283abb4a3f82075ea049d4971916979356c8	ops/runner/windows/WS01/wsl-watchdog.ps1	-
+/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS03	205cacea9b57561b2f5d8ae082e7377ef9dfbee72285c1bcb3322157a4c5847c	ops/runner/windows/WS03/wsl-watchdog.ps1	-
+/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS06	77e1016f89538f3b5c0cf682587d6bf70cdd2d2fd2a2b82dbe7565ad946be7cf	ops/runner/windows/WS06/wsl-watchdog.ps1	-
+/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS07	d69517f68544d41e63433b5f1216f7ac1fbc14d20f221f59dcec3017b1891885	ops/runner/windows/WS07/wsl-watchdog.ps1	-
+/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS08	849cbbe5abba45f77183b64364553774c5eb4f2f9253f870acfb9dd51ad7939b	ops/runner/windows/WS08/wsl-watchdog.ps1	-
+/mnt/c/ProgramData/topems/bin/wsl-watchdog.ps1	WS10	5beb51198f9e74328c10d760e3e434eada58b82c895c0593fdac12e11e9bdea6	ops/runner/windows/WS10/wsl-watchdog.ps1	-
+/mnt/c/ProgramData/topems/bin/wsl-watchdog-v2.ps1	all	cdbaa22cda440c178c0862027ebec51207169362b6bd6d216c874576612e0963	ops/runner/windows/shared/wsl-watchdog.ps1	-
+/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS03	bac7400706a90f4d3494046d69623891ce39d62ffb5d21b74dbf277ae7525978	ops/runner/windows/WS03/window-reload-run.cmd	-
+/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS04	f3660f656571ea14f1d362eb071eb516fa5beae8b8be4f660496807eb1d8f36f	ops/runner/windows/WS04/window-reload-run.cmd	-
+/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS07	bac7400706a90f4d3494046d69623891ce39d62ffb5d21b74dbf277ae7525978	ops/runner/windows/WS07/window-reload-run.cmd	-
+/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS08	719be9d139f3b555f0dd8104f9315a0d4f01a0ab28eb1e6498325905dae90f12	ops/runner/windows/WS08/window-reload-run.cmd	-
+/mnt/c/ProgramData/topems/bin/window-reload-run.cmd	WS10	719be9d139f3b555f0dd8104f9315a0d4f01a0ab28eb1e6498325905dae90f12	ops/runner/windows/WS10/window-reload-run.cmd	-
+/mnt/c/ProgramData/topems/tools/ws03-sshd-audit.ps1	WS03	13d9fb3a08b922de4552db8c7d61799de17fd52afce9e5f61aefb099c069f837	ops/runner/windows/WS03/ws03-sshd-audit.ps1	-
+/mnt/c/ProgramData/topems/tools/ws03-sshd-harvest.ps1	WS03	bcfe07a91dff7435a44762bc7ed3b9006da8d1cab05c9af3585b50c12dd19872	ops/runner/windows/WS03/ws03-sshd-harvest.ps1	-
+/mnt/c/ProgramData/topems/bin/host-drain.ps1	all	0552715cd918afbef8a264df495e267c265c1216ec777a54c49989039d712a7a	ops/runner/windows/shared/host-drain.ps1	-
+/usr/local/bin/ssh-key-baseline.sh	WS04	de9a9d2733c38f077c0220b933801ab7ac743ac973cf8c37b80056b394f1670d	ops/runner/ssh-key-baseline.sh	0755
+/etc/topems/admin-authorized-keys.tsv	WS04	2a5ccc687e88407fb459dda4584072029d84b6f107fcb810e25619feb90b1d4a	ops/ssh/admin-authorized-keys.tsv	0644
+/etc/topems/host-ip.tsv	WS04	4acc9a88bbdf60de474c8657d5cf9d87fb1f7423f60d38a3da687cff16a33549	ops/runner/host-ip.tsv	0644
+/mnt/c/ProgramData/ssh/ca_topems.pub	WS03	4ebab26659c9a34508d71eb986b41ae1e15eecf52beab9f51cf199da8b173019	ops/ssh/ca-topems.pub	-
+/home/tykj/bin/runner-fleet-check.py	WS04	ca2a7484134579435cb61311f05654aa6fa1f6e586b94d615a4e8929791663e9	ops/runner/runner-fleet-check.py	0755
+/home/tykj/bin/runner_hw_report.py	WS04	85538e12fd5291eb3ccd22295e756a6951e5a21e31f9d0d00c637be17e03b56c	ops/runner/runner_hw_report.py	0755
+#   topems-lane-reconcile.service 的 WS04 现役 + WS09 standby 两行。改这类行时留意别把另一台的分片顶掉。
+# 依据：8 台宿主 ops 脚本 + .github/workflows（ci/ci-heavy/ai-tests/e2e）sudo 调用点全量清点。
+/etc/sudoers.d/tykj-runner	all	b5a1d52a243f771cb9071b2a444a164a47b8cc7e0209131eacb492fec90c3bd8	ops/runner/sudoers-tykj-runner	0440
+/home/tykj/bin/runner-fleet-check-run.sh	WS04	a46754de68a1650aef3f17d314692d2d07f6de259b4f245bf4ce96c338850c07	ops/runner/runner-fleet-check-run.sh	0755
+/usr/local/bin/topems-pool	WS04	b033101cb7221977f8f029d9cfaf9b2639099760b39ad93cc2081be4813af109	ops/runner/topems-pool	0755
+# 2026-12-31 加：fstrim.timer 在 WSL2 被 ConditionVirtualization=!container 跳过（记录 §31.1 的根因），
+# drop-in 以空赋值清空条件表；此前只有 WS10 有，8 台统一后 fstrim 才真正按周跑。
+fstrim.timer.d/override.conf	all	8401e832c01940978c24fe658f31d316fe5c386580867697550a809865dbf4c5	ops/runner/dropins/fstrim.timer.d/override.conf	0644
+# 2026-12-31 加：全池只读巡检定时化（此前无 timer，只能手工触发）；以 tykj 身份跑，
+# 包装器自带 flock 与 timeout 600s，日志落 /var/lib/topems-fleet。
+runner-fleet-check.service	WS04	73fa65817d6c7fba00ebbc9e9de10a77ba40abb9aa62b454be90e3fde30d69bf	ops/runner/runner-fleet-check.service	0644
+runner-fleet-check.timer	WS04	0b9348633a1b94cb6e9b71a88b6312327ac0b47bd9390e8a6b1b22e785662732	ops/runner/runner-fleet-check.timer	0644

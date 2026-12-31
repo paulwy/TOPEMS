@@ -340,6 +340,7 @@ pub async fn get_contact(
     put,
     security(("BearerAuth" = ["crm:contact:write"])),
     path = "/contacts/{id}",
+    request_body = UpdateContactRequest,
     params(
         ("id" = String, Path, description = "id")
     ),

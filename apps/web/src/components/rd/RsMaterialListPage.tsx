@@ -1,7 +1,7 @@
 import React, { useMemo, useCallback } from 'react';
 import styles from './RsMaterialListPage.module.css';
 import { Alert, Box, Card, CardContent, Typography } from '@mui/material';
-import { Package, Edit } from 'lucide-react';
+import { Package, PackageOpen } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import CrudPage from '@/components/templates/CrudPage';
 import type { CrudApiAdapter } from '@/components/templates/CrudPage';
@@ -15,7 +15,15 @@ import { useNotificationStore } from '@/store';
 import { logger } from '@/utils/logger';
 import { extractErrorMessage } from '@/utils/errors';
 import { CACHE_DURATIONS, QUERY_KEYS } from '@/lib/reactQuery';
+import { useNavigate } from 'react-router-dom';
 import i18n from '@/i18n';
+
+/**
+ * MES 物料领用单列表页（`module-configs/mes/config.ts` 的 `MES_PATHS.materialIssue`）。
+ * 领用单的创建以生产工单为必填锚点（后端 `CreateMaterialIssueRequest.order_id`），
+ * 研发物料这里无法独立成单，所以「申请领用」只做落地跳转，由 MES 页按工单建单。
+ */
+const MES_MATERIAL_ISSUE_PATH = '/mes/material-issue';
 
 const baseAdapter = createCrudPageAdapter<Material, CreateMaterialRequest, UpdateMaterialRequest>({
   list: materialApi.listMaterials,
@@ -26,6 +34,7 @@ const baseAdapter = createCrudPageAdapter<Material, CreateMaterialRequest, Updat
 const materialAdapter = baseAdapter as unknown as CrudApiAdapter<Material>;
 const RsMaterialListPage: React.FC = () => {
   const { addNotification } = useNotificationStore();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: materialsResp } = useQuery({
     queryKey: QUERY_KEYS.AD_HOC.RD_MATERIALS_STATS_BASE,
@@ -110,22 +119,14 @@ const RsMaterialListPage: React.FC = () => {
   const customRowActions: RowAction<Record<string, unknown>>[] = [
     {
       label: i18n.t('rd.material_list_page.row_action.apply'),
-      onClick: () => {
+      icon: <PackageOpen size={16} />,
+      onClick: (row: Record<string, unknown>) => {
+        const code = String(row.code ?? '');
+        navigate(MES_MATERIAL_ISSUE_PATH);
         addNotification({
           type: 'info',
           title: i18n.t('rd.material_list_page.notification.tip_title'),
-          message: i18n.t('rd.material_list_page.notification.apply_in_development'),
-        });
-      },
-    },
-    {
-      label: i18n.t('rd.material_list_page.row_action.edit'),
-      icon: <Edit size={16} />,
-      onClick: () => {
-        addNotification({
-          type: 'info',
-          title: i18n.t('rd.material_list_page.notification.tip_title'),
-          message: i18n.t('rd.material_list_page.notification.edit_in_development'),
+          message: i18n.t('rd.material_list_page.notification.apply_redirect', { code }),
         });
       },
     },

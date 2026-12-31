@@ -601,6 +601,7 @@ fn compute_diff(from: &serde_json::Value, to: &serde_json::Value) -> VersionDiff
     post,
     security(("BearerAuth" = ["master-data:versioning:write"])),
     path = "/mdm-v54/version/snapshot",
+    request_body = CreateSnapshotRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -921,6 +922,7 @@ async fn run_version_diff(
     post,
     security(("BearerAuth" = ["master-data:versioning:write"])),
     path = "/mdm-v54/version/restore",
+    request_body = RestoreVersionRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1149,6 +1151,7 @@ pub async fn list_history(
     post,
     security(("BearerAuth" = ["master-data:versioning:write"])),
     path = "/mdm-v54/version/branch",
+    request_body = CreateBranchRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1225,6 +1228,7 @@ pub async fn create_branch(
     post,
     security(("BearerAuth" = ["master-data:versioning:write"])),
     path = "/mdm-v54/version/merge",
+    request_body = MergeBranchRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1573,6 +1577,7 @@ pub async fn get_entity_history(
     post,
     security(("BearerAuth" = ["master-data:versioning:write"])),
     path = "/mdm-v54/audit/export",
+    request_body = ExportAuditLogRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1752,6 +1757,7 @@ pub async fn get_compliance_audit(
     post,
     security(("BearerAuth" = ["master-data:versioning:write"])),
     path = "/mdm-v54/permissions/grant",
+    request_body = GrantPermissionRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -2196,6 +2202,7 @@ pub async fn get_resource_permission(
     post,
     security(("BearerAuth" = ["master-data:versioning:write"])),
     path = "/mdm-v54/roles",
+    request_body = CreateRoleRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -2260,6 +2267,7 @@ pub async fn create_role(
     post,
     security(("BearerAuth" = ["master-data:versioning:write"])),
     path = "/mdm-v54/roles/assign",
+    request_body = AssignRoleRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")

@@ -20,7 +20,7 @@
 #                `gh pr checks` 把它显示成 fail；据此判红会让同一 sha 永久卡在「已判不合入」）
 #   - green     全部完成且绿，且 required context（默认 ci-fast + Heavy Verdict，可被 TOPEMS_REQUIRED_CONTEXTS 覆盖）
 #               真的跑过并成功 → 放行
-#   - infra-red 全绿，但 required context（默认 ci-fast）上挂着 title=infra-red 的注解：
+#   - infra-red 全绿，但 required context（默认 ci-fast + Heavy Verdict · 长跑汇总）上挂着 title=infra-red 的注解：
 #              那是「因基础设施故障放行、门禁在本 commit 上没有结论」的自述。绿 ≠ 跑过，
 #              按未判定处理（#2043 / #2066）。
 #   - incomplete 无失败、无未完成，但缺 required context（最常见：ci.yml 因 paths 过滤没触发，
@@ -80,29 +80,41 @@ else
   BASE_REF=$(gh api "repos/$REPO/pulls/$PR" --jq .base.ref)
 fi
 
-# required context 清单：优先 TOPEMS_REQUIRED_CONTEXTS（逗号分隔），其次读分支保护，
-# 读不到（topmap163 读 legacy protection 会 404）就回落到 ci-fast —— 本仓 required 只有它。
+# 必过集合的平台来源：ruleset（2026-12-30 起 legacy 分支保护已整体移除，
+# `GET /branches/<ref>/protection` 返回 404，只剩 ruleset 一条读法）。
+# 读失败（404/权限/网络/没有该规则集）一律当「没有」——不能让 gh 的错误 JSON 变成 context 名。
+# 这里不用文件后面的 ruleset_fetch：本函数在它定义之前就会被调用（bash 逐行执行函数定义）。
+ruleset_required_contexts() {
+  local rn="${TOPEMS_MAIN_RULESET:-main-protect}"
+  local list id json
+  list=$(gh api "repos/$REPO/rulesets" 2>/dev/null || true)
+  [[ -n "$list" ]] || return 1
+  id=$(jq -r --arg n "$rn" '[.[] | select(.name == $n and .target == "branch")][0].id // ""' <<<"$list" 2>/dev/null || true)
+  [[ -n "$id" && "$id" != "null" ]] || return 1
+  json=$(gh api "repos/$REPO/rulesets/$id" 2>/dev/null || true)
+  [[ -n "$json" ]] || return 1
+  jq -r '.rules[]? | select(.type == "required_status_checks") | .parameters.required_status_checks[]?.context' \
+    <<<"$json" 2>/dev/null | sed '/^[[:space:]]*$/d'
+}
+
+# required context 清单：优先 TOPEMS_REQUIRED_CONTEXTS（逗号分隔，自测与临时排查用），
+# 其次读 ruleset 的 required_status_checks，读不到就回落到下面的本地清单。
 required_contexts() {
   local prot=""
   if [[ -n "${TOPEMS_REQUIRED_CONTEXTS:-}" ]]; then
     printf '%s\n' "$TOPEMS_REQUIRED_CONTEXTS" | tr ',' '\n' | sed '/^[[:space:]]*$/d'
     return 0
   fi
-  if [[ "$REPO" != "fixture" ]]; then
-    # 读失败（404/网络）必须当「没有」，否则 gh 的错误 JSON 会被当成 context 名
-    if ! prot=$(gh api "repos/$REPO/branches/${BASE_REF}/protection/required_status_checks" \
-      --jq '.contexts[]?' 2>/dev/null); then
-      prot=""
-    fi
+  if [[ "$REPO" != "fixture" ]] && command -v jq >/dev/null 2>&1; then
+    prot=$(ruleset_required_contexts || true)
   fi
   if [[ -z "$prot" ]]; then
-    # 回落清单（本地口径）。**与平台实测一致**：平台的必过集合有两处来源，
-    #   · ruleset `main-protect`：`ci-fast`（一条）；
-    #   · legacy branch protection：`ci-fast` + `Heavy Verdict · 长跑汇总`（两条，2026-12-27 实测）。
-    # GitHub 对两处同时生效，effective = 并集 = 本条清单，所以「平台只需要 ci-fast」是误判：
-    # 2026-12-27 #2273 现场，ci-fast 已 success、ruleset 也全过，`PUT /pulls/2273/merge` 仍回
-    # `the base branch policy prohibits the merge`，读 legacy protection 才看到缺 Heavy Verdict。
-    # 结论：别把回落清单按 ruleset 减配——那样脚本会比平台宽，合到一半被服务端拒。
+    # 回落清单：读不到 ruleset（无网/无权限/topmap163 读 rulesets 403 等）时用。
+    # 现值与平台一致：2026-12-31 起 ruleset `main-protect`(28758341) 的 required 是这两条
+    # （同日把 `Heavy Verdict · 长跑汇总` 设回 required，此前 12-30~12-31 只有 `ci-fast`）。
+    # 记住 2026-12-27 #2273 的教训：脚本比平台**宽**时，闸门过了仍会被合并 API 以
+    # `the base branch policy prohibits the merge` 拒。平台若再变，以 ruleset 实读为准，
+    # 本清单只做无网兜底；要临时按别的集合判，用 `TOPEMS_REQUIRED_CONTEXTS`。
     printf '%s\n' "ci-fast" "Heavy Verdict · 长跑汇总"
   else
     printf '%s\n' "$prot"
@@ -150,8 +162,16 @@ ci_load() {
   else
     CI_SOURCE="api"
     # 查询失败必须与「真的没有 check-run」区分开：前者是状态未知，不能当成 empty 继续走本地门禁
+    #
+    # [2026-12-31] 取时间戳的优先级必须是 started_at 优先于 created_at：
+    # `GET /commits/<sha>/check-runs` 在真实响应里**不含 `created_at` 字段**
+    # （实测 61 条 check-run 全为 null，只有 started_at / completed_at），
+    # 原来只取 created_at 导致 CI_AGE_MIN 恒为 -1，`--allow-local-gates` 永远
+    # 报「该 head 没有任何 check-run 时间戳」而拒绝 —— 本地替代通道事实上已失效。
+    # started_at 语义上更贴「这条检查从什么时候开始等」：排队中的 job started_at
+    # 是它入队时间，等于「已经卡了多久」，正是 60 分钟门槛要衡量的东西。
     if ! CI_JSON=$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" \
-      --jq '[.check_runs[] | {id:(.id // null), name:.name, status:.status, conclusion:(.conclusion // ""), created_at:(.created_at // null)}]' 2>/dev/null); then
+      --jq '[.check_runs[] | {id:(.id // null), name:.name, status:.status, conclusion:(.conclusion // ""), created_at:(.started_at // .created_at // .completed_at // null)}]' 2>/dev/null); then
       CI_STATE="error"
       CI_SOURCE="api-error"
       return 0
@@ -396,10 +416,18 @@ if [[ "$SELFTEST" -eq 1 ]]; then
   unset TOPEMS_REQUIRED_CONTEXTS
   st_dflt=$(REPO=fixture required_contexts | paste -sd, -)
   if [[ "$st_dflt" == "ci-fast,Heavy Verdict · 长跑汇总" ]]; then
-    printf '  ✓ %-28s → %s\n' "回落清单（本地严于平台：平台现仅 ci-fast）" "$st_dflt"
+    printf '  ✓ %-28s → %s\n' "回落清单两条（与平台现值一致）" "$st_dflt"
   else
-    printf '  ✗ %-28s → %s（期望 ci-fast,Heavy Verdict · 长跑汇总）\n' "回落清单（本地严于平台：平台现仅 ci-fast）" "$st_dflt"; ST_FAIL=1
+    printf '  ✗ %-28s → %s（期望 ci-fast,Heavy Verdict · 长跑汇总）\n' "回落清单两条（与平台现值一致）" "$st_dflt"; ST_FAIL=1
   fi
+  # legacy 保护 2026-12-30 起 404，必过集合只来自 ruleset（现值两条）；
+  # 「全绿但缺 Heavy Verdict」必须判 incomplete（脚本不许比平台宽，#2273）。
+  TOPEMS_REQUIRED_CONTEXTS="ci-fast,Heavy Verdict · 长跑汇总"
+  st_case "全绿但缺 Heavy Verdict" incomplete \
+    '[{"name":"ci-fast","status":"completed","conclusion":"success"},{"name":"E2E","status":"completed","conclusion":"skipped"}]' \
+    "Heavy Verdict · 长跑汇总"
+  st_case "ci-fast 与 Heavy Verdict 齐且绿" green \
+    '[{"name":"ci-fast","status":"completed","conclusion":"success"},{"name":"Heavy Verdict · 长跑汇总","status":"completed","conclusion":"success"}]'
   TOPEMS_REQUIRED_CONTEXTS="ci-fast"
   # 放行门禁的收紧判据（非绿态默认拒绝，本地替代要显式开关 + 满 60 分钟）
   st_gate() {  # st_gate <名称> <期望 pass|deny> <ALLOW_LOCAL> <AGE_MIN> [REQUIRE_CI]
@@ -535,6 +563,19 @@ FAIL=0
 FAIL_KIND=""
 if [[ -z "$APPROVERS" ]]; then
   echo "✗ 零审批：该 PR 从未有过 APPROVED，禁止合并" >&2; FAIL=1; FAIL_KIND=review
+  # [2026-12-31] #2400 现场：10:02:54 与 10:25:52 两次 APPROVED 都在提交后 2~3 秒被平台撤销，
+  # timeline 的 dismissal_message 是「The merge-base changed after approval.」，reviewDecision
+  # 停在 REVIEW_REQUIRED。ruleset 28758341 实测 require_last_push_approval=false，所以这**不是**
+  # 「推送人=批准人」问题（旧文案曾这么归因，把人引去重推空提交，没用）：PR 处于 CONFLICTING
+  # 时，平台会把新提交的批准即刻判为 base 已变并撤销。这里给一条能直接照做的诊断，别让人再猜。
+  _ms=$(gh api "repos/$REPO/pulls/$PR" --jq '.mergeable_state // "unknown"' 2>/dev/null || echo unknown)
+  if [[ "$_ms" == "dirty" ]]; then
+    echo "  诊断：mergeable_state=dirty（与 base 冲突）。该状态下每次 APPROVE 都会被平台立即判为 merge-base changed 而撤销，reviewDecision 永远停在 REVIEW_REQUIRED。" >&2
+    echo "  处置：先把分支 rebase/合并到最新 main 解掉冲突 → 再 approve → 立刻 merge。重推空提交绕不过去。" >&2
+  else
+    echo "  诊断：mergeable_state=${_ms}。若刚才确实 APPROVE 过，看 timeline 里 review_dismissed 的 dismissal_message（多为 merge-base changed，或 push 后 stale）。" >&2
+    echo "  处置：确认分支 base 是否落后 main；落后先更新分支，再 approve + merge（两者不要隔太久）。" >&2
+  fi
 else
   echo "✓ 审批人: $APPROVERS"
 fi

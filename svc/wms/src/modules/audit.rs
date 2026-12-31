@@ -4,6 +4,7 @@ use axum::{
     routing::get,
     Router,
 };
+use chrono::{DateTime, NaiveDate, TimeZone, Utc};
 use serde::Deserialize;
 use sqlx::postgres::PgPool;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
@@ -29,6 +30,11 @@ where
 }
 
 /// GET /audit-logs/modules —— 审计日志模块清单（前端 auditLogApi.getModules 契约）
+///
+/// 原实现返回硬编码数组（`warehouse` / `inbound` / `wave-pick` / `stock-take` …），
+/// 与写入侧真实使用的 `entity_type` 完全对不上（写入是 `inbound_order` / `wave_pick` /
+/// `stock_take` / `replenishment_rule` …），前端按模块筛选必然 0 行；且该 handler 连
+/// 租户都没读。改为按当前租户实际存在的 entity_type 取值，形状仍为 `{ modules: string[] }`。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
@@ -36,14 +42,44 @@ where
     tag = "wms",
     responses((status = 200, description = "OK"))
 )]
-pub async fn list_audit_modules() -> ApiResponse<serde_json::Value> {
-    let modules = serde_json::json!({
-        "modules": [
-            "warehouse", "inventory", "inbound", "outbound", "wave-pick",
-            "transfer", "stock-take", "batch", "location", "sync"
-        ]
-    });
-    ApiResponse::success(modules, "审计模块清单获取成功")
+pub async fn list_audit_modules(
+    State(_state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    let result = sqlx::query_scalar::<_, String>(only_own_schema_query!(
+        "wms",
+        r#"
+        SELECT DISTINCT entity_type
+        FROM wms.audit_logs
+        WHERE tenant_id = $1::uuid AND entity_type IS NOT NULL AND entity_type <> ''
+        ORDER BY entity_type
+        "#
+    ))
+    .bind(tenant)
+    .fetch_all(&mut **txn)
+    .await;
+
+    match result {
+        Ok(modules) => ApiResponse::success(
+            serde_json::json!({ "modules": modules, "count": modules.len() }),
+            "审计模块清单获取成功",
+        ),
+        Err(e) => {
+            tracing::error!("获取审计模块清单失败: {}", e);
+            ApiResponse::server_error("获取审计模块清单失败")
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -56,6 +92,42 @@ pub struct ListAuditLogsQuery {
     pub end_date: Option<String>,
     pub page: Option<i64>,
     pub page_size: Option<i64>,
+    /// 前端 `AuditLogPaginationParams.module`：语义等同 `entity_type`，原来被 serde 静默丢弃。
+    pub module: Option<String>,
+    /// 前端 `AuditLogPaginationParams.operation_type`：语义等同 `action`，原来被静默丢弃。
+    pub operation_type: Option<String>,
+    /// 前端按实体主键筛选：`wms.audit_logs.entity_id` 是 uuid 列，非法值直接 400（原来不支持该筛选）。
+    pub entity_id: Option<String>,
+}
+
+/// 查询参数归一：去空白、空串视为未传（否则会变成 `= ''` 的恒空筛选）。
+fn norm_param(raw: Option<&str>) -> Option<String> {
+    raw.map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
+/// 时间边界解析：支持 `YYYY-MM-DD`（end 取当日 23:59:59.999999）与 RFC3339。
+///
+/// 原来把参数当裸文本直塞 `$5::timestamptz`，非法日期由 PG 抛 22007 → 外层 500；
+/// 且 `end_date=2024-12-31` 只到当天零点，当天的记录全被排除。
+fn parse_time_bound(raw: &str, is_end: bool) -> Result<DateTime<Utc>, String> {
+    let s = raw.trim();
+    if let Ok(dt) = DateTime::parse_from_rfc3339(s) {
+        return Ok(dt.with_timezone(&Utc));
+    }
+    if let Ok(d) = NaiveDate::parse_from_str(s, "%Y-%m-%d") {
+        let naive = if is_end {
+            d.and_hms_micro_opt(23, 59, 59, 999_999)
+        } else {
+            d.and_hms_opt(0, 0, 0)
+        }
+        .ok_or_else(|| format!("时间参数非法：{s}"))?;
+        return Ok(Utc.from_utc_datetime(&naive));
+    }
+    Err(format!(
+        "时间参数格式非法：{s}（支持 YYYY-MM-DD 或 RFC3339）"
+    ))
 }
 
 #[utoipa::path(
@@ -82,8 +154,46 @@ pub async fn list_audit_logs(
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
     let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
+    // page_size 原来只 .min(100)：0 会退化成 LIMIT 0，负数被 PG 拒绝成 500。
+    let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
+
+    let action = norm_param(params.action.as_deref())
+        .or_else(|| norm_param(params.operation_type.as_deref()));
+    let entity_type =
+        norm_param(params.entity_type.as_deref()).or_else(|| norm_param(params.module.as_deref()));
+    let user_id = norm_param(params.user_id.as_deref());
+    let status = match norm_param(params.status.as_deref()) {
+        // status 是标准枚举列，非法值原来会静默返回空列表。
+        Some(s) => {
+            if !topems_shared_db::audit::is_valid_audit_log_status(&s) {
+                return ApiResponse::bad_request("无效的审计状态过滤值");
+            }
+            Some(s)
+        }
+        None => None,
+    };
+    let entity_id = match norm_param(params.entity_id.as_deref()) {
+        Some(raw) => match Uuid::parse_str(&raw) {
+            Ok(id) => Some(id),
+            Err(_) => return ApiResponse::bad_request("entity_id 不是合法的 UUID"),
+        },
+        None => None,
+    };
+    let start_at = match norm_param(params.start_date.as_deref()) {
+        Some(raw) => match parse_time_bound(&raw, false) {
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
+    };
+    let end_at = match norm_param(params.end_date.as_deref()) {
+        Some(raw) => match parse_time_bound(&raw, true) {
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
+    };
 
     let result = sqlx::query_as::<_, AuditLog>(only_own_schema_query!(
         "wms",
@@ -110,22 +220,24 @@ pub async fn list_audit_logs(
           AND ($2::text IS NULL OR entity_type = $2)
           AND ($3::text IS NULL OR user_id::text = $3)
           AND ($4::text IS NULL OR status = $4)
-          AND ($5::text IS NULL OR created_at >= $5::timestamptz)
-          AND ($6::text IS NULL OR created_at <= $6::timestamptz)
+          AND ($5::timestamptz IS NULL OR created_at >= $5::timestamptz)
+          AND ($6::timestamptz IS NULL OR created_at <= $6::timestamptz)
+          AND ($10::uuid IS NULL OR entity_id = $10::uuid)
           AND tenant_id = $9::uuid
         ORDER BY created_at DESC
         LIMIT $7 OFFSET $8
         "#
     ))
-    .bind(&params.action)
-    .bind(&params.entity_type)
-    .bind(&params.user_id)
-    .bind(&params.status)
-    .bind(params.start_date.clone())
-    .bind(params.end_date.clone())
+    .bind(&action)
+    .bind(&entity_type)
+    .bind(&user_id)
+    .bind(&status)
+    .bind(start_at)
+    .bind(end_at)
     .bind(page_size)
     .bind(offset)
     .bind(tenant)
+    .bind(entity_id)
     .fetch_all(&mut **txn)
     .await;
 
@@ -141,29 +253,40 @@ pub async fn list_audit_logs(
                   AND ($2::text IS NULL OR entity_type = $2)
                   AND ($3::text IS NULL OR user_id::text = $3)
                   AND ($4::text IS NULL OR status = $4)
-                  AND ($5::text IS NULL OR created_at >= $5::timestamptz)
-                  AND ($6::text IS NULL OR created_at <= $6::timestamptz)
+                  AND ($5::timestamptz IS NULL OR created_at >= $5::timestamptz)
+                  AND ($6::timestamptz IS NULL OR created_at <= $6::timestamptz)
+                  AND ($8::uuid IS NULL OR entity_id = $8::uuid)
                   AND tenant_id = $7::uuid
                 "#
             ))
-            .bind(&params.action)
-            .bind(&params.entity_type)
-            .bind(&params.user_id)
-            .bind(&params.status)
-            .bind(params.start_date)
-            .bind(params.end_date)
+            .bind(&action)
+            .bind(&entity_type)
+            .bind(&user_id)
+            .bind(&status)
+            .bind(start_at)
+            .bind(end_at)
             .bind(tenant)
+            .bind(entity_id)
             .fetch_one(&mut **txn)
             .await;
 
-            let total = count_result.unwrap_or(0);
+            // 原来 count_result.unwrap_or(0)：统计失败被吞成 total=0，前端分页直接错乱且无日志区分。
+            let total = match count_result {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("统计审计日志总数失败: {}", e);
+                    return ApiResponse::server_error("统计审计日志总数失败");
+                }
+            };
 
             ApiResponse::success(
                 serde_json::json!({
-                    "audit_logs": logs,
+                    "items": logs,
+                    "audit_logs": logs.clone(),
                     "total": total,
                     "page": page,
-                    "page_size": page_size
+                    "page_size": page_size,
+                    "total_pages": topems_shared_core::response::total_pages_of(total, page_size)
                 }),
                 "获取审计日志成功",
             )

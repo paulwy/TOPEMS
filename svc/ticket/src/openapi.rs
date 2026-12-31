@@ -133,6 +133,12 @@ use crate::models::{
             SeverityCount,
             TypeCount,
             SourceCount,
+            // 批量与扩展动作的请求体（2026-12-31 随 request_body 注解补齐）
+            crate::ticket_ext::WorkflowToggleRequest,
+            crate::ticket_ext::TransitionRequest,
+            crate::ticket_ext::BatchIdsRequest,
+            crate::ticket_ext::BatchUploadRequest,
+            crate::ticket_ext::BatchDeleteAttachmentsRequest,
         ),
     ),
     tags(

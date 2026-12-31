@@ -39,6 +39,26 @@ pub(super) fn parse_period_str(s: &str) -> Result<(i32, i32), TopemsError> {
     }
 }
 
+/// 凭证字前缀：与 `public.voucher_type` 的中文展示保持一致（记/付/收/转）。
+pub(super) fn voucher_type_prefix(voucher_type: VoucherType) -> &'static str {
+    match voucher_type {
+        VoucherType::General => "记",
+        VoucherType::Payment => "付",
+        VoucherType::Receipt => "收",
+        VoucherType::Transfer => "转",
+    }
+}
+
+/// 期间编号前缀，例如 `记201811`（前缀本身即包含凭证字与 YYYYMM 期间）。
+pub(super) fn voucher_no_period_prefix(prefix: &str, period: &str) -> String {
+    format!("{prefix}{period}")
+}
+
+/// 组装凭证号：`记201811` + 4 位顺序号；序号超过 9999 时自然扩展，不截断。
+pub(super) fn format_voucher_no(prefix: &str, period: &str, seq: i64) -> String {
+    format!("{prefix}{period}{seq:04}")
+}
+
 impl FinanceService {
     #[allow(
         clippy::as_conversions,
@@ -78,7 +98,13 @@ impl FinanceService {
         scope.commit().await?;
 
         let voucher_no = self
-            .generate_voucher_no(tenant_id, req.voucher_type.clone(), txn)
+            .generate_voucher_no(
+                txn,
+                tenant_id,
+                company_id,
+                &period,
+                req.voucher_type.clone(),
+            )
             .await?;
 
         let mut accounts = Vec::with_capacity(req.lines.len());
@@ -155,38 +181,71 @@ impl FinanceService {
         })
     }
 
+    /// 请求事务入口：复用请求事务作用域后，按凭证所属期间取号。
     pub(super) async fn generate_voucher_no(
         &self,
-        tenant_id: Uuid,
-        voucher_type: VoucherType,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+        tenant_id: Uuid,
+        company_id: Uuid,
+        period: &str,
+        voucher_type: VoucherType,
     ) -> Result<String, TopemsError> {
-        let today = Utc::now();
-        let prefix = match voucher_type {
-            VoucherType::General => "记",
-            VoucherType::Payment => "付",
-            VoucherType::Receipt => "收",
-            VoucherType::Transfer => "转",
-        };
-
-        let year = today.year();
-        let month = today.month();
-
         let mut scope = self.read_scope(txn).await?;
+        self.next_voucher_no_in_scope(&mut scope, tenant_id, company_id, period, voucher_type)
+            .await
+    }
 
-        let period_prefix = format!("{:04}{:02}", year, month);
-        let count: (i64,) = sqlx::query_as(only_own_schema_query!(
+    /// 同号段串行取号核心，作用域可来自请求事务（主路径）或借用/SAVEPOINT 作用域
+    /// （付款单 `create_voucher_with_tx`、期末结转）。
+    pub(super) async fn next_voucher_no_in_scope(
+        &self,
+        scope: &mut topems_shared_db::scope::ScopedTxn<'_>,
+        tenant_id: Uuid,
+        company_id: Uuid,
+        period: &str,
+        voucher_type: VoucherType,
+    ) -> Result<String, TopemsError> {
+        let prefix = voucher_type_prefix(voucher_type);
+        let period_prefix = voucher_no_period_prefix(prefix, period);
+
+        // 按 (租户, 公司, 期间, 凭证字) 加事务级咨询锁，串行化同号段「取号→插入」，
+        // 锁随外层请求事务提交/回滚释放；唯一索引 uq_voucher_company_period_no 兜底。
+        sqlx::query(only_own_schema_query!(
             "finance",
-            "SELECT COUNT(*) FROM finance.core_finance_vouchers 
-             WHERE deleted_at IS NULL AND tenant_id = $1 AND voucher_type = $2 AND period LIKE $3"
+            "SELECT pg_advisory_xact_lock(hashtext($1)::bigint)"
         ))
+        .bind(format!(
+            "voucher-no:{tenant_id}:{company_id}:{period_prefix}"
+        ))
+        .execute(&mut *scope)
+        .await?;
+        // 取该号段「未删除凭证」的最大顺序号 +1：MAX 比 COUNT 更稳，
+        // 删除中间号后不会因计数回退而与仍存在的大号相撞。
+        // 前缀字符长度由应用层按 Unicode 字符数计算并绑定为整数起始位；
+        // 不在 SQL 内写 LENGTH($1)，避免 SUBSTRING ... FROM LENGTH(...) 被
+        // schema-prefix 静态检查把函数名误判为裸表名（UNKNOWN）。
+        // 正则收在聚合的 FILTER 里：WHERE 与聚合求值顺序不受保证，若把 voucher_no ~ $5
+        // 只写在 WHERE，`记2018110001-1` 这类带后缀的历史号仍可能被 CAST 扫到而报 22P02。
+        let prefix_len = i32::try_from(period_prefix.chars().count()).unwrap_or(0);
+        let seq: (i64,) = sqlx::query_as(only_own_schema_query!(
+            "finance",
+            "SELECT COALESCE(MAX(CAST(SUBSTRING(voucher_no FROM $1 + 1) AS BIGINT))
+                             FILTER (WHERE voucher_no ~ $5), 0) AS max_seq
+             FROM finance.core_finance_vouchers
+             WHERE deleted_at IS NULL
+               AND tenant_id = $2
+               AND company_id = $3
+               AND voucher_no LIKE $4"
+        ))
+        .bind(prefix_len)
         .bind(tenant_id)
-        .bind(voucher_type)
-        .bind(format!("{}%", period_prefix))
-        .fetch_one(&mut scope)
+        .bind(company_id)
+        .bind(format!("{period_prefix}%"))
+        .bind(format!("^{period_prefix}[0-9]+$"))
+        .fetch_one(&mut *scope)
         .await?;
 
-        Ok(format!("{}{}{:04}", prefix, period_prefix, count.0 + 1))
+        Ok(format_voucher_no(prefix, period, seq.0 + 1))
     }
 
     pub async fn submit_voucher(
@@ -1123,7 +1182,13 @@ impl FinanceService {
         let company_id = resolve_tenant_company(&mut *tx, tenant_id).await?;
 
         let voucher_no = self
-            .generate_voucher_no_with_tx(tx, tenant_id, req.voucher_type.clone())
+            .next_voucher_no_in_scope(
+                &mut *tx,
+                tenant_id,
+                company_id,
+                &period,
+                req.voucher_type.clone(),
+            )
             .await?;
 
         let voucher: Voucher = sqlx::query_as(
@@ -1190,35 +1255,6 @@ impl FinanceService {
             description: voucher.description,
             created_at: voucher.created_at,
         })
-    }
-
-    pub(super) async fn generate_voucher_no_with_tx(
-        &self,
-        tx: &mut topems_shared_db::scope::ScopedTxn<'_>,
-        tenant_id: Uuid,
-        voucher_type: VoucherType,
-    ) -> Result<String, TopemsError> {
-        let today = Utc::now();
-        let prefix = match voucher_type {
-            VoucherType::General => "记",
-            VoucherType::Payment => "付",
-            VoucherType::Receipt => "收",
-            VoucherType::Transfer => "转",
-        };
-
-        let year = today.year();
-        let month = today.month();
-        let period_prefix = format!("{}{:02}", year, month);
-
-        let count: (i64,) = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE deleted_at IS NULL AND tenant_id = $1 AND voucher_no LIKE $2"),
-        )
-        .bind(tenant_id)
-        .bind(format!("{}{}%", prefix, period_prefix))
-        .fetch_one(&mut *tx)
-        .await?;
-
-        Ok(format!("{}{}{:04}", prefix, period_prefix, count.0 + 1))
     }
 
     #[allow(
@@ -1497,6 +1533,40 @@ pub fn validate_post_entry(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod voucher_number_tests {
+    use super::*;
+
+    #[test]
+    fn prefix_maps_voucher_types() {
+        assert_eq!(voucher_type_prefix(VoucherType::General), "记");
+        assert_eq!(voucher_type_prefix(VoucherType::Payment), "付");
+        assert_eq!(voucher_type_prefix(VoucherType::Receipt), "收");
+        assert_eq!(voucher_type_prefix(VoucherType::Transfer), "转");
+    }
+
+    #[test]
+    fn period_prefix_and_number_format() {
+        assert_eq!(voucher_no_period_prefix("记", "201811"), "记201811");
+        assert_eq!(format_voucher_no("记", "201811", 1), "记2018110001");
+        assert_eq!(format_voucher_no("记", "201811", 7), "记2018110007");
+        assert_eq!(format_voucher_no("付", "202012", 138), "付2020120138");
+        // 序号超过 4 位时自然扩展，不截断、不进位到期间段。
+        assert_eq!(format_voucher_no("记", "202012", 10000), "记20201210000");
+    }
+
+    #[test]
+    fn numbering_is_scoped_to_period_not_current_date() {
+        // 回归：历史期间补录必须使用凭证所属期间，而非 Utc::now() 的当前年月。
+        assert_eq!(format_voucher_no("记", "201811", 1), "记2018110001");
+        assert_eq!(format_voucher_no("记", "201812", 1), "记2018120001");
+        assert_ne!(
+            format_voucher_no("记", "201811", 1),
+            format_voucher_no("记", "201812", 1)
+        );
+    }
 }
 
 #[cfg(test)]

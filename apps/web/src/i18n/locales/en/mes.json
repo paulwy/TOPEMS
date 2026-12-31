@@ -1593,5 +1593,7 @@
   "mes.production_cost_page.b374_desc": "Description",
   "mes.production_cost_page.b374_qty": "Quantity",
   "mes.production_cost_page.b374_price": "Unit Price",
-  "mes.anomaly_detection_page.k62": "Enter valid warning and critical thresholds"
+  "mes.anomaly_detection_page.k62": "Enter valid warning and critical thresholds",
+  "mes.work_order_page.line": "Production Line",
+  "mes.work_order_page.workshop": "Workshop"
 }
