@@ -26,7 +26,7 @@ runner-health.service.d/zzz-target-cache.conf	WS10	7b37a2e9ee479ae535876cf32e776
 runner-health.service.d/zzz-run-as-tykj.conf	WS04	7f0d9fb71172af2bd52e9e5b3913c753a55ead0e5a89e944ecde3278900aae22	ops/runner/dropins/runner-health.service.d/ws04-zzz-run-as-tykj.conf	0644
 runner-lane-guard.service	WS01,WS03,WS06,WS07,WS08,WS09,WS10	8d75d593ba057fc32b892f8b519fe73292bf876851afeba702c8367e992d67ff	ops/runner/runner-lane-guard.service	0644
 runner-lane-guard.timer	WS01,WS03,WS06,WS07,WS08,WS09,WS10	0852fa9be26e50e351a2e5dce1857495b62609527680aefbfe5c01d459d99274	ops/runner/runner-lane-guard.timer	0644
-sccache-guard.service	all	4749da82af27fdb41696eb70e5c5072329e4d1387093df1bf484b333891ae8bf	ops/runner/sccache-guard.service	0644
+sccache-guard.service	all	ffe4d54f9908f2cb8527220b3ef5ce0410a63c9395f4e197bb6a9bb9a49f926f	ops/runner/sccache-guard.service	0644
 sccache-guard.timer	all	630603fd8c64f763fcb08500a097b738d920b4c6fbad8d5e9eaada8e73c9437e	ops/runner/sccache-guard.timer	0644
 tool-perm-guard.service	all	3dff3f806e41b992fb1df4e9bcbaf725231ccfc82cbd1c0651382b5c9c006123	ops/runner/tool-perm-guard.service	0644
 tool-perm-guard.timer	all	d29cdfb87d01e685357495d94020b7ab56771c2b05ca5df21d81852a8d66aacb	ops/runner/tool-perm-guard.timer	0644
@@ -78,15 +78,18 @@ ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3
 /usr/local/bin/runner-health-guard.sh	WS04	a8376b7197ae953ba4ced2ff08ac7b5e10e47403c52d9fc6aafaf2c59192b4ab	ops/runner/runner-health-guard.sh	0755
 /usr/local/bin/runner-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	388c3bbcf4a9f023cf330ec898349b766ab3580cd9abaa63c5fa0c9de1ff6685	ops/runner/runner-health.sh	0755
 /usr/local/bin/runner-lane-guard.sh	WS01,WS03,WS06,WS07,WS08,WS09,WS10	9716921c1692f80800b93283e574b120ff9fbd6c23dbc9271b7dc41ddf401ed8	ops/runner/runner-lane-guard.sh	0755
-/usr/local/bin/sccache-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	1a95c5533c95dec018ef44f02742647252f46ba33842f02ae99416178a60b992	ops/runner/sccache-guard.sh	0755
+/usr/local/bin/runner-safe-restart.sh	all	e43f484de81154f702add9fee8a45c25c9ffe15f72aeb1c1d2c600cb0776c80e	ops/runner/runner-safe-restart.sh	0755
+/usr/local/bin/sccache-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	a3ac40b35880e6a69a2834d18eeb454c8e91d54bd23b6d732ff92f5c4448ab2a	ops/runner/sccache-guard.sh	0755
 /usr/local/bin/tool-perm-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	3cf6eba43a2c83be17c980adf1194cc9bca780bfeb11f2139cb2354cb531b1f5	ops/runner/tool-perm-guard.sh	0755
 /usr/local/bin/topems-mirror-sync.sh	WS01,WS06,WS08	39bd975382a9ce7d5b7b1b9d65b60cd269d6b14466e0af270afc4b7d3ba25ff8	ops/runner/topems-mirror-sync.sh	0755
 /usr/local/bin/ws07-worker-stall-watch.sh	WS07	eaeebf8aeb06a3ae88103b67e6c6412e453f02f423fa4f787c5adbf1b19c7446	ops/runner/ws07-worker-stall-watch.sh	0755
 /usr/local/sbin/topems-codeload-upstream-refresh.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	ec8f3cf53a66b1c7c1c198cbc7499815350095d67a62534a5cf4b436217902b2	ops/runner/codeload-upstream-refresh.sh	0755
+/usr/local/sbin/topems-action-sha-map-refresh.sh	WS04	4834c35920f95a6f3db1cc88b6188480d239a43a101962ae2525675e0884a1fa	ops/runner/topems-action-sha-map-refresh.sh	0755
 /usr/local/sbin/topems-label-reconcile.sh	WS04	eabcbb4c1b11304c5d5c02d0b09de2dee76267f4c72420685eea99079ec03434	ops/runner/topems-label-reconcile.sh	0755
 /usr/local/sbin/topems-root-toolchain-guard.sh	all	2f0db41d1572faf73f357b894c3a4527e20cfd3146d3ba3e80164d3212f55736	ops/runner/root-toolchain-guard.sh	0755
 /usr/local/sbin/topems-runner-chown.sh	all	eca98290c253a8a32ff94ce52ee565440a7c0d07e3f3681f14090cf93ee8191c	ops/runner/topems-runner-chown.sh	0755
 /usr/local/sbin/topems-runner-watchdog.sh	WS01,WS03,WS06,WS07,WS08,WS09,WS10	30530857b01d0dcd093ed6f87d0805206d983d9e58ebc35937fa0c6548659aed	ops/runner/runner-watchdog.sh	0755
+/usr/local/sbin/ws04-drain.sh	WS04	1d77dedda2ff779d6dde5233dfdb756b310fd30e08d489cd8d8c70621759d45a	ops/runner/ws04-drain.sh	0755
 topems-ai.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
 topems-analytics.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
 topems-communication.service.d/sccache.conf	WS04	c1caea7100e234983ce318985cc76b6723c7cc141dc95d73675f6c953953e9c9	ops/runner/dropins/sccache-home-30g.conf	0644
@@ -156,7 +159,7 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /etc/topems/admin-authorized-keys.tsv	WS04	2a5ccc687e88407fb459dda4584072029d84b6f107fcb810e25619feb90b1d4a	ops/ssh/admin-authorized-keys.tsv	0644
 /etc/topems/host-ip.tsv	WS04	4acc9a88bbdf60de474c8657d5cf9d87fb1f7423f60d38a3da687cff16a33549	ops/runner/host-ip.tsv	0644
 /mnt/c/ProgramData/ssh/ca_topems.pub	WS03	4ebab26659c9a34508d71eb986b41ae1e15eecf52beab9f51cf199da8b173019	ops/ssh/ca-topems.pub	-
-/home/tykj/bin/runner-fleet-check.py	WS04	ca2a7484134579435cb61311f05654aa6fa1f6e586b94d615a4e8929791663e9	ops/runner/runner-fleet-check.py	0755
+/home/tykj/bin/runner-fleet-check.py	WS04	07e06f0b367fc51fee725c8ffc750aabc7c0f8d1ff05dfbbb4f1b82ab20c5a88	ops/runner/runner-fleet-check.py	0755
 /home/tykj/bin/runner_hw_report.py	WS04	85538e12fd5291eb3ccd22295e756a6951e5a21e31f9d0d00c637be17e03b56c	ops/runner/runner_hw_report.py	0755
 #   topems-lane-reconcile.service 的 WS04 现役 + WS09 standby 两行。改这类行时留意别把另一台的分片顶掉。
 # 依据：8 台宿主 ops 脚本 + .github/workflows（ci/ci-heavy/ai-tests/e2e）sudo 调用点全量清点。
@@ -170,3 +173,16 @@ fstrim.timer.d/override.conf	all	8401e832c01940978c24fe658f31d316fe5c38658086769
 # 包装器自带 flock 与 timeout 600s，日志落 /var/lib/topems-fleet。
 runner-fleet-check.service	WS04	73fa65817d6c7fba00ebbc9e9de10a77ba40abb9aa62b454be90e3fde30d69bf	ops/runner/runner-fleet-check.service	0644
 runner-fleet-check.timer	WS04	0b9348633a1b94cb6e9b71a88b6312327ac0b47bd9390e8a6b1b22e785662732	ops/runner/runner-fleet-check.timer	0644
+# 2027-01-01 第二批收仓：宿主上被 /etc/cron.d/* 真跑、仓库里没有源的 8 个脚本。
+# 事实（8 台 cron 引用实测）：prefetch-actions-archive 八台都跑；clean-runner-work 在 WS03/04/07/09/10；
+# 其余 6 个由 WS04 的 cron 驱动（disk-watch 另在 WS03、WS07）。均为 root:root 0755。
+# 收仓为逐字节 cp -a；两处必拦告警就地最小修：disk-roll 的 SC2046×2 + SC2038（补引号/-print0），
+# clean-runner-work 的 SC2259（管道 body 被 heredoc 抢 stdin → 改走 BODY 环境变量，原先永远走 2=未知分支）。
+/usr/local/sbin/clean-runner-work.sh	WS03,WS04,WS07,WS09,WS10	66e77d51a5faa5352cdd6ff658a5366330f378aed4fa74b47dd205fa6497eb97	ops/runner/clean-runner-work.sh	0755
+/usr/local/sbin/prefetch-actions-archive.sh	all	004c2d0d142ea992a5a7b555e2e621fcaaaab765e8d9979f04402b60684d4d13	ops/runner/prefetch-actions-archive.sh	0755
+/usr/local/bin/topems-disk-roll.sh	WS04	a8fa1314bbb8e29f940e69c6be581d329e966b5561637e8eba631838e67dc04c	ops/runner/topems-disk-roll.sh	0755
+/usr/local/bin/topems-disk-watch.sh	WS03,WS04,WS07	cfdffa45468ed241b111d9350c6ee32bf82cb3c4fcfd288c8bc38487b1d1e1eb	ops/runner/topems-disk-watch.sh	0755
+/usr/local/bin/topems-label-census.sh	WS04	db08fb8e95c06131aaf70d5bbbf2636c6f76b25bb0d7919ae7c73791aa1db05a	ops/runner/topems-label-census.sh	0755
+/usr/local/bin/topems-label-drift.sh	WS04	0054a4bafbd7e96c4b1838f68d2755d173c5d29102cb49c64d1c8ebd41f9cd44	ops/runner/topems-label-drift.sh	0755
+/usr/local/bin/topems-target-guard.sh	WS04	773857e74c94d93edc2fae9f643c2ef30ab15791c1fcfce415c3a8f3063f4ec4	ops/runner/topems-target-guard.sh	0755
+/usr/local/bin/topems-timesync.sh	WS04	38fef9ad4a0400f9edbe70d3dd33b089aac431653f50fb21f60c9b738a1c961a	ops/runner/topems-timesync.sh	0755
