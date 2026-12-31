@@ -165,7 +165,7 @@ export const usePluginStore = create<PluginState>()(
 
         try {
           set({ loading: true, error: null });
-          const health = await checkAllPluginsHealth();
+          const health = await checkAllPluginsHealth({ force });
           set({ healthStatus: health });
           set((state) => ({
             lastFetchTime: { ...state.lastFetchTime, health: now },
