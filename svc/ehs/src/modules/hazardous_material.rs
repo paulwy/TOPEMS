@@ -3100,6 +3100,7 @@ pub async fn get_material_alias(
     security(("BearerAuth" = ["ehs:read"])),
     path = "/api/ehs/hazardous-materials/inventory/{id}",
     tag = "ehs",
+    request_body = UpdateMaterialRequest,
     responses((status = 200, description = "OK"))
 )]
 #[allow(dead_code)]

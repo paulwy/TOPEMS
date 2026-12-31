@@ -150,8 +150,16 @@ ci_load() {
   else
     CI_SOURCE="api"
     # 查询失败必须与「真的没有 check-run」区分开：前者是状态未知，不能当成 empty 继续走本地门禁
+    #
+    # [2026-12-31] 取时间戳的优先级必须是 started_at 优先于 created_at：
+    # `GET /commits/<sha>/check-runs` 在真实响应里**不含 `created_at` 字段**
+    # （实测 61 条 check-run 全为 null，只有 started_at / completed_at），
+    # 原来只取 created_at 导致 CI_AGE_MIN 恒为 -1，`--allow-local-gates` 永远
+    # 报「该 head 没有任何 check-run 时间戳」而拒绝 —— 本地替代通道事实上已失效。
+    # started_at 语义上更贴「这条检查从什么时候开始等」：排队中的 job started_at
+    # 是它入队时间，等于「已经卡了多久」，正是 60 分钟门槛要衡量的东西。
     if ! CI_JSON=$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" \
-      --jq '[.check_runs[] | {id:(.id // null), name:.name, status:.status, conclusion:(.conclusion // ""), created_at:(.created_at // null)}]' 2>/dev/null); then
+      --jq '[.check_runs[] | {id:(.id // null), name:.name, status:.status, conclusion:(.conclusion // ""), created_at:(.started_at // .created_at // .completed_at // null)}]' 2>/dev/null); then
       CI_STATE="error"
       CI_SOURCE="api-error"
       return 0

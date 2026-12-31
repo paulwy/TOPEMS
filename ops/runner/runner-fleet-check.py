@@ -55,6 +55,42 @@ HOST_FALLBACK = {
     "WS09": ["admin@192.168.130.3"],
     "WS10": ["admin@192.168.130.4"],
 }
+
+
+# 130 段地址的唯一事实源（2026-12-30 #2593 起）：/etc/topems/host-ip.tsv。
+# 130 段由 DHCP 分配、会漂：2026-12-31 实测 WS10 已由 .4 漂到 .16，写死地址会让巡检
+# 把它判成 UNREACH（假红），而主人在池里是 14 条 lane 全 online。表缺失/读不到时
+# 退回上面的常量，保证脚本在没有该文件的机器上仍能跑。
+HOST_IP_TSV = "/etc/topems/host-ip.tsv"
+
+
+def _load_host_map(path=HOST_IP_TSV):
+    """读 host-ip.tsv -> {宿主机名: 130 段地址}；文件不存在或无有效行时返回 {}。"""
+    m = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                if not line.strip() or line.lstrip().startswith("#"):
+                    continue
+                cols = line.rstrip("\n").split("\t")
+                if len(cols) < 2:
+                    continue
+                host, ip = cols[0].strip(), cols[1].strip()
+                if host.startswith("WS") and ip.count(".") == 3:
+                    m[host] = ip
+    except OSError:
+        pass
+    return m
+
+
+_IPMAP = _load_host_map()
+if _IPMAP:
+    HOST_FALLBACK = dict(HOST_FALLBACK)
+    for _h in list(HOST_FALLBACK):
+        if _h in _IPMAP:
+            HOST_FALLBACK[_h] = ["admin@" + _IPMAP[_h]]
+
+
 # WS01/WS06/WS08/WS09 的裸 wsl.exe 在它们的默认 shell 里不可用，统一走 pspw 通道
 # （wsl.exe 全路径 + stdin）。通道内是「公钥优先、口令回落」：2026-12-29 起这四台授权面
 # 都含 ws-pool，常态走公钥，只有钥匙失效才 sshpass。WS03/WS07 走 wsl 通道。
@@ -645,22 +681,46 @@ def check_checkout(env):
            "GitHub 侧近 %d 分钟 checkout 失败 %d 个（%s）" % (CO_WINDOW_MIN, total, detail)
 
 
-COMPACT_LOCK_HOSTS = {"WS07": ("admin@192.168.100.107", r"C:\ProgramData\RunnerMonitor\compact.lock")}
+# 正在做 WSL vhdx compact 的宿主：只登记 lock 文件路径，SSH 目标地址运行时按宿主名解析，
+# 不再硬编码 100 段（#2600 CR：130 段 DHCP 漂移后写死地址会让守卫连不上、except 吞掉恒 None）。
+COMPACT_LOCK = {"WS07": r"C:\ProgramData\RunnerMonitor\compact.lock"}
+# compact 守卫的兜底目标（HOST_FALLBACK / HOSTS 都缺失时才用）
+_COMPACT_FALLBACK_TGT = "admin@192.168.100.107"
+
+
+def _compact_target(nm):
+    """解析 compact 守卫的 SSH 目标：HOST_FALLBACK（已优先取 host-ip.tsv 的 _IPMAP）优先，
+    其次 HOSTS 登记的目标，最后退回常量兜底。"""
+    fb = HOST_FALLBACK.get(nm)
+    if fb:
+        return fb[0]
+    for _hn, _kind, _distro, target in HOSTS:
+        if _hn == nm and target:
+            return target
+    return _COMPACT_FALLBACK_TGT
 
 
 def _compacting():
-    """返回正在压缩虚拟盘的宿主名，或 None。避免巡检把 WSL 拉起来打断 diskpart compact。"""
-    for nm, (tgt, lk) in COMPACT_LOCK_HOSTS.items():
+    """返回 (正在 compact 的宿主名, 探测备注列表)。
+    守卫探测失败（连不上/异常/非零退出）不再静默吞掉：备注透出，避免保护层失效被当成"无 compact"。
+    """
+    notes = []
+    for nm, lk in COMPACT_LOCK.items():
+        tgt = _compact_target(nm)
         try:
             r = subprocess.run(["ssh", "-i", "/home/tykj/.ssh/id_ws_pool", "-o",
                                 "StrictHostKeyChecking=no", "-o", "BatchMode=yes",
                                 "-o", "ConnectTimeout=10", tgt, "cmd /c if exist %s echo LOCK" % lk],
                                capture_output=True, text=True, timeout=40)
             if "LOCK" in (r.stdout or ""):
-                return nm
-        except Exception:
-            pass
-    return None
+                return nm, notes
+            if r.returncode != 0:
+                notes.append("%s compact 守卫探测返回非零（rc=%s，目标 %s）：未确认为空闲，留意勿打断 compact"
+                             % (nm, r.returncode, tgt))
+        except Exception as e:
+            notes.append("%s compact 守卫探测失败（目标 %s，%s）：保护层本轮未生效，勿误拉起其 WSL"
+                         % (nm, tgt, e))
+    return None, notes
 
 
 def main():
@@ -670,11 +730,12 @@ def main():
     do_fix = False
     if _fix_req:
         print("（只读模式：--fix 已禁用，仅采集与报告，不修改任何 runner）")
-    _busy_host = _compacting()
+    rows, problems, notes, mentions, scc = [], [], [], [], {}
+    _busy_host, _compact_notes = _compacting()
     if _busy_host:
         print("%s 正在压缩虚拟盘（compact.lock 存在），本轮跳过巡检，避免拉起 WSL 打断 diskpart。" % _busy_host)
         return 0
-    rows, problems, notes, mentions, scc = [], [], [], [], {}
+    notes.extend(_compact_notes)
     scc_cap = {}
     sch = {}
     wks, cpu1, cpu2, cpu3, cpu4 = {}, {}, {}, {}, {}
