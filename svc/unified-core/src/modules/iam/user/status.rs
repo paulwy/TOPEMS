@@ -455,9 +455,20 @@ pub async fn change_password(
 /// - 租户管理员（`tenant:iam:user:write`）：只能重置本租户 `active` 成员；
 /// - 目标为超级管理员时一律 403（`check_user_target`）。
 ///
-/// 重置后强制该账号下次登录改密（`must_change_password = TRUE`），并吊销其会话
-/// 与刷新令牌，避免旧口令还在的会话继续可用。临时口令由调用方给出，不在
-/// 日志与审计里落明文（`record_audit_log` 本身也会脱敏）。
+/// 重置后强制该账号下次登录改密（`must_change_password = TRUE`），并吊销会话与刷新令牌。
+///
+/// **吊销范围按调用方作用域，不是全账号级**（此前注释写成「吊销其会话与刷新令牌」属于
+/// 与实现相反的承诺，已按实现改口）：
+/// - 平台管理员（`IamScope::Platform`，`tenant_filter = None`）：吊销该账号**全部**会话与
+///   刷新令牌；
+/// - 租户管理员（`IamScope::Tenant`）：只吊销**本租户**的会话与刷新令牌，同账号在其他租户
+///   的登录态不受影响，按各自有效期自然过期。
+///
+/// 因为 `iam.users.password_hash` 是全局一行，租户级重置后其他租户手里的旧 refresh token
+/// 在自然过期前仍能换出新 access token —— 这是已知缺口，「口令变更即全账号吊销会话」需要
+/// 单独立项（涉及跨租户 RLS 写路径），本端点先用响应里的 `revoked_scope` 把范围告知前端。
+///
+/// 临时口令由调用方给出，不在日志与审计里落明文（`record_audit_log` 本身也会脱敏）。
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["admin:iam:write", "tenant:iam:user:write"])),
@@ -621,7 +632,9 @@ pub async fn reset_user_password(
         return tenant_scope::not_found_detail("用户不存在");
     }
 
-    // 吊销会话与刷新令牌：旧口令对应的登录态立即失效，前台按 30s TTL 收敛缓存。
+    // 吊销会话与刷新令牌：**仅当前作用域内**（平台=全部；租户=本租户），
+    // 旧口令对应的登录态失效，前台按 30s TTL 收敛缓存。其他租户的登录态按各自有效期
+    // 自然过期，范围由响应里的 `revoked_scope` 告知前端（见 handler doc）。
     let revoked_sessions = match sqlx::query(
         "UPDATE public.core_sessions SET deleted_at = NOW() \
          WHERE user_id = $1 AND deleted_at IS NULL \
@@ -684,14 +697,26 @@ pub async fn reset_user_password(
         );
     }
 
+    // 吊销范围随作用域：平台管理员是全账号，租户管理员只有本租户。
+    let revoked_scope = if tenant_filter.is_none() {
+        "platform"
+    } else {
+        "tenant"
+    };
+
     let response_body = serde_json::json!({
         "success": true,
-        "message": "已重置密码，该账号下次登录需修改口令",
+        "message": if revoked_scope == "platform" {
+            "已重置密码，该账号下次登录需修改口令，全部会话已吊销"
+        } else {
+            "已重置密码，该账号下次登录需修改口令，本租户会话已吊销（其他租户会话按有效期自然过期）"
+        },
         "data": {
             "user_id": user_id.to_string(),
             "must_change_password": true,
             "revoked_sessions": revoked_sessions,
             "revoked_refresh_tokens": revoked_refresh,
+            "revoked_scope": revoked_scope,
         },
         "code": 200
     });
