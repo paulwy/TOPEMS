@@ -20,7 +20,7 @@
 #                `gh pr checks` 把它显示成 fail；据此判红会让同一 sha 永久卡在「已判不合入」）
 #   - green     全部完成且绿，且 required context（默认 ci-fast + Heavy Verdict，可被 TOPEMS_REQUIRED_CONTEXTS 覆盖）
 #               真的跑过并成功 → 放行
-#   - infra-red 全绿，但 required context（默认 ci-fast）上挂着 title=infra-red 的注解：
+#   - infra-red 全绿，但 required context（默认 ci-fast + Heavy Verdict · 长跑汇总）上挂着 title=infra-red 的注解：
 #              那是「因基础设施故障放行、门禁在本 commit 上没有结论」的自述。绿 ≠ 跑过，
 #              按未判定处理（#2043 / #2066）。
 #   - incomplete 无失败、无未完成，但缺 required context（最常见：ci.yml 因 paths 过滤没触发，
@@ -109,11 +109,12 @@ required_contexts() {
     prot=$(ruleset_required_contexts || true)
   fi
   if [[ -z "$prot" ]]; then
-    # 回落清单：读不到 ruleset（无网/无权限/topmap163 读 rulesets 403 等）时用，**刻意严于平台现值**。
-    # 2026-12-31 实测 ruleset `main-protect`(28758341) 的 required 只有 `ci-fast` 一条；
-    # 但要记住 2026-12-27 #2273 的教训——脚本比平台**宽**时，闸门通过之后仍会被合并 API
-    # 以 `the base branch policy prohibits the merge` 拒掉。所以宁严勿宽：落两条，
-    # 需要按平台现值放行时显式 `TOPEMS_REQUIRED_CONTEXTS=ci-fast`。
+    # 回落清单：读不到 ruleset（无网/无权限/topmap163 读 rulesets 403 等）时用。
+    # 现值与平台一致：2026-12-31 起 ruleset `main-protect`(28758341) 的 required 是这两条
+    # （同日把 `Heavy Verdict · 长跑汇总` 设回 required，此前 12-30~12-31 只有 `ci-fast`）。
+    # 记住 2026-12-27 #2273 的教训：脚本比平台**宽**时，闸门过了仍会被合并 API 以
+    # `the base branch policy prohibits the merge` 拒。平台若再变，以 ruleset 实读为准，
+    # 本清单只做无网兜底；要临时按别的集合判，用 `TOPEMS_REQUIRED_CONTEXTS`。
     printf '%s\n' "ci-fast" "Heavy Verdict · 长跑汇总"
   else
     printf '%s\n' "$prot"
@@ -415,12 +416,12 @@ if [[ "$SELFTEST" -eq 1 ]]; then
   unset TOPEMS_REQUIRED_CONTEXTS
   st_dflt=$(REPO=fixture required_contexts | paste -sd, -)
   if [[ "$st_dflt" == "ci-fast,Heavy Verdict · 长跑汇总" ]]; then
-    printf '  ✓ %-28s → %s\n' "回落清单刻意从严（平台现值 1 条）" "$st_dflt"
+    printf '  ✓ %-28s → %s\n' "回落清单两条（与平台现值一致）" "$st_dflt"
   else
-    printf '  ✗ %-28s → %s（期望 ci-fast,Heavy Verdict · 长跑汇总）\n' "回落清单刻意从严（平台现值 1 条）" "$st_dflt"; ST_FAIL=1
+    printf '  ✗ %-28s → %s（期望 ci-fast,Heavy Verdict · 长跑汇总）\n' "回落清单两条（与平台现值一致）" "$st_dflt"; ST_FAIL=1
   fi
-  # legacy 保护 2026-12-30 起 404，必过集合只来自 ruleset；回落清单刻意两条，
-  # 因此「全绿但缺 Heavy Verdict」必须判 incomplete（脚本不许比平台宽，#2273）。
+  # legacy 保护 2026-12-30 起 404，必过集合只来自 ruleset（现值两条）；
+  # 「全绿但缺 Heavy Verdict」必须判 incomplete（脚本不许比平台宽，#2273）。
   TOPEMS_REQUIRED_CONTEXTS="ci-fast,Heavy Verdict · 长跑汇总"
   st_case "全绿但缺 Heavy Verdict" incomplete \
     '[{"name":"ci-fast","status":"completed","conclusion":"success"},{"name":"E2E","status":"completed","conclusion":"skipped"}]' \
