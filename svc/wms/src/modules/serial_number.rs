@@ -57,7 +57,7 @@ where
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["wms:serial_number:read"])),
+    security(("BearerAuth" = ["wms:serial:read"])),
     path = "/api/wms/serial-numbers",
     tag = "wms",
     responses((status = 200, description = "OK"))
@@ -213,7 +213,7 @@ async fn missing_warehouses(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["wms:serial_number:create"])),
+    security(("BearerAuth" = ["wms:serial:read"])),
     path = "/api/wms/serial-numbers",
     tag = "wms",
     responses(
@@ -323,7 +323,7 @@ pub async fn create_serial_number(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["wms:serial_number:create"])),
+    security(("BearerAuth" = ["wms:serial:read"])),
     path = "/api/wms/serial-numbers/bulk",
     tag = "wms",
     responses(
@@ -469,7 +469,7 @@ pub async fn bulk_create_serial_numbers(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["wms:serial_number:read"])),
+    security(("BearerAuth" = ["wms:serial:read"])),
     path = "/api/wms/serial-numbers/{id}",
     tag = "wms",
     responses((status = 200, description = "OK"))
@@ -522,8 +522,8 @@ pub async fn get_serial_number(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["wms:serial_number:read"])),
-    path = "/serial-numbers/by-serial/{serial_no}",
+    security(("BearerAuth" = ["wms:serial:read"])),
+    path = "/api/wms/serial-numbers/by-serial/{serial_no}",
     tag = "serial_number",
     operation_id = "get_by_serial_no",
     responses(
@@ -571,8 +571,8 @@ pub async fn get_by_serial_no(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["wms:serial_number:read"])),
-    path = "/serial-numbers/by-batch/{batch_no}",
+    security(("BearerAuth" = ["wms:read"])),
+    path = "/api/wms/serial-numbers/by-batch/{batch_no}",
     tag = "serial_number",
     operation_id = "get_by_batch",
     responses(
@@ -619,7 +619,7 @@ pub async fn get_by_batch(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["wms:serial_number:update"])),
+    security(("BearerAuth" = ["wms:serial:read"])),
     path = "/api/wms/serial-numbers/{id}",
     tag = "wms",
     responses(
@@ -788,7 +788,7 @@ pub async fn update_serial_number(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["wms:serial_number:delete"])),
+    security(("BearerAuth" = ["wms:serial:read"])),
     path = "/api/wms/serial-numbers/{id}",
     tag = "wms",
     responses(
@@ -857,7 +857,7 @@ pub async fn delete_serial_number(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["wms:serial_number:read"])),
+    security(("BearerAuth" = ["wms:serial:read"])),
     path = "/api/wms/serial-numbers/statistics",
     tag = "wms",
     responses((status = 200, description = "OK"))
@@ -938,7 +938,7 @@ pub async fn get_serial_number_statistics(
     // 本服务权限粒度只有 wms:read / wms:write（见 shared/permission.rs 的映射），
     // 此前注解写 wms:transfer:write 在权限表里根本不存在，与真实校验口径不一致。
     security(("BearerAuth" = ["wms:write"])),
-    path = "/serial-numbers/{id}/transfer-location",
+    path = "/api/wms/serial-numbers/{id}/transfer-location",
     tag = "serial_number",
     operation_id = "transfer_location",
     request_body = TransferLocationRequest,
@@ -1077,7 +1077,7 @@ pub async fn transfer_location(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/serial-numbers/{id}/trace",
+    path = "/api/wms/serial-numbers/{id}/trace",
     tag = "serial_number",
     operation_id = "get_trace",
     responses(

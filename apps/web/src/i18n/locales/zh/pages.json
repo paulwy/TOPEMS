@@ -2567,6 +2567,73 @@
       "retry": "重试",
       "error_load": "报表加载失败",
       "module_unclassified": "未归类"
+    },
+    "aps_simulate_page": {
+      "button": "排程模拟",
+      "title": "APS 排程试算",
+      "description": "选择订单并可选覆盖优先级，按当前策略预演排程结果：只计算、不写库。",
+      "orders_title": "待排程订单（已选 {{selected}} / {{total}}）",
+      "orders_hint": "口径：pending + released",
+      "field": {
+        "scenario": "场景名称",
+        "strategy": "排程策略",
+        "start_time": "排程起始时间"
+      },
+      "strategy": {
+        "forward": "前向排程",
+        "backward": "后向排程",
+        "bidirectional": "双向排程",
+        "bottleneck_driven": "瓶颈驱动"
+      },
+      "col": {
+        "select_all": "全选订单",
+        "order_no": "订单号",
+        "product": "产品",
+        "quantity": "数量",
+        "due": "计划交期",
+        "priority_override": "试算优先级",
+        "station": "工位",
+        "planned_start": "计划开始",
+        "planned_end": "计划结束",
+        "priority": "优先级",
+        "risk": "风险"
+      },
+      "priority": {
+        "inherit": "按库内",
+        "low": "低",
+        "normal": "普通",
+        "high": "高",
+        "urgent": "加急"
+      },
+      "risk": {
+        "low": "低风险",
+        "medium": "中风险",
+        "high": "高风险",
+        "critical": "严重风险"
+      },
+      "result": {
+        "title": "试算结果：{{scenario}}",
+        "makespan": "总完工 {{value}}",
+        "on_time_rate": "准时率 {{value}}%",
+        "scheduled": "已排 {{scheduled}} / 未排 {{unscheduled}}",
+        "tardy": "延期 {{count}} 单",
+        "warnings": "引擎告警 {{count}} 条",
+        "utilization": "工位占用"
+      },
+      "action": {
+        "run": "运行试算",
+        "close": "关闭"
+      },
+      "message": {
+        "load_fail": "待排程订单加载失败",
+        "empty_orders": "没有 pending/released 状态的生产订单，无法试算",
+        "select_required_title": "请先选择订单",
+        "select_required_body": "试算至少需要选择一张生产订单",
+        "running": "正在试算…",
+        "run_fail_title": "试算失败",
+        "run_fail_default": "试算失败，请稍后重试"
+      },
+      "default_scenario": "试算"
     }
   },
   "pages.database_management_page.k7": "加载数据表失败",

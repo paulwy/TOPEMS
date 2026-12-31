@@ -37,7 +37,6 @@ export type SuggestionStatus = 'draft' | 'active' | 'confirmed';
 type RuleType = 'reorder_point' | 'safety_stock' | 'eoq' | 'periodic';
 /** 与后端 wms.replenishment_orders.status DB_VALUES 对齐：pending / confirmed / completed */
 export type OrderStatus = 'pending' | 'confirmed' | 'completed';
-type OrderType = 'purchase' | 'transfer' | 'production';
 
 /**
  * 与后端 GET /wms/smart-replenishment/suggestions 的返回体逐字段对齐
@@ -104,55 +103,61 @@ interface ReplenishmentRule {
   updated_at: string;
 }
 
+/**
+ * 与后端 /wms/smart-replenishment/orders 的返回体逐字段对齐
+ * （见 svc/wms/src/modules/smart_replenishment/orders.rs::order_row_to_json）。
+ *
+ * `wms.replenishment_orders` 只有 warehouse_id / warehouse_name / status /
+ * total_quantity / total_amount 这几列：原来的 order_no、order_type、supplier_*、
+ * expected_date、notes、created_by、confirmed_at、completed_at、total_items 后端全部不返回，
+ * 其中 order_no 连名字都不对（后端是 order_number），列表里订单号一列永远是空。
+ */
 export interface ReplenishmentOrder {
   id: string;
-  order_no: string;
-  order_type: OrderType;
+  order_number?: string;
   status: OrderStatus;
-  warehouse_id: string;
-  warehouse_name: string;
-  supplier_id?: string;
-  supplier_name?: string;
-  expected_date?: string;
-  total_items: number;
-  total_quantity: number;
-  notes?: string;
-  created_by?: string;
-  confirmed_at?: string;
-  completed_at?: string;
-  created_at: string;
-  updated_at: string;
+  warehouse_id?: string;
+  warehouse_name?: string;
+  total_quantity?: number;
+  total_amount?: number;
+  created_at?: string;
+  updated_at?: string;
 }
 
+/** 与后端 GET /wms/smart-replenishment/orders/{id}/items 对齐 */
 export interface ReplenishmentOrderItem {
   id: string;
-  order_id: string;
-  material_id: string;
-  material_code: string;
-  material_name: string;
-  quantity: number;
+  order_id?: string;
+  line_number?: number;
+  sku?: string;
+  material_name?: string;
+  specification?: string;
+  unit?: string;
+  quantity?: number;
   unit_price?: number;
-  total_price?: number;
-  suggested_supplier?: string;
-  remarks?: string;
+  total_amount?: number;
   status?: 'pending' | 'confirmed' | 'completed';
+  created_at?: string;
+  updated_at?: string;
 }
 
+// 与 GET /smart-replenishment/safety-stock 的真实响应字段对齐：
+// 后端没有 material_id / avg_demand / service_level / last_calculated_at，
+// 多出来的是 specification / safety_factor / consumption_days。
 interface SafetyStock {
   id: string;
-  material_id: string;
+  warehouse_id?: string | null;
+  warehouse_name?: string | null;
   material_code: string;
   material_name: string;
-  warehouse_id: string;
-  warehouse_name: string;
+  specification?: string | null;
   safety_stock: number;
   reorder_point: number;
-  max_stock?: number;
-  avg_demand?: number;
-  lead_time_days?: number;
-  service_level?: number;
-  last_calculated_at?: string;
-  created_at: string;
+  max_stock?: number | null;
+  safety_factor?: number | null;
+  lead_time_days?: number | null;
+  consumption_days?: number | null;
+  created_at?: string;
   updated_at: string;
 }
 
@@ -255,40 +260,50 @@ interface ConfirmSuggestionRequest {
   remarks?: string;
 }
 
+/**
+ * 与后端 CreateOrderRequest 对齐。
+ *
+ * 表里没有 order_type / supplier_* / expected_date / notes / priority / remarks 这些列，
+ * 原来传了也全被丢弃；total_quantity / total_amount 由服务端按明细汇总，客户端不必传。
+ */
 export interface CreateReplenishmentOrderRequest {
-  order_type: OrderType;
-  warehouse_id: string;
-  supplier_id?: string;
-  expected_date?: string;
-  notes?: string;
+  warehouse_id?: string;
+  warehouse_name?: string;
   items: Array<{
-    material_id: string;
-    material_code: string;
+    sku: string;
     material_name: string;
+    specification?: string;
+    unit: string;
     quantity: number;
     unit_price?: number;
   }>;
 }
 
+/** 与后端 UpdateOrderRequest 对齐：只能改仓库归属，状态只能走确认/完成接口 */
 interface UpdateReplenishmentOrderRequest {
+  warehouse_id?: string;
+  warehouse_name?: string;
   status?: OrderStatus;
-  supplier_id?: string;
-  expected_date?: string;
-  notes?: string;
 }
 
+// 单条更新：字段全部可选，显式 null = 清空该列，缺省 = 保持不变。
 export interface UpdateSafetyStockRequest {
-  safety_stock: number;
-  reorder_point: number;
-  max_stock?: number;
+  safety_stock?: number | null;
+  reorder_point?: number | null;
+  max_stock?: number | null;
+  safety_factor?: number | null;
+  lead_time_days?: number | null;
+  consumption_days?: number | null;
 }
 
+// 批量更新：后端同时支持 `{updates:[…]}` 与 `{ids:[…], …字段}`，
+// 前端用 updates（每行可以填不同的值）。
 interface BatchUpdateSafetyStockRequest {
   updates: Array<{
     id: string;
-    safety_stock: number;
-    reorder_point: number;
-    max_stock?: number;
+    safety_stock?: number | null;
+    reorder_point?: number | null;
+    max_stock?: number | null;
   }>;
 }
 
@@ -368,7 +383,8 @@ export const advancedReplenishmentApi = {
     page?: number;
     page_size?: number;
     status?: OrderStatus;
-    order_type?: OrderType;
+    /** 后端按 order_number 模糊匹配 */
+    search?: string;
     warehouse_id?: string;
   }): Promise<ApiResponse<OrderListResponse>> => {
     return apiClient.wms.get('/smart-replenishment/orders', { params });

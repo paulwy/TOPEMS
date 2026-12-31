@@ -135,6 +135,7 @@ pub struct ListFeedbackParams {
     post,
     security(("BearerAuth" = ["ticket:feedback_compat:write"])),
     path = "/api/ticket/feedbacks",
+    request_body = CreateFeedbackRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -398,6 +399,7 @@ pub async fn list_feedbacks(
     put,
     security(("BearerAuth" = ["ticket:read"])),
     path = "/feedbacks/{id}",
+    request_body = ResponseFeedbackRequest,
     params(("id" = String, Path, description = "id")),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),

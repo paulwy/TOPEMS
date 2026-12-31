@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 use super::models::*;
 use crate::modules::iam::auth::validate_password_strength;
+use crate::modules::tenant::quota::{ensure_user_quota, quota_exceeded_message, UserQuotaError};
 use crate::{AppState, CoreResponse};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
@@ -1806,6 +1807,27 @@ pub async fn invite_member(
             );
         }
     };
+
+    // 配额强制：邀请即预占名额（尚未接受邀请的成员也计入占用），超限直接拒绝，
+    // 否则可以靠无限发邀请把配额绕过去。
+    match ensure_user_quota(&mut scope, tenant_id).await {
+        Ok(()) => {}
+        Err(UserQuotaError::Exceeded { limit, used }) => {
+            let _ = scope.rollback().await;
+            return core_err(
+                axum::http::StatusCode::CONFLICT,
+                &quota_exceeded_message(limit, used),
+            );
+        }
+        Err(UserQuotaError::Db(e)) => {
+            let _ = scope.rollback().await;
+            tracing::error!("[Tenant] 校验用户配额失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "校验租户用户配额失败",
+            );
+        }
+    }
 
     let result = sqlx::query(
         r#"

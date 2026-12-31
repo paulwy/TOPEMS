@@ -227,7 +227,7 @@ pub async fn list_cycle_count_configs(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:inventory_cycle:write"])),
-    path = "/cycle-counts",
+    path = "/api/wms/cycle-counts",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -382,7 +382,7 @@ pub async fn create_cycle_count_config(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:inventory_cycle:read"])),
-    path = "/cycle-counts/{id}",
+    path = "/api/wms/cycle-counts/{id}",
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -443,7 +443,7 @@ pub async fn get_cycle_count_config(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["wms:inventory_cycle:write"])),
-    path = "/cycle-counts/{id}",
+    path = "/api/wms/cycle-counts/{id}",
     params(
         ("id" = String, Path, description = "盘点配置 ID")
     ),
@@ -665,7 +665,7 @@ pub async fn update_cycle_count_config(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["wms:inventory_cycle:write"])),
-    path = "/cycle-counts/{id}",
+    path = "/api/wms/cycle-counts/{id}",
     params(
         ("id" = String, Path, description = "盘点配置 ID")
     ),
@@ -765,7 +765,7 @@ pub async fn delete_cycle_count_config(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:inventory_cycle:write"])),
-    path = "/cycle-counts/{id}/generate",
+    path = "/api/wms/cycle-counts/{id}/generate",
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -987,7 +987,7 @@ pub async fn generate_cycle_count(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:inventory_cycle:write"])),
-    path = "/cycle-counts/generate-all",
+    path = "/api/wms/cycle-counts/generate-all",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")

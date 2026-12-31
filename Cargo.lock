@@ -5981,6 +5981,7 @@ dependencies = [
  "futures-util",
  "lazy_static",
  "rand 0.10.1",
+ "rust_decimal",
  "serde",
  "serde_json",
  "sqlx",

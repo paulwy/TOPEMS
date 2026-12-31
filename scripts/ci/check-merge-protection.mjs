@@ -7,18 +7,17 @@
  *   - admin 身份可以直接 `gh pr merge --admin` 跳过红 check；
  *   - 绕过之后没人发现，直到 main 连红两轮。
  *
- * 现状（2026-12-26）：main 的约束**已从 legacy branch protection 迁到 ruleset
- * `main-protect`**（id 28758341）。legacy 接口 `branches/main/protection` 对非 admin
- * 恒 404，老版本脚本因此长期 SKIP，把「没核对上」当成空气；更糟的是该 ruleset 此前
- * **一条 required_status_checks 都没有**——ci-fast 红不红与合并完全脱钩（本 PR 前置
- * 已在仓库设置侧补上 ci-fast）。本版改读 ruleset，并把两套形态归一化后判同一组判据：
- *   - ruleset：`GET /repos/{owner}/{repo}/rulesets/{id}`，**非 admin 也能读**，
- *     所以这条约定终于可以进 CI，不再只有 admin 本地才能核对；
+ * 现状（2026-12-31）：main 的约束**只有 ruleset `main-protect`（id 28758341）**——
+ * 2026-12-30 经典分支保护整体迁入 ruleset 后，`branches/main/protection` 对谁都 404，
+ * 老版本脚本因此长期 SKIP，把「没核对上」当成空气；更早还有过该 ruleset
+ * **一条 required_status_checks 都没有**的阶段（ci-fast 红不红与合并完全脱钩）。
+ * 本脚本读 ruleset（非 admin 也能读，所以这条约定可以进 CI），两套形态归一化后判同一组判据：
+ *   - ruleset：`GET /repos/{owner}/{repo}/rulesets/{id}`；
  *   - legacy protection：保留 `--legacy`，只在回滚时用。
  *
- * 必过集合有**两处来源**（2026-12-27 实测）：ruleset 只有 `ci-fast`，legacy protection 还有
- * `Heavy Verdict · 长跑汇总`，GitHub 对两处同时生效，effective = 并集。所以「ruleset 全过就能合」
- * 不成立；本脚本默认只核对 ruleset（非 admin 可读），admin 需另外跑 `--legacy` 对账。
+ * 必过集合**只有 ruleset 一处来源**（2026-12-30 经典保护移除后 `branches/main/protection` 恒 404）。
+ * 现值两条：`ci-fast` + `Heavy Verdict · 长跑汇总`（后者 2026-12-31 重新设回 required；
+ * 12-30~12-31 曾只有 `ci-fast`，那段窗口重活红不拦合并）。`--legacy` 只留作回滚核对。
  *
  * 用法：
  *   node scripts/ci/check-merge-protection.mjs                 # 读 GitHub 实际设置（默认 ruleset）

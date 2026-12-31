@@ -10,9 +10,7 @@ import { useNotificationStore, useAuthStore } from '@/store';
 vi.mock('@/api/qms', () => ({
   useQmsMock: () => ({ data: {}, mockEnabled: false, refresh: () => {} }),
   qmsApi: {
-    dashboard: {
-      getStatistics: vi.fn().mockResolvedValue({ data: {} }),
-    },
+    dashboard: {},
     getQualityOverview: vi.fn().mockResolvedValue({ data: {} }),
     listChecks: vi.fn().mockResolvedValue({ data: [] }),
     qualityControl: {

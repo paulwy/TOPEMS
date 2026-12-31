@@ -41,12 +41,12 @@ async fn setup_schema(pool: &sqlx::PgPool) {
             "id UUID PRIMARY KEY, created_at TIMESTAMPTZ DEFAULT NOW(), tenant_id UUID, deleted_at TIMESTAMPTZ",
         ),
         (
-            "alerts",
+            "inventory_alert_records",
             "id UUID PRIMARY KEY, status VARCHAR(20), severity VARCHAR(20), tenant_id UUID, deleted_at TIMESTAMPTZ",
         ),
         (
             "locations",
-            "id UUID PRIMARY KEY, status VARCHAR(20), tenant_id UUID, deleted_at TIMESTAMPTZ",
+            "id UUID PRIMARY KEY, status VARCHAR(20), current_quantity NUMERIC(15,2) DEFAULT 0, is_active BOOLEAN DEFAULT TRUE, tenant_id UUID, deleted_at TIMESTAMPTZ",
         ),
     ] {
         sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -88,14 +88,14 @@ async fn dashboard_aggregates_core_metrics(pool: sqlx::PgPool) {
         .await
         .unwrap();
     sqlx::query(
-        "INSERT INTO wms.alerts (id, status, severity, tenant_id) VALUES (gen_random_uuid(), 'active', 'critical', $1), (gen_random_uuid(), 'active', 'warning', $1)",
+        "INSERT INTO wms.inventory_alert_records (id, status, severity, tenant_id) VALUES (gen_random_uuid(), 'pending', 'critical', $1), (gen_random_uuid(), 'pending', 'warning', $1)",
     )
     .bind(test_tenant())
     .execute(&pool)
     .await
     .unwrap();
     sqlx::query(
-        "INSERT INTO wms.locations (id, status, tenant_id) VALUES (gen_random_uuid(), 'occupied', $1), (gen_random_uuid(), 'empty', $1)",
+        "INSERT INTO wms.locations (id, status, current_quantity, tenant_id) VALUES (gen_random_uuid(), 'partial', 10, $1), (gen_random_uuid(), 'available', 0, $1)",
     )
     .bind(test_tenant())
     .execute(&pool)
@@ -141,7 +141,7 @@ async fn flow_trend_requires_wms_read(pool: sqlx::PgPool) {
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "CREATE TABLE IF NOT EXISTS wms.{table} (
                 id UUID PRIMARY KEY, created_at TIMESTAMPTZ DEFAULT NOW(),
-                total_items NUMERIC(15,2), warehouse_id UUID,
+                total_quantity NUMERIC(15,2), warehouse_id UUID,
                 tenant_id UUID, deleted_at TIMESTAMPTZ)"
         )))
         .execute(&pool)
@@ -180,7 +180,7 @@ async fn flow_trend_allows_wms_read(pool: sqlx::PgPool) {
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "CREATE TABLE IF NOT EXISTS wms.{table} (
                 id UUID PRIMARY KEY, created_at TIMESTAMPTZ DEFAULT NOW(),
-                total_items NUMERIC(15,2), warehouse_id UUID,
+                total_quantity NUMERIC(15,2), warehouse_id UUID,
                 tenant_id UUID, deleted_at TIMESTAMPTZ)"
         )))
         .execute(&pool)
@@ -188,14 +188,14 @@ async fn flow_trend_allows_wms_read(pool: sqlx::PgPool) {
         .unwrap();
     }
     sqlx::query(
-        "INSERT INTO wms.inbound_orders (id, total_items, tenant_id) VALUES (gen_random_uuid(), 10, $1)",
+        "INSERT INTO wms.inbound_orders (id, total_quantity, tenant_id) VALUES (gen_random_uuid(), 10, $1)",
     )
     .bind(test_tenant())
     .execute(&pool)
     .await
     .unwrap();
     sqlx::query(
-        "INSERT INTO wms.outbound_orders (id, total_items, tenant_id) VALUES (gen_random_uuid(), 4, $1)",
+        "INSERT INTO wms.outbound_orders (id, total_quantity, tenant_id) VALUES (gen_random_uuid(), 4, $1)",
     )
     .bind(test_tenant())
     .execute(&pool)
