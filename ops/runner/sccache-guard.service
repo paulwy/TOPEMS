@@ -12,4 +12,12 @@ ExecStart=/usr/local/bin/sccache-guard.sh
 # journal 每分钟一条「server 不在…已拉起」，紧接着下一分钟又是同一条——拉起→被杀，永远起不来。
 # ensure_server 只在「真长活」时才有意义，所以只对主进程发信号。
 KillMode=process
-
+# server 自身的 CPU 带宽上限（2026-01-01 新增）。
+# 本单元持有 shared server 后，它代执行的编译算力**不再计入任何 lane 的 CPUQuota**
+# （配额是逐 unit 下的，本单元此前 CPUQuotaPerSecUSec=infinity）。这是有意的：一条 lane
+# 4 核根本装不下全机六条 lane 的编译并发——WS09 就是被这条 4 核卡成「其余 lane 恒 0.00 核」。
+# 但完全放开也不妥：单条 lane 的 fan-out 能吃满 20 核，把 runner 自身的调度/保活进程挤掉。
+# 给一个宽松但有限的上限：16 核 = 六条 lane 配额之和（24 核）的 2/3，够用且留出余量。
+# 改这个值属于容量口径变更，不是修 bug —— 按 2026-12-29 拍板「扩容要基于实测排队与负载」，
+# 先看实测再动。
+CPUQuota=1600%

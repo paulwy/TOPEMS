@@ -39,7 +39,24 @@ pub const SYSTEM_EMPLOYEE_NUMBER: &str = "EMP0000";
 pub const EMPLOYEE_NUMBER_START: i64 = 1001;
 
 /// 全部合法档位码（专业 P5–P8，管理 M1–M2）。
+///
+/// **字典为权威源**：档位以 `public.core_dict_types.code = 'employee_grade'`
+/// 维护（见 [`super::grade_dict`]），本常量只作字典未播种时的兜底与工号/绩效
+/// 一类的纯规则映射，不再作为唯一的合法性判据。
 pub const GRADES: [&str; 6] = ["P5", "P6", "P7", "P8", "M1", "M2"];
+
+/// 内置档位码的默认中文名（字典缺失时的兜底展示名）。
+pub fn grade_default_name(code: &str) -> Option<&'static str> {
+    match code.trim() {
+        "P5" => Some("专业5级"),
+        "P6" => Some("专业6级"),
+        "P7" => Some("专业7级"),
+        "P8" => Some("专业8级"),
+        "M1" => Some("管理1级"),
+        "M2" => Some("管理2级"),
+        _ => None,
+    }
+}
 
 /// 岗位 `level` → 默认档位码；无 level 或越界返回 `None`。
 pub fn level_to_grade(level: Option<i32>) -> Option<&'static str> {

@@ -745,5 +745,73 @@ describe('WMS Module API Tests', () => {
         params: { warehouse_id: 'wh-001' },
       });
     });
+
+    it('confirmSuggestion should call POST /smart-replenishment/suggestions/:id', async () => {
+      const { smartReplenishmentApi } = await import('../wms/replenishment');
+      await smartReplenishmentApi.confirmSuggestion('rep-001');
+      const { apiClient } = await import('../client');
+      expect(apiClient.wms.post).toHaveBeenCalledWith(
+        '/smart-replenishment/suggestions/rep-001',
+        {}
+      );
+    });
+
+    it('confirmSuggestion should pass confirmed quantity and notes', async () => {
+      const { smartReplenishmentApi } = await import('../wms/replenishment');
+      await smartReplenishmentApi.confirmSuggestion('rep-002', {
+        confirmed_quantity: 30,
+        notes: '按建议补货',
+      });
+      const { apiClient } = await import('../client');
+      expect(apiClient.wms.post).toHaveBeenCalledWith('/smart-replenishment/suggestions/rep-002', {
+        confirmed_quantity: 30,
+        notes: '按建议补货',
+      });
+    });
+
+    it('listRules should call GET /smart-replenishment/rules with params', async () => {
+      const { smartReplenishmentApi } = await import('../wms/replenishment');
+      await smartReplenishmentApi.listRules({ page: 1, page_size: 10, enabled: true });
+      const { apiClient } = await import('../client');
+      expect(apiClient.wms.get).toHaveBeenCalledWith('/smart-replenishment/rules', {
+        params: { page: 1, page_size: 10, enabled: true },
+      });
+    });
+
+    it('createRule should call POST /smart-replenishment/rules with data', async () => {
+      const { smartReplenishmentApi } = await import('../wms/replenishment');
+      const data = { name: '安全库存规则', rule_type: 'safety_stock' as const };
+      await smartReplenishmentApi.createRule(data);
+      const { apiClient } = await import('../client');
+      expect(apiClient.wms.post).toHaveBeenCalledWith('/smart-replenishment/rules', data);
+    });
+
+    it('getRule should call GET /smart-replenishment/rules/:id', async () => {
+      const { smartReplenishmentApi } = await import('../wms/replenishment');
+      await smartReplenishmentApi.getRule('rule-001');
+      const { apiClient } = await import('../client');
+      expect(apiClient.wms.get).toHaveBeenCalledWith('/smart-replenishment/rules/rule-001');
+    });
+
+    it('updateRule should call PUT /smart-replenishment/rules/:id with data', async () => {
+      const { smartReplenishmentApi } = await import('../wms/replenishment');
+      const data = { enabled: false };
+      await smartReplenishmentApi.updateRule('rule-001', data);
+      const { apiClient } = await import('../client');
+      expect(apiClient.wms.put).toHaveBeenCalledWith('/smart-replenishment/rules/rule-001', data);
+    });
+
+    it('deleteRule should call DELETE /smart-replenishment/rules/:id', async () => {
+      const { smartReplenishmentApi } = await import('../wms/replenishment');
+      await smartReplenishmentApi.deleteRule('rule-001');
+      const { apiClient } = await import('../client');
+      expect(apiClient.wms.delete).toHaveBeenCalledWith('/smart-replenishment/rules/rule-001');
+    });
+
+    it('wmsApi 只暴露一份智能补货绑定（不再有 advancedReplenishment 重复面）', async () => {
+      const { wmsApi } = await import('../wms/index');
+      expect(Object.keys(wmsApi)).toContain('smartReplenishment');
+      expect(Object.keys(wmsApi)).not.toContain('advancedReplenishment');
+    });
   });
 });

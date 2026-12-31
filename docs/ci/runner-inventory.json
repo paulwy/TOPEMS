@@ -58,7 +58,7 @@
         "topems-ws09"
       ],
       "required": true,
-      "note": "[2026-12-27] 收到 4 条（ws09-01..04）：ci-heavy.yml 的 `runtime SQL contract` 门禁在 PR 上仍是固定 lane-1、60 分钟，收到 2 条会把所有含 rust/ci 变更的 PR 串行化（AI review 指出），故保 4 条；其余 PR 侧 lane-1 作业走 ubuntu-latest。"
+      "note": "[2026-12-27] 收到 4 条（ws09-01..04）：当时 ci-heavy.yml 的 `runtime SQL contract` 门禁在 PR 上固定 lane-1、60 分钟，收到 2 条会把所有含 rust/ci 变更的 PR 串行化，故保 4 条；其余 PR 侧 lane-1 作业走 ubuntu-latest。[2026-12-31] 该门禁改宿主 PG18 后不再需要 docker/pgvector，已迁 `db` 池（4→8 槽、跨 ws03+ws04 两台宿主）；lane-1 因此不再有任何 PR 侧长作业，本池只需服务 core-menu-tenant / seed-quality 等静态门禁。"
     },
     "lane-2": {
       "count": 10,
