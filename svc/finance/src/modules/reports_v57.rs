@@ -950,6 +950,7 @@ impl MultiDimensionalAnalyzer {
         req: DrillDownRequest,
     ) -> Result<AnalysisResult, sqlx::Error> {
         let parent = Self::get_result(db, txn, tenant_id, req.result_id).await?;
+        Self::ensure_dimension_in_result(&parent.dimensions, &req.dimension)?;
         let new_data = Self::apply_drill_down(
             parent.data.as_ref().unwrap_or(&serde_json::Value::Null),
             &req.dimension,
@@ -985,6 +986,7 @@ impl MultiDimensionalAnalyzer {
         req: RollUpRequest,
     ) -> Result<AnalysisResult, sqlx::Error> {
         let parent = Self::get_result(db, txn, tenant_id, req.result_id).await?;
+        Self::ensure_dimension_in_result(&parent.dimensions, &req.dimension)?;
         let new_data = Self::apply_roll_up(
             parent.data.as_ref().unwrap_or(&serde_json::Value::Null),
             &req.dimension,
@@ -1019,6 +1021,7 @@ impl MultiDimensionalAnalyzer {
         req: SliceRequest,
     ) -> Result<AnalysisResult, sqlx::Error> {
         let parent = Self::get_result(db, txn, tenant_id, req.result_id).await?;
+        Self::ensure_dimension_in_result(&parent.dimensions, &req.dimension)?;
         let new_data = Self::apply_slice(
             parent.data.as_ref().unwrap_or(&serde_json::Value::Null),
             &req.dimension,
@@ -1054,6 +1057,7 @@ impl MultiDimensionalAnalyzer {
         req: DiceRequest,
     ) -> Result<AnalysisResult, sqlx::Error> {
         let parent = Self::get_result(db, txn, tenant_id, req.result_id).await?;
+        Self::validate_dice_filters(&req.filters, &parent.dimensions)?;
         let new_data = Self::apply_dice(
             parent.data.as_ref().unwrap_or(&serde_json::Value::Null),
             &req.filters,
@@ -1139,6 +1143,43 @@ impl MultiDimensionalAnalyzer {
         .await?;
         scope.commit().await?;
         Ok(result)
+    }
+
+    /// 下钻 / 上卷 / 切片 / 切块这类「在已有结果集上再操作」的接口，必须把请求里的维度
+    /// 绑在结果集自身的维度上。原来这些接口完全不校验：传一个账务表里没有的维度（比如
+    /// department），`apply_*` 只会按这个 key 去过滤行、过滤不到就返回空，看上去像
+    /// 「这个维度没有数据」，等于用一个不存在的维度编出了一张空报表。
+    fn ensure_dimension_in_result(
+        result_dimensions: &[String],
+        dimension: &str,
+    ) -> Result<(), sqlx::Error> {
+        let name = dimension.trim();
+        if name.is_empty() {
+            return Err(reports_invalid_input("维度不能为空字符串"));
+        }
+        if result_dimensions.iter().any(|d| d == name) {
+            return Ok(());
+        }
+        Err(reports_not_implemented(format!(
+            "维度 {name} 不在该分析结果集的维度 {:?} 中，无法在其上继续钻取/上卷/切片；\
+             账务表（finance.core_finance_ledger）只支持 {} 这两个真实维度",
+            result_dimensions,
+            AnalysisDimensionName::LEDGER_SUPPORTED.join("/")
+        )))
+    }
+
+    /// 切块（dice）的过滤条件同样必须落在结果集维度上，否则就是在过滤一个不存在的列。
+    fn validate_dice_filters(
+        filters: &serde_json::Value,
+        result_dimensions: &[String],
+    ) -> Result<(), sqlx::Error> {
+        let object = filters
+            .as_object()
+            .ok_or_else(|| reports_invalid_input("filters 必须是 {维度: 取值} 形式的对象"))?;
+        for key in object.keys() {
+            Self::ensure_dimension_in_result(result_dimensions, key)?;
+        }
+        Ok(())
     }
 
     /// 校验并规范化维度：只接受有真实账务列支撑的维度。
@@ -3359,6 +3400,43 @@ mod tests {
             &["debit".to_string()],
         );
         assert!(data["rows"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn drill_rollup_slice_reject_dimension_outside_result_set() {
+        // 结果集只有 time/account_type 两个真实维度；在下钻/上卷/切片上再传 department，
+        // 必须报 501，而不是让它按一个不存在的 key 过滤出一张空表。
+        let dims = vec!["time".to_string(), "account_type".to_string()];
+        for bad in ["department", "project", "cost_center", "region", "product"] {
+            let err = MultiDimensionalAnalyzer::ensure_dimension_in_result(&dims, bad).unwrap_err();
+            let text = err.to_string();
+            assert!(
+                text.contains(REPORTS_NOT_IMPLEMENTED_MARKER),
+                "{bad}: {text}"
+            );
+            assert!(text.contains(bad), "{bad}: {text}");
+        }
+        assert!(MultiDimensionalAnalyzer::ensure_dimension_in_result(&dims, "time").is_ok());
+        assert!(
+            MultiDimensionalAnalyzer::ensure_dimension_in_result(&dims, "account_type").is_ok()
+        );
+        let empty = MultiDimensionalAnalyzer::ensure_dimension_in_result(&dims, "  ").unwrap_err();
+        assert!(empty.to_string().contains(REPORTS_INVALID_INPUT_MARKER));
+    }
+
+    #[test]
+    fn dice_rejects_filter_keys_outside_result_set() {
+        let dims = vec!["time".to_string()];
+        let ok = serde_json::json!({ "time": "2026-01" });
+        assert!(MultiDimensionalAnalyzer::validate_dice_filters(&ok, &dims).is_ok());
+
+        let bad = serde_json::json!({ "department": "销售部" });
+        let err = MultiDimensionalAnalyzer::validate_dice_filters(&bad, &dims).unwrap_err();
+        assert!(err.to_string().contains(REPORTS_NOT_IMPLEMENTED_MARKER));
+
+        let not_object = serde_json::json!(["time"]);
+        let err = MultiDimensionalAnalyzer::validate_dice_filters(&not_object, &dims).unwrap_err();
+        assert!(err.to_string().contains(REPORTS_INVALID_INPUT_MARKER));
     }
 
     #[test]
