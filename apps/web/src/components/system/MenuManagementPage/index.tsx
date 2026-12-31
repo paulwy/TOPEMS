@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
 import i18n from '@/i18n';
 import { useTranslation } from 'react-i18next';
@@ -443,7 +444,11 @@ const MenuManagementPage: React.FC = () => {
                         variant='outlined'
                       />
                     </TableCell>
-                    <TableCell sx={{ fontSize: 13 }}>{m.path || '-'}</TableCell>
+                    <TableCell
+                      sx={{ fontSize: designTokens.typography.fontSize.scale['0.8125rem'] }}
+                    >
+                      {m.path || '-'}
+                    </TableCell>
                     <TableCell>{m.sort_order}</TableCell>
                     <TableCell>
                       <Chip

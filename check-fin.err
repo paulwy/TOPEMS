@@ -1,0 +1,4 @@
+warning: linker stdout: 正在创建库 C:\Users\admin\AppData\Local\Temp\wt2458\target\debug\deps\topems_shared_boundary-0d92879119047ea8.dll.lib 和对象 C:\Users\admin\AppData\Local\Temp\wt2458\target\debug\deps\topems_shared_boundary-0d92879119047ea8.dll.exp
+  |
+  = note: `#[warn(linker_messages)]` on by default
+

@@ -3155,6 +3155,7 @@ pub async fn get_evaluation_alias(
     security(("BearerAuth" = ["ehs:read"])),
     path = "/api/ehs/environmental-compliance/assessments/{id}",
     tag = "ehs",
+    request_body = UpdateEvaluationRequest,
     responses((status = 200, description = "OK"))
 )]
 #[allow(dead_code)]

@@ -56,7 +56,7 @@ const DecisionWorkbenchPage: React.FC = () => {
     metric_name: 'cash_ratio',
     condition: 'gt',
     threshold: 0,
-    severity: 'warning',
+    severity: 'medium',
   });
   const [evalAlerts, setEvalAlerts] = useState('[]');
   const [channelOpen, setChannelOpen] = useState(false);
@@ -1032,7 +1032,7 @@ const DecisionWorkbenchPage: React.FC = () => {
               onChange={(e) => setRuleForm({ ...ruleForm, severity: e.target.value })}
               fullWidth
             >
-              {['info', 'warning', 'critical'].map((v) => (
+              {['low', 'medium', 'high', 'critical'].map((v) => (
                 <MenuItem
                   key={v}
                   value={v}

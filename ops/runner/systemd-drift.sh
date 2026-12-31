@@ -14,7 +14,11 @@
 #   systemd-drift.sh --manifest ./x.tsv       # 指定基线
 #   systemd-drift.sh --brief                  # 只列有问题的台
 #   systemd-drift.sh --local --quiet          # 有异常才输出（定时任务用）
+#   systemd-drift.sh --map ./host-ip.tsv       # 指定主机表（默认 /etc/topems → 脚本同目录 → ./）
 #
+# 主机表（2026-12-30 加）：host-ip.tsv（host / ip / distro / auth / channel），集中采时的
+#   「哪台在哪、走哪条通道」只认它；找不到时退回脚本内置的老表（100 段）并在 summary 里标注。
+#   这样「换网段」只改一份数据文件，不再像 130 迁移那次一样漏改漂移/分发各一处。
 # 采集 tag：F 指纹 / M 缺文件 / U 存在但读不了（ACL/9p/权限）/ T timer 清单
 # U 计入 missing 计数（状态仍 ok 会掩盖权限故障，故一律按异常处理）
 #
@@ -48,24 +52,57 @@ QUIET=0
 LOCAL=0
 ONLY=()
 
-HOSTS=(
-  "WS04|local|Ubuntu|-"
-  "WS01|pspw|Ubuntu|admin@192.168.100.101"
-  "WS03|ps|Ubuntu-26.04|admin@192.168.100.103"
-  "WS06|pspw|Ubuntu|admin@192.168.100.110"
-  "WS07|ps|Ubuntu-26.04|admin@192.168.100.107"
-  "WS08|pspw|Ubuntu|admin@192.168.100.108"
-  "WS09|pspw|Ubuntu|admin@192.168.100.105"
-  "WS10|wsl|Ubuntu|admin@192.168.100.106"
-)
+# ---------------- 主机表（host-ip.tsv，2026-12-30 加） ----------------
+# 取值顺序：--map > $TOPEMS_HOST_IP_MAP > /etc/topems/host-ip.tsv > 脚本同目录 host-ip.tsv > ./
+#   找不到表时退回内置老表（2026-12-30 前的 100 段）并在 summary 标注「内置(legacy)」，
+#   保证没装新表的宿主机行为与改前完全一致，不会因为缺一份数据文件就直接瘫。
+MAP_FILE="${TOPEMS_HOST_IP_MAP:-}"
+HOSTS=()
+HOST_MAP_SRC=""
 
-usage() { sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; }
+load_host_map() {
+  local f="" h ip distro auth chan note tgt c
+  if [ -n "$MAP_FILE" ]; then
+    [ -f "$MAP_FILE" ] || { echo "ERR 主机表不存在：$MAP_FILE" >&2; exit 2; }
+    f="$MAP_FILE"
+  else
+    for c in /etc/topems/host-ip.tsv "$(cd "$(dirname "$0")" && pwd)/host-ip.tsv" ./host-ip.tsv; do
+      [ -f "$c" ] && { f="$c"; break; }
+    done
+  fi
+  if [ -n "$f" ]; then
+    while IFS=$'\t' read -r h ip distro auth chan note; do
+      case "$h" in ''|\#*) continue ;; esac
+      [ -n "${ip:-}" ] || continue
+      if [ "$auth" = "local" ]; then tgt="-"; else tgt="admin@$ip"; fi
+      HOSTS+=("$h|${chan:-pspw}|${distro:-Ubuntu}|$tgt")
+      : "$note"   # note 列只给人看，读出来是为了和 host-ip.tsv 列序对齐（shellcheck SC2034）
+    done < "$f"
+    HOST_MAP_SRC="$f"
+    return 0
+  fi
+  HOSTS=(
+    "WS04|local|Ubuntu|-"
+    "WS01|pspw|Ubuntu|admin@192.168.100.101"
+    "WS03|ps|Ubuntu-26.04|admin@192.168.100.103"
+    "WS06|pspw|Ubuntu|admin@192.168.100.110"
+    "WS07|ps|Ubuntu-26.04|admin@192.168.100.107"
+    "WS08|pspw|Ubuntu|admin@192.168.100.108"
+    "WS09|pspw|Ubuntu|admin@192.168.100.105"
+    "WS10|wsl|Ubuntu|admin@192.168.100.106"
+  )
+  HOST_MAP_SRC="内置(legacy 100 段)"
+}
+load_host_map
+
+usage() { sed -n '2,/^set -uo pipefail/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --local) LOCAL=1; shift ;;
     --host) ONLY+=("$2"); shift 2 ;;
     --manifest) MANIFEST="$2"; shift 2 ;;
+    --map) MAP_FILE="$2"; load_host_map; shift 2 ;;
     --brief) BRIEF=1; shift ;;
     --quiet) QUIET=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -197,7 +234,12 @@ run_host() {
   case "$kind" in
     local) timeout "$SSH_TIMEOUT" bash -s ;;
     pspw)
+      # 2026-12-29：先走钥匙（这四台的授权面都含 ws-pool），钥匙不通才回落到口令；
+      # 保留回落是为了「授权文件被改坏时漂移仍然测得出来」。
       inner="\"C:\\Program Files\\WSL\\wsl.exe\" -d $distro -u root -- bash -s"
+      timeout $((SSH_TIMEOUT+20)) ssh -i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
+        -o BatchMode=yes -o ConnectTimeout=15 "$tgt" "$inner" 2>/dev/null && return 0
+      [ -z "$SSH_PW" ] && return 8
       timeout $((SSH_TIMEOUT+20)) sshpass -p "$SSH_PW" ssh -o StrictHostKeyChecking=no \
         -o PreferredAuthentications=password -o ConnectTimeout=15 "$tgt" "$inner" 2>/dev/null ;;
     ps)
@@ -242,6 +284,7 @@ done
 
 if [ "$QUIET" -eq 0 ]; then
   echo "---"
+  printf 'host map=%s hosts=%d\n' "$HOST_MAP_SRC" "${#HOSTS[@]}"
   printf 'summary: ok=%d drift=%d missing=%d extra=%d | bad_hosts=%d unreach=%d\n' \
     "$T_OK" "$T_DRIFT" "$T_MISS" "$T_EXTRA" "$BAD_HOSTS" "${#UNREACH[@]}"
   [ ${#UNREACH[@]} -gt 0 ] && echo "unreach: ${UNREACH[*]}"

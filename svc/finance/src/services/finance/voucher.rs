@@ -224,16 +224,18 @@ impl FinanceService {
         // 前缀字符长度由应用层按 Unicode 字符数计算并绑定为整数起始位；
         // 不在 SQL 内写 LENGTH($1)，避免 SUBSTRING ... FROM LENGTH(...) 被
         // schema-prefix 静态检查把函数名误判为裸表名（UNKNOWN）。
+        // 正则收在聚合的 FILTER 里：WHERE 与聚合求值顺序不受保证，若把 voucher_no ~ $5
+        // 只写在 WHERE，`记2018110001-1` 这类带后缀的历史号仍可能被 CAST 扫到而报 22P02。
         let prefix_len = period_prefix.chars().count() as i32;
         let seq: (i64,) = sqlx::query_as(only_own_schema_query!(
             "finance",
-            "SELECT COALESCE(MAX(CAST(SUBSTRING(voucher_no FROM $1 + 1) AS BIGINT)), 0) AS max_seq
+            "SELECT COALESCE(MAX(CAST(SUBSTRING(voucher_no FROM $1 + 1) AS BIGINT))
+                             FILTER (WHERE voucher_no ~ $5), 0) AS max_seq
              FROM finance.core_finance_vouchers
              WHERE deleted_at IS NULL
                AND tenant_id = $2
                AND company_id = $3
-               AND voucher_no LIKE $4
-               AND voucher_no ~ $5"
+               AND voucher_no LIKE $4"
         ))
         .bind(prefix_len)
         .bind(tenant_id)

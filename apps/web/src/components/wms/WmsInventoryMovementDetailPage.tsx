@@ -136,7 +136,7 @@ function OperationTimeline({ move }: { move: ExtendedMovement }) {
     {
       t: move.created_at,
       title: i18n.t('pages.wms_inventory_movement_detail_page.k8'),
-      who: move.created_by ?? 'system',
+      who: move.created_by ?? i18n.t('common.unknown'),
       color: 'primary.main',
     },
     {
@@ -189,7 +189,9 @@ function OperationTimeline({ move }: { move: ExtendedMovement }) {
             variant='caption'
             color='text.secondary'
           >
-            {i18n.t('wms:wms_inventory_movement_detail_page.v0_0', { v0: e.who ?? 'system' })}
+            {i18n.t('wms:wms_inventory_movement_detail_page.v0_0', {
+              v0: e.who ?? i18n.t('common.unknown'),
+            })}
           </Typography>
         </Box>
       ))}

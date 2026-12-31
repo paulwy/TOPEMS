@@ -5208,5 +5208,6 @@
   "scm.freeze_review.k29": "{{n}} days",
   "scm.switch_supplier.k44": "unrecognized level",
   "scm.supplier_cert_request.default_business_license": "Business license",
-  "scm.po_health_owner.unassigned_label": "Unassigned"
+  "scm.po_health_owner.unassigned_label": "Unassigned",
+  "scm.nav.section": "Supply Chain"
 }

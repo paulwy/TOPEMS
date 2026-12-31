@@ -13,8 +13,11 @@
 --      id/tenant_id/parent_id/parent_code/level 原样备份；重放时表已存在则跳过，保留首份快照；
 --   1) 对 parent_id IS NULL 的未软删科目，按“同租户 + 未软删 + code 严格前缀 + 最长前缀”
 --      匹配直接父级，回填 parent_id/parent_code（无匹配父级的孤儿保持 NULL，不强行挂接）；
---   2) 以 parent_id IS NULL 为根，用带防环与深度上限的递归 CTE 重算 level，仅更新
---      level 与推导值不一致的行（修正 4 位根被误标 level=4；已正确的 7/9 位 level 不写）。
+--   2) 只把「parent_id IS NULL 且 code 长度不超过一级长度（<=4 位）」认作真根，用带防环与
+--      深度上限的递归 CTE 重算 level，仅更新 level 与推导值不一致的行（修正 4 位根被误标
+--      level=4；已正确的 7/9 位 level 不写）。parent_id 为空但 code 超过一级长度的孤儿
+--      （步骤 1 找不到父的明细科目）**不是根**，不参与重算、level 原样保留，只有其数量与
+--      「本次将被改写的 level 分布」写进迁移日志（两条只读 SELECT），便于按 archive 快照核对。
 --
 -- 边界（刻意不做）：
 --   * 不写 full_name：应用 create_account 全链路从不维护该列（线上恒为 NULL），不臆造路径分隔符；
@@ -22,7 +25,9 @@
 --     既有写入路径一致；如需可在后续独立迁移按真实子级统一重算；
 --   * 不删除/不重命名任何科目，不改 code/name/account_type/余额等业务列；
 --   * 不覆盖迁移前已存在 parent_id 的人工层级（步骤 1 仅处理 parent_id IS NULL；步骤 2 仅在
---     level 不一致时按父链修正 level 这一列）。
+--     level 不一致时按父链修正 level 这一列）；
+--   * 不把孤儿科目当一级：parent_id 为空但 code 比一级码更长的行，按「层级待定」处理，
+--     level 保持迁移前的值，不在本迁移里赋 1（避免把 7/9 位明细科目伪造成一级科目）。
 --
 -- 幂等：备份表 IF NOT EXISTS 只建一次；步骤 1 第二次无 parent_id IS NULL 可挂；步骤 2 因
 --   IS DISTINCT FROM 过滤，第二次 0 行更新。可安全重放。
@@ -32,8 +37,8 @@
 --   parent_id/parent_code/level（含迁移前已有 parent_id 的行）；备份表保留供审计，不自动 DROP。
 --
 -- 影响面：科目为低频配置表；步骤 1 预计更新“有前缀父的明细科目”（典型账套为 7/9 位科目），
---   步骤 2 预计仅修正 4 位一级科目的 level。两条 UPDATE 的 destructive-max-rows 均为 10000
---   硬上限，超过则运行时 fail-closed 拒绝（需重新评估并走 --allow-destructive 票据）。
+--   步骤 2 预计仅修正 4 位一级科目的 level，孤儿科目一律不动。两条 UPDATE 的 destructive-max-rows
+--   均为 10000 硬上限，超过则运行时 fail-closed 拒绝（需重新评估并走 --allow-destructive 票据）。
 
 SET LOCAL search_path = pg_catalog, public, pg_temp;
 
@@ -95,9 +100,57 @@ UPDATE finance.core_finance_accounts
        ) b
  WHERE finance.core_finance_accounts.id = b.child_id;
 
+-- 迁移日志（只读，不改任何列）：步骤 1 找不到父、code 又比一级码更长的孤儿有多少行。
+-- 这些行在步骤 2 里被排除在重算之外（level 保持原值），数量随迁移输出留档。
+SELECT 'acct_hier.orphan_rows_excluded' AS metric,
+       count(*) AS row_count
+  FROM finance.core_finance_accounts a
+ WHERE a.deleted_at IS NULL
+   AND a.parent_id IS NULL
+   AND length(a.code) > 4;
+
+-- 迁移日志（只读）：本次将被改写的 level 分布（旧值 → 推导值 → 行数），可按 archive 快照复核。
+SELECT d.old_level,
+       d.calc_level AS new_level,
+       count(*) AS row_count
+  FROM (
+        WITH RECURSIVE tree AS (
+            SELECT root.id,
+                   root.tenant_id,
+                   root.parent_id,
+                   1 AS calc_level,
+                   ARRAY[root.id] AS path
+              FROM finance.core_finance_accounts root
+             WHERE root.deleted_at IS NULL
+               AND root.parent_id IS NULL
+               -- 真根只认一级码长度：孤儿（code 更长且无父）不是根
+               AND length(root.code) <= 4
+            UNION ALL
+            SELECT child.id,
+                   child.tenant_id,
+                   child.parent_id,
+                   parent_tree.calc_level + 1,
+                   parent_tree.path || child.id
+              FROM finance.core_finance_accounts child
+              JOIN tree parent_tree
+                ON child.parent_id = parent_tree.id
+             WHERE child.deleted_at IS NULL
+               AND parent_tree.calc_level < 100
+               AND child.id <> ALL (parent_tree.path)
+        )
+        SELECT a.id,
+               a.level AS old_level,
+               t.calc_level
+          FROM tree t
+          JOIN finance.core_finance_accounts a ON a.id = t.id
+         WHERE a.level IS DISTINCT FROM t.calc_level
+       ) d
+ GROUP BY d.old_level, d.calc_level
+ ORDER BY d.old_level, d.calc_level;
+
 -- destructive-gate: allow
 -- destructive-kind: UPDATE
--- destructive-reason: 按回填后的 parent_id 链用带防环递归 CTE 从根重算 level，仅更新与推导值不一致的行，幂等
+-- destructive-reason: 按回填后的 parent_id 链用带防环递归 CTE 从一级码根（code 长度 <=4）重算 level，孤儿科目不参与，仅更新与推导值不一致的行，幂等
 -- destructive-owner: finance
 -- destructive-ticket: FINANCE-ACCT-HIER-20261229
 -- destructive-expires: 2027-06-20
@@ -108,14 +161,16 @@ UPDATE finance.core_finance_accounts
        updated_at = now()
   FROM (
         WITH RECURSIVE tree AS (
-            SELECT id,
-                   tenant_id,
-                   parent_id,
+            SELECT root.id,
+                   root.tenant_id,
+                   root.parent_id,
                    1 AS calc_level,
-                   ARRAY[id] AS path
-              FROM finance.core_finance_accounts
-             WHERE deleted_at IS NULL
-               AND parent_id IS NULL
+                   ARRAY[root.id] AS path
+              FROM finance.core_finance_accounts root
+             WHERE root.deleted_at IS NULL
+               AND root.parent_id IS NULL
+               -- 真根只认一级码长度：孤儿（code 更长且无父）不是根
+               AND length(root.code) <= 4
             UNION ALL
             SELECT child.id,
                    child.tenant_id,

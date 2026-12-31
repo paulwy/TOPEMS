@@ -51,5 +51,13 @@ for p in $(pgrep -u root -x sccache.real 2>/dev/null); do
   kill "$p" 2>/dev/null || true
 done
 
+# 5) root 编译入口封堵：本脚本是「事后修复」，root 直接跑 cargo/rustc 还会持续产出
+# root 属主产物；把同一份守护挂在这里，让既有 timer 顺带把入口焊死（脚本由
+# ops/runner/root-toolchain-guard.sh 部署到 /usr/local/sbin，缺失就跳过）。
+G=/usr/local/sbin/topems-root-toolchain-guard.sh
+if [ -x "$G" ]; then
+  "$G" --apply --quiet >/dev/null 2>&1 || echo "$(ts) root-toolchain-guard apply 失败" >> "$LOG"
+fi
+
 [ "$fixed" -gt 0 ] && echo "$(ts) done, total=$fixed" >> "$LOG"
 exit 0

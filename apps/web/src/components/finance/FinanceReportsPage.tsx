@@ -29,6 +29,7 @@ import { StatsPageTemplate } from '@/components/templates/StatsPageTemplate';
 import type { ChartConfig, DataTable, TableColumn } from '@/components/templates/StatsPageTemplate';
 import { PageContainer } from '@/components/common';
 import { formatMoney } from '@/utils/format';
+import { parseMoney } from '@/utils/money';
 
 import { useTranslation } from 'react-i18next';
 
@@ -128,7 +129,7 @@ const FinanceReportsPage: React.FC = () => {
         value: formatMoney(businessOverview.net_profit),
         icon: <Wallet sx={{ width: 24, height: 24 }} />,
         gradient:
-          businessOverview.net_profit >= 0
+          parseMoney(businessOverview.net_profit) >= 0
             ? ([theme.palette.success.main, theme.palette.success.dark] as [string, string])
             : ([theme.palette.error.main, theme.palette.error[700]] as [string, string]),
       },

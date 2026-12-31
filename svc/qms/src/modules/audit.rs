@@ -145,6 +145,7 @@ pub async fn list_audit_plans(
     post,
     security(("BearerAuth" = ["qms:audit:write"])),
     path = "/audit-plans",
+    request_body = CreateAuditPlanRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -729,8 +730,10 @@ pub async fn cancel_audit_plan(
         &current,
         AuditPlanStatus::Cancelled.as_db_str(),
     ) {
-        let _ = e;
-        return ApiResponse::conflict("已完成或已取消的审核计划不能再次取消");
+        // 不吞掉 FSM 给的拒绝原因：状态机是「为什么不能取消」的唯一解释来源，
+        // 丢掉它前端只剩一句套话，排障时无法区分终态/非法状态。
+        tracing::info!("审核计划取消被状态机拒绝: {}", e);
+        return ApiResponse::conflict(&format!("已完成或已取消的审核计划不能再次取消：{e}"));
     }
 
     let plan = sqlx::query_as::<_, AuditPlan>(only_own_schema_query!("qms", r#"UPDATE qms.qa_audit_plans SET status = $3, updated_at = NOW() WHERE id = $1 AND tenant_id = $2 AND status = $4 RETURNING id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT, status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT, created_by, created_at, updated_at"#))
@@ -820,6 +823,7 @@ pub async fn list_audit_tasks(
     post,
     security(("BearerAuth" = ["qms:audit:write"])),
     path = "/audit-plans/{plan_id}/tasks",
+    request_body = CreateAuditTaskRequest,
     params(
 ("plan_id" = String, Path, description = "plan_id")
     ),
@@ -1070,6 +1074,7 @@ pub async fn list_audit_findings(
     post,
     security(("BearerAuth" = ["qms:audit:write"])),
     path = "/audit-tasks/{task_id}/findings",
+    request_body = CreateAuditFindingRequest,
     params(
 ("task_id" = String, Path, description = "task_id")
     ),

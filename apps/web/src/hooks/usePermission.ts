@@ -32,12 +32,31 @@ const hasModuleScopedPermission = (userPermissions: string[], module: string): b
  * 这里对 `:view` 做等价 action 回退（先原码、后 `:read`），原引用保持不变，
  * 待后端权限表与 DB 授权收敛后再统一（登记于整改计划 P3）。
  */
+/**
+ * 租户域 IAM 别名（2026-12-30）：
+ * 后端 IAM 端点对租户管理员放行的是 tenant:iam:*（routes/iam.rs:9-14），
+ * 但菜单/导航/路由声明仍是平台码 iam:user:read、iam:role:read、iam:dashboard:read。
+ * 这里做「平台码 → 租户域码」单向等价：租户管理员凭 tenant:iam:* 命中入口，
+ * 平台侧行为不变（原码优先，命中任一并列即真，不反向放大权限）。
+ * 菜单可见性由后端 /menus 按同一口径裁剪（迁移 20261230092258 改 permissions 数组），
+ * 两端口径必须同源，改这里时同步核对 svc/unified-core/src/modules/menu/handlers.rs。
+ */
+const TENANT_IAM_ALIASES: Record<string, string[]> = {
+  'iam:dashboard:read': ['tenant:iam:user:read', 'tenant:iam:role:read'],
+  'iam:user:read': ['tenant:iam:user:read'],
+  'iam:role:read': ['tenant:iam:role:read'],
+};
+
 const resolvePermissionAliases = (permission: string): string[] => {
+  const codes = [permission];
   const parts = permission.split(':');
   if (parts.length === 3 && parts[2] === 'view') {
-    return [permission, `${parts[0]}:${parts[1]}:read`];
+    codes.push(`${parts[0]}:${parts[1]}:read`);
   }
-  return [permission];
+  for (const alias of TENANT_IAM_ALIASES[permission] ?? []) {
+    if (!codes.includes(alias)) codes.push(alias);
+  }
+  return codes;
 };
 
 interface PermissionCache {

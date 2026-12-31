@@ -3,18 +3,33 @@
 # 来源取自 2026-12-29 八台 OpenSSH/Operational Id=4 实测（24h、按客户端端口去重）
 # 校验：bash ops/runner/ssh-key-baseline.sh
 #
-# 共用四把：拆分回收前仍是八台都持有，行不能提前删（否则 checker 报 MISSING）。
-SHA256:bIOgM2cyzeVeroOaQyte4qIJ4fFg4t1KAdeacSFIRM4	topems-deploy	192.168.130.6,192.168.100.104,192.168.110.61,192.168.100.106	all	WS04-admin/xingzhai/WS10-archive
+# 共用四把：八台都持有，是专用钥全部回收后唯一的授权面（行删不得，否则 checker 报 MISSING）。
+SHA256:bIOgM2cyzeVeroOaQyte4qIJ4fFg4t1KAdeacSFIRM4	topems-deploy	192.168.130.6,192.168.100.104,192.168.110.61	all	WS04-admin/xingzhai
 SHA256:bg4GNgBN34Ax8hqMzbzyRLh1KZv0C0Tz7Op0Z5c/TuA	ws-pool@ws04	192.168.130.6,192.168.100.104	all	WS04-WSL-tykj
-SHA256:OppazDvdYafzDYi2shZsEY5G2XDtHcN/0rcvhUoSbPw	mac-to-ws09	192.168.110.95,192.168.130.6,192.168.100.104	all	MacLan-110.95/WS04
+SHA256:OppazDvdYafzDYi2shZsEY5G2XDtHcN/0rcvhUoSbPw	mac-to-ws09	192.168.110.95	all	MacLan-110.95
 SHA256:FLKQFPaQ8J7lQbQ3SZMqUf+XuGc534Dv4fMXhdg25cs	air-ws@192.168.110.95	192.168.110.95	all	air-110.95
 #
-# 主机专用八把（2026-12-29 生成，只钉在各自宿主；私钥在 WS04 /home/tykj/.ssh/ws_keys/，0600）
-SHA256:V3hyZpfzo6C+QaC4sre5jWMeX1CRFGyCck2uUGbmmJQ	ws-deploy@ws04-ws01	192.168.100.104,192.168.130.6	WS01	WS04-id_ws_ws01
-SHA256:K5RoXFpFodDG7j7SF8GadltFT/SbFjxArlhPgyEN7hA	ws-deploy@ws04-ws03	192.168.100.104,192.168.130.6	WS03	WS04-id_ws_ws03
-SHA256:qyBaRrqPKqWsDxfT07oINoMnVXzlpIOx2K2grl4hnBI	ws-deploy@ws04-ws04	192.168.100.104,192.168.130.6	WS04	WS04-id_ws_ws04
-SHA256:uuCLGZ1mPB/0g/p6X91LuZYPYyyhrOz+0g4CKX0LZBI	ws-deploy@ws04-ws06	192.168.100.104,192.168.130.6	WS06	WS04-id_ws_ws06
-SHA256:gd3zmWdWumqM7dC3R0HKWJL7opCe6ZeESLNtTiDuy7A	ws-deploy@ws04-ws07	192.168.100.104,192.168.130.6	WS07	WS04-id_ws_ws07
-SHA256:t8rjiAhM4+THMa4kB13omXKwAWs8j3sd7aAFg7wIsRg	ws-deploy@ws04-ws08	192.168.100.104,192.168.130.6	WS08	WS04-id_ws_ws08
-SHA256:0/dBfcxrwOC3U1IprKa8NbCbSOfBGFg8y5PpigRRozs	ws-deploy@ws04-ws09	192.168.100.104,192.168.130.6	WS09	WS04-id_ws_ws09
-SHA256:RMjYEbDDIKKc31ifn24RWQZI7dKY2HFQpHoeQeJzCKM	ws-deploy@ws04-ws10	192.168.100.104,192.168.130.6	WS10	WS04-id_ws_ws10
+# 2026-12-29 owner 拍板（A 路线 P0 第一步）：取消 WS10（192.168.100.106）对 topems-deploy 的使用权。
+#   钥本体保留在八台授权面与基线（行不删、hosts 仍为 all），只收紧 from 段与持钥方；
+#   WS04 管理员（100.104 / 130.6）与 xingzhai（110.61，mini）为常设管理身份，长期保留。
+#   取证（2026-12-29 各台 OpenSSH/Operational Id=4，近 7 天）：
+#     WS03 / WS06 / WS07 / WS08 来自 100.106 的记录 0 条；
+#     WS09 1 条（07:48:44 Connection closed，未认证成功）、WS10 1 条（07:48:45 自身 banner aborted）；
+#     WS04 35 条，集中在 07:48:44–08:03:42，由 WS10 上 ad-hoc 的 applyak.ps1 / apply_hosts.ps1 触发，非常设任务。
+#   影响：WS10 从此不能再用该钥登录任何宿主；上述 ad-hoc 脚本会失效，跨机操作一律从 WS04 发起。
+#
+# 主机专用钥匙已于 2026-12-29 全部回收（owner 拍板）：八把 → 0 把，跨机一律走共用 `ws-pool@ws04`。
+# WS03 那把（`ws-deploy@ws04-ws03`，`SHA256:K5RoXFpFodDG7…`）当天上午先拆：该钥 11:27:37 被用于一次外部换版，
+# WS03 授权文件已删该行，WS04 私钥移入 /root/archive/ssh-ws_keys-20261229/。
+# 其余七把（ws01/04/06/07/08/09/10）下午整体回收：八台授权文件各删本机行（784B → 645B，五把 → 四把共用），
+# WS04 /home/tykj/.ssh/ws_keys/ 与 ws_keys_gray/ 的私钥移入 /root/archive/ssh-ws_keys-recall-20261229/。
+# 回收后每台期望只持共用四把：ok=4 drift=0 extra=0（2026-12-29 12:53 实测）。
+
+# 2026-12-29 owner 拍板（收紧 mac-to-ws09 的 from）：该钥回到「只给 Mac 用」的原意。
+#   起因：8 台 Id=4 实测（01:48–17:05）显示该钥有从 192.168.130.6 / 192.168.100.104（WS04 侧）发起的约 83 次使用。
+#   定位：WS04 WSL root 上存在一份该钥私钥副本 /root/.ssh/ws09_key（399B、0600、12-25 05:48 由 topems-roll/keytest.sh 投放），
+#         被 /root/topems-roll/ 下 21 个 ad-hoc 采集脚本以 -i /root/.ssh/ws09_key 借用，无 systemd、无 cron，属遗留。
+#   处置：21 个脚本改用 `ws-pool@ws04`（/home/tykj/.ssh/id_ws_pool，其 from 已含 130.6 与 100.104，替代通道已验证可通 WS01/WS03/WS10）；
+#         副本与 .pub 已归档 /root/archive/ssh-dupkeys-20261229-183038/ 后删除；本行 from 收回到 192.168.110.95，持钥方只留 Mac。
+#   同批清理的重复私钥副本（同一批归档）：/root/.ssh/id_topems、/root/.ssh/ws10_key、/home/tykj/.ssh/id_topems_pool、
+#         /home/tykj/.ssh/userkey_topems（分别与 topems-deploy / ws-pool 同指纹）。WS04 现只持 topems-deploy、ws-pool 与 mini 钥三把。

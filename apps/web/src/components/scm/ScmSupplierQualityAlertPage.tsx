@@ -26,6 +26,7 @@ import { scmApi } from '@/api/scm';
 import type { SupplierAlertOverview, SupplierAlertRow } from '@/api/scm/supplierQualityAlert';
 import { useNotificationStore } from '@/store/notificationStore';
 import i18n from '@/i18n';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 const num = (v: number) => v.toLocaleString('zh-CN', { maximumFractionDigits: 3 });
 const pct = (v: number | null) => (v == null ? '-' : `${(v * 100).toFixed(1)}%`);
@@ -66,7 +67,7 @@ const Stat: React.FC<{ label: string; value: string; hint?: string; tone?: strin
     <Typography
       variant='h6'
       color={tone || 'text.primary'}
-      sx={{ lineHeight: 1.2 }}
+      sx={{ lineHeight: LINE_HEIGHT.tight }}
     >
       {value}
     </Typography>

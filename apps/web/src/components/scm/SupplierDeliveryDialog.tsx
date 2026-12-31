@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -384,7 +385,7 @@ export default function SupplierDeliveryDialog({
                       <Typography
                         variant='body2'
                         sx={{
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -397,7 +398,7 @@ export default function SupplierDeliveryDialog({
                         <Typography
                           variant='caption'
                           color='text.secondary'
-                          sx={{ fontSize: 11 }}
+                          sx={{ fontSize: 'var(--type-xs)' }}
                         >
                           {row.evaluationNo}
                         </Typography>

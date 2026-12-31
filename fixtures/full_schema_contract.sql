@@ -24386,10 +24386,9 @@ ALTER TABLE ONLY ai.ai_prompt_templates
 ALTER TABLE ONLY ai.ai_settings
     ADD CONSTRAINT ai_settings_pkey PRIMARY KEY (tenant_id);
 
--- Name: ai_settings ai_settings_tenant_id_key; Type: CONSTRAINT; Schema: ai; Owner: -
-
-ALTER TABLE ONLY ai.ai_settings
-    ADD CONSTRAINT ai_settings_tenant_id_key UNIQUE (tenant_id);
+-- 注：ai_settings_tenant_id_key UNIQUE (tenant_id) 曾在此重复建出（与主键同列同谓词），
+-- 已由 20261226111605_ai_settings_drop_redundant_unique 删除，基线快照同步移除，
+-- 避免每个新库的 schema-health 自检都背一条「快照有、库里没有」的假差量。
 
 -- Name: ai_training_samples ai_training_samples_pkey; Type: CONSTRAINT; Schema: ai; Owner: -
 

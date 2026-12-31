@@ -352,7 +352,19 @@
       "k26": "Basic Information",
       "k27": "Status & Remark",
       "k28": "Add Material Issue",
-      "k29": "Material Issue Details"
+      "k29": "Material Issue Details",
+      "k30": "Material Code",
+      "k31": "Material Name",
+      "k32": "Unit",
+      "k33": "pcs",
+      "k34": "Planned Quantity",
+      "k35": "Actual Quantity",
+      "k36": "Batch No.",
+      "k37": "Remarks",
+      "k38": "Material Details",
+      "k39": "Add Item",
+      "k40": "Work Order",
+      "k41": "Warehouse"
     },
     "material_requirement": {
       "k35": "Remarks",
@@ -434,7 +446,20 @@
       "k26": "Basic Information",
       "k27": "Reason and Status",
       "k28": "Add Material Return",
-      "k29": "Material Return Details"
+      "k29": "Material Return Details",
+      "k30": "Material Code",
+      "k31": "Material Name",
+      "k32": "Unit",
+      "k33": "pcs",
+      "k34": "Return Quantity",
+      "k35": "Return Reason",
+      "k36": "Batch No.",
+      "k37": "Remarks",
+      "k38": "Material Details",
+      "k39": "Add Item",
+      "k40": "Work Order",
+      "k41": "Warehouse",
+      "k17": "Remarks"
     },
     "process_flow": {
       "k20": "All Statuses",
@@ -1559,5 +1584,16 @@
   "mes.work_report.k45": "Reworking",
   "mes.work_report.k46": "Archived",
   "mes.work_order_page.toast_action_failed": "Failed to update work order status",
-  "mes.settings.not_configured": "Not configured yet — showing defaults"
+  "mes.settings.not_configured": "Not configured yet — showing defaults",
+  "mes.production_cost_page.b374_total": "Total Cost",
+  "mes.production_cost_page.b374_avg_unit": "Average Unit Cost",
+  "mes.production_cost_page.b374_forecast_unavailable": "Cost forecast depends on backend forecast logic; only measured bucket data is shown",
+  "mes.production_cost_page.b374_gaps_title": "Data gaps: no data for the following metrics",
+  "mes.production_cost_page.b374_sub": "Sub-item",
+  "mes.production_cost_page.b374_desc": "Description",
+  "mes.production_cost_page.b374_qty": "Quantity",
+  "mes.production_cost_page.b374_price": "Unit Price",
+  "mes.anomaly_detection_page.k62": "Enter valid warning and critical thresholds",
+  "mes.work_order_page.line": "Production Line",
+  "mes.work_order_page.workshop": "Workshop"
 }

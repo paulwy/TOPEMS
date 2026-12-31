@@ -45,6 +45,9 @@
   通道被清空/轮转（cursor > max）时写一行 `[harvest] channel cursor …` 标记并从 0 重来；
   单次取数上限 20000，若跳过区间会写 `[harvest] GAP …`，不静默丢。
   时间戳是**事件时间**（不再有「抓取时间 vs 真实时间」的区间误差）。
+  每次运行还会比对自身 sha 并记进日志：首跑写 `[harvest] self sha <16位> (baseline)`，之后脚本被换过写
+  `[harvest] self sha <旧> -> <新> (harvest script replaced)` —— 口径是「审计脚本被换」必须能在审计日志里看见，
+  不能只依赖 `systemd-drift.sh` 的 5 分钟巡检（巡检只报不修，且跨 9p 视图）。
 - `ws03-sshd-audit.ps1`：按需取证，保留原样（开 VSS 快照读 `sshd.log`，`-Pattern`/`-Full`）。
   仅用于翻查 `-E` 时代的历史文件日志（`C:\ProgramData\ssh\logs\sshd.log` 已停止增长，归档保留）。
 

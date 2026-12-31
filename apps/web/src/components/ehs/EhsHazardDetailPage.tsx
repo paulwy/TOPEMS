@@ -1,3 +1,4 @@
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import styles from './EhsHazardDetailPage.module.css';
 import { apiLogger } from '@/utils/logger';
@@ -60,7 +61,7 @@ const assessmentColumns: ColumnDef<RiskAssessment>[] = [
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
         <Box
           component={Users}
-          sx={{ fontSize: 16 }}
+          sx={{ fontSize: designTokens.typography.fontSize.base }}
         />
         <span>{row.original.assessor || '-'}</span>
       </Box>
@@ -370,7 +371,7 @@ const EhsHazardDetailPage: React.FC = () => {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
             <Box
               component={Users}
-              sx={{ fontSize: 16 }}
+              sx={{ fontSize: designTokens.typography.fontSize.base }}
             />
             <span>{row.original.responsible || '-'}</span>
           </Box>
@@ -383,7 +384,7 @@ const EhsHazardDetailPage: React.FC = () => {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
             <Box
               component={Clock}
-              sx={{ fontSize: 16 }}
+              sx={{ fontSize: designTokens.typography.fontSize.base }}
             />
             {row.original.deadline
               ? new Date(row.original.deadline).toLocaleDateString('zh-CN')
@@ -413,7 +414,7 @@ const EhsHazardDetailPage: React.FC = () => {
             startIcon={
               <Box
                 component={Trash2}
-                sx={{ fontSize: 16 }}
+                sx={{ fontSize: designTokens.typography.fontSize.base }}
               />
             }
           />
@@ -440,15 +441,17 @@ const EhsHazardDetailPage: React.FC = () => {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <Box
               component={Shield}
-              sx={{ fontSize: 48, color: 'warning.600' }}
+              sx={{ fontSize: designTokens.typography.fontSize['5xl'], color: 'warning.600' }}
             />
             <Box>
-              <Typography sx={{ color: 'warning.600', fontSize: 14 }}>
+              <Typography
+                sx={{ color: 'warning.600', fontSize: designTokens.typography.fontSize.sm }}
+              >
                 {t('ehs.ehs_hazard_detail_page.k0')}
               </Typography>
               <Typography
                 sx={{
-                  fontSize: 24,
+                  fontSize: designTokens.typography.fontSize['2xl'],
                   fontWeight: 700,
                   mt: 0.5,
                   px: 2,
@@ -468,7 +471,9 @@ const EhsHazardDetailPage: React.FC = () => {
 
         <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
           <Box>
-            <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>
+            <Typography
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.sm }}
+            >
               {t('ehs.ehs_hazard_detail_page.k1')}
             </Typography>
             <Typography sx={{ color: 'text.primary', mt: 0.5 }}>
@@ -476,13 +481,15 @@ const EhsHazardDetailPage: React.FC = () => {
             </Typography>
           </Box>
           <Box>
-            <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>
+            <Typography
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.sm }}
+            >
               {t('ehs.ehs_hazard_detail_page.k2')}
             </Typography>
             <Typography sx={{ color: 'text.primary', mt: 0.5 }}>
               <Box
                 component={MapPin}
-                sx={{ fontSize: 16, mr: 0.5, display: 'inline' }}
+                sx={{ fontSize: designTokens.typography.fontSize.base, mr: 0.5, display: 'inline' }}
               />
               {hazard.location || '-'}
             </Typography>
@@ -500,7 +507,7 @@ const EhsHazardDetailPage: React.FC = () => {
               borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
-            <Typography sx={{ color: 'error.700', fontSize: 12 }}>
+            <Typography sx={{ color: 'error.700', fontSize: designTokens.typography.fontSize.xs }}>
               {t('ehs.ehs_hazard_detail_page.k3')}
             </Typography>
             <Typography sx={{ fontWeight: 500, color: 'error.700', mt: 0.5 }}>
@@ -521,7 +528,12 @@ const EhsHazardDetailPage: React.FC = () => {
               borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
-            <Typography sx={{ color: theme.palette.yellow[600], fontSize: 12 }}>
+            <Typography
+              sx={{
+                color: theme.palette.yellow[600],
+                fontSize: designTokens.typography.fontSize.xs,
+              }}
+            >
               {t('ehs.ehs_hazard_detail_page.k4')}
             </Typography>
             <Typography sx={{ fontWeight: 500, color: theme.palette.yellow[700], mt: 0.5 }}>
@@ -542,7 +554,9 @@ const EhsHazardDetailPage: React.FC = () => {
               borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
-            <Typography sx={{ color: 'primary.700', fontSize: 12 }}>
+            <Typography
+              sx={{ color: 'primary.700', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {t('ehs.ehs_hazard_detail_page.k5')}
             </Typography>
             <Typography sx={{ fontWeight: 500, color: 'primary.700', mt: 0.5 }}>
@@ -556,10 +570,19 @@ const EhsHazardDetailPage: React.FC = () => {
         </Box>
 
         <Box sx={{ pt: 2, borderTop: 1, borderColor: 'divider' }}>
-          <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>
+          <Typography
+            sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.sm }}
+          >
             {t('ehs.ehs_hazard_detail_page.k6')}
           </Typography>
-          <Typography sx={{ color: 'text.primary', mt: 0.5, fontSize: 14, lineHeight: 1.6 }}>
+          <Typography
+            sx={{
+              color: 'text.primary',
+              mt: 0.5,
+              fontSize: designTokens.typography.fontSize.sm,
+              lineHeight: LINE_HEIGHT.relaxed,
+            }}
+          >
             {hazard.description || t('ehs.ehs_hazard_detail_page.description_1')}
           </Typography>
         </Box>
@@ -643,7 +666,7 @@ const EhsHazardDetailPage: React.FC = () => {
               startIcon={
                 <Box
                   component={Plus}
-                  sx={{ fontSize: 12 }}
+                  sx={{ fontSize: designTokens.typography.fontSize.xs }}
                 />
               }
             >

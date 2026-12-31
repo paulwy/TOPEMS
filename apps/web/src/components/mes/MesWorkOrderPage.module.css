@@ -1,23 +1,23 @@
 /* src/pages/mes/MesWorkOrderPage.tsx 内联样式迁移（自动生成） */
 
 .il1 {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--accent-primary-text);
   margin-bottom: 2px;
 }
 
 .il2 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-secondary);
 }
 
 .il3 {
-  font-size: var(--text-compact);
+  font-size: var(--type-compact);
   color: var(--text-primary);
 }
 
 .il4 {
-  font-size: var(--text-xs);
+  font-size: var(--type-xs);
   color: var(--text-secondary);
 }
 
@@ -26,7 +26,7 @@
 }
 
 .il6 {
-  font-size: var(--text-compact);
+  font-size: var(--type-compact);
   color: var(--text-primary);
   margin-bottom: 4px;
 }
@@ -39,7 +39,7 @@
 }
 
 .il8 {
-  font-size: var(--text-xs);
+  font-size: var(--type-xs);
   color: var(--text-secondary);
   margin-top: 2px;
 }
@@ -51,12 +51,12 @@
 }
 
 .il10 {
-  font-size: var(--text-compact);
+  font-size: var(--type-compact);
   color: var(--text-primary);
 }
 
 .il11 {
-  font-size: var(--text-xs);
+  font-size: var(--type-xs);
   color: var(--text-secondary);
 }
 
@@ -69,16 +69,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: var(--text-xs);
-  font-weight: 600;
+  font-size: var(--type-xs);
+  font-weight: var(--font-weight-semibold);
 }
 
 .il13 {
-  font-size: var(--text-compact);
+  font-size: var(--type-compact);
 }
 
 .il14 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-secondary);
 }
 
@@ -127,14 +127,14 @@
 }
 
 .il24 {
-  font-size: var(--text-xl);
-  font-weight: 600;
+  font-size: var(--type-xl);
+  font-weight: var(--font-weight-semibold);
   color: var(--accent-primary-text);
   margin-bottom: 4px;
 }
 
 .il25 {
-  font-size: var(--text-base);
+  font-size: var(--type-base);
   color: var(--text-secondary);
 }
 
@@ -154,13 +154,13 @@
 }
 
 .il29 {
-  font-size: var(--text-compact);
+  font-size: var(--type-compact);
   color: var(--text-secondary);
 }
 
 .il30 {
-  font-size: var(--text-compact);
-  font-weight: 600;
+  font-size: var(--type-compact);
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
 }
 
@@ -174,7 +174,7 @@
 .il32 {
   margin: 0;
   color: var(--text-secondary);
-  line-height: 1.6px;
+  line-height: var(--leading-relaxed);
 }
 
 .il33 {
@@ -190,19 +190,19 @@
   border: 1px solid var(--border-default);
   background-color: var(--surface-1);
   color: var(--text-primary);
-  font-size: var(--text-base);
+  font-size: var(--type-base);
   resize: vertical;
   font-family: inherit;
 }
 
 .il35 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-secondary);
   margin-bottom: 4px;
 }
 
 .il36 {
-  font-size: var(--text-base);
+  font-size: var(--type-base);
   color: var(--text-primary);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }

@@ -31,6 +31,7 @@ import { monitorApi, type Alert, type AlertQueryParams } from '@/api/monitor';
 import { alertHistorySchema } from '@/schemas/monitor';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { semanticTileSx } from '@/theme/semanticTile';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 const CRUD_QUERY_KEY = ['monitor_alert_history'];
 const METRIC_FILTER_OPTIONS = [
@@ -141,7 +142,7 @@ const renderStatsCards = (rows: Record<string, unknown>[], total: number): React
               <Box>
                 <Typography
                   variant='h4'
-                  sx={{ fontWeight: 700, lineHeight: 1.2 }}
+                  sx={{ fontWeight: 700, lineHeight: LINE_HEIGHT.tight }}
                 >
                   {item.value}
                 </Typography>

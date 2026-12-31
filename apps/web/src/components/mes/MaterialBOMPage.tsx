@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import styles from './MaterialBOMPage.module.css';
 import {
@@ -39,7 +40,9 @@ const MaterialBOMPage: React.FC = () => {
           }}
         >
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_bom_page.k0')}
             </InputLabel>
             <Box
@@ -50,25 +53,33 @@ const MaterialBOMPage: React.FC = () => {
             </Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_bom_page.k1')}
             </InputLabel>
             <Box component='span'>{bom.product_name}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_bom_page.k2')}
             </InputLabel>
             <Box component='span'>{bom.version || '-'}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_bom_page.k3')}
             </InputLabel>
             <Box component='span'>{bom.status}</Box>
           </Box>
           <Box sx={{ gridColumn: '1 / -1' }}>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_bom_page.k4')}
             </InputLabel>
             <Box component='span'>{bom.description || '-'}</Box>
@@ -132,13 +143,17 @@ const MaterialBOMPage: React.FC = () => {
           }}
         >
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_bom_page.k11')}
             </InputLabel>
             <Box component='span'>{new Date(bom.created_at).toLocaleString('zh-CN')}</Box>
           </Box>
           <Box>
-            <InputLabel sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <InputLabel
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.xs }}
+            >
               {i18n.t('mes.material_bom_page.k12')}
             </InputLabel>
             <Box component='span'>{new Date(bom.updated_at).toLocaleString('zh-CN')}</Box>

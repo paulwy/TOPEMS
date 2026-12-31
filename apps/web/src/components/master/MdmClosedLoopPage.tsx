@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -667,7 +668,7 @@ const MdmClosedLoopPage: React.FC = () => {
                 bgcolor: 'action.hover',
                 p: 1,
                 borderRadius: 'var(--radius-sm, 4px)',
-                fontSize: 12,
+                fontSize: designTokens.typography.fontSize.xs,
                 m: 0,
               }}
             >
@@ -743,7 +744,11 @@ const MdmClosedLoopPage: React.FC = () => {
               onChange={(e) => setCreateForm((f) => ({ ...f, payload: e.target.value }))}
               multiline
               minRows={5}
-              slotProps={{ input: { sx: { fontFamily: 'monospace', fontSize: 12 } } }}
+              slotProps={{
+                input: {
+                  sx: { fontFamily: 'monospace', fontSize: designTokens.typography.fontSize.xs },
+                },
+              }}
             />
           </Stack>
         </DialogContent>

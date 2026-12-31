@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import { useTheme } from '@mui/material/styles';
 import { useChartTheme } from './chartTheme';
@@ -91,7 +92,10 @@ export const BarChartComponent: React.FC<BarChartProps> = ({
             <Legend
               verticalAlign='top'
               align='right'
-              wrapperStyle={{ fontSize: 12, color: chartTheme.textColor }}
+              wrapperStyle={{
+                fontSize: designTokens.typography.fontSize.xs,
+                color: chartTheme.textColor,
+              }}
             />
           )}
           {series.map((item) => (

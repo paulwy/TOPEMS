@@ -145,32 +145,52 @@
      所以不许在扁平面上写 --elevation-card（那会让整站卡片变厚）。 */
   --elevation-card-flat: var(--elevation-xs);
 
-  /* ── 7. 字体阶梯（字号） ── */
+  /* ── 7. 字体阶梯（字号） ──
+     第 36 轮把字号侧前缀从 `--text-*` 改成 `--type-*`：此前字号 `--text-sm`（12px）与
+     前景色 `--text-primary` 共用前缀，同一份 CSS 里字号 `--text-sm` 与前景色 `--text-tertiary`
+     并排出现读不出区别。颜色侧保持 `--text-primary/secondary/tertiary/disabled/inverse/on-accent*`
+     不变（520 处引用未动）。
+     注意这是「紧凑刻度」，与 generated-tokens.css 的 `--font-size-*`（16px 基准）同名不同值：
+     sm 12 vs 14、base 14 vs 16、xs 11 vs 12、3xl 32 vs 30、4xl 48 vs 36。两套并存源于
+     redesign/密集页面按紧凑档设计，合并刻度需要单独一轮，本片只解决前缀歧义。
+     eslint `topems-design/no-text-font-size` 守着这条边界。 */
   --font-ui: 'DM Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-brand: 'Sora', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  /* 等宽字体 --font-mono 由 generated-tokens.css 从 tokens.ts 的 typography.fontMono 生成，
+     这里不再重复定义。2026-12-29 第 39 轮修：此前 tokens 里没有 fontMono 键，生成器直接插值
+     输出 `--font-mono: undefined`，而它有 56 处引用 —— 那些位置拿到无效值，font-family 整条
+     声明被浏览器丢弃、回落继承字体，等宽对齐一直是坏的。 */
 
-  --text-xs: 0.6875rem; /* 11px */
-  --text-sm: 0.75rem; /* 12px */
-  /* 13px：密集页面正文（表格单元、标签、说明），比 --text-base 14px 再紧一档，
+  --type-xs: 0.6875rem; /* 11px */
+  --type-sm: 0.75rem; /* 12px */
+  /* 13px：密集页面正文（表格单元、标签、说明），比 --type-base 14px 再紧一档，
      由第 32 轮从 CSS module 里 35 处 `font-size: 13px` 提上来，等值命名。 */
-  --text-compact: 0.8125rem; /* 13px */
-  --text-base: 0.875rem; /* 14px */
-  --text-md: 1rem; /* 16px */
-  --text-lg: 1.125rem; /* 18px */
-  --text-xl: 1.25rem; /* 20px */
-  --text-2xl: 1.5rem; /* 24px */
-  --text-3xl: 2rem; /* 32px */
-  --text-4xl: 3rem; /* 48px */
+  --type-compact: 0.8125rem; /* 13px */
+  --type-base: 0.875rem; /* 14px */
+  --type-md: 1rem; /* 16px */
+  --type-lg: 1.125rem; /* 18px */
+  --type-xl: 1.25rem; /* 20px */
+  --type-2xl: 1.5rem; /* 24px */
+  --type-3xl: 2rem; /* 32px */
+  --type-4xl: 3rem; /* 48px */
 
-  /* 字重 */
-  --font-normal: 400;
-  --font-medium: 500;
-  --font-semibold: 600;
-  --font-bold: 700;
+  /* 字重：唯一来源是 generated-tokens.css 的 --font-weight-*（由 tokens.ts 的
+     typography.fontWeight 生成）。这里不再重复定义 --font-normal/medium/semibold/bold ——
+     它们与字族 --font-ui/-brand/-mono 抢同一个前缀（读不出是字重还是字族），
+     第 39 轮已把 108 处引用等值改名到 --font-weight-*，旧名一并删除。 */
 
-  /* 行高 */
-  --leading-none: 1;
-  --leading-tight: 1.2;
+  /* 行高：比例档只有一份值，权威在 packages/tokens/src/tokens.ts 的 typography.lineHeight，
+     这里只做别名转发（第 41 轮）。第 40 轮已把 snug / normal / relaxed 从懒加载的
+     redesign-tokens.css 迁进本文件；本轮再把值本身收成单一来源 —— 此前 tokens.ts 是
+     1.25 / 1.5 / 1.75（前两档全仓零使用），CSS 是 1.2 / 1.5 / 1.65，两套值同名不同义。
+     别再往这六行写数字：--leading-* 是「用哪个比例」的语义别名，值去 tokens.ts 改。 */
+  --leading-none: var(--line-height-none);
+  --leading-tight: var(--line-height-tight);
+  --leading-snug: var(--line-height-snug);
+  --leading-normal: var(--line-height-normal);
+  --leading-relaxed: var(--line-height-relaxed);
+  /* 第 44 轮：长文阅读档（1.8）。8 处长文区原本直接写 1.8，值不变、只收来源。 */
+  --leading-reading: var(--line-height-reading);
 
   /* 字间距 */
   --tracking-tight: -0.02em;

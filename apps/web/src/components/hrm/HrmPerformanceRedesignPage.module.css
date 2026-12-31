@@ -1,17 +1,17 @@
 /* ./pages/hrm/HrmPerformanceRedesignPage.tsx inline-style migration (auto) */
 
 .il1 {
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-weight-semibold);
   color: var(--accent-primary-text);
   font-family: var(--font-mono);
 }
 
 .il2 {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .il3 {
-  font-size: var(--text-xs);
+  font-size: var(--type-xs);
   color: var(--text-tertiary);
 }
 
@@ -65,18 +65,18 @@
 }
 
 .il14 {
-  font-size: var(--text-lg);
-  font-weight: var(--font-bold);
+  font-size: var(--type-lg);
+  font-weight: var(--font-weight-bold);
   margin-top: var(--space-1);
 }
 
 .il15 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-secondary);
 }
 
 .il16 {
-  font-size: var(--text-xl);
+  font-size: var(--type-xl);
   color: var(--text-secondary);
 }
 
@@ -92,12 +92,12 @@
 }
 
 .il19 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   font-family: var(--font-mono);
 }
 
 .il20 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
 }
 
 .il21 {

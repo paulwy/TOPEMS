@@ -476,6 +476,7 @@ pub async fn delete_inspection(
     post,
     security(("BearerAuth" = ["qms:inspection:write"])),
     path = "/checks/{id}/assign",
+    request_body = AssignInspectionRequest,
     params(
         ("id" = String, Path, description = "id"),
     ),
@@ -593,6 +594,7 @@ pub async fn assign_inspection(
     post,
     security(("BearerAuth" = ["qms:inspection:write"])),
     path = "/checks/{id}/submit",
+    request_body = SubmitInspectionResultRequest,
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -786,6 +788,7 @@ pub async fn submit_result(
     post,
     security(("BearerAuth" = ["qms:inspection:write"])),
     path = "/checks/{id}/audit",
+    request_body = AuditInspectionRequest,
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -921,6 +924,7 @@ pub async fn audit_inspection(
     post,
     security(("BearerAuth" = ["qms:inspection:write"])),
     path = "/checks/{id}/rework",
+    request_body = AuditInspectionRequest,
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -1180,6 +1184,7 @@ pub struct ApprovalRequest {
     post,
     security(("BearerAuth" = ["qms:inspection:write"])),
     path = "/checks/{id}/approve",
+    request_body = ApprovalRequest,
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -1296,6 +1301,7 @@ pub async fn approve_inspection(
     post,
     security(("BearerAuth" = ["qms:inspection:write"])),
     path = "/checks/{id}/reject",
+    request_body = ApprovalRequest,
     params(
 ("id" = String, Path, description = "id")
     ),

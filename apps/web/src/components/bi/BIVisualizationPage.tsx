@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -835,7 +836,7 @@ const BIVisualizationPage = () => {
                               overflow: 'auto',
                               bgcolor: 'action.hover',
                               borderRadius: 'var(--radius-sm, 4px)',
-                              fontSize: 11,
+                              fontSize: 'var(--type-xs)',
                             }}
                           >
                             {JSON.stringify(comp.config.gauge_result, null, 2)}
@@ -1187,7 +1188,7 @@ const BIVisualizationPage = () => {
                           overflow: 'auto',
                           bgcolor: 'action.hover',
                           borderRadius: 'var(--radius-sm, 4px)',
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                         }}
                       >
                         {JSON.stringify(realtimeData.payload, null, 2)}
@@ -1204,7 +1205,7 @@ const BIVisualizationPage = () => {
                         overflow: 'auto',
                         bgcolor: 'action.hover',
                         borderRadius: 'var(--radius-sm, 4px)',
-                        fontSize: 12,
+                        fontSize: designTokens.typography.fontSize.xs,
                       }}
                     >
                       {JSON.stringify(previewData, null, 2)}

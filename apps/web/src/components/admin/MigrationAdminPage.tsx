@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useMemo, useCallback } from 'react';
 import { Play, RotateCcw, Database } from 'lucide-react';
 import { Box, CircularProgress, Typography, Paper, Button } from '@mui/material';
@@ -212,7 +213,9 @@ const MigrationAdminPage: React.FC = () => {
                 mb: 1,
               }}
             >
-              <Database sx={{ fontSize: 20, color: 'primary.main' }} />
+              <Database
+                sx={{ fontSize: designTokens.typography.fontSize.xl, color: 'primary.main' }}
+              />
               <Typography
                 variant='body2'
                 color='text.secondary'
