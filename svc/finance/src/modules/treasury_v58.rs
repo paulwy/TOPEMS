@@ -340,6 +340,10 @@ pub struct CreatePoolRequest {
     pub pool_type: Option<String>,
     pub currency: Option<String>,
     pub entities: Option<Vec<String>>,
+    /// 建池时的期初余额。原来 create_pool 固定写 balance = 0，而全仓没有别的入金路径，
+    /// 导致池余额恒为 0：调拨必报 INSUFFICIENT、预测必报 NO_ACTUAL_BALANCE，
+    /// 真余额口径在现网不可达。补这个入口让「建池 → 调拨 → 预测」能端到端跑通。
+    pub initial_balance: Option<Decimal>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -392,11 +396,19 @@ impl CashPoolManager {
         let entities = req.entities.unwrap_or_default();
         let entities_array: Vec<String> = entities;
 
+        // 期初余额：缺省 0（兼容旧调用），负数不接受。
+        let initial_balance = req.initial_balance.unwrap_or(Decimal::ZERO);
+        if initial_balance < Decimal::ZERO {
+            return Err(sqlx::Error::Protocol(format!(
+                "{INVALID_ENUM_MARKER}: 期初余额不能为负，收到 {initial_balance}"
+            )));
+        }
+
         let result = sqlx::query_as::<_, CashPool>(only_own_schema_query!(
             "finance",
             r#"INSERT INTO finance.finance_v58_cash_pools
                 (id, tenant_id, name, pool_type, currency, balance, entities)
-            VALUES ($1, $2, $3, $4, $5, 0, $6)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
             RETURNING id, name, pool_type, currency, balance, entities, created_at"#
         ))
         .bind(id)
@@ -404,6 +416,7 @@ impl CashPoolManager {
         .bind(&req.name)
         .bind(pool_type.as_str())
         .bind(&currency)
+        .bind(initial_balance)
         .bind(&entities_array)
         .fetch_one(&mut scope)
         .await?;
@@ -456,6 +469,41 @@ impl CashPoolManager {
 
         let mut allocations = Vec::new();
         let batch_total: Decimal = req.allocations.iter().map(|i| i.amount).sum();
+
+        // 分配额必须有上界：原来 allocate_funds 既不校验池存在，也不校验「本池已分配 + 本批
+        // ≤ 池余额」，而 run_forecast 的 entity 模式期初余额正是 SUM(pool_allocations.amount)，
+        // 于是「编造余额」只是从池余额搬到了分配额，且两边永远对不上账。
+        let pool_balance: Option<Decimal> = sqlx::query_scalar(only_own_schema_query!(
+            "finance",
+            "SELECT balance FROM finance.finance_v58_cash_pools WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+        ))
+        .bind(req.pool_id)
+        .bind(tenant_id)
+        .fetch_optional(&mut scope)
+        .await?;
+        let pool_balance = match pool_balance {
+            Some(balance) => balance,
+            None => {
+                return Err(sqlx::Error::Protocol(format!(
+                    "{POOL_NOT_FOUND_MARKER}: 资金池 {} 不存在或已删除",
+                    req.pool_id
+                )))
+            }
+        };
+        let allocated_total: Decimal = sqlx::query_scalar(only_own_schema_query!(
+            "finance",
+            "SELECT COALESCE(SUM(amount), 0) FROM finance.finance_v58_pool_allocations WHERE pool_id = $1 AND tenant_id = $2"
+        ))
+        .bind(req.pool_id)
+        .bind(tenant_id)
+        .fetch_one(&mut scope)
+        .await?;
+        if allocated_total + batch_total > pool_balance {
+            return Err(sqlx::Error::Protocol(format!(
+                "{INSUFFICIENT_BALANCE_MARKER}: 资金池 {} 余额 {} 不足以覆盖已分配 {} + 本批 {}",
+                req.pool_id, pool_balance, allocated_total, batch_total
+            )));
+        }
 
         for item in &req.allocations {
             let allocation_id = Uuid::new_v4();
