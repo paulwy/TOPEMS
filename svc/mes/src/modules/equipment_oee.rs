@@ -290,6 +290,12 @@ fn ensure_non_negative(field: &str, value: f64) -> Result<f64, String> {
 /// 在 `20260926120000_app_schema_tables.sql` 里是 `numeric(5,4)`，两套定义都只容得下 0–1；
 /// 对外响应统一乘 100 转百分比。原实现返回百分比（0–100）再落库，读路径又乘 100，
 /// 同一字段在列表里会放大 100 倍，效率分析的分级阈值（0.85 / 0.75 / 0.60）则永远判为 excellent。
+///
+/// **存量数据必须回填，本 PR 不负责**：现网这四列是 `double precision`（初始化脚本是
+/// `CREATE TABLE IF NOT EXISTS`，对已存在的表不生效，列类型不会被改成 `numeric(5,4)`），
+/// 旧实现按百分比写入并原样落库，因此历史行仍是 0–100。回填单独走迁移
+/// `20261231020000_mes_oee_ratio_backfill.sql`（判据：只换算 > 1 的行，(0,1] 歧义区
+/// 只报不改），本 PR 只统一代码口径。
 fn calculate_oee(
     planned_time: f64,
     run_time: f64,
