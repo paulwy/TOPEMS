@@ -2577,7 +2577,7 @@ mod tests {
         let now = Utc.with_ymd_and_hms(2026, 12, 29, 8, 0, 0).unwrap();
         let a = Uuid::new_v4();
         let b = Uuid::new_v4();
-        let stations = vec![ws(a, "active"), ws(b, "active")];
+        let stations = [ws(a, "active"), ws(b, "active")];
         let refs: Vec<&WorkStationInfo> = stations.iter().collect();
 
         // 两个工位都忙到未来：必须取较早的那个未来时刻，不能回落到 now
@@ -2600,7 +2600,7 @@ mod tests {
     fn earliest_start_respects_not_before() {
         let now = Utc.with_ymd_and_hms(2026, 12, 29, 8, 0, 0).unwrap();
         let a = Uuid::new_v4();
-        let stations = vec![ws(a, "active")];
+        let stations = [ws(a, "active")];
         let refs: Vec<&WorkStationInfo> = stations.iter().collect();
 
         // 工位此刻空闲，但后向倒推要求不能早于 now+2h
@@ -2621,7 +2621,7 @@ mod tests {
         let now = Utc.with_ymd_and_hms(2026, 12, 29, 8, 0, 0).unwrap();
         let a = Uuid::new_v4();
         let b = Uuid::new_v4();
-        let stations = vec![ws(a, "active"), ws(b, "active")];
+        let stations = [ws(a, "active"), ws(b, "active")];
         let refs: Vec<&WorkStationInfo> = stations.iter().collect();
 
         let mut timeline = HashMap::new();
