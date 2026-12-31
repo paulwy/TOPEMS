@@ -125,26 +125,22 @@ pub struct ProcessRouteStepResponse {
     pub created_at: DateTime<Utc>,
 }
 
-/// `mes.process_routes` / `mes.process_route_steps` 的 status 列被
-/// `ck_process_routes_status_sc` / `ck_process_route_steps_status_sc` 约束在 9 个值内，
-/// 但两列的 DEFAULT 仍是 `'active'`（不在约束值集内），因此写入必须显式给出合法状态。
-const ROUTE_STATUS_ALLOWED: [&str; 9] = [
-    "cancelled",
-    "completed",
-    "in_progress",
-    "paused",
-    "pending",
-    "released",
-    "running",
-    "scheduled",
-    "transferred",
-];
-
-/// 新建工艺路线/步骤的初始状态：`pending` 在约束值集内，列默认值 `active` 不在。
-const ROUTE_STATUS_INITIAL: &str = "pending";
-
-fn is_allowed_route_status(status: &str) -> bool {
-    ROUTE_STATUS_ALLOWED.contains(&status)
+/// 工艺路线 / 步骤的 status 列在库里**没有** CHECK 约束：
+/// `database/migrations/20261202000009_revert_borrowed_status_checks.sql` 已 DROP
+/// `ck_process_routes_status_sc` 与 `ck_process_route_steps_status_sc`，契约
+/// `fixtures/full_schema_contract.sql` 里只剩 `status varchar(20) DEFAULT 'active' NOT NULL`。
+/// 所以新建行不显式写 status（让 DEFAULT 生效），写入侧只做形状校验；
+/// 真实状态词表以 status-catalog 为准，不再在本地维护一份从工单类表借来的 9 值集合。
+fn is_valid_route_status_shape(status: &str) -> bool {
+    let mut chars = status.chars();
+    match chars.next() {
+        Some(c) if c.is_ascii_lowercase() => {}
+        _ => return false,
+    }
+    status.len() <= 20
+        && status
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }
 
 fn normalize_optional_text(value: Option<String>) -> Option<String> {
@@ -518,14 +514,14 @@ pub async fn create_process_route(
         }
     };
 
-    // status 必须显式写入：列 DEFAULT 是 'active'，而 ck_process_routes_status_sc 的值集
-    // 不含 'active'，走默认值会让每次创建都撞 23514。
-    // organization_id 同理：NOT NULL 且无 DEFAULT（20261007000013），口径与 mes 其他写路径
-    // （含本文件 process_route_steps 的 INSERT）一致取 tenant_id。
+    // 创建失败的真因是 organization_id NOT NULL 且无 DEFAULT（20261007000013），
+    // 口径与 mes 其他写路径一致取 tenant_id。status 不显式写：列 DEFAULT 是 'active'，
+    // 库里也没有 CHECK 约束（`ck_process_routes_status_sc` 已在 20261202000009 撤掉），
+    // 让默认值生效，避免把历史行的 `active` 与新建行的另一个值分成两套词表。
     let sql = format!(
         "INSERT INTO mes.process_routes AS pr \
-         (route_code, route_name, description, version, total_time_minutes, status, tenant_id, organization_id) \
-         VALUES ($1, $2, $3, COALESCE($4, '1.0'), $5, $6, $7, $7) \
+         (route_code, route_name, description, version, total_time_minutes, tenant_id, organization_id) \
+         VALUES ($1, $2, $3, COALESCE($4, '1.0'), $5, $6, $6) \
          RETURNING {}",
         ROUTE_RETURNING_MINIMAL
     );
@@ -536,7 +532,6 @@ pub async fn create_process_route(
         .bind(description)
         .bind(version)
         .bind(total_time_minutes)
-        .bind(ROUTE_STATUS_INITIAL)
         .bind(tenant_id)
         .fetch_one(&mut scope)
         .await;
@@ -633,11 +628,10 @@ pub async fn update_process_route(
     let status = match normalize_optional_text(body.status) {
         None => None,
         Some(s) => {
-            if !is_allowed_route_status(&s) {
+            if !is_valid_route_status_shape(&s) {
                 return ApiResponse::bad_request(&format!(
-                    "无效的工艺路线状态：{}，允许值：{}",
-                    s,
-                    ROUTE_STATUS_ALLOWED.join("/")
+                    "无效的工艺路线状态：{}，只允许小写字母/数字/下划线且不超过 20 字符",
+                    s
                 ));
             }
             Some(s)
@@ -1141,20 +1135,19 @@ pub async fn add_route_step(
         }
     };
 
-    // 两处 NOT NULL 无默认值/默认值不合约束的列必须显式写：
-    // - organization_id：NOT NULL 且无 DEFAULT（20261007000013），口径与 mes 其他写路径一致取 tenant_id；
-    // - status：列 DEFAULT 'active' 不在 ck_process_route_steps_status_sc 值集内。
+    // organization_id：NOT NULL 且无 DEFAULT（20261007000013），口径与 mes 其他写路径一致取 tenant_id。
+    // status 不显式写：列 DEFAULT 'active'，库里的 ck_process_route_steps_status_sc 已在
+    // 20261202000009 撤掉，交给默认值与 status-catalog。
     let result = sqlx::query_as::<_, ProcessRouteStepWriteRow>(
         "INSERT INTO mes.process_route_steps \
-         (route_id, process_id, sequence, estimated_time_minutes, status, tenant_id, organization_id) \
-         VALUES ($1, $2, $3, $4, $5, $6, $6) \
+         (route_id, process_id, sequence, estimated_time_minutes, tenant_id, organization_id) \
+         VALUES ($1, $2, $3, $4, $5, $5) \
          RETURNING id, route_id, process_id, sequence, estimated_time_minutes, created_at",
     )
     .bind(route_uuid)
     .bind(process_uuid)
     .bind(body.sequence)
     .bind(estimated_time_minutes)
-    .bind(ROUTE_STATUS_INITIAL)
     .bind(tenant_id)
     .fetch_one(&mut scope)
     .await;
@@ -1621,12 +1614,17 @@ mod tests {
     }
 
     #[test]
-    fn route_status_initial_is_allowed_by_check_constraint() {
-        // 两表的 status 列 DEFAULT 是 'active'，不在 ck_*_status_sc 值集内；
-        // 写入必须用值集内的状态，否则每次 INSERT 都会撞 23514。
-        assert!(is_allowed_route_status(ROUTE_STATUS_INITIAL));
-        assert!(!is_allowed_route_status("active"));
-        assert!(is_allowed_route_status("cancelled"));
+    fn route_status_shape_validation() {
+        // 库里已无 ck_*_status_sc 约束（20261202000009 撤掉），这里只校验形状：
+        // 小写字母开头、仅小写/数字/下划线、长度 ≤ 20（列类型 varchar(20)）。
+        assert!(is_valid_route_status_shape("active"));
+        assert!(is_valid_route_status_shape("in_progress"));
+        assert!(is_valid_route_status_shape("pending"));
+        assert!(!is_valid_route_status_shape(""));
+        assert!(!is_valid_route_status_shape("Active"));
+        assert!(!is_valid_route_status_shape("in progress"));
+        assert!(!is_valid_route_status_shape("1active"));
+        assert!(!is_valid_route_status_shape(&"a".repeat(21)));
     }
 
     #[test]
