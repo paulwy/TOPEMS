@@ -155,7 +155,7 @@ where
 #[utoipa::path(
     security(("BearerAuth" = ["wms:read"])),
     get,
-    path = "/sync-records",
+    path = "/api/wms/sync-records",
     tag = "wms",
     responses((status = 200, description = "OK"))
 )]
@@ -260,7 +260,7 @@ pub async fn list_sync_records(
 #[utoipa::path(
     security(("BearerAuth" = ["wms:read"])),
     get,
-    path = "/sync-records/{id}",
+    path = "/api/wms/sync-records/{id}",
     tag = "wms",
     responses((status = 200, description = "OK"))
 )]
@@ -404,7 +404,7 @@ pub async fn create_sync_record(
 #[utoipa::path(
     security(("BearerAuth" = ["wms:read"])),
     get,
-    path = "/sync-records/{id}/items",
+    path = "/api/wms/sync-records/{id}/items",
     tag = "wms",
     responses((status = 200, description = "OK"))
 )]
@@ -486,7 +486,7 @@ pub async fn list_sync_items(
 #[utoipa::path(
     security(("BearerAuth" = ["wms:write"])),
     post,
-    path = "/sync-records/{id}/retry",
+    path = "/api/wms/sync-records/{id}/retry",
     tag = "wms",
     responses((status = 200, description = "OK"))
 )]
@@ -562,7 +562,7 @@ pub async fn retry_sync_record(
 #[utoipa::path(
     security(("BearerAuth" = ["wms:write"])),
     post,
-    path = "/sync-records/{id}/retry-items",
+    path = "/api/wms/sync-records/{id}/retry-items",
     tag = "wms",
     responses((status = 200, description = "OK"))
 )]
@@ -631,7 +631,7 @@ pub async fn retry_failed_items(
 #[utoipa::path(
     security(("BearerAuth" = ["wms:read"])),
     get,
-    path = "/sync-records/statistics",
+    path = "/api/wms/sync-records/statistics",
     tag = "wms",
     responses((status = 200, description = "OK"))
 )]
@@ -813,7 +813,7 @@ async fn trigger_sync(
 #[utoipa::path(
     security(("BearerAuth" = ["wms:write"])),
     post,
-    path = "/sync/scm",
+    path = "/api/wms/sync/scm",
     tag = "wms",
     responses((status = 200, description = "OK"))
 )]
@@ -842,7 +842,7 @@ pub async fn trigger_scm_sync(
 #[utoipa::path(
     security(("BearerAuth" = ["wms:write"])),
     post,
-    path = "/sync/scm/inventory",
+    path = "/api/wms/sync/scm/inventory",
     tag = "wms",
     responses((status = 200, description = "OK"))
 )]
@@ -866,7 +866,7 @@ pub async fn trigger_scm_inventory(
 #[utoipa::path(
     security(("BearerAuth" = ["wms:write"])),
     post,
-    path = "/sync/scm/orders",
+    path = "/api/wms/sync/scm/orders",
     tag = "wms",
     responses((status = 200, description = "OK"))
 )]

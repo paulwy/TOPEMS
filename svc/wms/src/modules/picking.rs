@@ -137,7 +137,7 @@ pub async fn list_picking_lists(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/picking/lists/{id}",
+    path = "/api/wms/picking/lists/{id}",
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -231,7 +231,7 @@ pub struct PickingStats {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/picking/statistics",
+    path = "/api/wms/picking/statistics",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -360,7 +360,7 @@ pub struct PickingStrategy {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/picking/strategies",
+    path = "/api/wms/picking/strategies",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
