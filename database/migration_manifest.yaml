@@ -5396,6 +5396,6 @@ backfilled_legacy_versions:
     file: "database/migrations/20261231020000_mes_oee_ratio_backfill.sql"
     status: to_apply
     ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261209120000）。纯数据换算迁移，无结构变更；生产应用前建议先跑同一判据的 SELECT 估算命中行数（见 effect 中判据）。"
-    effect: "把 mes.equipment_oee 的历史「0-100 百分比」存量换算成「0-1 比率」，配合 #2563 的读写口径统一（写 0-1、读 ×100）：availability / performance / quality_rate / oee 四列在现网是 double precision，旧实现按百分比写入并原样落库，若不回填会被新的读路径再乘 100 放大 100 倍。判据只认 > 1 的值（比率定义域 [0,1]，>1 必然是按百分比写入的存量），逐列 UPDATE 除以 100；处于 (0,1] 的歧义行不改，只 RAISE NOTICE 报条数交人工确认口径。"
+    effect: "把 mes.equipment_oee 的历史「0-100 百分比」存量换算成「0-1 比率」，配合 #2563 的读写口径统一（写 0-1、读 ×100）。现网四列类型并不一致：availability / performance / oee 仍是 double precision，quality_rate 自 20261221205000_data_layer_hardening_tx.sql 起是 numeric(18,4)（fixtures 快照是迁移前状态，不能当现网依据），因此换算后 quality_rate 按 4 位小数「半数远离零」舍入（62.505 -> 0.6251），其余三列是二进制浮点。判据只认 > 1 的值（比率定义域 [0,1]，>1 必然是按百分比写入的存量），逐列 UPDATE 除以 100；处于 (0,1] 的歧义行不改，按列 RAISE NOTICE 报条数交人工确认口径。"
     destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 4 条逐列 UPDATE ... WHERE 列 > 1（换算百分比存量，换算后值必然 <=1，重放不再命中，幂等），以及 1 条只读 count 用于报告歧义区行数。回滚 database/rollback/20261231020000_mes_oee_ratio_backfill.rollback.sql 把 >0 且 <=1 的行乘回 100，脚本头部写明两个前置确认（回填后无 0-1 口径新写入、歧义行未被人工处理），否则混合口径时不得执行。"
-    note: "出处 #2563 的 AI review 阻断项：三率口径由 0-100 改 0-1 但未回填历史数据，且 PR 内注释与现网列类型（double precision）相反。本迁移按该 review 的建议单独出 PR（迁移豁免），#2563 只负责代码口径与注释。"
+    note: "出处 #2563 的 AI review 阻断项：三率口径由 0-100 改 0-1 但未回填历史数据，且 PR 内注释与现网列类型相反。本迁移按该 review 的建议单独出 PR（迁移豁免），#2563 只负责代码口径与注释。部署顺序：#2563 的读写口径（写 0-1、读 ×100，quality_rate 按列类型读 Decimal）必须先于或同批于本回填生效；只上回填不上代码会出现「库里已是 0-1、旧读路径仍 ×100」的 100 倍窗口，只上代码不上回填则历史行被再乘 100。回滚同理：先回退代码口径，再执行 rollback（rollback 会用 app.backfill_executed_at 硬拦回填后的新写入）。"
