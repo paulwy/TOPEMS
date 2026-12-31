@@ -2427,7 +2427,8 @@ fn pick_membership_tenant(rows: Vec<MembershipRow>) -> Option<Uuid> {
 
     rows.into_iter()
         .filter(|r| {
-            matches!(r.status.as_deref(), Some("active") | Some("invited")) && r.deleted_at.is_none()
+            matches!(r.status.as_deref(), Some("active") | Some("invited"))
+                && r.deleted_at.is_none()
         })
         .min_by(|a, b| {
             match (a.created_at, b.created_at) {
