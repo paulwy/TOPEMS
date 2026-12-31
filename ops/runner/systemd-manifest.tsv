@@ -149,7 +149,7 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /etc/topems/admin-authorized-keys.tsv	WS04	2a5ccc687e88407fb459dda4584072029d84b6f107fcb810e25619feb90b1d4a	ops/ssh/admin-authorized-keys.tsv
 /etc/topems/host-ip.tsv	WS04	54e501a794e2ce3834fcb6422f076cfd371b0fe2ed45c6a4d409ba3f3eeaf7f5	ops/runner/host-ip.tsv
 /mnt/c/ProgramData/ssh/ca_topems.pub	WS03	4ebab26659c9a34508d71eb986b41ae1e15eecf52beab9f51cf199da8b173019	ops/ssh/ca-topems.pub
-/home/tykj/bin/runner-fleet-check.py	WS04	2964efc69f5594aba7898c2867301c1640751ee7b41a98bb2c0ee4d3b4fa35c2	ops/runner/runner-fleet-check.py
+/home/tykj/bin/runner-fleet-check.py	WS04	86dfe3a12e4b35b38eb5a62c6b53e0d092f222c79320d095878492ff430a06ce	ops/runner/runner-fleet-check.py
 /home/tykj/bin/runner_hw_report.py	WS04	5d6fd9c7dab51800162bdfe2441ef197cd1221bbd751350702394db2f8b415e3	ops/runner/runner_hw_report.py
 # 2026-12-31 加：sudo 白名单入库（owner 拍板 P0-1：由 tykj ALL=(ALL) NOPASSWD:ALL 收窄为命令白名单）；
 # 依据：8 台宿主 ops 脚本 + .github/workflows（ci/ci-heavy/ai-tests/e2e）sudo 调用点全量清点。
