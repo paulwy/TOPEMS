@@ -16,6 +16,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use crate::shared::AppState;
+use utoipa::ToSchema;
 
 /// 会话租户解析：对齐物料写路径（`Extension<Claims>`），缺失/非法 → nil。
 /// 与 RLS `current_setting('app.tenant_id')` 的空值兜底（全放行）语义一致，
@@ -884,7 +885,7 @@ fn parse_classification_status(s: &str) -> Option<ClassificationStatus> {
 
 // --- 数据治理 AI 请求 ---
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct AnalyzeRequest {
     pub entity_type: String,
     pub entity_id: String,
@@ -903,7 +904,7 @@ pub struct TrainModelRequest {
 
 // --- 智能匹配请求 ---
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateMatchRuleRequest {
     pub name: String,
     pub rule_type: String,
@@ -911,21 +912,21 @@ pub struct CreateMatchRuleRequest {
     pub threshold: Option<f64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct MatchEntitiesRequest {
     pub source_id: String,
     pub target_id: String,
     pub entity_type: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ReviewMatchRequest {
     pub action: String,
 }
 
 // --- 自动分类请求 ---
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateClassifierRequest {
     pub name: String,
     pub entity_type: String,
@@ -933,13 +934,13 @@ pub struct CreateClassifierRequest {
     pub algorithm: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ReviewClassificationRequest {
     pub approved: bool,
     pub corrected_category: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateRulesRequest {
     pub rules: Vec<serde_json::Value>,
 }
@@ -949,6 +950,7 @@ pub struct UpdateRulesRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:ai_governance:write"])),
+    request_body = AnalyzeRequest,
     path = "/mdm-v59/governance/analyze",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1195,6 +1197,7 @@ pub async fn train_model(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:ai_governance:write"])),
+    request_body = CreateMatchRuleRequest,
     path = "/mdm-v59/matching/rule",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1272,6 +1275,7 @@ pub async fn get_match_rules(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:ai_governance:write"])),
+    request_body = MatchEntitiesRequest,
     path = "/mdm-v59/matching/entities",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1342,6 +1346,7 @@ pub async fn get_match_results(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:ai_governance:write"])),
+    request_body = ReviewMatchRequest,
     path = "/mdm-v59/matching/review/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -1490,6 +1495,7 @@ pub async fn get_match_stats(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:ai_governance:write"])),
+    request_body = CreateClassifierRequest,
     path = "/mdm-v59/classifier",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1676,6 +1682,7 @@ pub async fn get_entity_categories(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:ai_governance:write"])),
+    request_body = ReviewClassificationRequest,
     path = "/mdm-v59/classification/review/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -1752,6 +1759,7 @@ pub async fn get_classification_stats(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:ai_governance:write"])),
+    request_body = UpdateRulesRequest,
     path = "/mdm-v59/classifier/rules/{id}",
     params(
         ("id" = String, Path, description = "id")

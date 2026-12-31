@@ -277,6 +277,7 @@ pub async fn get_recent_activity(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:data-asset:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/export",
     tag = "OpenAPI-Backfill",

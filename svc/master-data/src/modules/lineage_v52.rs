@@ -1253,7 +1253,7 @@ pub struct ExportQuery {
 }
 
 /// 扁平契约 `POST /lineage/export` 请求体：格式可选，空对象亦可。
-#[derive(Debug, Deserialize, Default)]
+#[derive(Debug, Deserialize, Default, ToSchema)]
 pub struct LineageExportBody {
     pub format: Option<String>,
 }
@@ -1566,6 +1566,7 @@ pub async fn export_lineage(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:lineage:write"])),
+    request_body = LineageExportBody,
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/lineage/export",
     tag = "OpenAPI-Backfill",
@@ -1611,6 +1612,7 @@ pub async fn export_lineage_post(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:lineage:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/lineage/refresh",
     tag = "OpenAPI-Backfill",
@@ -1653,6 +1655,7 @@ pub async fn refresh_lineage(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:lineage:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/lineage/refresh/{id}",
     tag = "OpenAPI-Backfill",

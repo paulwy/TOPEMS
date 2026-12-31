@@ -47,6 +47,7 @@ use uuid::Uuid;
 use crate::modules::supplier_status::SupplierStatus;
 use crate::modules::supplier_sync::{spawn_mdm_to_downstream, SupplierSyncPayload, SyncOp};
 use crate::shared::{tenant_read_scope, tenant_write_scope, AppState};
+use utoipa::ToSchema;
 
 /// 请求级租户上下文（对齐 rls_middleware 同源：读 x-tenant-id 头；缺失/非法 → nil 全放行）
 
@@ -306,7 +307,7 @@ pub async fn get_supplier(
 /// POST 创建请求体。
 /// `source_system` / `source_id` 故意不在这里暴露——溯源字段由系统强制写死，
 /// 客户端即使在 body 里塞了这两个字段也会被 serde 忽略（unknown 字段默认忽略）。
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateSupplierRequest {
     /// 选填；缺失/空串时由 handler 自动生成 `SUP-xxxxxxxx`。
     #[serde(default)]
@@ -338,7 +339,7 @@ pub struct CreateSupplierRequest {
 
 /// PATCH 部分更新请求体——所有字段都可选，只更新请求里给出的字段。
 /// `source_system` / `source_id` / `supplier_no` 不允许通过 PATCH 修改（溯源与业务主键保持稳定）。
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateSupplierRequest {
     pub name: Option<String>,
     pub status: Option<String>,
@@ -432,6 +433,7 @@ fn map_write_error(e: sqlx::Error, ctx: &str) -> TopemsError {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:write"])),
+    request_body = CreateSupplierRequest,
     path = "/api/master-data/suppliers",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -621,6 +623,7 @@ pub async fn create_supplier(
 #[utoipa::path(
     patch,
     security(("BearerAuth" = ["master-data:write"])),
+    request_body = UpdateSupplierRequest,
     path = "/api/master-data/suppliers/{id}",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),

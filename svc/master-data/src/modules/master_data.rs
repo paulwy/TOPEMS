@@ -70,7 +70,7 @@ pub struct MaterialQuery {
     pub search: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateMaterialRequest {
     pub material_code: String,
     pub material_name: String,
@@ -281,6 +281,7 @@ pub async fn get_material(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:write"])),
+    request_body = CreateMaterialRequest,
     path = "/api/master-data/master-data/materials",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -554,7 +555,7 @@ pub struct UomQuery {
     pub search: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateUomRequest {
     pub uom_code: String,
     pub uom_name: String,
@@ -565,7 +566,7 @@ pub struct CreateUomRequest {
     pub description: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateUomRequest {
     pub uom_name: Option<String>,
     pub name_en: Option<String>,
@@ -753,6 +754,7 @@ pub async fn get_uom(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:master_data:write"])),
+    request_body = CreateUomRequest,
     path = "/api/master-data/uoms",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -822,6 +824,7 @@ pub async fn create_uom(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["master-data:master_data:write"])),
+    request_body = UpdateUomRequest,
     path = "/api/master-data/uoms/{id}",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -983,7 +986,7 @@ pub struct SampleQuery {
     pub search: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateSampleRequest {
     pub sample_code: String,
     pub sample_name: String,
@@ -994,7 +997,7 @@ pub struct CreateSampleRequest {
     pub description: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateSampleRequest {
     pub sample_name: Option<String>,
     pub name_en: Option<String>,
@@ -1183,6 +1186,7 @@ pub async fn get_sample(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:write"])),
+    request_body = CreateSampleRequest,
     path = "/api/master-data/master-data/samples",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1252,6 +1256,7 @@ pub async fn create_sample(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["master-data:write"])),
+    request_body = UpdateSampleRequest,
     path = "/api/master-data/master-data/samples/{id}",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1417,6 +1422,7 @@ pub async fn list_uoms_nested_alias(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:master_data:write"])),
+    request_body = CreateUomRequest,
     description = "嵌套 `/master-data` 前缀别名，同源 `create_uom`。",
     path = "/api/master-data/master-data/uoms",
     tag = "OpenAPI-Backfill",
@@ -1467,6 +1473,7 @@ pub async fn get_uom_nested_alias(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["master-data:master_data:write"])),
+    request_body = UpdateUomRequest,
     description = "嵌套 `/master-data` 前缀别名，同源 `update_uom`。",
     path = "/api/master-data/master-data/uoms/{id}",
     tag = "OpenAPI-Backfill",

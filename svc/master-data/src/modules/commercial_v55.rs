@@ -16,6 +16,7 @@ use topems_shared_core::response::PaginatedResponse;
 use topems_shared_core::TopemsError;
 
 use crate::shared::{tenant_write_scope, AppState};
+use utoipa::ToSchema;
 
 /// 请求租户：超管/无租户 → None（全量）；普通用户 → claims 租户。
 fn tenant_of(claims: &Claims) -> Option<uuid::Uuid> {
@@ -408,7 +409,7 @@ fn product_tier_to_string(t: &ProductTier) -> String {
 
 // --- API 商业化请求 ---
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateAPIProductRequest {
     pub name: String,
     pub tier: Option<String>,
@@ -418,21 +419,21 @@ pub struct CreateAPIProductRequest {
     pub price_monthly: Option<f64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct SubscribeTenantRequest {
     pub api_product_id: String,
     pub tenant_id: String,
     pub tier: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateSubscriptionRequest {
     pub tier: Option<String>,
 }
 
 // --- 计量计费请求 ---
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct RecordUsageRequest {
     pub tenant_id: String,
     pub api_product_id: String,
@@ -450,7 +451,7 @@ pub struct UsageSummaryQuery {
     pub end_time: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct GenerateBillRequest {
     pub tenant_id: String,
     pub period_start: Option<String>,
@@ -465,7 +466,7 @@ pub struct BillingHistoryQuery {
     pub page_size: Option<i64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateRateCardRequest {
     pub tier: String,
     pub cost_per_request: f64,
@@ -476,7 +477,7 @@ pub struct CreateRateCardRequest {
 
 // --- SLA 请求 ---
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ConfigureSLARequest {
     pub metric: String,
     pub target_value: f64,
@@ -485,7 +486,7 @@ pub struct ConfigureSLARequest {
     pub measurement_window: Option<i64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct MeasureSLARequest {
     pub config_id: String,
     pub tenant_id: String,
@@ -512,7 +513,7 @@ pub struct SLAPenaltyQuery {
     pub tenant_id: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateSLAIncidentRequest {
     pub config_id: String,
     pub tenant_id: String,
@@ -539,6 +540,7 @@ pub struct SLAReportQuery {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:commercial:write"])),
+    request_body = CreateAPIProductRequest,
     path = "/mdm-v55/products",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -707,6 +709,7 @@ pub async fn get_api_product(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:commercial:write"])),
+    request_body = SubscribeTenantRequest,
     path = "/mdm-v55/subscribe",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -963,6 +966,7 @@ pub async fn cancel_subscription(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["master-data:commercial:write"])),
+    request_body = UpdateSubscriptionRequest,
     path = "/mdm-v55/subscriptions/{id}/upgrade",
     params(
         ("id" = String, Path, description = "id")
@@ -1052,6 +1056,7 @@ pub async fn upgrade_tier(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:commercial:write"])),
+    request_body = RecordUsageRequest,
     path = "/mdm-v55/usage/record",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1195,6 +1200,7 @@ pub async fn get_usage_summary(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:commercial:write"])),
+    request_body = GenerateBillRequest,
     path = "/mdm-v55/bill/generate",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1433,6 +1439,7 @@ pub async fn get_billing_history(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:commercial:write"])),
+    request_body = CreateRateCardRequest,
     path = "/mdm-v55/rate-cards",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1585,6 +1592,7 @@ pub async fn mark_bill_paid(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:commercial:write"])),
+    request_body = ConfigureSLARequest,
     path = "/mdm-v55/sla/configure",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1645,6 +1653,7 @@ pub async fn configure_sla(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:commercial:write"])),
+    request_body = MeasureSLARequest,
     path = "/mdm-v55/sla/measure",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1965,6 +1974,7 @@ pub async fn calculate_penalty(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:commercial:write"])),
+    request_body = CreateSLAIncidentRequest,
     path = "/mdm-v55/sla/incident",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
