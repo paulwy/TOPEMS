@@ -153,6 +153,6 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /home/tykj/bin/runner_hw_report.py	WS04	5d6fd9c7dab51800162bdfe2441ef197cd1221bbd751350702394db2f8b415e3	ops/runner/runner_hw_report.py
 # 2026-12-31 加：sudo 白名单入库（owner 拍板 P0-1：由 tykj ALL=(ALL) NOPASSWD:ALL 收窄为命令白名单）；
 # 依据：8 台宿主 ops 脚本 + .github/workflows（ci/ci-heavy/ai-tests/e2e）sudo 调用点全量清点。
-/etc/sudoers.d/tykj-runner	all	36783d7afdb53c87b555b0254998c4927a7d06fc0397ec14aa85246a6030193a	ops/runner/sudoers-tykj-runner
+/etc/sudoers.d/tykj-runner	all	4d2b50bb9ccf4b6313c00a9626c3ec49caf0d44eaee8387a1665ace51ae9a13e	ops/runner/sudoers-tykj-runner
 /home/tykj/bin/runner-fleet-check-run.sh	WS04	b69855e2bacbed38c30bc4a15450521cae639ead257563c27f612f5723d0483a	ops/runner/runner-fleet-check-run.sh
 /usr/local/bin/topems-pool	WS04	b033101cb7221977f8f029d9cfaf9b2639099760b39ad93cc2081be4813af109	ops/runner/topems-pool
