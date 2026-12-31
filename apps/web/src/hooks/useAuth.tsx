@@ -103,6 +103,14 @@ export const useAuth = () => {
   return context;
 };
 
+/**
+ * 可选版 auth：没有 AuthProvider 时返回 null 而不抛错。
+ *
+ * 给「会被单测/a11y 扫描裸渲染（不套 Provider）」的组件使用，避免整棵测试树被
+ * 「useAuth must be used within AuthProvider」打崩。
+ */
+export const useOptionalAuth = () => useContext(AuthContext);
+
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [state, setState] = useState<AuthState>({
     user: null,

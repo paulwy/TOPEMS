@@ -1,0 +1,23 @@
+# host	ip	distro	auth	channel	note
+# 用途：8 台宿主「人在哪、怎么连」的单一事实源（2026-12-30 加）。
+#   systemd-drift.sh（集中采）与 manifest-distribute.sh 都读本文件，不再各自硬编码 IP。
+#   起因：同一份映射原本散在四处（Windows hosts / pool.yaml 的 ip / 分发脚本第 125-131 行 /
+#   漂移脚本第 53-59 行），宿主整体搬到 130 段后有两处过期，实测 7 台全不可达 ——
+#   「全量分发清单」和「全量漂移复验」两条通道同时断掉，而日志上没有任何红。
+# 列：host <TAB> ip <TAB> distro <TAB> auth <TAB> channel <TAB> note
+#   distro  : 该台 /etc/topems 所在 WSL 发行版（Mac 平台两台是 Ubuntu-26.04）
+#   auth    : key = 走共用/按台钥匙；pw = 钥匙不通回落口令（口令在 /etc/topems/ssh-pw）；local = 本机
+#   channel : 集中采时用的 SSH→WSL 通道，按台的历史差异保留，不要凭 distro 猜
+#             local 本机 / ps `wsl.exe`（PATH 解析，Mac 平台）/ pspw 全路径 wsl.exe + 口令回落 / wsl 全路径 AppX wsl.exe
+# 维护：130 段由 DHCP 分配，IP 会漂（2026-12-30 实测 WS10 已由 .4 漂到 .16）。
+#   换 IP 时只改本文件；发现某台 UNREACH 时，先在 WS04 上逐个 IP 跑 `hostname` 确认主机名，
+#   不要凭 Windows hosts 文件猜。改完在 WS04 跑 `systemd-drift.sh` 看首行「host map: <路径>」
+#   确认读到的是哪一份（避免改了仓库版本、机器上还是旧的）。
+WS04	192.168.130.6	Ubuntu	local	local	控制机；另有历史地址 192.168.100.104
+WS01	192.168.130.10	Ubuntu	pw	pspw	
+WS03	192.168.130.8	Ubuntu-26.04	key	ps	Mac 平台
+WS06	192.168.130.5	Ubuntu	pw	pspw	
+WS07	192.168.130.9	Ubuntu-26.04	key	ps	Mac 平台
+WS08	192.168.130.11	Ubuntu	pw	pspw	
+WS09	192.168.130.3	Ubuntu	pw	pspw	
+WS10	192.168.130.16	Ubuntu	key	wsl	AppX wsl.exe；IP 由 .4 漂来

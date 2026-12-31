@@ -2829,6 +2829,7 @@ pub async fn get_exam_record_alias(
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/ehs/occupational-health/exam-plans",
     tag = "OpenAPI-Backfill",
+    request_body = CreateExamPlanRequest,
     responses((status = 200, description = "OK"))
 )]
 #[allow(dead_code)]
@@ -2847,6 +2848,7 @@ pub async fn create_exam_plan_alias(
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/ehs/occupational-health/exam-records",
     tag = "OpenAPI-Backfill",
+    request_body = CreateExamRecordRequest,
     responses((status = 200, description = "OK"))
 )]
 #[allow(dead_code)]
@@ -2865,6 +2867,7 @@ pub async fn create_exam_record_alias(
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/ehs/occupational-health/exam-plans/{id}",
     tag = "OpenAPI-Backfill",
+    request_body = UpdateExamPlanRequest,
     responses((status = 200, description = "OK"))
 )]
 #[allow(dead_code)]
@@ -2891,6 +2894,7 @@ pub async fn update_exam_plan_alias(
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/ehs/occupational-health/exam-records/{id}",
     tag = "OpenAPI-Backfill",
+    request_body = UpdateExamRecordRequest,
     responses((status = 200, description = "OK"))
 )]
 #[allow(dead_code)]

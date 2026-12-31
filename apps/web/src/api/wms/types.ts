@@ -957,30 +957,34 @@ export interface SyncPaginationParams extends PaginationParams {
   target_system?: string;
 }
 
+/** GET /wms/audit-logs 行（与后端 shared-db `AuditLog` 一一对应，原类型混入了 admin 模块字段） */
 export interface AuditLog {
   id: string;
+  tenant_id?: string | null;
   action: string;
-  module: string;
   entity_type: string;
-  entity_id: string;
-  entity_name?: string;
-  description: string;
-  operation_type: string;
-  before_data?: Record<string, unknown>;
-  after_data?: Record<string, unknown>;
-  changed_fields?: string[];
-  ip_address?: string;
-  user_agent?: string;
-  created_by: string;
-  created_by_name?: string;
+  entity_id?: string | null;
+  entity_ids?: unknown;
+  user_id?: string | null;
+  user_name?: string | null;
+  request_details?: Record<string, unknown> | null;
+  response_details?: Record<string, unknown> | null;
+  status: string;
+  error_message?: string | null;
+  ip_address?: string | null;
+  user_agent?: string | null;
   created_at: string;
 }
 
 export interface AuditLogPaginationParams extends PaginationParams {
+  /** 等价于 `entity_type`，两者同时传时以 `entity_type` 为准 */
   module?: string;
   entity_type?: string;
   entity_id?: string;
+  /** 等价于 `action`，两者同时传时以 `action` 为准 */
   operation_type?: string;
+  action?: string;
+  status?: string;
   user_id?: string;
   start_date?: string;
   end_date?: string;
