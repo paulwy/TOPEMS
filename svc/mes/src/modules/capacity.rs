@@ -96,9 +96,14 @@ pub struct SubmitCapacityRequest {
 
 // ==================== SQL ====================
 //
-// `mes.capacities` 的工时/使用率列是 numeric，`Capacity` 用 f64 承载，必须显式 ::float8，
-// 否则 sqlx 解码 numeric 到 f64 会直接报类型不兼容。
+// `mes.capacities` 的工时列是 numeric，而 `Capacity` 的工时字段本轮仍由 f64 承载，因此
+// 这几处必须显式 `::float8`，否则 sqlx 把 numeric 解码成 f64 会直接报类型不兼容；
 // 原实现的 5 处 `SELECT *` 就是 update/allocate/release/maintenance/submit 全部 500 的根因。
+//
+// 口径边界（重要）：本 PR **不动** `utilization_rate` 的承载类型，保留现状 `Option<f64>` +
+// `::float8`，等 #2550（改成 `Option<Decimal>`、去掉 8 处 `::float8`、`calc_utilization` 走
+// `round_dp_with_strategy(MidpointAwayFromZero)`）合入后再在那边统一收口，避免两个 PR 各立
+// 一套数值口径。金额类列一律不走 float8：本文件没有金额列。
 
 const SQL_SELECT_ONE: &str = r#"
 SELECT id, work_center_id, work_center_name, capacity_date,
@@ -1235,8 +1240,9 @@ mod tests {
         ] {
             assert!(sql.contains("available_hours::float8"), "{sql}");
             assert!(sql.contains("used_hours::float8"), "{sql}");
-            assert!(sql.contains("utilization_rate::float8"), "{sql}");
         }
+        // 刻意**不**断言 `utilization_rate::float8`：本 PR 只是保留现状，不把 f64 口径焊死。
+        // 该列的去 float8 由 #2550 负责，谁先合一都不该把对方打红。
     }
 
     #[test]
