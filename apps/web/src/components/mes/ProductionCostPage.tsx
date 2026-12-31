@@ -36,7 +36,9 @@ type TabValue = 'period' | 'trend' | 'forecast' | 'work-order';
 const ProductionCostPage: React.FC = () => {
   const theme = useTheme();
   const [activeTab, setActiveTab] = useState<TabValue>('period');
-  const [periodType] = useState<'month' | 'quarter' | 'year'>('month');
+  // 周期成本报告后端输出固定按月聚合、只接受 period_type=month（等价于不传），
+  // 页面月/季/年下拉已撤，这里只用常量，不再留可被误改成 quarter/year 的 state。
+  const periodType = 'month' as const;
   const [workOrderId, setWorkOrderId] = useState('');
   const [workOrderCost, setWorkOrderCost] = useState<WorkOrderCostResult | null>(null);
   const [loadingWorkOrder, setLoadingWorkOrder] = useState(false);
@@ -51,7 +53,8 @@ const ProductionCostPage: React.FC = () => {
   });
 
   // 后端 get_cost_trend 的 PeriodQuery 只被 `_params` 吃掉（固定 90 天按周），
-  // get_period_cost_report 同样不读 period_type；页面 月/季/年 下拉已撤，这里固定 month。
+  // get_period_cost_report 输出固定按月聚合、只接受 period_type=month（等价于不传）；
+  // 页面 月/季/年 下拉已撤，这里固定 month。
   const costTrend = useQuery({
     queryKey: QUERY_KEYS.AD_HOC.COSTTREND_BASE,
     queryFn: () => productionCostApi.getCostTrend({ period_type: 'month' }),
@@ -159,7 +162,8 @@ const ProductionCostPage: React.FC = () => {
     []
   );
 
-  // 月/季/年 下拉已撤：后端两个端点都不消费 period_type，控件只是摆设
+  // 月/季/年 下拉已撤：/cost/trend 的 period_type 只被拆成 week|month，
+  // /cost/period 固定按月聚合只接受 month，可选粒度并未真正实现，控件留着就是摆设
 
   const statCards = useMemo<StatCard[]>(() => {
     switch (activeTab) {
