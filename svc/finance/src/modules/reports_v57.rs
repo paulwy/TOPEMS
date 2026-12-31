@@ -3660,7 +3660,7 @@ mod tests {
     #[test]
     fn fit_linear_recovers_exact_line() {
         // y = 100 + 10x，R² 必须为 1、残差为 0。
-        let values: Vec<f64> = (0..6).map(|i| 100.0 + 10.0 * i as f64).collect();
+        let values: Vec<f64> = vec![100.0, 110.0, 120.0, 130.0, 140.0, 150.0];
         let (slope, intercept, r2, residual_std) = PredictiveInsightEngine::fit_linear(&values);
         assert!((slope - 10.0).abs() < 1e-9, "slope={slope}");
         assert!((intercept - 100.0).abs() < 1e-9, "intercept={intercept}");
