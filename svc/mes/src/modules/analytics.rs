@@ -7,7 +7,7 @@ use axum::{
     routing::get,
     Json, Router,
 };
-use rust_decimal::Decimal;
+use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
 use sqlx::types::Uuid;
 use topems_shared_auth::auth::Claims;
@@ -290,7 +290,8 @@ pub async fn get_capacity_utilization(
             } else {
                 let sum: Decimal = heatmap.iter().map(|h| h.utilization).sum();
                 sum.checked_div(Decimal::from(heatmap.len()))
-                    .map(|v| v.round_dp(2))
+                    // 与展示层/列精度一致：半数远离零，不用 round_dp 的银行家舍入
+                    .map(|v| v.round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero))
                     .unwrap_or(Decimal::ZERO)
             };
 

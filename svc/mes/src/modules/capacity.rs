@@ -7,7 +7,7 @@ use axum::{
     Json, Router,
 };
 use chrono::{DateTime, NaiveDate, Utc};
-use rust_decimal::Decimal;
+use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use uuid::Uuid;
@@ -108,7 +108,13 @@ fn can_transition(from: &str, to: &str) -> bool {
 /// `mes.capacities.utilization_rate` 是 `numeric(5,2)`：按
 /// `money-type-convention.md` §2「列类型优先」必须在 `Decimal` 域算完并**以 `Decimal`
 /// 读回**，禁止 `::float8` / `row.get::<f64>` 过渡。入参工时仍是 `f64`（`numeric(10,2)`
-/// 的工时列不在契约强制范围内），在这里一次性转 `Decimal` 后相除，`round_dp(2)` 对齐列精度。
+/// 的工时列不在契约强制范围内），在这里一次性转 `Decimal` 后相除，按
+/// `MidpointAwayFromZero` 舍入到 2 位对齐列精度。
+///
+/// 舍入口径必须与列一致：`numeric(5,2)` 落库时 PostgreSQL 是「半数远离零」，
+/// 而 `Decimal::round_dp()` 是银行家舍入（半数取偶）。62.505 前者落 62.51、
+/// 后者落 62.50，差 0.01 会让「接口返回值」与「库里的值」对不上，也违反
+/// `money-type-convention.md` 关于取整策略的口径（参见 #2259）。
 fn calc_utilization(available: Option<f64>, used: Option<f64>) -> Option<Decimal> {
     match (available, used) {
         (Some(a), Some(u)) if a > 0.0 => {
@@ -118,7 +124,7 @@ fn calc_utilization(available: Option<f64>, used: Option<f64>) -> Option<Decimal
                 used_dec
                     .checked_div(available_dec)?
                     .checked_mul(Decimal::from(100i32))?
-                    .round_dp(2),
+                    .round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero),
             )
         }
         _ => None,
