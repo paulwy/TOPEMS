@@ -55,8 +55,45 @@ HOST_FALLBACK = {
     "WS09": ["admin@192.168.130.3"],
     "WS10": ["admin@192.168.130.4"],
 }
-# WS01/WS06/WS08/WS09 的 sshd 仍是密码认证、且裸 wsl.exe 在它们的 shell 里不可用，
-# 统一走 pspw（sshpass + wsl.exe 全路径 + stdin）。WS03/WS07 走公钥。
+
+
+# 130 段地址的唯一事实源（2026-12-30 #2593 起）：/etc/topems/host-ip.tsv。
+# 130 段由 DHCP 分配、会漂：2026-12-31 实测 WS10 已由 .4 漂到 .16，写死地址会让巡检
+# 把它判成 UNREACH（假红），而主人在池里是 14 条 lane 全 online。表缺失/读不到时
+# 退回上面的常量，保证脚本在没有该文件的机器上仍能跑。
+HOST_IP_TSV = "/etc/topems/host-ip.tsv"
+
+
+def _load_host_map(path=HOST_IP_TSV):
+    """读 host-ip.tsv -> {宿主机名: 130 段地址}；文件不存在或无有效行时返回 {}。"""
+    m = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                if not line.strip() or line.lstrip().startswith("#"):
+                    continue
+                cols = line.rstrip("\n").split("\t")
+                if len(cols) < 2:
+                    continue
+                host, ip = cols[0].strip(), cols[1].strip()
+                if host.startswith("WS") and ip.count(".") == 3:
+                    m[host] = ip
+    except OSError:
+        pass
+    return m
+
+
+_IPMAP = _load_host_map()
+if _IPMAP:
+    HOST_FALLBACK = dict(HOST_FALLBACK)
+    for _h in list(HOST_FALLBACK):
+        if _h in _IPMAP:
+            HOST_FALLBACK[_h] = ["admin@" + _IPMAP[_h]]
+
+
+# WS01/WS06/WS08/WS09 的裸 wsl.exe 在它们的默认 shell 里不可用，统一走 pspw 通道
+# （wsl.exe 全路径 + stdin）。通道内是「公钥优先、口令回落」：2026-12-29 起这四台授权面
+# 都含 ws-pool，常态走公钥，只有钥匙失效才 sshpass。WS03/WS07 走 wsl 通道。
 def _load_ssh_pw():
     """sshpass 密码来源：/etc/topems/ssh-pw（root:root 600）优先，其次环境变量。
     2026-12-25 入库前移除明文硬编码，改用受控文件。"""
@@ -80,17 +117,41 @@ def _load_ssh_pw():
 
 
 SSH_PW = _load_ssh_pw()
+
+
+def _keyfirst_pw(inner, target, payload=None, timeout=180):
+    """公钥优先、口令回落（2026-12-29）。
+
+    WS01/WS06/WS08/WS09 的授权面都已含 ws-pool，常态应走公钥；
+    只有授权文件被改坏、钥匙失效时才回落到 sshpass，保证巡检仍能取证。
+    与 ssh-key-baseline.sh / systemd-drift.sh 的 pspw 分支同口径。
+    payload 传 bytes 时返回值也是 bytes。
+    """
+    key_cmd = ["ssh", "-i", SSH_KEY, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+               "-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=15", target, inner]
+    r = subprocess.run(key_cmd, input=payload, capture_output=True, timeout=timeout)
+    err = r.stderr or b""
+    if isinstance(err, str):
+        err = err.encode()
+    if r.returncode == 255 and b"Permission denied" in err and SSH_PW:
+        pw_cmd = ["sshpass", "-p", SSH_PW, "ssh", "-o", "StrictHostKeyChecking=no",
+                  "-o", "PreferredAuthentications=password", "-o", "ConnectTimeout=15",
+                  target, inner]
+        r = subprocess.run(pw_cmd, input=payload, capture_output=True, timeout=timeout)
+    return r
+
+
 KNOWN_UNMONITORED = set()
 # sccache 缓存上限（对齐 SCCACHE_CACHE_SIZE），超过 90% 开始淘汰旧分片
-# 各宿主实际生效的 SCCACHE_CACHE_SIZE（2026-12-17 统一后）
+#
+# 2026-12-29 口径修正：真实上限**优先取该台 `sccache --show-stats` 的 `Max cache size`**
+# （采集侧已在 SCH| 行第 4 列原样带出，见 _size_to_mb + scc_cap），本表只做兜底：
+# server 没在跑、取不到 show-stats 时才用它。此前本表写死 80G、且 WS10 已按 owner 拍板
+# 升到 120G，导致 WS10 的 31.1G 被算成 39%（应 26%）并持续给出「80G→120G」的过期建议。
 SCCACHE_CAP_MB = 80 * 1024
-# 2026-12-19 按各宿主 `sccache --show-stats` 实际 Max cache size 校正
-# 2026-12-23 按各宿主实际生效的 Max cache size 对齐（wrapper 默认值与 runner .env 已统一）
-# 2026-12-24 二次校正：实测 Max cache size —— WS01=60G（原填 30G，致 35.3G 被误报 118%）
-# WS03/04/06/07/08/09/10 均实测 50G（WS10 早前「未取到」是 distro 名写错：实为 Ubuntu，非 Ubuntu-26.04）
 SCCACHE_CAP_BY_HOST = {"WS01": 80 * 1024, "WS03": 80 * 1024, "WS04": 80 * 1024,
                        "WS06": 80 * 1024, "WS07": 80 * 1024, "WS08": 80 * 1024,
-                       "WS09": 80 * 1024, "WS10": 80 * 1024}
+                       "WS09": 80 * 1024, "WS10": 120 * 1024}
 # 2026-12-25 复核：8 台 unit 的 SCCACHE_CACHE_SIZE 均=30G，sccache --show-stats 实测
 # Max cache size 均 30 GiB。早前 60G/50G 是巡检表未同步，导致 WS01 用量 27.5G 被低估
 # （按 60G 算 46%，按 30G 算 92%），属漏报，已按 30G 统一。
@@ -99,6 +160,24 @@ SCCACHE_CAP_BY_DIR = {}
 # sccache --show-stats 的 Max cache size 逐台实测均已为 50 GiB（与 workflow SCCACHE_CACHE_SIZE=50G 一致）；
 # 本表原写 30G 属旧值，把 47.7-50.0G 实测算成 155-167% 假告警。本次只改读数口径，宿主不动。
 # 分级降级规则见 docs/ci/runner-policy.md §5.9。
+def _size_to_mb(txt):
+    """把 `sccache --show-stats` 的容量串（如 "120 GiB" / "31.1 GiB" / "80 GB"）归一成 MB。
+
+    取不到或格式不认识时返回 None，调用方回落到 SCCACHE_CAP_BY_HOST。
+    """
+    m = re.match(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*([KMGTP]i?B)?\s*$", txt or "", re.I)
+    if not m:
+        return None
+    val = float(m.group(1))
+    unit = (m.group(2) or "B").upper()
+    mult = {"B": 1.0 / 1048576, "KB": 1.0 / 1024, "KIB": 1.0 / 1024,
+            "MB": 1.0, "MIB": 1.0, "GB": 1024.0, "GIB": 1024.0,
+            "TB": 1048576.0, "TIB": 1048576.0}.get(unit)
+    if mult is None:
+        return None
+    return val * mult
+
+
 SCCACHE_WARN_PCT = 90.0
 # 2026-12-24：缓存「顶到配置上限」是 sccache 的稳态（自身按 LRU 淘汰、命中率仍 96-99%），
 # 不是故障。>=95% 只做 note；只有真超出配置上限（>105%）才判异常。
@@ -107,6 +186,10 @@ SCCACHE_OVERSHOOT = 105.0
 # 2026-12-29 owner 拍板：sccache 命中率 <95% 连续 3 轮 -> 建议该台上限 80G->120G（只升不降）；
 # 判据不再是目录大小（顶到上限是稳态），而是命中率。采样只读、server 不在就不取，不拉起新 server。
 SCCACHE_HIT_MIN = 95.0
+# 2026-12-29 owner 拍板（已知接受项）：WS07 维持 80G、不升 120G —— 该台 sccache 目录
+# 未触顶、根盘 251G 仅余 49G，升值会挤爆根盘且收益低。故该台命中率 <95% 只记账、不判异常，
+# 也不在告警里重复提议升值（此前文案一直在提“应扩该台上限”，与拍板冲突）。
+SCCACHE_HIT_ACCEPTED = {"WS07": "owner 2026-12-29 拍板：维持 80G 上限，命中率偏低按已知接受项记录"}
 
 CHECK = r"""
 for f in /etc/systemd/system/__PFX__*.service; do
@@ -311,14 +394,12 @@ def run_remote(kind, target, distro, script):
                "-o", "ConnectTimeout=15", target, inner]
         return subprocess.run(cmd, input=s, capture_output=True, text=True, timeout=180)
     if kind == "pspw":
-        # 密码认证 + wsl.exe 全路径：这三台没装公钥，且裸 wsl.exe 在其默认 shell 里不可用
+        # 钥匙优先、口令回落（2026-12-29）：这四台授权面都含 ws-pool，常态走公钥；
+        # 裸 wsl.exe 在其默认 shell 里不可用，所以 inner 仍用 wsl.exe 全路径。
         inner = '"C:\\Program Files\\WSL\\wsl.exe" -d %s -u root -- bash -s' % distro
-        cmd = ["sshpass", "-p", SSH_PW, "ssh", "-o", "StrictHostKeyChecking=no",
-               "-o", "PreferredAuthentications=password", "-o", "ConnectTimeout=15",
-               target, inner]
-        r = subprocess.run(cmd, input=s.encode(), capture_output=True, timeout=180)
+        r = _keyfirst_pw(inner, target, s.encode(), 180)
         return subprocess.CompletedProcess(
-            cmd, r.returncode,
+            ["ssh", target], r.returncode,
             (r.stdout or b"").decode("utf-8", "replace"),
             (r.stderr or b"").decode("utf-8", "replace"))
     # ps: Windows 宿主，SSH 进 Windows 后拉起 WSL，脚本走 stdin
@@ -363,16 +444,20 @@ def host_session(kind, target):
         cmd = [_ps if os.path.exists(_ps) else "powershell.exe",
                "-NoProfile", "-NonInteractive", "-EncodedCommand", SESS_B64]
     elif kind == "pspw":
-        cmd = ["sshpass", "-p", SSH_PW, "ssh", "-o", "StrictHostKeyChecking=no",
-               "-o", "PreferredAuthentications=password", "-o", "ConnectTimeout=10",
-               target, tail]
+        # 钥匙优先、口令回落（同 run_remote）
+        try:
+            r = _keyfirst_pw(tail, target, None, 40)
+        except Exception:
+            return None
+        cmd = ["ssh", target]
     else:
         cmd = ["ssh", "-i", SSH_KEY, "-o", "StrictHostKeyChecking=no", "-o", "BatchMode=yes",
                "-o", "ConnectTimeout=10", target, tail]
-    try:
-        r = subprocess.run(cmd, capture_output=True, timeout=25)
-    except Exception:
-        return None
+    if kind != "pspw":
+        try:
+            r = subprocess.run(cmd, capture_output=True, timeout=25)
+        except Exception:
+            return None
     out = (r.stdout or b"").decode("utf-8", "replace") if isinstance(r.stdout, bytes) else (r.stdout or "")
     m = re.search(r"SESSION wslhost=(\d+) sleepers=(\d+) svc_handles=(\d+)", out)
     if not m:
@@ -418,11 +503,13 @@ fi
                "-o", "ConnectTimeout=15", target, inner]
         r = subprocess.run(cmd, input=script, capture_output=True, text=True, timeout=120)
     elif kind == "pspw":
+        # 钥匙优先、口令回落（同 run_remote）
         inner = '"C:\\Program Files\\WSL\\wsl.exe" -d %s -u root -- bash -s' % distro
-        cmd = ["sshpass", "-p", SSH_PW, "ssh", "-o", "StrictHostKeyChecking=no",
-               "-o", "PreferredAuthentications=password", "-o", "ConnectTimeout=15",
-               target, inner]
-        r = subprocess.run(cmd, input=script, capture_output=True, text=True, timeout=120)
+        r = _keyfirst_pw(inner, target, script.encode(), 120)
+        r = subprocess.CompletedProcess(
+            ["ssh", target], r.returncode,
+            (r.stdout or b"").decode("utf-8", "replace"),
+            (r.stderr or b"").decode("utf-8", "replace"))
     else:
         inner = 'wsl.exe -d %s -u root -- bash -s' % distro
         cmd = ["ssh", "-i", SSH_KEY, "-o", "StrictHostKeyChecking=no", "-o", "BatchMode=yes",
@@ -594,22 +681,46 @@ def check_checkout(env):
            "GitHub 侧近 %d 分钟 checkout 失败 %d 个（%s）" % (CO_WINDOW_MIN, total, detail)
 
 
-COMPACT_LOCK_HOSTS = {"WS07": ("admin@192.168.100.107", r"C:\ProgramData\RunnerMonitor\compact.lock")}
+# 正在做 WSL vhdx compact 的宿主：只登记 lock 文件路径，SSH 目标地址运行时按宿主名解析，
+# 不再硬编码 100 段（#2600 CR：130 段 DHCP 漂移后写死地址会让守卫连不上、except 吞掉恒 None）。
+COMPACT_LOCK = {"WS07": r"C:\ProgramData\RunnerMonitor\compact.lock"}
+# compact 守卫的兜底目标（HOST_FALLBACK / HOSTS 都缺失时才用）
+_COMPACT_FALLBACK_TGT = "admin@192.168.100.107"
+
+
+def _compact_target(nm):
+    """解析 compact 守卫的 SSH 目标：HOST_FALLBACK（已优先取 host-ip.tsv 的 _IPMAP）优先，
+    其次 HOSTS 登记的目标，最后退回常量兜底。"""
+    fb = HOST_FALLBACK.get(nm)
+    if fb:
+        return fb[0]
+    for _hn, _kind, _distro, target in HOSTS:
+        if _hn == nm and target:
+            return target
+    return _COMPACT_FALLBACK_TGT
 
 
 def _compacting():
-    """返回正在压缩虚拟盘的宿主名，或 None。避免巡检把 WSL 拉起来打断 diskpart compact。"""
-    for nm, (tgt, lk) in COMPACT_LOCK_HOSTS.items():
+    """返回 (正在 compact 的宿主名, 探测备注列表)。
+    守卫探测失败（连不上/异常/非零退出）不再静默吞掉：备注透出，避免保护层失效被当成"无 compact"。
+    """
+    notes = []
+    for nm, lk in COMPACT_LOCK.items():
+        tgt = _compact_target(nm)
         try:
             r = subprocess.run(["ssh", "-i", "/home/tykj/.ssh/id_ws_pool", "-o",
                                 "StrictHostKeyChecking=no", "-o", "BatchMode=yes",
                                 "-o", "ConnectTimeout=10", tgt, "cmd /c if exist %s echo LOCK" % lk],
                                capture_output=True, text=True, timeout=40)
             if "LOCK" in (r.stdout or ""):
-                return nm
-        except Exception:
-            pass
-    return None
+                return nm, notes
+            if r.returncode != 0:
+                notes.append("%s compact 守卫探测返回非零（rc=%s，目标 %s）：未确认为空闲，留意勿打断 compact"
+                             % (nm, r.returncode, tgt))
+        except Exception as e:
+            notes.append("%s compact 守卫探测失败（目标 %s，%s）：保护层本轮未生效，勿误拉起其 WSL"
+                         % (nm, tgt, e))
+    return None, notes
 
 
 def main():
@@ -619,11 +730,13 @@ def main():
     do_fix = False
     if _fix_req:
         print("（只读模式：--fix 已禁用，仅采集与报告，不修改任何 runner）")
-    _busy_host = _compacting()
+    rows, problems, notes, mentions, scc = [], [], [], [], {}
+    _busy_host, _compact_notes = _compacting()
     if _busy_host:
         print("%s 正在压缩虚拟盘（compact.lock 存在），本轮跳过巡检，避免拉起 WSL 打断 diskpart。" % _busy_host)
         return 0
-    rows, problems, notes, scc = [], [], [], {}
+    notes.extend(_compact_notes)
+    scc_cap = {}
     sch = {}
     wks, cpu1, cpu2, cpu3, cpu4 = {}, {}, {}, {}, {}
     cw = {}
@@ -730,8 +843,12 @@ def main():
             elif line.startswith("MP|"):
                 _, mp, use, avail = line.split("|")
                 notes.append("%s %s %s%% 余 %sKB" % (name, mp, use, avail))
+                # 2026-12-30 owner 拍板（issue #2547）：数据盘 85-89% 单列「点名」档，
+                # 只记录不动手；>=90% 仍是异常。root 盘不走本判据（保持原口径）。
                 if int(use) >= 90:
                     problems.append("%s %s 使用率 %s%%（余 %sKB），接近写满" % (name, mp, use, avail))
+                elif int(use) >= 85:
+                    mentions.append("%s %s %s%% 余 %sKB" % (name, mp, use, avail))
             elif line.startswith("KEEPALIVE|"):
                 if line.split("|")[1] == "0":
                     problems.append("%s WSL 保活进程缺失（实例随时可能被终止）" % name)
@@ -757,9 +874,21 @@ def main():
                 _v = line.split("|")[1:]
                 if len(_v) >= 4:
                     sch[name] = _v
+                # 第 4 列是 show-stats 的 Max cache size（原样带出，如 "120 GiB"）
+                _cap_mb = _size_to_mb(_v[3]) if len(_v) > 3 else None
+                if _cap_mb:
+                    scc_cap[name] = _cap_mb
                 else:
-                    notes.append("%s sccache 命中率采样列不足（%d/4，行被截断）：%s"
-                                 % (name, len(_v)))
+                    # 2026-12-29（#2521 建议②）：两种情况口径分开——列数不足才是「行被截断」；
+                    # 列齐但 Max cache size 解析不了（server 未在跑时为 `-`）是「上限未取到，用兜底」。
+                    # 旧文案把两者都写成「列不足（4/4）」，且占位符 3 个只给了 2 个参数，
+                    # 一旦命中会 TypeError 打挂整轮巡检。
+                    if len(_v) < 4:
+                        notes.append("%s sccache 命中率采样行被截断（%d/4 列）：%s"
+                                     % (name, len(_v), line))
+                    else:
+                        notes.append("%s sccache 上限未取到（show-stats Max cache size=%r），按兜底 %dG 判定"
+                                     % (name, _v[3], SCCACHE_CAP_BY_HOST.get(name, SCCACHE_CAP_MB) // 1024))
 
     # systemd 漂移自检汇总：每台 runner-health（5 分钟）本地跑 systemd-drift.sh --local 写 state
     if drift_state:
@@ -815,7 +944,7 @@ def main():
 
     for h, items in sorted(scc.items()):
         for label, mb in items:
-            cap = SCCACHE_CAP_BY_HOST.get(h, SCCACHE_CAP_MB)
+            cap = scc_cap.get(h) or SCCACHE_CAP_BY_HOST.get(h, SCCACHE_CAP_MB)
             pct = mb * 100.0 / cap
             _age = scc_age.get(h, -1)
             _tag = "" if _age < 60 else ("（%.0f 小时前采样）" % (_age / 60.0) if _age > 0 else "")
@@ -854,14 +983,23 @@ def main():
             if _pv < SCCACHE_HIT_MIN:
                 _c = int(_hit_state.get(h, 0)) + 1
                 _hit_state[h] = _c
-                if _c >= 3:
+                if h in SCCACHE_HIT_ACCEPTED:
+                    # owner 已知接受项：记账即可，不判异常、不再提议升值
+                    notes.append("%s sccache 命中率 %.2f%% < %.0f%%（连续 %d 轮）：%s"
+                                 % (h, _pv, SCCACHE_HIT_MIN, _c, SCCACHE_HIT_ACCEPTED[h]))
+                elif _c >= 3:
+                    _capg = (scc_cap.get(h) or SCCACHE_CAP_BY_HOST.get(h, SCCACHE_CAP_MB)) / 1024.0
                     problems.append("%s sccache 命中率 %.2f%% < %.0f%%（连续 %d 轮）："
-                                    "按 2026-12-29 拍板应把该台上限 80G->120G（只升不降）。"
+                                    "按 2026-12-29 拍板应扩该台上限（只升不降；"
+                                    "WS10 已 80G->120G：env 与 show-stats Max cache size 均 120 GiB）。"
+                                    "该台当前生效上限 %.0fG（取自 show-stats Max cache size）。"
                                     "处置：只改该台 /etc/topems/sccache-guard.env 的 env 覆盖值时"
                                     "属宿主侧口径、不进清单（清单无 /etc/topems/*.env 行）；"
                                     "只有同时改 sccache-guard.sh 脚本默认值，才回填 "
                                     "systemd-manifest.tsv 第 74 行期望 sha 并复验 drift=0"
-                                    % (h, _pv, SCCACHE_HIT_MIN, _c))
+                                    "（注意：改 env 只对之后新起的 server 生效，"
+                                    "运行中的 server 要停一次才会按新上限起）"
+                                    % (h, _pv, SCCACHE_HIT_MIN, _c, _capg))
                 else:
                     notes.append("%s sccache 命中率 %.2f%% < %.0f%%（连续 %d 轮，到 3 轮触发扩容）"
                                  % (h, _pv, SCCACHE_HIT_MIN, _c))
@@ -1182,6 +1320,11 @@ def main():
               " ".join("%s:%s" % (x["unit"].replace("topems-", ""), x["active"][:3]) for x in lst)))
     for n in notes:
         print("  · " + n)
+
+    if mentions:
+        print("\n=== 点名 %d 项（85-89%%，仅记录不动手；口径见 issue #2547）===" % len(mentions))
+        for m in mentions:
+            print("  ~ " + m)
 
     if problems:
         print("\n=== 异常 %d 项 ===" % len(problems))

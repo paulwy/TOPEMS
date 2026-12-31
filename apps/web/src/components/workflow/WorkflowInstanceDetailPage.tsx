@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useEffect, useMemo } from 'react';
 import { Box, Typography, Chip, Stack, useTheme } from '@mui/material';
 import {
@@ -228,7 +229,7 @@ const FlowInstanceDetailPage: React.FC = () => {
                     bgcolor: 'var(--surface-2)',
                     p: 1.5,
                     borderRadius: 'var(--radius-sm, 4px)',
-                    fontSize: 12,
+                    fontSize: designTokens.typography.fontSize.xs,
                     overflow: 'auto',
                   }}
                 >

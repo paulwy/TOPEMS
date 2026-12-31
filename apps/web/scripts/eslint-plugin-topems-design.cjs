@@ -855,6 +855,147 @@ const noRemFontSizeLiteral = {
   },
 };
 
+
+/**
+ * no-numeric-font-size：有令牌的 px 字号不要再写数字。
+ *
+ * 第 38 轮把 `sx` / `style` 里 917 处等值 px 字号换成 `designTokens.typography.fontSize.*`
+ * 与 `var(--type-xs)`（11px）；剩下 106 处数字分两类：recharts 的 `tick` / `label`
+ * 必须是 number（28 处），以及没有对应档位的细值（10 / 15 / 22 / 26 / 28 / 40 / 64 / 9 / 12.5，78 处）。
+ *
+ * 规则只对「已有令牌等值」的数字判红（12/13/14/16/18/20/24/32/36/48），
+ * 并且跳过 recharts 的 `tick={{...}}` / `label={{...}}` 对象内部 —— 那里是图表库的类型要求。
+ */
+const noNumericFontSize = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        'fontSize 的 px 数字若已有令牌等值，改用 designTokens.typography.fontSize.* 或 var(--type-*)',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      numericFontSize:
+        'fontSize: {{ value }} 已有等值令牌 {{ token }}：sx / style 里请改用令牌（recharts 的 tick / label 内部不受此规则约束）。',
+    },
+  },
+  create(context) {
+    const VALUE_TOKEN = {
+      12: 'designTokens.typography.fontSize.xs（12px）',
+      13: "designTokens.typography.fontSize.scale['0.8125rem']（13px）",
+      14: 'designTokens.typography.fontSize.sm（14px）',
+      16: 'designTokens.typography.fontSize.base（16px）',
+      18: 'designTokens.typography.fontSize.lg（18px）',
+      20: 'designTokens.typography.fontSize.xl（20px）',
+      24: "designTokens.typography.fontSize['2xl']（24px）",
+      32: "designTokens.typography.fontSize.scale['2rem']（32px）",
+      36: "designTokens.typography.fontSize['4xl']（36px）",
+      48: "designTokens.typography.fontSize['5xl']（48px）",
+    };
+    const CHART_KEYS = new Set(['tick', 'label', 'ticks', 'tickProps']);
+
+    function keyName(key) {
+      if (!key) return null;
+      if (key.type === 'Identifier') return key.name;
+      if (key.type === 'Literal' && typeof key.value === 'string') return key.value;
+      return null;
+    }
+
+    /**
+     * 向上找：这个 fontSize 是否落在 tick / label 这类图表配置对象里。
+     * 两种写法都要认：对象字面量 `{ label: {...} }` 走 Property，
+     * JSX 属性 `<YAxis tick={{...}} />` 走 JSXAttribute。
+     */
+    function insideChartConfig(node) {
+      let cur = node.parent;
+      let depth = 0;
+      while (cur && depth < 6) {
+        if (cur.type === 'Property' && CHART_KEYS.has(keyName(cur.key))) return true;
+        if (
+          cur.type === 'JSXAttribute' &&
+          cur.name &&
+          cur.name.type === 'JSXIdentifier' &&
+          CHART_KEYS.has(cur.name.name)
+        ) {
+          return true;
+        }
+        cur = cur.parent;
+        depth += 1;
+      }
+      return false;
+    }
+
+    return {
+      Property(node) {
+        if (keyName(node.key) !== 'fontSize') return;
+        const v = node.value;
+        if (!v || v.type !== 'Literal' || typeof v.value !== 'number') return;
+        const token = VALUE_TOKEN[v.value];
+        if (!token) return;
+        if (insideChartConfig(node)) return;
+        context.report({
+          node: v,
+          messageId: 'numericFontSize',
+          data: { value: String(v.value), token },
+        });
+      },
+    };
+  },
+};
+
+
+/**
+ * no-legacy-font-weight-var：字重令牌只认 --font-weight-*。
+ *
+ * 第 39 轮把 `var(--font-medium)` 这类旧名（108 处 / 49 文件）等值改名成
+ * `var(--font-weight-medium)`：`--font-*` 这个前缀此前同时承担字族（`--font-ui` /
+ * `--font-brand` / `--font-mono`）、字重（`--font-medium`）与字号（`--font-size-*`）三种含义，
+ * 与第 36 轮 `--text-*` 的歧义同构。generated-tokens.css 早已产出 `--font-weight-*`，
+ * 业务侧却一直在用旧名 —— 本规则把「旧名还能用」这条路封掉。
+ */
+const noLegacyFontWeightVar = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: '字重令牌用 --font-weight-*，不要再写 --font-normal/medium/semibold/bold',
+      category: 'Design System',
+      recommended: true,
+    },
+    fixable: null,
+    schema: [],
+    messages: {
+      legacyFontWeightVar:
+        '--font-{{ name }} 是旧名（第 39 轮已改名）：字重用 --font-weight-{{ name }}，--font-* 前缀只留给字族（ui / brand / mono）。',
+    },
+  },
+  create(context) {
+    const OLD = /--font-(normal|medium|semibold|bold)(?![\w-])/g;
+
+    function scan(node, raw) {
+      if (!raw) return;
+      OLD.lastIndex = 0;
+      let m;
+      while ((m = OLD.exec(raw)) !== null) {
+        context.report({ node, messageId: 'legacyFontWeightVar', data: { name: m[1] } });
+      }
+    }
+
+    return {
+      Literal(node) {
+        if (typeof node.value === 'string') scan(node, node.value);
+      },
+      TemplateElement(node) {
+        const cooked = node.value && node.value.cooked;
+        const raw = node.value && node.value.raw;
+        scan(node, cooked || raw || '');
+      },
+    };
+  },
+};
+
 module.exports = {
   rules: {
     'no-numeric-shadow': noNumericShadow,
@@ -865,6 +1006,8 @@ module.exports = {
     'no-duration-literal': noDurationLiteral,
     'no-text-font-size': noTextFontSize,
     'no-rem-font-size-literal': noRemFontSizeLiteral,
+    'no-numeric-font-size': noNumericFontSize,
+    'no-legacy-font-weight-var': noLegacyFontWeightVar,
     'no-hardcoded-colors': noHardcodedColors,
     'no-hardcoded-hex': noHardcodedHex,
     'no-hardcoded-spacing': noHardcodedSpacing,
@@ -883,6 +1026,8 @@ module.exports = {
         'topems-design/no-duration-literal': 'error',
         'topems-design/no-text-font-size': 'error',
         'topems-design/no-rem-font-size-literal': 'error',
+        'topems-design/no-numeric-font-size': 'error',
+        'topems-design/no-legacy-font-weight-var': 'error',
       },
     },
   },

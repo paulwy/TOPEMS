@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -27,6 +28,7 @@ import MaterialSupplierDialog from './MaterialSupplierDialog';
 import type { CatalogBoard, CatalogRow } from '@/api/scm/materialCatalog';
 import { formatMoney, formatNumber } from '@/utils/format';
 import { useTranslation } from 'react-i18next';
+import { captionHintSx } from '../sharedSx';
 
 interface MaterialCatalogDialogProps {
   open: boolean;
@@ -133,7 +135,7 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
             <Typography
               variant='caption'
               color='text.secondary'
-              sx={{ fontSize: 11 }}
+              sx={{ fontSize: 'var(--type-xs)' }}
             >
               {t('scm.material_catalog.k15', { n: summary?.orders ?? 0 })}
             </Typography>
@@ -151,7 +153,7 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
             <Typography
               variant='h6'
               noWrap
-              sx={{ fontSize: 16 }}
+              sx={{ fontSize: designTokens.typography.fontSize.base }}
             >
               {formatMoney(summary?.totalAmount ?? 0)}
             </Typography>
@@ -169,14 +171,14 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
             <Typography
               variant='h6'
               color='error.main'
-              sx={{ fontSize: 16 }}
+              sx={{ fontSize: designTokens.typography.fontSize.base }}
             >
               {summary?.wideCount ?? 0}
             </Typography>
             <Typography
               variant='caption'
               color='text.secondary'
-              sx={{ fontSize: 11 }}
+              sx={{ fontSize: 'var(--type-xs)' }}
             >
               {t('scm.material_catalog.k16', {
                 spread: formatNumber(summary?.widestSpread ?? 0, 0),
@@ -196,14 +198,14 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
             <Typography
               variant='h6'
               color='warning.main'
-              sx={{ fontSize: 16 }}
+              sx={{ fontSize: designTokens.typography.fontSize.base }}
             >
               {summary?.singleSourceCount ?? 0}
             </Typography>
             <Typography
               variant='caption'
               color='text.secondary'
-              sx={{ fontSize: 11 }}
+              sx={{ fontSize: 'var(--type-xs)' }}
             >
               {t('scm.material_catalog.k17')}
             </Typography>
@@ -360,7 +362,7 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                       <Typography
                         variant='body2'
                         sx={{
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -372,7 +374,7 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ fontSize: 11, display: 'block' }}
+                        sx={{ fontSize: 'var(--type-xs)', display: 'block' }}
                       >
                         {row.productCode}
                         {row.specification ? ` · ${row.specification}` : ''}
@@ -381,7 +383,7 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                       >
                         {row.orderCount}
                       </Typography>
@@ -390,7 +392,7 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                       <Typography
                         variant='body2'
                         sx={{
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -404,7 +406,7 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                         noWrap
                       >
                         {formatMoney(row.totalAmount)}
@@ -413,7 +415,7 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                         noWrap
                       >
                         {row.avgPrice > 0 ? formatMoney(row.avgPrice) : '-'}
@@ -422,7 +424,7 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                         <Typography
                           variant='caption'
                           color='text.secondary'
-                          sx={{ fontSize: 11 }}
+                          sx={{ fontSize: 'var(--type-xs)' }}
                         >
                           ¥{formatNumber(row.minPrice, 2)}~{formatNumber(row.maxPrice, 2)}
                         </Typography>
@@ -437,13 +439,13 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                             ? t(spreadKey(row.priceState))
                             : `${formatNumber(row.priceSpread, 0)}%`
                         }
-                        sx={{ width: 'fit-content', height: 20, fontSize: 11 }}
+                        sx={{ width: 'fit-content', height: 20, fontSize: 'var(--type-xs)' }}
                       />
                     </TableCell>
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                       >
                         {row.supplierCount}
                       </Typography>
@@ -452,7 +454,7 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                       <Typography
                         variant='body2'
                         sx={{
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           color: row.inflightQty > 0 ? 'warning.main' : 'inherit',
                         }}
                         noWrap
@@ -463,7 +465,7 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                         noWrap
                       >
                         {row.lastOrderDate ?? '-'}
@@ -472,7 +474,7 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                         <Typography
                           variant='caption'
                           color='text.secondary'
-                          sx={{ fontSize: 11 }}
+                          sx={{ fontSize: 'var(--type-xs)' }}
                         >
                           {formatMoney(row.lastPrice)}
                         </Typography>
@@ -482,7 +484,7 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ display: 'block', lineHeight: 1.35 }}
+                        sx={captionHintSx}
                       >
                         {row.hint}
                       </Typography>
@@ -492,7 +494,11 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                         size='small'
                         onClick={() => setSupplierTarget(row)}
                         disabled={row.supplierCount === 0}
-                        sx={{ fontSize: 12, whiteSpace: 'nowrap', minWidth: 0 }}
+                        sx={{
+                          fontSize: designTokens.typography.fontSize.xs,
+                          whiteSpace: 'nowrap',
+                          minWidth: 0,
+                        }}
                       >
                         {t('scm.material_supplier.k19')}
                       </Button>

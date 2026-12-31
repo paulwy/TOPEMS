@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useEffect, useState } from 'react';
 import { formatMoney } from '@/utils/format';
 import {
@@ -305,7 +306,7 @@ export default function RequisitionIntegrityDialog({
                           variant='body2'
                           sx={{
                             fontFamily: 'monospace',
-                            fontSize: 12,
+                            fontSize: designTokens.typography.fontSize.xs,
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',

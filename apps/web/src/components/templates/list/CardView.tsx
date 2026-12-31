@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import {
   Card,
@@ -72,7 +73,7 @@ export const CardView = React.memo(function CardView<T = unknown>({
         size='small'
         color={color}
         variant='outlined'
-        sx={{ height: 24, fontSize: 12 }}
+        sx={{ height: 24, fontSize: designTokens.typography.fontSize.xs }}
       />
     );
   };

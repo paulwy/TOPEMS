@@ -1,9 +1,9 @@
 /* ./components/gis/Map3DView.tsx inline-style migration (auto) */
 
 .il1 {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .il2 {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }

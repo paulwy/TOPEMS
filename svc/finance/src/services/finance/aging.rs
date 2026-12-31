@@ -156,6 +156,16 @@ impl FinanceService {
                 "DATE_TRUNC('month', CURRENT_DATE - INTERVAL '{} month') + INTERVAL '1 month' - INTERVAL '1 day'",
                 month_offset
             );
+            // 时间窗上界必须用「下个月 1 日零点」这个排他边界，不能用 `month_end`：
+            // `DATE_TRUNC('month', ...) + 1 month - 1 day` 得到的是月末当天 **00:00:00**，
+            // 于是 `created_at <= month_end` 会把「月末当天零点之后创建」的记录全部漏掉。
+            // 平时看不出来（那天的记录本来就在未来），但一到每月最后一天，当天创建的
+            // 应收就整批掉出该段，趋势总数突然少一截（#2586 在 2026-12-31 复现：
+            // 本月段 total 从 40 变 30，缺的正是当天创建的 10）。
+            let month_next = format!(
+                "DATE_TRUNC('month', CURRENT_DATE - INTERVAL '{} month') + INTERVAL '1 month'",
+                month_offset
+            );
             let month_label = format!("{}月前", month_offset);
 
             let sql = format!(
@@ -164,11 +174,11 @@ impl FinanceService {
                     COALESCE(SUM(CASE WHEN due_date < {} - INTERVAL '30 days' AND due_date >= {} - INTERVAL '60 days' AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0) as bucket_31_60,
                     COALESCE(SUM(CASE WHEN due_date < {} - INTERVAL '60 days' AND due_date >= {} - INTERVAL '90 days' AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0) as bucket_61_90,
                     COALESCE(SUM(CASE WHEN due_date < {} - INTERVAL '90 days' AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0) as bucket_90_plus
-                 FROM {} WHERE (tenant_id = $1::uuid) AND created_at <= {}",
+                 FROM {} WHERE (tenant_id = $1::uuid) AND created_at < {}",
                 month_end, month_end, month_end,
                 month_end, month_end,
                 month_end,
-                table, month_end
+                table, month_next
             );
 
             let row = sqlx::query(sqlx::AssertSqlSafe(sql))
@@ -716,8 +726,12 @@ mod b3_aging_db_tests {
         let last_month = Utc::now()
             .checked_sub_signed(Duration::days(40))
             .expect("上月时点换算");
-        // 本月创建、到期日当天 10；上月创建、120 天到期 30。
-        // trend 桶以月末为基准日，到期日当天确保落入 0-30 桶。
+        // 本月创建、到期日当天 10；上月创建、到期日 150 天前 30。
+        // trend 桶以该段月末为基准日按 due_date 分桶：90 天以上桶要求
+        // `due_date < 月末-90天`。到期日按 `now - N 天` 推算，N 必须大到在
+        // 任何月长下都满足该不等式：N=120 时临界式为 `now < 月末+30`，
+        // 在 31 天月份的月末两天（如 2026-12-30/31）会落到 61-90 桶致红；
+        // 取 N=150（临界式 `now < 月末+60`）恒成立，避免跨日期抖动。
         seed_receivable_full(
             &db,
             tenant,
@@ -739,7 +753,7 @@ mod b3_aging_db_tests {
             "unpaid",
             "unpaid",
             None,
-            120,
+            150,
             false,
             Some(last_month),
         )
@@ -763,7 +777,11 @@ mod b3_aging_db_tests {
         .await;
 
         let trend = out["trend"].as_array().expect("趋势数组");
-        // trend[0] 为 1 月前段：仅上月种子 30 落 90 天以上。
+        // 本用例同时钉住两件与日期相关的事：
+        //   · 到期日按月内月末的 90 天边界分桶（N=150 保证任何月长都落 90 天以上）；
+        //   · 段的时间窗上界是「下月 1 日零点」这个排他边界。若实现退回
+        //     `created_at <= 月末当天零点`，每月最后一天当天创建的种子会被漏掉，
+        //     下面 trend[1] 的 total 就会从 40 掉到 30 —— 这正是 2026-12-31 的复现形态。
         assert_eq!(trend[0]["period"].as_str().unwrap(), "1月前");
         assert_eq!(trend[0]["total"].as_str().unwrap(), "30");
         assert_eq!(trend[0]["buckets"]["90天以上"].as_str().unwrap(), "30");

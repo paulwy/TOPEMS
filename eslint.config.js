@@ -143,6 +143,8 @@ export default ts.config(
       'topems-design/no-duration-literal': 'error',
       'topems-design/no-text-font-size': 'error',
       'topems-design/no-rem-font-size-literal': 'error',
+      'topems-design/no-numeric-font-size': 'error',
+      'topems-design/no-legacy-font-weight-var': 'error',
     },
   },
   {
@@ -159,6 +161,8 @@ export default ts.config(
       'topems-design/no-duration-literal': 'error',
       'topems-design/no-text-font-size': 'error',
       'topems-design/no-rem-font-size-literal': 'error',
+      'topems-design/no-numeric-font-size': 'error',
+      'topems-design/no-legacy-font-weight-var': 'error',
     },
   },
   {

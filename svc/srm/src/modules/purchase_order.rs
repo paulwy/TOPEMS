@@ -153,6 +153,7 @@ pub async fn list_purchase_orders(
     post,
     security(("BearerAuth" = ["srm:purchase_order:write"])),
     path = "/purchase-orders",
+    request_body = CreatePurchaseOrderRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -329,6 +330,7 @@ pub async fn get_purchase_order(
     put,
     security(("BearerAuth" = ["srm:purchase_order:write"])),
     path = "/purchase-orders/{id}",
+    request_body = UpdatePurchaseOrderRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")

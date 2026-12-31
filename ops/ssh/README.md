@@ -9,7 +9,7 @@
 | --- | --- | --- | --- | --- |
 | `SHA256:bIOgM2cyzeVeroOaQyte4qIJ4fFg4t1KAdeacSFIRM4` | `topems-deploy` | `192.168.130.6,192.168.100.104,192.168.110.61` | WS04 `admin`、xingzhai(110.61)；WS10 已于 #2468 收回（私钥归档 `C:\ProgramData\topems\archive-20261229\pc-deploy-key\`） | 部署与巡检；**常设管理权，永不回收**（2026-12-29 owner 拍板） |
 | `SHA256:bg4GNgBN34Ax8hqMzbzyRLh1KZv0C0Tz7Op0Z5c/TuA` | `ws-pool@ws04` | `192.168.130.6,192.168.100.104` | WS04 WSL `tykj` | 池内互访（`systemd-drift.sh`、`lane-reconcile.sh`） |
-| `SHA256:OppazDvdYafzDYi2shZsEY5G2XDtHcN/0rcvhUoSbPw` | `mac-to-ws09` | `192.168.110.95,192.168.130.6,192.168.100.104` | Mac.lan(110.95)、WS04 | Mac 侧巡检 WS09 |
+| `SHA256:OppazDvdYafzDYi2shZsEY5G2XDtHcN/0rcvhUoSbPw` | `mac-to-ws09` | `192.168.110.95` | Mac.lan(110.95) | Mac 侧巡检 WS09；WS04 侧的私钥副本已于 2026-12-29 归档删除、`from` 收回（原从 WS04 发起的采集脚本改走 `ws-pool@ws04`） |
 | `SHA256:FLKQFPaQ8J7lQbQ3SZMqUf+XuGc534Dv4fMXhdg25cs` | `air-ws@192.168.110.95` | `192.168.110.95` | air 开发机 | 开发机直连 |
 
 `from=` 的取值来自 2026-12-29 对八台 `OpenSSH/Operational` 事件（Id=4，近 24h、按客户端端口去重）的实测来源集合，不是估算。

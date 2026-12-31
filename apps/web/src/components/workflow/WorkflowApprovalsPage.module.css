@@ -1,7 +1,7 @@
 /* ./pages/workflow/WorkflowApprovalsPage.tsx inline-style migration (auto) */
 
 .il1 {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   color: var(--text-primary);
   margin-bottom: 2px;
 }
@@ -27,7 +27,7 @@
   align-items: center;
   justify-content: center;
   font-size: var(--type-sm);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .il5 {
@@ -89,7 +89,7 @@
 .il16 {
   margin: 0;
   color: var(--text-secondary);
-  line-height: 1.6px;
+  line-height: var(--leading-relaxed);
 }
 
 .il17 {
@@ -140,7 +140,7 @@
 .il24 {
   font-size: var(--type-base);
   color: var(--text-primary);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .il25 {
@@ -160,7 +160,7 @@
 }
 
 .il28 {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   color: var(--text-primary);
 }
 

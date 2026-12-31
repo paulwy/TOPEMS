@@ -1,3 +1,4 @@
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Box,
@@ -91,7 +92,7 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ card, onClick }) => {
               color: theme.palette.background.paper,
               fontWeight: 700,
               fontSize: 22,
-              lineHeight: 1,
+              lineHeight: LINE_HEIGHT.none,
             }}
           >
             {fallbackLetter(card.code)}
@@ -102,7 +103,7 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ card, onClick }) => {
       {/* English code */}
       <Typography
         sx={{
-          fontSize: 11,
+          fontSize: 'var(--type-xs)',
           color: 'text.disabled',
           textTransform: 'uppercase' as const,
           letterSpacing: 0.5,
@@ -126,7 +127,7 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ card, onClick }) => {
           label={card.status === 'beta' ? 'Beta' : 'New'}
           size='small'
           color={card.status === 'beta' ? 'warning' : 'primary'}
-          sx={{ mt: 0.5, height: 20, fontSize: 11 }}
+          sx={{ mt: 0.5, height: 20, fontSize: 'var(--type-xs)' }}
         />
       )}
 

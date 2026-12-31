@@ -1628,6 +1628,7 @@ pub async fn get_benchmark(
     post,
     security(("BearerAuth" = ["master-data:governance:write"])),
     path = "/mdm-v58/workflow",
+    request_body = CreateWorkflowRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")

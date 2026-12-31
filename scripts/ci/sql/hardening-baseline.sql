@@ -5,10 +5,21 @@
 
 \pset pager off
 
+-- 扩展自带对象（pg_depend.deptype='e'）一律不计入任何指标：
+-- 它们的结构由扩展自己管理，既不是本仓库的硬化债务，也没法通过迁移修掉。
+-- 2026-12-29 实证：float8_amount_cols 读到 2，逐一定位后是 public.pg_stat_statements
+-- 的 total_exec_time / total_plan_time（列名命中 ^total，语义却是毫秒耗时），
+-- 属「指标口径把扩展对象当业务列」的假读数，不是金额列漏改。
 SELECT 'updated_at_triggers' AS metric, count(*)::text AS value
-  FROM pg_trigger WHERE NOT tgisinternal AND tgname LIKE '%updated_at%'
+  FROM pg_trigger
+ WHERE NOT tgisinternal AND tgname LIKE '%updated_at%'
+   AND tgrelid NOT IN (SELECT d.objid FROM pg_depend d
+                        WHERE d.classid = 'pg_class'::regclass AND d.deptype = 'e')
 UNION ALL
-SELECT 'not_valid_constraints', count(*)::text FROM pg_constraint WHERE NOT convalidated
+SELECT 'not_valid_constraints', count(*)::text FROM pg_constraint
+ WHERE NOT convalidated
+   AND conrelid NOT IN (SELECT d.objid FROM pg_depend d
+                         WHERE d.classid = 'pg_class'::regclass AND d.deptype = 'e')
 UNION ALL
 SELECT 'tenant_id_defaults', count(*)::text FROM information_schema.columns
  WHERE column_name = 'tenant_id' AND column_default IS NOT NULL
@@ -33,10 +44,18 @@ SELECT 'duplicate_index_groups', (
     HAVING count(*) > 1
   ) s)
 UNION ALL
-SELECT 'float8_amount_cols', count(*)::text FROM information_schema.columns
- WHERE table_schema NOT IN ('archive', 'pg_catalog', 'information_schema')
-   AND data_type = 'double precision'
-   AND column_name ~ '(amount|price|cost|value|total)'
+SELECT 'float8_amount_cols', count(*)::text FROM information_schema.columns col
+ WHERE col.table_schema NOT IN ('archive', 'pg_catalog', 'information_schema')
+   AND col.data_type = 'double precision'
+   AND col.column_name ~ '(amount|price|cost|value|total)'
+   -- 同上的扩展对象排除，按「schema+表名」对回 pg_class，避免把扩展列算成业务金额列。
+   AND NOT EXISTS (
+         SELECT 1 FROM pg_class c
+           JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = col.table_schema AND c.relname = col.table_name
+            AND EXISTS (SELECT 1 FROM pg_depend d
+                         WHERE d.classid = 'pg_class'::regclass
+                           AND d.objid = c.oid AND d.deptype = 'e'))
 UNION ALL
 SELECT 'str_to_array_checks', count(*)::text FROM pg_constraint
  WHERE contype = 'c' AND pg_get_constraintdef(oid) LIKE '%string_to_array%'

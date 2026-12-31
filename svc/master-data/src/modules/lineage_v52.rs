@@ -1324,6 +1324,7 @@ pub struct RollbackPropagationRequest {
     post,
     security(("BearerAuth" = ["master-data:lineage:write"])),
     path = "/lineage-v52/register",
+    request_body = RegisterLineageRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1712,6 +1713,7 @@ pub async fn refresh_lineage_by_id(
     post,
     security(("BearerAuth" = ["master-data:lineage:write"])),
     path = "/lineage-v52/delete",
+    request_body = DeleteLineageRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1754,6 +1756,7 @@ pub async fn delete_lineage(
     post,
     security(("BearerAuth" = ["master-data:lineage:write"])),
     path = "/lineage-v52/impact/analyze",
+    request_body = AnalyzeImpactRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1841,6 +1844,7 @@ pub async fn get_impact_report(
     post,
     security(("BearerAuth" = ["master-data:lineage:write"])),
     path = "/lineage-v52/impact/simulate",
+    request_body = SimulateChangeRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1924,6 +1928,7 @@ pub async fn get_affected_scope(
     post,
     security(("BearerAuth" = ["master-data:lineage:write"])),
     path = "/lineage-v52/propagate",
+    request_body = PropagateChangeRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -2009,6 +2014,7 @@ pub async fn get_propagation_rules(
     post,
     security(("BearerAuth" = ["master-data:lineage:write"])),
     path = "/lineage-v52/propagation/rules",
+    request_body = AddPropagationRuleRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -2113,6 +2119,7 @@ pub async fn get_propagation_log(
     post,
     security(("BearerAuth" = ["master-data:lineage:write"])),
     path = "/lineage-v52/propagation/rollback",
+    request_body = RollbackPropagationRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")

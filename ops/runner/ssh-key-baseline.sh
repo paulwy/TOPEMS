@@ -6,7 +6,7 @@
 #       指纹<TAB>注释<TAB>允许来源 from=<TAB>期望持有该钥匙的主机（all 或 WS01,WS03…）<TAB>持钥方）
 #       按台拆分后每台各有一把专用钥匙，hosts 列把它们钉在各自宿主上：某台出现别人的专用钥匙 = EXTRA。
 # CA 面：第二段比对 sshd_config 的 TrustedUserCAKeys 与 C:\ProgramData\ssh\ca_topems.pub。
-#       灰度期只允许 CA_ON_HOSTS 里的台（默认 WS03）持有该指令；其余台出现即判 CA_EXTRA（边界扩散）。
+#       只允许 CA_ON_HOSTS 里的台（默认全八台）持有该指令；名单外的台出现即判 CA_EXTRA（边界扩散）。
 #       期望台三条硬判据：① 指令行号在首个 Match 行之前（落在 Match 内被 sshd 静默忽略、sshd -T 仍 rc=0）；
 #       ② 路径就是 ca_topems.pub；③ 公钥**指纹**与 CA_FP 一致（用指纹不用文件 sha：仓库为 LF、宿主为 CRLF，
 #       同一把钥两处字节不同，拿文件 sha 比对会恒红）。
@@ -14,7 +14,7 @@
 # ACL 面：第三段只读比对 administrators_authorized_keys 与 ca_topems.pub 的 DACL，取 SDDL 不取 ACL 文本
 #       （避开 Get-Acl 的本地化差异）。判据：① DACL 受保护（无继承）；② 无 Deny 或仅继承 ACE；
 #       ③ SYSTEM(SY) 与 Administrators(BA) 各一条 FullControl；④ 其他主体不得带写权限。
-#       AK 全台校验；ca_topems.pub 只在 CA_ON_HOSTS 里判 ACL（别台的 pub 存在性由 CA 面判 CA_EXTRA）。
+#       AK 与 ca_topems.pub 均按 CA_ON_HOSTS 判 ACL（名单外的台，其 pub 存在性由 CA 面判 CA_EXTRA）。
 #
 # 钥匙：默认共用 /home/tykj/.ssh/id_ws_pool；TOPEMS_SSH_KEY_DIR 或 /etc/topems/ssh-key-dir
 #       指向的目录里存在 id_ws_<host 小写> 就按台用它（与 systemd-drift.sh 同一口径）。
@@ -36,7 +36,7 @@
 #           / ACL_ABSENT（该有的文件不在）/ ACL_UNREAD（SDDL 取不到）
 # 退出码：0 全一致；1 存在漂移/缺失/多余；2 基线缺失或主机不可达
 #
-# 依赖：ssh（id_ws_pool 钥匙）、sshpass（口令类宿主的 /etc/topems/ssh-pw）、ssh-keygen
+# 依赖：ssh（id_ws_pool 钥匙）、sshpass 与 /etc/topems/ssh-pw（仅作授权面损坏时的取证回落）、ssh-keygen
 # 备注：授权文件在 Windows 侧（SYSTEM/Administrators ACL），WSL 内不可读，
 #       故采集统一走 `ssh <host> powershell -Command Get-Content`。
 
@@ -48,7 +48,7 @@ SSH_TIMEOUT=40
 AK='C:\ProgramData\ssh\administrators_authorized_keys'
 CA_CFG='C:\ProgramData\ssh\sshd_config'
 CA_PUB="${TOPEMS_CA_PUB:-C:\\ProgramData\\ssh\\ca_topems.pub}"
-CA_ON_HOSTS="${TOPEMS_CA_HOSTS:-WS03}"
+CA_ON_HOSTS="${TOPEMS_CA_HOSTS:-WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10}"
 # 期望的 CA 公钥指纹（ssh-keygen -lf 的 SHA256:… 形式）。换 CA 时必须同步改这里，否则判 CA_DRIFT。
 CA_FP="${TOPEMS_CA_FP:-SHA256:YIv5z4fR+RWeCldNik6c2fwijbvnMDMGWn8pHLNdKGo}"
 BASELINE=""
@@ -106,7 +106,7 @@ expects() {   # $1=fingerprint  $2=host
   return 1
 }
 
-# 该台是否被期望信任 CA（灰度边界）
+# 该台是否被期望信任 CA（灰度边界；2026-12-29 扩铺后默认八台全列）
 ca_expects() {   # $1=host
   local h
   for h in ${CA_ON_HOSTS//,/ }; do
@@ -138,6 +138,11 @@ run_remote() {   # $1=kind  $2=target  $3=command
       timeout $((SSH_TIMEOUT+20)) ssh -i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
         -o BatchMode=yes -o ConnectTimeout=15 "$tgt" "$cmd" 2>/dev/null ;;
     pw)
+      # 2026-12-29：这四台（WS01/06/08/09）的授权面早已含 ws-pool，先走钥匙；
+      # 钥匙失败（典型：administrators_authorized_keys 被改坏、这条被删）才回落到口令，
+      # 保住「授权面坏掉时仍能取证」的能力，同时把日常口令认证降到 0。
+      timeout $((SSH_TIMEOUT+20)) ssh -i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
+        -o BatchMode=yes -o ConnectTimeout=15 "$tgt" "$cmd" 2>/dev/null && return 0
       [ -z "$SSH_PW" ] && return 8
       timeout $((SSH_TIMEOUT+20)) sshpass -p "$SSH_PW" ssh -o StrictHostKeyChecking=no \
         -o PreferredAuthentications=password -o ConnectTimeout=15 "$tgt" "$cmd" 2>/dev/null ;;

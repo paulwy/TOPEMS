@@ -75,6 +75,13 @@ GIT255_PAT="The process '/usr/bin/git' failed with exit code 255"
 # 所以直接并入通用模式；`connection ... port 5432 failed` 这种「容器起来了、代码侧连不上」
 # 仍判 code，见自证反例。
 INFRA_PATTERN+='|One or more containers failed to start|Failed to initialize container'
+# [2026-12-29 #2309] 本仓库自己的「传输层结论」注解：baseline fetch 连续失败时打印
+#   ::error title=infra-red::[infra-red] git fetch main 连续 3 次失败（宿主侧传输，不是代码结论）
+# 注解 API 只回 message、不回 title，所以标记必须落进 message 正文（`[infra-red]` 前缀）。
+# 这串只有我们自己那几步会打（ci-heavy 的 base fetch 重试循环），代码红跑不出来，
+# 所以直接并入通用模式——否则该 job 唯一的失败证据就是紧随其后的
+# `Process completed with exit code 128`，判据只能落 code（本轮就是被这样误判的）。
+INFRA_PATTERN+='|\[infra-red\]'
 # [2026-12-24 #2146/#2148/#2149] job 被 runner 停机 / 并发组掐掉时，GitHub 有时把它记成
 # `failure` 而不是 `cancelled`，failure 级注解只剩一条取消痕迹：
 #   The operation was canceled.            （#2148 Frontend Gate，ESLint 步骤 = cancelled）
@@ -188,6 +195,13 @@ run_selftest() {
   _t 'extraheader 只是 warning + 真代码错 -> code'  code  0 \
     "Failed to remove 'http.https://github.com/.extraheader' from the git config | src/a.ts:12 error TS2322" '' \
     'Build|Clippy' 0
+  # 2026-12-29 #2309：宿主 shim 短路成功（fetch 退出 0 但不写 FETCH_HEAD），
+  # 步骤只剩 `Process completed with exit code 128`——workflow 侧改判据后应打 infra-red 注解。
+  _t 'infra-red 注解 -> infra'                     infra 0 \
+    '[infra-red] git fetch main 连续 3 次失败（宿主侧传输，不是代码结论） | Process completed with exit code 128' '' \
+    'Static check — migration integrity'
+  _t '裸 exit 128 无注解 -> code'                  code  0 \
+    'Process completed with exit code 128' '' 'Static check — migration integrity'
   # 2026-12-23 #2143/#2145/#2147：`Gate · runtime SQL contract` 反复挂在容器初始化。
   _t 'service 容器起不来 -> infra'                infra 0 \
     'One or more containers failed to start. | Failed to initialize container pgvector/pgvector:pg18' '' \

@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import styles from './ConfigDebugPage.module.css';
 import { Box, Paper, Typography, CardContent, CardHeader, useTheme } from '@mui/material';
@@ -86,7 +87,7 @@ const ConfigDebugPage: React.FC = () => {
                 padding: 16,
                 borderRadius: 'var(--radius-md, 8px)',
                 overflow: 'auto',
-                fontSize: 14,
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {JSON.stringify(config.services, null, 2)}
@@ -135,7 +136,7 @@ const ConfigDebugPage: React.FC = () => {
                 padding: 16,
                 borderRadius: 'var(--radius-md, 8px)',
                 overflow: 'auto',
-                fontSize: 14,
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {JSON.stringify(config.api, null, 2)}
@@ -184,7 +185,7 @@ const ConfigDebugPage: React.FC = () => {
                 padding: 16,
                 borderRadius: 'var(--radius-md, 8px)',
                 overflow: 'auto',
-                fontSize: 14,
+                fontSize: designTokens.typography.fontSize.sm,
                 fontFamily: 'monospace',
               }}
             >

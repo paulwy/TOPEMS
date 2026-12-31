@@ -692,7 +692,14 @@
       "k46": "Cancel",
       "k47": "Project Complete",
       "k48": "Cancel",
-      "k49": "(Approval)"
+      "k49": "(Approval)",
+      "k50": "Confirm Order",
+      "k51": "Start Picking",
+      "k52": "Start Packing",
+      "k53": "Back to Picking",
+      "k54": "Ship",
+      "k55": "Complete Order",
+      "k56": "Cancel Order"
     },
     "protected_route": {
       "k0": "Loading...",
@@ -1763,5 +1770,9 @@
   "components.dashboard_editor.link_limit": "At most 50 link rules",
   "components.export_button.pdf_unsupported": "PDF export is not supported yet in the client; please use Excel or CSV",
   "components.export_modal.pdf_unsupported": "Not supported yet: choose Excel or CSV",
-  "components.list_page_template.export_failed": "Export failed. Please try again."
+  "components.list_page_template.export_failed": "Export failed. Please try again.",
+  "components.fsm_action_buttons.k30": "Calculated",
+  "prompt_library.message.coming_soon": "Coming soon",
+  "topbar.collapse_sidebar": "Collapse sidebar",
+  "topbar.expand_sidebar": "Expand sidebar"
 }

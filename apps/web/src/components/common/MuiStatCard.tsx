@@ -7,7 +7,7 @@ import React from 'react';
 import { Box, Typography, Card, CardContent, Tooltip, useTheme } from '@mui/material';
 import { SkeletonLine, SkeletonStatValue } from './SkeletonPrimitives';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 
 // ============ 类型定义 ============
 
@@ -184,7 +184,7 @@ export const StatCard: React.FC<StatCardProps> = ({
                     sx={{
                       fontWeight: 700,
                       color: gradient ? 'var(--color-primary-foreground)' : 'text.primary',
-                      lineHeight: 1.2,
+                      lineHeight: LINE_HEIGHT.tight,
                       whiteSpace: 'nowrap',
                     }}
                   >

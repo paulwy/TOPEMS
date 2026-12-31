@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import css from './MesWorkOrderPage.module.css';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -66,7 +67,12 @@ const TRANSITION_TOAST_KEY: Record<WorkOrderTransition, string> = {
 
 // L14 B类：文件内同构重复布局等价抽常量，值逐字不变，视觉零差异
 const styles: Record<string, React.CSSProperties> = {
-  fieldLabel: { display: 'block', marginBottom: 4, fontSize: 13, fontWeight: 500 },
+  fieldLabel: {
+    display: 'block',
+    marginBottom: 4,
+    fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+    fontWeight: 500,
+  },
   footerRow: { display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end' },
   gridTwoCol: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-4)' },
   columnStack: { display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' },
@@ -1137,7 +1143,10 @@ const MesWorkOrderPage: React.FC = () => {
           {createError && (
             <div
               role='alert'
-              style={{ color: 'var(--error-text)', fontSize: 13 }}
+              style={{
+                color: 'var(--error-text)',
+                fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+              }}
             >
               {createError}
             </div>
