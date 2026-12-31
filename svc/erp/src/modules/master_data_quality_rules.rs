@@ -219,8 +219,9 @@ fn quality_report_from_row(row: &sqlx::postgres::PgRow) -> Result<QualityReport,
     let issues: Vec<QualityIssue> = match serde_json::from_value(issues_val) {
         Ok(v) => v,
         Err(e) => {
-            // 这里不能把反序列化失败当成「零问题」：历史报告可能是旧格式，
-            // 静默降级会让质量看板把故障显示成全绿。
+            // 历史报告可能是旧格式。这里的取舍是「留一条 error 日志 + 明细降级为空集」，
+            // 让看板继续出数，同时把故障留在日志里可查；明细为空时不要据此判定「零问题」，
+            // total_issues/errors/warnings 仍以库列（total_issues 等）为准，不由本函数推算。
             tracing::error!("[erp-mdm] 质量报告 issues 反序列化失败: {}", e);
             Vec::new()
         }
@@ -332,11 +333,16 @@ fn contains_forbidden_keyword(sql_lower: &str, keywords: &[&str]) -> bool {
     false
 }
 
-/// 自定义规则 SQL 只读守卫
+/// 自定义规则 SQL 的最低限度只读形态校验
 ///
-/// 自定义规则会直接执行库里存的 SQL 文本，不加约束等于给规则维护者一个任意
-/// SQL 执行入口（写库、DDL、`;` 拼多语句）。这里只放行单条 SELECT/WITH：
-/// 去掉尾部一个分号后不得再出现分号，且不得包含写操作/DDL 关键字。
+/// 作用范围只有「形态」这一层：首词必须是 SELECT/WITH、去掉尾部一个分号后不得再有
+/// 分号（挡多语句）、不得出现写操作/DDL 关键字（按完整标识符词匹配，所以
+/// `deleted_at` / `created_at` 这类列名不会被误杀）。
+///
+/// 它**不是**「已封住任意 SQL 入口」的沙箱：`WITH x AS (...) SELECT ...` 里调用
+/// 副作用函数（如 `pg_terminate_backend`）、`SELECT ... INTO`、`copy` 之外的
+/// 危险函数等都不在这一层判据内。真正的护栏是执行角色只有只读权限；
+/// 这一层只负责把明显非 SELECT 的文本提前挡掉，避免把误配当规则跑。
 fn is_read_only_query(sql: &str) -> bool {
     let trimmed = sql.trim().trim_end_matches(';').trim();
     if trimmed.is_empty() || trimmed.contains(';') {
@@ -1482,6 +1488,42 @@ mod tests {
         let json = r#""warning""#;
         let severity: QualitySeverity = serde_json::from_str(json).unwrap();
         assert!(matches!(severity, QualitySeverity::Warning));
+    }
+
+    #[test]
+    fn supported_quality_fields_all_readable_by_get_record_field() {
+        // 白名单与 get_record_field 是两处手写清单，必须自证一致：
+        // 白名单里每个字段都要能被 get_record_field 取到值，否则规则落到该字段上
+        // 会被创建接口放行、执行期却恒取 None（Required 全量误报 / Format 永不命中）。
+        let record = MasterDataRef {
+            master_data_id: "md-1".to_string(),
+            tenant_id: "t-1".to_string(),
+            domain: "customer".to_string(),
+            code: "C001".to_string(),
+            name: Some("华东客户".to_string()),
+            status: "active".to_string(),
+            source_service: "crm".to_string(),
+            local_entity_type: Some("customer".to_string()),
+            local_entity_id: Some("e-1".to_string()),
+            last_synced_at: Utc::now(),
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+            archived_at: None,
+            archived_by: None,
+            archive_reason: None,
+            destroy_scheduled_at: None,
+            destroy_reason: None,
+            destroy_scheduled_by: None,
+            destroyed_at: None,
+            destroyed_by: None,
+        };
+        for field in SUPPORTED_QUALITY_FIELDS {
+            assert!(
+                get_record_field(&record, field).is_some(),
+                "白名单字段 {field} 在 get_record_field 里取不到值，两处清单已漂移"
+            );
+        }
+        assert!(get_record_field(&record, "not_a_field").is_none());
     }
 
     #[test]
