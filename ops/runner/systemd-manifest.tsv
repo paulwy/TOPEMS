@@ -19,6 +19,11 @@ runner-health-guard.service.d/zzz-timeout.conf	WS04	38772ce18f7a7e1a3ad7064ff8d8
 runner-health-guard.timer	WS04	fdc3fe51d46cba899e6d8a146959bd13afd51a1aff196180aa08515bd4daeaa7	ops/runner/runner-health-guard.timer	0644
 runner-health.service	all	a66e0fe975ce9b13f26839d4281aea40aa2ee6c3f2cac7472c39eddba317b332	ops/runner/runner-health.service	0644
 runner-health.timer	all	536ce5c3ff4573147bfb676dbc47937a3d10d4e7985dba4ebde8de59ee523d4b	ops/runner/runner-health.timer	0644
+runner-health.service.d/zzz-target-cache.conf	WS04	17a94c4debe600be3cc957806bdab8dcdc6030de7d19ccc89a3d8cd59ae5f415	ops/runner/dropins/runner-health.service.d/ws04-zzz-target-cache.conf	0644
+runner-health.service.d/zzz-target-cache.conf	WS03	df2267dc9fc079174aebe7430989711a76dc910979329899763372c7f4c0ff9f	ops/runner/dropins/runner-health.service.d/ws03-zzz-target-cache.conf	0644
+runner-health.service.d/zzz-target-cache.conf	WS09	177e4c3a335f8fb15c7bf32d021030fc40fe1accda3e37906a7300ca2cea57c1	ops/runner/dropins/runner-health.service.d/ws09-zzz-target-cache.conf	0644
+runner-health.service.d/zzz-target-cache.conf	WS10	7b37a2e9ee479ae535876cf32e7767b48ed681a23d0f56d704ae72c211ee9fa6	ops/runner/dropins/runner-health.service.d/ws10-zzz-target-cache.conf	0644
+runner-health.service.d/zzz-run-as-tykj.conf	WS04	7f0d9fb71172af2bd52e9e5b3913c753a55ead0e5a89e944ecde3278900aae22	ops/runner/dropins/runner-health.service.d/ws04-zzz-run-as-tykj.conf	0644
 runner-lane-guard.service	WS01,WS03,WS06,WS07,WS08,WS09,WS10	8d75d593ba057fc32b892f8b519fe73292bf876851afeba702c8367e992d67ff	ops/runner/runner-lane-guard.service	0644
 runner-lane-guard.timer	WS01,WS03,WS06,WS07,WS08,WS09,WS10	0852fa9be26e50e351a2e5dce1857495b62609527680aefbfe5c01d459d99274	ops/runner/runner-lane-guard.timer	0644
 sccache-guard.service	all	4749da82af27fdb41696eb70e5c5072329e4d1387093df1bf484b333891ae8bf	ops/runner/sccache-guard.service	0644
@@ -57,6 +62,7 @@ topems-opt.service	WS04	18b8d399f998e92d59442ad93f7b923261fbf36a5cfb3ec2aeaccb1e
 ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3c9b1a95d1580a834eb826	ops/runner/ws07-worker-stall-watch.service	0644
 /home/tykj/.local/bin/topems-lane-reconcile.sh	WS04,WS09	4dde884d7e3c510cd357e24a6fd8df6acee1f9f04a2a5d7c13226f4d43a8a765	ops/runner/lane-reconcile.sh	0755
 /home/tykj/.local/bin/topems-log-archive.sh	WS04	2248f11830ae9dc4ba414206957642b3a5ab1f69139aba208a4664ae8a05a7d2	ops/runner/topems-log-archive.sh	0755
+/home/tykj/bin/gh-mirror-sync.sh	all	6b463eb335692270a99a8a533705992e0784ccdf43d5bb7bcf4e9f30e14fda41	ops/runner/gh-mirror-sync.sh	0755
 /home/tykj/bin/opt-loop.sh	WS04	9c40129558c8b72905e31e1422831c5400794da5e1fe964134f6b547941b4d04	ops/runner/opt-loop.sh	0755
 /home/tykj/bin/topems-flap-watch.sh	WS04	37362393aabe94067ab7bd20e83cafcb03a0b65051c0819c768a1ccfccd9a95e	ops/runner/topems-flap-watch.sh	0755
 /opt/gh/actions-janitor.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	a468c6dd977d653bd0e46c69b4bb7deabfd04cb0fdcdac3eeb8168c5a9546035	ops/runner/actions-janitor.sh	0755
@@ -67,6 +73,7 @@ ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3
 /usr/local/bin/codeload-warm.sh	WS04	985761f1af9ef7888bdc8f5028248467715f2e4c76e4b8e887ad8e4b1d52668f	ops/runner/codeload-warm.sh	0755
 /usr/local/bin/docker-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	e96e166ed4fb263d543884f1fc34500211a27047251e9f104883c4a4df6a3164	ops/runner/docker-health.sh	0755
 /usr/local/bin/docker-vol-gc.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	5a47f9a4ac338977e7c0dc7a242c5288dc5630b0ab56c24ab12075e443eb5d34	ops/runner/docker-vol-gc.sh	0755
+/usr/local/bin/host-baseline.sh	all	763d5cc44c76707fd81a3e0c24a64bade3a97a65f7f683e1a0e711765685d329	ops/runner/host-baseline.sh	0755
 /usr/local/bin/hwmon-sample.sh	all	e22e29d7236200fd2a6c035c85a60781fc31478ed8d6e551ea6cc232dc9da0fd	ops/runner/hwmon-sample.sh	0755
 /usr/local/bin/runner-health-guard.sh	WS04	a8376b7197ae953ba4ced2ff08ac7b5e10e47403c52d9fc6aafaf2c59192b4ab	ops/runner/runner-health-guard.sh	0755
 /usr/local/bin/runner-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	388c3bbcf4a9f023cf330ec898349b766ab3580cd9abaa63c5fa0c9de1ff6685	ops/runner/runner-health.sh	0755
@@ -119,7 +126,7 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /usr/local/bin/systemctl-audit-install.sh	all	b0897317d639fc4846518c9411a1523f745f07fc99a97aaa602714813d7445fe	ops/runner/systemctl-audit-install.sh	0755
 #   /mnt/c 下的 Windows 载荷一律 "-"：drvfs 上 mode 不可靠（实测 8 台里 777/555 混杂），校验只会制造假红。
 # 同一 path 出现多行是允许用法（按台不同源）：drift 的 (host,path) 键以末行为准，例：wsl-watchdog.ps1 六行、
-/usr/local/bin/systemd-drift.sh	all	cf799c2532446ecc3915639dac2906d0676a6203e0d395585f732c6c55abf113	ops/runner/systemd-drift.sh	0755
+/usr/local/bin/systemd-drift.sh	all	087af69188e8c328126f984d31c0f7f9bedeee494aa2edfde136773f8faa0c8b	ops/runner/systemd-drift.sh	0755
 /usr/local/bin/systemd-apply.sh	all	610880e98fc8dcf2e31a31c97a0489feccadab32211d41400aed4189c6c70f17	ops/runner/systemd-apply.sh	0755
 /usr/local/bin/manifest-distribute.sh	all	9fa5f242d3425bcfc6a7bc76de98aba0da7b5bb711a504830dac61458405f6a4	ops/runner/manifest-distribute.sh	0755
 /mnt/c/ProgramData/topems/bin/wsl-keepalive.cmd	all	c65a744ee04b98f3e244dfe6b0c854f16b7cde4bd537cdbe902ed4cc4e58bb74	ops/runner/windows/shared/wsl-keepalive.cmd	-
@@ -149,12 +156,12 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /etc/topems/admin-authorized-keys.tsv	WS04	2a5ccc687e88407fb459dda4584072029d84b6f107fcb810e25619feb90b1d4a	ops/ssh/admin-authorized-keys.tsv	0644
 /etc/topems/host-ip.tsv	WS04	4acc9a88bbdf60de474c8657d5cf9d87fb1f7423f60d38a3da687cff16a33549	ops/runner/host-ip.tsv	0644
 /mnt/c/ProgramData/ssh/ca_topems.pub	WS03	4ebab26659c9a34508d71eb986b41ae1e15eecf52beab9f51cf199da8b173019	ops/ssh/ca-topems.pub	-
-/home/tykj/bin/runner-fleet-check.py	WS04	402d121625510d3cdb2c4090d82e0aa425ef1aa71f49d1b89b127f7a1d0c87bc	ops/runner/runner-fleet-check.py	0755
+/home/tykj/bin/runner-fleet-check.py	WS04	cb1c3c15f11b9713ade8a4f289ad1052bc87e5c81577a072931c33784c3a5ff7	ops/runner/runner-fleet-check.py	0755
 /home/tykj/bin/runner_hw_report.py	WS04	85538e12fd5291eb3ccd22295e756a6951e5a21e31f9d0d00c637be17e03b56c	ops/runner/runner_hw_report.py	0755
 #   topems-lane-reconcile.service 的 WS04 现役 + WS09 standby 两行。改这类行时留意别把另一台的分片顶掉。
 # 依据：8 台宿主 ops 脚本 + .github/workflows（ci/ci-heavy/ai-tests/e2e）sudo 调用点全量清点。
-/etc/sudoers.d/tykj-runner	all	4d2b50bb9ccf4b6313c00a9626c3ec49caf0d44eaee8387a1665ace51ae9a13e	ops/runner/sudoers-tykj-runner	0440
-/home/tykj/bin/runner-fleet-check-run.sh	WS04	d7d898139a9c27ec89d8c2c4c46c7fc4a9472255fa1335c2935dfaebe9c43a68	ops/runner/runner-fleet-check-run.sh	0755
+/etc/sudoers.d/tykj-runner	all	b5a1d52a243f771cb9071b2a444a164a47b8cc7e0209131eacb492fec90c3bd8	ops/runner/sudoers-tykj-runner	0440
+/home/tykj/bin/runner-fleet-check-run.sh	WS04	a46754de68a1650aef3f17d314692d2d07f6de259b4f245bf4ce96c338850c07	ops/runner/runner-fleet-check-run.sh	0755
 /usr/local/bin/topems-pool	WS04	b033101cb7221977f8f029d9cfaf9b2639099760b39ad93cc2081be4813af109	ops/runner/topems-pool	0755
 # 2026-12-31 加：fstrim.timer 在 WSL2 被 ConditionVirtualization=!container 跳过（记录 §31.1 的根因），
 # drop-in 以空赋值清空条件表；此前只有 WS10 有，8 台统一后 fstrim 才真正按周跑。

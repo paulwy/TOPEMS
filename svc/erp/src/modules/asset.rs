@@ -67,9 +67,11 @@ pub async fn list_assets(
         return e.0;
     }
     let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
+    // clamp 而不是 min：page_size=0 会让 LIMIT 0 静默返回空列表，负数直接让 PG 报错
+    let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
-    let search_pattern = params.search.as_deref().map(|s| format!("%{}%", s));
+    // 空白搜索词视同不筛选，避免 " " 拼成 % % 只匹配名字里带空格的记录
+    let search_pattern = blank_to_none(params.search.clone()).map(|s| format!("%{}%", s));
     let status_filter = match params.status.as_deref() {
         Some(raw) if raw != "all" => match AssetStatus::from_db_str(raw) {
             Some(v) => Some(v.as_db_str().to_string()),
@@ -90,10 +92,12 @@ pub async fn list_assets(
                serial_number, manufacturer, rated_power, rated_voltage, rated_current, specifications, image_url, department
         FROM erp.assets
         WHERE deleted_at IS NULL
-          AND ($1::text IS NULL OR name ILIKE $1 OR asset_number ILIKE $1)
-          AND ($2::text IS NULL OR status = $2)
+          AND ($1::text IS NULL OR name ILIKE $1 OR asset_number ILIKE $1 OR category ILIKE $1)
+          -- 历史行的 status 可能还是旧值 active，SELECT 里已归一成 in_use 输出，
+          -- 过滤时也要同口径，否则按「在用」筛会漏掉这批老数据。
+          AND ($2::text IS NULL OR status = $2 OR ($2 = 'in_use' AND status = 'active'))
           AND ($5::text IS NULL OR category = $5)
-        ORDER BY created_at DESC
+        ORDER BY created_at DESC, id DESC
         LIMIT $3 OFFSET $4
         "),
     )
@@ -109,8 +113,8 @@ pub async fn list_assets(
             let count_result = sqlx::query_scalar::<_, i64>(
                 only_own_schema_query!("erp", "
                 SELECT COUNT(*) FROM erp.assets
-                WHERE deleted_at IS NULL AND ($1::text IS NULL OR name ILIKE $1 OR asset_number ILIKE $1)
-                  AND ($2::text IS NULL OR status = $2)
+                WHERE deleted_at IS NULL AND ($1::text IS NULL OR name ILIKE $1 OR asset_number ILIKE $1 OR category ILIKE $1)
+                  AND ($2::text IS NULL OR status = $2 OR ($2 = 'in_use' AND status = 'active'))
                   AND ($3::text IS NULL OR category = $3)
                 "),
             )
@@ -119,7 +123,16 @@ pub async fn list_assets(
             .bind(&category_filter)
             .fetch_one(&mut **txn)
             .await;
-            let total = count_result.unwrap_or(0);
+            let total = match count_result {
+                Ok(v) => v,
+                Err(e) => {
+                    // 计数失败不能当 0 条：那会让台账看起来「一条都没有」
+                    tracing::error!("统计资产总数失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "统计资产总数失败".to_string(),
+                    ));
+                }
+            };
             ApiResponse::success(
                 PaginatedResponse::new(assets, total, page, page_size),
                 "获取资产列表成功",
@@ -158,12 +171,15 @@ pub async fn create_asset(
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::AssetWrite).await {
         return e.0;
     }
-    if req.name.is_empty() {
+    // trim 后判空：此前 " " 能通过 is_empty，落库成空白名称/编号
+    let name = req.name.trim().to_string();
+    if name.is_empty() {
         return ApiResponse::from(TopemsError::ValidationFailed(
             "资产名称不能为空".to_string(),
         ));
     }
-    if req.asset_number.is_empty() {
+    let asset_number = req.asset_number.trim().to_string();
+    if asset_number.is_empty() {
         return ApiResponse::from(TopemsError::ValidationFailed(
             "资产编号不能为空".to_string(),
         ));
@@ -198,8 +214,8 @@ pub async fn create_asset(
         "),
     )
     .bind(id)
-    .bind(&req.asset_number)
-    .bind(&req.name)
+    .bind(&asset_number)
+    .bind(&name)
     .bind(&category)
     .bind(&req.brand)
     .bind(&req.model)
@@ -302,7 +318,7 @@ pub async fn get_asset(
         only_own_schema_query!("erp", "
         SELECT id, asset_number, name, category, brand, model, purchase_date, purchase_amount, location, responsible_id, CASE WHEN status = 'active' THEN 'in_use' ELSE status END AS status, created_at, updated_at,
                serial_number, manufacturer, rated_power, rated_voltage, rated_current, specifications, image_url, department
-        FROM erp.assets WHERE id = $1
+        FROM erp.assets WHERE id = $1 AND deleted_at IS NULL
         "),
     )
     .bind(id)
@@ -351,7 +367,7 @@ pub async fn update_asset(
     let existing = sqlx::query_as::<_, Asset>(
         only_own_schema_query!("erp", "SELECT id, asset_number, name, category, brand, model, purchase_date, purchase_amount, location, responsible_id, CASE WHEN status = 'active' THEN 'in_use' ELSE status END AS status, created_at, updated_at,
                   serial_number, manufacturer, rated_power, rated_voltage, rated_current, specifications, image_url, department
-           FROM erp.assets WHERE id = $1"),
+           FROM erp.assets WHERE id = $1 AND deleted_at IS NULL"),
     )
     .bind(id)
     .fetch_optional(&mut **txn)
@@ -364,7 +380,12 @@ pub async fn update_asset(
         Err(e) => return ApiResponse::from(TopemsError::internal("查询资产失败: {}", e)),
     };
     let request_data = serde_json::to_value(&req).ok();
-    let name = req.name.unwrap_or(existing.name);
+    // 名称不能被改成空白：create 已挡，update 之前只 unwrap_or，传 "" 会把名字清空
+    let name = match req.name.map(|v| v.trim().to_string()) {
+        Some(v) if v.is_empty() => return ApiResponse::bad_request("资产名称不能为空"),
+        Some(v) => v,
+        None => existing.name,
+    };
     let category = match req.category.as_deref() {
         None => existing.category.clone(),
         Some(raw) => match AssetCategory::from_db_str(raw) {
@@ -411,7 +432,9 @@ pub async fn update_asset(
         UPDATE erp.assets SET
             name = $2, category = $3, brand = $4, model = $5, purchase_date = $6, purchase_amount = $7, location = $8, responsible_id = $9, status = $10, updated_at = $11,
             serial_number = $12, manufacturer = $13, rated_power = $14, rated_voltage = $15, rated_current = $16, specifications = $17, image_url = $18, department = $19
-        WHERE id = $1 AND (tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid)
+        -- 租户隔离交给 RLS（与 delete 一致）。此前这里显式写 tenant_id = app.tenant_id，
+        -- 会让超管创建的 tenant_id IS NULL 公共资产永远更新不到，fetch_one 直接变 500。
+        WHERE id = $1 AND deleted_at IS NULL
         RETURNING id, asset_number, name, category, brand, model, purchase_date, purchase_amount, location, responsible_id, CASE WHEN status = 'active' THEN 'in_use' ELSE status END AS status, created_at, updated_at,
                   serial_number, manufacturer, rated_power, rated_voltage, rated_current, specifications, image_url, department
         "),
@@ -435,8 +458,17 @@ pub async fn update_asset(
     .bind(&specifications)
     .bind(&image_url)
     .bind(&department)
-    .fetch_one(&mut **txn)
+    .fetch_optional(&mut **txn)
     .await;
+    // fetch_one 会把「WHERE 没命中」变成 RowNotFound→500；改成 optional 后能把
+    // 「并发下已被软删」按 404 回，而不是让用户看到「资产更新失败」。
+    let result = match result {
+        Ok(Some(asset)) => Ok(asset),
+        Ok(None) => {
+            return ApiResponse::from(TopemsError::ResourceNotFound("资产不存在".to_string()));
+        }
+        Err(e) => Err(e),
+    };
     let (response, status_str, error_msg) = match &result {
         Ok(asset) => {
             if let Some(t) = guard.take() {
@@ -516,7 +548,7 @@ pub async fn delete_asset(
     }
     let result = sqlx::query(only_own_schema_query!(
         "erp",
-        "UPDATE erp.assets SET deleted_at = NOW() WHERE id = $1"
+        "UPDATE erp.assets SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL"
     ))
     .bind(id)
     .execute(&mut **txn)

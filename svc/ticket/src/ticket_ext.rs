@@ -303,7 +303,7 @@ pub async fn list_workflow_automation_rules(
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 pub struct WorkflowToggleRequest {
     is_active: bool,
 }
@@ -312,6 +312,7 @@ pub struct WorkflowToggleRequest {
     put,
     security(("BearerAuth" = ["ticket:ticket_ext:write"])),
     path = "/api/ticket/workflows/automation-rules/{id}/toggle",
+    request_body = WorkflowToggleRequest,
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -491,6 +492,7 @@ pub async fn list_workflow_transitions(
     security(("BearerAuth" = ["ticket:ticket_ext:write"])),
     path = "/workflows/{id}/transitions",
     tag = "TicketExt",
+    request_body(content = Object, description = "任意 JSON 请求体"),
     params(("id" = Uuid, Path, description = "")),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -513,7 +515,7 @@ pub async fn add_workflow_transition(
 
 // ==================== 状态流转 ====================
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 pub struct TransitionRequest {
     to_status: String,
     comment: Option<String>,
@@ -589,6 +591,7 @@ pub async fn get_ticket_transitions(
     post,
     security(("BearerAuth" = ["ticket:ticket_ext:write"])),
     path = "/api/ticket/tickets/{id}/transition",
+    request_body = TransitionRequest,
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -1014,6 +1017,7 @@ pub async fn list_tag_directory(
     security(("BearerAuth" = ["ticket:ticket_ext:write"])),
     path = "/ticket-tags",
     tag = "TicketExt",
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 400, description = "Bad Request"),
@@ -1100,6 +1104,7 @@ pub async fn get_tag(
     security(("BearerAuth" = ["ticket:ticket_ext:write"])),
     path = "/ticket-tags/{tag}",
     tag = "TicketExt",
+    request_body(content = Object, description = "任意 JSON 请求体"),
     params(("tag" = String, Path, description = "")),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1247,7 +1252,7 @@ pub(crate) async fn delete_tag(
 
 // ==================== 批量操作 ====================
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 pub struct BatchIdsRequest {
     ids: Vec<Uuid>,
     #[serde(default)]
@@ -1265,6 +1270,7 @@ pub struct BatchIdsRequest {
     #[serde(default)]
     tags: Option<Vec<String>>,
     #[serde(default)]
+    #[schema(value_type = Object)]
     fields: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
@@ -1276,6 +1282,7 @@ fn ids_param(req: &BatchIdsRequest) -> Vec<Uuid> {
     post,
     security(("BearerAuth" = ["ticket:ticket_ext:write"])),
     path = "/api/ticket/tickets/batch-update",
+    request_body = BatchIdsRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1387,7 +1394,16 @@ pub async fn batch_update_tickets(
         ));
         next += 1;
     }
-    let _ = next;
+    // 游标必须正好停在「3 + 实际 bind 的列数」上：早先的 bug 就是占位符数量与
+    // bind 数量对不齐（无条件 bind 了 status/priority），Postgres 直接报错。
+    debug_assert_eq!(
+        next - 3,
+        usize::from(req.status.is_some())
+            + usize::from(req.priority.is_some())
+            + usize::from(req.assignee_id.is_some())
+            + usize::from(normalized_tags.is_some()),
+        "批量更新占位符数量与 bind 参数数量不一致"
+    );
     let mut q = sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE ticket.core_tickets SET {} WHERE id = ANY($1) AND tenant_id = $2 AND deleted_at IS NULL",
         set
@@ -1426,6 +1442,7 @@ pub async fn batch_update_tickets(
     post,
     security(("BearerAuth" = ["ticket:ticket_ext:write"])),
     path = "/api/ticket/tickets/batch-assign",
+    request_body = BatchIdsRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1487,6 +1504,7 @@ pub async fn batch_assign_tickets(
     post,
     security(("BearerAuth" = ["ticket:ticket_ext:write"])),
     path = "/api/ticket/tickets/batch-close",
+    request_body = BatchIdsRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1544,6 +1562,7 @@ pub async fn batch_close_tickets(
     post,
     security(("BearerAuth" = ["ticket:ticket_ext:write"])),
     path = "/api/ticket/tickets/batch-delete",
+    request_body = BatchIdsRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1600,6 +1619,7 @@ pub async fn batch_delete_tickets(
     post,
     security(("BearerAuth" = ["ticket:ticket_ext:write"])),
     path = "/api/ticket/tickets/batch-escalate",
+    request_body = BatchIdsRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1665,12 +1685,12 @@ pub(crate) struct UploadAttachmentRequest {
     file_data: Option<String>, // base64 或纯文本（轻量内嵌存储）
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 pub struct BatchUploadRequest {
     attachments: Vec<UploadAttachmentRequest>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 pub struct BatchDeleteAttachmentsRequest {
     ids: Vec<Uuid>,
 }
@@ -2036,6 +2056,7 @@ pub(crate) async fn delete_attachment(
     post,
     security(("BearerAuth" = ["ticket:ticket_ext:write"])),
     path = "/api/ticket/tickets/{id}/attachments/batch",
+    request_body = BatchUploadRequest,
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -2107,6 +2128,7 @@ pub async fn batch_upload_attachments(
     post,
     security(("BearerAuth" = ["ticket:ticket_ext:write"])),
     path = "/api/ticket/tickets/{id}/attachments/batch-delete",
+    request_body = BatchDeleteAttachmentsRequest,
     params(
         ("id" = String, Path, description = "id")
     ),

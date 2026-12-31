@@ -92,6 +92,15 @@ use utoipa::OpenApi;
         crate::modules::graphql_admin_ops::graphql_ops_auto_approval_policy_put,
         crate::modules::graphql_admin_ops::graphql_security_config_put,
     ),
+    components(schemas(
+        crate::models::PinnedApp,
+        crate::models::UpdateUserSettings,
+        crate::models::QuickAccess,
+        crate::modules::help::guide::CreateGuideRequest,
+        crate::modules::help::guide::CreateLessonRequest,
+        crate::modules::help::faq::CreateFaqRequest,
+        crate::modules::help::faq::UpdateFaqRequest,
+    )),
     tags(
         (name = "Portal", description = "门户"),
         (name = "Dashboard", description = "仪表盘"),
