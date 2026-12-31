@@ -178,6 +178,22 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
   实测口径：改造后一轮巡检六台应为 `Accepted publickey`，`Accepted password` 归零。
 
 
+### 巡检口径两项校正（2026-12-31）
+
+- **130 段丢包不再等同于链路劣化**：`runner-nic-check.sh` 取的 `ReceivedDiscardedPackets` 是
+  RX 缓冲/驱动侧丢包；线缆劣化会先表现为**错包上涨 + `e1dexpress` 断链/100M 回落**，而不是丢包数。
+  WS04 实测：累计 248444 丢弃 / 191941285 单播收包 = **0.13%**，错包 26 小时仅 4 个，
+  `e1dexpress` 24 小时零事件；全天序列是「窗口突发」而非持续劣化（重启后 10 小时内 5.8k→44.6k/h，
+  随后连续 6 轮 0/h，第 19 小时再爆一次 22k/h）。故判定改为：**错包增量 ≥ `NIC_ERR_BAD`(50/h) 判异常**；
+  丢包需**连续两轮** ≥ `NIC_DISC_BAD`(5000/h，RX 缓冲溢出级) 才判异常，其余只记
+  「RX 缓冲丢包，非链路层」。原「易触发 lost communication」提示删除——0.13% 丢包由 TCP 重传兜住。
+- **命中率 <95% 不再直接判「应扩上限」**：只有命中率 <95% **且** 该台缓存占用
+  ≥ `SCCACHE_HIT_EXPAND_MIN_PCT`(90%) 才判扩容。WS10 实测（server 2026-12-30 12:46 起、26 小时）：
+  命中率 90.13%，其中 C/C++ 与 Assembler 均 **100%**、**Rust 84.77%**（714 次 miss 全在 Rust），
+  缓存只占 **35G/120G（29%）**，cache errors/timeouts 全 0。缺口是「单机 14 台 runner 共享一个 cache
+  的并发竞速 miss + Rust 单语言特性」，扩容无收益（该台 12-29 已 80G→120G）。现值按观察项记账，
+  真要提升应压并发/收敛 feature 组合，不改上限。
+
 ### 补充台账（2026-12-25 晚）
 
 | timer | 周期 | 脚本 | 职责 | 部署范围 |
