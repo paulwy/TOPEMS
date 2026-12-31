@@ -5154,7 +5154,8 @@ mod tests {
     fn test_resolve_report_company_parses_uuid_only() {
         assert!(resolve_report_company(None).unwrap().is_none());
         assert!(resolve_report_company(Some("  ")).unwrap().is_none());
-        let id = "00000000-0000-0000-0000-000000000001";
+        // 夹具用普通 UUID：棘轮按文件全文否决全零伪造哨兵，测试里也不许出现
+        let id = "5f0b4a3e-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
         assert_eq!(
             resolve_report_company(Some(id))
                 .unwrap()
