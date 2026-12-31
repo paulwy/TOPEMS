@@ -2440,7 +2440,7 @@ pub async fn get_tasks_handler(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "post /api/finance/finance-v60/schedule/{id}/run"), (status = 500, description = "服务内部错误")),
+    responses((status = 503, description = "调度执行器未接入：本端点不再伪造执行记录"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn execute_task_handler(
     State(state): State<AppState>,
@@ -2454,7 +2454,9 @@ pub async fn execute_task_handler(
     };
     let tenant_id = get_tenant_id_from_claims(&claims);
     match IntelligentScheduler::execute_task(&state.db, txn, tenant_id, id).await {
-        Ok(execution) => ApiResponse::success(execution, "任务执行成功"),
+        // 调度执行器尚未接入：走到这里说明 execute_task 的契约被改了。
+        // 不再对外宣称「任务执行成功」，也绝不写入 finance_v60_schedule_executions 行。
+        Ok(_) => ApiResponse::server_error("调度执行器未接入，未生成执行记录"),
         Err(e) => crate::shared::err_resp(e),
     }
 }
