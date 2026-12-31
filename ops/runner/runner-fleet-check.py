@@ -821,6 +821,62 @@ def check_checkout(env):
            "GitHub 侧近 %d 分钟 checkout 失败 %d 个（%s）" % (CO_WINDOW_MIN, total, detail)
 
 
+QUEUE_OLDEST_MIN = 90   # 最久一条排队 run 已等这么多分钟、且空闲 runner 为 0 → 判派发侧淤积
+QUEUE_DEEP = 40         # 排队条数达到这个量级时，即使还没超时也要在正文里点名
+
+
+def check_queue(env):
+    """GitHub 侧排队深度（2027-01-01 补：此前完全没有这个维度）。
+
+    为什么要有：fleet 巡检只看 unit / 适配器 / 宿主盘这些**本机侧**事实，30 台全忙、队列积压几十条时
+    它照样报「全部正常」；而当轮两个 PR 的 CI 都排队近 40 分钟才起来，从巡检报告里看不出来。
+
+    取三条事实：① 排队 run 条数与最久等待时长；② 本池在跑 / 空闲台数；③ 最老那条 run 里仍在
+    queued 的 job 的标签（直接回答「卡在哪个池」，避免按 runs-on 猜）。
+    判定：最久等待 >= QUEUE_OLDEST_MIN 且空闲 0 台 → 派发侧淤积。措辞上明确它**不是**宿主 unit
+    故障，避免被当成「又要重启 runner」。
+    返回 (problem 文本或 None, note 文本)。"""
+    if not env:
+        return None, "GitHub 侧队列检查跳过：无 token"
+    rs = _pull_runners(env)
+    if not rs:
+        return None, "GitHub 侧队列检查跳过：runners API 返回空"
+    idle_n = sum(1 for x in rs if not x.get("busy"))
+    busy_n = len(rs) - idle_n
+    q = _gh("repos/paulwy/TOPEMS/actions/runs?status=queued&per_page=100", env).get("workflow_runs", [])
+    n = len(q)
+    if not n:
+        return None, "GitHub 队列：0 条排队，本池在跑 %d / 空闲 %d 台" % (busy_n, idle_n)
+    ts = [r.get("created_at") for r in q if r.get("created_at")]
+    oldest = min(q, key=lambda r: r.get("created_at") or "9999")
+    waited = 0
+    if ts:
+        waited = int((datetime.datetime.now(datetime.timezone.utc) - _utc(min(ts))).total_seconds() / 60)
+    labs = ""
+    try:
+        jbs = _gh("repos/paulwy/TOPEMS/actions/runs/%d/jobs?per_page=100" % oldest["id"],
+                  env).get("jobs", [])
+        cnt = {}
+        for jb in jbs:
+            if jb.get("status") != "queued":
+                continue
+            key = ",".join(jb.get("labels") or []) or "-"
+            cnt[key] = cnt.get(key, 0) + 1
+        labs = " ".join("%s×%d" % kv for kv in sorted(cnt.items(), key=lambda x: -x[1])[:3])
+    except Exception:
+        labs = ""
+    head = ("GitHub 队列：排队 %d 条，本池在跑 %d / 空闲 %d 台，最久一条已等 %d 分钟（%s · %s）"
+            % (n, busy_n, idle_n, waited, oldest.get("name") or "?", oldest.get("head_branch") or "-"))
+    if labs:
+        head += "，该 run 内仍在排队的 job 标签 %s" % labs
+    if waited >= QUEUE_OLDEST_MIN and idle_n == 0:
+        return ("GitHub 侧队列淤积：排队 %d 条、最久已等 %d 分钟（阈值 %d 分钟）、空闲 runner 0 台%s"
+                " —— 派发侧排队（长跑 job 占满池子或该标签无匹配宿主），不是宿主 unit/适配器故障，"
+                "别按「重启 runner」处理" % (n, waited, QUEUE_OLDEST_MIN,
+                                            ("；卡在 %s" % labs) if labs else "")), head
+    return None, head
+
+
 # 正在做 WSL vhdx compact 的宿主：只登记 lock 文件路径，SSH 目标地址运行时按宿主名解析，
 # 不再硬编码 100 段（#2600 CR：130 段 DHCP 漂移后写死地址会让守卫连不上、except 吞掉恒 None）。
 COMPACT_LOCK = {"WS07": r"C:\ProgramData\RunnerMonitor\compact.lock"}
@@ -1395,6 +1451,11 @@ def main():
     notes.append(ck_note)
     if ck_msg:
         problems.append(ck_msg)
+
+    q_msg, q_note = check_queue(_gh_env())
+    notes.append(q_note)
+    if q_msg:
+        problems.append(q_msg)
 
     try:
         from runner_hw_report import hw_report
