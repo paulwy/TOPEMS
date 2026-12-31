@@ -25,8 +25,16 @@ fn wms_optimize_strategy_is_validated_and_recorded() {
         WMS_SLOTTING.contains("不支持的优化策略"),
         "wms 库位优化缺少 strategy 白名单校验"
     );
+    // 白名单断言按「去空白与分隔符」归一化后匹配：`"frequency" | "abc" | "affinity"`
+    // （matches! 内联写法）与 `["frequency", "abc", "affinity"]`（常量数组写法）都应被认。
+    // 只要三个策略字面量仍在、顺序未变，就说明白名单没被削弱；这样断言钉的是「白名单内容」，
+    // 而不是某种书写形态，避免正常重构（如抽成 OPTIMIZE_STRATEGIES 常量）把门禁误判成回退。
+    let wms_strategies_normalized: String = WMS_SLOTTING
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '|' && *c != ',')
+        .collect();
     assert!(
-        WMS_SLOTTING.contains(r#""frequency" | "abc" | "affinity""#),
+        wms_strategies_normalized.contains(r#""frequency""abc""affinity""#),
         "wms 库位优化的策略白名单被改动或删除"
     );
     // 策略必须落进建议的 reason（rule_type:strategy），并有对应绑定占位
