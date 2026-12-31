@@ -5385,3 +5385,10 @@ backfilled_legacy_versions:
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅一条 ALTER TABLE ... DROP CONSTRAINT IF EXISTS（删约束副本，主键仍在）。回滚：database/rollback/20261226111605_ai_settings_drop_redundant_unique.rollback.sql 以 ADD CONSTRAINT UNIQUE 重建同名约束（先判 pg_constraint，幂等）；dev 上已做 删→回滚→再删→再回滚 往返验证，约束数 1→0→1→1。"
     note: "出处：docs/ops/data-layer-hardening-window-2026-12-22.md 收窗核对 duplicate_index_groups 实测 7（期望 ≤6），逐一定位后该组为真正完全重复（PK 与 UNIQUE 同列）。同时修正核对脚本口径：同列但 WHERE 谓词不同、opclass/collation 不同、ASC-DESC 次序（indoption）不同的索引不再计入重复，无效索引改由 invalid_indexes 单列（erp.asset_transfers 的 pending 索引、text_pattern_ops 前缀索引均属此类，必须保留）。顺序依赖：该唯一约束由 20261007000005_align_missing_constraints_selfheal.sql 补建，本迁移更晚，正常顺序重放不会建回；若有人重置/手工重跑那条 selfheal，需按本文件重放一次。fixtures/full_schema_contract.sql 已同步移除该约束，避免新库 schema 自检出现假差量。"
 
+  - version: "20261231020000"
+    file: "database/migrations/20261231020000_mes_oee_ratio_backfill.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261209120000）。纯数据换算迁移，无结构变更；生产应用前建议先跑同一判据的 SELECT 估算命中行数（见 effect 中判据）。"
+    effect: "把 mes.equipment_oee 的历史「0-100 百分比」存量换算成「0-1 比率」，配合 #2563 的读写口径统一（写 0-1、读 ×100）：availability / performance / quality_rate / oee 四列在现网是 double precision，旧实现按百分比写入并原样落库，若不回填会被新的读路径再乘 100 放大 100 倍。判据只认 > 1 的值（比率定义域 [0,1]，>1 必然是按百分比写入的存量），逐列 UPDATE 除以 100；处于 (0,1] 的歧义行不改，只 RAISE NOTICE 报条数交人工确认口径。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 4 条逐列 UPDATE ... WHERE 列 > 1（换算百分比存量，换算后值必然 <=1，重放不再命中，幂等），以及 1 条只读 count 用于报告歧义区行数。回滚 database/rollback/20261231020000_mes_oee_ratio_backfill.rollback.sql 把 >0 且 <=1 的行乘回 100，脚本头部写明两个前置确认（回填后无 0-1 口径新写入、歧义行未被人工处理），否则混合口径时不得执行。"
+    note: "出处 #2563 的 AI review 阻断项：三率口径由 0-100 改 0-1 但未回填历史数据，且 PR 内注释与现网列类型（double precision）相反。本迁移按该 review 的建议单独出 PR（迁移豁免），#2563 只负责代码口径与注释。"
