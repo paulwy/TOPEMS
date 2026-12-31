@@ -5,6 +5,7 @@ use axum::{
 };
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
+use sqlx::types::Decimal;
 use sqlx::types::Uuid;
 
 use topems_shared_auth::auth::Claims;
@@ -45,7 +46,7 @@ pub fn create_routes() -> Router<AppState> {
         )
 }
 
-/// 设备效率详情用的紧凑行：`quality_rate` 是 numeric(18,4)，SQL 里已转 double precision。
+/// 设备效率详情用的紧凑行：`quality_rate` 列是 `numeric(18,4)`，按 `Decimal` 读；其余三率仍是 `double precision`。
 #[derive(sqlx::FromRow)]
 struct OeeCompactRow {
     id: Uuid,
@@ -53,7 +54,7 @@ struct OeeCompactRow {
     record_date: DateTime<Utc>,
     availability: Option<f64>,
     performance: Option<f64>,
-    quality_rate: Option<f64>,
+    quality_rate: Option<Decimal>,
     oee: Option<f64>,
 }
 
@@ -106,12 +107,12 @@ async fn stub_efficiency_detail(
     };
 
     // quality_rate 在 20261221205000_data_layer_hardening_tx.sql 里被改成 numeric(18,4)，
-    // 原实现用 Row::get::<Option<f64>> 解码，类型不匹配时直接 panic；这里显式转 double precision。
+    // 原实现用 Row::get::<Option<f64>> 解码，类型不匹配时直接 panic；这里按列类型读 Decimal。
     let rows = sqlx::query_as::<_, OeeCompactRow>(
         r#"SELECT id, equipment_id, record_date,
                   availability::double precision AS availability,
                   performance::double precision AS performance,
-                  quality_rate::double precision AS quality_rate,
+                  quality_rate,
                   oee::double precision AS oee
            FROM mes.equipment_oee
            WHERE equipment_id = $1
@@ -136,7 +137,7 @@ async fn stub_efficiency_detail(
                         "record_date": r.record_date,
                         "availability_rate": r.availability.unwrap_or(0.0) * 100.0,
                         "performance_rate": r.performance.unwrap_or(0.0) * 100.0,
-                        "quality_rate": r.quality_rate.unwrap_or(0.0) * 100.0,
+                        "quality_rate": ratio_pct(r.quality_rate.unwrap_or_default()),
                         "oee_value": r.oee.unwrap_or(0.0) * 100.0,
                     })
                 })
@@ -283,6 +284,16 @@ fn ensure_non_negative(field: &str, value: f64) -> Result<f64, String> {
     Ok(value)
 }
 
+/// 库内比率（0–1）转对外百分比（0–100）。
+///
+/// `quality_rate` 列自 `20261221205000_data_layer_hardening_tx.sql` 起是 `numeric(18,4)`，
+/// 因此按 `Decimal` 读（不再 `::double precision` / f64 解码，符合
+/// `docs/developer/standards/money-type-convention.md` §2「列类型优先」）；换算也留在
+/// Decimal 域，最后一步才转 f64 交给 DTO。
+fn ratio_pct(value: Decimal) -> f64 {
+    f64::try_from(value * Decimal::from(100)).unwrap_or(0.0)
+}
+
 /// 计算可用率 / 性能 / 质量 / OEE。
 ///
 /// **三率一律以 0–1 比率返回并落库**：`availability`、`performance`、`oee` 列在
@@ -291,11 +302,14 @@ fn ensure_non_negative(field: &str, value: f64) -> Result<f64, String> {
 /// 对外响应统一乘 100 转百分比。原实现返回百分比（0–100）再落库，读路径又乘 100，
 /// 同一字段在列表里会放大 100 倍，效率分析的分级阈值（0.85 / 0.75 / 0.60）则永远判为 excellent。
 ///
-/// **存量数据必须回填，本 PR 不负责**：现网这四列是 `double precision`（初始化脚本是
-/// `CREATE TABLE IF NOT EXISTS`，对已存在的表不生效，列类型不会被改成 `numeric(5,4)`），
-/// 旧实现按百分比写入并原样落库，因此历史行仍是 0–100。回填单独走迁移
-/// `20261231020000_mes_oee_ratio_backfill.sql`（判据：只换算 > 1 的行，(0,1] 歧义区
-/// 只报不改），本 PR 只统一代码口径。
+/// **存量数据必须回填，本 PR 不负责**：现网列类型并不统一——`availability`、`performance`、
+/// `oee` 至今仍是 `double precision`（初始化脚本是 `CREATE TABLE IF NOT EXISTS`，对已存在
+/// 的表不生效，不会把列改成 `numeric(5,4)`），而 `quality_rate` 自
+/// `20261221205000_data_layer_hardening_tx.sql` 起已被改成 `numeric(18,4)`；
+/// `fixtures/full_schema_contract.sql` 是迁移前快照，不能当现网依据。旧实现按百分比写入并
+/// 原样落库，因此历史行仍是 0–100。回填单独走迁移
+/// `20261231020000_mes_oee_ratio_backfill.sql`（判据：只换算 > 1 的行，(0,1] 歧义区只报不改；
+/// `quality_rate` 按 `numeric(18,4)` 的 4 位小数舍入），本 PR 只统一代码口径。
 fn calculate_oee(
     planned_time: f64,
     run_time: f64,
@@ -340,7 +354,7 @@ struct OeeRecordRow {
     defective_output: Option<f64>,
     availability: Option<f64>,
     performance: Option<f64>,
-    quality_rate: Option<f64>,
+    quality_rate: Option<Decimal>,
     oee: Option<f64>,
     shift: Option<String>,
     operator: Option<String>,
@@ -369,7 +383,7 @@ impl OeeRecordRow {
             reject_count: self.defective_output.unwrap_or(0.0),
             availability: self.availability.unwrap_or(0.0) * 100.0,
             performance: self.performance.unwrap_or(0.0) * 100.0,
-            quality: self.quality_rate.unwrap_or(0.0) * 100.0,
+            quality: ratio_pct(self.quality_rate.unwrap_or_default()),
             oee: self.oee.unwrap_or(0.0) * 100.0,
             shift: self.shift,
             operator: self.operator,
@@ -386,7 +400,7 @@ const OEE_SELECT_COLUMNS: &str = r#"
     oee.planned_production_time, oee.actual_run_time, oee.downtime,
     oee.ideal_cycle_time, oee.actual_output, oee.good_output, oee.defective_output,
     oee.availability, oee.performance,
-    oee.quality_rate::double precision AS quality_rate,
+    oee.quality_rate,
     oee.oee::double precision AS oee,
     oee.shift, oee.operator, oee.notes, oee.created_at, oee.updated_at,
     e.equipment_name AS equipment_name, e.equipment_code AS equipment_code
@@ -524,7 +538,7 @@ pub async fn list_oee_records(
 }
 
 /// INSERT / UPDATE 的 RETURNING 行（不含设备名，需另行回查）。
-/// `quality_rate` 是 numeric(18,4)，必须显式转 double precision 才能解成 f64。
+/// `quality_rate` 是 `numeric(18,4)`，按 `Decimal` 读；其余三率仍是 `double precision`。
 #[derive(sqlx::FromRow)]
 struct OeeWriteRow {
     id: Uuid,
@@ -539,7 +553,7 @@ struct OeeWriteRow {
     defective_output: Option<f64>,
     availability: Option<f64>,
     performance: Option<f64>,
-    quality_rate: Option<f64>,
+    quality_rate: Option<Decimal>,
     oee: Option<f64>,
     shift: Option<String>,
     operator: Option<String>,
@@ -553,7 +567,7 @@ const OEE_WRITE_RETURNING: &str = r#"
     planned_production_time, actual_run_time, downtime,
     ideal_cycle_time, actual_output, good_output, defective_output,
     availability, performance,
-    quality_rate::double precision AS quality_rate,
+    quality_rate,
     oee::double precision AS oee,
     shift, operator, notes, created_at, updated_at
 "#;
@@ -579,7 +593,7 @@ impl OeeWriteRow {
             reject_count: self.defective_output.unwrap_or(0.0),
             availability: self.availability.unwrap_or(0.0) * 100.0,
             performance: self.performance.unwrap_or(0.0) * 100.0,
-            quality: self.quality_rate.unwrap_or(0.0) * 100.0,
+            quality: ratio_pct(self.quality_rate.unwrap_or_default()),
             oee: self.oee.unwrap_or(0.0) * 100.0,
             shift: self.shift,
             operator: self.operator,
@@ -861,7 +875,7 @@ struct OeeExistingRow {
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["mes:update"])),
+    security(("BearerAuth" = ["mes:write"])),
     path = "/api/mes/equipment-oee/{id}",
     tag = "mes",
     params(
@@ -1139,7 +1153,7 @@ struct OeeOverallRow {
     total_records: i64,
     avg_availability: f64,
     avg_performance: f64,
-    avg_quality_rate: f64,
+    avg_quality_rate: Decimal,
     avg_oee: f64,
 }
 
@@ -1148,7 +1162,7 @@ struct OeeTrendRow {
     date: NaiveDate,
     availability: f64,
     performance: f64,
-    quality: f64,
+    quality: Decimal,
     oee: f64,
 }
 
@@ -1159,7 +1173,7 @@ struct OeeByEquipmentRow {
     equipment_code: String,
     availability: f64,
     performance: f64,
-    quality_rate: f64,
+    quality_rate: Decimal,
     oee: f64,
 }
 
@@ -1233,7 +1247,7 @@ pub async fn get_oee_statistics(
             COUNT(oee.id) AS total_records,
             COALESCE(AVG(oee.availability), 0) AS avg_availability,
             COALESCE(AVG(oee.performance), 0) AS avg_performance,
-            COALESCE(AVG(oee.quality_rate::double precision), 0) AS avg_quality_rate,
+            COALESCE(AVG(oee.quality_rate), 0) AS avg_quality_rate,
             COALESCE(AVG(oee.oee), 0) AS avg_oee
         FROM mes.equipment_oee oee
         WHERE oee.tenant_id = $1::uuid
@@ -1265,7 +1279,7 @@ pub async fn get_oee_statistics(
             DATE(oee.record_date) AS date,
             COALESCE(AVG(oee.availability), 0) AS availability,
             COALESCE(AVG(oee.performance), 0) AS performance,
-            COALESCE(AVG(oee.quality_rate::double precision), 0) AS quality,
+            COALESCE(AVG(oee.quality_rate), 0) AS quality,
             COALESCE(AVG(oee.oee), 0) AS oee
         FROM mes.equipment_oee oee
         WHERE oee.tenant_id = $1::uuid
@@ -1292,7 +1306,7 @@ pub async fn get_oee_statistics(
                 date: r.date.to_string(),
                 availability: r.availability * 100.0,
                 performance: r.performance * 100.0,
-                quality: r.quality * 100.0,
+                quality: ratio_pct(r.quality),
                 oee: r.oee * 100.0,
             })
             .collect(),
@@ -1311,7 +1325,7 @@ pub async fn get_oee_statistics(
             e.equipment_code AS equipment_code,
             COALESCE(AVG(oee.availability), 0) AS availability,
             COALESCE(AVG(oee.performance), 0) AS performance,
-            COALESCE(AVG(oee.quality_rate::double precision), 0) AS quality_rate,
+            COALESCE(AVG(oee.quality_rate), 0) AS quality_rate,
             COALESCE(AVG(oee.oee), 0) AS oee
         FROM mes.equipment e
         LEFT JOIN mes.equipment_oee oee ON e.id = oee.equipment_id
@@ -1341,7 +1355,7 @@ pub async fn get_oee_statistics(
                 equipment_code: r.equipment_code,
                 availability: r.availability * 100.0,
                 performance: r.performance * 100.0,
-                quality: r.quality_rate * 100.0,
+                quality: ratio_pct(r.quality_rate),
                 oee: r.oee * 100.0,
             })
             .collect(),
@@ -1356,7 +1370,7 @@ pub async fn get_oee_statistics(
             total_records: overall.total_records,
             avg_availability: overall.avg_availability * 100.0,
             avg_performance: overall.avg_performance * 100.0,
-            avg_quality: overall.avg_quality_rate * 100.0,
+            avg_quality: ratio_pct(overall.avg_quality_rate),
             avg_oee: overall.avg_oee * 100.0,
             trend,
             by_equipment,
@@ -1374,7 +1388,7 @@ struct OeeEfficiencyRow {
     oee: f64,
     availability: f64,
     performance: f64,
-    quality_rate: f64,
+    quality_rate: Decimal,
     rank: i32,
 }
 
@@ -1449,7 +1463,7 @@ pub async fn get_equipment_efficiency_analysis(
                 COALESCE(AVG(oee.oee), 0) AS oee,
                 COALESCE(AVG(oee.availability), 0) AS availability,
                 COALESCE(AVG(oee.performance), 0) AS performance,
-                COALESCE(AVG(oee.quality_rate::double precision), 0) AS quality_rate
+                COALESCE(AVG(oee.quality_rate), 0) AS quality_rate
             FROM mes.equipment e
             LEFT JOIN mes.equipment_oee oee ON e.id = oee.equipment_id
               AND oee.deleted_at IS NULL
@@ -1538,7 +1552,7 @@ pub async fn get_equipment_efficiency_analysis(
         oee: oee_ratio * 100.0,
         availability: row.availability * 100.0,
         performance: row.performance * 100.0,
-        quality_rate: row.quality_rate * 100.0,
+        quality_rate: ratio_pct(row.quality_rate),
         rank: row.rank,
         trend,
         status,
