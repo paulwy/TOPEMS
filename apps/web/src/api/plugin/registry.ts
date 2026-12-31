@@ -159,27 +159,145 @@ runtimeAxios.interceptors.request.use((config) => {
   if (token && !config.headers['Authorization']) {
     config.headers['Authorization'] = `Bearer ${token}`;
   }
-  const tenantId = localStorage.getItem('tenant_id');
+  const tenantId = localStorage.getItem('current_tenant_id') || localStorage.getItem('tenant_id');
   if (tenantId && !config.headers['X-Tenant-ID']) {
     config.headers['X-Tenant-ID'] = tenantId;
   }
   return config;
 });
 
+const HEALTH_PATH_OVERRIDES: Record<string, string> = {
+  // BI 的 /health 会被业务路由当作 Unknown module: health；详细健康端点由 analytics 提供。
+  bi: '/health/detailed',
+};
+
+const UNKNOWN_PROBE_THRESHOLD = 2;
+const UNKNOWN_PROBE_COOLDOWN_MS = 5 * 60 * 1000;
+
+const healthProbeState = {
+  consecutiveUnknownRounds: 0,
+  disabledUntil: 0,
+};
+
+export const resetPluginHealthProbeStateForTest = (): void => {
+  healthProbeState.consecutiveUnknownRounds = 0;
+  healthProbeState.disabledUntil = 0;
+};
+
+const getPluginHealthUrl = (code: string): string =>
+  `/api/${code}${HEALTH_PATH_OVERRIDES[code] ?? '/health'}`;
+
+interface ParsedPluginHealth {
+  healthy: boolean;
+  status?: string;
+  unknown?: boolean;
+}
+
+const isHtmlResponse = (payload: unknown, contentType: string): boolean => {
+  const normalizedContentType = contentType.toLowerCase();
+  if (normalizedContentType.includes('text/html')) return true;
+  return typeof payload === 'string' && payload.trimStart().startsWith('<');
+};
+
+const parsePluginHealthResponse = (payload: unknown, contentType: string): ParsedPluginHealth => {
+  if (isHtmlResponse(payload, contentType)) {
+    return { healthy: false, unknown: true };
+  }
+
+  let body: unknown = payload;
+  if (typeof payload === 'string') {
+    const trimmed = payload.trim();
+    if (!trimmed) {
+      return { healthy: false, unknown: true };
+    }
+    try {
+      body = JSON.parse(trimmed);
+    } catch {
+      // text/plain 健康端点（如 Mobile Service OK）直接以非空文本表示存活。
+      return { healthy: true, status: 'running' };
+    }
+  }
+
+  if (!body || typeof body !== 'object') {
+    return { healthy: false, unknown: true };
+  }
+
+  const envelope = body as {
+    success?: boolean;
+    status?: string;
+    message?: string;
+    data?: unknown;
+  };
+  if (envelope.success === false) {
+    const data = envelope.data as { status?: string } | null | undefined;
+    return {
+      healthy: false,
+      status: data?.status || envelope.status || 'unhealthy',
+    };
+  }
+
+  const data = envelope.data;
+  const dataStatus =
+    typeof data === 'object' && data !== null && 'status' in data
+      ? String((data as { status?: unknown }).status ?? '')
+      : typeof data === 'string'
+        ? data
+        : '';
+  const status = dataStatus || envelope.status || (envelope.message ? 'running' : undefined);
+
+  if (status && /^(unhealthy|degraded|down|error|failed)$/i.test(status)) {
+    return { healthy: false, status };
+  }
+
+  return { healthy: true, status: status || 'running' };
+};
+
+const buildFallbackPluginInfo = (code: string): PluginRuntimeInfo | null => {
+  const config = getPluginRegistry()[code];
+  if (!config) return null;
+
+  const suiteCode = PLUGIN_SUITE_MAP[code];
+  const suite = getSuites().find((item) => item.code === suiteCode);
+
+  return {
+    code,
+    name: config.name,
+    version: 'unknown',
+    description: suite?.description ?? '',
+    author: 'topems',
+    category: suite?.category ?? 'platform',
+    plugin_type: 'runtime',
+    permissions: [],
+  };
+};
+
 const fetchPluginInfo = async (code: string): Promise<PluginRuntimeInfo | null> => {
   const config = getPluginRegistry()[code];
   if (!config) return null;
 
   try {
-    const response = await runtimeAxios.get(`/plugin-health/${code}/api/plugins/info`);
-    if (response.data?.data) {
-      return response.data.data;
+    const response = await runtimeAxios.get(`/api/${code}/plugins/info`, {
+      validateStatus: (status) => status < 500,
+    });
+    const contentType = String(response.headers?.['content-type'] ?? '');
+    if (response.status === 200 && !isHtmlResponse(response.data, contentType)) {
+      const payload = response.data as
+        { data?: PluginRuntimeInfo } | PluginRuntimeInfo | null | undefined;
+      const info =
+        payload && typeof payload === 'object' && 'data' in payload && payload.data
+          ? payload.data
+          : (payload as PluginRuntimeInfo | null | undefined);
+      if (info?.code) return info;
     }
-    return null;
   } catch (error: unknown) {
-    apiLogger.warn(`Failed to fetch plugin info for ${code}:`, error);
-    return null;
+    const axiosError = error as { response?: { status?: number } };
+    if (axiosError.response?.status !== 404) {
+      apiLogger.warn(`Failed to fetch plugin info for ${code}:`, error);
+    }
   }
+
+  // 多数业务模块尚未挂载 /plugins/info；管理页仍需展示静态注册表中的模块行。
+  return buildFallbackPluginInfo(code);
 };
 
 export const fetchAllPluginInfo = async (): Promise<PluginRuntimeInfo[]> => {
@@ -203,47 +321,44 @@ const checkPluginHealth = async (
 
   const startTime = Date.now();
   try {
-    const response = await runtimeAxios.get(`/plugin-health/${code}/api/plugins/health`);
+    // 生产边缘只转发 /api/*；根级 /plugin-health/* 会落到 SPA fallback 并返回 HTML。
+    // 各模块标准 /api/{code}/health 已在生产可达，插件专属 /plugins/health 仅部分服务挂载。
+    const response = await runtimeAxios.get(getPluginHealthUrl(code));
     const latency = Date.now() - startTime;
-    const payload = response.data as unknown;
-    // 网关未把 /plugin-health 转发到后端时，SPA 兜底会返回 index.html（HTTP 200 + text/html）。
-    // 这种情况既不是健康数据，也不代表模块故障——是探活链路没打通。判为「未知」并打上 unknown 标记，
-    // 由 checkAllPluginsHealth 剔除，前端因此不渲染状态点；若判 healthy 会继续骗人，判 unhealthy 会让
-    // 管理页把所有模块同时刷成红色（2026-12-11 生产实测：20 个模块全部落这条分支）。
-    if (!payload || typeof payload !== 'object') {
-      apiLogger.warn(
-        `Plugin health for ${code} returned non-JSON payload (probe path not wired), treat as unknown`
-      );
-      return { healthy: false, latency, unknown: true };
-    }
-    const envelope = payload as { data?: { status?: string }; status?: string };
-    if (envelope.data?.status) {
-      return { healthy: true, status: envelope.data.status, latency };
-    }
-    if (envelope.status) {
-      return { healthy: true, status: envelope.status, latency };
-    }
-    return { healthy: true, status: 'running', latency };
+    const contentType = String(response.headers?.['content-type'] ?? '');
+    const parsed = parsePluginHealthResponse(response.data, contentType);
+    return { ...parsed, latency };
   } catch (error: unknown) {
+    const latency = Date.now() - startTime;
     const axiosError = error as { code?: string; response?: { status?: number } };
     if (axiosError.code === 'ECONNREFUSED' || axiosError.code === 'ENOTFOUND') {
-      return { healthy: false };
+      return { healthy: false, latency };
     }
-    if (axiosError.response?.status === 404) {
-      try {
-        const latency = Date.now() - startTime;
-        return { healthy: true, status: 'running', latency };
-      } catch {
-        return { healthy: false };
-      }
+    const status = axiosError.response?.status;
+    if (status === 401 || status === 403 || status === 404) {
+      // 鉴权/路由未接通时无法判定模块健康，按 unknown 处理，避免误报红色故障。
+      return { healthy: false, latency, unknown: true };
     }
-    return { healthy: false };
+    return { healthy: false, latency };
   }
 };
 
-export const checkAllPluginsHealth = async (): Promise<
-  Record<string, { healthy: boolean; status?: string; latency?: number }>
-> => {
+export type PluginHealthMap = Record<
+  string,
+  { healthy: boolean; status?: string; latency?: number }
+>;
+
+export interface CheckAllPluginsHealthOptions {
+  force?: boolean;
+}
+
+export const checkAllPluginsHealth = async (
+  options: CheckAllPluginsHealthOptions = {}
+): Promise<PluginHealthMap> => {
+  if (!options.force && Date.now() < healthProbeState.disabledUntil) {
+    return {};
+  }
+
   const results = await Promise.allSettled(
     Object.keys(getPluginRegistry()).map(async (code) => {
       const health = await checkPluginHealth(code);
@@ -251,18 +366,49 @@ export const checkAllPluginsHealth = async (): Promise<
     })
   );
 
-  const healthMap: Record<string, { healthy: boolean; status?: string; latency?: number }> = {};
+  const healthMap: PluginHealthMap = {};
+  let unknownCount = 0;
+  let knownCount = 0;
+
   results.forEach((r) => {
-    if (r.status === 'fulfilled') {
-      // unknown 项（探活链路未打通）不写入 map，前端拿不到值就不渲染状态点，
-      // 避免把「无法判定」显示成红色故障。
-      if (r.value.unknown) return;
-      healthMap[r.value.code] = {
-        healthy: r.value.healthy,
-        status: r.value.status,
-        latency: r.value.latency,
-      };
+    if (r.status !== 'fulfilled') {
+      unknownCount += 1;
+      return;
     }
+
+    // unknown 项（探活链路未打通）不写入 map，前端拿不到值就不渲染状态点，
+    // 避免把「无法判定」显示成红色故障。
+    if (r.value.unknown) {
+      unknownCount += 1;
+      return;
+    }
+
+    knownCount += 1;
+    healthMap[r.value.code] = {
+      healthy: r.value.healthy,
+      status: r.value.status,
+      latency: r.value.latency,
+    };
   });
+
+  if (unknownCount > 0 && knownCount === 0) {
+    healthProbeState.consecutiveUnknownRounds += 1;
+    if (healthProbeState.consecutiveUnknownRounds >= UNKNOWN_PROBE_THRESHOLD) {
+      healthProbeState.disabledUntil = Date.now() + UNKNOWN_PROBE_COOLDOWN_MS;
+      apiLogger.warn(
+        `Plugin health probes are unavailable for ${unknownCount} modules; ` +
+          `skipping probes for ${Math.round(UNKNOWN_PROBE_COOLDOWN_MS / 60000)} minutes.`
+      );
+    } else {
+      apiLogger.warn(
+        `Plugin health probes returned HTML or unsupported responses for ${unknownCount} modules; ` +
+          'will retry on the next polling round.'
+      );
+    }
+  } else if (knownCount > 0) {
+    healthProbeState.consecutiveUnknownRounds = 0;
+    healthProbeState.disabledUntil = 0;
+  }
+
   return healthMap;
 };

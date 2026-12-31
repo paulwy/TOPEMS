@@ -681,7 +681,7 @@ pub async fn get_batch_statistics(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/batches/expiring-soon",
+    path = "/api/wms/batches/expiring-soon",
     tag = "batch",
     operation_id = "get_expiring_soon",
     responses(
@@ -753,7 +753,7 @@ pub async fn get_expiring_soon(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/batches/expired",
+    path = "/api/wms/batches/expired",
     tag = "batch",
     operation_id = "get_expired",
     responses(
@@ -818,7 +818,7 @@ pub async fn get_expired(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:write"])),
-    path = "/batches/{id}/adjust-quantity",
+    path = "/api/wms/batches/{id}/adjust-quantity",
     tag = "batch",
     operation_id = "adjust_quantity",
     responses(
@@ -909,7 +909,7 @@ pub async fn adjust_quantity(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:transfer:write"])),
-    path = "/batches/{id}/transfer-location",
+    path = "/api/wms/batches/{id}/transfer-location",
     tag = "batch",
     operation_id = "transfer_location",
     responses(

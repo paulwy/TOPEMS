@@ -191,7 +191,7 @@ fn format_period(date: NaiveDate, group_by: &str) -> String {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/analytics/inventory-turnover",
+    path = "/api/wms/analytics/inventory-turnover",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -387,7 +387,7 @@ fn round_money(value: rust_decimal::Decimal) -> rust_decimal::Decimal {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/analytics/order-fulfillment",
+    path = "/api/wms/analytics/order-fulfillment",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -834,7 +834,7 @@ pub struct AbcAnalysisResponse {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/analytics/abc-analysis",
+    path = "/api/wms/analytics/abc-analysis",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1016,7 +1016,7 @@ pub struct AgeParetoResponse {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/analytics/age-pareto",
+    path = "/api/wms/analytics/age-pareto",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1163,7 +1163,7 @@ pub struct LocationUtilizationResponse {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/analytics/location-utilization",
+    path = "/api/wms/analytics/location-utilization",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1494,7 +1494,7 @@ pub struct DailyTrendItem {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/analytics/inventory-distribution",
+    path = "/api/wms/analytics/inventory-distribution",
     tag = "WMS Analytics",
     responses(
         (status = 200, description = "库存分布数据", body = ApiResponse<Vec<InventoryDistributionItem>>),
@@ -1569,7 +1569,7 @@ pub async fn get_inventory_distribution(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/analytics/inventory-types",
+    path = "/api/wms/analytics/inventory-types",
     tag = "WMS Analytics",
     responses(
         (status = 200, description = "库存类型分布", body = ApiResponse<Vec<InventoryTypeItem>>),
@@ -1658,7 +1658,7 @@ pub async fn get_inventory_types(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/analytics/daily-trend",
+    path = "/api/wms/analytics/daily-trend",
     tag = "WMS Analytics",
     responses(
         (status = 200, description = "每日出入库趋势", body = ApiResponse<Vec<DailyTrendItem>>),
