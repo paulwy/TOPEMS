@@ -703,6 +703,7 @@ Monaco, Consolas, monospace`，与 `redesign-tokens.css` 存量值一致），�
 --leading-normal: var(--line-height-normal);
 --leading-relaxed: var(--line-height-relaxed);
 --leading-reading: var(--line-height-reading);
+--leading-compact: var(--line-height-compact);
 ```
 
 | 名字 | 比例（`--leading-*` ≡ `--line-height-*`） | 典型用途 |
@@ -713,6 +714,7 @@ Monaco, Consolas, monospace`，与 `redesign-tokens.css` 存量值一致），�
 | normal | 1.5 | 正文默认 |
 | relaxed | 1.65 | 长段说明、卡片描述 |
 | reading | 1.8 | 长文阅读区（`pre-wrap` 的通知详情、AI 文档分析、插件介绍、Markdown 预览） |
+| compact | 1.4 | 正文多行截断与单行附注（与下方 `subheading` 同值、不同语义；第 46 轮补入） |
 
 尺寸型 `--line-height-xs / sm / base / lg / xl / 2xl / 3xl`（1 / 1.25 / 1.5 / 1.75 / 1.75 / 2 / 2.25 **rem**）
 是**绝对行高**，与上面的比例档用途不同，不受影响。
@@ -740,11 +742,11 @@ Monaco, Consolas, monospace`，与 `redesign-tokens.css` 存量值一致），�
 
 | 常量键 | 值 | 用在哪 |
 | --- | --- | --- |
-| `none` / `tight` / `snug` / `normal` / `relaxed` / `reading` | 1 / 1.2 / 1.35 / 1.5 / 1.65 / 1.8 | `typography.lineHeight` 六档（→ `--line-height-*`）；`h1` 用 `tight`，`h5..overline` 用 `normal` |
+| `none` / `tight` / `snug` / `normal` / `relaxed` / `reading` | 1 / 1.2 / 1.35 / 1.5 / 1.65 / 1.8 | `typography.lineHeight` 七档（→ `--line-height-*`）；`h1` 用 `tight`，`h5..overline` 用 `normal` |
 | `heading` | 1.3 | `h2` |
 | `subheading` | 1.4 | `h3` / `h4` |
-| `compact` | 1.4 | 正文多行截断（`lineClampSx`）与单行附注 —— 与 `subheading` 同值，但语义是正文 |
-| `reading` | 1.8 | 长文阅读区（`pre-wrap`）—— 已进 `typography.lineHeight` 六档之一，另有 `--line-height-reading` / `--leading-reading` |
+| `compact` | 1.4 | 正文多行截断（`lineClampSx`）与单行附注 —— 与 `subheading` 同值，但语义是正文；第 46 轮起也是 `typography.lineHeight` 七档之一，有 `--line-height-compact` / `--leading-compact` |
+| `reading` | 1.8 | 长文阅读区（`pre-wrap`）—— 已进 `typography.lineHeight` 七档之一，另有 `--line-height-reading` / `--leading-reading` |
 
 `heading` / `subheading` 单列、不塞进五档：它们回答的是「标题比同级正文紧多少」，而五档回答的是
 「这块文本要多松」，混进比例档会污染 `--leading-*` 的语义。门禁 `numeric-line-height-in-tokens` 只盯
@@ -789,6 +791,38 @@ FMEA / 问题 / 审计计划详情页，需在这些页面实测复核。至此�
 5. **注入自证两组**：临时插一处 `lineHeight: 1.5` → 偏差 1 判红，删掉即 PASS；把清单里的 `1.1` 改成
    `1.15` → 同时报 `line-height-literal` 1 条 + `line-height-literal-allow-unused` 1 条（双向校验生效），
    还原即 PASS，`git status` 无残留。
+
+**第 46 轮（绝对行高收口 + compact 补档）**：第 44 轮末句点出的「一处 `32px` 单位错」是
+`ReportBuilder` 里两个「全选 / 取消全选」按钮之间的竖线分隔符：
+
+```tsx
+// ❌ 第 46 轮之前：拿 spacing 当行高，还是模板字符串 —— line-height-literal 连数字都匹配不到
+<Typography sx={{ color: 'grey.400', lineHeight: `${designTokens.spacing.xl}px` }}>|</Typography>
+```
+
+本轮做两件事，均零观感：
+
+1. **分隔符改写**：竖线要的是「跟两侧按钮一样高、自己居中」，这该由布局表达、不该由行高表达 ——
+   父容器 `display:flex` 默认 `alignItems: stretch`，所以改成 `alignSelf: 'stretch'` +
+   `display:'flex'` + `alignItems:'center'` + `lineHeight: LINE_HEIGHT.none`。原来 32px 行盒会让
+   `|` 在 32px 内居中、而元素被 stretch 到按钮高度（MUI `small` 约 30.75px），超出部分溢出；
+   改完是在按钮高度内居中，`|` 的字形高度不变、位置偏差 < 1px。
+2. **新门禁 `line-height-absolute`**：`lineHeight: '32px'`、`line-height: 32px`、
+   `` lineHeight: `${...}px` `` 三种写法一律判红。前两种 unitless-px 只覆盖 CSS 侧、`32px` 这种字符串
+   在 TS 里一直无主；第三种是模板字符串，**`line-height-literal` 的数字正则天生抓不到**，正是这次漏掉的
+   形态。判据仍是「行高只表达松紧，撑高用 `height` / `minHeight` / `alignSelf: 'stretch'`」。
+   同时给 `line-height-literal` 的数字后加 `(?![\d.]|px)`，让带 px 的写法只由新规则报一条、不重复。
+
+顺带把 TS 与 CSS 的档位表对齐：`compact`（1.4）此前只是 `LINE_HEIGHT` 常量，生成层没有
+`--line-height-compact`，CSS 侧 `--leading-*` 因此少一档、与 TS 不对称。本轮把它加进
+`typography.lineHeight`（→ 重跑生成器，`generated-tokens.css` **+1 行**、无其它 diff）并补
+`--leading-compact` 别名转发。当前 CSS 侧 0 处使用 —— 补的是契约，不是需求：将来正文截断要行距时
+有 `var(--leading-compact)` 可用，不必写 `1.4`、也不必借 `--leading-snug`（1.35，语义是标题）。
+
+验证：`--gate` 偏差 0（2802 文件）· `--selftest` PASS（新增 px / 模板字符串命中、`LINE_HEIGHT` 常量 +
+`height` 放过三组 fixture）· 注入自证四组（模板字符串 → 1、px → 1、合法写法 → 0、清单 `1.1`→`1.15`
+→ 2 条双向报错，还原后 0 且 `git status` 只余本轮 6 个文件）· `semanticSurfacesStatusTokens` 档位遍历
+扩到七档 · eslint 0 error / 92 warning · tsc rc=0 · vitest 4 分片 204+204+203+203 = 814 文件全过。
 
 ### 无单位属性不带 px（迁移产物的单位错）
 
