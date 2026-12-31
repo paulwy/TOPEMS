@@ -253,6 +253,9 @@ jobs:
               - 'rust-toolchain'
               - 'rust-toolchain.toml'
               - '.cargo/**'
+              - 'rustfmt.toml'
+              - '.rustfmt.toml'
+              - 'clippy.toml'
             frontend:
               - 'apps/web/**'
               - 'apps/desktop/**'
@@ -713,21 +716,20 @@ jobs:
     if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     timeout-minutes: 55
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_DB: topems
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - "5432"
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 18
+    # [2026-12-31] 迁离 docker service 容器（原 postgres:18）：改用 runner 宿主上的 PG18
+    # （8 台统一 18.7 + pgvector，db-tests 2026-12-19 已走通同一口径）。
+    # 动机：self-hosted job 的 services 由 runner 经宿主 docker socket 起容器，是「跑 job 的
+    # tykj 必须在 docker 组」的唯一正当需求；本批迁完才能摘组，消除 docker 挂根等价面。
+    # 每 run/attempt 独立库名，避免同宿主并行 run 撞库。
     steps:
+      - name: Resolve DSN（宿主 PG18，固定 5432）
+        run: |
+          SU='postgres://postgres:postgres@localhost:5432/postgres'
+          DB="topems_mesonline_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\""
+          echo "MES_DSN=postgresql://postgres:postgres@localhost:5432/$DB" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -741,13 +743,13 @@ jobs:
 
       - name: Import mes compile schema snapshot
         run: |
-          psql "postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems" \
+          psql "$MES_DSN" \
             -v ON_ERROR_STOP=1 -q -f fixtures/mes_compile_schema.sql
 
       - name: Run mes_guard (online compile, 0-error assert)
         run: |
           bash scripts/mes_guard.sh \
-            --db-url "postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems?options=-csearch_path=mes,public"
+            --db-url "$MES_DSN?options=-csearch_path=mes,public"
 
   # ──────────────────────────────────────────────────────────────────────────
   # db-tests：需要真实 PostgreSQL 的集成测试（显式 opt-in feature）
@@ -777,24 +779,26 @@ jobs:
     # （ensure_master_data_refs_table CREATE TABLE / information_schema EXISTS 查询）
     env:
       POSTGRES_VERSION: '16'
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_USER: topems_test
-          POSTGRES_PASSWORD: topems_test_secret
-          POSTGRES_DB: topems_test
-        ports:
-          - "5432"
-        options: >-
-          --health-cmd "pg_isready -U topems_test -d topems_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 18
+    # [2026-12-31] 迁离 docker service 容器：宿主 PG18 + 每 run 独立库（同 db-tests 口径）。
     steps:
-      - name: Resolve postgres DSN（宿主随机端口）
+      - name: Resolve DSN（宿主 PG18，固定 5432）
         run: |
-          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
+          SU='postgres://postgres:postgres@localhost:5432/postgres'
+          psql "$SU" -v ON_ERROR_STOP=1 -q <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
+              CREATE ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+            ELSE
+              ALTER ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+            END IF;
+          END
+          $$;
+          SQL
+          DB="topems_cargo_doctest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
+          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:5432/$DB" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -805,7 +809,7 @@ jobs:
         # 双保险：service health check 通过后，再显式等待 user/db 就绪
         # 避免 cargo test 启动时 DB 进程在但 user/db 未初始化完成的 race
         run: |
-          until pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U topems_test; do
+          until pg_isready -h localhost -p 5432 -U topems_test; do
             sleep 1
           done
       - name: Run doctests only
@@ -871,37 +875,41 @@ jobs:
       CARGO_PROFILE_TEST_DEBUG: "0"
     # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
     # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
-    # 随机宿主端口：两个 DSN 在首步 echo 进 $GITHUB_ENV。
-    services:
-      postgres:
-        image: pgvector/pgvector:pg18
-        env:
-          POSTGRES_USER: topems_test
-          POSTGRES_PASSWORD: topems_test_secret
-          POSTGRES_DB: topems_test
-        ports:
-          - "5432"
-        options: >-
-          --health-cmd "pg_isready -U topems_test -d topems_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 18
-
-      redis:
-        image: redis:7-alpine
-        ports:
-          - "6379"
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 18
-
+    # [2026-12-31] 迁离 docker service 容器：postgres → 宿主 PG18，redis → 宿主 redis-server。
+    # 端口固定 5432/6379；库名与 redis DB 序号按 run 派生，避免同宿主并行 run 互相污染
+    # （容器时代由容器网络天然隔离，宿主化后必须自己隔开）。
     steps:
-      - name: Resolve postgres DSN（宿主随机端口）
+      - name: Resolve DSN（宿主 PG18 / Redis）
         run: |
-          echo "TEST_DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
-          echo "TOPEMS_TEST_DSN=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
+          SU='postgres://postgres:postgres@localhost:5432/postgres'
+          psql "$SU" -v ON_ERROR_STOP=1 -q <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
+              CREATE ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+            ELSE
+              ALTER ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+            END IF;
+          END
+          $$;
+          SQL
+          DB="topems_rusttest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
+          DSN="postgres://topems_test:topems_test_secret@localhost:5432/$DB"
+          IDX=$(( (GITHUB_RUN_ID + GITHUB_RUN_ATTEMPT) % 8 ))
+          R0=$(( IDX * 2 )); R1=$(( IDX * 2 + 1 ))
+          redis-cli -n "$R0" flushdb >/dev/null 2>&1 || true
+          redis-cli -n "$R1" flushdb >/dev/null 2>&1 || true
+          {
+            echo "DB_TEST_NAME=$DB"
+            echo "TEST_DATABASE_URL=$DSN"
+            echo "TOPEMS_TEST_DSN=$DSN"
+            echo "DATABASE_URL=$DSN"
+            echo "INIT_DSN=$DSN"
+            echo "REDIS_URL=redis://localhost:6379/$R0"
+            echo "TEST_REDIS_URL=redis://localhost:6379/$R1"
+          } >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -937,7 +945,7 @@ jobs:
 
       - name: Wait for PostgreSQL
         run: |
-          until pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U topems_test; do
+          until pg_isready -h localhost -p 5432 -U topems_test; do
             sleep 1
           done
 
@@ -960,8 +968,7 @@ jobs:
         # 既没给出「缓存是否一致」的结论，也把真挂死伪装成「慢」。正常 3~5 分钟，20 分钟
         # 足够把「挂死」和「慢」分开，且不会挤掉后面的 Build tests / 集成步骤预算。
         timeout-minutes: 20
-        env:
-          DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
+        # DATABASE_URL 由首步写入 $GITHUB_ENV
         run: ./scripts/dev/sqlx-prepare.sh --check
 
       - name: Quick check (quality gate, SQLX_OFFLINE=true)
@@ -1102,18 +1109,14 @@ jobs:
         timeout-minutes: 25  # 8 分钟在机械盘 runner 上会把 baseline+forward 回放打断（run 50260423668 实测超时）；job 预算 120 分钟够。
         # 同 rust-coverage：直连库用例假定业务 schema 与参考数据已存在，不预置就 42P01。
         # 只在真正跑「带数据库」的集成测试前初始化，编译/校验失败时不浪费回放时间。
-        env:
-          INIT_DSN: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
+        # INIT_DSN 由首步写入 $GITHUB_ENV（宿主 PG18 + 每 run 独立库）
         run: ./scripts/ci/init-test-db.sh --dsn "$INIT_DSN" --create-roles
 
       - name: Run integration tests with nextest (with database)
         timeout-minutes: 25
+        # DATABASE_URL / REDIS_URL / TEST_REDIS_URL 由首步写入 $GITHUB_ENV；
+        # master Redis 网络级消费测试仍用独立的第二号 DB（该测试会 DEL mat 域 stream）。
         env:
-          DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
-          REDIS_URL: redis://localhost:${{ job.services.redis.ports['6379'] }}/0
-          # master Redis 网络级消费测试：用独立 DB 隔离（该测试会 DEL mat 域 stream，
-          # 与并行测试共用的 /0 冲突）
-          TEST_REDIS_URL: redis://localhost:${{ job.services.redis.ports['6379'] }}/1
           JWT_SECRET: test-jwt-secret-key-for-testing-only-32chars
           APP_ENV: test
         # --no-fail-fast：一次性枚举全部失败，避免每轮 60 分钟编译后只看到第一个失败
@@ -1136,36 +1139,40 @@ jobs:
     if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     timeout-minutes: 110
-    services:
-      postgres:
-        image: pgvector/pgvector:pg18
-        env:
-          POSTGRES_USER: topems_test
-          POSTGRES_PASSWORD: topems_test_secret
-          POSTGRES_DB: topems_test
-        ports:
-          - "5432"
-        options: >-
-          --health-cmd "pg_isready -U topems_test -d topems_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 18
-
-      redis:
-        image: redis:7-alpine
-        ports:
-          - "6379"
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 18
-
+    # [2026-12-31] 迁离 docker service 容器：postgres → 宿主 PG18，redis → 宿主 redis-server
+    # （库名与 redis DB 序号按 run 派生，同 rust-test）。
     steps:
-      - name: Resolve postgres DSN（宿主随机端口）
+      - name: Resolve DSN（宿主 PG18 / Redis）
         run: |
-          echo "TEST_DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
-          echo "TOPEMS_TEST_DSN=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
+          SU='postgres://postgres:postgres@localhost:5432/postgres'
+          psql "$SU" -v ON_ERROR_STOP=1 -q <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
+              CREATE ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+            ELSE
+              ALTER ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+            END IF;
+          END
+          $$;
+          SQL
+          DB="topems_covtest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
+          DSN="postgres://topems_test:topems_test_secret@localhost:5432/$DB"
+          IDX=$(( (GITHUB_RUN_ID + GITHUB_RUN_ATTEMPT + 3) % 8 ))
+          R0=$(( IDX * 2 )); R1=$(( IDX * 2 + 1 ))
+          redis-cli -n "$R0" flushdb >/dev/null 2>&1 || true
+          redis-cli -n "$R1" flushdb >/dev/null 2>&1 || true
+          {
+            echo "DB_TEST_NAME=$DB"
+            echo "TEST_DATABASE_URL=$DSN"
+            echo "TOPEMS_TEST_DSN=$DSN"
+            echo "DATABASE_URL=$DSN"
+            echo "INIT_DSN=$DSN"
+            echo "REDIS_URL=redis://localhost:6379/$R0"
+            echo "TEST_REDIS_URL=redis://localhost:6379/$R1"
+          } >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -1179,7 +1186,7 @@ jobs:
 
       - name: Wait for PostgreSQL
         run: |
-          until pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U topems_test; do
+          until pg_isready -h localhost -p 5432 -U topems_test; do
             sleep 1
           done
 
@@ -1188,19 +1195,16 @@ jobs:
         # prepayment_voucher_db_tests，读 TEST_DATABASE_URL 并对 public.core_tenants 播种）。
         # 不打基础 schema 时它们首条 INSERT 就以 42P01 失败（2026-12-12 夜间 94 条红）。
         # 与 db-tests 同一套 baseline+forward 口径，脚本见 scripts/ci/init-test-db.sh。
-        env:
-          INIT_DSN: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
+        # INIT_DSN 由首步写入 $GITHUB_ENV（宿主 PG18 + 每 run 独立库）
         run: ./scripts/ci/init-test-db.sh --dsn "$INIT_DSN" --create-roles
 
       - name: Install cargo-llvm-cov
         run: cargo install cargo-llvm-cov
 
       - name: Run coverage (workspace)
+        # DATABASE_URL / REDIS_URL / TEST_REDIS_URL 由首步写入 $GITHUB_ENV
         env:
           APP_ENV: test
-          DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
-          REDIS_URL: redis://localhost:${{ job.services.redis.ports['6379'] }}/0
-          TEST_REDIS_URL: redis://localhost:${{ job.services.redis.ports['6379'] }}/1
           JWT_SECRET: test-jwt-secret-key-for-testing-only-32chars
         run: cargo llvm-cov test --workspace --no-fail-fast --html --output-dir target/llvm-cov-report -- --test-threads=4
 
@@ -1735,21 +1739,18 @@ jobs:
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.gate_scripts == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, lane-1]
     timeout-minutes: 60
-    services:
-      postgres:
-        image: pgvector/pgvector:pg18
-        env:
-          POSTGRES_DB: topems
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - "5432"
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 18
+    # [2026-12-31] 迁离 docker service 容器（原 pgvector/pgvector:pg18）：宿主 PG18
+    # 本身带 vector（8/8 台实测 pg_available_extensions 含 vector），无需容器。
     steps:
+      - name: Resolve DSN（宿主 PG18，固定 5432）
+        run: |
+          SU='postgres://postgres:postgres@localhost:5432/postgres'
+          DB="topems_sqlcontract_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\""
+          echo "CONTRACT_DSN=postgresql://postgres:postgres@localhost:5432/$DB" >> "$GITHUB_ENV"
+          echo "INIT_DSN=postgresql://postgres:postgres@localhost:5432/$DB" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -1771,15 +1772,14 @@ jobs:
         # 不用 fixtures/full_schema_contract.sql：那是 prod 某时刻的快照，不含本 PR 的新迁移，
         # 会让「加列 + 运行时 SQL 用新列」的 PR 在 42703 上假红（#1634）。
         # --create-roles：迁移里的 GRANT/ALTER OWNER 依赖 topems_app / topems_owner。
-        env:
-          INIT_DSN: postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems
+        # INIT_DSN 由首步写入 $GITHUB_ENV
         run: ./scripts/ci/init-test-db.sh --dsn "$INIT_DSN" --create-roles
 
       - name: Run runtime SQL contract gate (0 hard-fail assert, --all 29 crates)
         run: |
           python3 scripts/dev/check-runtime-sql-contract.py \
             --all \
-            --db-url "postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems"
+            --db-url "$CONTRACT_DSN"
 
   # ──────────────────────────────────────────────────────────────────────────
   # seed-quality：种子/演示迁移质量门禁（2026-12-01 种子审计后新增）
@@ -1801,29 +1801,31 @@ jobs:
       POSTGRES_VERSION: '16'
       # 本作业不启用 sccache；覆盖全局 RUSTC_WRAPPER，避免 cargo install 调不到二进制。
       RUSTC_WRAPPER: ''
-    services:
-      postgres:
-        # baseline schema 含 CREATE EXTENSION vector；本 job 已改为基线恢复 + 前向，
-        # 必须用带 pgvector 的镜像（postgres:18-alpine 无 vector）。
-        image: pgvector/pgvector:pg18
-        env:
-          POSTGRES_USER: topems_test
-          POSTGRES_PASSWORD: topems_test_secret
-          POSTGRES_DB: topems_test
-        ports:
-          - "5432"
-        options: >-
-          --health-cmd "pg_isready -U topems_test -d topems_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 18
+    # [2026-12-31] 迁离 docker service 容器：宿主 PG18（带 vector，8/8 台实测）。
+    # baseline schema 的 CREATE EXTENSION vector 直接由宿主扩展满足。
     steps:
-      - name: Resolve postgres DSN（宿主随机端口）
+      - name: Resolve DSN（宿主 PG18，固定 5432）
         run: |
-          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
+          SU='postgres://postgres:postgres@localhost:5432/postgres'
+          psql "$SU" -v ON_ERROR_STOP=1 -q <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
+              CREATE ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+            ELSE
+              ALTER ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+            END IF;
+          END
+          $$;
+          SQL
+          DB="topems_migtest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
+          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:5432/$DB" >> "$GITHUB_ENV"
           # 下方 up-down-up 清 schema 与 DROP/CREATE DATABASE 的裸 psql/createdb 不读
-          # DATABASE_URL；导出 PGPORT，让 libpq 默认端口也指向随机宿主端口（#1270 遗漏）。
-          echo "PGPORT=${{ job.services.postgres.ports['5432'] }}" >> "$GITHUB_ENV"
+          # DATABASE_URL；导出库名与 PGPORT，让 libpq 默认连接指向同一个库/端口（#1270）。
+          echo "DB_TEST_NAME=$DB" >> "$GITHUB_ENV"
+          echo "PGPORT=5432" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -1948,7 +1950,7 @@ jobs:
         # V278: 双保险 — service health check 通过后，再显式等待 user/db 就绪
         # 避免 psql "DROP SCHEMA" 在 DB user/db 未初始化时执行
         run: |
-          until pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U topems_test; do
+          until pg_isready -h localhost -p 5432 -U topems_test; do
             sleep 1
           done
 
@@ -1968,12 +1970,12 @@ jobs:
           echo "|---------|-----|--------|--------|" >> $GITHUB_STEP_SUMMARY
           for migration_dir in $(find svc -type d -name "migrations" | sort); do
             service=$(echo "$migration_dir" | cut -d'/' -f2)
-            PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d topems_test -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" || true
-            PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d topems_test -c "DROP SCHEMA IF EXISTS $service CASCADE; CREATE SCHEMA $service;" || true
+            PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d "$DB_TEST_NAME" -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" || true
+            PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d "$DB_TEST_NAME" -c "DROP SCHEMA IF EXISTS $service CASCADE; CREATE SCHEMA $service;" || true
             if sqlx migrate run --source "$migration_dir" --database-url "$DATABASE_URL"; then
               UP="✅"
-              PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d topems_test -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" || true
-              PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d topems_test -c "DROP SCHEMA IF EXISTS $service CASCADE; CREATE SCHEMA $service;" || true
+              PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d "$DB_TEST_NAME" -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" || true
+              PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d "$DB_TEST_NAME" -c "DROP SCHEMA IF EXISTS $service CASCADE; CREATE SCHEMA $service;" || true
               if sqlx migrate run --source "$migration_dir" --database-url "$DATABASE_URL"; then
                 echo "| $service | $UP | ✅ | ✅ Pass |" >> $GITHUB_STEP_SUMMARY
               else
@@ -2007,8 +2009,8 @@ jobs:
 
           # 基线含多个 schema；重建整库，避免上一步 service 迁移残留造成 CREATE SCHEMA 冲突。
           PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d postgres -v ON_ERROR_STOP=1 \
-            -c "DROP DATABASE IF EXISTS topems_test WITH (FORCE);"
-          PGPASSWORD=topems_test_secret createdb -h localhost -U topems_test topems_test
+            -c "DROP DATABASE IF EXISTS \"$DB_TEST_NAME\" WITH (FORCE);"
+          PGPASSWORD=topems_test_secret createdb -h localhost -U topems_test "$DB_TEST_NAME"
           # 生产服务运行角色在 CI 测试库不存在；部分迁移直接 GRANT 给它，先建 NOLOGIN 角色。
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "SELECT 1 FROM pg_roles WHERE rolname='topems_app'" | grep -q 1 \
             || psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE topems_app NOLOGIN;"
@@ -2154,27 +2156,29 @@ jobs:
       APP_ENV: test
       JWT_SECRET: test-jwt-secret-key-for-testing-only-32chars
       JWT_REFRESH_SECRET: test-jwt-refresh-secret-for-testing-only-32chars
-    services:
-      postgres:
-        image: pgvector/pgvector:pg18
-        env:
-          POSTGRES_USER: topems_test
-          POSTGRES_PASSWORD: topems_test_secret
-          POSTGRES_DB: topems_test
-        ports:
-          - "5432"
-        options: >-
-          --health-cmd "pg_isready -U topems_test -d topems_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 18
+    # [2026-12-31] 迁离 docker service 容器：宿主 PG18（带 vector），库名按 run 派生。
     steps:
-      - name: Resolve postgres DSN（宿主随机端口）
+      - name: Resolve DSN（宿主 PG18，固定 5432）
         run: |
-          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_hrm_smoke_test" >> "$GITHUB_ENV"
-          # rebuild-from-baseline.sh 用 `psql -h "$PGHOST"` 且不读 DATABASE_URL，
-          # 必须显式导出 PGPORT，否则基线重建会连到宿主默认 5432（#1270 遗漏）。
-          echo "PGPORT=${{ job.services.postgres.ports['5432'] }}" >> "$GITHUB_ENV"
+          SU='postgres://postgres:postgres@localhost:5432/postgres'
+          psql "$SU" -v ON_ERROR_STOP=1 -q <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
+              CREATE ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+            ELSE
+              ALTER ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+            END IF;
+          END
+          $$;
+          SQL
+          DB="topems_hrm_smoke_test_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
+          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:5432/$DB" >> "$GITHUB_ENV"
+          echo "DB_TEST_NAME=$DB" >> "$GITHUB_ENV"
+          # rebuild-from-baseline.sh 用 `psql -h "$PGHOST"` 且不读 DATABASE_URL，需显式 PGPORT。
+          echo "PGPORT=5432" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -2191,14 +2195,14 @@ jobs:
 
       - name: Wait for PostgreSQL
         run: |
-          until pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U topems_test; do
+          until pg_isready -h localhost -p 5432 -U topems_test; do
             sleep 1
           done
 
       - name: Rebuild isolated DB from baseline
         run: |
           set -euo pipefail
-          bash scripts/migration/rebuild-from-baseline.sh --db topems_hrm_smoke_test
+          bash scripts/migration/rebuild-from-baseline.sh --db "$DB_TEST_NAME"
 
       - name: Build HRM service
         run: cargo build -p topems-hrm --locked

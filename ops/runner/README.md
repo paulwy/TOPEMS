@@ -104,7 +104,7 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
 
 | timer | 周期 | 脚本 | 职责 | 状态 |
 |---|---|---|---|---|
-| actions-janitor.timer | 5min | /opt/gh/actions-janitor.sh | 清理 runner `_actions` 残留 + `<target>/*/deps` 下 0 字节编译产物 | 在用 |
+| actions-janitor.timer | 5min | /opt/gh/actions-janitor.sh | 清理 runner `_actions` 残留 + `<target>/*/deps` 下 0 字节编译产物 | 在用（八台全铺） |
 | codeload-mirror-guard.timer | 5min | codeload-mirror-guard.sh | 保 nginx，失败则撤 hosts 覆盖退回直连 | 在用 |
 | docker-health.timer | 2min | docker-health.sh | 守护 docker daemon | 在用 |
 | runner-health.timer | 5min | runner-health.sh | 本机 inactive 单元拉起 + 宿主基线体检 + **Conflict 死循环处置** | **在用（唯一自愈入口）** |
@@ -193,6 +193,37 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
   缓存只占 **35G/120G（29%）**，cache errors/timeouts 全 0。缺口是「单机 14 台 runner 共享一个 cache
   的并发竞速 miss + Rust 单语言特性」，扩容无收益（该台 12-29 已 80G→120G）。现值按观察项记账，
   真要提升应压并发/收敛 feature 组合，不改上限。
+
+### sccache 命中率状态文件迁移（修法 C，2026-12-31）
+
+`runner-fleet-check.py` 的「命中率 <95% 连续 3 轮」判据依赖状态文件做跨轮记账。该文件长期写不进去
+（每轮 `[Errno 13] Permission denied`），连续计数冻结、窗口基线不推进 —— 判据在关键时刻静默失效。
+根因不是属主配错，而是**规则层面要求「文件属主 == 写入身份」**：
+
+- `/var/tmp` 是 `1777`（世界可写 + 粘滞），内核 `fs.protected_regular=2` 禁止
+  「非属主 + `O_CREAT|O_TRUNC`」打开**已存在**文件，且 mode 2 **连 root 也拦**；
+  Python 的 `open(path, "w")` 恰好就是这两个 flag。
+- 实测对照（同一文件）：root 用 `os.open(..., O_WRONLY)` 成功、用 `open(..., "w")` 必 EACCES；
+  属主换成 tykj 则反过来。所以「谁跑」都只是把失败方换到另一边。
+  参考对照：`/var/lib/topems/systemd-drift.state` 长期可写，正因为该目录 `root:root 0755` **非粘滞**。
+
+后果两层：① 7 台基线 `count=0`，任何一台真开始掉到 95% 以下，每轮都从 0 重算成「连续 1 轮」，
+**永远到不了 3**；② 判据按窗口增量算，基线冻结后 Δhits/Δmisses 退化成「上轮至今」的长窗口，
+单轮劣化被历史 hits 稀释。
+
+落地三项（同 PR）：
+
+1. **换路径**：状态文件改为 `/var/lib/topems/fleet-sccache-hit.json`（`SCCACHE_HIT_STATE`），
+   `/var/tmp` 旧路径只作**只读回退**（`SCCACHE_HIT_STATE_LEGACY`，迁移期读一次、不再回写）。
+2. **原子写**：新增 `_write_hit_state()`，同目录 `mkstemp`（新建不受该规则限制）+ `fsync`
+   + `os.replace`，落权 `0664 root:tykj` —— 顺带消除半截 JSON 风险；`rename` 覆盖非己属主文件
+   需要 `CAP_FOWNER`，root 有。
+3. **陈旧基线自愈**：读到旧路径、或 `updated_at` 距今超 `SCCACHE_HIT_STATE_STALE_H`(2h) 时，
+   本轮按「窗口首轮」重建基线并打 note —— 否则修完首轮会把断档累积的 Δ 当成一轮。
+
+宿主侧配套（不进清单，与 `systemd-drift.state` 同目录同口径）：`/var/lib/topems` 已 `root:root 0755`，
+状态文件由巡检首轮自建，无需预置。验证：一轮巡检后
+`stat -c '%U:%G %a %y' /var/lib/topems/fleet-sccache-hit.json` 应随轮更新，日志不再出现写失败 note。
 
 ### 补充台账（2026-12-25 晚）
 

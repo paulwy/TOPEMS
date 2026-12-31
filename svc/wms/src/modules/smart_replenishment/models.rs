@@ -16,6 +16,55 @@ pub struct ConfirmSuggestionRequest {
     pub remarks: Option<String>,
 }
 
+/// 补货订单列表查询参数。
+///
+/// 原来直接用共享的 `PaginationParams`，只认 page/page_size/status/search ——
+/// 前端传的 `warehouse_id` 被 serde 静默丢掉，界面按仓库筛选永远返回全仓。
+/// 这里显式声明 `warehouse_id: Option<Uuid>`，非法 UUID 由 serde 直接 400。
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+pub struct OrderListQuery {
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+    pub status: Option<String>,
+    pub search: Option<String>,
+    pub warehouse_id: Option<Uuid>,
+}
+
+/// 补货订单明细入参。
+///
+/// `wms.replenishment_order_items` 的 sku / material_name / unit 都是 NOT NULL，
+/// 原来用 `unwrap_or("")` 兜底，空串能直接落库。
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct CreateOrderItemInput {
+    pub sku: String,
+    pub material_name: String,
+    pub specification: Option<String>,
+    pub unit: String,
+    pub quantity: i64,
+    pub unit_price: Option<f64>,
+}
+
+/// 补货订单入参。
+///
+/// 表里只有 warehouse_id / warehouse_name / total_quantity / total_amount 与状态，
+/// 前端仍会带 supplier_id / expected_date / remarks（后端无对应列），serde 默认忽略，
+/// 保持兼容；合计值由服务端按明细汇总，不采信请求体里的 total_*。
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct CreateOrderRequest {
+    pub warehouse_id: Option<Uuid>,
+    pub warehouse_name: Option<String>,
+    #[serde(default)]
+    pub items: Vec<CreateOrderItemInput>,
+}
+
+/// 通用编辑入参：只允许改仓库归属，状态只能走 confirm/complete 动作端点。
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct UpdateOrderRequest {
+    pub warehouse_id: Option<Uuid>,
+    pub warehouse_name: Option<String>,
+    pub status: Option<String>,
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct CreateReplenishmentRuleRequest {
     /// 前端 `smartReplenishment.ts` 的 `CreateReplenishmentRuleRequest` 把名字叫 `name`，
