@@ -72,6 +72,7 @@ ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3
 /usr/local/bin/codeload-warm.sh	WS04	985761f1af9ef7888bdc8f5028248467715f2e4c76e4b8e887ad8e4b1d52668f	ops/runner/codeload-warm.sh	0755
 /usr/local/bin/docker-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	e96e166ed4fb263d543884f1fc34500211a27047251e9f104883c4a4df6a3164	ops/runner/docker-health.sh	0755
 /usr/local/bin/docker-vol-gc.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	5a47f9a4ac338977e7c0dc7a242c5288dc5630b0ab56c24ab12075e443eb5d34	ops/runner/docker-vol-gc.sh	0755
+/usr/local/bin/host-baseline.sh	all	763d5cc44c76707fd81a3e0c24a64bade3a97a65f7f683e1a0e711765685d329	ops/runner/host-baseline.sh	0755
 /usr/local/bin/hwmon-sample.sh	all	e22e29d7236200fd2a6c035c85a60781fc31478ed8d6e551ea6cc232dc9da0fd	ops/runner/hwmon-sample.sh	0755
 /usr/local/bin/runner-health-guard.sh	WS04	a8376b7197ae953ba4ced2ff08ac7b5e10e47403c52d9fc6aafaf2c59192b4ab	ops/runner/runner-health-guard.sh	0755
 /usr/local/bin/runner-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	388c3bbcf4a9f023cf330ec898349b766ab3580cd9abaa63c5fa0c9de1ff6685	ops/runner/runner-health.sh	0755
