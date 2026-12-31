@@ -1082,6 +1082,18 @@ pre-commit:
       glob: '{lefthook.yml,.github/workflows/*.yml,scripts/ci/check-nonblocking-aggregation.mjs}'
       run: node scripts/ci/check-nonblocking-aggregation.mjs
 
+    # [Gate SMF] systemd 基线清单与仓库文件的一致性（2027-01-01）。
+    # `ops/runner/systemd-manifest.tsv` 是 8 台宿主的 sha256 基线，但「基线本身对不对」此前
+    # 没人判：改了脚本不回填 sha，机器照装、drift 全绿，只有按清单还原时才装出旧内容；
+    # 新 unit / drop-in 落地却没登记，`systemd-drift.sh` 的 EXTRA 只比对 *.timer，看不见它
+    # （#2678 的 host-baseline.sh 就属这类）。判据两条：清单第 3 列 sha256 必须等于第 4 列
+    # 指向的仓库文件；`ops/runner` 下的 unit 类文件必须登记（不该登记的写进脚本豁免表并给理由）。
+    # 只读、零依赖，全量 159 行毫秒级；glob 限住 ops/runner 与脚本自身，无关提交不启动。
+    systemd-manifest:
+      tags: ops runner systemd
+      glob: '{ops/runner/**,scripts/ci/check-systemd-manifest.py}'
+      run: python3 scripts/ci/check-systemd-manifest.py
+
 pre-push:
   # V300: parallel:true → false。四个 cargo 命令共享 target/包缓存锁，并行会竞争
   # 导致随机失败（曾实测 cargo-test-workspace 并行失败、串行全绿）。

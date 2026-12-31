@@ -69,6 +69,7 @@ run "合并审计审批构成判据（集内/集外 × 零审批/自批/互批/�
 run "合并保护审计（ruleset 八条判据 / legacy 回滚路径 / 空对象不误判）" node scripts/ci/check-merge-protection.mjs --selftest
 run "并发策略（长跑作业不得被 cancel / 分片必须不取消）" python3 scripts/ci/check-concurrency-policy.py --selftest
 run "runner 标签契约（拼错/孤儿/单点/同集合）" python3 scripts/ci/check-runner-labels.py --selftest
+run "systemd 基线清单（sha 不符/源缺失/unit 未登记）" python3 scripts/ci/check-systemd-manifest.py --selftest
 run "shellcheck 回归防线" bash scripts/ci/check-shellcheck.sh --selftest
 run "gitleaks 全历史守卫" bash scripts/ci/check-gitleaks-full.sh --selftest
 run "业务域运行态探活" bash scripts/dev/domain-probe.sh --selftest
