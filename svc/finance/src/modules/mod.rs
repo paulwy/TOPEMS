@@ -504,6 +504,7 @@ pub async fn list_accounts(
     security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/vouchers",
     tag = "Auto-Backfill",
+    request_body = CreateVoucherRequest,
     responses((status = 200, description = "post /api/finance/vouchers"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn create_voucher(
@@ -1534,6 +1535,7 @@ pub async fn year_end_close(
     security(("BearerAuth" = ["finance:payment:create"])),
     path = "/api/finance/payments",
     tag = "Auto-Backfill",
+    request_body = CreatePaymentRequest,
     responses((status = 200, description = "post /api/finance/payments"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn create_payment_handler(
@@ -1713,6 +1715,7 @@ pub async fn list_payments_handler(
     security(("BearerAuth" = ["finance:payment:update"])),
     path = "/api/finance/payments/{payment_id}",
     tag = "Auto-Backfill",
+    request_body = CreatePaymentRequest,
     params(
         ("payment_id" = String, Path, description = "payment_id"),
     ),
@@ -1938,6 +1941,7 @@ pub async fn reject_payment_handler(
     security(("BearerAuth" = ["finance:payment:create"])),
     path = "/api/finance/payments/{payment_id}/execute",
     tag = "Auto-Backfill",
+    request_body = ExecutePaymentRequest,
     params(
         ("payment_id" = String, Path, description = "payment_id"),
     ),
@@ -2114,6 +2118,7 @@ pub async fn list_approval_configs_handler(
     security(("BearerAuth" = ["finance:approval_config:create"])),
     path = "/api/finance/approval-configs",
     tag = "Auto-Backfill",
+    request_body = CreateApprovalConfigRequest,
     responses((status = 200, description = "post /api/finance/approval-configs"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn create_approval_config_handler(
@@ -2202,6 +2207,7 @@ pub async fn get_approval_config_handler(
     security(("BearerAuth" = ["finance:approval_config:update"])),
     path = "/api/finance/approval-configs/{config_id}",
     tag = "Auto-Backfill",
+    request_body = CreateApprovalConfigRequest,
     params(
         ("config_id" = String, Path, description = "config_id"),
     ),
@@ -6951,6 +6957,7 @@ pub async fn batch_create_vouchers(
     security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/vouchers/batch-delete",
     tag = "Auto-Backfill",
+    request_body = BatchDeleteVouchersRequest,
     responses((status = 200, description = "post /api/finance/vouchers/batch-delete"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn batch_delete_vouchers(
@@ -7068,6 +7075,7 @@ pub async fn unapprove_voucher(
     security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/vouchers/{voucher_id}/reverse",
     tag = "Auto-Backfill",
+    request_body = ReverseVoucherRequest,
     params(
         ("voucher_id" = String, Path, description = "voucher_id"),
     ),
@@ -7180,6 +7188,7 @@ pub async fn get_next_voucher_no(
     security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/vouchers/generate",
     tag = "Auto-Backfill",
+    request_body = GenerateVoucherRequest,
     responses((status = 200, description = "post /api/finance/vouchers/generate"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn generate_voucher_by_template(
@@ -7583,6 +7592,7 @@ pub async fn open_period_v2(
     security(("BearerAuth" = ["finance:period:write"])),
     path = "/api/finance/periods/close",
     tag = "Auto-Backfill",
+    request_body = PeriodActionRequest,
     responses((status = 200, description = "post /api/finance/periods/close"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn close_period_v2(
@@ -7678,6 +7688,7 @@ pub async fn close_period_v2(
     security(("BearerAuth" = ["finance:period:write"])),
     path = "/api/finance/periods/close-income",
     tag = "Auto-Backfill",
+    request_body = PeriodActionRequest,
     responses((status = 200, description = "post /api/finance/periods/close-income"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn close_income_period(

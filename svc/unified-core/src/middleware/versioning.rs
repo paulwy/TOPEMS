@@ -575,6 +575,7 @@ pub async fn get_version(
     security(("BearerAuth" = ["system:write"])),
     path = "/versions",
     tag = "OpenAPI-Backfill",
+    request_body = CreateVersionRequest,
     responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn create_version(

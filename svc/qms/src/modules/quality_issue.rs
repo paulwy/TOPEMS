@@ -614,6 +614,7 @@ pub struct ApprovalActionRequest {
     post,
     security(("BearerAuth" = ["qms:write"])),
     path = "/issues/{id}/approval/start",
+    request_body = StartApprovalRequest,
     params(
         ("id" = String, Path, description = "id"),
     ),
