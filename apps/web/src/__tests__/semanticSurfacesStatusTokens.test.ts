@@ -119,9 +119,10 @@ describe('semantic-surfaces.css 状态色令牌', () => {
 
   // 第 41 轮：比例行高的值只有一份（tokens.ts 的 typography.lineHeight），CSS 只做别名转发。
   // 断言方向是「CSS 里不许再出现数字」——有人把 1.2 写回 semantic-surfaces.css 就红。
+  // 第 46 轮：档位表补 compact（1.4），CSS 侧 --leading-* 与生成层 --line-height-* 同步到七档。
   it('比例行高在 CSS 里只做别名，值以 tokens.ts 为准', () => {
     const generated = read('../theme/generated-tokens.css');
-    for (const key of ['none', 'tight', 'snug', 'normal', 'relaxed']) {
+    for (const key of ['none', 'tight', 'snug', 'normal', 'relaxed', 'compact', 'reading']) {
       expect(surfaces, `--leading-${key} 未别名到生成层`).toMatch(
         new RegExp(`--leading-${key}:\\s*var\\(--line-height-${key}\\)`)
       );

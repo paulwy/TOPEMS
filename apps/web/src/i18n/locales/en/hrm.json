@@ -2836,5 +2836,14 @@
   "hrm.payroll_detail_page.k13": "Add detail rows (earning / deduction / tax) to a payroll item",
   "hrm.payroll_detail_page.k14": "Home",
   "hrm.payroll_detail_page.k15": "Human Resources",
-  "hrm.payroll_detail_page.k16": "Payroll Details"
+  "hrm.payroll_detail_page.k16": "Payroll Details",
+  "hrm.attendance_redesign_page.k66": "Failed to load attendance records",
+  "hrm.employee_redesign_page.k66": "Failed to load employees",
+  "hrm.employee_redesign_page.list_unexpected_shape": "Unexpected employee list response",
+  "hrm.hrm_employee_create_page.relation": "Relationship",
+  "hrm.hrm_employee_create_page.relation_ph": "e.g. Father / Spouse",
+  "hrm.hrm_employee_edit_page.relation": "Relationship",
+  "hrm.hrm_employee_edit_page.relation_ph": "e.g. Father / Spouse",
+  "hrm.performance_redesign_page.k65": "Failed to load performance records",
+  "hrm.performance_redesign_page.list_unexpected_shape": "Unexpected performance list response"
 }

@@ -35,11 +35,6 @@ use crate::modules::work_report::{
 };
 
 // =============================================================================
-// 占位函数：为 main.rs 中的 bin-only handler 承载 utoipa::path 注解
-// （home 定义在 main.rs，lib 无法直接引用，仅用于生成 OpenAPI spec）
-// =============================================================================
-
-fn _home() {}
 
 #[derive(OpenApi)]
 #[openapi(
@@ -408,11 +403,36 @@ fn _home() {}
         (name = "WorkOrder", description = "工单管理 API"),
         (name = "WorkReport", description = "报工管理 API"),
         (name = "ProductionOrder", description = "生产订单 API"),
+        (name = "ProductionPlan", description = "生产计划 API"),
+        (name = "ProductionScheduling", description = "生产排程 API"),
+        (name = "APS", description = "APS 高级排程 API（可行性校验 / 约束检查 / 优化报告 / 仿真）"),
+        (name = "Capacity", description = "产能管理 API"),
+        (name = "Team", description = "班组管理 API"),
+        (name = "Process", description = "工艺流程与工艺路线 API"),
+        (name = "Material", description = "物料 BOM / 领退料 / 需求 / 计划 API"),
+        (name = "Forecast", description = "需求预测 API"),
+        (name = "Record", description = "生产报工记录 API"),
+        // 注：`svc/mes/src/modules/wip.rs` 的注解用大写 "WIP"（8 处），这里按注解原样声明，
+        // 否则这 8 条 operation 会落到未声明分组、在 Swagger UI 里显示成没有描述的「WIP」。
+        (name = "WIP", description = "在制品管理 API"),
         (name = "Equipment", description = "设备管理 API"),
         (name = "EquipmentOEE", description = "设备 OEE API"),
-        (name = "ProductionScheduling", description = "生产排程 API"),
-        (name = "WIP", description = "在制品管理 API"),
+        (name = "Quality", description = "质量管理 API（检验 / 巡检 / 标准）"),
+        (name = "QualityInspection", description = "质量检验 API"),
+        (name = "Traceability", description = "质量追溯 API"),
+        (name = "AnomalyDetection", description = "异常检测 API"),
+        (name = "Analytics", description = "生产分析 API"),
+        (name = "Cost", description = "生产成本 API"),
+        (name = "Energy", description = "能源管理 API"),
         (name = "ProductionKanban", description = "生产看板 API"),
+        (name = "Settings", description = "MES 参数设置 API"),
+        (name = "Audit", description = "审计日志 API"),
+        // 注：以下两个 tag 名沿用各模块注解里的现值（小写 / 下划线），改名需同步模块文件
+        (name = "mes", description = "插件基础信息 API"),
+        (name = "mes_plugin", description = "插件健康与能力探测 API"),
+        // 注解侧存在大写 "MES"（19 处，历史存量），与上面的 "mes" 分开声明，
+        // 避免这 19 条落到未声明分组；统一大小写另开清理项。
+        (name = "MES", description = "MES 模块通用 API（历史大写注解存量）"),
     ),
     info(
         title = "TOPEMS MES API",
@@ -421,9 +441,34 @@ fn _home() {}
     ),
     servers(
         (url = "http://localhost:8030", description = "本地开发环境"),
-    )
+    ),
+    modifiers(&MesSecurityAddon)
 )]
 pub struct MesApiDoc;
+
+/// 补登 `BearerAuth` 安全方案定义。
+///
+/// @描 所有 handler 的 `#[utoipa::path(security(("BearerAuth" = [...])))]` 都引用了
+///      `BearerAuth`，但 derive OpenApi 不会自动生成 `components.securitySchemes`。
+///      缺这一步时生成的 spec 里 `security` 引用一个未定义方案，OpenAPI 校验直接报
+///      undefined security scheme，Swagger UI 也不会出现 Authorize 按钮。
+struct MesSecurityAddon;
+
+impl utoipa::Modify for MesSecurityAddon {
+    fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
+        let components = openapi.components.get_or_insert_with(Default::default);
+        components.security_schemes.insert(
+            "BearerAuth".to_string(),
+            utoipa::openapi::security::SecurityScheme::Http(
+                utoipa::openapi::security::HttpBuilder::new()
+                    .scheme(utoipa::openapi::security::HttpAuthScheme::Bearer)
+                    .bearer_format("JWT")
+                    .build(),
+            )
+            .into(),
+        );
+    }
+}
 
 /// 文档用：/production/orders（GET）— v1.85 别名，权威路径 /orders
 /// 文档用：/production/orders（POST）— v1.85 别名，权威路径 /orders
@@ -449,12 +494,137 @@ pub struct MesApiDoc;
 mod tests {
     use super::*;
 
+    /// 收集 JSON 里所有 `#/components/schemas/<Name>` 引用中的 `<Name>`。
+    fn collect_schema_refs(value: &serde_json::Value, out: &mut Vec<String>) {
+        match value {
+            serde_json::Value::Object(map) => {
+                for (k, v) in map {
+                    if k == "$ref" {
+                        if let Some(name) = v
+                            .as_str()
+                            .and_then(|s| s.strip_prefix("#/components/schemas/"))
+                        {
+                            out.push(name.to_string());
+                        }
+                    } else {
+                        collect_schema_refs(v, out);
+                    }
+                }
+            }
+            serde_json::Value::Array(items) => {
+                for item in items {
+                    collect_schema_refs(item, out);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// 校验生成的 OpenAPI spec 自洽，并落盘到临时目录供人工核对。
+    ///
+    /// 断言的都是「曾经真实出过问题」的点，而不是把当前产物当快照：
+    /// 1. paths 规模 —— `paths(...)` 被误删/漏注册时立即暴露；
+    /// 2. `BearerAuth` 方案 —— 所有 handler 都用 `security(("BearerAuth" = [...]))`，
+    ///    缺 `MesSecurityAddon` 时 spec 会引用一个未定义的安全方案；
+    /// 3. schema 引用完整性 —— 出现悬空 `$ref` 时 Swagger UI 直接渲染失败；
+    /// 4. 每个 operation 都有 tag 与 security —— 否则文档分组与鉴权标注缺失。
     #[test]
     fn extract_openapi_spec() {
         let spec = MesApiDoc::openapi();
         let json = serde_json::to_string_pretty(&spec).expect("Failed to serialize OpenAPI spec");
         let out_path = std::env::temp_dir().join("topems-mes-openapi.json");
         std::fs::write(&out_path, json).expect("Failed to write spec");
+
+        let value = serde_json::to_value(&spec).expect("Failed to convert spec to JSON value");
+
+        let path_count = value["paths"].as_object().map_or(0, |o| o.len());
+        assert!(
+            path_count >= 200,
+            "OpenAPI paths 数量异常：{path_count} < 200"
+        );
+
+        let components = spec.components.as_ref().expect("components 为空");
+        assert!(
+            components.security_schemes.contains_key("BearerAuth"),
+            "components.securitySchemes 缺少 BearerAuth（MesSecurityAddon 未生效）"
+        );
+
+        let mut refs = Vec::new();
+        collect_schema_refs(&value, &mut refs);
+        let missing: Vec<&String> = refs
+            .iter()
+            .filter(|name| !components.schemas.contains_key(name.as_str()))
+            .collect();
+        assert!(missing.is_empty(), "存在悬空 schema 引用：{missing:?}");
+
+        let declared_tags: std::collections::HashSet<String> = value["tags"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|t| t["name"].as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut ops = 0_usize;
+        let mut untagged = Vec::new();
+        let mut undeclared = Vec::new();
+        let mut unsecured = Vec::new();
+        // 公开探针：这两个 handler 挂在 main.rs 的 `public_routes` 上、不经 JWT 中间件
+        // （插件注册中心与网关探活直接调用），因此文档里也不该给它们声明 `security`。
+        const PUBLIC_PROBE_PATHS: [&str; 2] = ["/api/plugins/info", "/api/plugins/health"];
+        if let Some(paths) = value["paths"].as_object() {
+            for (path, item) in paths {
+                let Some(methods) = item.as_object() else {
+                    continue;
+                };
+                for (method, op) in methods {
+                    if !matches!(
+                        method.as_str(),
+                        "get" | "post" | "put" | "delete" | "patch" | "head" | "options"
+                    ) {
+                        continue;
+                    }
+                    ops += 1;
+                    let tagged = op
+                        .get("tags")
+                        .and_then(serde_json::Value::as_array)
+                        .is_some_and(|a| !a.is_empty());
+                    if !tagged {
+                        untagged.push(format!("{method} {path}"));
+                    }
+                    // 声明与使用漂移：operation 的 tag 必须在 `tags()` 里声明过，
+                    // 否则 Swagger UI 会凭空多出一个没有描述的分组（WIP / MES 就是这样漏掉的）。
+                    if let Some(tags) = op.get("tags").and_then(serde_json::Value::as_array) {
+                        for tag in tags.iter().filter_map(serde_json::Value::as_str) {
+                            if !declared_tags.contains(tag) {
+                                undeclared.push(format!("{method} {path} tag={tag}"));
+                            }
+                        }
+                    }
+                    let secured = op
+                        .get("security")
+                        .and_then(serde_json::Value::as_array)
+                        .is_some_and(|a| !a.is_empty());
+                    if !secured && !PUBLIC_PROBE_PATHS.contains(&path.as_str()) {
+                        unsecured.push(format!("{method} {path}"));
+                    }
+                }
+            }
+        }
+        assert!(ops >= 250, "OpenAPI operation 数量异常：{ops} < 250");
+        assert!(
+            untagged.is_empty(),
+            "存在未标注 tag 的 operation：{untagged:?}"
+        );
+        assert!(
+            undeclared.is_empty(),
+            "存在未在 tags() 里声明的 tag（Swagger 会出现无描述分组）：{undeclared:?}"
+        );
+        assert!(
+            unsecured.is_empty(),
+            "存在未标注 security 的 operation：{unsecured:?}"
+        );
+
         tracing::info!("OpenAPI spec written to {:?}", out_path);
     }
 }

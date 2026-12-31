@@ -1481,5 +1481,7 @@
   "mes.production_cost_page.b374_desc": "说明",
   "mes.production_cost_page.b374_qty": "数量",
   "mes.production_cost_page.b374_price": "单价",
-  "mes.anomaly_detection_page.k62": "请输入有效的预警阈值与严重阈值"
+  "mes.anomaly_detection_page.k62": "请输入有效的预警阈值与严重阈值",
+  "mes.work_order_page.line": "产线",
+  "mes.work_order_page.workshop": "车间"
 }

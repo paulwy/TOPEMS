@@ -9,6 +9,34 @@ use crate::shared::grade_dict::GradeCatalog;
 use topems_shared_auth::security::encryption::FieldEncryptionService;
 use topems_shared_core::response::{ApiResponse, ListResponse};
 
+/// 员工列表排序字段白名单：请求参数 → SQL 表达式（带表别名）。
+///
+/// `ORDER BY` 不能用绑定参数，只能拼串；因此这里必须是「参数命中固定表才取常量」
+/// 的白名单而不是把参数原样拼接。不在白名单内的值（含 `sort_by` 缺省、拼注语句）
+/// 一律回退到工号，既满足默认口径，也不留注入面。
+fn employee_sort_column(sort_by: Option<&str>) -> &'static str {
+    match sort_by.map(str::trim) {
+        Some("name") => "e.name",
+        Some("hire_date") => "e.hire_date",
+        Some("monthly_salary") => "e.monthly_salary",
+        Some("status") => "e.status",
+        Some("created_at") => "e.created_at",
+        _ => "e.employee_number",
+    }
+}
+
+/// 排序方向白名单；除 `desc`（忽略大小写）外一律升序。
+fn employee_sort_direction(sort_order: Option<&str>) -> &'static str {
+    match sort_order
+        .map(str::trim)
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
+        Some("desc") => "DESC",
+        _ => "ASC",
+    }
+}
+
 pub struct EmployeeService {
     encryption: FieldEncryptionService,
     tenant_id: Uuid,
@@ -26,6 +54,11 @@ impl EmployeeService {
     }
 
     /// 查询一律走调用方传入的请求事务（`RlsTxnCell`），保证 RLS 租户上下文生效。
+    ///
+    /// 排序：`sort_by` / `sort_order` 只接受 [`employee_sort_column`] 白名单内的列，
+    /// 缺省（前端不传）按工号升序——员工管理列表的默认口径是「工号排序」，
+    /// 不是插入顺序；`e.id` 作为末位 tie-break，保证翻页时同一工号不会跨页漂移。
+    #[allow(clippy::too_many_arguments)]
     pub async fn list_employees(
         &self,
         conn: &mut sqlx::PgConnection,
@@ -35,11 +68,20 @@ impl EmployeeService {
         status: Option<String>,
         department_id: Option<Uuid>,
         org_id: Option<Uuid>,
+        sort_by: Option<String>,
+        sort_order: Option<String>,
     ) -> ApiResponse<ListResponse<Employee>> {
         let offset = (page - 1) * page_size;
         let search_pattern = search.map(|s| format!("%{}%", s));
+        let order_by = format!(
+            "ORDER BY {} {} NULLS LAST, e.id ASC",
+            employee_sort_column(sort_by.as_deref()),
+            employee_sort_direction(sort_order.as_deref()),
+        );
 
-        let employees = sqlx::query_as::<_, Employee>(
+        // ORDER BY 无法用绑定参数，只能拼串；拼进来的两段都来自上面两张白名单表的
+        // 常量，不含请求原文，因此这里用 AssertSqlSafe 显式声明已审计（仓库既有写法）。
+        let employees = sqlx::query_as::<_, Employee>(sqlx::AssertSqlSafe(format!(
             r#"
             SELECT e.id, e.tenant_id, e.org_id, e.department_id, e.position_id,
                    e.employee_number,
@@ -60,10 +102,10 @@ impl EmployeeService {
               AND ($2::text IS NULL OR e.status = $2)
               AND ($3::uuid IS NULL OR e.department_id = $3)
               AND ($4::uuid IS NULL OR e.org_id = $4)
-            ORDER BY e.created_at DESC
+            {order_by}
             LIMIT $6 OFFSET $7
-            "#,
-        )
+            "#
+        )))
         .bind(&search_pattern)
         .bind(&status)
         .bind(department_id)
@@ -697,6 +739,46 @@ impl EmployeeService {
                 tracing::error!("删除员工失败: {}", e);
                 ApiResponse::from(TopemsError::Internal("员工删除失败".to_string()))
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{employee_sort_column, employee_sort_direction};
+
+    #[test]
+    fn default_sort_is_employee_number_asc() {
+        assert_eq!(employee_sort_column(None), "e.employee_number");
+        assert_eq!(employee_sort_direction(None), "ASC");
+    }
+
+    #[test]
+    fn whitelisted_sort_columns_are_used() {
+        assert_eq!(employee_sort_column(Some("hire_date")), "e.hire_date");
+        assert_eq!(
+            employee_sort_column(Some("monthly_salary")),
+            "e.monthly_salary"
+        );
+        assert_eq!(employee_sort_column(Some("name")), "e.name");
+        assert_eq!(employee_sort_direction(Some("desc")), "DESC");
+        assert_eq!(employee_sort_direction(Some("DESC")), "DESC");
+    }
+
+    #[test]
+    fn unknown_sort_values_fall_back() {
+        // 列名注入、未知列、空串都必须落到工号
+        for bad in [
+            "e.id; DROP TABLE hrm.employees",
+            "employee_number--",
+            "",
+            " ",
+        ] {
+            assert_eq!(employee_sort_column(Some(bad)), "e.employee_number");
+        }
+        // 方向只认 desc，其余（含注入片段）回退升序
+        for bad in ["asc", "", "desc; DROP", "1 DESC"] {
+            assert_eq!(employee_sort_direction(Some(bad)), "ASC");
         }
     }
 }
