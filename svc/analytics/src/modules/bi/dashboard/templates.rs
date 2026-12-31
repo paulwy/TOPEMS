@@ -459,6 +459,7 @@ pub async fn delete_dashboard_template(
     security(("BearerAuth" = ["analytics:dashboard:read"])),
     path = "/api/bi/dashboard/template/{template_id}/create",
     tag = "BI",
+    request_body = CreateDashboardRequest,
 
     responses(
         (status = 200, description = "OK"),

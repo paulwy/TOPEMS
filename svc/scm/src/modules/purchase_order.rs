@@ -2103,6 +2103,7 @@ async fn transition_order(
     post,
     security(("BearerAuth" = ["scm:purchase-order:approve"])),
     path = "/scm/purchase-orders/{id}/confirm",
+    request_body = ApprovalRequest,
     responses(
         (status = 200, description = "confirm_order OK")
     ),
@@ -2146,6 +2147,7 @@ pub async fn confirm_order(
     post,
     security(("BearerAuth" = ["scm:purchase-order:approve"])),
     path = "/scm/purchase-orders/{id}/cancel",
+    request_body = ApprovalRequest,
     responses(
         (status = 200, description = "cancel_order OK")
     ),
@@ -2181,6 +2183,7 @@ pub async fn cancel_order(
     post,
     security(("BearerAuth" = ["scm:purchase-order:approve"])),
     path = "/scm/purchase-orders/{id}/close",
+    request_body = ApprovalRequest,
     responses(
         (status = 200, description = "close_order OK")
     ),

@@ -68,6 +68,43 @@ def resolve_token():
 TOKEN = resolve_token()
 API = "https://api.github.com/repos/%s" % REPO
 HOSTS = CONF["hosts"]
+
+HOST_IP_MAP = "/etc/topems/host-ip.tsv"
+
+
+def apply_host_ip_map(hosts, path=HOST_IP_MAP):
+    """地址以 /etc/topems/host-ip.tsv 为准（2026-12-31 加）。
+
+    起因：宿主整体搬段到 130 段后，pool.yaml 的 ip 仍是 100 段，run_host 全打到不可达地址，
+    远程动作（label-check --fix / restart / lanes 统计）只剩「ssh 失败」，看不出是地址表过期。
+    这里只覆盖 ip（distro/wsl_path/ssh_user 等仍读 pool.yaml），读不到表就按 pool.yaml 原值走。
+    返回 (来源, 被覆盖的台数)。
+    """
+    if not os.path.exists(path):
+        return "pool.yaml（无主机表，兼容期）", 0
+    changed = 0
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                cols = line.split("\t")
+                if len(cols) < 2:
+                    continue
+                h, ip = cols[0].strip(), cols[1].strip()
+                cfg = hosts.get(h)
+                if not cfg or not ip:
+                    continue
+                if cfg.get("ip") != ip:
+                    changed += 1
+                cfg["ip"] = ip
+    except OSError:
+        return "pool.yaml（主机表不可读，兼容期）", 0
+    return path, changed
+
+
+IP_SOURCE, IP_CHANGED = apply_host_ip_map(HOSTS)
 REQUIRED = CONF["required_labels"]
 MIN_CORES_PER_LANE = float(CONF.get("min_cores_per_lane") or 2.0)
 ALLOWED_EXTRA = set(CONF.get("allowed_extra") or [])
@@ -198,6 +235,7 @@ def cmd_ls(argv):
         print("%-6s %-16s %5d %5d %6d %6d %-5s %-9s" % (h, cfg["ip"], target_lanes, len(mine), online, busy, flag, cpl_s))
     target = sum(c.get("lanes", 0) for c in HOSTS.values() if not c.get("retired"))
     print("合计注册 %d 条（pool.yaml 目标 %d 条）" % (total, target))
+    print("地址来源 %s（覆盖 %d 台）" % (IP_SOURCE, IP_CHANGED))
     for w in warn:
         print("! 容量告警: %s" % w)
 

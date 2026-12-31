@@ -74,7 +74,7 @@ sccache 命中率掉下来先查 `sccache --show-stats`，通常是 dev/release 
 
 **main 的必过 check 是两条：`ci-fast` 与 `Heavy Verdict · 长跑汇总`。** `ci-fast` 是 `ci.yml` 最后一个汇总 job，只汇总 `changes` / `shellcheck` / `config-registry-gate` / `changelog-gate` / 前端 lint·i18n·令牌 / axum·错误处理·静默兜底·status-provenance / `gate-selftest` / `environment-check` 这些分钟级门禁，外加 `migration validate --check` 与 `gen-manifest.sh --check`（派生漂移在合并前就拦）。重活（cargo-check/test/coverage、db-tests、前端 build、migration drill）照常在 PR 与 main 上跑，但**不逐条进 required**——只通过 `Heavy Verdict` 这一个汇总口进；逐条设必过等于把合并卡成小时级。`Heavy Verdict` 会把被 cancel 的重活判红，所以撞 `timeout-minutes` 或 runner 抖动的 run 要 rerun 到真绿，而不是当成「跳过」。
 
-required 集合、审批参数由 **ruleset `main-protect`（#28758341）** 定义，**不是** `branches/main/protection` 接口——后者会读到过期的 `require_last_push_approval=false`，按它推理会把「批准没生效」误判成 GitHub 故障。要改先读 `gh api repos/paulwy/TOPEMS/rulesets/28758341`；审批侧的三个坑（推送作废批准、最后推送者不能自批、request-changes 不会自动消失）写在 `docs/developer/git-workflow.md` 的「分支保护规则」。**改动顺序固定**：先把带该 job 的 PR 合进 main，再设 required；反序会让所有 PR 卡在「这条 check 在 main 上还从未出现」的窗口里。
+required 集合、审批参数由 **ruleset `main-protect`（#28758341）** 定义。经典分支保护已整体收进 ruleset，`branches/main/protection` 现在返回 **404**，不要再拿它当口径；要改先读 `gh api repos/paulwy/TOPEMS/rulesets/28758341`。审批侧仍生效的三条：任何 push 都作废已有批准（`dismiss_stale_reviews_on_push`）、PR 作者不能批自己的 PR（平台硬规则）、request-changes 不会因新推送消失；`require_last_push_approval` 已于 2026-12-30 关闭（变更记录见 `docs/developer/git-workflow.md`）。**改动顺序固定**：先把带该 job 的 PR 合进 main，再设 required；反序会让所有 PR 卡在「这条 check 在 main 上还从未出现」的窗口里。
 
 ## 迁移变更五步
 

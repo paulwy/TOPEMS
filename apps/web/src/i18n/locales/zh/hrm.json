@@ -2757,5 +2757,14 @@
       "employment_contractor": "外包",
       "employment_intern": "实习"
     }
-  }
+  },
+  "hrm.attendance_redesign_page.k66": "考勤记录加载失败",
+  "hrm.employee_redesign_page.k66": "员工列表加载失败",
+  "hrm.employee_redesign_page.list_unexpected_shape": "员工列表返回格式异常",
+  "hrm.hrm_employee_create_page.relation": "与本人关系",
+  "hrm.hrm_employee_create_page.relation_ph": "如：父亲 / 配偶",
+  "hrm.hrm_employee_edit_page.relation": "与本人关系",
+  "hrm.hrm_employee_edit_page.relation_ph": "如：父亲 / 配偶",
+  "hrm.performance_redesign_page.k65": "绩效记录加载失败",
+  "hrm.performance_redesign_page.list_unexpected_shape": "绩效列表返回格式异常"
 }
