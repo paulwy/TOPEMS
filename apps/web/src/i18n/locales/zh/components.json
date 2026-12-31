@@ -1523,5 +1523,8 @@
   "components.dashboard_editor.link_limit": "联动规则最多 50 条",
   "components.export_button.pdf_unsupported": "PDF 导出暂未支持（客户端未集成 PDF 生成能力），请改用 Excel 或 CSV",
   "components.export_modal.pdf_unsupported": "暂未支持：请选择 Excel 或 CSV",
-  "components.fsm_action_buttons.k30": "已计算"
+  "components.fsm_action_buttons.k30": "已计算",
+  "prompt_library.message.coming_soon": "敬请期待",
+  "topbar.collapse_sidebar": "收起侧边栏",
+  "topbar.expand_sidebar": "展开侧边栏"
 }

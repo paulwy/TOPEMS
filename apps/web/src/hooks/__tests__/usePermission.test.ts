@@ -92,4 +92,36 @@ describe('usePermission 权限码兼容层（P3）', () => {
     const { result } = renderHook(() => usePermission());
     expect(result.current.checkPermission('crm:dashboard:view')).toBe(false);
   });
+
+  it('租户管理员凭 tenant:iam:* 命中 IAM 平台码入口（2026-12-30 别名）', () => {
+    mockPermissions = ['tenant:iam:user:read', 'tenant:iam:role:read'];
+    const { result } = renderHook(() => usePermission());
+
+    expect(result.current.checkPermission('iam:user:read')).toBe(true);
+    expect(result.current.checkPermission('iam:role:read')).toBe(true);
+    // 模块入口按 iam:dashboard:read 声明，任一租户域码即可进入
+    expect(result.current.checkPermission('iam:dashboard:read')).toBe(true);
+    expect(result.current.checkAnyPermission(['iam:user:read', 'iam:dashboard:read'])).toBe(true);
+    // 平台专属 IAM 码不在别名表内，仍然拒绝
+    expect(result.current.checkPermission('iam:permission:read')).toBe(false);
+    expect(result.current.checkPermission('iam:resource_acl:read')).toBe(false);
+    expect(result.current.checkPermission('iam:structure:read')).toBe(false);
+  });
+
+  it('只有租户角色码时，用户管理入口不应被连带放行', () => {
+    mockPermissions = ['tenant:iam:role:read'];
+    const { result } = renderHook(() => usePermission());
+
+    expect(result.current.checkPermission('iam:role:read')).toBe(true);
+    expect(result.current.checkPermission('iam:dashboard:read')).toBe(true);
+    expect(result.current.checkPermission('iam:user:read')).toBe(false);
+  });
+
+  it('平台管理员代码行为不变（无租户码也命中原码）', () => {
+    mockPermissions = ['iam:user:read', 'iam:role:read', 'iam:dashboard:read'];
+    const { result } = renderHook(() => usePermission());
+
+    expect(result.current.checkPermission('iam:user:read')).toBe(true);
+    expect(result.current.checkPermission('tenant:iam:user:read')).toBe(false);
+  });
 });

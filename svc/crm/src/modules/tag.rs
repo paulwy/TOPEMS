@@ -133,6 +133,7 @@ pub async fn list_tags(
     post,
     security(("BearerAuth" = ["crm:tag:write"])),
     path = "/tags",
+    request_body = CreateTagRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -302,6 +303,7 @@ pub async fn get_tag(
     put,
     security(("BearerAuth" = ["crm:tag:write"])),
     path = "/tags/{id}",
+    request_body = UpdateTagRequest,
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -585,6 +587,7 @@ pub async fn get_customer_tags(
     post,
     security(("BearerAuth" = ["crm:tag:write"])),
     path = "/customers/{id}/tags",
+    request_body = AddTagToCustomerRequest,
     params(
         ("id" = String, Path, description = "id")
     ),

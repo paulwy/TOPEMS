@@ -1794,6 +1794,7 @@ pub async fn get_drill_record_alias(
     security(("BearerAuth" = ["ehs:read"])),
     path = "/api/ehs/drills/{id}",
     tag = "ehs",
+    request_body = UpdateDrillRecordRequest,
     responses((status = 200, description = "OK"))
 )]
 #[allow(dead_code)]
