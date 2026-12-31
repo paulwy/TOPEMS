@@ -45,6 +45,8 @@ const CHECK = args.includes('--check');
 // 新鲜度比对时忽略的「统计量」字段（语义见 stripVolatile 注释）；
 // 必须在此之前定义，--selftest 段在文件顶部执行，早于下方函数定义。
 const VOLATILE_KEYS = new Set(['generated_at', 'samples', 'occurrences', 'count']);
+// markdown 明细行里单个「值(命中次数)」的形状；同 VOLATILE_KEYS，必须早于 --selftest 段定义。
+const MD_VALUE_ITEM = /^\*{0,2}[^\s、()*]+\*{0,2}\(<USES>\)$/;
 const JSON_ONLY = args.includes('--json');
 const GATE = args.includes('--gate');
 
@@ -137,7 +139,9 @@ function runScan() {
     const key = `${domain}|${value}`;
     if (!samples.has(key)) samples.set(key, []);
     const arr = samples.get(key);
-    if (arr.length < 3) arr.push(where);
+    // 样本定位路径统一 POSIX 斜杠：Windows 本机 path.relative 会产出反斜杠，
+    // 与 Linux CI 生成的基线口径一致，避免重生基线时整文件路径分隔符翻转。
+    if (arr.length < 3) arr.push(where.replaceAll(path.sep, '/'));
   }
 
   function scan(files, patterns, bucket, side) {
@@ -383,6 +387,15 @@ if (args.includes('--selftest')) {
   const mH = normalizeMdForCompare('active(10)、**draft**(3)');
   const mI = normalizeMdForCompare('active(10)、**running**(3)');
   if (mH === mI) bad.push('md 值名变化必须被识别为漂移');
+  // 顺序归一的回归：count 变动会让产物里的 values 换位，换位本身不是语义漂移（#2526）。
+  const ordMdA = normalizeMdForCompare('**draft**(3)、active(10)');
+  const ordMdB = normalizeMdForCompare('active(14)、**draft**(10)');
+  if (ordMdA !== ordMdB) bad.push('md 明细顺序变化不应构成漂移');
+  const ordJsonA = normalizeJsonForCompare('{"frontend":{"pdm":{"values":[{"value":"b","covered":true},{"value":"a","covered":true}]}}}');
+  const ordJsonB = normalizeJsonForCompare('{"frontend":{"pdm":{"values":[{"value":"a","covered":true},{"value":"b","covered":true}]}}}');
+  if (ordJsonA !== ordJsonB) bad.push('json values 顺序变化不应构成漂移');
+  const ordJsonC = normalizeJsonForCompare('{"frontend":{"pdm":{"values":[{"value":"a","covered":true},{"value":"c","covered":true}]}}}');
+  if (ordJsonA === ordJsonC) bad.push('json values 集合变化必须被识别为漂移');
 
   if (bad.length) {
     console.error('[status-vocab] SELFTEST FAIL');
@@ -537,9 +550,29 @@ function stripVolatile(node) {
   return node;
 }
 
+// values 数组在产物里按命中次数降序（renderJson / renderMarkdown 都是），于是任何 count 变动
+// 都会让「计数相近」的几个值整体换位：JS 的 sort 对相等元素保持插入序，count 一变名次就跟着动。
+// 顺序不是状态语义，比较前按 value 名重排；产物本身仍按热度排出，人读的可读性不变。
+// 2026-12-31 之前顺序参与文本比对，导致 #2526 仅因 mes.active 的 count 23→19 就整体漂红，
+// 并逼着每个碰到状态字面量的 PR 都重生基线、在同一个 JSON 上反复冲突。
+function sortValueArrays(node) {
+  if (Array.isArray(node)) return node.map(sortValueArrays);
+  if (node && typeof node === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(node)) out[k] = sortValueArrays(v);
+    if (Array.isArray(out.values)) {
+      out.values = out.values
+        .slice()
+        .sort((a, b) => String(a?.value ?? '').localeCompare(String(b?.value ?? '')));
+    }
+    return out;
+  }
+  return node;
+}
+
 function normalizeJsonForCompare(text) {
   try {
-    return JSON.stringify(stripVolatile(JSON.parse(text)), null, 2);
+    return JSON.stringify(sortValueArrays(stripVolatile(JSON.parse(text))), null, 2);
   } catch {
     return text; // 非法 JSON 原样返回，交由差异/缺失逻辑报错
   }
@@ -547,13 +580,27 @@ function normalizeJsonForCompare(text) {
 
 // markdown 侧同样只比对状态语义：去掉生成时间、汇总表里的「出现次数」列、
 // 明细里的 `value(命中次数)` 计数。值名、粗体（库内未覆盖标记）、note、值数都保留。
+// 明细行本身也是按命中次数排的，比较前按值名重排（与 JSON 侧同一口径）。
+function sortValueLine(line) {
+  if (!line.includes('、')) return line;
+  const parts = line.split('、');
+  if (parts.length < 2 || !parts.every((p) => MD_VALUE_ITEM.test(p.trim()))) return line;
+  return parts
+    .slice()
+    .sort((a, b) => a.trim().localeCompare(b.trim()))
+    .join('、');
+}
+
 function normalizeMdForCompare(text) {
   return text
     .replace(/(生成时间：)[0-9T:.Z-]+/g, '$1<TS>')
     // | 域 | 值数 | 出现次数 | 库内未覆盖 |  →  第 3 列（出现次数）归零
     .replace(/^\| ([^|]+?) \| ([0-9]+) \| ([0-9]+) \| (.+?) \|$/gm, '| $1 | $2 | <USES> | $4 |')
     // 明细列表里的 `value(命中次数)`（半角括号只会用于计数，note 用全角括号）
-    .replace(/\(([0-9]+)\)/g, '(<USES>)');
+    .replace(/\(([0-9]+)\)/g, '(<USES>)')
+    .split('\n')
+    .map(sortValueLine)
+    .join('\n');
 }
 
 /** 只读新鲜度：已提交的 baseline/candidates 必须等于当前代码重新生成的结果（时间戳除外） */

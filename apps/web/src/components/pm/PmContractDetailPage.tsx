@@ -121,7 +121,7 @@ const PmContractDetailPage: React.FC = () => {
           <CardHeader sx={{ pb: 2 }}>
             <Typography
               variant='h6'
-              sx={{ fontSize: designTokens.typography.fontSize.scale['1.125rem'] }}
+              sx={{ fontSize: designTokens.typography.fontSize.lg }}
             >
               {i18n.t('pages.pm_contract_detail_page.k0')}
             </Typography>
@@ -216,7 +216,7 @@ const PmContractDetailPage: React.FC = () => {
           <CardHeader sx={{ pb: 2 }}>
             <Typography
               variant='h6'
-              sx={{ fontSize: designTokens.typography.fontSize.scale['1.125rem'] }}
+              sx={{ fontSize: designTokens.typography.fontSize.lg }}
             >
               {i18n.t('pages.pm_contract_detail_page.k1')}
             </Typography>
@@ -290,7 +290,7 @@ const PmContractDetailPage: React.FC = () => {
           <CardHeader sx={{ pb: 2 }}>
             <Typography
               variant='h6'
-              sx={{ fontSize: designTokens.typography.fontSize.scale['1.125rem'] }}
+              sx={{ fontSize: designTokens.typography.fontSize.lg }}
             >
               {i18n.t('pages.pm_contract_detail_page.k2')}
             </Typography>
@@ -308,7 +308,7 @@ const PmContractDetailPage: React.FC = () => {
         <CardHeader sx={{ pb: 2 }}>
           <Typography
             variant='h6'
-            sx={{ fontSize: designTokens.typography.fontSize.scale['1.125rem'] }}
+            sx={{ fontSize: designTokens.typography.fontSize.lg }}
           >
             {i18n.t('pages.pm_contract_detail_page.k3')}
           </Typography>
@@ -327,7 +327,7 @@ const PmContractDetailPage: React.FC = () => {
                     border: '1px solid var(--divider)',
                     borderRadius: 'var(--radius-lg, 12px)',
                     p: 2,
-                    transition: 'border-color 0.2s',
+                    transition: 'border-color var(--duration-normal)',
                     '&:hover': { borderColor: theme.palette.primary[300] },
                   }}
                 >
@@ -391,7 +391,7 @@ const PmContractDetailPage: React.FC = () => {
         <CardHeader sx={{ pb: 2 }}>
           <Typography
             variant='h6'
-            sx={{ fontSize: designTokens.typography.fontSize.scale['1.125rem'] }}
+            sx={{ fontSize: designTokens.typography.fontSize.lg }}
           >
             {i18n.t('pages.pm_contract_detail_page.k6')}
           </Typography>

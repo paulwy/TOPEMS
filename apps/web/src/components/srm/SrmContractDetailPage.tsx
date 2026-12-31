@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Box,
@@ -152,7 +153,9 @@ const SrmContractDetailPage: React.FC = () => {
                 <Calendar sx={{ width: 16, height: 16, color: 'primary.main' }} />
               </Avatar>
               <Box>
-                <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+                <InputLabel
+                  sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+                >
                   {i18n.t('pages.srm_contract_detail_page.k10')}
                 </InputLabel>
                 <Typography sx={{ mt: 0.5 }}>
@@ -167,7 +170,9 @@ const SrmContractDetailPage: React.FC = () => {
                 <Calendar sx={{ width: 16, height: 16, color: 'primary.main' }} />
               </Avatar>
               <Box>
-                <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+                <InputLabel
+                  sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+                >
                   {i18n.t('pages.srm_contract_detail_page.k11')}
                 </InputLabel>
                 <Typography sx={{ mt: 0.5 }}>
@@ -182,7 +187,9 @@ const SrmContractDetailPage: React.FC = () => {
                 <Calendar sx={{ width: 16, height: 16, color: 'primary.main' }} />
               </Avatar>
               <Box>
-                <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+                <InputLabel
+                  sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+                >
                   {i18n.t('pages.srm_contract_detail_page.k12')}
                 </InputLabel>
                 <Typography sx={{ mt: 0.5 }}>
@@ -210,13 +217,17 @@ const SrmContractDetailPage: React.FC = () => {
           }}
         >
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {i18n.t('pages.srm_contract_detail_page.k14')}
             </InputLabel>
             <Typography sx={{ mt: 0.5 }}>{contract.contract_type}</Typography>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {i18n.t('pages.srm_contract_detail_page.k15')}
             </InputLabel>
             <Box sx={{ mt: 0.5 }}>
@@ -231,7 +242,9 @@ const SrmContractDetailPage: React.FC = () => {
             </Box>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {i18n.t('pages.srm_contract_detail_page.k17')}
             </InputLabel>
             <Box sx={{ mt: 0.5 }}>
@@ -243,21 +256,27 @@ const SrmContractDetailPage: React.FC = () => {
             </Box>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {i18n.t('pages.srm_contract_detail_page.id_18')}
             </InputLabel>
             <Typography sx={{ mt: 0.5 }}>{contract.supplier_id}</Typography>
           </Box>
           {contract.remarks && (
             <Box sx={{ gridColumn: 'span 2' }}>
-              <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+              <InputLabel
+                sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+              >
                 {i18n.t('pages.srm_contract_detail_page.k19')}
               </InputLabel>
               <Typography sx={{ mt: 0.5 }}>{contract.remarks}</Typography>
             </Box>
           )}
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {i18n.t('pages.srm_contract_detail_page.k20')}
             </InputLabel>
             <Typography sx={{ mt: 0.5 }}>
@@ -265,7 +284,9 @@ const SrmContractDetailPage: React.FC = () => {
             </Typography>
           </Box>
           <Box>
-            <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
+            <InputLabel
+              sx={{ fontSize: designTokens.typography.fontSize.xs, color: 'text.secondary' }}
+            >
               {i18n.t('pages.srm_contract_detail_page.k21')}
             </InputLabel>
             <Typography sx={{ mt: 0.5 }}>

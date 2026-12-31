@@ -143,7 +143,7 @@ const SrmOrderStats: React.FC = () => {
                 variant='body2'
                 sx={{
                   color: 'slate.600',
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                 }}
               >
                 {stat.label}

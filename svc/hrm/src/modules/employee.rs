@@ -98,7 +98,9 @@ async fn employee_tenant_by_id(
     "search": "张三",
     "status": "active",
     "department_id": "550e8400-e29b-41d4-a716-446655440002",
-    "org_id": "550e8400-e29b-41d4-a716-446655440001"
+    "org_id": "550e8400-e29b-41d4-a716-446655440001",
+    "sort_by": "employee_number",
+    "sort_order": "asc"
 }))]
 pub struct EmployeePaginationParams {
     #[schema(example = 1)]
@@ -114,6 +116,12 @@ pub struct EmployeePaginationParams {
     pub department_id: Option<Uuid>,
     #[schema(example = "550e8400-e29b-41d4-a716-446655440001")]
     pub org_id: Option<Uuid>,
+    /// 排序字段：employee_number（缺省）/ name / hire_date / monthly_salary / status / created_at
+    #[schema(example = "employee_number")]
+    pub sort_by: Option<String>,
+    /// 排序方向：asc（缺省）/ desc
+    #[schema(example = "asc")]
+    pub sort_order: Option<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -177,6 +185,8 @@ pub async fn list_employees(
             params.status,
             params.department_id,
             params.org_id,
+            params.sort_by,
+            params.sort_order,
         )
         .await;
 
@@ -935,7 +945,8 @@ pub async fn export_employees(
                        d.name as department_name
                 FROM hrm.employees e
                 LEFT JOIN hrm.departments d ON e.department_id = d.id
-                WHERE ($2::uuid = '00000000-0000-0000-0000-000000000000' OR e.tenant_id = $2::uuid) AND e.id = ANY($1)
+                WHERE e.deleted_at IS NULL
+                  AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR e.tenant_id = $2::uuid) AND e.id = ANY($1)
                 LIMIT $3
                 "#
             ))
@@ -960,7 +971,8 @@ pub async fn export_employees(
                        d.name as department_name
                 FROM hrm.employees e
                 LEFT JOIN hrm.departments d ON e.department_id = d.id
-                WHERE ($1::uuid = '00000000-0000-0000-0000-000000000000' OR e.tenant_id = $1::uuid)
+                WHERE e.deleted_at IS NULL
+                  AND ($1::uuid = '00000000-0000-0000-0000-000000000000' OR e.tenant_id = $1::uuid)
                 LIMIT $2
                 "#
             ))
@@ -1064,6 +1076,8 @@ mod tests {
             status: None,
             department_id: None,
             org_id: None,
+            sort_by: None,
+            sort_order: None,
         };
         assert!(params.page.is_none());
         assert!(params.page_size.is_none());
@@ -1071,6 +1085,8 @@ mod tests {
         assert!(params.status.is_none());
         assert!(params.department_id.is_none());
         assert!(params.org_id.is_none());
+        assert!(params.sort_by.is_none());
+        assert!(params.sort_order.is_none());
     }
 
     #[test]
@@ -1084,6 +1100,8 @@ mod tests {
             status: Some("active".to_string()),
             department_id: Some(dept_id),
             org_id: Some(org_id),
+            sort_by: Some("hire_date".to_string()),
+            sort_order: Some("desc".to_string()),
         };
         assert_eq!(params.page, Some(2));
         assert_eq!(params.page_size, Some(50));
@@ -1091,6 +1109,8 @@ mod tests {
         assert_eq!(params.status.as_deref(), Some("active"));
         assert_eq!(params.department_id, Some(dept_id));
         assert_eq!(params.org_id, Some(org_id));
+        assert_eq!(params.sort_by.as_deref(), Some("hire_date"));
+        assert_eq!(params.sort_order.as_deref(), Some("desc"));
     }
 
     #[test]
@@ -1102,6 +1122,8 @@ mod tests {
             status: None,
             department_id: None,
             org_id: None,
+            sort_by: None,
+            sort_order: None,
         };
         let debug = format!("{:?}", params);
         assert!(debug.contains("EmployeePaginationParams"));

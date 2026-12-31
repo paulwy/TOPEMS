@@ -84,6 +84,16 @@ pub async fn list_batches(
         },
     };
 
+    // params.warehouse_id 是裸字符串、直接进 $1::uuid：非法值原来是 500，
+    // 这里先解析成 Option<Uuid>，非法直接 400。
+    let warehouse_id = match params.warehouse_id.as_deref() {
+        Some(raw) if !raw.trim().is_empty() => match Uuid::parse_str(raw.trim()) {
+            Ok(u) => Some(u),
+            Err(_) => return ApiResponse::bad_request("warehouse_id 不是合法 UUID"),
+        },
+        _ => None,
+    };
+
     let result = sqlx::query_as::<_, Batch>(
         only_own_schema_query!("wms", r#"
         SELECT id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, batch_no, sku, material_name, specification, unit, quantity, available_quantity, warehouse_id, warehouse_name, location_id, location_code, supplier_id, supplier_name, production_date, expiry_date, receipt_date, quality_status, CASE WHEN status = 'active' THEN 'in_stock' ELSE status END AS status, manufacture_date, shelf_life_days, remaining_days, unit_price, total_value, remark, created_at, updated_at FROM wms.batches
@@ -101,7 +111,7 @@ pub async fn list_batches(
         LIMIT $7 OFFSET $8
         "#),
     )
-    .bind(&params.warehouse_id)
+    .bind(warehouse_id)
     .bind(params.sku.as_ref().map(|s| format!("%{}%", s)))
     .bind(params.batch_no.as_ref().map(|s| format!("%{}%", s)))
     .bind(params.supplier_id)
@@ -131,7 +141,7 @@ pub async fn list_batches(
                   AND tenant_id = $7::uuid
                 "#
             ))
-            .bind(&params.warehouse_id)
+            .bind(warehouse_id)
             .bind(params.sku.as_ref().map(|s| format!("%{}%", s)))
             .bind(params.batch_no.as_ref().map(|s| format!("%{}%", s)))
             .bind(params.supplier_id)
@@ -170,6 +180,7 @@ pub async fn list_batches(
     security(("BearerAuth" = ["wms:write"])),
     path = "/api/wms/batches",
     tag = "wms",
+    request_body = CreateBatchRequest,
     responses(
         (status = 201, description = "创建成功"),
         (status = 400, description = "请求参数错误"),
@@ -180,6 +191,7 @@ pub async fn list_batches(
 pub async fn create_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: axum::http::HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CreateBatchRequest>,
 ) -> ApiResponse<Batch> {
@@ -195,15 +207,30 @@ pub async fn create_batch(
     let id = Uuid::new_v4();
     let now = Utc::now();
 
-    // 租户绑定对齐新惯例：超管→SQL NULL（公共行），普通用户→claims.tenant_id。
-    let tenant_id: Option<Uuid> = match claims
-        .tenant_id
-        .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok())
-    {
-        Some(t) => Some(t),
-        None => return ApiResponse::bad_request("缺少租户上下文（超管需携带 x-tenant-id）"),
+    // 与其余 WMS 写路径统一走 tenant_of：原实现只读 claims.tenant_id，
+    // 超管即便带了 x-tenant-id 也一律 400；且注释承诺的 header 兜底并未实现。
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
+    if let Some(warehouse_id) = req.warehouse_id {
+        let existed = sqlx::query_scalar::<_, i32>(only_own_schema_query!(
+            "wms",
+            "SELECT 1 FROM wms.warehouses WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+        ))
+        .bind(warehouse_id)
+        .bind(tenant_id)
+        .fetch_optional(&mut **txn)
+        .await;
+        match existed {
+            Ok(Some(_)) => {}
+            Ok(None) => return ApiResponse::bad_request("仓库不存在或不属于当前租户"),
+            Err(e) => {
+                tracing::error!("校验批次仓库失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("创建批次失败".to_string()));
+            }
+        }
+    }
 
     let quality_status = match req.quality_status.as_deref() {
         None => BatchQualityStatus::DEFAULT,
@@ -220,8 +247,14 @@ pub async fn create_batch(
             available_quantity, warehouse_id, location_id, supplier_id,
             production_date, expiry_date, receipt_date, quality_status, status,
             manufacture_date, shelf_life_days, unit_price, remark, created_at, updated_at,
-            tenant_id
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::timestamptz, $13::timestamptz, $14::timestamptz, $15, $16, $17::timestamptz, $18, $19, $20, $21, $22, $23)
+            tenant_id, remaining_days, total_value
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::timestamptz, $13::timestamptz, $14::timestamptz, $15, $16, $17::timestamptz, $18, $19, $20, $21, $22, $23,
+            -- remaining_days / total_value 是无生成表达式的普通列，必须由写路径维护，
+            -- 否则「即将过期 / 已过期 / 批次统计」读到的永远是 NULL / 0。
+            CASE WHEN $13::timestamptz IS NULL THEN NULL
+                 ELSE (($13::timestamptz)::date - CURRENT_DATE) END,
+            CASE WHEN $19::numeric IS NULL THEN NULL
+                 ELSE ROUND(($7::numeric) * ($19::numeric), 2) END)
         RETURNING id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id,
                   batch_no, sku, material_name, specification, unit, quantity, available_quantity,
                   warehouse_id, warehouse_name, location_id, location_code, supplier_id, supplier_name,
@@ -336,6 +369,7 @@ pub async fn get_batch(
     security(("BearerAuth" = ["wms:update"])),
     path = "/api/wms/batches/{id}",
     tag = "wms",
+    request_body = UpdateBatchRequest,
     responses(
         (status = 200, description = "更新成功"),
         (status = 400, description = "请求参数错误"),
@@ -348,6 +382,7 @@ pub async fn update_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
+    headers: axum::http::HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<UpdateBatchRequest>,
 ) -> ApiResponse<Batch> {
@@ -368,6 +403,10 @@ pub async fn update_batch(
         }
     };
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let now = Utc::now();
 
     let requested_quality = match req.quality_status.as_deref() {
@@ -406,8 +445,20 @@ pub async fn update_batch(
             shelf_life_days = COALESCE($15, shelf_life_days),
             unit_price = COALESCE($16, unit_price),
             remark = COALESCE($17, remark),
+            remaining_days = CASE
+                WHEN $11::timestamptz IS NOT NULL THEN (($11::timestamptz)::date - CURRENT_DATE)
+                ELSE remaining_days
+            END,
+            total_value = CASE
+                WHEN $6::numeric IS NOT NULL OR $16::numeric IS NOT NULL THEN
+                    ROUND(
+                        COALESCE($6::numeric, quantity, 0) * COALESCE($16::numeric, unit_price, 0),
+                        2
+                    )
+                ELSE total_value
+            END,
             updated_at = $18
-        WHERE id = $19 AND deleted_at IS NULL
+        WHERE id = $19 AND tenant_id = $20 AND deleted_at IS NULL
           AND (status = ANY(ARRAY['in_stock','reserved','out_stock','frozen','scrapped'])
                OR status = 'active')
           AND quality_status = ANY(ARRAY['pending','inspecting','qualified','unqualified'])
@@ -455,6 +506,7 @@ pub async fn update_batch(
     .bind(&req.remark)
     .bind(now)
     .bind(batch_id)
+    .bind(tenant)
     .fetch_one(&mut **txn)
     .await;
 
@@ -494,6 +546,7 @@ pub async fn delete_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
+    headers: axum::http::HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<String> {
     let mut guard = txn_arc.lock().await;
@@ -513,11 +566,16 @@ pub async fn delete_batch(
         }
     };
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let result = sqlx::query(only_own_schema_query!(
         "wms",
-        "UPDATE wms.batches SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL"
+        "UPDATE wms.batches SET deleted_at = NOW() WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
     ))
     .bind(batch_id)
+    .bind(tenant)
     .execute(&mut **txn)
     .await;
 
@@ -549,6 +607,7 @@ pub async fn delete_batch(
 pub async fn get_batch_statistics(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: axum::http::HeaderMap,
     Query(params): Query<serde_json::Value>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<BatchStatistics> {
@@ -562,12 +621,22 @@ pub async fn get_batch_statistics(
         Err(e) => return e.0,
     }
 
-    let warehouse_id = params
-        .get("warehouse_id")
-        .and_then(|v| v.as_str())
-        .and_then(|s| Uuid::parse_str(s).ok());
+    // 这条统计原本既没有租户条件、也没走 only_own_schema_query 边界宏，
+    // 会把全库（所有租户）的批次数量与金额汇总返回。
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+    let warehouse_id = match params.get("warehouse_id").and_then(|v| v.as_str()) {
+        Some(raw) if !raw.trim().is_empty() => match Uuid::parse_str(raw.trim()) {
+            Ok(u) => Some(u),
+            Err(_) => return ApiResponse::bad_request("warehouse_id 不是合法 UUID"),
+        },
+        _ => None,
+    };
 
-    let result = sqlx::query(
+    let result = sqlx::query(only_own_schema_query!(
+        "wms",
         r#"
         SELECT
             COUNT(*)::bigint as total_batches,
@@ -578,13 +647,15 @@ pub async fn get_batch_statistics(
             COALESCE(SUM(CASE WHEN quality_status = 'pending' THEN 1 ELSE 0 END), 0)::bigint as quality_pending_count
         FROM wms.batches
         WHERE deleted_at IS NULL
+          AND tenant_id = $2::uuid
           AND ($1::uuid IS NULL OR warehouse_id = $1::uuid)
           AND (status = ANY(ARRAY['in_stock','reserved','out_stock','frozen','scrapped'])
                OR status = 'active')
           AND quality_status = ANY(ARRAY['pending','inspecting','qualified','unqualified'])
-        "#,
-    )
+        "#
+    ))
     .bind(warehouse_id)
+    .bind(tenant)
     .fetch_one(&mut **txn)
     .await;
 
@@ -639,11 +710,19 @@ pub async fn get_expiring_soon(
         Err(e) => return e.0,
     }
 
-    let days: i32 = params.get("days").and_then(|v| v.as_i64()).unwrap_or(30) as i32;
-    let warehouse_id = params
-        .get("warehouse_id")
-        .and_then(|v| v.as_str())
-        .and_then(|s| Uuid::parse_str(s).ok());
+    // days 原先直接 as i32 截断，负数/超大值会把窗口算错，这里收敛到 1..=3650 天
+    let days: i32 = params
+        .get("days")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(30)
+        .clamp(1, 3650) as i32;
+    let warehouse_id = match params.get("warehouse_id").and_then(|v| v.as_str()) {
+        Some(raw) if !raw.trim().is_empty() => match Uuid::parse_str(raw.trim()) {
+            Ok(u) => Some(u),
+            Err(_) => return ApiResponse::bad_request("warehouse_id 不是合法 UUID"),
+        },
+        _ => None,
+    };
 
     let result = sqlx::query_as::<_, Batch>(
         only_own_schema_query!("wms", r#"
@@ -702,10 +781,14 @@ pub async fn get_expired(
         Err(e) => return e.0,
     }
 
-    let warehouse_id = params
-        .get("warehouse_id")
-        .and_then(|v| v.as_str())
-        .and_then(|s| Uuid::parse_str(s).ok());
+    // 非法 UUID 原先被静默忽略 → 退回「不限仓库」的全仓查询，这里显式 400
+    let warehouse_id = match params.get("warehouse_id").and_then(|v| v.as_str()) {
+        Some(raw) if !raw.trim().is_empty() => match Uuid::parse_str(raw.trim()) {
+            Ok(u) => Some(u),
+            Err(_) => return ApiResponse::bad_request("warehouse_id 不是合法 UUID"),
+        },
+        _ => None,
+    };
 
     let result = sqlx::query_as::<_, Batch>(
         only_own_schema_query!("wms", r#"
@@ -746,6 +829,7 @@ pub async fn adjust_quantity(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
+    headers: axum::http::HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(data): Json<serde_json::Value>,
 ) -> ApiResponse<Batch> {
@@ -766,7 +850,17 @@ pub async fn adjust_quantity(
         }
     };
 
-    let quantity = data.get("quantity").and_then(|v| v.as_f64()).unwrap_or(0.0);
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+    // 原实现缺参按 0 处理、也允许把数量调成负数；这里要求显式非零有限数量，
+    // 并由 SQL 兜住「调整后总量/可用量不得为负」。
+    let quantity = match data.get("quantity").and_then(|v| v.as_f64()) {
+        Some(v) if v.is_finite() && v.abs() > f64::EPSILON => v,
+        Some(_) => return ApiResponse::bad_request("调整数量不能为 0"),
+        None => return ApiResponse::bad_request("缺少 quantity 调整数量"),
+    };
 
     let result = sqlx::query_as::<_, Batch>(only_own_schema_query!(
         "wms",
@@ -774,14 +868,21 @@ pub async fn adjust_quantity(
         UPDATE wms.batches SET
             quantity = quantity + $1,
             available_quantity = available_quantity + $1,
+            total_value = CASE
+                WHEN unit_price IS NULL THEN total_value
+                ELSE ROUND((quantity + $1) * unit_price, 2)
+            END,
             updated_at = NOW()
-        WHERE id = $2 AND deleted_at IS NULL
+        WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL
           AND status IN ('in_stock','reserved')
+          AND quantity + $1 >= 0
+          AND available_quantity + $1 >= 0
         RETURNING *
         "#
     ))
     .bind(quantity)
     .bind(batch_id)
+    .bind(tenant)
     .fetch_one(&mut **txn)
     .await;
 
@@ -819,6 +920,7 @@ pub async fn transfer_location(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
+    headers: axum::http::HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(data): Json<serde_json::Value>,
 ) -> ApiResponse<Batch> {
@@ -839,6 +941,10 @@ pub async fn transfer_location(
         }
     };
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     // to_location_id 为 UUID 字符串；空串/缺省表示保持原库位，非法 UUID 返回 400
     let to_location_id: Option<Uuid> = match data.get("to_location_id").and_then(|v| v.as_str()) {
         Some(s) if !s.trim().is_empty() => match Uuid::parse_str(s.trim()) {
@@ -856,13 +962,14 @@ pub async fn transfer_location(
         UPDATE wms.batches SET
             location_id = COALESCE($1::uuid, location_id),
             updated_at = NOW()
-        WHERE id = $2 AND deleted_at IS NULL
+        WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL
           AND status IN ('in_stock','reserved')
         RETURNING *
         "#
     ))
     .bind(to_location_id)
     .bind(batch_id)
+    .bind(tenant)
     .fetch_one(&mut **txn)
     .await;
 

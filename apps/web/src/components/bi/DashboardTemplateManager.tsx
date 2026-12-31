@@ -34,6 +34,7 @@ import {
   type DashboardTemplate,
 } from '@/api/bi';
 import { logger } from '@/utils/logger';
+import { lineClampSx } from '../sharedSx';
 
 export const DashboardTemplateManager: React.FC<{
   onDashboardCreated?: () => void;
@@ -283,7 +284,7 @@ export const DashboardTemplateManager: React.FC<{
               key={template.id}
               sx={{
                 position: 'relative',
-                transition: 'all 0.3s',
+                transition: 'all var(--duration-slow)',
                 '&:hover': {
                   boxShadow: 'var(--elevation-card-hover)',
                   transform: 'translateY(-2px)',
@@ -344,12 +345,9 @@ export const DashboardTemplateManager: React.FC<{
                   <Typography
                     variant='body2'
                     sx={{
+                      ...lineClampSx(2),
                       color: 'text.secondary',
                       mb: 2,
-                      display: '-webkit-box',
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: 'vertical',
-                      overflow: 'hidden',
                     }}
                   >
                     {template.description}

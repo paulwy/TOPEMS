@@ -6,6 +6,7 @@ import type { AccountingSubject } from '@/api/finance';
 import { localizedName } from '@/utils/i18n';
 
 import { useTranslation } from 'react-i18next';
+import { lineClampSx } from '../../../sharedSx';
 
 interface SubjectListPanelProps {
   subjects: AccountingSubject[];
@@ -38,7 +39,7 @@ const SubjectListPanel: React.FC<SubjectListPanelProps> = ({ subjects, subjectSt
             sx={{
               bgcolor: 'background.paper',
               '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
-              transition: 'box-shadow 0.3s',
+              transition: 'box-shadow var(--duration-slow)',
               border: 1,
               borderColor: 'divider',
               borderRadius: 'var(--radius-sm, 4px)',
@@ -136,13 +137,9 @@ const SubjectListPanel: React.FC<SubjectListPanelProps> = ({ subjects, subjectSt
               <Typography
                 variant='body2'
                 sx={{
+                  ...lineClampSx(2),
                   color: 'text.secondary',
                   mt: 1,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  display: '-webkit-box',
-                  WebkitLineClamp: 2,
-                  WebkitBoxOrient: 'vertical',
                 }}
               >
                 {subject.description}

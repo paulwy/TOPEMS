@@ -139,6 +139,7 @@ pub async fn list_plans(
     post,
     security(("BearerAuth" = ["hrm:training:write"])),
     path = "/training-plans",
+    request_body = CreateTrainingPlanRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -279,6 +280,7 @@ pub async fn get_plan(
     put,
     security(("BearerAuth" = ["hrm:training:write"])),
     path = "/training-plans/{id}",
+    request_body = UpdateTrainingPlanRequest,
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -519,6 +521,7 @@ pub async fn list_courses(
     post,
     security(("BearerAuth" = ["hrm:training:write"])),
     path = "/training-courses",
+    request_body = CreateTrainingCourseRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -641,6 +644,7 @@ pub async fn get_course(
     put,
     security(("BearerAuth" = ["hrm:training:write"])),
     path = "/training-courses/{id}",
+    request_body = UpdateTrainingCourseRequest,
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -865,6 +869,7 @@ pub async fn list_records(
     post,
     security(("BearerAuth" = ["hrm:training:write"])),
     path = "/training-records",
+    request_body = CreateTrainingRecordRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -957,6 +962,62 @@ pub async fn enroll_course(
         .as_deref()
         .and_then(|s| Uuid::parse_str(s).ok())
         .unwrap_or_else(Uuid::nil);
+
+    // 报名约束：同一课程同一员工不能重复报名；课程设了 max_participants 时不能超额
+    let capacity = sqlx::query_scalar::<_, Option<i32>>(only_own_schema_query!(
+        "hrm",
+        "SELECT max_participants FROM hrm.training_courses WHERE id = $1 AND deleted_at IS NULL"
+    ))
+    .bind(id)
+    .fetch_optional(&mut **txn)
+    .await;
+    let capacity = match capacity {
+        Ok(Some(c)) => c,
+        Ok(None) => return ApiResponse::<TrainingRecord>::not_found("培训课程不存在"),
+        Err(e) => {
+            tracing::error!("查询培训课程失败: {}", e);
+            return ApiResponse::<TrainingRecord>::server_error("查询培训课程失败");
+        }
+    };
+
+    let enrolled = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "hrm",
+        "SELECT COUNT(*) FROM hrm.training_records WHERE course_id = $1 AND deleted_at IS NULL"
+    ))
+    .bind(id)
+    .fetch_one(&mut **txn)
+    .await;
+    let enrolled = match enrolled {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计报名人数失败: {}", e);
+            return ApiResponse::<TrainingRecord>::server_error("统计报名人数失败");
+        }
+    };
+
+    let duplicated = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "hrm",
+        "SELECT COUNT(*) FROM hrm.training_records
+         WHERE course_id = $1 AND employee_id = $2 AND deleted_at IS NULL"
+    ))
+    .bind(id)
+    .bind(req.employee_id)
+    .fetch_one(&mut **txn)
+    .await;
+    match duplicated {
+        Ok(0) => {}
+        Ok(_) => return ApiResponse::error(409, "该员工已报名此课程"),
+        Err(e) => {
+            tracing::error!("校验重复报名失败: {}", e);
+            return ApiResponse::<TrainingRecord>::server_error("校验重复报名失败");
+        }
+    }
+
+    if let Some(max) = capacity {
+        if enrolled >= i64::from(max) {
+            return ApiResponse::error(409, "课程报名人数已满");
+        }
+    }
 
     let result = sqlx::query_as::<_, TrainingRecord>(only_own_schema_query!(
         "hrm",
@@ -1051,6 +1112,7 @@ pub async fn get_record(
     put,
     security(("BearerAuth" = ["hrm:training:write"])),
     path = "/training-records/{id}",
+    request_body = UpdateTrainingRecordRequest,
     params(
         ("id" = String, Path, description = "id")
     ),

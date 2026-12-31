@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, TextField, Select, MenuItem } from '@mui/material';
 import { Search } from 'lucide-react';
 import i18n from '@/i18n';
+import { getModuleLabel } from '@/config/reportTypes';
 
 interface SearchFilterBarProps {
   searchTerm: string;
@@ -66,7 +67,7 @@ const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
               key={module}
               value={module}
             >
-              {module}
+              {getModuleLabel(module)}
             </MenuItem>
           ))}
         </Select>

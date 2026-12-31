@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useEffect, useState } from 'react';
 import { formatMoney } from '@/utils/format';
 import {
@@ -30,6 +31,7 @@ import { loadScmSupplierOptions } from '@/schemas/dynamicLoaders';
 import type { SelectOption } from '@/schemas/dynamicLoaders';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/hooks/useAuth';
+import { lineClampSx } from '../sharedSx';
 
 interface FreezeDispositionDialogProps {
   open: boolean;
@@ -388,14 +390,14 @@ export default function FreezeDispositionDialog({
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>
                         <Typography
                           variant='body2'
-                          sx={{ fontSize: 12 }}
+                          sx={{ fontSize: designTokens.typography.fontSize.xs }}
                         >
                           {row.poNo ?? '-'}
                         </Typography>
                         <Typography
                           variant='caption'
                           color='text.secondary'
-                          sx={{ fontSize: 11 }}
+                          sx={{ fontSize: 'var(--type-xs)' }}
                         >
                           {row.orderStatus ?? '-'}
                           {row.expectedDate ? ` · ${row.expectedDate}` : ''}
@@ -419,10 +421,7 @@ export default function FreezeDispositionDialog({
                             variant='caption'
                             color='text.secondary'
                             sx={{
-                              display: '-webkit-box',
-                              WebkitLineClamp: 2,
-                              WebkitBoxOrient: 'vertical',
-                              overflow: 'hidden',
+                              ...lineClampSx(2),
                               mt: 0.5,
                             }}
                             title={row.remark}

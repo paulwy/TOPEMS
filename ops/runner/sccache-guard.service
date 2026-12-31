@@ -7,3 +7,9 @@ Type=oneshot
 # （迁移等于把 30–50G 热缓存作废、给所有 Rust job 换成冷编译）。
 EnvironmentFile=-/etc/topems/sccache-guard.env
 ExecStart=/usr/local/bin/sccache-guard.sh
+# oneshot 退出时 systemd 默认按 control-group 清理：`sccache --start-server` fork 出来的
+# server 落在本 unit 的 cgroup 里，服务一结束就被 SIGTERM 连坐杀掉。2026-12-29 08:0x 实测：
+# journal 每分钟一条「server 不在…已拉起」，紧接着下一分钟又是同一条——拉起→被杀，永远起不来。
+# ensure_server 只在「真长活」时才有意义，所以只对主进程发信号。
+KillMode=process
+

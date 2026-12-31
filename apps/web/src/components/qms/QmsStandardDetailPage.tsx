@@ -26,6 +26,7 @@ import { useCrudMutations } from '@/hooks';
 import { designTokens } from '@/theme/tokens';
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
 import { QMS_PATHS } from '@/module-configs/qms/config';
+import { LINE_HEIGHT } from '@topems/tokens';
 
 const QmsStandardDetailPage: React.FC = () => {
   const theme = useTheme();
@@ -445,8 +446,8 @@ const QmsStandardDetailPage: React.FC = () => {
                   <Typography
                     sx={{
                       mt: 1,
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
-                      lineHeight: 1.6,
+                      fontSize: designTokens.typography.fontSize.sm,
+                      lineHeight: LINE_HEIGHT.relaxed,
                     }}
                   >
                     {standard?.description || i18n.t('pages.qms_standard_detail_page.k22')}
@@ -524,7 +525,7 @@ const QmsStandardDetailPage: React.FC = () => {
                   sx={{
                     display: 'block',
                     mb: 0.5,
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                     color: 'text.secondary',
                   }}
                 >
@@ -544,7 +545,7 @@ const QmsStandardDetailPage: React.FC = () => {
                   sx={{
                     display: 'block',
                     mb: 0.5,
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                     color: 'text.secondary',
                   }}
                 >
@@ -570,7 +571,7 @@ const QmsStandardDetailPage: React.FC = () => {
                 sx={{
                   display: 'block',
                   mb: 0.5,
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                   color: 'text.secondary',
                 }}
               >
@@ -591,7 +592,7 @@ const QmsStandardDetailPage: React.FC = () => {
                   sx={{
                     display: 'block',
                     mb: 0.5,
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                     color: 'text.secondary',
                   }}
                 >
@@ -616,7 +617,7 @@ const QmsStandardDetailPage: React.FC = () => {
                   sx={{
                     display: 'block',
                     mb: 0.5,
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                     color: 'text.secondary',
                   }}
                 >
@@ -640,7 +641,7 @@ const QmsStandardDetailPage: React.FC = () => {
                 sx={{
                   display: 'block',
                   mb: 0.5,
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                   color: 'text.secondary',
                 }}
               >
@@ -665,7 +666,7 @@ const QmsStandardDetailPage: React.FC = () => {
                 sx={{
                   display: 'block',
                   mb: 0.5,
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                   color: 'text.secondary',
                 }}
               >
@@ -737,7 +738,7 @@ const QmsStandardDetailPage: React.FC = () => {
                 sx={{
                   display: 'block',
                   mb: 0.5,
-                  fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                  fontSize: designTokens.typography.fontSize.sm,
                   color: 'text.secondary',
                 }}
               >

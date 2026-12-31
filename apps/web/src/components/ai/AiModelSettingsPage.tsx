@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useEffect, useMemo, useState } from 'react';
 import styles from './AiModelSettingsPage.module.css';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -371,7 +372,7 @@ export const AiModelSettingsPage: React.FC = () => {
                         borderRadius: 'var(--radius-lg, 12px)',
                         borderColor: selectedModel?.id === model.id ? 'primary.main' : 'divider',
                         cursor: 'pointer',
-                        transition: 'all 0.2s',
+                        transition: 'all var(--duration-normal)',
                         '&:hover': {
                           boxShadow: 'var(--elevation-card-hover)',
                         },
@@ -444,7 +445,7 @@ export const AiModelSettingsPage: React.FC = () => {
                               label={cap}
                               size='small'
                               variant='outlined'
-                              sx={{ fontSize: 11 }}
+                              sx={{ fontSize: 'var(--type-xs)' }}
                             />
                           ))}
                         </Box>

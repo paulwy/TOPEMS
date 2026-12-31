@@ -4,6 +4,7 @@
  * 已使用 `createCrudPageAdapter` 帮助函数，
  * 将原本 30 行的 adapter 样板代码压缩为 1 行。
  */
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import CrudPage from '@/components/templates/CrudPage';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
@@ -83,7 +84,7 @@ const AnnouncementStats: React.FC = () => {
             />
             <Typography
               variant='body2'
-              sx={{ color: 'text.secondary', fontSize: 14 }}
+              sx={{ color: 'text.secondary', fontSize: designTokens.typography.fontSize.sm }}
             >
               {stat.label}
             </Typography>

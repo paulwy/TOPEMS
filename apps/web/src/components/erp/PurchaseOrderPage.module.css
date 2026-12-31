@@ -1,29 +1,29 @@
 /* src/pages/erp/PurchaseOrderPage.tsx 内联样式迁移（自动生成） */
 
 .il1 {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--accent-primary-text);
   margin-bottom: 2px;
 }
 
 .il2 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-secondary);
 }
 
 .il3 {
-  font-size: 13px;
+  font-size: var(--type-compact);
   color: var(--text-primary);
   margin-bottom: 2px;
 }
 
 .il4 {
-  font-size: var(--text-xs);
+  font-size: var(--type-xs);
   color: var(--text-secondary);
 }
 
 .il5 {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
 }
 
@@ -34,16 +34,16 @@
 }
 
 .il7 {
-  font-size: 13px;
+  font-size: var(--type-compact);
 }
 
 .il8 {
-  font-size: 13px;
+  font-size: var(--type-compact);
   color: var(--text-secondary);
 }
 
 .il9 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-secondary);
 }
 
@@ -94,7 +94,7 @@
 }
 
 .il19 {
-  font-size: var(--text-base);
+  font-size: var(--type-base);
   color: var(--text-secondary);
 }
 
@@ -112,7 +112,7 @@
 .il22 {
   margin: 0;
   color: var(--text-secondary);
-  line-height: 1.6;
+  line-height: var(--leading-relaxed);
 }
 
 .il23 {
@@ -152,8 +152,8 @@
 .il29 {
   display: block;
   margin-bottom: 4px;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--type-compact);
+  font-weight: var(--font-weight-medium);
 }
 
 .il30 {
@@ -163,43 +163,43 @@
 .il31 {
   display: block;
   margin-bottom: 4px;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--type-compact);
+  font-weight: var(--font-weight-medium);
 }
 
 .il32 {
   display: block;
   margin-bottom: 4px;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--type-compact);
+  font-weight: var(--font-weight-medium);
 }
 
 .il33 {
   display: block;
   margin-bottom: 4px;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--type-compact);
+  font-weight: var(--font-weight-medium);
 }
 
 .il34 {
   display: block;
   margin-bottom: 4px;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--type-compact);
+  font-weight: var(--font-weight-medium);
 }
 
 .il35 {
   display: block;
   margin-bottom: 4px;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--type-compact);
+  font-weight: var(--font-weight-medium);
 }
 
 .il36 {
   display: block;
   margin-bottom: 4px;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--type-compact);
+  font-weight: var(--font-weight-medium);
 }
 
 .il37 {
@@ -209,7 +209,7 @@
   border: 1px solid var(--border-default);
   background-color: var(--surface-1);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--type-base);
   resize: vertical;
   font-family: inherit;
 }
@@ -217,20 +217,20 @@
 .il38 {
   display: block;
   margin-bottom: 4px;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--type-compact);
+  font-weight: var(--font-weight-medium);
 }
 
 .il39 {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-secondary);
   margin-bottom: 4px;
 }
 
 .il40 {
-  font-size: var(--text-base);
+  font-size: var(--type-base);
   color: var(--text-primary);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .line {
@@ -242,7 +242,7 @@
 }
 
 .lineAmount {
-  font-size: var(--text-sm);
+  font-size: var(--type-sm);
   color: var(--text-secondary);
   text-align: right;
   white-space: nowrap;

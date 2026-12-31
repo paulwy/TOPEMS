@@ -115,7 +115,7 @@ export const buildSchema: EntitySchema = {
             variant: 'body2',
             sx: {
               fontFamily: 'monospace',
-              fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+              fontSize: designTokens.typography.fontSize.xs,
             },
           },
           val.length > 8 ? `${val.slice(0, 8)}...` : val
@@ -332,7 +332,7 @@ export const buildSchema: EntitySchema = {
                   bgcolor: 'action.hover',
                   borderRadius: 'var(--radius-md)',
                   fontFamily: 'monospace',
-                  fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                  fontSize: designTokens.typography.fontSize.xs,
                   maxHeight: 200,
                   overflow: 'auto',
                   whiteSpace: 'pre-wrap',

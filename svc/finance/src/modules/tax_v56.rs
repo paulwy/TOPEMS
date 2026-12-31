@@ -34,6 +34,8 @@ use axum::{
     Router,
 };
 use chrono::{DateTime, Utc};
+use rust_decimal::prelude::{FromPrimitive, ToPrimitive};
+use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use topems_shared_boundary::only_own_schema_query;
@@ -288,7 +290,7 @@ pub struct TaxForm {
     pub period_start: DateTime<Utc>,
     pub period_end: DateTime<Utc>,
     pub status: String,
-    pub total_tax_amount: f64,
+    pub total_tax_amount: Decimal,
     pub filed_at: Option<DateTime<Utc>>,
     pub accepted_at: Option<DateTime<Utc>>,
 }
@@ -299,9 +301,9 @@ pub struct TaxLine {
     pub form_id: Uuid,
     pub line_no: i32,
     pub description: String,
-    pub taxable_amount: f64,
-    pub tax_rate: f64,
-    pub tax_amount: f64,
+    pub taxable_amount: Decimal,
+    pub tax_rate: Decimal,
+    pub tax_amount: Decimal,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -318,7 +320,7 @@ pub struct TaxRate {
     pub id: Uuid,
     pub jurisdiction: String,
     pub rate_type: String,
-    pub rate: f64,
+    pub rate: Decimal,
     pub effective_from: DateTime<Utc>,
     pub effective_to: Option<DateTime<Utc>>,
     pub description: Option<String>,
@@ -331,14 +333,14 @@ pub struct TaxBracket {
     pub bracket_order: i32,
     pub threshold_from: f64,
     pub threshold_to: Option<f64>,
-    pub rate: f64,
+    pub rate: Decimal,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TaxResult {
-    pub taxable_amount: f64,
-    pub rate: f64,
-    pub tax_amount: f64,
+    pub taxable_amount: Decimal,
+    pub rate: Decimal,
+    pub tax_amount: Decimal,
     pub breakdown: Vec<TaxBreakdown>,
 }
 
@@ -347,9 +349,9 @@ pub struct TaxBreakdown {
     pub bracket_order: i32,
     pub threshold_from: f64,
     pub threshold_to: Option<f64>,
-    pub rate: f64,
-    pub taxable_in_bracket: f64,
-    pub tax_in_bracket: f64,
+    pub rate: Decimal,
+    pub taxable_in_bracket: Decimal,
+    pub tax_in_bracket: Decimal,
 }
 
 // --- 税务筹划 ---
@@ -410,8 +412,86 @@ pub struct AmendTaxFormRequest {
 pub struct TaxLineInput {
     pub line_no: i32,
     pub description: String,
-    pub taxable_amount: f64,
-    pub tax_rate: f64,
+    pub taxable_amount: Decimal,
+    pub tax_rate: Decimal,
+}
+
+/// 报税明细写入前的入参校验。
+///
+/// 历史实现把客户端给的 `taxable_amount` / `tax_rate` 原样乘出来入库：
+/// 负税率可以冲减税额、`tax_rate = 13`（把 13% 写成 13）会让税额放大 100 倍，
+/// 空 `lines` 会把一张已计算过的表单一键改成 0 元 —— 且全部"成功"返回。
+fn validate_tax_lines(lines: &[TaxLineInput]) -> Result<(), sqlx::Error> {
+    if lines.is_empty() {
+        return Err(tax_invalid_input("报税明细不能为空"));
+    }
+    for (idx, line) in lines.iter().enumerate() {
+        if line.line_no <= 0 {
+            return Err(tax_invalid_input(format!(
+                "第 {} 行 line_no 必须大于 0，当前 {}",
+                idx + 1,
+                line.line_no
+            )));
+        }
+        if line.description.trim().is_empty() {
+            return Err(tax_invalid_input(format!(
+                "第 {} 行（line_no={}）description 不能为空",
+                idx + 1,
+                line.line_no
+            )));
+        }
+        if line.taxable_amount < Decimal::ZERO {
+            return Err(tax_invalid_input(format!(
+                "第 {} 行（line_no={}）taxable_amount 不能为负，当前 {}",
+                idx + 1,
+                line.line_no,
+                line.taxable_amount
+            )));
+        }
+        if line.tax_rate < Decimal::ZERO || line.tax_rate > Decimal::ONE {
+            return Err(tax_invalid_input(format!(
+                "第 {} 行（line_no={}）tax_rate 必须在 0 到 1 之间，当前 {}；\
+                 百分数请先除以 100",
+                idx + 1,
+                line.line_no,
+                line.tax_rate
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// 报税表单类型写入前校验。
+///
+/// `TaxFormType::from_str` 对未知值回退 vat，写入侧若不校验，`form_type="VATT"`
+/// 会以原文入库、读取时按 vat 展示，等到出表时才发现类型对不上。
+fn validate_form_type(raw: &str) -> Result<&'static str, sqlx::Error> {
+    match raw.trim() {
+        "vat" => Ok("vat"),
+        "cit" => Ok("cit"),
+        "pit" => Ok("pit"),
+        "withholding" => Ok("withholding"),
+        "stamp" => Ok("stamp"),
+        other => Err(tax_invalid_input(format!(
+            "非法税务表单类型: {}，可选值: vat/cit/pit/withholding/stamp",
+            other
+        ))),
+    }
+}
+
+/// 税务筹划策略写入前校验（`TaxPlanStrategy::from_str` 对未知值回退 legal_optimization）。
+fn validate_plan_strategy(raw: &str) -> Result<&'static str, sqlx::Error> {
+    match raw.trim() {
+        "legal_optimization" => Ok("legal_optimization"),
+        "deduction_maximization" => Ok("deduction_maximization"),
+        "timing_strategy" => Ok("timing_strategy"),
+        "holding_optimization" => Ok("holding_optimization"),
+        other => Err(tax_invalid_input(format!(
+            "非法税务筹划策略: {}，可选值: legal_optimization/deduction_maximization/\
+             timing_strategy/holding_optimization",
+            other
+        ))),
+    }
 }
 
 impl AutoTaxFiler {
@@ -422,10 +502,21 @@ impl AutoTaxFiler {
         req: GenerateTaxFormRequest,
     ) -> Result<TaxFormWithLines, sqlx::Error> {
         let id = Uuid::new_v4();
-        let form_type = req
-            .form_type
-            .unwrap_or_else(|| TaxFormType::VAT.as_str().to_string());
-        let jurisdiction = req.jurisdiction.unwrap_or_else(|| "CN".to_string());
+        let form_type = match req.form_type.as_deref() {
+            Some(raw) if !raw.trim().is_empty() => validate_form_type(raw)?.to_string(),
+            _ => TaxFormType::VAT.as_str().to_string(),
+        };
+        let jurisdiction = req
+            .jurisdiction
+            .map(|j| j.trim().to_string())
+            .filter(|j| !j.is_empty())
+            .unwrap_or_else(|| "CN".to_string());
+        if req.period_end < req.period_start {
+            return Err(tax_invalid_input(format!(
+                "申报期间不合法：period_end({}) 早于 period_start({})",
+                req.period_end, req.period_start
+            )));
+        }
 
         let mut scope = db.scope_with(txn).await?;
         sqlx::query(
@@ -452,7 +543,7 @@ impl AutoTaxFiler {
             period_start: req.period_start,
             period_end: req.period_end,
             status: TaxFormStatus::Draft.as_str().to_string(),
-            total_tax_amount: 0.0,
+            total_tax_amount: Decimal::ZERO,
             filed_at: None,
             accepted_at: None,
         };
@@ -470,7 +561,7 @@ impl AutoTaxFiler {
         form_id: Uuid,
         lines: Vec<TaxLineInput>,
     ) -> Result<TaxFormWithLines, sqlx::Error> {
-        let mut total_tax: f64 = 0.0;
+        let mut total_tax: Decimal = Decimal::ZERO;
         let mut saved_lines: Vec<TaxLine> = Vec::new();
 
         let mut scope = db.scope_with(txn).await?;
@@ -487,7 +578,13 @@ impl AutoTaxFiler {
             Some(TaxFormStatus::Draft) | Some(TaxFormStatus::Calculated) => {}
             Some(TaxFormStatus::Submitted)
             | Some(TaxFormStatus::Accepted)
-            | Some(TaxFormStatus::Rejected) => return Err(sqlx::Error::RowNotFound),
+            | Some(TaxFormStatus::Rejected) => {
+                // 表单存在但状态不允许重算，返回 404 会让调用方以为单据不存在。
+                return Err(tax_state_conflict(format!(
+                    "税务表单 {} 当前状态为 {}，不允许重算",
+                    form_id, current_status
+                )));
+            }
             None => {
                 return Err(sqlx::Error::Protocol(format!(
                     "未知税务表单状态: {}",
@@ -495,6 +592,8 @@ impl AutoTaxFiler {
                 )));
             }
         }
+
+        validate_tax_lines(&lines)?;
 
         // 重算时先软删旧行，避免重复行累加。
         sqlx::query(only_own_schema_query!("finance", "UPDATE finance.finance_v56_tax_lines SET deleted_at = NOW() WHERE form_id = $1 AND tenant_id = $2 AND deleted_at IS NULL"))
@@ -504,8 +603,8 @@ impl AutoTaxFiler {
             .await?;
 
         for line_input in &lines {
-            let tax_amount =
-                (line_input.taxable_amount * line_input.tax_rate * 100.0).round() / 100.0;
+            let tax_amount = (line_input.taxable_amount * line_input.tax_rate)
+                .round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero);
             total_tax += tax_amount;
 
             let line_id = Uuid::new_v4();
@@ -597,7 +696,7 @@ impl AutoTaxFiler {
         status: Option<String>,
     ) -> Result<Vec<TaxForm>, sqlx::Error> {
         // 固定占位符：form_type $1、status $2（LIMIT 500 为常量）
-        let query = "SELECT id, form_type, jurisdiction, period_start, period_end, status, total_tax_amount, filed_at, accepted_at FROM finance.finance_v56_tax_forms WHERE 1=1 AND ($1::text IS NULL OR form_type = $1) AND ($2::text IS NULL OR status = $2) ORDER BY period_end DESC LIMIT 500";
+        let query = "SELECT id, form_type, jurisdiction, period_start, period_end, status, total_tax_amount, filed_at, accepted_at FROM finance.finance_v56_tax_forms WHERE deleted_at IS NULL AND ($1::text IS NULL OR form_type = $1) AND ($2::text IS NULL OR status = $2) ORDER BY period_end DESC LIMIT 500";
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
@@ -619,7 +718,7 @@ impl AutoTaxFiler {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
         let form: TaxForm = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, form_type, jurisdiction, period_start, period_end, status, total_tax_amount, filed_at, accepted_at FROM finance.finance_v56_tax_forms WHERE id = $1"),
+            only_own_schema_query!("finance", "SELECT id, form_type, jurisdiction, period_start, period_end, status, total_tax_amount, filed_at, accepted_at FROM finance.finance_v56_tax_forms WHERE deleted_at IS NULL AND id = $1"),
         )
         .bind(form_id)
         .fetch_one(&mut scope)
@@ -653,7 +752,11 @@ impl AutoTaxFiler {
             | Some(TaxFormStatus::Calculated)
             | Some(TaxFormStatus::Rejected) => {}
             Some(TaxFormStatus::Submitted) | Some(TaxFormStatus::Accepted) => {
-                return Err(sqlx::Error::RowNotFound);
+                // 表单存在但已提交/已受理，不允许改单 —— 这不是「不存在」。
+                return Err(tax_state_conflict(format!(
+                    "税务表单 {} 当前状态为 {}，不允许修改",
+                    form_id, current_status
+                )));
             }
             None => {
                 return Err(sqlx::Error::Protocol(format!(
@@ -663,18 +766,22 @@ impl AutoTaxFiler {
             }
         }
 
-        sqlx::query(only_own_schema_query!("finance", "UPDATE finance.finance_v56_tax_lines SET deleted_at = NOW() WHERE form_id = $1 AND tenant_id = $2"))
+        validate_tax_lines(&req.lines)?;
+
+        // 缺 `deleted_at IS NULL` 会把此前已软删的行的时间戳重写成 NOW()，
+        // 破坏「何时被删除」的审计记录。
+        sqlx::query(only_own_schema_query!("finance", "UPDATE finance.finance_v56_tax_lines SET deleted_at = NOW() WHERE form_id = $1 AND tenant_id = $2 AND deleted_at IS NULL"))
             .bind(form_id)
             .bind(tenant_id)
             .execute(&mut scope)
             .await?;
 
-        let mut total_tax: f64 = 0.0;
+        let mut total_tax: Decimal = Decimal::ZERO;
         let mut saved_lines: Vec<TaxLine> = Vec::new();
 
         for line_input in &req.lines {
-            let tax_amount =
-                (line_input.taxable_amount * line_input.tax_rate * 100.0).round() / 100.0;
+            let tax_amount = (line_input.taxable_amount * line_input.tax_rate)
+                .round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero);
             total_tax += tax_amount;
 
             let line_id = Uuid::new_v4();
@@ -714,7 +821,9 @@ impl AutoTaxFiler {
         .bind(total_tax)
         .bind(form_id)
         .bind(tenant_id)
-        .bind(TaxFormStatus::Draft.as_str())
+        // 改单后合计已重算，状态必须落 calculated：写成 draft 会让随后的
+        // `submit_form`（只接受 calculated）直接 404，用户改完单却提交不了。
+        .bind(TaxFormStatus::Calculated.as_str())
         .bind(TaxFormStatus::Draft.as_str())
         .bind(TaxFormStatus::Calculated.as_str())
         .bind(TaxFormStatus::Rejected.as_str())
@@ -737,7 +846,7 @@ impl AutoTaxFiler {
         let upcoming_forms: Vec<TaxForm> = sqlx::query_as(
             only_own_schema_query!("finance", r#"SELECT id, form_type, jurisdiction, period_start, period_end, status, total_tax_amount, filed_at, accepted_at
                FROM finance.finance_v56_tax_forms
-               WHERE tenant_id = $1 AND status IN ('draft', 'calculated')
+               WHERE tenant_id = $1 AND status IN ('draft', 'calculated') AND deleted_at IS NULL
                ORDER BY period_end ASC LIMIT 50"#),
         )
         .bind(tenant_id)
@@ -770,21 +879,21 @@ impl AutoTaxFiler {
         _tenant_id: Option<Uuid>,
         year: Option<i32>,
     ) -> Result<serde_json::Value, sqlx::Error> {
-        let sql = "SELECT form_type, COALESCE(SUM(total_tax_amount), 0) as total, COUNT(*) as cnt FROM finance.finance_v56_tax_forms WHERE ($1::int IS NULL OR date_part('year', period_end) = $1) GROUP BY form_type";
+        let sql = "SELECT form_type, COALESCE(SUM(total_tax_amount), 0) AS total, COUNT(*) as cnt FROM finance.finance_v56_tax_forms WHERE deleted_at IS NULL AND ($1::int IS NULL OR date_part('year', period_end) = $1) GROUP BY form_type";
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let rows: Vec<(String, f64, i64)> =
+        let rows: Vec<(String, Decimal, i64)> =
             sqlx::query_as(sql).bind(year).fetch_all(&mut scope).await?;
         scope.commit().await?;
 
         let mut summary = serde_json::json!({
-            "total_tax_amount": 0.0,
+            "total_tax_amount": Decimal::ZERO,
             "total_forms": 0,
             "by_type": {},
         });
 
-        let mut total_amount = 0.0f64;
+        let mut total_amount = Decimal::ZERO;
         let mut total_forms: i64 = 0;
         let mut by_type = serde_json::Map::new();
 
@@ -844,7 +953,7 @@ pub struct TaxRateCalculator;
 
 #[derive(Debug, Deserialize)]
 pub struct CalculateTaxRequest {
-    pub amount: f64,
+    pub amount: Decimal,
     pub tax_type: Option<String>,
     pub jurisdiction: Option<String>,
     pub period: Option<String>,
@@ -859,14 +968,14 @@ pub struct LookupRateParams {
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 pub struct BreakdownParams {
-    pub amount: f64,
+    pub amount: Decimal,
     pub tax_type: String,
     pub jurisdiction: Option<String>,
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 pub struct ValidateRateParams {
-    pub rate: f64,
+    pub rate: Decimal,
     pub tax_type: String,
 }
 
@@ -875,12 +984,14 @@ impl TaxRateCalculator {
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
-        amount: f64,
+        amount: Decimal,
         jurisdiction: Option<String>,
     ) -> Result<TaxResult, sqlx::Error> {
         let jur = jurisdiction.unwrap_or_else(|| "CN".to_string());
-        let rate = Self::lookup_rate_impl(db, txn, Some(tenant_id), "vat", &jur, None).await?;
-        let tax_amount = (amount * rate * 100.0).round() / 100.0;
+        let (rate, _from_db) =
+            Self::lookup_rate_impl(db, txn, Some(tenant_id), "vat", &jur, None).await?;
+        let tax_amount =
+            (amount * rate).round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero);
 
         Ok(TaxResult {
             taxable_amount: amount,
@@ -901,7 +1012,7 @@ impl TaxRateCalculator {
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
-        amount: f64,
+        amount: Decimal,
         jurisdiction: Option<String>,
     ) -> Result<TaxResult, sqlx::Error> {
         let jur = jurisdiction.unwrap_or_else(|| "CN".to_string());
@@ -910,7 +1021,11 @@ impl TaxRateCalculator {
 
         Ok(TaxResult {
             taxable_amount: amount,
-            rate: if amount > 0.0 { tax / amount } else { 0.0 },
+            rate: if amount > Decimal::ZERO {
+                tax / amount
+            } else {
+                Decimal::ZERO
+            },
             tax_amount: tax,
             breakdown,
         })
@@ -920,7 +1035,7 @@ impl TaxRateCalculator {
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
-        amount: f64,
+        amount: Decimal,
         jurisdiction: Option<String>,
     ) -> Result<TaxResult, sqlx::Error> {
         let jur = jurisdiction.unwrap_or_else(|| "CN".to_string());
@@ -929,7 +1044,11 @@ impl TaxRateCalculator {
 
         Ok(TaxResult {
             taxable_amount: amount,
-            rate: if amount > 0.0 { tax / amount } else { 0.0 },
+            rate: if amount > Decimal::ZERO {
+                tax / amount
+            } else {
+                Decimal::ZERO
+            },
             tax_amount: tax,
             breakdown,
         })
@@ -939,13 +1058,14 @@ impl TaxRateCalculator {
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
-        amount: f64,
+        amount: Decimal,
         jurisdiction: Option<String>,
     ) -> Result<TaxResult, sqlx::Error> {
         let jur = jurisdiction.unwrap_or_else(|| "CN".to_string());
-        let rate =
+        let (rate, _from_db) =
             Self::lookup_rate_impl(db, txn, Some(tenant_id), "withholding", &jur, None).await?;
-        let tax_amount = (amount * rate * 100.0).round() / 100.0;
+        let tax_amount =
+            (amount * rate).round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero);
 
         Ok(TaxResult {
             taxable_amount: amount,
@@ -970,7 +1090,7 @@ impl TaxRateCalculator {
         jurisdiction: Option<String>,
     ) -> Result<Vec<TaxRate>, sqlx::Error> {
         // 固定占位符：rate_type $1、jurisdiction $2（LIMIT 200 为常量）
-        let query = "SELECT id, jurisdiction, rate_type, rate, effective_from, effective_to, description FROM finance.finance_v56_tax_rates WHERE 1=1 AND ($1::text IS NULL OR rate_type = $1) AND ($2::text IS NULL OR jurisdiction = $2) ORDER BY effective_from DESC LIMIT 200";
+        let query = "SELECT id, jurisdiction, rate_type, rate, effective_from, effective_to, description FROM finance.finance_v56_tax_rates WHERE deleted_at IS NULL AND ($1::text IS NULL OR rate_type = $1) AND ($2::text IS NULL OR jurisdiction = $2) ORDER BY effective_from DESC LIMIT 200";
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
@@ -990,7 +1110,7 @@ impl TaxRateCalculator {
         tax_type: String,
         jurisdiction: Option<String>,
         date: Option<DateTime<Utc>>,
-    ) -> Result<f64, sqlx::Error> {
+    ) -> Result<(Decimal, bool), sqlx::Error> {
         let jur = jurisdiction.unwrap_or_else(|| "CN".to_string());
         Self::lookup_rate_impl(db, txn, tenant_id, &tax_type, &jur, date).await
     }
@@ -999,7 +1119,7 @@ impl TaxRateCalculator {
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Option<Uuid>,
-        amount: f64,
+        amount: Decimal,
         tax_type: String,
         jurisdiction: Option<String>,
     ) -> Result<Vec<TaxBreakdown>, sqlx::Error> {
@@ -1011,22 +1131,22 @@ impl TaxRateCalculator {
 
     pub async fn validate_rate(
         _db: &Db,
-        rate: f64,
+        rate: Decimal,
         tax_type: String,
     ) -> Result<serde_json::Value, sqlx::Error> {
-        let valid = (0.0..=1.0).contains(&rate);
+        let valid = (Decimal::ZERO..=Decimal::ONE).contains(&rate);
         let mut issues: Vec<String> = Vec::new();
 
         if !valid {
             issues.push("税率必须在 0 到 1 之间".to_string());
         }
 
-        let max_rates: HashMap<&str, f64> = [
-            ("vat", 0.5),
-            ("cit", 0.5),
-            ("pit", 0.45),
-            ("withholding", 0.3),
-            ("stamp", 0.1),
+        let max_rates: HashMap<&str, Decimal> = [
+            ("vat", Decimal::new(5, 1)),
+            ("cit", Decimal::new(5, 1)),
+            ("pit", Decimal::new(45, 2)),
+            ("withholding", Decimal::new(3, 1)),
+            ("stamp", Decimal::new(1, 1)),
         ]
         .iter()
         .cloned()
@@ -1046,6 +1166,11 @@ impl TaxRateCalculator {
         }))
     }
 
+    /// 返回 (税率, 是否来自数据库)。
+    ///
+    /// 第二个值区分「库里配置的税率」与「未配置时的内置兜底」，供
+    /// `/tax/rates/lookup` 在响应里标注 `rate_source`，避免调用方把兜底值
+    /// 当成已配置税率使用。
     async fn lookup_rate_impl(
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
@@ -1053,14 +1178,15 @@ impl TaxRateCalculator {
         tax_type: &str,
         jurisdiction: &str,
         date: Option<DateTime<Utc>>,
-    ) -> Result<f64, sqlx::Error> {
+    ) -> Result<(Decimal, bool), sqlx::Error> {
         let effective_date = date.unwrap_or_else(Utc::now);
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let rate: Option<f64> = sqlx::query_scalar(only_own_schema_query!(
+        let rate: Option<Decimal> = sqlx::query_scalar(only_own_schema_query!(
             "finance",
             r#"SELECT rate FROM finance.finance_v56_tax_rates WHERE rate_type = $1 AND jurisdiction = $2
+               AND deleted_at IS NULL
                AND effective_from <= $3 AND (effective_to IS NULL OR effective_to >= $3)
                ORDER BY effective_from DESC LIMIT 1"#
         ))
@@ -1071,14 +1197,20 @@ impl TaxRateCalculator {
         .await?;
         scope.commit().await?;
 
-        Ok(rate.unwrap_or(match tax_type {
-            "vat" => 0.13,
-            "cit" => 0.25,
-            "pit" => 0.03,
-            "withholding" => 0.2,
-            "stamp" => 0.005,
-            _ => 0.0,
-        }))
+        Ok(match rate {
+            Some(r) => (r, true),
+            None => {
+                let fallback = match tax_type {
+                    "vat" => Decimal::new(13, 2),
+                    "cit" => Decimal::new(25, 2),
+                    "pit" => Decimal::new(3, 2),
+                    "withholding" => Decimal::new(2, 1),
+                    "stamp" => Decimal::new(5, 3),
+                    _ => Decimal::ZERO,
+                };
+                (fallback, false)
+            }
+        })
     }
 
     async fn get_brackets_impl(
@@ -1090,17 +1222,37 @@ impl TaxRateCalculator {
     ) -> Result<Vec<TaxBracket>, sqlx::Error> {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let brackets: Vec<TaxBracket> = sqlx::query_as(only_own_schema_query!(
+        // 同一 (rate_type, jurisdiction) 往往有多个历史版本的 rate 记录，
+        // 旧实现 JOIN 全部 rate 后把每一版的档位都取出来，档位因此重复叠加：
+        // 两版 25% 的 CIT 会让 100 万应纳税所得额算出 50 万税额。
+        // 这里先锁定「当前生效」的那一条 rate，再取它的档位。
+        let rate_id: Option<Uuid> = sqlx::query_scalar(only_own_schema_query!(
             "finance",
-            r#"SELECT b.id, b.rate_id, b.bracket_order, b.threshold_from, b.threshold_to, b.rate
-               FROM finance.finance_v56_tax_brackets b
-               JOIN finance.finance_v56_tax_rates r ON b.rate_id = r.id WHERE r.rate_type = $1 AND r.jurisdiction = $2
-               ORDER BY b.bracket_order"#
+            r#"SELECT id FROM finance.finance_v56_tax_rates
+               WHERE rate_type = $1 AND jurisdiction = $2 AND deleted_at IS NULL
+                 AND effective_from <= NOW() AND (effective_to IS NULL OR effective_to >= NOW())
+               ORDER BY effective_from DESC LIMIT 1"#
         ))
         .bind(tax_type)
         .bind(jurisdiction)
-        .fetch_all(&mut scope)
+        .fetch_optional(&mut scope)
         .await?;
+
+        let brackets: Vec<TaxBracket> = match rate_id {
+            Some(rid) => {
+                sqlx::query_as(only_own_schema_query!(
+                    "finance",
+                    r#"SELECT id, rate_id, bracket_order, threshold_from, threshold_to, rate
+                       FROM finance.finance_v56_tax_brackets
+                       WHERE rate_id = $1 AND deleted_at IS NULL
+                       ORDER BY bracket_order"#
+                ))
+                .bind(rid)
+                .fetch_all(&mut scope)
+                .await?
+            }
+            None => Vec::new(),
+        };
         scope.commit().await?;
 
         if !brackets.is_empty() {
@@ -1118,16 +1270,16 @@ impl TaxRateCalculator {
                     rate_id: Uuid::new_v4(),
                     bracket_order: 1,
                     threshold_from: 0.0,
-                    threshold_to: Some(1000000.0),
-                    rate: 0.25,
+                    threshold_to: Some(1_000_000.0),
+                    rate: Decimal::new(25, 2),
                 },
                 TaxBracket {
                     id: Uuid::new_v4(),
                     rate_id: Uuid::new_v4(),
                     bracket_order: 2,
-                    threshold_from: 1000000.0,
+                    threshold_from: 1_000_000.0,
                     threshold_to: None,
-                    rate: 0.25,
+                    rate: Decimal::new(25, 2),
                 },
             ],
             "pit" => vec![
@@ -1136,48 +1288,48 @@ impl TaxRateCalculator {
                     rate_id: Uuid::new_v4(),
                     bracket_order: 1,
                     threshold_from: 0.0,
-                    threshold_to: Some(36000.0),
-                    rate: 0.03,
+                    threshold_to: Some(36_000.0),
+                    rate: Decimal::new(3, 2),
                 },
                 TaxBracket {
                     id: Uuid::new_v4(),
                     rate_id: Uuid::new_v4(),
                     bracket_order: 2,
-                    threshold_from: 36000.0,
-                    threshold_to: Some(144000.0),
-                    rate: 0.10,
+                    threshold_from: 36_000.0,
+                    threshold_to: Some(144_000.0),
+                    rate: Decimal::new(10, 2),
                 },
                 TaxBracket {
                     id: Uuid::new_v4(),
                     rate_id: Uuid::new_v4(),
                     bracket_order: 3,
-                    threshold_from: 144000.0,
-                    threshold_to: Some(300000.0),
-                    rate: 0.20,
+                    threshold_from: 144_000.0,
+                    threshold_to: Some(300_000.0),
+                    rate: Decimal::new(20, 2),
                 },
                 TaxBracket {
                     id: Uuid::new_v4(),
                     rate_id: Uuid::new_v4(),
                     bracket_order: 4,
-                    threshold_from: 300000.0,
-                    threshold_to: Some(420000.0),
-                    rate: 0.25,
+                    threshold_from: 300_000.0,
+                    threshold_to: Some(420_000.0),
+                    rate: Decimal::new(25, 2),
                 },
                 TaxBracket {
                     id: Uuid::new_v4(),
                     rate_id: Uuid::new_v4(),
                     bracket_order: 5,
-                    threshold_from: 420000.0,
-                    threshold_to: Some(660000.0),
-                    rate: 0.30,
+                    threshold_from: 420_000.0,
+                    threshold_to: Some(660_000.0),
+                    rate: Decimal::new(30, 2),
                 },
                 TaxBracket {
                     id: Uuid::new_v4(),
                     rate_id: Uuid::new_v4(),
                     bracket_order: 6,
-                    threshold_from: 660000.0,
+                    threshold_from: 660_000.0,
                     threshold_to: None,
-                    rate: 0.35,
+                    rate: Decimal::new(35, 2),
                 },
             ],
             _ => vec![TaxBracket {
@@ -1186,41 +1338,50 @@ impl TaxRateCalculator {
                 bracket_order: 1,
                 threshold_from: 0.0,
                 threshold_to: None,
-                rate: 0.0,
+                rate: Decimal::ZERO,
             }],
         }
     }
 
     fn apply_progressive_brackets(
-        amount: f64,
+        amount: Decimal,
         brackets: &[TaxBracket],
-    ) -> (f64, Vec<TaxBreakdown>) {
+    ) -> (Decimal, Vec<TaxBreakdown>) {
         let mut remaining = amount;
-        let mut total_tax = 0.0;
+        let mut total_tax = Decimal::ZERO;
         let mut breakdown = Vec::new();
 
         for bracket in brackets {
-            if remaining <= 0.0 {
+            if remaining <= Decimal::ZERO {
                 break;
             }
 
             let lower = bracket.threshold_from;
             let upper = bracket.threshold_to;
 
+            // 每个档位只从 remaining 里扣一次「本档实际计入的金额」。
+            // 历史实现先在 Some 分支扣掉整档宽度，循环末尾又按 taxable_in_bracket
+            // 再扣一次，跨档时额度被扣两遍：200,000 的 PIT 应纳税所得额只算出
+            // 11,880（应为 23,080），少算近一半；且 remaining 提前归零后高税档
+            // 从不会被命中。
             let taxable_in_bracket = match upper {
                 Some(u) => {
-                    let span = u - lower;
-                    if remaining <= span {
-                        remaining
-                    } else {
-                        remaining -= span;
-                        span
-                    }
+                    // 阈值边界为 f64；边界宽度转入 Decimal 域参与金额分档，f64 不进税额求和。
+                    let span = Decimal::from_f64(u - lower).unwrap_or(Decimal::ZERO);
+                    let width = span.max(Decimal::ZERO);
+                    let take = remaining.min(width);
+                    remaining = (remaining - take).max(Decimal::ZERO);
+                    take
                 }
-                None => remaining,
+                None => {
+                    let take = remaining;
+                    remaining = Decimal::ZERO;
+                    take
+                }
             };
 
-            let tax_in_bracket = (taxable_in_bracket * bracket.rate * 100.0).round() / 100.0;
+            let tax_in_bracket = (taxable_in_bracket * bracket.rate)
+                .round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero);
             total_tax += tax_in_bracket;
 
             breakdown.push(TaxBreakdown {
@@ -1231,12 +1392,6 @@ impl TaxRateCalculator {
                 taxable_in_bracket,
                 tax_in_bracket,
             });
-
-            if upper.is_some() {
-                remaining = (remaining - taxable_in_bracket).max(0.0);
-            } else {
-                remaining = 0.0;
-            }
         }
 
         (total_tax, breakdown)
@@ -1285,9 +1440,16 @@ impl TaxPlanner {
         req: CreatePlanRequest,
     ) -> Result<TaxPlan, sqlx::Error> {
         let id = Uuid::new_v4();
-        let strategy = req
-            .strategy
-            .unwrap_or_else(|| TaxPlanStrategy::LegalOptimization.as_str().to_string());
+        let strategy = match req.strategy.as_deref() {
+            Some(raw) if !raw.trim().is_empty() => validate_plan_strategy(raw)?.to_string(),
+            _ => TaxPlanStrategy::LegalOptimization.as_str().to_string(),
+        };
+        if req.entity.trim().is_empty() {
+            return Err(tax_invalid_input("entity 不能为空"));
+        }
+        if req.period.trim().is_empty() {
+            return Err(tax_invalid_input("period 不能为空"));
+        }
 
         let mut scope = db.scope_with(txn).await?;
         let plan = sqlx::query_as(
@@ -1298,8 +1460,8 @@ impl TaxPlanner {
         )
         .bind(id)
         .bind(tenant_id)
-        .bind(&req.entity)
-        .bind(&req.period)
+        .bind(req.entity.trim())
+        .bind(req.period.trim())
         .bind(&strategy)
         .bind(TaxPlanRiskLevel::Low.as_str())
         .bind(TaxPlanStatus::Draft.as_str())
@@ -1315,13 +1477,27 @@ impl TaxPlanner {
         tenant_id: Uuid,
         req: AnalyzeScenarioRequest,
     ) -> Result<ScenarioAnalysis, sqlx::Error> {
-        let strategy = req
-            .strategy
-            .unwrap_or_else(|| TaxPlanStrategy::LegalOptimization.as_str().to_string());
-
-        let base_tax = Self::estimate_tax(db, txn, tenant_id, req.income).await?;
+        let strategy = match req.strategy.as_deref() {
+            Some(raw) if !raw.trim().is_empty() => validate_plan_strategy(raw)?.to_string(),
+            _ => TaxPlanStrategy::LegalOptimization.as_str().to_string(),
+        };
+        if !req.income.is_finite() || req.income < 0.0 {
+            return Err(tax_invalid_input(format!(
+                "income 必须是非负有限数，当前 {}",
+                req.income
+            )));
+        }
+        if let Some(d) = req.deductions {
+            if !d.is_finite() || d < 0.0 {
+                return Err(tax_invalid_input(format!(
+                    "deductions 必须是非负有限数，当前 {}",
+                    d
+                )));
+            }
+        }
         let deductions = req.deductions.unwrap_or(0.0);
         let taxable_after_deductions = (req.income - deductions).max(0.0);
+        let base_tax = Self::estimate_tax(db, txn, tenant_id, req.income).await?;
         let reduced_tax = Self::estimate_tax(db, txn, tenant_id, taxable_after_deductions).await?;
         let savings = (base_tax - reduced_tax).max(0.0);
 
@@ -1346,7 +1522,7 @@ impl TaxPlanner {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
         let suggestions = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, plan_id, category, description, estimated_savings, confidence, action_items FROM finance.finance_v56_tax_suggestions WHERE plan_id = $1 ORDER BY estimated_savings DESC"),
+            only_own_schema_query!("finance", "SELECT id, plan_id, category, description, estimated_savings, confidence, action_items FROM finance.finance_v56_tax_suggestions WHERE deleted_at IS NULL AND plan_id = $1 ORDER BY estimated_savings DESC"),
         )
         .bind(plan_id)
         .fetch_all(&mut scope)
@@ -1361,6 +1537,19 @@ impl TaxPlanner {
         tenant_id: Uuid,
         scenarios: Vec<AnalyzeScenarioRequest>,
     ) -> Result<Vec<ScenarioAnalysis>, sqlx::Error> {
+        // 每个场景要跑 2 次档位查询 + 2 次税额计算，历史上不设上限：
+        // 一次请求塞上千个场景就是数千次往返。按批次比对不需要那么多。
+        const MAX_SCENARIOS: usize = 20;
+        if scenarios.is_empty() {
+            return Err(tax_invalid_input("scenarios 不能为空"));
+        }
+        if scenarios.len() > MAX_SCENARIOS {
+            return Err(tax_invalid_input(format!(
+                "scenarios 最多 {} 个，当前 {}",
+                MAX_SCENARIOS,
+                scenarios.len()
+            )));
+        }
         let mut results = Vec::new();
         for scenario in scenarios {
             let analysis = Self::analyze_scenario(db, txn, tenant_id, scenario).await?;
@@ -1377,7 +1566,7 @@ impl TaxPlanner {
     ) -> Result<TaxPlan, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
         let plan = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, entity, period, strategy, projected_savings, risk_level, status, approved_at FROM finance.finance_v56_tax_plans WHERE id = $1 AND tenant_id = $2"),
+            only_own_schema_query!("finance", "SELECT id, entity, period, strategy, projected_savings, risk_level, status, approved_at FROM finance.finance_v56_tax_plans WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2"),
         )
         .bind(plan_id)
         .bind(tenant_id)
@@ -1394,7 +1583,7 @@ impl TaxPlanner {
         status: Option<String>,
     ) -> Result<Vec<TaxPlan>, sqlx::Error> {
         // 固定占位符：status $1（LIMIT 200 为常量）
-        let query = "SELECT id, entity, period, strategy, projected_savings, risk_level, status, approved_at FROM finance.finance_v56_tax_plans WHERE 1=1 AND ($1::text IS NULL OR status = $1) ORDER BY created_at DESC LIMIT 200";
+        let query = "SELECT id, entity, period, strategy, projected_savings, risk_level, status, approved_at FROM finance.finance_v56_tax_plans WHERE deleted_at IS NULL AND ($1::text IS NULL OR status = $1) ORDER BY created_at DESC LIMIT 200";
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
@@ -1437,18 +1626,21 @@ impl TaxPlanner {
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         _tenant_id: Option<Uuid>,
-        entity: Option<String>,
+        jurisdiction: Option<String>,
     ) -> Result<ComplianceCheckResult, sqlx::Error> {
         let mut issues: Vec<String> = Vec::new();
         let mut warnings: Vec<String> = Vec::new();
         let mut suggestions: Vec<String> = Vec::new();
 
-        let query = "SELECT id, form_type, status FROM finance.finance_v56_tax_forms WHERE status = 'draft' AND ($1::text IS NULL OR jurisdiction = $1) ORDER BY period_end ASC LIMIT 100";
+        // 历史实现把入参 `entity`（实体/公司名）绑到 `jurisdiction` 列上，而
+        // finance_v56_tax_forms 并无 entity 列 —— 传实体名等于按一个不存在的
+        // 辖区名过滤，草稿单永远查不到，合规检查恒报「无待处理草稿」。
+        let query = "SELECT id, form_type, status FROM finance.finance_v56_tax_forms WHERE deleted_at IS NULL AND status = 'draft' AND ($1::text IS NULL OR jurisdiction = $1) ORDER BY period_end ASC LIMIT 100";
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
         let draft_forms: Vec<(Uuid, String, String)> = sqlx::query_as(query)
-            .bind(entity.as_deref())
+            .bind(jurisdiction.as_deref())
             .fetch_all(&mut scope)
             .await?;
 
@@ -1460,7 +1652,7 @@ impl TaxPlanner {
         }
 
         let submitted_forms: Vec<(Uuid, String, String)> = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, form_type, status FROM finance.finance_v56_tax_forms WHERE status = 'submitted' AND filed_at < NOW() - INTERVAL '30 days'"),
+            only_own_schema_query!("finance", "SELECT id, form_type, status FROM finance.finance_v56_tax_forms WHERE deleted_at IS NULL AND status = 'submitted' AND filed_at < NOW() - INTERVAL '30 days'"),
         )
         .fetch_all(&mut scope)
         .await?;
@@ -1474,7 +1666,7 @@ impl TaxPlanner {
 
         let accepted_count: i64 = sqlx::query_scalar(only_own_schema_query!(
             "finance",
-            "SELECT COUNT(*) FROM finance.finance_v56_tax_forms WHERE status = 'accepted'"
+            "SELECT COUNT(*) FROM finance.finance_v56_tax_forms WHERE deleted_at IS NULL AND status = 'accepted'"
         ))
         .fetch_one(&mut scope)
         .await?;
@@ -1485,7 +1677,7 @@ impl TaxPlanner {
 
         let rejected_forms: Vec<(Uuid, String)> = sqlx::query_as(only_own_schema_query!(
             "finance",
-            "SELECT id, form_type FROM finance.finance_v56_tax_forms WHERE status = 'rejected'"
+            "SELECT id, form_type FROM finance.finance_v56_tax_forms WHERE deleted_at IS NULL AND status = 'rejected'"
         ))
         .fetch_all(&mut scope)
         .await?;
@@ -1522,10 +1714,11 @@ impl TaxPlanner {
             return Ok(0.0);
         }
 
+        let income_dec = Decimal::from_f64_retain(income).unwrap_or(Decimal::ZERO);
         let brackets =
             TaxRateCalculator::get_brackets_impl(db, txn, Some(tenant_id), "pit", "CN").await?;
-        let (tax, _) = TaxRateCalculator::apply_progressive_brackets(income, &brackets);
-        Ok(tax)
+        let (tax, _) = TaxRateCalculator::apply_progressive_brackets(income_dec, &brackets);
+        Ok(tax.to_f64().unwrap_or(0.0))
     }
 
     fn assess_risk(strategy: &str) -> String {
@@ -1573,6 +1766,41 @@ impl TaxPlanner {
 
 // ==================== API Handlers ====================
 
+/// 状态不允许当前操作（应映射 409）。
+const TAX_STATE_CONFLICT_MARKER: &str = "TAX_STATE_CONFLICT";
+/// 入参不合法（应映射 400）。
+const TAX_INVALID_INPUT_MARKER: &str = "TAX_INVALID_INPUT";
+
+fn tax_state_conflict(msg: impl std::fmt::Display) -> sqlx::Error {
+    sqlx::Error::Protocol(format!("{TAX_STATE_CONFLICT_MARKER}: {msg}"))
+}
+
+fn tax_invalid_input(msg: impl std::fmt::Display) -> sqlx::Error {
+    sqlx::Error::Protocol(format!("{TAX_INVALID_INPUT_MARKER}: {msg}"))
+}
+
+/// service 层错误 → HTTP 的统一映射。
+///
+/// 原来 handler 一律 `crate::shared::err_resp(e)`，而 `sqlx::Error::Protocol` 会被
+/// 归为 `DatabaseQuery` 返回 **500**：「表单已提交不能重算」「税率超范围」这类
+/// 调用方可纠正的问题都变成服务端错误；反过来「状态不对」被写成 `RowNotFound`
+/// 又变成 **404**，表单明明存在。这里按 marker 前缀区分 409 / 400。
+fn map_tax_err<T>(e: sqlx::Error) -> ApiResponse<T> {
+    match &e {
+        sqlx::Error::Decode(msg) => ApiResponse::bad_request(&msg.to_string()),
+        sqlx::Error::Protocol(msg) => {
+            if let Some(detail) = msg.strip_prefix(&format!("{TAX_STATE_CONFLICT_MARKER}: ")) {
+                return ApiResponse::conflict(detail);
+            }
+            if let Some(detail) = msg.strip_prefix(&format!("{TAX_INVALID_INPUT_MARKER}: ")) {
+                return ApiResponse::bad_request(detail);
+            }
+            crate::shared::err_resp(e)
+        }
+        _ => crate::shared::err_resp(e),
+    }
+}
+
 // --- Tax Filing ---
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -1607,7 +1835,7 @@ pub async fn generate_tax_form_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match AutoTaxFiler::generate_tax_form(&db, txn, tenant_id, req).await {
         Ok(form) => ApiResponse::success(form, "税务表单生成成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_tax_err(e),
     }
 }
 
@@ -1649,7 +1877,7 @@ pub async fn get_tax_forms_handler(
     };
     match AutoTaxFiler::get_forms(&db, txn, tenant_id, params.form_type, params.status).await {
         Ok(forms) => ApiResponse::success(forms, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_tax_err(e),
     }
 }
 
@@ -1681,7 +1909,7 @@ pub async fn get_tax_form_by_id_handler(
     };
     match AutoTaxFiler::get_form_by_id(&db, txn, tenant_id, id).await {
         Ok(form) => ApiResponse::success(form, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_tax_err(e),
     }
 }
 
@@ -1709,7 +1937,7 @@ pub async fn submit_tax_form_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match AutoTaxFiler::submit_form(&db, txn, tenant_id, id).await {
         Ok(form) => ApiResponse::success(form, "提交成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_tax_err(e),
     }
 }
 
@@ -1738,7 +1966,7 @@ pub async fn amend_tax_form_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match AutoTaxFiler::amend_form(&db, txn, tenant_id, id, req).await {
         Ok(form) => ApiResponse::success(form, "修改成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_tax_err(e),
     }
 }
 
@@ -1767,7 +1995,7 @@ pub async fn get_tax_summary_handler(
     };
     match AutoTaxFiler::get_tax_summary(&db, txn, tenant_id, params.year).await {
         Ok(summary) => ApiResponse::success(summary, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_tax_err(e),
     }
 }
 
@@ -1791,7 +2019,7 @@ pub async fn get_tax_schedule_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match AutoTaxFiler::get_filing_schedule(&db, txn, tenant_id).await {
         Ok(schedule) => ApiResponse::success(schedule, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_tax_err(e),
     }
 }
 
@@ -1835,7 +2063,7 @@ pub async fn calculate_tax_handler(
             .await
             {
                 Ok(result) => ApiResponse::success(result, "计算成功"),
-                Err(e) => crate::shared::err_resp(e),
+                Err(e) => map_tax_err(e),
             }
         }
         "cit" => {
@@ -1849,7 +2077,7 @@ pub async fn calculate_tax_handler(
             .await
             {
                 Ok(result) => ApiResponse::success(result, "计算成功"),
-                Err(e) => crate::shared::err_resp(e),
+                Err(e) => map_tax_err(e),
             }
         }
         "pit" => {
@@ -1863,7 +2091,7 @@ pub async fn calculate_tax_handler(
             .await
             {
                 Ok(result) => ApiResponse::success(result, "计算成功"),
-                Err(e) => crate::shared::err_resp(e),
+                Err(e) => map_tax_err(e),
             }
         }
         "withholding" => {
@@ -1877,7 +2105,7 @@ pub async fn calculate_tax_handler(
             .await
             {
                 Ok(result) => ApiResponse::success(result, "计算成功"),
-                Err(e) => crate::shared::err_resp(e),
+                Err(e) => map_tax_err(e),
             }
         }
         _ => ApiResponse::bad_request("不支持的税种类型"),
@@ -1917,7 +2145,7 @@ pub async fn get_rate_schedule_handler(
     .await
     {
         Ok(rates) => ApiResponse::success(rates, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_tax_err(e),
     }
 }
 
@@ -1955,8 +2183,15 @@ pub async fn lookup_rate_handler(
     )
     .await
     {
-        Ok(rate) => ApiResponse::success(serde_json::json!({ "rate": rate }), "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Ok((rate, from_db)) => ApiResponse::success(
+            serde_json::json!({
+                "rate": rate,
+                // db = 库里配置的税率；default = 该 (税种, 辖区) 未配置时的内置兜底值。
+                "rate_source": if from_db { "db" } else { "default" },
+            }),
+            "查询成功",
+        ),
+        Err(e) => map_tax_err(e),
     }
 }
 
@@ -1994,7 +2229,7 @@ pub async fn get_tax_breakdown_handler(
     .await
     {
         Ok(breakdown) => ApiResponse::success(breakdown, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_tax_err(e),
     }
 }
 
@@ -2013,7 +2248,7 @@ pub async fn validate_rate_handler(
     let db = state.db.clone();
     match TaxRateCalculator::validate_rate(&db, params.rate, params.tax_type).await {
         Ok(result) => ApiResponse::success(result, "验证完成"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_tax_err(e),
     }
 }
 
@@ -2031,7 +2266,9 @@ pub struct PlansQueryParams {
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 pub struct ComplianceQueryParams {
-    pub entity: Option<String>,
+    /// 按辖区过滤待处理草稿；历史上该字段名为 `entity`，但下游把它绑到了
+    /// `jurisdiction` 列，传实体名等同于用不存在的辖区过滤，恒查不到数据。
+    pub jurisdiction: Option<String>,
 }
 
 #[utoipa::path(
@@ -2039,6 +2276,7 @@ pub struct ComplianceQueryParams {
     security(("BearerAuth" = ["finance:tax:create"])),
     path = "/api/finance/finance-v56/tax/plan",
     tag = "Auto-Backfill",
+    request_body = CreatePlanRequest,
     responses((status = 200, description = "post /api/finance/finance-v56/tax/plan"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn create_plan_handler(
@@ -2055,7 +2293,7 @@ pub async fn create_plan_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match TaxPlanner::create_plan(&db, txn, tenant_id, req).await {
         Ok(plan) => ApiResponse::success(plan, "创建成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_tax_err(e),
     }
 }
 
@@ -2080,7 +2318,7 @@ pub async fn analyze_scenario_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match TaxPlanner::analyze_scenario(&db, txn, tenant_id, req).await {
         Ok(analysis) => ApiResponse::success(analysis, "分析完成"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_tax_err(e),
     }
 }
 
@@ -2113,7 +2351,7 @@ pub async fn get_suggestions_handler(
     };
     match TaxPlanner::get_suggestions(&db, txn, tenant_id, plan_id).await {
         Ok(suggestions) => ApiResponse::success(suggestions, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_tax_err(e),
     }
 }
 
@@ -2138,7 +2376,7 @@ async fn compare_scenarios_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match TaxPlanner::compare_scenarios(&db, txn, tenant_id, req.scenarios).await {
         Ok(results) => ApiResponse::success(results, "对比完成"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_tax_err(e),
     }
 }
 
@@ -2180,7 +2418,7 @@ pub async fn list_plans_handler(
     };
     match TaxPlanner::list_plans(&db, txn, tenant_id, params.status).await {
         Ok(plans) => ApiResponse::success(plans, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_tax_err(e),
     }
 }
 
@@ -2208,7 +2446,7 @@ pub async fn approve_plan_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match TaxPlanner::approve_plan(&db, txn, tenant_id, id).await {
         Ok(plan) => ApiResponse::success(plan, "审批成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_tax_err(e),
     }
 }
 
@@ -2235,9 +2473,9 @@ pub async fn get_compliance_handler(
     } else {
         Some(get_tenant_id_from_claims(&claims))
     };
-    match TaxPlanner::get_compliance_check(&db, txn, tenant_id, params.entity).await {
+    match TaxPlanner::get_compliance_check(&db, txn, tenant_id, params.jurisdiction).await {
         Ok(result) => ApiResponse::success(result, "合规检查完成"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_tax_err(e),
     }
 }
 
@@ -2341,6 +2579,10 @@ mod tests {
         assert_eq!(v1, v2);
     }
 
+    fn dec(s: &str) -> Decimal {
+        s.parse::<Decimal>().unwrap_or(Decimal::ZERO)
+    }
+
     #[test]
     fn enum_tax_form_type() {
         roundtrip(&TaxFormType::VAT);
@@ -2402,7 +2644,7 @@ mod tests {
             period_start: Utc::now(),
             period_end: Utc::now(),
             status: "draft".into(),
-            total_tax_amount: 1300.0,
+            total_tax_amount: dec("1300.0"),
             filed_at: None,
             accepted_at: None,
         };
@@ -2416,9 +2658,9 @@ mod tests {
             form_id: Uuid::new_v4(),
             line_no: 1,
             description: "销项".into(),
-            taxable_amount: 10000.0,
-            tax_rate: 0.13,
-            tax_amount: 1300.0,
+            taxable_amount: dec("10000.0"),
+            tax_rate: dec("0.13"),
+            tax_amount: dec("1300.0"),
         };
         roundtrip(&v);
     }
@@ -2433,7 +2675,7 @@ mod tests {
                 period_start: Utc::now(),
                 period_end: Utc::now(),
                 status: "calculated".into(),
-                total_tax_amount: 0.0,
+                total_tax_amount: dec("0.0"),
                 filed_at: None,
                 accepted_at: None,
             },
@@ -2442,9 +2684,9 @@ mod tests {
                 form_id: Uuid::new_v4(),
                 line_no: 1,
                 description: "进项".into(),
-                taxable_amount: 5000.0,
-                tax_rate: 0.13,
-                tax_amount: 650.0,
+                taxable_amount: dec("5000.0"),
+                tax_rate: dec("0.13"),
+                tax_amount: dec("650.0"),
             }],
         };
         roundtrip(&v);
@@ -2456,7 +2698,7 @@ mod tests {
             id: Uuid::new_v4(),
             jurisdiction: "CN".into(),
             rate_type: "vat".into(),
-            rate: 0.13,
+            rate: dec("0.13"),
             effective_from: Utc::now(),
             effective_to: None,
             description: Some("标准税率".into()),
@@ -2472,7 +2714,7 @@ mod tests {
             bracket_order: 1,
             threshold_from: 0.0,
             threshold_to: Some(3000.0),
-            rate: 0.03,
+            rate: dec("0.03"),
         };
         roundtrip(&v);
     }
@@ -2483,9 +2725,9 @@ mod tests {
             bracket_order: 1,
             threshold_from: 0.0,
             threshold_to: Some(3000.0),
-            rate: 0.03,
-            taxable_in_bracket: 3000.0,
-            tax_in_bracket: 90.0,
+            rate: dec("0.03"),
+            taxable_in_bracket: dec("3000.0"),
+            tax_in_bracket: dec("90.0"),
         };
         roundtrip(&v);
     }
@@ -2493,16 +2735,16 @@ mod tests {
     #[test]
     fn struct_tax_result() {
         let v = TaxResult {
-            taxable_amount: 5000.0,
-            rate: 0.1,
-            tax_amount: 500.0,
+            taxable_amount: dec("5000.0"),
+            rate: dec("0.1"),
+            tax_amount: dec("500.0"),
             breakdown: vec![TaxBreakdown {
                 bracket_order: 1,
                 threshold_from: 0.0,
                 threshold_to: Some(3000.0),
-                rate: 0.03,
-                taxable_in_bracket: 3000.0,
-                tax_in_bracket: 90.0,
+                rate: dec("0.03"),
+                taxable_in_bracket: dec("3000.0"),
+                tax_in_bracket: dec("90.0"),
             }],
         };
         roundtrip(&v);
@@ -2553,8 +2795,8 @@ mod tests {
         let v = TaxLineInput {
             line_no: 1,
             description: "test".into(),
-            taxable_amount: 100.0,
-            tax_rate: 0.06,
+            taxable_amount: dec("100.0"),
+            tax_rate: dec("0.06"),
         };
         roundtrip(&v);
     }
@@ -2723,8 +2965,8 @@ mod tests {
     fn default_brackets_cit_has_two_brackets() {
         let brackets = TaxRateCalculator::default_brackets("cit");
         assert_eq!(brackets.len(), 2);
-        assert!((brackets[0].rate - 0.25).abs() < 1e-9);
-        assert!((brackets[1].rate - 0.25).abs() < 1e-9);
+        assert_eq!(brackets[0].rate, dec("0.25"));
+        assert_eq!(brackets[1].rate, dec("0.25"));
         assert_eq!(brackets[0].bracket_order, 1);
         assert_eq!(brackets[1].bracket_order, 2);
         assert!(brackets[1].threshold_to.is_none());
@@ -2734,8 +2976,8 @@ mod tests {
     fn default_brackets_pit_has_six_brackets() {
         let brackets = TaxRateCalculator::default_brackets("pit");
         assert_eq!(brackets.len(), 6);
-        assert!((brackets[0].rate - 0.03).abs() < 1e-9);
-        assert!((brackets[5].rate - 0.35).abs() < 1e-9);
+        assert_eq!(brackets[0].rate, dec("0.03"));
+        assert_eq!(brackets[5].rate, dec("0.35"));
         assert!(brackets[5].threshold_to.is_none());
     }
 
@@ -2743,7 +2985,7 @@ mod tests {
     fn default_brackets_unknown_type_single_zero_rate() {
         let brackets = TaxRateCalculator::default_brackets("unknown");
         assert_eq!(brackets.len(), 1);
-        assert!((brackets[0].rate - 0.0).abs() < 1e-9);
+        assert_eq!(brackets[0].rate, dec("0.0"));
         assert!(brackets[0].threshold_to.is_none());
     }
 
@@ -2751,67 +2993,101 @@ mod tests {
     #[test]
     fn apply_progressive_zero_amount_zero_tax() {
         let brackets = TaxRateCalculator::default_brackets("cit");
-        let (tax, breakdown) = TaxRateCalculator::apply_progressive_brackets(0.0, &brackets);
-        assert!((tax - 0.0).abs() < 1e-9);
+        let (tax, breakdown) = TaxRateCalculator::apply_progressive_brackets(dec("0.0"), &brackets);
+        assert_eq!(tax, dec("0.0"));
         assert_eq!(breakdown.len(), 0);
     }
 
     #[test]
     fn apply_progressive_cit_within_first_bracket() {
         let brackets = TaxRateCalculator::default_brackets("cit");
-        let (tax, breakdown) = TaxRateCalculator::apply_progressive_brackets(500_000.0, &brackets);
+        let (tax, breakdown) =
+            TaxRateCalculator::apply_progressive_brackets(dec("500000.0"), &brackets);
         // 500000 * 0.25 = 125000
-        assert!((tax - 125_000.0).abs() < 0.01);
+        assert_eq!(tax, dec("125000.0"));
         assert_eq!(breakdown.len(), 1);
-        assert!((breakdown[0].taxable_in_bracket - 500_000.0).abs() < 1e-9);
+        assert_eq!(breakdown[0].taxable_in_bracket, dec("500000.0"));
     }
 
     #[test]
     fn apply_progressive_cit_crosses_bracket_boundary() {
         let brackets = TaxRateCalculator::default_brackets("cit");
         let (tax, breakdown) =
-            TaxRateCalculator::apply_progressive_brackets(1_500_000.0, &brackets);
-        // First bracket: taxable=1,000,000 @ 0.25 = 250,000
-        // remaining after bracket 1 becomes 0 due to double-subtract logic
-        assert!((tax - 250_000.0).abs() < 0.01);
-        assert_eq!(breakdown.len(), 1);
-        assert!((breakdown[0].taxable_in_bracket - 1_000_000.0).abs() < 1e-9);
+            TaxRateCalculator::apply_progressive_brackets(dec("1500000.0"), &brackets);
+        // First bracket: 1,000,000 @ 0.25 = 250,000
+        // Second bracket: 500,000 @ 0.25 = 125,000
+        assert_eq!(tax, dec("375000.0"));
+        assert_eq!(breakdown.len(), 2);
+        assert_eq!(breakdown[0].taxable_in_bracket, dec("1000000.0"));
+        assert_eq!(breakdown[1].taxable_in_bracket, dec("500000.0"));
     }
 
     #[test]
     fn apply_progressive_pit_first_bracket_only() {
         let brackets = TaxRateCalculator::default_brackets("pit");
-        let (tax, breakdown) = TaxRateCalculator::apply_progressive_brackets(20_000.0, &brackets);
+        let (tax, breakdown) =
+            TaxRateCalculator::apply_progressive_brackets(dec("20000.0"), &brackets);
         // 20000 * 0.03 = 600
-        assert!((tax - 600.0).abs() < 0.01);
+        assert_eq!(tax, dec("600.0"));
         assert_eq!(breakdown.len(), 1);
     }
 
     #[test]
     fn apply_progressive_pit_crosses_multiple_brackets() {
         let brackets = TaxRateCalculator::default_brackets("pit");
-        let (tax, breakdown) = TaxRateCalculator::apply_progressive_brackets(200_000.0, &brackets);
-        // B1: 36000*0.03=1080; B2: 108000*0.10=10800 => 11880
-        // remaining becomes 0 after B2 due to double-subtract logic
-        assert!((tax - 11_880.0).abs() < 0.01);
-        assert_eq!(breakdown.len(), 2);
+        let (tax, breakdown) =
+            TaxRateCalculator::apply_progressive_brackets(dec("200000.0"), &brackets);
+        // B1: 36000*0.03=1080; B2: 108000*0.10=10800; B3: 56000*0.20=11200
+        assert_eq!(tax, dec("23080.0"));
+        assert_eq!(breakdown.len(), 3);
+        assert_eq!(breakdown[2].taxable_in_bracket, dec("56000.0"));
     }
 
     #[test]
     fn apply_progressive_pit_exceeds_all_thresholds() {
         let brackets = TaxRateCalculator::default_brackets("pit");
         let (tax, breakdown) =
-            TaxRateCalculator::apply_progressive_brackets(1_000_000.0, &brackets);
-        // Progresses through 5 brackets (6th is skipped due to double-subtract)
-        assert_eq!(breakdown.len(), 5);
-        assert!(tax > 0.0);
+            TaxRateCalculator::apply_progressive_brackets(dec("1000000.0"), &brackets);
+        // 1080 + 10800 + 31200 + 30000 + 72000 + 119000
+        assert_eq!(breakdown.len(), 6);
+        assert_eq!(tax, dec("264080.0"));
+    }
+
+    #[test]
+    fn apply_progressive_amount_equal_to_first_bracket_upper() {
+        // 金额恰好等于第一档上限时，剩余额度必须归零，不能溢到下一档。
+        let brackets = TaxRateCalculator::default_brackets("pit");
+        let (tax, breakdown) =
+            TaxRateCalculator::apply_progressive_brackets(dec("36000.0"), &brackets);
+        assert_eq!(tax, dec("1080.0"));
+        assert_eq!(breakdown.len(), 1);
+    }
+
+    #[test]
+    fn apply_progressive_total_taxable_never_exceeds_amount() {
+        // 各档计入金额之和必须等于应纳税所得额本身（不重复、不遗漏）。
+        let brackets = TaxRateCalculator::default_brackets("pit");
+        for amount in [
+            "1.0",
+            "35999.99",
+            "36000.0",
+            "359999.99",
+            "660000.0",
+            "5000000.0",
+        ] {
+            let (_, breakdown) =
+                TaxRateCalculator::apply_progressive_brackets(dec(amount), &brackets);
+            let sum: Decimal = breakdown.iter().map(|b| b.taxable_in_bracket).sum();
+            assert_eq!(sum, dec(amount), "amount={} 分档合计不一致", amount);
+        }
     }
 
     #[test]
     fn apply_progressive_empty_brackets_zero_tax() {
         let brackets: Vec<TaxBracket> = vec![];
-        let (tax, breakdown) = TaxRateCalculator::apply_progressive_brackets(100_000.0, &brackets);
-        assert!((tax - 0.0).abs() < 1e-9);
+        let (tax, breakdown) =
+            TaxRateCalculator::apply_progressive_brackets(dec("100000.0"), &brackets);
+        assert_eq!(tax, dec("0.0"));
         assert!(breakdown.is_empty());
     }
 
@@ -2902,5 +3178,80 @@ mod tests {
     fn generate_suggestions_unknown_strategy_fallback() {
         let s = TaxPlanner::generate_suggestions("unknown", 100.0);
         assert!(s.iter().any(|x| x.contains("税务顾问")));
+    }
+
+    // --- 入参校验（新增） ---
+
+    fn line(no: i32, amount: &str, rate: &str) -> TaxLineInput {
+        TaxLineInput {
+            line_no: no,
+            description: "行".into(),
+            taxable_amount: dec(amount),
+            tax_rate: dec(rate),
+        }
+    }
+
+    #[test]
+    fn validate_tax_lines_accepts_well_formed_input() {
+        assert!(validate_tax_lines(&[line(1, "1000.0", "0.13")]).is_ok());
+        // 0 税率与 100% 税率都是边界内合法值。
+        assert!(validate_tax_lines(&[line(1, "0.0", "0.0")]).is_ok());
+        assert!(validate_tax_lines(&[line(1, "1000.0", "1.0")]).is_ok());
+    }
+
+    #[test]
+    fn validate_tax_lines_rejects_empty() {
+        assert!(validate_tax_lines(&[]).is_err());
+    }
+
+    #[test]
+    fn validate_tax_lines_rejects_bad_numbers() {
+        assert!(validate_tax_lines(&[line(0, "1000.0", "0.13")]).is_err());
+        assert!(validate_tax_lines(&[line(1, "-1.0", "0.13")]).is_err());
+        assert!(validate_tax_lines(&[line(1, "1000.0", "-0.13")]).is_err());
+        // 把 13% 写成 13 —— 历史实现会算出 100 倍税额。
+        assert!(validate_tax_lines(&[line(1, "1000.0", "13")]).is_err());
+    }
+
+    #[test]
+    fn validate_tax_lines_rejects_blank_description() {
+        let mut l = line(1, "1000.0", "0.13");
+        l.description = "   ".into();
+        assert!(validate_tax_lines(&[l]).is_err());
+    }
+
+    #[test]
+    fn validate_form_type_rejects_unknown() {
+        assert_eq!(validate_form_type("vat").unwrap(), "vat");
+        assert_eq!(validate_form_type(" stamp ").unwrap(), "stamp");
+        assert!(validate_form_type("VAT").is_err());
+        assert!(validate_form_type("VATT").is_err());
+    }
+
+    #[test]
+    fn validate_plan_strategy_rejects_unknown() {
+        assert_eq!(
+            validate_plan_strategy("timing_strategy").unwrap(),
+            "timing_strategy"
+        );
+        assert!(validate_plan_strategy("timing").is_err());
+    }
+
+    #[test]
+    fn map_tax_err_maps_state_conflict_to_409() {
+        let resp: ApiResponse<()> = map_tax_err(tax_state_conflict("已提交不可改"));
+        assert_eq!(resp.code, 409);
+    }
+
+    #[test]
+    fn map_tax_err_maps_invalid_input_to_400() {
+        let resp: ApiResponse<()> = map_tax_err(tax_invalid_input("税率超范围"));
+        assert_eq!(resp.code, 400);
+    }
+
+    #[test]
+    fn map_tax_err_keeps_row_not_found_as_404() {
+        let resp: ApiResponse<()> = map_tax_err(sqlx::Error::RowNotFound);
+        assert_eq!(resp.code, 404);
     }
 }

@@ -272,7 +272,7 @@ const MobileInventoryPage: React.FC = () => {
         sx={{
           '& .MuiTab-root': {
             minHeight: 44,
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
           },
         }}
       >
@@ -533,7 +533,7 @@ const MobileInventoryPage: React.FC = () => {
                               height: '100%',
                               bgcolor: 'primary.main',
                               borderRadius: 'var(--radius-lg, 12px)',
-                              transition: 'width 0.3s',
+                              transition: 'width var(--duration-slow)',
                             }}
                           />
                         </Box>

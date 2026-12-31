@@ -313,6 +313,21 @@ function flatten(obj, prefix = '', out = new Map()) {
   }
   return out;
 }
+// 源码片段特征（⑨）：抽取脚本把 JSX/TS 源码当文案写进语言包时的可识别形态。
+// 只收「不可能是 UI 文案」的组合，避免误伤「匹配 const xxx = 并建议 useState」
+// 这类描述代码补全功能的正常文案（那种值里 useXxx 后面不是调用括号）。
+const CODE_FRAGMENT_RES = [
+  /\buse(?:State|Effect|Ref|Memo|Callback|Reducer|LayoutEffect|Context|Transition)\s*[<(=]/,
+  /\bconst\s*\[[^\]]*\]\s*=/,
+  /\)\s*:\s*\(/,
+  /\)\s*:\s*[A-Za-z_$][\w$.]*\s*(?:&&|\|\||===|!==|\?)/,
+];
+const looksLikeCodeFragment = (v) => {
+  if (typeof v !== 'string' || !v) return false;
+  if (CODE_FRAGMENT_RES.some((re) => re.test(v))) return true;
+  return v.includes('//') && v.includes(';');
+};
+
 // 通用表头词 → 合规 zh 译文白名单。en 恰为这些词、zh 却是别的具体词，说明英文值是抽取残渣。
 const HEADER_WORD_ZH = {
   Status: ['状态'],
@@ -557,7 +572,7 @@ function runR12SevenInOne() {
   }
   (function () {
     try {
-      const res = spawnSync(process.execPath, ['scripts/ci/verify-glossary.cjs'], {
+      const res = spawnSync(process.execPath, ['scripts/ci/verify-glossary.cjs', '--strict'], {
         cwd: PROJECT_ROOT,
         encoding: 'utf8',
         timeout: 60_000,
@@ -647,6 +662,7 @@ function runQualityCheck(opts) {
     ph_parity: { total: 0, by_ns: {}, samples: [] },
     todo_translate: { total: 0, by_ns: {}, samples: [], baseline_total: null, exceeded: [] },
     header_word: { total: 0, by_ns: {}, samples: [], baseline_total: null, exceeded: [] },
+    code_fragment: { total: 0, by_ns: {}, samples: [] },
   };
   let strictFail = false;
   if (dirErrors.length === 0) {
@@ -807,6 +823,20 @@ function runQualityCheck(opts) {
           summary.header_word.samples.push({ ns, path: p, en: String(ev).trim(), zh: zv });
         }
       }
+      // ⑨ 源码片段污染：语言包的值被抽取脚本写成了 JSX / TS 源码。
+      //    `useState(...)`、`const [a, setA] = ...`、`) : (` 这类 JSX 三元残片、
+      //    以及「// 注释 + ; 语句」组合，都不是任何语言的 UI 文案。
+      //    两侧「一致地脏」时 ①②③④ 全都看不见（值不是英文文案、不是空、不是重复、
+      //    也不违反占位符/表头词规则），必须按形态单独判，否则会一直留在包里。
+      for (const [p, ev] of enFlat) {
+        const zv = zhFlat.has(p) ? zhFlat.get(p) : '';
+        if (!looksLikeCodeFragment(ev) && !looksLikeCodeFragment(zv)) continue;
+        summary.code_fragment.total++;
+        summary.code_fragment.by_ns[ns] = (summary.code_fragment.by_ns[ns] || 0) + 1;
+        if (summary.code_fragment.samples.length < 10) {
+          summary.code_fragment.samples.push({ ns, path: p, en: String(ev).slice(0, 90) });
+        }
+      }
       // ⑦ 英文侧不允许残留 TODO: translate（按命名空间 ratchet，不超基线即放行）
       for (const [p, ev] of enFlat) {
         if (typeof ev !== 'string' || ev.trim() !== 'TODO: translate') continue;
@@ -875,7 +905,11 @@ function runQualityCheck(opts) {
     const hasTodoGrowth = summary.todo_translate.total > 0 && summary.todo_translate.baseline_total === null
       ? false
       : summary.todo_translate.exceeded.length > 0;
-    strictFail = hasFake || hasMixed || hasDivergent || hasDupGrowth || hasBadPh || hasPhParity || hasTodoGrowth || hasHeaderWord;
+    // ② key 一致性偏差：en/zh 任一侧缺键或空值即判红。
+    // 基线已清零，不再接受「存量待清理」——单侧加键会让另一语言直接渲染出原始 key。
+    const hasKeyMismatch = summary.key_mismatch.total > 0;
+    const hasCodeFragment = summary.code_fragment.total > 0;
+    strictFail = hasFake || hasMixed || hasDivergent || hasDupGrowth || hasBadPh || hasPhParity || hasTodoGrowth || hasHeaderWord || hasKeyMismatch || hasCodeFragment;
     if (opts.updateBaseline) {
       saveStructureBaseline({
         generated_at: new Date().toISOString(),
@@ -888,10 +922,24 @@ function runQualityCheck(opts) {
       });
       summary.structure.duplicates.baseline_total = summary.structure.duplicates.total;
       summary.structure.duplicates.exceeded = [];
-      strictFail = hasFake || hasMixed || hasDivergent || hasBadPh || hasPhParity;
+      strictFail = hasFake || hasMixed || hasDivergent || hasBadPh || hasPhParity || hasKeyMismatch || hasCodeFragment;
     }
   }
   const sevenInOne = runR12SevenInOne();
+  // 质量审计自身的 ①–⑨ 判定必须并进汇总：⑧ 裸表头词等项已判红时，
+  // 汇总段若只跑 Z1–Z3（且 glossary 非 strict）会照写 PASS，与相邻输出自相矛盾
+  // ——2026-12-30 #2565 的 CI 日志就是这个形态（⑧ ❌ 超出基线，同时 7-in-1 ✅ PASS）。
+  (function () {
+    const ok = !strictFail;
+    if (!ok) sevenInOne.failures++;
+    sevenInOne.report.push({
+      title: 'R12-Z4 · 质量审计 ①–⑨ strict',
+      ok,
+      code: ok ? 0 : 1,
+      tail: ok ? '①–⑨ 全 0' : '见上方 ①–⑨ 分项（存在超出基线项）',
+    });
+    sevenInOne.allOk = sevenInOne.failures === 0;
+  })();
   return {
     dirErrors,
     summary,
@@ -982,6 +1030,7 @@ function printQualityHuman(q) {
   if (km.total === 0) {
     console.log('   ✅ en/zh 完全对齐');
   } else {
+    console.log('   ❌ 判定为门禁失败（en/zh 必须逐键对齐）');
     console.log(`   · en 缺 key:       ${km.missing_in_en}`);
     console.log(`   · zh 缺 key:       ${km.missing_in_zh}`);
     console.log(`   · en 空值:         ${km.empty_in_en}`);
@@ -1073,7 +1122,17 @@ function printQualityHuman(q) {
       console.log(`   ⚠ 未超基线（基线 ${s.header_word.baseline_total}），存量待清理`);
     }
   }
-  if (s.fake_en.samples.length > 0 || s.key_mismatch.samples.length > 0 || s.header_word.samples.length > 0 || s.mixed_structure.issues.length > 0 || s.structure.divergent.samples.length > 0 || s.placeholders.samples.length > 0 || s.ph_parity.samples.length > 0) {
+  console.log('');
+  console.log(`⑨ 源码片段污染: ${s.code_fragment.total} 处`);
+  if (s.code_fragment.total === 0) {
+    console.log('   ✅ 语言包里没有 JSX/TS 源码残片');
+  } else {
+    for (const [ns2, n] of Object.entries(s.code_fragment.by_ns)) {
+      console.log(`     · ${ns2.padEnd(26)} ${n}`);
+    }
+    console.log('   ❌ 判定为门禁失败（语言包只放文案，不放源码）');
+  }
+  if (s.fake_en.samples.length > 0 || s.key_mismatch.samples.length > 0 || s.header_word.samples.length > 0 || s.mixed_structure.issues.length > 0 || s.structure.divergent.samples.length > 0 || s.placeholders.samples.length > 0 || s.ph_parity.samples.length > 0 || s.code_fragment.samples.length > 0) {
     console.log('');
     console.log('─'.repeat(58));
     console.log('  违规样本 (最多各 10 条)');

@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatMoney } from '@/utils/format';
 import {
@@ -39,6 +40,7 @@ import SwitchSupplierDialog from './SwitchSupplierDialog';
 import SupplierBlockAuditDialog from './SupplierBlockAuditDialog';
 import SwitchExecutionDialog from './SwitchExecutionDialog';
 import SupplierFreezeCostDialog from './SupplierFreezeCostDialog';
+import { lineClampSx } from '../sharedSx';
 
 interface SupplierFreezeDialogProps {
   open: boolean;
@@ -475,7 +477,7 @@ export default function SupplierFreezeDialog({
             <Typography
               variant='caption'
               color='text.secondary'
-              sx={{ fontSize: 11 }}
+              sx={{ fontSize: 'var(--type-xs)' }}
             >
               {t('scm.supplier_freeze.k61', { n: summary?.blockedByCert ?? 0 })}
             </Typography>
@@ -570,7 +572,7 @@ export default function SupplierFreezeDialog({
                       <Typography
                         variant='body2'
                         sx={{
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -582,7 +584,7 @@ export default function SupplierFreezeDialog({
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ fontSize: 11 }}
+                        sx={{ fontSize: 'var(--type-xs)' }}
                       >
                         {row.supplierNo ?? '-'}
                       </Typography>
@@ -662,12 +664,8 @@ export default function SupplierFreezeDialog({
                       <Typography
                         variant='body2'
                         sx={{
-                          fontSize: 12,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
+                          ...lineClampSx(2),
+                          fontSize: designTokens.typography.fontSize.xs,
                         }}
                         title={row.reason ?? ''}
                       >
@@ -677,14 +675,14 @@ export default function SupplierFreezeDialog({
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12 }}
+                        sx={{ fontSize: designTokens.typography.fontSize.xs }}
                       >
                         {row.frozenAt}
                       </Typography>
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ fontSize: 11 }}
+                        sx={{ fontSize: 'var(--type-xs)' }}
                       >
                         {t('scm.supplier_freeze.k23', { days: row.frozenDays })}
                       </Typography>
@@ -694,13 +692,13 @@ export default function SupplierFreezeDialog({
                         <>
                           <Typography
                             variant='body2'
-                            sx={{ fontSize: 12 }}
+                            sx={{ fontSize: designTokens.typography.fontSize.xs }}
                           >
                             {row.expectedRelease}
                           </Typography>
                           <Typography
                             variant='caption'
-                            sx={{ fontSize: 11 }}
+                            sx={{ fontSize: 'var(--type-xs)' }}
                             color={(row.daysToRelease ?? 0) < 0 ? 'error.main' : 'text.secondary'}
                           >
                             {(row.daysToRelease ?? 0) < 0
@@ -1059,7 +1057,7 @@ export default function SupplierFreezeDialog({
                   </Stack>
                   <Typography
                     variant='body2'
-                    sx={{ fontSize: 13 }}
+                    sx={{ fontSize: designTokens.typography.fontSize.scale['0.8125rem'] }}
                   >
                     {h.action === 'freeze' ? h.reason : (h.releaseReason ?? h.reason)}
                   </Typography>

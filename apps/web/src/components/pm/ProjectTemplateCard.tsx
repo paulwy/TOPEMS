@@ -6,6 +6,7 @@ import React from 'react';
 
 import { Clock, Tag, ArrowRight } from 'lucide-react';
 import i18n from '@/i18n';
+import { lineClampStyle } from '../sharedSx';
 
 export interface ProjectTemplate {
   id: string;
@@ -29,7 +30,7 @@ const ProjectTemplateCard: React.FC<ProjectTemplateCardProps> = ({ template, onS
     <Card
       sx={{
         '&:hover': { boxShadow: 'var(--elevation-card-hover)' },
-        transition: 'box-shadow 0.2s',
+        transition: 'box-shadow var(--duration-normal)',
         cursor: 'pointer',
       }}
     >
@@ -54,13 +55,13 @@ const ProjectTemplateCard: React.FC<ProjectTemplateCardProps> = ({ template, onS
           <div>
             <Typography
               variant='h6'
-              sx={{ fontSize: designTokens.typography.fontSize.scale['1.125rem'] }}
+              sx={{ fontSize: designTokens.typography.fontSize.lg }}
             >
               {template.name}
             </Typography>
             <p
               style={{
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: 'var(--text-secondary)',
               }}
             >
@@ -72,12 +73,9 @@ const ProjectTemplateCard: React.FC<ProjectTemplateCardProps> = ({ template, onS
       <CardContent sx={{ pt: 1 }}>
         <p
           style={{
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            ...lineClampStyle(2),
+            fontSize: designTokens.typography.fontSize.sm,
             color: 'var(--text-secondary)',
-            display: '-webkit-box',
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: 'vertical',
-            overflow: 'hidden',
           }}
         >
           {template.description}
@@ -88,7 +86,7 @@ const ProjectTemplateCard: React.FC<ProjectTemplateCardProps> = ({ template, onS
             display: 'flex',
             alignItems: 'center',
             gap: 16,
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
             color: 'var(--text-secondary)',
             marginTop: 8,
           }}
@@ -123,7 +121,7 @@ const ProjectTemplateCard: React.FC<ProjectTemplateCardProps> = ({ template, onS
                 backgroundColor:
                   t.palette.mode === 'dark' ? alpha(t.palette.primary.main, 0.18) : 'primary.100',
                 color: t.palette.mode === 'dark' ? 'primary.300' : 'primary.700',
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                fontSize: designTokens.typography.fontSize.xs,
                 height: 24,
               })}
             />
@@ -140,7 +138,7 @@ const ProjectTemplateCard: React.FC<ProjectTemplateCardProps> = ({ template, onS
               backgroundColor: 'action.hover',
               color: 'text.primary',
             },
-            transition: 'background-color 0.2s, color 0.2s',
+            transition: 'background-color var(--duration-normal), color var(--duration-normal)',
             gap: 1,
           }}
           onClick={() => onSelect(template)}

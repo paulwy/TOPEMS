@@ -22,7 +22,7 @@ interface ListPageEntry {
 const LIST_PAGES: ListPageEntry[] = [
   { name: 'crm-contacts', route: '/crm/contacts' },
   { name: 'mes-production-orders', route: '/mes/production-orders' },
-  { name: 'wms-inbound-orders', route: '/wms/inbound-orders' },
+  { name: 'wms-inbound-orders', route: '/wms/inbound-order' },
   { name: 'erp-assets', route: '/erp/asset-management' },
   { name: 'finance-vouchers', route: '/finance/vouchers' },
   { name: 'hrm-employees', route: '/hrm/employees' },
@@ -105,7 +105,7 @@ test.describe('B3 列表页数据渲染', () => {
         const status: string[] = [];
         if (!content && !empty) status.push('NO_DATA');
         if (pageError) status.push('PAGEERROR');
-        if (consoleErrs.length) status.push(`CONSOLE:${consoleErrs.length}`);
+        if (consoleErrs.length) status.push(`CONSOLE:${consoleErrs.length} ${consoleErrs[0].slice(0, 120)}`);
         if (httpErrs.length) status.push(`HTTP:${httpErrs.slice(0, 3).join(';')}`);
         results.push(
           `[${item.name}] content=${content} empty=${empty}${status.length ? ' ⚠ ' + status.join(' | ') : ' ✓'}`

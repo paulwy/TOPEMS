@@ -199,7 +199,7 @@ const PerformanceMonitorPage: React.FC = () => {
       >
         <h3
           style={{
-            fontSize: designTokens.typography.fontSize.scale['1.125rem'],
+            fontSize: designTokens.typography.fontSize.lg,
             fontWeight: 600,
             marginBottom: 16,
           }}
@@ -211,7 +211,7 @@ const PerformanceMonitorPage: React.FC = () => {
             <span
               style={{
                 color: theme.palette.text.secondary,
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {i18n.t('admin.performance_monitor_page.first_paint')}
@@ -222,7 +222,7 @@ const PerformanceMonitorPage: React.FC = () => {
             <span
               style={{
                 color: theme.palette.text.secondary,
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {i18n.t('admin.performance_monitor_page.first_contentful_paint')}
@@ -233,7 +233,7 @@ const PerformanceMonitorPage: React.FC = () => {
             <span
               style={{
                 color: theme.palette.text.secondary,
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {i18n.t('admin.performance_monitor_page.dom_content_loaded')}
@@ -244,7 +244,7 @@ const PerformanceMonitorPage: React.FC = () => {
             <span
               style={{
                 color: theme.palette.text.secondary,
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {i18n.t('admin.performance_monitor_page.page_fully_loaded')}
@@ -266,7 +266,7 @@ const PerformanceMonitorPage: React.FC = () => {
         <div className={styles.il13}>
           <h3
             style={{
-              fontSize: designTokens.typography.fontSize.scale['1.125rem'],
+              fontSize: designTokens.typography.fontSize.lg,
               fontWeight: 600,
               margin: 0,
             }}
@@ -277,7 +277,7 @@ const PerformanceMonitorPage: React.FC = () => {
             <span
               style={{
                 color: theme.palette.text.secondary,
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               {i18n.t('admin.performance_monitor_page.threshold')}
@@ -289,7 +289,7 @@ const PerformanceMonitorPage: React.FC = () => {
               style={{
                 width: 80,
                 padding: 4,
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 borderRadius: 'var(--radius-xl, 16px)',
                 border: `1px solid ${theme.palette.grey[300]}`,
               }}
@@ -297,7 +297,7 @@ const PerformanceMonitorPage: React.FC = () => {
             <span
               style={{
                 color: theme.palette.text.secondary,
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
             >
               ms
@@ -339,7 +339,7 @@ const PerformanceMonitorPage: React.FC = () => {
                   <p className={styles.il17}>{call.endpoint}</p>
                   <p
                     style={{
-                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                      fontSize: designTokens.typography.fontSize.xs,
                       color: theme.palette.text.secondary,
                       margin: `${designTokens.spacing.xs} 0 0`,
                     }}
@@ -353,7 +353,7 @@ const PerformanceMonitorPage: React.FC = () => {
                   </p>
                   <p
                     style={{
-                      fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                      fontSize: designTokens.typography.fontSize.xs,
                       margin: `${designTokens.spacing.xs} 0 0`,
                       color:
                         call.status === 'success'
@@ -393,7 +393,7 @@ const PerformanceMonitorPage: React.FC = () => {
                 display: 'flex',
                 alignItems: 'center',
                 gap: 8,
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: 'var(--text-secondary)',
               }}
             >

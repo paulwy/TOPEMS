@@ -80,7 +80,13 @@ const PluginReviewsTab: React.FC<PluginReviewsTabProps> = ({
               disabled={rating === 0 || isSubmitting}
               startIcon={
                 isSubmitting ? (
-                  <Loader2 sx={{ width: 18, height: 18, animation: 'spin 1s linear infinite' }} />
+                  <Loader2
+                    sx={{
+                      width: 18,
+                      height: 18,
+                      animation: 'spin var(--motion-spin) linear infinite',
+                    }}
+                  />
                 ) : (
                   <Send sx={{ width: 18, height: 18 }} />
                 )

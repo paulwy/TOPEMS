@@ -1,4 +1,4 @@
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import styles from './ModuleMarketplace.module.css';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -69,6 +69,7 @@ import {
   type ModuleReview,
   type ModuleSortType,
 } from './module-market';
+import { lineClampSx } from '../../components/sharedSx';
 
 type TabType = 'browse' | 'installed' | 'recommended' | 'top';
 
@@ -146,7 +147,7 @@ const ModuleCard: React.FC<{
       display: 'flex',
       flexDirection: 'column',
       cursor: 'pointer',
-      transition: 'all 0.2s',
+      transition: 'all var(--duration-normal)',
       '&:hover': {
         transform: 'translateY(-2px)',
         boxShadow: 'var(--elevation-card-hover)',
@@ -169,7 +170,7 @@ const ModuleCard: React.FC<{
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography
             variant='subtitle1'
-            sx={{ fontWeight: 600, lineHeight: 1.2 }}
+            sx={{ fontWeight: 600, lineHeight: LINE_HEIGHT.tight }}
           >
             {mod.name}
           </Typography>
@@ -177,7 +178,7 @@ const ModuleCard: React.FC<{
             label={mod.version}
             size='small'
             variant='outlined'
-            sx={{ mt: 0.5, fontSize: designTokens.typography.fontSize.scale['0.75rem'] }}
+            sx={{ mt: 0.5, fontSize: designTokens.typography.fontSize.xs }}
           />
         </Box>
         {mod.installed && (
@@ -195,11 +196,8 @@ const ModuleCard: React.FC<{
         variant='body2'
         color='text.secondary'
         sx={{
+          ...lineClampSx(2),
           mb: 2,
-          display: '-webkit-box',
-          WebkitLineClamp: 2,
-          WebkitBoxOrient: 'vertical',
-          overflow: 'hidden',
           flex: 1,
         }}
       >
@@ -566,7 +564,7 @@ const ModuleDetailDialog: React.FC<{
                       sx={{
                         width: 32,
                         height: 32,
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                       }}
                     >
                       {review.user_name[0]}

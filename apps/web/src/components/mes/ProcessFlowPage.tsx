@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { Box, Typography, Chip, Stack, useTheme } from '@mui/material';
 import styles from './ProcessFlowPage.module.css';
 import { useQuery } from '@tanstack/react-query';
@@ -222,7 +223,7 @@ function ProcessFlowDetailContent({ row }: { row: Record<string, unknown> }) {
                 variant='h5'
                 sx={{ fontWeight: 700, color: 'common.white' }}
               >
-                {(capacity.utilization_rate * 100).toFixed(1)}%
+                {capacity.utilization_rate.toFixed(1)}%
               </Typography>
             </Box>
           </Box>
@@ -259,7 +260,7 @@ function ProcessFlowDetailContent({ row }: { row: Record<string, unknown> }) {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: 12,
+                  fontSize: designTokens.typography.fontSize.xs,
                 }}
               >
                 {index + 1}

@@ -104,7 +104,7 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
 
 | timer | 周期 | 脚本 | 职责 | 状态 |
 |---|---|---|---|---|
-| actions-janitor.timer | 5min | /opt/gh/actions-janitor.sh | 清理 runner `_actions` 残留 | 在用 |
+| actions-janitor.timer | 5min | /opt/gh/actions-janitor.sh | 清理 runner `_actions` 残留 + `<target>/*/deps` 下 0 字节编译产物 | 在用（八台全铺） |
 | codeload-mirror-guard.timer | 5min | codeload-mirror-guard.sh | 保 nginx，失败则撤 hosts 覆盖退回直连 | 在用 |
 | docker-health.timer | 2min | docker-health.sh | 守护 docker daemon | 在用 |
 | runner-health.timer | 5min | runner-health.sh | 本机 inactive 单元拉起 + 宿主基线体检 + **Conflict 死循环处置** | **在用（唯一自愈入口）** |
@@ -130,11 +130,100 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
 `/usr/local/bin/` 无同名脚本、`systemctl list-timers --all` 零命中；仓库内除本 README 与
 `SYSTEMD-INVENTORY.md` 外无任何引用。留着只会让「仓库有、机器没有」这条噪音长期存在。
 
-### 口令处理（历史记录，脚本已删除）
+### 口令处理（历史记录）
 
 `topems-lane-heal.sh` 曾在入库前把 `sshpass -p <明文>` 改为从 `/etc/topems/ssh-pw`（root:root 600）读取，
 失败回落环境变量 `TOPEMS_SSH_PW`。该脚本已于 2026-12-26 随 `topems-lane-heal` 一并删除；
 现行 `runner-fleet-check.py` 的 `_load_ssh_pw()` 仍是同口径。
+
+2026-12-29 复核：WS04 `/usr/local/sbin/topems-lane-heal.sh` 是 2026-12-26 删除动作漏掉的本机残留
+（无 systemd unit、无 timer、全仓无引用，最后修改 12-25 17:59），已移入
+`/root/archive/topems-lane-heal-20261229/` 归档，不入库、不进清单。
+
+### 巡检通道：公钥优先、口令回落（2026-12-29）
+
+`runner-fleet-check.py` 的 pspw 通道（WS01/WS06/WS08/WS09）与 `systemd-drift.sh` 同口径：
+先 `ssh -i /home/tykj/.ssh/id_ws_pool`（`BatchMode=yes`、`IdentitiesOnly=yes`），只有
+`Permission denied`（rc=255）才回落到 `sshpass`。回落不是兼容老机器，而是「授权面被改坏时
+巡检仍能取证」的保险丝；这四台的授权面自 2026-12-29 起都已含 `ws-pool`。
+日频口令认证量因此从每台约 190–200 次降到 0，`/etc/topems/ssh-pw` 只留给回落与迁移期。
+
+### 巡检口径三项校正（2026-12-29）
+
+- **sccache 上限**：`runner-fleet-check.py` 的水位判定改为**取该台 `sccache --show-stats` 的
+  `Max cache size`**（采集侧 `SCH|` 行第 4 列，`_size_to_mb()` 归一成 MB），`SCCACHE_CAP_BY_HOST`
+  只做兜底（WS10 已按拍板记 120G）。此前常量写死 80G，把 WS10 的 31.1G 算成 39%、并持续给出
+  「80G→120G」的过期建议。命中率 <95% 的告警文案也改为写「该台当前生效上限」而不是固定数字。
+- **`ram_low` 判据（2026-12-30 起改用 WSL 口径）**：`RunnerMonitor/collect.ps1` 只看宿主
+  `FreePhysicalMemory < 4GB`，但 WSL2 的 vmmem 会把内存吃成 buff/cache（WS07 实测 host free 2.7GB /
+  vmmem 63.9GB / WSL MemAvailable 53GB）。`runner_hw_report.py` 遇 `ram_low` 时补一次 WSL
+  `/proc/meminfo` 的 `MemAvailable` 与 `/proc/pressure/memory` 的 PSI，**以 PSI 为主判据**：
+  `PSI some avg10 ≥ 5.0` 判真实压力（异常）；`MemAvailable ≥ 8GB`、或（`PSI some avg10 < 1.0`
+  且 `MemAvailable ≥ 2GB`）降级为附注；其余判异常。取不到 WSL 读数时用 vmmem 兜底，兜底判据是**两个条件同时成立**——vmmem 占宿主 ≥30% **且**
+  `host free + vmmem` 仍过半数（只到 30% 就降级会把真实内存短缺静默成附注）。
+  读数按 `WSL_DISTRO` 显式 `-d` 取（WS03/WS07 是 `Ubuntu-26.04`，其余 `Ubuntu`），且当 System32
+  `wsl.exe` 回的不是预期内容时自动改用 AppX `C:\Program Files\WSL\wsl.exe`（WS01 非交互会话
+  只回本地化报错）。该模块部署位置不变（WS04 `/home/tykj/bin/runner_hw_report.py`）。
+- **WS07 命中率按已知接受项**：owner 2026-12-29 拍板 WS07 维持 80G（目录未触顶、根盘余量小、
+  升值收益低），因此该台命中率 <95% 只记账为附注（`SCCACHE_HIT_ACCEPTED`），不再作为异常项、
+  也不再提「应扩该台上限」。告警文案同时补一句：**改 `sccache-guard.env` 只对之后新起的 server
+  生效，运行中的 server 得停一次才会按新上限起**——否则会出现「env 写 120G、show-stats 仍 80 GiB」
+  的口径不一致（2026-12-29 WS10 实测：09:42 起的旧 server 一直按 80G 跑，停一次后新 server 为 120 GiB）。
+
+- **`runner-nic-check.sh` 入库 + 钥匙优先（2026-12-29）**：该脚本原只在 WS04 `/home/tykj/bin/`（清单外、无版本），
+  且对 WS01/03/06/07/08/09 六台**只走口令**（`sshpass` + `PreferredAuthentications=password`）。
+  主机侧 `OpenSSH/Operational` 近 24h 实录口令登录 WS01 279、WS06 262、WS08 260、WS09 263 次，
+  而这些台用 `/home/tykj/.ssh/id_ws_pool` 本来就通。现改为 `probe()` 统一「钥匙优先、取不到结果行才口令回落」，
+  WS10/WS04 走同一函数；部署路径不变（`/home/tykj/bin/runner-nic-check.sh`），由巡检调用。
+  实测口径：改造后一轮巡检六台应为 `Accepted publickey`，`Accepted password` 归零。
+
+
+### 巡检口径两项校正（2026-12-31）
+
+- **130 段丢包不再等同于链路劣化**：`runner-nic-check.sh` 取的 `ReceivedDiscardedPackets` 是
+  RX 缓冲/驱动侧丢包；线缆劣化会先表现为**错包上涨 + `e1dexpress` 断链/100M 回落**，而不是丢包数。
+  WS04 实测：累计 248444 丢弃 / 191941285 单播收包 = **0.13%**，错包 26 小时仅 4 个，
+  `e1dexpress` 24 小时零事件；全天序列是「窗口突发」而非持续劣化（重启后 10 小时内 5.8k→44.6k/h，
+  随后连续 6 轮 0/h，第 19 小时再爆一次 22k/h）。故判定改为：**错包增量 ≥ `NIC_ERR_BAD`(50/h) 判异常**；
+  丢包需**连续两轮** ≥ `NIC_DISC_BAD`(5000/h，RX 缓冲溢出级) 才判异常，其余只记
+  「RX 缓冲丢包，非链路层」。原「易触发 lost communication」提示删除——0.13% 丢包由 TCP 重传兜住。
+- **命中率 <95% 不再直接判「应扩上限」**：只有命中率 <95% **且** 该台缓存占用
+  ≥ `SCCACHE_HIT_EXPAND_MIN_PCT`(90%) 才判扩容。WS10 实测（server 2026-12-30 12:46 起、26 小时）：
+  命中率 90.13%，其中 C/C++ 与 Assembler 均 **100%**、**Rust 84.77%**（714 次 miss 全在 Rust），
+  缓存只占 **35G/120G（29%）**，cache errors/timeouts 全 0。缺口是「单机 14 台 runner 共享一个 cache
+  的并发竞速 miss + Rust 单语言特性」，扩容无收益（该台 12-29 已 80G→120G）。现值按观察项记账，
+  真要提升应压并发/收敛 feature 组合，不改上限。
+
+### sccache 命中率状态文件迁移（修法 C，2026-12-31）
+
+`runner-fleet-check.py` 的「命中率 <95% 连续 3 轮」判据依赖状态文件做跨轮记账。该文件长期写不进去
+（每轮 `[Errno 13] Permission denied`），连续计数冻结、窗口基线不推进 —— 判据在关键时刻静默失效。
+根因不是属主配错，而是**规则层面要求「文件属主 == 写入身份」**：
+
+- `/var/tmp` 是 `1777`（世界可写 + 粘滞），内核 `fs.protected_regular=2` 禁止
+  「非属主 + `O_CREAT|O_TRUNC`」打开**已存在**文件，且 mode 2 **连 root 也拦**；
+  Python 的 `open(path, "w")` 恰好就是这两个 flag。
+- 实测对照（同一文件）：root 用 `os.open(..., O_WRONLY)` 成功、用 `open(..., "w")` 必 EACCES；
+  属主换成 tykj 则反过来。所以「谁跑」都只是把失败方换到另一边。
+  参考对照：`/var/lib/topems/systemd-drift.state` 长期可写，正因为该目录 `root:root 0755` **非粘滞**。
+
+后果两层：① 7 台基线 `count=0`，任何一台真开始掉到 95% 以下，每轮都从 0 重算成「连续 1 轮」，
+**永远到不了 3**；② 判据按窗口增量算，基线冻结后 Δhits/Δmisses 退化成「上轮至今」的长窗口，
+单轮劣化被历史 hits 稀释。
+
+落地三项（同 PR）：
+
+1. **换路径**：状态文件改为 `/var/lib/topems/fleet-sccache-hit.json`（`SCCACHE_HIT_STATE`），
+   `/var/tmp` 旧路径只作**只读回退**（`SCCACHE_HIT_STATE_LEGACY`，迁移期读一次、不再回写）。
+2. **原子写**：新增 `_write_hit_state()`，同目录 `mkstemp`（新建不受该规则限制）+ `fsync`
+   + `os.replace`，落权 `0664 root:tykj` —— 顺带消除半截 JSON 风险；`rename` 覆盖非己属主文件
+   需要 `CAP_FOWNER`，root 有。
+3. **陈旧基线自愈**：读到旧路径、或 `updated_at` 距今超 `SCCACHE_HIT_STATE_STALE_H`(2h) 时，
+   本轮按「窗口首轮」重建基线并打 note —— 否则修完首轮会把断档累积的 Δ 当成一轮。
+
+宿主侧配套（不进清单，与 `systemd-drift.state` 同目录同口径）：`/var/lib/topems` 已 `root:root 0755`，
+状态文件由巡检首轮自建，无需预置。验证：一轮巡检后
+`stat -c '%U:%G %a %y' /var/lib/topems/fleet-sccache-hit.json` 应随轮更新，日志不再出现写失败 note。
 
 ### 补充台账（2026-12-25 晚）
 
@@ -185,9 +274,11 @@ systemd-drift.sh --brief          # 只列有问题的台
 systemd-drift.sh --host WS03      # 单台
 ```
 
-当前基线：**109 行覆盖 109 个文件，对应 8 台共 302 个实际文件**
-（51 行 unit / drop-in + 4 个 service-only 常驻单元 + 23 条被 systemd 调用的脚本 + 32 个 sccache drop-in）。
-其中 14 行为 `all`，其余按角色分布。
+当前基线：**138 行覆盖 138 个文件，对应 8 台共 451 个实际文件**
+（47 行 unit + 40 行 drop-in（含 32 个 sccache 容量 drop-in）+ 29 条被 systemd 调用的脚本 + 22 行 Windows 载荷）。
+其中 29 行为 `all`，其余按角色分布。
+
+2026-12-29 起 `/usr/local/bin/systemd-drift.sh`（drift 工具自身）与 `/usr/local/bin/systemd-apply.sh`（落盘工具自身）都纳管：改工具必须同 PR 改它的期望 sha，否则每台自检会报 `DRIFT`。后者此前一直没进清单，8 台 `/usr/local/bin` 上都没有它，每次落盘只能临时从仓库源跑，属口径不一致。
 
 **已知盲区**：`EXTRA` 只比对 `*.timer`。一个只有 `.service`、没有 timer 的常驻单元，只要不在基线里，
 `EXTRA` 也发现不了它——这正是 2026-12-26 之前那 5 个 service-only 单元能长期躲在视野外的原因。
@@ -270,3 +361,52 @@ systemd-drift.sh --host WS03      # 单台
 `systemd-apply.sh` 落盘前先校验源文件 sha256 与 manifest 一致（不符报 `SRC-BAD` 并拒装），所以
 「机器上被手改的文件」不会被当成基线回灌；`--apply` 前把原文件备份到 `/var/backups/topems-systemd/<ts>/`。
 退出码：`0` 一致或已修好、`1` dry-run 仍有差异或源不匹配、`2` 用法/环境错误。
+## Windows 载荷基线（2026-12-28）
+
+覆盖 `C:\ProgramData\topems\bin` 下 8 台 Windows 计划任务载荷，来源文件在 `ops/runner/windows/`。
+manifest 里以 `/mnt/c/ProgramData/topems/bin/<name>` 作 path（WSL 内可直接比对），`hosts` 按实际部署集合分组；
+同一路径不同内容分多行（watchdog 6 份、idle-wait 2 份、window-reload-run 3 份），共 19 行。
+
+- **v0 现状导入例外**：本期不强行把历史分叉合成一份，先把「每台实际是什么」锁进基线；
+  keepalive 已在 2026-12-28 统一成 `windows/shared/wsl-keepalive.cmd` 一份（全池 919B / c65a744e）。
+- **drift 不再静默吞权限故障**（2026-12-28）：原来 `sha256sum "${ex[@]}"` 对「存在但读不了」的文件
+  既不产 `F` 也不产 `M`，ok 少一个、status 仍 ok = 假阴性。现在逐项取指纹，读不了报 `U`，
+  `report` 打 `UNREAD`，并计入 `missing` 与退出码。
+- **状态文件字段顺序不变**：`ts= host= ok= drift= missing= extra= status=`，UNREAD 并入 missing，
+  既有解析器不用改。
+- **9p 令牌边界**：`/mnt/c` 的读权限跟拉起 distro 的 `wsl.exe` 客户端身份走（提权任务拉起的能读，
+  普通会话重启后的不能）。看到一批 `/mnt/c` 行同时报 UNREAD，先查 distro 是谁拉起的，别当内容漂移。
+- **部署**：`systemd-apply.sh` 的 `/mnt/c/*` 行只 `cp` 字节，不改属主/模式、不触发 daemon-reload；
+  Windows 侧 ACL 单独用 `icacls` 管（`bin/state/log/etc` 为 SYSTEM+Administrators 独占）。
+- **值守件只有一份**：`bin\wsl-watchdog-v2.ps1`（`shared/wsl-watchdog.ps1`，8 台同一字节）是
+  唯一被计划任务 `TOPEMS-WSL-KeepAlive-Watchdog` 调用的看护脚本；`WSxx/wsl-watchdog.ps1`
+  那几条是 2026-12-28 之前的历史变体（v0 导入，已无任务引用，保留只为可追溯）。
+- **不要随手把 `C:\ProgramData\topems` 根目录下的文件搬走**：计划任务动作路径是绝对路径，
+  2026-12-28 把根上的 `wsl-watchdog-v2.ps1` 挪进 `archive-*/root-strays/` 后，8 台的看护任务
+  全部以 `0xFFFD0000`（动作文件不存在）失败；搬动前先 `schtasks /query /xml` 核一遍动作路径。
+- **判据**：锚点进程恰 1（keepalive 带幂等守卫，锚点在时任务退出、状态 Ready），不以外层任务 Running 为准。
+
+## runner-fleet-check-run.sh（只读巡检包装）
+
+把巡检的 `timeout` 与无缓冲输出固化成代码：`ops/runner/runner-fleet-check.py` 只在结束时一次性落盘，
+被 `timeout` 杀掉就留下 0 字节日志，而这种空日志很容易被误读成「无异常」。2026-12-29 实测
+275s 包装撞线（exit=124、日志 0 字节），放宽到 600s 才完整跑完（约 8 分钟），因此包装器把下限锁在 600s。
+
+- **部署位置**：WS04 `/home/tykj/bin/runner-fleet-check-run.sh`，由「runner 池巡检」定时任务经
+  `wsl.exe -d Ubuntu -u root -e bash -lc '...'` 调用。
+- **行为**：`timeout ${FLEET_TIMEOUT:-600} python3 -u runner-fleet-check.py`；stdout 写
+  `/mnt/c/Temp/<PREFIX>NNNN.log`（自动取现有最大编号 +1，不覆盖历史证据），stderr 写 `/tmp/<PREFIX>NNNN.err`。
+- **下限保护**：`FLEET_TIMEOUT` 低于 600 时打警告并按 600 执行；`flock`（`/var/tmp/.runner-fleet-check-run.lock`）
+  保证同刻只有一轮，重叠请求直接跳过。
+- **退出码**：透传检查脚本（0 全部正常 / 1 存在异常项 / 2 采集失败）；另有 `124` 撞 timeout、
+  `9` 并发跳过、`127` 检查脚本缺失。
+- **只读**：不执行任何 systemctl 变更、不重注册 runner、不搬目录、不删文件、不动 PR。
+
+## provision-noble-runner.sh
+
+新 noble（24.04）发行版内的主机对齐脚本：aliyun apt 源、PGDG `noble-pgdg`、PG18/pgvector/client-18、
+Node 22.23.5 + pnpm 9.15.9、`tykj` 视角 Rust `nightly-2026-07-01`。`--check` 只读复核（不落变更），
+`--apply` 才写配置/安装。
+
+脚本**不做**发行版重建、`_work` 迁移、runner 重注册（人工停机窗口流程，见
+`docs/ops/runbooks/runner-noble-provision.md`）。钉版锚点改前先核对仓库 `rust-toolchain.toml`、根 `package.json`。

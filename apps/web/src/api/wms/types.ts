@@ -640,6 +640,52 @@ export interface SafetyStockSetting {
   updated_at: string;
 }
 
+/** 服务水平可选项：与后端 SERVICE_LEVEL_Z 固定档位一一对应 */
+export type ServiceLevel = 0.9 | 0.95 | 0.975 | 0.99 | 0.995;
+
+/**
+ * 安全库存试算入参：与后端 POST /smart-replenishment/safety-stock/calculate 对齐。
+ * `avg_demand`、`lead_time_days` 必填，`safety_factor` 与 `service_level` 二选一
+ * （同时给出时后端以 safety_factor 为准）；缺关键项后端返回 400 并列出缺哪几项。
+ */
+export interface CalculateSafetyStockRequest {
+  material_id?: string;
+  warehouse_id?: string;
+  /** 日均消耗量（后端别名 avg_daily_consumption） */
+  avg_demand: number;
+  /** 提前期天数 */
+  lead_time_days: number;
+  /** 安全系数 z；与 service_level 二选一 */
+  safety_factor?: number;
+  /** 服务水平，仅支持 0.9 / 0.95 / 0.975 / 0.99 / 0.995 */
+  service_level?: ServiceLevel;
+  /** 当前可用库存（后端别名 current_stock），缺省按 0 计 */
+  current_stock?: number;
+  /** 覆盖天数，缺省时 max_stock 取请求里的 max_stock */
+  days_of_stock?: number;
+  max_stock?: number;
+}
+
+/** 安全库存试算结果：接口只试算不落库，persisted 恒为 false、updated_count 恒为 0 */
+export interface SafetyStockCalculationResult {
+  updated_count: number;
+  persisted: false;
+  computed: {
+    available_stock: number;
+    avg_daily_consumption: number;
+    lead_time_days: number;
+    safety_factor: number;
+    days_of_stock: number;
+    safety_stock: number;
+    reorder_point: number;
+    min_stock: number;
+    max_stock: number;
+    suggested_quantity: number;
+    priority: 'urgent' | 'high' | 'medium';
+    replenishment_needed: boolean;
+  };
+}
+
 /**
  * 补货建议统计：后端 GET /api/wms/smart-replenishment/statistics 仅聚合建议维度，
  * 不含补货订单数量；订单总数/完成数由订单列表接口单独统计。
@@ -674,12 +720,15 @@ interface CreateReplenishmentOrderItemRequest {
   unit_price?: number;
 }
 
+// PUT /smart-replenishment/safety-stock/{id}：字段全部可选；显式传 null 表示清空该列，
+// 不传表示保持不变（`min_order_quantity` 后端表里没有这一列，之前传了被静默丢弃）。
 export interface UpdateSafetyStockRequest {
-  safety_stock?: number;
-  reorder_point?: number;
-  max_stock?: number;
-  min_order_quantity?: number;
-  lead_time_days?: number;
+  safety_stock?: number | null;
+  reorder_point?: number | null;
+  max_stock?: number | null;
+  safety_factor?: number | null;
+  lead_time_days?: number | null;
+  consumption_days?: number | null;
 }
 
 export interface Location {
@@ -911,30 +960,34 @@ export interface SyncPaginationParams extends PaginationParams {
   target_system?: string;
 }
 
+/** GET /wms/audit-logs 行（与后端 shared-db `AuditLog` 一一对应，原类型混入了 admin 模块字段） */
 export interface AuditLog {
   id: string;
+  tenant_id?: string | null;
   action: string;
-  module: string;
   entity_type: string;
-  entity_id: string;
-  entity_name?: string;
-  description: string;
-  operation_type: string;
-  before_data?: Record<string, unknown>;
-  after_data?: Record<string, unknown>;
-  changed_fields?: string[];
-  ip_address?: string;
-  user_agent?: string;
-  created_by: string;
-  created_by_name?: string;
+  entity_id?: string | null;
+  entity_ids?: unknown;
+  user_id?: string | null;
+  user_name?: string | null;
+  request_details?: Record<string, unknown> | null;
+  response_details?: Record<string, unknown> | null;
+  status: string;
+  error_message?: string | null;
+  ip_address?: string | null;
+  user_agent?: string | null;
   created_at: string;
 }
 
 export interface AuditLogPaginationParams extends PaginationParams {
+  /** 等价于 `entity_type`，两者同时传时以 `entity_type` 为准 */
   module?: string;
   entity_type?: string;
   entity_id?: string;
+  /** 等价于 `action`，两者同时传时以 `action` 为准 */
   operation_type?: string;
+  action?: string;
+  status?: string;
   user_id?: string;
   start_date?: string;
   end_date?: string;

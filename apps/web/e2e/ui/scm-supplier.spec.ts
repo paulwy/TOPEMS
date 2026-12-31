@@ -20,8 +20,12 @@ async function pageLoginAsSuperAdmin(page: import('@playwright/test').Page): Pro
 /**
  * SCM 供应商数据流 E2E（真后端断言，非「可达不崩」级）
  *
- * 方法：先用 admin 调真后端 /api/scm/suppliers 取真记录，再以登录态打开
+ * 方法：先用 admin 调真后端 /api/master-data/suppliers 取真记录，再以登录态打开
  * 列表页 / 详情弹窗，断言前端确实渲染后端返回的字段——证明接的是真数据。
+ *
+ * 注意：/scm/suppliers 页面自 2026-11-07 起切 MDM 权威源（ScmSupplierPage 走
+ * masterDataApi.suppliers → /api/master-data/suppliers）；拿 /api/scm/suppliers
+ * （scm 侧同步副本）的编号/名称去断言页面，会永远对不上。
  *
  * 前置：真后端栈已起（scripts/dev/run-e2e-stack.sh login），API_URL 指向 8099。
  */
@@ -46,7 +50,7 @@ interface SupplierRecord {
 }
 
 async function firstSupplier(token: string): Promise<SupplierRecord> {
-  const res = await fetch(`${API_URL}/api/scm/suppliers?page=1&page_size=10`, {
+  const res = await fetch(`${API_URL}/api/master-data/suppliers?page=1&page_size=10`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   const data = await res.json();
@@ -78,7 +82,7 @@ test.describe('SCM 供应商数据流（真后端断言）', () => {
   // TC-SCM-007：详情弹窗渲染后端供应商记录（列表不展示、仅详情展示的 email）
   test('TC-SCM-007 供应商详情弹窗展示后端返回的供应商记录', async ({ page }) => {
     const token = await adminToken();
-    const res = await fetch(`${API_URL}/api/scm/suppliers?page=1&page_size=10`, {
+    const res = await fetch(`${API_URL}/api/master-data/suppliers?page=1&page_size=10`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     const data = await res.json();

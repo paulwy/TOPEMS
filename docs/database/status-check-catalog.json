@@ -1766,6 +1766,24 @@
       "definition": "CHECK (((status)::text = ANY (ARRAY[('identified'::character varying)::text, ('mitigated'::character varying)::text, ('closed'::character varying)::text])))"
     },
     {
+      "schema": "pm",
+      "table": "projects",
+      "constraint": "ck_projects_status_standard",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "active",
+        "cancelled",
+        "completed",
+        "draft",
+        "paused",
+        "pending_approval",
+        "rejected"
+      ],
+      "definition": "CHECK (((status IS NULL) OR ((status)::text = ANY ((ARRAY['draft'::character varying, 'pending_approval'::character varying, 'active'::character varying, 'paused'::character varying, 'completed'::character varying, 'cancelled'::character varying, 'rejected'::character varying])::text[]))))"
+    },
+    {
       "schema": "public",
       "table": "approvals",
       "constraint": "ck_approvals_status_sc",
@@ -5051,15 +5069,6 @@
       "enum_type": "varchar",
       "not_null": true,
       "default_expr": "'allocated'::character varying"
-    },
-    {
-      "schema": "pm",
-      "table": "projects",
-      "column": "status",
-      "type": "character varying(20)",
-      "enum_type": "varchar",
-      "not_null": true,
-      "default_expr": "'draft'::character varying"
     },
     {
       "schema": "pm",

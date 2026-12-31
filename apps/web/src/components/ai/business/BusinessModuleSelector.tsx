@@ -161,7 +161,7 @@ export const BusinessModuleSelector: React.FC<BusinessModuleSelectorProps> = ({
                   selectedModule === mod.id
                     ? `${resolveModuleColor(mod.colorKey, theme)}08`
                     : 'background.paper',
-                transition: 'all 0.2s ease',
+                transition: 'all var(--duration-normal) ease',
                 '&:hover': {
                   borderColor: resolveModuleColor(mod.colorKey, theme),
                   bgcolor: `${resolveModuleColor(mod.colorKey, theme)}05`,

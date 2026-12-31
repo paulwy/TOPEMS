@@ -940,7 +940,9 @@ impl ReconciliationService {
 
         let mut scope = self.read_scope(txn).await?;
         for (bucket_name, from_days, to_days) in buckets {
-            // 仅统计未对账（unmatched/diff）的项目作为账龄对象
+            // 仅统计未对账（unmatched/diff）的项目作为账龄对象。
+            // 天数基准必须用入参 as_of_date，不能用 CURRENT_DATE：否则用户查历史
+            // 快照会拿到「按今天算」的分桶，而返回体里仍回显他指定的日期。
             let (amount, count): (Decimal, i64) = match direction {
                 "receivable" => {
                     // 应收：银行入账方向（in）但未匹配，或正向未平
@@ -953,19 +955,20 @@ impl ReconciliationService {
                           AND source_type = 'erp'
                           AND direction = 'in'
                           AND match_status IN ('unmatched', 'diff')
-                          AND (CURRENT_DATE - transaction_date) >= $2
-                          AND (CURRENT_DATE - transaction_date) <= $3
+                          AND ($4::date - transaction_date) >= $2
+                          AND ($4::date - transaction_date) <= $3
                         "#
                     ))
                     .bind(tenant_id)
                     .bind(from_days)
                     .bind(to_days)
+                    .bind(as_of_date)
                     .fetch_one(&mut scope)
                     .await
                     .map_err(|e| TopemsError::Database(e.to_string()))?;
                     (q.0.unwrap_or(Decimal::ZERO), q.1.unwrap_or(0))
                 }
-                _ => {
+                "payable" => {
                     // 应付：银行出账方向（out）但未匹配
                     let q: (Option<Decimal>, Option<i64>) = sqlx::query_as(only_own_schema_query!(
                         "finance",
@@ -976,17 +979,24 @@ impl ReconciliationService {
                           AND source_type = 'erp'
                           AND direction = 'out'
                           AND match_status IN ('unmatched', 'diff')
-                          AND (CURRENT_DATE - transaction_date) >= $2
-                          AND (CURRENT_DATE - transaction_date) <= $3
+                          AND ($4::date - transaction_date) >= $2
+                          AND ($4::date - transaction_date) <= $3
                         "#
                     ))
                     .bind(tenant_id)
                     .bind(from_days)
                     .bind(to_days)
+                    .bind(as_of_date)
                     .fetch_one(&mut scope)
                     .await
                     .map_err(|e| TopemsError::Database(e.to_string()))?;
                     (q.0.unwrap_or(Decimal::ZERO), q.1.unwrap_or(0))
+                }
+                other => {
+                    // 不再把未知取值当「应付」：查应收却拿到应付数字，静默且无从发现。
+                    return Err(TopemsError::Validation(format!(
+                        "direction 取值无效：{other}，可选 receivable / payable"
+                    )));
                 }
             };
 

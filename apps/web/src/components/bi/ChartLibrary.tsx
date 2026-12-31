@@ -188,7 +188,7 @@ const GaugeChart = ({
           strokeDasharray={`${circumference} ${circumference}`}
           strokeDashoffset={offset}
           transform='rotate(-135 100 120)'
-          style={{ transition: 'stroke-dashoffset 0.5s ease' }}
+          style={{ transition: 'stroke-dashoffset var(--duration-deliberate) ease' }}
         />
         <g transform={`translate(100, ${120 - radius + 20})`}>
           <text

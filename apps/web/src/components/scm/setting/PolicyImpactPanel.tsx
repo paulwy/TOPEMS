@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React from 'react';
 import { Alert, Box, Paper, Stack, Typography } from '@mui/material';
 import type { PolicyImpact, PolicyScope } from '@/api/scm';
@@ -166,11 +167,33 @@ export default function PolicyImpactPanel({ scope, impact, values }: PolicyImpac
               borderRadius: 'var(--radius-lg, 12px)',
             }}
           >
-            <Box sx={{ color: 'text.secondary', fontSize: 13, mb: 0.5 }}>{c.label}</Box>
-            <Box sx={{ fontSize: 24, fontWeight: 600, color: c.color ?? 'text.primary' }}>
+            <Box
+              sx={{
+                color: 'text.secondary',
+                fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
+                mb: 0.5,
+              }}
+            >
+              {c.label}
+            </Box>
+            <Box
+              sx={{
+                fontSize: designTokens.typography.fontSize['2xl'],
+                fontWeight: 600,
+                color: c.color ?? 'text.primary',
+              }}
+            >
               {c.value}
             </Box>
-            <Box sx={{ color: 'text.secondary', fontSize: 12, mt: 0.5 }}>{c.sub}</Box>
+            <Box
+              sx={{
+                color: 'text.secondary',
+                fontSize: designTokens.typography.fontSize.xs,
+                mt: 0.5,
+              }}
+            >
+              {c.sub}
+            </Box>
           </Paper>
         ))}
       </Stack>

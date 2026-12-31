@@ -7,6 +7,7 @@ use axum::{
     Json, Router,
 };
 use chrono::{DateTime, Utc};
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
@@ -116,7 +117,7 @@ pub async fn list_projects(
         SELECT id, tenant_id,
                name,
                code, description, project_type, status, leader,
-               team_members, start_date, end_date, budget::float8 AS budget, progress,
+               team_members, start_date, end_date, budget, progress,
                created_by, created_at, updated_at, project_config, benefit_target,
                risk_level, priority, tags, parent_id, workspace_id
         FROM rs.projects
@@ -219,7 +220,7 @@ pub async fn create_project(
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
                   $16, $17, $18, $19, $20, $21, $22, $23)
         RETURNING id, tenant_id, name, code, description, project_type, status, leader,
-                  team_members, start_date, end_date, budget::float8 AS budget, progress,
+                  team_members, start_date, end_date, budget, progress,
                   created_by, created_at, updated_at, project_config, benefit_target,
                   risk_level, priority, tags, parent_id, workspace_id
         "#,
@@ -393,7 +394,7 @@ pub async fn get_project(
         SELECT id, tenant_id,
                name,
                code, description, project_type, status, leader,
-               team_members, start_date, end_date, budget::float8 AS budget, progress,
+               team_members, start_date, end_date, budget, progress,
                created_by, created_at, updated_at, project_config, benefit_target,
                risk_level, priority, tags, parent_id, workspace_id
         FROM rs.projects WHERE id = $1
@@ -454,7 +455,7 @@ pub async fn update_project(
     }
 
     let existing = sqlx::query_as::<_, Project>(
-        "SELECT id, tenant_id, name, code, description, project_type, status, leader, team_members, start_date, end_date, budget::float8 AS budget, progress, created_by, created_at, updated_at, project_config, benefit_target, risk_level, priority, tags, parent_id, workspace_id FROM rs.projects WHERE deleted_at IS NULL AND id = $1",
+        "SELECT id, tenant_id, name, code, description, project_type, status, leader, team_members, start_date, end_date, budget, progress, created_by, created_at, updated_at, project_config, benefit_target, risk_level, priority, tags, parent_id, workspace_id FROM rs.projects WHERE deleted_at IS NULL AND id = $1",
     )
     .bind(id)
     .fetch_optional(&mut **txn)
@@ -504,7 +505,7 @@ pub async fn update_project(
             team_members = $6, end_date = $7, budget = $8, progress = $9, updated_at = $10
         WHERE id = $1
         RETURNING id, tenant_id, name, code, description, project_type, status, leader,
-                  team_members, start_date, end_date, budget::float8 AS budget, progress,
+                  team_members, start_date, end_date, budget, progress,
                   created_by, created_at, updated_at, project_config, benefit_target,
                   risk_level, priority, tags, parent_id, workspace_id
         "#,
@@ -975,7 +976,7 @@ pub async fn export_projects(
     let result = sqlx::query_as::<_, Project>(
         r#"
         SELECT id, tenant_id, name, code, description, project_type, status, leader,
-               team_members, start_date, end_date, budget::float8 AS budget, progress,
+               team_members, start_date, end_date, budget, progress,
                created_by, created_at, updated_at, project_config, benefit_target,
                risk_level, priority, tags, parent_id, workspace_id
         FROM rs.projects
@@ -1285,7 +1286,21 @@ pub async fn import_projects(
                             .map(|d| d.with_timezone(&Utc))
                     }
                 });
-                let budget = record.get(10).and_then(|s| s.parse::<f64>().ok());
+                // 预算解析失败必须进 errors：Excel「常规」列会把大额金额导成
+                // 1.23457E+11 这类科学计数法，旧实现 Decimal::from_str 失败后被 .ok()
+                // 吞成 None —— 项目照常入库、预算静默为空、导入结果里一句提示都没有。
+                // 走 money_helpers::parse_decimal（先 from_str，再试 from_scientific），
+                // 仍解析不了就记一行错误并跳过该行。
+                let budget = match record.get(10).filter(|s| !s.is_empty()) {
+                    None => None,
+                    Some(raw) => match crate::models::money_helpers::parse_decimal(raw) {
+                        Ok(v) => Some(v),
+                        Err(e) => {
+                            errors.push(format!("第 {} 行: 预算 {}", row_num, e));
+                            continue;
+                        }
+                    },
+                };
 
                 let id = Uuid::new_v4();
                 let now = Utc::now();
@@ -1300,7 +1315,7 @@ pub async fn import_projects(
                     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
                               $16, $17, $18, $19, $20, $21, $22, $23)
                     RETURNING id, tenant_id, name, code, description, project_type, status, leader,
-                              team_members, start_date, end_date, budget::float8 AS budget, progress,
+                              team_members, start_date, end_date, budget, progress,
                               created_by, created_at, updated_at, project_config, benefit_target,
                               risk_level, priority, tags, parent_id, workspace_id
                     "#,
@@ -1442,7 +1457,7 @@ pub async fn get_project_dashboard(
     let project_result = sqlx::query_as::<_, Project>(
         r#"
         SELECT id, tenant_id, name, code, description, project_type, status, leader,
-               team_members, start_date, end_date, budget::float8 AS budget, progress,
+               team_members, start_date, end_date, budget, progress,
                created_by, created_at, updated_at,
                project_config, benefit_target, risk_level, priority, tags, parent_id, workspace_id
         FROM rs.projects WHERE id = $1
@@ -1491,9 +1506,12 @@ pub async fn get_project_dashboard(
         "trend": if avg_progress >= project.progress { "ahead" } else { "behind" }
     });
 
+    // TODO(rd-dashboard)：`spent` 与 `utilization_rate` 仍是占位值——数据源应为
+    // rs.research_costs 按 project_id 汇总（金额 Decimal 域求和，比率再收敛 f64）。
+    // 这里只保证金额字段的 JSON 类型与契约一致（Decimal → 字符串），不代表语义已实现。
     let budget_data = serde_json::json!({
         "total": project.budget,
-        "spent": 0.0,
+        "spent": Decimal::ZERO,
         "remaining": project.budget,
         "utilization_rate": 0.0
     });

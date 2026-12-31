@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import React, { useState, useEffect, useMemo } from 'react';
 import styles from './HrmPerformanceRedesignPage.module.css';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -34,8 +35,11 @@ import type { DataTableColumn, Toast } from '@/components/ui';
 import { formatDateTime } from '@/utils/format';
 import { performanceReviewApi } from '@/api/hrm/performance';
 import { departmentApi, employeeApi } from '@/api/hrm';
-import type { PerformanceReview as ApiPerformanceReview } from '@/api/hrm/types';
-import type { Department, Employee } from '@/api/hrm/types';
+import type {
+  PerformanceReview as ApiPerformanceReview,
+  Department,
+  Employee,
+} from '@/api/hrm/types';
 
 import '@/theme/redesign-tokens.css';
 import '@/theme/redesign-global.css';
@@ -44,12 +48,12 @@ const QUERY_KEY = ['hrm', 'performance'];
 
 // 详情/卡片重复样式（等价抽取，值不变）
 const detailLabel: React.CSSProperties = {
-  fontSize: 'var(--text-xs)',
+  fontSize: 'var(--type-xs)',
   color: 'var(--text-secondary)',
 };
 const detailValue: React.CSSProperties = {
-  fontSize: 'var(--text-sm)',
-  fontWeight: 'var(--font-medium)',
+  fontSize: 'var(--type-sm)',
+  fontWeight: 'var(--font-weight-medium)',
 };
 const rowGap2: React.CSSProperties = { display: 'flex', gap: 'var(--space-2)' };
 const colGap4: React.CSSProperties = {
@@ -64,7 +68,7 @@ const headingReset: React.CSSProperties = {
 const sectionTitle: React.CSSProperties = {
   display: 'block',
   marginBottom: 4,
-  fontSize: 13,
+  fontSize: designTokens.typography.fontSize.scale['0.8125rem'],
   fontWeight: 500,
 };
 
@@ -427,7 +431,7 @@ const HrmPerformanceRedesignPage: React.FC = () => {
           <span
             style={{
               fontFamily: 'var(--font-mono)',
-              fontWeight: 'var(--font-bold)',
+              fontWeight: 'var(--font-weight-bold)',
               color: (row.score ?? 0) >= 90 ? 'var(--accent-primary)' : 'var(--text-primary)',
             }}
           >
@@ -658,8 +662,8 @@ const HrmPerformanceRedesignPage: React.FC = () => {
               <Card title={t('hrm.performance_redesign_page.k23')}>
                 <div
                   style={{
-                    fontSize: 'var(--text-4xl)',
-                    fontWeight: 'var(--font-bold)',
+                    fontSize: 'var(--type-4xl)',
+                    fontWeight: 'var(--font-weight-bold)',
                     textAlign: 'center',
                     color:
                       selectedReview.score >= 90 ? 'var(--accent-primary)' : 'var(--text-primary)',

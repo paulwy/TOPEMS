@@ -169,7 +169,7 @@ const VoucherDetailModal: React.FC<VoucherDetailModalProps> = ({
                         width: 24,
                         textAlign: 'center',
                         color: 'text.secondary',
-                        fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        fontSize: designTokens.typography.fontSize.sm,
                       }}
                     >
                       {item.line_number}

@@ -596,7 +596,6 @@
   "crm.period.mtd": "本月至今",
   "crm.period.qtd": "本季度至今",
   "crm.period.ytd": "年初至今",
-  "crm.period.r12": "近12个月",
   "crm.salesFunnel.stage_closed": "已成交",
   "crm.dashboard.kpi_customers": "客户",
   "crm.dashboard.kpi_open_opps": "进行中商机",
@@ -876,5 +875,6 @@
   "crm.contract_redesign.error_load": "合同列表加载失败",
   "crm.opportunity_redesign.error_load": "商机列表加载失败",
   "crm.view_count": "按数量",
-  "crm.view_weighted": "按金额"
+  "crm.view_weighted": "按金额",
+  "crm.recommendation.title_recent": "最近推荐"
 }

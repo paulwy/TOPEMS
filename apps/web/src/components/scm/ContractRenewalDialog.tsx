@@ -1,3 +1,4 @@
+import { designTokens } from '@topems/tokens';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatMoney, formatNumber } from '@/utils/format';
 import {
@@ -37,6 +38,7 @@ import { contractRenewalApi } from '@/api/scm/contractRenewal';
 import type { ContractRenewalBoard, ContractRenewalRow } from '@/api/scm/contractRenewal';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { lineClampSx } from '../sharedSx';
 
 interface ContractRenewalDialogProps {
   open: boolean;
@@ -450,7 +452,7 @@ export default function ContractRenewalDialog({
                         variant='body2'
                         sx={{
                           fontFamily: 'monospace',
-                          fontSize: 12,
+                          fontSize: designTokens.typography.fontSize.xs,
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
@@ -520,13 +522,7 @@ export default function ContractRenewalDialog({
                         variant='caption'
                         color='text.secondary'
                         title={row.hint}
-                        sx={{
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
-                          lineHeight: 1.4,
-                        }}
+                        sx={lineClampSx(2)}
                       >
                         {row.hint}
                       </Typography>

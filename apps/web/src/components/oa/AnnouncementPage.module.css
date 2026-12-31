@@ -8,12 +8,12 @@
 }
 
 .il2 {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   color: var(--text-primary);
 }
 
 .il3 {
-  font-size: 12px;
+  font-size: var(--type-sm);
   color: var(--text-secondary);
   display: flex;
   align-items: center;
@@ -87,8 +87,8 @@
 
 .il16 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 600;
+  font-size: var(--type-xl);
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
 }
 
@@ -98,7 +98,7 @@
   padding: var(--space-3);
   background-color: var(--surface-2);
   border-radius: var(--radius-sm);
-  font-size: 13px;
+  font-size: var(--type-compact);
   color: var(--text-secondary);
 }
 
@@ -121,8 +121,8 @@
 }
 
 .il21 {
-  font-size: 14px;
-  line-height: 1.8px;
+  font-size: var(--type-base);
+  line-height: var(--leading-reading);
   color: var(--text-primary);
   white-space: pre-wrap;
 }
@@ -136,8 +136,8 @@
 .il23 {
   display: block;
   margin-bottom: var(--space-1);
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--type-base);
+  font-weight: var(--font-weight-medium);
 }
 
 .il24 {
@@ -149,22 +149,22 @@
 .il25 {
   display: block;
   margin-bottom: var(--space-1);
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--type-base);
+  font-weight: var(--font-weight-medium);
 }
 
 .il26 {
   display: block;
   margin-bottom: var(--space-1);
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--type-base);
+  font-weight: var(--font-weight-medium);
 }
 
 .il27 {
   display: block;
   margin-bottom: var(--space-1);
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--type-base);
+  font-weight: var(--font-weight-medium);
 }
 
 .il28 {
@@ -174,15 +174,15 @@
   border: 1px solid var(--border-default);
   background-color: var(--surface-1);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--type-base);
   resize: vertical;
   font-family: inherit;
-  line-height: 1.6px;
+  line-height: var(--leading-relaxed);
 }
 
 .il29 {
   display: block;
   margin-bottom: var(--space-1);
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--type-base);
+  font-weight: var(--font-weight-medium);
 }

@@ -590,7 +590,11 @@ impl CopilotSessionManager {
         &self.config
     }
 
-    /// 创建新会话
+    /// 创建新会话（自生成 session_id，仅进程内使用）
+    ///
+    /// 注意：走 HTTP 的会话主键由 `core.ai_conversations.id` 决定，必须用
+    /// [`Self::create_session_with_id`] 把同一个 id 注册进内存表，否则
+    /// 后续按 DB id 调用 `add_message` 会误报「会话不存在」。
     pub fn create_session(
         &self,
         user_id: &str,
@@ -598,6 +602,18 @@ impl CopilotSessionManager {
         module: BusinessModule,
     ) -> CopilotContext {
         let session_id = format!("copilot_{}", uuid::Uuid::new_v4());
+        self.create_session_with_id(&session_id, user_id, tenant_id, module)
+    }
+
+    /// 用指定 session_id 创建会话（HTTP 侧以 DB 主键为准）
+    pub fn create_session_with_id(
+        &self,
+        session_id: &str,
+        user_id: &str,
+        tenant_id: &str,
+        module: BusinessModule,
+    ) -> CopilotContext {
+        let session_id = session_id.to_string();
         let now = chrono::Utc::now();
 
         let context = CopilotContext {
@@ -619,6 +635,13 @@ impl CopilotSessionManager {
         info!(session_id = %session_id, user_id = %user_id, "Copilot session created");
 
         context
+    }
+
+    /// 直接注册一个已构造的会话上下文（用于从持久层回填内存态）
+    pub fn upsert_session(&self, context: CopilotContext) {
+        self.sessions
+            .lock()
+            .insert(context.session_id.clone(), context);
     }
 
     /// 获取会话

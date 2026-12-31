@@ -6,7 +6,6 @@ import { ReportViewerTemplate } from '@/components/templates/ReportViewerTemplat
 import { DASHBOARD_PATHS } from '@/routes/dashboard';
 import type {
   ReportData,
-  ReportTypeInfo,
   ReportTemplate,
   CreateTemplateRequest,
   CreateReportFromTemplateRequest,
@@ -29,6 +28,7 @@ import TemplateList from './components/TemplateList';
 import TemplateFormDialog from './components/TemplateFormDialog';
 import { getModuleFromReportType } from '@/components/report/ReportPageUtils';
 import { normalizeReportRows } from '@/components/report/reportDataNormalize';
+import { REPORT_TYPE_CATALOG, UNCLASSIFIED_MODULE } from '@/config/reportTypes';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
 
@@ -89,21 +89,6 @@ const ReportPage: React.FC = () => {
     outputformat: 'pdf',
   });
 
-  const mockReportTypes: ReportTypeInfo[] = [
-    { type: 'rs_project_progress', name: i18n.t('pages.index.k0'), module: 'RS' },
-    { type: 'rs_experiment_record', name: i18n.t('pages.index.k1'), module: 'RS' },
-    { type: 'lims_inspection_stats', name: i18n.t('pages.index.k2'), module: 'LIMS' },
-    { type: 'lims_sample_summary', name: i18n.t('pages.index.k3'), module: 'LIMS' },
-    { type: 'qms_quality_analysis', name: i18n.t('pages.index.k4'), module: 'QMS' },
-    { type: 'qms_defect_stats', name: i18n.t('pages.index.k5'), module: 'QMS' },
-    { type: 'ehs_safety_check', name: i18n.t('pages.index.k6'), module: 'EHS' },
-    { type: 'ehs_risk_assessment', name: i18n.t('pages.index.k7'), module: 'EHS' },
-    { type: 'srm_supplier_eval', name: i18n.t('pages.index.k8'), module: 'SRM' },
-    { type: 'srm_purchase_stats', name: i18n.t('pages.index.k9'), module: 'SRM' },
-    { type: 'pdm_production_stats', name: i18n.t('pages.index.k10'), module: 'PDM' },
-    { type: 'pdm_process_summary', name: i18n.t('pages.index.k11'), module: 'PDM' },
-  ];
-
   const reportsQuery = useQuery<ReportData[]>({
     queryKey: QUERY_KEYS.REPORT.REPORTS,
     queryFn: async () => {
@@ -132,7 +117,7 @@ const ReportPage: React.FC = () => {
   // 避免 filter / 列表渲染读 r.config.title 时 TypeError（2026-11-27 /report/report 错误边界）
   const reports = useMemo(() => normalizeReportRows(reportsQuery.data), [reportsQuery.data]);
   const templates = templatesQuery.data ?? [];
-  const reportTypes = mockReportTypes;
+  const reportTypes = REPORT_TYPE_CATALOG;
   const loading = reportsQuery.isLoading || templatesQuery.isLoading;
 
   useEffect(() => {
@@ -363,7 +348,16 @@ const ReportPage: React.FC = () => {
     );
   });
 
-  const uniqueModules = Array.from(new Set(reportTypes.map((t) => t.module)));
+  // 筛选项 = 目录覆盖的模块；若库内存在本目录未登记、也推导不出模块前缀的报表，
+  // 额外给出「未归类」项，否则这些报表在任何模块筛选下都不可见。
+  const uniqueModules = useMemo(() => {
+    const modules = Array.from(new Set(reportTypes.map((t) => t.module)));
+    const hasUnclassified = reports.some(
+      (r) =>
+        getModuleFromReportType(r.config?.report_type ?? '', reportTypes) === UNCLASSIFIED_MODULE
+    );
+    return hasUnclassified ? [...modules, UNCLASSIFIED_MODULE] : modules;
+  }, [reportTypes, reports]);
 
   const handleTemplateFormClose = () => {
     setShowCreateTemplateModal(false);
@@ -519,7 +513,7 @@ const ReportPage: React.FC = () => {
               open={showCreateTemplateModal || showEditTemplateModal}
               selectedTemplate={selectedTemplate}
               templateFormData={templateFormData}
-              mockReportTypes={mockReportTypes}
+              reportTypes={reportTypes}
               onClose={handleTemplateFormClose}
               onFormDataChange={setTemplateFormData}
               onSubmit={handleTemplateFormSubmit}

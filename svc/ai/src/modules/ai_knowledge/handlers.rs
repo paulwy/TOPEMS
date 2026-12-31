@@ -484,6 +484,7 @@ pub async fn get_document(
     put,
     security(("BearerAuth" = ["ai:write"])),
     path = "/knowledge/documents/{id}",
+    request_body = UpdateDocumentRequest,
     params(
         ("id" = String, Path, description = "id")
     ),

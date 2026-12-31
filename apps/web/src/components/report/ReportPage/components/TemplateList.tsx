@@ -143,7 +143,7 @@ const TemplateList: React.FC<TemplateListProps> = ({
                         display: 'flex',
                         alignItems: 'center',
                         gap: 3,
-                        fontSize: 14,
+                        fontSize: designTokens.typography.fontSize.sm,
                         color: 'grey.600',
                       }}
                     >

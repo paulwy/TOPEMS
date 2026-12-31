@@ -58,7 +58,7 @@ const DocumentFilters: React.FC<DocumentFiltersProps> = ({
             border: 'none',
             borderRadius: 'var(--radius-md, 8px)',
             padding: `${designTokens.spacing.sm} 12px`,
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
           }}
         >
           <option value='all'>{t('doc.documents.filter_all_type')}</option>

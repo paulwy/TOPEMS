@@ -113,7 +113,8 @@ npx tsx scripts/generate-tokens.ts
 | 表面层 `--surface-*`、渐变色块前景 `--surface-on-accent` / `--text-on-accent-muted` | `theme/semantic-surfaces.css` |
 | 主题翻转色：`--bg-primary/-elevated`、`--text-primary/-secondary/-tertiary/-disabled/-inverse`、`--border-default/-active`、`--divider`、`--success/-warning/-error/-info-text`、`--*-500`、`--accent-*` 别名 | 同上（本轮从 redesign-tokens 迁入） |
 | 阴影：`--elevation-card/-card-hover/-card-flat/-control/-control-hover/-dropdown/-panel/-tooltip/-drawer/-dialog/-command-palette/-xs..3xl/-float/-inner/-glow`、`--shadow-side/-topbar`；`--shadow-sm..xl` 由 `generated-tokens.css` 转发 `--elevation-*` | 同上 / 入口生成文件 |
-| 字体：`--text-xs..4xl`、`--font-ui/-brand/-normal/-medium/-semibold/-bold`、`--leading-none/-tight`、`--tracking-tight/-wide/-wider` | 同上 |
+| 字体：`--type-xs..4xl`、`--font-ui/-brand`、`--leading-none/-tight`、`--tracking-tight/-wide/-wider` | 同上 |
+| 字族与字重：`--font-sans/-mono`、`--font-weight-light..extrabold`（六档 300–800） | `theme/generated-tokens.css`（由 `packages/tokens/src/tokens.ts` 生成，第 39 轮起字重唯一来源） |
 | 布局与层级：`--topbar-height`、`--siderail-width/-expanded-width`、`--z-modal-backdrop`、`--z-toast`、`--layout-*` | 同上 |
 | 色阶扩展：`--amber-50/100/200/300/800/900`、`--cyan-100/200/300/800/900`、`--bg-secondary`、`--border-hover`、`--glow-amber/-cyan*`、间距/圆角/动效/`--z-*` | `theme/redesign-tokens.css`（只有 redesign 页面用得到） |
 
@@ -144,7 +145,7 @@ npx tsx scripts/generate-tokens.ts
 `theme/theme.ts` 在 `MuiCard / MuiDialog / MuiPopover / MuiMenu / MuiDrawer / MuiTooltip` 的
 `styleOverrides` 里各钉一次，业务组件不再自行挑档位。
 
-四条 eslint 门禁：
+六条 eslint 门禁：
 
 1. `topems-design/no-numeric-shadow`：禁止 MUI 数字阶梯（`boxShadow: 1`、`theme.shadows[n]`）。
 2. `topems-design/no-tier-shadow-hover`：`&:hover` 里禁止按档位取（`shadows.xs/sm/md/lg/2xl`），
@@ -170,11 +171,173 @@ npx tsx scripts/generate-tokens.ts
    `-card-flat`、搜索下拉 → `-dropdown`、底部标签栏 → `-panel`、移动端顶栏与页内块 →
    `-card-flat`。判据只认能静态读出的数字字面量（含三元式/逻辑式任一支），变量透传不报；
    正反例固定在 `apps/web/src/__tests__/eslintRuleNoNumericElevation.test.ts`（RuleTester，5 正 6 反）。
+5. `topems-design/no-rem-keyed-font-size`：禁止用 `fontSize.scale['<刻度内 rem>']` 取字号。
+   （2026-12-29 第 37 轮补：`topems-design/no-rem-font-size-literal` 禁止 `fontSize: '<n>rem'` 字面量；
+   `packages/tokens/src/tokens.ts` 的 `FONT_SIZE` 是唯一允许写字面量的地方，且 `scale` 键已收紧为 `as const`。）（2026-12-29 第 38 轮再补：`topems-design/no-numeric-font-size` 禁 `sx` / `style` 里的等值 px 数字，
+recharts 的 `tick` / `label` 与无档细值放行。）
+   字号在仓库里原来有四层写法并存：语义键 `designTokens.typography.fontSize.xs|sm|…`（22 处）、
+   兼容桶 `fontSize.scale['0.875rem']`（**626 处**，第 30 轮前是事实标准）、CSS 紧凑刻度
+   `var(--type-xs..4xl)`（279 处，只给 redesign 页面的 CSS module 用，刻度为 11/12/14/16/18/20/24/32/48，
+   与 `--font-size-*` 同名不同值）、以及 `sx` 里直接写 `fontSize: 12` 这类原始 px（835 处）。
+   同一个 `sm` 因此可能是 12px（`--type-sm`）也可能是 14px（`fontSize.sm` / `--font-size-sm`）
+   —— 两套刻度并存，但前缀已分开（字号 `--type-*`、前景色 `--text-*`，见第三十六轮），
+   而 `fontSize.scale['0.875rem']` 读起来只有「14px」，看不出它在体系里叫 `sm`。
+   规则只锁刻度内、已有等值语义键的十个 rem 值（0.75 / 0.875 / 1 / 1.125 / 1.25 / 1.5 / 1.875 /
+   2.25 / 3 / 3.75rem），刻度外的精细值（`0.7rem` = 11.2px、`0.65rem` = 10.4px 这类密集表格/徽标
+   用值，共 107 处）**放行**——它们没有语义名，也只能这样写。第 30 轮把 626 处全部换成语义键，
+   并把十个刻度内键从 `packages/tokens/src/tokens.ts` 的 `scale` 桶里删掉（桶里只留刻度外值）。
+   正反例固定在 `apps/web/src/__tests__/eslintRuleNoRemKeyedFontSize.test.ts`（RuleTester，5 正 6 反）。
+6. `topems-design/no-duration-literal`：`transition` / `transitionDuration` 里禁止硬编码时长。
+   时长刻度有六档：`--duration-instant` 0ms、`--duration-fast` 150ms、`--duration-normal` 200ms、
+   `--duration-slow` 300ms、`--duration-deliberate` 500ms、`--duration-skeleton` 2000ms，另有
+   `semantic-surfaces.css` 里的 `--duration-base` 250ms。第 31 轮前 230 处 `transition` 声明里
+   214 处直接写字面量，同一类 hover 反馈在 `MetricCard` 写 `0.3s`、在 `Avatar` 写 `all`（无时长）、
+   在列表表格写 `0.2s`——快慢全靠抄，改档位要全仓搜字符串。第 31 轮把刻度内 **224** 个字面量
+   换成等值令牌：`0.15s` / `150ms` → `var(--duration-fast)`（27 + 27）、`0.2s` / `200ms` → `var(--duration-normal)`
+   （109 + 6）、`0.25s` → `var(--duration-base)`（1）、`0.3s` / `300ms` → `var(--duration-slow)`（48 + 3）、
+   `0.5s` → `var(--duration-deliberate)`（3）——**值完全相等，视觉零变化**。
+   刻度外的值没有对应档，继续放行：`0.1s`（100ms）1 处、`0.4s`（400ms）5 处、`0.6s`（600ms）2 处，
+   以及 `prefers-reduced-motion` 里把过渡压到不可感知的 `0.01ms`（2 处）。缓动函数本轮**不动**：
+   88 处 `ease` 换成 `var(--ease-out)` 会改观感（`cubic-bezier(0.16, 1, 0.3, 1)` 起手更快），
+   需要逐处判断，留作后续切片；`animation` 的时长（`1s` 32 处、`0.5s` 8 处等）同属另一套
+   （循环/骨架屏节奏），第 35 轮才单列为 `--motion-*` 令牌（见下）。正反例固定在
+   `apps/web/src/__tests__/eslintRuleNoDurationLiteral.test.ts`（RuleTester，5 正 6 反）。
 
 `theme.shadows` 的 0..24 阶梯仍在（MUI 内部按 `elevation={n}` 取；业务代码已不再写 `n ≥ 1`），但修正了两处错位：
 下标 8（Menu / Popover / Select / Autocomplete 的默认档）原本映射到 `inner`，而内阴影在浮层上
 等于「没有影子」，现为 `md`；`inner` 不再占任何抬升档位，凹陷面只能用 `--elevation-inner` 显式写。
 门禁：`apps/web/src/__tests__/elevationSemanticsTheme.test.ts`。
+
+### 动画：工具类与关键帧只在一处定义（2026-12-29 定）
+
+`animate-*` 工具类与 `@keyframes` 的**唯一来源是 `theme/animations.css`**，由 `index.css`
+在 `interactions.css` 之后引入（最后引入 ⇒ 同名类以它为准）。规则七条：
+
+1. TSX 里 `className` 用到的 `animate-*`，必须能在 `animations.css` 里找到定义；
+2. CSS 文件之间的 `@keyframes` 名字唯一，不允许在懒加载样式表里再写同名副本；
+3. 除 `animations.css` 外，任何样式表不得定义 `.animate-*` 工具类；
+4. 动效时长/缓动不在懒加载层重复定义（见下）；
+5. **TSX/TS 里不得出现 `@keyframes`** —— 既不许 `<style>{`…`}</style>` 注入，也不许在 `sx` 里写
+   `'@keyframes xxx': {...}` 嵌套。emotion 会把这种嵌套原样输出成全局 at-rule，等于在组件里
+   悄悄定义了一份全局关键帧，且随组件挂载顺序覆盖别人的同名帧；
+6. TSX 里 `animation` / `animationName` 引用的名字必须真在某个样式表里定义过
+   （MUI 自带的 Skeleton `wave` 在白名单里）。缺名字的动画不会报错、只是**静默不播放**；
+7. `animation` / `animationDuration` 的时长必须走 `var(--motion-*)` 或 `var(--duration-*)`；
+   确实需要偏离交互刻度的，按文件登记在测试的 `REGISTRY` 里（见「第三轮收口」）。
+
+为什么要立这条：`.animate-spin` 一度**只**写在懒加载的 `redesign-global.css` 里，而它被 19 处
+`className="animate-spin"`（lucide `Loader2` / `RefreshCw`）使用——只有 redesign 页面会真正加载那份
+CSS，于是**其它路由上的 loading 图标一直是静止的**。同类问题还有 `fadeIn`（Modal / Drawer 入场）、
+`fadeInScale`（Modal 内容）、`pulse-dot`（`StatusLight` / `Badge`）、`tab-underline`（`Tabs`）；
+`animate-pulse` 与 `animate-ping` 则是**全仓从未定义过**的死类。本轮把这些帧与类一次性搬到入口，
+并把 `index.css` 里 8 个零引用的 `animate-*`（fade-in / slide-up / slide-in / scale-in /
+pulse-glow / float / gradient / shimmer）、`redesign-global.css` 里 8 个副本与两套 `stagger-1..8`
+一并删除；同名不同值的 `pulse-glow`（入口是主色光晕 20/40px，懒加载层是琥珀 16px）随死类一起清掉。
+
+动效令牌同样只留一套权威：**时长** `--duration-instant/fast/normal/slow/deliberate/skeleton`
+（`generated-tokens.css`，0/150/200/300/500/2000ms + `semantic-surfaces.css` 的 `base` 250ms）、
+**缓动** `--ease-out` / `--ease-in-out`（`semantic-surfaces.css`）。`redesign-tokens.css` 原先另写
+instant 80ms / slow 400ms 与 `--ease-spring`，因只被懒加载页面引入，**同一令牌在不同路由取值不同**
+（80 或 0、400 或 300）——已删除；`token-layers` 门禁的同名冲突数因此从 17 降到 15。
+
+循环类动画另有一套节奏，不走 `--duration-*`（第 35 轮单列）：`--motion-spin` 1s、`--motion-ping` 1s、
+`--motion-draw` 1s、`--motion-pulse` 2s、`--motion-pulse-slow` 1.5s、`--motion-shimmer` 1.5s、
+`--motion-scan` 2s，全部在 `generated-tokens.css` 的 Motion 段。理由见下一节：`spin` 的 1s 是「转一圈
+看着不晕」的观感值，跟 hover 的 150ms 不是同一把尺子；混在一起迟早为了「统一」把转圈调快或把 hover 调慢。
+
+守卫：`apps/web/src/__tests__/animationLayer.test.ts` 七条，与上面规则一一对应。反例自证三层：
+往 `redesign-global.css` 追加 `.animate-spin{}` + 重复 `@keyframes spin` → 第 2、3 条判红；
+往 `MetricCard.tsx` 追加一行 `@keyframes ghostSpin` 与 `animation: 'ghostFade …'` → 第 5、6 条判红；
+往 `StatCard.tsx` 注入 `animationDuration: '1.7s'`、或把一处 `spin var(--motion-spin)` 还原成 `spin 1s`
+→ 第 7 条判红（两轮都实测 1 failed / 6 passed，恢复后 7/7 绿）。
+
+**2026-12-29 第二轮收口（TSX 内联清零）**：此前 15 个组件用 `<style>` 块或 `sx` 嵌套定义关键帧，
+共 15 处：
+
+| 原本内联的名字 | 处数 | 处置 |
+| --- | --- | --- |
+| `spin`（`sx['@keyframes spin']`） | 8 | 直删，走入口同名帧（内容完全等价，零视觉变化） |
+| `pulse`（`sx` 里 0.4 档 / GisMap 的 scale 版） | 2 | `sx` 那份直删（统一到 0.5 档）；GisMap 的是缩放脉冲，收成 `pulse-marker`（0.7 档，与 `pulse-dot` 的 0.6 档区分） |
+| `fadeInUp` 20px（Login / ForgotPassword / MetricCard） | 3 | 直删，走入口 8px 版——位移收紧，观感更克制 |
+| `fadeIn` 10px（PerformanceTestPage） | 1 | 改引用 `fadeInUp`（8px），删掉本地定义 |
+| `pulse` + `.animate-pulse` 副本（PerformanceTestPage） | 1 | 直删，工具类走入口 |
+| `drawLine` / `pulseDot`（MetricCard sparkline） | 2 | 搬进入口，`pulseDot` 改名 `dot-grow`（避免与 `pulse-dot` 混淆） |
+| `scanLine`（MobileScanPage / ScannerView） | 2 | 搬进入口，同名 |
+| `ripple-effect`（StatCard） | 1 | 搬进入口，同名 |
+| `tab-underline-slide`（`interactions.css`） | 1 | 同内容同语义的第三份，删掉，引用入口 `tab-underline` |
+
+**顺带修掉两个「写了但从未定义」的死动画**：`Drawer` 的面板用
+`` animation: `slideIn${isRight ? 'Right' : 'Left'} …` ``，而全仓从来没有 `slideInLeft/Right` ——
+抽屉从打开到关闭一直是直接出现；`NotificationProvider` 的 Toast 用 `animation: 'slideIn 0.3s ease'`，
+`slideIn` 同样不存在。本轮在入口补 `slideInLeft` / `slideInRight`（`translateX(±100%) → 0`），
+并把 Drawer 的拼接表达式改写成字符串字面量三元（
+`` `${isRight ? 'slideInRight' : 'slideInLeft'} …` ``），让第 6 条守卫能静态看见两个名字。
+
+`interactions.css` 里 `.interactive-tab.active::after` 的下划线动画改引用入口关键帧，
+`tab-underline-slide` 那份定义删除。到第 35 轮还剩 `tab-underline` 与 `tabUnderlineSlide` 两个同内容名字，
+已合并成一个 **`tabUnderlineSlide`**：`interactions.css` 与 `ui/primitives/Tabs.tsx` 都改用这个名字，
+`@keyframes tab-underline` 删除（`--tab-underline` 是渐变令牌，保留，但对关键帧不再有同名干扰）。
+
+**2026-12-29 第三轮收口（动画时长令牌化）**：前两轮回答「关键帧在哪」，这一轮回答「动画跑多久」。
+全仓 `animation` 里的时长字面量原本 **83 处**（CSS 11 / TSX 72），分布极偏：`spin 1s` 独占 34 处，
+`shimmer 1.5s` 2 处、`pulse 2s` 3 处、`scanLine 2s` 4 处，剩下的是 0.3–3s 的长尾。这些是**循环节奏**，
+与交互反馈的 `--duration-*` 不是一套刻度。处置：
+
+| 令牌 | 值 | 覆盖 |
+| --- | --- | --- |
+| `--motion-spin` | 1s | 34 处 `animation: 'spin …'` + `.animate-spin` |
+| `--motion-ping` | 1s | `.animate-ping` |
+| `--motion-draw` | 1s | `bi/MetricCard` 的 `drawLine` |
+| `--motion-pulse` | 2s | `.animate-pulse`、`ProjectMasterDetailPage`、`LoadingSpinner`、`Stepper` |
+| `--motion-pulse-slow` | 1.5s | `.animate-pulse-dot`、`RoleManagementPage`、`VideoCapture`、`DetailPageTemplate` |
+| `--motion-shimmer` | 1.5s | `index.css` / `redesign-global.css` 的 `shimmer` |
+| `--motion-scan` | 2s | 扫码线（2 处 CSS module + 2 处 TSX） |
+
+交互刻度内能等值的直接换：`fadeInUp 0.5s` 6 处、`dot-grow 0.5s` 1 处 → `var(--duration-deliberate)`；
+`slideInRight 0.3s` → `var(--duration-slow)`。剩余 **15 处**按文件登记为偏离（`REGISTRY`），每一条都写了理由：
+`PerformanceTestPage` 的级联延迟 0.5s、`DifyChatPage` 的打字光标 1s、`ProductionDashboardPage` 的 1.2s/2s、
+`GisMapTemplate` divIcon 的 1s、`FormDrawer` 的 0.8s、`StatCard` 的 0.6s、`MetricCard` 的 0.6s/0.8s、
+`interactions.css` 的 300ms（var fallback）、两处 0.01ms（`prefers-reduced-motion`）、`ProgressBar` 的 3s/1s。
+
+可见变化：**无**（全部等值）。真正的变化是「转圈多久」从此只有一个数字，且新增一处字面量会当场被测试拦住。
+
+
+**2026-12-29 第四轮收口（字号前缀去歧义）**：`--text-*` 此前同时承担两种含义 —— 10 个字号
+（`xs` / `sm` / `base` / `compact` / `md` / `lg` / `xl` / `2xl` / `3xl` / `4xl`，引用 333 处）与 7 个
+前景色（`primary` / `secondary` / `tertiary` / `disabled` / `inverse` / `on-accent` / `on-accent-muted`，
+引用 520 处）；同一份 CSS 里 `var(--text-sm)` 与 `var(--text-tertiary)` 并排出现，一个指字号、一个指颜色，
+读不出区别。本轮把字号侧 10 个名字**等值改名为** `--type-*`（全仓 361 处、89 文件：CSS 291、TSX 53、
+TS/JS 3、文档 14），颜色侧一处未动，`semantic-surfaces.css` 的字体段补了「紧凑刻度 vs `--font-size-*`」
+的说明。新增 `topems-design/no-text-font-size`（根与 `apps/web` 两份配置都注册），正反例在
+`apps/web/src/__tests__/eslintRuleNoTextFontSize.test.ts`（RuleTester，5 正 5 反）；往 `StatTile.tsx`
+注入一处 `var(--text-xs)` 实测判红、恢复后归零。**可见变化为零**（纯改名）。两套刻度的同名不同值
+（`--type-sm` 12px 与 `--font-size-sm` 14px、`base` 14 vs 16、`xs` 11 vs 12、`3xl` 32 vs 30、
+`4xl` 48 vs 36）本轮不合并，单独留作候选。
+
+**2026-12-29 第五轮收口（字号的「第二份字面量」）**：`h1..overline` 十一个 MUI 变体在
+`packages/tokens/src/tokens.ts` 里各自重写了一遍 rem 值（h1 2.5rem、h2 2rem、h3 1.5rem…），
+与 `typography.fontSize` 的语义键并行存在 —— 改一档字号要改两处，两处之间没有任何编译期联系。
+本轮把刻度提成模块级常量 `FONT_SIZE`（含 10 个语义键 + 14 个刻度外 `scale` 值），
+`fontSize: FONT_SIZE` 与 `h1: { fontSize: FONT_SIZE['5xl'] }` 同源；`scale` 去掉了
+`as Record<string, string>` 断言，键收紧为字面量，拼错键编译期报错而不是静默 `undefined`；
+删掉 `0.6875rem`（全仓 0 引用）。新增 `topems-design/no-rem-font-size-literal`（只判
+`fontSize` 属性上的静态 rem 字符串，数字 / 语义键 / `var(--type-*)` / 带插值模板放行），
+同时清掉 stories 里 7 处字面量。可见变化零（纯同一份值的引用方式变化）。
+
+**2026-12-29 第六轮收口（`sx` 里的 px 字号）**：字号还剩最后一层写法 —— `sx` / `style` 里的原始
+px 数字（`fontSize: 12`），实测 **1024 处 / 235 文件**（第 30 轮记的 835 处已过期）。其中 917 处
+/ 217 文件与令牌**等值**，本轮一次性换掉：12 → `fontSize.xs`、14 → `.sm`、16 → `.base`、
+18 → `.lg`、20 → `.xl`、24 → `['2xl']`、36 → `['4xl']`、48 → `['5xl']`、32 → `scale['2rem']`、
+13 → `scale['0.8125rem']`、11 → `var(--type-xs)`（11px 在 TS 侧没有等值键，`scale['0.6875rem']`
+已在第 37 轮删除，故走 CSS 紧凑刻度）。**可见变化为零**：逐值等值，没有一档字号动过。
+剩下 106 处数字分两类，都不是遗漏：recharts 的 `tick` / `label` 必须是 `number`（28 处，
+`tick={{ fontSize: 12 }}` 这类），以及没有对应档位的细值（10 / 15 / 22 / 26 / 28 / 40 / 64 / 9 / 12.5，
+78 处，登记在案）。新增 `topems-design/no-numeric-font-size`：只对**已有令牌等值**的数字判红
+（12/13/14/16/18/20/24/32/36/48），动作向上 6 层找 `tick` / `label` / `ticks` / `tickProps`
+（`Property` 与 JSX `JSXAttribute` 两种写法都认）后放行，细值不报。`theme.ts` 的
+`typography.fontSize: 14`（MUI 类型要求 `number`）用带原因的 `eslint-disable-next-line` 单点豁免。
+`apps/mobile`（React Native，`TextStyle.fontSize` 只吃 `number`）整体排除在本轮之外。
+反例固定在 `apps/web/src/__tests__/eslintRuleNoNumericFontSize.test.ts`（RuleTester，5 正 5 反）。
 
 ## 组件使用规范
 
@@ -466,6 +629,262 @@ import { Chip } from "@mui/material";
 // var(--spacing-lg) = 1.5rem (24px)
 // var(--spacing-xl) = 2rem (32px)
 ```
+
+### 字号：CSS 里也必须走 `var(--type-*)`
+
+`--font-size-*`（语义键，12/14/16/18/20/24/30/36/48/60）是 MUI `sx` 与 TS 侧的口径；
+CSS module 里用的是**紧凑刻度** `--type-*`（11/12/13/14/16/18/20/24/32/48），两套同名不同值，
+不要混用（`var(--type-sm)` = 12px，`--font-size-sm` = 14px）。字号侧前缀自 2026-12-29 起是
+`--type-`，`--text-` 只留给前景色（primary / secondary / tertiary / disabled / inverse / on-accent*），
+见本节末尾「第四轮收口」。
+
+第 32 轮之前，22 个 CSS 文件里还留着 114 处 `font-size: <px>`，等于绕开两套刻度直接写字面量：
+14px 36 处、13px 35 处、12px 28 处、11px 7 处、20px 3 处、16px 2 处。这轮把刻度内的 111 处换成等值令牌
+（`font-size: 14px` → `var(--type-base)`），并给占 35 处的 13px 立了一档 `--type-compact`
+（0.8125rem，密集页面正文：表格单元、标签、说明）。刻度外的 15px 与 14.5px 各 1 处保留。
+
+守卫在 `scripts/check-design-tokens.mjs` 的 `fixed-px-font-size` 规则里：CSS 里出现
+11/12/13/14/16/18/20/24/32/48px 的字号即红；`sx` 的 `fontSize: '14px'` 与刻度外值放行
+（recharts 的 `tick.fontSize` 必须是数字，不能一视同仁）。
+
+顺带修掉一处真 bug：`components/common/DataExport.tsx` 的打印模板里，`padding: designTokens.spacing.lg`、
+`background-color: grey.100`、`var(--divider)` 这几行既没有插值、打印窗口也没有应用的样式表，
+导出的预览其实是无样式裸表。已改成具体值并把该文件列入 allowedFiles（打印 HTML 必须自带具体值）。
+
+
+### 字重：`--font-weight-*` 是唯一来源
+
+`--font-*` 这个前缀在第 39 轮之前同时承担三种含义，是继 `--text-*`（第 36 轮）之后的第二处前缀歧义：
+
+| 含义 | 旧写法 | 引用 | 现状 |
+| --- | --- | --- | --- |
+| 字族 | `--font-ui` / `--font-brand` / `--font-mono` / `--font-sans` | 12 / 13 / 56 / 1 | 保留（`--font-mono` 本轮修好，见下） |
+| 字重 | `--font-normal` / `--font-medium` / `--font-semibold` / `--font-bold` | 3 / 20 / 49 / 36 = **108 处 / 49 文件** | 改名为 `--font-weight-*` |
+| 字号 | `--font-size-*` | 0 | MUI/TS 侧口径，与 CSS 的 `--type-*` 并存 |
+
+`generated-tokens.css` 一直在产出 `--font-weight-light/normal/medium/semibold/bold/extrabold`（300–800 六档），
+但业务侧 108 处引用全用的是 `semantic-surfaces.css` 里手写的旧名 —— 改名后字重回到生成链路，
+改 `typography.fontWeight` 一档全站跟随。同时 CSS 里 74 处 `font-weight: 500/600/700;`（56/17/1）也换成了
+`var(--font-weight-medium|semibold|bold)`，不再散落数字。
+
+```css
+/* ✅ 第 39 轮之后 */
+.title { font-weight: var(--font-weight-semibold); }   /* 600 */
+.body  { font-family: var(--font-mono); }              /* 字族，前缀不同义 */
+/* ❌ 旧名，topems-design/no-legacy-font-weight-var 判红 */
+.legacy { font-weight: var(--font-semibold); }
+/* ❌ 数字字面量，check-design-tokens 的 font-weight-literal 判红 */
+.legacy2 { font-weight: 600; }
+```
+
+守卫两侧各一条：TS/CSS-in-JS 侧的 `topems-design/no-legacy-font-weight-var`（扫 `Literal` 与
+`TemplateElement`，`--font-normal|medium|semibold|bold` 命中即红），CSS 侧的
+`scripts/check-design-tokens.mjs` 新增 `font-weight-literal`（`font-weight: 300|400|500|600|700|800;` 判红，
+六档与令牌逐档等值，没有「刻度外」余地）。
+
+顺带修掉一处真 bug：`scripts/generate-tokens.ts` 输出 `--font-mono` 时直接插值
+`designTokens.typography.fontMono`，而这个键此前不存在，生成结果是字面量 `--font-mono: undefined`，
+56 处 `font-family: var(--font-mono)` 拿到无效值、整条声明被浏览器丢弃（等宽字体全部回落到继承字体）。
+本轮在 `tokens.ts` 补 `typography.fontMono`（`'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo,
+Monaco, Consolas, monospace`，与 `redesign-tokens.css` 存量值一致），生成器改成「缺失令牌一律跳过」，
+不会再输出 `undefined`。（第 40 轮把 `redesign-tokens.css` 里那份重复定义也删了 —— `--font-mono`
+现在只有生成链路一个来源。）
+
+### 行高：值只有一份（`tokens.ts`），CSS 只做别名
+
+比例行高的值定义在 `packages/tokens/src/tokens.ts` 的 `typography.lineHeight`，经生成器输出成
+`--line-height-*`；CSS 语义层的 `--leading-*` 只是**别名转发**，不再有自己的数字：
+
+```css
+/* semantic-surfaces.css —— 只是转发，改值去 tokens.ts */
+--leading-none: var(--line-height-none);
+--leading-tight: var(--line-height-tight);
+--leading-snug: var(--line-height-snug);
+--leading-normal: var(--line-height-normal);
+--leading-relaxed: var(--line-height-relaxed);
+--leading-reading: var(--line-height-reading);
+--leading-compact: var(--line-height-compact);
+```
+
+| 名字 | 比例（`--leading-*` ≡ `--line-height-*`） | 典型用途 |
+| --- | --- | --- |
+| none | 1 | 图标行、单行数字 |
+| tight | 1.2 | 大标题（h1） |
+| snug | 1.35 | 卡片标题、表格表头 |
+| normal | 1.5 | 正文默认 |
+| relaxed | 1.65 | 长段说明、卡片描述 |
+| reading | 1.8 | 长文阅读区（`pre-wrap` 的通知详情、AI 文档分析、插件介绍、Markdown 预览） |
+| compact | 1.4 | 正文多行截断与单行附注（与下方 `subheading` 同值、不同语义；第 46 轮补入） |
+
+尺寸型 `--line-height-xs / sm / base / lg / xl / 2xl / 3xl`（1 / 1.25 / 1.5 / 1.75 / 1.75 / 2 / 2.25 **rem**）
+是**绝对行高**，与上面的比例档用途不同，不受影响。
+
+历史上分两轮收敛：
+
+1. **第 40 轮（使用面）**：`--leading-snug / normal / relaxed` 原来只定义在懒加载的 `redesign-tokens.css`
+   （只有加载了 redesign chunk 的路由才拿得到值），迁进入口；`index.css` 唯一一处 CSS 引用 TS 比例档的
+   `var(--line-height-normal)` 改成 `var(--leading-normal)`（同为 1.5，等值）；门禁新增
+   `legacy-line-height-var`，禁止在 CSS 的 `line-height:` 里写 `var(--line-height-tight|normal|relaxed)`。
+2. **第 41 轮（值）**：`tokens.ts` 原先是 `tight 1.25 / normal 1.5 / relaxed 1.75`，其中 1.25 与 1.75
+   **全仓零界面使用**（MUI 变体 h1..overline 用的是 1.2 / 1.3 / 1.4 / 1.5 字面量，只 `relaxed` 被
+   `InteractiveCard` 的卡片描述引用）；而 CSS 语义层是 `tight 1.2 / relaxed 1.65`。本轮以
+   **「界面实际在用的值」为准**把 TS 侧校正为 `none 1 / tight 1.2 / snug 1.35 / normal 1.5 / relaxed 1.65`
+   （顺带补齐 TS 缺失的 none / snug），CSS 六行改成别名 —— 值只有一份，改动点只有一个文件。
+   **唯一的观感变化**是 `InteractiveCard` 卡片描述的行距 1.75 → 1.65（略紧一档），其余全仓等值。
+
+门禁 `legacy-line-height-var` 认「`--leading-*: var(--line-height-*)`」这一行是**定义**（`allowLineRegex`
+放行），在 `line-height:` 里直接引用 `--line-height-tight|normal|relaxed|reading` 仍判红 —— 别名可以用，
+绕过别名直接用 TS 口径不行。
+
+**第 42 轮（标题行高）**：MUI 变体 `h1..overline` 原本各写一遍 `1.2 / 1.3 / 1.4 / 1.5`，与上面的五档没有
+编译期联系 —— 其中 `1.3`（h2）与 `1.4`（h3 / h4）连名字都没有，改一档标题行高要去 11 个变体里数哪个是 1.4。
+现在提成 `LINE_HEIGHT` 常量：
+
+| 常量键 | 值 | 用在哪 |
+| --- | --- | --- |
+| `none` / `tight` / `snug` / `normal` / `relaxed` / `reading` | 1 / 1.2 / 1.35 / 1.5 / 1.65 / 1.8 | `typography.lineHeight` 七档（→ `--line-height-*`）；`h1` 用 `tight`，`h5..overline` 用 `normal` |
+| `heading` | 1.3 | `h2` |
+| `subheading` | 1.4 | `h3` / `h4` |
+| `compact` | 1.4 | 正文多行截断（`lineClampSx`）与单行附注 —— 与 `subheading` 同值，但语义是正文；第 46 轮起也是 `typography.lineHeight` 七档之一，有 `--line-height-compact` / `--leading-compact` |
+| `reading` | 1.8 | 长文阅读区（`pre-wrap`）—— 已进 `typography.lineHeight` 七档之一，另有 `--line-height-reading` / `--leading-reading` |
+
+`heading` / `subheading` 单列、不塞进五档：它们回答的是「标题比同级正文紧多少」，而五档回答的是
+「这块文本要多松」，混进比例档会污染 `--leading-*` 的语义。门禁 `numeric-line-height-in-tokens` 只盯
+`packages/tokens/src/tokens.ts` —— `scanRoots` 到不了 `packages/`，所以它是一条**独立检查函数**而不是
+pattern（写成 pattern 会永远不命中，`--gate` 反而显示 0 偏差的假绿）；业务代码里的内联 `lineHeight`
+不受这条约束。本轮零观感变更：重跑生成器后 `generated-tokens.css` **零 diff**，即等值的证据。
+
+**第 43 轮（业务侧内联行高）**：上一轮收的是 MUI 变体，业务代码里还有 60 处内联 `lineHeight` 数字。
+逐处取证后按场景分七类，其中 38 处本来就落在上面已有刻度上（1.4 截断 12、1.35 附注 5、1.2 大标题 11、
+1 单行盒 6、1.5 正文 2、1.3 的 h6 1、1.4 单行附注 1），全部等值换成 `LINE_HEIGHT.*`；另把两处重复
+5 遍以上的写法抽成 `sharedSx.ts` 的工厂：
+
+- `lineClampSx(lines)`：`display: '-webkit-box'` + `WebkitLineClamp` + `WebkitBoxOrient: 'vertical'` +
+  `overflow: 'hidden'` + 行高。五个属性少写一个只是「文字不截断」，不报错、难发现，复制 12 份最容易连
+  行数一起抄错（`MaterialPriceSpreadDialog` 就是 3 行而不是 2 行），所以行数必须显式传参。
+- `captionHintSx`：`caption` 变体下的整块附注（`display: 'block'` + `snug`）；颜色不在配方里，仍由调用处
+  按语义传。
+- `LINE_HEIGHT` 新增 `compact: 1.4` 并从 `@topems/tokens` 导出（此前是包内常量）。
+
+**第 44 轮（长文阅读档 + 1.6 归并）**：`LINE_HEIGHT` 加 `reading: 1.8` 并入 `typography.lineHeight`
+（→ `--line-height-reading`），`--leading-reading` 同样只做别名转发；8 处长文区（`pre-wrap`）的 `1.8`
+改成等值引用，零观感。8 处中文正文的 `1.6` 归并到 `relaxed` 1.65 —— **这是本轮唯一改值的动作**：
+14px 正文下每行差 `14 × 0.05 = 0.7px`，肉眼几乎不可辨，但确实略增透气；涉及 EHS 隐患详情、QMS 标准 /
+FMEA / 问题 / 审计计划详情页，需在这些页面实测复核。至此业务侧内联比例行高只剩刻度外的孤例
+（`1.1×2` / `1.45` / `1.75`）与 `ReportBuilder` 一处 `32px` 单位错。
+
+**第 45 轮（纯数字行高门禁）**：上一轮末句说「只剩刻度外的孤例与一处 `32px` 单位错」，但当时没有任何
+门禁守着这个状态 —— 谁再随手写一个 `lineHeight: 1.5` 都不会红。本轮把这条线封住，并顺手清掉 CSS 侧
+剩下的 8 处：
+
+1. 新门禁 `line-height-literal`：业务侧（`apps/web/src`）TS/TSX 的 `lineHeight: <数字>` 与 CSS 的
+   `line-height: <数字>` 一律判红。刻度内该走 `LINE_HEIGHT.*` / `var(--leading-*)`；刻度外也不允许
+   「随手写个数字」，必须登记豁免。`--line-height-reading: 1.8` 这类定义前面是 `-`，负向断言排除；
+   `lineHeight: LINE_HEIGHT.relaxed` 不含数字，自然不命中。
+2. `LINE_HEIGHT_LITERAL_ALLOW` 清单（文件 + 值 + 原因，共 4 条）：`1.1` 两处大数字、`1.45` caption、
+   `1.75` 长正文。清单**双向校验** —— 命中即放行，条目没命中就反过来报
+   `line-height-literal-allow-unused`，豁免不会随代码改动悄悄过期。
+3. CSS 侧 8 处收口：6 处 `1.6` → `var(--leading-relaxed)`（与第 44 轮 TS 侧同口径，仍差 0.7px/行）、
+   `1.5` → `var(--leading-normal)`、`1.8` → `var(--leading-reading)`（后两处为等值）。
+4. `--gate` 偏差 0（2802 文件）；`--selftest` 扩充 fixtures：业务内联刻度内命中、`LINE_HEIGHT` 常量放过、
+   CSS 数字命中、CSS 令牌化放过。
+5. **注入自证两组**：临时插一处 `lineHeight: 1.5` → 偏差 1 判红，删掉即 PASS；把清单里的 `1.1` 改成
+   `1.15` → 同时报 `line-height-literal` 1 条 + `line-height-literal-allow-unused` 1 条（双向校验生效），
+   还原即 PASS，`git status` 无残留。
+
+**第 46 轮（绝对行高收口 + compact 补档）**：第 44 轮末句点出的「一处 `32px` 单位错」是
+`ReportBuilder` 里两个「全选 / 取消全选」按钮之间的竖线分隔符：
+
+```tsx
+// ❌ 第 46 轮之前：拿 spacing 当行高，还是模板字符串 —— line-height-literal 连数字都匹配不到
+<Typography sx={{ color: 'grey.400', lineHeight: `${designTokens.spacing.xl}px` }}>|</Typography>
+```
+
+本轮做两件事，均零观感：
+
+1. **分隔符改写**：竖线要的是「跟两侧按钮一样高、自己居中」，这该由布局表达、不该由行高表达 ——
+   父容器 `display:flex` 默认 `alignItems: stretch`，所以改成 `alignSelf: 'stretch'` +
+   `display:'flex'` + `alignItems:'center'` + `lineHeight: LINE_HEIGHT.none`。原来 32px 行盒会让
+   `|` 在 32px 内居中、而元素被 stretch 到按钮高度（MUI `small` 约 30.75px），超出部分溢出；
+   改完是在按钮高度内居中，`|` 的字形高度不变、位置偏差 < 1px。
+2. **新门禁 `line-height-absolute`**：`lineHeight: '32px'`、`line-height: 32px`、
+   `` lineHeight: `${...}px` `` 三种写法一律判红。前两种 unitless-px 只覆盖 CSS 侧、`32px` 这种字符串
+   在 TS 里一直无主；第三种是模板字符串，**`line-height-literal` 的数字正则天生抓不到**，正是这次漏掉的
+   形态。判据仍是「行高只表达松紧，撑高用 `height` / `minHeight` / `alignSelf: 'stretch'`」。
+   同时给 `line-height-literal` 的数字后加 `(?![\d.]|px)`，让带 px 的写法只由新规则报一条、不重复。
+
+顺带把 TS 与 CSS 的档位表对齐：`compact`（1.4）此前只是 `LINE_HEIGHT` 常量，生成层没有
+`--line-height-compact`，CSS 侧 `--leading-*` 因此少一档、与 TS 不对称。本轮把它加进
+`typography.lineHeight`（→ 重跑生成器，`generated-tokens.css` **+1 行**、无其它 diff）并补
+`--leading-compact` 别名转发。当前 CSS 侧 0 处使用 —— 补的是契约，不是需求：将来正文截断要行距时
+有 `var(--leading-compact)` 可用，不必写 `1.4`、也不必借 `--leading-snug`（1.35，语义是标题）。
+
+验证：`--gate` 偏差 0（2802 文件）· `--selftest` PASS（新增 px / 模板字符串命中、`LINE_HEIGHT` 常量 +
+`height` 放过三组 fixture）· 注入自证四组（模板字符串 → 1、px → 1、合法写法 → 0、清单 `1.1`→`1.15`
+→ 2 条双向报错，还原后 0 且 `git status` 只余本轮 6 个文件）· `semanticSurfacesStatusTokens` 档位遍历
+扩到七档 · eslint 0 error / 92 warning · tsc rc=0 · vitest 4 分片 204+204+203+203 = 814 文件全过。
+
+**第 47 轮（多行截断的最后一公里 + 防回流门禁）**：第 43 轮把 12 处 `-webkit-box` 截断收进 `lineClampSx`
+时留了尾巴 —— 剩下 **15 处**同款手写还散在 15 个文件里，且其中一处（`ModuleCard` 的卡片描述）显式取
+`lineHeight: 1.5`，而当时的配方把行高写死成 `compact`，用上去会把卡片压扁。于是这一轮不是「再多改几处」，
+而是先补配方的两个缺口、再把剩下的都收进去：
+
+```ts
+// sharedSx.ts（第 47 轮）
+const lineClampBase = (lines: number, lineHeight = LINE_HEIGHT.compact) => ({ /* 五属性 */ });
+export const lineClampSx    = (lines: number, lineHeight?: number): SxProps<Theme> => lineClampBase(lines, lineHeight);
+export const lineClampStyle = (lines: number, lineHeight?: number): CSSProperties  => lineClampBase(lines, lineHeight);
+```
+
+1. **两个缺口**：`lineHeight` 变可选第二参（默认仍 `compact`，不为统一而改 `ModuleCard` 的 1.5）；
+   新增 `lineClampStyle` —— `NotificationItem` / `ProjectTemplateCard` 两处是原生 `<p style={...}>`，
+   `sx` 走不进去。两个入口共用同一份 `lineClampBase`，测试用 `toEqual` 逐项比对，防「sx 版改了 style 版漏改」。
+2. **15 处改成配方调用**（15 文件、各 1 处），顺手统一剔除 `textOverflow: 'ellipsis'` —— 它对
+   `-webkit-box` 无效，写在里面只是个不起作用的安慰剂，留着会让人以为截断失败是它没生效。
+3. **新门禁 `manual-line-clamp`**：业务侧再写 `WebkitLineClamp: <数字>` 判红。配方内部写的是
+   `WebkitLineClamp: lines`（变量），不含数字、自然放行 —— 所以这条**不能**走 `allowedFiles`：
+   那是个全局 `Set`，加进去会连其它所有规则一起放开 `sharedSx.ts`。只管 TS/TSX：CSS Modules 里的
+   `-webkit-line-clamp` 是浏览器原生声明、TS 配方喂不进去，那一面只能要求「五属性写全」。
+
+**观感影响（本轮有意接受）**：15 处里 14 处原本没有显式行高，改后统一落到 `compact` 1.4。
+按原变体分三类：`caption`（MUI 默认 1.66）7 处明显变紧 −0.26，12px 下约 3.1px/行；
+`body2`（1.43）6 处几乎不动（−0.03）；原生 `<p>` 继承 1.5 的 2 处变紧 0.1，14px 下 1.4px/行。
+`lineClampSx` 的定位就是「两行截断固定行距」，第 43 轮已经把同批 12 处按这个口径定过。
+
+**CSS 侧同族对齐**：`NotificationCenter.module.css` 的 `.il15`（通知列表的描述块）原本
+`line-height: var(--leading-normal)`（1.5），而本轮 `NotificationItem.tsx` 里同类描述已经是 1.4 ——
+同一个列表不能一段 1.5、一段 1.4，因此改成 `var(--leading-compact)`。这正是第 46 轮补
+`--leading-compact` 别名时说的「补的是契约」第一次被真实用上。
+
+验证：`--gate` 偏差 0（2802 文件）· `--selftest` PASS（新增手写 `WebkitLineClamp` 命中、
+配方调用放过、CSS 原生声明放过、变量行数放过四组 fixture）· 门禁首次全仓跑就抓到一处漏网的
+`-webkit-line-clamp`（即上面那处 CSS，已对齐）· eslint 0 error / 92 warning（与基线同数）·
+tsc rc=0 · vitest 4 分片 814 文件全过 + `sharedSxRecipes` 新增 2 条断言（7 tests）。
+
+### 无单位属性不带 px（迁移产物的单位错）
+
+`.module.css` 里有一批 `/* … inline-style migration (auto) */` 的产物 —— 迁移脚本把 React 的无单位数值
+直接拼上 `px` 落成 CSS，而这类属性一律不收长度单位：
+
+```css
+/* ❌ opacity 只收 0–1 的无单位数，0.5px 是无效声明（整条被丢弃 → 元素完全不透明） */
+opacity: 0.5px;
+/* ❌ line-height 的 px 是绝对长度，1.6px 的行盒比字号还矮（文字互相压叠） */
+line-height: 1.6px;
+/* ✅ */
+opacity: 0.5;
+line-height: 1.6;
+```
+
+第 40 轮修了 **28 处**（`opacity` 21 处 / 19 个文件、`line-height` 7 处），另有 1 处
+`NotificationCenter.module.css` 同时丢了 `-webkit-` 前缀（`webkit-line-clamp: 2px` →
+`-webkit-line-clamp: 2`，`webkit-box-orient` → `-webkit-box-orient`）—— 那条两行截断从来没生效过。
+
+门禁新增 `unitless-px`：`line-height` / `opacity` / `z-index` / `flex` / `flex-grow` / `flex-shrink` /
+`order` / `font-weight` / `zoom` 写成 `<数字>px` 即红。
+
+> 这类修复会**改变可见结果**（淡化真正淡下去、行距恢复正常），但方向是「让本来就该生效的声明生效」，
+> 与改设计取值不是一回事 —— 提交说明里按「修复」记录，不按「观感调整」记录。
 
 ## 图标系统
 

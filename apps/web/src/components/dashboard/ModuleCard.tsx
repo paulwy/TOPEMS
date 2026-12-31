@@ -1,3 +1,4 @@
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import React from 'react';
 import styles from './ModuleCard.module.css';
 import { Box, Typography, Button } from '@mui/material';
@@ -5,6 +6,7 @@ import i18n from '@/i18n';
 import { ArrowRight } from 'lucide-react';
 import { ModuleStatusBadge, type ModuleStatusValue } from '@topems/shared-components';
 import { themeCustomShadows } from '@/theme/theme';
+import { lineClampSx } from '../sharedSx';
 
 type IconComponent = React.ComponentType<{
   className?: string;
@@ -123,12 +125,8 @@ export const ModuleCard: React.FC<ModuleCardProps> = ({ item, onClick, size = 'm
         variant='caption'
         color='text.secondary'
         sx={{
-          display: '-webkit-box',
-          WebkitLineClamp: 2,
-          WebkitBoxOrient: 'vertical',
-          overflow: 'hidden',
+          ...lineClampSx(2, LINE_HEIGHT.normal),
           fontSize: sizeStyles.descSize,
-          lineHeight: 1.5,
           mb: 1.5,
           flex: 1,
         }}
@@ -144,7 +142,7 @@ export const ModuleCard: React.FC<ModuleCardProps> = ({ item, onClick, size = 'm
             e.stopPropagation();
             onClick();
           }}
-          sx={{ fontSize: 12, py: 0.5, minHeight: 30 }}
+          sx={{ fontSize: designTokens.typography.fontSize.xs, py: 0.5, minHeight: 30 }}
         >
           {i18n.t('components.module_card.k0')}
         </Button>

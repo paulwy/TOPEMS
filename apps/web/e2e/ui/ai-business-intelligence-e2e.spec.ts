@@ -39,22 +39,22 @@ test.describe('场景 1: 业务 Copilot 完整对话流程', () => {
     }
 
     // 步骤 4: 输入查询消息
-    const input = page.locator('textarea, input[placeholder*="输入"]').first();
-    if (await input.isVisible().catch(() => false)) {
-      await input.fill('查询本月采购订单统计');
+    // 注意：右侧「会话上下文」面板也有 textarea（字段值/记录 JSON），
+    // 直接取 .first() 会填错框 → 发送按钮因 inputValue 为空而 disabled（点击无效）。
+    // 按 chat 输入框的真实 placeholder 定位（zh: 输入您的问题，按 Enter 发送...）。
+    const input = page.getByPlaceholder(/输入您的问题|按 Enter 发送/i).first();
+    await expect(input).toBeVisible({ timeout: 10_000 });
+    await input.fill('查询本月采购订单统计');
 
-      // 步骤 5: 发送消息
-      const sendButton = page.locator('button:has-text("发送"), button[type="submit"]').first();
-      if (await sendButton.isVisible().catch(() => false)) {
-        await sendButton.click();
+    // 步骤 5: 发送消息（按钮文案「发送」，发送中变「发送中」）
+    const sendButton = page.getByRole('button', { name: /^发送$/ }).first();
+    await expect(sendButton).toBeEnabled({ timeout: 5_000 });
+    await sendButton.click();
 
-        // 步骤 6: 等待响应
-        await page.waitForTimeout(3000);
-
-        // 步骤 7: 验证用户消息显示（用户消息 + 助手回复均含该文本 → .first()）
-        await expect(page.locator('text=查询本月采购订单统计').first()).toBeVisible();
-      }
-    }
+    // 步骤 6: 等待响应，并验证用户消息上屏
+    await expect(page.locator('text=查询本月采购订单统计').first()).toBeVisible({
+      timeout: 15_000,
+    });
 
     // 步骤 8: 验证对话历史
     const messages = page.locator('[role="message"], .message-item, [data-testid="message"]');

@@ -73,7 +73,7 @@ export function DesignCanvas({
           borderColor: isDragOver ? 'primary.main' : 'divider',
           borderRadius: 'var(--radius-md, 8px)',
           bgcolor: isDragOver ? 'action.hover' : 'background.default',
-          transition: 'all 0.2s',
+          transition: 'all var(--duration-normal)',
           minHeight: 300,
         }}
       >
@@ -106,7 +106,7 @@ export function DesignCanvas({
         borderColor: isDragOver ? 'primary.main' : 'transparent',
         borderRadius: 'var(--radius-md, 8px)',
         bgcolor: isDragOver ? 'action.hover' : 'background.default',
-        transition: 'all 0.2s',
+        transition: 'all var(--duration-normal)',
       }}
     >
       {nodes.map((node, index) => (
@@ -158,7 +158,7 @@ function CanvasNodeItem({
         borderRadius: 'var(--radius-sm, 4px)',
         cursor: 'pointer',
         position: 'relative',
-        transition: 'all 0.15s',
+        transition: 'all var(--duration-fast)',
         '&:hover': {
           borderColor: isSelected ? 'primary.main' : 'grey.400',
         },

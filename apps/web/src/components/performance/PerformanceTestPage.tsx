@@ -487,24 +487,10 @@ const PerformanceTestPage: React.FC = () => {
           minHeight: '100vh',
           background: `linear-gradient(135deg, ${theme.palette.primary[900]} 0%, ${theme.palette.primary.main} 50%, ${theme.palette.primary['400']} 100%)`,
           padding: '2rem',
-          animation: 'fadeIn 0.5s ease-out',
+          animation: 'fadeInUp var(--duration-deliberate) ease-out',
           fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
         }}
       >
-        <style>{`
-        @keyframes fadeIn {
-          from { opacity: 0; transform: translateY(10px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes pulse {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0.5; }
-        }
-        .animate-pulse {
-          animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-        }
-      `}</style>
-
         <div className={styles.il1}>
           <div style={{ textAlign: 'center', marginBottom: designTokens.spacing['2xl'] }}>
             <div className={styles.il2}>
@@ -536,7 +522,7 @@ const PerformanceTestPage: React.FC = () => {
                 color: `${designTokens.colors.common.white}`,
                 maxWidth: '600px',
                 margin: '0 auto',
-                fontSize: designTokens.typography.fontSize.scale['1rem'],
+                fontSize: designTokens.typography.fontSize.base,
               }}
             >
               {i18n.t('pages.performance_test_page.k1')}
@@ -550,7 +536,7 @@ const PerformanceTestPage: React.FC = () => {
                 background: 'var(--surface-2)',
                 color: `${designTokens.colors.common.white}`,
                 borderRadius: '20px',
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
               }}
               className={!renderComplete ? 'animate-pulse' : ''}
             >
@@ -576,8 +562,9 @@ const PerformanceTestPage: React.FC = () => {
                   borderRadius: '16px',
                   boxShadow: `0 10px 40px ${theme.palette.action.selected}`,
                   padding: '1.5rem',
-                  transition: 'transform 0.3s ease, box-shadow 0.3s ease',
-                  animation: `fadeIn 0.5s ease-out ${index * 0.1}s both`,
+                  transition:
+                    'transform var(--duration-slow) ease, box-shadow var(--duration-slow) ease',
+                  animation: `fadeInUp var(--duration-deliberate) ease-out ${index * 0.1}s both`,
                 }}
                 onMouseEnter={(e) => {
                   (e.currentTarget as HTMLElement).style.transform = 'translateY(-4px)';
@@ -625,7 +612,7 @@ const PerformanceTestPage: React.FC = () => {
                   <span
                     style={{
                       fontWeight: 600,
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'var(--text-secondary)',
                     }}
                   >
@@ -635,7 +622,7 @@ const PerformanceTestPage: React.FC = () => {
                 <div
                   style={{
                     fontWeight: 700,
-                    fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+                    fontSize: designTokens.typography.fontSize['2xl'],
                     marginBottom: '0.25rem',
                     color: 'var(--text-primary)',
                   }}
@@ -644,7 +631,7 @@ const PerformanceTestPage: React.FC = () => {
                 </div>
                 <div
                   style={{
-                    fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                    fontSize: designTokens.typography.fontSize.xs,
                     color: 'var(--text-secondary)',
                   }}
                 >
@@ -664,13 +651,13 @@ const PerformanceTestPage: React.FC = () => {
                 maxWidth: '600px',
                 margin: '0 auto',
                 padding: '2rem',
-                animation: 'fadeIn 0.5s ease-out 0.5s both',
+                animation: 'fadeInUp var(--duration-deliberate) ease-out 0.5s both',
               }}
             >
               <div
                 style={{
                   fontWeight: 600,
-                  fontSize: designTokens.typography.fontSize.scale['1.125rem'],
+                  fontSize: designTokens.typography.fontSize.lg,
                   marginBottom: '1rem',
                   color: 'var(--text-primary)',
                 }}
@@ -687,7 +674,7 @@ const PerformanceTestPage: React.FC = () => {
                 <div>
                   <div
                     style={{
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'var(--text-secondary)',
                     }}
                   >
@@ -698,7 +685,7 @@ const PerformanceTestPage: React.FC = () => {
                 <div>
                   <div
                     style={{
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'var(--text-secondary)',
                     }}
                   >
@@ -711,7 +698,7 @@ const PerformanceTestPage: React.FC = () => {
                 <div>
                   <div
                     style={{
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'var(--text-secondary)',
                     }}
                   >
@@ -724,7 +711,7 @@ const PerformanceTestPage: React.FC = () => {
                 <div>
                   <div
                     style={{
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      fontSize: designTokens.typography.fontSize.sm,
                       color: 'var(--text-secondary)',
                     }}
                   >
@@ -753,7 +740,7 @@ const PerformanceTestPage: React.FC = () => {
                     borderRadius: '8px',
                     fontWeight: 600,
                     cursor: 'pointer',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {i18n.t('pages.performance_test_page.k4')}
@@ -773,7 +760,7 @@ const PerformanceTestPage: React.FC = () => {
                     borderRadius: '8px',
                     fontWeight: 600,
                     cursor: 'pointer',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {i18n.t('pages.performance_test_page.k5')}
@@ -785,7 +772,7 @@ const PerformanceTestPage: React.FC = () => {
           <div style={{ marginTop: designTokens.spacing['2xl'], textAlign: 'center' }}>
             <div
               style={{
-                fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                fontSize: designTokens.typography.fontSize.sm,
                 color: `${designTokens.colors.common.white}`,
               }}
             >

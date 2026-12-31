@@ -1,3 +1,5 @@
+// [2026-12-31] ci-heavy：7 个 self-hosted job 迁离 docker service 容器（改宿主 PG18 / redis-server），
+// 本行注释仅用于把 heavy/db/rust/hrm 长跑作业拉起来验证这次迁移，可随时删除。
 mod models;
 mod services;
 

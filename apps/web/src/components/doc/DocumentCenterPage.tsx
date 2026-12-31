@@ -576,7 +576,7 @@ const DocumentCenterPage: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               gap: 0.5,
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+              fontSize: designTokens.typography.fontSize.sm,
             }}
           >
             <Box
@@ -647,7 +647,7 @@ const DocumentCenterPage: React.FC = () => {
                     boxShadow: 'var(--elevation-card-hover)',
                     borderColor: 'primary.light',
                   },
-                  transition: 'all 0.2s',
+                  transition: 'all var(--duration-normal)',
                 }}
               >
                 <Folder sx={{ width: 40, height: 40, color: 'warning.700', mb: 1.5 }} />
@@ -725,7 +725,7 @@ const DocumentCenterPage: React.FC = () => {
                 textAlign: 'center',
                 borderColor: 'grey.300',
                 '&:hover': { borderColor: 'primary.light' },
-                transition: 'all 0.2s',
+                transition: 'all var(--duration-normal)',
               }}
               onDrop={(e) => {
                 e.preventDefault();

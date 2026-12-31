@@ -46,7 +46,7 @@ interface SupplierRecord {
 }
 
 async function firstSupplier(token: string): Promise<SupplierRecord> {
-  const res = await fetch(`${API_URL}/api/srm/suppliers?page=1&page_size=10`, {
+  const res = await fetch(`${API_URL}/api/master-data/suppliers?page=1&page_size=10`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   const data = await res.json();

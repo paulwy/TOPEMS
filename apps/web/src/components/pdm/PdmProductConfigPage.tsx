@@ -246,7 +246,7 @@ export const PdmProductConfigPage: React.FC = () => {
                 <Box
                   sx={{
                     color: 'text.secondary',
-                    fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                    fontSize: designTokens.typography.fontSize.sm,
                   }}
                 >
                   {stat.label}
@@ -255,7 +255,7 @@ export const PdmProductConfigPage: React.FC = () => {
               <Box
                 sx={{
                   fontWeight: 'bold',
-                  fontSize: designTokens.typography.fontSize.scale['1.5rem'],
+                  fontSize: designTokens.typography.fontSize['2xl'],
                 }}
               >
                 {stat.value}

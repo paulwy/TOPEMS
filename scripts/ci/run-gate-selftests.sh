@@ -64,8 +64,9 @@ run "请求事务内写入后返回非 2xx（日志文案/注释不算写、别�
 run "租户上下文 R2（受守卫 Db 池豁免 / 裸池仍判红）" node scripts/ci/check-tenant-context.cjs --selftest
 run "i18n 硬编码中文扫描器" node scripts/ci/check-i18n.cjs --selftest
 run "allow 名单防腐化" node scripts/ci/check-allowlist-integrity.mjs --selftest
-run "CODEOWNERS 路径 owner 集合 + 别名默认值一致性" node scripts/ci/check-codeowners-paths.mjs --selftest
+run "CODEOWNERS 路径 owner 集合 + 别名默认值一致性 + 批准人∩owner" node scripts/ci/check-codeowners-paths.mjs --selftest
 run "合并审计审批构成判据（集内/集外 × 零审批/自批/互批/集外批 × 台账对账）" node scripts/ci/merge-audit-criteria.mjs --selftest
+run "合并保护审计（ruleset 八条判据 / legacy 回滚路径 / 空对象不误判）" node scripts/ci/check-merge-protection.mjs --selftest
 run "并发策略（长跑作业不得被 cancel / 分片必须不取消）" python3 scripts/ci/check-concurrency-policy.py --selftest
 run "runner 标签契约（拼错/孤儿/单点/同集合）" python3 scripts/ci/check-runner-labels.py --selftest
 run "shellcheck 回归防线" bash scripts/ci/check-shellcheck.sh --selftest
@@ -123,6 +124,7 @@ run "零租户写入源" node scripts/ci/check-tenant-write-sources.cjs --selfte
 run "池直连+系统身份" python3 scripts/ci/check-pool-direct-system-scope.py --selftest
 run "依赖审计" node scripts/ci/check-dependency-audit.cjs --selftest
 run "OpenAPI 覆盖率" node scripts/ci/check-openapi-coverage.cjs --selftest
+run "utoipa 请求体声明" node scripts/ci/check-openapi-request-body.mjs --selftest
 run "RLS 策略形态" bash scripts/ci/check-rls-policy-shape.sh --selftest
 # RLS 策略快照契约：判据是逐字比对，漏掉策略的任一字段就等于「策略被放宽也放行」。
 run "RLS 策略快照契约（逐字/双向/对称）" node scripts/ci/check-rls-policy-snapshot.mjs --selftest
@@ -134,6 +136,7 @@ run "search_path 必须带 env" node scripts/ci/check-search-path-env.mjs --self
 run "模块写入对等" node scripts/ci/check-module-write-parity.mjs --selftest
 run "rust 审计不变量" python3 scripts/ci/check-rust-audit-invariants.py --selftest
 run "前端 mock 兜底" node scripts/ci/check-frontend-mock-fallback.mjs --selftest
+run "demo 路由只进开发环境" node scripts/ci/check-dev-only-demo-routes.mjs --selftest
 run "静默兜底" node scripts/ci/check-silent-fallback.mjs --selftest
 run "Query 入参丢弃" node scripts/ci/check-query-param-discard.cjs --selftest
 run "stale base" bash scripts/ci/check-stale-base.sh --selftest < /dev/null
@@ -200,6 +203,9 @@ run "PR 失败归类（infra / cascade / code / unknown；零 step 与只结算 
 # 降级判据判错的方向是「少跑门禁」（改门禁的 PR 反而不被门禁校验），
 # 所以两侧都要反证：白名单内的运维 .sh 降级、门禁脚本与非 .sh 一律全量。
 run "PR 降级判定（默认全算门禁 / 白名单只收 .sh / pr-merge.sh 不降级）" bash scripts/ci/classify-pr-scripts.sh --selftest
+# 两份 workflow 的同名过滤器（gate_scripts）必须逐条一致：漂移的方向是「一侧省了、另一侧照排」
+# 或反向漏跑，两种都不会自己报错。判据只比条目集合，注释不参与。
+run "过滤器定义双份一致（gate_scripts ci↔ci-heavy）" python3 scripts/ci/check-workflow-filter-parity.py --selftest
 
 run "模块服务映射（反证）" node scripts/generate-module-service-map.mjs --selftest
 
@@ -216,6 +222,11 @@ run "pnpm store 自愈（坏 store 重试一次 / 业务红不重试）" bash sc
 # 前端契约尺子：它的三层判据（路径归一 / 命名空间解析 / 台账失效）错了都不会报错，
 # 只会「一条都不缺」地放行，必须自证。
 run "前端调用 ↔ OpenAPI 对账尺子" node scripts/ci/api-contract.mjs --selftest
+
+# 命名空间尺子：判据错了只会「全部放行」，所以四种夹具态（存在 / 整组缺失 / 扁平键首段 /
+# 无点号不判）必须自证。
+run "i18n 顶层命名空间引用" node scripts/ci/check-i18n-namespace-refs.mjs --selftest
+run "i18n 引用键逐条存在性" node scripts/ci/check-i18n-referenced-keys.mjs --selftest
 # 行尾门禁：--staged 必须按索引 blob 判定（autocrlf 下「索引 LF / 工作区 CRLF」不得误判），
 # 策略与 .gitattributes 必须一致。两条都是「静默放行」高发点，夹具进 CI 才作数。
 run "行尾策略与索引语义（索引/工作区分开判）" node scripts/ci/check-eol.mjs --selftest

@@ -26,9 +26,13 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DSN = os.environ.get("TOPEMS_AUDIT_DSN", "dbname=topems_prod")
+# 单条判据的超时。判据本身慢（冷缓存 + 并发 runner 上可达分钟级）时，300 秒会把
+# 「跑得完但慢」误判成红，所以允许用环境变量放宽；默认仍守着 300 秒，卡死照样红。
+CASE_TIMEOUT = int(os.environ.get("TOPEMS_SELFTEST_CASE_TIMEOUT", "300"))
 
 
 def _mutate_evidence(path: str) -> str:
@@ -168,22 +172,7 @@ CASES = [
 
 
 def run(cmd):
-    return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=300)
-
-
-def db_reachable() -> bool:
-    """CI 的 Gate ST job 不带 Postgres；候选 SQL 判据需要读库内枚举。
-
-    2026-12-22：机器上连 psql 客户端都没有时，subprocess.run 抛
-    FileNotFoundError，整个自证以 traceback 收场（Gate ST 在 main 上常驻红的
-    一半原因）。客户端缺失等价于「库不可达」，按 SKIP 口径返回 False。
-    """
-    try:
-        r = subprocess.run(['psql', DSN, '-tAc', 'select 1'],
-                           capture_output=True, text=True, timeout=30)
-    except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
-        return False
-    return r.returncode == 0
+    return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=CASE_TIMEOUT)
 
 
 def main() -> int:
@@ -193,25 +182,31 @@ def main() -> int:
         if not os.path.exists(target):
             failures.append(f"{case['name']}: 目标文件不存在 {case['target']}")
             continue
-        if case["name"] == "status-candidates" and not db_reachable():
-            print(f"  - {case['name']}：SKIP（本机无 topems_prod 连接）")
-            continue
         original = open(target, "rb").read()
         desc = ""
+        started = time.monotonic()
         try:
             desc = case["mutate"](target)
             bad = run(case["cmd"])
             if bad.returncode == 0:
                 failures.append(f"{case['name']}: 改坏后仍 PASS（判据没在比对）—— {desc}")
+        except subprocess.TimeoutExpired:
+            failures.append(f"{case['name']}: 改坏后判据超过 {CASE_TIMEOUT} 秒未返回"
+                            "（TOPEMS_SELFTEST_CASE_TIMEOUT 可放宽；先确认判据本身是不是退化成全量重扫）")
         finally:
             with open(target, "wb") as fh:
                 fh.write(original)
-        good = run(case["cmd"])
+        try:
+            good = run(case["cmd"])
+        except subprocess.TimeoutExpired:
+            failures.append(f"{case['name']}: 还原后判据超过 {CASE_TIMEOUT} 秒未返回")
+            continue
+        elapsed = time.monotonic() - started
         if good.returncode != 0:
             failures.append(f"{case['name']}: 还原后仍 FAIL，文件可能没还原干净\n{(good.stdout + good.stderr).strip()[-400:]}")
             continue
         if not failures or not any(f.startswith(case["name"]) for f in failures):
-            print(f"  ✓ {case['name']}：改坏转红、还原转绿 —— {desc}")
+            print(f"  ✓ {case['name']}：改坏转红、还原转绿（{elapsed:.1f}s） —— {desc}")
 
     if failures:
         print("SELFTEST FAIL")

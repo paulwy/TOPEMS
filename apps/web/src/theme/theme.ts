@@ -456,6 +456,8 @@ export const createCustomTheme = (): Theme => {
       } as ThemeOptions['colorSchemes'],
       typography: {
         fontFamily: designTokens.typography.fontFamily,
+        // MUI 的 theme.typography.fontSize 类型是 number（px），这里不能收 rem 字符串
+        // eslint-disable-next-line topems-design/no-numeric-font-size -- MUI 类型限制，值 14 与 designTokens.typography.fontSize.sm 等值
         fontSize: 14,
         h1: designTokens.typography.h1,
         h2: designTokens.typography.h2,
@@ -943,7 +945,7 @@ export const createCustomTheme = (): Theme => {
           styleOverrides: {
             root: ({ theme }) => ({
               borderRadius: designTokens.borderRadius.md,
-              transition: 'all 150ms ease',
+              transition: 'all var(--duration-fast) ease',
               '&:hover': {
                 backgroundColor: theme.palette.action.hover,
               },
@@ -1046,7 +1048,7 @@ export const createCustomTheme = (): Theme => {
                 // transform scale(0.75), so 14px x 0.75 = 10.5px visual < 12px
                 // (Lighthouse legible-text audit failure). Bump to 16px -> 12px
                 // visual, clears the audit with a negligible visual change.
-                fontSize: 16,
+                fontSize: designTokens.typography.fontSize.base,
               },
             }),
           },
@@ -1059,7 +1061,7 @@ export const createCustomTheme = (): Theme => {
               // audit failure). Override to 12px, aligned with the shrink label
               // visual (16px x 0.75 = 12px).
               '& legend': {
-                fontSize: 12,
+                fontSize: designTokens.typography.fontSize.xs,
               },
             },
           },

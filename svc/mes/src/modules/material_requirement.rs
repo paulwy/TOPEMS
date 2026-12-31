@@ -35,11 +35,16 @@ enum StatusLookupError {
 async fn load_requirement_status(
     scope: &mut ScopedTxn<'_>,
     id: Uuid,
+    tenant_id: Uuid,
 ) -> Result<MaterialRequirementStatus, StatusLookupError> {
-    let row = sqlx::query_unchecked!(
-        "SELECT status FROM mes.material_requirements WHERE id = $1",
-        id
+    // 必须带 tenant_id / deleted_at：否则拿到别家或已删除记录的 id 就能读走它的状态，
+    // 后续基于脏状态做的流转判定也就跟着错。
+    let row = sqlx::query(
+        "SELECT status FROM mes.material_requirements \
+         WHERE id = $1::uuid AND tenant_id = $2::uuid AND deleted_at IS NULL",
     )
+    .bind(id)
+    .bind(tenant_id)
     .fetch_optional(&mut *scope)
     .await
     .map_err(|e| {
@@ -49,8 +54,16 @@ async fn load_requirement_status(
     let Some(row) = row else {
         return Err(StatusLookupError::NotFound);
     };
-    // mes.material_requirements.status 为 NOT NULL + DEFAULT 'draft'
-    let raw = row.status.trim().to_string();
+    // status 列可空（建表只有 DEFAULT 'draft'），NULL 与空串都按数据异常处理。
+    let raw = row
+        .try_get::<Option<String>, _>("status")
+        .map_err(|e| {
+            tracing::error!("读取物料需求状态列失败: {}", e);
+            StatusLookupError::Db
+        })?
+        .unwrap_or_default()
+        .trim()
+        .to_string();
     if raw.is_empty() {
         return Err(StatusLookupError::Corrupt);
     }
@@ -150,6 +163,165 @@ pub struct MaterialRequirementResponse {
     pub updated_at: DateTime<Utc>,
 }
 
+/// 把 `mes.material_requirements` 的一行解成响应体。
+///
+/// 该表的列型在历史上被多次 `ALTER` 过（`required_date` 实际是 `varchar(32)` 而不是
+/// `date`，`status` 可空），所以这里逐列 `try_get` 而不是依赖宏生成的强类型行结构：
+/// 一处列型漂移只影响单列，不会让整页 500。
+fn material_requirement_from_row(row: &sqlx::postgres::PgRow) -> MaterialRequirementResponse {
+    let id = row.try_get::<Uuid, _>("id").unwrap_or_default();
+    if id.is_nil() {
+        tracing::error!("物料需求 id 解码失败，返回空 ID");
+    }
+    MaterialRequirementResponse {
+        id: id.to_string(),
+        mrp_no: row.try_get::<String, _>("mrp_no").unwrap_or_default(),
+        order_id: row
+            .try_get::<Option<Uuid>, _>("order_id")
+            .ok()
+            .flatten()
+            .map(|u| u.to_string()),
+        order_number: row
+            .try_get::<Option<String>, _>("order_number")
+            .ok()
+            .flatten(),
+        product_code: row.try_get::<String, _>("product_code").unwrap_or_default(),
+        product_name: row.try_get::<String, _>("product_name").unwrap_or_default(),
+        material_code: row
+            .try_get::<String, _>("material_code")
+            .unwrap_or_default(),
+        material_name: row
+            .try_get::<String, _>("material_name")
+            .unwrap_or_default(),
+        specification: row
+            .try_get::<Option<String>, _>("specification")
+            .ok()
+            .flatten(),
+        unit: row.try_get::<Option<String>, _>("unit").ok().flatten(),
+        required_quantity: big_decimal_to_f64(
+            row.try_get::<Option<BigDecimal>, _>("required_quantity")
+                .ok()
+                .flatten(),
+        ),
+        available_quantity: Some(big_decimal_to_f64(
+            row.try_get::<Option<BigDecimal>, _>("available_quantity")
+                .ok()
+                .flatten(),
+        )),
+        shortfall_quantity: Some(big_decimal_to_f64(
+            row.try_get::<Option<BigDecimal>, _>("shortfall_quantity")
+                .ok()
+                .flatten(),
+        )),
+        required_date: row
+            .try_get::<String, _>("required_date")
+            .unwrap_or_default(),
+        priority: row.try_get::<Option<String>, _>("priority").ok().flatten(),
+        status: normalize_material_requirement_status(
+            row.try_get::<Option<String>, _>("status")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+        ),
+        source_type: row
+            .try_get::<Option<String>, _>("source_type")
+            .ok()
+            .flatten(),
+        remark: row.try_get::<Option<String>, _>("remark").ok().flatten(),
+        created_at: row
+            .try_get::<Option<DateTime<Utc>>, _>("created_at")
+            .ok()
+            .flatten()
+            .unwrap_or_else(Utc::now),
+        updated_at: row
+            .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+            .ok()
+            .flatten()
+            .unwrap_or_else(Utc::now),
+    }
+}
+
+const MR_COLUMNS: &str = "id, mrp_no, order_id, order_number, product_code, product_name, \
+     material_code, material_name, specification, unit, required_quantity, \
+     available_quantity, shortfall_quantity, required_date, priority, status, \
+     source_type, remark, created_at, updated_at";
+
+/// 把「当天」格式化成 `required_date` 列（varchar(32)）能接受的样子。
+fn today_required_date() -> String {
+    chrono::Local::now().format("%Y-%m-%d").to_string()
+}
+
+/// 校验并规范化 `required_date`：列是 varchar(32)，历史数据有 `YYYY-MM-DD` 与
+/// `YYYY-MM-DD HH:MM:SS` 两种写法，统一成前者；空串/格式非法一律 400，不再静默落空。
+fn parse_required_date(raw: &str) -> Result<String, String> {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return Err("需求日期不能为空".to_string());
+    }
+    if raw.len() > 32 {
+        return Err("需求日期格式不正确".to_string());
+    }
+    for fmt in [
+        "%Y-%m-%d",
+        "%Y-%m-%d %H:%M:%S",
+        "%Y/%m/%d",
+        "%Y-%m-%dT%H:%M:%S",
+    ] {
+        if let Ok(dt) = NaiveDateTime::parse_from_str(raw, fmt) {
+            return Ok(dt.date().format("%Y-%m-%d").to_string());
+        }
+        if let Ok(d) = chrono::NaiveDate::parse_from_str(raw, fmt) {
+            return Ok(d.format("%Y-%m-%d").to_string());
+        }
+    }
+    Err("需求日期格式不正确，应为 YYYY-MM-DD".to_string())
+}
+
+/// 数量必须有限、非负且在 `numeric(12,4)` 能容纳的范围内。
+fn parse_quantity(value: f64, field: &str) -> Result<BigDecimal, String> {
+    if !value.is_finite() || value < 0.0 {
+        return Err(format!("{}必须是有限非负数", field));
+    }
+    // numeric(12,4)：整数部分最多 8 位
+    if value >= 100_000_000.0 {
+        return Err(format!("{}超出允许范围", field));
+    }
+    BigDecimal::from_str(&value.to_string()).map_err(|_| format!("{}格式不正确", field))
+}
+
+/// 去空白后判空：空串/纯空白视为未填。
+fn trimmed(raw: &str) -> Option<String> {
+    let value = raw.trim();
+    if value.is_empty() {
+        None
+    } else {
+        Some(value.to_string())
+    }
+}
+
+fn trimmed_opt(raw: Option<&str>) -> Option<String> {
+    raw.and_then(trimmed)
+}
+
+/// `mrp_no` 列 varchar(64) 且带 UNIQUE 约束：秒级时间戳 + 6 位随机后缀，撞号概率可忽略。
+fn generate_mrp_no() -> String {
+    // 用 UUID 前 6 位十六进制做后缀，避免依赖 rand 的版本差异。
+    let suffix: String = Uuid::new_v4()
+        .simple()
+        .to_string()
+        .chars()
+        .take(6)
+        .collect();
+    format!("MRP{}{}", Utc::now().format("%Y%m%d%H%M%S"), suffix)
+}
+
+fn is_unique_violation(error: &sqlx::Error) -> bool {
+    matches!(
+        error,
+        sqlx::Error::Database(db_err) if db_err.code().as_deref() == Some("23505")
+    )
+}
+
 fn naive_to_utc(dt: Option<DateTime<Utc>>) -> DateTime<Utc> {
     match dt {
         Some(d) => d,
@@ -163,8 +335,8 @@ fn datetime_to_string(dt: Option<DateTime<Utc>>) -> String {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:material:read"])),
-    path = "/material-requirements",
+    security(("BearerAuth" = ["mes:read"])),
+    path = "/api/mes/material-requirements",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -176,6 +348,7 @@ pub async fn list_material_requirements(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Query(query): Query<ListMaterialRequirementsQuery>,
 ) -> ApiResponse<serde_json::Value> {
     if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
@@ -196,11 +369,18 @@ pub async fn list_material_requirements(
         }
     };
 
-    let page = query.page.unwrap_or(1) as i64;
-    let page_size = query.page_size.unwrap_or(10) as i64;
+    // page=0 或负数会让 offset 变负，PostgreSQL 直接抛 "OFFSET must not be negative" → 500；
+    // page_size 无上限则可被拉成全表扫描。
+    let page = query.page.unwrap_or(1).max(1) as i64;
+    let page_size = query.page_size.unwrap_or(10).clamp(1, 200) as i64;
     let offset = (page - 1) * page_size;
 
-    // 固定占位符：$1 status、$2 search（四列共用）、$3/$4 LIMIT/OFFSET。
+    // 固定占位符：$1 tenant、$2 status、$3 search（四列共用）、$4/$5 LIMIT/OFFSET。
+    // material_requirements 是业务表：服务身份缺租户头同样 400，读路径也不回落到默认租户。
+    let tenant_id: Uuid = match require_tenant(&claims, &headers) {
+        Ok(t) => t,
+        Err((_code, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let status: Option<String> = match query.status.as_deref().map(str::trim) {
         Some(raw) if !raw.is_empty() && !raw.eq_ignore_ascii_case("all") => {
             let Some(status) = MaterialRequirementStatus::from_db_str(raw) else {
@@ -210,15 +390,24 @@ pub async fn list_material_requirements(
         }
         _ => None,
     };
-    let search: Option<String> = query.search.map(|s| format!("%{}%", s));
+    let search: Option<String> = query
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("%{}%", s));
 
+    // 原 WHERE 只有 status/search，既没有 tenant_id 也没有 deleted_at：
+    // 列表接口等于把全库所有租户的物料需求（含已软删的）一次性摊给任何登录用户。
     macro_rules! mr_where {
         () => {
-            " WHERE ($1::text IS NULL OR status = $1::text) \
-             AND ($2::text IS NULL OR material_code ILIKE $2::text \
-                             OR material_name ILIKE $2::text \
-                             OR product_code ILIKE $2::text \
-                             OR product_name ILIKE $2::text)"
+            " WHERE tenant_id = $1::uuid \
+             AND deleted_at IS NULL \
+             AND ($2::text IS NULL OR status = $2::text) \
+             AND ($3::text IS NULL OR material_code ILIKE $3::text \
+                             OR material_name ILIKE $3::text \
+                             OR product_code ILIKE $3::text \
+                             OR product_name ILIKE $3::text)"
         };
     }
 
@@ -228,6 +417,7 @@ pub async fn list_material_requirements(
     );
 
     let count_query = sqlx::query_scalar::<_, i64>(count_sql)
+        .bind(tenant_id)
         .bind(status.as_deref())
         .bind(search.as_deref());
 
@@ -250,11 +440,12 @@ pub async fn list_material_requirements(
         mr_where!(),
         r#"
         ORDER BY created_at DESC
-        LIMIT $3 OFFSET $4
+        LIMIT $4 OFFSET $5
         "#
     );
 
     let fetch_query = sqlx::query(fetch_sql)
+        .bind(tenant_id)
         .bind(status.as_deref())
         .bind(search.as_deref())
         .bind(page_size)
@@ -269,63 +460,8 @@ pub async fn list_material_requirements(
     };
 
     let requirements: Vec<MaterialRequirementResponse> = requirements
-        .into_iter()
-        .map(|r| MaterialRequirementResponse {
-            id: r.try_get::<Uuid, _>("id").unwrap_or_default().to_string(),
-            mrp_no: r.try_get::<String, _>("mrp_no").unwrap_or_default(),
-            order_id: r
-                .try_get::<Option<Uuid>, _>("order_id")
-                .ok()
-                .flatten()
-                .map(|u| u.to_string()),
-            order_number: r
-                .try_get::<Option<String>, _>("order_number")
-                .ok()
-                .flatten(),
-            product_code: r.try_get::<String, _>("product_code").unwrap_or_default(),
-            product_name: r.try_get::<String, _>("product_name").unwrap_or_default(),
-            material_code: r.try_get::<String, _>("material_code").unwrap_or_default(),
-            material_name: r.try_get::<String, _>("material_name").unwrap_or_default(),
-            specification: r
-                .try_get::<Option<String>, _>("specification")
-                .ok()
-                .flatten(),
-            unit: r.try_get::<Option<String>, _>("unit").ok().flatten(),
-            required_quantity: big_decimal_to_f64(
-                r.try_get::<Option<BigDecimal>, _>("required_quantity")
-                    .ok()
-                    .flatten(),
-            ),
-            available_quantity: Some(big_decimal_to_f64(
-                r.try_get::<Option<BigDecimal>, _>("available_quantity")
-                    .ok()
-                    .flatten(),
-            )),
-            shortfall_quantity: Some(big_decimal_to_f64(
-                r.try_get::<Option<BigDecimal>, _>("shortfall_quantity")
-                    .ok()
-                    .flatten(),
-            )),
-            required_date: r.try_get::<String, _>("required_date").unwrap_or_default(),
-            priority: r.try_get::<Option<String>, _>("priority").ok().flatten(),
-            status: r
-                .try_get::<Option<String>, _>("status")
-                .ok()
-                .flatten()
-                .unwrap_or_else(|| MaterialRequirementStatus::DEFAULT.as_db_str().to_string()),
-            source_type: r.try_get::<Option<String>, _>("source_type").ok().flatten(),
-            remark: r.try_get::<Option<String>, _>("remark").ok().flatten(),
-            created_at: (r
-                .try_get::<Option<DateTime<Utc>>, _>("created_at")
-                .ok()
-                .flatten())
-            .unwrap_or_default(),
-            updated_at: (r
-                .try_get::<Option<DateTime<Utc>>, _>("updated_at")
-                .ok()
-                .flatten())
-            .unwrap_or_default(),
-        })
+        .iter()
+        .map(material_requirement_from_row)
         .collect();
 
     ApiResponse::success(
@@ -341,8 +477,8 @@ pub async fn list_material_requirements(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:material:read"])),
-    path = "/material-requirements/{id}",
+    security(("BearerAuth" = ["mes:read"])),
+    path = "/api/mes/material-requirements/{id}",
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -356,6 +492,7 @@ pub async fn get_material_requirement(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Path(id): Path<String>,
 ) -> ApiResponse<MaterialRequirementResponse> {
     if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
@@ -383,48 +520,27 @@ pub async fn get_material_requirement(
         }
     };
 
-    let result = sqlx::query!(
-        r#"
-        SELECT 
-            id, mrp_no, order_id, order_number, product_code, product_name,
-            material_code, material_name, specification, unit, required_quantity,
-            available_quantity, shortfall_quantity, required_date, priority,
-            status, source_type, remark, created_at, updated_at
-        FROM mes.material_requirements
-        WHERE id = $1
-        "#,
-        uuid,
-    )
-    .fetch_one(&mut scope)
-    .await;
+    let tenant_id: Uuid = match require_tenant(&claims, &headers) {
+        Ok(t) => t,
+        Err((_code, msg)) => return ApiResponse::bad_request(&msg),
+    };
+
+    // 原 SQL 只有 `WHERE id = $1`：任何租户拿到别家 UUID 就能读明细，已软删的记录也照读。
+    let sql = format!(
+        "SELECT {MR_COLUMNS} FROM mes.material_requirements \
+         WHERE id = $1::uuid AND tenant_id = $2::uuid AND deleted_at IS NULL"
+    );
+    let result = sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(uuid)
+        .bind(tenant_id)
+        .fetch_optional(&mut scope)
+        .await;
 
     match result {
-        Ok(r) => ApiResponse::success(
-            MaterialRequirementResponse {
-                id: r.id.to_string(),
-                mrp_no: r.mrp_no,
-                order_id: r.order_id.map(|u| u.to_string()),
-                order_number: r.order_number,
-                product_code: r.product_code,
-                product_name: r.product_name,
-                material_code: r.material_code,
-                material_name: r.material_name,
-                specification: r.specification,
-                unit: r.unit,
-                required_quantity: big_decimal_to_f64(Some(r.required_quantity)),
-                available_quantity: Some(big_decimal_to_f64(r.available_quantity)),
-                shortfall_quantity: Some(big_decimal_to_f64(r.shortfall_quantity)),
-                required_date: r.required_date,
-                priority: r.priority,
-                status: normalize_material_requirement_status(r.status),
-                source_type: r.source_type,
-                remark: r.remark,
-                created_at: r.created_at.unwrap_or_else(Utc::now),
-                updated_at: r.updated_at.unwrap_or_else(Utc::now),
-            },
-            "获取物料需求成功",
-        ),
-        Err(sqlx::Error::RowNotFound) => ApiResponse::not_found("物料需求不存在"),
+        Ok(Some(row)) => {
+            ApiResponse::success(material_requirement_from_row(&row), "获取物料需求成功")
+        }
+        Ok(None) => ApiResponse::not_found("物料需求不存在"),
         Err(e) => {
             tracing::error!("Failed to get material requirement: {}", e);
             ApiResponse::server_error("获取物料需求失败")
@@ -433,9 +549,9 @@ pub async fn get_material_requirement(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = ["mes:material_requirement:create"])),
+    security(("BearerAuth" = ["mes:write"])),
     post,
-    path = "/material-requirements",
+    path = "/api/mes/material-requirements",
     tag = "mes",
     responses((status = 200, description = "OK"))
 )]
@@ -450,13 +566,42 @@ pub async fn create_material_requirement(
         return e;
     }
 
-    let mrp_no = format!("MRP{}", chrono::Local::now().format("%Y%m%d%H%M%S"));
-
     // material_requirements 是业务表：服务身份缺租户头同样 400，写路径必须有确定租户。
     let tenant_id: Uuid = match require_tenant(&claims, &headers) {
         Ok(t) => t,
         Err((_code, msg)) => return ApiResponse::bad_request(&msg),
     };
+
+    // 入参一律先校验再落库：原先 order_id 非法静默变 NULL、required_quantity 非法静默变 0、
+    // required_date 解析失败静默丢空，接口都返回 200，调用方拿到的是被悄悄改过的数据。
+    let Some(product_code) = trimmed(&body.product_code) else {
+        return ApiResponse::bad_request("产品编码不能为空");
+    };
+    let Some(product_name) = trimmed(&body.product_name) else {
+        return ApiResponse::bad_request("产品名称不能为空");
+    };
+    let Some(material_code) = trimmed(&body.material_code) else {
+        return ApiResponse::bad_request("物料编码不能为空");
+    };
+    let Some(material_name) = trimmed(&body.material_name) else {
+        return ApiResponse::bad_request("物料名称不能为空");
+    };
+    let required_quantity = match parse_quantity(body.required_quantity, "需求数量") {
+        Ok(q) => q,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let required_date = match parse_required_date(&body.required_date) {
+        Ok(d) => d,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let order_id = match body.order_id.as_deref().map(str::trim) {
+        None | Some("") => None,
+        Some(raw) => match Uuid::parse_str(raw) {
+            Ok(u) => Some(u),
+            Err(_) => return ApiResponse::bad_request("无效的生产订单ID"),
+        },
+    };
+
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -474,103 +619,105 @@ pub async fn create_material_requirement(
         }
     };
 
-    let order_id = body
-        .order_id
-        .as_ref()
-        .and_then(|id| Uuid::parse_str(id).ok());
-    let required_quantity =
-        BigDecimal::from_str(&body.required_quantity.to_string()).unwrap_or_default();
-
-    let required_date = NaiveDateTime::parse_from_str(&body.required_date, "%Y-%m-%d %H:%M:%S")
-        .ok()
-        .or_else(|| {
-            DateTime::parse_from_rfc3339(&body.required_date)
-                .ok()
-                .map(|dt| dt.naive_utc())
-        })
-        .or_else(|| {
-            body.required_date
-                .parse::<chrono::NaiveDate>()
-                .ok()
-                .and_then(|d| d.and_hms_opt(0, 0, 0))
-        });
-
-    let result = sqlx::query_unchecked!(
-        r#"
-        INSERT INTO mes.material_requirements (
-            mrp_no, order_id, order_number, product_code, product_name,
-            material_code, material_name, specification, unit, required_quantity,
-            required_date, priority, source_type, remark, status, tenant_id
-        )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
-        RETURNING *
-        "#,
-        mrp_no,
-        order_id,
-        body.order_id,
-        body.product_code,
-        body.product_name,
-        body.material_code,
-        body.material_name,
-        body.specification,
-        body.unit,
-        required_quantity,
-        required_date,
-        body.priority,
-        body.source_type,
-        body.remark,
-        MaterialRequirementStatus::DEFAULT.as_db_str(),
-        tenant_id,
-    )
-    .fetch_one(&mut scope)
-    .await;
-
-    if result.is_ok() {
-        if let Err(e) = scope.commit().await {
-            tracing::error!("Failed to commit material requirement: {}", e);
-            return ApiResponse::server_error("创建物料需求失败");
+    // order_number 原先把 body.order_id（UUID 字符串）直接写进去，等于把主键当订单号落库。
+    // 正确做法是回查同租户的生产订单，取真实订单号；订单不存在就直接 404 而不是写脏数据。
+    let order_number = match order_id {
+        None => None,
+        Some(order_uuid) => {
+            let lookup = sqlx::query_scalar::<_, Option<String>>(
+                "SELECT order_number FROM mes.production_orders \
+                 WHERE id = $1::uuid AND tenant_id = $2::uuid AND deleted_at IS NULL",
+            )
+            .bind(order_uuid)
+            .bind(tenant_id)
+            .fetch_optional(&mut scope)
+            .await;
+            match lookup {
+                Ok(Some(number)) => number,
+                Ok(None) => {
+                    let _ = scope.rollback().await;
+                    return ApiResponse::not_found("生产订单不存在");
+                }
+                Err(e) => {
+                    tracing::error!("Failed to load production order: {}", e);
+                    let _ = scope.rollback().await;
+                    return ApiResponse::server_error("创建物料需求失败");
+                }
+            }
         }
-    } else {
+    };
+
+    let insert_sql = format!(
+        "INSERT INTO mes.material_requirements (\
+            mrp_no, order_id, order_number, product_code, product_name, \
+            material_code, material_name, specification, unit, required_quantity, \
+            required_date, priority, source_type, remark, status, tenant_id\
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) \
+         RETURNING {MR_COLUMNS}"
+    );
+
+    // mrp_no 上挂了 UNIQUE 约束（material_requirements_mrp_no_key），秒级时间戳同秒必撞；
+    // 这里带随机后缀，并在唯一冲突时重试一次，避免并发下 500。
+    let mut last_error: Option<sqlx::Error> = None;
+    let mut created = None;
+    for _ in 0..2 {
+        let mrp_no = generate_mrp_no();
+        let result = sqlx::query(sqlx::AssertSqlSafe(insert_sql.clone()))
+            .bind(&mrp_no)
+            .bind(order_id)
+            .bind(order_number.as_deref())
+            .bind(&product_code)
+            .bind(&product_name)
+            .bind(&material_code)
+            .bind(&material_name)
+            .bind(trimmed_opt(body.specification.as_deref()))
+            .bind(trimmed_opt(body.unit.as_deref()))
+            .bind(&required_quantity)
+            .bind(&required_date)
+            .bind(trimmed_opt(body.priority.as_deref()))
+            .bind(trimmed_opt(body.source_type.as_deref()))
+            .bind(trimmed_opt(body.remark.as_deref()))
+            .bind(MaterialRequirementStatus::DEFAULT.as_db_str())
+            .bind(tenant_id)
+            .fetch_one(&mut scope)
+            .await;
+        match result {
+            Ok(row) => {
+                created = Some(row);
+                break;
+            }
+            Err(e) if is_unique_violation(&e) => {
+                tracing::warn!("mrp_no 冲突，重试一次: {}", e);
+                last_error = Some(e);
+            }
+            Err(e) => {
+                tracing::error!("Failed to create material requirement: {}", e);
+                let _ = scope.rollback().await;
+                return ApiResponse::server_error("创建物料需求失败");
+            }
+        }
+    }
+
+    let Some(row) = created else {
+        if let Some(e) = last_error {
+            tracing::error!("Failed to create material requirement after retry: {}", e);
+        }
         let _ = scope.rollback().await;
+        return ApiResponse::conflict("物料需求单号冲突，请重试");
+    };
+
+    if let Err(e) = scope.commit().await {
+        tracing::error!("Failed to commit material requirement: {}", e);
+        return ApiResponse::server_error("创建物料需求失败");
     }
 
-    match result {
-        Ok(r) => ApiResponse::success(
-            MaterialRequirementResponse {
-                id: r.id.to_string(),
-                mrp_no: r.mrp_no,
-                order_id: r.order_id.map(|u| u.to_string()),
-                order_number: r.order_number,
-                product_code: r.product_code,
-                product_name: r.product_name,
-                material_code: r.material_code,
-                material_name: r.material_name,
-                specification: r.specification,
-                unit: r.unit,
-                required_quantity: big_decimal_to_f64(Some(r.required_quantity)),
-                available_quantity: Some(big_decimal_to_f64(r.available_quantity)),
-                shortfall_quantity: Some(big_decimal_to_f64(r.shortfall_quantity)),
-                required_date: r.required_date,
-                priority: r.priority,
-                status: normalize_material_requirement_status(r.status),
-                source_type: r.source_type,
-                remark: r.remark,
-                created_at: r.created_at.unwrap_or_else(Utc::now),
-                updated_at: r.updated_at.unwrap_or_else(Utc::now),
-            },
-            "创建物料需求成功",
-        ),
-        Err(e) => {
-            tracing::error!("Failed to create material requirement: {}", e);
-            ApiResponse::server_error("创建物料需求失败")
-        }
-    }
+    ApiResponse::success(material_requirement_from_row(&row), "创建物料需求成功")
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = ["mes:material_requirement:update"])),
+    security(("BearerAuth" = ["mes:write"])),
     put,
-    path = "/material-requirements/{id}",
+    path = "/api/mes/material-requirements/{id}",
     tag = "mes",
     responses((status = 200, description = "OK"))
 )]
@@ -578,12 +725,44 @@ pub async fn update_material_requirement(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Path(id): Path<String>,
     Json(body): Json<UpdateMaterialRequirementRequest>,
 ) -> ApiResponse<MaterialRequirementResponse> {
     if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
+
+    // 入参先校验：原实现把非法数量静默丢弃（不更新也不报错），把非法日期原样 bind 到列上。
+    let required_quantity = match body.required_quantity {
+        None => None,
+        Some(v) => match parse_quantity(v, "需求数量") {
+            Ok(q) => Some(q),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+    };
+    let available_quantity = match body.available_quantity {
+        None => None,
+        Some(v) => match parse_quantity(v, "可用数量") {
+            Ok(q) => Some(q),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+    };
+    let required_date = match body.required_date.as_deref() {
+        None => None,
+        Some(raw) => match parse_required_date(raw) {
+            Ok(d) => Some(d),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+    };
+    let status = match body.status.as_deref() {
+        None => None,
+        Some(raw) if raw.trim().is_empty() => None,
+        Some(raw) => match MaterialRequirementStatus::from_db_str(raw) {
+            Some(status) => Some(status),
+            None => return ApiResponse::bad_request("无效的物料需求状态"),
+        },
+    };
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -606,22 +785,12 @@ pub async fn update_material_requirement(
         }
     };
 
-    let required_quantity = body
-        .required_quantity
-        .and_then(|v| BigDecimal::from_str(&v.to_string()).ok());
-    let available_quantity = body
-        .available_quantity
-        .and_then(|v| BigDecimal::from_str(&v.to_string()).ok());
-
-    let status = match body.status.as_deref() {
-        None => None,
-        Some(raw) if raw.trim().is_empty() => None,
-        Some(raw) => match MaterialRequirementStatus::from_db_str(raw) {
-            Some(status) => Some(status),
-            None => return ApiResponse::bad_request("无效的物料需求状态"),
-        },
+    let tenant_id: Uuid = match require_tenant(&claims, &headers) {
+        Ok(t) => t,
+        Err((_code, msg)) => return ApiResponse::bad_request(&msg),
     };
-    let current_status = match load_requirement_status(&mut scope, uuid).await {
+
+    let current_status = match load_requirement_status(&mut scope, uuid, tenant_id).await {
         Ok(status) => status,
         Err(StatusLookupError::NotFound) => return ApiResponse::not_found("物料需求不存在"),
         Err(StatusLookupError::Corrupt) => return ApiResponse::conflict("物料需求状态数据异常"),
@@ -632,32 +801,36 @@ pub async fn update_material_requirement(
             return ApiResponse::bad_request(&message);
         }
     }
-    let result = sqlx::query_unchecked!(
-        r#"
-        UPDATE mes.material_requirements
-        SET 
-            required_quantity = COALESCE($1, required_quantity),
-            available_quantity = COALESCE($2, available_quantity),
-            shortfall_quantity = COALESCE($1, required_quantity) - COALESCE($2, available_quantity),
-            required_date = COALESCE($3, required_date),
-            priority = COALESCE($4, priority),
-            status = COALESCE($5, status),
-            remark = COALESCE($6, remark),
-            updated_at = NOW()
-        WHERE id = $7 AND status = $8 AND deleted_at IS NULL
-        RETURNING *
-        "#,
-        required_quantity,
-        available_quantity,
-        body.required_date,
-        body.priority,
-        status.map(MaterialRequirementStatus::as_db_str),
-        body.remark,
-        uuid,
-        current_status.as_db_str(),
-    )
-    .fetch_optional(&mut scope)
-    .await;
+
+    // 缺口只写非负值：原式 req - avail 在可用量大于需求量时会写入负数，下游按「缺口」取数会算错。
+    // WHERE 补 tenant_id：原实现只按 id + status 匹配，跨租户可用任意 UUID 改别家数据。
+    let update_sql = format!(
+        "UPDATE mes.material_requirements SET \
+            required_quantity = COALESCE($1, required_quantity), \
+            available_quantity = COALESCE($2, available_quantity), \
+            shortfall_quantity = GREATEST( \
+                COALESCE($1, required_quantity) - COALESCE($2, available_quantity), 0), \
+            required_date = COALESCE($3, required_date), \
+            priority = COALESCE($4, priority), \
+            status = COALESCE($5, status), \
+            remark = COALESCE($6, remark), \
+            updated_at = NOW() \
+         WHERE id = $7::uuid AND status = $8 AND tenant_id = $9::uuid AND deleted_at IS NULL \
+         RETURNING {MR_COLUMNS}"
+    );
+
+    let result = sqlx::query(sqlx::AssertSqlSafe(update_sql))
+        .bind(required_quantity)
+        .bind(available_quantity)
+        .bind(required_date)
+        .bind(trimmed_opt(body.priority.as_deref()))
+        .bind(status.map(MaterialRequirementStatus::as_db_str))
+        .bind(trimmed_opt(body.remark.as_deref()))
+        .bind(uuid)
+        .bind(current_status.as_db_str())
+        .bind(tenant_id)
+        .fetch_optional(&mut scope)
+        .await;
 
     let should_commit = matches!(result.as_ref(), Ok(Some(_)));
     if should_commit {
@@ -670,31 +843,9 @@ pub async fn update_material_requirement(
     }
 
     match result {
-        Ok(Some(r)) => ApiResponse::success(
-            MaterialRequirementResponse {
-                id: r.id.to_string(),
-                mrp_no: r.mrp_no,
-                order_id: r.order_id.map(|u| u.to_string()),
-                order_number: r.order_number,
-                product_code: r.product_code,
-                product_name: r.product_name,
-                material_code: r.material_code,
-                material_name: r.material_name,
-                specification: r.specification,
-                unit: r.unit,
-                required_quantity: big_decimal_to_f64(Some(r.required_quantity)),
-                available_quantity: Some(big_decimal_to_f64(r.available_quantity)),
-                shortfall_quantity: Some(big_decimal_to_f64(r.shortfall_quantity)),
-                required_date: r.required_date,
-                priority: r.priority,
-                status: normalize_material_requirement_status(r.status),
-                source_type: r.source_type,
-                remark: r.remark,
-                created_at: r.created_at.unwrap_or_else(Utc::now),
-                updated_at: r.updated_at.unwrap_or_else(Utc::now),
-            },
-            "更新物料需求成功",
-        ),
+        Ok(Some(row)) => {
+            ApiResponse::success(material_requirement_from_row(&row), "更新物料需求成功")
+        }
         Ok(None) => ApiResponse::conflict("物料需求状态已被并发修改，请刷新后重试"),
         Err(e) => {
             tracing::error!("Failed to update material requirement: {}", e);
@@ -704,9 +855,9 @@ pub async fn update_material_requirement(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = ["mes:material_requirement:delete"])),
+    security(("BearerAuth" = ["mes:write"])),
     delete,
-    path = "/material-requirements/{id}",
+    path = "/api/mes/material-requirements/{id}",
     tag = "mes",
     responses((status = 200, description = "OK"))
 )]
@@ -714,6 +865,7 @@ pub async fn delete_material_requirement(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Path(id): Path<String>,
 ) -> ApiResponse<String> {
     if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
@@ -741,27 +893,54 @@ pub async fn delete_material_requirement(
         }
     };
 
-    let result = sqlx::query!(
-        r#"
-        DELETE FROM mes.material_requirements WHERE id = $1
-        "#,
-        uuid,
+    let tenant_id: Uuid = match require_tenant(&claims, &headers) {
+        Ok(t) => t,
+        Err((_code, msg)) => return ApiResponse::bad_request(&msg),
+    };
+
+    // 原实现是 `DELETE ... WHERE id = $1`：物理删除、无租户、无软删判定，也不看影响行数——
+    // 删一条别人的记录、删一条不存在的记录都会返回「删除成功」。表上已有 deleted_at，
+    // 统一改软删；对已软删的记录重复删除按幂等处理（仍返回成功但不改动行）。
+    let result = sqlx::query(
+        "UPDATE mes.material_requirements SET deleted_at = NOW(), updated_at = NOW() \
+         WHERE id = $1::uuid AND tenant_id = $2::uuid AND deleted_at IS NULL",
     )
+    .bind(uuid)
+    .bind(tenant_id)
     .execute(&mut scope)
     .await;
 
-    if result.is_ok() {
-        if let Err(e) = scope.commit().await {
-            tracing::error!("Failed to commit material requirement delete: {}", e);
-            return ApiResponse::server_error("删除物料需求失败");
-        }
-    } else {
-        let _ = scope.rollback().await;
-    }
-
     match result {
-        Ok(_) => ApiResponse::success(id, "删除物料需求成功"),
+        Ok(done) => {
+            if done.rows_affected() == 0 {
+                let exists = sqlx::query_scalar::<_, i64>(
+                    "SELECT COUNT(*) FROM mes.material_requirements \
+                     WHERE id = $1::uuid AND tenant_id = $2::uuid",
+                )
+                .bind(uuid)
+                .bind(tenant_id)
+                .fetch_one(&mut scope)
+                .await;
+                let _ = scope.rollback().await;
+                return match exists {
+                    Ok(count) if count > 0 => {
+                        ApiResponse::success(id, "物料需求已删除，无需重复操作")
+                    }
+                    Ok(_) => ApiResponse::not_found("物料需求不存在"),
+                    Err(e) => {
+                        tracing::error!("Failed to check material requirement existence: {}", e);
+                        ApiResponse::server_error("删除物料需求失败")
+                    }
+                };
+            }
+            if let Err(e) = scope.commit().await {
+                tracing::error!("Failed to commit material requirement delete: {}", e);
+                return ApiResponse::server_error("删除物料需求失败");
+            }
+            ApiResponse::success(id, "删除物料需求成功")
+        }
         Err(e) => {
+            let _ = scope.rollback().await;
             tracing::error!("Failed to delete material requirement: {}", e);
             ApiResponse::server_error("删除物料需求失败")
         }
@@ -775,8 +954,8 @@ pub struct CalculateRequirementsRequest {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["mes:material:write"])),
-    path = "/material-requirements/calculate",
+    security(("BearerAuth" = ["mes:write"])),
+    path = "/api/mes/material-requirements/calculate",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -794,7 +973,7 @@ pub async fn calculate_requirements(
         return e;
     }
     // 写路径必须有确定租户：先于订单查询判定，服务身份缺租户头一律 400。
-    let _tenant_id = match require_tenant(&claims, &headers) {
+    let tenant_id: Uuid = match require_tenant(&claims, &headers) {
         Ok(t) => t,
         Err((_code, msg)) => return ApiResponse::bad_request(&msg),
     };
@@ -806,7 +985,7 @@ pub async fn calculate_requirements(
     };
     // 复用请求级 RLS 事务并叠加事务级 search_path（提交/回滚由 tenant_middleware 负责）
     let mut scope = match state.db.scope_with(txn).await {
-        Ok(s) => s,
+        Ok(t) => t,
         Err(e) => {
             tracing::error!("建立写作用域失败: {}", e);
             return ApiResponse::server_error("物料需求计算失败");
@@ -820,113 +999,167 @@ pub async fn calculate_requirements(
         }
     };
 
-    let order_result = sqlx::query!(
-        r#"
-        SELECT order_number AS order_no, product_code, product_name, quantity
-        FROM mes.production_orders
-        WHERE id = $1
-        "#,
-        order_uuid,
+    // 原查询只有 `WHERE id = $1`：既没有 tenant 也没有 deleted_at，
+    // 拿别家的订单号就能把本租户的物料需求算到别人的订单上（order_id 还会落成外键脏值）。
+    let order_result = sqlx::query(
+        "SELECT order_number, product_code, product_name, quantity, planned_start_date \
+         FROM mes.production_orders \
+         WHERE id = $1::uuid AND tenant_id = $2::uuid AND deleted_at IS NULL",
     )
-    .fetch_one(&mut scope)
+    .bind(order_uuid)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
     .await;
 
     let order = match order_result {
-        Ok(o) => o,
-        Err(sqlx::Error::RowNotFound) => {
-            return ApiResponse::not_found("生产订单不存在");
-        }
+        Ok(Some(row)) => row,
+        Ok(None) => return ApiResponse::not_found("生产订单不存在"),
         Err(e) => {
             tracing::error!("Failed to get production order: {}", e);
             return ApiResponse::server_error("获取生产订单失败");
         }
     };
 
-    // material_requirements 是业务表：服务身份缺租户头同样 400，写路径必须有确定租户。
-    let tenant_id: Uuid = match require_tenant(&claims, &headers) {
-        Ok(t) => t,
-        Err((_code, msg)) => return ApiResponse::bad_request(&msg),
+    let order_number: Option<String> = order.try_get("order_number").ok().flatten();
+    let product_code: String = order.try_get("product_code").unwrap_or_default();
+    let product_name: String = order.try_get("product_name").unwrap_or_default();
+    let order_quantity: BigDecimal = match order.try_get::<Option<BigDecimal>, _>("quantity") {
+        Ok(Some(q)) => q,
+        Ok(None) => return ApiResponse::bad_request("生产订单数量缺失，无法计算物料需求"),
+        Err(e) => {
+            tracing::error!("Failed to decode production order quantity: {}", e);
+            return ApiResponse::server_error("生产订单数量异常");
+        }
     };
+    let planned_start: Option<chrono::NaiveDate> =
+        order.try_get("planned_start_date").ok().flatten();
+    // 需求日期原先是「现在」的字符串，与订单计划完全脱钩；改为订单计划开工日，缺失才退今天。
+    let required_date = planned_start
+        .map(|d| d.format("%Y-%m-%d").to_string())
+        .unwrap_or_else(today_required_date);
 
-    let bom_items_result = sqlx::query!(
-        r#"
-        SELECT bi.material_code, bi.material_name, bi.specification, bi.unit, bi.quantity
-        FROM mes.bom_items bi
-        JOIN mes.material_boms mb ON bi.bom_id = mb.id
-        WHERE mb.product_code = $1
-        "#,
-        order.product_code,
+    // BOM 只取 active 版本，且两份 deleted_at 都要判：
+    // 原查询不看 tenant/status/软删，会把别家的、已停用甚至已删除的 BOM 当成本产品的用料。
+    let bom_items_result = sqlx::query(
+        "SELECT bi.material_code, bi.material_name, bi.specification, bi.unit, bi.quantity \
+         FROM mes.bom_items bi \
+         JOIN mes.material_boms mb ON bi.bom_id = mb.id \
+         WHERE mb.product_code = $1 \
+           AND mb.tenant_id = $2::uuid \
+           AND mb.status = 'active' \
+           AND mb.deleted_at IS NULL \
+           AND bi.deleted_at IS NULL",
     )
+    .bind(&product_code)
+    .bind(tenant_id)
     .fetch_all(&mut scope)
     .await;
 
+    let bom_items = match bom_items_result {
+        Ok(items) => items,
+        Err(e) => {
+            // 原来只 warn 一句就继续，最终返回 200 + 空数组，调用方以为「没有物料需求」。
+            tracing::error!("Failed to get BOM items: {}", e);
+            return ApiResponse::server_error("读取 BOM 明细失败");
+        }
+    };
+
+    if bom_items.is_empty() {
+        return ApiResponse::bad_request("该产品没有生效的 BOM，无法计算物料需求");
+    }
+
+    // 幂等：同一订单已存在 draft/confirmed 的同类物料需求时跳过，避免重复点击产出多套单据。
+    let existing_codes: Vec<String> = match sqlx::query_scalar::<_, String>(
+        "SELECT material_code FROM mes.material_requirements \
+         WHERE order_id = $1::uuid AND tenant_id = $2::uuid AND deleted_at IS NULL \
+           AND status IN ('draft', 'confirmed')",
+    )
+    .bind(order_uuid)
+    .bind(tenant_id)
+    .fetch_all(&mut scope)
+    .await
+    {
+        Ok(codes) => codes,
+        Err(e) => {
+            tracing::error!("Failed to load existing requirements: {}", e);
+            return ApiResponse::server_error("检查已有物料需求失败");
+        }
+    };
+
+    let insert_sql = format!(
+        "INSERT INTO mes.material_requirements (\
+            mrp_no, order_id, order_number, product_code, product_name, \
+            material_code, material_name, specification, unit, required_quantity, \
+            required_date, priority, source_type, status, tenant_id\
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) \
+         RETURNING {MR_COLUMNS}"
+    );
+
     let mut requirements: Vec<MaterialRequirementResponse> = Vec::new();
+    for item in bom_items {
+        let material_code: String = item.try_get("material_code").unwrap_or_default();
+        if material_code.is_empty() {
+            tracing::error!("BOM 明细缺少物料编码，跳过该行");
+            continue;
+        }
+        if existing_codes.contains(&material_code) {
+            continue;
+        }
 
-    match bom_items_result {
-        Ok(items) => {
-            for item in items {
-                let required_quantity_bd = item.quantity * order.quantity.clone();
-                let mrp_no = format!("MRP{}", chrono::Local::now().format("%Y%m%d%H%M%S"));
-                let now_str = chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        let material_name: String = item.try_get("material_name").unwrap_or_default();
+        let specification: Option<String> = item.try_get("specification").ok().flatten();
+        let unit: Option<String> = item.try_get("unit").ok().flatten();
+        let per_unit: BigDecimal = match item.try_get::<Option<BigDecimal>, _>("quantity") {
+            Ok(Some(q)) => q,
+            _ => {
+                tracing::error!("BOM 明细 {} 的用量缺失，跳过该行", material_code);
+                continue;
+            }
+        };
 
-                let insert_result = sqlx::query_unchecked!(
-                    r#"
-                    INSERT INTO mes.material_requirements (
-                        mrp_no, order_id, order_number, product_code, product_name,
-                        material_code, material_name, specification, unit, required_quantity,
-                        required_date, priority, source_type, status, tenant_id
-                    )
-                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-                    RETURNING *
-                    "#,
-                    mrp_no,
-                    Some(order_uuid),
-                    order.order_no,
-                    order.product_code,
-                    order.product_name,
-                    item.material_code,
-                    item.material_name,
-                    item.specification,
-                    Some(item.unit),
-                    required_quantity_bd,
-                    NaiveDateTime::parse_from_str(&now_str, "%Y-%m-%d %H:%M:%S").ok(),
-                    Some("normal"),
-                    Some("calculated"),
-                    Some(MaterialRequirementStatus::DEFAULT.as_db_str()),
-                    tenant_id,
-                )
-                .fetch_one(&mut scope)
-                .await;
+        // 单条失败一律回滚报错：原先 `if let Ok(r)` 静默跳过，返回的 200 里少的行无人知晓。
+        let required_quantity = per_unit * order_quantity.clone();
+        if required_quantity >= BigDecimal::from(100_000_000) {
+            let _ = scope.rollback().await;
+            return ApiResponse::bad_request(&format!(
+                "物料 {} 的需求数量超出允许范围",
+                material_code
+            ));
+        }
 
-                if let Ok(r) = insert_result {
-                    requirements.push(MaterialRequirementResponse {
-                        id: r.id.to_string(),
-                        mrp_no: r.mrp_no,
-                        order_id: r.order_id.map(|u| u.to_string()),
-                        order_number: r.order_number,
-                        product_code: r.product_code,
-                        product_name: r.product_name,
-                        material_code: r.material_code,
-                        material_name: r.material_name,
-                        specification: r.specification,
-                        unit: r.unit,
-                        required_quantity: big_decimal_to_f64(Some(r.required_quantity)),
-                        available_quantity: Some(big_decimal_to_f64(r.available_quantity)),
-                        shortfall_quantity: Some(big_decimal_to_f64(r.shortfall_quantity)),
-                        required_date: r.required_date,
-                        priority: r.priority,
-                        status: normalize_material_requirement_status(r.status),
-                        source_type: r.source_type,
-                        remark: r.remark,
-                        created_at: r.created_at.unwrap_or_else(Utc::now),
-                        updated_at: r.updated_at.unwrap_or_else(Utc::now),
-                    });
-                }
+        let result = sqlx::query(sqlx::AssertSqlSafe(insert_sql.clone()))
+            .bind(generate_mrp_no())
+            .bind(order_uuid)
+            .bind(order_number.as_deref())
+            .bind(&product_code)
+            .bind(&product_name)
+            .bind(&material_code)
+            .bind(&material_name)
+            .bind(specification)
+            .bind(unit)
+            .bind(&required_quantity)
+            .bind(&required_date)
+            .bind("normal")
+            .bind("calculated")
+            .bind(MaterialRequirementStatus::DEFAULT.as_db_str())
+            .bind(tenant_id)
+            .fetch_one(&mut scope)
+            .await;
+
+        match result {
+            Ok(row) => requirements.push(material_requirement_from_row(&row)),
+            Err(e) => {
+                tracing::error!("Failed to insert material requirement: {}", e);
+                let _ = scope.rollback().await;
+                return ApiResponse::server_error("写入物料需求失败");
             }
         }
-        Err(e) => {
-            tracing::warn!("Failed to get BOM items: {}", e);
-        }
+    }
+
+    if requirements.is_empty() {
+        // 全部命中幂等跳过：不提交空事务，直接告知调用方。
+        let _ = scope.rollback().await;
+        return ApiResponse::success(Vec::new(), "该订单的物料需求已生成，无需重复计算");
     }
 
     if let Err(e) = scope.commit().await {
@@ -939,8 +1172,8 @@ pub async fn calculate_requirements(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["mes:material:write"])),
-    path = "/material-requirements/{id}/confirm",
+    security(("BearerAuth" = ["mes:write"])),
+    path = "/api/mes/material-requirements/{id}/confirm",
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -954,6 +1187,7 @@ pub async fn confirm_requirement(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Path(id): Path<String>,
 ) -> ApiResponse<MaterialRequirementResponse> {
     if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
@@ -981,7 +1215,12 @@ pub async fn confirm_requirement(
         }
     };
 
-    let current_status = match load_requirement_status(&mut scope, uuid).await {
+    let tenant_id: Uuid = match require_tenant(&claims, &headers) {
+        Ok(t) => t,
+        Err((_code, msg)) => return ApiResponse::bad_request(&msg),
+    };
+
+    let current_status = match load_requirement_status(&mut scope, uuid, tenant_id).await {
         Ok(status) => status,
         Err(StatusLookupError::NotFound) => return ApiResponse::not_found("物料需求不存在"),
         Err(StatusLookupError::Corrupt) => return ApiResponse::conflict("物料需求状态数据异常"),
@@ -991,19 +1230,19 @@ pub async fn confirm_requirement(
     if let Err(message) = current_status.can_transition_to(target_status) {
         return ApiResponse::bad_request(&message);
     }
-    let result = sqlx::query_unchecked!(
-        r#"
-        UPDATE mes.material_requirements
-        SET status = $2, updated_at = NOW()
-        WHERE id = $1 AND status = $3 AND deleted_at IS NULL
-        RETURNING *
-        "#,
-        uuid,
-        target_status.as_db_str(),
-        current_status.as_db_str(),
-    )
-    .fetch_optional(&mut scope)
-    .await;
+    // WHERE 补 tenant_id：原先只按 id + status 匹配，跨租户可直接推进别人家的单据状态。
+    let update_sql = format!(
+        "UPDATE mes.material_requirements SET status = $2, updated_at = NOW() \
+         WHERE id = $1::uuid AND status = $3 AND tenant_id = $4::uuid AND deleted_at IS NULL \
+         RETURNING {MR_COLUMNS}"
+    );
+    let result = sqlx::query(sqlx::AssertSqlSafe(update_sql))
+        .bind(uuid)
+        .bind(target_status.as_db_str())
+        .bind(current_status.as_db_str())
+        .bind(tenant_id)
+        .fetch_optional(&mut scope)
+        .await;
 
     let should_commit = matches!(result.as_ref(), Ok(Some(_)));
     if should_commit {
@@ -1016,31 +1255,9 @@ pub async fn confirm_requirement(
     }
 
     match result {
-        Ok(Some(r)) => ApiResponse::success(
-            MaterialRequirementResponse {
-                id: r.id.to_string(),
-                mrp_no: r.mrp_no,
-                order_id: r.order_id.map(|u| u.to_string()),
-                order_number: r.order_number,
-                product_code: r.product_code,
-                product_name: r.product_name,
-                material_code: r.material_code,
-                material_name: r.material_name,
-                specification: r.specification,
-                unit: r.unit,
-                required_quantity: big_decimal_to_f64(Some(r.required_quantity)),
-                available_quantity: Some(big_decimal_to_f64(r.available_quantity)),
-                shortfall_quantity: Some(big_decimal_to_f64(r.shortfall_quantity)),
-                required_date: r.required_date,
-                priority: r.priority,
-                status: normalize_material_requirement_status(r.status),
-                source_type: r.source_type,
-                remark: r.remark,
-                created_at: r.created_at.unwrap_or_else(Utc::now),
-                updated_at: r.updated_at.unwrap_or_else(Utc::now),
-            },
-            "确认物料需求成功",
-        ),
+        Ok(Some(row)) => {
+            ApiResponse::success(material_requirement_from_row(&row), "确认物料需求成功")
+        }
         Ok(None) => ApiResponse::conflict("物料需求状态已被并发修改，请刷新后重试"),
         Err(e) => {
             tracing::error!("Failed to confirm material requirement: {}", e);
@@ -1051,8 +1268,8 @@ pub async fn confirm_requirement(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["mes:material:write"])),
-    path = "/material-requirements/{id}/release",
+    security(("BearerAuth" = ["mes:write"])),
+    path = "/api/mes/material-requirements/{id}/release",
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -1066,6 +1283,7 @@ pub async fn release_requirement(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Path(id): Path<String>,
 ) -> ApiResponse<MaterialRequirementResponse> {
     if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
@@ -1093,7 +1311,12 @@ pub async fn release_requirement(
         }
     };
 
-    let current_status = match load_requirement_status(&mut scope, uuid).await {
+    let tenant_id: Uuid = match require_tenant(&claims, &headers) {
+        Ok(t) => t,
+        Err((_code, msg)) => return ApiResponse::bad_request(&msg),
+    };
+
+    let current_status = match load_requirement_status(&mut scope, uuid, tenant_id).await {
         Ok(status) => status,
         Err(StatusLookupError::NotFound) => return ApiResponse::not_found("物料需求不存在"),
         Err(StatusLookupError::Corrupt) => return ApiResponse::conflict("物料需求状态数据异常"),
@@ -1103,19 +1326,19 @@ pub async fn release_requirement(
     if let Err(message) = current_status.can_transition_to(target_status) {
         return ApiResponse::bad_request(&message);
     }
-    let result = sqlx::query_unchecked!(
-        r#"
-        UPDATE mes.material_requirements
-        SET status = $2, updated_at = NOW()
-        WHERE id = $1 AND status = $3 AND deleted_at IS NULL
-        RETURNING *
-        "#,
-        uuid,
-        target_status.as_db_str(),
-        current_status.as_db_str(),
-    )
-    .fetch_optional(&mut scope)
-    .await;
+    // WHERE 补 tenant_id：同 confirm，原实现缺租户谓词。
+    let update_sql = format!(
+        "UPDATE mes.material_requirements SET status = $2, updated_at = NOW() \
+         WHERE id = $1::uuid AND status = $3 AND tenant_id = $4::uuid AND deleted_at IS NULL \
+         RETURNING {MR_COLUMNS}"
+    );
+    let result = sqlx::query(sqlx::AssertSqlSafe(update_sql))
+        .bind(uuid)
+        .bind(target_status.as_db_str())
+        .bind(current_status.as_db_str())
+        .bind(tenant_id)
+        .fetch_optional(&mut scope)
+        .await;
 
     let should_commit = matches!(result.as_ref(), Ok(Some(_)));
     if should_commit {
@@ -1128,31 +1351,9 @@ pub async fn release_requirement(
     }
 
     match result {
-        Ok(Some(r)) => ApiResponse::success(
-            MaterialRequirementResponse {
-                id: r.id.to_string(),
-                mrp_no: r.mrp_no,
-                order_id: r.order_id.map(|u| u.to_string()),
-                order_number: r.order_number,
-                product_code: r.product_code,
-                product_name: r.product_name,
-                material_code: r.material_code,
-                material_name: r.material_name,
-                specification: r.specification,
-                unit: r.unit,
-                required_quantity: big_decimal_to_f64(Some(r.required_quantity)),
-                available_quantity: Some(big_decimal_to_f64(r.available_quantity)),
-                shortfall_quantity: Some(big_decimal_to_f64(r.shortfall_quantity)),
-                required_date: r.required_date,
-                priority: r.priority,
-                status: normalize_material_requirement_status(r.status),
-                source_type: r.source_type,
-                remark: r.remark,
-                created_at: r.created_at.unwrap_or_else(Utc::now),
-                updated_at: r.updated_at.unwrap_or_else(Utc::now),
-            },
-            "下发物料需求成功",
-        ),
+        Ok(Some(row)) => {
+            ApiResponse::success(material_requirement_from_row(&row), "下发物料需求成功")
+        }
         Ok(None) => ApiResponse::conflict("物料需求状态已被并发修改，请刷新后重试"),
         Err(e) => {
             tracing::error!("Failed to release material requirement: {}", e);
@@ -1224,5 +1425,55 @@ mod tests {
     fn big_decimal_to_f64_non_opt_negative() {
         let bd: BigDecimal = "-0.01".parse().unwrap();
         assert_eq!(big_decimal_to_f64_non_opt(bd), -0.01);
+    }
+
+    #[test]
+    fn required_date_accepts_known_formats() {
+        assert_eq!(parse_required_date("2026-03-10").unwrap(), "2026-03-10");
+        assert_eq!(
+            parse_required_date("2026-03-10 08:30:00").unwrap(),
+            "2026-03-10"
+        );
+        assert_eq!(parse_required_date(" 2026/03/10 ").unwrap(), "2026-03-10");
+    }
+
+    #[test]
+    fn required_date_rejects_blank_and_garbage() {
+        assert!(parse_required_date("").is_err());
+        assert!(parse_required_date("   ").is_err());
+        assert!(parse_required_date("not-a-date").is_err());
+        assert!(parse_required_date("2026-13-40").is_err());
+    }
+
+    #[test]
+    fn quantity_rejects_negative_nan_and_overflow() {
+        assert!(parse_quantity(-1.0, "需求数量").is_err());
+        assert!(parse_quantity(f64::NAN, "需求数量").is_err());
+        assert!(parse_quantity(f64::INFINITY, "需求数量").is_err());
+        // numeric(12,4) 整数部分最多 8 位
+        assert!(parse_quantity(100_000_000.0, "需求数量").is_err());
+        assert_eq!(parse_quantity(1.5, "需求数量").unwrap().to_string(), "1.5");
+        assert_eq!(parse_quantity(0.0, "需求数量").unwrap().to_string(), "0");
+    }
+
+    #[test]
+    fn mrp_no_stays_within_column_and_is_unique_per_call() {
+        let mut seen = std::collections::HashSet::new();
+        for _ in 0..64 {
+            let no = generate_mrp_no();
+            assert!(no.starts_with("MRP"), "got {}", no);
+            // mrp_no varchar(64)
+            assert!(no.len() <= 64, "got {}", no);
+            assert!(seen.insert(no), "mrp_no 重复");
+        }
+    }
+
+    #[test]
+    fn trimmed_treats_blank_as_missing() {
+        assert_eq!(trimmed("  a "), Some("a".to_string()));
+        assert_eq!(trimmed("   "), None);
+        assert_eq!(trimmed(""), None);
+        assert_eq!(trimmed_opt(Some("  ")), None);
+        assert_eq!(trimmed_opt(None), None);
     }
 }

@@ -100,7 +100,7 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({
             flex: 1,
             textAlign: 'center',
             fontWeight: 600,
-            fontSize: designTokens.typography.fontSize.scale['1rem'],
+            fontSize: designTokens.typography.fontSize.base,
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',

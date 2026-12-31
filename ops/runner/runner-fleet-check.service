@@ -1,0 +1,23 @@
+[Unit]
+Description=TOPEMS runner fleet check (read-only, 8 hosts, per round)
+Documentation=https://github.com/paulwy/TOPEMS/blob/main/ops/runner/runner-fleet-check.py
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# 2026-12-31 owner 拍板事项②：全池只读巡检定时化。
+# 身份固定 tykj（与 sccache / lane 同账号，能读 /home/tykj/.ssh/id_ws_pool；
+# 状态目录 /var/lib/topems 已放成 root:tykj 2775，两种身份都能写回基线）。
+User=tykj
+Group=tykj
+# 包装器自带 flock（同刻只跑一轮）与 timeout 600s；外层 900s 兜底，避免 systemd 先杀。
+StateDirectory=topems-fleet
+Environment=FLEET_LOG_DIR=/var/lib/topems-fleet
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=900
+ExecStart=/bin/bash /home/tykj/bin/runner-fleet-check-run.sh
+
+# 巡检只读：不启用 ProtectSystem=strict（要 ssh 出去取数、要写状态文件），
+# 但禁止它拿到提权以外的东西 —— 脚本本身无任何 systemctl start/restart 路径。

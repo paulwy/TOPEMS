@@ -4,6 +4,7 @@ import type {
   CashFlowStatement as ERPCashFlowStatementType,
 } from '../erp/types';
 import { apiClient, downloadBlob } from '../client';
+import type { Money } from '../../utils/money';
 import type {
   BalanceSheet,
   IncomeStatement,
@@ -54,9 +55,9 @@ export interface ReportLifecycleReceipt {
 export interface ReportPeriodNet {
   period: string;
   /** 后端 Decimal 序列化为字符串，消费方统一 Number() 包一层 */
-  total_debit: number | string;
-  total_credit: number | string;
-  net: number | string;
+  total_debit: Money;
+  total_credit: Money;
+  net: Money;
 }
 
 /** 期间对比（后端 /reports/comparison：两个期间各自的借贷/净额 + 变动与增长率） */
@@ -64,7 +65,7 @@ export interface ReportComparison {
   report_type: string;
   current: ReportPeriodNet;
   previous: ReportPeriodNet;
-  changes: { net_change: number | string; growth_rate: number };
+  changes: { net_change: Money; growth_rate: number };
 }
 
 /** 同比对比（后端 /reports/year-over-year：本期 vs 去年同期的借贷/净额 + 变动与增长率） */
@@ -72,7 +73,7 @@ export interface ReportYearOverYear {
   report_type: string;
   current: ReportPeriodNet;
   previous_year: ReportPeriodNet;
-  changes: { net_change: number | string; growth_rate: number };
+  changes: { net_change: Money; growth_rate: number };
 }
 
 /** 已生成报表存档条目（finance.financial_reports，三表 history 共用一个结构） */
@@ -111,7 +112,7 @@ export interface ReportHistoryParams {
 /** 趋势点（后端 /reports/trend：逐期净额与环比增长率，period 为 YYYYMM） */
 export interface ReportTrendPoint {
   period: string;
-  value: number | string;
+  value: Money;
   growth_rate: number;
 }
 
@@ -187,9 +188,9 @@ export const reportApi = {
         date: string;
         voucher_no: string;
         summary: string;
-        debit: number;
-        credit: number;
-        balance: number;
+        debit: Money;
+        credit: Money;
+        balance: Money;
         counterparty?: string;
       }>
     >

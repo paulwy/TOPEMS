@@ -165,7 +165,7 @@ function NavItemComponent({
         <Typography
           variant='body2'
           sx={{
-            fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+            fontSize: designTokens.typography.fontSize.sm,
             fontWeight: active ? 600 : 400,
             color: active ? 'primary.main' : 'text.primary',
           }}
@@ -273,7 +273,7 @@ export default function SidebarNavGroup({ grouped, collapsed }: SidebarNavGroupP
                 <Typography
                   variant='caption'
                   sx={{
-                    fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+                    fontSize: designTokens.typography.fontSize.xs,
                     fontWeight: 600,
                     color: 'text.secondary',
                     textTransform: 'uppercase',

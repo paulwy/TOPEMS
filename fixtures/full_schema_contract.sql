@@ -24386,10 +24386,9 @@ ALTER TABLE ONLY ai.ai_prompt_templates
 ALTER TABLE ONLY ai.ai_settings
     ADD CONSTRAINT ai_settings_pkey PRIMARY KEY (tenant_id);
 
--- Name: ai_settings ai_settings_tenant_id_key; Type: CONSTRAINT; Schema: ai; Owner: -
-
-ALTER TABLE ONLY ai.ai_settings
-    ADD CONSTRAINT ai_settings_tenant_id_key UNIQUE (tenant_id);
+-- 注：ai_settings_tenant_id_key UNIQUE (tenant_id) 曾在此重复建出（与主键同列同谓词），
+-- 已由 20261226111605_ai_settings_drop_redundant_unique 删除，基线快照同步移除，
+-- 避免每个新库的 schema-health 自检都背一条「快照有、库里没有」的假差量。
 
 -- Name: ai_training_samples ai_training_samples_pkey; Type: CONSTRAINT; Schema: ai; Owner: -
 
@@ -29602,6 +29601,9 @@ ALTER TABLE ONLY public.core_role_permissions
     ADD CONSTRAINT core_role_permissions_pkey PRIMARY KEY (role_id, permission_id);
 
 -- Name: core_roles core_roles_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- 注：保留在快照里（生产迁移前结构）。20261230142139 会在迁移链末尾删掉它，
+-- 换成 uq_core_roles_name_scope；20261209230000 的 ON CONFLICT (name) 依赖它，
+-- 因此不能从导入基线里提前移除。
 
 ALTER TABLE ONLY public.core_roles
     ADD CONSTRAINT core_roles_name_key UNIQUE (name);

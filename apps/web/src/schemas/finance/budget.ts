@@ -72,7 +72,7 @@ const renderUsageBar = (row: Record<string, unknown>) => {
         'span',
         {
           style: {
-            fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+            fontSize: designTokens.typography.fontSize.xs,
             color: `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow}`,
           },
         },
@@ -83,7 +83,7 @@ const renderUsageBar = (row: Record<string, unknown>) => {
         {
           style: {
             fontWeight: 700,
-            fontSize: designTokens.typography.fontSize.scale['0.75rem'],
+            fontSize: designTokens.typography.fontSize.xs,
             color: rate > 80 ? designTokens.colors.error['800'] : designTokens.colors.primary.dark,
           },
         },
@@ -104,7 +104,7 @@ const renderUsageBar = (row: Record<string, unknown>) => {
         style: {
           height: 8,
           borderRadius: 'var(--radius-xs)',
-          transition: 'width 0.3s',
+          transition: 'width var(--duration-slow)',
           width: `${Math.min(rate, 100)}%`,
           backgroundColor: rateColor,
         },
@@ -136,7 +136,7 @@ const renderStatusBadge = (row: Record<string, unknown>) => {
         display: 'inline-block',
         padding: `${designTokens.spacing.xs} 8px`,
         borderRadius: 'var(--radius-lg)',
-        fontSize: 12,
+        fontSize: designTokens.typography.fontSize.xs,
         fontWeight: 500,
         backgroundColor: bgColorMap[color],
         color: colorMap[color],

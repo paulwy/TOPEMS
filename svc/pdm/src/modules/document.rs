@@ -87,7 +87,7 @@ pub struct ListDocumentsQuery {
     pub status: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct DocumentSearchRequest {
     pub keyword: Option<String>,
     #[serde(rename = "type")]
@@ -100,7 +100,7 @@ pub struct DocumentSearchRequest {
     pub page_size: Option<i64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct UpdateDocumentStatusRequest {
     pub status: String,
 }
@@ -222,6 +222,7 @@ pub async fn list_documents(
     security(("BearerAuth" = ["pdm:document:read"])),
     path = "/api/pdm/documents/search",
     tag = "pdm",
+    request_body = DocumentSearchRequest,
     responses((status = 200, description = "OK")),
 )]
 pub async fn search_documents(
@@ -629,6 +630,7 @@ pub async fn update_document(
     security(("BearerAuth" = ["pdm:document:read"])),
     path = "/api/pdm/documents/{id}/status",
     tag = "pdm",
+    request_body = UpdateDocumentStatusRequest,
     params(("id" = Uuid, Path, description = "文档 ID")),
     responses((status = 200, description = "OK")),
 )]

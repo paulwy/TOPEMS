@@ -101,7 +101,7 @@ export const LazyImage: React.FC<LazyImageProps> = ({
     height: '100%',
     objectFit,
     opacity: isLoaded ? 1 : 0,
-    transition: 'opacity 0.3s ease-in-out',
+    transition: 'opacity var(--duration-slow) ease-in-out',
     display: 'block',
   };
 
