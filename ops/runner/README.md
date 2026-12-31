@@ -408,15 +408,35 @@ manifest 里以 `/mnt/c/ProgramData/topems/bin/<name>` 作 path（WSL 内可直�
 被 `timeout` 杀掉就留下 0 字节日志，而这种空日志很容易被误读成「无异常」。2026-12-29 实测
 275s 包装撞线（exit=124、日志 0 字节），放宽到 600s 才完整跑完（约 8 分钟），因此包装器把下限锁在 600s。
 
-- **部署位置**：WS04 `/home/tykj/bin/runner-fleet-check-run.sh`，由「runner 池巡检」定时任务经
-  `wsl.exe -d Ubuntu -u root -e bash -lc '...'` 调用。
+- **部署位置**：WS04 `/home/tykj/bin/runner-fleet-check-run.sh`。主调用方是 WS04 本机
+  `runner-fleet-check.timer`（`User=tykj`，`OnUnitActiveSec=30min`，`FLEET_LOG_DIR=/var/lib/topems-fleet`）；
+  豆包侧「runner 池巡检」定时任务自 2026-12-31 晚起不再以 root 调用本包装器，只读最新一轮日志
+  做汇报与日报（见下节）。
 - **行为**：`timeout ${FLEET_TIMEOUT:-600} python3 -u runner-fleet-check.py`；stdout 写
   `/mnt/c/Temp/<PREFIX>NNNN.log`（自动取现有最大编号 +1，不覆盖历史证据），stderr 写 `/tmp/<PREFIX>NNNN.err`。
-- **下限保护**：`FLEET_TIMEOUT` 低于 600 时打警告并按 600 执行；`flock`（`/var/tmp/.runner-fleet-check-run.lock`）
-  保证同刻只有一轮，重叠请求直接跳过。
+- **下限保护**：`FLEET_TIMEOUT` 低于 600 时打警告并按 600 执行；`flock`（`${FLEET_LOCK:-${FLEET_LOG_DIR:-/mnt/c/Temp}/.runner-fleet-check-run.lock}`，
+  服务下即 `/var/lib/topems-fleet/.runner-fleet-check-run.lock`）保证同刻只有一轮，重叠请求直接跳过。
 - **退出码**：透传检查脚本（0 全部正常 / 1 存在异常项 / 2 采集失败）；另有 `124` 撞 timeout、
   `9` 并发跳过、`127` 检查脚本缺失。
 - **只读**：不执行任何 systemctl 变更、不重注册 runner、不搬目录、不删文件、不动 PR。
+
+### 巡检通道分工：tykj 定时器为主、豆包任务只做日报（2026-12-31 晚 owner 拍板）
+
+全池只读巡检定时化之后，WS04 上已经有一条独立主通道；豆包侧定时任务退为「读日志 + 日报」，
+不再重复跑一轮巡检。
+
+- **主通道**：`runner-fleet-check.timer`/`.service`（`User=tykj`，`OnBootSec=20min` +
+  `OnUnitActiveSec=30min`，`FLEET_LOG_DIR=/var/lib/topems-fleet`），每轮落
+  `/var/lib/topems-fleet/runN.log`；`rc` 从 `journalctl -u runner-fleet-check.service` 的
+  `log=… rc=` 行取。
+- **豆包侧定时任务**：只取最新 `runN.log` 做 3–6 行巡检汇报；10:00–10:59 那轮追加
+  队列 / 近 24 小时失败归因 / 待审 PR / 趋势行。不再以 root 跑包装器，双通道并发重叠随之消失。
+- **失效判读**：最新 `runN.log` 距今 >90 分钟无新增，视为主通道自身失效并直接告警，
+  不得当成「无异常」；空日志、`rc=124`、`rc=9`、`rc=127` 同样作废。
+- **锁文件不进 `/var/tmp`**（#2663 已迁到状态目录）：该目录 1777 粘滞 + `fs.protected_regular=2`，
+  锁一旦由「非属主身份」创建，另一身份写打开必然 EACCES，表现为每轮静默 `exit 9`
+  （2026-12-31 实测停摆，日志侧完全无感知）。现除默认改到 `${FLEET_LOG_DIR}` 外，包装器
+  还做写打开 → 只读 fd 的两段回退，两者都失败才带原因退出。
 
 ## provision-noble-runner.sh
 
