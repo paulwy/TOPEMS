@@ -146,7 +146,10 @@ on:
   pull_request:
     branches: [main, develop]
   schedule:
-    - cron: '0 2 * * *'
+    # [2026-12-31 夜间错峰] 原 `0 2 * * *`（10:00 CST）在白天高峰排 6–7 小时才起跑，
+    # 7 天里 6 条 schedule run 起跑后被整轮 cancelled（17–19 个 job 白跑，Rust Coverage
+    # 也在里面）。挪到 20:30 UTC（04:30 CST）低谷，与 ci.yml 的 21:00 UTC 错开 30 分钟。
+    - cron: '30 20 * * *'
   workflow_dispatch:
 
 # 与 ci.yml 相反：长跑不取消，只排队跑最新。
