@@ -8,7 +8,7 @@ name: CI
 #                                       ※ 长跑 Rust 链在 ci-heavy.yml，用同样的触发条件单独跑
 # 2. PR 目标为 main/develop             → 全量 CI（含路径过滤跳过无关变更）
 # 3. push v* 标签                       → 发布前验证（CI 全量 + 不取消）
-# 4. 每日 02:00 UTC (10:00 北京时间)     → 夜间全量回归
+# 4. 每日 21:00 UTC（次日 05:00 北京时间）→ 夜间全量回归（2026-12-31 错峰，原 02:00 UTC）
 # 5. 手动触发                            → 可指定分支
 #
 # paths-ignore: 纯文档/配置变更不触发 CI，节省 runner 资源。
@@ -41,8 +41,12 @@ on:
     # 的输出上（rust/frontend/ci/migration 为 false 时自动 skip），ci-fast 仍然
     # 会被创建并给出 success。push 到 main 的 paths-ignore 保留（那里没有 required check）。
   schedule:
-    # Nightly 02:00 UTC (10:00 Asia/Shanghai) — 在 E2E (03:00) 之前跑完
-    - cron: '0 2 * * *'
+    # Nightly 21:00 UTC（次日 05:00 Asia/Shanghai）— 仍在 E2E(03:00 UTC) 之前跑完。
+    # [2026-12-31 夜间错峰] 原 `0 2 * * *`（10:00 CST）正撞白天 PR 高峰：实测 12-25…12-30 的
+    # schedule run 实际落地 08:14–09:24 UTC，即排队 6–7 小时才起跑，7 天里 5 条起跑后被整轮
+    # cancelled，夜间全量基本没跑成。挪到 21:00 UTC 低谷窗口，排队接近 0；与 ci-heavy 的
+    # 20:30 UTC 错开 30 分钟，避免两条 nightly 互抢槽位。
+    - cron: '0 21 * * *'
     # 月初额度窗口：账号未缴费时 GitHub 托管 runner 只在月初可用（2026-12-04 确认），
     # 每月 1 日 01:00 UTC 跑一次全量，作为当月唯一的 CI 基线。
     - cron: '0 1 1 * *'
@@ -98,7 +102,7 @@ on:
 # cargo-check 早已在分支 push 上跳过。21 条 × 7 = 147 个 job 抢 9 条 lane-2，最老的一条排了 12 小时。
 # 这批门禁在 PR 上都已经跑过（分支保护本来就要求 PR 绿才能合），main 再跑一遍不产生
 # 「阻止合并」的价值，于是同样按 K36 口径在**分支 push** 上关掉：main 的 CI 收敛为
-# `changes` + 聚合 job + 迁移台账校验。覆盖面不变的部分：PR 全量、夜间 02:00 UTC 全量、
+# `changes` + 聚合 job + 迁移台账校验。覆盖面不变的部分：PR 全量、夜间 21:00 UTC 全量、
 # workflow_dispatch 全量、`v*` 标签全量。
 # 代价（已知并接受）：合入后 main 上不再有这批轻量门禁的结论，回归只能靠 PR 与夜间兜底；
 # 若要恢复，把这些 job 的 `if` 里的 `!(github.event_name == 'push' && github.ref_type == 'branch')`
@@ -114,7 +118,7 @@ on:
 #
 # 因此 2026-12-06 曾回到「push 与 PR 一律取消、完整结果只靠 schedule / dispatch」。
 # 2026-12-07 再调：push 不取消（每条合入都要有跑完的结论），PR 仍取消自己的过期 run；
-# 完整结果仍由 schedule 02:00 UTC 夜间全量与手动 workflow_dispatch（skip_rust=false）
+# 完整结果仍由 schedule 21:00 UTC 夜间全量与手动 workflow_dispatch（skip_rust=false）
 # 兜底，且这两条路径永不取消。
 # [K31] pull_request 的组按 head_sha 分组：旧 run 卡在 queued（某个 job 排不到 runner）时
 # 会一直占着组，同 ref 的新 run 只能 pending、一个 job 都起不来。按 sha 分组后新 commit
@@ -3007,7 +3011,7 @@ jobs:
 
   # ──────────────────────────────────────────────────────────────────────────
   # [2026-10-02 L4] Nightly Failure Notify — 夜间回归失败自动开 Issue
-  # 触发：仅 schedule（每日 02:00 UTC）且核心 Rust 门禁任一失败
+  # 触发：仅 schedule（每日 21:00 UTC / ci-heavy 20:30 UTC）且核心 Rust 门禁任一失败
   # 动作：创建 GitHub Issue（失败 job 列表 + run 链接 + 复现提示）
   # 防噪：手动触发 / PR / push 失败不通知（仅 schedule）；每日最多一条
   # 权限：仅本 job 开放 issues: write（不全局放开 GITHUB_TOKEN）
