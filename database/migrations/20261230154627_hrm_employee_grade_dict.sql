@@ -10,7 +10,12 @@
 --   20261117120000_platform_corpus_null_to_nil 归一后的平台语料形态一致；
 --   租户可在同 code 下覆盖（改名/改排序）或追加档位，后端按「同 code 以租户行为准」合并。
 -- 幂等：ON CONFLICT (tenant_id, code) WHERE deleted_at IS NULL /
---   ON CONFLICT (dict_type_id, code) WHERE deleted_at IS NULL，可安全重放。
+--   ON CONFLICT (dict_type_id, code) WHERE deleted_at IS NULL。
+--   注意范围：重放**只对平台行幂等**，租户覆盖行不受影响。因为
+--   ux_core_dict_items_d9f638_active 是 UNIQUE (dict_type_id, code) WHERE deleted_at IS NULL、
+--   不含 tenant_id 谓词，租户若把条目挂在平台类型下（同 dict_type_id、同 code、自己的 tenant_id，
+--   读取侧 svc/hrm/src/shared/grade_dict.rs 与 master-data 建项都支持这种形态），重放会命中同一冲突，
+--   所以下面的 DO UPDATE 带 tenant_id = 全零 守卫：命中租户行时那一行既不插入也不更新。
 -- 破坏性：无。仅 INSERT ... ON CONFLICT DO UPDATE 名称/排序，不删行、不改表结构。
 -- 回滚：database/rollback/20261230154627_hrm_employee_grade_dict.rollback.sql
 
@@ -64,4 +69,5 @@ DO UPDATE SET
     name_en = EXCLUDED.name_en,
     value = EXCLUDED.value,
     sort_order = EXCLUDED.sort_order,
-    updated_at = NOW();
+    updated_at = NOW()
+WHERE public.core_dict_items.tenant_id = '00000000-0000-0000-0000-000000000000';
