@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { LINE_HEIGHT } from '@topems/tokens';
-import { captionHintSx, lineClampSx } from '../sharedSx';
+import { captionHintSx, lineClampSx, lineClampStyle } from '../sharedSx';
 
 const asRecord = (v: unknown) => v as unknown as Record<string, unknown>;
 
@@ -27,6 +27,20 @@ describe('sharedSx 行高配方', () => {
   it('lineClampSx 行数由参数决定（2 行 / 3 行并存）', () => {
     expect(asRecord(lineClampSx(3)).WebkitLineClamp).toBe(3);
     expect(asRecord(lineClampSx(1)).WebkitLineClamp).toBe(1);
+  });
+
+  it('lineClampSx / lineClampStyle 行高可由第二参覆盖', () => {
+    expect(asRecord(lineClampSx(2, LINE_HEIGHT.normal)).lineHeight).toBe(LINE_HEIGHT.normal);
+    expect(asRecord(lineClampStyle(2, LINE_HEIGHT.normal)).lineHeight).toBe(LINE_HEIGHT.normal);
+    // 不传第二参仍回落 compact，不能因为「有第二参」就把默认值弄丢
+    expect(asRecord(lineClampStyle(2)).lineHeight).toBe(LINE_HEIGHT.compact);
+    expect(asRecord(lineClampSx(2)).lineHeight).toBe(LINE_HEIGHT.compact);
+  });
+
+  it('lineClampStyle 与 lineClampSx 属性逐项一致（sx 版改了 style 版不能漏）', () => {
+    expect(asRecord(lineClampStyle(3))).toEqual(asRecord(lineClampSx(3)));
+    // style 版必须返回纯对象：它要直接喂给 React 的 style 属性，不能是函数
+    expect(typeof asRecord(lineClampStyle(2))).toBe('object');
   });
 
   it('captionHintSx 是 block + snug', () => {

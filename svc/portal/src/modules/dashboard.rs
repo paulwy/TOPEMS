@@ -357,6 +357,7 @@ pub async fn get_quick_access(
     security(("BearerAuth" = ["portal:dashboard:write"])),
     path = "/dashboard/quick-access",
     tag = "Dashboard",
+    request_body = crate::models::QuickAccess,
     responses(
         (status = 200, description = "Add quick access", body = serde_json::Value),
         (status = 500, description = "Internal server error")

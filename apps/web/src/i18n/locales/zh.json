@@ -5956,7 +5956,6 @@
       },
       "row_action": {
         "apply": "申请",
-        "edit": "编辑",
         "delete": "删除"
       },
       "batch_action": {
@@ -5988,9 +5987,6 @@
         "export_success_message": "物料数据已导出",
         "export_failed_title": "导出失败",
         "export_failed_message": "无法导出物料",
-        "apply_in_development": "物料申请功能开发中",
-        "edit_in_development": "编辑物料功能开发中",
-        "add_in_development": "新增物料功能开发中",
         "tip_title": "提示"
       },
       "error": {

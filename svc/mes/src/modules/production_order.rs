@@ -2095,6 +2095,7 @@ pub async fn list_production_orders_alias(
     post,
     path = "/production/orders",
     tag = "MES",
+    request_body = CreateProductionOrderRequest,
     responses(
         (status = 200, description = "OK"),
         (status = 400, description = "Bad request"),

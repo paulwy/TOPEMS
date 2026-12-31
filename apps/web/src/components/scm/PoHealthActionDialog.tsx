@@ -49,6 +49,7 @@ import type { ActionBoard, ActionRow, ActionStatus } from '@/api/scm/poHealthAct
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
 import { ownerLabel } from '@/components/scm/poHealthOwner';
+import { lineClampSx } from '../sharedSx';
 
 interface PoHealthActionDialogProps {
   open: boolean;
@@ -416,12 +417,7 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
                             variant='caption'
                             title={r.hint}
                             color={r.overdue ? 'error.main' : 'text.secondary'}
-                            sx={{
-                              display: '-webkit-box',
-                              WebkitLineClamp: 2,
-                              WebkitBoxOrient: 'vertical',
-                              overflow: 'hidden',
-                            }}
+                            sx={lineClampSx(2)}
                           >
                             {r.hint}
                           </Typography>

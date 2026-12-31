@@ -205,6 +205,7 @@ pub async fn get_interaction(
     post,
     security(("BearerAuth" = ["crm:interaction:write"])),
     path = "/interactions",
+    request_body = CreateInteractionRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -286,6 +287,7 @@ pub(crate) async fn create_interaction(
     put,
     security(("BearerAuth" = ["crm:interaction:write"])),
     path = "/interactions/{id}",
+    request_body = UpdateInteractionRequest,
     params(
         ("id" = String, Path, description = "id")
     ),

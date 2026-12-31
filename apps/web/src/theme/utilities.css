@@ -1,0 +1,29 @@
+/**
+ * 排版工具类（入口层，唯一来源）
+ *
+ * 由来（第 48 轮）：多行截断在 TS 侧有配方 `lineClampSx` / `lineClampStyle`
+ * （`components/sharedSx.ts`：五属性 + 行高 `LINE_HEIGHT.compact` 1.4）。
+ * CSS Modules 调不到 TS 函数，`NotificationCenter.module.css` 的 `.il15` 只能把
+ * 五属性手写一遍 —— 全仓最后一处。本文件给它一个 CSS 侧等价物，两边同口径。
+ *
+ * 规则（2026-12-31 定）：
+ *   1. `.line-clamp-N` 只在本文件定义，其它样式表不再手写 `-webkit-line-clamp`；
+ *   2. 每个类五属性齐全 —— `display` / `-webkit-line-clamp` / `-webkit-box-orient` /
+ *      `overflow` / `line-height` 少一个就只是「没截断」，不报错、靠肉眼很难发现；
+ *   3. 行高固定 `--leading-compact`（1.4），与 TS 配方默认档同源，不在这里另立档位；
+ *      需要别的行高（如卡片靠行高撑高）就回 TS 侧用 `lineClampSx(n, LINE_HEIGHT.xxx)`，
+ *      不要为它加第二个类；
+ *   4. 只立真实用过的档 —— 当前只有 2 行（`NotificationCenter` 通知描述）。需要 3 行时
+ *      再加，别预置 1 / 3 / 4：第 46 轮「补的是契约不是需求」的教训是，没有使用点的
+ *      档位只会腐化，而 TS 侧那处 3 行截断（`lineClampSx(3)`）本来就走 TSX，不需要 CSS 类。
+ *
+ * 由 `__tests__/lineClampLayer.test.ts` 守（定义唯一 / 五属性齐全 / 引用必有定义 / 行高同档）。
+ */
+
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: var(--leading-compact);
+}

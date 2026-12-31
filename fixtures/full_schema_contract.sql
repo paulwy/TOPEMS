@@ -29601,6 +29601,9 @@ ALTER TABLE ONLY public.core_role_permissions
     ADD CONSTRAINT core_role_permissions_pkey PRIMARY KEY (role_id, permission_id);
 
 -- Name: core_roles core_roles_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- 注：保留在快照里（生产迁移前结构）。20261230142139 会在迁移链末尾删掉它，
+-- 换成 uq_core_roles_name_scope；20261209230000 的 ON CONFLICT (name) 依赖它，
+-- 因此不能从导入基线里提前移除。
 
 ALTER TABLE ONLY public.core_roles
     ADD CONSTRAINT core_roles_name_key UNIQUE (name);

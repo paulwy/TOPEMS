@@ -143,7 +143,8 @@ export const productionCostApi = {
     apiClient.mes.get<ProductionOrderCostResult>(`/cost/production-order/${orderId}`),
 
   getPeriodCostReport: (params?: {
-    period_type?: 'month' | 'quarter' | 'year';
+    // 后端 /cost/period 输出固定按月聚合，只接受 month（等价于不传），其它粒度返回 400
+    period_type?: 'month';
     start_date?: string;
     end_date?: string;
     product_id?: string;

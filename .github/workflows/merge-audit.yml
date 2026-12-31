@@ -187,7 +187,11 @@ jobs:
               const author = pr.user && pr.user.login || 'unknown';
               const mergedBy = pr.merged_by && pr.merged_by.login || 'unknown';
 
-              // 取每条 review 的最新状态，且只认合并时间点之前提交的
+              // 取每条 review 的最新状态，且只认合并时间点之前提交的。
+              // **COMMENTED 不是撤销信号**（与 scripts/pr-merge.sh 的 REVIEW_LAST_JQ 同口径）：
+              // 批准后同人再留评论，reviewDecision 仍是 APPROVED；此处若把评论计入「最新一条」，
+              // 合规合入会被事后开成「零审批合入」单（2026-12-26 #2194 的镜像场景）。
+              // CHANGES_REQUESTED / DISMISSED 才是真实撤销，继续覆盖更早的 APPROVED。
               const reviews = await github.paginate(github.rest.pulls.listReviews, {
                 owner, repo, pull_number: pr.number, per_page: 100,
               });
@@ -196,6 +200,7 @@ jobs:
               for (const r of reviews) {
                 if (!r.submitted_at) continue;
                 if (new Date(r.submitted_at).getTime() > mergedAt) continue;
+                if (String(r.state || '').toUpperCase() === 'COMMENTED') continue;
                 const login = r.user && r.user.login;
                 if (!login) continue;
                 const prev = latest.get(login);
