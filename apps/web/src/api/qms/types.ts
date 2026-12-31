@@ -659,32 +659,6 @@ export interface QmsPaginatedResponse<T> {
   page_size: number;
 }
 
-// QMS Statistics Types
-export interface QmsStatistics {
-  // Quality Standards
-  total_standards: number;
-  active_standards: number;
-  inactive_standards: number;
-
-  // Quality Inspections/Checks
-  total_inspections: number;
-  pending_inspections: number;
-  in_progress_inspections: number;
-  completed_inspections: number;
-
-  // Quality Issues
-  total_issues: number;
-  open_issues: number;
-  resolved_issues: number;
-  critical_issues: number;
-
-  // Quality Improvements/Corrective Actions
-  total_actions: number;
-  pending_actions: number;
-  in_progress_actions: number;
-  completed_actions: number;
-}
-
 // ============================================
 // SPC (Statistical Process Control) Types
 // ============================================

@@ -1053,6 +1053,7 @@ pub async fn delete_permission_rule_data_alias(
     security(("BearerAuth" = ["bi:analytics:read"])),
     path = "/api/bi/permissions/data/{id}",
     tag = "bi",
+    request_body = UpdatePermissionRuleRequest,
 
     responses(
         (status = 200, description = "OK"),

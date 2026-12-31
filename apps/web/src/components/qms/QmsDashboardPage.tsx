@@ -42,10 +42,7 @@ const QmsDashboardPage: React.FC = () => {
   } = useQuery<QualityOverview | null>({
     queryKey: QUERY_KEYS.QMS.DASHBOARD,
     queryFn: async () => {
-      const [overviewRes] = await Promise.all([
-        qmsApi.getQualityOverview(),
-        qmsApi.getStatistics(),
-      ]);
+      const overviewRes = await qmsApi.getQualityOverview();
       if (!overviewRes.success) {
         throw new Error(overviewRes.message || i18n.t('qms.qms_dashboard_page.k0'));
       }
