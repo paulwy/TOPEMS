@@ -2609,6 +2609,13 @@ pub async fn switch_tenant(
     // 记住默认租户：下次登录/刷新时 pick_membership_tenant 优先取这一行。
     // 分两步写（先整体清零、再置位），避免单条 UPDATE 里 (user_id) 唯一部分索引
     // 在逐行判重时撞车；本次请求已通过成员关系与租户存在性校验。
+    //
+    // 已知并发窗口（与建议 1 一致，本轮只做最小加固）：同一 user_id 两路并发切换时，
+    // 「清零 + 置位」两段之间仍可能撞 `uq_core_tenant_users_default`；要彻底关掉得在事务
+    // 开头对 `core_tenant_users WHERE user_id = $1` 加 `FOR UPDATE` 或合成一条
+    // `UPDATE ... FROM (VALUES ...)`，留 follow-up。
+    // 但置位语句必须限定 `status = 'active'`：否则会给 inactive 成员行打上默认标记，
+    // 产生「默认行是停用行」的脏状态并占住唯一索引槽位（#2578 只认 active 行登录，落点不受影响）。
     let clear_default = sqlx::query(
         "UPDATE public.core_tenant_users SET is_default = false \
          WHERE user_id = $1 AND is_default AND deleted_at IS NULL",
@@ -2626,7 +2633,8 @@ pub async fn switch_tenant(
 
     let set_default = sqlx::query(
         "UPDATE public.core_tenant_users SET is_default = true \
-         WHERE user_id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+         WHERE user_id = $1 AND tenant_id = $2 AND deleted_at IS NULL \
+           AND status = 'active'",
     )
     .bind(user_id)
     .bind(tenant_id)
