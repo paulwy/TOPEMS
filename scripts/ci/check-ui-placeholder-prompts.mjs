@@ -77,7 +77,7 @@ export function scan({ root = DEFAULT_ROOT } = {}) {
   const hits = [];
   for (const file of walk(webSrc)) {
     if (shouldSkip(file)) continue;
-    const lines = fs.readFileSync(file, 'utf8').split('\n');
+    const lines = stripComments(fs.readFileSync(file, 'utf8')).split('\n');
     lines.forEach((line, idx) => {
       // 纯注释行不是「用户可见」：命中说明文字（尤其「这里不再是开发中」这类否定性说明）
       // 属于假红，见文件头那条记录。
@@ -94,6 +94,64 @@ export function scan({ root = DEFAULT_ROOT } = {}) {
     });
   }
   return hits;
+}
+
+/**
+ * 把注释内容替换成空格（保留换行与列位置），字符串字面量保持原样。
+ *
+ * 为什么要先剥注释：本门禁的判据是「用户看得见的占位措辞」。注释里写「这里不再给
+ * 『功能开发中』提示」恰恰是**修好了**的证据，按原文匹配会把它判成新增占位。
+ * 2026-12-31 的实例：#2337 把 APS 试算接到真实端点，同时在注释里写明「不再是功能开发中」，
+ * 结果 main 上每条 PR 的 `frontend-gate` 都红了 —— 而 main 的 push run 按路径跳过该 job，
+ * 所以 main 自己是绿的，红只在 PR 上出现，属于「只在必过 check 上才暴露」的假红。
+ *
+ * 只剥注释、不剥字符串：`{ message: '功能开发中' }` 这种**真的会弹给用户**的写法必须继续判红。
+ */
+export function stripComments(text) {
+  const out = text.split('');
+  let i = 0;
+  let quote = null;
+  while (i < text.length) {
+    const c = text[i];
+    if (quote) {
+      if (c === '\\') {
+        i += 2;
+        continue;
+      }
+      if (c === quote) quote = null;
+      i += 1;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') {
+      quote = c;
+      i += 1;
+      continue;
+    }
+    if (c === '/' && text[i + 1] === '/') {
+      while (i < text.length && text[i] !== '\n') {
+        out[i] = ' ';
+        i += 1;
+      }
+      continue;
+    }
+    if (c === '/' && text[i + 1] === '*') {
+      out[i] = ' ';
+      out[i + 1] = ' ';
+      i += 2;
+      while (i < text.length && !(text[i] === '*' && text[i + 1] === '/')) {
+        if (text[i] !== '\n') out[i] = ' ';
+        i += 1;
+      }
+      if (i < text.length) {
+        out[i] = ' ';
+        out[i + 1] = ' ';
+        i += 2;
+      }
+      continue;
+    }
+    i += 1;
+  }
+  return out.join('');
 }
 
 function printHits(hits, { json = false } = {}) {
@@ -158,9 +216,27 @@ function runSelftest() {
     hits.length === 2 && hits.every((h) => !h.file.includes('__tests__') && !h.file.includes('locales'))
   );
 
+  // 5) 只在注释里出现 → 放行（「这里不再给占位提示」是修好了的证据，不是新增占位）
+  make(
+    'components/demo/Fixed.tsx',
+    "// 不再是「功能开发中」提示：已接真实端点\n" +
+      "/* 历史：这里曾写「即将上线」 */\n" +
+      "export const B = () => <div>已接真实数据</div>;\n"
+  );
+  ok('注释里的措辞放行', scan({ root: tmp }).length === 2);
+  // 6) 字符串里的同一句话仍判红（真的会弹给用户）
+  make('components/demo/StillStub.tsx', "notify({ message: '即将上线' });\n");
+  ok('字符串里的措辞仍判红', scan({ root: tmp }).some((h) => h.file.includes('StillStub')));
+  // 7) 字符串里的 `//` 不能被当注释吃掉后续（`https://` 陷阱）
+  make(
+    'components/demo/UrlString.tsx',
+    "const u = 'https://x.dev/即将上线';\nexport default u;\n"
+  );
+  ok('字符串内 // 不误判', scan({ root: tmp }).some((h) => h.file.includes('UrlString')));
+
   fs.rmSync(tmp, { recursive: true, force: true });
   const pass = results.every((r) => r.pass);
-  console.log(pass ? 'selftest 自证 4/4 通过' : 'selftest 自证失败');
+  console.log(pass ? `selftest 自证 ${results.length}/${results.length} 通过` : 'selftest 自证失败');
   return pass ? 0 : 1;
 }
 
