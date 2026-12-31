@@ -4071,8 +4071,13 @@ pub async fn get_aging_analysis(
     // 此前这里用「全部非草稿凭证的 voucher_date 距今天数」分桶再 `SUM(total_debit)`：
     // 一张本期凭证会被算进 180 天以上的桶，与应收/应付账龄毫无关系；
     // 且 `period` 参数取了就丢（`_period`），传了也不生效。
-    // `finance.receivables` / `finance.payables` 是活的业务表（状态机在
-    // `receivable_payable_status`），账龄以它们的 due_date + 未结清余额为准。
+    // 台账是 `finance.erp_receivables` / `finance.erp_payables`：
+    // `database/migrations/20261208060000_finance_erp_ar_ap_page_align.sql` 明写「真正的状态机、
+    // 收款核销、账龄、销售发票自动建单全部落在 erp_ 台账表」，并把旧表单据 INSERT...SELECT 迁入台账；
+    // `finance.receivables` / `finance.payables` 此后只是
+    // `20261007140000_align_stub_tables_handler_contract.sql` 补齐的 stub 表，新单据不再写进来。
+    // 因此账龄取台账的 due_date + 未结清余额（`amount - received_amount` / `amount - paid_amount`），
+    // 状态用台账自己的 `settlement_status`（`unpaid` / `partial` 才算未结清；台账里不存在旧表的 'posted'）。
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -4096,16 +4101,10 @@ pub async fn get_aging_analysis(
                 WHEN (NOW()::date - r.due_date::date) <= 180 THEN 4
                 ELSE 5
               END::int AS aging_bucket,
-              COALESCE(SUM(GREATEST(
-                  r.amount - GREATEST(
-                      COALESCE(r.received_amount, 0),
-                      COALESCE(r.amount_received, 0),
-                      COALESCE(r.paid_amount, 0)
-                  ),
-                  0
-              )), 0) AS amount
-           FROM finance.receivables r
-           WHERE r.deleted_at IS NULL AND r.status = 'posted'
+              COALESCE(SUM(GREATEST(r.amount - COALESCE(r.received_amount, 0), 0)), 0) AS amount
+           FROM finance.erp_receivables r
+           WHERE r.deleted_at IS NULL
+             AND r.settlement_status IN ('unpaid', 'partial')
            GROUP BY aging_bucket
            ORDER BY aging_bucket ASC"#
     ))
@@ -4130,15 +4129,10 @@ pub async fn get_aging_analysis(
                 WHEN (NOW()::date - p.due_date::date) <= 180 THEN 4
                 ELSE 5
               END::int AS aging_bucket,
-              COALESCE(SUM(GREATEST(
-                  p.amount - GREATEST(
-                      COALESCE(p.amount_paid, 0),
-                      COALESCE(p.paid_amount, 0)
-                  ),
-                  0
-              )), 0) AS amount
-           FROM finance.payables p
-           WHERE p.deleted_at IS NULL AND p.status = 'posted'
+              COALESCE(SUM(GREATEST(p.amount - COALESCE(p.paid_amount, 0), 0)), 0) AS amount
+           FROM finance.erp_payables p
+           WHERE p.deleted_at IS NULL
+             AND p.settlement_status IN ('unpaid', 'partial')
            GROUP BY aging_bucket
            ORDER BY aging_bucket ASC"#
     ))
