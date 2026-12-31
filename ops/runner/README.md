@@ -264,8 +264,23 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
 ## 漂移比对（systemd-drift.sh）
 
 `systemd-manifest.tsv` 是 8 台宿主 systemd unit / drop-in 的 sha256 基线，每行
-`path<TAB>hosts<TAB>sha256<TAB>source`：`path` 相对 `/etc/systemd/system`，**以 `/` 开头时视为绝对路径**
+`path<TAB>hosts<TAB>sha256<TAB>source[<TAB>mode]`：`path` 相对 `/etc/systemd/system`，**以 `/` 开头时视为绝对路径**
 （指被 `ExecStart` 调用的脚本，2026-12-26 起纳入）；`hosts` 为 `all` 或逗号分隔宿主名。
+
+**第 5 列 `mode`（2026-12-31 加，可选）**：期望权限，4 位八进制（`0440` / `0644` / `0755`）；空或 `-` = 不校验。
+只对普通文件生效，`/mnt/c` 下的 Windows 载荷一律 `-`（drvfs 上 mode 不可靠：实测 8 台里 `777` 与 `555` 混杂，
+校验只会制造假红）。4 列老清单等价于全 `-`，行为与改前完全一致。
+
+- `systemd-drift.sh` 判它：sha 一致时才比权限，失配打印 `MODE` 行并**计入 drift 计数**（不新增第四类，
+  避免 `drift=` 的下游解析面扩散）；`/var/lib/topems/systemd-drift.state` 追加 `mode_drift=` 子集计数。
+- `systemd-apply.sh` 按它落盘，**优先于扩展名推定**。后者对无扩展名的 `/etc/sudoers.d/tykj-runner` 会推成 `0755`
+  （`sudo` 只接受 `0440`/`0644` 这类非组/其他可写），这条路径正是加 mode 列的直接动因；同时「内容对、权限错」
+  也会被判 `MODE` 待修，不再静默放过。
+- 取值口径：**类规则优先、实测兜底**（sudoers `0440`；`*.service|*.timer|*.conf` `0644`；`/usr/local/{bin,sbin}`
+  与 `/home/tykj/**`、`/usr/bin/*`、`/opt/gh/*.sh` `0755`；`/etc/topems/*` `0644`）。取值前先在 8 台逐行实测，
+  与类规则冲突的**先修再冻结**，不许把事故值冻成基线（2026-12-31 实测 153 行 141 个文件，冲突 0 条）。
+- 部署顺序：**先脚本、后清单**。新脚本读 4 列清单 = 全部不校验（安全降级）；反序会让旧脚本把第 5 列并进 `src`
+  字段（`src` 变成 `ops/x 0440`），静默污染。
 
 ```bash
 sudo install -m 644 ops/runner/systemd-manifest.tsv /etc/topems/
@@ -288,6 +303,7 @@ systemd-drift.sh --host WS03      # 单台
 | 标记 | 含义 |
 |---|---|
 | `DRIFT` | 文件在，sha256 与基线不符（有人改了没入库） |
+| `MODE` | 文件在、sha256 对，但权限与清单第 5 列不符（计入 `drift` 计数；清单写 `-` 的行不判） |
 | `MISSING` | 基线要求该台装，实际没有 |
 | `EXTRA` | 该台 `/etc/systemd/system` 下有 timer，基线里没有（新加的东西没人管） |
 
@@ -351,7 +367,7 @@ systemd-drift.sh --host WS03      # 单台
 
 | 层 | 谁跑 | 频率 | 成本 | 落地 |
 |---|---|---|---|---|
-| 本机自检 | 每台 `runner-health.sh` 调 `systemd-drift.sh --local --quiet` | 5 分钟（复用同一个 timer） | 一次批量 `sha256sum` 约 5ms，占 runner-health 基线开销 0.5% | 写 `/var/lib/topems/systemd-drift.state`（一行 kv：`ts= host= ok= drift= missing= extra= status=`） |
+| 本机自检 | 每台 `runner-health.sh` 调 `systemd-drift.sh --local --quiet` | 5 分钟（复用同一个 timer） | 一次批量 `sha256sum` 约 5ms，占 runner-health 基线开销 0.5% | 写 `/var/lib/topems/systemd-drift.state`（一行 kv：`ts= host= ok= drift= missing= extra= mode_drift= status=`） |
 | 跨台汇总 | WS04 的 `runner-fleet-check.py` 复用巡检通道读各台 state | 每轮巡检 | 0 额外 ssh | 巡检打一行 `systemd 漂移自检 8/8 台 status=ok（合计 302 个文件指纹一致）`；有 `status=bad` 进「异常项」，巡检退出码变 1 |
 | 漂移落盘 | 人跑 `systemd-apply.sh --src <仓库目录> [--apply]` | 手动 | — | 默认 dry-run 只报；`--apply` 才 install，写完一次 `daemon-reload`，**不 enable/restart** |
 

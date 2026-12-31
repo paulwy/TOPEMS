@@ -119,8 +119,8 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /usr/local/bin/systemctl-audit-install.sh	all	b0897317d639fc4846518c9411a1523f745f07fc99a97aaa602714813d7445fe	ops/runner/systemctl-audit-install.sh	0755
 #   /mnt/c 下的 Windows 载荷一律 "-"：drvfs 上 mode 不可靠（实测 8 台里 777/555 混杂），校验只会制造假红。
 # 同一 path 出现多行是允许用法（按台不同源）：drift 的 (host,path) 键以末行为准，例：wsl-watchdog.ps1 六行、
-/usr/local/bin/systemd-drift.sh	all	8052b683be7817fc1d4797fefd99fb399dc8ca94b089d98b6cfb815c6257e975	ops/runner/systemd-drift.sh	0755
-/usr/local/bin/systemd-apply.sh	all	8855e8dc355f2d3db5a414273581dfaf9dbefc61623320db9241c7a4f2941d21	ops/runner/systemd-apply.sh	0755
+/usr/local/bin/systemd-drift.sh	all	cf799c2532446ecc3915639dac2906d0676a6203e0d395585f732c6c55abf113	ops/runner/systemd-drift.sh	0755
+/usr/local/bin/systemd-apply.sh	all	610880e98fc8dcf2e31a31c97a0489feccadab32211d41400aed4189c6c70f17	ops/runner/systemd-apply.sh	0755
 /usr/local/bin/manifest-distribute.sh	all	9fa5f242d3425bcfc6a7bc76de98aba0da7b5bb711a504830dac61458405f6a4	ops/runner/manifest-distribute.sh	0755
 /mnt/c/ProgramData/topems/bin/wsl-keepalive.cmd	all	c65a744ee04b98f3e244dfe6b0c854f16b7cde4bd537cdbe902ed4cc4e58bb74	ops/runner/windows/shared/wsl-keepalive.cmd	-
 /mnt/c/ProgramData/topems/bin/wsl-keepalive-run.cmd	WS01,WS06,WS08,WS10	9ad4ffdf36c6ef413e8856ae7f416727d575fdcb631c759451a029ee7055d431	ops/runner/windows/shared/wsl-keepalive-run.cmd	-
