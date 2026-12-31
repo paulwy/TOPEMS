@@ -1,0 +1,23 @@
+# TOPEMS runner 宿主 sudo 白名单（/etc/sudoers.d/tykj-runner）
+# 2026-12-31 owner 拍板：由「tykj ALL=(ALL) NOPASSWD:ALL」收窄为命令白名单。
+# 依据：8 台宿主机侧 ops 脚本 + .github/workflows（ci/ci-heavy/ai-tests/e2e）sudo 调用点全量清点。
+# 纪律：新增 sudo 调用点必须在同一个 PR 里同步本文件与清单期望 sha，否则巡检 drift 报红。
+# 明确不含（收窄的目的）：bash/sh/python*/su/-i/visudo/mount/dd/chroot/docker 等可任意提权的入口。
+
+# 包管理与 apt 源（workflow: apt-get update/install；ai-tests 的 k6 keyring: gpg / tee）
+Cmnd_Alias TOPEMS_PKG = /usr/bin/apt-get, /usr/bin/apt, /usr/bin/dpkg, /usr/bin/gpg, /usr/bin/tee
+
+# 运维文件落位（manifest-distribute、action-sha-map-refresh、fleet 巡检读 ssh-pw、lane-reconcile rsync）
+Cmnd_Alias TOPEMS_FILES = /usr/bin/cp, /usr/bin/mv, /usr/bin/install, /usr/bin/chmod, /usr/bin/chown, /usr/bin/mkdir, /usr/bin/cat, /usr/bin/tail, /usr/bin/rsync
+
+# 服务控制（lane-reconcile、ws04-drain、pg-tune）
+Cmnd_Alias TOPEMS_SVC = /usr/bin/systemctl, /bin/systemctl
+
+# 受控入口脚本（含 lane-reconcile 的 runner 重装 svc.sh，按 runner 目录通配）
+Cmnd_Alias TOPEMS_SCRIPTS = /usr/local/bin/runner-safe-restart.sh, /usr/local/bin/topems-pool, /usr/local/bin/manifest-distribute.sh, /usr/local/bin/systemd-drift.sh, /usr/local/bin/systemd-apply.sh, /usr/local/bin/ssh-key-baseline.sh, /usr/local/sbin/topems-root-toolchain-guard.sh, /usr/local/sbin/topems-action-sha-map-refresh.sh, /usr/local/sbin/topems-codeload-mirror-deploy.sh, /usr/local/sbin/ws04-drain.sh, /opt/gh/runner-*/svc.sh
+
+tykj ALL=(root) NOPASSWD: TOPEMS_PKG, TOPEMS_FILES, TOPEMS_SVC, TOPEMS_SCRIPTS
+
+# 身份切换不构成提权，按最小面保留（sudo -u tykj / -u postgres 的既有调用）
+tykj ALL=(tykj) NOPASSWD: ALL
+tykj ALL=(postgres) NOPASSWD: /usr/bin/psql
