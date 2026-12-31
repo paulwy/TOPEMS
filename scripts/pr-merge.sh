@@ -80,29 +80,40 @@ else
   BASE_REF=$(gh api "repos/$REPO/pulls/$PR" --jq .base.ref)
 fi
 
-# required context 清单：优先 TOPEMS_REQUIRED_CONTEXTS（逗号分隔），其次读分支保护，
-# 读不到（topmap163 读 legacy protection 会 404）就回落到 ci-fast —— 本仓 required 只有它。
+# 必过集合的平台来源：ruleset（2026-12-30 起 legacy 分支保护已整体移除，
+# `GET /branches/<ref>/protection` 返回 404，只剩 ruleset 一条读法）。
+# 读失败（404/权限/网络/没有该规则集）一律当「没有」——不能让 gh 的错误 JSON 变成 context 名。
+# 这里不用文件后面的 ruleset_fetch：本函数在它定义之前就会被调用（bash 逐行执行函数定义）。
+ruleset_required_contexts() {
+  local rn="${TOPEMS_MAIN_RULESET:-main-protect}"
+  local list id json
+  list=$(gh api "repos/$REPO/rulesets" 2>/dev/null || true)
+  [[ -n "$list" ]] || return 1
+  id=$(jq -r --arg n "$rn" '[.[] | select(.name == $n and .target == "branch")][0].id // ""' <<<"$list" 2>/dev/null || true)
+  [[ -n "$id" && "$id" != "null" ]] || return 1
+  json=$(gh api "repos/$REPO/rulesets/$id" 2>/dev/null || true)
+  [[ -n "$json" ]] || return 1
+  jq -r '.rules[]? | select(.type == "required_status_checks") | .parameters.required_status_checks[]?.context' \
+    <<<"$json" 2>/dev/null | sed '/^[[:space:]]*$/d'
+}
+
+# required context 清单：优先 TOPEMS_REQUIRED_CONTEXTS（逗号分隔，自测与临时排查用），
+# 其次读 ruleset 的 required_status_checks，读不到就回落到下面的本地清单。
 required_contexts() {
   local prot=""
   if [[ -n "${TOPEMS_REQUIRED_CONTEXTS:-}" ]]; then
     printf '%s\n' "$TOPEMS_REQUIRED_CONTEXTS" | tr ',' '\n' | sed '/^[[:space:]]*$/d'
     return 0
   fi
-  if [[ "$REPO" != "fixture" ]]; then
-    # 读失败（404/网络）必须当「没有」，否则 gh 的错误 JSON 会被当成 context 名
-    if ! prot=$(gh api "repos/$REPO/branches/${BASE_REF}/protection/required_status_checks" \
-      --jq '.contexts[]?' 2>/dev/null); then
-      prot=""
-    fi
+  if [[ "$REPO" != "fixture" ]] && command -v jq >/dev/null 2>&1; then
+    prot=$(ruleset_required_contexts || true)
   fi
   if [[ -z "$prot" ]]; then
-    # 回落清单（本地口径）。**与平台实测一致**：平台的必过集合有两处来源，
-    #   · ruleset `main-protect`：`ci-fast`（一条）；
-    #   · legacy branch protection：`ci-fast` + `Heavy Verdict · 长跑汇总`（两条，2026-12-27 实测）。
-    # GitHub 对两处同时生效，effective = 并集 = 本条清单，所以「平台只需要 ci-fast」是误判：
-    # 2026-12-27 #2273 现场，ci-fast 已 success、ruleset 也全过，`PUT /pulls/2273/merge` 仍回
-    # `the base branch policy prohibits the merge`，读 legacy protection 才看到缺 Heavy Verdict。
-    # 结论：别把回落清单按 ruleset 减配——那样脚本会比平台宽，合到一半被服务端拒。
+    # 回落清单：读不到 ruleset（无网/无权限/topmap163 读 rulesets 403 等）时用，**刻意严于平台现值**。
+    # 2026-12-31 实测 ruleset `main-protect`(28758341) 的 required 只有 `ci-fast` 一条；
+    # 但要记住 2026-12-27 #2273 的教训——脚本比平台**宽**时，闸门通过之后仍会被合并 API
+    # 以 `the base branch policy prohibits the merge` 拒掉。所以宁严勿宽：落两条，
+    # 需要按平台现值放行时显式 `TOPEMS_REQUIRED_CONTEXTS=ci-fast`。
     printf '%s\n' "ci-fast" "Heavy Verdict · 长跑汇总"
   else
     printf '%s\n' "$prot"
@@ -404,10 +415,18 @@ if [[ "$SELFTEST" -eq 1 ]]; then
   unset TOPEMS_REQUIRED_CONTEXTS
   st_dflt=$(REPO=fixture required_contexts | paste -sd, -)
   if [[ "$st_dflt" == "ci-fast,Heavy Verdict · 长跑汇总" ]]; then
-    printf '  ✓ %-28s → %s\n' "回落清单（本地严于平台：平台现仅 ci-fast）" "$st_dflt"
+    printf '  ✓ %-28s → %s\n' "回落清单刻意从严（平台现值 1 条）" "$st_dflt"
   else
-    printf '  ✗ %-28s → %s（期望 ci-fast,Heavy Verdict · 长跑汇总）\n' "回落清单（本地严于平台：平台现仅 ci-fast）" "$st_dflt"; ST_FAIL=1
+    printf '  ✗ %-28s → %s（期望 ci-fast,Heavy Verdict · 长跑汇总）\n' "回落清单刻意从严（平台现值 1 条）" "$st_dflt"; ST_FAIL=1
   fi
+  # legacy 保护 2026-12-30 起 404，必过集合只来自 ruleset；回落清单刻意两条，
+  # 因此「全绿但缺 Heavy Verdict」必须判 incomplete（脚本不许比平台宽，#2273）。
+  TOPEMS_REQUIRED_CONTEXTS="ci-fast,Heavy Verdict · 长跑汇总"
+  st_case "全绿但缺 Heavy Verdict" incomplete \
+    '[{"name":"ci-fast","status":"completed","conclusion":"success"},{"name":"E2E","status":"completed","conclusion":"skipped"}]' \
+    "Heavy Verdict · 长跑汇总"
+  st_case "ci-fast 与 Heavy Verdict 齐且绿" green \
+    '[{"name":"ci-fast","status":"completed","conclusion":"success"},{"name":"Heavy Verdict · 长跑汇总","status":"completed","conclusion":"success"}]'
   TOPEMS_REQUIRED_CONTEXTS="ci-fast"
   # 放行门禁的收紧判据（非绿态默认拒绝，本地替代要显式开关 + 满 60 分钟）
   st_gate() {  # st_gate <名称> <期望 pass|deny> <ALLOW_LOCAL> <AGE_MIN> [REQUIRE_CI]
