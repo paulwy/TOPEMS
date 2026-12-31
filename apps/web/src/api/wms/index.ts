@@ -96,6 +96,17 @@ export type {
   SlottingRule,
   SlottingImpactAnalysis,
   SlottingStrategy,
+  SlottingScope,
+  SlottingZoneType,
+  SlottingRuleType,
+  SlottingSuggestionStatus,
+  RunSlottingOptimizationRequest,
+  RunSlottingOptimizationResult,
+  SlottingSuggestionListResponse,
+  ApplySlottingSuggestionResult,
+  RejectSlottingSuggestionResult,
+  CreateSlottingZoneRequest,
+  CreateSlottingRuleRequest,
 } from './slotting';
 
 export type {

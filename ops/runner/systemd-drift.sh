@@ -23,6 +23,7 @@
 #   「哪台在哪、走哪条通道」只认它；找不到时退回脚本内置的老表（100 段）并在 summary 里标注。
 #   这样「换网段」只改一份数据文件，不再像 130 迁移那次一样漏改漂移/分发各一处。
 # 采集 tag：F 指纹 / M 缺文件 / U 存在但读不了（ACL/9p/权限）/ T timer 清单
+#   2026-12-31：T 同时承载「已纳管 unit 的 drop-in 文件清单」，用于发现手加/漏管的 *.d/*.conf
 #   F 行格式：F<TAB>path<TAB>sha256<TAB>mode（mode 取不到时为 "-"）
 # U 计入 missing 计数（状态仍 ok 会掩盖权限故障，故一律按异常处理）
 # 权限失配（mode）单独成行打印为 MODE，但**计入 drift 计数**，不新增第四类，
@@ -140,6 +141,16 @@ while IFS=$'\t' read -r path hosts sha src mode; do
   done
 done < "$MANIFEST"
 
+# 已纳管 unit 名集合（2026-12-31 加）：drop-in 的 EXTRA 只扫这些 unit 的 *.d/*.conf。
+#   为什么不扫全量：lane 单元 actions.runner.*.service.d 下每台约 490 个文件，属 lane 供给面
+#   （由 pool 脚本按 lane 生成），纳入全量扫描会让八台全员误报 EXTRA。只看基线里出现过的 unit，
+#   正好覆盖「手工加了一个 drop-in 但没进清单」这一类漏洞，且不受 lane 数量变化影响。
+U_UNITS=()
+for k in "${!KNOWN[@]}"; do
+  case "$k" in */*) continue ;; esac
+  case "$k" in *.service|*.timer) U_UNITS+=("$k") ;; esac
+done
+
 MY_HOST="$(hostname -s 2>/dev/null || hostname)"
 C_OK=0; C_D=(); C_M=(); C_U=(); C_E=(); C_P=()
 
@@ -189,7 +200,7 @@ report_host() {   # $1=host
   for x in "${C_P[@]:-}"; do [ -n "$x" ] && echo "   MODE    $x  （权限与基线不符）"; done
   for x in "${C_M[@]:-}"; do [ -n "$x" ] && echo "   MISSING $x"; done
   for x in "${C_U[@]:-}"; do [ -n "$x" ] && echo "   UNREAD  $x  （文件在但取不到指纹：ACL/权限/9p？）"; done
-  for x in "${C_E[@]:-}"; do [ -n "$x" ] && echo "   EXTRA   $x  （$SYSD 下有、基线里没有的 timer）"; done
+  for x in "${C_E[@]:-}"; do [ -n "$x" ] && echo "   EXTRA   $x  （$SYSD 下有、基线里没有的 timer / 已纳管 unit 的 drop-in）"; done
   return 0
 }
 
@@ -229,6 +240,8 @@ if [ "$LOCAL" -eq 1 ]; then
       if [ -n "${s:-}" ]; then printf 'F\t%s\t%s\t%s\n' "$p" "$s" "${m:--}"; else printf 'U\t%s\t-\t-\n' "$p"; fi
     done
     ( cd "$SYSD" && ls -1 *.timer 2>/dev/null ) | grep -v '@' | sed 's/^/T\t/'
+    # 已纳管 unit 的 drop-in：未进清单的一律算 EXTRA（2026-12-31 加）
+    ( cd "$SYSD" && for u in "${U_UNITS[@]}"; do ls -1 "$u.d"/*.conf 2>/dev/null; done ) | sed 's/^/T\t/'
   )
   # 必须用 herestring 而不是管道：管道会让 compare_host 跑在子 shell，C_OK/C_D 赋值丢失
   compare_host "$MY_HOST" <<< "$loc_out"
@@ -300,7 +313,7 @@ for entry in "${HOSTS[@]}"; do
 
   rscript=$(
     echo 'for p in '"${paths[*]}"'; do case "$p" in /*) a="$p" ;; *) a="'$SYSD'/$p" ;; esac; if [ ! -f "$a" ]; then if [ "${a#/mnt/}" != "$a" ] && ! ls -1 "$(dirname "$a")" >/dev/null 2>&1; then printf "U\t%s\t-\t-\n" "$p"; else printf "M\t%s\t-\t-\n" "$p"; fi; continue; fi; s=$(sha256sum "$a" 2>/dev/null | cut -d" " -f1); m=$(stat -c %a "$a" 2>/dev/null); if [ -n "$s" ]; then printf "F\t%s\t%s\t%s\n" "$p" "$s" "${m:--}"; else printf "U\t%s\t-\t-\n" "$p"; fi; done'
-    echo 'cd '$SYSD' || { echo ERR-CDDIR; exit 3; }; ls -1 *.timer 2>/dev/null | grep -v "@" | sed "s/^/T\t/"'
+    echo 'cd '$SYSD' || { echo ERR-CDDIR; exit 3; }; ls -1 *.timer 2>/dev/null | grep -v "@" | sed "s/^/T\t/"; for u in '"${U_UNITS[*]}"'; do ls -1 "$u.d"/*.conf 2>/dev/null; done | sed "s/^/T\t/"'
   )
   out=$(printf '%s\n' "$rscript" | run_host "$kind" "$tgt" "$distro" "$h"); rc=$?
   if [ "$rc" -ne 0 ] || [ -z "$out" ]; then UNREACH+=("$h"); continue; fi

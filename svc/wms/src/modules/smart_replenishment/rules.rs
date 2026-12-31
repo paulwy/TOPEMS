@@ -301,7 +301,7 @@ pub struct RuleListQuery {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/smart-replenishment/rules",
+    path = "/api/wms/smart-replenishment/rules",
     tag = "smart_replenishment",
     operation_id = "list_rules",
     responses(
@@ -423,7 +423,7 @@ pub async fn list_rules(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:write"])),
-    path = "/smart-replenishment/rules",
+    path = "/api/wms/smart-replenishment/rules",
     tag = "smart_replenishment",
     operation_id = "create_rule",
     responses(
@@ -606,7 +606,7 @@ pub async fn create_rule(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/smart-replenishment/rules/{id}",
+    path = "/api/wms/smart-replenishment/rules/{id}",
     tag = "smart_replenishment",
     operation_id = "get_rule",
     responses(
@@ -663,7 +663,7 @@ pub async fn get_rule(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["wms:update"])),
-    path = "/smart-replenishment/rules/{id}",
+    path = "/api/wms/smart-replenishment/rules/{id}",
     tag = "smart_replenishment",
     operation_id = "update_rule",
     responses(
@@ -816,7 +816,7 @@ pub async fn update_rule(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["wms:delete"])),
-    path = "/smart-replenishment/rules/{id}",
+    path = "/api/wms/smart-replenishment/rules/{id}",
     tag = "smart_replenishment",
     operation_id = "delete_rule",
     responses(

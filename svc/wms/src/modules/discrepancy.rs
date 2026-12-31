@@ -102,7 +102,7 @@ where
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:discrepancy:read"])),
-    path = "/discrepancies",
+    path = "/api/wms/discrepancies",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -345,7 +345,7 @@ async fn fetch_stock_take_org(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:discrepancy:read"])),
-    path = "/discrepancies",
+    path = "/api/wms/discrepancies",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -597,7 +597,7 @@ pub async fn create_discrepancy(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:discrepancy:create"])),
-    path = "/discrepancies/{id}/approve",
+    path = "/api/wms/discrepancies/{id}/approve",
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -736,7 +736,7 @@ pub async fn approve_discrepancy(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:discrepancy:create"])),
-    path = "/discrepancies/{id}/adjust",
+    path = "/api/wms/discrepancies/{id}/adjust",
     params(
 ("id" = String, Path, description = "id")
     ),
@@ -1085,7 +1085,7 @@ pub async fn adjust_inventory(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:discrepancy:create"])),
-    path = "/discrepancies/process-stock-take/{stock_take_id}",
+    path = "/api/wms/discrepancies/process-stock-take/{stock_take_id}",
     params(
 ("stock_take_id" = String, Path, description = "stock_take_id")
     ),
