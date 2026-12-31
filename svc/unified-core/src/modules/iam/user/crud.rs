@@ -283,12 +283,14 @@ async fn bind_default_employee_role(
         FROM public.core_roles r
         WHERE r.name = 'employee'
           AND r.deleted_at IS NULL
-          AND COALESCE(r.tenant_id, '00000000-0000-0000-0000-000000000000'::uuid)
-              = '00000000-0000-0000-0000-000000000000'::uuid
+          AND COALESCE(r.tenant_id, $2::uuid) = $2::uuid
         ON CONFLICT (user_id, role_id) DO NOTHING
         "#,
     )
     .bind(user_id)
+    // 平台作用域租户（全零哨兵）用 shared-auth 的显式常量绑定，不写裸零 UUID 字面量
+    // ——零租户扫描门禁要求平台语料显式引用 PLATFORM_TENANT_ID 并注明理由。
+    .bind(topems_shared_auth::middleware::tenant_scope::PLATFORM_TENANT_ID)
     .execute(executor)
     .await?;
     Ok(())
