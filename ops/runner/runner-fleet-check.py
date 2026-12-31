@@ -201,6 +201,56 @@ SCCACHE_HIT_ACCEPTED = {
 # 故只有「命中率 <95% 且 缓存占用 >= SCCACHE_HIT_EXPAND_MIN_PCT」才判扩容，否则按观察项记账。
 SCCACHE_HIT_EXPAND_MIN_PCT = 90.0
 
+# 2026-12-31 修法 C（owner 拍板）：状态文件从粘滞的 /var/tmp 挪到 /var/lib/topems。
+# 原因：/var/tmp 是 1777 世界可写+粘滞目录，内核 fs.protected_regular=2 会拒绝
+# 「非属主 + O_CREAT|O_TRUNC」打开已有文件（Python 的 open(...,"w") 恰是这两个 flag），
+# 且 mode 2 连 root 也拦 —— 于是文件属主是谁，另一端就永远写不进去：
+# 实测 root 用 os.open(..., O_WRONLY) 能开、用 "w" 必 EACCES；属主是 tykj 时巡检（root）每轮必败，
+# 连续 3 轮判据因此静默失效（连续计数冻结、窗口基线不再推进）。
+# /var/lib/topems 是 root:root 0755 非粘滞目录，不受该开关约束
+# （参照 systemd-drift.state 长期可写）。
+SCCACHE_HIT_STATE = "/var/lib/topems/fleet-sccache-hit.json"
+SCCACHE_HIT_STATE_LEGACY = "/var/tmp/.fleet-sccache-hit.json"
+# 基线陈旧阈值：超过该小时数未回写，说明中间有写失败/采集断档，本轮按「窗口首轮」重建，
+# 否则会把断档期间累积的窗口 Δ 当成一轮（修法 C 第三项）。
+SCCACHE_HIT_STATE_STALE_H = 2
+
+
+def _write_hit_state(path, obj):
+    """原子写 sccache 命中率状态文件（2026-12-31 修法 C）。
+
+    不再用 open(path, "w") 直接覆写：O_CREAT|O_TRUNC 在粘滞目录上会被 fs.protected_regular
+    拒；改为「同目录新建临时文件（新建不受该规则限制）+ os.replace」原子替换，顺带避免半截 JSON。
+    落权 0664 root:tykj，这样即便将来巡检改成以 tykj 身份跑，也不会再因属主互斥写不进去。
+    """
+    import tempfile
+    _d = os.path.dirname(path) or "/var/lib/topems"
+    try:
+        os.makedirs(_d, exist_ok=True)
+    except OSError:
+        pass
+    _fd, _tmp = tempfile.mkstemp(prefix=".fleet-sccache-hit.", suffix=".tmp", dir=_d)
+    try:
+        with os.fdopen(_fd, "w") as _fh:
+            json.dump(obj, _fh)
+            _fh.flush()
+            os.fsync(_fh.fileno())
+        os.chmod(_tmp, 0o664)
+        try:
+            if os.geteuid() == 0:
+                import grp
+                os.chown(_tmp, 0, grp.getgrnam("tykj").gr_gid)
+        except Exception:
+            pass
+        os.replace(_tmp, path)
+    except Exception:
+        try:
+            os.unlink(_tmp)
+        except OSError:
+            pass
+        raise
+
+
 # 2026-12-31 口径修正（130 段）：ReceivedDiscardedPackets 是 RX 缓冲/驱动侧丢包，与线缆劣化无关。
 # WS04 实测：248444 丢弃 / 191941285 单播收包 = 0.13%，错包 26 小时仅 4 个，
 # e1dexpress 24 小时零事件（无 Id27 断链、无 Id33 回落），全天呈「窗口突发」而非持续劣化。
@@ -983,11 +1033,30 @@ def main():
 
     # sccache 命中率（2026-12-29 拍板）：<95% 连续 3 轮 -> 建议扩该台上限（只升不降）
     if sch:
-        _hit_p = "/var/tmp/.fleet-sccache-hit.json"
-        try:
-            _hit_raw = json.load(open(_hit_p))
-        except Exception:
-            _hit_raw = {}
+        # 2026-12-31 修法 C：主路径 /var/lib/topems（非粘滞，绕开 fs.protected_regular），
+        # 旧路径 /var/tmp 只作只读回退（迁移期读一次，不再回写）。
+        _hit_p = SCCACHE_HIT_STATE
+        _hit_raw = {}
+        _hit_src = None
+        for _cand in (SCCACHE_HIT_STATE, SCCACHE_HIT_STATE_LEGACY):
+            try:
+                with open(_cand) as _fh:
+                    _hit_raw = json.load(_fh)
+                _hit_src = _cand
+                break
+            except Exception:
+                continue
+        # 基线可用性：读到的仍是旧路径、或 updated_at 超过阈值 -> 本轮按「窗口首轮」重建，
+        # 不把断档期间累积的长窗口 Δ 当成一轮（否则修完首轮会给出假的高/低命中）。
+        _hit_baseline_ok = False
+        if _hit_src == SCCACHE_HIT_STATE:
+            try:
+                _bt = datetime.datetime.strptime(_hit_raw.get("updated_at", ""),
+                                                 "%Y-%m-%dT%H:%M:%S")
+                _age_h = (datetime.datetime.now() - _bt).total_seconds() / 3600.0
+                _hit_baseline_ok = _age_h <= SCCACHE_HIT_STATE_STALE_H
+            except Exception:
+                _hit_baseline_ok = False
         # 2026-12-31：状态文件改存 {"count","hits","misses","rate"} 字典（窗口判据要基线计数）。
         # 兼容旧格式：纯 int 只当连续计数读，hits/misses 缺省 -> 本轮按「窗口首轮」处理。
         _hit_state = {}
@@ -998,6 +1067,11 @@ def main():
                 _hit_state[_k] = dict(_kv)
             elif isinstance(_kv, int):
                 _hit_state[_k] = {"count": _kv}
+        if not _hit_baseline_ok:
+            _hit_state = {}
+            notes.append("sccache 命中率状态基线不可用（%s 缺失/仅旧路径/时间戳超 %d 小时）："
+                         "本轮按「窗口首轮」重建基线，不判连续轮次"
+                         % (SCCACHE_HIT_STATE, SCCACHE_HIT_STATE_STALE_H))
         _hit_now = []
         def _use_pct(hname):
             """该台 sccache 缓存占用相对上限的百分比；无采样返回 None（2026-12-31 新增）。"""
@@ -1086,12 +1160,11 @@ def main():
             del _hit_state[_k]
         _hit_state["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
         try:
-            with open(_hit_p, "w") as _fh:
-                json.dump(_hit_state, _fh)
+            _write_hit_state(_hit_p, _hit_state)
         except Exception as _we:
-            # 2026-12-31：原来是静默 pass —— 状态文件属主不是 tykj 时（实测 root:root 644）
-            # 每轮都写失败，连续轮次永远停在旧值，3 轮判据形同失效；改成让漂移可见。
-            # （WS04 宿主侧已 chown tykj:tykj，属宿主侧口径、不进清单。）
+            # 2026-12-31：原来是静默 pass —— 写失败会让连续轮次永远停在旧值，3 轮判据形同失效。
+            # 修法 C 已把路径挪到非粘滞的 /var/lib/topems 并改原子写；若仍失败就是真问题
+            # （宿主侧目录权限被改、磁盘满、SELinux/AppArmor 拦），必须让漂移可见。
             notes.append("sccache 命中率状态文件写入失败（%s）：%s —— 连续轮次判据本轮不生效"
                          % (_hit_p, _we))
         if _hit_now:
