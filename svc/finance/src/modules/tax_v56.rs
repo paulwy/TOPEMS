@@ -2054,6 +2054,7 @@ pub struct ComplianceQueryParams {
     security(("BearerAuth" = ["finance:tax:create"])),
     path = "/api/finance/finance-v56/tax/plan",
     tag = "Auto-Backfill",
+    request_body = CreatePlanRequest,
     responses((status = 200, description = "post /api/finance/finance-v56/tax/plan"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn create_plan_handler(
