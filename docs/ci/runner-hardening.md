@@ -657,6 +657,13 @@ Caused by: Text file busy (os error 26)
 - 观测配套：巡检新增 `SDC`（监听 pid/归属 cgroup/存活时长）、`THRW`（每 lane `Δnr_throttled`/`Δthrottled_usec`）、`QDUPA`（CPUQuota 双份定义体检）；并且**等待型告警前先排除「server 在别处代执行」**——这类 lane 是真在编译，不是卡在网络/DB/锁。判据口诀：某条 lane 常驻贴配额 + 其余 lane 恒 0.00 核 = 查 server 归属，不要按「重启 runner」处理。
 - 仍未取到：server 为何约每 19 分钟换一任。已排除 OOM（`memory.events` 全 0）、runner 重启（六条 lane `NRestarts=0`）；本 PR 上线后才第一次有错误日志可查，属「有了证据再定」的未决项。
 
+**坑 F 续｜接管的第一版输给了抢绑竞态：一对「重试 + 客户端降级」把换任从打挂 job 降成变慢。** 2026-01-01 05:18 首次在 WS09 实战接管，暴露两个真问题。
+
+- 竞态：`kill -TERM` 之后端口一空，**客户端会立刻自己 fork 一个 server 去绑 4226**（它检测到连接被对端关闭就走「自己起一个」这条路）。第一版只 `start-server` 一次，实测 05:18:25 与 05:23:51 两轮接管全部吃到 `sccache: error: Address in use (os error 98)`：杀完抢到端口的是 lane（先 `ws09-05`、后 `ws09-01`），于是下一轮再杀 —— 维持 2 分钟一次的「杀-抢-杀」，每次换任都清零缓存统计、退一批在飞编译，**比寄生更糟**。修法：`start-server` 改成 20 次 × 0.5s 的短间隔重试（覆盖客户端那几次抢绑，通常 1~3 次内落到本单元），并把拉起结果按归属记日志（`server 已由本单元拉起` / `拉起后端口仍被 <cgroup> 持有`）。
+- 在飞编译：server 被 TERM 时，正在等响应的客户端默认是**硬失败**（cargo 报错 → job 红）。sccache 0.21 有 `SCCACHE_IGNORE_SERVER_IO_ERROR`（已在 `sccache.real` 里确认该符号存在），打开后客户端遇到 server IO 错误改为本地编译 —— 只是这一轮不命中缓存。修法：wrapper 增 `export SCCACHE_IGNORE_SERVER_IO_ERROR=1`，并把该串补进 `is_wrapped` 判据（判据不升级等于没改，同 12-27/12-28/12-29/ERROR_LOG 四次教训）。
+- 口径：这两条只改「换任的代价」，不改拓扑本身 —— server 仍然必须由 `sccache-guard.service` 持有，归属断言与 2 分钟限频都不动。
+- 现场止损记录（2026-01-01 05:18–05:23）：接管前 WS09 的 server 在 `ws09-05`（存活 1704s、20 个 established 连接）；第一版接管后连试两次都被 lane 抢回，为避免持续抖动先停 `sccache-guard.timer`，等本续修上线后再恢复 —— 恢复前的 WS09 仍是「server 寄生、行为等同旧版」，不是「已修好」。
+
 
 ## 九、验收
 
