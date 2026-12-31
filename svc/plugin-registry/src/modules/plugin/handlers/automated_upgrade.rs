@@ -110,6 +110,7 @@ pub async fn get_upgrade_schedule(
 /// Configure upgrade schedule
 #[utoipa::path(
     put,
+    request_body = UpgradeScheduleRequest,
     security(("BearerAuth" = ["plugin-registry:plugin:write"])),
     path = "/api/plugin/plugins/{plugin_code}/upgrade-schedule",
     params(
@@ -163,6 +164,7 @@ pub async fn get_upgrade_queue(
 /// Add to upgrade queue
 #[utoipa::path(
     post,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     security(("BearerAuth" = ["plugin-registry:plugin:write"])),
     path = "/api/plugin/upgrade/queue",
     responses(
@@ -217,6 +219,7 @@ pub async fn cancel_upgrade_queue_item(
 /// Batch upgrade
 #[utoipa::path(
     post,
+    request_body = BatchUpgradeRequest,
     security(("BearerAuth" = ["plugin-registry:plugin:write"])),
     path = "/api/plugin/upgrade/batch",
     responses(
