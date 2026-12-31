@@ -29,10 +29,17 @@ name: CI Heavy
 #
 # 刻意**未迁**的两个：
 #   · frontend-gate（50min，io）在 ci-fast 的 needs 里。迁走会让 GitHub 层
-#     的必过集合实质变小（required 只有 ci-fast），而补偿机制（Heavy Verdict 进
-#     required_contexts）只在本地 pr-merge.sh 生效，网页 Merge 按钮会绕过。
+#     的必过集合实质变小（ci-fast 汇总不到 frontend-gate 的 lint/令牌/契约门禁）。补偿机制是
+#     `Heavy Verdict · 长跑汇总` 进 ruleset required（2026-12-31 已设回，网页 Merge 按钮同样被拦）。
 #   · desktop-build（60min）跑在 hosted matrix（ubuntu/windows/macos），
 #     被取消的代价只是重跑，且 macOS 分钟数计费，不宜改成「不取消」。
+#
+# [2026-12-31] 长跑触发面再加一层：`classify-pr-scripts.sh` 新增 `META_ALLOW`（门禁**元工具**，
+#   目前只收 `scripts/ci/check-merge-protection.mjs`——合并保护审计器，三门都不执行它）。
+#   只改这类文件 + 运维 .sh 时 `gate_scripts` 降级为 false，spec / runtime SQL / migration 不排；
+#   准入三条由分类器 `--selftest` 机器校验（不被任何 workflow 引用、已在 Gate ST 注册自证、自证离线可跑）。
+#   起因：#2638 只改审计器注释，却白排三门 45~75 分钟。`gate_scripts` 的整目录口径不动——
+#   `check-workflow-filter-parity.py` 第二条判据要求 `scripts/ci/**` 必须整目录存在，拆细即漏检。
 #
 # 判据：scripts/ci/check-concurrency-policy.py
 #   R2 本 workflow 必须 cancel-in-progress: false 且 group 按 ref / head_ref 区分
@@ -253,6 +260,9 @@ jobs:
               - 'rust-toolchain'
               - 'rust-toolchain.toml'
               - '.cargo/**'
+              - 'rustfmt.toml'
+              - '.rustfmt.toml'
+              - 'clippy.toml'
             frontend:
               - 'apps/web/**'
               - 'apps/desktop/**'
@@ -504,7 +514,7 @@ jobs:
             if [[ "$verdict" == "light" ]]; then
               gate_val=false
               echo "scripts_light=true" >> "$GITHUB_OUTPUT"
-              echo "::notice::只改运维脚本（OPS_ALLOW 白名单）：gate_scripts 降级，spec / runtime SQL / migration 不排"
+              echo "::notice::只改白名单条目（OPS_ALLOW 运维 .sh / META_ALLOW 门禁元工具）：gate_scripts 降级，spec / runtime SQL / migration 不排"
             else
               echo "scripts_light=false" >> "$GITHUB_OUTPUT"
             fi

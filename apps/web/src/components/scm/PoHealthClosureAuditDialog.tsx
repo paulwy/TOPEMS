@@ -27,6 +27,7 @@ import { poHealthClosureAuditApi } from '@/api/scm/poHealthClosureAudit';
 import type { AuditBoard, AuditRow, AuditVerdict } from '@/api/scm/poHealthClosureAudit';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { lineClampSx } from '../sharedSx';
 
 interface PoHealthClosureAuditDialogProps {
   open: boolean;
@@ -356,12 +357,7 @@ export default function PoHealthClosureAuditDialog({
                         <Typography
                           variant='caption'
                           title={r.hint}
-                          sx={{
-                            display: '-webkit-box',
-                            WebkitLineClamp: 2,
-                            WebkitBoxOrient: 'vertical',
-                            overflow: 'hidden',
-                          }}
+                          sx={lineClampSx(2)}
                         >
                           {r.hint}
                         </Typography>

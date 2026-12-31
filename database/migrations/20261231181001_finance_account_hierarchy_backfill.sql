@@ -1,4 +1,4 @@
--- 20261229104405: 回填 finance.core_finance_accounts 科目层级（parent_id / parent_code / level）
+-- 20261231181001: 回填 finance.core_finance_accounts 科目层级（parent_id / parent_code / level）
 --
 -- 背景：
 --   历史账套科目经 POST /api/finance/accounts 批量导入时，父科目尚未创建（创建顺序与 code
@@ -32,8 +32,8 @@
 -- 幂等：备份表 IF NOT EXISTS 只建一次；步骤 1 第二次无 parent_id IS NULL 可挂；步骤 2 因
 --   IS DISTINCT FROM 过滤，第二次 0 行更新。可安全重放。
 --
--- 回滚：database/rollback/20261229104405_finance_account_hierarchy_backfill.rollback.sql
---   从 archive.finance_account_hierarchy_backfill_20261229104405 按 id 精确恢复旧
+-- 回滚：database/rollback/20261231181001_finance_account_hierarchy_backfill.rollback.sql
+--   从 archive.finance_account_hierarchy_backfill_20261231181001 按 id 精确恢复旧
 --   parent_id/parent_code/level（含迁移前已有 parent_id 的行）；备份表保留供审计，不自动 DROP。
 --
 -- 影响面：科目为低频配置表；步骤 1 预计更新“有前缀父的明细科目”（典型账套为 7/9 位科目），
@@ -51,7 +51,7 @@ SET LOCAL app.rls_system = 'on';
 
 CREATE SCHEMA IF NOT EXISTS archive;
 
-CREATE TABLE IF NOT EXISTS archive.finance_account_hierarchy_backfill_20261229104405 AS
+CREATE TABLE IF NOT EXISTS archive.finance_account_hierarchy_backfill_20261231181001 AS
 SELECT
     a.id          AS account_id,
     a.tenant_id   AS tenant_id,
@@ -69,7 +69,7 @@ WHERE a.deleted_at IS NULL;
 -- destructive-ticket: FINANCE-ACCT-HIER-20261229
 -- destructive-expires: 2027-06-20
 -- destructive-max-rows: 10000
--- destructive-backup: archive.finance_account_hierarchy_backfill_20261229104405（同事务先全量快照未软删科目的旧 parent_id/parent_code/level）
+-- destructive-backup: archive.finance_account_hierarchy_backfill_20261231181001（同事务先全量快照未软删科目的旧 parent_id/parent_code/level）
 UPDATE finance.core_finance_accounts
    SET parent_id = b.parent_id,
        parent_code = b.parent_code,
@@ -155,7 +155,7 @@ SELECT d.old_level,
 -- destructive-ticket: FINANCE-ACCT-HIER-20261229
 -- destructive-expires: 2027-06-20
 -- destructive-max-rows: 10000
--- destructive-backup: archive.finance_account_hierarchy_backfill_20261229104405（同事务先全量快照未软删科目的旧 level）
+-- destructive-backup: archive.finance_account_hierarchy_backfill_20261231181001（同事务先全量快照未软删科目的旧 level）
 UPDATE finance.core_finance_accounts
    SET level = t.calc_level,
        updated_at = now()

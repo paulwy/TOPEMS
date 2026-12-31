@@ -824,6 +824,43 @@ FMEA / 问题 / 审计计划详情页，需在这些页面实测复核。至此�
 → 2 条双向报错，还原后 0 且 `git status` 只余本轮 6 个文件）· `semanticSurfacesStatusTokens` 档位遍历
 扩到七档 · eslint 0 error / 92 warning · tsc rc=0 · vitest 4 分片 204+204+203+203 = 814 文件全过。
 
+**第 47 轮（多行截断的最后一公里 + 防回流门禁）**：第 43 轮把 12 处 `-webkit-box` 截断收进 `lineClampSx`
+时留了尾巴 —— 剩下 **15 处**同款手写还散在 15 个文件里，且其中一处（`ModuleCard` 的卡片描述）显式取
+`lineHeight: 1.5`，而当时的配方把行高写死成 `compact`，用上去会把卡片压扁。于是这一轮不是「再多改几处」，
+而是先补配方的两个缺口、再把剩下的都收进去：
+
+```ts
+// sharedSx.ts（第 47 轮）
+const lineClampBase = (lines: number, lineHeight = LINE_HEIGHT.compact) => ({ /* 五属性 */ });
+export const lineClampSx    = (lines: number, lineHeight?: number): SxProps<Theme> => lineClampBase(lines, lineHeight);
+export const lineClampStyle = (lines: number, lineHeight?: number): CSSProperties  => lineClampBase(lines, lineHeight);
+```
+
+1. **两个缺口**：`lineHeight` 变可选第二参（默认仍 `compact`，不为统一而改 `ModuleCard` 的 1.5）；
+   新增 `lineClampStyle` —— `NotificationItem` / `ProjectTemplateCard` 两处是原生 `<p style={...}>`，
+   `sx` 走不进去。两个入口共用同一份 `lineClampBase`，测试用 `toEqual` 逐项比对，防「sx 版改了 style 版漏改」。
+2. **15 处改成配方调用**（15 文件、各 1 处），顺手统一剔除 `textOverflow: 'ellipsis'` —— 它对
+   `-webkit-box` 无效，写在里面只是个不起作用的安慰剂，留着会让人以为截断失败是它没生效。
+3. **新门禁 `manual-line-clamp`**：业务侧再写 `WebkitLineClamp: <数字>` 判红。配方内部写的是
+   `WebkitLineClamp: lines`（变量），不含数字、自然放行 —— 所以这条**不能**走 `allowedFiles`：
+   那是个全局 `Set`，加进去会连其它所有规则一起放开 `sharedSx.ts`。只管 TS/TSX：CSS Modules 里的
+   `-webkit-line-clamp` 是浏览器原生声明、TS 配方喂不进去，那一面只能要求「五属性写全」。
+
+**观感影响（本轮有意接受）**：15 处里 14 处原本没有显式行高，改后统一落到 `compact` 1.4。
+按原变体分三类：`caption`（MUI 默认 1.66）7 处明显变紧 −0.26，12px 下约 3.1px/行；
+`body2`（1.43）6 处几乎不动（−0.03）；原生 `<p>` 继承 1.5 的 2 处变紧 0.1，14px 下 1.4px/行。
+`lineClampSx` 的定位就是「两行截断固定行距」，第 43 轮已经把同批 12 处按这个口径定过。
+
+**CSS 侧同族对齐**：`NotificationCenter.module.css` 的 `.il15`（通知列表的描述块）原本
+`line-height: var(--leading-normal)`（1.5），而本轮 `NotificationItem.tsx` 里同类描述已经是 1.4 ——
+同一个列表不能一段 1.5、一段 1.4，因此改成 `var(--leading-compact)`。这正是第 46 轮补
+`--leading-compact` 别名时说的「补的是契约」第一次被真实用上。
+
+验证：`--gate` 偏差 0（2802 文件）· `--selftest` PASS（新增手写 `WebkitLineClamp` 命中、
+配方调用放过、CSS 原生声明放过、变量行数放过四组 fixture）· 门禁首次全仓跑就抓到一处漏网的
+`-webkit-line-clamp`（即上面那处 CSS，已对齐）· eslint 0 error / 92 warning（与基线同数）·
+tsc rc=0 · vitest 4 分片 814 文件全过 + `sharedSxRecipes` 新增 2 条断言（7 tests）。
+
 ### 无单位属性不带 px（迁移产物的单位错）
 
 `.module.css` 里有一批 `/* … inline-style migration (auto) */` 的产物 —— 迁移脚本把 React 的无单位数值
