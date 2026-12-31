@@ -22,6 +22,69 @@ export interface SuggestionListResponse {
   page_size: number;
 }
 
+/** 与后端 rule_type 白名单对齐（reorder_point / safety_stock / eoq / periodic / custom） */
+export type ReplenishmentRuleType =
+  'reorder_point' | 'safety_stock' | 'eoq' | 'periodic' | 'custom';
+
+/** 与 GET /smart-replenishment/rules 的真实响应字段对齐：后端名字字段是 rule_name，没有 material_id/eoq 之类的推算字段 */
+export interface ReplenishmentRule {
+  id: string;
+  rule_name: string;
+  rule_type: ReplenishmentRuleType;
+  warehouse_id?: string | null;
+  warehouse_name?: string | null;
+  material_category?: string | null;
+  material_code?: string | null;
+  safety_stock?: number | null;
+  reorder_point?: number | null;
+  max_stock?: number | null;
+  safety_factor?: number | null;
+  lead_time_days?: number | null;
+  consumption_days?: number | null;
+  enabled: boolean;
+  priority_order: number;
+  remarks?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** 与后端 GET /smart-replenishment/rules 对齐：列表字段名为 rules */
+export interface RuleListResponse {
+  rules: ReplenishmentRule[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+/** 后端 CreateReplenishmentRuleRequest：必填 name（rule_name 的别名），PUT 允许传 null 表示清空该列 */
+export interface CreateReplenishmentRuleRequest {
+  name: string;
+  rule_type?: ReplenishmentRuleType;
+  warehouse_id?: string | null;
+  warehouse_name?: string | null;
+  material_category?: string | null;
+  material_code?: string | null;
+  safety_stock?: number | null;
+  reorder_point?: number | null;
+  max_stock?: number | null;
+  safety_factor?: number | null;
+  lead_time_days?: number | null;
+  consumption_days?: number | null;
+  enabled?: boolean;
+  priority_order?: number;
+  remarks?: string | null;
+}
+
+export type UpdateReplenishmentRuleRequest = Partial<
+  Omit<CreateReplenishmentRuleRequest, 'name'> & { name: string }
+>;
+
+/** 后端 POST /suggestions/{id}：采纳建议时回填确认数量与备注 */
+export interface ConfirmSuggestionRequest {
+  confirmed_quantity?: number;
+  notes?: string;
+}
+
 export const smartReplenishmentApi = {
   listSuggestions: async (
     params?: AlertPaginationParams & { priority?: string; status?: string }
@@ -116,6 +179,45 @@ export const smartReplenishmentApi = {
     data: CalculateSafetyStockRequest
   ): Promise<ApiResponse<SafetyStockCalculationResult>> => {
     return apiClient.wms.post('/smart-replenishment/safety-stock/calculate', data);
+  },
+
+  /** 采纳建议：POST /smart-replenishment/suggestions/{id} */
+  confirmSuggestion: async (
+    id: string,
+    data?: ConfirmSuggestionRequest
+  ): Promise<ApiResponse<ReplenishmentSuggestion>> => {
+    return apiClient.wms.post(`/smart-replenishment/suggestions/${id}`, data ?? {});
+  },
+
+  listRules: async (params?: {
+    page?: number;
+    page_size?: number;
+    rule_type?: ReplenishmentRuleType;
+    enabled?: boolean;
+    warehouse_id?: string;
+  }): Promise<ApiResponse<RuleListResponse>> => {
+    return apiClient.wms.get('/smart-replenishment/rules', { params });
+  },
+
+  createRule: async (
+    data: CreateReplenishmentRuleRequest
+  ): Promise<ApiResponse<ReplenishmentRule>> => {
+    return apiClient.wms.post('/smart-replenishment/rules', data);
+  },
+
+  getRule: async (id: string): Promise<ApiResponse<ReplenishmentRule>> => {
+    return apiClient.wms.get(`/smart-replenishment/rules/${id}`);
+  },
+
+  updateRule: async (
+    id: string,
+    data: UpdateReplenishmentRuleRequest
+  ): Promise<ApiResponse<ReplenishmentRule>> => {
+    return apiClient.wms.put(`/smart-replenishment/rules/${id}`, data);
+  },
+
+  deleteRule: async (id: string): Promise<ApiResponse<string>> => {
+    return apiClient.wms.delete(`/smart-replenishment/rules/${id}`);
   },
 };
 

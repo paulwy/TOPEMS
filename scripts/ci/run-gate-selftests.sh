@@ -230,6 +230,10 @@ run "i18n 引用键逐条存在性" node scripts/ci/check-i18n-referenced-keys.m
 # 占位提示尺子：判据错了只会「一处都不报」，所以四种夹具态（干净/中文占位/键形态占位/
 # 测试·故事·语言包·领域枚举不判）必须自证。
 run "用户可见占位提示" node scripts/ci/check-ui-placeholder-prompts.mjs --selftest
+
+# 重复端点尺子：判据错了只会「一条都不缺」地放行，所以四个夹具态（跨模块重复 /
+# 各管各的 / 同文件多次 / 动态段归一）必须自证。
+run "前端 API 端点重复绑定尺子" node scripts/ci/check-duplicate-api-endpoints.mjs --selftest
 # 行尾门禁：--staged 必须按索引 blob 判定（autocrlf 下「索引 LF / 工作区 CRLF」不得误判），
 # 策略与 .gitattributes 必须一致。两条都是「静默放行」高发点，夹具进 CI 才作数。
 run "行尾策略与索引语义（索引/工作区分开判）" node scripts/ci/check-eol.mjs --selftest
