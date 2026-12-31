@@ -152,8 +152,13 @@ impl FinanceService {
 
         for i in 0..months {
             let month_offset = months - i - 1;
+            // 段末 = 该月最后一天 23:59:59.999999。必须精确到「月末最后一刻」：
+            // 早先写成 `... - INTERVAL '1 day'` 得到的是月末当天 00:00，于是
+            // `created_at <= 段末` 会把「月末最后一天 00:00 之后创建」的行排除在本段外
+            // —— 日历走到月末最后一天时，当月的行全部漏计，趋势段恒为 0。
+            // 该边界由 `aging_trend_two_months_buckets_by_created_at` 覆盖（月末跑必红）。
             let month_end = format!(
-                "DATE_TRUNC('month', CURRENT_DATE - INTERVAL '{} month') + INTERVAL '1 month' - INTERVAL '1 day'",
+                "DATE_TRUNC('month', CURRENT_DATE - INTERVAL '{} month') + INTERVAL '1 month' - INTERVAL '1 microsecond'",
                 month_offset
             );
             let month_label = format!("{}月前", month_offset);
