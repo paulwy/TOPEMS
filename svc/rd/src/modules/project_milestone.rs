@@ -32,6 +32,7 @@ pub fn create_routes() -> Router<super::ApiState> {
     post,
     security(("BearerAuth" = ["rd:write"])),
     path = "/milestones",
+    request_body = CreateMilestoneRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -232,6 +233,7 @@ pub async fn get_project_milestones(
     put,
     security(("BearerAuth" = ["rd:write"])),
     path = "/milestones/{id}",
+    request_body = UpdateMilestoneRequest,
     params(
 ("id" = String, Path, description = "id")
     ),

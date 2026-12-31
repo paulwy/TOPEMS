@@ -1467,6 +1467,7 @@ pub struct ApprovalActionRequest {
     post,
     security(("BearerAuth" = ["srm:supplier:write"])),
     path = "/suppliers/{id}/approval/start",
+    request_body = StartApprovalRequest,
     params(
 ("id" = String, Path, description = "id")
     ),

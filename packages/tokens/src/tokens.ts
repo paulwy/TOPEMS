@@ -647,6 +647,9 @@ export const designTokens = {
       normal: LINE_HEIGHT.normal,
       relaxed: LINE_HEIGHT.relaxed,
       reading: LINE_HEIGHT.reading,
+      // 第 46 轮：正文紧凑档（1.4）。此前 `compact` 只在 LINE_HEIGHT 常量里，生成层没有
+      // `--line-height-compact`，CSS 侧六个 `--leading-*` 别名因此缺一档、与 TS 档位表不对称。
+      compact: LINE_HEIGHT.compact,
       xs: '1rem',
       sm: '1.25rem',
       base: '1.5rem',

@@ -618,6 +618,24 @@
     },
     {
       "method": "GET",
+      "path": "/api/plugins/info",
+      "handler": "get_plugin_info",
+      "module": "mes",
+      "source": "svc/mes/src/modules/mes_plugin.rs:85",
+      "class": "public-endpoint",
+      "reason": "MES 插件元信息（名称/版本/描述/权限清单），无租户业务数据；挂 public_routes，供插件市场与网关探活不经 JWT 调用。注意：合并后的 docs/api/openapi.json 里同一 method+path 由 ehs 先声明，本条目只用于注解级台账匹配。"
+    },
+    {
+      "method": "GET",
+      "path": "/api/plugins/health",
+      "handler": "plugin_health_check",
+      "module": "mes",
+      "source": "svc/mes/src/modules/mes_plugin.rs:116",
+      "class": "public-endpoint",
+      "reason": "MES 插件存活探针，仅校验数据库连通性、不读租户数据；挂 public_routes，供负载均衡/就绪检查在认证前访问。"
+    },
+    {
+      "method": "GET",
       "path": "/api/finance",
       "handler": "home",
       "module": "finance",
