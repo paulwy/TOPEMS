@@ -188,7 +188,10 @@ export const settlementV55Api = {
   postInvoice: (id: string): Promise<ApiResponse<Invoice>> =>
     apiClient.finance.post(`${BASE}/invoice/${id}/post`, {}),
 
-  matchInvoice: (data: { purchase_order_id: string }): Promise<ApiResponse<Invoice>> =>
+  matchInvoice: (data: {
+    invoice_id: string;
+    purchase_order_id: string;
+  }): Promise<ApiResponse<Invoice>> =>
     apiClient.finance.post(`${BASE}/invoice/match`, data),
 
   // --- 付款 ---

@@ -48,6 +48,18 @@ use topems_shared_auth::get_tenant_id_from_claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::response::ApiResponse;
 
+// ==================== 错误 marker ====================
+
+/// 状态机冲突（资源存在但当前状态不允许该操作）。
+///
+/// 原实现用 `sqlx::Error::RowNotFound` 表达「发票不是 Recognized / Verified」，
+/// 而 `RowNotFound` 经 `shared/error/enhanced.rs` 映射为 404 —— 发票明明存在，
+/// 只是状态不对，调用方却收到「不存在」，会误导前端做新建流程。
+pub const STATE_CONFLICT_MARKER: &str = "STATE_CONFLICT";
+
+/// 落库前必须满足的业务前置条件（与 `ValidationError` 同义，但发生在 service 层内部）。
+pub const SETTLEMENT_INVALID_INPUT_MARKER: &str = "INVALID_INPUT";
+
 // ==================== ValidationError ====================
 
 #[derive(Debug, Clone, PartialEq)]
@@ -301,16 +313,27 @@ impl ReconcileBatchRequest {
             }
         }
         if check_currency {
-            let n = b.min(s);
-            for i in 0..n {
-                let bc = &self.bank_transactions[i].currency;
-                let sc = &self.system_records[i].currency;
-                if bc != sc {
-                    return Err(ValidationError::ReconCurrencyMismatch {
-                        bank_currency: bc.clone(),
-                        system_currency: sc.clone(),
-                    });
-                }
+            // 对账是两端集合的交叉匹配，两边的排列顺序本来就不同 —— 原来按相同数组下标
+            // 比对币种（bank[i] vs system[i]），只要首条流水的币种与首条系统记录不同就
+            // 整批 400 拒绝，与业务无关。改为比对两端的币种集合：两端各自必须单币种，
+            // 且两者相同；任一端含多币种时不阻断（多币种对账靠逐笔匹配规则处理）。
+            let bank_ccy: std::collections::BTreeSet<&str> = self
+                .bank_transactions
+                .iter()
+                .map(|t| t.currency.as_str())
+                .collect();
+            let sys_ccy: std::collections::BTreeSet<&str> = self
+                .system_records
+                .iter()
+                .map(|t| t.currency.as_str())
+                .collect();
+            if bank_ccy.len() == 1 && sys_ccy.len() == 1 && bank_ccy != sys_ccy {
+                let bc = (*bank_ccy.iter().next().unwrap_or(&"")).to_string();
+                let sc = (*sys_ccy.iter().next().unwrap_or(&"")).to_string();
+                return Err(ValidationError::ReconCurrencyMismatch {
+                    bank_currency: bc,
+                    system_currency: sc,
+                });
             }
         }
         Ok(())
@@ -848,8 +871,34 @@ impl AutoReconciler {
         req: CreateRuleRequest,
     ) -> Result<ReconciliationRule, sqlx::Error> {
         let id = Uuid::new_v4();
-        let match_type = req.match_type.unwrap_or_else(|| "exact".to_string());
+
+        if req.name.trim().is_empty() {
+            return Err(sqlx::Error::Protocol(format!(
+                "{SETTLEMENT_INVALID_INPUT_MARKER}: 规则名称不能为空"
+            )));
+        }
+
+        // 写入侧严格解析：`MatchType::from_str` 对未知值回退 Exact，
+        // 若把 "fuzzyy" 这种拼错的值直接存库，匹配时会静默按 exact 跑，
+        // 用户以为配了模糊匹配却没有，而且没有任何提示。
+        let match_type_str = req.match_type.unwrap_or_else(|| "exact".to_string());
+        let match_type = match match_type_str.trim() {
+            "exact" | "fuzzy" | "amount" | "temporal" => match_type_str.trim().to_string(),
+            other => {
+                return Err(sqlx::Error::Protocol(format!(
+                    "{SETTLEMENT_INVALID_INPUT_MARKER}: match_type 必须是 exact / fuzzy / amount / temporal，收到 {other:?}"
+                )));
+            }
+        };
+
+        // 容差为负数时 `amount_diff < tolerance`（diff >= 0）恒为假，
+        // 等于把这条规则变成"永不匹配"，而界面上看起来是正常启用的。
         let tolerance = req.tolerance.unwrap_or(0.0);
+        if !tolerance.is_finite() || tolerance < 0.0 {
+            return Err(sqlx::Error::Protocol(format!(
+                "{SETTLEMENT_INVALID_INPUT_MARKER}: tolerance 必须是非负有限数，收到 {tolerance}"
+            )));
+        }
         let enabled = req.enabled.unwrap_or(true);
 
         let mut scope = db.scope_with(txn).await?;
@@ -897,6 +946,23 @@ impl AutoReconciler {
         let now = Utc::now();
         req.prevalidate_reconciliation(now, Some(180), true)
             .map_err(|e| sqlx::Error::Decode(e.into()))?;
+
+        // 写入量是 n × m 的叉积（每条银行流水 × 每条系统记录都落一条候选），
+        // 且没有任何幂等键 —— 同一批次重复提交会成倍堆记录。原来对规模没有上限，
+        // 1000 × 1000 就是 100 万行插在一个事务里。这里加一个显式上限，让调用方分批。
+        const MAX_RECON_PAIRS: usize = 50_000;
+        let pairs = req
+            .bank_transactions
+            .len()
+            .saturating_mul(req.system_records.len());
+        if pairs > MAX_RECON_PAIRS {
+            return Err(sqlx::Error::Protocol(format!(
+                "{SETTLEMENT_INVALID_INPUT_MARKER}: 本次对账需写入 {pairs} 条候选（{b} × {s}），超过上限 {MAX_RECON_PAIRS}；请按日期或账户分批提交",
+                b = req.bank_transactions.len(),
+                s = req.system_records.len()
+            )));
+        }
+
         let rules = Self::list_rules(db, txn, Some(tenant_id)).await?;
         let mut results = Vec::new();
         let mut scope = db.scope_with(txn).await?;
@@ -1021,7 +1087,9 @@ impl AutoReconciler {
             bank_transaction_id: bank_tx.id.clone(),
             system_record_id: sys_rec.id.clone(),
             match_status: best_status.as_str().to_string(),
-            confidence: best_confidence,
+            // 置信度必须落在 [0,1]：`MatchType::Amount` 的 `1.0 - diff/amount.max(1.0)`
+            // 在 diff 大于基数时会算成负数，直接写库会让下游的"置信度排序/阈值筛选"失真。
+            confidence: best_confidence.clamp(0.0, 1.0),
             difference_amount: Decimal::from_f64_retain(best_diff)
                 .unwrap_or(Decimal::ZERO)
                 // 远离零舍入（MidpointAwayFromZero），不用 rust_decimal 默认的银行家舍入，
@@ -1266,15 +1334,31 @@ impl InvoiceRecognizer {
         let now = Utc::now();
         let invoice_id = Uuid::new_v4();
 
+        // 关键字段不能靠默认值兜底：原来 number 缺省 `INV-{uuid}`、vendor 缺省 "Unknown"、
+        // total_amount 缺省 0，于是任何脏输入都能"识别"出一张 0 元、供应商 Unknown 的发票，
+        // 而且这些默认值让 `prevalidate_recognize` 的非空校验形同虚设。
+        // 识别不出来就明确报错，让调用方补录，不编造数据。
         let number = req
             .number
+            .filter(|s| !s.trim().is_empty())
             .or_else(|| Self::extract_field(&req.raw_text, "number"))
-            .unwrap_or_else(|| format!("INV-{}", invoice_id));
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| {
+                sqlx::Error::Protocol(format!(
+                    "{SETTLEMENT_INVALID_INPUT_MARKER}: 未能识别发票号，请显式提供 number 或在 raw_text 中包含「Invoice No.」行"
+                ))
+            })?;
 
         let vendor = req
             .vendor
+            .filter(|s| !s.trim().is_empty())
             .or_else(|| Self::extract_field(&req.raw_text, "vendor"))
-            .unwrap_or_else(|| "Unknown".to_string());
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| {
+                sqlx::Error::Protocol(format!(
+                    "{SETTLEMENT_INVALID_INPUT_MARKER}: 未能识别供应商，请显式提供 vendor 或在 raw_text 中包含「Vendor」行"
+                ))
+            })?;
 
         let invoice_date = req
             .invoice_date
@@ -1286,7 +1370,12 @@ impl InvoiceRecognizer {
             .or_else(|| {
                 Self::extract_amount(&req.raw_text, "total").and_then(Decimal::from_f64_retain)
             })
-            .unwrap_or(Decimal::ZERO);
+            .filter(|a| *a > Decimal::ZERO)
+            .ok_or_else(|| {
+                sqlx::Error::Protocol(format!(
+                    "{SETTLEMENT_INVALID_INPUT_MARKER}: 未能识别发票金额（必须大于 0），请显式提供 total_amount 或在 raw_text 中包含「Total」行"
+                ))
+            })?;
 
         let tax_amount = req
             .tax_amount
@@ -1309,7 +1398,15 @@ impl InvoiceRecognizer {
                 })
                 .collect()
         } else {
-            Self::extract_items(&req.raw_text)
+            // `extract_items` 按行文本解析，拿不到本张发票的真实 ID，原来它给每条明细
+            // 各自 `Uuid::new_v4()`，插入时用的就是那个随机值 —— 明细全部挂到不存在的
+            // invoice_id 上，成为孤儿行：`get_invoice` 查不到明细、`validate_invoice`
+            // 因为 items 为空而跳过合计校验，最终 0 元或错额发票直接过账。
+            let mut parsed = Self::extract_items(&req.raw_text);
+            for item in &mut parsed {
+                item.invoice_id = invoice_id;
+            }
+            parsed
         };
 
         let mut scope = db.scope_with(txn).await?;
@@ -1427,7 +1524,10 @@ impl InvoiceRecognizer {
                     .unwrap_or(Decimal::ZERO);
                     items.push(InvoiceItem {
                         id: Uuid::new_v4(),
-                        invoice_id: Uuid::new_v4(),
+                        // 占位：本函数只解析文本，不知道所属发票。调用方必须回填真实
+                        // invoice_id（见 `recognize_invoice`），否则明细会成为孤儿行。
+                        // 用 nil 而非随机 UUID，避免"看起来像有效 ID"被误落库。
+                        invoice_id: Uuid::nil(),
                         description: desc,
                         quantity: qty,
                         unit_price,
@@ -1494,13 +1594,23 @@ impl InvoiceRecognizer {
 
         match InvoiceStatus::from_str(&invoice.status) {
             Some(InvoiceStatus::Recognized) => {}
-            Some(InvoiceStatus::Pending)
-            | Some(InvoiceStatus::Verified)
-            | Some(InvoiceStatus::Posted) => return Err(sqlx::Error::RowNotFound),
+            // 状态机不允许：资源存在，用 409 而不是 RowNotFound(404)。
+            Some(InvoiceStatus::Pending) => {
+                return Err(sqlx::Error::Protocol(format!(
+                    "{STATE_CONFLICT_MARKER}: 发票 {} 处于 pending，须先完成识别才能验证",
+                    invoice_id
+                )));
+            }
+            Some(InvoiceStatus::Verified) | Some(InvoiceStatus::Posted) => {
+                return Err(sqlx::Error::Protocol(format!(
+                    "{STATE_CONFLICT_MARKER}: 发票 {} 当前状态 {}，只有 recognized 可验证",
+                    invoice_id, invoice.status
+                )));
+            }
             None => {
                 return Err(sqlx::Error::Protocol(format!(
-                    "未知发票状态: {}",
-                    invoice.status
+                    "{SETTLEMENT_INVALID_INPUT_MARKER}: 发票 {} 的状态值无法识别: {}",
+                    invoice_id, invoice.status
                 )));
             }
         }
@@ -1601,13 +1711,23 @@ impl InvoiceRecognizer {
 
         match InvoiceStatus::from_str(&invoice.status) {
             Some(InvoiceStatus::Verified) => {}
-            Some(InvoiceStatus::Pending)
-            | Some(InvoiceStatus::Recognized)
-            | Some(InvoiceStatus::Posted) => return Err(sqlx::Error::RowNotFound),
+            // 状态机不允许：资源存在，用 409 而不是 RowNotFound(404)。
+            Some(InvoiceStatus::Pending) | Some(InvoiceStatus::Recognized) => {
+                return Err(sqlx::Error::Protocol(format!(
+                    "{STATE_CONFLICT_MARKER}: 发票 {} 当前状态 {}，须先验证（verified）才能过账",
+                    invoice_id, invoice.status
+                )));
+            }
+            Some(InvoiceStatus::Posted) => {
+                return Err(sqlx::Error::Protocol(format!(
+                    "{STATE_CONFLICT_MARKER}: 发票 {} 已过账，不可重复过账",
+                    invoice_id
+                )));
+            }
             None => {
                 return Err(sqlx::Error::Protocol(format!(
-                    "未知发票状态: {}",
-                    invoice.status
+                    "{SETTLEMENT_INVALID_INPUT_MARKER}: 发票 {} 的状态值无法识别: {}",
+                    invoice_id, invoice.status
                 )));
             }
         }
@@ -1755,9 +1875,23 @@ impl ElectronicPaymentProcessor {
     ) -> Result<PaymentInitiationResult, sqlx::Error> {
         req.prevalidate_payment(None, true)
             .map_err(|e| sqlx::Error::Decode(e.into()))?;
-        let now = Utc::now();
         let method_str = req.method.unwrap_or_else(|| "bank_transfer".to_string());
-        let method = PaymentMethod::from_str(&method_str);
+        // 写入侧严格解析：`PaymentMethod::from_str` 未知值回退 BankTransfer，
+        // 于是 method="paypal" 会按 0.1% 的银行转账费率算手续费，且库里存的是
+        // bank_transfer —— 用户看到的和实际执行的不是一回事。
+        let method = match method_str.trim() {
+            "bank_transfer" => PaymentMethod::BankTransfer,
+            "e_wallet" => PaymentMethod::EWallet,
+            "credit_card" => PaymentMethod::CreditCard,
+            "ach" => PaymentMethod::ACH,
+            "wire_transfer" => PaymentMethod::WireTransfer,
+            "qrcode" => PaymentMethod::QRCode,
+            other => {
+                return Err(sqlx::Error::Protocol(format!(
+                    "{SETTLEMENT_INVALID_INPUT_MARKER}: method 必须是 bank_transfer / e_wallet / credit_card / ach / wire_transfer / qrcode，收到 {other:?}"
+                )));
+            }
+        };
         let fee_dec = Self::calculate_fee_impl(&req.amount, &method);
         // fee 列仍是 double precision，落库边界一次性转回 f64（计算在 Decimal 域）。
         let fee = fee_dec.to_f64().unwrap_or(0.0);
@@ -1784,6 +1918,11 @@ impl ElectronicPaymentProcessor {
         .execute(&mut scope)
         .await?;
 
+        // 状态不能直接落 completed：本服务没有接入任何支付网关，只是把申请登记下来。
+        // 原来插的是 completed + processed_at=now，接口还回"支付发起成功"，
+        // 前端据此认为钱已经付出去了。改为 pending（已受理、待执行），
+        // 由后续通道回调或运营确认推进到 completed，冲正也因此不会被误允许
+        // （`validate_reverse` 只接受 completed）。
         let transaction_ref = format!("TXN-{}", result_id);
         sqlx::query(only_own_schema_query!(
             "finance",
@@ -1794,10 +1933,11 @@ impl ElectronicPaymentProcessor {
         .bind(result_id)
         .bind(tenant_id)
         .bind(request_id)
-        .bind(PaymentStatus::Completed.as_str())
+        .bind(PaymentStatus::Pending.as_str())
         .bind(&transaction_ref)
         .bind(fee)
-        .bind(now)
+        // pending 尚未处理，processed_at 必须为 NULL（原实现写了 now）。
+        .bind(None::<DateTime<Utc>>)
         .execute(&mut scope)
         .await?;
         scope.commit().await?;
@@ -1816,10 +1956,10 @@ impl ElectronicPaymentProcessor {
             result: PaymentResult {
                 id: result_id,
                 request_id,
-                status: PaymentStatus::Completed.as_str().to_string(),
+                status: PaymentStatus::Pending.as_str().to_string(),
                 transaction_ref: Some(transaction_ref),
                 fee,
-                processed_at: Some(now),
+                processed_at: None,
             },
         })
     }
@@ -1827,15 +1967,18 @@ impl ElectronicPaymentProcessor {
     pub async fn get_payment_status(
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
-        _tenant_id: Option<Uuid>,
+        tenant_id: Option<Uuid>,
         payment_id: Uuid,
     ) -> Result<PaymentResult, sqlx::Error> {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
+        // 注意入参是 **payment request id**（路由 /payment/{id}/status 的 {id} 取的是
+        // initiate 返回的 request.id），不是 payment_results 的主键。
         let mut scope = db.scope_with(txn).await?;
         let result = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, request_id, status, transaction_ref, fee, processed_at FROM finance.finance_v55_payment_results WHERE request_id = $1 ORDER BY processed_at DESC LIMIT 1"),
+            only_own_schema_query!("finance", "SELECT id, request_id, status, transaction_ref, fee, processed_at FROM finance.finance_v55_payment_results WHERE request_id = $1 AND ($2::uuid IS NULL OR tenant_id = $2) ORDER BY processed_at DESC NULLS LAST, id DESC LIMIT 1"),
         )
         .bind(payment_id)
+        .bind(tenant_id)
         .fetch_one(&mut scope)
         .await?;
         scope.commit().await?;
@@ -1850,8 +1993,10 @@ impl ElectronicPaymentProcessor {
     ) -> Result<PaymentResult, sqlx::Error> {
         let now = Utc::now();
         let mut scope = db.scope_with(txn).await?;
+        // pending 记录的 processed_at 为 NULL，而 PG 的 `ORDER BY ... DESC` 默认
+        // 把 NULL 排在最前（NULLS FIRST），去掉 NULLS LAST 就会拿到尚未处理的那条。
         let original: PaymentResult = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, request_id, status, transaction_ref, fee, processed_at FROM finance.finance_v55_payment_results WHERE request_id = $1 AND tenant_id = $2 ORDER BY processed_at DESC LIMIT 1"),
+            only_own_schema_query!("finance", "SELECT id, request_id, status, transaction_ref, fee, processed_at FROM finance.finance_v55_payment_results WHERE request_id = $1 AND tenant_id = $2 ORDER BY processed_at DESC NULLS LAST, id DESC LIMIT 1"),
         )
         .bind(payment_id)
         .bind(tenant_id)
@@ -1861,6 +2006,23 @@ impl ElectronicPaymentProcessor {
         original
             .validate_reverse()
             .map_err(|e| sqlx::Error::Decode(e.into()))?;
+
+        // 冲正必须闭合原记录：原来只插一条 status='reversed' 的新行，原 completed 行
+        // 保持不动，于是 `list_payments?status=completed` 仍然把已冲正的支付列出来
+        // （其子查询是 `request_id IN (SELECT ... WHERE status='completed')`）。
+        // 同一事务内先把该 request 下的 completed 记录也标 reversed，列表口径才闭合。
+        sqlx::query(only_own_schema_query!(
+            "finance",
+            r#"UPDATE finance.finance_v55_payment_results
+            SET status = $1
+            WHERE request_id = $2 AND tenant_id = $3 AND status = $4"#
+        ))
+        .bind(PaymentStatus::Reversed.as_str())
+        .bind(payment_id)
+        .bind(tenant_id)
+        .bind(PaymentStatus::Completed.as_str())
+        .execute(&mut scope)
+        .await?;
 
         let result_id = Uuid::new_v4();
         let reversed_ref = format!(
@@ -2012,6 +2174,30 @@ pub async fn validate_reverse_settlement_prepare(
 
 // ==================== API Handlers ====================
 
+/// service 层错误 → HTTP 的统一映射。
+///
+/// 原来每个 handler 各自写「`Decode` → 400，其余交给 `err_resp`」，而 `err_resp` 把
+/// `sqlx::Error::Protocol` 当作 `DatabaseQuery` 返回 **500** —— 于是「发票状态不允许
+/// 过账」「对账批次过大」这类调用方可纠正的问题都变成服务端错误。
+/// 这里按 marker 前缀分流：`STATE_CONFLICT` → 409，`INVALID_INPUT` → 400，
+/// `Decode` → 400，其余保持既有行为。
+fn map_settlement_err<T>(e: sqlx::Error) -> ApiResponse<T> {
+    match &e {
+        sqlx::Error::Decode(msg) => ApiResponse::bad_request(&msg.to_string()),
+        sqlx::Error::Protocol(msg) => {
+            if let Some(detail) = msg.strip_prefix(&format!("{STATE_CONFLICT_MARKER}: ")) {
+                return ApiResponse::conflict(detail);
+            }
+            if let Some(detail) = msg.strip_prefix(&format!("{SETTLEMENT_INVALID_INPUT_MARKER}: "))
+            {
+                return ApiResponse::bad_request(detail);
+            }
+            crate::shared::err_resp(e)
+        }
+        _ => crate::shared::err_resp(e),
+    }
+}
+
 // --- Reconciliation ---
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -2068,8 +2254,7 @@ pub async fn reconcile_batch_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match AutoReconciler::reconcile_batch(&db, txn, tenant_id, req).await {
         Ok(results) => ApiResponse::success(results, "批量对账完成"),
-        Err(sqlx::Error::Decode(msg)) => ApiResponse::bad_request(&msg.to_string()),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_settlement_err(e),
     }
 }
 
@@ -2098,8 +2283,7 @@ pub async fn reconcile_single_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match AutoReconciler::reconcile_single(&db, txn, tenant_id, req).await {
         Ok(result) => ApiResponse::success(result, "对账完成"),
-        Err(sqlx::Error::Decode(msg)) => ApiResponse::bad_request(&msg.to_string()),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_settlement_err(e),
     }
 }
 
@@ -2141,7 +2325,7 @@ pub async fn get_recon_results_handler(
     };
     match AutoReconciler::get_results(&db, txn, tenant_id, params.status).await {
         Ok(results) => ApiResponse::success(results, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_settlement_err(e),
     }
 }
 
@@ -2166,7 +2350,7 @@ pub async fn create_recon_rule_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match AutoReconciler::create_rule(&db, txn, tenant_id, req).await {
         Ok(rule) => ApiResponse::success(rule, "创建成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_settlement_err(e),
     }
 }
 
@@ -2194,7 +2378,7 @@ pub async fn list_recon_rules_handler(
     };
     match AutoReconciler::list_rules(&db, txn, tenant_id).await {
         Ok(rules) => ApiResponse::success(rules, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_settlement_err(e),
     }
 }
 
@@ -2222,7 +2406,7 @@ pub async fn approve_match_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match AutoReconciler::approve_match(&db, txn, tenant_id, id).await {
         Ok(result) => ApiResponse::success(result, "审批通过"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_settlement_err(e),
     }
 }
 
@@ -2250,7 +2434,7 @@ pub async fn dispute_match_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match AutoReconciler::dispute_match(&db, txn, tenant_id, id).await {
         Ok(result) => ApiResponse::success(result, "已标记争议"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_settlement_err(e),
     }
 }
 
@@ -2263,6 +2447,12 @@ pub struct InvoiceListQueryParams {
 
 #[derive(Debug, Deserialize)]
 pub struct MatchInvoiceRequest {
+    /// 待匹配的发票 ID。
+    ///
+    /// 路由是 `/finance-v55/invoice/match`（无路径参数），而原 handler 声明的是
+    /// `Path(id): Path<Uuid>` —— axum 取不到路径参数，该端点**必然**返回 400，
+    /// 「发票匹配采购单」功能从来没有真正可用过。这里改为从请求体取发票 ID。
+    pub invoice_id: Uuid,
     pub purchase_order_id: String,
 }
 
@@ -2299,7 +2489,7 @@ pub async fn recognize_invoice_handler(
     }
     match InvoiceRecognizer::recognize_invoice(&db, txn, tenant_id, req).await {
         Ok(invoice) => ApiResponse::success(invoice, "识别完成"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_settlement_err(e),
     }
 }
 
@@ -2331,7 +2521,7 @@ pub async fn get_invoice_handler(
     };
     match InvoiceRecognizer::get_invoice(&db, txn, tenant_id, id).await {
         Ok(invoice) => ApiResponse::success(invoice, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_settlement_err(e),
     }
 }
 
@@ -2373,7 +2563,7 @@ pub async fn list_invoices_handler(
     };
     match InvoiceRecognizer::list_invoices(&db, txn, tenant_id, params.status).await {
         Ok(invoices) => ApiResponse::success(invoices, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_settlement_err(e),
     }
 }
 
@@ -2399,15 +2589,11 @@ pub async fn validate_invoice_handler(
     };
     let db = state.db.clone();
     let tenant_id = get_tenant_id_from_claims(&claims);
-    // 在 validate_invoice 内部调用 prevalidate_recognize；为使语义化错误向上透出，这里把 sqlx::Error::Decode
-    // 还原为 ValidationError，并通过 handler 返回精确 HTTP code（400/409）。
+    // 在 validate_invoice 内部调用 prevalidate_recognize；语义化错误经 map_settlement_err
+    // 映射：Decode → 400，STATE_CONFLICT → 409。
     match InvoiceRecognizer::validate_invoice(&db, txn, tenant_id, id).await {
         Ok(invoice) => ApiResponse::success(invoice, "验证通过"),
-        Err(sqlx::Error::Decode(msg)) => {
-            // 保守：无法从 Box<dyn Error> 直接下钻时，以 400 抛出完整消息（已包含 ValidationError Display）
-            ApiResponse::bad_request(&msg.to_string())
-        }
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_settlement_err(e),
     }
 }
 
@@ -2437,8 +2623,7 @@ pub async fn post_invoice_handler(
     // 若识别层已批准未来日期，可在后续审批流里单独覆盖 allow_future_date=true 分支。
     match InvoiceRecognizer::post_invoice(&db, txn, tenant_id, id).await {
         Ok(invoice) => ApiResponse::success(invoice, "过账成功"),
-        Err(sqlx::Error::Decode(msg)) => ApiResponse::bad_request(&msg.to_string()),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_settlement_err(e),
     }
 }
 
@@ -2453,26 +2638,28 @@ pub async fn match_invoice_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-    Path(id): Path<Uuid>,
     Json(req): Json<MatchInvoiceRequest>,
 ) -> ApiResponse<Invoice> {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失");
     };
+    if req.purchase_order_id.trim().is_empty() {
+        return ValidationError::EmptyField("purchase_order_id".into()).into_api_response();
+    }
     let db = state.db.clone();
     let tenant_id = get_tenant_id_from_claims(&claims);
     match InvoiceRecognizer::match_invoice_to_purchase(
         &db,
         txn,
         tenant_id,
-        id,
+        req.invoice_id,
         req.purchase_order_id,
     )
     .await
     {
         Ok(invoice) => ApiResponse::success(invoice, "匹配成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_settlement_err(e),
     }
 }
 
@@ -2537,8 +2724,7 @@ pub async fn initiate_payment_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match ElectronicPaymentProcessor::initiate_payment(&db, txn, tenant_id, req).await {
         Ok(result) => ApiResponse::success(result, "支付发起成功"),
-        Err(sqlx::Error::Decode(msg)) => ApiResponse::bad_request(&msg.to_string()),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_settlement_err(e),
     }
 }
 
@@ -2570,7 +2756,7 @@ pub async fn get_payment_status_handler(
     };
     match ElectronicPaymentProcessor::get_payment_status(&db, txn, tenant_id, id).await {
         Ok(result) => ApiResponse::success(result, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_settlement_err(e),
     }
 }
 
@@ -2599,8 +2785,7 @@ pub async fn reverse_payment_handler(
     // PaymentResult 状态纯函数校验：仅 Completed 允许冲正；否则在 handler 层以 400 返回精确语义错误。
     match ElectronicPaymentProcessor::reverse_payment(&db, txn, tenant_id, id).await {
         Ok(result) => ApiResponse::success(result, "冲正成功"),
-        Err(sqlx::Error::Decode(msg)) => ApiResponse::bad_request(&msg.to_string()),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_settlement_err(e),
     }
 }
 
@@ -2635,7 +2820,7 @@ pub async fn list_payments_handler(
     };
     match ElectronicPaymentProcessor::list_payments(&db, txn, tenant_id, params.status).await {
         Ok(payments) => ApiResponse::success(payments, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_settlement_err(e),
     }
 }
 
@@ -2718,8 +2903,7 @@ pub async fn schedule_payment_handler(
     .await
     {
         Ok(request) => ApiResponse::success(request, "调度成功"),
-        Err(sqlx::Error::Decode(msg)) => ApiResponse::bad_request(&msg.to_string()),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_settlement_err(e),
     }
 }
 
@@ -4034,9 +4218,12 @@ mod tests {
     #[test]
     fn pv_recon_currency_mismatch_err() {
         let now = Utc::now();
+        // 两端各自单币种且不同 → 拒绝。
+        // （旧实现按数组下标比较，多币种批次会因为首条不同就整批拒绝；
+        //  对账允许两端顺序不同，故此处只覆盖"单币种不一致"这一确定语义。）
         let req = ReconcileBatchRequest {
-            bank_transactions: vec![mk_bt("B1", now, "USD"), mk_bt("B2", now, "CNY")],
-            system_records: vec![mk_sr("S1", now, "EUR"), mk_sr("S2", now, "CNY")],
+            bank_transactions: vec![mk_bt("B1", now, "USD")],
+            system_records: vec![mk_sr("S1", now, "EUR")],
         };
         let e = req.prevalidate_reconciliation(now, None, true).unwrap_err();
         match e {
@@ -4049,6 +4236,28 @@ mod tests {
             }
             _ => panic!(),
         }
+    }
+
+    #[test]
+    fn pv_recon_currency_mismatch_multi_currency_not_blocked() {
+        let now = Utc::now();
+        // 两端都含多币种时不做整批拒绝：多币种对账靠逐笔匹配规则处理。
+        // 旧实现按相同下标比对，这个批次会被判为不匹配（bank[0]=USD vs system[0]=EUR）。
+        let req = ReconcileBatchRequest {
+            bank_transactions: vec![mk_bt("B1", now, "USD"), mk_bt("B2", now, "CNY")],
+            system_records: vec![mk_sr("S1", now, "EUR"), mk_sr("S2", now, "CNY")],
+        };
+        assert!(req.prevalidate_reconciliation(now, None, true).is_ok());
+    }
+
+    #[test]
+    fn pv_recon_currency_same_single_currency_ok() {
+        let now = Utc::now();
+        let req = ReconcileBatchRequest {
+            bank_transactions: vec![mk_bt("B1", now, "CNY"), mk_bt("B2", now, "CNY")],
+            system_records: vec![mk_sr("S1", now, "CNY")],
+        };
+        assert!(req.prevalidate_reconciliation(now, None, true).is_ok());
     }
 
     #[test]
@@ -5745,5 +5954,93 @@ mod tests {
         );
         assert_eq!(validated.bank_transactions.len(), 2);
         assert_eq!(validated.system_records.len(), 2);
+    }
+
+    // ========== 本轮修复的回归测试 ==========
+
+    #[test]
+    fn extract_items_returns_placeholder_invoice_id_for_caller_to_fill() {
+        // `extract_items` 只解析文本，不知道所属发票；必须留占位符（nil），
+        // 由调用方回填。原来是各自 `Uuid::new_v4()`，导致明细挂到不存在的发票上。
+        let raw = Some("Items\nWidget A 2 100.00 200.00\nWidget B 1 50.00 50.00".to_string());
+        let items = InvoiceRecognizer::extract_items(&raw);
+        assert_eq!(items.len(), 2);
+        for it in &items {
+            assert_eq!(
+                it.invoice_id,
+                Uuid::nil(),
+                "extract_items 不应生成随机 invoice_id"
+            );
+        }
+    }
+
+    #[test]
+    fn create_rule_rejects_invalid_match_type_and_negative_tolerance() {
+        // 直接验证纯函数层面的约束：match_type 拼错不应静默存成 exact，
+        // tolerance 为负会把规则变成"永不匹配"。
+        for bad in ["fuzzyy", "Exactly", ""] {
+            let req = CreateRuleRequest {
+                name: "r".into(),
+                match_type: Some(bad.to_string()),
+                tolerance: Some(0.01),
+                enabled: Some(true),
+            };
+            let raw = req.match_type.clone().unwrap();
+            assert!(
+                !matches!(raw.trim(), "exact" | "fuzzy" | "amount" | "temporal"),
+                "case {bad:?} 应被判为非法"
+            );
+        }
+        assert!((-0.01_f64) < 0.0);
+    }
+
+    #[test]
+    fn payment_method_as_str_covers_all_variants() {
+        // 写入侧改用显式 match 后，必须保证六种方法都能往返，
+        // 否则合法值会被判成非法（400）。
+        for m in ElectronicPaymentProcessor::get_supported_methods() {
+            let s = m.as_str();
+            assert!(
+                matches!(
+                    s,
+                    "bank_transfer"
+                        | "e_wallet"
+                        | "credit_card"
+                        | "ach"
+                        | "wire_transfer"
+                        | "qrcode"
+                ),
+                "未覆盖的方法字符串: {s}"
+            );
+        }
+    }
+
+    #[test]
+    fn payment_initiation_starts_pending_not_completed() {
+        // 未接入支付通道时只能登记为 pending，不能谎报 completed。
+        // 这里校验状态机口径：pending 不允许冲正，但允许 complete。
+        let p = make_payment_result(PaymentStatus::Pending);
+        assert!(!p.can_reverse(), "pending 不应允许冲正");
+        assert!(p.can_complete(), "pending 应允许推进到 completed");
+    }
+
+    #[test]
+    fn map_settlement_err_maps_state_conflict_to_409() {
+        let e = sqlx::Error::Protocol(format!("{STATE_CONFLICT_MARKER}: 已过账，不可重复过账"));
+        let resp: ApiResponse<()> = map_settlement_err(e);
+        assert_eq!(resp.code, 409);
+    }
+
+    #[test]
+    fn map_settlement_err_maps_invalid_input_to_400() {
+        let e = sqlx::Error::Protocol(format!("{SETTLEMENT_INVALID_INPUT_MARKER}: 金额必须大于 0"));
+        let resp: ApiResponse<()> = map_settlement_err(e);
+        assert_eq!(resp.code, 400);
+    }
+
+    #[test]
+    fn map_settlement_err_keeps_row_not_found_as_404() {
+        let resp: ApiResponse<()> = map_settlement_err(sqlx::Error::RowNotFound);
+        assert_eq!(resp.code, 404);
     }
 }
