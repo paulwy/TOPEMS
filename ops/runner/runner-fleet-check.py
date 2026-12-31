@@ -191,6 +191,21 @@ SCCACHE_HIT_MIN = 95.0
 # 也不在告警里重复提议升值（此前文案一直在提“应扩该台上限”，与拍板冲突）。
 SCCACHE_HIT_ACCEPTED = {"WS07": "owner 2026-12-29 拍板：维持 80G 上限，命中率偏低按已知接受项记录"}
 
+# 2026-12-31 口径修正：命中率 <95% 本身不等于「应扩上限」。WS10 已 80G->120G，缓存实际只占
+# 35G/120G（29%），缺口全在 Rust（C/C++、Assembler 均 100%），属工作负载/并发结构
+# （单机 14 台 runner 共享一个 cache，同批 job 同时编译会并发竞速 miss），扩容无收益。
+# 故只有「命中率 <95% 且 缓存占用 >= SCCACHE_HIT_EXPAND_MIN_PCT」才判扩容，否则按观察项记账。
+SCCACHE_HIT_EXPAND_MIN_PCT = 90.0
+
+# 2026-12-31 口径修正（130 段）：ReceivedDiscardedPackets 是 RX 缓冲/驱动侧丢包，与线缆劣化无关。
+# WS04 实测：248444 丢弃 / 191941285 单播收包 = 0.13%，错包 26 小时仅 4 个，
+# e1dexpress 24 小时零事件（无 Id27 断链、无 Id33 回落），全天呈「窗口突发」而非持续劣化。
+# 故判「链路劣化」只看链路层证据：错包增量，或连续两轮丢包到 RX 缓冲溢出级。
+NIC_ERR_BAD = 50.0       # 错包增量 >= 此值 -> 链路层证据，判异常
+NIC_ERR_NOTE = 1.0       # 错包微增量 -> note
+NIC_DISC_BAD = 5000.0    # 丢包增量连续两轮 >= 此值 -> RX 缓冲溢出级，判异常
+NIC_DISC_NOTE = 200.0    # 丢包增量 >= 此值 -> note（不判异常）
+
 CHECK = r"""
 for f in /etc/systemd/system/__PFX__*.service; do
   [ -e "$f" ] || continue
@@ -966,6 +981,16 @@ def main():
         except Exception:
             _hit_state = {}
         _hit_now = []
+
+        def _use_pct(hname):
+            """该台 sccache 缓存占用相对上限的百分比；无采样返回 None（2026-12-31 新增）。"""
+            _cap = scc_cap.get(hname) or SCCACHE_CAP_BY_HOST.get(hname, SCCACHE_CAP_MB)
+            if not _cap:
+                return None
+            _mx = 0.0
+            for _lb, _mb in (scc.get(hname) or []):
+                _mx = max(_mx, _mb * 100.0 / _cap)
+            return _mx
         for h, _v in sorted(sch.items()):
             _sn = (_v[0].strip() if len(_v) > 0 else "")
             _hr = (_v[1].strip() if len(_v) > 1 else "")
@@ -988,18 +1013,25 @@ def main():
                     notes.append("%s sccache 命中率 %.2f%% < %.0f%%（连续 %d 轮）：%s"
                                  % (h, _pv, SCCACHE_HIT_MIN, _c, SCCACHE_HIT_ACCEPTED[h]))
                 elif _c >= 3:
-                    _capg = (scc_cap.get(h) or SCCACHE_CAP_BY_HOST.get(h, SCCACHE_CAP_MB)) / 1024.0
-                    problems.append("%s sccache 命中率 %.2f%% < %.0f%%（连续 %d 轮）："
-                                    "按 2026-12-29 拍板应扩该台上限（只升不降；"
-                                    "WS10 已 80G->120G：env 与 show-stats Max cache size 均 120 GiB）。"
-                                    "该台当前生效上限 %.0fG（取自 show-stats Max cache size）。"
-                                    "处置：只改该台 /etc/topems/sccache-guard.env 的 env 覆盖值时"
-                                    "属宿主侧口径、不进清单（清单无 /etc/topems/*.env 行）；"
-                                    "只有同时改 sccache-guard.sh 脚本默认值，才回填 "
-                                    "systemd-manifest.tsv 第 74 行期望 sha 并复验 drift=0"
-                                    "（注意：改 env 只对之后新起的 server 生效，"
-                                    "运行中的 server 要停一次才会按新上限起）"
-                                    % (h, _pv, SCCACHE_HIT_MIN, _c, _capg))
+                    _upct = _use_pct(h)
+                    if _upct is not None and _upct < SCCACHE_HIT_EXPAND_MIN_PCT:
+                        # 2026-12-31：缓存远未触顶时扩容无收益，按观察项记账
+                        notes.append("%s sccache 命中率 %.2f%% < %.0f%%（连续 %d 轮）：缓存仅用 %.0f%%，"
+                                     "扩容无收益（缺口多为 Rust 单语言/并发竞速 miss），按观察项记录"
+                                     % (h, _pv, SCCACHE_HIT_MIN, _c, _upct))
+                    else:
+                        _capg = (scc_cap.get(h) or SCCACHE_CAP_BY_HOST.get(h, SCCACHE_CAP_MB)) / 1024.0
+                        problems.append("%s sccache 命中率 %.2f%% < %.0f%%（连续 %d 轮）："
+                                        "按 2026-12-29 拍板应扩该台上限（只升不降；"
+                                        "WS10 已 80G->120G：env 与 show-stats Max cache size 均 120 GiB）。"
+                                        "该台当前生效上限 %.0fG（取自 show-stats Max cache size）。"
+                                        "处置：只改该台 /etc/topems/sccache-guard.env 的 env 覆盖值时"
+                                        "属宿主侧口径、不进清单（清单无 /etc/topems/*.env 行）；"
+                                        "只有同时改 sccache-guard.sh 脚本默认值，才回填 "
+                                        "systemd-manifest.tsv 第 74 行期望 sha 并复验 drift=0"
+                                        "（注意：改 env 只对之后新起的 server 生效，"
+                                        "运行中的 server 要停一次才会按新上限起）"
+                                        % (h, _pv, SCCACHE_HIT_MIN, _c, _capg))
                 else:
                     notes.append("%s sccache 命中率 %.2f%% < %.0f%%（连续 %d 轮，到 3 轮触发扩容）"
                                  % (h, _pv, SCCACHE_HIT_MIN, _c))
@@ -1197,6 +1229,9 @@ def main():
         pass
 
     # ---- 130 段（1G 铜缆 = GitHub 出网口）丢包/错包采样（只读）----
+    # 2026-12-31 口径：ReceivedDiscardedPackets 主要是 RX 缓冲/驱动侧丢包，不等于线缆劣化
+    # （WS04 实测 248444 丢弃 / 191941285 单播 = 0.13%，错包 26h 仅 4 个，e1dexpress 24h 零事件）。
+    # 判定改为只看链路层证据：错包增量 >= NIC_ERR_BAD，或连续两轮丢包 >= NIC_DISC_BAD（RX 缓冲溢出级）。
     try:
         _nic = subprocess.run(["bash", "/home/tykj/bin/runner-nic-check.sh"],
                               capture_output=True, timeout=240)
@@ -1256,23 +1291,30 @@ def main():
                 notes.append("%s 130段 近24h 断链 %d 次（无 100M 回落，观察）" % (_h, _f27))
             if _st != "Up":
                 problems.append(_desc + " —— 出网口未 Up，GitHub 连不上必掉线")
-            elif _inc_d is not None and (_inc_e >= 50 or _inc_d >= 200):
-                # 2026-12-25：链路复位窗口（换线/重载/开机）会把累计计数一次性推高，
-                # 单轮高增量不代表持续劣化。要求连续两轮都超阈才判「链路劣化」。
+            elif _inc_e is not None and _inc_e >= NIC_ERR_BAD:
+                # 2026-12-31 口径：错包才是链路层证据（线缆/水晶头/交换机端口）
+                problems.append(_desc + " —— 错包增量 >= %.0f/h（链路层证据），需现场核查线缆与端口"
+                                % NIC_ERR_BAD)
+            else:
                 try:
                     _prev_inc = float((_prev or {}).get("inc_d", 0) or 0)
                 except (TypeError, ValueError):
                     _prev_inc = 0.0
-                if _prev_inc >= 200:
-                    problems.append(_desc + " —— 链路劣化（连续两轮增量口径），易触发 lost communication")
+                if _inc_d is not None and _inc_d >= NIC_DISC_BAD and _prev_inc >= NIC_DISC_BAD:
+                    # 只有「连续两轮都在 RX 缓冲溢出级」才判异常，且文案点明与线缆无关
+                    problems.append(_desc + " —— 连续两轮丢包 >= %.0f/h（RX 缓冲溢出级："
+                                            "入站突发/网卡接收缓冲不足，非线缆）" % NIC_DISC_BAD)
+                elif _inc_d is not None and (_inc_e >= NIC_ERR_NOTE or _inc_d >= NIC_DISC_NOTE):
+                    notes.append(_desc + "（RX 缓冲丢包，非链路层；错包增量 %.0f/h，观察）"
+                                 % (_inc_e or 0.0))
+                elif _inc_d is not None and _inc_d > 0:
+                    notes.append(_desc + "（RX 缓冲丢包微增量，非链路层）")
+                elif _inc_e is not None and _inc_e > 0:
+                    notes.append(_desc + "（错包微增量 %.0f/h，观察）" % _inc_e)
+                elif _inc_d is not None and _cum_d >= 200:
+                    notes.append(_desc + "（累计偏高但当前零新增，属开机初突发，不判异常）")
                 else:
-                    notes.append(_desc + "（单轮突发，多为链路复位窗口，观察）")
-            elif _inc_d is not None and (_inc_e >= 10 or _inc_d >= 50):
-                notes.append(_desc + "（偏高，观察）")
-            elif _inc_d is not None and _cum_d >= 200:
-                notes.append(_desc + "（累计偏高但当前零新增，属开机初突发，不判异常）")
-            else:
-                notes.append(_desc)
+                    notes.append(_desc)
         for _h2, _rec in _nic_new.items():
             try:
                 _tmp = os.path.join(NIC_DIR, _h2 + ".json.tmp")
