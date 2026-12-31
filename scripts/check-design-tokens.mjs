@@ -329,6 +329,73 @@ function checkTokenLineHeights() {
   return findings;
 }
 
+/**
+ * z 层令牌的定义源唯一性（第 49 轮）。
+ *
+ * `--z-*` 曾在 redesign-tokens.css（懒加载）里重复声明 8 档，其中 3 档与入口同名不同值，
+ * 于是同一元素的层级随「有没有访问过 redesign 页面」变化。与 `check-token-layers` 的分工：
+ * 后者只统计同名不同值的冲突总数（基线 22，允许存量），本条直接限定「`--z-*` 只许在这两个
+ * 入口文件里定义」—— 不看值，新增一处即判红。
+ */
+const Z_LAYER_DEF_FILES = new Set([
+  'apps/web/src/theme/generated-tokens.css',
+  'apps/web/src/theme/semantic-surfaces.css',
+]);
+
+/**
+ * 独立遍历（第 49 轮）。
+ *
+ * 不能复用主扫描的 `files`：`ignoredPathParts` 把 `/theme/redesign-tokens.css`、
+ * `/theme/generated-tokens`、`/theme/semantic-surfaces.css`、`/theme/redesign-global.css`
+ * 全排除了（它们是 token 定义源，对「硬编码色/字号」那套规则确实不该扫）。
+ * 但本轮病根就在 `redesign-tokens.css` 里 —— 复用 `files` 会让这条判据对真正的病灶永久
+ * 失效，还会在 `--gate` 上显示「0 偏差」的假绿。第一次注入自证（把 8 档恢复回去）就是
+ * 这么被打回来的。
+ */
+function collectCssForZLayer(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (['node_modules', 'dist', 'build', 'coverage', 'test-results'].includes(entry.name)) continue;
+    const abs = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      collectCssForZLayer(abs, out);
+      continue;
+    }
+    if (entry.name.endsWith('.css')) out.push(abs);
+  }
+  return out;
+}
+
+function checkZLayerDefinitions() {
+  const findings = [];
+  const themeRoot = path.join(rootDir, scanRoots[0]);
+  const files = fs.existsSync(themeRoot) ? collectCssForZLayer(themeRoot) : [];
+
+  for (const abs of files) {
+    const relativePath = path.relative(rootDir, abs).split(path.sep).join('/');
+    if (Z_LAYER_DEF_FILES.has(relativePath)) continue;
+
+    const content = fs.readFileSync(abs, 'utf8');
+    // 剥块注释（保留换行以便行号准确）：注释里的示例值不是定义
+    const noBlockComments = content.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
+
+    noBlockComments.split(/\r?\n/).forEach((line, index) => {
+      // 不锚行首：同一行可以写多个声明（`:root { --z-modal: 700; }`），
+      // 而 `var(--z-modal)` 这种引用后面不带冒号，不会被误命中。
+      for (const matched of line.matchAll(/(--z-[a-z-]+)\s*:/g)) {
+        findings.push({
+          file: relativePath,
+          line: index + 1,
+          rule: 'z-layer-definition-outside-entry',
+          message: `--z-* 只允许在 ${[...Z_LAYER_DEF_FILES].join(' / ')} 定义`,
+          sample: `${matched[1]}:`,
+        });
+      }
+    });
+  }
+
+  return findings;
+}
+
 function literalValue(sample) {
   const matched = /([\d.]+)/.exec(sample);
   return matched ? matched[1].replace(/\.$/, '') : '';
@@ -378,7 +445,9 @@ function applyLineHeightAllowlist(findings) {
 function runScan() {
   const files = scanRoots.flatMap((scanRoot) => walk(path.join(rootDir, scanRoot)));
   const findings = applyLineHeightAllowlist(
-    files.flatMap(collectFindings).concat(checkTokenLineHeights())
+    files
+      .flatMap(collectFindings)
+      .concat(checkTokenLineHeights(), checkZLayerDefinitions())
   );
   const grouped = findings.reduce((acc, finding) => {
     acc[finding.rule] = (acc[finding.rule] || 0) + 1;
@@ -440,6 +509,11 @@ if (argv.includes('--selftest')) {
     write('apps/web/src/pages/clamp-css-ok.css', '.a { display: -webkit-box; -webkit-line-clamp: 3; }\n');
     write('apps/web/src/pages/clamp-ok.tsx', 'const s = { ...lineClampSx(2), color: "text.secondary" };\n');
     write('apps/web/src/pages/clamp-ok2.tsx', 'const base = (lines) => ({ WebkitLineClamp: lines });\n');
+    // 第 49 轮：--z-* 只许在入口两个文件定义；其它 CSS 出现即判红，块注释里的示例放过
+    write('apps/web/src/pages/z-bad.css', ':root { --z-modal: 700; }\n');
+    write('apps/web/src/pages/z-ok.css', '/* 曾经: --z-modal: 700; */\n.a { z-index: 2; }\n');
+    write('apps/web/src/theme/generated-tokens.css', ':root { --z-modal: 1500; }\n');
+    write('apps/web/src/theme/semantic-surfaces.css', ':root { --z-toast: 800; }\n');
     write('apps/web/src/theme/tokens.ts', 'export const primary = "#0f62fe";\n');
     write(
       'apps/web/src/pages/canvas.tsx',
@@ -497,6 +571,11 @@ if (argv.includes('--selftest')) {
       bad.push(`lineClampSx 配方调用被误报：${byFile('clamp-ok.tsx')[0].sample}`);
     if (byFile('clamp-ok2.tsx').length)
       bad.push(`配方内部变量行数被误报：${byFile('clamp-ok2.tsx')[0].sample}`);
+    if (!byFile('z-bad.css').length) bad.push('非入口文件里的 --z-* 定义未命中');
+    if (byFile('z-ok.css').length)
+      bad.push(`z 层块注释示例被误报：${byFile('z-ok.css')[0].sample}`);
+    if (byFile('generated-tokens.css').length || byFile('semantic-surfaces.css').length)
+      bad.push('入口文件的 --z-* 定义被误报');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -505,7 +584,7 @@ if (argv.includes('--selftest')) {
     for (const b of bad) console.error(`  - ${b}`);
     process.exit(1);
   }
-  console.log('[Gate DESIGN-TOKENS] SELFTEST PASS：硬编码与刻度内字号/行高命中 / var 兜底·注释·定义源·canvas·刻度外字号·sx fontSize·常量行高·令牌化行高·截断配方 放过');
+  console.log('[Gate DESIGN-TOKENS] SELFTEST PASS：硬编码与刻度内字号/行高/手写截断/z 层越界定义命中 / var 兜底·注释·定义源·canvas·刻度外字号·sx fontSize·常量行高·令牌化行高·截断配方·z 层入口定义 放过');
   process.exit(0);
 }
 
