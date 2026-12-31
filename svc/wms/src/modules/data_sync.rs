@@ -59,7 +59,7 @@ where
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:outbound:write"])),
-    path = "/sync/outbound-to-shipping",
+    path = "/api/wms/sync/outbound-to-shipping",
     tag = "data_sync",
     operation_id = "outbound_to_shipping",
     responses(
@@ -108,7 +108,7 @@ pub async fn outbound_to_shipping(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:outbound:write"])),
-    path = "/sync/outbound-order/{id}/to-shipping",
+    path = "/api/wms/sync/outbound-order/{id}/to-shipping",
     tag = "data_sync",
     operation_id = "create_shipping_from_outbound",
     responses(
@@ -339,7 +339,7 @@ pub struct InboundFromScmRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:inbound:write"])),
-    path = "/sync/inbound-from-scm",
+    path = "/api/wms/sync/inbound-from-scm",
     tag = "data_sync",
     operation_id = "create_inbound_from_scm",
     responses(
@@ -535,7 +535,7 @@ pub async fn create_inbound_from_scm(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:write"])),
-    path = "/sync/sync-logs",
+    path = "/api/wms/sync/sync-logs",
     tag = "data_sync",
     operation_id = "get_sync_logs",
     responses(
