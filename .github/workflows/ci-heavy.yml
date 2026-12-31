@@ -253,6 +253,9 @@ jobs:
               - 'rust-toolchain'
               - 'rust-toolchain.toml'
               - '.cargo/**'
+              - 'rustfmt.toml'
+              - '.rustfmt.toml'
+              - 'clippy.toml'
             frontend:
               - 'apps/web/**'
               - 'apps/desktop/**'
