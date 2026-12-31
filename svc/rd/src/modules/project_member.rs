@@ -26,6 +26,7 @@ pub fn create_routes() -> Router<super::ApiState> {
     post,
     security(("BearerAuth" = ["rd:write"])),
     path = "/members",
+    request_body = CreateMemberRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -217,6 +218,7 @@ pub async fn get_project_members(
     put,
     security(("BearerAuth" = ["rd:write"])),
     path = "/members/{id}",
+    request_body = UpdateMemberRequest,
     params(
 ("id" = String, Path, description = "id")
     ),

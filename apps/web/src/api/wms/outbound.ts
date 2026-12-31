@@ -90,7 +90,7 @@ export const outboundOrderApi = {
     ApiResponse<{
       order_id: string;
       approval_state: 'none' | 'pending';
-      /** 最近一次提交审批的操作人（迁移 20261224150300 之前的历史事件为空） */
+      /** 最近一次提交审批的操作人（迁移 20261230052025 之前的历史事件为空） */
       submitted_by?: string | null;
       submitted_at?: string | null;
     }>

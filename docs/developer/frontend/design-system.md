@@ -702,6 +702,7 @@ Monaco, Consolas, monospace`，与 `redesign-tokens.css` 存量值一致），�
 --leading-snug: var(--line-height-snug);
 --leading-normal: var(--line-height-normal);
 --leading-relaxed: var(--line-height-relaxed);
+--leading-reading: var(--line-height-reading);
 ```
 
 | 名字 | 比例（`--leading-*` ≡ `--line-height-*`） | 典型用途 |
@@ -711,6 +712,7 @@ Monaco, Consolas, monospace`，与 `redesign-tokens.css` 存量值一致），�
 | snug | 1.35 | 卡片标题、表格表头 |
 | normal | 1.5 | 正文默认 |
 | relaxed | 1.65 | 长段说明、卡片描述 |
+| reading | 1.8 | 长文阅读区（`pre-wrap` 的通知详情、AI 文档分析、插件介绍、Markdown 预览） |
 
 尺寸型 `--line-height-xs / sm / base / lg / xl / 2xl / 3xl`（1 / 1.25 / 1.5 / 1.75 / 1.75 / 2 / 2.25 **rem**）
 是**绝对行高**，与上面的比例档用途不同，不受影响。
@@ -725,11 +727,11 @@ Monaco, Consolas, monospace`，与 `redesign-tokens.css` 存量值一致），�
    **全仓零界面使用**（MUI 变体 h1..overline 用的是 1.2 / 1.3 / 1.4 / 1.5 字面量，只 `relaxed` 被
    `InteractiveCard` 的卡片描述引用）；而 CSS 语义层是 `tight 1.2 / relaxed 1.65`。本轮以
    **「界面实际在用的值」为准**把 TS 侧校正为 `none 1 / tight 1.2 / snug 1.35 / normal 1.5 / relaxed 1.65`
-   （顺带补齐 TS 缺失的 none / snug），CSS 五行改成别名 —— 值只有一份，改动点只有一个文件。
+   （顺带补齐 TS 缺失的 none / snug），CSS 六行改成别名 —— 值只有一份，改动点只有一个文件。
    **唯一的观感变化**是 `InteractiveCard` 卡片描述的行距 1.75 → 1.65（略紧一档），其余全仓等值。
 
 门禁 `legacy-line-height-var` 认「`--leading-*: var(--line-height-*)`」这一行是**定义**（`allowLineRegex`
-放行），在 `line-height:` 里直接引用 `--line-height-tight|normal|relaxed` 仍判红 —— 别名可以用，
+放行），在 `line-height:` 里直接引用 `--line-height-tight|normal|relaxed|reading` 仍判红 —— 别名可以用，
 绕过别名直接用 TS 口径不行。
 
 **第 42 轮（标题行高）**：MUI 变体 `h1..overline` 原本各写一遍 `1.2 / 1.3 / 1.4 / 1.5`，与上面的五档没有
@@ -738,15 +740,55 @@ Monaco, Consolas, monospace`，与 `redesign-tokens.css` 存量值一致），�
 
 | 常量键 | 值 | 用在哪 |
 | --- | --- | --- |
-| `none` / `tight` / `snug` / `normal` / `relaxed` | 1 / 1.2 / 1.35 / 1.5 / 1.65 | `typography.lineHeight` 五档（→ `--line-height-*`）；`h1` 用 `tight`，`h5..overline` 用 `normal` |
+| `none` / `tight` / `snug` / `normal` / `relaxed` / `reading` | 1 / 1.2 / 1.35 / 1.5 / 1.65 / 1.8 | `typography.lineHeight` 六档（→ `--line-height-*`）；`h1` 用 `tight`，`h5..overline` 用 `normal` |
 | `heading` | 1.3 | `h2` |
 | `subheading` | 1.4 | `h3` / `h4` |
+| `compact` | 1.4 | 正文多行截断（`lineClampSx`）与单行附注 —— 与 `subheading` 同值，但语义是正文 |
+| `reading` | 1.8 | 长文阅读区（`pre-wrap`）—— 已进 `typography.lineHeight` 六档之一，另有 `--line-height-reading` / `--leading-reading` |
 
 `heading` / `subheading` 单列、不塞进五档：它们回答的是「标题比同级正文紧多少」，而五档回答的是
 「这块文本要多松」，混进比例档会污染 `--leading-*` 的语义。门禁 `numeric-line-height-in-tokens` 只盯
 `packages/tokens/src/tokens.ts` —— `scanRoots` 到不了 `packages/`，所以它是一条**独立检查函数**而不是
 pattern（写成 pattern 会永远不命中，`--gate` 反而显示 0 偏差的假绿）；业务代码里的内联 `lineHeight`
 不受这条约束。本轮零观感变更：重跑生成器后 `generated-tokens.css` **零 diff**，即等值的证据。
+
+**第 43 轮（业务侧内联行高）**：上一轮收的是 MUI 变体，业务代码里还有 60 处内联 `lineHeight` 数字。
+逐处取证后按场景分七类，其中 38 处本来就落在上面已有刻度上（1.4 截断 12、1.35 附注 5、1.2 大标题 11、
+1 单行盒 6、1.5 正文 2、1.3 的 h6 1、1.4 单行附注 1），全部等值换成 `LINE_HEIGHT.*`；另把两处重复
+5 遍以上的写法抽成 `sharedSx.ts` 的工厂：
+
+- `lineClampSx(lines)`：`display: '-webkit-box'` + `WebkitLineClamp` + `WebkitBoxOrient: 'vertical'` +
+  `overflow: 'hidden'` + 行高。五个属性少写一个只是「文字不截断」，不报错、难发现，复制 12 份最容易连
+  行数一起抄错（`MaterialPriceSpreadDialog` 就是 3 行而不是 2 行），所以行数必须显式传参。
+- `captionHintSx`：`caption` 变体下的整块附注（`display: 'block'` + `snug`）；颜色不在配方里，仍由调用处
+  按语义传。
+- `LINE_HEIGHT` 新增 `compact: 1.4` 并从 `@topems/tokens` 导出（此前是包内常量）。
+
+**第 44 轮（长文阅读档 + 1.6 归并）**：`LINE_HEIGHT` 加 `reading: 1.8` 并入 `typography.lineHeight`
+（→ `--line-height-reading`），`--leading-reading` 同样只做别名转发；8 处长文区（`pre-wrap`）的 `1.8`
+改成等值引用，零观感。8 处中文正文的 `1.6` 归并到 `relaxed` 1.65 —— **这是本轮唯一改值的动作**：
+14px 正文下每行差 `14 × 0.05 = 0.7px`，肉眼几乎不可辨，但确实略增透气；涉及 EHS 隐患详情、QMS 标准 /
+FMEA / 问题 / 审计计划详情页，需在这些页面实测复核。至此业务侧内联比例行高只剩刻度外的孤例
+（`1.1×2` / `1.45` / `1.75`）与 `ReportBuilder` 一处 `32px` 单位错。
+
+**第 45 轮（纯数字行高门禁）**：上一轮末句说「只剩刻度外的孤例与一处 `32px` 单位错」，但当时没有任何
+门禁守着这个状态 —— 谁再随手写一个 `lineHeight: 1.5` 都不会红。本轮把这条线封住，并顺手清掉 CSS 侧
+剩下的 8 处：
+
+1. 新门禁 `line-height-literal`：业务侧（`apps/web/src`）TS/TSX 的 `lineHeight: <数字>` 与 CSS 的
+   `line-height: <数字>` 一律判红。刻度内该走 `LINE_HEIGHT.*` / `var(--leading-*)`；刻度外也不允许
+   「随手写个数字」，必须登记豁免。`--line-height-reading: 1.8` 这类定义前面是 `-`，负向断言排除；
+   `lineHeight: LINE_HEIGHT.relaxed` 不含数字，自然不命中。
+2. `LINE_HEIGHT_LITERAL_ALLOW` 清单（文件 + 值 + 原因，共 4 条）：`1.1` 两处大数字、`1.45` caption、
+   `1.75` 长正文。清单**双向校验** —— 命中即放行，条目没命中就反过来报
+   `line-height-literal-allow-unused`，豁免不会随代码改动悄悄过期。
+3. CSS 侧 8 处收口：6 处 `1.6` → `var(--leading-relaxed)`（与第 44 轮 TS 侧同口径，仍差 0.7px/行）、
+   `1.5` → `var(--leading-normal)`、`1.8` → `var(--leading-reading)`（后两处为等值）。
+4. `--gate` 偏差 0（2802 文件）；`--selftest` 扩充 fixtures：业务内联刻度内命中、`LINE_HEIGHT` 常量放过、
+   CSS 数字命中、CSS 令牌化放过。
+5. **注入自证两组**：临时插一处 `lineHeight: 1.5` → 偏差 1 判红，删掉即 PASS；把清单里的 `1.1` 改成
+   `1.15` → 同时报 `line-height-literal` 1 条 + `line-height-literal-allow-unused` 1 条（双向校验生效），
+   还原即 PASS，`git status` 无残留。
 
 ### 无单位属性不带 px（迁移产物的单位错）
 

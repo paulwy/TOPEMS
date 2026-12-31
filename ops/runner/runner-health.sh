@@ -43,6 +43,7 @@
 #   10) 顺带核对 **清单与 main 一致**（2026-12-29 加，保险）：只在 WS04 跑，每小时最多一次，
 #      比 /etc/topems/systemd-manifest.tsv 与仓库 main 的字节 sha；不一致只记 WARN，不改写、不回填。
 #      要防的是：宿主实测值被回填进清单后，systemd-drift 变成自己跟自己比、恒绿且毫无异常日志。
+#      2026-12-30 加去重：同一个 sha 对只记一次 WARN、追平补 RECOVERED，并每天补一条 SUMMARY（见下方清单块注释 5、6）。
 #
 # 安装：/usr/local/bin/runner-health.sh + runner-health.{service,timer}（每 5 分钟）。
 #
@@ -344,17 +345,49 @@ fi
 #   3) 本机清单 mtime 未超过 MAN_GRACE（默认 1800s）时不一致记 manifest-main PENDING 不判错 ——
 #      合并到部署之间存在正常窗口，这段不该刷告警；
 #   4) 超窗口仍不一致记 WARN manifest-main DIVERGE；取不到 main 记 WARN manifest-main FETCH-FAIL，下一轮再试。
+#   5) 2026-12-30 加「同状态去重 + 每日汇总」：同一个 local|main sha 对只在**首次**记 WARN，
+#      后续轮次降级成 INFO manifest-main DIVERGE-STILL（仍是可 grep 的一行，但不再算告警），
+#      追平的那一轮补一条 manifest-main RECOVERED（带持续秒数）。起因：保险块上线 12 小时里
+#      24 轮出 7 条 WARN DIVERGE，逐点取证发现全部落在同一段「main 先走、本机 7 小时没跟」的空窗，
+#      是同一件事的 7 次复述，把告警占比拉到 29%。判定本身不放宽（GRACE 仍 1800s）：
+#      要去掉的是重复，不是把「部署滞后一整天」合法化。
+#   6) 另外每天第一轮补一条 SUMMARY manifest-main <上一天>：一致 / PENDING / 不一致各几轮、
+#      不一致累计秒数与最长一次 —— 常态一致的日子不必逐行翻日志。
 MAN_SH="${RUNNER_MAN_SH:-/etc/topems/systemd-manifest.tsv}"
 MAN_USER="${RUNNER_MAN_USER:-tykj}"
 MAN_STAMP="${RUNNER_MAN_STAMP:-/var/lib/topems/manifest-main.stamp}"
+MAN_STATE="${RUNNER_MAN_STATE:-/var/lib/topems/manifest-main.state}"
+MAN_DAYF="${RUNNER_MAN_DAYFILE:-/var/lib/topems/manifest-main.day}"
 MAN_EVERY="${RUNNER_MAN_EVERY:-3600}"
 MAN_GRACE="${RUNNER_MAN_GRACE:-1800}"
+
+# 极简键值持久化（无依赖、不引 jq）：一行 key=value，改写走临时文件 + mv，避免留下半截文件。
+kv_get() { [ -f "$1" ] || return 0; grep -m1 "^$2=" "$1" 2>/dev/null | cut -d= -f2-; }
+kv_set() {
+  local f="$1" k="$2" v="$3" tmp="$1.tmp.$$"
+  { [ -f "$f" ] && grep -v "^$k=" "$f" 2>/dev/null; printf '%s=%s\n' "$k" "$v"; } > "$tmp" 2>/dev/null \
+    || { rm -f "$tmp" 2>/dev/null; return 0; }
+  mv -f "$tmp" "$f" 2>/dev/null || rm -f "$tmp" 2>/dev/null
+}
+kv_inc() { local n; n=$(kv_get "$1" "$2"); n=${n:-0}; kv_set "$1" "$2" "$((n + ${3:-1}))"; }
+
 if [ -f "$MAN_SH" ] && [ "$(hostname -s 2>/dev/null || hostname)" = "WS04" ]; then
+  man_now=$(date +%s)
   man_age=99999999
   if [ -f "$MAN_STAMP" ]; then
-    man_age=$(( $(date +%s) - $(stat -c %Y "$MAN_STAMP" 2>/dev/null || echo 0) ))
+    man_age=$(( man_now - $(stat -c %Y "$MAN_STAMP" 2>/dev/null || echo 0) ))
   fi
   if [ "$man_age" -ge "$MAN_EVERY" ]; then
+    # 每日汇总：跨天时先把上一天的计数落成一条 SUMMARY，再清零重计。
+    man_today=$(date +%F)
+    man_day=$(kv_get "$MAN_DAYF" day)
+    if [ -n "$man_day" ] && [ "$man_day" != "$man_today" ]; then
+      d_ok=$(kv_get "$MAN_DAYF" ok); d_pend=$(kv_get "$MAN_DAYF" pend); d_div=$(kv_get "$MAN_DAYF" div)
+      d_sec=$(kv_get "$MAN_DAYF" divsec); d_max=$(kv_get "$MAN_DAYF" divmax); d_ff=$(kv_get "$MAN_DAYF" ff)
+      log "SUMMARY manifest-main ${man_day}：一致 ${d_ok:-0} 轮 / PENDING ${d_pend:-0} 轮 / 不一致 ${d_div:-0} 轮（累计 ${d_sec:-0}s，最长 ${d_max:-0}s）/ FETCH-FAIL ${d_ff:-0} 轮"
+      : > "$MAN_DAYF" 2>/dev/null || true
+    fi
+    kv_set "$MAN_DAYF" day "$man_today"
     man_local="$(sha256sum "$MAN_SH" 2>/dev/null | cut -d' ' -f1)"
     man_snip="set -o pipefail; export PATH=/usr/local/bin:/usr/bin:/bin; timeout 25 gh api --hostname github.com 'repos/paulwy/TOPEMS/contents/ops/runner/systemd-manifest.tsv?ref=main' --jq .content | base64 -d | sha256sum | cut -d' ' -f1"
     if command -v runuser >/dev/null 2>&1; then
@@ -362,19 +395,52 @@ if [ -f "$MAN_SH" ] && [ "$(hostname -s 2>/dev/null || hostname)" = "WS04" ]; th
     else
       man_main="$(su - "$MAN_USER" -c "$man_snip" 2>/dev/null)"; manrc=$?
     fi
-    man_mtime_age=$(( $(date +%s) - $(stat -c %Y "$MAN_SH" 2>/dev/null || echo 0) ))
+    man_mtime_age=$(( man_now - $(stat -c %Y "$MAN_SH" 2>/dev/null || echo 0) ))
+    man_key=$(kv_get "$MAN_STATE" key)
+    man_since=$(kv_get "$MAN_STATE" since)
+    man_roundgap=$(( man_now - $(stat -c %Y "$MAN_STAMP" 2>/dev/null || echo "$man_now") ))
+    [ "${man_roundgap:-0}" -ge 0 ] || man_roundgap=0
     if [ "$manrc" -ne 0 ] || [ -z "$man_main" ]; then
       log "WARN manifest-main FETCH-FAIL（取不到 main，跳过本轮）"
+      kv_inc "$MAN_DAYF" ff
     elif [ "$man_local" = "$man_main" ]; then
+      if [ -n "$man_key" ]; then
+        man_dur=$(( man_since > 0 ? man_now - man_since : 0 ))
+        log "manifest-main RECOVERED（不一致持续 ${man_dur}s 后追平，local=main=${man_local:0:12}）"
+        : > "$MAN_STATE" 2>/dev/null || true
+      fi
       log "manifest-main OK"
+      kv_inc "$MAN_DAYF" ok
     elif [ "$man_mtime_age" -lt "$MAN_GRACE" ]; then
       log "manifest-main PENDING（本机清单 ${man_mtime_age}s 前刚更新，等部署窗口）"
+      kv_inc "$MAN_DAYF" pend
     else
-      log "WARN manifest-main DIVERGE（local=${man_local:0:12} main=${man_main:0:12}，本机清单 ${man_mtime_age}s 未更新）"
+      man_pair="${man_local:0:12}|${man_main:0:12}"
+      if [ -n "$man_key" ] && [ "$man_key" != "$man_pair" ]; then
+        # 形态变了（换了 sha 对）：旧段结束、新段重新按首次告警，避免把新问题藏在旧状态里。
+        man_old=$(( man_since > 0 ? man_now - man_since : 0 ))
+        log "INFO manifest-main DIVERGE-CHANGED（上一段 local|main=${man_key} 持续 ${man_old}s 后形态改变，按新状态重新告警）"
+        man_since=""
+      fi
+      if [ -n "$man_since" ]; then
+        man_dur=$(( man_now - man_since ))
+        log "INFO manifest-main DIVERGE-STILL（已持续 ${man_dur}s，local=${man_local:0:12} main=${man_main:0:12}；WARN 只在首次，追平后补 RECOVERED）"
+      else
+        man_since="$man_now"
+        log "WARN manifest-main DIVERGE（local=${man_local:0:12} main=${man_main:0:12}，本机清单 ${man_mtime_age}s 未更新；同状态后续轮次降级 INFO）"
+      fi
+      kv_set "$MAN_STATE" key "$man_pair"
+      kv_set "$MAN_STATE" since "$man_since"
+      kv_inc "$MAN_DAYF" div
+      kv_inc "$MAN_DAYF" divsec "$man_roundgap"
+      man_max=$(kv_get "$MAN_DAYF" divmax); man_max=${man_max:-0}
+      man_per=$(( man_now - man_since ))
+      [ "$man_per" -le "$man_max" ] || kv_set "$MAN_DAYF" divmax "$man_per"
     fi
     date +%s > "$MAN_STAMP" 2>/dev/null || true
   fi
 fi
+
 
 # systemctl 审计壳自愈（2026-12-27 加）：/usr/bin/systemctl 是「取证 + 闸门」壳，真身在 .real。
 # 一次 apt upgrade systemd 会把壳换回真身：闸门与取证同时静默消失，而其它检查照旧全绿。

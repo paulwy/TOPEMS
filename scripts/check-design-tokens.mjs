@@ -114,7 +114,7 @@ const patterns = [
   },
   {
     id: 'legacy-line-height-var',
-    description: 'CSS 里比例行高只认 --leading-*，--line-height-{tight,normal,relaxed} 是 TS 口径',
+    description: 'CSS 里比例行高只认 --leading-*，--line-height-{tight,normal,relaxed,reading} 是 TS 口径',
     // 第 40 轮：两套令牌同名不同值（--leading-tight 1.2 vs --line-height-tight 1.25、
     // relaxed 1.65 vs 1.75）。值暂未合并（会改观感），但使用面先收口：CSS 里比例行高只用
     // --leading-*；--line-height-xs..3xl 是尺寸型 rem 档，允许。
@@ -122,9 +122,47 @@ const patterns = [
     matchVarRefs: true,
     // 第 41 轮：CSS 语义层把 --leading-* 改成别名转发（`--leading-tight: var(--line-height-tight)`），
     // 那是**定义**、不是使用处，必须放行；在 `line-height:` 里直接写 var(--line-height-tight) 仍判红。
+    // 第 44 轮：新增 reading 档（长文 1.8），别名与使用面同步纳入。
     allowLineRegex:
-      /--leading-(?:none|tight|snug|normal|relaxed)\s*:\s*var\(--line-height-(?:none|tight|snug|normal|relaxed)\)\s*;/,
-    regex: /var\(--line-height-(?:tight|normal|relaxed)\)/g,
+      /--leading-(?:none|tight|snug|normal|relaxed|reading)\s*:\s*var\(--line-height-(?:none|tight|snug|normal|relaxed|reading)\)\s*;/,
+    regex: /var\(--line-height-(?:tight|normal|relaxed|reading)\)/g,
+  },
+  {
+    id: 'line-height-literal',
+    description: '比例行高写了纯数字：刻度内一律令牌化，刻度外须登记豁免（第 45 轮）',
+    // 第 41 轮定档、第 43 轮补 compact、第 44 轮补 reading 之后，比例行高是六档 + 三个语义档。
+    // 业务里剩下的纯数字行高只有两种来路：漏换令牌，或刻度外孤例。刻度内的值写数字一律判红
+    // （必须走 LINE_HEIGHT.* 或 var(--leading-*)）；刻度外的 4 处登记在 LINE_HEIGHT_LITERAL_ALLOW。
+    // 只认声明本身 —— `--line-height-reading: 1.8`（生成层定义）前面是 `-`，负向断言排除；
+    // `lineHeight: LINE_HEIGHT.relaxed` 不含数字，自然不命中。
+    regex: /(?<![\w-])line-height\s*:\s*[\d.]+|lineHeight\s*:\s*['"]?[\d.]+['"]?/g,
+  },
+];
+
+// 第 45 轮：比例行高「刻度外孤例」的显式豁免（文件 + 值 + 原因）。三条约束：
+//   1) 只放行逐条登记的条目，不按目录或路径整片放行；
+//   2) 每个条目必须真的命中一次，否则反过来报 `line-height-literal-allow-unused`（清单会腐化）；
+//   3) 新增条目要说清「为什么六档里没有对应档」—— 说不出来就该并进刻度，而不是加豁免。
+const LINE_HEIGHT_LITERAL_ALLOW = [
+  {
+    file: 'apps/web/src/components/scm/SupplierProfile360Dialog.tsx',
+    value: '1.1',
+    reason: 'h4 大号评分数字收紧行距，最紧的 tight 1.2 仍会把数字块撑开',
+  },
+  {
+    file: 'apps/web/src/components/mes/ProductionDashboardPage/components/StatCard.tsx',
+    value: '1.1',
+    reason: 'h4 指标数字，与同页其它卡片的数字块保持同一视觉',
+  },
+  {
+    file: 'apps/web/src/components/qms/QmsEightDDetailPage.tsx',
+    value: '1.75',
+    reason: '8D 问题描述长正文，比 relaxed 1.65 再松一档，六档里无对应值',
+  },
+  {
+    file: 'apps/web/src/components/ai/copilot/AICopilotRecommendations.tsx',
+    value: '1.45',
+    reason: 'caption 两行说明卡在 snug 1.35 与 normal 1.5 之间，归任一侧都会改观感',
   },
 ];
 
@@ -263,9 +301,57 @@ function checkTokenLineHeights() {
   return findings;
 }
 
+function literalValue(sample) {
+  const matched = /([\d.]+)/.exec(sample);
+  return matched ? matched[1].replace(/\.$/, '') : '';
+}
+
+/**
+ * 第 45 轮：`line-height-literal` 的豁免清单收敛。
+ *
+ * 命中清单的放行并记为「已用」；清单里没被用到的条目反过来报 `line-height-literal-allow-unused`
+ * —— 两边都要看得见，否则豁免会随代码改动悄悄过期。selftest 的 rootDir 指向临时目录，
+ * 清单里的真实文件在那里不存在，所以只在仓库根上跑 allow-unused。
+ */
+function applyLineHeightAllowlist(findings) {
+  const inRepoRoot = path.resolve(rootDir) === path.resolve(process.cwd());
+  const used = new Set();
+  const kept = [];
+
+  for (const finding of findings) {
+    if (finding.rule !== 'line-height-literal') {
+      kept.push(finding);
+      continue;
+    }
+    const key = `${finding.file}|${literalValue(finding.sample)}`;
+    if (LINE_HEIGHT_LITERAL_ALLOW.some((allow) => `${allow.file}|${allow.value}` === key)) {
+      used.add(key);
+      continue;
+    }
+    kept.push(finding);
+  }
+
+  if (inRepoRoot) {
+    for (const allow of LINE_HEIGHT_LITERAL_ALLOW) {
+      if (used.has(`${allow.file}|${allow.value}`)) continue;
+      kept.push({
+        file: allow.file,
+        line: 0,
+        rule: 'line-height-literal-allow-unused',
+        message: '豁免清单条目未命中（值已改或已收口），请删除该条',
+        sample: `lineHeight: ${allow.value} — ${allow.reason}`,
+      });
+    }
+  }
+
+  return kept;
+}
+
 function runScan() {
   const files = scanRoots.flatMap((scanRoot) => walk(path.join(rootDir, scanRoot)));
-  const findings = files.flatMap(collectFindings).concat(checkTokenLineHeights());
+  const findings = applyLineHeightAllowlist(
+    files.flatMap(collectFindings).concat(checkTokenLineHeights())
+  );
   const grouped = findings.reduce((acc, finding) => {
     acc[finding.rule] = (acc[finding.rule] || 0) + 1;
     return acc;
@@ -297,14 +383,21 @@ if (argv.includes('--selftest')) {
     write('apps/web/src/pages/weight-ok.css', '.a { font-weight: var(--font-weight-semibold); }\n');
     // 第 40 轮：无单位属性带 px 要判红；比例行高只认 --leading-*
     write('apps/web/src/pages/unit-bad.css', '.a { opacity: 0.5px; line-height: 1.6px; }\n');
-    write('apps/web/src/pages/unit-ok.css', '.a { opacity: 0.5; line-height: 1.6; }\n.b { flex: 1; z-index: 2; }\n');
+    write('apps/web/src/pages/unit-ok.css', '.a { opacity: 0.5; line-height: var(--leading-relaxed); }\n.b { flex: 1; z-index: 2; }\n');
     write('apps/web/src/pages/lh-bad.css', '.a { line-height: var(--line-height-tight); }\n');
     write('apps/web/src/pages/lh-ok.css', '.a { line-height: var(--leading-tight); }\n.b { line-height: var(--line-height-base); }\n');
     // 第 41 轮：--leading-* 的别名定义行必须放过（那是定义，不是使用处）
-    write('apps/web/src/pages/lh-alias-ok.css', '.a { --leading-tight: var(--line-height-tight); }\n');
-    // 第 42 轮：令牌定义文件里的数字行高必须判红；业务文件里的同样写法不受这条约束
+    write(
+      'apps/web/src/pages/lh-alias-ok.css',
+      '.a { --leading-tight: var(--line-height-tight); }\n.b { --leading-reading: var(--line-height-reading); }\n'
+    );
+    // 第 42 轮：令牌定义文件里的数字行高必须判红
     write('packages/tokens/src/tokens.ts', 'const t = { h1: { lineHeight: 1.2 } };\n');
-    write('apps/web/src/pages/inline-lh-ok.tsx', 'const s = { lineHeight: 1.4 };\n');
+    // 第 45 轮：业务侧（TS 与 CSS）的纯数字行高同样判红；常量写法与 --leading-* 必须放过
+    write('apps/web/src/pages/inline-lh-bad.tsx', 'const s = { lineHeight: 1.4 };\n');
+    write('apps/web/src/pages/inline-lh-ok.tsx', 'const s = { lineHeight: LINE_HEIGHT.relaxed };\n');
+    write('apps/web/src/pages/css-lh-bad.css', '.a { line-height: 1.5; }\n');
+    write('apps/web/src/pages/css-lh-ok.css', '.a { line-height: var(--leading-normal); }\n');
     write('apps/web/src/pages/comment.tsx', '/* color: #abcdef; p: "9px" */\nconst x = 1;\n');
     write('apps/web/src/theme/tokens.ts', 'export const primary = "#0f62fe";\n');
     write(
@@ -336,8 +429,12 @@ if (argv.includes('--selftest')) {
     if (byFile('lh-alias-ok.css').length)
       bad.push(`--leading-* 别名定义被误报：${byFile('lh-alias-ok.css')[0].sample}`);
     if (!grouped['numeric-line-height-in-tokens']) bad.push('tokens.ts 里的数字变体行高未命中');
+    if (!byFile('inline-lh-bad.tsx').length) bad.push('业务内联的刻度内行高 1.4 未命中');
     if (byFile('inline-lh-ok.tsx').length)
-      bad.push(`业务文件的内联 lineHeight 被误报：${byFile('inline-lh-ok.tsx')[0].sample}`);
+      bad.push(`LINE_HEIGHT 常量写法被误报：${byFile('inline-lh-ok.tsx')[0].sample}`);
+    if (!byFile('css-lh-bad.css').length) bad.push('CSS 纯数字行高 1.5 未命中');
+    if (byFile('css-lh-ok.css').length)
+      bad.push(`CSS 令牌化行高被误报：${byFile('css-lh-ok.css')[0].sample}`);
     if (byFile('css-ok.css').length)
       bad.push(`刻度外/已令牌化字号误报：${byFile('css-ok.css')[0].sample}`);
     if (byFile('sx-ok.tsx').length)
@@ -355,7 +452,7 @@ if (argv.includes('--selftest')) {
     for (const b of bad) console.error(`  - ${b}`);
     process.exit(1);
   }
-  console.log('[Gate DESIGN-TOKENS] SELFTEST PASS：硬编码与刻度内字号命中 / var 兜底·注释·定义源·canvas·刻度外字号·sx fontSize 放过');
+  console.log('[Gate DESIGN-TOKENS] SELFTEST PASS：硬编码与刻度内字号/行高命中 / var 兜底·注释·定义源·canvas·刻度外字号·sx fontSize·常量行高·令牌化行高 放过');
   process.exit(0);
 }
 

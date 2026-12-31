@@ -1097,6 +1097,7 @@ pub async fn list_plans_alias(
     security(("BearerAuth" = ["ehs:read"])),
     path = "/api/ehs/emergency-plans",
     tag = "ehs",
+    request_body = CreatePlanRequest,
     responses((status = 200, description = "OK"))
 )]
 #[allow(dead_code)]

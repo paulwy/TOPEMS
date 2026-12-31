@@ -1592,5 +1592,11 @@
   "qms.eight_d_redesign.status_root_cause": "D4 根本原因",
   "qms.eight_d_redesign.status_permanent_action": "D5 永久措施",
   "qms.eight_d_redesign.status_verified": "D6/D7 验证与预防",
-  "qms.eight_d_redesign.status_cancelled": "已取消"
+  "qms.eight_d_redesign.status_cancelled": "已取消",
+  "qms.audit_redesign.toast_list_fail": "审核计划加载失败",
+  "qms.eight_d_redesign.list_unexpected_shape": "8D 报告列表返回格式异常",
+  "qms.eight_d_redesign.toast_list_fail": "8D 报告加载失败",
+  "qms.inspection_redesign.toast_list_fail": "质检单加载失败",
+  "qms.nonconformance_redesign.list_unexpected_shape": "不合格列表返回格式异常",
+  "qms.nonconformance_redesign.toast_list_fail": "不合格记录加载失败"
 }

@@ -4,3 +4,6 @@
 # database/migrations/20261128005800_rls_catalog_write_guard_and_null_backfill.sql  # 改号 -> 20261201000000（仓库水位 20261129240000，内容逐字一致）
 # database/migrations/20261128005900_public_search_recent_tenant_column.sql        # 改号 -> 20261201001000（同上）
 database/migrations/20261210180000_drop_dead_plugin_registry_codes.sql  # 改号 -> 20261218200700（旧号 < 账本 max 20261214133900 落入插队区间，前向补丁承接，SQL 语义逐字未改）
+database/migrations/20261224131421_wms_inventory_unique_per_warehouse.sql  # 改号 -> 20261230052024（旧号 < 账本 max 20261229170844 落入 R2 插队区间，SQL 语义逐字未改；由 #2494 合入）
+database/migrations/20261224150300_wms_approval_events_created_at.sql  # 改号 -> 20261230052025（旧号 < 账本 max 20261229170844 落入 R2 插队区间，SQL 语义逐字未改；由 #2494 合入）
+database/rollback/20261224150300_wms_approval_events_created_at.rollback.sql  # 随迁移改号 -> 20261230052025_wms_approval_events_created_at.rollback.sql，回滚语义逐字未改
