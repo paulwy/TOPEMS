@@ -490,6 +490,14 @@ def selftest() -> int:
     return 0 if ok else 1
 
 
+FILE_LINE_RE = re.compile(r'(:)\d+(?= )')
+
+
+def normalize_lines(text: str) -> str:
+    """把 `svc/x.rs:1228 reads ...` 里的行号抹成占位，只留下「哪个文件、怎么读写的」。"""
+    return FILE_LINE_RE.sub(r'\1<N>', text)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--write', action='store_true')
@@ -509,14 +517,21 @@ def main() -> int:
                           'leak': sum(1 for r in rows if not r['closed'])},
                          ensure_ascii=False, indent=1) + '\n'
     if a.check:
-        ok = json_path.exists() and OUT_MD.exists()
-        if ok and json_path.read_text(encoding='utf-8') != payload:
-            ok = False
-        if ok and OUT_MD.read_text(encoding='utf-8') != md:
-            ok = False
-        if not ok:
+        if not (json_path.exists() and OUT_MD.exists()):
+            print('[flow-closure] FAIL 缺生成物，重跑 --write', file=sys.stderr)
+            return 1
+        # 行号只是给人指路的坐标：上面插了几行代码就整批 ±N，判据跟着红会让每个
+        # 碰过 svc/** 的 PR 都去 amend 一次（2026-12-30 这里就卡住过一条主线）。比对时
+        # 抹掉 `文件:行号` 里的行号，真变了（值集/写入点增减/闭合结论）才判红；
+        # 行号本身由 --write 顺手刷准，不作为合入条件。
+        same_json = normalize_lines(json_path.read_text(encoding='utf-8')) == normalize_lines(payload)
+        same_md = normalize_lines(OUT_MD.read_text(encoding='utf-8')) == normalize_lines(md)
+        if not (same_json and same_md):
             print('[flow-closure] FAIL 生成物与当前代码/流转设计不同步，重跑 --write', file=sys.stderr)
             return 1
+        if json_path.read_text(encoding='utf-8') != payload or OUT_MD.read_text(encoding='utf-8') != md:
+            print('[flow-closure] PASS（仅行号漂移，--write 可顺手刷准）')
+            return 0
         print(f"[flow-closure] PASS {len(rows)} 列（闭合 {sum(1 for r in rows if r['closed'])}）")
         return 0
     if a.write:

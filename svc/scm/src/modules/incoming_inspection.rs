@@ -2016,6 +2016,7 @@ pub async fn list_inspection_records(
     post,
     security(("BearerAuth" = ["scm:incoming-inspection:write"])),
     path = "/incoming-inspections/{id}/records",
+    request_body = CreateInspectionRecordRequest,
     params(
         ("id" = String, Path, description = "id")
     ),

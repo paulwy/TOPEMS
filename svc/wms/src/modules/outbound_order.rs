@@ -2490,7 +2490,7 @@ pub struct OutboundApprovalState {
     pub approval_state: String,
     /// 最近一次提交审批的操作人（approval_state=pending 时有值）
     pub submitted_by: Option<String>,
-    /// 最近一次提交审批的时间（迁移 20261224150300 之前的历史事件为 NULL）
+    /// 最近一次提交审批的时间（迁移 20261230052025 之前的历史事件为 NULL）
     pub submitted_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
@@ -2507,7 +2507,7 @@ struct PendingApproval {
 /// 离开 packing（分别去 shipping / picking），所以「状态不是 packing」时一律
 /// 视为无待审批，避免残留事件造成假阳性。
 ///
-/// `created_at` 由迁移 `20261224150300` 补入，该迁移之前的历史事件为 NULL，
+/// `created_at` 由迁移 `20261230052025` 补入，该迁移之前的历史事件为 NULL，
 /// 因此排序必须 `NULLS LAST`；历史 NULL 行的相对顺序不可知，取到的操作人可能是
 /// 其中任意一条，仅用于展示。
 async fn outbound_pending_approval(

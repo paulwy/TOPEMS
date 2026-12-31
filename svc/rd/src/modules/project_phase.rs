@@ -33,6 +33,7 @@ pub fn create_routes() -> Router<super::ApiState> {
     post,
     security(("BearerAuth" = ["rd:write"])),
     path = "/phases",
+    request_body = CreatePhaseRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -258,6 +259,7 @@ pub async fn get_project_phases(
     put,
     security(("BearerAuth" = ["rd:write"])),
     path = "/phases/{id}",
+    request_body = UpdatePhaseRequest,
     params(
 ("id" = String, Path, description = "id")
     ),

@@ -1,4 +1,4 @@
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import React, { useState } from 'react';
 import {
   FileText,
@@ -567,7 +567,15 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
               >
                 {i18n.t('pages.report_builder.k7')}
               </Button>
-              <Typography sx={{ color: 'grey.400', lineHeight: `${designTokens.spacing.xl}px` }}>
+              <Typography
+                sx={{
+                  color: 'grey.400',
+                  alignSelf: 'stretch',
+                  display: 'flex',
+                  alignItems: 'center',
+                  lineHeight: LINE_HEIGHT.none,
+                }}
+              >
                 |
               </Typography>
               <Button
