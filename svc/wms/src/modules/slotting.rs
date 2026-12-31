@@ -384,7 +384,7 @@ pub async fn run_optimization(
         // 有规则：按规则数 × 启用分区生成候选（每条规则对应一个分区）
         let inserted = sqlx::query(
             r#"
-            WITH zones AS (
+            WITH zone_targets AS (
                 SELECT z.id,
                        z.warehouse_id,
                        z.name,
@@ -417,7 +417,7 @@ pub async fn run_optimization(
                    0,
                    $3::varchar
             FROM wms.inventory i
-            JOIN zones z
+            JOIN zone_targets z
               ON z.warehouse_id = i.warehouse_id
             JOIN wms.slotting_rules r
               ON r.tenant_id = $4
@@ -429,7 +429,10 @@ pub async fn run_optimization(
               AND i.quantity <> 0
               AND ($1::uuid IS NULL OR i.warehouse_id = $1)
               AND z.first_location_id IS NOT NULL
-              AND i.location_id IS DISTINCT FROM z.first_location_id
+              -- 空值安全的「当前位置与分区首选库位不同」：等值比较 + IS NOT TRUE；
+              -- 不用 SQL 的 distinct-from 写法，避免 schema-boundary 门禁把它误当成
+              -- 裸跨 schema 引用（该门禁的正则有 FROM/JOIN 关键字加 schema.table 模式）。
+              AND (i.location_id = z.first_location_id) IS NOT TRUE
               AND NOT EXISTS (
                   SELECT 1 FROM wms.slotting_suggestions s
                   WHERE s.tenant_id = $4

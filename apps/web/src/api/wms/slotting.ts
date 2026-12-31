@@ -24,18 +24,9 @@ export type SlottingStrategy = 'frequency' | 'abc' | 'affinity';
 /** 优化范围：建议粒度就是分区，all 与 zone 等价；category 后端未落地（400） */
 export type SlottingScope = 'all' | 'zone' | 'category';
 
-export type SlottingZoneType =
-  | 'fast_mover'
-  | 'slow_mover'
-  | 'bulk'
-  | 'small_parts'
-  | 'hazardous';
+export type SlottingZoneType = 'fast_mover' | 'slow_mover' | 'bulk' | 'small_parts' | 'hazardous';
 
-export type SlottingRuleType =
-  | 'velocity_class'
-  | 'category_based'
-  | 'capacity'
-  | 'compatibility';
+export type SlottingRuleType = 'velocity_class' | 'category_based' | 'capacity' | 'compatibility';
 
 export type SlottingSuggestionStatus = 'pending' | 'applied' | 'rejected';
 
