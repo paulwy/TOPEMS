@@ -816,11 +816,26 @@ pub struct UpdateAlertRuleRequest {
 pub struct SmartAlertSystem;
 
 impl SmartAlertSystem {
+    /// 默认规则的稳定 ID。
+    ///
+    /// 原实现四条规则在每次 `default_rules()` 里都调 `Uuid::new_v4()`，同一进程内两次
+    /// 调用得到互不相同的 ID：`get_alert_summary` 用一次 `default_rules()` 建
+    /// `rule_id → metric` 映射，再去匹配 `evaluate_alerts()`（内部又建一次规则）产出的
+    /// `alert.rule_id`，两边永远对不上，`by_metric` 恒为空。规则是代码内置常量，
+    /// ID 本来就该稳定，改用固定值。
+    const RULE_ID_CASH_BALANCE: Uuid = Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0001);
+    const RULE_ID_RECEIVABLE_OVERDUE: Uuid =
+        Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0002);
+    const RULE_ID_BUDGET_VARIANCE: Uuid =
+        Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0003);
+    const RULE_ID_CASH_FLOW_TREND: Uuid =
+        Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0004);
+
     /// 默认告警规则
     pub fn default_rules() -> Vec<AlertRule> {
         vec![
             AlertRule {
-                rule_id: Uuid::new_v4(),
+                rule_id: Self::RULE_ID_CASH_BALANCE,
                 name: "现金余额过低".to_string(),
                 description: "当现金余额低于阈值时触发告警".to_string(),
                 metric: "cash_balance".to_string(),
@@ -830,7 +845,7 @@ impl SmartAlertSystem {
                 enabled: true,
             },
             AlertRule {
-                rule_id: Uuid::new_v4(),
+                rule_id: Self::RULE_ID_RECEIVABLE_OVERDUE,
                 name: "应收账款逾期率过高".to_string(),
                 description: "当应收账款逾期率超过阈值时触发告警".to_string(),
                 metric: "receivable_overdue_rate".to_string(),
@@ -840,7 +855,7 @@ impl SmartAlertSystem {
                 enabled: true,
             },
             AlertRule {
-                rule_id: Uuid::new_v4(),
+                rule_id: Self::RULE_ID_BUDGET_VARIANCE,
                 name: "预算偏差过大".to_string(),
                 description: "当预算偏差率超过阈值时触发告警".to_string(),
                 metric: "budget_variance_rate".to_string(),
@@ -850,7 +865,7 @@ impl SmartAlertSystem {
                 enabled: true,
             },
             AlertRule {
-                rule_id: Uuid::new_v4(),
+                rule_id: Self::RULE_ID_CASH_FLOW_TREND,
                 name: "现金流趋势恶化".to_string(),
                 description: "当现金流趋势出现显著恶化时触发告警".to_string(),
                 metric: "cash_flow_trend".to_string(),
@@ -940,7 +955,9 @@ impl SmartAlertSystem {
     pub fn acknowledge_alert(alert_id: Uuid) -> SmartAlert {
         SmartAlert {
             alert_id,
-            rule_id: Uuid::new_v4(),
+            // 确认/解决动作不属于任何规则触发，原实现随机造一个 rule_id，
+            // 会让「按规则回溯告警」的逻辑指到不存在的规则。用 nil 表示无来源规则。
+            rule_id: Uuid::nil(),
             triggered_at: Utc::now(),
             metric_value: Decimal::ZERO,
             threshold_value: Decimal::ZERO,
@@ -955,7 +972,7 @@ impl SmartAlertSystem {
     pub fn resolve_alert(alert_id: Uuid) -> SmartAlert {
         SmartAlert {
             alert_id,
-            rule_id: Uuid::new_v4(),
+            rule_id: Uuid::nil(),
             triggered_at: Utc::now(),
             metric_value: Decimal::ZERO,
             threshold_value: Decimal::ZERO,
@@ -2066,6 +2083,35 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn default_rules_have_stable_ids() {
+        // 回归：规则是代码内置常量，两次取到的 ID 必须一致。原实现每次 new_v4()，
+        // 导致 get_alert_summary 的 rule_id → metric 映射与 evaluate_alerts 产出的
+        // alert.rule_id 永远对不上，by_metric 恒为空。
+        let a: Vec<Uuid> = SmartAlertSystem::default_rules()
+            .iter()
+            .map(|r| r.rule_id)
+            .collect();
+        let b: Vec<Uuid> = SmartAlertSystem::default_rules()
+            .iter()
+            .map(|r| r.rule_id)
+            .collect();
+        assert_eq!(a, b, "default_rules 两次调用返回的 rule_id 不一致");
+        let mut uniq = a.clone();
+        uniq.sort();
+        uniq.dedup();
+        assert_eq!(uniq.len(), a.len(), "默认规则的 rule_id 出现重复");
+        // 确认/解决不属于任何规则，rule_id 用 nil 而不是随机值
+        assert_eq!(
+            SmartAlertSystem::acknowledge_alert(Uuid::new_v4()).rule_id,
+            Uuid::nil()
+        );
+        assert_eq!(
+            SmartAlertSystem::resolve_alert(Uuid::new_v4()).rule_id,
+            Uuid::nil()
+        );
     }
 
     #[test]
