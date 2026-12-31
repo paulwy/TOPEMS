@@ -69,6 +69,7 @@ run "合并审计审批构成判据（集内/集外 × 零审批/自批/互批/�
 run "合并保护审计（ruleset 八条判据 / legacy 回滚路径 / 空对象不误判）" node scripts/ci/check-merge-protection.mjs --selftest
 run "并发策略（长跑作业不得被 cancel / 分片必须不取消）" python3 scripts/ci/check-concurrency-policy.py --selftest
 run "runner 标签契约（拼错/孤儿/单点/同集合）" python3 scripts/ci/check-runner-labels.py --selftest
+run "systemd 基线清单（sha 不符/源缺失/unit 未登记）" python3 scripts/ci/check-systemd-manifest.py --selftest
 run "shellcheck 回归防线" bash scripts/ci/check-shellcheck.sh --selftest
 run "gitleaks 全历史守卫" bash scripts/ci/check-gitleaks-full.sh --selftest
 run "业务域运行态探活" bash scripts/dev/domain-probe.sh --selftest
@@ -230,6 +231,10 @@ run "i18n 引用键逐条存在性" node scripts/ci/check-i18n-referenced-keys.m
 # 占位提示尺子：判据错了只会「一处都不报」，所以四种夹具态（干净/中文占位/键形态占位/
 # 测试·故事·语言包·领域枚举不判）必须自证。
 run "用户可见占位提示" node scripts/ci/check-ui-placeholder-prompts.mjs --selftest
+
+# 重复端点尺子：判据错了只会「一条都不缺」地放行，所以四个夹具态（跨模块重复 /
+# 各管各的 / 同文件多次 / 动态段归一）必须自证。
+run "前端 API 端点重复绑定尺子" node scripts/ci/check-duplicate-api-endpoints.mjs --selftest
 # 行尾门禁：--staged 必须按索引 blob 判定（autocrlf 下「索引 LF / 工作区 CRLF」不得误判），
 # 策略与 .gitattributes 必须一致。两条都是「静默放行」高发点，夹具进 CI 才作数。
 run "行尾策略与索引语义（索引/工作区分开判）" node scripts/ci/check-eol.mjs --selftest
