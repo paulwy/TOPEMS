@@ -19,6 +19,9 @@
  *
  * 排除：`__tests__/`、`*.test.*`、`*.stories.*`（演示态）、`i18n/locales/`（文案原文另有一套门禁）、
  *       `api/generated/`（生成客户端）。
+ *       注释行（`//`、`/* … *\/`、块注释续行的 `*`）不判：注释不是用户可见文案，
+ *       而清理占位提示时正文往往要在注释里写清「这里不再是占位」，按字面判会把正当注释误判成占位。
+ *       行尾源码 + 行尾注释仍按源码部分判（注释不影响其前面的字符串/JSX）。
  *
  * 用法：
  *   node scripts/ci/check-ui-placeholder-prompts.mjs [--json] [--root=<repo>] [--selftest]
@@ -71,7 +74,14 @@ export function scan({ root = DEFAULT_ROOT } = {}) {
   for (const file of walk(webSrc)) {
     if (shouldSkip(file)) continue;
     const lines = fs.readFileSync(file, 'utf8').split('\n');
+    let inBlockComment = false;
     lines.forEach((line, idx) => {
+      const trimmed = line.trim();
+      // 注释行不算用户可见文案：块注释整体跳过，行注释/块注释续行整体跳过
+      const isCommentLine = inBlockComment || trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*');
+      if (inBlockComment && trimmed.includes('*/')) inBlockComment = false;
+      else if (!inBlockComment && trimmed.startsWith('/*') && !trimmed.includes('*/')) inBlockComment = true;
+      if (isCommentLine) return;
       const m = line.match(TOKEN_RE);
       if (!m) return;
       hits.push({
@@ -123,6 +133,22 @@ function runSelftest() {
   make('pages/demo/Stub2.tsx', "t('x.coming_soon');\n");
   ok('coming_soon 判红', scan({ root: tmp }).some((h) => h.token === 'coming_soon'));
 
+  // 3b) 注释里的同名词不算占位（注释非用户可见；清理占位时正文需要在注释里写清「不再是占位」）
+  make(
+    'components/demo/Commented.tsx',
+    [
+      "// 这里不再是「功能开发中」提示，已接真实接口",
+      '/**',
+      ' * 「功能提示 / 某个功能开发中」，端点没有调用方；这里做成真实 what-if：',
+      ' */',
+      'export const B = () => <div>已接真实接口</div>;',
+      "const tip = '功能开发中'; // 行尾注释不影响源码部分判定",
+      '',
+    ].join('\n')
+  );
+  const commentHits = scan({ root: tmp }).filter((h) => h.file.endsWith('Commented.tsx'));
+  ok('注释行不判红', commentHits.length === 1 && commentHits[0].line === 6);
+
   // 4) 测试/故事/语言包/领域枚举 → 不判
   make('components/demo/Stub.stories.tsx', "title: '开发中',\n");
   make('components/demo/__tests__/x.test.tsx', "expect('coming_soon').toBeTruthy();\n");
@@ -134,12 +160,12 @@ function runSelftest() {
   const hits = scan({ root: tmp });
   ok(
     '测试/故事/语言包/枚举不判',
-    hits.length === 2 && hits.every((h) => !h.file.includes('__tests__') && !h.file.includes('locales'))
+    hits.length === 3 && hits.every((h) => !h.file.includes('__tests__') && !h.file.includes('locales'))
   );
 
   fs.rmSync(tmp, { recursive: true, force: true });
   const pass = results.every((r) => r.pass);
-  console.log(pass ? 'selftest 自证 4/4 通过' : 'selftest 自证失败');
+  console.log(pass ? 'selftest 自证 5/5 通过' : 'selftest 自证失败');
   return pass ? 0 : 1;
 }
 
