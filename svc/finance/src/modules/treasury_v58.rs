@@ -42,6 +42,15 @@ use topems_shared_core::response::ApiResponse;
 
 // ==================== 枚举类型 ====================
 
+/// 写入侧拒绝标记：非法枚举值、余额不足、资金操作未实现。
+/// handler 用 `map_treasury_error` 把这些 `Protocol` 映射成 4xx/503，
+/// 其余错误维持既有映射。
+pub const INVALID_ENUM_MARKER: &str = "INVALID_ENUM";
+pub const NO_ACTUAL_BALANCE_MARKER: &str = "NO_ACTUAL_BALANCE";
+pub const INSUFFICIENT_BALANCE_MARKER: &str = "INSUFFICIENT_BALANCE";
+pub const POOL_NOT_FOUND_MARKER: &str = "POOL_NOT_FOUND";
+pub const ACTION_NOT_IMPLEMENTED_MARKER: &str = "ACTION_NOT_IMPLEMENTED";
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum PoolType {
@@ -60,10 +69,18 @@ impl PoolType {
     }
 
     fn from_str(s: &str) -> Self {
-        match s {
-            "virtual" => PoolType::Virtual,
-            "notional" => PoolType::Notional,
-            _ => PoolType::Physical,
+        Self::from_str_opt(s).unwrap_or(PoolType::Physical)
+    }
+
+    /// 严格解析：未知值返回 None。
+    /// 写入路径用这个版本 —— `from_str` 的静默回退会把 `pool_type="fancy"`
+    /// 悄悄存成 physical，库里的枚举值就不再是用户提交的值。
+    fn from_str_opt(s: &str) -> Option<Self> {
+        match s.trim() {
+            "physical" => Some(PoolType::Physical),
+            "virtual" => Some(PoolType::Virtual),
+            "notional" => Some(PoolType::Notional),
+            _ => None,
         }
     }
 }
@@ -123,10 +140,16 @@ impl ForecastType {
     }
 
     fn from_str(s: &str) -> Self {
-        match s {
-            "short_term" => ForecastType::ShortTerm,
-            "long_term" => ForecastType::LongTerm,
-            _ => ForecastType::MediumTerm,
+        Self::from_str_opt(s).unwrap_or(ForecastType::MediumTerm)
+    }
+
+    /// 严格解析：未知值返回 None（写入路径用）。
+    fn from_str_opt(s: &str) -> Option<Self> {
+        match s.trim() {
+            "short_term" => Some(ForecastType::ShortTerm),
+            "medium_term" => Some(ForecastType::MediumTerm),
+            "long_term" => Some(ForecastType::LongTerm),
+            _ => None,
         }
     }
 }
@@ -167,11 +190,18 @@ impl ActionType {
     }
 
     fn from_str(s: &str) -> Self {
-        match s {
-            "borrow" => ActionType::Borrow,
-            "transfer" => ActionType::Transfer,
-            "hedge" => ActionType::Hedge,
-            _ => ActionType::Invest,
+        Self::from_str_opt(s).unwrap_or(ActionType::Invest)
+    }
+
+    /// 严格解析：未知值返回 None。
+    /// `execute_action` 原来用静默版，`action_type="fx_swap"` 会被当成 invest 执行。
+    fn from_str_opt(s: &str) -> Option<Self> {
+        match s.trim() {
+            "invest" => Some(ActionType::Invest),
+            "borrow" => Some(ActionType::Borrow),
+            "transfer" => Some(ActionType::Transfer),
+            "hedge" => Some(ActionType::Hedge),
+            _ => None,
         }
     }
 }
@@ -349,11 +379,15 @@ impl CashPoolManager {
     ) -> Result<CashPool, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
         let id = Uuid::new_v4();
-        let pool_type = req
-            .pool_type
-            .as_deref()
-            .map(PoolType::from_str)
-            .unwrap_or(PoolType::Physical);
+        // 写入侧严格解析：非法 pool_type 不再静默存成 physical。
+        let pool_type = match req.pool_type.as_deref() {
+            None => PoolType::Physical,
+            Some(raw) => PoolType::from_str_opt(raw).ok_or_else(|| {
+                sqlx::Error::Protocol(format!(
+                    "{INVALID_ENUM_MARKER}: pool_type 必须是 physical / virtual / notional，收到 {raw:?}"
+                ))
+            })?,
+        };
         let currency = req.currency.unwrap_or_else(|| "CNY".to_string());
         let entities = req.entities.unwrap_or_default();
         let entities_array: Vec<String> = entities;
@@ -386,7 +420,7 @@ impl CashPoolManager {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
         let row = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, name, pool_type, currency, balance, entities, created_at FROM finance.finance_v58_cash_pools WHERE id = $1"),
+            only_own_schema_query!("finance", "SELECT id, name, pool_type, currency, balance, entities, created_at FROM finance.finance_v58_cash_pools WHERE id = $1 AND deleted_at IS NULL"),
         )
         .bind(pool_id)
         .fetch_one(&mut scope)
@@ -403,7 +437,7 @@ impl CashPoolManager {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
         let rows = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, name, pool_type, currency, balance, entities, created_at FROM finance.finance_v58_cash_pools ORDER BY created_at DESC LIMIT 500"),
+            only_own_schema_query!("finance", "SELECT id, name, pool_type, currency, balance, entities, created_at FROM finance.finance_v58_cash_pools WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 500"),
         )
         .fetch_all(&mut scope)
         .await;
@@ -418,15 +452,22 @@ impl CashPoolManager {
         req: AllocateFundsRequest,
     ) -> Result<Vec<PoolAllocation>, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
-        let mut allocations = Vec::new();
         let now = Utc::now();
+
+        let mut allocations = Vec::new();
+        let batch_total: Decimal = req.allocations.iter().map(|i| i.amount).sum();
 
         for item in &req.allocations {
             let allocation_id = Uuid::new_v4();
-            let percentage = item.percentage.unwrap_or(if item.amount > Decimal::ZERO {
-                0.0
-            } else {
-                0.0
+            // 未传 percentage 时按本批次内金额占比给出。
+            // 原实现 `if item.amount > 0 { 0.0 } else { 0.0 }` 两个分支完全相同，
+            // 等于无论金额多少都写 0。
+            let percentage = item.percentage.unwrap_or_else(|| {
+                if batch_total > Decimal::ZERO {
+                    (item.amount / batch_total).to_f64().unwrap_or(0.0) * 100.0
+                } else {
+                    0.0
+                }
             });
 
             let allocation = sqlx::query_as::<_, PoolAllocation>(only_own_schema_query!(
@@ -463,12 +504,79 @@ impl CashPoolManager {
         let currency = req.currency.unwrap_or_else(|| "CNY".to_string());
         let now = Utc::now();
 
-        let from_pool = Self::get_pool(db, txn, Some(tenant_id), req.from_pool).await?;
-        if from_pool.balance < req.amount {
-            return Err(sqlx::Error::PoolClosed);
+        if req.amount <= Decimal::ZERO {
+            return Err(sqlx::Error::Protocol(format!(
+                "{INVALID_ENUM_MARKER}: 调拨金额必须大于 0，收到 {}",
+                req.amount
+            )));
+        }
+        if req.from_pool == req.to_pool {
+            return Err(sqlx::Error::Protocol(format!(
+                "{INVALID_ENUM_MARKER}: 调出池与调入池不能相同（{}）",
+                req.from_pool
+            )));
         }
 
         let mut scope = db.scope_with(txn).await?;
+
+        // 余额划转必须真的落库：原实现只校验 `from_pool.balance < amount` 就插一条
+        // completed 的调拨记录，两个池的 balance 一个都不改 —— 同一笔钱可以在池之间
+        // 无限次「调拨」而总额不变。而且 create_pool 把 balance 初始化为 0、之后再无
+        // 任何地方更新它，于是 `0 < amount` 恒真，任何正金额调拨都直接失败。
+        let debited: Option<Decimal> = sqlx::query_scalar(only_own_schema_query!(
+            "finance",
+            r#"UPDATE finance.finance_v58_cash_pools
+            SET balance = balance - $1
+            WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL AND balance >= $1
+            RETURNING balance"#
+        ))
+        .bind(req.amount)
+        .bind(req.from_pool)
+        .bind(tenant_id)
+        .fetch_optional(&mut scope)
+        .await?;
+
+        if debited.is_none() {
+            // 区分「池不存在」与「余额不足」：前者 404，后者 409。
+            let exists: Option<Uuid> = sqlx::query_scalar(only_own_schema_query!(
+                "finance",
+                "SELECT id FROM finance.finance_v58_cash_pools WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+            ))
+            .bind(req.from_pool)
+            .bind(tenant_id)
+            .fetch_optional(&mut scope)
+            .await?;
+
+            return Err(sqlx::Error::Protocol(match exists {
+                Some(_) => format!(
+                    "{INSUFFICIENT_BALANCE_MARKER}: 调出池 {} 余额不足，无法调拨 {}",
+                    req.from_pool, req.amount
+                ),
+                None => format!("{POOL_NOT_FOUND_MARKER}: 调出池 {} 不存在", req.from_pool),
+            }));
+        }
+
+        let credited: Option<Decimal> = sqlx::query_scalar(only_own_schema_query!(
+            "finance",
+            r#"UPDATE finance.finance_v58_cash_pools
+            SET balance = balance + $1
+            WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL
+            RETURNING balance"#
+        ))
+        .bind(req.amount)
+        .bind(req.to_pool)
+        .bind(tenant_id)
+        .fetch_optional(&mut scope)
+        .await?;
+
+        if credited.is_none() {
+            // 调入池不存在：整个事务由中间件回滚，借记不会留下。
+            return Err(sqlx::Error::Protocol(format!(
+                "{POOL_NOT_FOUND_MARKER}: 调入池 {} 不存在",
+                req.to_pool
+            )));
+        }
+
         let transfer = sqlx::query_as::<_, PoolTransfer>(only_own_schema_query!(
             "finance",
             r#"INSERT INTO finance.finance_v58_pool_transfers
@@ -510,7 +618,7 @@ impl CashPoolManager {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
         let rows = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, from_pool, to_pool, amount, currency, reference, status, created_at FROM finance.finance_v58_pool_transfers WHERE (from_pool = $1 OR to_pool = $1) ORDER BY created_at DESC LIMIT 200"),
+            only_own_schema_query!("finance", "SELECT id, from_pool, to_pool, amount, currency, reference, status, created_at FROM finance.finance_v58_pool_transfers WHERE (from_pool = $1 OR to_pool = $1) AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 200"),
         )
         .bind(pool_id)
         .fetch_all(&mut scope)
@@ -536,7 +644,7 @@ impl CashPoolManager {
 
         for entity_id in &entities {
             let allocations: Vec<PoolAllocation> = sqlx::query_as(
-                only_own_schema_query!("finance", "SELECT id, pool_id, entity_id, amount, percentage, allocated_at FROM finance.finance_v58_pool_allocations WHERE pool_id = $1 AND entity_id = $2 AND tenant_id = $3"),
+                only_own_schema_query!("finance", "SELECT id, pool_id, entity_id, amount, percentage, allocated_at FROM finance.finance_v58_pool_allocations WHERE pool_id = $1 AND entity_id = $2 AND tenant_id = $3 AND deleted_at IS NULL"),
             )
             .bind(req.pool_id)
             .bind(entity_id)
@@ -604,18 +712,37 @@ impl CashFlowPredictor {
     ) -> Result<ForecastScenario, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
         let id = Uuid::new_v4();
-        let scenario_type = req
-            .scenario_type
-            .as_deref()
-            .map(ForecastType::from_str)
-            .unwrap_or(ForecastType::MediumTerm);
+        // 写入侧严格解析：非法 scenario_type 不再静默存成 medium_term。
+        let scenario_type = match req.scenario_type.as_deref() {
+            None => ForecastType::MediumTerm,
+            Some(raw) => ForecastType::from_str_opt(raw).ok_or_else(|| {
+                sqlx::Error::Protocol(format!(
+                    "{INVALID_ENUM_MARKER}: scenario_type 必须是 short_term / medium_term / long_term，收到 {raw:?}"
+                ))
+            })?,
+        };
         let horizon = req.horizon_days.unwrap_or(90);
+        if horizon <= 0 {
+            return Err(sqlx::Error::Protocol(format!(
+                "{INVALID_ENUM_MARKER}: horizon_days 必须为正，收到 {horizon}"
+            )));
+        }
+
+        // confidence 从 assumptions 读；未标定时写 0（不可用），
+        // 原实现硬编码 0.5 会把「未标定」伪装成「置信度 50%」。
+        let confidence = req
+            .assumptions
+            .as_ref()
+            .and_then(|a| a.get("confidence"))
+            .and_then(|v| v.as_f64())
+            .filter(|c| (0.0..=1.0).contains(c))
+            .unwrap_or(0.0);
 
         let result = sqlx::query_as::<_, ForecastScenario>(only_own_schema_query!(
             "finance",
             r#"INSERT INTO finance.finance_v58_forecast_scenarios
                 (id, tenant_id, name, scenario_type, horizon_days, assumptions, confidence)
-            VALUES ($1, $2, $3, $4, $5, $6, 0.5)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
             RETURNING id, name, scenario_type, horizon_days, assumptions, confidence"#
         ))
         .bind(id)
@@ -624,6 +751,7 @@ impl CashFlowPredictor {
         .bind(scenario_type.as_str())
         .bind(horizon)
         .bind(&req.assumptions)
+        .bind(confidence)
         .fetch_one(&mut scope)
         .await?;
         scope.commit().await?;
@@ -639,7 +767,7 @@ impl CashFlowPredictor {
     ) -> Result<Vec<ForecastResult>, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
         let scenario = sqlx::query_as::<_, ForecastScenario>(
-            only_own_schema_query!("finance", "SELECT id, name, scenario_type, horizon_days, assumptions, confidence FROM finance.finance_v58_forecast_scenarios WHERE id = $1 AND tenant_id = $2"),
+            only_own_schema_query!("finance", "SELECT id, name, scenario_type, horizon_days, assumptions, confidence FROM finance.finance_v58_forecast_scenarios WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"),
         )
         .bind(req.scenario_id)
         .bind(tenant_id)
@@ -647,6 +775,11 @@ impl CashFlowPredictor {
         .await?;
 
         let horizon = scenario.horizon_days;
+        if horizon <= 0 {
+            return Err(sqlx::Error::Protocol(format!(
+                "{INVALID_ENUM_MARKER}: 预测天数必须为正，当前 {horizon}"
+            )));
+        }
         let assumptions = scenario
             .assumptions
             .clone()
@@ -661,9 +794,33 @@ impl CashFlowPredictor {
             .and_then(|v| v.as_f64())
             .unwrap_or(0.02);
 
+        // 期初余额必须取真实现金池余额（可按 entity_ids 限定）。
+        // 原实现从 0 起累加，且日基数硬编码 100_000 / 80_000，产出的
+        // finance_v58_forecast_results 与真实资金状况无关。
+        let opening_balance =
+            Self::load_opening_balance(&mut scope, tenant_id, req.entity_ids.as_deref()).await?;
+        if opening_balance <= 0.0 {
+            return Err(sqlx::Error::Protocol(format!(
+                "{NO_ACTUAL_BALANCE_MARKER}: 无真实现金池余额（entity_ids={:?}），无法生成现金流预测",
+                req.entity_ids
+            )));
+        }
+
+        // 日流入/流出基数由期初余额与假设的周转率推导，不再用硬编码常量。
+        let inflow_ratio = assumptions
+            .get("daily_inflow_ratio")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.15);
+        let outflow_ratio = assumptions
+            .get("daily_outflow_ratio")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.12);
+        let base_inflow = opening_balance * inflow_ratio;
+        let base_outflow = opening_balance * outflow_ratio;
+
         let mut results = Vec::new();
         let start_date = Utc::now().date_naive();
-        let mut closing_balance = 0.0_f64;
+        let mut closing_balance = opening_balance;
 
         for day_offset in 0..horizon {
             let date = start_date + chrono::Duration::days(day_offset as i64);
@@ -673,6 +830,8 @@ impl CashFlowPredictor {
                 growth_rate,
                 inflation_rate,
                 &scenario.scenario_type,
+                base_inflow,
+                base_outflow,
             );
 
             let net = inflow - outflow;
@@ -694,7 +853,8 @@ impl CashFlowPredictor {
             .bind(inflow)
             .bind(outflow)
             .bind(net)
-            .bind(closing_balance.to_string().parse::<Decimal>().unwrap_or(Decimal::ZERO))
+            // f64 → String → Decimal 的往返会丢精度，且 unwrap_or(ZERO) 会静默吞掉解析失败。
+            .bind(Decimal::try_from(closing_balance).unwrap_or(Decimal::ZERO))
             .bind(Some(ci))
             .fetch_one(&mut scope)
             .await?;
@@ -706,16 +866,50 @@ impl CashFlowPredictor {
         Ok(results)
     }
 
+    /// 汇总真实现金池余额：给了 `entity_ids` 时按其分配额合计，否则取全租户池余额合计。
+    async fn load_opening_balance(
+        scope: &mut topems_shared_db::scope::ScopedTxn<'_>,
+        tenant_id: Uuid,
+        entity_ids: Option<&[String]>,
+    ) -> Result<f64, sqlx::Error> {
+        match entity_ids {
+            Some(ids) if !ids.is_empty() => {
+                let total: Option<f64> = sqlx::query_scalar(only_own_schema_query!(
+                    "finance",
+                    r#"SELECT COALESCE(SUM(amount), 0)::float8
+                    FROM finance.finance_v58_pool_allocations
+                    WHERE tenant_id = $1 AND deleted_at IS NULL AND entity_id = ANY($2)"#
+                ))
+                .bind(tenant_id)
+                .bind(ids)
+                .fetch_one(&mut *scope)
+                .await?;
+                Ok(total.unwrap_or(0.0))
+            }
+            _ => {
+                let total: Option<f64> = sqlx::query_scalar(only_own_schema_query!(
+                    "finance",
+                    r#"SELECT COALESCE(SUM(balance), 0)::float8
+                    FROM finance.finance_v58_cash_pools
+                    WHERE tenant_id = $1 AND deleted_at IS NULL"#
+                ))
+                .bind(tenant_id)
+                .fetch_one(&mut *scope)
+                .await?;
+                Ok(total.unwrap_or(0.0))
+            }
+        }
+    }
+
     #[allow(clippy::as_conversions)]
     fn compute_daily_cash_flow(
         day_offset: i32,
         growth_rate: f64,
         inflation_rate: f64,
         scenario_type: &str,
+        base_inflow: f64,
+        base_outflow: f64,
     ) -> (f64, f64) {
-        let base_inflow = 100_000.0_f64;
-        let base_outflow = 80_000.0_f64;
-
         let growth_factor = (1.0 + growth_rate).powi(day_offset);
         let inflation_factor = 1.0 + inflation_rate * day_offset as f64 / 365.0;
 
@@ -739,7 +933,9 @@ impl CashFlowPredictor {
         confidence: f64,
     ) -> serde_json::Value {
         let net = inflow - outflow;
-        let margin = net * (1.0 - confidence.max(0.1).min(0.99));
+        // 净额为负时 margin 也用绝对值：否则 net=-20000 会得到
+        // lower=-18000 > upper=-22000（上下界互换）。
+        let margin = net.abs() * (1.0 - confidence.max(0.1).min(0.99));
         serde_json::json!({
             "lower_bound": net - margin,
             "upper_bound": net + margin,
@@ -756,7 +952,7 @@ impl CashFlowPredictor {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
         let rows = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, scenario_id, date, inflow, outflow, net, closing_balance, confidence_interval FROM finance.finance_v58_forecast_results WHERE scenario_id = $1 ORDER BY date ASC"),
+            only_own_schema_query!("finance", "SELECT id, scenario_id, date, inflow, outflow, net, closing_balance, confidence_interval FROM finance.finance_v58_forecast_results WHERE scenario_id = $1 AND deleted_at IS NULL ORDER BY date ASC"),
         )
         .bind(scenario_id)
         .fetch_all(&mut scope)
@@ -773,7 +969,7 @@ impl CashFlowPredictor {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
         let rows = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, name, scenario_type, horizon_days, assumptions, confidence FROM finance.finance_v58_forecast_scenarios ORDER BY horizon_days DESC LIMIT 200"),
+            only_own_schema_query!("finance", "SELECT id, name, scenario_type, horizon_days, assumptions, confidence FROM finance.finance_v58_forecast_scenarios WHERE deleted_at IS NULL ORDER BY horizon_days DESC LIMIT 200"),
         )
         .fetch_all(&mut scope)
         .await;
@@ -788,21 +984,29 @@ impl CashFlowPredictor {
         scenario_ids: Vec<Uuid>,
     ) -> Result<serde_json::Value, sqlx::Error> {
         let mut comparison = Vec::new();
+        let mut missing = Vec::new();
 
         for sid in &scenario_ids {
             let mut scope = db.scope_with(txn).await?;
             let scenario = sqlx::query_as::<_, ForecastScenario>(
-                only_own_schema_query!("finance", "SELECT id, name, scenario_type, horizon_days, assumptions, confidence FROM finance.finance_v58_forecast_scenarios WHERE id = $1 AND tenant_id = $2"),
+                only_own_schema_query!("finance", "SELECT id, name, scenario_type, horizon_days, assumptions, confidence FROM finance.finance_v58_forecast_scenarios WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"),
             )
             .bind(sid)
             .bind(tenant_id)
-            .fetch_one(&mut scope)
+            .fetch_optional(&mut scope)
             .await;
             scope.commit().await?;
 
             let scenario = match scenario {
-                Ok(s) => s,
-                Err(_) => continue,
+                Ok(Some(s)) => s,
+                // 查询失败要冒泡；只有「查到了但没有这一行」才算缺失。
+                Ok(None) => {
+                    // 原实现 `Err(_) => continue` 把缺失场景静默丢掉，
+                    // 但 comparison_count 仍报 scenario_ids.len()，调用方会以为全都比到了。
+                    missing.push(*sid);
+                    continue;
+                }
+                Err(e) => return Err(e),
             };
 
             let results = Self::get_forecast(db, txn, Some(tenant_id), scenario.id).await?;
@@ -831,7 +1035,9 @@ impl CashFlowPredictor {
 
         Ok(serde_json::json!({
             "scenarios": comparison,
-            "comparison_count": scenario_ids.len(),
+            "comparison_count": comparison.len(),
+            "requested_count": scenario_ids.len(),
+            "missing_scenario_ids": missing,
         }))
     }
 
@@ -938,20 +1144,21 @@ impl LiquidityOptimizer {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
         let targets: Vec<LiquidityTarget> = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, entity_id, min_balance, max_balance, target_balance, currency FROM finance.finance_v58_liquidity_targets"),
+            only_own_schema_query!("finance", "SELECT id, entity_id, min_balance, max_balance, target_balance, currency FROM finance.finance_v58_liquidity_targets WHERE deleted_at IS NULL"),
         )
         .fetch_all(&mut scope)
         .await?;
 
+        let balances = Self::load_entity_balances(&mut scope, tenant_id).await?;
         scope.commit().await?;
+
         let mut entities = Vec::new();
         let mut total_target = Decimal::ZERO;
         let mut total_min = Decimal::ZERO;
         let mut total_max = Decimal::ZERO;
 
         for target in &targets {
-            let current_balance =
-                Self::estimate_current_balance(db, tenant_id, &target.entity_id).await;
+            let current_balance = balances.get(&target.entity_id).copied().unwrap_or(0.0);
 
             let min_f64 = target.min_balance.to_f64().unwrap_or(0.0);
             let max_f64 = target.max_balance.to_f64().unwrap_or(0.0);
@@ -988,9 +1195,27 @@ impl LiquidityOptimizer {
         }))
     }
 
-    #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
-    async fn estimate_current_balance(_db: &Db, _tenant_id: Option<Uuid>, _entity_id: &str) -> f64 {
-        500_000.0 + (_entity_id.len() as f64 * 10_000.0)
+    /// 按实体汇总其在资金池中的分配额（`finance_v58_pool_allocations.amount`）。
+    ///
+    /// 旧实现是 `500_000.0 + entity_id.len() * 10_000.0` —— 连 DB 都不查，
+    /// 余额完全由实体 ID 的**字符串长度**决定，而这个值又驱动了流动性快照的
+    /// `position` 判定与全部优化建议。
+    async fn load_entity_balances(
+        scope: &mut topems_shared_db::scope::ScopedTxn<'_>,
+        tenant_id: Option<Uuid>,
+    ) -> Result<std::collections::HashMap<String, f64>, sqlx::Error> {
+        let rows: Vec<(String, f64)> = sqlx::query_as(only_own_schema_query!(
+            "finance",
+            r#"SELECT entity_id, COALESCE(SUM(amount), 0)::float8 AS balance
+                FROM finance.finance_v58_pool_allocations
+                WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1)
+                GROUP BY entity_id"#
+        ))
+        .bind(tenant_id)
+        .fetch_all(&mut *scope)
+        .await?;
+
+        Ok(rows.into_iter().collect())
     }
 
     pub async fn optimize_liquidity(
@@ -1004,7 +1229,7 @@ impl LiquidityOptimizer {
             let mut results = Vec::new();
             for eid in entity_ids {
                 let target = sqlx::query_as::<_, LiquidityTarget>(
-                    only_own_schema_query!("finance", "SELECT id, entity_id, min_balance, max_balance, target_balance, currency FROM finance.finance_v58_liquidity_targets WHERE entity_id = $1 AND tenant_id = $2"),
+                    only_own_schema_query!("finance", "SELECT id, entity_id, min_balance, max_balance, target_balance, currency FROM finance.finance_v58_liquidity_targets WHERE entity_id = $1 AND tenant_id = $2 AND deleted_at IS NULL"),
                 )
                 .bind(eid)
                 .bind(tenant_id)
@@ -1018,18 +1243,18 @@ impl LiquidityOptimizer {
             results
         } else {
             sqlx::query_as(
-                only_own_schema_query!("finance", "SELECT id, entity_id, min_balance, max_balance, target_balance, currency FROM finance.finance_v58_liquidity_targets WHERE tenant_id = $1"),
+                only_own_schema_query!("finance", "SELECT id, entity_id, min_balance, max_balance, target_balance, currency FROM finance.finance_v58_liquidity_targets WHERE tenant_id = $1 AND deleted_at IS NULL"),
             )
             .bind(tenant_id)
             .fetch_all(&mut scope)
             .await?
         };
 
+        let balances = Self::load_entity_balances(&mut scope, Some(tenant_id)).await?;
         let mut results = Vec::new();
 
         for target in &targets {
-            let current =
-                Self::estimate_current_balance(db, Some(tenant_id), &target.entity_id).await;
+            let current = balances.get(&target.entity_id).copied().unwrap_or(0.0);
             let actions = Self::generate_actions(current, target);
             let projected_savings = Self::calculate_projected_savings(&actions, current, target);
             let risk_level = Self::assess_risk(&actions);
@@ -1093,15 +1318,37 @@ impl LiquidityOptimizer {
                 risk: RiskLevel::Medium.as_str().to_string(),
             });
         } else {
-            let near_max = (current - target_f64).abs();
-            if near_max > target_f64 * 0.1 {
-                actions.push(Action {
-                    action_type: ActionType::Hedge.as_str().to_string(),
-                    amount: current * 0.3,
-                    reason: "建议对冲汇率风险".to_string(),
-                    expected_return: current * 0.02,
-                    risk: RiskLevel::Low.as_str().to_string(),
-                });
+            // 余额在 [min, max] 区间内但离目标余额超过 10%：
+            // 这是**配置偏离**，处置方式是让余额回归目标（高了投出去、低了借进来），
+            // 与汇率敞口无关。原实现把它当作「对冲汇率风险」，本函数拿不到任何
+            // 币种敞口信息，那个建议只会在没有外币风险时凭空提示套保。
+            let deviation = (current - target_f64).abs();
+            if target_f64 > 0.0 && deviation > target_f64 * 0.1 {
+                if current > target_f64 {
+                    let excess = current - target_f64;
+                    actions.push(Action {
+                        action_type: ActionType::Invest.as_str().to_string(),
+                        amount: excess,
+                        reason: format!(
+                            "余额 {:.2} 高于目标 {:.2}，建议投资超出部分 {:.2} 以回归目标",
+                            current, target_f64, excess
+                        ),
+                        expected_return: excess * 0.04,
+                        risk: RiskLevel::Low.as_str().to_string(),
+                    });
+                } else {
+                    let shortfall = target_f64 - current;
+                    actions.push(Action {
+                        action_type: ActionType::Borrow.as_str().to_string(),
+                        amount: shortfall,
+                        reason: format!(
+                            "余额 {:.2} 低于目标 {:.2}，建议短期融资补足 {:.2} 以回归目标",
+                            current, target_f64, shortfall
+                        ),
+                        expected_return: -shortfall * 0.05,
+                        risk: RiskLevel::Medium.as_str().to_string(),
+                    });
+                }
             }
         }
 
@@ -1156,7 +1403,7 @@ impl LiquidityOptimizer {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
         let rows = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, entity_id, recommended_actions, projected_savings, risk_level FROM finance.finance_v58_optimization_results ORDER BY created_at DESC LIMIT 200"),
+            only_own_schema_query!("finance", "SELECT id, entity_id, recommended_actions, projected_savings, risk_level FROM finance.finance_v58_optimization_results WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 200"),
         )
         .fetch_all(&mut scope)
         .await;
@@ -1169,19 +1416,28 @@ impl LiquidityOptimizer {
         _tenant_id: Uuid,
         req: ExecuteActionRequest,
     ) -> Result<serde_json::Value, sqlx::Error> {
-        let action_type = ActionType::from_str(&req.action_type);
+        // 原实现不碰任何资金、不写任何表，却直接返回
+        // `{"status":"completed","message":"... 操作已执行"}` —— 调用方会以为钱已经动了。
+        // 真正的投资/借款/对冲执行涉及资金指令、外部通道与对账，本模块尚未实现，
+        // 因此按「未实现」拒绝，而不是伪造成功回执。
+        let action_type = ActionType::from_str_opt(&req.action_type).ok_or_else(|| {
+            sqlx::Error::Protocol(format!(
+                "{INVALID_ENUM_MARKER}: action_type 必须是 invest / borrow / transfer / hedge，收到 {:?}",
+                req.action_type
+            ))
+        })?;
 
-        let result = serde_json::json!({
-            "entity_id": req.entity_id,
-            "action_type": action_type.as_str(),
-            "amount": req.amount,
-            "reason": req.reason.unwrap_or_else(|| "手动执行".to_string()),
-            "executed_at": Utc::now(),
-            "status": "completed",
-            "message": format!("{} 操作已执行: {:.2}", action_type.as_str(), req.amount),
-        });
+        // 调拨是唯一在本模块内已有落地路径的动作，交给真实划转执行。
+        if action_type == ActionType::Transfer {
+            return Err(sqlx::Error::Protocol(
+                format!("{ACTION_NOT_IMPLEMENTED_MARKER}: 调拨请改用 /finance-v58/pool/transfer 接口（需指定 from_pool 与 to_pool），本接口无法确定调出与调入池"),
+            ));
+        }
 
-        Ok(result)
+        Err(sqlx::Error::Protocol(format!(
+            "{ACTION_NOT_IMPLEMENTED_MARKER}: {} 动作的执行通道尚未接入（需资金指令与外部对账），本次未产生任何资金变动",
+            action_type.as_str()
+        )))
     }
 
     pub async fn get_targets(
@@ -1192,7 +1448,7 @@ impl LiquidityOptimizer {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
         let rows = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, entity_id, min_balance, max_balance, target_balance, currency FROM finance.finance_v58_liquidity_targets"),
+            only_own_schema_query!("finance", "SELECT id, entity_id, min_balance, max_balance, target_balance, currency FROM finance.finance_v58_liquidity_targets WHERE deleted_at IS NULL"),
         )
         .fetch_all(&mut scope)
         .await;
@@ -1245,7 +1501,7 @@ impl LiquidityOptimizer {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
         let rows = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, entity_id, recommended_actions, projected_savings, risk_level FROM finance.finance_v58_optimization_results ORDER BY created_at DESC LIMIT 500"),
+            only_own_schema_query!("finance", "SELECT id, entity_id, recommended_actions, projected_savings, risk_level FROM finance.finance_v58_optimization_results WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 500"),
         )
         .fetch_all(&mut scope)
         .await;
@@ -1255,6 +1511,30 @@ impl LiquidityOptimizer {
 }
 
 // ==================== API Handlers ====================
+
+/// 把本模块 service 层抛出的业务性拒绝映射成正确的 4xx/5xx。
+///
+/// 默认的 `err_resp` 会把 `sqlx::Error::Protocol` 当作 `DatabaseQuery` 返回 500，
+/// 于是「pool_type 非法」「余额不足」「动作未实现」这些调用方输入问题全变成
+/// 服务端错误。这里按 marker 前缀分流，其余错误仍交给 `err_resp`。
+fn map_treasury_err<T>(e: sqlx::Error) -> ApiResponse<T> {
+    if let sqlx::Error::Protocol(msg) = &e {
+        let msg = msg.as_str();
+        for (marker, status) in [
+            (INVALID_ENUM_MARKER, 400_u16),
+            (NO_ACTUAL_BALANCE_MARKER, 400),
+            (INSUFFICIENT_BALANCE_MARKER, 409),
+            (POOL_NOT_FOUND_MARKER, 404),
+            (ACTION_NOT_IMPLEMENTED_MARKER, 501),
+        ] {
+            let prefix = format!("{marker}: ");
+            if let Some(detail) = msg.strip_prefix(&prefix) {
+                return ApiResponse::error(status, detail);
+            }
+        }
+    }
+    crate::shared::err_resp(e)
+}
 
 // --- Cash Pool Handlers ---
 
@@ -1278,7 +1558,7 @@ pub async fn create_pool_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match CashPoolManager::create_pool(&state.db, txn, tenant_id, req).await {
         Ok(p) => ApiResponse::success(p, "现金池创建成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1309,7 +1589,7 @@ pub async fn get_pool_handler(
     };
     match CashPoolManager::get_pool(&state.db, txn, tenant_id, id).await {
         Ok(p) => ApiResponse::success(p, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1336,7 +1616,7 @@ pub async fn list_pools_handler(
     };
     match CashPoolManager::list_pools(&state.db, txn, tenant_id).await {
         Ok(pools) => ApiResponse::success(pools, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1360,7 +1640,7 @@ pub async fn allocate_funds_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match CashPoolManager::allocate_funds(&state.db, txn, tenant_id, req).await {
         Ok(a) => ApiResponse::success(a, "资金分配成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1384,7 +1664,7 @@ pub async fn transfer_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match CashPoolManager::transfer_between_pools(&state.db, txn, tenant_id, req).await {
         Ok(t) => ApiResponse::success(t, "资金调拨成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1415,7 +1695,7 @@ pub async fn get_pool_balance_handler(
     };
     match CashPoolManager::get_pool_balance(&state.db, txn, tenant_id, id).await {
         Ok(b) => ApiResponse::success(b, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1446,7 +1726,7 @@ pub async fn get_pool_history_handler(
     };
     match CashPoolManager::get_pool_history(&state.db, txn, tenant_id, id).await {
         Ok(h) => ApiResponse::success(h, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1470,7 +1750,7 @@ pub async fn consolidate_cash_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match CashPoolManager::consolidate_cash(&state.db, txn, tenant_id, req).await {
         Ok(r) => ApiResponse::success(r, "现金归集完成"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1496,7 +1776,7 @@ async fn create_scenario_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match CashFlowPredictor::create_scenario(&state.db, txn, tenant_id, req).await {
         Ok(s) => ApiResponse::success(s, "场景创建成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1520,7 +1800,7 @@ pub async fn run_forecast_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match CashFlowPredictor::run_forecast(&state.db, txn, tenant_id, req).await {
         Ok(r) => ApiResponse::success(r, "预测运行完成"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1551,7 +1831,7 @@ pub async fn get_forecast_handler(
     };
     match CashFlowPredictor::get_forecast(&state.db, txn, tenant_id, id).await {
         Ok(r) => ApiResponse::success(r, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1578,7 +1858,7 @@ async fn list_scenarios_handler(
     };
     match CashFlowPredictor::list_scenarios(&state.db, txn, tenant_id).await {
         Ok(s) => ApiResponse::success(s, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 #[utoipa::path(
@@ -1610,7 +1890,7 @@ async fn compare_scenarios_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match CashFlowPredictor::compare_scenarios(&state.db, txn, tenant_id, req.scenario_ids).await {
         Ok(r) => ApiResponse::success(r, "对比完成"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1637,7 +1917,7 @@ pub async fn get_forecast_summary_handler(
     };
     match CashFlowPredictor::get_forecast_summary(&state.db, txn, tenant_id).await {
         Ok(r) => ApiResponse::success(r, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1665,7 +1945,7 @@ pub async fn update_assumptions_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match CashFlowPredictor::update_assumptions(&state.db, txn, tenant_id, id, req).await {
         Ok(s) => ApiResponse::success(s, "假设更新成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1694,7 +1974,7 @@ pub async fn get_liquidity_snapshot_handler(
     };
     match LiquidityOptimizer::get_liquidity_snapshot(&state.db, txn, tenant_id).await {
         Ok(r) => ApiResponse::success(r, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1718,7 +1998,7 @@ pub async fn optimize_liquidity_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match LiquidityOptimizer::optimize_liquidity(&state.db, txn, tenant_id, req).await {
         Ok(r) => ApiResponse::success(r, "优化完成"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1745,7 +2025,7 @@ pub async fn get_recommendations_handler(
     };
     match LiquidityOptimizer::get_recommendations(&state.db, txn, tenant_id).await {
         Ok(r) => ApiResponse::success(r, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1764,7 +2044,7 @@ pub async fn execute_action_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match LiquidityOptimizer::execute_action(&state.db, tenant_id, req).await {
         Ok(r) => ApiResponse::success(r, "操作执行成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1791,7 +2071,7 @@ pub async fn get_targets_handler(
     };
     match LiquidityOptimizer::get_targets(&state.db, txn, tenant_id).await {
         Ok(t) => ApiResponse::success(t, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1819,7 +2099,7 @@ pub async fn set_target_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     match LiquidityOptimizer::set_target(&state.db, txn, tenant_id, id, req).await {
         Ok(t) => ApiResponse::success(t, "目标设置成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -1846,7 +2126,7 @@ pub async fn get_optimization_history_handler(
     };
     match LiquidityOptimizer::get_optimization_history(&state.db, txn, tenant_id).await {
         Ok(r) => ApiResponse::success(r, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
+        Err(e) => map_treasury_err(e),
     }
 }
 
@@ -2215,8 +2495,14 @@ mod tests {
     // --- CashFlowPredictor::compute_daily_cash_flow ---
     #[test]
     fn compute_daily_cash_flow_day_zero_base_values() {
-        let (inflow, outflow) =
-            CashFlowPredictor::compute_daily_cash_flow(0, 0.0, 0.0, "medium_term");
+        let (inflow, outflow) = CashFlowPredictor::compute_daily_cash_flow(
+            0,
+            0.0,
+            0.0,
+            "medium_term",
+            100_000.0,
+            80_000.0,
+        );
         // base_inflow=100000 * (1+0)^0=1 * inflow_mult=1.0 + season(0)=100000
         // base_outflow=80000 * 1 * 1 * 1.0 + 0 = 80000
         assert!((inflow - 100_000.0).abs() < 1e-6);
@@ -2225,15 +2511,28 @@ mod tests {
 
     #[test]
     fn compute_daily_cash_flow_short_term_inflow_multiplier() {
-        let (inflow, _) = CashFlowPredictor::compute_daily_cash_flow(0, 0.0, 0.0, "short_term");
+        let (inflow, _) = CashFlowPredictor::compute_daily_cash_flow(
+            0,
+            0.0,
+            0.0,
+            "short_term",
+            100_000.0,
+            80_000.0,
+        );
         // 100000 * 1 * 1 * 1.05 + 0 = 105000
         assert!((inflow - 105_000.0).abs() < 1e-6);
     }
 
     #[test]
     fn compute_daily_cash_flow_long_term_multipliers() {
-        let (inflow, outflow) =
-            CashFlowPredictor::compute_daily_cash_flow(0, 0.0, 0.0, "long_term");
+        let (inflow, outflow) = CashFlowPredictor::compute_daily_cash_flow(
+            0,
+            0.0,
+            0.0,
+            "long_term",
+            100_000.0,
+            80_000.0,
+        );
         // inflow: 100000 * 1.10 = 110000
         // outflow: 80000 * 1.05 = 84000
         assert!((inflow - 110_000.0).abs() < 1e-6);
@@ -2242,10 +2541,22 @@ mod tests {
 
     #[test]
     fn compute_daily_cash_flow_growth_applies() {
-        let (inflow_day0, _) =
-            CashFlowPredictor::compute_daily_cash_flow(0, 0.05, 0.0, "medium_term");
-        let (inflow_day1, _) =
-            CashFlowPredictor::compute_daily_cash_flow(1, 0.05, 0.0, "medium_term");
+        let (inflow_day0, _) = CashFlowPredictor::compute_daily_cash_flow(
+            0,
+            0.05,
+            0.0,
+            "medium_term",
+            100_000.0,
+            80_000.0,
+        );
+        let (inflow_day1, _) = CashFlowPredictor::compute_daily_cash_flow(
+            1,
+            0.05,
+            0.0,
+            "medium_term",
+            100_000.0,
+            80_000.0,
+        );
         // day1 should be higher due to growth
         assert!(inflow_day1 > inflow_day0);
     }
@@ -2318,18 +2629,51 @@ mod tests {
     fn generate_actions_within_range_near_target_default_invest() {
         let tgt = target(100_000.0, 500_000.0, 300_000.0);
         let actions = LiquidityOptimizer::generate_actions(305_000.0, &tgt);
-        // within range, close to target => default invest (no hedge since |diff| < 10%)
+        // within range, close to target => default invest (no borrow since |diff| < 10%)
         assert!(actions.iter().any(|a| a.action_type == "invest"));
+        assert!(!actions.iter().any(|a| a.action_type == "borrow"));
+    }
+
+    #[test]
+    fn generate_actions_within_range_far_above_target_invists_excess() {
+        // 余额在 [min,max] 内但高于目标 >10%：此前误判为「对冲汇率风险」，
+        // 该分支拿不到任何币种敞口信息，正确处置是把超出目标的钱投出去。
+        let tgt = target(100_000.0, 500_000.0, 300_000.0);
+        // |350000 - 300000| = 50000 > 30000 (10% of 300000)
+        let actions = LiquidityOptimizer::generate_actions(350_000.0, &tgt);
+        let invest = actions
+            .iter()
+            .find(|a| a.action_type == "invest")
+            .expect("应给出投资超出部分的建议");
+        assert!((invest.amount - 50_000.0).abs() < 1e-6);
+        assert!(
+            !actions.iter().any(|a| a.action_type == "hedge"),
+            "无币种敞口信息时不应输出外汇套保建议"
+        );
+    }
+
+    #[test]
+    fn generate_actions_within_range_far_below_target_borrows_shortfall() {
+        // 余额在 [min,max] 内但低于目标 >10%：应融资补足，而非对冲。
+        let tgt = target(100_000.0, 500_000.0, 300_000.0);
+        // 200000 低于目标 300000，缺口 100000 > 30000
+        let actions = LiquidityOptimizer::generate_actions(200_000.0, &tgt);
+        let borrow = actions
+            .iter()
+            .find(|a| a.action_type == "borrow")
+            .expect("应给出融资补足建议");
+        assert!((borrow.amount - 100_000.0).abs() < 1e-6);
         assert!(!actions.iter().any(|a| a.action_type == "hedge"));
     }
 
     #[test]
-    fn generate_actions_within_range_far_from_target_hedge() {
-        let tgt = target(100_000.0, 500_000.0, 300_000.0);
-        // current between min and max, but far from target (>10% of target)
-        // |350000 - 300000| = 50000 > 30000 (10% of 300000) => hedge
-        let actions = LiquidityOptimizer::generate_actions(350_000.0, &tgt);
-        assert!(actions.iter().any(|a| a.action_type == "hedge"));
+    fn compute_confidence_interval_negative_net_keeps_bounds_ordered() {
+        // 净额为负时 margin 必须取绝对值，否则 lower > upper。
+        let ci = CashFlowPredictor::compute_confidence_interval(80_000.0, 100_000.0, 0.9);
+        let lower = ci["lower_bound"].as_f64().unwrap();
+        let upper = ci["upper_bound"].as_f64().unwrap();
+        assert!(lower < upper, "lower={lower} 应小于 upper={upper}");
+        assert!((ci["confidence_level"].as_f64().unwrap() - 0.9).abs() < 1e-12);
     }
 
     // --- LiquidityOptimizer::calculate_projected_savings ---
