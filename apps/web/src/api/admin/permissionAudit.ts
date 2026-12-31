@@ -1,48 +1,52 @@
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
 
-export interface PermissionChange {
+/**
+ * 审计日志统一条目（与后端 `AuditLogEntry` 1:1）。
+ *
+ * 三张来源表（audit_logs / permission_audit_logs / core_login_logs）后端统一收敛成
+ * 这一形态；此前的 `PermissionChange` / `AccessControlLog` 是按臆造字段写的，页面
+ * 读 `change_type` / `access_time` / `response_time` 等后端从未返回的键，列表恒空。
+ */
+export interface AuditLogEntry {
   id: string;
-  user_id: string;
-  username: string;
-  target_user_id?: string;
-  target_user_name?: string;
-  role_id?: string;
-  role_name?: string;
-  permission_id?: string;
-  permission_name?: string;
-  permission_code?: string;
-  action: 'grant' | 'revoke' | 'update' | 'inherit';
-  change_type: 'role' | 'permission' | 'group';
-  before_value?: Record<string, unknown>;
-  after_value?: Record<string, unknown>;
-  old_value?: string;
-  new_value?: string;
-  operator_id: string;
-  operator_name: string;
-  ip_address?: string;
-  reason?: string;
-  success: boolean;
-  status?: string;
-  error_message?: string;
+  source: string;
+  tenant_id?: string | null;
+  user_id?: string | null;
+  username?: string | null;
+  action: string;
+  entity_type?: string | null;
+  entity_id?: string | null;
+  resource?: string | null;
+  ip_address?: string | null;
+  user_agent?: string | null;
+  status?: string | null;
+  success?: boolean | null;
+  error_message?: string | null;
+  details?: Record<string, unknown> | null;
   created_at: string;
 }
 
-interface PermissionAuditQueryParams {
+export type PermissionChange = AuditLogEntry;
+
+/** 审计列表/导出查询参数（只包含后端真实支持的键）。 */
+export interface AuditLogQueryParams {
   page?: number;
   page_size?: number;
   user_id?: string;
-  role_id?: string;
-  permission_id?: string;
-  action?: string;
-  change_type?: string;
-  start_date?: string;
-  end_date?: string;
-  operator_id?: string;
+  user_name?: string;
+  operation?: string;
+  resource_type?: string;
+  resource_id?: string;
   success?: boolean;
   search?: string;
-  format?: string;
+  start_time?: string;
+  end_time?: string;
+  /** 仅导出端点使用：csv（默认）/ json。 */
+  format?: 'csv' | 'json';
 }
+
+type PermissionAuditQueryParams = AuditLogQueryParams;
 
 interface PaginatedPermissionChanges {
   items: PermissionChange[];
@@ -66,44 +70,9 @@ export interface PermissionChangeStats {
   trend: Array<{ date: string; count: number }>;
 }
 
-export interface AccessControlLog {
-  id: string;
-  user_id: string;
-  username: string;
-  user_name?: string;
-  resource: string;
-  resource_path?: string;
-  resource_id?: string;
-  action: string;
-  access_type?: string;
-  requested_at: string;
-  access_time?: string;
-  ip_address?: string;
-  user_agent?: string;
-  device_type?: string;
-  allowed: boolean;
-  status?: string;
-  response_time?: number;
-  denied_reason?: string;
-  matched_policy?: string;
-  required_permission?: string;
-  user_permissions?: string[];
-  created_at: string;
-}
+export type AccessControlLog = AuditLogEntry;
 
-interface AccessControlQueryParams {
-  page?: number;
-  page_size?: number;
-  user_id?: string;
-  resource?: string;
-  action?: string;
-  allowed?: boolean;
-  start_date?: string;
-  end_date?: string;
-  ip_address?: string;
-  search?: string;
-  format?: string;
-}
+type AccessControlQueryParams = AuditLogQueryParams;
 
 interface PaginatedAccessLogs {
   items: AccessControlLog[];
@@ -112,48 +81,54 @@ interface PaginatedAccessLogs {
   page_size: number;
 }
 
+/**
+ * 访问审计统计（`/audit/access-logs/stats` 真实返回）。
+ *
+ * 后端同时输出历史别名（total_access / denied / denied_count ...），此处按实际
+ * 契约收敛，避免页面继续读 top_resources 等从未返回的键。
+ */
 export interface AccessControlStats {
-  // 历史契约字段
-  total_requests?: number;
-  total_access?: number;
-  today_access?: number;
-  login_count?: number | null;
-  denied_count?: number;
-  allowed_requests?: number;
-  denied_requests?: number;
-  deny_rate?: number;
-  // 当前 audit_logs 统计接口字段
-  total_logs?: number;
-  today_total?: number;
-  allowed?: number;
-  denied?: number;
-  success_rate?: number;
-  top_resources?: Array<{ resource: string; count: number; deny_count: number }>;
-  top_users?: Array<{ user_id: string; username: string; count: number; deny_count: number }>;
-  top_denied_users?: Array<{ user_id: string; username: string; deny_count: number }>;
-  trend?: Array<{ date: string; count?: number; allowed?: number; denied?: number }>;
+  total_logs: number;
+  today_total: number;
+  login_count: number;
+  allowed: number;
+  denied: number;
+  success_rate: number;
+  by_action: Array<{ action: string; count: number }>;
+  by_user: Array<{ user: string; count: number }>;
+  trend: Array<{ date: string; count: number }>;
+}
+
+/** 拼装审计列表/导出查询串：只发后端真实支持的键。 */
+function buildAuditQuery(params?: AuditLogQueryParams, withFormat = false): string {
+  const query = new URLSearchParams();
+  if (!params) return '';
+  if (params.page) query.append('page', String(params.page));
+  if (params.page_size) query.append('page_size', String(params.page_size));
+  if (params.user_id) query.append('user_id', params.user_id);
+  if (params.user_name) query.append('user_name', params.user_name);
+  if (params.operation) query.append('operation', params.operation);
+  if (params.resource_type) query.append('resource_type', params.resource_type);
+  if (params.resource_id) query.append('resource_id', params.resource_id);
+  if (params.success !== undefined) query.append('success', String(params.success));
+  if (params.search) query.append('search', params.search);
+  if (params.start_time) query.append('start_time', params.start_time);
+  if (params.end_time) query.append('end_time', params.end_time);
+  if (withFormat) query.append('format', params.format ?? 'csv');
+  return query.toString();
+}
+
+async function fetchBlob(path: string): Promise<Blob> {
+  const response = await apiClient.core.get(path, { responseType: 'blob' });
+  return response.data as unknown as Blob;
 }
 
 export const permissionAuditApi = {
   listPermissionChanges: async (
     params?: PermissionAuditQueryParams
   ): Promise<ApiResponse<PaginatedPermissionChanges>> => {
-    const queryParams = new URLSearchParams();
-    if (params?.page) queryParams.append('page', params.page.toString());
-    if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
-    if (params?.user_id) queryParams.append('user_id', params.user_id);
-    if (params?.role_id) queryParams.append('role_id', params.role_id);
-    if (params?.permission_id) queryParams.append('permission_id', params.permission_id);
-    if (params?.action) queryParams.append('action', params.action);
-    if (params?.change_type) queryParams.append('change_type', params.change_type);
-    if (params?.start_date) queryParams.append('start_date', params.start_date);
-    if (params?.end_date) queryParams.append('end_date', params.end_date);
-    if (params?.operator_id) queryParams.append('operator_id', params.operator_id);
-    if (params?.success !== undefined) queryParams.append('success', params.success.toString());
-    if (params?.search) queryParams.append('search', params.search);
-
     return apiClient.core.get<PaginatedPermissionChanges>(
-      `/audit/permission-changes?${queryParams.toString()}`
+      `/audit/permission-changes?${buildAuditQuery(params)}`
     );
   },
 
@@ -162,56 +137,25 @@ export const permissionAuditApi = {
   },
 
   getPermissionChangeStats: async (params?: {
-    start_date?: string;
-    end_date?: string;
+    start_time?: string;
+    end_time?: string;
   }): Promise<ApiResponse<PermissionChangeStats>> => {
     const queryParams = new URLSearchParams();
-    if (params?.start_date) queryParams.append('start_date', params.start_date);
-    if (params?.end_date) queryParams.append('end_date', params.end_date);
+    if (params?.start_time) queryParams.append('start_time', params.start_time);
+    if (params?.end_time) queryParams.append('end_time', params.end_time);
 
     return apiClient.core.get<PermissionChangeStats>(
       `/audit/permission-changes/stats?${queryParams.toString()}`
     );
   },
 
-  exportPermissionChanges: async (params?: PermissionAuditQueryParams): Promise<Blob> => {
-    const queryParams = new URLSearchParams();
-    if (params?.user_id) queryParams.append('user_id', params.user_id);
-    if (params?.role_id) queryParams.append('role_id', params.role_id);
-    if (params?.permission_id) queryParams.append('permission_id', params.permission_id);
-    if (params?.action) queryParams.append('action', params.action);
-    if (params?.change_type) queryParams.append('change_type', params.change_type);
-    if (params?.start_date) queryParams.append('start_date', params.start_date);
-    if (params?.end_date) queryParams.append('end_date', params.end_date);
-    if (params?.operator_id) queryParams.append('operator_id', params.operator_id);
-    if (params?.success !== undefined) queryParams.append('success', params.success.toString());
-    if (params?.search) queryParams.append('search', params.search);
-
-    const response = await apiClient.core.get(
-      `/audit/permission-changes/export?${queryParams.toString()}`,
-      {
-        responseType: 'blob',
-      }
-    );
-    return response.data as unknown as Blob;
-  },
+  exportPermissionChanges: async (params?: PermissionAuditQueryParams): Promise<Blob> =>
+    fetchBlob(`/audit/permission-changes/export?${buildAuditQuery(params, true)}`),
 
   listAccessLogs: async (
     params?: AccessControlQueryParams
   ): Promise<ApiResponse<PaginatedAccessLogs>> => {
-    const queryParams = new URLSearchParams();
-    if (params?.page) queryParams.append('page', params.page.toString());
-    if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
-    if (params?.user_id) queryParams.append('user_id', params.user_id);
-    if (params?.resource) queryParams.append('resource', params.resource);
-    if (params?.action) queryParams.append('action', params.action);
-    if (params?.allowed !== undefined) queryParams.append('allowed', params.allowed.toString());
-    if (params?.start_date) queryParams.append('start_date', params.start_date);
-    if (params?.end_date) queryParams.append('end_date', params.end_date);
-    if (params?.ip_address) queryParams.append('ip_address', params.ip_address);
-    if (params?.search) queryParams.append('search', params.search);
-
-    return apiClient.core.get<PaginatedAccessLogs>(`/audit/access-logs?${queryParams.toString()}`);
+    return apiClient.core.get<PaginatedAccessLogs>(`/audit/access-logs?${buildAuditQuery(params)}`);
   },
 
   getAccessLog: async (id: string): Promise<ApiResponse<AccessControlLog>> => {
@@ -219,37 +163,20 @@ export const permissionAuditApi = {
   },
 
   getAccessControlStats: async (params?: {
-    start_date?: string;
-    end_date?: string;
+    start_time?: string;
+    end_time?: string;
   }): Promise<ApiResponse<AccessControlStats>> => {
     const queryParams = new URLSearchParams();
-    if (params?.start_date) queryParams.append('start_date', params.start_date);
-    if (params?.end_date) queryParams.append('end_date', params.end_date);
+    if (params?.start_time) queryParams.append('start_time', params.start_time);
+    if (params?.end_time) queryParams.append('end_time', params.end_time);
 
     return apiClient.core.get<AccessControlStats>(
       `/audit/access-logs/stats?${queryParams.toString()}`
     );
   },
 
-  exportAccessLogs: async (params?: AccessControlQueryParams): Promise<Blob> => {
-    const queryParams = new URLSearchParams();
-    if (params?.user_id) queryParams.append('user_id', params.user_id);
-    if (params?.resource) queryParams.append('resource', params.resource);
-    if (params?.action) queryParams.append('action', params.action);
-    if (params?.allowed !== undefined) queryParams.append('allowed', params.allowed.toString());
-    if (params?.start_date) queryParams.append('start_date', params.start_date);
-    if (params?.end_date) queryParams.append('end_date', params.end_date);
-    if (params?.ip_address) queryParams.append('ip_address', params.ip_address);
-    if (params?.search) queryParams.append('search', params.search);
-
-    const response = await apiClient.core.get(
-      `/audit/access-logs/export?${queryParams.toString()}`,
-      {
-        responseType: 'blob',
-      }
-    );
-    return response.data as unknown as Blob;
-  },
+  exportAccessLogs: async (params?: AccessControlQueryParams): Promise<Blob> =>
+    fetchBlob(`/audit/access-logs/export?${buildAuditQuery(params, true)}`),
 };
 
 export default permissionAuditApi;

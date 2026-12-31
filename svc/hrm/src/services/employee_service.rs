@@ -4,7 +4,8 @@ use uuid::Uuid;
 
 use crate::models::{CreateEmployeeRequest, Employee, EmployeeStats, UpdateEmployeeRequest};
 use crate::shared::enums::{is_valid_employee_status, is_valid_employment_type};
-use crate::shared::grade::{is_valid_employee_number, is_valid_grade};
+use crate::shared::grade::is_valid_employee_number;
+use crate::shared::grade_dict::GradeCatalog;
 use topems_shared_auth::security::encryption::FieldEncryptionService;
 use topems_shared_core::response::{ApiResponse, ListResponse};
 
@@ -248,6 +249,7 @@ impl EmployeeService {
         &self,
         conn: &mut sqlx::PgConnection,
         req: CreateEmployeeRequest,
+        grades: &GradeCatalog,
     ) -> ApiResponse<Employee> {
         if req.name.is_empty() {
             return ApiResponse::from(TopemsError::ValidationFailed(
@@ -274,9 +276,10 @@ impl EmployeeService {
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            if !is_valid_grade(grade) {
+            // 档位合法性以字典 `employee_grade` 为准（字典未播种时由内置码表兜底）
+            if !grades.contains(grade) {
                 return ApiResponse::from(TopemsError::ValidationFailed(
-                    "职级档位不合法，须为 P5 / P6 / P7 / P8 / M1 / M2".to_string(),
+                    grades.validation_message(),
                 ));
             }
         }
@@ -482,6 +485,7 @@ impl EmployeeService {
         id: &Uuid,
         req: UpdateEmployeeRequest,
         conn: &mut sqlx::PgConnection,
+        grades: &GradeCatalog,
     ) -> ApiResponse<Employee> {
         let existing = sqlx::query_as::<_, Employee>(
             r#"
@@ -552,9 +556,10 @@ impl EmployeeService {
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            if !is_valid_grade(grade) {
+            // 档位合法性以字典 `employee_grade` 为准（字典未播种时由内置码表兜底）
+            if !grades.contains(grade) {
                 return ApiResponse::from(TopemsError::ValidationFailed(
-                    "职级档位不合法，须为 P5 / P6 / P7 / P8 / M1 / M2".to_string(),
+                    grades.validation_message(),
                 ));
             }
         }

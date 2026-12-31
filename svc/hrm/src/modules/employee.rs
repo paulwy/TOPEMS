@@ -10,6 +10,7 @@ use super::ApiState;
 use crate::models::{CreateEmployeeRequest, Employee, EmployeeStats, UpdateEmployeeRequest};
 use crate::modules::audit::log_audit_event;
 use crate::services::employee_service::EmployeeService;
+use crate::shared::grade_dict::{self, GradeOption};
 use crate::shared::permission::{check_permission, ModulePermission};
 use topems_shared_auth::auth::Claims;
 #[cfg(test)]
@@ -28,6 +29,9 @@ pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .route("/employees", get(list_employees).post(create_employee))
         .route("/employees/stats", get(get_employee_stats))
+        // 职级档位选项：字典 `employee_grade`（平台预置 + 本租户覆盖）驱动，
+        // 与员工建档/编辑的档位校验同源。静态段必须先于 "/employees/{id}" 注册。
+        .route("/employees/grade-options", get(get_employee_grade_options))
         // 必须注册在 "/employees/{id}" 之前/同级：axum 0.8 静态段优先，
         // 但缺这条路由时请求会被 {id} 捕获并报 UUID 解析 400。
         .route(
@@ -231,6 +235,46 @@ pub async fn get_employee_stats(
     );
 
     service.employee_stats(&mut *txn).await
+}
+
+/// 员工职级档位选项：字典 `employee_grade`（平台预置 ∪ 本租户覆盖）。
+///
+/// 员工建档/编辑的档位下拉与后端校验同源，字典增补档位后无需改代码。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["hrm:employee:read"])),
+    path = "/employees/grade-options",
+    tag = "employees",
+    responses(
+        (status = 200, description = "获取员工职级档位选项成功", body = Vec<GradeOption>),
+        (status = 401, description = "未授权"),
+        (status = 403, description = "权限不足"),
+        (status = 500, description = "服务内部错误")
+    )
+)]
+pub async fn get_employee_grade_options(
+    axum::extract::State(state): axum::extract::State<ApiState>,
+    axum::extract::Extension(claims): axum::extract::Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<Vec<GradeOption>> {
+    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::EmployeeRead).await {
+        return e;
+    }
+
+    // 平台预置档位走系统只读通道（先取，避免持着请求事务等第二根连接）
+    let platform = match grade_dict::load_platform_options(&state.db).await {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(e),
+    };
+
+    let mut guard = txn_arc.lock().await;
+    let txn = guard.as_mut().expect("rls txn missing");
+    let catalog = match grade_dict::resolve_catalog(platform, &mut *txn).await {
+        Ok(c) => c,
+        Err(e) => return ApiResponse::from(e),
+    };
+
+    ApiResponse::success(catalog.options().to_vec(), "获取员工职级档位选项成功")
 }
 
 #[utoipa::path(
@@ -447,8 +491,6 @@ pub async fn create_employee(
     Extension(txn_arc): Extension<RlsTxnCell>,
     axum::extract::Json(req): axum::extract::Json<CreateEmployeeRequest>,
 ) -> ApiResponse<Employee> {
-    let mut guard = txn_arc.lock().await;
-    let txn = guard.as_mut().expect("rls txn missing");
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::EmployeeWrite).await {
         return e;
     }
@@ -457,12 +499,25 @@ pub async fn create_employee(
         Ok(tenant) => tenant,
         Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
+
+    // 档位目录：平台预置走系统只读通道（先取），本租户覆盖在请求事务内读
+    let platform = match grade_dict::load_platform_options(&state.db).await {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(e),
+    };
+
+    let mut guard = txn_arc.lock().await;
+    let txn = guard.as_mut().expect("rls txn missing");
+    let grades = match grade_dict::resolve_catalog(platform, &mut *txn).await {
+        Ok(c) => c,
+        Err(e) => return ApiResponse::from(e),
+    };
     let service = EmployeeService::new(
         (*state.encryption).clone(),
         tenant_id,
         Locale::from_headers(&headers).as_sql(),
     );
-    let result = service.create_employee(&mut *txn, req).await;
+    let result = service.create_employee(&mut *txn, req, &grades).await;
 
     if result.code == 200 {
         // create_employee 原先依赖连接池自动提交；改走请求事务后必须显式提交，
@@ -615,8 +670,6 @@ pub async fn update_employee(
     Extension(txn_arc): Extension<RlsTxnCell>,
     axum::extract::Json(req): axum::extract::Json<UpdateEmployeeRequest>,
 ) -> ApiResponse<Employee> {
-    let mut guard = txn_arc.lock().await;
-    let txn = guard.as_mut().expect("rls txn missing");
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::EmployeeWrite).await {
         return e;
     }
@@ -625,12 +678,25 @@ pub async fn update_employee(
         Ok(tenant) => tenant,
         Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
+
+    // 档位目录：平台预置走系统只读通道（先取），本租户覆盖在请求事务内读
+    let platform = match grade_dict::load_platform_options(&state.db).await {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(e),
+    };
+
+    let mut guard = txn_arc.lock().await;
+    let txn = guard.as_mut().expect("rls txn missing");
+    let grades = match grade_dict::resolve_catalog(platform, &mut *txn).await {
+        Ok(c) => c,
+        Err(e) => return ApiResponse::from(e),
+    };
     let service = EmployeeService::new(
         (*state.encryption).clone(),
         tenant_id,
         Locale::from_headers(&headers).as_sql(),
     );
-    let result = service.update_employee(&id, req, &mut *txn).await;
+    let result = service.update_employee(&id, req, &mut *txn, &grades).await;
 
     if result.code == 200 {
         // D6（对齐 erp c843ad423）：update_employee 写 guard 事务但此前缺显式 commit，

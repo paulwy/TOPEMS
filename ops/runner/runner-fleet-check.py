@@ -352,6 +352,41 @@ if [ "${_sn:-0}" -gt 0 ]; then
   _cm=$(echo "$_st" | awk '$1=="Cache" && $2=="misses" && NF==3 {print $3; exit}')
 fi
 echo "SCH|${_sn}|${_hr}|${_cs}|${_mx}|${_ch}|${_cm}"
+# sccache server 归属（2026-01-01 新增，只读）。一台宿主只有一个 server（127.0.0.1:4226），
+# 它**代执行全机所有 lane 的编译**，因此它落在谁的 cgroup 里，这些算力就记在谁的配额里。
+# WS09 实测：server 落在 topems-ws09-04.service，该 lane 常驻撞满 400% 配额、其余五条
+# 恒 0.00 核且 25 个客户端全阻塞在 recvfrom —— 表现为「worker 挂起不消耗算力」，
+# 实际是全机编译被挤进一条 lane 的 4 核。正确拓扑见 WS04：server 常驻
+# sccache-guard.service（宿主级、无 CPUQuota）已 38 小时。
+_sv=$(ss -ltnp 2>/dev/null | grep -F ':4226' | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2)
+if [ -n "$_sv" ] && [ -r "/proc/$_sv/cgroup" ]; then
+  _scg=$(sed 's#^0::##' "/proc/$_sv/cgroup" 2>/dev/null | head -1)
+  _sup=$(ps -o etimes= -p "$_sv" 2>/dev/null | tr -d ' ')
+  echo "SDC|${_sv}|${_scg:-?}|${_sup:--}"
+  # 跨轮重生检测：pid 变了就是换了一任 server。换任会把 show-stats 计数清零（实测
+  # 03:30:34 的 1748 请求/1481 命中 → 03:31:04 变成 804/699），窗口增量命中率必须作废，
+  # 不能把换任前后的计数拼成一轮，否则会凭空报出一次假掉点。
+  _svf="__CW_DIR__/sccache-server"
+  mkdir -p "__CW_DIR__" 2>/dev/null
+  if [ -r "$_svf" ]; then
+    read -r _psv _psup < "$_svf" 2>/dev/null
+    [ -n "$_psv" ] && [ "$_psv" != "$_sv" ] && echo "SDCR|$_psv|${_psup:--}|$_sv"
+  fi
+  printf '%s %s\n' "$_sv" "${_sup:--}" > "$_svf"
+else
+  echo "SDC|-|-|-"
+fi
+# CPUQuota 双份定义体检（2026-01-01 新增，只读）：`systemctl set-property` 写的运行时
+# drop-in 落在 /etc/systemd/system.control/（不在本清单覆盖内，drift 检不出），宿上手写的
+# zz-topems-quota.conf 又写一遍 CPUQuota —— 两处都生效、口径可能不一致，改一份看不出来。
+for d in /etc/systemd/system.control/__PFX__*.service.d; do
+  [ -d "$d" ] || continue
+  u=$(basename "$d" .service.d); short=${u#__PFX__}
+  _rq=$(awk -F= '/^CPUQuota=/{print $2; exit}' "$d/50-CPUQuota.conf" 2>/dev/null)
+  [ -n "$_rq" ] || continue
+  _dq=$(grep -h '^CPUQuota=' "/etc/systemd/system/$u.service.d"/*.conf 2>/dev/null | head -1 | cut -d= -f2)
+  echo "QDUPA|$short|$_rq|${_dq:--}"
+done
 n=0
 for f in /home/tykj/actions-runner*/_diag/Worker_*.log; do
   [ -f "$f" ] || continue
@@ -420,14 +455,25 @@ for f in /etc/systemd/system/__PFX__*.service; do
     done
   fi
   q=$(tr -s ' ' < /sys/fs/cgroup/system.slice/$u.service/cpu.max 2>/dev/null)
+  # 限流计数（2026-01-01 新增）：把「撞配额」与「没活干」分开。区间平均核数低有两种成因 ——
+  # 真的在等（网络/DB/锁），或者它压根没拿到活（全机编译被挤到别的 lane 的 server 上代执行）。
+  # 后者 throttle 增量≈0；前者撞满配额时 throttle 会占满窗口几乎所有周期。
+  nt=$(awk '/^nr_throttled/{print $2}' "$st" 2>/dev/null)
+  tu=$(awk '/^throttled_usec/{print $2}' "$st" 2>/dev/null)
   pf="$CW_DIR/$short"
   if [ -r "$pf" ]; then
-    read -r pts pus pel < "$pf" 2>/dev/null
-    if [ -n "$pts" ] && [ "${el:-0}" -gt 0 ] && [ "${pel:-0}" -gt 0 ] && [ "$_n2" -gt "$pts" ] && [ $((_n2 - pts)) -ge 600 ] && [ "$us" -ge "${pus:-0}" ]; then
-      echo "CWU|$short|$el|$((_n2 - pts))|$((us - pus))|$q"
+    read -r pts pus pel pnt ptu < "$pf" 2>/dev/null
+    if [ -n "$pts" ] && [ "$_n2" -gt "$pts" ] && [ $((_n2 - pts)) -ge 600 ]; then
+      if [ "${el:-0}" -gt 0 ] && [ "${pel:-0}" -gt 0 ] && [ "$us" -ge "${pus:-0}" ]; then
+        echo "CWU|$short|$el|$((_n2 - pts))|$((us - pus))|$q"
+      fi
+      # 快照第 4/5 列是 2026-01-01 才加的：迁移首轮读到 3 列旧快照时 pnt/ptu 为空，本轮不打增量
+      if [ -n "${pnt:-}" ] && [ -n "${nt:-}" ] && [ -n "${ptu:-}" ] && [ -n "${tu:-}" ] && [ "$nt" -ge "$pnt" ] && [ "$tu" -ge "$ptu" ]; then
+        echo "THRW|$short|$((_n2 - pts))|$((nt - pnt))|$((tu - ptu))|$((us - pus))"
+      fi
     fi
   fi
-  echo "$_n2 $us ${el:-0}" > "$pf"
+  echo "$_n2 $us ${el:-0} ${nt:--} ${tu:--}" > "$pf"
 done
 # systemd 漂移自检状态（由 runner-health.sh → systemd-drift.sh --local 写）
 echo "DRIFT|$(cat /var/lib/topems/systemd-drift.state 2>/dev/null | tr -d '\n')"
@@ -821,6 +867,62 @@ def check_checkout(env):
            "GitHub 侧近 %d 分钟 checkout 失败 %d 个（%s）" % (CO_WINDOW_MIN, total, detail)
 
 
+QUEUE_OLDEST_MIN = 90   # 最久一条排队 run 已等这么多分钟、且空闲 runner 为 0 → 判派发侧淤积
+QUEUE_DEEP = 40         # 排队条数达到这个量级时，即使还没超时也要在正文里点名
+
+
+def check_queue(env):
+    """GitHub 侧排队深度（2027-01-01 补：此前完全没有这个维度）。
+
+    为什么要有：fleet 巡检只看 unit / 适配器 / 宿主盘这些**本机侧**事实，30 台全忙、队列积压几十条时
+    它照样报「全部正常」；而当轮两个 PR 的 CI 都排队近 40 分钟才起来，从巡检报告里看不出来。
+
+    取三条事实：① 排队 run 条数与最久等待时长；② 本池在跑 / 空闲台数；③ 最老那条 run 里仍在
+    queued 的 job 的标签（直接回答「卡在哪个池」，避免按 runs-on 猜）。
+    判定：最久等待 >= QUEUE_OLDEST_MIN 且空闲 0 台 → 派发侧淤积。措辞上明确它**不是**宿主 unit
+    故障，避免被当成「又要重启 runner」。
+    返回 (problem 文本或 None, note 文本)。"""
+    if not env:
+        return None, "GitHub 侧队列检查跳过：无 token"
+    rs = _pull_runners(env)
+    if not rs:
+        return None, "GitHub 侧队列检查跳过：runners API 返回空"
+    idle_n = sum(1 for x in rs if not x.get("busy"))
+    busy_n = len(rs) - idle_n
+    q = _gh("repos/paulwy/TOPEMS/actions/runs?status=queued&per_page=100", env).get("workflow_runs", [])
+    n = len(q)
+    if not n:
+        return None, "GitHub 队列：0 条排队，本池在跑 %d / 空闲 %d 台" % (busy_n, idle_n)
+    ts = [r.get("created_at") for r in q if r.get("created_at")]
+    oldest = min(q, key=lambda r: r.get("created_at") or "9999")
+    waited = 0
+    if ts:
+        waited = int((datetime.datetime.now(datetime.timezone.utc) - _utc(min(ts))).total_seconds() / 60)
+    labs = ""
+    try:
+        jbs = _gh("repos/paulwy/TOPEMS/actions/runs/%d/jobs?per_page=100" % oldest["id"],
+                  env).get("jobs", [])
+        cnt = {}
+        for jb in jbs:
+            if jb.get("status") != "queued":
+                continue
+            key = ",".join(jb.get("labels") or []) or "-"
+            cnt[key] = cnt.get(key, 0) + 1
+        labs = " ".join("%s×%d" % kv for kv in sorted(cnt.items(), key=lambda x: -x[1])[:3])
+    except Exception:
+        labs = ""
+    head = ("GitHub 队列：排队 %d 条，本池在跑 %d / 空闲 %d 台，最久一条已等 %d 分钟（%s · %s）"
+            % (n, busy_n, idle_n, waited, oldest.get("name") or "?", oldest.get("head_branch") or "-"))
+    if labs:
+        head += "，该 run 内仍在排队的 job 标签 %s" % labs
+    if waited >= QUEUE_OLDEST_MIN and idle_n == 0:
+        return ("GitHub 侧队列淤积：排队 %d 条、最久已等 %d 分钟（阈值 %d 分钟）、空闲 runner 0 台%s"
+                " —— 派发侧排队（长跑 job 占满池子或该标签无匹配宿主），不是宿主 unit/适配器故障，"
+                "别按「重启 runner」处理" % (n, waited, QUEUE_OLDEST_MIN,
+                                            ("；卡在 %s" % labs) if labs else "")), head
+    return None, head
+
+
 # 正在做 WSL vhdx compact 的宿主：只登记 lock 文件路径，SSH 目标地址运行时按宿主名解析，
 # 不再硬编码 100 段（#2600 CR：130 段 DHCP 漂移后写死地址会让守卫连不上、except 吞掉恒 None）。
 COMPACT_LOCK = {"WS07": r"C:\ProgramData\RunnerMonitor\compact.lock"}
@@ -883,6 +985,10 @@ def main():
     busy_u, dl_stuck = {}, []
     sccdown = {}
     scc_age = {}
+    sdc = {}          # 宿主 -> (server_pid, 归属 cgroup, 已存活秒)
+    sdcr = {}         # 宿主 -> (旧 pid, 旧存活秒, 新 pid)：本轮 server 换任
+    qdupa = {}        # 宿主 -> [(lane, 运行时 CPUQuota, drop-in CPUQuota)]
+    thrw = {}         # (宿主, lane) -> dict(span, nthr, tusec, usec)
     ghowner = {}
     vhdx = {}
     drift_state = {}
@@ -1014,6 +1120,26 @@ def main():
                             scc.setdefault(name, []).append((label, int(v)))
                         except ValueError:
                             pass
+            elif line.startswith("SDC|"):
+                _p = line.split("|")
+                if len(_p) >= 4:
+                    sdc[name] = (_p[1], _p[2], _p[3])
+            elif line.startswith("SDCR|"):
+                _p = line.split("|")
+                if len(_p) >= 4:
+                    sdcr[name] = (_p[1], _p[2], _p[3])
+            elif line.startswith("QDUPA|"):
+                _p = line.split("|")
+                if len(_p) >= 4 and _p[1]:
+                    qdupa.setdefault(name, []).append((_p[1], _p[2], _p[3]))
+            elif line.startswith("THRW|"):
+                _p = line.split("|")
+                try:
+                    thrw[(name, _p[1])] = dict(span=int(_p[2]), nthr=int(_p[3]),
+                                               tusec=int(_p[4]),
+                                               usec=int(_p[5]) if len(_p) > 5 else 0)
+                except (IndexError, ValueError):
+                    pass
             elif line.startswith("SCH|"):
                 _v = line.split("|")[1:]
                 if len(_v) >= 4:
@@ -1189,7 +1315,16 @@ def main():
                 _tail = "，窗口首轮（无上次计数，按累计值判定）"
             _hit_now.append("%s %.2f%%（累计 %.2f%%%s）" % (h, _pv, _pv_cum, _tail))
             _c = 0
-            if _pv < SCCACHE_HIT_MIN:
+            _reset = h in sdcr
+            if _reset:
+                # 2026-01-01：server 换任 = show-stats 计数归零，窗口 Δ 是把「换任前」和
+                # 「换任后」两个计数空间相减，结果没有意义（可能是负也可能是假掉点）。
+                # 本轮只作展示、不计连续轮次，等下一轮同一进程内再判。
+                _tail += "，server 本轮换任，窗口增量作废（RESET）"
+            if _pv < SCCACHE_HIT_MIN and _reset:
+                notes.append("%s sccache 命中率 %.2f%%（累计 %.2f%%）< %.0f%%：server 本轮换任（RESET），"
+                             "不计连续轮次、不判异常" % (h, _pv, _pv_cum, SCCACHE_HIT_MIN))
+            elif _pv < SCCACHE_HIT_MIN:
                 _c = int(_prev.get("count", 0)) + 1
                 _upct = _use_pct(h)
                 _fill_s = ("%.0f%%" % _upct) if _upct is not None else "未取到"
@@ -1242,6 +1377,77 @@ def main():
             notes.append("sccache 命中率（阈值 %.0f%%，窗口增量/累计并列）：%s"
                          % (SCCACHE_HIT_MIN, "、".join(_hit_now)))
 
+    # sccache server 归属（2026-01-01 新增）：一台宿主只有一个 server（127.0.0.1:4226），
+    # 它代执行全机所有 lane 的编译，所以「它在谁的 cgroup 里」直接决定算力记在谁的配额上。
+    # WS09 现场：server 落在 topems-ws09-04.service，该 lane 常驻撞满 400%、其余五条恒
+    # 0.00 核，25 个 sccache 客户端全阻塞在 recvfrom —— 这就是「worker 挂起不消耗算力」的
+    # 真身；正确拓扑见 WS04（server 常驻 sccache-guard.service，无 CPUQuota）。
+    _sdc_foreign = {}
+    _sdc_ok = []
+    for _h, (_sp, _cg, _up) in sorted(sdc.items()):
+        if _sp in ("", "-") or _cg in ("", "-", "?"):
+            notes.append("%s sccache server 未在跑（127.0.0.1:4226 无监听），归属未取到" % _h)
+            continue
+        try:
+            _us = float(_up)
+            # 存活时长按人读习惯折算：WS04 的 server 已挂 38 小时，只写「2331 分钟」看不出是长期稳定
+            if _us >= 86400:
+                _up_txt = "%.1f 天" % (_us / 86400.0)
+            elif _us >= 7200:
+                _up_txt = "%.1f 小时" % (_us / 3600.0)
+            else:
+                _up_txt = "%.0f 分钟" % (_us / 60.0)
+        except (TypeError, ValueError):
+            _up_txt = "存活未取到"
+        _m = re.search(r"actions\.runner\.paulwy-TOPEMS\.(topems-[\w.-]+?)\.service", _cg)
+        if "sccache-guard.service" in _cg:
+            _sdc_ok.append("%s %s" % (_h, _up_txt))
+        elif _m:
+            _sdc_foreign[_h] = _m.group(1)
+            problems.append(
+                "%s sccache server 寄生在 %s 的 cgroup（pid %s，已存活 %s）：该 lane 的 CPUQuota 在"
+                "代执行全机六条 lane 的编译 —— 该 lane 会常驻撞限流、其余 lane 显示 0.00 核，"
+                "不是 worker 挂死。处置：让 sccache-guard 接管为宿主级持有（见 sccache-guard.sh 归属断言）"
+                % (_h, _m.group(1), _sp, _up_txt))
+        else:
+            notes.append("%s sccache server 归属非 lane 但也非 guard：%s（pid %s，%s）"
+                         % (_h, _cg, _sp, _up_txt))
+    if _sdc_ok:
+        notes.append("sccache server 归属正确（宿主级 sccache-guard.service）：" + "、".join(_sdc_ok))
+    for _h, (_op, _oup, _np) in sorted(sdcr.items()):
+        notes.append("%s sccache server 本轮换任（pid %s→%s）：show-stats 计数归零，"
+                     "该台窗口增量命中率按 RESET 处理" % (_h, _op, _np))
+
+    # CPUQuota 双份定义（2026-01-01 新增）：`systemctl set-property` 的运行时 drop-in 落在
+    # /etc/systemd/system.control/，宿上手写的 zz-topems-quota.conf 又写一遍 —— 两处都生效，
+    # 但前者不在清单覆盖内（drift 检不出），改一份看不出是谁改的。
+    if qdupa:
+        _parts = []
+        for _h, _lst in sorted(qdupa.items()):
+            _v = sorted({"%s:运行时%s/drop-in%s" % (_u, _r, _d) for _u, _r, _d in _lst})
+            _parts.append("%s %d 条（%s）" % (_h, len(_lst), "；".join(_v[:3])
+                                              + ("；…" if len(_v) > 3 else "")))
+        notes.append("CPUQuota 双份定义（运行时 control drop-in + unit drop-in 同时生效，"
+                     "运行时那份不进清单）：" + "｜".join(_parts))
+
+    # 限流增量（2026-01-01 新增）：区分「撞配额」与「没活干」——
+    # 区间平均核数低 + 限流≈0 = 没拿到活（server 在别处代执行或排队中）；
+    # 区间平均核数贴配额 + 限流占满窗口 = 真在撞自己的 CPUQuota。
+    _thr_rows = []
+    for (_h, _u), _v in thrw.items():
+        _span = _v["span"] or 0
+        if _span <= 0:
+            continue
+        _core = _v["usec"] / (_span * 1000000.0)
+        _share = min(100.0, 100.0 * _v["tusec"] / (_span * 1000000.0))
+        if _share >= 20.0:
+            _thr_rows.append((_share, _h, _u, _core, _v["nthr"]))
+    _thr_rows.sort(reverse=True)
+    if _thr_rows:
+        notes.append("lane 限流（窗口内被限流周期占比 ≥20%，最多 4 条）："
+                     + "、".join("%s %s %.0f%%（平均 %.2f 核，%d 次）"
+                                 % (_h, _u, _sh, _co, _n) for _sh, _h, _u, _co, _n in _thr_rows[:4]))
+
     # 卡死 worker：跑得久却几乎不吃 CPU —— 是在某个 step 上等（网络/DB/锁），不是编译慢。
     # 只告警，不重启（可能在跑有效 job，重启会白扔两小时）。
     # 若 cgroup 里还有 tsc/rustc/cargo 这类活进程，说明只是单核 IO 密集，不判卡死（避免误报）。
@@ -1285,6 +1491,18 @@ def main():
                     "%s %s 瞬时 CPU 仅 %.1f%%，但近 %.0f 分钟区间平均 %.2f 核 —— 属编译/下载间隙，"
                     "不判卡死" % (h, u, pct, _cw[5], _cw[3]))
                 continue
+            # 2026-01-01：先排除「server 在别处代执行」这一种。WS09 的四个「挂起 worker」
+            # 就是这形态：它们真的在编译，只是编译被挤到 server 寄生那条 lane 的配额里，
+            # 自己这条 lane 自然 0.00 核、限流 0。按等待型报警会把人引向网络/DB/锁。
+            _fl = _sdc_foreign.get(h)
+            if _fl and u != _fl:
+                notes.append(
+                    "%s %s worker 已跑 %.0f 分钟%s：本机 sccache server 寄生在 %s 的代执行里，"
+                    "该 lane 的编译算力记在 %s 的配额上 —— 不是等待网络/DB/锁，也不是没活干"
+                    % (h, u, el / 60.0,
+                       ("、近 %.0f 分钟区间平均仅 %.2f 核" % (_cw[5], _cw[3])) if _cw else "",
+                       _fl, _fl))
+                continue
             if _cw:
                 problems.append(
                     "%s %s worker 已跑 %.0f 分钟，瞬时 CPU %.1f%% 且近 %.0f 分钟区间平均仅 %.2f 核"
@@ -1311,9 +1529,13 @@ def main():
     # 单 job 算力实耗：给每轮一条可对比的「到底吃了几核」
     _top = sorted([x for x in cw_rows if x[2] >= CW_MIN_MIN * 60], key=lambda x: -x[2])[:4]
     for h, u, el, avg, qcore, span_min in _top:
-        notes.append("%s %s 算力实耗：近 %.0f 分钟平均 %.2f 核%s，worker 已跑 %.0f 分钟"
+        _extra = ""
+        if _sdc_foreign.get(h) == u:
+            # 共享 server 拓扑下这个数不是「本 lane 的负载」，而是「全机所有 lane 的编译总账」
+            _extra = "（本机 sccache server 在此 cgroup，实耗含代全机编译，不能单独当本 job 负载结论）"
+        notes.append("%s %s 算力实耗：近 %.0f 分钟平均 %.2f 核%s，worker 已跑 %.0f 分钟%s"
                      % (h, u, span_min, avg,
-                        ("（配额 %.0f 核）" % qcore) if qcore else "（无配额上限）", el / 60.0))
+                        ("（配额 %.0f 核）" % qcore) if qcore else "（无配额上限）", el / 60.0, _extra))
 
     # 2026-12-24：宿主侧 WSL 会话资源巡检（独立于 WSL 内层，盲区也能给出原因）
     sess = {}
@@ -1395,6 +1617,11 @@ def main():
     notes.append(ck_note)
     if ck_msg:
         problems.append(ck_msg)
+
+    q_msg, q_note = check_queue(_gh_env())
+    notes.append(q_note)
+    if q_msg:
+        problems.append(q_msg)
 
     try:
         from runner_hw_report import hw_report

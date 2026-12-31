@@ -8,7 +8,7 @@
 
 标记：⛁ 表示需要数据库 DSN（`TOPEMS_AUDIT_DSN` 或 `.env` 里的 `DATABASE_URL`）。
 
-## pre-commit（94 条）
+## pre-commit（99 条）
 
 ### api boundary frontend（1 条）
 
@@ -63,9 +63,10 @@
 
 - `ports-consistency` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(config/ports.env|config/services.yaml|Cargo.toml|apps/web/src/config/ports.ts|apps/web/vite.config.ts|apps/web/nginx.conf|scripts/ci/check-config-sour`
 
-### contract api openapi（2 条）
+### contract api openapi（3 条）
 
 - `openapi-gate` — `STAGED=$(bash scripts/ci/diff-base.sh | grep -E           '^svc/.*/src/(openapi|routes)\.rs$|^svc/.*/src/(main|embedded)\.rs$|^svc/.*/src/bin/.*\.rs$|^svc/.*/src/(modules/)?mod\.rs$|^svc/.*/src/.*/mod\.rs$|^docs/api/open`
+- `openapi-request-body` — `node scripts/ci/check-openapi-request-body.mjs`
 - `route-annotation-gate` — `if [ ! -x target/release/route-graph ] && [ ! -x target/debug/route-graph ]; then`
 
 ### contract backend（1 条）
@@ -182,6 +183,10 @@
 
 - `large-files` — `bash scripts/ci/check-large-files.sh`
 
+### frontend（1 条）
+
+- `ui-placeholder-prompts` — `node scripts/ci/check-ui-placeholder-prompts.mjs`
+
 ### frontend a11y（1 条）
 
 - `a11y-changed` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^apps/web/src/(pages|components)/.*\.tsx$' || true)`
@@ -200,9 +205,11 @@
 
 - `design-tokens-changed` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web|packages/shared-components)/src/.*\.(ts|tsx|css|scss)$' || true)`
 
-### frontend i18n（1 条）
+### frontend i18n（3 条）
 
 - `i18n-quality` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^apps/web/.*\.(ts|tsx|js|jsx|cjs|mjs|json)$' || true)`
+- `i18n-namespace-refs` — `node scripts/ci/check-i18n-namespace-refs.mjs`
+- `i18n-referenced-keys` — `node scripts/ci/check-i18n-referenced-keys.mjs`
 
 ### frontend i18n glossary（1 条）
 
@@ -236,6 +243,10 @@
 ### mobile contract smoke（1 条）
 
 - `mobile-contract-smoke` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/mobile/src/api/|svc/mobile/src/|lib/shared-service-client/src/)' || true)`
+
+### ops runner systemd（1 条）
+
+- `systemd-manifest` — `python3 scripts/ci/check-systemd-manifest.py`
 
 ### permission database（1 条）
 
@@ -300,7 +311,7 @@
 
 - `web-contract-smoke` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/api/|apps/web/src/utils/apiPath.ts|svc/server/src/|lib/shared-service-client/src/)' || true)`
 
-## pre-push（75 条）
+## pre-push（76 条）
 
 ### architecture（1 条）
 
@@ -367,7 +378,7 @@
 
 - `status-evidence` — `python3 scripts/audit-status-evidence.py --check`
 - `status-liveness` — `python3 scripts/audit-status-liveness.py --check`
-- `status-candidates` ⛁ — `DSN="${TOPEMS_AUDIT_DSN:-${DATABASE_URL:-}}"`
+- `status-candidates` — `python3 scripts/gen-status-check-candidates.py --check`
 - `status-flow` — `python3 scripts/gen-status-flow-design.py --check`
 - `status-undecided` — `python3 scripts/gen-status-undecided-report.py --check`
 - `status-frozen` — `python3 scripts/gen-status-frozen-candidates.py --check`
@@ -403,10 +414,11 @@
 
 - `decode-contract` — `SNAPSHOT="scripts/ci/data/prod_cols.psv"`
 
-### frontend（2 条）
+### frontend（3 条）
 
 - `status-provenance` — `node scripts/ci/check-status-provenance.mjs --gate`
 - `frontend-mock-fallback` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^apps/web/src/.*\.(ts|tsx)$' || true)`
+- `dev-only-demo-routes` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^apps/web/src/routes/.*\.(ts|tsx)$' || true)`
 
 ### frontend backend（1 条）
 

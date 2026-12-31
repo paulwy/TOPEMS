@@ -68,6 +68,84 @@ fn normalize_report_period(raw: &str) -> Result<String, ApiResponse<serde_json::
         .ok_or_else(|| ApiResponse::error(400, "period 格式无效，应为 YYYYMM（兼容 YYYY-MM）"))
 }
 
+/// 分析报表的期间入参统一入口：未传取当月，传了就必须可解析（400），
+/// 输出一律 `YYYYMM`。
+///
+/// V321 的 10 个分析 handler 此前各写一套缺省逻辑：`get_business_overview`
+/// 取当月但只在内存里剥掉横线，`get_financial_overview` 直接用 `%Y-%m`
+/// 去匹配 `varchar(6)` 的 `period` 列（不传期间必然 0 行），其余 handler
+/// 缺省成空串后靠 `($1 = '' OR period = $1)` 变成全期间扫描或恒空结果。
+fn resolve_report_period(raw: Option<&str>) -> Result<String, ApiResponse<serde_json::Value>> {
+    match raw.map(str::trim).filter(|s| !s.is_empty()) {
+        None => Ok(Utc::now().format("%Y%m").to_string()),
+        Some(p) => normalize_report_period(p),
+    }
+}
+
+/// `org_id` 在报表域承接法人主体（`financial_reports.org_id` 列即 company 维度，
+/// 见 `upsert_report` 与 P3 迁移 20261109110200）。非法 UUID 直接 400，
+/// 不允许“传了当没传”。
+fn resolve_report_company(
+    raw: Option<&str>,
+) -> Result<Option<Uuid>, ApiResponse<serde_json::Value>> {
+    match raw.map(str::trim).filter(|s| !s.is_empty()) {
+        None => Ok(None),
+        Some(v) => Uuid::parse_str(v)
+            .map(Some)
+            .map_err(|_| ApiResponse::error(400, "org_id 不是合法 UUID")),
+    }
+}
+
+/// 报表金额是记账本位币，`currency_code` 无法参与过滤 —— 显式拒收而不是静默忽略
+/// （与 `validate_report_filters` 对单份合并报表的处理同一口径）。
+fn reject_currency_filter(raw: Option<&str>) -> Result<(), ApiResponse<serde_json::Value>> {
+    match raw.map(str::trim).filter(|s| !s.is_empty()) {
+        None => Ok(()),
+        Some(c) => Err(ApiResponse::error(
+            400,
+            &format!("报表对比不按币种过滤（金额为记账本位币），currency_code={c} 无法生效"),
+        )),
+    }
+}
+
+/// 归一两个期间并校验先后次序（`from <= to`），返回 `(from, to)`（均 `YYYYMM`）。
+fn resolve_period_range(
+    from: &str,
+    to: &str,
+) -> Result<(String, String), ApiResponse<serde_json::Value>> {
+    let f = parse_period(from)
+        .ok_or_else(|| ApiResponse::error(400, "起始期间格式无效，应为 YYYYMM（兼容 YYYY-MM）"))?;
+    let t = parse_period(to)
+        .ok_or_else(|| ApiResponse::error(400, "结束期间格式无效，应为 YYYYMM（兼容 YYYY-MM）"))?;
+    if f > t {
+        return Err(ApiResponse::error(
+            400,
+            &format!(
+                "起始期间 {} 晚于结束期间 {}，无法形成区间",
+                period_string(f),
+                period_string(t)
+            ),
+        ));
+    }
+    Ok((period_string(f), period_string(t)))
+}
+
+/// `account_codes=1001,1002` → `["1001","1002"]`；空串/未传 → `None`（不过滤）。
+fn split_account_codes(raw: Option<&str>) -> Option<Vec<String>> {
+    let list: Vec<String> = raw
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect();
+    if list.is_empty() {
+        None
+    } else {
+        Some(list)
+    }
+}
+
 /// 归一后的期间是否真的发生过总账业务：用于响应体区分
 /// “该期间确实无业务”（200 + has_data=false）与“期间参数无法解析”（400）。
 async fn period_has_business(
@@ -113,18 +191,33 @@ fn annotate_period_business(
 /// 作用域复用请求事务（[`Db::scope_with`]），租户维度由 mid-ware 写入的
 /// 请求上下文统一收口；`tenant_id` 仅用于 SQL 租户谓词。
 /// 不能再用裸池：裸池无 GUC 在 fail-closed 策略下是静默 0 行。
+///
+/// 隔离：RLS 只在 `app.tenant_id` 收敛到单租户时兜底，超管通道
+/// （`app.rls_system`）会放宽策略 —— 此时若 SQL 不带 `tenant_id` 谓词，
+/// 这里会把**全部租户**的账加总。所以 `tenant_id` / `company_id` 必须
+/// 落成显式谓词，与同文件 `period_has_business` 的
+/// `tenant_id + company_id + period` 口径保持一致。
 async fn period_net_total(
     db: &Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
-    _tenant_id: Option<Uuid>,
+    tenant_id: Option<Uuid>,
+    company_id: Option<Uuid>,
+    account_codes: Option<&Vec<String>>,
     period: &str,
 ) -> Result<(Decimal, Decimal, Decimal), sqlx::Error> {
     let mut scope = db.scope_with(txn).await?;
     let result: Result<(Option<Decimal>, Option<Decimal>, Option<Decimal>), _> = sqlx::query_as(
         only_own_schema_query!("finance", "SELECT COALESCE(SUM(debit), 0) as td, COALESCE(SUM(credit), 0) as tc, COALESCE(SUM(debit - credit), 0) as net
-         FROM finance.core_finance_ledger WHERE period = $1"),
+         FROM finance.core_finance_ledger
+         WHERE period = $1
+           AND ($2::uuid IS NULL OR tenant_id = $2)
+           AND ($3::uuid IS NULL OR company_id = $3)
+           AND ($4::text[] IS NULL OR account_code = ANY($4))"),
     )
     .bind(period)
+    .bind(tenant_id)
+    .bind(company_id)
+    .bind(account_codes)
     .fetch_one(&mut scope)
     .await;
     let (td, tc, net) = result?;
@@ -178,6 +271,20 @@ pub async fn get_report_item_details(
         Some(c) if !c.is_empty() => c,
         _ => return ApiResponse::bad_request("account_code 不能为空"),
     };
+    // 账簿 `period` 是 `varchar(6)` 的 `YYYYMM`：`2026-12` 直接比较会恒不命中，
+    // 传了就归一，非法就 400（不把非法参数当成“该期间无明细”）。
+    let period = match params
+        .period
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        None => None,
+        Some(raw) => match normalize_report_period(raw) {
+            Ok(v) => Some(v),
+            Err(resp) => return resp,
+        },
+    };
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失");
@@ -194,7 +301,7 @@ pub async fn get_report_item_details(
          ORDER BY voucher_date, id"
     ))
     .bind(account_code)
-    .bind(params.period.as_deref())
+    .bind(period.as_deref())
     .fetch_all(&mut scope)
     .await;
     if let Err(e) = scope.commit().await {
@@ -253,6 +360,18 @@ pub async fn get_report_item_vouchers(
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
+    let period = match params
+        .period
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        None => None,
+        Some(raw) => match normalize_report_period(raw) {
+            Ok(v) => Some(v),
+            Err(resp) => return resp,
+        },
+    };
 
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
@@ -273,23 +392,28 @@ pub async fn get_report_item_vouchers(
          LIMIT $3 OFFSET $4"
     ))
     .bind(account_code)
-    .bind(params.period.as_deref())
+    .bind(period.as_deref())
     .bind(page_size)
     .bind(offset)
     .fetch_all(&mut scope)
     .await;
 
+    // 分页总数查询失败此前被 `Err(_) => 0` 吞成「共 0 条」，但列表里有数据。
+    // 同文件的 `analysis_error_ratchet` 已确立“分析/明细查询不得静默取默认值”的口径。
     let total: i64 = match sqlx::query_scalar(only_own_schema_query!(
         "finance",
         "SELECT COUNT(*) FROM finance.core_finance_ledger WHERE account_code = $1 AND ($2::text IS NULL OR period = $2)"
     ))
     .bind(account_code)
-    .bind(params.period.as_deref())
+    .bind(period.as_deref())
     .fetch_one(&mut scope)
     .await
     {
         Ok(v) => v,
-        Err(_) => 0,
+        Err(e) => {
+            tracing::error!("get_report_item_vouchers 统计总数失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
     };
     if let Err(e) = scope.commit().await {
         tracing::error!("get_report_item_vouchers 提交事务失败: {}", e);
@@ -371,31 +495,58 @@ pub async fn get_report_comparison(
         return ApiResponse::server_error("数据库事务上下文缺失");
     };
 
+    if let Err(resp) = reject_currency_filter(params.currency_code.as_deref()) {
+        return resp;
+    }
+    let company_id = match resolve_report_company(params.org_id.as_deref()) {
+        Ok(v) => v,
+        Err(resp) => return resp,
+    };
     let report_type = params.report_type.clone().unwrap_or_default();
-    let period_from = match params.period_from.as_deref() {
+    let period_from_raw = match params.period_from.as_deref() {
         Some(p) if !p.is_empty() => p,
         _ => return ApiResponse::bad_request("period_from 不能为空"),
     };
-    let period_to = match params.period_to.as_deref() {
+    let period_to_raw = match params.period_to.as_deref() {
         Some(p) if !p.is_empty() => p,
         _ => return ApiResponse::bad_request("period_to 不能为空"),
     };
-    let (cur_d, cur_c, cur_net) =
-        match period_net_total(&state.db, &mut *txn, tenant_id, period_to).await {
+    // 期间必须归一成 `YYYYMM` 再查：`period` 列是 `varchar(6)`，
+    // 传 `2026-12` 直接落进 `WHERE period = $1` 会恒不命中（静默返回 0）。
+    let (period_from_owned, period_to_owned) =
+        match resolve_period_range(period_from_raw, period_to_raw) {
             Ok(v) => v,
-            Err(e) => {
-                tracing::error!("报表期间汇总失败（period_to）: {}", e);
-                return ApiResponse::server_error("报表期间汇总失败");
-            }
+            Err(resp) => return resp,
         };
-    let (prev_d, prev_c, prev_net) =
-        match period_net_total(&state.db, &mut *txn, tenant_id, period_from).await {
-            Ok(v) => v,
-            Err(e) => {
-                tracing::error!("报表期间汇总失败（period_from）: {}", e);
-                return ApiResponse::server_error("报表期间汇总失败");
-            }
-        };
+    let period_from = period_from_owned.as_str();
+    let period_to = period_to_owned.as_str();
+    let (cur_d, cur_c, cur_net) = match period_net_total(
+        &state.db, &mut *txn, tenant_id, company_id, None, period_to,
+    )
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("报表期间汇总失败（period_to）: {}", e);
+            return ApiResponse::server_error("报表期间汇总失败");
+        }
+    };
+    let (prev_d, prev_c, prev_net) = match period_net_total(
+        &state.db,
+        &mut *txn,
+        tenant_id,
+        company_id,
+        None,
+        period_from,
+    )
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("报表期间汇总失败（period_from）: {}", e);
+            return ApiResponse::server_error("报表期间汇总失败");
+        }
+    };
     let net_change = cur_net - prev_net;
     let growth_rate = decimal_growth_rate(cur_net, prev_net);
     ApiResponse::success(
@@ -465,13 +616,39 @@ pub async fn get_report_trend(
         Some(p) => p,
         None => return ApiResponse::bad_request("period_to 格式无效，应为 YYYYMM（兼容 YYYY-MM）"),
     };
+    // `start > end` 此前会先 push 一个起始期数据点再 break，返回单点 200；
+    // 区间本身就是非法的，必须 400。
+    if start > end {
+        return ApiResponse::bad_request(&format!(
+            "period_from {} 晚于 period_to {}，无法形成趋势区间",
+            period_string(start),
+            period_string(end)
+        ));
+    }
+    if let Err(resp) = reject_currency_filter(params.currency_code.as_deref()) {
+        return resp;
+    }
+    let company_id = match resolve_report_company(params.org_id.as_deref()) {
+        Ok(v) => v,
+        Err(resp) => return resp,
+    };
+    let account_codes = split_account_codes(params.account_codes.as_deref());
 
     let mut points: Vec<serde_json::Value> = Vec::new();
     let mut prev_net: Option<Decimal> = None;
     let mut cur = start;
     loop {
         let p_str = period_string(cur);
-        let (_, _, net) = match period_net_total(&state.db, &mut *txn, tenant_id, &p_str).await {
+        let (_, _, net) = match period_net_total(
+            &state.db,
+            &mut *txn,
+            tenant_id,
+            company_id,
+            account_codes.as_ref(),
+            &p_str,
+        )
+        .await
+        {
             Ok(v) => v,
             Err(e) => {
                 tracing::error!("报表趋势期间汇总失败（{}）: {}", p_str, e);
@@ -537,31 +714,64 @@ pub async fn get_report_year_over_year(
         return ApiResponse::server_error("数据库事务上下文缺失");
     };
 
+    if let Err(resp) = reject_currency_filter(params.currency_code.as_deref()) {
+        return resp;
+    }
+    let company_id = match resolve_report_company(params.org_id.as_deref()) {
+        Ok(v) => v,
+        Err(resp) => return resp,
+    };
     let report_type = params.report_type.clone().unwrap_or_default();
-    let current_period = match params.current_period.as_deref() {
+    let current_period_raw = match params.current_period.as_deref() {
         Some(p) if !p.is_empty() => p,
         _ => return ApiResponse::bad_request("current_period 不能为空"),
     };
-    let previous_year_period = match params.previous_year_period.as_deref() {
+    let previous_year_period_raw = match params.previous_year_period.as_deref() {
         Some(p) if !p.is_empty() => p,
         _ => return ApiResponse::bad_request("previous_year_period 不能为空"),
     };
-    let (cur_d, cur_c, cur_net) =
-        match period_net_total(&state.db, &mut *txn, tenant_id, current_period).await {
-            Ok(v) => v,
-            Err(e) => {
-                tracing::error!("报表期间汇总失败（current_period）: {}", e);
-                return ApiResponse::server_error("报表期间汇总失败");
-            }
-        };
-    let (prev_d, prev_c, prev_net) =
-        match period_net_total(&state.db, &mut *txn, tenant_id, previous_year_period).await {
-            Ok(v) => v,
-            Err(e) => {
-                tracing::error!("报表期间汇总失败（previous_year_period）: {}", e);
-                return ApiResponse::server_error("报表期间汇总失败");
-            }
-        };
+    let current_period_owned = match normalize_report_period(current_period_raw) {
+        Ok(v) => v,
+        Err(resp) => return resp,
+    };
+    let previous_year_period_owned = match normalize_report_period(previous_year_period_raw) {
+        Ok(v) => v,
+        Err(resp) => return resp,
+    };
+    let current_period = current_period_owned.as_str();
+    let previous_year_period = previous_year_period_owned.as_str();
+    let (cur_d, cur_c, cur_net) = match period_net_total(
+        &state.db,
+        &mut *txn,
+        tenant_id,
+        company_id,
+        None,
+        current_period,
+    )
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("报表期间汇总失败（current_period）: {}", e);
+            return ApiResponse::server_error("报表期间汇总失败");
+        }
+    };
+    let (prev_d, prev_c, prev_net) = match period_net_total(
+        &state.db,
+        &mut *txn,
+        tenant_id,
+        company_id,
+        None,
+        previous_year_period,
+    )
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("报表期间汇总失败（previous_year_period）: {}", e);
+            return ApiResponse::server_error("报表期间汇总失败");
+        }
+    };
     let net_change = cur_net - prev_net;
     let growth_rate = decimal_growth_rate(cur_net, prev_net);
     ApiResponse::success(
@@ -620,31 +830,64 @@ pub async fn get_report_period_over_period(
         return ApiResponse::server_error("数据库事务上下文缺失");
     };
 
+    if let Err(resp) = reject_currency_filter(params.currency_code.as_deref()) {
+        return resp;
+    }
+    let company_id = match resolve_report_company(params.org_id.as_deref()) {
+        Ok(v) => v,
+        Err(resp) => return resp,
+    };
     let report_type = params.report_type.clone().unwrap_or_default();
-    let current_period = match params.current_period.as_deref() {
+    let current_period_raw = match params.current_period.as_deref() {
         Some(p) if !p.is_empty() => p,
         _ => return ApiResponse::bad_request("current_period 不能为空"),
     };
-    let previous_period = match params.previous_period.as_deref() {
+    let previous_period_raw = match params.previous_period.as_deref() {
         Some(p) if !p.is_empty() => p,
         _ => return ApiResponse::bad_request("previous_period 不能为空"),
     };
-    let (cur_d, cur_c, cur_net) =
-        match period_net_total(&state.db, &mut *txn, tenant_id, current_period).await {
-            Ok(v) => v,
-            Err(e) => {
-                tracing::error!("报表期间汇总失败（current_period）: {}", e);
-                return ApiResponse::server_error("报表期间汇总失败");
-            }
-        };
-    let (prev_d, prev_c, prev_net) =
-        match period_net_total(&state.db, &mut *txn, tenant_id, previous_period).await {
-            Ok(v) => v,
-            Err(e) => {
-                tracing::error!("报表期间汇总失败（previous_period）: {}", e);
-                return ApiResponse::server_error("报表期间汇总失败");
-            }
-        };
+    let current_period_owned = match normalize_report_period(current_period_raw) {
+        Ok(v) => v,
+        Err(resp) => return resp,
+    };
+    let previous_period_owned = match normalize_report_period(previous_period_raw) {
+        Ok(v) => v,
+        Err(resp) => return resp,
+    };
+    let current_period = current_period_owned.as_str();
+    let previous_period = previous_period_owned.as_str();
+    let (cur_d, cur_c, cur_net) = match period_net_total(
+        &state.db,
+        &mut *txn,
+        tenant_id,
+        company_id,
+        None,
+        current_period,
+    )
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("报表期间汇总失败（current_period）: {}", e);
+            return ApiResponse::server_error("报表期间汇总失败");
+        }
+    };
+    let (prev_d, prev_c, prev_net) = match period_net_total(
+        &state.db,
+        &mut *txn,
+        tenant_id,
+        company_id,
+        None,
+        previous_period,
+    )
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("报表期间汇总失败（previous_period）: {}", e);
+            return ApiResponse::server_error("报表期间汇总失败");
+        }
+    };
     let net_change = cur_net - prev_net;
     let growth_rate = decimal_growth_rate(cur_net, prev_net);
     ApiResponse::success(
@@ -1198,11 +1441,19 @@ pub async fn get_intercompany_elims(
         Ok(v) => v,
         Err(()) => return ApiResponse::bad_request("consolidation_id 不是合法 UUID"),
     };
-    let period = params
+    // 抵消规则（erp.elimination_rules）是跨期间生效的配置，本身没有期间列。
+    // 此前 period 参数不参与任何过滤，却在每条 item 上原样回显，
+    // 调用方会以为已按期间裁剪 —— 显式拒收，不静默忽略。
+    if let Some(p) = params
         .period
         .as_deref()
         .map(str::trim)
-        .filter(|s| !s.is_empty());
+        .filter(|s| !s.is_empty())
+    {
+        return ApiResponse::bad_request(&format!(
+            "抵消规则是跨期间生效的配置，不按期间过滤；period={p} 无法生效"
+        ));
+    }
 
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
@@ -1270,7 +1521,6 @@ pub async fn get_intercompany_elims(
                         "credit_account_codes": r.try_get::<Option<serde_json::Value>, _>("credit_account_codes").ok().flatten(),
                         "auto_elimination": r.try_get::<Option<bool>, _>("auto_elimination").ok().flatten(),
                         "description": r.try_get::<Option<String>, _>("description").ok().flatten(),
-                        "period": period,
                         "created_at": r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("created_at").ok().flatten(),
                         "updated_at": r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("updated_at").ok().flatten(),
                     })
@@ -3442,12 +3692,13 @@ pub async fn get_business_overview(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> ApiResponse<serde_json::Value> {
-    // 凭证表 period 存 YYYYMM，前端可能传 YYYY-MM，统一去符号按 YYYYMM 精确匹配
-    let period_raw = params.get("period").cloned().unwrap_or_else(|| {
-        let now = Utc::now();
-        now.format("%Y-%m").to_string()
-    });
-    let period: String = period_raw.chars().filter(|c| c.is_ascii_digit()).collect();
+    // 凭证/账簿 period 是 `varchar(6)` 的 `YYYYMM`。此前这里靠“剥掉所有非数字字符”
+    // 兜住 `YYYY-MM`，但 `2026-1` 会变成 5 位 `20261`、`abc` 会变成空串，都是静默 0 行。
+    // 统一走 `resolve_report_period`：未传取当月，传了必须可解析（400），输出 `YYYYMM`。
+    let period = match resolve_report_period(params.get("period").map(String::as_str)) {
+        Ok(v) => v,
+        Err(resp) => return resp,
+    };
 
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -3485,6 +3736,7 @@ pub async fn get_business_overview(
            JOIN finance.core_finance_vouchers v ON v.id = l.voucher_id
            JOIN finance.core_finance_accounts a ON a.id = l.account_id
            WHERE v.period = $1 AND v.status = 'posted' AND v.deleted_at IS NULL
+             AND l.deleted_at IS NULL AND a.deleted_at IS NULL
            GROUP BY a.account_type"#
     ))
     .bind(&period)
@@ -3550,7 +3802,12 @@ pub async fn get_project_summary(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> ApiResponse<serde_json::Value> {
-    let period = params.get("period").cloned().unwrap_or_default();
+    // 缺省取当月、非法 400：此前缺省成空串，`WHERE v.period = ''` 恒不命中，
+    // 接口对“没传期间”返回 200 + 空列表，与报表口径不符。
+    let period = match resolve_report_period(params.get("period").map(String::as_str)) {
+        Ok(v) => v,
+        Err(resp) => return resp,
+    };
 
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -3563,28 +3820,31 @@ pub async fn get_project_summary(
         Ok(s) => s,
         Err(e) => return crate::shared::err_resp(e),
     };
-    let rows: Vec<(Option<Uuid>, Option<String>, Decimal, Decimal)> =
-        match sqlx::query_as(only_own_schema_query!(
-            "finance",
-            r#"SELECT vi.project_id, NULL::text as project_name,
+    // 口径：财务报表只认已过账凭证（与 `get_business_overview` 一致），
+    // 并按 `vi.deleted_at` 排除已软删的凭证行。项目名称在 finance schema
+    // 没有对应列，此处如实不返回，不再用 `NULL::text` 占位后丢弃。
+    let rows: Vec<(Option<Uuid>, Decimal, Decimal)> = match sqlx::query_as(only_own_schema_query!(
+        "finance",
+        r#"SELECT vi.project_id,
                   COALESCE(SUM(vi.debit), 0) as total_debit,
                   COALESCE(SUM(vi.credit), 0) as total_credit
            FROM finance.core_finance_voucher_lines vi
            JOIN finance.core_finance_vouchers v ON v.id = vi.voucher_id
-           WHERE v.period = $1 AND v.deleted_at IS NULL AND vi.project_id IS NOT NULL
+           WHERE v.period = $1 AND v.status = 'posted' AND v.deleted_at IS NULL
+             AND vi.deleted_at IS NULL AND vi.project_id IS NOT NULL
            GROUP BY vi.project_id
            ORDER BY total_debit DESC"#
-        ))
-        .bind(&period)
-        .fetch_all(&mut scope)
-        .await
-        {
-            Ok(v) => v,
-            Err(e) => {
-                tracing::error!("[finance] 报表分析查询失败: {}", e);
-                return crate::shared::err_resp(e);
-            }
-        };
+    ))
+    .bind(&period)
+    .fetch_all(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 报表分析查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
     if let Err(e) = scope.commit().await {
         tracing::error!("get_project_summary 提交事务失败: {}", e);
         return ApiResponse::server_error("提交事务失败");
@@ -3592,7 +3852,7 @@ pub async fn get_project_summary(
 
     let projects: Vec<serde_json::Value> = rows
         .into_iter()
-        .map(|(id, _name, debit, credit)| {
+        .map(|(id, debit, credit)| {
             serde_json::json!({
                 "project_id": id,
                 "total_debit": debit,
@@ -3638,13 +3898,17 @@ pub async fn get_monthly_trend(
         Ok(s) => s,
         Err(e) => return crate::shared::err_resp(e),
     };
+    // `period` 是 6 位 `YYYYMM`，与 7 位 `YYYY-MM` 走字典序比较会错位：
+    // `'202511' >= '2025-12'` 成立（第 5 位 `'1'` > `'-'`），于是“最近 12 个月”
+    // 实际纳入了约 24 个月。阈值必须与列同格式，且只统计已过账凭证。
     let rows: Vec<(String, Decimal, i64)> = match sqlx::query_as(only_own_schema_query!(
         "finance",
         r#"SELECT period,
                   COALESCE(SUM(total_debit), 0) as total_amount,
                   COUNT(*) as voucher_count
            FROM finance.core_finance_vouchers
-           WHERE deleted_at IS NULL AND period >= to_char(NOW() - INTERVAL '12 months', 'YYYY-MM')
+           WHERE deleted_at IS NULL AND status = 'posted'
+             AND period >= to_char(NOW() - INTERVAL '12 months', 'YYYYMM')
            GROUP BY period
            ORDER BY period ASC"#
     ))
@@ -3698,7 +3962,10 @@ pub async fn get_department_summary(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> ApiResponse<serde_json::Value> {
-    let period = params.get("period").cloned().unwrap_or_default();
+    let period = match resolve_report_period(params.get("period").map(String::as_str)) {
+        Ok(v) => v,
+        Err(resp) => return resp,
+    };
 
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -3718,7 +3985,8 @@ pub async fn get_department_summary(
                   COALESCE(SUM(vi.credit), 0) as total_credit
            FROM finance.core_finance_voucher_lines vi
            JOIN finance.core_finance_vouchers v ON v.id = vi.voucher_id
-           WHERE v.period = $1 AND v.deleted_at IS NULL AND vi.department_id IS NOT NULL
+           WHERE v.period = $1 AND v.status = 'posted' AND v.deleted_at IS NULL
+             AND vi.deleted_at IS NULL AND vi.department_id IS NOT NULL
            GROUP BY vi.department_id
            ORDER BY total_debit DESC"#
     ))
@@ -3759,6 +4027,32 @@ pub async fn get_department_summary(
     )
 }
 
+/// 账龄桶标签，索引与 SQL 里的 `aging_bucket` 一一对应（0 = 未到期）。
+const AGING_BUCKET_LABELS: [&str; 6] = [
+    "未到期",
+    "逾期1-30天",
+    "逾期31-60天",
+    "逾期61-90天",
+    "逾期91-180天",
+    "逾期180天以上",
+];
+
+/// 把 `(bucket_index, amount)` 展开成固定 6 桶（缺桶补 0），保证前端列稳定。
+fn aging_buckets(rows: &[(i32, Decimal)]) -> Vec<serde_json::Value> {
+    AGING_BUCKET_LABELS
+        .iter()
+        .enumerate()
+        .map(|(idx, label)| {
+            let key = i32::try_from(idx).unwrap_or(i32::MAX);
+            let amount = rows
+                .iter()
+                .find(|(bucket, _)| *bucket == key)
+                .map_or(Decimal::ZERO, |(_, amount)| *amount);
+            serde_json::json!({ "bucket": label, "amount": amount })
+        })
+        .collect()
+}
+
 /// 账龄分析报表：应收/应付账款账龄分布
 #[utoipa::path(
     get,
@@ -3771,10 +4065,19 @@ pub async fn get_department_summary(
 pub async fn get_aging_analysis(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Query(params): Query<std::collections::HashMap<String, String>>,
+    Query(_params): Query<std::collections::HashMap<String, String>>,
 ) -> ApiResponse<serde_json::Value> {
-    let _period = params.get("period").cloned().unwrap_or_default();
-
+    // 账龄只能来自应收/应付单据的到期日与未结清余额。
+    // 此前这里用「全部非草稿凭证的 voucher_date 距今天数」分桶再 `SUM(total_debit)`：
+    // 一张本期凭证会被算进 180 天以上的桶，与应收/应付账龄毫无关系；
+    // 且 `period` 参数取了就丢（`_period`），传了也不生效。
+    // 台账是 `finance.erp_receivables` / `finance.erp_payables`：
+    // `database/migrations/20261208060000_finance_erp_ar_ap_page_align.sql` 明写「真正的状态机、
+    // 收款核销、账龄、销售发票自动建单全部落在 erp_ 台账表」，并把旧表单据 INSERT...SELECT 迁入台账；
+    // `finance.receivables` / `finance.payables` 此后只是
+    // `20261007140000_align_stub_tables_handler_contract.sql` 补齐的 stub 表，新单据不再写进来。
+    // 因此账龄取台账的 due_date + 未结清余额（`amount - received_amount` / `amount - paid_amount`），
+    // 状态用台账自己的 `settlement_status`（`unpaid` / `partial` 才算未结清；台账里不存在旧表的 'posted'）。
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -3786,20 +4089,22 @@ pub async fn get_aging_analysis(
         Ok(s) => s,
         Err(e) => return crate::shared::err_resp(e),
     };
-    // 简化版账龄分析：按凭证日期距今天数分组
-    let rows: Vec<(i32, Decimal)> = match sqlx::query_as(only_own_schema_query!(
+    let receivable: Vec<(i32, Decimal)> = match sqlx::query_as(only_own_schema_query!(
         "finance",
         r#"SELECT
               CASE
-                WHEN (NOW()::date - v.voucher_date::date) <= 30 THEN 1
-                WHEN (NOW()::date - v.voucher_date::date) <= 60 THEN 2
-                WHEN (NOW()::date - v.voucher_date::date) <= 90 THEN 3
-                WHEN (NOW()::date - v.voucher_date::date) <= 180 THEN 4
+                WHEN r.due_date IS NULL THEN 0
+                WHEN (NOW()::date - r.due_date::date) <= 0 THEN 0
+                WHEN (NOW()::date - r.due_date::date) <= 30 THEN 1
+                WHEN (NOW()::date - r.due_date::date) <= 60 THEN 2
+                WHEN (NOW()::date - r.due_date::date) <= 90 THEN 3
+                WHEN (NOW()::date - r.due_date::date) <= 180 THEN 4
                 ELSE 5
-              END as aging_bucket,
-              COALESCE(SUM(v.total_debit), 0) as amount
-           FROM finance.core_finance_vouchers v
-           WHERE v.deleted_at IS NULL AND v.status != 'draft'
+              END::int AS aging_bucket,
+              COALESCE(SUM(GREATEST(r.amount - COALESCE(r.received_amount, 0), 0)), 0) AS amount
+           FROM finance.erp_receivables r
+           WHERE r.deleted_at IS NULL
+             AND r.settlement_status IN ('unpaid', 'partial')
            GROUP BY aging_bucket
            ORDER BY aging_bucket ASC"#
     ))
@@ -3808,7 +4113,35 @@ pub async fn get_aging_analysis(
     {
         Ok(v) => v,
         Err(e) => {
-            tracing::error!("[finance] 报表分析查询失败: {}", e);
+            tracing::error!("[finance] 应收账龄查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+    let payable: Vec<(i32, Decimal)> = match sqlx::query_as(only_own_schema_query!(
+        "finance",
+        r#"SELECT
+              CASE
+                WHEN p.due_date IS NULL THEN 0
+                WHEN (NOW()::date - p.due_date::date) <= 0 THEN 0
+                WHEN (NOW()::date - p.due_date::date) <= 30 THEN 1
+                WHEN (NOW()::date - p.due_date::date) <= 60 THEN 2
+                WHEN (NOW()::date - p.due_date::date) <= 90 THEN 3
+                WHEN (NOW()::date - p.due_date::date) <= 180 THEN 4
+                ELSE 5
+              END::int AS aging_bucket,
+              COALESCE(SUM(GREATEST(p.amount - COALESCE(p.paid_amount, 0), 0)), 0) AS amount
+           FROM finance.erp_payables p
+           WHERE p.deleted_at IS NULL
+             AND p.settlement_status IN ('unpaid', 'partial')
+           GROUP BY aging_bucket
+           ORDER BY aging_bucket ASC"#
+    ))
+    .fetch_all(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 应付账龄查询失败: {}", e);
             return crate::shared::err_resp(e);
         }
     };
@@ -3817,22 +4150,25 @@ pub async fn get_aging_analysis(
         return ApiResponse::server_error("提交事务失败");
     }
 
-    let buckets = ["0-30天", "31-60天", "61-90天", "91-180天", "180天以上"];
-    let aging: Vec<serde_json::Value> = rows
-        .into_iter()
-        .map(|(bucket, amount)| {
-            let idx = (bucket - 1).max(0).min(4) as usize;
-            serde_json::json!({
-                "bucket": buckets[idx],
-                "amount": amount,
-            })
-        })
-        .collect();
+    let total_receivable: Decimal = receivable.iter().map(|r| r.1).sum();
+    let total_payable: Decimal = payable.iter().map(|r| r.1).sum();
+    let receivable_aging = aging_buckets(&receivable);
+    let payable_aging = aging_buckets(&payable);
 
     ApiResponse::success(
         serde_json::json!({
-            "aging": aging,
-            "total_buckets": aging.len(),
+            "as_of": Utc::now().format("%Y-%m-%d").to_string(),
+            "receivable": {
+                "buckets": receivable_aging.clone(),
+                "total": total_receivable,
+            },
+            "payable": {
+                "buckets": payable_aging,
+                "total": total_payable,
+            },
+            // 兼容既有字段名：旧前端只读 `aging`，口径固定为应收账龄。
+            "aging": receivable_aging,
+            "total_buckets": AGING_BUCKET_LABELS.len(),
         }),
         "查询成功",
     )
@@ -3851,7 +4187,15 @@ pub async fn get_voucher_statistics(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> ApiResponse<serde_json::Value> {
-    let period = params.get("period").cloned().unwrap_or_default();
+    // 未传期间 = 全部期间（本报表的既有语义），传了就必须可解析并归一为 `YYYYMM`。
+    let period = match params.get("period").map(String::as_str) {
+        None => None,
+        Some(raw) if raw.trim().is_empty() => None,
+        Some(raw) => match normalize_report_period(raw) {
+            Ok(v) => Some(v),
+            Err(resp) => return resp,
+        },
+    };
 
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -3870,11 +4214,11 @@ pub async fn get_voucher_statistics(
                   COUNT(*) as count,
                   COALESCE(SUM(total_debit), 0) as total_amount
            FROM finance.core_finance_vouchers
-           WHERE ($1 = '' OR period = $1) AND deleted_at IS NULL
+           WHERE ($1::text IS NULL OR period = $1) AND deleted_at IS NULL
            GROUP BY status
            ORDER BY count DESC"#
     ))
-    .bind(&period)
+    .bind(period.as_deref())
     .fetch_all(&mut scope)
     .await
     {
@@ -3889,9 +4233,14 @@ pub async fn get_voucher_statistics(
         return ApiResponse::server_error("提交事务失败");
     }
 
+    // 合计在 Decimal/i64 域直接累加，不再把已构造的 JSON 反解成 i64 求和。
+    let mut total_vouchers: i64 = 0;
+    let mut total_amount = Decimal::ZERO;
     let stats: Vec<serde_json::Value> = rows
         .into_iter()
         .map(|(status, count, amount)| {
+            total_vouchers += count;
+            total_amount += amount;
             serde_json::json!({
                 "status": status,
                 "count": count,
@@ -3904,7 +4253,8 @@ pub async fn get_voucher_statistics(
         serde_json::json!({
             "period": period,
             "statistics": stats,
-            "total_vouchers": stats.iter().map(|s| s["count"].as_i64().unwrap_or(0)).sum::<i64>(),
+            "total_vouchers": total_vouchers,
+            "total_amount": total_amount,
         }),
         "查询成功",
     )
@@ -3923,7 +4273,15 @@ pub async fn get_cash_flow_analysis(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> ApiResponse<serde_json::Value> {
-    let period = params.get("period").cloned().unwrap_or_default();
+    // 未传期间 = 全部期间；传了必须可解析并归一为 `YYYYMM`。
+    let period = match params.get("period").map(String::as_str) {
+        None => None,
+        Some(raw) if raw.trim().is_empty() => None,
+        Some(raw) => match normalize_report_period(raw) {
+            Ok(v) => Some(v),
+            Err(resp) => return resp,
+        },
+    };
 
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -3938,6 +4296,7 @@ pub async fn get_cash_flow_analysis(
     };
     // 金额聚合在 Decimal 域完成：DB 侧 SUM(numeric) 直接解码为 Decimal，
     // 不经过 f64（避免 0.1+0.2 类尾差）；总额在 JSON 序列化前由 Decimal 求和。
+    // 口径：只统计已过账凭证，并排除已软删的凭证行/科目。
     let rows: Vec<(String, Decimal, Decimal)> = match sqlx::query_as(only_own_schema_query!(
         "finance",
         r#"SELECT vi.account_code,
@@ -3946,12 +4305,13 @@ pub async fn get_cash_flow_analysis(
            FROM finance.core_finance_voucher_lines vi
            JOIN finance.core_finance_vouchers v ON v.id = vi.voucher_id
            JOIN finance.core_finance_accounts s ON s.code = vi.account_code
-           WHERE ($1 = '' OR v.period = $1) AND v.deleted_at IS NULL
-             AND s.is_cash_flow = true  
+           WHERE ($1::text IS NULL OR v.period = $1) AND v.deleted_at IS NULL
+             AND v.status = 'posted' AND vi.deleted_at IS NULL AND s.deleted_at IS NULL
+             AND s.is_cash_flow = true
            GROUP BY vi.account_code
            ORDER BY inflow DESC"#
     ))
-    .bind(&period)
+    .bind(period.as_deref())
     .fetch_all(&mut scope)
     .await
     {
@@ -4005,7 +4365,15 @@ pub async fn get_expense_analysis(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> ApiResponse<serde_json::Value> {
-    let period = params.get("period").cloned().unwrap_or_default();
+    // 未传期间 = 全部期间；传了必须可解析并归一为 `YYYYMM`。
+    let period = match params.get("period").map(String::as_str) {
+        None => None,
+        Some(raw) if raw.trim().is_empty() => None,
+        Some(raw) => match normalize_report_period(raw) {
+            Ok(v) => Some(v),
+            Err(resp) => return resp,
+        },
+    };
 
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -4018,21 +4386,27 @@ pub async fn get_expense_analysis(
         Ok(s) => s,
         Err(e) => return crate::shared::err_resp(e),
     };
-    let rows: Vec<(String, Option<String>, Decimal)> = match sqlx::query_as(
-        only_own_schema_query!("finance", r#"SELECT vi.account_code, vi.account_name,
+    // 口径必须是 `account_type` 枚举（expense/cost），不能按 `category` 文本模糊匹配：
+    // `finance.core_finance_accounts.category` 是自由文本列，种子数据与正常建档
+    // （`create_sub_accounts`）都不写它，恒为 NULL —— 用 `category ILIKE '%费用%'`
+    // 过滤会让这张报表恒返回空列表 + 总额 0，却回 200 成功。
+    let rows: Vec<(String, Option<String>, Decimal)> = match sqlx::query_as(only_own_schema_query!(
+        "finance",
+        r#"SELECT vi.account_code, vi.account_name,
                   COALESCE(SUM(vi.debit), 0) as expense_amount
            FROM finance.core_finance_voucher_lines vi
            JOIN finance.core_finance_vouchers v ON v.id = vi.voucher_id
            JOIN finance.core_finance_accounts s ON s.code = vi.account_code
-           WHERE ($1 = '' OR v.period = $1) AND v.deleted_at IS NULL
-             AND (s.category ILIKE '%费用%' OR s.category ILIKE '%expense%' OR s.category ILIKE '%成本%')
-              
+           WHERE ($1::text IS NULL OR v.period = $1) AND v.deleted_at IS NULL
+             AND v.status = 'posted' AND vi.deleted_at IS NULL AND s.deleted_at IS NULL
+             AND s.account_type IN ('expense', 'cost')
            GROUP BY vi.account_code, vi.account_name
-           ORDER BY expense_amount DESC"#),
-    )
-    .bind(&period)
+           ORDER BY expense_amount DESC"#
+    ))
+    .bind(period.as_deref())
     .fetch_all(&mut scope)
-    .await {
+    .await
+    {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("[finance] 报表分析查询失败: {}", e);
@@ -4081,7 +4455,15 @@ pub async fn get_profit_analysis(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> ApiResponse<serde_json::Value> {
-    let period = params.get("period").cloned().unwrap_or_default();
+    // 未传期间 = 全部期间；传了必须可解析并归一为 `YYYYMM`。
+    let period = match params.get("period").map(String::as_str) {
+        None => None,
+        Some(raw) if raw.trim().is_empty() => None,
+        Some(raw) => match normalize_report_period(raw) {
+            Ok(v) => Some(v),
+            Err(resp) => return resp,
+        },
+    };
 
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -4094,18 +4476,25 @@ pub async fn get_profit_analysis(
         Ok(s) => s,
         Err(e) => return crate::shared::err_resp(e),
     };
-    let total_revenue: Decimal = match sqlx::query_scalar(
-        only_own_schema_query!("finance", r#"SELECT COALESCE(SUM(vi.credit), 0)
+    // 收入/成本/费用三口径全部改用 `account_type` 枚举：
+    // `core_finance_accounts.category` 是自由文本列，全仓没有任何写入路径
+    // （种子与 `create_sub_accounts` 都不写），按它过滤恒为空 —— 此前这张
+    // 利润分析表在真实数据下必然返回「收入 0 / 成本 0 / 费用 0 / 毛利 0」。
+    let total_revenue: Decimal = match sqlx::query_scalar(only_own_schema_query!(
+        "finance",
+        r#"SELECT COALESCE(SUM(vi.credit), 0)
            FROM finance.core_finance_voucher_lines vi
            JOIN finance.core_finance_vouchers v ON v.id = vi.voucher_id
            JOIN finance.core_finance_accounts s ON s.code = vi.account_code
-           WHERE ($1 = '' OR v.period = $1) AND v.deleted_at IS NULL
-             AND (s.category ILIKE '%收入%' OR s.category ILIKE '%revenue%' OR s.category ILIKE '%收益%')
-              "#),
-    )
-    .bind(&period)
+           WHERE ($1::text IS NULL OR v.period = $1) AND v.deleted_at IS NULL
+             AND v.status = 'posted' AND vi.deleted_at IS NULL AND s.deleted_at IS NULL
+             AND s.account_type = 'income'
+              "#
+    ))
+    .bind(period.as_deref())
     .fetch_one(&mut scope)
-    .await {
+    .await
+    {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("[finance] 报表分析查询失败: {}", e);
@@ -4119,11 +4508,12 @@ pub async fn get_profit_analysis(
            FROM finance.core_finance_voucher_lines vi
            JOIN finance.core_finance_vouchers v ON v.id = vi.voucher_id
            JOIN finance.core_finance_accounts s ON s.code = vi.account_code
-           WHERE ($1 = '' OR v.period = $1) AND v.deleted_at IS NULL
-             AND (s.category ILIKE '%成本%' OR s.category ILIKE '%cost%')
+           WHERE ($1::text IS NULL OR v.period = $1) AND v.deleted_at IS NULL
+             AND v.status = 'posted' AND vi.deleted_at IS NULL AND s.deleted_at IS NULL
+             AND s.account_type = 'cost'
               "#
     ))
-    .bind(&period)
+    .bind(period.as_deref())
     .fetch_one(&mut scope)
     .await
     {
@@ -4140,11 +4530,12 @@ pub async fn get_profit_analysis(
            FROM finance.core_finance_voucher_lines vi
            JOIN finance.core_finance_vouchers v ON v.id = vi.voucher_id
            JOIN finance.core_finance_accounts s ON s.code = vi.account_code
-           WHERE ($1 = '' OR v.period = $1) AND v.deleted_at IS NULL
-             AND (s.category ILIKE '%费用%' OR s.category ILIKE '%expense%')
+           WHERE ($1::text IS NULL OR v.period = $1) AND v.deleted_at IS NULL
+             AND v.status = 'posted' AND vi.deleted_at IS NULL AND s.deleted_at IS NULL
+             AND s.account_type = 'expense'
               "#
     ))
-    .bind(&period)
+    .bind(period.as_deref())
     .fetch_one(&mut scope)
     .await
     {
@@ -4205,10 +4596,12 @@ pub async fn get_financial_overview(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> ApiResponse<serde_json::Value> {
-    let period = params.get("period").cloned().unwrap_or_else(|| {
-        let now = Utc::now();
-        now.format("%Y-%m").to_string()
-    });
+    // 此前默认值取 `%Y-%m`（7 位）去匹配 `varchar(6)` 的 `period` 列，
+    // 不传 period 时四条统计必然全 0。统一走 `resolve_report_period`（输出 `YYYYMM`）。
+    let period = match resolve_report_period(params.get("period").map(String::as_str)) {
+        Ok(v) => v,
+        Err(resp) => return resp,
+    };
 
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -4263,7 +4656,7 @@ pub async fn get_financial_overview(
 
     let subject_count: i64 = match sqlx::query_scalar(only_own_schema_query!(
         "finance",
-        "SELECT COUNT(*) FROM finance.core_finance_accounts WHERE status = 'active'"
+        "SELECT COUNT(*) FROM finance.core_finance_accounts WHERE status = 'active' AND deleted_at IS NULL"
     ))
     .fetch_one(&mut scope)
     .await
@@ -4715,6 +5108,101 @@ mod tests {
             assert_eq!(resp.code, 400, "input={raw:?}");
             assert!(!resp.success, "input={raw:?}");
         }
+    }
+
+    #[test]
+    fn test_resolve_report_period_defaults_to_current_month_compact() {
+        // 不传期间 → 当月，且必须是 6 位 YYYYMM（`period` 列是 varchar(6)）
+        let p = resolve_report_period(None).expect("缺省必须成功");
+        assert_eq!(p.len(), 6, "period={p}");
+        assert!(p.chars().all(|c| c.is_ascii_digit()), "period={p}");
+        assert_eq!(p, Utc::now().format("%Y%m").to_string());
+        // 空白串等价于未传
+        assert_eq!(resolve_report_period(Some("   ")).unwrap(), p);
+    }
+
+    #[test]
+    fn test_resolve_report_period_normalizes_and_rejects() {
+        assert_eq!(resolve_report_period(Some("2026-12")).unwrap(), "202612");
+        assert_eq!(resolve_report_period(Some("202612")).unwrap(), "202612");
+        // `2026-1` 以前会被剥成 5 位 `20261` 而恒不命中，现在必须 400
+        for raw in ["2026-1", "abc", "202613", "2026/12"] {
+            let resp = match resolve_report_period(Some(raw)) {
+                Ok(v) => panic!("input={raw:?} 应被拒绝，实际归一为 {v}"),
+                Err(e) => e,
+            };
+            assert_eq!(resp.code, 400, "input={raw:?}");
+        }
+    }
+
+    #[test]
+    fn test_resolve_period_range_rejects_reversed() {
+        assert_eq!(
+            resolve_period_range("2025-12", "202601").unwrap(),
+            ("202512".to_string(), "202601".to_string())
+        );
+        // 单点区间合法（from == to）
+        assert!(resolve_period_range("202612", "2026-12").is_ok());
+        let resp = match resolve_period_range("202612", "202511") {
+            Ok(v) => panic!("起始晚于结束必须报错，实际 {v:?}"),
+            Err(e) => e,
+        };
+        assert_eq!(resp.code, 400);
+    }
+
+    #[test]
+    fn test_resolve_report_company_parses_uuid_only() {
+        assert!(resolve_report_company(None).unwrap().is_none());
+        assert!(resolve_report_company(Some("  ")).unwrap().is_none());
+        // 夹具用普通 UUID：棘轮按文件全文否决全零伪造哨兵，测试里也不许出现
+        let id = "5f0b4a3e-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
+        assert_eq!(
+            resolve_report_company(Some(id))
+                .unwrap()
+                .unwrap()
+                .to_string(),
+            id
+        );
+        // 传了非 UUID 的 org_id 必须 400，不能当作“没传”
+        let resp = match resolve_report_company(Some("org1")) {
+            Ok(_) => panic!("非 UUID 的 org_id 必须 400"),
+            Err(e) => e,
+        };
+        assert_eq!(resp.code, 400);
+    }
+
+    #[test]
+    fn test_reject_currency_filter_refuses_explicit_currency() {
+        assert!(reject_currency_filter(None).is_ok());
+        assert!(reject_currency_filter(Some(" ")).is_ok());
+        let resp = match reject_currency_filter(Some("USD")) {
+            Ok(()) => panic!("显式币种必须拒收"),
+            Err(e) => e,
+        };
+        assert_eq!(resp.code, 400);
+    }
+
+    #[test]
+    fn test_split_account_codes() {
+        assert!(split_account_codes(None).is_none());
+        assert!(split_account_codes(Some(" , ")).is_none());
+        assert_eq!(
+            split_account_codes(Some("1001, 1002,,")),
+            Some(vec!["1001".to_string(), "1002".to_string()])
+        );
+    }
+
+    #[test]
+    fn test_aging_buckets_are_fixed_six_and_zero_filled() {
+        let rows = vec![(1i32, Decimal::new(2500, 2))];
+        let buckets = aging_buckets(&rows);
+        assert_eq!(buckets.len(), AGING_BUCKET_LABELS.len());
+        assert_eq!(buckets[1]["bucket"], serde_json::json!("逾期1-30天"));
+        // 缺桶补 0，前端列稳定
+        assert_eq!(buckets[0]["amount"], buckets[3]["amount"]);
+        assert_eq!(buckets[0]["amount"], buckets[5]["amount"]);
+        // 命中的桶金额必须保留
+        assert_ne!(buckets[1]["amount"], buckets[0]["amount"]);
     }
 }
 
