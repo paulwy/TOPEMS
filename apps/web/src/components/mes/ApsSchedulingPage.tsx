@@ -133,7 +133,7 @@ const ApsSchedulingPage: React.FC = () => {
     });
   }, [scheduleMutation, strategy]);
 
-  // 试算不再是「功能开发中」提示：打开真实 what-if 对话框（覆盖优先级/交期，不落库）
+  // 试算打开真实 what-if 对话框（覆盖优先级/交期，不落库），不再走占位提示
   const handleSimulate = useCallback(() => {
     setSimulateOpen(true);
   }, []);
