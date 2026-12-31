@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T09:49:05.574Z",
+  "generated_at": "2026-12-31T11:11:59.274Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -6636,7 +6636,7 @@
     },
     "finance": {
       "value_count": 51,
-      "occurrences": 249,
+      "occurrences": 250,
       "values": [
         {
           "value": "approved",
@@ -6679,6 +6679,16 @@
           ]
         },
         {
+          "value": "completed",
+          "count": 11,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:281",
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:709",
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:716"
+          ]
+        },
+        {
           "value": "rejected",
           "count": 11,
           "covered": true,
@@ -6686,16 +6696,6 @@
             "svc/finance/src/modules/expense_status.rs:84",
             "svc/finance/src/modules/expense_status.rs:161",
             "svc/finance/src/modules/finance_snapshot_status.rs:115"
-          ]
-        },
-        {
-          "value": "completed",
-          "count": 10,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:281",
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:709",
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:716"
           ]
         },
         {
@@ -7039,7 +7039,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/risk_v54.rs:2067"
+            "svc/finance/src/modules/risk_v54.rs:2196"
           ]
         },
         {
@@ -7065,7 +7065,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/tax_v56.rs:1491"
+            "svc/finance/src/modules/tax_v56.rs:1669"
           ]
         },
         {
@@ -7073,7 +7073,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/tax_v56.rs:2455"
+            "svc/finance/src/modules/tax_v56.rs:2677"
           ]
         },
         {
@@ -7482,7 +7482,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/hrm/src/services/employee_service.rs:133"
+            "svc/hrm/src/services/employee_service.rs:175"
           ]
         },
         {
@@ -7490,7 +7490,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/hrm/src/services/employee_service.rs:134"
+            "svc/hrm/src/services/employee_service.rs:176"
           ]
         },
         {
@@ -11420,7 +11420,7 @@
     },
     "wms": {
       "value_count": 41,
-      "occurrences": 217,
+      "occurrences": 215,
       "values": [
         {
           "value": "pending",
@@ -11434,7 +11434,7 @@
         },
         {
           "value": "active",
-          "count": 30,
+          "count": 28,
           "covered": true,
           "samples": [
             "apps/web/src/components/wms/ReplenishmentPage.tsx:271",
