@@ -215,6 +215,17 @@ SCCACHE_HIT_STATE_LEGACY = "/var/tmp/.fleet-sccache-hit.json"
 # 否则会把断档期间累积的窗口 Δ 当成一轮（修法 C 第三项）。
 SCCACHE_HIT_STATE_STALE_H = 2
 
+# 2026-12-31 owner 拍板（事项②）：WSL 数据盘 ext4.vhdx 观测项。
+# 背景：WS10 单盘 743.9G，ext4 虚拟盘 1007G > 物理盘 744G，且 vhdx 只增不减。
+# 2026-12-31 实测：diskpart compact（停机 5m42s）341.42->340.76G 仅 +0.67G；
+# --set-sparse true + fstrim（/: 693.5GiB trimmed）后 GAIN=0，fsutil sparse queryrange
+# 只在尾部出现 <1G 空洞（已分配 ≈ 逻辑大小 340G）。故「文件大小 - df Used」不能当回收量，
+# vhdx 体积本身也不作判据，只记趋势；容量判定仍归 MP|（/mnt/c 85% 点名、90% 异常）。
+# 本项新增：vhdx 体积与 sparse 标志、24h 增长外推、以及 92% 处的「计划内重建」触发口径。
+VHDX_PCT_REBUILD = 92.0    # C: 已用 >= 92%（WS10 ≈ 可用 < 60G）-> 排计划内重建
+VHDX_GROW_NOTE_GB = 10.0   # vhdx 24h 外推增长 >= 10G -> note
+VHDX_STATE = "/var/lib/topems/fleet-vhdx.json"
+
 
 def _write_hit_state(path, obj):
     """原子写 sccache 命中率状态文件（2026-12-31 修法 C）。
@@ -539,6 +550,60 @@ def host_session(kind, target):
 
 
 
+# WSL 数据盘探针（Windows 宿主侧，2026-12-31 新增）。
+# 路径不硬编码：WS10 是 C:\\WSL\\Ubuntu，其他台各不相同，统一从 Lxss 注册表按发行版
+# BasePath 拼 ext4.vhdx；稀疏标志用 FileAttributes.SparseFile 判，不解析本地化的 fsutil 文案。
+VHDX_PS = (
+    "$vol=Get-Volume -DriveLetter C -ErrorAction SilentlyContinue;"
+    "if($vol){$cf=$vol.SizeRemaining;$ct=$vol.Size}else{"
+    "$pd=Get-PSDrive C -ErrorAction SilentlyContinue;$cf=$pd.Free;$ct=$pd.Free+$pd.Used};"
+    "foreach($k in @(Get-ChildItem 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss'"
+    " -ErrorAction SilentlyContinue)){"
+    "$p=Get-ItemProperty $k.PSPath -ErrorAction SilentlyContinue;"
+    "if(-not $p.BasePath){continue};"
+    "$v=Join-Path $p.BasePath 'ext4.vhdx';"
+    "if(-not (Test-Path -LiteralPath $v)){continue};"
+    "$fi=Get-Item -LiteralPath $v;"
+    "$at=[System.IO.File]::GetAttributes($v);"
+    "$sp=0;if(($at -band [System.IO.FileAttributes]::SparseFile) -ne 0){$sp=1};"
+    "'VHDX '+$p.DistributionName+' len='+$fi.Length+' cfree='+$cf+' ctot='+$ct+' sparse='+$sp}"
+)
+VHDX_B64 = base64.b64encode(VHDX_PS.encode("utf-16-le")).decode()
+
+
+def host_vhdx(kind, target, distro):
+    """取宿主 Windows 侧 ext4.vhdx 逻辑大小 + C: 可用/总量 + 稀疏标志。
+
+    取不到返回 None（调用方写「未取到」，不判异常）。多发行版宿主按传入的 distro 选行。
+    """
+    tail = "powershell.exe -NoProfile -NonInteractive -EncodedCommand " + VHDX_B64
+    try:
+        if kind == "local":
+            _ps = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+            cmd = [_ps if os.path.exists(_ps) else "powershell.exe",
+                   "-NoProfile", "-NonInteractive", "-EncodedCommand", VHDX_B64]
+            r = subprocess.run(cmd, capture_output=True, timeout=45)
+        elif kind == "pspw":
+            r = _keyfirst_pw(tail, target, None, 45)
+        else:
+            cmd = ["ssh", "-i", SSH_KEY, "-o", "StrictHostKeyChecking=no", "-o", "BatchMode=yes",
+                   "-o", "ConnectTimeout=10", target, tail]
+            r = subprocess.run(cmd, capture_output=True, timeout=45)
+    except Exception:
+        return None
+    out = (r.stdout or b"").decode("utf-8", "replace") if isinstance(r.stdout, bytes) else (r.stdout or "")
+    got = []
+    for m in re.finditer(r"VHDX (\S+) len=(\d+) cfree=(\d+) ctot=(\d+) sparse=(\d)", out):
+        got.append({"distro": m.group(1), "len": int(m.group(2)), "cfree": int(m.group(3)),
+                    "ctot": int(m.group(4)), "sparse": m.group(5) == "1"})
+    if not got:
+        return None
+    for d in got:
+        if d["distro"] == distro:
+            return d
+    return got[0]
+
+
 def fix_local(kind, target, distro, unit_short):
     """对单台做 start / restart。返回 (ok, msg)。"""
     script = "u=%s%s\n" % (PFX, unit_short)
@@ -817,6 +882,7 @@ def main():
     sccdown = {}
     scc_age = {}
     ghowner = {}
+    vhdx = {}
     drift_state = {}
     xtra = {}
     host_err = {}
@@ -840,6 +906,9 @@ def main():
             host_err[name] = err
             problems.append("%s %s" % (name, err))
             continue
+        _vx = host_vhdx(kind, target, distro)
+        if _vx:
+            vhdx[name] = _vx
         for line in (r.stdout or "").splitlines():
             if line.startswith("ROW|"):
                 _, short, act, nr, ls, ww = line.split("|")
@@ -1449,6 +1518,48 @@ def main():
             notes.append("130 段网卡采样未取到（helper 无输出）")
     except Exception as e:
         notes.append("130 段网卡采样失败: %s" % e)
+
+    # ---- WSL 数据盘（ext4.vhdx）观测（2026-12-31 owner 拍板事项②）----
+    # 只记体积/稀疏/增长趋势，并给出 92% 处的重建口径；C: 水位判红仍归 MP|（85 点名、90 异常），
+    # 本项不重复造异常条目，避免同一块盘报两条。
+    if vhdx:
+        try:
+            _vx_raw = json.load(open(VHDX_STATE))
+        except Exception:
+            _vx_raw = {}
+        _vx_new = {}
+        _now = time.time()
+        for _h, _d in sorted(vhdx.items()):
+            _len_g = _d["len"] / float(1 << 30)
+            _cfree_g = _d["cfree"] / float(1 << 30)
+            _pct = (100.0 * (1 - _d["cfree"] / float(_d["ctot"]))) if _d["ctot"] else 0.0
+            _p = _vx_raw.get(_h) or {}
+            _delta = None
+            try:
+                _dt_h = (_now - float(_p["ts"])) / 3600.0
+                if _dt_h >= 5 and _len_g >= float(_p["len_g"]):
+                    _delta = (_len_g - float(_p["len_g"])) * 24.0 / _dt_h
+            except (KeyError, TypeError, ValueError):
+                _delta = None
+            _dtxt = ("24h 外推 %+.1fG" % _delta) if _delta is not None else "差值首轮无基线"
+            notes.append("%s WSL 盘 vhdx %.1fG、C: 可用 %.1fG（已用 %.0f%%，含 vhdx）sparse=%s，%s"
+                         % (_h, _len_g, _cfree_g, _pct, ("yes" if _d["sparse"] else "no"), _dtxt))
+            if _pct >= VHDX_PCT_REBUILD:
+                notes.append("%s C: 已用 %.0f%%（>= %.0f%% 重建线）：按 2026-12-31 口径排计划内重建"
+                             "（export→import，顺带回收 vhdx 已分配未用部分），不是压缩"
+                             % (_h, _pct, VHDX_PCT_REBUILD))
+            if _delta is not None and _delta >= VHDX_GROW_NOTE_GB:
+                notes.append("%s vhdx 24h 外推增长 %+.1fG（>= %.0fG）：查 sccache/target 目录增长与写放大"
+                             % (_h, _delta, VHDX_GROW_NOTE_GB))
+            _vx_new[_h] = {"len_g": round(_len_g, 2), "cfree_g": round(_cfree_g, 2), "pct": round(_pct, 1),
+                           "sparse": 1 if _d["sparse"] else 0, "ts": _now}
+        try:
+            _vx_new["updated_at"] = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+            _write_hit_state(VHDX_STATE, _vx_new)
+        except Exception as _e:
+            notes.append("WSL 盘状态写回失败（%s）：本轮差值基线不推进" % _e)
+    else:
+        notes.append("WSL 数据盘探针未取到（宿主侧 powershell 通道不可用）")
 
     # ---- unit drop-in 段落体检（只读）----
     _badconf, _audit_hosts = [], 0
