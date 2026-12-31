@@ -2437,9 +2437,10 @@ pub async fn get_current_tenant_context(
 /// Get my tenants
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["iam:tenant:read"])),
+    security(("BearerAuth" = ["iam:tenant:read", "tenant:iam:user:read", "tenant:iam:user:write"])),
     path = "/tenant/my",
     tag = "Core-Tenant",
+    description = "列出当前登录账号可见的租户。守卫是 require_any_permission，以下三个码任一即可：iam:tenant:read / tenant:iam:user:read / tenant:iam:user:write。",
     responses((status = 200, description = "租户 my GET"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn get_my_tenants(
@@ -2517,9 +2518,10 @@ pub struct SwitchTenantResponse {
 /// Switch tenant
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    security(("BearerAuth" = ["iam:tenant:read", "tenant:iam:user:read", "tenant:iam:user:write"])),
     path = "/tenant/switch",
     tag = "Core-Tenant",
+    description = "切换当前账号的默认租户。守卫是 require_any_permission，以下三个码任一即可：iam:tenant:read / tenant:iam:user:read / tenant:iam:user:write；平台管理员仍可切任意账号可见租户，普通账号只能切自己的成员关系。",
     responses((status = 200, description = "租户 switch POST"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn switch_tenant(
