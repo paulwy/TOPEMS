@@ -51,7 +51,7 @@ pub struct ListDrawingsQuery {
     pub drawing_type: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateDrawingRequest {
     pub drawing_no: String,
     pub name: String,
@@ -65,7 +65,7 @@ pub struct CreateDrawingRequest {
     pub file_size: Option<i64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct UpdateDrawingRequest {
     pub name: Option<String>,
     pub name_en: Option<String>,
@@ -186,6 +186,7 @@ pub async fn list_drawings(
     security(("BearerAuth" = ["pdm:read"])),
     path = "/api/pdm/drawings",
     tag = "PDM",
+    request_body = CreateDrawingRequest,
     responses((status = 200, description = "OK"))
 )]
 pub async fn create_drawing(
@@ -335,6 +336,7 @@ pub async fn get_drawing(
         ("id" = String, Path, description = "图纸 ID")
     ),
     tag = "PDM",
+    request_body = UpdateDrawingRequest,
     responses((status = 200, description = "OK"))
 )]
 pub async fn update_drawing(

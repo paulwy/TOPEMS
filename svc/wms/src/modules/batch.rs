@@ -180,6 +180,7 @@ pub async fn list_batches(
     security(("BearerAuth" = ["wms:write"])),
     path = "/api/wms/batches",
     tag = "wms",
+    request_body = CreateBatchRequest,
     responses(
         (status = 201, description = "创建成功"),
         (status = 400, description = "请求参数错误"),
@@ -368,6 +369,7 @@ pub async fn get_batch(
     security(("BearerAuth" = ["wms:update"])),
     path = "/api/wms/batches/{id}",
     tag = "wms",
+    request_body = UpdateBatchRequest,
     responses(
         (status = 200, description = "更新成功"),
         (status = 400, description = "请求参数错误"),

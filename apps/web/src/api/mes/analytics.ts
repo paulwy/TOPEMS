@@ -6,12 +6,14 @@ interface CapacityUtilizationItem {
   equipment: string;
   date: string;
   shift: string;
-  utilization: number;
+  /** 后端 `Decimal`（列 numeric(5,2)，刻度 0–100），出网为 JSON 字符串 */
+  utilization: string | number;
 }
 
 export interface CapacityUtilizationResponse {
   heatmap: CapacityUtilizationItem[];
-  avg_utilization: number;
+  /** 热力点 utilization 的平均值，`Decimal` 出网字符串；刻度 0–100 */
+  avg_utilization: string | number;
   total_equipment: number;
 }
 

@@ -12,6 +12,7 @@ use axum::{
     routing::get,
     Json, Router,
 };
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sqlx::types::{BigDecimal, Uuid};
 use topems_shared_auth::auth::Claims;
@@ -88,13 +89,16 @@ pub struct CapacityUtilizationItem {
     pub equipment: String,
     pub date: String,
     pub shift: String,
-    pub utilization: f64,
+    /// 列 `mes.capacities.utilization_rate numeric(5,2)`、刻度 0–100；
+    /// 按 §2「列类型优先」以 `Decimal` 读、出网 JSON 字符串。
+    pub utilization: Decimal,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct CapacityUtilizationResponse {
     pub heatmap: Vec<CapacityUtilizationItem>,
-    pub avg_utilization: f64,
+    /// 热力点 `utilization` 的算术平均，`Decimal` 域算完 `round_dp(2)`；刻度 0–100。
+    pub avg_utilization: Decimal,
     pub total_equipment: i64,
 }
 

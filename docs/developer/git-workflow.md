@@ -198,7 +198,7 @@ gh api repos/paulwy/TOPEMS/rulesets/28758341
 
 | 参数 | 实际值 | 含义 |
 |---|---|---|
-| `required_status_checks` | `ci-fast`、`Heavy Verdict · 长跑汇总` | 这两条必过；其余 check 红不拦合并，但要自己看清是不是真红 |
+| `required_status_checks` | `ci-fast`、`Heavy Verdict · 长跑汇总` | 两条都必过（2026-12-31 恢复）；`strict_required_status_checks_policy=false`，不要求分支追平 main |
 | `required_approving_review_count` | 1 | 至少 1 人批准 |
 | `require_code_owner_review` | true | 批准人须在 CODEOWNERS 内（`.github/CODEOWNERS` 为 `* @hbtykj @topmap163 @paulwy`） |
 | `require_last_push_approval` | **false**（2026-12-30 起） | 最后推送者与「谁能批」解耦：作者之外的任一 CODEOWNERS 批准即有效；关闭前该条会要求「非最后推送者」才能批 |
@@ -240,9 +240,24 @@ gh api repos/paulwy/TOPEMS/rulesets/28758341
 gh api repos/paulwy/TOPEMS/rulesets/28758341   # 与上表逐项核对
 ```
 
-**已知偏差**：ruleset 里 `required_status_checks` 目前只有 `ci-fast`，而本仓库要求的必过集合是
-`ci-fast` + `Heavy Verdict · 长跑汇总`。脚本侧 `scripts/pr-merge.sh` 默认按这两条判（`TOPEMS_REQUIRED_CONTEXTS`），
-所以合并闸门不会漏；ruleset 侧补第二条需要单独一次变更（先确保该 context 在 main 上出现过，再设 required）。
+#### 必过集合的实际口径（平台 = 两条，脚本跟随）
+
+- **平台（ruleset `main-protect`）**：`required_status_checks` = `ci-fast` + `Heavy Verdict · 长跑汇总`，
+  `strict_required_status_checks_policy=false`（不要求分支追平 main）。
+  **变更记录**：2026-12-30 经典分支保护整体移除后，`Heavy Verdict` 曾一度掉出 required（只剩 `ci-fast`），
+  这段窗口里重活红/被 cancel 的 PR 也能合；2026-12-31 已用 admin 身份 `PUT /rulesets/28758341` 把它设回，
+  回读与 `scripts/ci/check-merge-protection.mjs` 8 条判据均通过。
+- **为什么必须让它 required**：`frontend-gate` 等长跑作业刻意留在 `ci-fast` 的 needs 里不迁走，
+  就是因为「迁走会让必过集合实质变小」；`Heavy Verdict` 只汇总重活结论，本身 16 秒级，
+  设 required 不会把合并卡成小时级，但能把「网页 Merge 按钮绕过本地闸门」这条路堵上。
+- **脚本（`scripts/pr-merge.sh`）**：先 `TOPEMS_REQUIRED_CONTEXTS`，再读 ruleset
+  （`repos/<repo>/rulesets` → `name == main-protect` → `.rules[].required_status_checks`），读不到才用回落清单
+  （回落清单与平台一致，也是两条）。#2273 的教训：脚本比平台**宽**时，闸门过了仍会被合并 API 以
+  `the base branch policy prohibits the merge` 拒。
+- **改 required 的固定步骤**：先确认该 context 在 main 上出现过（`GET /commits/<sha>/check-runs`）→
+  再 `PUT /rulesets/28758341`（body 只带 `bypass_actors`/`conditions`/`enforcement`/`name`/`rules`/`target`）→
+  回读 `.rules[].required_status_checks` 并用 `node scripts/ci/check-merge-protection.mjs` 复验。需要 repo admin
+  （本机 `topmap163` 无 admin，`paulwy` 有）。反序会让所有 PR 卡在「这条 check 在 main 上还从未出现」的窗口里。
 
 ---
 

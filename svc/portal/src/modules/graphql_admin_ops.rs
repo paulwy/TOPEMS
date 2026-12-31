@@ -619,6 +619,7 @@ fn bad_request(message: &str) -> Response {
     security(("BearerAuth" = ["portal:admin"])),
     path = "/api/portal/graphql/security/blacklist/add",
     tag = "Portal",
+    request_body(content = Object, description = "任意 JSON 对象"),
     responses((status = 200, description = "post /api/portal/graphql/security/blacklist/add"), (status = 400, description = "请求参数错误"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn graphql_security_blacklist_add_post(body: axum::Json<serde_json::Value>) -> Response {
@@ -650,6 +651,7 @@ pub async fn graphql_security_blacklist_add_post(body: axum::Json<serde_json::Va
     security(("BearerAuth" = ["portal:admin"])),
     path = "/api/portal/graphql/security/blacklist/remove",
     tag = "Portal",
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses((status = 200, description = "post /api/portal/graphql/security/blacklist/remove"), (status = 400, description = "请求参数错误"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn graphql_security_blacklist_remove_post(
@@ -683,6 +685,7 @@ pub async fn graphql_security_blacklist_remove_post(
     security(("BearerAuth" = ["portal:admin"])),
     path = "/api/portal/graphql/security/field-permissions",
     tag = "Portal",
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses((status = 200, description = "post /api/portal/graphql/security/field-permissions"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn graphql_security_field_permissions_post(
@@ -742,6 +745,7 @@ pub async fn graphql_security_field_permissions_post(
     security(("BearerAuth" = ["portal:admin"])),
     path = "/api/portal/graphql/security/masking-rules",
     tag = "Portal",
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses((status = 200, description = "post /api/portal/graphql/security/masking-rules"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn graphql_security_masking_rules_post(body: axum::Json<serde_json::Value>) -> Response {
@@ -790,6 +794,7 @@ pub async fn graphql_security_masking_rules_post(body: axum::Json<serde_json::Va
     security(("BearerAuth" = ["portal:admin"])),
     path = "/api/portal/graphql/whitelist/add",
     tag = "Portal",
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses((status = 200, description = "post /api/portal/graphql/whitelist/add"), (status = 400, description = "请求参数错误"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn graphql_whitelist_add_post(body: axum::Json<serde_json::Value>) -> Response {
@@ -821,6 +826,7 @@ pub async fn graphql_whitelist_add_post(body: axum::Json<serde_json::Value>) -> 
     security(("BearerAuth" = ["portal:admin"])),
     path = "/api/portal/graphql/ops/auto-approval-policy",
     tag = "Portal",
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses((status = 200, description = "put /api/portal/graphql/ops/auto-approval-policy"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn graphql_ops_auto_approval_policy_put(body: axum::Json<serde_json::Value>) -> Response {
@@ -863,6 +869,7 @@ pub async fn graphql_ops_auto_approval_policy_put(body: axum::Json<serde_json::V
     security(("BearerAuth" = ["portal:admin"])),
     path = "/api/portal/graphql/security/config",
     tag = "Portal",
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses((status = 200, description = "put /api/portal/graphql/security/config"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn graphql_security_config_put(body: axum::Json<serde_json::Value>) -> Response {

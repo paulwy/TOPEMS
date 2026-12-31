@@ -885,5 +885,6 @@
   "crm.tags.empty": "No customer tags yet",
   "crm.customer_list_page.error_load": "Failed to load customers",
   "crm.contract_redesign.error_load": "Failed to load contracts",
-  "crm.opportunity_redesign.error_load": "Failed to load opportunities"
+  "crm.opportunity_redesign.error_load": "Failed to load opportunities",
+  "crm.recommendation.title_recent": "Recent Recommendations"
 }
