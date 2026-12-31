@@ -127,7 +127,7 @@ export const AiPromptLibraryPage: React.FC = () => {
         name: String(raw.name ?? ''),
         description: String(raw.description ?? ''),
         category: String(raw.category ?? ''),
-        content: String(raw.content ?? raw.template ?? ''),
+        content: String(raw.promptTemplate ?? raw.content ?? raw.template ?? ''),
         variables: Array.isArray(raw.variables) ? (raw.variables as string[]) : [],
         usage_count: Number(raw.usage_count ?? 0),
         is_favorite: Boolean(raw.is_favorite),
@@ -200,7 +200,12 @@ export const AiPromptLibraryPage: React.FC = () => {
       description: string;
       content: string;
     }) => {
-      const res = await aiApi.createPromptTemplate(payload);
+      const res = await aiApi.createPromptTemplate({
+        name: payload.name,
+        category: payload.category,
+        description: payload.description,
+        promptTemplate: payload.content,
+      });
       if (!res.success || !res.data) {
         throw new Error(
           res.message || i18n.t('ai.prompt_library.create.error', '创建提示词模板失败')

@@ -1312,5 +1312,5 @@
   "rd.material_list_page.stat_card.missing": "库存数据缺失",
   "rd.material_list_page.stock_notice": "ERP 物料主数据未提供库存数量、库位或最高库存；当前不计算库存充足/不足，库存聚合需由库存域提供。",
   "rd.review.k17": "无",
-  "rd.material_list_page.notification.apply_redirect": "已打开 MES 物料领用单：新建时选择物料 {{code}} 并按生产工单提交"
+  "rd.material_list_page.notification.apply_redirect": "已打开 MES 物料领用单，请按生产工单建单，物料编码 {{code}}"
 }
