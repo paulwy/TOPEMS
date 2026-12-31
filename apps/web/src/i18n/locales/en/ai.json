@@ -680,7 +680,6 @@
         "usage_count": "Usage count: {{count}}"
       },
       "message": {
-        "coming_soon": "This feature is coming soon",
         "copied_title": "Copied",
         "favorite_title": "Operation succeeded",
         "favorite_updated": "Favorite Status Updated",
@@ -699,6 +698,26 @@
       "view": {
         "all_templates": "All Template",
         "my_templates": "My Template"
+      },
+      "create": {
+        "title": "New prompt template",
+        "label": {
+          "name": "Template name",
+          "category": "Category",
+          "description": "Description",
+          "content": "Prompt content"
+        },
+        "placeholder": {
+          "name": "e.g. Weekly report generator",
+          "content": "Mark replaceable variables as {variable}"
+        },
+        "hint": "Name and prompt content are required; declare variables in the content as {variable}.",
+        "submit": "Create",
+        "submitting": "Creating…",
+        "success_title": "Created",
+        "success_message": "Prompt template created",
+        "error_title": "Create failed",
+        "error": "Failed to create the prompt template"
       }
     },
     "ai_chat_page": {

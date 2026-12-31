@@ -680,7 +680,6 @@
         "usage_count": "使用次数：{{count}}"
       },
       "message": {
-        "coming_soon": "该功能即将上线",
         "copied_title": "复制成功",
         "favorite_title": "操作成功",
         "favorite_updated": "收藏状态已更新",
@@ -699,6 +698,26 @@
       "view": {
         "all_templates": "全部模板",
         "my_templates": "我的模板"
+      },
+      "create": {
+        "title": "新建提示词模板",
+        "label": {
+          "name": "模板名称",
+          "category": "分类",
+          "description": "描述",
+          "content": "提示词内容"
+        },
+        "placeholder": {
+          "name": "如：周报生成器",
+          "content": "用 {variable} 标记可替换变量"
+        },
+        "hint": "名称与提示词内容为必填项；变量请在内容里用 {变量名} 声明。",
+        "submit": "创建",
+        "submitting": "创建中…",
+        "success_title": "创建成功",
+        "success_message": "提示词模板已创建",
+        "error_title": "创建失败",
+        "error": "创建提示词模板失败"
       }
     },
     "ai-first-architecture": {

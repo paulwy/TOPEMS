@@ -286,6 +286,15 @@ pre-commit:
       glob: 'apps/web/src/**/*.{ts,tsx,json}'
       run: node scripts/ci/check-i18n-referenced-keys.mjs
 
+    # [Gate UI-STUB] 用户可见「功能开发中」占位提示（2026-12-30）
+    # 按钮在、点击只弹「功能开发中」= 把没做完伪装成已完成，编译/类型/既有门禁全都查不到。
+    # 收口前 3 处（研发物料「申请领用/编辑」、提示词库「新建模板」）背后接口其实都有；
+    # 收口后基线恒 0，新增一处即红，不设豁免台账。
+    ui-placeholder-prompts:
+      tags: frontend
+      glob: 'apps/web/src/**/*.{ts,tsx}'
+      run: node scripts/ci/check-ui-placeholder-prompts.mjs
+
     # [Gate A11Y] aria-label 覆盖率（W6-D，2026-11-07 接线）
     # 存量 47 条 / 17 文件已冻结在 scripts/ci/a11y-baseline.json，
     # 仅阻断「改动文件超出基线」的新增违规（未改动文件的存量不误伤）。
