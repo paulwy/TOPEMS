@@ -69,6 +69,7 @@ import {
   type ModuleReview,
   type ModuleSortType,
 } from './module-market';
+import { lineClampSx } from '../../components/sharedSx';
 
 type TabType = 'browse' | 'installed' | 'recommended' | 'top';
 
@@ -195,11 +196,8 @@ const ModuleCard: React.FC<{
         variant='body2'
         color='text.secondary'
         sx={{
+          ...lineClampSx(2),
           mb: 2,
-          display: '-webkit-box',
-          WebkitLineClamp: 2,
-          WebkitBoxOrient: 'vertical',
-          overflow: 'hidden',
           flex: 1,
         }}
       >
