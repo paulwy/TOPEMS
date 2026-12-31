@@ -154,7 +154,7 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 #   topems-lane-reconcile.service 的 WS04 现役 + WS09 standby 两行。改这类行时留意别把另一台的分片顶掉。
 # 依据：8 台宿主 ops 脚本 + .github/workflows（ci/ci-heavy/ai-tests/e2e）sudo 调用点全量清点。
 /etc/sudoers.d/tykj-runner	all	4d2b50bb9ccf4b6313c00a9626c3ec49caf0d44eaee8387a1665ace51ae9a13e	ops/runner/sudoers-tykj-runner	0440
-/home/tykj/bin/runner-fleet-check-run.sh	WS04	4fda8fa661d985eec6537ee8a476ec2dd81d155f86489ea3dcefd995bda80fd3	ops/runner/runner-fleet-check-run.sh	0755
+/home/tykj/bin/runner-fleet-check-run.sh	WS04	d7d898139a9c27ec89d8c2c4c46c7fc4a9472255fa1335c2935dfaebe9c43a68	ops/runner/runner-fleet-check-run.sh	0755
 /usr/local/bin/topems-pool	WS04	b033101cb7221977f8f029d9cfaf9b2639099760b39ad93cc2081be4813af109	ops/runner/topems-pool	0755
 # 2026-12-31 加：fstrim.timer 在 WSL2 被 ConditionVirtualization=!container 跳过（记录 §31.1 的根因），
 # drop-in 以空赋值清空条件表；此前只有 WS10 有，8 台统一后 fstrim 才真正按周跑。
