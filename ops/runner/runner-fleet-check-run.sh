@@ -64,7 +64,9 @@ for f in "$LOG_DIR/$PREFIX"*.log; do
 done
 n=$((n + 1))
 LOG="$LOG_DIR/${PREFIX}${n}.log"
-ERR="/tmp/${PREFIX}${n}.err"
+# stderr 也落日志目录：/tmp 下同名 .err 一旦由另一身份创建，sticky + protected_regular 会
+# 让 open(2) 直接 Permission denied，诊断信息就丢了。
+ERR="${LOG_DIR}/${PREFIX}${n}.err"
 
 # 8 宿主 ssh 串行，重叠两轮会互相拖慢并污染日志编号；同刻只跑一轮。
 # 锁文件可能由另一身份先建（root 建、tykj 的定时器再开，或反过来），非属主的
