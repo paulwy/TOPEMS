@@ -191,6 +191,10 @@
   --leading-relaxed: var(--line-height-relaxed);
   /* 第 44 轮：长文阅读档（1.8）。8 处长文区原本直接写 1.8，值不变、只收来源。 */
   --leading-reading: var(--line-height-reading);
+  /* 第 46 轮：正文紧凑档（1.4，与 subheading 同值不同语义 —— 这是正文行距，不是标题行距）。
+     此前 CSS 侧缺这一档，正文截断行距只能写数字或借标题语义；现在与 TS 的 LINE_HEIGHT.compact
+     对齐，当前 0 处使用，需要时用它。 */
+  --leading-compact: var(--line-height-compact);
 
   /* 字间距 */
   --tracking-tight: -0.02em;
