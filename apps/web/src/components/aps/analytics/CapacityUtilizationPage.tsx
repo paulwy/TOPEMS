@@ -70,7 +70,7 @@ export default function CapacityUtilizationPage() {
       if (!equipMap.has(item.equipment)) {
         equipMap.set(item.equipment, []);
       }
-      equipMap.get(item.equipment)!.push(item.utilization);
+      equipMap.get(item.equipment)!.push(Number(item.utilization));
     });
 
     // 转换为图表数据格式
@@ -96,8 +96,9 @@ export default function CapacityUtilizationPage() {
   }, [chartData, equipmentList]);
 
   const avgUtilization = useMemo(() => {
+    // 后端 `Decimal` 出网为字符串，参与运算前先转 number（刻度 0–100）
     if (apiData?.avg_utilization !== undefined)
-      return Math.round(apiData.avg_utilization * 10) / 10;
+      return Math.round(Number(apiData.avg_utilization) * 10) / 10;
     if (allUtilizations.length === 0) return 0;
     return (
       Math.round((allUtilizations.reduce((s, v) => s + v, 0) / allUtilizations.length) * 10) / 10

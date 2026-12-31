@@ -1450,6 +1450,7 @@ pub struct UpdateAssetRequest {
     post,
     security(("BearerAuth" = ["master-data:knowledge:write"])),
     path = "/kg-v53/nodes",
+    request_body = AddKGNodeRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1499,6 +1500,7 @@ pub async fn add_kg_node(
     post,
     security(("BearerAuth" = ["master-data:knowledge:write"])),
     path = "/kg-v53/edges",
+    request_body = AddKGEdgeRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1747,6 +1749,7 @@ pub async fn get_recommendations(
     post,
     security(("BearerAuth" = ["master-data:knowledge:write"])),
     path = "/kg-v53/interactions",
+    request_body = RecordInteractionRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1862,6 +1865,7 @@ pub async fn get_trending_items(
     post,
     security(("BearerAuth" = ["master-data:knowledge:write"])),
     path = "/kg-v53/assets",
+    request_body = RegisterAssetRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -2007,6 +2011,7 @@ pub async fn get_asset(
     put,
     security(("BearerAuth" = ["master-data:knowledge:write"])),
     path = "/kg-v53/assets/{id}",
+    request_body = UpdateAssetRequest,
     params(
         ("id" = String, Path, description = "id")
     ),

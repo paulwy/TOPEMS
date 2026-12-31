@@ -25,6 +25,7 @@ import { supplierBlockAuditApi } from '@/api/scm/supplierBlockAudit';
 import type { SupplierBlockBoard } from '@/api/scm/supplierBlockAudit';
 import { formatMoney } from '@/utils/format';
 import { useTranslation } from 'react-i18next';
+import { lineClampSx } from '../sharedSx';
 
 interface SupplierBlockAuditDialogProps {
   open: boolean;
@@ -318,12 +319,8 @@ export default function SupplierBlockAuditDialog({
                       <Typography
                         variant='body2'
                         sx={{
+                          ...lineClampSx(2),
                           fontSize: designTokens.typography.fontSize.xs,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
                         }}
                         title={row.message ?? ''}
                       >

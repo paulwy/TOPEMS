@@ -395,6 +395,30 @@ fn opt_naive_to_utc(dt: Option<DateTime<Utc>>) -> Option<DateTime<Utc>> {
     dt
 }
 
+/// 可参与排程的工位状态。
+///
+/// `mes.work_stations.status` 的合法集合是 `available | active | inactive`
+/// （见 `work_station_status.rs`）：`active` 是代码创建态的写入值，`available`
+/// 是建表默认值与历史种子数据。只认 `active` 会让所有走 DB 默认值的工位
+/// 从排程里整体消失，表现为「没有可用的工位」500。
+const STATION_USABLE_STATUSES: &[&str] = &["active", "available"];
+
+/// 可参与排程的设备状态。
+///
+/// `EquipmentStatus` 的合法集合是 `idle | running | maintenance | fault | scrapped`，
+/// 另外建表默认值是 `available`（不在枚举内，属历史遗留）。可用 = 空闲/运行中/遗留可用；
+/// 保养、故障、报废都不可用。此前约束检查按 `status == "normal"` 判定，而 `normal`
+/// 根本不是合法状态值，导致任何订单都被判「设备不可用」。
+const EQUIPMENT_USABLE_STATUSES: &[&str] = &["idle", "running", "available"];
+
+fn station_is_usable(status: &str) -> bool {
+    STATION_USABLE_STATUSES.contains(&status.trim())
+}
+
+fn equipment_is_usable(status: &str) -> bool {
+    EQUIPMENT_USABLE_STATUSES.contains(&status.trim())
+}
+
 /// 优先级语义等级：`urgent=3 > high=2 > normal=1 > low=0`，未知/空按 1（normal）。
 ///
 /// 历史实现直接按字符串 `cmp`：`high`('h') 会排在 `normal`('n') 之后，与业务语义相反；
@@ -504,12 +528,16 @@ async fn run_aps_scheduling(
             .map(|v| v == "infinite")
             .unwrap_or(false);
 
+    // 批次号：带毫秒，避免同一秒内两次排程拿到同一个编号（旧实现精确到秒）。
+    // 它只在本批次内有意义，会写进每条排程记录的 notes 里，便于回溯「这次排程产出了哪些记录」。
+    let batch_no = format!("APS{}", Utc::now().format("%Y%m%d%H%M%S%3f"));
+
     // 1. 获取待排程订单
     let orders = fetch_pending_orders(scope, request.order_ids.as_ref(), tenant_id).await?;
     if orders.is_empty() {
         return Ok(ApsScheduleResult {
             schedule_id: Uuid::new_v4(),
-            schedule_no: format!("APS{}", Utc::now().format("%Y%m%d%H%M%S")),
+            schedule_no: batch_no,
             total_orders: 0,
             scheduled_orders: 0,
             unscheduled_orders: 0,
@@ -563,6 +591,8 @@ async fn run_aps_scheduling(
     let mut warnings = Vec::new();
     let mut max_end_time = schedule_start;
     let mut tardy_count = 0;
+    // 「物料未校验」只提示一次，避免每个订单刷一条同样的警告
+    let mut material_check_warned = false;
 
     // 4.1 计划展望：交期超出展望天数的订单本轮不排
     let horizon_end = schedule_start + Duration::days(horizon_days);
@@ -584,96 +614,81 @@ async fn run_aps_scheduling(
     let sorted_orders = in_horizon;
 
     for order in &sorted_orders {
-        // 6.1 检查物料齐套性
-        let material_ready =
+        // 6.1 检查物料齐套性（None = MES 无库存账，无法判定）
+        let material_status =
             check_material_availability(scope, order.id, order.quantity, tenant_id).await?;
+        if material_status.is_none() && !material_check_warned {
+            warnings.push(
+                "MES 不持有库存账，本轮排程未校验物料齐套性，结果不代表物料已齐备".to_string(),
+            );
+            material_check_warned = true;
+        }
+        // 契约上 material_ready 仍是 bool：未判定时按「不因此扣分」处理，
+        // 但上面的 warning 已把「未校验」显式告知调用方。
+        let material_ready = material_status.unwrap_or(true);
 
         // 6.2 选择合适的工位
-        let suitable_stations: Vec<&WorkStationInfo> =
-            stations.iter().filter(|s| s.status == "active").collect();
+        let suitable_stations: Vec<&WorkStationInfo> = stations
+            .iter()
+            .filter(|s| station_is_usable(&s.status))
+            .collect();
 
-        if suitable_stations.is_empty() {
+        // 空集视为没有可用工位；用 first() 而不是 [0]，避免索引触发 clippy indexing-slicing
+        let Some(&first_station) = suitable_stations.first() else {
             warnings.push(format!("订单 {} 没有可用工位", order.order_no));
             unscheduled_count += 1;
             continue;
-        }
+        };
 
         // 6.3 计算加工时间
         let base_time_per_unit = 0.1; // 默认每小时10件
         let processing_time = calculate_processing_time(order.quantity, base_time_per_unit);
 
         // 6.4 根据策略选择工位和分配时间
+        let duration = Duration::seconds((processing_time * 3600.0) as i64);
         let (selected_station, start_time, end_time) = match strategy {
-            ScheduleStrategy::Forward => {
-                // 前向排程：选择最早可用的工位（起始时间取各工位可用时间的最小值）
-                let mut best_station = suitable_stations[0];
-                let mut earliest_start = station_timeline
-                    .get(&best_station.id)
-                    .copied()
-                    .unwrap_or(schedule_start);
-
-                if !infinite_capacity {
-                    for station in &suitable_stations {
-                        let available_time = station_timeline
-                            .get(&station.id)
-                            .copied()
-                            .unwrap_or(schedule_start);
-                        if available_time < earliest_start {
-                            earliest_start = available_time;
-                            best_station = station;
-                        }
-                    }
-                }
-
-                let end = earliest_start + Duration::seconds((processing_time * 3600.0) as i64);
-                (best_station, earliest_start, end)
-            }
-            ScheduleStrategy::Backward => {
-                // 后向排程：从期望完工时间往前推
-                let desired_end = order
-                    .planned_end_date
-                    .unwrap_or(schedule_start + Duration::days(7));
-                let start = desired_end - Duration::seconds((processing_time * 3600.0) as i64);
-
-                // 找到能容纳这个时间段的最晚工位
-                let best_station = suitable_stations[0];
-                (best_station, start, desired_end)
-            }
-            ScheduleStrategy::Bidirectional => {
-                // 双向排程：先后向，再前向微调
-                let desired_end = order
-                    .planned_end_date
-                    .unwrap_or(schedule_start + Duration::days(7));
-                let mut start = desired_end - Duration::seconds((processing_time * 3600.0) as i64);
-
-                // 确保不早于排程开始时间
-                if start < schedule_start {
-                    start = schedule_start;
-                }
-
-                let end = start + Duration::seconds((processing_time * 3600.0) as i64);
-                let best_station = suitable_stations[0];
-                (best_station, start, end)
-            }
-            ScheduleStrategy::BottleneckDriven => {
-                // 瓶颈驱动：优先使用利用率低的工位
-                let mut best_station = suitable_stations[0];
-                let mut best_start = schedule_start;
-
-                for station in &suitable_stations {
-                    let available = station_timeline
-                        .get(&station.id)
+            // 前向 / 瓶颈驱动：从当前时刻起选最早空闲的工位。
+            ScheduleStrategy::Forward | ScheduleStrategy::BottleneckDriven => {
+                let (station, start) = if infinite_capacity {
+                    let st = first_station;
+                    let st_start = station_timeline
+                        .get(&st.id)
                         .copied()
                         .unwrap_or(schedule_start);
-                    // 简单启发式：选择利用率最低的
-                    if available < best_start {
-                        best_start = available;
-                        best_station = station;
-                    }
-                }
-
-                let end = best_start + Duration::seconds((processing_time * 3600.0) as i64);
-                (best_station, best_start, end)
+                    (st, st_start)
+                } else {
+                    earliest_start_not_before(
+                        first_station,
+                        &suitable_stations,
+                        &station_timeline,
+                        schedule_start,
+                        schedule_start,
+                    )
+                };
+                (station, start, start + duration)
+            }
+            // 后向 / 双向：按交期倒推理论开始时间，再与工位空闲时间取大者。
+            //
+            // 旧实现固定用 `suitable_stations[0]`、完全不看 `station_timeline`，
+            // 同一工位可被排成多条时间完全重叠的任务，产能约束形同虚设；
+            // 而且用的是库内 `planned_end_date`，试算覆盖交期在向后策略里不生效。
+            // 倒推结果早于排程起点时前向修正到起点，不能排进过去。
+            ScheduleStrategy::Backward | ScheduleStrategy::Bidirectional => {
+                let desired_end =
+                    override_due(order).unwrap_or_else(|| schedule_start + Duration::days(7));
+                let not_before = (desired_end - duration).max(schedule_start);
+                let (station, start) = if infinite_capacity {
+                    (first_station, not_before)
+                } else {
+                    earliest_start_not_before(
+                        first_station,
+                        &suitable_stations,
+                        &station_timeline,
+                        schedule_start,
+                        not_before,
+                    )
+                };
+                (station, start, start + duration)
             }
         };
 
@@ -698,7 +713,7 @@ async fn run_aps_scheduling(
         // 6.8 计算可行性分数
         let feasibility_score = calculate_feasibility_score(
             material_ready,
-            selected_station.status == "active",
+            station_is_usable(&selected_station.status),
             processing_time,
             order.quantity,
         );
@@ -708,7 +723,7 @@ async fn run_aps_scheduling(
             end_time,
             due,
             material_ready,
-            selected_station.status == "active",
+            station_is_usable(&selected_station.status),
         );
 
         let equipment_name = selected_station
@@ -766,7 +781,7 @@ async fn run_aps_scheduling(
     // 9. 如果不只是模拟，保存排程结果
     if !simulate_only {
         for item in &scheduled_items {
-            if let Err(e) = save_schedule_result(scope, item, tenant_id).await {
+            if let Err(e) = save_schedule_result(scope, item, tenant_id, &batch_no).await {
                 warnings.push(format!("保存排程 {} 失败: {}", item.order_no, e));
             }
         }
@@ -776,7 +791,7 @@ async fn run_aps_scheduling(
 
     Ok(ApsScheduleResult {
         schedule_id: Uuid::new_v4(),
-        schedule_no: format!("APS{}", Utc::now().format("%Y%m%d%H%M%S")),
+        schedule_no: batch_no,
         total_orders: orders.len() as i32,
         scheduled_orders: scheduled_count,
         unscheduled_orders: unscheduled_count,
@@ -823,6 +838,38 @@ fn calculate_feasibility_score(
 
 // ==================== Database Operations ====================
 
+/// 在「工位空闲时刻」里挑最早的一个，并保证不早于 `not_before`。
+///
+/// 抽成纯函数是为了能对「所有工位都忙到未来」这类场景做回归测试：
+/// 旧实现把候选起点初始化为排程起点，所有工位都忙时一个都选不中，
+/// 直接把过去时刻当作开始时间，新任务与已有排程重叠（时间倒流）。
+fn earliest_start_not_before<'a>(
+    first: &'a WorkStationInfo,
+    stations: &[&'a WorkStationInfo],
+    timeline: &HashMap<Uuid, DateTime<Utc>>,
+    schedule_start: DateTime<Utc>,
+    not_before: DateTime<Utc>,
+) -> (&'a WorkStationInfo, DateTime<Utc>) {
+    // 首元素由调用方以 first() 取好传入，函数内不再对切片做 [0] 索引
+    let mut best = first;
+    let mut best_start = timeline
+        .get(&best.id)
+        .copied()
+        .unwrap_or(schedule_start)
+        .max(not_before);
+    for station in stations {
+        let candidate = timeline
+            .get(&station.id)
+            .copied()
+            .unwrap_or(schedule_start)
+            .max(not_before);
+        if candidate < best_start {
+            best_start = candidate;
+            best = station;
+        }
+    }
+    (best, best_start)
+}
 async fn fetch_pending_orders(
     scope: &mut ScopedTxn<'_>,
     order_ids: Option<&Vec<Uuid>>,
@@ -845,6 +892,7 @@ async fn fetch_pending_orders(
         WHERE ($1::uuid[] IS NULL OR id = ANY($1::uuid[]))
           AND status IN ('pending', 'released')
           AND tenant_id = $2::uuid
+          AND deleted_at IS NULL
         ORDER BY priority DESC, planned_start_date ASC
         "#,
     )
@@ -901,11 +949,12 @@ async fn fetch_available_work_stations(
         r#"
         SELECT id, station_name AS name, capacity, status, equipment_id, process_id
         FROM mes.work_stations
-        WHERE status = 'active' AND tenant_id = $1::uuid
-        ORDER BY capacity DESC
+        WHERE status = ANY($2::text[]) AND tenant_id = $1::uuid AND deleted_at IS NULL
+        ORDER BY capacity DESC, station_name ASC
         "#,
     )
     .bind(tenant_id)
+    .bind(STATION_USABLE_STATUSES)
     .fetch_all(&mut *scope)
     .await
     .map_err(|e| TopemsError::DatabaseQuery(format!("获取工位信息失败: {}", e)))?;
@@ -939,7 +988,7 @@ async fn fetch_equipment_map(
         r#"
         SELECT id, equipment_name AS name, status, next_maintenance_date
         FROM mes.equipment
-        WHERE tenant_id = $1::uuid
+        WHERE tenant_id = $1::uuid AND deleted_at IS NULL
         "#,
     )
     .bind(tenant_id)
@@ -971,16 +1020,20 @@ async fn fetch_equipment_map(
     Ok(map)
 }
 
+/// 物料齐套性判定。返回 `Ok(None)` 表示「无法判定」。
+///
+/// MES 不持有库存账（库存归 WMS），所以除了「订单不存在」以外没有可信来源可以
+/// 断言齐套。旧实现无条件 `Ok(true)`，把「没查」变成了「齐套」：可行性分数不扣分、
+/// 风险等级不因缺料升级，前端看到的是满绿的齐套结论。
 async fn check_material_availability(
     scope: &mut ScopedTxn<'_>,
     order_id: Uuid,
     _order_quantity: f64,
     tenant_id: Uuid,
-) -> Result<bool, TopemsError> {
-    // 获取订单关联的 BOM（简化逻辑：通过产品编码匹配）
-    // 实际场景需要更复杂的物料需求计算
+) -> Result<Option<bool>, TopemsError> {
     let product = sqlx::query(
-        r#"SELECT product_code FROM mes.production_orders WHERE id = $1 AND tenant_id = $2::uuid"#,
+        r#"SELECT product_code FROM mes.production_orders
+           WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"#,
     )
     .bind(order_id)
     .bind(tenant_id)
@@ -989,21 +1042,21 @@ async fn check_material_availability(
     .map_err(|e| TopemsError::DatabaseQuery(format!("查询产品信息失败: {}", e)))?;
 
     if product.is_none() {
-        return Ok(false);
+        // 订单不在本租户或已删除：明确判不齐套，而不是当成通过
+        return Ok(Some(false));
     }
 
-    // 简化：假设所有物料都可用
-    // 实际应查询 bom_items 关联物料库存
-    Ok(true)
+    // 订单存在但 MES 没有库存数据源 —— 如实返回「未判定」
+    Ok(None)
 }
 
 async fn save_schedule_result(
     scope: &mut ScopedTxn<'_>,
     item: &ApsScheduleItem,
     tenant_id: Uuid,
+    batch_no: &str,
 ) -> Result<(), TopemsError> {
     let now = Utc::now();
-
     let result = sqlx::query(
         r#"
         INSERT INTO mes.production_schedules (
@@ -1012,22 +1065,26 @@ async fn save_schedule_result(
             planned_start_time, planned_end_time, status, priority, sequence, notes,
             created_at, updated_at, tenant_id
         ) VALUES (
-            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $17, $13, 0, $14, $15, $15, $16
+            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 0, $15, $16, $16, $17
         )
         ON CONFLICT (schedule_no) DO UPDATE SET
             planned_start_time = EXCLUDED.planned_start_time,
             planned_end_time = EXCLUDED.planned_end_time,
             work_station_id = EXCLUDED.work_station_id,
             equipment_id = EXCLUDED.equipment_id,
+            process_id = EXCLUDED.process_id,
+            priority = EXCLUDED.priority,
+            notes = EXCLUDED.notes,
+            deleted_at = NULL,
             updated_at = EXCLUDED.updated_at,
             tenant_id = EXCLUDED.tenant_id
         "#,
     )
-    .bind(format!(
-        "APS-{}-{}",
-        item.order_no,
-        now.format("%Y%m%d%H%M%S")
-    ))
+    // 编号用订单 id 而不是「订单号 + 秒级时间戳」：
+    // 时间是每次都变的，`ON CONFLICT (schedule_no)` 永远不会命中，重排会把同一订单
+    // 无限追加成多条排程（排程列表膨胀、COUNT(DISTINCT order_id) 与负载统计失真）。
+    // order_id 是 UUID，跨租户也不冲突。
+    .bind(format!("APS-{}", item.order_id))
     .bind(item.order_id)
     .bind(&item.order_no)
     .bind(item.product_id)
@@ -1039,17 +1096,21 @@ async fn save_schedule_result(
     .bind(item.process_id)
     .bind(item.planned_start)
     .bind(item.planned_end)
+    // 占位符按列位顺排（$13..$17）：列 13 status / 14 priority / 15 sequence(字面量 0) /
+    // 16 notes / 17 created_at / 18 updated_at / 19 tenant_id，故绑定顺序同步改为
+    // status → priority_rank → notes → now → tenant_id（依赖 check-sql-insert-param-order 门禁）。
+    .bind(ProductionScheduleStatus::APS_DEFAULT.as_db_str())
     // production_schedules.priority 是 integer：标签按语义等级落库（urgent>high>normal>low），
     // 标签原文写进 notes，避免解析失败一律 0（此前所有 APS 排程都写成 0）。
     .bind(priority_rank(item.priority.as_deref()))
     .bind(format!(
-        "APS排程，可行性: {:.0}%，优先级: {}",
+        "APS排程，可行性: {:.0}%，优先级: {}，批次: {}",
         item.feasibility_score,
-        item.priority.as_deref().unwrap_or("normal")
+        item.priority.as_deref().unwrap_or("normal"),
+        batch_no
     ))
     .bind(now)
     .bind(tenant_id)
-    .bind(ProductionScheduleStatus::APS_DEFAULT.as_db_str())
     .execute(&mut *scope)
     .await;
 
@@ -1271,6 +1332,10 @@ pub async fn check_schedule_constraints(
 
     let mut results = Vec::new();
 
+    // 约束检查的每一条查询都必须带租户：此前全部按 id / 裸表扫描，
+    // 传别人的 order_id 就能读到对方订单号、产品与计划日期（跨租户泄露）。
+    let tenant_id = get_tenant_id(&claims);
+
     for order_id in &req.order_ids {
         // 获取订单信息
         let order = sqlx::query(
@@ -1279,9 +1344,12 @@ pub async fn check_schedule_constraints(
                    planned_start_date, planned_end_date
             FROM mes.production_orders
             WHERE id = $1
+              AND tenant_id = $2::uuid
+              AND deleted_at IS NULL
             "#,
         )
         .bind(order_id)
+        .bind(tenant_id)
         .fetch_optional(&mut scope)
         .await;
 
@@ -1328,9 +1396,15 @@ pub async fn check_schedule_constraints(
                 JOIN mes.material_boms b ON bi.bom_id = b.id
                 JOIN mes.production_orders po ON po.product_code = b.product_code
                 WHERE po.id = $1
+                  AND po.tenant_id = $2::uuid
+                  AND b.tenant_id = $2::uuid
+                  AND bi.tenant_id = $2::uuid
+                  AND b.deleted_at IS NULL
+                  AND bi.deleted_at IS NULL
                 "#,
             )
             .bind(order_id)
+            .bind(tenant_id)
             .fetch_all(&mut scope)
             .await;
 
@@ -1389,10 +1463,13 @@ pub async fn check_schedule_constraints(
                 r#"
                 SELECT id, equipment_name, status, next_maintenance_date
                 FROM mes.equipment
-                ORDER BY equipment_code
+                WHERE tenant_id = $1::uuid
+                  AND deleted_at IS NULL
+                ORDER BY equipment_code, id
                 LIMIT 5
                 "#,
             )
+            .bind(tenant_id)
             .fetch_all(&mut scope)
             .await;
 
@@ -1429,11 +1506,19 @@ pub async fn check_schedule_constraints(
                     .ok()
                     .flatten()
                     .unwrap_or_else(|| "unknown".to_string());
-                // 下次可用时间取真实保养计划日期；没有计划就留 None，不再编造 now+2h
-                let next_maintenance: Option<DateTime<Utc>> =
-                    eq.try_get("next_maintenance_date").ok().flatten();
+                // 下次可用时间取真实保养计划日期；没有计划就留 None，不再编造 now+2h。
+                // next_maintenance_date 是 DATE，按 DateTime<Utc> 解码必失败并静默变 None，
+                // 会让「保养已过期」警告永不触发，因此按 NaiveDate 解码后补零点。
+                let next_maintenance: Option<DateTime<Utc>> = eq
+                    .try_get::<Option<chrono::NaiveDate>, _>("next_maintenance_date")
+                    .ok()
+                    .flatten()
+                    .and_then(|d| d.and_hms_opt(0, 0, 0))
+                    .map(|dt| DateTime::<Utc>::from_naive_utc_and_offset(dt, Utc));
 
-                let available = status == "normal";
+                // 可用状态口径见 EQUIPMENT_USABLE_STATUSES：idle/running/遗留 available。
+                // 旧实现判 status == "normal"，而 normal 不是合法状态值，永远为假。
+                let available = equipment_is_usable(&status);
                 if !available {
                     all_passed = false;
                 }
@@ -1465,9 +1550,13 @@ pub async fn check_schedule_constraints(
                 SELECT id, team_name, member_count
                 FROM mes.teams
                 WHERE status = 'active'
+                  AND tenant_id = $1::uuid
+                  AND deleted_at IS NULL
+                ORDER BY team_name, id
                 LIMIT 5
                 "#,
             )
+            .bind(tenant_id)
             .fetch_all(&mut scope)
             .await;
 
@@ -1508,10 +1597,14 @@ pub async fn check_schedule_constraints(
             }
         }
 
+        // planned_start_date 是 DATE，按 DateTime<Utc> 解码会失败并恒为 None
+        // （与 fetch_pending_orders 里同一处坑），这里按 NaiveDate 解码后补零点。
         let suggested_start = order
-            .try_get::<Option<DateTime<Utc>>, _>("planned_start_date")
+            .try_get::<Option<chrono::NaiveDate>, _>("planned_start_date")
             .ok()
-            .flatten();
+            .flatten()
+            .and_then(|d| d.and_hms_opt(0, 0, 0))
+            .map(|dt| DateTime::<Utc>::from_naive_utc_and_offset(dt, Utc));
 
         results.push(ConstraintCheckResult {
             order_id: *order_id,
@@ -1570,7 +1663,7 @@ pub async fn get_optimization_report(
     };
 
     let total_orders: i64 = match sqlx::query_scalar(
-        "SELECT COUNT(*) FROM mes.production_orders WHERE tenant_id = $1::uuid",
+        "SELECT COUNT(*) FROM mes.production_orders WHERE tenant_id = $1::uuid AND deleted_at IS NULL",
     )
     .bind(tenant_id)
     .fetch_one(&mut scope)
@@ -1584,7 +1677,7 @@ pub async fn get_optimization_report(
     };
 
     let scheduled_orders: i64 = match sqlx::query_scalar(
-        "SELECT COUNT(DISTINCT order_id) FROM mes.production_schedules WHERE status <> $2 AND tenant_id = $1::uuid",
+        "SELECT COUNT(DISTINCT order_id) FROM mes.production_schedules WHERE status <> $2 AND tenant_id = $1::uuid AND deleted_at IS NULL",
     )
     .bind(tenant_id)
     .bind(ProductionScheduleStatus::Cancelled.as_db_str())
@@ -1605,6 +1698,7 @@ pub async fn get_optimization_report(
         FROM mes.production_orders
         WHERE status IN ('completed', 'in_progress')
           AND tenant_id = $1::uuid
+          AND deleted_at IS NULL
         "#,
     )
     .bind(tenant_id)
@@ -1629,6 +1723,7 @@ pub async fn get_optimization_report(
           AND planned_end_date IS NOT NULL
           AND actual_end_date <= planned_end_date
           AND tenant_id = $1::uuid
+          AND deleted_at IS NULL
         "#,
     )
     .bind(tenant_id)
@@ -1650,6 +1745,7 @@ pub async fn get_optimization_report(
           AND actual_end_date IS NOT NULL
           AND planned_end_date IS NOT NULL
           AND tenant_id = $1::uuid
+          AND deleted_at IS NULL
         "#,
     )
     .bind(tenant_id)
@@ -1681,7 +1777,9 @@ pub async fn get_optimization_report(
         LEFT JOIN mes.production_schedules ps ON ps.work_station_id = ws.id
             AND ps.status = ANY($2::text[])
             AND ps.tenant_id = $1::uuid
-        WHERE ws.status = 'active'
+            AND ps.deleted_at IS NULL
+        WHERE ws.status = ANY($3::text[])
+            AND ws.deleted_at IS NULL
             AND ws.tenant_id = $1::uuid
         GROUP BY ws.id, ws.station_name
         ORDER BY task_count DESC
@@ -1690,6 +1788,7 @@ pub async fn get_optimization_report(
     )
     .bind(tenant_id)
     .bind(ProductionScheduleStatus::active_from())
+    .bind(STATION_USABLE_STATUSES)
     .fetch_all(&mut scope)
     .await;
 
@@ -1711,6 +1810,7 @@ pub async fn get_optimization_report(
         FROM mes.production_schedules
         WHERE status = ANY($2::text[])
           AND tenant_id = $1::uuid
+          AND deleted_at IS NULL
         "#,
     )
     .bind(tenant_id)
@@ -1868,7 +1968,7 @@ pub async fn get_bottleneck_analysis(
     };
 
     let total_orders: i64 = match sqlx::query_scalar(
-        "SELECT COUNT(*) FROM mes.production_orders WHERE tenant_id = $1::uuid",
+        "SELECT COUNT(*) FROM mes.production_orders WHERE tenant_id = $1::uuid AND deleted_at IS NULL",
     )
     .bind(tenant_id)
     .fetch_one(&mut scope)
@@ -1882,7 +1982,7 @@ pub async fn get_bottleneck_analysis(
     };
 
     let completed: i64 = match sqlx::query_scalar(
-        "SELECT COUNT(*) FROM mes.production_orders WHERE status = 'completed' AND tenant_id = $1::uuid",
+        "SELECT COUNT(*) FROM mes.production_orders WHERE status = 'completed' AND tenant_id = $1::uuid AND deleted_at IS NULL",
     )
     .bind(tenant_id)
     .fetch_one(&mut scope)
@@ -1896,7 +1996,7 @@ pub async fn get_bottleneck_analysis(
     };
 
     let in_progress: i64 = match sqlx::query_scalar(
-        "SELECT COUNT(*) FROM mes.production_orders WHERE status = 'in_progress' AND tenant_id = $1::uuid",
+        "SELECT COUNT(*) FROM mes.production_orders WHERE status = 'in_progress' AND tenant_id = $1::uuid AND deleted_at IS NULL",
     )
     .bind(tenant_id)
     .fetch_one(&mut scope)
@@ -1910,7 +2010,7 @@ pub async fn get_bottleneck_analysis(
     };
 
     let pending: i64 = match sqlx::query_scalar(
-        "SELECT COUNT(*) FROM mes.production_orders WHERE status = 'pending' AND tenant_id = $1::uuid",
+        "SELECT COUNT(*) FROM mes.production_orders WHERE status = 'pending' AND tenant_id = $1::uuid AND deleted_at IS NULL",
     )
     .bind(tenant_id)
     .fetch_one(&mut scope)
@@ -1929,6 +2029,7 @@ pub async fn get_bottleneck_analysis(
         FROM mes.production_orders
         WHERE status = 'completed' AND actual_start_date IS NOT NULL
           AND tenant_id = $1::uuid
+          AND deleted_at IS NULL
         "#
     )
     .bind(tenant_id)
@@ -1947,11 +2048,13 @@ pub async fn get_bottleneck_analysis(
         r#"
         SELECT (COUNT(*) * 8.0 * 5.0)::double precision as capacity_hours
         FROM mes.work_stations
-        WHERE status = 'active'
+        WHERE status = ANY($2::text[])
           AND tenant_id = $1::uuid
+          AND deleted_at IS NULL
         "#,
     )
     .bind(tenant_id)
+    .bind(STATION_USABLE_STATUSES)
     .fetch_one(&mut scope)
     .await
     {
@@ -1968,6 +2071,7 @@ pub async fn get_bottleneck_analysis(
         FROM mes.production_orders
         WHERE status IN ('pending', 'released')
           AND tenant_id = $1::uuid
+          AND deleted_at IS NULL
         "#,
     )
     .bind(tenant_id)
@@ -1998,7 +2102,9 @@ pub async fn get_bottleneck_analysis(
         LEFT JOIN mes.production_schedules ps ON ps.work_station_id = ws.id
             AND ps.status = ANY($2::text[])
             AND ps.tenant_id = $1::uuid
-        WHERE ws.status = 'active'
+            AND ps.deleted_at IS NULL
+        WHERE ws.status = ANY($3::text[])
+            AND ws.deleted_at IS NULL
             AND ws.tenant_id = $1::uuid
         GROUP BY ws.id, ws.station_name
         ORDER BY scheduled_tasks DESC
@@ -2007,6 +2113,7 @@ pub async fn get_bottleneck_analysis(
     )
     .bind(tenant_id)
     .bind(ProductionScheduleStatus::active_from())
+    .bind(STATION_USABLE_STATUSES)
     .fetch_all(&mut scope)
     .await;
 
@@ -2107,13 +2214,18 @@ pub async fn check_order_feasibility(
     )
     .await;
 
-    // 从结果中提取第一个
-    let data = result.data;
-    match data {
+    // 原实现只看 data：内层返回 400/500 时 data 为 None，被统一改写成
+    // 500「可行性检查失败」，权限不足、租户缺失这类真实原因全被抹掉。
+    // 这里按内层响应原样透传，只有「订单不在本租户或已删除」才转成 404。
+    if !result.success || result.code >= 400 {
+        let message = result.message.clone();
+        return ApiResponse::error(result.code, message.as_str());
+    }
+    match result.data {
         Some(mut results) if !results.is_empty() => {
             ApiResponse::success(results.remove(0), "可行性检查完成")
         }
-        _ => ApiResponse::server_error("可行性检查失败"),
+        _ => ApiResponse::error(404, "订单不存在或不属于当前租户"),
     }
 }
 
@@ -2418,6 +2530,112 @@ mod tests {
         let bd: BigDecimal = "1.25".parse().unwrap();
         assert_eq!(big_decimal_to_f64(Some(bd)), 1.25);
         assert_eq!(big_decimal_to_f64(None), 0.0);
+    }
+
+    // ---- 工位/设备可用状态口径 ----
+    fn ws(id: Uuid, status: &str) -> WorkStationInfo {
+        WorkStationInfo {
+            id,
+            name: format!("工位-{status}"),
+            capacity: 1,
+            status: status.to_string(),
+            equipment_id: None,
+            process_id: None,
+        }
+    }
+
+    #[test]
+    fn station_usable_covers_active_and_legacy_available() {
+        // available 是建表默认值与历史种子值：只认 active 会让这些工位整体从排程里消失，
+        // 表现为「没有可用的工位」500
+        assert!(station_is_usable("active"));
+        assert!(station_is_usable("available"));
+        assert!(station_is_usable("  active  "));
+        assert!(!station_is_usable("inactive"));
+        assert!(!station_is_usable(""));
+        assert!(!station_is_usable("maintenance"));
+        assert!(!STATION_USABLE_STATUSES.contains(&"inactive"));
+    }
+
+    #[test]
+    fn equipment_usable_rejects_maintenance_fault_scrapped() {
+        assert!(equipment_is_usable("idle"));
+        assert!(equipment_is_usable("running"));
+        // 建表默认值是 available（不在 EquipmentStatus 枚举内，属历史遗留）
+        assert!(equipment_is_usable("available"));
+        assert!(!equipment_is_usable("maintenance"));
+        assert!(!equipment_is_usable("fault"));
+        assert!(!equipment_is_usable("scrapped"));
+        // 回归：旧实现按 status == "normal" 判可用，而 normal 根本不是合法状态值，
+        // 导致任何订单的约束检查都判「设备不可用」
+        assert!(!equipment_is_usable("normal"));
+    }
+
+    // ---- 工位选择：不得时间倒流 ----
+    #[test]
+    fn earliest_start_never_goes_back_in_time() {
+        let now = Utc.with_ymd_and_hms(2026, 12, 29, 8, 0, 0).unwrap();
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        let stations = [ws(a, "active"), ws(b, "active")];
+        let refs: Vec<&WorkStationInfo> = stations.iter().collect();
+
+        // 两个工位都忙到未来：必须取较早的那个未来时刻，不能回落到 now
+        let mut timeline = HashMap::new();
+        timeline.insert(a, now + Duration::hours(5));
+        timeline.insert(b, now + Duration::hours(3));
+        let (picked, start) = earliest_start_not_before(
+            *refs.first().expect("refs 非空"),
+            &refs,
+            &timeline,
+            now,
+            now,
+        );
+        assert_eq!(picked.id, b);
+        assert_eq!(start, now + Duration::hours(3));
+        assert!(start >= now, "开始时间不能早于排程起点");
+    }
+
+    #[test]
+    fn earliest_start_respects_not_before() {
+        let now = Utc.with_ymd_and_hms(2026, 12, 29, 8, 0, 0).unwrap();
+        let a = Uuid::new_v4();
+        let stations = [ws(a, "active")];
+        let refs: Vec<&WorkStationInfo> = stations.iter().collect();
+
+        // 工位此刻空闲，但后向倒推要求不能早于 now+2h
+        let mut timeline = HashMap::new();
+        timeline.insert(a, now);
+        let (_, start) = earliest_start_not_before(
+            *refs.first().expect("refs 非空"),
+            &refs,
+            &timeline,
+            now,
+            now + Duration::hours(2),
+        );
+        assert_eq!(start, now + Duration::hours(2));
+    }
+
+    #[test]
+    fn earliest_start_prefers_idle_station() {
+        let now = Utc.with_ymd_and_hms(2026, 12, 29, 8, 0, 0).unwrap();
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        let stations = [ws(a, "active"), ws(b, "active")];
+        let refs: Vec<&WorkStationInfo> = stations.iter().collect();
+
+        let mut timeline = HashMap::new();
+        timeline.insert(a, now + Duration::hours(4));
+        timeline.insert(b, now);
+        let (picked, start) = earliest_start_not_before(
+            *refs.first().expect("refs 非空"),
+            &refs,
+            &timeline,
+            now,
+            now,
+        );
+        assert_eq!(picked.id, b);
+        assert_eq!(start, now);
     }
 }
 

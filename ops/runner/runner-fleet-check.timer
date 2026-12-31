@@ -1,0 +1,14 @@
+[Unit]
+Description=TOPEMS runner fleet check timer (every 30 min, read-only)
+
+[Timer]
+# 单轮实测 4–8 分钟（8 台串行 ssh）；30 分钟间隔留足余量，
+# 与 runner-health（5 分钟，只跑本机）错开，避免同时拉起 WSL 会话。
+OnBootSec=20min
+OnUnitActiveSec=30min
+AccuracySec=1min
+RandomizedDelaySec=120
+Unit=runner-fleet-check.service
+
+[Install]
+WantedBy=timers.target

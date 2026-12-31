@@ -147,7 +147,7 @@ fn voucher_generation_never_fabricates_source_amount() {
     for required in [
         "fallback_amount_ids",
         "拒绝按默认金额生成凭证",
-        ") -> Result<std::collections::HashMap<String, Option<Decimal>>, String> {",
+        ") -> Result<std::collections::HashMap<String, Option<Decimal>>, (u16, String)> {",
         "未知的 source_type",
     ] {
         assert!(

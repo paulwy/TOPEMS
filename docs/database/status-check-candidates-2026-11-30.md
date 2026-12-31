@@ -44,14 +44,13 @@
 | 10 | `wms.stock_take_items.quality_status` | `qualified`, `unqualified`, `pending` | 模块常量 | `svc/wms/src/modules/stock_take_item_quality_status.rs:11::StockTakeItemQualityStatus` | ✅ 20261202000017 |
 | 11 | `wms.stock_takes.approval_status` | `pending`, `approved`, `rejected` | 历史草案 | `docs/database/wms-stock-take-status-check-candidates-2026-11-22.sql` | ✅ 20261202000022 |
 
-## D 级 · 枚举已定值（2 列）
+## D 级 · 枚举已定值（1 列）
 
 这些列的值在 `*_status.rs` 的 `DB_VALUES` 里写死了，SQL 只是没写死。
 
 | # | 列 | 候选值集 | 证据类型 | 依据 | 确认 |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `hrm.salary_adjustments.approval_status` | `pending`, `approved`, `rejected` | 模块常量 | `svc/hrm/src/modules/salary_adjustment_status.rs::DB_VALUES` | ✅ 20261202000017 |
-| 2 | `lims.inspection_records.status` | `completed`, `needs_repair` | 模块常量 | `svc/mes/src/modules/equipment_inspection_record_status.rs::DB_VALUES` | ✅ 20261202000017 |
 
 ## S 级 · 继承 / 流转边 / 库内枚举（9 列）
 
