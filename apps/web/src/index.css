@@ -8,6 +8,7 @@
  *                                        -> theme/semantic-surfaces.css
  *                                        -> theme/interactions.css
  *                                        -> theme/animations.css（动画工具类唯一来源）
+ *                                        -> theme/utilities.css（排版工具类唯一来源）
  *
  * semantic-surfaces.css 必须在入口加载：它提供 --surface-* 等被全局组件引用的
  * 语义变量。这些变量原先只存在于 redesign-tokens.css，而后者只被懒加载组件
@@ -17,6 +18,7 @@
 @import './theme/semantic-surfaces.css';
 @import './theme/interactions.css';
 @import './theme/animations.css';
+@import './theme/utilities.css';
 
 /* ============================================================
    图表（recharts）暗色适配
