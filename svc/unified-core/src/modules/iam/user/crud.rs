@@ -266,6 +266,11 @@ struct CreateUserRequest {
 ///
 /// - 角色由迁移 `20261209230000_employee_default_member_role` 创建；若该迁移尚未在
 ///   当前库执行，`INSERT ... SELECT` 命中 0 行，不阻断建号（与离线/测试库兼容）。
+/// - **必须限定平台作用域**：`20261230142139` 拆掉全局 `UNIQUE (name)` 之后，租户可以
+///   自建名为 `employee` 的角色（保留名只有 admin / superadmin / tenant_admin），若这里
+///   只按 `name` 定位，`INSERT ... SELECT` 会同时命中「平台 employee + 本租户 employee」
+///   两行，把新用户静默绑到租户自建的同名角色上（UNIQUE(user_id, role_id) 不会拦）；
+///   因此与 `database/seeds/default_roles.sql` 使用同一谓词，只认平台作用域那一行。
 /// - `ON CONFLICT DO NOTHING` 保证重复绑定幂等；绑定失败（如缺表、约束错误）向上传播，
 ///   由调用方回滚整个建号事务，避免出现「有成员身份、无基础权限」的半成品。
 async fn bind_default_employee_role(
@@ -279,10 +284,14 @@ async fn bind_default_employee_role(
         FROM public.core_roles r
         WHERE r.name = 'employee'
           AND r.deleted_at IS NULL
+          AND COALESCE(r.tenant_id, $2::uuid) = $2::uuid
         ON CONFLICT (user_id, role_id) DO NOTHING
         "#,
     )
     .bind(user_id)
+    // 平台作用域租户（全零哨兵）用 shared-auth 的显式常量绑定，不写裸零 UUID 字面量
+    // ——零租户扫描门禁要求平台语料显式引用 PLATFORM_TENANT_ID 并注明理由。
+    .bind(topems_shared_auth::middleware::tenant_scope::PLATFORM_TENANT_ID)
     .execute(executor)
     .await?;
     Ok(())
