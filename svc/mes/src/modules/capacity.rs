@@ -7,6 +7,7 @@ use axum::{
     Json, Router,
 };
 use chrono::{DateTime, NaiveDate, Utc};
+use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use uuid::Uuid;
@@ -46,7 +47,8 @@ pub struct Capacity {
     pub capacity_date: Option<NaiveDate>,
     pub available_hours: Option<f64>,
     pub used_hours: Option<f64>,
-    pub utilization_rate: Option<f64>,
+    /// 列 `numeric(5,2)`、刻度 0–100；按 §2「列类型优先」以 `Decimal` 读、出网 JSON 字符串。
+    pub utilization_rate: Option<Decimal>,
     pub status: Option<String>,
     pub tenant_id: Option<Uuid>,
     pub created_at: Option<DateTime<Utc>>,
@@ -256,9 +258,30 @@ fn can_transition(from: &str, to: &str) -> bool {
     capacity_can_transition(from, to).is_ok()
 }
 
-fn calc_utilization(available: Option<f64>, used: Option<f64>) -> Option<f64> {
+/// 产能利用率（0–100 百分数，字段名带 `_rate` 的刻度）。
+///
+/// `mes.capacities.utilization_rate` 是 `numeric(5,2)`：按
+/// `money-type-convention.md` §2「列类型优先」必须在 `Decimal` 域算完并**以 `Decimal`
+/// 读回**，禁止 `::float8` / `row.get::<f64>` 过渡。入参工时仍是 `f64`（`numeric(10,2)`
+/// 的工时列不在契约强制范围内），在这里一次性转 `Decimal` 后相除，按
+/// `MidpointAwayFromZero` 舍入到 2 位对齐列精度。
+///
+/// 舍入口径必须与列一致：`numeric(5,2)` 落库时 PostgreSQL 是「半数远离零」，
+/// 而 `Decimal::round_dp()` 是银行家舍入（半数取偶）。62.505 前者落 62.51、
+/// 后者落 62.50，差 0.01 会让「接口返回值」与「库里的值」对不上，也违反
+/// `money-type-convention.md` 关于取整策略的口径（参见 #2259）。
+fn calc_utilization(available: Option<f64>, used: Option<f64>) -> Option<Decimal> {
     match (available, used) {
-        (Some(a), Some(u)) if a > 0.0 => Some((u / a) * 100.0),
+        (Some(a), Some(u)) if a > 0.0 => {
+            let used_dec = Decimal::from_f64_retain(u)?;
+            let available_dec = Decimal::from_f64_retain(a)?;
+            Some(
+                used_dec
+                    .checked_div(available_dec)?
+                    .checked_mul(Decimal::from(100i32))?
+                    .round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero),
+            )
+        }
         _ => None,
     }
 }
@@ -408,6 +431,7 @@ pub async fn list_capacities(
         }
     };
 
+<<<<<<< HEAD
     let result = sqlx::query_as::<_, Capacity>(SQL_LIST)
         .bind(tenant_id)
         .bind(&search_pattern)
@@ -418,6 +442,31 @@ pub async fn list_capacities(
         .bind(offset)
         .fetch_all(&mut scope)
         .await;
+=======
+    let result = sqlx::query_as::<_, Capacity>(
+        r#"
+        SELECT id, work_center_id, work_center_name, capacity_date,
+               available_hours::float8, used_hours::float8, utilization_rate,
+               status, tenant_id, created_at::timestamptz, updated_at::timestamptz
+        FROM mes.capacities
+        WHERE tenant_id = $1
+          AND status IN ('available','allocated','consumed','maintenance','released')
+          AND ($2::text IS NULL OR work_center_name ILIKE $2)
+          AND ($3::text IS NULL OR status = $3)
+          AND ($4::uuid IS NULL OR work_center_id = $4)
+        ORDER BY capacity_date DESC, created_at DESC
+        LIMIT $5 OFFSET $6
+        "#,
+    )
+    .bind(tenant_id)
+    .bind(&search_pattern)
+    .bind(&status_filter)
+    .bind(wc_filter)
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(&mut scope)
+    .await;
+>>>>>>> origin/mainT
 
     match result {
         Ok(capacities) => {
@@ -506,7 +555,25 @@ pub async fn get_capacity(
         }
     };
 
+<<<<<<< HEAD
     match load_existing(&mut scope, id, tenant_id).await {
+=======
+    let result = sqlx::query_as::<_, Capacity>(
+        r#"
+        SELECT id, work_center_id, work_center_name, capacity_date,
+               available_hours::float8, used_hours::float8, utilization_rate,
+               status, tenant_id, created_at::timestamptz, updated_at::timestamptz
+        FROM mes.capacities
+        WHERE id = $1 AND status IN ('available','allocated','consumed','maintenance','released') AND tenant_id = $2
+        "#,
+    )
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match result {
+>>>>>>> origin/mainT
         Ok(Some(cap)) => ApiResponse::success(cap, "获取产能详情成功"),
         Ok(None) => ApiResponse::not_found("产能记录不存在"),
         Err(e) => {
@@ -598,6 +665,7 @@ pub async fn create_capacity(
         }
     };
 
+<<<<<<< HEAD
     let result = sqlx::query_as::<_, Capacity>(SQL_INSERT)
         .bind(id)
         .bind(req.work_center_id)
@@ -612,6 +680,32 @@ pub async fn create_capacity(
         .bind(now)
         .fetch_one(&mut scope)
         .await;
+=======
+    let result = sqlx::query_as::<_, Capacity>(
+        r#"
+        INSERT INTO mes.capacities
+            (id, work_center_id, work_center_name, capacity_date, available_hours,
+             used_hours, utilization_rate, status, tenant_id, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        RETURNING id, work_center_id, work_center_name, capacity_date,
+                  available_hours::float8, used_hours::float8, utilization_rate,
+                  status, tenant_id, created_at::timestamptz, updated_at::timestamptz
+        "#,
+    )
+    .bind(id)
+    .bind(req.work_center_id)
+    .bind(&work_center_name)
+    .bind(req.capacity_date)
+    .bind(req.available_hours)
+    .bind(Some(used_hours))
+    .bind(utilization_rate)
+    .bind(&status)
+    .bind(tenant_id)
+    .bind(now)
+    .bind(now)
+    .fetch_one(&mut scope)
+    .await;
+>>>>>>> origin/mainT
 
     match result {
         Ok(cap) => {
@@ -704,6 +798,7 @@ pub async fn update_capacity(
     let utilization_rate = calc_utilization(available_hours, used_hours);
     let now = Utc::now();
 
+<<<<<<< HEAD
     let result = sqlx::query_as::<_, Capacity>(SQL_UPDATE)
         .bind(&work_center_name)
         .bind(capacity_date)
@@ -715,6 +810,31 @@ pub async fn update_capacity(
         .bind(tenant_id)
         .fetch_optional(&mut scope)
         .await;
+=======
+    let result = sqlx::query_as::<_, Capacity>(
+        r#"
+        UPDATE mes.capacities SET
+            work_center_name = $1, capacity_date = $2, available_hours = $3,
+            used_hours = $4, utilization_rate = $5, status = $6, updated_at = $7
+        WHERE id = $8 AND tenant_id = $9
+          AND status IN ('available','allocated','consumed','maintenance','released')
+        RETURNING id, work_center_id, work_center_name, capacity_date,
+                  available_hours::float8, used_hours::float8, utilization_rate,
+                  status, tenant_id, created_at::timestamptz, updated_at::timestamptz
+        "#,
+    )
+    .bind(&work_center_name)
+    .bind(capacity_date)
+    .bind(available_hours)
+    .bind(used_hours)
+    .bind(utilization_rate)
+    .bind(Option::<String>::None)
+    .bind(now)
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_one(&mut scope)
+    .await;
+>>>>>>> origin/mainT
 
     match result {
         Ok(Some(cap)) => {
@@ -865,6 +985,7 @@ pub async fn allocate_capacity(
     let utilization_rate = calc_utilization(Some(available), Some(new_used));
     let now = Utc::now();
 
+<<<<<<< HEAD
     let result = sqlx::query_as::<_, Capacity>(SQL_ALLOCATE)
         .bind(Some(new_used))
         .bind(utilization_rate)
@@ -874,6 +995,25 @@ pub async fn allocate_capacity(
         .bind(tenant_id)
         .fetch_optional(&mut scope)
         .await;
+=======
+    let result = sqlx::query_as::<_, Capacity>(
+        r#"
+        UPDATE mes.capacities SET
+            used_hours = $1, utilization_rate = $2, status = 'allocated', updated_at = $3
+        WHERE id = $4 AND status = 'available' AND tenant_id = $5
+        RETURNING id, work_center_id, work_center_name, capacity_date,
+                  available_hours::float8, used_hours::float8, utilization_rate,
+                  status, tenant_id, created_at::timestamptz, updated_at::timestamptz
+        "#,
+    )
+    .bind(Some(new_used))
+    .bind(utilization_rate)
+    .bind(now)
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+>>>>>>> origin/mainT
 
     match result {
         Ok(Some(cap)) => {
@@ -955,6 +1095,7 @@ pub async fn release_capacity(
     let utilization_rate = calc_utilization(Some(available), Some(new_used));
     let now = Utc::now();
 
+<<<<<<< HEAD
     let result = sqlx::query_as::<_, Capacity>(SQL_RELEASE)
         .bind(Some(new_used))
         .bind(utilization_rate)
@@ -964,6 +1105,25 @@ pub async fn release_capacity(
         .bind(tenant_id)
         .fetch_optional(&mut scope)
         .await;
+=======
+    let result = sqlx::query_as::<_, Capacity>(
+        r#"
+        UPDATE mes.capacities SET
+            used_hours = $1, utilization_rate = $2, status = 'released', updated_at = $3
+        WHERE id = $4 AND status = 'allocated' AND tenant_id = $5
+        RETURNING id, work_center_id, work_center_name, capacity_date,
+                  available_hours::float8, used_hours::float8, utilization_rate,
+                  status, tenant_id, created_at::timestamptz, updated_at::timestamptz
+        "#,
+    )
+    .bind(Some(new_used))
+    .bind(utilization_rate)
+    .bind(now)
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+>>>>>>> origin/mainT
 
     match result {
         Ok(Some(cap)) => {
@@ -1045,6 +1205,7 @@ pub async fn maintenance_capacity(
     }
 
     let now = Utc::now();
+<<<<<<< HEAD
     let result = sqlx::query_as::<_, Capacity>(SQL_MAINTENANCE)
         .bind(target_status)
         .bind(now)
@@ -1053,6 +1214,24 @@ pub async fn maintenance_capacity(
         .bind(tenant_id)
         .fetch_optional(&mut scope)
         .await;
+=======
+    let result = sqlx::query_as::<_, Capacity>(
+        r#"
+        UPDATE mes.capacities SET status = $1, updated_at = $2
+        WHERE id = $3 AND status = ANY($5::text[]) AND tenant_id = $4
+        RETURNING id, work_center_id, work_center_name, capacity_date,
+                  available_hours::float8, used_hours::float8, utilization_rate,
+                  status, tenant_id, created_at::timestamptz, updated_at::timestamptz
+        "#,
+    )
+    .bind(target_status)
+    .bind(now)
+    .bind(id)
+    .bind(tenant_id)
+    .bind(allowed_from)
+    .fetch_optional(&mut scope)
+    .await;
+>>>>>>> origin/mainT
 
     match result {
         Ok(Some(cap)) => {
@@ -1158,11 +1337,22 @@ mod tests {
 
     #[test]
     fn test_calc_utilization() {
-        assert_eq!(calc_utilization(Some(100.0), Some(50.0)), Some(50.0));
-        assert_eq!(calc_utilization(Some(100.0), Some(0.0)), Some(0.0));
+        assert_eq!(
+            calc_utilization(Some(100.0), Some(50.0)),
+            Some(Decimal::from(50))
+        );
+        assert_eq!(
+            calc_utilization(Some(100.0), Some(0.0)),
+            Some(Decimal::ZERO)
+        );
         assert_eq!(calc_utilization(Some(0.0), Some(50.0)), None);
         assert_eq!(calc_utilization(None, Some(50.0)), None);
         assert_eq!(calc_utilization(Some(100.0), None), None);
+        // 3 小时 / 8 小时 = 37.5%，列精度 numeric(5,2) ⇒ 保留两位
+        assert_eq!(
+            calc_utilization(Some(8.0), Some(3.0)),
+            Some(Decimal::new(3750, 2))
+        );
     }
 
     #[test]
@@ -1192,12 +1382,31 @@ mod tests {
         assert!(hours_error("可用工时", None).is_none());
     }
 
+<<<<<<< HEAD
     #[test]
     fn trim_to_opt_normalizes_blank() {
         assert_eq!(trim_to_opt(Some("  a  ")), Some("a".to_string()));
         assert_eq!(trim_to_opt(Some("   ")), None);
         assert_eq!(trim_to_opt(None), None);
     }
+=======
+    let now = Utc::now();
+    let result = sqlx::query_as::<_, Capacity>(
+        r#"
+        UPDATE mes.capacities SET
+            status = 'allocated', updated_at = $1
+        WHERE id = $2 AND status = 'available' AND tenant_id = $3
+        RETURNING id, work_center_id, work_center_name, capacity_date,
+                  available_hours::float8, used_hours::float8, utilization_rate,
+                  status, tenant_id, created_at::timestamptz, updated_at::timestamptz
+        "#,
+    )
+    .bind(now)
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+>>>>>>> origin/mainT
 
     #[test]
     fn status_values_match_enum() {

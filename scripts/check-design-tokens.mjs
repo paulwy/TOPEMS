@@ -114,7 +114,7 @@ const patterns = [
   },
   {
     id: 'legacy-line-height-var',
-    description: 'CSS 里比例行高只认 --leading-*，--line-height-{tight,normal,relaxed,reading} 是 TS 口径',
+    description: 'CSS 里比例行高只认 --leading-*，--line-height-{none,tight,snug,normal,relaxed,compact,reading} 是 TS 口径',
     // 第 40 轮：两套令牌同名不同值（--leading-tight 1.2 vs --line-height-tight 1.25、
     // relaxed 1.65 vs 1.75）。值暂未合并（会改观感），但使用面先收口：CSS 里比例行高只用
     // --leading-*；--line-height-xs..3xl 是尺寸型 rem 档，允许。
@@ -123,9 +123,11 @@ const patterns = [
     // 第 41 轮：CSS 语义层把 --leading-* 改成别名转发（`--leading-tight: var(--line-height-tight)`），
     // 那是**定义**、不是使用处，必须放行；在 `line-height:` 里直接写 var(--line-height-tight) 仍判红。
     // 第 44 轮：新增 reading 档（长文 1.8），别名与使用面同步纳入。
+    // 第 46 轮：补 compact 档，并把「别名定义放行」与「使用处判红」的枚举收成同一个七档集合 ——
+    // 此前 none / snug 只在 allowLineRegex 里、不在 regex 里，两侧枚举不一致，是第 41 轮补档时漏的。
     allowLineRegex:
-      /--leading-(?:none|tight|snug|normal|relaxed|reading)\s*:\s*var\(--line-height-(?:none|tight|snug|normal|relaxed|reading)\)\s*;/,
-    regex: /var\(--line-height-(?:tight|normal|relaxed|reading)\)/g,
+      /--leading-(?:none|tight|snug|normal|relaxed|compact|reading)\s*:\s*var\(--line-height-(?:none|tight|snug|normal|relaxed|compact|reading)\)\s*;/,
+    regex: /var\(--line-height-(?:none|tight|snug|normal|relaxed|compact|reading)\)/g,
   },
   {
     id: 'line-height-literal',
@@ -135,7 +137,33 @@ const patterns = [
     // （必须走 LINE_HEIGHT.* 或 var(--leading-*)）；刻度外的 4 处登记在 LINE_HEIGHT_LITERAL_ALLOW。
     // 只认声明本身 —— `--line-height-reading: 1.8`（生成层定义）前面是 `-`，负向断言排除；
     // `lineHeight: LINE_HEIGHT.relaxed` 不含数字，自然不命中。
-    regex: /(?<![\w-])line-height\s*:\s*[\d.]+|lineHeight\s*:\s*['"]?[\d.]+['"]?/g,
+    // 第 46 轮：数字后紧跟 px 的交给 line-height-absolute，这里不再重复报同一处。
+    regex: /(?<![\w-])line-height\s*:\s*[\d.]+|lineHeight\s*:\s*['"]?[\d.]+(?![\d.]|px)['"]?/g,
+  },
+  {
+    id: 'line-height-absolute',
+    description: '行高写成绝对 px 或模板字符串：松紧走比例令牌，撑高用 height / stretch（第 46 轮）',
+    // 第 46 轮：`line-height: 1.6px` 这类单位错 unitless-px 已经抓了，但另两种写法一直没人管：
+    //   1) `lineHeight: '32px'` / `line-height: 32px` —— 把间距或尺寸当行高用。px 行高不随字号
+    //      缩放，和比例档并存会让「同一视觉高度」有两套来源；
+    //   2) ``lineHeight: `${designTokens.spacing.xl}px` `` —— 模板字符串，静态扫描连数字都看不出，
+    //      已经绕过了 line-height-literal 的数字匹配（第 45 轮留下的那个缺口）。
+    // 需要「撑到固定高度」时用 height / minHeight / alignSelf: 'stretch' 表达，行高只表达松紧。
+    regex: /(?<![\w-])line-height\s*:\s*[\d.]+px\b|lineHeight\s*:\s*[`'"][^,}\n]*px\b|lineHeight\s*:\s*`/g,
+  },
+  {
+    id: 'manual-line-clamp',
+    description: '业务侧手写多行截断：改用 lineClampSx / lineClampStyle 配方（第 47 轮）',
+    // 第 47 轮：多行截断要 `display: '-webkit-box'` + `WebkitLineClamp` + `WebkitBoxOrient` +
+    // `overflow: hidden` + 行高 五个属性同时成立才生效，漏一个只是「不截断」，页面不报错，
+    // 靠肉眼很难发现。第 43 轮已把同批 12 处收进 `lineClampSx`，第 47 轮补齐剩下 15 处；
+    // 这条规则防的是「以后又在业务组件里手写一遍」。
+    // 配方内部写的是 `WebkitLineClamp: lines`（变量），不含数字、自然放行 ——
+    // 所以这一条**不能**靠 allowedFiles 豁免（那是全局 Set，会连其它规则一起放开）。
+    // 只管 TS/TSX：CSS 侧由入口 `theme/utilities.css` 的 `.line-clamp-N` 工具类提供（第 48 轮），
+    // 「`-webkit-line-clamp` 只出现在那里 / 五属性齐全 / 引用必有定义」由
+    // `__tests__/lineClampLayer.test.ts` 守，不在本规则内判红。
+    regex: /WebkitLineClamp\s*:\s*\d+/g,
   },
 ];
 
@@ -397,8 +425,21 @@ if (argv.includes('--selftest')) {
     write('apps/web/src/pages/inline-lh-bad.tsx', 'const s = { lineHeight: 1.4 };\n');
     write('apps/web/src/pages/inline-lh-ok.tsx', 'const s = { lineHeight: LINE_HEIGHT.relaxed };\n');
     write('apps/web/src/pages/css-lh-bad.css', '.a { line-height: 1.5; }\n');
+    // 第 46 轮：px 行高与模板字符串行高都要判红；撑高改用 height 的写法放过
+    write('apps/web/src/pages/abs-lh-bad.tsx', "const s = { lineHeight: '32px' };\n");
+    write('apps/web/src/pages/tpl-lh-bad.tsx', 'const s = { lineHeight: `${spacing.xl}px` };\n');
+    write('apps/web/src/pages/abs-lh-ok.tsx', 'const s = { lineHeight: LINE_HEIGHT.none, height: 32 };\n');
     write('apps/web/src/pages/css-lh-ok.css', '.a { line-height: var(--leading-normal); }\n');
     write('apps/web/src/pages/comment.tsx', '/* color: #abcdef; p: "9px" */\nconst x = 1;\n');
+    // 第 47 轮：手写多行截断判红；配方调用（含变量形式的行数）放过
+    write(
+      'apps/web/src/pages/clamp-bad.tsx',
+      'const s = { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" };\n'
+    );
+    // CSS Modules 内的原生截断声明不在本规则范围（TS 配方喂不进去），必须放过
+    write('apps/web/src/pages/clamp-css-ok.css', '.a { display: -webkit-box; -webkit-line-clamp: 3; }\n');
+    write('apps/web/src/pages/clamp-ok.tsx', 'const s = { ...lineClampSx(2), color: "text.secondary" };\n');
+    write('apps/web/src/pages/clamp-ok2.tsx', 'const base = (lines) => ({ WebkitLineClamp: lines });\n');
     write('apps/web/src/theme/tokens.ts', 'export const primary = "#0f62fe";\n');
     write(
       'apps/web/src/pages/canvas.tsx',
@@ -435,6 +476,10 @@ if (argv.includes('--selftest')) {
     if (!byFile('css-lh-bad.css').length) bad.push('CSS 纯数字行高 1.5 未命中');
     if (byFile('css-lh-ok.css').length)
       bad.push(`CSS 令牌化行高被误报：${byFile('css-lh-ok.css')[0].sample}`);
+    if (!byFile('abs-lh-bad.tsx').length) bad.push('业务里 px 行高 32px 未命中');
+    if (!byFile('tpl-lh-bad.tsx').length) bad.push('模板字符串行高未命中');
+    if (byFile('abs-lh-ok.tsx').length)
+      bad.push(`LINE_HEIGHT 常量 + height 撑高被误报：${byFile('abs-lh-ok.tsx')[0].sample}`);
     if (byFile('css-ok.css').length)
       bad.push(`刻度外/已令牌化字号误报：${byFile('css-ok.css')[0].sample}`);
     if (byFile('sx-ok.tsx').length)
@@ -444,6 +489,14 @@ if (argv.includes('--selftest')) {
       bad.push('allowedFiles 里的 token 定义源被误报');
     if (byFile('canvas.tsx').length)
       bad.push(`canvas 上下文颜色被误报：${byFile('canvas.tsx')[0].sample}`);
+    if (!grouped['manual-line-clamp']) bad.push('手写 -webkit-box 截断未命中');
+    if (!byFile('clamp-bad.tsx').length) bad.push('TSX 里手写 WebkitLineClamp 数字未命中');
+    if (byFile('clamp-css-ok.css').length)
+      bad.push(`CSS Modules 原生截断声明被误报：${byFile('clamp-css-ok.css')[0].sample}`);
+    if (byFile('clamp-ok.tsx').length)
+      bad.push(`lineClampSx 配方调用被误报：${byFile('clamp-ok.tsx')[0].sample}`);
+    if (byFile('clamp-ok2.tsx').length)
+      bad.push(`配方内部变量行数被误报：${byFile('clamp-ok2.tsx')[0].sample}`);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -452,7 +505,7 @@ if (argv.includes('--selftest')) {
     for (const b of bad) console.error(`  - ${b}`);
     process.exit(1);
   }
-  console.log('[Gate DESIGN-TOKENS] SELFTEST PASS：硬编码与刻度内字号/行高命中 / var 兜底·注释·定义源·canvas·刻度外字号·sx fontSize·常量行高·令牌化行高 放过');
+  console.log('[Gate DESIGN-TOKENS] SELFTEST PASS：硬编码与刻度内字号/行高命中 / var 兜底·注释·定义源·canvas·刻度外字号·sx fontSize·常量行高·令牌化行高·截断配方 放过');
   process.exit(0);
 }
 

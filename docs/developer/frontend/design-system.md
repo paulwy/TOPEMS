@@ -703,6 +703,7 @@ Monaco, Consolas, monospace`，与 `redesign-tokens.css` 存量值一致），�
 --leading-normal: var(--line-height-normal);
 --leading-relaxed: var(--line-height-relaxed);
 --leading-reading: var(--line-height-reading);
+--leading-compact: var(--line-height-compact);
 ```
 
 | 名字 | 比例（`--leading-*` ≡ `--line-height-*`） | 典型用途 |
@@ -713,6 +714,7 @@ Monaco, Consolas, monospace`，与 `redesign-tokens.css` 存量值一致），�
 | normal | 1.5 | 正文默认 |
 | relaxed | 1.65 | 长段说明、卡片描述 |
 | reading | 1.8 | 长文阅读区（`pre-wrap` 的通知详情、AI 文档分析、插件介绍、Markdown 预览） |
+| compact | 1.4 | 正文多行截断与单行附注（与下方 `subheading` 同值、不同语义；第 46 轮补入） |
 
 尺寸型 `--line-height-xs / sm / base / lg / xl / 2xl / 3xl`（1 / 1.25 / 1.5 / 1.75 / 1.75 / 2 / 2.25 **rem**）
 是**绝对行高**，与上面的比例档用途不同，不受影响。
@@ -740,11 +742,11 @@ Monaco, Consolas, monospace`，与 `redesign-tokens.css` 存量值一致），�
 
 | 常量键 | 值 | 用在哪 |
 | --- | --- | --- |
-| `none` / `tight` / `snug` / `normal` / `relaxed` / `reading` | 1 / 1.2 / 1.35 / 1.5 / 1.65 / 1.8 | `typography.lineHeight` 六档（→ `--line-height-*`）；`h1` 用 `tight`，`h5..overline` 用 `normal` |
+| `none` / `tight` / `snug` / `normal` / `relaxed` / `reading` | 1 / 1.2 / 1.35 / 1.5 / 1.65 / 1.8 | `typography.lineHeight` 七档（→ `--line-height-*`）；`h1` 用 `tight`，`h5..overline` 用 `normal` |
 | `heading` | 1.3 | `h2` |
 | `subheading` | 1.4 | `h3` / `h4` |
-| `compact` | 1.4 | 正文多行截断（`lineClampSx`）与单行附注 —— 与 `subheading` 同值，但语义是正文 |
-| `reading` | 1.8 | 长文阅读区（`pre-wrap`）—— 已进 `typography.lineHeight` 六档之一，另有 `--line-height-reading` / `--leading-reading` |
+| `compact` | 1.4 | 正文多行截断（`lineClampSx`）与单行附注 —— 与 `subheading` 同值，但语义是正文；第 46 轮起也是 `typography.lineHeight` 七档之一，有 `--line-height-compact` / `--leading-compact` |
+| `reading` | 1.8 | 长文阅读区（`pre-wrap`）—— 已进 `typography.lineHeight` 七档之一，另有 `--line-height-reading` / `--leading-reading` |
 
 `heading` / `subheading` 单列、不塞进五档：它们回答的是「标题比同级正文紧多少」，而五档回答的是
 「这块文本要多松」，混进比例档会污染 `--leading-*` 的语义。门禁 `numeric-line-height-in-tokens` 只盯
@@ -789,6 +791,145 @@ FMEA / 问题 / 审计计划详情页，需在这些页面实测复核。至此�
 5. **注入自证两组**：临时插一处 `lineHeight: 1.5` → 偏差 1 判红，删掉即 PASS；把清单里的 `1.1` 改成
    `1.15` → 同时报 `line-height-literal` 1 条 + `line-height-literal-allow-unused` 1 条（双向校验生效），
    还原即 PASS，`git status` 无残留。
+
+**第 46 轮（绝对行高收口 + compact 补档）**：第 44 轮末句点出的「一处 `32px` 单位错」是
+`ReportBuilder` 里两个「全选 / 取消全选」按钮之间的竖线分隔符：
+
+```tsx
+// ❌ 第 46 轮之前：拿 spacing 当行高，还是模板字符串 —— line-height-literal 连数字都匹配不到
+<Typography sx={{ color: 'grey.400', lineHeight: `${designTokens.spacing.xl}px` }}>|</Typography>
+```
+
+本轮做两件事，均零观感：
+
+1. **分隔符改写**：竖线要的是「跟两侧按钮一样高、自己居中」，这该由布局表达、不该由行高表达 ——
+   父容器 `display:flex` 默认 `alignItems: stretch`，所以改成 `alignSelf: 'stretch'` +
+   `display:'flex'` + `alignItems:'center'` + `lineHeight: LINE_HEIGHT.none`。原来 32px 行盒会让
+   `|` 在 32px 内居中、而元素被 stretch 到按钮高度（MUI `small` 约 30.75px），超出部分溢出；
+   改完是在按钮高度内居中，`|` 的字形高度不变、位置偏差 < 1px。
+2. **新门禁 `line-height-absolute`**：`lineHeight: '32px'`、`line-height: 32px`、
+   `` lineHeight: `${...}px` `` 三种写法一律判红。前两种 unitless-px 只覆盖 CSS 侧、`32px` 这种字符串
+   在 TS 里一直无主；第三种是模板字符串，**`line-height-literal` 的数字正则天生抓不到**，正是这次漏掉的
+   形态。判据仍是「行高只表达松紧，撑高用 `height` / `minHeight` / `alignSelf: 'stretch'`」。
+   同时给 `line-height-literal` 的数字后加 `(?![\d.]|px)`，让带 px 的写法只由新规则报一条、不重复。
+
+顺带把 TS 与 CSS 的档位表对齐：`compact`（1.4）此前只是 `LINE_HEIGHT` 常量，生成层没有
+`--line-height-compact`，CSS 侧 `--leading-*` 因此少一档、与 TS 不对称。本轮把它加进
+`typography.lineHeight`（→ 重跑生成器，`generated-tokens.css` **+1 行**、无其它 diff）并补
+`--leading-compact` 别名转发。当前 CSS 侧 0 处使用 —— 补的是契约，不是需求：将来正文截断要行距时
+有 `var(--leading-compact)` 可用，不必写 `1.4`、也不必借 `--leading-snug`（1.35，语义是标题）。
+
+验证：`--gate` 偏差 0（2802 文件）· `--selftest` PASS（新增 px / 模板字符串命中、`LINE_HEIGHT` 常量 +
+`height` 放过三组 fixture）· 注入自证四组（模板字符串 → 1、px → 1、合法写法 → 0、清单 `1.1`→`1.15`
+→ 2 条双向报错，还原后 0 且 `git status` 只余本轮 6 个文件）· `semanticSurfacesStatusTokens` 档位遍历
+扩到七档 · eslint 0 error / 92 warning · tsc rc=0 · vitest 4 分片 204+204+203+203 = 814 文件全过。
+
+**第 47 轮（多行截断的最后一公里 + 防回流门禁）**：第 43 轮把 12 处 `-webkit-box` 截断收进 `lineClampSx`
+时留了尾巴 —— 剩下 **15 处**同款手写还散在 15 个文件里，且其中一处（`ModuleCard` 的卡片描述）显式取
+`lineHeight: 1.5`，而当时的配方把行高写死成 `compact`，用上去会把卡片压扁。于是这一轮不是「再多改几处」，
+而是先补配方的两个缺口、再把剩下的都收进去：
+
+```ts
+// sharedSx.ts（第 47 轮）
+const lineClampBase = (lines: number, lineHeight = LINE_HEIGHT.compact) => ({ /* 五属性 */ });
+export const lineClampSx    = (lines: number, lineHeight?: number): SxProps<Theme> => lineClampBase(lines, lineHeight);
+export const lineClampStyle = (lines: number, lineHeight?: number): CSSProperties  => lineClampBase(lines, lineHeight);
+```
+
+1. **两个缺口**：`lineHeight` 变可选第二参（默认仍 `compact`，不为统一而改 `ModuleCard` 的 1.5）；
+   新增 `lineClampStyle` —— `NotificationItem` / `ProjectTemplateCard` 两处是原生 `<p style={...}>`，
+   `sx` 走不进去。两个入口共用同一份 `lineClampBase`，测试用 `toEqual` 逐项比对，防「sx 版改了 style 版漏改」。
+2. **15 处改成配方调用**（15 文件、各 1 处），顺手统一剔除 `textOverflow: 'ellipsis'` —— 它对
+   `-webkit-box` 无效，写在里面只是个不起作用的安慰剂，留着会让人以为截断失败是它没生效。
+3. **新门禁 `manual-line-clamp`**：业务侧再写 `WebkitLineClamp: <数字>` 判红。配方内部写的是
+   `WebkitLineClamp: lines`（变量），不含数字、自然放行 —— 所以这条**不能**走 `allowedFiles`：
+   那是个全局 `Set`，加进去会连其它所有规则一起放开 `sharedSx.ts`。只管 TS/TSX：CSS Modules 里的
+   `-webkit-line-clamp` 是浏览器原生声明、TS 配方喂不进去，那一面只能要求「五属性写全」。
+
+**观感影响（本轮有意接受）**：15 处里 14 处原本没有显式行高，改后统一落到 `compact` 1.4。
+按原变体分三类：`caption`（MUI 默认 1.66）7 处明显变紧 −0.26，12px 下约 3.1px/行；
+`body2`（1.43）6 处几乎不动（−0.03）；原生 `<p>` 继承 1.5 的 2 处变紧 0.1，14px 下 1.4px/行。
+`lineClampSx` 的定位就是「两行截断固定行距」，第 43 轮已经把同批 12 处按这个口径定过。
+
+**CSS 侧同族对齐**：`NotificationCenter.module.css` 的 `.il15`（通知列表的描述块）原本
+`line-height: var(--leading-normal)`（1.5），而本轮 `NotificationItem.tsx` 里同类描述已经是 1.4 ——
+同一个列表不能一段 1.5、一段 1.4，因此改成 `var(--leading-compact)`。这正是第 46 轮补
+`--leading-compact` 别名时说的「补的是契约」第一次被真实用上。
+
+验证：`--gate` 偏差 0（2802 文件）· `--selftest` PASS（新增手写 `WebkitLineClamp` 命中、
+配方调用放过、CSS 原生声明放过、变量行数放过四组 fixture）· 门禁首次全仓跑就抓到一处漏网的
+`-webkit-line-clamp`（即上面那处 CSS，已对齐）· eslint 0 error / 92 warning（与基线同数）·
+tsc rc=0 · vitest 4 分片 814 文件全过 + `sharedSxRecipes` 新增 2 条断言（7 tests）。
+
+**第 48 轮（CSS 侧截断工具类：把最后一处「靠肉眼」的地方交给类）**：第 47 轮末句留了半句话 ——
+CSS Modules 里的 `-webkit-line-clamp` 因为「TS 配方喂不进去」只被判据要求五属性写全，没有来源约束。
+`NotificationCenter.module.css` 的 `.il15` 是全仓最后一处手写，本轮给它一个 CSS 侧等价物：
+
+```css
+/* theme/utilities.css（入口层，唯一来源） */
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: var(--leading-compact);
+}
+```
+
+```tsx
+// 用法与 animate-* 同一套：全局类名拼在 CSS Modules 类名后面
+<p className={`${css.il15} line-clamp-2`}>
+```
+
+三个取舍：
+
+1. **不用 `composes: line-clamp-2 from '../theme/utilities.css'`**。全仓 `composes` 用法为 **0**，
+   引入它是新范式；而 `composes ... from` 会把目标文件当 CSS Module 解析、类名参与 hash，
+   与「全局工具类要在产物里保持原名」这件事直接冲突。`className` 拼接与第 33 轮定的
+   `animate-*` 用法完全一致，零新概念。
+2. **只立 `.line-clamp-2`，不预置 1 / 3 / 4**。当前 CSS 侧唯一的真实使用点是通知列表描述；
+   TS 侧那处 3 行截断（`SupplierRiskProfileDialog` 的 `lineClampSx(3)`）本来就在 TSX 里走配方，
+   不需要 CSS 类。第 46 轮批过「补的是契约不是需求」，这里不重复那个错。
+3. **行高写 `var(--leading-compact)` 而不是数字**，与 TS 配方默认档同源 —— 第 46 轮补这个别名时
+   说「补的是契约」，第 47 轮第一次在 CSS 侧用上，这轮第二次。
+
+**守卫用测试而不是改扫描器**：新增 `__tests__/lineClampLayer.test.ts`（4 条判据），与第 33 轮
+`animationLayer.test.ts` 守动画层同一模式。没往 `check-design-tokens.mjs` 里加 CSS 分支，是因为
+那要先给 pattern 增加「按规则生效的 allowFiles」这类框架能力 —— 为一个只有 1 处的场景扩框架不划算。
+
+| 判据 | 抓什么 |
+| --- | --- |
+| `-webkit-line-clamp` 只出现在 `theme/utilities.css` | 别处再手写（含懒加载样式表） |
+| 每个 `.line-clamp-N` 五属性齐全 + 行高 `--leading-compact` | 少写一条就只是「不截断」 |
+| TSX / CSS 引用的 `line-clamp-N` 必须有定义 | 写了类名却没立档 |
+| 档位清单恰为 `['2']` | 预置空档位（会导致「补齐」错觉） |
+| `utilities.css` 由入口 `index.css` **主动**引入 | 少一次 `@import` 类名全部失效、截断静默退回 |
+
+**注入自证（四组，全部判红后还原）**
+
+| 注入 | 实测 |
+| --- | --- |
+| 从 `.line-clamp-2` 删掉 `overflow: hidden` | 五属性断言红（1 failed / 3 passed） |
+| 往 `index.css` 塞 `.x { -webkit-line-clamp: 2; }` | 唯一性断言红 |
+| TSX 里把 `line-clamp-2` 改成未定义的 `line-clamp-4` | 引用断言红 |
+| 把 `index.css` 的 `@import './theme/utilities.css'` 注释掉 | **首次没红** → 修判据后红 |
+
+第四组第一次跑是绿的，暴露的是判据本身的缺陷：`index.css` 用纯字符串匹配 `@import`，
+被 `/* @import ... */` 注释掉的写法照样命中 —— 等于「注释掉引入」这个最容易发生的退化
+测不出来。修法是先剥块注释再匹配。**守卫第一次上阵就被自己的注入自证打回一次**，
+这条比它原本要抓的东西更值得记。
+
+还原后 5 passed，`git status` 只余本轮改动。
+
+**构建自证**：`npx vite build` 通过（10.01s），产物 `dist/assets/src-*.css` 里
+`.line-clamp-2{-webkit-line-clamp:2;line-height:var(--leading-compact);-webkit-box-orient:vertical;display:-webkit-box;overflow:hidden}`
+—— 类名**未被 hash**、五属性完整；全仓产物里 `webkit-line-clamp` 的计数只剩这 1 处，
+`NotificationCenter` 所在 chunk 为 0（截断确实搬到了入口层）。
+
+验证：`--gate` 偏差 0（2803 文件，新增 1 个 CSS）· `--selftest` PASS；css-vars 死引用 0 /
+定义层错配 0；token-layers 14 ≤ 22；dev-only OK；i18n 7-in-1 + 命名空间 + 逐键 PASS；
+`gate-selftest-coverage` 76/76 + 85/85 + 24/24 + 7/7；eslint 0 error / 92 warning；tsc rc=0；
+vitest 4 分片全绿 + 新增 `lineClampLayer` **5 条**（含入口引入那条）。
 
 ### 无单位属性不带 px（迁移产物的单位错）
 

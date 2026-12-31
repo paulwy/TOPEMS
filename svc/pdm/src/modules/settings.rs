@@ -25,7 +25,7 @@ pub fn create_routes() -> Router<AppState> {
     )
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, utoipa::ToSchema)]
 pub struct UpdateSettingsRequest {
     pub settings: HashMap<String, String>,
 }
@@ -114,6 +114,7 @@ pub async fn get_settings(
         ("category" = String, Path, description = "设置分类")
     ),
     tag = "PDM",
+    request_body = UpdateSettingsRequest,
     responses((status = 200, description = "OK"))
 )]
 pub async fn update_settings(

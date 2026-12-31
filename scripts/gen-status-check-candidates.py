@@ -12,11 +12,22 @@ A 级是「代码这么说」，不等于「业务认这个」。批量上约束
 ----
   migrations_deferred/20261203000001_status_check_candidates.sql
   docs/database/status-check-candidates-2026-11-30.md   （给人看的确认清单）
+  docs/database/status-pg-enums-2026-11-30.json         （库内枚举快照，人肉触发刷新）
+
+库内枚举为什么要落快照
+----------------------
+D 段里「值本来就在数据库枚举里」的列只能靠查库拿到。原实现每次生成都直连
+`dbname=topems_prod`：连得上和连不上会生成两份不同的草稿，`--check` 也就无法在
+无库机器（CI 的 Gate ST、干净 worktree）上判真伪，只能整体 SKIP —— 于是「输入
+改了、草稿没重生成」的漂移一路落进 main（2026-12-30：`lims.inspection_records`
+被改名成 `_deprecated_` 后，草稿里还留着它）。现在生成只读快照，刷新快照是单独的
+显式动作，人和评审都看得见。
 
 用法
 ----
-  python3 scripts/gen-status-check-candidates.py --write
-  python3 scripts/gen-status-check-candidates.py --check   # sql/md 与 evidence json 是否同步
+  python3 scripts/gen-status-check-candidates.py --write           # 只读快照，可在无库机器跑
+  python3 scripts/gen-status-check-candidates.py --check           # sql/md 与输入是否同步
+  python3 scripts/gen-status-check-candidates.py --refresh-enums   # 连库刷新枚举快照（需 DB）
 """
 
 from __future__ import annotations
@@ -36,6 +47,7 @@ OUT_SQL = ROOT / 'migrations_deferred/20261203000001_status_check_candidates.sql
 OUT_MD = ROOT / 'docs/database/status-check-candidates-2026-11-30.md'
 SIBLING = ROOT / 'docs/database/status-sibling-vocabulary-2026-11-30.json'
 CLOSURE = ROOT / 'docs/database/status-flow-closure-2026-11-30.json'
+ENUM_SNAPSHOT = ROOT / 'docs/database/status-pg-enums-2026-11-30.json'
 CNAME_MAX = 63
 
 
@@ -143,20 +155,45 @@ def load_enum_columns() -> list[dict]:
     把它判成「值集只来自 tests」。但库里 `bi.report_status` 本来就是六值枚举——
     值在数据库里写着，反而没人看。这一档直接取枚举标签当值集。
     """
+    if not ENUM_SNAPSHOT.exists():
+        print(f'[candidates] 提示：缺少枚举快照 {ENUM_SNAPSHOT.relative_to(ROOT)}，'
+              '本次按「库内枚举为空」生成（需要这一档时先跑 --refresh-enums）', file=sys.stderr)
+        return []
+    data = json.loads(ENUM_SNAPSHOT.read_text(encoding='utf-8'))
+    out = []
+    for row in data.get('columns', []):
+        key, typ, vals = row['key'], row['type'], row['values']
+        schema, table, column = key.split('.')
+        out.append({'key': key, 'schema': schema, 'table': table, 'column': column,
+                    'evidence': [{'values': list(vals),
+                                  'where': f'pg-enum（{typ}）'}]})
+    return out
+
+
+def refresh_enums() -> int:
+    """连库把 status 枚举列写成快照（唯一需要 DB 的入口，显式调用）。"""
     dsn = os.environ.get('TOPEMS_AUDIT_DSN') or os.environ.get('DATABASE_URL') or 'dbname=topems_prod'
     r = subprocess.run(['psql', dsn, '-tAc', ENUM_SQL], capture_output=True, text=True)
     if r.returncode != 0:
         raise SystemExit(f'[candidates] FAIL 读库内枚举失败（{dsn}）：{r.stderr.strip()[:300]}')
-    out = []
+    columns = []
     for line in r.stdout.splitlines():
         if not line.strip():
             continue
         key, typ, vals = line.split('=')
-        schema, table, column = key.split('.')
-        out.append({'key': key, 'schema': schema, 'table': table, 'column': column,
-                    'evidence': [{'values': vals.split(','),
-                                  'where': f'pg-enum（{typ}）'}]})
-    return out
+        columns.append({'key': key, 'type': typ, 'values': vals.split(',')})
+    payload = {
+        'note': '库内 status 枚举快照。由 scripts/gen-status-check-candidates.py --refresh-enums 生成，'
+                '只读不手改；刷新后需重跑 --write 并一起提交。',
+        'source_dsn': dsn if not dsn.startswith('dbname=') else 'dbname=topems_prod',
+        'generated_at': subprocess.run(['date', '-u', '+%Y-%m-%dT%H:%M:%SZ'],
+                                       capture_output=True, text=True).stdout.strip(),
+        'query': ' '.join(ENUM_SQL.split()),
+        'columns': columns,
+    }
+    ENUM_SNAPSHOT.write_text(json.dumps(payload, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    print(f'[candidates] 已刷新 {ENUM_SNAPSHOT.relative_to(ROOT)}（{len(columns)} 列）')
+    return 0
 
 
 APPLIED_GLOB = 'database/migrations/*_status_check_batch_*.sql'
@@ -331,7 +368,11 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--write', action='store_true')
     ap.add_argument('--check', action='store_true')
+    ap.add_argument('--refresh-enums', action='store_true')
     args = ap.parse_args()
+
+    if args.refresh_enums:
+        return refresh_enums()
 
     a, c, conflicts = load()
     d = load_contract_columns()

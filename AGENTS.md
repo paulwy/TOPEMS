@@ -15,9 +15,11 @@ Rust 模块化单体（Cargo workspace 43 个 crate，`svc/` 下 28 个服务）
 - Rust 由 `rust-toolchain.toml` 锁定 nightly-2026-07-01，不要切回其他工具链（Homebrew rust 已废弃）。
 - `.cargo/config.toml` 已配 sccache（`rustc-wrapper`）、sparse registry、`target-dir=target`、`SQLX_OFFLINE=true`。改这几项前先读文件内的注释，都是踩过坑的结果。
 - 前端 `pnpm@9.15.9`，工作区定义见根 `package.json`。
+- **新拉的 worktree 没有依赖，前端门禁会假红**：`git worktree add` 出来的目录不带 `node_modules`，也不带 `packages/*/dist`（构建产物不入库），直接 `pnpm --filter topems-portal typecheck` 会得到成百条 `TS7006 implicitly has an 'any' type` / `TS2307 Cannot find module`——原因是依赖与生成物缺失，不是代码问题。要么在该 worktree 里 `pnpm install`（并构建 `packages/*`），要么把主仓的 `node_modules`、`packages/*/node_modules`、`packages/*/dist` 链/拷进去；判绿以依赖完整的那份工作区为准（本机主仓 `/Users/air/TOPEMS` 有完整依赖）。
+- **worktree 别放 `/tmp`**：本机 `/tmp` 会被系统清理（2026-12-31 实测：三个 `/tmp` worktree 连同未提交改动一起消失，只剩已推送的提交）。放 `~/.cache/<name>`，并保持「先推送、再依赖本地目录」的习惯。
 - 数据库默认离线。需要连库时显式 `SQLX_OFFLINE=false`，且只连测试库（`TEST_DATABASE_URL`）；DSN 指向 `*_prod` 一律拒绝。
 - `.github/workflows/` 的写入只走 SSH push（`git push`），不走 token 的 API/HTTPS：缺 `workflow` scope 时 GitHub 对这类文件统一返回 404，会把真实原因藏起来。远端是否可达先实测（`git ls-remote origin HEAD` / `gh api rate_limit`）再下结论，不要凭一次失败断言「不可达」。
-- **本机（`air`）的 GitHub 身份是协作账号 `topmap163`**：gh 活跃账号 `topmap163`（`paulwy` 虽已登录但 inactive），SSH 私钥 `~/.ssh/id_ed25519_topmap163_v2`（`github.com` 经 `ssh.github.com` 转发，仓库 `core.sshCommand` 已固定该私钥），提交身份 `topmap163 <topmap163@users.noreply.github.com>`。对 `paulwy/TOPEMS` 有 push、无 admin（改不了分支保护）；token 含 `workflow` scope，`paulwy` 的不含。本机没有 paulwy 私钥，`paulwy` 作者的分支用本机推送会触发「作者 ≠ 最后推送者」的审批互锁（见 `docs/developer/git-workflow.md`）。反向同理：`topmap163` 的分支不要在 xingzhai 上用 `paulwy` 身份合并 main 后推送；同步 main 统一走 `bash scripts/dev/sync-main.sh`（身份不符直接拒）。
+- **本机（`air`）的 GitHub 身份是协作账号 `topmap163`**：gh 活跃账号 `topmap163`（`paulwy` 虽已登录但 inactive），SSH 私钥 `~/.ssh/id_ed25519_topmap163_v2`（`github.com` 经 `ssh.github.com` 转发，仓库 `core.sshCommand` 已固定该私钥），提交身份 `topmap163 <topmap163@users.noreply.github.com>`。对 `paulwy/TOPEMS` 有 push、无 admin（改不了分支保护）；token 含 `workflow` scope，`paulwy` 的不含。本机没有 paulwy 私钥；`require_last_push_approval` 已于 2026-12-30 关闭，推送身份不再卡审批，但 author/committer 会进 blame，所以同步 main 仍按分支作者身份走（见 `docs/developer/git-workflow.md`）。反向同理：`topmap163` 的分支不要在 xingzhai 上用 `paulwy` 身份合并 main 后推送；同步 main 统一走 `bash scripts/dev/sync-main.sh`（身份不符直接拒）。
 
 ## 命令粒度：默认窄，全量只在合并前
 
@@ -72,7 +74,7 @@ sccache 命中率掉下来先查 `sccache --show-stats`，通常是 dev/release 
 
 改路由或改模块归属后，先跑这一步，再提交。否则 `openapi-gate`、`manifest-drift`、`module-service-map` 三处会一起红。
 
-**main 的必过 check 是两条：`ci-fast` 与 `Heavy Verdict · 长跑汇总`。** `ci-fast` 是 `ci.yml` 最后一个汇总 job，只汇总 `changes` / `shellcheck` / `config-registry-gate` / `changelog-gate` / 前端 lint·i18n·令牌 / axum·错误处理·静默兜底·status-provenance / `gate-selftest` / `environment-check` 这些分钟级门禁，外加 `migration validate --check` 与 `gen-manifest.sh --check`（派生漂移在合并前就拦）。重活（cargo-check/test/coverage、db-tests、前端 build、migration drill）照常在 PR 与 main 上跑，但**不逐条进 required**——只通过 `Heavy Verdict` 这一个汇总口进；逐条设必过等于把合并卡成小时级。`Heavy Verdict` 会把被 cancel 的重活判红，所以撞 `timeout-minutes` 或 runner 抖动的 run 要 rerun 到真绿，而不是当成「跳过」。
+**main 的必过 check 是两条：`ci-fast` 与 `Heavy Verdict · 长跑汇总`，都由 ruleset `main-protect` 定义**（2026-12-31 把 `Heavy Verdict` 设回 required；12-30~12-31 中间有过一段只剩 `ci-fast` 的漂移窗口，当时重活红不拦合并）。 `ci-fast` 是 `ci.yml` 最后一个汇总 job，只汇总 `changes` / `shellcheck` / `config-registry-gate` / `changelog-gate` / 前端 lint·i18n·令牌 / axum·错误处理·静默兜底·status-provenance / `gate-selftest` / `environment-check` 这些分钟级门禁，外加 `migration validate --check` 与 `gen-manifest.sh --check`（派生漂移在合并前就拦）。重活（cargo-check/test/coverage、db-tests、前端 build、migration drill）照常在 PR 与 main 上跑，但**不逐条进 required**——只通过 `Heavy Verdict` 这一个汇总口进；逐条设必过等于把合并卡成小时级。`Heavy Verdict` 会把被 cancel 的重活判红，所以撞 `timeout-minutes` 或 runner 抖动的 run 要 rerun 到真绿，而不是当成「跳过」。
 
 required 集合、审批参数由 **ruleset `main-protect`（#28758341）** 定义。经典分支保护已整体收进 ruleset，`branches/main/protection` 现在返回 **404**，不要再拿它当口径；要改先读 `gh api repos/paulwy/TOPEMS/rulesets/28758341`。审批侧仍生效的三条：任何 push 都作废已有批准（`dismiss_stale_reviews_on_push`）、PR 作者不能批自己的 PR（平台硬规则）、request-changes 不会因新推送消失；`require_last_push_approval` 已于 2026-12-30 关闭（变更记录见 `docs/developer/git-workflow.md`）。**改动顺序固定**：先把带该 job 的 PR 合进 main，再设 required；反序会让所有 PR 卡在「这条 check 在 main 上还从未出现」的窗口里。
 

@@ -34,6 +34,20 @@ export * from './businessIntelligence';
 export * from './governanceDashboard';
 export * from './dshEnhanced';
 
+/**
+ * 新建/更新提示词模板的请求体。
+ * 后端 `PromptTemplatePayload`（`svc/ai/src/handlers/prompt_handlers.rs`）把正文字段
+ * 序列化为 `promptTemplate`（无 alias、无 default），传 `content` 会被 serde 丢弃并
+ * 因缺必填字段被判 422，所以这里显式按后端字段名收窄，避免调用方传错键。
+ */
+export interface CreatePromptTemplateInput {
+  name: string;
+  description?: string;
+  category?: string;
+  fields?: AITemplate['fields'];
+  promptTemplate: string;
+}
+
 export const aiApi = {
   ...documentApi,
   ...chatApi,
@@ -300,13 +314,15 @@ export const aiApi = {
     return apiClient.ai.get(`/prompts/templates/${id}`);
   },
 
-  createPromptTemplate: async (data: Partial<AITemplate>): Promise<ApiResponse<AITemplate>> => {
+  createPromptTemplate: async (
+    data: CreatePromptTemplateInput
+  ): Promise<ApiResponse<AITemplate>> => {
     return apiClient.ai.post('/prompts/templates', data);
   },
 
   updatePromptTemplate: async (
     id: string,
-    data: Partial<AITemplate>
+    data: CreatePromptTemplateInput
   ): Promise<ApiResponse<AITemplate>> => {
     return apiClient.ai.put(`/prompts/templates/${id}`, data);
   },

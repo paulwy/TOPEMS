@@ -106,6 +106,10 @@ use utoipa::OpenApi;
         crate::modules::monitor::settings::delete_setting,
         crate::modules::monitor::business_metrics::get_performance_report,
     ),
+    components(schemas(
+        crate::modules::monitor::settings::BatchUpdateRequest,
+        crate::modules::monitor::settings::SingleUpdateRequest,
+    )),
     tags(
         (name = "health",             description = "健康检查 API"),
         (name = "audit",              description = "审计日志查询 API"),

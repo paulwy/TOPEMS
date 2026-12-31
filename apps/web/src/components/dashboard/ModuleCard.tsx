@@ -6,6 +6,7 @@ import i18n from '@/i18n';
 import { ArrowRight } from 'lucide-react';
 import { ModuleStatusBadge, type ModuleStatusValue } from '@topems/shared-components';
 import { themeCustomShadows } from '@/theme/theme';
+import { lineClampSx } from '../sharedSx';
 
 type IconComponent = React.ComponentType<{
   className?: string;
@@ -124,12 +125,8 @@ export const ModuleCard: React.FC<ModuleCardProps> = ({ item, onClick, size = 'm
         variant='caption'
         color='text.secondary'
         sx={{
-          display: '-webkit-box',
-          WebkitLineClamp: 2,
-          WebkitBoxOrient: 'vertical',
-          overflow: 'hidden',
+          ...lineClampSx(2, LINE_HEIGHT.normal),
           fontSize: sizeStyles.descSize,
-          lineHeight: LINE_HEIGHT.normal,
           mb: 1.5,
           flex: 1,
         }}

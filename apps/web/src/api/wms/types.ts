@@ -720,12 +720,15 @@ interface CreateReplenishmentOrderItemRequest {
   unit_price?: number;
 }
 
+// PUT /smart-replenishment/safety-stock/{id}：字段全部可选；显式传 null 表示清空该列，
+// 不传表示保持不变（`min_order_quantity` 后端表里没有这一列，之前传了被静默丢弃）。
 export interface UpdateSafetyStockRequest {
-  safety_stock?: number;
-  reorder_point?: number;
-  max_stock?: number;
-  min_order_quantity?: number;
-  lead_time_days?: number;
+  safety_stock?: number | null;
+  reorder_point?: number | null;
+  max_stock?: number | null;
+  safety_factor?: number | null;
+  lead_time_days?: number | null;
+  consumption_days?: number | null;
 }
 
 export interface Location {

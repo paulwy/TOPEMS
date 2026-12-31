@@ -378,6 +378,7 @@ pub async fn get_document(
     security(("BearerAuth" = ["mobile:write"])),
     path = "/api/mobile/documents",
     tag = "mobile",
+    request_body = CreateDocumentRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 400, description = "Bad request"),
