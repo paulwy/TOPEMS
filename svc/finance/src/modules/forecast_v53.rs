@@ -764,8 +764,18 @@ impl CashFlowPredictor {
             errors_outflow.iter().sum::<f64>() / errors_outflow.len() as f64
         };
 
-        let inflow_acc = (1.0 - mean_inflow_err).max(0.3);
-        let outflow_acc = (1.0 - mean_outflow_err).max(0.3);
+        // 无回测样本时精度必须是 0（不可评估），不能由上面「空样本记 0 误差」反推出 100%：
+        // 那样等于把「没回测」包装成满分精度落库，正是本 PR 想消除的那类伪造数字。
+        let inflow_acc = if errors_inflow.is_empty() {
+            0.0
+        } else {
+            (1.0 - mean_inflow_err).max(0.3)
+        };
+        let outflow_acc = if errors_outflow.is_empty() {
+            0.0
+        } else {
+            (1.0 - mean_outflow_err).max(0.3)
+        };
         let mean_error_pct = (mean_inflow_err + mean_outflow_err) / 2.0 * 100.0;
 
         Ok((
