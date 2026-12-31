@@ -160,8 +160,9 @@ const patterns = [
     // 这条规则防的是「以后又在业务组件里手写一遍」。
     // 配方内部写的是 `WebkitLineClamp: lines`（变量），不含数字、自然放行 ——
     // 所以这一条**不能**靠 allowedFiles 豁免（那是全局 Set，会连其它规则一起放开）。
-    // 只管 TS/TSX：CSS Modules 里的 `-webkit-line-clamp` 是浏览器原生声明、TS 配方喂不进去，
-    // 那一面只能要求「五属性写全」，归 CSS 侧后续轮次管，不在本规则内判红。
+    // 只管 TS/TSX：CSS 侧由入口 `theme/utilities.css` 的 `.line-clamp-N` 工具类提供（第 48 轮），
+    // 「`-webkit-line-clamp` 只出现在那里 / 五属性齐全 / 引用必有定义」由
+    // `__tests__/lineClampLayer.test.ts` 守，不在本规则内判红。
     regex: /WebkitLineClamp\s*:\s*\d+/g,
   },
 ];

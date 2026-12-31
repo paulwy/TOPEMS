@@ -1211,6 +1211,15 @@ jobs:
         continue-on-error: true
         run: node scripts/ci/check-i18n-referenced-keys.mjs
 
+
+      # 用户可见「功能开发中」占位提示（2026-12-30）：按钮在、点击只弹提示，
+      # 编译/类型/既有门禁全查不到。基线恒 0，新增一处即红。
+      # 注意：本步骤 continue-on-error，最终判定由下面汇总段给出。
+      - name: Run UI placeholder prompt gate
+        id: ui_placeholder
+        continue-on-error: true
+        run: node scripts/ci/check-ui-placeholder-prompts.mjs
+
       # CSS 变量死引用（2026-12-27）：var(--x) 未定义且无回退时整条声明被静默丢弃。
       # 2026-12-26 全仓扫出 195 处（--mui-palette-* 73 / --color-*-main 56 / 零散 66），
       # 已在 PR 内一次性清零，基线恒 0。
@@ -1243,7 +1252,8 @@ jobs:
             "schema 译值棘轮=${{ steps.schema_ratchet.outcome }}" \
             "CSS 变量死引用=${{ steps.css_vars.outcome }}" \
             "i18n 命名空间引用=${{ steps.i18n_ns.outcome }}" \
-            "i18n 引用键存在性=${{ steps.i18n_keys.outcome }}"; do
+            "i18n 引用键存在性=${{ steps.i18n_keys.outcome }}" \
+            "UI 占位提示=${{ steps.ui_placeholder.outcome }}"; do
             label=${pair%%=*}
             outcome=${pair#*=}
             case "$outcome" in

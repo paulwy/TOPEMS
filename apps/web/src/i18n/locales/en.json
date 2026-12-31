@@ -5950,7 +5950,6 @@
       },
       "row_action": {
         "apply": "Apply",
-        "edit": "Edit",
         "delete": "Delete"
       },
       "batch_action": {
@@ -5982,9 +5981,6 @@
         "export_success_message": "Material data has been exported",
         "export_failed_title": "Export Failed",
         "export_failed_message": "Unable to export materials",
-        "apply_in_development": "Material request feature is under development",
-        "edit_in_development": "Edit material feature is under development",
-        "add_in_development": "Add material feature is under development",
         "tip_title": "Tip"
       },
       "error": {
