@@ -55,6 +55,42 @@ HOST_FALLBACK = {
     "WS09": ["admin@192.168.130.3"],
     "WS10": ["admin@192.168.130.4"],
 }
+
+
+# 130 段地址的唯一事实源（2026-12-30 #2593 起）：/etc/topems/host-ip.tsv。
+# 130 段由 DHCP 分配、会漂：2026-12-31 实测 WS10 已由 .4 漂到 .16，写死地址会让巡检
+# 把它判成 UNREACH（假红），而主人在池里是 14 条 lane 全 online。表缺失/读不到时
+# 退回上面的常量，保证脚本在没有该文件的机器上仍能跑。
+HOST_IP_TSV = "/etc/topems/host-ip.tsv"
+
+
+def _load_host_map(path=HOST_IP_TSV):
+    """读 host-ip.tsv -> {宿主机名: 130 段地址}；文件不存在或无有效行时返回 {}。"""
+    m = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                if not line.strip() or line.lstrip().startswith("#"):
+                    continue
+                cols = line.rstrip("\n").split("\t")
+                if len(cols) < 2:
+                    continue
+                host, ip = cols[0].strip(), cols[1].strip()
+                if host.startswith("WS") and ip.count(".") == 3:
+                    m[host] = ip
+    except OSError:
+        pass
+    return m
+
+
+_IPMAP = _load_host_map()
+if _IPMAP:
+    HOST_FALLBACK = dict(HOST_FALLBACK)
+    for _h in list(HOST_FALLBACK):
+        if _h in _IPMAP:
+            HOST_FALLBACK[_h] = ["admin@" + _IPMAP[_h]]
+
+
 # WS01/WS06/WS08/WS09 的裸 wsl.exe 在它们的默认 shell 里不可用，统一走 pspw 通道
 # （wsl.exe 全路径 + stdin）。通道内是「公钥优先、口令回落」：2026-12-29 起这四台授权面
 # 都含 ws-pool，常态走公钥，只有钥匙失效才 sshpass。WS03/WS07 走 wsl 通道。
