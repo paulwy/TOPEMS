@@ -2618,11 +2618,15 @@ pub async fn switch_tenant(
     // `UPDATE ... FROM (VALUES ...)`，留 follow-up。
     // 但置位语句必须限定 `status = 'active'`：否则会给 inactive 成员行打上默认标记，
     // 产生「默认行是停用行」的脏状态并占住唯一索引槽位（#2578 只认 active 行登录，落点不受影响）。
+    // 清零段加 `tenant_id <> $2`：本租户那行不再被「先清后置」，把并发写入面缩到其他租户行；
+    // 仍不是原子切换，`FOR UPDATE` 锁行的彻底解法按上面的 follow-up 走。
     let clear_default = sqlx::query(
         "UPDATE public.core_tenant_users SET is_default = false \
-         WHERE user_id = $1 AND is_default AND deleted_at IS NULL",
+         WHERE user_id = $1 AND is_default AND deleted_at IS NULL \
+           AND tenant_id <> $2",
     )
     .bind(user_id)
+    .bind(tenant_id)
     .execute(&mut scope)
     .await;
     if let Err(e) = clear_default {
