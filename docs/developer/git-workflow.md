@@ -198,7 +198,7 @@ gh api repos/paulwy/TOPEMS/rulesets/28758341
 
 | 参数 | 实际值 | 含义 |
 |---|---|---|
-| `required_status_checks` | `ci-fast`、`Heavy Verdict · 长跑汇总` | 这两条必过；其余 check 红不拦合并，但要自己看清是不是真红 |
+| `required_status_checks` | `ci-fast`（**仅此一条**，2026-12-31 实测） | 平台只拦这一条；`Heavy Verdict · 长跑汇总` 是归口汇总口但**未设 required**，它红/被 cancel 不拦合并——见下方「必过集合的实际口径」 |
 | `required_approving_review_count` | 1 | 至少 1 人批准 |
 | `require_code_owner_review` | true | 批准人须在 CODEOWNERS 内（`.github/CODEOWNERS` 为 `* @hbtykj @topmap163 @paulwy`） |
 | `require_last_push_approval` | **false**（2026-12-30 起） | 最后推送者与「谁能批」解耦：作者之外的任一 CODEOWNERS 批准即有效；关闭前该条会要求「非最后推送者」才能批 |
@@ -240,9 +240,20 @@ gh api repos/paulwy/TOPEMS/rulesets/28758341
 gh api repos/paulwy/TOPEMS/rulesets/28758341   # 与上表逐项核对
 ```
 
-**已知偏差**：ruleset 里 `required_status_checks` 目前只有 `ci-fast`，而本仓库要求的必过集合是
-`ci-fast` + `Heavy Verdict · 长跑汇总`。脚本侧 `scripts/pr-merge.sh` 默认按这两条判（`TOPEMS_REQUIRED_CONTEXTS`），
-所以合并闸门不会漏；ruleset 侧补第二条需要单独一次变更（先确保该 context 在 main 上出现过，再设 required）。
+#### 必过集合的实际口径（以平台为准，脚本刻意更严）
+
+- **平台（ruleset `main-protect`）**：`required_status_checks` 只有 `ci-fast` 一条。2026-12-30 经典分支保护整体移除后，
+  「旧的另一条来源」已不存在，`branches/main/protection` 稳定 404。**后果：`Heavy Verdict · 长跑汇总` 红或被 cancel
+  不会阻止合并**，它只在 `ci-fast` 汇总里体现「重活是否跑过」——所以合重活类 PR 前要自己读 `Heavy Verdict` 的结论，
+  别把「绿徽标」当成「重活过了」。
+- **脚本（`scripts/pr-merge.sh`）**：先 `TOPEMS_REQUIRED_CONTEXTS`，再读 ruleset
+  （`repos/<repo>/rulesets` → `name == main-protect` → `.rules[].required_status_checks`），读不到才用回落清单。
+  回落清单是 `ci-fast` + `Heavy Verdict · 长跑汇总` **两条，刻意严于平台现值**：#2273 现场证明脚本比平台**宽**时，
+  闸门过了仍会被合并 API 以 `the base branch policy prohibits the merge` 拒；宁严勿宽，要按平台现值放行时显式
+  `TOPEMS_REQUIRED_CONTEXTS=ci-fast`。
+- **补回第二条 required 的顺序**：先确认该 context 在 main 上出现过 → 再改 ruleset（`PUT /rulesets/28758341`，
+  body 只带 `bypass_actors`/`conditions`/`enforcement`/`name`/`rules`/`target`），反序会让所有 PR 卡在
+  「这条 check 在 main 上还从未出现」的窗口里。这一步需要 repo admin（本机 `topmap163` 无 admin）。
 
 ---
 
