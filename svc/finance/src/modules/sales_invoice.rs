@@ -1416,7 +1416,7 @@ pub async fn confirm_collection(
     };
 
     let rec = match sqlx::query(
-        "SELECT erc.amount, COALESCE(erc.status, 'pending') AS status,
+        "SELECT erc.amount, COALESCE(erc.status, 'pending') AS status, erc.invoice_no,
                 (SELECT si.id FROM finance.sales_invoices si WHERE si.invoice_number = erc.invoice_no AND si.tenant_id = erc.tenant_id AND si.deleted_at IS NULL) AS invoice_id
          FROM finance.erp_collection_records erc
          WHERE erc.id = $1 AND erc.tenant_id = $2 AND erc.deleted_at IS NULL
@@ -1434,6 +1434,7 @@ pub async fn confirm_collection(
     let amount: Decimal = rec.get("amount");
     let raw_status: String = rec.get("status");
     let invoice_id: Option<Uuid> = rec.get("invoice_id");
+    let invoice_no: Option<String> = rec.get("invoice_no");
     let status = match CollectionStatus::from_db_str(&raw_status) {
         Some(status) => status,
         None => return ApiResponse::<CollectionOut>::conflict("回款记录状态不在规范集合内"),
@@ -1443,6 +1444,13 @@ pub async fn confirm_collection(
     }
     if status == CollectionStatus::WrittenOff {
         return ApiResponse::<CollectionOut>::conflict("回款记录已核销，不能再次确认");
+    }
+    // 带发票号但查不到未软删发票：拒绝确认。
+    // 否则 erc 被置 confirmed 却不回写 paid_amount，形成「回款已确认、发票仍显示未收款」的半写。
+    if invoice_id.is_none() && invoice_no.as_deref().is_some_and(|v| !v.trim().is_empty()) {
+        return ApiResponse::<CollectionOut>::bad_request(
+            "回款记录带发票号但未找到未软删的发票，拒绝确认（会漏回写发票已收金额）",
+        );
     }
 
     // 原子谓词：AND COALESCE(status,'pending') = 'pending' AND deleted_at IS NULL。
@@ -1558,7 +1566,7 @@ pub async fn batch_confirm_collections(
     for rid in payload.record_ids {
         // 与单条 confirm_collection 1011-1027 相同的读取口径：金额 + 匹配发票 + 状态
         let rec = match sqlx::query(
-            "SELECT amount, (SELECT si.id FROM finance.sales_invoices si WHERE si.invoice_number = erc.invoice_no AND si.tenant_id = erc.tenant_id AND si.deleted_at IS NULL) AS invoice_id, COALESCE(status, 'pending') AS status FROM finance.erp_collection_records erc
+            "SELECT amount, invoice_no, (SELECT si.id FROM finance.sales_invoices si WHERE si.invoice_number = erc.invoice_no AND si.tenant_id = erc.tenant_id AND si.deleted_at IS NULL) AS invoice_id, COALESCE(status, 'pending') AS status FROM finance.erp_collection_records erc
              WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
         )
         .bind(rid)
@@ -1590,7 +1598,14 @@ pub async fn batch_confirm_collections(
             continue;
         }
         let invoice_id: Option<Uuid> = row.get("invoice_id");
+        let invoice_no: Option<String> = row.get("invoice_no");
         let amount: Decimal = row.get("amount");
+
+        // 与单条同口径：带发票号却匹配不到未软删发票的，整笔计失败，不写 erc 也不回写。
+        if invoice_id.is_none() && invoice_no.as_deref().is_some_and(|v| !v.trim().is_empty()) {
+            failed += 1;
+            continue;
+        }
 
         // 超收封顶（与单条 confirm_collection 同口径）：确认额不得超过应收余额。
         // 超限则该笔计失败，不写 erc 也不回写发票，避免半写。
