@@ -2029,7 +2029,7 @@ mod tests {
     fn forecast_items_cover_full_period() {
         // 原实现固定 30 天：Monthly（90 天）明细只覆盖头 30 天，明细合计 ≠ 汇总。
         for (period, expect_min) in [
-            (ForecastPeriod::Daily, 30i64),
+            (ForecastPeriod::Daily, 30usize),
             (ForecastPeriod::Weekly, 56),
             (ForecastPeriod::Monthly, 90),
             (ForecastPeriod::Quarterly, 365),
@@ -2037,7 +2037,7 @@ mod tests {
             let s = CashFlowForecaster::generate_scenarios("2026Q3", period.clone());
             let span = (s.base.end_date - s.base.start_date).num_days();
             assert!(
-                s.items.len() as i64 >= expect_min,
+                s.items.len() >= expect_min,
                 "{:?} 明细只生成 {} 天，区间 {} 天",
                 period,
                 s.items.len(),
