@@ -156,7 +156,7 @@ pub async fn list_labor_efficiency(
 #[utoipa::path(
     security(("BearerAuth" = ["wms:read"])),
     get,
-    path = "/labor/efficiency/{userId}",
+    path = "/api/wms/labor/efficiency/{userId}",
     tag = "wms",
     responses((status = 200, description = "OK"))
 )]
@@ -305,7 +305,7 @@ pub struct WorkloadItem {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/labor/workload",
+    path = "/api/wms/labor/workload",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -392,7 +392,7 @@ pub struct PerformanceDashboard {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/labor/performance-dashboard",
+    path = "/api/wms/labor/performance-dashboard",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -534,7 +534,7 @@ pub struct CreateShiftRequest {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/labor/shifts",
+    path = "/api/wms/labor/shifts",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -611,7 +611,7 @@ pub async fn list_labor_shifts(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:write"])),
-    path = "/labor/shifts",
+    path = "/api/wms/labor/shifts",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 400, description = "缺少有效租户"),
