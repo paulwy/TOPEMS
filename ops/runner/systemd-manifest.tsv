@@ -62,6 +62,7 @@ topems-opt.service	WS04	18b8d399f998e92d59442ad93f7b923261fbf36a5cfb3ec2aeaccb1e
 ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3c9b1a95d1580a834eb826	ops/runner/ws07-worker-stall-watch.service	0644
 /home/tykj/.local/bin/topems-lane-reconcile.sh	WS04,WS09	4dde884d7e3c510cd357e24a6fd8df6acee1f9f04a2a5d7c13226f4d43a8a765	ops/runner/lane-reconcile.sh	0755
 /home/tykj/.local/bin/topems-log-archive.sh	WS04	2248f11830ae9dc4ba414206957642b3a5ab1f69139aba208a4664ae8a05a7d2	ops/runner/topems-log-archive.sh	0755
+/home/tykj/bin/gh-mirror-sync.sh	all	6b463eb335692270a99a8a533705992e0784ccdf43d5bb7bcf4e9f30e14fda41	ops/runner/gh-mirror-sync.sh	0755
 /home/tykj/bin/opt-loop.sh	WS04	9c40129558c8b72905e31e1422831c5400794da5e1fe964134f6b547941b4d04	ops/runner/opt-loop.sh	0755
 /home/tykj/bin/topems-flap-watch.sh	WS04	37362393aabe94067ab7bd20e83cafcb03a0b65051c0819c768a1ccfccd9a95e	ops/runner/topems-flap-watch.sh	0755
 /opt/gh/actions-janitor.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	a468c6dd977d653bd0e46c69b4bb7deabfd04cb0fdcdac3eeb8168c5a9546035	ops/runner/actions-janitor.sh	0755
@@ -72,6 +73,7 @@ ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3
 /usr/local/bin/codeload-warm.sh	WS04	985761f1af9ef7888bdc8f5028248467715f2e4c76e4b8e887ad8e4b1d52668f	ops/runner/codeload-warm.sh	0755
 /usr/local/bin/docker-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	e96e166ed4fb263d543884f1fc34500211a27047251e9f104883c4a4df6a3164	ops/runner/docker-health.sh	0755
 /usr/local/bin/docker-vol-gc.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	5a47f9a4ac338977e7c0dc7a242c5288dc5630b0ab56c24ab12075e443eb5d34	ops/runner/docker-vol-gc.sh	0755
+/usr/local/bin/host-baseline.sh	all	763d5cc44c76707fd81a3e0c24a64bade3a97a65f7f683e1a0e711765685d329	ops/runner/host-baseline.sh	0755
 /usr/local/bin/hwmon-sample.sh	all	e22e29d7236200fd2a6c035c85a60781fc31478ed8d6e551ea6cc232dc9da0fd	ops/runner/hwmon-sample.sh	0755
 /usr/local/bin/runner-health-guard.sh	WS04	a8376b7197ae953ba4ced2ff08ac7b5e10e47403c52d9fc6aafaf2c59192b4ab	ops/runner/runner-health-guard.sh	0755
 /usr/local/bin/runner-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	388c3bbcf4a9f023cf330ec898349b766ab3580cd9abaa63c5fa0c9de1ff6685	ops/runner/runner-health.sh	0755
@@ -154,7 +156,7 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /etc/topems/admin-authorized-keys.tsv	WS04	2a5ccc687e88407fb459dda4584072029d84b6f107fcb810e25619feb90b1d4a	ops/ssh/admin-authorized-keys.tsv	0644
 /etc/topems/host-ip.tsv	WS04	4acc9a88bbdf60de474c8657d5cf9d87fb1f7423f60d38a3da687cff16a33549	ops/runner/host-ip.tsv	0644
 /mnt/c/ProgramData/ssh/ca_topems.pub	WS03	4ebab26659c9a34508d71eb986b41ae1e15eecf52beab9f51cf199da8b173019	ops/ssh/ca-topems.pub	-
-/home/tykj/bin/runner-fleet-check.py	WS04	402d121625510d3cdb2c4090d82e0aa425ef1aa71f49d1b89b127f7a1d0c87bc	ops/runner/runner-fleet-check.py	0755
+/home/tykj/bin/runner-fleet-check.py	WS04	cb1c3c15f11b9713ade8a4f289ad1052bc87e5c81577a072931c33784c3a5ff7	ops/runner/runner-fleet-check.py	0755
 /home/tykj/bin/runner_hw_report.py	WS04	85538e12fd5291eb3ccd22295e756a6951e5a21e31f9d0d00c637be17e03b56c	ops/runner/runner_hw_report.py	0755
 #   topems-lane-reconcile.service 的 WS04 现役 + WS09 standby 两行。改这类行时留意别把另一台的分片顶掉。
 # 依据：8 台宿主 ops 脚本 + .github/workflows（ci/ci-heavy/ai-tests/e2e）sudo 调用点全量清点。
