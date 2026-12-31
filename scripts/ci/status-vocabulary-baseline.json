@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T13:39:18.323Z",
+  "generated_at": "2026-12-31T12:40:34.033Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -4960,7 +4960,7 @@
           "samples": [
             "apps/web/src/components/wms/TransferPage.tsx:32",
             "apps/web/src/components/wms/TransferPage.tsx:513",
-            "svc/wms/src/modules/data_sync.rs:239"
+            "svc/wms/src/modules/analytics.rs:433"
           ]
         },
         {
@@ -8224,7 +8224,7 @@
     },
     "mes": {
       "value_count": 60,
-      "occurrences": 229,
+      "occurrences": 225,
       "values": [
         {
           "value": "completed",
@@ -8237,16 +8237,6 @@
           ]
         },
         {
-          "value": "active",
-          "count": 22,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/mes/CapacityPage.tsx:206",
-            "apps/web/src/components/mes/EnergyManagementPage.tsx:512",
-            "apps/web/src/components/mes/MaterialBOMPage.tsx:221"
-          ]
-        },
-        {
           "value": "in_progress",
           "count": 21,
           "covered": true,
@@ -8254,6 +8244,16 @@
             "apps/web/src/components/mes/MesWorkOrderPage.tsx:451",
             "apps/web/src/components/mes/MesWorkOrderPage.tsx:535",
             "apps/web/src/components/mes/MesWorkOrderPage.tsx:828"
+          ]
+        },
+        {
+          "value": "active",
+          "count": 19,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/mes/CapacityPage.tsx:206",
+            "apps/web/src/components/mes/EnergyManagementPage.tsx:512",
+            "apps/web/src/components/mes/MaterialBOMPage.tsx:221"
           ]
         },
         {
@@ -8278,7 +8278,7 @@
         },
         {
           "value": "inactive",
-          "count": 11,
+          "count": 10,
           "covered": true,
           "samples": [
             "apps/web/src/components/mes/MaterialBOMPage.tsx:243",
@@ -11420,11 +11420,11 @@
     },
     "wms": {
       "value_count": 41,
-      "occurrences": 215,
+      "occurrences": 216,
       "values": [
         {
           "value": "pending",
-          "count": 42,
+          "count": 43,
           "covered": true,
           "samples": [
             "apps/web/src/components/wms/ReplenishmentPage.tsx:125",
@@ -11434,7 +11434,7 @@
         },
         {
           "value": "active",
-          "count": 28,
+          "count": 27,
           "covered": true,
           "samples": [
             "apps/web/src/components/wms/ReplenishmentPage.tsx:271",
@@ -11473,6 +11473,16 @@
           ]
         },
         {
+          "value": "shipped",
+          "count": 7,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/wms/TransferPage.tsx:32",
+            "apps/web/src/components/wms/TransferPage.tsx:513",
+            "svc/wms/src/modules/analytics.rs:433"
+          ]
+        },
+        {
           "value": "cancelled",
           "count": 7,
           "covered": false,
@@ -11490,16 +11500,6 @@
             "svc/wms/src/models/batch.rs:315",
             "svc/wms/src/models/inventory.rs:186",
             "svc/wms/src/models/warehouse.rs:157"
-          ]
-        },
-        {
-          "value": "shipped",
-          "count": 6,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/wms/TransferPage.tsx:32",
-            "apps/web/src/components/wms/TransferPage.tsx:513",
-            "svc/wms/src/modules/data_sync.rs:239"
           ]
         },
         {
