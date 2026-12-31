@@ -2169,7 +2169,7 @@ jobs:
           END
           $$;
           SQL
-          DB="topems_hrm_smoke_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
+          DB="topems_hrm_smoke_test_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
           echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:5432/$DB" >> "$GITHUB_ENV"
