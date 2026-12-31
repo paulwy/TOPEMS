@@ -1358,6 +1358,7 @@ pub async fn get_sla_policy_handler(
     put,
     security(("BearerAuth" = ["ticket:sla:write"])),
     path = "/sla-policies/{id}",
+    request_body = UpdateSlaPolicyRequest,
     responses(
         (status = 200, description = "Update SLA policy", body = serde_json::Value),
         (status = 500, description = "Internal server error")

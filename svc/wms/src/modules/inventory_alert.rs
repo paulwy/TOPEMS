@@ -311,7 +311,10 @@ fn alert_row_to_alert(row: &sqlx::postgres::PgRow) -> InventoryAlert {
 }
 
 /// 预警汇总的唯一口径：统计接口与汇总接口都走这里，避免同一个数在两处不一致。
-async fn load_alert_summary(txn: &mut sqlx::PgConnection) -> Result<AlertSummary, sqlx::Error> {
+async fn load_alert_summary(
+    txn: &mut sqlx::PgConnection,
+    tenant_id: Uuid,
+) -> Result<AlertSummary, sqlx::Error> {
     let row = sqlx::query(only_own_schema_query!(
         "wms",
         r#"SELECT
@@ -325,8 +328,11 @@ async fn load_alert_summary(txn: &mut sqlx::PgConnection) -> Result<AlertSummary
             COUNT(*) FILTER (WHERE i.expiry_date IS NOT NULL AND i.expiry_date <= CURRENT_DATE + 30)::bigint AS expiry_count,
             COUNT(*) FILTER (WHERE i.quantity <= 0)::bigint AS out_of_stock_count
         FROM wms.inventory i
-        WHERE i.deleted_at IS NULL AND ((i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity) OR (i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity) OR (i.reorder_point IS NOT NULL AND i.quantity <= i.reorder_point) OR i.quantity <= 0)"#
+        WHERE i.deleted_at IS NULL
+          AND i.tenant_id = $1::uuid
+          AND ((i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity) OR (i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity) OR (i.reorder_point IS NOT NULL AND i.quantity <= i.reorder_point) OR i.quantity <= 0)"#
     ))
+    .bind(tenant_id)
     .fetch_one(txn)
     .await?;
     Ok(AlertSummary {
@@ -356,6 +362,7 @@ pub async fn list_alerts(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<AlertQueryParams>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
@@ -367,6 +374,10 @@ pub async fn list_alerts(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     let page = normalize_page(params.page);
     let page_size = normalize_page_size(params.page_size);
@@ -428,6 +439,7 @@ pub async fn list_alerts(
           AND ($2::text IS NULL OR (CASE WHEN i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity THEN 'below_min' WHEN i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity THEN 'above_max' WHEN i.reorder_point IS NOT NULL AND i.quantity <= i.reorder_point THEN 'reorder_needed' WHEN i.quantity <= 0 THEN 'out_of_stock' ELSE NULL END) = $2)
           AND ($3::text IS NULL OR (CASE WHEN i.quantity <= 0 THEN 'critical' WHEN i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity * 0.5 THEN 'critical' WHEN i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity THEN 'warning' WHEN i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity THEN 'warning' ELSE 'info' END) = $3)
           AND ($4::uuid IS NULL OR i.warehouse_id = $4)
+          AND i.tenant_id = $7::uuid
         ORDER BY CASE WHEN i.quantity <= 0 THEN 0 WHEN i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity * 0.5 THEN 1 WHEN i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity THEN 2 ELSE 3 END, i.material_name, i.id
         LIMIT $5 OFFSET $6"#
     ))
@@ -437,6 +449,7 @@ pub async fn list_alerts(
     .bind(warehouse_id)
     .bind(page_size)
     .bind(offset)
+    .bind(tenant_id)
     .fetch_all(&mut **txn)
     .await;
 
@@ -462,12 +475,14 @@ pub async fn list_alerts(
           AND ($1::text IS NULL OR i.material_name ILIKE $1 OR i.material_code ILIKE $1)
           AND ($2::text IS NULL OR (CASE WHEN i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity THEN 'below_min' WHEN i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity THEN 'above_max' WHEN i.reorder_point IS NOT NULL AND i.quantity <= i.reorder_point THEN 'reorder_needed' WHEN i.quantity <= 0 THEN 'out_of_stock' ELSE NULL END) = $2)
           AND ($3::text IS NULL OR (CASE WHEN i.quantity <= 0 THEN 'critical' WHEN i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity * 0.5 THEN 'critical' WHEN i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity THEN 'warning' WHEN i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity THEN 'warning' ELSE 'info' END) = $3)
-          AND ($4::uuid IS NULL OR i.warehouse_id = $4)"#
+          AND ($4::uuid IS NULL OR i.warehouse_id = $4)
+          AND i.tenant_id = $5::uuid"#
             ))
             .bind(&search_pattern)
             .bind(alert_type)
             .bind(severity)
             .bind(warehouse_id)
+            .bind(tenant_id)
             .fetch_one(&mut **txn)
             .await
             {
@@ -514,6 +529,7 @@ pub async fn get_alert(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<InventoryAlert> {
     let mut guard = txn_arc.lock().await;
@@ -525,6 +541,10 @@ pub async fn get_alert(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     // 原实现既不判 deleted_at，也不判是否真的处于预警状态：任何库存 id 都能拿到一条「预警」。
     let result = sqlx::query(only_own_schema_query!(
@@ -544,9 +564,10 @@ pub async fn get_alert(
         FROM wms.inventory i
         LEFT JOIN wms.warehouses w ON i.warehouse_id = w.id AND w.deleted_at IS NULL
         LEFT JOIN wms.locations l ON i.location_id = l.id AND l.deleted_at IS NULL
-        WHERE i.deleted_at IS NULL AND ((i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity) OR (i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity) OR (i.reorder_point IS NOT NULL AND i.quantity <= i.reorder_point) OR i.quantity <= 0) AND i.id = $1"#
+        WHERE i.deleted_at IS NULL AND ((i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity) OR (i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity) OR (i.reorder_point IS NOT NULL AND i.quantity <= i.reorder_point) OR i.quantity <= 0) AND i.id = $1 AND i.tenant_id = $2::uuid"#
     ))
     .bind(id)
+    .bind(tenant_id)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -593,7 +614,6 @@ pub async fn acknowledge_alert(
         Ok(_) => {}
         Err(e) => return e.0,
     }
-
     let tenant = match tenant_of(&claims, &headers) {
         Ok(t) => t,
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
@@ -750,6 +770,7 @@ pub async fn acknowledge_alert(
 pub async fn get_alert_statistics(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
@@ -761,10 +782,14 @@ pub async fn get_alert_statistics(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     // 原实现把 critical/warning/info/above_max/reorder/expiry/out_of_stock 在 SQL 里写死 0，
     // 且 total 取的是 below_min_count；现在与 /alerts/summary 共用同一份口径。
-    let summary = match load_alert_summary(&mut **txn).await {
+    let summary = match load_alert_summary(&mut **txn, tenant_id).await {
         Ok(summary) => summary,
         Err(e) => {
             tracing::error!("获取预警汇总失败: {}", e);
@@ -780,10 +805,13 @@ pub async fn get_alert_statistics(
         FROM wms.inventory i
         LEFT JOIN wms.warehouses w ON i.warehouse_id = w.id AND w.deleted_at IS NULL
         LEFT JOIN wms.locations l ON i.location_id = l.id AND l.deleted_at IS NULL
-        WHERE i.deleted_at IS NULL AND ((i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity) OR (i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity) OR (i.reorder_point IS NOT NULL AND i.quantity <= i.reorder_point) OR i.quantity <= 0)
+        WHERE i.deleted_at IS NULL
+          AND i.tenant_id = $1::uuid
+          AND ((i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity) OR (i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity) OR (i.reorder_point IS NOT NULL AND i.quantity <= i.reorder_point) OR i.quantity <= 0)
         GROUP BY i.warehouse_id, w.warehouse_name
         ORDER BY COUNT(*) DESC, i.warehouse_id"#
     ))
+    .bind(tenant_id)
     .fetch_all(&mut **txn)
     .await
     {
@@ -811,11 +839,14 @@ pub async fn get_alert_statistics(
                   i.material_name AS material_name,
                   COUNT(*)::bigint AS alert_count
         FROM wms.inventory i
-        WHERE i.deleted_at IS NULL AND ((i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity) OR (i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity) OR (i.reorder_point IS NOT NULL AND i.quantity <= i.reorder_point) OR i.quantity <= 0)
+        WHERE i.deleted_at IS NULL
+          AND i.tenant_id = $1::uuid
+          AND ((i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity) OR (i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity) OR (i.reorder_point IS NOT NULL AND i.quantity <= i.reorder_point) OR i.quantity <= 0)
         GROUP BY i.material_code, i.material_name
         ORDER BY COUNT(*) DESC, i.material_code
         LIMIT 10"#
     ))
+    .bind(tenant_id)
     .fetch_all(&mut **txn)
     .await
     {
@@ -857,6 +888,7 @@ pub async fn get_alert_statistics(
 pub async fn get_alert_summary(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<AlertSummary> {
     let mut guard = txn_arc.lock().await;
@@ -868,8 +900,12 @@ pub async fn get_alert_summary(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
-    let summary = match load_alert_summary(&mut **txn).await {
+    let summary = match load_alert_summary(&mut **txn, tenant_id).await {
         Ok(summary) => summary,
         Err(e) => {
             tracing::error!("获取预警汇总失败: {}", e);
@@ -907,6 +943,7 @@ pub async fn get_alerts_by_warehouse(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<AlertQueryParams>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
@@ -918,6 +955,10 @@ pub async fn get_alerts_by_warehouse(
         Ok(_) => {}
         Err(e) => return e.0,
     }
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
 
     let warehouse_id = params.warehouse_id;
     let result = sqlx::query(only_own_schema_query!(
@@ -940,9 +981,11 @@ pub async fn get_alerts_by_warehouse(
         WHERE i.deleted_at IS NULL
           AND ((i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity) OR (i.max_quantity IS NOT NULL AND i.quantity > i.max_quantity) OR (i.reorder_point IS NOT NULL AND i.quantity <= i.reorder_point) OR i.quantity <= 0)
           AND ($1::uuid IS NULL OR i.warehouse_id = $1)
+          AND i.tenant_id = $2::uuid
         ORDER BY CASE WHEN i.quantity <= 0 THEN 0 WHEN i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity * 0.5 THEN 1 WHEN i.min_quantity IS NOT NULL AND i.quantity < i.min_quantity THEN 2 ELSE 3 END, i.material_name, i.id"#
     ))
     .bind(warehouse_id)
+    .bind(tenant_id)
     .fetch_all(&mut **txn)
     .await;
 
@@ -2171,12 +2214,14 @@ pub async fn list_alerts_short_alias(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<AlertQueryParams>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     list_alerts(
         State(state),
         Extension(claims),
         Query(params),
+        headers,
         Extension(txn_arc),
     )
     .await
@@ -2193,9 +2238,10 @@ pub async fn list_alerts_short_alias(
 pub async fn alert_statistics_short_alias(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
-    get_alert_statistics(State(state), Extension(claims), Extension(txn_arc)).await
+    get_alert_statistics(State(state), Extension(claims), headers, Extension(txn_arc)).await
 }
 
 /// 前端别名：GET /api/wms/alerts/{id}
@@ -2210,12 +2256,14 @@ pub async fn get_alert_short_alias(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
+    headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<InventoryAlert> {
     get_alert(
         State(state),
         Extension(claims),
         Path(id),
+        headers,
         Extension(txn_arc),
     )
     .await

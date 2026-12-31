@@ -142,6 +142,7 @@ fn get_default_pinned_apps() -> Vec<PinnedApp> {
     security(("BearerAuth" = ["portal:navigation:write"])),
     path = "/navigation/pinned",
     tag = "Navigation",
+    request_body = PinnedApp,
     responses(
         (status = 200, description = "Add pinned app", body = serde_json::Value),
         (status = 500, description = "Internal server error")

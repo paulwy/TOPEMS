@@ -28,6 +28,7 @@ import { materialPriceTrendApi } from '@/api/scm/materialPriceTrend';
 import type { TrendBoard, TrendRow } from '@/api/scm/materialPriceTrend';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { lineClampSx } from '../sharedSx';
 
 interface MaterialPriceTrendDialogProps {
   open: boolean;
@@ -269,12 +270,7 @@ export default function MaterialPriceTrendDialog({ open, onClose }: MaterialPric
                           <Typography
                             variant='caption'
                             title={r.hint}
-                            sx={{
-                              display: '-webkit-box',
-                              WebkitLineClamp: 2,
-                              WebkitBoxOrient: 'vertical',
-                              overflow: 'hidden',
-                            }}
+                            sx={lineClampSx(2)}
                           >
                             {r.hint}
                           </Typography>

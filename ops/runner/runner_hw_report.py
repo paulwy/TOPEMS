@@ -32,8 +32,42 @@ HOSTS = [
     ("WS07", "admin@192.168.130.9"),
     ("WS08", "admin@192.168.130.11"),
     ("WS09", "admin@192.168.130.3"),
-    ("WS10", "admin@192.168.130.4"),
+    ("WS10", "admin@192.168.130.16"),
 ]
+
+
+# 130 段地址的唯一事实源（2026-12-30 #2593 起）：/etc/topems/host-ip.tsv。
+# 130 段由 DHCP 分配、会漂：2026-12-31 实测 WS10 已由 .4 漂到 .16，写死地址会让巡检
+# 把它判成 UNREACH（假红），而主人在池里是 14 条 lane 全 online。表缺失/读不到时
+# 退回上面的常量，保证脚本在没有该文件的机器上仍能跑。
+HOST_IP_TSV = "/etc/topems/host-ip.tsv"
+
+
+def _load_host_map(path=HOST_IP_TSV):
+    """读 host-ip.tsv -> {宿主机名: 130 段地址}；文件不存在或无有效行时返回 {}。"""
+    m = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                if not line.strip() or line.lstrip().startswith("#"):
+                    continue
+                cols = line.rstrip("\n").split("\t")
+                if len(cols) < 2:
+                    continue
+                host, ip = cols[0].strip(), cols[1].strip()
+                if host.startswith("WS") and ip.count(".") == 3:
+                    m[host] = ip
+    except OSError:
+        pass
+    return m
+
+
+_IPMAP = _load_host_map()
+if _IPMAP:
+    HOSTS = [(h, None if t is None else "admin@" + _IPMAP.get(h, t.split("@")[-1]))
+             for h, t in HOSTS]
+
+
 # WS01/WS06/WS08/WS09 未装公钥：key 认证失败时回退 admin 密码
 def _load_ssh_pw():
     """口令不落盘：优先读 /etc/topems/ssh-pw，退 sudo -n cat，退环境变量。"""

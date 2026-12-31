@@ -10,6 +10,10 @@
 # path 以 /mnt/c/ 开头 → Windows 侧计划任务载荷（drvfs）：只落字节，属主/ACL 交 Windows，
 # 且不参与 daemon-reload；hosts 列按实际部署集合分组，同一路径不同内容可多行。
 #
+# 第 5 列 mode（2026-12-31 加，可选）：4 位八进制期望权限。给定时一律按它落盘（优先于
+#   扩展名推定——扩展名推定会把无扩展名的 /etc/sudoers.d/tykj-runner 写成 0755，sudo 不接受）；
+#   空或 "-" 时回落到老规则（*.service|*.timer|*.conf → 0644，其余 0755）。4 列老清单行为不变。
+#
 # 用法：
 #   systemd-apply.sh --src <含 ops/runner 的目录>            # 体检（默认）
 #   systemd-apply.sh --src <dir> --apply                     # 落盘
@@ -53,7 +57,7 @@ fi
 
 ok=0; drift=0; miss=0; badsrc=0; wrote=0; wrote_win=0
 
-while IFS=$'\t' read -r path hosts want src; do
+while IFS=$'\t' read -r path hosts want src mode; do
   case "$path" in ''|\#*) continue;; esac
   [ "$path" = "path" ] && continue
   [ -n "${src:-}" ] || continue
@@ -80,7 +84,17 @@ while IFS=$'\t' read -r path hosts want src; do
     state=MISSING; miss=$((miss+1))
   else
     cur="$(sha256sum "$tfile" | cut -c1-64)"
-    if [ "$cur" = "$want" ]; then state=OK; ok=$((ok+1))
+    if [ "$cur" = "$want" ]; then
+      # 内容对了还要看权限：清单声明了 mode 且实测不符 → 仍算待修（MODE），否则会「内容对、权限错」静默放过
+      wm="${mode:--}"
+      case "$wm" in
+        ''|-) state=OK; ok=$((ok+1)) ;;
+        *)
+          cm="$(stat -c %a "$tfile" 2>/dev/null || echo -)"
+          a_m="${cm#0}"; b_m="${wm#0}"     # stat 给 644、清单写 0644，去前导 0 再比
+          if [ "$a_m" = "-" ] || [ "$a_m" = "$b_m" ]; then state=OK; ok=$((ok+1))
+          else state=MODE; drift=$((drift+1)); fi ;;
+      esac
     else state=DRIFT; drift=$((drift+1)); fi
   fi
   [ "$BRIEF" -eq 1 ] && [ "$state" = "OK" ] && continue
@@ -91,9 +105,15 @@ while IFS=$'\t' read -r path hosts want src; do
       mkdir -p "$BAK/$(dirname "$path")"
       cp -a "$tfile" "$BAK/$path"
     fi
-    case "$tfile" in
-      *.service|*.timer|*.conf) _m=0644 ;;
-      *) _m=0755 ;;
+    case "${mode:--}" in
+      ''|-)
+        case "$tfile" in
+          *.service|*.timer|*.conf) _m=0644 ;;
+          *) _m=0755 ;;
+        esac ;;
+      *)
+        # 清单显式声明：优先于扩展名推定（无扩展名的 sudoers 就是靠这条拿到 0440）
+        _m="$mode" ;;
     esac
     case "$tfile" in
       /home/tykj/*) _o=tykj; _g=tykj ;;

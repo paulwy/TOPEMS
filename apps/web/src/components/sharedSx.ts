@@ -7,6 +7,7 @@
  * `--space-6`(24px)，与原来的 2/3 倍数取值等价，视觉不变。
  */
 
+import type { CSSProperties } from 'react';
 import type { SxProps, Theme } from '@mui/material';
 import { LINE_HEIGHT } from '@topems/tokens';
 
@@ -35,14 +36,27 @@ export const blockGapSx = { mb: 'var(--layout-block-gap)' } as const;
  *
  * 三者必须同时成立才生效 —— `-webkit-box` 提供截断盒、`vertical` 决定
  * 按行截、`hidden` 负责裁掉溢出。
+ *
+ * 第 47 轮补两处缺口：
+ * - `lineHeight` 变成可选第二参（默认 `compact`）—— 此前 15 处手写里有一处
+ *   （`ModuleCard` 的卡片描述）显式取 `normal` 撑卡片高度，不能为统一而改它；
+ * - 新增 `lineClampStyle`，给只能吃 React `style` 的 `<p>` 用（两处在
+ *   `NotificationItem` / `ProjectTemplateCard`，`sx` 走不进去）。两者共用同一份
+ *   属性定义，避免「sx 版改了、style 版忘了」。
  */
-export const lineClampSx = (lines: number): SxProps<Theme> => ({
-  display: '-webkit-box',
+const lineClampBase = (lines: number, lineHeight: number = LINE_HEIGHT.compact) => ({
+  display: '-webkit-box' as const,
   WebkitLineClamp: lines,
-  WebkitBoxOrient: 'vertical',
-  overflow: 'hidden',
-  lineHeight: LINE_HEIGHT.compact,
+  WebkitBoxOrient: 'vertical' as const,
+  overflow: 'hidden' as const,
+  lineHeight,
 });
+
+export const lineClampSx = (lines: number, lineHeight?: number): SxProps<Theme> =>
+  lineClampBase(lines, lineHeight);
+
+export const lineClampStyle = (lines: number, lineHeight?: number): CSSProperties =>
+  lineClampBase(lines, lineHeight);
 
 /**
  * P1-4：附注小字配方。

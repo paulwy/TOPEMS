@@ -32,6 +32,7 @@ import { semanticTileSx } from '@/theme/semanticTile';
 import { Search, RefreshCw, Filter, Plus, ChevronDown, ChevronUp, Grid, List } from 'lucide-react';
 import { EmptyState } from '@topems/shared-components';
 import { designTokens } from '@topems/tokens';
+import { lineClampSx } from '../sharedSx';
 
 /**
  * 统计卡片类型
@@ -637,13 +638,7 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
                 <Typography
                   variant='body2'
                   color='text.secondary'
-                  sx={{
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    display: '-webkit-box',
-                    WebkitLineClamp: 2,
-                    WebkitBoxOrient: 'vertical',
-                  }}
+                  sx={lineClampSx(2)}
                 >
                   {description}
                 </Typography>

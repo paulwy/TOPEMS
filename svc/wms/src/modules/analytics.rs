@@ -40,8 +40,10 @@ pub struct InventoryTurnoverData {
     pub period: String,
     pub turnover_rate: f64,
     pub turnover_days: f64,
-    pub cost_of_goods_sold: f64,
-    pub average_inventory_value: f64,
+    // 金额列：按「列类型优先 → numeric/Decimal、金额出参 JSON 字符串」出参，
+    // 不再经 ::float8 落进 f64 域（分/厘级对账差异在这类聚合上很显眼）。
+    pub cost_of_goods_sold: rust_decimal::Decimal,
+    pub average_inventory_value: rust_decimal::Decimal,
     pub outbound_count: i64,
 }
 
@@ -95,18 +97,82 @@ fn resolve_tenant_id(claims: &Claims) -> Result<Uuid, TopemsError> {
     }
 }
 
-fn parse_date_range(params: &AnalyticsQueryParams) -> (NaiveDate, NaiveDate) {
-    let end = params
+/// 校验并解析查询日期区间；结束日缺省为今天，开始日缺省为结束日前 90 天。
+/// 显式传入的日期格式错误、或 start > end 一律报错，不能静默回退默认区间，
+/// 否则前端会拿到与筛选条件不符的数据却以为查询成功。
+fn parse_date_range(params: &AnalyticsQueryParams) -> Result<(NaiveDate, NaiveDate), String> {
+    let end = match params
         .end_date
-        .as_ref()
-        .and_then(|s| s.parse::<chrono::NaiveDate>().ok())
-        .unwrap_or_else(|| chrono::Utc::now().date_naive());
-    let start = params
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(raw) => NaiveDate::parse_from_str(raw, "%Y-%m-%d")
+            .map_err(|_| format!("无效的 end_date: {raw}，格式应为 YYYY-MM-DD"))?,
+        None => chrono::Utc::now().date_naive(),
+    };
+    let start = match params
         .start_date
-        .as_ref()
-        .and_then(|s| s.parse::<chrono::NaiveDate>().ok())
-        .unwrap_or_else(|| end - chrono::Duration::days(90));
-    (start, end)
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(raw) => NaiveDate::parse_from_str(raw, "%Y-%m-%d")
+            .map_err(|_| format!("无效的 start_date: {raw}，格式应为 YYYY-MM-DD"))?,
+        None => end - chrono::Duration::days(90),
+    };
+    if start > end {
+        return Err(format!("start_date({start}) 不能晚于 end_date({end})"));
+    }
+    Ok((start, end))
+}
+
+/// 时间粒度白名单：只接受 month/week/day。
+/// 该值会作为 DATE_TRUNC 的入参，必须先收敛到有限集合再下库，禁止直接拼接 SQL。
+fn resolve_group_by(raw: Option<&str>) -> Result<&'static str, String> {
+    match raw.map(str::trim).filter(|s| !s.is_empty()) {
+        None => Ok("month"),
+        Some("month") => Ok("month"),
+        Some("week") => Ok("week"),
+        Some("day") => Ok("day"),
+        Some(other) => Err(format!("无效的 group_by: {other}，允许值 month/week/day")),
+    }
+}
+
+/// 仓库过滤条件：空串视为「不过滤」，非空必须是合法 UUID。
+/// 直接把原始字符串绑到 $n::uuid，非法值只会让整条查询报错（随后被吞掉），
+/// 所以必须先校验再下库。
+fn parse_warehouse_filter(raw: Option<&str>) -> Result<Option<Uuid>, String> {
+    match raw.map(str::trim).filter(|s| !s.is_empty()) {
+        None => Ok(None),
+        Some(v) => Uuid::parse_str(v)
+            .map(Some)
+            .map_err(|_| format!("无效的 warehouse_id: {v}")),
+    }
+}
+
+/// 一个聚合周期的天数，用于把「周期出库量 / 平均库存」折算成周转天数。
+fn period_days(group_by: &str) -> f64 {
+    match group_by {
+        "day" => 1.0,
+        "week" => 7.0,
+        _ => 30.0,
+    }
+}
+
+fn round2(value: f64) -> f64 {
+    (value * 100.0).round() / 100.0
+}
+
+/// 可选日期参数：缺省/空串表示不限，非空必须是 YYYY-MM-DD。
+/// 直接绑到 $n::date 时非法值只会让整条查询报错，必须先校验。
+fn parse_optional_date(raw: Option<&str>, field: &str) -> Result<Option<NaiveDate>, String> {
+    match raw.map(str::trim).filter(|s| !s.is_empty()) {
+        None => Ok(None),
+        Some(v) => NaiveDate::parse_from_str(v, "%Y-%m-%d")
+            .map(Some)
+            .map_err(|_| format!("无效的 {field}: {v}，格式应为 YYYY-MM-DD")),
+    }
 }
 
 fn format_period(date: NaiveDate, group_by: &str) -> String {
@@ -147,6 +213,14 @@ async fn get_inventory_turnover(
         Ok(t) => t,
         Err(e) => return ApiResponse::unauthorized(&e.classify().1),
     };
+    let (start, end) = match parse_date_range(&params) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let group_by = match resolve_group_by(params.group_by.as_deref()) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
     let db = wms_db(&state.db);
     // 请求事务复用：裸池上没有 app.tenant_id，RLS fail-closed 会把行全过滤掉。
     let mut scope = match db.scope_read_for_tenant(tenant).await {
@@ -156,45 +230,48 @@ async fn get_inventory_turnover(
             return ApiResponse::error(503, "数据库繁忙，请稍后重试");
         }
     };
+    let warehouse_id = match parse_warehouse_filter(params.warehouse_id.as_deref()) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
 
-    let (start, end) = parse_date_range(&params);
-    let group_by = params.group_by.as_deref().unwrap_or("month");
-
-    // 查询出库移动记录，按周期聚合
-    let warehouse_filter = params
-        .warehouse_id
-        .as_ref()
-        .map(|_| "AND from_warehouse_id = $4")
-        .unwrap_or("");
-    let sql = format!(
+    // 周期出库量与出库成本。流水表没有单价字段，成本按物料当前库存均价近似；
+    // 周期边界与统计口径全部用参数绑定，group_by 已收敛到白名单。
+    let rows = match sqlx::query(
         r#"
+        WITH prices AS (
+            SELECT material_code,
+                   COALESCE(AVG(COALESCE(purchase_price, 0)), 0) AS unit_cost
+            FROM wms.inventory
+            WHERE deleted_at IS NULL AND tenant_id = $4::uuid
+            GROUP BY material_code
+        )
         SELECT
-            DATE_TRUNC('{}', performed_at)::date AS period_date,
+            DATE_TRUNC($1, m.performed_at)::date AS period_date,
             COUNT(*) AS outbound_count,
-            COALESCE(SUM(quantity), 0)::float8 AS total_quantity
-        FROM wms.inventory_movements
-          WHERE movement_type = 'outbound'
-          AND status = 'completed'
-          AND performed_at >= $1
-          AND performed_at <= $2
-          AND tenant_id = $3::uuid
-          {}
+            COALESCE(SUM(m.quantity), 0)::float8 AS total_quantity,
+            COALESCE(SUM(m.quantity * COALESCE(p.unit_cost, 0)), 0) AS total_cost
+        FROM wms.inventory_movements m
+        LEFT JOIN prices p ON p.material_code = m.material_code
+        WHERE m.movement_type = 'outbound'
+          AND m.status = 'completed'
+          AND m.deleted_at IS NULL
+          AND m.performed_at >= $2
+          AND m.performed_at <= $3
+          AND m.tenant_id = $4::uuid
+          AND ($5::uuid IS NULL OR m.from_warehouse_id = $5::uuid)
         GROUP BY period_date
         ORDER BY period_date
         "#,
-        group_by, warehouse_filter
-    );
-
-    let mut query = sqlx::query(sqlx::AssertSqlSafe(sql))
-        .bind(start.and_hms_opt(0, 0, 0).unwrap())
-        .bind(end.and_hms_opt(23, 59, 59).unwrap())
-        .bind(tenant);
-
-    if let Some(wh_id) = &params.warehouse_id {
-        query = query.bind(wh_id.parse::<Uuid>().unwrap_or(Uuid::nil()));
-    }
-
-    let rows = match query.fetch_all(&mut scope).await {
+    )
+    .bind(group_by)
+    .bind(start.and_hms_opt(0, 0, 0).unwrap_or_default())
+    .bind(end.and_hms_opt(23, 59, 59).unwrap_or_default())
+    .bind(tenant)
+    .bind(warehouse_id)
+    .fetch_all(&mut scope)
+    .await
+    {
         Ok(r) => r,
         Err(e) => {
             tracing::error!("inventory_turnover query error: {}", e);
@@ -202,12 +279,23 @@ async fn get_inventory_turnover(
         }
     };
 
-    // 计算平均库存（简化：用当前库存作为平均库存的近似）
-    let avg_inventory: f64 = match sqlx::query_scalar(
-        "SELECT COALESCE(AVG(quantity), 0)::float8 FROM wms.inventory WHERE deleted_at IS NULL AND tenant_id = $1::uuid",
+    // 平均库存用当前库存量/金额近似（历史日均库存需要快照表，暂不可得）。
+    // 必须 SUM 后再算，不能对库存行取 AVG：库存是「按库位/批次拆开的多行」，
+    // AVG(quantity) 是单行平均量，与周期出库量不同量纲，会让周转率虚高几个数量级。
+    // 仓库过滤必须与分子一致，否则指定仓库时会出现「单仓出库量 / 全租户库存」。
+    let avg_row: Option<(Option<f64>, Option<rust_decimal::Decimal>)> = match sqlx::query_as(
+        r#"
+        SELECT COALESCE(SUM(quantity), 0)::float8 AS total_qty,
+               COALESCE(SUM(quantity * COALESCE(purchase_price, 0)), 0) AS total_value
+        FROM wms.inventory
+        WHERE deleted_at IS NULL
+          AND tenant_id = $1::uuid
+          AND ($2::uuid IS NULL OR warehouse_id = $2::uuid)
+        "#,
     )
     .bind(tenant)
-    .fetch_one(&mut scope)
+    .bind(warehouse_id)
+    .fetch_optional(&mut scope)
     .await
     {
         Ok(v) => v,
@@ -216,6 +304,18 @@ async fn get_inventory_turnover(
             return ApiResponse::server_error("获取库存周转数据失败");
         }
     };
+    let (avg_inventory_qty, avg_inventory_value) = avg_row
+        .map(|(qty, value)| {
+            (
+                qty.unwrap_or(0.0),
+                value.unwrap_or(rust_decimal::Decimal::ZERO),
+            )
+        })
+        .unwrap_or((0.0, rust_decimal::Decimal::ZERO));
+
+    // 周转天数按周期粒度折算（日/周/月），不能一律按 30 天，
+    // 否则按周、按天聚合时周转天数会整体偏大。
+    let days = period_days(group_by);
 
     let mut data = Vec::new();
     let mut total_turnover = 0.0;
@@ -225,14 +325,17 @@ async fn get_inventory_turnover(
         let period_date: NaiveDate = row.get("period_date");
         let outbound_count: i64 = row.get("outbound_count");
         let total_quantity: f64 = row.get::<Option<f64>, _>("total_quantity").unwrap_or(0.0);
+        let total_cost: rust_decimal::Decimal = row
+            .get::<Option<rust_decimal::Decimal>, _>("total_cost")
+            .unwrap_or(rust_decimal::Decimal::ZERO);
 
-        let turnover_rate = if avg_inventory > 0.0 {
-            total_quantity / avg_inventory
+        let turnover_rate = if avg_inventory_qty > 0.0 {
+            total_quantity / avg_inventory_qty
         } else {
             0.0
         };
         let turnover_days = if turnover_rate > 0.0 {
-            30.0 / turnover_rate
+            days / turnover_rate
         } else {
             0.0
         };
@@ -242,10 +345,10 @@ async fn get_inventory_turnover(
 
         data.push(InventoryTurnoverData {
             period: format_period(period_date, group_by),
-            turnover_rate: (turnover_rate * 100.0).round() / 100.0,
-            turnover_days: (turnover_days * 100.0).round() / 100.0,
-            cost_of_goods_sold: (total_quantity * 100.0).round() / 100.0,
-            average_inventory_value: (avg_inventory * 100.0).round() / 100.0,
+            turnover_rate: round2(turnover_rate),
+            turnover_days: round2(turnover_days),
+            cost_of_goods_sold: round_money(total_cost),
+            average_inventory_value: round_money(avg_inventory_value),
             outbound_count,
         });
     }
@@ -261,14 +364,22 @@ async fn get_inventory_turnover(
         InventoryTurnoverResponse {
             data,
             summary: InventoryTurnoverSummary {
-                total_turnover: (total_turnover * 100.0).round() / 100.0,
-                avg_turnover: (avg_turnover * 100.0).round() / 100.0,
+                total_turnover: round2(total_turnover),
+                avg_turnover: round2(avg_turnover),
                 total_outbound,
                 period_count,
             },
         },
         "库存周转率查询成功",
     )
+}
+
+/// 金额出参取整：2 位小数、远离零（与 f64 `.round()` 口径一致）。
+///
+/// `Decimal::round_dp` 是银行家舍入，与调用方历史 f64 行为不同，因此显式指定
+/// [`RoundingStrategy::MidpointAwayFromZero`]。
+fn round_money(value: rust_decimal::Decimal) -> rust_decimal::Decimal {
+    value.round_dp_with_strategy(2, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
 }
 
 // ===== 订单履约率 =====
@@ -293,6 +404,14 @@ async fn get_order_fulfillment(
         Ok(id) => id,
         Err(e) => return ApiResponse::unauthorized(&e.classify().1),
     };
+    let (start, end) = match parse_date_range(&params) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let group_by = match resolve_group_by(params.group_by.as_deref()) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
     let db = wms_db(&state.db);
     let mut scope = match db.scope_read_for_tenant(tenant_id).await {
         Ok(s) => s,
@@ -301,55 +420,63 @@ async fn get_order_fulfillment(
             return ApiResponse::error(503, "数据库繁忙，请稍后重试");
         }
     };
+    let warehouse_id = match parse_warehouse_filter(params.warehouse_id.as_deref()) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
 
-    let (start, end) = parse_date_range(&params);
-    let group_by = params.group_by.as_deref().unwrap_or("month");
-
-    let warehouse_filter = params
-        .warehouse_id
-        .as_ref()
-        .map(|_| "AND warehouse_id = $4")
-        .unwrap_or("");
-    let sql = format!(
+    // 口径说明：
+    // - 租户隔离走 tenant_id；原实现把 tenant_id 绑到 organization_id 上，
+    //   组织与租户不一致的订单会被全部漏掉。
+    // - 「已履约」= status IN ('shipped','delivered','completed')。wms.outbound_orders.status
+    //   是 varchar(20)、库里没有枚举约束（Rust 侧也是 String），且 svc/wms/src/modules/
+    //   data_sync.rs 的 CRM 外发分支会真实写入 status='shipped'；本 PR 上一版只认
+    //   completed，会把「已发运未签收」的单从履约数里漏掉、履约率被系统性低估。
+    //   delivered 在 wms 侧没有任何写入点（存量行可能存在），保留在集合里兼容历史数据。
+    // - 履约时长 = actual_ship_date - created_at（下单到发货），
+    //   原实现算的是实际发货日与计划发货日之差，那是计划偏差不是履约时长。
+    //   外发写入只改 status 不写 actual_ship_date，这类单不计入时长与及时率分母。
+    // - 汇总的履约时长必须按订单数加权，不能对各周期均值再取算术平均。
+    let rows = match sqlx::query(
         r#"
         SELECT
-            DATE_TRUNC('{}', created_at)::date AS period_date,
+            DATE_TRUNC($1, created_at AT TIME ZONE 'Asia/Shanghai')::date AS period_date,
             COUNT(*) AS total_orders,
             COUNT(*) FILTER (WHERE status IN ('shipped', 'delivered', 'completed')) AS fulfilled_orders,
             COUNT(*) FILTER (
                 WHERE status IN ('shipped', 'delivered', 'completed')
-                AND actual_ship_date <= expected_ship_date
+                  AND actual_ship_date IS NOT NULL
+                  AND expected_ship_date IS NOT NULL
+                  AND actual_ship_date <= expected_ship_date
             ) AS on_time_orders,
-            COALESCE(AVG(
+            COUNT(*) FILTER (
+                WHERE status IN ('shipped', 'delivered', 'completed') AND actual_ship_date IS NOT NULL
+            ) AS fulfilled_with_ship_date,
+            COALESCE(SUM(
                 CASE
-                    WHEN actual_ship_date IS NOT NULL AND expected_ship_date IS NOT NULL
-                    THEN ((actual_ship_date AT TIME ZONE 'Asia/Shanghai')::date
-                          - (expected_ship_date AT TIME ZONE 'Asia/Shanghai')::date)::integer
-                    ELSE NULL
+                    WHEN status IN ('shipped', 'delivered', 'completed') AND actual_ship_date IS NOT NULL
+                    THEN EXTRACT(EPOCH FROM (actual_ship_date - created_at)) / 86400.0
+                    ELSE 0
                 END
-            ), 0) AS avg_fulfillment_days
+            ), 0)::float8 AS total_fulfillment_days
         FROM wms.outbound_orders
-        WHERE organization_id = $1
-          AND deleted_at IS NULL
+        WHERE deleted_at IS NULL
+          AND tenant_id = $4::uuid
           AND created_at >= $2
           AND created_at <= $3
-          {}
+          AND ($5::uuid IS NULL OR warehouse_id = $5::uuid)
         GROUP BY period_date
         ORDER BY period_date
         "#,
-        group_by, warehouse_filter
-    );
-
-    let mut query = sqlx::query(sqlx::AssertSqlSafe(sql))
-        .bind(tenant_id)
-        .bind(start.and_hms_opt(0, 0, 0).unwrap())
-        .bind(end.and_hms_opt(23, 59, 59).unwrap());
-
-    if let Some(wh_id) = &params.warehouse_id {
-        query = query.bind(wh_id.parse::<Uuid>().unwrap_or(Uuid::nil()));
-    }
-
-    let rows = match query.fetch_all(&mut scope).await {
+    )
+    .bind(group_by)
+    .bind(start.and_hms_opt(0, 0, 0).unwrap_or_default())
+    .bind(end.and_hms_opt(23, 59, 59).unwrap_or_default())
+    .bind(tenant_id)
+    .bind(warehouse_id)
+    .fetch_all(&mut scope)
+    .await
+    {
         Ok(r) => r,
         Err(e) => {
             tracing::error!("order_fulfillment query error: {}", e);
@@ -361,16 +488,19 @@ async fn get_order_fulfillment(
     let mut total_orders = 0i64;
     let mut fulfilled_orders = 0i64;
     let mut on_time_orders = 0i64;
+    let mut fulfilled_with_ship_date = 0i64;
     let mut total_fulfillment_days = 0.0;
-    let mut period_with_data = 0i64;
 
     for row in rows {
         let period_date: NaiveDate = row.get("period_date");
         let period_total: i64 = row.get("total_orders");
         let period_fulfilled: i64 = row.get("fulfilled_orders");
         let period_on_time: i64 = row.get("on_time_orders");
-        let avg_days: f64 = row
-            .get::<Option<f64>, _>("avg_fulfillment_days")
+        let period_shipped: i64 = row.try_get("fulfilled_with_ship_date").unwrap_or(0);
+        let period_days: f64 = row
+            .try_get::<Option<f64>, _>("total_fulfillment_days")
+            .ok()
+            .flatten()
             .unwrap_or(0.0);
 
         let fulfillment_rate = if period_total > 0 {
@@ -383,23 +513,26 @@ async fn get_order_fulfillment(
         } else {
             0.0
         };
+        let avg_days = if period_shipped > 0 {
+            period_days / period_shipped as f64
+        } else {
+            0.0
+        };
 
         total_orders += period_total;
         fulfilled_orders += period_fulfilled;
         on_time_orders += period_on_time;
-        if period_total > 0 {
-            total_fulfillment_days += avg_days;
-            period_with_data += 1;
-        }
+        fulfilled_with_ship_date += period_shipped;
+        total_fulfillment_days += period_days;
 
         data.push(OrderFulfillmentData {
             period: format_period(period_date, group_by),
             total_orders: period_total,
             fulfilled_orders: period_fulfilled,
-            fulfillment_rate: (fulfillment_rate * 100.0).round() / 100.0,
-            avg_fulfillment_days: (avg_days * 100.0).round() / 100.0,
+            fulfillment_rate: round2(fulfillment_rate),
+            avg_fulfillment_days: round2(avg_days),
             on_time_orders: period_on_time,
-            on_time_rate: (on_time_rate * 100.0).round() / 100.0,
+            on_time_rate: round2(on_time_rate),
         });
     }
 
@@ -413,8 +546,8 @@ async fn get_order_fulfillment(
     } else {
         0.0
     };
-    let overall_avg_days = if period_with_data > 0 {
-        total_fulfillment_days / period_with_data as f64
+    let overall_avg_days = if fulfilled_with_ship_date > 0 {
+        total_fulfillment_days / fulfilled_with_ship_date as f64
     } else {
         0.0
     };
@@ -425,9 +558,9 @@ async fn get_order_fulfillment(
             summary: OrderFulfillmentSummary {
                 total_orders,
                 fulfilled_orders,
-                fulfillment_rate: (overall_fulfillment_rate * 100.0).round() / 100.0,
-                avg_fulfillment_days: (overall_avg_days * 100.0).round() / 100.0,
-                on_time_rate: (overall_on_time_rate * 100.0).round() / 100.0,
+                fulfillment_rate: round2(overall_fulfillment_rate),
+                avg_fulfillment_days: round2(overall_avg_days),
+                on_time_rate: round2(overall_on_time_rate),
             },
         },
         "订单履约率查询成功",
@@ -487,12 +620,28 @@ pub async fn get_flow_trend(
         return e.0;
     }
 
-    let group_by = params.group_by.as_deref().unwrap_or("month");
-    let date_trunc = match group_by {
-        "day" => "day",
-        "week" => "week",
-        _ => "month",
+    let group_by = match resolve_group_by(params.group_by.as_deref()) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
     };
+    let date_trunc = group_by;
+    let warehouse_id = match parse_warehouse_filter(params.warehouse_id.as_deref()) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let start_date = match parse_optional_date(params.start_date.as_deref(), "start_date") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let end_date = match parse_optional_date(params.end_date.as_deref(), "end_date") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    if let (Some(s), Some(e)) = (start_date, end_date) {
+        if s > e {
+            return ApiResponse::bad_request(&format!("start_date({s}) 不能晚于 end_date({e})"));
+        }
+    }
 
     // fail-closed RLS 后裸池无租户 GUC，必须开显式租户只读作用域，
     // 否则 RLS 会把所有行过滤掉（显式谓词无法绕过 RLS）。
@@ -519,23 +668,23 @@ pub async fn get_flow_trend(
     let inbound_result = sqlx::query(
         r#"
         SELECT
-            DATE_TRUNC($1, created_at) as period,
-            COALESCE(SUM(total_items), 0) as total_qty,
+            DATE_TRUNC($1, created_at AT TIME ZONE 'Asia/Shanghai')::date as period,
+            COALESCE(SUM(COALESCE(i.total_quantity, 0)), 0) as total_qty,
             COUNT(*) as order_count
-        FROM wms.inbound_orders
-        WHERE deleted_at IS NULL
-          AND tenant_id = $5::uuid
-          AND ($2::date IS NULL OR created_at >= $2::date)
-          AND ($3::date IS NULL OR created_at <= $3::date)
-          AND ($4::uuid IS NULL OR warehouse_id = $4::uuid)
-        GROUP BY DATE_TRUNC($1, created_at)
+        FROM wms.inbound_orders i
+        WHERE i.deleted_at IS NULL
+          AND i.tenant_id = $5::uuid
+          AND ($2::date IS NULL OR (i.created_at AT TIME ZONE 'Asia/Shanghai')::date >= $2::date)
+          AND ($3::date IS NULL OR (i.created_at AT TIME ZONE 'Asia/Shanghai')::date <= $3::date)
+          AND ($4::uuid IS NULL OR i.warehouse_id = $4::uuid)
+        GROUP BY period
         ORDER BY period ASC
         "#,
     )
     .bind(date_trunc)
-    .bind(params.start_date.as_deref())
-    .bind(params.end_date.as_deref())
-    .bind(params.warehouse_id.as_deref())
+    .bind(start_date)
+    .bind(end_date)
+    .bind(warehouse_id)
     .bind(tenant)
     .fetch_all(&mut scope)
     .await;
@@ -544,23 +693,23 @@ pub async fn get_flow_trend(
     let outbound_result = sqlx::query(
         r#"
         SELECT
-            DATE_TRUNC($1, created_at) as period,
-            COALESCE(SUM(total_items), 0) as total_qty,
+            DATE_TRUNC($1, created_at AT TIME ZONE 'Asia/Shanghai')::date as period,
+            COALESCE(SUM(COALESCE(o.total_quantity, 0)), 0) as total_qty,
             COUNT(*) as order_count
-        FROM wms.outbound_orders
-        WHERE deleted_at IS NULL
-          AND tenant_id = $5::uuid
-          AND ($2::date IS NULL OR created_at >= $2::date)
-          AND ($3::date IS NULL OR created_at <= $3::date)
-          AND ($4::uuid IS NULL OR warehouse_id = $4::uuid)
-        GROUP BY DATE_TRUNC($1, created_at)
+        FROM wms.outbound_orders o
+        WHERE o.deleted_at IS NULL
+          AND o.tenant_id = $5::uuid
+          AND ($2::date IS NULL OR (o.created_at AT TIME ZONE 'Asia/Shanghai')::date >= $2::date)
+          AND ($3::date IS NULL OR (o.created_at AT TIME ZONE 'Asia/Shanghai')::date <= $3::date)
+          AND ($4::uuid IS NULL OR o.warehouse_id = $4::uuid)
+        GROUP BY period
         ORDER BY period ASC
         "#,
     )
     .bind(date_trunc)
-    .bind(params.start_date.as_deref())
-    .bind(params.end_date.as_deref())
-    .bind(params.warehouse_id.as_deref())
+    .bind(start_date)
+    .bind(end_date)
+    .bind(warehouse_id)
     .bind(tenant)
     .fetch_all(&mut scope)
     .await;
@@ -574,74 +723,66 @@ pub async fn get_flow_trend(
     // 合并入库和出库数据
     let mut periods = std::collections::BTreeMap::new();
 
-    // 查询失败必须失败关闭：以前 if let Ok 吞错，SQL 出错也会 200 + 全 0 报表
     let inbound_rows = match inbound_result {
         Ok(rows) => rows,
         Err(e) => {
-            tracing::error!("flow_trend 入库趋势查询失败: {}", e);
-            return ApiResponse::server_error("流量趋势查询失败");
+            tracing::error!("入库趋势查询失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("查询失败", e));
         }
     };
+    for row in inbound_rows {
+        let period: Option<NaiveDate> = row.try_get("period").ok().flatten();
+        let qty: f64 = big_decimal_to_f64(
+            row.try_get::<Option<bigdecimal::BigDecimal>, _>("total_qty")
+                .ok()
+                .flatten(),
+        );
+        let count: i64 = row.try_get("order_count").unwrap_or(0);
+        let Some(period) = period else {
+            tracing::warn!("入库趋势行缺少 period，跳过该行");
+            continue;
+        };
+        let key = format_period(period, group_by);
+        periods
+            .entry(key.clone())
+            .or_insert_with(|| (0.0, 0.0, 0i64, 0i64));
+        if let Some(v) = periods.get_mut(&key) {
+            v.0 = qty;
+            v.2 = count;
+        }
+        total_inbound_qty += qty;
+        total_inbound_count += count;
+    }
+
     let outbound_rows = match outbound_result {
         Ok(rows) => rows,
         Err(e) => {
-            tracing::error!("flow_trend 出库趋势查询失败: {}", e);
-            return ApiResponse::server_error("流量趋势查询失败");
+            tracing::error!("出库趋势查询失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("查询失败", e));
         }
     };
-
-    {
-        for row in inbound_rows {
-            let period: Option<chrono::DateTime<chrono::Utc>> =
-                row.try_get("period").ok().flatten();
-            let qty: f64 = big_decimal_to_f64(
-                row.try_get::<Option<bigdecimal::BigDecimal>, _>("total_qty")
-                    .ok()
-                    .flatten(),
-            );
-            let count: i64 = row.try_get("order_count").unwrap_or(0);
-            let Some(period) = period else {
-                tracing::warn!("入库趋势行缺少 period，跳过该行");
-                continue;
-            };
-            let key = format_period_date(period, group_by);
-            periods
-                .entry(key.clone())
-                .or_insert_with(|| (0.0, 0.0, 0i64, 0i64));
-            if let Some(v) = periods.get_mut(&key) {
-                v.0 = qty;
-                v.2 = count;
-            }
-            total_inbound_qty += qty;
-            total_inbound_count += count;
+    for row in outbound_rows {
+        let period: Option<NaiveDate> = row.try_get("period").ok().flatten();
+        let qty: f64 = big_decimal_to_f64(
+            row.try_get::<Option<bigdecimal::BigDecimal>, _>("total_qty")
+                .ok()
+                .flatten(),
+        );
+        let count: i64 = row.try_get("order_count").unwrap_or(0);
+        let Some(period) = period else {
+            tracing::warn!("出库趋势行缺少 period，跳过该行");
+            continue;
+        };
+        let key = format_period(period, group_by);
+        periods
+            .entry(key.clone())
+            .or_insert_with(|| (0.0, 0.0, 0i64, 0i64));
+        if let Some(v) = periods.get_mut(&key) {
+            v.1 = qty;
+            v.3 = count;
         }
-    }
-
-    {
-        for row in outbound_rows {
-            let period: Option<chrono::DateTime<chrono::Utc>> =
-                row.try_get("period").ok().flatten();
-            let qty: f64 = big_decimal_to_f64(
-                row.try_get::<Option<bigdecimal::BigDecimal>, _>("total_qty")
-                    .ok()
-                    .flatten(),
-            );
-            let count: i64 = row.try_get("order_count").unwrap_or(0);
-            let Some(period) = period else {
-                tracing::warn!("出库趋势行缺少 period，跳过该行");
-                continue;
-            };
-            let key = format_period_date(period, group_by);
-            periods
-                .entry(key.clone())
-                .or_insert_with(|| (0.0, 0.0, 0i64, 0i64));
-            if let Some(v) = periods.get_mut(&key) {
-                v.1 = qty;
-                v.3 = count;
-            }
-            total_outbound_qty += qty;
-            total_outbound_count += count;
-        }
+        total_outbound_qty += qty;
+        total_outbound_count += count;
     }
 
     for (period, (inbound_qty, outbound_qty, inbound_count, outbound_count)) in periods {
@@ -722,6 +863,10 @@ pub async fn get_abc_analysis(
             return ApiResponse::error(503, "数据库繁忙，请稍后重试");
         }
     };
+    let warehouse_id = match parse_warehouse_filter(params.warehouse_id.as_deref()) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
 
     // 按物料汇总价值
     let result = sqlx::query(
@@ -739,7 +884,7 @@ pub async fn get_abc_analysis(
         ORDER BY total_value DESC
         "#,
     )
-    .bind(params.warehouse_id.as_deref())
+    .bind(warehouse_id)
     .bind(tenant)
     .fetch_all(&mut scope)
     .await;
@@ -750,22 +895,19 @@ pub async fn get_abc_analysis(
     let rows = match result {
         Ok(rows) => rows,
         Err(e) => {
-            tracing::error!("abc_analysis 查询失败: {}", e);
-            return ApiResponse::server_error("ABC分析查询失败");
+            tracing::error!("ABC 物料价值查询失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("查询失败", e));
         }
     };
-
-    {
-        for row in rows {
-            let code: String = row.try_get("material_code").unwrap_or_default();
-            let value: f64 = big_decimal_to_f64(
-                row.try_get::<Option<bigdecimal::BigDecimal>, _>("total_value")
-                    .ok()
-                    .flatten(),
-            );
-            materials.push((code, value));
-            total_value += value;
-        }
+    for row in rows {
+        let code: String = row.try_get("material_code").unwrap_or_default();
+        let value: f64 = big_decimal_to_f64(
+            row.try_get::<Option<bigdecimal::BigDecimal>, _>("total_value")
+                .ok()
+                .flatten(),
+        );
+        materials.push((code, value));
+        total_value += value;
     }
 
     // ABC分类：A类(前70%价值)、B类(70-90%)、C类(90-100%)
@@ -898,6 +1040,10 @@ pub async fn get_age_pareto(
             return ApiResponse::error(503, "数据库繁忙，请稍后重试");
         }
     };
+    let warehouse_id = match parse_warehouse_filter(params.warehouse_id.as_deref()) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
 
     let result = sqlx::query(
         r#"
@@ -914,7 +1060,7 @@ pub async fn get_age_pareto(
         ORDER BY total_value DESC
         "#,
     )
-    .bind(params.warehouse_id.as_deref())
+    .bind(warehouse_id)
     .bind(tenant)
     .fetch_all(&mut scope)
     .await;
@@ -927,36 +1073,33 @@ pub async fn get_age_pareto(
     let rows = match result {
         Ok(rows) => rows,
         Err(e) => {
-            tracing::error!("age_pareto 查询失败: {}", e);
-            return ApiResponse::server_error("库龄分析查询失败");
+            tracing::error!("库龄查询失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("查询失败", e));
         }
     };
+    for row in rows {
+        let value: f64 = big_decimal_to_f64(
+            row.try_get::<Option<bigdecimal::BigDecimal>, _>("total_value")
+                .ok()
+                .flatten(),
+        );
+        let earliest: Option<chrono::NaiveDate> = row.try_get("earliest_date").ok().flatten();
+        let days = earliest.map(|d| (now - d).num_days()).unwrap_or(0);
 
-    {
-        for row in rows {
-            let value: f64 = big_decimal_to_f64(
-                row.try_get::<Option<bigdecimal::BigDecimal>, _>("total_value")
-                    .ok()
-                    .flatten(),
-            );
-            let earliest: Option<chrono::NaiveDate> = row.try_get("earliest_date").ok().flatten();
-            let days = earliest.map(|d| (now - d).num_days()).unwrap_or(0);
+        let bucket = if days <= 30 {
+            "0-30天"
+        } else if days <= 90 {
+            "31-90天"
+        } else if days <= 180 {
+            "91-180天"
+        } else if days <= 365 {
+            "181-365天"
+        } else {
+            "365天以上"
+        };
 
-            let bucket = if days <= 30 {
-                "0-30天"
-            } else if days <= 90 {
-                "31-90天"
-            } else if days <= 180 {
-                "91-180天"
-            } else if days <= 365 {
-                "181-365天"
-            } else {
-                "365天以上"
-            };
-
-            items.push((bucket.to_string(), value, days));
-            total_value += value;
-        }
+        items.push((bucket.to_string(), value, days));
+        total_value += value;
     }
 
     // 按库龄桶汇总
@@ -1045,14 +1188,9 @@ pub async fn get_location_utilization(
             return ApiResponse::error(503, "数据库繁忙，请稍后重试");
         }
     };
-
-    // warehouse_id 直接进 $1::uuid，非法值会变成 500，这里先收敛成 400。
-    let warehouse_id: Option<Uuid> = match params.warehouse_id.as_deref() {
-        Some(raw) if !raw.trim().is_empty() => match Uuid::parse_str(raw.trim()) {
-            Ok(id) => Some(id),
-            Err(_) => return ApiResponse::bad_request("无效的仓库ID"),
-        },
-        _ => None,
+    let warehouse_id = match parse_warehouse_filter(params.warehouse_id.as_deref()) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
     };
 
     let result = sqlx::query(
@@ -1063,7 +1201,15 @@ pub async fn get_location_utilization(
             COUNT(*) as total_locations,
             COUNT(*) FILTER (WHERE l.current_quantity > 0) as used_locations,
             COALESCE(AVG(CASE WHEN l.capacity > 0 THEN l.current_quantity / l.capacity ELSE 0 END), 0) as avg_capacity_usage,
-            COUNT(*) FILTER (WHERE l.current_quantity > 0 AND l.updated_at < NOW() - INTERVAL '90 days') as dead_stock_locations
+            COUNT(*) FILTER (
+                WHERE l.current_quantity > 0
+                  AND NOT EXISTS (
+                      SELECT 1 FROM wms.inventory i
+                      WHERE i.location_id = l.id
+                        AND i.deleted_at IS NULL
+                        AND i.last_movement_date >= NOW() - INTERVAL '90 days'
+                  )
+            ) as dead_stock_locations
         FROM wms.locations l
         LEFT JOIN wms.warehouses w ON l.warehouse_id = w.id AND w.tenant_id = $2::uuid
         WHERE l.deleted_at IS NULL
@@ -1086,43 +1232,40 @@ pub async fn get_location_utilization(
     let rows = match result {
         Ok(rows) => rows,
         Err(e) => {
-            tracing::error!("location_utilization 查询失败: {}", e);
-            return ApiResponse::server_error("库位利用率查询失败");
+            tracing::error!("库位利用率查询失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("查询失败", e));
         }
     };
+    for row in rows {
+        let warehouse_id: Option<Uuid> = row.try_get("warehouse_id").ok();
+        let warehouse_name: String = row
+            .try_get::<Option<String>, _>("warehouse_name")
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| "未知仓库".to_string());
+        let total: i64 = row.try_get("total_locations").unwrap_or(0);
+        let used: i64 = row.try_get("used_locations").unwrap_or(0);
+        let avg_usage: f64 = row.try_get("avg_capacity_usage").unwrap_or(0.0);
+        let dead: i64 = row.try_get("dead_stock_locations").unwrap_or(0);
 
-    {
-        for row in rows {
-            let warehouse_id: Option<Uuid> = row.try_get("warehouse_id").ok();
-            let warehouse_name: String = row
-                .try_get::<Option<String>, _>("warehouse_name")
-                .ok()
-                .flatten()
-                .unwrap_or_else(|| "未知仓库".to_string());
-            let total: i64 = row.try_get("total_locations").unwrap_or(0);
-            let used: i64 = row.try_get("used_locations").unwrap_or(0);
-            let avg_usage: f64 = row.try_get("avg_capacity_usage").unwrap_or(0.0);
-            let dead: i64 = row.try_get("dead_stock_locations").unwrap_or(0);
+        let utilization = if total > 0 {
+            (used as f64 / total as f64 * 10000.0).round() / 100.0
+        } else {
+            0.0
+        };
 
-            let utilization = if total > 0 {
-                (used as f64 / total as f64 * 10000.0).round() / 100.0
-            } else {
-                0.0
-            };
+        data.push(LocationUtilizationData {
+            warehouse_id,
+            warehouse_name,
+            total_locations: total,
+            used_locations: used,
+            utilization_rate: utilization,
+            avg_capacity_usage: (avg_usage * 10000.0).round() / 100.0,
+            dead_stock_locations: dead,
+        });
 
-            data.push(LocationUtilizationData {
-                warehouse_id,
-                warehouse_name,
-                total_locations: total,
-                used_locations: used,
-                utilization_rate: utilization,
-                avg_capacity_usage: (avg_usage * 10000.0).round() / 100.0,
-                dead_stock_locations: dead,
-            });
-
-            total_locations += total;
-            used_locations += used;
-        }
+        total_locations += total;
+        used_locations += used;
     }
 
     let overall_utilization = if total_locations > 0 {
@@ -1144,14 +1287,10 @@ pub async fn get_location_utilization(
 
 // ===== 辅助函数 =====
 
-fn format_period_date(dt: chrono::DateTime<chrono::Utc>, group_by: &str) -> String {
-    let dt = dt.naive_utc();
-    match group_by {
-        "day" => dt.format("%Y-%m-%d").to_string(),
-        "week" => dt.format("%Y-W%U").to_string(),
-        _ => dt.format("%Y-%m").to_string(),
-    }
-}
+// 周期标签统一走 `format_period(NaiveDate, group_by)`：趋势接口的 SQL 直接返回
+// `DATE_TRUNC(...)::date`（上海本地日期），不再在外层 `AT TIME ZONE` 转回
+// timestamptz 再取 `naive_utc().date()`——那样会把上海 0 点算成前一日 16:00Z，
+// 按天分组的标签整体前移一天、按周分组的 ISO 周边界错位。
 
 // ===== Dashboard 汇总 =====
 
@@ -1203,16 +1342,19 @@ pub async fn get_dashboard_summary(
     };
 
     // 仓库数
-    let warehouse_count: i64 = sqlx::query_scalar(
+    let warehouse_count: i64 = match sqlx::query_scalar(
         "SELECT COUNT(*) FROM wms.warehouses WHERE deleted_at IS NULL AND tenant_id = $1::uuid",
     )
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "warehouse_count 统计失败，按 0 展示");
-        0
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "warehouse_count 统计失败");
+            return ApiResponse::server_error("获取 Dashboard 数据失败");
+        }
+    };
 
     // 库存总量和SKU数
     let inventory_row: (Option<f64>, Option<i64>) = match sqlx::query_as(
@@ -1229,33 +1371,51 @@ pub async fn get_dashboard_summary(
         }
     };
 
-    // 今日入库数
-    let inbound_today: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM wms.inbound_orders WHERE DATE(created_at) = CURRENT_DATE AND deleted_at IS NULL AND tenant_id = $1::uuid"
+    // 今日入库数。DATE(created_at) = CURRENT_DATE 用的是库会话时区（多为 UTC），
+    // 东八区 0-8 点会把「今天」算成昨天；改成按业务时区取当日 0 点作为下界，
+    // 同时保留 created_at >= 起点 的范围谓词，能走索引。
+    let inbound_today: i64 = match sqlx::query_scalar(
+        "SELECT COUNT(*) FROM wms.inbound_orders \
+         WHERE deleted_at IS NULL AND tenant_id = $1::uuid \
+           AND created_at >= DATE_TRUNC('day', NOW() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai'"
     )
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "inbound_today 统计失败，按 0 展示");
-        0
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "inbound_today 统计失败");
+            return ApiResponse::server_error("获取 Dashboard 数据失败");
+        }
+    };
 
-    // 今日出库数
-    let outbound_today: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM wms.outbound_orders WHERE DATE(created_at) = CURRENT_DATE AND deleted_at IS NULL AND tenant_id = $1::uuid"
+    // 今日出库数（时区与入库口径一致）
+    let outbound_today: i64 = match sqlx::query_scalar(
+        "SELECT COUNT(*) FROM wms.outbound_orders \
+         WHERE deleted_at IS NULL AND tenant_id = $1::uuid \
+           AND created_at >= DATE_TRUNC('day', NOW() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai'"
     )
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "outbound_today 统计失败，按 0 展示");
-        0
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "outbound_today 统计失败");
+            return ApiResponse::server_error("获取 Dashboard 数据失败");
+        }
+    };
 
     // 告警数
     let alert_row: (Option<i64>, Option<i64>) = match sqlx::query_as(
-        "SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE severity = 'critical') as critical FROM wms.alerts WHERE status = 'active' AND deleted_at IS NULL AND tenant_id = $1::uuid"
+        // wms.alerts 是 20261013100000 为「让这条查询能跑」建的占位表，
+        // 全仓没有任何写入方，继续查它会让看板告警数恒为 0。
+        // 真实告警落在 wms.inventory_alert_records，status 由预警链路固定写
+        // 'pending'（确认只落审计日志）。
+        "SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE severity = 'critical') as critical \
+         FROM wms.inventory_alert_records \
+         WHERE status = 'pending' AND deleted_at IS NULL AND tenant_id = $1::uuid",
     )
     .bind(tenant)
     .fetch_one(&mut scope)
@@ -1268,10 +1428,18 @@ pub async fn get_dashboard_summary(
         }
     };
 
-    // 库位利用率（简化：已使用库位/总库位）
+    // 库位利用率（已使用库位 / 总库位）
+    // LocationStatus 枚举是 available/partial/full/inactive，没有 'occupied'，
+    // 原写法恒不命中，看板库位利用率永远显示 0。这里按「有库存量」判定占用，
+    // 并用 partial/full 兜住状态与实际存量不同步的库位；同时在用库位才算分母。
     // 失败关闭：库位利用率是看板结论，失败按 0 会显示「库位全空」。
     let location_util: f64 = match sqlx::query_scalar::<_, f64>(
-        "SELECT CASE WHEN COUNT(*) > 0 THEN (COUNT(*) FILTER (WHERE status = ANY(ARRAY['partial','partially_filled','full']))::float / COUNT(*)::float) * 100 ELSE 0 END FROM wms.locations WHERE deleted_at IS NULL AND tenant_id = $1::uuid"
+        "SELECT CASE WHEN COUNT(*) > 0 THEN \
+             (COUNT(*) FILTER (WHERE COALESCE(current_quantity, 0) > 0 OR status IN ('partial', 'full'))::float \
+              / COUNT(*)::float) * 100 \
+         ELSE 0 END \
+         FROM wms.locations \
+         WHERE deleted_at IS NULL AND is_active = TRUE AND tenant_id = $1::uuid"
     )
     .bind(tenant)
     .fetch_one(&mut scope)
@@ -1447,7 +1615,7 @@ pub async fn get_inventory_types(
     };
 
     let rows: Vec<(Option<String>, Option<f64>)> = match sqlx::query_as(
-        "SELECT COALESCE(material_type, '未分类') as material_type, 
+        "SELECT COALESCE(material_type, '未分类') as material_type,
                 COALESCE(SUM(quantity), 0)::float8 as quantity
          FROM wms.inventory
          WHERE deleted_at IS NULL AND tenant_id = $1::uuid
@@ -1471,7 +1639,7 @@ pub async fn get_inventory_types(
         .map(|(material_type, quantity)| {
             let qty = quantity.unwrap_or(0.0);
             let percentage = if total > 0.0 {
-                (qty / total) * 100.0
+                round2(qty / total * 100.0)
             } else {
                 0.0
             };
@@ -1522,26 +1690,36 @@ pub async fn get_daily_trend(
     };
 
     let rows: Vec<(Option<String>, Option<i64>, Option<i64>)> = match sqlx::query_as(
-        "SELECT 
+        // 日期轴与分组都按业务时区（Asia/Shanghai）折算；CURRENT_DATE/DATE(created_at)
+        // 用的是库会话时区，会让东八区凌晨的订单落到前一天。
+        "SELECT
             dates.date::text as date,
             COALESCE(inbound.count, 0) as inbound,
             COALESCE(outbound.count, 0) as outbound
          FROM (
-             SELECT generate_series(CURRENT_DATE - INTERVAL '6 days', CURRENT_DATE, '1 day')::date as date
+             SELECT generate_series(
+                 (NOW() AT TIME ZONE 'Asia/Shanghai')::date - INTERVAL '6 days',
+                 (NOW() AT TIME ZONE 'Asia/Shanghai')::date,
+                 '1 day'
+             )::date as date
          ) dates
          LEFT JOIN (
-             SELECT DATE(created_at) as date, COUNT(*) as count
+             SELECT (created_at AT TIME ZONE 'Asia/Shanghai')::date as date, COUNT(*) as count
              FROM wms.inbound_orders
-             WHERE deleted_at IS NULL AND created_at >= CURRENT_DATE - INTERVAL '6 days' AND tenant_id = $1::uuid
-             GROUP BY DATE(created_at)
+             WHERE deleted_at IS NULL
+               AND created_at >= (NOW() AT TIME ZONE 'Asia/Shanghai')::date - INTERVAL '6 days'
+               AND tenant_id = $1::uuid
+             GROUP BY (created_at AT TIME ZONE 'Asia/Shanghai')::date
          ) inbound ON dates.date = inbound.date
          LEFT JOIN (
-             SELECT DATE(created_at) as date, COUNT(*) as count
+             SELECT (created_at AT TIME ZONE 'Asia/Shanghai')::date as date, COUNT(*) as count
              FROM wms.outbound_orders
-             WHERE deleted_at IS NULL AND created_at >= CURRENT_DATE - INTERVAL '6 days' AND tenant_id = $1::uuid
-             GROUP BY DATE(created_at)
+             WHERE deleted_at IS NULL
+               AND created_at >= (NOW() AT TIME ZONE 'Asia/Shanghai')::date - INTERVAL '6 days'
+               AND tenant_id = $1::uuid
+             GROUP BY (created_at AT TIME ZONE 'Asia/Shanghai')::date
          ) outbound ON dates.date = outbound.date
-         ORDER BY dates.date"
+         ORDER BY dates.date",
     )
     .bind(tenant)
     .fetch_all(&mut scope)
