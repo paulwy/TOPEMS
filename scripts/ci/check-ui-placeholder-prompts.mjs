@@ -18,7 +18,14 @@
  *   否则会把领域词表误判成占位提示。
  *
  * 排除：`__tests__/`、`*.test.*`、`*.stories.*`（演示态）、`i18n/locales/`（文案原文另有一套门禁）、
- *       `api/generated/`（生成客户端）。
+ *       `api/generated/`（生成客户端）、**纯注释行**（`//` / `*` / `/*` 开头）。
+ *
+ * 为什么把注释排除掉（2026-12-31）：本门禁上线后立刻在两处**否定性说明**上判红 ——
+ * `ApsSchedulingPage.tsx` 的「试算不再是『功能开发中』提示」、`ApsSimulateDialog.tsx` 的
+ * 「排程模拟功能开发中，端点没有任何调用方；这里做成真实 what-if」。两处都在解释「这里
+ * 已经不是占位」，是门禁想要的反例，却被关键词命中。判据要的是「用户可见」，不是「文本
+ * 出现过」。仓库里已有同一口径：`check-design-tokens.mjs` 的 `collectFindings` 也跳过
+ * `//` / `*` 开头的行。
  *
  * 用法：
  *   node scripts/ci/check-ui-placeholder-prompts.mjs [--json] [--root=<repo>] [--selftest]
@@ -72,6 +79,10 @@ export function scan({ root = DEFAULT_ROOT } = {}) {
     if (shouldSkip(file)) continue;
     const lines = fs.readFileSync(file, 'utf8').split('\n');
     lines.forEach((line, idx) => {
+      // 纯注释行不是「用户可见」：命中说明文字（尤其「这里不再是开发中」这类否定性说明）
+      // 属于假红，见文件头那条记录。
+      const trimmed = line.trim();
+      if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) return;
       const m = line.match(TOKEN_RE);
       if (!m) return;
       hits.push({
@@ -114,6 +125,16 @@ function runSelftest() {
   // 1) 干净页面 → 放行
   make('components/demo/Clean.tsx', "export const A = () => <div>已上线</div>;\n");
   ok('干净页面放行', scan({ root: tmp }).length === 0);
+
+  // 1.5) 纯注释里的占位措辞 → 放过（否定性说明不是占位）
+  make(
+    'components/demo/Comment.tsx',
+    '// 这里不再是「功能开发中」提示：接真实端点\n/**\n * 排程模拟功能开发中，端点无调用方\n */\nexport const B = 1;\n'
+  );
+  ok(
+    '注释行放过',
+    scan({ root: tmp }).every((h) => !h.file.endsWith('Comment.tsx'))
+  );
 
   // 2) 中文占位 → 判红
   make('components/demo/Stub.tsx', "addNotification({ message: '功能开发中' });\n");
