@@ -71,6 +71,11 @@ mk_wrapper() { # $1=wrapper 路径  $2=真实二进制路径
     '# 2026-12-31 WS09 的换任原因（约每 19 分钟一次）就是这样丢掉的。只钉路径、不动' \
     '# SCCACHE_LOG 级别，避免给每个编译的 stderr 加噪。' \
     "export SCCACHE_ERROR_LOG=$ERR_LOG" \
+    '# 2026-01-01 加（接管竞态的配套开关）：server 可能被 guard 收回 —— 非本单元持有的 server' \
+    '# 会被 TERM 掉，由宿主级单元重新拉起。此时正在编译的客户端会拿到「连接被对端关闭」，' \
+    '# 默认行为是整条编译硬失败（cargo 报错 → job 红）。打开这个开关后，客户端遇到 server' \
+    '# IO 错误退化为本地编译（只是这一轮不命中缓存），把「换任」从「打挂 job」降级成「变慢」。' \
+    'export SCCACHE_IGNORE_SERVER_IO_ERROR=1' \
     '# 共用 server 不允许被单个 job 停掉（会连带打断同宿主其它 lane 的在编任务）' \
     'for a in "$@"; do [ "$a" = "--stop-server" ] && exit 0; done' \
     '# topems-no-jobserver' \
@@ -112,6 +117,10 @@ is_wrapped() { # $1=wrapper 路径
   # 2026-01-01 加：server 错误日志路径也进判据。同样道理 —— 不加这条，8 台的存量壳
   # 永远满足前几条，timer 每分钟跑也不会把错误日志钉上，「server 为什么换任」继续无证可取。
   grep -q 'SCCACHE_ERROR_LOG=' "$1" 2>/dev/null || return 1
+  # 2026-01-01 加（同批接管竞态）：server IO 错误降级开关也进判据。不加这条的话，8 台存量
+  # 壳满足上面全部条件，timer 永远不会重写它们，接管时在飞编译照样硬失败（判据不升级等于
+  # 没改，与 12-27 / 12-28 / 12-29 / 本次 ERROR_LOG 五次同一教训）。
+  grep -q 'SCCACHE_IGNORE_SERVER_IO_ERROR=1' "$1" 2>/dev/null || return 1
   return 0
 }
 
@@ -189,16 +198,33 @@ ensure_server() {
     # 端口已释放，落到下面按既有路径拉起
   fi
 
-  if runuser -u "$RUNNER_USER" -- env SCCACHE_DIR="$CACHE_DIR" SCCACHE_CACHE_SIZE="$CACHE_SIZE" SCCACHE_IDLE_TIMEOUT=0 SCCACHE_ERROR_LOG="$ERR_LOG" /usr/local/bin/sccache --start-server >/dev/null 2>&1; then
-    sleep 1
+  # 拉起（2026-01-01 竞态修复）：杀完之后端口是空的，但**客户端会自己抢**——检测到连接被
+  # 对端关闭就会 fork 一个 server 去绑 4226。原先这里只 start-server 一次，实测 WS09 在
+  # 05:18:25 与 05:23:51 两次接管全部吃到 `sccache: error: Address in use (os error 98)`，
+  # 抢到的是一个 lane（先 ws09-05、后 ws09-01），于是下一轮再杀 —— 变成每 2 分钟一次
+  # 「杀-抢-杀」，每次换任都清零缓存统计、退一批在飞编译，比寄生更糟。改为短间隔重试：
+  # 抢不到就再来，20 次 × 0.5s 覆盖客户端那几次抢绑，通常 1~3 次内落到本单元。
+  _try=0; _np=""
+  while : ; do
+    runuser -u "$RUNNER_USER" -- env SCCACHE_DIR="$CACHE_DIR" SCCACHE_CACHE_SIZE="$CACHE_SIZE" SCCACHE_IDLE_TIMEOUT=0 SCCACHE_ERROR_LOG="$ERR_LOG" /usr/local/bin/sccache --start-server >/dev/null 2>&1
+    sleep 0.5
     _np=$(sccache_listener_pid)
-    if [ -n "$_np" ]; then
-      logger -t sccache-guard "server 不在（127.0.0.1:4226 无监听），已以 ${RUNNER_USER} 拉起 dir=${CACHE_DIR} pid=${_np} cgroup=$(sccache_listener_cg "$_np")"
-    else
-      logger -t sccache-guard "start-server 返回成功但 127.0.0.1:4226 仍无监听，需人工介入"
-    fi
+    [ -n "$_np" ] && break
+    _try=$((_try + 1))
+    [ "$_try" -ge 20 ] && break
+  done
+  if [ -n "${_np:-}" ]; then
+    _ncg=$(sccache_listener_cg "$_np")
+    case "$_ncg" in
+      */sccache-guard.service*)
+        logger -t sccache-guard "server 已由本单元拉起 pid=${_np} cgroup=${_ncg} dir=${CACHE_DIR}（第 $((_try + 1)) 次尝试）"
+        ;;
+      *)
+        logger -t sccache-guard "拉起后端口仍被 ${_ncg:-未知cgroup} 持有（pid ${_np}，第 $((_try + 1)) 次尝试），下一轮再接管；在飞编译已由 SCCACHE_IGNORE_SERVER_IO_ERROR 降级为本地编译"
+        ;;
+    esac
   else
-    logger -t sccache-guard "start-server 失败（${RUNNER_USER} / dir=${CACHE_DIR}），该宿主 Rust 作业将退化为本地编译"
+    logger -t sccache-guard "start-server 连试 $((_try + 1)) 次仍未在 127.0.0.1:4226 建立监听（${RUNNER_USER} / dir=${CACHE_DIR}），该宿主 Rust 作业将退化为本地编译"
   fi
 }
 ensure_server
