@@ -59,6 +59,13 @@ RATE_TIMES_100 = re.compile(
     r"(?i)\b([A-Za-z_][A-Za-z0-9_]*_rate)\b[^;\n]{0,40}?\*\s*100(?:\.0+)?\b"
     r"|\b100(?:\.0+)?\s*\*\s*([A-Za-z_][A-Za-z0-9_]*_rate)\b")
 EXEMPT = "money-type-convention: exempt"
+RULES = {
+    "M1": "实体层金额字段 f64",
+    "M2": "金额列强转浮点",
+    "M3": "聚合路径浮点解码",
+    "M4": "出参金额转回 f64",
+    "M5": "_rate 二次乘 100（仅前端）",
+}
 
 
 def rel(path, root):
@@ -216,15 +223,50 @@ def collect(root, service=None, include_web=True):
 
 def load_baseline():
     if not os.path.exists(BASELINE_PATH):
-        return {"updated_at": None, "keys": []}
+        return {"updated_at": None, "keys": [], "occurrences": {}}
     with io.open(BASELINE_PATH, "r", encoding="utf-8") as f:
         data = json.load(f)
     data.setdefault("keys", [])
+    data.setdefault("occurrences", {})
     return data
 
 
+def gate(keys, occ, baseline):
+    """棘轮判据：基线外的新 key，以及「已登记 key 的出现次数超出基线」。
+
+    只比 key 集合会漏掉「在已登记文件里对已登记列再加一处 ::float8」——同一 key
+    出现次数变多但集合没变，静默放行。所以次数也算增量。
+    """
+    base_keys = set(baseline.get("keys", []))
+    base_occ = baseline.get("occurrences", {}) or {}
+    new = [k for k in keys if k not in base_keys]
+    grown = []
+    for k in keys:
+        if k in base_keys:
+            cap = int(base_occ.get(k, 0))
+            if occ.get(k, 0) > cap:
+                grown.append((k, occ.get(k, 0), cap))
+    return new, grown
+
+
+def summarise(keys, violations):
+    occ = {}
+    for v in violations:
+        occ[v["key"]] = occ.get(v["key"], 0) + 1
+    keys_by_rule, occ_by_rule = {}, {}
+    for k in keys:
+        rule = k.split("|")[0]
+        keys_by_rule[rule] = keys_by_rule.get(rule, 0) + 1
+    for v in violations:
+        occ_by_rule[v["rule"]] = occ_by_rule.get(v["rule"], 0) + 1
+    for rule in RULES:
+        keys_by_rule.setdefault(rule, 0)
+        occ_by_rule.setdefault(rule, 0)
+    return occ, keys_by_rule, occ_by_rule
+
+
 def selftest():
-    """四态自证：M1 命中 / 豁免收口 / 比率不误报 / 棘轮对新增判红。"""
+    """四态自证：M1 命中且比率不误报 / 豁免生效 / M2-M5 命中 / 棘轮对新增与次数增长判红。"""
     fails = 0
 
     def check(desc, cond):
@@ -238,10 +280,10 @@ def selftest():
     with tempfile.TemporaryDirectory() as tmp:
         svc = os.path.join(tmp, "svc", "demo", "src")
         os.makedirs(svc)
-        os.makedirs(os.path.join(tmp, "apps", "web", "src"))
+        web_dir = os.path.join(tmp, "apps", "web", "src")
+        os.makedirs(web_dir)
 
-        bad = os.path.join(svc, "bad.rs")
-        with io.open(bad, "w", encoding="utf-8") as f:
+        with io.open(os.path.join(svc, "bad.rs"), "w", encoding="utf-8") as f:
             f.write(
                 "#[derive(FromRow)]\nstruct Row {\n"
                 "    pub id: i64,\n"
@@ -252,14 +294,10 @@ def selftest():
                 "fn q() { let _ = sqlx::query(\"select sum(total_amount)::float8 from t\"); }\n"
                 "fn r(row: &PgRow) { let _: Option<f64> = row.get::<Option<f64>>(\"sum_total_amount\"); }\n"
                 "fn s(v: &Money) { let _ = v.total_amount.to_f64(); }\n"
-                "fn t(x: f64) { let _ = x.on_time_delivery_rate; }\n"
             )
-        web = os.path.join(tmp, "apps", "web", "src", "page.ts")
-        with io.open(web, "w", encoding="utf-8") as f:
+        with io.open(os.path.join(web_dir, "page.ts"), "w", encoding="utf-8") as f:
             f.write("export const pct = (row: Row) => row.on_time_delivery_rate * 100;\n")
-
-        ok = os.path.join(svc, "ok.rs")
-        with io.open(ok, "w", encoding="utf-8") as f:
+        with io.open(os.path.join(svc, "ok.rs"), "w", encoding="utf-8") as f:
             f.write(
                 "#[derive(FromRow)]\nstruct Row2 {\n"
                 "    // money-type-convention: exempt 历史遗留，下批收口\n"
@@ -270,26 +308,42 @@ def selftest():
             )
 
         v, _ = collect(tmp)
-        keys = [x["key"] for x in v]
+        keys = sorted({x["key"] for x in v})
+        occ, keys_by_rule, _ = summarise(keys, v)
+
         check("M1 命中 total_amount: f64", any(k.startswith("M1|Row.total_amount") for k in keys))
         check("M1 不误报比率 tax_rate", not any("Row.tax_rate" in k for k in keys))
         check("M1 豁免注释生效", not any("Row2.legacy_amount" in k for k in keys))
         check("M1 不误报 Decimal 金额", not any("Row.amount" in k for k in keys))
-        check("M2 命中 sum(...)::float8", any(k.startswith("M2|") for k in keys))
+        check("M2 命中金额列强转浮点", any(k.startswith("M2|") for k in keys))
         check("M3 命中 get::<f64>(\"sum_total_amount\")", any(k.startswith("M3|") for k in keys))
         check("M4 命中 total_amount.to_f64()", any(k.startswith("M4|") for k in keys))
-        check("M5 命中 _rate * 100", any(k.startswith("M5|") for k in keys))
+        check("M5 命中前端 _rate * 100", any(k.startswith("M5|") for k in keys))
+        check("汇总口径一致：key 数 == 各规则 key 数之和",
+              sum(keys_by_rule.values()) == len(keys))
 
-        # 棘轮：基线覆盖存量 → 不新增即通过；出现基线外 key → 判红
-        baseline_keys = set(keys)
-        new_keys = [k for k in keys if k not in baseline_keys]
-        check("棘轮：存量不判红", new_keys == [])
-        check("棘轮：新增判红", [k for k in keys + ["M1|Row3.new_amount"] if k not in baseline_keys] != [])
+        # 棘轮三态：用生产同一套 gate() 判定，不是拿 keys 自证 keys
+        full_base = {"keys": keys, "occurrences": dict(occ)}
+        new0, grown0 = gate(keys, occ, full_base)
+        check("棘轮：基线齐全 → 不判红", new0 == [] and grown0 == [])
+
+        partial = {"keys": keys[:-1], "occurrences": {k: v for k, v in occ.items() if k in keys[:-1]}}
+        new1, grown1 = gate(keys, occ, partial)
+        check("棘轮：基线外新增 key → 判红", new1 == [keys[-1]] and grown1 == [])
+
+        grown_occ = dict(occ)
+        first = keys[0]
+        grown_occ[first] = grown_occ.get(first, 0) + 1
+        base_occ = {k: v for k, v in occ.items() if k != first}
+        base_occ[first] = occ.get(first, 0)
+        new2, grown2 = gate(keys, grown_occ, {"keys": keys, "occurrences": base_occ})
+        check("棘轮：已登记 key 次数增长 → 判红",
+              new2 == [] and [g[0] for g in grown2] == [first])
 
     if fails:
         print(f"SELFTEST FAIL（{fails} 项）")
         return 1
-    print("SELFTEST PASS（四态：命中 / 豁免 / 比率不误报 / 棘轮新增判红）")
+    print("SELFTEST PASS（四态：命中与比率不误报 / 豁免 / M2-M5 / 棘轮新增与次数增长判红）")
     return 0
 
 
@@ -311,25 +365,15 @@ def main():
 
     violations, scanned = collect(ROOT, args.service, include_web=not args.no_web)
     keys = sorted({v["key"] for v in violations})
-    by_rule = {}
-    for v in violations:
-        by_rule[v["rule"]] = by_rule.get(v["rule"], 0) + 1
+    occ, keys_by_rule, occ_by_rule = summarise(keys, violations)
 
     baseline = load_baseline()
-    base_keys = set(baseline["keys"])
-    new_keys = [k for k in keys if k not in base_keys]
+    new_keys, grown = gate(keys, occ, baseline)
 
-    print(f"=== 金额/比率类型审计（扫描 {scanned} 个文件，命中 {len(keys)} 处）===")
-    labels = {
-        "M1": "实体层金额字段 f64",
-        "M2": "金额列强转浮点",
-        "M3": "聚合路径浮点解码",
-        "M4": "出参金额转回 f64",
-        "M5": "_rate 二次乘 100",
-    }
-    for rule in ("M1", "M2", "M3", "M4", "M5"):
-        print(f"  {rule} {labels[rule]:24s} {by_rule.get(rule, 0)}")
-    print(f"  基线登记 {len(base_keys)} 处；基线外新增 {len(new_keys)} 处")
+    print(f"=== 金额/比率类型审计（扫描 {scanned} 个文件，命中 {len(keys)} 条）===")
+    for rule in RULES:
+        print(f"  {rule} {RULES[rule]:26s} {keys_by_rule.get(rule, 0):4d} 条 / {occ_by_rule.get(rule, 0):4d} 次")
+    print(f"  基线登记 {len(baseline.get('keys', []))} 条；基线外新增 {len(new_keys)} 条；次数增长 {len(grown)} 条")
 
     if new_keys:
         print("\n=== 基线外新增（须阻断）===")
@@ -339,30 +383,41 @@ def main():
         if len(new_keys) > 40:
             print(f"  ... 其余 {len(new_keys) - 40} 处见 --json 报告")
 
+    if grown:
+        print("\n=== 已登记 key 出现次数超出基线（须阻断）===")
+        for k, now, cap in grown[:40]:
+            print(f"  GROW {k}  {cap} → {now} 次")
+        if len(grown) > 40:
+            print(f"  ... 其余 {len(grown) - 40} 处见 --json 报告")
+
     if args.write_baseline:
         payload = {
             "updated_at": datetime.date.today().isoformat(),
             "total": len(keys),
-            "by_rule": by_rule,
+            "by_rule": keys_by_rule,
+            "occurrences_by_rule": occ_by_rule,
+            "occurrences": occ,
             "keys": keys,
         }
         with io.open(BASELINE_PATH, "w", encoding="utf-8") as f:
             json.dump(payload, f, ensure_ascii=False, indent=2)
-        print(f"\n基线已写入 {BASELINE_PATH}（{len(keys)} 处）")
+        print(f"\n基线已写入 {BASELINE_PATH}（{len(keys)} 条）")
         return 0
 
     if args.json:
         with io.open(args.json, "w", encoding="utf-8") as f:
             json.dump(
-                {"scanned": scanned, "total": len(keys), "by_rule": by_rule,
-                 "new": new_keys, "violations": violations},
+                {"scanned": scanned, "total": len(keys), "by_rule": keys_by_rule,
+                 "occurrences_by_rule": occ_by_rule,
+                 "new": new_keys, "grown": grown, "violations": violations},
                 f, ensure_ascii=False, indent=2)
         print(f"\n报告已写入 {args.json}")
 
-    if new_keys:
-        print("\n❌ 存在基线外新增：按契约 §3 改回 Decimal / 去掉 ::float8，或在本批确有收口后 --write-baseline")
+    if new_keys or grown:
+        print("\n❌ 存在基线外新增或次数增长：按契约 §3 改回 Decimal / 去掉 ::float8；"
+              "本批确有收口后可用 --write-baseline 下调基线")
         return 1
-    print("\n✅ 无基线外新增")
+    print("\n✅ 无基线外新增、无次数增长")
     return 0
 
 
