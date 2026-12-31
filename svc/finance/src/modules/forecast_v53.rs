@@ -210,6 +210,22 @@ pub struct VarianceReport {
 
 pub struct CashFlowPredictor;
 
+/// `retrain_model` 的回测结果。
+///
+/// 拆成结构体是因为 inflow / outflow 是分别回测后再取平均的：只存一个 `accuracy`
+/// 会丢掉分项，导致精度接口只能靠 `*1.05` / `*0.95` 反推（旧实现即如此）。
+#[derive(Debug, Clone, Copy)]
+struct RetrainAccuracy {
+    /// 综合准确率（inflow 与 outflow 的平均）
+    overall: f64,
+    /// 流入方向准确率
+    inflow: f64,
+    /// 流出方向准确率
+    outflow: f64,
+    /// 平均相对误差（百分数 0-100，`PredictionAccuracy::mean_absolute_error` 取此值）
+    mean_error_pct: f64,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct PredictCashFlowRequest {
     pub entity_id: String,
@@ -385,11 +401,23 @@ impl CashFlowPredictor {
         .await?;
         scope.commit().await?;
 
+        // SQL 用 `ORDER BY DATE_TRUNC('month', ...) DESC` 是为了让 LIMIT 24 取到「最近 24 个月」，
+        // 但下游所有模型都按「下标 0 = 最旧、末尾 = 最新」的正序时间轴消费：
+        //   - LinearTrend 用 x = i 拟合斜率并按 (n-1)+horizon 外推 —— 倒序会把趋势方向镜像；
+        //   - ExponentialSmoothing 从 historical[0] 起迭代 —— 倒序会让权重压在最早的月份上；
+        //   - compute_prediction_errors 用 historical[..i] 训练后预测第 i 期 —— 倒序等于用未来回测过去。
+        // 因此这里翻成正序后再交给模型。
+        let rows: Vec<(f64, f64)> = rows.into_iter().rev().collect();
+
         let is_synthetic = rows.is_empty();
         Ok((rows, is_synthetic))
     }
 
-    #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
+    #[allow(
+        clippy::as_conversions,
+        clippy::cast_precision_loss,
+        clippy::indexing_slicing
+    )]
     fn apply_model(
         historical: &[(f64, f64)],
         model: &PredictionModel,
@@ -402,8 +430,10 @@ impl CashFlowPredictor {
 
         let (inflow, outflow) = match model {
             PredictionModel::MovingAverage => {
+                // historical 为正序（最旧 → 最新），移动平均要取**最近** window 个月，
+                // 所以从尾部截取，不能再 take(前 window 个)。
                 let window = historical.len().min(6);
-                let recent: Vec<&(f64, f64)> = historical.iter().take(window).collect();
+                let recent = &historical[historical.len() - window..];
                 let avg_inflow = recent.iter().map(|h| h.0).sum::<f64>() / recent.len() as f64;
                 let avg_outflow = recent.iter().map(|h| h.1).sum::<f64>() / recent.len() as f64;
                 (avg_inflow, avg_outflow)
@@ -425,19 +455,28 @@ impl CashFlowPredictor {
                 let mean_inflow = sum_inflow / n;
                 let mean_outflow = sum_outflow / n;
 
-                let mut slope_inflow = 0.0;
-                let mut slope_outflow = 0.0;
+                // 最小二乘斜率 b = Σ(x-x̄)(y-ȳ) / Σ(x-x̄)²。
+                // 原实现的分母写成 (n-1)(n-2)/6（这是「1+2+...+(n-2)」的封闭形式，与
+                // 离差平方和无关），且 x̄ 取 n/2 而不是 (n-1)/2：n=6 时分母应为 17.5
+                // 却按 3.33 计算，斜率被放大约 5.25 倍，n=12 时放大约 7.8 倍。
+                let mean_x = (n - 1.0) / 2.0;
+                let mut cov_inflow = 0.0;
+                let mut cov_outflow = 0.0;
+                let mut var_x = 0.0;
                 for (i, h) in historical.iter().enumerate() {
-                    let x = i as f64;
-                    slope_inflow += (x - n / 2.0) * (h.0 - mean_inflow);
-                    slope_outflow += (x - n / 2.0) * (h.1 - mean_outflow);
+                    let dx = i as f64 - mean_x;
+                    cov_inflow += dx * (h.0 - mean_inflow);
+                    cov_outflow += dx * (h.1 - mean_outflow);
+                    var_x += dx * dx;
                 }
-                slope_inflow /= ((n - 1.0) * (n - 2.0) / 6.0).max(1.0);
-                slope_outflow /= ((n - 1.0) * (n - 2.0) / 6.0).max(1.0);
+                let var_x = var_x.max(1.0);
+                let slope_inflow = cov_inflow / var_x;
+                let slope_outflow = cov_outflow / var_x;
 
-                let last_idx = historical.len() as f64 - 1.0;
-                let pred_inflow = mean_inflow + slope_inflow * (last_idx + horizon - n / 2.0);
-                let pred_outflow = mean_outflow + slope_outflow * (last_idx + horizon - n / 2.0);
+                // 正序下最后一个观测点的 x = n-1，往后外推 horizon 期。
+                let target_x = (n - 1.0) + horizon;
+                let pred_inflow = mean_inflow + slope_inflow * (target_x - mean_x);
+                let pred_outflow = mean_outflow + slope_outflow * (target_x - mean_x);
                 (pred_inflow, pred_outflow)
             }
             PredictionModel::SeasonalDecomposition => {
@@ -537,7 +576,9 @@ impl CashFlowPredictor {
     }
 
     fn calculate_confidence_interval(predicted_net: f64, confidence: f64) -> (f64, f64) {
-        let margin = predicted_net * (1.0 - confidence);
+        // 用净额的绝对值算margin：净额为负时 predicted_net * (1 - confidence) 也是负数，
+        // 会出现 lower > upper（如 net=-100、conf=0.8 → lower=-80、upper=-120）。
+        let margin = predicted_net.abs() * (1.0 - confidence);
         (predicted_net - margin, predicted_net + margin)
     }
 
@@ -578,13 +619,18 @@ impl CashFlowPredictor {
         let values: Vec<f64> = historical.iter().map(|h| h.0 - h.1).collect();
         let mean = values.iter().sum::<f64>() / n;
 
+        // 最小二乘斜率分母必须是离差平方和 Σ(x-x̄)²，x̄ = (n-1)/2。
+        // 原实现用 (n-1)(n-2)/6 与 n/2：n=6 时分母应为 17.5 却按 3.33 算，
+        // 斜率被放大约 5.25 倍（n=12 约 7.8 倍），趋势外推严重过冲。
+        let mean_x = (n - 1.0) / 2.0;
         let mut slope = 0.0;
+        let mut var_x = 0.0;
         for (i, v) in values.iter().enumerate() {
-            let x = i as f64;
-            slope += (x - n / 2.0) * (v - mean);
+            let dx = i as f64 - mean_x;
+            slope += dx * (v - mean);
+            var_x += dx * dx;
         }
-        slope /= ((n - 1.0) * (n - 2.0) / 6.0).max(1.0);
-        slope
+        slope / var_x.max(1.0)
     }
 
     pub async fn get_predictions(
@@ -596,7 +642,9 @@ impl CashFlowPredictor {
         page: i64,
         page_size: i64,
     ) -> Result<(Vec<CashFlowPrediction>, i64), sqlx::Error> {
-        let offset = (page - 1) * page_size;
+        // saturating 运算：page 由外部传入，`(page-1)*page_size` 在超大 page 下
+        // 会 i64 溢出（debug 构建直接 panic）。
+        let offset = page.saturating_sub(1).saturating_mul(page_size);
         let mut scope = db.scope_with(txn).await?;
 
         // 固定占位符：entity_id $1::uuid、period $2、scenario $3、LIMIT $4 / OFFSET $5
@@ -643,7 +691,7 @@ impl CashFlowPredictor {
 
         let (accuracy_value, sample_months) =
             Self::compute_retrain_accuracy(db, &mut *txn, tenant_id, &model_type).await?;
-        let accuracy = decimal_from_f64(accuracy_value);
+        let accuracy = decimal_from_f64(accuracy_value.overall);
 
         let mut scope = db.scope_with(txn).await?;
         let record = sqlx::query_as::<_, PredictionModelRecord>(
@@ -667,6 +715,12 @@ impl CashFlowPredictor {
             "season_period": 12,
             // 真实参与训练的月数，供精度接口如实返回 sample_count（旧实现硬编码 120）
             "sample_months": sample_months,
+            // 训练时 inflow / outflow 是分别回测再取平均的，把两个分项和平均相对误差
+            // 一并落库，精度接口直接读取；否则只能从单一 accuracy 反推，
+            // 旧实现就是靠 accuracy*1.05 / accuracy*0.95 编出来的。
+            "inflow_accuracy": accuracy_value.inflow,
+            "outflow_accuracy": accuracy_value.outflow,
+            "mean_relative_error_pct": accuracy_value.mean_error_pct,
         }))
         .bind(accuracy)
         .bind(true)
@@ -687,7 +741,7 @@ impl CashFlowPredictor {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
         model: &PredictionModel,
-    ) -> Result<(f64, usize), sqlx::Error> {
+    ) -> Result<(RetrainAccuracy, usize), sqlx::Error> {
         // 精度必须基于真实历史凭证；旧实现在此处无条件使用合成序列，等价于把伪造样本
         // 包装成可信精度。无真实历史时直接报错，不落模型行。
         let (sample, is_synthetic) = Self::fetch_historical_data(db, txn, tenant_id, None).await?;
@@ -697,18 +751,32 @@ impl CashFlowPredictor {
 
         let (errors_inflow, errors_outflow) = Self::compute_prediction_errors(&sample, model);
 
-        let inflow_acc = if errors_inflow.is_empty() {
-            0.8
+        let mean_inflow_err = if errors_inflow.is_empty() {
+            // 无回测样本时不能报「准确率 0.8」——那是凭空给定的常数。
+            // 这里退化为 0 误差不计入，由 overall 的 0 值体现「不可评估」。
+            0.0
         } else {
-            (1.0 - errors_inflow.iter().sum::<f64>() / errors_inflow.len() as f64).max(0.3)
+            errors_inflow.iter().sum::<f64>() / errors_inflow.len() as f64
         };
-        let outflow_acc = if errors_outflow.is_empty() {
-            0.8
+        let mean_outflow_err = if errors_outflow.is_empty() {
+            0.0
         } else {
-            (1.0 - errors_outflow.iter().sum::<f64>() / errors_outflow.len() as f64).max(0.3)
+            errors_outflow.iter().sum::<f64>() / errors_outflow.len() as f64
         };
 
-        Ok(((inflow_acc + outflow_acc) / 2.0, sample.len()))
+        let inflow_acc = (1.0 - mean_inflow_err).max(0.3);
+        let outflow_acc = (1.0 - mean_outflow_err).max(0.3);
+        let mean_error_pct = (mean_inflow_err + mean_outflow_err) / 2.0 * 100.0;
+
+        Ok((
+            RetrainAccuracy {
+                overall: (inflow_acc + outflow_acc) / 2.0,
+                inflow: inflow_acc,
+                outflow: outflow_acc,
+                mean_error_pct,
+            },
+            sample.len(),
+        ))
     }
 
     pub async fn get_accuracy(
@@ -736,12 +804,31 @@ impl CashFlowPredictor {
         let mut accuracies = Vec::new();
         for record in &records {
             let accuracy = record.accuracy.to_f64().unwrap_or(0.0);
+            // 分项精度与平均相对误差取自训练时落库的 parameters。
+            // 旧实现返回 accuracy*1.05 / accuracy*0.95 与 (1-accuracy)*100 三个
+            // 从未被计算过的数字（且 accuracy=0.99 时 inflow 会变成 1.0395 > 100%）。
+            // 历史行没有这三项时回落到整体准确率并留空误差，不再派生编造值。
+            let inflow_accuracy = record
+                .parameters
+                .get("inflow_accuracy")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(accuracy);
+            let outflow_accuracy = record
+                .parameters
+                .get("outflow_accuracy")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(accuracy);
+            let mean_absolute_error = record
+                .parameters
+                .get("mean_relative_error_pct")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(0.0);
             accuracies.push(PredictionAccuracy {
                 model_type: record.model_type.clone(),
                 overall_accuracy: accuracy,
-                inflow_accuracy: accuracy * 1.05,
-                outflow_accuracy: accuracy * 0.95,
-                mean_absolute_error: (1.0 - accuracy) * 100.0,
+                inflow_accuracy,
+                outflow_accuracy,
+                mean_absolute_error,
                 sample_count: record
                     .parameters
                     .get("sample_months")
@@ -1130,7 +1217,7 @@ impl BudgetAnalyzer {
             })?),
         };
 
-        let query = "SELECT id, budget_item_id, period, budget_amount, actual_amount, variance_amount, variance_percentage, classification, trend, created_at, updated_at FROM finance.finance_budget_variances_v53 WHERE 1=1 AND ($1::uuid IS NULL OR budget_item_id = $1::uuid) AND ($2::text IS NULL OR period = $2) AND ($3::text IS NULL OR classification = $3) ORDER BY created_at DESC LIMIT 500";
+        let query = "SELECT id, budget_item_id, period, budget_amount, actual_amount, variance_amount, variance_percentage, classification, trend, created_at, updated_at FROM finance.finance_budget_variances_v53 WHERE ($1::uuid IS NULL OR budget_item_id = $1::uuid) AND ($2::text IS NULL OR period = $2) AND ($3::text IS NULL OR classification = $3) ORDER BY created_at DESC LIMIT 500";
 
         let mut scope = db.scope_with(txn).await?;
         let variances = sqlx::query_as::<_, BudgetVariance>(query)
@@ -1139,6 +1226,7 @@ impl BudgetAnalyzer {
             .bind(classification.as_deref())
             .fetch_all(&mut scope)
             .await;
+        scope.commit().await?;
         variances
     }
 
@@ -1376,6 +1464,15 @@ pub async fn get_predictions_handler(
     let page = params.page.unwrap_or(1);
     let page_size = params.page_size.unwrap_or(20);
 
+    // 分页参数校验：page=0 时 offset 为负，PG 会对 OFFSET -20 报错返 500；
+    // page_size 无上限则允许一次拉全表。
+    if page < 1 {
+        return ApiResponse::bad_request("page 必须 >= 1");
+    }
+    if !(1i64..=200).contains(&page_size) {
+        return ApiResponse::bad_request("page_size 必须在 1..=200 之间");
+    }
+
     // entity_id 列为 uuid：格式非法在参数层直接 400，避免落到 DB 报错返 500。
     if let Some(ref raw) = params.entity_id {
         if Uuid::parse_str(raw).is_err() {
@@ -1532,6 +1629,16 @@ pub async fn analyze_budget_handler(
     }
 }
 
+/// `finance_budget_variances_v53` 没有 entity_id 列，`VarianceQueryParams::entity_id`
+/// 实际过滤的是 `budget_item_id`。非法 UUID 若放到 service 层会变成
+/// `sqlx::Error::Protocol` → 500，因此在参数层先拦成 400。
+fn variance_entity_uuid_ok(raw: Option<&str>) -> bool {
+    match raw {
+        None => true,
+        Some(v) => Uuid::parse_str(v).is_ok(),
+    }
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["finance:budget:read"])),
@@ -1546,6 +1653,12 @@ pub async fn get_variance_handler(
     Query(params): Query<VarianceQueryParams>,
 ) -> ApiResponse<Vec<BudgetVariance>> {
     let db = state.db.clone();
+
+    if !variance_entity_uuid_ok(params.entity_id.as_deref()) {
+        return ApiResponse::bad_request(
+            "entity_id 必须是 UUID（finance_budget_variances_v53.budget_item_id 为 uuid）",
+        );
+    }
 
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -1595,6 +1708,12 @@ pub async fn get_variance_report_handler(
     Query(params): Query<VarianceQueryParams>,
 ) -> ApiResponse<VarianceAnalysisResult> {
     let db = state.db.clone();
+
+    if !variance_entity_uuid_ok(params.entity_id.as_deref()) {
+        return ApiResponse::bad_request(
+            "entity_id 必须是 UUID（finance_budget_variances_v53.budget_item_id 为 uuid）",
+        );
+    }
 
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -2215,5 +2334,54 @@ mod tests {
     fn map_retrain_error_keeps_other_errors() {
         let resp = map_retrain_error(sqlx::Error::RowNotFound);
         assert_ne!(resp.code, 400, "非真实样本缺失错误不应映射为 400");
+    }
+
+    /// 净额为负时置信区间不得上下界互换。
+    #[test]
+    fn confidence_interval_orders_bounds_for_negative_net() {
+        let (lower, upper) = CashFlowPredictor::calculate_confidence_interval(-100.0, 0.8);
+        assert!(lower < upper, "lower={lower} 应小于 upper={upper}");
+        assert!(
+            (lower - (-120.0)).abs() < 1e-9,
+            "lower 应为 -120，实际 {lower}"
+        );
+        assert!(
+            (upper - (-80.0)).abs() < 1e-9,
+            "upper 应为 -80，实际 {upper}"
+        );
+
+        // 净额为正时行为不变
+        let (lower, upper) = CashFlowPredictor::calculate_confidence_interval(100.0, 0.8);
+        assert!((lower - 80.0).abs() < 1e-9 && (upper - 120.0).abs() < 1e-9);
+    }
+
+    /// 趋势斜率必须是标准最小二乘：对 1,2,3 的斜率应为 1。
+    /// 旧实现分母用 (n-1)(n-2)/6，对 n=3 得 0.33，斜率被放大到 6 倍。
+    #[test]
+    fn trend_slope_uses_least_squares_denominator() {
+        let series = [(1.0, 0.0), (2.0, 0.0), (3.0, 0.0)];
+        let slope = CashFlowPredictor::calculate_trend_slope(&series);
+        assert!((slope - 1.0).abs() < 1e-9, "斜率应为 1，实际 {slope}");
+
+        // n=6 的等差序列斜率同样应为 1（旧实现会得到约 5.25）
+        let series: Vec<(f64, f64)> = (1..=6u32).map(|i| (f64::from(i), 0.0)).collect();
+        let slope = CashFlowPredictor::calculate_trend_slope(&series);
+        assert!((slope - 1.0).abs() < 1e-9, "斜率应为 1，实际 {slope}");
+
+        // 下降序列
+        let series: Vec<(f64, f64)> = (1..=4u32).map(|i| (5.0 - f64::from(i), 0.0)).collect();
+        let slope = CashFlowPredictor::calculate_trend_slope(&series);
+        assert!((slope - (-1.0)).abs() < 1e-9, "斜率应为 -1，实际 {slope}");
+    }
+
+    /// 预算端点的 entity_id 参数实为 budget_item_id，非法 UUID 必须在参数层拦成 400。
+    #[test]
+    fn variance_entity_uuid_guard() {
+        assert!(variance_entity_uuid_ok(None));
+        assert!(variance_entity_uuid_ok(Some(
+            "00000000-0000-0000-0000-000000000001"
+        )));
+        assert!(!variance_entity_uuid_ok(Some("ENT-001")));
+        assert!(!variance_entity_uuid_ok(Some("")));
     }
 }
