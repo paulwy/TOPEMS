@@ -562,6 +562,19 @@ FAIL=0
 FAIL_KIND=""
 if [[ -z "$APPROVERS" ]]; then
   echo "✗ 零审批：该 PR 从未有过 APPROVED，禁止合并" >&2; FAIL=1; FAIL_KIND=review
+  # [2026-12-31] #2400 现场：10:02:54 与 10:25:52 两次 APPROVED 都在提交后 2~3 秒被平台撤销，
+  # timeline 的 dismissal_message 是「The merge-base changed after approval.」，reviewDecision
+  # 停在 REVIEW_REQUIRED。ruleset 28758341 实测 require_last_push_approval=false，所以这**不是**
+  # 「推送人=批准人」问题（旧文案曾这么归因，把人引去重推空提交，没用）：PR 处于 CONFLICTING
+  # 时，平台会把新提交的批准即刻判为 base 已变并撤销。这里给一条能直接照做的诊断，别让人再猜。
+  _ms=$(gh api "repos/$REPO/pulls/$PR" --jq '.mergeable_state // "unknown"' 2>/dev/null || echo unknown)
+  if [[ "$_ms" == "dirty" ]]; then
+    echo "  诊断：mergeable_state=dirty（与 base 冲突）。该状态下每次 APPROVE 都会被平台立即判为 merge-base changed 而撤销，reviewDecision 永远停在 REVIEW_REQUIRED。" >&2
+    echo "  处置：先把分支 rebase/合并到最新 main 解掉冲突 → 再 approve → 立刻 merge。重推空提交绕不过去。" >&2
+  else
+    echo "  诊断：mergeable_state=${_ms}。若刚才确实 APPROVE 过，看 timeline 里 review_dismissed 的 dismissal_message（多为 merge-base changed，或 push 后 stale）。" >&2
+    echo "  处置：确认分支 base 是否落后 main；落后先更新分支，再 approve + merge（两者不要隔太久）。" >&2
+  fi
 else
   echo "✓ 审批人: $APPROVERS"
 fi
