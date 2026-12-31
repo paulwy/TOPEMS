@@ -104,7 +104,7 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
 
 | timer | 周期 | 脚本 | 职责 | 状态 |
 |---|---|---|---|---|
-| actions-janitor.timer | 5min | /opt/gh/actions-janitor.sh | 清理 runner `_actions` 残留 + `<target>/*/deps` 下 0 字节编译产物 | 在用 |
+| actions-janitor.timer | 5min | /opt/gh/actions-janitor.sh | 清理 runner `_actions` 残留 + `<target>/*/deps` 下 0 字节编译产物 | 在用（八台全铺） |
 | codeload-mirror-guard.timer | 5min | codeload-mirror-guard.sh | 保 nginx，失败则撤 hosts 覆盖退回直连 | 在用 |
 | docker-health.timer | 2min | docker-health.sh | 守护 docker daemon | 在用 |
 | runner-health.timer | 5min | runner-health.sh | 本机 inactive 单元拉起 + 宿主基线体检 + **Conflict 死循环处置** | **在用（唯一自愈入口）** |
