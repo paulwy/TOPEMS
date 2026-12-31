@@ -115,6 +115,48 @@ fn trim_optional(raw: Option<String>) -> Option<String> {
     raw.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
 }
 
+/// 把 `keyword` 转成 ILIKE 模式：字面量匹配，不让用户输入的通配符生效。
+///
+/// `%`、`_` 是 LIKE 通配符，`\` 是 PostgreSQL LIKE 的默认转义符——三者都剥掉，
+/// 否则 `keyword=a\b` 会被解析成 `%a\b%`，`\b` 当字面 `b`，搜什么都搜不到。
+fn like_pattern(keyword: &str) -> String {
+    format!("%{}%", keyword.replace(['%', '_', '\\'], ""))
+}
+
+/// 还款日期口径：不得晚于今天（不允许预登记未来还款），不得早于放款日期。
+fn validate_repayment_date(
+    repayment_date: NaiveDate,
+    disburse_date: Option<NaiveDate>,
+    today: NaiveDate,
+) -> Result<(), (u16, String)> {
+    if repayment_date > today {
+        return Err((422, "还款日期不能晚于今天".to_string()));
+    }
+    if let Some(disburse) = disburse_date {
+        if repayment_date < disburse {
+            return Err((422, "还款日期不能早于放款日期".to_string()));
+        }
+    }
+    Ok(())
+}
+
+/// 放款日期口径：不得晚于今天，不得早于审批通过日期（`approved_at` 落在该日或之前）。
+fn validate_disburse_date(
+    disburse_date: NaiveDate,
+    approved_at: Option<chrono::DateTime<Utc>>,
+    today: NaiveDate,
+) -> Result<(), (u16, String)> {
+    if disburse_date > today {
+        return Err((422, "放款日期不能晚于今天".to_string()));
+    }
+    if let Some(approved_at) = approved_at {
+        if disburse_date < approved_at.date_naive() {
+            return Err((422, "放款日期不能早于审批通过日期".to_string()));
+        }
+    }
+    Ok(())
+}
+
 #[derive(Debug)]
 struct ParsedLoan {
     employee_id: Uuid,
@@ -279,7 +321,7 @@ pub async fn list_loans(
         .and_then(|v| v.as_str())
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .map(|s| format!("%{}%", s.replace(['%', '_'], "")));
+        .map(like_pattern);
 
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -918,6 +960,27 @@ pub async fn disburse_loan(
         Ok(s) => s,
         Err(e) => return crate::shared::err_resp(e),
     };
+    // 放款日期不得晚于今天、不得早于审批通过日期：否则放款流水日期早于审批时间，
+    // 借款台账与凭证的时序会倒挂。
+    let approved_at: Option<chrono::DateTime<Utc>> =
+        match sqlx::query_scalar(only_own_schema_query!(
+            "finance",
+            "SELECT approved_at FROM finance.loan_requests
+             WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL AND status = 'approved'"
+        ))
+        .bind(loan_id)
+        .bind(tenant_id)
+        .fetch_optional(&mut scope)
+        .await
+        {
+            Ok(v) => v.flatten(),
+            Err(e) => return crate::shared::err_resp(TopemsError::DatabaseQuery(e.to_string())),
+        };
+    if let Err((code, msg)) =
+        validate_disburse_date(disburse_date, approved_at, Utc::now().date_naive())
+    {
+        return ApiResponse::error(code, &msg);
+    }
     let result = sqlx::query(only_own_schema_query!(
         "finance",
         r#"UPDATE finance.loan_requests
@@ -1003,7 +1066,7 @@ pub async fn repay_loan(
 
     let loan = sqlx::query(only_own_schema_query!(
         "finance",
-        r#"SELECT id, amount, repaid_amount, status FROM finance.loan_requests
+        r#"SELECT id, amount, repaid_amount, status, disburse_date FROM finance.loan_requests
            WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
            FOR UPDATE"#
     ))
@@ -1035,6 +1098,16 @@ pub async fn repay_loan(
     let outstanding = total - repaid;
     if amount > outstanding {
         return ApiResponse::error(422, "还款金额不能超过未还余额");
+    }
+    // 放款日期之前不可能发生还款；未来日期属预登记，会让余额与实际到账错位。
+    let disburse_date: Option<NaiveDate> = match loan.try_get("disburse_date") {
+        Ok(v) => v,
+        Err(e) => return crate::shared::err_resp(TopemsError::DatabaseQuery(e.to_string())),
+    };
+    if let Err((code, msg)) =
+        validate_repayment_date(repayment_date, disburse_date, Utc::now().date_naive())
+    {
+        return ApiResponse::error(code, &msg);
     }
     let new_repaid = repaid + amount;
     let new_status = if new_repaid == total {
@@ -1073,7 +1146,7 @@ pub async fn repay_loan(
                status = $2::text,
                closed_at = CASE WHEN $2::text = 'closed' THEN NOW() ELSE closed_at END,
                updated_at = NOW()
-           WHERE id = $3 AND tenant_id = $4
+           WHERE id = $3 AND tenant_id = $4 AND deleted_at IS NULL
            RETURNING id, loan_no, employee_id, employee_name, department, amount, repaid_amount,
                      purpose, expected_repayment_date, status, applied_at, approved_at, approved_by,
                      disbursed_at, disbursed_by, disburse_date, closed_at, reject_reason, voucher_no,
@@ -1150,5 +1223,66 @@ mod tests {
         assert_eq!(validate_method(Some("cash")).unwrap(), "cash");
         assert_eq!(validate_method(None).unwrap(), "bank");
         assert_eq!(validate_method(Some("bitcoin")).unwrap_err().0, 422);
+    }
+
+    fn d(s: &str) -> NaiveDate {
+        NaiveDate::parse_from_str(s, "%Y-%m-%d").expect("date")
+    }
+
+    #[test]
+    fn strips_like_wildcards_including_escape_char() {
+        // `\` 是 LIKE 的默认转义符，留下它会把后续字符吃掉。
+        assert_eq!(like_pattern(r"a\b"), "%ab%");
+        assert_eq!(like_pattern("50%_off"), "%50off%");
+        assert_eq!(like_pattern("BK-2026-01"), "%BK-2026-01%");
+    }
+
+    #[test]
+    fn repayment_date_rejects_future_and_pre_disburse() {
+        let today = d("2026-12-30");
+        assert!(validate_repayment_date(d("2026-12-30"), Some(d("2026-12-01")), today).is_ok());
+        // 未来日期
+        assert_eq!(
+            validate_repayment_date(d("2026-12-31"), Some(d("2026-12-01")), today)
+                .unwrap_err()
+                .0,
+            422
+        );
+        // 早于放款日
+        assert_eq!(
+            validate_repayment_date(d("2026-11-30"), Some(d("2026-12-01")), today)
+                .unwrap_err()
+                .1,
+            "还款日期不能早于放款日期"
+        );
+        // 放款日当天可还
+        assert!(validate_repayment_date(d("2026-12-01"), Some(d("2026-12-01")), today).is_ok());
+        // 无放款日（历史数据）不拦
+        assert!(validate_repayment_date(d("2026-01-01"), None, today).is_ok());
+    }
+
+    #[test]
+    fn disburse_date_rejects_future_and_pre_approval() {
+        let today = d("2026-12-30");
+        let approved = chrono::DateTime::parse_from_rfc3339("2026-12-10T03:00:00Z")
+            .expect("ts")
+            .with_timezone(&Utc);
+        assert!(validate_disburse_date(d("2026-12-10"), Some(approved), today).is_ok());
+        assert_eq!(
+            validate_disburse_date(d("2026-12-31"), Some(approved), today)
+                .unwrap_err()
+                .0,
+            422
+        );
+        assert_eq!(
+            validate_disburse_date(d("2026-12-09"), Some(approved), today)
+                .unwrap_err()
+                .1,
+            "放款日期不能早于审批通过日期"
+        );
+        // 审批时间落在放款日当天（UTC 03:00）→ 允许
+        assert!(validate_disburse_date(d("2026-12-10"), Some(approved), today).is_ok());
+        // 无审批时间不拦
+        assert!(validate_disburse_date(d("2026-01-01"), None, today).is_ok());
     }
 }
