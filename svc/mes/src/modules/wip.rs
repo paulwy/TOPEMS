@@ -1448,7 +1448,7 @@ struct WipTransferListRow {
     get,
     security(("BearerAuth" = ["mes:wip:read"])),
     path = "/wips/transfers",
-    tag = "wip",
+    tag = "WIP",
     params(
         ("wip_id" = Option<Uuid>, Query, description = "按 WIP 过滤"),
         ("transfer_type" = Option<String>, Query, description = "调拨类型"),

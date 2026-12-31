@@ -412,8 +412,9 @@ use crate::modules::work_report::{
         (name = "Material", description = "物料 BOM / 领退料 / 需求 / 计划 API"),
         (name = "Forecast", description = "需求预测 API"),
         (name = "Record", description = "生产报工记录 API"),
-        // 注：实际注解使用小写 "wip"，此处与之保持一致，避免 Swagger UI 出现一个空的 WIP 分组
-        (name = "wip", description = "在制品管理 API"),
+        // 注：`svc/mes/src/modules/wip.rs` 的注解用大写 "WIP"（8 处），这里按注解原样声明，
+        // 否则这 8 条 operation 会落到未声明分组、在 Swagger UI 里显示成没有描述的「WIP」。
+        (name = "WIP", description = "在制品管理 API"),
         (name = "Equipment", description = "设备管理 API"),
         (name = "EquipmentOEE", description = "设备 OEE API"),
         (name = "Quality", description = "质量管理 API（检验 / 巡检 / 标准）"),
@@ -429,6 +430,9 @@ use crate::modules::work_report::{
         // 注：以下两个 tag 名沿用各模块注解里的现值（小写 / 下划线），改名需同步模块文件
         (name = "mes", description = "插件基础信息 API"),
         (name = "mes_plugin", description = "插件健康与能力探测 API"),
+        // 注解侧存在大写 "MES"（19 处，历史存量），与上面的 "mes" 分开声明，
+        // 避免这 19 条落到未声明分组；统一大小写另开清理项。
+        (name = "MES", description = "MES 模块通用 API（历史大写注解存量）"),
     ),
     info(
         title = "TOPEMS MES API",
@@ -553,8 +557,17 @@ mod tests {
             .collect();
         assert!(missing.is_empty(), "存在悬空 schema 引用：{missing:?}");
 
+        let declared_tags: std::collections::HashSet<String> = value["tags"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|t| t["name"].as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default();
         let mut ops = 0_usize;
         let mut untagged = Vec::new();
+        let mut undeclared = Vec::new();
         let mut unsecured = Vec::new();
         // 公开探针：这两个 handler 挂在 main.rs 的 `public_routes` 上、不经 JWT 中间件
         // （插件注册中心与网关探活直接调用），因此文档里也不该给它们声明 `security`。
@@ -579,6 +592,15 @@ mod tests {
                     if !tagged {
                         untagged.push(format!("{method} {path}"));
                     }
+                    // 声明与使用漂移：operation 的 tag 必须在 `tags()` 里声明过，
+                    // 否则 Swagger UI 会凭空多出一个没有描述的分组（WIP / MES 就是这样漏掉的）。
+                    if let Some(tags) = op.get("tags").and_then(serde_json::Value::as_array) {
+                        for tag in tags.iter().filter_map(serde_json::Value::as_str) {
+                            if !declared_tags.contains(tag) {
+                                undeclared.push(format!("{method} {path} tag={tag}"));
+                            }
+                        }
+                    }
                     let secured = op
                         .get("security")
                         .and_then(serde_json::Value::as_array)
@@ -593,6 +615,10 @@ mod tests {
         assert!(
             untagged.is_empty(),
             "存在未标注 tag 的 operation：{untagged:?}"
+        );
+        assert!(
+            undeclared.is_empty(),
+            "存在未在 tags() 里声明的 tag（Swagger 会出现无描述分组）：{undeclared:?}"
         );
         assert!(
             unsecured.is_empty(),
