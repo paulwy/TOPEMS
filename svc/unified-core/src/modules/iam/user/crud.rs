@@ -14,6 +14,7 @@ use uuid::Uuid;
 
 use crate::modules::iam::auth::validate_password_strength;
 use crate::modules::iam::tenant_scope::{self, IamScope, UserTarget};
+use crate::modules::tenant::quota::{ensure_user_quota, quota_exceeded_message, UserQuotaError};
 
 use super::models::{
     is_valid_email, record_audit_log, superuser_permission_codes, superuser_role_names,
@@ -474,6 +475,37 @@ pub async fn create_user(
             StatusCode::CONFLICT,
             Json(topems_shared_core::response::error_value(409, "邮箱已存在")),
         );
+    }
+
+    // 配额强制：租户管理员建号必须先把名额校验掉（平台管理员建号不写成员关系，
+    // 不算租户名额）。放在口令哈希之前，超限时不白烧一次 bcrypt。
+    if let IamScope::Tenant(tenant_id) = scope {
+        match ensure_user_quota(&mut tx, tenant_id).await {
+            Ok(()) => {}
+            Err(UserQuotaError::Exceeded { limit, used }) => {
+                tracing::warn!(
+                    tenant_id = %tenant_id,
+                    limit = limit,
+                    used = used,
+                    "Create user rejected: tenant user quota exceeded"
+                );
+                let message = quota_exceeded_message(limit, used);
+                return (
+                    StatusCode::CONFLICT,
+                    Json(topems_shared_core::response::error_value(409, &message)),
+                );
+            }
+            Err(UserQuotaError::Db(e)) => {
+                tracing::error!(tenant_id = %tenant_id, "Failed to check tenant user quota: {}", e);
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(topems_shared_core::response::error_value(
+                        500,
+                        &format!("校验租户用户配额失败: {}", e),
+                    )),
+                );
+            }
+        }
     }
 
     let user_id = Uuid::new_v4();
