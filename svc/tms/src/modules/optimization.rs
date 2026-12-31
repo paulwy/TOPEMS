@@ -230,6 +230,7 @@ pub fn calculate_freight(
     post,
     security(("BearerAuth" = ["tms:write"])),
     path = "/api/tms/assignments/plan",
+    request_body = AssignmentPlanRequest,
     tag = "TMS - Optimization"
 )]
 pub async fn plan_assignment(
@@ -251,6 +252,7 @@ pub async fn plan_assignment(
     post,
     security(("BearerAuth" = ["tms:write"])),
     path = "/api/tms/routes/optimize",
+    request_body = RouteOptimizeRequest,
     tag = "TMS - Optimization"
 )]
 pub async fn optimize_route_handler(
@@ -286,6 +288,7 @@ pub async fn optimize_route_handler(
     post,
     security(("BearerAuth" = ["tms:write"])),
     path = "/api/tms/freight/quote",
+    request_body = FreightQuoteRequest,
     tag = "TMS - Optimization"
 )]
 pub async fn freight_quote_handler(
