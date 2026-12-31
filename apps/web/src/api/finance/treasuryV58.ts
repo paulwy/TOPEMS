@@ -154,9 +154,12 @@ export interface ExecuteActionResult {
 
 export interface CreatePoolRequest {
   name: string;
+  /** 后端枚举：physical / virtual / notional */
   pool_type?: string;
   currency?: string;
   entities?: string[];
+  /** 期初余额（后端 Decimal，出参为字符串，入参 number|string 双收）；缺省 0 */
+  initial_balance?: number | string;
 }
 
 export interface AllocationItem {
