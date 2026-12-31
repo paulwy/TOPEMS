@@ -138,21 +138,23 @@ export interface ReplenishmentOrderItem {
   status?: 'pending' | 'confirmed' | 'completed';
 }
 
+// 与 GET /smart-replenishment/safety-stock 的真实响应字段对齐：
+// 后端没有 material_id / avg_demand / service_level / last_calculated_at，
+// 多出来的是 specification / safety_factor / consumption_days。
 interface SafetyStock {
   id: string;
-  material_id: string;
+  warehouse_id?: string | null;
+  warehouse_name?: string | null;
   material_code: string;
   material_name: string;
-  warehouse_id: string;
-  warehouse_name: string;
+  specification?: string | null;
   safety_stock: number;
   reorder_point: number;
-  max_stock?: number;
-  avg_demand?: number;
-  lead_time_days?: number;
-  service_level?: number;
-  last_calculated_at?: string;
-  created_at: string;
+  max_stock?: number | null;
+  safety_factor?: number | null;
+  lead_time_days?: number | null;
+  consumption_days?: number | null;
+  created_at?: string;
   updated_at: string;
 }
 
@@ -277,18 +279,24 @@ interface UpdateReplenishmentOrderRequest {
   notes?: string;
 }
 
+// 单条更新：字段全部可选，显式 null = 清空该列，缺省 = 保持不变。
 export interface UpdateSafetyStockRequest {
-  safety_stock: number;
-  reorder_point: number;
-  max_stock?: number;
+  safety_stock?: number | null;
+  reorder_point?: number | null;
+  max_stock?: number | null;
+  safety_factor?: number | null;
+  lead_time_days?: number | null;
+  consumption_days?: number | null;
 }
 
+// 批量更新：后端同时支持 `{updates:[…]}` 与 `{ids:[…], …字段}`，
+// 前端用 updates（每行可以填不同的值）。
 interface BatchUpdateSafetyStockRequest {
   updates: Array<{
     id: string;
-    safety_stock: number;
-    reorder_point: number;
-    max_stock?: number;
+    safety_stock?: number | null;
+    reorder_point?: number | null;
+    max_stock?: number | null;
   }>;
 }
 
