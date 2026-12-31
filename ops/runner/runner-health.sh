@@ -406,7 +406,10 @@ if [ -f "$MAN_SH" ] && [ "$(hostname -s 2>/dev/null || hostname)" = "WS04" ]; th
     kv_set "$MAN_DAYF" day "$man_today"
     man_local="$(sha256sum "$MAN_SH" 2>/dev/null | cut -d' ' -f1)"
     man_snip="set -o pipefail; export PATH=/usr/local/bin:/usr/bin:/bin; timeout 25 gh api --hostname github.com 'repos/paulwy/TOPEMS/contents/ops/runner/systemd-manifest.tsv?ref=main' --jq .content | base64 -d | sha256sum | cut -d' ' -f1"
-    if command -v runuser >/dev/null 2>&1; then
+    if [ "$(id -un 2>/dev/null)" = "$MAN_USER" ]; then
+      # 本进程已经是该用户：runuser/su 都要 root，非 root 调用会静默失败 → 记成 FETCH-FAIL
+      man_main="$(env HOME="/home/$MAN_USER" bash -c "$man_snip" 2>/dev/null)"; manrc=$?
+    elif command -v runuser >/dev/null 2>&1; then
       man_main="$(runuser -u "$MAN_USER" -- env HOME="/home/$MAN_USER" bash -c "$man_snip" 2>/dev/null)"; manrc=$?
     else
       man_main="$(su - "$MAN_USER" -c "$man_snip" 2>/dev/null)"; manrc=$?
