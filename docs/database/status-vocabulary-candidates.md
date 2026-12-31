@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-31T12:28:25.792Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-31T12:40:34.033Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -16,7 +16,7 @@
 
 | 域 | 值数 | 出现次数 | 库内未覆盖 |
 |---|---|---|---|
-| admin | 14 | 43 | 14（该 schema 无任何 status 约束） |
+| admin | 14 | 46 | 14（该 schema 无任何 status 约束） |
 | ai | 5 | 10 | 4 |
 | aps | 21 | 54 | 21（该 schema 无任何 status 约束） |
 | asset | 5 | 9 | 5（该 schema 无任何 status 约束） |
@@ -62,7 +62,7 @@
 
 ### admin
 
-**active**(14)、**success**(5)、**healthy**(4)、**all**(3)、**resolved**(3)、**running**(3)、**acknowledged**(2)、**suppressed**(2)、**invited**(2)、**degraded**(1)、**failed**(1)、**denied**(1)、**trial**(1)、**expired**(1)
+**active**(14)、**success**(7)、**healthy**(4)、**all**(3)、**resolved**(3)、**running**(3)、**acknowledged**(2)、**suppressed**(2)、**denied**(2)、**invited**(2)、**degraded**(1)、**failed**(1)、**trial**(1)、**expired**(1)
 
 ### ai
 
@@ -258,7 +258,7 @@ completed(9)、**received**(7)、**confirmed**(6)、**planned**(6)、**created**
 | ticket | 6 | 17 | 0 |
 | tms | 11 | 26 | 5 |
 | unified-core | 26 | 194 | 26（该 schema 无任何 status 约束） |
-| wms | 41 | 215 | 28 |
+| wms | 41 | 216 | 28 |
 
 <details><summary>展开明细</summary>
 
@@ -376,7 +376,7 @@ active(9)、**delivered**(4)、**cancelled**(2)、**in_transit**(2)、**pending*
 
 ### wms
 
-pending(42)、active(28)、completed(25)、**confirmed**(11)、**created**(7)、**cancelled**(7)、inactive(6)、**shipped**(6)、in_progress(5)、**received**(5)、**in_stock**(5)、**picking**(5)、qualified(5)、**partial**(4)、**out_stock**(4)、unqualified(4)、rejected(4)、**planned**(3)、**open**(3)、**shipping**(3)、approved(3)、**available**(2)、**assigned**(2)、**reserved**(2)、**frozen**(2)、**scrapped**(2)、inspecting(2)、**packing**(2)、**draft**(2)、success(2)、**short_picked**(2)、**resolved**(1)、**blocked**(1)、**counted**(1)、**full**(1)、**applied**(1)、**running**(1)、failed(1)、**maintenance**(1)、archived(1)、**picked**(1)
+pending(43)、active(27)、completed(25)、**confirmed**(11)、**created**(7)、**shipped**(7)、**cancelled**(7)、inactive(6)、in_progress(5)、**received**(5)、**in_stock**(5)、**picking**(5)、qualified(5)、**partial**(4)、**out_stock**(4)、unqualified(4)、rejected(4)、**planned**(3)、**open**(3)、**shipping**(3)、approved(3)、**available**(2)、**assigned**(2)、**reserved**(2)、**frozen**(2)、**scrapped**(2)、inspecting(2)、**packing**(2)、**draft**(2)、success(2)、**short_picked**(2)、**resolved**(1)、**blocked**(1)、**counted**(1)、**full**(1)、**applied**(1)、**running**(1)、failed(1)、**maintenance**(1)、archived(1)、**picked**(1)
 
 </details>
 

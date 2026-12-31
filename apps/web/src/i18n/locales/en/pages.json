@@ -4617,6 +4617,73 @@
       "retry": "Retry",
       "error_load": "Failed to load reports",
       "module_unclassified": "Unclassified"
+    },
+    "aps_simulate_page": {
+      "button": "Simulate",
+      "title": "APS Schedule Simulation",
+      "description": "Pick orders and optionally override their priority to preview the schedule under the current strategy. Computed only, never written to the database.",
+      "orders_title": "Simulatable orders ({{selected}} of {{total}} selected)",
+      "orders_hint": "Scope: pending + released",
+      "field": {
+        "scenario": "Scenario Name",
+        "strategy": "Strategy",
+        "start_time": "Schedule Start"
+      },
+      "strategy": {
+        "forward": "Forward",
+        "backward": "Backward",
+        "bidirectional": "Bidirectional",
+        "bottleneck_driven": "Bottleneck Driven"
+      },
+      "col": {
+        "select_all": "Select all orders",
+        "order_no": "Order No.",
+        "product": "Product",
+        "quantity": "Quantity",
+        "due": "Planned Due",
+        "priority_override": "Simulated Priority",
+        "station": "Work Station",
+        "planned_start": "Planned Start",
+        "planned_end": "Planned End",
+        "priority": "Priority",
+        "risk": "Risk"
+      },
+      "priority": {
+        "inherit": "From order",
+        "low": "Low",
+        "normal": "Normal",
+        "high": "High",
+        "urgent": "Urgent"
+      },
+      "risk": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "critical": "Critical"
+      },
+      "result": {
+        "title": "Result: {{scenario}}",
+        "makespan": "Makespan {{value}}",
+        "on_time_rate": "On-time {{value}}%",
+        "scheduled": "Scheduled {{scheduled}} / Unscheduled {{unscheduled}}",
+        "tardy": "Tardy {{count}}",
+        "warnings": "{{count}} engine warnings",
+        "utilization": "Station Load"
+      },
+      "action": {
+        "run": "Run Simulation",
+        "close": "Close"
+      },
+      "message": {
+        "load_fail": "Failed to load simulatable orders",
+        "empty_orders": "No production orders in pending/released state; nothing to simulate",
+        "select_required_title": "Select at least one order",
+        "select_required_body": "Choose at least one production order before simulating",
+        "running": "Simulating…",
+        "run_fail_title": "Simulation failed",
+        "run_fail_default": "Simulation failed, please retry later"
+      },
+      "default_scenario": "Simulation"
     }
   },
   "pages.workflow_definitions_page.k3": "Version History",

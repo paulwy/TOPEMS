@@ -78,7 +78,7 @@ pub struct GuideDetailResponse {
     pub progress: Option<GuideProgress>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct CreateGuideRequest {
     pub title: String,
     pub description: String,
@@ -88,7 +88,7 @@ pub struct CreateGuideRequest {
     pub sort_order: Option<i32>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct CreateLessonRequest {
     pub title: String,
     pub content: String,
@@ -275,6 +275,7 @@ pub async fn get_guide(
     post,
     security(("BearerAuth" = ["portal:guide:write"])),
     path = "/help/guides",
+    request_body = CreateGuideRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -350,6 +351,7 @@ pub async fn create_guide(
     post,
     security(("BearerAuth" = ["portal:guide:write"])),
     path = "/help/guides/{guide_id}/lessons",
+    request_body = CreateLessonRequest,
     params(
         ("guide_id" = String, Path, description = "guide_id")
     ),
