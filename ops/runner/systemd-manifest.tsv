@@ -173,3 +173,16 @@ fstrim.timer.d/override.conf	all	8401e832c01940978c24fe658f31d316fe5c38658086769
 # 包装器自带 flock 与 timeout 600s，日志落 /var/lib/topems-fleet。
 runner-fleet-check.service	WS04	73fa65817d6c7fba00ebbc9e9de10a77ba40abb9aa62b454be90e3fde30d69bf	ops/runner/runner-fleet-check.service	0644
 runner-fleet-check.timer	WS04	0b9348633a1b94cb6e9b71a88b6312327ac0b47bd9390e8a6b1b22e785662732	ops/runner/runner-fleet-check.timer	0644
+# 2027-01-01 第二批收仓：宿主上被 /etc/cron.d/* 真跑、仓库里没有源的 8 个脚本。
+# 事实（8 台 cron 引用实测）：prefetch-actions-archive 八台都跑；clean-runner-work 在 WS03/04/07/09/10；
+# 其余 6 个由 WS04 的 cron 驱动（disk-watch 另在 WS03、WS07）。均为 root:root 0755。
+# 收仓为逐字节 cp -a；两处必拦告警就地最小修：disk-roll 的 SC2046×2 + SC2038（补引号/-print0），
+# clean-runner-work 的 SC2259（管道 body 被 heredoc 抢 stdin → 改走 BODY 环境变量，原先永远走 2=未知分支）。
+/usr/local/sbin/clean-runner-work.sh	WS03,WS04,WS07,WS09,WS10	66e77d51a5faa5352cdd6ff658a5366330f378aed4fa74b47dd205fa6497eb97	ops/runner/clean-runner-work.sh	0755
+/usr/local/sbin/prefetch-actions-archive.sh	all	004c2d0d142ea992a5a7b555e2e621fcaaaab765e8d9979f04402b60684d4d13	ops/runner/prefetch-actions-archive.sh	0755
+/usr/local/bin/topems-disk-roll.sh	WS04	a8fa1314bbb8e29f940e69c6be581d329e966b5561637e8eba631838e67dc04c	ops/runner/topems-disk-roll.sh	0755
+/usr/local/bin/topems-disk-watch.sh	WS03,WS04,WS07	cfdffa45468ed241b111d9350c6ee32bf82cb3c4fcfd288c8bc38487b1d1e1eb	ops/runner/topems-disk-watch.sh	0755
+/usr/local/bin/topems-label-census.sh	WS04	db08fb8e95c06131aaf70d5bbbf2636c6f76b25bb0d7919ae7c73791aa1db05a	ops/runner/topems-label-census.sh	0755
+/usr/local/bin/topems-label-drift.sh	WS04	0054a4bafbd7e96c4b1838f68d2755d173c5d29102cb49c64d1c8ebd41f9cd44	ops/runner/topems-label-drift.sh	0755
+/usr/local/bin/topems-target-guard.sh	WS04	773857e74c94d93edc2fae9f643c2ef30ab15791c1fcfce415c3a8f3063f4ec4	ops/runner/topems-target-guard.sh	0755
+/usr/local/bin/topems-timesync.sh	WS04	38fef9ad4a0400f9edbe70d3dd33b089aac431653f50fb21f60c9b738a1c961a	ops/runner/topems-timesync.sh	0755
