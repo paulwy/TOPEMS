@@ -439,7 +439,7 @@ pub async fn login(
         crate::modules::iam::user::resolve_user_grants(&state.db, user.id).await
     };
 
-    // 查询用户所属租户，未关联时 fallback 到默认租户
+    // 查询用户所属租户：超管无成员关系时回落默认租户，普通账号直接拒绝（不再静默回落）
     //
     // login 无 JWT、tenant_middleware 不会设置 `app.tenant_id`：membership 解析发生在
     // 租户确定之前，走系统通道（显式 nil 租户 + rls_system='on'）只读取该用户自身的
@@ -1030,7 +1030,12 @@ pub async fn refresh_token(
     // 查询用户所属租户；查询失败不回落默认租户（宁可 5xx），普通账号无 membership 直接拒绝
     let tenant_id = match resolve_login_tenant(&state.db, user_id, "refresh", is_superuser).await {
         Ok(t) => Some(t),
-        // 登录后被移出租户 / 成员关系被停用：刷新令牌一并失效，强制重新登录。
+        // 登录后被移出租户 / 成员关系被停用：本次刷新直接拒绝。
+        //
+        // 口径说明（与实现一致，不要再宣称「令牌一并失效」）：这里**不**主动吊销 refresh
+        // token、也不下发清 cookie 的 Set-Cookie，令牌按自身 `expires_at` 自然过期。
+        // 因此前端每次刷新都会拿同一 cookie 再吃一次 403，收到 403 后应由前端清本地态并
+        // 引导重新登录；需要「服务端强制吊销」时再补 `revoked_reason='no_membership'` 的写路径。
         Err(LoginTenantError::NoMembership) => {
             return (
                 axum::http::StatusCode::FORBIDDEN,
@@ -2407,7 +2412,11 @@ struct MembershipRow {
 /// 在候选 membership 中做**确定性排序**（不是“默认公司/默认租户”语义）。
 ///
 /// 规则（与产品口径一致）：
-/// 1) 只保留 `status='active'` 且未软删的行；
+/// 1) 保留 `status='active'` 或 `status='invited'` 且未软删的行；
+///    `invited` 也放行是刻意的：#2571 的邀请通道只写 `invited`，仓库里没有「接受邀请」
+///    端点把它转 `active`（`git grep invited` 只有这一处写入）。若这里只认 `active`，
+///    被邀请的人一旦有账号就会被判「无成员关系」403，等于邀请的人一个都进不来。
+///    接受邀请流程落地后应把状态转 `active`，届时可收回这条放行。
 /// 2) 首次绑定优先（`created_at` 早者优先，NULL 视为最晚）；
 /// 3) 同一时刻按 `id` 兜底，保证同一用户每次登录得到同一租户。
 ///
@@ -2417,7 +2426,9 @@ fn pick_membership_tenant(rows: Vec<MembershipRow>) -> Option<Uuid> {
     use std::cmp::Ordering;
 
     rows.into_iter()
-        .filter(|r| r.status.as_deref() == Some("active") && r.deleted_at.is_none())
+        .filter(|r| {
+            matches!(r.status.as_deref(), Some("active") | Some("invited")) && r.deleted_at.is_none()
+        })
         .min_by(|a, b| {
             match (a.created_at, b.created_at) {
                 (Some(x), Some(y)) => x.cmp(&y),
