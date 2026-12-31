@@ -54,6 +54,12 @@
 #   RUNNER_BASELINE_SH=/path/to/host-baseline.sh RUNNER_BASELINE_USER=tykj runner-health.sh
 set -u
 
+# 变更类动词的调用口径（2026-12-31）：本服务的 User 由 drop-in 决定，可能以 root 也可能以
+# tykj 跑。root 直调；非 root 走 `sudo -n` —— tykj 的 sudo 白名单里已有 /usr/bin/systemctl
+# 与 /usr/local/bin/runner-safe-restart.sh，这样「自愈能力」不会因为降权而悄悄失效
+# （静默失效比报错更糟：日志上仍是「全健康」）。
+as_root() { if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo -n "$@"; fi; }
+
 PREFIX="${RUNNER_UNIT_PREFIX:-actions.runner.paulwy-TOPEMS.}"
 LOG="${RUNNER_HEALTH_LOG:-/var/log/runner-health.log}"
 LOCK="${RUNNER_HEALTH_LOCK:-/run/runner-health.lock}"
@@ -102,9 +108,9 @@ conflict_heal() {
     # 先打标记再 stop，docker-health 见到标记就跳过该 lane，HOLD 的空窗才守得住。
     # 标记在本轮 start 后删除；若本脚本被中途杀掉，由 docker-health 按 900s 兜底清理。
     mkdir -p "$HOLD_DIR" 2>/dev/null && : > "$HOLD_DIR/$svc" 2>/dev/null
-    systemctl stop "$svc" 2>/dev/null
+    as_root systemctl stop "$svc" 2>/dev/null
     sleep "$CONFLICT_HOLD"
-    systemctl start "$svc" 2>/dev/null
+    as_root systemctl start "$svc" 2>/dev/null
     rm -f "$HOLD_DIR/$svc" 2>/dev/null
   fi
   healed=$((healed + 1))
@@ -150,7 +156,12 @@ for svc in $(units); do
   if [ "$DRY_RUN" = "1" ]; then
     echo "would restart $svc"
   else
-    RUNNER_RESTART_OK=1 systemctl restart "$svc" 2>/dev/null && log "restarted $svc" || log "restart FAILED $svc"
+    if [ "$(id -u)" -eq 0 ]; then
+      RUNNER_RESTART_OK=1 systemctl restart "$svc" 2>/dev/null && log "restarted $svc" || log "restart FAILED $svc"
+    else
+      # 非 root：只能走闸门认可的唯一入口（它自己带 RUNNER_RESTART_OK，并先查有没有在跑 job）
+      sudo -n /usr/local/bin/runner-safe-restart.sh "$svc" 2>/dev/null && log "restarted $svc (safe-restart)" || log "restart FAILED $svc"
+    fi
   fi
   fixed=$((fixed + 1))
 done
@@ -265,7 +276,10 @@ fi
 BASELINE="${RUNNER_BASELINE_SH:-/usr/local/bin/host-baseline.sh}"
 BASELINE_USER="${RUNNER_BASELINE_USER:-tykj}"
 if [ -x "$BASELINE" ]; then
-  if command -v runuser >/dev/null 2>&1; then
+  if [ "$(id -un 2>/dev/null)" = "$BASELINE_USER" ]; then
+    # 本进程已经是该用户：runuser/su 都需要 root，直接用，别把身份切换失败记成「基线未达标」
+    bout="$("$BASELINE" --check 2>&1)"; brc=$?
+  elif command -v runuser >/dev/null 2>&1; then
     bout="$(runuser -u "$BASELINE_USER" -- "$BASELINE" --check 2>&1)"; brc=$?
   else
     bout="$(su - "$BASELINE_USER" -c "$BASELINE --check" 2>&1)"; brc=$?
@@ -322,7 +336,9 @@ if [ -x "$AK_SH" ] && [ "$(hostname -s 2>/dev/null || hostname)" = "WS04" ]; the
     ak_age=$(( $(date +%s) - $(stat -c %Y "$AK_STAMP" 2>/dev/null || echo 0) ))
   fi
   if [ "$ak_age" -ge "$AK_EVERY" ]; then
-    if command -v runuser >/dev/null 2>&1; then
+    if [ "$(id -un 2>/dev/null)" = "$AK_USER" ]; then
+      aout="$("$AK_SH" --brief 2>&1)"; akrc=$?
+    elif command -v runuser >/dev/null 2>&1; then
       aout="$(runuser -u "$AK_USER" -- "$AK_SH" --brief 2>&1)"; akrc=$?
     else
       aout="$(su - "$AK_USER" -c "$AK_SH --brief" 2>&1)"; akrc=$?
@@ -677,5 +693,6 @@ printf '%s' "$anchors" > "$ANCHOR_STATE" 2>/dev/null || true
 
 if [ -f "$LOG" ]; then
   n=$(wc -l < "$LOG" 2>/dev/null || echo 0)
-  if [ "$n" -gt 2000 ]; then tail -500 "$LOG" > "$LOG.tmp" && mv -f "$LOG.tmp" "$LOG"; fi
+  # 原位重写：非 root 时 /var/log 里建不了 .tmp（目录不归自己），原来那版会静默不截断
+  if [ "$n" -gt 2000 ]; then _keep="$(tail -500 "$LOG" 2>/dev/null)" && printf '%s\n' "$_keep" > "$LOG" 2>/dev/null; fi
 fi
