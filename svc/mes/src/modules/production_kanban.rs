@@ -221,7 +221,12 @@ struct EquipmentRow {
 
 // ==================== SQL ====================
 //
-// 所有聚合都显式排除 `deleted_at IS NOT NULL`；数量列一律走 BigDecimal；
+// 所有聚合都显式排除 `deleted_at IS NOT NULL`；数量列一律由 Rust 侧 BigDecimal 承载，
+// 因此 SQL 里必须显式 cast 到 numeric——本模块的库列类型并不统一：
+// `mes.production_orders.completed_quantity` 是 **bigint**（契约 :12654），
+// `mes.equipment_oee.oee` 是 **double precision**（契约 :12308），
+// 直接 `SELECT` 再 `try_get::<BigDecimal>` 会 mismatched types、接口运行时 500。
+// 口径：**cast 一律写在 SQL 里，struct 只收 BigDecimal**，不要靠 Rust 侧类型去猜。
 // 「今日」「近 N 天」按业务时区折算，不用 DB 会话时区。
 
 const SQL_ORDER_STATS: &str = r#"
@@ -270,7 +275,12 @@ FROM (
 
 const SQL_ORDERS: &str = r#"
 SELECT
-    id, order_number AS order_no, product_name, quantity, completed_quantity, status
+    id,
+    order_number AS order_no,
+    product_name,
+    quantity,
+    completed_quantity::numeric AS completed_quantity,
+    status
 FROM mes.production_orders
 WHERE tenant_id = $1::uuid
   AND deleted_at IS NULL
@@ -280,7 +290,12 @@ LIMIT $2
 
 const SQL_ORDERS_BY_DATE: &str = r#"
 SELECT
-    id, order_number AS order_no, product_name, quantity, completed_quantity, status
+    id,
+    order_number AS order_no,
+    product_name,
+    quantity,
+    completed_quantity::numeric AS completed_quantity,
+    status
 FROM mes.production_orders
 WHERE tenant_id = $1::uuid
   AND deleted_at IS NULL
@@ -352,7 +367,7 @@ SELECT
     e.equipment_name AS equipment_name,
     e.equipment_code AS equipment_code,
     e.status         AS status,
-    latest_oee.oee   AS oee
+    latest_oee.oee::numeric AS oee
 FROM mes.equipment e
 LEFT JOIN LATERAL (
     SELECT eo.oee
@@ -977,7 +992,8 @@ mod tests {
 
     #[test]
     fn order_progress_uses_numeric_completed_quantity() {
-        // completed_quantity 是 numeric(12,2)，用 i64 解码会恒失败导致进度恒 0
+        // completed_quantity 库里是 bigint，SQL 里显式 `::numeric` 后由 BigDecimal 承载；
+        // 若哪天把 SQL 的 cast 去掉，这条会以 mismatched types 先崩在这里。
         let row = OrderRow {
             id: Uuid::nil(),
             order_no: "PO-1".to_string(),
