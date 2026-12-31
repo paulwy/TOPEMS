@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { pathToFileURL } from 'node:url';
+
 /**
  * 合并审计「审批构成」判据纯函数（离线，毫秒级，不联网、不读仓文件）。
  *
@@ -290,10 +292,22 @@ function selftest() {
   process.exit(0);
 }
 
-if (SELFTEST) {
-  selftest();
-} else {
-  // 纯函数模块：门禁只跑 --selftest；无参调用说明入口，避免空转假绿。
-  console.log('merge-audit-criteria：纯判据模块，夹具自证请用 `node scripts/ci/merge-audit-criteria.mjs --selftest`');
-  process.exit(0);
+// 只在「直接执行」时进 CLI：被 import 时不跑自证/不打入口提示，纯函数才可被回测脚本复用
+// （2026-12-31 用真实历史 PR 回测 approvedFromReviews 时，此处裸 process.exit 会把调用方一起退掉）。
+const IS_MAIN = (() => {
+  try {
+    return import.meta.url === pathToFileURL(process.argv[1] || '').href;
+  } catch {
+    return false;
+  }
+})();
+
+if (IS_MAIN) {
+  if (SELFTEST) {
+    selftest();
+  } else {
+    // 纯函数模块：门禁只跑 --selftest；无参调用说明入口，避免空转假绿。
+    console.log('merge-audit-criteria：纯判据模块，夹具自证请用 `node scripts/ci/merge-audit-criteria.mjs --selftest`');
+    process.exit(0);
+  }
 }
