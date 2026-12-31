@@ -3,9 +3,12 @@
 #
 # 定位：**只读**。只比对、只打印，绝不 install / daemon-reload / restart / enable。
 # 基线：systemd-manifest.tsv（随仓库 ops/runner/ 分发）
-#       每行 path<TAB>hosts<TAB>sha256<TAB>source；path 相对 /etc/systemd/system，
+#       每行 path<TAB>hosts<TAB>sha256<TAB>source[<TAB>mode]；path 相对 /etc/systemd/system，
 #       以 / 开头时视为绝对路径（用于 /usr/local/bin、/home/tykj 下的脚本）。
 #       hosts 为 all 或逗号分隔宿主名。
+#       第 5 列 mode（2026-12-31 加，可选）：4 位八进制期望权限（0440/0644/0755）；
+#       空或 "-" 表示不校验（4 列老清单等价于全部 "-"，向后兼容）。只比对普通文件，
+#       /mnt/c 下的 Windows 载荷一律 "-"（drvfs 上 mode 不可靠，实测 777/555 混杂）。
 #
 # 用法：
 #   systemd-drift.sh --local                  # 只查本机（不联网、不 ssh，给 runner-health 用）
@@ -20,10 +23,15 @@
 #   「哪台在哪、走哪条通道」只认它；找不到时退回脚本内置的老表（100 段）并在 summary 里标注。
 #   这样「换网段」只改一份数据文件，不再像 130 迁移那次一样漏改漂移/分发各一处。
 # 采集 tag：F 指纹 / M 缺文件 / U 存在但读不了（ACL/9p/权限）/ T timer 清单
+#   F 行格式：F<TAB>path<TAB>sha256<TAB>mode（mode 取不到时为 "-"）
 # U 计入 missing 计数（状态仍 ok 会掩盖权限故障，故一律按异常处理）
+# 权限失配（mode）单独成行打印为 MODE，但**计入 drift 计数**，不新增第四类，
+#   避免下游（runner-health / 巡检的 `drift=` 解析面）扩散。
 #
 # 状态文件：/var/lib/topems/systemd-drift.state（--local 时写，kv 一行，巡检可解析）
-# 退出码：0 全一致；1 存在 DRIFT / MISSING / EXTRA；2 基线缺失或主机不可达
+#   字段：ts / host / ok / drift / missing / extra / mode_drift / status
+#   mode_drift 是 drift 的子集（drift 已含它），单独给出来只为了看「这批异常里有几条是权限」。
+# 退出码：0 全一致；1 存在 DRIFT / MODE / MISSING / EXTRA；2 基线缺失或主机不可达
 #
 # 钥匙：默认共用 /home/tykj/.ssh/id_ws_pool（TOPEMS_SSH_KEY 可覆盖）。
 #   按主机拆分钥匙的开关是 TOPEMS_SSH_KEY_DIR=<目录>：该目录下存在
@@ -120,27 +128,47 @@ if [ -z "$MANIFEST" ] || [ ! -f "$MANIFEST" ]; then
   exit 2
 fi
 
-declare -A EXP_SHA=() EXP_SRC=() KNOWN=()
-while IFS=$'\t' read -r path hosts sha src; do
+declare -A EXP_SHA=() EXP_SRC=() EXP_MODE=() KNOWN=()
+while IFS=$'\t' read -r path hosts sha src mode; do
   case "$path" in ''|\#*) continue ;; esac
   KNOWN["$path"]=1
   if [ "$hosts" = "all" ]; then hs="WS01 WS03 WS04 WS06 WS07 WS08 WS09 WS10"; else hs="${hosts//,/ }"; fi
-  for h in $hs; do EXP_SHA["$h:$path"]="$sha"; EXP_SRC["$h:$path"]="${src:-}"; done
+  for h in $hs; do
+    EXP_SHA["$h:$path"]="$sha"
+    EXP_SRC["$h:$path"]="${src:-}"
+    EXP_MODE["$h:$path"]="${mode:--}"     # 第 5 列缺失 = "-" = 不校验（4 列老清单）
+  done
 done < "$MANIFEST"
 
 MY_HOST="$(hostname -s 2>/dev/null || hostname)"
-C_OK=0; C_D=(); C_M=(); C_U=(); C_E=()
+C_OK=0; C_D=(); C_M=(); C_U=(); C_E=(); C_P=()
 
-# 从 stdin 解析采集结果并比对（tag \t path \t sha）
+# 权限字串归一：stat 给 "644"，清单写 "0644"，直接比字符串会全员误报（自测第一轮就踩到）。
+# 规则：去掉前导 0；"-" / "?" / 空 视为「不判」。
+norm_mode() {
+  local v="${1:-}"
+  case "$v" in ''|'-'|'?') printf '%s' '-'; return 0 ;; esac
+  while [ "${v#0}" != "$v" ] && [ ${#v} -gt 1 ]; do v="${v#0}"; done
+  printf '%s' "$v"
+}
+
+# 从 stdin 解析采集结果并比对（tag \t path \t sha \t mode）
+# 权限只在 sha 一致时才判：内容都错了先报内容漂移，同一行不叠两条噪声。
 compare_host() {
-  local h="$1" tag p s want
-  C_OK=0; C_D=(); C_M=(); C_U=(); C_E=()
-  while IFS=$'\t' read -r tag p s; do
+  local h="$1" tag p s m want wmode
+  C_OK=0; C_D=(); C_M=(); C_U=(); C_E=(); C_P=()
+  while IFS=$'\t' read -r tag p s m; do
     case "$tag" in
       F)
         want="${EXP_SHA["$h:$p"]:-}"
         [ -z "$want" ] && continue
-        if [ "$s" = "$want" ]; then C_OK=$((C_OK+1))
+        if [ "$s" = "$want" ]; then
+          wmode="${EXP_MODE["$h:$p"]:--}"
+          if [ "$(norm_mode "$wmode")" != "-" ] && [ "$(norm_mode "${m:--}")" != "$(norm_mode "$wmode")" ]; then
+            C_P+=("$p  mode=${m:--} want=$wmode src=${EXP_SRC["$h:$p"]}")
+          else
+            C_OK=$((C_OK+1))
+          fi
         else C_D+=("$p  host=${s:0:12} want=${want:0:12} src=${EXP_SRC["$h:$p"]}"); fi ;;
       M) C_M+=("$p") ;;
       U) C_U+=("$p") ;;
@@ -152,26 +180,27 @@ compare_host() {
 report_host() {   # $1=host
   local h="$1" nb nu
   nu=${#C_U[@]}
-  nb=$(( ${#C_D[@]} + ${#C_M[@]} + nu + ${#C_E[@]} ))
+  nb=$(( ${#C_D[@]} + ${#C_P[@]} + ${#C_M[@]} + nu + ${#C_E[@]} ))
   if [ "$QUIET" -eq 1 ] && [ "$nb" -eq 0 ]; then return 0; fi
   if [ "$BRIEF" -eq 1 ] && [ "$nb" -eq 0 ]; then return 0; fi
-  printf '== %-4s == ok=%d drift=%d missing=%d extra=%d\n' "$h" "$C_OK" "${#C_D[@]}" "$(( ${#C_M[@]} + nu ))" "${#C_E[@]}"
+  printf '== %-4s == ok=%d drift=%d missing=%d extra=%d\n' "$h" "$C_OK" "$(( ${#C_D[@]} + ${#C_P[@]} ))" "$(( ${#C_M[@]} + nu ))" "${#C_E[@]}"
   local x
   for x in "${C_D[@]:-}"; do [ -n "$x" ] && echo "   DRIFT   $x"; done
+  for x in "${C_P[@]:-}"; do [ -n "$x" ] && echo "   MODE    $x  （权限与基线不符）"; done
   for x in "${C_M[@]:-}"; do [ -n "$x" ] && echo "   MISSING $x"; done
   for x in "${C_U[@]:-}"; do [ -n "$x" ] && echo "   UNREAD  $x  （文件在但取不到指纹：ACL/权限/9p？）"; done
   for x in "${C_E[@]:-}"; do [ -n "$x" ] && echo "   EXTRA   $x  （$SYSD 下有、基线里没有的 timer）"; done
   return 0
 }
 
-write_state() {   # $1=host  $2=ok  $3=drift  $4=miss  $5=extra
+write_state() {   # $1=host  $2=ok  $3=drift(含 mode)  $4=miss  $5=extra  $6=mode
   [ "$LOCAL" -eq 1 ] || return 0
   local d; d="$(dirname "$STATE_FILE")"
   [ -d "$d" ] || mkdir -p "$d" 2>/dev/null || return 0
   local st=ok
   [ $(( $3 + $4 + $5 )) -gt 0 ] && st=bad
-  printf 'ts=%s host=%s ok=%s drift=%s missing=%s extra=%s status=%s\n' \
-    "$(date +%s)" "$1" "$2" "$3" "$4" "$5" "$st" > "$STATE_FILE" 2>/dev/null || true
+  printf 'ts=%s host=%s ok=%s drift=%s missing=%s extra=%s mode_drift=%s status=%s\n' \
+    "$(date +%s)" "$1" "$2" "$3" "$4" "$5" "${6:-0}" "$st" > "$STATE_FILE" 2>/dev/null || true
 }
 
 # ---------------- 本机模式 ----------------
@@ -190,22 +219,24 @@ if [ "$LOCAL" -eq 1 ]; then
       esac
       if [ ! -f "$a" ]; then
         # /mnt/* 上 stat 失败多半是 9p 客户端身份不够（目录都看不见），报 U 更诚实
-        if [ "${a#/mnt/}" != "$a" ] && ! ls -1 "$(dirname "$a")" >/dev/null 2>&1; then printf 'U\t%s\t-\n' "$p"; else printf 'M\t%s\t-\n' "$p"; fi
+        if [ "${a#/mnt/}" != "$a" ] && ! ls -1 "$(dirname "$a")" >/dev/null 2>&1; then printf 'U\t%s\t-\t-\n' "$p"; else printf 'M\t%s\t-\t-\n' "$p"; fi
         continue
       fi
       # 单项取指纹：文件存在但读不了（ACL / 9p / 权限）必须报 U，不能静默丢行
       s=$(sha256sum "$a" 2>/dev/null | cut -d' ' -f1)
-      if [ -n "${s:-}" ]; then printf 'F\t%s\t%s\n' "$p" "$s"; else printf 'U\t%s\t-\n' "$p"; fi
+      # 权限（2026-12-31 加）：stat 取不到（9p/ACL）时给 "-"，此时不判权限，只报内容
+      m=$(stat -c %a "$a" 2>/dev/null || true)
+      if [ -n "${s:-}" ]; then printf 'F\t%s\t%s\t%s\n' "$p" "$s" "${m:--}"; else printf 'U\t%s\t-\t-\n' "$p"; fi
     done
     ( cd "$SYSD" && ls -1 *.timer 2>/dev/null ) | grep -v '@' | sed 's/^/T\t/'
   )
   # 必须用 herestring 而不是管道：管道会让 compare_host 跑在子 shell，C_OK/C_D 赋值丢失
   compare_host "$MY_HOST" <<< "$loc_out"
 
-  write_state "$MY_HOST" "$C_OK" "${#C_D[@]}" "$(( ${#C_M[@]} + ${#C_U[@]} ))" "${#C_E[@]}"
+  write_state "$MY_HOST" "$C_OK" "$(( ${#C_D[@]} + ${#C_P[@]} ))" "$(( ${#C_M[@]} + ${#C_U[@]} ))" "${#C_E[@]}" "${#C_P[@]}"
   report_host "$MY_HOST"
   # UNREAD 也是异常：文件在但取不到指纹同样要计入退出码，否则单台自检静默通过
-  nb=$(( ${#C_D[@]} + ${#C_M[@]} + ${#C_U[@]} + ${#C_E[@]} ))
+  nb=$(( ${#C_D[@]} + ${#C_P[@]} + ${#C_M[@]} + ${#C_U[@]} + ${#C_E[@]} ))
   [ "$nb" -gt 0 ] && exit 1
   exit 0
 fi
@@ -268,16 +299,16 @@ for entry in "${HOSTS[@]}"; do
   [ ${#paths[@]} -eq 0 ] && continue
 
   rscript=$(
-    echo 'for p in '"${paths[*]}"'; do case "$p" in /*) a="$p" ;; *) a="'$SYSD'/$p" ;; esac; if [ ! -f "$a" ]; then if [ "${a#/mnt/}" != "$a" ] && ! ls -1 "$(dirname "$a")" >/dev/null 2>&1; then printf "U\t%s\t-\n" "$p"; else printf "M\t%s\t-\n" "$p"; fi; continue; fi; s=$(sha256sum "$a" 2>/dev/null | cut -d" " -f1); if [ -n "$s" ]; then printf "F\t%s\t%s\n" "$p" "$s"; else printf "U\t%s\t-\n" "$p"; fi; done'
+    echo 'for p in '"${paths[*]}"'; do case "$p" in /*) a="$p" ;; *) a="'$SYSD'/$p" ;; esac; if [ ! -f "$a" ]; then if [ "${a#/mnt/}" != "$a" ] && ! ls -1 "$(dirname "$a")" >/dev/null 2>&1; then printf "U\t%s\t-\t-\n" "$p"; else printf "M\t%s\t-\t-\n" "$p"; fi; continue; fi; s=$(sha256sum "$a" 2>/dev/null | cut -d" " -f1); m=$(stat -c %a "$a" 2>/dev/null); if [ -n "$s" ]; then printf "F\t%s\t%s\t%s\n" "$p" "$s" "${m:--}"; else printf "U\t%s\t-\t-\n" "$p"; fi; done'
     echo 'cd '$SYSD' || { echo ERR-CDDIR; exit 3; }; ls -1 *.timer 2>/dev/null | grep -v "@" | sed "s/^/T\t/"'
   )
   out=$(printf '%s\n' "$rscript" | run_host "$kind" "$tgt" "$distro" "$h"); rc=$?
   if [ "$rc" -ne 0 ] || [ -z "$out" ]; then UNREACH+=("$h"); continue; fi
 
   compare_host "$h" <<< "$out"
-  T_OK=$((T_OK+C_OK)); T_DRIFT=$((T_DRIFT+${#C_D[@]}))
+  T_OK=$((T_OK+C_OK)); T_DRIFT=$((T_DRIFT+${#C_D[@]}+${#C_P[@]}))
   T_MISS=$((T_MISS+${#C_M[@]}+${#C_U[@]})); T_EXTRA=$((T_EXTRA+${#C_E[@]}))
-  nb=$(( ${#C_D[@]} + ${#C_M[@]} + ${#C_U[@]} + ${#C_E[@]} ))
+  nb=$(( ${#C_D[@]} + ${#C_P[@]} + ${#C_M[@]} + ${#C_U[@]} + ${#C_E[@]} ))
   [ "$nb" -gt 0 ] && BAD_HOSTS=$((BAD_HOSTS+1))
   report_host "$h"
 done
