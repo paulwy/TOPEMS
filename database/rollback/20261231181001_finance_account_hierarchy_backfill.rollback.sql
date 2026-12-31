@@ -1,11 +1,11 @@
--- 回滚 20261229104405_finance_account_hierarchy_backfill
+-- 回滚 20261231181001_finance_account_hierarchy_backfill
 --
 -- 从迁移同事务创建的 archive 快照，按 account_id 精确恢复 parent_id / parent_code / level
 -- 为迁移前旧值（含迁移前已存在 parent_id 的行）。
 --
 -- 注意：
 --   * 备份只含迁移时未软删的科目；迁移之后新建的科目不在快照内，INNER JOIN 不会改动它们；
---   * 备份表 archive.finance_account_hierarchy_backfill_20261229104405 默认保留供审计，
+--   * 备份表 archive.finance_account_hierarchy_backfill_20261231181001 默认保留供审计，
 --     确认无需回滚后由 DBA 自行 DROP，本脚本不删除备份；
 --   * 若回填后人工调整过层级，本回滚会按快照把这些行一并恢复到迁移前状态，执行前请先备份。
 --
@@ -24,11 +24,11 @@ SET LOCAL app.rls_system = 'on';
 -- destructive-ticket: FINANCE-ACCT-HIER-20261229
 -- destructive-expires: 2027-06-20
 -- destructive-max-rows: 10000
--- destructive-backup: archive.finance_account_hierarchy_backfill_20261229104405（迁移时全量快照，回滚数据源，回滚后保留）
+-- destructive-backup: archive.finance_account_hierarchy_backfill_20261231181001（迁移时全量快照，回滚数据源，回滚后保留）
 UPDATE finance.core_finance_accounts
    SET parent_id = b.old_parent_id,
        parent_code = b.old_parent_code,
        level = b.old_level,
        updated_at = now()
-  FROM archive.finance_account_hierarchy_backfill_20261229104405 b
+  FROM archive.finance_account_hierarchy_backfill_20261231181001 b
  WHERE finance.core_finance_accounts.id = b.account_id;

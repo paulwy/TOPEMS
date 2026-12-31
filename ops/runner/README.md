@@ -104,7 +104,7 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
 
 | timer | 周期 | 脚本 | 职责 | 状态 |
 |---|---|---|---|---|
-| actions-janitor.timer | 5min | /opt/gh/actions-janitor.sh | 清理 runner `_actions` 残留 + `<target>/*/deps` 下 0 字节编译产物 | 在用 |
+| actions-janitor.timer | 5min | /opt/gh/actions-janitor.sh | 清理 runner `_actions` 残留 + `<target>/*/deps` 下 0 字节编译产物 | 在用（八台全铺） |
 | codeload-mirror-guard.timer | 5min | codeload-mirror-guard.sh | 保 nginx，失败则撤 hosts 覆盖退回直连 | 在用 |
 | docker-health.timer | 2min | docker-health.sh | 守护 docker daemon | 在用 |
 | runner-health.timer | 5min | runner-health.sh | 本机 inactive 单元拉起 + 宿主基线体检 + **Conflict 死循环处置** | **在用（唯一自愈入口）** |
@@ -264,8 +264,23 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
 ## 漂移比对（systemd-drift.sh）
 
 `systemd-manifest.tsv` 是 8 台宿主 systemd unit / drop-in 的 sha256 基线，每行
-`path<TAB>hosts<TAB>sha256<TAB>source`：`path` 相对 `/etc/systemd/system`，**以 `/` 开头时视为绝对路径**
+`path<TAB>hosts<TAB>sha256<TAB>source[<TAB>mode]`：`path` 相对 `/etc/systemd/system`，**以 `/` 开头时视为绝对路径**
 （指被 `ExecStart` 调用的脚本，2026-12-26 起纳入）；`hosts` 为 `all` 或逗号分隔宿主名。
+
+**第 5 列 `mode`（2026-12-31 加，可选）**：期望权限，4 位八进制（`0440` / `0644` / `0755`）；空或 `-` = 不校验。
+只对普通文件生效，`/mnt/c` 下的 Windows 载荷一律 `-`（drvfs 上 mode 不可靠：实测 8 台里 `777` 与 `555` 混杂，
+校验只会制造假红）。4 列老清单等价于全 `-`，行为与改前完全一致。
+
+- `systemd-drift.sh` 判它：sha 一致时才比权限，失配打印 `MODE` 行并**计入 drift 计数**（不新增第四类，
+  避免 `drift=` 的下游解析面扩散）；`/var/lib/topems/systemd-drift.state` 追加 `mode_drift=` 子集计数。
+- `systemd-apply.sh` 按它落盘，**优先于扩展名推定**。后者对无扩展名的 `/etc/sudoers.d/tykj-runner` 会推成 `0755`
+  （`sudo` 只接受 `0440`/`0644` 这类非组/其他可写），这条路径正是加 mode 列的直接动因；同时「内容对、权限错」
+  也会被判 `MODE` 待修，不再静默放过。
+- 取值口径：**类规则优先、实测兜底**（sudoers `0440`；`*.service|*.timer|*.conf` `0644`；`/usr/local/{bin,sbin}`
+  与 `/home/tykj/**`、`/usr/bin/*`、`/opt/gh/*.sh` `0755`；`/etc/topems/*` `0644`）。取值前先在 8 台逐行实测，
+  与类规则冲突的**先修再冻结**，不许把事故值冻成基线（2026-12-31 实测 153 行 141 个文件，冲突 0 条）。
+- 部署顺序：**先脚本、后清单**。新脚本读 4 列清单 = 全部不校验（安全降级）；反序会让旧脚本把第 5 列并进 `src`
+  字段（`src` 变成 `ops/x 0440`），静默污染。
 
 ```bash
 sudo install -m 644 ops/runner/systemd-manifest.tsv /etc/topems/
@@ -288,6 +303,7 @@ systemd-drift.sh --host WS03      # 单台
 | 标记 | 含义 |
 |---|---|
 | `DRIFT` | 文件在，sha256 与基线不符（有人改了没入库） |
+| `MODE` | 文件在、sha256 对，但权限与清单第 5 列不符（计入 `drift` 计数；清单写 `-` 的行不判） |
 | `MISSING` | 基线要求该台装，实际没有 |
 | `EXTRA` | 该台 `/etc/systemd/system` 下有 timer，基线里没有（新加的东西没人管） |
 
@@ -351,7 +367,7 @@ systemd-drift.sh --host WS03      # 单台
 
 | 层 | 谁跑 | 频率 | 成本 | 落地 |
 |---|---|---|---|---|
-| 本机自检 | 每台 `runner-health.sh` 调 `systemd-drift.sh --local --quiet` | 5 分钟（复用同一个 timer） | 一次批量 `sha256sum` 约 5ms，占 runner-health 基线开销 0.5% | 写 `/var/lib/topems/systemd-drift.state`（一行 kv：`ts= host= ok= drift= missing= extra= status=`） |
+| 本机自检 | 每台 `runner-health.sh` 调 `systemd-drift.sh --local --quiet` | 5 分钟（复用同一个 timer） | 一次批量 `sha256sum` 约 5ms，占 runner-health 基线开销 0.5% | 写 `/var/lib/topems/systemd-drift.state`（一行 kv：`ts= host= ok= drift= missing= extra= mode_drift= status=`） |
 | 跨台汇总 | WS04 的 `runner-fleet-check.py` 复用巡检通道读各台 state | 每轮巡检 | 0 额外 ssh | 巡检打一行 `systemd 漂移自检 8/8 台 status=ok（合计 302 个文件指纹一致）`；有 `status=bad` 进「异常项」，巡检退出码变 1 |
 | 漂移落盘 | 人跑 `systemd-apply.sh --src <仓库目录> [--apply]` | 手动 | — | 默认 dry-run 只报；`--apply` 才 install，写完一次 `daemon-reload`，**不 enable/restart** |
 
@@ -392,15 +408,35 @@ manifest 里以 `/mnt/c/ProgramData/topems/bin/<name>` 作 path（WSL 内可直�
 被 `timeout` 杀掉就留下 0 字节日志，而这种空日志很容易被误读成「无异常」。2026-12-29 实测
 275s 包装撞线（exit=124、日志 0 字节），放宽到 600s 才完整跑完（约 8 分钟），因此包装器把下限锁在 600s。
 
-- **部署位置**：WS04 `/home/tykj/bin/runner-fleet-check-run.sh`，由「runner 池巡检」定时任务经
-  `wsl.exe -d Ubuntu -u root -e bash -lc '...'` 调用。
+- **部署位置**：WS04 `/home/tykj/bin/runner-fleet-check-run.sh`。主调用方是 WS04 本机
+  `runner-fleet-check.timer`（`User=tykj`，`OnUnitActiveSec=30min`，`FLEET_LOG_DIR=/var/lib/topems-fleet`）；
+  豆包侧「runner 池巡检」定时任务自 2026-12-31 晚起不再以 root 调用本包装器，只读最新一轮日志
+  做汇报与日报（见下节）。
 - **行为**：`timeout ${FLEET_TIMEOUT:-600} python3 -u runner-fleet-check.py`；stdout 写
   `/mnt/c/Temp/<PREFIX>NNNN.log`（自动取现有最大编号 +1，不覆盖历史证据），stderr 写 `/tmp/<PREFIX>NNNN.err`。
-- **下限保护**：`FLEET_TIMEOUT` 低于 600 时打警告并按 600 执行；`flock`（`/var/tmp/.runner-fleet-check-run.lock`）
-  保证同刻只有一轮，重叠请求直接跳过。
+- **下限保护**：`FLEET_TIMEOUT` 低于 600 时打警告并按 600 执行；`flock`（`${FLEET_LOCK:-${FLEET_LOG_DIR:-/mnt/c/Temp}/.runner-fleet-check-run.lock}`，
+  服务下即 `/var/lib/topems-fleet/.runner-fleet-check-run.lock`）保证同刻只有一轮，重叠请求直接跳过。
 - **退出码**：透传检查脚本（0 全部正常 / 1 存在异常项 / 2 采集失败）；另有 `124` 撞 timeout、
   `9` 并发跳过、`127` 检查脚本缺失。
 - **只读**：不执行任何 systemctl 变更、不重注册 runner、不搬目录、不删文件、不动 PR。
+
+### 巡检通道分工：tykj 定时器为主、豆包任务只做日报（2026-12-31 晚 owner 拍板）
+
+全池只读巡检定时化之后，WS04 上已经有一条独立主通道；豆包侧定时任务退为「读日志 + 日报」，
+不再重复跑一轮巡检。
+
+- **主通道**：`runner-fleet-check.timer`/`.service`（`User=tykj`，`OnBootSec=20min` +
+  `OnUnitActiveSec=30min`，`FLEET_LOG_DIR=/var/lib/topems-fleet`），每轮落
+  `/var/lib/topems-fleet/runN.log`；`rc` 从 `journalctl -u runner-fleet-check.service` 的
+  `log=… rc=` 行取。
+- **豆包侧定时任务**：只取最新 `runN.log` 做 3–6 行巡检汇报；10:00–10:59 那轮追加
+  队列 / 近 24 小时失败归因 / 待审 PR / 趋势行。不再以 root 跑包装器，双通道并发重叠随之消失。
+- **失效判读**：最新 `runN.log` 距今 >90 分钟无新增，视为主通道自身失效并直接告警，
+  不得当成「无异常」；空日志、`rc=124`、`rc=9`、`rc=127` 同样作废。
+- **锁文件不进 `/var/tmp`**（#2663 已迁到状态目录）：该目录 1777 粘滞 + `fs.protected_regular=2`，
+  锁一旦由「非属主身份」创建，另一身份写打开必然 EACCES，表现为每轮静默 `exit 9`
+  （2026-12-31 实测停摆，日志侧完全无感知）。现除默认改到 `${FLEET_LOG_DIR}` 外，包装器
+  还做写打开 → 只读 fd 的两段回退，两者都失败才带原因退出。
 
 ## provision-noble-runner.sh
 

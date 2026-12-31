@@ -144,7 +144,7 @@ pub struct DashboardStats {
     pub system_uptime: u64,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, utoipa::ToSchema)]
 pub struct QuickAccess {
     pub id: String,
     pub name: String,
@@ -193,7 +193,7 @@ pub struct UserSettings {
     pub default_dashboard: String,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, utoipa::ToSchema)]
 pub struct UpdateUserSettings {
     pub theme: Option<String>,
     pub language: Option<String>,
@@ -230,7 +230,7 @@ pub struct NavigationMenu {
     pub badge_count: Option<u32>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, utoipa::ToSchema)]
 pub struct PinnedApp {
     pub id: String,
     pub app_id: String,
