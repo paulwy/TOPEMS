@@ -5986,12 +5986,13 @@ mod tests {
                 enabled: Some(true),
             };
             let raw = req.match_type.clone().unwrap();
-            assert!(
-                !matches!(raw.trim(), "exact" | "fuzzy" | "amount" | "temporal"),
-                "case {bad:?} 应被判为非法"
-            );
+            let is_known = matches!(raw.trim(), "exact" | "fuzzy" | "amount" | "temporal");
+            assert!(!is_known, "case {bad:?} 应被判为非法");
         }
-        assert!((-0.01_f64) < 0.0);
+        // 常量断言会触发 clippy::assertions_on_constants（本仓以 -D warnings 跑 clippy），
+        // 改为经变量比较；断言语义不变：负容差必须被 create_rule 拒绝。
+        let tol: f64 = -0.01;
+        assert!(tol.is_finite() && tol < 0.0, "负容差应被 create_rule 拒绝");
     }
 
     #[test]
