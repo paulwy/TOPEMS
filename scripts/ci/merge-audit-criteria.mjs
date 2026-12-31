@@ -94,6 +94,35 @@ export function ledgerHasPr(ledgerText, number) {
 }
 
 /**
+ * 从 reviews 里取「合并时点之前、每人最后一条实质评审」，再筛出 APPROVED 的登录名。
+ *
+ * 口径与 `scripts/pr-merge.sh` 的 `REVIEW_LAST_JQ` 必须一致：**COMMENTED 不撤销更早的 APPROVED**。
+ * 2026-12-26 #2194 现场：批准 28 分钟后同人自动评论，合并闸门曾因「取最后一条 review」判零审批；
+ * 同一写法留在审计里就是反向误报——合规合入被事后开成「零审批合入」单。
+ * CHANGES_REQUESTED / DISMISSED 是真实撤销信号，继续覆盖更早的 APPROVED。
+ *
+ * @param {Array<{state?:string, submitted_at?:string, user?:{login?:string}}>} reviews
+ * @param {number} mergedAtMs 合并时间（毫秒）；超出该时点的评审不参与判定（合并后评论不算数）
+ * @returns {string[]} APPROVED 的登录名（去重，按首次出现顺序）
+ */
+export function approvedFromReviews(reviews, mergedAtMs) {
+  const cutoff = Number.isFinite(mergedAtMs) ? mergedAtMs : Infinity;
+  const latest = new Map();
+  for (const r of reviews || []) {
+    if (!r || !r.submitted_at) continue;
+    const at = new Date(r.submitted_at).getTime();
+    if (!Number.isFinite(at) || at > cutoff) continue;
+    const state = String(r.state || '').toUpperCase();
+    if (state === 'COMMENTED') continue;
+    const login = r.user && r.user.login;
+    if (!login) continue;
+    const prev = latest.get(login);
+    if (!prev || at >= prev.at) latest.set(login, { at, state, login });
+  }
+  return [...latest.values()].filter((r) => r.state === 'APPROVED').map((r) => r.login);
+}
+
+/**
  * 判定审批构成。
  * @param {{author: string, approved: string[], aliasSet: string[], recorded?: boolean,
  *          deferUnrecorded?: boolean}} input
@@ -231,11 +260,33 @@ function selftest() {
   // 多行顺序无关：#1789 先一行无标记、后一行评审标记，必须判 true（不能被首行误导）。
   if (!ledgerHasPr(ledgerText, 1789)) { fail += 1; console.error('  ✗ 多行（首行无标记、次行评审标记）被行序误导，漏判评审旁路'); }
 
+  // 审批提取契约：评论不是撤销信号（与 pr-merge.sh 同口径），CR/DISMISSED 才是；
+  // 合并时点之后的评审不参与（合并后评论不能把合规合入追认成零审批）。
+  const mergedAt = new Date('2026-12-31T00:00:00Z').getTime();
+  const rv = (login, state, at) => ({ user: { login }, state, submitted_at: at });
+  const approvalCases = [
+    ['批准后被同人评论 → 仍计批准', [rv('topmap163', 'APPROVED', '2026-12-30T23:31:00Z'), rv('topmap163', 'COMMENTED', '2026-12-30T23:59:00Z')], ['topmap163']],
+    ['只有评论（从未批准）→ 零审批', [rv('topmap163', 'COMMENTED', '2026-12-30T23:59:00Z')], []],
+    ['批准后被同人 CR → 撤销', [rv('topmap163', 'APPROVED', '2026-12-30T10:00:00Z'), rv('topmap163', 'CHANGES_REQUESTED', '2026-12-30T11:00:00Z')], []],
+    ['批准后被 dismiss → 撤销', [rv('hbtykj', 'APPROVED', '2026-12-30T10:00:00Z'), rv('hbtykj', 'DISMISSED', '2026-12-30T11:00:00Z')], []],
+    ['CR 后再批准 → 计批准（阻塞已解除）', [rv('hbtykj', 'CHANGES_REQUESTED', '2026-12-30T10:00:00Z'), rv('hbtykj', 'APPROVED', '2026-12-30T12:00:00Z')], ['hbtykj']],
+    ['合并时点后的批准不算数', [rv('hbtykj', 'COMMENTED', '2026-12-30T10:00:00Z'), rv('hbtykj', 'APPROVED', '2026-12-31T01:00:00Z')], []],
+    ['一人批准+评论、另一人只评论 → 只计前者', [rv('paulwy', 'APPROVED', '2026-12-30T09:00:00Z'), rv('paulwy', 'COMMENTED', '2026-12-30T09:30:00Z'), rv('sqchc2', 'COMMENTED', '2026-12-30T10:00:00Z')], ['paulwy']],
+    ['缺 submitted_at / 缺 login 的条目跳过', [{ state: 'APPROVED' }, { user: {}, state: 'APPROVED', submitted_at: '2026-12-30T10:00:00Z' }], []],
+  ];
+  for (const [name, reviews, want] of approvalCases) {
+    const got = approvedFromReviews(reviews, mergedAt);
+    const ok = JSON.stringify(got) === JSON.stringify(want);
+    console.log(`  ${ok ? '✓' : '✗'} 审批提取 · ${name} → [${got.join(',')}]${ok ? '' : `（期望 [${want.join(',')}]）`}`);
+    if (!ok) fail += 1;
+  }
+
   if (fail) {
     console.error(`❌ selftest 失败 ${fail} 组`);
     process.exit(1);
   }
-  console.log(`✅ selftest 通过 ${cases.length + 2 + 6}/${cases.length + 2 + 6}（分类夹具 ${cases.length} + 归一化 2 + 台账正则 6）`);
+  const total = cases.length + 2 + 6 + approvalCases.length;
+  console.log(`✅ selftest 通过 ${total}/${total}（分类夹具 ${cases.length} + 归一化 2 + 台账正则 6 + 审批提取 ${approvalCases.length}）`);
   process.exit(0);
 }
 
