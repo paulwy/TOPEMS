@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-31T11:11:59.274Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-31T12:28:25.792Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -16,7 +16,7 @@
 
 | 域 | 值数 | 出现次数 | 库内未覆盖 |
 |---|---|---|---|
-| admin | 14 | 46 | 14（该 schema 无任何 status 约束） |
+| admin | 14 | 43 | 14（该 schema 无任何 status 约束） |
 | ai | 5 | 10 | 4 |
 | aps | 21 | 54 | 21（该 schema 无任何 status 约束） |
 | asset | 5 | 9 | 5（该 schema 无任何 status 约束） |
@@ -62,7 +62,7 @@
 
 ### admin
 
-**active**(14)、**success**(7)、**healthy**(4)、**all**(3)、**resolved**(3)、**running**(3)、**acknowledged**(2)、**suppressed**(2)、**denied**(2)、**invited**(2)、**degraded**(1)、**failed**(1)、**trial**(1)、**expired**(1)
+**active**(14)、**success**(5)、**healthy**(4)、**all**(3)、**resolved**(3)、**running**(3)、**acknowledged**(2)、**suppressed**(2)、**invited**(2)、**degraded**(1)、**failed**(1)、**denied**(1)、**trial**(1)、**expired**(1)
 
 ### ai
 
