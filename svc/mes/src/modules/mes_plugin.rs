@@ -31,102 +31,74 @@ pub struct PermissionDef {
 fn get_runtime_url() -> String {
     std::env::var("RUNTIME_URL").unwrap_or_else(|_| "http://localhost:8030".to_string())
 }
+
+/// 插件对外声明的权限清单（唯一事实来源）。
+///
+/// 口径必须与**服务端真实校验**一致：`topems_shared_auth::permission::ModulePermission::parse`
+/// 只接受「模块:动作」两段式（`parts.len() != 2` 直接返回 `None`），
+/// `require_module_access("mes")` 与各 handler 的 `check_permission` 判定的也正是
+/// `mes:read` / `mes:write` / `mes:delete` / `mes:approve` / `mes:admin` 这五个码。
+///
+/// 三段式资源码（`mes:production_order:read` 之类）本身是合法的、可解析的：
+/// `topems_shared_auth::permission::ResourcePermission::parse` 明确支持 3 段（V21.0
+/// 向后兼容，scope=All）与 4 段，但它们**由数据库种子与菜单维护**，不由插件运行时声明。
+/// 插件运行时只声明模块级码，避免「注册中心的能力清单」与「种子/菜单里的资源码」各维护一套、
+/// 出现两份互相漂移的真值。
+fn mes_permission_defs() -> Vec<PermissionDef> {
+    vec![
+        PermissionDef {
+            code: "mes:read".to_string(),
+            name: "查看制造执行数据".to_string(),
+            resource_type: "mes".to_string(),
+            action: "read".to_string(),
+        },
+        PermissionDef {
+            code: "mes:write".to_string(),
+            name: "维护制造执行数据".to_string(),
+            resource_type: "mes".to_string(),
+            action: "write".to_string(),
+        },
+        PermissionDef {
+            code: "mes:delete".to_string(),
+            name: "删除制造执行数据".to_string(),
+            resource_type: "mes".to_string(),
+            action: "delete".to_string(),
+        },
+        PermissionDef {
+            code: "mes:approve".to_string(),
+            name: "审批制造执行单据".to_string(),
+            resource_type: "mes".to_string(),
+            action: "approve".to_string(),
+        },
+        PermissionDef {
+            code: "mes:admin".to_string(),
+            name: "制造执行模块管理".to_string(),
+            resource_type: "mes".to_string(),
+            action: "admin".to_string(),
+        },
+    ]
+}
+
+/// 插件元信息（公开探针）：挂载在 `public_routes`，**不经 JWT 中间件**，
+/// 由插件注册中心与网关探活直接调用。OpenAPI 里显式写 `security(())`
+/// 表示「明确匿名、无认证要求」（缺省是继承全局 security，语义更含糊），
+/// 同时该路径登记在 `config/openapi-security-exemptions.json` 的 `public` 段。
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:read"])),
     path = "/api/plugins/info",
-    responses((status = 200, description = "get_plugin_info OK")),
+    security(()),
+    responses((status = 200, description = "插件元信息（公开探针）")),
     tag = "mes_plugin"
 )]
-
 pub async fn get_plugin_info() -> ApiResponse<PluginInfo> {
     let runtime_url = get_runtime_url();
     let info = PluginInfo {
         code: "mes".to_string(),
         name: "制造执行系统".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
-        description: "MES 制造执行系统，包含生产工单、生产工艺、生产记录、设备管理、工位管理等模块"
+        description: "MES 生产执行系统，包含生产工单、生产工艺、生产记录、设备管理、工位管理等模块"
             .to_string(),
-        permissions: vec![
-            PermissionDef {
-                code: "mes:production_order:read".to_string(),
-                name: "查看生产工单".to_string(),
-                resource_type: "production_order".to_string(),
-                action: "read".to_string(),
-            },
-            PermissionDef {
-                code: "mes:production_order:write".to_string(),
-                name: "管理生产工单".to_string(),
-                resource_type: "production_order".to_string(),
-                action: "write".to_string(),
-            },
-            PermissionDef {
-                code: "mes:production_order:start".to_string(),
-                name: "启动生产工单".to_string(),
-                resource_type: "production_order".to_string(),
-                action: "start".to_string(),
-            },
-            PermissionDef {
-                code: "mes:production_order:complete".to_string(),
-                name: "完成生产工单".to_string(),
-                resource_type: "production_order".to_string(),
-                action: "complete".to_string(),
-            },
-            PermissionDef {
-                code: "mes:production_order:cancel".to_string(),
-                name: "取消生产工单".to_string(),
-                resource_type: "production_order".to_string(),
-                action: "cancel".to_string(),
-            },
-            PermissionDef {
-                code: "mes:process:read".to_string(),
-                name: "查看生产工艺".to_string(),
-                resource_type: "process".to_string(),
-                action: "read".to_string(),
-            },
-            PermissionDef {
-                code: "mes:process:write".to_string(),
-                name: "管理生产工艺".to_string(),
-                resource_type: "process".to_string(),
-                action: "write".to_string(),
-            },
-            PermissionDef {
-                code: "mes:record:read".to_string(),
-                name: "查看生产记录".to_string(),
-                resource_type: "record".to_string(),
-                action: "read".to_string(),
-            },
-            PermissionDef {
-                code: "mes:record:write".to_string(),
-                name: "管理生产记录".to_string(),
-                resource_type: "record".to_string(),
-                action: "write".to_string(),
-            },
-            PermissionDef {
-                code: "mes:equipment:read".to_string(),
-                name: "查看设备".to_string(),
-                resource_type: "equipment".to_string(),
-                action: "read".to_string(),
-            },
-            PermissionDef {
-                code: "mes:equipment:write".to_string(),
-                name: "管理设备".to_string(),
-                resource_type: "equipment".to_string(),
-                action: "write".to_string(),
-            },
-            PermissionDef {
-                code: "mes:work_station:read".to_string(),
-                name: "查看工位".to_string(),
-                resource_type: "work_station".to_string(),
-                action: "read".to_string(),
-            },
-            PermissionDef {
-                code: "mes:work_station:write".to_string(),
-                name: "管理工位".to_string(),
-                resource_type: "work_station".to_string(),
-                action: "write".to_string(),
-            },
-        ],
+        permissions: mes_permission_defs(),
         runtime_url,
         dependencies: vec![],
         navigation_config: Some(serde_json::json!([
@@ -138,14 +110,20 @@ pub async fn get_plugin_info() -> ApiResponse<PluginInfo> {
     };
     ApiResponse::success(info, "Plugin info")
 }
+
+/// 插件健康探针（公开）：同样挂载在 `public_routes`，不经 JWT 中间件，
+/// 只校验数据库连通性，不读租户数据。OpenAPI 里显式 `security(())`，
+/// 并在 `config/openapi-security-exemptions.json` 的 `public` 段登记。
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:read"])),
     path = "/api/plugins/health",
-    responses((status = 200, description = "plugin_health_check OK")),
+    security(()),
+    responses(
+        (status = 200, description = "插件健康（公开探针）"),
+        (status = 503, description = "数据库不可用")
+    ),
     tag = "mes_plugin"
 )]
-
 pub async fn plugin_health_check(State(state): State<AppState>) -> ApiResponse<()> {
     // 探针只验连通性，不读租户数据；走受守卫句柄的显式系统作用域，不借裸池。
     let mut scope = match state.db.scope_read_system().await {
@@ -175,8 +153,12 @@ pub async fn auto_register_to_core(_core_url: Option<&str>) {
         code: "mes".to_string(),
         name: "制造执行系统".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
-        description: "MES 制造执行系统".to_string(),
-        permissions: vec![],
+        // 与 `get_plugin_info()` 保持一致：同一份元信息，只有 permissions 曾在两处各写一套
+        description: "MES 生产执行系统，包含生产工单、生产工艺、生产记录、设备管理、工位管理等模块"
+            .to_string(),
+        // 原来是 `vec![]`：注册中心 `register_plugin` 是逐条 upsert
+        // `core.core_plugin_permissions`，报空就等于该插件在权限中心里一条权限都没有。
+        permissions: mes_permission_defs(),
         runtime_url,
         dependencies: vec![],
         navigation_config: Some(serde_json::json!([
@@ -276,5 +258,51 @@ mod tests {
             category: None,
         };
         roundtrip(&info);
+    }
+
+    /// 权限清单必须能被服务端的 `ModulePermission::parse` 解析，否则注册到权限中心的码
+    /// 在 `check_permission` 里一律判为无效（历史上这清单正是 3 段式，9/13 条解析不了）。
+    #[test]
+    fn permission_defs_are_parseable_module_permissions() {
+        use topems_shared_auth::permission::ModulePermission;
+
+        let defs = mes_permission_defs();
+        assert!(
+            !defs.is_empty(),
+            "权限清单不能为空（曾因报空数组导致注册中心无权限记录）"
+        );
+        assert_eq!(
+            defs.len(),
+            5,
+            "应覆盖 read/write/delete/approve/admin 五个动作"
+        );
+
+        let mut codes: Vec<&str> = defs.iter().map(|d| d.code.as_str()).collect();
+        codes.sort_unstable();
+        codes.dedup();
+        assert_eq!(codes.len(), defs.len(), "权限码重复：{codes:?}");
+
+        for def in &defs {
+            let parsed = ModulePermission::parse(&def.code)
+                .unwrap_or_else(|| panic!("权限码无法被 ModulePermission 解析：{}", def.code));
+            assert_eq!(
+                parsed.to_string(),
+                def.code,
+                "权限码规范化不一致：{} → {}",
+                def.code,
+                parsed
+            );
+            assert_eq!(
+                def.resource_type, "mes",
+                "resource_type 应为模块码：{}",
+                def.code
+            );
+            assert_eq!(
+                def.action,
+                parsed.action.as_str(),
+                "action 与权限码不一致：{}",
+                def.code
+            );
+        }
     }
 }
