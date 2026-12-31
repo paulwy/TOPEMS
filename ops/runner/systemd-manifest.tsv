@@ -26,7 +26,7 @@ runner-health.service.d/zzz-target-cache.conf	WS10	7b37a2e9ee479ae535876cf32e776
 runner-health.service.d/zzz-run-as-tykj.conf	WS04	7f0d9fb71172af2bd52e9e5b3913c753a55ead0e5a89e944ecde3278900aae22	ops/runner/dropins/runner-health.service.d/ws04-zzz-run-as-tykj.conf	0644
 runner-lane-guard.service	WS01,WS03,WS06,WS07,WS08,WS09,WS10	8d75d593ba057fc32b892f8b519fe73292bf876851afeba702c8367e992d67ff	ops/runner/runner-lane-guard.service	0644
 runner-lane-guard.timer	WS01,WS03,WS06,WS07,WS08,WS09,WS10	0852fa9be26e50e351a2e5dce1857495b62609527680aefbfe5c01d459d99274	ops/runner/runner-lane-guard.timer	0644
-sccache-guard.service	all	4749da82af27fdb41696eb70e5c5072329e4d1387093df1bf484b333891ae8bf	ops/runner/sccache-guard.service	0644
+sccache-guard.service	all	ffe4d54f9908f2cb8527220b3ef5ce0410a63c9395f4e197bb6a9bb9a49f926f	ops/runner/sccache-guard.service	0644
 sccache-guard.timer	all	630603fd8c64f763fcb08500a097b738d920b4c6fbad8d5e9eaada8e73c9437e	ops/runner/sccache-guard.timer	0644
 tool-perm-guard.service	all	3dff3f806e41b992fb1df4e9bcbaf725231ccfc82cbd1c0651382b5c9c006123	ops/runner/tool-perm-guard.service	0644
 tool-perm-guard.timer	all	d29cdfb87d01e685357495d94020b7ab56771c2b05ca5df21d81852a8d66aacb	ops/runner/tool-perm-guard.timer	0644
@@ -79,7 +79,7 @@ ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3
 /usr/local/bin/runner-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	388c3bbcf4a9f023cf330ec898349b766ab3580cd9abaa63c5fa0c9de1ff6685	ops/runner/runner-health.sh	0755
 /usr/local/bin/runner-lane-guard.sh	WS01,WS03,WS06,WS07,WS08,WS09,WS10	9716921c1692f80800b93283e574b120ff9fbd6c23dbc9271b7dc41ddf401ed8	ops/runner/runner-lane-guard.sh	0755
 /usr/local/bin/runner-safe-restart.sh	all	e43f484de81154f702add9fee8a45c25c9ffe15f72aeb1c1d2c600cb0776c80e	ops/runner/runner-safe-restart.sh	0755
-/usr/local/bin/sccache-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	1a95c5533c95dec018ef44f02742647252f46ba33842f02ae99416178a60b992	ops/runner/sccache-guard.sh	0755
+/usr/local/bin/sccache-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	630862347fc2ee6d164f9e79cc0d60786e877240b3c493cf8ab6446ccb692f46	ops/runner/sccache-guard.sh	0755
 /usr/local/bin/tool-perm-guard.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	3cf6eba43a2c83be17c980adf1194cc9bca780bfeb11f2139cb2354cb531b1f5	ops/runner/tool-perm-guard.sh	0755
 /usr/local/bin/topems-mirror-sync.sh	WS01,WS06,WS08	39bd975382a9ce7d5b7b1b9d65b60cd269d6b14466e0af270afc4b7d3ba25ff8	ops/runner/topems-mirror-sync.sh	0755
 /usr/local/bin/ws07-worker-stall-watch.sh	WS07	eaeebf8aeb06a3ae88103b67e6c6412e453f02f423fa4f787c5adbf1b19c7446	ops/runner/ws07-worker-stall-watch.sh	0755
