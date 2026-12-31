@@ -226,7 +226,7 @@ impl FinanceService {
         // schema-prefix 静态检查把函数名误判为裸表名（UNKNOWN）。
         // 正则收在聚合的 FILTER 里：WHERE 与聚合求值顺序不受保证，若把 voucher_no ~ $5
         // 只写在 WHERE，`记2018110001-1` 这类带后缀的历史号仍可能被 CAST 扫到而报 22P02。
-        let prefix_len = period_prefix.chars().count() as i32;
+        let prefix_len = i32::try_from(period_prefix.chars().count()).unwrap_or(0);
         let seq: (i64,) = sqlx::query_as(only_own_schema_query!(
             "finance",
             "SELECT COALESCE(MAX(CAST(SUBSTRING(voucher_no FROM $1 + 1) AS BIGINT))
