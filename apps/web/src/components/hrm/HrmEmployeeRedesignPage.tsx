@@ -52,7 +52,7 @@ const QUERY_KEY = ['hrm', 'employees'];
  */
 const SORT_FIELD_MAP: Record<string, string | undefined> = {
   emp_no: 'employee_number',
-  hire_date: 'hire_date',
+  join_date: 'hire_date',
   salary: 'monthly_salary',
 };
 
