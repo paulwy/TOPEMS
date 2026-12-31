@@ -91,7 +91,7 @@ fn pick_nullable_i32(req: &serde_json::Value, key: &str) -> Result<Option<Option
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/smart-replenishment/safety-stock",
+    path = "/api/wms/smart-replenishment/safety-stock",
     tag = "smart_replenishment",
     operation_id = "list_safety_stock",
     responses(
@@ -202,7 +202,7 @@ pub async fn list_safety_stock(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/smart-replenishment/safety-stock/{id}",
+    path = "/api/wms/smart-replenishment/safety-stock/{id}",
     tag = "smart_replenishment",
     operation_id = "get_safety_stock",
     responses(
@@ -280,7 +280,7 @@ pub async fn get_safety_stock(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["wms:update"])),
-    path = "/smart-replenishment/safety-stock/{id}",
+    path = "/api/wms/smart-replenishment/safety-stock/{id}",
     tag = "smart_replenishment",
     operation_id = "update_safety_stock",
     responses(
@@ -401,7 +401,7 @@ pub async fn update_safety_stock(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:write"])),
-    path = "/smart-replenishment/safety-stock/batch-update",
+    path = "/api/wms/smart-replenishment/safety-stock/batch-update",
     tag = "smart_replenishment",
     operation_id = "batch_update_safety_stock",
     responses(
@@ -665,7 +665,7 @@ fn safety_stock_inputs(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:write"])),
-    path = "/smart-replenishment/safety-stock/calculate",
+    path = "/api/wms/smart-replenishment/safety-stock/calculate",
     tag = "smart_replenishment",
     operation_id = "calculate_safety_stock",
     responses(
