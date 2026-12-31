@@ -3,9 +3,12 @@
 # 依据：8 台宿主机侧 ops 脚本 + .github/workflows（ci/ci-heavy/ai-tests/e2e）sudo 调用点全量清点。
 # 纪律：新增 sudo 调用点必须在同一个 PR 里同步本文件与清单期望 sha，否则巡检 drift 报红。
 # 明确不含（收窄的目的）：bash/sh/python*/su/-i/visudo/mount/dd/chroot/docker 等可任意提权的入口。
+# 2026-12-31 二轮收窄：摘除 gpg / tee。依据是按 runs-on 相关性重算——sudo gpg/sudo tee 全部
+#   出现在 ai-tests.yml 的 ai-performance-tests（runs-on: ubuntu-latest，走 GitHub 托管机；
+#   k6 的 keyring 安装也在那里），自建池 25 处 sudo 全是 apt-get，gpg/tee 零消费者。
 
-# 包管理与 apt 源（workflow: apt-get update/install；ai-tests 的 k6 keyring: gpg / tee）
-Cmnd_Alias TOPEMS_PKG = /usr/bin/apt-get, /usr/bin/apt, /usr/bin/dpkg, /usr/bin/gpg, /usr/bin/tee
+# 包管理与 apt 源（workflow: apt-get update/install；自建池实测只用 apt-get）
+Cmnd_Alias TOPEMS_PKG = /usr/bin/apt-get, /usr/bin/apt, /usr/bin/dpkg
 
 # 运维文件落位（manifest-distribute、action-sha-map-refresh、fleet 巡检读 ssh-pw、lane-reconcile rsync）
 Cmnd_Alias TOPEMS_FILES = /usr/bin/cp, /usr/bin/mv, /usr/bin/install, /usr/bin/chmod, /usr/bin/chown, /usr/bin/mkdir, /usr/bin/cat, /usr/bin/tail, /usr/bin/rsync
