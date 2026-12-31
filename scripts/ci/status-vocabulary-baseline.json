@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T21:10:04.966Z",
+  "generated_at": "2026-12-30T22:46:13.190Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -167,7 +167,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/ai/BusinessCopilotPage.tsx:200",
-            "apps/web/src/components/ai/business/DocumentIntelligence.tsx:271",
+            "apps/web/src/components/ai/business/DocumentIntelligence.tsx:272",
             "svc/ai/src/services/agent.rs:1598"
           ]
         },
@@ -176,8 +176,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/ai/business/DocumentIntelligence.tsx:261",
-            "apps/web/src/components/ai/business/DocumentIntelligence.tsx:37",
+            "apps/web/src/components/ai/business/DocumentIntelligence.tsx:262",
+            "apps/web/src/components/ai/business/DocumentIntelligence.tsx:38",
             "svc/ai/src/models/document_status.rs:37"
           ]
         },
@@ -186,7 +186,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/ai/business/DocumentIntelligence.tsx:284",
+            "apps/web/src/components/ai/business/DocumentIntelligence.tsx:285",
             "svc/ai/src/modules/ai_knowledge/document_status.rs:47"
           ]
         }
@@ -2419,9 +2419,9 @@
           "count": 7,
           "covered": false,
           "samples": [
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:49",
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:294",
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:300"
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:50",
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:295",
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:301"
           ]
         },
         {
@@ -2429,9 +2429,9 @@
           "count": 6,
           "covered": false,
           "samples": [
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:50",
-            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:53",
-            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:56"
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:51",
+            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:54",
+            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:57"
           ]
         },
         {
@@ -2449,8 +2449,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:262",
-            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:316"
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:263",
+            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:317"
           ]
         },
         {
@@ -2458,8 +2458,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:309",
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:315",
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:310",
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:316",
             "svc/monitor/src/modules/monitor/alerts.rs:662"
           ]
         },
@@ -3149,8 +3149,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/qms/QmsDashboardPage.tsx:376",
-            "apps/web/src/components/qms/QmsDashboardPage.tsx:403"
+            "apps/web/src/components/qms/QmsDashboardPage.tsx:373",
+            "apps/web/src/components/qms/QmsDashboardPage.tsx:400"
           ]
         },
         {
@@ -3158,8 +3158,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/qms/QmsDashboardPage.tsx:394",
-            "apps/web/src/components/qms/QmsDashboardPage.tsx:412"
+            "apps/web/src/components/qms/QmsDashboardPage.tsx:391",
+            "apps/web/src/components/qms/QmsDashboardPage.tsx:409"
           ]
         },
         {
@@ -3176,7 +3176,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/qms/QmsStandardDetailPage.tsx:242",
+            "apps/web/src/components/qms/QmsStandardDetailPage.tsx:243",
             "apps/web/src/components/qms/QmsStandardListPage.tsx:129",
             "svc/qms/src/models/fmea.rs:343"
           ]
@@ -3212,7 +3212,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/qms/QmsDashboardPage.tsx:385"
+            "apps/web/src/components/qms/QmsDashboardPage.tsx:382"
           ]
         },
         {
@@ -3346,7 +3346,7 @@
           "count": 12,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/ContractOrderabilityDialog.tsx:86",
+            "apps/web/src/components/scm/ContractOrderabilityDialog.tsx:87",
             "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:131",
             "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:133"
           ]
@@ -3366,7 +3366,7 @@
           "count": 10,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/ContractItemExecutionDialog.tsx:364",
+            "apps/web/src/components/scm/ContractItemExecutionDialog.tsx:365",
             "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:292",
             "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:295"
           ]
@@ -3418,7 +3418,7 @@
           "samples": [
             "apps/web/src/components/scm/PriceAnomalyDialog.tsx:226",
             "apps/web/src/components/scm/PriceAnomalyDialog.tsx:675",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:46"
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:47"
           ]
         },
         {
@@ -3437,7 +3437,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:257",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:431",
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:432",
             "apps/web/src/components/scm/ScmOverviewPage.tsx:326"
           ]
         },
@@ -3535,8 +3535,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:418",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:431",
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:419",
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:432",
             "svc/scm/src/event_handlers/mod.rs:921"
           ]
         },
@@ -3545,7 +3545,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/ContractPriceCheckDialog.tsx:455"
+            "apps/web/src/components/scm/ContractPriceCheckDialog.tsx:456"
           ]
         },
         {
@@ -3553,7 +3553,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/MaterialSupplierDialog.tsx:40"
+            "apps/web/src/components/scm/MaterialSupplierDialog.tsx:41"
           ]
         },
         {
@@ -4266,7 +4266,7 @@
     },
     "web-shared": {
       "value_count": 65,
-      "occurrences": 412,
+      "occurrences": 397,
       "values": [
         {
           "value": "online",
@@ -4280,7 +4280,7 @@
         },
         {
           "value": "pending",
-          "count": 60,
+          "count": 58,
           "covered": false,
           "samples": [
             "apps/web/src/__tests__/setup-mocks.ts:369",
@@ -4290,7 +4290,7 @@
         },
         {
           "value": "active",
-          "count": 39,
+          "count": 38,
           "covered": false,
           "samples": [
             "apps/web/src/api/ai/index.ts:190",
@@ -4369,16 +4369,6 @@
           ]
         },
         {
-          "value": "completed",
-          "count": 8,
-          "covered": false,
-          "samples": [
-            "apps/web/src/api/qms/audit.ts:165",
-            "apps/web/src/api/qms/index.ts:246",
-            "apps/web/src/api/qms/index.ts:274"
-          ]
-        },
-        {
           "value": "healthy",
           "count": 7,
           "covered": false,
@@ -4389,16 +4379,6 @@
           ]
         },
         {
-          "value": "fulfilled",
-          "count": 7,
-          "covered": false,
-          "samples": [
-            "apps/web/src/api/plugin/registry.ts:193",
-            "apps/web/src/api/plugin/registry.ts:256",
-            "apps/web/src/api/qms/index.ts:223"
-          ]
-        },
-        {
           "value": "starting",
           "count": 7,
           "covered": false,
@@ -4406,6 +4386,16 @@
             "apps/web/src/microfrontend/ai-ops/AIOpsPanel.tsx:1937",
             "apps/web/src/microfrontend/ai-ops/auto-scaler.ts:21",
             "apps/web/src/microfrontend/ai-ops/auto-scaler.ts:532"
+          ]
+        },
+        {
+          "value": "completed",
+          "count": 6,
+          "covered": false,
+          "samples": [
+            "apps/web/src/api/qms/audit.ts:165",
+            "apps/web/src/microfrontend/ai-ops/AIOpsPanel.tsx:678",
+            "apps/web/src/microfrontend/ai-ops/AIOpsPanel.tsx:684"
           ]
         },
         {
@@ -4449,16 +4439,6 @@
           ]
         },
         {
-          "value": "resolved",
-          "count": 4,
-          "covered": false,
-          "samples": [
-            "apps/web/src/api/qms/index.ts:259",
-            "apps/web/src/microfrontend/ai-ops/AIOpsPanel.tsx:516",
-            "apps/web/src/microfrontend/ai-ops/AIOpsPanel.tsx:539"
-          ]
-        },
-        {
           "value": "disabled",
           "count": 4,
           "covered": false,
@@ -4476,16 +4456,6 @@
             "apps/web/src/microfrontend/ai-ops/auto-scaler.ts:254",
             "apps/web/src/microfrontend/ai-ops/auto-scaler.ts:345",
             "apps/web/src/microfrontend/ai-ops/auto-scaler.ts:372"
-          ]
-        },
-        {
-          "value": "open",
-          "count": 3,
-          "covered": false,
-          "samples": [
-            "apps/web/src/api/finance/period.ts:20",
-            "apps/web/src/api/qms/index.ts:252",
-            "apps/web/src/api/scm/poHealthReminder.ts:22"
           ]
         },
         {
@@ -4509,13 +4479,23 @@
           ]
         },
         {
-          "value": "in_progress",
+          "value": "fulfilled",
           "count": 3,
           "covered": false,
           "samples": [
-            "apps/web/src/api/qms/index.ts:243",
-            "apps/web/src/api/qms/index.ts:271",
-            "apps/web/src/api/ticket/workflow.ts:102"
+            "apps/web/src/api/plugin/registry.ts:193",
+            "apps/web/src/api/plugin/registry.ts:256",
+            "apps/web/src/utils/batchOperation.ts:252"
+          ]
+        },
+        {
+          "value": "resolved",
+          "count": 3,
+          "covered": false,
+          "samples": [
+            "apps/web/src/microfrontend/ai-ops/AIOpsPanel.tsx:516",
+            "apps/web/src/microfrontend/ai-ops/AIOpsPanel.tsx:539",
+            "apps/web/src/microfrontend/ai-ops/AIOpsPanel.tsx:1187"
           ]
         },
         {
@@ -4546,21 +4526,12 @@
           ]
         },
         {
-          "value": "inactive",
+          "value": "open",
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/api/qms/index.ts:235",
-            "apps/web/src/schemas/dynamicLoaders.ts:371"
-          ]
-        },
-        {
-          "value": "closed",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/api/qms/index.ts:258",
-            "apps/web/src/api/ticket/workflow.ts:110"
+            "apps/web/src/api/finance/period.ts:20",
+            "apps/web/src/api/scm/poHealthReminder.ts:22"
           ]
         },
         {
@@ -4747,6 +4718,22 @@
           ]
         },
         {
+          "value": "in_progress",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/api/ticket/workflow.ts:102"
+          ]
+        },
+        {
+          "value": "closed",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/api/ticket/workflow.ts:110"
+          ]
+        },
+        {
           "value": "escalated",
           "count": 1,
           "covered": false,
@@ -4832,6 +4819,14 @@
           "covered": false,
           "samples": [
             "apps/web/src/microfrontend/serverless/function-as-module.ts:317"
+          ]
+        },
+        {
+          "value": "inactive",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/schemas/dynamicLoaders.ts:371"
           ]
         },
         {
@@ -5170,8 +5165,8 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "apps/web/src/components/ai/business/DocumentIntelligence.tsx:261",
-            "apps/web/src/components/ai/business/DocumentIntelligence.tsx:37",
+            "apps/web/src/components/ai/business/DocumentIntelligence.tsx:262",
+            "apps/web/src/components/ai/business/DocumentIntelligence.tsx:38",
             "svc/ai/src/models/document_status.rs:37"
           ]
         },
@@ -5224,7 +5219,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/ai/business/DocumentIntelligence.tsx:284",
+            "apps/web/src/components/ai/business/DocumentIntelligence.tsx:285",
             "svc/ai/src/modules/ai_knowledge/document_status.rs:47"
           ]
         },
@@ -5266,7 +5261,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/ai/BusinessCopilotPage.tsx:200",
-            "apps/web/src/components/ai/business/DocumentIntelligence.tsx:271",
+            "apps/web/src/components/ai/business/DocumentIntelligence.tsx:272",
             "svc/ai/src/services/agent.rs:1598"
           ]
         },
@@ -8229,7 +8224,7 @@
     },
     "mes": {
       "value_count": 60,
-      "occurrences": 230,
+      "occurrences": 229,
       "values": [
         {
           "value": "active",
@@ -8253,7 +8248,7 @@
         },
         {
           "value": "in_progress",
-          "count": 22,
+          "count": 21,
           "covered": true,
           "samples": [
             "apps/web/src/components/mes/MesWorkOrderPage.tsx:451",
@@ -9036,9 +9031,9 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:49",
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:294",
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:300"
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:50",
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:295",
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:301"
           ]
         },
         {
@@ -9046,9 +9041,9 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:50",
-            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:53",
-            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:56"
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:51",
+            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:54",
+            "apps/web/src/components/monitor/MonitorAlertsPage.tsx:57"
           ]
         },
         {
@@ -9075,8 +9070,8 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:309",
-            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:315",
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:310",
+            "apps/web/src/components/monitor/MonitorAlertHistoryPage.tsx:316",
             "svc/monitor/src/modules/monitor/alerts.rs:662"
           ]
         },
@@ -9885,7 +9880,7 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "apps/web/src/components/qms/QmsStandardDetailPage.tsx:242",
+            "apps/web/src/components/qms/QmsStandardDetailPage.tsx:243",
             "apps/web/src/components/qms/QmsStandardListPage.tsx:129",
             "svc/qms/src/models/fmea.rs:343"
           ]
@@ -10282,7 +10277,7 @@
           "count": 52,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/ContractOrderabilityDialog.tsx:86",
+            "apps/web/src/components/scm/ContractOrderabilityDialog.tsx:87",
             "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:131",
             "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:133"
           ]
@@ -10333,7 +10328,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:257",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:431",
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:432",
             "apps/web/src/components/scm/ScmOverviewPage.tsx:326"
           ]
         },
@@ -10342,7 +10337,7 @@
           "count": 21,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/ContractItemExecutionDialog.tsx:364",
+            "apps/web/src/components/scm/ContractItemExecutionDialog.tsx:365",
             "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:292",
             "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:295"
           ]
@@ -10514,7 +10509,7 @@
           "samples": [
             "apps/web/src/components/scm/PriceAnomalyDialog.tsx:226",
             "apps/web/src/components/scm/PriceAnomalyDialog.tsx:675",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:46"
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:47"
           ]
         },
         {
@@ -10551,8 +10546,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:418",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:431",
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:419",
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:432",
             "svc/scm/src/event_handlers/mod.rs:921"
           ]
         },

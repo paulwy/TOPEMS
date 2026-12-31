@@ -143,7 +143,11 @@ pub fn iam_routes(state: &AppState) -> Router<AppState> {
 
     // 资源级 ACL 独立入口：用户例外不再复用「能改用户」的权限码。
     // 授予/撤销角色资源授予仍走角色写/删权限；用户例外单独用
-    // iam:resource_acl:write / delete（租户管理员默认持有，平台管理员全量）。
+    // iam:resource_acl:write / delete。
+    // 口径修正（2026-12-30）：iam:* 是平台码前缀，tenant_admin 默认码集按
+    // 20261210150000 已排除全部 iam:*（20261210160000 亦回收了历史 3 个
+    // resource_acl 码），所以这两组端点对租户管理员是 403，只有平台管理员可用；
+    // 旧注释「租户管理员默认持有」已过期。租户域对齐菜单见迁移 20261230092258。
     let resource_acl_write = Router::new()
         .route(
             "/users/{user_id}/resource-permissions",

@@ -771,6 +771,25 @@ pattern（写成 pattern 会永远不命中，`--gate` 反而显示 0 偏差的�
 FMEA / 问题 / 审计计划详情页，需在这些页面实测复核。至此业务侧内联比例行高只剩刻度外的孤例
 （`1.1×2` / `1.45` / `1.75`）与 `ReportBuilder` 一处 `32px` 单位错。
 
+**第 45 轮（纯数字行高门禁）**：上一轮末句说「只剩刻度外的孤例与一处 `32px` 单位错」，但当时没有任何
+门禁守着这个状态 —— 谁再随手写一个 `lineHeight: 1.5` 都不会红。本轮把这条线封住，并顺手清掉 CSS 侧
+剩下的 8 处：
+
+1. 新门禁 `line-height-literal`：业务侧（`apps/web/src`）TS/TSX 的 `lineHeight: <数字>` 与 CSS 的
+   `line-height: <数字>` 一律判红。刻度内该走 `LINE_HEIGHT.*` / `var(--leading-*)`；刻度外也不允许
+   「随手写个数字」，必须登记豁免。`--line-height-reading: 1.8` 这类定义前面是 `-`，负向断言排除；
+   `lineHeight: LINE_HEIGHT.relaxed` 不含数字，自然不命中。
+2. `LINE_HEIGHT_LITERAL_ALLOW` 清单（文件 + 值 + 原因，共 4 条）：`1.1` 两处大数字、`1.45` caption、
+   `1.75` 长正文。清单**双向校验** —— 命中即放行，条目没命中就反过来报
+   `line-height-literal-allow-unused`，豁免不会随代码改动悄悄过期。
+3. CSS 侧 8 处收口：6 处 `1.6` → `var(--leading-relaxed)`（与第 44 轮 TS 侧同口径，仍差 0.7px/行）、
+   `1.5` → `var(--leading-normal)`、`1.8` → `var(--leading-reading)`（后两处为等值）。
+4. `--gate` 偏差 0（2802 文件）；`--selftest` 扩充 fixtures：业务内联刻度内命中、`LINE_HEIGHT` 常量放过、
+   CSS 数字命中、CSS 令牌化放过。
+5. **注入自证两组**：临时插一处 `lineHeight: 1.5` → 偏差 1 判红，删掉即 PASS；把清单里的 `1.1` 改成
+   `1.15` → 同时报 `line-height-literal` 1 条 + `line-height-literal-allow-unused` 1 条（双向校验生效），
+   还原即 PASS，`git status` 无残留。
+
 ### 无单位属性不带 px（迁移产物的单位错）
 
 `.module.css` 里有一批 `/* … inline-style migration (auto) */` 的产物 —— 迁移脚本把 React 的无单位数值

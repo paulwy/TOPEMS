@@ -82,6 +82,7 @@ pub async fn list_reconciliations(
     post,
     path = "/api/finance/api/core/settlement-center/reconciliations",
     tag = "Filled",
+    request_body = CreateReconciliationRequest,
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:settlement:write"])),
 )]
@@ -191,6 +192,7 @@ pub async fn get_reconciliation(
     security(("BearerAuth" = ["finance:settlement:write"])),
     path = "/api/finance/api/core/settlement-center/reconciliations/{id}/reconcile",
     tag = "Auto-Backfill",
+    request_body = ReconcileRequest,
     params(
         ("id" = String, Path, description = "id"),
     ),
@@ -236,6 +238,7 @@ pub async fn reconcile(
     post,
     path = "/api/finance/api/core/settlement-center/auto-reconcile",
     tag = "Filled",
+    request_body = AutoReconcileRequest,
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:settlement:write"])),
 )]
@@ -316,6 +319,7 @@ pub async fn list_settlements(
     post,
     path = "/api/finance/api/core/settlement-center/settlements",
     tag = "Filled",
+    request_body = CreateSettlementRequest,
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:settlement:write"])),
 )]
@@ -515,6 +519,7 @@ pub async fn approve_settlement(
     post,
     path = "/api/finance/api/core/settlement-center/links",
     tag = "Filled",
+    request_body = CreateLinkRequest,
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:settlement:write"])),
 )]
@@ -679,6 +684,7 @@ pub async fn list_differences(
     post,
     path = "/api/finance/api/core/settlement-center/differences",
     tag = "Filled",
+    request_body = CreateDifferenceRequest,
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:settlement:write"])),
 )]

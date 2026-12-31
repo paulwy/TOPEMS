@@ -1,4 +1,4 @@
--- 回滚 20261224150300_wms_approval_events_created_at.sql
+-- 回滚 20261230052025_wms_approval_events_created_at.sql
 -- 只删本迁移新增的索引与列；删列会丢审批事件时间，属可接受的信息回退
 -- （回滚后审批状态判定退回「事件计数」口径仍可工作）。
 
