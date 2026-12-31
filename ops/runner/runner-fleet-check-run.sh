@@ -21,7 +21,7 @@
 #
 # 退出码：
 #   透传 runner-fleet-check.py：0 全部正常 / 1 存在异常项 / 2 采集失败
-#   124 撞 timeout（日志不可用）  9 已有实例在跑（本轮跳过）  127 检查脚本缺失
+#   124 撞 timeout（日志不可用）  9 已有实例在跑或锁文件打不开（本轮跳过）  127 检查脚本缺失
 set -u
 
 CHECK="${FLEET_CHECK:-/home/tykj/bin/runner-fleet-check.py}"
@@ -29,7 +29,9 @@ TIMEOUT_S="${FLEET_TIMEOUT:-600}"
 LOG_DIR="${FLEET_LOG_DIR:-/mnt/c/Temp}"
 PREFIX="${FLEET_LOG_PREFIX:-run}"
 MIN_TIMEOUT=600
-LOCK_FILE=/var/tmp/.runner-fleet-check-run.lock
+# 锁放状态目录（StateDirectory=topems-fleet）：放 /var/tmp 时 root 打不开 tykj 属主的锁文件
+# （fs.protected_regular=2），会静默 exit 9 被当成「已有巡检在跑」。
+LOCK_FILE="${FLEET_LOCK:-${LOG_DIR}/.runner-fleet-check-run.lock}"
 
 if [ ! -f "$CHECK" ]; then
   echo "runner-fleet-check-run: 检查脚本不存在：$CHECK" >&2
@@ -64,8 +66,19 @@ n=$((n + 1))
 LOG="$LOG_DIR/${PREFIX}${n}.log"
 ERR="/tmp/${PREFIX}${n}.err"
 
-# 8 宿主 ssh 串行，重叠两轮会互相拖慢并污染日志编号；同刻只跑一轮
-exec 9>"$LOCK_FILE" || exit 9
+# 8 宿主 ssh 串行，重叠两轮会互相拖慢并污染日志编号；同刻只跑一轮。
+# 锁文件可能由另一身份先建（root 建、tykj 的定时器再开，或反过来），非属主的
+# 写打开会 EACCES。先探测：写打开（>>，不截断）失败就退回只读 fd —— flock 对
+# 只读 fd 同样有效；两种都失败才算锁真坏，且必须报出原因，不能静默 exit 9。
+mkdir -p "$(dirname "$LOCK_FILE")" 2>/dev/null || true
+if ( exec 3>>"$LOCK_FILE" ) 2>/dev/null; then
+  exec 9>>"$LOCK_FILE"
+elif ( exec 3<"$LOCK_FILE" ) 2>/dev/null; then
+  exec 9<"$LOCK_FILE"
+else
+  echo "runner-fleet-check-run: 锁文件打不开：$LOCK_FILE（目录权限或属主被改）" >&2
+  exit 9
+fi
 if ! flock -n 9; then
   echo "runner-fleet-check-run: 已有巡检在跑（$LOCK_FILE 被占用），本轮跳过" >&2
   exit 9

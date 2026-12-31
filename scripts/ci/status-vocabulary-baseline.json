@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T07:37:29.318Z",
+  "generated_at": "2026-12-31T12:40:34.033Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1390,7 +1390,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/finance/FinancePeriodPage.tsx:194",
-            "svc/finance/src/services/finance/voucher.rs:376"
+            "svc/finance/src/services/finance/voucher.rs:435"
           ]
         },
         {
@@ -3376,7 +3376,7 @@
           "count": 9,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:391",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:392",
             "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:327",
             "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:332"
           ]
@@ -3446,8 +3446,8 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:59",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:435",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:60",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:431",
             "apps/web/src/components/scm/PoHealthDueRequestDialog.tsx:59"
           ]
         },
@@ -3476,8 +3476,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:60",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:95",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:61",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:96",
             "svc/scm/src/modules/po_health_actions.rs:58"
           ]
         },
@@ -4960,7 +4960,7 @@
           "samples": [
             "apps/web/src/components/wms/TransferPage.tsx:32",
             "apps/web/src/components/wms/TransferPage.tsx:513",
-            "svc/wms/src/modules/data_sync.rs:239"
+            "svc/wms/src/modules/analytics.rs:433"
           ]
         },
         {
@@ -6636,7 +6636,7 @@
     },
     "finance": {
       "value_count": 51,
-      "occurrences": 249,
+      "occurrences": 250,
       "values": [
         {
           "value": "approved",
@@ -6679,6 +6679,16 @@
           ]
         },
         {
+          "value": "completed",
+          "count": 11,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:281",
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:709",
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:716"
+          ]
+        },
+        {
           "value": "rejected",
           "count": 11,
           "covered": true,
@@ -6686,16 +6696,6 @@
             "svc/finance/src/modules/expense_status.rs:84",
             "svc/finance/src/modules/expense_status.rs:161",
             "svc/finance/src/modules/finance_snapshot_status.rs:115"
-          ]
-        },
-        {
-          "value": "completed",
-          "count": 10,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:281",
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:709",
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:716"
           ]
         },
         {
@@ -6835,7 +6835,7 @@
           "samples": [
             "svc/finance/src/modules/audit_v52.rs:1118",
             "svc/finance/src/modules/decision_v60.rs:1165",
-            "svc/finance/src/modules/forecasting.rs:700"
+            "svc/finance/src/modules/forecasting.rs:717"
           ]
         },
         {
@@ -6921,7 +6921,7 @@
           "covered": true,
           "samples": [
             "svc/finance/src/modules/decision_v60.rs:1119",
-            "svc/finance/src/modules/forecasting.rs:699"
+            "svc/finance/src/modules/forecasting.rs:716"
           ]
         },
         {
@@ -6998,7 +6998,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/forecasting.rs:701"
+            "svc/finance/src/modules/forecasting.rs:718"
           ]
         },
         {
@@ -7039,7 +7039,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/risk_v54.rs:2067"
+            "svc/finance/src/modules/risk_v54.rs:2196"
           ]
         },
         {
@@ -7065,7 +7065,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/tax_v56.rs:1491"
+            "svc/finance/src/modules/tax_v56.rs:1669"
           ]
         },
         {
@@ -7073,7 +7073,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/tax_v56.rs:2455"
+            "svc/finance/src/modules/tax_v56.rs:2677"
           ]
         },
         {
@@ -7107,7 +7107,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/finance/FinancePeriodPage.tsx:194",
-            "svc/finance/src/services/finance/voucher.rs:376"
+            "svc/finance/src/services/finance/voucher.rs:435"
           ]
         }
       ],
@@ -7482,7 +7482,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/hrm/src/services/employee_service.rs:133"
+            "svc/hrm/src/services/employee_service.rs:175"
           ]
         },
         {
@@ -7490,7 +7490,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/hrm/src/services/employee_service.rs:134"
+            "svc/hrm/src/services/employee_service.rs:176"
           ]
         },
         {
@@ -8224,18 +8224,8 @@
     },
     "mes": {
       "value_count": 60,
-      "occurrences": 229,
+      "occurrences": 225,
       "values": [
-        {
-          "value": "active",
-          "count": 23,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/mes/CapacityPage.tsx:206",
-            "apps/web/src/components/mes/EnergyManagementPage.tsx:512",
-            "apps/web/src/components/mes/MaterialBOMPage.tsx:221"
-          ]
-        },
         {
           "value": "completed",
           "count": 23,
@@ -8254,6 +8244,16 @@
             "apps/web/src/components/mes/MesWorkOrderPage.tsx:451",
             "apps/web/src/components/mes/MesWorkOrderPage.tsx:535",
             "apps/web/src/components/mes/MesWorkOrderPage.tsx:828"
+          ]
+        },
+        {
+          "value": "active",
+          "count": 19,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/mes/CapacityPage.tsx:206",
+            "apps/web/src/components/mes/EnergyManagementPage.tsx:512",
+            "apps/web/src/components/mes/MaterialBOMPage.tsx:221"
           ]
         },
         {
@@ -10307,7 +10307,7 @@
           "count": 30,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:391",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:392",
             "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:327",
             "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:332"
           ]
@@ -10317,8 +10317,8 @@
           "count": 28,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:59",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:435",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:60",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:431",
             "apps/web/src/components/scm/PoHealthDueRequestDialog.tsx:59"
           ]
         },
@@ -10457,8 +10457,8 @@
           "count": 7,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:60",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:95",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:61",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:96",
             "svc/scm/src/modules/po_health_actions.rs:58"
           ]
         },
@@ -11420,11 +11420,11 @@
     },
     "wms": {
       "value_count": 41,
-      "occurrences": 217,
+      "occurrences": 216,
       "values": [
         {
           "value": "pending",
-          "count": 42,
+          "count": 43,
           "covered": true,
           "samples": [
             "apps/web/src/components/wms/ReplenishmentPage.tsx:125",
@@ -11434,7 +11434,7 @@
         },
         {
           "value": "active",
-          "count": 30,
+          "count": 27,
           "covered": true,
           "samples": [
             "apps/web/src/components/wms/ReplenishmentPage.tsx:271",
@@ -11473,6 +11473,16 @@
           ]
         },
         {
+          "value": "shipped",
+          "count": 7,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/wms/TransferPage.tsx:32",
+            "apps/web/src/components/wms/TransferPage.tsx:513",
+            "svc/wms/src/modules/analytics.rs:433"
+          ]
+        },
+        {
           "value": "cancelled",
           "count": 7,
           "covered": false,
@@ -11490,16 +11500,6 @@
             "svc/wms/src/models/batch.rs:315",
             "svc/wms/src/models/inventory.rs:186",
             "svc/wms/src/models/warehouse.rs:157"
-          ]
-        },
-        {
-          "value": "shipped",
-          "count": 6,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/wms/TransferPage.tsx:32",
-            "apps/web/src/components/wms/TransferPage.tsx:513",
-            "svc/wms/src/modules/data_sync.rs:239"
           ]
         },
         {
@@ -11608,8 +11608,8 @@
           "covered": false,
           "samples": [
             "svc/wms/src/models/inventory_alert.rs:292",
-            "svc/wms/src/modules/inventory_alert.rs:2055",
-            "svc/wms/src/modules/inventory_alert.rs:2130"
+            "svc/wms/src/modules/inventory_alert.rs:2098",
+            "svc/wms/src/modules/inventory_alert.rs:2173"
           ]
         },
         {

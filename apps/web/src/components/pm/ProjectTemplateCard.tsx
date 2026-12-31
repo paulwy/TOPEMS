@@ -6,6 +6,7 @@ import React from 'react';
 
 import { Clock, Tag, ArrowRight } from 'lucide-react';
 import i18n from '@/i18n';
+import { lineClampStyle } from '../sharedSx';
 
 export interface ProjectTemplate {
   id: string;
@@ -72,12 +73,9 @@ const ProjectTemplateCard: React.FC<ProjectTemplateCardProps> = ({ template, onS
       <CardContent sx={{ pt: 1 }}>
         <p
           style={{
+            ...lineClampStyle(2),
             fontSize: designTokens.typography.fontSize.sm,
             color: 'var(--text-secondary)',
-            display: '-webkit-box',
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: 'vertical',
-            overflow: 'hidden',
           }}
         >
           {template.description}

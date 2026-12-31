@@ -40,6 +40,7 @@ import SwitchSupplierDialog from './SwitchSupplierDialog';
 import SupplierBlockAuditDialog from './SupplierBlockAuditDialog';
 import SwitchExecutionDialog from './SwitchExecutionDialog';
 import SupplierFreezeCostDialog from './SupplierFreezeCostDialog';
+import { lineClampSx } from '../sharedSx';
 
 interface SupplierFreezeDialogProps {
   open: boolean;
@@ -663,12 +664,8 @@ export default function SupplierFreezeDialog({
                       <Typography
                         variant='body2'
                         sx={{
+                          ...lineClampSx(2),
                           fontSize: designTokens.typography.fontSize.xs,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
                         }}
                         title={row.reason ?? ''}
                       >

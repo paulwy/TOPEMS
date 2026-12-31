@@ -20,7 +20,7 @@
 #                `gh pr checks` 把它显示成 fail；据此判红会让同一 sha 永久卡在「已判不合入」）
 #   - green     全部完成且绿，且 required context（默认 ci-fast + Heavy Verdict，可被 TOPEMS_REQUIRED_CONTEXTS 覆盖）
 #               真的跑过并成功 → 放行
-#   - infra-red 全绿，但 required context（默认 ci-fast）上挂着 title=infra-red 的注解：
+#   - infra-red 全绿，但 required context（默认 ci-fast + Heavy Verdict · 长跑汇总）上挂着 title=infra-red 的注解：
 #              那是「因基础设施故障放行、门禁在本 commit 上没有结论」的自述。绿 ≠ 跑过，
 #              按未判定处理（#2043 / #2066）。
 #   - incomplete 无失败、无未完成，但缺 required context（最常见：ci.yml 因 paths 过滤没触发，
@@ -109,11 +109,12 @@ required_contexts() {
     prot=$(ruleset_required_contexts || true)
   fi
   if [[ -z "$prot" ]]; then
-    # 回落清单：读不到 ruleset（无网/无权限/topmap163 读 rulesets 403 等）时用，**刻意严于平台现值**。
-    # 2026-12-31 实测 ruleset `main-protect`(28758341) 的 required 只有 `ci-fast` 一条；
-    # 但要记住 2026-12-27 #2273 的教训——脚本比平台**宽**时，闸门通过之后仍会被合并 API
-    # 以 `the base branch policy prohibits the merge` 拒掉。所以宁严勿宽：落两条，
-    # 需要按平台现值放行时显式 `TOPEMS_REQUIRED_CONTEXTS=ci-fast`。
+    # 回落清单：读不到 ruleset（无网/无权限/topmap163 读 rulesets 403 等）时用。
+    # 现值与平台一致：2026-12-31 起 ruleset `main-protect`(28758341) 的 required 是这两条
+    # （同日把 `Heavy Verdict · 长跑汇总` 设回 required，此前 12-30~12-31 只有 `ci-fast`）。
+    # 记住 2026-12-27 #2273 的教训：脚本比平台**宽**时，闸门过了仍会被合并 API 以
+    # `the base branch policy prohibits the merge` 拒。平台若再变，以 ruleset 实读为准，
+    # 本清单只做无网兜底；要临时按别的集合判，用 `TOPEMS_REQUIRED_CONTEXTS`。
     printf '%s\n' "ci-fast" "Heavy Verdict · 长跑汇总"
   else
     printf '%s\n' "$prot"
@@ -415,12 +416,12 @@ if [[ "$SELFTEST" -eq 1 ]]; then
   unset TOPEMS_REQUIRED_CONTEXTS
   st_dflt=$(REPO=fixture required_contexts | paste -sd, -)
   if [[ "$st_dflt" == "ci-fast,Heavy Verdict · 长跑汇总" ]]; then
-    printf '  ✓ %-28s → %s\n' "回落清单刻意从严（平台现值 1 条）" "$st_dflt"
+    printf '  ✓ %-28s → %s\n' "回落清单两条（与平台现值一致）" "$st_dflt"
   else
-    printf '  ✗ %-28s → %s（期望 ci-fast,Heavy Verdict · 长跑汇总）\n' "回落清单刻意从严（平台现值 1 条）" "$st_dflt"; ST_FAIL=1
+    printf '  ✗ %-28s → %s（期望 ci-fast,Heavy Verdict · 长跑汇总）\n' "回落清单两条（与平台现值一致）" "$st_dflt"; ST_FAIL=1
   fi
-  # legacy 保护 2026-12-30 起 404，必过集合只来自 ruleset；回落清单刻意两条，
-  # 因此「全绿但缺 Heavy Verdict」必须判 incomplete（脚本不许比平台宽，#2273）。
+  # legacy 保护 2026-12-30 起 404，必过集合只来自 ruleset（现值两条）；
+  # 「全绿但缺 Heavy Verdict」必须判 incomplete（脚本不许比平台宽，#2273）。
   TOPEMS_REQUIRED_CONTEXTS="ci-fast,Heavy Verdict · 长跑汇总"
   st_case "全绿但缺 Heavy Verdict" incomplete \
     '[{"name":"ci-fast","status":"completed","conclusion":"success"},{"name":"E2E","status":"completed","conclusion":"skipped"}]' \
@@ -562,6 +563,19 @@ FAIL=0
 FAIL_KIND=""
 if [[ -z "$APPROVERS" ]]; then
   echo "✗ 零审批：该 PR 从未有过 APPROVED，禁止合并" >&2; FAIL=1; FAIL_KIND=review
+  # [2026-12-31] #2400 现场：10:02:54 与 10:25:52 两次 APPROVED 都在提交后 2~3 秒被平台撤销，
+  # timeline 的 dismissal_message 是「The merge-base changed after approval.」，reviewDecision
+  # 停在 REVIEW_REQUIRED。ruleset 28758341 实测 require_last_push_approval=false，所以这**不是**
+  # 「推送人=批准人」问题（旧文案曾这么归因，把人引去重推空提交，没用）：PR 处于 CONFLICTING
+  # 时，平台会把新提交的批准即刻判为 base 已变并撤销。这里给一条能直接照做的诊断，别让人再猜。
+  _ms=$(gh api "repos/$REPO/pulls/$PR" --jq '.mergeable_state // "unknown"' 2>/dev/null || echo unknown)
+  if [[ "$_ms" == "dirty" ]]; then
+    echo "  诊断：mergeable_state=dirty（与 base 冲突）。该状态下每次 APPROVE 都会被平台立即判为 merge-base changed 而撤销，reviewDecision 永远停在 REVIEW_REQUIRED。" >&2
+    echo "  处置：先把分支 rebase/合并到最新 main 解掉冲突 → 再 approve → 立刻 merge。重推空提交绕不过去。" >&2
+  else
+    echo "  诊断：mergeable_state=${_ms}。若刚才确实 APPROVE 过，看 timeline 里 review_dismissed 的 dismissal_message（多为 merge-base changed，或 push 后 stale）。" >&2
+    echo "  处置：确认分支 base 是否落后 main；落后先更新分支，再 approve + merge（两者不要隔太久）。" >&2
+  fi
 else
   echo "✓ 审批人: $APPROVERS"
 fi

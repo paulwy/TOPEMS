@@ -20,4 +20,4 @@ WS06	192.168.130.5	Ubuntu	pw	pspw
 WS07	192.168.130.9	Ubuntu-26.04	key	ps	Mac 平台
 WS08	192.168.130.11	Ubuntu	pw	pspw	
 WS09	192.168.130.3	Ubuntu	pw	pspw	
-WS10	192.168.130.16	Ubuntu	key	wsl	AppX wsl.exe；IP 由 .4 漂来
+WS10	192.168.130.16	Ubuntu	key	wsl	AppX wsl.exe；IP 由 .4 漂来；业务口别名仍为 以太网 4（NSI 名字占用，功能等价）

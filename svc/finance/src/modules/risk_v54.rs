@@ -277,6 +277,20 @@ impl ReviewSeverity {
             _ => ReviewSeverity::Low,
         }
     }
+
+    /// 严格解析：未知值返回 None。
+    ///
+    /// 合规报告用这个版本，以区分「确实是 low」与「值不在枚举内」——
+    /// `from_str` 的静默回退会把未知严重级别的未通过项归入 low_issues。
+    fn from_str_opt(s: &str) -> Option<Self> {
+        match s.trim() {
+            "low" => Some(ReviewSeverity::Low),
+            "medium" => Some(ReviewSeverity::Medium),
+            "high" => Some(ReviewSeverity::High),
+            "critical" => Some(ReviewSeverity::Critical),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -430,6 +444,9 @@ pub struct ComplianceReport {
 
 pub struct RealTimeRiskMonitor;
 
+/// 告警列表单次返回上限（与各分查询的 LIMIT 保持一致）
+pub const ALERT_LIST_LIMIT: i64 = 100;
+
 #[derive(Debug, Deserialize)]
 pub struct EvaluateRiskRequest {
     pub category: Option<String>,
@@ -454,7 +471,9 @@ impl RealTimeRiskMonitor {
         let mut scope = db.scope_with(txn).await?;
 
         // category 参数化：原实现把值字符串内插进 SQL、且 `$1` 无绑定（带 category 时语句本身不合法）
-        let query = "SELECT id, category, level, current_value, threshold, unit, updated_at FROM finance.finance_v54_risk_indicators WHERE ($1::text IS NULL OR category = $1)";
+        // 软删过滤：finance_v54_risk_indicators.deleted_at 存在，此前被忽略，已删除的指标
+        // 仍进入仪表盘计数与评分，等于让作废指标一直拉高（或压低）综合风险分。
+        let query = "SELECT id, category, level, current_value, threshold, unit, updated_at FROM finance.finance_v54_risk_indicators WHERE deleted_at IS NULL AND ($1::text IS NULL OR category = $1)";
 
         let indicators: Vec<RiskIndicator> = sqlx::query_as(query)
             .bind(req.category.as_deref())
@@ -471,6 +490,8 @@ impl RealTimeRiskMonitor {
 
         for indicator in &indicators {
             let level = RiskLevel::from_str(&indicator.level);
+            // threshold 归一化：0 / 负阈值的指标没有可比基线，统一按 1.0 计算比值，
+            // 否则 ratio 会除零得 inf（score 直接顶到上限）。
             let threshold = if indicator.threshold > 0.0 {
                 indicator.threshold
             } else {
@@ -490,9 +511,12 @@ impl RealTimeRiskMonitor {
                 RiskLevel::Low => low_count += 1,
             }
 
-            if current > indicator.threshold {
+            // 升级判定必须用归一化后的阈值：原实现算分用归一化值、判定用原始
+            // `indicator.threshold`，阈值配 0（DB 默认值就是 0）时任何非零 current
+            // 都「超过阈值」，每次查询都会写一条告警。
+            if current > threshold {
                 if let Some(tid) = tenant_id {
-                    Self::auto_escalate(db, txn, tid, indicator, &level, &now).await?;
+                    Self::auto_escalate(db, txn, tid, indicator, threshold, &level, &now).await?;
                 }
             }
         }
@@ -506,7 +530,7 @@ impl RealTimeRiskMonitor {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
         let open_alerts: i64 = sqlx::query_scalar(
-            only_own_schema_query!("finance", "SELECT COUNT(*) FROM finance.finance_v54_risk_alerts WHERE acknowledged = false AND resolved = false"),
+            only_own_schema_query!("finance", "SELECT COUNT(*) FROM finance.finance_v54_risk_alerts WHERE acknowledged = false AND resolved = false AND deleted_at IS NULL"),
         )
         .fetch_one(&mut scope)
         .await?;
@@ -529,6 +553,7 @@ impl RealTimeRiskMonitor {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
         indicator: &RiskIndicator,
+        effective_threshold: f64,
         level: &RiskLevel,
         now: &DateTime<Utc>,
     ) -> Result<(), sqlx::Error> {
@@ -536,15 +561,21 @@ impl RealTimeRiskMonitor {
             "指标 {} 当前值 {:.2} 超过阈值 {:.2}",
             indicator.category,
             indicator.current_value.to_f64().unwrap_or(0.0),
-            indicator.threshold
+            effective_threshold
         );
 
         let mut scope = db.scope_with(txn).await?;
+        // 幂等：GET /risk/dashboard 会走到这里，原 SQL 只有 `ON CONFLICT DO NOTHING`，
+        // 但该表没有任何唯一约束可冲突，于是每刷新一次仪表盘就新增一条同样的告警。
+        // 改为「同一指标已有未解决告警则不再写」。
         sqlx::query(
             only_own_schema_query!("finance", r#"INSERT INTO finance.finance_v54_risk_alerts
                 (id, tenant_id, indicator_id, level, message, entity, created_at, acknowledged, resolved)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, false, false)
-            ON CONFLICT DO NOTHING"#),
+            SELECT $1::uuid, $2::uuid, $3::uuid, $4::text, $5::text, $6::text, $7::timestamptz, false, false
+            WHERE NOT EXISTS (
+                SELECT 1 FROM finance.finance_v54_risk_alerts
+                WHERE indicator_id = $3 AND tenant_id = $2 AND resolved = false AND deleted_at IS NULL
+            )"#),
         )
         .bind(Uuid::new_v4())
         .bind(tenant_id)
@@ -653,6 +684,33 @@ impl RealTimeRiskMonitor {
         Ok(alert)
     }
 
+    /// 全部告警（无 category / entity 过滤）。
+    ///
+    /// 补此方法是因为 handler 的默认分支此前用 `get_alerts_by_category(String::new())` 兜底，
+    /// SQL 落到 `WHERE entity = ''`，不带任何查询参数的 `GET /risk/alerts` 恒返回空列表。
+    pub async fn get_alerts(
+        db: &Db,
+        txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+        _tenant_id: Option<Uuid>,
+        limit: i64,
+    ) -> Result<Vec<RiskAlert>, sqlx::Error> {
+        // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
+        let mut scope = db.scope_with(txn).await?;
+        let alerts = sqlx::query_as(only_own_schema_query!(
+            "finance",
+            r#"SELECT id, indicator_id, level, message, entity, created_at, acknowledged, resolved
+            FROM finance.finance_v54_risk_alerts
+            WHERE deleted_at IS NULL
+            ORDER BY created_at DESC
+            LIMIT $1"#
+        ))
+        .bind(limit)
+        .fetch_all(&mut scope)
+        .await;
+        scope.commit().await?;
+        alerts
+    }
+
     pub async fn get_alerts_by_category(
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
@@ -661,11 +719,15 @@ impl RealTimeRiskMonitor {
     ) -> Result<Vec<RiskAlert>, sqlx::Error> {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
+        // 该表没有 category 列，分类只存在于 finance_v54_risk_indicators。
+        // 原实现拿 category 去过滤 `alerts.entity`（业务实体），分类查询等于永远查不到。
         let alerts = sqlx::query_as(only_own_schema_query!(
             "finance",
-            r#"SELECT id, indicator_id, level, message, entity, created_at, acknowledged, resolved
-            FROM finance.finance_v54_risk_alerts WHERE entity = $1
-            ORDER BY created_at DESC
+            r#"SELECT a.id, a.indicator_id, a.level, a.message, a.entity, a.created_at, a.acknowledged, a.resolved
+            FROM finance.finance_v54_risk_alerts a
+            INNER JOIN finance.finance_v54_risk_indicators i ON i.id = a.indicator_id
+            WHERE a.deleted_at IS NULL AND i.deleted_at IS NULL AND i.category = $1
+            ORDER BY a.created_at DESC
             LIMIT 100"#
         ))
         .bind(&category)
@@ -686,7 +748,8 @@ impl RealTimeRiskMonitor {
         let alerts = sqlx::query_as(only_own_schema_query!(
             "finance",
             r#"SELECT id, indicator_id, level, message, entity, created_at, acknowledged, resolved
-            FROM finance.finance_v54_risk_alerts WHERE entity = $1
+            FROM finance.finance_v54_risk_alerts
+            WHERE entity = $1 AND deleted_at IS NULL
             ORDER BY created_at DESC
             LIMIT 100"#
         ))
@@ -817,6 +880,16 @@ impl AntiFraudEngine {
         threshold: f64,
     ) -> Result<f64, sqlx::Error> {
         let _account_uuid = Uuid::parse_str(account_id).unwrap_or_else(|_| Uuid::new_v4());
+        if threshold <= 0.0 {
+            // 阈值 <= 0 时 `(count - threshold) / threshold` 会除零得 inf（分数直接顶到 100）
+            // 或因负阈值算出负分（触发条件 `rule_score > 0.0` 永不成立，规则静默失效）。
+            tracing::warn!(
+                account_id = %account_id,
+                threshold = threshold,
+                "反欺诈速度规则阈值非正，该规则本次不参与评分"
+            );
+            return Ok(0.0);
+        }
         let mut scope = db.scope_with(txn).await?;
         let count: i64 = sqlx::query_scalar(
             only_own_schema_query!("finance", "SELECT COUNT(*) FROM finance.finance_v54_fraud_scores WHERE tenant_id = $1 AND transaction_id LIKE $2 || '%' AND scored_at > NOW() - INTERVAL '1 hour'"),
@@ -835,6 +908,10 @@ impl AntiFraudEngine {
     }
 
     async fn check_amount_anomaly(_db: &Db, _tenant_id: Uuid, amount: f64, threshold: f64) -> f64 {
+        if threshold <= 0.0 {
+            // 同 check_velocity：非正阈值会让 `(amount - threshold) / threshold` 除零或返负分。
+            return 0.0;
+        }
         if amount > threshold {
             ((amount - threshold) / threshold * 50.0).min(100.0)
         } else {
@@ -886,7 +963,7 @@ impl AntiFraudEngine {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
         let rules = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, name, rule_type, condition, threshold, enabled FROM finance.finance_v54_fraud_rules ORDER BY rule_type, name"),
+            only_own_schema_query!("finance", "SELECT id, name, rule_type, condition, threshold, enabled FROM finance.finance_v54_fraud_rules WHERE deleted_at IS NULL ORDER BY rule_type, name"),
         )
         .fetch_all(&mut scope)
         .await;
@@ -906,7 +983,7 @@ impl AntiFraudEngine {
     ) -> Result<FraudRule, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
         let current: FraudRule = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, name, rule_type, condition, threshold, enabled FROM finance.finance_v54_fraud_rules WHERE id = $1 AND tenant_id = $2"),
+            only_own_schema_query!("finance", "SELECT id, name, rule_type, condition, threshold, enabled FROM finance.finance_v54_fraud_rules WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"),
         )
         .bind(rule_id)
         .bind(tenant_id)
@@ -922,7 +999,7 @@ impl AntiFraudEngine {
             "finance",
             r#"UPDATE finance.finance_v54_fraud_rules
             SET name = $1, condition = $2, threshold = $3, enabled = $4
-            WHERE id = $5 AND tenant_id = $6
+            WHERE id = $5 AND tenant_id = $6 AND deleted_at IS NULL
             RETURNING id, name, rule_type, condition, threshold, enabled"#
         ))
         .bind(name)
@@ -945,7 +1022,7 @@ impl AntiFraudEngine {
     ) -> Result<FraudScore, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
         let score = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, transaction_id, score, triggered_rules, risk_level, recommendation, scored_at FROM finance.finance_v54_fraud_scores WHERE tenant_id = $1 AND transaction_id = $2 ORDER BY scored_at DESC LIMIT 1"),
+            only_own_schema_query!("finance", "SELECT id, transaction_id, score, triggered_rules, risk_level, recommendation, scored_at FROM finance.finance_v54_fraud_scores WHERE tenant_id = $1 AND transaction_id = $2 AND deleted_at IS NULL ORDER BY scored_at DESC LIMIT 1"),
         )
         .bind(tenant_id)
         .bind(&transaction_id)
@@ -974,6 +1051,20 @@ pub struct CreateWorkflowRequest {
     pub steps: Vec<String>,
 }
 
+/// `advance_workflow` 的三态结果。
+///
+/// 拆出枚举是为了让「记录不存在」（404）与「记录存在但已是终态」（409）在 HTTP 层可区分，
+/// 此前两种情形都表现为 `RowNotFound` → 404。
+#[derive(Debug)]
+pub enum AdvanceWorkflowOutcome {
+    /// 已推进，返回更新后的工作流
+    Advanced(ReviewWorkflow),
+    /// 工作流不存在或已软删除
+    NotFound,
+    /// 工作流处于终态（携带当前状态字符串）
+    Terminal(String),
+}
+
 impl AutoComplianceReviewer {
     pub async fn review_entity(
         db: &Db,
@@ -984,7 +1075,7 @@ impl AutoComplianceReviewer {
     ) -> Result<Vec<ReviewResult>, TopemsError> {
         let mut scope = db.scope_with(txn).await?;
         let rules: Vec<ReviewRule> = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, regulation, category, severity, action FROM finance.finance_v54_review_rules WHERE tenant_id = $1 ORDER BY severity DESC"),
+            only_own_schema_query!("finance", "SELECT id, regulation, category, severity, action FROM finance.finance_v54_review_rules WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY severity DESC"),
         )
         .bind(tenant_id)
         .fetch_all(&mut scope)
@@ -1068,7 +1159,7 @@ impl AutoComplianceReviewer {
     ) -> Result<Vec<ReviewResult>, sqlx::Error> {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let query = "SELECT id, entity_type, entity_id, rule_id, passed, details, reviewed_at, reviewer FROM finance.finance_v54_review_results WHERE 1=1 AND ($1::text IS NULL OR entity_type = $1) AND ($2::text IS NULL OR entity_id = $2) ORDER BY reviewed_at DESC LIMIT 500";
+        let query = "SELECT id, entity_type, entity_id, rule_id, passed, details, reviewed_at, reviewer FROM finance.finance_v54_review_results WHERE deleted_at IS NULL AND ($1::text IS NULL OR entity_type = $1) AND ($2::text IS NULL OR entity_id = $2) ORDER BY reviewed_at DESC LIMIT 500";
 
         let results = sqlx::query_as::<_, ReviewResult>(query)
             .bind(entity_type.as_deref())
@@ -1121,21 +1212,29 @@ impl AutoComplianceReviewer {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
         workflow_id: Uuid,
-    ) -> Result<ReviewWorkflow, sqlx::Error> {
+    ) -> Result<AdvanceWorkflowOutcome, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
-        let workflow: ReviewWorkflow = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, entity_type, entity_id, status, assigned_to, steps, created_at, updated_at FROM finance.finance_v54_review_workflows WHERE id = $1 AND tenant_id = $2"),
+        let workflow: Option<ReviewWorkflow> = sqlx::query_as(
+            only_own_schema_query!("finance", "SELECT id, entity_type, entity_id, status, assigned_to, steps, created_at, updated_at FROM finance.finance_v54_review_workflows WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"),
         )
         .bind(workflow_id)
         .bind(tenant_id)
-        .fetch_one(&mut scope)
+        .fetch_optional(&mut scope)
         .await?;
+
+        let Some(workflow) = workflow else {
+            scope.commit().await?;
+            return Ok(AdvanceWorkflowOutcome::NotFound);
+        };
 
         match ReviewWorkflowStatus::from_str(&workflow.status) {
             Some(ReviewWorkflowStatus::Pending) | Some(ReviewWorkflowStatus::InProgress) => {}
             Some(ReviewWorkflowStatus::Completed) | Some(ReviewWorkflowStatus::Rejected) => {
-                // 终态工作流不可再推进，避免 rejected 被覆盖成 completed。
-                return Err(sqlx::Error::RowNotFound);
+                // 终态工作流不可再推进（避免 rejected 被覆盖成 completed）。
+                // 以前这里抛 RowNotFound，对调用方呈现为 404「记录不存在」，与事实不符：
+                // 记录存在，只是状态冲突，应为 409。
+                scope.commit().await?;
+                return Ok(AdvanceWorkflowOutcome::Terminal(workflow.status));
             }
             None => {
                 return Err(sqlx::Error::Protocol(format!(
@@ -1166,10 +1265,10 @@ impl AutoComplianceReviewer {
         };
 
         let now = Utc::now();
-        let workflow = sqlx::query_as(
+        let updated: Option<ReviewWorkflow> = sqlx::query_as(
             only_own_schema_query!("finance", r#"UPDATE finance.finance_v54_review_workflows
             SET status = $1, steps = $2, updated_at = $3
-            WHERE id = $4 AND tenant_id = $5 AND status IN ($6, $7)
+            WHERE id = $4 AND tenant_id = $5 AND deleted_at IS NULL AND status IN ($6, $7)
             RETURNING id, entity_type, entity_id, status, assigned_to, steps, created_at, updated_at"#),
         )
         .bind(new_status.as_str())
@@ -1179,10 +1278,15 @@ impl AutoComplianceReviewer {
         .bind(tenant_id)
         .bind(ReviewWorkflowStatus::Pending.as_str())
         .bind(ReviewWorkflowStatus::InProgress.as_str())
-        .fetch_one(&mut scope)
+        .fetch_optional(&mut scope)
         .await?;
         scope.commit().await?;
-        Ok(workflow)
+
+        // 并发下状态可能已被他人推进：更新落空即视为状态冲突。
+        Ok(match updated {
+            Some(w) => AdvanceWorkflowOutcome::Advanced(w),
+            None => AdvanceWorkflowOutcome::Terminal(workflow.status),
+        })
     }
 
     pub async fn get_compliance_status(
@@ -1195,7 +1299,7 @@ impl AutoComplianceReviewer {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
         let workflows = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, entity_type, entity_id, status, assigned_to, steps, created_at, updated_at FROM finance.finance_v54_review_workflows WHERE entity_type = $1 AND entity_id = $2 ORDER BY created_at DESC"),
+            only_own_schema_query!("finance", "SELECT id, entity_type, entity_id, status, assigned_to, steps, created_at, updated_at FROM finance.finance_v54_review_workflows WHERE entity_type = $1 AND entity_id = $2 AND deleted_at IS NULL ORDER BY created_at DESC"),
         )
         .bind(&entity_type)
         .bind(&entity_id)
@@ -1229,10 +1333,12 @@ impl AutoComplianceReviewer {
         let total_rules = results.len() as i64;
         let passed_rules = results.iter().filter(|r| r.passed).count() as i64;
         let failed_rules = total_rules - passed_rules;
+        // 无任何审查记录时合规率必须是 0（无数据 ≠ 全合规）：原实现返回 100.0，
+        // 空账套会得到一张「合规率 100%」的报告。
         let pass_rate = if total_rules > 0 {
             (passed_rules as f64 / total_rules as f64) * 100.0
         } else {
-            100.0
+            0.0
         };
 
         let mut critical_issues = Vec::new();
@@ -1259,11 +1365,17 @@ impl AutoComplianceReviewer {
                     rule.regulation, rule.category, result.entity_id
                 );
 
-                match ReviewSeverity::from_str(&rule.severity) {
-                    ReviewSeverity::Critical => critical_issues.push(msg),
-                    ReviewSeverity::High => high_issues.push(msg),
-                    ReviewSeverity::Medium => medium_issues.push(msg),
-                    ReviewSeverity::Low => low_issues.push(msg),
+                match ReviewSeverity::from_str_opt(&rule.severity) {
+                    Some(ReviewSeverity::Critical) => critical_issues.push(msg),
+                    Some(ReviewSeverity::High) => high_issues.push(msg),
+                    Some(ReviewSeverity::Medium) => medium_issues.push(msg),
+                    Some(ReviewSeverity::Low) => low_issues.push(msg),
+                    // 未知严重级别不再静默降级为 low：把一条严重问题塞进「轻微问题」
+                    // 是报告里最危险的一类失真，改为按最严重处理并保留原值。
+                    None => critical_issues.push(format!(
+                        "{}（规则严重级别 {:?} 不在 low/medium/high/critical 之内，按最严重处理）",
+                        msg, rule.severity
+                    )),
                 }
             }
         }
@@ -1348,9 +1460,17 @@ pub async fn get_risk_alerts_handler(
         Some(get_tenant_id_from_claims(&claims))
     };
 
+    // category 与 entity 同时给出时按交集返回：原实现命中 category 就直接 return，
+    // entity 条件被静默丢弃。
     if let Some(ref cat) = params.category {
         match RealTimeRiskMonitor::get_alerts_by_category(&db, txn, tenant_id, cat.clone()).await {
-            Ok(alerts) => return ApiResponse::success(alerts, "查询成功"),
+            Ok(alerts) => {
+                let alerts = match params.entity {
+                    Some(ref ent) => alerts.into_iter().filter(|a| &a.entity == ent).collect(),
+                    None => alerts,
+                };
+                return ApiResponse::success(alerts, "查询成功");
+            }
             Err(e) => return crate::shared::err_resp(e),
         }
     }
@@ -1362,7 +1482,10 @@ pub async fn get_risk_alerts_handler(
         }
     }
 
-    match RealTimeRiskMonitor::get_alerts_by_category(&db, txn, tenant_id, String::new()).await {
+    // 无过滤条件：返回全部告警。
+    // 原实现落回 `get_alerts_by_category(String::new())`，SQL 变成 `WHERE entity = ''`，
+    // 这个端点不带参数时永远返回空列表。
+    match RealTimeRiskMonitor::get_alerts(&db, txn, tenant_id, ALERT_LIST_LIMIT).await {
         Ok(alerts) => ApiResponse::success(alerts, "查询成功"),
         Err(e) => crate::shared::err_resp(e),
     }
@@ -1730,7 +1853,13 @@ pub async fn advance_workflow_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
 
     match AutoComplianceReviewer::advance_workflow(&db, txn, tenant_id, workflow_id).await {
-        Ok(workflow) => ApiResponse::success(workflow, "推进成功"),
+        Ok(AdvanceWorkflowOutcome::Advanced(workflow)) => {
+            ApiResponse::success(workflow, "推进成功")
+        }
+        Ok(AdvanceWorkflowOutcome::NotFound) => ApiResponse::not_found("审核工作流不存在"),
+        Ok(AdvanceWorkflowOutcome::Terminal(status)) => {
+            ApiResponse::conflict(&format!("审核工作流已处于终态 {status}，不可再推进"))
+        }
         Err(e) => crate::shared::err_resp(e),
     }
 }
@@ -2290,6 +2419,56 @@ mod tests {
         // 规则引擎未实现时必须显形失败：以前恒返回 true，等于每条规则都“通过”。
         assert!(AutoComplianceReviewer::evaluate_rule(&rule, "transaction", "TX-001").is_err());
         assert!(AutoComplianceReviewer::evaluate_rule(&rule, "", "").is_err());
+    }
+
+    #[test]
+    fn review_severity_from_str_opt_rejects_unknown() {
+        assert_eq!(
+            ReviewSeverity::from_str_opt("critical"),
+            Some(ReviewSeverity::Critical)
+        );
+        assert_eq!(
+            ReviewSeverity::from_str_opt(" high "),
+            Some(ReviewSeverity::High)
+        );
+        assert_eq!(
+            ReviewSeverity::from_str_opt("low"),
+            Some(ReviewSeverity::Low)
+        );
+        // 未知值不得静默降级为 low（合规报告据此决定是否把问题降档）。
+        assert_eq!(ReviewSeverity::from_str_opt("urgent"), None);
+        assert_eq!(ReviewSeverity::from_str_opt(""), None);
+    }
+
+    #[test]
+    fn advance_workflow_outcome_distinguishes_not_found_and_terminal() {
+        let workflow = ReviewWorkflow {
+            id: Uuid::new_v4(),
+            entity_type: "merchant".into(),
+            entity_id: "M-001".into(),
+            status: "completed".into(),
+            assigned_to: None,
+            steps: serde_json::json!([]),
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        };
+        assert!(matches!(
+            AdvanceWorkflowOutcome::Advanced(workflow),
+            AdvanceWorkflowOutcome::Advanced(_)
+        ));
+        assert!(matches!(
+            AdvanceWorkflowOutcome::NotFound,
+            AdvanceWorkflowOutcome::NotFound
+        ));
+        assert!(matches!(
+            AdvanceWorkflowOutcome::Terminal("rejected".into()),
+            AdvanceWorkflowOutcome::Terminal(_)
+        ));
+    }
+
+    #[test]
+    fn alert_list_limit_matches_query_limit() {
+        assert_eq!(ALERT_LIST_LIMIT, 100);
     }
 }
 

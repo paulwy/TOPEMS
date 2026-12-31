@@ -66,6 +66,7 @@ run "i18n 硬编码中文扫描器" node scripts/ci/check-i18n.cjs --selftest
 run "allow 名单防腐化" node scripts/ci/check-allowlist-integrity.mjs --selftest
 run "CODEOWNERS 路径 owner 集合 + 别名默认值一致性 + 批准人∩owner" node scripts/ci/check-codeowners-paths.mjs --selftest
 run "合并审计审批构成判据（集内/集外 × 零审批/自批/互批/集外批 × 台账对账）" node scripts/ci/merge-audit-criteria.mjs --selftest
+run "合并保护审计（ruleset 八条判据 / legacy 回滚路径 / 空对象不误判）" node scripts/ci/check-merge-protection.mjs --selftest
 run "并发策略（长跑作业不得被 cancel / 分片必须不取消）" python3 scripts/ci/check-concurrency-policy.py --selftest
 run "runner 标签契约（拼错/孤儿/单点/同集合）" python3 scripts/ci/check-runner-labels.py --selftest
 run "shellcheck 回归防线" bash scripts/ci/check-shellcheck.sh --selftest
@@ -226,6 +227,9 @@ run "前端调用 ↔ OpenAPI 对账尺子" node scripts/ci/api-contract.mjs --s
 # 无点号不判）必须自证。
 run "i18n 顶层命名空间引用" node scripts/ci/check-i18n-namespace-refs.mjs --selftest
 run "i18n 引用键逐条存在性" node scripts/ci/check-i18n-referenced-keys.mjs --selftest
+# 占位提示尺子：判据错了只会「一处都不报」，所以四种夹具态（干净/中文占位/键形态占位/
+# 测试·故事·语言包·领域枚举不判）必须自证。
+run "用户可见占位提示" node scripts/ci/check-ui-placeholder-prompts.mjs --selftest
 
 # 重复端点尺子：判据错了只会「一条都不缺」地放行，所以四个夹具态（跨模块重复 /
 # 各管各的 / 同文件多次 / 动态段归一）必须自证。

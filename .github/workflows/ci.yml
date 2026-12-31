@@ -247,7 +247,7 @@ jobs:
       # [K69] ops/** 是运维脚本（含以 root 运行的 runner 守卫），只并进 shellcheck，
       # 不并进 ci：ci 会连带拉起 rust-smoke / cargo-check 一整串，得不偿失。
       ops: ${{ steps.decide.outputs.ops }}
-      # [K87] 纯工具脚本（OPS_ALLOW 白名单里的运维 .sh）改动：ci 降级为 false，
+      # [K87] 纯工具脚本（OPS_ALLOW 运维 .sh / META_ALLOW 门禁元工具）改动：ci 降级为 false，
       # 只为这份改动点亮 shellcheck，不再拉起 cargo / 前端 / db-tests 整串。
       # 判据在 scripts/ci/classify-pr-scripts.sh（默认全算门禁；白名单只收
       # 「不被任何 workflow 引用」的纯手工 .sh，引用识别覆盖 `bash x`、`x $(bash y)`、
@@ -284,6 +284,9 @@ jobs:
               - 'rust-toolchain'
               - 'rust-toolchain.toml'
               - '.cargo/**'
+              - 'rustfmt.toml'
+              - '.rustfmt.toml'
+              - 'clippy.toml'
             frontend:
               - 'apps/web/**'
               - 'apps/desktop/**'
@@ -505,7 +508,7 @@ jobs:
               echo "ci=false" >> "$GITHUB_OUTPUT"
               echo "gate_scripts=false" >> "$GITHUB_OUTPUT"
               echo "scripts_light=true" >> "$GITHUB_OUTPUT"
-              echo "::notice::只改运维脚本（OPS_ALLOW 白名单）：ci 降级，gate_scripts 同降，只跑 shellcheck"
+              echo "::notice::只改白名单条目（OPS_ALLOW 运维 .sh / META_ALLOW 门禁元工具）：ci 降级，gate_scripts 同降"
             else
               echo "ci=$ci_raw" >> "$GITHUB_OUTPUT"
               echo "gate_scripts=${{ steps.filter.outputs.gate_scripts }}" >> "$GITHUB_OUTPUT"
@@ -1208,6 +1211,15 @@ jobs:
         continue-on-error: true
         run: node scripts/ci/check-i18n-referenced-keys.mjs
 
+
+      # 用户可见「功能开发中」占位提示（2026-12-30）：按钮在、点击只弹提示，
+      # 编译/类型/既有门禁全查不到。基线恒 0，新增一处即红。
+      # 注意：本步骤 continue-on-error，最终判定由下面汇总段给出。
+      - name: Run UI placeholder prompt gate
+        id: ui_placeholder
+        continue-on-error: true
+        run: node scripts/ci/check-ui-placeholder-prompts.mjs
+
       # CSS 变量死引用（2026-12-27）：var(--x) 未定义且无回退时整条声明被静默丢弃。
       # 2026-12-26 全仓扫出 195 处（--mui-palette-* 73 / --color-*-main 56 / 零散 66），
       # 已在 PR 内一次性清零，基线恒 0。
@@ -1251,6 +1263,7 @@ jobs:
             "CSS 变量死引用=${{ steps.css_vars.outcome }}" \
             "i18n 命名空间引用=${{ steps.i18n_ns.outcome }}" \
             "i18n 引用键存在性=${{ steps.i18n_keys.outcome }}" \
+            "UI 占位提示=${{ steps.ui_placeholder.outcome }}" \
             "前端 API 端点重复=${{ steps.dup_api.outcome }}"; do
             label=${pair%%=*}
             outcome=${pair#*=}

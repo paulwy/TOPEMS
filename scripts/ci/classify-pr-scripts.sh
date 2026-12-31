@@ -62,6 +62,27 @@ OPS_ALLOW=(
   'scripts/ci/patrol-*.sh'
 )
 
+# ──────────────────────────────────────────────────────────────────────────
+# [2026-12-31] 第二批白名单：**门禁元工具**（META_ALLOW）。
+#
+# 与 OPS_ALLOW 的差别只有一个：校验从哪来。OPS_ALLOW 只收 .sh —— 降级路径上唯一的校验是
+# ShellCheck（注意：注释行不能以它为行首，否则会被当成指令）。元工具多半是 .mjs/.cjs/.py，
+# ShellCheck 覆盖不到，所以这里换判据：
+# **每条必须在 `scripts/ci/run-gate-selftests.sh` 注册 `--selftest`**（Gate ST 是分钟级、
+# 每条 PR 都跑的作业），注册了就等于降级路径仍有真实校验；没注册一律退回 full。
+#
+# 准入三条（`--selftest` 逐条机器校验，不靠人眼记）：
+#   1. **不被任何 workflow 步骤引用**——引用即「门禁输入」，改它必须真跑门（与 OPS_ALLOW 同口径）；
+#   2. 在 `run-gate-selftests.sh` 里注册了自证（否则降级 = 零校验）；
+#   3. 自证能离线跑（不连网/不连库）。
+#
+# 现状只收一条，理由是它踩过：2026-12-31 的 #2638 只改了 `check-merge-protection.mjs` 的注释，
+# 却把 `gate_scripts` 点亮，白排 spec / runtime SQL / migration 三条长跑（45~75 分钟）。
+# 而这三门**都不执行它**：它是合并保护的审计器，只在本地 preflight 与人手工调用时跑。
+META_ALLOW=(
+  'scripts/ci/check-merge-protection.mjs'
+)
+
 MODE=""
 INPUT=""
 REPO=""
@@ -90,6 +111,28 @@ is_ops_allowed() {
         pre="${p%%[*?]*}"
         [[ "${f#"$pre"}" == */* ]] && return 1
         return 0
+        ;;
+    esac
+  done
+  return 1
+}
+
+# META_ALLOW 命中判定：与 OPS_ALLOW 同一条 glob/目录约束，额外要求「已在 Gate ST 注册自证」。
+# 注册校验放在运行时而不是只放 selftest：有人删掉注册行时，降级必须立刻失效，而不是等别人跑自证。
+is_meta_allowed() { # $1 = 路径
+  local f="$1" p pre root
+  root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+  for p in "${META_ALLOW[@]}"; do
+    # shellcheck disable=SC2254
+    case "$f" in
+      $p)
+        pre="${p%%[*?]*}"
+        [[ "${f#"$pre"}" == */* ]] && continue
+        # 准入 2：必须在 run-gate-selftests.sh 注册（同一行里要出现该路径）
+        if grep -q -F -- "$f" "$root/scripts/ci/run-gate-selftests.sh" 2>/dev/null; then
+          return 0
+        fi
+        return 1
         ;;
     esac
   done
@@ -144,19 +187,22 @@ workflow_refs() { # $1 = 脚本路径；有引用则打印引用点
 # 判定只看「每个改动路径是否在名单里」，不再复制 ci.yml 的路径过滤器：
 # 副本一旦与 ci.yml 漂移，新增路径上的改动会被忽略而误降级（漏门禁方向）。
 classify() { # stdin：每行一个改动路径
-  local f verdict=light ops_hit=0
+  local f verdict=light ops_hit=0 meta_hit=0
   while IFS= read -r f; do
     [[ -n "$f" ]] || continue
     if is_ops_allowed "$f"; then
       ops_hit=1
       printf '  ops   %s\n' "$f"
+    elif is_meta_allowed "$f"; then
+      meta_hit=1
+      printf '  meta  %s\n' "$f"
     else
       verdict=full
       printf '  gate  %s\n' "$f"
     fi
   done
-  if [[ "$ops_hit" -eq 0 ]]; then
-    printf '  --    %s\n' "未命中白名单运维脚本，不降级"
+  if [[ $((ops_hit + meta_hit)) -eq 0 ]]; then
+    printf '  --    %s\n' "未命中白名单（运维脚本/门禁元工具），不降级"
     verdict=full
   fi
   echo "VERDICT=$verdict"
@@ -198,6 +244,11 @@ selftest() {
   _t '只改门禁脚本 -> full'                        full  scripts/ci/check-shellcheck.sh
   _t '只改 pr-merge.sh -> full（自证挂它，评审点 2）' full  scripts/pr-merge.sh
   _t '运维 .sh + workflow -> full'                 full  scripts/topems.sh .github/workflows/ci.yml
+  # [2026-12-31] META_ALLOW 一层：meta 单独改可降级，但只要掺进真门禁输入就落 full。
+  _t '只改 meta 审计器 -> light'                    light scripts/ci/check-merge-protection.mjs
+  _t 'meta + pr-merge.sh -> full（合并本体不降级）'  full  scripts/ci/check-merge-protection.mjs scripts/pr-merge.sh
+  _t 'meta + 未知 .mjs -> full（默认算门禁）'        full  scripts/ci/check-merge-protection.mjs scripts/ci/some-new-gate.mjs
+  _t 'meta + 运维 .sh -> light（两类可并存）'        light scripts/ci/check-merge-protection.mjs scripts/topems.sh
   _t '运维 .sh + 前端改动 -> full（不再复制 ci 过滤器，评审建议 2）' full scripts/topems.sh apps/web/src/a.tsx
   _t '运维 .sh + 新增的未知路径 -> full（副本漂移不再可误降级）' full scripts/topems.sh deploy/k8s/app.yaml
   _t '运维 .sh + 候选清单 -> full'                 full  scripts/topems.sh docs/database/status-vocabulary-candidates.md
@@ -252,6 +303,31 @@ selftest() {
         printf '  [ok]   %-52s ok\n' "白名单不许收被执行的脚本: $f"
       fi
     done <<< "$expanded"
+  done
+
+  # [2026-12-31] META_ALLOW 的三条不变量，逐条机器校验（不靠人眼记）：
+  #   1. 条目对应的文件存在；2. 不被任何 workflow 引用；3. 已在 run-gate-selftests.sh 注册自证。
+  local m hits_m
+  for m in "${META_ALLOW[@]}"; do
+    total=$((total + 1))
+    if [[ -f "$m" ]]; then
+      printf '  [ok]   %-52s ok\n' "meta 条目存在: $m"
+    else
+      fails=$((fails + 1)); printf '  [FAIL] %-52s 文件不存在\n' "meta 条目存在: $m"
+      continue
+    fi
+    total=$((total + 1))
+    if hits_m=$(workflow_refs "$m") && [[ -n "$hits_m" ]]; then
+      fails=$((fails + 1)); printf '  [FAIL] %-52s 被 workflow 引用\n' "meta 不许收门禁输入: $m"
+    else
+      printf '  [ok]   %-52s ok\n' "meta 不许收门禁输入: $m"
+    fi
+    total=$((total + 1))
+    if grep -q -F -- "$m" scripts/ci/run-gate-selftests.sh 2>/dev/null; then
+      printf '  [ok]   %-52s ok\n' "meta 必须在 Gate ST 注册自证: $m"
+    else
+      fails=$((fails + 1)); printf '  [FAIL] %-52s 未注册（降级=零校验）\n' "meta 必须在 Gate ST 注册自证: $m"
+    fi
   done
 
   rm -rf "$tmp"
