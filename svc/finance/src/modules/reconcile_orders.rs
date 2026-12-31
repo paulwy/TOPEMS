@@ -5,8 +5,8 @@
 // 表：finance.reconcile_orders + finance.reconcile_items（迁移 20260908000005）
 //
 // 状态机：draft/pending → confirmed；draft/pending/disputed → disputed；confirmed/cancelled 为终态
-// 匹配逻辑：updateItem 计算 difference = source_amount - match_amount；
-//           列表/详情实时聚合 order 的 matched/unmatched 金额。
+// 匹配逻辑：updateItem 计算 difference = match_amount - source_amount（实现口径，
+//           与历史注释相反）；列表/详情实时聚合 order 的 matched/unmatched 金额。
 
 use axum::{
     extract::{Extension, Path, Query, State},
@@ -34,7 +34,8 @@ pub fn create_routes() -> Router<AppState> {
     // `POST /reconcile`（建单）、`POST /reconcile/auto`（批量建单）、
     // `POST /reconcile/{id}/confirm|dispute|cancel`、`PUT /reconcile/{id}/items/{item_id}`
     // 这些写端点在独立部署（不经网关 `require_finance_write`）时对只读角色敞开。
-    // 按 B363 口径把门槛下沉到服务内：读 = `finance:reconcile_orders:read`，写 = `finance:admin`。
+    // 按 B363 口径把门槛下沉到服务内：读 = `finance:reconcile_orders:read`，
+    // 写 = `finance:reconcile_orders:write`（本域细码已在权限种子登记）。
     let read_routes = Router::new()
         .route("/reconcile", get(list_reconcile_orders))
         .route("/reconcile/{order_id}", get(get_reconcile_order))
@@ -131,9 +132,25 @@ fn conflict(msg: &str) -> (StatusCode, ApiResponse<serde_json::Value>) {
     (StatusCode::OK, ApiResponse::conflict(msg))
 }
 
-fn parse_date(s: &Option<String>) -> Option<NaiveDate> {
-    s.as_deref()
-        .and_then(|v| v.parse::<chrono::NaiveDate>().ok())
+/// 解析可选的 `YYYY-MM-DD` 日期参数。
+///
+/// 原先 `.ok()` 把非法日期吞成 `None`：传 `2026-13-01` 时建出来的订单 `start_date`
+/// 是空的、`updateItem` 的 `source_date` 变成「不改动」，看上去像调用成功。
+/// 现在非法格式显式 400，未传 / 空串仍为 `None`。
+fn parse_date(
+    s: &Option<String>,
+    field: &str,
+) -> Result<Option<NaiveDate>, (StatusCode, ApiResponse<serde_json::Value>)> {
+    let Some(raw) = s.as_deref().map(str::trim).filter(|v| !v.is_empty()) else {
+        return Ok(None);
+    };
+    match raw.parse::<NaiveDate>() {
+        Ok(v) => Ok(Some(v)),
+        Err(_) => Err((
+            StatusCode::BAD_REQUEST,
+            ApiResponse::bad_request(&format!("{field} 格式无效：{raw}，应为 YYYY-MM-DD")),
+        )),
+    }
 }
 
 fn order_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
@@ -214,7 +231,15 @@ pub async fn list_reconcile_orders(
         None => None,
     };
 
-    let keyword = params.keyword.clone();
+    // ILIKE 的 `%`、`_` 与默认转义符 `\` 都要剥掉再交给 SQL 拼接：原先直接把
+    // 用户输入塞进 `'%' || $4 || '%'`，传一个 `%` 就能把过滤条件变成「全部匹配」，
+    // 传 `a\b` 时 `\b` 被当字面 b，搜什么都搜不到。
+    let keyword = params
+        .keyword
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.replace(['%', '_', '\\'], ""));
     let tenant_id = require_tenant(topems_shared_auth::middleware::get_tenant_id_from_claims(
         &claims,
     ))?;
@@ -475,8 +500,8 @@ pub async fn create_reconcile_order(
         ));
     }
 
-    let start_date = parse_date(&req.start_date);
-    let end_date = parse_date(&req.end_date);
+    let start_date = parse_date(&req.start_date, "start_date")?;
+    let end_date = parse_date(&req.end_date, "end_date")?;
 
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -551,10 +576,19 @@ pub async fn auto_reconcile(
         Ok(t) => t,
         Err((_, msg)) => return Err((StatusCode::BAD_REQUEST, ApiResponse::bad_request(&msg))),
     };
-    let start_date = parse_date(&req.start_date);
-    let end_date = parse_date(&req.end_date);
+    let start_date = parse_date(&req.start_date, "start_date")?;
+    let end_date = parse_date(&req.end_date, "end_date")?;
 
-    let counterparty_ids = req.counterparty_ids.clone().unwrap_or_default();
+    // 与 create_reconcile_order 保持同一口径：单个 counterparty_id 与数组合并。
+    // 原先这里只读 counterparty_ids，前端按 create 的契约传单个 counterparty_id
+    // 时会被静默忽略，接口回「未指定对账对象」的 0 条空结果。
+    let counterparty_ids: Vec<Uuid> = req
+        .counterparty_ids
+        .clone()
+        .unwrap_or_default()
+        .into_iter()
+        .chain(req.counterparty_id.into_iter())
+        .collect();
     if counterparty_ids.is_empty() {
         return Ok(ApiResponse::success(
             serde_json::json!({ "reconciled_count": 0, "total_difference": 0, "orders": [] }),
@@ -879,7 +913,7 @@ pub async fn update_reconcile_item(
     let tenant_id = require_tenant(topems_shared_auth::middleware::get_tenant_id_from_claims(
         &claims,
     ))?;
-    let source_date = parse_date(&req.source_date);
+    let source_date = parse_date(&req.source_date, "source_date")?;
     let matched = req.matched;
     let match_amount = req.match_amount;
     let item_status = match req
@@ -996,8 +1030,9 @@ pub async fn update_reconcile_item(
          unmatched_amount = COALESCE((SELECT SUM(source_amount) FROM finance.reconcile_items \
                                       WHERE order_id = $1 AND matched = FALSE), 0), \
          updated_at = NOW() \
-         WHERE id = $1"))
+         WHERE id = $1 AND (tenant_id = $2::uuid)"))
         .bind(order_id)
+        .bind(tenant_id)
         .execute(&mut agg_scope)
         .await
         .map_err(|e| {

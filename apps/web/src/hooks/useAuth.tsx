@@ -106,9 +106,8 @@ export const useAuth = () => {
 /**
  * 可选版 auth：没有 AuthProvider 时返回 null 而不抛错。
  *
- * 给「可能被单独渲染」的常驻组件（AppHeader 及其子组件，单测/a11y 扫描会直接渲染它们
- * 而不套 Provider）使用：这些组件里用 `useAuth()` 会把整棵测试树打崩成
- * 「useAuth must be used within AuthProvider」。
+ * 给「会被单测/a11y 扫描裸渲染（不套 Provider）」的组件使用，避免整棵测试树被
+ * 「useAuth must be used within AuthProvider」打崩。
  */
 export const useOptionalAuth = () => useContext(AuthContext);
 

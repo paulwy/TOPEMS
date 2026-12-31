@@ -1,5 +1,5 @@
 -- ============================================================================
--- 20261224150300 — wms.wms_approval_events 补 created_at（审批事件时间与顺序）
+-- 20261230052025 — wms.wms_approval_events 补 created_at（审批事件时间与顺序）
 -- ============================================================================
 -- 背景（TOPEMS-仓储模块代码缺陷清单-20261224.md 7.6）：
 --   该表由 20260725000000_business_base_tables.sql:3465 只建了 id 一列，
@@ -18,7 +18,7 @@
 --      entity_id, created_at DESC)，供「取某单据最近一条审批事件」使用。
 --
 -- 幂等：ADD COLUMN / SET DEFAULT / CREATE INDEX 全部 IF NOT EXISTS 语义可重放。
--- 回滚：database/rollback/20261224150300_wms_approval_events_created_at.rollback.sql
+-- 回滚：database/rollback/20261230052025_wms_approval_events_created_at.rollback.sql
 --   只删本迁移新增的索引与列（删列会丢事件时间，属可接受的信息回退）。
 -- ============================================================================
 

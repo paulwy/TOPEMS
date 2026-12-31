@@ -69,6 +69,11 @@ fn split_period(period: &str) -> Option<(i32, u32)> {
     let mut parts = period.split('-');
     let year: i32 = parts.next()?.parse().ok()?;
     let month: u32 = parts.next()?.parse().ok()?;
+    // 多余段说明调用方传了完整日期（`2025-03-15`）：原先只看前两段，会静默截成
+    // 2025-03 按整月出报表，账期与用户意图不一致。这里判非法，由调用方报 400。
+    if parts.next().is_some() {
+        return None;
+    }
     if (1..=12).contains(&month) {
         Some((year, month))
     } else {
@@ -90,6 +95,20 @@ fn previous_period(period: &str) -> Option<String> {
 fn last_year_period(period: &str) -> Option<String> {
     let (year, month) = split_period(period)?;
     Some(format!("{:04}-{:02}", year - 1, month))
+}
+
+/// 路径 / 请求体里的期间必须是可解析的 `YYYY-MM`，非法时返回 400 提示语。
+///
+/// `FinanceService::get_balance_sheet` / `get_income_statement` 把期间当文本直接绑进
+/// `l.period = $3`：传 `abc`、`2025-13` 之类的值不会报错，只是匹配不到任何账，
+/// 于是返回「全 0 报表 + 200 查询成功」，前端把它当成真实空账展示（假成功）。
+/// 本模块文件头已声明不再返回虚构报表，这一道输入闸口与之对齐。
+fn check_period(period: &str) -> Option<String> {
+    if split_period(period).is_some() {
+        None
+    } else {
+        Some(format!("period 格式无效：{period}，应为 YYYY-MM"))
+    }
 }
 
 /// 资产科目是否为“流动资产”（按企业会计准则科目编码段：1001–1499）。
@@ -552,19 +571,21 @@ pub fn calculate_financial_ratios(
     );
     let debt_to_asset_ratio = safe_percentage(balance.total_liabilities, balance.total_assets);
 
-    // 平均余额使用真实本期与上期余额（来自真实账务），不按固定比例编造
+    // 平均余额使用真实本期与上期余额（来自真实账务），不按固定比例编造。
+    // 科目不存在时用 0（`safe_divide` 会把分母 0 安全退化为 0）；原先兜底成 1，
+    // 会把周转率算成「营收 / 1」的荒谬大数（如营收 1,234 万 → 周转率 1,234 万次）。
     let avg_receivable = balance
         .current_assets
         .iter()
         .find(|i| i.account_code == "1122")
         .map(|i| (i.amount + i.period_amount) / Decimal::from(2))
-        .unwrap_or(Decimal::ONE);
+        .unwrap_or(Decimal::ZERO);
     let avg_inventory = balance
         .current_assets
         .iter()
         .find(|i| i.account_code == "1401")
         .map(|i| (i.amount + i.period_amount) / Decimal::from(2))
-        .unwrap_or(Decimal::ONE);
+        .unwrap_or(Decimal::ZERO);
     let avg_total_assets =
         (balance.total_assets + balance.last_year_total_assets) / Decimal::from(2);
 
@@ -697,10 +718,14 @@ pub fn generate_analysis_report(period: &str, ratios: &FinancialRatios) -> Finan
         score += 2.0;
         warnings.push("营业收入负增长，经营规模萎缩".to_string());
     }
+    // 营收档有 `>= 0` 一档，净利润档原先缺这一档：正增长 0–10% 会直接落进
+    // else 分支拿 2 分并报「净利润负增长」，把正增长误报成负增长。
     if profit_growth >= 20.0 {
         score += 10.0;
     } else if profit_growth >= 10.0 {
         score += 8.0;
+    } else if profit_growth >= 0.0 {
+        score += 5.0;
     } else {
         score += 2.0;
         warnings.push("净利润负增长，盈利能力下滑".to_string());
@@ -728,10 +753,15 @@ pub fn generate_analysis_report(period: &str, ratios: &FinancialRatios) -> Finan
         suggestions.push("盈利能力较强，建议加大研发投入巩固竞争优势".to_string());
     }
 
+    // 双 0 不等于「下行」：去年同期无账务数据时两个增长率都是 0（safe_percentage 的
+    // 零分母退化），原逻辑直接落到最后一条 else 判「下行趋势、需重点关注风险」，
+    // 把「没有可比数据」说成了「经营恶化」。只有确为负增长才判下行。
     let trend_judgment = if rev_growth > 0.0 && profit_growth > 0.0 {
         "呈上升趋势，经营状况持续改善".to_string()
     } else if rev_growth > 0.0 || profit_growth > 0.0 {
         "呈平稳趋势，部分指标有待提升".to_string()
+    } else if rev_growth == 0.0 && profit_growth == 0.0 {
+        "无明显变化：与去年同期持平，或去年同期无可比数据".to_string()
     } else {
         "呈下行趋势，需重点关注经营风险".to_string()
     };
@@ -835,6 +865,9 @@ pub async fn get_enhanced_balance_sheet_handler(
 
     Path(period): Path<String>,
 ) -> ApiResponse<BalanceSheetEnhanced> {
+    if let Some(msg) = check_period(&period) {
+        return ApiResponse::error(400, &msg);
+    }
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return crate::shared::err_resp(TopemsError::DatabaseTransaction(
@@ -902,6 +935,9 @@ pub async fn get_enhanced_income_statement_handler(
 
     Path(period): Path<String>,
 ) -> ApiResponse<IncomeStatementEnhanced> {
+    if let Some(msg) = check_period(&period) {
+        return ApiResponse::error(400, &msg);
+    }
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return crate::shared::err_resp(TopemsError::DatabaseTransaction(
@@ -977,6 +1013,9 @@ pub async fn get_financial_analysis_handler(
 
     Path(period): Path<String>,
 ) -> ApiResponse<FinancialAnalysisReport> {
+    if let Some(msg) = check_period(&period) {
+        return ApiResponse::error(400, &msg);
+    }
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return crate::shared::err_resp(TopemsError::DatabaseTransaction(
@@ -1100,7 +1139,15 @@ pub async fn export_report_handler(
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Json(req): Json<ExportReportRequest>,
 ) -> Response {
-    let format = req.format.clone().unwrap_or_else(|| "csv".to_string());
+    // format 归一化：`CSV` / ` csv ` 都应按 csv 处理，原先大小写与空白敏感，
+    // 客户端写 `CSV` 会被回「仅支持 format=csv」，看着像该格式不支持。
+    let format = req
+        .format
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .unwrap_or("csv")
+        .to_ascii_lowercase();
     if format != "csv" {
         return ApiResponse::<serde_json::Value>::error(
             400,
@@ -1121,20 +1168,30 @@ pub async fn export_report_handler(
         )
         .into_response();
     }
+    if let Some(msg) = check_period(&req.period) {
+        return ApiResponse::<serde_json::Value>::error(400, &msg).into_response();
+    }
 
-    let company_id = match req
-        .company_id
-        .as_deref()
-        .and_then(|v| uuid::Uuid::parse_str(v.trim()).ok())
-    {
-        Some(v) => v,
-        None => {
+    // 区分「没传」与「传了但不是 UUID」：原先两者都回「company_id 必传」，
+    // 传 `abc` 的用户会一直以为是自己漏传了字段。
+    let company_id = match req.company_id.as_deref().map(str::trim) {
+        None | Some("") => {
             return ApiResponse::<serde_json::Value>::error(
                 400,
                 "company_id 必传（报表按公司出，单公司租户也不省略）",
             )
             .into_response()
         }
+        Some(raw) => match uuid::Uuid::parse_str(raw) {
+            Ok(v) => v,
+            Err(_) => {
+                return ApiResponse::<serde_json::Value>::error(
+                    400,
+                    &format!("company_id 格式无效：{raw}，应为 UUID"),
+                )
+                .into_response()
+            }
+        },
     };
 
     let mut guard = txn_arc.lock().await;
@@ -1484,6 +1541,18 @@ mod tests {
         // 非法格式不编造
         assert!(previous_period("not-a-period").is_none());
         assert!(last_year_period("2025").is_none());
+        // 完整日期不能被静默截成整月
+        assert!(previous_period("2025-03-15").is_none());
+        assert!(last_year_period("2025-03-15").is_none());
+    }
+
+    #[test]
+    fn check_period_rejects_unparsable() {
+        assert!(check_period("2025-08").is_none());
+        assert!(check_period("abc").is_some());
+        assert!(check_period("2025-13").is_some());
+        assert!(check_period("").is_some());
+        assert!(check_period("2025-08-01").is_some());
     }
 
     #[test]
@@ -1740,6 +1809,98 @@ mod tests {
     }
 
     #[test]
+    fn ratios_missing_receivable_and_inventory_fall_back_to_zero() {
+        // 账套里没有 1122（应收账款）与 1401（存货）科目时，平均余额兜底为 0，
+        // 周转率必须安全退化为 0，而不是「营收 / 1」的荒谬大数。
+        let balance = BalanceSheetEnhanced {
+            period: "p".into(),
+            current_assets: vec![],
+            non_current_assets: vec![],
+            current_liabilities: vec![],
+            non_current_liabilities: vec![],
+            equity: vec![],
+            total_current_assets: Decimal::from(100),
+            total_non_current_assets: Decimal::ZERO,
+            total_assets: Decimal::from(100),
+            total_current_liabilities: Decimal::from(50),
+            total_non_current_liabilities: Decimal::ZERO,
+            total_liabilities: Decimal::from(50),
+            total_equity: Decimal::from(50),
+            last_year_total_assets: Decimal::from(100),
+            last_year_total_liabilities: Decimal::from(50),
+            last_year_total_equity: Decimal::from(50),
+            assets_yoy_growth: Decimal::ZERO,
+            liabilities_yoy_growth: Decimal::ZERO,
+            equity_yoy_growth: Decimal::ZERO,
+        };
+        let income = IncomeStatementEnhanced {
+            period: "p".into(),
+            items: vec![],
+            operating_revenue: Decimal::from(12_000_000),
+            operating_cost: Decimal::from(6_000_000),
+            period_expenses: Decimal::ZERO,
+            total_profit: Decimal::from(6_000_000),
+            net_profit: Decimal::from(6_000_000),
+            eps: Decimal::ZERO,
+            gross_margin: Decimal::from(50),
+            net_margin: Decimal::from(50),
+            expense_ratio: Decimal::ZERO,
+            trend: vec![],
+        };
+        let ratios = calculate_financial_ratios(&balance, &income, None);
+        assert_eq!(ratios.accounts_receivable_turnover, Decimal::ZERO);
+        assert_eq!(ratios.inventory_turnover, Decimal::ZERO);
+    }
+
+    #[test]
+    fn profit_growth_slightly_positive_is_not_reported_as_negative() {
+        // 净利润同比增长 5% 属于正增长，不能落进 else 分支报「净利润负增长」。
+        let ratios = FinancialRatios {
+            current_ratio: Decimal::from(2),
+            quick_ratio: Decimal::from(2),
+            debt_to_asset_ratio: Decimal::from(40),
+            accounts_receivable_turnover: Decimal::ZERO,
+            inventory_turnover: Decimal::ZERO,
+            total_asset_turnover: Decimal::from(1),
+            gross_margin: Decimal::ZERO,
+            net_margin: Decimal::from(20),
+            roe: Decimal::from(20),
+            roa: Decimal::ZERO,
+            revenue_growth_rate: Decimal::from(5),
+            net_profit_growth_rate: Decimal::from(5),
+            total_asset_growth_rate: Decimal::ZERO,
+        };
+        let r = generate_analysis_report("2025-08", &ratios);
+        assert!(!r.warnings.iter().any(|w| w.contains("净利润负增长")));
+        assert!(!r.warnings.iter().any(|w| w.contains("营业收入负增长")));
+        // 正增长不应判成下行
+        assert!(!r.trend_judgment.contains("下行"));
+    }
+
+    #[test]
+    fn zero_growth_without_baseline_is_not_judged_downward() {
+        // 去年同期无可比数据时两个增长率都是 0，不能判成「下行趋势」。
+        let ratios = FinancialRatios {
+            current_ratio: Decimal::from(2),
+            quick_ratio: Decimal::from(2),
+            debt_to_asset_ratio: Decimal::from(40),
+            accounts_receivable_turnover: Decimal::ZERO,
+            inventory_turnover: Decimal::ZERO,
+            total_asset_turnover: Decimal::from(1),
+            gross_margin: Decimal::ZERO,
+            net_margin: Decimal::from(20),
+            roe: Decimal::from(20),
+            roa: Decimal::ZERO,
+            revenue_growth_rate: Decimal::ZERO,
+            net_profit_growth_rate: Decimal::ZERO,
+            total_asset_growth_rate: Decimal::ZERO,
+        };
+        let r = generate_analysis_report("2025-08", &ratios);
+        assert!(!r.trend_judgment.contains("下行"));
+        assert!(r.trend_judgment.contains("无明显变化"));
+    }
+
+    #[test]
     fn generate_analysis_report_grade_boundaries() {
         // Construct ratios that should yield grade A (score >= 85)
         let ratios_a = FinancialRatios {
@@ -1806,7 +1967,7 @@ mod tests {
             total_asset_growth_rate: Decimal::ZERO,
         };
         let r = generate_analysis_report("2025-08", &ratios_c);
-        // total = 18 + 9 + 9 + 9 + 20 + 5 + 5 = 75 -> B
+        // total = 18 + 9 + 9 + 9 + 20 + 5 + 5 = 78 -> B
         assert_eq!(r.grade, "B");
     }
 

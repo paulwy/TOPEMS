@@ -139,6 +139,7 @@ pub async fn list_plans(
     post,
     security(("BearerAuth" = ["hrm:training:write"])),
     path = "/training-plans",
+    request_body = CreateTrainingPlanRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -279,6 +280,7 @@ pub async fn get_plan(
     put,
     security(("BearerAuth" = ["hrm:training:write"])),
     path = "/training-plans/{id}",
+    request_body = UpdateTrainingPlanRequest,
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -519,6 +521,7 @@ pub async fn list_courses(
     post,
     security(("BearerAuth" = ["hrm:training:write"])),
     path = "/training-courses",
+    request_body = CreateTrainingCourseRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -641,6 +644,7 @@ pub async fn get_course(
     put,
     security(("BearerAuth" = ["hrm:training:write"])),
     path = "/training-courses/{id}",
+    request_body = UpdateTrainingCourseRequest,
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -865,6 +869,7 @@ pub async fn list_records(
     post,
     security(("BearerAuth" = ["hrm:training:write"])),
     path = "/training-records",
+    request_body = CreateTrainingRecordRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1107,6 +1112,7 @@ pub async fn get_record(
     put,
     security(("BearerAuth" = ["hrm:training:write"])),
     path = "/training-records/{id}",
+    request_body = UpdateTrainingRecordRequest,
     params(
         ("id" = String, Path, description = "id")
     ),

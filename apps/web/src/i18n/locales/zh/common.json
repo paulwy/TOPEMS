@@ -162,5 +162,6 @@
   "common.ui.mark_paid": "标记已付",
   "common.ui.rollback": "回滚",
   "common.ui.show_password": "显示密码",
-  "common.ui.hide_password": "隐藏密码"
+  "common.ui.hide_password": "隐藏密码",
+  "common.no_data": "暂无数据"
 }

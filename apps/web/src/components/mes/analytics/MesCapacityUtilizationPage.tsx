@@ -21,12 +21,14 @@ const HEATMAP_HEIGHT = 320;
 interface CapacityHeatmapItem {
   equipment?: string;
   shift?: string;
-  utilization?: number;
+  /** 后端 `Decimal` 出网字符串（刻度 0–100）；参与运算前先 Number() */
+  utilization?: string | number;
 }
 
 interface CapacityUtilizationResponse {
   heatmap?: CapacityHeatmapItem[];
-  avg_utilization?: number;
+  /** 后端 `Decimal` 出网字符串（刻度 0–100） */
+  avg_utilization?: string | number;
   total_equipment?: number;
 }
 

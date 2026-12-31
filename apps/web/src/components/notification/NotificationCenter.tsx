@@ -434,7 +434,7 @@ const NotificationCenter: React.FC = () => {
                         {t(typeConfig.labelKey)}
                       </Badge>
                     </div>
-                    <p className={css.il15}>
+                    <p className={`${css.il15} line-clamp-2`}>
                       {notification.content || t('notification.notification_center.no_content')}
                     </p>
                     <div className={css.il16}>

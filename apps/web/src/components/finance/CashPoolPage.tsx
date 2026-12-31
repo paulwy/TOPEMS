@@ -48,7 +48,7 @@ const CashPoolPage: React.FC = () => {
   const [transferOpen, setTransferOpen] = useState(false);
   const [createForm, setCreateForm] = useState<CreatePoolRequest>({
     name: '',
-    pool_type: 'master',
+    pool_type: 'physical',
     currency: 'CNY',
   });
   const [transferForm, setTransferForm] = useState<TransferRequest>({
@@ -76,7 +76,7 @@ const CashPoolPage: React.FC = () => {
       }
       success(t('finance.cash_pools.create_success'));
       setCreateOpen(false);
-      setCreateForm({ name: '', pool_type: 'master', currency: 'CNY' });
+      setCreateForm({ name: '', pool_type: 'physical', currency: 'CNY' });
       void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
     },
     onError: (err: unknown) => notifyError(err instanceof Error ? err.message : String(err)),
@@ -240,17 +240,29 @@ const CashPoolPage: React.FC = () => {
           <TextField
             select
             label={t('finance.cash_pools.type_label')}
-            value={createForm.pool_type ?? 'master'}
+            value={createForm.pool_type ?? 'physical'}
             onChange={(e) => setCreateForm((prev) => ({ ...prev, pool_type: e.target.value }))}
           >
-            <MenuItem value='master'>{t('finance.cash_pools.type_master')}</MenuItem>
-            <MenuItem value='sub'>{t('finance.cash_pools.type_sub')}</MenuItem>
+            <MenuItem value='physical'>{t('finance.cash_pools.type_physical')}</MenuItem>
             <MenuItem value='virtual'>{t('finance.cash_pools.type_virtual')}</MenuItem>
+            <MenuItem value='notional'>{t('finance.cash_pools.type_notional')}</MenuItem>
           </TextField>
           <TextField
             label={t('finance.cash_pools.currency_label')}
             value={createForm.currency ?? 'CNY'}
             onChange={(e) => setCreateForm((prev) => ({ ...prev, currency: e.target.value }))}
+          />
+          <TextField
+            type='number'
+            label={t('finance.cash_pools.initial_balance_label')}
+            helperText={t('finance.cash_pools.initial_balance_helper')}
+            value={createForm.initial_balance ?? ''}
+            onChange={(e) =>
+              setCreateForm((prev) => ({
+                ...prev,
+                initial_balance: e.target.value === '' ? undefined : Number(e.target.value),
+              }))
+            }
           />
         </DialogContent>
         <DialogActions>

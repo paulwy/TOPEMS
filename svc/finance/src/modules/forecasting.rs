@@ -236,11 +236,15 @@ impl CashFlowForecaster {
 
     /// 构建预测明细项
     fn build_forecast_items(base: &CashFlowForecast) -> Vec<CashFlowForecastItem> {
-        let daily_inflow = safe_divide(base.predicted_inflow, Decimal::from(30));
-        let daily_outflow = safe_divide(base.predicted_outflow, Decimal::from(30));
+        // 原实现固定生成 30 天、日金额硬除 30：Monthly（90 天）/Quarterly（365 天）
+        // 的明细只覆盖区间头 30 天，明细合计与汇总净额对不上，且日金额与区间长度脱钩。
+        // 改为按 [start, end] 实际天数分摊，保证明细合计 == 汇总。
+        let days = (base.end_date - base.start_date).num_days().max(1);
+        let daily_inflow = safe_divide(base.predicted_inflow, Decimal::from(days));
+        let daily_outflow = safe_divide(base.predicted_outflow, Decimal::from(days));
         let mut items = Vec::new();
         let mut cumulative = Decimal::ZERO;
-        for i in 0..30 {
+        for i in 0..days {
             let date = base.start_date + chrono::Duration::days(i);
             let net = daily_inflow - daily_outflow;
             cumulative += net;
@@ -267,7 +271,11 @@ impl CashFlowForecaster {
         confidence_level: Decimal,
     ) -> ConfidenceInterval {
         let net = inflow - outflow;
-        let deviation = net * (Decimal::from(100) - confidence_level) / Decimal::from(100);
+        // 净额为负时，用带符号净额算偏差会让上下界互换：net=-70、conf=90 时
+        // lower = -70-(-7) = -63、upper = -70+(-7) = -77，lower > upper。
+        // 前端画区间或做「值是否落在区间内」校验必然走反分支。
+        // 偏差取净额绝对值，保证 lower <= net <= upper。
+        let deviation = net.abs() * (Decimal::from(100) - confidence_level) / Decimal::from(100);
         ConfidenceInterval {
             lower_bound: net - deviation,
             upper_bound: net + deviation,
@@ -290,7 +298,9 @@ impl CashFlowForecaster {
                 format!("现金流状况持续改善，环比提升 {}%", change_percentage)
             }
             CashFlowTrend::Deteriorating => {
-                format!("现金流状况出现恶化，环比下降 {}%", change_percentage)
+                // change_percentage 此时为负，直接打印会得到「下降 -12%」（双负）；
+                // 取绝对值后文案与「下降」二字一致。
+                format!("现金流状况出现恶化，环比下降 {}%", -change_percentage)
             }
             CashFlowTrend::Stable => format!("现金流状况保持稳定，环比变化 {}%", change_percentage),
         };
@@ -427,6 +437,10 @@ pub struct BudgetPerformance {
 pub struct BudgetVarianceAnalyzer;
 
 impl BudgetVarianceAnalyzer {
+    /// 「重大差异」阈值（百分比绝对值）。必须与 [`VarianceSeverity::Significant`] 的
+    /// 起点（20%）保持一致：同一份差异在「重大差异清单」与「绩效评分」里不能有两种口径。
+    const SIGNIFICANT_VARIANCE_PCT: i64 = 20;
+
     /// 判断差异类型
     fn classify_variance(variance: Decimal, is_revenue: bool) -> VarianceType {
         if variance == Decimal::ZERO {
@@ -587,7 +601,10 @@ impl BudgetVarianceAnalyzer {
                 } else {
                     i.variance_percentage
                 };
-                abs_pct >= Decimal::from(10)
+                // 与 VarianceSeverity::Significant（>=20%）及 get_budget_performance 的
+                // significant_count 同口径。原用 10%（= Moderate 起点），三处「significant」
+                // 阈值互不一致，同一差异在不同接口上一会儿重大一会儿不重大。
+                abs_pct >= Decimal::from(Self::SIGNIFICANT_VARIANCE_PCT)
             })
             .collect()
     }
@@ -630,7 +647,7 @@ impl BudgetVarianceAnalyzer {
                 } else {
                     i.variance_percentage
                 };
-                abs_pct >= Decimal::from(20)
+                abs_pct >= Decimal::from(Self::SIGNIFICANT_VARIANCE_PCT)
             })
             .count() as i64;
 
@@ -799,11 +816,26 @@ pub struct UpdateAlertRuleRequest {
 pub struct SmartAlertSystem;
 
 impl SmartAlertSystem {
+    /// 默认规则的稳定 ID。
+    ///
+    /// 原实现四条规则在每次 `default_rules()` 里都调 `Uuid::new_v4()`，同一进程内两次
+    /// 调用得到互不相同的 ID：`get_alert_summary` 用一次 `default_rules()` 建
+    /// `rule_id → metric` 映射，再去匹配 `evaluate_alerts()`（内部又建一次规则）产出的
+    /// `alert.rule_id`，两边永远对不上，`by_metric` 恒为空。规则是代码内置常量，
+    /// ID 本来就该稳定，改用固定值。
+    const RULE_ID_CASH_BALANCE: Uuid = Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0001);
+    const RULE_ID_RECEIVABLE_OVERDUE: Uuid =
+        Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0002);
+    const RULE_ID_BUDGET_VARIANCE: Uuid =
+        Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0003);
+    const RULE_ID_CASH_FLOW_TREND: Uuid =
+        Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0004);
+
     /// 默认告警规则
     pub fn default_rules() -> Vec<AlertRule> {
         vec![
             AlertRule {
-                rule_id: Uuid::new_v4(),
+                rule_id: Self::RULE_ID_CASH_BALANCE,
                 name: "现金余额过低".to_string(),
                 description: "当现金余额低于阈值时触发告警".to_string(),
                 metric: "cash_balance".to_string(),
@@ -813,7 +845,7 @@ impl SmartAlertSystem {
                 enabled: true,
             },
             AlertRule {
-                rule_id: Uuid::new_v4(),
+                rule_id: Self::RULE_ID_RECEIVABLE_OVERDUE,
                 name: "应收账款逾期率过高".to_string(),
                 description: "当应收账款逾期率超过阈值时触发告警".to_string(),
                 metric: "receivable_overdue_rate".to_string(),
@@ -823,7 +855,7 @@ impl SmartAlertSystem {
                 enabled: true,
             },
             AlertRule {
-                rule_id: Uuid::new_v4(),
+                rule_id: Self::RULE_ID_BUDGET_VARIANCE,
                 name: "预算偏差过大".to_string(),
                 description: "当预算偏差率超过阈值时触发告警".to_string(),
                 metric: "budget_variance_rate".to_string(),
@@ -833,7 +865,7 @@ impl SmartAlertSystem {
                 enabled: true,
             },
             AlertRule {
-                rule_id: Uuid::new_v4(),
+                rule_id: Self::RULE_ID_CASH_FLOW_TREND,
                 name: "现金流趋势恶化".to_string(),
                 description: "当现金流趋势出现显著恶化时触发告警".to_string(),
                 metric: "cash_flow_trend".to_string(),
@@ -851,16 +883,30 @@ impl SmartAlertSystem {
         rules
             .into_iter()
             .filter(|r| r.enabled)
-            .map(|r| SmartAlert {
-                alert_id: Uuid::new_v4(),
-                rule_id: r.rule_id,
-                triggered_at: Utc::now(),
-                metric_value: r.threshold * Decimal::from(110) / Decimal::from(100),
-                threshold_value: r.threshold,
-                severity: r.severity.clone(),
-                message: format!("指标 [{}] 触发告警：{}", r.metric, r.description),
-                recommended_actions: Self::generate_recommendations(&r.metric, &r.severity),
-                status: AlertStatus::Active,
+            .map(|r| {
+                // 原实现不论 condition 一律取 threshold * 110%：对 LessThan（现金余额过低）
+                // 等于「指标值高于阈值」却仍产出告警，semantics 自相矛盾。
+                // 按条件生成满足该条件的指标值，保证 alert.metric_value 与 condition 自洽。
+                let metric_value = match r.condition {
+                    AlertCondition::GreaterThan | AlertCondition::PercentageChange => {
+                        r.threshold * Decimal::from(110) / Decimal::from(100)
+                    }
+                    AlertCondition::LessThan => {
+                        r.threshold * Decimal::from(90) / Decimal::from(100)
+                    }
+                    AlertCondition::Equals | AlertCondition::TrendDeviation => r.threshold,
+                };
+                SmartAlert {
+                    alert_id: Uuid::new_v4(),
+                    rule_id: r.rule_id,
+                    triggered_at: Utc::now(),
+                    metric_value,
+                    threshold_value: r.threshold,
+                    severity: r.severity.clone(),
+                    message: format!("指标 [{}] 触发告警：{}", r.metric, r.description),
+                    recommended_actions: Self::generate_recommendations(&r.metric, &r.severity),
+                    status: AlertStatus::Active,
+                }
             })
             .collect()
     }
@@ -909,7 +955,9 @@ impl SmartAlertSystem {
     pub fn acknowledge_alert(alert_id: Uuid) -> SmartAlert {
         SmartAlert {
             alert_id,
-            rule_id: Uuid::new_v4(),
+            // 确认/解决动作不属于任何规则触发，原实现随机造一个 rule_id，
+            // 会让「按规则回溯告警」的逻辑指到不存在的规则。用 nil 表示无来源规则。
+            rule_id: Uuid::nil(),
             triggered_at: Utc::now(),
             metric_value: Decimal::ZERO,
             threshold_value: Decimal::ZERO,
@@ -924,7 +972,7 @@ impl SmartAlertSystem {
     pub fn resolve_alert(alert_id: Uuid) -> SmartAlert {
         SmartAlert {
             alert_id,
-            rule_id: Uuid::new_v4(),
+            rule_id: Uuid::nil(),
             triggered_at: Utc::now(),
             metric_value: Decimal::ZERO,
             threshold_value: Decimal::ZERO,
@@ -946,6 +994,11 @@ impl SmartAlertSystem {
     #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
     /// 获取告警摘要
     pub fn get_alert_summary() -> AlertSummary {
+        // rule_id → metric：SmartAlert 只有 rule_id，没有 metric 字段。
+        let rule_metrics: HashMap<Uuid, String> = Self::default_rules()
+            .into_iter()
+            .map(|r| (r.rule_id, r.metric))
+            .collect();
         let alerts = Self::evaluate_alerts();
         let total_active = alerts
             .iter()
@@ -962,7 +1015,11 @@ impl SmartAlertSystem {
                 AlertSeverity::Emergency => "emergency",
             };
             *by_severity.entry(sev.to_string()).or_insert(0) += 1;
-            *by_metric.entry(alert.message.clone()).or_insert(0) += 1;
+            // 原实现用 alert.message 当 key：每条消息里嵌着规则描述，等于一条告警一个桶，
+            // 「按指标统计」退化成「按告警消息统计」。改为经 rule_id 回到规则的真实 metric。
+            if let Some(metric) = rule_metrics.get(&alert.rule_id) {
+                *by_metric.entry(metric.clone()).or_insert(0) += 1;
+            }
         }
 
         let latest_triggered = alerts.iter().map(|a| a.triggered_at).max();
@@ -1478,9 +1535,13 @@ mod tests {
         );
         assert_eq!(ci.confidence_percentage, Decimal::from(90));
         let net = Decimal::from(-70);
-        let deviation = net * Decimal::from(10) / Decimal::from(100);
+        // 偏差按净额绝对值展开：net=-70、conf=90 → deviation=7
+        let deviation = net.abs() * Decimal::from(10) / Decimal::from(100);
         assert_eq!(ci.lower_bound, net - deviation);
         assert_eq!(ci.upper_bound, net + deviation);
+        // 回归：净额为负时上下界不得互换
+        assert!(ci.lower_bound <= net, "lower_bound 应 <= 净额");
+        assert!(net <= ci.upper_bound, "净额应 <= upper_bound");
     }
 
     #[test]
@@ -1957,5 +2018,143 @@ mod tests {
             confidence_level: Decimal::from(85),
             scenario: ForecastScenario::Base,
         });
+    }
+
+    // ==================== 本轮修复回归（2026-12-31）====================
+    //
+    // 前提：本模块 12 条端点已统一诚实 501，下列算法当前不可达。这些断言的目的不是
+    // 证明「功能可用」，而是钉住「一旦该算法被重新接线，不会产出已知错误结果」。
+
+    #[test]
+    fn forecast_items_cover_full_period() {
+        // 原实现固定 30 天：Monthly（90 天）明细只覆盖头 30 天，明细合计 ≠ 汇总。
+        for (period, expect_min) in [
+            (ForecastPeriod::Daily, 30usize),
+            (ForecastPeriod::Weekly, 56),
+            (ForecastPeriod::Monthly, 90),
+            (ForecastPeriod::Quarterly, 365),
+        ] {
+            let s = CashFlowForecaster::generate_scenarios("2026Q3", period.clone());
+            let span = (s.base.end_date - s.base.start_date).num_days();
+            assert!(
+                s.items.len() >= expect_min,
+                "{:?} 明细只生成 {} 天，区间 {} 天",
+                period,
+                s.items.len(),
+                span
+            );
+            // 明细净额合计应回到汇总净额（按天整除可能有尾差，允许 1 元内）
+            let sum_net: Decimal = s.items.iter().map(|i| i.net).sum();
+            let diff = (sum_net - s.base.net_cash_flow).abs();
+            assert!(
+                diff <= Decimal::from(1),
+                "{:?} 明细净额合计 {} 与汇总 {} 偏离",
+                period,
+                sum_net,
+                s.base.net_cash_flow
+            );
+        }
+    }
+
+    #[test]
+    fn less_than_rule_reports_value_below_threshold() {
+        // 原实现一律给 threshold*110%：「现金余额过低」（LessThan）却报出高于阈值的余额。
+        let rules = SmartAlertSystem::default_rules();
+        for alert in SmartAlertSystem::evaluate_alerts() {
+            let rule = rules
+                .iter()
+                .find(|r| r.rule_id == alert.rule_id)
+                .expect("告警应能回溯到规则");
+            match rule.condition {
+                AlertCondition::LessThan => assert!(
+                    alert.metric_value < alert.threshold_value,
+                    "LessThan 规则的指标值 {} 不应高于阈值 {}",
+                    alert.metric_value,
+                    alert.threshold_value
+                ),
+                AlertCondition::GreaterThan | AlertCondition::PercentageChange => assert!(
+                    alert.metric_value > alert.threshold_value,
+                    "GreaterThan 规则的指标值 {} 不应低于阈值 {}",
+                    alert.metric_value,
+                    alert.threshold_value
+                ),
+                AlertCondition::Equals | AlertCondition::TrendDeviation => {
+                    assert_eq!(alert.metric_value, alert.threshold_value)
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn default_rules_have_stable_ids() {
+        // 回归：规则是代码内置常量，两次取到的 ID 必须一致。原实现每次 new_v4()，
+        // 导致 get_alert_summary 的 rule_id → metric 映射与 evaluate_alerts 产出的
+        // alert.rule_id 永远对不上，by_metric 恒为空。
+        let a: Vec<Uuid> = SmartAlertSystem::default_rules()
+            .iter()
+            .map(|r| r.rule_id)
+            .collect();
+        let b: Vec<Uuid> = SmartAlertSystem::default_rules()
+            .iter()
+            .map(|r| r.rule_id)
+            .collect();
+        assert_eq!(a, b, "default_rules 两次调用返回的 rule_id 不一致");
+        let mut uniq = a.clone();
+        uniq.sort();
+        uniq.dedup();
+        assert_eq!(uniq.len(), a.len(), "默认规则的 rule_id 出现重复");
+        // 确认/解决不属于任何规则，rule_id 用 nil 而不是随机值
+        assert_eq!(
+            SmartAlertSystem::acknowledge_alert(Uuid::new_v4()).rule_id,
+            Uuid::nil()
+        );
+        assert_eq!(
+            SmartAlertSystem::resolve_alert(Uuid::new_v4()).rule_id,
+            Uuid::nil()
+        );
+    }
+
+    #[test]
+    fn alert_summary_groups_by_metric_not_by_message() {
+        // 原实现用 alert.message 当 key，每条告警一个桶，按指标聚合失效。
+        let summary = SmartAlertSystem::get_alert_summary();
+        let rules = SmartAlertSystem::default_rules();
+        assert!(!summary.by_metric.is_empty());
+        for metric in summary.by_metric.keys() {
+            assert!(
+                rules.iter().any(|r| &r.metric == metric),
+                "by_metric 出现非规则指标 key: {}",
+                metric
+            );
+        }
+        let total: i64 = summary.by_metric.values().sum();
+        assert_eq!(total, summary.total_active);
+    }
+
+    #[test]
+    fn significant_variance_threshold_matches_severity_enum() {
+        // 原实现两处不一致：identify_significant_variances 用 10%（Moderate 起点），
+        // get_budget_performance 用 20%。统一为与 classify_severity 的 Significant 起点一致。
+        let t = Decimal::from(BudgetVarianceAnalyzer::SIGNIFICANT_VARIANCE_PCT);
+        assert_eq!(
+            BudgetVarianceAnalyzer::classify_severity(t),
+            VarianceSeverity::Significant
+        );
+        assert_eq!(
+            BudgetVarianceAnalyzer::classify_severity(t - Decimal::from(1)),
+            VarianceSeverity::Moderate
+        );
+        assert_eq!(
+            BudgetVarianceAnalyzer::classify_severity(-t),
+            VarianceSeverity::Significant
+        );
+        for item in BudgetVarianceAnalyzer::identify_significant_variances("2026-01") {
+            assert!(
+                item.variance_percentage.abs() >= t,
+                "{} 差异率 {} 低于阈值却进了重大差异清单",
+                item.account_code,
+                item.variance_percentage
+            );
+        }
     }
 }

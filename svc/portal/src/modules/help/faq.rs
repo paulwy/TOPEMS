@@ -48,7 +48,7 @@ pub struct FaqListResponse {
     pub page_size: i64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct CreateFaqRequest {
     pub question: String,
     pub answer: String,
@@ -56,7 +56,7 @@ pub struct CreateFaqRequest {
     pub sort_order: Option<i32>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct UpdateFaqRequest {
     pub question: Option<String>,
     pub answer: Option<String>,
@@ -227,6 +227,7 @@ pub async fn get_faq(
     post,
     security(("BearerAuth" = ["portal:faq:write"])),
     path = "/help/faqs",
+    request_body = CreateFaqRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -303,6 +304,7 @@ pub async fn create_faq(
     put,
     security(("BearerAuth" = ["portal:faq:write"])),
     path = "/help/faqs/{id}",
+    request_body = UpdateFaqRequest,
     params(
         ("id" = String, Path, description = "id")
     ),

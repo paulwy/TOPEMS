@@ -572,7 +572,7 @@ function runR12SevenInOne() {
   }
   (function () {
     try {
-      const res = spawnSync(process.execPath, ['scripts/ci/verify-glossary.cjs'], {
+      const res = spawnSync(process.execPath, ['scripts/ci/verify-glossary.cjs', '--strict'], {
         cwd: PROJECT_ROOT,
         encoding: 'utf8',
         timeout: 60_000,
@@ -926,6 +926,20 @@ function runQualityCheck(opts) {
     }
   }
   const sevenInOne = runR12SevenInOne();
+  // 质量审计自身的 ①–⑨ 判定必须并进汇总：⑧ 裸表头词等项已判红时，
+  // 汇总段若只跑 Z1–Z3（且 glossary 非 strict）会照写 PASS，与相邻输出自相矛盾
+  // ——2026-12-30 #2565 的 CI 日志就是这个形态（⑧ ❌ 超出基线，同时 7-in-1 ✅ PASS）。
+  (function () {
+    const ok = !strictFail;
+    if (!ok) sevenInOne.failures++;
+    sevenInOne.report.push({
+      title: 'R12-Z4 · 质量审计 ①–⑨ strict',
+      ok,
+      code: ok ? 0 : 1,
+      tail: ok ? '①–⑨ 全 0' : '见上方 ①–⑨ 分项（存在超出基线项）',
+    });
+    sevenInOne.allOk = sevenInOne.failures === 0;
+  })();
   return {
     dirErrors,
     summary,

@@ -48,6 +48,19 @@ fn _detailed_health() {}
     tags(
         (name = "pdm", description = "产品数据管理"),
     ),
+    components(schemas(
+        bom::CreateBomVersionRequest,
+        bom::UpdateBomVersionRequest,
+        bom::CreateBomItemRequest,
+        bom::UpdateBomItemRequest,
+        bom::BatchCreateBomItemsRequest,
+        bom::CompareBomVersionsRequest,
+        document::DocumentSearchRequest,
+        document::UpdateDocumentStatusRequest,
+        drawings::CreateDrawingRequest,
+        drawings::UpdateDrawingRequest,
+        settings::UpdateSettingsRequest,
+    )),
     paths(
         // === main.rs 中的 bin-only handler（占位函数） ===
         // === pdm_plugin（公共路由） ===

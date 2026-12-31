@@ -9,7 +9,6 @@ vi.mock('@/api/qms', () => ({
   qmsApi: {
     listAuditPlans: vi.fn(),
     createAuditPlan: vi.fn(),
-    getStatistics: vi.fn(),
   },
 }));
 
@@ -26,6 +25,5 @@ describe('QmsAuditManagementPage', () => {
   it('should have audit API methods defined', () => {
     expect(qmsApi.listAuditPlans).toBeDefined();
     expect(qmsApi.createAuditPlan).toBeDefined();
-    expect(qmsApi.getStatistics).toBeDefined();
   });
 });

@@ -201,8 +201,10 @@ pub async fn list_sessions_handler(
 
     let service = ReconciliationService::new(state.db.clone());
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let page = params.page.unwrap_or(1);
-    let page_size = params.page_size.unwrap_or(20);
+    // `page=0` 会让 service 拼出 `OFFSET -20`，Postgres 直接报错 500；
+    // `page_size` 无上限则一次拉全表。与 loans / sales_invoice 等模块口径对齐。
+    let page = params.page.unwrap_or(1).max(1);
+    let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
 
     match service
         .list_sessions(
@@ -373,18 +375,34 @@ pub async fn get_items_handler(
     let service = ReconciliationService::new(state.db.clone());
     let tenant_id = get_tenant_id_from_claims(&claims);
 
-    let source_type = params.source_type.as_ref().and_then(|s| match s.as_str() {
-        "bank" => Some(ItemSource::Bank),
-        "erp" => Some(ItemSource::Erp),
-        _ => None,
-    });
-    let match_status = params.match_status.as_ref().and_then(|s| match s.as_str() {
-        "unmatched" => Some(MatchStatus::Unmatched),
-        "matched" => Some(MatchStatus::Matched),
-        "diff" => Some(MatchStatus::Diff),
-        "manual" => Some(MatchStatus::Manual),
-        _ => None,
-    });
+    let source_type = match parse_query_enum(
+        params.source_type.as_deref(),
+        "source_type",
+        &["bank", "erp"],
+        |s| match s {
+            "bank" => Some(ItemSource::Bank),
+            "erp" => Some(ItemSource::Erp),
+            _ => None,
+        },
+    ) {
+        Ok(v) => v,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+    let match_status = match parse_query_enum(
+        params.match_status.as_deref(),
+        "match_status",
+        &["unmatched", "matched", "diff", "manual"],
+        |s| match s {
+            "unmatched" => Some(MatchStatus::Unmatched),
+            "matched" => Some(MatchStatus::Matched),
+            "diff" => Some(MatchStatus::Diff),
+            "manual" => Some(MatchStatus::Manual),
+            _ => None,
+        },
+    ) {
+        Ok(v) => v,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
 
     match service
         .get_items(tenant_id, session_id, source_type, match_status, txn)
@@ -469,6 +487,31 @@ pub async fn update_diff_handler(
     {
         Ok(item) => ApiResponse::success(item, "差异标记成功"),
         Err(e) => crate::shared::err_resp(e),
+    }
+}
+
+/// 查询参数里的枚举取值：未传或空白视为「不过滤」；传了但不在允许集合内 → 422。
+///
+/// 原先 handler 用 `match ... { "bank" => Some(..), _ => None }`，非法值会静默变成
+/// 「不过滤」，前端传错枚举（`source_type=bankk`）时拿到全量数据却以为已筛选。
+fn parse_query_enum<T, F>(
+    raw: Option<&str>,
+    field: &str,
+    allowed: &[&str],
+    map: F,
+) -> Result<Option<T>, (u16, String)>
+where
+    F: Fn(&str) -> Option<T>,
+{
+    let Some(raw) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(None);
+    };
+    match map(raw) {
+        Some(v) => Ok(Some(v)),
+        None => Err((
+            422,
+            format!("{field} 取值无效：{raw}，可选 {}", allowed.join(" / ")),
+        )),
     }
 }
 
@@ -704,15 +747,31 @@ pub async fn get_aging_handler(
     let service = ReconciliationService::new(state.db.clone());
     let tenant_id = get_tenant_id_from_claims(&claims);
 
-    let as_of_date = match params.as_of_date {
-        Some(s) => s
-            .parse::<chrono::NaiveDate>()
-            .unwrap_or_else(|_| chrono::Utc::now().date_naive()),
-        None => chrono::Utc::now().date_naive(),
+    // 解析失败不能静默回退「今天」：会按另一个基准日算出一套账龄数字，还带着用户
+    // 指定的 as_of_date 标签返回，看上去完全正常。
+    let as_of_date = match params.as_of_date.as_deref().map(str::trim) {
+        Some(s) if !s.is_empty() => match s.parse::<chrono::NaiveDate>() {
+            Ok(v) => v,
+            Err(_) => {
+                return ApiResponse::error(
+                    422,
+                    &format!("as_of_date 格式无效：{s}，应为 YYYY-MM-DD"),
+                )
+            }
+        },
+        _ => chrono::Utc::now().date_naive(),
     };
-    let direction = match params.direction.as_str() {
-        "receivable" | "payable" => params.direction.clone(),
-        _ => "payable".to_string(), // 默认应付
+    // 非法 direction 不能静默按「应付」算：查应收却拿到应付数字，且返回体里
+    // direction 字段回显的还是原值，无从发现。
+    let direction = match params.direction.trim() {
+        "receivable" => "receivable",
+        "payable" => "payable",
+        other => {
+            return ApiResponse::error(
+                422,
+                &format!("direction 取值无效：{other}，可选 receivable / payable"),
+            )
+        }
     };
 
     match service
