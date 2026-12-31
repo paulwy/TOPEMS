@@ -116,7 +116,7 @@ npx tsx scripts/generate-tokens.ts
 | 字体：`--type-xs..4xl`、`--font-ui/-brand`、`--leading-none/-tight`、`--tracking-tight/-wide/-wider` | 同上 |
 | 字族与字重：`--font-sans/-mono`、`--font-weight-light..extrabold`（六档 300–800） | `theme/generated-tokens.css`（由 `packages/tokens/src/tokens.ts` 生成，第 39 轮起字重唯一来源） |
 | 布局与层级：`--topbar-height`、`--siderail-width/-expanded-width`、`--z-modal-backdrop`、`--z-toast`、`--layout-*` | 同上 |
-| 色阶扩展：`--amber-50/100/200/300/800/900`、`--cyan-100/200/300/800/900`、`--bg-secondary`、`--border-hover`、`--glow-amber/-cyan*`、间距/圆角/动效/`--z-*` | `theme/redesign-tokens.css`（只有 redesign 页面用得到） |
+| 色阶扩展：`--amber-50/100/200/300/800/900`、`--cyan-100/200/300/800/900`、`--bg-secondary`、`--border-hover`、`--glow-amber/-cyan*`、间距/圆角/动效 | `theme/redesign-tokens.css`（只有 redesign 页面用得到） |
 
 门禁：`node scripts/check-css-vars.mjs --gate` 增加「定义层」检查 —— 变量若只由非入口 CSS 定义，
 则所有引用它的文件都必须 import 那份 CSS（`.module.css` 按同名组件 `.tsx/.ts` 认 owner），否则判红。
@@ -930,6 +930,61 @@ CSS Modules 里的 `-webkit-line-clamp` 因为「TS 配方喂不进去」只被�
 定义层错配 0；token-layers 14 ≤ 22；dev-only OK；i18n 7-in-1 + 命名空间 + 逐键 PASS；
 `gate-selftest-coverage` 76/76 + 85/85 + 24/24 + 7/7；eslint 0 error / 92 warning；tsc rc=0；
 vitest 4 分片全绿 + 新增 `lineClampLayer` **5 条**（含入口引入那条）。
+
+### z 层：`--z-*` 只许在两处定义（2026-12-31 定）
+
+z 层是上面「令牌分层」那条边界的最后一处违规：8 档 `--z-*` 一直重复声明在懒加载的
+`theme/redesign-tokens.css` 里，而消费它们的全是全局组件（`TopBar` / `SideRail` / `Tooltip` /
+`Modal` / `Toast` / `Drawer`）。
+
+| 档位 | 入口 `generated-tokens.css` | 懒加载 `redesign-tokens.css` | 后果 |
+| --- | --- | --- | --- |
+| `--z-base` / `--z-dropdown` / `--z-sticky` / `--z-fixed` | 0 / 100 / 200 / 300 | 同值 | 纯冗余，删掉零影响 |
+| `--z-popover` | 1600 | 400 | 无 CSS 消费点，但同名不同值 |
+| `--z-tooltip` | 1200 | 500 | 访问过 redesign 页面后从 1200 掉到 500 |
+| `--z-modal` | 1500 | 700 | **访问过 redesign 页面后掉到 700，`--z-toast`(800) 反而浮到弹窗之上** |
+| `--z-devtools` | — | 9000 | 与入口的 `--z-dev-tools-bar`(9998) 是两个名字，0 消费 |
+
+`redesign-tokens.css` 是 `import '@/theme/redesign-tokens.css'` 局部引入的，CSS 顺序由 import 图决定，
+它注入得比 `index.css` 晚 —— 于是**同一个元素的层级随「有没有访问过 redesign 页面」变化**。这与第 33 轮
+在这个文件里删掉 `80ms / 400ms` 两档时长是同一个病（那时是「时长随路由变」）。
+
+处置：8 档整体删除，`redesign-tokens.css` 第 6 节改成一段说明（保留原因、指向守卫）。z 层只有两处：
+
+- `theme/generated-tokens.css` —— 31 档，由 `designTokens.zIndex` 生成，不手改
+- `theme/semantic-surfaces.css` —— `--z-modal-backdrop` 600 / `--z-toast` 800
+
+顺带把 `Modal.tsx` 的兜底值从 `var(--z-modal, 700)` 改成 `var(--z-modal, 1500)`：兜底值必须等于真实值，
+否则读代码的人会以为弹窗（700）比 toast（800）低。交互测试 `verify-f22-f30` 的断言与提示文案同步改。
+
+**新门禁 `z-layer-definition-outside-entry`**：`--z-*` 出现在这两个文件之外即判红，**不看值**。与
+`check-token-layers` 分工不同 —— 后者只统计同名不同值的冲突总数（基线 22、允许存量；删掉这 3 对后
+从 14 降到 11），前者守住「新增一处也不行」。
+
+**这条判据第一版是错的，值得记**：初版直接复用主扫描的 `files`，而 `ignoredPathParts` 把
+`/theme/redesign-tokens.css`、`/theme/generated-tokens`、`/theme/semantic-surfaces.css`、
+`/theme/redesign-global.css` 全排除了（它们是 token 定义源，对「硬编码色/字号」那套规则确实不该扫）。
+于是注入自证的第 2 组（把 8 档恢复回去）**跑出来是绿的** —— 判据对真正的病灶永久失效，`--gate` 还显示
+「0 偏差」的假绿。改成函数内独立遍历 `apps/web/src/**/*.css`（只跳 `node_modules` / `dist` / `build` /
+`coverage` / `test-results`）后，同一组注入判红 3 条。
+
+**注入自证（三组）**：
+
+| 注入 | 实测 |
+| --- | --- |
+| 往 `TopBar.module.css` 追加 `:root { --z-modal: 700; }` | 判红 1 条 |
+| 把 `redesign-tokens.css` 的 3 档恢复（`--z-base` / `--z-popover` / `--z-modal`） | 判红 3 条 —— **修独立遍历前这组是绿的** |
+| 只在 CSS 块注释里写 `--z-modal: 700;` | 放过（剥块注释后不命中） |
+
+验证：`check-design-tokens --gate` 偏差 0（2804 文件）· `--selftest` PASS（新增 4 个 fixture：非入口判红、
+块注释放过、两个入口文件放行）；token-layers **14 → 11**；css-vars 死引用 0 / 定义层错配 0；dev-only OK；
+i18n 7-in-1 + 命名空间 + 逐键 PASS；`gate-selftest-coverage` 76/76 + 86/86 + 24/24 + 7/7；
+eslint 0 error / 92 warning（与基线同数）；tsc rc=0；vitest 4 分片全绿。
+
+**留作后续（属观感，需单独轮次）**：全站两套阶梯并存 —— 自建的 `--z-*`（`components/ui/*`，100…10000）
+与 MUI 的 `designTokens.zIndex`（1000…1800）。修完本轮后 `--z-toast`(800) < `--z-modal`(1500)、
+`--z-tooltip`(1200) < `--z-modal`(1500)，即**toast 与 tooltip 都落在弹窗之下**；按 MUI 阶梯它们本该在
+弹窗之上。对齐会改动实际层序，需逐屏过真实页面。
 
 ### 无单位属性不带 px（迁移产物的单位错）
 

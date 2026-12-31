@@ -50,7 +50,16 @@ function createCrudApi<T>(endpoint: string): CrudOperations<T> {
  */
 export type EmployeeApi = CrudOperations<Employee> & {
   stats: () => Promise<ApiResponse<EmployeeStats>>;
+  /** 职级档位选项（字典 employee_grade：平台预置 ∪ 本租户覆盖） */
+  gradeOptions: () => Promise<ApiResponse<EmployeeGradeOption[]>>;
 };
+
+/** 职级档位选项（后端 GET /hrm/employees/grade-options） */
+export interface EmployeeGradeOption {
+  code: string;
+  name: string;
+  sort_order: number;
+}
 
 export const employeeApi: EmployeeApi = {
   /**
@@ -68,6 +77,14 @@ export const employeeApi: EmployeeApi = {
    */
   stats: (): Promise<ApiResponse<EmployeeStats>> => {
     return apiClient.hrm.get('/employees/stats');
+  },
+
+  /**
+   * 职级档位选项：字典 `employee_grade`（平台预置 + 本租户覆盖）。
+   * 与后端员工建档/编辑的档位校验同源，字典增补档位后前端自动跟随。
+   */
+  gradeOptions: (): Promise<ApiResponse<EmployeeGradeOption[]>> => {
+    return apiClient.hrm.get('/employees/grade-options');
   },
 
   /**

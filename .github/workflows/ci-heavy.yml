@@ -146,7 +146,10 @@ on:
   pull_request:
     branches: [main, develop]
   schedule:
-    - cron: '0 2 * * *'
+    # [2026-12-31 夜间错峰] 原 `0 2 * * *`（10:00 CST）在白天高峰排 6–7 小时才起跑，
+    # 7 天里 6 条 schedule run 起跑后被整轮 cancelled（17–19 个 job 白跑，Rust Coverage
+    # 也在里面）。挪到 20:30 UTC（04:30 CST）低谷，与 ci.yml 的 21:00 UTC 错开 30 分钟。
+    - cron: '30 20 * * *'
   workflow_dispatch:
 
 # 与 ci.yml 相反：长跑不取消，只排队跑最新。
@@ -1744,7 +1747,22 @@ jobs:
     # 2026-12-27：`ci` → `gate_scripts`。本作业唯一消费的 scripts/ci 输入是 init-test-db.sh
     # 与同类门禁脚本，这两类都在 gate_scripts 里；辅助脚本改动不再排这条 60 分钟作业。
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.gate_scripts == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
-    runs-on: [self-hosted, Linux, X64, topems-ci, lane-1]
+    # [2026-12-31] lane-1 → db。lane-1 是 4 条 lane、**全部在 ws09 一台宿主**，
+    # 而本作业是 heavy-verdict 唯一钉 lane-1 的 PR 侧消费者 —— 于是它成了全仓合并的
+    # 串行点，并两次把整个仓库卡死：① 12-30 夜间 ws09 关机 ⇒ lane-1 0/4 ⇒ 本作业
+    # 排队 12h+ ⇒ heavy-verdict 永不产出 ⇒ 所有 PR 405「Heavy Verdict is expected」；
+    # ② 12-31 批量放行后 20 条 heavy run 各占一个 lane-1 槽，排队一天以上才轮到。
+    #
+    # 钉 lane-1 的原始理由是「要 docker service 容器（pgvector 镜像）」，现在这条前提
+    # 已经消失：本作业 2026-12-31 起改用**宿主 PG18**（每 run 独立库，与 db-tests 同口径），
+    # 只需要宿主带 vector + postgres:postgres@5432 —— 这正是 `db` 池的既有能力
+    # （db-tests 在 ws03-06 / ws04-06 上实跑成功即为证据）。改到 `db` 后：
+    #   · 槽位 4 → 8，且跨 ws03 + ws04 **两台**宿主，单机夜停不再等于全仓停摆；
+    #   · `heavy-verdict` 的 needs 里不再有 lane-1 作业，PR 侧 lane-1 事实上退出合并路径；
+    #   · 与 db-tests 同池会争槽，但 db-tests 只在 rust||migration 触发，本作业
+    #     rust||gate_scripts，交集有限，且 8 槽本来就是给「连库重建」这类作业准备的。
+    # `runner-inventory.json` 无需改动（`db` 池本就存在，只是多一个消费者）。
+    runs-on: [self-hosted, Linux, X64, topems-ci, db]
     timeout-minutes: 60
     # [2026-12-31] 迁离 docker service 容器（原 pgvector/pgvector:pg18）：宿主 PG18
     # 本身带 vector（8/8 台实测 pg_available_extensions 含 vector），无需容器。
