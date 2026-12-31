@@ -647,6 +647,17 @@ Caused by: Text file busy (os error 26)
 2. **真 rust PR 若仍撞 60 分钟，先看 CPUQuota 再谈预算**：抬 `CPUQuotaPerSecUSec` 是「给多少算力」，改 `timeout-minutes` 是「允许慢多久」，前者才是根因。这一步属于 runner 变更，需 owner 明确指令后按 lane 角色分配（heavy lane 抬到 10–12 核、普通 lane 3–4 核）再做。
 
 
+**坑 F｜server 没人认领：谁先起谁当服务端，全机算力记在它那条 lane 的配额里。** 2026-12-31→2026-01-01 实测，症状被报成「WS09 上有四个 worker 进程长时间挂起但未消耗算力」。
+
+- 现场（2027-01-01 04:2x，`nproc=20`）：六条 lane 上有 25 个 `sccache.real` 客户端在等，但整机只有 4 个 `rustc`，**全部挂在 `topems-ws09-04.service` 的 cgroup 里**；20 秒窗口里 `ws09-04` 走掉 80.1 秒 CPU（=4.00 核，正好顶满 `CPUQuota=400%`），其余五条各 0.004–0.005 核（等于空转）。也就是说这台 20 核机器当时只向编译交付约 4 核，同期 GitHub 侧堆积 52 条排队、最久 220 分钟。
+- 归属来源：`127.0.0.1:4226` 的监听者 `pid 3057614` 在 `ws09-04` 的 cgroup，已存活 25 分钟；`02:15` 起的三条 `cargo test`、`cargo clippy`、`cargo test --doc` 都在等它取缓存。客户端内核栈清一色 `wait_woken → sk_wait_data → tcp_recvmsg → __sys_recvfrom`，等待 p50 118 秒、最长 174 秒；而 `runuser -u tykj -- sccache --show-stats` 只要 30 毫秒返回 —— **服务端没死，只是被配额掐得处理不过来**。
+- 根因在 guard 的判据：`ensure_server()` 原先只判「4226 有没有人听」，端口在听就 `return 0`。于是**任何一条 lane 的 job 抢先自举出来的 server 都会让 guard 永久不再接管**。对照 WS04（同一份脚本、同一 sha）——开机时 guard 先起、当时没有 job，server 常驻 `sccache-guard.service` 已连续 38 小时，四条 lane 各有 1–2 个 `rustc` 分散跑。**同一份代码两种结果，差别只在「谁先起」这一瞬间。**
+- 修法（本 PR）：① `ensure_server()` 端口在听时读 `/proc/<pid>/cgroup`，不在 `sccache-guard.service` 下就终止并改由本单元持有（`KillMode=process` 保证 oneshot 退出后 server 仍存活，这条 2026-12-29 就已修好）；② 接管限频 2 分钟一次，防「杀→某条 lane 又抢→再杀」的抖动（每次换任都清零缓存统计、打断在编编译）；③ 归位判据补第 6 条 `SCCACHE_ERROR_LOG`，把 server 错误日志钉到 `/var/log/sccache/server.log`（该宿主此前既无 `SCCACHE_ERROR_LOG`、`/var/log/sccache*` 又停在 12-25，换任原因彻底丢失）；④ `sccache-guard.service` 加 `CPUQuota=1600%`——脱离 lane 配额后 server 需要自己的上限，否则单条 lane 的 fan-out 能吃满 20 核、把 runner 自身调度挤掉。
+- **不动的部分**：`6×400%` 对 20 核是 120% 超订，实测各路「被限流周期占比」25%–65%（18 小时累计），说明每条 lane 是频繁撞自己那 4 核天花板，配额本身并不宽裕 —— 现在收配额只会把「20 核只用 4 核」变成更少。按 2026-12-29 拍板（扩容要基于实测排队与负载），等 ①②④ 落地、`server_throttled≈0` 之后再按实测决定，不在本项里动任何 `CPUQuota`。
+- 观测配套：巡检新增 `SDC`（监听 pid/归属 cgroup/存活时长）、`THRW`（每 lane `Δnr_throttled`/`Δthrottled_usec`）、`QDUPA`（CPUQuota 双份定义体检）；并且**等待型告警前先排除「server 在别处代执行」**——这类 lane 是真在编译，不是卡在网络/DB/锁。判据口诀：某条 lane 常驻贴配额 + 其余 lane 恒 0.00 核 = 查 server 归属，不要按「重启 runner」处理。
+- 仍未取到：server 为何约每 19 分钟换一任。已排除 OOM（`memory.events` 全 0）、runner 重启（六条 lane `NRestarts=0`）；本 PR 上线后才第一次有错误日志可查，属「有了证据再定」的未决项。
+
+
 ## 九、验收
 
 - 同一宿主并发 2 个以上 pg service job，连续 3 轮无 `port is already allocated`；

@@ -32,6 +32,12 @@ CACHE_DIR="${SCCACHE_GUARD_DIR:-/opt/gh/sccache}"
 # 上限是口径：改它必须同 PR 回填 systemd-manifest.tsv 的期望 sha，否则 timer 会
 # 每分钟把 8 台的壳重写一遍、drift 全红（12-27 清单纪律）。
 CACHE_SIZE="${SCCACHE_GUARD_SIZE:-80G}"
+# server 错误日志（2026-01-01 新增）。起因：WS09 的 server 约每 19 分钟换一任
+# （03:11:27→03:30:42），但该宿主既没有 SCCACHE_ERROR_LOG、/var/log/sccache* 也停在旧日期，
+# journal 里只有 guard 每分钟的 Starting/Finished —— 退出原因至今取不到（已排除 OOM 与
+# runner 重启）。没有这份日志，「为什么要接管」和「server 会不会一直换任」都只能靠猜。
+ERR_LOG_DIR="${SCCACHE_GUARD_LOG_DIR:-/var/log/sccache}"
+ERR_LOG="$ERR_LOG_DIR/server.log"
 
 mkdir -p "$CACHE_DIR"
 
@@ -60,6 +66,11 @@ mk_wrapper() { # $1=wrapper 路径  $2=真实二进制路径
     '# shut down unexpectedly」并退化为本地编译（12-28 全池冷编的残留形态）。' \
     '# 0 = 永不因空闲退出；停 server 仍然只由人来做（与 --stop-server 口径一致）。' \
     'export SCCACHE_IDLE_TIMEOUT=0' \
+    '# 2026-01-01 加：把 server 的错误日志钉到宿主机可读位置（不是 job 的 _diag）。' \
+    '# 没有它就只能看到「server looks like it shut down unexpectedly」，看不到为什么；' \
+    '# 2026-12-31 WS09 的换任原因（约每 19 分钟一次）就是这样丢掉的。只钉路径、不动' \
+    '# SCCACHE_LOG 级别，避免给每个编译的 stderr 加噪。' \
+    "export SCCACHE_ERROR_LOG=$ERR_LOG" \
     '# 共用 server 不允许被单个 job 停掉（会连带打断同宿主其它 lane 的在编任务）' \
     'for a in "$@"; do [ "$a" = "--stop-server" ] && exit 0; done' \
     '# topems-no-jobserver' \
@@ -98,6 +109,9 @@ is_wrapped() { # $1=wrapper 路径
   # 2026-12-29 加：空闲不退出也进「已归位」口径。缺这条的话存量壳永远满足前几条，
   # timer 每分钟跑也不会把 idle 退出修掉（判据不升级等于没改，同 12-27/12-28 两次）。
   grep -q 'SCCACHE_IDLE_TIMEOUT=0' "$1" 2>/dev/null || return 1
+  # 2026-01-01 加：server 错误日志路径也进判据。同样道理 —— 不加这条，8 台的存量壳
+  # 永远满足前几条，timer 每分钟跑也不会把错误日志钉上，「server 为什么换任」继续无证可取。
+  grep -q 'SCCACHE_ERROR_LOG=' "$1" 2>/dev/null || return 1
   return 0
 }
 
@@ -107,16 +121,79 @@ is_wrapped() { # $1=wrapper 路径
 #    rustc 报 `failed to build archive ...: memory map must have a non-zero length`
 #    （ws03-07 的 OpenAPI Gate 就是这样红的）。停共用 server 只能由人来做，但「没人起」
 #    必须由这里兜住：每秒一次的 timer 已经是天然的重启探针，不需要额外 unit。
+# 监听者识别（2026-01-01 新增）：4226 上只有一个监听者，光判「端口在听」不够，
+# 必须读 /proc/<pid>/cgroup 才知道它归谁。
+sccache_listener_pid() { ss -ltnp 2>/dev/null | grep -F ':4226' | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2; }
+sccache_listener_cg()  { sed 's#^0::##' "/proc/$1/cgroup" 2>/dev/null | head -1; }
+
+ensure_errlog_dir() {   # server 以 tykj 跑，日志目录必须 tykj 可写
+  [ -d "$ERR_LOG_DIR" ] || mkdir -p "$ERR_LOG_DIR" 2>/dev/null
+  [ -d "$ERR_LOG_DIR" ] || return 0
+  if [ "$(stat -c '%U' "$ERR_LOG_DIR" 2>/dev/null)" != "$RUNNER_USER" ]; then
+    chown "$RUNNER_USER:" "$ERR_LOG_DIR" 2>/dev/null
+  fi
+  return 0
+}
+
 ensure_server() {
   # 只允许 root 侧的 timer 做拉起：server 必须属于 tykj（wrapper 也拦了 root，见上）
   [ "$(id -u)" = "0" ] || return 0
-  ss -ltn 2>/dev/null | grep -q ':4226' && return 0
   RUNNER_USER="${SCCACHE_GUARD_USER:-tykj}"
   id "$RUNNER_USER" >/dev/null 2>&1 || return 0
-  if runuser -u "$RUNNER_USER" -- env SCCACHE_DIR="$CACHE_DIR" SCCACHE_CACHE_SIZE="$CACHE_SIZE" SCCACHE_IDLE_TIMEOUT=0        /usr/local/bin/sccache --start-server >/dev/null 2>&1; then
+  ensure_errlog_dir
+
+  # 归属断言（2026-01-01 新增，本函数此前只判「4226 有没有人听」）
+  # ─────────────────────────────────────────────────────────────
+  # 一台宿主只有一个 server，它代执行全机所有 lane 的编译 —— 所以它落在谁的 cgroup 里，
+  # 这些算力就记在谁的 CPUQuota 里。原先端口在听就 return 0，于是任何一条 lane 的 job
+  # 抢先自举出来的 server 都会让 guard 永久不再接管。2026-12-31 WS09 实测：server 落在
+  # topems-ws09-04.service，该 lane 常驻撞满 400%（throttled_usec 累计 889s）、其余五条
+  # 恒 0.00 核、25 个 sccache 客户端全阻塞在 tcp_recvmsg —— 现场看起来就是「worker 挂起、
+  # 不消耗算力」。同一份脚本在 WS04 上一直是正确拓扑（开机时 guard 先起），server 已连续
+  # 由 sccache-guard.service 持有 38 小时，说明「本单元持有」这条路是通的。
+  _lp=$(sccache_listener_pid)
+  if [ -n "$_lp" ]; then
+    _lcg=$(sccache_listener_cg "$_lp")
+    if [ -z "$_lcg" ]; then
+      # 读不到归属就别动手：盲杀一个来源不明的 server 比寄生更危险
+      logger -t sccache-guard "4226 有监听（pid ${_lp}）但读不到 /proc/${_lp}/cgroup，跳过接管"
+      return 0
+    fi
+    case "$_lcg" in
+      */sccache-guard.service*) return 0 ;;   # 已由本单元持有：正常，不碰
+    esac
+    # 非本单元持有 → 接管。限频 2 分钟一次：杀完端口一空，紧接着的 job 仍可能先抢到
+    # （客户端连不上会自己 fork 一个 server），如果不限频就变成每分钟一次「杀-抢-杀」，
+    # 每次换任都会清零缓存统计、打断在编编译，比寄生更糟。
+    _stamp=/run/sccache-guard.takeover
+    _now=$(date +%s)
+    _last=$(cat "$_stamp" 2>/dev/null || echo 0)
+    if [ $(( _now - ${_last:-0} )) -lt 120 ]; then
+      logger -t sccache-guard "server 仍由 ${_lcg:-未知cgroup} 持有（pid ${_lp}），2 分钟内已接管过一次，本轮跳过"
+      return 0
+    fi
+    _nr=$(pgrep -xc rustc 2>/dev/null); _nr=${_nr:-0}
+    kill -TERM "$_lp" 2>/dev/null
+    _i=0
+    while [ "$_i" -lt 50 ]; do
+      [ -z "$(sccache_listener_pid)" ] && break
+      sleep 0.1; _i=$((_i + 1))
+    done
+    _lp2=$(sccache_listener_pid)
+    if [ -n "$_lp2" ]; then
+      kill -9 "$_lp2" 2>/dev/null
+      sleep 0.5
+    fi
+    date +%s > "$_stamp" 2>/dev/null
+    logger -t sccache-guard "接管 sccache server：原归属 ${_lcg:-未知cgroup}（pid ${_lp}），当时在跑 rustc ${_nr} 个；改由 sccache-guard.service 持有（在飞编译退化为本地编译，正确性不受影响）"
+    # 端口已释放，落到下面按既有路径拉起
+  fi
+
+  if runuser -u "$RUNNER_USER" -- env SCCACHE_DIR="$CACHE_DIR" SCCACHE_CACHE_SIZE="$CACHE_SIZE" SCCACHE_IDLE_TIMEOUT=0 SCCACHE_ERROR_LOG="$ERR_LOG" /usr/local/bin/sccache --start-server >/dev/null 2>&1; then
     sleep 1
-    if ss -ltn 2>/dev/null | grep -q ':4226'; then
-      logger -t sccache-guard "server 不在（127.0.0.1:4226 无监听），已以 ${RUNNER_USER} 拉起 dir=${CACHE_DIR}"
+    _np=$(sccache_listener_pid)
+    if [ -n "$_np" ]; then
+      logger -t sccache-guard "server 不在（127.0.0.1:4226 无监听），已以 ${RUNNER_USER} 拉起 dir=${CACHE_DIR} pid=${_np} cgroup=$(sccache_listener_cg "$_np")"
     else
       logger -t sccache-guard "start-server 返回成功但 127.0.0.1:4226 仍无监听，需人工介入"
     fi
