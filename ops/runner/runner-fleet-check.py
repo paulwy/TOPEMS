@@ -53,8 +53,44 @@ HOST_FALLBACK = {
     "WS07": ["admin@192.168.130.9"],
     "WS08": ["admin@192.168.130.11"],
     "WS09": ["admin@192.168.130.3"],
-    "WS10": ["admin@192.168.130.4"],
+    "WS10": ["admin@192.168.130.16"],
 }
+
+
+# 130 段地址的唯一事实源（2026-12-30 #2593 起）：/etc/topems/host-ip.tsv。
+# 130 段由 DHCP 分配、会漂：2026-12-31 实测 WS10 已由 .4 漂到 .16，写死地址会让巡检
+# 把它判成 UNREACH（假红），而主人在池里是 14 条 lane 全 online。表缺失/读不到时
+# 退回上面的常量，保证脚本在没有该文件的机器上仍能跑。
+HOST_IP_TSV = "/etc/topems/host-ip.tsv"
+
+
+def _load_host_map(path=HOST_IP_TSV):
+    """读 host-ip.tsv -> {宿主机名: 130 段地址}；文件不存在或无有效行时返回 {}。"""
+    m = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                if not line.strip() or line.lstrip().startswith("#"):
+                    continue
+                cols = line.rstrip("\n").split("\t")
+                if len(cols) < 2:
+                    continue
+                host, ip = cols[0].strip(), cols[1].strip()
+                if host.startswith("WS") and ip.count(".") == 3:
+                    m[host] = ip
+    except OSError:
+        pass
+    return m
+
+
+_IPMAP = _load_host_map()
+if _IPMAP:
+    HOST_FALLBACK = dict(HOST_FALLBACK)
+    for _h in list(HOST_FALLBACK):
+        if _h in _IPMAP:
+            HOST_FALLBACK[_h] = ["admin@" + _IPMAP[_h]]
+
+
 # WS01/WS06/WS08/WS09 的裸 wsl.exe 在它们的默认 shell 里不可用，统一走 pspw 通道
 # （wsl.exe 全路径 + stdin）。通道内是「公钥优先、口令回落」：2026-12-29 起这四台授权面
 # 都含 ws-pool，常态走公钥，只有钥匙失效才 sshpass。WS03/WS07 走 wsl 通道。
@@ -153,7 +189,89 @@ SCCACHE_HIT_MIN = 95.0
 # 2026-12-29 owner 拍板（已知接受项）：WS07 维持 80G、不升 120G —— 该台 sccache 目录
 # 未触顶、根盘 251G 仅余 49G，升值会挤爆根盘且收益低。故该台命中率 <95% 只记账、不判异常，
 # 也不在告警里重复提议升值（此前文案一直在提“应扩该台上限”，与拍板冲突）。
-SCCACHE_HIT_ACCEPTED = {"WS07": "owner 2026-12-29 拍板：维持 80G 上限，命中率偏低按已知接受项记录"}
+SCCACHE_HIT_ACCEPTED = {
+    "WS07": "owner 2026-12-29 拍板：维持 80G 上限，命中率偏低按已知接受项记录",
+    "WS10": "owner 2026-12-31 判定：已按拍板升到 120G（实测仅占 29%、未触淘汰线），"
+            "命中率偏低属键差异而非容量，不再提议扩上限",
+}
+
+# 2026-12-31 口径修正：命中率 <95% 本身不等于「应扩上限」。WS10 已 80G->120G，缓存实际只占
+# 35G/120G（29%），缺口全在 Rust（C/C++、Assembler 均 100%），属工作负载/并发结构
+# （单机 14 台 runner 共享一个 cache，同批 job 同时编译会并发竞速 miss），扩容无收益。
+# 故只有「命中率 <95% 且 缓存占用 >= SCCACHE_HIT_EXPAND_MIN_PCT」才判扩容，否则按观察项记账。
+SCCACHE_HIT_EXPAND_MIN_PCT = 90.0
+
+# 2026-12-31 修法 C（owner 拍板）：状态文件从粘滞的 /var/tmp 挪到 /var/lib/topems。
+# 原因：/var/tmp 是 1777 世界可写+粘滞目录，内核 fs.protected_regular=2 会拒绝
+# 「非属主 + O_CREAT|O_TRUNC」打开已有文件（Python 的 open(...,"w") 恰是这两个 flag），
+# 且 mode 2 连 root 也拦 —— 于是文件属主是谁，另一端就永远写不进去：
+# 实测 root 用 os.open(..., O_WRONLY) 能开、用 "w" 必 EACCES；属主是 tykj 时巡检（root）每轮必败，
+# 连续 3 轮判据因此静默失效（连续计数冻结、窗口基线不再推进）。
+# /var/lib/topems 是 root:root 0755 非粘滞目录，不受该开关约束
+# （参照 systemd-drift.state 长期可写）。
+SCCACHE_HIT_STATE = "/var/lib/topems/fleet-sccache-hit.json"
+SCCACHE_HIT_STATE_LEGACY = "/var/tmp/.fleet-sccache-hit.json"
+# 基线陈旧阈值：超过该小时数未回写，说明中间有写失败/采集断档，本轮按「窗口首轮」重建，
+# 否则会把断档期间累积的窗口 Δ 当成一轮（修法 C 第三项）。
+SCCACHE_HIT_STATE_STALE_H = 2
+
+# 2026-12-31 owner 拍板（事项②）：WSL 数据盘 ext4.vhdx 观测项。
+# 背景：WS10 单盘 743.9G，ext4 虚拟盘 1007G > 物理盘 744G，且 vhdx 只增不减。
+# 2026-12-31 实测：diskpart compact（停机 5m42s）341.42->340.76G 仅 +0.67G；
+# --set-sparse true + fstrim（/: 693.5GiB trimmed）后 GAIN=0，fsutil sparse queryrange
+# 只在尾部出现 <1G 空洞（已分配 ≈ 逻辑大小 340G）。故「文件大小 - df Used」不能当回收量，
+# vhdx 体积本身也不作判据，只记趋势；容量判定仍归 MP|（/mnt/c 85% 点名、90% 异常）。
+# 本项新增：vhdx 体积与 sparse 标志、24h 增长外推、以及 92% 处的「计划内重建」触发口径。
+VHDX_PCT_REBUILD = 92.0    # C: 已用 >= 92%（WS10 ≈ 可用 < 60G）-> 排计划内重建
+VHDX_GROW_NOTE_GB = 10.0   # vhdx 24h 外推增长 >= 10G -> note
+VHDX_STATE = "/var/lib/topems/fleet-vhdx.json"
+VHDX_BASE_MIN_H = 5.0      # 基线最短间隔：不足 5h 不外推（换算成日速率误差过大）
+VHDX_SHRINK_TOL_G = 0.1    # 缩小判定容差：低于基线 0.1G 以上才算 compact/重建
+
+
+def _write_hit_state(path, obj):
+    """原子写 sccache 命中率状态文件（2026-12-31 修法 C）。
+
+    不再用 open(path, "w") 直接覆写：O_CREAT|O_TRUNC 在粘滞目录上会被 fs.protected_regular
+    拒；改为「同目录新建临时文件（新建不受该规则限制）+ os.replace」原子替换，顺带避免半截 JSON。
+    落权 0664 root:tykj，这样即便将来巡检改成以 tykj 身份跑，也不会再因属主互斥写不进去。
+    """
+    import tempfile
+    _d = os.path.dirname(path) or "/var/lib/topems"
+    try:
+        os.makedirs(_d, exist_ok=True)
+    except OSError:
+        pass
+    _fd, _tmp = tempfile.mkstemp(prefix=".fleet-sccache-hit.", suffix=".tmp", dir=_d)
+    try:
+        with os.fdopen(_fd, "w") as _fh:
+            json.dump(obj, _fh)
+            _fh.flush()
+            os.fsync(_fh.fileno())
+        os.chmod(_tmp, 0o664)
+        try:
+            if os.geteuid() == 0:
+                import grp
+                os.chown(_tmp, 0, grp.getgrnam("tykj").gr_gid)
+        except Exception:
+            pass
+        os.replace(_tmp, path)
+    except Exception:
+        try:
+            os.unlink(_tmp)
+        except OSError:
+            pass
+        raise
+
+
+# 2026-12-31 口径修正（130 段）：ReceivedDiscardedPackets 是 RX 缓冲/驱动侧丢包，与线缆劣化无关。
+# WS04 实测：248444 丢弃 / 191941285 单播收包 = 0.13%，错包 26 小时仅 4 个，
+# e1dexpress 24 小时零事件（无 Id27 断链、无 Id33 回落），全天呈「窗口突发」而非持续劣化。
+# 故判「链路劣化」只看链路层证据：错包增量，或连续两轮丢包到 RX 缓冲溢出级。
+NIC_ERR_BAD = 50.0       # 错包增量 >= 此值 -> 链路层证据，判异常
+NIC_ERR_NOTE = 1.0       # 错包微增量 -> note
+NIC_DISC_BAD = 5000.0    # 丢包增量连续两轮 >= 此值 -> RX 缓冲溢出级，判异常
+NIC_DISC_NOTE = 200.0    # 丢包增量 >= 此值 -> note（不判异常）
 
 CHECK = r"""
 for f in /etc/systemd/system/__PFX__*.service; do
@@ -219,7 +337,7 @@ echo "SCC|${_h}|${_g}|${_age}"
 # _sn 只用来判「server 在不在跑」，不是实例数：wrapper/客户端并发时会 >1，别拿它当 server 数。
 _sn=$(pgrep -c -u tykj sccache 2>/dev/null)
 _sn=${_sn:-0}
-_hr=-; _cs=-; _mx=-
+_hr=-; _cs=-; _mx=-; _ch=-; _cm=-
 if [ "${_sn:-0}" -gt 0 ]; then
   # 不靠 sudo secure_path：先以 tykj 身份解析绝对路径，解析不到才退回裸名
   _sb=$(sudo -n -u tykj -H bash -lc "command -v sccache" 2>/dev/null)
@@ -228,8 +346,12 @@ if [ "${_sn:-0}" -gt 0 ]; then
   _hr=$(echo "$_st" | awk '$1=="Cache" && $2=="hits" && $3=="rate" && $4 ~ /^[0-9]+(\.[0-9]+)?$/ {print $4; exit}')
   _cs=$(echo "$_st" | awk '$1=="Cache" && $2=="size" {print $3" "$4; exit}')
   _mx=$(echo "$_st" | awk '$1=="Max" && $2=="cache" && $3=="size" {print $4" "$5; exit}')
+  # 2026-12-31 新增：原始计数，用来算「窗口增量命中率」Δhits/(Δhits+Δmisses)。
+  # NF==3 是为了跳过 show-stats 里带括号的分语言子行（Cache hits (Rust) ... 是 4 列）。
+  _ch=$(echo "$_st" | awk '$1=="Cache" && $2=="hits" && NF==3 {print $3; exit}')
+  _cm=$(echo "$_st" | awk '$1=="Cache" && $2=="misses" && NF==3 {print $3; exit}')
 fi
-echo "SCH|${_sn}|${_hr}|${_cs}|${_mx}"
+echo "SCH|${_sn}|${_hr}|${_cs}|${_mx}|${_ch}|${_cm}"
 n=0
 for f in /home/tykj/actions-runner*/_diag/Worker_*.log; do
   [ -f "$f" ] || continue
@@ -428,6 +550,60 @@ def host_session(kind, target):
         return None
     return {"wslhost": int(m.group(1)), "sleepers": int(m.group(2)), "svc": int(m.group(3))}
 
+
+
+# WSL 数据盘探针（Windows 宿主侧，2026-12-31 新增）。
+# 路径不硬编码：WS10 是 C:\\WSL\\Ubuntu，其他台各不相同，统一从 Lxss 注册表按发行版
+# BasePath 拼 ext4.vhdx；稀疏标志用 FileAttributes.SparseFile 判，不解析本地化的 fsutil 文案。
+VHDX_PS = (
+    "$vol=Get-Volume -DriveLetter C -ErrorAction SilentlyContinue;"
+    "if($vol){$cf=$vol.SizeRemaining;$ct=$vol.Size}else{"
+    "$pd=Get-PSDrive C -ErrorAction SilentlyContinue;$cf=$pd.Free;$ct=$pd.Free+$pd.Used};"
+    "foreach($k in @(Get-ChildItem 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss'"
+    " -ErrorAction SilentlyContinue)){"
+    "$p=Get-ItemProperty $k.PSPath -ErrorAction SilentlyContinue;"
+    "if(-not $p.BasePath){continue};"
+    "$v=Join-Path $p.BasePath 'ext4.vhdx';"
+    "if(-not (Test-Path -LiteralPath $v)){continue};"
+    "$fi=Get-Item -LiteralPath $v;"
+    "$at=[System.IO.File]::GetAttributes($v);"
+    "$sp=0;if(($at -band [System.IO.FileAttributes]::SparseFile) -ne 0){$sp=1};"
+    "'VHDX '+$p.DistributionName+' len='+$fi.Length+' cfree='+$cf+' ctot='+$ct+' sparse='+$sp}"
+)
+VHDX_B64 = base64.b64encode(VHDX_PS.encode("utf-16-le")).decode()
+
+
+def host_vhdx(kind, target, distro):
+    """取宿主 Windows 侧 ext4.vhdx 逻辑大小 + C: 可用/总量 + 稀疏标志。
+
+    取不到返回 None（调用方写「未取到」，不判异常）。多发行版宿主按传入的 distro 选行。
+    """
+    tail = "powershell.exe -NoProfile -NonInteractive -EncodedCommand " + VHDX_B64
+    try:
+        if kind == "local":
+            _ps = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+            cmd = [_ps if os.path.exists(_ps) else "powershell.exe",
+                   "-NoProfile", "-NonInteractive", "-EncodedCommand", VHDX_B64]
+            r = subprocess.run(cmd, capture_output=True, timeout=45)
+        elif kind == "pspw":
+            r = _keyfirst_pw(tail, target, None, 45)
+        else:
+            cmd = ["ssh", "-i", SSH_KEY, "-o", "StrictHostKeyChecking=no", "-o", "BatchMode=yes",
+                   "-o", "ConnectTimeout=10", target, tail]
+            r = subprocess.run(cmd, capture_output=True, timeout=45)
+    except Exception:
+        return None
+    out = (r.stdout or b"").decode("utf-8", "replace") if isinstance(r.stdout, bytes) else (r.stdout or "")
+    got = []
+    for m in re.finditer(r"VHDX (\S+) len=(\d+) cfree=(\d+) ctot=(\d+) sparse=(\d)", out):
+        got.append({"distro": m.group(1), "len": int(m.group(2)), "cfree": int(m.group(3)),
+                    "ctot": int(m.group(4)), "sparse": m.group(5) == "1"})
+    if not got:
+        return None
+    for d in got:
+        if d["distro"] == distro:
+            return d
+    return got[0]
 
 
 def fix_local(kind, target, distro, unit_short):
@@ -645,22 +821,46 @@ def check_checkout(env):
            "GitHub 侧近 %d 分钟 checkout 失败 %d 个（%s）" % (CO_WINDOW_MIN, total, detail)
 
 
-COMPACT_LOCK_HOSTS = {"WS07": ("admin@192.168.100.107", r"C:\ProgramData\RunnerMonitor\compact.lock")}
+# 正在做 WSL vhdx compact 的宿主：只登记 lock 文件路径，SSH 目标地址运行时按宿主名解析，
+# 不再硬编码 100 段（#2600 CR：130 段 DHCP 漂移后写死地址会让守卫连不上、except 吞掉恒 None）。
+COMPACT_LOCK = {"WS07": r"C:\ProgramData\RunnerMonitor\compact.lock"}
+# compact 守卫的兜底目标（HOST_FALLBACK / HOSTS 都缺失时才用）
+_COMPACT_FALLBACK_TGT = "admin@192.168.100.107"
+
+
+def _compact_target(nm):
+    """解析 compact 守卫的 SSH 目标：HOST_FALLBACK（已优先取 host-ip.tsv 的 _IPMAP）优先，
+    其次 HOSTS 登记的目标，最后退回常量兜底。"""
+    fb = HOST_FALLBACK.get(nm)
+    if fb:
+        return fb[0]
+    for _hn, _kind, _distro, target in HOSTS:
+        if _hn == nm and target:
+            return target
+    return _COMPACT_FALLBACK_TGT
 
 
 def _compacting():
-    """返回正在压缩虚拟盘的宿主名，或 None。避免巡检把 WSL 拉起来打断 diskpart compact。"""
-    for nm, (tgt, lk) in COMPACT_LOCK_HOSTS.items():
+    """返回 (正在 compact 的宿主名, 探测备注列表)。
+    守卫探测失败（连不上/异常/非零退出）不再静默吞掉：备注透出，避免保护层失效被当成"无 compact"。
+    """
+    notes = []
+    for nm, lk in COMPACT_LOCK.items():
+        tgt = _compact_target(nm)
         try:
             r = subprocess.run(["ssh", "-i", "/home/tykj/.ssh/id_ws_pool", "-o",
                                 "StrictHostKeyChecking=no", "-o", "BatchMode=yes",
                                 "-o", "ConnectTimeout=10", tgt, "cmd /c if exist %s echo LOCK" % lk],
                                capture_output=True, text=True, timeout=40)
             if "LOCK" in (r.stdout or ""):
-                return nm
-        except Exception:
-            pass
-    return None
+                return nm, notes
+            if r.returncode != 0:
+                notes.append("%s compact 守卫探测返回非零（rc=%s，目标 %s）：未确认为空闲，留意勿打断 compact"
+                             % (nm, r.returncode, tgt))
+        except Exception as e:
+            notes.append("%s compact 守卫探测失败（目标 %s，%s）：保护层本轮未生效，勿误拉起其 WSL"
+                         % (nm, tgt, e))
+    return None, notes
 
 
 def main():
@@ -670,11 +870,12 @@ def main():
     do_fix = False
     if _fix_req:
         print("（只读模式：--fix 已禁用，仅采集与报告，不修改任何 runner）")
-    _busy_host = _compacting()
+    rows, problems, notes, mentions, scc = [], [], [], [], {}
+    _busy_host, _compact_notes = _compacting()
     if _busy_host:
         print("%s 正在压缩虚拟盘（compact.lock 存在），本轮跳过巡检，避免拉起 WSL 打断 diskpart。" % _busy_host)
         return 0
-    rows, problems, notes, mentions, scc = [], [], [], [], {}
+    notes.extend(_compact_notes)
     scc_cap = {}
     sch = {}
     wks, cpu1, cpu2, cpu3, cpu4 = {}, {}, {}, {}, {}
@@ -683,6 +884,7 @@ def main():
     sccdown = {}
     scc_age = {}
     ghowner = {}
+    vhdx = {}
     drift_state = {}
     xtra = {}
     host_err = {}
@@ -706,6 +908,9 @@ def main():
             host_err[name] = err
             problems.append("%s %s" % (name, err))
             continue
+        _vx = host_vhdx(kind, target, distro)
+        if _vx:
+            vhdx[name] = _vx
         for line in (r.stdout or "").splitlines():
             if line.startswith("ROW|"):
                 _, short, act, nr, ls, ww = line.split("|")
@@ -823,7 +1028,7 @@ def main():
                     # 旧文案把两者都写成「列不足（4/4）」，且占位符 3 个只给了 2 个参数，
                     # 一旦命中会 TypeError 打挂整轮巡检。
                     if len(_v) < 4:
-                        notes.append("%s sccache 命中率采样行被截断（%d/4 列）：%s"
+                        notes.append("%s sccache 命中率采样行被截断（%d/6 列）：%s"
                                      % (name, len(_v), line))
                     else:
                         notes.append("%s sccache 上限未取到（show-stats Max cache size=%r），按兜底 %dG 判定"
@@ -899,62 +1104,143 @@ def main():
 
     # sccache 命中率（2026-12-29 拍板）：<95% 连续 3 轮 -> 建议扩该台上限（只升不降）
     if sch:
-        _hit_p = "/var/tmp/.fleet-sccache-hit.json"
-        try:
-            _hit_state = json.load(open(_hit_p))
-        except Exception:
+        # 2026-12-31 修法 C：主路径 /var/lib/topems（非粘滞，绕开 fs.protected_regular），
+        # 旧路径 /var/tmp 只作只读回退（迁移期读一次，不再回写）。
+        _hit_p = SCCACHE_HIT_STATE
+        _hit_raw = {}
+        _hit_src = None
+        for _cand in (SCCACHE_HIT_STATE, SCCACHE_HIT_STATE_LEGACY):
+            try:
+                with open(_cand) as _fh:
+                    _hit_raw = json.load(_fh)
+                _hit_src = _cand
+                break
+            except Exception:
+                continue
+        # 基线可用性：读到的仍是旧路径、或 updated_at 超过阈值 -> 本轮按「窗口首轮」重建，
+        # 不把断档期间累积的长窗口 Δ 当成一轮（否则修完首轮会给出假的高/低命中）。
+        _hit_baseline_ok = False
+        if _hit_src == SCCACHE_HIT_STATE:
+            try:
+                _bt = datetime.datetime.strptime(_hit_raw.get("updated_at", ""),
+                                                 "%Y-%m-%dT%H:%M:%S")
+                _age_h = (datetime.datetime.now() - _bt).total_seconds() / 3600.0
+                _hit_baseline_ok = _age_h <= SCCACHE_HIT_STATE_STALE_H
+            except Exception:
+                _hit_baseline_ok = False
+        # 2026-12-31：状态文件改存 {"count","hits","misses","rate"} 字典（窗口判据要基线计数）。
+        # 兼容旧格式：纯 int 只当连续计数读，hits/misses 缺省 -> 本轮按「窗口首轮」处理。
+        _hit_state = {}
+        for _k, _kv in _hit_raw.items():
+            if _k == "updated_at":
+                continue
+            if isinstance(_kv, dict):
+                _hit_state[_k] = dict(_kv)
+            elif isinstance(_kv, int):
+                _hit_state[_k] = {"count": _kv}
+        if not _hit_baseline_ok:
             _hit_state = {}
+            notes.append("sccache 命中率状态基线不可用（%s 缺失/仅旧路径/时间戳超 %d 小时）："
+                         "本轮按「窗口首轮」重建基线，不判连续轮次"
+                         % (SCCACHE_HIT_STATE, SCCACHE_HIT_STATE_STALE_H))
         _hit_now = []
+        def _use_pct(hname):
+            """该台 sccache 缓存占用相对上限的百分比；无采样返回 None（2026-12-31 新增）。"""
+            _cap = scc_cap.get(hname) or SCCACHE_CAP_BY_HOST.get(hname, SCCACHE_CAP_MB)
+            if not _cap:
+                return None
+            _mx = 0.0
+            for _lb, _mb in (scc.get(hname) or []):
+                _mx = max(_mx, _mb * 100.0 / _cap)
+            return _mx
         for h, _v in sorted(sch.items()):
-            _sn = (_v[0].strip() if len(_v) > 0 else "")
             _hr = (_v[1].strip() if len(_v) > 1 else "")
+            _prev = _hit_state.get(h, {})
             if not _hr or _hr == "-":
-                _hit_state[h] = 0  # 采不到即链断：不把断线前后的低命中拼成“连续 3 轮”
+                _hit_state[h] = {"count": 0}  # 采不到即链断：不把断线前后的低命中拼成“连续 3 轮”
                 notes.append("%s sccache 命中率未取到（server 未在跑，未拉起新 server；该台连续计数清零）" % h)
                 continue
             try:
-                _pv = float(_hr)
+                _pv_cum = float(_hr)
             except ValueError:
-                _hit_state[h] = 0  # 同上：解析不了也算链条断开
+                _hit_state[h] = {"count": 0}  # 同上：解析不了也算链条断开
                 notes.append("%s sccache 命中率无法解析：%s（该台连续计数清零）" % (h, _hr))
                 continue
-            _hit_now.append("%s %.2f%%" % (h, _pv))
+            _ch = _cm = None
+            if len(_v) > 5:
+                try:
+                    _ch, _cm = int(_v[4]), int(_v[5])
+                except (TypeError, ValueError):
+                    _ch = _cm = None
+            # 2026-12-31：判定用窗口增量命中率，不用累计值 —— 累计值一旦被拉低会长期粘滞
+            # （分母越滚越大、恢复极慢），代表不了「这一轮行为是否在变坏」。
+            _pv = _pv_cum
+            _tail = ""
+            _ph, _pm = _prev.get("hits"), _prev.get("misses")
+            if _ch is not None and _cm is not None and isinstance(_ph, int) and isinstance(_pm, int):
+                _dh, _dm = _ch - _ph, _cm - _pm
+                if _dh == 0 and _dm == 0:
+                    _pv = float(_prev.get("rate", _pv_cum))
+                    _tail = "，本窗口无新编译，沿用上轮判定"
+                elif _dh >= 0 and _dm >= 0:
+                    _pv = 100.0 * _dh / float(_dh + _dm)
+                    _tail = "，窗口 Δhits=%d Δmisses=%d" % (_dh, _dm)
+            else:
+                _tail = "，窗口首轮（无上次计数，按累计值判定）"
+            _hit_now.append("%s %.2f%%（累计 %.2f%%%s）" % (h, _pv, _pv_cum, _tail))
+            _c = 0
             if _pv < SCCACHE_HIT_MIN:
-                _c = int(_hit_state.get(h, 0)) + 1
-                _hit_state[h] = _c
+                _c = int(_prev.get("count", 0)) + 1
+                _upct = _use_pct(h)
+                _fill_s = ("%.0f%%" % _upct) if _upct is not None else "未取到"
                 if h in SCCACHE_HIT_ACCEPTED:
                     # owner 已知接受项：记账即可，不判异常、不再提议升值
-                    notes.append("%s sccache 命中率 %.2f%% < %.0f%%（连续 %d 轮）：%s"
-                                 % (h, _pv, SCCACHE_HIT_MIN, _c, SCCACHE_HIT_ACCEPTED[h]))
-                elif _c >= 3:
+                    notes.append("%s sccache 命中率 %.2f%%（累计 %.2f%%）< %.0f%%（连续 %d 轮）：%s"
+                                 % (h, _pv, _pv_cum, SCCACHE_HIT_MIN, _c, SCCACHE_HIT_ACCEPTED[h]))
+                elif _c < 3:
+                    notes.append("%s sccache 命中率 %.2f%%（累计 %.2f%%）< %.0f%%（连续 %d 轮，到 3 轮判），"
+                                 "缓存占用 %s"
+                                 % (h, _pv, _pv_cum, SCCACHE_HIT_MIN, _c, _fill_s))
+                elif _upct is not None and _upct < SCCACHE_HIT_EXPAND_MIN_PCT:
+                    # 未触淘汰线：加额度对命中率没有因果作用，只按观察项记录
+                    notes.append("%s sccache 命中率 %.2f%%（累计 %.2f%%）< %.0f%%（连续 %d 轮）："
+                                 "缓存仅用 %s、未触淘汰线，扩容无收益，按观察项记录。"
+                                 "处置方向查键差异 —— 各 lane 的 RUSTFLAGS / --all-targets 是否一致，"
+                                 "以及手跑构建（如 st4.sh）是否缺 CARGO_INCREMENTAL=0"
+                                 % (h, _pv, _pv_cum, SCCACHE_HIT_MIN, _c, _fill_s))
+                else:
                     _capg = (scc_cap.get(h) or SCCACHE_CAP_BY_HOST.get(h, SCCACHE_CAP_MB)) / 1024.0
-                    problems.append("%s sccache 命中率 %.2f%% < %.0f%%（连续 %d 轮）："
-                                    "按 2026-12-29 拍板应扩该台上限（只升不降；"
-                                    "WS10 已 80G->120G：env 与 show-stats Max cache size 均 120 GiB）。"
+                    problems.append("%s sccache 命中率 %.2f%%（累计 %.2f%%）< %.0f%%（连续 %d 轮），"
+                                    "且缓存已占 %.0f%%、确在淘汰：按 2026-12-29 拍板可扩该台上限（只升不降）。"
                                     "该台当前生效上限 %.0fG（取自 show-stats Max cache size）。"
-                                    "处置：只改该台 /etc/topems/sccache-guard.env 的 env 覆盖值时"
-                                    "属宿主侧口径、不进清单（清单无 /etc/topems/*.env 行）；"
+                                    "处置：改该台 /etc/topems/sccache-guard.env 的 SCCACHE_GUARD_SIZE 后"
+                                    "重启该台 sccache server（运行中的 server 不会按新上限起）；"
+                                    "该 env 属宿主侧口径、不进清单（清单无 /etc/topems/*.env 行）；"
                                     "只有同时改 sccache-guard.sh 脚本默认值，才回填 "
                                     "systemd-manifest.tsv 第 74 行期望 sha 并复验 drift=0"
-                                    "（注意：改 env 只对之后新起的 server 生效，"
-                                    "运行中的 server 要停一次才会按新上限起）"
-                                    % (h, _pv, SCCACHE_HIT_MIN, _c, _capg))
-                else:
-                    notes.append("%s sccache 命中率 %.2f%% < %.0f%%（连续 %d 轮，到 3 轮触发扩容）"
-                                 % (h, _pv, SCCACHE_HIT_MIN, _c))
-            else:
-                _hit_state[h] = 0
+                                    % (h, _pv, _pv_cum, SCCACHE_HIT_MIN, _c, _upct, _capg))
+            _hit_state[h] = {
+                "count": _c,
+                "hits": _ch if _ch is not None else _ph,
+                "misses": _cm if _cm is not None else _pm,
+                "rate": round(_pv, 2),
+            }
         # 剔除已不在宿主清单里的陈旧键（退役/改名），免长期攒键
         _keep = {_h[0] for _h in HOSTS}
         for _k in [_k for _k in _hit_state if _k != "updated_at" and _k not in _keep]:
             del _hit_state[_k]
         _hit_state["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
         try:
-            json.dump(_hit_state, open(_hit_p, "w"))
-        except Exception:
-            pass
+            _write_hit_state(_hit_p, _hit_state)
+        except Exception as _we:
+            # 2026-12-31：原来是静默 pass —— 写失败会让连续轮次永远停在旧值，3 轮判据形同失效。
+            # 修法 C 已把路径挪到非粘滞的 /var/lib/topems 并改原子写；若仍失败就是真问题
+            # （宿主侧目录权限被改、磁盘满、SELinux/AppArmor 拦），必须让漂移可见。
+            notes.append("sccache 命中率状态文件写入失败（%s）：%s —— 连续轮次判据本轮不生效"
+                         % (_hit_p, _we))
         if _hit_now:
-            notes.append("sccache 命中率（阈值 %.0f%%）：%s" % (SCCACHE_HIT_MIN, "、".join(_hit_now)))
+            notes.append("sccache 命中率（阈值 %.0f%%，窗口增量/累计并列）：%s"
+                         % (SCCACHE_HIT_MIN, "、".join(_hit_now)))
 
     # 卡死 worker：跑得久却几乎不吃 CPU —— 是在某个 step 上等（网络/DB/锁），不是编译慢。
     # 只告警，不重启（可能在跑有效 job，重启会白扔两小时）。
@@ -1136,6 +1422,9 @@ def main():
         pass
 
     # ---- 130 段（1G 铜缆 = GitHub 出网口）丢包/错包采样（只读）----
+    # 2026-12-31 口径：ReceivedDiscardedPackets 主要是 RX 缓冲/驱动侧丢包，不等于线缆劣化
+    # （WS04 实测 248444 丢弃 / 191941285 单播 = 0.13%，错包 26h 仅 4 个，e1dexpress 24h 零事件）。
+    # 判定改为只看链路层证据：错包增量 >= NIC_ERR_BAD，或连续两轮丢包 >= NIC_DISC_BAD（RX 缓冲溢出级）。
     try:
         _nic = subprocess.run(["bash", "/home/tykj/bin/runner-nic-check.sh"],
                               capture_output=True, timeout=240)
@@ -1195,23 +1484,30 @@ def main():
                 notes.append("%s 130段 近24h 断链 %d 次（无 100M 回落，观察）" % (_h, _f27))
             if _st != "Up":
                 problems.append(_desc + " —— 出网口未 Up，GitHub 连不上必掉线")
-            elif _inc_d is not None and (_inc_e >= 50 or _inc_d >= 200):
-                # 2026-12-25：链路复位窗口（换线/重载/开机）会把累计计数一次性推高，
-                # 单轮高增量不代表持续劣化。要求连续两轮都超阈才判「链路劣化」。
+            elif _inc_e is not None and _inc_e >= NIC_ERR_BAD:
+                # 2026-12-31 口径：错包才是链路层证据（线缆/水晶头/交换机端口）
+                problems.append(_desc + " —— 错包增量 >= %.0f/h（链路层证据），需现场核查线缆与端口"
+                                % NIC_ERR_BAD)
+            else:
                 try:
                     _prev_inc = float((_prev or {}).get("inc_d", 0) or 0)
                 except (TypeError, ValueError):
                     _prev_inc = 0.0
-                if _prev_inc >= 200:
-                    problems.append(_desc + " —— 链路劣化（连续两轮增量口径），易触发 lost communication")
+                if _inc_d is not None and _inc_d >= NIC_DISC_BAD and _prev_inc >= NIC_DISC_BAD:
+                    # 只有「连续两轮都在 RX 缓冲溢出级」才判异常，且文案点明与线缆无关
+                    problems.append(_desc + " —— 连续两轮丢包 >= %.0f/h（RX 缓冲溢出级："
+                                            "入站突发/网卡接收缓冲不足，非线缆）" % NIC_DISC_BAD)
+                elif _inc_d is not None and (_inc_e >= NIC_ERR_NOTE or _inc_d >= NIC_DISC_NOTE):
+                    notes.append(_desc + "（RX 缓冲丢包，非链路层；错包增量 %.0f/h，观察）"
+                                 % (_inc_e or 0.0))
+                elif _inc_d is not None and _inc_d > 0:
+                    notes.append(_desc + "（RX 缓冲丢包微增量，非链路层）")
+                elif _inc_e is not None and _inc_e > 0:
+                    notes.append(_desc + "（错包微增量 %.0f/h，观察）" % _inc_e)
+                elif _inc_d is not None and _cum_d >= 200:
+                    notes.append(_desc + "（累计偏高但当前零新增，属开机初突发，不判异常）")
                 else:
-                    notes.append(_desc + "（单轮突发，多为链路复位窗口，观察）")
-            elif _inc_d is not None and (_inc_e >= 10 or _inc_d >= 50):
-                notes.append(_desc + "（偏高，观察）")
-            elif _inc_d is not None and _cum_d >= 200:
-                notes.append(_desc + "（累计偏高但当前零新增，属开机初突发，不判异常）")
-            else:
-                notes.append(_desc)
+                    notes.append(_desc)
         for _h2, _rec in _nic_new.items():
             try:
                 _tmp = os.path.join(NIC_DIR, _h2 + ".json.tmp")
@@ -1224,6 +1520,62 @@ def main():
             notes.append("130 段网卡采样未取到（helper 无输出）")
     except Exception as e:
         notes.append("130 段网卡采样失败: %s" % e)
+
+    # ---- WSL 数据盘（ext4.vhdx）观测（2026-12-31 owner 拍板事项②）----
+    # 只记体积/稀疏/增长趋势，并给出 92% 处的重建口径；C: 水位判红仍归 MP|（85 点名、90 异常），
+    # 本项不重复造异常条目，避免同一块盘报两条。
+    if vhdx:
+        try:
+            _vx_raw = json.load(open(VHDX_STATE))
+        except Exception:
+            _vx_raw = {}
+        _vx_new = {}
+        _now = time.time()
+        for _h, _d in sorted(vhdx.items()):
+            _len_g = _d["len"] / float(1 << 30)
+            _cfree_g = _d["cfree"] / float(1 << 30)
+            _pct = (100.0 * (1 - _d["cfree"] / float(_d["ctot"]))) if _d["ctot"] else 0.0
+            _p = _vx_raw.get(_h) or {}
+            _delta = None
+            # 2027-01-01 修：旧版每轮都把 ts 覆写成 now，基线永远「0.5h 前」，24h 外推恒为 None，
+            # 于是 VHDX_GROW_NOTE_GB 成了死规则。改为基线只在「间隔够长」或「体积缩小」时推进。
+            try:
+                _b_ts = float(_p["ts"])
+                _b_len = float(_p["len_g"])
+                _dt_h = (_now - _b_ts) / 3600.0
+                if _len_g < _b_len - VHDX_SHRINK_TOL_G:
+                    # 容差：基线只保留有限小数，且宿主侧 powershell 取整可能小幅抖动，
+                    # 不设容差会把「round 后略大于实际」当成 compact，误印重建文案。
+                    _btxt = "较基线 %.1fG→%.1fG（compact/重建），基线重设" % (_b_len, _len_g)
+                    _b_ts, _b_len = _now, _len_g
+                elif _dt_h >= VHDX_BASE_MIN_H:
+                    _delta = (_len_g - _b_len) * 24.0 / _dt_h
+                    _btxt = "24h 外推 %+.1fG（基线 %.1fh 前 %.1fG）" % (_delta, _dt_h, _b_len)
+                    _b_ts, _b_len = _now, _len_g
+                else:
+                    _btxt = "基线 %.1fh 前（不足 %.0fh，暂不外推）" % (_dt_h, VHDX_BASE_MIN_H)
+            except (KeyError, TypeError, ValueError):
+                _btxt = "本轮首次取样，下轮起按基线算差值"
+                _b_ts, _b_len = _now, _len_g
+            notes.append("%s WSL 盘 vhdx %.1fG、C: 可用 %.1fG（已用 %.0f%%，含 vhdx）sparse=%s，%s"
+                         % (_h, _len_g, _cfree_g, _pct, ("yes" if _d["sparse"] else "no"), _btxt))
+            if _pct >= VHDX_PCT_REBUILD:
+                notes.append("%s C: 已用 %.0f%%（>= %.0f%% 重建线）：按 2026-12-31 口径排计划内重建"
+                             "（export→import，顺带回收 vhdx 已分配未用部分），不是压缩"
+                             % (_h, _pct, VHDX_PCT_REBUILD))
+            if _delta is not None and _delta >= VHDX_GROW_NOTE_GB:
+                notes.append("%s vhdx 24h 外推增长 %+.1fG（>= %.0fG）：查 sccache/target 目录增长与写放大"
+                             % (_h, _delta, VHDX_GROW_NOTE_GB))
+            _vx_new[_h] = {"len_g": round(_b_len, 4), "cfree_g": round(_cfree_g, 2), "pct": round(_pct, 1),
+                           "sparse": 1 if _d["sparse"] else 0, "ts": _b_ts,
+                           "seen_len_g": round(_len_g, 2)}
+        try:
+            _vx_new["updated_at"] = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+            _write_hit_state(VHDX_STATE, _vx_new)
+        except Exception as _e:
+            notes.append("WSL 盘状态写回失败（%s）：本轮差值基线不推进" % _e)
+    else:
+        notes.append("WSL 数据盘探针未取到（宿主侧 powershell 通道不可用）")
 
     # ---- unit drop-in 段落体检（只读）----
     _badconf, _audit_hosts = [], 0

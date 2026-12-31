@@ -38,23 +38,35 @@ vi.mock('@/store', () => ({
 }));
 
 // 部分 mock：useQuery 返回真实资产数据（2 条 active/in_use + 1 条 maintenance），useMutation mutate 透传
+// 页面除了资产列表还有一条 hrm 员工选项查询（用于 responsible_id→姓名映射），必须按 queryKey 分流，
+// 否则两条 useQuery 共用同一份资产信封，员工的 for...of 会拿到对象而抛 employeeOptions is not iterable。
 vi.mock('@tanstack/react-query', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
+  const employeeOptions = [
+    { value: 'e1', label: '张三' },
+    { value: 'e2', label: '李四' },
+  ];
   return {
     ...actual,
-    useQuery: () => ({
-      data: {
-        success: true,
+    useQuery: (opts?: { queryKey?: unknown }) => {
+      const key = opts && Array.isArray(opts.queryKey) ? opts.queryKey : [];
+      if (key.includes('employees')) {
+        return { data: employeeOptions };
+      }
+      return {
         data: {
-          items: [
-            { id: 'a1', name: '设备甲', status: 'in_use', purchase_price: 1000 },
-            { id: 'a2', name: '设备乙', status: 'active', purchase_price: 2000 },
-            { id: 'a3', name: '设备丙', status: 'maintenance', purchase_price: 500 },
-          ],
-          total: 3,
+          success: true,
+          data: {
+            items: [
+              { id: 'a1', name: '设备甲', status: 'in_use', purchase_price: 1000 },
+              { id: 'a2', name: '设备乙', status: 'active', purchase_price: 2000 },
+              { id: 'a3', name: '设备丙', status: 'maintenance', purchase_price: 500 },
+            ],
+            total: 3,
+          },
         },
-      },
-    }),
+      };
+    },
     useMutation: () => ({
       mutate: vi.fn((args: unknown) => {
         // 透传 mutationFn 真实调用（assetApi.update + onSuccess addNotification）

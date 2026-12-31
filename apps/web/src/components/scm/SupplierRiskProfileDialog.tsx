@@ -27,6 +27,7 @@ import { supplierRiskProfileApi } from '@/api/scm/supplierRiskProfile';
 import type { SupplierRiskBoard, SupplierRiskRow } from '@/api/scm/supplierRiskProfile';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { lineClampSx } from '../sharedSx';
 
 interface SupplierRiskProfileDialogProps {
   open: boolean;
@@ -324,12 +325,7 @@ export default function SupplierRiskProfileDialog({
                         <Typography
                           variant='caption'
                           title={r.hint}
-                          sx={{
-                            display: '-webkit-box',
-                            WebkitLineClamp: 3,
-                            WebkitBoxOrient: 'vertical',
-                            overflow: 'hidden',
-                          }}
+                          sx={lineClampSx(3)}
                         >
                           {r.hint}
                         </Typography>

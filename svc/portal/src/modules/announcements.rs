@@ -240,6 +240,7 @@ pub async fn create_announcement(
     security(("BearerAuth" = ["portal:announcement:admin"])),
     path = "/announcements/{id}",
     tag = "Portal",
+    request_body = NewAnnouncement,
     responses(
         (status = 200, description = "Update announcement", body = serde_json::Value),
         (status = 500, description = "Internal server error")

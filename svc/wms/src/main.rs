@@ -11,7 +11,6 @@ pub mod modules;
 use anyhow::Result;
 use std::sync::Arc;
 use std::time::Duration;
-use utoipa::OpenApi;
 
 use topems_shared_bootstrap::{
     bootstrap_service_with_search_path, build_application, create_health_state,
@@ -249,7 +248,7 @@ async fn main() -> Result<()> {
 
     // OpenAPI 文档
     let openapi_json = Some(
-        serde_json::to_string_pretty(&modules::openapi::WmsApiDoc::openapi()).unwrap_or_else(|e| {
+        serde_json::to_string_pretty(&modules::openapi::wms_openapi()).unwrap_or_else(|e| {
             tracing::error!("Failed to serialize OpenAPI spec: {}", e);
             "{}".to_string()
         }),
@@ -299,7 +298,9 @@ mod tests {
 
     #[test]
     fn extract_openapi_spec() {
-        let spec = modules::openapi::WmsApiDoc::openapi();
+        // 与服务端发布同一入口（含 Modify 注入的 BearerAuth），否则导出的 spec
+        // 与实际下发的不是同一份。
+        let spec = modules::openapi::wms_openapi();
         let json = serde_json::to_string_pretty(&spec).expect("Failed to serialize OpenAPI spec");
         let out_path = std::env::temp_dir().join("topems-wms-openapi.json");
         std::fs::write(&out_path, json).expect("Failed to write spec");

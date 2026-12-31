@@ -65,7 +65,7 @@ pub(crate) fn suggestion_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json:
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/smart-replenishment/suggestions",
+    path = "/api/wms/smart-replenishment/suggestions",
     tag = "smart_replenishment",
     operation_id = "list_suggestions",
     responses(
@@ -205,7 +205,7 @@ pub async fn list_suggestions(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/smart-replenishment/suggestions/{id}",
+    path = "/api/wms/smart-replenishment/suggestions/{id}",
     tag = "smart_replenishment",
     operation_id = "get_suggestion",
     responses(
@@ -265,7 +265,7 @@ pub async fn get_suggestion(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:write"])),
-    path = "/smart-replenishment/suggestions/generate",
+    path = "/api/wms/smart-replenishment/suggestions/generate",
     tag = "smart_replenishment",
     operation_id = "compute_replenishment",
     responses(
@@ -547,7 +547,7 @@ pub async fn compute_replenishment(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:write"])),
-    path = "/smart-replenishment/suggestions/{id}",
+    path = "/api/wms/smart-replenishment/suggestions/{id}",
     tag = "smart_replenishment",
     operation_id = "confirm_suggestion",
     responses(
@@ -721,7 +721,7 @@ pub async fn confirm_suggestion(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/smart-replenishment/statistics",
+    path = "/api/wms/smart-replenishment/statistics",
     tag = "smart_replenishment",
     operation_id = "get_statistics",
     responses(

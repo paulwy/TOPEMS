@@ -1672,5 +1672,11 @@
   "qms.eight_d_redesign.status_root_cause": "D4 Root Cause",
   "qms.eight_d_redesign.status_permanent_action": "D5 Permanent Action",
   "qms.eight_d_redesign.status_verified": "D6/D7 Verified",
-  "qms.eight_d_redesign.status_cancelled": "Cancelled"
+  "qms.eight_d_redesign.status_cancelled": "Cancelled",
+  "qms.audit_redesign.toast_list_fail": "Failed to load audit plans",
+  "qms.eight_d_redesign.list_unexpected_shape": "Unexpected 8D report list response",
+  "qms.eight_d_redesign.toast_list_fail": "Failed to load 8D reports",
+  "qms.inspection_redesign.toast_list_fail": "Failed to load inspections",
+  "qms.nonconformance_redesign.list_unexpected_shape": "Unexpected nonconformance list response",
+  "qms.nonconformance_redesign.toast_list_fail": "Failed to load nonconformance records"
 }

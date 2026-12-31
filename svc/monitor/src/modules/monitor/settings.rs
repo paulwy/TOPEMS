@@ -119,13 +119,17 @@ pub struct SettingsQuery {
     pub category: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct BatchUpdateRequest {
+    /// 分类 → 设置值。值是任意 JSON（布尔/数字/字符串/对象），故按 Object 描述。
+    #[schema(value_type = Object)]
     pub settings: std::collections::HashMap<String, JsonValue>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct SingleUpdateRequest {
+    /// 设置值，任意 JSON 标量或对象。
+    #[schema(value_type = Object)]
     pub value: JsonValue,
     pub category: Option<String>,
 }
@@ -239,6 +243,7 @@ pub async fn list_settings(
     put,
     security(("BearerAuth" = ["monitor:settings:update"])),
     path = "/api/monitor/settings",
+    request_body = BatchUpdateRequest,
     responses(
         (status = 200, description = "批量更新设置", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -440,6 +445,7 @@ pub async fn get_setting(
     put,
     security(("BearerAuth" = ["monitor:settings:update"])),
     path = "/api/monitor/settings/{key}",
+    request_body = SingleUpdateRequest,
     params(
         ("key" = String, Path, description = "设置键")
     ),

@@ -10,7 +10,8 @@ export interface Capacity {
   capacity_date: string;
   available_hours?: number | null;
   used_hours?: number | null;
-  utilization_rate?: number | null;
+  /** 后端 `Decimal`（列 numeric(5,2)，刻度 0–100），出网为 JSON 字符串 */
+  utilization_rate?: string | number | null;
   status: string;
 }
 
