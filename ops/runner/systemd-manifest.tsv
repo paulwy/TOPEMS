@@ -153,7 +153,7 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /home/tykj/bin/runner_hw_report.py	WS04	85538e12fd5291eb3ccd22295e756a6951e5a21e31f9d0d00c637be17e03b56c	ops/runner/runner_hw_report.py	0755
 #   topems-lane-reconcile.service 的 WS04 现役 + WS09 standby 两行。改这类行时留意别把另一台的分片顶掉。
 # 依据：8 台宿主 ops 脚本 + .github/workflows（ci/ci-heavy/ai-tests/e2e）sudo 调用点全量清点。
-/etc/sudoers.d/tykj-runner	all	4d2b50bb9ccf4b6313c00a9626c3ec49caf0d44eaee8387a1665ace51ae9a13e	ops/runner/sudoers-tykj-runner	0440
+/etc/sudoers.d/tykj-runner	all	b5a1d52a243f771cb9071b2a444a164a47b8cc7e0209131eacb492fec90c3bd8	ops/runner/sudoers-tykj-runner	0440
 /home/tykj/bin/runner-fleet-check-run.sh	WS04	a46754de68a1650aef3f17d314692d2d07f6de259b4f245bf4ce96c338850c07	ops/runner/runner-fleet-check-run.sh	0755
 /usr/local/bin/topems-pool	WS04	b033101cb7221977f8f029d9cfaf9b2639099760b39ad93cc2081be4813af109	ops/runner/topems-pool	0755
 # 2026-12-31 加：fstrim.timer 在 WSL2 被 ConditionVirtualization=!container 跳过（记录 §31.1 的根因），

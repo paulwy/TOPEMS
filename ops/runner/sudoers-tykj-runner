@@ -6,12 +6,18 @@
 # 2026-12-31 二轮收窄：摘除 gpg / tee。依据是按 runs-on 相关性重算——sudo gpg/sudo tee 全部
 #   出现在 ai-tests.yml 的 ai-performance-tests（runs-on: ubuntu-latest，走 GitHub 托管机；
 #   k6 的 keyring 安装也在那里），自建池 25 处 sudo 全是 apt-get，gpg/tee 零消费者。
+# 2026-12-31 三轮收窄：TOPEMS_FILES 9 条 → 3 条（cp / install / chmod）。按 8 台
+#   /usr/local/{bin,sbin}/*.sh 的 sudo 调用点全量回扫：mv / chown / cat / tail / rsync 零消费者
+#   （/etc/topems/ssh-pw 已是 root:tykj 0640，脚本直接读，不需要 sudo cat）；mkdir 唯一命中是
+#   runner-watchdog 的 `sudo sh -c "mkdir -p ..."`，而 sh 不在白名单 → 本来就是死代码。
+#   保留 3 条的真消费者：manifest-distribute.sh 的 cp + chmod（WS04 落 /etc/topems）、
+#   topems-action-sha-map-refresh.sh 的 install（本机 1 处 + 远端 ssh 1 处）。
 
 # 包管理与 apt 源（workflow: apt-get update/install；自建池实测只用 apt-get）
 Cmnd_Alias TOPEMS_PKG = /usr/bin/apt-get, /usr/bin/apt, /usr/bin/dpkg
 
-# 运维文件落位（manifest-distribute、action-sha-map-refresh、fleet 巡检读 ssh-pw、lane-reconcile rsync）
-Cmnd_Alias TOPEMS_FILES = /usr/bin/cp, /usr/bin/mv, /usr/bin/install, /usr/bin/chmod, /usr/bin/chown, /usr/bin/mkdir, /usr/bin/cat, /usr/bin/tail, /usr/bin/rsync
+# 运维文件落位（只剩 3 条真消费者，见上「三轮收窄」；不要再随手加回文件类命令）
+Cmnd_Alias TOPEMS_FILES = /usr/bin/cp, /usr/bin/install, /usr/bin/chmod
 
 # 服务控制（lane-reconcile、ws04-drain、pg-tune）
 Cmnd_Alias TOPEMS_SVC = /usr/bin/systemctl, /bin/systemctl
