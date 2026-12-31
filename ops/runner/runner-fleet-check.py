@@ -226,6 +226,7 @@ VHDX_PCT_REBUILD = 92.0    # C: 已用 >= 92%（WS10 ≈ 可用 < 60G）-> 排�
 VHDX_GROW_NOTE_GB = 10.0   # vhdx 24h 外推增长 >= 10G -> note
 VHDX_STATE = "/var/lib/topems/fleet-vhdx.json"
 VHDX_BASE_MIN_H = 5.0      # 基线最短间隔：不足 5h 不外推（换算成日速率误差过大）
+VHDX_SHRINK_TOL_G = 0.1    # 缩小判定容差：低于基线 0.1G 以上才算 compact/重建
 
 
 def _write_hit_state(path, obj):
@@ -1542,7 +1543,9 @@ def main():
                 _b_ts = float(_p["ts"])
                 _b_len = float(_p["len_g"])
                 _dt_h = (_now - _b_ts) / 3600.0
-                if _len_g < _b_len:
+                if _len_g < _b_len - VHDX_SHRINK_TOL_G:
+                    # 容差：基线只保留有限小数，且宿主侧 powershell 取整可能小幅抖动，
+                    # 不设容差会把「round 后略大于实际」当成 compact，误印重建文案。
                     _btxt = "较基线 %.1fG→%.1fG（compact/重建），基线重设" % (_b_len, _len_g)
                     _b_ts, _b_len = _now, _len_g
                 elif _dt_h >= VHDX_BASE_MIN_H:
@@ -1563,7 +1566,7 @@ def main():
             if _delta is not None and _delta >= VHDX_GROW_NOTE_GB:
                 notes.append("%s vhdx 24h 外推增长 %+.1fG（>= %.0fG）：查 sccache/target 目录增长与写放大"
                              % (_h, _delta, VHDX_GROW_NOTE_GB))
-            _vx_new[_h] = {"len_g": round(_b_len, 2), "cfree_g": round(_cfree_g, 2), "pct": round(_pct, 1),
+            _vx_new[_h] = {"len_g": round(_b_len, 4), "cfree_g": round(_cfree_g, 2), "pct": round(_pct, 1),
                            "sparse": 1 if _d["sparse"] else 0, "ts": _b_ts,
                            "seen_len_g": round(_len_g, 2)}
         try:
