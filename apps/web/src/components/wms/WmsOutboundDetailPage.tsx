@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Box, Chip, LinearProgress, Typography } from '@mui/material';
 import { outboundOrderApi } from '@/api/wms/outbound';
+import { wmsApprovalApi } from '@/api/wms';
 import type { OutboundOrder } from '@/api/wms/types';
 import { WmsStatusBadge, WmsFSMActionButtons } from '@/components/wms';
 import { DetailPageTemplate } from '@/components/templates';
@@ -141,14 +142,14 @@ export default function WmsOutboundDetailPage() {
           await outboundOrderApi.pack(id);
           break;
         case 'start_approval':
-          await outboundOrderApi.startApproval(id, { operator });
+          await wmsApprovalApi.outbound.start(id, { operator });
           break;
         case 'approve':
-          await outboundOrderApi.approve(id, { operator });
+          await wmsApprovalApi.outbound.approve(id, { operator });
           break;
         case 'reject_pack':
           // packing → picking 是审批驳回回流，只能经审批接口
-          await outboundOrderApi.reject(id, { operator });
+          await wmsApprovalApi.outbound.reject(id, { operator });
           break;
         case 'start_ship': {
           // 发货必须带明细：空数组会被后端拒绝，也会让单据「发货成功但库存不动」。
