@@ -2,7 +2,7 @@
  * APS 排程试算对话框
  *
  * 对应后端 `POST /api/mes/aps/schedule/simulate`。此前页面上的「排程模拟」按钮只弹
- * 占位提示、端点没有任何调用方；这里做成真实 what-if：
+ * 「功能提示 / 排程模拟未实现」，端点没有任何调用方；这里做成真实 what-if：
  *
  * - 订单池：`mes.production_orders` 中 `pending` + `released` 两态（与后端
  *   `fetch_pending_orders` 的 `status IN ('pending','released')` 口径一致）；
