@@ -485,7 +485,9 @@ fn collect_docs() -> Vec<(&'static str, Value)> {
         ),
         (
             "wms",
-            serde_json::to_value(topems_wms::modules::openapi::WmsApiDoc::openapi())
+            // 必须走 wms_openapi()：WmsApiDoc::openapi() 不展开 impl utoipa::Modify，
+            // BearerAuth 安全方案会丢，合并后的 spec 里 wms 的 security 全是悬空引用。
+            serde_json::to_value(topems_wms::modules::openapi::wms_openapi())
                 .expect("wms ApiDoc 序列化失败"),
         ),
         (
@@ -738,7 +740,7 @@ fn main() {
     merge_doc(
         &mut merged_paths,
         &mut merged_components,
-        &serde_json::to_value(topems_wms::modules::openapi::WmsApiDoc::openapi())
+        &serde_json::to_value(topems_wms::modules::openapi::wms_openapi())
             .expect("wms ApiDoc 序列化失败"),
         "wms",
     );
