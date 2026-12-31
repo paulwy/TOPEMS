@@ -1,4 +1,4 @@
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import styles from './EhsHazardDetailPage.module.css';
 import { apiLogger } from '@/utils/logger';
@@ -580,7 +580,7 @@ const EhsHazardDetailPage: React.FC = () => {
               color: 'text.primary',
               mt: 0.5,
               fontSize: designTokens.typography.fontSize.sm,
-              lineHeight: 1.6,
+              lineHeight: LINE_HEIGHT.relaxed,
             }}
           >
             {hazard.description || t('ehs.ehs_hazard_detail_page.description_1')}

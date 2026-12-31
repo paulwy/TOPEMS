@@ -5,7 +5,7 @@
  * 使用 StatusBadge + FSMActionButtons 组件。
  * 数据来自真实 API。
  */
-import { designTokens } from '@topems/tokens';
+import { designTokens, LINE_HEIGHT } from '@topems/tokens';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -209,7 +209,9 @@ export default function QmsIssueDetailPage() {
               >
                 {i18n.t('qms.qms_issue_detail_page.k14')}
               </InputLabel>
-              <Typography sx={{ mt: 1, lineHeight: 1.6 }}>{issue.description}</Typography>
+              <Typography sx={{ mt: 1, lineHeight: LINE_HEIGHT.relaxed }}>
+                {issue.description}
+              </Typography>
             </Paper>
             {issue.resolution && (
               <Paper
@@ -228,7 +230,9 @@ export default function QmsIssueDetailPage() {
                 >
                   {i18n.t('qms.qms_issue_detail_page.k15')}
                 </InputLabel>
-                <Typography sx={{ mt: 1, color: theme.palette.success[800], lineHeight: 1.6 }}>
+                <Typography
+                  sx={{ mt: 1, color: theme.palette.success[800], lineHeight: LINE_HEIGHT.relaxed }}
+                >
                   {issue.resolution}
                 </Typography>
               </Paper>

@@ -1234,7 +1234,7 @@ pub struct PickLineRequest {
 #[utoipa::path(
     security(("BearerAuth" = ["wms:write"])),
     post,
-    path = "/picking/tasks/{task_id}/lines/{line_id}/pick",
+    path = "/api/wms/picking/tasks/{task_id}/lines/{line_id}/pick",
     tag = "wms",
     responses((status = 200, description = "OK"))
 )]
@@ -1345,7 +1345,7 @@ pub async fn pick_line(
 #[utoipa::path(
     security(("BearerAuth" = ["wms:write"])),
     post,
-    path = "/picking/tasks/{task_id}/lines/{line_id}/short-pick",
+    path = "/api/wms/picking/tasks/{task_id}/lines/{line_id}/short-pick",
     tag = "wms",
     responses((status = 200, description = "OK"))
 )]

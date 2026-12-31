@@ -9,7 +9,7 @@
   margin: 0;
   font-family: monospace;
   font-size: var(--type-compact);
-  line-height: 1.6;
+  line-height: var(--leading-relaxed);
   white-space: pre-wrap;
   word-break: break-word;
 }

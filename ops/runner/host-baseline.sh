@@ -109,6 +109,11 @@ else
   echo "  · 未安装（非硬缺口）：sudo apt-get install -y protobuf-compiler"
 fi
 
+# 防回归（2026-12-31 定）：--check 段**不得出现 $SUDO / sudo / install / apt-get** 等写操作。
+#   理由：runner-health 以 tykj 身份每 5 分钟跑一次 `--check`，而 tykj 的 root 面是命令白名单
+#   （/etc/sudoers.d/tykj-runner）。只读体检一旦掺进 sudo -n，就会依赖白名单条目，白名单一收窄
+#   就把「读数失败」记成「基线未达标」——假红，且看上去像宿主坏了。写操作只允许在下面的 --apply 段。
+#   判据：`sed -n '/^if \[\[ "\$MODE" == "check" \]\]/,/^fi/p'` 这一段里 grep 不到 SUDO/sudo。
 if [[ "$MODE" == "check" ]]; then
   if [[ "$gaps" -gt 0 ]]; then
     echo "✗ 基线缺口 ${gaps} 处（补法：$0 --apply）" >&2

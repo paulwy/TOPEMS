@@ -42,8 +42,34 @@ ALL_HOSTS=(
   "ws07:192.168.130.9:Ubuntu-26.04"
   "ws08:192.168.130.11:Ubuntu"
   "ws09:192.168.130.3:Ubuntu"
-  "ws10:192.168.130.4:Ubuntu"
+  "ws10:192.168.130.16:Ubuntu"   # 2026-12-31 由 .4 漂到 .16，仅作表缺失时的兜底
 )
+
+# 130 段地址的唯一事实源（与 runner-fleet-check.py / runner_hw_report.py 同一口径）：
+# /etc/topems/host-ip.tsv。130 段由 DHCP 分配、会漂：2026-12-31 实测 WS10 已由 .4 漂到 .16，
+# 写死地址会让本脚本对 ws10 的 scp/ssh 全打到失效地址（表现为「SSH 不通」），而 ws10 的
+# 授权面与钥匙一直是好的。表在就按表覆盖上面的常量，表缺失/读不到时退回常量，
+# 保证在还没分发该表的机器上仍能跑。
+HOST_IP_TSV="${TOPEMS_HOST_IP_TSV:-/etc/topems/host-ip.tsv}"
+if [ -r "$HOST_IP_TSV" ]; then
+  _override=0
+  for _i in "${!ALL_HOSTS[@]}"; do
+    IFS=: read -r _hn _hip _hd <<<"${ALL_HOSTS[$_i]}"
+    _want=$(printf '%s' "$_hn" | tr '[:lower:]' '[:upper:]')
+    _tip=$(awk -F'\t' -v want="$_want" '
+      $0 ~ /^[[:space:]]*#/ { next }
+      { h=$1; gsub(/[[:space:]]/, "", h); ip=$2; gsub(/[[:space:]]/, "", ip) }
+      h == want && ip != "" { print ip; exit }' "$HOST_IP_TSV")
+    if [ -n "$_tip" ] && [ "$_tip" != "$_hip" ]; then
+      echo "IP 表覆盖 ${_hn}: ${_hip} -> ${_tip}"
+      ALL_HOSTS[$_i]="${_hn}:${_tip}:${_hd}"
+      _override=$((_override+1))
+    fi
+  done
+  [ "$_override" -eq 0 ] && echo "IP 表: $HOST_IP_TSV（与内置常量一致）"
+else
+  echo "IP 表: $HOST_IP_TSV 不可读，使用内置常量"
+fi
 
 # 已知无法经 SSH 部署的宿主：保留在 ALL_HOSTS 里（便于解封后自动生效），但按 SKIP 处理、
 # 不计入失败。

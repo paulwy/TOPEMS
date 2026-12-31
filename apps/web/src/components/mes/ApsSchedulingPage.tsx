@@ -39,6 +39,7 @@ import type { ApsScheduleResult, ApsScheduleItem } from '@/api/mes';
 import { apsOptimizationApi } from '@/api/mes';
 import { QUERY_KEYS, queryClient } from '@/lib/reactQuery';
 import { StatsPageTemplate } from '@/components/templates/StatsPageTemplate';
+import ApsSimulateDialog from './ApsSimulateDialog';
 import type {
   StatCard,
   ChartConfig,
@@ -80,6 +81,7 @@ const ApsSchedulingPage: React.FC = () => {
   const [strategy, setStrategy] = useState<Strategy>('forward');
   const [scheduleResult, setScheduleResult] = useState<ApsScheduleResult | null>(null);
   const [selectedItem, setSelectedItem] = useState<ApsScheduleItem | null>(null);
+  const [simulateOpen, setSimulateOpen] = useState(false);
 
   const scheduleMutation = useMutation({
     mutationFn: apsOptimizationApi.schedule,
@@ -131,13 +133,10 @@ const ApsSchedulingPage: React.FC = () => {
     });
   }, [scheduleMutation, strategy]);
 
+  // 试算不再是「占位弹窗」：打开真实 what-if 对话框（覆盖优先级/交期，不落库）
   const handleSimulate = useCallback(() => {
-    addNotification({
-      type: 'info',
-      title: i18n.t('pages.aps_scheduling_page.k8'),
-      message: i18n.t('pages.aps_scheduling_page.k9'),
-    });
-  }, [addNotification]);
+    setSimulateOpen(true);
+  }, []);
 
   const report = optimizationReport?.data;
   const bottleneck = bottleneckAnalysis?.data;
@@ -651,7 +650,7 @@ const ApsSchedulingPage: React.FC = () => {
               onClick={handleSimulate}
               disabled={scheduleMutation.isPending}
             >
-              {i18n.t('pages.aps_scheduling_page.k5')}
+              {t('pages.aps_simulate_page.button')}
             </Button>
           </Box>
         </Box>
@@ -942,6 +941,12 @@ const ApsSchedulingPage: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <ApsSimulateDialog
+        open={simulateOpen}
+        onClose={() => setSimulateOpen(false)}
+        defaultStrategy={strategy}
+      />
     </>
   );
 };
