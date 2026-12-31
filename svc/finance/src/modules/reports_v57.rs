@@ -145,7 +145,7 @@ pub enum ReportType {
 }
 
 impl ReportType {
-    pub const DB_VALUES: [&'static str; 6] = [
+    pub const DB_VALUES: [&str; 6] = [
         "balance_sheet",
         "income_statement",
         "cash_flow",
@@ -189,7 +189,7 @@ pub enum ReportLayout {
 }
 
 impl ReportLayout {
-    pub const DB_VALUES: [&'static str; 4] = ["json", "csv", "pdf", "excel"];
+    pub const DB_VALUES: [&str; 4] = ["json", "csv", "pdf", "excel"];
 
     fn as_str(&self) -> &'static str {
         match self {
@@ -223,7 +223,7 @@ pub enum ReportSchedule {
 }
 
 impl ReportSchedule {
-    pub const DB_VALUES: [&'static str; 5] = ["daily", "weekly", "monthly", "quarterly", "yearly"];
+    pub const DB_VALUES: [&str; 5] = ["daily", "weekly", "monthly", "quarterly", "yearly"];
 
     fn as_str(&self) -> &'static str {
         match self {
@@ -258,7 +258,7 @@ pub enum ReportStatus {
 }
 
 impl ReportStatus {
-    pub const DB_VALUES: [&'static str; 4] = ["pending", "generating", "completed", "failed"];
+    pub const DB_VALUES: [&str; 4] = ["pending", "generating", "completed", "failed"];
     pub const DEFAULT: Self = Self::Pending;
     pub const ALL: [Self; 4] = [
         ReportStatus::Pending,
@@ -304,7 +304,7 @@ pub enum AnalysisDimensionName {
 }
 
 impl AnalysisDimensionName {
-    pub const DB_VALUES: [&'static str; 6] = [
+    pub const DB_VALUES: [&str; 6] = [
         "time",
         "department",
         "project",
@@ -317,7 +317,7 @@ impl AnalysisDimensionName {
     /// `core_finance_accounts` 中没有任何列（无 department / project / cost_center /
     /// region / product），按它们做 OLAP 只能编造数据，因此显式拒绝。
     /// `account_type` 是 `core_finance_accounts.account_type` 的直接映射，同样可真实取数。
-    pub const LEDGER_SUPPORTED: [&'static str; 2] = ["time", "account_type"];
+    pub const LEDGER_SUPPORTED: [&str; 2] = ["time", "account_type"];
 
     fn as_str(&self) -> &'static str {
         match self {
@@ -354,7 +354,7 @@ pub enum ForecastModelType {
 }
 
 impl ForecastModelType {
-    pub const DB_VALUES: [&'static str; 4] = [
+    pub const DB_VALUES: [&str; 4] = [
         "linear_regression",
         "exponential_smoothing",
         "arima",
@@ -401,7 +401,7 @@ pub enum InsightType {
 }
 
 impl InsightType {
-    pub const DB_VALUES: [&'static str; 4] = ["trend", "anomaly", "forecast", "recommendation"];
+    pub const DB_VALUES: [&str; 4] = ["trend", "anomaly", "forecast", "recommendation"];
 
     fn as_str(&self) -> &'static str {
         match self {
@@ -798,7 +798,7 @@ impl AutomatedReportEngine {
 pub struct MultiDimensionalAnalyzer;
 
 /// 多维分析可用的度量。全部是 `finance.core_finance_ledger` 的真实列。
-const PIVOT_MEASURES: [&'static str; 4] = ["debit", "credit", "net", "balance"];
+const PIVOT_MEASURES: [&str; 4] = ["debit", "credit", "net", "balance"];
 
 /// 账务按「期间 × 科目类别」聚合后的一个桶。
 ///
