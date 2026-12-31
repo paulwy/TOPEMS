@@ -223,7 +223,7 @@ function ProcessFlowDetailContent({ row }: { row: Record<string, unknown> }) {
                 variant='h5'
                 sx={{ fontWeight: 700, color: 'common.white' }}
               >
-                {(capacity.utilization_rate * 100).toFixed(1)}%
+                {capacity.utilization_rate.toFixed(1)}%
               </Typography>
             </Box>
           </Box>

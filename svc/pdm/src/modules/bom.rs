@@ -507,7 +507,7 @@ pub struct BomItemQuery {
     pub bom_version_id: Option<Uuid>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateBomVersionRequest {
     pub bom_no: String,
     pub name: String,
@@ -517,7 +517,7 @@ pub struct CreateBomVersionRequest {
     pub description: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct UpdateBomVersionRequest {
     pub bom_no: Option<String>,
     pub name: Option<String>,
@@ -527,7 +527,7 @@ pub struct UpdateBomVersionRequest {
     pub description: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateBomItemRequest {
     pub bom_version_id: Uuid,
     pub level: Option<i32>,
@@ -538,7 +538,7 @@ pub struct CreateBomItemRequest {
     pub remarks: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct UpdateBomItemRequest {
     pub level: Option<i32>,
     pub part_number: Option<String>,
@@ -548,12 +548,12 @@ pub struct UpdateBomItemRequest {
     pub remarks: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct BatchCreateBomItemsRequest {
     pub items: Vec<CreateBomItemRequest>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CompareBomVersionsRequest {
     pub bom_version_a_id: Uuid,
     pub bom_version_b_id: Uuid,
@@ -740,6 +740,7 @@ pub async fn get_bom_version(
     security(("BearerAuth" = ["pdm:document:write"])),
     path = "/api/pdm/bom-versions",
     tag = "pdm",
+    request_body = CreateBomVersionRequest,
     responses((status = 200, description = "OK")),
 )]
 pub async fn create_bom_version(
@@ -810,6 +811,7 @@ pub async fn create_bom_version(
     security(("BearerAuth" = ["pdm:document:write"])),
     path = "/api/pdm/bom-versions/{id}",
     tag = "pdm",
+    request_body = UpdateBomVersionRequest,
     params(("id" = Uuid, Path, description = "BOM 版本 ID")),
     responses((status = 200, description = "OK")),
 )]
@@ -1197,6 +1199,7 @@ pub async fn get_bom_item(
     security(("BearerAuth" = ["pdm:bom:write"])),
     path = "/api/pdm/bom-items",
     tag = "pdm",
+    request_body = CreateBomItemRequest,
     responses((status = 200, description = "OK")),
 )]
 pub async fn create_bom_item(
@@ -1276,6 +1279,7 @@ async fn insert_bom_item(
     security(("BearerAuth" = ["pdm:bom:write"])),
     path = "/api/pdm/bom-items/{id}",
     tag = "pdm",
+    request_body = UpdateBomItemRequest,
     params(("id" = Uuid, Path, description = "BOM 明细 ID")),
     responses((status = 200, description = "OK")),
 )]
@@ -1411,6 +1415,7 @@ pub async fn delete_bom_item(
     security(("BearerAuth" = ["pdm:bom:write"])),
     path = "/api/pdm/bom-versions/{id}/items/batch",
     tag = "pdm",
+    request_body = BatchCreateBomItemsRequest,
     params(("bomVersionId" = Uuid, Path, description = "BOM 版本 ID")),
     responses((status = 200, description = "OK")),
 )]
@@ -1470,6 +1475,7 @@ pub async fn batch_create_bom_items(
     security(("BearerAuth" = ["pdm:document:write"])),
     path = "/api/pdm/bom-compare",
     tag = "pdm",
+    request_body = CompareBomVersionsRequest,
     responses((status = 200, description = "OK")),
 )]
 pub async fn compare_bom_versions(

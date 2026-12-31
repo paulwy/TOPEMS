@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T22:46:13.190Z",
+  "generated_at": "2026-12-31T07:37:29.318Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1363,7 +1363,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/finance/FinanceLoanPage.tsx:319",
-            "svc/finance/src/modules/loans.rs:924"
+            "svc/finance/src/modules/loans.rs:987"
           ]
         },
         {
@@ -2278,8 +2278,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/mes/WorkStationPage.tsx:24",
-            "svc/mes/src/modules/capacity.rs:693",
-            "svc/mes/src/modules/capacity.rs:1002"
+            "svc/mes/src/modules/capacity.rs:716",
+            "svc/mes/src/modules/capacity.rs:1036"
           ]
         }
       ],
@@ -4046,7 +4046,7 @@
           "samples": [
             "apps/web/src/components/ticket/TicketCenterPage.tsx:529",
             "svc/ticket/src/handlers.rs:628",
-            "svc/ticket/src/handlers.rs:2753"
+            "svc/ticket/src/handlers.rs:2754"
           ]
         }
       ],
@@ -5506,7 +5506,7 @@
           "samples": [
             "svc/crm/src/modules/audit.rs:361",
             "svc/crm/src/modules/audit.rs:384",
-            "svc/crm/src/modules/contact.rs:849"
+            "svc/crm/src/modules/contact.rs:850"
           ]
         },
         {
@@ -5605,7 +5605,7 @@
           "covered": false,
           "samples": [
             "svc/crm/src/models/interaction.rs:46",
-            "svc/crm/src/modules/interaction.rs:351",
+            "svc/crm/src/modules/interaction.rs:353",
             "svc/crm/src/modules/interaction_status.rs:40"
           ]
         },
@@ -5651,7 +5651,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/crm/src/modules/interaction.rs:352",
+            "svc/crm/src/modules/interaction.rs:354",
             "svc/crm/src/modules/interaction_status.rs:41"
           ]
         },
@@ -6636,11 +6636,11 @@
     },
     "finance": {
       "value_count": 51,
-      "occurrences": 247,
+      "occurrences": 249,
       "values": [
         {
           "value": "approved",
-          "count": 26,
+          "count": 27,
           "covered": true,
           "samples": [
             "apps/web/src/components/finance/ConsolidationReportsPage.tsx:715",
@@ -6650,7 +6650,7 @@
         },
         {
           "value": "draft",
-          "count": 25,
+          "count": 26,
           "covered": true,
           "samples": [
             "apps/web/src/components/finance/ConsolidationReportsPage.tsx:279",
@@ -6704,7 +6704,7 @@
           "covered": true,
           "samples": [
             "svc/finance/src/modules/ap_payment_status.rs:64",
-            "svc/finance/src/modules/loans.rs:857",
+            "svc/finance/src/modules/loans.rs:899",
             "svc/finance/src/modules/payment_workflow_status.rs:63"
           ]
         },
@@ -6938,7 +6938,7 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/finance/src/modules/sales_invoice.rs:782",
+            "svc/finance/src/modules/sales_invoice.rs:825",
             "svc/finance/src/modules/sales_invoice.rs:64"
           ]
         },
@@ -7007,7 +7007,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/finance/FinanceLoanPage.tsx:319",
-            "svc/finance/src/modules/loans.rs:924"
+            "svc/finance/src/modules/loans.rs:987"
           ]
         },
         {
@@ -7073,7 +7073,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/tax_v56.rs:2454"
+            "svc/finance/src/modules/tax_v56.rs:2455"
           ]
         },
         {
@@ -7943,7 +7943,7 @@
           "covered": false,
           "samples": [
             "svc/master-data/src/modules/ai_governance_v59.rs:488",
-            "svc/master-data/src/modules/governance_v58.rs:2595",
+            "svc/master-data/src/modules/governance_v58.rs:2596",
             "svc/master-data/src/modules/quality_v51.rs:2009"
           ]
         },
@@ -7954,7 +7954,7 @@
           "samples": [
             "svc/master-data/src/modules/disaster_v56.rs:1197",
             "svc/master-data/src/modules/disaster_v56.rs:255",
-            "svc/master-data/src/modules/governance_v58.rs:2567"
+            "svc/master-data/src/modules/governance_v58.rs:2568"
           ]
         },
         {
@@ -7974,7 +7974,7 @@
           "samples": [
             "svc/master-data/src/modules/governance_v58.rs:502",
             "svc/master-data/src/modules/governance_v58.rs:810",
-            "svc/master-data/src/modules/governance_v58.rs:2564"
+            "svc/master-data/src/modules/governance_v58.rs:2565"
           ]
         },
         {
@@ -7992,7 +7992,7 @@
           "covered": false,
           "samples": [
             "svc/master-data/src/modules/commercial_v55.rs:196",
-            "svc/master-data/src/modules/governance_v58.rs:2568"
+            "svc/master-data/src/modules/governance_v58.rs:2569"
           ]
         },
         {
@@ -8001,7 +8001,7 @@
           "covered": false,
           "samples": [
             "svc/master-data/src/modules/disaster_v56.rs:231",
-            "svc/master-data/src/modules/governance_v58.rs:2566"
+            "svc/master-data/src/modules/governance_v58.rs:2567"
           ]
         },
         {
@@ -8010,7 +8010,7 @@
           "covered": false,
           "samples": [
             "svc/master-data/src/modules/disaster_v56.rs:254",
-            "svc/master-data/src/modules/governance_v58.rs:2593"
+            "svc/master-data/src/modules/governance_v58.rs:2594"
           ]
         },
         {
@@ -8027,7 +8027,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/governance_v58.rs:2594",
+            "svc/master-data/src/modules/governance_v58.rs:2595",
             "svc/master-data/src/modules/quality_v51.rs:1935"
           ]
         },
@@ -8037,7 +8037,7 @@
           "covered": false,
           "samples": [
             "svc/master-data/src/modules/lineage_v52.rs:1060",
-            "svc/master-data/src/modules/lineage_v52.rs:2594"
+            "svc/master-data/src/modules/lineage_v52.rs:2601"
           ]
         },
         {
@@ -8167,7 +8167,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/governance_v58.rs:2596"
+            "svc/master-data/src/modules/governance_v58.rs:2597"
           ]
         },
         {
@@ -8215,7 +8215,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/versioning_v54.rs:1269"
+            "svc/master-data/src/modules/versioning_v54.rs:1273"
           ]
         }
       ],
@@ -8332,8 +8332,8 @@
           "covered": false,
           "samples": [
             "svc/mes/src/modules/production_plan.rs:544",
-            "svc/mes/src/modules/production_plan.rs:620",
-            "svc/mes/src/modules/production_plan.rs:696"
+            "svc/mes/src/modules/production_plan.rs:621",
+            "svc/mes/src/modules/production_plan.rs:698"
           ]
         },
         {
@@ -8361,9 +8361,9 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "svc/mes/src/modules/capacity.rs:692",
-            "svc/mes/src/modules/capacity.rs:781",
-            "svc/mes/src/modules/capacity.rs:1001"
+            "svc/mes/src/modules/capacity.rs:715",
+            "svc/mes/src/modules/capacity.rs:804",
+            "svc/mes/src/modules/capacity.rs:1035"
           ]
         },
         {
@@ -8372,8 +8372,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/mes/WorkStationPage.tsx:24",
-            "svc/mes/src/modules/capacity.rs:693",
-            "svc/mes/src/modules/capacity.rs:1002"
+            "svc/mes/src/modules/capacity.rs:716",
+            "svc/mes/src/modules/capacity.rs:1036"
           ]
         },
         {
@@ -9116,7 +9116,7 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/pdm/src/modules/document.rs:1089",
+            "svc/pdm/src/modules/document.rs:1091",
             "svc/pdm/src/modules/production_batch.rs:641",
             "svc/pdm/src/modules/workflow.rs:986"
           ]
@@ -9146,8 +9146,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/pdm/src/modules/document.rs:915",
-            "svc/pdm/src/modules/document.rs:1090"
+            "svc/pdm/src/modules/document.rs:917",
+            "svc/pdm/src/modules/document.rs:1092"
           ]
         },
         {
@@ -10075,7 +10075,7 @@
           "samples": [
             "svc/rd/src/models/project_milestone.rs:25",
             "svc/rd/src/models/project_phase.rs:27",
-            "svc/rd/src/modules/project_milestone.rs:288"
+            "svc/rd/src/modules/project_milestone.rs:290"
           ]
         },
         {
@@ -10104,7 +10104,7 @@
           "covered": false,
           "samples": [
             "svc/rd/src/models/project_milestone.rs:24",
-            "svc/rd/src/modules/project_milestone.rs:289",
+            "svc/rd/src/modules/project_milestone.rs:291",
             "svc/rd/src/modules/project_report.rs:464"
           ]
         },
@@ -10125,7 +10125,7 @@
           "samples": [
             "svc/rd/src/models/project_phase.rs:178",
             "svc/rd/src/models/project_phase.rs:24",
-            "svc/rd/src/modules/project_phase.rs:340"
+            "svc/rd/src/modules/project_phase.rs:342"
           ]
         },
         {
@@ -10955,7 +10955,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/srm/src/modules/supplier.rs:1546"
+            "svc/srm/src/modules/supplier.rs:1547"
           ]
         },
         {
@@ -10963,7 +10963,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/srm/src/modules/supplier.rs:1694"
+            "svc/srm/src/modules/supplier.rs:1695"
           ]
         },
         {
@@ -11007,7 +11007,7 @@
           "samples": [
             "apps/web/src/components/ticket/TicketCenterPage.tsx:529",
             "svc/ticket/src/handlers.rs:628",
-            "svc/ticket/src/handlers.rs:2753"
+            "svc/ticket/src/handlers.rs:2754"
           ]
         },
         {
@@ -11025,8 +11025,8 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "svc/ticket/src/handlers.rs:2584",
-            "svc/ticket/src/handlers.rs:2757",
+            "svc/ticket/src/handlers.rs:2585",
+            "svc/ticket/src/handlers.rs:2758",
             "svc/ticket/src/ticket_ext.rs:1519"
           ]
         },
@@ -11046,7 +11046,7 @@
           "covered": true,
           "samples": [
             "svc/ticket/src/handlers.rs:642",
-            "svc/ticket/src/handlers.rs:2755"
+            "svc/ticket/src/handlers.rs:2756"
           ]
         }
       ],
@@ -11175,7 +11175,7 @@
           "count": 44,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/middleware/versioning.rs:830",
+            "svc/unified-core/src/middleware/versioning.rs:831",
             "svc/unified-core/src/modules/doc/services/governance.rs:443",
             "svc/unified-core/src/modules/doc/services/governance.rs:552"
           ]
@@ -11371,7 +11371,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/middleware/versioning.rs:839"
+            "svc/unified-core/src/middleware/versioning.rs:840"
           ]
         },
         {
@@ -11379,7 +11379,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/middleware/versioning.rs:849"
+            "svc/unified-core/src/middleware/versioning.rs:850"
           ]
         },
         {
@@ -11403,7 +11403,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/tenant/handlers.rs:1786"
+            "svc/unified-core/src/modules/tenant/handlers.rs:1787"
           ]
         },
         {

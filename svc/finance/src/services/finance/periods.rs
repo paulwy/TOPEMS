@@ -703,29 +703,6 @@ impl FinanceService {
         Ok(balance)
     }
 
-    /// 结转凭证号：按凭证所属期间（而非当前日期）编号，避免 12 月结转凭证
-    /// 在 11 月执行时与本期内另一张结转凭证取得相同编号。
-    async fn generate_period_voucher_no(
-        &self,
-        tenant_id: Uuid,
-        period: &str,
-        txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
-    ) -> Result<String, TopemsError> {
-        let prefix = format!("记{}", period);
-        let mut scope = self.read_scope(txn).await?;
-
-        let count: (i64,) = sqlx::query_as(only_own_schema_query!(
-            "finance",
-            "SELECT COUNT(*) FROM finance.core_finance_vouchers
-             WHERE deleted_at IS NULL AND tenant_id = $1 AND voucher_no LIKE $2"
-        ))
-        .bind(tenant_id)
-        .bind(format!("{}%", prefix))
-        .fetch_one(&mut scope)
-        .await?;
-        Ok(format!("{}{:04}", prefix, count.0 + 1))
-    }
-
     /// 结转凭证落库：借贷平衡校验 → 凭证 + 分录 + 总账 + 辅助核算余额，单事务原子化。
     /// 状态直接置为 posted（结转是期末动作，不再走审批），字段口径与普通凭证过账一致。
     async fn post_closing_voucher(
@@ -748,9 +725,18 @@ impl FinanceService {
             ));
         }
 
+        let mut no_scope = self.read_scope(txn).await?;
         let voucher_no = self
-            .generate_period_voucher_no(tenant_id, period, txn)
+            .next_voucher_no_in_scope(
+                &mut no_scope,
+                tenant_id,
+                company_id,
+                period,
+                VoucherType::General,
+            )
             .await?;
+        // 显式释放对请求事务的可变借用，供下方 write_scope 重新取用。
+        drop(no_scope);
         let voucher_date = Utc::now();
 
         let mut tx = self.write_scope(txn).await?;

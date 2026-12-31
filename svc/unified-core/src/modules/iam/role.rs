@@ -25,9 +25,12 @@ fn json_error(code: u16, message: &str) -> Response {
 
 /// 唯一约束冲突（SQLSTATE 23505）。
 ///
-/// `core_roles.name` 上的唯一约束是全局的：租户通道内的 `EXISTS` 只能看到
-/// 本租户 + 全局角色，看不到其他租户同名角色，因此跨租户重名或重名已软删
-/// 角色只会在 INSERT 时暴露为 23505，必须映射为 409 而不是 500。
+/// 角色名的唯一键自 20261230142139 起是「按作用域」的：
+/// `(name, COALESCE(tenant_id, 平台 nil)) WHERE deleted_at IS NULL`
+/// （索引 `uq_core_roles_name_scope`，替代原全局 `core_roles_name_key`）。
+/// 于是：同租户重名、或租户想遮蔽全局角色名，租户通道内的 `EXISTS` 能先看到并
+/// 直接返回 409；只有并发竞争（两个请求同时通过 EXISTS 再同时 INSERT）才会
+/// 落到 23505，仍必须映射为 409 而不是 500。
 fn is_unique_violation(err: &sqlx::Error) -> bool {
     matches!(err, sqlx::Error::Database(db) if db.code().as_deref() == Some("23505"))
 }
@@ -280,7 +283,10 @@ pub async fn create_role(
             }
         };
 
-    // 检查角色名是否已存在（在作用域内检查：租户通道能看到本租户角色 + 全局角色）
+    // 检查角色名是否已存在。角色名是按作用域唯一的（uq_core_roles_name_scope），
+    // 租户通道的 RLS 只放行「本租户 + 全局角色」，所以这条 EXISTS 正好表达了
+    // 「本租户内不重名，也不得遮蔽系统角色名」两层含义；其他租户的同名角色看不到、
+    // 也不会再触发 409。全局/平台分支走系统通道，看得到全表，等价于平台命名空间内判重。
     let exists: bool = match sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM public.core_roles WHERE deleted_at IS NULL AND name = $1)",
     )
@@ -604,6 +610,8 @@ pub async fn update_role(
             return json_error(403, "不能使用系统内置角色名");
         }
         if new_name != &current_name {
+            // 与 create_role 同口径：作用是「本租户内不重名 + 不得遮蔽系统角色名」，
+            // 其他租户的同名角色在租户通道里不可见，改到同名是允许的。
             let name_exists: bool = match sqlx::query_scalar(
                 "SELECT EXISTS(SELECT 1 FROM public.core_roles WHERE deleted_at IS NULL AND name = $1 AND id <> $2)",
             )
@@ -644,6 +652,9 @@ pub async fn update_role(
             Err(e) => {
                 let _ = tx.rollback().await;
                 tracing::error!("更新角色名称失败: {}", e);
+                if is_unique_violation(&e) {
+                    return json_error(409, "角色名已存在");
+                }
                 return json_error(500, &format!("更新角色失败: {}", e));
             }
         }

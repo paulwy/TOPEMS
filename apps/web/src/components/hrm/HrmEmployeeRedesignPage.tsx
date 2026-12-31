@@ -1,5 +1,5 @@
 import { designTokens } from '@topems/tokens';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useCallback, useState, useEffect, useMemo } from 'react';
 import styles from './HrmEmployeeRedesignPage.module.css';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -42,6 +42,27 @@ import '@/theme/redesign-tokens.css';
 import '@/theme/redesign-global.css';
 
 const QUERY_KEY = ['hrm', 'employees'];
+
+/**
+ * 表格列 key → 后端排序字段。
+ *
+ * 后端只接受白名单列（`svc/hrm/src/services/employee_service.rs` 的
+ * `employee_sort_column`），未知列会回退到工号；因此这里没登记的列
+ * 也不该被标成 sortable，否则点了没反应。
+ */
+const SORT_FIELD_MAP: Record<string, string | undefined> = {
+  emp_no: 'employee_number',
+  join_date: 'hire_date',
+  salary: 'monthly_salary',
+};
+
+type EmployeeSort = { key: string; direction: 'asc' | 'desc' };
+
+/** 员工管理列表默认口径：按工号升序（不是插入顺序）。 */
+const DEFAULT_SORT: EmployeeSort = { key: 'emp_no', direction: 'asc' };
+
+/** 后端默认排序字段，未知列也会回退到它（与后端白名单的兜底口径一致）。 */
+const DEFAULT_SORT_FIELD = 'employee_number';
 
 // 详情/卡片重复样式（等价抽取，值不变）
 const detailLabel: React.CSSProperties = {
@@ -182,6 +203,8 @@ const HrmEmployeeRedesignPage: React.FC = () => {
   const [deptFilter, setDeptFilter] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  // 排序走服务端：翻页/筛选都带着同一组排序参数，避免“只排当前页”的假象
+  const [sort, setSort] = useState<EmployeeSort>({ ...DEFAULT_SORT });
 
   const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
@@ -212,6 +235,8 @@ const HrmEmployeeRedesignPage: React.FC = () => {
       debouncedSearch,
       deptFilter,
       activeTab,
+      sort.key,
+      sort.direction,
       departments.length,
     ],
     queryFn: async () => {
@@ -223,9 +248,13 @@ const HrmEmployeeRedesignPage: React.FC = () => {
           search?: string;
           status?: string;
           department_id?: string;
+          sort_by?: string;
+          sort_order?: 'asc' | 'desc';
         } = {
           page: currentPage,
           page_size: pageSize,
+          sort_by: SORT_FIELD_MAP[sort.key] ?? DEFAULT_SORT_FIELD,
+          sort_order: sort.direction,
         };
         if (debouncedSearch) {
           params.search = debouncedSearch;
@@ -526,6 +555,12 @@ const HrmEmployeeRedesignPage: React.FC = () => {
     [departments, t]
   );
 
+  // 列头点击改排序：排序变了，原页码不再成立，回到第 1 页。
+  const handleSort = useCallback((key: string, direction: 'asc' | 'desc') => {
+    setSort({ key, direction });
+    setCurrentPage(1);
+  }, []);
+
   return (
     <>
       <ListPageTemplate<Employee>
@@ -583,6 +618,7 @@ const HrmEmployeeRedesignPage: React.FC = () => {
         error={error ? (error as Error).message : null}
         emptyTitle={t('hrm.employee_redesign_page.k8')}
         emptyDescription={t('hrm.employee_redesign_page.k9')}
+        tableProps={{ sort, onSort: handleSort }}
         footer={
           <div
             style={{

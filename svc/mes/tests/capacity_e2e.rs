@@ -56,7 +56,7 @@ async fn list_empty_returns_zero(pool: sqlx::PgPool) {
     // direct_query_debug：复制 handler SELECT 验证 decode
     let r = sqlx::query_as::<_, topems_mes::modules::capacity::Capacity>(
         r#"SELECT id, work_center_id, work_center_name, capacity_date,
-               available_hours::float8, used_hours::float8, utilization_rate::float8,
+               available_hours::float8, used_hours::float8, utilization_rate,
                status, tenant_id, created_at, updated_at
         FROM capacities WHERE tenant_id = $1 LIMIT 1"#,
     )

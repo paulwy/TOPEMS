@@ -114,7 +114,7 @@ const patterns = [
   },
   {
     id: 'legacy-line-height-var',
-    description: 'CSS 里比例行高只认 --leading-*，--line-height-{tight,normal,relaxed,reading} 是 TS 口径',
+    description: 'CSS 里比例行高只认 --leading-*，--line-height-{none,tight,snug,normal,relaxed,compact,reading} 是 TS 口径',
     // 第 40 轮：两套令牌同名不同值（--leading-tight 1.2 vs --line-height-tight 1.25、
     // relaxed 1.65 vs 1.75）。值暂未合并（会改观感），但使用面先收口：CSS 里比例行高只用
     // --leading-*；--line-height-xs..3xl 是尺寸型 rem 档，允许。
@@ -123,9 +123,11 @@ const patterns = [
     // 第 41 轮：CSS 语义层把 --leading-* 改成别名转发（`--leading-tight: var(--line-height-tight)`），
     // 那是**定义**、不是使用处，必须放行；在 `line-height:` 里直接写 var(--line-height-tight) 仍判红。
     // 第 44 轮：新增 reading 档（长文 1.8），别名与使用面同步纳入。
+    // 第 46 轮：补 compact 档，并把「别名定义放行」与「使用处判红」的枚举收成同一个七档集合 ——
+    // 此前 none / snug 只在 allowLineRegex 里、不在 regex 里，两侧枚举不一致，是第 41 轮补档时漏的。
     allowLineRegex:
-      /--leading-(?:none|tight|snug|normal|relaxed|reading)\s*:\s*var\(--line-height-(?:none|tight|snug|normal|relaxed|reading)\)\s*;/,
-    regex: /var\(--line-height-(?:tight|normal|relaxed|reading)\)/g,
+      /--leading-(?:none|tight|snug|normal|relaxed|compact|reading)\s*:\s*var\(--line-height-(?:none|tight|snug|normal|relaxed|compact|reading)\)\s*;/,
+    regex: /var\(--line-height-(?:none|tight|snug|normal|relaxed|compact|reading)\)/g,
   },
   {
     id: 'line-height-literal',
@@ -135,7 +137,19 @@ const patterns = [
     // （必须走 LINE_HEIGHT.* 或 var(--leading-*)）；刻度外的 4 处登记在 LINE_HEIGHT_LITERAL_ALLOW。
     // 只认声明本身 —— `--line-height-reading: 1.8`（生成层定义）前面是 `-`，负向断言排除；
     // `lineHeight: LINE_HEIGHT.relaxed` 不含数字，自然不命中。
-    regex: /(?<![\w-])line-height\s*:\s*[\d.]+|lineHeight\s*:\s*['"]?[\d.]+['"]?/g,
+    // 第 46 轮：数字后紧跟 px 的交给 line-height-absolute，这里不再重复报同一处。
+    regex: /(?<![\w-])line-height\s*:\s*[\d.]+|lineHeight\s*:\s*['"]?[\d.]+(?![\d.]|px)['"]?/g,
+  },
+  {
+    id: 'line-height-absolute',
+    description: '行高写成绝对 px 或模板字符串：松紧走比例令牌，撑高用 height / stretch（第 46 轮）',
+    // 第 46 轮：`line-height: 1.6px` 这类单位错 unitless-px 已经抓了，但另两种写法一直没人管：
+    //   1) `lineHeight: '32px'` / `line-height: 32px` —— 把间距或尺寸当行高用。px 行高不随字号
+    //      缩放，和比例档并存会让「同一视觉高度」有两套来源；
+    //   2) ``lineHeight: `${designTokens.spacing.xl}px` `` —— 模板字符串，静态扫描连数字都看不出，
+    //      已经绕过了 line-height-literal 的数字匹配（第 45 轮留下的那个缺口）。
+    // 需要「撑到固定高度」时用 height / minHeight / alignSelf: 'stretch' 表达，行高只表达松紧。
+    regex: /(?<![\w-])line-height\s*:\s*[\d.]+px\b|lineHeight\s*:\s*[`'"][^,}\n]*px\b|lineHeight\s*:\s*`/g,
   },
 ];
 
@@ -397,6 +411,10 @@ if (argv.includes('--selftest')) {
     write('apps/web/src/pages/inline-lh-bad.tsx', 'const s = { lineHeight: 1.4 };\n');
     write('apps/web/src/pages/inline-lh-ok.tsx', 'const s = { lineHeight: LINE_HEIGHT.relaxed };\n');
     write('apps/web/src/pages/css-lh-bad.css', '.a { line-height: 1.5; }\n');
+    // 第 46 轮：px 行高与模板字符串行高都要判红；撑高改用 height 的写法放过
+    write('apps/web/src/pages/abs-lh-bad.tsx', "const s = { lineHeight: '32px' };\n");
+    write('apps/web/src/pages/tpl-lh-bad.tsx', 'const s = { lineHeight: `${spacing.xl}px` };\n');
+    write('apps/web/src/pages/abs-lh-ok.tsx', 'const s = { lineHeight: LINE_HEIGHT.none, height: 32 };\n');
     write('apps/web/src/pages/css-lh-ok.css', '.a { line-height: var(--leading-normal); }\n');
     write('apps/web/src/pages/comment.tsx', '/* color: #abcdef; p: "9px" */\nconst x = 1;\n');
     write('apps/web/src/theme/tokens.ts', 'export const primary = "#0f62fe";\n');
@@ -435,6 +453,10 @@ if (argv.includes('--selftest')) {
     if (!byFile('css-lh-bad.css').length) bad.push('CSS 纯数字行高 1.5 未命中');
     if (byFile('css-lh-ok.css').length)
       bad.push(`CSS 令牌化行高被误报：${byFile('css-lh-ok.css')[0].sample}`);
+    if (!byFile('abs-lh-bad.tsx').length) bad.push('业务里 px 行高 32px 未命中');
+    if (!byFile('tpl-lh-bad.tsx').length) bad.push('模板字符串行高未命中');
+    if (byFile('abs-lh-ok.tsx').length)
+      bad.push(`LINE_HEIGHT 常量 + height 撑高被误报：${byFile('abs-lh-ok.tsx')[0].sample}`);
     if (byFile('css-ok.css').length)
       bad.push(`刻度外/已令牌化字号误报：${byFile('css-ok.css')[0].sample}`);
     if (byFile('sx-ok.tsx').length)

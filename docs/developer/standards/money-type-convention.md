@@ -39,7 +39,7 @@ double precision → f64                       → f64（仅限比率/分数/阈
 | `_ratio`（无 rate 后缀的分数） | **0–1 分数** | `calc_budget_usage_ratio`、`completion_ratio` | 展示时 `* 100` 或交格式化函数 |
 
 - 计算型分数若下游字段名以 `_rate` 结尾，必须在 DTO 边界乘 100 换成百分数，**不要**把 0–1 值直接塞进 `_rate` 字段；反之亦然。
-- 存量核对结论（2026-12-29）：`rd` 的 `project_report` 三个 `_rate` 已按 0–100 出网并 `round_dp(4)`；`rd` 内部工具函数按 0–1 命名 `calc_budget_usage_ratio`；`mes` 的 `ProcessFlowPage.tsx` 对 `utilization_rate`（列 `numeric(5,2)`，按 0–100 存）再乘 100，属刻度错配待修。
+- 存量核对结论（2026-12-30 更新）：`rd` 的 `project_report` 三个 `_rate` 已按 0–100 出网并 `round_dp(4)`；`rd` 内部工具函数按 0–1 命名 `calc_budget_usage_ratio`；`mes.capacities.utilization_rate`（`numeric(5,2)`，0–100）已按列类型改 `Decimal` 读、出网字符串，`capacity.rs` 的 `::float8` 已清到 0，`ProcessFlowPage.tsx` 的 100 倍刻度错配同步修正（后端 `process_flow.rs` 本就按 0–100 算）。
 
 ## 3. 各层细则
 
@@ -96,4 +96,5 @@ double precision → f64                       → f64（仅限比率/分数/阈
 | DB 金额列 | hardening 迁移 111 列 / 62 表改为 `numeric(18,4)` | 迁移已落地 |
 | Rust 模型 | 复核确认 34 处运行期解码路径类型滞后于迁移（finance 24，其余 erp / rd / pdm / scm） | 按文件分批迁移中 |
 | 既有先例 | `svc/pm` 的 `Budget` / `BudgetItem` 实体 + Request 全链 `Decimal`；finance 事件入站金额已全链 `Decimal` | 作为新代码参照 |
+| 比率列已收口 | `mes.capacities.utilization_rate`（`numeric(5,2)`）→ `Decimal`，`calc_utilization` 在 `Decimal` 域算、`round_dp(2)` 对齐列精度，`analytics` 热力图与均值同口径 | 2026-12-30 落地 |
 | 序列化契约 | `Decimal` 默认序列化为 JSON 字符串（未开 `serde-float`）；utoipa `decimal` ⇒ schema `String`；前端金额类型写 `number \| string` | 后端无需改动；前端需配套 `parseMoney()` 解析 |

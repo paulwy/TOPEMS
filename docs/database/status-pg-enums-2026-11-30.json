@@ -1,0 +1,38 @@
+{
+ "note": "库内 status 枚举快照。由 scripts/gen-status-check-candidates.py --refresh-enums 生成，只读不手改；刷新后需重跑 --write 并一起提交。",
+ "source_dsn": "dbname=topems_prod",
+ "generated_at": "2026-12-30T02:07:56Z",
+ "query": "select c.table_schema||'.'||c.table_name||'.'||c.column_name||'='||t.typname||'='||string_agg(e.enumlabel,',' order by e.enumsortorder) from information_schema.columns c join pg_namespace n on n.nspname=c.table_schema join pg_type t on t.typtype='e' and t.typnamespace=n.oid and (t.typname = c.table_name||'_'||c.column_name or t.typname = rtrim(c.table_name,'s')||'_'||c.column_name or t.typname = c.column_name) join pg_enum e on e.enumtypid=t.oid where c.column_name like '%status%' and c.data_type in ('character varying','text') group by c.table_schema, c.table_name, c.column_name, t.typname order by c.table_schema, c.table_name, c.column_name",
+ "columns": [
+  {
+   "key": "finance.finance_v55_reconciliation_results.match_status",
+   "type": "match_status",
+   "values": [
+    "unmatched",
+    "matched",
+    "diff",
+    "manual"
+   ]
+  },
+  {
+   "key": "finance.reconciliation_item_snapshots.match_status",
+   "type": "match_status",
+   "values": [
+    "unmatched",
+    "matched",
+    "diff",
+    "manual"
+   ]
+  },
+  {
+   "key": "public.approvals.status",
+   "type": "approval_status",
+   "values": [
+    "pending",
+    "approved",
+    "rejected",
+    "cancelled"
+   ]
+  }
+ ]
+}
