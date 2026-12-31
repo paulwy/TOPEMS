@@ -74,7 +74,7 @@ fn validate_enum(field: &str, value: &str, allowed: &[&str]) -> Result<(), Strin
 ///
 /// 没有任何控制点时返回 0：原先 `total == 0` 直接给 100.0，空账套会生成一份
 /// 「100% 合规」的矩阵，把「没做内控」显示成「内控完全达标」。
-#[allow(clippy::cast_precision_loss)]
+#[allow(clippy::as_conversions, clippy::cast_precision_loss)]
 fn matrix_compliance_rate(total: i64, effective: i64) -> f64 {
     if total <= 0 {
         0.0
