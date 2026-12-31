@@ -39,8 +39,11 @@ fn get_runtime_url() -> String {
 /// `require_module_access("mes")` 与各 handler 的 `check_permission` 判定的也正是
 /// `mes:read` / `mes:write` / `mes:delete` / `mes:approve` / `mes:admin` 这五个码。
 ///
-/// 三段式资源码（`mes:production_order:read` 之类）由数据库种子与菜单维护，
-/// 不由插件运行时声明 —— 声明它们只会往注册中心写进一批服务端解析不了的码。
+/// 三段式资源码（`mes:production_order:read` 之类）本身是合法的、可解析的：
+/// `topems_shared_auth::permission::ResourcePermission::parse` 明确支持 3 段（V21.0
+/// 向后兼容，scope=All）与 4 段，但它们**由数据库种子与菜单维护**，不由插件运行时声明。
+/// 插件运行时只声明模块级码，避免「注册中心的能力清单」与「种子/菜单里的资源码」各维护一套、
+/// 出现两份互相漂移的真值。
 fn mes_permission_defs() -> Vec<PermissionDef> {
     vec![
         PermissionDef {
