@@ -847,7 +847,7 @@ pub async fn get_alert_statistics(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:alert:read"])),
-    path = "/alerts/summary",
+    path = "/api/wms/alerts/summary",
     tag = "inventory_alert",
     operation_id = "get_alert_summary",
     responses(
@@ -896,7 +896,7 @@ pub async fn get_alert_summary(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:alert:read"])),
-    path = "/alerts/by-warehouse",
+    path = "/api/wms/alerts/by-warehouse",
     tag = "inventory_alert",
     operation_id = "get_alerts_by_warehouse",
     responses(

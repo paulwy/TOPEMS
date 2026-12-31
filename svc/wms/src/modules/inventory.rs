@@ -144,7 +144,7 @@ where
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/dashboard",
+    path = "/api/wms/dashboard",
     tag = "wms",
     responses((status = 200, description = "OK"))
 )]
