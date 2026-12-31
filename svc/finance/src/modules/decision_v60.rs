@@ -71,6 +71,10 @@ impl DecisionScenarioType {
         }
     }
 
+    /// 兼容入口：仅用于「调用方已用 [`Self::try_from_str`] 校验过」或「读取 DB 存量值」两种场景。
+    ///
+    /// 未校验的入参走这里会把未知值静默改写成 `investment`，落库后调用方以为存进去了。
+    /// 写路径的校验在外层 handler（`create_scenario_handler`）里做，见那里的 400 分支。
     fn from_str(s: &str) -> Self {
         Self::try_from_str(s).unwrap_or(DecisionScenarioType::Investment)
     }
@@ -141,6 +145,14 @@ pub enum AlertCondition {
 }
 
 impl AlertCondition {
+    /// `finance.finance_v60_alert_rules.condition` 的规范取值集合。
+    pub const DB_VALUES: [&'static str; 4] = ["above", "below", "between", "change"];
+
+    /// 当前表结构能真正判定的条件。`change`（环比变化）需要上一期基线值，
+    /// 而规则表只有单个 `threshold`，没有 baseline 列，任何实现都只能拿当期值与阈值比，
+    /// 语义上是错的 —— 因此创建规则时显式拒绝，而不是留一条永不触发的规则。
+    pub const SUPPORTED_VALUES: [&'static str; 3] = ["above", "below", "between"];
+
     fn as_str(&self) -> &'static str {
         match self {
             AlertCondition::Above => "above",
@@ -150,6 +162,17 @@ impl AlertCondition {
         }
     }
 
+    fn try_from_str(s: &str) -> Option<Self> {
+        match s.trim() {
+            "above" => Some(AlertCondition::Above),
+            "below" => Some(AlertCondition::Below),
+            "between" => Some(AlertCondition::Between),
+            "change" => Some(AlertCondition::Change),
+            _ => None,
+        }
+    }
+
+    /// 兼容入口：仅用于读取 DB 存量值；写路径必须先校验（见 `create_alert_rule`）。
     fn from_str(s: &str) -> Self {
         match s {
             "below" => AlertCondition::Below,
@@ -157,6 +180,27 @@ impl AlertCondition {
             "change" => AlertCondition::Change,
             _ => AlertCondition::Above,
         }
+    }
+
+    /// 校验创建规则请求里的 `condition`：缺省归一化为 `above`（与列默认值一致），
+    /// 非法值 400，`change` 因缺乏基线值而单独给出 400 及原因。
+    pub fn parse_request(raw: Option<&str>) -> Result<Self, TopemsError> {
+        let Some(raw) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
+            return Ok(Self::Above);
+        };
+        let parsed = Self::try_from_str(raw).ok_or_else(|| {
+            TopemsError::ValidationFailed(format!(
+                "非法预警条件: {raw}，可选值: {}",
+                Self::DB_VALUES.as_slice().join("/")
+            ))
+        })?;
+        if parsed == Self::Change {
+            return Err(TopemsError::ValidationFailed(format!(
+                "预警条件 change 需要上一期基线值，规则表只有 threshold 单列、无 baseline，暂不支持；当前可用: {}",
+                Self::SUPPORTED_VALUES.join("/")
+            )));
+        }
+        Ok(parsed)
     }
 }
 
@@ -222,6 +266,18 @@ pub enum AlertStatus {
 }
 
 impl AlertStatus {
+    /// `finance.finance_v60_alerts` 的 `ck_finance_v60_alerts_status_standard` 允许集合
+    /// （见 `20261120170000_finance_schema_canonical.sql:1703`）。注意其中**不含 `suppressed`**。
+    pub const DB_ALLOWED: [&'static str; 7] = [
+        "active",
+        "inactive",
+        "archived",
+        "draft",
+        "pending",
+        "acknowledged",
+        "resolved",
+    ];
+
     fn as_str(&self) -> &'static str {
         match self {
             AlertStatus::Active => "active",
@@ -241,18 +297,25 @@ impl AlertStatus {
         }
     }
 
-    /// active → acknowledged → resolved；active/acknowledged 可直接解决；
+    /// active → acknowledged → resolved；active 可直接 resolved；
     /// resolved / suppressed 为终态。
+    ///
+    /// **`suppressed` 只作为读侧兼容保留**：DB 的 CHECK 未收录该值
+    /// （`ck_finance_v60_alerts_status_standard`），任何写 `suppressed` 的语句都会在库端报错，
+    /// 所以状态机不再把它作为可转换目标，也不提供写入路径。
     fn can_transition_to(&self, target: &Self) -> Result<(), String> {
         if self == target {
             return Ok(());
         }
+        if *target == Self::Suppressed {
+            return Err(
+                "预警状态 suppressed 未被 DB CHECK 收录（ck_finance_v60_alerts_status_standard），不支持流转"
+                    .to_string(),
+            );
+        }
         let allowed = match self {
-            Self::Active => matches!(
-                target,
-                Self::Acknowledged | Self::Resolved | Self::Suppressed
-            ),
-            Self::Acknowledged => matches!(target, Self::Resolved | Self::Suppressed),
+            Self::Active => matches!(target, Self::Acknowledged | Self::Resolved),
+            Self::Acknowledged => matches!(target, Self::Resolved),
             Self::Resolved | Self::Suppressed => false,
         };
         if allowed {
@@ -277,6 +340,9 @@ pub enum AlertChannelType {
 }
 
 impl AlertChannelType {
+    /// `finance.finance_v60_alert_channels.channel_type` 的规范取值集合。
+    pub const DB_VALUES: [&'static str; 4] = ["email", "slack", "webhook", "dashboard"];
+
     fn as_str(&self) -> &'static str {
         match self {
             AlertChannelType::Email => "email",
@@ -286,6 +352,17 @@ impl AlertChannelType {
         }
     }
 
+    fn try_from_str(s: &str) -> Option<Self> {
+        match s.trim() {
+            "email" => Some(AlertChannelType::Email),
+            "slack" => Some(AlertChannelType::Slack),
+            "webhook" => Some(AlertChannelType::Webhook),
+            "dashboard" => Some(AlertChannelType::Dashboard),
+            _ => None,
+        }
+    }
+
+    /// 兼容入口：仅用于读取 DB 存量值；写路径必须先校验（见 `configure_channel`）。
     fn from_str(s: &str) -> Self {
         match s {
             "slack" => AlertChannelType::Slack,
@@ -293,6 +370,19 @@ impl AlertChannelType {
             "dashboard" => AlertChannelType::Dashboard,
             _ => AlertChannelType::Email,
         }
+    }
+
+    /// 校验渠道类型：缺省归一化为 `email`（与列默认值一致），非法值 400。
+    pub fn parse_request(raw: Option<&str>) -> Result<Self, TopemsError> {
+        let Some(raw) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
+            return Ok(Self::Email);
+        };
+        Self::try_from_str(raw).ok_or_else(|| {
+            TopemsError::ValidationFailed(format!(
+                "非法预警渠道类型: {raw}，可选值: {}",
+                Self::DB_VALUES.as_slice().join("/")
+            ))
+        })
     }
 }
 
@@ -522,24 +612,36 @@ impl DecisionEngine {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
         scenario_id: Uuid,
-        _req: Option<EvaluateScenarioRequest>,
-    ) -> Result<DecisionResult, sqlx::Error> {
+        req: Option<EvaluateScenarioRequest>,
+    ) -> Result<DecisionResult, TopemsError> {
         let mut scope = db.scope_with(txn).await?;
         let scenario = sqlx::query_as::<_, DecisionScenario>(
-            only_own_schema_query!("finance", "SELECT id, name, scenario_type, parameters, objectives, constraints, status, created_at, updated_at FROM finance.finance_v60_decision_scenarios WHERE id = $1 AND tenant_id = $2"),
+            only_own_schema_query!("finance", "SELECT id, name, scenario_type, parameters, objectives, constraints, status, created_at, updated_at FROM finance.finance_v60_decision_scenarios WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"),
         )
         .bind(scenario_id)
         .bind(tenant_id)
-        .fetch_one(&mut scope)
-        .await?;
+        .fetch_optional(&mut scope)
+        .await?
+        .ok_or_else(|| {
+            TopemsError::DatabaseRecordNotFound("决策场景不存在或已删除".to_string())
+        })?;
 
+        // 原实现：已评估/已归档场景一律 `Err(RowNotFound)`，被 From<sqlx::Error> 翻成
+        // 「记录不存在」的 404 —— 场景明明在库里，前端只能看到「不存在」。改为显式说明原因。
         match DecisionStatus::from_str(&scenario.status) {
             Some(DecisionStatus::Draft | DecisionStatus::Active) => {}
-            Some(DecisionStatus::Evaluated | DecisionStatus::Archived) => {
-                return Err(sqlx::Error::RowNotFound);
+            Some(DecisionStatus::Evaluated) => {
+                return Err(TopemsError::BusinessLogic(
+                    "场景已评估完成，不允许重复评估；如需按新参数重算请新建场景".to_string(),
+                ));
+            }
+            Some(DecisionStatus::Archived) => {
+                return Err(TopemsError::BusinessLogic(
+                    "场景已归档，不允许再评估".to_string(),
+                ));
             }
             None => {
-                return Err(sqlx::Error::Protocol(format!(
+                return Err(TopemsError::ValidationFailed(format!(
                     "非法决策场景状态: {}",
                     scenario.status
                 )));
@@ -554,10 +656,20 @@ impl DecisionEngine {
             .constraints
             .clone()
             .unwrap_or_else(|| serde_json::json!([]));
-        let parameters = scenario
-            .parameters
-            .clone()
-            .unwrap_or_else(|| serde_json::json!({}));
+        // 请求里的 parameters 若给出则覆盖场景中保存的那份参与打分；原实现把 `req` 整个
+        // 声明成 `_req` 丢弃，前端「带新参数重算」的调用完全无效。这里不回写场景，
+        // 避免「评估一次就悄悄改动配置」的副作用。
+        let (parameters, parameters_source) = match req.as_ref().and_then(|r| r.parameters.clone())
+        {
+            Some(p) => (p, "request"),
+            None => (
+                scenario
+                    .parameters
+                    .clone()
+                    .unwrap_or_else(|| serde_json::json!({})),
+                "stored",
+            ),
+        };
 
         let obj_count = objectives.as_array().map(|arr| arr.len()).unwrap_or(0);
         let con_count = constraints.as_array().map(|arr| arr.len()).unwrap_or(0);
@@ -591,6 +703,12 @@ impl DecisionEngine {
             "objective_count": obj_count,
             "constraint_count": con_count,
             "parameters_used": parameters.as_object().map(|m| m.len()).unwrap_or(0),
+            "parameters_source": parameters_source,
+            // 口径声明：这个分数不是任何统计模型或优化器的输出，只是
+            // 「0.5 基数 + 目标数×0.05（上限 0.3）− 约束超 3 条罚 0.1」的规则打分，
+            // 用途是给规则建议排序。调用方不得把它当概率、预测精度或评估结论引用。
+            "scoring_basis": "objective_and_constraint_count_heuristic",
+            "confidence_is_model_output": false,
         });
 
         let now = Utc::now();
@@ -615,7 +733,7 @@ impl DecisionEngine {
         .await?;
 
         sqlx::query(
-            only_own_schema_query!("finance", "UPDATE finance.finance_v60_decision_scenarios SET status = $4, updated_at = $1 WHERE id = $2 AND tenant_id = $3 AND status IN ($5, $6)"),
+            only_own_schema_query!("finance", "UPDATE finance.finance_v60_decision_scenarios SET status = $4, updated_at = $1 WHERE id = $2 AND tenant_id = $3 AND status IN ($5, $6) AND deleted_at IS NULL"),
         )
         .bind(now)
         .bind(scenario_id)
@@ -672,13 +790,15 @@ impl DecisionEngine {
         }
     }
 
-    #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
     fn generate_alternatives(scenario: &DecisionScenario, confidence: f64) -> serde_json::Value {
         let base_score = confidence;
+        // 原实现写作 `(base_score * 0.9).round() as i32 as f64 / 10.0`：先乘 0.9 再取整
+        // 再除以 10，任何 0..1 的输入都会被压成 0.0 或 0.1，方案 A 的分数与 confidence
+        // 几乎脱钩（0.9 的稳健折让丢了）。这里直接取 0.9 倍并夹到 [0,1]。
         serde_json::json!([
             {
                 "action": "方案A - 稳健策略",
-                "score": (base_score * 0.9).round() as i32 as f64 / 10.0,
+                "score": (base_score * 0.9).clamp(0.0, 1.0),
                 "reasoning": "风险可控，收益稳定，适合保守型决策者"
             },
             {
@@ -701,10 +821,13 @@ impl DecisionEngine {
         scenario_id: Uuid,
     ) -> Result<DecisionResult, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
+        // tenant_id 原本声明了却一次没读：普通租户靠 RLS 兜底，超管通道（app.rls_system=on）
+        // 放宽 RLS 后就能读到别的租户。落成显式谓词，与 period_net_total 的修法一致。
         let row = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, scenario_id, recommended_action, alternatives, expected_impact, risk_level, confidence, decided_at FROM finance.finance_v60_decision_results WHERE scenario_id = $1 ORDER BY decided_at DESC LIMIT 1"),
+            only_own_schema_query!("finance", "SELECT id, scenario_id, recommended_action, alternatives, expected_impact, risk_level, confidence, decided_at FROM finance.finance_v60_decision_results WHERE scenario_id = $1 AND ($2::uuid IS NULL OR tenant_id = $2) AND deleted_at IS NULL ORDER BY decided_at DESC LIMIT 1"),
         )
         .bind(scenario_id)
+        .bind(tenant_id)
         .fetch_one(&mut scope)
         .await;
         scope.commit().await?;
@@ -718,8 +841,9 @@ impl DecisionEngine {
     ) -> Result<Vec<DecisionScenario>, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
         let rows = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, name, scenario_type, parameters, objectives, constraints, status, created_at, updated_at FROM finance.finance_v60_decision_scenarios ORDER BY created_at DESC LIMIT 200"),
+            only_own_schema_query!("finance", "SELECT id, name, scenario_type, parameters, objectives, constraints, status, created_at, updated_at FROM finance.finance_v60_decision_scenarios WHERE ($1::uuid IS NULL OR tenant_id = $1) AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 200"),
         )
+        .bind(tenant_id)
         .fetch_all(&mut scope)
         .await;
         scope.commit().await?;
@@ -734,9 +858,10 @@ impl DecisionEngine {
     ) -> Result<serde_json::Value, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
         let result = sqlx::query_as::<_, DecisionResult>(
-            only_own_schema_query!("finance", "SELECT id, scenario_id, recommended_action, alternatives, expected_impact, risk_level, confidence, decided_at FROM finance.finance_v60_decision_results WHERE scenario_id = $1 ORDER BY decided_at DESC LIMIT 1"),
+            only_own_schema_query!("finance", "SELECT id, scenario_id, recommended_action, alternatives, expected_impact, risk_level, confidence, decided_at FROM finance.finance_v60_decision_results WHERE scenario_id = $1 AND ($2::uuid IS NULL OR tenant_id = $2) AND deleted_at IS NULL ORDER BY decided_at DESC LIMIT 1"),
         )
         .bind(scenario_id)
+        .bind(tenant_id)
         .fetch_optional(&mut scope)
         .await?;
 
@@ -756,41 +881,53 @@ impl DecisionEngine {
     ) -> Result<serde_json::Value, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
         let mut comparisons = Vec::new();
+        let mut missing_ids = Vec::new();
 
         for sid in &scenario_ids {
+            // 原实现写 `if let Ok(Some(s))`：查询真出错也会被静默跳过，响应里既没有该场景
+            // 也没有任何错误提示；`comparison_count` 还取的是请求长度，传 3 个只有 1 个
+            // 有效时照样回 3。这里把错误传出去，并如实区分「实际比较」与「查不到的 ID」。
             let scenario = sqlx::query_as::<_, DecisionScenario>(
-                only_own_schema_query!("finance", "SELECT id, name, scenario_type, parameters, objectives, constraints, status, created_at, updated_at FROM finance.finance_v60_decision_scenarios WHERE id = $1 AND tenant_id = $2"),
+                only_own_schema_query!("finance", "SELECT id, name, scenario_type, parameters, objectives, constraints, status, created_at, updated_at FROM finance.finance_v60_decision_scenarios WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"),
             )
             .bind(sid)
             .bind(tenant_id)
             .fetch_optional(&mut scope)
-            .await;
+            .await?;
 
-            if let Ok(Some(s)) = scenario {
-                let result: Option<DecisionResult> = sqlx::query_as(
-                    only_own_schema_query!("finance", "SELECT id, scenario_id, recommended_action, alternatives, expected_impact, risk_level, confidence, decided_at FROM finance.finance_v60_decision_results WHERE scenario_id = $1 AND tenant_id = $2 ORDER BY decided_at DESC LIMIT 1"),
-                )
-                .bind(sid)
-                .bind(tenant_id)
-                .fetch_optional(&mut scope)
-                .await?;
+            let Some(s) = scenario else {
+                missing_ids.push(*sid);
+                continue;
+            };
 
-                comparisons.push(serde_json::json!({
-                    "scenario_id": s.id,
-                    "name": s.name,
-                    "type": s.scenario_type,
-                    "status": s.status,
-                    "confidence": result.as_ref().map(|r| r.confidence).unwrap_or(0.0),
-                    "risk_level": result.as_ref().map(|r| r.risk_level.as_str()).unwrap_or("N/A"),
-                    "recommended_action": result.as_ref().map(|r| r.recommended_action.as_str()).unwrap_or("N/A"),
-                }));
-            }
+            let result: Option<DecisionResult> = sqlx::query_as(
+                only_own_schema_query!("finance", "SELECT id, scenario_id, recommended_action, alternatives, expected_impact, risk_level, confidence, decided_at FROM finance.finance_v60_decision_results WHERE scenario_id = $1 AND tenant_id = $2 AND deleted_at IS NULL ORDER BY decided_at DESC LIMIT 1"),
+            )
+            .bind(sid)
+            .bind(tenant_id)
+            .fetch_optional(&mut scope)
+            .await?;
+
+            comparisons.push(serde_json::json!({
+                "scenario_id": s.id,
+                "name": s.name,
+                "type": s.scenario_type,
+                "status": s.status,
+                // 未评估的场景没有结果行，此前把 confidence 填 0.0、risk_level 填 "N/A"，
+                // 让它看起来像「评估过且分数为 0」。改为 null + 显式标记。
+                "evaluated": result.is_some(),
+                "confidence": result.as_ref().map(|r| r.confidence),
+                "risk_level": result.as_ref().map(|r| r.risk_level.as_str()),
+                "recommended_action": result.as_ref().map(|r| r.recommended_action.as_str()),
+            }));
         }
 
         scope.commit().await?;
         Ok(serde_json::json!({
             "scenarios": comparisons,
-            "comparison_count": scenario_ids.len(),
+            "comparison_count": comparisons.len(),
+            "requested_count": scenario_ids.len(),
+            "missing_ids": missing_ids,
         }))
     }
 
@@ -801,8 +938,9 @@ impl DecisionEngine {
     ) -> Result<Vec<DecisionResult>, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
         let rows = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, scenario_id, recommended_action, alternatives, expected_impact, risk_level, confidence, decided_at FROM finance.finance_v60_decision_results ORDER BY decided_at DESC LIMIT 500"),
+            only_own_schema_query!("finance", "SELECT id, scenario_id, recommended_action, alternatives, expected_impact, risk_level, confidence, decided_at FROM finance.finance_v60_decision_results WHERE ($1::uuid IS NULL OR tenant_id = $1) AND deleted_at IS NULL ORDER BY decided_at DESC LIMIT 500"),
         )
+        .bind(tenant_id)
         .fetch_all(&mut scope)
         .await;
         scope.commit().await?;
@@ -815,18 +953,21 @@ impl DecisionEngine {
         tenant_id: Uuid,
         scenario_id: Uuid,
         req: SensitivityAnalysisRequest,
-    ) -> Result<serde_json::Value, sqlx::Error> {
+    ) -> Result<serde_json::Value, TopemsError> {
         let mut scope = db.scope_with(txn).await?;
         let scenario = sqlx::query_as::<_, DecisionScenario>(
-            only_own_schema_query!("finance", "SELECT id, name, scenario_type, parameters, objectives, constraints, status, created_at, updated_at FROM finance.finance_v60_decision_scenarios WHERE id = $1 AND tenant_id = $2"),
+            only_own_schema_query!("finance", "SELECT id, name, scenario_type, parameters, objectives, constraints, status, created_at, updated_at FROM finance.finance_v60_decision_scenarios WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"),
         )
         .bind(scenario_id)
         .bind(tenant_id)
-        .fetch_one(&mut scope)
-        .await?;
+        .fetch_optional(&mut scope)
+        .await?
+        .ok_or_else(|| {
+            TopemsError::DatabaseRecordNotFound("决策场景不存在或已删除".to_string())
+        })?;
 
         let base_result = sqlx::query_as::<_, DecisionResult>(
-            only_own_schema_query!("finance", "SELECT id, scenario_id, recommended_action, alternatives, expected_impact, risk_level, confidence, decided_at FROM finance.finance_v60_decision_results WHERE scenario_id = $1 AND tenant_id = $2 ORDER BY decided_at DESC LIMIT 1"),
+            only_own_schema_query!("finance", "SELECT id, scenario_id, recommended_action, alternatives, expected_impact, risk_level, confidence, decided_at FROM finance.finance_v60_decision_results WHERE scenario_id = $1 AND tenant_id = $2 AND deleted_at IS NULL ORDER BY decided_at DESC LIMIT 1"),
         )
         .bind(scenario_id)
         .bind(tenant_id)
@@ -834,10 +975,44 @@ impl DecisionEngine {
         .await?;
 
         scope.commit().await?;
-        let base_confidence = base_result.as_ref().map(|r| r.confidence).unwrap_or(0.5);
+        // 没有评估结果时原实现用 0.5 兜底：等于凭空造一个基线再算偏移量，
+        // 前端看到的 delta 全是从假基线推出来的。
+        let base_confidence = base_result.as_ref().map(|r| r.confidence).ok_or_else(|| {
+            TopemsError::ValidationFailed(
+                "场景尚未评估，没有可偏移的基线分数；请先调用 POST /decision/evaluate/{id}"
+                    .to_string(),
+            )
+        })?;
 
         let variation = req.variation.unwrap_or(0.1);
-        let param_name = req.parameter_name.unwrap_or_else(|| "default".to_string());
+        if !(variation.is_finite() && variation > 0.0 && variation <= 1.0) {
+            return Err(TopemsError::ValidationFailed(format!(
+                "variation 必须在 (0, 1] 区间内，收到 {variation}"
+            )));
+        }
+
+        // parameter_name 原本只用来回显：传一个根本不存在的字段也会返回一份「分析结果」。
+        let param_name = match req
+            .parameter_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            Some(name) => {
+                let exists = scenario
+                    .parameters
+                    .as_ref()
+                    .and_then(|p| p.get(name))
+                    .is_some();
+                if !exists {
+                    return Err(TopemsError::ValidationFailed(format!(
+                        "场景 parameters 中不存在字段 {name}，无法对其做敏感性分析"
+                    )));
+                }
+                name.to_string()
+            }
+            None => "confidence".to_string(),
+        };
 
         let mut variations = Vec::new();
         for factor in &[
@@ -861,6 +1036,11 @@ impl DecisionEngine {
             "base_confidence": base_confidence,
             "variations": variations,
             "analysis_timestamp": Utc::now().to_rfc3339(),
+            // 口径声明：当前启发式评分只读 objectives / constraints 的数量，
+            // 不读 parameters 的数值，所以参数数值扰动不会改变分数；
+            // variations 是「基线按比例偏移」的示意，不是模型重算结果。
+            "scoring_basis": "baseline_percentage_shift_not_model_rerun",
+            "model_reads_parameter_values": false,
         }))
     }
 }
@@ -923,6 +1103,12 @@ impl CreateAlertRuleRequest {
     pub fn normalized_severity(&self) -> Result<AlertSeverity, TopemsError> {
         AlertSeverity::parse_request(self.severity.as_deref())
     }
+
+    /// 校验并归一化请求里的 condition：缺省/空白归一化为 above，非法值与
+    /// `change`（缺基线列，无法判定）返回 400。
+    pub fn normalized_condition(&self) -> Result<AlertCondition, TopemsError> {
+        AlertCondition::parse_request(self.condition.as_deref())
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -960,14 +1146,12 @@ impl AlertEngine {
         // 已由 `CreateAlertRuleRequest::normalized_severity` 校验并归一化；
         // 引擎不再对非法/缺失值做静默回落，避免与 handler 的 400 校验形成两套策略。
         severity: AlertSeverity,
+        // 同上，来自 `normalized_condition`。原实现在引擎里用
+        // `AlertCondition::from_str` 兜底，传 `condition: "gt"` 会被静默存成 `above`。
+        condition: AlertCondition,
     ) -> Result<AlertRule, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
         let id = Uuid::new_v4();
-        let condition = req
-            .condition
-            .as_deref()
-            .map(AlertCondition::from_str)
-            .unwrap_or(AlertCondition::Above);
         let threshold = req.threshold.unwrap_or(0.0);
         let enabled = req.enabled.unwrap_or(true);
 
@@ -999,8 +1183,9 @@ impl AlertEngine {
     ) -> Result<Vec<AlertRule>, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
         let rows = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, name, metric_name, condition, threshold, severity, enabled FROM finance.finance_v60_alert_rules ORDER BY metric_name, name"),
+            only_own_schema_query!("finance", "SELECT id, name, metric_name, condition, threshold, severity, enabled FROM finance.finance_v60_alert_rules WHERE ($1::uuid IS NULL OR tenant_id = $1) AND deleted_at IS NULL ORDER BY metric_name, name"),
         )
+        .bind(tenant_id)
         .fetch_all(&mut scope)
         .await;
         scope.commit().await?;
@@ -1012,45 +1197,84 @@ impl AlertEngine {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
         req: EvaluateAlertsRequest,
-    ) -> Result<Vec<AlertV60>, sqlx::Error> {
+    ) -> Result<Vec<AlertV60>, TopemsError> {
         let mut scope = db.scope_with(txn).await?;
         let now = Utc::now();
         let mut triggered = Vec::new();
 
+        // current_value 列是 numeric(18,4)（见 20261221205000 迁移），NaN / ±∞ 无法落库。
+        // 原实现用 `Decimal::from_f64_retain(..).unwrap_or(Decimal::ZERO)` 把它们悄悄写成 0，
+        // 等于把「非法输入」记成「指标值为 0 且触发了预警」，这里先拒绝。
+        let mut items = Vec::with_capacity(req.alerts.len());
+        for item in &req.alerts {
+            let value = Decimal::from_f64_retain(item.current_value).ok_or_else(|| {
+                TopemsError::ValidationFailed(format!(
+                    "指标 {} 的 current_value 不是有限数值: {}",
+                    item.metric_name, item.current_value
+                ))
+            })?;
+            items.push((item.metric_name.as_str(), item.current_value, value));
+        }
+
         let rules: Vec<AlertRule> = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, name, metric_name, condition, threshold, severity, enabled FROM finance.finance_v60_alert_rules WHERE tenant_id = $1 AND enabled = true"),
+            only_own_schema_query!("finance", "SELECT id, name, metric_name, condition, threshold, severity, enabled FROM finance.finance_v60_alert_rules WHERE tenant_id = $1 AND enabled = true AND deleted_at IS NULL"),
         )
         .bind(tenant_id)
         .fetch_all(&mut scope)
         .await?;
 
         for rule in &rules {
-            for item in &req.alerts {
-                if rule.metric_name == item.metric_name {
-                    let should_trigger =
-                        Self::check_condition(&rule.condition, item.current_value, rule.threshold);
+            let condition = AlertCondition::try_from_str(&rule.condition).ok_or_else(|| {
+                TopemsError::ValidationFailed(format!(
+                    "预警规则 {} 的条件 {} 不在规范集合内，拒绝评估",
+                    rule.id, rule.condition
+                ))
+            })?;
+            if condition == AlertCondition::Change {
+                // change 需要上一期基线值，规则表只有 threshold 单列。原实现把它按
+                // 「与阈值偏离 10%」判定，语义完全不是环比变化；这里如实跳过，
+                // 不制造「检查过、没触发」的假象。
+                continue;
+            }
 
-                    if should_trigger {
-                        let alert_id = Uuid::new_v4();
-                        let alert = sqlx::query_as::<_, AlertV60>(
-                            only_own_schema_query!("finance", r#"INSERT INTO finance.finance_v60_alerts
-                                (id, tenant_id, rule_id, metric_name, current_value, threshold, severity, status, created_at)
-                            VALUES ($1, $2, $3, $4, $5, $6, $7, 'active', $8)
-                            RETURNING id, rule_id, metric_name, current_value, threshold, severity, status, created_at"#),
-                        )
-                        .bind(alert_id)
-                        .bind(tenant_id)
-                        .bind(rule.id)
-                        .bind(&rule.metric_name)
-                        .bind(Decimal::from_f64_retain(item.current_value).unwrap_or(Decimal::ZERO))
-                        .bind(rule.threshold)
-                        .bind(&rule.severity)
-                        .bind(now)
-                        .fetch_one(&mut scope)
-                        .await?;
-                        triggered.push(alert);
-                    }
+            for (metric_name, raw_value, value) in &items {
+                if rule.metric_name != *metric_name {
+                    continue;
                 }
+                if !Self::check_condition(&rule.condition, *raw_value, rule.threshold) {
+                    continue;
+                }
+
+                // 同一规则已有 active 预警时不再重复插入：原实现每次 evaluate 都无条件
+                // 新插一条，同一指标连续评估会把预警面板刷满同一条规则的副本。
+                let existing: Option<(Uuid,)> = sqlx::query_as(
+                    only_own_schema_query!("finance", "SELECT id FROM finance.finance_v60_alerts WHERE rule_id = $1 AND status = 'active' AND deleted_at IS NULL LIMIT 1"),
+                )
+                .bind(rule.id)
+                .fetch_optional(&mut scope)
+                .await?;
+                if existing.is_some() {
+                    continue;
+                }
+
+                let alert_id = Uuid::new_v4();
+                let alert = sqlx::query_as::<_, AlertV60>(
+                    only_own_schema_query!("finance", r#"INSERT INTO finance.finance_v60_alerts
+                        (id, tenant_id, rule_id, metric_name, current_value, threshold, severity, status, created_at)
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, 'active', $8)
+                    RETURNING id, rule_id, metric_name, current_value, threshold, severity, status, created_at"#),
+                )
+                .bind(alert_id)
+                .bind(tenant_id)
+                .bind(rule.id)
+                .bind(&rule.metric_name)
+                .bind(*value)
+                .bind(rule.threshold)
+                .bind(&rule.severity)
+                .bind(now)
+                .fetch_one(&mut scope)
+                .await?;
+                triggered.push(alert);
             }
         }
 
@@ -1058,11 +1282,16 @@ impl AlertEngine {
         Ok(triggered)
     }
 
+    /// 判定单条规则是否触发。
+    ///
+    /// `between` **不是**「threshold 落在某区间」的区间条件 —— 规则表只有一个 threshold
+    /// 列，没有上下界，这里的语义是「当前值与 threshold 相差不到 10%」的带宽判断，
+    /// 因此创建规则时的 400 文案与前端提示都应沿用这一口径。
     fn check_condition(condition: &str, current: f64, threshold: f64) -> bool {
         match condition {
             "above" => current > threshold,
             "below" => current < threshold,
-            "between" => (current - threshold).abs() < threshold * 0.1,
+            "between" => (current - threshold).abs() <= threshold.abs() * 0.1,
             "change" => (current - threshold).abs() / threshold.max(0.001) > 0.1,
             _ => false,
         }
@@ -1073,17 +1302,49 @@ impl AlertEngine {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Option<Uuid>,
         params: AlertQueryParams,
-    ) -> Result<Vec<AlertV60>, sqlx::Error> {
+    ) -> Result<Vec<AlertV60>, TopemsError> {
         let mut scope = db.scope_with(txn).await?;
-        let query = "SELECT id, rule_id, metric_name, current_value, threshold, severity, status, created_at FROM finance.finance_v60_alerts WHERE status = 'active' AND ($1::text IS NULL OR severity = $1) AND ($2::text IS NULL OR metric_name = $2) ORDER BY created_at DESC LIMIT 200";
+        // status 参数原本声明了、前端也在传（`getActiveAlerts({ status })`），但 SQL 里
+        // 硬编码 `status = 'active'`，传 acknowledged 完全没效果。这里让显式值生效，
+        // 缺省仍是 active（端点语义就是「活跃预警」）。
+        let status = match params
+            .status
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            Some(raw) => AlertStatus::from_db_str(raw)
+                .ok_or_else(|| {
+                    TopemsError::ValidationFailed(format!(
+                        "非法预警状态: {raw}，可选值: active/acknowledged/resolved"
+                    ))
+                })?
+                .as_str(),
+            None => AlertStatus::Active.as_str(),
+        };
+        let severity = params
+            .severity
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        let metric_name = params
+            .metric_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
 
-        let result = sqlx::query_as::<_, AlertV60>(query)
-            .bind(params.severity.as_deref())
-            .bind(params.metric_name.as_deref())
-            .fetch_all(&mut scope)
-            .await;
+        let result = sqlx::query_as::<_, AlertV60>(only_own_schema_query!(
+            "finance",
+            "SELECT id, rule_id, metric_name, current_value, threshold, severity, status, created_at FROM finance.finance_v60_alerts WHERE status = $1 AND ($2::uuid IS NULL OR tenant_id = $2) AND ($3::text IS NULL OR severity = $3) AND ($4::text IS NULL OR metric_name = $4) AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 200"
+        ))
+        .bind(status)
+        .bind(tenant_id)
+        .bind(severity)
+        .bind(metric_name)
+        .fetch_all(&mut scope)
+        .await;
         scope.commit().await?;
-        result
+        Ok(result?)
     }
 
     pub async fn acknowledge_alert(
@@ -1096,7 +1357,7 @@ impl AlertEngine {
         let current: AlertV60 = sqlx::query_as(
             only_own_schema_query!("finance", r#"SELECT id, rule_id, metric_name, current_value, threshold, severity, status, created_at
             FROM finance.finance_v60_alerts
-            WHERE id = $1 AND tenant_id = $2"#),
+            WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"#),
         )
         .bind(alert_id)
         .bind(tenant_id)
@@ -1117,7 +1378,7 @@ impl AlertEngine {
         let result = sqlx::query_as(
             only_own_schema_query!("finance", r#"UPDATE finance.finance_v60_alerts
             SET status = 'acknowledged', acknowledged_at = $1
-            WHERE id = $2 AND tenant_id = $3 AND status = 'active'
+            WHERE id = $2 AND tenant_id = $3 AND status = 'active' AND deleted_at IS NULL
             RETURNING id, rule_id, metric_name, current_value, threshold, severity, status, created_at"#),
         )
         .bind(now)
@@ -1142,7 +1403,7 @@ impl AlertEngine {
         let current: AlertV60 = sqlx::query_as(
             only_own_schema_query!("finance", r#"SELECT id, rule_id, metric_name, current_value, threshold, severity, status, created_at
             FROM finance.finance_v60_alerts
-            WHERE id = $1 AND tenant_id = $2"#),
+            WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"#),
         )
         .bind(alert_id)
         .bind(tenant_id)
@@ -1163,7 +1424,7 @@ impl AlertEngine {
         let result = sqlx::query_as(
             only_own_schema_query!("finance", r#"UPDATE finance.finance_v60_alerts
             SET status = 'resolved', resolved_at = $1
-            WHERE id = $2 AND tenant_id = $3 AND status IN ('active', 'acknowledged')
+            WHERE id = $2 AND tenant_id = $3 AND status IN ('active', 'acknowledged') AND deleted_at IS NULL
             RETURNING id, rule_id, metric_name, current_value, threshold, severity, status, created_at"#),
         )
         .bind(now)
@@ -1182,15 +1443,50 @@ impl AlertEngine {
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Option<Uuid>,
-    ) -> Result<Vec<AlertV60>, sqlx::Error> {
+        params: AlertQueryParams,
+    ) -> Result<Vec<AlertV60>, TopemsError> {
         let mut scope = db.scope_with(txn).await?;
+        // 前端 `getAlertHistory({ status, severity, metric_name })` 一直在传这三个过滤条件，
+        // 但 handler 既没接 `Query`、SQL 也没这三个谓词 —— 传什么都返回全量最近 500 条。
+        let status = match params
+            .status
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            Some(raw) => Some(
+                AlertStatus::from_db_str(raw)
+                    .ok_or_else(|| {
+                        TopemsError::ValidationFailed(format!(
+                            "非法预警状态: {raw}，可选值: active/acknowledged/resolved"
+                        ))
+                    })?
+                    .as_str(),
+            ),
+            None => None,
+        };
+        let severity = params
+            .severity
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        let metric_name = params
+            .metric_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+
         let rows = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, rule_id, metric_name, current_value, threshold, severity, status, created_at FROM finance.finance_v60_alerts ORDER BY created_at DESC LIMIT 500"),
+            only_own_schema_query!("finance", "SELECT id, rule_id, metric_name, current_value, threshold, severity, status, created_at FROM finance.finance_v60_alerts WHERE ($1::uuid IS NULL OR tenant_id = $1) AND ($2::text IS NULL OR status = $2) AND ($3::text IS NULL OR severity = $3) AND ($4::text IS NULL OR metric_name = $4) AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 500"),
         )
+        .bind(tenant_id)
+        .bind(status)
+        .bind(severity)
+        .bind(metric_name)
         .fetch_all(&mut scope)
         .await;
         scope.commit().await?;
-        rows
+        Ok(rows?)
     }
 
     pub async fn configure_channel(
@@ -1198,14 +1494,12 @@ impl AlertEngine {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
         req: ConfigureChannelRequest,
+        // 已由 `AlertChannelType::parse_request` 校验并归一化。原实现在引擎里
+        // `wrap_or(Email)` 兜底，传 `channel_type: "sms"` 会静默存成 email。
+        channel_type: AlertChannelType,
     ) -> Result<AlertChannel, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
         let id = Uuid::new_v4();
-        let channel_type = req
-            .channel_type
-            .as_deref()
-            .map(AlertChannelType::from_str)
-            .unwrap_or(AlertChannelType::Email);
         let enabled = req.enabled.unwrap_or(true);
 
         let result = sqlx::query_as::<_, AlertChannel>(only_own_schema_query!(
@@ -1342,105 +1636,50 @@ impl IntelligentScheduler {
         // 原实现先拼 "FROM table" 再追加 " AND ..."，带任一过滤条件都会生成非法 SQL。
         let result = sqlx::query_as::<_, ScheduleTask>(only_own_schema_query!(
             "finance",
-            "SELECT id, name, task_type, cron_expression, action, priority, status, created_at, updated_at FROM finance.finance_v60_schedule_tasks WHERE ($1::text IS NULL OR task_type = $1) AND ($2::text IS NULL OR status = $2) ORDER BY priority DESC, created_at DESC LIMIT 200"
+            "SELECT id, name, task_type, cron_expression, action, priority, status, created_at, updated_at FROM finance.finance_v60_schedule_tasks WHERE ($1::text IS NULL OR task_type = $1) AND ($2::text IS NULL OR status = $2) AND ($3::uuid IS NULL OR tenant_id = $3) AND deleted_at IS NULL ORDER BY priority DESC, created_at DESC LIMIT 200"
         ))
         .bind(params.task_type.as_deref().map(str::trim).filter(|s| !s.is_empty()))
         .bind(params.status.as_deref().map(str::trim).filter(|s| !s.is_empty()))
+        .bind(tenant_id)
         .fetch_all(&mut scope)
         .await;
         scope.commit().await?;
         result
     }
 
-    pub async fn schedule_task(
-        db: &Db,
-        txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
-        tenant_id: Uuid,
-        task_id: Uuid,
-    ) -> Result<ScheduleTask, sqlx::Error> {
-        let mut scope = db.scope_with(txn).await?;
-        let now = Utc::now();
-        let result = sqlx::query_as(
-            only_own_schema_query!("finance", r#"UPDATE finance.finance_v60_schedule_tasks
-            SET status = $4, updated_at = $1
-            WHERE id = $2 AND tenant_id = $3
-            RETURNING id, name, task_type, cron_expression, action, priority, status, created_at, updated_at"#),
-        )
-        .bind(now)
-        .bind(task_id)
-        .bind(tenant_id)
-        .bind(ScheduleTaskStatus::Pending.as_str())
-        .fetch_one(&mut scope)
-        .await?;
-        scope.commit().await?;
-        Ok(result)
-    }
-
-    #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
+    /// 执行一次调度任务。
+    ///
+    /// **本模块没有执行器**：`action` 只是一个 jsonb，既没有 action 分发器，也没有 cron
+    /// 触发循环，更没有对接事件总线。原实现的做法是直接伪造一条执行记录 ——
+    /// `duration_ms` 硬编码 500、`completed_at = now + 500ms`、`output.status = "completed"`、
+    /// 文案「任务执行成功」，同时把任务置为 completed。后果：点一次「运行」，库里就多一条
+    /// 「已完成、耗时 500ms」的假执行历史，任务也不再是 pending，无法再次执行。
+    ///
+    /// 现在不落记录、不改状态，直接告知执行器未接入（503），避免假账。
     pub async fn execute_task(
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
         task_id: Uuid,
-    ) -> Result<ScheduleExecution, sqlx::Error> {
+    ) -> Result<ScheduleExecution, TopemsError> {
         let mut scope = db.scope_with(txn).await?;
+        // 先确认任务存在且属于本租户，让 404 与「执行器未接入」区分开。
         let task = sqlx::query_as::<_, ScheduleTask>(
-            only_own_schema_query!("finance", "SELECT id, name, task_type, cron_expression, action, priority, status, created_at, updated_at FROM finance.finance_v60_schedule_tasks WHERE id = $1 AND tenant_id = $2 AND status = $3"),
+            only_own_schema_query!("finance", "SELECT id, name, task_type, cron_expression, action, priority, status, created_at, updated_at FROM finance.finance_v60_schedule_tasks WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"),
         )
         .bind(task_id)
         .bind(tenant_id)
-        .bind(ScheduleTaskStatus::Pending.as_str())
-        .fetch_one(&mut scope)
-        .await?;
-
-        let now = Utc::now();
-        let started_at = now;
-        let duration_ms = 500.0;
-
-        let output = serde_json::json!({
-            "task_name": task.name,
-            "executed_at": now.to_rfc3339(),
-            "status": "completed",
-            "message": format!("任务 '{}' 执行成功", task.name),
-        });
-
-        let exec_id = Uuid::new_v4();
-        let completed_at = now + chrono::Duration::milliseconds(duration_ms as i64);
-
-        let execution = sqlx::query_as::<_, ScheduleExecution>(
-            only_own_schema_query!("finance", r#"INSERT INTO finance.finance_v60_schedule_executions
-                (id, tenant_id, task_id, scheduled_at, started_at, completed_at, duration_ms, status, output)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-            RETURNING id, task_id, scheduled_at, started_at, completed_at, duration_ms, status, output"#),
-        )
-        .bind(exec_id)
-        .bind(tenant_id)
-        .bind(task_id)
-        .bind(now)
-        .bind(started_at)
-        .bind(completed_at)
-        .bind(duration_ms)
-        .bind(ScheduleExecutionStatus::Completed.as_str())
-        .bind(output)
-        .fetch_one(&mut scope)
-        .await?;
-
-        let updated = sqlx::query(
-            only_own_schema_query!("finance", "UPDATE finance.finance_v60_schedule_tasks SET status = $4, updated_at = $1 WHERE id = $2 AND tenant_id = $3 AND status = $5"),
-        )
-        .bind(completed_at)
-        .bind(task_id)
-        .bind(tenant_id)
-        .bind(ScheduleTaskStatus::Completed.as_str())
-        .bind(ScheduleTaskStatus::Pending.as_str())
-        .execute(&mut scope)
-        .await?;
-        if updated.rows_affected() == 0 {
-            return Err(sqlx::Error::RowNotFound);
-        }
-
+        .fetch_optional(&mut scope)
+        .await?
+        .ok_or_else(|| {
+            TopemsError::DatabaseRecordNotFound("调度任务不存在或已删除".to_string())
+        })?;
         scope.commit().await?;
-        Ok(execution)
+
+        Err(TopemsError::ServiceUnavailable(format!(
+            "调度执行器未接入：任务（{}）的 action 没有对应执行实现，本次未生成执行记录、未改动任务状态，任务仍为 {}",
+            task.id, task.status
+        )))
     }
 
     pub async fn get_execution(
@@ -1451,9 +1690,10 @@ impl IntelligentScheduler {
     ) -> Result<ScheduleExecution, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
         let row = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, task_id, scheduled_at, started_at, completed_at, duration_ms, status, output FROM finance.finance_v60_schedule_executions WHERE id = $1"),
+            only_own_schema_query!("finance", "SELECT id, task_id, scheduled_at, started_at, completed_at, duration_ms, status, output FROM finance.finance_v60_schedule_executions WHERE id = $1 AND ($2::uuid IS NULL OR tenant_id = $2) AND deleted_at IS NULL"),
         )
         .bind(execution_id)
+        .bind(tenant_id)
         .fetch_one(&mut scope)
         .await;
         scope.commit().await?;
@@ -1467,12 +1707,16 @@ impl IntelligentScheduler {
         task_id: Option<Uuid>,
     ) -> Result<Vec<ScheduleExecution>, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
-        let query = "SELECT id, task_id, scheduled_at, started_at, completed_at, duration_ms, status, output FROM finance.finance_v60_schedule_executions WHERE ($1::uuid IS NULL OR task_id = $1::uuid) ORDER BY started_at DESC LIMIT 200";
-
-        let result = sqlx::query_as::<_, ScheduleExecution>(query)
-            .bind(task_id)
-            .fetch_all(&mut scope)
-            .await;
+        // 原实现是裸字符串，没走 `only_own_schema_query!` 的 schema 白名单，
+        // 也不带 tenant 谓词与软删过滤。
+        let result = sqlx::query_as::<_, ScheduleExecution>(only_own_schema_query!(
+            "finance",
+            "SELECT id, task_id, scheduled_at, started_at, completed_at, duration_ms, status, output FROM finance.finance_v60_schedule_executions WHERE ($1::uuid IS NULL OR task_id = $1::uuid) AND ($2::uuid IS NULL OR tenant_id = $2) AND deleted_at IS NULL ORDER BY started_at DESC LIMIT 200"
+        ))
+        .bind(task_id)
+        .bind(tenant_id)
+        .fetch_all(&mut scope)
+        .await;
         scope.commit().await?;
         result
     }
@@ -1486,7 +1730,7 @@ impl IntelligentScheduler {
     ) -> Result<ScheduleTask, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
         let current: ScheduleTask = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, name, task_type, cron_expression, action, priority, status, created_at, updated_at FROM finance.finance_v60_schedule_tasks WHERE id = $1 AND tenant_id = $2"),
+            only_own_schema_query!("finance", "SELECT id, name, task_type, cron_expression, action, priority, status, created_at, updated_at FROM finance.finance_v60_schedule_tasks WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"),
         )
         .bind(task_id)
         .bind(tenant_id)
@@ -1503,7 +1747,7 @@ impl IntelligentScheduler {
         let result = sqlx::query_as(
             only_own_schema_query!("finance", r#"UPDATE finance.finance_v60_schedule_tasks
             SET name = $1, cron_expression = $2, action = $3, priority = $4, status = $5, updated_at = $6
-            WHERE id = $7 AND tenant_id = $8
+            WHERE id = $7 AND tenant_id = $8 AND deleted_at IS NULL
             RETURNING id, name, task_type, cron_expression, action, priority, status, created_at, updated_at"#),
         )
         .bind(name)
@@ -1525,13 +1769,13 @@ impl IntelligentScheduler {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
         task_id: Uuid,
-    ) -> Result<ScheduleTask, sqlx::Error> {
+    ) -> Result<ScheduleTask, TopemsError> {
         let mut scope = db.scope_with(txn).await?;
         let now = Utc::now();
         let result = sqlx::query_as(
             only_own_schema_query!("finance", r#"UPDATE finance.finance_v60_schedule_tasks
             SET status = $4, updated_at = $1
-            WHERE id = $2 AND tenant_id = $3 AND status IN ($5, $6)
+            WHERE id = $2 AND tenant_id = $3 AND status IN ($5, $6) AND deleted_at IS NULL
             RETURNING id, name, task_type, cron_expression, action, priority, status, created_at, updated_at"#),
         )
         .bind(now)
@@ -1540,10 +1784,30 @@ impl IntelligentScheduler {
         .bind(ScheduleTaskStatus::Paused.as_str())
         .bind(ScheduleTaskStatus::Pending.as_str())
         .bind(ScheduleTaskStatus::Running.as_str())
-        .fetch_one(&mut scope)
+        .fetch_optional(&mut scope)
         .await?;
+
+        // 原实现用 `fetch_one`：状态不满足时返回 RowNotFound，被翻成 404「记录不存在」，
+        // 而任务明明在库里。这里区分「不存在」与「状态不允许」。
+        let Some(task) = result else {
+            let existing: Option<ScheduleTask> = sqlx::query_as(
+                only_own_schema_query!("finance", "SELECT id, name, task_type, cron_expression, action, priority, status, created_at, updated_at FROM finance.finance_v60_schedule_tasks WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"),
+            )
+            .bind(task_id)
+            .bind(tenant_id)
+            .fetch_optional(&mut scope)
+            .await?;
+            scope.commit().await?;
+            return Err(match existing {
+                None => TopemsError::DatabaseRecordNotFound("调度任务不存在或已删除".to_string()),
+                Some(t) => TopemsError::BusinessLogic(format!(
+                    "任务当前状态为 {}，只有 pending / running 可以暂停",
+                    t.status
+                )),
+            });
+        };
         scope.commit().await?;
-        Ok(result)
+        Ok(task)
     }
 
     pub async fn resume_task(
@@ -1551,13 +1815,13 @@ impl IntelligentScheduler {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
         task_id: Uuid,
-    ) -> Result<ScheduleTask, sqlx::Error> {
+    ) -> Result<ScheduleTask, TopemsError> {
         let mut scope = db.scope_with(txn).await?;
         let now = Utc::now();
         let result = sqlx::query_as(
             only_own_schema_query!("finance", r#"UPDATE finance.finance_v60_schedule_tasks
             SET status = $4, updated_at = $1
-            WHERE id = $2 AND tenant_id = $3 AND status = $5
+            WHERE id = $2 AND tenant_id = $3 AND status = $5 AND deleted_at IS NULL
             RETURNING id, name, task_type, cron_expression, action, priority, status, created_at, updated_at"#),
         )
         .bind(now)
@@ -1565,10 +1829,28 @@ impl IntelligentScheduler {
         .bind(tenant_id)
         .bind(ScheduleTaskStatus::Pending.as_str())
         .bind(ScheduleTaskStatus::Paused.as_str())
-        .fetch_one(&mut scope)
+        .fetch_optional(&mut scope)
         .await?;
+
+        let Some(task) = result else {
+            let existing: Option<ScheduleTask> = sqlx::query_as(
+                only_own_schema_query!("finance", "SELECT id, name, task_type, cron_expression, action, priority, status, created_at, updated_at FROM finance.finance_v60_schedule_tasks WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"),
+            )
+            .bind(task_id)
+            .bind(tenant_id)
+            .fetch_optional(&mut scope)
+            .await?;
+            scope.commit().await?;
+            return Err(match existing {
+                None => TopemsError::DatabaseRecordNotFound("调度任务不存在或已删除".to_string()),
+                Some(t) => TopemsError::BusinessLogic(format!(
+                    "任务当前状态为 {}，只有 paused 可以恢复",
+                    t.status
+                )),
+            });
+        };
         scope.commit().await?;
-        Ok(result)
+        Ok(task)
     }
 }
 
@@ -1589,6 +1871,11 @@ async fn create_scenario_handler(
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateScenarioRequest>,
 ) -> ApiResponse<DecisionScenario> {
+    if req.name.trim().is_empty() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "决策场景名称不能为空".to_string(),
+        ));
+    }
     if let Some(raw) = req
         .scenario_type
         .as_deref()
@@ -1837,12 +2124,19 @@ pub async fn create_alert_rule_handler(
         Ok(severity) => severity,
         Err(e) => return ApiResponse::from(e),
     };
+    // condition 同理：原实现完全没有校验，传 "gt" 会被引擎静默存成 above，
+    // 传 change 则存进去后在评估时永远按「与阈值偏离 10%」算，语义是错的。
+    let condition = match req.normalized_condition() {
+        Ok(condition) => condition,
+        Err(e) => return ApiResponse::from(e),
+    };
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失");
     };
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match AlertEngine::create_alert_rule(&state.db, txn, tenant_id, req, severity).await {
+    match AlertEngine::create_alert_rule(&state.db, txn, tenant_id, req, severity, condition).await
+    {
         Ok(rule) => ApiResponse::success(rule, "预警规则创建成功"),
         Err(e) => crate::shared::err_resp(e),
     }
@@ -1997,6 +2291,7 @@ pub async fn get_alert_history_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
+    Query(params): Query<AlertQueryParams>,
 ) -> ApiResponse<Vec<AlertV60>> {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
@@ -2007,7 +2302,7 @@ pub async fn get_alert_history_handler(
     } else {
         Some(get_tenant_id_from_claims(&claims))
     };
-    match AlertEngine::get_alert_history(&state.db, txn, tenant_id).await {
+    match AlertEngine::get_alert_history(&state.db, txn, tenant_id, params).await {
         Ok(history) => ApiResponse::success(history, "查询成功"),
         Err(e) => crate::shared::err_resp(e),
     }
@@ -2026,12 +2321,17 @@ pub async fn configure_channel_handler(
     Extension(claims): Extension<Claims>,
     Json(req): Json<ConfigureChannelRequest>,
 ) -> ApiResponse<AlertChannel> {
+    // channel_type 原本也没有校验，未知值被引擎静默存成 email。
+    let channel_type = match AlertChannelType::parse_request(req.channel_type.as_deref()) {
+        Ok(channel_type) => channel_type,
+        Err(e) => return ApiResponse::from(e),
+    };
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失");
     };
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match AlertEngine::configure_channel(&state.db, txn, tenant_id, req).await {
+    match AlertEngine::configure_channel(&state.db, txn, tenant_id, req, channel_type).await {
         Ok(channel) => ApiResponse::success(channel, "渠道配置成功"),
         Err(e) => crate::shared::err_resp(e),
     }
@@ -2128,23 +2428,6 @@ pub async fn get_tasks_handler(
     };
     match IntelligentScheduler::get_tasks(&state.db, txn, tenant_id, params).await {
         Ok(tasks) => ApiResponse::success(tasks, "查询成功"),
-        Err(e) => crate::shared::err_resp(e),
-    }
-}
-
-async fn schedule_task_handler(
-    State(state): State<AppState>,
-    Extension(txn_arc): Extension<RlsTxnCell>,
-    Extension(claims): Extension<Claims>,
-    Path(id): Path<Uuid>,
-) -> ApiResponse<ScheduleTask> {
-    let mut txn_guard = txn_arc.lock().await;
-    let Some(txn) = txn_guard.as_mut() else {
-        return ApiResponse::server_error("数据库事务上下文缺失");
-    };
-    let tenant_id = get_tenant_id_from_claims(&claims);
-    match IntelligentScheduler::schedule_task(&state.db, txn, tenant_id, id).await {
-        Ok(task) => ApiResponse::success(task, "调度成功"),
         Err(e) => crate::shared::err_resp(e),
     }
 }
@@ -3104,22 +3387,178 @@ mod tests {
             DecisionScenarioType::Investment
         );
     }
+
+    // ===== 2026-12-31 巡检补充：请求校验口径 =====
+
+    #[test]
+    fn alert_condition_parse_request_normalizes_and_rejects() {
+        // 缺省/空白归一化为 above（与列 DEFAULT 'above' 一致）
+        assert_eq!(
+            AlertCondition::parse_request(None).unwrap(),
+            AlertCondition::Above
+        );
+        assert_eq!(
+            AlertCondition::parse_request(Some("  ")).unwrap(),
+            AlertCondition::Above
+        );
+        assert_eq!(
+            AlertCondition::parse_request(Some(" below ")).unwrap(),
+            AlertCondition::Below
+        );
+        // 未知值必须 400，而不是被静默改写成 above
+        for bad in ["gt", "ABOVE", "", "betweenx"] {
+            if bad.is_empty() {
+                continue;
+            }
+            let err = AlertCondition::parse_request(Some(bad)).unwrap_err();
+            assert!(
+                err.to_string().contains(bad),
+                "错误文案应回显非法值 {bad}: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn alert_condition_change_is_rejected_without_baseline_column() {
+        // change 需要上一期基线值，规则表只有 threshold 单列 —— 必须 400，不能存进去再按
+        // 「与阈值偏离 10%」误判。
+        let err = AlertCondition::parse_request(Some("change")).unwrap_err();
+        let msg = err.to_string();
+        assert!(msg.contains("baseline"), "文案应说明缺 baseline 列: {msg}");
+        for allowed in AlertCondition::SUPPORTED_VALUES {
+            assert!(msg.contains(allowed), "文案应列出可用条件 {allowed}: {msg}");
+        }
+    }
+
+    #[test]
+    fn alert_channel_type_parse_request_normalizes_and_rejects() {
+        assert_eq!(
+            AlertChannelType::parse_request(None).unwrap(),
+            AlertChannelType::Email
+        );
+        assert_eq!(
+            AlertChannelType::parse_request(Some(" slack ")).unwrap(),
+            AlertChannelType::Slack
+        );
+        // 未知渠道类型必须 400，而不是静默存成 email
+        let err = AlertChannelType::parse_request(Some("sms")).unwrap_err();
+        assert!(err.to_string().contains("sms"));
+        for allowed in AlertChannelType::DB_VALUES {
+            assert!(
+                err.to_string().contains(allowed),
+                "文案应包含可选值 {allowed}"
+            );
+        }
+    }
+
+    #[test]
+    fn alert_status_suppressed_is_not_a_transition_target() {
+        // DB CHECK ck_finance_v60_alerts_status_standard 未收录 suppressed，
+        // 任何写 suppressed 的语句都会在库端报错，状态机不应放行。
+        for from in [
+            AlertStatus::Active,
+            AlertStatus::Acknowledged,
+            AlertStatus::Resolved,
+        ] {
+            let err = from
+                .can_transition_to(&AlertStatus::Suppressed)
+                .unwrap_err();
+            assert!(err.contains("suppressed"), "文案应点名 suppressed: {err}");
+        }
+        assert!(AlertStatus::Active
+            .can_transition_to(&AlertStatus::Resolved)
+            .is_ok());
+        assert!(AlertStatus::Acknowledged
+            .can_transition_to(&AlertStatus::Resolved)
+            .is_ok());
+        assert!(AlertStatus::Resolved
+            .can_transition_to(&AlertStatus::Active)
+            .is_err());
+    }
+
+    #[test]
+    fn generate_alternatives_scores_track_confidence_not_collapse() {
+        // 旧实现 `(base*0.9).round() as i32 as f64 / 10.0` 会把 0.5 压成 0.0、0.8 压成 0.1，
+        // 方案 A 的分数与 confidence 脱钩。这里锁定 0.9 倍关系。
+        let alts = DecisionEngine::generate_alternatives(&make_scenario("investment"), 0.5);
+        let arr = alts.as_array().unwrap();
+        let a = arr[0]["score"].as_f64().unwrap();
+        assert!((a - 0.45).abs() < 1e-9, "方案A 应为 0.9×0.5=0.45，实得 {a}");
+        let b = arr[1]["score"].as_f64().unwrap();
+        assert!((b - 0.5).abs() < 1e-9);
+        let c = arr[2]["score"].as_f64().unwrap();
+        assert!(
+            (c - 0.575).abs() < 1e-9,
+            "方案C 应为 1.15×0.5=0.575，实得 {c}"
+        );
+
+        // 高分场景下 A 也必须高于低分场景，单调性不能被取整破坏
+        let alts_hi = DecisionEngine::generate_alternatives(&make_scenario("investment"), 0.9);
+        let a_hi = alts_hi.as_array().unwrap()[0]["score"].as_f64().unwrap();
+        assert!(
+            a_hi > a,
+            "confidence 上升时方案A 分数必须上升: {a_hi} vs {a}"
+        );
+    }
+
+    #[test]
+    fn check_condition_between_uses_ten_percent_band_of_abs_threshold() {
+        // 带宽口径：|current - threshold| <= 10% × |threshold|
+        assert!(AlertEngine::check_condition("between", 52.0, 50.0));
+        assert!(AlertEngine::check_condition("between", 48.0, 50.0));
+        assert!(!AlertEngine::check_condition("between", 60.0, 50.0));
+        // 负阈值不能把带宽算成负数（旧实现用 `threshold * 0.1`）
+        assert!(AlertEngine::check_condition("between", -48.0, -50.0));
+        assert!(!AlertEngine::check_condition("between", -60.0, -50.0));
+    }
 }
 
 #[cfg(test)]
 mod db_values_tests {
     use super::*;
 
+    const ALL_EXEC_STATUSES: [ScheduleExecutionStatus; 5] = [
+        ScheduleExecutionStatus::Pending,
+        ScheduleExecutionStatus::Running,
+        ScheduleExecutionStatus::Completed,
+        ScheduleExecutionStatus::Failed,
+        ScheduleExecutionStatus::Cancelled,
+    ];
+
     #[test]
-    fn db_values_match_db_check() {
+    fn db_values_match_as_str_for_every_variant() {
+        // 原测试拿 `Pending` 反复断言「DB_VALUES 含它自己」，恒真、不校验任何东西。
+        // 这里逐个变体核对 as_str 与 DB_VALUES 的对应关系。
         assert_eq!(
-            ScheduleExecutionStatus::DB_VALUES,
-            ["pending", "running", "completed", "failed", "cancelled"]
+            ALL_EXEC_STATUSES.len(),
+            ScheduleExecutionStatus::DB_VALUES.len()
         );
-        for v in ScheduleExecutionStatus::DB_VALUES {
-            let parsed = ScheduleExecutionStatus::Pending;
-            assert!(!parsed.as_str().is_empty());
-            assert!(ScheduleExecutionStatus::DB_VALUES.contains(v));
+        for status in ALL_EXEC_STATUSES {
+            let raw = status.as_str();
+            assert!(
+                ScheduleExecutionStatus::DB_VALUES.contains(&raw),
+                "{raw} 必须在 DB_VALUES 里"
+            );
         }
+    }
+
+    #[test]
+    fn alert_status_db_allowed_covers_writable_values_only() {
+        // suppressed 未在 DB CHECK 内，其余三态必须被收录。
+        for status in [
+            AlertStatus::Active,
+            AlertStatus::Acknowledged,
+            AlertStatus::Resolved,
+        ] {
+            assert!(
+                AlertStatus::DB_ALLOWED.contains(&status.as_str()),
+                "{} 必须被 DB CHECK 收录",
+                status.as_str()
+            );
+        }
+        assert!(
+            !AlertStatus::DB_ALLOWED.contains(&AlertStatus::Suppressed.as_str()),
+            "suppressed 未在 DB CHECK 内，不应出现在 DB_ALLOWED"
+        );
     }
 }
