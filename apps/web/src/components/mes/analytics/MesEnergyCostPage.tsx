@@ -8,25 +8,27 @@ import {
 } from '@/components/templates/StatsPageTemplate';
 import { useAnalyticsData } from '@/hooks/useAnalyticsData';
 import { mesAnalyticsApi } from '@/api/mes/analytics';
+import { parseMoney, type Money } from '@/utils/money';
 
+// 金额字段是后端 Decimal 出的 JSON 字符串，全部走 parseMoney() 转数；占比仍是 number。
 interface EnergyMixItem {
   energy_type?: string;
   percentage?: number;
-  cost?: number;
+  cost?: Money;
 }
 
 interface PerUnitTrendItem {
   date?: string;
-  kwh_per_unit?: number;
+  kwh_per_unit?: Money;
 }
 
 interface WorkshopTopItem {
   workshop?: string;
-  cost?: number;
+  cost?: Money;
 }
 
 interface EnergyCostResponse {
-  total_cost?: number;
+  total_cost?: Money;
   per_unit_trend?: PerUnitTrendItem[];
   energy_mix?: EnergyMixItem[];
   workshop_top_n?: WorkshopTopItem[];
@@ -50,7 +52,7 @@ export default function MesEnergyCostPage() {
       (analyticsData?.energy_mix ?? []).map((item) => ({
         type: item.energy_type ?? '',
         percentage: Number(item.percentage ?? 0),
-        cost: Number(item.cost ?? 0),
+        cost: parseMoney(item.cost),
       })),
     [analyticsData]
   );
@@ -59,7 +61,7 @@ export default function MesEnergyCostPage() {
     () =>
       (analyticsData?.per_unit_trend ?? []).map((item) => ({
         date: item.date ?? '',
-        value: Number(item.kwh_per_unit ?? 0),
+        value: parseMoney(item.kwh_per_unit),
       })),
     [analyticsData]
   );
@@ -68,13 +70,13 @@ export default function MesEnergyCostPage() {
     () =>
       (analyticsData?.workshop_top_n ?? []).map((item) => ({
         workshop: item.workshop ?? '',
-        cost: Number(item.cost ?? 0),
+        cost: parseMoney(item.cost),
       })),
     [analyticsData]
   );
 
   const totalCost = useMemo(() => {
-    const raw = Number(analyticsData?.total_cost ?? 0);
+    const raw = parseMoney(analyticsData?.total_cost);
     return Object.is(raw, -0) ? 0 : raw;
   }, [analyticsData]);
 

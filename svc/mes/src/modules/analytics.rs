@@ -13,12 +13,14 @@ use axum::{
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
-use sqlx::types::Uuid;
+use sqlx::types::{BigDecimal, Uuid};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::response::ApiResponse;
 use tracing::{error, info};
 use utoipa::ToSchema;
+
+use topems_shared_db::decimal::big_decimal_to_f64;
 
 use crate::shared::permission::check_subdomain_permission;
 use crate::shared::AppState;
@@ -99,20 +101,24 @@ pub struct CapacityUtilizationResponse {
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct EnergyMixItem {
     pub energy_type: String,
+    /// 占比（无量纲，允许 f64）。
     pub percentage: f64,
-    pub cost: f64,
+    /// 金额：出参统一 JSON 字符串（金额一律 Decimal 计算、字符串出网，前端经 parseMoney 取数）。
+    pub cost: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct EnergyTrendItem {
     pub date: String,
-    pub kwh_per_unit: f64,
+    /// 单位能耗金额（元/单位）：同样是金额，出参 JSON 字符串。
+    pub kwh_per_unit: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct WorkshopCostItem {
     pub workshop: String,
-    pub cost: f64,
+    /// 金额：出参 JSON 字符串。
+    pub cost: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -120,7 +126,8 @@ pub struct EnergyCostResponse {
     pub per_unit_trend: Vec<EnergyTrendItem>,
     pub energy_mix: Vec<EnergyMixItem>,
     pub workshop_top_n: Vec<WorkshopCostItem>,
-    pub total_cost: f64,
+    /// 合计金额：出参 JSON 字符串。
+    pub total_cost: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -390,11 +397,11 @@ pub async fn get_energy_cost(
     open_read_scope!(state, txn_arc, guard, scope);
 
     // 从生产成本表聚合能源相关成本
-    let cost_result = sqlx::query_as::<_, (String, Option<f64>)>(
+    let cost_result = sqlx::query_as::<_, (String, Option<BigDecimal>)>(
         r#"
         SELECT
             COALESCE(NULLIF(TRIM(cost_category), ''), '其他') AS category,
-            SUM(total_cost)::float8 AS total
+            SUM(total_cost) AS total
         FROM mes.production_costs
         WHERE cost_date >= CURRENT_DATE - $1 * INTERVAL '1 day'
           AND cost_category IN ('能源', '电力', '燃气', '水', '压缩空气')
@@ -413,23 +420,29 @@ pub async fn get_energy_cost(
 
     let (energy_mix, total_cost) = match cost_result {
         Ok(rows) => {
-            let total: f64 = rows.iter().filter_map(|(_, c)| *c).sum();
+            // 金额在 Decimal 上求和（不经 float8），只在算占比时降级成 f64。
+            let total: BigDecimal = rows
+                .iter()
+                .filter_map(|(_, c)| c.clone())
+                .fold(BigDecimal::from(0), |acc, v| acc + v);
+            let total_f64 = big_decimal_to_f64(Some(total.clone()));
             let mix: Vec<EnergyMixItem> = rows
                 .into_iter()
                 .map(|(category, cost)| {
-                    let c = cost.unwrap_or(0.0);
+                    let c = cost.unwrap_or_else(|| BigDecimal::from(0));
+                    let c_f64 = big_decimal_to_f64(Some(c.clone()));
                     EnergyMixItem {
                         energy_type: category,
-                        percentage: if total > 0.0 {
-                            (c / total) * 100.0
+                        percentage: if total_f64 > 0.0 {
+                            (c_f64 / total_f64) * 100.0
                         } else {
                             0.0
                         },
-                        cost: c,
+                        cost: c.to_string(),
                     }
                 })
                 .collect();
-            (mix, total)
+            (mix, total.to_string())
         }
         Err(e) => {
             error!(error = %e, "获取能源成本失败");
@@ -438,13 +451,13 @@ pub async fn get_energy_cost(
     };
 
     // 单位能耗趋势：取最近 TREND_LIMIT 天再升序输出
-    let trend_result = sqlx::query_as::<_, (String, Option<f64>)>(
+    let trend_result = sqlx::query_as::<_, (String, Option<BigDecimal>)>(
         r#"
         SELECT t.date, t.kwh_per_unit
         FROM (
             SELECT
                 cost_date::text AS date,
-                AVG(total_cost / NULLIF(quantity, 0))::float8 AS kwh_per_unit
+                ROUND(AVG(total_cost / NULLIF(quantity, 0)), 2) AS kwh_per_unit
             FROM mes.production_costs
             WHERE cost_date >= CURRENT_DATE - $1 * INTERVAL '1 day'
               AND cost_category IN ('能源', '电力', '燃气')
@@ -469,7 +482,7 @@ pub async fn get_energy_cost(
             .into_iter()
             .map(|(date, kwh)| EnergyTrendItem {
                 date,
-                kwh_per_unit: kwh.unwrap_or(0.0),
+                kwh_per_unit: kwh.unwrap_or_else(|| BigDecimal::from(0)).to_string(),
             })
             .collect(),
         Err(e) => {
@@ -479,11 +492,11 @@ pub async fn get_energy_cost(
     };
 
     // 车间成本排名：横向对比，故意不叠加 workshop 过滤，否则排名只剩一行
-    let workshop_result = sqlx::query_as::<_, (String, Option<f64>)>(
+    let workshop_result = sqlx::query_as::<_, (String, Option<BigDecimal>)>(
         r#"
         SELECT
             COALESCE(NULLIF(TRIM(workshop), ''), '未分车间') AS workshop,
-            SUM(total_cost)::float8 AS cost
+            SUM(total_cost) AS cost
         FROM mes.production_costs
         WHERE cost_date >= CURRENT_DATE - $1 * INTERVAL '1 day'
           AND deleted_at IS NULL
@@ -503,7 +516,7 @@ pub async fn get_energy_cost(
             .into_iter()
             .map(|(workshop, cost)| WorkshopCostItem {
                 workshop,
-                cost: cost.unwrap_or(0.0),
+                cost: cost.unwrap_or_else(|| BigDecimal::from(0)).to_string(),
             })
             .collect(),
         Err(e) => {
