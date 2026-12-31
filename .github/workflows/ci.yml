@@ -731,6 +731,16 @@ jobs:
         continue-on-error: true
         run: python3 scripts/date-type-audit.py
 
+      # money-type-audit：金额/比率类型分层审计门禁（契约 docs/developer/standards/money-type-convention.md §4）
+      # 纯静态 Python 扫描（无需 DB），棘轮口径：存量登记在 scripts/money-type-baseline.json，
+      # 只降不升 —— 新增「实体层 f64 金额字段 / 金额列 ::float8 / 聚合 f64 解码 / 出参 Decimal→f64 /
+      # 前端 _rate 二次乘 100」一律判红。收口一批后用 --write-baseline 下调基线。
+      - name: "Run money-type-audit (ratchet: no new f64 money / ::float8)"
+        id: money_type
+        if: (github.event_name != 'push' || github.ref_type != 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.frontend == 'true') && inputs.skip_rust != true
+        continue-on-error: true
+        run: python3 scripts/money-type-audit.py
+
       # schema-defense-drift：TABLE_DEFS vs 同文件内联 CREATE 列名对拍（第三梯队方案C 止血）
       # 纯静态 Python 扫描（无需 DB）→ 断言 exit 0（双写列名集合一致）
       - name: Run schema_defense drift check
@@ -903,6 +913,7 @@ jobs:
           add "eol-policy"         "${{ steps.eol_check.outcome }}"
           add "openapi-security"   "${{ steps.oas_ratchet.outcome }}"
           add "date-type-audit"    "${{ steps.date_type.outcome }}"
+          add "money-type-audit"   "${{ steps.money_type.outcome }}"
           add "schema-drift"       "${{ steps.schema_drift.outcome }}"
           add "nullable-nonoption" "${{ steps.nullable.outcome }}"
           add "contract-501"        "${{ steps.contract_501.outcome }}"
@@ -936,6 +947,7 @@ jobs:
             return 0
           }
           req "date-type-audit"      "${{ steps.date_type.outcome }}"            "$(( any_rust * no_skip_rust ))"
+          req "money-type-audit"     "${{ steps.money_type.outcome }}"           "$(( any_fe * no_skip_rust ))"
           req "schema-drift"         "${{ steps.schema_drift.outcome }}"         "$(( any_rust * no_skip_rust ))"
           req "nullable-nonoption"   "${{ steps.nullable.outcome }}"             "$any_rust"
           req "contract-501"         "${{ steps.contract_501.outcome }}"         "$any_rust"
