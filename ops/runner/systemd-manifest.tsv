@@ -147,14 +147,14 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /mnt/c/ProgramData/topems/bin/host-drain.ps1	all	0552715cd918afbef8a264df495e267c265c1216ec777a54c49989039d712a7a	ops/runner/windows/shared/host-drain.ps1	-
 /usr/local/bin/ssh-key-baseline.sh	WS04	de9a9d2733c38f077c0220b933801ab7ac743ac973cf8c37b80056b394f1670d	ops/runner/ssh-key-baseline.sh	0755
 /etc/topems/admin-authorized-keys.tsv	WS04	2a5ccc687e88407fb459dda4584072029d84b6f107fcb810e25619feb90b1d4a	ops/ssh/admin-authorized-keys.tsv	0644
-/etc/topems/host-ip.tsv	WS04	54e501a794e2ce3834fcb6422f076cfd371b0fe2ed45c6a4d409ba3f3eeaf7f5	ops/runner/host-ip.tsv	0644
+/etc/topems/host-ip.tsv	WS04	4acc9a88bbdf60de474c8657d5cf9d87fb1f7423f60d38a3da687cff16a33549	ops/runner/host-ip.tsv	0644
 /mnt/c/ProgramData/ssh/ca_topems.pub	WS03	4ebab26659c9a34508d71eb986b41ae1e15eecf52beab9f51cf199da8b173019	ops/ssh/ca-topems.pub	-
 /home/tykj/bin/runner-fleet-check.py	WS04	402d121625510d3cdb2c4090d82e0aa425ef1aa71f49d1b89b127f7a1d0c87bc	ops/runner/runner-fleet-check.py	0755
 /home/tykj/bin/runner_hw_report.py	WS04	85538e12fd5291eb3ccd22295e756a6951e5a21e31f9d0d00c637be17e03b56c	ops/runner/runner_hw_report.py	0755
 #   topems-lane-reconcile.service 的 WS04 现役 + WS09 standby 两行。改这类行时留意别把另一台的分片顶掉。
 # 依据：8 台宿主 ops 脚本 + .github/workflows（ci/ci-heavy/ai-tests/e2e）sudo 调用点全量清点。
 /etc/sudoers.d/tykj-runner	all	4d2b50bb9ccf4b6313c00a9626c3ec49caf0d44eaee8387a1665ace51ae9a13e	ops/runner/sudoers-tykj-runner	0440
-/home/tykj/bin/runner-fleet-check-run.sh	WS04	b69855e2bacbed38c30bc4a15450521cae639ead257563c27f612f5723d0483a	ops/runner/runner-fleet-check-run.sh	0755
+/home/tykj/bin/runner-fleet-check-run.sh	WS04	4fda8fa661d985eec6537ee8a476ec2dd81d155f86489ea3dcefd995bda80fd3	ops/runner/runner-fleet-check-run.sh	0755
 /usr/local/bin/topems-pool	WS04	b033101cb7221977f8f029d9cfaf9b2639099760b39ad93cc2081be4813af109	ops/runner/topems-pool	0755
 # 2026-12-31 加：fstrim.timer 在 WSL2 被 ConditionVirtualization=!container 跳过（记录 §31.1 的根因），
 # drop-in 以空赋值清空条件表；此前只有 WS10 有，8 台统一后 fstrim 才真正按周跑。

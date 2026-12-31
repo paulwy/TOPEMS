@@ -29,7 +29,9 @@ TIMEOUT_S="${FLEET_TIMEOUT:-600}"
 LOG_DIR="${FLEET_LOG_DIR:-/mnt/c/Temp}"
 PREFIX="${FLEET_LOG_PREFIX:-run}"
 MIN_TIMEOUT=600
-LOCK_FILE=/var/tmp/.runner-fleet-check-run.lock
+# 锁放状态目录（StateDirectory=topems-fleet）：放 /var/tmp 时 root 打不开 tykj 属主的锁文件
+# （fs.protected_regular=2），会静默 exit 9 被当成「已有巡检在跑」。
+LOCK_FILE="${FLEET_LOCK:-${LOG_DIR}/.runner-fleet-check-run.lock}"
 
 if [ ! -f "$CHECK" ]; then
   echo "runner-fleet-check-run: 检查脚本不存在：$CHECK" >&2
