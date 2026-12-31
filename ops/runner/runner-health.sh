@@ -304,7 +304,9 @@ fi
 DRIFT_SH="${RUNNER_DRIFT_SH:-/usr/local/bin/systemd-drift.sh}"
 DRIFT_STATE="${RUNNER_DRIFT_STATE:-/var/lib/topems/systemd-drift.state}"
 if [ -x "$DRIFT_SH" ]; then
-  dout="$("$DRIFT_SH" --local --quiet 2>&1)"; drc=$?
+  # 以 root 采（as_root）：清单里有 /etc/sudoers.d/tykj-runner 属 root 0600，非 root 读不到会记
+  # UNREAD/missing=1，每 5 分钟刷一条假 WARN。drift 只读，root 跑与改身份前完全同语义。
+  dout="$(as_root "$DRIFT_SH" --local --quiet 2>&1)"; drc=$?
   if [ "$drc" -eq 0 ]; then
     if [ "$DRY_RUN" = "1" ]; then
       echo "systemd-drift OK: $(cat "$DRIFT_STATE" 2>/dev/null || echo '(无状态文件)')"
