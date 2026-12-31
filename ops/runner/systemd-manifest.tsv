@@ -159,7 +159,7 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /etc/topems/admin-authorized-keys.tsv	WS04	2a5ccc687e88407fb459dda4584072029d84b6f107fcb810e25619feb90b1d4a	ops/ssh/admin-authorized-keys.tsv	0644
 /etc/topems/host-ip.tsv	WS04	4acc9a88bbdf60de474c8657d5cf9d87fb1f7423f60d38a3da687cff16a33549	ops/runner/host-ip.tsv	0644
 /mnt/c/ProgramData/ssh/ca_topems.pub	WS03	4ebab26659c9a34508d71eb986b41ae1e15eecf52beab9f51cf199da8b173019	ops/ssh/ca-topems.pub	-
-/home/tykj/bin/runner-fleet-check.py	WS04	1879e6093862682479ca6b9f72d33fb0d0c2471ebfcccbd0dfcecda78c9763d1	ops/runner/runner-fleet-check.py	0755
+/home/tykj/bin/runner-fleet-check.py	WS04	07e06f0b367fc51fee725c8ffc750aabc7c0f8d1ff05dfbbb4f1b82ab20c5a88	ops/runner/runner-fleet-check.py	0755
 /home/tykj/bin/runner_hw_report.py	WS04	85538e12fd5291eb3ccd22295e756a6951e5a21e31f9d0d00c637be17e03b56c	ops/runner/runner_hw_report.py	0755
 #   topems-lane-reconcile.service 的 WS04 现役 + WS09 standby 两行。改这类行时留意别把另一台的分片顶掉。
 # 依据：8 台宿主 ops 脚本 + .github/workflows（ci/ci-heavy/ai-tests/e2e）sudo 调用点全量清点。
