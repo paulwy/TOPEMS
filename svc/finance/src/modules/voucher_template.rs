@@ -74,6 +74,19 @@ pub async fn copy_template(
     Path(template_id): Path<Uuid>,
     Json(req): Json<CopyTemplateRequest>,
 ) -> ApiResponse<serde_json::Value> {
+    // 凭证模板表（finance.finance_voucher_templates）没有 code 列，模板本身不存在
+    // 「编号」概念。原先这里解析了 new_code 却从不使用，前端传了也被静默丢弃、
+    // 拿回一个自动生成的模板——干脆显式拒绝，别让人以为编号生效了。
+    if req
+        .new_code
+        .as_deref()
+        .map(str::trim)
+        .is_some_and(|s| !s.is_empty())
+    {
+        return ApiResponse::bad_request(
+            "凭证模板没有编号概念，不支持 new_code；请用 new_name 区分副本",
+        );
+    }
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return crate::shared::err_resp(TopemsError::DatabaseTransaction(
@@ -227,11 +240,24 @@ pub async fn import_template(
     let created_by = claims.username.clone();
 
     let mut file_content: Option<Vec<u8>> = None;
-    while let Ok(Some(field)) = multipart.next_field().await {
-        let name = field.name().unwrap_or("").to_string();
-        if name == "file" {
-            let data = field.bytes().await.unwrap_or_default();
-            file_content = Some(data.to_vec());
+    loop {
+        match multipart.next_field().await {
+            Ok(Some(field)) => {
+                let name = field.name().unwrap_or("").to_string();
+                if name == "file" {
+                    // 读失败不能 `unwrap_or_default()` 成空字节：那会让后面的 UTF-8/JSON
+                    // 解析报「文件编码错误」，把「上传中断」误诊成「格式不对」。
+                    let data = match field.bytes().await {
+                        Ok(d) => d,
+                        Err(e) => {
+                            return ApiResponse::bad_request(&format!("读取上传文件失败: {e}"))
+                        }
+                    };
+                    file_content = Some(data.to_vec());
+                }
+            }
+            Ok(None) => break,
+            Err(e) => return ApiResponse::bad_request(&format!("解析 multipart 请求失败: {e}")),
         }
     }
 
@@ -281,8 +307,9 @@ pub async fn import_template(
 /// 查询源单据金额，返回 `{ source_id: Option<amount> }` 映射。
 ///
 /// 语义收紧（B389）：
-/// - 查询 / 作用域 / 提交失败 → `Err(String)`，由调用方按场景显形（预览回 400、真实生成逐单拒绝）；
-/// - 未知 `source_type` → `Err`，不再静默套 1000.00 继续生成；
+/// - 查询 / 作用域 / 提交失败 → `Err((500, msg))`，由调用方按服务端错误显形；
+/// - 未知 `source_type` → `Err((400, msg))`，属客户端参数错（原先 generate 端点把它
+///   也报成 500，同一个 helper 的两个调用方给了不同状态码）；
 /// - 查到但金额缺失或为负 → 该 ID 映射为 `None`，**不在 helper 内伪造金额**；
 /// - ID 非法 / 查不到行 → `None`，是否兜底由调用方决定（预览允许并标注，真实生成拒绝）。
 async fn resolve_source_amounts(
@@ -291,7 +318,7 @@ async fn resolve_source_amounts(
     tenant_id: Uuid,
     source_type: &str,
     source_ids: &[String],
-) -> Result<std::collections::HashMap<String, Option<Decimal>>, String> {
+) -> Result<std::collections::HashMap<String, Option<Decimal>>, (u16, String)> {
     let mut out = std::collections::HashMap::new();
     if source_ids.is_empty() {
         return Ok(out);
@@ -303,8 +330,9 @@ async fn resolve_source_amounts(
         "purchase" | "purchase_order" | "purchaseorder" => "purchase_order",
         "payment" | "pay" => "payment",
         other => {
-            return Err(format!(
-                "未知的 source_type：{other}；支持值：sale / purchase / payment"
+            return Err((
+                400,
+                format!("未知的 source_type：{other}；支持值：sale / purchase / payment"),
             ));
         }
     };
@@ -329,7 +357,7 @@ async fn resolve_source_amounts(
         let mut scope = db
             .scope_with(&mut *txn)
             .await
-            .map_err(|e| format!("创建支付记录查询作用域失败：{e}"))?;
+            .map_err(|e| (500, format!("创建支付记录查询作用域失败：{e}")))?;
         let rows = sqlx::query_as::<_, (Uuid, Option<Decimal>)>(only_own_schema_query!(
             "finance",
             r#"SELECT id, total_amount FROM finance.core_finance_payments
@@ -339,33 +367,43 @@ async fn resolve_source_amounts(
         .bind(&valid_uuids)
         .fetch_all(&mut scope)
         .await
-        .map_err(|e| format!("查询 finance.core_finance_payments 失败：{e}"))?;
+        .map_err(|e| (500, format!("查询 finance.core_finance_payments 失败：{e}")))?;
         scope
             .commit()
             .await
-            .map_err(|e| format!("提交支付记录查询作用域失败：{e}"))?;
+            .map_err(|e| (500, format!("提交支付记录查询作用域失败：{e}")))?;
         rows
     } else {
         let mut scope = db
             .scope_with(&mut *txn)
             .await
-            .map_err(|e| format!("创建源单金额快照查询作用域失败：{e}"))?;
+            .map_err(|e| (500, format!("创建源单金额快照查询作用域失败：{e}")))?;
+        // 必须显式带 tenant_id：finance.source_amount_snapshots 已有 FORCE ROW LEVEL SECURITY
+        // 与 rls_tenant_isolation 策略（见 fixtures/full_schema_contract.sql 的 ENABLE/POLICY 段），
+        // scope_with 也会注入 app.tenant_id；这里的显式谓词是第二道防线，避免 scope 失效时
+        // 静默跨租户读金额——拿别人的源单金额给自己生成凭证。
         let rows = sqlx::query_as::<_, (Uuid, Option<Decimal>)>(only_own_schema_query!(
             "finance",
             r#"SELECT source_id, payable_amount FROM finance.source_amount_snapshots
-               WHERE source_type = $1 AND source_id = ANY($2)"#
+               WHERE source_type = $1 AND source_id = ANY($2) AND tenant_id = $3"#
         ))
         .bind(snapshot_type)
         .bind(&valid_uuids)
+        .bind(tenant_id)
         .fetch_all(&mut scope)
         .await
         .map_err(|e| {
-            format!("查询 finance.source_amount_snapshots 失败（source_type={snapshot_type}）：{e}")
+            (
+                500,
+                format!(
+                    "查询 finance.source_amount_snapshots 失败（source_type={snapshot_type}）：{e}"
+                ),
+            )
         })?;
         scope
             .commit()
             .await
-            .map_err(|e| format!("提交源单金额快照查询作用域失败：{e}"))?;
+            .map_err(|e| (500, format!("提交源单金额快照查询作用域失败：{e}")))?;
         rows
     };
 
@@ -439,7 +477,7 @@ pub async fn preview_generation(
     .await
     {
         Ok(a) => a,
-        Err(e) => return ApiResponse::bad_request(&e),
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
     // 预览允许 1000.00 兜底，但必须把这些源单列进 fallback_amount_ids，避免看起来像真实金额
     let preview_default = Decimal::from_i128_with_scale(1000_00, 2);
@@ -482,7 +520,8 @@ pub async fn preview_generation(
             "voucher_date": voucher_date,
             "template_type": template.template_type,
             "entries": entries,
-            "total_amount": total_debit,
+            // 原取 total_debit：纯贷方模板（收款/结转）预览金额恒为 0，而贷方合计有值。
+            "total_amount": total_debit.max(total_credit),
             "total_debit": total_debit,
             "total_credit": total_credit,
         }));
@@ -570,7 +609,7 @@ pub async fn generate_from_source(
     .await
     {
         Ok(a) => a,
-        Err(e) => return ApiResponse::server_error(&e),
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
 
     let mut voucher_ids = Vec::new();

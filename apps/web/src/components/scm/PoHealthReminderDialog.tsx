@@ -30,6 +30,7 @@ import { poHealthReminderApi } from '@/api/scm/poHealthReminder';
 import type { ReminderBoard, ReminderLevel, ReminderRow } from '@/api/scm/poHealthReminder';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { lineClampSx } from '../sharedSx';
 
 interface PoHealthReminderDialogProps {
   open: boolean;
@@ -479,12 +480,7 @@ export default function PoHealthReminderDialog({ open, onClose }: PoHealthRemind
                           <Typography
                             variant='caption'
                             title={r.message}
-                            sx={{
-                              display: '-webkit-box',
-                              WebkitLineClamp: 2,
-                              WebkitBoxOrient: 'vertical',
-                              overflow: 'hidden',
-                            }}
+                            sx={lineClampSx(2)}
                           >
                             {r.message}
                           </Typography>

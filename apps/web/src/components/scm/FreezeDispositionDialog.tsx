@@ -31,6 +31,7 @@ import { loadScmSupplierOptions } from '@/schemas/dynamicLoaders';
 import type { SelectOption } from '@/schemas/dynamicLoaders';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/hooks/useAuth';
+import { lineClampSx } from '../sharedSx';
 
 interface FreezeDispositionDialogProps {
   open: boolean;
@@ -420,10 +421,7 @@ export default function FreezeDispositionDialog({
                             variant='caption'
                             color='text.secondary'
                             sx={{
-                              display: '-webkit-box',
-                              WebkitLineClamp: 2,
-                              WebkitBoxOrient: 'vertical',
-                              overflow: 'hidden',
+                              ...lineClampSx(2),
                               mt: 0.5,
                             }}
                             title={row.remark}

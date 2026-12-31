@@ -1305,14 +1305,12 @@
   "rd.material_list_page.notification.import_failed_title": "导入失败",
   "rd.material_list_page.notification.import_failed_message": "无法导入物料",
   "rd.material_list_page.notification.tip_title": "提示",
-  "rd.material_list_page.notification.apply_in_development": "物料申请功能开发中",
-  "rd.material_list_page.notification.edit_in_development": "编辑物料功能开发中",
   "rd.material_list_page.row_action.apply": "申请",
-  "rd.material_list_page.row_action.edit": "编辑",
   "rd.material_list_page.stat_card.total": "物料总数",
   "rd.material_list_page.stat_card.sufficient": "库存充足",
   "rd.material_list_page.stat_card.insufficient": "库存不足",
   "rd.material_list_page.stat_card.missing": "库存数据缺失",
   "rd.material_list_page.stock_notice": "ERP 物料主数据未提供库存数量、库位或最高库存；当前不计算库存充足/不足，库存聚合需由库存域提供。",
-  "rd.review.k17": "无"
+  "rd.review.k17": "无",
+  "rd.material_list_page.notification.apply_redirect": "已打开 MES 物料领用单，请按生产工单建单，物料编码 {{code}}"
 }

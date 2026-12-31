@@ -364,6 +364,7 @@ pub async fn create_material(
     put,
     security(("BearerAuth" = ["master-data:write"])),
     path = "/api/master-data/master-data/materials/{id}",
+    request_body = UpdateMaterialRequest,
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 400, description = "Bad request"),

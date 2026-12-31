@@ -575,6 +575,7 @@ pub async fn list_revisions(
     post,
     security(("BearerAuth" = ["qms:standard:write"])),
     path = "/standards/{id}/revisions",
+    request_body = UpdateStandardRequest,
     params(
 ("id" = String, Path, description = "id")
     ),

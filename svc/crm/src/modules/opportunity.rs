@@ -627,6 +627,7 @@ pub async fn get_opportunity(
     put,
     security(("BearerAuth" = ["crm:opportunity:write"])),
     path = "/opportunities/{id}",
+    request_body = UpdateOpportunityRequest,
     params(
         ("id" = String, Path, description = "id")
     ),

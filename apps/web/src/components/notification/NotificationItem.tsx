@@ -8,6 +8,7 @@ import type { Notification } from '@/api/notification';
 import { markAsRead, deleteNotification } from '@/api/notification';
 import { logger } from '@/utils/logger';
 import i18n from '@/i18n';
+import { lineClampStyle } from '../sharedSx';
 
 interface NotificationItemProps {
   notification: Notification;
@@ -326,13 +327,10 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
 
           <p
             style={{
+              ...lineClampStyle(2),
               fontSize: designTokens.typography.fontSize.sm,
               color: theme.palette.text.secondary,
               marginBottom: 8,
-              overflow: 'hidden',
-              display: '-webkit-box',
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: 'vertical',
             }}
           >
             {notification.content}
