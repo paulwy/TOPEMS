@@ -97,7 +97,8 @@ pub struct CapacityUtilizationItem {
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct CapacityUtilizationResponse {
     pub heatmap: Vec<CapacityUtilizationItem>,
-    /// 热力点 `utilization` 的算术平均，`Decimal` 域算完 `round_dp(2)`；刻度 0–100。
+    /// 窗口内 `capacities.utilization_rate` 的算术平均（独立聚合，不受热力图 LIMIT 500 截断影响），
+    /// `Decimal` 域算完 `round_dp(2)`（MidpointAwayFromZero）；刻度 0–100。
     pub avg_utilization: Decimal,
     pub total_equipment: i64,
 }
@@ -350,19 +351,38 @@ pub async fn get_capacity_utilization(
         )
         .collect();
 
-    let avg_utilization = if heatmap.is_empty() {
-        Decimal::ZERO
-    } else {
-        let sum: Decimal = heatmap.iter().map(|h| h.utilization).sum();
-        (sum / Decimal::from(heatmap.len() as i64))
-            .round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero)
+    // KPI 必须另起一条聚合查询：热力图为了「保留最新一段」被 LIMIT 500 截断，
+    // 用截断后的行求平均/数设备台数，会把窗口平均利用率与 days 语义对不上
+    // （7 天 × 20 工作中心 × 3 班 ≈ 420 行，30 天 ≈ 1800 行，远超 500）。
+    let kpi = sqlx::query_as::<_, (Option<Decimal>, i64)>(
+        r#"
+        SELECT
+            AVG(c.utilization_rate)::numeric AS avg_utilization,
+            COUNT(DISTINCT COALESCE(NULLIF(TRIM(c.work_center_name), ''), '未命名工作中心')) AS total_equipment
+        FROM mes.capacities c
+        WHERE c.capacity_date >= CURRENT_DATE - $1 * INTERVAL '1 day'
+          AND c.deleted_at IS NULL
+          AND c.tenant_id = $2::uuid
+          AND ($3::text IS NULL OR c.workshop = $3)
+        "#,
+    )
+    .bind(days)
+    .bind(tenant_id)
+    .bind(workshop)
+    .fetch_one(&mut scope)
+    .await;
+
+    let (avg_raw, total_equipment) = match kpi {
+        Ok(v) => v,
+        Err(e) => {
+            error!(error = %e, "获取产能 KPI 失败");
+            return Err(ApiResponse::server_error("获取产能利用率失败"));
+        }
     };
 
-    let total_equipment = heatmap
-        .iter()
-        .map(|h| &h.equipment)
-        .collect::<std::collections::HashSet<_>>()
-        .len() as i64;
+    let avg_utilization = avg_raw
+        .unwrap_or(Decimal::ZERO)
+        .round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero);
 
     Ok(Json(CapacityUtilizationResponse {
         heatmap,
@@ -463,7 +483,10 @@ pub async fn get_energy_cost(
         FROM (
             SELECT
                 cost_date::text AS date,
-                ROUND(AVG(total_cost / NULLIF(quantity, 0)), 2) AS kwh_per_unit
+                -- 两参 round 只接受 numeric：total_cost 是 NUMERIC、quantity 是 double precision，
+                -- 相除得 float8，必须先转 numeric（仓内其余 7 处两参 ROUND 同口径），
+                -- 否则 round(float8, int) 解析不了，且该列解码进 BigDecimal 会失败。
+                ROUND(AVG(total_cost / NULLIF(quantity, 0)::numeric)::numeric, 2) AS kwh_per_unit
             FROM mes.production_costs
             WHERE cost_date >= CURRENT_DATE - $1 * INTERVAL '1 day'
               AND cost_category IN ('能源', '电力', '燃气')
