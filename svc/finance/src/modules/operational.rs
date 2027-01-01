@@ -958,7 +958,8 @@ pub async fn list_budgets(
 ///
 /// 本函数此前是一份独立实现：超管无租户时静默落 `NULL` 公共行，而同一文件的
 /// `create_payable` 用的是 `topems_shared_auth::middleware::resolve_create_tenant`，
-/// 于是「超管不带租户头建应收 200、建应付 400」，两套口径并存。现统一委托共享实现。
+/// 于是「超管不带租户头建应收 200、建应付 400」，两套口径并存。现统一委托共享实现，
+/// 且四个 create 端点（expense/budget/receivable/payable）一律只经本函数，写侧不再有旁路。
 fn resolve_create_tenant(claims: &Claims) -> Result<Option<Uuid>, (u16, String)> {
     // 写侧与读侧必须对称：六个读端点已按 `tenant_id = $n::uuid` 等值过滤，
     // 而 `tenant_id = NULL` 在 SQL 里恒为 UNKNOWN。若写侧仍允许落公共行，
@@ -2070,12 +2071,13 @@ pub async fn create_payable(
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Json(req): Json<Value>,
 ) -> ApiResponse<Value> {
-    // 超管/服务身份落公共行（NULL）；普通用户绑定 claims.tenant_id，缺失/非法直接 400
-    let tenant_opt: Option<Uuid> =
-        match topems_shared_auth::middleware::resolve_create_tenant(&claims) {
-            Ok(t) => t,
-            Err((code, msg)) => return ApiResponse::error(code, &msg),
-        };
+    // 与 create_budget / create_receivable 同口径：一律走本文件的 resolve_create_tenant，
+    // 服务身份（共享实现返回 Ok(None)）直接 400，不再落 tenant_id IS NULL 的公共行——
+    // list_payables / get_payable 已按 tenant_id 等值过滤，落 NULL 就等于写进去谁也读不出来。
+    let tenant_opt: Option<Uuid> = match resolve_create_tenant(&claims) {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
 
     let id = Uuid::new_v4();
     let now = Utc::now();
