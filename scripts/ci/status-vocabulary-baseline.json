@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T13:41:25.948Z",
+  "generated_at": "2027-01-01T15:34:16.130Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -2943,7 +2943,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/pm/ProjectTaskKanbanPage.tsx:23",
-            "svc/pm/src/modules/project.rs:1527"
+            "svc/pm/src/modules/project.rs:1628"
           ]
         },
         {
@@ -2952,8 +2952,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/pm/ProjectTaskKanbanPage.tsx:71",
-            "svc/pm/src/modules/project.rs:1539",
-            "svc/pm/src/modules/project.rs:1515"
+            "svc/pm/src/modules/project.rs:1640",
+            "svc/pm/src/modules/project.rs:1616"
           ]
         }
       ],
@@ -5355,8 +5355,8 @@
       "note": ""
     },
     "communication": {
-      "value_count": 14,
-      "occurrences": 37,
+      "value_count": 12,
+      "occurrences": 35,
       "values": [
         {
           "value": "pending",
@@ -5375,7 +5375,7 @@
           "samples": [
             "svc/communication/src/im_location.rs:483",
             "svc/communication/src/im_location.rs:690",
-            "svc/communication/src/notification.rs:7802"
+            "svc/communication/src/notification.rs:7867"
           ]
         },
         {
@@ -5445,23 +5445,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/communication/src/notification.rs:6810"
-          ]
-        },
-        {
-          "value": "delivered",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "svc/communication/src/notification.rs:7801"
-          ]
-        },
-        {
-          "value": "expired",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "svc/communication/src/notification.rs:7803"
+            "svc/communication/src/notification.rs:6867"
           ]
         },
         {
@@ -5481,7 +5465,7 @@
           ]
         }
       ],
-      "uncovered_count": 7,
+      "uncovered_count": 5,
       "note": ""
     },
     "crm": {
@@ -7871,9 +7855,9 @@
           "count": 11,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/ai_governance_v59.rs:604",
-            "svc/master-data/src/modules/commercial_v55.rs:1023",
-            "svc/master-data/src/modules/commercial_v55.rs:194"
+            "svc/master-data/src/modules/ai_governance_v59.rs:605",
+            "svc/master-data/src/modules/commercial_v55.rs:1027",
+            "svc/master-data/src/modules/commercial_v55.rs:195"
           ]
         },
         {
@@ -7881,9 +7865,9 @@
           "count": 8,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/ai_governance_v59.rs:489",
-            "svc/master-data/src/modules/commercial_v55.rs:197",
-            "svc/master-data/src/modules/commercial_v55.rs:258"
+            "svc/master-data/src/modules/ai_governance_v59.rs:490",
+            "svc/master-data/src/modules/commercial_v55.rs:198",
+            "svc/master-data/src/modules/commercial_v55.rs:259"
           ]
         },
         {
@@ -7891,7 +7875,7 @@
           "count": 5,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/disaster_v56.rs:230",
+            "svc/master-data/src/modules/disaster_v56.rs:231",
             "svc/master-data/src/modules/governance_v58.rs:572",
             "svc/master-data/src/modules/governance_v58.rs:660"
           ]
@@ -7901,9 +7885,9 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/ai_governance_v59.rs:488",
-            "svc/master-data/src/modules/governance_v58.rs:2596",
-            "svc/master-data/src/modules/quality_v51.rs:2009"
+            "svc/master-data/src/modules/ai_governance_v59.rs:489",
+            "svc/master-data/src/modules/governance_v58.rs:2604",
+            "svc/master-data/src/modules/quality_v51.rs:2014"
           ]
         },
         {
@@ -7911,9 +7895,9 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/disaster_v56.rs:1197",
-            "svc/master-data/src/modules/disaster_v56.rs:255",
-            "svc/master-data/src/modules/governance_v58.rs:2568"
+            "svc/master-data/src/modules/disaster_v56.rs:1202",
+            "svc/master-data/src/modules/disaster_v56.rs:256",
+            "svc/master-data/src/modules/governance_v58.rs:2576"
           ]
         },
         {
@@ -7921,7 +7905,7 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/disaster_v56.rs:256",
+            "svc/master-data/src/modules/disaster_v56.rs:257",
             "svc/master-data/src/modules/lineage_v52.rs:1197",
             "svc/master-data/src/modules/lineage_v52.rs:1206"
           ]
@@ -7933,7 +7917,7 @@
           "samples": [
             "svc/master-data/src/modules/governance_v58.rs:502",
             "svc/master-data/src/modules/governance_v58.rs:810",
-            "svc/master-data/src/modules/governance_v58.rs:2565"
+            "svc/master-data/src/modules/governance_v58.rs:2573"
           ]
         },
         {
@@ -7941,8 +7925,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/commercial_v55.rs:195",
-            "svc/master-data/src/modules/disaster_v56.rs:175"
+            "svc/master-data/src/modules/commercial_v55.rs:196",
+            "svc/master-data/src/modules/disaster_v56.rs:176"
           ]
         },
         {
@@ -7950,8 +7934,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/commercial_v55.rs:196",
-            "svc/master-data/src/modules/governance_v58.rs:2569"
+            "svc/master-data/src/modules/commercial_v55.rs:197",
+            "svc/master-data/src/modules/governance_v58.rs:2577"
           ]
         },
         {
@@ -7959,8 +7943,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/disaster_v56.rs:231",
-            "svc/master-data/src/modules/governance_v58.rs:2567"
+            "svc/master-data/src/modules/disaster_v56.rs:232",
+            "svc/master-data/src/modules/governance_v58.rs:2575"
           ]
         },
         {
@@ -7968,8 +7952,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/disaster_v56.rs:254",
-            "svc/master-data/src/modules/governance_v58.rs:2594"
+            "svc/master-data/src/modules/disaster_v56.rs:255",
+            "svc/master-data/src/modules/governance_v58.rs:2602"
           ]
         },
         {
@@ -7986,8 +7970,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/governance_v58.rs:2595",
-            "svc/master-data/src/modules/quality_v51.rs:1935"
+            "svc/master-data/src/modules/governance_v58.rs:2603",
+            "svc/master-data/src/modules/quality_v51.rs:1939"
           ]
         },
         {
@@ -7996,7 +7980,7 @@
           "covered": false,
           "samples": [
             "svc/master-data/src/modules/lineage_v52.rs:1060",
-            "svc/master-data/src/modules/lineage_v52.rs:2601"
+            "svc/master-data/src/modules/lineage_v52.rs:2604"
           ]
         },
         {
@@ -8004,7 +7988,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/quality_v51.rs:2985",
+            "svc/master-data/src/modules/quality_v51.rs:2991",
             "svc/master-data/src/modules/quality_v51.rs:245"
           ]
         },
@@ -8022,7 +8006,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/ai_governance_v59.rs:487"
+            "svc/master-data/src/modules/ai_governance_v59.rs:488"
           ]
         },
         {
@@ -8030,7 +8014,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/commercial_v55.rs:259"
+            "svc/master-data/src/modules/commercial_v55.rs:260"
           ]
         },
         {
@@ -8038,7 +8022,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/commercial_v55.rs:260"
+            "svc/master-data/src/modules/commercial_v55.rs:261"
           ]
         },
         {
@@ -8046,7 +8030,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/commercial_v55.rs:261"
+            "svc/master-data/src/modules/commercial_v55.rs:262"
           ]
         },
         {
@@ -8054,7 +8038,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/commercial_v55.rs:2480"
+            "svc/master-data/src/modules/commercial_v55.rs:2490"
           ]
         },
         {
@@ -8062,7 +8046,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/commercial_v55.rs:2481"
+            "svc/master-data/src/modules/commercial_v55.rs:2491"
           ]
         },
         {
@@ -8070,7 +8054,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/commercial_v55.rs:2482"
+            "svc/master-data/src/modules/commercial_v55.rs:2492"
           ]
         },
         {
@@ -8078,7 +8062,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/commercial_v55.rs:2483"
+            "svc/master-data/src/modules/commercial_v55.rs:2493"
           ]
         },
         {
@@ -8086,7 +8070,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/disaster_v56.rs:174"
+            "svc/master-data/src/modules/disaster_v56.rs:175"
           ]
         },
         {
@@ -8094,7 +8078,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/disaster_v56.rs:232"
+            "svc/master-data/src/modules/disaster_v56.rs:233"
           ]
         },
         {
@@ -8126,7 +8110,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/governance_v58.rs:2597"
+            "svc/master-data/src/modules/governance_v58.rs:2605"
           ]
         },
         {
@@ -9376,8 +9360,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/pm/ProjectTaskKanbanPage.tsx:71",
-            "svc/pm/src/modules/project.rs:1539",
-            "svc/pm/src/modules/project.rs:1515"
+            "svc/pm/src/modules/project.rs:1640",
+            "svc/pm/src/modules/project.rs:1616"
           ]
         },
         {
@@ -9484,7 +9468,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/pm/ProjectTaskKanbanPage.tsx:23",
-            "svc/pm/src/modules/project.rs:1527"
+            "svc/pm/src/modules/project.rs:1628"
           ]
         },
         {
@@ -11753,8 +11737,8 @@
     "frontend_domains": 41,
     "backend_services": 29,
     "frontend_values": 513,
-    "backend_values": 702,
-    "uncovered_values": 818,
+    "backend_values": 700,
+    "uncovered_values": 816,
     "db_constrained_columns": 175
   }
 }
