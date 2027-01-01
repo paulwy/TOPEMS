@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2027-01-01T21:44:00.546Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2027-01-01T22:43:30.583Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -235,7 +235,7 @@ completed(9)、**received**(7)、**confirmed**(6)、**planned**(6)、**created**
 | communication | 12 | 35 | 5 |
 | crm | 29 | 116 | 16 |
 | ehs | 33 | 84 | 17 |
-| erp | 62 | 255 | 48 |
+| erp | 62 | 256 | 48 |
 | finance | 49 | 248 | 15 |
 | gis | 7 | 16 | 5 |
 | hrm | 33 | 141 | 19 |
@@ -284,7 +284,7 @@ completed(13)、pending(6)、**in_progress**(6)、active(6)、**cancelled**(5)�
 
 ### erp
 
-active(52)、pending(25)、draft(16)、inactive(14)、approved(11)、cancelled(10)、**success**(9)、**in_use**(7)、confirmed(7)、**completed**(7)、rejected(7)、**maintenance**(5)、**published**(4)、**available**(4)、archived(4)、**out_of_stock**(3)、**in_stock**(3)、**in_progress**(3)、**detected**(3)、pending_destruction(3)、**retired**(2)、**normal**(2)、**shipped**(2)、**occupied**(2)、**discontinued**(2)、**posted**(2)、disputed(2)、eliminated(2)、**running**(2)、**resolved**(2)、**auto_resolved**(2)、**pending_review**(2)、destroyed(2)、**open**(2)、**unavailable**(2)、**paid**(2)、**idle**(1)、**in_repair**(1)、**abnormal**(1)、**quarantine**(1)、**disabled**(1)、**error**(1)、**s**(1)、unmatched(1)、**expired**(1)、**scrapped**(1)、**transferred**(1)、**blacklisted**(1)、**starting**(1)、**matched**(1)、**depreciated**(1)、**assigned**(1)、**verified**(1)、**closed**(1)、**failed**(1)、**partially_failed**(1)、**compensating**(1)、**compensated**(1)、**low_stock**(1)、**released**(1)、**healthy**(1)、**degraded**(1)
+active(52)、pending(25)、draft(16)、inactive(14)、approved(11)、cancelled(10)、**success**(9)、**in_use**(7)、confirmed(7)、**completed**(7)、rejected(7)、**maintenance**(5)、archived(5)、**published**(4)、**available**(4)、**out_of_stock**(3)、**in_stock**(3)、**in_progress**(3)、**detected**(3)、pending_destruction(3)、**retired**(2)、**normal**(2)、**shipped**(2)、**occupied**(2)、**discontinued**(2)、**posted**(2)、disputed(2)、eliminated(2)、**running**(2)、**resolved**(2)、**auto_resolved**(2)、**pending_review**(2)、destroyed(2)、**open**(2)、**unavailable**(2)、**paid**(2)、**idle**(1)、**in_repair**(1)、**abnormal**(1)、**quarantine**(1)、**disabled**(1)、**error**(1)、**s**(1)、unmatched(1)、**expired**(1)、**scrapped**(1)、**transferred**(1)、**blacklisted**(1)、**starting**(1)、**matched**(1)、**depreciated**(1)、**assigned**(1)、**verified**(1)、**closed**(1)、**failed**(1)、**partially_failed**(1)、**compensating**(1)、**compensated**(1)、**low_stock**(1)、**released**(1)、**healthy**(1)、**degraded**(1)
 
 ### finance
 
