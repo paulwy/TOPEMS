@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T04:13:25.178Z",
+  "generated_at": "2027-01-01T06:59:14.194Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -88,8 +88,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/admin/TenantSettingsPage.tsx:619",
-            "apps/web/src/components/admin/TenantSettingsPage.tsx:627"
+            "apps/web/src/components/admin/TenantSettingsPage.tsx:623",
+            "apps/web/src/components/admin/TenantSettingsPage.tsx:631"
           ]
         },
         {
@@ -2093,7 +2093,7 @@
           "samples": [
             "apps/web/src/components/mes/EquipmentManagementPage.tsx:236",
             "apps/web/src/components/mes/ProductionDashboardPage/components/EquipmentStatusPanel.tsx:15",
-            "svc/mes/src/modules/equipment_status.rs:23"
+            "svc/mes/src/modules/equipment_status.rs:50"
           ]
         },
         {
@@ -6070,11 +6070,11 @@
     },
     "erp": {
       "value_count": 62,
-      "occurrences": 257,
+      "occurrences": 255,
       "values": [
         {
           "value": "active",
-          "count": 54,
+          "count": 52,
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/AssetManagementPage.tsx:30",
@@ -6534,7 +6534,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/fixed_asset.rs:743"
+            "svc/erp/src/modules/fixed_asset.rs:1264"
           ]
         },
         {
@@ -8330,8 +8330,8 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/mes/src/modules/capacity.rs:163",
-            "svc/mes/src/modules/capacity.rs:200",
+            "svc/mes/src/modules/capacity.rs:164",
+            "svc/mes/src/modules/capacity.rs:201",
             "svc/mes/src/modules/capacity_status.rs:44"
           ]
         },
@@ -8449,7 +8449,7 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/mes/src/modules/equipment_status.rs:24",
+            "svc/mes/src/modules/equipment_status.rs:51",
             "svc/mes/src/modules/quality_management/inspection_status.rs:39"
           ]
         },
@@ -8513,7 +8513,7 @@
           "samples": [
             "apps/web/src/components/mes/EquipmentManagementPage.tsx:236",
             "apps/web/src/components/mes/ProductionDashboardPage/components/EquipmentStatusPanel.tsx:15",
-            "svc/mes/src/modules/equipment_status.rs:23"
+            "svc/mes/src/modules/equipment_status.rs:50"
           ]
         },
         {
@@ -9204,8 +9204,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/plugin-registry/src/modules/plugin/models.rs:1675",
-            "svc/plugin-registry/src/modules/plugin/models.rs:1712"
+            "svc/plugin-registry/src/modules/plugin/models.rs:1678",
+            "svc/plugin-registry/src/modules/plugin/models.rs:1715"
           ]
         },
         {
@@ -9213,7 +9213,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:197"
+            "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:198"
           ]
         },
         {
@@ -9221,7 +9221,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:433"
+            "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:435"
           ]
         },
         {
@@ -9229,7 +9229,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/plugin-registry/src/modules/plugin/models.rs:1422"
+            "svc/plugin-registry/src/modules/plugin/models.rs:1425"
           ]
         }
       ],
@@ -11117,12 +11117,12 @@
       "note": ""
     },
     "unified-core": {
-      "value_count": 26,
+      "value_count": 25,
       "occurrences": 184,
       "values": [
         {
           "value": "active",
-          "count": 40,
+          "count": 41,
           "covered": false,
           "samples": [
             "svc/unified-core/src/middleware/versioning.rs:831",
@@ -11348,14 +11348,6 @@
           ]
         },
         {
-          "value": "invited",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "svc/unified-core/src/modules/tenant/handlers.rs:1787"
-          ]
-        },
-        {
           "value": "trial",
           "count": 1,
           "covered": false,
@@ -11364,7 +11356,7 @@
           ]
         }
       ],
-      "uncovered_count": 26,
+      "uncovered_count": 25,
       "note": "该 schema 无任何 status 约束"
     },
     "wms": {
@@ -11761,8 +11753,8 @@
     "frontend_domains": 41,
     "backend_services": 29,
     "frontend_values": 513,
-    "backend_values": 703,
-    "uncovered_values": 819,
+    "backend_values": 702,
+    "uncovered_values": 818,
     "db_constrained_columns": 175
   }
 }

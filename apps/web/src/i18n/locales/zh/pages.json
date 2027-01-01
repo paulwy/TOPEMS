@@ -4333,5 +4333,13 @@
   "pages.forgot_password_page.submitting": "提交中…",
   "pages.forgot_password_page.resetting": "重置中…",
   "pages.forgot_password_page.back_to_login": "返回登录",
-  "pages.notification_archive_page.k29": "归档时间"
+  "pages.notification_archive_page.k29": "归档时间",
+  "pages.tenant_detail_page.invite_cred_title": "成员账号信息",
+  "pages.tenant_detail_page.invite_cred_hint": "这是一次性初始口令，关闭弹窗后不再显示。请复制后通过安全渠道交给成员，首次登录会要求改密。",
+  "pages.tenant_detail_page.invite_cred_username": "登录名",
+  "pages.tenant_detail_page.invite_cred_password": "初始密码",
+  "pages.tenant_detail_page.invite_cred_copy": "复制凭据",
+  "pages.tenant_detail_page.invite_cred_copied": "已复制",
+  "pages.tenant_detail_page.invite_cred_close": "我已知晓",
+  "pages.tenant_detail_page.invite_cred_existing": "该邮箱已有账号，已直接加入本租户，原密码不变。"
 }
