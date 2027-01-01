@@ -327,7 +327,7 @@ pub async fn get_capacity_utilization(
     )
     .bind(days)
     .bind(tenant_id)
-    .bind(workshop)
+    .bind(workshop.clone())
     .fetch_all(&mut scope)
     .await;
 
