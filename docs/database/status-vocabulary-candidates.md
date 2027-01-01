@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2027-01-01T10:02:35.133Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2027-01-01T12:06:32.032Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -242,7 +242,7 @@ completed(9)、**received**(7)、**confirmed**(6)、**planned**(6)、**created**
 | integration | 12 | 76 | 5 |
 | lims | 30 | 64 | 16 |
 | master-data | 36 | 74 | 36（该 schema 无任何 status 约束） |
-| mes | 61 | 225 | 40 |
+| mes | 61 | 223 | 40 |
 | mobile | 23 | 69 | 14 |
 | monitor | 9 | 29 | 9（该 schema 无任何 status 约束） |
 | pdm | 14 | 46 | 11 |
@@ -257,7 +257,7 @@ completed(9)、**received**(7)、**confirmed**(6)、**planned**(6)、**created**
 | srm | 22 | 98 | 6 |
 | ticket | 6 | 17 | 0 |
 | tms | 11 | 26 | 5 |
-| unified-core | 25 | 197 | 25（该 schema 无任何 status 约束） |
+| unified-core | 25 | 185 | 25（该 schema 无任何 status 约束） |
 | wms | 41 | 214 | 28 |
 
 <details><summary>展开明细</summary>
@@ -312,7 +312,7 @@ completed(8)、testing(5)、**pending**(5)、**received**(4)、**cancelled**(3)�
 
 ### mes
 
-completed(23)、in_progress(21)、active(20)、pending(18)、cancelled(12)、inactive(11)、**detected**(9)、**draft**(9)、**approved**(8)、released(6)、**pending_approval**(6)、running(4)、**rejected**(4)、**normal**(4)、**allocated**(3)、**calculated**(3)、**validated**(3)、**abnormal**(3)、**needs_repair**(3)、paused(3)、**fail**(3)、**qualified**(3)、**confirmed**(2)、available(2)、**maintenance**(2)、**adopted**(2)、scrapped(2)、passed(2)、transferred(2)、**open**(1)、**consumed**(1)、**superseded**(1)、**idle**(1)、**fault**(1)、**obsolete**(1)、**returned**(1)、**requisitioned**(1)、**sourced**(1)、**satisfied**(1)、**shortage**(1)、**created**(1)、closed(1)、planned(1)、scheduled(1)、inspecting(1)、failed(1)、rework(1)、concession_received(1)、**pass**(1)、unknown(1)、**submitted**(1)、**reworking**(1)、**archived**(1)、**overloaded**(1)、**partially_available**(1)、**issued**(1)、**partially_used**(1)、**exhausted**(1)、**fulfilled**(1)、**healthy**(1)、**degraded**(1)
+completed(23)、in_progress(21)、active(18)、pending(18)、cancelled(12)、inactive(11)、**detected**(9)、**draft**(9)、**approved**(8)、released(6)、**pending_approval**(6)、running(4)、**rejected**(4)、**normal**(4)、**allocated**(3)、**calculated**(3)、**validated**(3)、**abnormal**(3)、**needs_repair**(3)、paused(3)、**fail**(3)、**qualified**(3)、**confirmed**(2)、available(2)、**maintenance**(2)、**adopted**(2)、scrapped(2)、passed(2)、transferred(2)、**open**(1)、**consumed**(1)、**superseded**(1)、**idle**(1)、**fault**(1)、**obsolete**(1)、**returned**(1)、**requisitioned**(1)、**sourced**(1)、**satisfied**(1)、**shortage**(1)、**created**(1)、closed(1)、planned(1)、scheduled(1)、inspecting(1)、failed(1)、rework(1)、concession_received(1)、**pass**(1)、unknown(1)、**submitted**(1)、**reworking**(1)、**archived**(1)、**overloaded**(1)、**partially_available**(1)、**issued**(1)、**partially_used**(1)、**exhausted**(1)、**fulfilled**(1)、**healthy**(1)、**degraded**(1)
 
 ### mobile
 
@@ -372,7 +372,7 @@ active(9)、**delivered**(4)、**cancelled**(2)、**in_transit**(2)、**pending*
 
 ### unified-core
 
-**active**(54)、**completed**(21)、**running**(18)、**pending**(18)、**success**(15)、**error**(12)、**rejected**(11)、**draft**(6)、**suspended**(6)、**offline**(4)、**published**(4)、**inactive**(4)、**cancelled**(3)、**terminated**(3)、**approved**(3)、**failed**(2)、**enabled**(2)、**archived**(2)、**claimed**(2)、**submitted**(2)、**deprecated**(1)、**sunset**(1)、**deployed**(1)、**delegated**(1)、**trial**(1)
+**active**(42)、**completed**(21)、**running**(18)、**pending**(18)、**success**(15)、**error**(12)、**rejected**(11)、**draft**(6)、**suspended**(6)、**offline**(4)、**published**(4)、**inactive**(4)、**cancelled**(3)、**terminated**(3)、**approved**(3)、**failed**(2)、**enabled**(2)、**archived**(2)、**claimed**(2)、**submitted**(2)、**deprecated**(1)、**sunset**(1)、**deployed**(1)、**delegated**(1)、**trial**(1)
 
 ### wms
 

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T10:02:35.133Z",
+  "generated_at": "2027-01-01T12:06:32.032Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -8183,7 +8183,7 @@
     },
     "mes": {
       "value_count": 61,
-      "occurrences": 225,
+      "occurrences": 223,
       "values": [
         {
           "value": "completed",
@@ -8207,7 +8207,7 @@
         },
         {
           "value": "active",
-          "count": 20,
+          "count": 18,
           "covered": true,
           "samples": [
             "apps/web/src/components/mes/CapacityPage.tsx:206",
@@ -11118,11 +11118,11 @@
     },
     "unified-core": {
       "value_count": 25,
-      "occurrences": 197,
+      "occurrences": 185,
       "values": [
         {
           "value": "active",
-          "count": 54,
+          "count": 42,
           "covered": false,
           "samples": [
             "svc/unified-core/src/middleware/versioning.rs:831",
