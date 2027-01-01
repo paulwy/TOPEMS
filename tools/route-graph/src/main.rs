@@ -453,10 +453,23 @@ fn perm_marks(e: &Expr, out: &mut Vec<String>) {
                     }
                 }
                 "require_any_permission" => {
-                    // `require_any_permission([A, B])` 与 `require_any_permission(&PERMS_CONST)`
-                    if let Some(Expr::Array(a)) = c.args.first() {
+                    // `require_any_permission([A, B])` / `require_any_permission(&[A, B])`
+                    // / `require_any_permission(&PERMS_CONST)`
+                    //
+                    // 2027-01-01：先前只认 `Expr::Array` 与裸 ident，`&[..]` 是 `Expr::Reference`，
+                    // 因此 `.layer(from_fn_with_state(state, require_any_permission(&[..])))`
+                    // 整块的 perm 为空 → Gate AG 把「注解有码、真实有门」全判成
+                    // annotated_no_gate（#2581 tenant_self 组 2 条即此形态）。这里先剥引用/括号再判。
+                    let mut arg = c.args.first();
+                    while let Some(Expr::Reference(r)) = arg {
+                        arg = Some(&r.expr);
+                    }
+                    while let Some(Expr::Paren(p)) = arg {
+                        arg = Some(&p.expr);
+                    }
+                    if let Some(Expr::Array(a)) = arg {
                         out.extend(a.elems.iter().filter_map(lit_str));
-                    } else if let Some(name) = c.args.first().and_then(expr_last_ident) {
+                    } else if let Some(name) = arg.and_then(expr_last_ident) {
                         if let Some(vals) = const_array_values(&name) {
                             out.extend(vals);
                         }
