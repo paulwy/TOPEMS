@@ -2303,20 +2303,44 @@ jobs:
 
           and_all() { for v in "$@"; do [ "$v" = "true" ] || { echo false; return 0; }; done; echo true; }
 
-          # [2026-01-01] 被 sweep 取代的 run 不判红。
+          # [2027-01-01] 被 sweep 取代的 run 不判红。
           # 现象（run 53069874910 实测）：同分支有新 push 后，仓内 sweep-stale-runs 会把旧 run
           # 取消，旧 run 的 heavy 作业全部记 cancelled，本作业照原口径判 failure —— PR 上就留下
           # 一个「Heavy Verdict ✗」，与「代码有问题」在界面无法区分，排障时反复被误读。
-          # 判据刻意窄：只有**同一 workflow、同一分支、存在 head_sha 不同且 created_at 更晚**的
+          # 判据刻意窄：只有**同一 workflow、同一分支、存在 head_sha 不同且 run id 更大**的
           # run 时才算被取代；且只把 cancelled 记为中性，failure / timed_out 一律照旧判红。
           # 不是放宽：被取代的 run 的结论业已作废，闸门核的是最新 run 的同名 check。
+          # 失败口径一律 fail-closed：API 取不到 / 取回非数字 / 缺 branch 或 RUN_ID，
+          # 都按「未被取代」处理，宁可假红不可假绿（2027-01-01 AI review 阻断项：
+          # 原写法 `[ "${NEWER:-0}" != "0" ]` 在 gh api 失败时 NEWER="" 而 "" != "0" 为真，
+          # 会把一个作业全 cancelled、什么都没判定的 run 直接放绿）。
           SUPERSEDED=false
-          META=$(gh api "repos/$REPO_SLUG/actions/runs/$RUN_ID" --jq '[.head_sha, .head_branch, .created_at] | @tsv' 2>/dev/null) || META=""
-          if [ -n "$META" ]; then
-            IFS=$'\t' read -r H_SHA H_BRANCH C_AT <<<"$META"
-            NEWER=$(gh api "repos/$REPO_SLUG/actions/runs?branch=${H_BRANCH}&per_page=30" \
-              --jq "[.workflow_runs[] | select(.path == \".github/workflows/ci-heavy.yml\") | select(.head_sha != \"${H_SHA}\" and .created_at > \"${C_AT}\")] | length" 2>/dev/null) || NEWER=""
-            [ "${NEWER:-0}" != "0" ] && SUPERSEDED=true
+          NEWER_RAW="未知"
+          META=$(gh api "repos/$REPO_SLUG/actions/runs/$RUN_ID" --jq '[.head_sha, .head_branch] | @tsv' 2>/dev/null) || META=""
+          if [ -z "$META" ]; then
+            echo "::warning::本 run 元信息取不到，跳过「被取代」判定（按未取代处理）"
+          else
+            IFS=$'\t' read -r H_SHA H_BRANCH <<<"$META"
+            case "$RUN_ID" in
+              ''|*[!0-9]*)
+                echo "::warning::RUN_ID='$RUN_ID' 非数字，跳过「被取代」判定（按未取代处理）" ;;
+              *)
+                if [ -z "$H_BRANCH" ]; then
+                  echo "::warning::本 run 无 head_branch（detached/tag），跳过「被取代」判定（按未取代处理）"
+                else
+                  # 用 run id（单调递增）判「更晚」，比 created_at 字典序稳；
+                  # branch= 为空时 API 会忽略该参数返回全仓列表，故上面先挡掉空 branch。
+                  NEWER=$(gh api "repos/$REPO_SLUG/actions/runs?branch=${H_BRANCH}&per_page=30" \
+                    --jq "[.workflow_runs[] | select(.path == \".github/workflows/ci-heavy.yml\") | select(.head_sha != \"${H_SHA}\" and .id > ${RUN_ID})] | length" 2>/dev/null) || NEWER=""
+                  NEWER_RAW="${NEWER:-<空>}"
+                  case "$NEWER" in
+                    ''|*[!0-9]*)
+                      echo "::warning::同分支 run 列表取不到（NEWER='${NEWER}'），按未被取代处理（宁可假红）" ;;
+                    *)
+                      [ "$NEWER" != "0" ] && SUPERSEDED=true ;;
+                  esac
+                fi ;;
+            esac
           fi
           CORE_RESULTS=""
           CORE_BAD=""
@@ -2377,7 +2401,7 @@ jobs:
             echo "本该真跑的核心作业（作业=结果）：${CORE_RESULTS:-（无 —— push 到分支且无相关改动 / skip_rust / 无相关过滤命中）}"
             [ -z "$CORE_BAD" ] || echo "未通过的核心作业：${CORE_BAD}"
             [ -z "$CORE_SUPERSEDED" ] || echo "被同分支更新 run 取代而取消的核心作业（不计红）：${CORE_SUPERSEDED}"
-            [ "$SUPERSEDED" = "true" ] && echo "本 run 已被同分支更新的 CI Heavy run 取代：cancelled 按中性处理，真实结论以最新 run 为准。"
+            [ "$SUPERSEDED" = "true" ] && echo "本 run 已被同分支更新的 CI Heavy run 取代（较新 run 数=${NEWER_RAW}）：cancelled 按中性处理，真实结论以最新 run 为准。"
             echo "本 workflow 为 cancel-in-progress: false —— PR 上不会被新 push 打断。"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$FAILED" = "true" ]; then
