@@ -12,7 +12,7 @@ use axum::{
     routing::get,
     Json, Router,
 };
-use rust_decimal::Decimal;
+use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
 use sqlx::types::{BigDecimal, Uuid};
 use topems_shared_auth::auth::Claims;
@@ -304,7 +304,7 @@ pub async fn get_capacity_utilization(
 
     // 先按日期倒序截断到最近 500 条，再升序输出：原实现 ORDER BY 升序 + LIMIT 500
     // 在窗口较长时保留的是最早的一段，热力图看不到最新数据。
-    let result = sqlx::query_as::<_, (String, String, String, Option<f64>)>(
+    let result = sqlx::query_as::<_, (String, String, String, Option<Decimal>)>(
         r#"
         SELECT t.equipment, t.date, t.shift, t.utilization
         FROM (
@@ -312,7 +312,7 @@ pub async fn get_capacity_utilization(
                 COALESCE(NULLIF(TRIM(c.work_center_name), ''), '未命名工作中心') AS equipment,
                 c.capacity_date::text AS date,
                 COALESCE(NULLIF(TRIM(c.shift), ''), '未分班') AS shift,
-                c.utilization_rate::float8 AS utilization
+                c.utilization_rate AS utilization
             FROM mes.capacities c
             WHERE c.capacity_date >= CURRENT_DATE - $1 * INTERVAL '1 day'
               AND c.deleted_at IS NULL
@@ -345,15 +345,17 @@ pub async fn get_capacity_utilization(
                 equipment,
                 date,
                 shift,
-                utilization: utilization.unwrap_or(0.0),
+                utilization: utilization.unwrap_or(Decimal::ZERO),
             },
         )
         .collect();
 
     let avg_utilization = if heatmap.is_empty() {
-        0.0
+        Decimal::ZERO
     } else {
-        heatmap.iter().map(|h| h.utilization).sum::<f64>() / heatmap.len() as f64
+        let sum: Decimal = heatmap.iter().map(|h| h.utilization).sum();
+        (sum / Decimal::from(heatmap.len() as i64))
+            .round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero)
     };
 
     let total_equipment = heatmap
