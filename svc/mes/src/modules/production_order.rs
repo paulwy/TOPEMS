@@ -629,10 +629,8 @@ pub async fn create_production_order(
         product_id: dec!(Option<Uuid>, "product_id"),
         product_name: dec!(String, "product_name"),
         product_code: dec!(String, "product_code"),
-        quantity: dec!(Option<f64>, "quantity")
-            .unwrap_or_default(),
-        completed_quantity: dec!(Option<f64>, "completed_quantity")
-            .unwrap_or_default(),
+        quantity: dec!(Option<f64>, "quantity").unwrap_or_default(),
+        completed_quantity: dec!(Option<f64>, "completed_quantity").unwrap_or_default(),
         status: dec!(String, "status"),
         source: dec!(Option<String>, "source")
             .unwrap_or_else(|| ProductionOrderSource::Manual.to_string()),
@@ -644,10 +642,8 @@ pub async fn create_production_order(
         actual_end_date: dec!(Option<DateTime<Utc>>, "actual_end_date"),
         workshop_id: dec!(Option<Uuid>, "workshop_id"),
         notes: dec!(Option<String>, "notes"),
-        created_at: dec!(Option<DateTime<Utc>>, "created_at")
-            .unwrap_or(now),
-        updated_at: dec!(Option<DateTime<Utc>>, "updated_at")
-            .unwrap_or(now),
+        created_at: dec!(Option<DateTime<Utc>>, "created_at").unwrap_or(now),
+        updated_at: dec!(Option<DateTime<Utc>>, "updated_at").unwrap_or(now),
     };
 
     if let Some(ref publisher) = state.event_publisher {
