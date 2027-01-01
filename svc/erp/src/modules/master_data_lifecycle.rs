@@ -14,6 +14,7 @@ use topems_shared_core::response::PaginatedResponse;
 use topems_shared_core::{response::ApiResponse, TopemsError};
 use utoipa::IntoParams;
 
+use super::master_data_crud::{normalize_filter, normalize_pagination};
 use super::master_data_refs::{MasterDataRef, MasterDataRow};
 use super::ApiState;
 
@@ -123,11 +124,17 @@ pub async fn archive_master_data_ref(
         Some(txn) => txn,
         None => unreachable!("rls txn missing"),
     };
+    // 归档：uuid 列入参先做解析校验，非法值给 400，不落到 PG 的 22P02。
+    if let Some(raw) = req.archived_by.as_deref() {
+        if uuid::Uuid::parse_str(raw).is_err() {
+            return ApiResponse::bad_request("archived_by 不是合法 UUID");
+        }
+    }
     let now = chrono::Utc::now();
 
     let row = sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
         "erp",
-        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
+        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at, archived_at, archived_by, archive_reason, destroy_scheduled_at, destroy_reason, destroy_scheduled_by, destroyed_at, destroyed_by FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
     ))
     .bind(&master_data_id)
     .fetch_optional(&mut **txn)
@@ -150,7 +157,7 @@ pub async fn archive_master_data_ref(
                 r#"UPDATE erp.erp_master_data_refs
                    SET status = 'archived',
                        archived_at = $1,
-                       archived_by = $2,
+                       archived_by = $2::uuid,
                        archive_reason = $3,
                        updated_at = $4
                    WHERE master_data_id = $5"#
@@ -187,7 +194,7 @@ pub async fn archive_master_data_ref(
 
                     let updated = sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
                         "erp",
-                        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
+                        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at, archived_at, archived_by, archive_reason, destroy_scheduled_at, destroy_reason, destroy_scheduled_by, destroyed_at, destroyed_by FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
                     ))
                     .bind(&master_data_id)
                     .fetch_one(&mut **txn)
@@ -248,7 +255,7 @@ pub async fn restore_master_data_ref(
 
     let row = sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
         "erp",
-        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
+        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at, archived_at, archived_by, archive_reason, destroy_scheduled_at, destroy_reason, destroy_scheduled_by, destroyed_at, destroyed_by FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
     ))
     .bind(&master_data_id)
     .fetch_optional(&mut **txn)
@@ -302,7 +309,7 @@ pub async fn restore_master_data_ref(
 
                     let updated = sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
                         "erp",
-                        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
+                        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at, archived_at, archived_by, archive_reason, destroy_scheduled_at, destroy_reason, destroy_scheduled_by, destroyed_at, destroyed_by FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
                     ))
                     .bind(&master_data_id)
                     .fetch_one(&mut **txn)
@@ -359,6 +366,12 @@ pub async fn schedule_destruction(
         Some(txn) => txn,
         None => unreachable!("rls txn missing"),
     };
+    // 计划销毁：uuid 列入参先做解析校验，非法值给 400，不落到 PG 的 22P02。
+    if let Some(raw) = req.scheduled_by.as_deref() {
+        if uuid::Uuid::parse_str(raw).is_err() {
+            return ApiResponse::bad_request("scheduled_by 不是合法 UUID");
+        }
+    }
     let now = chrono::Utc::now();
     let scheduled_at = req
         .scheduled_at
@@ -366,7 +379,7 @@ pub async fn schedule_destruction(
 
     let row = sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
         "erp",
-        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
+        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at, archived_at, archived_by, archive_reason, destroy_scheduled_at, destroy_reason, destroy_scheduled_by, destroyed_at, destroyed_by FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
     ))
     .bind(&master_data_id)
     .fetch_optional(&mut **txn)
@@ -387,7 +400,7 @@ pub async fn schedule_destruction(
                    SET status = 'pending_destruction',
                        destroy_scheduled_at = $1,
                        destroy_reason = $2,
-                       destroy_scheduled_by = $3,
+                       destroy_scheduled_by = $3::uuid,
                        updated_at = $4
                    WHERE master_data_id = $5"#
             ))
@@ -423,7 +436,7 @@ pub async fn schedule_destruction(
 
                     let updated = sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
                         "erp",
-                        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
+                        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at, archived_at, archived_by, archive_reason, destroy_scheduled_at, destroy_reason, destroy_scheduled_by, destroyed_at, destroyed_by FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
                     ))
                     .bind(&master_data_id)
                     .fetch_one(&mut **txn)
@@ -483,7 +496,7 @@ pub async fn cancel_destruction(
 
     let row = sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
         "erp",
-        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
+        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at, archived_at, archived_by, archive_reason, destroy_scheduled_at, destroy_reason, destroy_scheduled_by, destroyed_at, destroyed_by FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
     ))
     .bind(&master_data_id)
     .fetch_optional(&mut **txn)
@@ -537,7 +550,7 @@ pub async fn cancel_destruction(
 
                     let updated = sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
                         "erp",
-                        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
+                        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at, archived_at, archived_by, archive_reason, destroy_scheduled_at, destroy_reason, destroy_scheduled_by, destroyed_at, destroyed_by FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
                     ))
                     .bind(&master_data_id)
                     .fetch_one(&mut **txn)
@@ -614,11 +627,17 @@ pub async fn destroy_master_data_ref(
         Some(txn) => txn,
         None => unreachable!("rls txn missing"),
     };
+    // 销毁：uuid 列入参先做解析校验，非法值给 400，不落到 PG 的 22P02。
+    if let Some(raw) = req.destroyed_by.as_deref() {
+        if uuid::Uuid::parse_str(raw).is_err() {
+            return ApiResponse::bad_request("destroyed_by 不是合法 UUID");
+        }
+    }
     let now = chrono::Utc::now();
 
     let row = sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
         "erp",
-        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
+        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at, archived_at, archived_by, archive_reason, destroy_scheduled_at, destroy_reason, destroy_scheduled_by, destroyed_at, destroyed_by FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
     ))
     .bind(&master_data_id)
     .fetch_optional(&mut **txn)
@@ -638,7 +657,7 @@ pub async fn destroy_master_data_ref(
                 r#"UPDATE erp.erp_master_data_refs
                    SET status = 'destroyed',
                        destroyed_at = $1,
-                       destroyed_by = $2,
+                       destroyed_by = $2::uuid,
                        destroy_reason = COALESCE($3, destroy_reason),
                        updated_at = $4
                    WHERE master_data_id = $5"#
@@ -675,7 +694,7 @@ pub async fn destroy_master_data_ref(
 
                     let updated = sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
                         "erp",
-                        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
+                        r#"SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at, archived_at, archived_by, archive_reason, destroy_scheduled_at, destroy_reason, destroy_scheduled_by, destroyed_at, destroyed_by FROM erp.erp_master_data_refs WHERE master_data_id = $1"#
                     ))
                     .bind(&master_data_id)
                     .fetch_one(&mut **txn)
@@ -711,6 +730,70 @@ pub async fn destroy_master_data_ref(
     }
 }
 
+/// 主数据引用列表的列清单（仅用于动态 SQL；`MasterDataRow::from_row` 的字段必须与此一致）
+const MDM_REF_SELECT_COLUMNS: &str = "SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at, archived_at, archived_by, archive_reason, destroy_scheduled_at, destroy_reason, destroy_scheduled_by, destroyed_at, destroyed_by FROM erp.erp_master_data_refs";
+
+/// LIKE 通配符转义：用户关键字里的 `%` / `_` / `\` 按字面量匹配，
+/// 否则检索 `100%` 会变成全表匹配（Postgres LIKE 默认转义符为反斜杠）
+fn escape_like(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for ch in input.chars() {
+        if matches!(ch, '\\' | '%' | '_') {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out
+}
+
+/// 构造生命周期列表的筛选条件，并同时产出列表 SQL 与计数 SQL。
+/// 两者共用同一份筛选绑定值，避免「总数与实际条数对不上」。
+///
+/// 返回 `(list_sql, count_sql, filter_binds, list_binds)`：计数 SQL 的占位符只到筛选条件为止，
+/// 不能多绑 LIMIT/OFFSET（原实现把分页参数绑进了计数查询，占位符数量不匹配，统计整条报错）。
+fn build_lifecycle_sql(
+    status: &'static str,
+    order_by: &str,
+    params: &LifecycleQuery,
+    page_size: i64,
+    offset: i64,
+) -> (String, String, Vec<String>, Vec<String>) {
+    let mut where_sql = format!("status = '{status}' AND deleted_at IS NULL");
+    let mut binds: Vec<String> = Vec::new();
+    let mut param_idx: i32 = 1;
+
+    if let Some(domain) = normalize_filter(params.domain.as_deref()) {
+        where_sql.push_str(&format!(" AND domain = ${param_idx}"));
+        binds.push(domain);
+        param_idx += 1;
+    }
+
+    if let Some(keyword) = normalize_filter(params.keyword.as_deref()) {
+        where_sql.push_str(&format!(
+            " AND (code ILIKE ${param_idx} OR name ILIKE ${})",
+            param_idx + 1
+        ));
+        let pattern = format!("%{}%", escape_like(&keyword));
+        binds.push(pattern.clone());
+        binds.push(pattern);
+        param_idx += 2;
+    }
+
+    let list_sql = format!(
+        "{MDM_REF_SELECT_COLUMNS} WHERE {where_sql} ORDER BY {order_by} LIMIT ${param_idx}::bigint OFFSET ${}::bigint",
+        param_idx + 1
+    );
+    let count_sql = format!("SELECT COUNT(*) FROM erp.erp_master_data_refs WHERE {where_sql}");
+
+    // 分页绑定必须与列表 SQL 的 LIMIT/OFFSET 占位符顺序一致；计数 SQL 不含这两个占位符
+    let filter_binds = binds;
+    let mut list_binds = filter_binds.clone();
+    list_binds.push(page_size.to_string());
+    list_binds.push(offset.to_string());
+
+    (list_sql, count_sql, filter_binds, list_binds)
+}
+
 /// V38.0 AC-10: 列出已归档的主数据引用
 #[utoipa::path(
     get,
@@ -719,9 +802,8 @@ pub async fn destroy_master_data_ref(
     tag = "Master Data",
     operation_id = "list_archived",
     params(LifecycleQuery),
-    responses((status = 200, description = "OK")),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
 )]
-#[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn list_archived(
     State(_state): State<ApiState>,
     Query(params): Query<LifecycleQuery>,
@@ -732,50 +814,35 @@ pub async fn list_archived(
         Some(txn) => txn,
         None => unreachable!("rls txn missing"),
     };
-    let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
-    let offset = (page - 1) * page_size;
+    let (page, page_size) = normalize_pagination(params.page, params.page_size);
+    let offset = (page - 1).saturating_mul(page_size);
+    let (list_sql, count_sql, filter_binds, list_binds) = build_lifecycle_sql(
+        "archived",
+        "archived_at DESC NULLS LAST, master_data_id",
+        &params,
+        page_size,
+        offset,
+    );
 
-    let mut sql = String::from("SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at FROM erp.erp_master_data_refs WHERE status = 'archived'");
-    let mut binds: Vec<String> = Vec::new();
-    let mut param_idx = 1;
-
-    if let Some(ref domain) = params.domain {
-        sql.push_str(&format!(" AND domain = ${}", param_idx));
-        binds.push(domain.clone());
-        param_idx += 1;
+    let mut count_query = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(count_sql));
+    for bind in &filter_binds {
+        count_query = count_query.bind(bind);
     }
+    let total: i64 = match count_query.fetch_one(&mut **txn).await {
+        Ok(total) => total,
+        Err(e) => {
+            tracing::error!("[erp-mdm] 统计已归档主数据失败: {}", e);
+            return ApiResponse::server_error("统计已归档主数据失败");
+        }
+    };
 
-    if let Some(ref keyword) = params.keyword {
-        sql.push_str(&format!(
-            " AND (code ILIKE ${} OR name ILIKE ${})",
-            param_idx,
-            param_idx + 1
-        ));
-        let pattern = format!("%{}%", keyword);
-        binds.push(pattern.clone());
-        binds.push(pattern);
-        param_idx += 2;
-    }
-
-    sql.push_str(&format!(
-        " ORDER BY archived_at DESC LIMIT ${}::bigint OFFSET ${}::bigint",
-        param_idx,
-        param_idx + 1
-    ));
-    binds.push(page_size.to_string());
-    binds.push(offset.to_string());
-
-    let mut query = sqlx::query_as::<_, MasterDataRow>(sqlx::AssertSqlSafe(sql));
-    for bind in &binds {
+    let mut query = sqlx::query_as::<_, MasterDataRow>(sqlx::AssertSqlSafe(list_sql));
+    for bind in &list_binds {
         query = query.bind(bind);
     }
 
-    let rows = query.fetch_all(&mut **txn).await;
-
-    match rows {
+    match query.fetch_all(&mut **txn).await {
         Ok(data) => {
-            let total = data.len() as i64;
             let items: Vec<MasterDataRef> = data.into_iter().map(Into::into).collect();
             ApiResponse::success(
                 PaginatedResponse::new(items, total, page, page_size),
@@ -783,11 +850,8 @@ pub async fn list_archived(
             )
         }
         Err(e) => {
-            tracing::warn!("[erp-mdm] 查询已归档主数据失败: {}", e);
-            ApiResponse::success(
-                PaginatedResponse::new(vec![], 0, page, page_size),
-                "已归档主数据列表（空）",
-            )
+            tracing::error!("[erp-mdm] 查询已归档主数据失败: {}", e);
+            ApiResponse::server_error("查询已归档主数据失败")
         }
     }
 }
@@ -800,9 +864,8 @@ pub async fn list_archived(
     tag = "Master Data",
     operation_id = "list_pending_destruction",
     params(LifecycleQuery),
-    responses((status = 200, description = "OK")),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
 )]
-#[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn list_pending_destruction(
     State(_state): State<ApiState>,
     Query(params): Query<LifecycleQuery>,
@@ -813,51 +876,35 @@ pub async fn list_pending_destruction(
         Some(txn) => txn,
         None => unreachable!("rls txn missing"),
     };
-    let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
-    let offset = (page - 1) * page_size;
+    let (page, page_size) = normalize_pagination(params.page, params.page_size);
+    let offset = (page - 1).saturating_mul(page_size);
+    let (list_sql, count_sql, filter_binds, list_binds) = build_lifecycle_sql(
+        "pending_destruction",
+        "destroy_scheduled_at ASC NULLS LAST, master_data_id",
+        &params,
+        page_size,
+        offset,
+    );
 
-    let mut sql =
-        String::from("SELECT master_data_id, tenant_id, domain, code, name, status, source_service, local_entity_type, local_entity_id, payload_snapshot, last_synced_at, created_at, updated_at FROM erp.erp_master_data_refs WHERE status = 'pending_destruction'");
-    let mut binds: Vec<String> = Vec::new();
-    let mut param_idx = 1;
-
-    if let Some(ref domain) = params.domain {
-        sql.push_str(&format!(" AND domain = ${}", param_idx));
-        binds.push(domain.clone());
-        param_idx += 1;
+    let mut count_query = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(count_sql));
+    for bind in &filter_binds {
+        count_query = count_query.bind(bind);
     }
+    let total: i64 = match count_query.fetch_one(&mut **txn).await {
+        Ok(total) => total,
+        Err(e) => {
+            tracing::error!("[erp-mdm] 统计待销毁主数据失败: {}", e);
+            return ApiResponse::server_error("统计待销毁主数据失败");
+        }
+    };
 
-    if let Some(ref keyword) = params.keyword {
-        sql.push_str(&format!(
-            " AND (code ILIKE ${} OR name ILIKE ${})",
-            param_idx,
-            param_idx + 1
-        ));
-        let pattern = format!("%{}%", keyword);
-        binds.push(pattern.clone());
-        binds.push(pattern);
-        param_idx += 2;
-    }
-
-    sql.push_str(&format!(
-        " ORDER BY destroy_scheduled_at ASC LIMIT ${}::bigint OFFSET ${}::bigint",
-        param_idx,
-        param_idx + 1
-    ));
-    binds.push(page_size.to_string());
-    binds.push(offset.to_string());
-
-    let mut query = sqlx::query_as::<_, MasterDataRow>(sqlx::AssertSqlSafe(sql));
-    for bind in &binds {
+    let mut query = sqlx::query_as::<_, MasterDataRow>(sqlx::AssertSqlSafe(list_sql));
+    for bind in &list_binds {
         query = query.bind(bind);
     }
 
-    let rows = query.fetch_all(&mut **txn).await;
-
-    match rows {
+    match query.fetch_all(&mut **txn).await {
         Ok(data) => {
-            let total = data.len() as i64;
             let items: Vec<MasterDataRef> = data.into_iter().map(Into::into).collect();
             ApiResponse::success(
                 PaginatedResponse::new(items, total, page, page_size),
@@ -865,15 +912,11 @@ pub async fn list_pending_destruction(
             )
         }
         Err(e) => {
-            tracing::warn!("[erp-mdm] 查询待销毁主数据失败: {}", e);
-            ApiResponse::success(
-                PaginatedResponse::new(vec![], 0, page, page_size),
-                "待销毁主数据列表（空）",
-            )
+            tracing::error!("[erp-mdm] 查询待销毁主数据失败: {}", e);
+            ApiResponse::server_error("查询待销毁主数据失败")
         }
     }
 }
-
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 mod tests {
@@ -930,5 +973,81 @@ mod tests {
         assert!(params.keyword.is_none());
         assert!(params.page.is_none());
         assert!(params.page_size.is_none());
+    }
+
+    #[test]
+    fn test_escape_like() {
+        assert_eq!(escape_like("abc"), "abc");
+        // 通配符与转义符都要转义，避免关键字变成模式
+        assert_eq!(escape_like("100%"), "100\\%");
+        assert_eq!(escape_like("a_b"), "a\\_b");
+        assert_eq!(escape_like("c:d"), "c:d");
+    }
+
+    #[test]
+    fn test_build_lifecycle_sql_with_filters() {
+        let params = LifecycleQuery {
+            domain: Some(" customer ".to_string()),
+            keyword: Some("100%".to_string()),
+            page: None,
+            page_size: None,
+        };
+        let (list_sql, count_sql, filter_binds, list_binds) = build_lifecycle_sql(
+            "archived",
+            "archived_at DESC NULLS LAST, master_data_id",
+            &params,
+            20,
+            0,
+        );
+        assert!(list_sql.contains("WHERE status = 'archived' AND deleted_at IS NULL"));
+        assert!(list_sql.contains("AND domain = $1"));
+        assert!(list_sql.contains("code ILIKE $2 OR name ILIKE $3"));
+        assert!(list_sql.contains("LIMIT $4::bigint OFFSET $5::bigint"));
+        assert!(list_sql.contains("ORDER BY archived_at DESC NULLS LAST, master_data_id"));
+        // 计数 SQL 必须与列表同条件，且不带分页
+        assert!(count_sql.starts_with("SELECT COUNT(*)"));
+        assert!(count_sql.contains("AND domain = $1"));
+        assert!(!count_sql.contains("LIMIT"));
+        // 筛选绑定三项，分页绑定只进列表：计数查询不能多绑 LIMIT/OFFSET
+        assert_eq!(
+            filter_binds,
+            vec![
+                "customer".to_string(),
+                "%100\\%%".to_string(),
+                "%100\\%%".to_string()
+            ]
+        );
+        assert_eq!(
+            list_binds,
+            vec![
+                "customer".to_string(),
+                "%100\\%%".to_string(),
+                "%100\\%%".to_string(),
+                "20".to_string(),
+                "0".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn test_build_lifecycle_sql_without_filters() {
+        let params = LifecycleQuery {
+            domain: Some("   ".to_string()),
+            keyword: None,
+            page: None,
+            page_size: None,
+        };
+        let (list_sql, _count_sql, filter_binds, list_binds) = build_lifecycle_sql(
+            "pending_destruction",
+            "destroy_scheduled_at ASC NULLS LAST, master_data_id",
+            &params,
+            10,
+            10,
+        );
+        // 空白 domain 视同未筛选，占位符从 $1 起
+        assert!(list_sql.contains("WHERE status = 'pending_destruction' AND deleted_at IS NULL"));
+        assert!(list_sql.contains("LIMIT $1::bigint OFFSET $2::bigint"));
+        assert!(filter_binds.is_empty());
+        assert_eq!(list_binds, vec!["10".to_string(), "10".to_string()]);
     }
 }
