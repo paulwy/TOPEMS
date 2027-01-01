@@ -110,9 +110,16 @@ export type {
 
 export type {
   LaborEfficiency,
+  ProductivityStats,
+  WorkloadItem,
+  PerformanceDashboard,
+  LaborShift,
+  ShiftStatus,
+  LaborQuery,
+  ShiftQuery,
+  CreateShiftRequest,
   ProductivityMetric,
   Workload,
-  PerformanceDashboard,
   Shift,
 } from './labor';
 

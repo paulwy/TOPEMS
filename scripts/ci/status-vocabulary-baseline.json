@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T17:06:22.312Z",
+  "generated_at": "2027-01-01T18:15:51.434Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -4265,7 +4265,7 @@
     },
     "web-shared": {
       "value_count": 65,
-      "occurrences": 395,
+      "occurrences": 394,
       "values": [
         {
           "value": "online",
@@ -4498,15 +4498,6 @@
           ]
         },
         {
-          "value": "scheduled",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/api/crm/types.ts:228",
-            "apps/web/src/api/wms/labor.ts:86"
-          ]
-        },
-        {
           "value": "valid",
           "count": 2,
           "covered": false,
@@ -4602,6 +4593,14 @@
           "covered": false,
           "samples": [
             "apps/web/src/api/asset/transfer.ts:85"
+          ]
+        },
+        {
+          "value": "scheduled",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/api/crm/types.ts:228"
           ]
         },
         {
@@ -11345,11 +11344,11 @@
     },
     "wms": {
       "value_count": 41,
-      "occurrences": 214,
+      "occurrences": 211,
       "values": [
         {
           "value": "pending",
-          "count": 43,
+          "count": 42,
           "covered": true,
           "samples": [
             "apps/web/src/components/wms/ReplenishmentPage.tsx:125",
@@ -11369,7 +11368,7 @@
         },
         {
           "value": "completed",
-          "count": 25,
+          "count": 24,
           "covered": true,
           "samples": [
             "apps/web/src/components/wms/InboundPage.tsx:58",
@@ -11428,16 +11427,6 @@
           ]
         },
         {
-          "value": "in_progress",
-          "count": 5,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/wms/StockTakePage.tsx:470",
-            "apps/web/src/components/wms/StockTakePage.tsx:606",
-            "apps/web/src/components/wms/WmsStocktakePage.tsx:480"
-          ]
-        },
-        {
           "value": "received",
           "count": 5,
           "covered": false,
@@ -11475,6 +11464,16 @@
             "svc/wms/src/modules/batch_status.rs:104",
             "svc/wms/src/modules/inbound_item_quality_status.rs:31",
             "svc/wms/src/modules/inventory_quality_status.rs:23"
+          ]
+        },
+        {
+          "value": "in_progress",
+          "count": 4,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/wms/StockTakePage.tsx:470",
+            "apps/web/src/components/wms/StockTakePage.tsx:606",
+            "apps/web/src/components/wms/WmsStocktakePage.tsx:480"
           ]
         },
         {
