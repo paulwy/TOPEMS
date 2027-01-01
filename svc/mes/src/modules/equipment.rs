@@ -516,7 +516,7 @@ pub async fn create_equipment(
             location, purchase_date, warranty_expiry_date,
             maintenance_frequency_days, last_maintenance_date, next_maintenance_date,
             description, created_at, updated_at, tenant_id
-        ) VALUES ($1, $1, $2, $3, $4, $5, $6, $7, $8, $9, NULL, $10, $11, $12, $12, $13)
+        ) VALUES ($1::text, $1::text, $2, $3, $4, $5, $6, $7, $8, $9, NULL, $10, $11, $12, $12, $13)
         RETURNING
             id, equipment_code AS equipment_no, equipment_name AS name, model, manufacturer,
             status, location, purchase_date, warranty_expiry_date,
