@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T09:49:05.574Z",
+  "generated_at": "2026-12-31T12:18:55.278Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -3376,7 +3376,7 @@
           "count": 9,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:391",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:392",
             "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:327",
             "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:332"
           ]
@@ -3446,8 +3446,8 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:59",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:435",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:60",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:431",
             "apps/web/src/components/scm/PoHealthDueRequestDialog.tsx:59"
           ]
         },
@@ -3476,8 +3476,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:60",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:95",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:61",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:96",
             "svc/scm/src/modules/po_health_actions.rs:58"
           ]
         },
@@ -6635,8 +6635,8 @@
       "note": ""
     },
     "finance": {
-      "value_count": 51,
-      "occurrences": 249,
+      "value_count": 52,
+      "occurrences": 251,
       "values": [
         {
           "value": "approved",
@@ -6679,6 +6679,16 @@
           ]
         },
         {
+          "value": "completed",
+          "count": 11,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:281",
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:709",
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:716"
+          ]
+        },
+        {
           "value": "rejected",
           "count": 11,
           "covered": true,
@@ -6686,16 +6696,6 @@
             "svc/finance/src/modules/expense_status.rs:84",
             "svc/finance/src/modules/expense_status.rs:161",
             "svc/finance/src/modules/finance_snapshot_status.rs:115"
-          ]
-        },
-        {
-          "value": "completed",
-          "count": 10,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:281",
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:709",
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:716"
           ]
         },
         {
@@ -6873,9 +6873,9 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/settlement_v55.rs:2975",
-            "svc/finance/src/modules/settlement_v55.rs:3004",
-            "svc/finance/src/modules/settlement_v55.rs:3227"
+            "svc/finance/src/modules/settlement_v55.rs:3159",
+            "svc/finance/src/modules/settlement_v55.rs:3188",
+            "svc/finance/src/modules/settlement_v55.rs:3411"
           ]
         },
         {
@@ -6947,8 +6947,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/settlement_v55.rs:3128",
-            "svc/finance/src/modules/settlement_v55.rs:3261"
+            "svc/finance/src/modules/settlement_v55.rs:3312",
+            "svc/finance/src/modules/settlement_v55.rs:3445"
           ]
         },
         {
@@ -7061,11 +7061,19 @@
           ]
         },
         {
+          "value": "reversed",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "svc/finance/src/modules/settlement_v55.rs:2010"
+          ]
+        },
+        {
           "value": "accepted",
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/tax_v56.rs:1491"
+            "svc/finance/src/modules/tax_v56.rs:1669"
           ]
         },
         {
@@ -7073,7 +7081,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/tax_v56.rs:2455"
+            "svc/finance/src/modules/tax_v56.rs:2677"
           ]
         },
         {
@@ -7111,7 +7119,7 @@
           ]
         }
       ],
-      "uncovered_count": 17,
+      "uncovered_count": 18,
       "note": ""
     },
     "gis": {
@@ -7482,7 +7490,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/hrm/src/services/employee_service.rs:133"
+            "svc/hrm/src/services/employee_service.rs:175"
           ]
         },
         {
@@ -7490,7 +7498,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/hrm/src/services/employee_service.rs:134"
+            "svc/hrm/src/services/employee_service.rs:176"
           ]
         },
         {
@@ -10307,7 +10315,7 @@
           "count": 30,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:391",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:392",
             "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:327",
             "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:332"
           ]
@@ -10317,8 +10325,8 @@
           "count": 28,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:59",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:435",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:60",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:431",
             "apps/web/src/components/scm/PoHealthDueRequestDialog.tsx:59"
           ]
         },
@@ -10457,8 +10465,8 @@
           "count": 7,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:60",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:95",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:61",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:96",
             "svc/scm/src/modules/po_health_actions.rs:58"
           ]
         },
@@ -11420,7 +11428,7 @@
     },
     "wms": {
       "value_count": 41,
-      "occurrences": 217,
+      "occurrences": 215,
       "values": [
         {
           "value": "pending",
@@ -11434,7 +11442,7 @@
         },
         {
           "value": "active",
-          "count": 30,
+          "count": 28,
           "covered": true,
           "samples": [
             "apps/web/src/components/wms/ReplenishmentPage.tsx:271",
@@ -11812,8 +11820,8 @@
     "frontend_domains": 41,
     "backend_services": 29,
     "frontend_values": 513,
-    "backend_values": 708,
-    "uncovered_values": 824,
+    "backend_values": 709,
+    "uncovered_values": 825,
     "db_constrained_columns": 175
   }
 }
