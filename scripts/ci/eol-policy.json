@@ -17,8 +17,8 @@
     {
       "dir": "scripts/ci",
       "exts": [".json"],
-      "recursive": false,
-      "why": "棘轮基线与白名单按内容比对"
+      "recursive": true,
+      "why": "棘轮基线与白名单按内容比对（含 api-body-baseline/ 等分片子目录：分片写错行尾会让基线比对变噪声）"
     },
     {
       "dir": "docs/database",

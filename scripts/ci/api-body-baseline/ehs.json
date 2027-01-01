@@ -1,0 +1,26 @@
+{
+  "generated": "2027-01-01",
+  "scope": "svc/**/*.rs 的 #[utoipa::path] 写接口（post/put/patch）",
+  "note": "取 Json<T> 却未声明 request_body 的存量清单（按服务分片）：只减不增，修一处核销一处；新违规不得经 --update-baseline 收录",
+  "service": "ehs",
+  "count": 17,
+  "entries": {
+    "svc/ehs/src/modules/accident.rs::create_incident_action": "POST /incidents/{id}/actions",
+    "svc/ehs/src/modules/accident.rs::update_incident_action": "PUT /incidents/{id}/actions/{action_id}",
+    "svc/ehs/src/modules/emergency_drill.rs::submit_drill_evaluation": "POST /drills/records/{id}/evaluation",
+    "svc/ehs/src/modules/emergency_plan.rs::create_new_version": "POST /api/ehs/emergency-plans/{id}/versions",
+    "svc/ehs/src/modules/environment.rs::update_record": "PUT /environment/monitors/{id}",
+    "svc/ehs/src/modules/hazard.rs::create_rectification": "POST /issues/{id}/rectification",
+    "svc/ehs/src/modules/hazard.rs::submit_rectification": "POST /issues/{id}/rectification/submit",
+    "svc/ehs/src/modules/hazard.rs::update_rectification": "PUT /issues/{id}/rectification",
+    "svc/ehs/src/modules/hazard.rs::verify_hazard": "POST /issues/{id}/verification",
+    "svc/ehs/src/modules/health.rs::create_record": "POST /health-monitor",
+    "svc/ehs/src/modules/health.rs::update_record": "PUT /health-monitor/{id}",
+    "svc/ehs/src/modules/integration.rs::create_integration_alert": "POST /api/internal/ehs/alerts/integration",
+    "svc/ehs/src/modules/integration.rs::create_integration_hazard": "POST /api/internal/ehs/hazards/integration",
+    "svc/ehs/src/modules/occupational_disease.rs::update_detection_record": "PUT /occupational-diseases/detection-records/{id}",
+    "svc/ehs/src/modules/risk.rs::update_assessment": "PUT /hazards/{id}/assessments/{assessment_id}",
+    "svc/ehs/src/modules/safety.rs::create_plan_item": "POST /checks/plans/{plan_id}/items",
+    "svc/ehs/src/modules/safety.rs::create_safety_check": "POST /checks"
+  }
+}
