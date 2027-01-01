@@ -960,7 +960,22 @@ pub async fn list_budgets(
 /// `create_payable` 用的是 `topems_shared_auth::middleware::resolve_create_tenant`，
 /// 于是「超管不带租户头建应收 200、建应付 400」，两套口径并存。现统一委托共享实现。
 fn resolve_create_tenant(claims: &Claims) -> Result<Option<Uuid>, (u16, String)> {
-    topems_shared_auth::middleware::resolve_create_tenant(claims)
+    // 写侧与读侧必须对称：六个读端点已按 `tenant_id = $n::uuid` 等值过滤，
+    // 而 `tenant_id = NULL` 在 SQL 里恒为 UNKNOWN。若写侧仍允许落公共行，
+    // 服务身份建出来的预算/应收/应付此后在任何读端点（含自身的 update/delete）
+    // 都命中不了 —— 「能写不能读」的自吞。因此服务身份（共享实现对 service
+    // token 返回 `Ok(None)`）在这里直接 400，与 `resolve_read_tenant` 对称。
+    //
+    // 存量 `tenant_id IS NULL` 行不回填，单列 follow-up（需先盘数据量再定归属）。
+    match topems_shared_auth::middleware::resolve_create_tenant(claims) {
+        Ok(Some(t)) if !t.is_nil() => Ok(Some(t)),
+        Ok(_) => Err((
+            400,
+            "缺少租户上下文：拒绝写入 tenant_id IS NULL 的公共行（读端按租户等值过滤，写入后不可见）"
+                .to_string(),
+        )),
+        Err(e) => Err(e),
+    }
 }
 
 /// 解析写路径（update/delete）必须绑定的 tenant_id。
