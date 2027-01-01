@@ -1397,7 +1397,7 @@ pub async fn create_stock_take_item(
         r#"
         SELECT material_code, material_name, specification, batch_number, location_id,
                unit,
-               COALESCE(average_cost, standard_cost, purchase_price)::float8 AS unit_price,
+               COALESCE(average_cost, standard_cost, purchase_price) AS unit_price,
                quantity::float8 AS quantity
         FROM wms.inventory
         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
@@ -1447,7 +1447,7 @@ pub async fn create_stock_take_item(
         .ok()
         .flatten();
     let unit_price = inventory_row
-        .try_get::<Option<f64>, _>("unit_price")
+        .try_get::<Option<rust_decimal::Decimal>, _>("unit_price")
         .ok()
         .flatten();
     // 账面数量以库存行快照为准：盘点明细的差异必须相对真实账面量计算。
