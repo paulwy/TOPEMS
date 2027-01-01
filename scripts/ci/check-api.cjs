@@ -55,6 +55,9 @@ const NON_NAV_WHITELIST = [
   'master-data',
   'plugin-registry',
   'portal',
+  // audit：访问审计 API（apps/web/src/api/audit），服务系统日志页，归属 unified-core/iam，
+  // 无独立导航模块（moduleMapping 里只是 system 下的别名，不参与 api→mapping 首段比对）
+  'audit',
 ];
 
 const MAPPING_WITHOUT_API_DIR = ['asset', 'oa', 'rs'];
