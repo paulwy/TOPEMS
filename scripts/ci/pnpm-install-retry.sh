@@ -129,6 +129,17 @@ FAKE
     fails=$((fails + 1))
   fi
 
+  mkdir -p "$tmp/st6"; echo ok > "$tmp/st6/mode"
+  out=$(PATH="$tmp/bin:$PATH" FAKE_PNPM_STATE="$tmp/st6" FAKE_PNPM_STORE="$tmp/store" \
+        bash "$self" 2>&1); rc=$?
+  calls=$(cat "$tmp/st6/calls" 2>/dev/null || echo 0)
+  if [ "$rc" -eq 0 ] && [ "$calls" -eq 1 ] && ! grep -q 'unbound variable' <<<"$out"; then
+    echo "[selftest] 探针F 不带参数调用（bash 3.2 + set -u 空数组）→ rc=0 calls=1 ✓"
+  else
+    echo "[selftest] 探针F 失败 rc=$rc calls=$calls" >&2; printf '%s\n' "$out" | tail -5 >&2
+    fails=$((fails + 1))
+  fi
+
   [ "$fails" -eq 0 ] && echo "[selftest] 判红双向验证通过（该自愈的绿、不该自愈的红）"
   exit "$([ "$fails" -eq 0 ] && echo 0 || echo 1)"
 fi
@@ -138,7 +149,14 @@ LOG="$(mktemp -t pnpm-install-XXXXXX.log)"
 trap 'rm -f "$LOG"' EXIT
 
 run_install() {
-  pnpm install "${ARGS[@]}" 2>&1 | tee "$LOG"
+  # bash 3.2（macOS 自带 /bin/bash）在 `set -u` 下展开空数组会直接报
+  # `ARGS[@]: unbound variable`，而多数调用点（Desktop Build 等）本来就不带参数，
+  # 于是 pnpm 还没跑就红（job 164580932568）。空/非空分开写，两种 bash 都安全。
+  if [ "${#ARGS[@]}" -gt 0 ]; then
+    pnpm install "${ARGS[@]}" 2>&1 | tee "$LOG"
+  else
+    pnpm install 2>&1 | tee "$LOG"
+  fi
   return "${PIPESTATUS[0]}"
 }
 
