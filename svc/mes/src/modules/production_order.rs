@@ -217,12 +217,17 @@ fn naive_to_utc(dt: Option<DateTime<Utc>>) -> DateTime<Utc> {
     dt.unwrap_or_else(Utc::now)
 }
 
-/// 生产订单号：`MO` + 日期 + 6 位随机。
+/// 生产订单号：`MO` + 日期 + 6 位随机（每天 100 万槽位）。
 ///
-/// `mes.production_orders.order_no` 上有 UNIQUE 约束（`production_orders_order_no_key`），
-/// 原来是 4 位随机、每天只有 1 万个槽位：按生日悖论一天 500 单撞号概率已 ~12%，
-/// 1000 单 ~39%，撞了就是「创建生产工单失败」500，而且没有重试。
-/// 扩到 6 位把同量级下的撞号概率压到万分之一以下；彻底消除需要库侧序列（依赖迁移）。
+/// 概率口径写清楚，别把单对碰撞率当成整批碰撞率：6 位随机时**单对**碰撞率是 1e-6，
+/// 但**整批**按生日悖论算——一天 500 单约 `1 - exp(-500²/(2·10⁶)) ≈ 12%`，
+/// 1000 单约 `≈ 39%`，与 4 位时同量级。所以随机扩位只能降低、不能消除撞号，
+/// 必须配合「撞号预检重生成 + 残留 23505 映射 409」；彻底消除要库侧序列/纳秒尾号（单独立项）。
+/// 唯一约束冲突（`23505`）：工单号撞号要给 409 让用户重试，不能落到「创建失败」500。
+fn is_unique_violation_23505(error: &sqlx::Error) -> bool {
+    matches!(error, sqlx::Error::Database(db) if db.code().as_deref() == Some("23505"))
+}
+
 fn generate_order_no(now: DateTime<Utc>) -> String {
     format!(
         "MO{}{:06}",
@@ -493,7 +498,6 @@ pub async fn create_production_order(
     }
 
     let now = Utc::now();
-    let order_no = generate_order_no(now);
 
     // RLS 连接级隔离：事务内设置租户上下文，确保 set_config 与 INSERT 同连接
     // （tenant_middleware 在 pool 连接上设置的 GUC 不保证与本查询取到同一连接）
@@ -514,6 +518,24 @@ pub async fn create_production_order(
             return ApiResponse::server_error("创建生产工单失败");
         }
     };
+
+    // 工单号撞号前置规避：order_no 只有全局 UNIQUE、不含租户，RLS 下看不见别的租户同号行，
+    // 所以预检只能降概率、不能保证；残留的 23505 在 INSERT 失败分支映射成 409。
+    let mut order_no = generate_order_no(now);
+    for _ in 0..4 {
+        match sqlx::query("SELECT 1 FROM mes.production_orders WHERE order_no = $1 LIMIT 1")
+            .bind(&order_no)
+            .fetch_optional(&mut scope)
+            .await
+        {
+            Ok(None) => break,
+            Ok(Some(_)) => order_no = generate_order_no(now),
+            Err(e) => {
+                tracing::error!("[mes] 生产工单号占用预检失败: {}", e);
+                return ApiResponse::server_error("创建生产工单失败");
+            }
+        }
+    }
 
     // B354：车间必须同租户且未软删；服务身份无租户时不得绑定车间。
     if let Some(workshop_id) = req.workshop_id {
@@ -580,80 +602,51 @@ pub async fn create_production_order(
             r
         }
         Err(e) => {
+            if is_unique_violation_23505(&e) {
+                return ApiResponse::conflict("工单号已被占用，请重试");
+            }
             tracing::error!("Failed to create production order: {}", e);
             return ApiResponse::server_error("创建生产工单失败");
         }
     };
 
+    // 返回列解码：失败即 500 并打列名，不允许 unwrap_or_default 把「读错列」伪装成空值。
+    macro_rules! dec {
+        ($ty:ty, $col:literal) => {
+            match result.try_get::<$ty, _>($col) {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("[mes] 创建生产工单返回列 {} 解码失败: {}", $col, e);
+                    return ApiResponse::server_error("创建生产工单失败：返回列解码异常");
+                }
+            }
+        };
+    }
+
     let order = ProductionOrderResponse {
-        id: result.try_get::<Uuid, _>("id").unwrap_or_default(),
-        order_no: result
-            .try_get::<String, _>("order_no")
-            .unwrap_or_else(|_| order_no.clone()),
-        product_id: result
-            .try_get::<Option<Uuid>, _>("product_id")
-            .ok()
-            .flatten(),
-        product_name: result
-            .try_get::<String, _>("product_name")
+        id: dec!(Uuid, "id"),
+        order_no: dec!(String, "order_no"),
+        product_id: dec!(Option<Uuid>, "product_id"),
+        product_name: dec!(String, "product_name"),
+        product_code: dec!(String, "product_code"),
+        quantity: dec!(Option<f64>, "quantity")
             .unwrap_or_default(),
-        product_code: result
-            .try_get::<String, _>("product_code")
+        completed_quantity: dec!(Option<f64>, "completed_quantity")
             .unwrap_or_default(),
-        quantity: result
-            .try_get::<Option<f64>, _>("quantity")
-            .ok()
-            .flatten()
-            .unwrap_or_default(),
-        completed_quantity: result
-            .try_get::<Option<f64>, _>("completed_quantity")
-            .ok()
-            .flatten()
-            .unwrap_or_default(),
-        status: result.try_get::<String, _>("status").unwrap_or_default(),
-        source: result
-            .try_get::<Option<String>, _>("source")
-            .ok()
-            .flatten()
+        status: dec!(String, "status"),
+        source: dec!(Option<String>, "source")
             .unwrap_or_else(|| ProductionOrderSource::Manual.to_string()),
-        source_order_id: result
-            .try_get::<Option<Uuid>, _>("source_order_id")
-            .ok()
-            .flatten(),
-        source_order_number: result
-            .try_get::<Option<String>, _>("source_order_number")
-            .ok()
-            .flatten(),
-        planned_start_date: result
-            .try_get::<Option<DateTime<Utc>>, _>("planned_start_date")
-            .ok()
-            .flatten(),
-        planned_end_date: result
-            .try_get::<Option<DateTime<Utc>>, _>("planned_end_date")
-            .ok()
-            .flatten(),
-        actual_start_date: result
-            .try_get::<Option<DateTime<Utc>>, _>("actual_start_date")
-            .ok()
-            .flatten(),
-        actual_end_date: result
-            .try_get::<Option<DateTime<Utc>>, _>("actual_end_date")
-            .ok()
-            .flatten(),
-        workshop_id: result
-            .try_get::<Option<Uuid>, _>("workshop_id")
-            .ok()
-            .flatten(),
-        notes: result.try_get::<Option<String>, _>("notes").ok().flatten(),
-        created_at: result
-            .try_get::<Option<DateTime<Utc>>, _>("created_at")
-            .ok()
-            .flatten()
+        source_order_id: dec!(Option<Uuid>, "source_order_id"),
+        source_order_number: dec!(Option<String>, "source_order_number"),
+        planned_start_date: dec!(Option<DateTime<Utc>>, "planned_start_date"),
+        planned_end_date: dec!(Option<DateTime<Utc>>, "planned_end_date"),
+        actual_start_date: dec!(Option<DateTime<Utc>>, "actual_start_date"),
+        actual_end_date: dec!(Option<DateTime<Utc>>, "actual_end_date"),
+        workshop_id: dec!(Option<Uuid>, "workshop_id"),
+        notes: dec!(Option<String>, "notes"),
+        created_at: dec!(Option<DateTime<Utc>>, "created_at")
             .unwrap_or(now),
-        updated_at: result
-            .try_get::<Option<DateTime<Utc>>, _>("updated_at")
-            .ok()
-            .flatten()
+        updated_at: dec!(Option<DateTime<Utc>>, "updated_at")
             .unwrap_or(now),
     };
 
