@@ -39,7 +39,9 @@
   "depreciation": {
     "notify_success_message": "已完成 {{count}} 项资产的折旧",
     "create_fail": "创建失败",
-    "update_fail": "更新失败"
+    "update_fail": "更新失败",
+    "notify_skipped_message": "{{count}} 项资产本期已计提，已跳过",
+    "notify_partial_message": "{{count}} 项资产未完成折旧：{{detail}}"
   },
   "transfer": {
     "validation_select_asset": "请选择资产",

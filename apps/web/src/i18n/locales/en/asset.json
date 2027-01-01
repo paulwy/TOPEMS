@@ -39,7 +39,9 @@
   "depreciation": {
     "notify_success_message": "Depreciation completed for {{count}} assets",
     "create_fail": "Create failed",
-    "update_fail": "Update failed"
+    "update_fail": "Update failed",
+    "notify_skipped_message": "{{count}} assets already depreciated in this period, skipped",
+    "notify_partial_message": "{{count}} assets not depreciated: {{detail}}"
   },
   "transfer": {
     "validation_select_asset": "Select An Asset...",
