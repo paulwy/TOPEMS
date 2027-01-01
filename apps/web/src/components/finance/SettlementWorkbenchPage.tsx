@@ -285,7 +285,12 @@ const SettlementWorkbenchPage: React.FC = () => {
   });
 
   const matchMutation = useMutation({
-    mutationFn: () => settlementV55Api.matchInvoice({ purchase_order_id: purchaseOrderId }),
+    // 接口不含路径参数，发票 ID 必须随请求体一起发，否则后端无从知道要匹配哪张票。
+    mutationFn: (vars: { invoiceId: string; purchaseOrderId: string }) =>
+      settlementV55Api.matchInvoice({
+        invoice_id: vars.invoiceId,
+        purchase_order_id: vars.purchaseOrderId,
+      }),
     onSuccess: (res) => {
       if (!res.success) {
         notifyError(res.message);
@@ -1244,7 +1249,13 @@ const SettlementWorkbenchPage: React.FC = () => {
           <Button
             variant='contained'
             disabled={!purchaseOrderId.trim() || matchMutation.isPending}
-            onClick={() => matchMutation.mutate()}
+            onClick={() => {
+              if (!matchInvoice) return;
+              matchMutation.mutate({
+                invoiceId: matchInvoice.id,
+                purchaseOrderId: purchaseOrderId.trim(),
+              });
+            }}
           >
             {t('finance.settlement_v55.match')}
           </Button>
