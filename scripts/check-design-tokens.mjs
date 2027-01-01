@@ -53,8 +53,12 @@ const allowedFiles = new Set([
   'apps/web/src/theme/tokens.ts',
   // G2/AntV 演示色板：Storybook 示例数据的色板定义源，与 token 定义层同性质
   'apps/web/src/components/charts/chartPalette.ts',
-  // 打印导出 HTML：脱离应用样式表渲染，字号/颜色必须是具体值（第 32 轮定）
+  // 打印导出 HTML：脱离应用样式表渲染，字号必须是具体值（第 32 轮定）；
+  // 颜色自第 50 轮起由 theme/printPalette.ts 提供
   'apps/web/src/components/common/DataExport.tsx',
+  // 打印/导出色值快照：与 semantic-surfaces.css 亮色档同值，由
+  // __tests__/printPaletteGuard.test.ts 逐项守着（第 50 轮定）
+  'apps/web/src/theme/printPalette.ts',
 ]);
 
 const patterns = [
