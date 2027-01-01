@@ -10,7 +10,7 @@ use axum::{
     extract::{Extension, Json, Path, Query, State},
     Router,
 };
-use chrono::{TimeZone, Utc};
+use chrono::{Datelike, TimeZone, Utc};
 use rust_decimal::Decimal;
 use serde_json::{json, Value};
 use sqlx::Row;
@@ -53,16 +53,91 @@ fn parse_business_date(raw: &str) -> Option<chrono::NaiveDate> {
     chrono::NaiveDate::parse_from_str(raw, "%Y-%m-%d").ok()
 }
 
-fn amount_decimal(req: &Value, key: &str) -> Decimal {
-    req.get(key)
-        .and_then(|v| v.as_str())
-        .and_then(|s| Decimal::from_str(s).ok())
-        .or_else(|| {
-            req.get(key)
-                .and_then(|v| v.as_f64())
-                .and_then(Decimal::from_f64_retain)
-        })
-        .unwrap_or(Decimal::ZERO)
+/// 可选金额：字段缺失或显式 `null` → `Ok(None)`，语义是「保留库内现值」；
+/// 字段存在但无法解析为 Decimal → `Err`，由调用方回 400。
+///
+/// 旧实现（`amount_decimal`）对所有解析失败一律回退 `ZERO`，于是三个 PUT 端点
+/// （expenses / receivables / payables）在请求体不带 `amount` 时会把既有金额写成 0 ——
+/// 前端 `updateSalesInvoice(id, data: Partial<...>)` 明确允许部分字段提交，这条路径可达。
+fn optional_amount(req: &Value, key: &str) -> Result<Option<Decimal>, String> {
+    match req.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v
+            .as_str()
+            .and_then(|s| Decimal::from_str(s.trim()).ok())
+            .or_else(|| v.as_f64().and_then(Decimal::from_f64_retain))
+            .map(Some)
+            .ok_or_else(|| format!("{key} 必须是数字")),
+    }
+}
+
+/// 创建路径的本金金额：必须存在且为正数（0 元单据在账龄、核销、预算占用里都无意义）。
+fn required_positive_amount(req: &Value, key: &str) -> Result<Decimal, String> {
+    match optional_amount(req, key)? {
+        None => Err(format!("{key} 不能为空")),
+        Some(v) if v <= Decimal::ZERO => Err(format!("{key} 必须大于 0")),
+        Some(v) => Ok(v),
+    }
+}
+
+/// 已收 / 已付金额：允许 0（尚未收款），不允许负数。
+fn optional_non_negative_amount(req: &Value, key: &str) -> Result<Option<Decimal>, String> {
+    match optional_amount(req, key)? {
+        Some(v) if v < Decimal::ZERO => Err(format!("{key} 不能为负数")),
+        other => Ok(other),
+    }
+}
+
+/// 票据张数：限定 0..=10000。旧实现 `as i32` 直接截断，超大值会静默变成负数或回绕。
+fn optional_receipt_count(req: &Value) -> Result<Option<i32>, String> {
+    match req.get("receipt_count") {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v
+            .as_i64()
+            .filter(|n| (0..=10_000).contains(n))
+            .and_then(|n| i32::try_from(n).ok())
+            .map(Some)
+            .ok_or_else(|| "receipt_count 必须是 0..=10000 的整数".to_string()),
+    }
+}
+
+/// 整数字段（数值与字符串双兼容）：`fiscal_year` 前端既发 `2026` 也发 `"2026"`，
+/// 旧实现只认字符串，数字入参会被静默丢弃并保留库内旧年度。
+fn json_i32(req: &Value, key: &str) -> Option<i32> {
+    req.get(key).and_then(|v| {
+        v.as_i64()
+            .and_then(|n| i32::try_from(n).ok())
+            .or_else(|| v.as_str().and_then(|s| s.trim().parse::<i32>().ok()))
+    })
+}
+
+/// 读路径租户：与费用区 B351 口径一致 —— 必须携带可解析且非 nil 的 `claims.tenant_id`。
+/// 原来预算 / 应收 / 应付六个读端点把 `claims` 弃用为 `_claims`、只靠 RLS，
+/// 一旦 RLS 系统通道或策略被放宽（超管、服务身份、迁移脚本）就跨租户可见。
+fn resolve_read_tenant(claims: &Claims) -> Result<Uuid, (u16, String)> {
+    match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(claims) {
+        Ok(t) if !t.is_nil() => Ok(t),
+        Ok(_) => Err((400, "缺少租户上下文".to_string())),
+        Err(e) => Err(e),
+    }
+}
+
+/// `erp_receivables` / `erp_payables` 的 `settlement_status` 合法取值。
+/// 账龄（`aging.rs`、`receivable.rs`、`payable.rs`）按 `IN ('unpaid','partial')` 统计、
+/// 核销写入 `written_off`、结清为 `paid`；写入侧此前完全不校验，
+/// 任意字符串都会落库并让该单据从账龄报表里凭空消失。
+const SETTLEMENT_STATUSES: [&str; 4] = ["unpaid", "partial", "paid", "written_off"];
+
+fn validate_settlement_status(raw: &str) -> Result<String, String> {
+    let value = raw.trim().to_ascii_lowercase();
+    if SETTLEMENT_STATUSES.contains(&value.as_str()) {
+        Ok(value)
+    } else {
+        Err(format!(
+            "settlement_status 仅支持 {}",
+            SETTLEMENT_STATUSES.join("/")
+        ))
+    }
 }
 
 use crate::modules::budget_status::BudgetStatus;
@@ -220,7 +295,6 @@ pub async fn list_expenses(
         (status = 500, description = "服务器内部错误"),
     ),
 )]
-#[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 pub async fn create_expense(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -266,6 +340,16 @@ pub async fn create_expense(
         },
     };
 
+    // 金额必填且为正：旧实现缺省落 0，会生成一张 0 元报销单（账龄、审批流都无从判断）
+    let amount = match required_positive_amount(&req, "amount") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let receipt_count = match optional_receipt_count(&req) {
+        Ok(v) => v.unwrap_or(0),
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+
     // 复用请求级 RLS 事务：提交由 tenant_middleware 统一收尾，不再单独 commit。
     let db = state.db.clone();
     let mut guard = txn_arc.lock().await;
@@ -300,19 +384,14 @@ pub async fn create_expense(
             .and_then(|s| Uuid::parse_str(s).ok()),
     )
     .bind(req.get("expense_type").and_then(|v| v.as_str()))
-    .bind(amount_decimal(&req, "amount"))
+    .bind(amount)
     .bind(req.get("description").and_then(|v| v.as_str()))
     .bind(
         req.get("expense_date")
             .and_then(|v| v.as_str())
             .and_then(parse_flexible_date),
     )
-    .bind(
-        req.get("receipt_count")
-            .and_then(|v| v.as_i64())
-            .map(|i| i as i32)
-            .unwrap_or(0),
-    )
+    .bind(receipt_count)
     .bind(status.as_str())
     .bind(now)
     .bind(now)
@@ -408,7 +487,6 @@ pub async fn get_expense(
         (status = 500, description = "服务器内部错误"),
     ),
 )]
-#[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 pub async fn update_expense(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -446,6 +524,17 @@ pub async fn update_expense(
                 )
             }
         },
+    };
+    // 部分更新语义：字段缺席回 None，SQL 侧 COALESCE 保留现值。
+    // 旧实现 amount_decimal 缺席回 ZERO，且 COALESCE($5, amount) 的 $5 恒非 NULL，
+    // 于是「只改状态」的请求会顺手把金额清成 0。
+    let amount = match optional_amount(&req, "amount") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let receipt_count = match optional_receipt_count(&req) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
     };
 
     let current_status = sqlx::query(only_own_schema_query!(
@@ -541,22 +630,14 @@ pub async fn update_expense(
             .and_then(|s| Uuid::parse_str(s).ok()),
     )
     .bind(req.get("expense_type").and_then(|v| v.as_str()))
-    .bind(amount_decimal(&req, "amount"))
+    .bind(amount)
     .bind(req.get("description").and_then(|v| v.as_str()))
     .bind(
         req.get("expense_date")
             .and_then(|v| v.as_str())
-            .and_then(|s| {
-                chrono::DateTime::parse_from_rfc3339(s)
-                    .ok()
-                    .map(|d| d.with_timezone(&Utc))
-            }),
+            .and_then(parse_flexible_date),
     )
-    .bind(
-        req.get("receipt_count")
-            .and_then(|v| v.as_i64())
-            .map(|i| i as i32),
-    )
+    .bind(receipt_count)
     .bind(status.map(|s| s.as_str()))
     .bind(
         req.get("approver_id")
@@ -566,20 +647,12 @@ pub async fn update_expense(
     .bind(
         req.get("approved_at")
             .and_then(|v| v.as_str())
-            .and_then(|s| {
-                chrono::DateTime::parse_from_rfc3339(s)
-                    .ok()
-                    .map(|d| d.with_timezone(&Utc))
-            }),
+            .and_then(parse_flexible_date),
     )
     .bind(
         req.get("reimbursed_at")
             .and_then(|v| v.as_str())
-            .and_then(|s| {
-                chrono::DateTime::parse_from_rfc3339(s)
-                    .ok()
-                    .map(|d| d.with_timezone(&Utc))
-            }),
+            .and_then(parse_flexible_date),
     )
     .bind(now)
     .bind(current_status.as_str())
@@ -771,13 +844,44 @@ pub async fn delete_expense(
 )]
 pub async fn list_budgets(
     State(state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Query(params): Query<PaginationParams>,
 ) -> ApiResponse<PaginatedResponse<Value>> {
+    // B351 口径补齐：此前该端点把 claims 弃用为 _claims，SELECT 只有 deleted_at IS NULL，
+    // 完全依赖 RLS；同一文件的费用区已改为显式租户谓词，这里跟上。
+    let tenant_id = match resolve_read_tenant(&claims) {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
+    // utoipa 早已声明 search / status 两个查询参数，但 handler 从不读取，
+    // 前端传了等于没传。search 落在本表唯一的文本列 budget_type 上。
+    let search_pattern = params
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("%{}%", s));
+    let status_filter = match params
+        .status
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        None => None,
+        Some(raw) => match BudgetStatus::from_db_str(raw) {
+            Some(status) => Some(status.as_db_str().to_string()),
+            None => {
+                return ApiResponse::bad_request(&format!(
+                    "status 仅支持 {}",
+                    BudgetStatus::DB_VALUES.join("/")
+                ))
+            }
+        },
+    };
 
     // 复用请求级 RLS 事务：提交由 tenant_middleware 统一收尾，不再单独 commit。
     let db = state.db.clone();
@@ -799,11 +903,17 @@ pub async fn list_budgets(
         r#"SELECT id, tenant_id, department_id, budget_type, fiscal_year::text AS fiscal_year,
                   total_budget, used_amount, remaining_amount, usage_rate, status,
                   created_at, updated_at, deleted_at
-           FROM finance.budgets WHERE deleted_at IS NULL
-           ORDER BY created_at DESC LIMIT $1 OFFSET $2"#
+           FROM finance.budgets
+           WHERE deleted_at IS NULL AND tenant_id = $5::uuid
+             AND ($1::text IS NULL OR budget_type ILIKE $1)
+             AND ($2::text IS NULL OR status = $2)
+           ORDER BY created_at DESC LIMIT $3 OFFSET $4"#
     ))
+    .bind(&search_pattern)
+    .bind(&status_filter)
     .bind(page_size)
     .bind(offset)
+    .bind(tenant_id)
     .fetch_all(&mut scope)
     .await;
 
@@ -812,8 +922,14 @@ pub async fn list_budgets(
             let items: Vec<Value> = rows.iter().map(row_to_budget_json).collect();
             let total: i64 = match sqlx::query_scalar(only_own_schema_query!(
                 "finance",
-                "SELECT COUNT(*) FROM finance.budgets WHERE deleted_at IS NULL"
+                r#"SELECT COUNT(*) FROM finance.budgets
+                   WHERE deleted_at IS NULL AND tenant_id = $3::uuid
+                     AND ($1::text IS NULL OR budget_type ILIKE $1)
+                     AND ($2::text IS NULL OR status = $2)"#
             ))
+            .bind(&search_pattern)
+            .bind(&status_filter)
+            .bind(tenant_id)
             .fetch_one(&mut scope)
             .await
             {
@@ -836,18 +952,30 @@ pub async fn list_budgets(
 }
 
 /// 解析创建行的 tenant_id：
-/// - 超管（is_superuser）→ 优先使用 `claims.tenant_id`（超管自建数据落在自身租户，
-///   否则 tenant_id=NULL 的行会被按 `claims.tenant_id` 过滤的列表查询吞掉，即"自吞"）；
-///   仅在 claims 无租户时落公共行（tenant_id = NULL）；
-/// - 普通用户 → 必须携带可解析的 claims.tenant_id；缺失或非法直接 400，
-///   禁止静默落 nil UUID（全零行在 RLS 租户过滤下不可见）。
+/// - 服务身份（service token，无租户维度）→ `None` 落公共行，与 `tenant_middleware`
+///   给 service claims 固定 nil 上下文一致；
+/// - 其余身份（含超管）→ 必须携带可解析的 `claims.tenant_id`，缺失／非法直接 400。
+///
+/// 本函数此前是一份独立实现：超管无租户时静默落 `NULL` 公共行，而同一文件的
+/// `create_payable` 用的是 `topems_shared_auth::middleware::resolve_create_tenant`，
+/// 于是「超管不带租户头建应收 200、建应付 400」，两套口径并存。现统一委托共享实现，
+/// 且四个 create 端点（expense/budget/receivable/payable）一律只经本函数，写侧不再有旁路。
 fn resolve_create_tenant(claims: &Claims) -> Result<Option<Uuid>, (u16, String)> {
-    match claims.tenant_id.as_deref() {
-        Some(raw) => Uuid::parse_str(raw)
-            .map(Some)
-            .map_err(|_| (400, "无效的租户ID".to_string())),
-        None if claims.is_superuser => Ok(None),
-        None => Err((400, "缺少租户ID".to_string())),
+    // 写侧与读侧必须对称：六个读端点已按 `tenant_id = $n::uuid` 等值过滤，
+    // 而 `tenant_id = NULL` 在 SQL 里恒为 UNKNOWN。若写侧仍允许落公共行，
+    // 服务身份建出来的预算/应收/应付此后在任何读端点（含自身的 update/delete）
+    // 都命中不了 —— 「能写不能读」的自吞。因此服务身份（共享实现对 service
+    // token 返回 `Ok(None)`）在这里直接 400，与 `resolve_read_tenant` 对称。
+    //
+    // 存量 `tenant_id IS NULL` 行不回填，单列 follow-up（需先盘数据量再定归属）。
+    match topems_shared_auth::middleware::resolve_create_tenant(claims) {
+        Ok(Some(t)) if !t.is_nil() => Ok(Some(t)),
+        Ok(_) => Err((
+            400,
+            "缺少租户上下文：拒绝写入 tenant_id IS NULL 的公共行（读端按租户等值过滤，写入后不可见）"
+                .to_string(),
+        )),
+        Err(e) => Err(e),
     }
 }
 
@@ -862,18 +990,6 @@ fn resolve_write_tenant(claims: &Claims) -> Result<Uuid, (u16, String)> {
         .and_then(|raw| Uuid::parse_str(raw).map_err(|_| (400, "无效的租户ID".to_string())))
 }
 
-/// 金额字段双兼容：JSON 字符串（"888888.00"）与 JSON 数值（888888）都接受，
-/// 统一转为 Decimal；解析失败回退 None（调用方按 0 处理）。
-fn json_amount_to_decimal(v: &Value) -> Option<rust_decimal::Decimal> {
-    v.as_str()
-        .and_then(|s| rust_decimal::Decimal::from_str(s).ok())
-        .or_else(|| {
-            v.as_f64()
-                .and_then(|f| rust_decimal::Decimal::from_str(&f.to_string()).ok())
-        })
-}
-
-#[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:budget:write"])),
@@ -909,20 +1025,26 @@ pub async fn create_budget(
 
     let id = Uuid::new_v4();
     let now = Utc::now();
-    let fiscal_year: i32 = req
-        .get("fiscal_year")
-        .and_then(|v| {
-            v.as_i64()
-                .map(|n| n as i32)
-                .or_else(|| v.as_str().and_then(|s| s.parse::<i32>().ok()))
-        })
-        .unwrap_or(0);
-    // 优先读 total_budget（字符串/数值双兼容）；前端旧字段 total_amount 作为回退，避免金额丢失
-    let total_budget: rust_decimal::Decimal = req
-        .get("total_budget")
-        .and_then(json_amount_to_decimal)
-        .or_else(|| req.get("total_amount").and_then(json_amount_to_decimal))
-        .unwrap_or_default();
+    // 年度缺省取当前年：旧实现 unwrap_or(0)，缺失即落 fiscal_year=0 的幽灵预算，
+    // 在按年度汇总的报表里永远对不上账。
+    let fiscal_year: i32 = match json_i32(&req, "fiscal_year") {
+        Some(y) if (2000..=2100).contains(&y) => y,
+        Some(_) => return ApiResponse::bad_request("fiscal_year 必须在 2000..=2100 之间"),
+        None => Utc::now().year(),
+    };
+    // 金额必填且为正：优先 total_budget，前端旧字段 total_amount 作为回退；非法入参一律 400
+    let total_budget: Decimal = match optional_amount(&req, "total_budget") {
+        Ok(Some(v)) => v,
+        Ok(None) => match optional_amount(&req, "total_amount") {
+            Ok(Some(v)) => v,
+            Ok(None) => return ApiResponse::bad_request("total_budget 不能为空"),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    if total_budget <= Decimal::ZERO {
+        return ApiResponse::bad_request("total_budget 必须大于 0");
+    }
     let used_amount = rust_decimal::Decimal::ZERO;
     let remaining_amount = total_budget - used_amount;
     let usage_rate = if total_budget.is_zero() {
@@ -1000,10 +1122,15 @@ pub async fn create_budget(
 )]
 pub async fn get_budget(
     State(state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<Value> {
+    // B351：单条读同样必须带租户，跨租户 ID 一律 404。
+    let tenant_id = match resolve_read_tenant(&claims) {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
     // 复用请求级 RLS 事务：提交由 tenant_middleware 统一收尾，不再单独 commit。
     let db = state.db.clone();
     let mut guard = txn_arc.lock().await;
@@ -1024,9 +1151,11 @@ pub async fn get_budget(
         r#"SELECT id, tenant_id, department_id, budget_type, fiscal_year::text AS fiscal_year,
                   total_budget, used_amount, remaining_amount, usage_rate, status,
                   created_at, updated_at, deleted_at
-           FROM finance.budgets WHERE id = $1 AND deleted_at IS NULL"#
+           FROM finance.budgets
+           WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"#
     ))
     .bind(id)
+    .bind(tenant_id)
     .fetch_optional(&mut scope)
     .await;
 
@@ -1066,14 +1195,31 @@ pub async fn update_budget(
         Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
     let now = Utc::now();
-    let requested_total_budget = req
-        .get("total_budget")
-        .and_then(|v| v.as_str())
-        .and_then(|s| rust_decimal::Decimal::from_str(s).ok());
-    let requested_used_amount = req
-        .get("used_amount")
-        .and_then(|v| v.as_str())
-        .and_then(|s| rust_decimal::Decimal::from_str(s).ok());
+    // 部分更新：字段缺席 → None，SQL 侧 COALESCE 保留现值。
+    // 旧实现只认字符串金额（前端发数值即被丢弃）、且 department_id / budget_type /
+    // fiscal_year 直接赋值（不带就写成 NULL），与 total_budget 的「保留现值」策略自相矛盾。
+    let requested_total_budget = match optional_amount(&req, "total_budget") {
+        Ok(Some(v)) => Some(v),
+        Ok(None) => match optional_amount(&req, "total_amount") {
+            Ok(v) => v,
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let requested_used_amount = match optional_non_negative_amount(&req, "used_amount") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    if requested_total_budget.is_some_and(|v| v <= Decimal::ZERO) {
+        return ApiResponse::bad_request("total_budget 必须大于 0");
+    }
+    let requested_fiscal_year = match req.get("fiscal_year") {
+        None | Some(Value::Null) => None,
+        Some(_) => match json_i32(&req, "fiscal_year") {
+            Some(y) if (2000..=2100).contains(&y) => Some(y),
+            _ => return ApiResponse::bad_request("fiscal_year 必须在 2000..=2100 之间"),
+        },
+    };
 
     // 复用请求级 RLS 事务：提交由 tenant_middleware 统一收尾，不再单独 commit。
     let db = state.db.clone();
@@ -1142,7 +1288,9 @@ pub async fn update_budget(
     let result = sqlx::query(only_own_schema_query!(
         "finance",
         r#"UPDATE finance.budgets SET
-              department_id = $2, budget_type = $3, fiscal_year = $4,
+              department_id = COALESCE($2::uuid, department_id),
+              budget_type = COALESCE($3, budget_type),
+              fiscal_year = COALESCE($4::int, fiscal_year),
               total_budget = $5, used_amount = $6, remaining_amount = $7, usage_rate = $8,
               status = $9, updated_at = $10
            WHERE id = $1 AND tenant_id = $12::uuid AND deleted_at IS NULL AND status = $11
@@ -1157,11 +1305,7 @@ pub async fn update_budget(
             .and_then(|s| Uuid::parse_str(s).ok()),
     )
     .bind(req.get("budget_type").and_then(|v| v.as_str()))
-    .bind(
-        req.get("fiscal_year")
-            .and_then(|v| v.as_str())
-            .and_then(|s| s.parse::<i32>().ok()),
-    )
+    .bind(requested_fiscal_year)
     .bind(total_budget)
     .bind(used_amount)
     .bind(remaining_amount)
@@ -1259,7 +1403,8 @@ pub async fn delete_budget(
     if r.rows_affected() > 0 {
         ApiResponse::success("".to_string(), "预算删除成功")
     } else {
-        ApiResponse::not_found("预算不存在")
+        // 前面刚校验过存在且状态可删，走到这里只可能是并发改状态/并发删除
+        ApiResponse::conflict("预算状态已变化或已删除，请刷新后重试")
     }
 }
 
@@ -1283,10 +1428,15 @@ pub async fn delete_budget(
 )]
 pub async fn list_receivables(
     State(state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Query(params): Query<PaginationParams>,
 ) -> ApiResponse<PaginatedResponse<Value>> {
+    // B351：显式租户谓词（原来只有 deleted_at 过滤，完全依赖 RLS）。
+    let tenant_id = match resolve_read_tenant(&claims) {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
@@ -1319,7 +1469,7 @@ pub async fn list_receivables(
                   amount, invoice_date, due_date, status, received_amount, settlement_status, currency,
                   payment_schedule, created_at, updated_at
            FROM finance.erp_receivables
-           WHERE deleted_at IS NULL
+           WHERE deleted_at IS NULL AND tenant_id = $5::uuid
              AND ($1::text IS NULL OR invoice_no ILIKE $1 OR customer_name ILIKE $1)
              AND ($2::text IS NULL OR status = $2)
            ORDER BY created_at DESC LIMIT $3 OFFSET $4"#
@@ -1328,28 +1478,32 @@ pub async fn list_receivables(
     .bind(&status_filter)
     .bind(page_size)
     .bind(offset)
+    .bind(tenant_id)
     .fetch_all(&mut scope)
     .await;
 
     match rows {
         Ok(rows) => {
             let items: Vec<Value> = rows.iter().map(row_to_receivable_json).collect();
-            let total: i64 = match sqlx::query_scalar(
-                only_own_schema_query!("finance", r#"SELECT COUNT(*) FROM finance.erp_receivables
-                   WHERE deleted_at IS NULL AND ($1::text IS NULL OR invoice_no ILIKE $1 OR customer_name ILIKE $1)
-                     AND ($2::text IS NULL OR status = $2)"#),
-            )
+            let total: i64 = match sqlx::query_scalar(only_own_schema_query!(
+                "finance",
+                r#"SELECT COUNT(*) FROM finance.erp_receivables
+                   WHERE deleted_at IS NULL AND tenant_id = $3::uuid
+                     AND ($1::text IS NULL OR invoice_no ILIKE $1 OR customer_name ILIKE $1)
+                     AND ($2::text IS NULL OR status = $2)"#
+            ))
             .bind(&search_pattern)
             .bind(&status_filter)
+            .bind(tenant_id)
             .fetch_one(&mut scope)
             .await
-    {
-        Ok(v) => v,
-        Err(e) => {
-            tracing::error!("应收列表总数统计失败: {}", e);
-            return ApiResponse::server_error("获取应收列表失败");
-        }
-    };
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("应收列表总数统计失败: {}", e);
+                    return ApiResponse::server_error("获取应收列表失败");
+                }
+            };
             ApiResponse::success(
                 PaginatedResponse::new(items, total, page, page_size),
                 "获取应收列表成功",
@@ -1398,6 +1552,10 @@ pub async fn create_receivable(
             Some(status) => status,
             None => return ApiResponse::bad_request("status 仅支持 active/inactive/archived"),
         },
+    };
+    let amount = match required_positive_amount(&req, "amount") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
     };
 
     // 复用请求级 RLS 事务：提交由 tenant_middleware 统一收尾，不再单独 commit。
@@ -1467,7 +1625,7 @@ pub async fn create_receivable(
             .and_then(|v| v.as_str())
             .and_then(parse_business_date),
     )
-    .bind(amount_decimal(&req, "amount"))
+    .bind(amount)
     .bind(status.as_str())
     .bind(
         req.get("project_id")
@@ -1509,10 +1667,15 @@ pub async fn create_receivable(
 )]
 pub async fn get_receivable(
     State(state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<Value> {
+    // B351：单条读带租户，跨租户 ID 一律 404。
+    let tenant_id = match resolve_read_tenant(&claims) {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
     // 复用请求级 RLS 事务：提交由 tenant_middleware 统一收尾，不再单独 commit。
     let db = state.db.clone();
     let mut guard = txn_arc.lock().await;
@@ -1533,9 +1696,11 @@ pub async fn get_receivable(
         r#"SELECT id, receivable_no, invoice_no, customer_name, project_id, contract_id, project_name,
                   amount, invoice_date, due_date, status, received_amount, settlement_status, currency,
                   payment_schedule, created_at, updated_at
-           FROM finance.erp_receivables WHERE id = $1 AND deleted_at IS NULL"#
+           FROM finance.erp_receivables
+           WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"#
     ))
     .bind(id)
+    .bind(tenant_id)
     .fetch_optional(&mut scope)
     .await;
 
@@ -1629,12 +1794,34 @@ pub async fn update_receivable(
             ));
         }
     }
+    // 部分更新：缺席字段回 None，SQL 侧 COALESCE 保留现值。
+    // 旧实现 amount 直接 $4 赋值、amount_decimal 缺席回 ZERO，
+    // 前端只提交部分字段（Partial<SalesInvoice>）时金额被清成 0。
+    let amount = match optional_amount(&req, "amount") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let received_amount = match optional_non_negative_amount(&req, "received_amount") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let settlement_status = match req.get("settlement_status").and_then(|v| v.as_str()) {
+        None => None,
+        Some(raw) => match validate_settlement_status(raw) {
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+    };
 
     let result = sqlx::query(only_own_schema_query!(
         "finance",
         r#"UPDATE finance.erp_receivables SET
-              customer_name = $2, project_name = $3, amount = $4, invoice_date = $5,
-              due_date = $6, status = COALESCE($7, status),
+              customer_name = COALESCE($2, customer_name),
+              project_name = COALESCE($3, project_name),
+              amount = COALESCE($4::numeric, amount),
+              invoice_date = COALESCE($5::date, invoice_date),
+              due_date = COALESCE($6::date, due_date),
+              status = COALESCE($7, status),
               received_amount = COALESCE($8::numeric, received_amount),
               settlement_status = COALESCE($9, settlement_status),
               payment_schedule = COALESCE($10, payment_schedule),
@@ -1649,7 +1836,7 @@ pub async fn update_receivable(
     .bind(id)
     .bind(req.get("customer_name").and_then(|v| v.as_str()))
     .bind(req.get("project_name").and_then(|v| v.as_str()))
-    .bind(amount_decimal(&req, "amount"))
+    .bind(amount)
     .bind(
         req.get("invoice_date")
             .and_then(|v| v.as_str())
@@ -1661,11 +1848,8 @@ pub async fn update_receivable(
             .and_then(parse_business_date),
     )
     .bind(status.map(ErpLedgerStatus::as_str))
-    .bind(
-        req.get("received_amount")
-            .map(|_| amount_decimal(&req, "received_amount")),
-    )
-    .bind(req.get("settlement_status").and_then(|v| v.as_str()))
+    .bind(received_amount)
+    .bind(settlement_status)
     .bind(req.get("payment_schedule").and_then(|v| v.as_str()))
     .bind(now)
     .bind(tenant_id)
@@ -1790,10 +1974,15 @@ pub async fn delete_receivable(
 )]
 pub async fn list_payables(
     State(state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Query(params): Query<PaginationParams>,
 ) -> ApiResponse<PaginatedResponse<Value>> {
+    // B351：显式租户谓词（原来只有 deleted_at 过滤，完全依赖 RLS）。
+    let tenant_id = match resolve_read_tenant(&claims) {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
@@ -1826,7 +2015,7 @@ pub async fn list_payables(
                   project_name, category, amount, invoice_date, due_date, status, paid_amount,
                   settlement_status, currency, payment_schedule, created_at, updated_at
            FROM finance.erp_payables
-           WHERE deleted_at IS NULL
+           WHERE deleted_at IS NULL AND tenant_id = $5::uuid
              AND ($1::text IS NULL OR invoice_no ILIKE $1 OR supplier_name ILIKE $1)
              AND ($2::text IS NULL OR status = $2)
            ORDER BY created_at DESC LIMIT $3 OFFSET $4"#
@@ -1835,28 +2024,32 @@ pub async fn list_payables(
     .bind(&status_filter)
     .bind(page_size)
     .bind(offset)
+    .bind(tenant_id)
     .fetch_all(&mut scope)
     .await;
 
     match rows {
         Ok(rows) => {
             let items: Vec<Value> = rows.iter().map(row_to_payable_json).collect();
-            let total: i64 = match sqlx::query_scalar(
-                only_own_schema_query!("finance", r#"SELECT COUNT(*) FROM finance.erp_payables
-                   WHERE deleted_at IS NULL AND ($1::text IS NULL OR invoice_no ILIKE $1 OR supplier_name ILIKE $1)
-                     AND ($2::text IS NULL OR status = $2)"#),
-            )
+            let total: i64 = match sqlx::query_scalar(only_own_schema_query!(
+                "finance",
+                r#"SELECT COUNT(*) FROM finance.erp_payables
+                   WHERE deleted_at IS NULL AND tenant_id = $3::uuid
+                     AND ($1::text IS NULL OR invoice_no ILIKE $1 OR supplier_name ILIKE $1)
+                     AND ($2::text IS NULL OR status = $2)"#
+            ))
             .bind(&search_pattern)
             .bind(&status_filter)
+            .bind(tenant_id)
             .fetch_one(&mut scope)
             .await
-    {
-        Ok(v) => v,
-        Err(e) => {
-            tracing::error!("应付列表总数统计失败: {}", e);
-            return ApiResponse::server_error("获取应付列表失败");
-        }
-    };
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("应付列表总数统计失败: {}", e);
+                    return ApiResponse::server_error("获取应付列表失败");
+                }
+            };
             ApiResponse::success(
                 PaginatedResponse::new(items, total, page, page_size),
                 "获取应付列表成功",
@@ -1883,12 +2076,13 @@ pub async fn create_payable(
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Json(req): Json<Value>,
 ) -> ApiResponse<Value> {
-    // 超管/服务身份落公共行（NULL）；普通用户绑定 claims.tenant_id，缺失/非法直接 400
-    let tenant_opt: Option<Uuid> =
-        match topems_shared_auth::middleware::resolve_create_tenant(&claims) {
-            Ok(t) => t,
-            Err((code, msg)) => return ApiResponse::error(code, &msg),
-        };
+    // 与 create_budget / create_receivable 同口径：一律走本文件的 resolve_create_tenant，
+    // 服务身份（共享实现返回 Ok(None)）直接 400，不再落 tenant_id IS NULL 的公共行——
+    // list_payables / get_payable 已按 tenant_id 等值过滤，落 NULL 就等于写进去谁也读不出来。
+    let tenant_opt: Option<Uuid> = match resolve_create_tenant(&claims) {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
 
     let id = Uuid::new_v4();
     let now = Utc::now();
@@ -1907,6 +2101,10 @@ pub async fn create_payable(
             Some(status) => status,
             None => return ApiResponse::bad_request("status 仅支持 active/inactive/archived"),
         },
+    };
+    let amount = match required_positive_amount(&req, "amount") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
     };
 
     // 复用请求级 RLS 事务：提交由 tenant_middleware 统一收尾，不再单独 commit。
@@ -1976,7 +2174,7 @@ pub async fn create_payable(
             .and_then(|v| v.as_str())
             .and_then(parse_business_date),
     )
-    .bind(amount_decimal(&req, "amount"))
+    .bind(amount)
     .bind(status.as_str())
     .bind(
         req.get("project_id")
@@ -2019,10 +2217,15 @@ pub async fn create_payable(
 )]
 pub async fn get_payable(
     State(state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<Value> {
+    // B351：单条读带租户，跨租户 ID 一律 404。
+    let tenant_id = match resolve_read_tenant(&claims) {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
     // 复用请求级 RLS 事务：提交由 tenant_middleware 统一收尾，不再单独 commit。
     let db = state.db.clone();
     let mut guard = txn_arc.lock().await;
@@ -2043,9 +2246,11 @@ pub async fn get_payable(
         r#"SELECT id, payable_no, invoice_no, supplier_id, supplier_name, project_id, contract_id,
                   project_name, category, amount, invoice_date, due_date, status, paid_amount,
                   settlement_status, currency, payment_schedule, created_at, updated_at
-           FROM finance.erp_payables WHERE id = $1 AND deleted_at IS NULL"#
+           FROM finance.erp_payables
+           WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"#
     ))
     .bind(id)
+    .bind(tenant_id)
     .fetch_optional(&mut scope)
     .await;
 
@@ -2139,12 +2344,32 @@ pub async fn update_payable(
             ));
         }
     }
+    // 部分更新：缺席字段回 None，SQL 侧 COALESCE 保留现值（旧实现 amount 直接赋值，同应收）。
+    let amount = match optional_amount(&req, "amount") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let paid_amount = match optional_non_negative_amount(&req, "paid_amount") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let settlement_status = match req.get("settlement_status").and_then(|v| v.as_str()) {
+        None => None,
+        Some(raw) => match validate_settlement_status(raw) {
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+    };
 
     let result = sqlx::query(only_own_schema_query!(
         "finance",
         r#"UPDATE finance.erp_payables SET
-              supplier_name = $2, category = $3, amount = $4, invoice_date = $5,
-              due_date = $6, status = COALESCE($7, status),
+              supplier_name = COALESCE($2, supplier_name),
+              category = COALESCE($3, category),
+              amount = COALESCE($4::numeric, amount),
+              invoice_date = COALESCE($5::date, invoice_date),
+              due_date = COALESCE($6::date, due_date),
+              status = COALESCE($7, status),
               paid_amount = COALESCE($8::numeric, paid_amount),
               settlement_status = COALESCE($9, settlement_status),
               payment_schedule = COALESCE($10, payment_schedule),
@@ -2159,7 +2384,7 @@ pub async fn update_payable(
     .bind(id)
     .bind(req.get("supplier_name").and_then(|v| v.as_str()))
     .bind(req.get("category").and_then(|v| v.as_str()))
-    .bind(amount_decimal(&req, "amount"))
+    .bind(amount)
     .bind(
         req.get("invoice_date")
             .and_then(|v| v.as_str())
@@ -2171,11 +2396,8 @@ pub async fn update_payable(
             .and_then(parse_business_date),
     )
     .bind(status.map(ErpLedgerStatus::as_str))
-    .bind(
-        req.get("paid_amount")
-            .map(|_| amount_decimal(&req, "paid_amount")),
-    )
-    .bind(req.get("settlement_status").and_then(|v| v.as_str()))
+    .bind(paid_amount)
+    .bind(settlement_status)
     .bind(req.get("payment_schedule").and_then(|v| v.as_str()))
     .bind(now)
     .bind(tenant_id)
@@ -2296,7 +2518,13 @@ fn row_to_expense_json(row: &sqlx::postgres::PgRow) -> Value {
         "description": row.try_get::<Option<String>, _>("description").ok().flatten(),
         "expense_date": row.try_get::<Option<chrono::DateTime<Utc>>, _>("expense_date").ok().flatten(),
         "receipt_count": row.try_get::<Option<i32>, _>("receipt_count").ok().flatten(),
-        "status": row.try_get::<String, _>("status").ok(),
+        // status 列可空（batch2 建表默认 'pending'，后续生命周期迁移未补 NOT NULL）：
+        // 直接 try_get::<String> 会让 NULL 行返回 null，与 delete_expense 里的 DEFAULT 兜底口径不一。
+        "status": row
+            .try_get::<Option<String>, _>("status")
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| ExpenseStatus::DEFAULT.as_str().to_string()),
         "approver_id": row.try_get::<Option<Uuid>, _>("approver_id").ok().flatten(),
         "approved_at": row.try_get::<Option<chrono::DateTime<Utc>>, _>("approved_at").ok().flatten(),
         "reimbursed_at": row.try_get::<Option<chrono::DateTime<Utc>>, _>("reimbursed_at").ok().flatten(),
@@ -2543,15 +2771,20 @@ mod tests {
     }
 
     #[test]
-    fn superuser_without_tenant_falls_back_to_public_row() {
-        assert_eq!(resolve_create_tenant(&claims(true, None)), Ok(None));
+    fn superuser_without_tenant_is_rejected() {
+        // 统一委托 middleware 版后，超管无租户头不再静默落 NULL 公共行，而是 400。
+        // 旧口径下「超管建应收落 NULL、建应付 400」，同一模块两套语义。
+        assert_eq!(
+            resolve_create_tenant(&claims(true, None)),
+            Err((400, "缺少租户上下文".to_string()))
+        );
     }
 
     #[test]
     fn normal_user_requires_tenant() {
         assert_eq!(
             resolve_create_tenant(&claims(false, None)),
-            Err((400, "缺少租户ID".to_string()))
+            Err((400, "缺少租户上下文".to_string()))
         );
     }
 
@@ -2606,5 +2839,97 @@ mod tests {
             resolve_write_tenant(&claims(false, Some("not-a-uuid"))),
             Err((400, "无效的租户ID".to_string()))
         );
+    }
+
+    #[test]
+    fn absent_amount_means_keep_current_value() {
+        // 三个 PUT 端点此前用 amount_decimal（缺席回 ZERO）覆盖金额：只改状态即清零。
+        let req = json!({ "status": "approved" });
+        assert_eq!(optional_amount(&req, "amount"), Ok(None));
+        assert_eq!(
+            optional_non_negative_amount(&req, "received_amount"),
+            Ok(None)
+        );
+    }
+
+    #[test]
+    fn amount_accepts_string_and_number_and_rejects_garbage() {
+        assert_eq!(
+            optional_amount(&json!({ "amount": "1234.56" }), "amount"),
+            Ok(Some(Decimal::from_str("1234.56").unwrap()))
+        );
+        assert_eq!(
+            optional_amount(&json!({ "amount": 88 }), "amount"),
+            Ok(Some(Decimal::from(88)))
+        );
+        assert_eq!(
+            optional_amount(&json!({ "amount": "abc" }), "amount"),
+            Err("amount 必须是数字".to_string())
+        );
+    }
+
+    #[test]
+    fn create_amount_must_be_positive() {
+        assert_eq!(
+            required_positive_amount(&json!({}), "amount"),
+            Err("amount 不能为空".to_string())
+        );
+        assert_eq!(
+            required_positive_amount(&json!({ "amount": 0 }), "amount"),
+            Err("amount 必须大于 0".to_string())
+        );
+        assert_eq!(
+            required_positive_amount(&json!({ "amount": "-1" }), "amount"),
+            Err("amount 必须大于 0".to_string())
+        );
+    }
+
+    #[test]
+    fn receipt_count_is_bounded_instead_of_truncated() {
+        // 旧实现 `as i32` 截断，超大值会回绕成负数
+        assert_eq!(
+            optional_receipt_count(&json!({ "receipt_count": 3 })),
+            Ok(Some(3))
+        );
+        assert_eq!(
+            optional_receipt_count(&json!({ "receipt_count": 0 })),
+            Ok(Some(0))
+        );
+        assert!(optional_receipt_count(&json!({ "receipt_count": 4_000_000_000i64 })).is_err());
+        assert!(optional_receipt_count(&json!({ "receipt_count": -1 })).is_err());
+        assert_eq!(optional_receipt_count(&json!({})), Ok(None));
+    }
+
+    #[test]
+    fn settlement_status_whitelist_matches_aging_queries() {
+        // aging.rs / receivable.rs / payable.rs 按 IN ('unpaid','partial') 统计，核销写 written_off
+        assert_eq!(
+            validate_settlement_status("unpaid"),
+            Ok("unpaid".to_string())
+        );
+        assert_eq!(validate_settlement_status(" Paid "), Ok("paid".to_string()));
+        assert_eq!(
+            validate_settlement_status("written_off"),
+            Ok("written_off".to_string())
+        );
+        assert!(validate_settlement_status("付清了").is_err());
+    }
+
+    #[test]
+    fn fiscal_year_accepts_number_and_string() {
+        // update 侧旧实现只认字符串，前端发 2026 会被静默丢弃
+        assert_eq!(
+            json_i32(&json!({ "fiscal_year": 2026 }), "fiscal_year"),
+            Some(2026)
+        );
+        assert_eq!(
+            json_i32(&json!({ "fiscal_year": "2027" }), "fiscal_year"),
+            Some(2027)
+        );
+        assert_eq!(
+            json_i32(&json!({ "fiscal_year": "abc" }), "fiscal_year"),
+            None
+        );
+        assert_eq!(json_i32(&json!({}), "fiscal_year"), None);
     }
 }
