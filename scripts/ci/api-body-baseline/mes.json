@@ -3,7 +3,7 @@
   "scope": "svc/**/*.rs 的 #[utoipa::path] 写接口（post/put/patch）",
   "note": "取 Json<T> 却未声明 request_body 的存量清单（按服务分片）：只减不增，修一处核销一处；新违规不得经 --update-baseline 收录",
   "service": "mes",
-  "count": 66,
+  "count": 63,
   "entries": {
     "svc/mes/src/modules/aps_scheduling.rs::check_schedule_constraints": "POST /aps/schedule/check-constraints",
     "svc/mes/src/modules/aps_scheduling.rs::execute_aps_schedule": "POST /aps/schedule",
@@ -66,9 +66,6 @@
     "svc/mes/src/modules/quality_management/standard.rs::create_standard": "POST /quality/standards",
     "svc/mes/src/modules/quality_management/standard.rs::update_standard": "PUT /quality/standards/{id}",
     "svc/mes/src/modules/settings.rs::update_settings": "PUT /settings/{category}",
-    "svc/mes/src/modules/team.rs::add_team_member": "POST /teams/{id}/members",
-    "svc/mes/src/modules/team.rs::create_team": "POST /teams",
-    "svc/mes/src/modules/team.rs::update_team": "PUT /teams/{id}",
     "svc/mes/src/modules/work_station.rs::create_work_station": "POST /workstations",
     "svc/mes/src/modules/work_station.rs::update_work_station": "PUT /workstations/{id}"
   }
