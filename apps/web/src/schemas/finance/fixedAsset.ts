@@ -278,6 +278,24 @@ export const fixedAssetSchema: EntitySchema = {
             type: 'success',
             message: i18n.t('asset.fixed_asset.depreciate_success'),
           });
+          // 后端按资产返回 skipped/errors：批量折旧的部分失败必须显式提示
+          const skipped = res.data?.skipped_count ?? 0;
+          const failed = res.data?.errors ?? [];
+          if (skipped > 0) {
+            useNotificationStore.getState().addNotification({
+              type: 'warning',
+              message: i18n.t('asset:depreciation.notify_skipped_message', { count: skipped }),
+            });
+          }
+          if (failed.length > 0) {
+            useNotificationStore.getState().addNotification({
+              type: 'warning',
+              message: i18n.t('asset:depreciation.notify_partial_message', {
+                count: failed.length,
+                detail: failed.slice(0, 5).join('; '),
+              }),
+            });
+          }
           queryClient.invalidateQueries({
             queryKey: ['finance_fixed_asset'],
             exact: false,

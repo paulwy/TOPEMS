@@ -838,6 +838,7 @@ async fn uninstall_plugin_inner(
 /// Uninstall plugin for tenant (with three-tier strategy)
 #[utoipa::path(
     post,
+    request_body = UninstallRequest,
     security(("BearerAuth" = ["plugin-registry:plugin:write"])),
     path = "/api/plugin/tenant/{tenant_id}/plugins/{plugin_code}/uninstall",
     params(
@@ -863,6 +864,7 @@ pub async fn uninstall_plugin(
 /// Uninstall plugin for current user's tenant (with three-tier strategy)
 #[utoipa::path(
     post,
+    request_body = UninstallRequest,
     security(("BearerAuth" = ["plugin-registry:plugin:write"])),
     path = "/api/plugin/tenant/my/plugins/{plugin_code}/uninstall",
     params(
@@ -1314,6 +1316,7 @@ pub async fn get_available_plugins(
 /// Upload a new plugin (developer submission)
 #[utoipa::path(
     post,
+    request_body = UploadPluginRequest,
     security(("BearerAuth" = ["plugin-registry:plugin:write"])),
     path = "/api/plugin/dev/plugins",
     responses(
@@ -1427,6 +1430,7 @@ pub async fn upload_plugin(
 /// Upload a new plugin version
 #[utoipa::path(
     post,
+    request_body = UploadVersionRequest,
     security(("BearerAuth" = ["plugin-registry:plugin:write"])),
     path = "/api/plugin/dev/plugins/{plugin_code}/versions",
     params(
@@ -1898,6 +1902,7 @@ pub async fn unpublish_plugin(
 /// Update plugin (developer edit)
 #[utoipa::path(
     put,
+    request_body = UpdatePluginRequest,
     security(("BearerAuth" = ["plugin-registry:plugin:write"])),
     path = "/api/plugin/dev/plugins/{code}",
     params(

@@ -210,9 +210,9 @@ pub async fn check_permission<T>(
         .map_err(|e| e.0)
 }
 
-/// 子域权限码校验（`mes:<子域>:<动作>`，如 `mes:analytics:read`、`mes:capacity:read`）。
+/// 子域权限码校验（`mes:<子域>:<动作>`，如 `mes:capacity:read`、`mes:analytics:read`）。
 ///
-/// `SharedModulePermission` 只能产出 `mes:<action>`，表达不了子域码；而 analytics / capacity
+/// `SharedModulePermission` 只能产出 `mes:<action>`，表达不了子域码；而 capacity / analytics
 /// 这几条码在库里已注册、被 `mes_manager` 等角色实际授过，前端 gate 也判它们（
 /// `apps/web/src/module-configs/mes/config.ts`）。若在服务端改判 `mes:read`，这类角色会变成
 /// 「页面可见、接口 403」，所以这里按字符串校验 claims：超管、`all`/`*`、`mes:admin`
@@ -522,8 +522,6 @@ mod tests {
             MesPermission::AnomalyWrite,
             MesPermission::All,
         ];
-        // 34 = 原 32 + AnomalyRead / AnomalyWrite（#2502）；AnalyticsRead 已移除——
-        // 分析端点改用子域码 `mes:analytics:read`（见 check_subdomain_permission）。
         assert_eq!(all.len(), 34, "应该有34个权限变体");
         for p in &all {
             assert_eq!(p.to_shared().module, ModuleCode::Mes);

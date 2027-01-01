@@ -54,6 +54,26 @@ const DepreciationPage: React.FC = () => {
             count: result.data.depreciated_count,
           }),
         });
+        // 后端把「本期已计提跳过」与「逐条失败」分开返回：不展示就等于静默失败
+        const skipped = result.data.skipped_count ?? 0;
+        if (skipped > 0) {
+          addNotification({
+            type: 'warning',
+            title: t('asset.depreciation_page.hint'),
+            message: t('asset:depreciation.notify_skipped_message', { count: skipped }),
+          });
+        }
+        const errors = result.data.errors ?? [];
+        if (errors.length > 0) {
+          addNotification({
+            type: 'warning',
+            title: t('asset.depreciation_page.fail_1'),
+            message: t('asset:depreciation.notify_partial_message', {
+              count: errors.length,
+              detail: errors.slice(0, 5).join('; '),
+            }),
+          });
+        }
         queryClient.invalidateQueries({
           queryKey: QUERY_KEYS.AD_HOC.FIXED_ASSETS_BASE,
           exact: false,
@@ -88,8 +108,10 @@ const DepreciationPage: React.FC = () => {
       });
       return;
     }
+    // 后端期间口径是 YYYY-MM（varchar + 期间幂等键）；浏览器回落到 date 时会带日，此处统一截断
+    const period = depreciatePeriod.slice(0, 7);
     await depreciateMutation.mutateAsync({
-      period: depreciatePeriod,
+      period,
       asset_ids: selectedIds.length > 0 ? selectedIds : undefined,
     });
   };
@@ -158,8 +180,9 @@ const DepreciationPage: React.FC = () => {
     [handleSingleDepreciate, t]
   );
 
-  const statsContent = (rows: FixedAsset[], _total: number) => {
-    const currentTotal = rows.length || statsData.total;
+  const statsContent = (rows: FixedAsset[], total: number) => {
+    // 「资产总数」用后端 total（分页总数），否则只统计当前页
+    const currentTotal = total || rows.length || statsData.total;
     const currentValue =
       rows.length > 0
         ? rows.reduce((sum, a) => sum + (a.original_value || 0), 0)
@@ -337,7 +360,7 @@ const DepreciationPage: React.FC = () => {
             </InputLabel>
             <TextField
               id='depreciate_period'
-              type='date'
+              type='month'
               required
               size='small'
               fullWidth

@@ -74,8 +74,12 @@ describe('V139 ERP - fixedAssetApi', () => {
   });
 
   it('should depreciate assets', async () => {
-    const data = { asset_ids: ['FA-001'], depreciation_date: '2026-08-16' };
-    mockClient.post.mockResolvedValue({ success: true, data: { count: 1 } });
+    // 后端只接受 period(YYYY-MM)；depreciation_date 从未被接收
+    const data = { asset_ids: ['FA-001'], period: '2026-08' };
+    mockClient.post.mockResolvedValue({
+      success: true,
+      data: { depreciated_count: 1, errors: [], period: '2026-08' },
+    });
     await fixedAssetApi.depreciate(data);
     expect(mockClient.post).toHaveBeenCalledWith('/fixed-assets/depreciate', data);
   });

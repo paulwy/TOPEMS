@@ -12,10 +12,12 @@ export interface FixedAsset {
   original_value: number;
   accumulated_depreciation: number;
   net_value?: number;
+  salvage_value?: number;
+  expected_life?: number;
+  monthly_depreciation?: number;
   depreciation_method: string;
   useful_life_months: number;
   depreciation_period?: string;
-  monthly_depreciation?: number;
   department_id?: string;
   department_name?: string;
   location?: string;
@@ -29,15 +31,19 @@ interface FixedAssetListResponse {
   total: number;
 }
 
+/** 创建请求：对齐后端 `CreateFixedAssetRequest`。asset_type/asset_category 均可省，
+ * 后端按 asset_category → general 回落；purchase_date 必填（表列 NOT NULL）。 */
 interface CreateFixedAssetRequest {
   asset_code: string;
   asset_name: string;
-  asset_type: string;
-  asset_category: string;
+  asset_type?: string;
+  asset_category?: string;
   purchase_date?: string;
   original_value: number;
-  depreciation_method: string;
-  useful_life_months: number;
+  salvage_value?: number;
+  depreciation_method?: string;
+  useful_life_months?: number;
+  expected_life?: number;
   department_id?: string;
   department_name?: string;
   location?: string;
@@ -50,6 +56,8 @@ interface UpdateFixedAssetRequest {
   purchase_date?: string;
   original_value?: number;
   accumulated_depreciation?: number;
+  salvage_value?: number;
+  expected_life?: number;
   depreciation_method?: string;
   useful_life_months?: number;
   department_id?: string;
@@ -58,10 +66,21 @@ interface UpdateFixedAssetRequest {
   status?: string;
 }
 
+/** 折旧请求：后端 `DepreciateRequest` 只接受 period(YYYY-MM) 与 asset_ids。
+ * `depreciation_date` 后端从未接收，传了会被静默丢弃，故移除。 */
 interface DepreciateAssetsRequest {
   asset_ids?: string[];
-  depreciation_date?: string;
-  period?: string;
+  period: string;
+}
+
+/** 折旧结果：与 `svc/erp/src/modules/fixed_asset.rs::depreciate_assets` 返回体一致。
+ * 不 export：`@/api/erp` 的 barrel 已由 `./types` 导出同名类型，重复导出会让该名在 barrel 中不可用。 */
+interface DepreciationResult {
+  depreciated_count: number;
+  skipped_count?: number;
+  skipped_fully_depreciated?: number;
+  errors: string[];
+  period: string;
 }
 
 const resolvePageSize = (params?: PaginationParams): string | undefined => {
@@ -119,12 +138,7 @@ export const fixedAssetApi = {
     return this.remove(id);
   },
 
-  async depreciate(
-    data: DepreciateAssetsRequest
-  ): Promise<ApiResponse<{ count: number; depreciated_count?: number }>> {
-    return apiClient.erp.post<{ count: number; depreciated_count?: number }>(
-      '/fixed-assets/depreciate',
-      data
-    );
+  async depreciate(data: DepreciateAssetsRequest): Promise<ApiResponse<DepreciationResult>> {
+    return apiClient.erp.post<DepreciationResult>('/fixed-assets/depreciate', data);
   },
 };
