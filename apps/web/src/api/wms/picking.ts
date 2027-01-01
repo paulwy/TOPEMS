@@ -1,213 +1,236 @@
 /**
- * WMS · 高级拣货 (Advanced Picking) API 绑定
+ * WMS · 拣货 API 绑定
  *
- * 【2026-09-10 拍板改指】原设计后端 svc/wms/src/modules/picking.rs 未实现，
- * 实际复用已在役的 wave_pick.rs（波次拣货）。有对应路由的 8 个方法已改指 /wave-picks/*；
- * 无对应路由的 9 个方法（lists/strategies/statistics/行级 pick/short-pick）保留预埋，
- * 待真实消费场景出现时再补后端模块。
+ * 后端实现分两处：
+ *   - `svc/wms/src/modules/picking.rs`：只读聚合视图，4 个接口
+ *       GET /picking/lists            拣货单列表（同一张 wave_picks 表）
+ *       GET /picking/lists/{id}       拣货单详情（信封 {pick, items}）
+ *       GET /picking/statistics       拣货统计（period / warehouse_id 可选）
+ *       GET /picking/strategies       内置策略清单（不可编辑）
+ *   - `svc/wms/src/modules/wave_pick.rs`：写路径，全部落在 /wave-picks/*
+ *       POST /wave-picks、/{id}/start、/{id}/complete、/{id}/cancel、/{id}/assign
+ *       GET  /wave-picks/{id}/items（信封 {items, total}）
+ *       POST /picking/tasks/{task_id}/lines/{line_id}/pick、.../short-pick
  *
- * 已改指路由（wave_pick.rs）:
- *   GET    /wave-picks              (原 /picking/tasks)
- *   POST   /wave-picks              (原 /picking/tasks)
- *   GET    /wave-picks/{id}         (原 /picking/tasks/{id})
- *   POST   /wave-picks/{id}/start   (原 /picking/tasks/{id}/start)
- *   POST   /wave-picks/{id}/complete(原 /picking/tasks/{id}/complete)
- *   POST   /wave-picks/{id}/cancel  (原 /picking/tasks/{id}/cancel)
- *   POST   /wave-picks/{id}/assign  (原 /picking/tasks/{id}/assign)
- *   GET    /wave-picks/{id}/items   (原 /picking/tasks/{id}/lines)
- *
- * 预埋路由（后端未实现，页面零消费）:
- *   POST   /picking/tasks/{id}/lines/{line_id}/pick
- *   POST   /picking/tasks/{id}/lines/{line_id}/short-pick
- *   GET    /picking/lists
- *   POST   /picking/lists
- *   GET    /picking/lists/{id}
- *   POST   /picking/strategies
- *   GET    /picking/strategies
- *   GET    /picking/statistics
+ * 2026-12-28 契约对齐（此前多处类型与后端不符，调用会静默失效或 400）：
+ * - 状态枚举原写 `draft / confirmed / in_progress`，后端不认识 → 列表直接 400；
+ *   真实值是 `created / assigned / picking / completed / cancelled`（旧 `pending` 只读兼容）。
+ * - `pickLine` 原发 `picked_quantity`，后端入参字段是 `quantity`，被 serde 静默丢弃后
+ *   `COALESCE($3, planned_quantity)` 按计划量全量拣货——用户少拣的输入被忽略。
+ * - `listTaskLines` 原声明返回数组，后端返回 `{items, total}` 信封；`getList`/`getStatistics`
+ *   的字段名与后端也不是一套（task_no vs wave_pick_number 等）。
  */
 
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
 
-export type PickingTaskStatus = 'pending' | 'assigned' | 'in_progress' | 'completed' | 'cancelled';
-export type PickingStrategy = 'order' | 'zone' | 'batch' | 'wave' | 'manual';
-export type ShortPickReason = 'insufficient_stock' | 'damaged' | 'expired' | 'not_found';
+/** 库内状态：`created → assigned → picking → completed`，`created/assigned/picking → cancelled` */
+export type WavePickStatus = 'created' | 'assigned' | 'picking' | 'completed' | 'cancelled';
 
-export interface PickingTask {
+/** 查询过滤可用旧初始态 `pending`（读侧映射为 created），写入不再产生该值 */
+export type WavePickStatusFilter = WavePickStatus | 'pending';
+
+/** 明细状态：`pending → picked | short_picked` */
+export type WavePickItemStatus = 'pending' | 'picked' | 'short_picked';
+
+export type StatisticsPeriod = 'day' | 'week' | 'month';
+
+export interface WavePick {
   id: string;
-  tenant_id: string;
-  task_no: string;
+  wave_pick_number: string;
+  wave_pick_type: string;
   warehouse_id: string;
   warehouse_name?: string;
-  strategy: PickingStrategy;
-  status: PickingTaskStatus;
-  priority: 'low' | 'normal' | 'high' | 'urgent';
+  status: WavePickStatus;
+  priority?: string;
   assigned_to?: string;
   assigned_user_name?: string;
   batch_id?: string;
   start_time?: string;
+  /** 实际完成时间，只在 complete 时写入，不是计划完成时间 */
   end_time?: string;
-  total_lines: number;
-  picked_lines: number;
+  /** 按明细实时聚合（后端读路径算，不依赖只在完成时回写的列） */
+  total_items: number;
+  picked_items: number;
   total_quantity: number;
   picked_quantity: number;
-  short_picked_quantity: number;
-  expected_duration?: number;
-  zone?: string;
-  remark?: string;
+  remarks?: string;
   created_at: string;
   updated_at: string;
 }
 
-export interface PickingTaskLine {
+export interface WavePickItem {
+  id: string;
+  wave_pick_id: string;
+  outbound_order_id?: string;
+  outbound_order_number?: string;
+  material_code: string;
+  material_name: string;
+  location_id?: string;
+  location_code?: string;
+  planned_quantity: number;
+  picked_quantity: number;
+  status: WavePickItemStatus;
+  remarks?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PaginatedWavePicks {
+  items: WavePick[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+export interface WavePickDetail {
+  pick: WavePick;
+  items: WavePickItem[];
+}
+
+export interface WavePickItemList {
+  items: WavePickItem[];
+  total: number;
+}
+
+export interface CreateWavePickRequest {
+  wave_pick_number: string;
+  wave_pick_type: string;
+  warehouse_id: string;
+  priority?: string;
+  batch_id?: string;
+  remarks?: string;
+}
+
+export interface AssignWavePickRequest {
+  assigned_to: string;
+}
+
+/**
+ * 行级拣货入参。`quantity` 缺省按计划数量拣满，超出 `(0, planned_quantity]` 会被后端拒。
+ * 与后端 `PickLineRequest` 同名同义，缺量拣货用同一结构（`quantity` 必须小于计划量）。
+ */
+export interface PickLineRequest {
+  quantity?: number;
+  remarks?: string;
+}
+
+export interface PickLineResult {
   id: string;
   task_id: string;
   outbound_order_id?: string;
   outbound_order_no?: string;
-  material_id?: string;
   material_code: string;
   material_name: string;
-  location_id: string;
-  location_name: string;
-  batch_no?: string;
-  serial_no?: string;
+  location_id?: string;
+  location_name?: string;
   required_quantity: number;
   picked_quantity: number;
   short_picked_quantity: number;
-  status: 'pending' | 'picked' | 'short_picked' | 'skipped';
-  pick_sequence: number;
+  status: WavePickItemStatus;
   remark?: string;
-  picked_at?: string;
-  picked_by?: string;
-}
-
-export interface PickingList {
-  id: string;
-  tenant_id: string;
-  list_no: string;
-  warehouse_id: string;
-  strategy: PickingStrategy;
-  task_ids: string[];
-  total_tasks: number;
-  total_lines: number;
-  status: 'draft' | 'confirmed' | 'in_progress' | 'completed';
-  created_at: string;
-}
-
-export interface PickingStrategyConfig {
-  id: string;
-  tenant_id: string;
-  name: string;
-  strategy: PickingStrategy;
-  warehouse_id: string;
-  params: Record<string, unknown>;
-  is_default: boolean;
-  is_active: boolean;
-  created_at: string;
+  pick_sequence: number;
+  picked_at: string;
 }
 
 export interface PickingStatistics {
-  period: string;
-  total_tasks: number;
-  completed_tasks: number;
-  in_progress_tasks: number;
-  total_lines: number;
-  picked_lines: number;
-  short_picked_lines: number;
-  avg_pick_time_per_line: number;
-  avg_task_completion_time: number;
-  short_pick_rate: number;
-  by_strategy: Array<{ strategy: PickingStrategy; tasks: number; lines: number }>;
-  by_warehouse: Array<{ warehouse_id: string; warehouse_name: string; tasks: number }>;
-}
-
-export interface CreatePickingTaskRequest {
-  warehouse_id: string;
-  outbound_order_ids: string[];
-  strategy?: PickingStrategy;
-  priority?: 'low' | 'normal' | 'high' | 'urgent';
-  zone?: string;
-  assign_to?: string;
-  remark?: string;
-}
-
-export interface AssignPickingTaskRequest {
-  assignee_id: string;
-}
-
-export interface PickLineRequest {
+  /** 实际生效的统计口径 */
+  period: 'all' | StatisticsPeriod;
+  /** 实际生效的仓库过滤，undefined 表示全仓 */
+  warehouse_id?: string;
+  total_lists: number;
+  pending: number;
+  in_progress: number;
+  completed: number;
+  overdue: number;
+  total_items: number;
+  picked_items: number;
+  /** 缺量拣货行数，含在 picked_items 内 */
+  short_picked_items: number;
+  total_quantity: number;
   picked_quantity: number;
-  location_id?: string;
-  serial_no?: string;
-  remark?: string;
+  /** 数量口径完成率（picked_quantity / total_quantity），缺量行不会被算成已完成 */
+  completion_rate: number;
+  overdue_threshold_hours: number;
 }
 
-export interface ShortPickLineRequest {
-  reason: ShortPickReason;
-  short_picked_quantity?: number;
-  remark?: string;
-}
-
-export interface CreatePickingListRequest {
-  warehouse_id: string;
-  strategy: PickingStrategy;
-  outbound_order_ids: string[];
-  name?: string;
-}
-
-export interface CreatePickingStrategyRequest {
+/** 内置拣货策略：没有数据表，`editable` 恒为 false，不要当配置开关用 */
+export interface PickingStrategy {
+  code: string;
   name: string;
-  strategy: PickingStrategy;
-  warehouse_id: string;
-  params?: Record<string, unknown>;
-  is_default?: boolean;
+  description: string;
+  enabled: boolean;
+  editable: boolean;
+}
+
+export interface WavePickQueryParams {
+  page?: number;
+  page_size?: number;
+  search?: string;
+  status?: WavePickStatusFilter;
+  warehouse_id?: string;
+  assigned_to?: string;
+}
+
+export interface PickingStatisticsParams {
+  period?: StatisticsPeriod;
+  warehouse_id?: string;
 }
 
 export const pickingApi = {
-  listTasks: async (params?: {
-    status?: PickingTaskStatus;
-    strategy?: PickingStrategy;
-    warehouse_id?: string;
-    assigned_to?: string;
-    priority?: string;
-    page?: number;
-    page_size?: number;
-  }): Promise<ApiResponse<{ items: PickingTask[]; total: number }>> => {
+  // ===== picking.rs：只读聚合视图 =====
+  listPicks: async (params?: WavePickQueryParams): Promise<ApiResponse<PaginatedWavePicks>> => {
+    return apiClient.wms.get('/picking/lists', { params });
+  },
+
+  getPick: async (id: string): Promise<ApiResponse<WavePickDetail>> => {
+    return apiClient.wms.get(`/picking/lists/${id}`);
+  },
+
+  getStatistics: async (
+    params?: PickingStatisticsParams
+  ): Promise<ApiResponse<PickingStatistics>> => {
+    return apiClient.wms.get('/picking/statistics', { params });
+  },
+
+  listStrategies: async (): Promise<ApiResponse<PickingStrategy[]>> => {
+    return apiClient.wms.get('/picking/strategies');
+  },
+
+  // ===== wave_pick.rs：写路径与明细 =====
+  listWavePicks: async (params?: WavePickQueryParams): Promise<ApiResponse<PaginatedWavePicks>> => {
     return apiClient.wms.get('/wave-picks', { params });
   },
 
-  getTask: async (id: string): Promise<ApiResponse<PickingTask>> => {
+  getWavePick: async (id: string): Promise<ApiResponse<WavePick>> => {
     return apiClient.wms.get(`/wave-picks/${id}`);
   },
 
-  createTask: async (data: CreatePickingTaskRequest): Promise<ApiResponse<PickingTask>> => {
+  createWavePick: async (data: CreateWavePickRequest): Promise<ApiResponse<WavePick>> => {
     return apiClient.wms.post('/wave-picks', data);
   },
 
-  startTask: async (id: string): Promise<ApiResponse<PickingTask>> => {
-    return apiClient.wms.post(`/wave-picks/${id}/start`);
-  },
-
-  completeTask: async (
+  assignWavePick: async (
     id: string,
-    data?: { remark?: string }
-  ): Promise<ApiResponse<PickingTask>> => {
-    return apiClient.wms.post(`/wave-picks/${id}/complete`, data || {});
-  },
-
-  cancelTask: async (id: string, reason?: string): Promise<ApiResponse<PickingTask>> => {
-    return apiClient.wms.post(`/wave-picks/${id}/cancel`, { reason });
-  },
-
-  assignTask: async (
-    id: string,
-    data: AssignPickingTaskRequest
-  ): Promise<ApiResponse<PickingTask>> => {
+    data: AssignWavePickRequest
+  ): Promise<ApiResponse<WavePick>> => {
     return apiClient.wms.post(`/wave-picks/${id}/assign`, data);
   },
 
-  listTaskLines: async (taskId: string): Promise<ApiResponse<PickingTaskLine[]>> => {
+  startWavePick: async (id: string): Promise<ApiResponse<WavePick>> => {
+    return apiClient.wms.post(`/wave-picks/${id}/start`);
+  },
+
+  completeWavePick: async (id: string): Promise<ApiResponse<WavePick>> => {
+    return apiClient.wms.post(`/wave-picks/${id}/complete`);
+  },
+
+  cancelWavePick: async (id: string): Promise<ApiResponse<WavePick>> => {
+    return apiClient.wms.post(`/wave-picks/${id}/cancel`);
+  },
+
+  listWavePickItems: async (taskId: string): Promise<ApiResponse<WavePickItemList>> => {
     return apiClient.wms.get(`/wave-picks/${taskId}/items`);
   },
 
@@ -215,52 +238,16 @@ export const pickingApi = {
     taskId: string,
     lineId: string,
     data: PickLineRequest
-  ): Promise<ApiResponse<PickingTaskLine>> => {
+  ): Promise<ApiResponse<PickLineResult>> => {
     return apiClient.wms.post(`/picking/tasks/${taskId}/lines/${lineId}/pick`, data);
   },
 
   shortPickLine: async (
     taskId: string,
     lineId: string,
-    data: ShortPickLineRequest
-  ): Promise<ApiResponse<PickingTaskLine>> => {
+    data: PickLineRequest
+  ): Promise<ApiResponse<PickLineResult>> => {
     return apiClient.wms.post(`/picking/tasks/${taskId}/lines/${lineId}/short-pick`, data);
-  },
-
-  listLists: async (params?: {
-    warehouse_id?: string;
-    status?: 'draft' | 'confirmed' | 'in_progress' | 'completed';
-    page?: number;
-    page_size?: number;
-  }): Promise<ApiResponse<{ items: PickingList[]; total: number }>> => {
-    return apiClient.wms.get('/picking/lists', { params });
-  },
-
-  createList: async (data: CreatePickingListRequest): Promise<ApiResponse<PickingList>> => {
-    // 后端 /picking/lists 仅注册 GET（list），无 POST 写路由；对齐为 GET 并将 body 迁为 query 参数（写语义待后端补路由）。
-    return apiClient.wms.get('/picking/lists', { params: data });
-  },
-
-  getList: async (id: string): Promise<ApiResponse<PickingList>> => {
-    return apiClient.wms.get(`/picking/lists/${id}`);
-  },
-
-  createStrategy: async (
-    data: CreatePickingStrategyRequest
-  ): Promise<ApiResponse<PickingStrategyConfig>> => {
-    // 后端 /picking/strategies 仅注册 GET（list），无 POST 写路由；对齐为 GET 并将 body 迁为 query 参数（写语义待后端补路由）。
-    return apiClient.wms.get('/picking/strategies', { params: data });
-  },
-
-  listStrategies: async (warehouseId?: string): Promise<ApiResponse<PickingStrategyConfig[]>> => {
-    return apiClient.wms.get('/picking/strategies', { params: { warehouse_id: warehouseId } });
-  },
-
-  getStatistics: async (params?: {
-    period?: 'day' | 'week' | 'month';
-    warehouse_id?: string;
-  }): Promise<ApiResponse<PickingStatistics>> => {
-    return apiClient.wms.get('/picking/statistics', { params });
   },
 };
 

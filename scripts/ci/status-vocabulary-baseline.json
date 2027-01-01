@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T19:37:00.584Z",
+  "generated_at": "2027-01-01T21:44:00.546Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -4265,7 +4265,7 @@
     },
     "web-shared": {
       "value_count": 65,
-      "occurrences": 394,
+      "occurrences": 392,
       "values": [
         {
           "value": "online",
@@ -4279,7 +4279,7 @@
         },
         {
           "value": "pending",
-          "count": 57,
+          "count": 56,
           "covered": false,
           "samples": [
             "apps/web/src/__tests__/setup-mocks.ts:369",
@@ -4309,7 +4309,7 @@
         },
         {
           "value": "draft",
-          "count": 23,
+          "count": 22,
           "covered": false,
           "samples": [
             "apps/web/src/api/ai/businessIntelligence.ts:91",
@@ -11348,7 +11348,7 @@
       "values": [
         {
           "value": "pending",
-          "count": 42,
+          "count": 39,
           "covered": true,
           "samples": [
             "apps/web/src/components/wms/ReplenishmentPage.tsx:125",
@@ -11464,6 +11464,16 @@
             "svc/wms/src/modules/batch_status.rs:104",
             "svc/wms/src/modules/inbound_item_quality_status.rs:31",
             "svc/wms/src/modules/inventory_quality_status.rs:23"
+          ]
+        },
+        {
+          "value": "short_picked",
+          "count": 5,
+          "covered": false,
+          "samples": [
+            "svc/wms/src/modules/picking.rs:169",
+            "svc/wms/src/modules/picking.rs:294",
+            "svc/wms/src/modules/picking.rs:440"
           ]
         },
         {
@@ -11627,15 +11637,6 @@
           "samples": [
             "svc/wms/src/modules/smart_replenishment/status.rs:56",
             "svc/wms/src/modules/smart_replenishment/suggestions.rs:769"
-          ]
-        },
-        {
-          "value": "short_picked",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "svc/wms/src/modules/wave_pick.rs:1652",
-            "svc/wms/src/modules/wave_pick_status.rs:101"
           ]
         },
         {

@@ -124,20 +124,23 @@ export type {
 } from './labor';
 
 export type {
-  PickingTask,
-  PickingTaskLine,
-  PickingList,
-  PickingStrategyConfig,
-  PickingStatistics,
-  PickingTaskStatus,
-  PickingStrategy,
-  ShortPickReason,
-  CreatePickingTaskRequest,
-  AssignPickingTaskRequest,
+  WavePick,
+  WavePickItem,
+  WavePickStatus,
+  WavePickStatusFilter,
+  WavePickItemStatus,
+  PaginatedWavePicks,
+  WavePickDetail,
+  WavePickItemList,
+  WavePickQueryParams,
+  CreateWavePickRequest,
+  AssignWavePickRequest,
   PickLineRequest,
-  ShortPickLineRequest,
-  CreatePickingListRequest,
-  CreatePickingStrategyRequest,
+  PickLineResult,
+  PickingStatistics,
+  PickingStatisticsParams,
+  StatisticsPeriod,
+  PickingStrategy,
 } from './picking';
 
 export type {
