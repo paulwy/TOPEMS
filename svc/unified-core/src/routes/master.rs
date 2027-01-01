@@ -1,7 +1,7 @@
 use axum::routing::{delete, get, post, put};
 use axum::Router;
 
-use crate::middleware::permission::require_permission;
+use crate::middleware::permission::{require_any_permission, require_permission};
 use crate::modules;
 use crate::AppState;
 
@@ -162,10 +162,34 @@ pub fn master_routes(state: &AppState) -> Router<AppState> {
             "/tenant/context",
             get(modules::tenant::handlers::get_current_tenant_context),
         )
-        .route("/tenant/my", get(modules::tenant::handlers::get_my_tenants))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             require_permission("iam:tenant:read"),
+        ));
+
+    // 普通账号的自助面：读自己的成员关系、切自己的默认租户。
+    //
+    // 这两个端点原先分别挂在平台码 `iam:tenant:read` / `admin:iam:tenant:write` 上，而
+    // `database/migrations/20261210150000_platform_code_prefixes.sql` 的
+    // `fn_platform_code_excluded` 把 `iam:*` 整体排除出 `tenant_admin` 默认码集（例外只有
+    // `tenant:iam:*`），于是普通账号与租户管理员调这两条一律 403，前端 TenantSwitcher 把 403
+    // 吃成「没有可切换租户」，切换器永不渲染 —— 本 PR 的目标用户根本用不上。
+    // 这里改成「平台码或租户域码任一即可」，越权由 handler 收口：
+    // `get_my_tenants` 的 SQL 带 `tu.user_id = $1 AND tu.status='active'`，
+    // `switch_tenant` 也校验目标租户的 active 成员关系。
+    let tenant_self = Router::new()
+        .route("/tenant/my", get(modules::tenant::handlers::get_my_tenants))
+        .route(
+            "/tenant/switch",
+            post(modules::tenant::handlers::switch_tenant),
+        )
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            require_any_permission(&[
+                "iam:tenant:read",
+                "tenant:iam:user:read",
+                "tenant:iam:user:write",
+            ]),
         ));
 
     let tenant_write = Router::new()
@@ -357,10 +381,7 @@ pub fn master_routes(state: &AppState) -> Router<AppState> {
             "/tenant/{id}/users/{user_id}/role",
             put(modules::tenant::handlers::update_member_role),
         )
-        .route(
-            "/tenant/switch",
-            post(modules::tenant::handlers::switch_tenant),
-        )
+        // /tenant/switch 已移到上面的 tenant_self 组（普通账号也要能切自己的租户）
         // 一体化租户开通：租户 + 默认管理员 + 部门设置单事务写入
         .route(
             "/tenant/onboard",
@@ -600,6 +621,7 @@ pub fn master_routes(state: &AppState) -> Router<AppState> {
 
     tenant_read
         .merge(tenant_write)
+        .merge(tenant_self)
         // V68.1 A2.3: dict 路由合并到 svc/master-data
         // .merge(dict_read)
         // .merge(dict_write)

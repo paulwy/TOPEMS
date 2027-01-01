@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T09:51:16.358Z",
+  "generated_at": "2027-01-01T12:06:32.032Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -11118,11 +11118,11 @@
     },
     "unified-core": {
       "value_count": 25,
-      "occurrences": 184,
+      "occurrences": 185,
       "values": [
         {
           "value": "active",
-          "count": 41,
+          "count": 42,
           "covered": false,
           "samples": [
             "svc/unified-core/src/middleware/versioning.rs:831",
