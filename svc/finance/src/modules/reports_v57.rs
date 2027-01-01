@@ -31,6 +31,7 @@ use topems_shared_auth::get_tenant_id_from_claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::error::TopemsError;
 use topems_shared_core::response::ApiResponse;
+use utoipa::ToSchema;
 
 // ==================== 业务错误标记 ====================
 //
@@ -500,7 +501,7 @@ pub struct Insight {
 
 pub struct AutomatedReportEngine;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateTemplateRequest {
     pub name: String,
     pub report_type: Option<String>,
@@ -509,7 +510,7 @@ pub struct CreateTemplateRequest {
     pub schedule: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct GenerateReportRequest {
     pub template_id: Option<Uuid>,
     pub report_type: Option<String>,
@@ -518,7 +519,7 @@ pub struct GenerateReportRequest {
     pub format: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ScheduleReportRequest {
     pub template_id: Uuid,
     pub schedule: String,
@@ -815,14 +816,14 @@ pub(crate) struct LedgerBucket {
     pub net: f64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct AnalyzeRequest {
     pub dimensions: Vec<String>,
     pub measures: Vec<String>,
     pub filters: Option<serde_json::Value>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct PivotRequest {
     pub result_id: Option<Uuid>,
     pub row_dimension: String,
@@ -830,27 +831,27 @@ pub struct PivotRequest {
     pub measure: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct DrillDownRequest {
     pub result_id: Uuid,
     pub dimension: String,
     pub value: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct RollUpRequest {
     pub result_id: Uuid,
     pub dimension: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct SliceRequest {
     pub result_id: Uuid,
     pub dimension: String,
     pub value: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct DiceRequest {
     pub result_id: Uuid,
     pub filters: serde_json::Value,
@@ -1549,7 +1550,7 @@ impl MetricSeries {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct GenerateForecastRequest {
     pub target_metric: String,
     pub model_type: Option<String>,
@@ -1557,13 +1558,13 @@ pub struct GenerateForecastRequest {
     pub features: Option<Vec<String>>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct DetectAnomaliesRequest {
     pub metric: String,
     pub threshold: Option<f64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct TrainModelRequest {
     pub target_metric: String,
     pub model_type: Option<String>,
@@ -2181,6 +2182,7 @@ pub struct ReportListQueryParams {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:report:create"])),
+    request_body = CreateTemplateRequest,
     path = "/api/finance/finance-v57/report/template",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/report/template"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
@@ -2236,6 +2238,7 @@ pub async fn get_templates_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:report:create"])),
+    request_body = GenerateReportRequest,
     path = "/api/finance/finance-v57/report/generate",
     tag = "Auto-Backfill",
     responses(
@@ -2412,6 +2415,7 @@ pub async fn delete_report_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:report:create"])),
+    request_body = ScheduleReportRequest,
     path = "/api/finance/finance-v57/report/schedule",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/report/schedule"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
@@ -2444,6 +2448,7 @@ pub struct AnalysisHistoryQueryParams {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:report:create"])),
+    request_body = AnalyzeRequest,
     path = "/api/finance/finance-v57/analysis",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/analysis"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
@@ -2469,6 +2474,7 @@ pub async fn analyze_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:report:create"])),
+    request_body = PivotRequest,
     path = "/api/finance/finance-v57/analysis/pivot",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/analysis/pivot"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
@@ -2494,6 +2500,7 @@ pub async fn pivot_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:report:create"])),
+    request_body = DrillDownRequest,
     path = "/api/finance/finance-v57/analysis/drill-down",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/analysis/drill-down"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
@@ -2519,6 +2526,7 @@ pub async fn drill_down_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:report:create"])),
+    request_body = RollUpRequest,
     path = "/api/finance/finance-v57/analysis/roll-up",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/analysis/roll-up"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
@@ -2544,6 +2552,7 @@ pub async fn roll_up_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:report:create"])),
+    request_body = SliceRequest,
     path = "/api/finance/finance-v57/analysis/slice",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/analysis/slice"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
@@ -2569,6 +2578,7 @@ pub async fn slice_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:report:create"])),
+    request_body = DiceRequest,
     path = "/api/finance/finance-v57/analysis/dice",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/analysis/dice"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
@@ -2634,6 +2644,7 @@ pub struct TrendQueryParams {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:report:create"])),
+    request_body = GenerateForecastRequest,
     path = "/api/finance/finance-v57/forecast",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/forecast"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
@@ -2659,6 +2670,7 @@ pub async fn generate_forecast_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:report:create"])),
+    request_body = DetectAnomaliesRequest,
     path = "/api/finance/finance-v57/anomaly/detect",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/anomaly/detect"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
@@ -2713,6 +2725,7 @@ pub async fn get_insights_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:report:create"])),
+    request_body = TrainModelRequest,
     path = "/api/finance/finance-v57/model/train",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/model/train"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),

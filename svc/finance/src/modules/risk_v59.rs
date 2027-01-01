@@ -38,6 +38,7 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::response::ApiResponse;
+use utoipa::ToSchema;
 
 // ==================== 枚举类型 ====================
 
@@ -296,7 +297,7 @@ pub struct StressResult {
     pub details: Option<serde_json::Value>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct ScenarioParameter {
     pub name: String,
     pub base_value: f64,
@@ -310,7 +311,7 @@ pub struct ScenarioParameter {
 
 pub struct AntiFraudEngine;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct AnalyzeTransactionRequest {
     pub transaction_id: String,
     pub amount: Option<f64>,
@@ -319,7 +320,7 @@ pub struct AnalyzeTransactionRequest {
     pub metadata: Option<serde_json::Value>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateDeviceRequest {
     pub device_id: String,
     pub fingerprint: String,
@@ -327,7 +328,7 @@ pub struct CreateDeviceRequest {
     pub ip_history: Option<serde_json::Value>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct AddRuleRequest {
     pub name: String,
     pub signal_type: String,
@@ -670,14 +671,14 @@ impl AntiFraudEngine {
 
 pub struct CreditScoringEngine;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CalculateScoreRequest {
     pub entity_id: String,
     pub features: Option<serde_json::Value>,
     pub model_id: Option<Uuid>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateModelRequest {
     pub name: String,
     pub version: Option<String>,
@@ -686,7 +687,7 @@ pub struct CreateModelRequest {
     pub accuracy: Option<f64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateModelRequest {
     pub name: Option<String>,
     pub features: Option<serde_json::Value>,
@@ -700,7 +701,7 @@ pub struct CompareModelsRequest {
     pub model_ids: Vec<Uuid>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct BulkScoreRequest {
     pub entity_ids: Vec<String>,
     pub model_id: Option<Uuid>,
@@ -996,7 +997,8 @@ impl CreditScoringEngine {
 
 pub struct StressTestEngine;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = CreateScenarioRequestRiskV59)]
 pub struct CreateScenarioRequest {
     pub name: String,
     pub scenario_type: Option<String>,
@@ -1004,14 +1006,15 @@ pub struct CreateScenarioRequest {
     pub assumptions: Option<serde_json::Value>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct RunStressTestRequest {
     pub scenario_id: Uuid,
     pub entity_id: String,
     pub parameters: Option<Vec<ScenarioParameter>>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = CompareScenariosRequestRiskV59)]
 pub struct CompareScenariosRequest {
     pub scenario_ids: Vec<Uuid>,
 }
@@ -1360,6 +1363,7 @@ impl StressTestEngine {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:risk:write"])),
+    request_body = AnalyzeTransactionRequest,
     path = "/api/finance/finance-v59/fraud/analyze",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v59/fraud/analyze"), (status = 500, description = "服务内部错误")),
@@ -1451,6 +1455,7 @@ pub async fn get_signals_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:risk:write"])),
+    request_body = CreateDeviceRequest,
     path = "/api/finance/finance-v59/fraud/device",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v59/fraud/device"), (status = 500, description = "服务内部错误")),
@@ -1546,6 +1551,7 @@ pub async fn list_blocked_devices_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:risk:write"])),
+    request_body = AddRuleRequest,
     path = "/api/finance/finance-v59/fraud/rule",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v59/fraud/rule"), (status = 500, description = "服务内部错误")),
@@ -1601,6 +1607,7 @@ pub async fn get_rules_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:risk:write"])),
+    request_body = CalculateScoreRequest,
     path = "/api/finance/finance-v59/credit/score",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v59/credit/score"), (status = 500, description = "服务内部错误")),
@@ -1682,6 +1689,7 @@ pub async fn get_scoring_models_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:risk:write"])),
+    request_body = CreateModelRequest,
     path = "/api/finance/finance-v59/credit/model",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v59/credit/model"), (status = 500, description = "服务内部错误")),
@@ -1707,6 +1715,7 @@ pub async fn create_model_handler(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:risk:write"])),
+    request_body = UpdateModelRequest,
     path = "/api/finance/finance-v59/credit/model/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1795,6 +1804,7 @@ pub async fn get_model_comparison_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:risk:write"])),
+    request_body = BulkScoreRequest,
     path = "/api/finance/finance-v59/credit/bulk",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v59/credit/bulk"), (status = 500, description = "服务内部错误")),
@@ -1822,6 +1832,7 @@ pub async fn bulk_score_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:risk:write"])),
+    request_body = CreateScenarioRequest,
     path = "/api/finance/finance-v59/stress/scenario",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v59/stress/scenario"), (status = 500, description = "服务内部错误")),
@@ -1847,6 +1858,7 @@ pub async fn create_scenario_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:risk:write"])),
+    request_body = RunStressTestRequest,
     path = "/api/finance/finance-v59/stress/run",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v59/stress/run"), (status = 500, description = "服务内部错误")),
@@ -1931,6 +1943,7 @@ pub async fn list_scenarios_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:risk:write"])),
+    request_body = CompareScenariosRequest,
     path = "/finance/finance-v59/stress/compare",
     responses(
         (status = 200, description = "成功"),

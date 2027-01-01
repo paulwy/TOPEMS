@@ -39,6 +39,7 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::response::ApiResponse;
+use utoipa::ToSchema;
 
 // ==================== 枚举类型 ====================
 
@@ -334,7 +335,7 @@ pub struct Action {
 
 pub struct CashPoolManager;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreatePoolRequest {
     pub name: String,
     pub pool_type: Option<String>,
@@ -346,20 +347,20 @@ pub struct CreatePoolRequest {
     pub initial_balance: Option<Decimal>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct AllocateFundsRequest {
     pub pool_id: Uuid,
     pub allocations: Vec<AllocationItem>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct AllocationItem {
     pub entity_id: String,
     pub amount: Decimal,
     pub percentage: Option<f64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct TransferRequest {
     pub from_pool: Uuid,
     pub to_pool: Uuid,
@@ -368,7 +369,7 @@ pub struct TransferRequest {
     pub reference: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ConsolidateRequest {
     pub pool_id: Uuid,
     pub entity_ids: Option<Vec<String>>,
@@ -727,7 +728,8 @@ impl CashPoolManager {
 
 pub struct CashFlowPredictor;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = CreateScenarioRequestTreasuryV58)]
 pub struct CreateScenarioRequest {
     pub name: String,
     pub scenario_type: Option<String>,
@@ -735,18 +737,19 @@ pub struct CreateScenarioRequest {
     pub assumptions: Option<serde_json::Value>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct RunForecastRequest {
     pub scenario_id: Uuid,
     pub entity_ids: Option<Vec<String>>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = CompareScenariosRequestTreasuryV58)]
 pub struct CompareScenariosRequest {
     pub scenario_ids: Vec<Uuid>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateAssumptionsRequest {
     pub assumptions: serde_json::Value,
 }
@@ -1160,12 +1163,12 @@ impl CashFlowPredictor {
 
 pub struct LiquidityOptimizer;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct OptimizeRequest {
     pub entity_ids: Option<Vec<String>>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ExecuteActionRequest {
     pub action_id: Option<Uuid>,
     pub entity_id: String,
@@ -1174,7 +1177,7 @@ pub struct ExecuteActionRequest {
     pub reason: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct SetTargetRequest {
     pub entity_id: String,
     pub min_balance: Decimal,
@@ -1589,6 +1592,7 @@ fn map_treasury_err<T>(e: sqlx::Error) -> ApiResponse<T> {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:treasury:write"])),
+    request_body = CreatePoolRequest,
     path = "/api/finance/finance-v58/pool",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v58/pool"), (status = 500, description = "服务内部错误")),
@@ -1671,6 +1675,7 @@ pub async fn list_pools_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:treasury:write"])),
+    request_body = AllocateFundsRequest,
     path = "/api/finance/finance-v58/pool/allocate",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v58/pool/allocate"), (status = 500, description = "服务内部错误")),
@@ -1695,6 +1700,7 @@ pub async fn allocate_funds_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:treasury:write"])),
+    request_body = TransferRequest,
     path = "/api/finance/finance-v58/pool/transfer",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v58/pool/transfer"), (status = 500, description = "服务内部错误")),
@@ -1781,6 +1787,7 @@ pub async fn get_pool_history_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:treasury:write"])),
+    request_body = ConsolidateRequest,
     path = "/api/finance/finance-v58/pool/consolidate",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v58/pool/consolidate"), (status = 500, description = "服务内部错误")),
@@ -1807,6 +1814,7 @@ pub async fn consolidate_cash_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:treasury:write"])),
+    request_body = CreateScenarioRequest,
     path = "/api/finance/finance-v58/forecast/scenario",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v58/forecast/scenario"), (status = 500, description = "服务内部错误")),
@@ -1831,6 +1839,7 @@ async fn create_scenario_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:treasury:write"])),
+    request_body = RunForecastRequest,
     path = "/api/finance/finance-v58/forecast/run",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v58/forecast/run"), (status = 500, description = "服务内部错误")),
@@ -1912,6 +1921,7 @@ async fn list_scenarios_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:write"])),
+    request_body = CompareScenariosRequest,
     path = "/finance/finance-v58/forecast/compare",
     responses(
         (status = 200, description = "成功"),
@@ -1972,6 +1982,7 @@ pub async fn get_forecast_summary_handler(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:treasury:write"])),
+    request_body = UpdateAssumptionsRequest,
     path = "/api/finance/finance-v58/forecast/{id}/assumptions",
     tag = "Auto-Backfill",
     params(
@@ -2029,6 +2040,7 @@ pub async fn get_liquidity_snapshot_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:treasury:write"])),
+    request_body = OptimizeRequest,
     path = "/api/finance/finance-v58/liquidity/optimize",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v58/liquidity/optimize"), (status = 500, description = "服务内部错误")),
@@ -2080,6 +2092,7 @@ pub async fn get_recommendations_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:treasury:write"])),
+    request_body = ExecuteActionRequest,
     path = "/api/finance/finance-v58/liquidity/action",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v58/liquidity/action"), (status = 500, description = "服务内部错误")),
@@ -2126,6 +2139,7 @@ pub async fn get_targets_handler(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:treasury:write"])),
+    request_body = SetTargetRequest,
     path = "/api/finance/finance-v58/liquidity/target/{id}",
     tag = "Auto-Backfill",
     params(

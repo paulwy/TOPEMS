@@ -31,7 +31,7 @@ pub struct Currency {
     pub updated_at: chrono::DateTime<chrono::Utc>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateCurrencyRequest {
     pub code: String,
     pub name: String,
@@ -42,7 +42,7 @@ pub struct CreateCurrencyRequest {
     pub is_active: bool,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateCurrencyRequest {
     pub name: Option<String>,
     pub symbol: Option<String>,
@@ -198,6 +198,7 @@ pub async fn list_currencies(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:currency:write"])),
+    request_body = CreateCurrencyRequest,
     path = "/api/finance/currencies",
     responses((status = 200, description = "创建成功", body = Currency)),
     tag = "FinanceMaster"
@@ -266,6 +267,7 @@ pub async fn create_currency(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:currency:write"])),
+    request_body = UpdateCurrencyRequest,
     path = "/api/finance/currencies/{id}",
     params(("id" = Uuid, Path, description = "币种 ID")),
     responses((status = 200, description = "更新成功", body = Currency)),

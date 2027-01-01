@@ -877,6 +877,7 @@ fn json_amount_to_decimal(v: &Value) -> Option<rust_decimal::Decimal> {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:budget:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/budgets",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/budgets"), (status = 500, description = "服务内部错误")),
@@ -1045,6 +1046,7 @@ pub async fn get_budget(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:budget:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/budgets/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1363,6 +1365,7 @@ pub async fn list_receivables(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:receivable:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/receivables",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/receivables"), (status = 500, description = "服务内部错误")),
@@ -1552,6 +1555,7 @@ pub async fn get_receivable(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:receivable:update"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/receivables/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1868,6 +1872,7 @@ pub async fn list_payables(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:receivable_payable:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/payables",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/payables"), (status = 500, description = "服务内部错误")),
@@ -2060,6 +2065,7 @@ pub async fn get_payable(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:receivable_payable:update"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/payables/{id}",
     tag = "Auto-Backfill",
     params(

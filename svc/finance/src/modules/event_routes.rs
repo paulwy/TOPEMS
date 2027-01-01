@@ -17,6 +17,7 @@ const EVENT_PIPELINE_INMEMORY_NOT_IMPLEMENTED: &str =
     "Finance 事件管道与 Saga 协调器当前是进程内模拟：事件只发布到内存发布器、副作用（同步/缓存失效/通知）只被记录不执行，Saga 步骤不发起真实调用也不落库，重启即丢；为避免返回「处理完成/执行成功」而实际无任何投递，已下线";
 
 use topems_shared_core::response::ApiResponse;
+use utoipa::ToSchema;
 
 // =============================================================================
 // 响应模型
@@ -28,7 +29,7 @@ pub struct HandlersResponse {
     pub count: usize,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct StartSagaRequest {
     pub saga_type: String,
     pub payload: serde_json::Value,
@@ -52,8 +53,11 @@ pub struct SagasListResponse {
     pub total: usize,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct ProcessEventsRequest {
+    /// 数组元素是 `[事件, 租户]` 二元组（serde 把 tuple 序列化成两元数组），
+    /// utoipa 不支持 tuple 的 schema，这里显式声明成 object 数组。
+    #[schema(value_type = Vec<Object>)]
     pub events: Vec<(FinanceDomainEvent, String)>,
 }
 
@@ -79,6 +83,7 @@ pub async fn list_handlers() -> ApiResponse<HandlersResponse> {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:event:write"])),
+    request_body = ProcessEventsRequest,
     path = "/api/finance/events/process",
     tag = "Auto-Backfill",
     responses((status = 501, description = "事件管道与 Saga 为进程内模拟实现，未接线真实投递与持久化"), (status = 401, description = "未授权")),
@@ -119,6 +124,7 @@ pub async fn get_saga(Path(_saga_id): Path<String>) -> ApiResponse<SagaInstance>
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:event:write"])),
+    request_body = StartSagaRequest,
     path = "/api/finance/sagas/start",
     tag = "Auto-Backfill",
     responses((status = 501, description = "事件管道与 Saga 为进程内模拟实现，未接线真实投递与持久化"), (status = 401, description = "未授权")),

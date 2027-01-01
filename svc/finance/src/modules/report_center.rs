@@ -39,6 +39,7 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
 use topems_shared_core::error::TopemsError;
 use topems_shared_core::response::ApiResponse;
+use utoipa::ToSchema;
 
 // ==================== 辅助函数 ====================
 
@@ -798,7 +799,7 @@ pub struct ComparativeReport {
     pub cash_flow_summary: Vec<PeriodSummary>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct ExportReportRequest {
     /// 报表类型：balance_sheet / income_statement / cash_flow / financial_analysis / comparative
     pub report_type: String,
@@ -1129,6 +1130,7 @@ pub async fn get_comparative_report_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:report:read"])),
+    request_body = ExportReportRequest,
     path = "/api/finance/reports/export",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/reports/export"), (status = 500, description = "服务内部错误")),

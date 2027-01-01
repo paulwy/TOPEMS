@@ -226,7 +226,7 @@ struct RetrainAccuracy {
     mean_error_pct: f64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct PredictCashFlowRequest {
     pub entity_id: String,
     pub period: String,
@@ -858,14 +858,14 @@ impl CashFlowPredictor {
 
 pub struct BudgetAnalyzer;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct AnalyzeBudgetRequest {
     pub entity_id: String,
     pub period: String,
     pub budget_items: Vec<BudgetItemInput>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct BudgetItemInput {
     pub item_id: String,
     pub item_name: String,
@@ -1424,6 +1424,7 @@ fn map_predict_error(e: sqlx::Error) -> ApiResponse<PredictionResult> {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:write"])),
+    request_body = PredictCashFlowRequest,
     path = "/forecast-v53/cash-flow/predict",
     responses(
         (status = 200, description = "成功"),
@@ -1533,6 +1534,7 @@ fn map_retrain_error(e: sqlx::Error) -> ApiResponse<PredictionModelRecord> {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:admin"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/forecast-v53/cash-flow/retrain",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/forecast-v53/cash-flow/retrain"), (status = 403, description = "权限不足"), (status = 500, description = "服务内部错误")),
@@ -1615,6 +1617,7 @@ pub async fn get_accuracy_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:budget:read"])),
+    request_body = AnalyzeBudgetRequest,
     path = "/api/finance/forecast-v53/budget/analyze",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/forecast-v53/budget/analyze"), (status = 500, description = "服务内部错误")),
@@ -1744,6 +1747,7 @@ pub async fn get_variance_report_handler(
 #[utoipa::path(
     post,
     path = "/api/finance/audit-v52/anomaly/detect",
+    request_body(content = Object, description = "任意 JSON 请求体"),
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:budget:read"])),
@@ -1782,6 +1786,7 @@ pub async fn detect_anomalies_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:budget:read"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/forecast-v53/budget/anomalies",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/forecast-v53/budget/anomalies"), (status = 500, description = "服务内部错误")),

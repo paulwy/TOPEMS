@@ -393,7 +393,7 @@ pub struct ComplianceCheckResult {
 
 pub struct AutoTaxFiler;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct GenerateTaxFormRequest {
     pub form_type: Option<String>,
     pub jurisdiction: Option<String>,
@@ -402,13 +402,13 @@ pub struct GenerateTaxFormRequest {
     pub entity: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct AmendTaxFormRequest {
     pub lines: Vec<TaxLineInput>,
     pub reason: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct TaxLineInput {
     pub line_no: i32,
     pub description: String,
@@ -951,7 +951,7 @@ impl AutoTaxFiler {
 
 pub struct TaxRateCalculator;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CalculateTaxRequest {
     pub amount: Decimal,
     pub tax_type: Option<String>,
@@ -1409,7 +1409,7 @@ pub struct CreatePlanRequest {
     pub strategy: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct AnalyzeScenarioRequest {
     pub entity: String,
     pub period: String,
@@ -1418,7 +1418,7 @@ pub struct AnalyzeScenarioRequest {
     pub strategy: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CompareScenarioRequest {
     pub scenarios: Vec<AnalyzeScenarioRequest>,
 }
@@ -1817,6 +1817,7 @@ pub struct TaxSummaryQueryParams {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:tax:create"])),
+    request_body = GenerateTaxFormRequest,
     path = "/api/finance/finance-v56/tax/generate",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v56/tax/generate"), (status = 500, description = "服务内部错误")),
@@ -1944,6 +1945,7 @@ pub async fn submit_tax_form_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:tax:create"])),
+    request_body = AmendTaxFormRequest,
     path = "/api/finance/finance-v56/tax/forms/{id}/amend",
     tag = "Auto-Backfill",
     params(
@@ -2034,6 +2036,7 @@ pub struct RateScheduleQueryParams {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:tax:create"])),
+    request_body = CalculateTaxRequest,
     path = "/api/finance/finance-v56/tax/calculate",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v56/tax/calculate"), (status = 500, description = "服务内部错误")),
@@ -2300,6 +2303,7 @@ pub async fn create_plan_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:tax:create"])),
+    request_body = AnalyzeScenarioRequest,
     path = "/api/finance/finance-v56/tax/scenario",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v56/tax/scenario"), (status = 500, description = "服务内部错误")),
@@ -2358,6 +2362,7 @@ pub async fn get_suggestions_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:read"])),
+    request_body = CompareScenarioRequest,
     path = "/api/finance/finance-v56/tax/comparison",
     tag = "finance",
     responses((status = 200, description = "OK"))

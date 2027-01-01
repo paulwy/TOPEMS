@@ -32,6 +32,7 @@ use uuid::Uuid;
 use crate::shared::AppState;
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
+use utoipa::ToSchema;
 
 // ==================== 辅助函数 ====================
 
@@ -678,7 +679,7 @@ impl BudgetVarianceAnalyzer {
 // ==================== C. 智能预警（SmartAlertSystem）====================
 
 /// 告警条件
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema)]
 pub enum AlertCondition {
     GreaterThan,
     LessThan,
@@ -688,7 +689,7 @@ pub enum AlertCondition {
 }
 
 /// 告警严重级别
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash, ToSchema)]
 pub enum AlertSeverity {
     Info,
     Warning,
@@ -789,7 +790,8 @@ pub struct AlertSummary {
 }
 
 /// 创建告警规则请求
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[schema(as = CreateAlertRuleRequestForecasting)]
 pub struct CreateAlertRuleRequest {
     pub name: String,
     pub description: String,
@@ -801,7 +803,7 @@ pub struct CreateAlertRuleRequest {
 }
 
 /// 更新告警规则请求
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct UpdateAlertRuleRequest {
     pub name: Option<String>,
     pub description: Option<String>,
@@ -1240,6 +1242,7 @@ pub async fn get_alert_summary_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:read"])),
+    request_body = CreateAlertRuleRequest,
     path = "/api/finance/forecasting/alerts/rules",
     tag = "finance",
     responses(
@@ -1258,6 +1261,7 @@ async fn create_alert_rule_handler(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:update"])),
+    request_body = UpdateAlertRuleRequest,
     path = "/forecasting/alerts/rules/{rule_id}",
     responses(
         (status = 200, description = "智能告警（当前未实现）"),

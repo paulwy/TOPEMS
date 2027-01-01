@@ -105,6 +105,7 @@ pub fn create_routes() -> Router<AppState> {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:reconciliation:write"])),
+    request_body = CreateReconciliationSessionRequest,
     path = "/api/finance/reconciliation/sessions",
     responses(
         (status = 200, description = "成功"),
@@ -232,6 +233,7 @@ pub async fn list_sessions_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:reconciliation:write"])),
+    request_body = ImportReconciliationItemsRequest,
     path = "/api/finance/reconciliation/sessions/{session_id}/items/import",
     responses(
         (status = 200, description = "成功"),
@@ -448,6 +450,7 @@ pub async fn get_summary_handler(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:reconciliation:write"])),
+    request_body = UpdateDiffRequest,
     path = "/api/finance/reconciliation/items/{item_id}/diff",
     responses(
         (status = 200, description = "成功"),
@@ -651,6 +654,7 @@ async fn create_ticket_for_reconciliation(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:reconciliation:write"])),
+    request_body = BatchDiffRequest,
     path = "/api/finance/reconciliation/items/diff/batch",
     responses(
         (status = 200, description = "成功"),

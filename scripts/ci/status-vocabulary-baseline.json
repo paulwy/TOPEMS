@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T12:06:32.032Z",
+  "generated_at": "2027-01-01T13:41:25.948Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1318,7 +1318,7 @@
           "samples": [
             "apps/web/src/components/finance/FinanceTaxPage.tsx:180",
             "apps/web/src/components/finance/FinanceTaxPage.tsx:331",
-            "svc/finance/src/modules/sales_invoice.rs:66"
+            "svc/finance/src/modules/sales_invoice.rs:67"
           ]
         },
         {
@@ -1408,7 +1408,7 @@
           "samples": [
             "apps/web/src/components/finance/FinanceReceivablePayablePage.tsx:64",
             "svc/finance/src/modules/expense_status.rs:162",
-            "svc/finance/src/modules/sales_invoice.rs:65"
+            "svc/finance/src/modules/sales_invoice.rs:66"
           ]
         },
         {
@@ -6811,9 +6811,9 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "svc/finance/src/modules/audit_v52.rs:1118",
-            "svc/finance/src/modules/decision_v60.rs:1426",
-            "svc/finance/src/modules/forecasting.rs:717"
+            "svc/finance/src/modules/audit_v52.rs:1119",
+            "svc/finance/src/modules/decision_v60.rs:1430",
+            "svc/finance/src/modules/forecasting.rs:718"
           ]
         },
         {
@@ -6833,7 +6833,7 @@
           "samples": [
             "apps/web/src/components/finance/FinanceReceivablePayablePage.tsx:64",
             "svc/finance/src/modules/expense_status.rs:162",
-            "svc/finance/src/modules/sales_invoice.rs:65"
+            "svc/finance/src/modules/sales_invoice.rs:66"
           ]
         },
         {
@@ -6842,8 +6842,8 @@
           "covered": true,
           "samples": [
             "svc/finance/src/modules/financial_report_status.rs:39",
-            "svc/finance/src/modules/financial_reports.rs:3479",
-            "svc/finance/src/modules/financial_reports.rs:3539"
+            "svc/finance/src/modules/financial_reports.rs:3482",
+            "svc/finance/src/modules/financial_reports.rs:3542"
           ]
         },
         {
@@ -6861,9 +6861,9 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/settlement_v55.rs:2975",
-            "svc/finance/src/modules/settlement_v55.rs:3004",
-            "svc/finance/src/modules/settlement_v55.rs:3227"
+            "svc/finance/src/modules/settlement_v55.rs:2983",
+            "svc/finance/src/modules/settlement_v55.rs:3012",
+            "svc/finance/src/modules/settlement_v55.rs:3235"
           ]
         },
         {
@@ -6890,8 +6890,8 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/finance/src/modules/decision_v60.rs:1380",
-            "svc/finance/src/modules/forecasting.rs:716"
+            "svc/finance/src/modules/decision_v60.rs:1384",
+            "svc/finance/src/modules/forecasting.rs:717"
           ]
         },
         {
@@ -6918,8 +6918,8 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/finance/src/modules/sales_invoice.rs:825",
-            "svc/finance/src/modules/sales_invoice.rs:64"
+            "svc/finance/src/modules/sales_invoice.rs:828",
+            "svc/finance/src/modules/sales_invoice.rs:65"
           ]
         },
         {
@@ -6927,8 +6927,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/settlement_v55.rs:3128",
-            "svc/finance/src/modules/settlement_v55.rs:3261"
+            "svc/finance/src/modules/settlement_v55.rs:3136",
+            "svc/finance/src/modules/settlement_v55.rs:3269"
           ]
         },
         {
@@ -6978,7 +6978,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/forecasting.rs:718"
+            "svc/finance/src/modules/forecasting.rs:719"
           ]
         },
         {
@@ -7019,7 +7019,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/risk_v54.rs:2196"
+            "svc/finance/src/modules/risk_v54.rs:2200"
           ]
         },
         {
@@ -7029,7 +7029,7 @@
           "samples": [
             "apps/web/src/components/finance/FinanceTaxPage.tsx:180",
             "apps/web/src/components/finance/FinanceTaxPage.tsx:331",
-            "svc/finance/src/modules/sales_invoice.rs:66"
+            "svc/finance/src/modules/sales_invoice.rs:67"
           ]
         },
         {
@@ -7053,7 +7053,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/tax_v56.rs:2677"
+            "svc/finance/src/modules/tax_v56.rs:2682"
           ]
         },
         {

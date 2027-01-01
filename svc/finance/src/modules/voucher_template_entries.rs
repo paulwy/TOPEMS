@@ -24,6 +24,7 @@ pub struct TemplatePathParams {
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = AddTemplateEntryRequestVoucherTemplateEntries)]
 pub struct AddTemplateEntryRequest {
     pub description: Option<String>,
     pub account_code: String,
@@ -33,6 +34,7 @@ pub struct AddTemplateEntryRequest {
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = UpdateTemplateEntryRequestVoucherTemplateEntries)]
 pub struct UpdateTemplateEntryRequest {
     pub description: Option<String>,
     pub account_code: Option<String>,
@@ -42,6 +44,7 @@ pub struct UpdateTemplateEntryRequest {
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = ReorderEntriesRequestVoucherTemplateEntries)]
 pub struct ReorderEntriesRequest {
     pub entry_ids: Vec<Uuid>,
 }
