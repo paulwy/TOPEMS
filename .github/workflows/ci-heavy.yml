@@ -2303,12 +2303,32 @@ jobs:
 
           and_all() { for v in "$@"; do [ "$v" = "true" ] || { echo false; return 0; }; done; echo true; }
 
+          # [2026-01-01] 被 sweep 取代的 run 不判红。
+          # 现象（run 53069874910 实测）：同分支有新 push 后，仓内 sweep-stale-runs 会把旧 run
+          # 取消，旧 run 的 heavy 作业全部记 cancelled，本作业照原口径判 failure —— PR 上就留下
+          # 一个「Heavy Verdict ✗」，与「代码有问题」在界面无法区分，排障时反复被误读。
+          # 判据刻意窄：只有**同一 workflow、同一分支、存在 head_sha 不同且 created_at 更晚**的
+          # run 时才算被取代；且只把 cancelled 记为中性，failure / timed_out 一律照旧判红。
+          # 不是放宽：被取代的 run 的结论业已作废，闸门核的是最新 run 的同名 check。
+          SUPERSEDED=false
+          META=$(gh api "repos/$REPO_SLUG/actions/runs/$RUN_ID" --jq '[.head_sha, .head_branch, .created_at] | @tsv' 2>/dev/null) || META=""
+          if [ -n "$META" ]; then
+            IFS=$'\t' read -r H_SHA H_BRANCH C_AT <<<"$META"
+            NEWER=$(gh api "repos/$REPO_SLUG/actions/runs?branch=${H_BRANCH}&per_page=30" \
+              --jq "[.workflow_runs[] | select(.path == \".github/workflows/ci-heavy.yml\") | select(.head_sha != \"${H_SHA}\" and .created_at > \"${C_AT}\")] | length" 2>/dev/null) || NEWER=""
+            [ "${NEWER:-0}" != "0" ] && SUPERSEDED=true
+          fi
           CORE_RESULTS=""
           CORE_BAD=""
+          CORE_SUPERSEDED=""
           want() {  # $1=作业名  $2=result  $3=是否本该跑(true/false)
             [ "$3" = "true" ] || return 0
             CORE_RESULTS="$CORE_RESULTS $1=$2"
-            [ "$2" = "success" ] || CORE_BAD="$CORE_BAD $1=$2"
+            if [ "$2" = "success" ]; then return 0; fi
+            if [ "$2" = "cancelled" ] && [ "$SUPERSEDED" = "true" ]; then
+              CORE_SUPERSEDED="$CORE_SUPERSEDED $1=$2"; return 0
+            fi
+            CORE_BAD="$CORE_BAD $1=$2"
           }
           # [2026-01-01] rust-smoke/rust-lint/cargo-check/cargo-test 四条已合并为
           # rust-static（原 lint+check）与 rust-unit（原 smoke+cargo-test）。want 行按新作业
@@ -2356,6 +2376,8 @@ jobs:
             echo ""
             echo "本该真跑的核心作业（作业=结果）：${CORE_RESULTS:-（无 —— push 到分支且无相关改动 / skip_rust / 无相关过滤命中）}"
             [ -z "$CORE_BAD" ] || echo "未通过的核心作业：${CORE_BAD}"
+            [ -z "$CORE_SUPERSEDED" ] || echo "被同分支更新 run 取代而取消的核心作业（不计红）：${CORE_SUPERSEDED}"
+            [ "$SUPERSEDED" = "true" ] && echo "本 run 已被同分支更新的 CI Heavy run 取代：cancelled 按中性处理，真实结论以最新 run 为准。"
             echo "本 workflow 为 cancel-in-progress: false —— PR 上不会被新 push 打断。"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$FAILED" = "true" ]; then
@@ -2416,7 +2438,7 @@ jobs:
             echo "❌ 核心长跑作业未成功（不能当绿）：${CORE_BAD}" >&2
             exit 1
           fi
-          if [ "$CANCELLED" -gt 0 ] && [ $((CANCELLED * 2)) -ge "$TOTAL" ]; then
+          if [ "$CANCELLED" -gt 0 ] && [ "$SUPERSEDED" = "false" ] && [ $((CANCELLED * 2)) -ge "$TOTAL" ]; then
             # 第二层兜底：核心集合已按逐作业判据覆盖「本该跑」的那批（其中任一 cancelled 即红），
             # 这一层只兜「按设计跳过也占 TOTAL」时整轮报废的情形（runner 大面积掉线）。
             echo "❌ ${CANCELLED}/${TOTAL} 长跑门禁被取消（整轮未判定，不能当绿）" >&2
