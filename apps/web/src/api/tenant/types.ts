@@ -143,6 +143,18 @@ export interface InviteMemberRequest {
   role: TenantRole;
 }
 
+/**
+ * 邀请成员的返回体（2026-12-30 起后端真正建号）：
+ * - `account_created=true` 表示这次新建了 `iam.users` 账号，`initial_password` 只返回一次；
+ * - `account_created=false` 表示邮箱已有账号，仅挂载成员关系，不重置口令。
+ */
+export interface InviteMemberResult extends TenantUser {
+  username: string;
+  account_created: boolean;
+  must_change_password: boolean;
+  initial_password: string | null;
+}
+
 export interface UpdateMemberRoleRequest {
   role: TenantRole;
 }

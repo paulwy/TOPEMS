@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2027-01-01T04:13:25.178Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2027-01-01T06:59:14.194Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -9,8 +9,8 @@
 ## 汇总
 
 - 前端：41 个域、513 个不同值
-- 后端：29 个服务、703 个不同值
-- 代码用到但库内无任何约束覆盖的值：819 个（前端+后端合计）
+- 后端：29 个服务、702 个不同值
+- 代码用到但库内无任何约束覆盖的值：818 个（前端+后端合计）
 
 ## 前端词表
 
@@ -235,7 +235,7 @@ completed(9)、**received**(7)、**confirmed**(6)、**planned**(6)、**created**
 | communication | 14 | 37 | 7 |
 | crm | 29 | 116 | 16 |
 | ehs | 33 | 84 | 17 |
-| erp | 62 | 257 | 48 |
+| erp | 62 | 255 | 48 |
 | finance | 49 | 248 | 15 |
 | gis | 7 | 16 | 5 |
 | hrm | 33 | 141 | 19 |
@@ -257,7 +257,7 @@ completed(9)、**received**(7)、**confirmed**(6)、**planned**(6)、**created**
 | srm | 22 | 98 | 6 |
 | ticket | 6 | 17 | 0 |
 | tms | 11 | 26 | 5 |
-| unified-core | 26 | 184 | 26（该 schema 无任何 status 约束） |
+| unified-core | 25 | 184 | 25（该 schema 无任何 status 约束） |
 | wms | 41 | 214 | 28 |
 
 <details><summary>展开明细</summary>
@@ -284,7 +284,7 @@ completed(13)、pending(6)、**in_progress**(6)、active(6)、**cancelled**(5)�
 
 ### erp
 
-active(54)、pending(25)、draft(16)、inactive(14)、approved(11)、cancelled(10)、**success**(9)、**in_use**(7)、confirmed(7)、**completed**(7)、rejected(7)、**maintenance**(5)、**published**(4)、**available**(4)、archived(4)、**out_of_stock**(3)、**in_stock**(3)、**in_progress**(3)、**detected**(3)、pending_destruction(3)、**retired**(2)、**normal**(2)、**shipped**(2)、**occupied**(2)、**discontinued**(2)、**posted**(2)、disputed(2)、eliminated(2)、**running**(2)、**resolved**(2)、**auto_resolved**(2)、**pending_review**(2)、destroyed(2)、**open**(2)、**unavailable**(2)、**paid**(2)、**idle**(1)、**in_repair**(1)、**abnormal**(1)、**quarantine**(1)、**disabled**(1)、**error**(1)、**s**(1)、unmatched(1)、**expired**(1)、**scrapped**(1)、**transferred**(1)、**blacklisted**(1)、**starting**(1)、**matched**(1)、**depreciated**(1)、**assigned**(1)、**verified**(1)、**closed**(1)、**failed**(1)、**partially_failed**(1)、**compensating**(1)、**compensated**(1)、**low_stock**(1)、**released**(1)、**healthy**(1)、**degraded**(1)
+active(52)、pending(25)、draft(16)、inactive(14)、approved(11)、cancelled(10)、**success**(9)、**in_use**(7)、confirmed(7)、**completed**(7)、rejected(7)、**maintenance**(5)、**published**(4)、**available**(4)、archived(4)、**out_of_stock**(3)、**in_stock**(3)、**in_progress**(3)、**detected**(3)、pending_destruction(3)、**retired**(2)、**normal**(2)、**shipped**(2)、**occupied**(2)、**discontinued**(2)、**posted**(2)、disputed(2)、eliminated(2)、**running**(2)、**resolved**(2)、**auto_resolved**(2)、**pending_review**(2)、destroyed(2)、**open**(2)、**unavailable**(2)、**paid**(2)、**idle**(1)、**in_repair**(1)、**abnormal**(1)、**quarantine**(1)、**disabled**(1)、**error**(1)、**s**(1)、unmatched(1)、**expired**(1)、**scrapped**(1)、**transferred**(1)、**blacklisted**(1)、**starting**(1)、**matched**(1)、**depreciated**(1)、**assigned**(1)、**verified**(1)、**closed**(1)、**failed**(1)、**partially_failed**(1)、**compensating**(1)、**compensated**(1)、**low_stock**(1)、**released**(1)、**healthy**(1)、**degraded**(1)
 
 ### finance
 
@@ -372,7 +372,7 @@ active(9)、**delivered**(4)、**cancelled**(2)、**in_transit**(2)、**pending*
 
 ### unified-core
 
-**active**(40)、**completed**(21)、**running**(18)、**pending**(18)、**success**(15)、**error**(12)、**rejected**(11)、**draft**(6)、**suspended**(6)、**offline**(4)、**published**(4)、**inactive**(4)、**cancelled**(3)、**terminated**(3)、**approved**(3)、**failed**(2)、**enabled**(2)、**archived**(2)、**claimed**(2)、**submitted**(2)、**deprecated**(1)、**sunset**(1)、**deployed**(1)、**delegated**(1)、**invited**(1)、**trial**(1)
+**active**(41)、**completed**(21)、**running**(18)、**pending**(18)、**success**(15)、**error**(12)、**rejected**(11)、**draft**(6)、**suspended**(6)、**offline**(4)、**published**(4)、**inactive**(4)、**cancelled**(3)、**terminated**(3)、**approved**(3)、**failed**(2)、**enabled**(2)、**archived**(2)、**claimed**(2)、**submitted**(2)、**deprecated**(1)、**sunset**(1)、**deployed**(1)、**delegated**(1)、**trial**(1)
 
 ### wms
 
