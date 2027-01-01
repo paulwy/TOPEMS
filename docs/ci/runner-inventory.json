@@ -11,10 +11,11 @@
     "2026-12-28：lane-2 由 8 台扩到 10 台（新增 ws06-03/04 常备），洗掉 lane-2 单宿主单点。",
     "2026-12-30 按 API 实测对账（同日 WS04 侧 GET /actions/runners 快照）：多池登记与实际长期不符——io 记 15 实为 22→30、tail 记 6 实为 14、db 记 7 实为 8（且 8 台全部兼带 io）、rust 记 6 实为 9、heavy 记 14 实为 16。",
     "同日扩容：ws10-01…08 增量加 io（POST .../labels，不动既有标签），io 22→30。依据是近 24h 543 个 job 的排队实测：唯一有真实等待的是 io（avg 1.6min / p90 6.8min / max 11.8min，全部是 Frontend Tests·Coverage shard-4/5），heavy/db/rust/spec/lane-1/lane-2 全部 ≤0.1min 零排队，故只补 io、不扩 heavy/db/rust。",
-    "注意：db 8 台全部兼带 io，db⊂io 的单向包含关系成立（RL-6），db 长跑与前端仍抢同一批槽；12-27 文档所称「7 条纯 io lane 摘掉 io 与 db 零重叠」未在 runner 侧生效，本次以现状登记。"
+    "注意：db 8 台全部兼带 io，db⊂io 的单向包含关系成立（RL-6），db 长跑与前端仍抢同一批槽；12-27 文档所称「7 条纯 io lane 摘掉 io 与 db 零重叠」未在 runner 侧生效，本次以现状登记。",
+    "[2027-01-01] 16→20：heavy 槽位是真瓶颈——25 个白名单 PR 里 20 个 ci-fast 已绿、只等 `Heavy Verdict · 长跑汇总`，而 heavy 每条 run 有 9~10 个可跑作业、其中 Rust Tests 单条 110 分钟，16 槽实测并发只有 1~1.5 条 run，24 条排队按此速率需十余小时。本次把 ws03-03/04、ws04-01/02 四条 io 槽增量加 heavy（不动既有 io 标签，POST .../labels 只加不删）；选这四台的依据是宿主已有 PG18/redis 兄弟槽（ws03-05/06/08、ws04-05/06/08/09 均兼 io+db 且跑过 migration/db-tests），Rust 工具链由仓库 action setup-rust 在作业内安装，不依赖宿主预装。"
   ],
   "generated_from": "GET /repos/paulwy/TOPEMS/actions/runners?per_page=100",
-  "generated_at": "2026-12-30T05:20:00Z",
+  "generated_at": "2027-01-01T02:27:00Z",
   "total_count": 49,
   "base_labels": [
     "self-hosted",
@@ -34,15 +35,18 @@
       "note": "[2026-12-30] 22→30：ws10-01…08 八条原本只带 lane-2+tail 的空闲 lane 增量补 io（保留全部原标签），目的压 Frontend shard-4/5 的 7–12 分钟尾等待；这 8 台 MemoryHigh=12G（ws10-01 为 17G）、MemoryMax=16–23G，既有 io lane 的实测峰值 6.6–7.5G 远低于门槛，故未动内存上限。"
     },
     "heavy": {
-      "count": 16,
+      "count": 20,
       "hosts": [
         "topems-ws01",
+        "topems-ws03",
+        "topems-ws04",
         "topems-ws06",
         "topems-ws07",
         "topems-ws08",
         "topems-ws09"
       ],
-      "required": true
+      "required": true,
+      "note": "[2027-01-01] 16→20：heavy 槽位是真瓶颈——25 个白名单 PR 里 20 个 ci-fast 已绿、只等 `Heavy Verdict · 长跑汇总`，而 heavy 每条 run 有 9~10 个可跑作业、其中 Rust Tests 单条 110 分钟，16 槽实测并发只有 1~1.5 条 run，24 条排队按此速率需十余小时。本次把 ws03-03/04、ws04-01/02 四条 io 槽增量加 heavy（不动既有 io 标签，POST .../labels 只加不删）；选这四台的依据是宿主已有 PG18/redis 兄弟槽（ws03-05/06/08、ws04-05/06/08/09 均兼 io+db 且跑过 migration/db-tests），Rust 工具链由仓库 action setup-rust 在作业内安装，不依赖宿主预装。"
     },
     "tail": {
       "count": 14,
@@ -144,6 +148,7 @@
       "name": "topems-ws03-03",
       "host": "topems-ws03",
       "labels": [
+        "heavy",
         "io",
         "topems-ci"
       ]
@@ -152,6 +157,7 @@
       "name": "topems-ws03-04",
       "host": "topems-ws03",
       "labels": [
+        "heavy",
         "io",
         "topems-ci"
       ]
@@ -195,6 +201,7 @@
       "name": "topems-ws04-01",
       "host": "topems-ws04",
       "labels": [
+        "heavy",
         "io",
         "topems-ci"
       ]
@@ -203,6 +210,7 @@
       "name": "topems-ws04-02",
       "host": "topems-ws04",
       "labels": [
+        "heavy",
         "io",
         "topems-ci"
       ]
