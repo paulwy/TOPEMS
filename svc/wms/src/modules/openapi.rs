@@ -266,6 +266,7 @@ pub struct OutboundOrder {
         crate::modules::stock_take::approve_stock_take,
         crate::modules::stock_take::reject_stock_take,
         crate::modules::sync_records::list_sync_records,
+        crate::modules::sync_records::create_sync_record,
         crate::modules::sync_records::get_sync_record,
         crate::modules::sync_records::list_sync_items,
         crate::modules::sync_records::retry_sync_record,
@@ -310,6 +311,7 @@ pub struct OutboundOrder {
             InboundOrder,
             OutboundOrder,
             crate::models::TransferLocationRequest,
+            crate::modules::sync_records::CreateSyncRequest,
         ),
     ),
     tags(
