@@ -10,8 +10,11 @@ touch "$CSV"
 python3 - "$CSV" "$DIR/latest.txt" <<'PY'
 import json, subprocess, sys, datetime as dt, collections, statistics, os
 csv_path, txt_path = sys.argv[1], sys.argv[2]
-HEAVY = ('Rust Coverage','Rust Tests','Cargo Test (V251 blocking)','Rust Smoke',
-         'Rust Lint','cargo check --workspace','mes 在线编译')
+# [2027-01-01] ci-heavy.yml 把 rust-smoke/rust-lint/cargo-check/cargo-test 合并成
+# rust-static + rust-unit（每 run heavy 槽位 4→2，见 runner-hardening.md 坑 G）。
+# 这里按新作业名的前缀取匹配，旧名不再出现；改名不同步会让 heavy 列恒为 0。
+HEAVY = ('Rust Coverage','Rust Tests','Rust Static','Rust Unit',
+         'cargo check --workspace','mes 在线编译')
 def api(path):
     return json.loads(subprocess.check_output(['gh','api',path], text=True))
 def t(s): return dt.datetime.fromisoformat(s.replace('Z','+00:00')) if s else None

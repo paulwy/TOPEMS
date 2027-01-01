@@ -46,7 +46,7 @@ name: CI Heavy
 #   R3 本 workflow 每条作业必须声明 timeout-minutes
 #
 # 2026-12-26 收窄 Rust 编译链路的触发面（用户拍板，见 #2253/#2258 排队现场）：
-#   rust-smoke / rust-lint / cargo-check 原来认 `rust || ci`，而 `ci` 覆盖 `scripts/**`、
+#   rust-static / rust-unit（原 rust-smoke/rust-lint/cargo-check 合并）原来认 `rust || ci`，而 `ci` 覆盖 `scripts/**`、
 #   `.github/**`、`deny.toml`。于是只改一个 `scripts/pr-*.sh` 的 PR 也要排上三条 75 分钟
 #   的 Rust 作业，把 30 台重活池占满（实测 30/30 忙、单 PR 200+ 分钟才能收敛），反过来
 #   拖住真正改了 Rust 的 PR。`rust` 过滤已覆盖 `lib/**`、`svc/**`、`Cargo.toml`、
@@ -54,7 +54,7 @@ name: CI Heavy
 #   自证口径（配套本次收窄）：改 `.github/workflows/*` 命中 `ci` 过滤，本文件仍会点亮五条
 #   `ci` 依赖作业 —— cargo-deny / rust-audit / openapi-spec-gate / runtime-sql-contract-gate /
 #   migration-test（见各 job 的 `if`），heavy verdict 的 ci 档核心集合就是这五条；而 Rust 编译链
-#   （rust-smoke / rust-lint / cargo-check / rust-test）与 db-tests **按设计整组跳过**。因为
+#   （rust-static / rust-unit / rust-test）与 db-tests **按设计整组跳过**。因为
 #   「Rust 能不能编译通过、DB 集成能不能过」这类结论在 PR 上不产生，这类 PR 合入前仍必须手动
 #   `workflow_dispatch` 跑一轮并把 run 链接贴进 PR。
 #   db-tests 预算 120 → 180 分钟：2026-12-26 两次实测都是「编译吃满」而不是卡死 ——
@@ -114,7 +114,7 @@ name: CI Heavy
 #       （与收窄前一致，#2265 实测就是这形态：spec 81m00s / AST 20m36s / Migration 3m59s），
 #       其中 `ci.yml` / `ci-heavy.yml` / `.github/actions/**` 同时命中 `rust_policy`；所以「把某条
 #       作业的 steps 改成空跑」「把 setup-rust 改坏」都会被真跑暴露；
-#       注：Rust 编译链（rust-smoke/lint/cargo-check/test）与 rust-coverage / mes-online-check 仍认 `rust`
+#       注：Rust 编译链（rust-static / rust-unit / rust-test）与 rust-coverage / mes-online-check 仍认 `rust`
 #       或 `RUST_OR_CI`，不认 `.github/actions/**`，属 #2268 的既有边界——六条长跑门本身就消费
 #       setup-rust，改坏它当场红，不必再叠一轮 75 分钟编译。`RUST_OR_CI` 留给 rust-coverage 与
 #       mes-online-check（只在 schedule / dispatch 跑，PR 路径无残留），本批不动；
@@ -227,7 +227,7 @@ jobs:
       docs_contract: ${{ steps.decide.outputs.docs_contract }}
       ci: ${{ steps.decide.outputs.ci }}
       # [K69] ops/** 是运维脚本（含以 root 运行的 runner 守卫），只并进 shellcheck，
-      # 不并进 ci：ci 会连带拉起 rust-smoke / cargo-check 一整串，得不偿失。
+      # 不并进 ci：ci 会连带拉起 rust-static / rust-unit 一整串，得不偿失。
       ops: ${{ steps.decide.outputs.ops }}
       permission: ${{ steps.decide.outputs.permission }}
       menu: ${{ steps.decide.outputs.menu }}
@@ -529,14 +529,26 @@ jobs:
             echo "desktop=${{ steps.filter.outputs.desktop }}" >> $GITHUB_OUTPUT
           fi
 
-  rust-smoke:
-    name: Rust Smoke (Phase 1.0 — 5 standalone services)
+  # ──────────────────────────────────────────────────────────────────────────
+  # [2026-01-01 · heavy 槽位收敛] rust-lint + cargo-check(Gate L) 合并为本作业。
+  # 动机（2027-01-01 10:20 实测）：heavy 池 20 槽，而一条 CI Heavy run 峰值要 4 个 heavy
+  # 槽（rust-smoke / rust-lint / cargo-check / cargo-test 同时起跑）→ 20÷4 只够 5 条 run
+  # 并发；同期 heavy 队列 39 个 job / 23 条 run、最久等 59 分钟，而单个 heavy job 实测只有
+  # 7–30 分钟 —— 瓶颈是「每条 run 要几个槽」，不是 CPU 配额（20 台 heavy lane 一条都没进
+  # ≥20% 限流名单）。合并后每条 run 的 heavy 槽需求 4 → 2，20÷2 = 10 条 run 并发。
+  # 代价（已知并接受）：本作业墙钟由 ~23 分钟拉长到 ~35 分钟；fmt/clippy 红会连带挡住
+  # cargo check 的结论（两步在同一条日志里，失败步骤名可直接定位）。
+  # 判定口径一个字没改：cargo fmt --check --all / clippy -D warnings /
+  # cargo check --all-targets -D warnings，参数与原两条作业逐字一致。
+  # ──────────────────────────────────────────────────────────────────────────
+  rust-static:
+    name: Rust Static (fmt + clippy + cargo check)
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 75
-    # lightweight 准入：不依赖 DB/Redis/sqlx-cli/nextest，改动导致 use 解析失败或
-    # crate 边界缺失时最快 <3min 失败反馈；后续 lint/test 再做深度校验。
+    # 75 → 90：原两条作业各 75 是「单条」口径；合并后按 fmt(1~2) + clippy(5~15) +
+    # cargo check(5~20) + checkout/setup(~3) 取和值并留余量。真正的挂死仍由各步骤兜。
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
         with:
@@ -544,8 +556,132 @@ jobs:
 
       - uses: ./.github/actions/setup-rust
         with:
-          cache-prefix: "rust-smoke-nightly-2026-07-01"
+          components: rustfmt, clippy
+          cache-prefix: "rust-static-nightly-2026-07-01"
 
+      - name: Verify swagger-ui vendor archive
+        run: bash scripts/ci/check-swagger-ui-vendor.sh
+
+      - name: Test ignore reason gate
+        run: node scripts/ci/check-test-ignore-reason.mjs
+
+      - name: Check code format
+        run: cargo fmt --check --all
+
+      - name: Resolve affected crates (PR only)
+        # [K36] 只有 PR 收窄；push/schedule/dispatch 一律全量。解析失败、base 不可达、
+        # 改动落在全局文件时脚本自身回落 --workspace（见 scripts/ci/rust-affected.mjs）。
+        # [K41] 两点差分：HEAD 是 refs/pull/N/merge，浅仓里不需要 merge-base。
+        id: affected
+        if: github.event_name == 'pull_request'
+        run: |
+          BASE="$(git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}" >/dev/null 2>&1 && git rev-parse FETCH_HEAD || true)"
+          if [ -z "$BASE" ]; then
+            ARGS="--workspace"
+          elif out="$(node scripts/ci/rust-affected.mjs --base "$BASE")"; then
+            ARGS="$out"
+          else
+            ARGS="--workspace"
+          fi
+          [ -n "$ARGS" ] || ARGS="--workspace"
+          echo "args=$ARGS" >> "$GITHUB_OUTPUT"
+          echo "[rust-affected] $ARGS"
+
+      # 排障前置快照：Job 被 timeout 掐掉时 GitHub 不再执行后续步骤，所以在跑 clippy
+      # 之前先把宿主状态留在日志里，下次超时能直接看出是不是「开始时宿主已被抢」。
+      - name: Pre-flight snapshot (host / sccache)
+        run: |
+          echo "### rust-static pre-flight"
+          echo "host=$(hostname)  nproc=$(nproc)"
+          echo "loadavg=$(cat /proc/loadavg)"
+          free -h | awk '/^Mem:/{print "mem used/total="$3"/"$2}'
+          echo "Runner.Worker 进程数=$(ps -eo args 2>/dev/null | grep -c "[R]unner.Worker")"
+          echo "并发 job 工作区数=$(ps -eo args 2>/dev/null | grep -o "/_work/[^/]*/" | sort -u | wc -l)"
+          sccache --show-stats 2>/dev/null | egrep 'Compile requests|Cache hits|Cache misses|hits rate' || echo "sccache: 不可用"
+          df -h . | tail -1
+
+      - name: Run Clippy
+        run: |
+          ARGS="${{ steps.affected.outputs.args }}"
+          [ -n "$ARGS" ] || ARGS="--workspace"
+          cargo clippy $ARGS --all-targets -- -D warnings
+
+      # 原 cargo-check 的判定体，逐字保留（含 SQLX_OFFLINE=true 与 -D warnings）。
+      - name: Run cargo check (all targets)
+        run: |
+          ARGS="${{ steps.affected.outputs.args }}"
+          [ -n "$ARGS" ] || ARGS="--workspace"
+          RUSTFLAGS="-D warnings" SQLX_OFFLINE="true" cargo check $ARGS --all-targets --message-format=short
+
+      # 只在真的失败时再打一次，附 IO 采样；超时场景此步不会执行，preflight 已兜底。
+      - name: Diagnose on failure (host / sccache / io)
+        if: failure()
+        run: |
+          echo "### rust-static failure diagnosis"
+          echo "loadavg=$(cat /proc/loadavg)"
+          echo "Runner.Worker 进程数=$(ps -eo args 2>/dev/null | grep -c "[R]unner.Worker")"
+          sccache --show-stats 2>/dev/null | head -20 || true
+          echo "--- iostat (3s)"
+          iostat -x 1 3 2>/dev/null | tail -20 || echo "iostat 不可用"
+          echo "--- top CPU"
+          ps -eo pcpu,rss,comm --sort=-pcpu 2>/dev/null | head -6 || true
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # [2026-01-01 · heavy 槽位收敛] rust-smoke + cargo-test(doctest) 合并为本作业。
+  # 槽位 4 → 2 的另一半，动机同 rust-static。
+  # 顺序有意为之：5-service smoke 是 <3 分钟的轻量准入（use 解析 / crate 边界缺失最快
+  # 失败），先跑它能在 doctest 之前给出快反馈；随后才编整仓跑 doctest。
+  # doctest 口径逐字保留：仍是 `cargo test --workspace --doc`、step 上限 110 分钟，
+  # 并维持原 cargo-test 的「不用 sccache」语义（原 enable-sccache: 'false'，合并后由
+  # doctest 步骤上的 RUSTC_WRAPPER='' 表达，其余步骤照常用 sccache）。
+  # ──────────────────────────────────────────────────────────────────────────
+  rust-unit:
+    name: Rust Unit (doctest + 5-service smoke)
+    needs: changes
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
+    # 150 = smoke(≤20) + doctest step 上限 110 + DSN/checkout/setup/收尾余量。
+    # job 上限必须大于 step 上限之和，否则会重现「撞 job 上限、日志尾部只有容器收尾」。
+    timeout-minutes: 150
+    env:
+      POSTGRES_VERSION: '16'
+    steps:
+      - name: Resolve DSN（宿主 PG18，固定 5432）
+        run: |
+          SU='postgres://postgres:postgres@localhost:5432/postgres'
+          psql "$SU" -v ON_ERROR_STOP=1 -q <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
+              CREATE ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+            ELSE
+              ALTER ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+            END IF;
+          END
+          $$;
+          SQL
+          DB="topems_cargo_doctest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
+          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:5432/$DB" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache-prefix: "rust-unit-nightly-2026-07-01"
+
+      - name: Wait for PostgreSQL
+        # 双保险：psql 建库成功后，再显式等待 user/db 就绪，避免 cargo test 启动时
+        # DB 进程在但 user/db 未初始化完成的 race。
+        run: |
+          until pg_isready -h localhost -p 5432 -U topems_test; do
+            sleep 1
+          done
+
+      # 原 rust-smoke 的两步，逐字保留（轻量准入，不依赖 DB）。
       - name: Run 5-service smoke tests
         env:
           SQLX_OFFLINE: "true"
@@ -558,107 +694,23 @@ jobs:
             -p topems-unified-core \
             --test smoke
 
-      # scm 的 `.route(...)` 与 `modules/openapi.rs::paths()` 是两处独立维护的清单，
-      # 2026-11~12 期间漏注册复发 9 次，每次都等到 check-openapi-coverage 才暴露。
-      # 该棘轮把差集变成硬断言：扫 src/modules/*.rs 的 .route 路径，要求都在
-      # ScmApiDoc 里，漏一条即红。不依赖 DB，只需 SQLX_OFFLINE 编译。
       - name: OpenAPI route parity ratchet (scm)
         env:
           SQLX_OFFLINE: "true"
         run: cargo test -p topems-scm --test openapi_route_parity
 
-  # ──────────────────────────────────────────────────────────────────────────
-  # [lane-1 独占 · 2026-12-09 / #1139] 下列 9 条重作业钉在 lane-1：
-  # rust-smoke / rust-lint / cargo-check(Gate L) / cargo-test / rust-test /
-  # rust-coverage / db-tests / frontend-build / migration-test。它们吃满 CPU 或长跑，
-  # 与 lane-2 上的门禁互斥，避免两条重作业在同一台机器上互相拖死；其余 job 走通用池。
-  # 池构成、fork PR 行为、回滚方式见 docs/ci/runner-policy.md。
-  # ──────────────────────────────────────────────────────────────────────────
-  rust-lint:
-    name: Rust Lint
-    needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
-    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    # [2026-12-22] 45 → 75：与 OpenAPI spec 支同一口径（K81 冷编 54:52 实测）。
-    # 45 分钟本身偏紧，同宿主机被重 IO 抢占时会撞上限，把一个"宿主被抢"误报成"代码不通"。
-    # 真正的隔离靠 ops/runner/gh-mirror-sync.sh 的 worker 判据 + ionice，不靠这个上限兜底。
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      # 原 cargo-test 的判定体，逐字保留（仅补 RUSTC_WRAPPER='' 维持「无 sccache」口径）。
+      - name: Run doctests only
+        timeout-minutes: 110
+        env:
+          RUSTC_WRAPPER: ""
+        run: cargo test --workspace --doc 2>&1 | tee ${RUNNER_TEMP:-/tmp}/cargo-test-output.log
 
-      - uses: ./.github/actions/setup-rust
-        with:
-          components: rustfmt, clippy
-          cache-prefix: "rust-lint-nightly-2026-07-01"
-
-      - name: Verify swagger-ui vendor archive
-        run: bash scripts/ci/check-swagger-ui-vendor.sh
-
-      - name: Test ignore reason gate
-        run: node scripts/ci/check-test-ignore-reason.mjs
-
-      - name: Check code format
-        run: cargo fmt --check --all
-
-      - name: Resolve affected crates (PR only)
-        # [K36] 只有 PR 收窄；push/schedule/dispatch 一律全量。
-        # 解析失败、base 不可达、改动落在全局文件（Cargo.toml / lib/** 扩圈到过半）时
-        # 脚本自身回落 --workspace，见 scripts/ci/rust-affected.mjs 的判定规则。
-        id: affected
-        if: github.event_name == 'pull_request'
+      - name: Test summary
+        if: always()
         run: |
-          # [K41] 两点差分：HEAD 是 refs/pull/N/merge（base + 本 PR 的合并结果），
-          # 浅仓里只有它与刚 fetch 的 base 两个对象，`git diff <base> HEAD` 不需要
-          # merge-base。原先的 `<base>...HEAD` 三点差分要 merge-base，深度1浅仓下
-          # 必然 `no merge base`，被脚本 catch 兜成 --workspace，收窄从未生效。
-          # fetch 与取值串成一条链：fetch 失败就不读 FETCH_HEAD（actions/checkout
-          # 自己写过它，可能残留 merge ref，会把 base 指到错误的提交）。
-          BASE="$(git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}" >/dev/null 2>&1 && git rev-parse FETCH_HEAD || true)"
-          if [ -z "$BASE" ]; then
-            ARGS="--workspace"
-          elif out="$(node scripts/ci/rust-affected.mjs --base "$BASE")"; then
-            ARGS="$out"
-          else
-            # 脚本非零退出时可能已经打印了半截内容，不能拼进 ARGS
-            ARGS="--workspace"
-          fi
-          [ -n "$ARGS" ] || ARGS="--workspace"
-          echo "args=$ARGS" >> "$GITHUB_OUTPUT"
-          echo "[rust-affected] $ARGS"
-
-      # [2026-12-22] 排障前置快照：Job 被 timeout 掐掉时，GitHub 不再执行后续步骤，
-      # 所以在跑 clippy **之前**先把宿主状态留在日志里。下次超时能直接看出是不是
-      # 「开始时宿主已经有 N 个 worker / load 已经很高」，而不是再靠猜 sccache 是否失效。
-      - name: Pre-flight snapshot (host / sccache)
-        run: |
-          echo "### rust-lint pre-flight"
-          echo "host=$(hostname)  nproc=$(nproc)"
-          echo "loadavg=$(cat /proc/loadavg)"
-          free -h | awk '/^Mem:/{print "mem used/total="$3"/"$2}'
-          echo "Runner.Worker 进程数=$(ps -eo args 2>/dev/null | grep -c "[R]unner.Worker")"
-          echo "并发 job 工作区数=$(ps -eo args 2>/dev/null | grep -o "/_work/[^/]*/" | sort -u | wc -l)"
-          sccache --show-stats 2>/dev/null | egrep 'Compile requests|Cache hits|Cache misses|hits rate' || echo "sccache: 不可用"
-          df -h . | tail -1
-      - name: Run Clippy
-        run: |
-          ARGS="${{ steps.affected.outputs.args }}"
-          [ -n "$ARGS" ] || ARGS="--workspace"
-          cargo clippy $ARGS --all-targets -- -D warnings
-
-      # 只在真的失败时再打一次，附 IO 采样；超时场景此步不会执行，preflight 已兜底。
-      - name: Diagnose on failure (host / sccache / io)
-        if: failure()
-        run: |
-          echo "### rust-lint failure diagnosis"
-          echo "loadavg=$(cat /proc/loadavg)"
-          echo "Runner.Worker 进程数=$(ps -eo args 2>/dev/null | grep -c "[R]unner.Worker")"
-          sccache --show-stats 2>/dev/null | head -20 || true
-          echo "--- iostat (3s)"
-          iostat -x 1 3 2>/dev/null | tail -20 || echo "iostat 不可用"
-          echo "--- top CPU"
-          ps -eo pcpu,rss,comm --sort=-pcpu 2>/dev/null | head -6 || true
+          echo "## Cargo Test Summary" >> $GITHUB_STEP_SUMMARY
+          echo "$(grep -E '^test result:' ${RUNNER_TEMP:-/tmp}/cargo-test-output.log | tail -1)" >> $GITHUB_STEP_SUMMARY
 
   # ──────────────────────────────────────────────────────────────────────────
   # [Gate FV] 表单值门禁：不允许把翻译后的文案当值提交
@@ -674,45 +726,6 @@ jobs:
   # docs/database/connection-governance.md「C. schema 前缀规则」。
   # 触发：rust 或 scripts 变更（基线/脚本本身改动也需要重新校验）。
   # ──────────────────────────────────────────────────────────────────────────
-
-  cargo-check:
-    name: Gate L · cargo check --all-targets -D warnings
-    needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
-    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - uses: ./.github/actions/setup-rust
-        with:
-          cache-prefix: "cargo-check-nightly-2026-07-01"
-
-      - name: Resolve affected crates (PR only)
-        # 与 rust-lint / rust-test 对齐：两点差分 base..HEAD；取不到 base 或脚本非零
-        # 一律回落 --workspace（宁可全量，不可漏检）。根因与用法见脚本头注释。
-        id: affected
-        if: github.event_name == 'pull_request'
-        run: |
-          BASE="$(git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}" >/dev/null 2>&1 && git rev-parse FETCH_HEAD || true)"
-          if [ -z "$BASE" ]; then
-            ARGS="--workspace"
-          elif out="$(node scripts/ci/rust-affected.mjs --base "$BASE")"; then
-            ARGS="$out"
-          else
-            ARGS="--workspace"
-          fi
-          [ -n "$ARGS" ] || ARGS="--workspace"
-          echo "args=$ARGS" >> "$GITHUB_OUTPUT"
-          echo "[rust-affected] $ARGS"
-
-      - name: Run cargo check (all targets)
-        run: |
-          ARGS="${{ steps.affected.outputs.args }}"
-          [ -n "$ARGS" ] || ARGS="--workspace"
-          RUSTFLAGS="-D warnings" SQLX_OFFLINE="true" cargo check $ARGS --all-targets --message-format=short
 
   # ──────────────────────────────────────────────────────────────────────────
   # mes-online-check：mes 真实 schema 在线编译门禁（防漂移 / 防倒退）
@@ -767,80 +780,9 @@ jobs:
   # 只有本 job / 本地 `cargo test -p <crate> --features db-tests` 才实跑。
   # 用超管账号起库：sqlx::test 需要 CREATEDB，每个用例自动建独立库。
   # ──────────────────────────────────────────────────────────────────────────
-  cargo-test:
-    # 保留 job id/name 以兼容既有分支保护；口径已收敛为 doctest（见下方步骤注释）。
-    name: Cargo Test (V251 blocking)
-    needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    # [2026-12-28] 60 → 120：本作业收敛为 doctest 之后仍要编整仓（实测日志 540 条
-    # `Compiling` 才走到一半），而 lane 只有 4 核配额，落 ws09-xx 时整条作业被 60 分钟
-    # job 上限腰斩。证据（都是真超时，不是被新 run 取代）：
-    #   run 52177125460 / job 161345813837（topems-ws09-04）：21:54:09Z 起，`Run doctests
-    #     only` 21:54:34Z→22:54:21Z 正好 60 分钟被掐，日志尾部只有容器收尾、无 `test result:`；
-    #   run 52185795620（topems-ws09-02）同样 60 分钟。
-    # 已知绿的历史时长分布（同一作业）：18 / 23 / 32 / 47 / 47 / 56 / 59 分钟——最长的 59 分钟
-    # 就贴在 60 上限边上，所以只要落 4 核 lane 就必红。只加预算，不改判定口径、不改 step 内容。
-    # 120 = pre-build(≈1m) + step 上限 110 + Test summary 收尾，满足「job 上限必须大于
-    # step 上限 + 收尾」。
-    timeout-minutes: 120
-    # V251: 已连续 3 版守绿，切换为 blocking
-    # V278+: shared-bootstrap default_init_db 单元测试需要真实 PostgreSQL 连接
-    # （ensure_master_data_refs_table CREATE TABLE / information_schema EXISTS 查询）
-    env:
-      POSTGRES_VERSION: '16'
-    # [2026-12-31] 迁离 docker service 容器：宿主 PG18 + 每 run 独立库（同 db-tests 口径）。
-    steps:
-      - name: Resolve DSN（宿主 PG18，固定 5432）
-        run: |
-          SU='postgres://postgres:postgres@localhost:5432/postgres'
-          psql "$SU" -v ON_ERROR_STOP=1 -q <<'SQL'
-          DO $$
-          BEGIN
-            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
-            ELSE
-              ALTER ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
-            END IF;
-          END
-          $$;
-          SQL
-          DB="topems_cargo_doctest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
-          psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
-          psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
-          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:5432/$DB" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: ./.github/actions/setup-rust
-        with:
-          enable-sccache: 'false'
-      - name: Wait for PostgreSQL
-        # 双保险：service health check 通过后，再显式等待 user/db 就绪
-        # 避免 cargo test 启动时 DB 进程在但 user/db 未初始化完成的 race
-        run: |
-          until pg_isready -h localhost -p 5432 -U topems_test; do
-            sleep 1
-          done
-      - name: Run doctests only
-        # [2026-12-28] 显式 step 上限 110：撞上限时报的是
-        # `The action 'Run doctests only' has timed out after 110 minutes.`，
-        # 比整条 job 被 job 上限静默 cancel（日志尾部只剩容器收尾、看不出卡在哪）可诊断得多。
-        timeout-minutes: 110
-        # C4: workspace 的单元/集成用例由 rust-test（nextest）单一路径覆盖；
-        # nextest 不执行 doctest，故本 job 收敛为 doctest 专用，避免全量重复跑。
-        # V278: topems-shared-core testing 模块写 tmp/openapi/*.json 到 workspace 根；
-        # topems-shared-bootstrap default_init_db 依赖 DATABASE_URL 真实验收。
-        run: cargo test --workspace --doc 2>&1 | tee ${RUNNER_TEMP:-/tmp}/cargo-test-output.log
-      - name: Test summary
-        if: always()
-        run: |
-          echo "## Cargo Test Summary" >> $GITHUB_STEP_SUMMARY
-          echo "$(grep -E '^test result:' ${RUNNER_TEMP:-/tmp}/cargo-test-output.log | tail -1)" >> $GITHUB_STEP_SUMMARY
-
   rust-test:
     name: Rust Tests
-    needs: [changes, rust-lint, cargo-check]
+    needs: [changes, rust-static]
     # [2026-12-24] 从「rust 或 ci 有改动」收窄成「rust 有改动」。
     # 起因：本 PR 只动 ops/runner/*.sh + .github/workflows/ci-heavy.yml + docs，
     # `ci == 'true'` 就把这条作业拉起来，而 `rust-affected.mjs` 对「没有 Rust 文件变更」
@@ -1139,7 +1081,7 @@ jobs:
     name: Rust Coverage
     # 覆盖率单独成 job：完整 workspace 的 llvm-cov 需要重新插桩编译，
     # 与 Rust Tests 串行会超过单 job 时间上限；拆开后两条链路并行且各自可解释。
-    needs: [changes, rust-lint, cargo-check]
+    needs: [changes, rust-static]
     # 2026-12-07：push 上跳过 Coverage（最贵的全量插桩），把 push 的结论锁定在
     # lint / gates / cargo check / Rust Tests；Coverage 由 PR、夜间 schedule、手动 dispatch 覆盖。
     # [K39] Coverage 从 PR 上撤掉：llvm-cov 全量插桩单次 83 分钟（2026-11 实测
@@ -1375,7 +1317,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   nightly-failure-notify:
     name: Nightly Failure Notify (schedule only)
-    needs: [cargo-check, cargo-test, rust-test, mes-online-check]
+    needs: [rust-static, rust-unit, rust-test, mes-online-check]
     if: (github.event_name == 'schedule' && failure()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-1"]') }}
     timeout-minutes: 30
@@ -1387,8 +1329,8 @@ jobs:
         with:
           script: |
             const gateResults = {
-              'cargo-check (Gate L · all-targets)': '${{ needs.cargo-check.result }}',
-              'cargo-test (V251 blocking)': '${{ needs.cargo-test.result }}',
+              'rust-static (fmt + clippy + cargo check)': '${{ needs.rust-static.result }}',
+              'rust-unit (doctest + 5-service smoke)': '${{ needs.rust-unit.result }}',
               'rust-test': '${{ needs.rust-test.result }}',
               'mes-online-check': '${{ needs.mes-online-check.result }}',
             };
@@ -2288,11 +2230,9 @@ jobs:
     if: always()
     needs:
       - changes
-      - rust-smoke
-      - rust-lint
-      - cargo-check
+      - rust-static
+      - rust-unit
       - mes-online-check
-      - cargo-test
       - rust-test
       - rust-coverage
       - rust-audit
@@ -2310,7 +2250,7 @@ jobs:
           REPO_SLUG: ${{ github.repository }}
         run: |
           set -uo pipefail
-          RESULTS="${{ needs.rust-smoke.result }} ${{ needs.rust-lint.result }} ${{ needs.cargo-check.result }} ${{ needs.mes-online-check.result }} ${{ needs.cargo-test.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.db-tests.result }} ${{ needs.openapi-spec-gate.result }} ${{ needs.runtime-sql-contract-gate.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }}"
+          RESULTS="${{ needs.rust-static.result }} ${{ needs.rust-unit.result }} ${{ needs.mes-online-check.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.db-tests.result }} ${{ needs.openapi-spec-gate.result }} ${{ needs.runtime-sql-contract-gate.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }}"
           # 本轮「本该真跑」的长跑作业：changes 判定有相关改动、且没显式 skip_rust、
           # 且不是 push 到分支（push 分支上这批作业按条件整组跳过，不构成假绿）。
           # 2026-12-24 实测的洞：Rust Lint 撞 75 分钟 job 上限被记成 cancelled（1/9），
@@ -2370,10 +2310,12 @@ jobs:
             CORE_RESULTS="$CORE_RESULTS $1=$2"
             [ "$2" = "success" ] || CORE_BAD="$CORE_BAD $1=$2"
           }
-          want rust-smoke                "${{ needs.rust-smoke.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED" "$NO_SKIP")"
-          want rust-lint                 "${{ needs.rust-lint.result }}"                 "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED" "$NO_SKIP")"
-          want cargo-check               "${{ needs.cargo-check.result }}"               "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED" "$NO_SKIP")"
-          want cargo-test                "${{ needs.cargo-test.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED")"
+          # [2026-01-01] rust-smoke/rust-lint/cargo-check/cargo-test 四条已合并为
+          # rust-static（原 lint+check）与 rust-unit（原 smoke+cargo-test）。want 行按新作业
+          # 一一对应，条件沿用合并前各自的 if：static 带 NO_SKIP，unit 沿用原 cargo-test
+          # 的「不看 skip_rust」口径。
+          want rust-static               "${{ needs.rust-static.result }}"              "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED" "$NO_SKIP")"
+          want rust-unit                 "${{ needs.rust-unit.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED")"
           want rust-test                 "${{ needs.rust-test.result }}"                 "$(and_all "$PR_OR_MANUAL" "$RUST_CHANGED" "$NO_SKIP")"
           want rust-coverage             "${{ needs.rust-coverage.result }}"             "$(and_all "$SCHED_OR_DISPATCH" "$RUST_OR_CI" "$NO_SKIP")"
           want rust-audit                "${{ needs.rust-audit.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_OR_POLICY" "$NO_SKIP")"
@@ -2399,11 +2341,9 @@ jobs:
             echo ""
             echo "| 作业 | 结果 |"
             echo "|---|---|"
-            echo "| Rust Smoke | ${{ needs.rust-smoke.result }} |"
-            echo "| Rust Lint | ${{ needs.rust-lint.result }} |"
-            echo "| Cargo Check (sqlx) | ${{ needs.cargo-check.result }} |"
+            echo "| Rust Static (fmt+clippy+check) | ${{ needs.rust-static.result }} |"
+            echo "| Rust Unit (doctest+smoke) | ${{ needs.rust-unit.result }} |"
             echo "| MES Online Check | ${{ needs.mes-online-check.result }} |"
-            echo "| Cargo Test | ${{ needs.cargo-test.result }} |"
             echo "| Rust Tests | ${{ needs.rust-test.result }} |"
             echo "| Rust Coverage | ${{ needs.rust-coverage.result }} |"
             echo "| Rust Audit | ${{ needs.rust-audit.result }} |"
