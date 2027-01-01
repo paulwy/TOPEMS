@@ -84,9 +84,11 @@ export const Modal: React.FC<ModalProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        // F-30：用 --z-modal（700），避免与使用 --z-modal-backdrop（600）的其他浮层同层叠加后被遮挡；
-        // 兜底值同时给出，防止未加载 tokens 时 z-index 变成 auto 导致弹窗被页面内容盖住。
-        zIndex: 'var(--z-modal, 700)',
+        // F-30：用 --z-modal 压过 --z-modal-backdrop(600)，避免同层叠加后被其它浮层遮挡。
+        // 兜底值给出是为了防止未加载 tokens 时 z-index 变成 auto（弹窗被页面内容盖住）——
+        // 但兜底值必须等于真实值：原先写的 700 是懒加载层 redesign-tokens.css 的旧值，
+        // 与 generated-tokens.css 的 1500 差一倍，读代码的人会以为弹窗比 --z-toast(800) 低。
+        zIndex: 'var(--z-modal, 1500)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

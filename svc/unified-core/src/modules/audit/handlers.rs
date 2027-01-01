@@ -1,6 +1,8 @@
+use axum::http::StatusCode;
 use axum::{
     extract::{Path, Query, State},
-    Extension,
+    response::IntoResponse,
+    Extension, Json,
 };
 use chrono::{DateTime, Utc};
 use topems_shared_core::TopemsError;
@@ -388,15 +390,11 @@ pub async fn get_operation_log_stats(
     tag = "Core-Audit",
     params(
         ("user_id" = Option<String>, Query, description = "操作人 ID"),
-        ("user_name" = Option<String>, Query, description = "操作人名称"),
-        ("module" = Option<String>, Query, description = "模块"),
-        ("operation" = Option<String>, Query, description = "动作"),
-        ("resource_type" = Option<String>, Query, description = "资源类型"),
-        ("resource_id" = Option<String>, Query, description = "资源 ID"),
-        ("trace_id" = Option<String>, Query, description = "链路 ID"),
+        ("user_name" = Option<String>, Query, description = "操作人名称（模糊匹配）"),
+        ("operation" = Option<String>, Query, description = "动作，精确匹配"),
         ("start_time" = Option<String>, Query, description = "起始时间"),
         ("end_time" = Option<String>, Query, description = "结束时间"),
-        ("success" = Option<bool>, Query, description = "是否成功"),
+        ("search" = Option<String>, Query, description = "关键字，匹配动作/变更前/变更后"),
         ("page" = Option<i64>, Query, description = "页码，默认 1"),
         ("page_size" = Option<i64>, Query, description = "每页条数，默认 20，上限 100"),
     ),
@@ -405,24 +403,9 @@ pub async fn get_operation_log_stats(
 pub async fn list_permission_changes(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
-    Query(query): Query<OperationLogQuery>,
+    Query(query): Query<super::audit_query::PermissionChangeQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    let audit_params = AuditLogQueryParams {
-        source: Some("permission_audit_logs".to_string()),
-        user_id: query.user_id.clone(),
-        username: query.user_name.clone(),
-        action: query.operation.clone(),
-        entity_type: query.resource_type.clone(),
-        resource: None,
-        status: None,
-        success: query.success,
-        ip_address: None,
-        start_date: query.start_time.clone(),
-        end_date: query.end_time.clone(),
-        search: None,
-        page: query.page,
-        page_size: query.page_size,
-    };
+    let audit_params = query.into_audit_params();
     let result =
         super::audit_query::query_audit_logs(Extension(txn_arc), State(state), Query(audit_params))
             .await;
@@ -568,6 +551,7 @@ pub async fn get_permission_change_stats(
         username: None,
         action: None,
         entity_type: None,
+        entity_id: None,
         resource: None,
         status: None,
         success: None,
@@ -630,34 +614,39 @@ pub async fn get_permission_change_stats(
     tag = "Core-Audit",
     params(
         ("user_id" = Option<String>, Query, description = "操作人 ID"),
-        ("user_name" = Option<String>, Query, description = "操作人名称"),
-        ("module" = Option<String>, Query, description = "模块"),
-        ("operation" = Option<String>, Query, description = "动作"),
-        ("resource_type" = Option<String>, Query, description = "资源类型"),
-        ("resource_id" = Option<String>, Query, description = "资源 ID"),
-        ("trace_id" = Option<String>, Query, description = "链路 ID"),
+        ("user_name" = Option<String>, Query, description = "操作人名称（模糊匹配）"),
+        ("operation" = Option<String>, Query, description = "动作，精确匹配"),
         ("start_time" = Option<String>, Query, description = "起始时间"),
         ("end_time" = Option<String>, Query, description = "结束时间"),
-        ("success" = Option<bool>, Query, description = "是否成功"),
-        ("page" = Option<i64>, Query, description = "页码，默认 1"),
-        ("page_size" = Option<i64>, Query, description = "每页条数，默认 20，上限 100"),
+        ("search" = Option<String>, Query, description = "关键字，匹配动作/变更前/变更后"),
+        ("format" = Option<String>, Query, description = "导出格式：csv（默认）/ json"),
     ),
-    responses((status = 200, description = "导出权限变更（JSON）"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "导出权限变更（csv/json）"), (status = 400, description = "参数非法"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn export_permission_changes(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
-    Query(query): Query<OperationLogQuery>,
+    Query(query): Query<super::audit_query::PermissionChangeQuery>,
 ) -> axum::response::Response {
+    let format = query.format.as_deref().unwrap_or("csv").to_lowercase();
+    if format != "csv" && format != "json" {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(ApiResponse::<()>::from(TopemsError::ValidationFailed(
+                format!("不支持的导出格式：{format}（可选 csv / json）"),
+            ))),
+        )
+            .into_response();
+    }
     let export_params = super::audit_query::ExportQueryParams {
         source: Some("permission_audit_logs".to_string()),
-        format: None,
+        format: Some(format),
         start_date: query.start_time.clone(),
         end_date: query.end_time.clone(),
         action: query.operation.clone(),
         status: None,
         user_id: query.user_id.clone(),
-        search: None,
+        search: query.search.clone(),
     };
     match super::audit_query::export_audit_logs(
         Extension(txn_arc),
@@ -680,40 +669,27 @@ pub async fn export_permission_changes(
     tag = "Core-Audit",
     params(
         ("user_id" = Option<String>, Query, description = "操作人 ID"),
-        ("user_name" = Option<String>, Query, description = "操作人名称"),
-        ("module" = Option<String>, Query, description = "模块"),
-        ("operation" = Option<String>, Query, description = "动作"),
-        ("resource_type" = Option<String>, Query, description = "资源类型"),
-        ("resource_id" = Option<String>, Query, description = "资源 ID"),
-        ("trace_id" = Option<String>, Query, description = "链路 ID"),
+        ("user_name" = Option<String>, Query, description = "操作人名称（模糊匹配）"),
+        ("operation" = Option<String>, Query, description = "动作，精确匹配"),
+        ("resource_type" = Option<String>, Query, description = "资源类型，精确匹配"),
+        ("resource_id" = Option<String>, Query, description = "资源 ID（UUID，精确匹配）"),
         ("start_time" = Option<String>, Query, description = "起始时间"),
         ("end_time" = Option<String>, Query, description = "结束时间"),
         ("success" = Option<bool>, Query, description = "是否成功"),
+        ("search" = Option<String>, Query, description = "关键字，匹配操作人/动作/资源类型"),
         ("page" = Option<i64>, Query, description = "页码，默认 1"),
         ("page_size" = Option<i64>, Query, description = "每页条数，默认 20，上限 100"),
     ),
-    responses((status = 200, description = "访问审计列表"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "访问审计列表"), (status = 400, description = "参数非法"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn list_access_logs(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
-    Query(query): Query<OperationLogQuery>,
+    Query(query): Query<super::audit_query::AccessLogQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    let audit_params = AuditLogQueryParams {
-        source: Some("audit_logs".to_string()),
-        user_id: query.user_id.clone(),
-        username: query.user_name.clone(),
-        action: query.operation.clone(),
-        entity_type: query.resource_type.clone(),
-        resource: query.trace_id.clone(),
-        status: None,
-        success: query.success,
-        ip_address: None,
-        start_date: query.start_time.clone(),
-        end_date: query.end_time.clone(),
-        search: None,
-        page: query.page,
-        page_size: query.page_size,
+    let audit_params = match query.into_audit_params() {
+        Ok(params) => params,
+        Err(msg) => return ApiResponse::from(TopemsError::ValidationFailed(msg)),
     };
     let result =
         super::audit_query::query_audit_logs(Extension(txn_arc), State(state), Query(audit_params))
@@ -868,6 +844,7 @@ async fn load_successful_login_count(state: &AppState, txn_arc: &RlsTxnCell) -> 
 pub async fn get_access_log_stats(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
+    Query(query): Query<super::audit_query::AccessLogStatsQuery>,
 ) -> ApiResponse<serde_json::Value> {
     let audit_params = AuditLogQueryParams {
         source: Some("audit_logs".to_string()),
@@ -875,12 +852,13 @@ pub async fn get_access_log_stats(
         username: None,
         action: None,
         entity_type: None,
+        entity_id: None,
         resource: None,
         status: None,
         success: None,
         ip_address: None,
-        start_date: None,
-        end_date: None,
+        start_date: query.start_time.clone(),
+        end_date: query.end_time.clone(),
         search: None,
         page: None,
         page_size: None,
@@ -938,34 +916,59 @@ pub async fn get_access_log_stats(
     tag = "Core-Audit",
     params(
         ("user_id" = Option<String>, Query, description = "操作人 ID"),
-        ("user_name" = Option<String>, Query, description = "操作人名称"),
-        ("module" = Option<String>, Query, description = "模块"),
-        ("operation" = Option<String>, Query, description = "动作"),
-        ("resource_type" = Option<String>, Query, description = "资源类型"),
-        ("resource_id" = Option<String>, Query, description = "资源 ID"),
-        ("trace_id" = Option<String>, Query, description = "链路 ID"),
+        ("user_name" = Option<String>, Query, description = "操作人名称（模糊匹配）"),
+        ("operation" = Option<String>, Query, description = "动作，精确匹配"),
         ("start_time" = Option<String>, Query, description = "起始时间"),
         ("end_time" = Option<String>, Query, description = "结束时间"),
-        ("success" = Option<bool>, Query, description = "是否成功"),
-        ("page" = Option<i64>, Query, description = "页码，默认 1"),
-        ("page_size" = Option<i64>, Query, description = "每页条数，默认 20，上限 100"),
+        ("search" = Option<String>, Query, description = "关键字，匹配操作人/动作/资源类型"),
+        ("format" = Option<String>, Query, description = "导出格式：csv（默认）/ json"),
     ),
-    responses((status = 200, description = "导出访问审计（JSON）"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "导出访问审计（csv/json）"), (status = 400, description = "参数非法"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn export_access_logs(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
-    Query(query): Query<OperationLogQuery>,
+    Query(query): Query<super::audit_query::AccessLogQuery>,
 ) -> axum::response::Response {
+    // 导出实现只支持 action/status/user_id/search/时间区间。资源类型、资源 ID、
+    // 成功与否三项若静默忽略，用户会拿到「过滤后仍全量」的文件——直接 400 说明。
+    if query
+        .resource_type
+        .as_deref()
+        .is_some_and(|v| !v.trim().is_empty())
+        || query
+            .resource_id
+            .as_deref()
+            .is_some_and(|v| !v.trim().is_empty())
+        || query.success.is_some()
+    {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(ApiResponse::<()>::from(TopemsError::ValidationFailed(
+                "访问审计导出暂不支持 resource_type / resource_id / success 过滤；请改用列表接口筛选后再导出".to_string(),
+            ))),
+        )
+            .into_response();
+    }
+    let format = query.format.as_deref().unwrap_or("csv").to_lowercase();
+    if format != "csv" && format != "json" {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(ApiResponse::<()>::from(TopemsError::ValidationFailed(
+                format!("不支持的导出格式：{format}（可选 csv / json）"),
+            ))),
+        )
+            .into_response();
+    }
     let export_params = super::audit_query::ExportQueryParams {
         source: Some("audit_logs".to_string()),
-        format: None,
+        format: Some(format),
         start_date: query.start_time.clone(),
         end_date: query.end_time.clone(),
         action: query.operation.clone(),
         status: None,
         user_id: query.user_id.clone(),
-        search: None,
+        search: query.search.clone(),
     };
     match super::audit_query::export_audit_logs(
         Extension(txn_arc),

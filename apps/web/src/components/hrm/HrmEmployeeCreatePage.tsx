@@ -10,6 +10,7 @@ import type { FormSection } from '@/components/templates/FormPageTemplate';
 import { PageContainer } from '@/components/common';
 import { employeeApi, departmentApi, positionApi, type Department, type Position } from '@/api/hrm';
 import { useNotification } from '@/hooks/useNotification';
+import { useDictionary } from '@/hooks/useDictionary';
 import { HRM_PATHS } from '@/module-configs/hrm/config';
 import { logger } from '@/utils/logger';
 
@@ -42,7 +43,7 @@ const employeeSchema = z.object({
   emergency_relation: z.string().optional(),
 });
 
-// 档位码全集（与后端 shared/grade.rs GRADES 对齐）
+// 档位码内置兜底（字典 employee_grade 未播种/加载失败时使用，与后端 shared/grade.rs GRADES 对齐）
 const GRADE_OPTIONS = ['P5', 'P6', 'P7', 'P8', 'M1', 'M2'].map((v) => ({ label: v, value: v }));
 
 // 用工类型标准集（kebab-case，与后端 shared/enums.rs EMPLOYMENT_TYPES 对齐）
@@ -95,6 +96,14 @@ const HrmEmployeeCreatePage: React.FC = () => {
   const departments = departmentsQuery.data || [];
   const positions = positionsQuery.data || [];
   const loading = departmentsQuery.isLoading || positionsQuery.isLoading;
+
+  // 职级档位由字典 employee_grade 驱动（后端平台预置 ∪ 本租户覆盖）；
+  // 字典未播种或加载失败时回退内置码表，保证建档不被卡死。
+  const { items: gradeDictItems } = useDictionary('employeeGrade');
+  const gradeOptions =
+    gradeDictItems.length > 0
+      ? gradeDictItems.map((it) => ({ label: it.name_zh || it.code, value: it.code }))
+      : GRADE_OPTIONS;
 
   const createMutation = useMutation({
     mutationFn: async (data: EmployeeFormData) => {
@@ -268,7 +277,7 @@ const HrmEmployeeCreatePage: React.FC = () => {
           name: 'joblevel',
           label: t('hrm.employee.k24'),
           type: 'select',
-          options: [{ label: '-', value: '' }, ...GRADE_OPTIONS],
+          options: [{ label: '-', value: '' }, ...gradeOptions],
           placeholder: t('hrm.hrm_employee_create_page.please_select_2'),
         },
         {
