@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T06:59:14.194Z",
+  "generated_at": "2027-01-01T09:51:16.358Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -8183,7 +8183,7 @@
     },
     "mes": {
       "value_count": 61,
-      "occurrences": 225,
+      "occurrences": 223,
       "values": [
         {
           "value": "completed",
@@ -8207,7 +8207,7 @@
         },
         {
           "value": "active",
-          "count": 20,
+          "count": 18,
           "covered": true,
           "samples": [
             "apps/web/src/components/mes/CapacityPage.tsx:206",
