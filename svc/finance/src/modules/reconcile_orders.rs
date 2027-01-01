@@ -28,6 +28,7 @@ use crate::modules::reconcile_status::{
     normalize_reconcile_item, normalize_reconcile_order, ReconcileOrderStatus,
 };
 use crate::shared::AppState;
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<AppState> {
     // B375：此前整个 Router 只挂 `finance:reconcile_orders:read`，
@@ -77,7 +78,7 @@ pub struct ListReconcileQuery {
     pub page_size: Option<i64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateReconcileRequest {
     pub counterparty_id: Option<Uuid>,
     pub counterparty_ids: Option<Vec<Uuid>>,
@@ -86,12 +87,12 @@ pub struct CreateReconcileRequest {
     pub end_date: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct DisputeReconcileRequest {
     pub reason: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateItemRequest {
     pub source_type: Option<String>,
     pub source_no: Option<String>,
@@ -471,6 +472,7 @@ pub async fn get_reconcile_items(
     security(("BearerAuth" = ["finance:reconcile_orders:write"])),
     post,
     path = "/api/finance/reconcile",
+    request_body = CreateReconcileRequest,
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/reconcile"), (status = 500, description = "服务内部错误")),
 )]
@@ -562,6 +564,7 @@ pub async fn create_reconcile_order(
     security(("BearerAuth" = ["finance:reconcile_orders:write"])),
     post,
     path = "/api/finance/reconcile/auto",
+    request_body = CreateReconcileRequest,
     tag = "Filled",
     responses((status = 200, description = "ok")),
 )]
@@ -740,6 +743,7 @@ pub async fn confirm_reconcile_order(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:reconcile_orders:write"])),
+    request_body = DisputeReconcileRequest,
     path = "/api/finance/reconcile/{order_id}/dispute",
     params(
         ("order_id" = String, Path, description = "order_id")
@@ -892,6 +896,7 @@ pub async fn cancel_reconcile_order(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:reconcile_orders:write"])),
+    request_body = UpdateItemRequest,
     path = "/api/finance/reconcile/{order_id}/items/{item_id}",
     params(
         ("order_id" = String, Path, description = "order_id"),

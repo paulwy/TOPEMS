@@ -39,6 +39,7 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::response::ApiResponse;
+use utoipa::ToSchema;
 
 // ==================== 枚举类型 ====================
 
@@ -543,7 +544,8 @@ pub struct DecisionEngine;
 
 // --- 请求/响应结构 ---
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = CreateScenarioRequestDecisionV60)]
 pub struct CreateScenarioRequest {
     pub name: String,
     pub scenario_type: Option<String>,
@@ -552,17 +554,18 @@ pub struct CreateScenarioRequest {
     pub constraints: Option<serde_json::Value>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct EvaluateScenarioRequest {
     pub parameters: Option<serde_json::Value>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = CompareScenariosRequestDecisionV60)]
 pub struct CompareScenariosRequest {
     pub scenario_ids: Vec<Uuid>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct SensitivityAnalysisRequest {
     pub parameter_name: Option<String>,
     pub variation: Option<f64>,
@@ -1085,7 +1088,8 @@ pub struct AlertEngine;
 
 // --- 请求结构 ---
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = CreateAlertRuleRequestDecisionV60)]
 pub struct CreateAlertRuleRequest {
     pub name: String,
     pub metric_name: String,
@@ -1111,18 +1115,18 @@ impl CreateAlertRuleRequest {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct EvaluateAlertsRequest {
     pub alerts: Vec<AlertEvaluationItem>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct AlertEvaluationItem {
     pub metric_name: String,
     pub current_value: f64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ConfigureChannelRequest {
     pub name: String,
     pub channel_type: Option<String>,
@@ -1563,7 +1567,7 @@ pub struct IntelligentScheduler;
 
 // --- 请求结构 ---
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateTaskRequest {
     pub name: String,
     pub task_type: Option<String>,
@@ -1572,7 +1576,7 @@ pub struct CreateTaskRequest {
     pub priority: Option<i32>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateTaskRequest {
     pub name: Option<String>,
     pub cron_expression: Option<String>,
@@ -1861,6 +1865,7 @@ impl IntelligentScheduler {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:decision:create"])),
+    request_body = CreateScenarioRequest,
     path = "/api/finance/finance-v60/decision/scenario",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v60/decision/scenario"), (status = 500, description = "服务内部错误")),
@@ -1902,6 +1907,7 @@ async fn create_scenario_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:decision:create"])),
+    request_body = Option<EvaluateScenarioRequest>,
     path = "/api/finance/finance-v60/decision/evaluate/{id}",
     tag = "Auto-Backfill",
     params(
@@ -2019,6 +2025,7 @@ pub async fn get_alternatives_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:decision:read"])),
+    request_body = CompareScenariosRequest,
     path = "/api/finance/finance-v60/decision/compare",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v60/decision/compare"), (status = 500, description = "服务内部错误")),
@@ -2070,6 +2077,7 @@ pub async fn get_decision_history_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:decision:create"])),
+    request_body = SensitivityAnalysisRequest,
     path = "/api/finance/finance-v60/decision/sensitivity/{id}",
     tag = "Auto-Backfill",
     params(
@@ -2099,6 +2107,7 @@ pub async fn sensitivity_analysis_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:invoice:write"])),
+    request_body = CreateAlertRuleRequest,
     path = "/finance/finance-v60/alert/rule",
     responses(
         (status = 200, description = "成功"),
@@ -2172,6 +2181,7 @@ pub async fn get_alert_rules_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:decision:create"])),
+    request_body = EvaluateAlertsRequest,
     path = "/api/finance/finance-v60/alert/evaluate",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v60/alert/evaluate"), (status = 500, description = "服务内部错误")),
@@ -2311,6 +2321,7 @@ pub async fn get_alert_history_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:decision:create"])),
+    request_body = ConfigureChannelRequest,
     path = "/api/finance/finance-v60/alert/channel",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v60/alert/channel"), (status = 500, description = "服务内部错误")),
@@ -2342,6 +2353,7 @@ pub async fn configure_channel_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:decision:create"])),
+    request_body = CreateTaskRequest,
     path = "/api/finance/finance-v60/schedule/task",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v60/schedule/task"), (status = 500, description = "服务内部错误")),
@@ -2528,6 +2540,7 @@ pub async fn list_executions_handler(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:decision:update"])),
+    request_body = UpdateTaskRequest,
     path = "/api/finance/finance-v60/schedule/task/{id}",
     tag = "Auto-Backfill",
     params(

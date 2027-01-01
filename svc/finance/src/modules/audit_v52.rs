@@ -40,6 +40,7 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::response::ApiResponse;
+use utoipa::ToSchema;
 
 // ==================== 枚举类型 ====================
 
@@ -166,7 +167,7 @@ pub struct AuditRule {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateAuditRuleRequest {
     pub name: String,
     pub category: String,
@@ -176,7 +177,7 @@ pub struct CreateAuditRuleRequest {
     pub is_active: Option<bool>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateAuditRuleRequest {
     pub name: Option<String>,
     pub category: Option<String>,
@@ -264,7 +265,7 @@ pub struct AlertConfig {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateAlertConfigRequest {
     pub channel: String,
     pub threshold: String,
@@ -297,12 +298,12 @@ pub struct AlertHistoryQueryParams {
     pub page_size: Option<i64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ResolveFindingRequest {
     pub resolution: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct AcknowledgeAlertRequest {
     pub acknowledged_by: String,
 }
@@ -318,7 +319,7 @@ pub struct DetectionSummary {
     pub resolved_count: i64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct RunAuditRequest {
     pub rule_ids: Option<Vec<Uuid>>,
 }
@@ -1879,6 +1880,7 @@ pub async fn auto_audit_scheduler(db: Db) {
     security(("BearerAuth" = ["finance:audit:write"])),
     post,
     path = "/audit-v52/rules",
+    request_body = CreateAuditRuleRequest,
     tag = "Audit-V52",
     operation_id = "create_audit_rule_handler",
     responses((status = 200, description = "OK")),
@@ -1936,6 +1938,7 @@ pub async fn list_audit_rules_handler(
     security(("BearerAuth" = ["finance:audit:write"])),
     put,
     path = "/api/finance/audit-v52/rules/{id}",
+    request_body = UpdateAuditRuleRequest,
     tag = "Auto-Backfill",
     params(
         ("id" = String, Path, description = "id"),
@@ -2049,6 +2052,7 @@ pub async fn get_audit_findings_handler(
     security(("BearerAuth" = ["finance:audit:write"])),
     post,
     path = "/audit-v52/findings/{id}/resolve",
+    request_body = ResolveFindingRequest,
     tag = "Audit-V52",
     operation_id = "resolve_finding_handler",
     responses((status = 200, description = "OK")),
@@ -2086,6 +2090,7 @@ pub async fn resolve_finding_handler(
     security(("BearerAuth" = ["finance:audit:write"])),
     post,
     path = "/api/finance/audit-v52/run",
+    request_body = RunAuditRequest,
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/audit-v52/run"), (status = 500, description = "服务内部错误")),
 )]
@@ -2205,6 +2210,7 @@ pub async fn get_detection_summary_handler(
     security(("BearerAuth" = ["finance:audit:write"])),
     post,
     path = "/api/finance/audit-v52/anomaly/config",
+    request_body(content = Object, description = "任意 JSON 请求体"),
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/audit-v52/anomaly/config"), (status = 500, description = "服务内部错误")),
 )]
@@ -2301,6 +2307,7 @@ pub async fn get_alerts_handler(
     security(("BearerAuth" = ["finance:audit:write"])),
     post,
     path = "/audit-v52/alerts/config",
+    request_body = CreateAlertConfigRequest,
     tag = "Audit-V52",
     operation_id = "create_alert_config_handler",
     responses((status = 200, description = "OK")),
@@ -2352,6 +2359,7 @@ pub async fn list_alert_configs_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:audit:write"])),
+    request_body = AcknowledgeAlertRequest,
     path = "/api/finance/audit-v52/alerts/{id}/acknowledge",
     tag = "Auto-Backfill",
     params(

@@ -47,6 +47,7 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::response::ApiResponse;
+use utoipa::ToSchema;
 
 // ==================== ValidationError ====================
 
@@ -665,7 +666,7 @@ pub struct ReconciliationResult {
     pub notes: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct BankTransaction {
     pub id: String,
     pub date: DateTime<Utc>,
@@ -676,7 +677,7 @@ pub struct BankTransaction {
     pub counterparty: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct SystemRecord {
     pub id: String,
     pub date: DateTime<Utc>,
@@ -809,7 +810,7 @@ impl PaymentResult {
 
 pub struct AutoReconciler;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateRuleRequest {
     pub name: String,
     pub match_type: Option<String>,
@@ -817,13 +818,13 @@ pub struct CreateRuleRequest {
     pub enabled: Option<bool>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct ReconcileBatchRequest {
     pub bank_transactions: Vec<BankTransaction>,
     pub system_records: Vec<SystemRecord>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ReconcileSingleRequest {
     pub bank_transaction: BankTransaction,
     pub system_record: SystemRecord,
@@ -1230,7 +1231,7 @@ impl AutoReconciler {
 
 pub struct InvoiceRecognizer;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct RecognizeInvoiceRequest {
     pub raw_text: Option<String>,
     pub number: Option<String>,
@@ -1241,7 +1242,7 @@ pub struct RecognizeInvoiceRequest {
     pub items: Option<Vec<InvoiceItemInput>>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct InvoiceItemInput {
     pub description: String,
     pub quantity: Option<f64>,
@@ -1667,7 +1668,7 @@ impl InvoiceRecognizer {
 
 pub struct ElectronicPaymentProcessor;
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct InitiatePaymentRequest {
     pub amount: Decimal,
     pub currency: Option<String>,
@@ -2027,6 +2028,7 @@ pub struct ReconRuleQueryParams {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:settlement:write"])),
+    request_body = ReconcileBatchRequest,
     path = "/api/finance/finance-v55/reconcile/batch",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v55/reconcile/batch"), (status = 500, description = "服务内部错误")),
@@ -2076,6 +2078,7 @@ pub async fn reconcile_batch_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:settlement:write"])),
+    request_body = ReconcileSingleRequest,
     path = "/api/finance/finance-v55/reconcile/single",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v55/reconcile/single"), (status = 500, description = "服务内部错误")),
@@ -2148,6 +2151,7 @@ pub async fn get_recon_results_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:settlement:write"])),
+    request_body = CreateRuleRequest,
     path = "/api/finance/finance-v55/reconcile/rules",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v55/reconcile/rules"), (status = 500, description = "服务内部错误")),
@@ -2261,7 +2265,7 @@ pub struct InvoiceListQueryParams {
     pub status: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct MatchInvoiceRequest {
     pub purchase_order_id: String,
 }
@@ -2269,6 +2273,7 @@ pub struct MatchInvoiceRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:settlement:write"])),
+    request_body = RecognizeInvoiceRequest,
     path = "/api/finance/finance-v55/invoice/recognize",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v55/invoice/recognize"), (status = 500, description = "服务内部错误")),
@@ -2445,6 +2450,7 @@ pub async fn post_invoice_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:settlement:write"])),
+    request_body = MatchInvoiceRequest,
     path = "/api/finance/finance-v55/invoice/match",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v55/invoice/match"), (status = 500, description = "服务内部错误")),
@@ -2483,7 +2489,7 @@ pub struct PaymentListQueryParams {
     pub status: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct SchedulePaymentRequest {
     pub amount: Decimal,
     pub currency: Option<String>,
@@ -2505,6 +2511,7 @@ impl SchedulePaymentRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:settlement:write"])),
+    request_body = InitiatePaymentRequest,
     path = "/api/finance/finance-v55/payment/initiate",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v55/payment/initiate"), (status = 500, description = "服务内部错误")),
@@ -2666,6 +2673,7 @@ pub async fn list_payments_v55_alias(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:settlement:write"])),
+    request_body = SchedulePaymentRequest,
     path = "/api/finance/finance-v55/payment/schedule",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v55/payment/schedule"), (status = 500, description = "服务内部错误")),

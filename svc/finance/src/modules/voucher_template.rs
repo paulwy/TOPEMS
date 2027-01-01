@@ -27,12 +27,14 @@ pub struct TemplatePathParams {
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = CopyTemplateRequestVoucherTemplate)]
 pub struct CopyTemplateRequest {
     pub new_code: Option<String>,
     pub new_name: String,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = ToggleTemplateRequestVoucherTemplate)]
 pub struct ToggleTemplateRequest {
     pub isactive: bool,
 }
@@ -62,6 +64,7 @@ pub struct MatchTemplateRequest {
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = ToggleRuleRequestVoucherTemplate)]
 pub struct ToggleRuleRequest {
     pub isactive: bool,
 }
@@ -751,6 +754,7 @@ pub struct AutoGenerateRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:voucher:create"])),
+    request_body = AutoGenerateRequest,
     path = "/api/finance/voucher/generate/auto",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/voucher/generate/auto"), (status = 500, description = "服务内部错误")),

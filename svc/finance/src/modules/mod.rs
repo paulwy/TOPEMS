@@ -745,6 +745,7 @@ pub async fn post_voucher(
 #[utoipa::path(
     put,
     path = "/api/finance/vouchers/{voucher_id}",
+    request_body = UpdateVoucherRequest,
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:voucher:update"])),
@@ -1097,6 +1098,7 @@ pub async fn open_period(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:account:create"])),
+    request_body = CreateAuxiliaryAccountRequest,
     path = "/api/finance/aux-accounts",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/aux-accounts"), (status = 500, description = "服务内部错误")),
@@ -1339,6 +1341,7 @@ async fn get_cash_flow(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:voucher:create"])),
+    request_body = BatchVoucherRequest,
     path = "/api/finance/vouchers/batch/submit",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/vouchers/batch/submit"), (status = 500, description = "服务内部错误")),
@@ -1375,6 +1378,7 @@ pub async fn batch_submit_vouchers(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:voucher:create"])),
+    request_body = BatchVoucherRequest,
     path = "/api/finance/vouchers/batch/approve",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/vouchers/batch/approve"), (status = 500, description = "服务内部错误")),
@@ -1412,6 +1416,7 @@ pub async fn batch_approve_vouchers(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:voucher:create"])),
+    request_body = BatchVoucherRequest,
     path = "/api/finance/vouchers/batch/post",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/vouchers/batch/post"), (status = 500, description = "服务内部错误")),
@@ -1486,6 +1491,7 @@ pub async fn export_vouchers(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:period:write"])),
+    request_body = YearEndCloseRequest,
     path = "/api/finance/year-end-close",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/year-end-close"), (status = 500, description = "服务内部错误")),
@@ -1993,6 +1999,7 @@ pub struct WriteOffRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:payment:create"])),
+    request_body = WriteOffRequest,
     path = "/api/finance/payments/write-off",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/payments/write-off"), (status = 500, description = "服务内部错误")),
@@ -2300,6 +2307,7 @@ pub async fn delete_approval_config_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:approval:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/approvals/submit",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/approvals/submit"), (status = 500, description = "服务内部错误")),
@@ -2360,6 +2368,7 @@ pub async fn submit_approval(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:expense_approval:update"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/approvals/approve",
     responses(
         (status = 200, description = "成功"),
@@ -2435,6 +2444,7 @@ pub async fn approve_approval(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:approval:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/approvals/reject",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/approvals/reject"), (status = 500, description = "服务内部错误")),
@@ -2496,6 +2506,7 @@ pub async fn reject_approval(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:approval:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/approvals/cancel",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/approvals/cancel"), (status = 500, description = "服务内部错误")),
@@ -2745,6 +2756,7 @@ pub async fn get_voucher_template_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:voucher:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/voucher-templates",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/voucher-templates"), (status = 500, description = "服务内部错误")),
@@ -2792,6 +2804,7 @@ pub async fn create_voucher_template_handler(
 #[utoipa::path(
     put,
     path = "/api/finance/voucher-templates/{template_id}",
+    request_body(content = Object, description = "任意 JSON 请求体"),
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:voucher:update"])),
@@ -2919,6 +2932,7 @@ pub async fn set_default_template_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:voucher:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/voucher-templates/apply",
     responses(
         (status = 200, description = "成功"),
@@ -2967,7 +2981,8 @@ pub async fn apply_template_handler(
 
 // ========== V40.0 Phase 8 扩展: 凭证模板复制/切换/匹配/统计 ==========
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = CopyTemplateRequestModules)]
 pub struct CopyTemplateRequest {
     pub new_code: Option<String>,
     pub new_name: String,
@@ -2976,6 +2991,7 @@ pub struct CopyTemplateRequest {
 #[utoipa::path(
     post,
     path = "/api/finance/voucher-templates/{template_id}/copy",
+    request_body = CopyTemplateRequest,
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:voucher:create"])),
@@ -3041,7 +3057,8 @@ async fn copy_template_handler(
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = ToggleTemplateRequestModules)]
 pub struct ToggleTemplateRequest {
     pub isactive: bool,
 }
@@ -3049,6 +3066,7 @@ pub struct ToggleTemplateRequest {
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:voucher:update"])),
+    request_body = ToggleTemplateRequest,
     path = "/api/finance/voucher-templates/{template_id}/toggle",
     params(
         ("template_id" = String, Path, description = "template_id")
@@ -3124,7 +3142,7 @@ pub async fn toggle_template_handler(
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct MatchTemplateRequest {
     pub source_module: Option<String>,
     pub source_type: Option<String>,
@@ -3136,6 +3154,7 @@ pub struct MatchTemplateRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:voucher:read"])),
+    request_body = MatchTemplateRequest,
     path = "/api/finance/voucher-templates/match",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -3322,7 +3341,8 @@ pub async fn get_template_usage_stats_handler(
 
 // ========== 模板分录 CRUD ==========
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = AddTemplateEntryRequestModules)]
 pub struct AddTemplateEntryRequest {
     pub description: Option<String>,
     pub account_code: String,
@@ -3334,6 +3354,7 @@ pub struct AddTemplateEntryRequest {
 #[utoipa::path(
     post,
     path = "/api/finance/voucher-templates/{template_id}/entries",
+    request_body = AddTemplateEntryRequest,
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:voucher:create"])),
@@ -3431,7 +3452,7 @@ async fn add_template_entry_handler(
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateTemplateEntryRequest {
     pub description: Option<String>,
     pub account_code: Option<String>,
@@ -3443,6 +3464,7 @@ pub struct UpdateTemplateEntryRequest {
 #[utoipa::path(
     put,
     path = "/api/finance/voucher-templates/{template_id}/entries/{entry_id}",
+    request_body = UpdateTemplateEntryRequest,
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:voucher:update"])),
@@ -3589,7 +3611,7 @@ async fn delete_template_entry_handler(
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ReorderEntriesRequest {
     pub entry_ids: Vec<Uuid>,
 }
@@ -3597,6 +3619,7 @@ pub struct ReorderEntriesRequest {
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:voucher:update"])),
+    request_body = ReorderEntriesRequest,
     path = "/api/finance/voucher-templates/{template_id}/entries/reorder",
     params(
         ("template_id" = String, Path, description = "template_id")
@@ -3961,6 +3984,7 @@ pub async fn get_generation_rule_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:voucher:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/voucher-generation-rules",
     tag = "Voucher Generation Rule",
     responses((status = 200, description = "post /api/finance/voucher-generation-rules"), (status = 500, description = "服务内部错误")),
@@ -4008,6 +4032,7 @@ pub async fn create_generation_rule_handler(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:voucher:update"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/voucher-generation-rules/{rule_id}",
     tag = "Voucher Generation Rule",
     params(
@@ -4094,7 +4119,7 @@ pub async fn delete_generation_rule_handler(
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ToggleRuleRequest {
     pub isactive: bool,
 }
@@ -4102,6 +4127,7 @@ pub struct ToggleRuleRequest {
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:voucher:update"])),
+    request_body = ToggleRuleRequest,
     path = "/api/finance/voucher-generation-rules/{rule_id}/toggle",
     tag = "Voucher Generation Rule",
     params(
@@ -4179,6 +4205,7 @@ pub async fn toggle_generation_rule_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:voucher:read"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/voucher-generation-rules/test",
     responses(
         (status = 200, description = "成功"),
@@ -4231,6 +4258,7 @@ pub async fn test_rule_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:voucher:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/voucher-generation-rules/generate",
     tag = "Voucher Generation Rule",
     responses((status = 200, description = "post /api/finance/voucher-generation-rules/generate"), (status = 500, description = "服务内部错误")),
@@ -4285,6 +4313,7 @@ pub struct U8ImportQueryParams {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:voucher:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/u8-import/import",
     responses(
         (status = 200, description = "成功"),
@@ -4564,6 +4593,7 @@ pub async fn get_receivable_aging_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:receivable:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/receivables/batch",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/receivables/batch"), (status = 500, description = "服务内部错误")),
@@ -4654,6 +4684,7 @@ pub async fn get_payable_aging_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:receivable_payable:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/payables/batch",
     tag = "Payable",
     operation_id = "batch_create_payables_handler",
@@ -4814,6 +4845,7 @@ pub async fn get_collection_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:receipt:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/collections",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/collections"), (status = 500, description = "服务内部错误")),
@@ -4924,6 +4956,7 @@ pub async fn create_collection_handler(
 #[utoipa::path(
     put,
     path = "/api/finance/collections/{collection_id}",
+    request_body(content = Object, description = "任意 JSON 请求体"),
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:receivable:read"])),
@@ -4996,6 +5029,7 @@ async fn delete_collection_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:receivable:update"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/collections/write-off",
     responses(
         (status = 200, description = "成功"),
@@ -5067,6 +5101,7 @@ pub async fn write_off_collection_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:receivable:update"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/collections/{collection_id}/attach",
     responses(
         (status = 200, description = "成功"),
@@ -5247,6 +5282,7 @@ pub async fn export_collections_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:receivable:update"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/collections/{collection_id}/allocate",
     params(("collection_id" = String, Path, description = "收款记录 ID")),
     responses(
@@ -5308,6 +5344,7 @@ pub async fn allocate_collection_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:receivable:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/prepayments",
     responses(
         (status = 200, description = "成功"),
@@ -5535,6 +5572,7 @@ pub async fn get_prepayment_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:receivable:update"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/prepayments/{prepayment_id}/apply",
     params(("prepayment_id" = String, Path, description = "预收台账 ID")),
     responses(
@@ -5738,6 +5776,7 @@ pub async fn get_refund_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:receivable:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/refunds",
     responses(
         (status = 200, description = "成功"),
@@ -5827,6 +5866,7 @@ pub async fn approve_refund_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:receivable:update"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/refunds/{refund_id}/reject",
     params(("refund_id" = String, Path, description = "退款单 ID")),
     responses(
@@ -6067,6 +6107,7 @@ pub async fn settle_receivable_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:receipt:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/collections/batch-write-off",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/collections/batch-write-off"), (status = 500, description = "服务内部错误")),
@@ -6225,6 +6266,7 @@ pub async fn get_payment_record_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:payment:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/ap/payments",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/payment-records"), (status = 500, description = "服务内部错误")),
@@ -6266,6 +6308,7 @@ pub async fn create_payment_record_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:read"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/payment-records",
     tag = "finance",
     responses((status = 200, description = "OK"))
@@ -6377,6 +6420,7 @@ pub async fn reject_payment_record_handler(
 #[utoipa::path(
     put,
     path = "/api/finance/payment-records/{payment_id}",
+    request_body(content = Object, description = "任意 JSON 请求体"),
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:payment:read"])),
@@ -6452,6 +6496,7 @@ async fn delete_payment_record_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:payment:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/payment-records/write-off",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/payment-records/write-off"), (status = 500, description = "服务内部错误")),
@@ -6497,6 +6542,7 @@ pub async fn write_off_payment_record_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:admin"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/payment-records/batch-write-off",
     responses(
         (status = 200, description = "成功"),
@@ -7294,6 +7340,7 @@ pub async fn import_vouchers_general(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:voucher:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/vouchers/import/u8",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/vouchers/import/u8"), (status = 500, description = "服务内部错误")),
@@ -7938,6 +7985,7 @@ fn account_transition_allowed(from: &str, to: &str) -> bool {
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:account:update"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/accounts/{account_id}",
     tag = "Auto-Backfill",
     params(
@@ -8185,6 +8233,7 @@ pub async fn delete_account(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:account:create"])),
+    request_body = BatchCreateAccountChildrenRequest,
     path = "/api/finance/accounts/{account_id}/children-batch",
     tag = "Auto-Backfill",
     params(
@@ -8522,6 +8571,7 @@ pub async fn get_opening_balance(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:opening_balance:update"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/accounts/opening-balances/{id}",
     tag = "Auto-Backfill",
     params(
@@ -8673,6 +8723,7 @@ pub async fn delete_opening_balance(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:opening_balance:create"])),
+    request_body = Vec<serde_json::Value>,
     path = "/api/finance/accounts/opening-balances/batch",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/accounts/opening-balances/batch"), (status = 500, description = "服务内部错误")),
@@ -8846,6 +8897,7 @@ pub async fn import_opening_balances(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:opening_balance:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/accounts/opening-balances",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/accounts/opening-balances"), (status = 500, description = "服务内部错误")),
@@ -8967,6 +9019,7 @@ pub async fn create_opening_balances(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:opening_balance:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/accounts/{account_id}/opening-balance",
     tag = "Auto-Backfill",
     params(
@@ -9104,6 +9157,7 @@ pub async fn set_opening_balance(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:opening_balance:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/accounts/opening-balances/carry-forward",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/accounts/opening-balances/carry-forward"), (status = 500, description = "服务内部错误")),
@@ -9220,6 +9274,7 @@ pub async fn get_counterparty_customer(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:account:update"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/counterparty/customers/{customer_id}",
     tag = "Auto-Backfill",
     params(
@@ -9290,6 +9345,7 @@ pub async fn get_counterparty_supplier(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:account:update"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/counterparty/suppliers/{supplier_id}",
     tag = "Auto-Backfill",
     params(

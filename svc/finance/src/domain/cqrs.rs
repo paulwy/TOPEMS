@@ -10,6 +10,7 @@ use super::materialized_view::*;
 use super::pg_event_store::PgEventStore;
 use super::pg_materialized_views::{PgReceivableAgingView, PgVoucherSummaryView};
 use super::projector::EventProjector;
+use utoipa::ToSchema;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CommandResult {
@@ -149,7 +150,7 @@ impl<T: EventStore + Send + Sync + 'static> CommandHandler<T> {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct CreateVoucherCommand {
     pub voucher_id: Option<String>,
     pub voucher_no: String,
@@ -158,13 +159,13 @@ pub struct CreateVoucherCommand {
     pub created_by: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct PostVoucherCommand {
     pub voucher_no: Option<String>,
     pub posted_by: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct ReverseVoucherCommand {
     pub voucher_no: Option<String>,
     pub reversed_by: String,

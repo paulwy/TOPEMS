@@ -1362,6 +1362,7 @@ pub async fn create_consolidation_entity(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:report:update"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/reports/consolidated/entities/{entity_id}",
     tag = "Auto-Backfill",
     params(
@@ -1544,6 +1545,7 @@ pub async fn get_intercompany_elims(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:report:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/reports/consolidated/elims",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/reports/consolidated/elims"), (status = 500, description = "服务内部错误"), (status = 501, description = "尚未实现：抵消规则维护归属 ERP 合并模块")),
@@ -1592,6 +1594,7 @@ pub async fn export_consolidated_report(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:report:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/finance/reports/export/batch",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/reports/export/batch"), (status = 500, description = "服务内部错误"), (status = 501, description = "尚未实现：批量导出无真实文件生成与存储")),

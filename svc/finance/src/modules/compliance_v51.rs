@@ -174,7 +174,7 @@ pub struct ControlPoint {
 }
 
 /// 创建控制点请求
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateControlPointRequest {
     pub code: String,
     pub name: String,
@@ -187,7 +187,7 @@ pub struct CreateControlPointRequest {
 }
 
 /// 更新控制点请求
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateControlPointRequest {
     pub name: Option<String>,
     pub description: Option<String>,
@@ -222,7 +222,7 @@ pub struct ControlMatrix {
 }
 
 /// 生成内控矩阵请求
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct GenerateControlMatrixRequest {
     pub name: String,
     pub period: String,
@@ -254,7 +254,7 @@ pub struct RiskAssessment {
 }
 
 /// 创建风险评估请求
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateRiskAssessmentRequest {
     pub control_point_id: Uuid,
     pub likelihood: String,
@@ -314,7 +314,7 @@ pub struct ComplianceIssueV51 {
 }
 
 /// 生成合规报告请求
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct GenerateComplianceReportRequest {
     pub report_type: String,
     pub period_start: DateTime<Utc>,
@@ -1040,6 +1040,7 @@ impl ComplianceReportV51 {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:invoice:write"])),
+    request_body = CreateControlPointRequest,
     path = "/compliance-v51/control-points",
     tag = "Compliance-V51",
     operation_id = "create_control_point_handler",
@@ -1164,6 +1165,7 @@ pub async fn get_control_point_handler(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:compliance:update"])),
+    request_body = UpdateControlPointRequest,
     path = "/api/finance/compliance-v51/control-points/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1241,6 +1243,7 @@ pub async fn delete_control_point_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:write"])),
+    request_body = GenerateControlMatrixRequest,
     path = "/compliance-v51/control-matrices/generate",
     tag = "Compliance-V51",
     operation_id = "generate_control_matrix_handler",
@@ -1327,6 +1330,7 @@ pub async fn list_control_matrices_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:compliance:create"])),
+    request_body = CreateRiskAssessmentRequest,
     path = "/api/finance/compliance-v51/risk-assessments",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/compliance-v51/risk-assessments"), (status = 500, description = "服务内部错误")),
@@ -1484,6 +1488,7 @@ pub async fn get_risk_summary_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:read"])),
+    request_body = GenerateComplianceReportRequest,
     path = "/api/finance/compliance-v51/reports/generate",
     tag = "finance",
     responses((status = 200, description = "OK"))

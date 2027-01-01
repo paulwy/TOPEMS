@@ -45,6 +45,7 @@ use uuid::Uuid;
 use crate::modules::collection_status::CollectionStatus;
 use crate::services::FinanceService;
 use crate::shared::AppState;
+use utoipa::ToSchema;
 
 /// 销售发票生命周期：draft → issued → paid；issued/overdue 可 cancelled；
 /// paid、cancelled 为终态；同态幂等。
@@ -121,7 +122,7 @@ pub struct SalesInvoiceOut {
     pub red_flush_of: Option<Uuid>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct InvoiceCreatePayload {
     pub invoice_number: String,
     pub customer_id: Uuid,
@@ -145,7 +146,7 @@ fn default_total_calc() -> Decimal {
     Decimal::ZERO
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct InvoiceUpdatePayload {
     #[serde(default)]
     pub customer_name: Option<String>,
@@ -159,12 +160,12 @@ pub struct InvoiceUpdatePayload {
     pub invoice_type: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CancelPayload {
     pub reason: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct RedFlushPayload {
     #[serde(default)]
     pub reason: Option<String>,
@@ -210,7 +211,7 @@ pub struct CollectionOut {
     pub confirmed_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CollectionCreatePayload {
     #[serde(default)]
     pub collection_number: String,
@@ -232,7 +233,7 @@ pub struct CollectionCreatePayload {
     pub remark: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct BatchConfirmPayload {
     pub record_ids: Vec<Uuid>,
 }
@@ -541,6 +542,7 @@ fn normalize_invoice_type(v: &str) -> Option<&'static str> {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:sales_invoice:write"])),
+    request_body = InvoiceCreatePayload,
     path = "/api/finance/sales-invoices",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/sales-invoices"), (status = 500, description = "服务内部错误")),
@@ -636,6 +638,7 @@ pub async fn create_sales_invoice(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:sales_invoice:write"])),
+    request_body = InvoiceUpdatePayload,
     path = "/api/finance/sales-invoices/{id}",
     tag = "Auto-Backfill",
     params(
@@ -892,6 +895,7 @@ pub async fn issue_sales_invoice(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:sales_invoice:write"])),
+    request_body = CancelPayload,
     path = "/api/finance/sales-invoices/{id}/cancel",
     params(
         ("id" = String, Path, description = "id")
@@ -950,6 +954,7 @@ pub async fn cancel_sales_invoice(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:sales_invoice:write"])),
+    request_body = RedFlushPayload,
     path = "/api/finance/sales-invoices/{id}/red-flush",
     params(
         ("id" = String, Path, description = "id")
@@ -1277,6 +1282,7 @@ pub async fn get_collection(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:receipt:create"])),
+    request_body = CollectionCreatePayload,
     path = "/api/finance/sales-collections",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/sales-collections"), (status = 500, description = "服务内部错误")),
@@ -1533,6 +1539,7 @@ pub async fn confirm_collection(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:sales_invoice:write"])),
+    request_body = BatchConfirmPayload,
     path = "/api/finance/sales-collections/batch-confirm",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),

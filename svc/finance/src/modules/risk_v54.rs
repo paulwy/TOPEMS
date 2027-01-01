@@ -375,7 +375,7 @@ pub struct FraudScore {
     pub scored_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct Transaction {
     pub id: String,
     pub account_id: String,
@@ -765,7 +765,7 @@ impl RealTimeRiskMonitor {
 
 pub struct AntiFraudEngine;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ScoreTransactionRequest {
     pub transaction: Transaction,
 }
@@ -1037,13 +1037,13 @@ impl AntiFraudEngine {
 
 pub struct AutoComplianceReviewer;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ReviewEntityRequest {
     pub entity_type: String,
     pub entity_id: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateWorkflowRequest {
     pub entity_type: String,
     pub entity_id: String,
@@ -1561,6 +1561,7 @@ async fn resolve_alert_handler(
     security(("BearerAuth" = ["finance:admin"])),
     post,
     path = "/api/finance/finance-v54/fraud/score",
+    request_body = ScoreTransactionRequest,
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v54/fraud/score"), (status = 500, description = "服务内部错误")),
 )]
@@ -1612,7 +1613,7 @@ pub async fn get_fraud_rules_handler(
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateFraudRuleRequest {
     pub name: Option<String>,
     pub condition: Option<String>,
@@ -1625,6 +1626,7 @@ pub struct UpdateFraudRuleRequest {
     security(("BearerAuth" = ["finance:admin"])),
     put,
     path = "/api/finance/finance-v54/fraud/rules/{id}",
+    request_body = UpdateFraudRuleRequest,
     tag = "Auto-Backfill",
     params(
         ("id" = String, Path, description = "id"),
@@ -1698,6 +1700,7 @@ pub async fn get_fraud_score_handler(
     security(("BearerAuth" = ["finance:admin"])),
     post,
     path = "/api/finance/finance-v54/compliance/review",
+    request_body = ReviewEntityRequest,
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v54/compliance/review"), (status = 500, description = "服务内部错误")),
 )]
@@ -1806,6 +1809,7 @@ pub async fn get_compliance_status_handler(
     security(("BearerAuth" = ["finance:admin"])),
     post,
     path = "/api/finance/finance-v54/compliance/workflow",
+    request_body = CreateWorkflowRequest,
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v54/compliance/workflow"), (status = 500, description = "服务内部错误")),
 )]

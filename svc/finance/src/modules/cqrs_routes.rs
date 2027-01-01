@@ -47,6 +47,7 @@ pub struct PaginatedEventsResponse {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:voucher:create"])),
+    request_body = CreateVoucherCommand,
     path = "/finance/cqrs/commands/create-voucher",
     responses(
         (status = 501, description = "CQRS 写命令/读模型仅进程内生效，未接线 PgCqrsContext"),
@@ -71,6 +72,7 @@ pub async fn handle_create_voucher(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:voucher:update"])),
+    request_body = PostVoucherCommand,
     path = "/finance/cqrs/commands/post-voucher/{id}",
     tag = "Auto-Backfill",
     params(
@@ -90,6 +92,7 @@ pub async fn handle_post_voucher(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:voucher:update"])),
+    request_body = ReverseVoucherCommand,
     path = "/finance/cqrs/commands/reverse-voucher/{id}",
     tag = "Auto-Backfill",
     params(

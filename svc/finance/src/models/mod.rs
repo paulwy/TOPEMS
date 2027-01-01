@@ -646,7 +646,7 @@ pub struct CreateVoucherRequest {
 }
 
 /// V39.0 Phase 7: 凭证更新请求（仅 draft/submitted/rejected 状态可更新）
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct UpdateVoucherRequest {
     #[serde(default, deserialize_with = "deserialize_option_date")]
     pub voucher_date: Option<DateTime<Utc>>,
@@ -732,7 +732,7 @@ pub struct ClosePeriodRequest {
     pub month: i32,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct YearEndCloseRequest {
     pub year: i32,
     pub description: Option<String>,
@@ -978,7 +978,7 @@ pub struct AuxBalance {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct CreateAuxiliaryAccountRequest {
     pub aux_type: AuxType,
     pub code: String,
@@ -1055,7 +1055,7 @@ pub struct CashFlowItem {
     pub children: Vec<CashFlowItem>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct BatchVoucherRequest {
     pub voucher_ids: Vec<Uuid>,
 }
@@ -1485,7 +1485,7 @@ pub enum MatchStatus {
     Manual,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, sqlx::Type, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::Type, Deserialize, Serialize, ToSchema)]
 #[sqlx(type_name = "diff_reason")]
 #[sqlx(rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
@@ -1499,7 +1499,7 @@ pub enum DiffReason {
     ExchangeRate,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, sqlx::Type, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::Type, Deserialize, Serialize, ToSchema)]
 #[sqlx(type_name = "item_source")]
 #[sqlx(rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
@@ -1551,7 +1551,7 @@ pub struct ReconciliationItem {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct CreateReconciliationSessionRequest {
     pub reco_type: ReconciliationType,
     pub period_start: String,
@@ -1560,14 +1560,14 @@ pub struct CreateReconciliationSessionRequest {
     pub entity_id: Option<Uuid>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct ImportReconciliationItemsRequest {
     pub session_id: Uuid,
     pub source_type: ItemSource,
     pub items: Vec<ReconciliationItemImport>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct ReconciliationItemImport {
     pub transaction_date: String,
     pub amount: Decimal,
@@ -1583,7 +1583,7 @@ pub struct AutoMatchRequest {
     pub session_id: Uuid,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct UpdateDiffRequest {
     pub item_id: Uuid,
     pub diff_reason: DiffReason,
@@ -1680,12 +1680,12 @@ pub struct AgingReport {
     pub buckets: Vec<AgingBucket>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct BatchDiffRequest {
     pub items: Vec<BatchDiffItem>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct BatchDiffItem {
     pub item_id: Uuid,
     pub diff_reason: DiffReason,
