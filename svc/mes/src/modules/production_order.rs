@@ -217,6 +217,25 @@ fn naive_to_utc(dt: Option<DateTime<Utc>>) -> DateTime<Utc> {
     dt.unwrap_or_else(Utc::now)
 }
 
+/// 生产订单号：`MO` + 日期 + 6 位随机（每天 100 万槽位）。
+///
+/// 概率口径写清楚，别把单对碰撞率当成整批碰撞率：6 位随机时**单对**碰撞率是 1e-6，
+/// 但**整批**按生日悖论算——一天 500 单约 `1 - exp(-500²/(2·10⁶)) ≈ 12%`，
+/// 1000 单约 `≈ 39%`，与 4 位时同量级。所以随机扩位只能降低、不能消除撞号，
+/// 必须配合「撞号预检重生成 + 残留 23505 映射 409」；彻底消除要库侧序列/纳秒尾号（单独立项）。
+/// 唯一约束冲突（`23505`）：工单号撞号要给 409 让用户重试，不能落到「创建失败」500。
+fn is_unique_violation_23505(error: &sqlx::Error) -> bool {
+    matches!(error, sqlx::Error::Database(db) if db.code().as_deref() == Some("23505"))
+}
+
+fn generate_order_no(now: DateTime<Utc>) -> String {
+    format!(
+        "MO{}{:06}",
+        now.format("%Y%m%d"),
+        rand::random::<u32>() % 1_000_000
+    )
+}
+
 fn opt_naive_to_utc(dt: Option<DateTime<Utc>>) -> Option<DateTime<Utc>> {
     dt
 }
@@ -342,8 +361,8 @@ pub async fn list_production_orders(
     let fetch_sql = concat!(
         r#"
         SELECT 
-            id, order_number AS order_no, NULL::uuid AS product_id, product_name, product_code,
-            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, NULL::varchar AS source,
+            id, order_number AS order_no, product_id, product_name, product_code,
+            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, source,
             source_order_id, source_order_number,
             planned_start_date::timestamptz AS planned_start_date, planned_end_date::timestamptz AS planned_end_date,
             actual_start_date::timestamptz AS actual_start_date, actual_end_date::timestamptz AS actual_end_date,
@@ -471,17 +490,14 @@ pub async fn create_production_order(
         return e;
     }
 
-    // 入参语义校验：数量必须为正。此前负数会直接落库（quantity=-1 返回 200）。
-    if !req.quantity.is_finite() || req.quantity <= 0.0 {
-        return ApiResponse::unprocessable("数量必须大于 0");
+    // 入参语义校验：数量必须是大于 0 的整数。此前负数会直接落库（quantity=-1 返回 200）；
+    // `quantity` 列终态是 BIGINT（`20261122100000_mes_production_orders_quantity_finalize_bigint.sql`
+    // 按 prod 实测定稿），所以用 `as i64` 精确转换；小数在被 i64 截断前先拒掉。
+    if !req.quantity.is_finite() || req.quantity <= 0.0 || req.quantity.fract() != 0.0 {
+        return ApiResponse::unprocessable("数量必须为大于 0 的整数");
     }
 
     let now = Utc::now();
-    let order_no = format!(
-        "MO{}{:04}",
-        now.format("%Y%m%d"),
-        rand::random::<u16>() % 10000
-    );
 
     // RLS 连接级隔离：事务内设置租户上下文，确保 set_config 与 INSERT 同连接
     // （tenant_middleware 在 pool 连接上设置的 GUC 不保证与本查询取到同一连接）
@@ -502,6 +518,24 @@ pub async fn create_production_order(
             return ApiResponse::server_error("创建生产工单失败");
         }
     };
+
+    // 工单号撞号前置规避：order_no 只有全局 UNIQUE、不含租户，RLS 下看不见别的租户同号行，
+    // 所以预检只能降概率、不能保证；残留的 23505 在 INSERT 失败分支映射成 409。
+    let mut order_no = generate_order_no(now);
+    for _ in 0..4 {
+        match sqlx::query("SELECT 1 FROM mes.production_orders WHERE order_no = $1 LIMIT 1")
+            .bind(&order_no)
+            .fetch_optional(&mut scope)
+            .await
+        {
+            Ok(None) => break,
+            Ok(Some(_)) => order_no = generate_order_no(now),
+            Err(e) => {
+                tracing::error!("[mes] 生产工单号占用预检失败: {}", e);
+                return ApiResponse::server_error("创建生产工单失败");
+            }
+        }
+    }
 
     // B354：车间必须同租户且未软删；服务身份无租户时不得绑定车间。
     if let Some(workshop_id) = req.workshop_id {
@@ -526,7 +560,10 @@ pub async fn create_production_order(
         }
     }
 
-    let result = sqlx::query!(
+    // 运行时 query（非 query! 宏）：RETURNING 需要读真实的 product_id / source 列，
+    // 宏的 SQL 哈希会变而 .sqlx 离线缓存无法在此环境重刷，故与本文件其它 handler 一致
+    // 改用 sqlx::query + Row::try_get。
+    let result = sqlx::query(
         r#"
         INSERT INTO mes.production_orders (
             order_number, order_no, product_name, product_code,
@@ -535,24 +572,24 @@ pub async fn create_production_order(
             created_at, updated_at, tenant_id
         ) VALUES ($1, $1, $2, $3, $4, 0, 'pending', $5, $6, $7, $8, $9, $9, $10)
         RETURNING 
-            id, order_number AS order_no, NULL::uuid AS product_id, product_name, product_code,
-            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, NULL::varchar AS source,
+            id, order_number AS order_no, product_id, product_name, product_code,
+            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, source,
             source_order_id, source_order_number,
             planned_start_date::timestamptz AS planned_start_date, planned_end_date::timestamptz AS planned_end_date,
             actual_start_date::timestamptz AS actual_start_date, actual_end_date::timestamptz AS actual_end_date,
             workshop_id, notes, created_at::timestamptz AS created_at, updated_at::timestamptz AS updated_at
         "#,
-        order_no,
-        req.product_name,
-        req.product_code,
-        req.quantity as i32,
-req.planned_start_date.map(|d| d.date_naive()),
-        req.planned_end_date.map(|d| d.date_naive()),
-        req.workshop_id,
-        req.notes,
-        now,
-        tenant_opt,
     )
+    .bind(&order_no)
+    .bind(&req.product_name)
+    .bind(&req.product_code)
+    .bind(req.quantity as i64)
+    .bind(req.planned_start_date.map(|d| d.date_naive()))
+    .bind(req.planned_end_date.map(|d| d.date_naive()))
+    .bind(req.workshop_id)
+    .bind(&req.notes)
+    .bind(now)
+    .bind(tenant_opt)
     .fetch_one(&mut scope)
     .await;
 
@@ -565,31 +602,48 @@ req.planned_start_date.map(|d| d.date_naive()),
             r
         }
         Err(e) => {
+            if is_unique_violation_23505(&e) {
+                return ApiResponse::conflict("工单号已被占用，请重试");
+            }
             tracing::error!("Failed to create production order: {}", e);
             return ApiResponse::server_error("创建生产工单失败");
         }
     };
 
+    // 返回列解码：失败即 500 并打列名，不允许 unwrap_or_default 把「读错列」伪装成空值。
+    macro_rules! dec {
+        ($ty:ty, $col:literal) => {
+            match result.try_get::<$ty, _>($col) {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("[mes] 创建生产工单返回列 {} 解码失败: {}", $col, e);
+                    return ApiResponse::server_error("创建生产工单失败：返回列解码异常");
+                }
+            }
+        };
+    }
+
     let order = ProductionOrderResponse {
-        id: result.id,
-        order_no: result.order_no,
-        product_id: result.product_id,
-        product_name: result.product_name,
-        product_code: result.product_code,
-        quantity: result.quantity.unwrap_or_default(),
-        completed_quantity: result.completed_quantity.unwrap_or_default(),
-        status: result.status,
-        source: result.source.unwrap_or_else(|| "manual".to_string()),
-        source_order_id: result.source_order_id,
-        source_order_number: result.source_order_number,
-        planned_start_date: result.planned_start_date,
-        planned_end_date: result.planned_end_date,
-        actual_start_date: result.actual_start_date,
-        actual_end_date: result.actual_end_date,
-        workshop_id: result.workshop_id,
-        notes: result.notes,
-        created_at: result.created_at,
-        updated_at: result.updated_at,
+        id: dec!(Uuid, "id"),
+        order_no: dec!(String, "order_no"),
+        product_id: dec!(Option<Uuid>, "product_id"),
+        product_name: dec!(String, "product_name"),
+        product_code: dec!(String, "product_code"),
+        quantity: dec!(Option<f64>, "quantity").unwrap_or_default(),
+        completed_quantity: dec!(Option<f64>, "completed_quantity").unwrap_or_default(),
+        status: dec!(String, "status"),
+        source: dec!(Option<String>, "source")
+            .unwrap_or_else(|| ProductionOrderSource::Manual.to_string()),
+        source_order_id: dec!(Option<Uuid>, "source_order_id"),
+        source_order_number: dec!(Option<String>, "source_order_number"),
+        planned_start_date: dec!(Option<DateTime<Utc>>, "planned_start_date"),
+        planned_end_date: dec!(Option<DateTime<Utc>>, "planned_end_date"),
+        actual_start_date: dec!(Option<DateTime<Utc>>, "actual_start_date"),
+        actual_end_date: dec!(Option<DateTime<Utc>>, "actual_end_date"),
+        workshop_id: dec!(Option<Uuid>, "workshop_id"),
+        notes: dec!(Option<String>, "notes"),
+        created_at: dec!(Option<DateTime<Utc>>, "created_at").unwrap_or(now),
+        updated_at: dec!(Option<DateTime<Utc>>, "updated_at").unwrap_or(now),
     };
 
     if let Some(ref publisher) = state.event_publisher {
@@ -653,12 +707,16 @@ pub async fn create_order_from_erp(
         return e;
     }
 
+    // ERP 来源的建单此前完全没校验数量：负数、0、小数经 `as i64` 直接落库。
+    if !req.erp_order.quantity.is_finite()
+        || req.erp_order.quantity <= 0.0
+        || req.erp_order.quantity.fract() != 0.0
+    {
+        return ApiResponse::unprocessable("ERP 订单数量必须为大于 0 的整数");
+    }
+
     let now = Utc::now();
-    let order_no = format!(
-        "MO{}{:04}",
-        now.format("%Y%m%d"),
-        rand::random::<u16>() % 10000
-    );
+    let order_no = generate_order_no(now);
 
     let planned_start = req.planned_start_date.unwrap_or(now);
     let planned_end = req
@@ -709,35 +767,39 @@ pub async fn create_order_from_erp(
         }
     }
 
-    let result = sqlx::query!(
+    // source 必须显式写 'erp_sales_order'：该列 DEFAULT 'manual'，此前这条 INSERT 不写
+    // source、RETURNING 又硬编码 NULL，于是库里全部落成 'manual'，而响应按调用点补成
+    // 'erp_sales_order' —— 响应与库两侧都在说谎，按来源统计/筛选恒错。
+    let result = sqlx::query(
         r#"
         INSERT INTO mes.production_orders (
             order_number, order_no, product_name, product_code, quantity,
-            status, source_order_id, source_order_number,
+            status, source, source_order_id, source_order_number,
             planned_start_date, planned_end_date, workshop_id, notes,
             created_at, updated_at, tenant_id
-        ) VALUES ($1, $1, $2, $3, $4, 'pending', $5, $6, $7, $8, $9, $10, $11, $11, $12)
+        ) VALUES ($1, $1, $2, $3, $4, 'pending', $5, $6, $7, $8, $9, $10, $11, $12, $12, $13)
         RETURNING 
-            id, order_number AS order_no, NULL::uuid AS product_id, product_name, product_code,
-            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, NULL::varchar AS source,
+            id, order_number AS order_no, product_id, product_name, product_code,
+            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, source,
             source_order_id, source_order_number,
             planned_start_date::timestamptz AS planned_start_date, planned_end_date::timestamptz AS planned_end_date,
             actual_start_date::timestamptz AS actual_start_date, actual_end_date::timestamptz AS actual_end_date,
             workshop_id, notes, created_at::timestamptz AS created_at, updated_at::timestamptz AS updated_at
         "#,
-        order_no,
-        req.erp_order.product_name,
-        req.erp_order.product_code,
-        req.erp_order.quantity as i32,
-        req.erp_order.order_id,
-        req.erp_order.order_number,
-planned_start.date_naive(),
-        planned_end.date_naive(),
-        req.workshop_id,
-        req.notes,
-        now,
-        tenant_opt,
     )
+    .bind(&order_no)
+    .bind(&req.erp_order.product_name)
+    .bind(&req.erp_order.product_code)
+    .bind(req.erp_order.quantity as i64)
+    .bind(ProductionOrderSource::ErpSalesOrder.to_string())
+    .bind(req.erp_order.order_id)
+    .bind(&req.erp_order.order_number)
+    .bind(planned_start.date_naive())
+    .bind(planned_end.date_naive())
+    .bind(req.workshop_id)
+    .bind(&req.notes)
+    .bind(now)
+    .bind(tenant_opt)
     .fetch_one(&mut scope)
     .await;
 
@@ -756,27 +818,75 @@ planned_start.date_naive(),
     };
 
     let order = ProductionOrderResponse {
-        id: result.id,
-        order_no: result.order_no,
-        product_id: result.product_id,
-        product_name: result.product_name,
-        product_code: result.product_code,
-        quantity: result.quantity.unwrap_or_default(),
-        completed_quantity: result.completed_quantity.unwrap_or_default(),
-        status: result.status,
+        id: result.try_get::<Uuid, _>("id").unwrap_or_default(),
+        order_no: result
+            .try_get::<String, _>("order_no")
+            .unwrap_or_else(|_| order_no.clone()),
+        product_id: result
+            .try_get::<Option<Uuid>, _>("product_id")
+            .ok()
+            .flatten(),
+        product_name: result
+            .try_get::<String, _>("product_name")
+            .unwrap_or_default(),
+        product_code: result
+            .try_get::<String, _>("product_code")
+            .unwrap_or_default(),
+        quantity: result
+            .try_get::<Option<f64>, _>("quantity")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        completed_quantity: result
+            .try_get::<Option<f64>, _>("completed_quantity")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        status: result.try_get::<String, _>("status").unwrap_or_default(),
         source: result
-            .source
-            .unwrap_or_else(|| "erp_sales_order".to_string()),
-        source_order_id: result.source_order_id,
-        source_order_number: result.source_order_number,
-        planned_start_date: result.planned_start_date,
-        planned_end_date: result.planned_end_date,
-        actual_start_date: result.actual_start_date,
-        actual_end_date: result.actual_end_date,
-        workshop_id: result.workshop_id,
-        notes: result.notes,
-        created_at: result.created_at,
-        updated_at: result.updated_at,
+            .try_get::<Option<String>, _>("source")
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| ProductionOrderSource::ErpSalesOrder.to_string()),
+        source_order_id: result
+            .try_get::<Option<Uuid>, _>("source_order_id")
+            .ok()
+            .flatten(),
+        source_order_number: result
+            .try_get::<Option<String>, _>("source_order_number")
+            .ok()
+            .flatten(),
+        planned_start_date: result
+            .try_get::<Option<DateTime<Utc>>, _>("planned_start_date")
+            .ok()
+            .flatten(),
+        planned_end_date: result
+            .try_get::<Option<DateTime<Utc>>, _>("planned_end_date")
+            .ok()
+            .flatten(),
+        actual_start_date: result
+            .try_get::<Option<DateTime<Utc>>, _>("actual_start_date")
+            .ok()
+            .flatten(),
+        actual_end_date: result
+            .try_get::<Option<DateTime<Utc>>, _>("actual_end_date")
+            .ok()
+            .flatten(),
+        workshop_id: result
+            .try_get::<Option<Uuid>, _>("workshop_id")
+            .ok()
+            .flatten(),
+        notes: result.try_get::<Option<String>, _>("notes").ok().flatten(),
+        created_at: result
+            .try_get::<Option<DateTime<Utc>>, _>("created_at")
+            .ok()
+            .flatten()
+            .unwrap_or(now),
+        updated_at: result
+            .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+            .ok()
+            .flatten()
+            .unwrap_or(now),
     };
 
     tracing::info!(
@@ -829,8 +939,8 @@ pub async fn get_production_order(
     let result = sqlx::query(
         r#"
         SELECT 
-            id, order_number AS order_no, NULL::uuid AS product_id, product_name, product_code,
-            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, NULL::varchar AS source,
+            id, order_number AS order_no, product_id, product_name, product_code,
+            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, source,
             source_order_id, source_order_number,
             planned_start_date::timestamptz AS planned_start_date, planned_end_date::timestamptz AS planned_end_date,
             actual_start_date::timestamptz AS actual_start_date, actual_end_date::timestamptz AS actual_end_date,
@@ -946,6 +1056,14 @@ pub async fn update_production_order(
         return e;
     }
 
+    // 与 create 对齐：数量必须是大于 0 的整数。此前 PUT 直接把 f64 截成 i64 ——
+    // create 拒负数，update 却让 -1 落库；1.5 也会静默变 1。
+    if let Some(q) = req.quantity {
+        if !q.is_finite() || q <= 0.0 || q.fract() != 0.0 {
+            return ApiResponse::unprocessable("数量必须为大于 0 的整数");
+        }
+    }
+
     // 租户来源统一为 Claims（与 create 写入的 tenant_id 同源）。
     // `Db::scope()` 在独立事务上同时落 search_path 与请求租户 GUC，RLS 与内联谓词可见。
     let tenant_id = match crate::shared::permission::require_write_tenant(&claims) {
@@ -998,8 +1116,8 @@ pub async fn update_production_order(
             updated_at = $9
         WHERE id = $1 AND status = ANY($11) AND tenant_id = $10::uuid AND deleted_at IS NULL
         RETURNING 
-            id, order_number AS order_no, NULL::uuid AS product_id, product_name, product_code,
-            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, NULL::varchar AS source,
+            id, order_number AS order_no, product_id, product_name, product_code,
+            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, source,
             source_order_id, source_order_number,
             planned_start_date::timestamptz AS planned_start_date, planned_end_date::timestamptz AS planned_end_date,
             actual_start_date::timestamptz AS actual_start_date, actual_end_date::timestamptz AS actual_end_date,
@@ -1190,8 +1308,8 @@ pub async fn start_production_order(
             updated_at = $4
         WHERE id = $1 AND status = ANY($5) AND tenant_id = $6::uuid AND deleted_at IS NULL
         RETURNING 
-            id, order_number AS order_no, NULL::uuid AS product_id, product_name, product_code,
-            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, NULL::varchar AS source,
+            id, order_number AS order_no, product_id, product_name, product_code,
+            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, source,
             source_order_id, source_order_number,
             planned_start_date::timestamptz AS planned_start_date, planned_end_date::timestamptz AS planned_end_date,
             actual_start_date::timestamptz AS actual_start_date, actual_end_date::timestamptz AS actual_end_date,
@@ -1301,8 +1419,8 @@ pub async fn pause_production_order(
             updated_at = $3
         WHERE id = $1 AND status = ANY($4) AND tenant_id = $5::uuid AND deleted_at IS NULL
         RETURNING
-            id, order_number AS order_no, NULL::uuid AS product_id, product_name, product_code,
-            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, NULL::varchar AS source,
+            id, order_number AS order_no, product_id, product_name, product_code,
+            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, source,
             source_order_id, source_order_number,
             planned_start_date::timestamptz AS planned_start_date, planned_end_date::timestamptz AS planned_end_date,
             actual_start_date::timestamptz AS actual_start_date, actual_end_date::timestamptz AS actual_end_date,
@@ -1410,8 +1528,8 @@ pub async fn resume_production_order(
             updated_at = $3
         WHERE id = $1 AND status = ANY($4) AND tenant_id = $5::uuid AND deleted_at IS NULL
         RETURNING
-            id, order_number AS order_no, NULL::uuid AS product_id, product_name, product_code,
-            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, NULL::varchar AS source,
+            id, order_number AS order_no, product_id, product_name, product_code,
+            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, source,
             source_order_id, source_order_number,
             planned_start_date::timestamptz AS planned_start_date, planned_end_date::timestamptz AS planned_end_date,
             actual_start_date::timestamptz AS actual_start_date, actual_end_date::timestamptz AS actual_end_date,
@@ -1523,8 +1641,8 @@ pub async fn complete_production_order(
             updated_at = $4
         WHERE id = $1 AND status = ANY($5) AND tenant_id = $6::uuid AND deleted_at IS NULL
         RETURNING 
-            id, order_number AS order_no, NULL::uuid AS product_id, product_name, product_code,
-            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, NULL::varchar AS source,
+            id, order_number AS order_no, product_id, product_name, product_code,
+            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, source,
             source_order_id, source_order_number,
             planned_start_date::timestamptz AS planned_start_date, planned_end_date::timestamptz AS planned_end_date,
             actual_start_date::timestamptz AS actual_start_date, actual_end_date::timestamptz AS actual_end_date,
@@ -1634,8 +1752,8 @@ pub async fn cancel_production_order(
             updated_at = $3
         WHERE id = $1 AND status = ANY($4) AND tenant_id = $5::uuid AND deleted_at IS NULL
         RETURNING 
-            id, order_number AS order_no, NULL::uuid AS product_id, product_name, product_code,
-            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, NULL::varchar AS source,
+            id, order_number AS order_no, product_id, product_name, product_code,
+            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, source,
             source_order_id, source_order_number,
             planned_start_date::timestamptz AS planned_start_date, planned_end_date::timestamptz AS planned_end_date,
             actual_start_date::timestamptz AS actual_start_date, actual_end_date::timestamptz AS actual_end_date,
@@ -1743,8 +1861,8 @@ pub async fn release_production_order(
             updated_at = $3
         WHERE id = $1 AND status = ANY($4) AND tenant_id = $5::uuid AND deleted_at IS NULL
         RETURNING 
-            id, order_number AS order_no, NULL::uuid AS product_id, product_name, product_code,
-            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, NULL::varchar AS source,
+            id, order_number AS order_no, product_id, product_name, product_code,
+            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, source,
             source_order_id, source_order_number,
             planned_start_date::timestamptz AS planned_start_date, planned_end_date::timestamptz AS planned_end_date,
             actual_start_date::timestamptz AS actual_start_date, actual_end_date::timestamptz AS actual_end_date,
