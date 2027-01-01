@@ -55,6 +55,9 @@ const NON_NAV_WHITELIST = [
   'master-data',
   'plugin-registry',
   'portal',
+  // 审计接口（apps/web/src/api/audit）为跨模块横向能力，非左侧导航模块；
+  // 缺这一条时 compare 会稳定报「1 个非白名单 API 独有模块 audit」并 exit 1。
+  'audit',
 ];
 
 const MAPPING_WITHOUT_API_DIR = ['asset', 'oa', 'rs'];
