@@ -393,5 +393,14 @@
   "iam.user_management.enable_title": "启用用户",
   "iam.user_management.disable_confirm": "确认停用用户「{name}」？停用后该用户将无法登录。",
   "iam.user_management.enable_confirm": "确认启用用户「{name}」？",
-  "iam.user_management.cancel": "取消"
+  "iam.user_management.cancel": "取消",
+  "iam.user_management.reset_password_button": "重置密码",
+  "iam.user_management.reset_password_title": "重置密码",
+  "iam.user_management.reset_password_desc": "为 {name} 设置临时口令。提交后该账号现有登录会失效，下次登录必须改密。",
+  "iam.user_management.reset_password_new": "临时口令",
+  "iam.user_management.reset_password_confirm": "确认临时口令",
+  "iam.user_management.reset_password_submit": "重置",
+  "iam.user_management.reset_password_success": "密码已重置，该账号下次登录需改密",
+  "iam.user_management.reset_password_too_short": "临时口令至少 8 位",
+  "iam.user_management.reset_password_mismatch": "两次输入的临时口令不一致"
 }
