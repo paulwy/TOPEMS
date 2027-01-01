@@ -237,7 +237,7 @@ pre-commit:
     # [Gate API-BODY] utoipa 注解取 Json<T> 就必须声明 request_body
     # 背景：1495 处写接口 handler 读请求体，但注解里没有 request_body，生成的契约
     # 把「需要 body 的接口」和「纯动作 POST」写成一模一样，对接方只能靠试。
-    # 存量按 scripts/ci/openapi-request-body-baseline.json 放行：新增阻断、陈旧必核销（只减不增）。
+    # 存量按 scripts/ci/api-body-baseline/<service>.json 逐服务放行：新增阻断、陈旧必核销（只减不增）。
     openapi-request-body:
       tags: contract api openapi
       glob: 'svc/**/*.rs'
