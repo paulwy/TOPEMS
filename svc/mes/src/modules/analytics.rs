@@ -1347,6 +1347,9 @@ mod tests {
 
     #[test]
     fn trend_limit_is_bounded() {
-        assert!(TREND_LIMIT > 0 && TREND_LIMIT <= 60);
+        // 常量断言放进 const 块：运行期 assert! 对纯常量会被 clippy 判
+        // `assertions_on_constants`（-D warnings 下直接红，2027-01-01 CI 实证），
+        // 改成编译期断言后语义不变（越界即编译失败），测试体保留占位。
+        const { assert!(TREND_LIMIT > 0 && TREND_LIMIT <= 60) };
     }
 }
