@@ -2,12 +2,14 @@
 # =============================================================================
 # verify-web-full.sh — 前端单测 + 覆盖率全量验证（显式命令，不进 pre-push）
 # =============================================================================
-# 复刻 CI 的 frontend-test（component 5 分片）+ frontend-coverage（unit + 5 分片）两个 job：
-#   1. pnpm --filter topems-portal test:unit      ← CI 侧这一步只在 coverage 片跑（2026-12-27 起
-#                                                   frontend-test 去掉了 unit 片，避免同一套
-#                                                   `--project unit` 每 PR 跑两遍）；本地仍先跑一次
-#   2. pnpm --filter topems-portal test:shard:1..5
-#   3. unit + shard-1..5 各跑一次 --coverage，再用 scripts/merge-coverage.mjs 合并
+# 复刻 CI 的 frontend-coverage job（unit + component 5 分片，各出报告后合并）：
+#   1. unit + shard-1..5 各跑一次 --coverage
+#   2. scripts/merge-coverage.mjs 合并 → V65 阈值（与 CI 的 frontend-coverage-merge 同构）
+#
+# [2027-01-01] 原先这里还会把 component 5 分片**再跑一遍无 coverage 的**，
+# 复刻当时 CI 里与 coverage 完全重复的 frontend-test job。CI 已删掉那个 job
+# （package.json 的 test:shard:N 与 coverage 侧 argv 逐字相同），本地同步去重：
+# 现在只跑一遍带 coverage 的，总耗时约省掉一半，判据不变。
 #
 # 注意：apps/web 的 test:all 用 `;` 串联，分片失败不会短路，不能作为门禁；
 #       这里用 `&&` 显式串联，任一失败立即非 0。
@@ -38,7 +40,8 @@ if ! pnpm --filter topems-portal exec vitest --version >/dev/null 2>&1; then
     exit 1
 fi
 
-export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=4096}"
+# 带 --coverage 插桩后堆顶更高：CI 侧 frontend-coverage 用 8192，本地对齐。
+export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=8192}"
 
 STEP_START=0
 step() { STEP_START=$(date +%s); echo "==> $1"; }
@@ -46,16 +49,6 @@ step_end() { echo "  ↳ $1 耗时 $(( $(date +%s) - STEP_START ))s"; }
 
 TOTAL_START=$(date +%s)
 echo "== 前端全量验证 =="
-
-step "unit 测试"
-pnpm --filter topems-portal test:unit
-step_end "unit"
-
-for i in 1 2 3 4 5; do
-    step "component 分片 $i/5"
-    pnpm --filter topems-portal "test:shard:$i"
-    step_end "shard $i"
-done
 
 step "覆盖率（与 CI 同构：unit + 5 分片，逐片出报告后合并）"
 COV_DIR="apps/web/coverage-raw"

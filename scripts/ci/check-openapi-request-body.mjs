@@ -14,12 +14,20 @@
  *   3. 紧跟其后的 handler 签名里出现 `Json<T>`（读请求体） → 必须声明 `request_body`；
  *   4. 块内已写 request_body → 通过。
  *
- * 存量按 scripts/ci/openapi-request-body-baseline.json 放行：新增阻断、陈旧必核销（只减不增）。
+ * 存量按服务分片放行：`scripts/ci/api-body-baseline/<service>.json`，新增阻断、陈旧必核销（只减不增）。
+ *
+ * 为什么按服务拆（2027-01-01）：
+ *   原先单份 1345 行全局基线是「任何写接口 PR 都要整文件重写」的文件，两个 PR 并行必然
+ *   在同一片 hunk 上撞车；而 PR 一旦变成 `mergeable_state=dirty`，GitHub 连
+ *   `pull_request` 工作流都不会创建，表现为「CI 没跑」。按 `svc/<service>/` 分片后，
+ *   只有改同一个服务的两个 PR 才会撞，冲突面从 ~8/13 降到接近 0。
+ *   判据语义不变：仍然是「重生成结果必须等于已提交内容」，只是粒度变细。
  *
  * 用法：
  *   node scripts/ci/check-openapi-request-body.mjs                  # 校验
  *   node scripts/ci/check-openapi-request-body.mjs --report         # 只报数（按服务分组）
  *   node scripts/ci/check-openapi-request-body.mjs --update-baseline # 人工核销（仅削减：移除已消失项，拒绝收录基线外新 key）
+ *   node scripts/ci/check-openapi-request-body.mjs --migrate-split  # 一次性：把旧的单份基线拆成按服务分片
  *   node scripts/ci/check-openapi-request-body.mjs --root <dir>     # 指定扫描根（自测用）
  *   node scripts/ci/check-openapi-request-body.mjs --selftest
  */
@@ -32,9 +40,16 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const rootArgIdx = args.indexOf('--root');
 const scanRoot = rootArgIdx >= 0 ? args[rootArgIdx + 1] : path.join(__dirname, '..', '..');
-const baselinePath = path.join(__dirname, 'openapi-request-body-baseline.json');
+const baselineDir = path.join(__dirname, 'api-body-baseline');
+const legacyBaselinePath = path.join(__dirname, 'openapi-request-body-baseline.json');
 const updateBaseline = args.includes('--update-baseline');
 const reportOnly = args.includes('--report');
+const migrateSplit = args.includes('--migrate-split');
+
+const TODAY = new Date().toISOString().slice(0, 10);
+const SCOPE = 'svc/**/*.rs 的 #[utoipa::path] 写接口（post/put/patch）';
+const NOTE =
+  '取 Json<T> 却未声明 request_body 的存量清单（按服务分片）：只减不增，修一处核销一处；新违规不得经 --update-baseline 收录';
 
 const WRITE_METHODS = new Set(['post', 'put', 'patch']);
 const PATH_RE = /path\s*=\s*"([^"]+)"/;
@@ -94,10 +109,96 @@ export function scan(root) {
   return violations;
 }
 
-function readBaseline() {
-  if (!fs.existsSync(baselinePath)) return { entries: {} };
-  const raw = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
-  return { entries: raw.entries ?? {} };
+/** `svc/<service>/...` → `<service>`；不是服务路径返回 null */
+export function serviceOf(relFile) {
+  const parts = String(relFile).split('/');
+  if (parts.length < 3 || parts[0] !== 'svc') return null;
+  return parts[1];
+}
+
+/**
+ * 读分片目录并做结构自洽校验。
+ * 校验项（任何一条不满足都判红，防止基线被手工改歪后静默放行）：
+ *   - 文件名（去 .json）必须等于 payload.service；
+ *   - 每条 key 的 `svc/<service>/` 段必须等于所在文件的服务；
+ *   - count 必须等于 entries 条数；
+ *   - entries 必须按 key 升序（保证 diff 局部、避免顺序噪声）。
+ * @returns {{byService: Map<string, Record<string,string>>, errors: string[]}}
+ */
+export function readBaselineDir(dir) {
+  const byService = new Map();
+  const errors = [];
+  if (!fs.existsSync(dir)) return { byService, errors: [`基线目录不存在：${dir}`] };
+  for (const name of fs.readdirSync(dir).sort()) {
+    if (!name.endsWith('.json')) continue;
+    const stem = name.slice(0, -'.json'.length);
+    const full = path.join(dir, name);
+    let payload;
+    try {
+      payload = JSON.parse(fs.readFileSync(full, 'utf8'));
+    } catch (err) {
+      errors.push(`${name}: JSON 解析失败（${err.message}）`);
+      continue;
+    }
+    if (payload.service !== stem) {
+      errors.push(`${name}: service 字段为 ${JSON.stringify(payload.service)}，与文件名不一致`);
+      continue;
+    }
+    const entries = payload.entries ?? {};
+    const keys = Object.keys(entries);
+    if (payload.count !== keys.length) {
+      errors.push(`${name}: count=${payload.count} 与 entries 实际 ${keys.length} 条不一致`);
+    }
+    const sorted = [...keys].sort((a, b) => a.localeCompare(b));
+    if (keys.some((k, i) => k !== sorted[i])) {
+      errors.push(`${name}: entries 未按 key 升序（请用 --update-baseline 重写）`);
+    }
+    const misplaced = keys.filter((k) => serviceOf(k.split('::')[0]) !== stem);
+    if (misplaced.length) {
+      errors.push(`${name}: ${misplaced.length} 条 key 不属于本服务（例：${misplaced[0]}）`);
+    }
+    byService.set(stem, Object.fromEntries(sorted.map((k) => [k, entries[k]])));
+  }
+  return { byService, errors };
+}
+
+export function renderServicePayload(service, entriesObj) {
+  const sortedKeys = Object.keys(entriesObj).sort((a, b) => a.localeCompare(b));
+  const entries = {};
+  for (const k of sortedKeys) entries[k] = entriesObj[k];
+  return {
+    generated: TODAY,
+    scope: SCOPE,
+    note: NOTE,
+    service,
+    count: sortedKeys.length,
+    entries,
+  };
+}
+
+function writeServiceFile(dir, service, entriesObj) {
+  const full = path.join(dir, `${service}.json`);
+  if (Object.keys(entriesObj).length === 0) {
+    if (fs.existsSync(full)) fs.rmSync(full);
+    return 'removed';
+  }
+  fs.mkdirSync(dir, { recursive: true });
+  const body = `${JSON.stringify(renderServicePayload(service, entriesObj), null, 2)}\n`;
+  const prev = fs.existsSync(full) ? fs.readFileSync(full, 'utf8') : null;
+  if (prev === body) return 'unchanged';
+  fs.writeFileSync(full, body, 'utf8');
+  return prev === null ? 'created' : 'updated';
+}
+
+function groupByService(list, valueOf) {
+  const out = new Map();
+  for (const item of list) {
+    const svc = serviceOf(item.file ?? item.key.split('::')[0]);
+    if (!svc) continue;
+    if (!out.has(svc)) out.set(svc, {});
+    out.get(svc)[item.key] = valueOf(item);
+  }
+  return out;
 }
 
 /**
@@ -117,8 +218,7 @@ function reconcile(known, violations) {
 }
 
 // ---------------------------------------------------------------- selftest
-// 四态：无 Json 放行 / 有 Json 且有 request_body 放行 / 有 Json 无 request_body 命中 /
-//       非写方法（get）不判。
+// 夹具全部离线：扫描四态 + 只减不增对账 + 分片读写的三条自洽校验。
 if (args.includes('--selftest')) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'api-body-selftest-'));
   const bad = [];
@@ -170,6 +270,54 @@ if (args.includes('--selftest')) {
     if (r.fresh.length !== 1 || r.fresh[0].key !== 'svc/a.rs::fresh') bad.push('只减保护：fresh 判定错误');
     if (r.stale.length !== 1 || r.stale[0] !== 'svc/a.rs::stale') bad.push('只减保护：stale 判定错误');
     if (r.kept.length !== 1 || r.kept[0].key !== 'svc/a.rs::keep') bad.push('只减保护：kept 判定错误');
+
+    // 分片自洽：正常一档能读回；错位 / count 不符 / 未排序 三个方向都要判红
+    const bdir = path.join(tmp, 'baseline');
+    writeServiceFile(bdir, 'demo', {
+      'svc/demo/src/bad.rs::update_e': 'PUT /api/demo/e',
+      'svc/demo/src/ok.rs::create_b': 'POST /api/demo/b',
+    });
+    const okRead = readBaselineDir(bdir);
+    if (okRead.errors.length) bad.push(`分片读写：正常样本被判红（${okRead.errors[0]}）`);
+    else if (Object.keys(okRead.byService.get('demo') ?? {}).length !== 2) bad.push('分片读写：读回条数不是 2');
+    else if (Object.keys(okRead.byService.get('demo'))[0] !== 'svc/demo/src/bad.rs::update_e')
+      bad.push('分片读写：entries 未按 key 升序写出');
+
+    fs.writeFileSync(
+      path.join(bdir, 'demo.json'),
+      `${JSON.stringify(
+        {
+          service: 'demo',
+          count: 2,
+          entries: { 'svc/other/src/x.rs::y': 'POST /api/other/y' },
+        },
+        null,
+        2
+      )}\n`,
+      'utf8'
+    );
+    const misplaced = readBaselineDir(bdir);
+    if (!misplaced.errors.some((e) => e.includes('不属于本服务'))) bad.push('分片自洽：错位 key 未判红');
+    if (!misplaced.errors.some((e) => e.includes('count='))) bad.push('分片自洽：count 不符未判红');
+
+    fs.writeFileSync(
+      path.join(bdir, 'demo.json'),
+      `${JSON.stringify(
+        {
+          service: 'demo',
+          count: 2,
+          entries: {
+            'svc/demo/src/ok.rs::create_b': 'POST /api/demo/b',
+            'svc/demo/src/bad.rs::update_e': 'PUT /api/demo/e',
+          },
+        },
+        null,
+        2
+      )}\n`,
+      'utf8'
+    );
+    const unsorted = readBaselineDir(bdir);
+    if (!unsorted.errors.some((e) => e.includes('未按 key 升序'))) bad.push('分片自洽：未排序未判红');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -178,7 +326,42 @@ if (args.includes('--selftest')) {
     for (const b of bad) console.error(`  - ${b}`);
     process.exit(1);
   }
-  console.log('[api-body-gate] SELFTEST PASS：无体放行 / 已声明放行 / 缺声明命中 / GET 不判');
+  console.log(
+    '[api-body-gate] SELFTEST PASS：无体放行 / 已声明放行 / 缺声明命中 / GET 不判 / 只减不增三态 / 分片自洽三向'
+  );
+  process.exit(0);
+}
+
+// ------------------------------------------------------------- 一次性拆库
+if (migrateSplit) {
+  if (!fs.existsSync(legacyBaselinePath)) {
+    console.error(`[api-body-gate] --migrate-split 找不到旧基线：${legacyBaselinePath}`);
+    process.exit(2);
+  }
+  const legacy = JSON.parse(fs.readFileSync(legacyBaselinePath, 'utf8'));
+  const entries = legacy.entries ?? {};
+  const grouped = new Map();
+  for (const [key, desc] of Object.entries(entries)) {
+    const svc = serviceOf(key.split('::')[0]);
+    if (!svc) {
+      console.error(`[api-body-gate] 无法判定服务：${key}`);
+      process.exit(2);
+    }
+    if (!grouped.has(svc)) grouped.set(svc, {});
+    grouped.get(svc)[key] = desc;
+  }
+  let total = 0;
+  for (const [svc, obj] of [...grouped.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    writeServiceFile(baselineDir, svc, obj);
+    total += Object.keys(obj).length;
+    console.log(`  ${svc.padEnd(16)} ${String(Object.keys(obj).length).padStart(4)} 条`);
+  }
+  if (total !== Object.keys(entries).length) {
+    console.error(`[api-body-gate] 拆分丢失条目：旧 ${Object.keys(entries).length} → 新 ${total}`);
+    process.exit(2);
+  }
+  fs.rmSync(legacyBaselinePath);
+  console.log(`[api-body-gate] 已拆分为 ${grouped.size} 个服务分片，共 ${total} 条；旧单份基线已删除`);
   process.exit(0);
 }
 
@@ -198,8 +381,25 @@ if (reportOnly) {
   process.exit(0);
 }
 
-const baseline = readBaseline();
-const known = new Set(Object.keys(baseline.entries));
+// 旧单份基线必须彻底退场：留着它会让「改哪份才算数」产生歧义
+if (fs.existsSync(legacyBaselinePath)) {
+  console.error(
+    '[api-body-gate] FAIL 旧的单份基线 scripts/ci/openapi-request-body-baseline.json 仍在。' +
+      '存量已按服务拆到 scripts/ci/api-body-baseline/<service>.json，请删除旧文件（或确认未被追踪）。'
+  );
+  process.exit(1);
+}
+
+const { byService, errors } = readBaselineDir(baselineDir);
+if (errors.length) {
+  console.error(`[api-body-gate] FAIL 基线分片结构不合规（${errors.length} 项）：`);
+  for (const e of errors) console.error(`  ${e}`);
+  console.error('  修法：统一跑 node scripts/ci/check-openapi-request-body.mjs --update-baseline 重写分片。');
+  process.exit(1);
+}
+
+const known = new Set();
+for (const entries of byService.values()) for (const k of Object.keys(entries)) known.add(k);
 
 if (updateBaseline) {
   const { fresh, stale, kept } = reconcile(known, violations);
@@ -211,17 +411,27 @@ if (updateBaseline) {
     if (fresh.length > 10) console.error(`  … 另外 ${fresh.length - 10} 条`);
     process.exit(1);
   }
-  const entries = {};
-  for (const v of kept) entries[v.key] = `${v.method.toUpperCase()} ${v.path}`;
-  const payload = {
-    generated: new Date().toISOString().slice(0, 10),
-    scope: 'svc/**/*.rs 的 #[utoipa::path] 写接口（post/put/patch）',
-    note: '取 Json<T> 却未声明 request_body 的存量清单：只减不增，修一处核销一处；新违规不得经 --update-baseline 收录',
-    count: kept.length,
-    entries,
-  };
-  fs.writeFileSync(baselinePath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
-  console.log(`[api-body-gate] 基线已核销：保留 ${kept.length} 条（新增 0，陈旧 ${stale.length} 条已移除）`);
+  const keptByService = groupByService(kept, (v) => `${v.method.toUpperCase()} ${v.path}`);
+  const services = new Set([...byService.keys(), ...keptByService.keys()]);
+  let created = 0;
+  let updated = 0;
+  let removed = 0;
+  for (const svc of [...services].sort((a, b) => a.localeCompare(b))) {
+    const state = writeServiceFile(baselineDir, svc, keptByService.get(svc) ?? {});
+    if (state === 'created') created += 1;
+    else if (state === 'updated') updated += 1;
+    else if (state === 'removed') removed += 1;
+  }
+  const staleByService = new Map();
+  for (const k of stale) {
+    const svc = serviceOf(k.split('::')[0]) ?? '?';
+    staleByService.set(svc, (staleByService.get(svc) ?? 0) + 1);
+  }
+  const staleDesc = [...staleByService.entries()].map(([s, n]) => `${s}:${n}`).join(' ');
+  console.log(
+    `[api-body-gate] 基线已核销：保留 ${kept.length} 条（新增 0，陈旧 ${stale.length} 条已移除` +
+      `${staleDesc ? `：${staleDesc}` : ''}）；分片 created=${created} updated=${updated} removed=${removed}`
+  );
   process.exit(0);
 }
 
@@ -242,5 +452,6 @@ if (stale.length) {
 if (fresh.length || stale.length) process.exit(1);
 
 console.log(
-  `[api-body-gate] OK 扫描 ${violations.length + 0} 处声明缺失，全部在基线内（基线 ${known.size} 条，新增 0，陈旧 0）`
+  `[api-body-gate] OK 扫描 ${violations.length} 处声明缺失，全部在基线内` +
+    `（基线 ${known.size} 条 / ${byService.size} 个服务分片，新增 0，陈旧 0）`
 );

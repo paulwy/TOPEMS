@@ -79,7 +79,7 @@ on:
 #     其余 job（rust-smoke、shellcheck、mes-online-check、db-tests、
 #     seed-quality、cargo-test、rust-audit、cargo-deny、frontend-audit、openapi-spec-gate / openapi-ast-gate、
 #     i18n-quality-gate、permission-matrix-gate、menu-health-gate、api-audit-gate、
-#     frontend-coverage、frontend-build、lighthouse、code-quality、
+#     frontend-coverage（含原 frontend-test 的 component 分片）、frontend-build、lighthouse、code-quality、
 #     migration-test、hrm-setup-smoke、desktop-build、slow-db-startup-test、
 #     environment-check）统一加 `!(github.event_name == 'push' && github.ref_type == 'branch')`，
 #     只在 PR / 夜间 / dispatch 跑；push v* 标签（ref_type == 'tag'）不受影响，仍全量。
@@ -859,8 +859,10 @@ jobs:
       # [2026-12-29 follow-up] utoipa `request_body` 棘轮此前只挂在 lefthook pre-commit
       # 与本仓 run-gate-selftests.sh 的自证里：PR 作者加 `--no-verify`、或网页端 Merge
       # 不跑任何本地钩子，服务端都不会红——与「新增阻断门禁」的宣称不符（#2488 评审阻断）。
-      # 本步在 gate-static-lite 里真实跑无参模式：存量 1495 处缺失冻结在
-      # scripts/ci/openapi-request-body-baseline.json（只减不增），新增缺失直接判红。
+      # 本步在 gate-static-lite 里真实跑无参模式：存量 1337 处缺失按服务冻结在
+      # scripts/ci/api-body-baseline/<service>.json（只减不增）。2027-01-01 从单份全局基线
+      # 拆成按服务分片：判据不变，只为让并行 PR 不再挤在同一个文件的同一片 hunk 上互相判脏。
+      # 新增缺失直接判红。
       # 不加 continue-on-error：gate-static-lite 是 ci-fast 的 needs，红即真阻断。
       - name: OpenAPI request_body ratchet（utoipa 声明缺失只减不增）
         id: openapi_request_body
@@ -1649,7 +1651,7 @@ jobs:
   #   R4/R5/R6 = WARN (never red · visible only in summary JSON + step logs)
   #
   # Integrity L2 FATAL → always exit=2 red even in dry-run.
-  # Guardian Vitest also runs R1≤0/R2≤0/R3≤0 in frontend-test job as
+  # Guardian Vitest also runs R1≤0/R2≤0/R3≤0 in the frontend-coverage shards as
   # Layer-2 never-rebound safety net (R1/R2/R3 三项清零后永久 0 容忍基线).
   # ──────────────────────────────────────────────────────────────────────────
   permission-matrix-gate:
@@ -1976,99 +1978,28 @@ jobs:
           fi
 
   # ──────────────────────────────────────────────────────────────────────────
-  # Frontend Tests — 6 路并行分片（unit + 5 component shards）
+  # Frontend Coverage — 唯一的前端用例执行面（unit + component 5 片）
   #
-  # 旧方案在单个 job 中运行 `test:coverage`（全量测试 + 覆盖率 + 构建），
-  # 导致内存峰值过高、反馈周期长（~12 min）。
+  # [2027-01-01 去重] 原 `frontend-test` 与这里跑的是**完全同一套用例**：
+  #   frontend-test  shard-N → `test:shard:N` = `vitest run --project component --shard=N/5`
+  #   frontend-coverage shard-N → `vitest run --project component --shard=N/5 --coverage`
+  # （package.json:35-40 与 argvs 逐字相同），一个 PR 每轮把 component 用例跑两遍。
+  # 实测 run 53104788711：该 run 29 个作业 / 108 槽分钟里，frontend-test 5 片占
+  # 32 槽分钟（9+9+5+5+4），而 coverage 6 片同批占 32 槽分钟——重复那 5 片是
+  # 单 PR 最大的单笔浪费，且 coverage 侧本来就在关键路径上（shard 6-10min + merge 4min，
+  # test 侧 5-6.5min 先收尾），删掉它不影响 PR 收敛时间。
+  # 因此 `frontend-test` 已整条删除，component 结论由本作业承担；merge 与 V65 阈值
+  # 仍需本作业 + frontend-coverage-merge，判红面不变。
+  # 标签 push（v*）原本由 frontend-test 覆盖，这里同步把 tag push 纳入触发条件，
+  # 发布前验证不缩水。
   #
-  # 新方案将测试拆为 6 个并行 matrix job，每个 job 只运行一个分片：
-  #   - unit:    vitest run --project unit          (纯函数/工具类)
-  #   - shard-N: vitest run --project component --shard=N/5  (组件/页面)
-  #
-  # 覆盖率和构建拆为独立 job，与测试并行执行。
-  # ──────────────────────────────────────────────────────────────────────────
-  frontend-test:
-    name: Frontend Tests (${{ matrix.name }})
-    needs: [changes, frontend-gate]
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
-    env:
-      TZ: Asia/Shanghai
-    runs-on: [self-hosted, Linux, X64, topems-ci, io]
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      # 同时最多 2 个 shard 在跑：5 个 shard 全开时单个 PR 就吃掉 5 个 io 槽，
-      # 多 PR 并发时直接把 io 池打满。取 2 是吞吐与延迟的折中。
-      max-parallel: 2
-      matrix:
-        include:
-          # [2026-12-27] 去掉 unit 片：它与 frontend-coverage 的 `--project unit` 是同一套用例
-          # （apps/web/package.json 的 `test:unit` 就是 `vitest run --project unit`），
-          # 一个 PR 每轮把同一套 unit 用例跑两遍。coverage 侧那片必须留（merge 与 V65 阈值
-          # 要它的 coverage 分片），unit 结论由它承担，所以这里只留 component 的 5 个分片。
-          # 实测背景：15 条在飞分支每条 12 个 io 作业、98 个 io 排队，31 条 lane 追不上。
-          - name: shard-1
-            cmd: test:shard:1
-          - name: shard-2
-            cmd: test:shard:2
-          - name: shard-3
-            cmd: test:shard:3
-          - name: shard-4
-            cmd: test:shard:4
-          - name: shard-5
-            cmd: test:shard:5
-
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          dest: ~/setup-pnpm-${{ runner.name }}
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        env:
-          # 与 pnpm install 指到同一份 store（K62）：setup-node 的 cache: 'pnpm' 靠
-          # `pnpm store path` 算缓存目录，不指到同一份就永远不命中。
-          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || '/opt/gh/pnpm-store' }}
-        if: runner.environment == 'github-hosted'
-        with:
-          mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION_HOSTED }}
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        env:
-          # pnpm store 按 runner 实例隔离（K62）：同宿主多实例共用一个默认 store
-          # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
-          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || '/opt/gh/pnpm-store' }}
-        run: bash "$GITHUB_WORKSPACE/scripts/ci/pnpm-install-retry.sh" --frozen-lockfile
-
-      - name: Patch ESM modules (react-transition-group etc.)
-        run: node scripts/patch-react-transition-group.cjs
-
-      - name: Run tests (${{ matrix.name }})
-        env:
-          # 托管 runner 只有 4 vCPU，默认每核一个 fork 会把单 worker 的堆顶到上限
-          # （`FATAL ERROR: Reached heap limit`）。vitest.config.ts 的 maxWorkers 只读
-          # 这个变量，不在这里注入就等于没限流。
-          TOPEMS_VITEST_MAX_WORKERS: "2"
-        run: pnpm --filter topems-portal ${{ matrix.cmd }}
-
-  # ──────────────────────────────────────────────────────────────────────────
-  # Frontend Coverage — 独立 job，与分片测试并行
-  #
-  # 运行全量测试并收集覆盖率。由于测试已修复 OOM 根因（useGlobalSearch mock），
-  # 单进程运行稳定。NODE_OPTIONS=--max-old-space-size=4096 防止边缘 OOM。
+  # NODE_OPTIONS 提到 8192 是带 --coverage 插桩后的堆顶（原 4096 会边缘 OOM）。
   # ──────────────────────────────────────────────────────────────────────────
   frontend-coverage:
     name: Frontend Coverage (${{ matrix.name }})
     needs: [changes, frontend-gate]
-    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    # [2027-01-01] 加 tag push：原 frontend-test 在 v* 标签上跑 component 用例，删它之后由本条承接。
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'tag'))) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     env:
       TZ: Asia/Shanghai
       NODE_OPTIONS: '--max-old-space-size=8192'
@@ -2129,7 +2060,7 @@ jobs:
 
       - name: Run tests with coverage (${{ matrix.name }})
         env:
-          # 与 frontend-test 同一限流口径：默认每核一个 fork，会把单 worker 堆顶到上限。
+          # 限流口径：默认每核一个 fork，会把单 worker 堆顶到上限。
           TOPEMS_VITEST_MAX_WORKERS: "2"
         run: >-
           pnpm --filter topems-portal exec vitest run ${{ matrix.args }} --coverage
@@ -2822,7 +2753,6 @@ jobs:
     timeout-minutes: 20
     needs:
       - frontend-gate
-      - frontend-test
       - frontend-coverage
       - frontend-coverage-merge
       - frontend-build
@@ -2886,8 +2816,7 @@ jobs:
           echo "| Schema Defense Gate（运行期 DDL 零新增） | ${{ needs.schema-defense-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Slow DB Startup Test (regression · V278) | ${{ needs.slow-db-startup-test.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Gate (lint + tokens + typecheck + audit + 表单值) | ${{ needs.frontend-gate.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Frontend Tests (unit + shard-1..5) | ${{ needs.frontend-test.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Frontend Coverage | ${{ needs.frontend-coverage.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Frontend Tests + Coverage (unit + component shard-1..5) | ${{ needs.frontend-coverage.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Coverage (merge + 阈值) | ${{ needs.frontend-coverage-merge.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Build & Bundle | ${{ needs.frontend-build.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Lighthouse Performance Audit | ${{ needs.lighthouse.result }} |" >> $GITHUB_STEP_SUMMARY
@@ -2922,7 +2851,7 @@ jobs:
 
           # Treat "skipped" as acceptable (path-filtered jobs); failure is red.
           # [P3-6] RESULTS 补齐两个 needs 已声明但未纳入门控判定的 job（此前其失败不会让汇总变红）
-          RESULTS="${{ needs.schema-defense-gate.result }} ${{ needs.gate-static-lite.result }} ${{ needs.error-silent-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-gate.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-coverage-merge.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.code-quality.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
+          RESULTS="${{ needs.schema-defense-gate.result }} ${{ needs.gate-static-lite.result }} ${{ needs.error-silent-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-gate.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-coverage-merge.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.code-quality.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
 
           # [K60 · 2026-12-13] 判据与 scripts/pr-merge.sh 的六分类对齐：cancelled 不是红。
           # 单个邻居被 runner 掉线 / 并发组掐掉时，门禁并没有给出「不通过」的结论，
@@ -3381,7 +3310,6 @@ jobs:
       - permission-matrix-gate
       - menu-health-gate
       - api-audit-gate
-      - frontend-test
       - frontend-coverage
       - frontend-coverage-merge
       - frontend-build

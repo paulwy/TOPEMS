@@ -23,6 +23,8 @@ database/**/*.yaml text eol=lf
 database/**/*.yml text eol=lf
 database/**/*.json text eol=lf
 scripts/ci/*.json text eol=lf
+# 分片基线（api-body-baseline/<service>.json 等）在子目录里：`*` 不跨目录，必须另起一条
+scripts/ci/**/*.json text eol=lf
 docs/database/**/*.json text eol=lf
 docs/database/**/*.md text eol=lf
 .github/workflows/*.yml text eol=lf
