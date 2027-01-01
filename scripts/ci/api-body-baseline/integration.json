@@ -1,0 +1,24 @@
+{
+  "generated": "2027-01-01",
+  "scope": "svc/**/*.rs 的 #[utoipa::path] 写接口（post/put/patch）",
+  "note": "取 Json<T> 却未声明 request_body 的存量清单（按服务分片）：只减不增，修一处核销一处；新违规不得经 --update-baseline 收录",
+  "service": "integration",
+  "count": 15,
+  "entries": {
+    "svc/integration/src/external_erp.rs::batch_entity_mappings": "POST /api/integration/external-erp/connections/{id}/mappings/{entity}/batch",
+    "svc/integration/src/external_erp.rs::create_company_mapping": "POST /api/integration/external-erp/connections/{id}/company-mappings",
+    "svc/integration/src/external_erp.rs::create_connection": "POST /api/integration/external-erp/connections",
+    "svc/integration/src/external_erp.rs::create_entity_mapping": "POST /api/integration/external-erp/connections/{id}/mappings/{entity}",
+    "svc/integration/src/external_erp.rs::sync_entity": "POST /api/integration/external-erp/sync/{entity}",
+    "svc/integration/src/external_erp.rs::test_connection": "POST /api/integration/external-erp/connections/test",
+    "svc/integration/src/external_erp.rs::toggle_connection": "PUT /api/integration/external-erp/connections/{id}/toggle",
+    "svc/integration/src/external_erp.rs::update_company_mapping": "PUT /api/integration/external-erp/connections/{id}/company-mappings/{mapping_id}",
+    "svc/integration/src/external_erp.rs::update_connection": "PUT /api/integration/external-erp/connections/{id}",
+    "svc/integration/src/external_erp.rs::update_entity_mapping": "PUT /api/integration/external-erp/connections/{id}/mappings/{entity}/{mapping_id}",
+    "svc/integration/src/handlers/erp_connections.rs::create_connection": "POST /api/integration/erp/connections",
+    "svc/integration/src/handlers/erp_connections.rs::test_connection": "POST /api/integration/erp/connections/test",
+    "svc/integration/src/handlers/erp_connections.rs::update_connection": "PUT /api/integration/erp/connections/{id}",
+    "svc/integration/src/handlers/erp_mappings.rs::create_mapping": "POST /api/integration/erp/mappings",
+    "svc/integration/src/handlers/erp_mappings.rs::update_mapping": "PUT /api/integration/erp/mappings/{id}"
+  }
+}
