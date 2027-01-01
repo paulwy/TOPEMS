@@ -93,8 +93,11 @@ describe('Finance Settlement V55 API', () => {
     await settlementV55Api.postInvoice('i1');
     expect(post).toHaveBeenCalledWith('/finance-v55/invoice/i1/post', {});
 
-    await settlementV55Api.matchInvoice({ purchase_order_id: 'po1' });
-    expect(post).toHaveBeenCalledWith('/finance-v55/invoice/match', { purchase_order_id: 'po1' });
+    await settlementV55Api.matchInvoice({ invoice_id: 'i1', purchase_order_id: 'po1' });
+    expect(post).toHaveBeenCalledWith('/finance-v55/invoice/match', {
+      invoice_id: 'i1',
+      purchase_order_id: 'po1',
+    });
   });
 
   it('付款：发起/状态/冲正/列表/调度/方式 路径正确', async () => {
