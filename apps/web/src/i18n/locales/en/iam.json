@@ -405,5 +405,14 @@
   "iam.user_management.enable_title": "Enable user",
   "iam.user_management.disable_confirm": "Disable user \"{name}\"? They will not be able to sign in.",
   "iam.user_management.enable_confirm": "Enable user \"{name}\"?",
-  "iam.user_management.cancel": "Cancel"
+  "iam.user_management.cancel": "Cancel",
+  "iam.user_management.reset_password_button": "Reset password",
+  "iam.user_management.reset_password_title": "Reset password",
+  "iam.user_management.reset_password_desc": "Set a temporary password for {name}. Existing sessions will be revoked and the account must change it at next sign-in.",
+  "iam.user_management.reset_password_new": "Temporary password",
+  "iam.user_management.reset_password_confirm": "Confirm temporary password",
+  "iam.user_management.reset_password_submit": "Reset",
+  "iam.user_management.reset_password_success": "Password reset; the account must change it at next sign-in",
+  "iam.user_management.reset_password_too_short": "Temporary password must be at least 8 characters",
+  "iam.user_management.reset_password_mismatch": "The two passwords do not match"
 }

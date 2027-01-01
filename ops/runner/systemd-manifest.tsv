@@ -68,7 +68,7 @@ ws07-worker-stall-watch.service	WS07	c5e8ec522dfc1b3451a616832d8741a65413926aab3
 /opt/gh/actions-janitor.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	a468c6dd977d653bd0e46c69b4bb7deabfd04cb0fdcdac3eeb8168c5a9546035	ops/runner/actions-janitor.sh	0755
 /usr/local/bin/ci-auto-rerun.py	WS04	1b4a931e2c215ae4eebc71233ff9f5707e1d3d59cd3621db44ebd70e51b8bfc0	ops/runner/ci-auto-rerun.py	0755
 /usr/local/bin/ci-image-prewarm.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	142e137db0fd8a284a830057c3395100ab73fde4f1125e275d69115956f112d8	ops/runner/ci-image-prewarm.sh	0755
-/usr/local/bin/ci-watch-snapshot.sh	WS04	1369e02d968aee8631adda6a7bfb3629aa0e05d6f8963514ca7991c5613227a6	ops/runner/ci-watch-snapshot.sh	0755
+/usr/local/bin/ci-watch-snapshot.sh	WS04	0b300101986074450156a0bd60e4a8c538d21a7aa4997e1ca694beabd71a91cb	ops/runner/ci-watch-snapshot.sh	0755
 /usr/local/bin/codeload-mirror-guard.sh	WS04	dbbd8e487467f44194fba3b939b6635d84dac7ebdb594ee962d0e6a2bfe9061a	ops/runner/codeload-mirror-guard.sh	0755
 /usr/local/bin/codeload-warm.sh	WS04	985761f1af9ef7888bdc8f5028248467715f2e4c76e4b8e887ad8e4b1d52668f	ops/runner/codeload-warm.sh	0755
 /usr/local/bin/docker-health.sh	WS01,WS03,WS04,WS06,WS07,WS08,WS09,WS10	e96e166ed4fb263d543884f1fc34500211a27047251e9f104883c4a4df6a3164	ops/runner/docker-health.sh	0755
