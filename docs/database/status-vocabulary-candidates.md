@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2027-01-01T13:41:25.948Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2027-01-01T15:34:16.130Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -9,8 +9,8 @@
 ## 汇总
 
 - 前端：41 个域、513 个不同值
-- 后端：29 个服务、702 个不同值
-- 代码用到但库内无任何约束覆盖的值：818 个（前端+后端合计）
+- 后端：29 个服务、700 个不同值
+- 代码用到但库内无任何约束覆盖的值：816 个（前端+后端合计）
 
 ## 前端词表
 
@@ -232,7 +232,7 @@ completed(9)、**received**(7)、**confirmed**(6)、**planned**(6)、**created**
 |---|---|---|---|
 | ai | 17 | 39 | 16 |
 | analytics | 8 | 16 | 4 |
-| communication | 14 | 37 | 7 |
+| communication | 12 | 35 | 5 |
 | crm | 29 | 116 | 16 |
 | ehs | 33 | 84 | 17 |
 | erp | 62 | 255 | 48 |
@@ -272,7 +272,7 @@ active(5)、failed(2)、completed(2)、**success**(2)、**published**(2)、runni
 
 ### communication
 
-pending(12)、failed(6)、active(4)、accepted(2)、rejected(2)、**synced**(2)、**sent**(2)、**offline**(1)、**sending**(1)、paused(1)、**delivered**(1)、**expired**(1)、**error**(1)、cancelled(1)
+pending(12)、failed(6)、active(4)、accepted(2)、rejected(2)、**synced**(2)、**sent**(2)、**offline**(1)、**sending**(1)、paused(1)、**error**(1)、cancelled(1)
 
 ### crm
 
