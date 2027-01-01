@@ -545,13 +545,23 @@ report.summary = {
 // generated_at 与 md 头部「生成时间」是每次运行都变的元数据，新鲜度比对必须忽略，
 // 否则代码没动也会因时间戳恒红（regen-derived 当年因此把 vocab 排除在巡检外）。
 function renderJson(rep) {
-  return JSON.stringify(rep, null, 2) + '\n';
+  // 产物里不写 generated_at：时间戳只进日志。
+  // 起因（2027-01-01 实测）：`regen-assets.sh vocab --write` 每跑一次就把
+  // status-vocabulary-baseline.json 与 candidates.md 各改一行「生成时间」，
+  // 于是每个 PR 都在同一行上产生 diff——13 个 open PR 里 11 个与这对文件冲突。
+  // 而 PR 一旦 dirty，GitHub 连 pull_request 工作流都不创建，只能串行重放。
+  // 生成物必须只由代码决定；新鲜度比对本来就忽略这个字段（VOLATILE_KEYS），
+  // 删掉它不给门禁放水，只是把「谁最后跑过」这个无意义差异从 git 里拿掉。
+  const { generated_at: _ts, ...stable } = rep;
+  return JSON.stringify(stable, null, 2) + '\n';
 }
 
 function renderMarkdown(rep) {
   const md = [];
   md.push('# 状态词表候选清单（代码反推）', '');
-  md.push(`> 生成时间：${rep.generated_at}；脚本：\`scripts/audit-status-vocabulary.mjs\``);
+  // 固定写 <TS>，不写真实时间戳：老产物经 normalizeMdForCompare 归一化后也是这个形态，
+  // 所以切换瞬间不会让任何在飞行中的分支因这一行判红。
+  md.push('> 生成时间：<TS>；脚本：`scripts/audit-status-vocabulary.mjs`');
   md.push('>', '> 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。');
   md.push('> 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。');
   md.push('> 「库内已覆盖」= 该值出现在同 schema 至少一条 status 约束里；不等于该列约束正确。', '');
@@ -695,6 +705,7 @@ if (JSON_ONLY) {
 }
 
 if (WRITE) {
+  console.log(`[status-vocab] 本次生成于 ${report.generated_at}（时间戳只写日志，不写产物）`);
   fs.writeFileSync(OUT_JSON, renderJson(report), 'utf8');
   fs.writeFileSync(OUT_MD, renderMarkdown(report), 'utf8');
   console.log(`[status-vocab] 已写入 ${path.relative(ROOT, OUT_MD)} 与 ${path.relative(ROOT, OUT_JSON)}`);
