@@ -1672,7 +1672,8 @@ jobs:
           cargo build -p topems-server --bin openapi-gen
           end=$(date +%s)
           echo "build_seconds=$((end - start))"
-          sccache --show-stats 2>/dev/null | egrep 'Compile requests|Cache hits|Cache misses|hits rate' || echo "sccache: 不可用"
+          sccache --show-stats 2>/dev/null | grep -E 'Compile requests|Cache hits|Cache misses|hits rate' \
+            || echo "::warning::sccache 统计取不到（本步命中率缺失，巡检按未取到处理）"
 
       - name: Run OpenAPI spec floor gate（防并集被覆盖回退）
         # docs/api/openapi.json 是多源并集产物：只跑 openapi-gen 就覆盖提交会整片抹掉
