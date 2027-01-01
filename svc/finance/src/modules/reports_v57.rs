@@ -2183,7 +2183,7 @@ pub struct ReportListQueryParams {
     security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/report/template",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/finance-v57/report/template"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/finance/finance-v57/report/template"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
 )]
 pub async fn create_template_handler(
     State(state): State<AppState>,
@@ -2208,7 +2208,7 @@ pub async fn create_template_handler(
     security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/finance-v57/report/templates",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/finance-v57/report/templates"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /api/finance/finance-v57/report/templates"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
 )]
 pub async fn get_templates_handler(
     State(state): State<AppState>,
@@ -2290,7 +2290,7 @@ pub async fn generate_report_handler(
     security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/finance-v57/reports",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/finance-v57/reports"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /api/finance/finance-v57/reports"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
 )]
 pub async fn list_reports_handler(
     State(state): State<AppState>,
@@ -2357,7 +2357,7 @@ async fn get_report_handler(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "get /api/finance/finance-v57/report/{id}/download"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /api/finance/finance-v57/report/{id}/download"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
 )]
 pub async fn download_report_handler(
     State(state): State<AppState>,
@@ -2389,7 +2389,7 @@ pub async fn download_report_handler(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "delete /api/finance/finance-v57/report/{id}"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "delete /api/finance/finance-v57/report/{id}"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
 )]
 pub async fn delete_report_handler(
     State(state): State<AppState>,
@@ -2414,7 +2414,7 @@ pub async fn delete_report_handler(
     security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/report/schedule",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/finance-v57/report/schedule"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/finance/finance-v57/report/schedule"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
 )]
 pub async fn schedule_report_handler(
     State(state): State<AppState>,
@@ -2446,7 +2446,7 @@ pub struct AnalysisHistoryQueryParams {
     security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/analysis",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/finance-v57/analysis"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/finance/finance-v57/analysis"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
 )]
 pub async fn analyze_handler(
     State(state): State<AppState>,
@@ -2471,7 +2471,7 @@ pub async fn analyze_handler(
     security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/analysis/pivot",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/finance-v57/analysis/pivot"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/finance/finance-v57/analysis/pivot"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
 )]
 pub async fn pivot_handler(
     State(state): State<AppState>,
@@ -2496,7 +2496,7 @@ pub async fn pivot_handler(
     security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/analysis/drill-down",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/finance-v57/analysis/drill-down"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/finance/finance-v57/analysis/drill-down"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
 )]
 pub async fn drill_down_handler(
     State(state): State<AppState>,
@@ -2521,7 +2521,7 @@ pub async fn drill_down_handler(
     security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/analysis/roll-up",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/finance-v57/analysis/roll-up"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/finance/finance-v57/analysis/roll-up"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
 )]
 pub async fn roll_up_handler(
     State(state): State<AppState>,
@@ -2546,7 +2546,7 @@ pub async fn roll_up_handler(
     security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/analysis/slice",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/finance-v57/analysis/slice"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/finance/finance-v57/analysis/slice"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
 )]
 pub async fn slice_handler(
     State(state): State<AppState>,
@@ -2571,7 +2571,7 @@ pub async fn slice_handler(
     security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/analysis/dice",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/finance-v57/analysis/dice"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/finance/finance-v57/analysis/dice"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
 )]
 pub async fn dice_handler(
     State(state): State<AppState>,
@@ -2596,7 +2596,7 @@ pub async fn dice_handler(
     security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/finance-v57/analysis/history",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/finance-v57/analysis/history"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /api/finance/finance-v57/analysis/history"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
 )]
 pub async fn get_analysis_history_handler(
     State(state): State<AppState>,
@@ -2636,7 +2636,7 @@ pub struct TrendQueryParams {
     security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/forecast",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/finance-v57/forecast"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/finance/finance-v57/forecast"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
 )]
 pub async fn generate_forecast_handler(
     State(state): State<AppState>,
@@ -2661,7 +2661,7 @@ pub async fn generate_forecast_handler(
     security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/anomaly/detect",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/finance-v57/anomaly/detect"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/finance/finance-v57/anomaly/detect"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
 )]
 async fn detect_anomalies_handler(
     State(state): State<AppState>,
@@ -2686,7 +2686,7 @@ async fn detect_anomalies_handler(
     security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/finance-v57/insights",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/finance-v57/insights"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /api/finance/finance-v57/insights"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
 )]
 pub async fn get_insights_handler(
     State(state): State<AppState>,
@@ -2715,7 +2715,7 @@ pub async fn get_insights_handler(
     security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/model/train",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/finance-v57/model/train"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/finance/finance-v57/model/train"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
 )]
 pub async fn train_model_handler(
     State(state): State<AppState>,
@@ -2740,7 +2740,7 @@ pub async fn train_model_handler(
     security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/finance-v57/models",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/finance-v57/models"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /api/finance/finance-v57/models"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
 )]
 pub async fn list_models_handler(
     State(state): State<AppState>,
@@ -2768,7 +2768,7 @@ pub async fn list_models_handler(
     security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/finance-v57/trend",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/finance-v57/trend"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /api/finance/finance-v57/trend"), (status = 500, description = "服务内部错误"), (status = 501, description = "未实现：V57 报表分析线待实现，暂以 501 返回")),
 )]
 pub async fn get_trend_handler(
     State(state): State<AppState>,
