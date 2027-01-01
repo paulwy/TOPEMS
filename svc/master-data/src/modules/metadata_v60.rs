@@ -16,6 +16,7 @@ use topems_shared_core::response::{ApiResponse, PaginatedResponse};
 use topems_shared_core::TopemsError;
 
 use crate::shared::{tenant_write_scope, AppState};
+use utoipa::ToSchema;
 
 /// 请求租户：超管/无租户 → None（全量）；普通用户 → claims 租户。
 fn tenant_of(claims: &Claims) -> Option<uuid::Uuid> {
@@ -339,7 +340,7 @@ fn transformation_type_str(t: &TransformationType) -> &str {
 
 // --- 元数据管理请求 ---
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateMetadataRequest {
     pub name: String,
     pub object_type: String,
@@ -349,7 +350,7 @@ pub struct CreateMetadataRequest {
     pub attributes: Option<serde_json::Value>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateMetadataRequest {
     pub name: Option<String>,
     pub description: Option<String>,
@@ -358,7 +359,7 @@ pub struct UpdateMetadataRequest {
     pub attributes: Option<serde_json::Value>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct AddAttributeRequest {
     pub object_id: String,
     pub key: String,
@@ -367,7 +368,7 @@ pub struct AddAttributeRequest {
     pub is_required: Option<bool>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct AddTagRequest {
     pub name: String,
     pub color: Option<String>,
@@ -399,14 +400,14 @@ pub struct CompatSearchMetadataQuery {
 
 // --- 数据血缘增强请求 ---
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct BuildLineageGraphRequest {
     pub root_entity_id: String,
     pub root_entity_type: String,
     pub max_depth: Option<u32>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct GetPathRequest {
     pub source_id: String,
     pub target_id: String,
@@ -419,14 +420,14 @@ pub struct ExportLineageQuery {
 
 // --- 生命周期管理请求 ---
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct TransitionRequest {
     pub new_stage: String,
     pub reason: Option<String>,
     pub changed_by: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreatePolicyRequest {
     pub entity_type: String,
     pub transitions: serde_json::Value,
@@ -439,7 +440,7 @@ pub struct GetPoliciesQuery {
     pub entity_type: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct BulkTransitionRequest {
     pub entity_ids: Vec<String>,
     pub target_stage: String,
@@ -452,6 +453,7 @@ pub struct BulkTransitionRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:schema:write"])),
+    request_body = CreateMetadataRequest,
     path = "/api/master-data/metadata",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -845,6 +847,7 @@ pub async fn search_metadata_compat(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["master_data:metadata:write"])),
+    request_body = UpdateMetadataRequest,
     path = "/mdm-v60/metadata/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -974,6 +977,7 @@ pub async fn delete_metadata(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master_data:metadata:write"])),
+    request_body = AddAttributeRequest,
     path = "/mdm-v60/metadata/{id}/attribute",
     params(
         ("id" = String, Path, description = "id")
@@ -1035,6 +1039,7 @@ pub async fn add_attribute(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master_data:metadata:write"])),
+    request_body = AddTagRequest,
     path = "/mdm-v60/metadata/tag",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1173,6 +1178,7 @@ pub async fn get_metadata_stats(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master_data:metadata:write"])),
+    request_body = BuildLineageGraphRequest,
     path = "/mdm-v60/lineage/graph",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1416,6 +1422,7 @@ pub async fn get_downstream(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master_data:metadata:write"])),
+    request_body = GetPathRequest,
     path = "/mdm-v60/lineage/path",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1736,6 +1743,7 @@ pub async fn get_current_stage(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master_data:metadata:write"])),
+    request_body = TransitionRequest,
     path = "/mdm-v60/lifecycle/{id}/transition",
     params(
         ("id" = String, Path, description = "id")
@@ -1871,6 +1879,7 @@ pub async fn get_lifecycle_history(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master_data:metadata:write"])),
+    request_body = CreatePolicyRequest,
     path = "/mdm-v60/lifecycle/policy",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2245,6 +2254,7 @@ pub async fn get_lifecycle_dashboard(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master_data:metadata:write"])),
+    request_body = BulkTransitionRequest,
     path = "/mdm-v60/lifecycle/bulk",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2733,6 +2743,7 @@ pub async fn get_metadata_v60_alias(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:schema:write"])),
+    request_body = CreateMetadataRequest,
     description = "`/mdm-v60` 版本前缀别名，同源 `create_metadata`。",
     path = "/mdm-v60/metadata",
     tag = "OpenAPI-Backfill",

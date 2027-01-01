@@ -399,7 +399,7 @@ pub struct CreateQualityRuleRequest {
     pub parameters: Option<serde_json::Value>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateQualityRuleRequest {
     pub name: Option<String>,
     pub description: Option<String>,
@@ -425,12 +425,12 @@ pub struct FixActionQuery {
     pub page_size: Option<i64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct RevertFixRequest {
     pub reason: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct RunFixWorkflowRequest {
     pub entity_type: String,
     pub entity_id: String,
@@ -454,17 +454,17 @@ pub struct SuggestionQuery {
     pub page_size: Option<i64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ApproveSuggestionRequest {
     pub comment: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct RejectSuggestionRequest {
     pub reason: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct PredictTrendRequest {
     pub entity_type: String,
     pub days: Option<i32>,
@@ -947,6 +947,7 @@ pub async fn get_quality_rule(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["master-data:write"])),
+    request_body = UpdateQualityRuleRequest,
     path = "/quality-v51/rules/{id}",
     params(
         ("id" = String, Path, description = "id"),
@@ -1460,6 +1461,7 @@ pub async fn get_fix_actions(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:quality:write"])),
+    request_body = RevertFixRequest,
     path = "/quality-v51/auto-fix/actions/{id}/revert",
     params(
         ("id" = String, Path, description = "id")
@@ -1601,6 +1603,7 @@ pub async fn get_fix_history(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:quality:write"])),
+    request_body = RunFixWorkflowRequest,
     path = "/quality-v51/auto-fix/workflow",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1882,6 +1885,7 @@ pub async fn get_suggestions(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:quality:write"])),
+    request_body = ApproveSuggestionRequest,
     path = "/quality-v51/ai/suggestions/{id}/approve",
     params(
         ("id" = String, Path, description = "id")
@@ -1956,6 +1960,7 @@ pub async fn approve_suggestion(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:quality:write"])),
+    request_body = RejectSuggestionRequest,
     path = "/quality-v51/ai/suggestions/{id}/reject",
     params(
         ("id" = String, Path, description = "id")
@@ -2073,6 +2078,7 @@ pub async fn get_governance_insights(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:quality:write"])),
+    request_body = PredictTrendRequest,
     path = "/api/master-data/ai/predict",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -3092,6 +3098,7 @@ pub async fn get_quality_score_v51_alias(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:quality:write"])),
+    request_body = PredictTrendRequest,
     description = "`/quality-v51` 版本前缀别名，同源 `predict_quality_trend`。",
     path = "/api/master-data/quality-v51/ai/predict",
     tag = "OpenAPI-Backfill",

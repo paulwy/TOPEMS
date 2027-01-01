@@ -15,6 +15,7 @@ use topems_shared_core::error::TopemsError;
 use topems_shared_core::response::ApiResponse;
 
 use crate::shared::{tenant_write_scope, AppState};
+use utoipa::ToSchema;
 
 /// 请求租户：超管/无租户 → None（全量）；普通用户 → claims 租户。
 fn tenant_of(claims: &Claims) -> Option<uuid::Uuid> {
@@ -1127,7 +1128,7 @@ mod simple_rand {
 // ==================== 请求/响应结构 ====================
 
 // --- 图谱请求 ---
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct AddGraphNodeRequest {
     pub id: Option<String>,
     pub label: String,
@@ -1135,7 +1136,7 @@ pub struct AddGraphNodeRequest {
     pub properties: Option<serde_json::Value>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct AddGraphEdgeRequest {
     pub source_id: String,
     pub target_id: String,
@@ -1144,7 +1145,7 @@ pub struct AddGraphEdgeRequest {
     pub confidence: Option<f64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct FindPathRequest {
     pub from_id: String,
     pub to_id: String,
@@ -1157,7 +1158,7 @@ pub struct SubgraphQuery {
 
 // --- 搜索请求 ---
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct IndexEntityRequest {
     pub entity_type: String,
     pub entity_id: String,
@@ -1165,27 +1166,27 @@ pub struct IndexEntityRequest {
     pub metadata: Option<serde_json::Value>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct SemanticSearchRequest {
     pub query: String,
     pub top_k: Option<usize>,
     pub filters: Option<serde_json::Value>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct HybridSearchRequest {
     pub query: String,
     pub top_k: Option<usize>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ReindexRequest {
     pub entity_type: Option<String>,
 }
 
 // --- 标签请求 ---
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateTagRequest {
     pub name: String,
     pub category: Option<String>,
@@ -1193,14 +1194,14 @@ pub struct CreateTagRequest {
     pub description: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ApplyTagRequest {
     pub entity_type: String,
     pub entity_id: String,
     pub tag_id: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct AutoTagRequest {
     pub entity_type: String,
     pub entity_id: String,
@@ -1230,6 +1231,7 @@ pub struct SuggestQuery {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:semantic:write"])),
+    request_body = AddGraphNodeRequest,
     path = "/mdm-v57/graph/node",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1281,6 +1283,7 @@ pub async fn add_graph_node(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:semantic:write"])),
+    request_body = AddGraphEdgeRequest,
     path = "/mdm-v57/graph/edge",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1395,6 +1398,7 @@ pub async fn get_community(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:semantic:write"])),
+    request_body = FindPathRequest,
     path = "/mdm-v57/graph/path",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1532,6 +1536,7 @@ pub async fn detect_communities_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:semantic:write"])),
+    request_body = IndexEntityRequest,
     path = "/mdm-v57/search/index",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1580,6 +1585,7 @@ pub async fn index_entity(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:semantic:write"])),
+    request_body = SemanticSearchRequest,
     path = "/mdm-v57/search/semantic",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1641,6 +1647,7 @@ pub async fn search_semantic_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:semantic:write"])),
+    request_body = HybridSearchRequest,
     path = "/mdm-v57/search/hybrid",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1700,6 +1707,7 @@ pub async fn search_hybrid_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:semantic:write"])),
+    request_body = ReindexRequest,
     path = "/api/master-data/search/reindex",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1809,6 +1817,7 @@ pub async fn remove_from_index(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:semantic:write"])),
+    request_body = CreateTagRequest,
     path = "/mdm-v57/tags",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1855,6 +1864,7 @@ pub async fn create_tag(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:semantic:write"])),
+    request_body = ApplyTagRequest,
     path = "/mdm-v57/tag/apply",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1901,6 +1911,7 @@ pub async fn apply_tag(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:semantic:write"])),
+    request_body = AutoTagRequest,
     path = "/mdm-v57/tag/auto",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2151,6 +2162,7 @@ pub async fn suggest_tags(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:semantic:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/mdm-v57/graph/embeddings",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2172,6 +2184,7 @@ pub async fn compute_embeddings(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:semantic:write"])),
+    request_body = ReindexRequest,
     description = "`/mdm-v57` 版本前缀别名，同源 `reindex_all`。",
     path = "/api/master-data/mdm-v57/search/reindex",
     tag = "OpenAPI-Backfill",

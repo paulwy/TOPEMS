@@ -16,6 +16,7 @@ use topems_shared_core::response::ApiResponse;
 use topems_shared_core::response::PaginatedResponse;
 
 use crate::shared::{tenant_write_scope, AppState};
+use utoipa::ToSchema;
 
 /// 请求租户：超管/无租户 → None（全量）；普通用户 → claims 租户。
 fn tenant_of(claims: &Claims) -> Option<uuid::Uuid> {
@@ -585,7 +586,7 @@ fn region_status_from_str(s: &str) -> RegionStatus {
 
 // --- 灾难恢复请求 ---
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateRecoveryPointRequest {
     pub snapshot_type: Option<String>,
     pub entity_type: String,
@@ -602,14 +603,14 @@ pub struct ListRecoveryPointsQuery {
     pub page_size: Option<i64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct RestoreRequest {
     pub recovery_point_id: String,
     pub target_entity_type: Option<String>,
     pub target_entity_id: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateRecoveryPlanRequest {
     pub name: String,
     pub priority: Option<String>,
@@ -618,12 +619,12 @@ pub struct CreateRecoveryPlanRequest {
     pub steps: Option<Vec<serde_json::Value>>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ExecutePlanRequest {
     pub plan_id: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct TestRecoveryRequest {
     pub recovery_point_id: Option<String>,
     pub plan_id: Option<String>,
@@ -632,7 +633,7 @@ pub struct TestRecoveryRequest {
 
 // --- 业务连续性请求 ---
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateContinuityPlanRequest {
     pub name: String,
     pub scope: String,
@@ -641,7 +642,7 @@ pub struct CreateContinuityPlanRequest {
     pub critical_functions: Option<Vec<CriticalFunctionRequest>>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CriticalFunctionRequest {
     pub name: String,
     pub description: String,
@@ -650,7 +651,7 @@ pub struct CriticalFunctionRequest {
     pub recovery_procedure: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateContinuityPlanRequest {
     pub name: Option<String>,
     pub scope: Option<String>,
@@ -659,7 +660,7 @@ pub struct UpdateContinuityPlanRequest {
     pub status: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct TestPlanRequest {
     pub plan_id: String,
     pub test_type: Option<String>,
@@ -673,7 +674,7 @@ pub struct ImpactQuery {
 
 // --- 跨地域容灾请求 ---
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ConfigureReplicationRequest {
     pub source_region: String,
     pub target_region: String,
@@ -681,12 +682,12 @@ pub struct ConfigureReplicationRequest {
     pub lag_max_ms: Option<i64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ReplicationActionRequest {
     pub replication_id: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct InitiateFailoverRequest {
     pub from_region: String,
     pub to_region: String,
@@ -694,12 +695,12 @@ pub struct InitiateFailoverRequest {
     pub trigger: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CompleteFailoverRequest {
     pub failover_id: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct SwitchRegionsRequest {
     pub primary_region: String,
 }
@@ -709,6 +710,7 @@ pub struct SwitchRegionsRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:disaster:write"])),
+    request_body = CreateRecoveryPointRequest,
     path = "/mdm-v56/recovery/point",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -913,6 +915,7 @@ pub async fn get_recovery_point(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:disaster:write"])),
+    request_body = RestoreRequest,
     path = "/mdm-v56/recovery/restore",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1049,6 +1052,7 @@ pub async fn get_recovery_status(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:disaster:write"])),
+    request_body = CreateRecoveryPlanRequest,
     path = "/mdm-v56/recovery/plan",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1147,6 +1151,7 @@ pub async fn create_recovery_plan(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:disaster:write"])),
+    request_body = ExecutePlanRequest,
     path = "/mdm-v56/recovery/plan/execute",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1312,6 +1317,7 @@ pub async fn get_plan_progress(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:disaster:write"])),
+    request_body = TestRecoveryRequest,
     path = "/mdm-v56/recovery/test",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1390,6 +1396,7 @@ pub async fn test_recovery(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:disaster:write"])),
+    request_body = CreateContinuityPlanRequest,
     path = "/mdm-v56/continuity/plan",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1556,6 +1563,7 @@ pub async fn get_plan(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["master-data:disaster:write"])),
+    request_body = UpdateContinuityPlanRequest,
     path = "/mdm-v56/continuity/plan/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -1656,6 +1664,7 @@ pub async fn update_plan(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:disaster:write"])),
+    request_body = TestPlanRequest,
     path = "/mdm-v56/continuity/plan/{id}/test",
     params(
         ("id" = String, Path, description = "id")
@@ -1996,6 +2005,7 @@ pub async fn get_continuity_score(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:disaster:write"])),
+    request_body = ConfigureReplicationRequest,
     path = "/mdm-v56/dr/replication",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2065,6 +2075,7 @@ pub async fn configure_replication(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:disaster:write"])),
+    request_body = ReplicationActionRequest,
     path = "/mdm-v56/dr/replication/start",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2135,6 +2146,7 @@ pub async fn start_replication(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:disaster:write"])),
+    request_body = ReplicationActionRequest,
     path = "/mdm-v56/dr/replication/stop",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2262,6 +2274,7 @@ pub async fn get_replication_status(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:disaster:write"])),
+    request_body = InitiateFailoverRequest,
     path = "/mdm-v56/dr/failover",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2339,6 +2352,7 @@ pub async fn initiate_failover(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:disaster:write"])),
+    request_body = CompleteFailoverRequest,
     path = "/mdm-v56/dr/failover/{id}/complete",
     params(
         ("id" = String, Path, description = "id")
@@ -2485,6 +2499,7 @@ pub async fn get_failover_history(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:disaster:write"])),
+    request_body = SwitchRegionsRequest,
     path = "/mdm-v56/dr/switch",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),

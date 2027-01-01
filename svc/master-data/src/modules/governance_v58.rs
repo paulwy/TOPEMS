@@ -1262,7 +1262,7 @@ fn generate_recommendations(dimension: &GovernanceDimension, gaps: &[String]) ->
 
 // --- 成熟度请求 ---
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct AssessMaturityRequest {
     pub dimension: String,
     pub target_level: Option<String>,
@@ -1273,7 +1273,7 @@ pub struct GetAssessmentQuery {
     pub id: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ImprovementPlanRequest {
     pub dimension: String,
     pub target_level: String,
@@ -1300,24 +1300,24 @@ pub struct ListWorkflowsQuery {
     pub status: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ApproveStepRequest {
     pub comment: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct RejectStepRequest {
     pub reason: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct AdvanceStepRequest {
     pub comment: Option<String>,
 }
 
 // --- 数据产品请求 ---
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateDataProductRequest {
     pub name: String,
     pub description: String,
@@ -1332,7 +1332,7 @@ pub struct ListDataProductsQuery {
     pub status: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateContractRequest {
     pub schema: serde_json::Value,
     pub quality_requirements: Option<Vec<String>>,
@@ -1340,7 +1340,7 @@ pub struct UpdateContractRequest {
     pub security_level: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ExposeApiRequest {
     pub auth_type: Option<String>,
     pub rate_limit: Option<String>,
@@ -1351,6 +1351,7 @@ pub struct ExposeApiRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:governance:write"])),
+    request_body = AssessMaturityRequest,
     path = "/mdm-v58/maturity/assess",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1477,6 +1478,7 @@ pub async fn get_dimension_scores(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:governance:write"])),
+    request_body = ImprovementPlanRequest,
     path = "/mdm-v58/maturity/improvement-plan",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1740,6 +1742,7 @@ pub async fn start_workflow(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:governance:write"])),
+    request_body = AdvanceStepRequest,
     path = "/mdm-v58/workflow/{id}/advance",
     params(
         ("id" = String, Path, description = "id")
@@ -1887,6 +1890,7 @@ pub async fn get_workflow_templates(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:governance:write"])),
+    request_body = ApproveStepRequest,
     path = "/mdm-v58/workflow/step/{id}/approve",
     params(
         ("id" = String, Path, description = "id")
@@ -1929,6 +1933,7 @@ pub async fn approve_step(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:governance:write"])),
+    request_body = RejectStepRequest,
     path = "/mdm-v58/workflow/step/{id}/reject",
     params(
         ("id" = String, Path, description = "id")
@@ -1994,6 +1999,7 @@ pub async fn get_workflow_history(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:governance:write"])),
+    request_body = CreateDataProductRequest,
     path = "/api/master-data/data-product",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2188,6 +2194,7 @@ pub async fn list_data_products(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["master-data:governance:write"])),
+    request_body = UpdateContractRequest,
     path = "/mdm-v58/data-product/{id}/contract",
     params(
         ("id" = String, Path, description = "id")
@@ -2312,6 +2319,7 @@ pub async fn get_contract_status(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:governance:write"])),
+    request_body = ExposeApiRequest,
     path = "/mdm-v58/data-product/{id}/expose",
     params(
         ("id" = String, Path, description = "id")
@@ -3071,6 +3079,7 @@ pub async fn list_data_products_v58_alias(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:governance:write"])),
+    request_body = CreateDataProductRequest,
     description = "`/mdm-v58` 版本前缀别名，同源 `create_data_product`。",
     path = "/api/master-data/mdm-v58/data-product",
     tag = "OpenAPI-Backfill",
