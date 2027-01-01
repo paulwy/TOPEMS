@@ -210,6 +210,24 @@ pub async fn check_permission<T>(
         .map_err(|e| e.0)
 }
 
+/// 子域权限码校验（`mes:<子域>:<动作>`，如 `mes:capacity:read`、`mes:analytics:read`）。
+///
+/// `SharedModulePermission` 只能产出 `mes:<action>`，表达不了子域码；而 capacity / analytics
+/// 这几条码在库里已注册、被 `mes_manager` 等角色实际授过，前端 gate 也判它们（
+/// `apps/web/src/module-configs/mes/config.ts`）。若在服务端改判 `mes:read`，这类角色会变成
+/// 「页面可见、接口 403」，所以这里按字符串校验 claims：超管、`all`/`*`、`mes:admin`
+/// 仍由 `Claims::has_permission` 放开。
+pub async fn check_subdomain_permission<T>(
+    claims: &Claims,
+    code: &'static str,
+) -> Result<(), ApiResponse<T>> {
+    if claims.has_permission(code) {
+        Ok(())
+    } else {
+        Err(ApiResponse::error(403, &format!("缺少权限：{code}")))
+    }
+}
+
 /// 写操作必须携带有效租户：缺失或为零租户时返回 400，禁止把业务数据写入零 UUID 区间。
 pub fn require_write_tenant<T>(claims: &Claims) -> Result<uuid::Uuid, ApiResponse<T>> {
     match claims
