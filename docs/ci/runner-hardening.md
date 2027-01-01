@@ -665,6 +665,17 @@ Caused by: Text file busy (os error 26)
 - 现场止损记录（2026-01-01 05:18–05:23）：接管前 WS09 的 server 在 `ws09-05`（存活 1704s、20 个 established 连接）；第一版接管后连试两次都被 lane 抢回，为避免持续抖动先停 `sccache-guard.timer`，等本续修上线后再恢复 —— 恢复前的 WS09 仍是「server 寄生、行为等同旧版」，不是「已修好」。
 
 
+**坑 G｜排队先算「每条 run 占几个槽」，别先怀疑 CPU 配额或任务失败。** 2027-01-01 10:2x 报「heavy 任务是否存在问题」，现场取证给出的判据链如下，结论是 `ci-heavy.yml` 的作业依赖图，不是物理资源：
+
+- 池侧：heavy 20 台**全 online 且 20/20 busy**，全池 49 台 0 空闲；heavy 侧 3 个槽位（除 `rust-static` 类编译 lane）都没进当轮 ≥20% 限流名单（名单头四名是 `ws03-08 100%`、`ws01-02 55%`、`ws10-13 38%`、`ws10-11 38%`），heavy 配额 WS01 1200% / WS06 800% / WS07 650% / WS09 400% / WS03 300–500% / WS04 220% / WS10 150% —— **算力不是瓶颈**。
+- 队列侧：39 个 queued heavy job 分布在 23 条 `CI Heavy` run，最久等 59 分钟；同期单 job 实测只有 7–30 分钟（`Rust Lint` 12–18、`Gate L` 7–23、`Cargo Test V251` 18–30、`Rust Smoke` 18）。
+- 结果侧：近 24 小时 35 条 heavy run —— **`failure=0`**、success 4、cancelled 9、仍 queued 19。**没有任何编译/断言失败**，所以「减少失败重跑」这条优化方向对 heavy 无效。
+- 真正的根因：`rust-smoke` / `rust-lint` / `cargo-check` / `cargo-test` 四条只 `needs: changes`、彼此不依赖 → **一条 run 峰值同时占 4 个 heavy 槽**，20÷4 ≈ 5 条 run 并发。19 条仍 queued 就是「23 条 run 抢 5 个并发位」的必然结果。典型样本 run `53069921051`：4 个 heavy 作业并发（Lint 12min、Gate L 23min、Cargo Test 18min、Smoke 18min，另 2 条 skip）。
+- 处置（本 PR）：四条合并成 `rust-static` + `rust-unit` 两条，**每 run 槽位 4→2**、20 槽可并发 10 条 run；槽·分总量不变（≈80），只是把峰值并发腰斩。口径与代价写进 `runner-policy.md` §3.2。
+- **顺带证伪一条**：「9 条 cancelled 的 heavy 是被误杀、该给 heavy 豁免 sweep」不成立。抽看被取消的 run，job 都只跑了约 2 分钟（`53075371948` 四个 heavy job 各 2 分钟），且同分支都有更新 sha 的 run——是 `Sweep Stale Runs` 规则 A 在正确清扫「已被新 push 取代」的旧 run；这类取消每清一条就腾出 2 个槽 × 约 40 分钟，**取消本身对容量有利**，豁免 sweep 只会让队列更深。要改也只该改判据（「所有 job 都还没 `started_at` 才允许取消」），不该整类豁免；本轮不动。
+- 口诀：**heavy 排队变长时，先按 run 数 × 每 run 槽位算「需要多少槽」，再算 20 ÷ 该值 = 实际并发 run 数**；如果它远小于排队 run 数，问题在依赖图（能不能并），不在池子（要不要加机器）。加槽是 P1，改依赖图是 P0——后者不花一台机器的钱。
+
+
 ## 九、验收
 
 - 同一宿主并发 2 个以上 pg service job，连续 3 轮无 `port is already allocated`；

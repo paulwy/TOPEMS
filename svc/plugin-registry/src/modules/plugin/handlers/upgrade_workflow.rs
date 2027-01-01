@@ -73,6 +73,7 @@ fn core_err(status: axum::http::StatusCode, message: &str) -> axum::response::Re
 
 #[utoipa::path(
     post,
+    request_body = UpgradeRequest,
     security(("BearerAuth" = ["plugin-registry:plugin:write"])),
     path = "/api/plugin/plugins/{plugin_code}/upgrade",
     params(

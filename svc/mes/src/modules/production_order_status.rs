@@ -189,4 +189,49 @@ mod tests {
             }
         }
     }
+
+    /// 取出 `production_order.rs` 里所有 `status IN (...)` 的括号内容。
+    fn status_in_lists(src: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut rest = src;
+        while let Some(i) = rest.find("status IN (") {
+            rest = &rest[i + "status IN (".len()..];
+            let Some(end) = rest.find(')') else { break };
+            out.push(rest[..end].to_string());
+            rest = &rest[end..];
+        }
+        out
+    }
+
+    /// 棘轮：列表与详情里的 `status IN (...)` 是手写字面量集合（不是引用 DB_VALUES），
+    /// 枚举扩容后极易漏 —— 漏了不会报错，只会让新状态的行在列表/详情里静默消失。
+    #[test]
+    fn every_status_in_filter_covers_all_db_values() {
+        let src = include_str!("production_order.rs");
+        let lists = status_in_lists(src);
+        assert!(
+            !lists.is_empty(),
+            "没扫到任何 status IN (...) 过滤，扫描逻辑可能已失效"
+        );
+        for list in &lists {
+            for v in ProductionOrderStatus::DB_VALUES {
+                assert!(
+                    list.contains(&format!("'{v}'")),
+                    "status IN ({list}) 漏了 {v}，该状态的行会从接口里静默消失"
+                );
+            }
+        }
+    }
+
+    /// 棘轮：`product_id` 与 `source` 是 `mes.production_orders` 的真实列
+    /// （20261007000004_align_missing_columns_selfheal），曾被 11 处 SELECT/RETURNING
+    /// 硬编码成 `NULL::…` 覆盖掉 —— 来源列在 API 层永远不可见，ERP 建的单库里落
+    /// `manual` 而响应报 `erp_sales_order`，按来源统计/筛选全错。
+    #[test]
+    fn order_queries_read_real_source_and_product_id() {
+        let src = include_str!("production_order.rs");
+        for bad in ["NULL::uuid AS product_id", "NULL::varchar AS source"] {
+            assert!(!src.contains(bad), "仍有硬编码「{bad}」，真实列被覆盖");
+        }
+    }
 }

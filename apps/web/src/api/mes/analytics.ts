@@ -17,27 +17,31 @@ export interface CapacityUtilizationResponse {
   total_equipment: number;
 }
 
+// 金额字段（cost / kwh_per_unit / total_cost）后端按 Decimal 计算、出参为 JSON 字符串，
+// 前端一律声明成 `Money` 并过 `parseMoney()`；`percentage` 是无量纲占比，仍是 number。
+import type { Money } from '@/utils/money';
+
 interface EnergyMixItem {
   energy_type: string;
   percentage: number;
-  cost: number;
+  cost: Money;
 }
 
 interface EnergyTrendItem {
   date: string;
-  kwh_per_unit: number;
+  kwh_per_unit: Money;
 }
 
 export interface WorkshopCostItem {
   workshop: string;
-  cost: number;
+  cost: Money;
 }
 
 interface EnergyCostResponse {
   per_unit_trend: EnergyTrendItem[];
   energy_mix: EnergyMixItem[];
   workshop_top_n: WorkshopCostItem[];
-  total_cost: number;
+  total_cost: Money;
 }
 
 interface EquipmentMtbfItem {
