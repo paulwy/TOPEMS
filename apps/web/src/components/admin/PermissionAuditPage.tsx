@@ -18,6 +18,7 @@ import { useDebounce } from '@topems/shared-hooks';
 import { Shield, User, Calendar, Download, RefreshCw } from 'lucide-react';
 import { permissionAuditApi } from '@/api/admin/permissionAudit';
 import type {
+  AuditLogEntry,
   PermissionChange,
   AccessControlLog,
   PermissionChangeStats,
@@ -57,7 +58,8 @@ const PERMISSION_CHANGE_TYPES = [
   'role_delete',
 ];
 
-const ACCESS_CONTROL_TYPES = ['login', 'logout', 'api_access', 'page_access', 'denied'];
+/** 访问审计按结果筛选（`audit_logs.status` 只落 success / failed）。 */
+const ACCESS_RESULT_FILTERS = ['success', 'failed'] as const;
 
 const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
   const addNotification = useNotificationStore((state) => state.addNotification);
@@ -81,7 +83,7 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
         page: currentPage,
         page_size: pageSize,
         ...(debouncedSearch ? { search: debouncedSearch } : {}),
-        ...(filterType !== 'all' ? { change_type: filterType } : {}),
+        ...(filterType !== 'all' ? { operation: filterType } : {}),
       });
       if (response.success && response.data) {
         return { items: response.data.items || [], total: response.data.total || 0 };
@@ -105,7 +107,7 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
         page: currentPage,
         page_size: pageSize,
         ...(debouncedSearch ? { search: debouncedSearch } : {}),
-        ...(filterType !== 'all' ? { action: filterType } : {}),
+        ...(filterType !== 'all' ? { success: filterType === 'success' } : {}),
       });
       if (response.success && response.data) {
         return { items: response.data.items || [], total: response.data.total || 0 };
@@ -138,15 +140,12 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
   const accessLogs = accessLogsQuery.data?.items ?? [];
   const permissionStats = permissionStatsQuery.data ?? null;
   const accessStats = accessStatsQuery.data ?? null;
-  const totalAccess =
-    accessStats?.total_access ?? accessStats?.total_logs ?? accessStats?.total_requests;
+  const totalAccess = accessStats?.total_logs;
   const todayAccess =
-    accessStats?.today_access ??
     accessStats?.today_total ??
     accessStats?.trend?.find((item) => item.date === getLocalDateKey(new Date()))?.count;
   const loginCount = accessStats?.login_count;
-  const deniedCount =
-    accessStats?.denied_count ?? accessStats?.denied ?? accessStats?.denied_requests;
+  const deniedCount = accessStats?.denied;
 
   // 切换 Tab 时重置分页、搜索和筛选类型
   useEffect(() => {
@@ -203,14 +202,24 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
 
   const handleExport = useCallback(async () => {
     try {
+      // 后端导出仅提供 csv / json（默认 csv），文件名必须与真实格式一致，
+      // 此前固定 .xlsx 会让用户拿到扩展名与实际内容不符的文件。
+      const filters = {
+        ...(debouncedSearch ? { search: debouncedSearch } : {}),
+        ...(filterType !== 'all'
+          ? activeTab === 'permissionChanges'
+            ? { operation: filterType }
+            : { success: filterType === 'success' }
+          : {}),
+      };
       const blob =
         activeTab === 'permissionChanges'
-          ? await permissionAuditApi.exportPermissionChanges({ format: 'excel' })
-          : await permissionAuditApi.exportAccessLogs({ format: 'excel' });
+          ? await permissionAuditApi.exportPermissionChanges({ ...filters, format: 'csv' })
+          : await permissionAuditApi.exportAccessLogs({ ...filters, format: 'csv' });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${activeTab}_${new Date().toISOString().split('T')[0]}.xlsx`;
+      a.download = `${activeTab}_${new Date().toISOString().split('T')[0]}.csv`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -223,7 +232,7 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
         message: `${i18n.t('pages.permission_audit_page.k1')}${extractErrorMessage(error)}`,
       });
     }
-  }, [activeTab, addNotification]);
+  }, [activeTab, addNotification, debouncedSearch, filterType]);
 
   const handleRefresh = useCallback(() => {
     if (activeTab === 'permissionChanges') {
@@ -251,23 +260,17 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
     return labels[type || ''] || type || '-';
   }, []);
 
-  const getAccessTypeLabel = useCallback((type?: string) => {
-    const labels: Record<string, string> = {
-      login: i18n.t('admin.permission_audit_page.type_login'),
-      logout: i18n.t('admin.permission_audit_page.type_logout'),
-      api_access: i18n.t('admin.permission_audit_page.type_api_access'),
-      page_access: i18n.t('admin.permission_audit_page.type_page_access'),
-      permission_check: i18n.t('admin.permission_audit_page.type_permission_check'),
-      denied: i18n.t('admin.permission_audit_page.type_denied'),
-    };
-    return labels[type || ''] || type || '-';
-  }, []);
-
   const getStatusColor = useCallback((status?: string) => {
     if (status === 'success') return 'success';
     if (status === 'failed') return 'error';
     if (status === 'denied') return 'warning';
     return 'info';
+  }, []);
+
+  const detailText = useCallback((log: AuditLogEntry, key: string): string => {
+    const value = log.details?.[key];
+    if (value === null || value === undefined || value === '') return '-';
+    return typeof value === 'string' ? value : JSON.stringify(value);
   }, []);
 
   const formatDate = useCallback((dateStr?: string) => {
@@ -276,55 +279,48 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
     return isNaN(d.getTime()) ? '-' : d.toLocaleString('zh-CN');
   }, []);
 
+  const renderOperator = useCallback(
+    (log: AuditLogEntry) => (
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <User className='w-4 h-4' />
+        <Typography>{log.username || log.user_id || '-'}</Typography>
+      </Box>
+    ),
+    []
+  );
+
+  const renderTime = useCallback(
+    (log: AuditLogEntry) => (
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Calendar className='w-4 h-4' />
+        <Typography variant='body2'>{formatDate(log.created_at)}</Typography>
+      </Box>
+    ),
+    [formatDate]
+  );
+
   const permissionChangeColumns: ColumnDef<PermissionChange>[] = useMemo(
     () => [
       {
         id: 'created_at',
         label: i18n.t('admin.permission_audit_page.col_time'),
-        render: (change) => (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Calendar className='w-4 h-4' />
-            <Typography variant='body2'>{formatDate(change.created_at)}</Typography>
-          </Box>
-        ),
+        render: renderTime,
       },
       {
-        id: 'change_type',
-        label: i18n.t('admin.permission_audit_page.col_change_type'),
+        id: 'action',
+        label: i18n.t('admin.permission_audit_page.col_action'),
         render: (change) => (
           <Chip
-            label={getChangeTypeLabel(change.change_type)}
+            label={getChangeTypeLabel(change.action)}
             size='small'
+            color={getStatusColor(change.action) as React.ComponentProps<typeof Chip>['color']}
           />
         ),
       },
       {
         id: 'operator',
         label: i18n.t('admin.permission_audit_page.col_operator'),
-        render: (change) => (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <User className='w-4 h-4' />
-            <Typography>{change.operator_name || change.operator_id}</Typography>
-          </Box>
-        ),
-      },
-      {
-        id: 'target_user',
-        label: i18n.t('admin.permission_audit_page.col_target_user'),
-        render: (change) => (
-          <Typography>{change.target_user_name || change.target_user_id}</Typography>
-        ),
-      },
-      {
-        id: 'role_permission',
-        label: i18n.t('admin.permission_audit_page.col_role_permission'),
-        render: (change) => (
-          <Chip
-            label={change.role_name || change.permission_code}
-            size='small'
-            color='primary'
-          />
-        ),
+        render: renderOperator,
       },
       {
         id: 'old_value',
@@ -334,7 +330,7 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
             variant='body2'
             color='textSecondary'
           >
-            {change.old_value || '-'}
+            {detailText(change, 'old_value')}
           </Typography>
         ),
       },
@@ -346,113 +342,89 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
             variant='body2'
             color='primary'
           >
-            {change.new_value || '-'}
-          </Typography>
-        ),
-      },
-      {
-        id: 'status',
-        label: i18n.t('admin.permission_audit_page.col_status'),
-        render: (change) => (
-          <Chip
-            label={
-              change.status === 'success'
-                ? i18n.t('admin.permission_audit_page.status_success')
-                : i18n.t('admin.permission_audit_page.status_failed')
-            }
-            size='small'
-            color={getStatusColor(change.status) as React.ComponentProps<typeof Chip>['color']}
-          />
-        ),
-      },
-    ],
-    [formatDate, getChangeTypeLabel, getStatusColor]
-  );
-
-  const accessLogColumns: ColumnDef<AccessControlLog>[] = useMemo(
-    () => [
-      {
-        id: 'access_time',
-        label: i18n.t('admin.permission_audit_page.col_time'),
-        render: (log) => (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Calendar className='w-4 h-4' />
-            <Typography variant='body2'>{formatDate(log.access_time || log.created_at)}</Typography>
-          </Box>
-        ),
-      },
-      {
-        id: 'access_type',
-        label: i18n.t('admin.permission_audit_page.col_access_type'),
-        render: (log) => (
-          <Chip
-            label={getAccessTypeLabel(log.access_type)}
-            size='small'
-          />
-        ),
-      },
-      {
-        id: 'user',
-        label: i18n.t('admin.permission_audit_page.col_user'),
-        render: (log) => (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <User className='w-4 h-4' />
-            <Typography>{log.user_name || log.username || log.user_id}</Typography>
-          </Box>
-        ),
-      },
-      {
-        id: 'resource_path',
-        label: i18n.t('admin.permission_audit_page.col_resource_path'),
-        render: (log) => (
-          <Typography
-            variant='body2'
-            sx={{
-              maxWidth: 200,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-            title={log.resource_path}
-          >
-            {log.resource_path || log.resource}
+            {detailText(change, 'new_value')}
           </Typography>
         ),
       },
       {
         id: 'ip_address',
         label: i18n.t('admin.permission_audit_page.col_ip_address'),
-        render: (log) => <Typography>{log.ip_address}</Typography>,
+        render: (change) => <Typography>{change.ip_address || '-'}</Typography>,
+      },
+    ],
+    [detailText, getChangeTypeLabel, getStatusColor, renderOperator, renderTime]
+  );
+
+  const accessLogColumns: ColumnDef<AccessControlLog>[] = useMemo(
+    () => [
+      {
+        id: 'created_at',
+        label: i18n.t('admin.permission_audit_page.col_time'),
+        render: renderTime,
       },
       {
-        id: 'device_type',
-        label: i18n.t('admin.permission_audit_page.col_device'),
-        render: (log) => <Typography>{log.device_type}</Typography>,
-      },
-      {
-        id: 'status',
-        label: i18n.t('admin.permission_audit_page.col_status'),
+        id: 'action',
+        label: i18n.t('admin.permission_audit_page.col_action'),
         render: (log) => (
           <Chip
-            label={
-              log.status === 'success'
-                ? i18n.t('admin.permission_audit_page.status_success')
-                : log.status === 'denied'
-                  ? i18n.t('admin.permission_audit_page.status_denied')
-                  : i18n.t('admin.permission_audit_page.status_failed')
-            }
+            label={log.action}
             size='small'
-            color={getStatusColor(log.status) as React.ComponentProps<typeof Chip>['color']}
+            variant='outlined'
           />
         ),
       },
       {
-        id: 'response_time',
-        label: i18n.t('admin.permission_audit_page.col_response_time'),
-        render: (log) => <Typography>{`${log.response_time || 0}ms`}</Typography>,
+        id: 'user',
+        label: i18n.t('admin.permission_audit_page.col_user'),
+        render: renderOperator,
+      },
+      {
+        id: 'entity_type',
+        label: i18n.t('admin.permission_audit_page.col_resource_type'),
+        render: (log) => <Typography>{log.entity_type || '-'}</Typography>,
+      },
+      {
+        id: 'entity_id',
+        label: i18n.t('admin.permission_audit_page.col_resource_id'),
+        render: (log) => (
+          <Typography
+            variant='body2'
+            sx={{
+              maxWidth: 220,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+            title={log.entity_id ?? undefined}
+          >
+            {log.entity_id || '-'}
+          </Typography>
+        ),
+      },
+      {
+        id: 'ip_address',
+        label: i18n.t('admin.permission_audit_page.col_ip_address'),
+        render: (log) => <Typography>{log.ip_address || '-'}</Typography>,
+      },
+      {
+        id: 'success',
+        label: i18n.t('admin.permission_audit_page.col_status'),
+        render: (log) => (
+          <Chip
+            label={
+              log.success === true
+                ? i18n.t('admin.permission_audit_page.status_success')
+                : log.success === false
+                  ? i18n.t('admin.permission_audit_page.status_failed')
+                  : '-'
+            }
+            size='small'
+            color={log.success === true ? 'success' : log.success === false ? 'error' : 'default'}
+          />
+        ),
       },
     ],
-    [formatDate, getAccessTypeLabel, getStatusColor]
+    [renderOperator, renderTime]
   );
 
   const renderStatsCards = useMemo(
@@ -664,12 +636,14 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
                   {i18n.t(`admin.permission_audit_page.type_${type}`)}
                 </MenuItem>
               ))
-            : ACCESS_CONTROL_TYPES.map((type) => (
+            : ACCESS_RESULT_FILTERS.map((value) => (
                 <MenuItem
-                  key={type}
-                  value={type}
+                  key={value}
+                  value={value}
                 >
-                  {i18n.t(`admin.permission_audit_page.type_${type}`)}
+                  {value === 'success'
+                    ? i18n.t('admin.permission_audit_page.status_success')
+                    : i18n.t('admin.permission_audit_page.status_failed')}
                 </MenuItem>
               ))}
         </Select>

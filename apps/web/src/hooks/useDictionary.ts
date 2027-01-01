@@ -23,6 +23,7 @@ import {
   masterDataSupplierCategoriesApi,
   type MasterDataSupplierCategory,
 } from '../api/master-data/supplierCategories';
+import { employeeApi } from '../api/hrm/employee';
 
 // ============ 字典 loader 注册表 ============
 
@@ -47,6 +48,23 @@ const DICTIONARY_LOADERS: Record<string, DictionaryLoader> = {
       throw new Error(res.message || 'Failed to load supplier category dictionary');
     }
     return res.data as MasterDataSupplierCategory[];
+  },
+
+  /**
+   * 员工职级档位字典（字典类型 code = employee_grade）。
+   * 后端按「平台预置 ∪ 本租户覆盖」合并，并显式标注来源：
+   * 平台预置 P5–P8 / M1–M2 的名称由后端兜底给出（字典未播种时同样可用）。
+   */
+  employeeGrade: async () => {
+    const res = await employeeApi.gradeOptions();
+    if (!res.success || !Array.isArray(res.data)) {
+      throw new Error(res.message || 'Failed to load employee grade dictionary');
+    }
+    return res.data.map((item) => ({
+      code: item.code,
+      name_zh: item.name,
+      name_en: item.name,
+    }));
   },
 };
 
