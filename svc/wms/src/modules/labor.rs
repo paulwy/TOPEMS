@@ -4,6 +4,7 @@
 
 use axum::{
     extract::{Extension, FromRef, Path, Query, State},
+    http::HeaderMap,
     routing::get,
     Json, Router,
 };
@@ -14,12 +15,14 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
 use uuid::Uuid;
 
+use crate::modules::wave_pick_status::WavePickStatus;
 use crate::modules::ApiState;
 use crate::shared::permission::{check_permission, ModulePermission};
-use crate::shared::scope::wms_db;
+use crate::shared::scope::{tenant_of, wms_db};
 use topems_shared_auth::auth::Claims;
-use topems_shared_core::response::{ApiResponse, PaginatedResponse, PaginationParams};
+use topems_shared_core::response::{ApiResponse, PaginatedResponse};
 use topems_shared_core::TopemsError;
+use utoipa::IntoParams;
 
 pub fn create_routes<S>() -> Router<S>
 where
@@ -55,6 +58,9 @@ pub struct LaborEfficiencyRow {
     picked_quantity: f64,
     completion_rate: f64,
     avg_duration_minutes: f64,
+    /// 累计工时（小时）：只统计 start_time/end_time 都齐的单
+    hours_worked: f64,
+    /// 拣货效率（件/小时）：picked_items ÷ hours_worked，工时为 0 时回 0
     efficiency: f64,
 }
 
@@ -64,6 +70,20 @@ pub struct LaborQuery {
     pub date_to: Option<chrono::NaiveDate>,
     pub warehouse_id: Option<Uuid>,
 }
+
+/// 班次列表筛选：`date` / `warehouse_id` 前端一直在传，此前 `PaginationParams`
+/// 里没有这两个字段，被 serde 静默丢弃，筛选等于没做。
+#[derive(Deserialize, IntoParams)]
+pub struct ShiftQueryParams {
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+    pub status: Option<String>,
+    pub date: Option<chrono::NaiveDate>,
+    pub warehouse_id: Option<Uuid>,
+}
+
+/// 班次状态白名单（与前端 `Shift.status` 联合类型一致；库表无 CHECK）
+const SHIFT_STATUSES: [&str; 4] = ["scheduled", "checked_in", "completed", "absent"];
 
 async fn efficiency_query<'e, E>(
     executor: E,
@@ -92,8 +112,13 @@ where
                CASE WHEN COUNT(*) > 0
                     THEN ROUND(COALESCE(AVG(EXTRACT(EPOCH FROM (end_time - start_time))) / 60, 0) * 100)::float8 / 100
                     ELSE 0 END AS avg_duration_minutes,
-               CASE WHEN SUM(total_items) > 0
-                    THEN ROUND(COALESCE(SUM(picked_items),0)::float8 / NULLIF(SUM(total_items),0)::float8 * 100 * 100) / 100
+               ROUND(COALESCE(SUM(EXTRACT(EPOCH FROM (end_time - start_time))), 0)::float8 / 3600 * 100) / 100 AS hours_worked,
+               -- 原实现把 completion_rate 的表达式原样复制成 efficiency，两列永远同值，
+               -- 「效率」其实没有含义。改成件/小时：picked_items ÷ 累计工时。
+               CASE WHEN COALESCE(SUM(EXTRACT(EPOCH FROM (end_time - start_time))), 0) > 0
+                    THEN ROUND(COALESCE(SUM(picked_items),0)::float8
+                               / (COALESCE(SUM(EXTRACT(EPOCH FROM (end_time - start_time))), 0)::float8 / 3600)
+                               * 100) / 100
                     ELSE 0 END AS efficiency
         FROM wms.wave_picks
         WHERE deleted_at IS NULL
@@ -415,14 +440,30 @@ pub async fn labor_performance_dashboard(
         return e.0;
     }
 
+    // `in_progress` 不是 wms.wave_picks 的合法状态（真实集合见
+    // wave_pick_status::DB_VALUES：created/assigned/picking/completed/cancelled），
+    // 该 FILTER 自上线起恒为 0。改为按真实状态统计：
+    // 待处理 = created + assigned + `pending`（历史别名），执行中 = picking。
+    // 必须保留 `pending`：库列默认值就是它（fixtures/full_schema_contract.sql:24338
+    // `DEFAULT 'pending' NOT NULL`），读路径也在兼容（wave_pick.rs 的
+    // `CASE WHEN status='pending' THEN 'created'`），丢掉会让按默认值落库的波次在看板上消失。
+    // 存量归一属 database/migrations/ 治理路径，单独 PR，不在本模块夹带。
+    let completed_status = vec![WavePickStatus::Completed.as_db_str().to_string()];
+    let pending_statuses: Vec<String> = vec![
+        WavePickStatus::Created.as_db_str().to_string(),
+        WavePickStatus::Assigned.as_db_str().to_string(),
+        "pending".to_string(),
+    ];
+    let in_progress_statuses = vec![WavePickStatus::Picking.as_db_str().to_string()];
+
     let agg = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
             SELECT COUNT(DISTINCT assigned_to)::bigint,
                    COUNT(*)::bigint,
-                   COUNT(*) FILTER (WHERE status = 'completed')::bigint,
-                   COUNT(*) FILTER (WHERE status = 'pending')::bigint,
-                   COUNT(*) FILTER (WHERE status = 'in_progress')::bigint,
+                   COUNT(*) FILTER (WHERE status = ANY($4::text[]))::bigint,
+                   COUNT(*) FILTER (WHERE status = ANY($5::text[]))::bigint,
+                   COUNT(*) FILTER (WHERE status = ANY($6::text[]))::bigint,
                    COALESCE(SUM(total_items),0)::bigint,
                    COALESCE(SUM(picked_items),0)::bigint
             FROM wms.wave_picks
@@ -435,6 +476,9 @@ pub async fn labor_performance_dashboard(
     .bind(params.date_from)
     .bind(params.date_to)
     .bind(params.warehouse_id)
+    .bind(&completed_status)
+    .bind(&pending_statuses)
+    .bind(&in_progress_statuses)
     .fetch_one(&mut **txn)
     .await;
 
@@ -535,6 +579,7 @@ pub struct CreateShiftRequest {
     get,
     security(("BearerAuth" = ["wms:read"])),
     path = "/api/wms/labor/shifts",
+    params(ShiftQueryParams),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -544,9 +589,14 @@ pub struct CreateShiftRequest {
 pub async fn list_labor_shifts(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
-    Query(params): Query<PaginationParams>,
+    headers: HeaderMap,
+    Query(params): Query<ShiftQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<PaginatedResponse<LaborShift>> {
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -556,8 +606,20 @@ pub async fn list_labor_shifts(
         return e.0;
     }
     let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
+    let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
+    let status = match params.status.as_deref() {
+        None => None,
+        Some(raw) => {
+            if !SHIFT_STATUSES.contains(&raw) {
+                return ApiResponse::bad_request(&format!(
+                    "无效的班次状态: {raw}（仅支持 {}）",
+                    SHIFT_STATUSES.join(" / ")
+                ));
+            }
+            Some(raw.to_string())
+        }
+    };
 
     let rows = sqlx::query_as::<_, LaborShift>(only_own_schema_query!(
         "wms",
@@ -566,12 +628,18 @@ pub async fn list_labor_shifts(
                start_time, end_time, warehouse_id, zone, status,
                tasks_assigned, tasks_completed, created_at
         FROM wms.labor_shifts
-        WHERE ($1::text IS NULL OR status = $1)
-        ORDER BY shift_date DESC, created_at DESC
-        LIMIT $2 OFFSET $3
+        WHERE tenant_id = $4
+          AND ($1::text IS NULL OR status = $1)
+          AND ($2::date IS NULL OR shift_date = $2)
+          AND ($3::uuid IS NULL OR warehouse_id = $3)
+        ORDER BY shift_date DESC, created_at DESC, id DESC
+        LIMIT $5 OFFSET $6
         "#
     ))
-    .bind(&params.status)
+    .bind(&status)
+    .bind(params.date)
+    .bind(params.warehouse_id)
+    .bind(tenant)
     .bind(page_size)
     .bind(offset)
     .fetch_all(&mut **txn)
@@ -579,17 +647,31 @@ pub async fn list_labor_shifts(
 
     match rows {
         Ok(items) => {
-            let total = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+            // total 统计失败曾被 unwrap_or_else 洗成 0：列表有数据却显示「共 0 条」，
+            // 分页永远只有一页。统计失败必须显形。
+            let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                 "wms",
-                "SELECT COUNT(*) FROM wms.labor_shifts WHERE ($1::text IS NULL OR status = $1)"
+                r#"
+                SELECT COUNT(*) FROM wms.labor_shifts
+                WHERE tenant_id = $4
+                  AND ($1::text IS NULL OR status = $1)
+                  AND ($2::date IS NULL OR shift_date = $2)
+                  AND ($3::uuid IS NULL OR warehouse_id = $3)
+                "#
             ))
-            .bind(&params.status)
+            .bind(&status)
+            .bind(params.date)
+            .bind(params.warehouse_id)
+            .bind(tenant)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or_else(|e| {
-                tracing::warn!(error = %e, "total 统计失败，按 0 展示");
-                0
-            });
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, "统计班次总数失败");
+                    return ApiResponse::server_error("统计班次总数失败");
+                }
+            };
             ApiResponse::success(
                 PaginatedResponse {
                     items,
@@ -680,6 +762,24 @@ pub async fn create_labor_shift(
         None => tenant_id,
     };
 
+    // status 白名单：库表是 varchar(32) 且无 CHECK，任意字符串都能进库，
+    // 前端只按 scheduled/checked_in/completed/absent 渲染，其它值显示不出来。
+    let status = req.status.clone().unwrap_or_else(|| "scheduled".into());
+    if !SHIFT_STATUSES.contains(&status.as_str()) {
+        return ApiResponse::error(
+            400,
+            &format!(
+                "无效的班次状态: {status}（仅支持 {}）",
+                SHIFT_STATUSES.join(" / ")
+            ),
+        );
+    }
+    if let (Some(start), Some(end)) = (req.start_time, req.end_time) {
+        if end <= start {
+            return ApiResponse::error(400, "end_time 必须晚于 start_time");
+        }
+    }
+
     let row = sqlx::query_as::<_, LaborShift>(only_own_schema_query!(
         "wms",
         r#"
@@ -701,7 +801,7 @@ pub async fn create_labor_shift(
     .bind(req.end_time)
     .bind(req.warehouse_id)
     .bind(&req.zone)
-    .bind(req.status.unwrap_or_else(|| "scheduled".into()))
+    .bind(&status)
     .bind(org_id)
     .fetch_one(&mut **txn)
     .await;
