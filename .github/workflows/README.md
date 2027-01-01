@@ -74,8 +74,7 @@
 | `schema-defense-gate` | rust | 26 服务 Schema 自检（严格模式） |
 | `frontend-lint` | frontend | ESLint |
 | `frontend-typecheck` | frontend | tsc --noEmit |
-| `frontend-test` | frontend | Vitest (9 shards) |
-| `frontend-coverage` | frontend | 覆盖率检查（unit + shard-1..5 分片跑，各出 artifact） |
+| `frontend-coverage` | frontend | 前端用例执行面 + 覆盖率（unit + component shard-1..5 各出 artifact；原 `frontend-test` 已并入） |
 | `frontend-coverage-merge` | frontend | 合并 6 片 coverage + V65 阈值门禁 |
 | `frontend-build` | frontend | Bundle 大小检查 |
 | `design-system-check` | frontend | 设计 token 偏差检查 |
@@ -239,7 +238,7 @@ sqlx migrate run --source svc/{service}/migrations --database-url "$DATABASE_URL
    - `Rust Tests`
    - `Frontend Lint`
    - `Frontend Type Check`
-   - `Frontend Tests`
+   - `Frontend Coverage`
 3. 启用 **Require branches to be up to date before merging**
 
 ---
