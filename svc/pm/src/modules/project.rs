@@ -52,6 +52,18 @@ pub fn is_valid_project_transition(from: &str, to: &str) -> bool {
     }
 }
 
+/// 判断数据库错误是否为唯一约束冲突（SQLSTATE 23505）。
+///
+/// 项目编码 `code` 在租户内建有部分唯一索引，更新时编码撞到同租户其它项目会抛 23505；
+/// 该错误应映射为 409 业务冲突，而不是落到通用 500。
+fn is_unique_violation(error: &sqlx::Error) -> bool {
+    error
+        .as_database_error()
+        .and_then(|db| db.code())
+        .map(|code| code == "23505")
+        .unwrap_or(false)
+}
+
 #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
 /// Calculates project completion percentage based on completed vs total phases.
 ///
@@ -744,6 +756,23 @@ async fn update_project(
                 tracing::warn!("pm audit failed: {e}");
             }
             ApiResponse::not_found("项目不存在")
+        }
+        Err(e) if is_unique_violation(&e) => {
+            let _ = scope.rollback().await;
+            if let Err(audit_err) = audit
+                .log_project_operation(
+                    "update_project",
+                    Some(id),
+                    user_id,
+                    details,
+                    "failed",
+                    Some("项目编码已存在"),
+                )
+                .await
+            {
+                tracing::warn!("pm audit failed: {audit_err}");
+            }
+            ApiResponse::conflict("项目编码已存在或与其他项目冲突")
         }
         Err(e) => {
             let _ = scope.rollback().await;
