@@ -31,13 +31,6 @@
       ]
     },
     {
-      "key": "core GET /audit/access-logs/export?{}",
-      "files": [
-        "apps/web/src/api/admin/permissionAudit.ts",
-        "apps/web/src/api/audit/accessLogs.ts"
-      ]
-    },
-    {
       "key": "core GET /tenant/{}/billing",
       "files": [
         "apps/web/src/api/tenant/analytics.ts",
