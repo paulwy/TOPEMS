@@ -36,12 +36,18 @@ pub enum QualityRuleType {
 impl QualityRuleType {
     fn from_str(s: &str) -> Self {
         match s {
+            "required" => Self::Required,
             "format" => Self::Format,
             "range" => Self::Range,
             "uniqueness" => Self::Uniqueness,
             "reference" => Self::Reference,
             "custom" => Self::Custom,
-            _ => Self::Required,
+            other => {
+                // 库里出现未知规则类型说明数据脏：静默按 required 处理会让它变成
+                // 「全量记录必填缺失」的假问题，至少要留下告警便于排查。
+                tracing::warn!("[erp-mdm] 未知的质量规则类型 `{}`，按 required 处理", other);
+                Self::Required
+            }
         }
     }
     fn as_str(&self) -> &'static str {
@@ -73,9 +79,13 @@ pub enum QualitySeverity {
 impl QualitySeverity {
     fn from_str(s: &str) -> Self {
         match s {
+            "error" => Self::Error,
             "warning" => Self::Warning,
             "info" => Self::Info,
-            _ => Self::Error,
+            other => {
+                tracing::warn!("[erp-mdm] 未知的质量严重级别 `{}`，按 error 处理", other);
+                Self::Error
+            }
         }
     }
     fn as_str(&self) -> &'static str {
@@ -206,7 +216,16 @@ fn quality_rule_from_row(row: &sqlx::postgres::PgRow) -> Result<QualityRule, sql
 fn quality_report_from_row(row: &sqlx::postgres::PgRow) -> Result<QualityReport, sqlx::Error> {
     use sqlx::Row;
     let issues_val: serde_json::Value = row.try_get("issues")?;
-    let issues: Vec<QualityIssue> = serde_json::from_value(issues_val).unwrap_or_default();
+    let issues: Vec<QualityIssue> = match serde_json::from_value(issues_val) {
+        Ok(v) => v,
+        Err(e) => {
+            // 历史报告可能是旧格式。这里的取舍是「留一条 error 日志 + 明细降级为空集」，
+            // 让看板继续出数，同时把故障留在日志里可查；明细为空时不要据此判定「零问题」，
+            // total_issues/errors/warnings 仍以库列（total_issues 等）为准，不由本函数推算。
+            tracing::error!("[erp-mdm] 质量报告 issues 反序列化失败: {}", e);
+            Vec::new()
+        }
+    };
     Ok(QualityReport {
         id: row.try_get("id")?,
         domain: row.try_get("domain")?,
@@ -243,6 +262,104 @@ fn is_valid_identifier(s: &str) -> bool {
         && !s.chars().next().map(|c| c.is_numeric()).unwrap_or(false)
 }
 
+/// 质量规则可作用的字段白名单，必须与 [`get_record_field`] 的支持范围一致。
+///
+/// 规则落到白名单外的字段上时 `get_record_field` 恒返回 `None`：Required 规则会把
+/// 全部记录误报成缺失，Format/Range 规则则永远不命中，属于静默误判。因此写入
+/// 规则时直接拒绝未知字段，而不是等执行阶段产出假问题。
+const SUPPORTED_QUALITY_FIELDS: [&str; 9] = [
+    "master_data_id",
+    "tenant_id",
+    "domain",
+    "code",
+    "name",
+    "status",
+    "source_service",
+    "local_entity_type",
+    "local_entity_id",
+];
+
+fn validate_rule_field(field_name: &str) -> Result<(), String> {
+    if SUPPORTED_QUALITY_FIELDS.contains(&field_name) {
+        Ok(())
+    } else {
+        Err(format!(
+            "不支持的校验字段 `{}`，可选：{}",
+            field_name,
+            SUPPORTED_QUALITY_FIELDS.join(", ")
+        ))
+    }
+}
+
+/// 去掉首尾空白后要求非空（规则名称/业务域/字段名共用）
+fn normalize_rule_text(value: &str, label: &str) -> Result<String, String> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        Err(format!("{}不能为空", label))
+    } else {
+        Ok(trimmed.to_string())
+    }
+}
+
+/// 取 SQL 的首个标识符词（跳过前导空白与 `(`），用于判断语句类型。
+fn leading_keyword(sql_lower: &str) -> Option<&str> {
+    let start = sql_lower.find(|c: char| c.is_ascii_alphanumeric() || c == '_')?;
+    let rest = &sql_lower[start..];
+    let end = rest
+        .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .unwrap_or(rest.len());
+    Some(&rest[..end])
+}
+
+/// 按「完整标识符词」判断是否出现禁用关键字。
+///
+/// 原实现直接 `lower.contains("update")`，会把列名 `updated_at` / `deleted_at` /
+/// `created_at` 当成写操作，导致带软删或时间过滤的合法只读规则在执行期被判非法。
+fn contains_forbidden_keyword(sql_lower: &str, keywords: &[&str]) -> bool {
+    let mut word = String::new();
+    for ch in sql_lower.chars() {
+        if ch.is_ascii_alphanumeric() || ch == '_' {
+            word.push(ch);
+        } else if !word.is_empty() {
+            if keywords.contains(&word.as_str()) {
+                return true;
+            }
+            word.clear();
+        }
+    }
+    if !word.is_empty() && keywords.contains(&word.as_str()) {
+        return true;
+    }
+    false
+}
+
+/// 自定义规则 SQL 的最低限度只读形态校验
+///
+/// 作用范围只有「形态」这一层：首词必须是 SELECT/WITH、去掉尾部一个分号后不得再有
+/// 分号（挡多语句）、不得出现写操作/DDL 关键字（按完整标识符词匹配，所以
+/// `deleted_at` / `created_at` 这类列名不会被误杀）。
+///
+/// 它**不是**「已封住任意 SQL 入口」的沙箱：`WITH x AS (...) SELECT ...` 里调用
+/// 副作用函数（如 `pg_terminate_backend`）、`SELECT ... INTO`、`copy` 之外的
+/// 危险函数等都不在这一层判据内。真正的护栏是执行角色只有只读权限；
+/// 这一层只负责把明显非 SELECT 的文本提前挡掉，避免把误配当规则跑。
+fn is_read_only_query(sql: &str) -> bool {
+    let trimmed = sql.trim().trim_end_matches(';').trim();
+    if trimmed.is_empty() || trimmed.contains(';') {
+        return false;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    // 首词必须是 select / with：用完整词判断，避免 `selectivity` 这类标识符混过
+    if !matches!(leading_keyword(&lower), Some("select") | Some("with")) {
+        return false;
+    }
+    const FORBIDDEN: [&str; 11] = [
+        "insert", "update", "delete", "drop", "alter", "truncate", "grant", "create", "copy",
+        "call", "vacuum",
+    ];
+    !contains_forbidden_keyword(&lower, &FORBIDDEN)
+}
+
 // --- CRUD handlers ---
 
 /// V39.0 AC-11: 创建质量规则
@@ -264,6 +381,21 @@ pub async fn create_quality_rule(
         Some(txn) => txn,
         None => unreachable!("rls txn missing"),
     };
+    let name = match normalize_rule_text(&req.name, "规则名称") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let domain = match normalize_rule_text(&req.domain, "业务域") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let field_name = match normalize_rule_text(&req.field_name, "校验字段") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    if let Err(msg) = validate_rule_field(&field_name) {
+        return ApiResponse::bad_request(&msg);
+    }
     let id = uuid::Uuid::new_v4();
     let now = chrono::Utc::now();
     let description = req.description.unwrap_or_default();
@@ -277,10 +409,10 @@ pub async fn create_quality_rule(
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)"#),
     )
     .bind(id)
-    .bind(&req.name)
+    .bind(&name)
     .bind(&description)
-    .bind(&req.domain)
-    .bind(&req.field_name)
+    .bind(&domain)
+    .bind(&field_name)
     .bind(req.rule_type.as_str())
     .bind(severity.as_str())
     .bind(&config)
@@ -301,10 +433,10 @@ pub async fn create_quality_rule(
             ApiResponse::success(
                 QualityRule {
                     id,
-                    name: req.name,
+                    name,
                     description,
-                    domain: req.domain,
-                    field_name: req.field_name,
+                    domain,
+                    field_name,
                     rule_type: req.rule_type,
                     severity,
                     config,
@@ -344,83 +476,72 @@ pub async fn list_quality_rules(
         None => unreachable!("rls txn missing"),
     };
     let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
+    let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
+    let domain = params
+        .domain
+        .as_deref()
+        .map(str::trim)
+        .filter(|d| !d.is_empty());
 
-    let sql_base = format!(
-        "SELECT {} FROM erp.erp_master_data_quality_rules",
-        QUALITY_RULE_COLUMNS
-    );
-
-    let rows = match (params.domain.as_ref(), params.is_active) {
-        (Some(domain), Some(is_active)) => {
-            sqlx::query(sqlx::AssertSqlSafe(format!(
-            "{} WHERE domain = $1 AND is_active = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4",
-            sql_base
-        )))
-            .bind(domain)
-            .bind(is_active)
-            .bind(page_size)
-            .bind(offset)
-            .fetch_all(&mut **txn)
-            .await
-        }
-        (Some(domain), None) => {
-            sqlx::query(sqlx::AssertSqlSafe(format!(
-                "{} WHERE domain = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3",
-                sql_base
-            )))
-            .bind(domain)
-            .bind(page_size)
-            .bind(offset)
-            .fetch_all(&mut **txn)
-            .await
-        }
-        (None, Some(is_active)) => {
-            sqlx::query(sqlx::AssertSqlSafe(format!(
-                "{} WHERE is_active = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3",
-                sql_base
-            )))
-            .bind(is_active)
-            .bind(page_size)
-            .bind(offset)
-            .fetch_all(&mut **txn)
-            .await
-        }
-        (None, None) => {
-            sqlx::query(sqlx::AssertSqlSafe(format!(
-                "{} ORDER BY created_at DESC LIMIT $1 OFFSET $2",
-                sql_base
-            )))
-            .bind(page_size)
-            .bind(offset)
-            .fetch_all(&mut **txn)
-            .await
+    // 软删过滤是必须的：此前列表不带 deleted_at 条件，已删除的规则仍会出现在列表里，
+    // 前端还能继续「编辑/删除」一条已删规则。total 也不能用 items.len()，那是当页条数。
+    let total: i64 = match sqlx::query_scalar(only_own_schema_query!(
+        "erp",
+        r#"SELECT COUNT(*)::bigint FROM erp.erp_master_data_quality_rules
+           WHERE deleted_at IS NULL
+             AND ($1::text IS NULL OR domain = $1)
+             AND ($2::bool IS NULL OR is_active = $2)"#
+    ))
+    .bind(domain)
+    .bind(params.is_active)
+    .fetch_one(&mut **txn)
+    .await
+    {
+        Ok(total) => total,
+        Err(e) => {
+            tracing::error!("[erp-mdm] 统计质量规则失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("查询质量规则失败", e));
         }
     };
 
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT {QUALITY_RULE_COLUMNS} FROM erp.erp_master_data_quality_rules \
+         WHERE deleted_at IS NULL \
+           AND ($1::text IS NULL OR domain = $1) \
+           AND ($2::bool IS NULL OR is_active = $2) \
+         ORDER BY created_at DESC, id DESC LIMIT $3 OFFSET $4"
+    )))
+    .bind(domain)
+    .bind(params.is_active)
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(&mut **txn)
+    .await;
+
     match rows {
         Ok(rows) => {
-            let items: Vec<QualityRule> = rows
-                .iter()
-                .filter_map(|r| quality_rule_from_row(r).ok())
-                .collect();
-            let total = items.len() as i64;
+            let mut items = Vec::with_capacity(rows.len());
+            for row in &rows {
+                match quality_rule_from_row(row) {
+                    Ok(rule) => items.push(rule),
+                    Err(e) => {
+                        tracing::error!("[erp-mdm] 解析质量规则失败: {}", e);
+                        return ApiResponse::from(TopemsError::internal("解析质量规则失败", e));
+                    }
+                }
+            }
             ApiResponse::success(
                 PaginatedResponse::new(items, total, page, page_size),
                 "质量规则列表",
             )
         }
         Err(e) => {
-            tracing::warn!("[erp-mdm] 查询质量规则失败: {}", e);
-            ApiResponse::success(
-                PaginatedResponse::new(vec![], 0, page, page_size),
-                "质量规则列表（空）",
-            )
+            tracing::error!("[erp-mdm] 查询质量规则失败: {}", e);
+            ApiResponse::from(TopemsError::internal("查询质量规则失败", e))
         }
     }
 }
-
 /// V39.0 AC-11: 获取质量规则详情
 #[utoipa::path(
     get,
@@ -527,12 +648,30 @@ pub async fn update_quality_rule(
     let config = req.config.unwrap_or(existing.config);
     let is_active = req.is_active.unwrap_or(existing.is_active);
 
+    // 与创建同口径校验：空白名称/域/字段名、以及白名单外的字段都会让规则
+    // 在执行阶段静默失效（恒不命中或全量误报），这里直接拒绝。
+    let name = match normalize_rule_text(&name, "规则名称") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let domain = match normalize_rule_text(&domain, "业务域") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let field_name = match normalize_rule_text(&field_name, "校验字段") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    if let Err(msg) = validate_rule_field(&field_name) {
+        return ApiResponse::bad_request(&msg);
+    }
+
     let result = sqlx::query(only_own_schema_query!(
         "erp",
         r#"UPDATE erp.erp_master_data_quality_rules
            SET name = $1, description = $2, domain = $3, field_name = $4,
                rule_type = $5, severity = $6, config = $7, is_active = $8, updated_at = $9
-           WHERE id = $10"#
+           WHERE id = $10 AND deleted_at IS NULL"#
     ))
     .bind(&name)
     .bind(&description)
@@ -548,6 +687,9 @@ pub async fn update_quality_rule(
     .await;
 
     match result {
+        // 查询命中但 UPDATE 落空，说明规则在两条语句之间被软删了：按 404 处理，
+        // 避免「更新成功」的假象。
+        Ok(res) if res.rows_affected() == 0 => ApiResponse::not_found("未找到质量规则"),
         Ok(_) => {
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
@@ -605,7 +747,8 @@ pub async fn delete_quality_rule(
 
     let result = sqlx::query(only_own_schema_query!(
         "erp",
-        "UPDATE erp.erp_master_data_quality_rules SET deleted_at = NOW() WHERE id = $1"
+        "UPDATE erp.erp_master_data_quality_rules SET deleted_at = NOW() \
+         WHERE id = $1 AND deleted_at IS NULL"
     ))
     .bind(rid)
     .execute(&mut **txn)
@@ -659,20 +802,28 @@ pub async fn run_quality_check(
         Some(txn) => txn,
         None => unreachable!("rls txn missing"),
     };
-    // 1. 加载规则
-    let rules = load_quality_rules(
+    // 1. 加载规则。SQL 故障必须向上报错：此前加载失败会降级成空规则，
+    //    上层再把「空规则」当「无匹配规则」回 404，真实故障被掩盖成业务状态。
+    let rules = match load_quality_rules(
         txn,
         &state.db,
         req.domain.as_deref(),
         req.rule_ids.as_deref(),
     )
-    .await;
+    .await
+    {
+        Ok(rules) => rules,
+        Err(e) => return ApiResponse::from(e),
+    };
     if rules.is_empty() {
         return ApiResponse::not_found("未找到匹配的质量规则");
     }
 
-    // 2. 加载主数据记录（排除已销毁）
-    let records = load_records_for_quality(txn, &state.db, req.domain.as_deref()).await;
+    // 2. 加载主数据记录（排除软删与已销毁）
+    let records = match load_records_for_quality(txn, &state.db, req.domain.as_deref()).await {
+        Ok(records) => records,
+        Err(e) => return ApiResponse::from(e),
+    };
 
     // 3. 逐条规则执行校验
     let mut all_issues = Vec::new();
@@ -680,8 +831,13 @@ pub async fn run_quality_check(
         if !rule.is_active {
             continue;
         }
-        let issues = execute_rule(txn, &state.db, rule, &records).await;
-        all_issues.extend(issues);
+        match execute_rule(txn, &state.db, rule, &records).await {
+            Ok(issues) => all_issues.extend(issues),
+            Err(e) => {
+                tracing::error!("[erp-mdm] 质量规则 {} 执行失败: {}", rule.id, e);
+                return ApiResponse::from(e);
+            }
+        }
     }
 
     // 4. 统计并构建报告
@@ -774,46 +930,59 @@ pub async fn get_quality_report(
         None => unreachable!("rls txn missing"),
     };
     let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
+    let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
+    let domain = params
+        .domain
+        .as_deref()
+        .map(str::trim)
+        .filter(|d| !d.is_empty());
 
-    let rows = if let Some(ref domain) = params.domain {
-        sqlx::query(
-            only_own_schema_query!("erp", r#"SELECT id, domain, total_checked, total_issues, errors, warnings, info, issues, generated_at
-               FROM erp.erp_master_data_quality_reports
-               WHERE domain = $1
-               ORDER BY generated_at DESC LIMIT $2 OFFSET $3"#),
-        )
-        .bind(domain)
-        .bind(page_size)
-        .bind(offset)
-        .fetch_all(&mut **txn)
-        .await
-    } else {
-        sqlx::query(
-            only_own_schema_query!("erp", r#"SELECT id, domain, total_checked, total_issues, errors, warnings, info, issues, generated_at
-               FROM erp.erp_master_data_quality_reports
-               ORDER BY generated_at DESC LIMIT $1 OFFSET $2"#),
-        )
-        .bind(page_size)
-        .bind(offset)
-        .fetch_all(&mut **txn)
-        .await
+    // 报告表在 20261007000004 补了 deleted_at：不过滤会把撤销掉的报告继续展示；
+    // total 也不能用 items.len()（那是当页条数）。
+    let total: i64 = match sqlx::query_scalar(only_own_schema_query!(
+        "erp",
+        r#"SELECT COUNT(*)::bigint FROM erp.erp_master_data_quality_reports
+           WHERE deleted_at IS NULL AND ($1::text IS NULL OR domain = $1)"#
+    ))
+    .bind(domain)
+    .fetch_one(&mut **txn)
+    .await
+    {
+        Ok(total) => total,
+        Err(e) => {
+            tracing::error!("[erp-mdm] 统计质量报告失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("质量报告统计失败", e));
+        }
     };
+
+    let rows = sqlx::query(only_own_schema_query!(
+        "erp",
+        r#"SELECT id, domain, total_checked, total_issues, errors, warnings, info, issues, generated_at
+           FROM erp.erp_master_data_quality_reports
+           WHERE deleted_at IS NULL AND ($1::text IS NULL OR domain = $1)
+           ORDER BY generated_at DESC, id DESC
+           LIMIT $2 OFFSET $3"#
+    ))
+    .bind(domain)
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(&mut **txn)
+    .await;
 
     match rows {
         Ok(rows) => {
-            let items: Vec<QualityReport> = rows
-                .iter()
-                .filter_map(|r| match quality_report_from_row(r) {
-                    Ok(v) => Some(v),
+            let mut items = Vec::with_capacity(rows.len());
+            for row in &rows {
+                match quality_report_from_row(row) {
+                    Ok(report) => items.push(report),
                     Err(e) => {
-                        tracing::warn!("[erp-mdm] 质量报告行解析失败，已跳过: {}", e);
-                        None
+                        // 跳过坏行会让 total 与实际条数不一致，也会把故障藏起来，直接报错。
+                        tracing::error!("[erp-mdm] 质量报告行解析失败: {}", e);
+                        return ApiResponse::from(TopemsError::internal("质量报告解析失败", e));
                     }
-                })
-                .collect();
-            let total = items.len() as i64;
+                }
+            }
             ApiResponse::success(
                 PaginatedResponse::new(items, total, page, page_size),
                 "质量报告列表",
@@ -821,101 +990,122 @@ pub async fn get_quality_report(
         }
         Err(e) => {
             tracing::error!("[erp-mdm] 查询质量报告失败: {}", e);
-            ApiResponse::server_error("质量报告查询失败：主数据质量报告表不可用")
+            ApiResponse::from(TopemsError::internal("查询质量报告失败", e))
         }
     }
 }
-
 // --- 内部执行逻辑 ---
 
 /// 加载质量规则（按 domain 过滤，或按 rule_ids 指定）
+/// 加载质量规则（按 rule_ids 或 domain 过滤，其余情况取全部启用规则）
+///
+/// 失败必须向上传播：此前 `scope_with` 失败或 SQL 报错都返回空列表，上层又把
+/// 「空规则」当「无匹配规则」回 404，真实故障被掩盖成业务状态。
 async fn load_quality_rules(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     db: &topems_shared_db::Db,
     domain: Option<&str>,
     rule_ids: Option<&[uuid::Uuid]>,
-) -> Vec<QualityRule> {
-    let Ok(mut scope) = db.scope_with(txn).await else {
-        return vec![];
-    };
-    let sql_base = format!(
-        "SELECT {} FROM erp.erp_master_data_quality_rules WHERE deleted_at IS NULL",
-        QUALITY_RULE_COLUMNS
-    );
+) -> Result<Vec<QualityRule>, TopemsError> {
+    let mut scope = db
+        .scope_with(txn)
+        .await
+        .map_err(|e| TopemsError::internal("获取租户作用域失败", e))?;
+    let domain = domain.map(str::trim).filter(|d| !d.is_empty());
 
     let rows = if let Some(ids) = rule_ids {
         if ids.is_empty() {
-            return vec![];
+            return Ok(vec![]);
         }
         let placeholders: Vec<String> = (1..=ids.len()).map(|i| format!("${}", i)).collect();
-        let sql = format!("{} WHERE id IN ({})", sql_base, placeholders.join(", "));
+        // 整条语句只能有一处 WHERE：原实现把 `deleted_at IS NULL` 写进 sql_base，
+        // 再拼一段 `WHERE ...`，生成 `... WHERE deleted_at IS NULL WHERE ...` 语法
+        // 错误，导致所有质量检查 100% 返回「未找到匹配的质量规则」。
+        let sql = format!(
+            "SELECT {} FROM erp.erp_master_data_quality_rules \
+             WHERE deleted_at IS NULL AND id IN ({})",
+            QUALITY_RULE_COLUMNS,
+            placeholders.join(", ")
+        );
         let mut query = sqlx::query(sqlx::AssertSqlSafe(sql));
         for id in ids {
             query = query.bind(id);
         }
-        query.fetch_all(&mut scope).await
+        query
+            .fetch_all(&mut scope)
+            .await
+            .map_err(|e| TopemsError::internal("加载质量规则失败", e))?
     } else if let Some(d) = domain {
         sqlx::query(sqlx::AssertSqlSafe(format!(
-            "{} WHERE is_active = TRUE AND domain = $1",
-            sql_base
+            "SELECT {} FROM erp.erp_master_data_quality_rules \
+             WHERE deleted_at IS NULL AND is_active = TRUE AND domain = $1",
+            QUALITY_RULE_COLUMNS
         )))
         .bind(d)
         .fetch_all(&mut scope)
         .await
+        .map_err(|e| TopemsError::internal("加载质量规则失败", e))?
     } else {
         sqlx::query(sqlx::AssertSqlSafe(format!(
-            "{} WHERE is_active = TRUE",
-            sql_base
+            "SELECT {} FROM erp.erp_master_data_quality_rules \
+             WHERE deleted_at IS NULL AND is_active = TRUE",
+            QUALITY_RULE_COLUMNS
         )))
         .fetch_all(&mut scope)
         .await
+        .map_err(|e| TopemsError::internal("加载质量规则失败", e))?
     };
 
-    match rows {
-        Ok(rows) => rows
-            .iter()
-            .filter_map(|r| quality_rule_from_row(r).ok())
-            .collect(),
-        Err(e) => {
-            tracing::warn!("[erp-mdm] 加载质量规则失败: {}", e);
-            vec![]
-        }
+    // 解析失败的行不能静默丢弃：少一条规则就是一批漏检，必须让调用方看到 500。
+    let mut rules = Vec::with_capacity(rows.len());
+    for row in &rows {
+        rules.push(
+            quality_rule_from_row(row).map_err(|e| TopemsError::internal("解析质量规则失败", e))?,
+        );
     }
+    Ok(rules)
 }
 
-/// 加载主数据记录用于质量检查（排除已销毁）
+/// 单次质量检查最多扫描的主数据记录数
+const MAX_QUALITY_CHECK_RECORDS: i64 = 50_000;
+
+/// 加载主数据记录用于质量检查（排除软删与已销毁）
+///
+/// 扫描量设上限，避免一次检查把整张主数据表读进内存（域内几十万行会直接打爆
+/// 请求内存与超时预算）；触顶时告警，提示按 domain 缩小范围分批检查。
 async fn load_records_for_quality(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     db: &topems_shared_db::Db,
     domain: Option<&str>,
-) -> Vec<MasterDataRef> {
-    let Ok(mut scope) = db.scope_with(txn).await else {
-        return vec![];
-    };
-    let rows = if let Some(d) = domain {
-        sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
-            "erp",
-            r#"SELECT * FROM erp.erp_master_data_refs WHERE status != 'destroyed' AND domain = $1"#
-        ))
-        .bind(d)
-        .fetch_all(&mut scope)
+) -> Result<Vec<MasterDataRef>, TopemsError> {
+    let mut scope = db
+        .scope_with(txn)
         .await
-    } else {
-        sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
-            "erp",
-            r#"SELECT * FROM erp.erp_master_data_refs WHERE status != 'destroyed'"#
-        ))
-        .fetch_all(&mut scope)
-        .await
-    };
+        .map_err(|e| TopemsError::internal("获取租户作用域失败", e))?;
+    let domain = domain.map(str::trim).filter(|d| !d.is_empty());
+    let rows = sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
+        "erp",
+        r#"SELECT * FROM erp.erp_master_data_refs
+           WHERE deleted_at IS NULL AND status <> 'destroyed'
+             AND ($1::text IS NULL OR domain = $1)
+           ORDER BY master_data_id
+           LIMIT $2"#
+    ))
+    .bind(domain)
+    .bind(MAX_QUALITY_CHECK_RECORDS)
+    .fetch_all(&mut scope)
+    .await
+    .map_err(|e| TopemsError::internal("加载主数据记录失败", e))?;
 
-    match rows {
-        Ok(data) => data.into_iter().map(Into::into).collect(),
-        Err(e) => {
-            tracing::warn!("[erp-mdm] 加载主数据记录失败: {}", e);
-            vec![]
-        }
+    let loaded = i64::try_from(rows.len()).unwrap_or(i64::MAX);
+    if loaded >= MAX_QUALITY_CHECK_RECORDS {
+        tracing::warn!(
+            "[erp-mdm] 质量检查记录数达到上限 {}，本次仅检查前 {} 条（建议按 domain 分批）",
+            MAX_QUALITY_CHECK_RECORDS,
+            MAX_QUALITY_CHECK_RECORDS
+        );
     }
+    Ok(rows.into_iter().map(Into::into).collect())
 }
 
 /// 根据 rule_type 执行不同校验
@@ -924,17 +1114,16 @@ async fn execute_rule(
     db: &topems_shared_db::Db,
     rule: &QualityRule,
     records: &[MasterDataRef],
-) -> Vec<QualityIssue> {
+) -> Result<Vec<QualityIssue>, TopemsError> {
     match rule.rule_type {
-        QualityRuleType::Required => check_required(rule, records),
-        QualityRuleType::Format => check_format(rule, records),
-        QualityRuleType::Range => check_range(rule, records),
-        QualityRuleType::Uniqueness => check_uniqueness(txn, rule, records).await,
+        QualityRuleType::Required => Ok(check_required(rule, records)),
+        QualityRuleType::Format => Ok(check_format(rule, records)),
+        QualityRuleType::Range => Ok(check_range(rule, records)),
+        QualityRuleType::Uniqueness => Ok(check_uniqueness(txn, rule, records).await),
         QualityRuleType::Reference => check_reference(txn, db, rule, records).await,
         QualityRuleType::Custom => check_custom_sql(txn, db, rule, records).await,
     }
 }
-
 /// Required: 字段必填校验
 pub fn check_required(rule: &QualityRule, records: &[MasterDataRef]) -> Vec<QualityIssue> {
     let default_value = rule.config.get("default_value").and_then(|v| v.as_str());
@@ -942,7 +1131,8 @@ pub fn check_required(rule: &QualityRule, records: &[MasterDataRef]) -> Vec<Qual
         .iter()
         .filter_map(|r| {
             let val = get_record_field(r, &rule.field_name);
-            let is_empty = val.as_deref().map(|s| s.is_empty()).unwrap_or(true);
+            // 纯空白不是有效值：原实现用 is_empty()，`"  "` 会被当成已填。
+            let is_empty = val.as_deref().map(|s| s.trim().is_empty()).unwrap_or(true);
             if is_empty {
                 Some(QualityIssue {
                     rule_id: rule.id,
@@ -1096,22 +1286,23 @@ async fn check_reference(
     db: &topems_shared_db::Db,
     rule: &QualityRule,
     records: &[MasterDataRef],
-) -> Vec<QualityIssue> {
-    let Ok(mut scope) = db.scope_with(txn).await else {
-        return vec![];
-    };
+) -> Result<Vec<QualityIssue>, TopemsError> {
     let ref_table = match rule.config.get("ref_table").and_then(|v| v.as_str()) {
         Some(t) => t,
-        None => return vec![],
+        None => return Ok(vec![]),
     };
     let ref_column = match rule.config.get("ref_column").and_then(|v| v.as_str()) {
         Some(c) => c,
-        None => return vec![],
+        None => return Ok(vec![]),
     };
     if !is_valid_identifier(ref_table) || !is_valid_identifier(ref_column) {
         tracing::warn!("[erp-mdm] 引用规则 {} 的表/列名无效", rule.id);
-        return vec![];
+        return Ok(vec![]);
     }
+    let mut scope = db
+        .scope_with(txn)
+        .await
+        .map_err(|e| TopemsError::internal("获取租户作用域失败", e))?;
     let sql = format!(
         "SELECT 1 FROM {} WHERE {} = $1 LIMIT 1",
         ref_table, ref_column
@@ -1122,6 +1313,7 @@ async fn check_reference(
             Some(v) if !v.is_empty() => v,
             _ => continue,
         };
+        // 逐条探测（N+1）是既有产品口径：查询失败按「值不存在」记问题，注释即约定。
         let exists: Option<i32> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(&val)
             .fetch_optional(&mut scope)
@@ -1146,9 +1338,8 @@ async fn check_reference(
             });
         }
     }
-    issues
+    Ok(issues)
 }
-
 /// Custom: 自定义 SQL 校验
 ///
 /// config 需包含 sql，SQL 应返回 master_data_id 列（违反规则的记录 ID）
@@ -1157,56 +1348,58 @@ async fn check_custom_sql(
     db: &topems_shared_db::Db,
     rule: &QualityRule,
     records: &[MasterDataRef],
-) -> Vec<QualityIssue> {
-    let Ok(mut scope) = db.scope_with(txn).await else {
-        return vec![];
-    };
+) -> Result<Vec<QualityIssue>, TopemsError> {
     let sql_text = match rule.config.get("sql").and_then(|v| v.as_str()) {
-        Some(s) => s,
-        None => return vec![],
+        Some(s) => s.trim(),
+        None => return Ok(vec![]),
     };
+    if !is_read_only_query(sql_text) {
+        // 库里存的 SQL 会被直接执行，等于任意 SQL 入口；拦下后必须报错而不是
+        // 静默跳过，否则规则配错会表现为「检查通过」。
+        return Err(TopemsError::ValidationFailed(format!(
+            "自定义规则 {} 的 SQL 仅允许单条只读 SELECT/WITH 查询",
+            rule.id
+        )));
+    }
     let suggestion = rule
         .config
         .get("suggestion")
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
+    let mut scope = db
+        .scope_with(txn)
+        .await
+        .map_err(|e| TopemsError::internal("获取租户作用域失败", e))?;
     let rows = sqlx::query(sqlx::AssertSqlSafe(sql_text))
         .fetch_all(&mut scope)
-        .await;
-    match rows {
-        Ok(rows) => {
-            use sqlx::Row;
-            let violating_ids: std::collections::HashSet<String> = rows
-                .iter()
-                .filter_map(|r| r.try_get::<String, _>("master_data_id").ok())
-                .collect();
-            records
-                .iter()
-                .filter_map(|r| {
-                    if violating_ids.contains(&r.master_data_id) {
-                        Some(QualityIssue {
-                            rule_id: rule.id,
-                            rule_name: rule.name.clone(),
-                            master_data_id: r.master_data_id.clone(),
-                            field_name: rule.field_name.clone(),
-                            current_value: get_record_field(r, &rule.field_name),
-                            expected: "满足自定义规则".to_string(),
-                            severity: rule.severity.clone(),
-                            suggestion: suggestion.clone(),
-                        })
-                    } else {
-                        None
-                    }
+        .await
+        .map_err(|e| TopemsError::internal("自定义规则 SQL 执行失败", e))?;
+    use sqlx::Row;
+    let violating_ids: std::collections::HashSet<String> = rows
+        .iter()
+        .filter_map(|r| r.try_get::<String, _>("master_data_id").ok())
+        .collect();
+    let issues: Vec<QualityIssue> = records
+        .iter()
+        .filter_map(|r| {
+            if violating_ids.contains(&r.master_data_id) {
+                Some(QualityIssue {
+                    rule_id: rule.id,
+                    rule_name: rule.name.clone(),
+                    master_data_id: r.master_data_id.clone(),
+                    field_name: rule.field_name.clone(),
+                    current_value: get_record_field(r, &rule.field_name),
+                    expected: "满足自定义规则".to_string(),
+                    severity: rule.severity.clone(),
+                    suggestion: suggestion.clone(),
                 })
-                .collect()
-        }
-        Err(e) => {
-            tracing::warn!("[erp-mdm] 自定义规则 {} SQL 执行失败: {}", rule.id, e);
-            vec![]
-        }
-    }
+            } else {
+                None
+            }
+        })
+        .collect();
+    Ok(issues)
 }
-
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 mod tests {
@@ -1298,6 +1491,42 @@ mod tests {
     }
 
     #[test]
+    fn supported_quality_fields_all_readable_by_get_record_field() {
+        // 白名单与 get_record_field 是两处手写清单，必须自证一致：
+        // 白名单里每个字段都要能被 get_record_field 取到值，否则规则落到该字段上
+        // 会被创建接口放行、执行期却恒取 None（Required 全量误报 / Format 永不命中）。
+        let record = MasterDataRef {
+            master_data_id: "md-1".to_string(),
+            tenant_id: "t-1".to_string(),
+            domain: "customer".to_string(),
+            code: "C001".to_string(),
+            name: Some("华东客户".to_string()),
+            status: "active".to_string(),
+            source_service: "crm".to_string(),
+            local_entity_type: Some("customer".to_string()),
+            local_entity_id: Some("e-1".to_string()),
+            last_synced_at: Utc::now(),
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+            archived_at: None,
+            archived_by: None,
+            archive_reason: None,
+            destroy_scheduled_at: None,
+            destroy_reason: None,
+            destroy_scheduled_by: None,
+            destroyed_at: None,
+            destroyed_by: None,
+        };
+        for field in SUPPORTED_QUALITY_FIELDS {
+            assert!(
+                get_record_field(&record, field).is_some(),
+                "白名单字段 {field} 在 get_record_field 里取不到值，两处清单已漂移"
+            );
+        }
+        assert!(get_record_field(&record, "not_a_field").is_none());
+    }
+
+    #[test]
     fn test_quality_rule_serialization() {
         let rule = QualityRule {
             id: Uuid::nil(),
@@ -1358,5 +1587,110 @@ mod tests {
         assert_eq!(json["current_value"], "invalid-email");
         assert_eq!(json["severity"], "warning");
         assert!(json["suggestion"].is_null());
+    }
+
+    fn sample_record(name: Option<&str>) -> MasterDataRef {
+        let now = Utc::now();
+        MasterDataRef {
+            master_data_id: "md-1".to_string(),
+            tenant_id: Uuid::nil().to_string(),
+            domain: "customer".to_string(),
+            code: "C-1".to_string(),
+            name: name.map(str::to_string),
+            status: "active".to_string(),
+            source_service: "crm".to_string(),
+            local_entity_type: None,
+            local_entity_id: None,
+            last_synced_at: now,
+            created_at: now,
+            updated_at: now,
+            archived_at: None,
+            archived_by: None,
+            archive_reason: None,
+            destroy_scheduled_at: None,
+            destroy_reason: None,
+            destroy_scheduled_by: None,
+            destroyed_at: None,
+            destroyed_by: None,
+        }
+    }
+
+    fn required_name_rule() -> QualityRule {
+        QualityRule {
+            id: Uuid::nil(),
+            name: "名称必填".to_string(),
+            description: String::new(),
+            domain: "customer".to_string(),
+            field_name: "name".to_string(),
+            rule_type: QualityRuleType::Required,
+            severity: QualitySeverity::Error,
+            config: serde_json::json!({}),
+            is_active: true,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        }
+    }
+
+    #[test]
+    fn test_check_required_treats_blank_as_missing() {
+        let rule = required_name_rule();
+        // 纯空白不是有效值：原实现用 is_empty()，`"   "` 会被当成已填。
+        assert_eq!(
+            check_required(&rule, &[sample_record(Some("   "))]).len(),
+            1
+        );
+        assert_eq!(check_required(&rule, &[sample_record(None)]).len(), 1);
+        assert!(check_required(&rule, &[sample_record(Some("张三"))]).is_empty());
+    }
+
+    #[test]
+    fn test_validate_rule_field_accepts_supported_only() {
+        for field in SUPPORTED_QUALITY_FIELDS {
+            assert!(validate_rule_field(field).is_ok(), "{field} 应被支持");
+        }
+        let err = validate_rule_field("email").unwrap_err();
+        assert!(err.contains("email"), "错误信息应点名非法字段: {err}");
+    }
+
+    #[test]
+    fn test_normalize_rule_text_trims_and_rejects_blank() {
+        assert_eq!(
+            normalize_rule_text("  customer ", "业务域").unwrap(),
+            "customer"
+        );
+        assert!(normalize_rule_text("   ", "业务域").is_err());
+    }
+
+    #[test]
+    fn test_is_read_only_query_accepts_select_and_with() {
+        assert!(is_read_only_query("SELECT master_data_id FROM erp.t"));
+        assert!(is_read_only_query("  select master_data_id from erp.t;  "));
+        assert!(is_read_only_query(
+            "WITH bad AS (SELECT master_data_id FROM erp.t) SELECT * FROM bad"
+        ));
+    }
+
+    #[test]
+    fn test_is_read_only_query_allows_lifecycle_columns() {
+        // 列名里含 create/update/delete 子串的合法只读查询不能被当成写操作
+        assert!(is_read_only_query(
+            "SELECT master_data_id FROM erp.t WHERE deleted_at IS NULL AND created_at > now()"
+        ));
+        assert!(is_read_only_query(
+            "SELECT updated_at, created_by FROM erp.t ORDER BY updated_at DESC"
+        ));
+    }
+
+    #[test]
+    fn test_is_read_only_query_rejects_writes_and_multi_statement() {
+        assert!(!is_read_only_query("UPDATE erp.t SET name = 'x'"));
+        assert!(!is_read_only_query("DELETE FROM erp.t"));
+        assert!(!is_read_only_query("DROP TABLE erp.t"));
+        // 分号拼多语句必须拦下（去掉尾部一个分号后仍含分号）
+        assert!(!is_read_only_query("SELECT 1; DROP TABLE erp.t"));
+        assert!(!is_read_only_query(""));
+        // 首词不是 select/with 的变体仍要拦下
+        assert!(!is_read_only_query("INSERT INTO erp.t VALUES (1)"));
+        assert!(!is_read_only_query("TRUNCATE erp.t"));
     }
 }
