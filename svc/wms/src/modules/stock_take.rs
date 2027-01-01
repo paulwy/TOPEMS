@@ -1446,10 +1446,8 @@ pub async fn create_stock_take_item(
         .try_get::<Option<String>, _>("unit")
         .ok()
         .flatten();
-    // 单位成本按金额约定原样走 Decimal（不做 float8 中转）：金额全链 Decimal，
-    // 只在最终出参的 RETURNING 里按既有基线口径转回 float8。
     let unit_price = inventory_row
-        .try_get::<Option<bigdecimal::BigDecimal>, _>("unit_price")
+        .try_get::<Option<rust_decimal::Decimal>, _>("unit_price")
         .ok()
         .flatten();
     // 账面数量以库存行快照为准：盘点明细的差异必须相对真实账面量计算。
