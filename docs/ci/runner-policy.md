@@ -89,7 +89,7 @@ gh api --paginate 'repos/paulwy/TOPEMS/actions/runners?per_page=100' \
 
 ### 3.1 `io` 的 12 条
 
-`db-tests`、`frontend-build`、`frontend-coverage`、`frontend-gate`、`frontend-test`、`frontend-typecheck`、`hrm-setup-smoke`、`lighthouse`、`migration-test`、`security-scan`、`slow-db-startup-test`、`web-form-value-gates`。
+`db-tests`、`frontend-build`、`frontend-coverage`、`frontend-gate`、`frontend-typecheck`、`hrm-setup-smoke`、`lighthouse`、`migration-test`、`security-scan`、`slow-db-startup-test`、`web-form-value-gates`。
 
 判据：要么起 `services:` 容器（pg 类，见 `runner-hardening.md` 第一节），要么必须完整 `pnpm install` / browser 依赖，要么是扫描器。共同点是**重 IO、轻 CPU**，跑在 30 台带 `io` 的机器上（2026-12-30 实测），不会挤占 Rust 编译的 CPU。
 
@@ -124,7 +124,7 @@ gh api --paginate 'repos/paulwy/TOPEMS/actions/runners?per_page=100' \
 
 **`runtime-sql-contract-gate` 2026-12-31 从 `lane-1` 迁来**：它原本钉 `lane-1` 的理由是「要 `services.postgres` 的 pgvector 容器」，同日改宿主 PG18 后这个前提消失（宿主 PG18 自带 vector，8/8 台实测）；而 `lane-1` 只有 4 条 lane、全在 `ws09` 一台，本作业又是 `heavy-verdict` 里**唯一**钉 `lane-1` 的 PR 侧消费者，于是两次成为全仓串行点：12-30 夜 ws09 关机 ⇒ `lane-1` 0/4 ⇒ 本作业排队 12h+ ⇒ `heavy-verdict` 不产出 ⇒ 所有 PR 405「Heavy Verdict is expected」；12-31 批量放行后 20 条 heavy run 每条占一个 `lane-1` 槽，排队超过一天。迁到 `db` 后槽位 4→8 且跨 `ws03`+`ws04` 两台宿主，`heavy-verdict` 的 needs 里不再有 `lane-1` 作业。
 
-**为什么单开一池**（2026-12-27 实测）：这三个作业原先挂 `io`，与 `frontend-gate`（50min）、`frontend-test` 等 PR 侧作业抢同一批 22 台机器。中午 11:5x 的现场是 43 个 pending job 里 `io` 占 29，其中 db 系列并发达 8——一条 180min 的 `db-tests` 压上去，前端作业就被顶到十几分钟起步。当时的计划是拆走后 `db` 与 `io` **零重叠**（7 条纯 io lane 摘 `io` 只留 `db`）。⚠ 2026-12-30 实测：这个摘除**没有落到 runner 侧**，8 台 `db` lane 仍全部带 `io`（`db ⊂ io`），所以「DB 长跑堵不到前端」这条隔离目前只是名义上的——db 与前端仍在抢同一批槽。
+**为什么单开一池**（2026-12-27 实测）：这三个作业原先挂 `io`，与 `frontend-gate`（50min）、`frontend-coverage` 等 PR 侧作业抢同一批 22 台机器。中午 11:5x 的现场是 43 个 pending job 里 `io` 占 29，其中 db 系列并发达 8——一条 180min 的 `db-tests` 压上去，前端作业就被顶到十几分钟起步。当时的计划是拆走后 `db` 与 `io` **零重叠**（7 条纯 io lane 摘 `io` 只留 `db`）。⚠ 2026-12-30 实测：这个摘除**没有落到 runner 侧**，8 台 `db` lane 仍全部带 `io`（`db ⊂ io`），所以「DB 长跑堵不到前端」这条隔离目前只是名义上的——db 与前端仍在抢同一批槽。
 
 **代价与边界**：
 - `io` 在 2026-12-27 从 22 降到 15（当时口径），2026-12-30 实测已回到 30（`ws10-01…08` 补 `io`）；中午那波 29 个 io pending 里 8 个是 db 系列，扣掉后仍在余量内。
@@ -189,9 +189,9 @@ PR 侧按 `head.ref` 分组（#1295），push 侧按 `github.ref` 分组。**`ca
 | `openapi-ast-gate` | 35 | 实测 829s |
 | `rust-lint` | 75 | 2026-12-22 由 45 提到 75：对齐 `openapi-spec-gate` 的冷编实测 54:52；45 在宿主 IO 被抢占时被 cancel（run 50908800914 是 25m11s 正常收尾，属 IO 抢占而非预算不足，但冷编余量不给就必然复现） |
 | `cargo-test` / `rust-audit` / `migration-test` / `hrm-setup-smoke` / `frontend-gate` | 30 | 实测 262s 及其余无实测 |
-| `frontend-typecheck` / `frontend-coverage` | 25 | 无实测 |
+| `frontend-typecheck` / `frontend-coverage` | 25 | 无实测；2027-01-01 起 coverage 承接原 `frontend-test` 的 component 分片 |
 | `cargo-deny` / `security-scan` / `gate-selftest` / `error-silent-gate` / `gate-static-lite` / `quality-gate` | 20 | — |
-| `frontend-test` / `ci-fast` / `lighthouse` | 15 | — |
+| `ci-fast` / `lighthouse` | 15 | — |
 | `frontend-build` / `schema-defense-gate` / `prod-ledger-gate` | 10 | — |
 | `changes` | 10 | 1 秒级判定，但要跑得比任何池 job 都早 |
 | `slow-db-startup-test` / `ci-converge` | 5 | 纯锚点 |
