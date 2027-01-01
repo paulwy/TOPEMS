@@ -112,6 +112,11 @@ KNOWN_UNMOUNTED_ENDPOINTS = {
     # erp consolidation 提交审批流（前端已封装；后端当前仅 /approve 无 submit-report，
     # 协作机开发中，2026-10-29 登记，实现后移除）
     ("erp", "/api/erp/consolidation/reports/submit-report"),
+    # plugin-runtime 动态模块路径：前端 registry 用模块 code 拼 /api/{code}/plugins/info，
+    # 后端目前只挂了 /api/plugins/info（ai svc），其余业务模块未实现（#2672 起管理页按
+    # 静态注册表兜底展示）。按 code 展开会在运行时 404，属已知开发缺口；
+    # 待各模块统一挂载后移除此登记。
+    ("plugin-runtime", "/api/{}/plugins/info"),
 }
 
 
