@@ -7,6 +7,7 @@ use axum::{
     Json, Router,
 };
 use chrono::{DateTime, NaiveDate, Utc};
+use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use uuid::Uuid;
@@ -46,7 +47,8 @@ pub struct Capacity {
     pub capacity_date: Option<NaiveDate>,
     pub available_hours: Option<f64>,
     pub used_hours: Option<f64>,
-    pub utilization_rate: Option<f64>,
+    /// 列 `numeric(5,2)`、刻度 0–100；按 §2「列类型优先」以 `Decimal` 读、出网 JSON 字符串。
+    pub utilization_rate: Option<Decimal>,
     pub status: Option<String>,
     pub tenant_id: Option<Uuid>,
     pub created_at: Option<DateTime<Utc>>,
@@ -100,16 +102,15 @@ pub struct SubmitCapacityRequest {
 // 这几处必须显式 `::float8`，否则 sqlx 把 numeric 解码成 f64 会直接报类型不兼容；
 // 原实现的 5 处 `SELECT *` 就是 update/allocate/release/maintenance/submit 全部 500 的根因。
 //
-// 口径边界（重要）：本 PR **不动** `utilization_rate` 的承载类型，保留现状 `Option<f64>` +
-// `::float8`，等 #2550（改成 `Option<Decimal>`、去掉 8 处 `::float8`、`calc_utilization` 走
-// `round_dp_with_strategy(MidpointAwayFromZero)`）合入后再在那边统一收口，避免两个 PR 各立
-// 一套数值口径。金额类列一律不走 float8：本文件没有金额列。
+// `utilization_rate` 已与 main 的 #2550 对齐：承载 `Option<Decimal>`、SQL 不再 `::float8`、
+// `calc_utilization` 走 `round_dp_with_strategy(2, MidpointAwayFromZero)`（round_dp 是银行家
+// 舍入，不用）。本文件无金额列，其余 numeric 列（工时）仍由 f64 承载并显式 `::float8`。
 
 const SQL_SELECT_ONE: &str = r#"
 SELECT id, work_center_id, work_center_name, capacity_date,
        available_hours::float8 AS available_hours,
        used_hours::float8 AS used_hours,
-       utilization_rate::float8 AS utilization_rate,
+       utilization_rate,
        status, tenant_id,
        created_at::timestamptz AS created_at,
        updated_at::timestamptz AS updated_at
@@ -132,7 +133,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING id, work_center_id, work_center_name, capacity_date,
           available_hours::float8 AS available_hours,
           used_hours::float8 AS used_hours,
-          utilization_rate::float8 AS utilization_rate,
+          utilization_rate,
           status, tenant_id,
           created_at::timestamptz AS created_at,
           updated_at::timestamptz AS updated_at
@@ -147,7 +148,7 @@ WHERE id = $7 AND tenant_id = $8 AND deleted_at IS NULL
 RETURNING id, work_center_id, work_center_name, capacity_date,
           available_hours::float8 AS available_hours,
           used_hours::float8 AS used_hours,
-          utilization_rate::float8 AS utilization_rate,
+          utilization_rate,
           status, tenant_id,
           created_at::timestamptz AS created_at,
           updated_at::timestamptz AS updated_at
@@ -165,7 +166,7 @@ WHERE id = $4 AND status = ANY($5::text[]) AND tenant_id = $6 AND deleted_at IS 
 RETURNING id, work_center_id, work_center_name, capacity_date,
           available_hours::float8 AS available_hours,
           used_hours::float8 AS used_hours,
-          utilization_rate::float8 AS utilization_rate,
+          utilization_rate,
           status, tenant_id,
           created_at::timestamptz AS created_at,
           updated_at::timestamptz AS updated_at
@@ -178,7 +179,7 @@ WHERE id = $4 AND status = ANY($5::text[]) AND tenant_id = $6 AND deleted_at IS 
 RETURNING id, work_center_id, work_center_name, capacity_date,
           available_hours::float8 AS available_hours,
           used_hours::float8 AS used_hours,
-          utilization_rate::float8 AS utilization_rate,
+          utilization_rate,
           status, tenant_id,
           created_at::timestamptz AS created_at,
           updated_at::timestamptz AS updated_at
@@ -190,7 +191,7 @@ WHERE id = $3 AND status = ANY($4::text[]) AND tenant_id = $5 AND deleted_at IS 
 RETURNING id, work_center_id, work_center_name, capacity_date,
           available_hours::float8 AS available_hours,
           used_hours::float8 AS used_hours,
-          utilization_rate::float8 AS utilization_rate,
+          utilization_rate,
           status, tenant_id,
           created_at::timestamptz AS created_at,
           updated_at::timestamptz AS updated_at
@@ -202,7 +203,7 @@ WHERE id = $2 AND status = ANY($3::text[]) AND tenant_id = $4 AND deleted_at IS 
 RETURNING id, work_center_id, work_center_name, capacity_date,
           available_hours::float8 AS available_hours,
           used_hours::float8 AS used_hours,
-          utilization_rate::float8 AS utilization_rate,
+          utilization_rate,
           status, tenant_id,
           created_at::timestamptz AS created_at,
           updated_at::timestamptz AS updated_at
@@ -213,7 +214,7 @@ const SQL_LIST: &str = r#"
 SELECT id, work_center_id, work_center_name, capacity_date,
        available_hours::float8 AS available_hours,
        used_hours::float8 AS used_hours,
-       utilization_rate::float8 AS utilization_rate,
+       utilization_rate,
        status, tenant_id,
        created_at::timestamptz AS created_at,
        updated_at::timestamptz AS updated_at
@@ -256,9 +257,18 @@ fn can_transition(from: &str, to: &str) -> bool {
     capacity_can_transition(from, to).is_ok()
 }
 
-fn calc_utilization(available: Option<f64>, used: Option<f64>) -> Option<f64> {
+fn calc_utilization(available: Option<f64>, used: Option<f64>) -> Option<Decimal> {
     match (available, used) {
-        (Some(a), Some(u)) if a > 0.0 => Some((u / a) * 100.0),
+        (Some(a), Some(u)) if a > 0.0 => {
+            let used_dec = Decimal::from_f64_retain(u)?;
+            let available_dec = Decimal::from_f64_retain(a)?;
+            Some(
+                used_dec
+                    .checked_div(available_dec)?
+                    .checked_mul(Decimal::from(100i32))?
+                    .round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero),
+            )
+        }
         _ => None,
     }
 }
@@ -1158,8 +1168,14 @@ mod tests {
 
     #[test]
     fn test_calc_utilization() {
-        assert_eq!(calc_utilization(Some(100.0), Some(50.0)), Some(50.0));
-        assert_eq!(calc_utilization(Some(100.0), Some(0.0)), Some(0.0));
+        assert_eq!(
+            calc_utilization(Some(100.0), Some(50.0)),
+            Some(Decimal::from(50))
+        );
+        assert_eq!(
+            calc_utilization(Some(100.0), Some(0.0)),
+            Some(Decimal::ZERO)
+        );
         assert_eq!(calc_utilization(Some(0.0), Some(50.0)), None);
         assert_eq!(calc_utilization(None, Some(50.0)), None);
         assert_eq!(calc_utilization(Some(100.0), None), None);
@@ -1241,7 +1257,7 @@ mod tests {
             assert!(sql.contains("available_hours::float8"), "{sql}");
             assert!(sql.contains("used_hours::float8"), "{sql}");
         }
-        // 刻意**不**断言 `utilization_rate::float8`：本 PR 只是保留现状，不把 f64 口径焊死。
+        // `utilization_rate` 已按 main #2550 口径改为 Decimal：SQL 里不得再出现 `utilization_rate::float8`。
         // 该列的去 float8 由 #2550 负责，谁先合一都不该把对方打红。
     }
 
