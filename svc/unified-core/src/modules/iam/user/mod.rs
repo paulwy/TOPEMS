@@ -10,6 +10,7 @@ pub(crate) mod roles;
 pub(crate) mod status;
 pub(crate) mod validation;
 
+pub(crate) use models::is_valid_email;
 pub(crate) use models::resolve_user_grants;
 pub use models::ListUsersParams;
 

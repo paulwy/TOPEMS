@@ -487,14 +487,23 @@ async fn seed_tenant_defaults(
     })?;
 
     // 5. 授 `tenant_admin`（租户内全部非平台码），不授平台 `superadmin`。
+    //
+    // `core_user_roles` 没有 tenant_id 列（契约里只有 user_id/role_id/created_at），
+    // 所以角色行一旦绑上就是全局生效；这里至少要把「能绑哪一行」限定住：只认本租户
+    // 拥有的角色行或全局（tenant_id IS NULL）行，避免把别的租户的 tenant_admin 行
+    // 绑到本租户账号上。「core_user_roles 要不要加 tenant_id」是独立立项的事。
     sqlx::query(
         r#"
         INSERT INTO public.core_user_roles (user_id, role_id)
-        SELECT $1, r.id FROM public.core_roles r WHERE r.name = 'tenant_admin'
+        SELECT $1, r.id FROM public.core_roles r
+         WHERE r.name = 'tenant_admin'
+           AND r.deleted_at IS NULL
+           AND (r.tenant_id IS NULL OR r.tenant_id = $2)
         ON CONFLICT DO NOTHING
         "#,
     )
     .bind(admin_user_id)
+    .bind(tenant_id)
     .execute(&mut *tx)
     .await
     .map_err(|e| {
@@ -1755,7 +1764,80 @@ pub async fn get_tenant_users(
         .into_response()
 }
 
-/// Invite member to tenant
+/// 邀请成员生成的一次性初始口令长度（含大写/小写/数字各一段，过
+/// `validate_password_strength`）。
+const INVITE_PASSWORD_LEN: usize = 16;
+/// 由邮箱派生用户名时的最大长度，与前端用户名输入框口径一致。
+const INVITE_USERNAME_MAX_LEN: usize = 32;
+
+/// 由邮箱本地部分派生候选用户名：小写、只保留字母数字与 `._-`，去首尾分隔符。
+fn derive_invite_username(email: &str) -> String {
+    // 邮箱 `+Tag` 只是收件别名（`zhang.san+tag@x` 与 `zhang.san@x` 同一个人），
+    // 派生用户名时取 `+` 之前的部分，避免拼出 `zhang.santag` 这种用户名。
+    let local = email
+        .split('@')
+        .next()
+        .unwrap_or("")
+        .split('+')
+        .next()
+        .unwrap_or("");
+    let mut out = String::with_capacity(INVITE_USERNAME_MAX_LEN);
+    for ch in local.chars() {
+        let lowered = ch.to_ascii_lowercase();
+        if lowered.is_ascii_alphanumeric() || lowered == '.' || lowered == '_' || lowered == '-' {
+            out.push(lowered);
+        }
+    }
+    let trimmed = out.trim_matches(|c: char| c == '.' || c == '_' || c == '-');
+    if trimmed.is_empty() {
+        return "user".to_string();
+    }
+    trimmed.chars().take(INVITE_USERNAME_MAX_LEN).collect()
+}
+
+/// 生成一次性初始口令：5 大写 + 5 小写 + 6 数字，再整体打乱，避免字符类位置可预测。
+fn generate_initial_password() -> String {
+    use rand::RngExt;
+
+    const UPPER: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ";
+    const LOWER: &[u8] = b"abcdefghijkmnopqrstuvwxyz";
+    const DIGIT: &[u8] = b"23456789";
+
+    let mut rng = rand::rng();
+    let mut chars: Vec<char> = Vec::with_capacity(INVITE_PASSWORD_LEN);
+    for _ in 0..5 {
+        let idx = rng.random_range(0..UPPER.len());
+        chars.push(char::from(*UPPER.get(idx).unwrap_or(&b'A')));
+    }
+    for _ in 0..5 {
+        let idx = rng.random_range(0..LOWER.len());
+        chars.push(char::from(*LOWER.get(idx).unwrap_or(&b'a')));
+    }
+    while chars.len() < INVITE_PASSWORD_LEN {
+        let idx = rng.random_range(0..DIGIT.len());
+        chars.push(char::from(*DIGIT.get(idx).unwrap_or(&b'2')));
+    }
+
+    let mut i = chars.len();
+    while i > 1 {
+        i -= 1;
+        let j = rng.random_range(0..=i);
+        chars.swap(i, j);
+    }
+    chars.into_iter().collect()
+}
+
+/// Invite member to tenant —— 建号 + 挂成员关系。
+///
+/// 2026-12-30 重写：旧实现只写 `core_tenant_users` 且 `user_id` 用 `Uuid::new_v4()` 顶替，
+/// 被邀请人永远没有 `iam.users` 账号，登录不了（BUG-QA26-004）。现在：
+///
+/// - 邮箱已有账号：直接挂成员关系（不重置口令，`initial_password` 返回空）；
+/// - 邮箱没有账号：按邮箱本地部分派生唯一用户名，生成一次性初始口令，
+///   `must_change_password = true`，响应里只回这一次；
+/// - 成员关系置 `active`，并把同租户同邮箱、指向不存在账号的僵尸 `invited` 行软删；
+/// - 角色绑定：所有成员绑 `employee` 基础角色；`owner` / `admin` 额外绑 `tenant_admin`，
+///   否则“邀请成管理员”实际没有任何管理权限。
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
@@ -1764,7 +1846,13 @@ pub async fn get_tenant_users(
     params(
         ("id" = String, Path, description = "租户 ID"),
     ),
-    responses((status = 200, description = "租户 invite POST"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "邮箱已有账号，已挂载成员关系"),
+        (status = 201, description = "已建号并挂载成员关系，返回一次性初始口令"),
+        (status = 400, description = "邮箱格式或角色非法"),
+        (status = 409, description = "用户名冲突且无法派生"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn invite_member(
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1772,22 +1860,23 @@ pub async fn invite_member(
     Path(tenant_id): Path<Uuid>,
     Json(req): Json<InviteMemberRequest>,
 ) -> axum::response::Response {
+    let email = req.email.trim().to_ascii_lowercase();
+    let role = req.role.trim().to_ascii_lowercase();
     tracing::info!(
         "[Tenant] Inviting member {} to tenant: {}",
-        req.email,
+        email,
         tenant_id
     );
 
-    let tenant_user = TenantUser {
-        id: Uuid::new_v4(),
-        tenant_id,
-        user_id: Uuid::new_v4(),
-        email: req.email.clone(),
-        role: req.role.clone(),
-        status: "invited".to_string(),
-        created_at: chrono::Utc::now(),
-        last_login: None,
-    };
+    if !crate::modules::iam::user::is_valid_email(&email) {
+        return core_err(axum::http::StatusCode::BAD_REQUEST, "邮箱格式不正确");
+    }
+    if !matches!(role.as_str(), "owner" | "admin" | "member" | "guest") {
+        return core_err(
+            axum::http::StatusCode::BAD_REQUEST,
+            "角色只能是 owner / admin / member / guest",
+        );
+    }
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -1797,13 +1886,16 @@ pub async fn invite_member(
             "数据库事务上下文缺失",
         );
     };
-    let mut scope = match state.db.scope_with(txn).await {
+    // 平台管理员给“别的租户”邀请成员，请求上下文的 GUC 是管理员自己的租户，
+    // 直接 scope_with 会命中 RLS 拒绝（42501）。与 create_tenant / seed_tenant_defaults
+    // 同口径：这条平台运营链路显式走 system 作用域。
+    let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            tracing::error!("Failed to invite member: {}", e);
+            tracing::error!("[Tenant] 创建邀请成员作用域失败: {}", e);
             return core_err(
                 axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                &format!("Failed to invite member: {}", e),
+                "创建邀请成员作用域失败",
             );
         }
     };
@@ -1829,21 +1921,298 @@ pub async fn invite_member(
         }
     }
 
-    let result = sqlx::query(
+    // 1. 邮箱是否已有账号（iam.users 全局表，账号与租户解耦）
+    let existing = match sqlx::query(
+        "SELECT id, username FROM iam.users \
+         WHERE deleted_at IS NULL AND lower(email) = $1 ORDER BY created_at LIMIT 1",
+    )
+    .bind(&email)
+    .fetch_optional(&mut scope)
+    .await
+    {
+        Ok(row) => row,
+        Err(e) => {
+            tracing::error!("[Tenant] 查询邀请邮箱对应账号失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("查询账号失败: {}", e),
+            );
+        }
+    };
+
+    let (user_id, username, initial_password, account_created) = match existing {
+        Some(row) => {
+            let id: Uuid = row.get("id");
+            let name: String = row.get("username");
+            (id, name, None, false)
+        }
+        None => {
+            let base = derive_invite_username(&email);
+            let mut candidate = base.clone();
+            let mut taken = true;
+            for attempt in 0..5 {
+                match sqlx::query_scalar::<_, bool>(
+                    "SELECT EXISTS(SELECT 1 FROM iam.users WHERE deleted_at IS NULL AND username = $1)",
+                )
+                .bind(&candidate)
+                .fetch_one(&mut scope)
+                .await
+                {
+                    Ok(exists) => taken = exists,
+                    Err(e) => {
+                        tracing::error!("[Tenant] 用户名占用检查失败: {}", e);
+                        return core_err(
+                            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                            &format!("用户名占用检查失败: {}", e),
+                        );
+                    }
+                }
+                if !taken {
+                    break;
+                }
+                let suffix = format!("{}", attempt + 2);
+                let keep = INVITE_USERNAME_MAX_LEN.saturating_sub(suffix.len());
+                candidate = format!("{}{}", base.chars().take(keep).collect::<String>(), suffix);
+            }
+            if taken {
+                return core_err(
+                    axum::http::StatusCode::CONFLICT,
+                    "该邮箱派生的用户名已被占用，请先在用户管理中手动建号",
+                );
+            }
+
+            let password = generate_initial_password();
+            if let Err(message) = validate_password_strength(&password) {
+                tracing::error!("[Tenant] 生成的初始口令不满足策略: {}", message);
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "生成初始口令失败",
+                );
+            }
+            let password_hash = match bcrypt::hash(&password, bcrypt::DEFAULT_COST) {
+                Ok(hash) => hash,
+                Err(e) => {
+                    tracing::error!("[Tenant] 初始口令哈希失败: {}", e);
+                    return core_err(
+                        axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                        "密码加密失败",
+                    );
+                }
+            };
+
+            let new_id: Uuid = match sqlx::query_scalar(
+                r#"
+                INSERT INTO iam.users
+                    (username, email, password_hash, full_name, status, is_superuser, must_change_password)
+                VALUES ($1, $2, $3, $4, 'active', FALSE, TRUE)
+                RETURNING id
+                "#,
+            )
+            .bind(&candidate)
+            .bind(&email)
+            .bind(&password_hash)
+            .bind(candidate.clone())
+            .fetch_one(&mut scope)
+            .await
+            {
+                Ok(id) => id,
+                Err(e) => {
+                    let conflict = e
+                        .as_database_error()
+                        .map(|db| db.code().unwrap_or_default() == "23505")
+                        .unwrap_or(false);
+                    if conflict {
+                        tracing::warn!("[Tenant] 邀请建号命中唯一约束: {}", e);
+                        return core_err(
+                            axum::http::StatusCode::CONFLICT,
+                            "用户名或邮箱已存在",
+                        );
+                    }
+                    tracing::error!("[Tenant] 邀请建号失败: {}", e);
+                    return core_err(
+                        axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                        &format!("创建账号失败: {}", e),
+                    );
+                }
+            };
+            (new_id, candidate, Some(password), true)
+        }
+    };
+
+    // 2. 成员关系落到“真正存在的账号”上。
+    //    表上有 UNIQUE (tenant_id, email) 与 UNIQUE (tenant_id, user_id)，且不带
+    //    deleted_at 谓词，所以软删的僵尸行仍然占着邮箱槽位，不能“删旧插新”，
+    //    必须就地复用那一行（把 user_id 换成真账号）。
+    let existing_rows: Vec<Uuid> = match sqlx::query_scalar(
         r#"
-        INSERT INTO public.core_tenant_users (id, tenant_id, user_id, email, role, status, created_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        SELECT id FROM public.core_tenant_users
+         WHERE tenant_id = $1 AND lower(email) = $2
+         ORDER BY created_at
         "#,
     )
-    .bind(tenant_user.id)
-    .bind(tenant_user.tenant_id)
-    .bind(tenant_user.user_id)
-    .bind(&tenant_user.email)
-    .bind(&tenant_user.role)
-    .bind(&tenant_user.status)
-    .bind(tenant_user.created_at)
+    .bind(tenant_id)
+    .bind(&email)
+    .fetch_all(&mut scope)
+    .await
+    {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!("[Tenant] 查询同邮箱成员行失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("查询成员关系失败: {}", e),
+            );
+        }
+    };
+
+    let keep = existing_rows.first().copied();
+    // 同邮箱的重复历史行（大小写或并发写入造成）只保留最早一条。
+    // 冲突行必须**物理删除**，不能软删：`core_tenant_users` 上的
+    // `UNIQUE (tenant_id, email)` / `UNIQUE (tenant_id, user_id)` 都是不带
+    // `deleted_at` 谓词的普通唯一约束，软删行仍占着槽位 —— 那样「清理过的成员
+    // 重新邀请」会永久 409。历史审计由 `record_audit_log` 承担，不靠成员行余温。
+    if existing_rows.len() > 1 {
+        let redundant: Vec<Uuid> = existing_rows.iter().skip(1).copied().collect();
+        if let Err(e) = sqlx::query(
+            "DELETE FROM public.core_tenant_users \
+             WHERE id = ANY($1)",
+        )
+        .bind(&redundant)
+        .execute(&mut scope)
+        .await
+        {
+            tracing::error!("[Tenant] 清理重复成员行失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("清理重复成员关系失败: {}", e),
+            );
+        }
+    }
+    // 同一个账号在同一租户的另一条邮箱行（改过邮箱后重新邀请）也要让位，
+    // 否则 UNIQUE (tenant_id, user_id) 会拦住下面的复用更新。
+    // 说明：与 #2580 同改 invite_member（那边在入口插配额校验），本分支重写整函数，
+    // 合并顺序由后合的一方把配额校验并回重写版，见 PR 描述。
+    // 同上：这里也只能物理删除，软删的话 `(tenant_id, user_id)` 槽位永远不释放，
+    // 「已是成员 → 全局改邮箱 → 用新邮箱重新邀请」会稳定 409（AI review 阻断 1）。
+    if let Some(keep_id) = keep {
+        if let Err(e) = sqlx::query(
+            "DELETE FROM public.core_tenant_users \
+             WHERE tenant_id = $1 AND user_id = $2 AND id <> $3",
+        )
+        .bind(tenant_id)
+        .bind(user_id)
+        .bind(keep_id)
+        .execute(&mut scope)
+        .await
+        {
+            tracing::error!("[Tenant] 清理同账号旧成员行失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("清理同账号旧成员关系失败: {}", e),
+            );
+        }
+    }
+
+    let membership = match keep {
+        Some(row_id) => {
+            sqlx::query(
+                r#"
+            UPDATE public.core_tenant_users
+               SET user_id = $2,
+                   role = $3,
+                   status = 'active',
+                   email = $4,
+                   deleted_at = NULL
+             WHERE id = $1
+            RETURNING id, created_at
+            "#,
+            )
+            .bind(row_id)
+            .bind(user_id)
+            .bind(&role)
+            .bind(&email)
+            .fetch_one(&mut scope)
+            .await
+        }
+        None => {
+            sqlx::query(
+                r#"
+            INSERT INTO public.core_tenant_users
+                (id, tenant_id, user_id, email, role, status, created_at)
+            VALUES ($1, $2, $3, $4, $5, 'active', NOW())
+            RETURNING id, created_at
+            "#,
+            )
+            .bind(Uuid::new_v4())
+            .bind(tenant_id)
+            .bind(user_id)
+            .bind(&email)
+            .bind(&role)
+            .fetch_one(&mut scope)
+            .await
+        }
+    };
+
+    let membership = match membership {
+        Ok(row) => {
+            let id: Uuid = row.get("id");
+            let created_at: chrono::DateTime<chrono::Utc> = row.get("created_at");
+            (id, created_at)
+        }
+        Err(e) => {
+            let conflict = e
+                .as_database_error()
+                .map(|db| db.code().unwrap_or_default() == "23505")
+                .unwrap_or(false);
+            if conflict {
+                tracing::warn!("[Tenant] 邀请成员命中唯一约束: {}", e);
+                return core_err(
+                    axum::http::StatusCode::CONFLICT,
+                    "该邮箱或账号在本租户已有冲突的成员记录，请先在租户成员列表中清理",
+                );
+            }
+            tracing::error!("[Tenant] 写入成员关系失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("写入成员关系失败: {}", e),
+            );
+        }
+    };
+
+    // 4. 绑基础角色：employee 全员；owner/admin 额外给 tenant_admin
+    //
+    // 角色行必须限定在本租户（或全局行）内：`core_user_roles` 没有 tenant_id 列，
+    // 绑上去就对该账号所有租户生效，所以不能在别的租户名下取同名的 tenant_admin 行，
+    // 否则就成一上线即打开的跨租户提权面。租户级角色语义（给 core_user_roles 加
+    // tenant_id）单独立项，立项前这条限定是硬要求。
+    let roles: Vec<String> = if matches!(role.as_str(), "owner" | "admin") {
+        vec!["employee".to_string(), "tenant_admin".to_string()]
+    } else {
+        vec!["employee".to_string()]
+    };
+    if let Err(e) = sqlx::query(
+        r#"
+        INSERT INTO public.core_user_roles (user_id, role_id, created_at)
+        SELECT $1, r.id, NOW()
+          FROM public.core_roles r
+         WHERE r.name = ANY($2)
+           AND r.deleted_at IS NULL
+           AND (r.tenant_id IS NULL OR r.tenant_id = $3)
+        ON CONFLICT (user_id, role_id) DO NOTHING
+        "#,
+    )
+    .bind(user_id)
+    .bind(&roles)
+    .bind(tenant_id)
     .execute(&mut scope)
-    .await;
+    .await
+    {
+        tracing::error!("[Tenant] 绑定邀请成员角色失败: {}", e);
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            &format!("绑定基础角色失败: {}", e),
+        );
+    }
 
     if let Err(e) = scope.commit().await {
         tracing::error!("提交邀请成员事务失败: {}", e);
@@ -1853,20 +2222,42 @@ pub async fn invite_member(
         );
     }
 
-    match result {
-        Ok(_) => (
-            axum::http::StatusCode::OK,
-            Json(CoreResponse::success(tenant_user, "Member invited")),
-        )
-            .into_response(),
-        Err(e) => {
-            tracing::error!("Failed to invite member: {}", e);
-            core_err(
-                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                &format!("Failed to invite member: {}", e),
-            )
-        }
-    }
+    tracing::info!(
+        "[Tenant] 邀请完成 tenant={} user={} username={} created={}",
+        tenant_id,
+        user_id,
+        username,
+        account_created
+    );
+
+    let status = if account_created {
+        axum::http::StatusCode::CREATED
+    } else {
+        axum::http::StatusCode::OK
+    };
+    (
+        status,
+        Json(serde_json::json!({
+            "success": true,
+            "message": if account_created { "已创建账号并加入租户" } else { "邮箱已有账号，已加入租户" },
+            "data": {
+                "id": membership.0.to_string(),
+                "tenant_id": tenant_id.to_string(),
+                "user_id": user_id.to_string(),
+                "username": username,
+                "email": email,
+                "role": role,
+                "status": "active",
+                "created_at": membership.1,
+                "account_created": account_created,
+                "must_change_password": account_created,
+                // 一次性初始口令：仅本次响应返回，前端必须当场展示给邀请人
+                "initial_password": initial_password,
+            },
+            "code": status.as_u16(),
+        })),
+    )
+        .into_response()
 }
 
 /// Remove member from tenant
@@ -6060,5 +6451,37 @@ mod p1_company_tests {
         .await
         .unwrap();
         assert_eq!(after, 1);
+    }
+}
+
+#[cfg(test)]
+mod invite_helper_tests {
+    use super::{derive_invite_username, generate_initial_password};
+    use crate::modules::iam::auth::validate_password_strength;
+
+    #[test]
+    fn derive_username_lowercases_and_drops_unsafe_chars() {
+        // `+Tag` 是收件别名，派生用户名时取 `+` 之前的部分。
+        assert_eq!(
+            derive_invite_username("Zhang.San+Tag@Example.com"),
+            "zhang.san"
+        );
+        assert_eq!(derive_invite_username("lisi@corp.cn"), "lisi");
+    }
+
+    #[test]
+    fn derive_username_falls_back_and_truncates() {
+        assert_eq!(derive_invite_username("---@x.com"), "user");
+        let long = format!("{}@x.com", "a".repeat(50));
+        assert_eq!(derive_invite_username(&long).chars().count(), 32);
+    }
+
+    #[test]
+    fn generated_password_matches_policy() {
+        for _ in 0..20 {
+            let pwd = generate_initial_password();
+            assert_eq!(pwd.chars().count(), 16);
+            assert!(validate_password_strength(&pwd).is_ok(), "weak: {pwd}");
+        }
     }
 }

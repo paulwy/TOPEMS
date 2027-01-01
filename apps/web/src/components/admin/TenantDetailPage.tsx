@@ -55,7 +55,9 @@ import type {
   TenantStats,
   TenantRole,
   TenantInvoice,
+  InviteMemberResult,
 } from '@/api/tenant/types';
+import InviteCredentialDialog from './InviteCredentialDialog';
 import { ADMIN_PATHS } from '@/module-configs/admin/config';
 
 import { QUERY_KEYS, queryClient } from '@/lib/reactQuery';
@@ -80,6 +82,8 @@ const TenantDetailPage: React.FC = () => {
 
   const [showInviteDialog, setShowInviteDialog] = useState(false);
   const [inviteForm, setInviteForm] = useState({ email: '', role: 'member' as TenantRole });
+  // 邀请成功后的一次性凭据（初始口令只返回一次，必须在弹窗里当场展示）
+  const [inviteCredential, setInviteCredential] = useState<InviteMemberResult | null>(null);
   const {
     confirmOpen: confirmDialogOpen,
     confirmConfig,
@@ -173,7 +177,7 @@ const TenantDetailPage: React.FC = () => {
   const inviteMemberMutation = useMutation({
     mutationFn: (params: { tenantId: string; data: { email: string; role: TenantRole } }) =>
       tenantApi.inviteMember(params.tenantId, params.data),
-    onSuccess: () => {
+    onSuccess: (res: { data?: InviteMemberResult }) => {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.AD_HOC.ADMIN_TENANT_BASE,
         exact: false,
@@ -182,6 +186,8 @@ const TenantDetailPage: React.FC = () => {
       invalidateUsers();
       setShowInviteDialog(false);
       setInviteForm({ email: '', role: 'member' });
+      // 后端会返回账号与一次性初始口令；没有 data 时保持静默，不误报成功提示
+      if (res?.data) setInviteCredential(res.data);
     },
     onError: (error: unknown) => {
       logger.error('Failed to invite member:', error);
@@ -775,6 +781,12 @@ const TenantDetailPage: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <InviteCredentialDialog
+        open={!!inviteCredential}
+        result={inviteCredential}
+        onClose={() => setInviteCredential(null)}
+      />
 
       {confirmConfig && (
         <ConfirmDialog
