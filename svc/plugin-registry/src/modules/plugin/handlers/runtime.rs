@@ -85,6 +85,7 @@ fn core_err(status: axum::http::StatusCode, message: &str) -> axum::response::Re
 
 #[utoipa::path(
     post,
+    request_body = RegisterPluginRequest,
     security(("BearerAuth" = ["plugin-registry:plugin:write"])),
     path = "/api/plugin/runtime/{code}/register",
     params(
@@ -240,6 +241,7 @@ pub async fn register_plugin(
 /// 更新插件运行时状态（心跳）
 #[utoipa::path(
     post,
+    request_body = PluginHeartbeatRequest,
     security(("BearerAuth" = ["plugin-registry:plugin:write"])),
     path = "/api/plugin/runtime/{code}/status",
     params(

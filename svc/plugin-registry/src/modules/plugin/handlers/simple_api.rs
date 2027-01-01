@@ -304,6 +304,7 @@ pub async fn install_plugin_simple(
 /// Simplified: Uninstall plugin with three-tier strategy (uses X-Tenant-ID header)
 #[utoipa::path(
     post,
+    request_body = UninstallRequest,
     security(("BearerAuth" = ["plugin-registry:plugin:write"])),
     path = "/api/plugin/plugins/{plugin_code}/uninstall",
     params(
