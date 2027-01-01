@@ -59,9 +59,11 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
             items: [
               {
                 id: 'pc-1',
-                change_type: 'role_assignment',
-                operator_name: '张工',
-                status: 'success',
+                source: 'permission_audit_logs',
+                action: 'role_assignment',
+                username: '张工',
+                details: { old_value: 'viewer', new_value: 'admin' },
+                ip_address: '10.0.0.9',
                 created_at: '2026-10-25T00:00:00Z',
               },
             ],
@@ -78,14 +80,14 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
             items: [
               {
                 id: 'al-1',
-                access_time: '2026-10-25T00:00:00Z',
-                access_type: 'login',
-                user_name: '李工',
-                resource_path: '/api/orders',
+                source: 'audit_logs',
+                action: 'order.update',
+                username: '李工',
+                entity_type: 'order',
+                entity_id: '8f14e45f-ceea-467f-a8e0-1d0b2d6d7c11',
                 ip_address: '10.0.0.1',
-                device_type: 'Web',
-                status: 'success',
-                response_time: 32,
+                success: true,
+                created_at: '2026-10-25T00:00:00Z',
               },
             ],
             total: 1,
@@ -155,16 +157,27 @@ describe('PermissionAuditPage（4 useQuery + tabs + 2 ListPageTemplate + stats�
     expect(props.searchable).toBe(true);
   });
 
-  it('权限变更列渲染（change_type/status 返回 Chip 元素）', () => {
+  it('权限变更列按后端真实字段渲染（action/operator/old_value/new_value）', () => {
     render(<PermissionAuditPage />);
     const props = mockListPage.mock.calls.at(-1)[0];
 
-    const typeCol = props.columns.find((c: { id: string }) => c.id === 'change_type');
-    expect(typeCol.render({ change_type: 'role_assignment' })).not.toBeNull();
-    const statusCol = props.columns.find((c: { id: string }) => c.id === 'status');
-    expect(statusCol.render({ status: 'success' })).not.toBeNull();
+    const row = {
+      id: 'pc-1',
+      action: 'role_assignment',
+      username: '张工',
+      details: { old_value: 'viewer', new_value: 'admin' },
+      ip_address: '10.0.0.9',
+      created_at: '2026-10-25T00:00:00Z',
+    };
+
+    const actionCol = props.columns.find((c: { id: string }) => c.id === 'action');
+    expect(actionCol.render(row)).not.toBeNull();
+    const oldCol = props.columns.find((c: { id: string }) => c.id === 'old_value');
+    expect(oldCol.render(row).props.children).toBe('viewer');
+    const newCol = props.columns.find((c: { id: string }) => c.id === 'new_value');
+    expect(newCol.render(row).props.children).toBe('admin');
     const operatorCol = props.columns.find((c: { id: string }) => c.id === 'operator');
-    expect(operatorCol.render({ operator_name: '张工' })).not.toBeNull();
+    expect(operatorCol.render(row)).not.toBeNull();
   });
 
   it('headerContent 渲染 tabs + stats 卡（点击可切换 accessControl）', () => {
@@ -178,8 +191,10 @@ describe('PermissionAuditPage（4 useQuery + tabs + 2 ListPageTemplate + stats�
     // 点击 access tab → 页面 activeTab 切换 → 第二 ListPageTemplate（key=accessControl）
     fireEvent.click(getByText('admin.permission_audit_page.access_control_tab'));
     const accessProps = mockListPage.mock.calls.at(-1)[0];
-    const rtCol = accessProps.columns.find((c: { id: string }) => c.id === 'response_time');
-    expect(rtCol.render({ response_time: 32 }).props.children).toBe('32ms');
+    const resourceCol = accessProps.columns.find((c: { id: string }) => c.id === 'entity_type');
+    expect(resourceCol.render({ entity_type: 'order' }).props.children).toBe('order');
+    const successCol = accessProps.columns.find((c: { id: string }) => c.id === 'success');
+    expect(successCol.render({ success: false })).not.toBeNull();
   });
 
   it('访问统计兼容 audit_logs 实际字段，缺失指标显示占位符而不是空 h4', () => {
@@ -219,7 +234,7 @@ describe('PermissionAuditPage（4 useQuery + tabs + 2 ListPageTemplate + stats�
     const props = mockListPage.mock.calls.at(-1)[0];
 
     await props.actions[1].onClick();
-    expect(permissionAuditApi.exportPermissionChanges).toHaveBeenCalledWith({ format: 'excel' });
+    expect(permissionAuditApi.exportPermissionChanges).toHaveBeenCalledWith({ format: 'csv' });
     expect(storeMock.addNotification).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'success' })
     );

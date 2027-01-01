@@ -36,6 +36,7 @@ use utoipa::OpenApi;
         crate::modules::employee::create_employee,
         crate::modules::employee::get_employee,
         crate::modules::employee::get_employee_stats,
+        crate::modules::employee::get_employee_grade_options,
         crate::modules::employee::update_employee,
         crate::modules::employee::delete_employee,
         crate::modules::department::list_departments,

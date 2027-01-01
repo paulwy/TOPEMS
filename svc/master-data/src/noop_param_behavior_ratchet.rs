@@ -25,9 +25,19 @@ fn wms_optimize_strategy_is_validated_and_recorded() {
         WMS_SLOTTING.contains("不支持的优化策略"),
         "wms 库位优化缺少 strategy 白名单校验"
     );
+    // [2027-01-01] main 已把白名单抽成唯一口径常量 OPTIMIZE_STRATEGIES
+    // （内联 match 的 `"frequency" | "abc" | "affinity"` 形态在 main 上已不存在，
+    // 旧断言因此恒失败，连带全仓 Rust Tests 报红）。棘轮改钉常量本身：
+    // 仍是「恰好三项 + 唯一口径」，且校验必须走该常量，不许绕开另写一份。
     assert!(
-        WMS_SLOTTING.contains(r#""frequency" | "abc" | "affinity""#),
+        WMS_SLOTTING.contains(
+            r#"const OPTIMIZE_STRATEGIES: [&str; 3] = ["frequency", "abc", "affinity"];"#
+        ),
         "wms 库位优化的策略白名单被改动或删除"
+    );
+    assert!(
+        WMS_SLOTTING.contains("OPTIMIZE_STRATEGIES.contains(&strategy.as_str())"),
+        "wms 库位优化的策略校验未走唯一白名单常量"
     );
     // 策略必须落进建议的 reason（rule_type:strategy），并有对应绑定占位
     assert!(

@@ -261,6 +261,41 @@ git clone -q --depth=1 --no-checkout git://127.0.0.1/TOPEMS.git /tmp/probe
 处置：把 Conflict 处置并入 `runner-health.sh` 的 `conflict_heal()`（10min 启动窗口 + 3min 冲突阈值 + `MAX_HEAL_PER_RUN=1` 限速 + 支持 `--dry-run`），
 随后停用并删除各机 `runner-guard.{service,timer}` 与脚本。能力不丢、自愈层数不增、台账里少一条从未入库的链路。
 
+## systemctl 审计包装层（systemctl-audit.sh）
+
+2026-12-18 WS04 有一次对九个 runner 单元的滚动重启，把在跑的 job 打成 143/Canceled，事后查不到调用者
+（WSL 内无 ssh、auditd 未装、journal 不记调用者、system bus 策略禁止 eavesdrop）。此后宿主上的
+`/usr/bin/systemctl` 被换成了审计壳：
+
+| 路径 | 是什么 |
+|---|---|
+| `/usr/bin/systemctl` | 壳（`ops/runner/systemctl-audit.sh` v2）：改状态动词先落 `/var/log/runner-restart-audit.log` 再 exec 真身；runner 单元的 restart 类动词硬拦，唯一入口是 `runner-safe-restart.sh` |
+| `/usr/bin/systemctl.real` | 真身（发行版原版二进制） |
+| `/usr/local/bin/systemctl-audit-install.sh` | 安装/自愈：apt 升级把真身换回来后跑一次即恢复（旧真身先备份成 `.bak-<时间戳>`） |
+
+三者在 `systemd-manifest.tsv` 里都有登记，所以壳被 apt 覆盖时 `systemd-drift.sh` 会先红。
+
+### 写 `systemctl` 的规矩：运维脚本一律用绝对路径
+
+`ops/runner/sudoers-tykj-runner:23` 的白名单是**按路径字符串**匹配的：
+
+```
+Cmnd_Alias TOPEMS_SVC = /usr/bin/systemctl, /bin/systemctl
+```
+
+而 `sudo` 不继承 tykj 的 PATH，走的是 `Defaults secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:…"`。
+两条叠加的结果：裸写 `sudo -n systemctl` 能不能过，取决于**执行那一刻 PATH / secure_path 里第一个命中的
+是不是那两条白名单路径**。`/usr/local/bin/systemctl` 一旦出现（别处装过同名壳、或将来有人把壳挪过去），
+`sudo -n` 立刻掉进「需要密码」分支；而脚本普遍是 `sudo -n … 2>/dev/null || true` 的写法——
+表现就是**什么都没发生，日志里也没有红**。
+
+2027-01-01 实测 WS03/04/07/08/09：五台都没有 `/usr/local/bin/systemctl`，裸写
+`sudo -n systemctl is-active docker` 与绝对路径均为 rc=0。所以这不是现网故障，是「换一台机器就静默失效」的
+隐患；规矩按最坏情况写死：新脚本一律 `/usr/bin/systemctl`。
+
+尚未改的裸调用点：`lane-reconcile.sh:166/173/174`、`webhook-rollout.sh:33`。改它们要连带重算清单 sha 并在
+WS04/WS09 重分发，单独一次变更做。
+
 ## 漂移比对（systemd-drift.sh）
 
 `systemd-manifest.tsv` 是 8 台宿主 systemd unit / drop-in 的 sha256 基线，每行
@@ -312,6 +347,11 @@ systemd-drift.sh --host WS03      # 单台
 **基线更新纪律**：改 unit/drop-in 时，先改仓库文件 → `install` 到宿主 → 重算该文件 sha256 写回
 `systemd-manifest.tsv`。三步漏任一步，drift 就会报出来——这是有意的：**基线只能由仓库改动驱动**，
 不允许「照着机器现状回填」。
+
+仓库侧由 pre-commit 门禁 `systemd-manifest`（`scripts/ci/check-systemd-manifest.py`）守同一件事：
+清单第 3 列 sha256 必须等于第 4 列指向的仓库文件，`ops/runner` 下的 unit / drop-in 必须登记
+（确实不该登记的写进脚本的 `NOT_REGISTERED_OK` 并给理由）。漏回填 sha、加了 unit 不登记，提交时就红，
+不用等宿主上的 drift。
 
 ### 基线要覆盖「systemd 实际启动了什么」（2026-12-26）
 
