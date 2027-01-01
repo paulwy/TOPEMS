@@ -2,7 +2,7 @@
   "_comment": "既存破坏性语句基线（仅报告不阻断）。仅记录已存在违规的文件 sha256 + 命中数；新增/修改文件自动进入阻断档；待应用版本（manifest pending_forward_patches / to_apply）禁止进入基线。重生成：node scripts/ci/check-destructive-sql.mjs --write-baseline",
   "guardWindowLines": 60,
   "markerWindowLines": 12,
-  "generatedAt": "2026-12-08T02:44:53.605Z",
+  "generatedAt": "2027-01-01T00:51:41.576Z",
   "files": {
     "database/migrations/20260808000001_v68_1_3_add_deleted_at.sql": {
       "sha256": "bbba0973fe4d23afdf168526469274ae7d99cdd67578c2a559265b7263a98108",
@@ -912,6 +912,13 @@
         "drop_table_no_schema": 1
       }
     },
+    "database/migrations/20261109140000_p4_internal_transaction_ledger.sql": {
+      "sha256": "53c130a46568ab5b63e3267b845e63f559f3ebfe1fbb7b1a5b470f6c03462d09",
+      "hits": 1,
+      "kinds": {
+        "update_set_bad_marker": 1
+      }
+    },
     "database/migrations/20261202000005_normalize_master_plugin_codes.sql": {
       "sha256": "5b9a84fd37e8beecc1d060a52954607bcad9b175c88bd6a4585e3b0165d0aa6d",
       "hits": 8,
@@ -925,6 +932,20 @@
       "hits": 1,
       "kinds": {
         "update_set_no_marker": 1
+      }
+    },
+    "database/migrations/20261202120000_supplier_category_normalize_direct_material.sql": {
+      "sha256": "d5ed37e2585fdd46c365daec9d92afe6b8445a271c83de22d8a064ad2a274865",
+      "hits": 1,
+      "kinds": {
+        "update_set_bad_marker": 1
+      }
+    },
+    "database/migrations/20261206080000_scm_po_health_supplier_review_validity.sql": {
+      "sha256": "d0dcd5b44af4a41108119c7f8f28bfdd90ada562c397f022c42dbb43c88dc337",
+      "hits": 1,
+      "kinds": {
+        "update_set_bad_marker": 1
       }
     },
     "database/migrations/20261207120000_finance_loan_menu_icon.sql": {
@@ -953,6 +974,20 @@
       "hits": 2,
       "kinds": {
         "update_set_no_marker": 2
+      }
+    },
+    "database/migrations/20261210160000_tenant_admin_default_codes_backfill.sql": {
+      "sha256": "8af16e5df950c74901892ed0c27ab97ea5b118588cfa7377c2c2b4759989ec68",
+      "hits": 1,
+      "kinds": {
+        "delete_from_bad_marker": 1
+      }
+    },
+    "database/migrations/20261218200700_drop_dead_plugin_registry_codes.sql": {
+      "sha256": "993b33e37fb472e2be5c281ea60a09d4169ee7218944af350d813d97beb1ab92",
+      "hits": 2,
+      "kinds": {
+        "delete_from_bad_marker": 2
       }
     }
   }
