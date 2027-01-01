@@ -1399,7 +1399,7 @@ pub async fn create_maintenance(
     .bind(&equipment_code)
     .bind(&equipment_name)
     .bind(&maintenance_type)
-    .bind(&description)
+    .bind(description)
     .bind(&maintainer)
     .bind(start_time)
     .bind(end_time)
