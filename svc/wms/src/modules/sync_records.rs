@@ -67,7 +67,7 @@ pub struct ListSyncParams {
     pub page_size: Option<i64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateSyncRequest {
     pub sync_type: String,
     pub sync_direction: Option<String>,
@@ -122,13 +122,10 @@ fn require_tenant_write<T>(claims: &Claims) -> Result<Uuid, ApiResponse<T>> {
     }
 }
 
-fn rand_no() -> u32 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.subsec_nanos())
-        .unwrap_or(0);
-    nanos % 10000
+fn rand_no() -> String {
+    // 原来取 SystemTime 的 subsec_nanos() % 10000，同一纳秒窗口内并发触发会拿到相同后缀，
+    // sync_no 没有唯一约束，结果就是列表里出现重复编号；改用 UUID 前 6 位十六进制。
+    Uuid::new_v4().simple().to_string()[..6].to_string()
 }
 
 pub fn create_routes<S>() -> Router<S>
@@ -175,9 +172,31 @@ pub async fn list_sync_records(
     }
     let tenant_bind = tenant_bind_value(&claims);
     let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
+    // page_size 原来只 .min(100)：0 退化成 LIMIT 0，负数被 PG 拒绝成 500。
+    let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
-    let status_filter = match params.status.as_deref() {
+    // 空串等价于不筛选，否则前端清空输入框会变成「查 source_system = ''」恒空列表。
+    let source_system = params
+        .source_system
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let target_system = params
+        .target_system
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let sync_type = params
+        .sync_type
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let status_filter = match params
+        .status
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         Some(raw) => match SyncRecordStatus::from_db_str(raw) {
             Some(s) => Some(s.as_db_str().to_string()),
             None => return ApiResponse::bad_request("无效的同步状态过滤值"),
@@ -201,10 +220,10 @@ pub async fn list_sync_records(
         LIMIT $5 OFFSET $6
         "#
     ))
-    .bind(&params.source_system)
-    .bind(&params.target_system)
-    .bind(&params.sync_type)
-    .bind(&status_filter)
+    .bind(source_system)
+    .bind(target_system)
+    .bind(sync_type)
+    .bind(status_filter.as_deref())
     .bind(page_size)
     .bind(offset)
     .bind(tenant_bind)
@@ -224,10 +243,10 @@ pub async fn list_sync_records(
                   AND ($5::uuid = '00000000-0000-0000-0000-000000000000' OR tenant_id = $5::uuid)
                 "#
             ))
-            .bind(&params.source_system)
-            .bind(&params.target_system)
-            .bind(&params.sync_type)
-            .bind(&status_filter)
+            .bind(source_system)
+            .bind(target_system)
+            .bind(sync_type)
+            .bind(status_filter.as_deref())
             .bind(tenant_bind)
             .fetch_one(&mut **txn)
             .await
@@ -305,13 +324,28 @@ pub async fn get_sync_record(
     }
 }
 
-/// POST /sync-records —— 创建同步记录（模拟完成）
+/// POST /sync-records —— 创建同步记录并触发一次 WMS→SCM 同步
+///
+/// WMS→SCM 推送链路尚未接线：这里只落一条「触发尝试」记录（status=failed + error_message），
+/// 并返回 503。原实现先写 running、随即改成 success 且计数全 0，等于把「什么都没做」记成
+/// 「同步成功」，与同文件 `trigger_sync` 已修正的口径保持一致。
+#[utoipa::path(
+    security(("BearerAuth" = ["wms:write"])),
+    post,
+    path = "/api/wms/sync-records",
+    tag = "wms",
+    request_body = CreateSyncRequest,
+    responses(
+        (status = 200, description = "OK"),
+        (status = 503, description = "WMS→SCM 同步链路未接线")
+    )
+)]
 pub async fn create_sync_record(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CreateSyncRequest>,
-) -> ApiResponse<SyncRecord> {
+) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -324,80 +358,57 @@ pub async fn create_sync_record(
         Ok(t) => t,
         Err(resp) => return resp,
     };
-    let sync_no = format!("SYNC-{}-{:04}", Utc::now().format("%Y%m%d"), rand_no());
+    let sync_type = req.sync_type.trim().to_string();
+    if sync_type.is_empty() {
+        return ApiResponse::bad_request("sync_type 不能为空");
+    }
+    let sync_no = format!("SYNC-{}-{}", Utc::now().format("%Y%m%d"), rand_no());
     let started = Utc::now();
+    const NOT_WIRED: &str = "WMS→SCM 同步未接线：仅记录触发尝试，未推送任何数据";
 
-    let result = sqlx::query_as::<_, SyncRecord>(only_own_schema_query!(
+    let inserted = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
         INSERT INTO wms.sync_records
             (sync_no, source_system, target_system, sync_type, sync_direction, status,
-             started_at, tenant_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-        RETURNING id, sync_no, source_system, target_system, sync_type, sync_direction,
-                  status, total_count, success_count, failed_count, skipped_count,
-                  started_at, completed_at, duration_seconds, error_message, created_at
+             started_at, completed_at, total_count, success_count, failed_count,
+             skipped_count, duration_seconds, error_message, tenant_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), 0, 0, 0, 0, 0, $8, $9)
+        RETURNING id
         "#
     ))
-    .bind(sync_no)
+    .bind(&sync_no)
     .bind(req.source_system.unwrap_or_else(|| "wms".to_string()))
     .bind(req.target_system.unwrap_or_else(|| "scm".to_string()))
-    .bind(&req.sync_type)
+    .bind(&sync_type)
     .bind(req.sync_direction.unwrap_or_else(|| "push".to_string()))
-    .bind(SyncRecordStatus::Running.as_db_str())
+    .bind(SyncRecordStatus::Failed.as_db_str())
     .bind(started)
+    .bind(NOT_WIRED)
     .bind(tenant_id)
     .fetch_one(&mut **txn)
     .await;
 
-    match result {
-        Ok(record) => {
-            let rid = record.id;
-            let status_updated = sqlx::query(only_own_schema_query!(
-                "wms",
-                r#"
-                UPDATE wms.sync_records
-                SET status = $3, total_count = 0, success_count = 0,
-                    failed_count = 0, skipped_count = 0, completed_at = NOW(),
-                    duration_seconds = 0, updated_at = NOW()
-                WHERE id = $1 AND ($2 = '00000000-0000-0000-0000-000000000000' OR tenant_id = $2::uuid)
-                "#
-            ))
-            .bind(rid)
-            .bind(tenant_id)
-            .bind(SyncRecordStatus::Success.as_db_str())
-            .execute(&mut **txn)
-            .await;
-            match status_updated {
-                Ok(r) if r.rows_affected() == 1 => {}
-                Ok(_) => {
-                    tracing::error!("更新同步记录状态 0 行: id={}", rid);
-                    return ApiResponse::from(TopemsError::Internal(
-                        "同步任务提交失败：状态更新未命中".to_string(),
-                    ));
-                }
-                Err(e) => {
-                    tracing::error!("更新同步记录状态失败: {}", e);
-                    return ApiResponse::from(TopemsError::Internal(
-                        "同步任务提交失败".to_string(),
-                    ));
-                }
-            }
-            if let Some(t) = guard.take() {
-                if let Err(e) = t.commit().await {
-                    tracing::error!("事务提交失败: {}", e);
-                    return ApiResponse::from(TopemsError::Internal(
-                        "同步任务提交失败".to_string(),
-                    ));
-                }
-            }
-            ApiResponse::success(record, "同步任务已创建")
-        }
+    let sync_id: Uuid = match inserted {
+        Ok(row) => row.get("id"),
         Err(e) => {
             tracing::error!("创建同步记录失败: {}", e);
-            ApiResponse::from(TopemsError::Internal("创建同步记录失败".to_string()))
+            return ApiResponse::from(TopemsError::Internal("创建同步记录失败".to_string()));
+        }
+    };
+
+    if let Some(t) = guard.take() {
+        if let Err(e) = t.commit().await {
+            tracing::error!("事务提交失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("同步任务提交失败".to_string()));
         }
     }
+    tracing::warn!(
+        "拒绝伪造 SCM 同步完成 - create_sync_record sync_id={sync_id} sync_type={sync_type}"
+    );
+    ApiResponse::from(TopemsError::ServiceUnavailable(format!(
+        "{NOT_WIRED}（sync_type: {sync_type}, sync_id: {sync_id}）"
+    )))
 }
 
 /// GET /sync-records/{id}/items —— 同步明细（分页）
@@ -425,8 +436,22 @@ pub async fn list_sync_items(
     }
     let tenant_bind = tenant_bind_value(&claims);
     let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
+    let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
+    // 前端 `listItems(id, { status })` 会传状态筛选，原来 handler 收下 ListSyncParams 却完全忽略，
+    // 想筛「只看失败明细」时被静默丢弃、返回全量。
+    let status_filter = match params
+        .status
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(raw) => match SyncRecordStatus::from_db_str(raw) {
+            Some(s) => Some(s.as_db_str().to_string()),
+            None => return ApiResponse::bad_request("无效的同步明细状态过滤值"),
+        },
+        None => None,
+    };
 
     let items = sqlx::query_as::<_, SyncRecordItem>(only_own_schema_query!(
         "wms",
@@ -436,6 +461,7 @@ pub async fn list_sync_items(
         FROM wms.sync_record_details
         WHERE sync_record_id = $1
           AND ($4::uuid = '00000000-0000-0000-0000-000000000000' OR tenant_id = $4::uuid)
+          AND ($5::text IS NULL OR status = $5)
         ORDER BY created_at DESC
         LIMIT $2 OFFSET $3
         "#
@@ -444,6 +470,7 @@ pub async fn list_sync_items(
     .bind(page_size)
     .bind(offset)
     .bind(tenant_bind)
+    .bind(status_filter.as_deref())
     .fetch_all(&mut **txn)
     .await;
 
@@ -451,10 +478,11 @@ pub async fn list_sync_items(
         Ok(items) => {
             let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                 "wms",
-                "SELECT COUNT(*) FROM wms.sync_record_details WHERE sync_record_id = $1 AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR tenant_id = $2::uuid)"
+                "SELECT COUNT(*) FROM wms.sync_record_details WHERE sync_record_id = $1 AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR tenant_id = $2::uuid) AND ($3::text IS NULL OR status = $3)"
             ))
             .bind(sync_id)
             .bind(tenant_bind)
+            .bind(status_filter.as_deref())
             .fetch_one(&mut **txn)
             .await
             {
@@ -483,12 +511,19 @@ pub async fn list_sync_items(
 }
 
 /// POST /sync-records/{id}/retry —— 重试同步记录
+///
+/// 重试链路（WMS→SCM 推送）尚未接线。原实现直接把记录改成 success、清空 error_message、
+/// duration 置 0 并回「重试完成」：失败记录点一次重试就从统计里消失，属于把失败洗成成功。
+/// 现在只推进 updated_at 记录一次重试尝试（状态、计数、原始 error_message 全部保留），并以 503 显形。
 #[utoipa::path(
     security(("BearerAuth" = ["wms:write"])),
     post,
     path = "/api/wms/sync-records/{id}/retry",
     tag = "wms",
-    responses((status = 200, description = "OK"))
+    responses(
+        (status = 200, description = "OK"),
+        (status = 503, description = "WMS→SCM 重试链路未接线")
+    )
 )]
 pub async fn retry_sync_record(
     State(state): State<ApiState>,
@@ -508,63 +543,83 @@ pub async fn retry_sync_record(
         Ok(t) => t,
         Err(resp) => return resp,
     };
-    let now = Utc::now();
 
-    let updated = sqlx::query(only_own_schema_query!(
+    let current: Option<String> = sqlx::query_scalar(only_own_schema_query!(
         "wms",
         r#"
-        UPDATE wms.sync_records
-        SET status = $4, started_at = $2, completed_at = NOW(),
-            duration_seconds = 0, error_message = NULL, updated_at = NOW()
+        SELECT status FROM wms.sync_records
         WHERE id = $1
-          AND ($3::uuid = '00000000-0000-0000-0000-000000000000' OR tenant_id = $3::uuid)
-        RETURNING id
+          AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR tenant_id = $2::uuid)
         "#
     ))
     .bind(id)
-    .bind(now)
     .bind(tenant_bind)
-    .bind(SyncRecordStatus::Success.as_db_str())
     .fetch_optional(&mut **txn)
+    .await
+    .unwrap_or_else(|e| {
+        tracing::error!("查询同步记录状态失败: {}", e);
+        None
+    });
+
+    let Some(current) = current else {
+        return ApiResponse::from(TopemsError::ResourceNotFound("同步记录不存在".to_string()));
+    };
+    if SyncRecordStatus::success_values().contains(&current.as_str()) {
+        return ApiResponse::bad_request("该同步记录已是成功状态，无需重试");
+    }
+
+    const NOT_WIRED: &str = "WMS→SCM 重试链路未接线：本次仅记录重试尝试，未推送任何数据";
+    // 只推进 updated_at，绝不覆盖 error_message：原失败原因（如「SCM 侧 409：物料编码不存在」）
+    // 是唯一的诊断信息、表里没有第二列保存它，一旦写成「链路未接线」就永久丢失。
+    // 「本次未接线」的说明通过 503 响应体回给调用方，不必落到记录上。
+    let touched = sqlx::query(only_own_schema_query!(
+        "wms",
+        r#"
+        UPDATE wms.sync_records
+        SET updated_at = NOW()
+        WHERE id = $1
+          AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR tenant_id = $2::uuid)
+        "#
+    ))
+    .bind(id)
+    .bind(tenant_bind)
+    .execute(&mut **txn)
     .await;
 
-    match updated {
-        Ok(Some(row)) => {
-            let sync_id: Uuid = row.get(0);
-            if let Some(t) = guard.take() {
-                if let Err(e) = t.commit().await {
-                    tracing::error!("事务提交失败: {}", e);
-                    return ApiResponse::from(TopemsError::Internal("重试提交失败".to_string()));
-                }
-            }
-            ApiResponse::success(
-                SyncResult {
-                    sync_id,
-                    status: "success".to_string(),
-                    total_count: 0,
-                    success_count: 0,
-                    failed_count: 0,
-                    message: Some("重试完成".to_string()),
-                    started_at: now,
-                },
-                "同步记录重试成功",
-            )
-        }
-        Ok(None) => ApiResponse::from(TopemsError::ResourceNotFound("同步记录不存在".to_string())),
+    match touched {
+        Ok(_) => {}
         Err(e) => {
-            tracing::error!("重试同步记录失败: {}", e);
-            ApiResponse::from(TopemsError::Internal("重试同步记录失败".to_string()))
+            tracing::error!("记录重试尝试失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("重试同步记录失败".to_string()));
         }
     }
+
+    if let Some(t) = guard.take() {
+        if let Err(e) = t.commit().await {
+            tracing::error!("事务提交失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("重试提交失败".to_string()));
+        }
+    }
+    tracing::warn!("拒绝伪造 SCM 重试完成 - sync_record_id={id} current_status={current}");
+    ApiResponse::from(TopemsError::ServiceUnavailable(format!(
+        "{NOT_WIRED}（sync_record_id: {id}, 当前状态: {current}）"
+    )))
 }
 
 /// POST /sync-records/{id}/retry-items —— 重试失败明细
+///
+/// 与 `retry_sync_record` 同因：明细重试链路未接线。原实现把选中明细一律改成 success
+/// 并清空 error_message，`retried_count` 还直接用请求数组长度（跨记录、跨租户、不存在
+/// 的 id 也计入），等于既洗白数据又虚报条数。现在只读统计命中的失败明细并以 503 显形。
 #[utoipa::path(
     security(("BearerAuth" = ["wms:write"])),
     post,
     path = "/api/wms/sync-records/{id}/retry-items",
     tag = "wms",
-    responses((status = 200, description = "OK"))
+    responses(
+        (status = 200, description = "OK"),
+        (status = 503, description = "WMS→SCM 明细重试链路未接线")
+    )
 )]
 pub async fn retry_failed_items(
     State(state): State<ApiState>,
@@ -585,46 +640,63 @@ pub async fn retry_failed_items(
         Ok(t) => t,
         Err(resp) => return resp,
     };
-    #[allow(
-        clippy::cast_possible_truncation,
-        clippy::cast_possible_wrap,
-        clippy::as_conversions
-    )]
-    let retried = req.item_ids.len() as i32;
+    if req.item_ids.is_empty() {
+        return ApiResponse::bad_request("item_ids 不能为空");
+    }
 
-    if !req.item_ids.is_empty() {
-        let result = sqlx::query(only_own_schema_query!(
-            "wms",
-            r#"
-            UPDATE wms.sync_record_details
-            SET status = $4, error_message = NULL
-            WHERE sync_record_id = $1 AND id = ANY($2::uuid[])
-              AND ($3::uuid = '00000000-0000-0000-0000-000000000000' OR tenant_id = $3::uuid)
-            "#
-        ))
-        .bind(id)
-        .bind(&req.item_ids)
-        .bind(tenant_bind)
-        .bind(SyncRecordStatus::Success.as_db_str())
-        .execute(&mut **txn)
-        .await;
+    let record_exists: Option<Uuid> = sqlx::query_scalar(only_own_schema_query!(
+        "wms",
+        r#"
+        SELECT id FROM wms.sync_records
+        WHERE id = $1
+          AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR tenant_id = $2::uuid)
+        "#
+    ))
+    .bind(id)
+    .bind(tenant_bind)
+    .fetch_optional(&mut **txn)
+    .await
+    .unwrap_or_else(|e| {
+        tracing::error!("查询同步记录失败: {}", e);
+        None
+    });
+    if record_exists.is_none() {
+        return ApiResponse::from(TopemsError::ResourceNotFound("同步记录不存在".to_string()));
+    }
 
-        if let Err(e) = result {
-            tracing::error!("重试同步明细失败: {}", e);
+    // 只读统计：请求里的 id 有多少条真的落在本记录、本租户且仍是失败态。
+    let matched: i64 = match sqlx::query_scalar(only_own_schema_query!(
+        "wms",
+        r#"
+        SELECT COUNT(*) FROM wms.sync_record_details
+        WHERE sync_record_id = $1 AND id = ANY($2::uuid[])
+          AND ($3::uuid = '00000000-0000-0000-0000-000000000000' OR tenant_id = $3::uuid)
+          AND status = ANY($4::text[])
+        "#
+    ))
+    .bind(id)
+    .bind(&req.item_ids)
+    .bind(tenant_bind)
+    .bind(SyncRecordStatus::failed_values().to_vec())
+    .fetch_one(&mut **txn)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计待重试明细失败: {}", e);
             return ApiResponse::from(TopemsError::Internal("重试同步明细失败".to_string()));
         }
-    }
-    if let Some(t) = guard.take() {
-        if let Err(e) = t.commit().await {
-            tracing::error!("事务提交失败: {}", e);
-            return ApiResponse::from(TopemsError::Internal("重试明细提交失败".to_string()));
-        }
-    }
+    };
 
-    ApiResponse::success(
-        serde_json::json!({ "retried_count": retried }),
-        "同步明细重试成功",
-    )
+    drop(guard);
+    tracing::warn!(
+        "拒绝伪造 SCM 明细重试完成 - sync_record_id={id} requested={} matched_failed={matched}",
+        req.item_ids.len()
+    );
+    ApiResponse::from(TopemsError::ServiceUnavailable(format!(
+        "WMS→SCM 明细重试链路未接线：请求 {} 条明细，命中失败明细 {matched} 条，未做任何状态变更",
+        req.item_ids.len()
+    )))
 }
 
 /// GET /sync-records/statistics —— 同步统计
@@ -752,7 +824,7 @@ async fn trigger_sync(
         Err(resp) => return resp,
     };
     let now = Utc::now();
-    let sync_no = format!("SYNC-{}-{:04}", Utc::now().format("%Y%m%d"), rand_no());
+    let sync_no = format!("SYNC-{}-{}", Utc::now().format("%Y%m%d"), rand_no());
 
     // 此前这里把一条 total/success/failed 全 0 的记录写成 status=success 并回「同步完成」，
     // 但根本没有向 SCM 推送任何数据（payload 用 `let _ = payload;` 直接丢弃）。

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T18:15:51.434Z",
+  "generated_at": "2027-01-01T19:37:00.584Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -11344,7 +11344,7 @@
     },
     "wms": {
       "value_count": 41,
-      "occurrences": 211,
+      "occurrences": 210,
       "values": [
         {
           "value": "pending",
@@ -11630,15 +11630,6 @@
           ]
         },
         {
-          "value": "success",
-          "count": 2,
-          "covered": true,
-          "samples": [
-            "svc/wms/src/modules/sync_records.rs:543",
-            "svc/wms/src/modules/sync_status.rs:69"
-          ]
-        },
-        {
           "value": "short_picked",
           "count": 2,
           "covered": false,
@@ -11693,6 +11684,14 @@
           "covered": false,
           "samples": [
             "svc/wms/src/modules/sync_status.rs:68"
+          ]
+        },
+        {
+          "value": "success",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "svc/wms/src/modules/sync_status.rs:69"
           ]
         },
         {
