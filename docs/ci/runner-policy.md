@@ -18,7 +18,7 @@
 |---|---|---|---|
 | `io` | `[self-hosted, linux, x64, topems-ci, io]` | 30 | 12 个 IO / 服务型作业（§3.1）。2026-12-30 从 22 增量到 30：`ws10-01…08` 八条原本只带 `lane-2`+`tail` 的空闲 lane 增量补 `io`（原标签全部保留），依据是近 24 小时 543 个 job 的排队实测——唯一有真实等待的就是 `io`（avg 1.6min / p90 6.8min / max 11.8min，全是 `Frontend Tests`·`Coverage` 的 shard-4/5），`heavy`/`db`/`rust`/`spec`/`lane-1`/`lane-2` 全部 ≤0.1min 零排队，因此只补 `io`、不扩其它池。这 8 台 `MemoryHigh=12G`（`ws10-01` 为 17G）、`MemoryMax=16–23G`，既有 `io` lane 实测峰值 6.6–7.5G，远低于门槛，故未动内存上限 |
 | `db` | `[self-hosted, linux, x64, topems-ci, db]` | 8 | **DB 长跑专用**（§3.4）：`ci-heavy.yml` 的 `db-tests`（180min）、`migration-test`、`hrm-setup-smoke`、`runtime-sql-contract-gate`（2026-12-31 从 `lane-1` 迁入）。`ws03-01/05/06/08` + `ws04-05/06/08/09`。⚠ 2026-12-30 实测：这 8 台**全部同时带 `io`**（`db ⊂ io`）。2026-12-27 记录的「从 `io` 拆出 7 条纯 io lane 并摘掉其 `io`」没有落到 runner 侧，`db` 与 `io` 的隔离并未真正建立，容量规划要按重叠算 |
-| `heavy` | `[self-hosted, linux, x64, topems-ci, heavy]` | 16 | 7 个 Rust / 编译型作业（§3.2） |
+| `heavy` | `[self-hosted, linux, x64, topems-ci, heavy]` | 20 | 4 个 Rust / 编译型作业（§3.2）。**2027-01-01 起口径是「每条 `CI Heavy` run 占 2 个 heavy 槽」**，不是 4 个——合并了 `rust-smoke`/`rust-lint`/`cargo-check`/`cargo-test` 四条（见 §3.2 与 `runner-hardening.md` 坑 G）。槽位数改看现状：2026-12-31 `#2698` 把 16 抬到 20（`ws03-03/04` + `ws04-01/02` 增量补 `heavy`，原标签保留） |
 | `tail` | `[self-hosted, linux, x64, topems-ci, tail]` | 14 | 2 个收尾作业：`ci-fast`、`quality-gate`（§3.3），仅 push 事件。⚠ 2026-12-30 实测 14 台（`ws10-01…14` 全部带 `tail`）：2026-12-28 记录的「从 14 收到 6（只留 `ws10-09…14`）」没有落到 runner 侧，因此 `lane-2 ⊂ tail` 的重叠仍然存在（`ws10-01…08` 同时带 `lane-2` 与 `tail`） |
 | `lane-1` | `[self-hosted, linux, x64, topems-ci, lane-1]` | 4 | 6 个长静态门禁（§4.1），`ws09-01…04`；PR 侧 `runtime-sql-contract-gate` 已于 2026-12-31 迁 `db` |
 | `lane-2` | `[self-hosted, linux, x64, topems-ci, lane-2]` | 10 | 15 个分钟级静态门禁（§4.2），`ws10-01…08` + `ws06-03`/`04`（2026-12-28 新增第二宿主，消掉 lane-2 单点） |
@@ -44,7 +44,7 @@
 - **`tail` / `lane-2` / `io` 在 `ws10-01…08` 上三者重叠。** 2026-12-30 实测 `ws10-01…08` 同时带 `io,lane-2,tail`：12-28 计划的「`tail` 收到 6 台、把 `lane-2` 与 merge 后的 `ci-fast` 拆开」没有落到 runner 侧，所以「一次 merge 的 `ci-fast` 和 PR 的 `lane-2` 抢同一 8 台」的问题**依然存在**；`tail ⊂ io`（14 台全在 `io` 的 30 台内）同理。若要按 12-28 的设计真正拆开，得对 `ws10-01…08` 执行摘 `tail` ——属 RL-9 方向的变更，需先改 `runner-inventory.json` 再动 runner 侧。
 - **`lane-1` / `lane-2` 互不重叠，也不再同池。** `lane-1` 4 台 = `ws09-01…04`（同时带 `heavy`），`lane-2` 10 台 = `ws10-01…08` + `ws06-03`/`04`（2026-12-28 新增，使 `lane-2` 不再单宿主）。其余宿主不带静态门禁标签。
 
-**并发上限不是固定值，而是「那一刻同时在线、且带该标签的机器数」——`io` 30、`db` 8、`heavy` 16、`tail` 14、`lane-1` 4、`lane-2` 10、`rust` 9、`spec` 8。** 池的总并发天花板是 49，`heavy` 的实际天花板是 16（16 台里 14 台兼了 `rust` / `lane-1` / `spec`，纯 `heavy` 只有 2 台）；`rust` 最多 9 并发，且 9 台全部与 `heavy` 共享；`db` 8 台与 `tail` 14 台都落在 `io` 之内。不要拿池 API 的 `status=offline` 判断可用性，它和作业能不能派发是脱钩的，看作业记录（`runner_name` 与 `busy`）才准。
+**并发上限不是固定值，而是「那一刻同时在线、且带该标签的机器数」——`io` 30、`db` 8、`heavy` 16、`tail` 14、`lane-1` 4、`lane-2` 10、`rust` 9、`spec` 8。** 池的总并发天花板是 49，`heavy` 的实际天花板是 20（20 台里 18 台兼了 `rust` / `io` / `lane-1` / `spec`，纯 `heavy` 只有 2 台）；`rust` 最多 9 并发，且 9 台全部与 `heavy` 共享；`db` 8 台与 `tail` 14 台都落在 `io` 之内。不要拿池 API 的 `status=offline` 判断可用性，它和作业能不能派发是脱钩的，看作业记录（`runner_name` 与 `busy`）才准。
 
 **台数是快照，改池后按下面的命令重数，别沿用本文数字**（2026-12-13 这版写 29 台、2026-12-15 的只读审计 33 台、现在是 49 台——两周涨 14 台，这一行烂得很快）：
 
@@ -93,9 +93,18 @@ gh api --paginate 'repos/paulwy/TOPEMS/actions/runners?per_page=100' \
 
 判据：要么起 `services:` 容器（pg 类，见 `runner-hardening.md` 第一节），要么必须完整 `pnpm install` / browser 依赖，要么是扫描器。共同点是**重 IO、轻 CPU**，跑在 30 台带 `io` 的机器上（2026-12-30 实测），不会挤占 Rust 编译的 CPU。
 
-### 3.2 `heavy` 的 6 条
+### 3.2 `heavy` 的 4 条
 
-`cargo-check`、`cargo-test`、`mes-online-check`、`rust-coverage`、`rust-lint`、`rust-smoke`。
+`rust-static`、`rust-unit`、`mes-online-check`、`rust-coverage`。
+
+**2027-01-01 合并（每 run 槽位 4→2）**：原 `rust-smoke` / `rust-lint` / `cargo-check` / `cargo-test` 四条只 `needs: changes`、彼此不依赖，因此**一条 `CI Heavy` run 的峰值会同时占 4 个 heavy 槽**——20 槽只够 5 条 run 并发，而当天实测 heavy 队列 39 个 job / 23 条 run、最久等 59 分钟，同期单个 heavy job 只有 7–30 分钟，20 台 heavy lane 一条都没进 ≥20% 限流名单：**瓶颈是「每条 run 要几个槽」，不是 CPU 配额、也不是任务失败**（24 小时 35 条 heavy run 里 `failure=0`）。合并口径：
+
+| 新作业 | 由谁合并 | 判定体 |
+| --- | --- | --- |
+| `rust-static`（`Rust Static (fmt + clippy + cargo check)`） | `rust-lint` + `cargo-check`（Gate L） | `cargo fmt --check --all`、`cargo clippy <affected> --all-targets -- -D warnings`、`RUSTFLAGS="-D warnings" SQLX_OFFLINE=true cargo check <affected> --all-targets`，三条逐字保留；job 上限 75→90 |
+| `rust-unit`（`Rust Unit (doctest + 5-service smoke)`） | `rust-smoke` + `cargo-test`（doctest） | 5-service `smoke` + scm `openapi_route_parity` 在前（<3 分钟快准入），`cargo test --workspace --doc` 在后（step 上限仍 110）；job 上限仍 150。原 `cargo-test` 的「不用 sccache」由 doctest 步骤上的 `RUSTC_WRAPPER=""` 表达 |
+
+槽位账：合并前每条 run 约 4 槽 × 20 分钟 ≈ 80 槽·分，合并后约 2 槽 × 40 分钟 ≈ 80 槽·分——**总工作量不变，峰值并发腰斩**，因此 20 槽从「5 条 run」变成「10 条 run」并发。代价已知并接受：单 PR 的 heavy 墙钟由 ~23 分钟拉长到 ~50–60 分钟，且 fmt/clippy 红会连带挡住 `cargo check` 的结论（同一份日志里按步骤名定位）。`rust-test` / `rust-coverage` 的 `needs` 同步改成 `[changes, rust-static]`；`heavy-verdict` 的 needs / `RESULTS` / 两条 `want` / step summary 表格同步按新作业名一一对应（判据口径未变：`rust-static` 带 `NO_SKIP`，`rust-unit` 沿用原 `cargo-test` 不看 `skip_rust` 的老口径）。
 
 `rust-test` 已于 2026-12-25（`#2205`）迁到 `rust` 档：它在 `heavy` 落 4 核 lane 时 `Build tests with nextest` 三次撞满 60 分钟 step 上限（job `159392824875` ws09-02 60m13s、`159606542446` ws09-03 60m16s、`159774532871` ws07-04 60m31s），而 `rust` 档是从 `heavy` 长跑里拆出来的 6 条独立 lane（核数由 cgroup `CPUQuota` 决定，不按机型承诺）。另有一次 `159706925628` 是 `cancelled`（51m52s，被新 run 取代），不算超时，仅作旁证。
 

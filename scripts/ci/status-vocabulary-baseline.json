@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T23:33:13.431Z",
+  "generated_at": "2027-01-01T04:13:25.178Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -2277,8 +2277,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/mes/WorkStationPage.tsx:24",
-            "svc/mes/src/modules/capacity.rs:1003",
-            "svc/mes/src/modules/capacity.rs:1398"
+            "svc/mes/src/modules/capacity_status.rs:43",
+            "svc/mes/src/modules/work_station_status.rs:40"
           ]
         }
       ],
@@ -6070,11 +6070,11 @@
     },
     "erp": {
       "value_count": 62,
-      "occurrences": 255,
+      "occurrences": 257,
       "values": [
         {
           "value": "active",
-          "count": 52,
+          "count": 54,
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/AssetManagementPage.tsx:30",
@@ -8182,8 +8182,8 @@
       "note": "该 schema 无任何 status 约束"
     },
     "mes": {
-      "value_count": 60,
-      "occurrences": 230,
+      "value_count": 61,
+      "occurrences": 225,
       "values": [
         {
           "value": "completed",
@@ -8277,22 +8277,12 @@
         },
         {
           "value": "released",
-          "count": 7,
+          "count": 6,
           "covered": true,
           "samples": [
             "apps/web/src/components/mes/MaterialRequirementPage.tsx:198",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:137",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:146"
-          ]
-        },
-        {
-          "value": "allocated",
-          "count": 6,
-          "covered": false,
-          "samples": [
-            "svc/mes/src/modules/capacity.rs:165",
-            "svc/mes/src/modules/capacity.rs:202",
-            "svc/mes/src/modules/capacity.rs:1002"
           ]
         },
         {
@@ -8326,16 +8316,6 @@
           ]
         },
         {
-          "value": "available",
-          "count": 4,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/mes/WorkStationPage.tsx:24",
-            "svc/mes/src/modules/capacity.rs:1003",
-            "svc/mes/src/modules/capacity.rs:1398"
-          ]
-        },
-        {
           "value": "normal",
           "count": 4,
           "covered": false,
@@ -8343,6 +8323,16 @@
             "apps/web/src/components/mes/EnergyManagementPage.tsx:212",
             "svc/mes/src/modules/equipment_inspection_overall_status.rs:16",
             "svc/mes/src/modules/equipment_inspection_status.rs:16"
+          ]
+        },
+        {
+          "value": "allocated",
+          "count": 3,
+          "covered": false,
+          "samples": [
+            "svc/mes/src/modules/capacity.rs:163",
+            "svc/mes/src/modules/capacity.rs:200",
+            "svc/mes/src/modules/capacity_status.rs:44"
           ]
         },
         {
@@ -8423,6 +8413,16 @@
             "apps/web/src/components/mes/MaterialRequirementPage.tsx:197",
             "svc/mes/src/modules/anomaly_detection.rs:1402",
             "svc/mes/src/modules/material_requirement_status.rs:25"
+          ]
+        },
+        {
+          "value": "available",
+          "count": 2,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/mes/WorkStationPage.tsx:24",
+            "svc/mes/src/modules/capacity_status.rs:43",
+            "svc/mes/src/modules/work_station_status.rs:40"
           ]
         },
         {
@@ -8563,6 +8563,14 @@
           "covered": false,
           "samples": [
             "svc/mes/src/modules/material_plan_status.rs:59"
+          ]
+        },
+        {
+          "value": "created",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "svc/mes/src/modules/production_kanban.rs:1019"
           ]
         },
         {
@@ -8733,7 +8741,7 @@
           ]
         }
       ],
-      "uncovered_count": 39,
+      "uncovered_count": 40,
       "note": ""
     },
     "mobile": {
@@ -11753,8 +11761,8 @@
     "frontend_domains": 41,
     "backend_services": 29,
     "frontend_values": 513,
-    "backend_values": 702,
-    "uncovered_values": 818,
+    "backend_values": 703,
+    "uncovered_values": 819,
     "db_constrained_columns": 175
   }
 }
