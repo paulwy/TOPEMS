@@ -1649,7 +1649,31 @@ jobs:
       - name: Build openapi-gen（供 spec-legacy 复用，避免门禁内部隐式长构建）
         # 这一步就是原先藏在上限里的 1328s。独立成 step 后：① 超时能定位到它而不是
         # 笼统的 job cancel；② 去掉 cargo run 每次的元数据开销；③ 便于按耗时换机器/加 lane。
-        run: cargo build -p topems-server --bin openapi-gen
+        #
+        # [2027-01-01] 改为门禁专用构建档（env 覆盖，不改 [profile.dev] 本体）。
+        # 取证：本步每次都把工作区 ~35 个 crate 全量重编 —— job 164381280363（ws03-07）
+        # 30m41s、job 164393601012（ws07-02）30m09s，两台的 target 持久缓存 cache_MB
+        # 只有 11615（≈11.6G）：registry 依赖因 mtime 稳定而复用，工作区 crate 因
+        # checkout 重写 mtime 每次判脏重编。同机 sccache 命中率并不低（ws01 Rust 95.22%、
+        # ws08 97%+，都是 check 档），缺的是 dev **codegen** 档的常驻条目：debug=1 让单个
+        # 产物大到 80G 上限装不下整棵工作区，于是每次都是 miss。
+        # 关 debug、opt-level 降 0 后：① 本步 codegen 时间下降；② sccache 条目小一个量级，
+        # 跨 run 命中才可能成立；③ 门禁语义无变化（只读 openapi-gen 产出的 spec 计数，
+        # 性能与该 CLI 无关）。产物路径仍是 target/debug/openapi-gen，下游
+        # OPENAPI_GEN_BIN 与四道 spec 门无需改动。
+        # 顺带把 build 墙钟与 sccache 命中率打进日志 —— 巡检「spec 门单作业墙钟/命中率」
+        # 两个维度一直取不到，这里自带。
+        env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_PROFILE_DEV_OPT_LEVEL: "0"
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          cargo build -p topems-server --bin openapi-gen
+          end=$(date +%s)
+          echo "build_seconds=$((end - start))"
+          sccache --show-stats 2>/dev/null | grep -E 'Compile requests|Cache hits|Cache misses|hits rate' \
+            || echo "::warning::sccache 统计取不到（本步命中率缺失，巡检按未取到处理）"
 
       - name: Run OpenAPI spec floor gate（防并集被覆盖回退）
         # docs/api/openapi.json 是多源并集产物：只跑 openapi-gen 就覆盖提交会整片抹掉
