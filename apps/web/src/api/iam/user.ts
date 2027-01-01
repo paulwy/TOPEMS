@@ -52,6 +52,16 @@ export const userApi = {
     return apiClient.iam.put<User>(`/users/${userId}`, data);
   },
 
+  /**
+   * 重置他人密码（平台管理员 / 租户管理员）。
+   * 后端会置 `must_change_password` 并吊销该账号现有会话与刷新令牌。
+   */
+  resetUserPassword: async (userId: string, newPassword: string): Promise<ApiResponse<unknown>> => {
+    return apiClient.iam.put<unknown>(`/users/${userId}/password/reset`, {
+      new_password: newPassword,
+    });
+  },
+
   updateCurrentUser: async (data: {
     full_name?: string;
     email?: string;

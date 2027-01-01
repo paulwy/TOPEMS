@@ -331,6 +331,7 @@ pub struct Permission {
         crate::modules::iam::user::status::disable_user,
         crate::modules::iam::user::status::enable_user,
         crate::modules::iam::user::status::change_password,
+        crate::modules::iam::user::status::reset_user_password,
         crate::modules::file::manage::list_files,
         crate::modules::file::manage::search_files,
         crate::modules::file::download::download_file,

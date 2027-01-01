@@ -10,6 +10,7 @@ import type {
   CreateTenantRequest,
   UpdateTenantRequest,
   InviteMemberRequest,
+  InviteMemberResult,
   UpdateMemberRoleRequest,
   TenantContext,
   TenantModule,
@@ -86,7 +87,7 @@ export const tenantApi = {
   inviteMember: async (
     tenantId: string,
     data: InviteMemberRequest
-  ): Promise<ApiResponse<TenantUser>> => {
+  ): Promise<ApiResponse<InviteMemberResult>> => {
     return apiClient.core.post(`${API_BASE}/${tenantId}/users/invite`, data);
   },
 

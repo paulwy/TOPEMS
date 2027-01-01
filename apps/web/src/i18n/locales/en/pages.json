@@ -4943,5 +4943,13 @@
   "pages.forgot_password_page.submitting": "Submitting…",
   "pages.forgot_password_page.resetting": "Resetting…",
   "pages.forgot_password_page.back_to_login": "Back to sign in",
-  "pages.notification_archive_page.k29": "Archived At"
+  "pages.notification_archive_page.k29": "Archived At",
+  "pages.tenant_detail_page.invite_cred_title": "Member account",
+  "pages.tenant_detail_page.invite_cred_hint": "This one-time initial password is shown only once. Copy it and hand it over through a secure channel; the member must change it at first sign-in.",
+  "pages.tenant_detail_page.invite_cred_username": "Username",
+  "pages.tenant_detail_page.invite_cred_password": "Initial password",
+  "pages.tenant_detail_page.invite_cred_copy": "Copy credentials",
+  "pages.tenant_detail_page.invite_cred_copied": "Copied",
+  "pages.tenant_detail_page.invite_cred_close": "Got it",
+  "pages.tenant_detail_page.invite_cred_existing": "This email already has an account and has been added to the tenant; its password is unchanged."
 }

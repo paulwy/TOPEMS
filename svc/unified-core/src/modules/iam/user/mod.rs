@@ -10,12 +10,13 @@ pub(crate) mod roles;
 pub(crate) mod status;
 pub(crate) mod validation;
 
+pub(crate) use models::is_valid_email;
 pub(crate) use models::resolve_user_grants;
 pub use models::ListUsersParams;
 
 pub use crud::{create_user, delete_user, get_user, list_users, update_user};
 
-pub use status::{change_password, disable_user, enable_user};
+pub use status::{change_password, disable_user, enable_user, reset_user_password};
 
 pub use profile::{get_current_user, get_preferences, update_preferences};
 

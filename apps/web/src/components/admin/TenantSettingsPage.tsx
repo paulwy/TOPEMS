@@ -47,7 +47,8 @@ import { SettingsPageTemplate } from '@/components/templates';
 import type { SettingTab, SettingSection } from '@/components/templates/SettingsPageTemplate';
 import { tenantApi } from '@/api/tenant';
 import { logger } from '@/utils/logger';
-import type { Tenant, TenantUser, TenantRole } from '@/api/tenant/types';
+import type { Tenant, TenantUser, TenantRole, InviteMemberResult } from '@/api/tenant/types';
+import InviteCredentialDialog from './InviteCredentialDialog';
 
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
 
@@ -98,6 +99,8 @@ const TenantSettingsPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [showInviteDialog, setShowInviteDialog] = useState(false);
   const [inviteForm, setInviteForm] = useState({ email: '', role: 'member' as TenantRole });
+  // 邀请成功后的一次性凭据（初始口令只返回一次）
+  const [inviteCredential, setInviteCredential] = useState<InviteMemberResult | null>(null);
   const [formData, setFormData] = useState({
     name: '',
     primary_color: 'primary.main',
@@ -189,6 +192,7 @@ const TenantSettingsPage: React.FC = () => {
       if (res.success) {
         setShowInviteDialog(false);
         setInviteForm({ email: '', role: 'member' });
+        if (res.data) setInviteCredential(res.data);
         queryClient.invalidateQueries({
           queryKey: QUERY_KEYS.TENANT.USERS,
           exact: false,
@@ -805,6 +809,12 @@ const TenantSettingsPage: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <InviteCredentialDialog
+        open={!!inviteCredential}
+        result={inviteCredential}
+        onClose={() => setInviteCredential(null)}
+      />
     </SettingsPageTemplate>
   );
 };

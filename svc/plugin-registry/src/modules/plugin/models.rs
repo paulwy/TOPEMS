@@ -365,7 +365,7 @@ fn default_license_type() -> String {
 }
 
 /// Request to upload a new plugin
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct UploadPluginRequest {
     pub code: String,
     pub name: String,
@@ -389,12 +389,13 @@ pub struct UploadPluginRequest {
     #[serde(rename = "homepage_url")]
     pub homepage_url: Option<String>,
     pub screenshots: Option<Vec<String>>,
+    #[schema(value_type = Object)]
     pub tags: Option<serde_json::Value>,
     pub category: Option<String>,
 }
 
 /// Request to upload a new plugin version
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct UploadVersionRequest {
     pub version: String,
     #[serde(rename = "release_notes")]
@@ -413,7 +414,7 @@ pub struct UploadVersionRequest {
 }
 
 /// Request to update a plugin
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct UpdatePluginRequest {
     pub name: Option<String>,
     pub description: Option<String>,
@@ -426,6 +427,7 @@ pub struct UpdatePluginRequest {
     #[serde(rename = "entry_point")]
     pub entry_point: Option<String>,
     pub screenshots: Option<Vec<String>>,
+    #[schema(value_type = Object)]
     pub tags: Option<serde_json::Value>,
     pub category: Option<String>,
 }
@@ -584,7 +586,7 @@ pub struct PluginPermission {
 }
 
 /// 请求注册插件
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct RegisterPluginRequest {
     pub code: String,
     pub name: String,
@@ -598,6 +600,7 @@ pub struct RegisterPluginRequest {
     pub dependencies: Vec<String>,
     /// 导航配置（插件向前端提供的菜单结构）
     #[serde(default)]
+    #[schema(value_type = Object)]
     pub navigation_config: Option<serde_json::Value>,
     /// 插件分类
     #[serde(default)]
@@ -605,7 +608,7 @@ pub struct RegisterPluginRequest {
 }
 
 /// 权限定义
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct PermissionDef {
     pub code: String,
     pub name: String,
@@ -614,7 +617,7 @@ pub struct PermissionDef {
 }
 
 /// 心跳请求
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct PluginHeartbeatRequest {
     pub status: String,
     pub version: Option<String>,
@@ -783,7 +786,7 @@ pub struct UpgradeTask {
 }
 
 /// 升级请求
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct UpgradeRequest {
     #[serde(rename = "target_version")]
     pub target_version: String,
@@ -830,7 +833,7 @@ pub struct VerificationCheck {
 // ============================================================================
 
 /// 升级策略类型
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub enum UpgradeStrategy {
     /// 立即升级
     Immediate,
@@ -894,7 +897,7 @@ pub enum UpgradeQueueStatus {
 }
 
 /// 批量升级请求
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct BatchUpgradeRequest {
     pub plugins: Vec<PluginUpgradeItem>,
     pub strategy: UpgradeStrategy,
@@ -903,7 +906,7 @@ pub struct BatchUpgradeRequest {
 }
 
 /// 单个插件升级项
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct PluginUpgradeItem {
     pub plugin_code: String,
     pub target_version: Option<String>,
@@ -929,7 +932,7 @@ pub struct PluginUpgradeResult {
 }
 
 /// 升级策略配置请求
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct UpgradeScheduleRequest {
     pub strategy: UpgradeStrategy,
     pub enabled: Option<bool>,
@@ -962,7 +965,7 @@ pub struct UpgradeHistory {
 // ============================================================================
 
 /// 三级卸载策略
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum UninstallTier {
     /// Tier 1: 禁用 - 停止使用但保留数据
@@ -984,7 +987,7 @@ impl std::fmt::Display for UninstallTier {
 }
 
 /// 卸载请求
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct UninstallRequest {
     #[serde(rename = "uninstall_tier")]
     pub uninstall_tier: UninstallTier,

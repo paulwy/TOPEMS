@@ -330,6 +330,8 @@ export interface FixedAsset {
   expected_life: number;
   salvage_value: number;
   monthly_depreciation: number;
+  useful_life_months?: number;
+  depreciation_period?: string;
   location?: string;
   responsible_id?: string;
   department_id?: string;
@@ -356,6 +358,10 @@ export type { AssetTransfer, CreateAssetTransferRequest } from '../asset/transfe
 
 export interface DepreciationResult {
   depreciated_count: number;
+  /** 本期已计提、被期间幂等跳过 */
+  skipped_count?: number;
+  /** 已提足（累计折旧 ≥ 原值）被跳过 */
+  skipped_fully_depreciated?: number;
   errors: string[];
   period: string;
 }
