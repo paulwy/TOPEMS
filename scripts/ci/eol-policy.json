@@ -17,8 +17,14 @@
     {
       "dir": "scripts/ci",
       "exts": [".json"],
-      "recursive": true,
-      "why": "棘轮基线与白名单按内容比对（含 api-body-baseline/ 等分片子目录：分片写错行尾会让基线比对变噪声）"
+      "recursive": false,
+      "why": "棘轮基线与白名单按内容比对"
+    },
+    {
+      "dir": "scripts/ci/api-body-baseline",
+      "exts": [".json"],
+      "recursive": false,
+      "why": "API-BODY 存量基线按服务分片（2027-01-01 拆分）；分片行尾不一致会让基线比对退化成噪声，故单列一类"
     },
     {
       "dir": "docs/database",
