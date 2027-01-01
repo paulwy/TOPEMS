@@ -1,0 +1,496 @@
+{
+  "version": 1,
+  "note": "前端 API 端点重复绑定基线：同一 apiClient 分组 + 方法 + 路径在多个模块各绑一次。只减不增，陈旧条目必须核销。",
+  "entries": [
+    {
+      "key": "ai DELETE /documents/{}",
+      "files": [
+        "apps/web/src/api/ai/businessIntelligence.ts",
+        "apps/web/src/api/ai/documents.ts"
+      ]
+    },
+    {
+      "key": "ai GET /conversations/{}",
+      "files": [
+        "apps/web/src/api/ai/chat.ts",
+        "apps/web/src/api/ai/index.ts"
+      ]
+    },
+    {
+      "key": "ai GET /documents/{}",
+      "files": [
+        "apps/web/src/api/ai/businessIntelligence.ts",
+        "apps/web/src/api/ai/documents.ts"
+      ]
+    },
+    {
+      "key": "bi POST /drilldown/roll-up",
+      "files": [
+        "apps/web/src/api/bi/drilldown.ts",
+        "apps/web/src/api/bi/visualization.ts"
+      ]
+    },
+    {
+      "key": "core GET /tenant/{}/billing",
+      "files": [
+        "apps/web/src/api/tenant/analytics.ts",
+        "apps/web/src/api/unified-core/tenant.ts"
+      ]
+    },
+    {
+      "key": "erp DELETE /bank-accounts/{}",
+      "files": [
+        "apps/web/src/api/erp/bankAccount.ts",
+        "apps/web/src/api/finance/bankAccount.ts"
+      ]
+    },
+    {
+      "key": "erp DELETE /materials/{}",
+      "files": [
+        "apps/web/src/api/erp/core/material.ts",
+        "apps/web/src/api/rd/material.ts"
+      ]
+    },
+    {
+      "key": "erp GET /bank-accounts",
+      "files": [
+        "apps/web/src/api/erp/bankAccount.ts",
+        "apps/web/src/api/finance/bankAccount.ts"
+      ]
+    },
+    {
+      "key": "erp GET /bank-accounts/{}",
+      "files": [
+        "apps/web/src/api/erp/bankAccount.ts",
+        "apps/web/src/api/finance/bankAccount.ts"
+      ]
+    },
+    {
+      "key": "erp GET /materials/{}",
+      "files": [
+        "apps/web/src/api/erp/core/material.ts",
+        "apps/web/src/api/rd/material.ts"
+      ]
+    },
+    {
+      "key": "erp POST /bank-accounts",
+      "files": [
+        "apps/web/src/api/erp/bankAccount.ts",
+        "apps/web/src/api/finance/bankAccount.ts"
+      ]
+    },
+    {
+      "key": "erp POST /materials",
+      "files": [
+        "apps/web/src/api/erp/core/material.ts",
+        "apps/web/src/api/rd/material.ts"
+      ]
+    },
+    {
+      "key": "erp PUT /bank-accounts/{}",
+      "files": [
+        "apps/web/src/api/erp/bankAccount.ts",
+        "apps/web/src/api/finance/bankAccount.ts"
+      ]
+    },
+    {
+      "key": "erp PUT /materials/{}",
+      "files": [
+        "apps/web/src/api/erp/core/material.ts",
+        "apps/web/src/api/rd/material.ts"
+      ]
+    },
+    {
+      "key": "finance POST /reconcile",
+      "files": [
+        "apps/web/src/api/finance/receivablePayable.ts",
+        "apps/web/src/api/finance/reconciliation.ts"
+      ]
+    },
+    {
+      "key": "finance POST /reconcile/auto",
+      "files": [
+        "apps/web/src/api/finance/receivablePayable.ts",
+        "apps/web/src/api/finance/reconciliation.ts"
+      ]
+    },
+    {
+      "key": "gis GET /maps",
+      "files": [
+        "apps/web/src/api/client.ts",
+        "apps/web/src/api/gis/baseMaps.ts"
+      ]
+    },
+    {
+      "key": "hrm DELETE {}/{}",
+      "files": [
+        "apps/web/src/api/hrm/employee.ts",
+        "apps/web/src/api/hrm/performance.ts"
+      ]
+    },
+    {
+      "key": "hrm GET {}/{}",
+      "files": [
+        "apps/web/src/api/hrm/employee.ts",
+        "apps/web/src/api/hrm/performance.ts"
+      ]
+    },
+    {
+      "key": "hrm GET {}{}",
+      "files": [
+        "apps/web/src/api/hrm/employee.ts",
+        "apps/web/src/api/hrm/performance.ts"
+      ]
+    },
+    {
+      "key": "hrm PUT {}/{}",
+      "files": [
+        "apps/web/src/api/hrm/employee.ts",
+        "apps/web/src/api/hrm/performance.ts"
+      ]
+    },
+    {
+      "key": "mes DELETE /schedules/{}",
+      "files": [
+        "apps/web/src/api/mes/aps/schedule.ts",
+        "apps/web/src/api/mes/productionSchedule.ts"
+      ]
+    },
+    {
+      "key": "mes GET /demand-forecasts/{}",
+      "files": [
+        "apps/web/src/api/mes/aps/forecast.ts",
+        "apps/web/src/api/mes/forecast.ts"
+      ]
+    },
+    {
+      "key": "mes GET /schedules/{}",
+      "files": [
+        "apps/web/src/api/mes/aps/schedule.ts",
+        "apps/web/src/api/mes/productionSchedule.ts"
+      ]
+    },
+    {
+      "key": "mes POST /demand-forecasts/{}/calculate",
+      "files": [
+        "apps/web/src/api/mes/aps/forecast.ts",
+        "apps/web/src/api/mes/forecast.ts"
+      ]
+    },
+    {
+      "key": "mes POST /demand-forecasts/{}/validate",
+      "files": [
+        "apps/web/src/api/mes/aps/forecast.ts",
+        "apps/web/src/api/mes/forecast.ts"
+      ]
+    },
+    {
+      "key": "mes POST /schedules",
+      "files": [
+        "apps/web/src/api/mes/aps/schedule.ts",
+        "apps/web/src/api/mes/productionSchedule.ts"
+      ]
+    },
+    {
+      "key": "mes PUT /schedules/{}",
+      "files": [
+        "apps/web/src/api/mes/aps/schedule.ts",
+        "apps/web/src/api/mes/productionSchedule.ts"
+      ]
+    },
+    {
+      "key": "mobile GET /approvals/delegations",
+      "files": [
+        "apps/web/src/api/mobile/approvalEnhanced.ts",
+        "apps/web/src/api/mobile/delegations.ts"
+      ]
+    },
+    {
+      "key": "mobile GET announcements",
+      "files": [
+        "apps/web/src/api/mobile/employee.ts",
+        "apps/web/src/api/mobile/oa.ts"
+      ]
+    },
+    {
+      "key": "mobile GET announcements/{}",
+      "files": [
+        "apps/web/src/api/mobile/employee.ts",
+        "apps/web/src/api/mobile/oa.ts"
+      ]
+    },
+    {
+      "key": "mobile GET tasks/{}",
+      "files": [
+        "apps/web/src/api/mobile/oa.ts",
+        "apps/web/src/api/mobile/project.ts"
+      ]
+    },
+    {
+      "key": "mobile POST /approvals/delegations",
+      "files": [
+        "apps/web/src/api/mobile/approvalEnhanced.ts",
+        "apps/web/src/api/mobile/delegations.ts"
+      ]
+    },
+    {
+      "key": "monitor DELETE /business-metrics/{}",
+      "files": [
+        "apps/web/src/api/monitor/businessMetric.ts",
+        "apps/web/src/api/monitor/metricTyped.ts"
+      ]
+    },
+    {
+      "key": "monitor DELETE /rules/{}",
+      "files": [
+        "apps/web/src/api/admin/monitoring.ts",
+        "apps/web/src/api/monitor/ruleTyped.ts"
+      ]
+    },
+    {
+      "key": "monitor GET /business-metrics",
+      "files": [
+        "apps/web/src/api/monitor/businessMetric.ts",
+        "apps/web/src/api/monitor/metricTyped.ts"
+      ]
+    },
+    {
+      "key": "monitor GET /business-metrics/{}",
+      "files": [
+        "apps/web/src/api/monitor/businessMetric.ts",
+        "apps/web/src/api/monitor/metricTyped.ts"
+      ]
+    },
+    {
+      "key": "monitor GET /rules",
+      "files": [
+        "apps/web/src/api/admin/monitoring.ts",
+        "apps/web/src/api/monitor/ruleTyped.ts"
+      ]
+    },
+    {
+      "key": "monitor POST /alerts/acknowledge",
+      "files": [
+        "apps/web/src/api/admin/monitoring.ts",
+        "apps/web/src/api/monitor/alertBatch.ts"
+      ]
+    },
+    {
+      "key": "monitor POST /alerts/resolve",
+      "files": [
+        "apps/web/src/api/admin/monitoring.ts",
+        "apps/web/src/api/monitor/alertBatch.ts"
+      ]
+    },
+    {
+      "key": "monitor POST /business-metrics",
+      "files": [
+        "apps/web/src/api/monitor/businessMetric.ts",
+        "apps/web/src/api/monitor/metricTyped.ts"
+      ]
+    },
+    {
+      "key": "monitor POST /rules",
+      "files": [
+        "apps/web/src/api/admin/monitoring.ts",
+        "apps/web/src/api/monitor/ruleTyped.ts"
+      ]
+    },
+    {
+      "key": "monitor PUT /business-metrics/{}",
+      "files": [
+        "apps/web/src/api/monitor/businessMetric.ts",
+        "apps/web/src/api/monitor/metricTyped.ts"
+      ]
+    },
+    {
+      "key": "monitor PUT /rules/{}",
+      "files": [
+        "apps/web/src/api/admin/monitoring.ts",
+        "apps/web/src/api/monitor/ruleTyped.ts"
+      ]
+    },
+    {
+      "key": "scm DELETE /quotes/{}",
+      "files": [
+        "apps/web/src/api/scm/priceComparison.ts",
+        "apps/web/src/api/scm/supplierQuote.ts"
+      ]
+    },
+    {
+      "key": "scm GET /quotes",
+      "files": [
+        "apps/web/src/api/scm/priceComparison.ts",
+        "apps/web/src/api/scm/supplierQuote.ts"
+      ]
+    },
+    {
+      "key": "scm GET /quotes/{}",
+      "files": [
+        "apps/web/src/api/scm/priceComparison.ts",
+        "apps/web/src/api/scm/supplierQuote.ts"
+      ]
+    },
+    {
+      "key": "scm POST /quotes",
+      "files": [
+        "apps/web/src/api/scm/priceComparison.ts",
+        "apps/web/src/api/scm/supplierQuote.ts"
+      ]
+    },
+    {
+      "key": "scm POST /quotes/{}/submit",
+      "files": [
+        "apps/web/src/api/scm/priceComparison.ts",
+        "apps/web/src/api/scm/supplierQuote.ts"
+      ]
+    },
+    {
+      "key": "scm PUT /quotes/{}",
+      "files": [
+        "apps/web/src/api/scm/priceComparison.ts",
+        "apps/web/src/api/scm/supplierQuote.ts"
+      ]
+    },
+    {
+      "key": "search GET /suggestions?q={}",
+      "files": [
+        "apps/web/src/api/search/index.ts",
+        "apps/web/src/api/shared/index.ts"
+      ]
+    },
+    {
+      "key": "search GET ?{}",
+      "files": [
+        "apps/web/src/api/search/index.ts",
+        "apps/web/src/api/shared/index.ts"
+      ]
+    },
+    {
+      "key": "wms DELETE /inventory-alerts/rules/{}",
+      "files": [
+        "apps/web/src/api/wms/inventory.ts",
+        "apps/web/src/api/wms/inventoryAlert.ts"
+      ]
+    },
+    {
+      "key": "wms GET /inventory-alerts/records",
+      "files": [
+        "apps/web/src/api/wms/inventory.ts",
+        "apps/web/src/api/wms/inventoryAlert.ts"
+      ]
+    },
+    {
+      "key": "wms GET /inventory-alerts/records/{}",
+      "files": [
+        "apps/web/src/api/wms/inventory.ts",
+        "apps/web/src/api/wms/inventoryAlert.ts"
+      ]
+    },
+    {
+      "key": "wms GET /inventory-alerts/rules",
+      "files": [
+        "apps/web/src/api/wms/inventory.ts",
+        "apps/web/src/api/wms/inventoryAlert.ts"
+      ]
+    },
+    {
+      "key": "wms GET /inventory-alerts/rules/{}",
+      "files": [
+        "apps/web/src/api/wms/inventory.ts",
+        "apps/web/src/api/wms/inventoryAlert.ts"
+      ]
+    },
+    {
+      "key": "wms GET /inventory-alerts/statistics",
+      "files": [
+        "apps/web/src/api/wms/inventory.ts",
+        "apps/web/src/api/wms/inventoryAlert.ts"
+      ]
+    },
+    {
+      "key": "wms GET /wave-picks",
+      "files": [
+        "apps/web/src/api/wms/picking.ts",
+        "apps/web/src/api/wms/wavePick.ts"
+      ]
+    },
+    {
+      "key": "wms GET /wave-picks/{}",
+      "files": [
+        "apps/web/src/api/wms/picking.ts",
+        "apps/web/src/api/wms/wavePick.ts"
+      ]
+    },
+    {
+      "key": "wms GET /wave-picks/{}/items",
+      "files": [
+        "apps/web/src/api/wms/picking.ts",
+        "apps/web/src/api/wms/wavePick.ts"
+      ]
+    },
+    {
+      "key": "wms POST /inventory-alerts/records/{}/confirm",
+      "files": [
+        "apps/web/src/api/wms/inventory.ts",
+        "apps/web/src/api/wms/inventoryAlert.ts"
+      ]
+    },
+    {
+      "key": "wms POST /inventory-alerts/rules",
+      "files": [
+        "apps/web/src/api/wms/inventory.ts",
+        "apps/web/src/api/wms/inventoryAlert.ts"
+      ]
+    },
+    {
+      "key": "wms POST /wave-picks",
+      "files": [
+        "apps/web/src/api/wms/picking.ts",
+        "apps/web/src/api/wms/wavePick.ts"
+      ]
+    },
+    {
+      "key": "wms POST /wave-picks/{}/assign",
+      "files": [
+        "apps/web/src/api/wms/picking.ts",
+        "apps/web/src/api/wms/wavePick.ts"
+      ]
+    },
+    {
+      "key": "wms POST /wave-picks/{}/cancel",
+      "files": [
+        "apps/web/src/api/wms/picking.ts",
+        "apps/web/src/api/wms/wavePick.ts"
+      ]
+    },
+    {
+      "key": "wms POST /wave-picks/{}/complete",
+      "files": [
+        "apps/web/src/api/wms/picking.ts",
+        "apps/web/src/api/wms/wavePick.ts"
+      ]
+    },
+    {
+      "key": "wms POST /wave-picks/{}/start",
+      "files": [
+        "apps/web/src/api/wms/picking.ts",
+        "apps/web/src/api/wms/wavePick.ts"
+      ]
+    },
+    {
+      "key": "wms PUT /inventory-alerts/rules/{}",
+      "files": [
+        "apps/web/src/api/wms/inventory.ts",
+        "apps/web/src/api/wms/inventoryAlert.ts"
+      ]
+    },
+    {
+      "key": "workflow POST /templates/import",
+      "files": [
+        "apps/web/src/api/workflow/definition.ts",
+        "apps/web/src/api/workflow/template.ts"
+      ]
+    }
+  ]
+}

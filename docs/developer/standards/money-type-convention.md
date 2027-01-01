@@ -86,7 +86,14 @@ double precision → f64                       → f64（仅限比率/分数/阈
 ## 4. 审计与验收
 
 - 当前隐患清单为 2026-12-26 复核台账（运行期解码路径，按 erp / rd / pdm / scm / finance 分批），离线 `query!` 缓存与单测段拦不住运行期解码，改完必须补跑对应 `*_db_tests` 连库用例。
-- 后续可补一个静态审计脚本（类比 `scripts/date-type-audit.py`）：扫实体层 `f64` 金额字段、聚合路径 `row.get::<f64>>`、出参 `Decimal → f64` 转换，纳入 CI。判据需含两条区间/刻度检查：`_rate` 字段取值超出 `[0, 100]`、`_ratio` 字段取值超出 `[0, 1]` 时告警（`clamp` 会掩盖刻度错配，只能靠取值分布发现）。
+- 静态审计脚本已落地：`scripts/money-type-audit.py`（类比 `scripts/date-type-audit.py`，纯静态、不连库、8 秒级）。五条判据：**M1** 实体层金额字段 `f64/f32`；**M2** SQL 内金额列 `::float8/::float4/::real`（含 `sum(...)::float8`）；**M3** 聚合路径 `get::<f64>("sum_/avg_/金额词")` 绕过实体解码；**M4** 出参边界 `<金额字段>.to_f64()`；**M5** 前端 `apps/web` 对 `*_rate` 字段再 `* 100`（§2 刻度表）。
+  - 判定按「下划线分词后整词命中」：`tax_rate` 含 `tax` 但带比率词 `rate`，不判金额；`total_amount` 判金额。字段级豁免写 `// money-type-convention: exempt <理由>`（沿用 §3.4）。
+  - 口径是**棘轮**：存量登记在 `scripts/money-type-baseline.json`，`--check`（默认）判两类增量——① 基线外**新 key**；② 已登记 key 的**出现次数**超出基线（只比 key 集合会漏掉「在已登记文件里对已登记列再加一处 `::float8`」）。收口一批后用 `--write-baseline` 下调。
+  - key 刻意不带行号（`M2|<标识符>@<文件>`）：带行号会让上方任何编辑都把下面判成新增，棘轮立刻失效；代价是「同文件同类新增」只能靠次数上限拦，这正是上面②存在的原因。
+  - 基线 JSON 口径固定：`total`、`by_rule` 按**去重 key** 计（`sum(by_rule) == total`），`occurrences`、`occurrences_by_rule` 记原始出现次数，两套不混写；`by_rule` 保留 `M3: 0` 便于按规则对读。
+  - `--selftest` 自证四态：命中且比率不误报 / 豁免注释生效 / M2–M5 各命中一处 / 棘轮对「新增 key」与「次数增长」分别判红（用生产同一套 `gate()` 判定，不是拿结果自证结果）；`--json` 出报告，`--service` 单服务。
+  - 已纳入 CI：`.github/workflows/ci.yml` 的静态检查组（step `id: money_type`），并在 `ci-fast` 汇总里按「该跑却 skipped」判红。
+- 取值分布型判据（`_rate` 实际取值超出 `[0, 100]`、`_ratio` 超出 `[0, 1]`）**静态扫不出来**，仍须运行期采样：`clamp` 会掩盖刻度错配，只能靠真实读数的分布发现。这类检查留在 §4 首条的运行期复核里，不塞进静态门禁（否则只能靠猜字面量）。
 - 验收口径：新增提交不得引入实体层 f64 金额字段、不得给金额列新建浮点类型；存量债按批次归零。
 
 ## 5. 当前基线（2026-12-26 首次复核）
@@ -97,4 +104,5 @@ double precision → f64                       → f64（仅限比率/分数/阈
 | Rust 模型 | 复核确认 34 处运行期解码路径类型滞后于迁移（finance 24，其余 erp / rd / pdm / scm） | 按文件分批迁移中 |
 | 既有先例 | `svc/pm` 的 `Budget` / `BudgetItem` 实体 + Request 全链 `Decimal`；finance 事件入站金额已全链 `Decimal` | 作为新代码参照 |
 | 比率列已收口 | `mes.capacities.utilization_rate`（`numeric(5,2)`）→ `Decimal`，`calc_utilization` 在 `Decimal` 域算、`round_dp(2)` 对齐列精度，`analytics` 热力图与均值同口径 | 2026-12-30 落地 |
+| 静态审计门禁 | `scripts/money-type-audit.py` + `scripts/money-type-baseline.json`：基线 195 条 key（M1 65 / M2 112 / M4 12 / M5 6，M3 已归零），另记 317 次原始出现（M1 65 / M2 226 / M4 20 / M5 6）作次数上限；只降不升 | 2026-12-31 落地 |
 | 序列化契约 | `Decimal` 默认序列化为 JSON 字符串（未开 `serde-float`）；utoipa `decimal` ⇒ schema `String`；前端金额类型写 `number \| string` | 后端无需改动；前端需配套 `parseMoney()` 解析 |

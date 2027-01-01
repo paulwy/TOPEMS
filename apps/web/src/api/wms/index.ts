@@ -25,7 +25,6 @@ import { batchApi } from './batch';
 import { serialNumberApi } from './serialNumber';
 import { inventoryAlertApi } from './inventoryAlert';
 import { inventoryMovementApi } from './inventoryMovement';
-import { advancedReplenishmentApi } from './smartReplenishment';
 import { slottingApi } from './slotting';
 import { laborApi } from './labor';
 import { pickingApi } from './picking';
@@ -165,7 +164,6 @@ export const wmsApi = {
   serialNumbers: serialNumberApi,
   inventoryAlert: inventoryAlertApi,
   inventoryMovements: inventoryMovementApi,
-  advancedReplenishment: advancedReplenishmentApi,
   slotting: slottingApi,
   labor: laborApi,
   picking: pickingApi,
@@ -181,51 +179,39 @@ export const wmsApi = {
 //   /transfers/${id}/approval/{start,approve,reject}（调拨真实命名为 transfers）
 // ============================================================================
 
-const approvalEntity = <T>(
-  start: (id: string, req?: ApprovalActionRequest) => Promise<ApiResponse<T>>,
-  approve: (id: string, req?: ApprovalActionRequest) => Promise<ApiResponse<T>>,
-  reject: (id: string, req?: ApprovalActionRequest) => Promise<ApiResponse<T>>
-) => ({ start, approve, reject });
-
 export const wmsApprovalApi = {
-  inbound: approvalEntity(
-    async (id, req) => apiClient.wms.post(`/inbound-orders/${id}/approval/start`, req ?? {}),
-    async (id, req) => apiClient.wms.post(`/inbound-orders/${id}/approval/approve`, req ?? {}),
-    async (id, req) => apiClient.wms.post(`/inbound-orders/${id}/approval/reject`, req ?? {})
-  ) as {
-    start: (id: string, req?: ApprovalActionRequest) => Promise<ApiResponse<InboundOrder>>;
-    approve: (id: string, req?: ApprovalActionRequest) => Promise<ApiResponse<InboundOrder>>;
-    reject: (id: string, req?: ApprovalActionRequest) => Promise<ApiResponse<InboundOrder>>;
+  inbound: {
+    start: async (id: string, req?: ApprovalActionRequest): Promise<ApiResponse<InboundOrder>> =>
+      apiClient.wms.post(`/inbound-orders/${id}/approval/start`, req ?? {}),
+    approve: async (id: string, req?: ApprovalActionRequest): Promise<ApiResponse<InboundOrder>> =>
+      apiClient.wms.post(`/inbound-orders/${id}/approval/approve`, req ?? {}),
+    reject: async (id: string, req?: ApprovalActionRequest): Promise<ApiResponse<InboundOrder>> =>
+      apiClient.wms.post(`/inbound-orders/${id}/approval/reject`, req ?? {}),
   },
-  outbound: approvalEntity(
-    async (id, req) => apiClient.wms.post(`/outbound-orders/${id}/approval/start`, req ?? {}),
-    async (id, req) => apiClient.wms.post(`/outbound-orders/${id}/approval/approve`, req ?? {}),
-    async (id, req) => apiClient.wms.post(`/outbound-orders/${id}/approval/reject`, req ?? {})
-  ) as {
-    start: (id: string, req?: ApprovalActionRequest) => Promise<ApiResponse<OutboundOrder>>;
-    approve: (id: string, req?: ApprovalActionRequest) => Promise<ApiResponse<OutboundOrder>>;
-    reject: (id: string, req?: ApprovalActionRequest) => Promise<ApiResponse<OutboundOrder>>;
+  outbound: {
+    start: async (id: string, req?: ApprovalActionRequest): Promise<ApiResponse<OutboundOrder>> =>
+      apiClient.wms.post(`/outbound-orders/${id}/approval/start`, req ?? {}),
+    approve: async (id: string, req?: ApprovalActionRequest): Promise<ApiResponse<OutboundOrder>> =>
+      apiClient.wms.post(`/outbound-orders/${id}/approval/approve`, req ?? {}),
+    reject: async (id: string, req?: ApprovalActionRequest): Promise<ApiResponse<OutboundOrder>> =>
+      apiClient.wms.post(`/outbound-orders/${id}/approval/reject`, req ?? {}),
   },
-  stockTake: approvalEntity(
-    async (id, req) => apiClient.wms.post(`/stock-takes/${id}/approval/start`, req ?? {}),
-    async (id, req) => apiClient.wms.post(`/stock-takes/${id}/approval/approve`, req ?? {}),
-    async (id, req) => apiClient.wms.post(`/stock-takes/${id}/approval/reject`, req ?? {})
-  ) as {
-    start: (id: string, req?: ApprovalActionRequest) => Promise<ApiResponse<StockTake>>;
-    approve: (id: string, req?: ApprovalActionRequest) => Promise<ApiResponse<StockTake>>;
-    reject: (id: string, req?: ApprovalActionRequest) => Promise<ApiResponse<StockTake>>;
+  stockTake: {
+    start: async (id: string, req?: ApprovalActionRequest): Promise<ApiResponse<StockTake>> =>
+      apiClient.wms.post(`/stock-takes/${id}/approval/start`, req ?? {}),
+    approve: async (id: string, req?: ApprovalActionRequest): Promise<ApiResponse<StockTake>> =>
+      apiClient.wms.post(`/stock-takes/${id}/approval/approve`, req ?? {}),
+    reject: async (id: string, req?: ApprovalActionRequest): Promise<ApiResponse<StockTake>> =>
+      apiClient.wms.post(`/stock-takes/${id}/approval/reject`, req ?? {}),
   },
-  transferOrder: approvalEntity(
-    async (id, req) => apiClient.wms.post(`/transfers/${id}/approval/start`, req ?? {}),
-    async (id, req) => apiClient.wms.post(`/transfers/${id}/approval/approve`, req ?? {}),
-    async (id, req) => apiClient.wms.post(`/transfers/${id}/approval/reject`, req ?? {})
-  ) as {
-    start: (id: string, req?: ApprovalActionRequest) => Promise<ApiResponse<TransferOrder>>;
-    approve: (id: string, req?: ApprovalActionRequest) => Promise<ApiResponse<TransferOrder>>;
-    reject: (id: string, req?: ApprovalActionRequest) => Promise<ApiResponse<TransferOrder>>;
+  transferOrder: {
+    start: async (id: string, req?: ApprovalActionRequest): Promise<ApiResponse<TransferOrder>> =>
+      apiClient.wms.post(`/transfers/${id}/approval/start`, req ?? {}),
+    approve: async (id: string, req?: ApprovalActionRequest): Promise<ApiResponse<TransferOrder>> =>
+      apiClient.wms.post(`/transfers/${id}/approval/approve`, req ?? {}),
+    reject: async (id: string, req?: ApprovalActionRequest): Promise<ApiResponse<TransferOrder>> =>
+      apiClient.wms.post(`/transfers/${id}/approval/reject`, req ?? {}),
   },
 };
-
-export { approvalEntity };
 
 export default wmsApi;

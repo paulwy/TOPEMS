@@ -17,10 +17,10 @@
 | 标签 | label 写法 | 台数 | 承接 |
 |---|---|---|---|
 | `io` | `[self-hosted, linux, x64, topems-ci, io]` | 30 | 12 个 IO / 服务型作业（§3.1）。2026-12-30 从 22 增量到 30：`ws10-01…08` 八条原本只带 `lane-2`+`tail` 的空闲 lane 增量补 `io`（原标签全部保留），依据是近 24 小时 543 个 job 的排队实测——唯一有真实等待的就是 `io`（avg 1.6min / p90 6.8min / max 11.8min，全是 `Frontend Tests`·`Coverage` 的 shard-4/5），`heavy`/`db`/`rust`/`spec`/`lane-1`/`lane-2` 全部 ≤0.1min 零排队，因此只补 `io`、不扩其它池。这 8 台 `MemoryHigh=12G`（`ws10-01` 为 17G）、`MemoryMax=16–23G`，既有 `io` lane 实测峰值 6.6–7.5G，远低于门槛，故未动内存上限 |
-| `db` | `[self-hosted, linux, x64, topems-ci, db]` | 8 | **DB 长跑专用**（§3.4）：`ci-heavy.yml` 的 `db-tests`（180min）、`migration-test`、`hrm-setup-smoke`。`ws03-01/05/06/08` + `ws04-05/06/08/09`。⚠ 2026-12-30 实测：这 8 台**全部同时带 `io`**（`db ⊂ io`）。2026-12-27 记录的「从 `io` 拆出 7 条纯 io lane 并摘掉其 `io`」没有落到 runner 侧，`db` 与 `io` 的隔离并未真正建立，容量规划要按重叠算 |
+| `db` | `[self-hosted, linux, x64, topems-ci, db]` | 8 | **DB 长跑专用**（§3.4）：`ci-heavy.yml` 的 `db-tests`（180min）、`migration-test`、`hrm-setup-smoke`、`runtime-sql-contract-gate`（2026-12-31 从 `lane-1` 迁入）。`ws03-01/05/06/08` + `ws04-05/06/08/09`。⚠ 2026-12-30 实测：这 8 台**全部同时带 `io`**（`db ⊂ io`）。2026-12-27 记录的「从 `io` 拆出 7 条纯 io lane 并摘掉其 `io`」没有落到 runner 侧，`db` 与 `io` 的隔离并未真正建立，容量规划要按重叠算 |
 | `heavy` | `[self-hosted, linux, x64, topems-ci, heavy]` | 16 | 7 个 Rust / 编译型作业（§3.2） |
 | `tail` | `[self-hosted, linux, x64, topems-ci, tail]` | 14 | 2 个收尾作业：`ci-fast`、`quality-gate`（§3.3），仅 push 事件。⚠ 2026-12-30 实测 14 台（`ws10-01…14` 全部带 `tail`）：2026-12-28 记录的「从 14 收到 6（只留 `ws10-09…14`）」没有落到 runner 侧，因此 `lane-2 ⊂ tail` 的重叠仍然存在（`ws10-01…08` 同时带 `lane-2` 与 `tail`） |
-| `lane-1` | `[self-hosted, linux, x64, topems-ci, lane-1]` | 4 | 7 个长静态门禁（§4.1），`ws09-01…04` |
+| `lane-1` | `[self-hosted, linux, x64, topems-ci, lane-1]` | 4 | 6 个长静态门禁（§4.1），`ws09-01…04`；PR 侧 `runtime-sql-contract-gate` 已于 2026-12-31 迁 `db` |
 | `lane-2` | `[self-hosted, linux, x64, topems-ci, lane-2]` | 10 | 15 个分钟级静态门禁（§4.2），`ws10-01…08` + `ws06-03`/`04`（2026-12-28 新增第二宿主，消掉 lane-2 单点） |
 | `spec` | `[self-hosted, linux, x64, topems-ci, spec]` | 8 | **OpenAPI spec 门禁专用**：`ws03-01`/`02`/`07` / `ws06-02` / `ws07-01`/`02`/`04` / `ws09-06`（2026-12-28 从 6 扩到 8：`ws03-01/02` 是两条空闲 `io` lane，同时带 `io` 与 `spec`），已由 `#2276` 把 `W6-C · spec` 从共享 `lane-2` 切过来，`runner-inventory.json` 里该池 `required: true`。此前的形态是 spec 与 15 条分钟级门禁抢同一批 `lane-2`，队列一深就先丢 spec（`runner=null` + `cancelled`） |
 | `rust` | `[self-hosted, linux, x64, topems-ci, rust]` | 9 | **Rust Tests 专用子集**（核数由宿主 cgroup `CPUQuota` 决定、不承诺机型，见 `runner-hardening.md` 坑 E）。⚠ 2026-12-30 实测 9 台：`ws01-01/02`、`ws06-01/02`、`ws07-04`、`ws08-01/02`、`ws09-01/02`（2026-12-25 记录的 6 台已过期）。2026-12-25 `#2205` 起 `ci-heavy.yml` 的 `rust-test` 已显式 `runs-on: …, rust`，不再是零引用 |
@@ -109,9 +109,11 @@ gh api --paginate 'repos/paulwy/TOPEMS/actions/runners?per_page=100' \
 
 **吞吐事实**（2026-12-09 16:43 观测）：单条 `Rust Smoke` 跑过 14 分钟以上，一次 run 的扇出远大于当时可用的并发槽。所以「全是 queued」是容量现实，不是池故障——判故障看 `busy` 与作业是否长期停在 0 步骤，别拿队列长度当指标。
 
-### 3.4 `db` 的 3 条
+### 3.4 `db` 的 4 条
 
-`db-tests`（`Gate · DB integration tests`，180min）、`migration-test`（`Migration Up-Down-Up Test`，45min）、`hrm-setup-smoke`（`Gate · HRM setup API smoke`，45min）。三者都要起真实 PostgreSQL（`services.postgres`）+ 建库/迁库，单条能吃到几十分钟到 3 小时。
+`db-tests`（`Gate · DB integration tests`，180min）、`migration-test`（`Migration Up-Down-Up Test`，45min）、`hrm-setup-smoke`（`Gate · HRM setup API smoke`，45min）、`runtime-sql-contract-gate`（`Gate · runtime SQL contract`，60min）。四者都要真实 PostgreSQL + 建库/迁库，单条能吃到几十分钟到 3 小时。
+
+**`runtime-sql-contract-gate` 2026-12-31 从 `lane-1` 迁来**：它原本钉 `lane-1` 的理由是「要 `services.postgres` 的 pgvector 容器」，同日改宿主 PG18 后这个前提消失（宿主 PG18 自带 vector，8/8 台实测）；而 `lane-1` 只有 4 条 lane、全在 `ws09` 一台，本作业又是 `heavy-verdict` 里**唯一**钉 `lane-1` 的 PR 侧消费者，于是两次成为全仓串行点：12-30 夜 ws09 关机 ⇒ `lane-1` 0/4 ⇒ 本作业排队 12h+ ⇒ `heavy-verdict` 不产出 ⇒ 所有 PR 405「Heavy Verdict is expected」；12-31 批量放行后 20 条 heavy run 每条占一个 `lane-1` 槽，排队超过一天。迁到 `db` 后槽位 4→8 且跨 `ws03`+`ws04` 两台宿主，`heavy-verdict` 的 needs 里不再有 `lane-1` 作业。
 
 **为什么单开一池**（2026-12-27 实测）：这三个作业原先挂 `io`，与 `frontend-gate`（50min）、`frontend-test` 等 PR 侧作业抢同一批 22 台机器。中午 11:5x 的现场是 43 个 pending job 里 `io` 占 29，其中 db 系列并发达 8——一条 180min 的 `db-tests` 压上去，前端作业就被顶到十几分钟起步。当时的计划是拆走后 `db` 与 `io` **零重叠**（7 条纯 io lane 摘 `io` 只留 `db`）。⚠ 2026-12-30 实测：这个摘除**没有落到 runner 侧**，8 台 `db` lane 仍全部带 `io`（`db ⊂ io`），所以「DB 长跑堵不到前端」这条隔离目前只是名义上的——db 与前端仍在抢同一批槽。
 
@@ -124,10 +126,12 @@ gh api --paginate 'repos/paulwy/TOPEMS/actions/runners?per_page=100' \
 
 这两组的成员全部是「checkout + 跑仓库内脚本」的静态门禁，PR 事件走托管、push 事件走池。「lane-1 长、lane-2 短」的划分仍然成立，但**它们的槽位重要性已经下降**——重活被 `io` / `heavy` 接走了。
 
-### 4.1 `lane-1` 的 7 条
+### 4.1 `lane-1` 的 6 条
 
-固定上池：`core-menu-tenant-gate`、`runtime-sql-contract-gate`、`seed-quality`。
+固定上池：`core-menu-tenant-gate`、`seed-quality`。
 PR 走托管、push 上池：`environment-check`、`frontend-audit`、`nightly-failure-notify`、`schema-defense-gate`。
+
+`runtime-sql-contract-gate` 2026-12-31 已迁出到 `db`（见 §3.4）：它曾是本组唯一的 PR 侧长作业，钉在 4 条全在 `ws09` 的 lane 上，直接把合并串行化。
 
 判据：单次实测 ≥ 4 分钟，或要连库 / 重建基线。放在同一组是为了让这些长作业**互相**串行，而不是同时压在同一台上互相拖死；代价是它们排队等彼此，这是 deliberate 的取舍。
 
@@ -534,6 +538,7 @@ PY
 | 2026-12-24 | 台数再对齐 47 台 / `rust` 6 台（`topems-ws01-02` 已上线并带 `rust`），并把台数与标签的**唯一来源**改为 `docs/ci/runner-inventory.json` + `check-runner-labels.py`（PR 门禁）+ 每日 API 对账（`runner-inventory-drift.yml`）。本文台数降级为「人读快照」，冲突时以 JSON 为准 | #2191 / 本 PR |
 | 2026-12-28 | 本文台数跟着基线改到 **49 台 / `lane-2` 10**：`ws06-03`/`04` 此前已进 `runner-inventory.json`（同批基线 PR），但本文 §1 还停在 47 台 / `lane-2` 8 / 天花板 47，属「JSON 改了、人读快照没改」的过期，本次一并改齐（§4.2 池行、按宿主表 WS06 2→4、并发天花板句） | 本 PR |
 | 2026-12-30 | 按池 API 实测把 §1 台数改齐**与 `runner-inventory.json` 一致**：`io` 22→30（`ws10-01…08` 增量补 `io`）、`tail` 6→14、`db` 7→8（且 8 台全部兼带 `io`）、`rust` 6→9、`heavy` 14→16，并记入「12-27 摘 `io`、12-28 收 `tail`」两项只在文档里、没有落到 runner 侧的事实 | 本 PR |
+| 2026-12-31 | `runtime-sql-contract-gate` 从 `lane-1` 迁到 `db`：lane-1 只有 4 条 lane 且全在 `ws09`，本作业是 `heavy-verdict` 里唯一钉 lane-1 的 PR 侧消费者，12-30 夜 ws09 关机即让全仓 PR 405「Heavy Verdict is expected」、12-31 批量放行后排队超一天；改宿主 PG18 后不再需要 docker/pgvector（宿主自带 vector），迁 `db` 得 8 槽 + 跨两台宿主。§1/§3.4/§4.1 同步 | 本 PR |
 | 2026-12-28 | `tail` 14→6（只留 `ws10-09…14`），解除 `lane-2 ⊂ tail`；供给表与按宿主表按 12-28 实测改齐（`io` 15 / `db` 7 / `heavy` 16 / `tail` 6 / `lane-1` 4（`ws09-01…04`）/ `lane-2` 8（`ws10-01…08`）/ `rust` 6 / `spec` 6），旧值 `heavy 14`、`lane-* 各 10`、`spec 5`、WS01 只带 `rust` 一并更正 | #2354 |
 | 2026-12-30 | `Detect Changes` 与 `Heavy Verdict · 长跑汇总` 从 `ubuntu-latest` 迁回通用池（全事件 `[self-hosted, Linux, X64, topems-ci]`，后者超时 5→10 分钟兜 lane 调度）。依据：PR #2372（run 52543785610）run 创建于 14:41Z，第一个作业 `Detect Changes` 的 createdAt 是 16:06:43Z（**85 分钟无任何作业被物化**），长跑汇总 17:44Z 才算出结论；同期 16 条 heavy lane 14 条空转、排队作业 0 个——瓶颈在托管侧而非池子。`heavy-verdict` 同时把宿主 `jq` 换成 gh 内建 `--jq`，避免迁移后「缺 jq」把必过 check 判红 | 本 PR |
 | 2026-12-30 | `rust-test` 在 CI 上给 test profile 关优化、关调试信息（`CARGO_PROFILE_TEST_OPT_LEVEL=0` / `CARGO_PROFILE_TEST_DEBUG=0`，job 级 env，不动仓库 profile）。依据 job 162635599027（ws08-01）：`Build tests with nextest` 55m12s 里 **44.5 分钟只有一行** `Compiling topems-server`（`svc/server` 自身仅 8.7k 行，耗时在把 29 个业务模块 + 依赖链进单个测试二进制），其余 208 个 crate 合计≈5 分钟——按包拆分片最大收益 4 分钟，故改压这一条的体积；若仍 >25 分钟，下一步是宿主侧装 lld 后 `-fuse-ld=lld`（ops 改动，另 PR） | 本 PR |
