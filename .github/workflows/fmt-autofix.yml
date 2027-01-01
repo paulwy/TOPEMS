@@ -69,6 +69,8 @@ jobs:
 
       - name: Commit & push formatted files
         shell: bash
+        env:
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
           set -euo pipefail
           if git diff --quiet && git diff --cached --quiet; then
@@ -81,8 +83,26 @@ jobs:
           git commit -m "style: cargo fmt --all（fmt-autofix 自动修复）"
           echo "修复文件："
           git show --stat --oneline HEAD
-          # 源分支若在 fmt 期间又前进，rebase 后重推一次
-          if ! git push; then
-            git pull --rebase origin "${{ github.event.pull_request.head.ref }}"
-            git push
+          # [K33 · 2026-12-31] Checkout 用的是 head.sha（detached HEAD），裸 `git push`
+          # 必然 `fatal: You are not currently on a branch` 并退出 128 —— #2578/#2577/#2571
+          # 三条「fmt 自动修复」全红即此例，与 PR 代码无关。必须显式把 HEAD 推到源分支 ref。
+          # 源分支已被删除（PR 已合并）时不要 push —— 那会把已删分支重新建出来
+          if ! git ls-remote --exit-code --heads origin "${PR_BRANCH}" >/dev/null 2>&1; then
+            echo "::notice::源分支 ${PR_BRANCH} 已不存在（PR 可能已合并），跳过回写"
+            exit 0
+          fi
+          push_head() { git push origin "HEAD:refs/heads/${PR_BRANCH}"; }
+          if ! push_head; then
+            # 源分支在 fmt 期间又前进：以远端分支为基重排后再推一次
+            if git fetch origin "${PR_BRANCH}"; then
+              git rebase "origin/${PR_BRANCH}"
+              if ! push_head; then
+                echo "::warning::格式化提交推回 ${PR_BRANCH} 失败（并发冲突），需人工 cargo fmt --all 后重推"
+                exit 0
+              fi
+            else
+              # PR 已合并或源分支已删除：既不需要也无法回写，切勿因此判红
+              echo "::notice::源分支 ${PR_BRANCH} 已不存在（PR 可能已合并），跳过回写"
+              exit 0
+            fi
           fi

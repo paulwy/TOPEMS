@@ -233,6 +233,7 @@ fn empty_audit_query() -> AuditLogQueryParams {
         username: None,
         action: None,
         entity_type: None,
+        entity_id: None,
         resource: None,
         status: None,
         success: None,

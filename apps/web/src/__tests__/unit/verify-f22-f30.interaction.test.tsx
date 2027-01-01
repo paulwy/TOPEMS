@@ -82,6 +82,6 @@ describe('F-22 / F-30 交互验证', () => {
     const dialog = screen.getByRole('dialog');
     const overlay = dialog.closest('[role="presentation"]') as HTMLElement | null;
     expect(overlay, '弹窗应有 role=presentation 的遮罩层').toBeTruthy();
-    expect(overlay!.style.zIndex, '浮层层级应为 --z-modal(700)').toBe('var(--z-modal, 700)');
+    expect(overlay!.style.zIndex, '浮层层级应为 --z-modal(1500)').toBe('var(--z-modal, 1500)');
   });
 });

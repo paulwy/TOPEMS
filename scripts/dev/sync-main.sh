@@ -66,11 +66,15 @@ BRANCH_AUTHOR="$(git log --reverse --format='%an' origin/main..HEAD | head -1)"
 [ -n "$BRANCH_AUTHOR" ] || die "本分支相对 origin/main 没有自有提交，无法推导分支作者身份"
 BRANCH_EMAIL="$(git log --reverse --format='%ae' origin/main..HEAD | head -1)"
 
+# 便携小写化：macOS 自带 bash 3.2 不支持 ${VAR,,}（会直接 bad substitution 崩掉），
+# 所以身份比较必须走 tr 而不是参数展开。2027-01-01 实测本机 /bin/bash 3.2.57。
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+
 # 当前 token 身份
 LOGIN="$(gh api user --jq .login 2>/dev/null || true)"
 if [ -z "$LOGIN" ]; then
   echo "提示：读不到 gh token 身份（gh auth status 可能失效），跳过身份一致性校验" >&2
-elif [ "${LOGIN,,}" != "${BRANCH_AUTHOR,,}" ]; then
+elif [ "$(lower "$LOGIN")" != "$(lower "$BRANCH_AUTHOR")" ]; then
   if [ "${ALLOW_IDENTITY_MISMATCH:-0}" != "1" ]; then
     echo "分支作者= $BRANCH_AUTHOR <$BRANCH_EMAIL>" >&2
     echo "当前 token=$LOGIN" >&2

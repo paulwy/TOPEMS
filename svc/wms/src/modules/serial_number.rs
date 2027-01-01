@@ -184,6 +184,33 @@ pub async fn list_serial_numbers(
     }
 }
 
+/// 写入前的仓库归属校验：返回不属于当前租户（或已删除/不存在）的 warehouse_id。
+///
+/// `wms.serial_numbers.warehouse_id` 是非空 uuid 但表上没有外键，写入口必须自己拦，
+/// 否则可以挂到不存在的仓库或他租户的仓库上。单条 / 更新 / 批量三个入口共用本函数，
+/// 批量只查一次，避免逐条 N 次往返。
+async fn missing_warehouses(
+    txn: &mut sqlx::PgConnection,
+    warehouse_ids: &[Uuid],
+    tenant_id: Uuid,
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    let mut ids: Vec<Uuid> = warehouse_ids.to_vec();
+    ids.sort();
+    ids.dedup();
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let found: Vec<Uuid> = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+        "wms",
+        "SELECT id FROM wms.warehouses WHERE id = ANY($1::uuid[]) AND tenant_id = $2::uuid AND deleted_at IS NULL"
+    ))
+    .bind(&ids)
+    .bind(tenant_id)
+    .fetch_all(&mut *txn)
+    .await?;
+    Ok(ids.into_iter().filter(|id| !found.contains(id)).collect())
+}
+
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["wms:serial:read"])),
@@ -199,6 +226,7 @@ pub async fn list_serial_numbers(
 pub async fn create_serial_number(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: axum::http::HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CreateSerialNumberRequest>,
 ) -> ApiResponse<SerialNumber> {
@@ -211,15 +239,23 @@ pub async fn create_serial_number(
         Ok(_) => {}
         Err(e) => return e.0,
     }
-    // 序列号是业务数据，必须落调用方租户：缺失或为零租户时拒绝写入，不再以零 UUID 兜底。
-    let tenant_id = match claims
-        .tenant_id
-        .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok())
-    {
-        Some(t) if !t.is_nil() => t,
-        _ => return ApiResponse::error(400, "缺少租户上下文：拒绝创建序列号"),
+    // 序列号是业务数据，必须落调用方租户；统一走 tenant_of（超管经 x-tenant-id 解析）。
+    // 原实现只读 claims.tenant_id，超管即便带了 header 也会被 400 拦下。
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::error(400, &msg),
     };
+    // wms.serial_numbers.warehouse_id 是非空 uuid 但表上没有外键，
+    // 之前可以挂到不存在的仓库或他租户的仓库上。
+    match missing_warehouses(&mut **txn, &[req.warehouse_id], tenant_id).await {
+        Ok(missing) if missing.is_empty() => {}
+        Ok(_) => return ApiResponse::bad_request("仓库不存在或不属于当前租户"),
+        Err(e) => {
+            tracing::error!("校验序列号仓库失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("创建序列号失败".to_string()));
+        }
+    }
+
     let id = Uuid::new_v4();
     let now = Utc::now();
 
@@ -300,6 +336,7 @@ pub async fn create_serial_number(
 pub async fn bulk_create_serial_numbers(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: axum::http::HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<Vec<CreateSerialNumberRequest>>,
 ) -> ApiResponse<Vec<SerialNumber>> {
@@ -315,15 +352,44 @@ pub async fn bulk_create_serial_numbers(
 
     let mut created_serials = Vec::new();
     let now = Utc::now();
-    // 写操作必须携带有效租户：缺失或为零租户时返回 400，禁止落零 UUID。
-    let tenant_id = match claims
-        .tenant_id
-        .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok())
-    {
-        Some(t) if !t.is_nil() => t,
-        _ => return ApiResponse::error(400, "缺少租户上下文：拒绝批量创建序列号"),
+    // 与单条创建一致：统一走 tenant_of，超管经 x-tenant-id 解析。
+    let tenant_id = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::error(400, &msg),
     };
+
+    // 原实现把 JSON 数组原样逐条插入，没有条数上限也没有空数组校验：
+    // 一个请求可以插入任意多条（内存与事务时长都不可控）。
+    const MAX_BULK_SERIALS: usize = 500;
+    if req.is_empty() {
+        return ApiResponse::bad_request("批量创建不能为空数组");
+    }
+    if req.len() > MAX_BULK_SERIALS {
+        return ApiResponse::bad_request(&format!(
+            "单次最多创建 {} 条序列号，本次 {} 条",
+            MAX_BULK_SERIALS,
+            req.len()
+        ));
+    }
+
+    // 与单条创建同口径：先一次性核对所有目标仓库都在当前租户且未删除。
+    // 原实现只在单条 / 更新入口校验仓库归属，批量入口可把序列号写到不存在或他租户的仓库。
+    let warehouse_ids: Vec<Uuid> = req.iter().map(|item| item.warehouse_id).collect();
+    match missing_warehouses(&mut **txn, &warehouse_ids, tenant_id).await {
+        Ok(missing) if missing.is_empty() => {}
+        Ok(missing) => {
+            let listed = missing
+                .iter()
+                .map(|id| id.to_string())
+                .collect::<Vec<_>>()
+                .join(", ");
+            return ApiResponse::bad_request(&format!("仓库不存在或不属于当前租户：{listed}"));
+        }
+        Err(e) => {
+            tracing::error!("校验序列号仓库失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("批量创建序列号失败".to_string()));
+        }
+    }
 
     // 先全量校验质量状态，避免第一条写入成功后因后续非法值留下部分结果。
     for item in &req {
@@ -412,6 +478,7 @@ pub async fn get_serial_number(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
+    headers: axum::http::HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<SerialNumber> {
     let mut guard = txn_arc.lock().await;
@@ -431,10 +498,15 @@ pub async fn get_serial_number(
         }
     };
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let result = sqlx::query_as::<_, SerialNumber>(
-        only_own_schema_query!("wms", "SELECT id, tenant_id, serial_no, sku, material_name, specification, unit, warehouse_id, warehouse_name, location_id, location_code, supplier_id, supplier_name, batch_no, production_date, expiry_date, quality_status, status, warranty_start_date, warranty_end_date, inbound_order_no, outbound_order_no, current_owner, unit_price, remark, created_at, updated_at FROM wms.serial_numbers WHERE deleted_at IS NULL AND id = $1 AND status = ANY(ARRAY['in_stock','reserved','out_stock','frozen','scrapped']) AND quality_status = ANY(ARRAY['pending','inspecting','qualified','unqualified'])"),
+        only_own_schema_query!("wms", "SELECT id, tenant_id, serial_no, sku, material_name, specification, unit, warehouse_id, warehouse_name, location_id, location_code, supplier_id, supplier_name, batch_no, production_date, expiry_date, quality_status, status, warranty_start_date, warranty_end_date, inbound_order_no, outbound_order_no, current_owner, unit_price, remark, created_at, updated_at FROM wms.serial_numbers WHERE deleted_at IS NULL AND tenant_id = $2::uuid AND id = $1 AND status = ANY(ARRAY['in_stock','reserved','out_stock','frozen','scrapped']) AND quality_status = ANY(ARRAY['pending','inspecting','qualified','unqualified'])"),
     )
     .bind(serial_id)
+    .bind(tenant)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -451,7 +523,7 @@ pub async fn get_serial_number(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:serial:read"])),
-    path = "/serial-numbers/by-serial/{serial_no}",
+    path = "/api/wms/serial-numbers/by-serial/{serial_no}",
     tag = "serial_number",
     operation_id = "get_by_serial_no",
     responses(
@@ -462,6 +534,7 @@ pub async fn get_by_serial_no(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(serial_no): Path<String>,
+    headers: axum::http::HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<SerialNumber> {
     let mut guard = txn_arc.lock().await;
@@ -474,10 +547,15 @@ pub async fn get_by_serial_no(
         Err(e) => return e.0,
     }
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let result = sqlx::query_as::<_, SerialNumber>(
-        only_own_schema_query!("wms", "SELECT id, tenant_id, serial_no, sku, material_name, specification, unit, warehouse_id, warehouse_name, location_id, location_code, supplier_id, supplier_name, batch_no, production_date, expiry_date, quality_status, status, warranty_start_date, warranty_end_date, inbound_order_no, outbound_order_no, current_owner, unit_price, remark, created_at, updated_at FROM wms.serial_numbers WHERE deleted_at IS NULL AND serial_no = $1 AND status = ANY(ARRAY['in_stock','reserved','out_stock','frozen','scrapped']) AND quality_status = ANY(ARRAY['pending','inspecting','qualified','unqualified'])"),
+        only_own_schema_query!("wms", "SELECT id, tenant_id, serial_no, sku, material_name, specification, unit, warehouse_id, warehouse_name, location_id, location_code, supplier_id, supplier_name, batch_no, production_date, expiry_date, quality_status, status, warranty_start_date, warranty_end_date, inbound_order_no, outbound_order_no, current_owner, unit_price, remark, created_at, updated_at FROM wms.serial_numbers WHERE deleted_at IS NULL AND tenant_id = $2::uuid AND serial_no = $1 AND status = ANY(ARRAY['in_stock','reserved','out_stock','frozen','scrapped']) AND quality_status = ANY(ARRAY['pending','inspecting','qualified','unqualified'])"),
     )
     .bind(serial_no)
+    .bind(tenant)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -494,7 +572,7 @@ pub async fn get_by_serial_no(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/serial-numbers/by-batch/{batch_no}",
+    path = "/api/wms/serial-numbers/by-batch/{batch_no}",
     tag = "serial_number",
     operation_id = "get_by_batch",
     responses(
@@ -505,6 +583,7 @@ pub async fn get_by_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(batch_no): Path<String>,
+    headers: axum::http::HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<Vec<SerialNumber>> {
     let mut guard = txn_arc.lock().await;
@@ -517,10 +596,15 @@ pub async fn get_by_batch(
         Err(e) => return e.0,
     }
 
+    let tenant = match tenant_of(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
     let result = sqlx::query_as::<_, SerialNumber>(
-        only_own_schema_query!("wms", "SELECT id, tenant_id, serial_no, sku, material_name, specification, unit, warehouse_id, warehouse_name, location_id, location_code, supplier_id, supplier_name, batch_no, production_date, expiry_date, quality_status, status, warranty_start_date, warranty_end_date, inbound_order_no, outbound_order_no, current_owner, unit_price, remark, created_at, updated_at FROM wms.serial_numbers WHERE deleted_at IS NULL AND batch_no = $1 AND status = ANY(ARRAY['in_stock','reserved','out_stock','frozen','scrapped']) AND quality_status = ANY(ARRAY['pending','inspecting','qualified','unqualified']) ORDER BY created_at DESC"),
+        only_own_schema_query!("wms", "SELECT id, tenant_id, serial_no, sku, material_name, specification, unit, warehouse_id, warehouse_name, location_id, location_code, supplier_id, supplier_name, batch_no, production_date, expiry_date, quality_status, status, warranty_start_date, warranty_end_date, inbound_order_no, outbound_order_no, current_owner, unit_price, remark, created_at, updated_at FROM wms.serial_numbers WHERE deleted_at IS NULL AND tenant_id = $2::uuid AND batch_no = $1 AND status = ANY(ARRAY['in_stock','reserved','out_stock','frozen','scrapped']) AND quality_status = ANY(ARRAY['pending','inspecting','qualified','unqualified']) ORDER BY created_at DESC"),
     )
     .bind(batch_no)
+    .bind(tenant)
     .fetch_all(&mut **txn)
     .await;
 
@@ -581,6 +665,26 @@ pub async fn update_serial_number(
             return ApiResponse::from(TopemsError::ValidationFailed(message));
         }
     };
+
+    // 更新允许改 warehouse_id，但此前不校验目标仓归属，可把序列号挪到他租户仓库。
+    if let Some(warehouse_id) = req.warehouse_id {
+        let warehouse_existed = sqlx::query_scalar::<_, i32>(only_own_schema_query!(
+            "wms",
+            "SELECT 1 FROM wms.warehouses WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
+        ))
+        .bind(warehouse_id)
+        .bind_tenant_scope(&tenant_scope)
+        .fetch_optional(&mut **txn)
+        .await;
+        match warehouse_existed {
+            Ok(Some(_)) => {}
+            Ok(None) => return ApiResponse::bad_request("仓库不存在或不属于当前租户"),
+            Err(e) => {
+                tracing::error!("校验序列号仓库失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("更新序列号失败".to_string()));
+            }
+        }
+    }
 
     let requested_quality = match req.quality_status.as_deref() {
         None => None,
@@ -779,10 +883,14 @@ pub async fn get_serial_number_statistics(
         Err(e) => return e.0,
     }
 
-    let warehouse_id = params
-        .get("warehouse_id")
-        .and_then(|v| v.as_str())
-        .and_then(|s| Uuid::parse_str(s).ok());
+    // 非法 UUID 原先被静默忽略 → 退回「不限仓库」的全仓统计，这里显式 400
+    let warehouse_id = match params.get("warehouse_id").and_then(|v| v.as_str()) {
+        Some(raw) if !raw.trim().is_empty() => match Uuid::parse_str(raw.trim()) {
+            Ok(u) => Some(u),
+            Err(_) => return ApiResponse::bad_request("warehouse_id 不是合法 UUID"),
+        },
+        _ => None,
+    };
 
     let result = sqlx::query(
         only_own_schema_query!("wms", r#"
@@ -830,7 +938,7 @@ pub async fn get_serial_number_statistics(
     // 本服务权限粒度只有 wms:read / wms:write（见 shared/permission.rs 的映射），
     // 此前注解写 wms:transfer:write 在权限表里根本不存在，与真实校验口径不一致。
     security(("BearerAuth" = ["wms:write"])),
-    path = "/serial-numbers/{id}/transfer-location",
+    path = "/api/wms/serial-numbers/{id}/transfer-location",
     tag = "serial_number",
     operation_id = "transfer_location",
     request_body = TransferLocationRequest,
@@ -969,7 +1077,7 @@ pub async fn transfer_location(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:read"])),
-    path = "/serial-numbers/{id}/trace",
+    path = "/api/wms/serial-numbers/{id}/trace",
     tag = "serial_number",
     operation_id = "get_trace",
     responses(
@@ -1024,14 +1132,16 @@ pub async fn get_trace(
 
     match row {
         Ok(Some(r)) => {
+            // 原来用 Row::get 强解，status（列可空）/location_code 为 NULL 时会直接 panic；
+            // 追踪查询不该因为一行历史数据把请求打成 500。
             let record = serde_json::json!({
-                "id": r.get::<Uuid, _>("id"),
-                "serial_no": r.get::<String, _>("serial_no"),
-                "batch_no": r.get::<Option<String>, _>("batch_no"),
-                "status": r.get::<String, _>("status"),
-                "location": r.get::<Option<String>, _>("location_code"),
-                "created_at": r.get::<chrono::DateTime<Utc>, _>("created_at"),
-                "updated_at": r.get::<chrono::DateTime<Utc>, _>("updated_at"),
+                "id": r.try_get::<Uuid, _>("id").ok(),
+                "serial_no": r.try_get::<String, _>("serial_no").unwrap_or_default(),
+                "batch_no": r.try_get::<Option<String>, _>("batch_no").unwrap_or(None),
+                "status": r.try_get::<Option<String>, _>("status").unwrap_or(None),
+                "location": r.try_get::<Option<String>, _>("location_code").unwrap_or(None),
+                "created_at": r.try_get::<chrono::DateTime<Utc>, _>("created_at").ok(),
+                "updated_at": r.try_get::<chrono::DateTime<Utc>, _>("updated_at").ok(),
                 "event_type": "lifecycle",
             });
             ApiResponse::success(vec![record], "获取序列号追踪成功")

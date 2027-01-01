@@ -60,6 +60,11 @@ pub struct AuditLogQueryParams {
     pub username: Option<String>,
     pub action: Option<String>,
     pub entity_type: Option<String>,
+    /// 实体 ID 过滤（audit_logs.entity_id，uuid）。
+    ///
+    /// 与 `entity_type` 成对使用；非 uuid 的取值由调用方提前拒绝，避免
+    /// `entity_id = $n::uuid` 在库内抛类型错误被当成 500。
+    pub entity_id: Option<Uuid>,
     pub resource: Option<String>,
     pub status: Option<String>,
     pub success: Option<bool>,
@@ -113,6 +118,108 @@ pub struct ExportQueryParams {
     pub status: Option<String>,
     pub user_id: Option<String>,
     pub search: Option<String>,
+}
+
+/// 访问审计列表/导出查询参数。
+///
+/// 只声明 `public.audit_logs` 真实支持的过滤条件：`module`（该表无此列）与
+/// `trace_id`（该表无此列，此前被错误映射到 `resource` 从而静默失效）一律不再
+/// 出现在契约里，避免前端传了参数却拿全量数据。
+#[derive(Debug, Deserialize, Default)]
+pub struct AccessLogQuery {
+    pub user_id: Option<String>,
+    pub user_name: Option<String>,
+    pub operation: Option<String>,
+    pub resource_type: Option<String>,
+    pub resource_id: Option<String>,
+    pub success: Option<bool>,
+    pub search: Option<String>,
+    pub start_time: Option<String>,
+    pub end_time: Option<String>,
+    /// 导出格式（csv / json），仅导出端点使用；默认 csv。
+    pub format: Option<String>,
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+}
+
+impl AccessLogQuery {
+    /// 收敛为 `audit_logs` 来源的统一查询参数。
+    ///
+    /// `resource_id` 必须是 uuid（`entity_id = $n::uuid` 需要）；非法取值返回
+    /// 可直接转 400 的中文原因，不允许落到库内变成 500。
+    pub fn into_audit_params(&self) -> Result<AuditLogQueryParams, String> {
+        let entity_id = match self.resource_id.as_deref().map(str::trim) {
+            None | Some("") => None,
+            Some(raw) => Some(
+                Uuid::parse_str(raw)
+                    .map_err(|_| format!("resource_id 必须是实体 UUID，收到：{raw}"))?,
+            ),
+        };
+        Ok(AuditLogQueryParams {
+            source: Some("audit_logs".to_string()),
+            user_id: self.user_id.clone(),
+            username: self.user_name.clone(),
+            action: self.operation.clone(),
+            entity_type: self.resource_type.clone(),
+            entity_id,
+            resource: None,
+            status: None,
+            success: self.success,
+            ip_address: None,
+            start_date: self.start_time.clone(),
+            end_date: self.end_time.clone(),
+            search: self.search.clone(),
+            page: self.page,
+            page_size: self.page_size,
+        })
+    }
+}
+
+/// 权限变更审计（`public.permission_audit_logs`）查询参数。
+///
+/// 该表只有 user_id / action / changed_at / old_value / new_value 可过滤，
+/// 没有 `change_type`、`role_id`、`permission_id` 等列——这些参数不再出现在契约里。
+#[derive(Debug, Deserialize, Default)]
+pub struct PermissionChangeQuery {
+    pub user_id: Option<String>,
+    pub user_name: Option<String>,
+    pub operation: Option<String>,
+    pub search: Option<String>,
+    pub start_time: Option<String>,
+    pub end_time: Option<String>,
+    /// 导出格式（csv / json），仅导出端点使用；默认 csv。
+    pub format: Option<String>,
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+}
+
+impl PermissionChangeQuery {
+    pub fn into_audit_params(&self) -> AuditLogQueryParams {
+        AuditLogQueryParams {
+            source: Some("permission_audit_logs".to_string()),
+            user_id: self.user_id.clone(),
+            username: self.user_name.clone(),
+            action: self.operation.clone(),
+            entity_type: None,
+            entity_id: None,
+            resource: None,
+            status: None,
+            success: None,
+            ip_address: None,
+            start_date: self.start_time.clone(),
+            end_date: self.end_time.clone(),
+            search: self.search.clone(),
+            page: self.page,
+            page_size: self.page_size,
+        }
+    }
+}
+
+/// 访问审计统计查询参数（`audit_logs` 统计当前只支持时间区间）。
+#[derive(Debug, Deserialize, Default)]
+pub struct AccessLogStatsQuery {
+    pub start_time: Option<String>,
+    pub end_time: Option<String>,
 }
 
 // ==================== Handler ====================
@@ -460,6 +567,7 @@ pub async fn query_audit_logs(
                   AND ($8::text IS NULL OR COALESCE(user_name, '') ILIKE '%' || $8 || '%'
                        OR COALESCE(action, '') ILIKE '%' || $8 || '%'
                        OR COALESCE(entity_type, '') ILIKE '%' || $8 || '%')
+                  AND ($9::uuid IS NULL OR entity_id = $9)
                 "#,
             )
             .bind(params.user_id.as_deref())
@@ -470,6 +578,7 @@ pub async fn query_audit_logs(
             .bind(start_date)
             .bind(end_date)
             .bind(params.search.as_deref())
+            .bind(params.entity_id)
             .fetch_one(&mut scope)
             .await;
             sp_finish(&mut scope, "sp_audit_total", total.is_ok()).await;
@@ -525,8 +634,9 @@ pub async fn query_audit_logs(
                   AND ($8::text IS NULL OR COALESCE(user_name, '') ILIKE '%' || $8 || '%'
                        OR COALESCE(action, '') ILIKE '%' || $8 || '%'
                        OR COALESCE(entity_type, '') ILIKE '%' || $8 || '%')
+                  AND ($9::uuid IS NULL OR entity_id = $9)
                 ORDER BY created_at DESC
-                LIMIT $9 OFFSET $10
+                LIMIT $10 OFFSET $11
                 "#,
             )
             .bind(params.user_id.as_deref())
@@ -537,6 +647,7 @@ pub async fn query_audit_logs(
             .bind(start_date)
             .bind(end_date)
             .bind(params.search.as_deref())
+            .bind(params.entity_id)
             .bind(page_size)
             .bind(offset)
             .fetch_all(&mut scope)
@@ -1806,5 +1917,85 @@ mod tests {
         assert!(output.starts_with("id,source"));
         assert!(output.contains("create"));
         assert!(output.contains("alice"));
+    }
+}
+
+#[cfg(test)]
+mod access_log_query_tests {
+    use super::*;
+
+    #[test]
+    fn access_log_maps_supported_filters() {
+        let query = AccessLogQuery {
+            user_id: Some("u-1".to_string()),
+            user_name: Some("alice".to_string()),
+            operation: Some("order.update".to_string()),
+            resource_type: Some("order".to_string()),
+            resource_id: Some("8f14e45f-ceea-467f-a8e0-1d0b2d6d7c11".to_string()),
+            success: Some(true),
+            search: Some("alice".to_string()),
+            start_time: Some("2026-12-01T00:00:00Z".to_string()),
+            end_time: Some("2026-12-02T00:00:00Z".to_string()),
+            format: None,
+            page: Some(2),
+            page_size: Some(50),
+        };
+        let Ok(params) = query.into_audit_params() else {
+            panic!("uuid resource_id 应通过");
+        };
+        assert_eq!(params.source.as_deref(), Some("audit_logs"));
+        assert_eq!(params.username.as_deref(), Some("alice"));
+        assert_eq!(params.action.as_deref(), Some("order.update"));
+        assert_eq!(params.entity_type.as_deref(), Some("order"));
+        assert_eq!(
+            params.entity_id.map(|v| v.to_string()).as_deref(),
+            Some("8f14e45f-ceea-467f-a8e0-1d0b2d6d7c11")
+        );
+        assert_eq!(params.success, Some(true));
+        assert_eq!(params.search.as_deref(), Some("alice"));
+        assert!(params.resource.is_none(), "trace_id/resource 不再参与过滤");
+        assert_eq!(params.page, Some(2));
+        assert_eq!(params.page_size, Some(50));
+    }
+
+    #[test]
+    fn access_log_rejects_non_uuid_resource_id() {
+        let query = AccessLogQuery {
+            resource_id: Some("order-123".to_string()),
+            ..Default::default()
+        };
+        match query.into_audit_params() {
+            Ok(_) => panic!("非 uuid resource_id 必须被拒绝"),
+            Err(err) => assert!(err.contains("resource_id")),
+        }
+    }
+
+    #[test]
+    fn access_log_blank_resource_id_is_absent() {
+        let query = AccessLogQuery {
+            resource_id: Some("   ".to_string()),
+            ..Default::default()
+        };
+        let Ok(params) = query.into_audit_params() else {
+            panic!("空白 resource_id 应视为未传");
+        };
+        assert!(params.entity_id.is_none());
+    }
+
+    #[test]
+    fn permission_change_query_only_uses_real_columns() {
+        let query = PermissionChangeQuery {
+            operation: Some("role_assignment".to_string()),
+            search: Some("admin".to_string()),
+            ..Default::default()
+        };
+        let params = query.into_audit_params();
+        assert_eq!(params.source.as_deref(), Some("permission_audit_logs"));
+        assert_eq!(params.action.as_deref(), Some("role_assignment"));
+        assert_eq!(params.search.as_deref(), Some("admin"));
+        assert!(
+            params.entity_type.is_none(),
+            "permission_audit_logs 无 entity_type 列"
+        );
     }
 }

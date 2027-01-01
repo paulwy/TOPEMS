@@ -111,6 +111,38 @@ function inSkipDir(file) {
   return path.relative(ROOT, file).split(path.sep).some((seg) => SKIP_DIRS.has(seg));
 }
 
+/** 偏移 col 处是否落在注释里：行首注释（//、/*、*、#），或同行内、字符串字面量之外的 //。
+ *  后端 BE_PATTERNS 对全文直接跑正则，不剔注释就会把 `// 置 status='paid'` 这类说明文字
+ *  当成业务在用的状态值：2026-12-31 实测 main 上 75 处注释命中，其中 9 个值（erp:paid、
+ *  finance:sent/success、hrm:cancelled/published/closed、qms:passed、rd:released/rejected）
+ *  在代码里根本不存在，纯靠注释进了词表。#2631 的 `reversed` 也是同一机制（见该 PR 的
+ *  settlement_v55.rs 冲正说明注释）。前端 scan() 早有行首排除，这里补齐并覆盖行尾注释。 */
+function inComment(src, col) {
+  if (/^\s*(\/\/|\/\*|\*|#)/.test(src)) return true;
+  let i = 0;
+  let quote = null;
+  while (i < col) {
+    const c = src[i];
+    if (quote) {
+      if (c === '\\') {
+        i += 2;
+        continue;
+      }
+      if (c === quote) quote = null;
+      i++;
+      continue;
+    }
+    if (c === '"' || c === "'") {
+      quote = c;
+      i++;
+      continue;
+    }
+    if (c === '/' && src[i + 1] === '/') return true;
+    i++;
+  }
+  return false;
+}
+
 /** 从文件路径推域：apps/web/src/components/<domain>/... 或 apps/web/src/modules/<domain>/... */
 function domainOf(file, root) {
   const rel = path.relative(root, file).split(path.sep);
@@ -266,6 +298,7 @@ function runScan() {
       const rel = path.relative(svcRoot, file).split(path.sep);
       const svc = rel[0];
       const text = fs.readFileSync(file, 'utf8');
+      const lines = text.split('\n');
       const seen = new Set();
       for (const re of BE_PATTERNS) {
         re.lastIndex = 0;
@@ -274,6 +307,9 @@ function runScan() {
           const line = text.slice(0, m.index).split('\n').length;
           const key = `${line}|${m[1]}`;
           if (seen.has(key)) continue;
+          const src = lines[line - 1] || '';
+          const col = m.index - (text.lastIndexOf('\n', m.index - 1) + 1);
+          if (inComment(src, col)) continue; // 注释里的 status 说明文字不算业务词
           seen.add(key);
           record(be, svc, m[1], `${path.relative(ROOT, file)}:${line}`);
         }
@@ -308,7 +344,18 @@ if (args.includes('--selftest')) {
       ].join('\n') + '\n'
     );
     write('apps/web/src/components/orders/List.test.tsx', "if (x.status === 'test_only') {}\n");
-    write('svc/wms/src/lib.rs', 'let status = "receiving";\n');
+    write(
+      'svc/wms/src/lib.rs',
+      [
+        'let status = "receiving";',
+        "// status = 'ghost_line'",
+        "/// status = 'ghost_doc'",
+        "/* status = 'ghost_block' */",
+        " * status = 'ghost_block_cont'",
+        'let url = "http://a/b"; let status = "paid_url";',
+        'status = "paid_real"; // status = \'ghost_tail\'',
+      ].join('\n') + '\n'
+    );
     write(
       'svc/monitor/src/slo.rs',
       [
@@ -346,9 +393,10 @@ if (args.includes('--selftest')) {
     const beVals = [...(be.get('wms') || new Map()).keys()].sort().join(',');
     const monVals = [...(be.get('monitor') || new Map()).keys()].sort().join(',');
     if (feVals !== 'pending,picking') bad.push(`前端值集期望 pending,picking，实际 ${feVals || '(空)'}`);
-    if (beVals !== 'receiving') bad.push(`后端值集期望 receiving，实际 ${beVals || '(空)'}`);
+    if (beVals !== 'paid_real,paid_url,receiving') bad.push(`后端值集期望 paid_real,paid_url,receiving，实际 ${beVals || '(空)'}`);
     if (monVals !== 'healthy,warning') bad.push(`后端 status 语境值集期望 healthy,warning，实际 ${monVals || '(空)'}`);
-    for (const banned of ['commented_out', 'not_a_status', 'test_only', 'string', 'not_a_status_literal']) {
+    for (const banned of ['commented_out', 'not_a_status', 'test_only', 'string', 'not_a_status_literal',
+      'ghost_line', 'ghost_doc', 'ghost_block', 'ghost_block_cont', 'ghost_tail']) {
       const hit = [...fe.values()].some((m) => m.has(banned)) || [...be.values()].some((m) => m.has(banned));
       if (hit) bad.push(`不该入词表的值被收录：${banned}`);
     }

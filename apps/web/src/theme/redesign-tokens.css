@@ -115,16 +115,29 @@
      ============================================================ */
 
   /* ============================================================
-     6. Z-Index 层
+     6. Z-Index 层 —— 已整体迁出本文件（第 49 轮）
+     ------------------------------------------------------------
+     原先在此自定义 8 档（base 0 / dropdown 100 / sticky 200 / fixed 300 /
+     popover 400 / tooltip 500 / modal 700 / devtools 9000），与入口
+     generated-tokens.css 的同名令牌并存：
+
+       · base / dropdown / sticky / fixed —— 同值重复，纯冗余
+       · popover 400 vs 1600、tooltip 500 vs 1200、modal 700 vs 1500 —— 同名不同值
+       · devtools 9000 与入口的 --z-dev-tools-bar 9998 是两个名字
+
+     因为本文件是懒加载的（组件内局部 import），访问过任意 redesign 页面之后
+     `--z-modal` 会从 1500 掉成 700，而 `--z-toast`(800) 反而浮到弹窗之上 ——
+     同一个元素的层级随「有没有访问过 redesign 页面」变化。这与第 33 轮删掉
+     本文件里 80ms / 400ms 时长是同一个病，也违反了文件头写明的边界：
+     被全局组件（TopBar / SideRail / Tooltip / Modal / Toast / Drawer …）依赖的
+     令牌一律放入口层。
+
+     z 层现在只有两处定义，别再往这里加：
+       generated-tokens.css  —— 31 档，由 designTokens.zIndex 生成
+       semantic-surfaces.css —— --z-modal-backdrop 600 / --z-toast 800
+
+     由 `check-design-tokens.mjs` 的 `z-layer-definition-outside-entry` 判据守。
      ============================================================ */
-  --z-base: 0;
-  --z-dropdown: 100;
-  --z-sticky: 200;
-  --z-fixed: 300;
-  --z-popover: 400;
-  --z-tooltip: 500;
-  --z-modal: 700;
-  --z-devtools: 9000;
 }
 
 [data-theme='light'],

@@ -581,27 +581,25 @@ export interface ReplenishmentSuggestion {
   updated_at: string;
 }
 
+/**
+ * 与后端 `/api/wms/smart-replenishment/orders` 的返回体逐字段对齐
+ * （见 `svc/wms/src/modules/smart_replenishment/orders.rs::order_row_to_json`）。
+ *
+ * `wms.replenishment_orders` 只有 warehouse_id / warehouse_name / status /
+ * total_quantity / total_amount 这几列；supplier_* / order_type / expected_date /
+ * priority / remarks / created_by / approved_* 后端都不返回，声明出来只会让页面
+ * 渲染出永远为空的列（#2460 已按此收敛，勿再加回）。
+ */
 export interface ReplenishmentOrder {
   id: string;
-  order_number: string;
-  warehouse_id: string;
+  order_number?: string;
+  warehouse_id?: string;
   warehouse_name?: string;
-  supplier_id?: string;
-  supplier_name?: string;
-  order_type: string;
   status: string;
   total_quantity?: number;
   total_amount?: number;
-  expected_date?: string;
-  priority?: string;
-  source?: string;
-  related_suggestion_ids?: string[];
-  remarks?: string;
-  created_by?: string;
-  approved_by?: string;
-  approved_at?: string;
-  created_at: string;
-  updated_at: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface ReplenishmentOrderItem {
