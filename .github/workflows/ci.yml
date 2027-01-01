@@ -19,8 +19,11 @@ name: CI
 #      原先按 runner 实例隔离（runner.temp/../.pnpm-store）导致同宿主 6 个 runner
 #      各留一份 1.6G，ws09 一个宿主就占 ~11G，冷启动还要各填一遍。
 #   2) 共享后并发写坏的概率上升，因此所有 install 走 scripts/ci/pnpm-install-retry.sh：
-#      命中 ERR_PNPM_READ_FROM_STORE / Unexpected end of JSON input 时清空 store 重试一次
-#      （store 是纯缓存，可重建）；非 store 类失败原样红，不重试不掩盖。
+#      命中 store 类故障（ERR_PNPM_READ_FROM_STORE / Unexpected end of JSON input /
+#      ERR_PNPM_ENOENT 且带 pnpm-store 路径 / 共享 store 不可写）时，降级到 per-runner
+#      私有 store 重试一次；非 store 类失败原样红，不重试不掩盖。
+#      注意：**不清空宿主共享 store** —— 同宿主并行 job 会因 copyfile 的 blob 被抽走
+#      而报 ERR_PNPM_ENOENT（2027-01-01 job 164551228243 实测），一次自愈变别人故障。
 #   3) 新增 job 时请同样用该脚本 + npm_config_store_dir，别写成裸 pnpm install。
 on:
   push:
