@@ -68,7 +68,6 @@ use crate::shared::AppState;
 use topems_shared_core::{response::ApiResponse, TopemsError};
 
 use topems_shared_auth::auth::Claims;
-use topems_shared_auth::get_tenant_id_from_claims;
 use topems_shared_auth::mdm_publish::defer_master_data_event;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::locale::Locale;
@@ -177,76 +176,26 @@ pub struct AuxQueryParams {
     pub end_date: Option<DateTime<Utc>>,
 }
 
-async fn count_table_with_tenant(
+/// 财务看板单值统计。
+///
+/// 复用请求事务（租户/公司 RLS GUC 由 `tenant_middleware` 与 [`Db::scope_with`] 落位），
+/// 同时把租户作为 `$1` 绑定参数写入显式谓词，使看板口径与 `list_vouchers` /
+/// `list_receivables` / `list_payables` 等列表完全一致，不依赖 RLS 策略是否覆盖对应表。
+///
+/// `sql` 必须是调用处经 `only_own_schema_query!("finance", ..)` 做过 schema 边界校验的
+/// 代码内固定只读语句（表名/状态均为常量，不得拼接外部输入），且恰好包含一个 `$1`
+/// 租户占位符。
+async fn dashboard_scalar(
     db: &Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
-    table: &str,
-    _tenant_id: Option<Uuid>,
+    sql: &'static str,
+    tenant_id: Uuid,
 ) -> Result<i64, sqlx::Error> {
-    // 复用请求事务：租户/系统通道由 tenant_middleware 的 GUC 决定（超管未选租户在中间件被拦 400）
     let mut scope = db.scope_with(txn).await?;
-    let result = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM {}",
-        table
-    )))
-    .fetch_one(&mut scope)
-    .await?;
-    scope.commit().await?;
-    Ok(result)
-}
-
-async fn count_table_with_tenant_and_status(
-    db: &Db,
-    txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
-    table: &str,
-    _tenant_id: Option<Uuid>,
-    status: &str,
-) -> Result<i64, sqlx::Error> {
-    // 复用请求事务：租户/系统通道由 tenant_middleware 的 GUC 决定（超管未选租户在中间件被拦 400）
-    let mut scope = db.scope_with(txn).await?;
-    let result = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM {} WHERE status::text = $1",
-        table
-    )))
-    .bind(status)
-    .fetch_one(&mut scope)
-    .await?;
-    scope.commit().await?;
-    Ok(result)
-}
-
-async fn sum_table_with_tenant(
-    db: &Db,
-    txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
-    table: &str,
-    _tenant_id: Option<Uuid>,
-) -> Result<i64, sqlx::Error> {
-    // 复用请求事务：租户/系统通道由 tenant_middleware 的 GUC 决定（超管未选租户在中间件被拦 400）
-    let mut scope = db.scope_with(txn).await?;
-    let result = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COALESCE(SUM(amount), 0)::bigint FROM {}",
-        table
-    )))
-    .fetch_one(&mut scope)
-    .await?;
-    scope.commit().await?;
-    Ok(result)
-}
-
-async fn sum_overdue_with_tenant(
-    db: &Db,
-    txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
-    table: &str,
-    _tenant_id: Option<Uuid>,
-) -> Result<i64, sqlx::Error> {
-    // 复用请求事务：租户/系统通道由 tenant_middleware 的 GUC 决定（超管未选租户在中间件被拦 400）
-    let mut scope = db.scope_with(txn).await?;
-    let result = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COALESCE(SUM(amount), 0)::bigint FROM {} WHERE due_date < NOW() AND status = 'unpaid'",
-        table
-    )))
-    .fetch_one(&mut scope)
-    .await?;
+    let result = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.to_string()))
+        .bind(tenant_id)
+        .fetch_one(&mut scope)
+        .await?;
     scope.commit().await?;
     Ok(result)
 }
@@ -2555,10 +2504,14 @@ pub async fn get_dashboard_handler(
     let Some(txn) = txn_guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失");
     };
-    let tenant_id: Option<Uuid> = if claims.is_superuser {
-        None
-    } else {
-        Some(get_tenant_id_from_claims(&claims))
+    // 与 list_vouchers 同一租户解析：租户中间件已强制超管携带 `x-tenant-id` 并把
+    // claims.tenant_id 改写为目标租户（同时校验成员关系），这里不再对超管置 None。
+    // 旧实现把 None 传给被忽略的 `_tenant_id`，统计只能裸查，命中 forecast/占位骨架表
+    // 或被 RLS 过滤，表现为看板 12 项恒为 0（凭证列表却有数据）。
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
 
     // 看板取数：任一统计查询失败都必须显形（此前 helper 把失败洗成 0，页面显示「全 0 看板」）
@@ -2574,67 +2527,162 @@ pub async fn get_dashboard_handler(
         };
     }
 
+    // 统计口径与各列表 / 账龄 service 对齐：
+    // - 凭证：finance.core_finance_vouchers（旧实现误查 forecast 裸骨架表 finance.vouchers，
+    //   该表仅 id/tenant_id/voucher_no/entity_id/status/created_at 几列且无业务数据）；
+    // - 付款：finance.core_finance_payments（状态机见 ap_payment_status，pending=审批中）；
+    // - 应收/应付：finance.erp_receivables / finance.erp_payables（旧实现误查仅 id 列的
+    //   占位骨架表 finance.receivables / finance.payables）；逾期按账龄口径
+    //   due_date < 当前日期 且 settlement_status IN ('unpaid','partial')——'unpaid' 是
+    //   settlement_status 的取值，不是 status；逾期金额与账龄服务一致，按净额
+    //   amount 扣减已收/已付（GREATEST(..., 0) 兜底），不按单据全额高估；
+    // - 审批：finance.core_finance_approval_workflows（该表无 deleted_at 软删列）。
+    // 除审批表外均带 deleted_at IS NULL，所有查询都带 tenant_id 显式谓词，租户走 $1 绑定。
     let total_vouchers = dash!(
-        count_table_with_tenant(&state.db, txn, "vouchers", tenant_id),
+        dashboard_scalar(
+            &state.db,
+            txn,
+            only_own_schema_query!(
+                "finance",
+                r#"SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE deleted_at IS NULL AND tenant_id = $1"#
+            ),
+            tenant_id
+        ),
         "total_vouchers"
     );
     let draft_vouchers = dash!(
-        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "draft"),
+        dashboard_scalar(
+            &state.db,
+            txn,
+            only_own_schema_query!(
+                "finance",
+                r#"SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE deleted_at IS NULL AND tenant_id = $1 AND status::text = 'draft'"#
+            ),
+            tenant_id
+        ),
         "draft_vouchers"
     );
     let submitted_vouchers = dash!(
-        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "submitted"),
+        dashboard_scalar(
+            &state.db,
+            txn,
+            only_own_schema_query!(
+                "finance",
+                r#"SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE deleted_at IS NULL AND tenant_id = $1 AND status::text = 'submitted'"#
+            ),
+            tenant_id
+        ),
         "submitted_vouchers"
     );
     let approved_vouchers = dash!(
-        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "approved"),
+        dashboard_scalar(
+            &state.db,
+            txn,
+            only_own_schema_query!(
+                "finance",
+                r#"SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE deleted_at IS NULL AND tenant_id = $1 AND status::text = 'approved'"#
+            ),
+            tenant_id
+        ),
         "approved_vouchers"
     );
     let posted_vouchers = dash!(
-        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "posted"),
+        dashboard_scalar(
+            &state.db,
+            txn,
+            only_own_schema_query!(
+                "finance",
+                r#"SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE deleted_at IS NULL AND tenant_id = $1 AND status::text = 'posted'"#
+            ),
+            tenant_id
+        ),
         "posted_vouchers"
     );
 
     let total_payments = dash!(
-        count_table_with_tenant(&state.db, txn, "core_finance_payments", tenant_id),
+        dashboard_scalar(
+            &state.db,
+            txn,
+            only_own_schema_query!(
+                "finance",
+                r#"SELECT COUNT(*) FROM finance.core_finance_payments WHERE deleted_at IS NULL AND tenant_id = $1"#
+            ),
+            tenant_id
+        ),
         "total_payments"
     );
     let pending_payments = dash!(
-        count_table_with_tenant_and_status(
+        dashboard_scalar(
             &state.db,
             txn,
-            "core_finance_payments",
-            tenant_id,
-            "pending"
+            only_own_schema_query!(
+                "finance",
+                r#"SELECT COUNT(*) FROM finance.core_finance_payments WHERE deleted_at IS NULL AND tenant_id = $1 AND status::text = 'pending'"#
+            ),
+            tenant_id
         ),
         "pending_payments"
     );
 
     let total_receivables = dash!(
-        sum_table_with_tenant(&state.db, txn, "receivables", tenant_id),
+        dashboard_scalar(
+            &state.db,
+            txn,
+            only_own_schema_query!(
+                "finance",
+                r#"SELECT COALESCE(SUM(amount), 0)::bigint FROM finance.erp_receivables WHERE deleted_at IS NULL AND tenant_id = $1"#
+            ),
+            tenant_id
+        ),
         "total_receivables"
     );
     let overdue_receivables = dash!(
-        sum_overdue_with_tenant(&state.db, txn, "receivables", tenant_id),
+        dashboard_scalar(
+            &state.db,
+            txn,
+            only_own_schema_query!(
+                "finance",
+                r#"SELECT COALESCE(SUM(GREATEST(amount - COALESCE(received_amount, 0), 0)), 0)::bigint FROM finance.erp_receivables WHERE deleted_at IS NULL AND tenant_id = $1 AND due_date::date < CURRENT_DATE AND settlement_status::text IN ('unpaid','partial')"#
+            ),
+            tenant_id
+        ),
         "overdue_receivables"
     );
 
     let total_payables = dash!(
-        sum_table_with_tenant(&state.db, txn, "payables", tenant_id),
+        dashboard_scalar(
+            &state.db,
+            txn,
+            only_own_schema_query!(
+                "finance",
+                r#"SELECT COALESCE(SUM(amount), 0)::bigint FROM finance.erp_payables WHERE deleted_at IS NULL AND tenant_id = $1"#
+            ),
+            tenant_id
+        ),
         "total_payables"
     );
     let overdue_payables = dash!(
-        sum_overdue_with_tenant(&state.db, txn, "payables", tenant_id),
+        dashboard_scalar(
+            &state.db,
+            txn,
+            only_own_schema_query!(
+                "finance",
+                r#"SELECT COALESCE(SUM(GREATEST(amount - COALESCE(paid_amount, 0), 0)), 0)::bigint FROM finance.erp_payables WHERE deleted_at IS NULL AND tenant_id = $1 AND due_date::date < CURRENT_DATE AND settlement_status::text IN ('unpaid','partial')"#
+            ),
+            tenant_id
+        ),
         "overdue_payables"
     );
 
     let pending_approvals = dash!(
-        count_table_with_tenant_and_status(
+        dashboard_scalar(
             &state.db,
             txn,
-            "core_finance_approval_workflows",
-            tenant_id,
-            "pending"
+            only_own_schema_query!(
+                "finance",
+                r#"SELECT COUNT(*) FROM finance.core_finance_approval_workflows WHERE tenant_id = $1 AND status::text = 'pending'"#
+            ),
+            tenant_id
         ),
         "pending_approvals"
     );

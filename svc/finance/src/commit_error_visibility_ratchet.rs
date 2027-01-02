@@ -4,7 +4,7 @@
 //! - 写路径（`decision_v60` 12、`risk_v59` 16、`financial_reports` 15、`treasury_v58` 11、
 //!   `risk_v54` 9、`voucher_template` 2、`voucher_template_entries` 2、`audit_v52` 1、
 //!   `mod.rs` 1）提交失败仍回「成功」，前端以为已落库；
-//! - 4 个看板统计 helper 把「作用域创建失败 / 查询失败 / 提交失败」三种情况全洗成 `0`，
+//! - 看板统计 helper 把「作用域创建失败 / 查询失败 / 提交失败」三种情况全洗成 `0`，
 //!   页面呈现「全 0 看板」看起来像正常业务数据；
 //! - `period_net_total` 同样失败回零，同比/环比/趋势整张报表按 0 展示；
 //! - `check_velocity` 失败回 `0.0`，风控据此判定「无异常」，等于静默放行；
@@ -77,8 +77,8 @@ fn no_module_swallows_commit_failure() {
 fn dashboard_helpers_surface_query_failures() {
     assert_eq!(
         MOD_RS.matches(") -> Result<i64, sqlx::Error> {").count(),
-        4,
-        "4 个看板统计 helper 都必须返回 Result<i64, sqlx::Error>"
+        1,
+        "看板统计 helper（dashboard_scalar）必须返回 Result<i64, sqlx::Error>"
     );
     assert!(
         MOD_RS.contains("财务看板统计失败"),
@@ -91,6 +91,14 @@ fn dashboard_helpers_surface_query_failures() {
     assert!(
         !MOD_RS.contains("Err(_) => 0,"),
         "看板 helper 不得把查询/提交失败映射成 0"
+    );
+    assert!(
+        MOD_RS.contains("SUM(GREATEST(amount - COALESCE(received_amount, 0), 0))"),
+        "逾期应收必须按净额（单据金额扣减已收）计入，不得按全额高估"
+    );
+    assert!(
+        MOD_RS.contains("SUM(GREATEST(amount - COALESCE(paid_amount, 0), 0))"),
+        "逾期应付必须按净额（单据金额扣减已付）计入，不得按全额高估"
     );
 }
 
