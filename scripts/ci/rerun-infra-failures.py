@@ -176,24 +176,37 @@ def classify(run, jobs_fn=None, log_fn=None, pr_head_fn=None):
         jobs = jobs_fn(run["id"])
     except Exception as e:
         return "skip", f"读不到 job 列表（{e}）"
-    failed = [j for j in jobs if j.get("conclusion") in ("failure", "timed_out", "cancelled")]
-    if not failed:
+    failed = [j for j in jobs if j.get("conclusion") in ("failure", "timed_out")]
+    cancelled = [j for j in jobs if j.get("conclusion") == "cancelled"]
+    if not failed and not cancelled:
         return "skip", "无失败 job"
     if len(failed) > MAX_FAILED_JOBS_PER_RUN:
         return "skip", (f"失败 job {len(failed)} 个，超过逐个取证的 "
                         f"{MAX_FAILED_JOBS_PER_RUN} 个上限，交人工")
     # 逐个失败 job 取证：必须**全部**命中 infra 特征才能重跑，
     # 因为 rerun-failed-jobs 会把该 run 的所有失败 job 一起重跑。
-    hits = []
+    hits, unknown = [], []
     for j in failed:
         try:
             text = log_fn(j["id"])
         except Exception:
-            return "skip", f"{j.get('name')} 日志读不到，按未知处理不重跑"
+            # 日志取不到有两种来源：runner 掉线时 job 压根没跑起来（日志 blob 不存在，
+            # 如 #2743 的 Frontend Build & Bundle Check），以及日志已过期。
+            # 后者不可判，前者有「同 run 存在 cancelled job」这个旁证。
+            unknown.append(j.get("name") or j.get("id"))
+            continue
         hit = infra_hit(text)
         if not hit:
             return "skip", f"{j.get('name')} 不含 infra 特征（代码类红，交人工）"
         hits.append(f"{j.get('name')}「{hit}」")
+    if unknown:
+        if cancelled:
+            return "rerun", (f"{len(unknown)} 个失败 job 日志缺失，但同 run 有 "
+                             f"{len(cancelled)} 个 cancelled job（runner 掉线特征）："
+                             + "、".join(map(str, unknown[:3])))
+        return "skip", f"{unknown[0]} 日志读不到，按未知处理不重跑"
+    if not hits:
+        return "skip", "无失败 job"
     return "rerun", "全部失败 job 命中 infra 特征：" + "、".join(hits)
 
 
@@ -202,9 +215,21 @@ def rerun(run_id):
 
 
 def candidates():
-    data = api(f"repos/{REPO}/actions/runs?per_page=100")
+    """候选 run。
+
+    默认扫最近 100 条全仓 run；`TOPEMS_ONLY_BRANCHES=a,b` 时改为按分支查——仓繁忙时
+    全局列表里最新 100 条可能根本不含目标 PR 的 run（#2743 就撞过），按分支查更准。
+    """
+    only = [b.strip() for b in os.environ.get("TOPEMS_ONLY_BRANCHES", "").split(",") if b.strip()]
+    raw = []
+    if only:
+        for b in only:
+            raw += api(f"repos/{REPO}/actions/runs?branch={b}&per_page=30").get("workflow_runs") or []
+    else:
+        raw = api(f"repos/{REPO}/actions/runs?per_page=100").get("workflow_runs") or []
+    raw.sort(key=lambda r: r.get("created_at") or "", reverse=True)
     out = []
-    for r in data.get("workflow_runs") or []:
+    for r in raw:
         if r.get("status") != "completed":
             continue
         if r.get("conclusion") not in ("failure", "timed_out"):
@@ -343,6 +368,14 @@ def selftest():
         ("PR head 已被新提交取代 → 不重跑",
          dict(run=now_run, jobs_fn=jobs_fail, log_fn=log_infra,
               pr_head_fn=lambda _n: "bbb"), "skip"),
+        # runner 掉线时 job 可能压根没跑起来，日志 blob 不存在（#2743 的
+        # Frontend Build & Bundle Check 即此）：同 run 存在 cancelled job 作旁证才放行
+        ("日志缺失 + 同 run 有 cancelled job（runner 掉线）→ 重跑",
+         dict(run=now_run,
+              jobs_fn=lambda _i: [
+                  {"id": 51, "name": "Frontend Build & Bundle Check", "conclusion": "failure"},
+                  {"id": 52, "name": "Frontend Coverage (shard-3)", "conclusion": "cancelled"}],
+              log_fn=boom), "rerun"),
     ]
     failed = 0
     for title, kwargs, want in cases:
