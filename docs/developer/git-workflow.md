@@ -200,7 +200,7 @@ gh api repos/paulwy/TOPEMS/rulesets/28758341
 |---|---|---|
 | `required_status_checks` | `ci-fast`、`Heavy Verdict · 长跑汇总` | 两条都必过（2026-12-31 恢复）；`strict_required_status_checks_policy=false`，不要求分支追平 main |
 | `required_approving_review_count` | 1 | 至少 1 人批准 |
-| `require_code_owner_review` | true | 批准人须在 CODEOWNERS 内（`.github/CODEOWNERS` 为 `* @hbtykj @topmap163 @paulwy`） |
+| `require_code_owner_review` | true | 批准人须在 CODEOWNERS 内（`.github/CODEOWNERS` 为 `* @hbtykj @topmap163 @paulwy @sqchc2`） |
 | `require_last_push_approval` | **false**（2026-12-30 起） | 最后推送者与「谁能批」解耦：作者之外的任一 CODEOWNERS 批准即有效；关闭前该条会要求「非最后推送者」才能批 |
 | `require_extra_approval_for_unattributed_changes` | **true** | 无账号归属的改动需要额外一次批准 |
 | `dismiss_stale_reviews_on_push` | true | 新推送作废已有批准（**但不清 request-changes**） |
@@ -669,12 +669,12 @@ git push origin develop
 `main` 保护同时开了 `Require review from Code Owners` 与 `Require approval of the most recent reviewable push`，因此**每条 CODEOWNERS pattern 至少要有 2 个不同 owner**：
 
 - 作者本人的 approve 既不算 `required_approving_review_count`，也不算 code-owner 复审。某条路径只有 1 个 owner 时，一旦该作者就是 PR 作者，这条 PR 结构上永远合不进去（#1234、#1236 都撞在这里）。
-- CODEOWNERS 为扁平互审：全仓一条兜底 `*`，列两个集外独立复审人 `@hbtykj @topmap163`；兜底必须 ≥2 个不同 handle——单人兜底会让作者自批后结构上凑不齐 code-owner 复审（回归断言见 `scripts/ci/check-codeowners-paths.mjs`）。
+- CODEOWNERS 为扁平互审：全仓一条兜底 `*`，列四个集外独立复审人 `@hbtykj @topmap163 @paulwy @sqchc2`；兜底必须 ≥2 个不同 handle——单人兜底会让作者自批后结构上凑不齐 code-owner 复审（回归断言见 `scripts/ci/check-codeowners-paths.mjs`）。
 - 生产执行类脚本（`scripts/ops/`）的风险在「被执行」而非「被改」：合并前由非作者一侧给出证据（`bash -n`、`shellcheck`、目标脚本只读试跑或 `--dry-run` 输出），缺证据直接 request changes。
 - 推送身份与作者一致：`paulwy` 作者的分支必须以 `paulwy` 身份推送，否则最近一次 push 的审批要求会让「作者」与「最后推送者」互锁。
 - **四个账号均为独立自然人（2026-12-23 owner 拍板）**：`paulwy`（xingzhai，库所有人 / 第一人，admin）、`topmap163`（air，topmap@163.com）、`hbtykj`（runner 8 台）、`sqchc2`（CHI 个人机），互不为同人，各自的批准都是独立评审。`topmap163` 与 `paulwy` 的凭证层分离可远程核验：SSH 公钥指纹、提交邮箱、git 署名、账号注册时间均不重合（指纹比对台账见仓外运维台账，不入库）；背后自然人独立由 owner 拍板背书。脚本里的别名集 `SELF_ALIAS` 当前为空；「集内互批不计」的机制保留，将来确有同人双账号时再用 `TOPEMS_SELF_ACCOUNTS` 登记。作者本人自批由 `SELF_APPROVE` 单独拦截，与别名集无关。
-- **独立评审人 = 上述四账号中作者与推送者之外的任一方**。CODEOWNERS 扁平互审，不按前后端 / 路径细分：兜底复审人为 `@hbtykj @topmap163 @paulwy`（`@paulwy` 于 2026-12-24 按 K84 审批通路入列），任何路径改动由这三人中作者之外的一方批准（见 `.github/CODEOWNERS`）。涉及生产执行类脚本（`scripts/ops/`、`scripts/release/`）、发布 / 重启 / 数据库变更的改动，必须经 code owner 批准；作者自批不构成复核。
-- **角色权限口径（2026-12-23 拍板）**：`topmap163` 为 `write` 并已列入 CODEOWNERS 兜底复审人（与 `hbtykj` 并列）；不升 admin。CODEOWNERS owner 是「谁必须批」的复审责任位，与代码认领分工解耦；`write` 已覆盖独立审批所需权限。admin 涉及仓库设置 / 角色 / 规则集治理，属人工决策，不在仓内脚本或 PR 里自主提升；`enforce_admins=true` 下 admin 也不能绕过 main 保护。`paulwy`（admin）2026-12-24 起进兜底：hbtykj 作者的 PR 只剩 topmap163 一人可批，而 `pr-merge.sh` 闸门 B 拒绝自审自合，不引入第二审批身份就会结构性卡死（K84）；`require_code_owner_review` 仍要求非作者的 code owner 批，故自审张力由「非作者」条件约束，不靠排除 owner；`sqchc2` 的前端车道守望由 label / `scripts/pr-web-lane.sh` 承担。
+- **独立评审人 = 上述四账号中作者与推送者之外的任一方**。CODEOWNERS 扁平互审，不按前后端 / 路径细分：兜底复审人为 `@hbtykj @topmap163 @paulwy @sqchc2`（`@paulwy` 于 2026-12-24 按 K84 审批通路入列，`@sqchc2` 于 2027-01-02 入列），任何路径改动由这四人中作者之外的一方批准（见 `.github/CODEOWNERS`）。涉及生产执行类脚本（`scripts/ops/`、`scripts/release/`）、发布 / 重启 / 数据库变更的改动，必须经 code owner 批准；作者自批不构成复核。
+- **角色权限口径（2026-12-23 拍板）**：`topmap163` 为 `write` 并已列入 CODEOWNERS 兜底复审人（与 `hbtykj` 并列）；不升 admin。CODEOWNERS owner 是「谁必须批」的复审责任位，与代码认领分工解耦；`write` 已覆盖独立审批所需权限。admin 涉及仓库设置 / 角色 / 规则集治理，属人工决策，不在仓内脚本或 PR 里自主提升；`enforce_admins=true` 下 admin 也不能绕过 main 保护。`paulwy`（admin）2026-12-24 起进兜底：hbtykj 作者的 PR 只剩 topmap163 一人可批，而 `pr-merge.sh` 闸门 B 拒绝自审自合，不引入第二审批身份就会结构性卡死（K84）；`require_code_owner_review` 仍要求非作者的 code owner 批，故自审张力由「非作者」条件约束，不靠排除 owner；`sqchc2` 2027-01-02 起同样进兜底（四账号本就按「独立自然人」口径，其批准本就是独立评审；三人集在 `paulwy` 无批权时仍只剩 `hbtykj` 一个可批点），其前端车道守望仍由 label / `scripts/pr-web-lane.sh` 承担，与复审责任位解耦。
 - **P2-1 分工（路径 owner 校验）**：合并前的硬闸仍是平台 ruleset `require_code_owner_review`；`pr-merge.sh` 只判独立评审存在性，不做「批准人 ∩ 变更路径 owner」交集（合并前多一道脚本闸门会与 ruleset 重复判定，且单 owner 豁免路径必然误判）。
 - **合并后审计补交集（2026-12-24 follow-up）**：`merge-audit.yml` 逐路径断言「变更路径 owner ∩ 独立批准人 ≠ ∅」，判据实现在 `scripts/ci/check-codeowners-paths.mjs` 的 `judgeApprovers()`（`--approvers` 模式），**pattern 语义全仓只有那一份**，workflow 用 sparse checkout 取脚本后 `node … --json` 调用，不复刻解析——判据同源，就不会出现「两套实现各判各的」。单 owner 且命中 `SINGLE_OWNER_EXEMPT` 的路径只记一行 exempt，由 §bypass 双锁 + 台账覆盖，不重复拦。原因：只判「有人批」时，「前端 owner 批后端 / 运维 / `.github` 改动」在审计里合规、ruleset 那边也因为 owner 集合确实含这个人而放行，两处都不报。
 - **门禁真实执行（同日）**：`check-codeowners-paths.mjs` 此前只有 `--selftest`（Gate ST）与 lefthook pre-push（`--no-verify` 可绕），CI 里从未真实跑过；现在 `ci.yml` 的 `gate-static-lite` 每次 PR 跑一次无参真实断言并计入「汇总判定」，门禁红在 PR 页面可见。顺带修一处口径漂移：`2b08e683` 把 `@paulwy` 加入兜底（K84 审批通路：hbtykj 作者的 PR 只剩 topmap163 一人可批，而 `pr-merge.sh` 闸门 B 拒绝自审自合）后，脚本的 `EXPECTED_OWNERS` 仍是两人集，真实跑会报 17 条漂移；本单把期望集合对齐为 `@hbtykj @topmap163 @paulwy`。
