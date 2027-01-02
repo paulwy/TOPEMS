@@ -370,9 +370,13 @@ pub struct AnomalyAlert {
     pub detection_type: String,
     pub entity_type: String,
     pub entity_id: String,
-    pub metric_value: f64,
+    // money 口径（2026-12-26 定稿）：numeric 列不得经 ::float8 落成 JSON number，
+    // 统一用 Decimal 承载、序列化为字符串，避免前端按 f64 解析丢精度。
+    #[serde(serialize_with = "crate::models::money_str::serialize")]
+    pub metric_value: Decimal,
     pub expected_range: String,
-    pub confidence: f64,
+    #[serde(serialize_with = "crate::models::money_str::serialize")]
+    pub confidence: Decimal,
     pub severity: String,
     pub description: String,
     pub is_resolved: bool,
@@ -1407,8 +1411,8 @@ impl AnomalyDetector {
                       AND a.entity_id = $5::uuid AND a.is_resolved = false
                 )
                 RETURNING id, tenant_id, detection_type, entity_type, entity_id::text AS entity_id,
-                          metric_value::float8 AS metric_value, expected_range,
-                          confidence::float8 AS confidence, severity, description, is_resolved, created_at"#),
+                          metric_value, expected_range,
+                          confidence, severity, description, is_resolved, created_at"#),
             )
             .bind(alert.id)
             .bind(alert.tenant_id)
@@ -1772,6 +1776,9 @@ impl AnomalyDetector {
         severity: &str,
         description: &str,
     ) -> AnomalyAlert {
+        // 检测内部用 f64 做统计，落库/出参前转 Decimal（保留原值，不经十进制二次四舍五入）。
+        let metric_value = Decimal::from_f64_retain(metric_value).unwrap_or(Decimal::ZERO);
+        let confidence = Decimal::from_f64_retain(confidence).unwrap_or(Decimal::ZERO);
         AnomalyAlert {
             id: Uuid::new_v4(),
             tenant_id,
@@ -1824,9 +1831,10 @@ impl AnomalyDetector {
         let filter = "($1::uuid IS NULL OR tenant_id = $1) AND ($2::text IS NULL OR detection_type = $2) AND ($3::text IS NULL OR severity = $3) AND ($4::bool IS NULL OR is_resolved = $4)";
         let count_query =
             format!("SELECT COUNT(*) FROM finance.finance_anomaly_alerts_v52 WHERE {filter}");
-        // metric_value / confidence 是 numeric(18,2)，结构体是 f64：显式转 float8。
+        // metric_value / confidence 是 numeric(18,2)，结构体同为 Decimal：
+        // 直接按 numeric 取回，不做 ::float8 中转（money 口径禁止 numeric 走 float8）。
         let data_query = format!(
-            "SELECT id, tenant_id, detection_type, entity_type, entity_id::text AS entity_id, metric_value::float8 AS metric_value, expected_range, confidence::float8 AS confidence, severity, description, is_resolved, created_at FROM finance.finance_anomaly_alerts_v52 WHERE {filter} ORDER BY created_at DESC LIMIT $5 OFFSET $6"
+            "SELECT id, tenant_id, detection_type, entity_type, entity_id::text AS entity_id, metric_value, expected_range, confidence, severity, description, is_resolved, created_at FROM finance.finance_anomaly_alerts_v52 WHERE {filter} ORDER BY created_at DESC LIMIT $5 OFFSET $6"
         );
 
         let mut scope = db.scope_with(txn).await?;
@@ -2980,9 +2988,9 @@ mod tests {
             detection_type: "z_score".into(),
             entity_type: "transaction".into(),
             entity_id: "TX-001".into(),
-            metric_value: 999.0,
+            metric_value: Decimal::new(999, 0),
             expected_range: "0-100".into(),
-            confidence: 0.95,
+            confidence: Decimal::new(95, 2),
             severity: "high".into(),
             description: "统计异常".into(),
             is_resolved: false,
@@ -3163,9 +3171,9 @@ mod tests {
         assert_eq!(alert.detection_type, "z_score");
         assert_eq!(alert.entity_type, "transaction");
         assert_eq!(alert.entity_id, "TX-001");
-        assert!((alert.metric_value - 999.0).abs() < 1e-9);
+        assert_eq!(alert.metric_value, Decimal::new(999, 0));
         assert_eq!(alert.expected_range, "0-100");
-        assert!((alert.confidence - 0.95).abs() < 1e-9);
+        assert_eq!(alert.confidence, Decimal::new(95, 2));
         assert_eq!(alert.severity, "high");
         assert_eq!(alert.description, "统计异常");
         assert!(!alert.is_resolved);
@@ -3175,8 +3183,8 @@ mod tests {
     fn create_alert_with_zero_values() {
         let alert =
             AnomalyDetector::create_alert(Uuid::new_v4(), "benford", "", "", 0.0, "", 0.0, "", "");
-        assert!((alert.metric_value - 0.0).abs() < 1e-9);
-        assert!((alert.confidence - 0.0).abs() < 1e-9);
+        assert_eq!(alert.metric_value, Decimal::ZERO);
+        assert_eq!(alert.confidence, Decimal::ZERO);
         assert!(!alert.is_resolved);
     }
 
