@@ -136,6 +136,7 @@ use crate::modules::work_report::{
         crate::modules::process_flow::reorder_flow_steps,
         crate::modules::process_flow::analyze_capacity,
         crate::modules::production_plan::list_plans,
+        crate::modules::production_plan::get_execution_comparison,
         crate::modules::production_plan::get_plan,
         crate::modules::production_plan::submit_plan,
         crate::modules::production_plan::approve_plan,

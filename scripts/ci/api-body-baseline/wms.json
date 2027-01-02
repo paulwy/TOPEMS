@@ -1,5 +1,5 @@
 {
-  "generated": "2027-01-01",
+  "generated": "2027-01-02",
   "scope": "svc/**/*.rs 的 #[utoipa::path] 写接口（post/put/patch）",
   "note": "取 Json<T> 却未声明 request_body 的存量清单（按服务分片）：只减不增，修一处核销一处；新违规不得经 --update-baseline 收录",
   "service": "wms",

@@ -2836,10 +2836,10 @@
     "material_plan_detail_page": {
       "k1": "← Return Material Plan List"
     },
-    "plan_comparison_detail_page": {
+    "production_plan_detail_page": {
       "k1": "← Return Production Plan List"
     },
-    "production_plan_detail_page": {
+    "plan_comparison_detail_page": {
       "k1": "← Return Production Plan List"
     },
     "schedule_detail_page": {

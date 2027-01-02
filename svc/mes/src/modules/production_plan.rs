@@ -6,7 +6,7 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use uuid::Uuid;
@@ -30,6 +30,10 @@ pub fn create_routes() -> Router<AppState> {
         .route("/production-plans/{id}/submit", post(submit_plan))
         .route("/production-plans/{id}/approve", post(approve_plan))
         .route("/production-plans/{id}/reject", post(reject_plan))
+        .route(
+            "/production-plans/{id}/execution-comparison",
+            get(get_execution_comparison),
+        )
 }
 
 // ==================== Data Types ====================
@@ -713,6 +717,379 @@ pub async fn reject_plan(
     }
 }
 
+// ==================== 计划执行对比（计划 vs 实际产出） ====================
+
+/// 时间粒度：`day` / `week`（周一为周首）/ `month`
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ExecutionGranularity {
+    Day,
+    Week,
+    Month,
+}
+
+impl ExecutionGranularity {
+    fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "day" | "daily" => Some(Self::Day),
+            "week" | "weekly" => Some(Self::Week),
+            "month" | "monthly" => Some(Self::Month),
+            _ => None,
+        }
+    }
+
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Day => "day",
+            Self::Week => "week",
+            Self::Month => "month",
+        }
+    }
+}
+
+/// 一次请求最多返回的时间桶数量：日粒度跨年会把响应撑到上千桶，直接拒绝
+const MAX_EXECUTION_PERIODS: usize = 400;
+
+/// 计划执行对比查询参数
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct ExecutionComparisonQuery {
+    /// 时间粒度：`day` / `week` / `month`，默认 `week`
+    pub granularity: Option<String>,
+}
+
+/// 单个时间桶的计划 / 实际产出
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct ExecutionPeriod {
+    pub period_start: NaiveDate,
+    pub period_end: NaiveDate,
+    pub label: String,
+    /// 计划量：按自然日在计划窗口内分摊（`target_quantity × 本桶天数 / 窗口天数`）
+    pub planned_quantity: f64,
+    /// 实际产出：窗口内报工 `output_quantity`（排除 rejected、cancelled 与已删除报工）
+    pub actual_quantity: f64,
+    /// 已审核产出：仅统计 `status = 'approved'` 的报工
+    pub approved_quantity: f64,
+    pub cumulative_planned: f64,
+    pub cumulative_actual: f64,
+    pub report_count: i64,
+}
+
+/// 生产计划执行对比结果
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct ExecutionComparison {
+    pub plan_id: Uuid,
+    pub plan_no: String,
+    pub plan_name: String,
+    pub granularity: String,
+    /// `product`：按计划绑定产品统计；`all_products`：计划未绑定产品，统计窗口内全部报工
+    pub scope: String,
+    pub product_id: Option<Uuid>,
+    pub start_date: NaiveDate,
+    pub end_date: NaiveDate,
+    pub target_quantity: f64,
+    pub total_actual: f64,
+    pub total_approved: f64,
+    /// `total_actual / target_quantity × 100`，目标为 0 时按 0 返回
+    pub adherence_rate: f64,
+    pub reports_included: i64,
+    pub periods: Vec<ExecutionPeriod>,
+    pub warnings: Vec<String>,
+}
+
+/// `mes.work_reports` 按日聚合的一行（SQL 只做按日汇总，分桶在内存完成，
+/// 这样 day/week/month 三种粒度共用同一份数据、口径一致）
+#[derive(Debug, Clone, FromRow)]
+struct DailyActualRow {
+    day: NaiveDate,
+    output_quantity: f64,
+    approved_quantity: f64,
+    report_count: i64,
+}
+
+fn round2(value: f64) -> f64 {
+    (value * 100.0).round() / 100.0
+}
+
+/// 月份边界（当月 1 日 ~ 当月最后一日）
+fn month_bounds(day: NaiveDate) -> Option<(NaiveDate, NaiveDate)> {
+    let first = NaiveDate::from_ymd_opt(day.year(), day.month(), 1)?;
+    let (next_year, next_month) = if day.month() == 12 {
+        (day.year() + 1, 1)
+    } else {
+        (day.year(), day.month() + 1)
+    };
+    let next_first = NaiveDate::from_ymd_opt(next_year, next_month, 1)?;
+    Some((first, next_first - Duration::days(1)))
+}
+
+/// 把 [start, end] 按粒度切成连续、覆盖完整的时间桶（首尾桶可被窗口裁切）
+fn execution_periods(
+    start: NaiveDate,
+    end: NaiveDate,
+    granularity: ExecutionGranularity,
+) -> Result<Vec<(NaiveDate, NaiveDate)>, &'static str> {
+    if end < start {
+        return Err("生产计划结束日期早于开始日期");
+    }
+    let mut cursor = match granularity {
+        ExecutionGranularity::Day => start,
+        ExecutionGranularity::Week => {
+            start - Duration::days(i64::from(start.weekday().num_days_from_monday()))
+        }
+        ExecutionGranularity::Month => month_bounds(start).ok_or("生产计划开始日期非法")?.0,
+    };
+
+    let mut periods: Vec<(NaiveDate, NaiveDate)> = Vec::new();
+    while cursor <= end {
+        let bucket_end = match granularity {
+            ExecutionGranularity::Day => cursor,
+            ExecutionGranularity::Week => cursor + Duration::days(6),
+            ExecutionGranularity::Month => month_bounds(cursor).ok_or("生产计划日期非法")?.1,
+        };
+        let clamped_start = cursor.max(start);
+        let clamped_end = bucket_end.min(end);
+        periods.push((clamped_start, clamped_end));
+        if periods.len() > MAX_EXECUTION_PERIODS {
+            return Err("时间窗口过大：请改用更粗的粒度或缩短计划周期");
+        }
+        cursor = bucket_end + Duration::days(1);
+    }
+    Ok(periods)
+}
+
+fn period_label(start: NaiveDate, end: NaiveDate, granularity: ExecutionGranularity) -> String {
+    match granularity {
+        ExecutionGranularity::Day => start.format("%Y-%m-%d").to_string(),
+        ExecutionGranularity::Week => {
+            format!("{}~{}", start.format("%Y-%m-%d"), end.format("%m-%d"))
+        }
+        ExecutionGranularity::Month => start.format("%Y-%m").to_string(),
+    }
+}
+
+/// 闭区间自然日天数（含首尾）；天数超出 i32 视为上限，避免 `as` 截断
+fn inclusive_days(start: NaiveDate, end: NaiveDate) -> f64 {
+    let days = end.signed_duration_since(start).num_days() + 1;
+    f64::from(i32::try_from(days).unwrap_or(i32::MAX))
+}
+
+/// 计划量按自然日占比分摊到各桶，实际量按报工日期落桶，累计值逐桶递推
+fn aggregate_execution(
+    periods: &[(NaiveDate, NaiveDate)],
+    daily: &[DailyActualRow],
+    target_quantity: f64,
+    granularity: ExecutionGranularity,
+) -> Vec<ExecutionPeriod> {
+    let total_days: f64 = periods.iter().map(|(s, e)| inclusive_days(*s, *e)).sum();
+
+    let mut out = Vec::with_capacity(periods.len());
+    let mut cumulative_planned = 0.0;
+    let mut cumulative_actual = 0.0;
+
+    for (index, (period_start, period_end)) in periods.iter().enumerate() {
+        let planned_days = inclusive_days(*period_start, *period_end);
+        let planned = if total_days > 0.0 {
+            target_quantity * planned_days / total_days
+        } else {
+            0.0
+        };
+
+        let mut actual = 0.0;
+        let mut approved = 0.0;
+        let mut reports = 0_i64;
+        for row in daily {
+            if row.day >= *period_start && row.day <= *period_end {
+                actual += row.output_quantity;
+                approved += row.approved_quantity;
+                reports += row.report_count;
+            }
+        }
+
+        cumulative_planned += planned;
+        cumulative_actual += actual;
+        let last = index + 1 == periods.len();
+        out.push(ExecutionPeriod {
+            period_start: *period_start,
+            period_end: *period_end,
+            label: period_label(*period_start, *period_end, granularity),
+            planned_quantity: round2(planned),
+            actual_quantity: round2(actual),
+            approved_quantity: round2(approved),
+            // 末桶用总量回填，避免分摊舍入让累计值与目标量出现分位差
+            cumulative_planned: if last {
+                round2(target_quantity)
+            } else {
+                round2(cumulative_planned)
+            },
+            cumulative_actual: round2(cumulative_actual),
+            report_count: reports,
+        });
+    }
+    out
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:production-plan:read"])),
+    path = "/production-plans/{id}/execution-comparison",
+    params(
+        ("id" = String, Path, description = "生产计划 ID"),
+        ("granularity" = Option<String>, Query, description = "时间粒度：day/week/month，默认 week"),
+    ),
+    responses(
+        (status = 200, description = "计划执行对比结果（字段见 ExecutionComparison）", body = serde_json::Value),
+        (status = 400, description = "粒度或计划窗口非法"),
+        (status = 404, description = "生产计划不存在"),
+        (status = 500, description = "服务器内部错误"),
+    ),
+    tag = "ProductionPlan"
+)]
+pub async fn get_execution_comparison(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+    Query(query): Query<ExecutionComparisonQuery>,
+) -> ApiResponse<ExecutionComparison> {
+    let granularity = match query.granularity.as_deref().map(str::trim) {
+        None | Some("") => ExecutionGranularity::Week,
+        Some(raw) => match ExecutionGranularity::parse(raw) {
+            Some(value) => value,
+            None => return ApiResponse::bad_request("时间粒度仅支持 day/week/month"),
+        },
+    };
+
+    let tenant_id = get_tenant_id(&claims);
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        tracing::error!("rls txn missing: RLS 事务中间件未注入");
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("建立生产计划执行对比作用域失败: {}", e);
+            return ApiResponse::server_error("数据库事务上下文缺失");
+        }
+    };
+
+    let plan = match sqlx::query_as::<_, ProductionPlan>(
+        r#"
+        SELECT id, plan_no, plan_name, plan_type, start_date, end_date, status,
+               product_id, product_name, target_quantity::float8, notes, tenant_id, created_at, updated_at
+        FROM mes.production_plans
+        WHERE id = $1
+          AND status IN ('draft','pending_approval','approved','in_progress','completed','cancelled')
+          AND tenant_id = $2
+        "#,
+    )
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await
+    {
+        Ok(Some(plan)) => plan,
+        Ok(None) => return ApiResponse::not_found("生产计划不存在"),
+        Err(e) => {
+            tracing::error!("查询生产计划失败: {}", e);
+            return ApiResponse::server_error("获取计划执行对比失败");
+        }
+    };
+
+    let (Some(start_date), Some(end_date)) = (plan.start_date, plan.end_date) else {
+        return ApiResponse::bad_request("生产计划未设置起止日期，无法计算执行对比");
+    };
+
+    let periods = match execution_periods(start_date, end_date, granularity) {
+        Ok(value) => value,
+        Err(message) => return ApiResponse::bad_request(message),
+    };
+
+    // 实际产出：按报工日期汇总。`rejected`、`cancelled` 与已删除报工不计入；`approved_quantity`
+    // 单独统计，让「报出去的量」和「审核通过的量」不混成同一个数。
+    let daily_rows = match sqlx::query_as::<_, DailyActualRow>(
+        r#"
+        SELECT wr.report_date::date AS day,
+               COALESCE(SUM(wr.output_quantity), 0)::float8 AS output_quantity,
+               COALESCE(SUM(CASE WHEN wr.status = 'approved' THEN wr.output_quantity ELSE 0 END), 0)::float8
+                   AS approved_quantity,
+               COUNT(*)::bigint AS report_count
+        FROM mes.work_reports wr
+        LEFT JOIN mes.production_orders po
+               ON po.id = wr.order_id AND po.tenant_id = $1::uuid
+        WHERE wr.tenant_id = $1::uuid
+          AND wr.deleted_at IS NULL
+          AND wr.status NOT IN ('rejected', 'cancelled')
+          AND wr.report_date >= $2::date
+          AND wr.report_date <= $3::date
+          AND ($4::uuid IS NULL OR po.product_id = $4::uuid)
+        GROUP BY wr.report_date
+        ORDER BY wr.report_date
+        "#,
+    )
+    .bind(tenant_id)
+    .bind(start_date)
+    .bind(end_date)
+    .bind(plan.product_id)
+    .fetch_all(&mut scope)
+    .await
+    {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!("汇总报工产出失败: {}", e);
+            return ApiResponse::server_error("获取计划执行对比失败");
+        }
+    };
+
+    let target_quantity = plan.target_quantity.unwrap_or(0.0);
+    let series = aggregate_execution(&periods, &daily_rows, target_quantity, granularity);
+
+    let total_actual: f64 = series.iter().map(|p| p.actual_quantity).sum();
+    let total_approved: f64 = series.iter().map(|p| p.approved_quantity).sum();
+    let reports_included: i64 = series.iter().map(|p| p.report_count).sum();
+    let adherence_rate = if target_quantity > 0.0 {
+        round2(total_actual / target_quantity * 100.0)
+    } else {
+        0.0
+    };
+
+    let mut warnings: Vec<String> = Vec::new();
+    let scope_label = if plan.product_id.is_some() {
+        "product"
+    } else {
+        warnings.push("计划未绑定产品，实际产出按窗口内全部报工统计，可能混入其他产品".to_string());
+        "all_products"
+    };
+    if target_quantity <= 0.0 {
+        warnings.push("计划未设置目标数量，计划量按 0 计算，达成率为 0".to_string());
+    }
+    if reports_included == 0 {
+        warnings.push("计划窗口内没有报工记录，实际产出为 0".to_string());
+    }
+    if end_date > Utc::now().date_naive() {
+        warnings.push("计划窗口尚未结束，后续时间桶的计划量为预排值".to_string());
+    }
+
+    let result = ExecutionComparison {
+        plan_id: plan.id,
+        plan_no: plan.plan_no,
+        plan_name: plan.plan_name,
+        granularity: granularity.as_str().to_string(),
+        scope: scope_label.to_string(),
+        product_id: plan.product_id,
+        start_date,
+        end_date,
+        target_quantity: round2(target_quantity),
+        total_actual: round2(total_actual),
+        total_approved: round2(total_approved),
+        adherence_rate,
+        reports_included,
+        periods: series,
+        warnings,
+    };
+
+    ApiResponse::success(result, "获取计划执行对比成功")
+}
+
 // ==================== Tests ====================
 
 #[cfg(test)]
@@ -741,6 +1118,119 @@ mod tests {
         assert!(!can_transition("approved", "pending_approval"));
         assert!(!can_transition("completed", "draft"));
         assert!(!can_transition("cancelled", "draft"));
+    }
+
+    // ---- 计划执行对比 ----
+
+    fn date(y: i32, m: u32, d: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(y, m, d).unwrap()
+    }
+
+    #[test]
+    fn test_execution_periods_week_clamps_to_window() {
+        let periods = execution_periods(
+            date(2026, 12, 2),
+            date(2026, 12, 15),
+            ExecutionGranularity::Week,
+        )
+        .unwrap();
+        assert_eq!(periods.len(), 3);
+        assert_eq!(periods[0], (date(2026, 12, 2), date(2026, 12, 6)));
+        assert_eq!(periods[1], (date(2026, 12, 7), date(2026, 12, 13)));
+        assert_eq!(periods[2], (date(2026, 12, 14), date(2026, 12, 15)));
+    }
+
+    #[test]
+    fn test_execution_periods_month_and_day() {
+        let months = execution_periods(
+            date(2026, 1, 15),
+            date(2026, 3, 2),
+            ExecutionGranularity::Month,
+        )
+        .unwrap();
+        assert_eq!(months.len(), 3);
+        assert_eq!(months[0], (date(2026, 1, 15), date(2026, 1, 31)));
+        assert_eq!(months[1], (date(2026, 2, 1), date(2026, 2, 28)));
+        assert_eq!(months[2], (date(2026, 3, 1), date(2026, 3, 2)));
+
+        let days = execution_periods(
+            date(2026, 3, 1),
+            date(2026, 3, 3),
+            ExecutionGranularity::Day,
+        )
+        .unwrap();
+        assert_eq!(days.len(), 3);
+        assert_eq!(days[2], (date(2026, 3, 3), date(2026, 3, 3)));
+    }
+
+    #[test]
+    fn test_execution_periods_rejects_inverted_and_oversized_window() {
+        assert!(execution_periods(
+            date(2026, 3, 5),
+            date(2026, 3, 1),
+            ExecutionGranularity::Day
+        )
+        .is_err());
+        assert!(execution_periods(
+            date(2024, 1, 1),
+            date(2026, 1, 1),
+            ExecutionGranularity::Day
+        )
+        .is_err());
+        // 同一窗口换成月粒度即可通过：粒度选择才是拒绝的原因
+        assert!(execution_periods(
+            date(2024, 1, 1),
+            date(2026, 1, 1),
+            ExecutionGranularity::Month
+        )
+        .is_ok());
+    }
+
+    #[test]
+    fn test_aggregate_execution_splits_plan_by_days_and_carries_approved() {
+        let periods = execution_periods(
+            date(2026, 12, 1),
+            date(2026, 12, 10),
+            ExecutionGranularity::Day,
+        )
+        .unwrap();
+        let daily = vec![
+            DailyActualRow {
+                day: date(2026, 12, 1),
+                output_quantity: 30.0,
+                approved_quantity: 20.0,
+                report_count: 2,
+            },
+            DailyActualRow {
+                day: date(2026, 12, 7),
+                output_quantity: 60.0,
+                approved_quantity: 0.0,
+                report_count: 1,
+            },
+        ];
+        let series = aggregate_execution(&periods, &daily, 100.0, ExecutionGranularity::Day);
+        assert_eq!(series.len(), 10);
+        assert_eq!(series[0].planned_quantity, 10.0);
+        assert_eq!(series[0].actual_quantity, 30.0);
+        assert_eq!(series[0].approved_quantity, 20.0);
+        assert_eq!(series[0].report_count, 2);
+        assert_eq!(series[6].actual_quantity, 60.0);
+        assert_eq!(series[9].cumulative_planned, 100.0);
+        assert_eq!(series[9].cumulative_actual, 90.0);
+        assert_eq!(series[0].label, "2026-12-01");
+    }
+
+    #[test]
+    fn test_aggregate_execution_zero_target_keeps_zero_plan() {
+        let periods = execution_periods(
+            date(2026, 12, 1),
+            date(2026, 12, 2),
+            ExecutionGranularity::Day,
+        )
+        .unwrap();
+        let series = aggregate_execution(&periods, &[], 0.0, ExecutionGranularity::Day);
+        assert!(series.iter().all(|p| p.planned_quantity == 0.0));
+        assert!(series.iter().all(|p| p.actual_quantity == 0.0));
     }
 
     #[test]

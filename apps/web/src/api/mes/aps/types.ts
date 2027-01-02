@@ -159,3 +159,42 @@ export interface ApprovalResponse {
   /** 操作时间 */
   operated_at?: string;
 }
+
+/** 计划执行对比的时间粒度（后端 `granularity`） */
+export type ExecutionGranularity = 'day' | 'week' | 'month';
+
+/** 单个时间桶的计划 / 实际产出（`GET /production-plans/{id}/execution-comparison`） */
+export interface ExecutionPeriod {
+  period_start: string;
+  period_end: string;
+  label: string;
+  /** 计划量：按自然日在计划窗口内分摊 */
+  planned_quantity: number;
+  /** 实际产出：报工 output_quantity（排除 rejected 与已删除） */
+  actual_quantity: number;
+  /** 已审核产出：仅 status='approved' 的报工 */
+  approved_quantity: number;
+  cumulative_planned: number;
+  cumulative_actual: number;
+  report_count: number;
+}
+
+export interface ExecutionComparison {
+  plan_id: string;
+  plan_no: string;
+  plan_name: string;
+  granularity: ExecutionGranularity;
+  /** `product` 按计划绑定产品统计；`all_products` 计划未绑定产品，统计窗口内全部报工 */
+  scope: 'product' | 'all_products';
+  product_id?: string | null;
+  start_date: string;
+  end_date: string;
+  target_quantity: number;
+  total_actual: number;
+  total_approved: number;
+  /** `total_actual / target_quantity × 100`，目标为 0 时返回 0 */
+  adherence_rate: number;
+  reports_included: number;
+  periods: ExecutionPeriod[];
+  warnings: string[];
+}
