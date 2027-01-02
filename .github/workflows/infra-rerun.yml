@@ -5,7 +5,9 @@ name: Rerun Infra Failures
 # 判定口径（哪些算 infra、每 run 最多重跑几次）全在 scripts/ci/rerun-infra-failures.py：
 #   * 只看最近 6h 内 completed 且 failure/timed_out 的 run；
 #   * run.attempt >= 3（= 已重跑 2 次）交人工；
-#   * 只用失败 job 的日志特征判 infra，读不到日志按「未知」不重跑；
+#   * 只用失败 job 的日志特征判 infra，且该 run 的**每个**失败 job 都要命中
+#     （rerun-failed-jobs 重跑的是整条 run 的所有失败 job，混红即交人工）；
+#     读不到日志按「未知」不重跑；
 #   * 巡检类 workflow 自身（含本 workflow）不进，避免自我触发死循环；
 #   * 脚本默认 dry-run，只有 --apply 才调 rerun-failed-jobs。
 on:

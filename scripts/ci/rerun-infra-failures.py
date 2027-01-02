@@ -15,8 +15,12 @@
 - `attempt >= MAX_ATTEMPT`（默认 3，GitHub 的 attempt 从 1 起、每次 rerun +1，
   即「最多重跑 2 次」）不再重跑，交给人工；
 - 巡检类 workflow 自身（DENY_WORKFLOWS）不进，避免自我触发成死循环；
-- 是否属于**基础设施类**，只用失败 job 的日志特征判（INFRA_PATTERNS）。
-  日志读不到按「未知」处理、不重跑：「读不到」不等于「基础设施红」；
+- 是否属于**基础设施类**，只用失败 job 的日志特征判（INFRA_PATTERNS）：
+  **该 run 里每一个失败 job 都必须命中** infra 特征才重跑。`rerun-failed-jobs`
+  的重跑粒度是整个 run 的所有失败 job，只要其中一个是代码类红，重跑就等于把它
+  一起洗掉；所以「同 run 混红」一律按代码类处理、交人工。失败 job 数超过
+  MAX_FAILED_JOBS_PER_RUN 时不逐个读日志，同样交人工；
+- 日志读不到按「未知」处理、不重跑：「读不到」不等于「基础设施红」；
 - 判不出基础设施特征的一律 skipped，并在输出里写明原因（留给人工定位）；
 - 默认 dry-run，只有 `--apply` 才真的调 `rerun-failed-jobs`。
 
@@ -140,19 +144,22 @@ def classify(run, jobs_fn=None, log_fn=None):
     failed = [j for j in jobs if j.get("conclusion") in ("failure", "timed_out", "cancelled")]
     if not failed:
         return "skip", "无失败 job"
-    unknown = 0
-    for j in failed[:MAX_FAILED_JOBS_PER_RUN]:
+    if len(failed) > MAX_FAILED_JOBS_PER_RUN:
+        return "skip", (f"失败 job {len(failed)} 个，超过逐个取证的 "
+                        f"{MAX_FAILED_JOBS_PER_RUN} 个上限，交人工")
+    # 逐个失败 job 取证：必须**全部**命中 infra 特征才能重跑，
+    # 因为 rerun-failed-jobs 会把该 run 的所有失败 job 一起重跑。
+    hits = []
+    for j in failed:
         try:
             text = log_fn(j["id"])
         except Exception:
-            unknown += 1
-            continue
+            return "skip", f"{j.get('name')} 日志读不到，按未知处理不重跑"
         hit = infra_hit(text)
-        if hit:
-            return "rerun", f"{j.get('name')} 命中 infra 特征「{hit}」"
-    if unknown and unknown == min(len(failed), MAX_FAILED_JOBS_PER_RUN):
-        return "skip", "日志读不到，按未知处理不重跑"
-    return "skip", "失败不含 infra 特征（代码类红，交人工）"
+        if not hit:
+            return "skip", f"{j.get('name')} 不含 infra 特征（代码类红，交人工）"
+        hits.append(f"{j.get('name')}「{hit}」")
+    return "rerun", "全部失败 job 命中 infra 特征：" + "、".join(hits)
 
 
 def rerun(run_id):
@@ -248,6 +255,24 @@ def selftest():
               jobs_fn=lambda _i: [{"id": 13, "name": "Rust Tests", "conclusion": "timed_out"}],
               log_fn=lambda _i: "The runner has received a shutdown signal. This can happen "
                                 "when the runner service is stopped"), "rerun"),
+        # 重跑粒度是整条 run：同 run 混红时重跑会连代码类红一起洗掉，必须交人工
+        ("同一 run 混红（infra + 代码类）→ 不重跑",
+         dict(run=now_run,
+              jobs_fn=lambda _i: [
+                  {"id": 21, "name": "Gate ST · 门禁自证", "conclusion": "failure"},
+                  {"id": 22, "name": "Rust Tests", "conclusion": "failure"}],
+              log_fn=lambda jid: log_infra(None) if jid == 21 else log_code(None)), "skip"),
+        ("多个失败 job 全部 infra → 重跑",
+         dict(run=now_run,
+              jobs_fn=lambda _i: [
+                  {"id": 23, "name": "Gate ST · 门禁自证", "conclusion": "failure"},
+                  {"id": 24, "name": "Frontend Build", "conclusion": "failure"}],
+              log_fn=lambda _i: log_infra(None)), "rerun"),
+        ("失败 job 超过取证上限 → 不重跑",
+         dict(run=now_run,
+              jobs_fn=lambda _i: [{"id": 30 + k, "name": f"Job{k}",
+                                   "conclusion": "failure"} for k in range(4)],
+              log_fn=lambda _i: log_infra(None)), "skip"),
     ]
     failed = 0
     for title, kwargs, want in cases:
