@@ -26,6 +26,7 @@ use axum::{
 };
 use chrono::{DateTime, Duration, Timelike, Utc};
 use prometheus::{register_int_counter, IntCounter};
+use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -310,7 +311,7 @@ pub struct AuditRule {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateAuditRuleRequest {
     pub name: String,
     pub category: String,
@@ -320,7 +321,7 @@ pub struct CreateAuditRuleRequest {
     pub is_active: Option<bool>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct UpdateAuditRuleRequest {
     pub name: Option<String>,
     pub category: Option<String>,
@@ -415,7 +416,7 @@ pub struct AlertConfig {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateAlertConfigRequest {
     pub channel: String,
     pub threshold: String,
@@ -448,12 +449,12 @@ pub struct AlertHistoryQueryParams {
     pub page_size: Option<i64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct ResolveFindingRequest {
     pub resolution: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct AcknowledgeAlertRequest {
     /// 兼容字段：确认人一律以登录态（`claims.username`）为准，
     /// 请求体里的值只用于兼容老前端，不参与落库（否则任何人都能把确认人写成别人）。
@@ -471,7 +472,7 @@ pub struct DetectionSummary {
     pub resolved_count: i64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct RunAuditRequest {
     pub rule_ids: Option<Vec<Uuid>>,
 }
@@ -759,7 +760,7 @@ impl AutoAuditEngine {
             let inserted = sqlx::query_as::<_, AuditFinding>(
                 only_own_schema_query!("finance", r#"INSERT INTO finance.finance_audit_findings_v52
                     (id, tenant_id, rule_id, entity_type, entity_id, finding_type, severity, description, evidence, status, detected_at, created_at, updated_at)
-                SELECT $1, $2, $3, $4, $5::uuid, $6, $7, $8, $9::jsonb::text, $10, $11, $11, $11
+                SELECT $1::uuid, $2::uuid, $3::uuid, $4::varchar, $5::uuid, $6::varchar, $7::varchar, $8::text, $9::jsonb::text, $10::varchar, $11::timestamptz, $11::timestamptz, $11::timestamptz
                 WHERE NOT EXISTS (
                     SELECT 1 FROM finance.finance_audit_findings_v52 f
                     WHERE f.tenant_id = $2 AND f.rule_id = $3
@@ -1399,7 +1400,7 @@ impl AnomalyDetector {
             let inserted = sqlx::query_as::<_, AnomalyAlert>(
                 only_own_schema_query!("finance", r#"INSERT INTO finance.finance_anomaly_alerts_v52
                     (id, tenant_id, detection_type, entity_type, entity_id, metric_value, expected_range, confidence, severity, description, is_resolved, created_at)
-                SELECT $1, $2, $3, $4, $5::uuid, $6::numeric, $7, $8::numeric, $9, $10, false, $11
+                SELECT $1::uuid, $2::uuid, $3::varchar, $4::varchar, $5::uuid, $6::numeric, $7::text, $8::numeric, $9::varchar, $10::text, false, $11::timestamptz
                 WHERE NOT EXISTS (
                     SELECT 1 FROM finance.finance_anomaly_alerts_v52 a
                     WHERE a.tenant_id = $2 AND a.detection_type = $3
@@ -1703,10 +1704,10 @@ impl AnomalyDetector {
         // 原来 `DATE_TRUNC('day', created_at)` 返回 timestamp 却按 String 解码，
         // 运行时必然类型不匹配（整条端点 500）。这里在 SQL 里就格式化成文本；
         // 日期按业务时区切分，金额口径 COALESCE(total_amount, total_debit)。
-        let rows: Vec<(String, f64)> = sqlx::query_as(only_own_schema_query!(
+        let rows: Vec<(String, Decimal)> = sqlx::query_as(only_own_schema_query!(
             "finance",
             r#"SELECT to_char(DATE_TRUNC('day', (created_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Shanghai'), 'YYYY-MM-DD') AS day,
-                      SUM(COALESCE(total_amount, total_debit))::float8 AS daily_total
+                      SUM(COALESCE(total_amount, total_debit)) AS daily_total
                FROM finance.core_finance_vouchers
                WHERE tenant_id = $1 AND deleted_at IS NULL
                AND status NOT IN ('draft', 'cancelled')
@@ -1722,19 +1723,24 @@ impl AnomalyDetector {
 
         let mut alerts = Vec::new();
         if rows.len() >= 7 {
-            let amounts: Vec<f64> = rows.iter().map(|(_, a)| *a).collect();
+            // 金额在 SQL 与解码层都保持 numeric/Decimal（契约 §3），只在本函数内做统计时转 f64。
+            let amounts: Vec<f64> = rows
+                .iter()
+                .map(|(_, v)| v.to_f64().unwrap_or(0.0))
+                .collect();
             let mean: f64 = amounts.iter().sum::<f64>() / amounts.len() as f64;
 
-            for (day, amount) in &rows {
+            for (idx, (day, _)) in rows.iter().enumerate() {
+                let amount = amounts[idx];
                 if mean > 0.0 {
-                    let ratio = *amount / mean;
+                    let ratio = amount / mean;
                     if !(0.1..=5.0).contains(&ratio) {
                         alerts.push(Self::create_alert(
                             tenant_id,
                             "amount_velocity",
                             "daily",
                             &derive_entity_uuid(tenant_id, "amount_velocity", day).to_string(),
-                            *amount,
+                            amount,
                             &format!("日均 {mean:.2}"),
                             (1.0 - (ratio - 1.0).abs() / 5.0).max(0.0),
                             if ratio > 10.0 { "high" } else { "medium" },
@@ -2237,6 +2243,7 @@ pub async fn auto_audit_scheduler(db: Db) {
     path = "/audit-v52/rules",
     tag = "Audit-V52",
     operation_id = "create_audit_rule_handler",
+    request_body = CreateAuditRuleRequest,
     responses((status = 200, description = "OK")),
 )]
 pub async fn create_audit_rule_handler(
@@ -2299,6 +2306,7 @@ pub async fn list_audit_rules_handler(
     put,
     path = "/audit-v52/rules/{id}",
     tag = "Auto-Backfill",
+    request_body = UpdateAuditRuleRequest,
     params(
         ("id" = String, Path, description = "id"),
     ),
@@ -2427,6 +2435,7 @@ pub async fn get_audit_findings_handler(
     path = "/audit-v52/findings/{id}/resolve",
     tag = "Audit-V52",
     operation_id = "resolve_finding_handler",
+    request_body = ResolveFindingRequest,
     responses((status = 200, description = "OK")),
 )]
 pub async fn resolve_finding_handler(
@@ -2463,6 +2472,7 @@ pub async fn resolve_finding_handler(
     post,
     path = "/audit-v52/run",
     tag = "Auto-Backfill",
+    request_body = RunAuditRequest,
     responses((status = 200, description = "post /audit-v52/run"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn run_audit_handler(
@@ -2590,6 +2600,7 @@ pub async fn get_detection_summary_handler(
     post,
     path = "/audit-v52/anomaly/config",
     tag = "Auto-Backfill",
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses((status = 200, description = "post /audit-v52/anomaly/config"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn configure_detection_handler(
@@ -2693,6 +2704,7 @@ pub async fn get_alerts_handler(
     path = "/audit-v52/alerts/config",
     tag = "Audit-V52",
     operation_id = "create_alert_config_handler",
+    request_body = CreateAlertConfigRequest,
     responses((status = 200, description = "OK")),
 )]
 pub async fn create_alert_config_handler(
@@ -2757,6 +2769,7 @@ pub async fn list_alert_configs_handler(
     security(("BearerAuth" = ["finance:audit:write"])),
     path = "/audit-v52/alerts/{id}/acknowledge",
     tag = "Auto-Backfill",
+    request_body = AcknowledgeAlertRequest,
     params(
         ("id" = String, Path, description = "id"),
     ),
