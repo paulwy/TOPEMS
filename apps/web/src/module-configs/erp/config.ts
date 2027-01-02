@@ -560,9 +560,12 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-general-ledger',
       icon: 'Wallet',
       path: ERP_PATHS.voucherManagement,
-      // 批 22：与 voucherRoute 的 requiredPermissions 对齐（凭证归 finance 域权威），
-      // 否则菜单按 erp 码可见、路由按 finance 码鉴权 → 出现"可见但进不去"。
-      permission: 'erp:read',
+      // 批 22 / 2027-01 收敛：菜单码必须等于该 navItem 路由的 requiredPermissions（凭证归 finance 域权威）。
+      // 写成 erp:read 会出现"菜单按 erp 码可见、路由按 finance 码鉴权 → 可见但 403"，
+      // 由 erpVoucherRouteContract.test.ts「菜单 permission 与路由 requiredPermissions 一致」兜住；
+      // 该码在 config/menu-permission-map.json 的 enforced 里（后端 /finance/vouchers 精确门），
+      // 因此 MENU-PERM-ALIGN 不要求它收敛成 erp:read。
+      permission: 'finance:voucher:read',
       order: 1,
       group: 'business',
       showInTabs: true,

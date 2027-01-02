@@ -78,7 +78,7 @@ FROM (VALUES
     ('erp-dashboard', 'erp:read'),  -- erp:dashboard:read
     ('erp-database-management', 'erp:read'),  -- erp:database:read
     ('erp-dictionaries', 'erp:read'),  -- erp:dictionary:read
-    ('erp-general-ledger', 'erp:read'),  -- erp:general_ledger:read
+    ('erp-general-ledger', 'finance:voucher:read'),  -- 跨域入口：落点 finance 权威页，后端 /finance/vouchers 精确门（enforced）
     ('erp-inventory-management', 'erp:read'),  -- erp:inventory:read
     ('erp-material-management', 'erp:read'),  -- erp:material:read
     ('erp-mdm-gateway', 'erp:read'),  -- erp:master_data:read
