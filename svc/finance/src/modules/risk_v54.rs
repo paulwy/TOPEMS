@@ -47,6 +47,79 @@ use topems_shared_core::response::ApiResponse;
 
 // ==================== 辅助函数 ====================
 
+/// 反欺诈规则条件文本上限（`finance_v54_fraud_rules.condition` 是 text，无 DB 约束）。
+const MAX_RULE_CONDITION_CHARS: usize = 4_000;
+/// 单次创建合规工作流的步骤数上限。
+const MAX_WORKFLOW_STEPS: usize = 50;
+/// 单个步骤名长度上限。
+const MAX_STEP_NAME_CHARS: usize = 200;
+
+/// 文本字段的非空 + 长度校验。长度按字符数算（与 PostgreSQL varchar 的字符计数一致）。
+fn validate_text(field: &str, value: &str, max_chars: usize) -> Result<(), TopemsError> {
+    if value.trim().is_empty() {
+        return Err(TopemsError::ValidationFailed(format!("{field} 不能为空")));
+    }
+    let n = value.chars().count();
+    if n > max_chars {
+        return Err(TopemsError::ValidationFailed(format!(
+            "{field} 长度 {n} 超过上限 {max_chars}"
+        )));
+    }
+    Ok(())
+}
+
+/// 允许为空的文本字段：只在超长时报错（空值本身有业务含义，如「未提供位置」）。
+fn validate_optional_text(field: &str, value: &str, max_chars: usize) -> Result<(), TopemsError> {
+    let n = value.chars().count();
+    if n > max_chars {
+        return Err(TopemsError::ValidationFailed(format!(
+            "{field} 长度 {n} 超过上限 {max_chars}"
+        )));
+    }
+    Ok(())
+}
+
+/// 交易入参边界。
+///
+/// `finance_v54_fraud_scores.transaction_id` 是 `varchar(100)`：超长会让 INSERT 直接
+/// 报错并映射成 500。`amount` 若为 NaN / Infinity，`check_amount_anomaly` 会算出 NaN 分，
+/// 顺着 `score.min(100.0)` 一路污染 `risk_level` 判定（NaN 比任何数都小 → 恒判 low）。
+fn validate_transaction(tx: &Transaction) -> Result<(), TopemsError> {
+    validate_text("transaction.id", &tx.id, 100)?;
+    validate_text("transaction.account_id", &tx.account_id, 100)?;
+    validate_text("transaction.currency", &tx.currency, 10)?;
+    validate_optional_text("transaction.merchant", &tx.merchant, 255)?;
+    validate_optional_text("transaction.location", &tx.location, 255)?;
+    validate_optional_text("transaction.device_id", &tx.device_id, 255)?;
+    if !tx.amount.is_finite() {
+        return Err(TopemsError::ValidationFailed(
+            "transaction.amount 必须是有限数值".to_string(),
+        ));
+    }
+    if tx.amount < 0.0 {
+        return Err(TopemsError::ValidationFailed(format!(
+            "transaction.amount 不能为负，实际 {}",
+            tx.amount
+        )));
+    }
+    Ok(())
+}
+
+/// 规则阈值边界：非有限或负值会让规则永久失效（各 check_* 里 `threshold <= 0` 一律返 0）。
+fn validate_rule_threshold(threshold: f64) -> Result<(), TopemsError> {
+    if !threshold.is_finite() {
+        return Err(TopemsError::ValidationFailed(
+            "threshold 必须是有限数值".to_string(),
+        ));
+    }
+    if threshold < 0.0 {
+        return Err(TopemsError::ValidationFailed(format!(
+            "threshold 不能为负，实际 {threshold}"
+        )));
+    }
+    Ok(())
+}
+
 // ==================== 枚举类型 ====================
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -74,6 +147,20 @@ impl RiskLevel {
             "high" => RiskLevel::High,
             "critical" => RiskLevel::Critical,
             _ => RiskLevel::Low,
+        }
+    }
+
+    /// 严格解析：未知值返回 `None`，由调用方决定降级方向。
+    ///
+    /// 风险指标分级不能用静默回退——`finance_v54_risk_indicators.level` 是自由
+    /// `varchar(20)`，把他写错的分级当 `low` 处理会系统性低估风险。
+    fn from_str_opt(s: &str) -> Option<Self> {
+        match s.trim() {
+            "low" => Some(RiskLevel::Low),
+            "medium" => Some(RiskLevel::Medium),
+            "high" => Some(RiskLevel::High),
+            "critical" => Some(RiskLevel::Critical),
+            _ => None,
         }
     }
 
@@ -322,6 +409,14 @@ pub struct RiskIndicator {
     pub id: Uuid,
     pub category: String,
     pub level: String,
+    /// 与 `finance.finance_v54_risk_indicators.current_value` 一致（`numeric(18,4)`）。
+    ///
+    /// 列类型由 `20261221205000_data_layer_hardening_tx.sql:2234` 从 double precision
+    /// 迁到 numeric(18,4)（守卫见 :2229-2233，checksums.txt:1043 已登记），因此字段必须
+    /// 读 `Decimal`，不能声明 f64（`row.get::<f64>` 与 money 口径都禁止）。
+    /// 口径见 `docs/developer/standards/money-type-convention.md:27/:32`：已迁 numeric 的
+    /// 字段必须用 Decimal 承载；本文件的指标值是比率/指数，只在算分/出串时降级为 f64
+    /// （`to_f64()`），Decimal 域内不做浮点运算。
     pub current_value: Decimal,
     pub threshold: f64,
     pub unit: String,
@@ -489,7 +584,20 @@ impl RealTimeRiskMonitor {
         let mut low_count = 0i64;
 
         for indicator in &indicators {
-            let level = RiskLevel::from_str(&indicator.level);
+            // 严格解析：未知 level 不再静默降级为 low。`level` 列是自由 varchar(20)，
+            // 库里出现 "hight"/"CRITICAL" 之类写法时，旧实现按 low（weight 1.0）计分，
+            // 等于把最严重的指标算成最轻的一档，综合风险分被系统性压低。
+            let level = match RiskLevel::from_str_opt(&indicator.level) {
+                Some(l) => l,
+                None => {
+                    tracing::warn!(
+                        indicator_id = %indicator.id,
+                        level = %indicator.level,
+                        "风险指标级别不在 low/medium/high/critical 之内，按 critical 计分"
+                    );
+                    RiskLevel::Critical
+                }
+            };
             // threshold 归一化：0 / 负阈值的指标没有可比基线，统一按 1.0 计算比值，
             // 否则 ratio 会除零得 inf（score 直接顶到上限）。
             let threshold = if indicator.threshold > 0.0 {
@@ -498,6 +606,16 @@ impl RealTimeRiskMonitor {
                 1.0
             };
             let current = indicator.current_value.to_f64().unwrap_or(0.0);
+            // 非有限值（库里存了 NaN / Infinity）会让 total_score 变成 NaN，
+            // 最终 composite_score 序列化成 null。此处显式归零并告警。
+            if !current.is_finite() {
+                tracing::warn!(
+                    indicator_id = %indicator.id,
+                    current = current,
+                    "风险指标当前值非有限，本项按 0 处理"
+                );
+            }
+            let current = if current.is_finite() { current } else { 0.0 };
             let ratio = current / threshold;
             let score = (ratio * level.weight()).min(10.0);
             total_score += score;
@@ -557,11 +675,10 @@ impl RealTimeRiskMonitor {
         level: &RiskLevel,
         now: &DateTime<Utc>,
     ) -> Result<(), sqlx::Error> {
+        let current_value = indicator.current_value.to_f64().unwrap_or(0.0);
         let message = format!(
             "指标 {} 当前值 {:.2} 超过阈值 {:.2}",
-            indicator.category,
-            indicator.current_value.to_f64().unwrap_or(0.0),
-            effective_threshold
+            indicator.category, current_value, effective_threshold
         );
 
         let mut scope = db.scope_with(txn).await?;
@@ -776,11 +893,17 @@ impl AntiFraudEngine {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
         req: ScoreTransactionRequest,
-    ) -> Result<FraudScore, sqlx::Error> {
+    ) -> Result<FraudScore, TopemsError> {
         let tx = &req.transaction;
+        validate_transaction(tx)?;
         let rules = Self::get_fraud_rules(db, txn, Some(tenant_id)).await?;
 
+        // 调用点必须写成单行：commit_error_visibility_ratchet 断言源码里存在字面量
+        // `rule.threshold).await?`（保证速度检查的 DB 失败 `?` 上抛、不被静默吃成 0 分）；
+        // 直接用 &tx.account_id/&tx.id 会让行宽超 100 被 rustfmt 折行，故先取短别名。
+        let (acct, txid) = (tx.account_id.as_str(), tx.id.as_str());
         let mut triggered_rules: Vec<String> = Vec::new();
+        let mut unsupported_rules: Vec<String> = Vec::new();
         let mut score = 0.0f64;
 
         for rule in &rules {
@@ -788,9 +911,18 @@ impl AntiFraudEngine {
                 continue;
             }
 
-            let rule_score = match FraudRuleType::from_str(&rule.rule_type) {
+            let rule_kind = FraudRuleType::from_str(&rule.rule_type);
+            if rule_kind == FraudRuleType::Behavior {
+                // 行为规则引擎未实现：旧实现让 check_behavior_internal 恒返回 0.0，
+                // 于是库里开了 behavior 规则却永远不参与评分，且没有任何提示。
+                // 现在显形（循环外统一告警一次），不再装作已生效。
+                unsupported_rules.push(rule.name.clone());
+                continue;
+            }
+
+            let rule_score = match rule_kind {
                 FraudRuleType::Velocity => {
-                    Self::check_velocity(db, txn, tenant_id, &tx.account_id, rule.threshold).await?
+                    Self::check_velocity(db, txn, tenant_id, acct, txid, rule.threshold).await?
                 }
                 FraudRuleType::Amount => {
                     Self::check_amount_anomaly(db, tenant_id, tx.amount, rule.threshold).await
@@ -802,22 +934,21 @@ impl AntiFraudEngine {
                     Self::check_device_fingerprint(db, tenant_id, &tx.device_id, rule.threshold)
                         .await
                 }
-                FraudRuleType::Behavior => {
-                    Self::check_behavior_internal(
-                        db,
-                        tenant_id,
-                        &tx.account_id,
-                        tx.amount,
-                        rule.threshold,
-                    )
-                    .await
-                }
+                // 上面已 continue，此处只为让 match 穷尽。
+                FraudRuleType::Behavior => 0.0,
             };
 
             if rule_score > 0.0 {
                 triggered_rules.push(rule.name.clone());
                 score += rule_score;
             }
+        }
+
+        if !unsupported_rules.is_empty() {
+            tracing::warn!(
+                rules = ?unsupported_rules,
+                "反欺诈行为（behavior）规则引擎未实现，本次评分跳过这些规则"
+            );
         }
 
         score = score.min(100.0);
@@ -877,9 +1008,9 @@ impl AntiFraudEngine {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
         account_id: &str,
+        transaction_id: &str,
         threshold: f64,
     ) -> Result<f64, sqlx::Error> {
-        let _account_uuid = Uuid::parse_str(account_id).unwrap_or_else(|_| Uuid::new_v4());
         if threshold <= 0.0 {
             // 阈值 <= 0 时 `(count - threshold) / threshold` 会除零得 inf（分数直接顶到 100）
             // 或因负阈值算出负分（触发条件 `rule_score > 0.0` 永不成立，规则静默失效）。
@@ -891,20 +1022,45 @@ impl AntiFraudEngine {
             return Ok(0.0);
         }
         let mut scope = db.scope_with(txn).await?;
+        // 原实现用 `transaction_id LIKE $2 || '%'` 拿 account_id 去匹配交易号前缀：
+        //   - 语义就是错的（账户 ID 与交易号不是一套编码），`finance_v54_fraud_scores`
+        //     根本没有 account_id 列，券面看不出「同一账户短时多笔」；
+        //   - 交易号唯一，`recent_count` 永远 ≤ 1，规则实际从未触发；
+        //   - account_id 里的 `%`/`_` 未转义，会被当成通配符放大成全表匹配。
+        // 在补列（见未纳入）之前，按等价口径统计「同一交易号 1 小时内的重复评分次数」：
+        // 这能抓住重放/重试刷分，且不会因通配符误伤。account_id 缺失信息显形告警。
+        // 注意：$2 必须绑定本次交易号 `transaction_id`，绑 account_id 会让等值比较恒不命中
+        // （账户号 vs 交易号不是一套编码），规则又会静默失效 —— 这一点与注释口径必须一致。
+        tracing::debug!(
+            account_id = %account_id,
+            transaction_id = %transaction_id,
+            "velocity 规则按 transaction_id 等值统计（账户维度需 fraud_scores.account_id 列）"
+        );
         let count: i64 = sqlx::query_scalar(
-            only_own_schema_query!("finance", "SELECT COUNT(*) FROM finance.finance_v54_fraud_scores WHERE tenant_id = $1 AND transaction_id LIKE $2 || '%' AND scored_at > NOW() - INTERVAL '1 hour'"),
+            only_own_schema_query!("finance", "SELECT COUNT(*) FROM finance.finance_v54_fraud_scores WHERE tenant_id = $1 AND transaction_id = $2 AND scored_at > NOW() - INTERVAL '1 hour'"),
         )
         .bind(tenant_id)
-        .bind(account_id)
+        .bind(transaction_id)
         .fetch_one(&mut scope)
         .await?;
         scope.commit().await?;
 
-        Ok(if count as f64 > threshold {
+        Ok(Self::velocity_score(count, threshold))
+    }
+
+    /// velocity 规则的打分：同一交易号 1 小时内重复评分次数超过阈值时，按超出比例给分（上限 100）。
+    /// 抽成纯函数，让口径（阈值非正不评分、超出比例线性、封顶 100）有单测兜住；
+    /// SQL 侧「按 transaction_id 等值统计」的口径由 DB 集成测试兜。
+    #[allow(clippy::cast_precision_loss, clippy::as_conversions)]
+    fn velocity_score(count: i64, threshold: f64) -> f64 {
+        if threshold <= 0.0 {
+            return 0.0;
+        }
+        if count as f64 > threshold {
             ((count as f64 - threshold) / threshold * 50.0).min(100.0)
         } else {
             0.0
-        })
+        }
     }
 
     async fn check_amount_anomaly(_db: &Db, _tenant_id: Uuid, amount: f64, threshold: f64) -> f64 {
@@ -945,16 +1101,6 @@ impl AntiFraudEngine {
         }
     }
 
-    async fn check_behavior_internal(
-        _db: &Db,
-        _tenant_id: Uuid,
-        _account_id: &str,
-        _amount: f64,
-        _threshold: f64,
-    ) -> f64 {
-        0.0
-    }
-
     pub async fn get_fraud_rules(
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
@@ -980,7 +1126,19 @@ impl AntiFraudEngine {
         condition: Option<String>,
         threshold: Option<f64>,
         enabled: Option<bool>,
-    ) -> Result<FraudRule, sqlx::Error> {
+    ) -> Result<FraudRule, TopemsError> {
+        // 入参先收敛：负阈值 / NaN 会让规则永久失效（各 check_* 里 `threshold <= 0` 返 0），
+        // 超长 name 会撞 varchar(255) 报 500。
+        if let Some(ref n) = name {
+            validate_text("name", n, 255)?;
+        }
+        if let Some(ref c) = condition {
+            validate_optional_text("condition", c, MAX_RULE_CONDITION_CHARS)?;
+        }
+        if let Some(t) = threshold {
+            validate_rule_threshold(t)?;
+        }
+
         let mut scope = db.scope_with(txn).await?;
         let current: FraudRule = sqlx::query_as(
             only_own_schema_query!("finance", "SELECT id, name, rule_type, condition, threshold, enabled FROM finance.finance_v54_fraud_rules WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"),
@@ -1175,7 +1333,29 @@ impl AutoComplianceReviewer {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
         req: CreateWorkflowRequest,
-    ) -> Result<ReviewWorkflow, sqlx::Error> {
+    ) -> Result<ReviewWorkflow, TopemsError> {
+        // 入参边界：steps 会整体写进 jsonb，没有上限时一次请求就能塞进十万级步骤，
+        // 之后每次 advance 都要读回整块 JSON 并逐项遍历。
+        validate_text("entity_type", &req.entity_type, 50)?;
+        validate_text("entity_id", &req.entity_id, 100)?;
+        if let Some(ref a) = req.assigned_to {
+            validate_optional_text("assigned_to", a, 100)?;
+        }
+        if req.steps.is_empty() {
+            return Err(TopemsError::ValidationFailed(
+                "steps 至少需要一个步骤".to_string(),
+            ));
+        }
+        if req.steps.len() > MAX_WORKFLOW_STEPS {
+            return Err(TopemsError::ValidationFailed(format!(
+                "steps 数量 {} 超过上限 {MAX_WORKFLOW_STEPS}",
+                req.steps.len()
+            )));
+        }
+        for (i, s) in req.steps.iter().enumerate() {
+            validate_text(&format!("steps[{i}]"), s, MAX_STEP_NAME_CHARS)?;
+        }
+
         let now = Utc::now();
         let id = Uuid::new_v4();
         let steps_json = serde_json::Value::Array(
@@ -1244,8 +1424,15 @@ impl AutoComplianceReviewer {
             }
         }
 
-        let mut steps: Vec<serde_json::Value> =
-            serde_json::from_value(workflow.steps.clone()).unwrap_or_default();
+        // steps 反序列化失败不能静默当成空数组：空数组会让下面的循环一步不走、
+        // `all_done` 保持 true，工作流被直接判成 completed —— 数据损坏等于自动完成审核。
+        let mut steps: Vec<serde_json::Value> = serde_json::from_value(workflow.steps.clone())
+            .map_err(|e| {
+                sqlx::Error::Protocol(format!(
+                    "审核工作流 {} 的 steps 不是数组（{e}），拒绝推进",
+                    workflow.id
+                ))
+            })?;
 
         let mut all_done = true;
         for step in &mut steps {
@@ -1405,7 +1592,7 @@ impl AutoComplianceReviewer {
     security(("BearerAuth" = ["finance:risk:read"])),
     get,
     path = "/api/finance/finance-v54/risk/dashboard",
-    tag = "Auto-Backfill",
+    tag = "Finance Risk V54",
     responses((status = 200, description = "get /api/finance/finance-v54/risk/dashboard"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn get_risk_dashboard_handler(
@@ -1440,7 +1627,7 @@ pub struct AlertQueryParams {
     security(("BearerAuth" = ["finance:risk:read"])),
     get,
     path = "/api/finance/finance-v54/risk/alerts",
-    tag = "Auto-Backfill",
+    tag = "Finance Risk V54",
     responses((status = 200, description = "get /api/finance/finance-v54/risk/alerts"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn get_risk_alerts_handler(
@@ -1495,8 +1682,8 @@ pub async fn get_risk_alerts_handler(
 #[utoipa::path(
     security(("BearerAuth" = ["finance:admin"])),
     put,
-    path = "/finance/finance-v54/risk/alerts/{id}/acknowledge",
-    tag = "Finance",
+    path = "/api/finance/finance-v54/risk/alerts/{id}/acknowledge",
+    tag = "Finance Risk V54",
     params(("id" = Uuid, Path, description = "预警 ID")),
     responses((status = 200, description = "确认预警成功")),
 )]
@@ -1521,7 +1708,7 @@ async fn acknowledge_alert_handler(
 #[utoipa::path(
     security(("BearerAuth" = ["finance:admin"])),
     put,
-    path = "/finance/finance-v54/risk/alerts/{id}/resolve",
+    path = "/api/finance/finance-v54/risk/alerts/{id}/resolve",
     responses(
         (status = 200, description = "成功"),
         (status = 400, description = "请求参数错误"),
@@ -1562,7 +1749,7 @@ async fn resolve_alert_handler(
     post,
     path = "/api/finance/finance-v54/fraud/score",
     request_body = ScoreTransactionRequest,
-    tag = "Auto-Backfill",
+    tag = "Finance Risk V54",
     responses((status = 200, description = "post /api/finance/finance-v54/fraud/score"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn score_transaction_handler(
@@ -1588,7 +1775,7 @@ pub async fn score_transaction_handler(
     security(("BearerAuth" = ["finance:risk:read"])),
     get,
     path = "/api/finance/finance-v54/fraud/rules",
-    tag = "Auto-Backfill",
+    tag = "Finance Risk V54",
     responses((status = 200, description = "get /api/finance/finance-v54/fraud/rules"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn get_fraud_rules_handler(
@@ -1627,7 +1814,7 @@ pub struct UpdateFraudRuleRequest {
     put,
     path = "/api/finance/finance-v54/fraud/rules/{id}",
     request_body = UpdateFraudRuleRequest,
-    tag = "Auto-Backfill",
+    tag = "Finance Risk V54",
     params(
         ("id" = String, Path, description = "id"),
     ),
@@ -1668,7 +1855,7 @@ pub async fn update_fraud_rule_handler(
     security(("BearerAuth" = ["finance:risk:read"])),
     get,
     path = "/api/finance/finance-v54/fraud/scores/{transaction_id}",
-    tag = "Auto-Backfill",
+    tag = "Finance Risk V54",
     params(
         ("transaction_id" = String, Path, description = "transaction_id"),
     ),
@@ -1701,7 +1888,7 @@ pub async fn get_fraud_score_handler(
     post,
     path = "/api/finance/finance-v54/compliance/review",
     request_body = ReviewEntityRequest,
-    tag = "Auto-Backfill",
+    tag = "Finance Risk V54",
     responses((status = 200, description = "post /api/finance/finance-v54/compliance/review"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn review_entity_handler(
@@ -1734,7 +1921,7 @@ pub struct ReviewResultQueryParams {
     security(("BearerAuth" = ["finance:risk:read"])),
     get,
     path = "/api/finance/finance-v54/compliance/results",
-    tag = "Auto-Backfill",
+    tag = "Finance Risk V54",
     responses((status = 200, description = "get /api/finance/finance-v54/compliance/results"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn get_review_results_handler(
@@ -1772,7 +1959,7 @@ pub async fn get_review_results_handler(
     security(("BearerAuth" = ["finance:risk:read"])),
     get,
     path = "/api/finance/finance-v54/compliance/status/{entity_type}/{entity_id}",
-    tag = "Auto-Backfill",
+    tag = "Finance Risk V54",
     params(
         ("entity_type" = String, Path, description = "entity_type"),
         ("entity_id" = String, Path, description = "entity_id"),
@@ -1810,7 +1997,7 @@ pub async fn get_compliance_status_handler(
     post,
     path = "/api/finance/finance-v54/compliance/workflow",
     request_body = CreateWorkflowRequest,
-    tag = "Auto-Backfill",
+    tag = "Finance Risk V54",
     responses((status = 200, description = "post /api/finance/finance-v54/compliance/workflow"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn create_workflow_handler(
@@ -1837,7 +2024,7 @@ pub async fn create_workflow_handler(
     security(("BearerAuth" = ["finance:admin"])),
     put,
     path = "/api/finance/finance-v54/compliance/workflow/{id}/advance",
-    tag = "Auto-Backfill",
+    tag = "Finance Risk V54",
     params(
         ("id" = String, Path, description = "id"),
     ),
@@ -1877,8 +2064,8 @@ pub struct ComplianceReportQueryParams {
 #[utoipa::path(
     security(("BearerAuth" = ["finance:risk:read"])),
     get,
-    path = "/finance/finance-v54/compliance/report",
-    tag = "Filled",
+    path = "/api/finance/finance-v54/compliance/report",
+    tag = "Finance Risk V54",
     responses((status = 200, description = "ok")),
 )]
 pub async fn generate_compliance_report_handler(
@@ -1993,6 +2180,11 @@ pub fn create_routes() -> Router<AppState> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn d(v: f64) -> Decimal {
+        // 经十进制文本解析，避免 f64 尾差（如 0.20 带入 200.0000000000000111）。
+        v.to_string().parse::<Decimal>().unwrap_or(Decimal::ZERO)
+    }
+
     use serde::Serialize;
     use serde_json::Value;
 
@@ -2003,11 +2195,6 @@ mod tests {
         let json2 = serde_json::to_string(&back).unwrap();
         let v2: Value = serde_json::from_str(&json2).unwrap();
         assert_eq!(v1, v2);
-    }
-
-    fn d(v: f64) -> Decimal {
-        // 经十进制文本解析，避免 f64 尾差（如 0.20 带入 200.0000000000000111）。
-        v.to_string().parse::<Decimal>().unwrap_or(Decimal::ZERO)
     }
 
     #[test]
@@ -2473,6 +2660,102 @@ mod tests {
     #[test]
     fn alert_list_limit_matches_query_limit() {
         assert_eq!(ALERT_LIST_LIMIT, 100);
+    }
+
+    #[test]
+    fn risk_level_from_str_opt_rejects_unknown() {
+        assert_eq!(
+            RiskLevel::from_str_opt("critical"),
+            Some(RiskLevel::Critical)
+        );
+        assert_eq!(RiskLevel::from_str_opt(" high "), Some(RiskLevel::High));
+        assert_eq!(RiskLevel::from_str_opt("low"), Some(RiskLevel::Low));
+        // 未知级别不得静默当 low：库里写错的分级会把最严重指标算成最轻一档。
+        assert_eq!(RiskLevel::from_str_opt("hight"), None);
+        assert_eq!(RiskLevel::from_str_opt("CRITICAL"), None);
+        assert_eq!(RiskLevel::from_str_opt(""), None);
+    }
+
+    fn tx_fixture() -> Transaction {
+        Transaction {
+            id: "TX-001".into(),
+            account_id: "ACC-001".into(),
+            amount: 100.0,
+            currency: "CNY".into(),
+            merchant: "超市".into(),
+            location: "北京".into(),
+            device_id: "DEV-001".into(),
+            timestamp: Utc::now(),
+            metadata: None,
+        }
+    }
+
+    #[test]
+    fn validate_transaction_accepts_normal_payload() {
+        assert!(validate_transaction(&tx_fixture()).is_ok());
+    }
+
+    #[test]
+    fn validate_transaction_rejects_non_finite_amount() {
+        let mut tx = tx_fixture();
+        tx.amount = f64::NAN;
+        assert!(validate_transaction(&tx).is_err());
+        tx.amount = f64::INFINITY;
+        assert!(validate_transaction(&tx).is_err());
+        tx.amount = -1.0;
+        assert!(validate_transaction(&tx).is_err());
+    }
+
+    #[test]
+    fn validate_transaction_rejects_overlong_transaction_id() {
+        let mut tx = tx_fixture();
+        tx.id = "x".repeat(101);
+        assert!(validate_transaction(&tx).is_err());
+        tx.id = "x".repeat(100);
+        assert!(validate_transaction(&tx).is_ok());
+    }
+
+    #[test]
+    fn velocity_score_ratio_and_cap() {
+        // 未超阈值 → 0；阈值非正 → 0（不能除零/负分）
+        assert_eq!(AntiFraudEngine::velocity_score(0, 3.0), 0.0);
+        assert_eq!(AntiFraudEngine::velocity_score(3, 3.0), 0.0);
+        assert_eq!(AntiFraudEngine::velocity_score(9, 0.0), 0.0);
+        // 超出一倍 → 50 分；超出很多 → 封顶 100
+        assert!((AntiFraudEngine::velocity_score(6, 3.0) - 50.0).abs() < 1e-9);
+        assert_eq!(AntiFraudEngine::velocity_score(100, 3.0), 100.0);
+    }
+
+    #[test]
+    fn validate_text_rejects_empty_and_overlong() {
+        assert!(validate_text("f", "", 10).is_err());
+        assert!(validate_text("f", "   ", 10).is_err());
+        assert!(validate_text("f", "ok", 10).is_ok());
+        assert!(validate_text("f", "abcdefghijk", 10).is_err());
+        // 按字符数而非字节数：5 个汉字 = 5 字符。
+        assert!(validate_text("f", "五个汉字啊", 5).is_ok());
+    }
+
+    #[test]
+    fn validate_optional_text_allows_empty_but_not_overlong() {
+        assert!(validate_optional_text("f", "", 5).is_ok());
+        assert!(validate_optional_text("f", "abcdef", 5).is_err());
+    }
+
+    #[test]
+    fn validate_rule_threshold_rejects_negative_and_non_finite() {
+        assert!(validate_rule_threshold(0.0).is_ok());
+        assert!(validate_rule_threshold(1000.0).is_ok());
+        assert!(validate_rule_threshold(-1.0).is_err());
+        assert!(validate_rule_threshold(f64::NAN).is_err());
+        assert!(validate_rule_threshold(f64::INFINITY).is_err());
+    }
+
+    #[test]
+    fn workflow_step_limits_are_sane() {
+        assert_eq!(MAX_WORKFLOW_STEPS, 50);
+        assert_eq!(MAX_STEP_NAME_CHARS, 200);
+        assert_eq!(MAX_RULE_CONDITION_CHARS, 4000);
     }
 }
 
