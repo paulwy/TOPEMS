@@ -16,6 +16,7 @@ use axum::{
     Json, Router,
 };
 use chrono::Utc;
+use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use topems_shared_auth::auth::Claims;
@@ -55,10 +56,10 @@ pub struct IntegrityItem {
     pub id: String,
     pub po_no: String,
     pub status: String,
-    pub total_amount: f64,
+    pub total_amount: Decimal,
     pub line_count: i64,
-    pub line_sum: f64,
-    pub delta: f64,
+    pub line_sum: Decimal,
+    pub delta: Decimal,
     pub received_inbounds: i64,
     pub has_requisition: bool,
     /// shell / mismatch
@@ -86,13 +87,18 @@ pub struct IntegrityOverview {
 /// `shell`：一行明细都没有，下游（转入库、收货、变更）全都无据可依；
 /// `mismatch`：有明细但合计与表头金额差超过 1 分，多为历史手工改数造成；
 /// `ok`：两者对得上。
-pub fn classify_order(total_amount: f64, line_count: i64, line_sum: f64) -> &'static str {
+pub fn classify_order(total_amount: Decimal, line_count: i64, line_sum: Decimal) -> &'static str {
     if line_count <= 0 {
         return "shell";
     }
-    // 站在「分」上比较，避免 100.01 - 100.0 > 0.01 这种浮点误差被当成不一致
-    let cents_gap = ((line_sum * 100.0).round() - (total_amount * 100.0).round()).abs();
-    if cents_gap > 1.0 {
+    // 站在「分」上比较，避免 100.01 - 100.0 > 0.01 这种舍入误差被当成不一致；
+    // 取整策略与原先的 f64::round 对齐（远离零），不用默认的银行家舍入。
+    let hundreds = Decimal::from(100);
+    let cents_gap = (line_sum * hundreds)
+        .round_dp_with_strategy(0, RoundingStrategy::MidpointAwayFromZero)
+        - (total_amount * hundreds)
+            .round_dp_with_strategy(0, RoundingStrategy::MidpointAwayFromZero);
+    if cents_gap.abs() > Decimal::ONE {
         return "mismatch";
     }
     "ok"
@@ -176,7 +182,7 @@ pub async fn integrity_overview(
             SELECT order_id,
                    COUNT(*) AS line_count,
                    COALESCE(SUM(COALESCE(total_price,
-                                         quantity * COALESCE(unit_price, 0), 0)), 0)::float8
+                                         quantity * COALESCE(unit_price, 0), 0)), 0)
                        AS line_sum
             FROM (
                 SELECT order_id, total_price, quantity, unit_price
@@ -190,7 +196,7 @@ pub async fn integrity_overview(
         SELECT po.id::text AS id,
                po.po_no,
                po.status,
-               COALESCE(po.total_amount, 0)::float8 AS total_amount,
+               COALESCE(po.total_amount, 0) AS total_amount,
                COALESCE(l.line_count, 0) AS line_count,
                COALESCE(l.line_sum, 0) AS line_sum,
                po.requisition_id IS NOT NULL AS has_requisition,
@@ -202,7 +208,7 @@ pub async fn integrity_overview(
         WHERE po.tenant_id = $1::uuid AND po.deleted_at IS NULL
           AND (
               COALESCE(l.line_count, 0) = 0
-              OR ABS(COALESCE(l.line_sum, 0) - po.total_amount::float8) > 0.01
+              OR ABS(COALESCE(l.line_sum, 0) - COALESCE(po.total_amount, 0)) > 0.01
           )
         ORDER BY COALESCE(l.line_count, 0) = 0 DESC, po.order_date DESC NULLS LAST
         LIMIT 200
@@ -227,9 +233,9 @@ pub async fn integrity_overview(
         items: Vec::new(),
     };
     for row in rows {
-        let total_amount: f64 = row.try_get("total_amount").unwrap_or(0.0);
+        let total_amount: Decimal = row.try_get("total_amount").unwrap_or(Decimal::ZERO);
         let line_count: i64 = row.try_get("line_count").unwrap_or(0);
-        let line_sum: f64 = row.try_get("line_sum").unwrap_or(0.0);
+        let line_sum: Decimal = row.try_get("line_sum").unwrap_or(Decimal::ZERO);
         let status: String = row.try_get("status").unwrap_or_default();
         let received: i64 = row.try_get("received_inbounds").unwrap_or(0);
         let issue = classify_order(total_amount, line_count, line_sum);
@@ -247,7 +253,8 @@ pub async fn integrity_overview(
             total_amount,
             line_count,
             line_sum,
-            delta: ((line_sum - total_amount) * 100.0).round() / 100.0,
+            delta: (line_sum - total_amount)
+                .round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero),
             received_inbounds: received,
             has_requisition: row.try_get("has_requisition").unwrap_or(false),
         });
@@ -261,8 +268,8 @@ pub async fn integrity_overview(
 pub struct RecalcResult {
     pub order_id: String,
     pub po_no: String,
-    pub before_total: f64,
-    pub after_total: f64,
+    pub before_total: Decimal,
+    pub after_total: Decimal,
     pub line_count: i64,
 }
 
@@ -308,7 +315,7 @@ pub async fn recalc_total(
 
     let head = match sqlx::query(only_own_schema_query!(
         "scm",
-        "SELECT po_no, total_amount::float8 AS total_amount \
+        "SELECT po_no, total_amount AS total_amount \
          FROM scm.purchase_orders \
          WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
     ))
@@ -328,7 +335,7 @@ pub async fn recalc_total(
     };
 
     let po_no: String = head.try_get("po_no").unwrap_or_default();
-    let before_total: f64 = head.try_get("total_amount").unwrap_or(0.0);
+    let before_total: Decimal = head.try_get("total_amount").unwrap_or(Decimal::ZERO);
 
     let line_count = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
@@ -356,7 +363,7 @@ pub async fn recalc_total(
         ));
     }
 
-    let after_total = match sqlx::query_scalar::<_, f64>(only_own_schema_query!(
+    let after_total = match sqlx::query_scalar::<_, Decimal>(only_own_schema_query!(
         "scm",
         "UPDATE scm.purchase_orders po SET \
             total_amount = COALESCE(( \
@@ -371,7 +378,7 @@ pub async fn recalc_total(
                 ) lines), 0), \
             updated_at = $3 \
          WHERE po.id = $1 AND po.tenant_id = $2::uuid \
-         RETURNING po.total_amount::float8"
+         RETURNING po.total_amount"
     ))
     .bind(id)
     .bind(tenant)
@@ -414,8 +421,8 @@ pub struct PlaceholderLineResult {
     pub line_no: i32,
     pub item_name: String,
     pub quantity: f64,
-    pub unit_price: f64,
-    pub total_amount: f64,
+    pub unit_price: Decimal,
+    pub total_amount: Decimal,
 }
 
 /// 给空壳订单生成一条占位明细。
@@ -465,7 +472,7 @@ pub async fn placeholder_line(
 
     let head = match sqlx::query(only_own_schema_query!(
         "scm",
-        "SELECT po_no, total_amount::float8 AS total_amount FROM scm.purchase_orders \
+        "SELECT po_no, total_amount AS total_amount FROM scm.purchase_orders \
          WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL FOR UPDATE"
     ))
     .bind(id)
@@ -484,7 +491,7 @@ pub async fn placeholder_line(
     };
 
     let po_no: String = head.try_get("po_no").unwrap_or_default();
-    let total_amount: f64 = head.try_get("total_amount").unwrap_or(0.0);
+    let total_amount: Decimal = head.try_get("total_amount").unwrap_or(Decimal::ZERO);
 
     let existing = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
@@ -511,7 +518,7 @@ pub async fn placeholder_line(
             "订单已有明细行，不需要生成占位明细".to_string(),
         ));
     }
-    if total_amount <= 0.0 {
+    if total_amount <= Decimal::ZERO {
         return ApiResponse::from(TopemsError::ValidationFailed(
             "订单金额为 0，无法按表头生成占位明细：请直接在「订单明细」里录入".to_string(),
         ));
@@ -539,7 +546,7 @@ pub async fn placeholder_line(
         return ApiResponse::server_error("生成占位明细失败");
     }
 
-    let recalculated = match sqlx::query_scalar::<_, f64>(only_own_schema_query!(
+    let recalculated = match sqlx::query_scalar::<_, Decimal>(only_own_schema_query!(
         "scm",
         "UPDATE scm.purchase_orders po SET \
             total_amount = COALESCE(( \
@@ -548,7 +555,7 @@ pub async fn placeholder_line(
                 WHERE order_id = po.id AND deleted_at IS NULL), po.total_amount), \
             updated_at = $3 \
          WHERE po.id = $1 AND po.tenant_id = $2::uuid \
-         RETURNING po.total_amount::float8"
+         RETURNING po.total_amount"
     ))
     .bind(id)
     .bind(tenant)
@@ -660,7 +667,7 @@ pub async fn placeholder_lines_batch(
 
     let shells = match sqlx::query(only_own_schema_query!(
         "scm",
-        "SELECT po.id, po.po_no, COALESCE(po.total_amount, 0)::float8 AS total_amount \
+        "SELECT po.id, po.po_no, COALESCE(po.total_amount, 0) AS total_amount \
          FROM scm.purchase_orders po \
          WHERE po.deleted_at IS NULL AND po.tenant_id = $1::uuid \
            AND NOT EXISTS (SELECT 1 FROM scm.purchase_order_items i \
@@ -696,8 +703,8 @@ pub async fn placeholder_lines_batch(
             }
         }
         let po_no: String = row.try_get("po_no").unwrap_or_default();
-        let total: f64 = row.try_get("total_amount").unwrap_or(0.0);
-        if total <= 0.0 {
+        let total: Decimal = row.try_get("total_amount").unwrap_or(Decimal::ZERO);
+        if total <= Decimal::ZERO {
             skipped.push(BatchPlaceholderSkip {
                 order_id: id.to_string(),
                 po_no,
@@ -841,7 +848,7 @@ pub async fn purge_shell_drafts(
     // 这样显式指定 ids 时也能把不符合条件的原因回报清楚。
     let rows = match sqlx::query(only_own_schema_query!(
         "scm",
-        "SELECT po.id, po.po_no, po.status, COALESCE(po.total_amount, 0)::float8 AS total_amount \
+        "SELECT po.id, po.po_no, po.status, COALESCE(po.total_amount, 0) AS total_amount \
          FROM scm.purchase_orders po \
          WHERE po.deleted_at IS NULL AND po.tenant_id = $1::uuid \
            AND NOT EXISTS (SELECT 1 FROM scm.purchase_order_items i \
@@ -878,7 +885,7 @@ pub async fn purge_shell_drafts(
         }
         let po_no: String = row.try_get("po_no").unwrap_or_default();
         let status: String = row.try_get("status").unwrap_or_default();
-        let total: f64 = row.try_get("total_amount").unwrap_or(0.0);
+        let total: Decimal = row.try_get("total_amount").unwrap_or(Decimal::ZERO);
         if status != "draft" {
             skipped.push(PurgeShellSkip {
                 order_id: id.to_string(),
@@ -887,7 +894,7 @@ pub async fn purge_shell_drafts(
             });
             continue;
         }
-        if total > 0.0 {
+        if total > Decimal::ZERO {
             skipped.push(PurgeShellSkip {
                 order_id: id.to_string(),
                 po_no,
@@ -953,16 +960,26 @@ pub async fn purge_shell_drafts(
 mod tests {
     use super::*;
 
+    fn dec(s: &str) -> Decimal {
+        s.parse::<Decimal>().expect("数值字面量应可解析")
+    }
+
     #[test]
     fn shell_wins_over_mismatch() {
-        assert_eq!(classify_order(3200.0, 0, 0.0), "shell");
-        assert_eq!(classify_order(0.0, 0, 0.0), "shell");
+        assert_eq!(classify_order(dec("3200"), 0, dec("0")), "shell");
+        assert_eq!(classify_order(dec("0"), 0, dec("0")), "shell");
     }
 
     #[test]
     fn mismatch_tolerates_one_cent() {
-        assert_eq!(classify_order(100.0, 2, 100.01), "ok");
-        assert_eq!(classify_order(100.0, 2, 101.0), "mismatch");
-        assert_eq!(classify_order(100.0, 2, 99.0), "mismatch");
+        assert_eq!(classify_order(dec("100"), 2, dec("100.01")), "ok");
+        assert_eq!(classify_order(dec("100"), 2, dec("101")), "mismatch");
+        assert_eq!(classify_order(dec("100"), 2, dec("99")), "mismatch");
+    }
+
+    #[test]
+    fn mismatch_boundary_is_inclusive_of_one_cent() {
+        assert_eq!(classify_order(dec("100.00"), 2, dec("100.01")), "ok");
+        assert_eq!(classify_order(dec("100.00"), 2, dec("100.02")), "mismatch");
     }
 }

@@ -1,16 +1,16 @@
 {
-  "updated_at": "2026-12-31",
-  "total": 195,
+  "updated_at": "2027-01-02",
+  "total": 193,
   "by_rule": {
     "M1": 65,
-    "M2": 112,
+    "M2": 110,
     "M4": 12,
     "M5": 6,
     "M3": 0
   },
   "occurrences_by_rule": {
     "M1": 65,
-    "M2": 226,
+    "M2": 218,
     "M4": 20,
     "M5": 6,
     "M3": 0
@@ -148,8 +148,6 @@
     "M2|sum_cast@svc/scm/src/modules/purchase_order_change.rs": 3,
     "M2|unit_price@svc/scm/src/modules/purchase_order_change.rs": 2,
     "M2|total_price@svc/scm/src/modules/purchase_order_change.rs": 1,
-    "M2|sum_cast@svc/scm/src/modules/purchase_order_integrity.rs": 3,
-    "M2|total_amount@svc/scm/src/modules/purchase_order_integrity.rs": 5,
     "M1|RequisitionItemRow.unit_price@svc/scm/src/modules/purchase_requisition.rs": 1,
     "M1|RequisitionItemRow.total_price@svc/scm/src/modules/purchase_requisition.rs": 1,
     "M2|total_amount@svc/scm/src/modules/purchase_requisition.rs": 4,
@@ -326,7 +324,6 @@
     "M2|sum_cast@svc/scm/src/modules/po_requisition_source_audit.rs",
     "M2|sum_cast@svc/scm/src/modules/po_termination_ledger.rs",
     "M2|sum_cast@svc/scm/src/modules/purchase_order_change.rs",
-    "M2|sum_cast@svc/scm/src/modules/purchase_order_integrity.rs",
     "M2|sum_cast@svc/scm/src/modules/quote_revision.rs",
     "M2|sum_cast@svc/scm/src/modules/receipt_board.rs",
     "M2|sum_cast@svc/scm/src/modules/requisition_integrity.rs",
@@ -353,7 +350,6 @@
     "M2|total_amount@svc/scm/src/modules/order_approval.rs",
     "M2|total_amount@svc/scm/src/modules/purchase_order.rs",
     "M2|total_amount@svc/scm/src/modules/purchase_order_change.rs",
-    "M2|total_amount@svc/scm/src/modules/purchase_order_integrity.rs",
     "M2|total_amount@svc/scm/src/modules/purchase_requisition.rs",
     "M2|total_amount@svc/scm/src/modules/quote_revision.rs",
     "M2|total_amount@svc/scm/src/modules/requisition_auto_convert.rs",

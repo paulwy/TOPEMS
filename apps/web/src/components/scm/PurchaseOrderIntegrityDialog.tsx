@@ -143,13 +143,21 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
     }
   };
 
+  // 金额出网是字符串（契约 §3.3），比较大小前先转成有限数值，坏值当 0
+  const amountOf = (value: string | number | null | undefined): number => {
+    const parsed = typeof value === 'string' ? parseFloat(value) : value;
+    return typeof parsed === 'number' && Number.isFinite(parsed) ? parsed : 0;
+  };
+
   const shell = data?.summary.shellOrders ?? 0;
   const mismatch = data?.summary.mismatchOrders ?? 0;
-  const payableShell = (data?.items ?? []).filter((i) => i.issue === 'shell' && i.totalAmount > 0);
+  const payableShell = (data?.items ?? []).filter(
+    (i) => i.issue === 'shell' && amountOf(i.totalAmount) > 0
+  );
   const zeroShell = shell - payableShell.length;
 
   const draftShell = (data?.items ?? []).filter(
-    (i) => i.issue === 'shell' && i.status === 'draft' && i.totalAmount <= 0
+    (i) => i.issue === 'shell' && i.status === 'draft' && amountOf(i.totalAmount) <= 0
   );
 
   const handlePurgeShellDrafts = async () => {
@@ -351,7 +359,7 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
                             ) : (
                               <Tooltip
                                 title={
-                                  item.totalAmount > 0
+                                  amountOf(item.totalAmount) > 0
                                     ? t('scm.po_integrity.k31')
                                     : t('scm.po_integrity.k32')
                                 }
@@ -360,7 +368,7 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
                                   <IconButton
                                     size='small'
                                     aria-label={t('scm.po_integrity.k33')}
-                                    disabled={busyId === item.id || item.totalAmount <= 0}
+                                    disabled={busyId === item.id || amountOf(item.totalAmount) <= 0}
                                     onClick={() => setConfirmId(item.id)}
                                   >
                                     <FilePlus size={16} />
