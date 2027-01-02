@@ -71,6 +71,8 @@ def check_fe_arrays(base_dir: str, mp: dict, perms: set[str]) -> dict:
     ModuleGate 在 permissions 非空时会**覆盖** module/action 检查，所以这些数组是页面访问的唯一门。
     口径：read/audit 类元素必须是 <module>:read、后端精确门（enforced）或 pending 模块的码；
     非 read 类元素（write/admin/create…）留待第二步，仅计数为待办，不判红。
+    fe_fine_grained = 明确保留细粒度码的例外（如 finance:settlement:approve 后端有精确门、
+    模块按口径不收粗码），登记即放行；登记后数组不再引用它，判「过期登记」。
     """
     import glob
     import re
@@ -82,6 +84,8 @@ def check_fe_arrays(base_dir: str, mp: dict, perms: set[str]) -> dict:
     arr_re = re.compile(r"requiredPermissions:\s*\[([^\]]*)\]", re.S)
     fails: list[dict] = []
     pending_mods = set(mp.get('host_map', {}))
+    fine = mp.get('fe_fine_grained', {})
+    seen_fine: set[str] = set()
     arrays = 0
     deferred: list[dict] = []
     for path in sorted(glob.glob(os.path.join(base_dir, '*', 'config.ts'))):
@@ -92,6 +96,9 @@ def check_fe_arrays(base_dir: str, mp: dict, perms: set[str]) -> dict:
             for code in re.findall(r"'([^']+)'", m.group(1)):
                 mod, action = code.split(':')[0], code.split(':')[-1]
                 if code in mp.get('enforced', []) or mod in pending_mods:
+                    continue
+                if code in fine:
+                    seen_fine.add(code)
                     continue
                 if code not in perms:
                     fails.append({'code': code, 'permission': code,
@@ -107,6 +114,15 @@ def check_fe_arrays(base_dir: str, mp: dict, perms: set[str]) -> dict:
                     continue
                 fails.append({'code': code, 'permission': code,
                               'reason': f'requiredPermissions 的读码未收敛为 {mod}:read（{os.path.basename(os.path.dirname(path))}:{line}）'})
+
+    # fe_fine_grained 登记必须仍被引用（过期登记判红），且码本身必须在 core_permissions
+    for code in sorted(set(fine) - seen_fine):
+        fails.append({'code': '(fe_fine_grained)', 'permission': code,
+                      'reason': '过期登记：页面数组已不再引用该细码，请从 menu-permission-map.json 的 fe_fine_grained 删除'})
+    for code in sorted(seen_fine):
+        if code not in perms:
+            fails.append({'code': code, 'permission': code,
+                          'reason': 'fe_fine_grained 登记的码在 core_permissions 不存在'})
     return {'arrays': arrays, 'fails': fails, 'deferred': deferred}
 
 
@@ -252,8 +268,10 @@ def selftest() -> int:
                      "  e: { requiredPermissions: ['wms:stock:write'] },\n"
                      "  f: { requiredPermissions: ['ghost:x:read'] },\n"
                      "  g: { requiredPermissions: ['mes:write'] },\n"
+                     "  h: { requiredPermissions: ['ghost:fine:write'] },\n"
                      "};\n")
-        fe = check_fe_arrays(tmp, {**base, 'host_map': {'aps': {'target': 'mes:read'}}}, perms)
+        fe_map = {**base, 'host_map': {'aps': {'target': 'mes:read'}}}
+        fe = check_fe_arrays(tmp, fe_map, perms)
         got = {f['code'] for f in fe['fails']}
         if 'wms:stock:read' not in got:
             bad.append('requiredPermissions 里未收敛的读码未置红')
@@ -265,8 +283,20 @@ def selftest() -> int:
             bad.append('requiredPermissions 的非 read 细码未记为待办')
         if 'mes:write' in got or any(x['code'] == 'mes:write' for x in fe['deferred']):
             bad.append('requiredPermissions 把已收敛的 <m>:action 误判为红或待办')
-        if fe['arrays'] != 7:
+        if fe['arrays'] != 8:
             bad.append(f'requiredPermissions 数组计数错：{fe["arrays"]}')
+
+        # fe_fine_grained：登记即放行（不红不待办）、登记后未被引用判过期、登记的幽灵码判红
+        fe_ok = check_fe_arrays(tmp, {**fe_map, 'fe_fine_grained': {'wms:stock:write': '保细码'}}, perms)
+        if any(f['code'] == 'wms:stock:write' for f in fe_ok['fails']) or \
+                any(x['code'] == 'wms:stock:write' for x in fe_ok['deferred']):
+            bad.append('fe_fine_grained 登记的细码未放行')
+        fe_stale = check_fe_arrays(tmp, {**fe_map, 'fe_fine_grained': {'wms:stock:create': '保细码'}}, perms)
+        if not any(f['code'] == '(fe_fine_grained)' for f in fe_stale['fails']):
+            bad.append('fe_fine_grained 过期登记未置红')
+        fe_ghost = check_fe_arrays(tmp, {**fe_map, 'fe_fine_grained': {'ghost:fine:write': '保细码'}}, perms)
+        if not any(f['code'] == 'ghost:fine:write' for f in fe_ghost['fails']):
+            bad.append('fe_fine_grained 登记的幽灵码未置红')
 
     if bad:
         print(f'{TAG} SELFTEST FAIL', file=sys.stderr)
@@ -275,7 +305,8 @@ def selftest() -> int:
         return 1
     print(f'{TAG} SELFTEST PASS：细码漏登置红 / 模块读码放行 / enforced 放行 / '
           'pending 放行且计待确认 / 过期登记置红 / 清单幽灵码置红 / host_map 缺码置红 / 空码置红 / '
-          'requiredPermissions 读码未收敛置红·模块读码放行·悬空码置红·非 read 记待办')
+          'requiredPermissions 读码未收敛置红·模块读码放行·悬空码置红·非 read 记待办·'
+          'fe_fine_grained 登记放行/过期置红/幽灵码置红')
     return 0
 
 

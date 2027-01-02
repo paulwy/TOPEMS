@@ -88,6 +88,9 @@
       "why": "已在迁移 20270102202153 补码并授权"
     }
   },
+  "fe_fine_grained": {
+    "finance:settlement:approve": "后端 require_permission 精确门（settlement_center/routes.rs 的 4 条审批路由）。finance 按 2027-01 口径保留细粒度码，页面数组不收敛到 finance:approve（该码库内不存在）；登记即放行，数组不再引用时判过期登记"
+  },
   "pending": {},
   "exempt_no_permission": {
     "hrm-setup": "建号前引导页：前端 hrm-setup 的 route/navItem 均不挂码（hrm/config.ts 注释写明避免新库无 hrm 权限时向导被拦截），DB 由迁移 20270102193427 摘掉 permission，仅要求已登录"

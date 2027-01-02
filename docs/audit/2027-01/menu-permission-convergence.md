@@ -206,3 +206,17 @@
 并入 `enforced`，使 automation 菜单可直接使用 `system:automation:read`。
 
 收口后门禁口径：`菜单 506 / 精确门 42 码 / 过渡登记 0 / 有意豁免 1 / 页面数组 581（非 read 待办 1）`。
+
+## 7. 最后一条非 read 待办：`finance:settlement:approve`（登记为保留细码）
+
+页数组里唯一的非 read 残留是 `finance/config.ts`「费用审批」页的
+`['finance:expense_approval:read', 'finance:read', 'finance:settlement:approve']`。
+
+它**不是**该收敛的粗码：`svc/finance/src/modules/settlement_center/routes.rs` 给 4 条审批路由
+（reconciliation / settlement / difference 的 approve、difference 的 reject）挂了
+`require_permission("finance:settlement:approve")` 精确门，而按第二步口径它要收敛到的
+`finance:approve` 在 `core_permissions` **不存在**（finance 模块按 2027-01 定稿口径保留细粒度码）。
+
+处置：在 `config/menu-permission-map.json` 新增 `fe_fine_grained` 登记该码（含依据），
+门禁对登记项放行，并加两条反向判据——登记后页面数组不再引用它判「过期登记」，
+登记的码在 `core_permissions` 不存在判红；`--selftest` 补了对应三条反证。
