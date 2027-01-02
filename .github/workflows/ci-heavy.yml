@@ -1923,17 +1923,6 @@ jobs:
           enable-sccache: 'false'
           cache-prefix: "migration-test-nightly-2026-07-01"
 
-      - name: Install sqlx-cli
-        # 自托管 runner 的 CARGO_HOME 是持久目录：上一轮已装过 sqlx 时再 `cargo install`
-        # 会以 `binary \`sqlx\` already exists in destination` 退出 101，映射成红项
-        # 「Migration Up-Down-Up Test」——与本 PR 的迁移无关（2026-12-15 #1772 实测）。
-        run: |
-          if command -v sqlx >/dev/null 2>&1; then
-            echo "sqlx 已存在，跳过安装：$(sqlx --version)"
-          else
-            cargo install sqlx-cli --no-default-features --features postgres,rustls
-          fi
-
       - name: Install PostgreSQL client
         run: command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
 
@@ -1946,39 +1935,30 @@ jobs:
           done
 
       - name: Bootstrap schemas (唯一 schema 创建入口)
-        # 2026-11-25: 迁移不再自带 CREATE SCHEMA；up-down-up 的空库循环必须先执行 bootstrap，
-        # 否则 archive/core 等服务 schema 缺失，drop-batch 类迁移在建 archive._drop_manifest 时失败。
+        # 2026-11-25: 迁移不再自带 CREATE SCHEMA，schema 只认 bootstrap 一个入口；
+        # 下一步 baseline dump 回放会过滤 dump 内的 CREATE SCHEMA，故必须先执行本步。
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "SELECT 1 FROM pg_roles WHERE rolname='topems_owner'" | grep -q 1 \
             || psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE topems_owner NOLOGIN;"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f database/scripts/bootstrap_schemas.sql
 
-      - name: Run migration up-down-up tests
+      - name: Guard — 迁移判据只有「baseline 快照 + 前向迁移」
+        # 2027-01-02 实测：原「Run migration up-down-up tests」的主体是
+        #   for migration_dir in $(find svc -type d -name "migrations"); do … sqlx migrate run …; done
+        # 而 main 的 tree（递归、truncated=false，13696 项）里全仓 `*/migrations` 只有 3 处，
+        # 都在 scripts/ 与 database/ 下；svc/ 的 29 个 crate 无一是。循环体一次也不执行，
+        # 汇总表恒 0 行 —— 空转门禁比没有更糟：它让人以为「按服务 up-down-up 已覆盖」。
+        # 真正的判据是下一步 baseline 快照 + 前向迁移（apply-forward），本步只守住
+        # 「不要再悄悄长出按服务 migrations 目录而无人校验」。
         run: |
-          echo "## Migration Test Report" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Service | Up | Replay | Status |" >> $GITHUB_STEP_SUMMARY
-          echo "|---------|-----|--------|--------|" >> $GITHUB_STEP_SUMMARY
-          for migration_dir in $(find svc -type d -name "migrations" | sort); do
-            service=$(echo "$migration_dir" | cut -d'/' -f2)
-            PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d "$DB_TEST_NAME" -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" || true
-            PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d "$DB_TEST_NAME" -c "DROP SCHEMA IF EXISTS $service CASCADE; CREATE SCHEMA $service;" || true
-            if sqlx migrate run --source "$migration_dir" --database-url "$DATABASE_URL"; then
-              UP="✅"
-              PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d "$DB_TEST_NAME" -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" || true
-              PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d "$DB_TEST_NAME" -c "DROP SCHEMA IF EXISTS $service CASCADE; CREATE SCHEMA $service;" || true
-              if sqlx migrate run --source "$migration_dir" --database-url "$DATABASE_URL"; then
-                echo "| $service | $UP | ✅ | ✅ Pass |" >> $GITHUB_STEP_SUMMARY
-              else
-                echo "| $service | $UP | ❌ | ❌ Replay Failed |" >> $GITHUB_STEP_SUMMARY
-                exit 1
-              fi
-            else
-              echo "| $service | ❌ | ⏭️ | ❌ Failed |" >> $GITHUB_STEP_SUMMARY
-              exit 1
-            fi
-          done
-          echo "✅ All migration tests passed" >> $GITHUB_STEP_SUMMARY
+          found="$(find svc -type d -name migrations 2>/dev/null | sort)"
+          if [ -n "$found" ]; then
+            echo "::error::svc/ 下出现按服务 migrations 目录，需恢复 up-down-up 校验：" >&2
+            echo "$found" >&2
+            exit 1
+          fi
+          echo "svc/ 下无 migrations 目录：判据 = database/baseline 快照 + 前向迁移（见下一步）"
+          echo "database/migrations 历史文件 $(ls -1 database/migrations/*.sql 2>/dev/null | wc -l) 个（只读，不重放）"
 
       - name: Restore baseline snapshot and apply forward migrations
         # 2026-11-20: 「零库全量链」不再作为判据。历史链序不闭合：
