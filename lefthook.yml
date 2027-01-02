@@ -254,14 +254,16 @@ pre-commit:
       tags: contract api openapi
       glob: 'svc/**/*.rs'
       run: |
-        if [ ! -x target/release/route-graph ] && [ ! -x target/debug/route-graph ]; then
-          printf '\033[33m[Gate RNA] SKIP\033[0m 本机未构建 route-graph（CI 侧 --strict 会跑）\n'
+        # 选二进制前先判「是否与现源码同源」：陈旧二进制会把 perm/path 列抽错，
+        # 既可能假红（2027-01-02 实测 Gate AG 误报 tenant/my、tenant/switch），
+        # 也可能假绿（口径收紧后旧二进制看不到新写法）。见 ensure-route-graph.sh 头注释。
+        BIN=$(bash scripts/ci/ensure-route-graph.sh) || exit 1
+        if [ -z "$BIN" ]; then
+          printf '\033[33m[Gate RNA] SKIP\033[0m 本机未构建 route-graph（CI 侧 --strict 会跑）；先用 cargo build --release --manifest-path tools/route-graph/Cargo.toml 构建或让本钩子自动重建\n'
           exit 0
         fi
         # 两个注解门禁共用一次全仓 AST 扫描：各扫一遍会把钩子从 ~5 分钟拖到 ~15 分钟
         # （2026-12-12 首次提交实测 openapi-gate 512s + route-annotation-gate 852s）。
-        BIN=target/release/route-graph
-        [ -x "$BIN" ] || BIN=target/debug/route-graph
         "$BIN" --repo . --out target/route-graph-live.csv || exit 1
         python3 scripts/ci/check-route-annotation-paths.py --live-csv target/route-graph-live.csv || exit 1
         # 注解 security 码 vs 真实路由权限门（route-graph 新增 perm 列）；

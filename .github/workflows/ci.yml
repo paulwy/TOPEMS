@@ -1504,7 +1504,15 @@ jobs:
       - name: Build AST route extractor (avoid regex-fallback false positives)
         # 正则抽取器假阳性 ~3.4%，会把 /api/communication/* 等正确路径判成 missing，
         # 导致门禁常红；AST 版本（tools/route-graph）假阳性 ~0.3%，这里预构建。
-        run: cargo build --release --manifest-path tools/route-graph/Cargo.toml
+        # 构建入口统一走 scripts/ci/ensure-route-graph.sh：它判「二进制与现源码是否同源」
+        # （源码内容指纹），必要时重建，并登记 stamp；本机 pre-commit 用同一入口，
+        # 避免出现「本机拿陈旧二进制抽 CSV」的假红/假绿（2027-01-02 实测 Gate AG 假红）。
+        run: |
+          set -euo pipefail
+          BIN=$(bash scripts/ci/ensure-route-graph.sh --require)
+          [ -n "$BIN" ] || { echo "[error] ensure-route-graph.sh 未产出二进制"; exit 1; }
+          echo "[info] route-graph = $BIN"
+          echo "ROUTE_GRAPH_BIN=$BIN" >> "$GITHUB_ENV"
 
       - name: Extract route graph once（三条门禁共用同一份产物）
         # 抽取器要做一遍全仓 AST 解析：本机 release 二进制实测 746s（2026-12-14）。
@@ -1515,8 +1523,7 @@ jobs:
         # annotation 门禁依赖它判定 system-root 类端点，所以 out 必须在同一目录下成对留存。
         run: |
           set -euo pipefail
-          BIN="target/release/route-graph"
-          [ -x "$BIN" ] || BIN="tools/route-graph/target/release/route-graph"
+          BIN="${ROUTE_GRAPH_BIN:-target/release/route-graph}"
           [ -x "$BIN" ] || { echo "[error] route-graph 未构建，先跑上一步"; exit 1; }
           OUT="$RUNNER_TEMP/route-graph.csv"
           "$BIN" --repo . --out "$OUT"
