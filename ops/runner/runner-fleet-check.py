@@ -610,11 +610,16 @@ VHDX_PS = (
     "$p=Get-ItemProperty $k.PSPath -ErrorAction SilentlyContinue;"
     "if(-not $p.BasePath){continue};"
     "$v=Join-Path $p.BasePath 'ext4.vhdx';"
+    "$dl=Split-Path $p.BasePath -Qualifier;"
+    "if($dl){$dl=$dl.TrimEnd(':')}else{$dl='C'};"
     "if(-not (Test-Path -LiteralPath $v)){continue};"
     "$fi=Get-Item -LiteralPath $v;"
     "$at=[System.IO.File]::GetAttributes($v);"
     "$sp=0;if(($at -band [System.IO.FileAttributes]::SparseFile) -ne 0){$sp=1};"
-    "'VHDX '+$p.DistributionName+' len='+$fi.Length+' cfree='+$cf+' ctot='+$ct+' sparse='+$sp}"
+    "$dq=Get-Volume -DriveLetter $dl -ErrorAction SilentlyContinue;"
+    "if($dq){$vf=$dq.SizeRemaining;$vt=$dq.Size}else{"
+    "$dp=Get-PSDrive $dl -ErrorAction SilentlyContinue;$vf=$dp.Free;$vt=$dp.Free+$dp.Used};"
+    "'VHDX '+$p.DistributionName+' len='+$fi.Length+' drive='+$dl+' vfree='+$vf+' vtot='+$vt+' cfree='+$cf+' ctot='+$ct+' sparse='+$sp}"
 )
 VHDX_B64 = base64.b64encode(VHDX_PS.encode("utf-16-le")).decode()
 
@@ -641,9 +646,12 @@ def host_vhdx(kind, target, distro):
         return None
     out = (r.stdout or b"").decode("utf-8", "replace") if isinstance(r.stdout, bytes) else (r.stdout or "")
     got = []
-    for m in re.finditer(r"VHDX (\S+) len=(\d+) cfree=(\d+) ctot=(\d+) sparse=(\d)", out):
-        got.append({"distro": m.group(1), "len": int(m.group(2)), "cfree": int(m.group(3)),
-                    "ctot": int(m.group(4)), "sparse": m.group(5) == "1"})
+    for m in re.finditer(r"VHDX (\S+) len=(\d+) drive=(\S) vfree=(\d+) vtot=(\d+)"
+                         r" cfree=(\d+) ctot=(\d+) sparse=(\d)", out):
+        got.append({"distro": m.group(1), "len": int(m.group(2)), "drive": m.group(3),
+                    "vfree": int(m.group(4)), "vtot": int(m.group(5)),
+                    "cfree": int(m.group(6)), "ctot": int(m.group(7)),
+                    "sparse": m.group(8) == "1"})
     if not got:
         return None
     for d in got:
@@ -1760,8 +1768,10 @@ def main():
         _now = time.time()
         for _h, _d in sorted(vhdx.items()):
             _len_g = _d["len"] / float(1 << 30)
-            _cfree_g = _d["cfree"] / float(1 << 30)
-            _pct = (100.0 * (1 - _d["cfree"] / float(_d["ctot"]))) if _d["ctot"] else 0.0
+            # 2027-01-02 修：旧的量的是 C:，但 WSL 盘可能整块在 D:/E:（WS03 就是 D: 323G、C: 195G），
+            # 结果 D: 写满到 100% 报告还写「C: 已用 81%」。改为量 vhdx 所在卷，并带卷标。
+            _vfree_g = _d["vfree"] / float(1 << 30)
+            _pct = (100.0 * (1 - _d["vfree"] / float(_d["vtot"]))) if _d["vtot"] else 0.0
             _p = _vx_raw.get(_h) or {}
             _delta = None
             # 2027-01-01 修：旧版每轮都把 ts 覆写成 now，基线永远「0.5h 前」，24h 外推恒为 None，
@@ -1784,16 +1794,19 @@ def main():
             except (KeyError, TypeError, ValueError):
                 _btxt = "本轮首次取样，下轮起按基线算差值"
                 _b_ts, _b_len = _now, _len_g
-            notes.append("%s WSL 盘 vhdx %.1fG、C: 可用 %.1fG（已用 %.0f%%，含 vhdx）sparse=%s，%s"
-                         % (_h, _len_g, _cfree_g, _pct, ("yes" if _d["sparse"] else "no"), _btxt))
+            notes.append("%s WSL 盘 vhdx %.1fG（在 %s:）、%s: 可用 %.1fG（已用 %.0f%%，含 vhdx）"
+                         "sparse=%s，%s"
+                         % (_h, _len_g, _d["drive"], _d["drive"], _vfree_g, _pct,
+                            ("yes" if _d["sparse"] else "no"), _btxt))
             if _pct >= VHDX_PCT_REBUILD:
-                notes.append("%s C: 已用 %.0f%%（>= %.0f%% 重建线）：按 2026-12-31 口径排计划内重建"
+                notes.append("%s %s: 已用 %.0f%%（>= %.0f%% 重建线）：按 2026-12-31 口径排计划内重建"
                              "（export→import，顺带回收 vhdx 已分配未用部分），不是压缩"
-                             % (_h, _pct, VHDX_PCT_REBUILD))
+                             % (_h, _d["drive"], _pct, VHDX_PCT_REBUILD))
             if _delta is not None and _delta >= VHDX_GROW_NOTE_GB:
                 notes.append("%s vhdx 24h 外推增长 %+.1fG（>= %.0fG）：查 sccache/target 目录增长与写放大"
                              % (_h, _delta, VHDX_GROW_NOTE_GB))
-            _vx_new[_h] = {"len_g": round(_b_len, 4), "cfree_g": round(_cfree_g, 2), "pct": round(_pct, 1),
+            _vx_new[_h] = {"len_g": round(_b_len, 4), "vfree_g": round(_vfree_g, 2),
+                           "drive": _d["drive"], "pct": round(_pct, 1),
                            "sparse": 1 if _d["sparse"] else 0, "ts": _b_ts,
                            "seen_len_g": round(_len_g, 2)}
         try:
