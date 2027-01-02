@@ -2046,8 +2046,11 @@ jobs:
                        AND n.nspname NOT IN ('pg_catalog','information_schema')
                        AND n.nspname NOT LIKE 'pg\_toast%'
                        AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid=c.oid AND d.deptype='e')
+                       -- 表属序列（serial 的 'a'、identity 的 'i'）不能单独改属主，
+                       -- 会报 cannot change owner of sequence ... linked to table；
+                       -- 改表属主时 PG 会自动级联，故这里一律跳过。
                        AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid=c.oid AND d.classid='pg_class'::regclass
-                                       AND d.refclassid='pg_class'::regclass AND d.deptype='a')
+                                       AND d.refclassid='pg_class'::regclass AND d.deptype IN ('a','i'))
             LOOP
               EXECUTE format('ALTER %s %s OWNER TO topems_owner',
                 CASE r.relkind
