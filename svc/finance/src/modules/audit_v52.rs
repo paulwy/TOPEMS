@@ -26,7 +26,8 @@ use axum::{
 };
 use chrono::{DateTime, Duration, Timelike, Utc};
 use prometheus::{register_int_counter, IntCounter};
-use rust_decimal::Decimal;
+use rust_decimal::prelude::ToPrimitive;
+use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -40,7 +41,6 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::response::ApiResponse;
-use utoipa::ToSchema;
 
 // ==================== 枚举类型 ====================
 
@@ -54,7 +54,9 @@ pub enum AuditSeverity {
 }
 
 impl AuditSeverity {
-    fn as_str(&self) -> &'static str {
+    pub const DB_VALUES: [&'static str; 4] = ["low", "medium", "high", "critical"];
+
+    pub fn as_str(&self) -> &'static str {
         match self {
             AuditSeverity::Low => "low",
             AuditSeverity::Medium => "medium",
@@ -62,6 +64,111 @@ impl AuditSeverity {
             AuditSeverity::Critical => "critical",
         }
     }
+
+    #[must_use]
+    pub fn from_db_str(raw: &str) -> Option<Self> {
+        match raw.trim() {
+            "low" => Some(Self::Low),
+            "medium" => Some(Self::Medium),
+            "high" => Some(Self::High),
+            "critical" => Some(Self::Critical),
+            _ => None,
+        }
+    }
+}
+
+/// 审计规则类别白名单。
+///
+/// 每个类别对应一条**内置**检测 SQL（见 [`AutoAuditEngine::evaluate_rule`]）。
+/// 白名单之外的类别一律拒绝写入、并在执行期直接跳过——历史上
+/// `condition.sql` 被当作可执行 SQL 直接拼进查询（任意 SQL 执行），
+/// 该回退分支已删除；规则类别是封闭集合，不允许扩展成「SQL 承载器」。
+pub const RULE_CATEGORIES: [&str; 5] = [
+    "duplicate_voucher",
+    "amount_mismatch",
+    "unauthorized_access",
+    "unusual_time",
+    "round_amount",
+];
+
+/// 检测类型白名单（`finance_detection_configs_v52.detection_type` /
+/// `finance_anomaly_alerts_v52.detection_type` 的取值集合）。
+pub const DETECTION_TYPES: [&str; 5] = [
+    "z_score",
+    "benford",
+    "time_based",
+    "frequency",
+    "amount_velocity",
+];
+
+fn validate_rule_category(raw: &str) -> Result<(), String> {
+    let normalized = raw.trim();
+    if RULE_CATEGORIES.contains(&normalized) {
+        Ok(())
+    } else {
+        Err(format!("category 仅支持 {}", RULE_CATEGORIES.join("/")))
+    }
+}
+
+fn validate_severity(raw: &str) -> Result<(), String> {
+    if AuditSeverity::from_db_str(raw).is_some() {
+        Ok(())
+    } else {
+        Err(format!(
+            "severity 仅支持 {}",
+            AuditSeverity::DB_VALUES.join("/")
+        ))
+    }
+}
+
+fn validate_detection_type(raw: &str) -> Result<(), String> {
+    let normalized = raw.trim();
+    if DETECTION_TYPES.contains(&normalized) {
+        Ok(())
+    } else {
+        Err(format!(
+            "detection_type 仅支持 {}",
+            DETECTION_TYPES.join("/")
+        ))
+    }
+}
+
+/// 分页归一：`page` 最小 1，`page_size` 收敛到 1..=200。
+///
+/// 原实现直接把 `page-1) * page_size` 当 OFFSET，`page=0` 会算出负偏移、
+/// `page_size=100000` 会全表拉取。
+fn normalize_pagination(page: Option<i64>, page_size: Option<i64>) -> (i64, i64) {
+    let page = page.unwrap_or(1).max(1);
+    let page_size = page_size.unwrap_or(20).clamp(1, 200);
+    (page, page_size)
+}
+
+/// 把「业务实体键」派生成稳定 UUID。
+///
+/// `finance_anomaly_alerts_v52.entity_id` 与 `finance_alert_history_v52.entity_id`
+/// 都是 `uuid` 列，而检测器产出的桶键（`hour_14`、`benford_digit_3`、
+/// 日期、用户名）并不是 UUID。直接写字符串会因类型不符整条 INSERT 失败；
+/// 这里按 `tenant + detection_type + 桶键` 派生 128 位 FNV-1a 摘要当 UUID：
+/// 同一桶每次得到同一值，既满足列类型，也能作为「同租户同类型同实体已存在
+/// 未解决预警」的去重键。人类可读的桶键仍保留在 `description` / `expected_range` 里。
+///
+/// 不用 `Uuid::new_v5` 是因为 workspace 的 uuid 只开了 `serde`/`v4` feature，
+/// 为这一个函数给全仓加 `v5`（连带 sha1 依赖）不划算；FNV-1a 同样确定性且无依赖。
+fn derive_entity_uuid(tenant_id: Uuid, detection_type: &str, bucket: &str) -> Uuid {
+    const FNV_OFFSET_BASIS: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
+    const FNV_PRIME: u128 = 0x0000_0000_0100_0000_0000_0000_0000_013b;
+
+    let mut hash = FNV_OFFSET_BASIS;
+    let material = format!("finance-v52|{tenant_id}|{detection_type}|{bucket}");
+    for byte in material.as_bytes() {
+        hash ^= u128::from(*byte);
+        hash = hash.wrapping_mul(FNV_PRIME);
+    }
+    // 全零会变成 nil UUID（等于跨租户共用一行），挪开
+    if hash == 0 {
+        hash = 1;
+    }
+    Uuid::from_u128(hash)
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -120,7 +227,9 @@ pub enum AlertChannel {
 }
 
 impl AlertChannel {
-    fn as_str(&self) -> &'static str {
+    pub const DB_VALUES: [&'static str; 4] = ["websocket", "email", "dingtalk", "webhook"];
+
+    pub fn as_str(&self) -> &'static str {
         match self {
             AlertChannel::WebSocket => "websocket",
             AlertChannel::Email => "email",
@@ -129,8 +238,9 @@ impl AlertChannel {
         }
     }
 
-    fn from_str(s: &str) -> Option<Self> {
-        match s {
+    #[must_use]
+    pub fn from_db_str(s: &str) -> Option<Self> {
+        match s.trim() {
             "websocket" => Some(AlertChannel::WebSocket),
             "email" => Some(AlertChannel::Email),
             "dingtalk" => Some(AlertChannel::DingTalk),
@@ -139,6 +249,40 @@ impl AlertChannel {
         }
     }
 }
+
+fn validate_alert_channel(raw: &str) -> Result<(), String> {
+    if AlertChannel::from_db_str(raw).is_some() {
+        Ok(())
+    } else {
+        Err(format!(
+            "channel 仅支持 {}",
+            AlertChannel::DB_VALUES.join("/")
+        ))
+    }
+}
+
+/// 预警阈值。
+///
+/// `finance_alert_configs_v52.threshold` 的列类型是 `numeric(18,2)`，
+/// 而接口/前端把它当字符串传（历史契约写的是 severity 之类的词）。
+/// 不校验的后果是「传 high」在数据库层炸成 500；这里提前收敛为 400，
+/// 并明确契约：threshold 是数值阈值，不是严重级别词。
+fn validate_threshold(raw: &str) -> Result<(), String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("threshold 不能为空".to_string());
+    }
+    let parsed = trimmed
+        .parse::<Decimal>()
+        .map_err(|_| "threshold 必须是十进制数字（列类型 numeric(18,2)）".to_string())?;
+    if parsed.scale() > 2 {
+        return Err("threshold 最多两位小数（列类型 numeric(18,2)）".to_string());
+    }
+    Ok(())
+}
+
+/// 冷却秒数上限 24 小时：再长就等于「渠道永久静音」，应当直接停用配置。
+const MAX_COOLDOWN_SECS: i32 = 86_400;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -167,7 +311,7 @@ pub struct AuditRule {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Deserialize, ToSchema)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateAuditRuleRequest {
     pub name: String,
     pub category: String,
@@ -177,7 +321,7 @@ pub struct CreateAuditRuleRequest {
     pub is_active: Option<bool>,
 }
 
-#[derive(Debug, Deserialize, ToSchema)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct UpdateAuditRuleRequest {
     pub name: Option<String>,
     pub category: Option<String>,
@@ -226,9 +370,13 @@ pub struct AnomalyAlert {
     pub detection_type: String,
     pub entity_type: String,
     pub entity_id: String,
-    pub metric_value: f64,
+    // money 口径（2026-12-26 定稿）：numeric 列不得经 ::float8 落成 JSON number，
+    // 统一用 Decimal 承载、序列化为字符串，避免前端按 f64 解析丢精度。
+    #[serde(serialize_with = "crate::models::money_str::serialize")]
+    pub metric_value: Decimal,
     pub expected_range: String,
-    pub confidence: f64,
+    #[serde(serialize_with = "crate::models::money_str::serialize")]
+    pub confidence: Decimal,
     pub severity: String,
     pub description: String,
     pub is_resolved: bool,
@@ -252,6 +400,13 @@ pub struct AnomalyAlertQueryParams {
     pub page_size: Option<i64>,
 }
 
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+pub struct DetectionSummaryQueryParams {
+    /// 只统计某一类检测（前端 `getAnomalySummary({ detection_type })` 会带这个参数，
+    /// 原 handler 完全不读，等于筛选条件被静默丢弃）
+    pub detection_type: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct AlertConfig {
     pub id: Uuid,
@@ -265,7 +420,7 @@ pub struct AlertConfig {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Deserialize, ToSchema)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateAlertConfigRequest {
     pub channel: String,
     pub threshold: String,
@@ -298,14 +453,16 @@ pub struct AlertHistoryQueryParams {
     pub page_size: Option<i64>,
 }
 
-#[derive(Debug, Deserialize, ToSchema)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct ResolveFindingRequest {
     pub resolution: String,
 }
 
-#[derive(Debug, Deserialize, ToSchema)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct AcknowledgeAlertRequest {
-    pub acknowledged_by: String,
+    /// 兼容字段：确认人一律以登录态（`claims.username`）为准，
+    /// 请求体里的值只用于兼容老前端，不参与落库（否则任何人都能把确认人写成别人）。
+    pub acknowledged_by: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -319,7 +476,7 @@ pub struct DetectionSummary {
     pub resolved_count: i64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct RunAuditRequest {
     pub rule_ids: Option<Vec<Uuid>>,
 }
@@ -377,11 +534,13 @@ impl AutoAuditEngine {
         let is_active = req.is_active.unwrap_or(true);
 
         let mut scope = db.scope_with(txn).await?;
+        // `condition` 列是 text（历史骨架壳表），结构体是 serde_json::Value：
+        // 写入走 `$5::jsonb::text`（参数以 jsonb 发送再转文本），读出统一 `condition::jsonb`。
         let rule = sqlx::query_as::<_, AuditRule>(
             only_own_schema_query!("finance", r#"INSERT INTO finance.finance_audit_rules_v52
                 (id, tenant_id, name, category, condition, severity, schedule, is_active, created_by, created_at, updated_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-            RETURNING id, tenant_id, name, category, condition, severity, schedule, is_active, created_by, created_at, updated_at"#),
+            VALUES ($1, $2, $3, $4, $5::jsonb::text, $6, $7, $8, $9, $10, $11)
+            RETURNING id, tenant_id, name, category, condition::jsonb AS condition, severity, schedule, is_active, created_by, created_at, updated_at"#),
         )
         .bind(id)
         .bind(tenant_id)
@@ -403,15 +562,18 @@ impl AutoAuditEngine {
     pub async fn list_rules(
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
-        _tenant_id: Option<Uuid>,
+        tenant_id: Option<Uuid>,
         category: Option<String>,
         is_active: Option<bool>,
     ) -> Result<Vec<AuditRule>, sqlx::Error> {
-        // 固定占位符：category $1、is_active $2
-        let query = "SELECT id, tenant_id, name, category, condition, severity, schedule, is_active, created_by, created_at, updated_at FROM finance.finance_audit_rules_v52 WHERE deleted_at IS NULL AND ($1::text IS NULL OR category = $1) AND ($2::bool IS NULL OR is_active = $2) ORDER BY created_at DESC";
+        // 固定占位符：tenant $1、category $2、is_active $3。
+        // 平台超管（tenant = None）显式放宽为「不过滤租户」，普通租户必须带租户谓词，
+        // 不依赖 RLS 单独兜底（RLS 只是第二道闸）。LIMIT 上限防止规则无界增长时拉全表。
+        let query = "SELECT id, tenant_id, name, category, condition::jsonb AS condition, severity, schedule, is_active, created_by, created_at, updated_at FROM finance.finance_audit_rules_v52 WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND ($2::text IS NULL OR category = $2) AND ($3::bool IS NULL OR is_active = $3) ORDER BY created_at DESC LIMIT 500";
 
         let mut scope = db.scope_with(txn).await?;
         let items = sqlx::query_as::<_, AuditRule>(query)
+            .bind(tenant_id)
             .bind(category.as_deref())
             .bind(is_active)
             .fetch_all(&mut scope)
@@ -426,7 +588,7 @@ impl AutoAuditEngine {
         id: Uuid,
         tenant_id: Uuid,
         req: UpdateAuditRuleRequest,
-    ) -> Result<AuditRule, sqlx::Error> {
+    ) -> Result<AuditRule, TopemsError> {
         let now = Utc::now();
 
         let has_name = req.name.is_some();
@@ -458,7 +620,8 @@ impl AutoAuditEngine {
             arg_idx += 1;
         }
         if has_condition {
-            set_parts.push(format!("condition = ${}", arg_idx));
+            // condition 列为 text，参数以 jsonb 发送后转文本
+            set_parts.push(format!("condition = ${}::jsonb::text", arg_idx));
             arg_idx += 1;
         }
         if has_severity {
@@ -476,8 +639,9 @@ impl AutoAuditEngine {
 
         set_parts.push(format!("updated_at = ${}", arg_idx));
 
+        // deleted_at IS NULL：已软删规则不可再改（否则前端「已删除」的规则还能被 PUT 复活字段）
         let query = format!(
-            "UPDATE finance.finance_audit_rules_v52 SET {} WHERE id = ${} AND tenant_id = ${} RETURNING id, tenant_id, name, category, condition, severity, schedule, is_active, created_by, created_at, updated_at",
+            "UPDATE finance.finance_audit_rules_v52 SET {} WHERE id = ${} AND tenant_id = ${} AND deleted_at IS NULL RETURNING id, tenant_id, name, category, condition::jsonb AS condition, severity, schedule, is_active, created_by, created_at, updated_at",
             set_parts.join(", "),
             arg_idx + 1,
             arg_idx + 2
@@ -508,25 +672,30 @@ impl AutoAuditEngine {
         }
         q = q.bind(now);
 
-        let rule = q.fetch_one(&mut scope).await?;
+        let rule = q
+            .fetch_optional(&mut scope)
+            .await?
+            .ok_or_else(|| TopemsError::NotFound("审计规则不存在或已删除".to_string()))?;
         scope.commit().await?;
         Ok(rule)
     }
 
+    /// 软删除。返回 `false` 表示目标不存在 / 已删除 / 不属于该租户。
     pub async fn delete_rule(
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         id: Uuid,
         tenant_id: Uuid,
-    ) -> Result<(), sqlx::Error> {
+    ) -> Result<bool, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
-        sqlx::query(only_own_schema_query!("finance", "UPDATE finance.finance_audit_rules_v52 SET deleted_at = NOW() WHERE id = $1 AND tenant_id = $2"))
+        let affected = sqlx::query(only_own_schema_query!("finance", "UPDATE finance.finance_audit_rules_v52 SET deleted_at = NOW(), updated_at = NOW() WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"))
             .bind(id)
             .bind(tenant_id)
             .execute(&mut scope)
-            .await?;
+            .await?
+            .rows_affected();
         scope.commit().await?;
-        Ok(())
+        Ok(affected > 0)
     }
 
     pub async fn get_rule(
@@ -534,15 +703,16 @@ impl AutoAuditEngine {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         id: Uuid,
         tenant_id: Uuid,
-    ) -> Result<AuditRule, sqlx::Error> {
+    ) -> Result<AuditRule, TopemsError> {
         let mut scope = db.scope_with(txn).await?;
         let rule = sqlx::query_as::<_, AuditRule>(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, name, category, condition, severity, schedule, is_active, created_by, created_at, updated_at FROM finance.finance_audit_rules_v52 WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2"),
+            only_own_schema_query!("finance", "SELECT id, tenant_id, name, category, condition::jsonb AS condition, severity, schedule, is_active, created_by, created_at, updated_at FROM finance.finance_audit_rules_v52 WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2"),
         )
         .bind(id)
         .bind(tenant_id)
-        .fetch_one(&mut scope)
-        .await?;
+        .fetch_optional(&mut scope)
+        .await?
+        .ok_or_else(|| TopemsError::NotFound("审计规则不存在".to_string()))?;
         scope.commit().await?;
         Ok(rule)
     }
@@ -552,11 +722,11 @@ impl AutoAuditEngine {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
         rule_ids: Option<Vec<Uuid>>,
-    ) -> Result<Vec<AuditFinding>, sqlx::Error> {
+    ) -> Result<Vec<AuditFinding>, TopemsError> {
         let mut scope = db.scope_with(txn).await?;
         let rules = if let Some(ids) = rule_ids {
             sqlx::query_as::<_, AuditRule>(
-                only_own_schema_query!("finance", "SELECT id, tenant_id, name, category, condition, severity, schedule, is_active, created_by, created_at, updated_at FROM finance.finance_audit_rules_v52 WHERE deleted_at IS NULL AND tenant_id = $1 AND id = ANY($2) AND is_active = TRUE"),
+                only_own_schema_query!("finance", "SELECT id, tenant_id, name, category, condition::jsonb AS condition, severity, schedule, is_active, created_by, created_at, updated_at FROM finance.finance_audit_rules_v52 WHERE deleted_at IS NULL AND tenant_id = $1 AND id = ANY($2) AND is_active = TRUE"),
             )
             .bind(tenant_id)
             .bind(ids)
@@ -564,7 +734,7 @@ impl AutoAuditEngine {
             .await?
         } else {
             sqlx::query_as::<_, AuditRule>(
-                only_own_schema_query!("finance", "SELECT id, tenant_id, name, category, condition, severity, schedule, is_active, created_by, created_at, updated_at FROM finance.finance_audit_rules_v52 WHERE deleted_at IS NULL AND tenant_id = $1 AND is_active = TRUE"),
+                only_own_schema_query!("finance", "SELECT id, tenant_id, name, category, condition::jsonb AS condition, severity, schedule, is_active, created_by, created_at, updated_at FROM finance.finance_audit_rules_v52 WHERE deleted_at IS NULL AND tenant_id = $1 AND is_active = TRUE"),
             )
             .bind(tenant_id)
             .fetch_all(&mut scope)
@@ -579,7 +749,51 @@ impl AutoAuditEngine {
             findings.extend(rule_findings);
         }
 
-        Ok(findings)
+        // 落库：此前 `run_audit` 只在内存里构造 Vec 后直接返回，
+        // `finance_audit_findings_v52` 从不写入 → `GET /findings` 永远空列表，
+        // 前端「审计发现」页等于假数据。这里补上写入，并按
+        // (tenant, rule, entity_id, finding_type) 且 status='open' 去重：
+        // 同一问题在未处置前重复跑审计不再刷出新行。
+        let mut persisted = Vec::with_capacity(findings.len());
+        if findings.is_empty() {
+            return Ok(persisted);
+        }
+
+        let mut scope = db.scope_with(txn).await?;
+        for finding in &findings {
+            let inserted = sqlx::query_as::<_, AuditFinding>(
+                only_own_schema_query!("finance", r#"INSERT INTO finance.finance_audit_findings_v52
+                    (id, tenant_id, rule_id, entity_type, entity_id, finding_type, severity, description, evidence, status, detected_at, created_at, updated_at)
+                SELECT $1::uuid, $2::uuid, $3::uuid, $4::varchar, $5::uuid, $6::varchar, $7::varchar, $8::text, $9::jsonb::text, $10::varchar, $11::timestamptz, $11::timestamptz, $11::timestamptz
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM finance.finance_audit_findings_v52 f
+                    WHERE f.tenant_id = $2 AND f.rule_id = $3
+                      AND f.entity_id = $5::uuid AND f.finding_type = $6
+                      AND f.status = 'open'
+                )
+                RETURNING id, tenant_id, rule_id, entity_type, entity_id::text AS entity_id, finding_type, severity, description, evidence::jsonb AS evidence, status, detected_at, resolved_at, resolved_by"#),
+            )
+            .bind(finding.id)
+            .bind(tenant_id)
+            .bind(finding.rule_id)
+            .bind(&finding.entity_type)
+            .bind(&finding.entity_id)
+            .bind(&finding.finding_type)
+            .bind(&finding.severity)
+            .bind(&finding.description)
+            .bind(finding.evidence.clone())
+            .bind(FindingStatus::Open.as_str())
+            .bind(finding.detected_at)
+            .fetch_optional(&mut scope)
+            .await?;
+
+            if let Some(row) = inserted {
+                persisted.push(row);
+            }
+        }
+        scope.commit().await?;
+
+        Ok(persisted)
     }
 
     async fn evaluate_rule(
@@ -587,10 +801,10 @@ impl AutoAuditEngine {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
         rule: &AuditRule,
-    ) -> Result<Vec<AuditFinding>, sqlx::Error> {
+    ) -> Result<Vec<AuditFinding>, TopemsError> {
         let mut findings = Vec::new();
 
-        let category = rule.category.as_str();
+        let category = rule.category.trim();
         match category {
             "duplicate_voucher" => {
                 let dupes = Self::detect_duplicate_vouchers(db, txn, tenant_id, rule).await?;
@@ -614,8 +828,15 @@ impl AutoAuditEngine {
                 findings.extend(round);
             }
             _ => {
-                let custom = Self::evaluate_custom_condition(db, txn, tenant_id, rule).await?;
-                findings.extend(custom);
+                // 未知类别不执行任何 SQL：历史上这里会把 rule.condition.sql
+                // 原样拼进查询（任意 SQL 执行 + 任意表内容经 description 外带），
+                // 该回退分支已删除，改为跳过并留痕。
+                tracing::warn!(
+                    tenant_id = %tenant_id,
+                    rule_id = %rule.id,
+                    category = %rule.category,
+                    "审计规则类别不在白名单内，本次跳过执行（规则需改为内置类别）"
+                );
             }
         }
 
@@ -637,8 +858,8 @@ impl AutoAuditEngine {
         let mut scope = db.scope_with(txn).await?;
         let rows: Vec<(Uuid, String, String, i64)> = sqlx::query_as(only_own_schema_query!(
             "finance",
-            r#"SELECT (array_agg(id))[1] as id, voucher_no, status, COUNT(*) as cnt FROM finance.core_finance_vouchers
-               WHERE tenant_id = $1
+            r#"SELECT (array_agg(id))[1] as id, voucher_no, status::text as status, COUNT(*) as cnt FROM finance.core_finance_vouchers
+               WHERE tenant_id = $1 AND deleted_at IS NULL
                GROUP BY voucher_no, status
                HAVING COUNT(*) > $2
                LIMIT 100"#
@@ -683,7 +904,11 @@ impl AutoAuditEngine {
             .get("tolerance")
             .and_then(|v| v.as_f64())
             .unwrap_or(0.01);
-        let tolerance_dec = Decimal::from_f64_retain(tolerance).unwrap_or(Decimal::ZERO);
+        // 金额/容差一律走 Decimal：f64 参数是 float8，与 numeric 列比较依赖
+        // PG 的赋值级转换（不是隐式转换），跨版本行为不稳。
+        let tolerance_dec = Decimal::from_f64_retain(tolerance)
+            .filter(|d| *d >= Decimal::ZERO)
+            .unwrap_or(Decimal::new(1, 2));
 
         let mut scope = db.scope_with(txn).await?;
 
@@ -692,7 +917,7 @@ impl AutoAuditEngine {
             "finance",
             r#"SELECT COUNT(*)
                FROM finance.core_finance_vouchers
-               WHERE tenant_id = $1 AND status NOT IN ('draft', 'cancelled')"#
+               WHERE tenant_id = $1 AND deleted_at IS NULL AND status NOT IN ('draft', 'cancelled')"#
         ))
         .bind(tenant_id)
         .fetch_one(&mut scope)
@@ -727,7 +952,8 @@ impl AutoAuditEngine {
                           ON vl.voucher_id = v.id
                          AND vl.tenant_id = v.tenant_id
                          AND vl.deleted_at IS NULL
-                   WHERE v.tenant_id = $1 AND v.status NOT IN ('draft', 'cancelled')
+                   WHERE v.tenant_id = $1 AND v.deleted_at IS NULL
+                     AND v.status NOT IN ('draft', 'cancelled')
                    GROUP BY v.id, v.voucher_no, v.total_debit, v.total_credit
                    HAVING ABS(v.total_debit - COALESCE(SUM(vl.debit), 0)) > $2
                        OR ABS(v.total_credit - COALESCE(SUM(vl.credit), 0)) > $2
@@ -735,7 +961,7 @@ impl AutoAuditEngine {
                    LIMIT 100"#
             ))
             .bind(tenant_id)
-            .bind(tolerance)
+            .bind(tolerance_dec)
             .fetch_all(&mut scope)
             .await?;
         scope.commit().await?;
@@ -890,7 +1116,7 @@ impl AutoAuditEngine {
             "finance",
             r#"SELECT id, voucher_no, created_at
                FROM finance.core_finance_vouchers
-               WHERE tenant_id = $1 AND created_at > $2
+               WHERE tenant_id = $1 AND deleted_at IS NULL AND created_at > $2
                ORDER BY created_at DESC
                LIMIT 500"#
         ))
@@ -900,8 +1126,13 @@ impl AutoAuditEngine {
         .await?;
         scope.commit().await?;
 
+        // created_at 以 UTC 入库，而「夜间」是业务语义（北京时间）。
+        // 直接取 UTC 小时会让判定整体偏 8 小时（22:00 北京时间被当成 14:00）。
+        const BUSINESS_HOUR_OFFSET: i64 = 8;
+
         for (voucher_id, voucher_no, created_at) in &rows {
-            let hour = created_at.hour();
+            let local = *created_at + Duration::hours(BUSINESS_HOUR_OFFSET);
+            let hour = local.hour();
             if hour >= night_start || hour < night_end {
                 findings.push(Self::create_finding(
                     tenant_id,
@@ -911,15 +1142,16 @@ impl AutoAuditEngine {
                     "unusual_time",
                     &rule.severity,
                     &format!(
-                        "凭证 {} 在非常规时间 {}:{} 创建",
+                        "凭证 {} 在非常规时间（UTC+8）{:02}:{:02} 创建",
                         voucher_no,
                         hour,
-                        created_at.minute()
+                        local.minute()
                     ),
                     serde_json::json!({
                         "voucher_no": voucher_no,
-                        "created_at": created_at,
-                        "hour": hour,
+                        "created_at_utc": created_at,
+                        "created_at_business_tz": local,
+                        "business_hour": hour,
                     }),
                 ));
             }
@@ -933,19 +1165,24 @@ impl AutoAuditEngine {
         tenant_id: Uuid,
         rule: &AuditRule,
     ) -> Result<Vec<AuditFinding>, sqlx::Error> {
-        let min_amount: f64 = rule
+        // 金额全链 Decimal（money-type-convention）：阈值不再用 f64 与 numeric 比较
+        let min_amount = rule
             .condition
             .get("min_amount")
             .and_then(|v| v.as_f64())
-            .unwrap_or(10000.0);
+            .and_then(Decimal::from_f64_retain)
+            .unwrap_or_else(|| Decimal::from(10_000));
 
         let mut scope = db.scope_with(txn).await?;
+        // total_amount 是后补列（DECIMAL(18,2) 可空），新凭证可能只写了借贷合计：
+        // 金额口径取 COALESCE(total_amount, total_debit)，避免 NULL 让整批解码失败。
         let rows: Vec<(Uuid, String, Decimal)> = sqlx::query_as(only_own_schema_query!(
             "finance",
-            r#"SELECT id, voucher_no, total_amount
+            r#"SELECT id, voucher_no, COALESCE(total_amount, total_debit) AS amount
                FROM finance.core_finance_vouchers
-               WHERE tenant_id = $1 AND total_amount >= $2
-               AND ROUND(total_amount, 0) = total_amount
+               WHERE tenant_id = $1 AND deleted_at IS NULL
+               AND COALESCE(total_amount, total_debit) >= $2
+               AND ROUND(COALESCE(total_amount, total_debit), 0) = COALESCE(total_amount, total_debit)
                AND status NOT IN ('draft', 'cancelled')
                LIMIT 100"#
         ))
@@ -975,45 +1212,6 @@ impl AutoAuditEngine {
             ));
         }
         Ok(findings)
-    }
-
-    async fn evaluate_custom_condition(
-        db: &Db,
-        txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
-        tenant_id: Uuid,
-        rule: &AuditRule,
-    ) -> Result<Vec<AuditFinding>, sqlx::Error> {
-        let query = rule.condition.get("sql").and_then(|v| v.as_str());
-
-        if let Some(sql) = query {
-            let sql_with_tenant = format!("{} AND tenant_id = ${}", sql, 1);
-            let mut scope = db.scope_with(txn).await?;
-            let rows: Vec<(Uuid, String, String)> =
-                sqlx::query_as(sqlx::AssertSqlSafe(sql_with_tenant))
-                    .bind(tenant_id)
-                    .fetch_all(&mut scope)
-                    .await?;
-            scope.commit().await?;
-
-            let mut findings = Vec::new();
-            for (id, entity_type, description) in &rows {
-                findings.push(Self::create_finding(
-                    tenant_id,
-                    rule.id,
-                    entity_type,
-                    &id.to_string(),
-                    "custom_rule",
-                    &rule.severity,
-                    description,
-                    serde_json::json!({
-                        "rule_name": rule.name,
-                    }),
-                ));
-            }
-            return Ok(findings);
-        }
-
-        Ok(Vec::new())
     }
 
     fn create_finding(
@@ -1046,28 +1244,35 @@ impl AutoAuditEngine {
     pub async fn get_findings(
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
-        _tenant_id: Option<Uuid>,
+        tenant_id: Option<Uuid>,
         status: Option<String>,
         severity: Option<String>,
         entity_type: Option<String>,
         page: i64,
         page_size: i64,
     ) -> Result<(Vec<AuditFinding>, i64), sqlx::Error> {
+        let (page, page_size) = normalize_pagination(Some(page), Some(page_size));
         let offset = (page - 1) * page_size;
 
-        // 固定占位符：status $1、severity $2、entity_type $3、LIMIT $4 / OFFSET $5
-        let count_query = "SELECT COUNT(*) FROM finance.finance_audit_findings_v52 WHERE TRUE AND ($1::text IS NULL OR status = $1) AND ($2::text IS NULL OR severity = $2) AND ($3::text IS NULL OR entity_type = $3)";
-        let data_query = "SELECT id, tenant_id, rule_id, entity_type, entity_id, finding_type, severity, description, evidence, status, detected_at, resolved_at, resolved_by FROM finance.finance_audit_findings_v52 WHERE TRUE AND ($1::text IS NULL OR status = $1) AND ($2::text IS NULL OR severity = $2) AND ($3::text IS NULL OR entity_type = $3) ORDER BY detected_at DESC LIMIT $4 OFFSET $5";
+        // 固定占位符：tenant $1、status $2、severity $3、entity_type $4、LIMIT $5 / OFFSET $6
+        let filter = "($1::uuid IS NULL OR tenant_id = $1) AND ($2::text IS NULL OR status = $2) AND ($3::text IS NULL OR severity = $3) AND ($4::text IS NULL OR entity_type = $4)";
+        let count_query =
+            format!("SELECT COUNT(*) FROM finance.finance_audit_findings_v52 WHERE {filter}");
+        let data_query = format!(
+            "SELECT id, tenant_id, rule_id, entity_type, entity_id::text AS entity_id, finding_type, severity, description, evidence::jsonb AS evidence, status, detected_at, resolved_at, resolved_by FROM finance.finance_audit_findings_v52 WHERE {filter} ORDER BY detected_at DESC LIMIT $5 OFFSET $6"
+        );
 
         let mut scope = db.scope_with(txn).await?;
-        let total: i64 = sqlx::query_scalar::<_, i64>(count_query)
+        let total: i64 = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(count_query))
+            .bind(tenant_id)
             .bind(status.as_deref())
             .bind(severity.as_deref())
             .bind(entity_type.as_deref())
             .fetch_one(&mut scope)
             .await?;
 
-        let items = sqlx::query_as::<_, AuditFinding>(data_query)
+        let items = sqlx::query_as::<_, AuditFinding>(sqlx::AssertSqlSafe(data_query))
+            .bind(tenant_id)
             .bind(status.as_deref())
             .bind(severity.as_deref())
             .bind(entity_type.as_deref())
@@ -1093,7 +1298,7 @@ impl AutoAuditEngine {
         let mut scope = db.scope_with(txn).await?;
         let finding = sqlx::query_as::<_, AuditFinding>(only_own_schema_query!(
             "finance",
-            r#"SELECT id, tenant_id, rule_id, entity_type, entity_id, finding_type, severity, description, evidence, status, detected_at, resolved_at, resolved_by
+            r#"SELECT id, tenant_id, rule_id, entity_type, entity_id::text AS entity_id, finding_type, severity, description, evidence::jsonb AS evidence, status, detected_at, resolved_at, resolved_by
                FROM finance.finance_audit_findings_v52 WHERE id = $1 AND tenant_id = $2"#
         ))
         .bind(id)
@@ -1117,9 +1322,10 @@ impl AutoAuditEngine {
 
         let resolved = sqlx::query_as::<_, AuditFinding>(only_own_schema_query!("finance", r#"UPDATE finance.finance_audit_findings_v52
                SET status = 'resolved', resolved_at = $1, resolved_by = $2,
-                   evidence = jsonb_set(COALESCE(evidence, '{}')::jsonb, '{resolution}', to_jsonb($3::text))::text
+                   evidence = jsonb_set(COALESCE(NULLIF(evidence, '')::jsonb, '{}'::jsonb), '{resolution}', to_jsonb($3::text))::text,
+                   updated_at = NOW()
                WHERE id = $4 AND tenant_id = $5 AND status = 'open'
-               RETURNING id, tenant_id, rule_id, entity_type, entity_id, finding_type, severity, description, evidence, status, detected_at, resolved_at, resolved_by"#))
+               RETURNING id, tenant_id, rule_id, entity_type, entity_id::text AS entity_id, finding_type, severity, description, evidence::jsonb AS evidence, status, detected_at, resolved_at, resolved_by"#))
         .bind(now)
         .bind(resolved_by)
         .bind(resolution)
@@ -1138,6 +1344,10 @@ impl AutoAuditEngine {
 // ==================== 2. 异常检测 ====================
 
 pub struct AnomalyDetector;
+
+/// 统计量（metric_value / confidence）出参保留的小数位数。
+/// f64 统计值直接转 Decimal 会带二进制尾差，出参又是 JSON 字符串，必须先按固定位数收敛。
+const STAT_METRIC_SCALE: u32 = 6;
 
 impl AnomalyDetector {
     pub async fn detect(
@@ -1189,13 +1399,24 @@ impl AnomalyDetector {
             _ => {}
         }
 
+        // 落库并按「同租户 + 同检测类型 + 同实体 且未解决」去重：
+        // 原实现每次 detect 都把全部预警重新 INSERT 一遍，跑两次就有两份，
+        // 前端列表按 created_at 倒序看就是满屏重复。
         let mut scope = db.scope_with(txn).await?;
+        let mut inserted_alerts = Vec::with_capacity(alerts.len());
         for alert in &alerts {
-            sqlx::query_as::<_, AnomalyAlert>(
+            let inserted = sqlx::query_as::<_, AnomalyAlert>(
                 only_own_schema_query!("finance", r#"INSERT INTO finance.finance_anomaly_alerts_v52
                     (id, tenant_id, detection_type, entity_type, entity_id, metric_value, expected_range, confidence, severity, description, is_resolved, created_at)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-                RETURNING id, tenant_id, detection_type, entity_type, entity_id, metric_value, expected_range, confidence, severity, description, is_resolved, created_at"#),
+                SELECT $1::uuid, $2::uuid, $3::varchar, $4::varchar, $5::uuid, $6::numeric, $7::text, $8::numeric, $9::varchar, $10::text, false, $11::timestamptz
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM finance.finance_anomaly_alerts_v52 a
+                    WHERE a.tenant_id = $2 AND a.detection_type = $3
+                      AND a.entity_id = $5::uuid AND a.is_resolved = false
+                )
+                RETURNING id, tenant_id, detection_type, entity_type, entity_id::text AS entity_id,
+                          metric_value, expected_range,
+                          confidence, severity, description, is_resolved, created_at"#),
             )
             .bind(alert.id)
             .bind(alert.tenant_id)
@@ -1207,14 +1428,17 @@ impl AnomalyDetector {
             .bind(alert.confidence)
             .bind(&alert.severity)
             .bind(&alert.description)
-            .bind(false)
             .bind(alert.created_at)
-            .fetch_one(&mut scope)
+            .fetch_optional(&mut scope)
             .await?;
+
+            if let Some(row) = inserted {
+                inserted_alerts.push(row);
+            }
         }
         scope.commit().await?;
 
-        Ok(alerts)
+        Ok(inserted_alerts)
     }
 
     #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
@@ -1224,13 +1448,16 @@ impl AnomalyDetector {
         tenant_id: Uuid,
     ) -> Result<Vec<AnomalyAlert>, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
-        let rows: Vec<(Uuid, String, f64, f64, f64)> = sqlx::query_as(only_own_schema_query!(
+        // 只取原始金额：原先还 SELECT 了 AVG()/STDDEV() OVER ()，但 Rust 侧把这两列
+        // 直接丢弃后自己重算，且 SQL 是样本标准差（/n-1）、Rust 是总体标准差（/n），
+        // 同一份数据两套口径。现在统计量只在 Rust 侧算一次。
+        let rows: Vec<(Uuid, String, Decimal)> = sqlx::query_as(only_own_schema_query!(
             "finance",
-            r#"SELECT id, voucher_no, total_amount,
-                      AVG(total_amount) OVER () as mean_amt,
-                      STDDEV(total_amount) OVER () as std_amt
+            r#"SELECT id, voucher_no, COALESCE(total_amount, total_debit) AS amount
                FROM finance.core_finance_vouchers
-               WHERE tenant_id = $1 AND status NOT IN ('draft', 'cancelled')
+               WHERE tenant_id = $1 AND deleted_at IS NULL
+               AND status NOT IN ('draft', 'cancelled')
+               AND COALESCE(total_amount, total_debit) > 0
                AND created_at > NOW() - INTERVAL '30 days'
                ORDER BY created_at DESC
                LIMIT 500"#
@@ -1241,25 +1468,28 @@ impl AnomalyDetector {
         scope.commit().await?;
 
         let mut alerts = Vec::new();
-        let mut amounts: Vec<f64> = Vec::new();
-        for (_, _, amt, _, _) in &rows {
-            amounts.push(*amt);
-        }
+        // 金额在 SQL 与解码层保持 numeric/Decimal（契约 §3），只在统计窗口内转 f64。
+        let amounts: Vec<f64> = rows
+            .iter()
+            .map(|(_, _, v)| v.to_f64().unwrap_or(0.0))
+            .collect();
 
-        if amounts.is_empty() {
+        // 样本标准差至少需要 3 个样本才有区分度（2 个样本的 /n-1 会把两条都判成极端）
+        if amounts.len() < 3 {
             return Ok(alerts);
         }
 
-        let mean: f64 = amounts.iter().sum::<f64>() / amounts.len() as f64;
-        let variance: f64 =
-            amounts.iter().map(|a| (a - mean).powi(2)).sum::<f64>() / amounts.len() as f64;
+        let n = amounts.len() as f64;
+        let mean: f64 = amounts.iter().sum::<f64>() / n;
+        let variance: f64 = amounts.iter().map(|a| (a - mean).powi(2)).sum::<f64>() / (n - 1.0);
         let std_dev = variance.sqrt();
 
         if std_dev < 0.001 {
             return Ok(alerts);
         }
 
-        for (voucher_id, voucher_no, amt, _, _) in &rows {
+        for (idx, (voucher_id, voucher_no, _)) in rows.iter().enumerate() {
+            let amt = amounts[idx];
             let z = (amt - mean).abs() / std_dev;
             if z > 3.0 {
                 let severity = if z > 5.0 { "critical" } else { "high" };
@@ -1268,8 +1498,13 @@ impl AnomalyDetector {
                     "z_score",
                     "voucher",
                     &voucher_id.to_string(),
-                    *amt,
-                    &format!("{:.2} ± {:.2}", mean, std_dev * 3.0),
+                    amt,
+                    &format!(
+                        "{:.2} ± {:.2}（均值±3σ，样本 n={}）",
+                        mean,
+                        std_dev * 3.0,
+                        rows.len()
+                    ),
                     (z / 10.0).min(1.0),
                     severity,
                     &format!(
@@ -1289,12 +1524,15 @@ impl AnomalyDetector {
         tenant_id: Uuid,
     ) -> Result<Vec<AnomalyAlert>, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
-        let rows: Vec<(Uuid, String, f64)> = sqlx::query_as(only_own_schema_query!(
+        // 金额口径 COALESCE(total_amount, total_debit)：total_amount 可空。
+        // 原写法 `ABS(total_amount) ... WHERE total_amount > 0` 里 ABS 恒等于原值，是噪声。
+        let rows: Vec<(Uuid, String, Decimal)> = sqlx::query_as(only_own_schema_query!(
             "finance",
-            r#"SELECT id, voucher_no, ABS(total_amount) as amount
+            r#"SELECT id, voucher_no, COALESCE(total_amount, total_debit) AS amount
                FROM finance.core_finance_vouchers
-               WHERE tenant_id = $1 AND status NOT IN ('draft', 'cancelled')
-               AND total_amount > 0
+               WHERE tenant_id = $1 AND deleted_at IS NULL
+               AND status NOT IN ('draft', 'cancelled')
+               AND COALESCE(total_amount, total_debit) > 0
                ORDER BY created_at DESC
                LIMIT 1000"#
         ))
@@ -1304,14 +1542,18 @@ impl AnomalyDetector {
         scope.commit().await?;
 
         let mut digit_counts = [0i64; 10];
-        let total = rows.len() as f64;
 
-        for (_, _, amt) in &rows {
-            let first_digit = Self::get_first_digit(*amt);
+        for (_, _, v) in &rows {
+            let first_digit = Self::get_first_digit(v.to_f64().unwrap_or(0.0));
             if first_digit > 0 && first_digit < 10 {
                 digit_counts[first_digit] += 1;
             }
         }
+
+        // 分母只算「首位数字落在 1..=9」的样本：原实现用 rows.len()，
+        // 把 0 / 负数 / 无法取首位（返回 0）的行也算进总数，
+        // 9 个频次之和因此系统性小于 100%，偏差被整体放大。
+        let total: f64 = digit_counts[1..].iter().sum::<i64>() as f64;
 
         let mut alerts = Vec::new();
         if total > 10.0 {
@@ -1329,16 +1571,17 @@ impl AnomalyDetector {
                         tenant_id,
                         "benford",
                         "voucher",
-                        "benford_distribution",
+                        &derive_entity_uuid(tenant_id, "benford", &format!("digit_{d}")).to_string(),
                         observed,
-                        &format!("{:.3} (Benford期望)", expected),
+                        &format!("{expected:.3} (Benford 期望，首位 {d})"),
                         (1.0 - deviation).max(0.0),
                         "high",
                         &format!(
-                            "首位数字 {} 出现频率 {:.1}% 偏离 Benford 定律期望值 {:.1}%",
+                            "首位数字 {} 出现频率 {:.1}% 偏离 Benford 定律期望值 {:.1}%（样本 {} 条）",
                             d,
                             observed * 100.0,
-                            expected * 100.0
+                            expected * 100.0,
+                            total
                         ),
                     ));
                 }
@@ -1354,45 +1597,50 @@ impl AnomalyDetector {
         tenant_id: Uuid,
     ) -> Result<Vec<AnomalyAlert>, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
-        let rows: Vec<(Uuid, String, DateTime<Utc>)> = sqlx::query_as(only_own_schema_query!(
+        let row_limit = 500;
+        // created_at 是「无时区 TIMESTAMP + 以 UTC 写入」，业务时段要按 Asia/Shanghai 判：
+        // 先把它标成 UTC 再转上海（直接 `created_at AT TIME ZONE 'Asia/Shanghai'`
+        // 会把它当成上海本地时间，等于不偏移）。
+        let hour_rows: Vec<(i32, i64)> = sqlx::query_as(only_own_schema_query!(
             "finance",
-            r#"SELECT id, voucher_no, created_at
-               FROM finance.core_finance_vouchers
-               WHERE tenant_id = $1 AND status NOT IN ('draft', 'cancelled')
-               AND created_at > NOW() - INTERVAL '30 days'
-               ORDER BY created_at DESC
-               LIMIT 500"#
+            r#"SELECT EXTRACT(HOUR FROM (created_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Shanghai')::int AS biz_hour,
+                      COUNT(*) AS cnt
+               FROM (
+                   SELECT created_at
+                   FROM finance.core_finance_vouchers
+                   WHERE tenant_id = $1 AND deleted_at IS NULL
+                   AND status NOT IN ('draft', 'cancelled')
+                   AND created_at > NOW() - INTERVAL '30 days'
+                   ORDER BY created_at DESC
+                   LIMIT 500
+               ) t
+               GROUP BY biz_hour"#
         ))
         .bind(tenant_id)
         .fetch_all(&mut scope)
         .await?;
         scope.commit().await?;
 
-        let mut hour_counts = HashMap::new();
-        for (_, _, created_at) in &rows {
-            *hour_counts.entry(created_at.hour()).or_insert(0i64) += 1;
-        }
+        let total: f64 = hour_rows.iter().map(|(_, cnt)| *cnt as f64).sum();
 
         let mut alerts = Vec::new();
-        let total = rows.len() as f64;
-
         if total > 50.0 {
             let expected_per_hour = total / 24.0;
-            for (hour, count) in &hour_counts {
+            for (hour, count) in &hour_rows {
                 let ratio = *count as f64 / expected_per_hour;
                 if ratio > 3.0 {
                     alerts.push(Self::create_alert(
                         tenant_id,
                         "time_based",
                         "voucher",
-                        &format!("hour_{}", hour),
+                        &derive_entity_uuid(tenant_id, "time_based", &format!("hour_{hour}"))
+                            .to_string(),
                         *count as f64,
-                        &format!("预期 {:.1} 条/小时", expected_per_hour),
+                        &format!("预期 {expected_per_hour:.1} 条/小时"),
                         (1.0 - (ratio - 1.0) / 3.0).max(0.0),
                         "medium",
                         &format!(
-                            "{}:00 时段凭证数量 {} 条，超出预期 {:.1} 倍",
-                            hour, count, ratio
+                            "北京时间 {hour:02}:00 时段凭证 {count} 条，超出预期 {ratio:.1} 倍（样本上限 {row_limit}）"
                         ),
                     ));
                 }
@@ -1408,13 +1656,20 @@ impl AnomalyDetector {
         tenant_id: Uuid,
     ) -> Result<Vec<AnomalyAlert>, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
-        let rows: Vec<(String, i64)> = sqlx::query_as(only_own_schema_query!(
+        // 均值必须在**全部**用户上算（原实现先 LIMIT 20 再对 20 个里算平均，
+        // 均值被头部用户抬高了，普通用户几乎永远不会被判超标 = 系统性漏报）。
+        let rows: Vec<(String, i64, Decimal)> = sqlx::query_as(only_own_schema_query!(
             "finance",
-            r#"SELECT created_by, COUNT(*) as cnt
-               FROM finance.core_finance_vouchers
-               WHERE tenant_id = $1 AND status NOT IN ('draft', 'cancelled')
-               AND created_at > NOW() - INTERVAL '7 days'
-               GROUP BY created_by
+            r#"WITH per_user AS (
+                   SELECT created_by, COUNT(*) AS cnt
+                   FROM finance.core_finance_vouchers
+                   WHERE tenant_id = $1 AND deleted_at IS NULL
+                     AND status NOT IN ('draft', 'cancelled')
+                     AND created_at > NOW() - INTERVAL '7 days'
+                   GROUP BY created_by
+               )
+               SELECT created_by, cnt, (SELECT AVG(cnt) FROM per_user) AS avg_cnt
+               FROM per_user
                ORDER BY cnt DESC
                LIMIT 20"#
         ))
@@ -1424,28 +1679,30 @@ impl AnomalyDetector {
         scope.commit().await?;
 
         let mut alerts = Vec::new();
-        if !rows.is_empty() {
-            let total_weekly: i64 = rows.iter().map(|r| r.1).sum();
-            let avg = total_weekly as f64 / rows.len() as f64;
-
-            for (user, count) in &rows {
-                if avg > 0.0 && *count as f64 > avg * 3.0 {
-                    alerts.push(Self::create_alert(
-                        tenant_id,
-                        "frequency",
-                        "user",
-                        user,
-                        *count as f64,
-                        &format!("平均 {:.1} 条/用户", avg),
-                        0.8,
-                        "medium",
-                        &format!(
-                            "用户 {} 本周创建凭证 {} 条，超出平均 {:.1} 倍",
-                            user,
-                            count,
-                            *count as f64 / avg
-                        ),
-                    ));
+        if let Some((_, _, avg_dec)) = rows.first() {
+            // AVG(cnt) 是 numeric，直接以 Decimal 解码（不再 `::float8` 中转：
+            // svc/ 内 `::float8` 只降不升）。算术比较仍按 f64 做，只在展示/比较时取用。
+            let avg = avg_dec.to_f64().unwrap_or(0.0);
+            if avg > 0.0 {
+                for (user, count, _) in &rows {
+                    if *count as f64 > avg * 3.0 {
+                        alerts.push(Self::create_alert(
+                            tenant_id,
+                            "frequency",
+                            "user",
+                            &derive_entity_uuid(tenant_id, "frequency", user).to_string(),
+                            *count as f64,
+                            &format!("全体用户平均 {avg:.1} 条/周"),
+                            0.8,
+                            "medium",
+                            &format!(
+                                "用户 {} 本周创建凭证 {} 条，超出全体平均 {:.1} 倍",
+                                user,
+                                count,
+                                *count as f64 / avg
+                            ),
+                        ));
+                    }
                 }
             }
         }
@@ -1459,15 +1716,19 @@ impl AnomalyDetector {
         tenant_id: Uuid,
     ) -> Result<Vec<AnomalyAlert>, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
-        let rows: Vec<(String, f64)> = sqlx::query_as(only_own_schema_query!(
+        // 原来 `DATE_TRUNC('day', created_at)` 返回 timestamp 却按 String 解码，
+        // 运行时必然类型不匹配（整条端点 500）。这里在 SQL 里就格式化成文本；
+        // 日期按业务时区切分，金额口径 COALESCE(total_amount, total_debit)。
+        let rows: Vec<(String, Decimal)> = sqlx::query_as(only_own_schema_query!(
             "finance",
-            r#"SELECT DATE_TRUNC('day', created_at) as day,
-                      SUM(total_amount) as daily_total
+            r#"SELECT to_char(DATE_TRUNC('day', (created_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Shanghai'), 'YYYY-MM-DD') AS day,
+                      SUM(COALESCE(total_amount, total_debit)) AS daily_total
                FROM finance.core_finance_vouchers
-               WHERE tenant_id = $1 AND status NOT IN ('draft', 'cancelled')
+               WHERE tenant_id = $1 AND deleted_at IS NULL
+               AND status NOT IN ('draft', 'cancelled')
                AND created_at > NOW() - INTERVAL '30 days'
-               GROUP BY day
-               ORDER BY day DESC
+               GROUP BY 1
+               ORDER BY 1 DESC
                LIMIT 30"#
         ))
         .bind(tenant_id)
@@ -1477,20 +1738,25 @@ impl AnomalyDetector {
 
         let mut alerts = Vec::new();
         if rows.len() >= 7 {
-            let amounts: Vec<f64> = rows.iter().map(|(_, a)| *a).collect();
+            // 金额在 SQL 与解码层都保持 numeric/Decimal（契约 §3），只在本函数内做统计时转 f64。
+            let amounts: Vec<f64> = rows
+                .iter()
+                .map(|(_, v)| v.to_f64().unwrap_or(0.0))
+                .collect();
             let mean: f64 = amounts.iter().sum::<f64>() / amounts.len() as f64;
 
-            for (day, amount) in &rows {
+            for (idx, (day, _)) in rows.iter().enumerate() {
+                let amount = amounts[idx];
                 if mean > 0.0 {
-                    let ratio = *amount / mean;
+                    let ratio = amount / mean;
                     if !(0.1..=5.0).contains(&ratio) {
                         alerts.push(Self::create_alert(
                             tenant_id,
                             "amount_velocity",
                             "daily",
-                            day,
-                            *amount,
-                            &format!("日均 {:.2}", mean),
+                            &derive_entity_uuid(tenant_id, "amount_velocity", day).to_string(),
+                            amount,
+                            &format!("日均 {mean:.2}"),
                             (1.0 - (ratio - 1.0).abs() / 5.0).max(0.0),
                             if ratio > 10.0 { "high" } else { "medium" },
                             &format!(
@@ -1516,6 +1782,18 @@ impl AnomalyDetector {
         severity: &str,
         description: &str,
     ) -> AnomalyAlert {
+        // 检测内部用 f64 做统计，落库/出参前转 Decimal。f64→Decimal 会原样带进二进制尾差
+        // （0.95 会变成 0.9499999999999999555910790146），而这两个字段的出参是 JSON 字符串，
+        // 必须按固定 6 位小数收敛后再序列化，否则前端拿到的是无意义的长尾数字串。
+        // 取整一律 MidpointAwayFromZero，禁止 round_dp 默认的银行家舍入。
+        let metric_value = Decimal::from_f64_retain(metric_value)
+            .unwrap_or(Decimal::ZERO)
+            .round_dp_with_strategy(STAT_METRIC_SCALE, RoundingStrategy::MidpointAwayFromZero)
+            .normalize();
+        let confidence = Decimal::from_f64_retain(confidence)
+            .unwrap_or(Decimal::ZERO)
+            .round_dp_with_strategy(STAT_METRIC_SCALE, RoundingStrategy::MidpointAwayFromZero)
+            .normalize();
         AnomalyAlert {
             id: Uuid::new_v4(),
             tenant_id,
@@ -1554,28 +1832,37 @@ impl AnomalyDetector {
     pub async fn get_alerts(
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
-        _tenant_id: Option<Uuid>,
+        tenant_id: Option<Uuid>,
         detection_type: Option<String>,
         severity: Option<String>,
         is_resolved: Option<bool>,
         page: i64,
         page_size: i64,
     ) -> Result<(Vec<AnomalyAlert>, i64), sqlx::Error> {
+        let (page, page_size) = normalize_pagination(Some(page), Some(page_size));
         let offset = (page - 1) * page_size;
 
-        // 固定占位符：detection_type $1、severity $2、is_resolved $3、LIMIT $4 / OFFSET $5
-        let count_query = "SELECT COUNT(*) FROM finance.finance_anomaly_alerts_v52 WHERE TRUE AND ($1::text IS NULL OR detection_type = $1) AND ($2::text IS NULL OR severity = $2) AND ($3::bool IS NULL OR is_resolved = $3)";
-        let data_query = "SELECT id, tenant_id, detection_type, entity_type, entity_id, metric_value, expected_range, confidence, severity, description, is_resolved, created_at FROM finance.finance_anomaly_alerts_v52 WHERE TRUE AND ($1::text IS NULL OR detection_type = $1) AND ($2::text IS NULL OR severity = $2) AND ($3::bool IS NULL OR is_resolved = $3) ORDER BY created_at DESC LIMIT $4 OFFSET $5";
+        // 固定占位符：tenant $1、detection_type $2、severity $3、is_resolved $4、LIMIT $5 / OFFSET $6
+        let filter = "($1::uuid IS NULL OR tenant_id = $1) AND ($2::text IS NULL OR detection_type = $2) AND ($3::text IS NULL OR severity = $3) AND ($4::bool IS NULL OR is_resolved = $4)";
+        let count_query =
+            format!("SELECT COUNT(*) FROM finance.finance_anomaly_alerts_v52 WHERE {filter}");
+        // metric_value / confidence 是 numeric(18,2)，结构体同为 Decimal：
+        // 直接按 numeric 取回，不做 ::float8 中转（money 口径禁止 numeric 走 float8）。
+        let data_query = format!(
+            "SELECT id, tenant_id, detection_type, entity_type, entity_id::text AS entity_id, metric_value, expected_range, confidence, severity, description, is_resolved, created_at FROM finance.finance_anomaly_alerts_v52 WHERE {filter} ORDER BY created_at DESC LIMIT $5 OFFSET $6"
+        );
 
         let mut scope = db.scope_with(txn).await?;
-        let total: i64 = sqlx::query_scalar::<_, i64>(count_query)
+        let total: i64 = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(count_query))
+            .bind(tenant_id)
             .bind(detection_type.as_deref())
             .bind(severity.as_deref())
             .bind(is_resolved)
             .fetch_one(&mut scope)
             .await?;
 
-        let items = sqlx::query_as::<_, AnomalyAlert>(data_query)
+        let items = sqlx::query_as::<_, AnomalyAlert>(sqlx::AssertSqlSafe(data_query))
+            .bind(tenant_id)
             .bind(detection_type.as_deref())
             .bind(severity.as_deref())
             .bind(is_resolved)
@@ -1597,11 +1884,12 @@ impl AnomalyDetector {
         parameters: serde_json::Value,
     ) -> Result<(), sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
+        // parameters 列为 text：参数以 jsonb 发送后转文本落地
         sqlx::query(only_own_schema_query!(
             "finance",
             r#"INSERT INTO finance.finance_detection_configs_v52
                 (tenant_id, detection_type, is_enabled, parameters, updated_at)
-            VALUES ($1, $2, $3, $4, $5)
+            VALUES ($1, $2, $3, $4::jsonb::text, $5)
             ON CONFLICT (tenant_id, detection_type) DO UPDATE
             SET is_enabled = EXCLUDED.is_enabled,
                 parameters = EXCLUDED.parameters,
@@ -1622,27 +1910,41 @@ impl AnomalyDetector {
     pub async fn get_summary(
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
-        _tenant_id: Option<Uuid>,
+        tenant_id: Option<Uuid>,
+        detection_type: Option<String>,
     ) -> Result<DetectionSummary, sqlx::Error> {
+        // 原实现把整表 `finance_anomaly_alerts_v52` 全拉进内存再 filter().count()：
+        // 无 WHERE、无租户、无上限，大租户下直接 OOM，且聚合口径分散在 Rust 里。
+        // 改为 SQL 聚合（带租户 / 检测类型谓词）。
+        let filter =
+            "($1::uuid IS NULL OR tenant_id = $1) AND ($2::text IS NULL OR detection_type = $2)";
+        let totals_query = format!(
+            r#"SELECT COUNT(*)::int8 AS total,
+                      COUNT(*) FILTER (WHERE severity = 'critical')::int8 AS critical,
+                      COUNT(*) FILTER (WHERE severity = 'high')::int8 AS high,
+                      COUNT(*) FILTER (WHERE severity = 'medium')::int8 AS medium,
+                      COUNT(*) FILTER (WHERE severity = 'low')::int8 AS low,
+                      COUNT(*) FILTER (WHERE is_resolved)::int8 AS resolved
+               FROM finance.finance_anomaly_alerts_v52 WHERE {filter}"#
+        );
+        let by_type_query = format!(
+            "SELECT detection_type, COUNT(*)::int8 FROM finance.finance_anomaly_alerts_v52 WHERE {filter} GROUP BY detection_type"
+        );
+
         let mut scope = db.scope_with(txn).await?;
-        let alerts: Vec<AnomalyAlert> = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, detection_type, entity_type, entity_id, metric_value, expected_range, confidence, severity, description, is_resolved, created_at FROM finance.finance_anomaly_alerts_v52"),
-        )
-        .fetch_all(&mut scope)
-        .await?;
+        let (total, critical, high, medium, low, resolved): (i64, i64, i64, i64, i64, i64) =
+            sqlx::query_as(sqlx::AssertSqlSafe(totals_query))
+                .bind(tenant_id)
+                .bind(detection_type.as_deref())
+                .fetch_one(&mut scope)
+                .await?;
+
+        let by_type_rows: Vec<(String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(by_type_query))
+            .bind(tenant_id)
+            .bind(detection_type.as_deref())
+            .fetch_all(&mut scope)
+            .await?;
         scope.commit().await?;
-
-        let total = alerts.len() as i64;
-        let critical = alerts.iter().filter(|a| a.severity == "critical").count() as i64;
-        let high = alerts.iter().filter(|a| a.severity == "high").count() as i64;
-        let medium = alerts.iter().filter(|a| a.severity == "medium").count() as i64;
-        let low = alerts.iter().filter(|a| a.severity == "low").count() as i64;
-        let resolved = alerts.iter().filter(|a| a.is_resolved).count() as i64;
-
-        let mut by_type = HashMap::new();
-        for alert in &alerts {
-            *by_type.entry(alert.detection_type.clone()).or_insert(0i64) += 1;
-        }
 
         Ok(DetectionSummary {
             total_alerts: total,
@@ -1650,7 +1952,7 @@ impl AnomalyDetector {
             high_count: high,
             medium_count: medium,
             low_count: low,
-            by_type,
+            by_type: by_type_rows.into_iter().collect(),
             resolved_count: resolved,
         })
     }
@@ -1673,11 +1975,14 @@ impl AlertManager {
         let is_active = req.is_active.unwrap_or(true);
 
         let mut scope = db.scope_with(txn).await?;
+        // threshold 列是 numeric(18,2)（历史骨架壳表），结构体是 String：
+        // 参数以 text 发送后显式 `::numeric`，读出时 `threshold::text`。
+        // recipients 列是 text，参数以 jsonb 发送后转文本。
         let config = sqlx::query_as::<_, AlertConfig>(
             only_own_schema_query!("finance", r#"INSERT INTO finance.finance_alert_configs_v52
                 (id, tenant_id, channel, threshold, cooldown, recipients, is_active, created_at, updated_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-            RETURNING id, tenant_id, channel, threshold, cooldown, recipients, is_active, created_at, updated_at"#),
+            VALUES ($1, $2, $3, $4::numeric, $5, $6::jsonb::text, $7, $8, $9)
+            RETURNING id, tenant_id, channel, threshold::text AS threshold, cooldown, recipients::jsonb AS recipients, is_active, created_at, updated_at"#),
         )
         .bind(id)
         .bind(tenant_id)
@@ -1697,50 +2002,88 @@ impl AlertManager {
     pub async fn list_configs(
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
-        _tenant_id: Option<Uuid>,
+        tenant_id: Option<Uuid>,
     ) -> Result<Vec<AlertConfig>, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
         let configs = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, channel, threshold, cooldown, recipients, is_active, created_at, updated_at FROM finance.finance_alert_configs_v52 ORDER BY created_at DESC"),
+            only_own_schema_query!("finance", "SELECT id, tenant_id, channel, threshold::text AS threshold, cooldown, recipients::jsonb AS recipients, is_active, created_at, updated_at FROM finance.finance_alert_configs_v52 WHERE ($1::uuid IS NULL OR tenant_id = $1) ORDER BY created_at DESC"),
         )
+        .bind(tenant_id)
         .fetch_all(&mut scope)
         .await?;
         scope.commit().await?;
         Ok(configs)
     }
 
+    /// 投递一条预警并落 history。
+    ///
+    /// `entity_id` 走 `Uuid`：`finance_alert_history_v52.entity_id` 是 uuid 列，
+    /// 原签名收 `&str` 时任何非 UUID 的实体键都会让整条 INSERT 因类型不符失败。
+    ///
+    /// 冷却：`AlertConfig.cooldown`（秒）此前从未被读取，等于配置形同虚设。
+    /// 现在按「同租户 + 同渠道 + 同预警类型 + 同实体」在冷却窗口内只保留一条，
+    /// 窗口内的重复触发直接返回已有记录，不重复投递、不重复写 history。
     pub async fn send(
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
         channel: &str,
         alert_type: &str,
-        entity_id: &str,
+        entity_id: Uuid,
         severity: &str,
         message: &str,
     ) -> Result<AlertHistory, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
         let configs = sqlx::query_as::<_, AlertConfig>(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, channel, threshold, cooldown, recipients, is_active, created_at, updated_at FROM finance.finance_alert_configs_v52 WHERE tenant_id = $1 AND channel = $2 AND is_active = TRUE"),
+            only_own_schema_query!("finance", "SELECT id, tenant_id, channel, threshold::text AS threshold, cooldown, recipients::jsonb AS recipients, is_active, created_at, updated_at FROM finance.finance_alert_configs_v52 WHERE tenant_id = $1 AND channel = $2 AND is_active = TRUE"),
         )
         .bind(tenant_id)
         .bind(channel)
         .fetch_all(&mut scope)
         .await?;
 
-        let mut delivered = false;
-        if !configs.is_empty() {
-            delivered = Self::deliver_alert(channel, message, &configs).await;
+        // 多条同渠道配置时取最短冷却，避免某条配置把其它配置的冷却放大
+        let cooldown_secs = configs
+            .iter()
+            .map(|c| i64::from(c.cooldown.max(0)))
+            .min()
+            .unwrap_or(0);
+
+        if cooldown_secs > 0 {
+            if let Some(recent) = sqlx::query_as::<_, AlertHistory>(
+                only_own_schema_query!("finance", r#"SELECT id, tenant_id, channel, alert_type, entity_id::text AS entity_id, severity, message, is_delivered, is_acknowledged, acknowledged_by, created_at
+                   FROM finance.finance_alert_history_v52
+                   WHERE tenant_id = $1 AND channel = $2 AND alert_type = $3 AND entity_id = $4
+                     AND created_at > NOW() - ($5::bigint * INTERVAL '1 second')
+                   ORDER BY created_at DESC LIMIT 1"#),
+            )
+            .bind(tenant_id)
+            .bind(channel)
+            .bind(alert_type)
+            .bind(entity_id)
+            .bind(cooldown_secs)
+            .fetch_optional(&mut scope)
+            .await?
+            {
+                scope.commit().await?;
+                return Ok(recent);
+            }
         }
+
+        let delivered = if configs.is_empty() {
+            false
+        } else {
+            Self::deliver_alert(channel, message, &configs).await
+        };
 
         let history_id = Uuid::new_v4();
         let now = Utc::now();
 
         let history = sqlx::query_as::<_, AlertHistory>(
             only_own_schema_query!("finance", r#"INSERT INTO finance.finance_alert_history_v52
-                (id, tenant_id, channel, alert_type, entity_id, severity, message, is_delivered, is_acknowledged, acknowledged_by, created_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-            RETURNING id, tenant_id, channel, alert_type, entity_id, severity, message, is_delivered, is_acknowledged, acknowledged_by, created_at"#),
+                (id, tenant_id, channel, alert_type, entity_id, severity, message, is_delivered, is_acknowledged, acknowledged_by, created_at, updated_at)
+            VALUES ($1, $2, $3, $4, $5::uuid, $6, $7, $8, $9, $10, $11, $11)
+            RETURNING id, tenant_id, channel, alert_type, entity_id::text AS entity_id, severity, message, is_delivered, is_acknowledged, acknowledged_by, created_at"#),
         )
         .bind(history_id)
         .bind(tenant_id)
@@ -1759,39 +2102,55 @@ impl AlertManager {
         Ok(history)
     }
 
+    /// 投递实现。当前**没有**任何真实出口（websocket / SMTP / 钉钉 / webhook 都未接线），
+    /// 原实现只打一行 info 就 `return true`，把 `is_delivered` 写成 `true`——
+    /// 于是「已送达」全是真的假象。这里如实返回 `false` 并留 warn，
+    /// 等真实渠道接入后再改。
     async fn deliver_alert(channel: &str, message: &str, configs: &[AlertConfig]) -> bool {
         if configs.is_empty() {
             return false;
         }
-        tracing::info!("[AlertManager] 通过 {} 渠道发送预警: {}", channel, message);
-        true
+        tracing::warn!(
+            channel,
+            recipients = configs.len(),
+            message,
+            "finance audit-v52 预警投递渠道尚未接线，本条标记为未送达（is_delivered=false）"
+        );
+        false
     }
 
     pub async fn get_history(
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
-        _tenant_id: Option<Uuid>,
+        tenant_id: Option<Uuid>,
         channel: Option<String>,
         is_delivered: Option<bool>,
         is_acknowledged: Option<bool>,
         page: i64,
         page_size: i64,
     ) -> Result<(Vec<AlertHistory>, i64), sqlx::Error> {
+        let (page, page_size) = normalize_pagination(Some(page), Some(page_size));
         let offset = (page - 1) * page_size;
 
-        // 固定占位符：channel $1、is_delivered $2、is_acknowledged $3、LIMIT $4 / OFFSET $5
-        let count_query = "SELECT COUNT(*) FROM finance.finance_alert_history_v52 WHERE TRUE AND ($1::text IS NULL OR channel = $1) AND ($2::bool IS NULL OR is_delivered = $2) AND ($3::bool IS NULL OR is_acknowledged = $3)";
-        let data_query = "SELECT id, tenant_id, channel, alert_type, entity_id, severity, message, is_delivered, is_acknowledged, acknowledged_by, created_at FROM finance.finance_alert_history_v52 WHERE TRUE AND ($1::text IS NULL OR channel = $1) AND ($2::bool IS NULL OR is_delivered = $2) AND ($3::bool IS NULL OR is_acknowledged = $3) ORDER BY created_at DESC LIMIT $4 OFFSET $5";
+        // 固定占位符：tenant $1、channel $2、is_delivered $3、is_acknowledged $4、LIMIT $5 / OFFSET $6
+        let filter = "($1::uuid IS NULL OR tenant_id = $1) AND ($2::text IS NULL OR channel = $2) AND ($3::bool IS NULL OR is_delivered = $3) AND ($4::bool IS NULL OR is_acknowledged = $4)";
+        let count_query =
+            format!("SELECT COUNT(*) FROM finance.finance_alert_history_v52 WHERE {filter}");
+        let data_query = format!(
+            "SELECT id, tenant_id, channel, alert_type, entity_id::text AS entity_id, severity, message, is_delivered, is_acknowledged, acknowledged_by, created_at FROM finance.finance_alert_history_v52 WHERE {filter} ORDER BY created_at DESC LIMIT $5 OFFSET $6"
+        );
 
         let mut scope = db.scope_with(txn).await?;
-        let total: i64 = sqlx::query_scalar::<_, i64>(count_query)
+        let total: i64 = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(count_query))
+            .bind(tenant_id)
             .bind(channel.as_deref())
             .bind(is_delivered)
             .bind(is_acknowledged)
             .fetch_one(&mut scope)
             .await?;
 
-        let items = sqlx::query_as::<_, AlertHistory>(data_query)
+        let items = sqlx::query_as::<_, AlertHistory>(sqlx::AssertSqlSafe(data_query))
+            .bind(tenant_id)
             .bind(channel.as_deref())
             .bind(is_delivered)
             .bind(is_acknowledged)
@@ -1804,27 +2163,49 @@ impl AlertManager {
         Ok((items, total))
     }
 
+    /// 确认预警。
+    ///
+    /// 幂等：已确认的记录再次确认返回原记录，不覆盖 `acknowledged_by`
+    /// （原实现无终态保护，任何持写权限的人都能反复改写确认人，等于没有留痕）。
+    /// `acknowledged_by` 由调用方从登录态取，不接受请求体自报。
     pub async fn acknowledge(
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         id: Uuid,
         tenant_id: Uuid,
         acknowledged_by: &str,
-    ) -> Result<AlertHistory, sqlx::Error> {
+    ) -> Result<AlertHistory, TopemsError> {
         let mut scope = db.scope_with(txn).await?;
         let history = sqlx::query_as::<_, AlertHistory>(
             only_own_schema_query!("finance", r#"UPDATE finance.finance_alert_history_v52
-               SET is_acknowledged = TRUE, acknowledged_by = $1
-               WHERE id = $2 AND tenant_id = $3
-               RETURNING id, tenant_id, channel, alert_type, entity_id, severity, message, is_delivered, is_acknowledged, acknowledged_by, created_at"#),
+               SET is_acknowledged = TRUE, acknowledged_by = $1, updated_at = NOW()
+               WHERE id = $2 AND tenant_id = $3 AND is_acknowledged = FALSE
+               RETURNING id, tenant_id, channel, alert_type, entity_id::text AS entity_id, severity, message, is_delivered, is_acknowledged, acknowledged_by, created_at"#),
         )
         .bind(acknowledged_by)
         .bind(id)
         .bind(tenant_id)
-        .fetch_one(&mut scope)
+        .fetch_optional(&mut scope)
         .await?;
+
+        if let Some(history) = history {
+            scope.commit().await?;
+            return Ok(history);
+        }
+
+        // 未更新：要么不存在，要么已经确认过 —— 已确认的按幂等返回原记录
+        let existing = sqlx::query_as::<_, AlertHistory>(
+            only_own_schema_query!("finance", r#"SELECT id, tenant_id, channel, alert_type, entity_id::text AS entity_id, severity, message, is_delivered, is_acknowledged, acknowledged_by, created_at
+               FROM finance.finance_alert_history_v52 WHERE id = $1 AND tenant_id = $2"#),
+        )
+        .bind(id)
+        .bind(tenant_id)
+        .fetch_optional(&mut scope)
+        .await?
+        .ok_or_else(|| TopemsError::NotFound("预警记录不存在".to_string()))?;
+
         scope.commit().await?;
-        Ok(history)
+        Ok(existing)
     }
 }
 
@@ -1862,14 +2243,22 @@ pub async fn auto_audit_scheduler(db: Db) {
             }
         };
 
-        for tenant_id in tenants {
-            // 后台任务：非请求上下文。逐租户审计改为复用请求事务（Db::scope_with），
-            // 后台无请求事务可复用，需等独立事务入口落地后再启用该调度。
-            tracing::debug!(
-                "[audit_v52] 租户 {} 后台自动审计跳过（无请求事务上下文）",
-                tenant_id
-            );
+        if tenants.is_empty() {
+            continue;
         }
+
+        // 后台自动审计尚未接线：`run_audit` 需要请求侧的 `RlsTxnCell` 事务，
+        // 而调度器没有独立事务入口（`Db::scope_with` 要外部 &mut Transaction）。
+        // 原实现每小时对每个租户打一条 debug「跳过」——debug 级别在生产默认不可见，
+        // 等于「没有任何人知道自动审计其实没在跑」。这里改为 warn，且只提示一次。
+        static NOT_WIRED_LOGGED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+        NOT_WIRED_LOGGED.get_or_init(|| {
+            tracing::warn!(
+                tenants = tenants.len(),
+                "finance audit-v52 后台自动审计未启用（缺独立事务入口）：{} 个租户的审计规则不会按计划执行，需经 POST /audit-v52/run 手动触发",
+                tenants.len()
+            );
+        });
     }
 }
 
@@ -1879,10 +2268,10 @@ pub async fn auto_audit_scheduler(db: Db) {
 #[utoipa::path(
     security(("BearerAuth" = ["finance:audit:write"])),
     post,
-    path = "/audit-v52/rules",
-    request_body = CreateAuditRuleRequest,
+    path = "/api/finance/audit-v52/rules",
     tag = "Audit-V52",
     operation_id = "create_audit_rule_handler",
+    request_body = CreateAuditRuleRequest,
     responses((status = 200, description = "OK")),
 )]
 pub async fn create_audit_rule_handler(
@@ -1891,6 +2280,12 @@ pub async fn create_audit_rule_handler(
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateAuditRuleRequest>,
 ) -> ApiResponse<AuditRule> {
+    if let Err(msg) = validate_rule_category(&req.category) {
+        return ApiResponse::bad_request(&msg);
+    }
+    if let Err(msg) = validate_severity(&req.severity) {
+        return ApiResponse::bad_request(&msg);
+    }
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失");
@@ -1908,7 +2303,7 @@ pub async fn create_audit_rule_handler(
     get,
     path = "/api/finance/audit-v52/rules",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/audit-v52/rules"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /audit-v52/rules"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn list_audit_rules_handler(
     State(state): State<AppState>,
@@ -1938,12 +2333,12 @@ pub async fn list_audit_rules_handler(
     security(("BearerAuth" = ["finance:audit:write"])),
     put,
     path = "/api/finance/audit-v52/rules/{id}",
-    request_body = UpdateAuditRuleRequest,
     tag = "Auto-Backfill",
+    request_body = UpdateAuditRuleRequest,
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "put /api/finance/audit-v52/rules/{id}"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "put /audit-v52/rules/{id}"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn update_audit_rule_handler(
     State(state): State<AppState>,
@@ -1952,6 +2347,16 @@ pub async fn update_audit_rule_handler(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateAuditRuleRequest>,
 ) -> ApiResponse<AuditRule> {
+    if let Some(ref category) = req.category {
+        if let Err(msg) = validate_rule_category(category) {
+            return ApiResponse::bad_request(&msg);
+        }
+    }
+    if let Some(ref severity) = req.severity {
+        if let Err(msg) = validate_severity(severity) {
+            return ApiResponse::bad_request(&msg);
+        }
+    }
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失");
@@ -1972,7 +2377,7 @@ pub async fn update_audit_rule_handler(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "delete /api/finance/audit-v52/rules/{id}"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "delete /audit-v52/rules/{id}"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn delete_audit_rule_handler(
     State(state): State<AppState>,
@@ -1986,7 +2391,10 @@ pub async fn delete_audit_rule_handler(
     };
     let tenant_id = get_tenant_id_from_claims(&claims);
     match AutoAuditEngine::delete_rule(&state.db, txn, id, tenant_id).await {
-        Ok(_) => ApiResponse::success((), "删除成功"),
+        // 原实现对「不存在 / 已删除 / 他人租户」一律回「删除成功」，
+        // 前端据此把行移出列表，实际库里什么都没变。
+        Ok(true) => ApiResponse::success((), "删除成功"),
+        Ok(false) => ApiResponse::not_found("审计规则不存在或已删除"),
         Err(e) => crate::shared::err_resp(e),
     }
 }
@@ -1996,7 +2404,7 @@ pub async fn delete_audit_rule_handler(
     get,
     path = "/api/finance/audit-v52/findings",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/audit-v52/findings"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /audit-v52/findings"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn get_audit_findings_handler(
     State(state): State<AppState>,
@@ -2013,8 +2421,9 @@ pub async fn get_audit_findings_handler(
     } else {
         Some(get_tenant_id_from_claims(&claims))
     };
-    let page = params.page.unwrap_or(1);
-    let page_size = params.page_size.unwrap_or(20);
+    // 分页归一后回填到响应：原实现把客户端传的 page/page_size 原样回显，
+    // 与实际 LIMIT/OFFSET 用的值不一致（page=0 时回显 0、实际按 1 查）。
+    let (page, page_size) = normalize_pagination(params.page, params.page_size);
     let status_filter = match params.status {
         None => None,
         Some(ref raw) => match FindingStatus::from_db_str(raw) {
@@ -2051,10 +2460,10 @@ pub async fn get_audit_findings_handler(
 #[utoipa::path(
     security(("BearerAuth" = ["finance:audit:write"])),
     post,
-    path = "/audit-v52/findings/{id}/resolve",
-    request_body = ResolveFindingRequest,
+    path = "/api/finance/audit-v52/findings/{id}/resolve",
     tag = "Audit-V52",
     operation_id = "resolve_finding_handler",
+    request_body = ResolveFindingRequest,
     responses((status = 200, description = "OK")),
 )]
 pub async fn resolve_finding_handler(
@@ -2090,9 +2499,9 @@ pub async fn resolve_finding_handler(
     security(("BearerAuth" = ["finance:audit:write"])),
     post,
     path = "/api/finance/audit-v52/run",
-    request_body = RunAuditRequest,
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/audit-v52/run"), (status = 500, description = "服务内部错误")),
+    request_body = RunAuditRequest,
+    responses((status = 200, description = "post /audit-v52/run"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn run_audit_handler(
     State(state): State<AppState>,
@@ -2133,7 +2542,7 @@ async fn detect_anomalies_handler(
     get,
     path = "/api/finance/audit-v52/anomaly/alerts",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/audit-v52/anomaly/alerts"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /audit-v52/anomaly/alerts"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn get_anomaly_alerts_handler(
     State(state): State<AppState>,
@@ -2150,8 +2559,9 @@ pub async fn get_anomaly_alerts_handler(
     } else {
         Some(get_tenant_id_from_claims(&claims))
     };
-    let page = params.page.unwrap_or(1);
-    let page_size = params.page_size.unwrap_or(20);
+    // 分页归一后回填到响应：原实现把客户端传的 page/page_size 原样回显，
+    // 与实际 LIMIT/OFFSET 用的值不一致（page=0 时回显 0、实际按 1 查）。
+    let (page, page_size) = normalize_pagination(params.page, params.page_size);
     match AnomalyDetector::get_alerts(
         &state.db,
         txn,
@@ -2180,16 +2590,23 @@ pub async fn get_anomaly_alerts_handler(
 #[utoipa::path(
     security(("BearerAuth" = ["finance:audit:read"])),
     get,
-    path = "/audit-v52/anomaly/summary",
+    path = "/api/finance/audit-v52/anomaly/summary",
     tag = "Audit-V52",
     operation_id = "get_detection_summary_handler",
+    params(DetectionSummaryQueryParams),
     responses((status = 200, description = "OK")),
 )]
 pub async fn get_detection_summary_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
+    Query(params): Query<DetectionSummaryQueryParams>,
 ) -> ApiResponse<DetectionSummary> {
+    if let Some(ref raw) = params.detection_type {
+        if let Err(msg) = validate_detection_type(raw) {
+            return ApiResponse::bad_request(&msg);
+        }
+    }
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失");
@@ -2199,7 +2616,7 @@ pub async fn get_detection_summary_handler(
     } else {
         Some(get_tenant_id_from_claims(&claims))
     };
-    match AnomalyDetector::get_summary(&state.db, txn, tenant_id).await {
+    match AnomalyDetector::get_summary(&state.db, txn, tenant_id, params.detection_type).await {
         Ok(summary) => ApiResponse::success(summary, "查询成功"),
         Err(e) => crate::shared::err_resp(e),
     }
@@ -2210,9 +2627,9 @@ pub async fn get_detection_summary_handler(
     security(("BearerAuth" = ["finance:audit:write"])),
     post,
     path = "/api/finance/audit-v52/anomaly/config",
-    request_body(content = Object, description = "任意 JSON 请求体"),
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/audit-v52/anomaly/config"), (status = 500, description = "服务内部错误")),
+    request_body(content = Object, description = "任意 JSON 请求体"),
+    responses((status = 200, description = "post /audit-v52/anomaly/config"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn configure_detection_handler(
     State(state): State<AppState>,
@@ -2220,29 +2637,34 @@ pub async fn configure_detection_handler(
     Extension(claims): Extension<Claims>,
     Json(req): Json<serde_json::Value>,
 ) -> ApiResponse<()> {
-    let mut txn_guard = txn_arc.lock().await;
-    let Some(txn) = txn_guard.as_mut() else {
-        return ApiResponse::server_error("数据库事务上下文缺失");
+    // detection_type 是这张配置表的业务主键之一（唯一索引 tenant_id + detection_type），
+    // 原实现缺省成空字符串直接写库：既造出 `''` 这条永远匹配不上的脏配置，
+    // 也让「关闭检测」的调用悄悄变成「新增一条空类型配置」。
+    let Some(raw_type) = req.get("detection_type").and_then(|v| v.as_str()) else {
+        return ApiResponse::bad_request("detection_type 必填");
     };
-    let tenant_id = get_tenant_id_from_claims(&claims);
-    let detection_type = req
-        .get("detection_type")
-        .and_then(|v| v.as_str())
-        .unwrap_or("");
-    let enabled = req
-        .get("is_enabled")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(true);
+    let detection_type = raw_type.trim().to_string();
+    if let Err(msg) = validate_detection_type(&detection_type) {
+        return ApiResponse::bad_request(&msg);
+    }
+    let Some(enabled) = req.get("is_enabled").and_then(|v| v.as_bool()) else {
+        return ApiResponse::bad_request("is_enabled 必填（true/false）");
+    };
     let parameters = req
         .get("parameters")
         .cloned()
         .unwrap_or(serde_json::json!({}));
 
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let tenant_id = get_tenant_id_from_claims(&claims);
     match AnomalyDetector::configure(
         &state.db,
         txn,
         tenant_id,
-        detection_type,
+        &detection_type,
         enabled,
         parameters,
     )
@@ -2258,7 +2680,7 @@ pub async fn configure_detection_handler(
     get,
     path = "/api/finance/audit-v52/alerts",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/audit-v52/alerts"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /audit-v52/alerts"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn get_alerts_handler(
     State(state): State<AppState>,
@@ -2275,8 +2697,9 @@ pub async fn get_alerts_handler(
     } else {
         Some(get_tenant_id_from_claims(&claims))
     };
-    let page = params.page.unwrap_or(1);
-    let page_size = params.page_size.unwrap_or(20);
+    // 分页归一后回填到响应：原实现把客户端传的 page/page_size 原样回显，
+    // 与实际 LIMIT/OFFSET 用的值不一致（page=0 时回显 0、实际按 1 查）。
+    let (page, page_size) = normalize_pagination(params.page, params.page_size);
     match AlertManager::get_history(
         &state.db,
         txn,
@@ -2306,10 +2729,10 @@ pub async fn get_alerts_handler(
 #[utoipa::path(
     security(("BearerAuth" = ["finance:audit:write"])),
     post,
-    path = "/audit-v52/alerts/config",
-    request_body = CreateAlertConfigRequest,
+    path = "/api/finance/audit-v52/alerts/config",
     tag = "Audit-V52",
     operation_id = "create_alert_config_handler",
+    request_body = CreateAlertConfigRequest,
     responses((status = 200, description = "OK")),
 )]
 pub async fn create_alert_config_handler(
@@ -2318,6 +2741,19 @@ pub async fn create_alert_config_handler(
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateAlertConfigRequest>,
 ) -> ApiResponse<AlertConfig> {
+    if let Err(msg) = validate_alert_channel(&req.channel) {
+        return ApiResponse::bad_request(&msg);
+    }
+    if let Err(msg) = validate_threshold(&req.threshold) {
+        return ApiResponse::bad_request(&msg);
+    }
+    if let Some(cooldown) = req.cooldown {
+        if !(0..=MAX_COOLDOWN_SECS).contains(&cooldown) {
+            return ApiResponse::bad_request(&format!(
+                "cooldown 取值范围 0..={MAX_COOLDOWN_SECS} 秒"
+            ));
+        }
+    }
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失");
@@ -2334,7 +2770,7 @@ pub async fn create_alert_config_handler(
     get,
     path = "/api/finance/audit-v52/alerts/config/list",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/audit-v52/alerts/config/list"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /audit-v52/alerts/config/list"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn list_alert_configs_handler(
     State(state): State<AppState>,
@@ -2359,27 +2795,29 @@ pub async fn list_alert_configs_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:audit:write"])),
-    request_body = AcknowledgeAlertRequest,
     path = "/api/finance/audit-v52/alerts/{id}/acknowledge",
     tag = "Auto-Backfill",
+    request_body = AcknowledgeAlertRequest,
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "post /api/finance/audit-v52/alerts/{id}/acknowledge"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /audit-v52/alerts/{id}/acknowledge"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn acknowledge_alert_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-    Json(req): Json<AcknowledgeAlertRequest>,
+    Json(_req): Json<AcknowledgeAlertRequest>,
 ) -> ApiResponse<AlertHistory> {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失");
     };
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match AlertManager::acknowledge(&state.db, txn, id, tenant_id, &req.acknowledged_by).await {
+    // 确认人取登录态，不采信请求体（原实现直接写 req.acknowledged_by = 可伪造留痕）
+    let acknowledged_by = claims.username.clone();
+    match AlertManager::acknowledge(&state.db, txn, id, tenant_id, &acknowledged_by).await {
         Ok(history) => ApiResponse::success(history, "预警已确认"),
         Err(e) => crate::shared::err_resp(e),
     }
@@ -2565,9 +3003,9 @@ mod tests {
             detection_type: "z_score".into(),
             entity_type: "transaction".into(),
             entity_id: "TX-001".into(),
-            metric_value: 999.0,
+            metric_value: Decimal::new(999, 0),
             expected_range: "0-100".into(),
-            confidence: 0.95,
+            confidence: Decimal::new(95, 2),
             severity: "high".into(),
             description: "统计异常".into(),
             is_resolved: false,
@@ -2660,24 +3098,27 @@ mod tests {
     #[test]
     fn alert_channel_from_str_all_variants() {
         assert_eq!(
-            AlertChannel::from_str("websocket"),
+            AlertChannel::from_db_str("websocket"),
             Some(AlertChannel::WebSocket)
         );
-        assert_eq!(AlertChannel::from_str("email"), Some(AlertChannel::Email));
         assert_eq!(
-            AlertChannel::from_str("dingtalk"),
+            AlertChannel::from_db_str("email"),
+            Some(AlertChannel::Email)
+        );
+        assert_eq!(
+            AlertChannel::from_db_str("dingtalk"),
             Some(AlertChannel::DingTalk)
         );
         assert_eq!(
-            AlertChannel::from_str("webhook"),
+            AlertChannel::from_db_str("webhook"),
             Some(AlertChannel::Webhook)
         );
     }
 
     #[test]
     fn alert_channel_from_str_unknown_returns_none() {
-        assert_eq!(AlertChannel::from_str("unknown"), None);
-        assert_eq!(AlertChannel::from_str(""), None);
+        assert_eq!(AlertChannel::from_db_str("unknown"), None);
+        assert_eq!(AlertChannel::from_db_str(""), None);
     }
 
     #[test]
@@ -2745,9 +3186,9 @@ mod tests {
         assert_eq!(alert.detection_type, "z_score");
         assert_eq!(alert.entity_type, "transaction");
         assert_eq!(alert.entity_id, "TX-001");
-        assert!((alert.metric_value - 999.0).abs() < 1e-9);
+        assert_eq!(alert.metric_value, Decimal::new(999, 0));
         assert_eq!(alert.expected_range, "0-100");
-        assert!((alert.confidence - 0.95).abs() < 1e-9);
+        assert_eq!(alert.confidence, Decimal::new(95, 2));
         assert_eq!(alert.severity, "high");
         assert_eq!(alert.description, "统计异常");
         assert!(!alert.is_resolved);
@@ -2757,8 +3198,8 @@ mod tests {
     fn create_alert_with_zero_values() {
         let alert =
             AnomalyDetector::create_alert(Uuid::new_v4(), "benford", "", "", 0.0, "", 0.0, "", "");
-        assert!((alert.metric_value - 0.0).abs() < 1e-9);
-        assert!((alert.confidence - 0.0).abs() < 1e-9);
+        assert_eq!(alert.metric_value, Decimal::ZERO);
+        assert_eq!(alert.confidence, Decimal::ZERO);
         assert!(!alert.is_resolved);
     }
 
@@ -2827,5 +3268,111 @@ mod tests {
         assert!(FindingStatus::Resolved
             .can_transition_to(FindingStatus::Ignored)
             .is_err());
+    }
+
+    // ===== 白名单 / 归一化 / 派生键 =====
+
+    #[test]
+    fn rule_category_whitelist_accepts_builtin_and_rejects_others() {
+        for cat in RULE_CATEGORIES {
+            assert!(validate_rule_category(cat).is_ok(), "内置类别应通过: {cat}");
+        }
+        // 带空白的输入按 trim 后判定
+        assert!(validate_rule_category("  round_amount ").is_ok());
+        // 任何自定义类别都不再被接受（自定义类别曾是任意 SQL 执行的入口）
+        for bad in ["custom", "sql", "", "amount_mismatch' OR 1=1 --"] {
+            assert!(validate_rule_category(bad).is_err(), "应拒绝: {bad}");
+        }
+    }
+
+    #[test]
+    fn severity_whitelist_rejects_unknown() {
+        for s in AuditSeverity::DB_VALUES {
+            assert!(validate_severity(s).is_ok(), "应接受: {s}");
+        }
+        for bad in ["", "HIGH", "warning", "fatal"] {
+            assert!(validate_severity(bad).is_err(), "应拒绝: {bad}");
+        }
+    }
+
+    #[test]
+    fn detection_type_whitelist_rejects_empty_string() {
+        for t in DETECTION_TYPES {
+            assert!(validate_detection_type(t).is_ok(), "应接受: {t}");
+        }
+        // 空字符串正是原 configure 的缺省值，必须被拒
+        assert!(validate_detection_type("").is_err());
+        assert!(validate_detection_type("zscore").is_err());
+    }
+
+    #[test]
+    fn alert_channel_whitelist_rejects_unknown() {
+        for c in AlertChannel::DB_VALUES {
+            assert!(validate_alert_channel(c).is_ok(), "应接受: {c}");
+        }
+        assert!(validate_alert_channel("sms").is_err());
+        assert!(validate_alert_channel("").is_err());
+    }
+
+    #[test]
+    fn threshold_requires_numeric_with_at_most_two_decimals() {
+        assert!(validate_threshold("100").is_ok());
+        assert!(validate_threshold(" 99.5 ").is_ok());
+        assert!(validate_threshold("0.01").is_ok());
+        // severity 词不能当阈值（列是 numeric(18,2)）
+        assert!(validate_threshold("high").is_err());
+        assert!(validate_threshold("").is_err());
+        assert!(validate_threshold("1.001").is_err());
+    }
+
+    #[test]
+    fn pagination_is_clamped() {
+        assert_eq!(normalize_pagination(None, None), (1, 20));
+        // page=0 曾算出负 OFFSET
+        assert_eq!(normalize_pagination(Some(0), Some(20)), (1, 20));
+        assert_eq!(normalize_pagination(Some(-5), Some(10)), (1, 10));
+        // 超大 page_size 曾被原样下发
+        assert_eq!(normalize_pagination(Some(2), Some(100_000)), (2, 200));
+        assert_eq!(normalize_pagination(Some(3), Some(0)), (3, 1));
+    }
+
+    #[test]
+    fn derive_entity_uuid_is_stable_and_scoped() {
+        let tenant_a = Uuid::parse_str("00000000-0000-0000-0000-00000000000a").unwrap();
+        let tenant_b = Uuid::parse_str("00000000-0000-0000-0000-00000000000b").unwrap();
+
+        let a1 = derive_entity_uuid(tenant_a, "time_based", "hour_14");
+        let a2 = derive_entity_uuid(tenant_a, "time_based", "hour_14");
+        assert_eq!(a1, a2, "同一租户同一桶必须稳定（去重依赖它）");
+
+        assert_ne!(
+            a1,
+            derive_entity_uuid(tenant_a, "time_based", "hour_15"),
+            "不同桶必须不同"
+        );
+        assert_ne!(
+            a1,
+            derive_entity_uuid(tenant_a, "benford", "hour_14"),
+            "不同检测类型必须不同"
+        );
+        assert_ne!(
+            a1,
+            derive_entity_uuid(tenant_b, "time_based", "hour_14"),
+            "跨租户必须不同（防止跨租户去重）"
+        );
+    }
+
+    #[test]
+    fn audit_severity_from_db_str_trims_and_rejects_unknown() {
+        assert_eq!(
+            AuditSeverity::from_db_str(" high "),
+            Some(AuditSeverity::High)
+        );
+        assert_eq!(
+            AuditSeverity::from_db_str("critical"),
+            Some(AuditSeverity::Critical)
+        );
+        assert_eq!(AuditSeverity::from_db_str(""), None);
+        assert_eq!(AuditSeverity::from_db_str("nope"), None);
     }
 }
