@@ -92,6 +92,14 @@ fn dashboard_helpers_surface_query_failures() {
         !MOD_RS.contains("Err(_) => 0,"),
         "看板 helper 不得把查询/提交失败映射成 0"
     );
+    assert!(
+        MOD_RS.contains("SUM(GREATEST(amount - COALESCE(received_amount, 0), 0))"),
+        "逾期应收必须按净额（单据金额扣减已收）计入，不得按全额高估"
+    );
+    assert!(
+        MOD_RS.contains("SUM(GREATEST(amount - COALESCE(paid_amount, 0), 0))"),
+        "逾期应付必须按净额（单据金额扣减已付）计入，不得按全额高估"
+    );
 }
 
 /// 报表期间汇总失败必须显形，不能整张报表按 0 展示。

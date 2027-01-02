@@ -2534,7 +2534,8 @@ pub async fn get_dashboard_handler(
     // - 应收/应付：finance.erp_receivables / finance.erp_payables（旧实现误查仅 id 列的
     //   占位骨架表 finance.receivables / finance.payables）；逾期按账龄口径
     //   due_date < 当前日期 且 settlement_status IN ('unpaid','partial')——'unpaid' 是
-    //   settlement_status 的取值，不是 status；
+    //   settlement_status 的取值，不是 status；逾期金额与账龄服务一致，按净额
+    //   amount 扣减已收/已付（GREATEST(..., 0) 兜底），不按单据全额高估；
     // - 审批：finance.core_finance_approval_workflows（该表无 deleted_at 软删列）。
     // 除审批表外均带 deleted_at IS NULL，所有查询都带 tenant_id 显式谓词，租户走 $1 绑定。
     let total_vouchers = dash!(
@@ -2641,7 +2642,7 @@ pub async fn get_dashboard_handler(
             txn,
             only_own_schema_query!(
                 "finance",
-                r#"SELECT COALESCE(SUM(amount), 0)::bigint FROM finance.erp_receivables WHERE deleted_at IS NULL AND tenant_id = $1 AND due_date::date < CURRENT_DATE AND settlement_status::text IN ('unpaid','partial')"#
+                r#"SELECT COALESCE(SUM(GREATEST(amount - COALESCE(received_amount, 0), 0)), 0)::bigint FROM finance.erp_receivables WHERE deleted_at IS NULL AND tenant_id = $1 AND due_date::date < CURRENT_DATE AND settlement_status::text IN ('unpaid','partial')"#
             ),
             tenant_id
         ),
@@ -2666,7 +2667,7 @@ pub async fn get_dashboard_handler(
             txn,
             only_own_schema_query!(
                 "finance",
-                r#"SELECT COALESCE(SUM(amount), 0)::bigint FROM finance.erp_payables WHERE deleted_at IS NULL AND tenant_id = $1 AND due_date::date < CURRENT_DATE AND settlement_status::text IN ('unpaid','partial')"#
+                r#"SELECT COALESCE(SUM(GREATEST(amount - COALESCE(paid_amount, 0), 0)), 0)::bigint FROM finance.erp_payables WHERE deleted_at IS NULL AND tenant_id = $1 AND due_date::date < CURRENT_DATE AND settlement_status::text IN ('unpaid','partial')"#
             ),
             tenant_id
         ),
