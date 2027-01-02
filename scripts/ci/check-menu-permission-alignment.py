@@ -49,9 +49,11 @@ def psql(dsn: str, sql: str) -> str:
 
 
 def classify(menu_code: str, perm: str, mp: dict) -> tuple[str, str]:
-    """返回 (verdict, reason)，verdict ∈ ok / pending / fail。"""
+    """返回 (verdict, reason)，verdict ∈ ok / pending / exempt / fail。"""
     if not perm:
-        return 'fail', '菜单未声明权限码（不能靠无码豁免可见性）'
+        if menu_code in mp.get('exempt_no_permission', {}):
+            return 'exempt', mp['exempt_no_permission'][menu_code]
+        return 'fail', '菜单未声明权限码（不能靠无码豁免可见性；确需留白请登记 exempt_no_permission）'
     if menu_code in mp.get('pending', {}) and perm not in mp.get('enforced', []):
         target = mp['pending'][menu_code].get('target', '?')
         return 'pending', f'过渡登记，建议目标 {target}'
@@ -112,7 +114,9 @@ def evaluate(menus: list[tuple[str, str]], mp: dict, perms: set[str]) -> dict:
     """menus = [(code, permission)]；返回报告（纯函数，selftest 直接调）。"""
     fails: list[dict] = []
     pending_hits: list[dict] = []
+    exempt_hits: list[dict] = []
     seen_pending = set()
+    seen_exempt = set()
     ok_count = 0
     for code, perm in menus:
         verdict, reason = classify(code, perm, mp)
@@ -121,6 +125,9 @@ def evaluate(menus: list[tuple[str, str]], mp: dict, perms: set[str]) -> dict:
         elif verdict == 'pending':
             seen_pending.add(code)
             pending_hits.append({'code': code, 'permission': perm, 'reason': reason})
+        elif verdict == 'exempt':
+            seen_exempt.add(code)
+            exempt_hits.append({'code': code, 'permission': perm, 'reason': reason})
         else:
             ok_count += 1
 
@@ -129,6 +136,9 @@ def evaluate(menus: list[tuple[str, str]], mp: dict, perms: set[str]) -> dict:
     for code in stale:
         fails.append({'code': code, 'permission': mp['pending'][code].get('perm', ''),
                       'reason': '过期登记：该菜单已不再命中 pending，请从 menu-permission-map.json 删除'})
+    for code in sorted(set(mp.get('exempt_no_permission', {})) - seen_exempt):
+        fails.append({'code': code, 'permission': '',
+                      'reason': '过期豁免：该菜单已不是空权限码（或已不存在），请从 exempt_no_permission 删除'})
 
     # 3) 清单里的码必须真实存在
     for code in sorted(mp.get('enforced', [])):
@@ -153,6 +163,7 @@ def evaluate(menus: list[tuple[str, str]], mp: dict, perms: set[str]) -> dict:
         'menu_count': len(menus),
         'ok_count': ok_count,
         'pending': pending_hits,
+        'exempt': exempt_hits,
         'fails': fails,
         'warns': warns,
         'passed': not fails,
@@ -210,10 +221,21 @@ def selftest() -> int:
     if not r['passed'] or not r['warns']:
         bad.append('needs_seed 缺码未按「放行 + 待办」处理')
 
-    # 反证：空权限码不能被放行
+    # 反证：空权限码不能被放行（未登记豁免时）
     r = evaluate([('no-perm', '')], base, perms)
     if r['passed']:
         bad.append('空权限码未置红')
+
+    # 反证：登记了 exempt_no_permission 的空码必须放行且计入豁免（hrm-setup 这类引导页）
+    r = evaluate([('hrm-setup', '')], {**base, 'exempt_no_permission': {'hrm-setup': '建号前引导页'}}, perms)
+    if not r['passed'] or not r['exempt']:
+        bad.append('exempt_no_permission 登记的空码未按「放行 + 计豁免」处理')
+
+    # 反证：豁免过期（菜单已有码或已不存在）必须置红
+    r = evaluate([('wms-home', 'wms:read')],
+                 {**base, 'exempt_no_permission': {'gone-menu': '过期'}}, perms)
+    if r['passed']:
+        bad.append('过期豁免未置红')
 
     # 反证：页面级 requiredPermissions —— 读码未收敛置红、模块读码/精确门/pending 放行、
     # 非 read 只记待办、悬空码置红
@@ -316,6 +338,7 @@ def main() -> int:
     else:
         print(f'{TAG} 菜单 {r["menu_count"]} 条 / 后端精确门 {r["enforced_count"]} 码 / '
               f'过渡登记 {r["pending_registry"]} 条 / 待确认命中 {len(r["pending"])} 条 / '
+              f'有意豁免 {len(r.get("exempt", []))} 条 / '
               f'页面权限数组 {r["fe_arrays"]} 个（非 read 待办 {r["fe_deferred"]} 条）')
         for w in r.get('warns', []):
             print(f'{TAG} 待办：{w["module"]} → {w["target"]}（{w["reason"]}）')

@@ -175,3 +175,13 @@
 
 - 写库角色必须是迁移角色：2027-01-02 用应用角色（`topems_app`）跑收敛迁移时，`core_menus` 的 RLS 让 UPDATE **静默命中 0 行且不报错**。迁移因此加了「残量必须恰好 59 条」的收尾自检，命中这种情况直接 `RAISE EXCEPTION`；线上若报「仍未生效」，先查执行角色，别改数据。
 
+
+## 5. hrm-setup 的处理（有意留白，已登记豁免）
+
+`hrm-setup` 的 DB 行原写 `hrm:read`，但前端 route 与 navItem 都不挂码（`hrm/config.ts` 注释：建号前的引导页，
+避免新库尚无 hrm 权限时被 ModuleGate 拦截），两侧口径不一致——后端 `my_menu_tree` 按 `core_menus.permissions`
+过滤可见性，所以新租户的向导会从侧边栏消失。
+
+处置：迁移 `20270102193427` 摘掉该行的 `permission` 键（`permissions` 其它键保留），
+并在 `config/menu-permission-map.json` 的 `exempt_no_permission` 登记原因；门禁对登记项放行且计「有意豁免」，
+未登记的空码仍判红，豁免过期（菜单已有码或已不存在）也判红。

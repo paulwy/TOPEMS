@@ -1,5 +1,5 @@
 {
-  "_comment": "菜单权限码对齐口径（2027-01）：菜单码 = 该页主接口后端实际挂的门码；后端只有模块门时用 <module>:read。enforced = 后端有 require_permission* 精确门的码；pending = 自前缀在后端无门的过渡登记（修复后必须删除，门禁会判过期登记）。生成来源：docs/audit/2027-01/menu-permission-convergence.csv",
+  "_comment": "菜单权限码对齐口径（2027-01）：菜单码 = 该页主接口后端实际挂的门码；后端只有模块门时用 <module>:read。enforced = 后端有 require_permission* 精确门的码；pending = 自前缀在后端无门的过渡登记（修复后必须删除，门禁会判过期登记）。生成来源：docs/audit/2027-01/menu-permission-convergence.csv exempt_no_permission = 有意留白（仅要求已登录）的菜单，登记后门禁放行但会核对豁免是否过期。",
   "version": 1,
   "updated": "2027-01-02",
   "enforced": [
@@ -375,5 +375,8 @@
       "target": "tms:read",
       "why": "tms 有模块门但库里缺 <m>:read，需新增"
     }
+  },
+  "exempt_no_permission": {
+    "hrm-setup": "建号前引导页：前端 hrm-setup 的 route/navItem 均不挂码（hrm/config.ts 注释写明避免新库无 hrm 权限时向导被拦截），DB 由迁移 20270102193427 摘掉 permission，仅要求已登录"
   }
 }
