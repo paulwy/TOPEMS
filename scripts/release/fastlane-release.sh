@@ -103,7 +103,8 @@ write_status() { # $1=action $2=reason
   export FL_TS FL_ACTION="$1" FL_REASON="$2" \
          FL_MAIN="$MAIN_SHA" FL_PROD="$PROD_COMMIT" FL_PKG="${PKG_NAME:-}" \
          FL_RESULT="${RESULT:-skip}" FL_BUILD_SECS="${BUILD_SECS:-0}" \
-         FL_STATUS="$STATUS"
+         FL_STATUS="$STATUS" FL_SKIPLOG="$DIR/skip-log.jsonl" \
+         FL_TRIGGER="${TOPEMS_FASTLANE_TRIGGER:-launchd}"
   # shellcheck disable=SC2086
   python3 - <<'PY' 2>/dev/null || true
 import json, os
@@ -116,8 +117,25 @@ st = {
     "pkg": os.environ.get("FL_PKG") or None,
     "result": os.environ.get("FL_RESULT"),
     "build_secs": int(os.environ.get("FL_BUILD_SECS") or 0),
+    "trigger": os.environ.get("FL_TRIGGER") or "launchd",
 }
 open(os.environ["FL_STATUS"], "w", encoding="utf-8").write(json.dumps(st, ensure_ascii=False, indent=1) + "\n")
+
+# 跳过/失败历史：check-release-freshness.mjs 用它判「同一原因连续跳过 N 次」，
+# 只留最近 200 行，避免无限增长。写失败不影响发布主流程。
+skip_log = os.environ.get("FL_SKIPLOG")
+if skip_log and st["action"] == "skip":
+    line = json.dumps({"ts": st["ts"], "reason": st["reason"], "main_sha": st["main_sha"]}, ensure_ascii=False)
+    try:
+        prev = []
+        if os.path.exists(skip_log):
+            with open(skip_log, encoding="utf-8") as fh:
+                prev = [ln for ln in fh.read().split("\n") if ln.strip()]
+        prev.append(line)
+        with open(skip_log, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(prev[-200:]) + "\n")
+    except Exception:
+        pass
 PY
 }
 
@@ -238,6 +256,29 @@ log "工作树就绪：$(git -C "$WT" rev-parse --short HEAD)"
 
 # ---------- 7 迁移闸门 ----------
 stage "5/10 迁移闸门"
+# 闸门结果按 main sha 记忆：同一份树重扫一遍迁移目录要 3~5 分钟（每版本两次 SSH），
+# 而 main 未变时待应用集合必然不变（人工应用只会让它变小），因此同 sha 直接复用。
+# 缓存键是「main sha + 生产账本水位」两个值：只看 sha 不够——生产库从备份恢复、
+# 或有人回退 _sqlx_migrations 时，同一份树下的待应用集合会变大，只看 sha 就会跳过
+# 整个闸门，把新二进制装在旧 schema 上。多一次 max(version) 探针换这个假设变成事实。
+GATE_MARK="$DIR/gate-passed.sha"
+GATE_CACHE_HIT=0
+if [ "$MODE" != "check" ] && [ -n "$MAIN_SHA" ] && [ -f "$GATE_MARK" ]; then
+  mark_sha=""; mark_max=""
+  read -r mark_sha mark_max _ < "$GATE_MARK" 2>/dev/null || true
+  if [ "$mark_sha" = "$MAIN_SHA" ]; then
+    probe_max="$(ssh -o BatchMode=yes -o ConnectTimeout=8 "$PROD" \
+      "$PSQL_PROD \"postgres:///topems_prod?host=/tmp\" -tAc 'select max(version) from public._sqlx_migrations where success'" 2>/dev/null \
+      | tr -d '[:space:]')"
+    if [ -n "$mark_max" ] && [ "$probe_max" = "$mark_max" ]; then
+      GATE_CACHE_HIT=1
+      log "迁移闸门：main ${MAIN_SHORT} + 账本 ${mark_max} 已通过（复用 ${GATE_MARK}），跳过重扫"
+    elif [ -n "$probe_max" ]; then
+      log "迁移闸门：账本水位变了（记录 ${mark_max}，现值 ${probe_max}），重扫待应用迁移"
+    fi
+  fi
+fi
+if [ "$GATE_CACHE_HIT" -eq 0 ]; then
 prod_max="$(ssh -o BatchMode=yes -o ConnectTimeout=8 "$PROD" \
   "$PSQL_PROD \"postgres:///topems_prod?host=/tmp\" -tAc 'select max(version) from public._sqlx_migrations where success'" 2>/dev/null \
   | tr -d '[:space:]')"
@@ -247,6 +288,8 @@ esac
 log "生产迁移账本 max=${prod_max}"
 
 PENDING=""
+WINDOW_OK=""
+WINDOW_TICKETS=""
 for f in "$WT"/database/migrations/[0-9]*_*.sql; do
   [ -f "$f" ] || continue
   case "$f" in *.rollback.sql) continue ;; esac
@@ -266,22 +309,54 @@ if [ -n "$PENDING" ]; then
     fi
   done
   if [ -n "$BLOCKED" ]; then
-    # 快车道不持有破坏性审批通路（--allow-destructive 只接受单版本、且要变更单票据）。
-    # 这里不做自动放行，只把「谁来跑、跑什么」写进跳过原因，省掉一次查文档。
-    blocked_first="$(awk '{print $1}' <<<"$BLOCKED")"
-    blocked_csv="$(tr -s ' ' '\n' <<<"$BLOCKED" | grep -v '^$' | paste -sd, -)"
-    log "破坏性/未豁免迁移，停下等人工窗口：$BLOCKED"
-    log "人工窗口入口（--allow-destructive 只接受单个版本，命令也只带这一个版本）："
-    log "  PROD_CHANGE_TICKET=<变更单号> bash scripts/migration/apply-forward.sh --prod --db topems_prod \\"
-    log "    --only=${blocked_first} --allow-destructive=${blocked_first}"
-    log "  跑完这条再取下一个；其余阻塞版本：${blocked_csv}"
-    die_skip destructive_migration "迁移含破坏性语句（${BLOCKED}），自动发布不越过迁移窗口；按 FASTLANE 日志给出的人工入口开窗"
+    # 破坏性迁移开窗：先查仓库里的「已批准窗口」记忆（ops/release-window.json）。
+    # 命中且未过期 → 自动以 --apply-deferred + --allow-destructive 开窗应用；
+    # 未命中 → 仍 fail-closed 停下等人（这一条不允许被任何环境变量绕过）。
+    WINDOW_OK=""; WINDOW_BAD=""; WINDOW_TICKETS=""
+    for v in $BLOCKED; do
+      if tk="$( node "$REPO/scripts/release/release-window.mjs" --check --version "$v" \
+                   --mig-dir "$WT/database/migrations" --print-ticket 2>/dev/null )"; then
+        WINDOW_OK="$WINDOW_OK $v"
+        WINDOW_TICKETS="$WINDOW_TICKETS $v=$tk"
+      else
+        WINDOW_BAD="$WINDOW_BAD $v"
+      fi
+    done
+    if [ -n "$WINDOW_BAD" ]; then
+      blocked_first="$(tr -s ' ' '\n' <<<"$WINDOW_BAD" | grep -v '^$' | head -1)"
+      log "破坏性/未豁免迁移，停下等人工窗口：$WINDOW_BAD"
+      if [ -n "$WINDOW_OK" ]; then log "已批准窗口（将先应用）：$WINDOW_OK"; fi
+      log "人工窗口入口（--allow-destructive 只接受单个版本，命令也只带这一个版本）："
+      log "  PROD_CHANGE_TICKET=<变更单号> bash scripts/migration/apply-forward.sh --prod --db topems_prod \\"
+      log "    --only=${blocked_first} --allow-destructive=${blocked_first}"
+      log "  长期做法：把已批准的窗口写进 ops/release-window.json（含票据与到期日），闸门会自动开窗"
+      die_skip destructive_migration "迁移含破坏性语句（${WINDOW_BAD}），且无有效已批准窗口；按 FASTLANE 日志给出的人工入口开窗"
+    fi
   fi
+
+  # check 模式只判定不动手：BLOCKED 已分类完（有窗口/没窗口都已被上面判过），
+  # 这里统一出口，避免「有窗口时 check 也真去开窗」与「两处重复判定只一处在跑」。
   [ "$MODE" = "check" ] && die_skip check_mode "待应用迁移 ${PENDING}（check 模式不执行）"
+
+  # 已批准窗口逐个开窗（--apply-deferred 允许 version <= 账本水位，单版本单票据）
+  for pair in $WINDOW_TICKETS; do
+    v="${pair%%=*}"; tk="${pair#*=}"
+    log "开窗应用（ops/release-window.json 已批准）${v}，票据 ${tk}"
+    if ! ( cd "$WT" && PROD_CHANGE_TICKET="$tk" bash scripts/migration/apply-forward.sh \
+            --prod --db topems_prod --ssh-host "$PROD" --remote-db topems_prod \
+            --remote-mig-dir "$PROD_REPO/database/migrations" \
+            --apply-deferred "$v" --ticket "$tk" --allow-destructive="$v" ) >>"$LOG" 2>&1; then
+      die_skip migration_apply_failed "已批准破坏性迁移 $v 应用失败（生产库可能半途，需人工介入）"
+    fi
+    ssh -o BatchMode=yes "$PROD" "cd $PROD_REPO && bash scripts/ops/deploy-record.sh --kind migration --target $v --note 'fastlane 开窗应用（ops/release-window.json 已批准）'" >/dev/null 2>&1 || true
+  done
 
   # 非破坏性迁移：逐条应用（每条独立事务），失败即停
   for item in $PENDING; do
     v="${item%%:*}"; f="${item#*:}"
+    case " $WINDOW_OK " in
+      *" $v "*) continue ;;   # 已在上面按开窗路径应用过
+    esac
     base="$(basename "$f")"
     local_sha="$(shasum -a 256 "$f" | awk '{print $1}')"
     remote_sha="$(ssh -o BatchMode=yes "$PROD" "shasum -a 256 $PROD_REPO/database/migrations/$base 2>/dev/null | awk '{print \$1}'" 2>/dev/null)"
@@ -306,6 +381,8 @@ if [ -n "$PENDING" ]; then
 else
   log "无待应用迁移"
 fi
+if [ "$MODE" != "check" ] && [ -n "$MAIN_SHA" ]; then printf '%s %s\n' "$MAIN_SHA" "$prod_max" > "$GATE_MARK" 2>/dev/null || true; fi
+fi   # end 闸门缓存分支
 
 # ---------- 8 构建 ----------
 if [ "$MODE" = "check" ]; then

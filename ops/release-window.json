@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "note": "破坏性迁移的「已批准开窗」记忆。fastlane 的迁移闸门命中破坏性守卫时逐版本查本文件：命中且通过交叉校验即自动以 --apply-deferred + --allow-destructive 应用，未命中仍停下等人工窗口。本文件是授权面，不是普通配置：approved_by 必须是人工 owner（paulwy/hbtykj/sqchc2，机器身份 topmap163 一律不认）；approved_at 为 ISO 时间且不得晚于执行时刻（闸门用当前时间比对）；expires 不得晚于 approved_at + 45 天，到期即失效（不延期、不改旧条目，需要就新增条目）；ticket 必须能在该版本迁移文件的 destructive-ticket 头里找到（迁移文件属只审不合的禁区）。校验入口：node scripts/release/release-window.mjs --validate / --list / --check --version <14位>",
+  "windows": []
+}
