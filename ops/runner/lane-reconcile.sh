@@ -1,11 +1,13 @@
 #!/bin/bash
-# TOPEMS lane reconcile v7（webhook 走 env 文件；v6：汇聚名单/私钥/文案）
+# TOPEMS lane reconcile v8（v7：webhook 走 env 文件；v6：汇聚名单/私钥/文案）
 #   主控：WS04 WSL（无 STANDBY，立即补建）
 #   冷备：WS09（STANDBY=1，同一缺口持续 15 分钟才动手；缺 gh/密钥时只告警）
 #   v4：区分「目录缺」与「注册被 GitHub 侧回收」，后者原地重注册
 #   v6：① 汇聚名单补上 ws01（此前 8 台里唯独它不被收集）；② 去掉 sshpass+明文密码，
 #       一律走池私钥（ws06/ws08 用 key 早就能连）；③ 看门狗日志 0 字节时提示改成"无告警"，
 #       不再误报"不可达"；④ 同机 scp 也改 key。
+#   v8：补「GitHub 侧 offline 但本机 listener 存活且无 Worker」的僵尸会话自愈（检测在控制面、
+#       动作在宿主，见 2b 段注释）；宿主侧不落地任何凭据。
 #   v5：告警落地到 GitHub Issue（ci-alert 标签），并把各机看门狗日志里的 ALERT 汇聚过来
 #       理由：飞书 webhook 一直空着，告警只落日志等于没人看。控制面本来就有 gh + PAT，
 #       issue 自带通知、时间线、可审计，且不需要往 7 台机器扩散凭据。
@@ -132,7 +134,9 @@ KEY=/home/tykj/.ssh/id_ws_pool
 SSHO="-i $KEY -o IdentitiesOnly=yes -o PubkeyAuthentication=yes -o PreferredAuthentications=publickey -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o LogLevel=ERROR"
 
 command -v gh >/dev/null 2>&1 || { say "$(hostname) 无 gh，仅监控模式，跳过（缺口请人工或主控处理）"; exit 0; }
-NAMES=$(gh api "repos/$REPO/actions/runners?per_page=100" --jq '.runners[].name' 2>/dev/null) || { say "gh api 失败，本轮跳过"; exit 1; }
+# 一次取 name/status/busy/id：name 维持原「按注册名计数」口径，status 供 2b) 僵尸判据用
+RTAB=$(gh api "repos/$REPO/actions/runners?per_page=100" --jq '.runners[] | [.name, .status, (.busy|tostring), (.id|tostring)] | @tsv' 2>/dev/null) || { say "gh api 失败，本轮跳过"; exit 1; }
+NAMES=$(printf '%s\n' "$RTAB" | cut -f1)
 
 gh label create ci-alert --repo "$REPO" --color B60205 --description "自建 runner 池告警（lane-reconcile 自动开单）" >/dev/null 2>&1 || true
 collect_host_alerts
@@ -188,6 +192,162 @@ EOS
     alert "$H: topems-$H-$pad 原地重注册失败（$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-120)）"
   fi
 }
+
+# 2b) GitHub 侧 offline + 本机 listener 存活 + 无 Worker → 僵尸会话，受控重启该单元
+#     2027-01-02 WS03 topems-ws03-07 实测形态：listener 进程活着、累计 CPU 极小、
+#     _diag 里无 error，GitHub 侧却判 offline 数小时。宿主两套自愈都覆盖不到它：
+#       · runner-lane-guard.sh 只看 enabled/active（active 就跳过）；
+#       · topems-runner-watchdog.sh 只看「active 但无 listener 进程」。
+#     判据必须取 GitHub 侧状态，而 7 台宿主既无 gh 也无 /etc/topems/gh-token
+#     （2027-01-02 实测 WS03：无 gh、无 token，只有 curl/jq），令牌只在控制面 ⇒
+#     检测放控制面、动作放宿主：ssh 走 admin@<ip> → wsl.exe -d <distro> -u root，
+#     不向宿主扩散凭据，也不新增 unit（沿用 WS04 5 分钟一轮的 reconciliation 窗口）。
+#     防误杀（对齐 docs/ci/runner-policy.md「status=offline 与可派发性脱钩」）：
+#       · 连续 offline ≥ OFFLINE_MIN（默认 600s），中间隔 OFFLINE_RESAMPLE_SEC 二次采样，
+#         过滤重启窗口/心跳抖动的瞬态；
+#       · 动作前由宿主自证 active + 本 lane listener≥1 + 该单元 cgroup 内 Worker=0 +
+#         单元运行时长 ≥ ZOMBIE_MIN_UPTIME（默认 300s，避开「start→stop→start」重启回环：
+#         回环单元的 uptime 只有十几秒，重启只会让回环更快）；
+#       · 单 lane 在 ZOMBIE_WINDOW（默认 2h）内最多重启 ZOMBIE_MAX_RESTART（默认 3）次，
+#         超出只告警不再动手，避免把「真的连不上」放大成刷屏重启。
+ZOMBIE_STATE=/home/tykj/.local/state/topems-zombie.tsv
+HOSTIP=${TOPEMS_HOST_IP:-/etc/topems/host-ip.tsv}
+OFFLINE_MIN=${OFFLINE_MIN:-600}
+OFFLINE_RESAMPLE_SEC=${OFFLINE_RESAMPLE_SEC:-20}
+OFFLINE_VERIFY_SEC=${OFFLINE_VERIFY_SEC:-25}
+ZOMBIE_MIN_UPTIME=${ZOMBIE_MIN_UPTIME:-300}
+ZOMBIE_MAX_RESTART=${ZOMBIE_MAX_RESTART:-3}
+ZOMBIE_WINDOW=${ZOMBIE_WINDOW:-7200}
+ZOMBIE_ALERT_GAP=${ZOMBIE_ALERT_GAP:-3600}
+
+# host-ip.tsv 是「人在哪、怎么连」的单一事实源（host → ip/disto），不要在这里硬编码 IP
+host_of(){
+  awk -F'\t' -v h="$1" '!/^#/ && tolower($1)==h {print $2"\t"$3; exit}' "$HOSTIP" 2>/dev/null
+}
+zombie_state_line(){
+  awk -F'\t' -v n="$1" '$1==n{print $2"\t"$3"\t"$4"\t"$5; exit}' "$ZOMBIE_STATE" 2>/dev/null
+}
+
+zombie_heal(){
+  local now cands still newstate name id hk idx ip distro sl first rest lastr lasta age out ver map
+  mkdir -p /home/tykj/.local/state
+  now=$(date +%s)
+  cands=$(printf '%s\n' "$RTAB" | awk -F'\t' '$2!="online" && $1 ~ /^topems-ws[0-9][0-9]-[0-9][0-9]$/ {print $1"\t"$2"\t"$4}')
+  if [ -z "$cands" ]; then
+    say "zombie: GitHub 侧无 offline lane，跳过"
+    return 0
+  fi
+  say "zombie: GitHub 判 offline $(printf '%s\n' "$cands" | wc -l) 条，${OFFLINE_RESAMPLE_SEC}s 后二次采样"
+  sleep "$OFFLINE_RESAMPLE_SEC"
+  still=""
+  while IFS=$'\t' read -r name _ id; do
+    [ -z "${name:-}" ] && continue
+    ver=$(gh api "repos/$REPO/actions/runners/$id" --jq '.status' 2>/dev/null || true)
+    if [ "${ver:-}" = "online" ]; then
+      say "zombie: $name 二次采样已 online（瞬态，不动）"
+      continue
+    fi
+    still="${still}${name}"$'\t'"${ver:-unknown}"$'\t'"$id"$'\n'
+  done <<< "$cands"
+  if [ -z "$still" ]; then
+    say "zombie: 二次采样后无持续 offline"
+    return 0
+  fi
+
+  newstate=""
+  while IFS=$'\t' read -r name _ id; do
+    [ -z "${name:-}" ] && continue
+    hk=${name#topems-}; hk=${hk%%-*}
+    idx=${name##*-}
+    idx=$((10#$idx))
+    sl=$(zombie_state_line "$name")
+    first=$(printf '%s' "$sl" | cut -f1)
+    rest=$(printf '%s' "$sl" | cut -f2)
+    lastr=$(printf '%s' "$sl" | cut -f3)
+    lasta=$(printf '%s' "$sl" | cut -f4)
+    first=${first:-$now}; rest=${rest:-0}; lastr=${lastr:-0}; lasta=${lasta:-0}
+    age=$((now - first))
+
+    if [ "$age" -lt "$OFFLINE_MIN" ]; then
+      say "zombie: $name offline 持续 ${age}s（<${OFFLINE_MIN}s 门槛），本轮不动"
+    elif [ "$STANDBY" = "1" ] && [ "$age" -lt 900 ]; then
+      say "zombie: $name 冷备未到 900s 接管门槛，本轮不动"
+    elif [ "$rest" -ge "$ZOMBIE_MAX_RESTART" ] && [ $((now - lastr)) -lt "$ZOMBIE_WINDOW" ]; then
+      if [ $((now - lasta)) -ge "$ZOMBIE_ALERT_GAP" ]; then
+        alert "$name 持续 offline ${age}s，${ZOMBIE_WINDOW}s 内已重启 ${rest} 次仍未恢复，停止自动重启，需人工"
+        lasta=$now
+      fi
+    else
+      map=$(host_of "$hk")
+      ip=$(printf '%s' "$map" | cut -f1)
+      distro=$(printf '%s' "$map" | cut -f2)
+      if [ -z "$ip" ]; then
+        say "zombie: $name 的宿主 $hk 不在 $HOSTIP，跳过"
+      else
+        distro=${distro:-Ubuntu}
+        cat > "/tmp/zombie_${name}.sh" <<EOS
+set -u
+u=actions.runner.paulwy-TOPEMS.$name.service
+d=/opt/gh/runner-$idx
+st=\$(systemctl is-active "\$u" 2>/dev/null || true)
+l=\$(pgrep -fc "\$d/bin/Runner.Listener run" 2>/dev/null || true)
+cg=\$(systemctl show -p ControlGroup --value "\$u" 2>/dev/null)
+w=0
+if [ -n "\$cg" ]; then
+  for p in \$(cat "/sys/fs/cgroup\$cg/cgroup.procs" 2>/dev/null); do
+    tr '\\0' ' ' < "/proc/\$p/cmdline" 2>/dev/null | grep -q 'Runner\\.Worker' && w=\$((w+1))
+  done
+fi
+ts=\$(systemctl show -p ActiveEnterTimestamp --value "\$u" 2>/dev/null)
+up=0
+if [ -n "\$ts" ]; then
+  s0=\$(date -d "\$ts" +%s 2>/dev/null || echo 0)
+  [ "\$s0" -gt 0 ] && up=\$(( \$(date +%s) - s0 ))
+fi
+echo "PRE active=\${st:-?} listener=\${l:-0} workers=\$w uptime=\${up}s unit=\$u"
+if [ "\${st:-}" != "active" ] || [ "\${l:-0}" -eq 0 ] || [ "\$w" -ne 0 ] || [ "\$up" -lt $ZOMBIE_MIN_UPTIME ]; then
+  echo "SKIP 宿主侧未自证通过（需 active + listener≥1 + Worker=0 + uptime≥$ZOMBIE_MIN_UPTIME s）"
+  exit 0
+fi
+RUNNER_RESTART_OK=1 systemctl restart "\$u" 2>/dev/null
+sleep 6
+echo "AFTER active=\$(systemctl is-active "\$u" 2>/dev/null || true) listener=\$(pgrep -fc "\$d/bin/Runner.Listener run" 2>/dev/null || true)"
+EOS
+        out=$(ssh $SSHO "admin@$ip" "wsl.exe -d $distro -u root -- bash -s" < "/tmp/zombie_${name}.sh" 2>&1 | tr -d '\r' | grep -av 'post-quantum\|store now\|openssh')
+        say "zombie: $name（$hk/$ip）→ $(printf '%s' "$out" | tr '\n' ' ')"
+        if printf '%s' "$out" | grep -q '^AFTER'; then
+          rest=$((rest+1)); lastr=$now
+          sleep "$OFFLINE_VERIFY_SEC"
+          ver=$(gh api "repos/$REPO/actions/runners/$id" --jq '.status' 2>/dev/null || true)
+          if [ "${ver:-}" = "online" ]; then
+            say "zombie: $name 重启后 GitHub 侧已 online，恢复"
+            first=0
+          else
+            alert "$name 重启后 GitHub 侧仍为 ${ver:-未知}（offline 已 ${age}s），需人工"
+            lasta=$now
+          fi
+        elif printf '%s' "$out" | grep -q '^SKIP'; then
+          if [ $((now - lasta)) -ge "$ZOMBIE_ALERT_GAP" ]; then
+            alert "$name GitHub 侧 offline ${age}s，但宿主侧未自证通过（$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-140)），本轮不动手"
+            lasta=$now
+          fi
+        else
+          alert "$name 宿主 $hk($ip) 不可达或动作失败：$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-140)"
+          lasta=$now
+        fi
+      fi
+    fi
+
+    if [ "$first" -gt 0 ]; then
+      newstate="${newstate}${name}"$'\t'"${first}"$'\t'"${rest}"$'\t'"${lastr}"$'\t'"${lasta}"$'\n'
+    fi
+  done <<< "$still"
+  printf '%s' "$newstate" > "$ZOMBIE_STATE"
+  return 0
+}
+
+# 2b) 僵尸会话自愈（GitHub 侧 offline 判据）
+zombie_heal
 
 now=$(date +%s); : > "${STATE}.new"
 for t in $TARGETS; do
