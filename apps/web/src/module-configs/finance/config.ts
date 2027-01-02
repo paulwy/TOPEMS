@@ -241,7 +241,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-approval-config',
       template: 'list',
       group: 'setting',
-      requiredPermissions: ['finance:dashboard:admin'],
+      requiredPermissions: ['finance:admin'],
       action: 'admin',
     } satisfies RouteConfigV2,
     {

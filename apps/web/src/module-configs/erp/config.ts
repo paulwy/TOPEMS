@@ -467,7 +467,7 @@ const mdmGatewayRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-mdm-gateway',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['erp:mdm:admin'],
+  requiredPermissions: ['erp:admin'],
   action: 'read',
 };
 

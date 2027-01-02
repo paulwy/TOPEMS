@@ -406,7 +406,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-material-issue',
       template: 'form',
       group: 'business',
-      requiredPermissions: ['mes:material:update'],
+      requiredPermissions: ['mes:write'],
       action: 'update',
     } as RouteConfigV2,
     {
@@ -423,7 +423,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-material-return',
       template: 'form',
       group: 'business',
-      requiredPermissions: ['mes:material:update'],
+      requiredPermissions: ['mes:write'],
       action: 'update',
     } as RouteConfigV2,
     {

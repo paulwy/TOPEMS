@@ -165,7 +165,7 @@ export const monitorModuleConfig: RouteModuleConfig = {
       titleKey: 'monitor.nav.monitor-settings',
       template: 'settings',
       group: 'setting',
-      requiredPermissions: ['monitor:dashboard:admin'],
+      requiredPermissions: ['monitor:admin'],
       action: 'admin',
     } satisfies RouteConfigV2,
     {

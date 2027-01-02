@@ -79,7 +79,7 @@ const workflowDesignerRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-designer',
   template: 'form',
   group: 'process',
-  requiredPermissions: ['workflow:definition:write'],
+  requiredPermissions: ['workflow:write'],
   action: 'write',
 };
 
@@ -259,7 +259,7 @@ const workflowSettingsRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-settings',
   template: 'settings',
   group: 'setting',
-  requiredPermissions: ['workflow:dashboard:admin'],
+  requiredPermissions: ['workflow:admin'],
   action: 'admin',
 };
 

@@ -264,7 +264,7 @@ const mobileSettingsRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-settings',
   template: 'settings',
   group: 'setting',
-  requiredPermissions: ['mobile:home:admin'],
+  requiredPermissions: ['mobile:admin'],
   action: 'admin',
 };
 
@@ -281,7 +281,7 @@ const mobileSettingsAppRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-settings',
   template: 'settings',
   group: 'setting',
-  requiredPermissions: ['mobile:home:admin'],
+  requiredPermissions: ['mobile:admin'],
   action: 'admin',
 };
 

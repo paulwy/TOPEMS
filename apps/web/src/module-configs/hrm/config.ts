@@ -116,7 +116,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-employee-create',
       template: 'form',
       group: 'master',
-      requiredPermissions: ['hrm:employee:create'],
+      requiredPermissions: ['hrm:write'],
       action: 'write',
     } as RouteConfigV2,
     {
@@ -150,7 +150,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-employee-edit',
       template: 'form',
       group: 'master',
-      requiredPermissions: ['hrm:employee:update'],
+      requiredPermissions: ['hrm:write'],
       action: 'update',
     } as RouteConfigV2,
     {

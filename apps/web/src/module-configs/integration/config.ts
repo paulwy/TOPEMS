@@ -178,7 +178,7 @@ const integrationSettingsRoute: RouteConfigV2 = {
   titleKey: 'integration.nav.integration-settings',
   template: 'settings',
   group: 'setting',
-  requiredPermissions: ['integration:dashboard:admin'],
+  requiredPermissions: ['integration:admin'],
   action: 'admin',
 };
 
