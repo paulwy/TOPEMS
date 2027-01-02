@@ -1824,62 +1824,21 @@ jobs:
       - name: Static check — migration naming convention
         run: node scripts/check-migration-names.mjs --strict
 
-      # 基准比对（2026-12-07）：check-migrations 的「禁止修改已提交迁移」现在比对基准分支
-      # （默认 origin/main），不再比对 HEAD——旧实现只看未提交改动，CI 工作区干净时恒空转，
-      # #394 修改已提交的 20260831191000 才得以一路绿进 main。
-      # 本作业默认 fetch-depth: 1（PR 场景只取 merge ref，没有 origin/main），故显式补拉基准树。
+      # 基准比对（2026-12-07）：check-migrations 的「禁止修改已提交迁移」比对基准分支，
+      # 而本作业默认 fetch-depth: 1（PR 场景只有 merge ref），必须显式补拉基准树，
+      # 否则工作区干净时该检查恒空转（#394 修改已提交迁移仍一路绿进 main）。
+      #
+      # 取基准这件事本身已抽成 scripts/ci/fetch-base-ref.sh（2027-01-02）：
+      # --refmap= / 每次先删 FETCH_HEAD / 判 FETCH_HEAD 而非退出码 / 单次 fetch 内建超时 /
+      # 所有失败路径统一打 `::error title=infra-red::`。五条历史判据（2026-12-07 / #2006 /
+      # #2309 / 2026-12-30）与它们各自要防的故障都写在脚本头，`--selftest` 可离线反证。
+      # 基准落地（2027-01-02 #2745）：sha 经 $GITHUB_ENV 的 MIGRATION_BASE_REF 直传
+      # check-migrations.mjs（该脚本 2026-12-07 起优先读它），不再依赖写 refs/remotes/origin/*；
+      # update-ref 只作兼容且降级为 warning，.git 属主 / 残留 *.lock 不会再让这一步红。
       - name: Fetch base branch for migration gate
-        # 不要让 --depth=1 的 fetch 把 refs/remotes/origin/<base> 再写一次。
-        #
-        # 自托管 runner 复用工作区时，checkout 已建出该 ref（指向 PR base 的旧提交），
-        # 而目标 commit 往往也已落在 .git/shallow 里。此时 fetch 的 ref 事务会以
-        # `error: fetching ref refs/remotes/origin/main failed: reference already exists`
-        # 退出 1（git 2.53 + 浅仓库 + 已被 shallow 标记的目标）。
-        #
-        # 只把 fetch 写成「只写 FETCH_HEAD」还不够：实测日志里仍能看到
-        # `+ 759f3292f8...0410450d02 main -> origin/main  (forced update)` 紧跟着报错 ——
-        # 说明显式 refspec 之外，宿主侧 topems-git-shim 会把同一条 fetch 重试
-        # （mirror → ghfast → gh-proxy → 直连），第一次已经把 origin/main 强制更新成
-        # 浅引用，第二次重试就撞 ref 已存在。2026-12-21 #2006 的 PR run 实测。
-        #
-        # 彻底切断的写法是 --refmap=（空映射）：fetch 只写 FETCH_HEAD，完全不参与任何
-        # remote-tracking ref 的匹配与更新，重试多少次都不会有「更新既有 ref」这一事务。
-        # 基准 sha 再从 FETCH_HEAD 取，用 update-ref 落地（update-ref 对已存在 ref 是幂等改写）。
-        run: |
-          BASE="${{ github.base_ref || 'main' }}"
-          # 重试 3 次（2026-12-24）：自托管 runner 上这条 fetch 偶发 exit 128 且不吐 stderr
-          # （宿主侧 topems-git-shim 的 mirror → ghfast → gh-proxy → 直连 全链失败）。
-          # --depth=1 的 fetch 失败不会留下半截状态，重试是安全的。
-          #
-          # 判据是「拿到 FETCH_HEAD 的 commit」而不是 fetch 的退出码（2026-12-29 #2309 实测）：
-          # 宿主侧 shim 会短路成功——整步 0.6s 结束、fetch 退出 0，但 FETCH_HEAD 没写，
-          # 随后的 rev-parse 直接以 exit 128 打穿 `set -e`。那种红在步骤日志里只剩
-          # `Process completed with exit code 128`，pr-infra-report 读不到任何传输特征，
-          # 只能判成 code（本轮就是这样被误判的）。把取值并进判据后，同一种宿主故障
-          # 会走满 3 次重试、退成带 infra-red 注解的显式结论，不再冒充代码红。
-          ok=0
-          SHA=""
-          # 每次尝试前清掉 FETCH_HEAD（2026-12-30）：actions/checkout 自己写过它（PR 场景指向
-          # merge ref），宿主 shim 又会「短路成功」——fetch 退出 0 但不写 FETCH_HEAD，于是
-          # 上面的 rev-parse 读回 checkout 的残留，base ref 被 update-ref 指到 merge 提交
-          # （= 本 PR 自己的树），迁移门禁就退化成「自己比自己」恒绿。判「拿到 FETCH_HEAD」
-          # 必须建立在「这次 fetch 真的写了它」之上，所以先删再 fetch。
-          for i in 1 2 3; do
-            rm -f "$(git rev-parse --git-dir)/FETCH_HEAD"
-            git fetch --no-tags --depth=1 --refmap= origin "refs/heads/${BASE}" || true
-            SHA="$(git rev-parse --verify -q 'FETCH_HEAD^{commit}' || true)"
-            if [ -n "${SHA}" ]; then
-              ok=1; break
-            fi
-            echo "::warning::git fetch ${BASE} 第 ${i}/3 次未拿到 FETCH_HEAD，退避 $((i*10))s"
-            sleep $((i*10))
-          done
-          if [ "$ok" -ne 1 ]; then
-            echo "::error title=infra-red::[infra-red] git fetch ${BASE} 连续 3 次失败（宿主侧传输，不是代码结论）"
-            exit 1
-          fi
-          git update-ref "refs/remotes/origin/${BASE}" "${SHA}"
-          echo "base ref ${BASE} -> $(git rev-parse --short "refs/remotes/origin/${BASE}")"
+        env:
+          FETCH_TIMEOUT: '90'
+        run: bash scripts/ci/fetch-base-ref.sh "${{ github.base_ref || 'main' }}"
 
       - name: Static check — migration integrity
         run: node scripts/check-migrations.mjs
