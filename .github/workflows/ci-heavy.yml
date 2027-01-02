@@ -1538,10 +1538,15 @@ jobs:
               EXECUTE format('ALTER TABLE %I.%I OWNER TO topems_db_test', r.schemaname, r.tablename);
             END LOOP;
             FOR r IN
-              SELECT sequence_schema, sequence_name FROM information_schema.sequences
-              WHERE sequence_schema NOT IN ('pg_catalog','information_schema')
+              -- 表属序列（serial 的 'a'、IDENTITY 的 'i'）在上一步 ALTER TABLE 时已随表改属主，
+              -- 这里再 ALTER SEQUENCE … OWNER 会因「linked to table」报错，且结果依赖循环顺序。
+              SELECT n.nspname, c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+              WHERE c.relkind = 'S'
+                AND n.nspname NOT IN ('pg_catalog','information_schema')
+                AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid=c.oid AND d.classid='pg_class'::regclass
+                                AND d.refclassid='pg_class'::regclass AND d.deptype IN ('a','i'))
             LOOP
-              EXECUTE format('ALTER SEQUENCE %I.%I OWNER TO topems_db_test', r.sequence_schema, r.sequence_name);
+              EXECUTE format('ALTER SEQUENCE %I.%I OWNER TO topems_db_test', r.nspname, r.relname);
             END LOOP;
           END $$;
           SQL
@@ -2046,8 +2051,11 @@ jobs:
                        AND n.nspname NOT IN ('pg_catalog','information_schema')
                        AND n.nspname NOT LIKE 'pg\_toast%'
                        AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid=c.oid AND d.deptype='e')
+                       -- 表属序列两类都要跳过：serial 的 deptype='a'，GENERATED … AS IDENTITY 的
+                       -- deptype='i'。两者都不能单独 ALTER SEQUENCE … OWNER（PG 直接报
+                       -- 「sequence … is linked to table」），属主改表时自动跟随。
                        AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid=c.oid AND d.classid='pg_class'::regclass
-                                       AND d.refclassid='pg_class'::regclass AND d.deptype='a')
+                                       AND d.refclassid='pg_class'::regclass AND d.deptype IN ('a','i'))
             LOOP
               EXECUTE format('ALTER %s %s OWNER TO topems_owner',
                 CASE r.relkind
@@ -2358,6 +2366,9 @@ jobs:
           persist-credentials: false
 
       - name: Judge long-running gates
+        # 汇总判定自己必须无条件执行（Gate NBA 的 R3）：前面的检出被跳过 / 被掐时，
+        # 汇总也跟着不跑，红就丢了，而它正是本 workflow 的必过 check。
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.run_id }}
@@ -2365,6 +2376,14 @@ jobs:
         run: |
           set -uo pipefail
           RESULTS="${{ needs.rust-static.result }} ${{ needs.rust-unit.result }} ${{ needs.mes-online-check.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.db-tests.result }} ${{ needs.openapi-spec-gate.result }} ${{ needs.runtime-sql-contract-gate.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }}"
+          # 上面那份 `continue-on-error` 的 base 检出必须在这里被消费，否则它失败时无人知晓
+          # （Gate NBA 的 R2：continue-on-error 步骤的红只能由同 job 的汇总步骤吃掉）。
+          # 语义：检出失败不影响「代码红」的判定，但归因脚本会自动退回 head 树副本，得留证据；
+          # 两处都取不到时才走下面的 infra-red（不可归因）。
+          BASE_GATE_SCRIPTS="${{ steps.base_gate_scripts.outcome }}"
+          if [ "$BASE_GATE_SCRIPTS" != "success" ]; then
+            echo "::warning::base 分支门禁脚本检出未成功（outcome=${BASE_GATE_SCRIPTS}），归因脚本退回 head 树副本"
+          fi
           # 本轮「本该真跑」的长跑作业：changes 判定有相关改动、且没显式 skip_rust、
           # 且不是 push 到分支（push 分支上这批作业按条件整组跳过，不构成假绿）。
           # 2026-12-24 实测的洞：Rust Lint 撞 75 分钟 job 上限被记成 cancelled（1/9），
