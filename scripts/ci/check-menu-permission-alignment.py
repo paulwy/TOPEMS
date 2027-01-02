@@ -74,6 +74,9 @@ def check_fe_arrays(base_dir: str, mp: dict, perms: set[str]) -> dict:
     import re
 
     read_actions = {'read', 'audit'}
+    # 非 read 动作统一收敛为模块粗动作（CRUD 的 create/update 都归 write）
+    coarse = {'create': 'write', 'update': 'write', 'write': 'write',
+              'admin': 'admin', 'delete': 'delete', 'approve': 'approve'}
     arr_re = re.compile(r"requiredPermissions:\s*\[([^\]]*)\]", re.S)
     fails: list[dict] = []
     pending_mods = set(mp.get('host_map', {}))
@@ -86,15 +89,19 @@ def check_fe_arrays(base_dir: str, mp: dict, perms: set[str]) -> dict:
             line = text[:m.start()].count('\n') + 1
             for code in re.findall(r"'([^']+)'", m.group(1)):
                 mod, action = code.split(':')[0], code.split(':')[-1]
-                if action not in read_actions:
-                    deferred.append({'file': os.path.basename(os.path.dirname(path)),
-                                     'line': line, 'code': code})
-                    continue
-                if code == f'{mod}:read' or code in mp.get('enforced', []) or mod in pending_mods:
+                if code in mp.get('enforced', []) or mod in pending_mods:
                     continue
                 if code not in perms:
                     fails.append({'code': code, 'permission': code,
                                   'reason': f'requiredPermissions 引用了不存在的权限码（{os.path.basename(os.path.dirname(path))}:{line}）'})
+                    continue
+                want = f'{mod}:read' if action in read_actions else f'{mod}:{coarse.get(action, action)}'
+                if code == want:
+                    continue
+                if action not in read_actions:
+                    # 第二步口径：非 read 元素统一收敛为 <m>:action；仍写细码的记为待办（不判红）
+                    deferred.append({'file': os.path.basename(os.path.dirname(path)),
+                                     'line': line, 'code': code, 'want': want})
                     continue
                 fails.append({'code': code, 'permission': code,
                               'reason': f'requiredPermissions 的读码未收敛为 {mod}:read（{os.path.basename(os.path.dirname(path))}:{line}）'})
@@ -162,7 +169,8 @@ def selftest() -> int:
     }
     # 带一条 pending 的版本：命中时放行且计待确认，缺席时判过期登记
     with_pending = {**base, 'pending': {'aps-dashboard': {'perm': 'aps:dashboard:read', 'target': 'mes:read'}}}
-    perms = {'finance:voucher:read', 'wms:read', 'mes:read', 'erp:read', 'aps:dashboard:read'}
+    perms = {'finance:voucher:read', 'wms:read', 'mes:read', 'erp:read', 'aps:dashboard:read',
+             'mes:write', 'wms:stock:write'}
 
     r = evaluate([('wms-stock', 'wms:stock:read')], base, perms)
     if r['passed']:
@@ -221,6 +229,7 @@ def selftest() -> int:
                      "  d: { requiredPermissions: ['aps:dashboard:read'] },\n"
                      "  e: { requiredPermissions: ['wms:stock:write'] },\n"
                      "  f: { requiredPermissions: ['ghost:x:read'] },\n"
+                     "  g: { requiredPermissions: ['mes:write'] },\n"
                      "};\n")
         fe = check_fe_arrays(tmp, {**base, 'host_map': {'aps': {'target': 'mes:read'}}}, perms)
         got = {f['code'] for f in fe['fails']}
@@ -231,8 +240,10 @@ def selftest() -> int:
         if 'ghost:x:read' not in got:
             bad.append('requiredPermissions 的悬空码未置红')
         if not any(x['code'] == 'wms:stock:write' for x in fe['deferred']):
-            bad.append('requiredPermissions 的非 read 元素未记为待办')
-        if fe['arrays'] != 6:
+            bad.append('requiredPermissions 的非 read 细码未记为待办')
+        if 'mes:write' in got or any(x['code'] == 'mes:write' for x in fe['deferred']):
+            bad.append('requiredPermissions 把已收敛的 <m>:action 误判为红或待办')
+        if fe['arrays'] != 7:
             bad.append(f'requiredPermissions 数组计数错：{fe["arrays"]}')
 
     if bad:

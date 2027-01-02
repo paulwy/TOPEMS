@@ -197,7 +197,7 @@ const pmRoutes: RouteConfigV2[] = [
     titleKey: 'pm.nav.pm-project-detail',
     template: 'form',
     group: 'business',
-    requiredPermissions: ['pm:read', 'pm:project:create'],
+    requiredPermissions: ['pm:read', 'pm:write'],
     action: 'write',
   } as RouteConfigV2,
   pmContractListRoute,

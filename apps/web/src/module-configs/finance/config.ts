@@ -105,7 +105,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'business',
       // 批26：移除与凭证创建无语义关系的 finance:dashboard:write（dashboard:write 按 hasPermission
       // 聚合规则只覆盖 dashboard 资源的 create/update/delete，不是域级写总闸）。
-      requiredPermissions: ['finance:voucher:create'],
+      requiredPermissions: ['finance:write'],
       action: 'write',
     } satisfies RouteConfigV2,
     {
