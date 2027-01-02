@@ -21,6 +21,22 @@ use uuid::Uuid;
 
 use crate::shared::{tenant_read_scope, tenant_write_scope, AppState};
 
+/// 判定 SQLSTATE 是否为唯一约束冲突（23505）；抽成纯函数便于离线单测。
+fn is_unique_violation_code(code: Option<&str>) -> bool {
+    code == Some("23505")
+}
+
+/// 判断数据库错误是否为唯一约束冲突（SQLSTATE 23505）。
+///
+/// 主数据编码在 `(tenant_id, <code>)` 上有唯一约束；当前为全量约束（无
+/// `deleted_at IS NULL` 谓词），软删行仍占用编码，因此重复创建、或删除后以同编码重建
+/// 都会触发 23505。该冲突应映射为 409 业务冲突，而不是落到通用 500。
+fn is_unique_violation(error: &sqlx::Error) -> bool {
+    let db_code = error.as_database_error().and_then(|db| db.code());
+    let code = db_code.as_deref();
+    is_unique_violation_code(code)
+}
+
 fn material_columns(locale: &str) -> String {
     format!(
         "id::text, material_code, CASE WHEN '{}' = 'en' THEN COALESCE(name_en, material_name) ELSE material_name END AS material_name, material_type, specification, unit, uom_id::text, status, description, created_at, updated_at",
@@ -332,6 +348,10 @@ pub async fn create_material(
     .await
     {
         Ok(v) => v,
+        Err(e) if is_unique_violation(&e) => {
+            tracing::warn!("创建物料编码唯一冲突: {}", e);
+            return ApiResponse::conflict("物料编码已存在（含已删除记录），请更换编码后重试");
+        }
         Err(e) => {
             tracing::error!("创建物料失败: {}", e);
             return ApiResponse::from(TopemsError::Internal(
@@ -807,6 +827,10 @@ pub async fn create_uom(
     .await
     {
         Ok(v) => v,
+        Err(e) if is_unique_violation(&e) => {
+            tracing::warn!("创建计量单位编码唯一冲突: {}", e);
+            return ApiResponse::conflict("计量单位编码已存在（含已删除记录），请更换编码后重试");
+        }
         Err(e) => {
             tracing::error!("创建计量单位失败: {}", e);
             return ApiResponse::from(TopemsError::Internal(
@@ -1239,6 +1263,10 @@ pub async fn create_sample(
     .await
     {
         Ok(v) => v,
+        Err(e) if is_unique_violation(&e) => {
+            tracing::warn!("创建样品编码唯一冲突: {}", e);
+            return ApiResponse::conflict("样品编码已存在（含已删除记录），请更换编码后重试");
+        }
         Err(e) => {
             tracing::error!("创建样品失败: {}", e);
             return ApiResponse::from(TopemsError::Internal(
@@ -1544,4 +1572,27 @@ pub async fn get_sample_flat_alias(
         Path(id),
     )
     .await
+}
+
+#[cfg(test)]
+mod unique_violation_tests {
+    use super::{is_unique_violation, is_unique_violation_code};
+
+    #[test]
+    fn recognizes_postgres_unique_violation_sqlstate() {
+        assert!(is_unique_violation_code(Some("23505")));
+    }
+
+    #[test]
+    fn ignores_other_sqlstates_and_missing_code() {
+        assert!(!is_unique_violation_code(Some("23503")));
+        assert!(!is_unique_violation_code(Some("40P01")));
+        assert!(!is_unique_violation_code(None));
+    }
+
+    #[test]
+    fn non_database_error_is_not_unique_violation() {
+        // RowNotFound 等非数据库错误没有 SQLSTATE，不得误判为唯一冲突。
+        assert!(!is_unique_violation(&sqlx::Error::RowNotFound));
+    }
 }

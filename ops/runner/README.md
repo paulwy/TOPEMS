@@ -422,10 +422,11 @@ systemd-drift.sh --host WS03      # 单台
 
 覆盖 `C:\ProgramData\topems\bin` 下 8 台 Windows 计划任务载荷，来源文件在 `ops/runner/windows/`。
 manifest 里以 `/mnt/c/ProgramData/topems/bin/<name>` 作 path（WSL 内可直接比对），`hosts` 按实际部署集合分组；
-同一路径不同内容分多行（watchdog 6 份、idle-wait 2 份、window-reload-run 3 份），共 19 行。
+同一路径不同内容分多行（watchdog 6 份、idle-wait 2 份、window-reload-run 3 份），共 20 行
+（2027-01-02 起多一行 `/mnt/c/ProgramData/topems/host-ip.tsv`，它不在 `bin/` 下，是宿主事实表的 Windows 视图）。
 
 - **v0 现状导入例外**：本期不强行把历史分叉合成一份，先把「每台实际是什么」锁进基线；
-  keepalive 已在 2026-12-28 统一成 `windows/shared/wsl-keepalive.cmd` 一份（全池 919B / c65a744e）。
+  keepalive 已在 2026-12-28 统一成 `windows/shared/wsl-keepalive.cmd` 一份（2027-01-02 外置 distro 后为全池 2205B / 05eba453）。
 - **drift 不再静默吞权限故障**（2026-12-28）：原来 `sha256sum "${ex[@]}"` 对「存在但读不了」的文件
   既不产 `F` 也不产 `M`，ok 少一个、status 仍 ok = 假阴性。现在逐项取指纹，读不了报 `U`，
   `report` 打 `UNREAD`，并计入 `missing` 与退出码。
@@ -442,6 +443,17 @@ manifest 里以 `/mnt/c/ProgramData/topems/bin/<name>` 作 path（WSL 内可直�
   2026-12-28 把根上的 `wsl-watchdog-v2.ps1` 挪进 `archive-*/root-strays/` 后，8 台的看护任务
   全部以 `0xFFFD0000`（动作文件不存在）失败；搬动前先 `schtasks /query /xml` 核一遍动作路径。
 - **判据**：锚点进程恰 1（keepalive 带幂等守卫，锚点在时任务退出、状态 Ready），不以外层任务 Running 为准。
+- **distro 外置，不靠任务动作（2027-01-02）**：`wsl-keepalive.cmd` 每跑一次按 `%COMPUTERNAME%` 从
+  `C:\ProgramData\topems\host-ip.tsv` 取本机行第 3 列当发行版，并把结果单行覆盖写到
+  `C:\ProgramData\topems\state\wsl-keepalive-distro.txt`；任务动作里的 `set RUNNER_WSL_DISTRO` 只作兜底
+  （文件缺失时才生效），最后才退回 `Ubuntu`。所以 WS03/WS07 的 `Ubuntu-26.04` 从此由事实表决定，
+  改发行版＝改 `ops/runner/host-ip.tsv`（同 PR 回填清单第 3 列 sha）→ 分发 → drift=0，不用去编计划任务 XML。
+  解析只用 `for /f` 取第 1、3 个空白分隔字段，不 spawn PowerShell，PT1M 频率下开销可忽略。
+  但**必须先用 `findstr /b /r "^WS[0-9]"` 把数据行筛出来再喂给 `for /f`**：`host-ip.tsv` 是 UTF-8 中文注释 + LF
+  行尾，cmd 在 CJK 代码页（936）下会把某条注释末尾的多字节对当作双字节字符吃掉紧随的 LF，导致注释块和第一行
+  数据（正是 WS04 行）粘成一行、该行静默匹配不上——2027-01-02 实测 WS04 掉回默认 `Ubuntu`，其它七台因为各自的
+  行在后面所以照常命中，故障完全无声。`findstr` 按原始字节走行尾、不受代码页影响，先筛一遍即可。
+  回归时判据：八台 `state\wsl-keepalive-distro.txt` 的 `src=` 必须等于本机 distro（空串＝事实表没生效）。
 
 ## runner-fleet-check-run.sh（只读巡检包装）
 

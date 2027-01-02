@@ -664,6 +664,28 @@ bash scripts/migration/apply-forward.sh --dsn postgresql:///topems_drift_status 
 枚举类型 + 600 个无约束列）。若 FAIL，先按 §12.4 判断是「库落后」还是「迁移改了状态集
 却没重生成目录」；后者重生成目录并与迁移同批 review，前者只重建库，不动目录。
 
+**两类会被误判成「库坏了」的情况（2027-01-02 实测）**：
+
+1. **插队迁移挡住前向重放**。`apply-forward.sh` 报「发现 1 个插队迁移（版本 < 账本水位且未登记）」
+   时，先查该版本在 `database/migration_manifest.yaml` 里的 `status`：
+   - `to_apply`（等生产窗口的迁移）：`TOPEMS_ALLOW_BACKLOG=1` 只**解除拒绝**，**不会**应用它——
+     筛选口径仍是 `version > anchor`。所以镜像库的账本会比磁盘少这一条，属预期：用
+     `migration-state` 的待应用清单跟踪，不要为了凑「账本 = 磁盘最新」硬补。
+     实例：`20261226111605_ai_settings_drop_redundant_unique.sql`（2026-12-29 入库、版本号却
+     早于当时水位 `20261229093000`），manifest 标 `to_apply`。
+   - **版本号排错**：改号到 > 水位后重跑。取号一律走 `scripts/migration/new.sh`（取「磁盘最大值 /
+     当前时间」的较大者），手排时间戳必然踩这一条。
+2. **`status-dead-columns` 报红 ≠ 判定漂移**。`.env` 的 `STATUS_DEAD_COLUMNS_DSN` 指向
+   `topems_drift_status`，该库落后 head 时脚本按设计 `rc=2` 拒绝判定，提示「目标库落后仓库迁移：
+   已应用到 X，仓库 head 是 Y」。先按本节增量追平再判定；**不要**把这个 rc=2 当成判据失败去查列。
+
+追平后的验收读数（2027-01-02 实测，head = `20270102081600`）：账本 1189 条；
+`node scripts/ci/dump-status-checks.mjs --check --dsn postgresql:///topems_drift_status` →
+175 条状态 CHECK + 5 个枚举类型 + 413 个无约束列 PASS；
+`python3 scripts/audit-rls-coverage.py --dsn postgresql:///topems_drift_status --gate` →
+L1 裸奔 0 PASS；`STATUS_DEAD_COLUMNS_DSN="dbname=topems_drift_status" python3
+scripts/gen-status-dead-column-report.py --check` → 20 列判定未漂移 PASS。
+
 ### 12.4 库职责分离：结构基准 / 账本锚点 / 漂移夹具
 
 2026-12-12 的实测把三类判定的基准拆开（此前一台库兼两职，必然互相打脸）：

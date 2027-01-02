@@ -21,6 +21,12 @@
   （LF-only 或含坏字节会让 cmd 把注释行撕成命令）。
 - **判据是「锚点进程恰 1」**：`wsl-keepalive.cmd` 带幂等守卫，锚点已存在时任务立刻退出、状态变 Ready，
   所以不能拿「任务 Running」当存活信号。
+- **发行版来自事实表（2027-01-02）**：`wsl-keepalive.cmd` 先按 `%COMPUTERNAME%` 从
+  `C:\ProgramData\topems\host-ip.tsv` 第 3 列取 distro（清单登记、可 drift 校验），取不到才用任务动作里的
+  `RUNNER_WSL_DISTRO`，再退回 `Ubuntu`；解析结果每轮单行覆盖到 `state\wsl-keepalive-distro.txt`。
+  因此「哪台跑哪个发行版」只有一处真相，不再靠 8 份任务 XML 里的 `set`。
+  读取时先用 `findstr /b /r "^WS[0-9]"` 筛出数据行再交给 `for /f`：事实表带中文注释且 LF 行尾，cmd 在 936 代码页
+  下会吞掉注释后的 LF，把第一行数据（WS04）粘进注释块而静默失配（2027-01-02 实测），findstr 按字节分行可免疫。
 - **部署**：`ops/runner/systemd-apply.sh` 的 `/mnt/c/*` 行走 `cp`（drvfs 上 chmod/chown 无效），
   属主/ACL 由 Windows 侧 `icacls` 管，不触发 daemon-reload。
 - **9p 令牌边界**：`/mnt/c` 读权限跟拉起 distro 的 `wsl.exe` 客户端身份走 —— 提权任务拉起的 distro 能读，

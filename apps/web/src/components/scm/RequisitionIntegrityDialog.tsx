@@ -160,6 +160,12 @@ export default function RequisitionIntegrityDialog({
     }
   };
 
+  // 金额出网是字符串（契约 §3.3），比较大小前先转成有限数值，坏值当 0
+  const amountOf = (value: string | number | null | undefined): number => {
+    const parsed = typeof value === 'string' ? parseFloat(value) : value;
+    return typeof parsed === 'number' && Number.isFinite(parsed) ? parsed : 0;
+  };
+
   const summary = data?.summary;
   const items = data?.items ?? [];
   const fixableCount = items.filter((i) => i.fixable).length;
@@ -347,7 +353,7 @@ export default function RequisitionIntegrityDialog({
                         <Typography
                           variant='body2'
                           sx={{
-                            color: row.totalAmount > 0 ? 'inherit' : 'error.main',
+                            color: amountOf(row.totalAmount) > 0 ? 'inherit' : 'error.main',
                             fontWeight: 600,
                           }}
                         >

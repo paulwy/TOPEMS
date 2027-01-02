@@ -19,7 +19,8 @@ export interface RequisitionIntegrityRow {
   supplierName?: string | null;
   itemCount: number;
   pricedItems: number;
-  totalAmount: number;
+  /** 金额出网是字符串（契约 §3.3） */
+  totalAmount: string;
   issues: RequisitionIssue[] | string[];
   advice: string;
   fixable: boolean;
@@ -42,9 +43,9 @@ export interface RequisitionIntegrityOverview {
 export interface BackfillLine {
   lineNo: number;
   itemName: string;
-  quantity: number;
-  unitPrice?: number | null;
-  totalPrice?: number | null;
+  quantity: string;
+  unitPrice?: string | null;
+  totalPrice?: string | null;
   /** supplier_product / any_quote / last_purchase / kept / skipped */
   source: string;
 }
@@ -54,8 +55,8 @@ export interface BackfillResult {
   requisitionNo: string;
   supplierFilled: boolean;
   supplierName?: string | null;
-  amountBefore: number;
-  amountAfter: number;
+  amountBefore: string;
+  amountAfter: string;
   lines: BackfillLine[];
   changed: boolean;
 }
@@ -63,8 +64,8 @@ export interface BackfillResult {
 export interface BackfillBatchResult {
   attempted: number;
   changed: number;
-  amountBefore: number;
-  amountAfter: number;
+  amountBefore: string;
+  amountAfter: string;
   results: BackfillResult[];
   failures: string[];
 }

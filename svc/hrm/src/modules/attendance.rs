@@ -120,7 +120,9 @@ pub async fn get_today_status(
         r#"
         SELECT check_in_time, check_out_time
         FROM hrm.attendance_records
-        WHERE employee_id = $1 AND date::date = (now() AT TIME ZONE 'Asia/Shanghai')::date
+        WHERE deleted_at IS NULL
+          AND employee_id = $1
+          AND date::date = (now() AT TIME ZONE 'Asia/Shanghai')::date
         ORDER BY date DESC
         LIMIT 1
         "#,
@@ -1247,7 +1249,9 @@ pub async fn get_attendance_stats(
         r#"
         SELECT check_in_time, check_out_time
         FROM hrm.attendance_records
-        WHERE employee_id = $1 AND date::date = (now() AT TIME ZONE 'Asia/Shanghai')::date
+        WHERE deleted_at IS NULL
+          AND employee_id = $1
+          AND date::date = (now() AT TIME ZONE 'Asia/Shanghai')::date
         ORDER BY date DESC
         LIMIT 1
         "#,
