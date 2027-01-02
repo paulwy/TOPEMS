@@ -454,3 +454,7 @@ apps/web/vite.config.js
 apps/web/vite.config.d.ts
 apps/web/src/config/ports.js
 apps/web/src/config/ports.d.ts
+# job 内从 base 分支取的「门禁脚本副本」（ci-heavy.yml 的 Checkout base-branch gate scripts）。
+# 放在工作树里的原因：actions/checkout 的 path 只能落在 workspace 内；它不是仓库内容，
+# workflow 定义与脚本同源才不会在未变基的 PR 上 127（#2230）。
+.ci-base/

@@ -1821,6 +1821,22 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      # 门禁脚本与 workflow 定义必须同源（2027-01-02，`#2230` 实测）：
+      #   workflow 定义取自 base(main)，上面这份检出取的是 PR 的 head.sha。于是 main 每往
+      #   workflow 里加一个「仓内脚本调用」，任何**未变基**的 PR 都会在那一行 127：
+      #   `#2230` 实测日志 `bash: scripts/ci/fetch-base-ref.sh: No such file or directory`
+      #   （退出码 127、不含 infra-red 标题），归因器只能判未知类，还会被当抖动重试。
+      #   这里把门禁脚本单独从 base 分支取一份到 `.ci-base`：判据来自 base，被测代码仍来自 head。
+      #   新增「workflow 调用的仓内脚本」时，只需确认它在 scripts/ci 下（sparse 只取这一层）。
+      - name: Checkout base-branch gate scripts
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: .ci-base
+          fetch-depth: 1
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+
       - name: Static check — migration naming convention
         run: node scripts/check-migration-names.mjs --strict
 
@@ -1838,7 +1854,16 @@ jobs:
       - name: Fetch base branch for migration gate
         env:
           FETCH_TIMEOUT: '90'
-        run: bash scripts/ci/fetch-base-ref.sh "${{ github.base_ref || 'main' }}"
+        run: |
+          set -uo pipefail
+          SCRIPT=.ci-base/scripts/ci/fetch-base-ref.sh
+          if [ ! -f "$SCRIPT" ]; then
+            # base 脚本没取到（检出失败）：这一步不是本 PR 的代码结论，必须打 infra-red，
+            # 否则又是一条「127 + 未知类」的假代码红。#2230 的教训。
+            echo "::error title=infra-red::base 分支门禁脚本缺失（.ci-base 未检出），非本 PR 代码问题"
+            exit 1
+          fi
+          bash "$SCRIPT" "${{ github.base_ref || 'main' }}"
 
       - name: Static check — migration integrity
         run: node scripts/check-migrations.mjs
@@ -2210,6 +2235,24 @@ jobs:
       - migration-test
       - hrm-setup-smoke
     steps:
+      # 本作业此前**完全没有检出**：`#2750` 引入的 `bash scripts/ci/heavy-failure-attribution.sh`
+      # 在自托管 runner 的 workspace 里跑的是「上一个 job 残留的树」或根本不存在 → 127 →
+      # 直接落到 case *)，归因白写、`title=infra-red` 注解永远打不出来（#2230 实测：
+      # 该 PR 的红是缺脚本导致，Verdict 却只能按真红处理）。这里补一份 base 分支的脚本检出，
+      # 只取 scripts/ci（秒级、无构建），归因脚本与 workflow 定义同源。
+      # continue-on-error：这是必过 check，网络抖动导致检出失败不该变成代码红；缺失由下面
+      # 那一步显式打 infra-red 注解（pr-merge 会降级 + 触发重跑）。
+      - name: Checkout base-branch gate scripts
+        id: base_gate_scripts
+        continue-on-error: true
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: .ci-base
+          fetch-depth: 1
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+
       - name: Judge long-running gates
         env:
           GH_TOKEN: ${{ github.token }}
@@ -2383,7 +2426,16 @@ jobs:
             # 现在一次调用取全明细 + 3 次退避重试，用 rc 分派三种结论（0 全 infra / 1 真红 / 2 不可归因）。
             # 白名单 INFRA_RE 与维护规则在脚本头，`--selftest` 在 Gate ST 里每 PR 跑一遍。
             ATTR_RC=0
-            bash scripts/ci/heavy-failure-attribution.sh || ATTR_RC=$?
+            # 归因脚本与 workflow 定义同源（base）；head 树里的同名副本只作兜底。
+            ATTR_SCRIPT=.ci-base/scripts/ci/heavy-failure-attribution.sh
+            [ -f "$ATTR_SCRIPT" ] || ATTR_SCRIPT=scripts/ci/heavy-failure-attribution.sh
+            if [ ! -f "$ATTR_SCRIPT" ]; then
+              # 两处都没有：按「不可归因」处理并打 infra-red（与脚本 rc=2 同语义），
+              # 让 pr-merge 降级 + 触发重跑，别把它当代码结论。
+              echo "::error title=infra-red::归因脚本取不到（.ci-base 与 head 树均无），本轮按 infra 不可归因处理：走 rerun"
+              exit 1
+            fi
+            bash "$ATTR_SCRIPT" || ATTR_RC=$?
             case "$ATTR_RC" in
               0)
                 echo "⚠ 本轮长跑的红全部落在基础设施，不是代码结论：走 rerun" >&2
