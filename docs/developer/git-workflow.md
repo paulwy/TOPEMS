@@ -973,6 +973,31 @@ git rebase --abort
 git rebase --continue
 ```
 
+### 共享工作区：主仓只读，改动一律进独立 worktree（2027-01-02）
+
+`/Users/air/TOPEMS` 会被多台机器上的多个 agent 会话同时使用。2027-01-02 实测两次险情：
+
+- 一条会话在合并 #2682 后收尾，跑 `git checkout -- .` 丢掉本地重复改动；同一时刻另一条会话已把该目录的
+  HEAD 切到 `ci/infra-rerun-on-failure-20270102`。两次只要重叠几秒，丢的就是别人未提交的改动
+  （事后只能对 reflog 逐条取证才排除）。
+- 另一条会话按工作区文件判断「CODEOWNERS 改动没合进去」，实际 `origin/main` 早已包含该提交——主仓 HEAD
+  挂在别人的分支上，工作区内容根本不代表 main。
+
+规则：
+
+| 禁止在主仓做的事 | 替代做法 |
+|---|---|
+| `git checkout` / `switch <branch>` | 每个任务 `git worktree add ~/.cache/<name> -b <branch> origin/main` |
+| `git checkout -- .` / `git reset --hard` / `git stash` | 只在自己的 worktree 里做；主仓的脏文件先查明归属再动 |
+| 用工作区文件判断「合没合进 main」 | `git show origin/main:<path>` / `git log --oneline -1 origin/main` / `gh pr view <n>` |
+| `git worktree remove --force` | 先 `git status` 确认干净；`--force` 只用于自己建的那份 |
+
+收尾顺序固定：**先 push，再依赖本地目录**（worktree 随时可能被删，未推送的东西删了就没了）；
+任务合并后 `git worktree remove <path>`，不要 `rm -rf`。
+
+取证落点：可疑时先看 `git reflog show --date=iso refs/heads/<branch>`——`--ff-only` 的快进记
+`Fast-forward`，`reset: moving to FETCH_HEAD` 只可能来自 `git reset`，两种条目的归属不会混。
+
 ### 暂存操作（Stash）
 
 ```bash
