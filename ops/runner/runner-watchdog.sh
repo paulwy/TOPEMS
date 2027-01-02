@@ -19,6 +19,19 @@ DISK_WARN=${DISK_WARN:-85}
 LANE_WARN_GB=${LANE_WARN_GB:-20}
 LOG=/var/log/topems-runner-watchdog.log
 STATE=/var/lib/topems-runner-watchdog.state
+
+# 人工 hold（2027-01-02 加）：与 runner-lane-guard.sh 同一份 /etc/topems/lane-hold。
+# 被 hold 的 lane 视为「有意下线」——不重启、不告警；否则看门狗 5 分钟一轮会把窗口里
+# 手工停掉的 lane 拉回来，逃生口等于没有。
+HOLD=/etc/topems/lane-hold
+declare -A HELD=()
+if [ -r "$HOLD" ]; then
+  while IFS= read -r h; do
+    [ -n "$h" ] && HELD["$h"]=1
+  done < <(awk '{ sub(/\r$/, ""); sub(/#.*/, ""); sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, ""); if ($0 != "") print }' "$HOLD" 2>/dev/null)
+fi
+in_hold() { [ -n "${HELD[$1]:-}" ]; }
+lane_of() { local n=${1#actions.runner.paulwy-TOPEMS.}; printf '%s' "${n%.service}"; }
 mkdir -p "$(dirname "$LOG")" 2>/dev/null
 touch "$LOG" 2>/dev/null
 chmod 0644 "$LOG" 2>/dev/null
@@ -64,6 +77,10 @@ done
 for u in $(systemctl list-units --no-legend 'actions.runner*' 2>/dev/null | awk '{print $1}'); do
   wd=$(systemctl show -p WorkingDirectory --value "$u" 2>/dev/null)
   if [ -z "$wd" ] || [ "$wd" = "-" ]; then continue; fi
+  if in_hold "$(lane_of "$u")"; then
+    say "SKIP $u 在 lane-hold 中（有意下线，不重启、不告警）"
+    continue
+  fi
   n=$(pgrep -fc "$wd/bin/Runner.Listener run" 2>/dev/null || true)
   if [ "${n:-0}" -eq 0 ]; then
     w=$(unit_workers "$u")
