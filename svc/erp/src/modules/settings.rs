@@ -850,15 +850,20 @@ pub async fn batch_update_settings(
     ApiResponse::success(updated, "批量更新成功")
 }
 
-// ─── 公司作用域 handlers（请求事务 + 公司上下文；平台行只读） ────────────────
+// ─── 公司作用域 handlers（请求事务；读容忍缺公司，写要求公司上下文） ──────────
+//
+// 读取口径对齐 `svc/monitor/src/modules/monitor/settings.rs`：GET 在缺少公司上下文时
+// 不阻断，只按“集团母版行 > 平台默认行”回落出只读视图（`source` 标为 master/platform）；
+// 写入（batch/single PUT/DELETE）仍由 `require_company_context` fail-closed，防止
+// 无公司归属的参数被误写到别的公司行。
 
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
     path = "/erp/system/company-settings",
     responses(
-        (status = 200, description = "公司参数（本司覆盖 + 平台默认）"),
-        (status = 400, description = "缺少公司上下文")
+        (status = 200, description = "公司参数（本司覆盖 + 集团母版 + 平台默认；无公司上下文时仅返回母版/平台只读行）"),
+        (status = 400, description = "缺少公司上下文（仅写操作）")
     ),
     tag = "ERP/settings"
 )]
@@ -872,10 +877,7 @@ pub async fn list_company_settings(
         return e.0;
     }
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let company_id = match require_company_context("查询公司参数") {
-        Ok(id) => id,
-        Err(e) => return ApiResponse::from(e),
-    };
+    let company_id = topems_shared_auth::company_context::current_company_id();
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -890,14 +892,14 @@ pub async fn list_company_settings(
         r#"SELECT key, value, description, category, company_id, tenant_id
            FROM public.system_settings
            WHERE deleted_at IS NULL
-             AND ((tenant_id = $1 AND company_id = $2)
+             AND ((tenant_id = $1 AND $2::uuid IS NOT NULL AND company_id = $2)
                   OR (tenant_id = $1 AND company_id IS NULL)
                   OR (tenant_id IS NULL AND company_id IS NULL))
              AND ($3::text IS NULL OR category = $3)
              AND ($4 = '' OR key ILIKE '%' || $4 || '%' OR value ILIKE '%' || $4 || '%')
            ORDER BY key,
                     CASE
-                        WHEN company_id = $2 THEN 0
+                        WHEN $2::uuid IS NOT NULL AND company_id = $2 THEN 0
                         WHEN company_id IS NULL AND tenant_id IS NOT NULL THEN 1
                         ELSE 2
                     END"#,
@@ -956,7 +958,7 @@ pub async fn list_company_settings(
     ),
     responses(
         (status = 200, description = "公司参数生效值"),
-        (status = 400, description = "缺少公司上下文"),
+        (status = 400, description = "缺少公司上下文（仅写操作）"),
         (status = 404, description = "参数不存在")
     ),
     tag = "ERP/settings"
@@ -971,10 +973,7 @@ pub async fn get_company_setting(
         return e.0;
     }
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let company_id = match require_company_context("查询公司参数") {
-        Ok(id) => id,
-        Err(e) => return ApiResponse::from(e),
-    };
+    let company_id = topems_shared_auth::company_context::current_company_id();
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -990,11 +989,11 @@ pub async fn get_company_setting(
            FROM public.system_settings
            WHERE deleted_at IS NULL
              AND key = $3
-             AND ((tenant_id = $1 AND company_id = $2)
+             AND ((tenant_id = $1 AND $2::uuid IS NOT NULL AND company_id = $2)
                   OR (tenant_id = $1 AND company_id IS NULL)
                   OR (tenant_id IS NULL AND company_id IS NULL))
            ORDER BY CASE
-                        WHEN company_id = $2 THEN 0
+                        WHEN $2::uuid IS NOT NULL AND company_id = $2 THEN 0
                         WHEN company_id IS NULL AND tenant_id IS NOT NULL THEN 1
                         ELSE 2
                     END
