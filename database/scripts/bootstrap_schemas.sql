@@ -90,9 +90,20 @@ CREATE SCHEMA IF NOT EXISTS wms AUTHORIZATION topems_owner;
 ALTER SCHEMA public OWNER TO topems_owner;
 
 -- ---------------------------------------------------------------------------
--- 扩展：迁移里用到 vector / uuid-ossp / pgcrypto / pg_trgm / btree_gin / postgis，
--- 但 CREATE EXTENSION 需要超级用户，迁移角色（topems_owner）永远做不了。
--- 所以扩展只能在 bootstrap（超管）里落，且必须在跑任何迁移之前。
+-- 扩展：迁移里用到 vector / uuid-ossp / pgcrypto / pg_trgm / btree_gin / postgis。
+-- CREATE EXTENSION 的权限模型不是"一律要超管"，而是看扩展的 trusted 标记：
+--   trusted 扩展：任何对库有 CREATE 权限的角色都能装；
+--   非 trusted 扩展：只有超管能装。
+-- 实测（PG 18）：plpgsql / pgcrypto / uuid-ossp / pg_trgm / btree_gin 均为 trusted；
+--              vector / postgis 不是 trusted。
+-- 因此下面的判据必须同时看"能不能装"和"当前角色够不够权限"：
+--   * 超管跑 bootstrap（CI 的常规路径）→ 全部落地；
+--   * 非超管跑（宿主已降权、用迁移角色跑 bootstrap）→ 非 trusted 扩展直接跳过并告警，
+--     不再抛 permission denied 把整条作业打成红。这种情况必须由宿主超管在 template1 里预建
+--     （CREATE EXTENSION pg_stat_statements; CREATE EXTENSION postgis;），新建库才能继承。
+-- 历史教训：2027-01-02 的 #2744 把 topems_test 降权后，ws09 的 Rust Tests 卡在
+-- "permission denied to create extension postgis"、ws04 的 Migration 卡在 pg_stat_statements，
+-- 根因就是这里的守卫只判 pg_available_extensions 不看权限。
 -- ---------------------------------------------------------------------------
 CREATE EXTENSION IF NOT EXISTS plpgsql;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
@@ -100,15 +111,33 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE EXTENSION IF NOT EXISTS btree_gin;
 DO $$
+DECLARE
+  ext          text;
+  available    boolean;
+  trusted_ext  boolean;
+  is_super     boolean := coalesce(current_setting('is_superuser', true), 'off')::boolean;
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'vector') THEN
-    CREATE EXTENSION IF NOT EXISTS vector;
-  ELSE
-    RAISE NOTICE '跳过 vector：当前 PostgreSQL 镜像未提供该扩展';
-  END IF;
-  IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'postgis') THEN
-    CREATE EXTENSION IF NOT EXISTS postgis;
-  ELSE
-    RAISE NOTICE '跳过 postgis：当前 PostgreSQL 镜像未提供该扩展（GIS 在线门禁需换用含 postgis 的镜像）';
-  END IF;
+  FOREACH ext IN ARRAY ARRAY['vector', 'postgis']
+  LOOP
+    available   := NULL;
+    trusted_ext := NULL;
+    SELECT true,
+           coalesce((SELECT bool_and(aev.trusted)
+                       FROM pg_available_extension_versions aev
+                      WHERE aev.name = pae.name), false)
+      INTO available, trusted_ext
+      FROM pg_available_extensions pae
+     WHERE pae.name = ext;
+
+    IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = ext) THEN
+      RAISE NOTICE '%：已存在，跳过创建', ext;
+    ELSIF available IS NULL THEN
+      RAISE NOTICE '跳过 %：当前 PostgreSQL 镜像未提供该扩展', ext;
+    ELSIF is_super OR trusted_ext THEN
+      EXECUTE format('CREATE EXTENSION IF NOT EXISTS %I', ext);
+      RAISE NOTICE '%：已确保安装（is_superuser=%, trusted=%）', ext, is_super, trusted_ext;
+    ELSE
+      RAISE NOTICE '跳过 %：非 trusted 扩展且当前角色非超管（is_superuser=%）；请由宿主超管在 template1 里预建 CREATE EXTENSION "%";，否则新建库无法继承', ext, is_super, ext;
+    END IF;
+  END LOOP;
 END $$;
