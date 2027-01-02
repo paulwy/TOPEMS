@@ -467,7 +467,9 @@ async fn backfill_inner(
             price = match sqlx::query_scalar::<_, Decimal>(only_own_schema_query!(
                 "scm",
                 r#"
-                SELECT unit_price FROM scm.supplier_products
+                -- unit_price 在库上是可空的：COALESCE 后解码点才是不可空 Decimal
+                -- （否则 NULL 行落进 Decimal 会在运行期 500）。
+                SELECT COALESCE(unit_price, 0) AS unit_price FROM scm.supplier_products
                 WHERE tenant_id = $1::uuid AND deleted_at IS NULL AND supplier_id = $2
                   AND COALESCE(unit_price, 0) > 0
                   AND (($3::text IS NOT NULL AND material_code = $3)
@@ -498,7 +500,9 @@ async fn backfill_inner(
             price = match sqlx::query_scalar::<_, Decimal>(only_own_schema_query!(
                 "scm",
                 r#"
-                SELECT unit_price FROM scm.supplier_products
+                -- unit_price 在库上是可空的：COALESCE 后解码点才是不可空 Decimal
+                -- （否则 NULL 行落进 Decimal 会在运行期 500）。
+                SELECT COALESCE(unit_price, 0) AS unit_price FROM scm.supplier_products
                 WHERE tenant_id = $1::uuid AND deleted_at IS NULL
                   AND COALESCE(unit_price, 0) > 0
                   AND (($2::text IS NOT NULL AND material_code = $2)
@@ -528,7 +532,8 @@ async fn backfill_inner(
             price = match sqlx::query_scalar::<_, Decimal>(only_own_schema_query!(
                 "scm",
                 r#"
-                SELECT unit_price FROM scm.purchase_order_items
+                -- 同上：历史成交价的 unit_price 可空，SQL 侧收敛成 0 再解 Decimal。
+                SELECT COALESCE(unit_price, 0) AS unit_price FROM scm.purchase_order_items
                 WHERE tenant_id = $1::uuid AND deleted_at IS NULL
                   AND COALESCE(unit_price, 0) > 0 AND item_name = $2
                 ORDER BY created_at DESC
