@@ -544,7 +544,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-dashboard',
       icon: 'LayoutDashboard',
       path: ERP_PATHS.dashboard,
-      permission: 'erp:dashboard:read',
+      permission: 'erp:read',
       order: 0,
       group: 'overview',
       showInTabs: true,
@@ -562,7 +562,7 @@ export const erpNavConfig: ModuleNavConfig = {
       path: ERP_PATHS.voucherManagement,
       // 批 22：与 voucherRoute 的 requiredPermissions 对齐（凭证归 finance 域权威），
       // 否则菜单按 erp 码可见、路由按 finance 码鉴权 → 出现"可见但进不去"。
-      permission: 'finance:voucher:read',
+      permission: 'erp:read',
       order: 1,
       group: 'business',
       showInTabs: true,
@@ -581,7 +581,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-customer-management',
       icon: 'Users',
       path: ERP_PATHS.customerManagement,
-      permission: 'erp:customer:read',
+      permission: 'erp:read',
       order: 2,
       group: 'master',
       get description() {
@@ -597,7 +597,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-supplier-management',
       icon: 'Building2',
       path: ERP_PATHS.supplierManagement,
-      permission: 'erp:supplier:read',
+      permission: 'erp:read',
       order: 3,
       group: 'master',
       get description() {
@@ -614,7 +614,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-inventory-management',
       icon: 'Package',
       path: ERP_PATHS.inventoryManagement,
-      permission: 'erp:inventory:read',
+      permission: 'erp:read',
       order: 4,
       group: 'master',
       get description() {
@@ -631,7 +631,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-material-management',
       icon: 'Layers',
       path: ERP_PATHS.materialManagement,
-      permission: 'erp:material:read',
+      permission: 'erp:read',
       order: 5,
       group: 'master',
       get description() {
@@ -647,7 +647,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-purchase-order',
       icon: 'ShoppingCart',
       path: ERP_PATHS.purchaseOrder,
-      permission: 'erp:purchase_order:read',
+      permission: 'erp:read',
       order: 1,
       group: 'process',
       showInTabs: true,
@@ -665,7 +665,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-sales-orders',
       icon: 'FileText',
       path: ERP_PATHS.salesOrders,
-      permission: 'erp:sales_order:read',
+      permission: 'erp:read',
       order: 2,
       group: 'process',
       get description() {
@@ -682,7 +682,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-dictionaries',
       icon: 'BookOpen',
       path: ERP_PATHS.dictManagement,
-      permission: 'erp:dictionary:read',
+      permission: 'erp:read',
       order: 1,
       group: 'setting',
       get description() {
@@ -697,7 +697,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.company-settings',
       icon: 'SlidersHorizontal',
       path: ERP_PATHS.companySettings,
-      permission: 'erp:system_settings:read',
+      permission: 'erp:read',
       order: 3,
       group: 'setting',
       get description() {
@@ -712,7 +712,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-database-management',
       icon: 'Database',
       path: ERP_PATHS.databaseManagement,
-      permission: 'erp:database:read',
+      permission: 'erp:read',
       order: 2,
       group: 'setting',
       get description() {
@@ -727,7 +727,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-audit-log',
       icon: 'FileCheck',
       path: ERP_PATHS.auditLog,
-      permission: 'erp:audit:read',
+      permission: 'erp:read',
       order: 3,
       group: 'setting',
       get description() {
@@ -742,7 +742,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-office-supplies',
       icon: 'Package',
       path: ERP_PATHS.officeSupplies,
-      permission: 'erp:office_supply:read',
+      permission: 'erp:read',
       order: 6,
       group: 'master',
       get description() {
@@ -757,7 +757,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-vehicle-management',
       icon: 'Car',
       path: ERP_PATHS.vehicleManagement,
-      permission: 'erp:vehicle:read',
+      permission: 'erp:read',
       order: 7,
       group: 'master',
       get description() {
@@ -773,7 +773,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-receivable-payable',
       icon: 'CreditCard',
       path: ERP_PATHS.receivablePayable,
-      permission: 'erp:receivable_payable:read',
+      permission: 'erp:read',
       order: 8,
       group: 'business',
       // P3 批4：财务域唯一归属 finance（erp-receivable-payable 页面实为调用 finance receivableApi/payableApi）。
@@ -790,7 +790,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-asset-management',
       icon: 'Landmark',
       path: ERP_PATHS.assetManagement,
-      permission: 'erp:asset:read',
+      permission: 'erp:read',
       order: 9,
       group: 'master',
       get description() {
@@ -806,7 +806,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-budget-management',
       icon: 'Target',
       path: ERP_PATHS.budgetManagement,
-      permission: 'erp:budget:read',
+      permission: 'erp:read',
       order: 10,
       group: 'business',
       // P3 批4：财务域唯一归属 finance（erp-budget-management 页面实为调用 finance budgetApi/expenseApi）。
@@ -823,7 +823,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-bank-account',
       icon: 'Building',
       path: ERP_PATHS.bankAccount,
-      permission: 'erp:bank_account:read',
+      permission: 'erp:read',
       order: 11,
       group: 'master',
       get description() {
@@ -838,7 +838,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-accounting-management',
       icon: 'FileSpreadsheet',
       path: ERP_PATHS.accountingManagement,
-      permission: 'erp:accounting_subject:read',
+      permission: 'erp:read',
       order: 12,
       group: 'master',
       // P3 批4：财务域唯一归属 finance（erp-accounting-management 页面实为调用 finance accountingSubjectApi/openingBalanceApi，erp api 仅为再导出）。
@@ -855,7 +855,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-meeting-room',
       icon: 'Calendar',
       path: ERP_PATHS.meetingRoom,
-      permission: 'erp:meeting_room:read',
+      permission: 'erp:read',
       order: 13,
       group: 'master',
       get description() {
@@ -870,7 +870,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-announcement',
       icon: 'Bell',
       path: ERP_PATHS.announcement,
-      permission: 'erp:announcement:read',
+      permission: 'erp:read',
       order: 14,
       group: 'master',
       get description() {
@@ -885,7 +885,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-vehicle-request',
       icon: 'ClipboardCheck',
       path: ERP_PATHS.vehicleRequest,
-      permission: 'erp:vehicle_request:read',
+      permission: 'erp:read',
       order: 15,
       group: 'business',
       get description() {
@@ -900,7 +900,7 @@ export const erpNavConfig: ModuleNavConfig = {
       labelKey: 'erp.nav.erp-mdm-gateway',
       icon: 'Radio',
       path: ERP_PATHS.mdmGateway,
-      permission: 'erp:mdm:admin',
+      permission: 'erp:read',
       order: 16,
       group: 'business',
       showInSidebar: false,
