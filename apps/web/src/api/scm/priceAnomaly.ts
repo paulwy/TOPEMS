@@ -11,11 +11,12 @@ import type { ApiResponse } from '../client';
 export interface PriceAnomalyRow {
   itemName: string;
   unit?: string | null;
-  baselinePrice: number;
-  currentPrice: number;
+  /** 金额出网是字符串（契约 §3.3） */
+  baselinePrice: string;
+  currentPrice: string;
   deviationPct: number;
   lastQuantity: number;
-  impactAmount: number;
+  impactAmount: string;
   supplierId?: string | null;
   supplierName?: string | null;
   lastOrderNo?: string | null;
@@ -31,7 +32,7 @@ export interface PriceAnomalySummary {
   materials: number;
   highCases: number;
   watchCases: number;
-  impactAmount: number;
+  impactAmount: string;
   avgDeviationPct: number;
   worstItem?: string | null;
   worstDeviationPct?: number | null;
@@ -50,19 +51,19 @@ export interface NegotiationTask {
   itemName: string;
   supplierId?: string | null;
   supplierName?: string | null;
-  baselinePrice: number;
-  currentPrice: number;
-  targetPrice?: number | null;
-  achievedPrice?: number | null;
+  baselinePrice: string;
+  currentPrice: string;
+  targetPrice?: string | null;
+  achievedPrice?: string | null;
   deviationPct: number;
-  impactAmount: number;
+  impactAmount: string;
   lastQuantity: number;
   status: string;
   owner?: string | null;
   remark?: string | null;
   resolvedAt?: string | null;
   createdAt?: string | null;
-  savedAmount?: number | null;
+  savedAmount?: string | null;
 }
 
 export interface NegotiationTaskSummary {
@@ -70,8 +71,8 @@ export interface NegotiationTaskSummary {
   openCount: number;
   resolvedCount: number;
   waivedCount: number;
-  openImpactAmount: number;
-  savedAmount: number;
+  openImpactAmount: string;
+  savedAmount: string;
 }
 
 export interface NegotiationTaskLedger {
@@ -112,7 +113,7 @@ export const priceAnomalyApi = {
 
   resolve: async (
     id: string,
-    payload: { achievedPrice?: number; remark?: string; owner?: string }
+    payload: { achievedPrice?: string | number; remark?: string; owner?: string }
   ): Promise<ApiResponse<NegotiationTask>> => {
     return apiClient.scm.post(`/price-anomalies/tasks/${id}/resolve`, payload);
   },

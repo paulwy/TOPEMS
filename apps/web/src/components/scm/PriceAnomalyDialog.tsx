@@ -42,13 +42,16 @@ interface PriceAnomalyDialogProps {
   onChanged?: () => void;
 }
 
-const price = (v?: number | null, digits = 4) =>
-  v === null || v === undefined
+// 金额出网是字符串（契约 §3.3），展示前先转成有限数值，坏值显示占位
+const price = (v?: number | string | null, digits = 4) => {
+  const n = typeof v === 'string' ? Number(v) : v;
+  return n === null || n === undefined || !Number.isFinite(n)
     ? '-'
-    : v.toLocaleString(undefined, {
+    : n.toLocaleString(undefined, {
         minimumFractionDigits: 2,
         maximumFractionDigits: digits,
       });
+};
 
 const STATUS_COLOR: Record<string, 'default' | 'warning' | 'success' | 'error'> = {
   open: 'warning',
@@ -164,7 +167,7 @@ export default function PriceAnomalyDialog({ open, onClose, onChanged }: PriceAn
     setBusyId(task.id);
     try {
       const res = await priceAnomalyApi.resolve(task.id, {
-        achievedPrice: achievedPrice ? Number(achievedPrice) : undefined,
+        achievedPrice: achievedPrice ? achievedPrice : undefined,
         remark: remark || undefined,
       });
       const r = res.data;
