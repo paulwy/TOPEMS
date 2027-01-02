@@ -5,6 +5,7 @@ use axum::{
     Json, Router,
 };
 use chrono::Utc;
+use rust_decimal::Decimal;
 use serde::Deserialize;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
@@ -39,12 +40,12 @@ fn normalize_optional(value: Option<&String>) -> Option<String> {
 }
 
 fn validate_numbers(
-    unit_price: Option<f64>,
+    unit_price: Option<Decimal>,
     min_order_qty: Option<i32>,
     lead_time_days: Option<i32>,
     priority: Option<i32>,
 ) -> Result<(), TopemsError> {
-    if matches!(unit_price, Some(p) if !p.is_finite() || p < 0.0) {
+    if matches!(unit_price, Some(p) if p.is_sign_negative() && p != Decimal::ZERO) {
         return Err(TopemsError::ValidationFailed("单价不能为负数".to_string()));
     }
     if matches!(min_order_qty, Some(q) if q < 0) {
@@ -142,7 +143,7 @@ pub async fn list_supplier_products(
         "scm",
         r#"
         SELECT sp.id, sp.product_no, sp.supplier_id, sp.name, sp.description, sp.category,
-               sp.unit, sp.unit_price::float8, sp.currency, sp.min_order_qty, sp.lead_time_days,
+               sp.unit, sp.unit_price, sp.currency, sp.min_order_qty, sp.lead_time_days,
                sp.priority, sp.status, sp.specifications, sp.material_code,
                sp.created_at, sp.updated_at,
                s.supplier_no,
@@ -337,7 +338,7 @@ pub async fn create_supplier_product(
             $15, $16, $17, $18, $18
         )
         RETURNING id, product_no, supplier_id, name, description, category, unit,
-                  unit_price::float8, currency, min_order_qty, lead_time_days,
+                  unit_price, currency, min_order_qty, lead_time_days,
                   priority, status, specifications, material_code, created_at, updated_at,
                   NULL::text AS supplier_no,
                   (SELECT name FROM scm.suppliers WHERE id = $4 AND deleted_at IS NULL) AS supplier_name
@@ -419,7 +420,7 @@ pub async fn get_supplier_product(
         "scm",
         r#"
         SELECT sp.id, sp.product_no, sp.supplier_id, sp.name, sp.description, sp.category,
-               sp.unit, sp.unit_price::float8, sp.currency, sp.min_order_qty, sp.lead_time_days,
+               sp.unit, sp.unit_price, sp.currency, sp.min_order_qty, sp.lead_time_days,
                sp.priority, sp.status, sp.specifications, sp.material_code,
                sp.created_at, sp.updated_at,
                s.supplier_no, s.name AS supplier_name
@@ -596,7 +597,7 @@ pub async fn update_supplier_product(
             updated_at = $16
         WHERE sp.id = $1 AND sp.deleted_at IS NULL
         RETURNING sp.id, sp.product_no, sp.supplier_id, sp.name, sp.description, sp.category,
-                  sp.unit, sp.unit_price::float8, sp.currency, sp.min_order_qty, sp.lead_time_days,
+                  sp.unit, sp.unit_price, sp.currency, sp.min_order_qty, sp.lead_time_days,
                   sp.priority, sp.status, sp.specifications, sp.material_code,
                   sp.created_at, sp.updated_at,
                   (SELECT supplier_no FROM scm.suppliers WHERE id = sp.supplier_id) AS supplier_no,
@@ -698,5 +699,40 @@ pub async fn delete_supplier_product(
             tracing::error!("删除供应商物料失败: {}", e);
             ApiResponse::from(TopemsError::Internal("删除供应商物料失败".to_string()))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::str::FromStr;
+
+    fn dec(raw: &str) -> Decimal {
+        Decimal::from_str(raw).expect("测试字面量应能解析")
+    }
+
+    #[test]
+    fn unit_price_rejects_negative_but_allows_zero() {
+        let err = validate_numbers(Some(dec("-0.01")), Some(1), Some(1), Some(1));
+        assert!(err.is_err(), "负单价必须拒绝");
+        assert!(validate_numbers(Some(dec("0")), Some(1), Some(1), Some(1)).is_ok());
+        assert!(validate_numbers(Some(dec("12.34")), None, None, None).is_ok());
+        assert!(validate_numbers(None, None, None, None).is_ok());
+        // Decimal 没有 -0 与 NaN，负零按 0 放行
+        assert!(validate_numbers(Some(Decimal::ZERO), None, None, None).is_ok());
+    }
+
+    #[test]
+    fn other_numbers_reject_negative() {
+        assert!(validate_numbers(None, Some(-1), None, None).is_err());
+        assert!(validate_numbers(None, None, Some(-1), None).is_err());
+        assert!(validate_numbers(None, None, None, Some(-1)).is_err());
+    }
+
+    #[test]
+    fn status_vocabulary() {
+        assert!(validate_status("active").is_ok());
+        assert!(validate_status("archived").is_ok());
+        assert!(validate_status("deleted").is_err());
     }
 }

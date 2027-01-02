@@ -101,8 +101,11 @@ export const supplierProductSchema: EntitySchema = {
       listWidth: 110,
       // 必须写成双参数签名：schema-dsl 把单参数 renderCell 当「单元格值」回调
       renderCell: (row: Record<string, unknown>, _index: number) => {
-        const val = row.unit_price as number | null | undefined;
-        return val != null ? val.toFixed(2) : '-';
+        // 金额出网是字符串（numeric → Decimal），先转有限数值再定两位
+        const raw = row.unit_price as number | string | null | undefined;
+        if (raw == null || raw === '') return '-';
+        const val = typeof raw === 'number' ? raw : Number(raw);
+        return Number.isFinite(val) ? val.toFixed(2) : '-';
       },
     },
     {

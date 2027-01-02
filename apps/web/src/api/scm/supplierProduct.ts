@@ -12,7 +12,8 @@ export interface SupplierProduct {
   description?: string | null;
   category?: string | null;
   unit?: string | null;
-  unit_price?: number | null;
+  /** 金额：后端 numeric → Decimal，出网为字符串 */
+  unit_price?: string | null;
   currency: string;
   min_order_qty?: number | null;
   lead_time_days?: number | null;
@@ -40,7 +41,7 @@ export interface CreateSupplierProductRequest {
   description?: string;
   category?: string;
   unit?: string;
-  unit_price?: number;
+  unit_price?: string;
   currency?: string;
   min_order_qty?: number;
   lead_time_days?: number;
