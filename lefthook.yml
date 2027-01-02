@@ -1193,6 +1193,20 @@ pre-push:
         fi
         python3 scripts/audit_menu_consistency.py --verify-db --gate
 
+    # [Gate MENU-PERM-ALIGN] 菜单权限码对齐（2027-01 定稿口径）：菜单码必须是「后端有精确门的码」
+    # 或模块读码 <module>:read；后端只挂模块门时用后者。config/menu-permission-map.json 里的
+    # 过渡登记（自前缀无门的 8 个模块）只许收缩——菜单修好后必须删登记，否则「过期登记」判红。
+    # 无 DSN 时 SKIP+WARN（与 menu-db-verify 同口径）。
+    menu-perm-align:
+      tags: database frontend menu permission
+      glob: '{config/menu-permission-map.json,database/migrations/*menu*.sql,scripts/ci/check-menu-permission-alignment.py,scripts/audit_permission_consistency.py}'
+      run: |
+        if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then
+          printf '\033[33m[Gate MENU-PERM-ALIGN] SKIP\033[0m 未配置 DSN，跳过连库菜单权限码对齐校验\n'
+          exit 0
+        fi
+        python3 scripts/ci/check-menu-permission-alignment.py --gate
+
     # [Gate MIG-STATE-DB] 迁移账本 ↔ 磁盘真值（连库）：无重复版本、无 checksum 漂移。
     # 只在能连库时生效（同 menu-db-verify 口径），无 DSN 时 SKIP+WARN 不阻断团队流。
     migration-state-db:

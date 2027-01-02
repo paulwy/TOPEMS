@@ -1,0 +1,379 @@
+{
+  "_comment": "菜单权限码对齐口径（2027-01）：菜单码 = 该页主接口后端实际挂的门码；后端只有模块门时用 <module>:read。enforced = 后端有 require_permission* 精确门的码；pending = 自前缀在后端无门的过渡登记（修复后必须删除，门禁会判过期登记）。生成来源：docs/audit/2027-01/menu-permission-convergence.csv",
+  "version": 1,
+  "updated": "2027-01-02",
+  "enforced": [
+    "admin:plugin:read",
+    "admin:plugin:write",
+    "ai:admin",
+    "ai:dashboard:admin",
+    "ai:dashboard:read",
+    "bi:analytics:read",
+    "bi:comparison:read",
+    "bi:dashboard:read",
+    "bi:data_source:read",
+    "bi:dataset:read",
+    "bi:drilldown:read",
+    "bi:report:read",
+    "bi:report:write",
+    "bi:visualization:read",
+    "doc:dashboard:read",
+    "finance:approval_config:read",
+    "finance:audit:read",
+    "finance:budget:read",
+    "finance:expense:read",
+    "finance:expense_approval:read",
+    "finance:loan:read",
+    "finance:opening_balance:read",
+    "finance:payment:read",
+    "finance:receivable:read",
+    "finance:report:read",
+    "finance:risk:read",
+    "finance:settlement:read",
+    "finance:treasury:read",
+    "finance:voucher:read",
+    "iam:resource_acl:read",
+    "plugin-registry:dashboard:read",
+    "system:audit",
+    "system:permission:read"
+  ],
+  "host_map": {
+    "admin": {
+      "target": "system:read",
+      "needs_seed": false,
+      "why": "目标码已在 core_permissions"
+    },
+    "aps": {
+      "target": "mes:read",
+      "needs_seed": false,
+      "why": "目标码已在 core_permissions"
+    },
+    "asset": {
+      "target": "erp:read",
+      "needs_seed": false,
+      "why": "目标码已在 core_permissions"
+    },
+    "automation": {
+      "target": "system:automation:read",
+      "needs_seed": false,
+      "why": "目标码已在 core_permissions"
+    },
+    "bi": {
+      "target": "bi:read",
+      "needs_seed": true,
+      "why": "bi 有模块门但库里缺 bi:read，确认后与角色授权同批新增"
+    },
+    "oa": {
+      "target": "mobile:read",
+      "needs_seed": false,
+      "why": "目标码已在 core_permissions"
+    },
+    "plugin-registry": {
+      "target": "admin:plugin:read",
+      "needs_seed": false,
+      "why": "目标码已在 core_permissions"
+    },
+    "tms": {
+      "target": "tms:read",
+      "needs_seed": true,
+      "why": "tms 有模块门但库里缺 tms:read，确认后与角色授权同批新增"
+    }
+  },
+  "pending": {
+    "admin-account": {
+      "perm": "admin:account:read",
+      "target": "system:read",
+      "why": "admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read"
+    },
+    "admin-audit-log": {
+      "perm": "admin:audit:read",
+      "target": "system:read",
+      "why": "admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read"
+    },
+    "admin-config-debug": {
+      "perm": "admin:debug:read",
+      "target": "system:read",
+      "why": "admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read"
+    },
+    "admin-dashboard": {
+      "perm": "admin:dashboard:read",
+      "target": "system:read",
+      "why": "admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read"
+    },
+    "admin-database": {
+      "perm": "admin:database:read",
+      "target": "system:read",
+      "why": "admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read"
+    },
+    "admin-dictionary": {
+      "perm": "admin:dictionary:read",
+      "target": "system:read",
+      "why": "admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read"
+    },
+    "admin-migration": {
+      "perm": "admin:migration:read",
+      "target": "system:read",
+      "why": "admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read"
+    },
+    "admin-monitor": {
+      "perm": "admin:monitor:read",
+      "target": "system:read",
+      "why": "admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read"
+    },
+    "admin-monitoring-alert": {
+      "perm": "admin:monitor:read",
+      "target": "system:read",
+      "why": "admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read"
+    },
+    "admin-performance": {
+      "perm": "admin:monitor:read",
+      "target": "system:read",
+      "why": "admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read"
+    },
+    "admin-permission-audit": {
+      "perm": "admin:audit:read",
+      "target": "system:read",
+      "why": "admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read"
+    },
+    "admin-rate-limit": {
+      "perm": "admin:system:write",
+      "target": "system:read",
+      "why": "admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read"
+    },
+    "admin-system": {
+      "perm": "admin:system:read",
+      "target": "system:read",
+      "why": "admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read"
+    },
+    "admin-system-settings": {
+      "perm": "admin:system:write",
+      "target": "system:read",
+      "why": "admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read"
+    },
+    "admin-tenant": {
+      "perm": "admin:tenant:read",
+      "target": "system:read",
+      "why": "admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read"
+    },
+    "admin-tenant-billing": {
+      "perm": "admin:tenant:read",
+      "target": "system:read",
+      "why": "admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read"
+    },
+    "aps-analytics-capacity-utilization": {
+      "perm": "aps:capacity:read",
+      "target": "mes:read",
+      "why": "aps 路由并入 mes 服务，门是 mes 模块门"
+    },
+    "aps-analytics-forecast-accuracy": {
+      "perm": "aps:forecast:read",
+      "target": "mes:read",
+      "why": "aps 路由并入 mes 服务，门是 mes 模块门"
+    },
+    "aps-analytics-material-shortage": {
+      "perm": "aps:material_plan:read",
+      "target": "mes:read",
+      "why": "aps 路由并入 mes 服务，门是 mes 模块门"
+    },
+    "aps-analytics-oee-dashboard": {
+      "perm": "aps:dashboard:read",
+      "target": "mes:read",
+      "why": "aps 路由并入 mes 服务，门是 mes 模块门"
+    },
+    "aps-analytics-plan-adherence": {
+      "perm": "aps:dashboard:read",
+      "target": "mes:read",
+      "why": "aps 路由并入 mes 服务，门是 mes 模块门"
+    },
+    "aps-analytics-schedule-gantt": {
+      "perm": "aps:schedule:read",
+      "target": "mes:read",
+      "why": "aps 路由并入 mes 服务，门是 mes 模块门"
+    },
+    "aps-capacities": {
+      "perm": "aps:capacity:read",
+      "target": "mes:read",
+      "why": "aps 路由并入 mes 服务，门是 mes 模块门"
+    },
+    "aps-dashboard": {
+      "perm": "aps:dashboard:read",
+      "target": "mes:read",
+      "why": "aps 路由并入 mes 服务，门是 mes 模块门"
+    },
+    "aps-forecasts": {
+      "perm": "aps:forecast:read",
+      "target": "mes:read",
+      "why": "aps 路由并入 mes 服务，门是 mes 模块门"
+    },
+    "aps-material-plans": {
+      "perm": "aps:material_plan:read",
+      "target": "mes:read",
+      "why": "aps 路由并入 mes 服务，门是 mes 模块门"
+    },
+    "aps-production-plans": {
+      "perm": "aps:production_plan:read",
+      "target": "mes:read",
+      "why": "aps 路由并入 mes 服务，门是 mes 模块门"
+    },
+    "aps-schedules": {
+      "perm": "aps:schedule:read",
+      "target": "mes:read",
+      "why": "aps 路由并入 mes 服务，门是 mes 模块门"
+    },
+    "asset-categories": {
+      "perm": "asset:category:read",
+      "target": "erp:read",
+      "why": "asset 路由在 erp 服务，门是 erp 模块门"
+    },
+    "asset-dashboard": {
+      "perm": "asset:dashboard:read",
+      "target": "erp:read",
+      "why": "asset 路由在 erp 服务，门是 erp 模块门"
+    },
+    "asset-depreciation": {
+      "perm": "asset:depreciation:read",
+      "target": "erp:read",
+      "why": "asset 路由在 erp 服务，门是 erp 模块门"
+    },
+    "asset-list": {
+      "perm": "asset:list:read",
+      "target": "erp:read",
+      "why": "asset 路由在 erp 服务，门是 erp 模块门"
+    },
+    "asset-transfers": {
+      "perm": "asset:transfer:read",
+      "target": "erp:read",
+      "why": "asset 路由在 erp 服务，门是 erp 模块门"
+    },
+    "automation-dashboard": {
+      "perm": "automation:dashboard:read",
+      "target": "system:automation:read",
+      "why": "unified-core 自动化组挂 require_permission_rw 精确门"
+    },
+    "automation-designer": {
+      "perm": "automation:rule:write",
+      "target": "system:automation:read",
+      "why": "unified-core 自动化组挂 require_permission_rw 精确门"
+    },
+    "automation-rules": {
+      "perm": "automation:rule:read",
+      "target": "system:automation:read",
+      "why": "unified-core 自动化组挂 require_permission_rw 精确门"
+    },
+    "automation-runs": {
+      "perm": "automation:run:read",
+      "target": "system:automation:read",
+      "why": "unified-core 自动化组挂 require_permission_rw 精确门"
+    },
+    "automation-variables": {
+      "perm": "automation:variable:read",
+      "target": "system:automation:read",
+      "why": "unified-core 自动化组挂 require_permission_rw 精确门"
+    },
+    "bi-gis": {
+      "perm": "bi:gis:read",
+      "target": "bi:read",
+      "why": "bi 有模块门但库里缺 <m>:read，需新增"
+    },
+    "bi-index": {
+      "perm": "bi:index:read",
+      "target": "bi:read",
+      "why": "bi 有模块门但库里缺 <m>:read，需新增"
+    },
+    "bi-permission": {
+      "perm": "bi:dashboard:admin",
+      "target": "bi:read",
+      "why": "bi 有模块门但库里缺 <m>:read，需新增"
+    },
+    "oa-announcements": {
+      "perm": "oa:announcement:read",
+      "target": "mobile:read",
+      "why": "oa 页面走 mobile/erp 客户端，待逐页确认宿主"
+    },
+    "oa-dashboard": {
+      "perm": "oa:dashboard:read",
+      "target": "mobile:read",
+      "why": "oa 页面走 mobile/erp 客户端，待逐页确认宿主"
+    },
+    "oa-documents": {
+      "perm": "oa:document:read",
+      "target": "mobile:read",
+      "why": "oa 页面走 mobile/erp 客户端，待逐页确认宿主"
+    },
+    "oa-meetings": {
+      "perm": "oa:meeting:read",
+      "target": "mobile:read",
+      "why": "oa 页面走 mobile/erp 客户端，待逐页确认宿主"
+    },
+    "oa-vehicles": {
+      "perm": "oa:vehicle:read",
+      "target": "mobile:read",
+      "why": "oa 页面走 mobile/erp 客户端，待逐页确认宿主"
+    },
+    "plugin-registry-marketplace": {
+      "perm": "plugin-registry:marketplace:read",
+      "target": "admin:plugin:read",
+      "why": "插件端点挂 admin:plugin:* 精确门"
+    },
+    "tms-carrier-performance": {
+      "perm": "tms:analytics:read",
+      "target": "tms:read",
+      "why": "tms 有模块门但库里缺 <m>:read，需新增"
+    },
+    "tms-carriers": {
+      "perm": "tms:carrier:read",
+      "target": "tms:read",
+      "why": "tms 有模块门但库里缺 <m>:read，需新增"
+    },
+    "tms-dashboard": {
+      "perm": "tms:dashboard:read",
+      "target": "tms:read",
+      "why": "tms 有模块门但库里缺 <m>:read，需新增"
+    },
+    "tms-driver-performance": {
+      "perm": "tms:analytics:read",
+      "target": "tms:read",
+      "why": "tms 有模块门但库里缺 <m>:read，需新增"
+    },
+    "tms-drivers": {
+      "perm": "tms:driver:read",
+      "target": "tms:read",
+      "why": "tms 有模块门但库里缺 <m>:read，需新增"
+    },
+    "tms-freight-cost": {
+      "perm": "tms:analytics:read",
+      "target": "tms:read",
+      "why": "tms 有模块门但库里缺 <m>:read，需新增"
+    },
+    "tms-route-efficiency": {
+      "perm": "tms:analytics:read",
+      "target": "tms:read",
+      "why": "tms 有模块门但库里缺 <m>:read，需新增"
+    },
+    "tms-routes": {
+      "perm": "tms:route:read",
+      "target": "tms:read",
+      "why": "tms 有模块门但库里缺 <m>:read，需新增"
+    },
+    "tms-shipment-trend": {
+      "perm": "tms:analytics:read",
+      "target": "tms:read",
+      "why": "tms 有模块门但库里缺 <m>:read，需新增"
+    },
+    "tms-shipments": {
+      "perm": "tms:shipment:read",
+      "target": "tms:read",
+      "why": "tms 有模块门但库里缺 <m>:read，需新增"
+    },
+    "tms-vehicle-utilization": {
+      "perm": "tms:analytics:read",
+      "target": "tms:read",
+      "why": "tms 有模块门但库里缺 <m>:read，需新增"
+    },
+    "tms-vehicles": {
+      "perm": "tms:vehicle:read",
+      "target": "tms:read",
+      "why": "tms 有模块门但库里缺 <m>:read，需新增"
+    }
+  }
+}

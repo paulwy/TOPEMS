@@ -270,6 +270,7 @@ run "portal 前端覆盖" node scripts/audit-portal-frontend-coverage.mjs --self
 run "portal 内存态存储" python3 scripts/audit-portal-memory-store.py --selftest
 run "portal REST 消费者" python3 scripts/audit-memory-store-endpoints.py --selftest
 run "权限三向对账" python3 scripts/audit_permission_consistency.py --selftest
+run "菜单权限码对齐" python3 scripts/ci/check-menu-permission-alignment.py --selftest
 run "WMS 锁预算" python3 scripts/audit-wms-lock-budget.py --selftest
 run "WMS 提交后发布（反证）" python3 scripts/audit-wms-post-commit-publish.py --probe
 run "取基准分支（短路 / 128 / 挂住超时 / rev-parse 失联 五条反证）" bash scripts/ci/fetch-base-ref.sh --selftest
