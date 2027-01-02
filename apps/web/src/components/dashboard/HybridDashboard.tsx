@@ -14,6 +14,8 @@ import { taskApi } from '@/api/workflow/task';
 import type { Task } from '@/api/workflow/types';
 import { employeeApi } from '@/api/hrm/employee';
 import type { Employee } from '@/api/hrm/types';
+import { getUnreadCount } from '@/api/notification';
+import { oaApi } from '@/api/mobile/oa';
 
 // ── Real data types ─────────────────────────────────────────
 
@@ -24,6 +26,16 @@ interface TodoItem {
   title: string;
   time: string;
   priority: Priority;
+}
+
+interface TaskBoardResponse {
+  items?: Task[];
+  list?: Task[];
+  total?: number;
+}
+
+interface TaskBoardApiResponse {
+  data?: TaskBoardResponse;
 }
 
 interface ActivityItem {
@@ -86,11 +98,39 @@ const gradientMap: Record<string, string> = {
 
 // ── Components ──────────────────────────────────────────────
 
+interface PersonalInfoCardProps {
+  todoCount?: number;
+  messageCount?: number;
+  scheduleCount?: number;
+}
+
 /** Personal Info Card */
-const PersonalInfoCard: React.FC = () => {
+const PersonalInfoCard: React.FC<PersonalInfoCardProps> = ({
+  todoCount = 0,
+  messageCount = 0,
+  scheduleCount = 0,
+}) => {
   const { user } = useAuth();
   const name = getUserDisplayName(user) || i18n.t('shared.hybrid_dashboard.k35');
   const greeting = getGreeting();
+
+  const stats = [
+    {
+      key: 'todo',
+      count: todoCount,
+      labelKey: 'components.hybrid_dashboard.todo_count',
+    },
+    {
+      key: 'message',
+      count: messageCount,
+      labelKey: 'components.hybrid_dashboard.message_count',
+    },
+    {
+      key: 'schedule',
+      count: scheduleCount,
+      labelKey: 'components.hybrid_dashboard.schedule_count',
+    },
+  ];
 
   return (
     <Box
@@ -138,13 +178,9 @@ const PersonalInfoCard: React.FC = () => {
 
       {/* Right: mini stats */}
       <Box sx={{ display: 'flex', gap: 1 }}>
-        {[
-          i18n.t('components.hybrid_dashboard.5_11'),
-          i18n.t('components.hybrid_dashboard.3_10'),
-          i18n.t('components.hybrid_dashboard.2_9'),
-        ].map((label) => (
+        {stats.map((stat) => (
           <Box
-            key={label}
+            key={stat.key}
             sx={{
               px: 2,
               py: 1,
@@ -158,7 +194,7 @@ const PersonalInfoCard: React.FC = () => {
               variant='caption'
               color='text.secondary'
             >
-              {label}
+              {i18n.t(stat.labelKey, { count: stat.count })}
             </Typography>
           </Box>
         ))}
@@ -526,10 +562,16 @@ const FrequentContacts: React.FC<{ items: ContactItem[]; isLoading: boolean }> =
 
 // ── Main Dashboard ───────────────────────────────────────────
 
+const safeCount = (value: unknown): number => {
+  const count = Number(value);
+  return Number.isFinite(count) && count >= 0 ? Math.floor(count) : 0;
+};
+
 export const HybridDashboard: React.FC = () => {
-  const todosQuery = useQuery<Task[]>({
+  const todosQuery = useQuery<TaskBoardApiResponse | null>({
     queryKey: ['dashboard', 'hybrid', 'pending-tasks'],
-    queryFn: async () => extractRows<Task>(await taskApi.myPending({ page: 1, page_size: 10 })),
+    queryFn: async () =>
+      (await taskApi.myPending({ page: 1, page_size: 10 })) as TaskBoardApiResponse,
     staleTime: 60 * 1000,
     retry: 1,
   });
@@ -548,9 +590,28 @@ export const HybridDashboard: React.FC = () => {
     retry: 1,
   });
 
+  const messagesQuery = useQuery<number>({
+    queryKey: ['dashboard', 'hybrid', 'unread-messages'],
+    queryFn: async () => (await getUnreadCount()).data ?? 0,
+    staleTime: 60 * 1000,
+    retry: 1,
+  });
+
+  const oaStatsQuery = useQuery({
+    queryKey: ['dashboard', 'hybrid', 'oa-stats'],
+    queryFn: async () => (await oaApi.getOaStats()).data,
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+  });
+
+  const pendingTasks = useMemo(() => extractRows<Task>(todosQuery.data), [todosQuery.data]);
+  const todoCount = safeCount(todosQuery.data?.data?.total ?? pendingTasks.length);
+  const messageCount = safeCount(messagesQuery.data ?? 0);
+  const scheduleCount = safeCount(oaStatsQuery.data?.calendar_events_today ?? 0);
+
   const todoItems = useMemo<TodoItem[]>(
     () =>
-      (todosQuery.data || []).map((task) => ({
+      pendingTasks.map((task) => ({
         id: task.id,
         title:
           task.name ||
@@ -561,7 +622,7 @@ export const HybridDashboard: React.FC = () => {
         time: formatTime(task.due_time || task.create_time || task.created_at),
         priority: task.priority === 1 ? 'urgent' : task.priority === 2 ? 'warning' : 'normal',
       })),
-    [todosQuery.data]
+    [pendingTasks]
   );
 
   const activityItems = useMemo<ActivityItem[]>(() => {
@@ -604,7 +665,11 @@ export const HybridDashboard: React.FC = () => {
         spacing={2}
       >
         <Grid size={{ xs: 12, md: 6 }}>
-          <PersonalInfoCard />
+          <PersonalInfoCard
+            todoCount={todoCount}
+            messageCount={messageCount}
+            scheduleCount={scheduleCount}
+          />
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
           <CompactHero />
