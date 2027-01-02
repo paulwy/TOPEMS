@@ -21,6 +21,7 @@ use axum::{
     Json, Router,
 };
 use chrono::Utc;
+use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use topems_shared_auth::auth::Claims;
@@ -45,27 +46,25 @@ pub fn create_routes() -> Router<ApiState> {
 
 // ===================== 纯判定 =====================
 
-/// 金额取整到分。
+/// 金额取整到分。取整用远离零，与原 `(v * 100).round() / 100` 的 f64 口径一致
+/// （`Decimal::round_dp()` 默认是银行家舍入，直接换会改判 1 分边界）。
 #[must_use]
-pub fn round2(v: f64) -> f64 {
-    if !v.is_finite() {
-        return 0.0;
-    }
-    (v * 100.0).round() / 100.0
+pub fn round2(v: Decimal) -> Decimal {
+    v.round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero)
 }
 
 /// 一行「有价」的判定：单价必须有值且大于 0。
 #[must_use]
-pub fn line_priced(unit_price: Option<f64>) -> bool {
-    matches!(unit_price, Some(p) if p.is_finite() && p > 0.0)
+pub fn line_priced(unit_price: Option<Decimal>) -> bool {
+    matches!(unit_price, Some(p) if p > Decimal::ZERO)
 }
 
 /// 按明细算出表头金额（无价行按 0 计）。
 #[must_use]
-pub fn compute_total(quantity: f64, unit_price: Option<f64>) -> f64 {
+pub fn compute_total(quantity: Decimal, unit_price: Option<Decimal>) -> Decimal {
     match unit_price {
-        Some(p) if p.is_finite() && p > 0.0 && quantity.is_finite() => round2(quantity * p),
-        _ => 0.0,
+        Some(p) if p > Decimal::ZERO => round2(quantity * p),
+        _ => Decimal::ZERO,
     }
 }
 
@@ -77,7 +76,7 @@ pub fn issues_of(
     item_count: i64,
     priced_items: i64,
     has_supplier: bool,
-    total_amount: f64,
+    total_amount: Decimal,
 ) -> Vec<&'static str> {
     let mut out = Vec::new();
     if item_count <= 0 {
@@ -89,7 +88,7 @@ pub fn issues_of(
     if item_count > 0 && priced_items < item_count {
         out.push("missing_price");
     }
-    if item_count > 0 && round2(total_amount) <= 0.0 {
+    if item_count > 0 && round2(total_amount) <= Decimal::ZERO {
         out.push("zero_amount");
     }
     out
@@ -97,12 +96,12 @@ pub fn issues_of(
 
 /// 三级回退取价：供应商报价 → 任意报价 → 最近成交价。第一个有效价胜出。
 #[must_use]
-pub fn pick_price(candidates: &[Option<f64>]) -> Option<f64> {
+pub fn pick_price(candidates: &[Option<Decimal>]) -> Option<Decimal> {
     candidates
         .iter()
         .flatten()
         .copied()
-        .find(|p| p.is_finite() && *p > 0.0)
+        .find(|p| *p > Decimal::ZERO)
 }
 
 fn advice_for(issues: &[&str]) -> String {
@@ -136,7 +135,7 @@ pub struct RequisitionIntegrityItem {
     pub supplier_name: Option<String>,
     pub item_count: i64,
     pub priced_items: i64,
-    pub total_amount: f64,
+    pub total_amount: Decimal,
     pub issues: Vec<String>,
     pub advice: String,
     /// 补价 / 补供应商能修掉的（没有明细的修不了，要在明细里补）
@@ -212,7 +211,7 @@ pub async fn integrity_scan(
                         (SELECT s.name FROM scm.suppliers s
                          WHERE s.id = r.supplier_id AND s.deleted_at IS NULL)) AS supplier_name,
                r.supplier_id IS NOT NULL AS has_supplier,
-               COALESCE(r.total_amount, 0)::float8 AS total_amount,
+               COALESCE(r.total_amount, 0) AS total_amount,
                (SELECT COUNT(*) FROM scm.purchase_requisition_items i
                 WHERE i.requisition_id = r.id AND i.deleted_at IS NULL) AS item_count,
                (SELECT COUNT(*) FROM scm.purchase_requisition_items i
@@ -247,7 +246,7 @@ pub async fn integrity_scan(
         let item_count: i64 = row.try_get("item_count").unwrap_or(0);
         let priced_items: i64 = row.try_get("priced_items").unwrap_or(0);
         let has_supplier: bool = row.try_get("has_supplier").unwrap_or(false);
-        let total_amount: f64 = row.try_get("total_amount").unwrap_or(0.0);
+        let total_amount: Decimal = row.try_get("total_amount").unwrap_or(Decimal::ZERO);
         let issues = issues_of(item_count, priced_items, has_supplier, total_amount);
         if issues.is_empty() {
             continue;
@@ -287,9 +286,9 @@ pub async fn integrity_scan(
 pub struct BackfillLine {
     pub line_no: i32,
     pub item_name: String,
-    pub quantity: f64,
-    pub unit_price: Option<f64>,
-    pub total_price: Option<f64>,
+    pub quantity: Decimal,
+    pub unit_price: Option<Decimal>,
+    pub total_price: Option<Decimal>,
     /// supplier_product / any_quote / last_purchase / skipped
     pub source: String,
 }
@@ -301,8 +300,8 @@ pub struct BackfillResult {
     pub requisition_no: String,
     pub supplier_filled: bool,
     pub supplier_name: Option<String>,
-    pub amount_before: f64,
-    pub amount_after: f64,
+    pub amount_before: Decimal,
+    pub amount_after: Decimal,
     pub lines: Vec<BackfillLine>,
     pub changed: bool,
 }
@@ -313,12 +312,20 @@ async fn backfill_inner(
     conn: &mut sqlx::PgConnection,
     tenant: Uuid,
     requisition_id: Uuid,
-) -> Result<(Option<(bool, Option<String>)>, Vec<BackfillLine>, f64, f64), String> {
+) -> Result<
+    (
+        Option<(bool, Option<String>)>,
+        Vec<BackfillLine>,
+        Decimal,
+        Decimal,
+    ),
+    String,
+> {
     let head = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
         SELECT r.id, r.requisition_no, r.supplier_id, r.supplier_name,
-               COALESCE(r.total_amount, 0)::float8 AS total_amount,
+               COALESCE(r.total_amount, 0) AS total_amount,
                r.status
         FROM scm.purchase_requisitions r
         WHERE r.id = $1 AND r.tenant_id = $2::uuid AND r.deleted_at IS NULL
@@ -332,7 +339,7 @@ async fn backfill_inner(
     .map_err(|e| format!("读取采购申请失败: {e}"))?
     .ok_or_else(|| "采购申请不存在".to_string())?;
 
-    let amount_before: f64 = head.try_get("total_amount").unwrap_or(0.0);
+    let amount_before: Decimal = head.try_get("total_amount").unwrap_or(Decimal::ZERO);
     let mut supplier_id: Option<Uuid> = head.try_get("supplier_id").ok().flatten();
     let mut supplier_name: Option<String> = head.try_get("supplier_name").ok().flatten();
     let mut supplier_filled = false;
@@ -340,8 +347,8 @@ async fn backfill_inner(
     let lines = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT id, line_no, product_code, item_name, quantity::float8 AS quantity,
-               unit_price::float8 AS unit_price, total_price::float8 AS total_price
+        SELECT id, line_no, product_code, item_name, quantity,
+               unit_price, total_price
         FROM scm.purchase_requisition_items
         WHERE requisition_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL
         ORDER BY line_no
@@ -438,8 +445,8 @@ async fn backfill_inner(
         let line_no: i32 = row.try_get("line_no").unwrap_or(0);
         let code: Option<String> = row.try_get("product_code").ok().flatten();
         let item_name: String = row.try_get("item_name").unwrap_or_default();
-        let quantity: f64 = row.try_get("quantity").unwrap_or(0.0);
-        let current_price: Option<f64> = row.try_get("unit_price").ok().flatten();
+        let quantity: Decimal = row.try_get("quantity").unwrap_or(Decimal::ZERO);
+        let current_price: Option<Decimal> = row.try_get("unit_price").ok().flatten();
 
         if line_priced(current_price) {
             out_lines.push(BackfillLine {
@@ -454,13 +461,13 @@ async fn backfill_inner(
         }
 
         // 一级：该供应商对这条物料的报价
-        let mut price: Option<f64> = None;
+        let mut price: Option<Decimal> = None;
         let mut source = "skipped";
         if let Some(sid) = supplier_id {
-            price = match sqlx::query_scalar::<_, f64>(only_own_schema_query!(
+            price = match sqlx::query_scalar::<_, Decimal>(only_own_schema_query!(
                 "scm",
                 r#"
-                SELECT unit_price::float8 FROM scm.supplier_products
+                SELECT unit_price FROM scm.supplier_products
                 WHERE tenant_id = $1::uuid AND deleted_at IS NULL AND supplier_id = $2
                   AND COALESCE(unit_price, 0) > 0
                   AND (($3::text IS NOT NULL AND material_code = $3)
@@ -488,10 +495,10 @@ async fn backfill_inner(
         }
         // 二级：任意供应商对这条物料的报价（配额高的优先）
         if !line_priced(price) {
-            price = match sqlx::query_scalar::<_, f64>(only_own_schema_query!(
+            price = match sqlx::query_scalar::<_, Decimal>(only_own_schema_query!(
                 "scm",
                 r#"
-                SELECT unit_price::float8 FROM scm.supplier_products
+                SELECT unit_price FROM scm.supplier_products
                 WHERE tenant_id = $1::uuid AND deleted_at IS NULL
                   AND COALESCE(unit_price, 0) > 0
                   AND (($2::text IS NOT NULL AND material_code = $2)
@@ -518,10 +525,10 @@ async fn backfill_inner(
         }
         // 三级：同名物料最近一次采购成交价（读失败不能当成「没有历史价」静默跳过）
         if !line_priced(price) {
-            price = match sqlx::query_scalar::<_, f64>(only_own_schema_query!(
+            price = match sqlx::query_scalar::<_, Decimal>(only_own_schema_query!(
                 "scm",
                 r#"
-                SELECT unit_price::float8 FROM scm.purchase_order_items
+                SELECT unit_price FROM scm.purchase_order_items
                 WHERE tenant_id = $1::uuid AND deleted_at IS NULL
                   AND COALESCE(unit_price, 0) > 0 AND item_name = $2
                 ORDER BY created_at DESC
@@ -550,7 +557,7 @@ async fn backfill_inner(
                 item_name,
                 quantity,
                 unit_price: None,
-                total_price: Some(0.0),
+                total_price: Some(Decimal::ZERO),
                 source: source.to_string(),
             });
             continue;
@@ -587,10 +594,10 @@ async fn backfill_inner(
     }
 
     // 表头金额按明细重算
-    let amount_after: f64 = sqlx::query_scalar::<_, f64>(only_own_schema_query!(
+    let amount_after: Decimal = sqlx::query_scalar::<_, Decimal>(only_own_schema_query!(
         "scm",
         r#"
-        SELECT COALESCE(SUM(COALESCE(total_price, 0)), 0)::float8
+        SELECT COALESCE(SUM(COALESCE(total_price, 0)), 0)
         FROM scm.purchase_requisition_items
         WHERE requisition_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL
         "#
@@ -686,7 +693,7 @@ pub async fn backfill_one(
 
     let (supplier_info, lines, before, after) = result;
     let (supplier_filled, supplier_name) = supplier_info.unwrap_or((false, None));
-    let changed = (before - after).abs() > 0.005 || supplier_filled;
+    let changed = (before - after).abs() > Decimal::new(5, 3) || supplier_filled;
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
@@ -721,8 +728,8 @@ pub struct BackfillBatchRequest {
 pub struct BackfillBatchResult {
     pub attempted: i64,
     pub changed: i64,
-    pub amount_before: f64,
-    pub amount_after: f64,
+    pub amount_before: Decimal,
+    pub amount_after: Decimal,
     pub results: Vec<BackfillResult>,
     pub failures: Vec<String>,
 }
@@ -807,7 +814,7 @@ pub async fn backfill_batch(
         match backfill_inner(&mut **txn, tenant, requisition_id).await {
             Ok((supplier_info, lines, before, after)) => {
                 let (supplier_filled, supplier_name) = supplier_info.unwrap_or((false, None));
-                let changed = (before - after).abs() > 0.005 || supplier_filled;
+                let changed = (before - after).abs() > Decimal::new(5, 3) || supplier_filled;
                 if changed {
                     out.changed += 1;
                 }
@@ -844,9 +851,13 @@ pub async fn backfill_batch(
 mod tests {
     use super::*;
 
+    fn dec(s: &str) -> Decimal {
+        s.parse::<Decimal>().expect("数值字面量应可解析")
+    }
+
     #[test]
     fn issues_flag_empty_requisition() {
-        let issues = issues_of(0, 0, false, 0.0);
+        let issues = issues_of(0, 0, false, Decimal::ZERO);
         assert!(issues.contains(&"no_items"));
         assert!(issues.contains(&"no_supplier"));
         // 没有明细时不再重复报"没价 / 零金额"
@@ -856,35 +867,42 @@ mod tests {
 
     #[test]
     fn issues_flag_unpriced_lines() {
-        let issues = issues_of(1, 0, true, 0.0);
+        let issues = issues_of(1, 0, true, Decimal::ZERO);
         assert_eq!(issues, vec!["missing_price", "zero_amount"]);
     }
 
     #[test]
     fn issues_empty_when_healthy() {
-        assert!(issues_of(2, 2, true, 3587.5).is_empty());
+        assert!(issues_of(2, 2, true, dec("3587.5")).is_empty());
     }
 
     #[test]
     fn pick_price_skips_null_and_zero() {
-        let none = pick_price(&[None, Some(0.0), None]);
+        let none = pick_price(&[None, Some(Decimal::ZERO), None]);
         assert!(none.is_none());
-        let picked = pick_price(&[None, Some(0.0), Some(9.6), Some(12.8)]);
-        assert_eq!(picked, Some(9.6));
+        let picked = pick_price(&[
+            None,
+            Some(Decimal::ZERO),
+            Some(dec("9.6")),
+            Some(dec("12.8")),
+        ]);
+        assert_eq!(picked, Some(dec("9.6")));
     }
 
     #[test]
     fn compute_total_rounds_to_cents() {
-        assert_eq!(compute_total(287.0, Some(12.5)), 3587.5);
-        assert_eq!(compute_total(3.0, Some(3.333)), 10.0);
-        assert_eq!(compute_total(3.0, None), 0.0);
-        assert_eq!(compute_total(3.0, Some(0.0)), 0.0);
+        assert_eq!(compute_total(dec("287"), Some(dec("12.5"))), dec("3587.5"));
+        assert_eq!(compute_total(dec("3"), Some(dec("3.333"))), dec("10"));
+        assert_eq!(compute_total(dec("3"), None), Decimal::ZERO);
+        assert_eq!(compute_total(dec("3"), Some(Decimal::ZERO)), Decimal::ZERO);
     }
 
     #[test]
-    fn round2_handles_non_finite() {
-        assert_eq!(round2(f64::NAN), 0.0);
-        assert_eq!(round2(1.005), 1.0);
-        assert_eq!(round2(2.68), 2.68);
+    fn round2_rounds_half_away_from_zero() {
+        // 1.005 在二进制浮点里是 1.00499…，旧实现因此给出 1.0；Decimal 走十进制，
+        // 半分位远离零取整，得到 1.01 —— 这正是本次改造要修的那类误差。
+        assert_eq!(round2(dec("1.005")), dec("1.01"));
+        assert_eq!(round2(dec("2.68")), dec("2.68"));
+        assert_eq!(round2(dec("-1.005")), dec("-1.01"));
     }
 }

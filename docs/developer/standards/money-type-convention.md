@@ -104,5 +104,5 @@ double precision → f64                       → f64（仅限比率/分数/阈
 | Rust 模型 | 复核确认 34 处运行期解码路径类型滞后于迁移（finance 24，其余 erp / rd / pdm / scm） | 按文件分批迁移中 |
 | 既有先例 | `svc/pm` 的 `Budget` / `BudgetItem` 实体 + Request 全链 `Decimal`；finance 事件入站金额已全链 `Decimal` | 作为新代码参照 |
 | 比率列已收口 | `mes.capacities.utilization_rate`（`numeric(5,2)`）→ `Decimal`，`calc_utilization` 在 `Decimal` 域算、`round_dp(2)` 对齐列精度，`analytics` 热力图与均值同口径 | 2026-12-30 落地 |
-| 静态审计门禁 | `scripts/money-type-audit.py` + `scripts/money-type-baseline.json`：基线 193 条 key（M1 65 / M2 110 / M4 12 / M5 6，M3 已归零），另记 309 次原始出现（M1 65 / M2 218 / M4 20 / M5 6）作次数上限；只降不升 | 2026-12-31 落地，2027-01-02 收 scm 订单体检一处 |
+| 静态审计门禁 | `scripts/money-type-audit.py` + `scripts/money-type-baseline.json`：基线 190 条 key（M1 65 / M2 107 / M4 12 / M5 6，M3 已归零），另记 302 次原始出现（M1 65 / M2 211 / M4 20 / M5 6）作次数上限；只降不升 | 2026-12-31 落地，2027-01-02 收 scm 订单体检、请购体检两处 |
 | 序列化契约 | `Decimal` 默认序列化为 JSON 字符串（未开 `serde-float`）；utoipa `decimal` ⇒ schema `String`；前端金额类型写 `number \| string` | 后端无需改动；前端需配套 `parseMoney()` 解析 |
