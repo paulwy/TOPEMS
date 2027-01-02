@@ -1,0 +1,60 @@
+name: Rerun Infra Failures
+
+# [2027-01-02] 基础设施类红（pnpm store 丢包、runner 掉线、宿主超时/磁盘满/网络抖动）
+# 不重跑就只能等人工点一次；代码类红则绝不能自动重跑——那会把真问题洗成「抖动」。
+# 判定口径（哪些算 infra、每 run 最多重跑几次）全在 scripts/ci/rerun-infra-failures.py：
+#   * 只看最近 6h 内 completed 且 failure/timed_out 的 run；
+#   * run.attempt >= 3（= 已重跑 2 次）交人工；
+#   * 只用失败 job 的日志特征判 infra，且该 run 的**每个**失败 job 都要命中
+#     （rerun-failed-jobs 重跑的是整条 run 的所有失败 job，混红即交人工）；
+#     读不到日志按「未知」不重跑；
+#   * 巡检类 workflow 自身（含本 workflow）不进，避免自我触发死循环；
+#   * 脚本默认 dry-run，只有 --apply 才调 rerun-failed-jobs。
+on:
+  # 与 Sweep Stale Runs 同口径：schedule 在本仓曾出现「投递不落地」（见该 workflow 的 K40 注释），
+  # 所以 schedule 只当兜底，主力入口是 workflow_run —— 一条 CI 收敛就带起一轮判定。
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_run:
+    workflows: ["CI", "CI Heavy"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '只打印计划，不真重跑'
+        type: boolean
+        default: false
+
+permissions:
+  actions: write
+  contents: read
+
+# 不开 workflow 级 concurrency：本 job 跑在 GitHub 托管 runner、单轮秒级到分钟级，
+# 脚本幂等（同一 run 重复提交 rerun 只会拿到 403/409，已容错），宁可重叠也不要排队
+# 把自己挡在队头（见 sweep-stale-runs.yml 的 K37 注释，同一条教训）。
+
+jobs:
+  rerun:
+    name: Rerun · infra 红自动重跑
+    # 托管 runner：不能排在它要救的那条队列里（K36），脚本只调 REST，不需要内网/工具链。
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # 固定取 main 的脚本本体：本 job 持有 actions: write，绝不按触发 sha 检出，
+          # 否则等于让任意分支提交的脚本拿重跑权限跑（fork 尤其危险）。
+          ref: main
+          fetch-depth: 1
+          sparse-checkout: scripts/ci/rerun-infra-failures.py
+          sparse-checkout-cone-mode: false
+
+      - name: Rerun infra-only failures
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            python3 scripts/ci/rerun-infra-failures.py -v
+          else
+            python3 scripts/ci/rerun-infra-failures.py --apply -v
+          fi
