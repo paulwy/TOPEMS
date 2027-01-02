@@ -22,6 +22,7 @@ bash（实测 macOS 自带 3.2）会把中文字符的 UTF-8 字节并入未加�
 ----
   python3 scripts/ci/check-bash-var-cjk-punct.py                # 全量：scripts/ 下 shell 脚本
   python3 scripts/ci/check-bash-var-cjk-punct.py --changed-only # 仅暂存区变更
+  python3 scripts/ci/check-bash-var-cjk-punct.py --selftest     # 自证（8 条样本，判红/放行双向）
 
 退出码：0 无命中；1 有命中；2 参数或 git 环境错误。
 """
@@ -65,14 +66,9 @@ def shell_files(paths):
     return result
 
 
-def scan(path):
+def scan_lines(lines):
+    """纯文本扫描（自证复用同一套规则，避免两处实现漂移）。"""
     hits = []
-    try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            lines = fh.read().splitlines()
-    except OSError as exc:
-        print(f"✗ 无法读取 {path}：{exc}", file=sys.stderr)
-        return hits
     for lineno, line in enumerate(lines, 1):
         if line.lstrip().startswith("#"):
             continue
@@ -81,10 +77,46 @@ def scan(path):
             backslashes = len(prefix) - len(prefix.rstrip("\\"))
             if backslashes % 2 == 1:
                 continue
-            hits.append(
-                (path, lineno, match.group(1), match.group(2), line.strip())
-            )
+            hits.append((lineno, match.group(1), match.group(2), line.strip()))
     return hits
+
+
+def scan(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            lines = fh.read().splitlines()
+    except OSError as exc:
+        print(f"✗ 无法读取 {path}：{exc}", file=sys.stderr)
+        return []
+    return [(path, n, var, p, line) for n, var, p, line in scan_lines(lines)]
+
+
+# 自证样本：(标签, 行, 期望命中数)。判据是「双向」——该红的必须红，该放行的必须放行。
+SELFTEST_CASES = [
+    ("红/变量后紧跟全角括号", 'echo "错误：$SNAPSHOT_DIR（只提示）"', 1),
+    ("红/变量后紧跟顿号", 'echo "失败：$fails、"', 1),
+    ("红/两名并列", 'echo "$a（x）$b；"', 2),
+    ("绿/花括号界定", 'echo "${SNAPSHOT_DIR}（只提示）"', 0),
+    ("绿/整行注释", '# echo "$VAR（注释）"', 0),
+    ("绿/反斜杠转义", 'echo "\\$VAR（转义）"', 0),
+    ("绿/位置参数", 'echo "$1（位置参数）"', 0),
+    ("绿/普通 ASCII 跟随", 'echo "$VAR ok"', 0),
+]
+
+
+def selftest():
+    bad = 0
+    for label, line, expect in SELFTEST_CASES:
+        got = len(scan_lines([line]))
+        ok = got == expect
+        print(f"  {'PASS' if ok else 'FAIL'}  {label:<22} 期望命中 {expect} 实得 {got}")
+        if not ok:
+            bad += 1
+    if bad:
+        print(f"selftest: FAIL（{bad}/{len(SELFTEST_CASES)} 项不符）")
+        return 1
+    print(f"selftest: {len(SELFTEST_CASES)}/{len(SELFTEST_CASES)} 全过（判红/放行双向）")
+    return 0
 
 
 def main(argv):
@@ -94,6 +126,8 @@ def main(argv):
         if arg in ("-h", "--help"):
             print(__doc__.strip())
             return 0
+        if arg == "--selftest":
+            return selftest()
         if arg == "--changed-only":
             mode = "changed"
         elif arg != "--full":

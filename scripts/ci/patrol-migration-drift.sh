@@ -107,7 +107,7 @@ if mkdir -p "$SNAPSHOT_DIR" 2>/dev/null; then
   rm -f "$SNAPSHOT_RAW" 2>/dev/null || true
 else
   SNAPSHOT_STATE="dir-failed"
-  SNAP_WARN="SNAPSHOT-WARN 快照目录不可写：$SNAPSHOT_DIR（只提示）"
+  SNAP_WARN="SNAPSHOT-WARN 快照目录不可写：${SNAPSHOT_DIR}（只提示）"
 fi
 
 # ---------- 1. 本地迁移版本顺序 ----------
