@@ -145,6 +145,7 @@ run "被复用路由 crate 的 /api 前缀（硬编码命中/相对写法放行/
 run "租户上下文 R2（受守卫 Db 池豁免/裸池判红/fail-closed/CRLF）" node scripts/ci/check-tenant-context.cjs --selftest
 run "请求事务内写入后返回非 2xx（日志文案不算写/真写入无 rollback 判红）" python3 scripts/ci/check-txn-write-non2xx.py --selftest
 run "通知/IM/邮件 STUB 与真路由碰撞（归一化路径/同名不同方法放行）" node scripts/ci/check-notification-stub-collision.mjs --selftest
+run "软删谓词 AND/OR 优先级（OR 在前/在后都判红，include_deleted 开关放行）" node scripts/ci/check-soft-delete-precedence.cjs --selftest
 run "infra 红自动重跑（代码类红/超次数/超窗口/巡检自身一律不重跑）" python3 scripts/ci/rerun-infra-failures.py --selftest
 run "runner 标签契约（拼错/孤儿/单点/同集合）" python3 scripts/ci/check-runner-labels.py --selftest
 run "systemd 基线清单（sha 不符/源缺失/unit 未登记）" python3 scripts/ci/check-systemd-manifest.py --selftest

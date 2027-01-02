@@ -1,5 +1,5 @@
 {
-  "$comment": "只在 lefthook 跑、CI 侧不跑的门禁脚本清单（只减不增）。新增门禁默认要求两边都挂；要例外必须先在这里登记并写理由。已接入 CI 的条目会被判据提示移除。2027-01-02 第 57 轮普查 44 条，第 58 轮接入 6 条后剩 38 条。",
+  "$comment": "只在 lefthook 跑、CI 侧不跑的门禁脚本清单（只减不增）。新增门禁默认要求两边都挂；要例外必须先在这里登记并写理由。已接入 CI 的条目会被判据提示移除。2027-01-02 第 57 轮普查 44 条，第 58 轮接入 6 条、第 59 轮接入 1 条，剩 37 条。",
   "entries": {
     "scripts/ci/check-api.cjs": "历史门禁：只在本地钩子跑，2027-01-02 普查登记，待分批接入 CI",
     "scripts/ci/check-bare-user-table.py": "历史门禁：只在本地钩子跑，2027-01-02 普查登记，待分批接入 CI",
@@ -29,7 +29,6 @@
     "scripts/ci/check-rls-permissions.cjs": "依赖 DB 实例做 RLS 实测",
     "scripts/ci/check-sensitive-info.sh": "按暂存文件筛，CI 侧由 secret-scan.yml 承担",
     "scripts/ci/check-shell-pipefail-grepq.py": "历史门禁：只在本地钩子跑，2027-01-02 普查登记，待分批接入 CI",
-    "scripts/ci/check-soft-delete-precedence.cjs": "历史门禁：只在本地钩子跑，2027-01-02 普查登记，待分批接入 CI",
     "scripts/ci/check-status-enum-contract.mjs": "历史门禁：只在本地钩子跑，2027-01-02 普查登记，待分批接入 CI",
     "scripts/ci/diff-base.sh": "历史门禁：只在本地钩子跑，2027-01-02 普查登记，待分批接入 CI",
     "scripts/ci/frontend-lint.sh": "历史门禁：只在本地钩子跑，2027-01-02 普查登记，待分批接入 CI",

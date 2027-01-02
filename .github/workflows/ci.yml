@@ -987,6 +987,14 @@ jobs:
         continue-on-error: true
         run: node scripts/ci/check-notification-stub-collision.mjs
 
+      # [2027-01-02] 该门禁此前只在钩子以 `--changed-only` 跑，所以「hrm/attendance.rs 的
+      # get_attendance_stats 取行缺 deleted_at、COUNT 却有」这处真缺陷存在了很久没暴露。
+      # 修掉后全量 PASS，接入 CI 防回流（全量扫，不看变更集）。
+      - name: "Gate — 软删谓词 AND/OR 优先级（同列表取行与 COUNT 口径必须一致）"
+        id: soft_delete_precedence
+        continue-on-error: true
+        run: node scripts/ci/check-soft-delete-precedence.cjs
+
       - name: 汇总判定（任一子门禁红即本 job 红）
         if: always()
         run: |
@@ -1027,6 +1035,7 @@ jobs:
           add "tenant-context"      "${{ steps.tenant_context.outcome }}"
           add "txn-write-non2xx"    "${{ steps.txn_write_non_2xx.outcome }}"
           add "stub-collision"      "${{ steps.notification_stub_collision.outcome }}"
+          add "soft-delete-order"   "${{ steps.soft_delete_precedence.outcome }}"
           add "gate-ci-coverage"    "${{ steps.gate_ci_coverage.outcome }}"
           # ── R5：changed-only 子门禁「该跑却 skipped」必须判红 ─────────────────
           # 11 个子门禁按 needs.changes.outputs 决定跑不跑；上面的 add() 只把
