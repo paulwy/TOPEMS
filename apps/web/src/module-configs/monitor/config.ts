@@ -48,7 +48,7 @@ export const monitorModuleConfig: RouteModuleConfig = {
       titleKey: 'monitor.nav.monitor-dashboard',
       template: 'dashboard',
       group: 'overview',
-      requiredPermissions: ['monitor:dashboard:read'],
+      requiredPermissions: ['monitor:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -65,7 +65,7 @@ export const monitorModuleConfig: RouteModuleConfig = {
       titleKey: 'monitor.nav.monitor-alerts',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['monitor:alert:read', 'monitor:dashboard:read'],
+      requiredPermissions: ['monitor:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -82,7 +82,7 @@ export const monitorModuleConfig: RouteModuleConfig = {
       titleKey: 'monitor.nav.monitor-alert-history',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['monitor:alert:read', 'monitor:dashboard:read'],
+      requiredPermissions: ['monitor:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -99,7 +99,7 @@ export const monitorModuleConfig: RouteModuleConfig = {
       titleKey: 'monitor.nav.monitor-rules',
       template: 'list',
       group: 'setting',
-      requiredPermissions: ['monitor:rule:read', 'monitor:dashboard:read'],
+      requiredPermissions: ['monitor:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -114,7 +114,7 @@ export const monitorModuleConfig: RouteModuleConfig = {
       titleKey: 'monitor.nav.monitor-thresholds',
       template: 'list',
       group: 'setting',
-      requiredPermissions: ['monitor:threshold:read'],
+      requiredPermissions: ['monitor:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -131,7 +131,7 @@ export const monitorModuleConfig: RouteModuleConfig = {
       titleKey: 'monitor.nav.monitor-metrics',
       template: 'stats',
       group: 'analytics',
-      requiredPermissions: ['monitor:metric:read', 'monitor:dashboard:read'],
+      requiredPermissions: ['monitor:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -148,7 +148,7 @@ export const monitorModuleConfig: RouteModuleConfig = {
       titleKey: 'monitor.nav.monitor-logs',
       template: 'list',
       group: 'analytics',
-      requiredPermissions: ['monitor:log:read', 'monitor:dashboard:read'],
+      requiredPermissions: ['monitor:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -182,7 +182,7 @@ export const monitorModuleConfig: RouteModuleConfig = {
       titleKey: 'monitor.nav.monitor-suppression',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['monitor:alert:read'],
+      requiredPermissions: ['monitor:read'],
       action: 'write',
     } satisfies RouteConfigV2,
   ],

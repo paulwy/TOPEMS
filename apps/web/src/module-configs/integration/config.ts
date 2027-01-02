@@ -34,7 +34,7 @@ const integrationDashboardRoute: RouteConfigV2 = {
   titleKey: 'integration.nav.integration-dashboard',
   template: 'dashboard',
   group: 'overview',
-  requiredPermissions: ['integration:dashboard:read'],
+  requiredPermissions: ['integration:read'],
   action: 'read',
 };
 
@@ -52,7 +52,7 @@ const integrationConnectionsRoute: RouteConfigV2 = {
   titleKey: 'integration.nav.integration-connections',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['integration:connection:read', 'integration:dashboard:read'],
+  requiredPermissions: ['integration:read'],
   action: 'read',
 };
 
@@ -70,7 +70,7 @@ const integrationMappingsRoute: RouteConfigV2 = {
   titleKey: 'integration.nav.integration-mappings',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['integration:mapping:read', 'integration:dashboard:read'],
+  requiredPermissions: ['integration:read'],
   action: 'read',
 };
 
@@ -88,7 +88,7 @@ const integrationEventsRoute: RouteConfigV2 = {
   titleKey: 'integration.nav.integration-events',
   template: 'list',
   group: 'analytics',
-  requiredPermissions: ['integration:event:read', 'integration:dashboard:read'],
+  requiredPermissions: ['integration:read'],
   action: 'read',
 };
 
@@ -106,7 +106,7 @@ const integrationErpOverviewRoute: RouteConfigV2 = {
   titleKey: 'integration.nav.integration-erp',
   template: 'detail',
   group: 'process',
-  requiredPermissions: ['integration:erp:read', 'integration:dashboard:read'],
+  requiredPermissions: ['integration:read'],
   action: 'read',
 };
 
@@ -124,7 +124,7 @@ const integrationLimsQmsRoute: RouteConfigV2 = {
   titleKey: 'integration.nav.integration-lims-qms',
   template: 'detail',
   group: 'process',
-  requiredPermissions: ['integration:lims:read', 'integration:dashboard:read'],
+  requiredPermissions: ['integration:read'],
   action: 'read',
 };
 
@@ -142,7 +142,7 @@ const integrationMesErpRoute: RouteConfigV2 = {
   titleKey: 'integration.nav.integration-mes-erp',
   template: 'detail',
   group: 'process',
-  requiredPermissions: ['integration:mes:read', 'integration:dashboard:read'],
+  requiredPermissions: ['integration:read'],
   action: 'read',
 };
 
@@ -160,7 +160,7 @@ const integrationWmsScmRoute: RouteConfigV2 = {
   titleKey: 'integration.nav.integration-wms-scm',
   template: 'detail',
   group: 'process',
-  requiredPermissions: ['integration:wms:read', 'integration:dashboard:read'],
+  requiredPermissions: ['integration:read'],
   action: 'read',
 };
 

@@ -36,7 +36,7 @@ const dataAssetCatalogRoute: RouteConfigV2 = {
   titleKey: 'master.dataAssetCatalog',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:data-asset:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 
@@ -52,7 +52,7 @@ const schemaRegistryRoute: RouteConfigV2 = {
   titleKey: 'master.schemaRegistry',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:schema:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 
@@ -68,7 +68,7 @@ const lineageAnalyticsRoute: RouteConfigV2 = {
   titleKey: 'master.lineageAnalytics',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:lineage:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 
@@ -81,7 +81,7 @@ const aiGovernanceRoute: RouteConfigV2 = {
   titleKey: 'master.aiGovernance',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:ai_governance:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 
@@ -97,7 +97,7 @@ const commercialRoute: RouteConfigV2 = {
   titleKey: 'master.commercial.title',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:commercial:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 const publicMasterDataRoute: RouteConfigV2 = {
@@ -112,7 +112,7 @@ const publicMasterDataRoute: RouteConfigV2 = {
   titleKey: 'master.publicMasterData',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:data-asset:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 const disasterRecoveryRoute: RouteConfigV2 = {
@@ -127,7 +127,7 @@ const disasterRecoveryRoute: RouteConfigV2 = {
   titleKey: 'master.disasterRecovery.title',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:disaster:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 const semanticSearchRoute: RouteConfigV2 = {
@@ -142,7 +142,7 @@ const semanticSearchRoute: RouteConfigV2 = {
   titleKey: 'master.semanticSearch.title',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:semantic:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 const knowledgeGraphRoute: RouteConfigV2 = {
@@ -157,7 +157,7 @@ const knowledgeGraphRoute: RouteConfigV2 = {
   titleKey: 'master.knowledgeGraph.title',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:knowledge:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 const qualityRoute: RouteConfigV2 = {
@@ -172,7 +172,7 @@ const qualityRoute: RouteConfigV2 = {
   titleKey: 'master.quality.title',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:quality:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 const closedLoopRoute: RouteConfigV2 = {
@@ -203,7 +203,7 @@ const governanceRoute: RouteConfigV2 = {
   titleKey: 'master.governance.title',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:governance:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 const versioningRoute: RouteConfigV2 = {
@@ -218,7 +218,7 @@ const versioningRoute: RouteConfigV2 = {
   titleKey: 'master.versioning.title',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:versioning:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 

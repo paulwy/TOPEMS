@@ -53,7 +53,7 @@ const aiChatRoute: RouteConfigV2 = {
   titleKey: 'ai.nav.ai-chat',
   template: 'form',
   group: 'process',
-  requiredPermissions: ['ai:chat:read', 'ai:dashboard:read'],
+  requiredPermissions: ['ai:read', 'ai:dashboard:read'],
   action: 'read',
 };
 
@@ -71,7 +71,7 @@ const aiCodeAssistantRoute: RouteConfigV2 = {
   titleKey: 'ai.nav.ai-code',
   template: 'form',
   group: 'process',
-  requiredPermissions: ['ai:code:read', 'ai:dashboard:read'],
+  requiredPermissions: ['ai:read', 'ai:dashboard:read'],
   action: 'read',
 };
 
@@ -89,7 +89,7 @@ const aiDocumentAnalysisRoute: RouteConfigV2 = {
   titleKey: 'ai.nav.ai-document',
   template: 'form',
   group: 'business',
-  requiredPermissions: ['ai:document:read', 'ai:dashboard:read'],
+  requiredPermissions: ['ai:read', 'ai:dashboard:read'],
   action: 'read',
 };
 
@@ -107,7 +107,7 @@ const aiKnowledgeBaseRoute: RouteConfigV2 = {
   titleKey: 'ai.nav.ai-knowledge',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['ai:knowledge:read', 'ai:dashboard:read'],
+  requiredPermissions: ['ai:read', 'ai:dashboard:read'],
   action: 'read',
 };
 
@@ -125,7 +125,7 @@ const aiPromptLibraryRoute: RouteConfigV2 = {
   titleKey: 'ai.nav.ai-prompts',
   template: 'list',
   group: 'setting',
-  requiredPermissions: ['ai:prompt:read', 'ai:dashboard:read'],
+  requiredPermissions: ['ai:read', 'ai:dashboard:read'],
   action: 'read',
 };
 
@@ -179,7 +179,7 @@ const difyChatRoute: RouteConfigV2 = {
   titleKey: 'ai.nav.ai-dify-chat',
   template: 'form',
   group: 'process',
-  requiredPermissions: ['ai:chat:read', 'ai:dashboard:read'],
+  requiredPermissions: ['ai:read', 'ai:dashboard:read'],
   action: 'read',
 };
 
@@ -212,7 +212,7 @@ const dshRagRoute: RouteConfigV2 = {
   titleKey: 'ai.nav.ai-dshRag',
   template: 'dashboard',
   group: 'business',
-  requiredPermissions: ['ai:knowledge:read'],
+  requiredPermissions: ['ai:read'],
   action: 'read',
 };
 
@@ -230,7 +230,7 @@ const dshKnowledgeRoute: RouteConfigV2 = {
   titleKey: 'ai.nav.ai-dshKnowledge',
   template: 'dashboard',
   group: 'business',
-  requiredPermissions: ['ai:knowledge:read'],
+  requiredPermissions: ['ai:read'],
   action: 'read',
 };
 
@@ -248,7 +248,7 @@ const governanceDashboardRoute: RouteConfigV2 = {
   titleKey: 'ai.nav.ai-governanceDashboard',
   template: 'dashboard',
   group: 'overview',
-  requiredPermissions: ['ai:dashboard:read', 'ai:governance:read'],
+  requiredPermissions: ['ai:dashboard:read', 'ai:read'],
   action: 'read',
 };
 

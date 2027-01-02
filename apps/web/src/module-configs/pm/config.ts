@@ -40,7 +40,7 @@ const pmDashboardRoute: RouteConfigV2 = {
   titleKey: 'pm.nav.pm-dashboard',
   template: 'dashboard',
   group: 'overview',
-  requiredPermissions: ['pm:dashboard:read'],
+  requiredPermissions: ['pm:read'],
   action: 'read',
 };
 
@@ -55,7 +55,7 @@ const pmProjectListRoute: RouteConfigV2 = {
   titleKey: 'pm.nav.pm-projects',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['pm:project:read', 'pm:dashboard:read'],
+  requiredPermissions: ['pm:read'],
   action: 'read',
 };
 
@@ -73,7 +73,7 @@ const pmProjectDetailRoute: RouteConfigV2 = {
   titleKey: 'pm.nav.pm-project-detail',
   template: 'detail',
   group: 'business',
-  requiredPermissions: ['pm:project:read', 'pm:dashboard:read'],
+  requiredPermissions: ['pm:read'],
   action: 'read',
 };
 
@@ -91,7 +91,7 @@ const taskKanbanRoute: RouteConfigV2 = {
   titleKey: 'pm.nav.pm-task-kanban',
   template: 'kanban',
   group: 'business',
-  requiredPermissions: ['pm:task:read', 'pm:dashboard:read'],
+  requiredPermissions: ['pm:read'],
   action: 'read',
 };
 
@@ -106,7 +106,7 @@ const pmContractListRoute: RouteConfigV2 = {
   titleKey: 'pm.nav.pm-contracts',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['pm:contract:read', 'pm:dashboard:read'],
+  requiredPermissions: ['pm:read'],
   action: 'read',
 };
 
@@ -124,7 +124,7 @@ const pmContractDetailRoute: RouteConfigV2 = {
   titleKey: 'pm.nav.pm-contract-detail',
   template: 'detail',
   group: 'business',
-  requiredPermissions: ['pm:contract:read', 'pm:dashboard:read'],
+  requiredPermissions: ['pm:read'],
   action: 'read',
 };
 
@@ -142,7 +142,7 @@ const projectTimelineRoute: RouteConfigV2 = {
   titleKey: 'pm.nav.pm-timeline',
   template: 'timeline',
   group: 'analytics',
-  requiredPermissions: ['pm:dashboard:read'],
+  requiredPermissions: ['pm:read'],
   action: 'read',
 };
 
@@ -160,7 +160,7 @@ const pmReportTemplatesRoute: RouteConfigV2 = {
   titleKey: 'pm.nav.pm-report-templates',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['pm:dashboard:read'],
+  requiredPermissions: ['pm:read'],
   action: 'read',
 };
 
@@ -197,7 +197,7 @@ const pmRoutes: RouteConfigV2[] = [
     titleKey: 'pm.nav.pm-project-detail',
     template: 'form',
     group: 'business',
-    requiredPermissions: ['pm:project:read', 'pm:project:create'],
+    requiredPermissions: ['pm:read', 'pm:project:create'],
     action: 'write',
   } as RouteConfigV2,
   pmContractListRoute,
@@ -230,7 +230,7 @@ const pmRoutes: RouteConfigV2[] = [
     titleKey: 'pm.nav.pm-resources',
     template: 'list',
     group: 'process',
-    requiredPermissions: ['pm:resource:read', 'pm:dashboard:read'],
+    requiredPermissions: ['pm:read'],
     action: 'read',
   },
   {
@@ -244,7 +244,7 @@ const pmRoutes: RouteConfigV2[] = [
     titleKey: 'pm.nav.pm-templates',
     template: 'list',
     group: 'process',
-    requiredPermissions: ['pm:template:read', 'pm:dashboard:read'],
+    requiredPermissions: ['pm:read'],
     action: 'read',
   },
   {
@@ -258,7 +258,7 @@ const pmRoutes: RouteConfigV2[] = [
     titleKey: 'pm.nav.pm-reports',
     template: 'stats',
     group: 'analytics',
-    requiredPermissions: ['pm:report:read', 'pm:dashboard:read'],
+    requiredPermissions: ['pm:read'],
     action: 'read',
   },
   taskKanbanRoute,
@@ -294,7 +294,7 @@ const pmRoutes: RouteConfigV2[] = [
     titleKey: 'pm.nav.pm-project-list',
     template: 'master-detail',
     group: 'business',
-    requiredPermissions: ['pm:project:read', 'pm:dashboard:read'],
+    requiredPermissions: ['pm:read'],
     action: 'read',
   },
   {

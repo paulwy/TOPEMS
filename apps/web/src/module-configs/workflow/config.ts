@@ -43,7 +43,7 @@ const workflowDashboardRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-dashboard',
   template: 'dashboard',
   group: 'overview',
-  requiredPermissions: ['workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -61,7 +61,7 @@ const workflowDefinitionsRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-definitions',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['workflow:definition:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -97,7 +97,7 @@ const workflowVersionHistoryRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-version-history',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['workflow:definition:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -115,7 +115,7 @@ const workflowInstancesRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-instances',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['workflow:instance:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -133,7 +133,7 @@ const workflowInstanceDetailRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-instance-detail',
   template: 'detail',
   group: 'process',
-  requiredPermissions: ['workflow:instance:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -151,7 +151,7 @@ const workflowApprovalsRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-approvals',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['workflow:approval:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -169,7 +169,7 @@ const workflowApprovalDetailRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-approval-detail',
   template: 'detail',
   group: 'business',
-  requiredPermissions: ['workflow:approval:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -187,7 +187,7 @@ const workflowNotificationCenterRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-notification-center',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['workflow:notification:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -205,7 +205,7 @@ const workflowMonitorRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-monitor',
   template: 'stats',
   group: 'analytics',
-  requiredPermissions: ['workflow:monitor:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -223,7 +223,7 @@ const workflowStatisticsRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-statistics',
   template: 'stats',
   group: 'analytics',
-  requiredPermissions: ['workflow:statistics:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -241,7 +241,7 @@ const workflowTemplateRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-templates',
   template: 'list',
   group: 'setting',
-  requiredPermissions: ['workflow:template:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 

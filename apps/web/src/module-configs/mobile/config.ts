@@ -37,7 +37,7 @@ const mobileHomeRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-home',
   template: 'dashboard',
   group: 'overview',
-  requiredPermissions: ['mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -55,7 +55,7 @@ const mobileWorkbenchRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-workbench',
   template: 'dashboard',
   group: 'overview',
-  requiredPermissions: ['mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -73,7 +73,7 @@ const mobileAttendanceRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-attendance',
   template: 'form',
   group: 'process',
-  requiredPermissions: ['mobile:attendance:read', 'mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -91,7 +91,7 @@ const mobileTaskListRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-tasks',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['mobile:task:read', 'mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -109,7 +109,7 @@ const mobileApprovalRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-approvals',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['mobile:approval:read', 'mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -127,7 +127,7 @@ const mobileDelegationsRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-delegations',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['mobile:approval:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -145,7 +145,7 @@ const mobileInventoryRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-inventory',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['mobile:inventory:read', 'mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -163,7 +163,7 @@ const mobileQualityRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-quality',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['mobile:quality:read', 'mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -181,7 +181,7 @@ const mobileProductionRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-production',
   template: 'form',
   group: 'process',
-  requiredPermissions: ['mobile:production:read', 'mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -196,7 +196,7 @@ const mobileScanRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-scan',
   template: 'form',
   group: 'process',
-  requiredPermissions: ['mobile:scan:read', 'mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -210,7 +210,7 @@ const mobileScanPageRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-scan',
   template: 'form',
   group: 'process',
-  requiredPermissions: ['mobile:scan:read', 'mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -228,7 +228,7 @@ const mobileNotificationRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-notifications',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['mobile:notification:read', 'mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -246,7 +246,7 @@ const mobileProfileRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-profile',
   template: 'detail',
   group: 'setting',
-  requiredPermissions: ['mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 

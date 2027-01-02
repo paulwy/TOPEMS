@@ -37,7 +37,7 @@ const ehsCheckRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-check',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:check:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -52,7 +52,7 @@ const ehsHazardRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-hazard',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:hazard:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -70,7 +70,7 @@ const ehsHazardDetailRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-hazard-detail',
   template: 'detail',
   group: 'business',
-  requiredPermissions: ['ehs:hazard:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -85,7 +85,7 @@ const ehsAccidentRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-accident',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:accident:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -100,7 +100,7 @@ const ehsPlanRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-plan',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:plan:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -115,7 +115,7 @@ const complianceRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-compliance',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:compliance:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -130,7 +130,7 @@ const environmentRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-environment',
   template: 'stats',
   group: 'analytics',
-  requiredPermissions: ['ehs:environment:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -145,7 +145,7 @@ const trainingRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-training',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:training:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -163,7 +163,7 @@ const ehsOccupationalDiseaseRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-occupational-disease',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:occupational_disease:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -181,7 +181,7 @@ const healthManagementRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-health-management',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:health:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -199,7 +199,7 @@ const ehsHazardousMaterialRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-hazardous-material',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:hazardous_material:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -212,7 +212,7 @@ const ehsDictRoute: RouteConfigV2 = {
   titleKey: 'ehs.dict_page.k0',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -227,7 +227,7 @@ const emergencyRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-emergency',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:emergency:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -242,7 +242,7 @@ const ehsDrillRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-drill',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:drill:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -260,7 +260,7 @@ const ehsIncidentReportRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-incident-report',
   template: 'form',
   group: 'process',
-  requiredPermissions: ['ehs:incident:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -275,7 +275,7 @@ const ehsDashboardRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-dashboard',
   template: 'dashboard',
   group: 'overview',
-  requiredPermissions: ['ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 

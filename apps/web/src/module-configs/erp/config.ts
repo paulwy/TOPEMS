@@ -77,7 +77,7 @@ const dashboardRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-dashboard',
   template: 'dashboard',
   group: 'overview',
-  requiredPermissions: ['erp:dashboard:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -119,7 +119,7 @@ const customerManagementRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-customer-management',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['erp:customer:read', 'erp:dashboard:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -137,7 +137,7 @@ const supplierManagementRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-supplier-management',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['erp:supplier:read', 'erp:dashboard:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -155,7 +155,7 @@ const inventoryManagementRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-inventory-management',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['erp:inventory:read', 'erp:dashboard:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -173,7 +173,7 @@ const materialManagementRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-material-management',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['erp:material:read', 'erp:dashboard:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -188,7 +188,7 @@ const purchaseOrderRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-purchase-order',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['erp:purchase_order:read', 'erp:dashboard:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -206,7 +206,7 @@ const companySettingsRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.company-settings',
   template: 'form',
   group: 'setting',
-  requiredPermissions: ['erp:system_settings:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -221,7 +221,7 @@ const dictManagementRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-dictionaries',
   template: 'tree',
   group: 'setting',
-  requiredPermissions: ['erp:dictionary:read', 'erp:dashboard:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -239,7 +239,7 @@ const databaseManagementRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-database-management',
   template: 'list',
   group: 'setting',
-  requiredPermissions: ['erp:database:read', 'erp:dashboard:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -254,7 +254,7 @@ const auditLogRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-audit-log',
   template: 'list',
   group: 'setting',
-  requiredPermissions: ['erp:audit:read', 'erp:dashboard:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -269,7 +269,7 @@ const officeSuppliesRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-office-supplies',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['erp:office_supply:read', 'erp:dashboard:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -284,7 +284,7 @@ const vehicleRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-vehicle-management',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['erp:vehicle:read', 'erp:dashboard:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -302,7 +302,7 @@ const receivablePayableRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-receivable-payable',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['erp:receivable_payable:read', 'erp:dashboard:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -320,7 +320,7 @@ const assetManagementRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-asset-management',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['erp:asset:read', 'erp:dashboard:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -338,7 +338,7 @@ const budgetManagementRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-budget-management',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['erp:budget:read', 'erp:dashboard:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -353,7 +353,7 @@ const bankAccountRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-bank-account',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['erp:bank_account:read', 'erp:dashboard:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -371,7 +371,7 @@ const accountingManagementRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-accounting-management',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['erp:accounting_subject:read', 'erp:dashboard:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -386,7 +386,7 @@ const meetingRoomRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-meeting-room',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['erp:meeting_room:read', 'erp:dashboard:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -401,7 +401,7 @@ const announcementRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-announcement',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['erp:announcement:read', 'erp:dashboard:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -416,7 +416,7 @@ const vehicleRequestRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-vehicle-request',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['erp:vehicle_request:read', 'erp:dashboard:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -434,7 +434,7 @@ const erpSalesOrdersRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-sales-orders',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['erp:sales:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 
@@ -452,7 +452,7 @@ const erpInventoryRoute: RouteConfigV2 = {
   titleKey: 'erp.nav.erp-inventory',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['erp:inventory:read'],
+  requiredPermissions: ['erp:read'],
   action: 'read',
 };
 

@@ -82,7 +82,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-dashboard',
       template: 'dashboard',
       group: 'overview',
-      requiredPermissions: ['hrm:dashboard:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -99,7 +99,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-employees',
       template: 'list',
       group: 'master',
-      requiredPermissions: ['hrm:employee:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -133,7 +133,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-employee-detail',
       template: 'detail',
       group: 'master',
-      requiredPermissions: ['hrm:employee:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -167,7 +167,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-departments',
       template: 'list',
       group: 'master',
-      requiredPermissions: ['hrm:department:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -184,7 +184,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-organization',
       template: 'tree',
       group: 'master',
-      requiredPermissions: ['hrm:organization:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -198,7 +198,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-positions',
       template: 'list',
       group: 'master',
-      requiredPermissions: ['hrm:position:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -212,7 +212,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-contracts',
       template: 'list',
       group: 'master',
-      requiredPermissions: ['hrm:contract:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -229,7 +229,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-contract-detail',
       template: 'detail',
       group: 'master',
-      requiredPermissions: ['hrm:contract:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -243,7 +243,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-company',
       template: 'detail',
       group: 'master',
-      requiredPermissions: ['hrm:company:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -260,7 +260,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-attendance',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['hrm:attendance:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -274,7 +274,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-leave',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['hrm:leave:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -288,7 +288,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-payroll',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['hrm:payroll:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -305,7 +305,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-payroll-details',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['hrm:payroll:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -322,7 +322,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-salary-adjustment',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['hrm:salary_adjustment:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -339,7 +339,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-recruitment',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['hrm:recruitment:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -356,7 +356,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-training',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['hrm:training:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -373,7 +373,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-performance',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['hrm:performance:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -387,7 +387,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-reports',
       template: 'stats',
       group: 'analytics',
-      requiredPermissions: ['hrm:report:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -401,7 +401,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-overview',
       template: 'dashboard',
       group: 'analytics',
-      requiredPermissions: ['hrm:overview:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -418,7 +418,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-attendance-rule',
       template: 'settings',
       group: 'setting',
-      requiredPermissions: ['hrm:attendance_rule:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -435,7 +435,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-payroll-template',
       template: 'settings',
       group: 'setting',
-      requiredPermissions: ['hrm:payroll_template:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -452,7 +452,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-recruitment-flow',
       template: 'settings',
       group: 'setting',
-      requiredPermissions: ['hrm:recruitment_flow:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -469,7 +469,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       titleKey: 'hrm.nav.hrm-training-plan',
       template: 'settings',
       group: 'setting',
-      requiredPermissions: ['hrm:training_plan:read'],
+      requiredPermissions: ['hrm:read'],
       action: 'read',
     } as RouteConfigV2,
   ] as RouteConfigV2[],

@@ -49,7 +49,7 @@ const crmDashboardRoute: RouteConfigV2 = {
   titleKey: 'crm.nav.crm-dashboard',
   template: 'dashboard',
   group: 'overview',
-  requiredPermissions: ['crm:dashboard:read'],
+  requiredPermissions: ['crm:read'],
   action: 'read',
 };
 
@@ -67,7 +67,7 @@ const customerManagementRoute: RouteConfigV2 = {
   titleKey: 'crm.nav.crm-customers',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['crm:customer:read', 'crm:dashboard:read'],
+  requiredPermissions: ['crm:read'],
   action: 'read',
 };
 
@@ -82,7 +82,7 @@ const customerDetailRoute: RouteConfigV2 = {
   titleKey: 'crm.nav.crm-customer-detail',
   template: 'detail',
   group: 'business',
-  requiredPermissions: ['crm:customer:read', 'crm:dashboard:read'],
+  requiredPermissions: ['crm:read'],
   action: 'read',
 };
 
@@ -100,7 +100,7 @@ const contactManagementRoute: RouteConfigV2 = {
   titleKey: 'crm.nav.crm-contacts',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['crm:contact:read', 'crm:dashboard:read'],
+  requiredPermissions: ['crm:read'],
   action: 'read',
 };
 
@@ -115,7 +115,7 @@ const contactDetailRoute: RouteConfigV2 = {
   titleKey: 'crm.nav.crm-contact-detail',
   template: 'detail',
   group: 'business',
-  requiredPermissions: ['crm:contact:read', 'crm:dashboard:read'],
+  requiredPermissions: ['crm:read'],
   action: 'read',
 };
 
@@ -133,7 +133,7 @@ const opportunityManagementRoute: RouteConfigV2 = {
   titleKey: 'crm.nav.crm-opportunities',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['crm:opportunity:read', 'crm:dashboard:read'],
+  requiredPermissions: ['crm:read'],
   action: 'read',
 };
 
@@ -151,7 +151,7 @@ const opportunityDetailRoute: RouteConfigV2 = {
   titleKey: 'crm.nav.crm-opportunity-detail',
   template: 'detail',
   group: 'business',
-  requiredPermissions: ['crm:opportunity:read', 'crm:dashboard:read'],
+  requiredPermissions: ['crm:read'],
   action: 'read',
 };
 
@@ -166,7 +166,7 @@ const salesFunnelRoute: RouteConfigV2 = {
   titleKey: 'crm.nav.crm-sales-funnel',
   template: 'kanban',
   group: 'analytics',
-  requiredPermissions: ['crm:sales_funnel:read', 'crm:dashboard:read'],
+  requiredPermissions: ['crm:read'],
   action: 'read',
 };
 
@@ -184,7 +184,7 @@ const crmContractsRoute: RouteConfigV2 = {
   titleKey: 'crm.nav.crm-contracts',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['crm:contract:read'],
+  requiredPermissions: ['crm:read'],
   action: 'read',
 };
 
@@ -199,7 +199,7 @@ const billingRoute: RouteConfigV2 = {
   titleKey: 'crm.nav.crm-billing',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['crm:billing:read', 'crm:dashboard:read'],
+  requiredPermissions: ['crm:read'],
   action: 'read',
 };
 
@@ -256,7 +256,7 @@ const crmRoutes: RouteConfigV2[] = [
     titleKey: 'crm.nav.crm-interactions',
     template: 'list',
     group: 'business',
-    requiredPermissions: ['crm:interaction:read', 'crm:dashboard:read'],
+    requiredPermissions: ['crm:read'],
   },
   billingRoute,
   salesFunnelRoute,
@@ -274,7 +274,7 @@ const crmRoutes: RouteConfigV2[] = [
     titleKey: 'crm.nav.crm-customer-scoring',
     template: 'stats',
     group: 'analytics',
-    requiredPermissions: ['crm:customer_scoring:read', 'crm:dashboard:read'],
+    requiredPermissions: ['crm:read'],
     action: 'read',
   },
   {
@@ -291,7 +291,7 @@ const crmRoutes: RouteConfigV2[] = [
     titleKey: 'crm.nav.crm-sales-forecast',
     template: 'stats',
     group: 'analytics',
-    requiredPermissions: ['crm:sales_forecast:read', 'crm:dashboard:read'],
+    requiredPermissions: ['crm:read'],
     action: 'read',
   },
   {
@@ -308,7 +308,7 @@ const crmRoutes: RouteConfigV2[] = [
     titleKey: 'crm.nav.crm-customer-segmentation',
     template: 'stats',
     group: 'analytics',
-    requiredPermissions: ['crm:customer_segmentation:read', 'crm:dashboard:read'],
+    requiredPermissions: ['crm:read'],
     action: 'read',
   },
   {
@@ -322,7 +322,7 @@ const crmRoutes: RouteConfigV2[] = [
     titleKey: 'crm.nav.crm-rfm',
     template: 'stats',
     group: 'analytics',
-    requiredPermissions: ['crm:rfm:read', 'crm:dashboard:read'],
+    requiredPermissions: ['crm:read'],
     action: 'read',
   },
   {
@@ -339,7 +339,7 @@ const crmRoutes: RouteConfigV2[] = [
     titleKey: 'crm.nav.crm-forecast-algorithm',
     template: 'stats',
     group: 'analytics',
-    requiredPermissions: ['crm:forecast:read', 'crm:dashboard:read'],
+    requiredPermissions: ['crm:read'],
     action: 'read',
   },
   {
@@ -356,7 +356,7 @@ const crmRoutes: RouteConfigV2[] = [
     titleKey: 'crm.nav.crm-recommendation',
     template: 'dashboard',
     group: 'analytics',
-    requiredPermissions: ['crm:recommendation:read', 'crm:dashboard:read'],
+    requiredPermissions: ['crm:read'],
     action: 'read',
   },
   {
@@ -370,7 +370,7 @@ const crmRoutes: RouteConfigV2[] = [
     titleKey: 'crm.nav.crm-returns',
     template: 'list',
     group: 'business',
-    requiredPermissions: ['crm:return:read', 'crm:dashboard:read'],
+    requiredPermissions: ['crm:read'],
     action: 'read',
   },
   {
@@ -384,7 +384,7 @@ const crmRoutes: RouteConfigV2[] = [
     titleKey: 'crm.nav.crm-return-detail',
     template: 'detail',
     group: 'business',
-    requiredPermissions: ['crm:return:read', 'crm:dashboard:read'],
+    requiredPermissions: ['crm:read'],
     action: 'read',
   },
   {
@@ -398,7 +398,7 @@ const crmRoutes: RouteConfigV2[] = [
     titleKey: 'crm.nav.crm-tags',
     template: 'list',
     group: 'master',
-    requiredPermissions: ['crm:customer:read'],
+    requiredPermissions: ['crm:read'],
     action: 'read',
   } as unknown as RouteConfigV2,
   crmContractsRoute,

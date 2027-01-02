@@ -59,7 +59,7 @@ const documentsRoute: RouteConfigV2 = {
   titleKey: 'doc.nav.doc-documents',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['doc:document:read', 'doc:dashboard:read'],
+  requiredPermissions: ['doc:read', 'doc:dashboard:read'],
   action: 'read',
 };
 
@@ -74,7 +74,7 @@ const documentCenterRoute: RouteConfigV2 = {
   titleKey: 'doc.nav.doc-document-center',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['doc:center:read', 'doc:dashboard:read'],
+  requiredPermissions: ['doc:read', 'doc:dashboard:read'],
   action: 'read',
 };
 
@@ -119,7 +119,7 @@ const fileDetailRoute: RouteConfigV2 = {
   titleKey: 'doc.nav.doc-file-detail',
   template: 'detail',
   group: 'master',
-  requiredPermissions: ['doc:document:read', 'doc:dashboard:read'],
+  requiredPermissions: ['doc:read', 'doc:dashboard:read'],
   action: 'read',
 };
 

@@ -81,7 +81,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-dashboard',
       template: 'dashboard',
       group: 'overview',
-      requiredPermissions: ['mes:dashboard:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -98,7 +98,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-production-orders',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['mes:production_order:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -115,7 +115,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-production-order-detail',
       template: 'detail',
       group: 'business',
-      requiredPermissions: ['mes:production_order:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -132,7 +132,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-equipment',
       template: 'list',
       group: 'master',
-      requiredPermissions: ['mes:equipment:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -149,7 +149,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-equipment-detail',
       template: 'detail',
       group: 'master',
-      requiredPermissions: ['mes:equipment:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -163,7 +163,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-work-stations',
       template: 'list',
       group: 'master',
-      requiredPermissions: ['mes:work_station:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -180,7 +180,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-teams',
       template: 'list',
       group: 'master',
-      requiredPermissions: ['mes:team:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -197,7 +197,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-material-requirement',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['mes:material:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -211,7 +211,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-process-routes',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['mes:process_route:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -225,7 +225,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-process-flow',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['mes:process_flow:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -242,7 +242,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-production-process',
       template: 'detail',
       group: 'process',
-      requiredPermissions: ['mes:production_process:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -259,7 +259,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-production-schedule',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['mes:production_schedule:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -279,7 +279,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-wip',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['mes:wip:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as unknown as RouteConfigV2,
     {
@@ -296,7 +296,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-quality-inspection',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['mes:quality:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -313,7 +313,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-traceability',
       template: 'detail',
       group: 'process',
-      requiredPermissions: ['mes:traceability:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -330,7 +330,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-production-kanban',
       template: 'kanban',
       group: 'analytics',
-      requiredPermissions: ['mes:kanban:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -347,7 +347,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-production-record',
       template: 'list',
       group: 'analytics',
-      requiredPermissions: ['mes:production_record:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -361,7 +361,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-work-report',
       template: 'list',
       group: 'analytics',
-      requiredPermissions: ['mes:work_report:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -375,7 +375,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-equipment-oee',
       template: 'stats',
       group: 'analytics',
-      requiredPermissions: ['mes:oee:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -389,7 +389,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-material-bom',
       template: 'tree',
       group: 'business',
-      requiredPermissions: ['mes:material:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -440,7 +440,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-production-dashboard',
       template: 'dashboard',
       group: 'analytics',
-      requiredPermissions: ['mes:production_dashboard:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -457,7 +457,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-aps-scheduling',
       template: 'dashboard',
       group: 'process',
-      requiredPermissions: ['mes:production_schedule:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -474,7 +474,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-production-cost',
       template: 'dashboard',
       group: 'analytics',
-      requiredPermissions: ['mes:production_cost:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -491,7 +491,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-energy-management',
       template: 'dashboard',
       group: 'analytics',
-      requiredPermissions: ['mes:energy_management:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -508,7 +508,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-anomaly-detection',
       template: 'dashboard',
       group: 'analytics',
-      requiredPermissions: ['mes:anomaly_detection:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -522,7 +522,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-work-order',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['mes:work_order:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -536,7 +536,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-quality',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['mes:quality:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -553,7 +553,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-analytics-oee',
       template: 'dashboard',
       group: 'analytics',
-      requiredPermissions: ['mes:analytics:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -570,7 +570,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-analytics-delivery',
       template: 'dashboard',
       group: 'analytics',
-      requiredPermissions: ['mes:analytics:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -587,7 +587,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-analytics-quality-pareto',
       template: 'dashboard',
       group: 'analytics',
-      requiredPermissions: ['mes:analytics:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -604,7 +604,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-analytics-mtbf',
       template: 'dashboard',
       group: 'analytics',
-      requiredPermissions: ['mes:analytics:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -621,7 +621,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-analytics-energy',
       template: 'dashboard',
       group: 'analytics',
-      requiredPermissions: ['mes:analytics:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -638,7 +638,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-analytics-capacity',
       template: 'dashboard',
       group: 'analytics',
-      requiredPermissions: ['mes:analytics:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -655,7 +655,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-quality-template',
       template: 'settings',
       group: 'setting',
-      requiredPermissions: ['mes:quality_template:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -672,7 +672,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-bom-version-policy',
       template: 'settings',
       group: 'setting',
-      requiredPermissions: ['mes:bom_version_policy:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -689,7 +689,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-aps-config',
       template: 'settings',
       group: 'setting',
-      requiredPermissions: ['mes:aps_config:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -706,7 +706,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-equipment-threshold',
       template: 'settings',
       group: 'setting',
-      requiredPermissions: ['mes:equipment_threshold:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -723,7 +723,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-master-data',
       template: 'management',
       group: 'master-data',
-      requiredPermissions: ['mes:workshop:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as unknown as RouteConfigV2,
     {
@@ -737,7 +737,7 @@ export const mesModuleConfig: RouteModuleConfig = {
       titleKey: 'mes.nav.mes-capacity',
       template: 'list',
       group: 'master',
-      requiredPermissions: ['mes:workshop:read'],
+      requiredPermissions: ['mes:read'],
       action: 'read',
     } as unknown as RouteConfigV2,
   ] as RouteConfigV2[],

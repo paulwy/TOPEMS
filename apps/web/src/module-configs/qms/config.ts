@@ -72,7 +72,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-inspection-standard',
       template: 'list',
       group: 'master',
-      requiredPermissions: ['qms:standard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as unknown as RouteConfigV2,
     {
@@ -86,7 +86,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-dashboard',
       template: 'dashboard',
       group: 'overview',
-      requiredPermissions: ['qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -103,7 +103,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-inspection',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['qms:inspection:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -120,7 +120,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-quality-control',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['qms:quality_control:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -137,7 +137,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-nonconformance',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['qms:nonconformance:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -154,7 +154,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-corrective-actions',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['qms:action:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -171,7 +171,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-audit-management',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['qms:audit:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -205,7 +205,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-audit',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['qms:audit:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -222,7 +222,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-standards',
       template: 'list',
       group: 'master',
-      requiredPermissions: ['qms:standard:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -239,7 +239,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-standard-detail',
       template: 'detail',
       group: 'business',
-      requiredPermissions: ['qms:standard:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -253,7 +253,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-apqp',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['qms:apqp:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -267,7 +267,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-fmea',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['qms:fmea:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -281,7 +281,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-spc',
       template: 'stats',
       group: 'analytics',
-      requiredPermissions: ['qms:spc:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -295,7 +295,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-eightd',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['qms:eightd:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -312,7 +312,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-quality-cost',
       template: 'stats',
       group: 'analytics',
-      requiredPermissions: ['qms:quality_cost:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     // ---- BI 分析页（6 个） ----
@@ -330,7 +330,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-quality-trend',
       template: 'stats',
       group: 'analytics',
-      requiredPermissions: ['qms:analytics:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -347,7 +347,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-defect-pareto',
       template: 'stats',
       group: 'analytics',
-      requiredPermissions: ['qms:analytics:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -364,7 +364,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-cost-analysis',
       template: 'stats',
       group: 'analytics',
-      requiredPermissions: ['qms:analytics:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -381,7 +381,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-spc-control-chart',
       template: 'stats',
       group: 'analytics',
-      requiredPermissions: ['qms:analytics:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -398,7 +398,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-fmea-risk-matrix',
       template: 'stats',
       group: 'analytics',
-      requiredPermissions: ['qms:analytics:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -415,7 +415,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-audit-compliance',
       template: 'stats',
       group: 'analytics',
-      requiredPermissions: ['qms:analytics:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     // ---- 详情页（6 个） ----
@@ -433,7 +433,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-inspection-detail',
       template: 'detail',
       group: 'business',
-      requiredPermissions: ['qms:inspection:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -450,7 +450,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-issue-detail',
       template: 'detail',
       group: 'business',
-      requiredPermissions: ['qms:nonconformance:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -467,7 +467,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-audit-plan-detail',
       template: 'detail',
       group: 'business',
-      requiredPermissions: ['qms:audit:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -484,7 +484,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'shared.config.8d_7',
       template: 'detail',
       group: 'business',
-      requiredPermissions: ['qms:eightd:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -501,7 +501,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'shared.config.apqp_8',
       template: 'detail',
       group: 'business',
-      requiredPermissions: ['qms:apqp:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -518,7 +518,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'shared.config.fmea_9',
       template: 'detail',
       group: 'business',
-      requiredPermissions: ['qms:fmea:read', 'qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -535,7 +535,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-quality-tasks',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['qms:quality_task:read'],
+      requiredPermissions: ['qms:read'],
       action: 'write',
     } as RouteConfigV2,
     {
@@ -552,7 +552,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       titleKey: 'qms.nav.qms-alerts',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['qms:dashboard:read'],
+      requiredPermissions: ['qms:read'],
       action: 'write',
     } as RouteConfigV2,
   ] as RouteConfigV2[],

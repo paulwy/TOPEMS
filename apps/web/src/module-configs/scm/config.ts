@@ -73,7 +73,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-dashboard',
       template: 'dashboard',
       group: 'overview',
-      requiredPermissions: ['scm:dashboard:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -88,7 +88,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-purchase-anomalies',
       template: 'dashboard',
       group: 'business',
-      requiredPermissions: ['scm:purchase_order:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -105,7 +105,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-purchase-orders',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['scm:purchase_order:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -122,7 +122,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-purchase-requisition',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['scm:purchase_requisition:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -137,7 +137,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-purchase-inquiry',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['scm:purchase_order:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -152,7 +152,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-supplier-quote',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['scm:price_comparison:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -169,7 +169,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-purchase-items',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['scm:purchase_item:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -183,7 +183,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-suppliers',
       template: 'list',
       group: 'master',
-      requiredPermissions: ['scm:supplier:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -198,7 +198,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-supplier-products',
       template: 'list',
       group: 'master',
-      requiredPermissions: ['scm:supplier:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -215,7 +215,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-supplier-admission',
       template: 'list',
       group: 'master',
-      requiredPermissions: ['scm:supplier_admission:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -232,7 +232,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-supplier-evaluation',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['scm:supplier_evaluation:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -249,7 +249,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-delivery-appointment',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['scm:delivery_appointment:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -263,7 +263,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-mrp-plan',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['scm:mrp_plan:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -280,7 +280,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-mrp-suggestion',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['scm:mrp_suggestion:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -294,7 +294,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-overview',
       template: 'dashboard',
       group: 'analytics',
-      requiredPermissions: ['scm:overview:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -311,7 +311,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-inventory-turnover',
       template: 'stats',
       group: 'analytics',
-      requiredPermissions: ['scm:inventory_turnover:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -326,7 +326,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-inventory-ledger',
       template: 'stats',
       group: 'analytics',
-      requiredPermissions: ['scm:purchase_order:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -343,7 +343,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-price-comparison',
       template: 'stats',
       group: 'analytics',
-      requiredPermissions: ['scm:price_comparison:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -360,7 +360,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-purchase-contract',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['scm:contract:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -377,7 +377,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-incoming-notices',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['scm:purchase_order:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -394,7 +394,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-incoming-inspections',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['scm:purchase_order:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -409,7 +409,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-incoming-returns',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['scm:purchase_order:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -424,7 +424,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-quality-loss',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['scm:purchase_order:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -439,7 +439,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-supplier-quality-alerts',
       template: 'list',
       group: 'process',
-      requiredPermissions: ['scm:purchase_order:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -456,7 +456,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-sourcing-strategy',
       template: 'settings',
       group: 'setting',
-      requiredPermissions: ['scm:sourcing_strategy:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -473,7 +473,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-quota-template',
       template: 'settings',
       group: 'setting',
-      requiredPermissions: ['scm:quota_template:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -490,7 +490,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-purchase-threshold',
       template: 'settings',
       group: 'setting',
-      requiredPermissions: ['scm:purchase_threshold:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -507,7 +507,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       titleKey: 'scm.nav.scm-supplier-tier',
       template: 'settings',
       group: 'setting',
-      requiredPermissions: ['scm:supplier_tier:read'],
+      requiredPermissions: ['scm:read'],
       action: 'read',
     } satisfies RouteConfigV2,
   ],

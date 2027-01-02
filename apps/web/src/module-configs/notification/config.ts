@@ -29,7 +29,7 @@ const notificationDashboardRoute: RouteConfigV2 = {
   titleKey: 'notification.nav.notification-dashboard',
   template: 'dashboard',
   group: 'overview',
-  requiredPermissions: ['notification:dashboard:read'],
+  requiredPermissions: ['notification:read'],
   action: 'read',
 };
 
@@ -47,7 +47,7 @@ const notificationListRoute: RouteConfigV2 = {
   titleKey: 'notification.nav.notification-list',
   template: 'list',
   group: 'setting',
-  requiredPermissions: ['notification:dashboard:read'],
+  requiredPermissions: ['notification:read'],
   action: 'read',
 };
 
@@ -65,7 +65,7 @@ const notificationArchiveRoute: RouteConfigV2 = {
   titleKey: 'notification.nav.notification-archive',
   template: 'list',
   group: 'setting',
-  requiredPermissions: ['notification:dashboard:read'],
+  requiredPermissions: ['notification:read'],
   action: 'read',
 };
 
@@ -83,7 +83,7 @@ const notificationDetailRoute: RouteConfigV2 = {
   titleKey: 'notification.nav.notification-detail',
   template: 'detail',
   group: 'business',
-  requiredPermissions: ['notification:dashboard:read'],
+  requiredPermissions: ['notification:read'],
   action: 'read',
 };
 
@@ -108,7 +108,7 @@ const notificationTemplatesRoute: RouteConfigV2 = {
   titleKey: 'notification.nav.notification-templates',
   template: 'list',
   group: 'setting',
-  requiredPermissions: ['notification:dashboard:read'],
+  requiredPermissions: ['notification:read'],
   action: 'read',
 };
 
@@ -126,7 +126,7 @@ const notificationCenterRoute: RouteConfigV2 = {
   titleKey: 'notification.nav.notification-center',
   template: 'list',
   group: 'setting',
-  requiredPermissions: ['notification:dashboard:read'],
+  requiredPermissions: ['notification:read'],
   action: 'read',
 };
 
@@ -144,7 +144,7 @@ const notificationStatsRoute: RouteConfigV2 = {
   titleKey: 'notification.nav.notification-statistics',
   template: 'stats',
   group: 'analytics',
-  requiredPermissions: ['notification:dashboard:read'],
+  requiredPermissions: ['notification:read'],
   action: 'read',
 };
 

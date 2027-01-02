@@ -57,7 +57,7 @@ const wmsDashboardRoute: RouteConfigV2 = {
   titleKey: 'wms.nav.wms-dashboard',
   template: 'dashboard',
   group: 'overview',
-  requiredPermissions: ['wms:dashboard:read'],
+  requiredPermissions: ['wms:read'],
   action: 'read',
 };
 
@@ -73,7 +73,7 @@ const warehouseManagementRoute: RouteConfigV2 = {
   titleKey: 'wms.nav.wms-warehouses',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['wms:warehouse:read'],
+  requiredPermissions: ['wms:read'],
   action: 'read',
 };
 
@@ -88,7 +88,7 @@ const locationManagementRoute: RouteConfigV2 = {
   titleKey: 'wms.nav.wms-locations',
   template: 'tree',
   group: 'master',
-  requiredPermissions: ['wms:location:read'],
+  requiredPermissions: ['wms:read'],
   action: 'read',
 };
 
@@ -103,7 +103,7 @@ const inboundRoute: RouteConfigV2 = {
   titleKey: 'wms.nav.wms-dashboard',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['wms:inbound:read'],
+  requiredPermissions: ['wms:read'],
   action: 'read',
 };
 
@@ -123,7 +123,7 @@ const wmsInboundDetailRoute: RouteConfigV2 = {
   titleKey: 'wms.nav.wms-dashboard',
   template: 'detail',
   group: 'business',
-  requiredPermissions: ['wms:inbound:read'],
+  requiredPermissions: ['wms:read'],
   action: 'read',
 };
 
@@ -138,7 +138,7 @@ const outboundRoute: RouteConfigV2 = {
   titleKey: 'wms.nav.wms-dashboard',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['wms:outbound:read'],
+  requiredPermissions: ['wms:read'],
   action: 'read',
 };
 
@@ -156,7 +156,7 @@ const wmsOutboundDetailRoute: RouteConfigV2 = {
   titleKey: 'wms.nav.wms-dashboard',
   template: 'detail',
   group: 'business',
-  requiredPermissions: ['wms:outbound:read'],
+  requiredPermissions: ['wms:read'],
   action: 'read',
 };
 
@@ -171,7 +171,7 @@ const inventoryRoute: RouteConfigV2 = {
   titleKey: 'wms.nav.wms-dashboard',
   template: 'list',
   group: 'analytics',
-  requiredPermissions: ['wms:inventory:read'],
+  requiredPermissions: ['wms:read'],
   action: 'read',
 };
 
@@ -189,7 +189,7 @@ const supplierManagementRoute: RouteConfigV2 = {
   titleKey: 'wms.nav.wms-dashboard',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['wms:supplier:read'],
+  requiredPermissions: ['wms:read'],
   action: 'read',
 };
 
@@ -204,7 +204,7 @@ const supplierDetailRoute: RouteConfigV2 = {
   titleKey: 'wms.nav.wms-dashboard',
   template: 'detail',
   group: 'master',
-  requiredPermissions: ['wms:supplier:read'],
+  requiredPermissions: ['wms:read'],
   action: 'read',
 };
 
@@ -222,7 +222,7 @@ const wmsStockTakeDetailRoute: RouteConfigV2 = {
   titleKey: 'wms.nav.wms-dashboard',
   template: 'detail',
   group: 'business',
-  requiredPermissions: ['wms:stocktake:read'],
+  requiredPermissions: ['wms:read'],
   action: 'read',
 };
 
@@ -237,7 +237,7 @@ const wmsStocktakeRoute: RouteConfigV2 = {
   titleKey: 'wms.nav.wms-stocktake',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['wms:stocktake:read'],
+  requiredPermissions: ['wms:read'],
   action: 'read',
 };
 
@@ -259,7 +259,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-batches',
     template: 'list',
     group: 'master',
-    requiredPermissions: ['wms:batch:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   {
@@ -273,7 +273,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-serial-number',
     template: 'list',
     group: 'master',
-    requiredPermissions: ['wms:serial_number:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   stockInFormRoute,
@@ -288,7 +288,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-inbound-order',
     template: 'list',
     group: 'process',
-    requiredPermissions: ['wms:inbound:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   outboundRoute,
@@ -303,7 +303,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-outbound-order',
     template: 'list',
     group: 'process',
-    requiredPermissions: ['wms:outbound:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   {
@@ -317,7 +317,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-transfer',
     template: 'list',
     group: 'process',
-    requiredPermissions: ['wms:transfer:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   {
@@ -331,7 +331,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-inventory-check',
     template: 'list',
     group: 'process',
-    requiredPermissions: ['wms:inventory_check:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   {
@@ -345,7 +345,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-replenishment',
     template: 'list',
     group: 'process',
-    requiredPermissions: ['wms:replenishment:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   inventoryRoute,
@@ -363,7 +363,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-inventory-report',
     template: 'stats',
     group: 'analytics',
-    requiredPermissions: ['wms:report:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   supplierManagementRoute,
@@ -379,7 +379,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-area',
     template: 'tree',
     group: 'master',
-    requiredPermissions: ['wms:area:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   {
@@ -396,7 +396,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-location-rule',
     template: 'settings',
     group: 'setting',
-    requiredPermissions: ['wms:location_rule:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   {
@@ -413,7 +413,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-fifo-policy',
     template: 'settings',
     group: 'setting',
-    requiredPermissions: ['wms:fifo_policy:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   {
@@ -430,7 +430,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-inventory-cycle',
     template: 'settings',
     group: 'setting',
-    requiredPermissions: ['wms:inventory_cycle:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   {
@@ -447,7 +447,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-inventory-threshold',
     template: 'settings',
     group: 'setting',
-    requiredPermissions: ['wms:inventory_threshold:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   {
@@ -464,7 +464,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-analytics-turnover',
     template: 'stats',
     group: 'analytics',
-    requiredPermissions: ['wms:turnover:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   {
@@ -481,7 +481,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-analytics-pareto',
     template: 'stats',
     group: 'analytics',
-    requiredPermissions: ['wms:pareto:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   {
@@ -498,7 +498,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-analytics-flow',
     template: 'stats',
     group: 'analytics',
-    requiredPermissions: ['wms:flow:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   {
@@ -515,7 +515,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-analytics-abc',
     template: 'stats',
     group: 'analytics',
-    requiredPermissions: ['wms:abc:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   {
@@ -532,7 +532,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-analytics-locutil',
     template: 'stats',
     group: 'analytics',
-    requiredPermissions: ['wms:locutil:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   {
@@ -549,7 +549,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-analytics-fulfillment',
     template: 'stats',
     group: 'analytics',
-    requiredPermissions: ['wms:fulfillment:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   wmsStocktakeRoute,
@@ -570,7 +570,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-transfer-detail',
     template: 'detail',
     group: 'business',
-    requiredPermissions: ['wms:transfer:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   {
@@ -587,7 +587,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-wavepick-detail',
     template: 'detail',
     group: 'business',
-    requiredPermissions: ['wms:wavepick:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
   {
@@ -604,7 +604,7 @@ const wmsRoutes: RouteConfigV2[] = [
     titleKey: 'wms.nav.wms-movement-detail',
     template: 'detail',
     group: 'business',
-    requiredPermissions: ['wms:movement:read'],
+    requiredPermissions: ['wms:read'],
     action: 'read',
   },
 ];
