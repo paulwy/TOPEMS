@@ -1835,10 +1835,47 @@ jobs:
       # 基准落地（2027-01-02 #2745）：sha 经 $GITHUB_ENV 的 MIGRATION_BASE_REF 直传
       # check-migrations.mjs（该脚本 2026-12-07 起优先读它），不再依赖写 refs/remotes/origin/*；
       # update-ref 只作兼容且降级为 warning，.git 属主 / 残留 *.lock 不会再让这一步红。
+      #
+      # 2027-01-02 补：本作业的 checkout 固定取 PR head（上面 L1822 `ref: head.sha`），
+      # 而 workflow 定义取自 merge ref —— head 落后于引入脚本的提交（#2745 `7d87f9f90b`）时，
+      # head 树里没有 scripts/ci/fetch-base-ref.sh，`bash <脚本>` 必然 "No such file or directory"
+      # → exit 127（#2743 的旧 head 就是这么死的，与迁移内容无关，且每个落后分支都会复现）。
+      # 不走「从 merge ref 取脚本」：merge ref 是 GitHub 现场合成的提交，局域网镜像里没有
+      # （K44 的 `upload-pack: not our ref`），取它只会把问题换个更难诊断的形态。
+      # 这里只在文件缺失时回退到 #2745 之前的 inline 取基准（判据仍是「FETCH_HEAD 有没有
+      # commit」→ 写 MIGRATION_BASE_REF，宿主故障照样打 infra-red，不当代码红）。
+      # head 一旦包含该脚本就走脚本（--refmap= / 内建超时 / 3 次重试 / 六组 --selftest 都在那边），
+      # 所以回退分支只覆盖「head 落后于 #2745」这个窗口，不会变成第二套常驻口径。
       - name: Fetch base branch for migration gate
         env:
           FETCH_TIMEOUT: '90'
-        run: bash scripts/ci/fetch-base-ref.sh "${{ github.base_ref || 'main' }}"
+        run: |
+          BASE="${{ github.base_ref || 'main' }}"
+
+          if [ -f scripts/ci/fetch-base-ref.sh ]; then
+            exec bash scripts/ci/fetch-base-ref.sh "$BASE"
+          fi
+
+          echo "::warning::head 树无 scripts/ci/fetch-base-ref.sh（该 head 落后于 #2745），回退 inline 取基准 ${BASE}"
+          git_dir="$(git rev-parse --git-dir 2>/dev/null || true)"
+          if [ -z "$git_dir" ]; then
+            echo "::error title=infra-red::[infra-red] git rev-parse --git-dir 失联，无法取基准分支 ${BASE}"
+            exit 1
+          fi
+          # 先删 FETCH_HEAD（checkout 的 PR 场景把它指向过 merge ref），再 --refmap= 只写 FETCH_HEAD：
+          # 两条都是 #2745 脚本头里记着的判据，回退路径同样要守，否则会读回残留 / 撞已存在 ref。
+          rm -f "${git_dir}/FETCH_HEAD" 2>/dev/null || true
+          if ! timeout "${FETCH_TIMEOUT}" git fetch --no-tags --depth=1 --refmap= origin "refs/heads/${BASE}"; then
+            echo "::error title=infra-red::[infra-red] 回退路径 git fetch ${BASE} 失败（宿主侧传输，不是代码结论）"
+            exit 1
+          fi
+          base_sha="$(git rev-parse --verify -q 'FETCH_HEAD^{commit}' 2>/dev/null || true)"
+          if [ -z "$base_sha" ]; then
+            echo "::error title=infra-red::[infra-red] 回退路径 fetch rc=0 但 FETCH_HEAD 无 commit（宿主 shim 短路，2026-12-29 #2309 同形态）"
+            exit 1
+          fi
+          printf 'MIGRATION_BASE_REF=%s\n' "$base_sha" >> "$GITHUB_ENV"
+          echo "base ref ${BASE} -> ${base_sha:0:9}（inline 回退）"
 
       - name: Static check — migration integrity
         run: node scripts/check-migrations.mjs
