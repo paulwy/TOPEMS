@@ -152,7 +152,11 @@ fi
 
 # schema 唯一创建入口；基线 dump 重复 CREATE SCHEMA 会在 ON_ERROR_STOP 下中止。
 psql "$DSN" -v ON_ERROR_STOP=1 -q -f database/scripts/bootstrap_schemas.sql
-gzip -dc "$SCHEMA" | grep -v -E '^(COMMENT ON EXTENSION |SET transaction_timeout|CREATE SCHEMA )' \
+# 基线 dump 里的 CREATE EXTENSION 必须滤掉：扩展只能由 bootstrap_schemas.sql（超管身份）落，
+# 而 topems_test 自 #2744 起是 NOSUPERUSER，回放 dump 时会以
+# 「permission denied to create extension "pg_stat_statements" / Must be superuser」整步红。
+# 只滤 CREATE 行、保留 COMMENT ON EXTENSION（后者对测试库无副作用且无需超管）。
+gzip -dc "$SCHEMA" | grep -v -E '^(COMMENT ON EXTENSION |CREATE EXTENSION |SET transaction_timeout|CREATE SCHEMA )' \
   | psql "$DSN" -v ON_ERROR_STOP=1 -q
 psql "$DSN" -v ON_ERROR_STOP=1 -q -f "$LEDGER"
 gzip -dc "$DATA" | grep -v '^SET transaction_timeout' | psql "$DSN" -v ON_ERROR_STOP=1 -q
