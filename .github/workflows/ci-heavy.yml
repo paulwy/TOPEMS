@@ -158,6 +158,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  TOPEMS_TEST_DB_PASSWORD: ${{ secrets.TOPEMS_TEST_DB_PASSWORD }}
   # node 依赖走国内镜像（self-hosted lane 直连 registry.npmjs.org 慢）
   NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
   # node 二进制走 npmmirror：由各 setup-node 步骤的 `mirror:` 输入指定；
@@ -220,6 +221,8 @@ jobs:
     runs-on: [self-hosted, Linux, X64, topems-ci]
     timeout-minutes: 10
     outputs:
+      # 本 run 的 head 是否已被同分支新提交取代（长跑作业整组跳过，槽位让给最新 sha）
+      stale: ${{ steps.stale.outputs.stale }}
       rust: ${{ steps.decide.outputs.rust }}
       frontend: ${{ steps.decide.outputs.frontend }}
       i18n: ${{ steps.decide.outputs.i18n }}
@@ -243,6 +246,38 @@ jobs:
       hrm: ${{ steps.decide.outputs.hrm }}
       desktop: ${{ steps.decide.outputs.desktop }}
     steps:
+      - name: Stale head guard
+        id: stale
+        # [2027-01-02] 被同分支新提交取代的 sha 不该再占长跑槽位。24h 实测（ci-heavy PR run
+        # 244 条 / 69 分支）：83% 的槽位分钟（137.7h / 165h）花在「不是本分支最新」的 175 条 run 上，
+        # #2768 的 head 也是排在同分支旧 sha 后面等了 37 分钟才被 GitHub 起跑。
+        # 这里在 run 落地后的第一个作业里判一次：本 run 的 head 已不是 PR 最新 → 长跑作业整组按
+        # if 跳过，verdict 直接给结论，concurrency 组立刻让给最新 sha。
+        # 判不出来（无 token / API 抖动 / 非 PR 事件）一律按「不 stale」放行：宁多跑不漏跑。
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO_SLUG: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -uo pipefail
+          echo "stale=false" >> "$GITHUB_OUTPUT"
+          if [[ "${{ github.event_name }}" != "pull_request" ]]; then
+            echo "::notice::非 PR 事件，不做 stale 判定"
+            exit 0
+          fi
+          latest=$(gh api "repos/${REPO_SLUG}/pulls/${PR_NUMBER}" --jq .head.sha 2>/dev/null || true)
+          if [[ -z "$latest" ]]; then
+            echo "::warning::读不到 PR 最新 head，按不 stale 处理（宁多跑不漏跑）"
+            exit 0
+          fi
+          if [[ "$latest" == "$HEAD_SHA" ]]; then
+            echo "::notice::head 仍是分支最新（${HEAD_SHA:0:10}），照常跑"
+            exit 0
+          fi
+          echo "stale=true" >> "$GITHUB_OUTPUT"
+          echo "::warning::本 run 的 head ${HEAD_SHA:0:10} 已被 ${latest:0:10} 取代：长跑作业整组跳过，槽位让给最新 sha"
+
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -544,7 +579,7 @@ jobs:
   rust-static:
     name: Rust Static (fmt + clippy + cargo check)
     needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.stale != 'true' && ((!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     # 75 → 90：原两条作业各 75 是「单条」口径；合并后按 fmt(1~2) + clippy(5~15) +
     # cargo check(5~20) + checkout/setup(~3) 取和值并留余量。真正的挂死仍由各步骤兜。
@@ -627,35 +662,38 @@ jobs:
           ps -eo pcpu,rss,comm --sort=-pcpu 2>/dev/null | head -6 || true
 
   # ──────────────────────────────────────────────────────────────────────────
-  # [2026-01-01 · heavy 槽位收敛] rust-smoke + cargo-test(doctest) 合并为本作业。
-  # 槽位 4 → 2 的另一半，动机同 rust-static。
-  # 顺序有意为之：5-service smoke 是 <3 分钟的轻量准入（use 解析 / crate 边界缺失最快
-  # 失败），先跑它能在 doctest 之前给出快反馈；随后才编整仓跑 doctest。
-  # doctest 口径逐字保留：仍是 `cargo test --workspace --doc`、step 上限 110 分钟，
-  # 并维持原 cargo-test 的「不用 sccache」语义（原 enable-sccache: 'false'，合并后由
-  # doctest 步骤上的 RUSTC_WRAPPER='' 表达，其余步骤照常用 sccache）。
+  # [2027-01-02 · 重新拆分 doctest] 本作业只留 5-service smoke + scm route parity，
+  # doctest 拆成独立作业 rust-doctest（紧随其后）。
+  # 拆分动机（实测）：2027-01-02 三条 PR 的 Rust Unit 分别在 ws03-03 / ws04-01 / ws07-01
+  # 三条不同 runner 上同时跑到 48–52 分钟仍未收尾，`Heavy Verdict · 长跑汇总` 迟迟不能绿，
+  # 整条合入队列被这**一个**串行作业拖住；而 50 分钟的主体是 doctest 侧按老口径
+  # RUSTC_WRAPPER='' 全量重编 43 个 crate（原 cargo-test 的 enable-sccache: 'false'）。
+  # 拆分后：smoke 约 12 分钟即出结论（真代码红不再等 doctest），doctest 并行占自己的槽位。
+  # 槽位账：每 run 2 → 3 槽；但 smoke 不再等 doctest、doctest 改为复用 sccache，
+  # smoke 墙钟与 doctest 墙钟相加变取大，单 PR 的 heavy 墙钟下降而非上升。
   # ──────────────────────────────────────────────────────────────────────────
   rust-unit:
-    name: Rust Unit (doctest + 5-service smoke)
+    name: Rust Unit (5-service smoke + route parity)
     needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.stale != 'true' && ((!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    # 150 = smoke(≤20) + doctest step 上限 110 + DSN/checkout/setup/收尾余量。
-    # job 上限必须大于 step 上限之和，否则会重现「撞 job 上限、日志尾部只有容器收尾」。
-    timeout-minutes: 150
+    # 45 = smoke(≤20) + parity(≤5) + DSN/checkout/setup/收尾余量。
+    # doctest 已拆到 rust-doctest，不再与轻量准入共享这个上限。
+    timeout-minutes: 45
     env:
       POSTGRES_VERSION: '16'
     steps:
       - name: Resolve DSN（宿主 PG18，固定 5432）
         run: |
           SU='postgres://postgres:postgres@localhost:5432/postgres'
-          psql "$SU" -v ON_ERROR_STOP=1 -q <<'SQL'
+          : "${TOPEMS_TEST_DB_PASSWORD:?TOPEMS_TEST_DB_PASSWORD（repo secret）未配置}"
+          psql "$SU" -v ON_ERROR_STOP=1 -v pw="$TOPEMS_TEST_DB_PASSWORD" -q <<'SQL'
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             ELSE
-              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             END IF;
           END
           $$;
@@ -668,15 +706,23 @@ jobs:
           $do$;
           GRANT topems_owner TO topems_test;
 
+          ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD :'pw';
           SQL
-          DB="topems_cargo_doctest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
+          DB="topems_unit_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
-          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:5432/$DB" >> "$GITHUB_ENV"
+          echo "DATABASE_URL=postgres://topems_test:${TOPEMS_TEST_DB_PASSWORD}@localhost:5432/$DB" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # [2027-01-02] 持久 target 试点（灰度 job 1/2）。checkout 默认 clean=true 会在
+          # 每个 job 开头跑 `git clean -ffdx`，把 workspace 里的 target 一起删掉，于是
+          # 每次 doctest/5-service smoke 都从零编 500+ crate。改 false 后由下一步把真实
+          # target 挂到 workspace 之外、workspace 内只留符号链接（`target/...` 相对路径不变）。
+          clean: false
+
+      - uses: ./.github/actions/target-cache
 
       - uses: ./.github/actions/setup-rust
         with:
@@ -708,11 +754,68 @@ jobs:
           SQLX_OFFLINE: "true"
         run: cargo test -p topems-scm --test openapi_route_parity
 
-      # 原 cargo-test 的判定体，逐字保留（仅补 RUSTC_WRAPPER='' 维持「无 sccache」口径）。
+  # ──────────────────────────────────────────────────────────────────────────
+  # [2027-01-02] doctest 从 rust-unit 拆出：本作业只承担 `cargo test --workspace --doc`。
+  # 口径变化：不再挂 RUSTC_WRAPPER='' —— 原 cargo-test 的 enable-sccache: false 是合并前的
+  # 保守默认，代价就是每次 run 全量重编整仓（43 crate）；现在复用宿主上跨 job/跨 run 的
+  # sccache（同 rust-static / rust-test 的口径），doctest 的编译段可直接命中缓存。
+  # 若 sccache 在 rustdoc 链路上报错，回退方式只有一处：把下方步骤的 env 加回
+  # `RUSTC_WRAPPER: ""`（作业拆分本身与它无关，不需要一起回退）。
+  # ──────────────────────────────────────────────────────────────────────────
+  rust-doctest:
+    name: Rust Doctest (workspace --doc)
+    needs: changes
+    if: needs.changes.outputs.stale != 'true' && ((!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
+    # 150 = doctest step 上限 110 + DSN/checkout/setup/收尾余量。
+    timeout-minutes: 150
+    env:
+      POSTGRES_VERSION: '16'
+    steps:
+      - name: Resolve DSN（宿主 PG18，固定 5432）
+        run: |
+          SU='postgres://postgres:postgres@localhost:5432/postgres'
+          psql "$SU" -v ON_ERROR_STOP=1 -q <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+            ELSE
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+            END IF;
+          END
+          $$;
+          DO $do$
+          BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_owner') THEN
+              CREATE ROLE topems_owner NOLOGIN;
+            END IF;
+          END
+          $do$;
+          GRANT topems_owner TO topems_test;
+
+          SQL
+          DB="topems_doctest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
+          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:5432/$DB" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache-prefix: "rust-doctest-2027-01-02"
+
+      - name: Wait for PostgreSQL
+        run: |
+          until pg_isready -h localhost -p 5432 -U topems_test; do
+            sleep 1
+          done
+
       - name: Run doctests only
         timeout-minutes: 110
-        env:
-          RUSTC_WRAPPER: ""
         run: cargo test --workspace --doc 2>&1 | tee ${RUNNER_TEMP:-/tmp}/cargo-test-output.log
 
       - name: Test summary
@@ -745,7 +848,7 @@ jobs:
   mes-online-check:
     name: Gate · mes online compile (real schema snapshot)
     needs: changes
-    if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.stale != 'true' && ((((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     timeout-minutes: 55
     # [2026-12-31] 迁离 docker service 容器（原 postgres:18）：改用 runner 宿主上的 PG18
@@ -801,7 +904,7 @@ jobs:
     # （job 159606542446 / topems-ws09-03，Diagnose 实测 nproc=4、sccache 0 error）。
     # 编译正确性本来就由 Gate L（cargo check --all-targets -D warnings）与 Rust Lint
     # 在 ci 改动时兜住，这里再把整仓测试目标编一遍纯属浪费；真跑用例留给 rust 改动。
-    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    if: needs.changes.outputs.stale != 'true' && ((((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     # [2026-12-24 #2205] heavy → rust：本作业要编整仓测试目标，落 heavy 池会与长跑作业抢槽、
     # 并可能被分到 4 核 lane（job 159606542446 / ws09-03 即 4 核实测）；rust 池是从 heavy
     # 长跑里拆出来的 6 条独立 lane，避免与长跑抢槽。实际核数由宿主 cgroup CPUQuota 决定，
@@ -843,13 +946,14 @@ jobs:
       - name: Resolve DSN（宿主 PG18 / Redis）
         run: |
           SU='postgres://postgres:postgres@localhost:5432/postgres'
-          psql "$SU" -v ON_ERROR_STOP=1 -q <<'SQL'
+          : "${TOPEMS_TEST_DB_PASSWORD:?TOPEMS_TEST_DB_PASSWORD（repo secret）未配置}"
+          psql "$SU" -v ON_ERROR_STOP=1 -v pw="$TOPEMS_TEST_DB_PASSWORD" -q <<'SQL'
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             ELSE
-              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             END IF;
           END
           $$;
@@ -862,11 +966,12 @@ jobs:
           $do$;
           GRANT topems_owner TO topems_test;
 
+          ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD :'pw';
           SQL
           DB="topems_rusttest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
-          DSN="postgres://topems_test:topems_test_secret@localhost:5432/$DB"
+          DSN="postgres://topems_test:${TOPEMS_TEST_DB_PASSWORD}@localhost:5432/$DB"
           IDX=$(( (GITHUB_RUN_ID + GITHUB_RUN_ATTEMPT) % 8 ))
           R0=$(( IDX * 2 )); R1=$(( IDX * 2 + 1 ))
           redis-cli -n "$R0" flushdb >/dev/null 2>&1 || true
@@ -1106,7 +1211,7 @@ jobs:
     # ws09 日志 03:58→05:21），占 17 个槽里的 1 个整整一小时四十分钟；而 PR 每 push
     # 都会触发一次，等于把最贵的作业放在最容易重复消费的位置。正确性由 cargo-check /
     # Rust Tests / db-tests 在 PR 上守，覆盖率回归交给夜间 schedule + 手动 dispatch。
-    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))
+    if: needs.changes.outputs.stale != 'true' && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     timeout-minutes: 110
     # [2026-12-31] 迁离 docker service 容器：postgres → 宿主 PG18，redis → 宿主 redis-server
@@ -1115,13 +1220,14 @@ jobs:
       - name: Resolve DSN（宿主 PG18 / Redis）
         run: |
           SU='postgres://postgres:postgres@localhost:5432/postgres'
-          psql "$SU" -v ON_ERROR_STOP=1 -q <<'SQL'
+          : "${TOPEMS_TEST_DB_PASSWORD:?TOPEMS_TEST_DB_PASSWORD（repo secret）未配置}"
+          psql "$SU" -v ON_ERROR_STOP=1 -v pw="$TOPEMS_TEST_DB_PASSWORD" -q <<'SQL'
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             ELSE
-              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             END IF;
           END
           $$;
@@ -1134,11 +1240,12 @@ jobs:
           $do$;
           GRANT topems_owner TO topems_test;
 
+          ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD :'pw';
           SQL
           DB="topems_covtest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
-          DSN="postgres://topems_test:topems_test_secret@localhost:5432/$DB"
+          DSN="postgres://topems_test:${TOPEMS_TEST_DB_PASSWORD}@localhost:5432/$DB"
           IDX=$(( (GITHUB_RUN_ID + GITHUB_RUN_ATTEMPT + 3) % 8 ))
           R0=$(( IDX * 2 )); R1=$(( IDX * 2 + 1 ))
           redis-cli -n "$R0" flushdb >/dev/null 2>&1 || true
@@ -1155,6 +1262,16 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # [2027-01-02] 持久 target 试点（灰度 job 2/2）。本 job 用相对路径
+          # `target/llvm-cov-report` / `target/lcov.info` 出报告，挂载式（符号链接）不改这些
+          # 路径语义；换 runner 级 CARGO_TARGET_DIR 会让它们全部落空，故只走挂载式。
+          # 插桩产物与普通 debug 产物指纹互斥，用独立 key，避免和 rust-unit 同一目录互相失效。
+          clean: false
+
+      - uses: ./.github/actions/target-cache
+        with:
+          key: cov
+          budget-gb: '20'
 
       - uses: ./.github/actions/setup-rust
         with:
@@ -1262,7 +1379,7 @@ jobs:
     needs: [changes]
     # 2026-12-27：`ci` → `rust_policy`。安全扫描的输入是依赖锁与 deny.toml，scripts/** 改动不影响结论；
     # 改 deny.toml 仍会重跑（rust_policy 命中），改 Rust 也仍会跑（rust 命中）。
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.rust_policy == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.stale != 'true' && ((!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.rust_policy == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
     timeout-minutes: 30
     steps:
@@ -1304,7 +1421,7 @@ jobs:
     # 同上：解耦 rust-test，否则 ci-only PR 上这条安全门禁会被 needs 连带跳过。
     needs: [changes]
     # 2026-12-27：`ci` → `rust_policy`（deny.toml / Rust 依赖锁），口径同 rust-audit。
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.rust_policy == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.stale != 'true' && ((!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.rust_policy == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
     timeout-minutes: 20
     steps:
@@ -1344,7 +1461,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   nightly-failure-notify:
     name: Nightly Failure Notify (schedule only)
-    needs: [rust-static, rust-unit, rust-test, mes-online-check]
+    needs: [rust-static, rust-unit, rust-doctest, rust-test, mes-online-check]
     if: (github.event_name == 'schedule' && failure()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-1"]') }}
     timeout-minutes: 30
@@ -1357,7 +1474,8 @@ jobs:
           script: |
             const gateResults = {
               'rust-static (fmt + clippy + cargo check)': '${{ needs.rust-static.result }}',
-              'rust-unit (doctest + 5-service smoke)': '${{ needs.rust-unit.result }}',
+              'rust-unit (5-service smoke + route parity)': '${{ needs.rust-unit.result }}',
+              'rust-doctest (workspace --doc)': '${{ needs.rust-doctest.result }}',
               'rust-test': '${{ needs.rust-test.result }}',
               'mes-online-check': '${{ needs.mes-online-check.result }}',
             };
@@ -1401,7 +1519,7 @@ jobs:
   db-tests:
     name: Gate · DB integration tests (${{ matrix.group }})
     needs: changes
-    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.migration == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.stale != 'true' && ((((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.migration == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, db]
     # [2026-12-19] 75 -> 120：第 7 步是 10 次独立 cargo test（8 crate --lib + shared-auth 2 e2e），
     # 每次 feature 统一结果不同导致公共依赖重编译（crm 一轮就 35 分钟）。实测 2834 断言全绿、
@@ -1616,7 +1734,7 @@ jobs:
     # 2026-12-27：`ci` → `gate_scripts`（scripts/ci/** + 本 workflow 自身）。spec 门实跑的是
     # scripts/ci/spec-floor-check.mjs 这类脚本，以及 Rust 侧路由注解 + docs/api 契约；
     # scripts/pr-*.sh 之类的辅助脚本改动不影响它的结论（#2307 实测：只加一个运维 .sh 排上 91m37s）。
-    if: ((github.event_name != 'push' || github.ref_type != 'branch' || github.ref == 'refs/heads/main') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs_contract == 'true' || needs.changes.outputs.gate_scripts == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.stale != 'true' && (((github.event_name != 'push' || github.ref_type != 'branch' || github.ref == 'refs/heads/main') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs_contract == 'true' || needs.changes.outputs.gate_scripts == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     # 12-26 收敛：spec 改走专用标签 `spec`，每宿主仅 1 条（ws03-07 / ws04-07 / ws07-04 / ws09-06 / ws10-13，
     # 由 /etc/topems/lane-inventory.tsv 声明、topems-label-reconcile.timer 每 5 分钟维持）。原先挂 lane-2 时
     # 一台宿主会同时接 3 条 spec 门禁，同机 3 条 lane 各自从头跑 `cargo build -p topems-server --bin openapi-gen`；
@@ -1739,7 +1857,7 @@ jobs:
     needs: changes
     # 2026-12-27：`ci` → `gate_scripts`。本作业唯一消费的 scripts/ci 输入是 init-test-db.sh
     # 与同类门禁脚本，这两类都在 gate_scripts 里；辅助脚本改动不再排这条 60 分钟作业。
-    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.gate_scripts == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    if: needs.changes.outputs.stale != 'true' && ((((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.gate_scripts == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     # [2026-12-31] lane-1 → db。lane-1 是 4 条 lane、**全部在 ws09 一台宿主**，
     # 而本作业是 heavy-verdict 唯一钉 lane-1 的 PR 侧消费者 —— 于是它成了全仓合并的
     # 串行点，并两次把整个仓库卡死：① 12-30 夜间 ws09 关机 ⇒ lane-1 0/4 ⇒ 本作业
@@ -1812,7 +1930,7 @@ jobs:
     # 2026-12-27：`ci` → `gate_scripts`（它跑的 scripts/ci/check-*.mjs|py|sh 都在里面）。
     # `runs-on` 保持 main 的 `db`（#2314 拆出的 DB 长跑专用池）；本 PR 只改触发口径，
     # 不动路由——路由变更要单独 PR 由 owner 拍（评审：宿主侧 lane 台账仓内无法验证）。
-    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.gate_scripts == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.stale != 'true' && ((((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.gate_scripts == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, db]
     timeout-minutes: 45
     env:
@@ -1825,13 +1943,14 @@ jobs:
       - name: Resolve DSN（宿主 PG18，固定 5432）
         run: |
           SU='postgres://postgres:postgres@localhost:5432/postgres'
-          psql "$SU" -v ON_ERROR_STOP=1 -q <<'SQL'
+          : "${TOPEMS_TEST_DB_PASSWORD:?TOPEMS_TEST_DB_PASSWORD（repo secret）未配置}"
+          psql "$SU" -v ON_ERROR_STOP=1 -v pw="$TOPEMS_TEST_DB_PASSWORD" -q <<'SQL'
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             ELSE
-              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             END IF;
           END
           $$;
@@ -1844,11 +1963,12 @@ jobs:
           $do$;
           GRANT topems_owner TO topems_test;
 
+          ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD :'pw';
           SQL
           DB="topems_migtest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
-          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:5432/$DB" >> "$GITHUB_ENV"
+          echo "DATABASE_URL=postgres://topems_test:${TOPEMS_TEST_DB_PASSWORD}@localhost:5432/$DB" >> "$GITHUB_ENV"
           # 下方 up-down-up 清 schema 与 DROP/CREATE DATABASE 的裸 psql/createdb 不读
           # DATABASE_URL；导出库名与 PGPORT，让 libpq 默认连接指向同一个库/端口（#1270）。
           echo "DB_TEST_NAME=$DB" >> "$GITHUB_ENV"
@@ -2200,7 +2320,7 @@ jobs:
   hrm-setup-smoke:
     name: Gate · HRM setup API smoke (baseline rebuild)
     needs: changes
-    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.hrm == 'true' && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.stale != 'true' && ((((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.hrm == 'true' && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, db]
     timeout-minutes: 45
     env:
@@ -2208,7 +2328,7 @@ jobs:
       RUSTC_WRAPPER: ''
       PGHOST: localhost
       PGUSER: topems_test
-      PGPASSWORD: topems_test_secret
+      PGPASSWORD: ${{ secrets.TOPEMS_TEST_DB_PASSWORD }}
       HRM_PORT: '18022'
       DEVELOPMENT_MODE: '1'
       APP_ENV: test
@@ -2219,13 +2339,14 @@ jobs:
       - name: Resolve DSN（宿主 PG18，固定 5432）
         run: |
           SU='postgres://postgres:postgres@localhost:5432/postgres'
-          psql "$SU" -v ON_ERROR_STOP=1 -q <<'SQL'
+          : "${TOPEMS_TEST_DB_PASSWORD:?TOPEMS_TEST_DB_PASSWORD（repo secret）未配置}"
+          psql "$SU" -v ON_ERROR_STOP=1 -v pw="$TOPEMS_TEST_DB_PASSWORD" -q <<'SQL'
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             ELSE
-              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             END IF;
           END
           $$;
@@ -2238,11 +2359,12 @@ jobs:
           $do$;
           GRANT topems_owner TO topems_test;
 
+          ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD :'pw';
           SQL
           DB="topems_hrm_smoke_test_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
-          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:5432/$DB" >> "$GITHUB_ENV"
+          echo "DATABASE_URL=postgres://topems_test:${TOPEMS_TEST_DB_PASSWORD}@localhost:5432/$DB" >> "$GITHUB_ENV"
           echo "DB_TEST_NAME=$DB" >> "$GITHUB_ENV"
           # rebuild-from-baseline.sh 用 `psql -h "$PGHOST"` 且不读 DATABASE_URL，需显式 PGPORT。
           echo "PGPORT=5432" >> "$GITHUB_ENV"
@@ -2332,6 +2454,7 @@ jobs:
       - changes
       - rust-static
       - rust-unit
+      - rust-doctest
       - mes-online-check
       - rust-test
       - rust-coverage
@@ -2374,13 +2497,20 @@ jobs:
           BASE_GATE_SCRIPTS_OUTCOME: ${{ steps.base_gate_scripts.outcome }}
         run: |
           set -uo pipefail
+          # head 已被同分支新提交取代时，长跑作业整组被 if 跳过：这里直接给结论并退出，
+          # 不算绿也不算红（结论以最新 head 的新 run 为准），也不占用后续步骤的时间。
+          if [[ "${{ needs.changes.outputs.stale }}" == "true" ]]; then
+            echo "::notice::本 run 的 head 已被同分支新提交取代，长跑作业整组跳过；结论以最新 head 的新 run 为准"
+            echo "### Heavy Verdict：head 已被取代，长跑未执行（未占槽位）" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+            exit 0
+          fi
           # base 分支脚本检出失败＝基础设施红（网络/限流），不是本 PR 的代码结论：
           # 打 title=infra-red 注解交给 pr-merge.sh 降级并触发 rerun，不在此判红。
           if [ "${BASE_GATE_SCRIPTS_OUTCOME:-}" != "success" ]; then
             echo "::warning::base 分支门禁脚本检出结果=${BASE_GATE_SCRIPTS_OUTCOME:-空}（.ci-base 可能不完整）"
             echo "::error title=infra-red::base 分支门禁脚本检出未成功（outcome=${BASE_GATE_SCRIPTS_OUTCOME:-空}），归因与门禁脚本可能取不到，按基础设施红处理"
           fi
-          RESULTS="${{ needs.rust-static.result }} ${{ needs.rust-unit.result }} ${{ needs.mes-online-check.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.db-tests.result }} ${{ needs.openapi-spec-gate.result }} ${{ needs.runtime-sql-contract-gate.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }}"
+          RESULTS="${{ needs.rust-static.result }} ${{ needs.rust-unit.result }} ${{ needs.rust-doctest.result }} ${{ needs.mes-online-check.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.db-tests.result }} ${{ needs.openapi-spec-gate.result }} ${{ needs.runtime-sql-contract-gate.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }}"
           # 本轮「本该真跑」的长跑作业：changes 判定有相关改动、且没显式 skip_rust、
           # 且不是 push 到分支（push 分支上这批作业按条件整组跳过，不构成假绿）。
           # 2026-12-24 实测的洞：Rust Lint 撞 75 分钟 job 上限被记成 cancelled（1/9），
@@ -2490,6 +2620,7 @@ jobs:
           # 的「不看 skip_rust」口径。
           want rust-static               "${{ needs.rust-static.result }}"              "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED" "$NO_SKIP")"
           want rust-unit                 "${{ needs.rust-unit.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED")"
+          want rust-doctest              "${{ needs.rust-doctest.result }}"             "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED")"
           want rust-test                 "${{ needs.rust-test.result }}"                 "$(and_all "$PR_OR_MANUAL" "$RUST_CHANGED" "$NO_SKIP")"
           want rust-coverage             "${{ needs.rust-coverage.result }}"             "$(and_all "$SCHED_OR_DISPATCH" "$RUST_OR_CI" "$NO_SKIP")"
           want rust-audit                "${{ needs.rust-audit.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_OR_POLICY" "$NO_SKIP")"
@@ -2516,7 +2647,8 @@ jobs:
             echo "| 作业 | 结果 |"
             echo "|---|---|"
             echo "| Rust Static (fmt+clippy+check) | ${{ needs.rust-static.result }} |"
-            echo "| Rust Unit (doctest+smoke) | ${{ needs.rust-unit.result }} |"
+            echo "| Rust Unit (smoke+parity) | ${{ needs.rust-unit.result }} |"
+            echo "| Rust Doctest (workspace --doc) | ${{ needs.rust-doctest.result }} |"
             echo "| MES Online Check | ${{ needs.mes-online-check.result }} |"
             echo "| Rust Tests | ${{ needs.rust-test.result }} |"
             echo "| Rust Coverage | ${{ needs.rust-coverage.result }} |"

@@ -953,6 +953,40 @@ jobs:
         continue-on-error: true
         run: python3 scripts/ci/check-gate-ci-coverage.py --check
 
+      # [2027-01-02] 基线清理第 2 批：从 scripts/ci/gate-ci-coverage-baseline.json 里挑「全量模式
+      # 本树 PASS + 有真 --selftest（输出带自证标记）+ 秒级零依赖」的 6 个接进 CI。逐个实跑过：
+      # 无参数全量跑 rc=0，耗时 70ms~3.3s；--selftest 均带断言（判红/放行双向），不是「静默忽略
+      # 参数照常扫」的空转。
+      - name: "Gate — 源码不得被 base64 整文件覆盖（正常源码放行 / 被覆盖判红）"
+        id: base64_payload
+        continue-on-error: true
+        run: python3 scripts/ci/check-base64-payload.py
+
+      - name: "Gate — Docker 构建上下文（patch 路径依赖必须进构建上下文）"
+        id: docker_build_context
+        continue-on-error: true
+        run: python3 scripts/ci/check-docker-build-context.py
+
+      - name: "Gate — 被复用的路由 crate 不得硬编码 /api 前缀"
+        id: reused_route_prefix
+        continue-on-error: true
+        run: python3 scripts/ci/check-reused-route-prefix.py
+
+      - name: "Gate — 租户上下文（受守卫 Db 句柄 / 裸池判红 / fail-closed）"
+        id: tenant_context
+        continue-on-error: true
+        run: node scripts/ci/check-tenant-context.cjs
+
+      - name: "Gate — 请求事务内写入后不得返回非 2xx（需 rollback）"
+        id: txn_write_non_2xx
+        continue-on-error: true
+        run: python3 scripts/ci/check-txn-write-non2xx.py
+
+      - name: "Gate — 通知/IM/邮件 STUB 与真路由不得碰撞（归一化路径比对）"
+        id: notification_stub_collision
+        continue-on-error: true
+        run: node scripts/ci/check-notification-stub-collision.mjs
+
       - name: 汇总判定（任一子门禁红即本 job 红）
         if: always()
         run: |
@@ -987,6 +1021,12 @@ jobs:
           add "bash-var-cjk"        "${{ steps.bash_var_cjk.outcome }}"
           add "node-version-pin"    "${{ steps.node_version_pin.outcome }}"
           add "build-identity"      "${{ steps.build_identity.outcome }}"
+          add "base64-payload"      "${{ steps.base64_payload.outcome }}"
+          add "docker-build-ctx"    "${{ steps.docker_build_context.outcome }}"
+          add "route-prefix"        "${{ steps.reused_route_prefix.outcome }}"
+          add "tenant-context"      "${{ steps.tenant_context.outcome }}"
+          add "txn-write-non2xx"    "${{ steps.txn_write_non_2xx.outcome }}"
+          add "stub-collision"      "${{ steps.notification_stub_collision.outcome }}"
           add "gate-ci-coverage"    "${{ steps.gate_ci_coverage.outcome }}"
           # ── R5：changed-only 子门禁「该跑却 skipped」必须判红 ─────────────────
           # 11 个子门禁按 needs.changes.outputs 决定跑不跑；上面的 add() 只把
