@@ -293,8 +293,9 @@ Cmnd_Alias TOPEMS_SVC = /usr/bin/systemctl, /bin/systemctl
 `sudo -n systemctl is-active docker` 与绝对路径均为 rc=0。所以这不是现网故障，是「换一台机器就静默失效」的
 隐患；规矩按最坏情况写死：新脚本一律 `/usr/bin/systemctl`。
 
-尚未改的裸调用点：`lane-reconcile.sh:166/173/174`、`webhook-rollout.sh:33`。改它们要连带重算清单 sha 并在
-WS04/WS09 重分发，单独一次变更做。
+2027-01-02 起这两个调用点已统一改成绝对路径（`#2758`）：`lane-reconcile.sh` 5 处（远端注册/启停）、
+`webhook-rollout.sh` 1 处（daemon-reload）；`systemctl is-active` 这类只读调用不需要 sudo，保持原样。
+改 `lane-reconcile.sh` 要连带重算清单 sha 并在 WS04/WS09 重分发——当时同批做完，全池 `drift=0`。
 
 ## 漂移比对（systemd-drift.sh）
 
