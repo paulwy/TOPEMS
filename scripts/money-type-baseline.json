@@ -1,16 +1,16 @@
 {
   "updated_at": "2027-01-02",
-  "total": 193,
+  "total": 190,
   "by_rule": {
     "M1": 65,
-    "M2": 110,
+    "M2": 107,
     "M4": 12,
     "M5": 6,
     "M3": 0
   },
   "occurrences_by_rule": {
     "M1": 65,
-    "M2": 218,
+    "M2": 211,
     "M4": 20,
     "M5": 6,
     "M3": 0
@@ -160,9 +160,6 @@
     "M1|PendingInbound.amount@svc/scm/src/modules/receipt_board.rs": 1,
     "M2|sum_cast@svc/scm/src/modules/receipt_board.rs": 1,
     "M2|total_amount@svc/scm/src/modules/requisition_auto_convert.rs": 1,
-    "M2|sum_cast@svc/scm/src/modules/requisition_integrity.rs": 2,
-    "M2|unit_price@svc/scm/src/modules/requisition_integrity.rs": 4,
-    "M2|total_price@svc/scm/src/modules/requisition_integrity.rs": 1,
     "M1|BoardRaw.total_amount@svc/scm/src/modules/requisition_landing.rs": 1,
     "M2|total_amount@svc/scm/src/modules/requisition_landing.rs": 1,
     "M1|RawRow.total_amount@svc/scm/src/modules/requisition_recovery.rs": 1,
@@ -326,7 +323,6 @@
     "M2|sum_cast@svc/scm/src/modules/purchase_order_change.rs",
     "M2|sum_cast@svc/scm/src/modules/quote_revision.rs",
     "M2|sum_cast@svc/scm/src/modules/receipt_board.rs",
-    "M2|sum_cast@svc/scm/src/modules/requisition_integrity.rs",
     "M2|sum_cast@svc/scm/src/modules/requisition_resubmit_approval.rs",
     "M2|sum_cast@svc/scm/src/modules/requisition_rework.rs",
     "M2|sum_cast@svc/scm/src/modules/return_stock_closure.rs",
@@ -366,7 +362,6 @@
     "M2|total_price@svc/scm/src/modules/purchase_order.rs",
     "M2|total_price@svc/scm/src/modules/purchase_order_change.rs",
     "M2|total_price@svc/scm/src/modules/purchase_requisition.rs",
-    "M2|total_price@svc/scm/src/modules/requisition_integrity.rs",
     "M2|transferred_amount@svc/scm/src/modules/switch_execute.rs",
     "M2|unit_price@svc/scm/src/modules/delivery_receipt.rs",
     "M2|unit_price@svc/scm/src/modules/draft_line_fill.rs",
@@ -379,7 +374,6 @@
     "M2|unit_price@svc/scm/src/modules/purchase_requisition.rs",
     "M2|unit_price@svc/scm/src/modules/quota_allocation.rs",
     "M2|unit_price@svc/scm/src/modules/quote_revision.rs",
-    "M2|unit_price@svc/scm/src/modules/requisition_integrity.rs",
     "M2|unit_price@svc/scm/src/modules/supplier_product.rs",
     "M2|unit_price@svc/scm/src/modules/supplier_quota.rs",
     "M2|unit_price@svc/scm/src/modules/switch_supplier.rs",
