@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-11-21",
+  "updated_at": "2027-01-02",
   "description": "real_module 租户中间件门禁的既存例外。仅登记已人工核对的委托/自开事务通道；新增漏挂必须修复，不得追加此表。",
   "exceptions": [
     {
@@ -14,6 +14,12 @@
       "kind": "no_txn",
       "reason": "EHS 使用 tenant_middleware_no_txn，handler 走 scope_for_tenant 自开事务（§17.2 B 类，已论证不改造）",
       "evidence": "docs/audit/2026-11/scope-api-convergence-mapping-2026-11-21.md"
+    },
+    {
+      "file": "svc/server/src/modules/search_real_module.rs",
+      "kind": "no_txn",
+      "reason": "W7-B4 no_txn 推广试点：search handler 已全部改为 scope_read_for_tenant / scope_for_tenant 显式作用域，请求事务消费点为 0",
+      "evidence": "svc/search/src/handlers.rs"
     }
   ]
 }

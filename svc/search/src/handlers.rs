@@ -23,7 +23,22 @@ use crate::scoring::{
 
 use std::collections::HashSet;
 
-use topems_shared_auth::middleware::tenant::RlsTxnCell;
+/// 请求链路的租户来源：缺、空、非法 UUID、nil 一律 400，不降级为 nil 租户。
+/// 本服务改用 `tenant_middleware_no_txn` 后，handler 自开作用域需要显式租户。
+fn require_tenant<T>(claims: &Claims) -> Result<Uuid, ApiResponse<T>> {
+    let raw = claims
+        .tenant_id
+        .as_deref()
+        .ok_or_else(|| ApiResponse::bad_request("缺少租户上下文：请提供 x-tenant-id"))?;
+    let tenant = Uuid::parse_str(raw.trim())
+        .map_err(|_| ApiResponse::bad_request("租户上下文非法：x-tenant-id 不是合法 UUID"))?;
+    if tenant.is_nil() {
+        return Err(ApiResponse::bad_request(
+            "租户上下文非法：x-tenant-id 不能是 nil UUID",
+        ));
+    }
+    Ok(tenant)
+}
 
 #[derive(Debug, Clone, FromRow)]
 struct UserSearchRow {
@@ -529,11 +544,10 @@ pub(crate) async fn search_all(
 )]
 pub async fn search_trailing_slash_handler(
     State(db): State<Db>,
-    Extension(txn_arc): Extension<RlsTxnCell>,
     Query(req): Query<SearchRequest>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<SearchResponse> {
-    search_handler(State(db), Extension(txn_arc), Query(req), Extension(claims)).await
+    search_handler(State(db), Query(req), Extension(claims)).await
 }
 
 #[utoipa::path(
@@ -555,22 +569,11 @@ pub async fn search_trailing_slash_handler(
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn search_handler(
     State(db): State<Db>,
-    Extension(txn_arc): Extension<RlsTxnCell>,
     Query(req): Query<SearchRequest>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<SearchResponse> {
     // 服务端处理耗时口径：本 handler 内的处理时间（不含后台双写与网络传输）。
     let started_at = std::time::Instant::now();
-    let mut guard = txn_arc.lock().await;
-    let txn = match guard.as_mut() {
-        Some(txn) => txn,
-        None => return ApiResponse::server_error("rls transaction unavailable"),
-    };
-    // 复用请求级 RLS 事务，只叠加事务级 search_path（不新开事务，保留租户上下文）。
-    let mut scope = match db.scope_with(txn).await {
-        Ok(scope) => scope,
-        Err(e) => return ApiResponse::server_error(&format!("scope begin failed: {e}")),
-    };
 
     let keyword = normalize_query(&req.keyword);
     if keyword.is_empty() {
@@ -578,6 +581,17 @@ pub async fn search_handler(
             "搜索关键词不能为空".to_string(),
         ));
     }
+
+    let tenant = match require_tenant(&claims) {
+        Ok(tenant) => tenant,
+        Err(resp) => return resp,
+    };
+    // 中间件不再注入请求事务，按显式租户开只读作用域。
+    // scope-exempt: no-request-txn
+    let mut scope = match db.scope_read_for_tenant(tenant).await {
+        Ok(scope) => scope,
+        Err(e) => return ApiResponse::server_error(&format!("scope begin failed: {e}")),
+    };
 
     let search_type = detect_search_type(&req.keyword).to_string();
 
@@ -800,17 +814,18 @@ pub(crate) async fn suggest_terms(
 )]
 pub async fn suggestions_handler(
     State(db): State<Db>,
-    Extension(txn_arc): Extension<RlsTxnCell>,
     Query(params): Query<SuggestionsQuery>,
+    Extension(claims): Extension<Claims>,
 ) -> ApiResponse<SuggestionsResponse> {
     let limit = params.limit.unwrap_or(10).clamp(1, 50);
 
-    let mut guard = txn_arc.lock().await;
-    let txn = match guard.as_mut() {
-        Some(txn) => txn,
-        None => return ApiResponse::server_error("rls transaction unavailable"),
+    let tenant = match require_tenant(&claims) {
+        Ok(tenant) => tenant,
+        Err(resp) => return resp,
     };
-    let mut scope = match db.scope_with(txn).await {
+    // 中间件不再注入请求事务，按显式租户开只读作用域。
+    // scope-exempt: no-request-txn
+    let mut scope = match db.scope_read_for_tenant(tenant).await {
         Ok(scope) => scope,
         Err(e) => return ApiResponse::server_error(&format!("scope begin failed: {e}")),
     };
@@ -833,15 +848,15 @@ pub async fn suggestions_handler(
 pub async fn list_recent(
     State(db): State<Db>,
     Extension(claims): Extension<Claims>,
-    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<Vec<String>> {
     let user_id: Uuid = claims.sub.parse().unwrap_or_else(|_| Uuid::nil());
-    let mut guard = txn_arc.lock().await;
-    let Some(txn) = guard.as_mut() else {
-        // 最近搜索为 best-effort 读：无请求事务时返回空列表。
+    let Ok(tenant) = require_tenant::<Vec<String>>(&claims) else {
+        // 最近搜索为 best-effort 读：缺租户上下文时返回空列表。
         return api_success(Vec::new());
     };
-    let Ok(mut scope) = db.scope_with(txn).await else {
+    // 中间件不再注入请求事务，按显式租户开只读作用域。
+    // scope-exempt: no-request-txn
+    let Ok(mut scope) = db.scope_read_for_tenant(tenant).await else {
         return api_success(Vec::new());
     };
     // best-effort 展示列表：失败返回空，但必须显形。
@@ -872,15 +887,15 @@ pub async fn list_recent(
 pub async fn clear_recent(
     State(db): State<Db>,
     Extension(claims): Extension<Claims>,
-    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<String> {
     let user_id: Uuid = claims.sub.parse().unwrap_or_else(|_| Uuid::nil());
-    let mut guard = txn_arc.lock().await;
-    let Some(txn) = guard.as_mut() else {
-        tracing::error!("RLS 事务中间件未注入");
-        return ApiResponse::server_error("清空最近搜索失败");
+    let tenant = match require_tenant(&claims) {
+        Ok(tenant) => tenant,
+        Err(resp) => return resp,
     };
-    let mut scope = match db.scope_with(txn).await {
+    // 中间件不再注入请求事务，写作用域在此显式提交。
+    // scope-exempt: no-request-txn
+    let mut scope = match db.scope_for_tenant(tenant).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!(error = %e, "清空最近搜索作用域创建失败");
@@ -893,10 +908,12 @@ pub async fn clear_recent(
         .await
     {
         tracing::error!(error = %e, "清空最近搜索删除失败");
-        // 就地中止：取回并丢弃请求事务（drop 即 ROLLBACK），不让 5xx 把它带到
-        // 中间件的回滚分支，避免「删了又回滚」看起来像一次成功的清理。
+        // 就地中止：丢弃作用域即回滚，不让 5xx 看起来像一次成功的清理。
         drop(scope);
-        guard.take();
+        return ApiResponse::server_error("清空最近搜索失败");
+    }
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "清空最近搜索提交失败");
         return ApiResponse::server_error("清空最近搜索失败");
     }
     api_success("cleared".to_string())
