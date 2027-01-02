@@ -2253,7 +2253,7 @@ pub async fn auto_audit_scheduler(db: Db) {
 #[utoipa::path(
     security(("BearerAuth" = ["finance:audit:write"])),
     post,
-    path = "/audit-v52/rules",
+    path = "/api/finance/audit-v52/rules",
     tag = "Audit-V52",
     operation_id = "create_audit_rule_handler",
     request_body = CreateAuditRuleRequest,
@@ -2286,7 +2286,7 @@ pub async fn create_audit_rule_handler(
 #[utoipa::path(
     security(("BearerAuth" = ["finance:audit:read"])),
     get,
-    path = "/audit-v52/rules",
+    path = "/api/finance/audit-v52/rules",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /audit-v52/rules"), (status = 500, description = "服务内部错误")),
 )]
@@ -2317,7 +2317,7 @@ pub async fn list_audit_rules_handler(
 #[utoipa::path(
     security(("BearerAuth" = ["finance:audit:write"])),
     put,
-    path = "/audit-v52/rules/{id}",
+    path = "/api/finance/audit-v52/rules/{id}",
     tag = "Auto-Backfill",
     request_body = UpdateAuditRuleRequest,
     params(
@@ -2357,7 +2357,7 @@ pub async fn update_audit_rule_handler(
 #[utoipa::path(
     security(("BearerAuth" = ["finance:audit:write"])),
     delete,
-    path = "/audit-v52/rules/{id}",
+    path = "/api/finance/audit-v52/rules/{id}",
     tag = "Auto-Backfill",
     params(
         ("id" = String, Path, description = "id"),
@@ -2387,7 +2387,7 @@ pub async fn delete_audit_rule_handler(
 #[utoipa::path(
     security(("BearerAuth" = ["finance:audit:read"])),
     get,
-    path = "/audit-v52/findings",
+    path = "/api/finance/audit-v52/findings",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /audit-v52/findings"), (status = 500, description = "服务内部错误")),
 )]
@@ -2445,7 +2445,7 @@ pub async fn get_audit_findings_handler(
 #[utoipa::path(
     security(("BearerAuth" = ["finance:audit:write"])),
     post,
-    path = "/audit-v52/findings/{id}/resolve",
+    path = "/api/finance/audit-v52/findings/{id}/resolve",
     tag = "Audit-V52",
     operation_id = "resolve_finding_handler",
     request_body = ResolveFindingRequest,
@@ -2483,7 +2483,7 @@ pub async fn resolve_finding_handler(
 #[utoipa::path(
     security(("BearerAuth" = ["finance:audit:write"])),
     post,
-    path = "/audit-v52/run",
+    path = "/api/finance/audit-v52/run",
     tag = "Auto-Backfill",
     request_body = RunAuditRequest,
     responses((status = 200, description = "post /audit-v52/run"), (status = 500, description = "服务内部错误")),
@@ -2525,7 +2525,7 @@ async fn detect_anomalies_handler(
 #[utoipa::path(
     security(("BearerAuth" = ["finance:audit:read"])),
     get,
-    path = "/audit-v52/anomaly/alerts",
+    path = "/api/finance/audit-v52/anomaly/alerts",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /audit-v52/anomaly/alerts"), (status = 500, description = "服务内部错误")),
 )]
@@ -2575,7 +2575,7 @@ pub async fn get_anomaly_alerts_handler(
 #[utoipa::path(
     security(("BearerAuth" = ["finance:audit:read"])),
     get,
-    path = "/audit-v52/anomaly/summary",
+    path = "/api/finance/audit-v52/anomaly/summary",
     tag = "Audit-V52",
     operation_id = "get_detection_summary_handler",
     params(DetectionSummaryQueryParams),
@@ -2611,7 +2611,7 @@ pub async fn get_detection_summary_handler(
 #[utoipa::path(
     security(("BearerAuth" = ["finance:audit:write"])),
     post,
-    path = "/audit-v52/anomaly/config",
+    path = "/api/finance/audit-v52/anomaly/config",
     tag = "Auto-Backfill",
     request_body(content = Object, description = "任意 JSON 请求体"),
     responses((status = 200, description = "post /audit-v52/anomaly/config"), (status = 500, description = "服务内部错误")),
@@ -2663,7 +2663,7 @@ pub async fn configure_detection_handler(
 #[utoipa::path(
     security(("BearerAuth" = ["finance:audit:read"])),
     get,
-    path = "/audit-v52/alerts",
+    path = "/api/finance/audit-v52/alerts",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /audit-v52/alerts"), (status = 500, description = "服务内部错误")),
 )]
@@ -2714,7 +2714,7 @@ pub async fn get_alerts_handler(
 #[utoipa::path(
     security(("BearerAuth" = ["finance:audit:write"])),
     post,
-    path = "/audit-v52/alerts/config",
+    path = "/api/finance/audit-v52/alerts/config",
     tag = "Audit-V52",
     operation_id = "create_alert_config_handler",
     request_body = CreateAlertConfigRequest,
@@ -2753,7 +2753,7 @@ pub async fn create_alert_config_handler(
 #[utoipa::path(
     security(("BearerAuth" = ["finance:audit:read"])),
     get,
-    path = "/audit-v52/alerts/config/list",
+    path = "/api/finance/audit-v52/alerts/config/list",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /audit-v52/alerts/config/list"), (status = 500, description = "服务内部错误")),
 )]
@@ -2780,7 +2780,7 @@ pub async fn list_alert_configs_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:audit:write"])),
-    path = "/audit-v52/alerts/{id}/acknowledge",
+    path = "/api/finance/audit-v52/alerts/{id}/acknowledge",
     tag = "Auto-Backfill",
     request_body = AcknowledgeAlertRequest,
     params(
