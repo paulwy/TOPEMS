@@ -25,6 +25,13 @@
 跳过规则：连不上库时输出 SKIP 并返回 0（不让 Postgres 没起来卡住 push），
 要强制要求数据库用 `--require-db`。
 
+启动即采样（2027-01-02 补）：脚本一进 main 就采一次 1 分钟负载，超过安静线
+（核数×0.35，与 `_wait_quiet` 同一口径）立即输出 SKIP 并返回 0，不再进压测。
+原因是 `_wait_quiet` 只等 150s，等不到也会继续测，而常驻高负载机器（本机 2027-01
+常态 load 100+）上首测一轮就要 40~50 分钟——等安静无望、读数还不可信，把一次 push
+拖成半小时。高负载是环境事实，不是实现劣化，按未判定处理；要强制现测用
+`--force-measure`，反向探针 `--probe-degrade` 也不走这条快速跳过。
+
 运行环境（2026-12-04 重签后恢复随 push 跑）
 ----------------------------------------
 本机（MacBook Air，无风扇）20 线程纯单行热点实测的 p99 比值分布是 1.45~1.59
@@ -64,10 +71,14 @@ TXNS = 5000           # 每客户端事务数；20×5000 = 10 万样本，p99 �
 WARMUP_TXNS = 500     # 预热丢弃样本：暖连接/计划/页缓存，压低冷样本的首轮偏差
 MEASURE_ROUNDS = 5    # short/long 每轮翻转先后跑 5 轮，逐轮配对取比值中位
 RETRY_ON_FAIL = True  # 首轮红时最多重测到三次，取比值中位那次的判定
-RETRY_WALL_BUDGET_S = 600.0  # 重测总预算：一轮就是 5 组配对 × 5000 事务，本机带负载时要 6~8 分钟；
+RETRY_WALL_BUDGET_S = 600.0  # 重测预算：一轮就是 5 组配对 × 5000 事务，本机带负载时要 6~8 分钟；
                              # 无上限地重测三次会把一次 push 拖过 40 分钟，而第三次还在翻倍事务量，
-                             # 只拉长压测、加剧降频，对中位比值没有帮助。超预算未测满三次按
-                             # 「测量未完成」处理（与「不安静不判红」同口径），不拿半程读数阻断推送。
+                             # 只拉长压测、加剧降频，对中位比值没有帮助。预算从脚本入口（main 开头）
+                             # 开始计时，所以首测耗时也计入——首测已经吃掉 10 分钟时不再追加两次重测。
+                             # 超预算未测满三次按「测量未完成」处理（与「不安静不判红」同口径），
+                             # 不拿半程读数阻断推送。
+STARTUP_LOAD_RATIO = 0.35    # 启动即采样的安静线：与 _wait_quiet 的 limit 同口径（核数×0.35，
+                             # 下限 2.0）。只采样一次，超线直接 SKIP，不再等 150s 后照测。
 
 
 def load_bench():
@@ -107,6 +118,36 @@ def _pick_median(runs: list[dict]) -> dict:
     return pick
 
 
+def quiet_limit() -> float:
+    """安静线：核数×0.35，下限 2.0。启动即采样与 _wait_quiet 共用这一处口径。"""
+    return max(2.0, (os.cpu_count() or 4) * STARTUP_LOAD_RATIO)
+
+
+def load_now() -> float | None:
+    """当前 1 分钟负载；平台不支持 getloadavg 时返回 None（当作采样未知，不跳过）。"""
+    try:
+        return os.getloadavg()[0]
+    except OSError:
+        return None
+
+
+def startup_skip_reason(load: float | None, limit: float, *, force: bool, probe: bool) -> str:
+    """启动即采样的判定：返回 SKIP 原因，空串表示继续压测。
+
+    单独抽成函数是为了能在 `--selftest` 里反证——和 judge() 一样，判据必须能被证明
+    「高负载会跳过、强制与探针不会被跳过」，而不是只写在 main 里的 if。
+    """
+    if probe:
+        return ''            # 反向探针必须真跑，否则证明不了门禁能拦住劣化
+    if force:
+        return ''            # 手动复跑显式要求现测
+    if load is None:
+        return ''            # 平台不支持 getloadavg：采样未知，不据未知跳过
+    if load <= limit:
+        return ''
+    return f'启动即采样负载 {load:.1f} > 安静线 {limit:.1f}（核数×{STARTUP_LOAD_RATIO}），本次不压测、不判定'
+
+
 def _wait_quiet(max_wait: float = 150.0) -> bool:
     """等机器静默再压测。
 
@@ -114,15 +155,16 @@ def _wait_quiet(max_wait: float = 150.0) -> bool:
     缓存被污染的状态：同一份数据在空闲机器上测是 1.27~1.46×，紧跟在全量门禁后面测
     是 1.55~1.71×。差值不是实现劣化，是测量环境。开始前等 1 分钟负载回落到核数一半
     以下、并连续 3 次采样稳定；超时也继续，只把等待情况打出来。
+
+    注：这里只处理「进了压测之后的短时抖动」；常驻高负载在 main 入口就被启动即采样
+    拦下并 SKIP，不会走到这一步。
     """
-    cpu = os.cpu_count() or 4
-    limit = max(2.0, cpu * 0.35)
+    limit = quiet_limit()
     t0 = time.time()
     stable = 0
     while time.time() - t0 < max_wait:
-        try:
-            load = os.getloadavg()[0]
-        except OSError:
+        load = load_now()
+        if load is None:
             return True
         if load <= limit:
             stable += 1
@@ -280,19 +322,43 @@ def selftest() -> int:
     if not any('失败事务' in x for x in f):
         bad.append('失败事务未命中')
 
+    # 启动即采样：高负载必须跳过，强制/探针/未知采样不能跳过（否则门禁变哑）。
+    limit = quiet_limit()
+    if not startup_skip_reason(limit * 3, limit, force=False, probe=False):
+        bad.append('启动即采样：超线负载未触发 SKIP（高负载会白跑 40 分钟）')
+    if startup_skip_reason(limit * 0.5, limit, force=False, probe=False):
+        bad.append('启动即采样：安静负载被误跳过（会把真读数全部吞掉）')
+    if startup_skip_reason(limit, limit, force=False, probe=False):
+        bad.append('启动即采样：恰等于安静线的负载被误跳过（判据应含等号）')
+    if not startup_skip_reason(limit + 0.01, limit, force=False, probe=False):
+        bad.append('启动即采样：刚过安静线未被跳过（边界该按超线即 SKIP 处理）')
+    if not startup_skip_reason(limit * 3, limit, force=True, probe=False) == '':
+        bad.append('启动即采样：--force-measure 未能越过高负载跳过')
+    if startup_skip_reason(limit * 3, limit, force=False, probe=True) != '':
+        bad.append('启动即采样：--probe-degrade 被跳过（反证探针必须真跑）')
+    if startup_skip_reason(None, limit, force=False, probe=False) != '':
+        bad.append('启动即采样：采样未知（getloadavg 不可用）时不应跳过')
+
     if bad:
         print('[Gate WMS-LOCK-BUDGET] SELFTEST FAIL', file=sys.stderr)
         for b in bad:
             print(f'  - {b}', file=sys.stderr)
         return 1
-    print('[Gate WMS-LOCK-BUDGET] SELFTEST PASS：健康放行 / p99·等锁·失败事务 三维命中 + 吞吐塌不误判为阻断')
+    print('[Gate WMS-LOCK-BUDGET] SELFTEST PASS：健康放行 / p99·等锁·失败事务 三维命中'
+          ' + 吞吐塌不误判为阻断 + 启动即采样高负载跳过、强制与探针不跳过')
     return 0
 
 
 def main() -> int:
+    # 预算起点：挪到脚本入口。原来在首测之后才赋值，等于只约束重测、不约束首测，
+    # 高负载下一次首测就能吃掉 40~50 分钟。挪到这里后首测耗时同样计入 600s 预算。
+    t_start = time.time()
+
     ap = argparse.ArgumentParser()
     ap.add_argument('--check', action='store_true', help='门禁模式：不通过返回 1')
     ap.add_argument('--require-db', action='store_true', help='连不上库算失败而不是跳过')
+    ap.add_argument('--force-measure', action='store_true',
+                    help='跳过入口的启动即采样，高负载机器上也强制现测（手动复跑用）')
     ap.add_argument('--probe-degrade', type=float, default=0.0,
                     help='反向探针：给 long 形态注入 N 秒 pg_sleep，门禁应 FAIL')
     ap.add_argument('--txns', type=int, default=TXNS)
@@ -310,6 +376,16 @@ def main() -> int:
         print(msg)
         return 1 if a.require_db else 0
 
+    # 启动即采样：负载一旦超线就立刻 SKIP，不进压测。常驻高负载（核数×0.35 以上）下
+    # 首测一轮 40~50 分钟、读数还不具判别力，等安静也无望，所以这里不做等待。
+    skip = startup_skip_reason(load_now(), quiet_limit(), force=a.force_measure,
+                               probe=bool(a.probe_degrade))
+    if skip:
+        print(f'[Gate WMS-LOCK-BUDGET] SKIP：{skip}')
+        print('  机器空闲时复跑：python3 scripts/audit-wms-lock-budget.py --check')
+        print('  要在此负载下强制现测：加 --force-measure')
+        return 0
+
     try:
         res = measure(bench, a.txns, a.probe_degrade)
     except BenchBusy as e:
@@ -323,7 +399,6 @@ def main() -> int:
     # 一次读数贴线很常见（本机分布 1.45~1.69，2026-12-06 重签上限 1.75）。判据不放宽，改成「最多测三次、
     # 取比值中位那一次的判定」——真劣化（2.0× 以上）三次都红，噪声只会让其中一两次红。
     attempts = [(res, fails, notes)]
-    t_start = time.time()
     budget_exhausted = False
     while attempts[-1][1] and RETRY_ON_FAIL and not a.probe_degrade and len(attempts) < 3:
         if time.time() - t_start > RETRY_WALL_BUDGET_S:
