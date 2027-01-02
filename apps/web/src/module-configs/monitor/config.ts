@@ -322,7 +322,7 @@ export const monitorNavConfig: ModuleNavConfig = {
       labelKey: 'monitor.nav.monitor-settings',
       icon: 'Settings',
       path: MONITOR_PATHS.settings,
-      permission: 'monitor:read',
+      permission: 'monitor:admin',
       order: 1,
       group: 'setting',
       showInSidebar: false,

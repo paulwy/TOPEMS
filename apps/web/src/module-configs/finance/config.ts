@@ -845,7 +845,7 @@ export const financeNavConfig: ModuleNavConfig = {
       labelKey: 'finance.nav.finance-receivable-payable',
       icon: 'TrendingUp',
       path: FINANCE_PATHS.receivablePayable,
-      permission: 'finance:receivable:read',
+      permission: 'finance:read',
       order: 3,
       group: 'business',
       get description() {
@@ -935,7 +935,7 @@ export const financeNavConfig: ModuleNavConfig = {
       labelKey: 'finance.nav.finance-approval-config',
       icon: 'Settings',
       path: FINANCE_PATHS.approvalConfig,
-      permission: 'finance:approval_config:read',
+      permission: 'finance:admin',
       order: 6,
       group: 'setting',
       showInSidebar: false,
