@@ -9,7 +9,15 @@
           治理迁移 20261027200000_core_schema_duplicates_cleanup.sql 也明文定义 public 为权威。
           `iam` 侧的同名表是早期归位尝试留下的副本：脚本按「空副本 vs 有数据」裁决，
           两份都非空且行数不同时判红，要求先用 --db-schema 指认权威）
-  2) BE   svc/lib 里的 require_permission / check_permission / has_permission 字面量
+  2) BE   svc/lib 里的权限门，共四种形态，必须都收：
+          a) 直呼字面量        require_permission("wms:read", …)
+          b) 包装函数间接传码  fn guarded(_, code, _) { …require_permission(code)… }
+                               guarded(&s, "bi:dashboard:read", Router::new())
+          c) 枚举形式          check_permission(&claims, &ModulePermission::EquipmentWrite)
+                               （码由 shared/permission.rs 的 to_shared() 映射推出）
+          d) 模块级门          require_module_access("bi") / require_module_write("bi")
+                               只吃模块名、不成码：「该模块内任一权限/任一写码」，
+                               决定细码在运行时是否生效，单列 module_gates 记账
   3) FE   apps/web/src/config/permissions.ts 的 generated 块（由迁移生成）
           + public.core_menus.permissions->>'permission'（菜单可见性依赖它）
 
@@ -63,6 +71,21 @@ BE_CALLS = (
 
 CODE_RE = re.compile(r'^[a-z][a-z0-9_\-]*(?::[a-z0-9_\-]+)+$')
 LITERAL_RE = re.compile(r'"([a-z][a-z0-9_:\-]{2,})"')
+MODULE_NAME_RE = re.compile(r'"([a-z][a-z0-9_\-]{0,30})"')
+
+# 模块级门（形态 d）：只吃模块名，不产出权限码。语义见
+# lib/shared-auth/src/middleware/permission.rs：require_module_access = 「持有该模块内
+# 任一权限」，require_module_write = 「模块内任一写码（GET/HEAD 放行）」。它们不是某个
+# 具体码的强制点，但决定了细码在运行时是否真的生效，所以必须单独记账——既不能当成码，
+# 也不能丢（丢掉会得出「该模块后端完全没门」的错误结论）。
+MODULE_GATE_CALLS = ('require_module_access', 'require_module_write')
+
+# 包装函数间接传码（形态 b）：按子域分组挂门时，字面量不落在 require_permission 的实参上，
+# 而在这层 helper 的调用点上。只扫直呼会把 bi / tms / aps 整片判成「后端从不校验」——
+# 366 个菜单码实测有 161 个后端有门，而直呼口径只认得出 30 个。
+FN_HEAD_RE = re.compile(r'\bfn\s+(\w+)\s*\(')
+RAW_STR_RE = re.compile(r'(?:br|rb|r)(#*)?"')
+TEST_FN_RE = re.compile(r'#\[(?:tokio::)?test\b[^\]]*\]')
 
 SKIP_DIRS = {'target', 'node_modules', '.git', 'dist', 'build', '.next'}
 
@@ -76,7 +99,11 @@ def _iter_files(base: str, exts: tuple[str, ...]):
 
 
 def _call_bodies(text: str, func: str):
-    """返回某个调用的括号内文本（按括号配平截取，支持多行）。"""
+    """返回某个调用的括号内文本（按括号配平截取，支持多行）。
+
+    返回值不含最外层的 `)`：形态 b 要按位置取实参，多一个 `)` 会把裸标识符
+    变成 `code)`、让 `str.isidentifier()` 判假，整批包装调用就静默漏掉了。
+    """
     for m in re.finditer(re.escape(func) + r'\s*\(', text):
         # 跳过函数定义（`pub fn require_permission(`）
         head = text[max(0, m.start() - 8):m.start()]
@@ -91,7 +118,7 @@ def _call_bodies(text: str, func: str):
             elif ch == ')':
                 depth -= 1
             j += 1
-        yield text[i:j]
+        yield text[i:max(i, j - 1)]
 
 
 CFG_TEST_RE = re.compile(r'#\[cfg\(test\)\]')
@@ -106,6 +133,196 @@ def _strip_test_modules(text: str) -> str:
     """
     m = CFG_TEST_RE.search(text)
     return text[:m.start()] if m else text
+
+
+def _mask_source(src: str) -> tuple[str, str]:
+    """返回 (去注释·保留字符串, 去注释·去字符串)，两者与原文等长。
+
+    遮注释：`// require_permission("old:code")` 这类注释掉的旧门会被当成现役强制点。
+    遮字符串配括号：`format!("{}")` 与原始字符串里的花括号会把函数体边界算错，
+    `#[test]` 剥离就会漏剥（把测试夹具算成生产）或多剥（把生产代码砍掉）。
+    """
+    no_comment: list[str] = []
+    no_string: list[str] = []
+    i, n = 0, len(src)
+    while i < n:
+        ch = src[i]
+        # 原始字符串 r"…" / r#"…"# / br#"…"#：前缀不能是标识符的尾巴（for r"x" 除外）
+        m = RAW_STR_RE.match(src, i)
+        if m and not (i > 0 and (src[i - 1].isalnum() or src[i - 1] == '_')):
+            j = i + m.end() - m.start()
+            hashes = m.group(1) or ''
+            terminator = '"' + hashes
+            end = src.find(terminator, j)
+            j = n if end < 0 else end + len(terminator)
+            no_comment.append(src[i:j])
+            no_string.append(' ' * (j - i))
+            i = j
+            continue
+        if ch == '"':
+            j = i + 1
+            while j < n:
+                if src[j] == '\\':
+                    j += 2
+                    continue
+                if src[j] == '"':
+                    j += 1
+                    break
+                j += 1
+            else:
+                j = n
+            no_comment.append(src[i:j])
+            no_string.append(' ' * (j - i))
+            i = j
+            continue
+        if ch == '/' and i + 1 < n and src[i + 1] == '/':
+            j = src.find('\n', i)
+            j = n if j < 0 else j
+            blank = ' ' * (j - i)
+            no_comment.append(blank)
+            no_string.append(blank)
+            i = j
+            continue
+        if ch == '/' and i + 1 < n and src[i + 1] == '*':
+            depth, j = 1, i + 2
+            while j < n and depth > 0:
+                if src.startswith('/*', j):
+                    depth += 1
+                    j += 2
+                elif src.startswith('*/', j):
+                    depth -= 1
+                    j += 2
+                else:
+                    j += 1
+            blank = ''.join(c if c == '\n' else ' ' for c in src[i:j])
+            no_comment.append(blank)
+            no_string.append(blank)
+            i = j
+            continue
+        no_comment.append(ch)
+        no_string.append(ch)
+        i += 1
+    return ''.join(no_comment), ''.join(no_string)
+
+
+def _matching(text: str, idx: int, open_ch: str, close_ch: str) -> int:
+    """从 idx 处的 open_ch 起配平，返回对应 close_ch 的下标；失败返回 -1。"""
+    depth = 0
+    j = idx
+    while j < len(text):
+        if text[j] == open_ch:
+            depth += 1
+        elif text[j] == close_ch:
+            depth -= 1
+            if depth == 0:
+                return j
+        j += 1
+    return -1
+
+
+def _split_args(argtext: str) -> list[str]:
+    """按顶层逗号切参数。泛型尖括号里的逗号不切（Router<HashMap<K, V>>）。"""
+    parts: list[str] = []
+    depth = 0
+    start = 0
+    for i, ch in enumerate(argtext):
+        prev = argtext[i - 1] if i else ''
+        nxt = argtext[i + 1] if i + 1 < len(argtext) else ''
+        if ch in '([{':
+            depth += 1
+        elif ch in ')]}':
+            depth = max(0, depth - 1)
+        elif ch == '<' and (prev.isalnum() or prev in '_>') and (nxt.isalnum() or nxt in '_&'):
+            depth += 1
+        elif ch == '>' and depth > 0 and prev != '-' and nxt != '=':
+            depth -= 1
+        elif ch == ',' and depth == 0:
+            parts.append(argtext[start:i])
+            start = i + 1
+    parts.append(argtext[start:])
+    return [p.strip() for p in parts]
+
+
+def _param_names(params_text: str) -> list[str]:
+    """参数清单 → 标识符清单（位置与参数位一一对应，非标识符位补空串）。"""
+    names = []
+    for part in _split_args(params_text):
+        m = re.match(r'(?:mut\s+)?([A-Za-z_]\w*)\s*:', part)
+        names.append(m.group(1) if m else '')
+    return names
+
+
+def _wrapper_defs(masked: str, struct_text: str) -> dict[str, set[int]]:
+    """本文件里「把某个参数原样转给 BE 强制入口」的包装函数 → 该参数的位置。
+
+    只认 body 里 `require_permission(code)` 这种**裸标识符实参**：这正是形态 b 的特征。
+    调用点字面量由 _harvest 按位置取，因此不需要知道码长什么样。
+    """
+    out: dict[str, set[int]] = {}
+    for m in FN_HEAD_RE.finditer(struct_text):
+        open_idx = m.end() - 1
+        close_idx = _matching(struct_text, open_idx, '(', ')')
+        if close_idx < 0:
+            continue
+        names = _param_names(struct_text[open_idx + 1:close_idx])
+        brace = struct_text.find('{', close_idx)
+        if brace < 0:
+            continue
+        end = _matching(struct_text, brace, '{', '}')
+        if end < 0:
+            continue
+        body = masked[brace:end]
+        for func in BE_CALLS:
+            for arg in _call_bodies(body, func):
+                ident = arg.strip()
+                if ident.isidentifier() and ident in names:
+                    out.setdefault(m.group(1), set()).add(names.index(ident))
+    return out
+
+
+def _drop_ranges(struct_text: str) -> list[tuple[int, int]]:
+    """测试代码区间：[#[cfg(test)] 到文件尾] 与每个 #[test] 函数体。
+
+    2027-01 补：只砍 #[cfg(test)] 会漏掉「文件级 #[test]」——route_gate_ratchet.rs 用
+    #[test] 断言迁移里该落哪些码，这些字面量被算成生产强制点，虚增了后端门。
+    """
+    m = CFG_TEST_RE.search(struct_text)
+    if m:
+        return [(m.start(), len(struct_text))]
+    drops: list[tuple[int, int]] = []
+    for tm in TEST_FN_RE.finditer(struct_text):
+        fn = re.search(r'\bfn\s+\w+', struct_text[tm.end():])
+        if not fn:
+            continue
+        brace = struct_text.find('{', tm.end() + fn.end())
+        if brace < 0:
+            continue
+        end = _matching(struct_text, brace, '{', '}')
+        if end < 0:
+            continue
+        drops.append((tm.start(), end + 1))
+    return drops
+
+
+def _apply_drops(text: str, drops: list[tuple[int, int]]) -> str:
+    """把区间抹成空格（保持长度，便于两套视图共用同一组下标）。"""
+    if not drops:
+        return text
+    out: list[str] = []
+    pos = 0
+    for start, end in sorted(drops):
+        if end <= pos:
+            continue
+        start = max(start, pos)
+        out.append(text[pos:start])
+        out.append(' ' * (end - start))
+        pos = end
+    out.append(text[pos:])
+    return ''.join(out)
+
+
+def _strip_test_code(masked: str, struct_text: str) -> str:
+    return _apply_drops(masked, _drop_ranges(struct_text))
 
 
 def _module_code_map() -> dict:
@@ -157,11 +374,71 @@ def load_enum_permission_maps() -> tuple[dict, dict]:
     return per_svc, variant_codes
 
 
+def _harvest(text: str, rel: str, svc_table: dict, wrappers: dict[str, set[int]],
+             bucket_name: str, out: dict) -> None:
+    """从「已遮注释 + 已剥测试」的源码收四种形态，写进 out 的四个桶。"""
+    for m in SECURITY_ATTR_RE.finditer(text):
+        for lit in LITERAL_RE.findall(m.group(1)):
+            if CODE_RE.match(lit):
+                out['annotations'].setdefault(lit, set()).add(rel)
+
+    for func in BE_CALLS:
+        for body in _call_bodies(text, func):
+            # a) 直呼字面量
+            for lit in LITERAL_RE.findall(body):
+                if CODE_RE.match(lit):
+                    out[bucket_name].setdefault(lit, set()).add(rel)
+            # c) 枚举形式：&ModulePermission::EquipmentWrite / MesPermission::X.to_shared()
+            for m in ENUM_USE_RE.finditer(body):
+                variant = m.group(1)
+                code = svc_table.get(variant)
+                if code is None:
+                    candidates = variant_codes_global().get(variant, set())
+                    # 只在全局无歧义时兜底，避免把 a 服务的同名 variant 记到 b 服务
+                    if len(candidates) != 1:
+                        continue
+                    code = next(iter(candidates))
+                out[bucket_name].setdefault(code, set()).add(rel)
+
+    # b) 包装函数间接传码：按登记的「码参数位」取实参
+    for name, idxs in wrappers.items():
+        for args_text in _call_bodies(text, name):
+            parts = _split_args(args_text)
+            for idx in idxs:
+                if idx >= len(parts):
+                    continue
+                for lit in LITERAL_RE.findall(parts[idx]):
+                    if CODE_RE.match(lit):
+                        out[bucket_name].setdefault(lit, set()).add(rel)
+
+    # d) 模块级门：只记模块名，不当码
+    for func in MODULE_GATE_CALLS:
+        for body in _call_bodies(text, func):
+            for lit in MODULE_NAME_RE.findall(body):
+                if re.fullmatch(r'[a-z][a-z0-9_\-]*', lit):
+                    out['module_gates'].setdefault(lit, set()).add(rel)
+
+
+_VARIANT_CACHE: dict[str, set] = {}
+
+
+def variant_codes_global() -> dict[str, set]:
+    """variant → 码集合（跨服务）；给 _harvest 用，避免每个文件重算一遍映射。"""
+    if not _VARIANT_CACHE:
+        _, variant_codes = load_enum_permission_maps()
+        _VARIANT_CACHE.update(variant_codes)
+    return _VARIANT_CACHE
+
+
 def scan_backend() -> dict:
     """扫描 BE 强制点。test 代码单独统计，不进门禁；OpenAPI 注解另算一类。"""
-    prod, tests, annotations = {}, {}, {}
-    per_svc, variant_codes = load_enum_permission_maps()
+    per_svc, _ = load_enum_permission_maps()
     files = list(_iter_files('svc', ('.rs',))) + list(_iter_files('lib', ('.rs',)))
+
+    # 第一遍：遮注释、剥测试代码，并收集包装函数（name → 转发参数位）。
+    # 包装函数可能定义在别的文件（lib 里定义、svc 里调用），所以必须先全仓扫一遍。
+    prepared: list[tuple[str, str, str]] = []
+    wrappers: dict[str, set[int]] = {}
     for path in files:
         try:
             raw = open(path, encoding='utf-8', errors='replace').read()
@@ -169,36 +446,27 @@ def scan_backend() -> dict:
             continue
         rel = os.path.relpath(path, ROOT)
         is_test = '/tests/' in '/' + rel or rel.endswith('_test.rs') or 'tests.rs' in rel
-        text = raw if is_test else _strip_test_modules(raw)
+        masked, struct_text = _mask_source(raw)
+        if not is_test:
+            drops = _drop_ranges(struct_text)
+            masked = _apply_drops(masked, drops)
+            struct_text = _apply_drops(struct_text, drops)
+        prepared.append((rel, masked, 'test' if is_test else 'prod'))
+        if not is_test:
+            # 只在生产代码里登记包装函数：测试文件里的同名 helper 不该影响生产解析
+            for name, idxs in _wrapper_defs(masked, struct_text).items():
+                wrappers.setdefault(name, set()).update(idxs)
+
+    out = {'prod': {}, 'test': {}, 'annotations': {}, 'module_gates': {}}
+    for rel, masked, bucket_name in prepared:
         svc = rel.split(os.sep)[1] if rel.startswith('svc' + os.sep) else ''
-        svc_table = per_svc.get(svc, {})
-        for m in SECURITY_ATTR_RE.finditer(text):
-            for lit in LITERAL_RE.findall(m.group(1)):
-                if CODE_RE.match(lit):
-                    annotations.setdefault(lit, set()).add(rel)
-        for func in BE_CALLS:
-            for body in _call_bodies(text, func):
-                for lit in LITERAL_RE.findall(body):
-                    if not CODE_RE.match(lit):
-                        continue
-                    bucket = tests if is_test else prod
-                    bucket.setdefault(lit, set()).add(rel)
-                # 枚举形式：&ModulePermission::EquipmentWrite / MesPermission::X.to_shared()
-                for m in ENUM_USE_RE.finditer(body):
-                    variant = m.group(1)
-                    code = svc_table.get(variant)
-                    if code is None:
-                        candidates = variant_codes.get(variant, set())
-                        # 只在全局无歧义时兜底，避免把 a 服务的同名 variant 记到 b 服务
-                        if len(candidates) != 1:
-                            continue
-                        code = next(iter(candidates))
-                    bucket = tests if is_test else prod
-                    bucket.setdefault(code, set()).add(rel)
+        _harvest(masked, rel, per_svc.get(svc, {}), wrappers, bucket_name, out)
+
     return {
-        'prod': {k: sorted(v) for k, v in prod.items()},
-        'test': {k: sorted(v) for k, v in tests.items()},
-        'annotations': {k: sorted(v) for k, v in annotations.items()},
+        'prod': {k: sorted(v) for k, v in out['prod'].items()},
+        'test': {k: sorted(v) for k, v in out['test'].items()},
+        'annotations': {k: sorted(v) for k, v in out['annotations'].items()},
+        'module_gates': {k: sorted(v) for k, v in out['module_gates'].items()},
     }
 
 
@@ -457,6 +725,10 @@ def audit(dsn: str | None, force_schema: str | None = None) -> dict:
         'gaps': {},
     }
     report['be_calls'] = {k: len(v) for k, v in sorted(be['prod'].items())}
+    # 模块级门（require_module_access/write）覆盖的模块名。它们不是码，但决定了这些模块
+    # 的细码在运行时是否生效——下面「库里存在但 BE 从不校验」的提示必须结合它读。
+    report['module_gates'] = be['module_gates']
+    report['counts']['be_module_gates'] = len(be['module_gates'])
     # 注解码 → 出处文件（只用于门禁输出归因，不参与判定）
     report['annotation_sources'] = {k: v for k, v in sorted(be['annotations'].items())}
 
@@ -575,6 +847,12 @@ def print_report(r: dict) -> None:
     print(f'{tag} 计数: 权威 {c["authority"]} / BE 生产 {c["be_prod"]} / BE 测试 {c["be_test"]}'
           f' / FE 声明 {c["fe_declared"]}'
           + (f' / 菜单权限 {c["menu_permissions"]}' if 'menu_permissions' in c else ''))
+    gates = sorted((r.get('module_gates') or {}).keys())
+    if gates:
+        print(f'{tag} 模块级门（require_module_access/write，{len(gates)} 个模块名）：'
+              + ', '.join(gates[:30]) + (' …' if len(gates) > 30 else ''))
+        print(f'{tag} 说明：被模块门覆盖的模块，其细码由「模块内任一权限」兜底，'
+              f'不逐个出现在 BE 生产计数里属正常')
     # 菜单维度没跑成时不能静默：否则「菜单引用了不存在的权限码」整个维度消失，报告还照样 PASS
     if r.get('menu_error'):
         print(f'{tag} 菜单维度未校验：{r["menu_error"]}')
@@ -605,7 +883,10 @@ def print_report(r: dict) -> None:
         print(f'\n### 注解基线里已不存在的码 — {len(stale)} 项（可跑 --update-annotation-baseline 收缩）')
 
     unused = g.get('authority_unused_by_be') or []
-    print(f'\n### 库里存在但 BE 从不校验 — {len(unused)} 项（含菜单/前端专用码，仅提示）')
+    gate_set = set(gates)
+    covered = [c for c in unused if c.split(':')[0] in gate_set]
+    print(f'\n### 库里存在但 BE 从不校验 — {len(unused)} 项'
+          f'（其中 {len(covered)} 项属模块级门覆盖模块，仅有码无精确门；含菜单/前端专用码，仅提示）')
     for v in unused[:10]:
         print(f'  - {v}')
     if len(unused) > 10:
@@ -689,12 +970,74 @@ def selftest() -> int:
             if not (got_err and '禁止静默选一' in got_err and '--db-schema' in got_err):
                 bad.append(f'真漂移错误文本不合格 {counts}：{got_err!r}（要求写明禁止静默选一 + --db-schema）')
 
+    # ---- 2027-01 补：形态 b（包装间接传码）/ 形态 d（模块门）+ 注释与 #[test] 剥离 ----
+    wrap_src = (
+        'fn guarded(state: &AppState, code: &\'static str, router: Router<AppState>) -> Router<AppState> {\n'
+        '    router.layer(axum::middleware::from_fn(require_permission(code)))\n'
+        '}\n'
+        'fn routes(s: &AppState) -> Router<AppState> {\n'
+        '    guarded(s, "bi:dashboard:read", Router::new())\n'
+        '}\n'
+    )
+    w_masked, w_struct = _mask_source(wrap_src)
+    w_defs = _wrapper_defs(w_masked, w_struct)
+    if w_defs.get('guarded') != {1}:
+        bad.append(f'包装函数的码参数位识别错误：{w_defs}')
+    probe = {'prod': {}, 'test': {}, 'annotations': {}, 'module_gates': {}}
+    _harvest(w_masked, 'svc/analytics/src/routes.rs', {}, w_defs, 'prod', probe)
+    if 'bi:dashboard:read' not in probe['prod']:
+        bad.append('间接传码（guarded 包装）未被采集')
+    if probe['module_gates']:
+        bad.append('包装调用被误记成模块级门')
+
+    # 反证：裸变量实参（require_permission(code)）本身不能产出码，码只能来自调用点字面量
+    var_probe = {'prod': {}, 'test': {}, 'annotations': {}, 'module_gates': {}}
+    _harvest(_mask_source('fn g(code: &str) { require_permission(code); }')[0],
+             'svc/x/src/r.rs', {}, {}, 'prod', var_probe)
+    if var_probe['prod']:
+        bad.append(f'裸变量实参被误当成权限码：{sorted(var_probe["prod"])}')
+
+    # 反证：注释掉的旧门不算现役强制点
+    cmt_src = ('// require_permission("legacy:read")\n'
+               '/* require_permission("legacy2:read") */\n'
+               'fn prod() { require_permission("mes:read"); }')
+    cmt_probe = {'prod': {}, 'test': {}, 'annotations': {}, 'module_gates': {}}
+    _harvest(_mask_source(cmt_src)[0], 'svc/x/src/r.rs', {}, {}, 'prod', cmt_probe)
+    if {'legacy:read', 'legacy2:read'} & set(cmt_probe['prod']):
+        bad.append('注释里的权限码被当成强制点')
+    if 'mes:read' not in cmt_probe['prod']:
+        bad.append('遮注释后生产代码里的码丢失')
+
+    # 反证：文件级 #[test]（route_gate_ratchet.rs 形态）里的码不算生产门
+    t_src = ('#[test]\nfn declares() {\n    assert!(MIGRATION.contains("system:automation:read"));\n}\n'
+             'fn prod() { require_permission("mes:read"); }')
+    t_masked, t_struct = _mask_source(t_src)
+    t_clean = _apply_drops(t_masked, _drop_ranges(t_struct))
+    if 'system:automation:read' in t_clean:
+        bad.append('#[test] 函数体未被剥离（测试夹具被算成生产门）')
+    if 'mes:read' not in t_clean:
+        bad.append('#[test] 剥离把生产代码一起砍了')
+
+    # 形态 d：模块级门记模块名、不当码
+    gate_probe = {'prod': {}, 'test': {}, 'annotations': {}, 'module_gates': {}}
+    _harvest(_mask_source('.layer(axum::middleware::from_fn(require_module_access("bi")))')[0],
+             'svc/analytics/src/routes.rs', {}, {}, 'prod', gate_probe)
+    if 'bi' not in gate_probe['module_gates']:
+        bad.append('模块级门未记账（require_module_access("bi")）')
+    if gate_probe['prod']:
+        bad.append(f'模块名被当成权限码：{sorted(gate_probe["prod"])}')
+
+    # 泛型里的逗号不能当参数分隔（否则包装函数的参数位会错位）
+    if _split_args('Router<HashMap<String, String>>, "x"')[-1] != '"x"':
+        bad.append('泛型里的逗号被当成参数分隔')
+
     if bad:
         print('[PERM] SELFTEST FAIL', file=sys.stderr)
         for b in bad:
             print(f'  - {b}', file=sys.stderr)
         return 1
-    print('[PERM] SELFTEST PASS：调用体括号配平 / 定义跳过 / cfg(test) 剥离 / 注解与码形态'
+    print('[PERM] SELFTEST PASS：调用体括号配平 / 定义跳过 / cfg(test) 与 #[test] 剥离 / 注释遮除'
+          ' / 注解与码形态 / 包装间接传码（含裸变量不造假码）/ 模块级门记账 / 泛型逗号'
           ' / schema 裁决（唯一·唯一空表报错·空副本取有数据一份·同数同码取 public'
           '·同数不同码报错·双非空不同数报错·两空报错）')
     return 0
