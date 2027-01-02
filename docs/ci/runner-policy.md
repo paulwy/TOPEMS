@@ -574,3 +574,10 @@ PY
 - 处置：cron 全行注释、脚本移 `/root/archive/usr-local-bin-20261229/`（不删除），cron 文件头保留原因、替代能力与还原命令。
 - 能力替代：unit 起停 → `runner-health.timer`（5 分钟，仅重启 inactive 单元，走闸门）；sccache server → 首个编译自动拉起（`SCCACHE_IDLE_TIMEOUT=0`、wrapper 过滤 `--stop-server`）；`_work` 属主 → `topems-runner-chown.timer`；僵尸 worker 与磁盘 → 巡检只读告警。
 - 遗留（另 PR 收口）：`/etc/topems/pool.yaml` 的 `health_script:` 仍指向该脚本，`/etc/topems/README` 第 67 行仍写 cron 调度，均属过期文档。
+
+## 13. 2027-01-02：补「GitHub 侧 offline 但本机 listener 存活」的僵尸会话自愈
+
+- 事实：WS03 `topems-ws03-07` 出现「listener 进程活着（存活 21h、累计 CPU 仅 15min、`_diag` 无 error）、GitHub 侧判 offline 8h、07:57 一次 stop/start 后立即恢复」的形态；两套宿主自愈都覆盖不到：`runner-lane-guard.sh`（30s 一轮）只看 `enabled/active`，`topems-runner-watchdog.sh`（5min 一轮）只看「active 但无 listener 进程」。
+- 判据落点：GitHub 侧状态必须靠 runners API 取，而 7 台宿主**既无 `gh` 也无 `/etc/topems/gh-token`**（WS03 实测只有 `curl`/`jq`），令牌只在控制面 ⇒ 检测放控制面（`lane-reconcile.sh` v8，WS04 主控 / WS09 冷备，5 分钟窗口），动作放宿主（`ssh admin@<ip>` → `wsl.exe -d <distro> -u root`），**不向宿主扩散任何凭据、不新增 unit**。
+- 防误杀（对齐 §「不要拿 `status=offline` 判断可用性」）：连续 offline ≥600s 且 20s 二次采样仍 offline；宿主侧自证 `active` + 本 lane `listener≥1` + 该单元 cgroup 内 `Runner.Worker=0` + 单元运行时长 ≥300s（避开 start→stop→start 重启回环，回环单元 uptime 只有十几秒）；单 lane 2h 内最多重启 3 次，超出只告警；`STANDBY=1` 沿用 900s 接管门槛；宿主不可达只告警不动手。
+- 观测：状态落 `/home/tykj/.local/state/topems-zombie.tsv`（name/first_offline/restarts/last_restart/last_alert），告警走既有 `ci-alert` issue 通道（1h 节流）。
