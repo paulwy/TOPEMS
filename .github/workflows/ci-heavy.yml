@@ -722,7 +722,95 @@ jobs:
           # target 挂到 workspace 之外、workspace 内只留符号链接（`target/...` 相对路径不变）。
           clean: false
 
-      - uses: ./.github/actions/target-cache
+      # [2027-01-02] 持久 target 挂载，内联在本 workflow 里，不引用仓内 action。
+      # 原因：本 workflow 定义取自 base（main），代码检 PR head。仓内 action 只可能存在于
+      # head，基线上的老 PR 的 head 没有该目录 → `uses:` 直接报 "Can't find 'action.yml'"，
+      # Rust Unit 0m 红（run 53274734516 / 53274947690）。内联后与 head 内容无关。
+
+      - name: 挂载持久 target（真实目录在 workspace 外）
+        env:
+          TC_KEY: ci
+          TC_BUDGET_GB: "16"
+          TC_GLOBAL_GB: "128"
+          TC_MIN_FREE_GB: "60"
+        run: |
+          set -euo pipefail
+
+          # 与 CARGO_TARGET_DIR 互斥：两者同时存在时 cargo 会忽略符号链接
+          if [ -n "${CARGO_TARGET_DIR:-}" ]; then
+            echo "::error::CARGO_TARGET_DIR=${CARGO_TARGET_DIR} 已设置，与挂载式缓存冲突（cargo 会忽略 target 符号链接）。二者只能留一个。"
+            exit 1
+          fi
+
+          ROOT="${HOME}/target-cache"
+          CACHE="${ROOT}/${TC_KEY}-${{ runner.name }}"
+          BUDGET_MB=$(( TC_BUDGET_GB * 1024 ))
+          GLOBAL_MB=$(( TC_GLOBAL_GB * 1024 ))
+
+          # 宿主数据盘余量守卫（拿不到就 fail-open）
+          host_free=""
+          for dev in /mnt/d /mnt/c /mnt/e; do
+            if [ -d "$dev" ]; then
+              v=$(df -BG --output=avail "$dev" 2>/dev/null | tail -1 | tr -dc '0-9' || true)
+              if [ -n "$v" ]; then host_free="$v"; echo "宿主盘 ${dev} 可用 ${v}G（阈值 ${TC_MIN_FREE_GB}G）"; break; fi
+            fi
+          done
+          if [ -n "$host_free" ] && [ "$host_free" -lt "$TC_MIN_FREE_GB" ]; then
+            echo "::warning::宿主盘可用 ${host_free}G < ${TC_MIN_FREE_GB}G，本 job 不挂载持久 target，回退到 workspace 内 target（行为与未启用缓存一致）"
+            exit 0
+          fi
+
+          mkdir -p "$CACHE"
+
+          prune_one() {
+            local d=$1 cap=$2 label=$3 cur
+            cur=$(du -sm "$d" 2>/dev/null | cut -f1 || true); cur=${cur:-0}
+            if [ "$cur" -le "$cap" ]; then echo "  ${label}: ${cur}MB ≤ ${cap}MB"; return 0; fi
+            echo "  ${label}: ${cur}MB > ${cap}MB，先清 incremental"
+            rm -rf "$d"/*/incremental 2>/dev/null || true
+            cur=$(du -sm "$d" 2>/dev/null | cut -f1 || true); cur=${cur:-0}
+            if [ "$cur" -gt "$cap" ]; then
+              echo "  ${label}: 仍 ${cur}MB，再清 7 天未改的 fingerprint"
+              find "$d" -mindepth 3 -maxdepth 3 -path '*/.fingerprint/*' -type d -mtime +7 -exec rm -rf {} + 2>/dev/null || true
+              cur=$(du -sm "$d" 2>/dev/null | cut -f1 || true); cur=${cur:-0}
+            fi
+            if [ "$cur" -gt "$cap" ]; then
+              echo "::warning::${label} 裁后仍 ${cur}MB > ${cap}MB（不再删 deps，避免把这轮收益也删掉）"
+            else
+              echo "  ${label}: 裁后 ${cur}MB"
+            fi
+          }
+
+          total=$(du -sm "$ROOT" 2>/dev/null | cut -f1 || true); total=${total:-0}
+          if [ "$total" -gt "$GLOBAL_MB" ]; then
+            echo "全局 ${total}MB > ${GLOBAL_MB}MB，按最久未用先裁"
+            for d in $(ls -1dt "$ROOT"/*/ 2>/dev/null | tac); do
+              total=$(du -sm "$ROOT" 2>/dev/null | cut -f1 || true); total=${total:-0}
+              [ "$total" -le "$GLOBAL_MB" ] && break
+              prune_one "${d%/}" "$((BUDGET_MB / 2))" "LRU $(basename "${d%/}")"
+            done
+          fi
+          prune_one "$CACHE" "$BUDGET_MB" "$(basename "$CACHE")"
+
+          # 清掉除 target 之外的 untracked 残留，再挂链接（workspace 内只留符号链接，相对路径契约不变）
+          if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            git clean -ffdx -e target -e 'apps/desktop/src-tauri/target' >/dev/null 2>&1 || true
+          fi
+          rm -rf target
+          ln -sfn "$CACHE" target
+
+          size=$(du -sm "$CACHE" 2>/dev/null | cut -f1 || true); size=${size:-0}
+          echo "target -> $(readlink -f target)"
+          echo "cache_MB=${size}"
+          {
+            echo "### target-cache（持久 target 挂载）"
+            echo ""
+            echo "| 项 | 值 |"
+            echo "| --- | --- |"
+            echo "| 缓存目录 | \`${CACHE}\` |"
+            echo "| 挂载 | \`target\` → 缓存目录（相对路径契约不变） |"
+            echo "| 当前大小 | ${size}MB（单 lane 预算 $((BUDGET_MB / 1024))G，全局 $((GLOBAL_MB / 1024))G） |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: ./.github/actions/setup-rust
         with:
@@ -1268,10 +1356,95 @@ jobs:
           # 插桩产物与普通 debug 产物指纹互斥，用独立 key，避免和 rust-unit 同一目录互相失效。
           clean: false
 
-      - uses: ./.github/actions/target-cache
-        with:
-          key: cov
-          budget-gb: '20'
+      # [2027-01-02] 持久 target 挂载，内联在本 workflow 里，不引用仓内 action。
+      # 原因：本 workflow 定义取自 base（main），代码检 PR head。仓内 action 只可能存在于
+      # head，基线上的老 PR 的 head 没有该目录 → `uses:` 直接报 "Can't find 'action.yml'"，
+      # Rust Unit 0m 红（run 53274734516 / 53274947690）。内联后与 head 内容无关。
+
+      - name: 挂载持久 target（真实目录在 workspace 外）
+        env:
+          TC_KEY: cov
+          TC_BUDGET_GB: "20"
+          TC_GLOBAL_GB: "128"
+          TC_MIN_FREE_GB: "60"
+        run: |
+          set -euo pipefail
+
+          # 与 CARGO_TARGET_DIR 互斥：两者同时存在时 cargo 会忽略符号链接
+          if [ -n "${CARGO_TARGET_DIR:-}" ]; then
+            echo "::error::CARGO_TARGET_DIR=${CARGO_TARGET_DIR} 已设置，与挂载式缓存冲突（cargo 会忽略 target 符号链接）。二者只能留一个。"
+            exit 1
+          fi
+
+          ROOT="${HOME}/target-cache"
+          CACHE="${ROOT}/${TC_KEY}-${{ runner.name }}"
+          BUDGET_MB=$(( TC_BUDGET_GB * 1024 ))
+          GLOBAL_MB=$(( TC_GLOBAL_GB * 1024 ))
+
+          # 宿主数据盘余量守卫（拿不到就 fail-open）
+          host_free=""
+          for dev in /mnt/d /mnt/c /mnt/e; do
+            if [ -d "$dev" ]; then
+              v=$(df -BG --output=avail "$dev" 2>/dev/null | tail -1 | tr -dc '0-9' || true)
+              if [ -n "$v" ]; then host_free="$v"; echo "宿主盘 ${dev} 可用 ${v}G（阈值 ${TC_MIN_FREE_GB}G）"; break; fi
+            fi
+          done
+          if [ -n "$host_free" ] && [ "$host_free" -lt "$TC_MIN_FREE_GB" ]; then
+            echo "::warning::宿主盘可用 ${host_free}G < ${TC_MIN_FREE_GB}G，本 job 不挂载持久 target，回退到 workspace 内 target（行为与未启用缓存一致）"
+            exit 0
+          fi
+
+          mkdir -p "$CACHE"
+
+          prune_one() {
+            local d=$1 cap=$2 label=$3 cur
+            cur=$(du -sm "$d" 2>/dev/null | cut -f1 || true); cur=${cur:-0}
+            if [ "$cur" -le "$cap" ]; then echo "  ${label}: ${cur}MB ≤ ${cap}MB"; return 0; fi
+            echo "  ${label}: ${cur}MB > ${cap}MB，先清 incremental"
+            rm -rf "$d"/*/incremental 2>/dev/null || true
+            cur=$(du -sm "$d" 2>/dev/null | cut -f1 || true); cur=${cur:-0}
+            if [ "$cur" -gt "$cap" ]; then
+              echo "  ${label}: 仍 ${cur}MB，再清 7 天未改的 fingerprint"
+              find "$d" -mindepth 3 -maxdepth 3 -path '*/.fingerprint/*' -type d -mtime +7 -exec rm -rf {} + 2>/dev/null || true
+              cur=$(du -sm "$d" 2>/dev/null | cut -f1 || true); cur=${cur:-0}
+            fi
+            if [ "$cur" -gt "$cap" ]; then
+              echo "::warning::${label} 裁后仍 ${cur}MB > ${cap}MB（不再删 deps，避免把这轮收益也删掉）"
+            else
+              echo "  ${label}: 裁后 ${cur}MB"
+            fi
+          }
+
+          total=$(du -sm "$ROOT" 2>/dev/null | cut -f1 || true); total=${total:-0}
+          if [ "$total" -gt "$GLOBAL_MB" ]; then
+            echo "全局 ${total}MB > ${GLOBAL_MB}MB，按最久未用先裁"
+            for d in $(ls -1dt "$ROOT"/*/ 2>/dev/null | tac); do
+              total=$(du -sm "$ROOT" 2>/dev/null | cut -f1 || true); total=${total:-0}
+              [ "$total" -le "$GLOBAL_MB" ] && break
+              prune_one "${d%/}" "$((BUDGET_MB / 2))" "LRU $(basename "${d%/}")"
+            done
+          fi
+          prune_one "$CACHE" "$BUDGET_MB" "$(basename "$CACHE")"
+
+          # 清掉除 target 之外的 untracked 残留，再挂链接（workspace 内只留符号链接，相对路径契约不变）
+          if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            git clean -ffdx -e target -e 'apps/desktop/src-tauri/target' >/dev/null 2>&1 || true
+          fi
+          rm -rf target
+          ln -sfn "$CACHE" target
+
+          size=$(du -sm "$CACHE" 2>/dev/null | cut -f1 || true); size=${size:-0}
+          echo "target -> $(readlink -f target)"
+          echo "cache_MB=${size}"
+          {
+            echo "### target-cache（持久 target 挂载）"
+            echo ""
+            echo "| 项 | 值 |"
+            echo "| --- | --- |"
+            echo "| 缓存目录 | \`${CACHE}\` |"
+            echo "| 挂载 | \`target\` → 缓存目录（相对路径契约不变） |"
+            echo "| 当前大小 | ${size}MB（单 lane 预算 $((BUDGET_MB / 1024))G，全局 $((GLOBAL_MB / 1024))G） |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: ./.github/actions/setup-rust
         with:
