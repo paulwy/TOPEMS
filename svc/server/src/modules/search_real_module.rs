@@ -140,7 +140,7 @@ impl SearchRealModule {
             .with_state(db.clone())
             .layer(axum::middleware::from_fn_with_state(
                 ctx.db.clone(),
-                topems_shared_auth::tenant_middleware(),
+                topems_shared_auth::tenant_middleware_no_txn(),
             ));
 
         let routes =
