@@ -23,7 +23,7 @@ vi.mock('@/api/im', () => ({
     listNotifications: vi.fn().mockResolvedValue({ data: [] }),
     getUserOnlineStatus: vi.fn(),
     muteChatRoom: vi.fn(),
-    pinChatRoom: vi.fn(),
+    pinMessage: vi.fn(),
   },
 }));
 

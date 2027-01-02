@@ -1607,6 +1607,10 @@
       "path": "/api/scm/purchase-orders/health-supplier-receipts/supplier-scorecard/to-actions",
       "method": "GET",
       "reason": "T205 提交时误从父路径克隆出 GET，线上只挂 POST（实测 GET 405/404）；T206 校准 spec 时移除"
+    },
+    {
+      "path": "/api/communication/im/rooms/{id}/pin",
+      "reason": "IM 置顶路由迁移（本 PR 的修复点）：旧 path 把房间 ID 当消息 ID 用，且没有房间归属校验。改为 POST /api/communication/im/messages/{id}/pin —— message_room_id() 解析 room_id、require_room_access() + is_manager_public() 判权；旧 path 的 POST 与 PUT 一并下线（PUT 属破坏性变更，已在 PR 描述标注）。代码证据：svc/communication/src/main.rs 只注册 messages/{id}/pin；前端 apps/web/src/api/im/index.ts 已同步。"
     }
   ]
 }
