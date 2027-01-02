@@ -63,6 +63,11 @@ FE_PERMISSIONS_TS = os.path.join(ROOT, 'apps', 'web', 'src', 'config', 'permissi
 BE_CALLS = (
     'require_permission',
     'require_any_permission',
+    'require_all_permissions',
+    # 按 HTTP 方法分流的读写门（GET/HEAD/OPTIONS 走 read_code，其余走 write_code）。
+    # 两个码都是精确码，实参是字面量：不收它就等于把 automation / rate-limit /
+    # business-tools 整片路由组当成「只被 auth_middleware 保护」。
+    'require_permission_rw',
     'check_permission',
     'check_permission_with_scope',
     'check_permission_superuser',
