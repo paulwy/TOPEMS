@@ -661,22 +661,24 @@ jobs:
           ps -eo pcpu,rss,comm --sort=-pcpu 2>/dev/null | head -6 || true
 
   # ──────────────────────────────────────────────────────────────────────────
-  # [2026-01-01 · heavy 槽位收敛] rust-smoke + cargo-test(doctest) 合并为本作业。
-  # 槽位 4 → 2 的另一半，动机同 rust-static。
-  # 顺序有意为之：5-service smoke 是 <3 分钟的轻量准入（use 解析 / crate 边界缺失最快
-  # 失败），先跑它能在 doctest 之前给出快反馈；随后才编整仓跑 doctest。
-  # doctest 口径逐字保留：仍是 `cargo test --workspace --doc`、step 上限 110 分钟，
-  # 并维持原 cargo-test 的「不用 sccache」语义（原 enable-sccache: 'false'，合并后由
-  # doctest 步骤上的 RUSTC_WRAPPER='' 表达，其余步骤照常用 sccache）。
+  # [2027-01-02 · 重新拆分 doctest] 本作业只留 5-service smoke + scm route parity，
+  # doctest 拆成独立作业 rust-doctest（紧随其后）。
+  # 拆分动机（实测）：2027-01-02 三条 PR 的 Rust Unit 分别在 ws03-03 / ws04-01 / ws07-01
+  # 三条不同 runner 上同时跑到 48–52 分钟仍未收尾，`Heavy Verdict · 长跑汇总` 迟迟不能绿，
+  # 整条合入队列被这**一个**串行作业拖住；而 50 分钟的主体是 doctest 侧按老口径
+  # RUSTC_WRAPPER='' 全量重编 43 个 crate（原 cargo-test 的 enable-sccache: 'false'）。
+  # 拆分后：smoke 约 12 分钟即出结论（真代码红不再等 doctest），doctest 并行占自己的槽位。
+  # 槽位账：每 run 2 → 3 槽；但 smoke 不再等 doctest、doctest 改为复用 sccache，
+  # smoke 墙钟与 doctest 墙钟相加变取大，单 PR 的 heavy 墙钟下降而非上升。
   # ──────────────────────────────────────────────────────────────────────────
   rust-unit:
-    name: Rust Unit (doctest + 5-service smoke)
+    name: Rust Unit (5-service smoke + route parity)
     needs: changes
     if: needs.changes.outputs.stale != 'true' && ((!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    # 150 = smoke(≤20) + doctest step 上限 110 + DSN/checkout/setup/收尾余量。
-    # job 上限必须大于 step 上限之和，否则会重现「撞 job 上限、日志尾部只有容器收尾」。
-    timeout-minutes: 150
+    # 45 = smoke(≤20) + parity(≤5) + DSN/checkout/setup/收尾余量。
+    # doctest 已拆到 rust-doctest，不再与轻量准入共享这个上限。
+    timeout-minutes: 45
     env:
       POSTGRES_VERSION: '16'
     steps:
@@ -703,7 +705,7 @@ jobs:
           GRANT topems_owner TO topems_test;
 
           SQL
-          DB="topems_cargo_doctest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
+          DB="topems_unit_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
           echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:5432/$DB" >> "$GITHUB_ENV"
@@ -742,11 +744,68 @@ jobs:
           SQLX_OFFLINE: "true"
         run: cargo test -p topems-scm --test openapi_route_parity
 
-      # 原 cargo-test 的判定体，逐字保留（仅补 RUSTC_WRAPPER='' 维持「无 sccache」口径）。
+  # ──────────────────────────────────────────────────────────────────────────
+  # [2027-01-02] doctest 从 rust-unit 拆出：本作业只承担 `cargo test --workspace --doc`。
+  # 口径变化：不再挂 RUSTC_WRAPPER='' —— 原 cargo-test 的 enable-sccache: false 是合并前的
+  # 保守默认，代价就是每次 run 全量重编整仓（43 crate）；现在复用宿主上跨 job/跨 run 的
+  # sccache（同 rust-static / rust-test 的口径），doctest 的编译段可直接命中缓存。
+  # 若 sccache 在 rustdoc 链路上报错，回退方式只有一处：把下方步骤的 env 加回
+  # `RUSTC_WRAPPER: ""`（作业拆分本身与它无关，不需要一起回退）。
+  # ──────────────────────────────────────────────────────────────────────────
+  rust-doctest:
+    name: Rust Doctest (workspace --doc)
+    needs: changes
+    if: needs.changes.outputs.stale != 'true' && ((!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
+    # 150 = doctest step 上限 110 + DSN/checkout/setup/收尾余量。
+    timeout-minutes: 150
+    env:
+      POSTGRES_VERSION: '16'
+    steps:
+      - name: Resolve DSN（宿主 PG18，固定 5432）
+        run: |
+          SU='postgres://postgres:postgres@localhost:5432/postgres'
+          psql "$SU" -v ON_ERROR_STOP=1 -q <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+            ELSE
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+            END IF;
+          END
+          $$;
+          DO $do$
+          BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_owner') THEN
+              CREATE ROLE topems_owner NOLOGIN;
+            END IF;
+          END
+          $do$;
+          GRANT topems_owner TO topems_test;
+
+          SQL
+          DB="topems_doctest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
+          psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
+          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:5432/$DB" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache-prefix: "rust-doctest-2027-01-02"
+
+      - name: Wait for PostgreSQL
+        run: |
+          until pg_isready -h localhost -p 5432 -U topems_test; do
+            sleep 1
+          done
+
       - name: Run doctests only
         timeout-minutes: 110
-        env:
-          RUSTC_WRAPPER: ""
         run: cargo test --workspace --doc 2>&1 | tee ${RUNNER_TEMP:-/tmp}/cargo-test-output.log
 
       - name: Test summary
@@ -1378,7 +1437,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   nightly-failure-notify:
     name: Nightly Failure Notify (schedule only)
-    needs: [rust-static, rust-unit, rust-test, mes-online-check]
+    needs: [rust-static, rust-unit, rust-doctest, rust-test, mes-online-check]
     if: (github.event_name == 'schedule' && failure()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-1"]') }}
     timeout-minutes: 30
@@ -1391,7 +1450,8 @@ jobs:
           script: |
             const gateResults = {
               'rust-static (fmt + clippy + cargo check)': '${{ needs.rust-static.result }}',
-              'rust-unit (doctest + 5-service smoke)': '${{ needs.rust-unit.result }}',
+              'rust-unit (5-service smoke + route parity)': '${{ needs.rust-unit.result }}',
+              'rust-doctest (workspace --doc)': '${{ needs.rust-doctest.result }}',
               'rust-test': '${{ needs.rust-test.result }}',
               'mes-online-check': '${{ needs.mes-online-check.result }}',
             };
@@ -2366,6 +2426,7 @@ jobs:
       - changes
       - rust-static
       - rust-unit
+      - rust-doctest
       - mes-online-check
       - rust-test
       - rust-coverage
@@ -2421,7 +2482,7 @@ jobs:
             echo "::warning::base 分支门禁脚本检出结果=${BASE_GATE_SCRIPTS_OUTCOME:-空}（.ci-base 可能不完整）"
             echo "::error title=infra-red::base 分支门禁脚本检出未成功（outcome=${BASE_GATE_SCRIPTS_OUTCOME:-空}），归因与门禁脚本可能取不到，按基础设施红处理"
           fi
-          RESULTS="${{ needs.rust-static.result }} ${{ needs.rust-unit.result }} ${{ needs.mes-online-check.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.db-tests.result }} ${{ needs.openapi-spec-gate.result }} ${{ needs.runtime-sql-contract-gate.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }}"
+          RESULTS="${{ needs.rust-static.result }} ${{ needs.rust-unit.result }} ${{ needs.rust-doctest.result }} ${{ needs.mes-online-check.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.db-tests.result }} ${{ needs.openapi-spec-gate.result }} ${{ needs.runtime-sql-contract-gate.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }}"
           # 本轮「本该真跑」的长跑作业：changes 判定有相关改动、且没显式 skip_rust、
           # 且不是 push 到分支（push 分支上这批作业按条件整组跳过，不构成假绿）。
           # 2026-12-24 实测的洞：Rust Lint 撞 75 分钟 job 上限被记成 cancelled（1/9），
@@ -2531,6 +2592,7 @@ jobs:
           # 的「不看 skip_rust」口径。
           want rust-static               "${{ needs.rust-static.result }}"              "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED" "$NO_SKIP")"
           want rust-unit                 "${{ needs.rust-unit.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED")"
+          want rust-doctest              "${{ needs.rust-doctest.result }}"             "$(and_all "$NOT_PUSH_BRANCH" "$RUST_CHANGED")"
           want rust-test                 "${{ needs.rust-test.result }}"                 "$(and_all "$PR_OR_MANUAL" "$RUST_CHANGED" "$NO_SKIP")"
           want rust-coverage             "${{ needs.rust-coverage.result }}"             "$(and_all "$SCHED_OR_DISPATCH" "$RUST_OR_CI" "$NO_SKIP")"
           want rust-audit                "${{ needs.rust-audit.result }}"                "$(and_all "$NOT_PUSH_BRANCH" "$RUST_OR_POLICY" "$NO_SKIP")"
@@ -2557,7 +2619,8 @@ jobs:
             echo "| 作业 | 结果 |"
             echo "|---|---|"
             echo "| Rust Static (fmt+clippy+check) | ${{ needs.rust-static.result }} |"
-            echo "| Rust Unit (doctest+smoke) | ${{ needs.rust-unit.result }} |"
+            echo "| Rust Unit (smoke+parity) | ${{ needs.rust-unit.result }} |"
+            echo "| Rust Doctest (workspace --doc) | ${{ needs.rust-doctest.result }} |"
             echo "| MES Online Check | ${{ needs.mes-online-check.result }} |"
             echo "| Rust Tests | ${{ needs.rust-test.result }} |"
             echo "| Rust Coverage | ${{ needs.rust-coverage.result }} |"
