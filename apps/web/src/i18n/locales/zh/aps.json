@@ -69,26 +69,6 @@
   "aps.material_plan_page.k16": "需求日期",
   "aps.material_plan_page.k17": "供应类型",
   "aps.material_plan_page.k18": "状态",
-  "aps.plan_comparison_detail_page.1_0": "第1周",
-  "aps.plan_comparison_detail_page.2_1": "第2周",
-  "aps.plan_comparison_detail_page.3_2": "第3周",
-  "aps.plan_comparison_detail_page.4_3": "第4周",
-  "aps.plan_comparison_detail_page.5_4": "第5周",
-  "aps.plan_comparison_detail_page.6_5": "第6周",
-  "aps.plan_comparison_detail_page.k6": "未找到生产计划数据。",
-  "aps.plan_comparison_detail_page.k7": "计划总量",
-  "aps.plan_comparison_detail_page.k8": "实际总量",
-  "aps.plan_comparison_detail_page.k9": "达成率",
-  "aps.plan_comparison_detail_page.vs_10": "计划 vs 实际产量对比",
-  "aps.plan_comparison_detail_page.k11": "计划产量",
-  "aps.plan_comparison_detail_page.k12": "实际产量",
-  "aps.plan_comparison_detail_page.k13": "基本信息",
-  "aps.plan_comparison_detail_page.k14": "计划编号",
-  "aps.plan_comparison_detail_page.k15": "计划名称",
-  "aps.plan_comparison_detail_page.k16": "计划类型",
-  "aps.plan_comparison_detail_page.k17": "产品名称",
-  "aps.plan_comparison_detail_page.k18": "目标产量",
-  "aps.plan_comparison_detail_page.k19": "计划区间",
   "aps.production_plan_detail_page.k0": "未找到生产计划数据。",
   "aps.production_plan_detail_page.k1": "状态机操作",
   "aps.production_plan_detail_page.k2": "基本信息",
@@ -252,6 +232,59 @@
   "aps.aps_dashboard_page.status_completed": "已完成",
   "aps.aps_dashboard_page.k29": "计划状态分布",
   "aps.aps_dashboard_page.k30": "排程状态分布",
+  "aps": {
+    "plan_comparison_detail_page": {
+      "title": "计划执行对比",
+      "back": "返回生产计划列表",
+      "stat": {
+        "planned": "计划总量",
+        "actual": "实际产出",
+        "approved": "已审核产出",
+        "adherence": "达成率"
+      },
+      "granularity": {
+        "day": "按日",
+        "week": "按周",
+        "month": "按月"
+      },
+      "section": {
+        "chart": "计划 vs 实际产量对比",
+        "detail": "分桶明细",
+        "basic": "基本信息"
+      },
+      "chart": {
+        "planned": "计划量",
+        "actual": "实际量"
+      },
+      "col": {
+        "label": "时间桶",
+        "planned": "计划量",
+        "actual": "实际量",
+        "approved": "已审核",
+        "cumulative": "累计实际",
+        "report_count": "报工数"
+      },
+      "field": {
+        "plan_no": "计划编号",
+        "plan_name": "计划名称",
+        "plan_type": "计划类型",
+        "product": "产品名称",
+        "target": "目标产量",
+        "range": "计划区间"
+      },
+      "scope": {
+        "all_products": "计划未绑定产品：实际产出按窗口内全部报工统计"
+      },
+      "empty": {
+        "no_plan": "未找到生产计划",
+        "no_window": "计划未设置起止日期，无法计算执行对比",
+        "no_data": "该计划窗口内没有报工记录"
+      },
+      "error": {
+        "load": "加载计划执行对比失败"
+      }
+    }
+  },
   "aps.shared_detail.load_failed": "详情加载失败，请稍后重试",
   "aps.shared_detail.load_retry": "重试",
   "aps.shared_detail.action_title": "状态操作",

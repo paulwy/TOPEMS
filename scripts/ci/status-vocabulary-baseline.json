@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-02T00:15:15.225Z",
+  "generated_at": "2027-01-02T02:45:21.215Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -8166,7 +8166,7 @@
     },
     "mes": {
       "value_count": 61,
-      "occurrences": 223,
+      "occurrences": 224,
       "values": [
         {
           "value": "completed",
@@ -8250,7 +8250,7 @@
         },
         {
           "value": "approved",
-          "count": 8,
+          "count": 9,
           "covered": false,
           "samples": [
             "apps/web/src/components/mes/MaterialIssuePage.tsx:171",
@@ -8273,9 +8273,9 @@
           "count": 6,
           "covered": false,
           "samples": [
-            "svc/mes/src/modules/production_plan.rs:544",
-            "svc/mes/src/modules/production_plan.rs:621",
-            "svc/mes/src/modules/production_plan.rs:698"
+            "svc/mes/src/modules/production_plan.rs:548",
+            "svc/mes/src/modules/production_plan.rs:625",
+            "svc/mes/src/modules/production_plan.rs:702"
           ]
         },
         {

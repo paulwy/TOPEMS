@@ -126,26 +126,55 @@
       "k18": "Status"
     },
     "plan_comparison_detail_page": {
-      "k6": "Production Plan data not found",
-      "k7": "Total Plan",
-      "vs_10": "Plan vs Actual Output Comparison",
-      "k11": "Plan Output",
-      "k17": "Product Name",
-      "k19": "Plan Range",
-      "1_0": "Week 1",
-      "2_1": "Week 2",
-      "3_2": "Week 3",
-      "4_3": "Week 4",
-      "5_4": "Week 5",
-      "6_5": "Week 6",
-      "k8": "Actual Total Quantity",
-      "k9": "Achievement Rate",
-      "k12": "Actual Output",
-      "k13": "Basic Information",
-      "k14": "Plan Code",
-      "k15": "Plan Name",
-      "k16": "Plan Type",
-      "k18": "Target Output"
+      "title": "Plan Execution Comparison",
+      "back": "Back to Production Plans",
+      "stat": {
+        "planned": "Total Plan",
+        "actual": "Actual Output",
+        "approved": "Approved Output",
+        "adherence": "Achievement Rate"
+      },
+      "granularity": {
+        "day": "Daily",
+        "week": "Weekly",
+        "month": "Monthly"
+      },
+      "section": {
+        "chart": "Plan vs Actual Output",
+        "detail": "Period Breakdown",
+        "basic": "Basic Information"
+      },
+      "chart": {
+        "planned": "Planned",
+        "actual": "Actual"
+      },
+      "col": {
+        "label": "Period",
+        "planned": "Planned",
+        "actual": "Actual",
+        "approved": "Approved",
+        "cumulative": "Cumulative Actual",
+        "report_count": "Reports"
+      },
+      "field": {
+        "plan_no": "Plan Code",
+        "plan_name": "Plan Name",
+        "plan_type": "Plan Type",
+        "product": "Product Name",
+        "target": "Target Output",
+        "range": "Plan Range"
+      },
+      "scope": {
+        "all_products": "Plan has no product bound: actual output counts all work reports in the window"
+      },
+      "empty": {
+        "no_plan": "Production plan not found",
+        "no_window": "Plan has no start/end date, cannot compute execution comparison",
+        "no_data": "No work reports in this plan window"
+      },
+      "error": {
+        "load": "Failed to load execution comparison"
+      }
     },
     "schedule_detail_page": {
       "k0": "Scheduling data not found",

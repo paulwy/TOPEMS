@@ -1,6 +1,8 @@
 import apiClient from '../../client';
 import type { ApiResponse, PaginatedResponse } from '../../client';
 import type {
+  ExecutionComparison,
+  ExecutionGranularity,
   ProductionPlan,
   CreateProductionPlanRequest,
   UpdateProductionPlanRequest,
@@ -33,6 +35,21 @@ export const productionPlanApi = {
 
   delete: async (id: string): Promise<ApiResponse<string>> => {
     return apiClient.mes.delete(`/production-plans/${id}`);
+  },
+
+  /**
+   * 计划执行对比（计划 vs 实际产出）
+   *
+   * 计划量按自然日在计划窗口内分摊，实际量取窗口内报工输出。
+   * 计划未设置起止日期时后端返回 400。
+   */
+  getExecutionComparison: async (
+    id: string,
+    granularity?: ExecutionGranularity
+  ): Promise<ApiResponse<ExecutionComparison>> => {
+    return apiClient.mes.get(`/production-plans/${id}/execution-comparison`, {
+      params: granularity ? { granularity } : undefined,
+    });
   },
 
   // ---- 审批端点 ----
