@@ -1,0 +1,130 @@
+name: Persistent cargo target (mount)
+description: |
+  把 cargo 的持久 target 挂进 workspace（真实数据在 workspace 之外，按 runner 隔离）。
+
+  为什么不用 runner 级 CARGO_TARGET_DIR：本仓 `target/` 是相对路径契约——`OPENAPI_GEN_BIN:
+  target/debug/openapi-gen`、`cargo llvm-cov --output-dir target/llvm-cov-report`、
+  `target/release/route-graph`、`./target/debug/topems-server` 起服务等 16 处引用。环境变量
+  会把产物搬到别处，这些引用全部落空；符号链接法则让 `target/...` 照常可用，而
+  `git clean -ffdx` 又碰不到真实数据。本仓 openapi 门自 2026-12-26 起就是这套做法。
+
+  容量：单 lane 预算默认 16G、全局默认 128G，超出先裁 incremental、再裁 7 天未改的
+  fingerprint；宿主盘（/mnt/<盘>）可用低于 60G 时直接不挂载、回退到 workspace 内 target，
+  避免把宿主盘写死。
+
+inputs:
+  key:
+    description: 缓存分组键，与 runner.name 组成目录名；不同编译形态（如插桩覆盖率）建议分开
+    required: false
+    default: ci
+  budget-gb:
+    description: 单 lane 目录预算（GB），超出即裁
+    required: false
+    default: '16'
+  global-budget-gb:
+    description: 全部 lane 目录合计预算（GB），超出按最久未用先裁
+    required: false
+    default: '128'
+  min-host-free-gb:
+    description: 宿主数据盘可用低于该值（GB）时不挂载，回退到 workspace 内 target
+    required: false
+    default: '60'
+
+outputs:
+  cache-dir:
+    description: 真实缓存目录
+    value: ${{ steps.mount.outputs.cache-dir }}
+  mounted:
+    description: 是否真的挂上了（false = 因宿主盘余量不足回退）
+    value: ${{ steps.mount.outputs.mounted }}
+
+runs:
+  using: composite
+  steps:
+    - id: mount
+      shell: bash
+      run: |
+        set -euo pipefail
+
+        ROOT="${HOME}/target-cache"
+        KEY='${{ inputs.key }}'
+        CACHE="${ROOT}/${KEY}-${{ runner.name }}"
+        BUDGET_MB=$(( ${{ inputs.budget-gb }} * 1024 ))
+        GLOBAL_MB=$(( ${{ inputs.global-budget-gb }} * 1024 ))
+        MIN_FREE=${{ inputs.min-host-free-gb }}
+
+        # ---- 0) 与 CARGO_TARGET_DIR 互斥：两者同时存在时 cargo 会忽略符号链接 ----
+        if [ -n "${CARGO_TARGET_DIR:-}" ]; then
+          echo "::error::CARGO_TARGET_DIR=${CARGO_TARGET_DIR} 已设置，与挂载式缓存冲突（cargo 会忽略 target 符号链接）。二者只能留一个。"
+          exit 1
+        fi
+
+        # ---- 1) 宿主数据盘余量守卫（拿不到就 fail-open）----
+        host_free=""
+        for dev in /mnt/d /mnt/c /mnt/e; do
+          if [ -d "$dev" ]; then
+            v=$(df -BG --output=avail "$dev" 2>/dev/null | tail -1 | tr -dc '0-9' || true)
+            if [ -n "$v" ]; then host_free="$v"; echo "宿主盘 ${dev} 可用 ${v}G（阈值 ${MIN_FREE}G）"; break; fi
+          fi
+        done
+        if [ -n "$host_free" ] && [ "$host_free" -lt "$MIN_FREE" ]; then
+          echo "::warning::宿主盘可用 ${host_free}G < ${MIN_FREE}G，本 job 不挂载持久 target，回退到 workspace 内 target（行为与未启用缓存一致）"
+          { echo "mounted=false"; echo "cache-dir="; } >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        mkdir -p "$CACHE"
+
+        # ---- 2) 裁单 lane 目录 ----
+        prune_one() {
+          local d=$1 cap=$2 label=$3 cur
+          cur=$(du -sm "$d" 2>/dev/null | cut -f1); cur=${cur:-0}
+          if [ "$cur" -le "$cap" ]; then echo "  ${label}: ${cur}MB ≤ ${cap}MB"; return 0; fi
+          echo "  ${label}: ${cur}MB > ${cap}MB，先清 incremental"
+          rm -rf "$d"/*/incremental 2>/dev/null || true
+          cur=$(du -sm "$d" 2>/dev/null | cut -f1); cur=${cur:-0}
+          if [ "$cur" -gt "$cap" ]; then
+            echo "  ${label}: 仍 ${cur}MB，再清 7 天未改的 fingerprint"
+            find "$d" -mindepth 3 -maxdepth 3 -path '*/.fingerprint/*' -type d -mtime +7 -exec rm -rf {} + 2>/dev/null || true
+            cur=$(du -sm "$d" 2>/dev/null | cut -f1); cur=${cur:-0}
+          fi
+          if [ "$cur" -gt "$cap" ]; then
+            echo "::warning::${label} 裁后仍 ${cur}MB > ${cap}MB（不再删 deps，避免把这轮收益也删掉）"
+          else
+            echo "  ${label}: 裁后 ${cur}MB"
+          fi
+        }
+
+        total=$(du -sm "$ROOT" 2>/dev/null | cut -f1); total=${total:-0}
+        if [ "$total" -gt "$GLOBAL_MB" ]; then
+          echo "全局 ${total}MB > ${GLOBAL_MB}MB，按最久未用先裁"
+          for d in $(ls -1dt "$ROOT"/*/ 2>/dev/null | tac); do
+            total=$(du -sm "$ROOT" 2>/dev/null | cut -f1); total=${total:-0}
+            [ "$total" -le "$GLOBAL_MB" ] && break
+            prune_one "${d%/}" "$((BUDGET_MB / 2))" "LRU $(basename "${d%/}")"
+          done
+        fi
+        prune_one "$CACHE" "$BUDGET_MB" "$(basename "$CACHE")"
+
+        # ---- 3) 清掉除 target 之外的 untracked 残留，再挂链接 ----
+        if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+          git clean -ffdx -e target -e 'apps/desktop/src-tauri/target' >/dev/null 2>&1 || true
+        fi
+        rm -rf target
+        ln -sfn "$CACHE" target
+
+        size=$(du -sm "$CACHE" 2>/dev/null | cut -f1); size=${size:-0}
+        echo "target -> $(readlink -f target)"
+        echo "cache_MB=${size}"
+        {
+          echo "### target-cache（持久 target 挂载）"
+          echo ""
+          echo "| 项 | 值 |"
+          echo "| --- | --- |"
+          echo "| 缓存目录 | \`${CACHE}\` |"
+          echo "| 挂载 | \`target\` → 缓存目录（相对路径契约不变） |"
+          echo "| 当前大小 | ${size}MB（单 lane 预算 $((BUDGET_MB / 1024))G，全局 $((GLOBAL_MB / 1024))G） |"
+        } >> "$GITHUB_STEP_SUMMARY"
+
+        echo "mounted=true" >> "$GITHUB_OUTPUT"
+        echo "cache-dir=$CACHE" >> "$GITHUB_OUTPUT"

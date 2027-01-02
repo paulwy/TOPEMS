@@ -714,6 +714,13 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # [2027-01-02] 持久 target 试点（灰度 job 1/2）。checkout 默认 clean=true 会在
+          # 每个 job 开头跑 `git clean -ffdx`，把 workspace 里的 target 一起删掉，于是
+          # 每次 doctest/5-service smoke 都从零编 500+ crate。改 false 后由下一步把真实
+          # target 挂到 workspace 之外、workspace 内只留符号链接（`target/...` 相对路径不变）。
+          clean: false
+
+      - uses: ./.github/actions/target-cache
 
       - uses: ./.github/actions/setup-rust
         with:
@@ -1196,6 +1203,16 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # [2027-01-02] 持久 target 试点（灰度 job 2/2）。本 job 用相对路径
+          # `target/llvm-cov-report` / `target/lcov.info` 出报告，挂载式（符号链接）不改这些
+          # 路径语义；换 runner 级 CARGO_TARGET_DIR 会让它们全部落空，故只走挂载式。
+          # 插桩产物与普通 debug 产物指纹互斥，用独立 key，避免和 rust-unit 同一目录互相失效。
+          clean: false
+
+      - uses: ./.github/actions/target-cache
+        with:
+          key: cov
+          budget-gb: '20'
 
       - uses: ./.github/actions/setup-rust
         with:
