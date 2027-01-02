@@ -74,3 +74,55 @@ cat ops/patrol/patrol-last-red.log
 - 绿态：`PATROL_RESULT=GREEN | ledger_max=20261202000065 remote=ok`，rc=0。
 - 红态（探针）：临时放 `20261201555555_zz_probe_dummy3.sql` → `REASON: MIG-ORDER - R2 版本插队：20261201555555 ... < 账本 max 20261202000065`，rc=1；删除后即回绿。
 - launchd 首跑（RunAtLoad）日志同上，退出码 0。
+
+## 账本快照（2027-01-02 新增）：把「库里已应用了什么」交给没有 psql 的机器
+
+I1（`check-migration-immutability.py`）与 R2（`check-migration-order.py`）都要 DSN 才真跑，且
+`.github/workflows` 里**没有接线**——CI 结构性看不见「改号」「改已应用迁移的字节 + 同步改
+`checksums.txt`」。`checksums.txt` 由 PR 自己改，所以这类改动的校验是**自证闭环**：`#2740`
+（`20261228154651 → 20270102081600`）在 `/pulls/2740/files` 报 `status=renamed`（不是
+removed + added），仓库侧判据只能放行。
+
+因此 patrol 每轮把账本导成一份 JSON 快照，让评审侧（无 psql、也拿不到 prod 连接）能对账。
+
+**产出**（本地，`ops/patrol/` 已 gitignore）
+
+- `ops/patrol/ledger-latest.json`：最新一份；`ledger-<YYYYMMDDHHMM>.json`：最近 24 期（≈12 小时）。
+- 字段：`schema=topems-migration-ledger/1`、`generated_at(_utc)`、`source`、`rows_count`、
+  `success_count`、`min/max_version`、`digest`（version+checksum 的 sha256，用于发现半截写入）、
+  `rows[]`（`version` / `checksum`(hex sha384) / `success` / `unbound`）。
+- `unbound=true` 是历史手工记账行（checksum 不是 48 字节 sha384），只提示不判红，与 I1 的 I2 同口径。
+
+**发布到分支（可选，默认关）**
+
+- `TOPEMS_LEDGER_SNAPSHOT_PUBLISH=1` 时，用 `scripts/ci/publish-ledger-snapshot.py` 把同一份文件
+  推到 `ops/ledger-snapshot` 分支（**单文件分支，永不碰 main**；分支不存在则从 `main` 起步，
+  存在则 force 更新，写完回读 ref 比对 sha，不一致按失败处理）。
+- 消费侧：`gh api repos/paulwy/TOPEMS/contents/ledger.json?ref=ops/ledger-snapshot`，或
+  `https://raw.githubusercontent.com/paulwy/TOPEMS/ops/ledger-snapshot/ledger.json`。
+- 发布失败（该机没 gh 登录态 / 断网）只出 `SNAPSHOT-WARN` 一行，**不改巡检结论**。
+
+**输出契约的变化**（只增字段，不改既有判读）
+
+- `PATROL_RESULT=...` 行新增 `snapshot=ok|ok+pushed|failed|skipped|dir-failed`；
+- 导出/发布失败另起一行 `SNAPSHOT-WARN <原因>`。`NOTE:` 仍然只给「已登记冻结迁移」用，
+  不计入 `frozen=` 的口径不变。
+
+**自证**
+
+- `python3 scripts/ci/export-migration-ledger.py --selftest`（10 条：版本 0 基线行、success=f、
+  非法 version、重复版本、非 sha384 标 unbound、空账本、digest 稳定性）。
+- `python3 scripts/ci/publish-ledger-snapshot.py --selftest`（13 条：假 gh 断言调用序列、
+  分支不存在走 POST ref / 已存在走 PATCH force、parents 取旧 tip、回读一致、拒发面）。
+- 两条都接进 `scripts/ci/run-gate-selftests.sh`。
+- 桩实测（本机无 PG）：假 psql + 假 node 下 `PATROL_RESULT=GREEN ... snapshot=ok` 且两份文件落盘；
+  把快照查询改成权限拒绝 → `snapshot=failed` + `SNAPSHOT-WARN`，rc 仍 0；psql 整体不可达 →
+  `PATROL_RESULT=ERROR ... snapshot=skipped`，rc 3。
+
+**仍未验证**
+
+- patrol 宿主（`/Users/xingzhai/TOPEMS` 的 launchd）上是否有可用的 `gh` 登录态与推分支权限——
+  未验证，所以发布默认关，先只落本地文件；确认后再在该机包一层 `TOPEMS_LEDGER_SNAPSHOT_PUBLISH=1`。
+- 生产库 `topems_prod` 的 `_sqlx_migrations` 是否对 `TOPEMS_AUDIT_DSN` 所用的登录角色开放
+  `SELECT`（现有 patrol 已在查 `max(version)` 与 `version` 列表，说明只读面可用；快照多查了
+  `checksum` 列，未验证）。

@@ -42,7 +42,7 @@ add_conn_err() { CONN_ERR="${CONN_ERR}REASON: DB-UNREACHABLE $1
 "; }
 # psql 输出命中这些就是在说"库不可达"，不是判据命中
 looks_like_conn_err() {
-  printf '%s' "$1" | grep -qiE 'could not connect|connection to server|the database system is (starting up|shutting down)|FATAL:|No such file or directory.*PGSQL|Connection refused|timeout expired'
+  grep -qiE 'could not connect|connection to server|the database system is (starting up|shutting down)|FATAL:|No such file or directory.*PGSQL|Connection refused|timeout expired' <<< "$1"
 }
 
 # ---------- 0. 账本预检（连不上 ≠ 迁移插队；PG 重启撞窗口时退避重试） ----------
@@ -60,11 +60,54 @@ for attempt in 1 2 3 4; do
 done
 if [ -z "$LEDGER_MAX" ]; then
   TS="$(date '+%Y-%m-%d %H:%M:%S')"
-  echo "PATROL_RESULT=ERROR at $TS | db=unreachable ledger_max=? remote=? status_vocab=? migration_order=?"
+  echo "PATROL_RESULT=ERROR at $TS | db=unreachable ledger_max=? remote=? status_vocab=? migration_order=? snapshot=skipped"
   add_conn_err "账本查询失败（退避重试 4 次仍失败）：${DB_ERR:-psql 无输出}"
   printf '%s' "$CONN_ERR"
   echo "HINT: 这不是迁移插队。先确认 Postgres 是否在运行或重启中（pg_isready、brew services list | grep postgres），库恢复后重跑本脚本"
   exit 3
+fi
+
+# ---------- 0b. 账本快照（供没有 psql 的评审机离线对账） ----------
+# 为什么：I1(immutability)/R2(order) 两条门禁要 DSN 才真跑、CI 里没有接线，于是「改号」
+# 「改已应用迁移的字节 + 同步改 checksums.txt」对 CI 完全不可见（checksums 由 PR 自己改，
+# 校验是自证闭环）。这里把账本导成 JSON，评审侧读快照判「版本号是否已 applied / checksum 是否
+# 与磁盘一致」。#2740（20261228154651→20270102081600）就是这类改动被静态判据整条放行的例子。
+#
+# 契约：本地始终写 ${TOPEMS_PATROL_SNAPSHOT_DIR:-ops/patrol}/ledger-latest.json（该目录已 gitignore）；
+# TOPEMS_LEDGER_SNAPSHOT_PUBLISH=1 时再发布到 ops/ledger-snapshot 分支（单文件分支，永不碰 main）。
+# 失败一律只提示（SNAPSHOT-WARN 行）不改 rc —— 快照是给评审用的旁证，不能反过来把巡检判红。
+SNAPSHOT_STATE="skipped"
+SNAP_WARN=""
+SNAPSHOT_DIR="${TOPEMS_PATROL_SNAPSHOT_DIR:-ops/patrol}"
+SNAPSHOT_OUT="${SNAPSHOT_DIR}/ledger-latest.json"
+SNAPSHOT_RAW="$(mktemp 2>/dev/null || printf '/tmp/patrol-ledger.%s' "$$")"
+if mkdir -p "$SNAPSHOT_DIR" 2>/dev/null; then
+  psql "$DSN" -tA -F'|' -c \
+    "select version::text, encode(checksum,'hex'), success::text, coalesce(installed_on::text,'') from public._sqlx_migrations order by version" \
+    > "$SNAPSHOT_RAW" 2>&1
+  SNAP_RC=$?
+  if [ "$SNAP_RC" -eq 0 ] && python3 scripts/ci/export-migration-ledger.py \
+       --in "$SNAPSHOT_RAW" --source "${TOPEMS_PATROL_DSN_LABEL:-prod}" --out "$SNAPSHOT_OUT" >/dev/null 2>&1; then
+    SNAPSHOT_STATE="ok"
+    cp -f "$SNAPSHOT_OUT" "${SNAPSHOT_DIR}/ledger-$(date '+%Y%m%d%H%M').json" 2>/dev/null || true
+    # 只留最近 24 期（30 分钟一轮 ≈ 12 小时），避免把跑批机器的盘吃满
+    # 保留最近 24 期（用 python 排序删除：patrol 跑在 macOS，BSD find 没有 -printf）
+    python3 -c 'import glob,os,sys;d=sys.argv[1];fs=sorted(glob.glob(os.path.join(d,"ledger-[0-9]*.json")),key=os.path.getmtime,reverse=True);[os.remove(p) for p in fs[24:] if os.path.exists(p)]' "$SNAPSHOT_DIR" >/dev/null 2>&1 || true
+    if [ "${TOPEMS_LEDGER_SNAPSHOT_PUBLISH:-0}" = "1" ]; then
+      if python3 scripts/ci/publish-ledger-snapshot.py --file "$SNAPSHOT_OUT" >/dev/null 2>&1; then
+        SNAPSHOT_STATE="ok+pushed"
+      else
+        SNAP_WARN="SNAPSHOT-WARN 本地快照已写，但发布到 ops/ledger-snapshot 失败（检查该机 gh 登录态与网络）"
+      fi
+    fi
+  else
+    SNAPSHOT_STATE="failed"
+    SNAP_WARN="SNAPSHOT-WARN 账本快照导出失败（只提示，不影响结论）：$(tail -3 "$SNAPSHOT_RAW" 2>/dev/null | tr '\n' ' ' | cut -c1-200)"
+  fi
+  rm -f "$SNAPSHOT_RAW" 2>/dev/null || true
+else
+  SNAPSHOT_STATE="dir-failed"
+  SNAP_WARN="SNAPSHOT-WARN 快照目录不可写：$SNAPSHOT_DIR（只提示）"
 fi
 
 # ---------- 1. 本地迁移版本顺序 ----------
@@ -124,7 +167,7 @@ if [ -n "$LEDGER_MAX" ] && [ "$REMOTE_CHECK" = "ok" ] && [ -n "$LEDGER_ALL" ]; t
       fi
       while IFS= read -r v; do
         [ -z "$v" ] && continue
-        if [ -n "$FROZEN_VERS" ] && printf '%s\n' "$FROZEN_VERS" | grep -qx "$v"; then
+        if [ -n "$FROZEN_VERS" ] && grep -qx "$v" <<< "$FROZEN_VERS"; then
           add_note "REMOTE-FROZEN $v 已进 origin/main、账本无，但已在 database/baseline/post-anchor-frozen.json 登记（锚点前顺序迁移，仅提示，不阻断）"
         else
           add_reason "REMOTE-INSERTED $v 已进 origin/main、账本无、且 < max ${LEDGER_MAX}（pull 后会插队）"
@@ -146,12 +189,14 @@ if [ -n "$CONN_ERR" ]; then
   exit 3
 fi
 if [ -n "$REASONS" ]; then
-  echo "PATROL_RESULT=RED at $TS | frozen=${FROZEN_HIT}"
+  echo "PATROL_RESULT=RED at $TS | frozen=${FROZEN_HIT} snapshot=${SNAPSHOT_STATE}"
+  [ -n "$SNAP_WARN" ] && printf '%s\n' "$SNAP_WARN"
   printf '%s' "$REASONS"
   [ -n "$NOTES" ] && printf '%s' "$NOTES"
   echo "HINT: 改号到 > ${LEDGER_MAX:-?}；补 FORCE ROW LEVEL SECURITY + GRANT SELECT,INSERT,UPDATE,DELETE ... TO topems_app；apply-forward --only 后登记 manifest；status-vocab 用 --write-report"
   exit 1
 fi
-echo "PATROL_RESULT=GREEN at $TS | ledger_max=${LEDGER_MAX:-?} remote=$REMOTE_CHECK status_vocab=pass migration_order=pass frozen=${FROZEN_HIT}"
+echo "PATROL_RESULT=GREEN at $TS | ledger_max=${LEDGER_MAX:-?} remote=$REMOTE_CHECK status_vocab=pass migration_order=pass frozen=${FROZEN_HIT} snapshot=${SNAPSHOT_STATE}"
+[ -n "$SNAP_WARN" ] && printf '%s\n' "$SNAP_WARN"
 [ -n "$NOTES" ] && printf '%s' "$NOTES"
 exit 0

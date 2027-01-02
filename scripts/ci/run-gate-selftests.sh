@@ -75,6 +75,11 @@ run "gitleaks 全历史守卫" bash scripts/ci/check-gitleaks-full.sh --selftest
 run "业务域运行态探活" bash scripts/dev/domain-probe.sh --selftest
 run "迁移台账结构" python3 scripts/ci/check-manifest-yaml.py --selftest
 run "已应用迁移不可变" python3 scripts/ci/check-migration-immutability.py --selftest
+# 账本快照：导出/发布都要能自证——判据错了只会「静默产出空快照」，而消费方会把
+# 「空账本」误读成「什么都没应用」。导出侧验版本 0/重复/unbound/空输入，发布侧验
+# 单文件分支、force 更新、回读一致与拒绝面。
+run "账本快照导出（版本口径 / 重复 / unbound / 空账本拒写）" python3 scripts/ci/export-migration-ledger.py --selftest
+run "账本快照发布（单文件分支 / force 更新 / 回读一致 / 拒发面）" python3 scripts/ci/publish-ledger-snapshot.py --selftest
 run "派生资产巡检脚本" bash scripts/ci/regen-derived.sh --selftest
 run "OpenAPI 地板线" node scripts/ci/spec-floor-check.mjs --selftest
 run "swagger-ui 离线包" bash scripts/ci/check-swagger-ui-vendor.sh --selftest
