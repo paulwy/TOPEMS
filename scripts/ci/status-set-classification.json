@@ -1,6 +1,6 @@
 {
   "description": "状态值集分类（机器生成，勿手改）：按「等值映射」规则由 check-status-enums.mjs --update-classification 重算——值集与某基元的值完全一致才归该基元，否则 primitive=null（业务专用，不提炼、不新造基元）。一个基元只能对应一个值集。",
-  "set_count": 112,
+  "set_count": 113,
   "sets": {
     "accepted|active|approved|archived|cancelled|completed|error|failed|inactive|not_found|paid|pending|processing|rejected|success|unknown": {
       "primitive": null,
@@ -61,6 +61,12 @@
         "gis.factory_maps.status",
         "lims.qa_lab_processes.status",
         "lims.qa_lims_analytes.status"
+      ]
+    },
+    "active|approved|archived|deployed|draft|in_review|inactive|published": {
+      "primitive": null,
+      "tables": [
+        "public.core_doc_documents.status"
       ]
     },
     "active|approved|archived|draft|inactive": {

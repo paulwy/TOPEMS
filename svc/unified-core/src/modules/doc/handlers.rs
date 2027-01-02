@@ -25,12 +25,34 @@ use topems_shared_core::{
 };
 use topems_shared_db::scope::ScopedTxn;
 
+/// 文档仪表盘计数的公共谓词，与 `DocumentService::list_documents` 的 `PREDICATE` 同一口径：
+/// 软删行不计入；租户以显式条件为主路径（系统通道放行全量）；GUC 缺失时 fail-closed。
+///
+/// 此前四个 helper 只拼 `SELECT COUNT(*) FROM {table}`，既不排除 `deleted_at`、也没有租户条件，
+/// 完全依赖 RLS 兜底 —— 仪表盘「文档总数 / 草稿数 / 本月更新」因此比列表页多出软删行。
+const DOC_STATS_PREDICATE: &str = "deleted_at IS NULL \
+     AND (COALESCE(current_setting('app.rls_system', true), 'off') = 'on' \
+          OR tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid)";
+
+/// 文档状态白名单（应用侧可写入的集合），与前端 `DocumentStatus`
+/// （draft | in_review | approved | published | archived）对齐。
+///
+/// 注意：库内 `ck_core_doc_documents_status_sc` 不是这份 5 值词表，而是**更宽的 8 值并集**
+/// ——「生命周期 5 值 ∪ 20261202000007 借用的 3 值（active / inactive / deployed）」，见
+/// `database/migrations/20270101120000_doc_documents_status_lifecycle_check.sql`。两者故意不同：
+///   * 应用侧只允许写入生命周期 5 值（新写入经本白名单校验，不会落借用值）；
+///   * 库内用并集且以 `NOT VALID` 落地，是为了让存量借用值行「不被判违例、也不被改写」，
+///     任何只改标题/正文的 `update_document` 带着原 status 过 CHECK 时不会撞 23514。
+/// 词表收窄与存量回填（active→published / inactive→archived / deployed→published）需业务确认后另开迁移，
+/// 届时本白名单与库内约束才会收敛为同一 5 值集合。
+const DOC_STATUS_VALUES: [&str; 5] = ["draft", "in_review", "approved", "published", "archived"];
+
 async fn count_table_with_tenant(
     scope: &mut ScopedTxn<'_>,
     table: &str,
 ) -> Result<i64, sqlx::Error> {
     let v: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM {}",
+        "SELECT COUNT(*) FROM {} WHERE {DOC_STATS_PREDICATE}",
         table
     )))
     .fetch_one(&mut *scope)
@@ -44,7 +66,7 @@ async fn count_table_with_tenant_and_status(
     status: &str,
 ) -> Result<i64, sqlx::Error> {
     let v: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM {} WHERE status = $1",
+        "SELECT COUNT(*) FROM {} WHERE {DOC_STATS_PREDICATE} AND status = $1",
         table
     )))
     .bind(status)
@@ -59,7 +81,7 @@ async fn count_table_with_tenant_and_enabled(
     is_enabled: bool,
 ) -> Result<i64, sqlx::Error> {
     let v: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM {} WHERE is_enabled = $1",
+        "SELECT COUNT(*) FROM {} WHERE {DOC_STATS_PREDICATE} AND is_enabled = $1",
         table
     )))
     .bind(is_enabled)
@@ -74,7 +96,7 @@ async fn count_table_with_tenant_and_condition(
     condition: &str,
 ) -> Result<i64, sqlx::Error> {
     let v: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM {} WHERE {}",
+        "SELECT COUNT(*) FROM {} WHERE {DOC_STATS_PREDICATE} AND ({})",
         table, condition
     )))
     .fetch_one(&mut *scope)
@@ -365,9 +387,19 @@ pub async fn create_document(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-    Json(req): Json<CreateDocumentRequest>,
+    Json(mut req): Json<CreateDocumentRequest>,
 ) -> ApiResponse<Document> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    // 状态白名单校验：此前任意字符串直接入库，非法状态会让列表筛选与仪表盘分状态统计一起失真。
+    if let Some(status) = req.status.as_deref() {
+        let normalized = status.trim();
+        if !DOC_STATUS_VALUES.contains(&normalized) {
+            return ApiResponse::bad_request("无效的文档状态");
+        }
+        if normalized != status {
+            req.status = Some(normalized.to_string());
+        }
+    }
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
@@ -465,7 +497,9 @@ pub async fn delete_document(
 pub async fn list_templates(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
 ) -> ApiResponse<Vec<Template>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
@@ -480,7 +514,7 @@ pub async fn list_templates(
         }
     };
     let service = TemplateService::new();
-    match service.list_templates(&mut scope).await {
+    match service.list_templates(&mut scope, tenant_id).await {
         Ok(templates) => ApiResponse::success(templates, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("list_templates", e)),
     }
@@ -499,7 +533,9 @@ pub async fn list_templates(
 pub async fn list_template_categories(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
 ) -> ApiResponse<Vec<String>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
@@ -514,7 +550,7 @@ pub async fn list_template_categories(
         }
     };
     let service = TemplateService::new();
-    match service.list_categories(&mut scope).await {
+    match service.list_categories(&mut scope, tenant_id).await {
         Ok(categories) => ApiResponse::success(categories, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("list_template_categories", e)),
     }
@@ -536,8 +572,10 @@ pub async fn list_template_categories(
 pub async fn get_template(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
     Path(template_id): Path<Uuid>,
 ) -> ApiResponse<Option<Template>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
@@ -552,7 +590,10 @@ pub async fn get_template(
         }
     };
     let service = TemplateService::new();
-    match service.get_template(&mut scope, template_id).await {
+    match service
+        .get_template(&mut scope, tenant_id, template_id)
+        .await
+    {
         Ok(template) => ApiResponse::success(template, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("get_template", e)),
     }

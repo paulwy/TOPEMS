@@ -94,7 +94,13 @@ impl DocGovernanceService {
             r#"
                 SELECT w.id, w.name, w.description, w.owner, w.color, w.created_at, w.updated_at,
                        (SELECT COUNT(*) FROM public.core_doc_workspace_items i
-                         WHERE i.workspace_id = w.id AND i.deleted_at IS NULL) AS item_count,
+                         WHERE i.workspace_id = w.id AND i.deleted_at IS NULL
+                           AND ((i.item_type = 'document' AND EXISTS (
+                                   SELECT 1 FROM public.core_doc_documents d
+                                    WHERE d.id = i.item_id AND d.deleted_at IS NULL))
+                             OR (i.item_type = 'folder' AND EXISTS (
+                                   SELECT 1 FROM public.core_doc_folders f
+                                    WHERE f.id = i.item_id AND f.deleted_at IS NULL)))) AS item_count,
                        (SELECT COUNT(*) FROM public.core_doc_workspace_items i
                           JOIN public.core_doc_documents d
                             ON i.item_type = 'document' AND d.id = i.item_id AND d.deleted_at IS NULL
@@ -193,10 +199,14 @@ impl DocGovernanceService {
         .await?;
         let items: Vec<(String, Uuid, String)> = sqlx::query_as(
             r#"
-            SELECT i.item_type, i.item_id, COALESCE(d.title, d.file_name, '') AS title
+            SELECT i.item_type, i.item_id, COALESCE(d.title, d.file_name, f.name, '') AS title
               FROM public.core_doc_workspace_items i
-              LEFT JOIN public.core_doc_documents d ON d.id = i.item_id AND i.item_type = 'document'
+              LEFT JOIN public.core_doc_documents d
+                     ON i.item_type = 'document' AND d.id = i.item_id AND d.deleted_at IS NULL
+              LEFT JOIN public.core_doc_folders f
+                     ON i.item_type = 'folder' AND f.id = i.item_id AND f.deleted_at IS NULL
              WHERE i.workspace_id = $1 AND i.deleted_at IS NULL
+               AND (d.id IS NOT NULL OR f.id IS NOT NULL)
              ORDER BY i.created_at DESC
             "#,
         )
