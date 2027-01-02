@@ -543,3 +543,38 @@ runner-window.sh close  [--hosts …] [--lanes …]
 - 默认排除 WS04（控制面：无 WSL 内 lane-guard / runner-watchdog，窗口只关那两个任务）。
 - 远端 PowerShell 一律 `-EncodedCommand` 传，避免远端 shell 剥引号；SSH 循环用 `exec 3<` 读表，
   防 `ssh` 吃 stdin。
+
+### 4. 事故与两条硬约束（2027-01-02）
+
+**① 不要在 SSH 会话里 `wsl -d …` 去「拉起」发行版。**
+`runner-window.sh close` 最初会顺手执行一次 `wsl -d Ubuntu-26.04 -u root -e true`，结果：
+
+```
+Error code: Wsl/Service/CreateInstance/MountDisk/HCS/ERROR_SHARING_VIOLATION
+D:\WSL\Ubuntu-26.04\ext4.vhdx
+```
+
+发行版被打成 `Stopped`、8 个 lane 全离线（12:41→12:47），清 `vmmem`/`wslrelay`、重启
+`WSLService`、`wsl --shutdown`（System32 与 `C:\Program Files\WSL\wsl.exe` 两路都试）都没解开
+vhdx 上的残留句柄，最后靠**重启宿主**才恢复；重启后 keepalive 任务在 S4U 会话里把发行版正常
+拉起，8 lane 全部回 `online`。
+
+结论：发行版只能让 **keepalive 计划任务**在它自己的 S4U 会话里起。窗口工具的 `close` 现在只做
+`Start-ScheduledTask <keepalive>` + 轮询 `wsl -l -v`，绝不再自己 `wsl -d`。`--stop-wsl` 走
+`C:\Program Files\WSL\wsl.exe --shutdown`（Store 那份，与 keepalive 同一个二进制）。
+
+**② lane-hold 必须同时管住看门狗，否则等于没有。**
+`runner-watchdog.sh` 第 2 段遍历 `systemctl list-units 'actions.runner*'`（**包含 inactive**），
+对「无 listener 且无 Worker」的单元直接 `RESTART`。手工停掉的 lane 会被它 5 分钟内拉回来。
+现在看门狗读同一份 `/etc/topems/lane-hold`：命中即 `SKIP … 在 lane-hold 中（有意下线，不重启、
+不告警）`，每轮一条（PT10M 一轮，可接受）。守卫与看门狗用的是同一套解析：每行一个 lane 名，
+`#` 起为注释，空行忽略，行首尾空白与 CR 容忍。
+
+**③ 自证（WS03，2027-01-02 12:51）**
+
+| 步骤 | 结果 |
+|---|---|
+| 写 hold + `systemctl stop topems-ws03-01` | +3s `inactive` |
+| 等 65s（过两轮守卫） | 仍 `inactive`，日志 `hold skip … state=inactive, listed in /etc/topems/lane-hold` |
+| 摘掉 hold | +40s 自动 `start … (was inactive)`，unit 回 `active` |
+| GitHub 侧 | `topems-ws03-01` 回 `online`，8/8 lane `online` |
