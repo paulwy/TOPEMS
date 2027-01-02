@@ -188,6 +188,7 @@ run "权限三向对账" python3 scripts/audit_permission_consistency.py --selft
 run "WMS 锁预算" python3 scripts/audit-wms-lock-budget.py --selftest
 run "WMS 提交后发布（反证）" python3 scripts/audit-wms-post-commit-publish.py --probe
 run "取基准分支（短路 / 128 / 挂住超时 / rev-parse 失联 五条反证）" bash scripts/ci/fetch-base-ref.sh --selftest
+run "长跑失败归因（全 infra / 非 infra / 无失败 step / 读不到 / 明细为空 / 重试 / 两条反例）" bash scripts/ci/heavy-failure-attribution.sh --selftest
 run "迁移事务块（反证）" python3 scripts/ci/check-migration-txn-blocks.py --probe
 run "shell pipefail+grep -q（反证）" python3 scripts/ci/check-shell-pipefail-grepq.py --probe
 run "status 写入值对齐（反证）" python3 scripts/audit-status-code-vs-check.py --probe
