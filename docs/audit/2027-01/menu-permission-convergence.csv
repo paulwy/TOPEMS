@@ -1,0 +1,507 @@
+模块,菜单code,路径,当前权限码,处置,目标权限码,依据
+admin,admin-account,/admin/account,admin:account:read,待确认,system:read,admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read
+admin,admin-audit-log,/admin/audit-log,admin:audit:read,待确认,system:read,admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read
+admin,admin-config-debug,/admin/config-debug,admin:debug:read,待确认,system:read,admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read
+admin,admin-dashboard,/admin/dashboard,admin:dashboard:read,待确认,system:read,admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read
+admin,admin-database,/admin/database,admin:database:read,待确认,system:read,admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read
+admin,admin-dictionary,/admin/dictionary,admin:dictionary:read,待确认,system:read,admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read
+admin,admin-migration,/admin/migration,admin:migration:read,待确认,system:read,admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read
+admin,admin-monitor,/admin/monitor,admin:monitor:read,待确认,system:read,admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read
+admin,admin-monitoring-alert,/admin/monitoring-alert,admin:monitor:read,待确认,system:read,admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read
+admin,admin-performance,/admin/performance,admin:monitor:read,待确认,system:read,admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read
+admin,admin-permission-audit,/admin/permission-audit,admin:audit:read,待确认,system:read,admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read
+admin,admin-plugin,/admin/plugin,admin:plugin:read,保留,admin:plugin:read,后端有精确门（require_permission* 实参）
+admin,admin-rate-limit,/admin/rate-limit,admin:system:write,待确认,system:read,admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read
+admin,admin-system,/admin/system,admin:system:read,待确认,system:read,admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read
+admin,admin-system-settings,/admin/system-settings,admin:system:write,待确认,system:read,admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read
+admin,admin-tenant,/admin/tenant,admin:tenant:read,待确认,system:read,admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read
+admin,admin-tenant-billing,/admin/tenant-billing,admin:tenant:read,待确认,system:read,admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read
+admin,plugin-registry-upload,/plugin/upload,admin:plugin:write,保留,admin:plugin:write,后端有精确门（require_permission* 实参）
+ai,ai-assistant,/ai/assistant,ai:dashboard:read,保留,ai:dashboard:read,后端有精确门（require_permission* 实参）
+ai,ai-businessCopilot,/ai/businessCopilot,ai:dashboard:read,保留,ai:dashboard:read,后端有精确门（require_permission* 实参）
+ai,ai-chat,/ai/chat,ai:chat:read,收敛,ai:read,后端无精确门；ai:read 为模块读码
+ai,ai-code,/ai/code,ai:code:read,收敛,ai:read,后端无精确门；ai:read 为模块读码
+ai,ai-copilotFaq,/ai/copilot-faq,ai:admin,保留,ai:admin,后端有精确门（require_permission* 实参）
+ai,ai-dashboard,/ai/dashboard,ai:dashboard:read,保留,ai:dashboard:read,后端有精确门（require_permission* 实参）
+ai,ai-dify-chat,/ai/dify-chat,ai:chat:read,收敛,ai:read,后端无精确门；ai:read 为模块读码
+ai,ai-document,/ai/document,ai:document:read,收敛,ai:read,后端无精确门；ai:read 为模块读码
+ai,ai-dsh-knowledge,/ai/dsh-knowledge,ai:knowledge:read,收敛,ai:read,后端无精确门；ai:read 为模块读码
+ai,ai-dsh-rag,/ai/dsh-rag,ai:knowledge:read,收敛,ai:read,后端无精确门；ai:read 为模块读码
+ai,ai-governanceDashboard,/ai/governanceDashboard,ai:governance:read,收敛,ai:read,后端无精确门；ai:read 为模块读码
+ai,ai-knowledge,/ai/knowledge,ai:knowledge:read,收敛,ai:read,后端无精确门；ai:read 为模块读码
+ai,ai-prompts,/ai/prompts,ai:prompt:read,收敛,ai:read,后端无精确门；ai:read 为模块读码
+ai,ai-settings,/ai/settings,ai:dashboard:admin,保留,ai:dashboard:admin,后端有精确门（require_permission* 实参）
+aps,aps-analytics-capacity-utilization,/aps/analytics/capacity-utilization,aps:capacity:read,待确认,mes:read,aps 路由并入 mes 服务，门是 mes 模块门
+aps,aps-analytics-forecast-accuracy,/aps/analytics/forecast-accuracy,aps:forecast:read,待确认,mes:read,aps 路由并入 mes 服务，门是 mes 模块门
+aps,aps-analytics-material-shortage,/aps/analytics/material-shortage,aps:material_plan:read,待确认,mes:read,aps 路由并入 mes 服务，门是 mes 模块门
+aps,aps-analytics-oee-dashboard,/aps/analytics/oee-dashboard,aps:dashboard:read,待确认,mes:read,aps 路由并入 mes 服务，门是 mes 模块门
+aps,aps-analytics-plan-adherence,/aps/analytics/plan-adherence,aps:dashboard:read,待确认,mes:read,aps 路由并入 mes 服务，门是 mes 模块门
+aps,aps-analytics-schedule-gantt,/aps/analytics/schedule-gantt,aps:schedule:read,待确认,mes:read,aps 路由并入 mes 服务，门是 mes 模块门
+aps,aps-capacities,/aps/capacities,aps:capacity:read,待确认,mes:read,aps 路由并入 mes 服务，门是 mes 模块门
+aps,aps-dashboard,/aps/dashboard,aps:dashboard:read,待确认,mes:read,aps 路由并入 mes 服务，门是 mes 模块门
+aps,aps-forecasts,/aps/forecasts,aps:forecast:read,待确认,mes:read,aps 路由并入 mes 服务，门是 mes 模块门
+aps,aps-material-plans,/aps/material-plans,aps:material_plan:read,待确认,mes:read,aps 路由并入 mes 服务，门是 mes 模块门
+aps,aps-production-plans,/aps/production-plans,aps:production_plan:read,待确认,mes:read,aps 路由并入 mes 服务，门是 mes 模块门
+aps,aps-schedules,/aps/schedules,aps:schedule:read,待确认,mes:read,aps 路由并入 mes 服务，门是 mes 模块门
+asset,asset-categories,/asset/categories,asset:category:read,待确认,erp:read,asset 路由在 erp 服务，门是 erp 模块门
+asset,asset-dashboard,/asset/dashboard,asset:dashboard:read,待确认,erp:read,asset 路由在 erp 服务，门是 erp 模块门
+asset,asset-depreciation,/asset/depreciation,asset:depreciation:read,待确认,erp:read,asset 路由在 erp 服务，门是 erp 模块门
+asset,asset-list,/asset/list,asset:list:read,待确认,erp:read,asset 路由在 erp 服务，门是 erp 模块门
+asset,asset-transfers,/asset/transfers,asset:transfer:read,待确认,erp:read,asset 路由在 erp 服务，门是 erp 模块门
+automation,automation-dashboard,/automation/dashboard,automation:dashboard:read,待确认,system:automation:read,unified-core 自动化组挂 require_permission_rw 精确门
+automation,automation-designer,/automation/designer,automation:rule:write,待确认,system:automation:read,unified-core 自动化组挂 require_permission_rw 精确门
+automation,automation-rules,/automation/rules,automation:rule:read,待确认,system:automation:read,unified-core 自动化组挂 require_permission_rw 精确门
+automation,automation-runs,/automation/runs,automation:run:read,待确认,system:automation:read,unified-core 自动化组挂 require_permission_rw 精确门
+automation,automation-variables,/automation/variables,automation:variable:read,待确认,system:automation:read,unified-core 自动化组挂 require_permission_rw 精确门
+bi,bi-analytics,/bi/analytics,bi:analytics:read,保留,bi:analytics:read,后端有精确门（require_permission* 实参）
+bi,bi-comparison,/bi/comparison,bi:comparison:read,保留,bi:comparison:read,后端有精确门（require_permission* 实参）
+bi,bi-dashboard,/bi/dashboard,bi:dashboard:read,保留,bi:dashboard:read,后端有精确门（require_permission* 实参）
+bi,bi-data-analysis,/bi/data-analysis,bi:analytics:read,保留,bi:analytics:read,后端有精确门（require_permission* 实参）
+bi,bi-data-source,/bi/data-source,bi:data_source:read,保留,bi:data_source:read,后端有精确门（require_permission* 实参）
+bi,bi-dataset,/bi/dataset,bi:dataset:read,保留,bi:dataset:read,后端有精确门（require_permission* 实参）
+bi,bi-drilldown,/bi/drilldown,bi:drilldown:read,保留,bi:drilldown:read,后端有精确门（require_permission* 实参）
+bi,bi-gis,/bi/gis,bi:gis:read,待确认,bi:read,bi 有模块门但库里缺 <m>:read，需新增
+bi,bi-index,/bi/index,bi:index:read,待确认,bi:read,bi 有模块门但库里缺 <m>:read，需新增
+bi,bi-permission,/bi/permission,bi:dashboard:admin,待确认,bi:read,bi 有模块门但库里缺 <m>:read，需新增
+bi,bi-report,/bi/report,bi:report:read,保留,bi:report:read,后端有精确门（require_permission* 实参）
+bi,bi-report-builder,/bi/report-builder,bi:report:write,保留,bi:report:write,后端有精确门（require_permission* 实参）
+bi,bi-visualization,/bi/visualization,bi:visualization:read,保留,bi:visualization:read,后端有精确门（require_permission* 实参）
+crm,crm-billing,/crm/billing,crm:billing:read,收敛,crm:read,后端无精确门；模块门 crm 已存在
+crm,crm-contacts,/crm/contacts,crm:contact:read,收敛,crm:read,后端无精确门；模块门 crm 已存在
+crm,crm-customer-scoring,/crm/customer-scoring,crm:customer_scoring:read,收敛,crm:read,后端无精确门；模块门 crm 已存在
+crm,crm-customer-segmentation,/crm/customer-segmentation,crm:customer_segmentation:read,收敛,crm:read,后端无精确门；模块门 crm 已存在
+crm,crm-customers,/crm/customers,crm:customer:read,收敛,crm:read,后端无精确门；模块门 crm 已存在
+crm,crm-dashboard,/crm/dashboard,crm:read,合规,crm:read,已是模块读码；模块门 crm 已存在
+crm,crm-forecast-algorithm,/crm/forecast-algorithm,crm:read,合规,crm:read,已是模块读码；模块门 crm 已存在
+crm,crm-interactions,/crm/interactions,crm:interaction:read,收敛,crm:read,后端无精确门；模块门 crm 已存在
+crm,crm-opportunities,/crm/opportunities,crm:opportunity:read,收敛,crm:read,后端无精确门；模块门 crm 已存在
+crm,crm-recommendation,/crm/recommendation,crm:recommendation:read,收敛,crm:read,后端无精确门；模块门 crm 已存在
+crm,crm-returns,/crm/returns,crm:return:read,收敛,crm:read,后端无精确门；模块门 crm 已存在
+crm,crm-rfm,/crm/rfm,crm:read,合规,crm:read,已是模块读码；模块门 crm 已存在
+crm,crm-sales-forecast,/crm/sales-forecast,crm:sales_forecast:read,收敛,crm:read,后端无精确门；模块门 crm 已存在
+crm,crm-sales-funnel,/crm/sales-funnel,crm:sales_funnel:read,收敛,crm:read,后端无精确门；模块门 crm 已存在
+crm,crm-tags,/crm/tags,crm:read,合规,crm:read,已是模块读码；模块门 crm 已存在
+doc,doc-dashboard,/doc/dashboard,doc:dashboard:read,保留,doc:dashboard:read,后端有精确门（require_permission* 实参）
+doc,doc-document-center,/doc/document-center,doc:center:read,收敛,doc:read,后端无精确门；doc:read 为模块读码
+doc,doc-documents,/doc/documents,doc:document:read,收敛,doc:read,后端无精确门；doc:read 为模块读码
+doc,doc-file-detail,/doc/documents/:id,doc:document:read,收敛,doc:read,后端无精确门；doc:read 为模块读码
+doc,doc-knowledge-base,/doc/knowledge-base,doc:dashboard:read,保留,doc:dashboard:read,后端有精确门（require_permission* 实参）
+doc,doc-list,/doc/list,doc:dashboard:read,保留,doc:dashboard:read,后端有精确门（require_permission* 实参）
+ehs,ehs-accident,/ehs/accident,ehs:accident:read,收敛,ehs:read,后端无精确门；模块门 ehs 已存在
+ehs,ehs-check,/ehs/check,ehs:check:read,收敛,ehs:read,后端无精确门；模块门 ehs 已存在
+ehs,ehs-compliance,/ehs/compliance,ehs:compliance:read,收敛,ehs:read,后端无精确门；模块门 ehs 已存在
+ehs,ehs-dashboard,/ehs/dashboard,ehs:dashboard:read,收敛,ehs:read,后端无精确门；模块门 ehs 已存在
+ehs,ehs-dict,/ehs/dict,ehs:dashboard:read,收敛,ehs:read,后端无精确门；模块门 ehs 已存在
+ehs,ehs-drill,/ehs/drill,ehs:drill:read,收敛,ehs:read,后端无精确门；模块门 ehs 已存在
+ehs,ehs-emergency,/ehs/emergency,ehs:emergency:read,收敛,ehs:read,后端无精确门；模块门 ehs 已存在
+ehs,ehs-environment,/ehs/environment,ehs:environment:read,收敛,ehs:read,后端无精确门；模块门 ehs 已存在
+ehs,ehs-hazard,/ehs/hazard,ehs:hazard:read,收敛,ehs:read,后端无精确门；模块门 ehs 已存在
+ehs,ehs-hazardous-material,/ehs/hazardous-material,ehs:hazardous_material:read,收敛,ehs:read,后端无精确门；模块门 ehs 已存在
+ehs,ehs-health-management,/ehs/health-management,ehs:health:read,收敛,ehs:read,后端无精确门；模块门 ehs 已存在
+ehs,ehs-incident-report,/ehs/incident-report,ehs:incident:read,收敛,ehs:read,后端无精确门；模块门 ehs 已存在
+ehs,ehs-occupational-disease,/ehs/occupational-disease,ehs:occupational_disease:read,收敛,ehs:read,后端无精确门；模块门 ehs 已存在
+ehs,ehs-plan,/ehs/plan,ehs:plan:read,收敛,ehs:read,后端无精确门；模块门 ehs 已存在
+ehs,ehs-training,/ehs/training,ehs:training:read,收敛,ehs:read,后端无精确门；模块门 ehs 已存在
+erp,erp-accounting-management,/erp/accounting-management,erp:accounting_subject:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-announcement,/erp/announcement,erp:announcement:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-asset-management,/erp/asset-management,erp:asset:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-audit-log,/erp/audit-log,erp:audit:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-bank-account,/erp/bank-account,erp:bank_account:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-budget-management,/erp/budget-management,erp:budget:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-company-settings,/erp/company-settings,erp:system_settings:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-customer-management,/erp/customer-management,erp:customer:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-dashboard,/erp/dashboard,erp:dashboard:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-database-management,/erp/database-management,erp:database:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-dictionaries,/erp/dict-management,erp:dictionary:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-general-ledger,/erp/voucher-management,erp:general_ledger:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-inventory-management,/erp/inventory-management,erp:inventory:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-material-management,/erp/material-management,erp:material:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-mdm-gateway,/erp/master-data/gateway,erp:master_data:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-meeting-room,/erp/meeting-room,erp:meeting_room:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-office-supplies,/erp/office-supplies,erp:office_supply:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-purchase-order,/erp/purchase-order,erp:purchase_order:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-receivable-payable,/erp/receivable-payable,erp:receivable_payable:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-sales-orders,/erp/sales-orders,erp:sales_order:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-supplier-management,/erp/supplier-management,erp:supplier:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-vehicle-management,/erp/vehicle-management,erp:vehicle:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+erp,erp-vehicle-request,/erp/vehicle-request,erp:vehicle_request:read,收敛,erp:read,后端无精确门；模块门 erp 已存在
+file,doc-file-center,/doc/file-center,file:read,合规,file:read,已是模块读码
+finance,admin-bank-account,/finance/bank-accounts,finance:bank_account:read,收敛,finance:read,后端无精确门；模块门 finance 已存在
+finance,erp-financial-analysis,/finance/financial-analysis,finance:report:read,保留,finance:report:read,后端有精确门（require_permission* 实参）
+finance,finance-account-balance-report,/finance/account-balance,finance:report:read,保留,finance:report:read,后端有精确门（require_permission* 实参）
+finance,finance-approval-config,/finance/approval-config,finance:approval_config:read,保留,finance:approval_config:read,后端有精确门（require_permission* 实参）
+finance,finance-assets,/finance/assets,finance:asset:read,收敛,finance:read,后端无精确门；模块门 finance 已存在
+finance,finance-audit-v52,/finance/audit,finance:audit:read,保留,finance:audit:read,后端有精确门（require_permission* 实参）
+finance,finance-balance-sheet-report,/finance/balance-sheet,finance:report:read,保留,finance:report:read,后端有精确门（require_permission* 实参）
+finance,finance-budget,/finance/budget,finance:budget:read,保留,finance:budget:read,后端有精确门（require_permission* 实参）
+finance,finance-budget-detail,/finance/budget-detail,finance:read,合规,finance:read,已是模块读码；模块门 finance 已存在
+finance,finance-cash-pools,/finance/cash-pools,finance:treasury:read,保留,finance:treasury:read,后端有精确门（require_permission* 实参）
+finance,finance-consolidation,/finance/consolidation,finance:consolidation:read,收敛,finance:read,后端无精确门；模块门 finance 已存在
+finance,finance-consolidation-internal-transactions,/finance/consolidation/internal-transactions,finance:consolidation:read,收敛,finance:read,后端无精确门；模块门 finance 已存在
+finance,finance-consolidation-reports,/finance/consolidation-reports,finance:read,合规,finance:read,已是模块读码；模块门 finance 已存在
+finance,finance-cost,/finance/cost,finance:cost:read,收敛,finance:read,后端无精确门；模块门 finance 已存在
+finance,finance-dashboard,/finance/dashboard,finance:read,合规,finance:read,已是模块读码；模块门 finance 已存在
+finance,finance-decision-v60,/finance/decision,finance:decision:read,收敛,finance:read,后端无精确门；模块门 finance 已存在
+finance,finance-expense,/finance/expense,finance:expense:read,保留,finance:expense:read,后端有精确门（require_permission* 实参）
+finance,finance-expense-approval,/finance/expense-approval,finance:expense_approval:read,保留,finance:expense_approval:read,后端有精确门（require_permission* 实参）
+finance,finance-expense-limits,/finance/expense-limits,finance:expense_approval:read,保留,finance:expense_approval:read,后端有精确门（require_permission* 实参）
+finance,finance-forecast-v53,/finance/forecast,finance:report:read,保留,finance:report:read,后端有精确门（require_permission* 实参）
+finance,finance-income-statement-report,/finance/income-statement,finance:report:read,保留,finance:report:read,后端有精确门（require_permission* 实参）
+finance,finance-invoices,/finance/invoices,finance:invoice:read,收敛,finance:read,后端无精确门；模块门 finance 已存在
+finance,finance-ledger,/finance/ledger,finance:ledger:read,收敛,finance:read,后端无精确门；模块门 finance 已存在
+finance,finance-liquidity,/finance/liquidity,finance:treasury:read,保留,finance:treasury:read,后端有精确门（require_permission* 实参）
+finance,finance-loans,/finance/loans,finance:loan:read,保留,finance:loan:read,后端有精确门（require_permission* 实参）
+finance,finance-opening-balance,/finance/opening-balance,finance:opening_balance:read,保留,finance:opening_balance:read,后端有精确门（require_permission* 实参）
+finance,finance-payments,/finance/payments,finance:payment:read,保留,finance:payment:read,后端有精确门（require_permission* 实参）
+finance,finance-prepayments,/finance/prepayments,finance:receivable:read,保留,finance:receivable:read,后端有精确门（require_permission* 实参）
+finance,finance-receipts,/finance/receipts,finance:receipt:read,收敛,finance:read,后端无精确门；模块门 finance 已存在
+finance,finance-receivable-payable,/finance/receivable-payable,finance:receivable:read,保留,finance:receivable:read,后端有精确门（require_permission* 实参）
+finance,finance-refunds,/finance/refunds,finance:receivable:read,保留,finance:receivable:read,后端有精确门（require_permission* 实参）
+finance,finance-report-subscriptions,/finance/report-subscriptions,finance:report:read,保留,finance:report:read,后端有精确门（require_permission* 实参）
+finance,finance-reports,/finance/reports,finance:report:read,保留,finance:report:read,后端有精确门（require_permission* 实参）
+finance,finance-reports-v57,/finance/reports-v57,finance:report:read,保留,finance:report:read,后端有精确门（require_permission* 实参）
+finance,finance-risk-control,/finance/risk-control,finance:risk:read,保留,finance:risk:read,后端有精确门（require_permission* 实参）
+finance,finance-settlement-v55,/finance/settlement-v55,finance:settlement:read,保留,finance:settlement:read,后端有精确门（require_permission* 实参）
+finance,finance-tax,/finance/tax,finance:tax:read,收敛,finance:read,后端无精确门；模块门 finance 已存在
+finance,finance-tax-v56,/finance/tax-v56,finance:tax:read,收敛,finance:read,后端无精确门；模块门 finance 已存在
+finance,finance-vouchers,/finance/vouchers,finance:voucher:read,保留,finance:voucher:read,后端有精确门（require_permission* 实参）
+gis,gis-base-maps,/gis/base-maps,gis:map:read,收敛,gis:read,后端无精确门；模块门 gis 已存在
+gis,gis-dashboard,/gis/dashboard,gis:dashboard:read,收敛,gis:read,后端无精确门；模块门 gis 已存在
+gis,gis-devices,/gis/devices,gis:dashboard:read,收敛,gis:read,后端无精确门；模块门 gis 已存在
+gis,gis-fence,/gis/fence,gis:fence:read,收敛,gis:read,后端无精确门；模块门 gis 已存在
+gis,gis-geodata,/gis/geodata,gis:geodata:read,收敛,gis:read,后端无精确门；模块门 gis 已存在
+gis,gis-locations,/gis/locations,gis:read,合规,gis:read,已是模块读码；模块门 gis 已存在
+gis,gis-map,/gis/map,gis:map:read,收敛,gis:read,后端无精确门；模块门 gis 已存在
+gis,gis-spatial-analysis,/gis/spatial,gis:geodata:read,收敛,gis:read,后端无精确门；模块门 gis 已存在
+gis,gis-sync,/gis/sync,gis:geodata:read,收敛,gis:read,后端无精确门；模块门 gis 已存在
+gis,gis-tracking,/gis/tracking,gis:tracking:read,收敛,gis:read,后端无精确门；模块门 gis 已存在
+hrm,hrm-attendance,/hrm/attendance,hrm:attendance:read,收敛,hrm:read,后端无精确门；模块门 hrm 已存在
+hrm,hrm-attendance-rule,/hrm/setting/attendance-rule,hrm:read,合规,hrm:read,已是模块读码；模块门 hrm 已存在
+hrm,hrm-company,/hrm/company,hrm:company:read,收敛,hrm:read,后端无精确门；模块门 hrm 已存在
+hrm,hrm-contracts,/hrm/contracts,hrm:contract:read,收敛,hrm:read,后端无精确门；模块门 hrm 已存在
+hrm,hrm-dashboard,/hrm/dashboard,hrm:read,合规,hrm:read,已是模块读码；模块门 hrm 已存在
+hrm,hrm-departments,/hrm/departments,hrm:department:read,收敛,hrm:read,后端无精确门；模块门 hrm 已存在
+hrm,hrm-employees,/hrm/employees,hrm:employee:read,收敛,hrm:read,后端无精确门；模块门 hrm 已存在
+hrm,hrm-leave,/hrm/leave,hrm:leave:read,收敛,hrm:read,后端无精确门；模块门 hrm 已存在
+hrm,hrm-organization,/hrm/organization,hrm:organization:read,收敛,hrm:read,后端无精确门；模块门 hrm 已存在
+hrm,hrm-overview,/hrm/overview,hrm:read,合规,hrm:read,已是模块读码；模块门 hrm 已存在
+hrm,hrm-payroll,/hrm/payroll,hrm:payroll:read,收敛,hrm:read,后端无精确门；模块门 hrm 已存在
+hrm,hrm-payroll-details,/hrm/payroll-details,hrm:payroll:read,收敛,hrm:read,后端无精确门；模块门 hrm 已存在
+hrm,hrm-payroll-template,/hrm/setting/payroll-template,hrm:read,合规,hrm:read,已是模块读码；模块门 hrm 已存在
+hrm,hrm-performance,/hrm/performance,hrm:performance:read,收敛,hrm:read,后端无精确门；模块门 hrm 已存在
+hrm,hrm-positions,/hrm/positions,hrm:position:read,收敛,hrm:read,后端无精确门；模块门 hrm 已存在
+hrm,hrm-recruitment,/hrm/recruitment,hrm:recruitment:read,收敛,hrm:read,后端无精确门；模块门 hrm 已存在
+hrm,hrm-recruitment-flow,/hrm/setting/recruitment-flow,hrm:read,合规,hrm:read,已是模块读码；模块门 hrm 已存在
+hrm,hrm-reports,/hrm/reports,hrm:report:read,收敛,hrm:read,后端无精确门；模块门 hrm 已存在
+hrm,hrm-salary-adjustment,/hrm/salary-adjustment,hrm:salary_adjustment:read,收敛,hrm:read,后端无精确门；模块门 hrm 已存在
+hrm,hrm-setup,/hrm/setup,hrm:read,合规,hrm:read,已是模块读码；模块门 hrm 已存在
+hrm,hrm-training,/hrm/training,hrm:training:read,收敛,hrm:read,后端无精确门；模块门 hrm 已存在
+hrm,hrm-training-plan,/hrm/setting/training-plan,hrm:read,合规,hrm:read,已是模块读码；模块门 hrm 已存在
+iam,iam-company-structure,/iam/company-structure,iam:structure:read,收敛,iam:read,后端无精确门；iam:read 为模块读码
+iam,iam-dashboard,/iam/dashboard,iam:dashboard:read,收敛,iam:read,后端无精确门；iam:read 为模块读码
+iam,iam-permission,/iam/permission,iam:permission:read,收敛,iam:read,后端无精确门；iam:read 为模块读码
+iam,iam-resource-acl,/iam/resource-acl,iam:resource_acl:read,保留,iam:resource_acl:read,后端有精确门（require_permission* 实参）
+iam,iam-role,/iam/role,iam:role:read,收敛,iam:read,后端无精确门；iam:read 为模块读码
+iam,iam-user,/iam/user,iam:user:read,收敛,iam:read,后端无精确门；iam:read 为模块读码
+im,im-chat,/im/chat,im:read,合规,im:read,已是模块读码
+im,im-contacts,/im/contacts,im:read,合规,im:read,已是模块读码
+im,im-dashboard,/im/dashboard,im:dashboard:read,收敛,im:read,后端无精确门；im:read 为模块读码
+im,im-mail,/im/mail,im:mail:read,收敛,im:read,后端无精确门；im:read 为模块读码
+integration,integration-connections,/integration/connections,integration:connection:read,收敛,integration:read,后端无精确门；模块门 integration 已存在
+integration,integration-dashboard,/integration/dashboard,integration:dashboard:read,收敛,integration:read,后端无精确门；模块门 integration 已存在
+integration,integration-erp,/integration/erp-overview,integration:erp:read,收敛,integration:read,后端无精确门；模块门 integration 已存在
+integration,integration-events,/integration/events,integration:event:read,收敛,integration:read,后端无精确门；模块门 integration 已存在
+integration,integration-lims-qms,/integration/lims-qms,integration:lims:read,收敛,integration:read,后端无精确门；模块门 integration 已存在
+integration,integration-mappings,/integration/mappings,integration:mapping:read,收敛,integration:read,后端无精确门；模块门 integration 已存在
+integration,integration-mes-erp,/integration/mes-erp,integration:mes:read,收敛,integration:read,后端无精确门；模块门 integration 已存在
+integration,integration-settings,/integration/settings,integration:dashboard:admin,收敛,integration:read,后端无精确门；模块门 integration 已存在
+integration,integration-wms-scm,/integration/wms-scm,integration:wms:read,收敛,integration:read,后端无精确门；模块门 integration 已存在
+lims,lims-barcode,/lims/barcode,lims:barcode:read,收敛,lims:read,后端无精确门；模块门 lims 已存在
+lims,lims-dashboard,/lims/dashboard,lims:dashboard:read,收敛,lims:read,后端无精确门；模块门 lims 已存在
+lims,lims-inspection-result,/lims/inspection-result,lims:result:read,收敛,lims:read,后端无精确门；模块门 lims 已存在
+lims,lims-inspection-task,/lims/inspection-task,lims:task:read,收敛,lims:read,后端无精确门；模块门 lims 已存在
+lims,lims-instrument,/lims/instrument,lims:instrument:read,收敛,lims:read,后端无精确门；模块门 lims 已存在
+lims,lims-instrument-data,/lims/instrument-data,lims:read,合规,lims:read,已是模块读码；模块门 lims 已存在
+lims,lims-instrument-maintenance,/lims/instrument-maintenance,lims:instrument:write,收敛,lims:read,后端无精确门；模块门 lims 已存在
+lims,lims-method-categories,/lims/method-categories,lims:read,合规,lims:read,已是模块读码；模块门 lims 已存在
+lims,lims-process,/lims/process,lims:process:read,收敛,lims:read,后端无精确门；模块门 lims 已存在
+lims,lims-proficiency-testing,/lims/proficiency-testing,lims:proficiency:read,收敛,lims:read,后端无精确门；模块门 lims 已存在
+lims,lims-reagent,/lims/reagent,lims:reagent:read,收敛,lims:read,后端无精确门；模块门 lims 已存在
+lims,lims-sample,/lims/sample,lims:sample:read,收敛,lims:read,后端无精确门；模块门 lims 已存在
+lims,lims-sample-receive,/lims/sample-receive,lims:sample:write,收敛,lims:read,后端无精确门；模块门 lims 已存在
+lims,lims-task,/lims/task,lims:task:read,收敛,lims:read,后端无精确门；模块门 lims 已存在
+lims,lims-test-method,/lims/test-method,lims:test_method:read,收敛,lims:read,后端无精确门；模块门 lims 已存在
+lims,lims-uncertainty,/lims/uncertainty,lims:uncertainty:read,收敛,lims:read,后端无精确门；模块门 lims 已存在
+master-data,master-data-ai-governance,/master/ai-governance,master-data:ai_governance:read,收敛,master-data:read,后端无精确门；模块门 master-data 已存在
+master-data,master-data-asset-catalog,/master/data-asset-catalog,master-data:data-asset:read,收敛,master-data:read,后端无精确门；模块门 master-data 已存在
+master-data,master-data-commercial,/master/commercial,master-data:commercial:read,收敛,master-data:read,后端无精确门；模块门 master-data 已存在
+master-data,master-data-disaster-recovery,/master/disaster-recovery,master-data:disaster:read,收敛,master-data:read,后端无精确门；模块门 master-data 已存在
+master-data,master-data-governance,/master/governance,master-data:governance:read,收敛,master-data:read,后端无精确门；模块门 master-data 已存在
+master-data,master-data-knowledge-graph,/master/knowledge-graph,master-data:knowledge:read,收敛,master-data:read,后端无精确门；模块门 master-data 已存在
+master-data,master-data-lineage-analytics,/master/lineage-analytics,master-data:lineage:read,收敛,master-data:read,后端无精确门；模块门 master-data 已存在
+master-data,master-data-public,/master/public-master-data,master-data:data-asset:read,收敛,master-data:read,后端无精确门；模块门 master-data 已存在
+master-data,master-data-quality,/master/quality,master-data:quality:read,收敛,master-data:read,后端无精确门；模块门 master-data 已存在
+master-data,master-data-schema-registry,/master/schema-registry,master-data:schema:read,收敛,master-data:read,后端无精确门；模块门 master-data 已存在
+master-data,master-data-semantic-search,/master/semantic-search,master-data:semantic:read,收敛,master-data:read,后端无精确门；模块门 master-data 已存在
+master-data,master-data-versioning,/master/versioning,master-data:versioning:read,收敛,master-data:read,后端无精确门；模块门 master-data 已存在
+mes,mes-analytics-capacity,/mes/analytics/capacity,mes:read,合规,mes:read,已是模块读码；模块门 mes 已存在
+mes,mes-analytics-delivery,/mes/analytics/delivery,mes:read,合规,mes:read,已是模块读码；模块门 mes 已存在
+mes,mes-analytics-energy,/mes/analytics/energy,mes:read,合规,mes:read,已是模块读码；模块门 mes 已存在
+mes,mes-analytics-mtbf,/mes/analytics/mtbf,mes:read,合规,mes:read,已是模块读码；模块门 mes 已存在
+mes,mes-analytics-oee,/mes/analytics/oee,mes:read,合规,mes:read,已是模块读码；模块门 mes 已存在
+mes,mes-analytics-quality-pareto,/mes/analytics/quality-pareto,mes:read,合规,mes:read,已是模块读码；模块门 mes 已存在
+mes,mes-anomaly-detection,/mes/anomaly-detection,mes:anomaly_detection:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-aps-config,/mes/setting/aps-config,mes:read,合规,mes:read,已是模块读码；模块门 mes 已存在
+mes,mes-aps-scheduling,/mes/aps-scheduling,mes:production_schedule:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-bom-version-policy,/mes/setting/bom-version-policy,mes:read,合规,mes:read,已是模块读码；模块门 mes 已存在
+mes,mes-capacity,/mes/capacity,mes:read,合规,mes:read,已是模块读码；模块门 mes 已存在
+mes,mes-dashboard,/mes/dashboard,mes:dashboard:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-energy-management,/mes/energy-management,mes:energy_management:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-equipment,/mes/equipment,mes:equipment:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-equipment-oee,/mes/equipment-oee,mes:oee:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-equipment-threshold,/mes/setting/equipment-threshold,mes:read,合规,mes:read,已是模块读码；模块门 mes 已存在
+mes,mes-master-data,/mes/master-data,mes:read,合规,mes:read,已是模块读码；模块门 mes 已存在
+mes,mes-material-bom,/mes/material-bom,mes:read,合规,mes:read,已是模块读码；模块门 mes 已存在
+mes,mes-material-issue,/mes/material-issue,mes:read,合规,mes:read,已是模块读码；模块门 mes 已存在
+mes,mes-material-requirement,/mes/material-requirement,mes:material:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-material-return,/mes/material-return,mes:read,合规,mes:read,已是模块读码；模块门 mes 已存在
+mes,mes-process-flow,/mes/process-flow,mes:process_flow:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-process-routes,/mes/process-routes,mes:process_route:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-production-cost,/mes/production-cost,mes:production_cost:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-production-dashboard,/mes/production-dashboard,mes:production_dashboard:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-production-kanban,/mes/production-kanban,mes:kanban:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-production-orders,/mes/production-orders,mes:production_order:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-production-process,/mes/production-process,mes:production_process:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-production-record,/mes/production-record,mes:production_record:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-production-schedule,/mes/production-schedule,mes:production_schedule:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-quality,/mes/quality,mes:quality:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-quality-inspection,/mes/quality-inspection,mes:quality:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-quality-template,/mes/setting/quality-template,mes:read,合规,mes:read,已是模块读码；模块门 mes 已存在
+mes,mes-teams,/mes/teams,mes:team:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-traceability,/mes/traceability,mes:traceability:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-wip,/mes/wip,mes:wip:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-work-order,/mes/work-order,mes:work_order:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-work-report,/mes/work-report,mes:work_report:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mes,mes-work-stations,/mes/workstations,mes:work_station:read,收敛,mes:read,后端无精确门；模块门 mes 已存在
+mobile,mobile-approvals,/mobile/approvals,mobile:approval:read,收敛,mobile:read,后端无精确门；模块门 mobile 已存在
+mobile,mobile-attendance,/mobile/attendance,mobile:attendance:read,收敛,mobile:read,后端无精确门；模块门 mobile 已存在
+mobile,mobile-delegations,/mobile/delegations,mobile:approval:read,收敛,mobile:read,后端无精确门；模块门 mobile 已存在
+mobile,mobile-home,/mobile/home,mobile:home:read,收敛,mobile:read,后端无精确门；模块门 mobile 已存在
+mobile,mobile-inventory,/mobile/inventory,mobile:inventory:read,收敛,mobile:read,后端无精确门；模块门 mobile 已存在
+mobile,mobile-notifications,/mobile/notifications,mobile:notification:read,收敛,mobile:read,后端无精确门；模块门 mobile 已存在
+mobile,mobile-production,/mobile/production,mobile:production:read,收敛,mobile:read,后端无精确门；模块门 mobile 已存在
+mobile,mobile-profile,/mobile/profile,mobile:home:read,收敛,mobile:read,后端无精确门；模块门 mobile 已存在
+mobile,mobile-quality,/mobile/quality,mobile:quality:read,收敛,mobile:read,后端无精确门；模块门 mobile 已存在
+mobile,mobile-scan,/mobile/scan,mobile:scan:read,收敛,mobile:read,后端无精确门；模块门 mobile 已存在
+mobile,mobile-settings,/mobile/settings,mobile:home:admin,收敛,mobile:read,后端无精确门；模块门 mobile 已存在
+mobile,mobile-tasks,/mobile/tasks,mobile:task:read,收敛,mobile:read,后端无精确门；模块门 mobile 已存在
+mobile,mobile-workbench,/mobile/workbench,mobile:home:read,收敛,mobile:read,后端无精确门；模块门 mobile 已存在
+monitor,monitor-alert-history,/monitor/alerts/history,monitor:alert:read,收敛,monitor:read,后端无精确门；模块门 monitor 已存在
+monitor,monitor-alerts,/monitor/alerts,monitor:alert:read,收敛,monitor:read,后端无精确门；模块门 monitor 已存在
+monitor,monitor-dashboard,/monitor/dashboard,monitor:dashboard:read,收敛,monitor:read,后端无精确门；模块门 monitor 已存在
+monitor,monitor-logs,/monitor/logs,monitor:log:read,收敛,monitor:read,后端无精确门；模块门 monitor 已存在
+monitor,monitor-metrics,/monitor/metrics,monitor:metric:read,收敛,monitor:read,后端无精确门；模块门 monitor 已存在
+monitor,monitor-rules,/monitor/rules,monitor:rule:read,收敛,monitor:read,后端无精确门；模块门 monitor 已存在
+monitor,monitor-settings,/monitor/settings,monitor:dashboard:admin,收敛,monitor:read,后端无精确门；模块门 monitor 已存在
+monitor,monitor-suppression,/monitor/suppression,monitor:alert:read,收敛,monitor:read,后端无精确门；模块门 monitor 已存在
+monitor,monitor-thresholds,/monitor/thresholds,monitor:threshold:read,收敛,monitor:read,后端无精确门；模块门 monitor 已存在
+notification,notification-archive,/notification/archive,notification:dashboard:read,收敛,notification:read,后端无精确门；notification:read 为模块读码
+notification,notification-center,/notification/center,notification:dashboard:read,收敛,notification:read,后端无精确门；notification:read 为模块读码
+notification,notification-dashboard,/notification/dashboard,notification:dashboard:read,收敛,notification:read,后端无精确门；notification:read 为模块读码
+notification,notification-list,/notification/list,notification:dashboard:read,收敛,notification:read,后端无精确门；notification:read 为模块读码
+notification,notification-settings,/notification/settings,notification:dashboard:read,收敛,notification:read,后端无精确门；notification:read 为模块读码
+notification,notification-statistics,/notification/statistics,notification:dashboard:read,收敛,notification:read,后端无精确门；notification:read 为模块读码
+notification,notification-templates,/notification/templates,notification:dashboard:read,收敛,notification:read,后端无精确门；notification:read 为模块读码
+oa,oa-announcements,/oa/announcements,oa:announcement:read,待确认,mobile:read,oa 页面走 mobile/erp 客户端，待逐页确认宿主
+oa,oa-dashboard,/oa/dashboard,oa:dashboard:read,待确认,mobile:read,oa 页面走 mobile/erp 客户端，待逐页确认宿主
+oa,oa-documents,/oa/documents,oa:document:read,待确认,mobile:read,oa 页面走 mobile/erp 客户端，待逐页确认宿主
+oa,oa-meetings,/oa/meetings,oa:meeting:read,待确认,mobile:read,oa 页面走 mobile/erp 客户端，待逐页确认宿主
+oa,oa-vehicles,/oa/vehicles,oa:vehicle:read,待确认,mobile:read,oa 页面走 mobile/erp 客户端，待逐页确认宿主
+pdm,pdm-batch,/pdm/batch,pdm:batch:read,收敛,pdm:read,后端无精确门；模块门 pdm 已存在
+pdm,pdm-bom,/pdm/bom,pdm:bom:read,收敛,pdm:read,后端无精确门；模块门 pdm 已存在
+pdm,pdm-bom-template,/pdm/setting/bom-template,pdm:read,合规,pdm:read,已是模块读码；模块门 pdm 已存在
+pdm,pdm-category-rule,/pdm/setting/category-rule,pdm:read,合规,pdm:read,已是模块读码；模块门 pdm 已存在
+pdm,pdm-change,/pdm/change,pdm:change:read,收敛,pdm:read,后端无精确门；模块门 pdm 已存在
+pdm,pdm-change-template,/pdm/setting/change-template,pdm:read,合规,pdm:read,已是模块读码；模块门 pdm 已存在
+pdm,pdm-dashboard,/pdm/dashboard,pdm:dashboard:read,收敛,pdm:read,后端无精确门；模块门 pdm 已存在
+pdm,pdm-doc-approval-flow,/pdm/setting/doc-approval-flow,pdm:read,合规,pdm:read,已是模块读码；模块门 pdm 已存在
+pdm,pdm-document,/pdm/document,pdm:document:read,收敛,pdm:read,后端无精确门；模块门 pdm 已存在
+pdm,pdm-drawing,/pdm/drawing,pdm:read,合规,pdm:read,已是模块读码；模块门 pdm 已存在
+pdm,pdm-formula,/pdm/formula,pdm:formula:read,收敛,pdm:read,后端无精确门；模块门 pdm 已存在
+pdm,pdm-material,/pdm/material,pdm:material:read,收敛,pdm:read,后端无精确门；模块门 pdm 已存在
+pdm,pdm-pdm-bom,/pdm/pdm-bom,pdm:bom:read,收敛,pdm:read,后端无精确门；模块门 pdm 已存在
+pdm,pdm-process,/pdm/process,pdm:process:read,收敛,pdm:read,后端无精确门；模块门 pdm 已存在
+pdm,pdm-product,/pdm/product,pdm:product:read,收敛,pdm:read,后端无精确门；模块门 pdm 已存在
+pdm,pdm-product-category,/pdm/product-category,pdm:product_category:read,收敛,pdm:read,后端无精确门；模块门 pdm 已存在
+pdm,pdm-product-config,/pdm/product-config,pdm:product:read,收敛,pdm:read,后端无精确门；模块门 pdm 已存在
+pdm,pdm-project,/pdm/project,pdm:project:read,收敛,pdm:read,后端无精确门；模块门 pdm 已存在
+pdm,pdm-stats,/pdm/stats,pdm:stats:read,收敛,pdm:read,后端无精确门；模块门 pdm 已存在
+pdm,pdm-step,/pdm/step,pdm:step:read,收敛,pdm:read,后端无精确门；模块门 pdm 已存在
+pdm,pdm-version,/pdm/version,pdm:version:read,收敛,pdm:read,后端无精确门；模块门 pdm 已存在
+plugin-registry,plugin-registry-dashboard,/plugin/dashboard,plugin-registry:dashboard:read,保留,plugin-registry:dashboard:read,后端有精确门（require_permission* 实参）
+plugin-registry,plugin-registry-marketplace,/plugin/marketplace,plugin-registry:marketplace:read,待确认,admin:plugin:read,插件端点挂 admin:plugin:* 精确门
+pm,pm-contracts,/pm/contracts,pm:contract:read,收敛,pm:read,后端无精确门；模块门 pm 已存在
+pm,pm-dashboard,/pm/dashboard,pm:read,合规,pm:read,已是模块读码；模块门 pm 已存在
+pm,pm-project-list,/pm/project-list,pm:read,合规,pm:read,已是模块读码；模块门 pm 已存在
+pm,pm-project-type-config,/pm/project-type-config,pm:read,合规,pm:read,已是模块读码；模块门 pm 已存在
+pm,pm-project-wizard,/pm/project-wizard,pm:read,合规,pm:read,已是模块读码；模块门 pm 已存在
+pm,pm-projects,/pm/projects,pm:project:read,收敛,pm:read,后端无精确门；模块门 pm 已存在
+pm,pm-report-templates,/pm/report-templates,pm:dashboard:read,收敛,pm:read,后端无精确门；模块门 pm 已存在
+pm,pm-reports,/pm/reports,pm:report:read,收敛,pm:read,后端无精确门；模块门 pm 已存在
+pm,pm-resources,/pm/resources,pm:resource:read,收敛,pm:read,后端无精确门；模块门 pm 已存在
+pm,pm-task-kanban,/pm/task-kanban,pm:read,合规,pm:read,已是模块读码；模块门 pm 已存在
+pm,pm-templates,/pm/templates,pm:template:read,收敛,pm:read,后端无精确门；模块门 pm 已存在
+pm,pm-timeline,/pm/timeline,pm:read,合规,pm:read,已是模块读码；模块门 pm 已存在
+qms,qms-alerts,/qms/alerts,qms:dashboard:read,收敛,qms:read,后端无精确门；模块门 qms 已存在
+qms,qms-apqp,/qms/apqp,qms:apqp:read,收敛,qms:read,后端无精确门；模块门 qms 已存在
+qms,qms-audit-compliance,/qms/analytics/audit-compliance,qms:read,合规,qms:read,已是模块读码；模块门 qms 已存在
+qms,qms-audit-management,/qms/audit-management,qms:audit:read,收敛,qms:read,后端无精确门；模块门 qms 已存在
+qms,qms-corrective-actions,/qms/corrective-actions,qms:read,合规,qms:read,已是模块读码；模块门 qms 已存在
+qms,qms-cost-analysis,/qms/analytics/cost-analysis,qms:read,合规,qms:read,已是模块读码；模块门 qms 已存在
+qms,qms-dashboard,/qms/dashboard,qms:dashboard:read,收敛,qms:read,后端无精确门；模块门 qms 已存在
+qms,qms-defect-pareto,/qms/analytics/defect-pareto,qms:read,合规,qms:read,已是模块读码；模块门 qms 已存在
+qms,qms-eightd,/qms/eightd,qms:eightd:read,收敛,qms:read,后端无精确门；模块门 qms 已存在
+qms,qms-fmea,/qms/fmea,qms:fmea:read,收敛,qms:read,后端无精确门；模块门 qms 已存在
+qms,qms-fmea-risk-matrix,/qms/analytics/fmea-risk-matrix,qms:read,合规,qms:read,已是模块读码；模块门 qms 已存在
+qms,qms-inspection,/qms/inspection,qms:inspection:read,收敛,qms:read,后端无精确门；模块门 qms 已存在
+qms,qms-inspection-standard,/qms/inspection-standard,qms:read,合规,qms:read,已是模块读码；模块门 qms 已存在
+qms,qms-nonconformance,/qms/nonconformance,qms:nonconformance:read,收敛,qms:read,后端无精确门；模块门 qms 已存在
+qms,qms-quality-control,/qms/quality-control,qms:quality_control:read,收敛,qms:read,后端无精确门；模块门 qms 已存在
+qms,qms-quality-cost,/qms/quality-cost,qms:quality_cost:read,收敛,qms:read,后端无精确门；模块门 qms 已存在
+qms,qms-quality-tasks,/qms/quality-tasks,qms:quality_task:read,收敛,qms:read,后端无精确门；模块门 qms 已存在
+qms,qms-quality-trend,/qms/analytics/quality-trend,qms:read,合规,qms:read,已是模块读码；模块门 qms 已存在
+qms,qms-spc,/qms/spc,qms:spc:read,收敛,qms:read,后端无精确门；模块门 qms 已存在
+qms,qms-spc-control-chart,/qms/analytics/spc-control-chart,qms:read,合规,qms:read,已是模块读码；模块门 qms 已存在
+qms,qms-standards,/qms/standards,qms:standard:read,收敛,qms:read,后端无精确门；模块门 qms 已存在
+rd,rd-ai-analysis,/rd/ai-analyses,rd:write,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-bug,/rd/bug,rd:bug:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-build,/rd/build,rd:build:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-change-request,/rd/change-request,rd:change:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-code,/rd/code,rd:code:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-dashboard,/rd/dashboard,rd:dashboard:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-deploy,/rd/deploy,rd:deploy:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-doc,/rd/doc,rd:doc:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-experiment,/rd/experiment,rd:experiment:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-formula,/rd/formula,rd:formula:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-material,/rd/material,rd:material:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-material-test,/rd/material-test,rd:material:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-milestone,/rd/milestone,rd:milestone:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-overview,/rd/overview,rd:overview:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-patent,/rd/patent,rd:patent:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-project,/rd/project,rd:project:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-release,/rd/release,rd:release:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-report,/rd/report,rd:report:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-research-cost,/rd/research-cost,rd:research_cost:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-review,/rd/review,rd:review:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-settings,/rd/settings,rd:settings:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+rd,rd-test,/rd/test,rd:test:read,收敛,rd:read,后端无精确门；模块门 rd 已存在
+report,report-builder,/report/builder,report:builder:write,收敛,report:read,后端无精确门；report:read 为模块读码
+report,report-dashboard,/report/dashboard,report:dashboard:read,收敛,report:read,后端无精确门；report:read 为模块读码
+report,report-design,/report/design,report:design:write,收敛,report:read,后端无精确门；report:read 为模块读码
+report,report-list,/report/list,report:dashboard:read,收敛,report:read,后端无精确门；report:read 为模块读码
+report,report-report,/report/report,report:dashboard:read,收敛,report:read,后端无精确门；report:read 为模块读码
+report,report-schedule,/report/schedule,report:schedule:read,收敛,report:read,后端无精确门；report:read 为模块读码
+report,report-subscription,/report/subscription,report:subscription:read,收敛,report:read,后端无精确门；report:read 为模块读码
+report,report-template,/report/template,report:template:read,收敛,report:read,后端无精确门；report:read 为模块读码
+report,report-viewer,/report/viewer,report:read,合规,report:read,已是模块读码
+scm,scm-dashboard,/scm/dashboard,scm:read,合规,scm:read,已是模块读码；模块门 scm 已存在
+scm,scm-delivery-appointment,/scm/delivery-appointment,scm:delivery_appointment:read,收敛,scm:read,后端无精确门；模块门 scm 已存在
+scm,scm-incoming-inspections,/scm/incoming-inspections,scm:read,合规,scm:read,已是模块读码；模块门 scm 已存在
+scm,scm-incoming-notices,/scm/incoming-notices,scm:read,合规,scm:read,已是模块读码；模块门 scm 已存在
+scm,scm-incoming-returns,/scm/incoming-returns,scm:purchase_order:read,收敛,scm:read,后端无精确门；模块门 scm 已存在
+scm,scm-inventory-ledger,/scm/inventory-ledger,scm:read,合规,scm:read,已是模块读码；模块门 scm 已存在
+scm,scm-inventory-turnover,/scm/inventory-turnover,scm:inventory_turnover:read,收敛,scm:read,后端无精确门；模块门 scm 已存在
+scm,scm-mrp-plan,/scm/mrp-plan,scm:mrp_plan:read,收敛,scm:read,后端无精确门；模块门 scm 已存在
+scm,scm-mrp-suggestion,/scm/mrp-suggestion,scm:mrp_suggestion:read,收敛,scm:read,后端无精确门；模块门 scm 已存在
+scm,scm-overview,/scm/overview,scm:read,合规,scm:read,已是模块读码；模块门 scm 已存在
+scm,scm-price-comparison,/scm/price-comparison,scm:price_comparison:read,收敛,scm:read,后端无精确门；模块门 scm 已存在
+scm,scm-purchase-anomalies,/scm/purchase-anomalies,scm:purchase_order:read,收敛,scm:read,后端无精确门；模块门 scm 已存在
+scm,scm-purchase-contract,/scm/purchase-contract,scm:contract:read,收敛,scm:read,后端无精确门；模块门 scm 已存在
+scm,scm-purchase-inquiry,/scm/purchase-inquiry,scm:purchase_order:read,收敛,scm:read,后端无精确门；模块门 scm 已存在
+scm,scm-purchase-items,/scm/purchase-items,scm:purchase_item:read,收敛,scm:read,后端无精确门；模块门 scm 已存在
+scm,scm-purchase-orders,/scm/purchase-orders,scm:purchase_order:read,收敛,scm:read,后端无精确门；模块门 scm 已存在
+scm,scm-purchase-requisition,/scm/purchase-requisition,scm:purchase_requisition:read,收敛,scm:read,后端无精确门；模块门 scm 已存在
+scm,scm-purchase-threshold,/scm/setting/purchase-threshold,scm:read,合规,scm:read,已是模块读码；模块门 scm 已存在
+scm,scm-quality-loss,/scm/quality-loss,scm:purchase_order:read,收敛,scm:read,后端无精确门；模块门 scm 已存在
+scm,scm-quota-template,/scm/setting/quota-template,scm:read,合规,scm:read,已是模块读码；模块门 scm 已存在
+scm,scm-sourcing-strategy,/scm/setting/sourcing-strategy,scm:read,合规,scm:read,已是模块读码；模块门 scm 已存在
+scm,scm-supplier-admission,/scm/supplier-admission,scm:supplier_admission:read,收敛,scm:read,后端无精确门；模块门 scm 已存在
+scm,scm-supplier-evaluation,/scm/supplier-evaluation,scm:supplier_evaluation:read,收敛,scm:read,后端无精确门；模块门 scm 已存在
+scm,scm-supplier-products,/scm/supplier-products,scm:supplier:read,收敛,scm:read,后端无精确门；模块门 scm 已存在
+scm,scm-supplier-quality-alerts,/scm/supplier-quality-alerts,scm:purchase_order:read,收敛,scm:read,后端无精确门；模块门 scm 已存在
+scm,scm-supplier-quote,/scm/supplier-quote,scm:price_comparison:read,收敛,scm:read,后端无精确门；模块门 scm 已存在
+scm,scm-supplier-tier,/scm/setting/supplier-tier,scm:read,合规,scm:read,已是模块读码；模块门 scm 已存在
+scm,scm-suppliers,/scm/suppliers,scm:supplier:read,收敛,scm:read,后端无精确门；模块门 scm 已存在
+srm,srm-bidding,/srm/bidding,srm:bidding:read,收敛,srm:read,后端无精确门；模块门 srm 已存在
+srm,srm-category,/srm/category,srm:category:read,收敛,srm:read,后端无精确门；模块门 srm 已存在
+srm,srm-contract,/srm/contract,srm:contract:read,收敛,srm:read,后端无精确门；模块门 srm 已存在
+srm,srm-dashboard,/srm/dashboard,srm:read,合规,srm:read,已是模块读码；模块门 srm 已存在
+srm,srm-evaluation,/srm/evaluation,srm:evaluation:read,收敛,srm:read,后端无精确门；模块门 srm 已存在
+srm,srm-finance,/srm/finance,srm:finance:read,收敛,srm:read,后端无精确门；模块门 srm 已存在
+srm,srm-inquiry,/srm/inquiry,srm:inquiry:read,收敛,srm:read,后端无精确门；模块门 srm 已存在
+srm,srm-order,/srm/order,srm:order:read,收敛,srm:read,后端无精确门；模块门 srm 已存在
+srm,srm-performance,/srm/performance,srm:performance:read,收敛,srm:read,后端无精确门；模块门 srm 已存在
+srm,srm-portal,/srm/portal,srm:portal:read,收敛,srm:read,后端无精确门；模块门 srm 已存在
+srm,srm-product,/srm/product,srm:product:read,收敛,srm:read,后端无精确门；模块门 srm 已存在
+srm,srm-quotation,/srm/quotation,srm:quotation:read,收敛,srm:read,后端无精确门；模块门 srm 已存在
+srm,srm-scoring-dimension,/srm/scoring-dimension,srm:evaluation:read,收敛,srm:read,后端无精确门；模块门 srm 已存在
+srm,srm-supplier,/srm/supplier,srm:supplier:read,收敛,srm:read,后端无精确门；模块门 srm 已存在
+system,admin-business-tools,/admin/business-tools,system:permission:read,保留,system:permission:read,后端有精确门（require_permission* 实参）
+system,admin-feature-flag,/admin/feature-flag,system:read,合规,system:read,已是模块读码
+system,admin-login-logs,/admin/login-logs,system:audit,保留,system:audit,后端有精确门（require_permission* 实参）
+system,admin-menu,/admin/menu,system:read,合规,system:read,已是模块读码
+system,master-data-closed-loop,/master/closed-loop,system:read,合规,system:read,已是模块读码
+ticket,ticket-automation-rules,/ticket/automation-rules,ticket:automation:read,收敛,ticket:read,后端无精确门；模块门 ticket 已存在
+ticket,ticket-center,/ticket/center,ticket:dashboard:read,收敛,ticket:read,后端无精确门；模块门 ticket 已存在
+ticket,ticket-dashboard,/ticket/dashboard,ticket:dashboard:read,收敛,ticket:read,后端无精确门；模块门 ticket 已存在
+ticket,ticket-feedbacks,/ticket/feedbacks,ticket:feedback:read,收敛,ticket:read,后端无精确门；模块门 ticket 已存在
+ticket,ticket-knowledge-articles,/ticket/knowledge-articles,ticket:knowledge:read,收敛,ticket:read,后端无精确门；模块门 ticket 已存在
+tms,tms-carrier-performance,/tms/analytics/carrier-performance,tms:analytics:read,待确认,tms:read,tms 有模块门但库里缺 <m>:read，需新增
+tms,tms-carriers,/tms/carriers,tms:carrier:read,待确认,tms:read,tms 有模块门但库里缺 <m>:read，需新增
+tms,tms-dashboard,/tms/dashboard,tms:dashboard:read,待确认,tms:read,tms 有模块门但库里缺 <m>:read，需新增
+tms,tms-driver-performance,/tms/analytics/driver-performance,tms:analytics:read,待确认,tms:read,tms 有模块门但库里缺 <m>:read，需新增
+tms,tms-drivers,/tms/drivers,tms:driver:read,待确认,tms:read,tms 有模块门但库里缺 <m>:read，需新增
+tms,tms-freight-cost,/tms/analytics/freight-cost,tms:analytics:read,待确认,tms:read,tms 有模块门但库里缺 <m>:read，需新增
+tms,tms-route-efficiency,/tms/analytics/route-efficiency,tms:analytics:read,待确认,tms:read,tms 有模块门但库里缺 <m>:read，需新增
+tms,tms-routes,/tms/routes,tms:route:read,待确认,tms:read,tms 有模块门但库里缺 <m>:read，需新增
+tms,tms-shipment-trend,/tms/analytics/shipment-trend,tms:analytics:read,待确认,tms:read,tms 有模块门但库里缺 <m>:read，需新增
+tms,tms-shipments,/tms/shipments,tms:shipment:read,待确认,tms:read,tms 有模块门但库里缺 <m>:read，需新增
+tms,tms-vehicle-utilization,/tms/analytics/vehicle-utilization,tms:analytics:read,待确认,tms:read,tms 有模块门但库里缺 <m>:read，需新增
+tms,tms-vehicles,/tms/vehicles,tms:vehicle:read,待确认,tms:read,tms 有模块门但库里缺 <m>:read，需新增
+wms,wms-analytics-abc,/wms/analytics/abc-analysis,wms:read,合规,wms:read,已是模块读码；模块门 wms 已存在
+wms,wms-analytics-flow,/wms/analytics/flow-trend,wms:read,合规,wms:read,已是模块读码；模块门 wms 已存在
+wms,wms-analytics-fulfillment,/wms/analytics/order-fulfillment,wms:read,合规,wms:read,已是模块读码；模块门 wms 已存在
+wms,wms-analytics-locutil,/wms/analytics/location-utilization,wms:read,合规,wms:read,已是模块读码；模块门 wms 已存在
+wms,wms-analytics-pareto,/wms/analytics/age-pareto,wms:read,合规,wms:read,已是模块读码；模块门 wms 已存在
+wms,wms-analytics-turnover,/wms/analytics/inventory-turnover,wms:read,合规,wms:read,已是模块读码；模块门 wms 已存在
+wms,wms-area,/wms/area,wms:area:read,收敛,wms:read,后端无精确门；模块门 wms 已存在
+wms,wms-batches,/wms/batch-management,wms:batch:read,收敛,wms:read,后端无精确门；模块门 wms 已存在
+wms,wms-dashboard,/wms/dashboard,wms:read,合规,wms:read,已是模块读码；模块门 wms 已存在
+wms,wms-fifo-policy,/wms/setting/fifo-policy,wms:read,合规,wms:read,已是模块读码；模块门 wms 已存在
+wms,wms-inbound,/wms/inbound,wms:inbound:read,收敛,wms:read,后端无精确门；模块门 wms 已存在
+wms,wms-inbound-order,/wms/inbound-order,wms:inbound:read,收敛,wms:read,后端无精确门；模块门 wms 已存在
+wms,wms-inventory-check,/wms/stock-take,wms:inventory_check:read,收敛,wms:read,后端无精确门；模块门 wms 已存在
+wms,wms-inventory-cycle,/wms/setting/inventory-cycle,wms:read,合规,wms:read,已是模块读码；模块门 wms 已存在
+wms,wms-inventory-report,/wms/inventory-report,wms:report:read,收敛,wms:read,后端无精确门；模块门 wms 已存在
+wms,wms-inventory-threshold,/wms/setting/inventory-threshold,wms:read,合规,wms:read,已是模块读码；模块门 wms 已存在
+wms,wms-items,/wms/inventory,wms:inventory:read,收敛,wms:read,后端无精确门；模块门 wms 已存在
+wms,wms-location-rule,/wms/setting/location-rule,wms:read,合规,wms:read,已是模块读码；模块门 wms 已存在
+wms,wms-locations,/wms/location-management,wms:location:read,收敛,wms:read,后端无精确门；模块门 wms 已存在
+wms,wms-outbound,/wms/outbound,wms:outbound:read,收敛,wms:read,后端无精确门；模块门 wms 已存在
+wms,wms-outbound-order,/wms/outbound-order,wms:outbound:read,收敛,wms:read,后端无精确门；模块门 wms 已存在
+wms,wms-replenishment,/wms/replenishment,wms:replenishment:read,收敛,wms:read,后端无精确门；模块门 wms 已存在
+wms,wms-serial-number,/wms/serial-number,wms:serial_number:read,收敛,wms:read,后端无精确门；模块门 wms 已存在
+wms,wms-supplier-management,/wms/supplier-management,wms:supplier:read,收敛,wms:read,后端无精确门；模块门 wms 已存在
+wms,wms-transfer,/wms/transfer,wms:transfer:read,收敛,wms:read,后端无精确门；模块门 wms 已存在
+wms,wms-warehouses,/wms/warehouse-management,wms:warehouse:read,收敛,wms:read,后端无精确门；模块门 wms 已存在
+workflow,workflow-approvals,/workflow/approvals,workflow:approval:read,收敛,workflow:read,后端无精确门；workflow:read 为模块读码
+workflow,workflow-dashboard,/workflow/dashboard,workflow:dashboard:read,收敛,workflow:read,后端无精确门；workflow:read 为模块读码
+workflow,workflow-definitions,/workflow/definitions,workflow:definition:read,收敛,workflow:read,后端无精确门；workflow:read 为模块读码
+workflow,workflow-designer,/workflow/designer,workflow:definition:write,收敛,workflow:read,后端无精确门；workflow:read 为模块读码
+workflow,workflow-instances,/workflow/instances,workflow:instance:read,收敛,workflow:read,后端无精确门；workflow:read 为模块读码
+workflow,workflow-monitor,/workflow/monitor,workflow:monitor:read,收敛,workflow:read,后端无精确门；workflow:read 为模块读码
+workflow,workflow-notification-center,/workflow/notification-center,workflow:notification:read,收敛,workflow:read,后端无精确门；workflow:read 为模块读码
+workflow,workflow-settings,/workflow/settings,workflow:dashboard:admin,收敛,workflow:read,后端无精确门；workflow:read 为模块读码
+workflow,workflow-statistics,/workflow/statistics,workflow:statistics:read,收敛,workflow:read,后端无精确门；workflow:read 为模块读码
+workflow,workflow-templates,/workflow/templates,workflow:template:read,收敛,workflow:read,后端无精确门；workflow:read 为模块读码
+workflow,workflow-version-history,/workflow/version-history/:id?,workflow:definition:read,收敛,workflow:read,后端无精确门；workflow:read 为模块读码

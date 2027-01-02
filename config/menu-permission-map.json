@@ -1,0 +1,98 @@
+{
+  "_comment": "菜单权限码对齐口径（2027-01）：菜单码 = 该页主接口后端实际挂的门码；后端只有模块门时用 <module>:read。enforced = 后端有 require_permission* 精确门的码；pending = 自前缀在后端无门的过渡登记（修复后必须删除，门禁会判过期登记）。生成来源：docs/audit/2027-01/menu-permission-convergence.csv exempt_no_permission = 有意留白（仅要求已登录）的菜单，登记后门禁放行但会核对豁免是否过期。",
+  "version": 1,
+  "updated": "2027-01-02",
+  "enforced": [
+    "admin:plugin:read",
+    "admin:plugin:write",
+    "ai:admin",
+    "ai:dashboard:admin",
+    "ai:dashboard:read",
+    "bi:analytics:read",
+    "bi:comparison:read",
+    "bi:dashboard:read",
+    "bi:data_source:read",
+    "bi:dataset:read",
+    "bi:drilldown:read",
+    "bi:report:read",
+    "bi:report:write",
+    "bi:visualization:read",
+    "doc:dashboard:read",
+    "finance:approval_config:read",
+    "finance:audit:read",
+    "finance:budget:read",
+    "finance:expense:read",
+    "finance:expense_approval:read",
+    "finance:loan:read",
+    "finance:opening_balance:read",
+    "finance:payment:read",
+    "finance:receivable:read",
+    "finance:report:read",
+    "finance:risk:read",
+    "finance:settlement:read",
+    "finance:treasury:read",
+    "finance:voucher:read",
+    "iam:resource_acl:read",
+    "plugin-registry:dashboard:read",
+    "system:audit",
+    "system:audit-log:read",
+    "system:audit-log:write",
+    "system:automation:read",
+    "system:automation:write",
+    "system:business-tool:read",
+    "system:business-tool:write",
+    "system:permission:read",
+    "system:permission:write",
+    "system:rate-limit:read",
+    "system:rate-limit:write"
+  ],
+  "host_map": {
+    "admin": {
+      "target": "system:read",
+      "needs_seed": false,
+      "why": "目标码已在 core_permissions"
+    },
+    "aps": {
+      "target": "mes:read",
+      "needs_seed": false,
+      "why": "目标码已在 core_permissions"
+    },
+    "asset": {
+      "target": "erp:read",
+      "needs_seed": false,
+      "why": "目标码已在 core_permissions"
+    },
+    "automation": {
+      "target": "system:automation:read",
+      "needs_seed": false,
+      "why": "目标码已在 core_permissions"
+    },
+    "bi": {
+      "target": "bi:read",
+      "needs_seed": false,
+      "why": "已在迁移 20270102202153 补码并授权"
+    },
+    "oa": {
+      "target": "mobile:read",
+      "needs_seed": false,
+      "why": "目标码已在 core_permissions"
+    },
+    "plugin-registry": {
+      "target": "admin:plugin:read",
+      "needs_seed": false,
+      "why": "目标码已在 core_permissions"
+    },
+    "tms": {
+      "target": "tms:read",
+      "needs_seed": false,
+      "why": "已在迁移 20270102202153 补码并授权"
+    }
+  },
+  "fe_fine_grained": {
+    "finance:settlement:approve": "后端 require_permission 精确门（settlement_center/routes.rs 的 4 条审批路由）。finance 按 2027-01 口径保留细粒度码，页面数组不收敛到 finance:approve（该码库内不存在）；登记即放行，数组不再引用时判过期登记"
+  },
+  "pending": {},
+  "exempt_no_permission": {
+    "hrm-setup": "建号前引导页：前端 hrm-setup 的 route/navItem 均不挂码（hrm/config.ts 注释写明避免新库无 hrm 权限时向导被拦截），DB 由迁移 20270102193427 摘掉 permission，仅要求已登录"
+  }
+}

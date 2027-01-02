@@ -8,7 +8,7 @@
 
 标记：⛁ 表示需要数据库 DSN（`TOPEMS_AUDIT_DSN` 或 `.env` 里的 `DATABASE_URL`）。
 
-## pre-commit（99 条）
+## pre-commit（100 条）
 
 ### api boundary frontend（1 条）
 
@@ -191,6 +191,10 @@
 
 - `a11y-changed` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^apps/web/src/(pages|components)/.*\.tsx$' || true)`
 
+### frontend api（1 条）
+
+- `duplicate-api-endpoints` — `node scripts/ci/check-duplicate-api-endpoints.mjs`
+
 ### frontend architecture（3 条）
 
 - `module-tier` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^apps/web/src/(module-configs/|routes/|config/moduleTiers\.ts)' || true)`
@@ -311,7 +315,7 @@
 
 - `web-contract-smoke` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/api/|apps/web/src/utils/apiPath.ts|svc/server/src/|lib/shared-service-client/src/)' || true)`
 
-## pre-push（76 条）
+## pre-push（77 条）
 
 ### architecture（1 条）
 
@@ -394,6 +398,10 @@
 ### database frontend menu（1 条）
 
 - `menu-db-verify` ⛁ — `if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then`
+
+### database frontend menu permission（1 条）
+
+- `menu-perm-align` ⛁ — `if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then`
 
 ### database migrations（12 条）
 

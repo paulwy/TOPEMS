@@ -59,7 +59,7 @@ const documentsRoute: RouteConfigV2 = {
   titleKey: 'doc.nav.doc-documents',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['doc:document:read', 'doc:dashboard:read'],
+  requiredPermissions: ['doc:read', 'doc:dashboard:read'],
   action: 'read',
 };
 
@@ -74,7 +74,7 @@ const documentCenterRoute: RouteConfigV2 = {
   titleKey: 'doc.nav.doc-document-center',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['doc:center:read', 'doc:dashboard:read'],
+  requiredPermissions: ['doc:read', 'doc:dashboard:read'],
   action: 'read',
 };
 
@@ -119,7 +119,7 @@ const fileDetailRoute: RouteConfigV2 = {
   titleKey: 'doc.nav.doc-file-detail',
   template: 'detail',
   group: 'master',
-  requiredPermissions: ['doc:document:read', 'doc:dashboard:read'],
+  requiredPermissions: ['doc:read', 'doc:dashboard:read'],
   action: 'read',
 };
 
@@ -209,7 +209,7 @@ export const docNavConfig: ModuleNavConfig = {
       labelKey: 'doc.nav.doc-documents',
       icon: 'FileText',
       path: DOC_PATHS.documents,
-      permission: 'doc:document:read',
+      permission: 'doc:read',
       order: 2,
       group: 'master',
       showInTabs: true,
@@ -225,7 +225,7 @@ export const docNavConfig: ModuleNavConfig = {
       labelKey: 'doc.nav.doc-document-center',
       icon: 'FolderOpen',
       path: DOC_PATHS.documentCenter,
-      permission: 'doc:center:read',
+      permission: 'doc:read',
       order: 3,
       group: 'master',
       showInTabs: true,
@@ -273,7 +273,7 @@ export const docNavConfig: ModuleNavConfig = {
       labelKey: 'doc.nav.doc-file-detail',
       icon: 'FileText',
       path: DOC_PATHS.documentDetail,
-      permission: 'doc:document:read',
+      permission: 'doc:read',
       order: 10,
       group: 'master',
       showInSidebar: false,

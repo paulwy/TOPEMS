@@ -36,7 +36,7 @@ const dataAssetCatalogRoute: RouteConfigV2 = {
   titleKey: 'master.dataAssetCatalog',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:data-asset:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 
@@ -52,7 +52,7 @@ const schemaRegistryRoute: RouteConfigV2 = {
   titleKey: 'master.schemaRegistry',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:schema:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 
@@ -68,7 +68,7 @@ const lineageAnalyticsRoute: RouteConfigV2 = {
   titleKey: 'master.lineageAnalytics',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:lineage:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 
@@ -81,7 +81,7 @@ const aiGovernanceRoute: RouteConfigV2 = {
   titleKey: 'master.aiGovernance',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:ai_governance:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 
@@ -97,7 +97,7 @@ const commercialRoute: RouteConfigV2 = {
   titleKey: 'master.commercial.title',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:commercial:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 const publicMasterDataRoute: RouteConfigV2 = {
@@ -112,7 +112,7 @@ const publicMasterDataRoute: RouteConfigV2 = {
   titleKey: 'master.publicMasterData',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:data-asset:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 const disasterRecoveryRoute: RouteConfigV2 = {
@@ -127,7 +127,7 @@ const disasterRecoveryRoute: RouteConfigV2 = {
   titleKey: 'master.disasterRecovery.title',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:disaster:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 const semanticSearchRoute: RouteConfigV2 = {
@@ -142,7 +142,7 @@ const semanticSearchRoute: RouteConfigV2 = {
   titleKey: 'master.semanticSearch.title',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:semantic:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 const knowledgeGraphRoute: RouteConfigV2 = {
@@ -157,7 +157,7 @@ const knowledgeGraphRoute: RouteConfigV2 = {
   titleKey: 'master.knowledgeGraph.title',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:knowledge:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 const qualityRoute: RouteConfigV2 = {
@@ -172,7 +172,7 @@ const qualityRoute: RouteConfigV2 = {
   titleKey: 'master.quality.title',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:quality:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 const closedLoopRoute: RouteConfigV2 = {
@@ -203,7 +203,7 @@ const governanceRoute: RouteConfigV2 = {
   titleKey: 'master.governance.title',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:governance:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 const versioningRoute: RouteConfigV2 = {
@@ -218,7 +218,7 @@ const versioningRoute: RouteConfigV2 = {
   titleKey: 'master.versioning.title',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['master-data:versioning:read'],
+  requiredPermissions: ['master-data:read'],
   action: 'read',
 };
 
@@ -276,7 +276,7 @@ export const masterNavConfig: ModuleNavConfig = {
       labelKey: 'master.dataAssetCatalog',
       icon: 'Database',
       path: MASTER_PATHS.dataAssetCatalog,
-      permission: 'master-data:data-asset:read',
+      permission: 'master-data:read',
       order: 0,
       group: 'master',
       showInSidebar: true,
@@ -290,7 +290,7 @@ export const masterNavConfig: ModuleNavConfig = {
       labelKey: 'master.schemaRegistry',
       icon: 'Database',
       path: MASTER_PATHS.schemaRegistry,
-      permission: 'master-data:schema:read',
+      permission: 'master-data:read',
       order: 1,
       group: 'master',
       showInSidebar: false,
@@ -304,7 +304,7 @@ export const masterNavConfig: ModuleNavConfig = {
       labelKey: 'master.lineageAnalytics',
       icon: 'AccountTree',
       path: MASTER_PATHS.lineageAnalytics,
-      permission: 'master-data:lineage:read',
+      permission: 'master-data:read',
       order: 2,
       group: 'master',
       showInSidebar: false,
@@ -318,7 +318,7 @@ export const masterNavConfig: ModuleNavConfig = {
       labelKey: 'master.aiGovernance',
       icon: 'AutoAwesome',
       path: MASTER_PATHS.aiGovernance,
-      permission: 'master-data:ai_governance:read',
+      permission: 'master-data:read',
       order: 3,
       group: 'master',
       showInSidebar: false,
@@ -332,7 +332,7 @@ export const masterNavConfig: ModuleNavConfig = {
       labelKey: 'master.commercial.title',
       icon: 'Storefront',
       path: MASTER_PATHS.commercial,
-      permission: 'master-data:commercial:read',
+      permission: 'master-data:read',
       order: 4,
       group: 'master',
       showInSidebar: true,
@@ -346,7 +346,7 @@ export const masterNavConfig: ModuleNavConfig = {
       labelKey: 'master.publicMasterData',
       icon: 'Boxes',
       path: MASTER_PATHS.publicMasterData,
-      permission: 'master-data:data-asset:read',
+      permission: 'master-data:read',
       order: 5,
       group: 'master',
       showInSidebar: true,
@@ -360,7 +360,7 @@ export const masterNavConfig: ModuleNavConfig = {
       labelKey: 'master.versioning.title',
       icon: 'History',
       path: MASTER_PATHS.versioning,
-      permission: 'master-data:versioning:read',
+      permission: 'master-data:read',
       order: 6,
       group: 'master',
       showInSidebar: false,
@@ -374,7 +374,7 @@ export const masterNavConfig: ModuleNavConfig = {
       labelKey: 'master.governance.title',
       icon: 'Gauge',
       path: MASTER_PATHS.governance,
-      permission: 'master-data:governance:read',
+      permission: 'master-data:read',
       order: 7,
       group: 'master',
       showInSidebar: true,
@@ -388,7 +388,7 @@ export const masterNavConfig: ModuleNavConfig = {
       labelKey: 'master.quality.title',
       icon: 'ShieldCheck',
       path: MASTER_PATHS.quality,
-      permission: 'master-data:quality:read',
+      permission: 'master-data:read',
       order: 8,
       group: 'master',
       showInSidebar: true,
@@ -416,7 +416,7 @@ export const masterNavConfig: ModuleNavConfig = {
       labelKey: 'master.knowledgeGraph.title',
       icon: 'Network',
       path: MASTER_PATHS.knowledgeGraph,
-      permission: 'master-data:knowledge:read',
+      permission: 'master-data:read',
       order: 9,
       group: 'master',
       showInSidebar: false,
@@ -430,7 +430,7 @@ export const masterNavConfig: ModuleNavConfig = {
       labelKey: 'master.semanticSearch.title',
       icon: 'Search',
       path: MASTER_PATHS.semanticSearch,
-      permission: 'master-data:semantic:read',
+      permission: 'master-data:read',
       order: 10,
       group: 'master',
       showInSidebar: false,
@@ -444,7 +444,7 @@ export const masterNavConfig: ModuleNavConfig = {
       labelKey: 'master.disasterRecovery.title',
       icon: 'LifeBuoy',
       path: MASTER_PATHS.disasterRecovery,
-      permission: 'master-data:disaster:read',
+      permission: 'master-data:read',
       order: 11,
       group: 'master',
       showInSidebar: false,

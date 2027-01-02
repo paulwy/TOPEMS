@@ -34,7 +34,7 @@ const integrationDashboardRoute: RouteConfigV2 = {
   titleKey: 'integration.nav.integration-dashboard',
   template: 'dashboard',
   group: 'overview',
-  requiredPermissions: ['integration:dashboard:read'],
+  requiredPermissions: ['integration:read'],
   action: 'read',
 };
 
@@ -52,7 +52,7 @@ const integrationConnectionsRoute: RouteConfigV2 = {
   titleKey: 'integration.nav.integration-connections',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['integration:connection:read', 'integration:dashboard:read'],
+  requiredPermissions: ['integration:read'],
   action: 'read',
 };
 
@@ -70,7 +70,7 @@ const integrationMappingsRoute: RouteConfigV2 = {
   titleKey: 'integration.nav.integration-mappings',
   template: 'list',
   group: 'master',
-  requiredPermissions: ['integration:mapping:read', 'integration:dashboard:read'],
+  requiredPermissions: ['integration:read'],
   action: 'read',
 };
 
@@ -88,7 +88,7 @@ const integrationEventsRoute: RouteConfigV2 = {
   titleKey: 'integration.nav.integration-events',
   template: 'list',
   group: 'analytics',
-  requiredPermissions: ['integration:event:read', 'integration:dashboard:read'],
+  requiredPermissions: ['integration:read'],
   action: 'read',
 };
 
@@ -106,7 +106,7 @@ const integrationErpOverviewRoute: RouteConfigV2 = {
   titleKey: 'integration.nav.integration-erp',
   template: 'detail',
   group: 'process',
-  requiredPermissions: ['integration:erp:read', 'integration:dashboard:read'],
+  requiredPermissions: ['integration:read'],
   action: 'read',
 };
 
@@ -124,7 +124,7 @@ const integrationLimsQmsRoute: RouteConfigV2 = {
   titleKey: 'integration.nav.integration-lims-qms',
   template: 'detail',
   group: 'process',
-  requiredPermissions: ['integration:lims:read', 'integration:dashboard:read'],
+  requiredPermissions: ['integration:read'],
   action: 'read',
 };
 
@@ -142,7 +142,7 @@ const integrationMesErpRoute: RouteConfigV2 = {
   titleKey: 'integration.nav.integration-mes-erp',
   template: 'detail',
   group: 'process',
-  requiredPermissions: ['integration:mes:read', 'integration:dashboard:read'],
+  requiredPermissions: ['integration:read'],
   action: 'read',
 };
 
@@ -160,7 +160,7 @@ const integrationWmsScmRoute: RouteConfigV2 = {
   titleKey: 'integration.nav.integration-wms-scm',
   template: 'detail',
   group: 'process',
-  requiredPermissions: ['integration:wms:read', 'integration:dashboard:read'],
+  requiredPermissions: ['integration:read'],
   action: 'read',
 };
 
@@ -178,7 +178,7 @@ const integrationSettingsRoute: RouteConfigV2 = {
   titleKey: 'integration.nav.integration-settings',
   template: 'settings',
   group: 'setting',
-  requiredPermissions: ['integration:dashboard:admin'],
+  requiredPermissions: ['integration:admin'],
   action: 'admin',
 };
 
@@ -238,7 +238,7 @@ export const integrationNavConfig: ModuleNavConfig = {
       labelKey: 'integration.nav.integration-dashboard',
       icon: 'LayoutDashboard',
       path: INTEGRATION_PATHS.dashboard,
-      permission: 'integration:dashboard:read',
+      permission: 'integration:read',
       order: 0,
       group: 'overview',
       showInTabs: true,
@@ -254,7 +254,7 @@ export const integrationNavConfig: ModuleNavConfig = {
       labelKey: 'integration.nav.integration-connections',
       icon: 'Plug',
       path: INTEGRATION_PATHS.connections,
-      permission: 'integration:connection:read',
+      permission: 'integration:read',
       order: 1,
       group: 'master',
       showInTabs: true,
@@ -270,7 +270,7 @@ export const integrationNavConfig: ModuleNavConfig = {
       labelKey: 'integration.nav.integration-mappings',
       icon: 'GitMerge',
       path: INTEGRATION_PATHS.mappings,
-      permission: 'integration:mapping:read',
+      permission: 'integration:read',
       order: 2,
       group: 'master',
       get description() {
@@ -285,7 +285,7 @@ export const integrationNavConfig: ModuleNavConfig = {
       labelKey: 'integration.nav.integration-events',
       icon: 'Activity',
       path: INTEGRATION_PATHS.events,
-      permission: 'integration:event:read',
+      permission: 'integration:read',
       order: 1,
       group: 'analytics',
       showInTabs: true,
@@ -301,7 +301,7 @@ export const integrationNavConfig: ModuleNavConfig = {
       labelKey: 'integration.nav.integration-erp',
       icon: 'Building2',
       path: INTEGRATION_PATHS.erpOverview,
-      permission: 'integration:erp:read',
+      permission: 'integration:read',
       order: 1,
       group: 'process',
       get description() {
@@ -316,7 +316,7 @@ export const integrationNavConfig: ModuleNavConfig = {
       labelKey: 'integration.nav.integration-lims-qms',
       icon: 'FlaskConical',
       path: INTEGRATION_PATHS.limsQms,
-      permission: 'integration:lims:read',
+      permission: 'integration:read',
       order: 2,
       group: 'process',
       showInSidebar: false,
@@ -332,7 +332,7 @@ export const integrationNavConfig: ModuleNavConfig = {
       labelKey: 'integration.nav.integration-mes-erp',
       icon: 'Factory',
       path: INTEGRATION_PATHS.mesErp,
-      permission: 'integration:mes:read',
+      permission: 'integration:read',
       order: 3,
       group: 'process',
       showInSidebar: false,
@@ -348,7 +348,7 @@ export const integrationNavConfig: ModuleNavConfig = {
       labelKey: 'integration.nav.integration-wms-scm',
       icon: 'Warehouse',
       path: INTEGRATION_PATHS.wmsScm,
-      permission: 'integration:wms:read',
+      permission: 'integration:read',
       order: 4,
       group: 'process',
       showInSidebar: false,
@@ -364,7 +364,7 @@ export const integrationNavConfig: ModuleNavConfig = {
       labelKey: 'integration.nav.integration-settings',
       icon: 'Settings',
       path: INTEGRATION_PATHS.settings,
-      permission: 'integration:dashboard:admin',
+      permission: 'integration:read',
       order: 1,
       group: 'setting',
       showInSidebar: false,

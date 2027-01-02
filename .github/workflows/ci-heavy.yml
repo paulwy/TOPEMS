@@ -2486,6 +2486,24 @@ jobs:
         # 静态 menu-health-gate 只看代码侧 Route×NavItem，发现不了库内数据漂移。
         run: node scripts/ci/check-menu-permission-codes.mjs --dsn "$DATABASE_URL"
 
+      - name: Menu permission alignment — 菜单码 ↔ 后端精确门 ↔ 页面数组 (read-only)
+        # 2027-01 定稿口径的判据：菜单 permissions->>'permission' 必须落在
+        # 「后端 require_permission* 精确门 / <module>:read / 过渡登记」内，空码一律红；
+        # 页面 requiredPermissions 的读码必须收敛为 <module>:read（ModuleGate 的 permissions
+        # 数组会覆盖 module/action，数组是页面访问的唯一门）。
+        # 本地挂在 pre-push（menu-perm-align），但网页端合并不执行钩子，故这里带真库复跑一遍。
+        #
+        # [2027-01-03] DSN 守卫：该门禁在 --gate 下遇空 DSN 走「SKIP + 退出 0」（为离线开发设计），
+        # 于是「CI 没连上库」和「校验通过」在日志里长得一样。本作业的 DATABASE_URL 由自己的
+        # 建库步骤写入 $GITHUB_ENV，为空只意味着那一步被改坏，直接判红而不是静默放行。
+        run: |
+          set -euo pipefail
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo "::error::MENU-PERM-ALIGN: DATABASE_URL 为空，门禁会静默 SKIP 并退出 0；请检查本作业的建库步骤"
+            exit 1
+          fi
+          python3 scripts/ci/check-menu-permission-alignment.py --dsn "$DATABASE_URL" --gate
+
       # 派生资产新鲜度（2026-12-22 · K83 观察期）：迁移改了 status/state 的 CHECK 约束却没刷新
       # docs/database/status-check-catalog.json 时，静态门禁发现不了（它们只读目录本身）。
       # 本步在「baseline 快照 + 全量前向」的终态库上重算目录并做**结构**比对

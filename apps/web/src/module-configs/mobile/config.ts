@@ -37,7 +37,7 @@ const mobileHomeRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-home',
   template: 'dashboard',
   group: 'overview',
-  requiredPermissions: ['mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -55,7 +55,7 @@ const mobileWorkbenchRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-workbench',
   template: 'dashboard',
   group: 'overview',
-  requiredPermissions: ['mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -73,7 +73,7 @@ const mobileAttendanceRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-attendance',
   template: 'form',
   group: 'process',
-  requiredPermissions: ['mobile:attendance:read', 'mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -91,7 +91,7 @@ const mobileTaskListRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-tasks',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['mobile:task:read', 'mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -109,7 +109,7 @@ const mobileApprovalRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-approvals',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['mobile:approval:read', 'mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -127,7 +127,7 @@ const mobileDelegationsRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-delegations',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['mobile:approval:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -145,7 +145,7 @@ const mobileInventoryRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-inventory',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['mobile:inventory:read', 'mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -163,7 +163,7 @@ const mobileQualityRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-quality',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['mobile:quality:read', 'mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -181,7 +181,7 @@ const mobileProductionRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-production',
   template: 'form',
   group: 'process',
-  requiredPermissions: ['mobile:production:read', 'mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -196,7 +196,7 @@ const mobileScanRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-scan',
   template: 'form',
   group: 'process',
-  requiredPermissions: ['mobile:scan:read', 'mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -210,7 +210,7 @@ const mobileScanPageRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-scan',
   template: 'form',
   group: 'process',
-  requiredPermissions: ['mobile:scan:read', 'mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -228,7 +228,7 @@ const mobileNotificationRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-notifications',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['mobile:notification:read', 'mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -246,7 +246,7 @@ const mobileProfileRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-profile',
   template: 'detail',
   group: 'setting',
-  requiredPermissions: ['mobile:home:read'],
+  requiredPermissions: ['mobile:read'],
   action: 'read',
 };
 
@@ -264,7 +264,7 @@ const mobileSettingsRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-settings',
   template: 'settings',
   group: 'setting',
-  requiredPermissions: ['mobile:home:admin'],
+  requiredPermissions: ['mobile:admin'],
   action: 'admin',
 };
 
@@ -281,7 +281,7 @@ const mobileSettingsAppRoute: RouteConfigV2 = {
   titleKey: 'mobile.nav.mobile-settings',
   template: 'settings',
   group: 'setting',
-  requiredPermissions: ['mobile:home:admin'],
+  requiredPermissions: ['mobile:admin'],
   action: 'admin',
 };
 
@@ -347,7 +347,7 @@ export const mobileNavConfig: ModuleNavConfig = {
       labelKey: 'mobile.nav.mobile-home',
       icon: 'Home',
       path: MOBILE_PATHS.home,
-      permission: 'mobile:home:read',
+      permission: 'mobile:read',
       order: 0,
       group: 'overview',
       showInTabs: true,
@@ -364,7 +364,7 @@ export const mobileNavConfig: ModuleNavConfig = {
       labelKey: 'mobile.nav.mobile-workbench',
       icon: 'LayoutDashboard',
       path: MOBILE_PATHS.workbench,
-      permission: 'mobile:home:read',
+      permission: 'mobile:read',
       order: 1,
       group: 'overview',
       get description() {
@@ -379,7 +379,7 @@ export const mobileNavConfig: ModuleNavConfig = {
       labelKey: 'mobile.nav.mobile-attendance',
       icon: 'Clock',
       path: MOBILE_PATHS.attendance,
-      permission: 'mobile:attendance:read',
+      permission: 'mobile:read',
       order: 1,
       group: 'process',
       showInTabs: true,
@@ -396,7 +396,7 @@ export const mobileNavConfig: ModuleNavConfig = {
       labelKey: 'mobile.nav.mobile-tasks',
       icon: 'CheckSquare',
       path: MOBILE_PATHS.tasks,
-      permission: 'mobile:task:read',
+      permission: 'mobile:read',
       order: 2,
       group: 'process',
       showInTabs: true,
@@ -412,7 +412,7 @@ export const mobileNavConfig: ModuleNavConfig = {
       labelKey: 'mobile.nav.mobile-approvals',
       icon: 'FileCheck',
       path: MOBILE_PATHS.approvals,
-      permission: 'mobile:approval:read',
+      permission: 'mobile:read',
       order: 3,
       group: 'process',
       get description() {
@@ -427,7 +427,7 @@ export const mobileNavConfig: ModuleNavConfig = {
       labelKey: 'mobile.nav.mobile-delegations',
       icon: 'UserCog',
       path: MOBILE_PATHS.delegations,
-      permission: 'mobile:approval:read',
+      permission: 'mobile:read',
       order: 3.5,
       group: 'process',
       get description() {
@@ -442,7 +442,7 @@ export const mobileNavConfig: ModuleNavConfig = {
       labelKey: 'mobile.nav.mobile-inventory',
       icon: 'Package',
       path: MOBILE_PATHS.inventory,
-      permission: 'mobile:inventory:read',
+      permission: 'mobile:read',
       order: 4,
       group: 'process',
       showInTabs: true,
@@ -459,7 +459,7 @@ export const mobileNavConfig: ModuleNavConfig = {
       labelKey: 'mobile.nav.mobile-quality',
       icon: 'ClipboardCheck',
       path: MOBILE_PATHS.quality,
-      permission: 'mobile:quality:read',
+      permission: 'mobile:read',
       order: 5,
       group: 'process',
       showInSidebar: false,
@@ -475,7 +475,7 @@ export const mobileNavConfig: ModuleNavConfig = {
       labelKey: 'mobile.nav.mobile-production',
       icon: 'Factory',
       path: MOBILE_PATHS.production,
-      permission: 'mobile:production:read',
+      permission: 'mobile:read',
       order: 6,
       group: 'process',
       showInSidebar: false,
@@ -491,7 +491,7 @@ export const mobileNavConfig: ModuleNavConfig = {
       labelKey: 'mobile.nav.mobile-scan',
       icon: 'Scan',
       path: MOBILE_PATHS.scan,
-      permission: 'mobile:scan:read',
+      permission: 'mobile:read',
       order: 7,
       group: 'process',
       showInTabs: true,
@@ -507,7 +507,7 @@ export const mobileNavConfig: ModuleNavConfig = {
       labelKey: 'mobile.nav.mobile-notifications',
       icon: 'Bell',
       path: MOBILE_PATHS.notifications,
-      permission: 'mobile:notification:read',
+      permission: 'mobile:read',
       order: 8,
       group: 'process',
       showInSidebar: false,
@@ -523,7 +523,7 @@ export const mobileNavConfig: ModuleNavConfig = {
       labelKey: 'mobile.nav.mobile-profile',
       icon: 'User',
       path: MOBILE_PATHS.profile,
-      permission: 'mobile:home:read',
+      permission: 'mobile:read',
       order: 1,
       group: 'setting',
       showInTabs: true,
@@ -540,7 +540,7 @@ export const mobileNavConfig: ModuleNavConfig = {
       labelKey: 'mobile.nav.mobile-settings',
       icon: 'Settings',
       path: MOBILE_PATHS.settings,
-      permission: 'mobile:home:admin',
+      permission: 'mobile:read',
       order: 2,
       group: 'setting',
       showInSidebar: false,

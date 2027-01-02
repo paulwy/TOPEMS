@@ -21,7 +21,7 @@ const dashboardRoute: RouteConfigV2 = {
   },
   titleKey: 'ticket.nav.ticket-dashboard',
   code: 'ticket-dashboard',
-  requiredPermissions: ['ticket:dashboard:read'],
+  requiredPermissions: ['ticket:read'],
   action: 'read',
   template: 'dashboard',
   group: 'overview',
@@ -38,7 +38,7 @@ const ticketCenterRoute: RouteConfigV2 = {
   titleKey: 'ticket.nav.ticket-center',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['ticket:dashboard:read'],
+  requiredPermissions: ['ticket:read'],
   action: 'read',
 };
 
@@ -71,7 +71,7 @@ const automationRulesRoute: RouteConfigV2 = {
   titleKey: 'ticket.nav.ticket-automation-rules',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['ticket:automation:read'],
+  requiredPermissions: ['ticket:read'],
   action: 'write',
 };
 
@@ -89,7 +89,7 @@ const knowledgeArticlesRoute: RouteConfigV2 = {
   titleKey: 'ticket.nav.ticket-knowledge-articles',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['ticket:knowledge:read'],
+  requiredPermissions: ['ticket:read'],
   action: 'write',
 };
 
@@ -143,7 +143,7 @@ export const ticketNavConfig: ModuleNavConfig = {
       labelKey: 'ticket.nav.ticket-dashboard',
       icon: 'LayoutDashboard',
       path: TICKET_PATHS.dashboard,
-      permission: 'ticket:dashboard:read',
+      permission: 'ticket:read',
       order: 0,
       group: 'overview',
       showInTabs: true,
@@ -159,7 +159,7 @@ export const ticketNavConfig: ModuleNavConfig = {
       labelKey: 'ticket.nav.ticket-center',
       icon: 'Ticket',
       path: TICKET_PATHS.center,
-      permission: 'ticket:dashboard:read',
+      permission: 'ticket:read',
       order: 1,
       group: 'business',
       showInTabs: true,
@@ -175,7 +175,7 @@ export const ticketNavConfig: ModuleNavConfig = {
       labelKey: 'ticket.nav.ticket-automation-rules',
       icon: 'Zap',
       path: TICKET_PATHS.automationRules,
-      permission: 'ticket:automation:read',
+      permission: 'ticket:read',
       order: 3,
       group: 'business',
       showInTabs: true,
@@ -191,7 +191,7 @@ export const ticketNavConfig: ModuleNavConfig = {
       labelKey: 'ticket.nav.ticket-knowledge-articles',
       icon: 'BookOpen',
       path: TICKET_PATHS.knowledgeArticles,
-      permission: 'ticket:knowledge:read',
+      permission: 'ticket:read',
       order: 4,
       group: 'business',
       showInTabs: true,

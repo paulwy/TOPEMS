@@ -35,7 +35,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-dashboard',
       template: 'dashboard',
       group: 'overview',
-      requiredPermissions: ['finance:dashboard:read'],
+      requiredPermissions: ['finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -52,7 +52,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-ledger',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['finance:ledger:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -69,7 +69,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-ledger',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['finance:ledger:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -86,7 +86,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-vouchers',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['finance:voucher:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:voucher:read', 'finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -105,7 +105,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'business',
       // 批26：移除与凭证创建无语义关系的 finance:dashboard:write（dashboard:write 按 hasPermission
       // 聚合规则只覆盖 dashboard 资源的 create/update/delete，不是域级写总闸）。
-      requiredPermissions: ['finance:voucher:create'],
+      requiredPermissions: ['finance:write'],
       action: 'write',
     } satisfies RouteConfigV2,
     {
@@ -122,7 +122,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-voucher-detail',
       template: 'detail',
       group: 'business',
-      requiredPermissions: ['finance:voucher:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:voucher:read', 'finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -139,7 +139,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-receivable-payable',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['finance:receivable_payable:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -156,7 +156,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-receipts',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['finance:receipt:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -173,7 +173,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-prepayments',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['finance:receivable:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:receivable:read', 'finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -190,7 +190,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'admin.nav.admin-bank-account',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['finance:bank_account:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -207,7 +207,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-refunds',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['finance:receivable:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:receivable:read', 'finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -224,7 +224,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-payments',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['finance:payment:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:payment:read', 'finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -241,7 +241,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-approval-config',
       template: 'list',
       group: 'setting',
-      requiredPermissions: ['finance:dashboard:admin'],
+      requiredPermissions: ['finance:admin'],
       action: 'admin',
     } satisfies RouteConfigV2,
     {
@@ -258,7 +258,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-invoices',
       template: 'list',
       group: 'master',
-      requiredPermissions: ['finance:invoice:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -272,7 +272,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-tax',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['finance:tax:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -289,7 +289,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-currency',
       template: 'list',
       group: 'master',
-      requiredPermissions: ['finance:currency:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -306,7 +306,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-period',
       template: 'list',
       group: 'master',
-      requiredPermissions: ['finance:period:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -323,7 +323,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-expense',
       template: 'list',
       group: 'master',
-      requiredPermissions: ['finance:expense:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:expense:read', 'finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -342,7 +342,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'setting',
       requiredPermissions: [
         'finance:expense_approval:read',
-        'finance:dashboard:read',
+        'finance:read',
         'finance:settlement:approve',
       ],
       action: 'read',
@@ -361,7 +361,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-expense-limits',
       template: 'list',
       group: 'setting',
-      requiredPermissions: ['finance:expense_approval:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:expense_approval:read', 'finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -460,7 +460,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-tax-v56',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['finance:tax:read'],
+      requiredPermissions: ['finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -528,7 +528,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-decision-v60',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['finance:decision:read'],
+      requiredPermissions: ['finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -545,7 +545,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-cost',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['finance:cost:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -562,7 +562,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-assets',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['finance:asset:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -579,7 +579,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-budget',
       template: 'list',
       group: 'business',
-      requiredPermissions: ['finance:budget:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:budget:read', 'finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -596,7 +596,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-budget-detail',
       template: 'detail',
       group: 'business',
-      requiredPermissions: ['finance:budget:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:budget:read', 'finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -613,7 +613,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-opening-balance',
       template: 'form',
       group: 'business',
-      requiredPermissions: ['finance:opening_balance:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:opening_balance:read', 'finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -630,7 +630,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-consolidation',
       template: 'list',
       group: 'analytics',
-      requiredPermissions: ['finance:consolidation:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -647,7 +647,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-consolidation-reports',
       template: 'stats',
       group: 'analytics',
-      requiredPermissions: ['finance:consolidation:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -664,7 +664,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-internal-transactions',
       template: 'list',
       group: 'analytics',
-      requiredPermissions: ['finance:consolidation:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -681,7 +681,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-reports',
       template: 'stats',
       group: 'analytics',
-      requiredPermissions: ['finance:report:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:report:read', 'finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -715,7 +715,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'erp.nav.erp-financial-analysis',
       template: 'stats',
       group: 'analytics',
-      requiredPermissions: ['finance:report:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:report:read', 'finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -732,7 +732,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-account-balance-report',
       template: 'list',
       group: 'analytics',
-      requiredPermissions: ['finance:report:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:report:read', 'finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -749,7 +749,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-balance-sheet-report',
       template: 'list',
       group: 'analytics',
-      requiredPermissions: ['finance:report:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:report:read', 'finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
     {
@@ -766,7 +766,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       titleKey: 'finance.nav.finance-income-statement-report',
       template: 'list',
       group: 'analytics',
-      requiredPermissions: ['finance:report:read', 'finance:dashboard:read'],
+      requiredPermissions: ['finance:report:read', 'finance:read'],
       action: 'read',
     } satisfies RouteConfigV2,
   ],
@@ -798,7 +798,7 @@ export const financeNavConfig: ModuleNavConfig = {
       labelKey: 'finance.nav.finance-dashboard',
       icon: 'LayoutDashboard',
       path: FINANCE_PATHS.dashboard,
-      permission: 'finance:dashboard:read',
+      permission: 'finance:read',
       order: 0,
       group: 'overview',
       showInTabs: true,
@@ -830,7 +830,7 @@ export const financeNavConfig: ModuleNavConfig = {
       labelKey: 'finance.nav.finance-ledger',
       icon: 'FileSpreadsheet',
       path: FINANCE_PATHS.ledger,
-      permission: 'finance:ledger:read',
+      permission: 'finance:read',
       order: 2,
       group: 'business',
       get description() {
@@ -845,7 +845,7 @@ export const financeNavConfig: ModuleNavConfig = {
       labelKey: 'finance.nav.finance-receivable-payable',
       icon: 'TrendingUp',
       path: FINANCE_PATHS.receivablePayable,
-      permission: 'finance:receivable_payable:read',
+      permission: 'finance:read',
       order: 3,
       group: 'business',
       get description() {
@@ -860,7 +860,7 @@ export const financeNavConfig: ModuleNavConfig = {
       labelKey: 'finance.nav.finance-receipts',
       icon: 'ArrowDownCircle',
       path: FINANCE_PATHS.receipts,
-      permission: 'finance:receipt:read',
+      permission: 'finance:read',
       order: 4,
       group: 'business',
       get description() {
@@ -890,7 +890,7 @@ export const financeNavConfig: ModuleNavConfig = {
       labelKey: 'admin.nav.admin-bank-account',
       icon: 'CreditCard',
       path: FINANCE_PATHS.bankAccounts,
-      permission: 'finance:bank_account:read',
+      permission: 'finance:read',
       order: 6,
       group: 'business',
       get description() {
@@ -935,7 +935,7 @@ export const financeNavConfig: ModuleNavConfig = {
       labelKey: 'finance.nav.finance-approval-config',
       icon: 'Settings',
       path: FINANCE_PATHS.approvalConfig,
-      permission: 'finance:dashboard:admin',
+      permission: 'finance:admin',
       order: 6,
       group: 'setting',
       showInSidebar: false,
@@ -951,7 +951,7 @@ export const financeNavConfig: ModuleNavConfig = {
       labelKey: 'finance.nav.finance-invoices',
       icon: 'FileText',
       path: FINANCE_PATHS.invoices,
-      permission: 'finance:invoice:read',
+      permission: 'finance:read',
       order: 6,
       group: 'master',
       showInSidebar: false,
@@ -1095,7 +1095,7 @@ export const financeNavConfig: ModuleNavConfig = {
       labelKey: 'finance.nav.finance-assets',
       icon: 'Briefcase',
       path: FINANCE_PATHS.assets,
-      permission: 'finance:asset:read',
+      permission: 'finance:read',
       order: 7,
       group: 'business',
       showInSidebar: false,
@@ -1127,7 +1127,7 @@ export const financeNavConfig: ModuleNavConfig = {
       labelKey: 'finance.nav.finance-tax-v56',
       icon: 'FileText',
       path: FINANCE_PATHS.taxV56,
-      permission: 'finance:tax:read',
+      permission: 'finance:read',
       order: 15,
       group: 'business',
       showInSidebar: true,
@@ -1191,7 +1191,7 @@ export const financeNavConfig: ModuleNavConfig = {
       labelKey: 'finance.nav.finance-decision-v60',
       icon: 'Brain',
       path: FINANCE_PATHS.decisionV60,
-      permission: 'finance:decision:read',
+      permission: 'finance:read',
       order: 18,
       group: 'business',
       showInSidebar: true,
@@ -1207,7 +1207,7 @@ export const financeNavConfig: ModuleNavConfig = {
       labelKey: 'finance.nav.finance-tax',
       icon: 'FileCheck',
       path: FINANCE_PATHS.tax,
-      permission: 'finance:tax:read',
+      permission: 'finance:read',
       order: 8,
       group: 'business',
       showInSidebar: false,
@@ -1223,7 +1223,7 @@ export const financeNavConfig: ModuleNavConfig = {
       labelKey: 'finance.nav.finance-cost',
       icon: 'BarChart3',
       path: FINANCE_PATHS.cost,
-      permission: 'finance:cost:read',
+      permission: 'finance:read',
       order: 9,
       group: 'business',
       showInSidebar: false,
@@ -1255,7 +1255,7 @@ export const financeNavConfig: ModuleNavConfig = {
       labelKey: 'finance.nav.finance-report-subscriptions',
       icon: 'Bell',
       path: FINANCE_PATHS.reportSubscriptions,
-      permission: 'finance:admin',
+      permission: 'finance:report:read',
       order: 3,
       group: 'analytics',
       get description() {
@@ -1349,7 +1349,7 @@ export const financeNavConfig: ModuleNavConfig = {
       labelKey: 'finance.nav.finance-consolidation',
       icon: 'Layers',
       path: FINANCE_PATHS.consolidation,
-      permission: 'finance:consolidation:read',
+      permission: 'finance:read',
       order: 3,
       group: 'analytics',
       showInSidebar: false,
@@ -1365,7 +1365,7 @@ export const financeNavConfig: ModuleNavConfig = {
       labelKey: 'finance.nav.finance-consolidation-reports',
       icon: 'FileSpreadsheet',
       path: FINANCE_PATHS.consolidationReports,
-      permission: 'finance:consolidation:read',
+      permission: 'finance:read',
       order: 4,
       group: 'analytics',
       showInSidebar: false,
@@ -1381,7 +1381,7 @@ export const financeNavConfig: ModuleNavConfig = {
       labelKey: 'finance.nav.finance-internal-transactions',
       icon: 'ArrowLeftRight',
       path: FINANCE_PATHS.consolidationInternalTransactions,
-      permission: 'finance:consolidation:read',
+      permission: 'finance:read',
       order: 5,
       group: 'analytics',
       get description() {
@@ -1396,7 +1396,7 @@ export const financeNavConfig: ModuleNavConfig = {
       labelKey: 'finance.nav.finance-budget-detail',
       icon: 'PieChart',
       path: FINANCE_PATHS.budgetDetail,
-      permission: 'finance:budget:read',
+      permission: 'finance:read',
       order: 11,
       group: 'business',
       showInSidebar: false,

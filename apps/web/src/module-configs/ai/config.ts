@@ -53,7 +53,7 @@ const aiChatRoute: RouteConfigV2 = {
   titleKey: 'ai.nav.ai-chat',
   template: 'form',
   group: 'process',
-  requiredPermissions: ['ai:chat:read', 'ai:dashboard:read'],
+  requiredPermissions: ['ai:read', 'ai:dashboard:read'],
   action: 'read',
 };
 
@@ -71,7 +71,7 @@ const aiCodeAssistantRoute: RouteConfigV2 = {
   titleKey: 'ai.nav.ai-code',
   template: 'form',
   group: 'process',
-  requiredPermissions: ['ai:code:read', 'ai:dashboard:read'],
+  requiredPermissions: ['ai:read', 'ai:dashboard:read'],
   action: 'read',
 };
 
@@ -89,7 +89,7 @@ const aiDocumentAnalysisRoute: RouteConfigV2 = {
   titleKey: 'ai.nav.ai-document',
   template: 'form',
   group: 'business',
-  requiredPermissions: ['ai:document:read', 'ai:dashboard:read'],
+  requiredPermissions: ['ai:read', 'ai:dashboard:read'],
   action: 'read',
 };
 
@@ -107,7 +107,7 @@ const aiKnowledgeBaseRoute: RouteConfigV2 = {
   titleKey: 'ai.nav.ai-knowledge',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['ai:knowledge:read', 'ai:dashboard:read'],
+  requiredPermissions: ['ai:read', 'ai:dashboard:read'],
   action: 'read',
 };
 
@@ -125,7 +125,7 @@ const aiPromptLibraryRoute: RouteConfigV2 = {
   titleKey: 'ai.nav.ai-prompts',
   template: 'list',
   group: 'setting',
-  requiredPermissions: ['ai:prompt:read', 'ai:dashboard:read'],
+  requiredPermissions: ['ai:read', 'ai:dashboard:read'],
   action: 'read',
 };
 
@@ -179,7 +179,7 @@ const difyChatRoute: RouteConfigV2 = {
   titleKey: 'ai.nav.ai-dify-chat',
   template: 'form',
   group: 'process',
-  requiredPermissions: ['ai:chat:read', 'ai:dashboard:read'],
+  requiredPermissions: ['ai:read', 'ai:dashboard:read'],
   action: 'read',
 };
 
@@ -212,7 +212,7 @@ const dshRagRoute: RouteConfigV2 = {
   titleKey: 'ai.nav.ai-dshRag',
   template: 'dashboard',
   group: 'business',
-  requiredPermissions: ['ai:knowledge:read'],
+  requiredPermissions: ['ai:read'],
   action: 'read',
 };
 
@@ -230,7 +230,7 @@ const dshKnowledgeRoute: RouteConfigV2 = {
   titleKey: 'ai.nav.ai-dshKnowledge',
   template: 'dashboard',
   group: 'business',
-  requiredPermissions: ['ai:knowledge:read'],
+  requiredPermissions: ['ai:read'],
   action: 'read',
 };
 
@@ -248,7 +248,7 @@ const governanceDashboardRoute: RouteConfigV2 = {
   titleKey: 'ai.nav.ai-governanceDashboard',
   template: 'dashboard',
   group: 'overview',
-  requiredPermissions: ['ai:dashboard:read', 'ai:governance:read'],
+  requiredPermissions: ['ai:dashboard:read', 'ai:read'],
   action: 'read',
 };
 
@@ -347,7 +347,7 @@ export const aiNavConfig: ModuleNavConfig = {
       labelKey: 'ai.nav.ai-chat',
       icon: 'MessageSquare',
       path: AI_PATHS.chat,
-      permission: 'ai:chat:read',
+      permission: 'ai:read',
       order: 1,
       group: 'process',
       showInTabs: true,
@@ -363,7 +363,7 @@ export const aiNavConfig: ModuleNavConfig = {
       labelKey: 'ai.nav.ai-code',
       icon: 'Code',
       path: AI_PATHS.code,
-      permission: 'ai:code:read',
+      permission: 'ai:read',
       order: 2,
       group: 'process',
       get description() {
@@ -378,7 +378,7 @@ export const aiNavConfig: ModuleNavConfig = {
       labelKey: 'ai.nav.ai-document',
       icon: 'FileText',
       path: AI_PATHS.document,
-      permission: 'ai:document:read',
+      permission: 'ai:read',
       order: 1,
       group: 'business',
       showInTabs: true,
@@ -394,7 +394,7 @@ export const aiNavConfig: ModuleNavConfig = {
       labelKey: 'ai.nav.ai-knowledge',
       icon: 'BookOpen',
       path: AI_PATHS.knowledge,
-      permission: 'ai:knowledge:read',
+      permission: 'ai:read',
       order: 2,
       group: 'business',
       showInTabs: true,
@@ -410,7 +410,7 @@ export const aiNavConfig: ModuleNavConfig = {
       labelKey: 'ai.nav.ai-prompts',
       icon: 'Library',
       path: AI_PATHS.prompts,
-      permission: 'ai:prompt:read',
+      permission: 'ai:read',
       order: 1,
       group: 'setting',
       showInSidebar: false,
@@ -458,7 +458,7 @@ export const aiNavConfig: ModuleNavConfig = {
       labelKey: 'ai.nav.ai-dify-chat',
       icon: 'Bot',
       path: AI_PATHS.difyChat,
-      permission: 'ai:chat:read',
+      permission: 'ai:read',
       order: 4,
       group: 'process',
       showInTabs: true,
@@ -492,7 +492,7 @@ export const aiNavConfig: ModuleNavConfig = {
       labelKey: 'ai.nav.ai-governanceDashboard',
       icon: 'Shield',
       path: AI_PATHS.governanceDashboard,
-      permission: 'ai:governance:read',
+      permission: 'ai:read',
       order: 1,
       group: 'overview',
       showInTabs: true,
@@ -509,7 +509,7 @@ export const aiNavConfig: ModuleNavConfig = {
       labelKey: 'ai.nav.ai-dshKnowledge',
       icon: 'Network',
       path: AI_PATHS.dshKnowledge,
-      permission: 'ai:knowledge:read',
+      permission: 'ai:read',
       order: 4,
       group: 'business',
       showInTabs: true,
@@ -526,7 +526,7 @@ export const aiNavConfig: ModuleNavConfig = {
       labelKey: 'ai.nav.ai-dshRag',
       icon: 'Search',
       path: AI_PATHS.dshRag,
-      permission: 'ai:knowledge:read',
+      permission: 'ai:read',
       order: 5,
       group: 'business',
       showInTabs: true,

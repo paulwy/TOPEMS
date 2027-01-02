@@ -37,7 +37,7 @@ const ehsCheckRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-check',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:check:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -52,7 +52,7 @@ const ehsHazardRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-hazard',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:hazard:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -70,7 +70,7 @@ const ehsHazardDetailRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-hazard-detail',
   template: 'detail',
   group: 'business',
-  requiredPermissions: ['ehs:hazard:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -85,7 +85,7 @@ const ehsAccidentRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-accident',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:accident:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -100,7 +100,7 @@ const ehsPlanRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-plan',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:plan:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -115,7 +115,7 @@ const complianceRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-compliance',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:compliance:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -130,7 +130,7 @@ const environmentRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-environment',
   template: 'stats',
   group: 'analytics',
-  requiredPermissions: ['ehs:environment:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -145,7 +145,7 @@ const trainingRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-training',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:training:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -163,7 +163,7 @@ const ehsOccupationalDiseaseRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-occupational-disease',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:occupational_disease:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -181,7 +181,7 @@ const healthManagementRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-health-management',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:health:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -199,7 +199,7 @@ const ehsHazardousMaterialRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-hazardous-material',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:hazardous_material:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -212,7 +212,7 @@ const ehsDictRoute: RouteConfigV2 = {
   titleKey: 'ehs.dict_page.k0',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -227,7 +227,7 @@ const emergencyRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-emergency',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:emergency:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -242,7 +242,7 @@ const ehsDrillRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-drill',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['ehs:drill:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -260,7 +260,7 @@ const ehsIncidentReportRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-incident-report',
   template: 'form',
   group: 'process',
-  requiredPermissions: ['ehs:incident:read', 'ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -275,7 +275,7 @@ const ehsDashboardRoute: RouteConfigV2 = {
   titleKey: 'ehs.nav.ehs-dashboard',
   template: 'dashboard',
   group: 'overview',
-  requiredPermissions: ['ehs:dashboard:read'],
+  requiredPermissions: ['ehs:read'],
   action: 'read',
 };
 
@@ -342,7 +342,7 @@ export const ehsNavConfig: ModuleNavConfig = {
       labelKey: 'ehs.nav.ehs-dashboard',
       icon: 'LayoutDashboard',
       path: EHS_PATHS.dashboard,
-      permission: 'ehs:dashboard:read',
+      permission: 'ehs:read',
       order: 0,
       group: 'overview',
       showInTabs: true,
@@ -358,7 +358,7 @@ export const ehsNavConfig: ModuleNavConfig = {
       labelKey: 'ehs.nav.ehs-check',
       icon: 'ClipboardCheck',
       path: EHS_PATHS.check,
-      permission: 'ehs:check:read',
+      permission: 'ehs:read',
       order: 1,
       group: 'process',
       showInTabs: true,
@@ -374,7 +374,7 @@ export const ehsNavConfig: ModuleNavConfig = {
       labelKey: 'ehs.nav.ehs-hazard',
       icon: 'AlertTriangle',
       path: EHS_PATHS.hazard,
-      permission: 'ehs:hazard:read',
+      permission: 'ehs:read',
       order: 2,
       group: 'process',
       showInTabs: true,
@@ -390,7 +390,7 @@ export const ehsNavConfig: ModuleNavConfig = {
       labelKey: 'ehs.nav.ehs-accident',
       icon: 'AlertCircle',
       path: EHS_PATHS.accident,
-      permission: 'ehs:accident:read',
+      permission: 'ehs:read',
       order: 3,
       group: 'process',
       showInTabs: true,
@@ -406,7 +406,7 @@ export const ehsNavConfig: ModuleNavConfig = {
       labelKey: 'ehs.nav.ehs-plan',
       icon: 'Calendar',
       path: EHS_PATHS.plan,
-      permission: 'ehs:plan:read',
+      permission: 'ehs:read',
       order: 4,
       group: 'process',
       showInSidebar: false,
@@ -422,7 +422,7 @@ export const ehsNavConfig: ModuleNavConfig = {
       labelKey: 'ehs.nav.ehs-compliance',
       icon: 'FileCheck',
       path: EHS_PATHS.compliance,
-      permission: 'ehs:compliance:read',
+      permission: 'ehs:read',
       order: 5,
       group: 'process',
       showInSidebar: false,
@@ -438,7 +438,7 @@ export const ehsNavConfig: ModuleNavConfig = {
       labelKey: 'ehs.nav.ehs-environment',
       icon: 'Leaf',
       path: EHS_PATHS.environment,
-      permission: 'ehs:environment:read',
+      permission: 'ehs:read',
       order: 1,
       group: 'analytics',
       showInSidebar: false,
@@ -454,7 +454,7 @@ export const ehsNavConfig: ModuleNavConfig = {
       labelKey: 'ehs.nav.ehs-training',
       icon: 'GraduationCap',
       path: EHS_PATHS.training,
-      permission: 'ehs:training:read',
+      permission: 'ehs:read',
       order: 6,
       group: 'process',
       get description() {
@@ -469,7 +469,7 @@ export const ehsNavConfig: ModuleNavConfig = {
       labelKey: 'ehs.nav.ehs-occupational-disease',
       icon: 'Heart',
       path: EHS_PATHS.occupationalDisease,
-      permission: 'ehs:occupational_disease:read',
+      permission: 'ehs:read',
       order: 7,
       group: 'process',
       showInSidebar: false,
@@ -485,7 +485,7 @@ export const ehsNavConfig: ModuleNavConfig = {
       labelKey: 'ehs.nav.ehs-health-management',
       icon: 'Activity',
       path: EHS_PATHS.healthManagement,
-      permission: 'ehs:health:read',
+      permission: 'ehs:read',
       order: 8,
       group: 'process',
       showInSidebar: false,
@@ -501,7 +501,7 @@ export const ehsNavConfig: ModuleNavConfig = {
       labelKey: 'ehs.nav.ehs-hazardous-material',
       icon: 'FlaskConical',
       path: EHS_PATHS.hazardousMaterial,
-      permission: 'ehs:hazardous_material:read',
+      permission: 'ehs:read',
       order: 9,
       group: 'process',
       showInSidebar: false,
@@ -515,7 +515,7 @@ export const ehsNavConfig: ModuleNavConfig = {
       labelKey: 'ehs.dict_page.k0',
       icon: 'BookMarked',
       path: EHS_PATHS.dict,
-      permission: 'ehs:dashboard:read',
+      permission: 'ehs:read',
       order: 9.5,
       group: 'process',
       showInSidebar: true,
@@ -529,7 +529,7 @@ export const ehsNavConfig: ModuleNavConfig = {
       labelKey: 'ehs.nav.ehs-emergency',
       icon: 'Zap',
       path: EHS_PATHS.emergency,
-      permission: 'ehs:emergency:read',
+      permission: 'ehs:read',
       order: 10,
       group: 'process',
       get description() {
@@ -544,7 +544,7 @@ export const ehsNavConfig: ModuleNavConfig = {
       labelKey: 'ehs.nav.ehs-drill',
       icon: 'LifeBuoy',
       path: EHS_PATHS.drill,
-      permission: 'ehs:drill:read',
+      permission: 'ehs:read',
       order: 11,
       group: 'process',
       showInSidebar: false,
@@ -560,7 +560,7 @@ export const ehsNavConfig: ModuleNavConfig = {
       labelKey: 'ehs.nav.ehs-incident-report',
       icon: 'FileText',
       path: EHS_PATHS.incidentReport,
-      permission: 'ehs:incident:read',
+      permission: 'ehs:read',
       order: 12,
       group: 'process',
       showInSidebar: false,

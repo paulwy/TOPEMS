@@ -43,7 +43,7 @@ const workflowDashboardRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-dashboard',
   template: 'dashboard',
   group: 'overview',
-  requiredPermissions: ['workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -61,7 +61,7 @@ const workflowDefinitionsRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-definitions',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['workflow:definition:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -79,7 +79,7 @@ const workflowDesignerRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-designer',
   template: 'form',
   group: 'process',
-  requiredPermissions: ['workflow:definition:write'],
+  requiredPermissions: ['workflow:write'],
   action: 'write',
 };
 
@@ -97,7 +97,7 @@ const workflowVersionHistoryRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-version-history',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['workflow:definition:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -115,7 +115,7 @@ const workflowInstancesRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-instances',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['workflow:instance:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -133,7 +133,7 @@ const workflowInstanceDetailRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-instance-detail',
   template: 'detail',
   group: 'process',
-  requiredPermissions: ['workflow:instance:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -151,7 +151,7 @@ const workflowApprovalsRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-approvals',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['workflow:approval:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -169,7 +169,7 @@ const workflowApprovalDetailRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-approval-detail',
   template: 'detail',
   group: 'business',
-  requiredPermissions: ['workflow:approval:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -187,7 +187,7 @@ const workflowNotificationCenterRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-notification-center',
   template: 'list',
   group: 'process',
-  requiredPermissions: ['workflow:notification:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -205,7 +205,7 @@ const workflowMonitorRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-monitor',
   template: 'stats',
   group: 'analytics',
-  requiredPermissions: ['workflow:monitor:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -223,7 +223,7 @@ const workflowStatisticsRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-statistics',
   template: 'stats',
   group: 'analytics',
-  requiredPermissions: ['workflow:statistics:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -241,7 +241,7 @@ const workflowTemplateRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-templates',
   template: 'list',
   group: 'setting',
-  requiredPermissions: ['workflow:template:read', 'workflow:dashboard:read'],
+  requiredPermissions: ['workflow:read'],
   action: 'read',
 };
 
@@ -259,7 +259,7 @@ const workflowSettingsRoute: RouteConfigV2 = {
   titleKey: 'workflow.nav.workflow-settings',
   template: 'settings',
   group: 'setting',
-  requiredPermissions: ['workflow:dashboard:admin'],
+  requiredPermissions: ['workflow:admin'],
   action: 'admin',
 };
 
@@ -323,7 +323,7 @@ export const workflowNavConfig: ModuleNavConfig = {
       labelKey: 'workflow.nav.workflow-dashboard',
       icon: 'LayoutDashboard',
       path: WORKFLOW_PATHS.dashboard,
-      permission: 'workflow:dashboard:read',
+      permission: 'workflow:read',
       order: 0,
       group: 'overview',
       showInTabs: true,
@@ -339,7 +339,7 @@ export const workflowNavConfig: ModuleNavConfig = {
       labelKey: 'workflow.nav.workflow-definitions',
       icon: 'FileCode',
       path: WORKFLOW_PATHS.definitions,
-      permission: 'workflow:definition:read',
+      permission: 'workflow:read',
       order: 1,
       group: 'process',
       showInTabs: true,
@@ -355,7 +355,7 @@ export const workflowNavConfig: ModuleNavConfig = {
       labelKey: 'workflow.nav.workflow-designer',
       icon: 'Pencil',
       path: WORKFLOW_PATHS.designer,
-      permission: 'workflow:definition:write',
+      permission: 'workflow:read',
       order: 2,
       group: 'process',
       get description() {
@@ -370,7 +370,7 @@ export const workflowNavConfig: ModuleNavConfig = {
       labelKey: 'workflow.nav.workflow-version-history',
       icon: 'History',
       path: WORKFLOW_PATHS.versionHistory,
-      permission: 'workflow:definition:read',
+      permission: 'workflow:read',
       order: 3,
       group: 'process',
       showInSidebar: false,
@@ -386,7 +386,7 @@ export const workflowNavConfig: ModuleNavConfig = {
       labelKey: 'workflow.nav.workflow-instances',
       icon: 'PlaySquare',
       path: WORKFLOW_PATHS.instances,
-      permission: 'workflow:instance:read',
+      permission: 'workflow:read',
       order: 4,
       group: 'process',
       showInTabs: true,
@@ -402,7 +402,7 @@ export const workflowNavConfig: ModuleNavConfig = {
       labelKey: 'workflow.nav.workflow-approvals',
       icon: 'CheckSquare',
       path: WORKFLOW_PATHS.approvals,
-      permission: 'workflow:approval:read',
+      permission: 'workflow:read',
       order: 5,
       group: 'process',
       showInTabs: true,
@@ -418,7 +418,7 @@ export const workflowNavConfig: ModuleNavConfig = {
       labelKey: 'workflow.nav.workflow-notification-center',
       icon: 'Bell',
       path: WORKFLOW_PATHS.notificationCenter,
-      permission: 'workflow:notification:read',
+      permission: 'workflow:read',
       order: 6,
       group: 'process',
       showInSidebar: false,
@@ -434,7 +434,7 @@ export const workflowNavConfig: ModuleNavConfig = {
       labelKey: 'workflow.nav.workflow-monitor',
       icon: 'Activity',
       path: WORKFLOW_PATHS.monitor,
-      permission: 'workflow:monitor:read',
+      permission: 'workflow:read',
       order: 1,
       group: 'analytics',
       get description() {
@@ -449,7 +449,7 @@ export const workflowNavConfig: ModuleNavConfig = {
       labelKey: 'workflow.nav.workflow-statistics',
       icon: 'BarChart3',
       path: WORKFLOW_PATHS.statistics,
-      permission: 'workflow:statistics:read',
+      permission: 'workflow:read',
       order: 2,
       group: 'analytics',
       showInSidebar: false,
@@ -465,7 +465,7 @@ export const workflowNavConfig: ModuleNavConfig = {
       labelKey: 'workflow.nav.workflow-templates',
       icon: 'Layers',
       path: WORKFLOW_PATHS.templates,
-      permission: 'workflow:template:read',
+      permission: 'workflow:read',
       order: 1,
       group: 'setting',
       showInSidebar: false,
@@ -481,7 +481,7 @@ export const workflowNavConfig: ModuleNavConfig = {
       labelKey: 'workflow.nav.workflow-settings',
       icon: 'Settings',
       path: WORKFLOW_PATHS.settings,
-      permission: 'workflow:dashboard:admin',
+      permission: 'workflow:read',
       order: 2,
       group: 'setting',
       showInSidebar: false,
