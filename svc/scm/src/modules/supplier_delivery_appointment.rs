@@ -24,6 +24,7 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::response::PaginationParams;
 use topems_shared_core::TopemsError;
+use utoipa::ToSchema;
 
 // =============================================================================
 // Pure functions for delivery appointment scheduling & scoring
@@ -464,6 +465,7 @@ fn generate_appointment_no() -> String {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier-delivery:write"])),
+    request_body = CreateSupplierDeliveryAppointmentRequest,
     path = "/delivery-appointments",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -655,6 +657,7 @@ pub async fn get_appointment(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["scm:supplier-delivery:write"])),
+    request_body = UpdateSupplierDeliveryAppointmentRequest,
     path = "/delivery-appointments/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -952,7 +955,7 @@ pub async fn delete_appointment(
     response
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct ApprovalBody {
     pub approver_name: Option<String>,
     pub remarks: Option<String>,
@@ -961,6 +964,7 @@ pub struct ApprovalBody {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier-delivery:approve"])),
+    request_body = ApprovalBody,
     path = "/delivery-appointments/{id}/approve",
     params(
 ("id" = String, Path, description = "id")
@@ -1109,6 +1113,7 @@ pub async fn approve_appointment(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier-delivery:approve"])),
+    request_body = ApprovalBody,
     path = "/delivery-appointments/{id}/reject",
     params(
 ("id" = String, Path, description = "id")
@@ -1260,6 +1265,7 @@ pub async fn reject_appointment(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier-delivery:write"])),
+    request_body = ArrivalConfirmRequest,
     path = "/delivery-appointments/{id}/confirm-arrival",
     params(
 ("id" = String, Path, description = "id")
@@ -1398,6 +1404,7 @@ pub async fn confirm_arrival(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier-delivery:write"])),
+    request_body = CompleteRequest,
     path = "/delivery-appointments/{id}/complete",
     params(
 ("id" = String, Path, description = "id")
@@ -1533,6 +1540,7 @@ pub async fn complete_appointment(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier-delivery:write"])),
+    request_body = CancelRequest,
     path = "/delivery-appointments/{id}/cancel",
     params(
 ("id" = String, Path, description = "id")

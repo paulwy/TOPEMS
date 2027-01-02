@@ -38,6 +38,7 @@ use uuid::Uuid;
 use super::supplier_quote_status::SupplierQuoteStatus;
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -95,7 +96,7 @@ struct QuoteLineRow {
     lead_time_days: Option<i32>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct AwardInquiryRequest {
     #[serde(alias = "quoteId", alias = "quote_id")]
     pub quote_id: Uuid,
@@ -416,6 +417,7 @@ pub async fn get_quote_comparison(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:price-comparison:write"])),
+    request_body = AwardInquiryRequest,
     path = "/inquiries/{id}/award",
     params(("id" = String, Path, description = "询价单 id")),
     responses(

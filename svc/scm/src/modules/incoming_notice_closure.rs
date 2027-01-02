@@ -278,7 +278,7 @@ pub async fn closure(
     security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/incoming-notices/{id}/confirm-arrival",
     params(("id" = uuid::Uuid, Path, description = "单据 ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "确认到货", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -381,7 +381,7 @@ pub async fn confirm_arrival(
     security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/incoming-notices/{id}/assign-warehouse",
     params(("id" = uuid::Uuid, Path, description = "单据 ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "指定收货仓库", body = serde_json::Value),
         (status = 500, description = "Internal server error")

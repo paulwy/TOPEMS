@@ -35,6 +35,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 /// 补发挂着多久算异常（天）
 pub const STALE_DAYS: i64 = 30;
@@ -396,7 +397,8 @@ pub async fn overview(
 // 手动闭环
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = ReturnFollowupCompleteRequest)]
 pub struct CompleteRequest {
     pub received_quantity: Option<f64>,
     pub remark: Option<String>,
@@ -415,6 +417,7 @@ pub struct CompleteResult {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = CompleteRequest,
     path = "/return-followups/{id}/complete",
     params(("id" = String, Path, description = "id")),
     responses((status = 200, description = "OK")),
@@ -568,7 +571,7 @@ pub async fn complete_followup(
 // 一键闭环
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CloseReadyRequest {
     pub days: Option<i64>,
 }
@@ -584,6 +587,7 @@ pub struct CloseReadyResult {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:read"])),
+    request_body = CloseReadyRequest,
     path = "/return-followups/close-ready",
     responses((status = 200, description = "OK")),
     tag = "SCM/inbound"

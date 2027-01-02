@@ -22,6 +22,7 @@ use uuid::Uuid;
 use super::draft_readiness::blocking_reasons;
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -114,7 +115,7 @@ async fn submit_order(
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BatchSubmitRequest {
     /// 不传就体检式地处理全部草稿（最多 100 张）
@@ -124,6 +125,7 @@ pub struct BatchSubmitRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = BatchSubmitRequest,
     path = "/purchase-orders/submit-batch",
     tag = "scm",
     responses((status = 200, description = "OK"))

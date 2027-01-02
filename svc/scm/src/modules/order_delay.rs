@@ -40,6 +40,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 const QTY_EPSILON: f64 = 0.0005;
 
@@ -388,14 +389,14 @@ pub struct Followup {
     pub created_at: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UrgeRequest {
     pub channel: Option<String>,
     pub owner: Option<String>,
     pub remark: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PromiseRequest {
     pub promised_date: String,
@@ -519,6 +520,7 @@ async fn load_order_facts(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = UrgeRequest,
     path = "/purchase-orders/{id}/delay/urge",
     tag = "scm",
     responses((status = 200, description = "OK"))
@@ -653,6 +655,7 @@ pub async fn urge(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = PromiseRequest,
     path = "/purchase-orders/{id}/delay/promise",
     tag = "scm",
     responses((status = 200, description = "OK"))

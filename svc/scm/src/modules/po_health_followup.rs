@@ -29,6 +29,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 /// 列表最多返回多少条。
 const LIST_LIMIT: i64 = 100;
@@ -145,7 +146,7 @@ pub struct FollowupBoard {
     pub hint: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CreatePayload {
     pub title: String,
@@ -155,7 +156,7 @@ pub struct CreatePayload {
     pub note: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DonePayload {
     pub id: Uuid,
@@ -336,6 +337,7 @@ pub(crate) async fn list(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = CreatePayload,
     path = "/purchase-orders/health-followups",
     operation_id = "scm_po_health_followups_create",
     responses(
@@ -438,6 +440,7 @@ pub(crate) async fn create(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = DonePayload,
     path = "/purchase-orders/health-followups/done",
     operation_id = "scm_po_health_followups_done",
     responses(
@@ -571,7 +574,7 @@ pub(crate) async fn done(
 }
 
 /// 一键生成的来源。
-#[derive(Debug, serde::Deserialize)]
+#[derive(Debug, serde::Deserialize, ToSchema)]
 pub struct GeneratePayload {
     /// commitment = 按责任人清过承诺日的单；recurrence = 按复发命中项复盘。
     pub source: String,
@@ -586,6 +589,7 @@ pub struct GeneratePayload {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = GeneratePayload,
     path = "/purchase-orders/health-followups/generate",
     operation_id = "scm_po_health_followups_generate",
     responses(

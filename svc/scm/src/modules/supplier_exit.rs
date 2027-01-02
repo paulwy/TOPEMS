@@ -25,6 +25,7 @@ use uuid::Uuid;
 use super::ApiState;
 use crate::shared::cast::{clamp_i32, count_i64};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -119,7 +120,7 @@ pub struct ExitRecord {
     pub created_at: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ExitRequest {
     pub action: Option<String>,
@@ -470,6 +471,7 @@ pub async fn review(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body = ExitRequest,
     path = "/suppliers/{id}/exit",
     tag = "scm",
     responses((status = 200, description = "OK"))

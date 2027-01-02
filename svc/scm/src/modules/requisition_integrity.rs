@@ -32,6 +32,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -710,7 +711,7 @@ pub async fn backfill_one(
     )
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct BackfillBatchRequest {
     /// 不传则处理当前所有有问题的申请（最多 50 单）
     pub ids: Option<Vec<String>>,
@@ -730,6 +731,7 @@ pub struct BackfillBatchResult {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-requisition:write"])),
+    request_body = BackfillBatchRequest,
     path = "/purchase-requisitions/backfill-batch",
     responses((status = 200, description = "OK")),
     tag = "SCM/purchase"

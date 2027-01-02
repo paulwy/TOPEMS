@@ -32,6 +32,7 @@ use super::supplier_freeze::INFLIGHT_STATUSES;
 use super::ApiState;
 use crate::shared::cast::count_i64;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -157,7 +158,7 @@ pub struct DispositionBoard {
     pub items: Vec<DispositionItem>,
 }
 
-#[derive(Debug, Deserialize, Default)]
+#[derive(Debug, Deserialize, Default, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ResolveRequest {
     pub disposition: Option<String>,
@@ -507,6 +508,7 @@ pub async fn plan_dispositions(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body = ResolveRequest,
     path = "/freeze-dispositions/{id}/resolve",
     tag = "scm",
     responses((status = 200, description = "OK"))

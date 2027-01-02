@@ -151,6 +151,7 @@ pub async fn list_admissions(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body = CreateSupplierAdmissionRequest,
     path = "/supplier-admissions",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -300,6 +301,7 @@ pub async fn get_admission(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body = UpdateSupplierAdmissionRequest,
     path = "/supplier-admissions/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -494,6 +496,7 @@ pub async fn delete_admission(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/supplier-admissions/{id}/submit",
     params(
 ("id" = String, Path, description = "id")
@@ -572,6 +575,7 @@ pub async fn submit_admission(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/supplier-admissions/{id}/approve",
     params(
 ("id" = String, Path, description = "id")
@@ -660,6 +664,7 @@ pub async fn approve_admission(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/supplier-admissions/{id}/reject",
     params(
 ("id" = String, Path, description = "id")
@@ -748,6 +753,7 @@ pub async fn reject_admission(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body = AuditRequest,
     path = "/supplier-admissions/{id}/audit",
     params(
 ("id" = String, Path, description = "id")

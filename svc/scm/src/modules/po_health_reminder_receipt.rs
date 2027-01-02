@@ -34,6 +34,7 @@ use uuid::Uuid;
 use super::ApiState;
 use crate::shared::cast::count_i64;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 /// 催办超过这么多小时还没回执，算「堆积」。
 pub const CHASE_AFTER_HOURS: i64 = 24;
@@ -277,7 +278,7 @@ pub(crate) async fn receipts(
     )
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AckPayload {
     pub batch_no: String,
@@ -295,6 +296,7 @@ pub struct AckResult {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = AckPayload,
     path = "/purchase-orders/health-actions/reminders/receipts/ack",
     operation_id = "scm_po_health_reminder_receipts_ack",
     responses(

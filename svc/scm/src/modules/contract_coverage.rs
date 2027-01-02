@@ -26,6 +26,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 /// 建议签年度框架的门槛：单数多且金额够大。
 const FRAMEWORK_ORDER_MIN: i64 = 3;
@@ -294,7 +295,7 @@ async fn coverage(
     )
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AttachRequest {
     pub contract_id: String,
@@ -316,6 +317,7 @@ pub struct AttachReceipt {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = AttachRequest,
     path = "/purchase-orders/attach-contract",
     tag = "scm",
     responses((status = 200, description = "OK"))

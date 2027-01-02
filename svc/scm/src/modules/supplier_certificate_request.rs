@@ -28,6 +28,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -139,7 +140,7 @@ pub struct BoardQuery {
     pub status: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateRequest {
     pub cert_type: Option<String>,
@@ -149,7 +150,7 @@ pub struct CreateRequest {
     pub note: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CloseRequest {
     pub status: Option<String>,
@@ -296,6 +297,7 @@ pub async fn board(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body = CreateRequest,
     path = "/suppliers/{id}/certificate-requests",
     tag = "scm",
     responses((status = 200, description = "OK"))
@@ -461,6 +463,7 @@ pub async fn create_request(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body = CloseRequest,
     path = "/suppliers/certificate-requests/{id}/close",
     tag = "scm",
     responses((status = 200, description = "OK"))

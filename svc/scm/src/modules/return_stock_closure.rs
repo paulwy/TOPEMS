@@ -429,7 +429,7 @@ pub struct PostSummary {
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/incoming-returns/stock-post",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "退货批量冲销库存", body = serde_json::Value),
         (status = 500, description = "Internal server error")

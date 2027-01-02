@@ -31,6 +31,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 /// 数量保留 3 位小数，与 `numeric(15,3)` 对齐，避免拆完比原数多出尾差。
 const QTY_SCALE: f64 = 1000.0;
@@ -426,7 +427,7 @@ pub async fn preview(
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CommitRequest {
     pub material_code: String,
@@ -477,6 +478,7 @@ fn allocation_no(prefix: &str, at: &chrono::DateTime<Utc>, seq: usize) -> String
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier-quota:write"])),
+    request_body = CommitRequest,
     path = "/quota-allocation/commit",
     responses((status = 200, description = "OK")),
     tag = "SCM/supplier"

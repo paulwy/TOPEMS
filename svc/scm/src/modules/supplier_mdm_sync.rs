@@ -31,6 +31,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -231,7 +232,7 @@ pub struct PushReceipt {
     pub hint: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PushBatchRequest {
     pub ids: Option<Vec<String>>,
@@ -313,6 +314,7 @@ async fn push_one(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body = PushBatchRequest,
     path = "/suppliers/mdm-push-batch",
     tag = "scm",
     responses((status = 200, description = "OK"))

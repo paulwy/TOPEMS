@@ -534,7 +534,7 @@ async fn advance_status(
     security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/incoming-returns/{id}/ship",
     params(("id" = uuid::Uuid, Path, description = "退货单 ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "退货发运", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -560,7 +560,7 @@ pub async fn ship_return_order(
     security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/incoming-returns/{id}/complete",
     params(("id" = uuid::Uuid, Path, description = "退货单 ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "退货办结", body = serde_json::Value),
         (status = 500, description = "Internal server error")

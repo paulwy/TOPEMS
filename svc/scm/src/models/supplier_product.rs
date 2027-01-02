@@ -1,6 +1,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 /// T47：供应商-物料供应关系（供应能力主数据）
@@ -38,7 +39,7 @@ pub struct SupplierProduct {
     pub supplier_name: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct CreateSupplierProductRequest {
     /// 留空则自动生成 SP-{8 位}
     #[serde(default)]
@@ -69,7 +70,7 @@ pub struct CreateSupplierProductRequest {
     pub specifications: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, Default)]
+#[derive(Debug, Clone, Deserialize, Serialize, Default, ToSchema)]
 pub struct UpdateSupplierProductRequest {
     #[serde(default)]
     pub product_no: Option<String>,

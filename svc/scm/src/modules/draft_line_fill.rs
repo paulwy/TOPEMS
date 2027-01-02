@@ -23,6 +23,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -66,7 +67,7 @@ pub fn extended_target(
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AddLineRequest {
     pub product_code: String,
@@ -97,6 +98,7 @@ pub struct AddLineReceipt {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = AddLineRequest,
     path = "/purchase-orders/{id}/add-line",
     tag = "scm",
     responses((status = 200, description = "OK"))

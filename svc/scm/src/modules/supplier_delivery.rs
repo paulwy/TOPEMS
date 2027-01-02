@@ -38,6 +38,7 @@ use uuid::Uuid;
 use super::ApiState;
 use crate::shared::cast::{count_i64, limit_usize, ratio_i64, ratio_usize};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 /// 未生效或已作废的订单不参与交付绩效。
 const IGNORED_STATUSES: [&str; 4] = ["draft", "pending", "rejected", "cancelled"];
@@ -442,7 +443,7 @@ pub async fn delivery_performance(
 
 // ===================== 回写 =====================
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct WritebackBatchRequest {
     pub supplier_ids: Option<Vec<String>>,
     pub days: Option<i64>,
@@ -763,6 +764,7 @@ pub async fn writeback(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:evaluation:write"])),
+    request_body = WritebackBatchRequest,
     path = "/suppliers/delivery-performance/writeback-batch",
     tag = "scm",
     responses((status = 200, description = "OK"))

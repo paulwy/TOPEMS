@@ -32,6 +32,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub const FOLLOWUP_TYPES: [&str; 2] = ["replacement", "deduction"];
 
@@ -157,7 +158,7 @@ pub struct FollowupSummary {
     pub pending: i64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateFollowupRequest {
     pub followup_type: String,
     pub quantity: Option<f64>,
@@ -165,7 +166,7 @@ pub struct CreateFollowupRequest {
     pub remark: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct WaiveFollowupRequest {
     pub remark: Option<String>,
 }
@@ -476,6 +477,7 @@ fn map_row(row: sqlx::postgres::PgRow) -> FollowupRow {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:incoming-notice:write"])),
+    request_body = CreateFollowupRequest,
     path = "/incoming-returns/{id}/followups",
     params(("id" = String, Path, description = "id")),
     responses((status = 200, description = "OK")),
@@ -806,6 +808,7 @@ async fn finish_replacement(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:incoming-notice:write"])),
+    request_body = WaiveFollowupRequest,
     path = "/return-followups/{id}/waive",
     params(("id" = String, Path, description = "id")),
     responses((status = 200, description = "OK")),

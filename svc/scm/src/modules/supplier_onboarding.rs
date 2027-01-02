@@ -41,6 +41,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -198,7 +199,7 @@ pub struct SupplierConflict {
     pub reason: String,
 }
 
-#[derive(Debug, Deserialize, Default)]
+#[derive(Debug, Deserialize, Default, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct MaterializeRequest {
     /// 冲突时改用「关联已有供应商」，传已有供应商 id。
@@ -638,6 +639,7 @@ pub async fn profile(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier-onboarding:write"])),
+    request_body = MaterializeRequest,
     path = "/supplier-onboarding/{id}/materialize",
     params(
         ("id" = uuid::Uuid, Path, description = "id"),

@@ -35,6 +35,7 @@ use super::ApiState;
 use crate::models::purchase_requisition::PurchaseRequisition;
 use crate::shared::cast::count_i64;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 const DEFAULT_STALE_DAYS: i32 = 3;
 const MAX_ROWS: i64 = 500;
@@ -408,7 +409,7 @@ async fn landing_board(
     )
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ConvertRequest {
     #[serde(default)]
@@ -625,6 +626,7 @@ async fn convert_one(state: &ApiState, tenant: Uuid, id: &str, dry_run: bool) ->
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-requisition:write"])),
+    request_body = ConvertRequest,
     path = "/purchase-requisitions/landing-convert",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),

@@ -27,6 +27,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 /// 一次最多提醒多少人，防止误传大数组。
 const MAX_OWNERS: usize = 20;
@@ -102,14 +103,14 @@ pub struct PingCandidate {
     pub preview: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SendPayload {
     pub owners: Vec<String>,
     pub note: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AckPayload {
     pub id: Uuid,
@@ -289,6 +290,7 @@ pub(crate) async fn list(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = SendPayload,
     path = "/purchase-orders/health-owner-pings",
     operation_id = "scm_po_health_owner_pings_send",
     responses(
@@ -417,6 +419,7 @@ pub(crate) async fn send(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = AckPayload,
     path = "/purchase-orders/health-owner-pings/ack",
     operation_id = "scm_po_health_owner_pings_ack",
     responses(

@@ -54,8 +54,9 @@ use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_event::event::commit_retry;
 use topems_shared_event::event::event_types::InboundOrderRequestedItem;
 use topems_shared_event::{EventType, InboundOrderRequestedPayload};
+use utoipa::ToSchema;
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, ToSchema)]
 pub struct PurchaseToInboundRequest {
     pub purchase_order_id: String,
     pub warehouse_id: Option<String>,
@@ -71,12 +72,12 @@ pub struct SyncResult {
     pub inbound_order_number: Option<String>,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, ToSchema)]
 pub struct SyncSupplierRequest {
     pub supplier_id: String,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, ToSchema)]
 pub struct RetryFailedRequest {
     pub sync_type: Option<String>,
     pub max_retries: Option<i32>,
@@ -140,6 +141,7 @@ pub fn create_routes() -> Router<ApiState> {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:sync:write"])),
+    request_body = PurchaseToInboundRequest,
     path = "/sync/purchase-to-inbound",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1056,6 +1058,7 @@ async fn record_failed_sync_attempt(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:sync:write"])),
+    request_body = SyncSupplierRequest,
     path = "/sync/supplier-from-srm",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1518,7 +1521,7 @@ pub async fn sync_all_suppliers_from_srm(
     )
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, ToSchema)]
 pub struct SyncLogsRequest {
     pub sync_type: Option<String>,
     pub status: Option<String>,
@@ -1530,6 +1533,7 @@ pub struct SyncLogsRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:sync:read"])),
+    request_body = SyncLogsRequest,
     path = "/sync/sync-logs",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1632,6 +1636,7 @@ pub async fn get_sync_logs(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:sync:write"])),
+    request_body = RetryFailedRequest,
     path = "/sync/retry-failed",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),

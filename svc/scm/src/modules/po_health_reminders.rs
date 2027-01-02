@@ -32,6 +32,7 @@ use uuid::Uuid;
 use super::po_health_check::collect;
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 /// 默认临期窗口（天）。
 const DEFAULT_WINDOW: i64 = 3;
@@ -343,7 +344,7 @@ pub async fn board(
     )
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RegisterRequest {
     pub po_nos: Vec<String>,
@@ -373,6 +374,7 @@ pub struct RegisterResult {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = RegisterRequest,
     path = "/purchase-orders/health-actions/reminders",
     operation_id = "scm_purchase_orders_health_action_reminder_register",
     responses(

@@ -24,6 +24,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 /// 默认回溯窗口（月）。
 const DEFAULT_MONTHS: i32 = 12;
@@ -93,7 +94,7 @@ pub fn worth_drafting(order_count: i64, amount: f64) -> bool {
     order_count >= FRAMEWORK_ORDER_MIN && amount >= FRAMEWORK_AMOUNT_MIN
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DraftRequest {
     pub supplier_id: String,
@@ -139,6 +140,7 @@ pub struct DraftBatchResult {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = DraftRequest,
     path = "/purchase-contracts/draft-from-coverage",
     tag = "scm",
     responses((status = 200, description = "post /api/scm/purchase-contracts/draft-from-coverage"), (status = 500, description = "服务内部错误")),
@@ -181,7 +183,7 @@ async fn draft_one(
     ApiResponse::success(created, "已起草框架合同")
 }
 
-#[derive(Debug, Deserialize, Default)]
+#[derive(Debug, Deserialize, Default, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DraftBatchRequest {
     #[serde(default)]
@@ -195,6 +197,7 @@ pub struct DraftBatchRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = DraftBatchRequest,
     path = "/purchase-contracts/draft-from-coverage-batch",
     tag = "scm",
     responses((status = 200, description = "post /api/scm/purchase-contracts/draft-from-coverage-batch"), (status = 500, description = "服务内部错误")),

@@ -1,6 +1,7 @@
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
@@ -46,7 +47,7 @@ pub struct SupplierAdmissionAuditItem {
     pub created_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct CreateSupplierAdmissionRequest {
     pub admission_no: String,
     pub supplier_name: String,
@@ -67,7 +68,7 @@ pub struct CreateSupplierAdmissionRequest {
     pub remarks: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct UpdateSupplierAdmissionRequest {
     pub supplier_name: Option<String>,
     pub short_name: Option<String>,
@@ -99,12 +100,12 @@ pub struct SupplierAdmissionQueryParams {
     pub end_date: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct AuditRequest {
     pub audit_items: Vec<AuditItem>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct AuditItem {
     pub audit_item: String,
     pub audit_result: String,

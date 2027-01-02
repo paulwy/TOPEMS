@@ -165,7 +165,7 @@ pub async fn list_quote_lines(
     security(("BearerAuth" = ["scm:comparison:write"])),
     path = "/sourcing/inquiry-quotes/{id}/quick-quote",
     params(("id" = uuid::Uuid, Path, description = "询价单 ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "快速报价结果", body = serde_json::Value),
         (status = 500, description = "Internal server error")

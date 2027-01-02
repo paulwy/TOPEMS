@@ -438,7 +438,7 @@ pub struct ReceiveBatchSummary {
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/inbound-orders/receive-batch",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "批量收货并生成入库单", body = serde_json::Value),
         (status = 500, description = "Internal server error")

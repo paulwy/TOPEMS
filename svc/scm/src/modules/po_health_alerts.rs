@@ -20,6 +20,7 @@ use topems_shared_core::TopemsError;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -90,7 +91,7 @@ pub struct Subscription {
     pub hint: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SavePayload {
     pub kinds: Vec<String>,
@@ -350,6 +351,7 @@ pub(crate) async fn get_prefs(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = SavePayload,
     path = "/purchase-orders/health-alerts/subscription",
     operation_id = "scm_po_health_alerts_subscription_put",
     responses(

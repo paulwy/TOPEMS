@@ -42,6 +42,7 @@ use uuid::Uuid;
 use super::inbound_receipt::movement_number;
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -577,7 +578,7 @@ pub async fn receive_preview(
     ApiResponse::success(preview, "ok")
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct LinkOrderRequest {
     pub purchase_order_id: String,
 }
@@ -592,6 +593,7 @@ pub struct LinkOrderResult {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:inbound-receipt:write"])),
+    request_body = LinkOrderRequest,
     path = "/delivery-appointments/{id}/link-order",
     params(
         ("id" = uuid::Uuid, Path, description = "id"),
@@ -748,7 +750,7 @@ pub async fn link_order(
     ApiResponse::success(out, "关联采购订单成功")
 }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Deserialize, Default, ToSchema)]
 pub struct ReceiveRequest {
     pub purchase_order_id: Option<String>,
     pub warehouse_id: Option<String>,
@@ -773,6 +775,7 @@ pub struct ReceiveResult {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:inbound-receipt:write"])),
+    request_body = ReceiveRequest,
     path = "/delivery-appointments/{id}/receive",
     params(
         ("id" = uuid::Uuid, Path, description = "id"),

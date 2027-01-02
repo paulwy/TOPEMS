@@ -29,6 +29,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -125,14 +126,14 @@ pub struct EscalationBoard {
     pub exit_after_days: i64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RemindRequest {
     pub extend_days: Option<i64>,
     pub note: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EscalateRequest {
     pub level: Option<String>,
@@ -265,6 +266,7 @@ pub async fn board(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body = RemindRequest,
     path = "/suppliers/certificate-requests/{id}/remind",
     tag = "scm",
     responses((status = 200, description = "OK"))
@@ -368,6 +370,7 @@ pub async fn remind(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body = EscalateRequest,
     path = "/suppliers/certificate-requests/{id}/escalate",
     tag = "scm",
     responses((status = 200, description = "OK"))

@@ -298,7 +298,7 @@ pub struct WithdrawOutcome {
     post,
     security(("BearerAuth" = ["scm:purchase-requisition:write"])),
     path = "/purchase-requisitions/{id}/withdraw",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     params(("id" = String, Path, description = "id")),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),

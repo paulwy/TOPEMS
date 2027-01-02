@@ -700,6 +700,7 @@ async fn next_quote_no(txn: &mut ScopedTxn<'_>, tenant_id: Uuid) -> Result<Strin
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:quote:write"])),
+    request_body = CreateSupplierQuoteRequest,
     path = "/quotes",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -951,6 +952,7 @@ pub async fn get_quote(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["scm:quote:write"])),
+    request_body = CreateSupplierQuoteRequest,
     path = "/quotes/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -1586,6 +1588,7 @@ pub async fn list_comparisons(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:comparison:write"])),
+    request_body = CreatePriceComparisonRequest,
     path = "/comparisons",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1868,6 +1871,7 @@ pub async fn approve_comparison(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["scm:comparison:write"])),
+    request_body = UpdatePriceComparisonRequest,
     path = "/comparisons/{id}",
     params(
         ("id" = String, Path, description = "id")

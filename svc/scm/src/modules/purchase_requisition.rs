@@ -187,6 +187,7 @@ pub async fn list_requisitions(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-requisition:write"])),
+    request_body = CreatePurchaseRequisitionRequest,
     path = "/purchase-requisitions",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -358,6 +359,7 @@ pub async fn get_requisition(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["scm:purchase-requisition:write"])),
+    request_body = UpdatePurchaseRequisitionRequest,
     path = "/purchase-requisitions/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -540,6 +542,7 @@ pub async fn delete_requisition(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-requisition:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/purchase-requisitions/{id}/submit",
     params(
 ("id" = String, Path, description = "id")
@@ -618,6 +621,7 @@ pub async fn submit_requisition(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-requisition:approve"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/purchase-requisitions/{id}/approve",
     params(
 ("id" = String, Path, description = "id")
@@ -780,6 +784,7 @@ pub async fn approve_requisition(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-requisition:approve"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/purchase-requisitions/{id}/reject",
     params(
 ("id" = String, Path, description = "id")
@@ -870,6 +875,7 @@ pub async fn reject_requisition(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-requisition:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/purchase-requisitions/{id}/cancel",
     params(
 ("id" = String, Path, description = "id")

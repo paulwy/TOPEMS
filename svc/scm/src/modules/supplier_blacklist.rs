@@ -29,6 +29,7 @@ use uuid::Uuid;
 use super::ApiState;
 use crate::shared::cast::ratio_i64;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -177,7 +178,7 @@ pub struct Precheck {
     pub suggested_category: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateRequest {
     pub category: Option<String>,
@@ -196,7 +197,7 @@ pub struct CreateResult {
     pub effective_to: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ReleaseRequest {
     pub reason: Option<String>,
@@ -741,6 +742,7 @@ pub async fn precheck(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body = CreateRequest,
     path = "/suppliers/{id}/blacklist",
     tag = "scm",
     responses((status = 200, description = "OK"))
@@ -920,6 +922,7 @@ pub async fn create_entry(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body = ReleaseRequest,
     path = "/suppliers/{id}/blacklist/{record_id}/release",
     tag = "scm",
     responses((status = 200, description = "OK"))

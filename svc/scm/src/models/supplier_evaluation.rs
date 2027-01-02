@@ -1,6 +1,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
@@ -27,7 +28,7 @@ pub struct SupplierEvaluation {
     pub supplier_name: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct CreateSupplierEvaluationRequest {
     /// T44：留空则由后端生成 EVAL-xxxxxxxx
     #[serde(default)]
@@ -44,7 +45,7 @@ pub struct CreateSupplierEvaluationRequest {
     pub status: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct UpdateSupplierEvaluationRequest {
     pub quality_score: Option<f64>,
     pub delivery_score: Option<f64>,

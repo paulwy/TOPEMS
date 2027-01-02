@@ -299,6 +299,7 @@ pub async fn list_contracts(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-contract:write"])),
+    request_body = CreatePurchaseContractRequest,
     path = "/scm/purchase-contracts",
     responses(
         (status = 200, description = "create_contract OK")
@@ -511,6 +512,7 @@ pub async fn get_contract(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["scm:purchase-contract:write"])),
+    request_body = UpdatePurchaseContractRequest,
     path = "/purchase-contracts/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -811,6 +813,7 @@ pub async fn delete_contract(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-contract:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/purchase-contracts/{id}/submit",
     params(
 ("id" = String, Path, description = "id")
@@ -889,6 +892,7 @@ pub async fn submit_contract(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-contract:approve"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/purchase-contracts/{id}/approve",
     params(
 ("id" = String, Path, description = "id")
@@ -976,6 +980,7 @@ pub async fn approve_contract(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-contract:approve"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/purchase-contracts/{id}/reject",
     params(
 ("id" = String, Path, description = "id")
@@ -1063,6 +1068,7 @@ pub async fn reject_contract(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-contract:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/purchase-contracts/{id}/cancel",
     params(
 ("id" = String, Path, description = "id")
@@ -1141,6 +1147,7 @@ pub async fn cancel_contract(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-contract:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/purchase-contracts/{id}/terminate",
     params(
 ("id" = String, Path, description = "id")
@@ -1225,6 +1232,7 @@ pub async fn terminate_contract(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-contract:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/purchase-contracts/{id}/renew",
     params(
 ("id" = String, Path, description = "id")

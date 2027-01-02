@@ -28,6 +28,7 @@ use super::ApiState;
 use crate::modules::audit::log_audit_event;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_db::ScopedTxn;
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -75,7 +76,7 @@ fn row_to_plan(row: &PgRow) -> MrpPlan {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, Default)]
+#[derive(Debug, Clone, Deserialize, Serialize, Default, ToSchema)]
 pub struct CreateMrpPlanRequest {
     pub plan_name: String,
     pub start_date: Option<NaiveDate>,
@@ -87,7 +88,7 @@ pub struct CreateMrpPlanRequest {
     pub description: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, Default)]
+#[derive(Debug, Clone, Deserialize, Serialize, Default, ToSchema)]
 pub struct UpdateMrpPlanRequest {
     pub plan_name: Option<String>,
     pub start_date: Option<NaiveDate>,
@@ -308,6 +309,7 @@ pub async fn list_plans(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:mrp:write"])),
+    request_body = CreateMrpPlanRequest,
     path = "/mrp-plans",
     responses((status = 200, description = "OK", body = serde_json::Value)),
     tag = "SCM/mrp"
@@ -535,6 +537,7 @@ pub async fn get_plan(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["scm:mrp:write"])),
+    request_body = UpdateMrpPlanRequest,
     path = "/mrp-plans/{id}",
     params(("id" = String, Path, description = "计划 id")),
     responses((status = 200, description = "OK", body = serde_json::Value)),
