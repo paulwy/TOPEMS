@@ -23,6 +23,7 @@ import {
 } from '@mui/material';
 import i18n from '@/i18n';
 import { Download, FileSpreadsheet, FileText, File, ChevronDown, Settings, X } from 'lucide-react';
+import { PRINT_PALETTE } from '@/theme/printPalette';
 
 // ============ 安全工具函数 ============
 
@@ -299,13 +300,16 @@ const DataExport: React.FC<DataExportProps> = ({
               /* 打印窗口与应用样式表完全分离：这里必须是具体值（不随主题切换）。
                  第 32 轮之前这几行写的是 designTokens.spacing.lg / grey.100 /
                  var(--divider) 这类同一套写法，落进打印页后是无效 CSS（既不是插值，
-                 也没有样式表定义变量），导出预览因此是无样式裸表。 */
+                 也没有样式表定义变量），导出预览因此是无样式裸表。
+                 颜色统一从 theme/printPalette.ts 取（第 50 轮）：那里是「亮色档的
+                 一份快照」，由 __tests__/printPaletteGuard.test.ts 逐项对着
+                 semantic-surfaces.css 校验，令牌改值不同步就会红。 */
               body { font-family: Arial, sans-serif; padding: 24px; }
               table { width: 100%; border-collapse: collapse; }
-              th, td { border: 1px solid #e4e4e7; padding: 8px; text-align: left; }
-              th { background-color: #f4f4f5; }
+              th, td { border: 1px solid ${PRINT_PALETTE.border}; padding: 8px; text-align: left; }
+              th { background-color: ${PRINT_PALETTE.headerBg}; }
               h1 { font-size: 18px; margin-bottom: 20px; }
-              .export-time { color: #71717a; font-size: 12px; margin-bottom: 10px; }
+              .export-time { color: ${PRINT_PALETTE.mutedText}; font-size: 12px; margin-bottom: 10px; }
             </style>
           </head>
           <body>

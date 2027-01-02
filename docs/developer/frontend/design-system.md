@@ -986,6 +986,31 @@ eslint 0 error / 92 warning（与基线同数）；tsc rc=0；vitest 4 分片全
 `--z-tooltip`(1200) < `--z-modal`(1500)，即**toast 与 tooltip 都落在弹窗之下**；按 MUI 阶梯它们本该在
 弹窗之上。对齐会改动实际层序，需逐屏过真实页面。
 
+### 打印/导出：色值只来自 `PRINT_PALETTE`（2027-01-02 定）
+
+`DataExport` 的 PDF 导出走 `window.open('')` + `document.write()`：那个窗口**没有应用的样式表**，
+所以 `var(--border-default)` 之类写进去是无效 CSS（第 32 轮之前写的是 `grey[100]` / `var(--divider)`，
+导出预览一直是无样式裸表，且不报错）。判据上它必须是具体值 —— 但具体值一旦散落在组件里，
+就变成「与令牌同值、不同源」：改令牌不会带着打印页一起变，也没有任何地方会红。
+
+因此打印用色单独一份：`theme/printPalette.ts` 的 `PRINT_PALETTE`。
+
+| 键 | 值 | 对应令牌（亮色档） |
+| --- | --- | --- |
+| `border` | `#e4e4e7` | `--border-default` |
+| `headerBg` | `#f4f4f5` | `--surface-2` |
+| `mutedText` | `#71717a` | `--text-tertiary` |
+
+规矩三条：
+
+1. 打印/导出类模板需要颜色时，从 `PRINT_PALETTE` 取，**不在业务组件里写 hex**。
+2. 令牌改值要同步这里；`__tests__/printPaletteGuard.test.ts` 会读 `semantic-surfaces.css` 的
+   `[data-theme='light']` 与 `@media (prefers-color-scheme: light)` 两个亮色块逐项比对，不同步就红。
+3. 打印一律取**亮色**档：纸是白的，暗色主题下打印深色底既费墨也看不清，这一点不随主题切换。
+
+同一份测试还扫 `components/**`（排除测试、stories、`charts/chartPalette.ts`）里的 hex 字面量，
+命中即红 —— 这是「别再写回去」的那道闸。
+
 ### 无单位属性不带 px（迁移产物的单位错）
 
 `.module.css` 里有一批 `/* … inline-style migration (auto) */` 的产物 —— 迁移脚本把 React 的无单位数值
