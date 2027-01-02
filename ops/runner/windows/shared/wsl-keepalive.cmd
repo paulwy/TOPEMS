@@ -7,7 +7,11 @@ rem   2) %RUNNER_WSL_DISTRO% (legacy task-action override, fallback only)
 rem   3) Ubuntu
 setlocal
 set "FROM_FILE="
-if exist "%ProgramData%\topems\host-ip.tsv" for /f "usebackq tokens=1,3" %%a in ("%ProgramData%\topems\host-ip.tsv") do if /i "%%a"=="%COMPUTERNAME%" set "FROM_FILE=%%b"
+rem Data rows are pre-filtered with findstr. host-ip.tsv is UTF-8 with Chinese comments and
+rem LF-only endings; cmd "for /f" under a CJK code page (936) consumes the LF that follows a
+rem comment byte pair, gluing the first data row (WS04) onto the comment block so it silently
+rem never matches. findstr walks raw bytes and is immune, so filter to "^WS[0-9]" first.
+if exist "%ProgramData%\topems\host-ip.tsv" for /f "usebackq tokens=1,3" %%a in (`findstr /b /r "^WS[0-9]" "%ProgramData%\topems\host-ip.tsv"`) do if /i "%%a"=="%COMPUTERNAME%" set "FROM_FILE=%%b"
 if not "%FROM_FILE%"=="" set "RUNNER_WSL_DISTRO=%FROM_FILE%"
 if "%RUNNER_WSL_DISTRO%"=="" set "RUNNER_WSL_DISTRO=Ubuntu"
 if "%RUNNER_WSL_USER%"=="" set "RUNNER_WSL_USER=tykj"
