@@ -12,10 +12,11 @@ export interface IntegrityItem {
   id: string;
   poNo: string;
   status: string;
-  totalAmount: number;
+  /** 金额出网形态是字符串（契约 §3.3：金额不用 float） */
+  totalAmount: string;
   lineCount: number;
-  lineSum: number;
-  delta: number;
+  lineSum: string;
+  delta: string;
   receivedInbounds: number;
   hasRequisition: boolean;
   /** shell = 一行明细都没有；mismatch = 明细合计与表头金额不一致 */
@@ -35,8 +36,8 @@ export interface IntegrityOverview {
 export interface RecalcResult {
   orderId: string;
   poNo: string;
-  beforeTotal: number;
-  afterTotal: number;
+  beforeTotal: string;
+  afterTotal: string;
   lineCount: number;
 }
 
@@ -46,8 +47,8 @@ export interface PlaceholderLineResult {
   lineNo: number;
   itemName: string;
   quantity: number;
-  unitPrice: number;
-  totalAmount: number;
+  unitPrice: string;
+  totalAmount: string;
 }
 
 export interface BatchPlaceholderSkip {
