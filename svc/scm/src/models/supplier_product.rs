@@ -1,4 +1,5 @@
 use chrono::{DateTime, Utc};
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use utoipa::ToSchema;
@@ -19,7 +20,8 @@ pub struct SupplierProduct {
     pub description: Option<String>,
     pub category: Option<String>,
     pub unit: Option<String>,
-    pub unit_price: Option<f64>,
+    /// 金额：契约要求全链 Decimal（numeric 列），出网为字符串
+    pub unit_price: Option<Decimal>,
     pub currency: String,
     pub min_order_qty: Option<i32>,
     pub lead_time_days: Option<i32>,
@@ -55,7 +57,7 @@ pub struct CreateSupplierProductRequest {
     #[serde(default)]
     pub unit: Option<String>,
     #[serde(default)]
-    pub unit_price: Option<f64>,
+    pub unit_price: Option<Decimal>,
     #[serde(default)]
     pub currency: Option<String>,
     #[serde(default)]
@@ -87,7 +89,7 @@ pub struct UpdateSupplierProductRequest {
     #[serde(default)]
     pub unit: Option<String>,
     #[serde(default)]
-    pub unit_price: Option<f64>,
+    pub unit_price: Option<Decimal>,
     #[serde(default)]
     pub currency: Option<String>,
     #[serde(default)]
