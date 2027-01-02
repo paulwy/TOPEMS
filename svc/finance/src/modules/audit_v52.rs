@@ -27,7 +27,7 @@ use axum::{
 use chrono::{DateTime, Duration, Timelike, Utc};
 use prometheus::{register_int_counter, IntCounter};
 use rust_decimal::prelude::ToPrimitive;
-use rust_decimal::Decimal;
+use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -1345,6 +1345,10 @@ impl AutoAuditEngine {
 
 pub struct AnomalyDetector;
 
+/// 统计量（metric_value / confidence）出参保留的小数位数。
+/// f64 统计值直接转 Decimal 会带二进制尾差，出参又是 JSON 字符串，必须先按固定位数收敛。
+const STAT_METRIC_SCALE: u32 = 6;
+
 impl AnomalyDetector {
     pub async fn detect(
         db: &Db,
@@ -1776,9 +1780,18 @@ impl AnomalyDetector {
         severity: &str,
         description: &str,
     ) -> AnomalyAlert {
-        // 检测内部用 f64 做统计，落库/出参前转 Decimal（保留原值，不经十进制二次四舍五入）。
-        let metric_value = Decimal::from_f64_retain(metric_value).unwrap_or(Decimal::ZERO);
-        let confidence = Decimal::from_f64_retain(confidence).unwrap_or(Decimal::ZERO);
+        // 检测内部用 f64 做统计，落库/出参前转 Decimal。f64→Decimal 会原样带进二进制尾差
+        // （0.95 会变成 0.9499999999999999555910790146），而这两个字段的出参是 JSON 字符串，
+        // 必须按固定 6 位小数收敛后再序列化，否则前端拿到的是无意义的长尾数字串。
+        // 取整一律 MidpointAwayFromZero，禁止 round_dp 默认的银行家舍入。
+        let metric_value = Decimal::from_f64_retain(metric_value)
+            .unwrap_or(Decimal::ZERO)
+            .round_dp_with_strategy(STAT_METRIC_SCALE, RoundingStrategy::MidpointAwayFromZero)
+            .normalize();
+        let confidence = Decimal::from_f64_retain(confidence)
+            .unwrap_or(Decimal::ZERO)
+            .round_dp_with_strategy(STAT_METRIC_SCALE, RoundingStrategy::MidpointAwayFromZero)
+            .normalize();
         AnomalyAlert {
             id: Uuid::new_v4(),
             tenant_id,
