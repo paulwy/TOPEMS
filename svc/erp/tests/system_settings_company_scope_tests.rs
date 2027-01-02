@@ -318,6 +318,93 @@ async fn resolution_order_is_company_then_master_then_platform(pool: PgPool) {
     tx.rollback().await.unwrap();
 }
 
+/// 缺少公司上下文时读取不阻断：只回落母版行与平台默认行，任何公司行都不可见。
+///
+/// 对应 `svc/erp/src/modules/settings.rs` 的 `list_company_settings` / `get_company_setting`：
+/// 这两个 GET 在 `app.company_id` 为空时不再 400，而是按“母版行 > 平台默认行”给出只读视图；
+/// 写路径（batch/单键 PUT、DELETE）仍要求公司上下文。
+#[sqlx::test(migrations = false)]
+async fn read_without_company_context_falls_back_to_master_and_platform(pool: PgPool) {
+    setup_tables(&pool).await;
+    let tenant = Uuid::new_v4();
+    let company = insert_company(&pool, tenant, "本公司").await;
+    seed_setting(&pool, None, "no.company.key", "platform-value").await;
+    seed_setting(&pool, Some(tenant), "no.company.key", "master-value").await;
+
+    run_sql(&pool, MIGRATION_SQL).await.unwrap();
+
+    // 有公司上下文的本司覆盖行，稍后以“无公司”身份读取时必须看不到。
+    let mut tx = actor_tx(&pool, tenant, company, false, &[]).await;
+    sqlx::query(
+        "INSERT INTO public.system_settings
+             (tenant_id, company_id, key, value, category, override_policy)
+         VALUES ($1, $2, 'no.company.key', 'company-value', 'general', 'company_overridable')",
+    )
+    .bind(tenant)
+    .bind(company)
+    .execute(&mut *tx)
+    .await
+    .expect("本司行应可写入");
+    tx.commit().await.unwrap();
+
+    // GUC 里给零 UUID，erp.current_company_id() 视为 NULL，等价于未设置 x-company-id。
+    let mut tx = actor_tx(&pool, tenant, Uuid::nil(), false, &[]).await;
+    let visible_company_ids: Vec<Option<Uuid>> = sqlx::query_scalar(
+        "SELECT company_id FROM public.system_settings
+          WHERE deleted_at IS NULL
+            AND key = $3
+            AND ((tenant_id = $1 AND $2::uuid IS NOT NULL AND company_id = $2)
+                 OR (tenant_id = $1 AND company_id IS NULL)
+                 OR (tenant_id IS NULL AND company_id IS NULL))
+          ORDER BY CASE
+                       WHEN $2::uuid IS NOT NULL AND company_id = $2 THEN 0
+                       WHEN company_id IS NULL AND tenant_id IS NOT NULL THEN 1
+                       ELSE 2
+                   END",
+    )
+    .bind(tenant)
+    .bind(None::<Uuid>)
+    .bind("no.company.key")
+    .fetch_all(&mut *tx)
+    .await
+    .unwrap();
+    assert_eq!(
+        visible_company_ids.len(),
+        2,
+        "无公司上下文只应看到母版行与平台行，实际: {visible_company_ids:?}"
+    );
+    assert!(
+        visible_company_ids.iter().all(Option::is_none),
+        "公司行在无公司上下文时不得可见，实际: {visible_company_ids:?}"
+    );
+
+    let effective: String = sqlx::query_scalar(
+        "SELECT value FROM public.system_settings
+          WHERE deleted_at IS NULL
+            AND key = $3
+            AND ((tenant_id = $1 AND $2::uuid IS NOT NULL AND company_id = $2)
+                 OR (tenant_id = $1 AND company_id IS NULL)
+                 OR (tenant_id IS NULL AND company_id IS NULL))
+          ORDER BY CASE
+                       WHEN $2::uuid IS NOT NULL AND company_id = $2 THEN 0
+                       WHEN company_id IS NULL AND tenant_id IS NOT NULL THEN 1
+                       ELSE 2
+                   END
+          LIMIT 1",
+    )
+    .bind(tenant)
+    .bind(None::<Uuid>)
+    .bind("no.company.key")
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+    assert_eq!(
+        effective, "master-value",
+        "无公司上下文时母版行优先于平台默认行"
+    );
+    tx.rollback().await.unwrap();
+}
+
 /// platform_only 的键不允许公司行：触发器 42501；CHECK 禁止公司行写 platform_only。
 #[sqlx::test(migrations = false)]
 async fn platform_only_key_rejects_company_override(pool: PgPool) {
