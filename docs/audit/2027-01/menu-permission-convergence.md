@@ -185,3 +185,24 @@
 处置：迁移 `20270102193427` 摘掉该行的 `permission` 键（`permissions` 其它键保留），
 并在 `config/menu-permission-map.json` 的 `exempt_no_permission` 登记原因；门禁对登记项放行且计「有意豁免」，
 未登记的空码仍判红，豁免过期（菜单已有码或已不存在）也判红。
+
+## 6. 待确认 59 条已收口（迁移 20270102202153）
+
+按宿主模块读码收敛，并把 `tms:read`、`bi:read` 补齐（两模块都有 `require_module_access`，只缺两段读码）：
+
+| 原自前缀 | 条数 | 目标 | 依据 |
+|---|---:|---|---|
+| admin | 16 | `system:read` | admin 系统面并入 unified-core 的 system 域 |
+| aps | 12 | `mes:read` | APS 路由在 mes 服务 |
+| tms | 12 | `tms:read` | 本批补码 + 按 tms 现有码持有者授权 |
+| asset | 5 | `erp:read` | 资产路由在 erp 服务 |
+| automation | 5 | `system:automation:read` | unified-core 自动化组有 `require_permission_rw` 精确门 |
+| oa | 5 | `mobile:read` | OA 页面走 mobile 客户端 |
+| bi | 3 | `bi:read` | 本批补码 + 按 bi 现有码持有者授权 |
+| plugin-registry | 1 | `admin:plugin:read` | 插件端点挂 `admin:plugin:*` 精确门 |
+
+`config/menu-permission-map.json` 的 `pending` 已清空，`host_map` 的 `bi`/`tms` 去掉 `needs_seed`；
+系统级精确门码（`system:automation|rate-limit|audit-log|business-tool:read|write`、`system:permission:write`）
+并入 `enforced`，使 automation 菜单可直接使用 `system:automation:read`。
+
+收口后门禁口径：`菜单 506 / 精确门 42 码 / 过渡登记 0 / 有意豁免 1 / 页面数组 581（非 read 待办 1）`。
