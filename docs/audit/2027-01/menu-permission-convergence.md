@@ -1,0 +1,175 @@
+# 菜单权限码收敛清单（2027-01）
+
+> 口径：菜单码 = 该页主接口后端实际挂的门码；后端只挂模块门时取 `<module>:read`；细码仅在后端真有精确门时保留（R1–R4）。
+
+> 数据：`core_menus` active 行 506 条（本机 topems，只读）；后端精确门 166 个码、模块级门 23 个模块；提取器 = `fix/menu-permission-extractor` 分支（含包装间接传码 / `require_permission_rw` / 注释与 `#[test]` 剥离）。
+
+> 处置合计：合规（已是模块读码）79 / 保留（后端有精确门）49 / 收敛（需改写）319 / 待确认 59 / 无权限码 0。全量逐条见同目录 `menu-permission-convergence.csv`。
+
+
+## 1. 按模块汇总
+
+| 模块 | 菜单 | 合规 | 保留 | 收敛 | 待确认 |
+|---|---|---|---|---|---|
+| admin | 18 | 0 | 2 | 0 | 16 |
+| ai | 14 | 0 | 5 | 9 | 0 |
+| aps | 12 | 0 | 0 | 0 | 12 |
+| asset | 5 | 0 | 0 | 0 | 5 |
+| automation | 5 | 0 | 0 | 0 | 5 |
+| bi | 13 | 0 | 10 | 0 | 3 |
+| crm | 15 | 4 | 0 | 11 | 0 |
+| doc | 6 | 0 | 3 | 3 | 0 |
+| ehs | 15 | 0 | 0 | 15 | 0 |
+| erp | 23 | 0 | 0 | 23 | 0 |
+| file | 1 | 1 | 0 | 0 | 0 |
+| finance | 39 | 3 | 25 | 11 | 0 |
+| gis | 10 | 1 | 0 | 9 | 0 |
+| hrm | 22 | 7 | 0 | 15 | 0 |
+| iam | 6 | 0 | 1 | 5 | 0 |
+| im | 4 | 2 | 0 | 2 | 0 |
+| integration | 9 | 0 | 0 | 9 | 0 |
+| lims | 16 | 2 | 0 | 14 | 0 |
+| master-data | 12 | 0 | 0 | 12 | 0 |
+| mes | 39 | 15 | 0 | 24 | 0 |
+| mobile | 13 | 0 | 0 | 13 | 0 |
+| monitor | 9 | 0 | 0 | 9 | 0 |
+| notification | 7 | 0 | 0 | 7 | 0 |
+| oa | 5 | 0 | 0 | 0 | 5 |
+| pdm | 21 | 5 | 0 | 16 | 0 |
+| plugin-registry | 2 | 0 | 1 | 0 | 1 |
+| pm | 12 | 6 | 0 | 6 | 0 |
+| qms | 21 | 8 | 0 | 13 | 0 |
+| rd | 22 | 0 | 0 | 22 | 0 |
+| report | 9 | 1 | 0 | 8 | 0 |
+| scm | 28 | 9 | 0 | 19 | 0 |
+| srm | 14 | 1 | 0 | 13 | 0 |
+| system | 5 | 3 | 2 | 0 | 0 |
+| ticket | 5 | 0 | 0 | 5 | 0 |
+| tms | 12 | 0 | 0 | 0 | 12 |
+| wms | 26 | 11 | 0 | 15 | 0 |
+| workflow | 11 | 0 | 0 | 11 | 0 |
+
+## 2. 待确认（自前缀在后端无门，需逐页定宿主/新增码）
+
+| 模块 | 菜单 | 当前码 | 建议目标 | 依据 |
+|---|---|---|---|---|
+| admin | `admin-account` | `admin:account:read` | `system:read` | admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read |
+| admin | `admin-audit-log` | `admin:audit:read` | `system:read` | admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read |
+| admin | `admin-config-debug` | `admin:debug:read` | `system:read` | admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read |
+| admin | `admin-dashboard` | `admin:dashboard:read` | `system:read` | admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read |
+| admin | `admin-database` | `admin:database:read` | `system:read` | admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read |
+| admin | `admin-dictionary` | `admin:dictionary:read` | `system:read` | admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read |
+| admin | `admin-migration` | `admin:migration:read` | `system:read` | admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read |
+| admin | `admin-monitor` | `admin:monitor:read` | `system:read` | admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read |
+| admin | `admin-monitoring-alert` | `admin:monitor:read` | `system:read` | admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read |
+| admin | `admin-performance` | `admin:monitor:read` | `system:read` | admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read |
+| admin | `admin-permission-audit` | `admin:audit:read` | `system:read` | admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read |
+| admin | `admin-rate-limit` | `admin:system:write` | `system:read` | admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read |
+| admin | `admin-system` | `admin:system:read` | `system:read` | admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read |
+| admin | `admin-system-settings` | `admin:system:write` | `system:read` | admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read |
+| admin | `admin-tenant` | `admin:tenant:read` | `system:read` | admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read |
+| admin | `admin-tenant-billing` | `admin:tenant:read` | `system:read` | admin 系统面由 system 模块门兜底；IAM 子页另有 admin:iam:read |
+| aps | `aps-analytics-capacity-utilization` | `aps:capacity:read` | `mes:read` | aps 路由并入 mes 服务，门是 mes 模块门 |
+| aps | `aps-analytics-forecast-accuracy` | `aps:forecast:read` | `mes:read` | aps 路由并入 mes 服务，门是 mes 模块门 |
+| aps | `aps-analytics-material-shortage` | `aps:material_plan:read` | `mes:read` | aps 路由并入 mes 服务，门是 mes 模块门 |
+| aps | `aps-analytics-oee-dashboard` | `aps:dashboard:read` | `mes:read` | aps 路由并入 mes 服务，门是 mes 模块门 |
+| aps | `aps-analytics-plan-adherence` | `aps:dashboard:read` | `mes:read` | aps 路由并入 mes 服务，门是 mes 模块门 |
+| aps | `aps-analytics-schedule-gantt` | `aps:schedule:read` | `mes:read` | aps 路由并入 mes 服务，门是 mes 模块门 |
+| aps | `aps-capacities` | `aps:capacity:read` | `mes:read` | aps 路由并入 mes 服务，门是 mes 模块门 |
+| aps | `aps-dashboard` | `aps:dashboard:read` | `mes:read` | aps 路由并入 mes 服务，门是 mes 模块门 |
+| aps | `aps-forecasts` | `aps:forecast:read` | `mes:read` | aps 路由并入 mes 服务，门是 mes 模块门 |
+| aps | `aps-material-plans` | `aps:material_plan:read` | `mes:read` | aps 路由并入 mes 服务，门是 mes 模块门 |
+| aps | `aps-production-plans` | `aps:production_plan:read` | `mes:read` | aps 路由并入 mes 服务，门是 mes 模块门 |
+| aps | `aps-schedules` | `aps:schedule:read` | `mes:read` | aps 路由并入 mes 服务，门是 mes 模块门 |
+| asset | `asset-categories` | `asset:category:read` | `erp:read` | asset 路由在 erp 服务，门是 erp 模块门 |
+| asset | `asset-dashboard` | `asset:dashboard:read` | `erp:read` | asset 路由在 erp 服务，门是 erp 模块门 |
+| asset | `asset-depreciation` | `asset:depreciation:read` | `erp:read` | asset 路由在 erp 服务，门是 erp 模块门 |
+| asset | `asset-list` | `asset:list:read` | `erp:read` | asset 路由在 erp 服务，门是 erp 模块门 |
+| asset | `asset-transfers` | `asset:transfer:read` | `erp:read` | asset 路由在 erp 服务，门是 erp 模块门 |
+| automation | `automation-dashboard` | `automation:dashboard:read` | `system:automation:read` | unified-core 自动化组挂 require_permission_rw 精确门 |
+| automation | `automation-designer` | `automation:rule:write` | `system:automation:read` | unified-core 自动化组挂 require_permission_rw 精确门 |
+| automation | `automation-rules` | `automation:rule:read` | `system:automation:read` | unified-core 自动化组挂 require_permission_rw 精确门 |
+| automation | `automation-runs` | `automation:run:read` | `system:automation:read` | unified-core 自动化组挂 require_permission_rw 精确门 |
+| automation | `automation-variables` | `automation:variable:read` | `system:automation:read` | unified-core 自动化组挂 require_permission_rw 精确门 |
+| bi | `bi-gis` | `bi:gis:read` | `bi:read` | bi 有模块门但库里缺 <m>:read，需新增 |
+| bi | `bi-index` | `bi:index:read` | `bi:read` | bi 有模块门但库里缺 <m>:read，需新增 |
+| bi | `bi-permission` | `bi:dashboard:admin` | `bi:read` | bi 有模块门但库里缺 <m>:read，需新增 |
+| oa | `oa-announcements` | `oa:announcement:read` | `mobile:read` | oa 页面走 mobile/erp 客户端，待逐页确认宿主 |
+| oa | `oa-dashboard` | `oa:dashboard:read` | `mobile:read` | oa 页面走 mobile/erp 客户端，待逐页确认宿主 |
+| oa | `oa-documents` | `oa:document:read` | `mobile:read` | oa 页面走 mobile/erp 客户端，待逐页确认宿主 |
+| oa | `oa-meetings` | `oa:meeting:read` | `mobile:read` | oa 页面走 mobile/erp 客户端，待逐页确认宿主 |
+| oa | `oa-vehicles` | `oa:vehicle:read` | `mobile:read` | oa 页面走 mobile/erp 客户端，待逐页确认宿主 |
+| plugin-registry | `plugin-registry-marketplace` | `plugin-registry:marketplace:read` | `admin:plugin:read` | 插件端点挂 admin:plugin:* 精确门 |
+| tms | `tms-carrier-performance` | `tms:analytics:read` | `tms:read` | tms 有模块门但库里缺 <m>:read，需新增 |
+| tms | `tms-carriers` | `tms:carrier:read` | `tms:read` | tms 有模块门但库里缺 <m>:read，需新增 |
+| tms | `tms-dashboard` | `tms:dashboard:read` | `tms:read` | tms 有模块门但库里缺 <m>:read，需新增 |
+| tms | `tms-driver-performance` | `tms:analytics:read` | `tms:read` | tms 有模块门但库里缺 <m>:read，需新增 |
+| tms | `tms-drivers` | `tms:driver:read` | `tms:read` | tms 有模块门但库里缺 <m>:read，需新增 |
+| tms | `tms-freight-cost` | `tms:analytics:read` | `tms:read` | tms 有模块门但库里缺 <m>:read，需新增 |
+| tms | `tms-route-efficiency` | `tms:analytics:read` | `tms:read` | tms 有模块门但库里缺 <m>:read，需新增 |
+| tms | `tms-routes` | `tms:route:read` | `tms:read` | tms 有模块门但库里缺 <m>:read，需新增 |
+| tms | `tms-shipment-trend` | `tms:analytics:read` | `tms:read` | tms 有模块门但库里缺 <m>:read，需新增 |
+| tms | `tms-shipments` | `tms:shipment:read` | `tms:read` | tms 有模块门但库里缺 <m>:read，需新增 |
+| tms | `tms-vehicle-utilization` | `tms:analytics:read` | `tms:read` | tms 有模块门但库里缺 <m>:read，需新增 |
+| tms | `tms-vehicles` | `tms:vehicle:read` | `tms:read` | tms 有模块门但库里缺 <m>:read，需新增 |
+
+## 3. 保留的细码（后端确有精确门，不动）
+
+| 模块 | 菜单 | 权限码 |
+|---|---|---|
+| admin | `admin-plugin` | `admin:plugin:read` |
+| admin | `plugin-registry-upload` | `admin:plugin:write` |
+| ai | `ai-assistant` | `ai:dashboard:read` |
+| ai | `ai-businessCopilot` | `ai:dashboard:read` |
+| ai | `ai-dashboard` | `ai:dashboard:read` |
+| ai | `ai-settings` | `ai:dashboard:admin` |
+| bi | `bi-analytics` | `bi:analytics:read` |
+| bi | `bi-comparison` | `bi:comparison:read` |
+| bi | `bi-dashboard` | `bi:dashboard:read` |
+| bi | `bi-data-analysis` | `bi:analytics:read` |
+| bi | `bi-data-source` | `bi:data_source:read` |
+| bi | `bi-dataset` | `bi:dataset:read` |
+| bi | `bi-drilldown` | `bi:drilldown:read` |
+| bi | `bi-report` | `bi:report:read` |
+| bi | `bi-report-builder` | `bi:report:write` |
+| bi | `bi-visualization` | `bi:visualization:read` |
+| doc | `doc-dashboard` | `doc:dashboard:read` |
+| doc | `doc-knowledge-base` | `doc:dashboard:read` |
+| doc | `doc-list` | `doc:dashboard:read` |
+| finance | `erp-financial-analysis` | `finance:report:read` |
+| finance | `finance-account-balance-report` | `finance:report:read` |
+| finance | `finance-approval-config` | `finance:approval_config:read` |
+| finance | `finance-audit-v52` | `finance:audit:read` |
+| finance | `finance-balance-sheet-report` | `finance:report:read` |
+| finance | `finance-budget` | `finance:budget:read` |
+| finance | `finance-cash-pools` | `finance:treasury:read` |
+| finance | `finance-expense` | `finance:expense:read` |
+| finance | `finance-expense-approval` | `finance:expense_approval:read` |
+| finance | `finance-expense-limits` | `finance:expense_approval:read` |
+| finance | `finance-forecast-v53` | `finance:report:read` |
+| finance | `finance-income-statement-report` | `finance:report:read` |
+| finance | `finance-liquidity` | `finance:treasury:read` |
+| finance | `finance-loans` | `finance:loan:read` |
+| finance | `finance-opening-balance` | `finance:opening_balance:read` |
+| finance | `finance-payments` | `finance:payment:read` |
+| finance | `finance-prepayments` | `finance:receivable:read` |
+| finance | `finance-receivable-payable` | `finance:receivable:read` |
+| finance | `finance-refunds` | `finance:receivable:read` |
+| finance | `finance-report-subscriptions` | `finance:report:read` |
+| finance | `finance-reports` | `finance:report:read` |
+| finance | `finance-reports-v57` | `finance:report:read` |
+| finance | `finance-risk-control` | `finance:risk:read` |
+| finance | `finance-settlement-v55` | `finance:settlement:read` |
+| finance | `finance-vouchers` | `finance:voucher:read` |
+| iam | `iam-resource-acl` | `iam:resource_acl:read` |
+| plugin-registry | `plugin-registry-dashboard` | `plugin-registry:dashboard:read` |
+| system | `admin-business-tools` | `system:permission:read` |
+
+## 4. 已知限制
+
+- `require_scope_write(module, WRITE_SCOPES)` 的写码是「路径前缀 → 资源域」表 + 模块名拼出来的，源码里没有完整字面量，因此**写码可能有假阴性**（被误判成需收敛）。读码不受影响（读走 `require_module_access` 模块门）。
+
+- OpenAPI 注解只算文档声明，不进门；`tms` / `aps` 等只有注解的模块因此落在「待确认」。
+
+- 「收敛」会把菜单可见性放宽到「持模块读码即可见」，与后端读接口口径一致；若某页面需要更严格可见性，只能靠后端补精确门后回到「保留」。
+
