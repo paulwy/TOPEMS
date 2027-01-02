@@ -1443,9 +1443,9 @@ impl AnomalyDetector {
         // 只取原始金额：原先还 SELECT 了 AVG()/STDDEV() OVER ()，但 Rust 侧把这两列
         // 直接丢弃后自己重算，且 SQL 是样本标准差（/n-1）、Rust 是总体标准差（/n），
         // 同一份数据两套口径。现在统计量只在 Rust 侧算一次。
-        let rows: Vec<(Uuid, String, f64)> = sqlx::query_as(only_own_schema_query!(
+        let rows: Vec<(Uuid, String, Decimal)> = sqlx::query_as(only_own_schema_query!(
             "finance",
-            r#"SELECT id, voucher_no, COALESCE(total_amount, total_debit)::float8 AS amount
+            r#"SELECT id, voucher_no, COALESCE(total_amount, total_debit) AS amount
                FROM finance.core_finance_vouchers
                WHERE tenant_id = $1 AND deleted_at IS NULL
                AND status NOT IN ('draft', 'cancelled')
@@ -1460,7 +1460,11 @@ impl AnomalyDetector {
         scope.commit().await?;
 
         let mut alerts = Vec::new();
-        let amounts: Vec<f64> = rows.iter().map(|(_, _, amt)| *amt).collect();
+        // 金额在 SQL 与解码层保持 numeric/Decimal（契约 §3），只在统计窗口内转 f64。
+        let amounts: Vec<f64> = rows
+            .iter()
+            .map(|(_, _, v)| v.to_f64().unwrap_or(0.0))
+            .collect();
 
         // 样本标准差至少需要 3 个样本才有区分度（2 个样本的 /n-1 会把两条都判成极端）
         if amounts.len() < 3 {
@@ -1476,7 +1480,8 @@ impl AnomalyDetector {
             return Ok(alerts);
         }
 
-        for (voucher_id, voucher_no, amt) in &rows {
+        for (idx, (voucher_id, voucher_no, _)) in rows.iter().enumerate() {
+            let amt = amounts[idx];
             let z = (amt - mean).abs() / std_dev;
             if z > 3.0 {
                 let severity = if z > 5.0 { "critical" } else { "high" };
@@ -1485,7 +1490,7 @@ impl AnomalyDetector {
                     "z_score",
                     "voucher",
                     &voucher_id.to_string(),
-                    *amt,
+                    amt,
                     &format!(
                         "{:.2} ± {:.2}（均值±3σ，样本 n={}）",
                         mean,
@@ -1513,9 +1518,9 @@ impl AnomalyDetector {
         let mut scope = db.scope_with(txn).await?;
         // 金额口径 COALESCE(total_amount, total_debit)：total_amount 可空。
         // 原写法 `ABS(total_amount) ... WHERE total_amount > 0` 里 ABS 恒等于原值，是噪声。
-        let rows: Vec<(Uuid, String, f64)> = sqlx::query_as(only_own_schema_query!(
+        let rows: Vec<(Uuid, String, Decimal)> = sqlx::query_as(only_own_schema_query!(
             "finance",
-            r#"SELECT id, voucher_no, COALESCE(total_amount, total_debit)::float8 AS amount
+            r#"SELECT id, voucher_no, COALESCE(total_amount, total_debit) AS amount
                FROM finance.core_finance_vouchers
                WHERE tenant_id = $1 AND deleted_at IS NULL
                AND status NOT IN ('draft', 'cancelled')
@@ -1530,8 +1535,8 @@ impl AnomalyDetector {
 
         let mut digit_counts = [0i64; 10];
 
-        for (_, _, amt) in &rows {
-            let first_digit = Self::get_first_digit(*amt);
+        for (_, _, v) in &rows {
+            let first_digit = Self::get_first_digit(v.to_f64().unwrap_or(0.0));
             if first_digit > 0 && first_digit < 10 {
                 digit_counts[first_digit] += 1;
             }
