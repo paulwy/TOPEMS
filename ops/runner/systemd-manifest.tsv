@@ -132,7 +132,7 @@ topems-gov.service.d/sccache.conf	WS10	1a2a1ce6539a329b54be5883f5d2715e2c5034a88
 /usr/local/bin/systemd-drift.sh	all	087af69188e8c328126f984d31c0f7f9bedeee494aa2edfde136773f8faa0c8b	ops/runner/systemd-drift.sh	0755
 /usr/local/bin/systemd-apply.sh	all	610880e98fc8dcf2e31a31c97a0489feccadab32211d41400aed4189c6c70f17	ops/runner/systemd-apply.sh	0755
 /usr/local/bin/manifest-distribute.sh	all	9fa5f242d3425bcfc6a7bc76de98aba0da7b5bb711a504830dac61458405f6a4	ops/runner/manifest-distribute.sh	0755
-/mnt/c/ProgramData/topems/bin/wsl-keepalive.cmd	all	f8a82a87f8ba4772abeb605fdfb07bda19c5098d2a50a91f24bbbaba686e7509	ops/runner/windows/shared/wsl-keepalive.cmd	-
+/mnt/c/ProgramData/topems/bin/wsl-keepalive.cmd	all	05eba4533053efcfab886808c8dda26b12632f79acd129128dd6022f86ea91af	ops/runner/windows/shared/wsl-keepalive.cmd	-
 /mnt/c/ProgramData/topems/bin/wsl-keepalive-run.cmd	WS01,WS06,WS08,WS10	9ad4ffdf36c6ef413e8856ae7f416727d575fdcb631c759451a029ee7055d431	ops/runner/windows/shared/wsl-keepalive-run.cmd	-
 /mnt/c/ProgramData/topems/host-ip.tsv	all	4acc9a88bbdf60de474c8657d5cf9d87fb1f7423f60d38a3da687cff16a33549	ops/runner/host-ip.tsv	-
 /mnt/c/ProgramData/topems/bin/wsl-idle-reload.ps1	WS03,WS04,WS07,WS08,WS10	1603591f84a1fdca903816dc7c9d2ccb127f6b5f27afe12f6b61fc5418578e10	ops/runner/windows/shared/wsl-idle-reload.ps1	-
