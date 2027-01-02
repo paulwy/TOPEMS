@@ -919,6 +919,40 @@ jobs:
             python3 scripts/ci/check-sql-insert-param-order.py
           fi
 
+      # [2027-01-02] 门禁运行面普查：约 50 个 `scripts/ci` 门禁此前只挂 lefthook，而仓库的合并主
+      # 路径是网页端 Merge（不执行任何本地钩子）—— 等于在真实合并路径上不存在。本步先把「零依赖、
+      # 秒级、当前本树 PASS」的一批接进 CI；其余登记在 scripts/ci/gate-ci-coverage-baseline.json，
+      # 由 check-gate-ci-coverage.py 保证「未登记即红」，避免又悄悄长回只在本地跑。
+      - name: "Gate — 非阻断开关必须接汇总判定（continue-on-error 不得静默吞红）"
+        id: nonblocking_agg
+        continue-on-error: true
+        run: node scripts/ci/check-nonblocking-aggregation.mjs
+
+      # [2027-01-02] `$VAR（` 形态：bash 变量名只吃 ASCII，全角标点不会被吞，但写法上歧义、
+      # 复制到别的 shell 就可能出错。本判据此前只在 pre-commit 跑，2027-01-02 接入 CI 前用它
+      # 抓到 4 处（3 处是第 55 轮 Gate ST 自证里自己写的），已同 PR 修掉。
+      - name: "Gate — bash 变量紧跟中文标点的写法（$VAR 必须写 ${VAR}）"
+        id: bash_var_cjk
+        continue-on-error: true
+        run: python3 scripts/ci/check-bash-var-cjk-punct.py
+
+      - name: "Gate — workflow 不得用主版本别名（actions@v4 之外还写 v4.1.2 之类）"
+        id: node_version_pin
+        continue-on-error: true
+        run: python3 scripts/ci/check-node-version-pin.py
+
+      - name: "Gate — 构建身份变量（Dockerfile 注入 ↔ 发布脚本读取）"
+        id: build_identity
+        continue-on-error: true
+        run: node scripts/ci/check-build-identity.mjs
+
+      # 本判据自身也在 CI 跑真实扫描：它读 lefthook.yml 与 .github/workflows/*.yml 求差集，
+      # 未登记的门禁即红。--selftest 在 Gate ST 里另有覆盖。
+      - name: "Gate — 门禁运行面覆盖（lefthook ↔ CI 差集只减不增）"
+        id: gate_ci_coverage
+        continue-on-error: true
+        run: python3 scripts/ci/check-gate-ci-coverage.py --check
+
       - name: 汇总判定（任一子门禁红即本 job 红）
         if: always()
         run: |
@@ -949,6 +983,11 @@ jobs:
           add "concurrency-policy"  "${{ steps.concurrency_policy.outcome }}"
           add "runner-label"        "${{ steps.runner_label.outcome }}"
           add "sql-param-order"     "${{ steps.sql_param_order.outcome }}"
+          add "nonblocking-agg"     "${{ steps.nonblocking_agg.outcome }}"
+          add "bash-var-cjk"        "${{ steps.bash_var_cjk.outcome }}"
+          add "node-version-pin"    "${{ steps.node_version_pin.outcome }}"
+          add "build-identity"      "${{ steps.build_identity.outcome }}"
+          add "gate-ci-coverage"    "${{ steps.gate_ci_coverage.outcome }}"
           # ── R5：changed-only 子门禁「该跑却 skipped」必须判红 ─────────────────
           # 11 个子门禁按 needs.changes.outputs 决定跑不跑；上面的 add() 只把
           # failure/timed_out 判红。于是 changes 一旦判错（例如 rust 改动没识别出来），

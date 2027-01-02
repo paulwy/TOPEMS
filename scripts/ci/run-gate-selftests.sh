@@ -96,19 +96,19 @@ selftest() {
     [ "$fails" -eq 0 ] || { echo "[gate-st-selftest] FAIL A：正常项被判红" >&2; chk=$((chk+1)); }
 
     run "假门禁 B·非零退出" bash "$tmp/bad.sh" > "$tmp/b.log" 2>&1
-    [ "$fails" -eq 1 ] || { echo "[gate-st-selftest] FAIL B：rc=3 未判红（fails=$fails）" >&2; chk=$((chk+1)); }
+    [ "$fails" -eq 1 ] || { echo "[gate-st-selftest] FAIL B：rc=3 未判红（fails=${fails}）" >&2; chk=$((chk+1)); }
     grep -q "自证失败" "$tmp/b.log" || { echo "[gate-st-selftest] FAIL B2：失败文案缺『自证失败』" >&2; chk=$((chk+1)); }
 
     t0=$SECONDS
     run "假门禁 C·挂住" bash "$tmp/hang.sh" > "$tmp/c.log" 2>&1
     dt=$((SECONDS - t0))
-    [ "$fails" -eq 2 ] || { echo "[gate-st-selftest] FAIL C：挂住项未判红（fails=$fails）" >&2; chk=$((chk+1)); }
+    [ "$fails" -eq 2 ] || { echo "[gate-st-selftest] FAIL C：挂住项未判红（fails=${fails}）" >&2; chk=$((chk+1)); }
     grep -q "自证超时" "$tmp/c.log" || { echo "[gate-st-selftest] FAIL C2：超时文案缺『自证超时』（真挂死时无法定位）" >&2; chk=$((chk+1)); }
     [ "$dt" -le 6 ] || { echo "[gate-st-selftest] FAIL C3：超时未生效，耗时 ${dt}s" >&2; chk=$((chk+1)); }
     grep -q "selftest hang" "$tmp/c.log" && { echo "[gate-st-selftest] FAIL C4：挂住项居然跑完了，超时阈值没起作用" >&2; chk=$((chk+1)); }
 
     run "假门禁 D·rc=0 但无自证标记" bash -c 'echo hi' > "$tmp/d.log" 2>&1
-    [ "$fails" -eq 3 ] || { echo "[gate-st-selftest] FAIL D：空转项未判红（fails=$fails）" >&2; chk=$((chk+1)); }
+    [ "$fails" -eq 3 ] || { echo "[gate-st-selftest] FAIL D：空转项未判红（fails=${fails}）" >&2; chk=$((chk+1)); }
     grep -q "无标记" "$tmp/d.log" || { echo "[gate-st-selftest] FAIL D2：无标记文案缺失" >&2; chk=$((chk+1)); }
 
     if [ "$chk" -ne 0 ]; then
@@ -136,6 +136,9 @@ run "CODEOWNERS 路径 owner 集合 + 别名默认值一致性 + 批准人∩own
 run "合并审计审批构成判据（集内/集外 × 零审批/自批/互批/集外批 × 台账对账）" node scripts/ci/merge-audit-criteria.mjs --selftest
 run "合并保护审计（ruleset 八条判据 / legacy 回滚路径 / 空对象不误判）" node scripts/ci/check-merge-protection.mjs --selftest
 run "并发策略（长跑作业不得被 cancel / 分片必须不取消）" python3 scripts/ci/check-concurrency-policy.py --selftest
+run "门禁运行面覆盖（lefthook↔CI 差集登记放行 / 未登记判红）" python3 scripts/ci/check-gate-ci-coverage.py --selftest
+run "shell 变量后紧跟全角标点（判红/花括号放行/注释与转义放行）" python3 scripts/ci/check-bash-var-cjk-punct.py --selftest
+run "workflow node-version 主版本别名（别名判红/精确版本与表达式放行）" python3 scripts/ci/check-node-version-pin.py --selftest
 run "infra 红自动重跑（代码类红/超次数/超窗口/巡检自身一律不重跑）" python3 scripts/ci/rerun-infra-failures.py --selftest
 run "runner 标签契约（拼错/孤儿/单点/同集合）" python3 scripts/ci/check-runner-labels.py --selftest
 run "systemd 基线清单（sha 不符/源缺失/unit 未登记）" python3 scripts/ci/check-systemd-manifest.py --selftest
