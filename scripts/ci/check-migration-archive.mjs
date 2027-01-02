@@ -131,6 +131,54 @@ if (args.includes('--selftest')) {
 const JSON_MODE = args.includes('--json');
 const WITH_DB = args.includes('--db');
 
+// ---- retired 影响面：只读报表（不阻断）----
+// database/migrations/retired/ 的 18 个文件永久退役，但其自建对象可能仍被存活迁移引用。
+// 新环境的判据是 baseline 快照 + 前向迁移，这些对象来自 prod 实况、不会因此断链；
+// 这里只把隐式依赖显式化，供将来重启「零库重放」时当坑表用。任何情况下都不改变退出码。
+function retiredCitationReport() {
+  const retiredDir = join(MIGRATIONS_DIR, 'retired');
+  if (!existsSync(retiredDir)) return { files: 0, anchor: 0, objects: [], citations: [] };
+  const createRe = /create\s+table\s+(?:if\s+not\s+exists\s+)?([a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)/gi;
+  const retiredFiles = readdirSync(retiredDir).filter((f) => f.endsWith('.sql')).sort();
+  const owners = new Map();
+  for (const f of retiredFiles) {
+    const text = readFileSync(join(retiredDir, f), 'utf-8');
+    for (const m of text.matchAll(createRe)) {
+      const object = m[1].toLowerCase();
+      if (!owners.has(object)) owners.set(object, f);
+    }
+  }
+  let anchor = 0;
+  const anchorsPath = join(ROOT, 'database/baseline/anchors.json');
+  if (existsSync(anchorsPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(anchorsPath, 'utf-8'));
+      anchor = Math.max(0, ...(parsed.anchors || []).map((a) => Number(a.anchor_version) || 0));
+    } catch {
+      anchor = 0; // 报表读取失败不影响门禁结论
+    }
+  }
+  const live = readdirSync(MIGRATIONS_DIR)
+    .filter((f) => f.endsWith('.sql'))
+    .map((f) => ({ f, text: readFileSync(join(MIGRATIONS_DIR, f), 'utf-8').toLowerCase() }));
+  const citations = [];
+  for (const [object, retiredFile] of owners) {
+    const hits = live.filter((x) => x.text.includes(object));
+    if (!hits.length) continue;
+    const pending = anchor ? hits.filter((x) => Number(x.f.split('_')[0]) > anchor) : [];
+    citations.push({
+      object,
+      retiredFile,
+      refs: hits.length,
+      pendingRefs: pending.length,
+      pendingFiles: pending.map((x) => x.f).sort(),
+    });
+  }
+  citations.sort((a, b) => b.pendingRefs - a.pendingRefs || b.refs - a.refs || a.object.localeCompare(b.object));
+  return { files: retiredFiles.length, anchor, objects: [...owners.keys()].sort(), citations };
+}
+const retiredReport = retiredCitationReport();
+
 const errors = [];
 const fail = (msg) => errors.push(msg);
 
@@ -242,13 +290,26 @@ if (!existsSync(ARCHIVE)) {
     }
 
     if (JSON_MODE) {
-        console.log(JSON.stringify({ archive: ARCHIVE, rows: rows.length, errors }, null, 2));
+        console.log(JSON.stringify({ archive: ARCHIVE, rows: rows.length, errors, retired: retiredReport }, null, 2));
     } else if (errors.length === 0) {
         const archived = rows.filter((r) => r.status === 'archived').length;
         console.log(
             `✔ migration-archive ok：归档 ${rows.length} 行（archived ${archived} / replayable ${rows.length - archived}），` +
                 `判读 ${triageRows.length} 行，冻结线 ${FROZEN_CUTOFF}${WITH_DB ? '，已做账本互斥校验' : ''}`,
         );
+    }
+}
+
+if (!JSON_MODE) {
+    console.log(
+        `\u2139 retired \u5f71\u54cd\u9762\uff08\u53ea\u8bfb\u62a5\u8868\uff0c\u4e0d\u963b\u65ad\uff09\uff1a\u9000\u5f79 ${retiredReport.files} \u4e2a\u6587\u4ef6\u81ea\u5efa ${retiredReport.objects.length} \u5f20\u8868\uff0c` +
+            `\u5176\u4e2d ${retiredReport.citations.length} \u5f20\u4ecd\u88ab\u5b58\u6d3b\u8fc1\u79fb\u5f15\u7528`,
+    );
+    for (const c of retiredReport.citations) {
+        const tail = c.pendingRefs
+            ? `\uff1b\u951a\u70b9 ${retiredReport.anchor} \u4e4b\u540e ${c.pendingRefs} \u5904\uff1a${c.pendingFiles.join(', ')}`
+            : '\uff1b\u65e0\u951a\u70b9\u4e4b\u540e\u7684\u5f15\u7528';
+        console.log(`  - ${c.object} \u2190 ${c.retiredFile}\uff08\u5b58\u6d3b\u5f15\u7528 ${c.refs} \u5904${tail}\uff09`);
     }
 }
 
