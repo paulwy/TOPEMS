@@ -31,6 +31,13 @@ www.topmap.net 由 xingzhai 生产机直接对外，开发需要及时看到最�
 
 构建固定 `CARGO_TARGET_DIR=~/cargo-target/topems`，与其它工作树共用 release 缓存，避免每轮全量重编。
 
+发布新鲜度相关（每日兜底窗口用，见 §13）：
+
+| 参数 | 默认 | 含义 |
+|---|---|---|
+| `TOPEMS_RELEASE_MAX_AGE_HOURS` | 24 | 距最后一次成功发布超过多少小时判 RED |
+| `TOPEMS_RELEASE_SKIP_STREAK` | 6 | 同一 skip reason 连续出现多少次升级为 RED |
+
 ## 3. 闸门（脚本内逐条实现）
 
 1. **暂停开关**：`~/topems-release/PAUSE` 存在即停。
@@ -47,7 +54,10 @@ www.topmap.net 由 xingzhai 生产机直接对外，开发需要及时看到最�
 - 生产账本（`_sqlx_migrations` max）与构建树里的迁移文件比对，得到 pending 清单。
 - **每一条 pending 先过破坏性 SQL 守卫**：`node scripts/ci/check-destructive-sql.mjs --check-file <f>`。
   - 全部通过（加表、加列、加索引、种子数据等）→ 自动应用：sha256 比对/上传文件 → 迁移前结构快照 → `migrate.sh apply --only <v>` → `deploy-record --kind migration`。
-  - 任一条命中（DELETE/UPDATE/TRUNCATE/删列/改类型/DROP）→ **整轮停止**，状态记为 `destructive_migration`，等人走窗口。自动发布不越过迁移窗口。
+  - 任一条命中（DELETE/UPDATE/TRUNCATE/删列/改类型/DROP）→ 先查 `ops/release-window.json` 的**已批准窗口**：
+    - 该版本有未过期窗口 → 自动以 `--apply-deferred <v> --ticket <票据> --allow-destructive=<v>` 开窗应用，然后继续发布；
+    - 无窗口或已过期 → **整轮停止**，状态记为 `destructive_migration`，等人走窗口。自动发布不越过迁移窗口。
+- 闸门结果按「main sha + 生产账本水位」记忆（`~/topems-release/gate-passed.sha` 存 `<sha> <max_version>`）：同一份树且账本未变时跳过重扫（一次重扫约 3~5 分钟，全部花在逐版本 SSH 上）。只看 sha 不够——生产库从备份恢复或有人回退 `_sqlx_migrations` 时，同一份树的待应用集合会变大，只比 sha 就会跳过闸门、把新二进制装在旧 schema 上；多一次 `max(version)` 探针把这个假设变成事实。
 - 迁移应用失败立即停止，不安装二进制；此时库可能半途，需人工按 `migrate.sh plan` 接着走。
 
 ## 5. 失败与回滚
@@ -167,3 +177,69 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.release-fastl
 按脚本参数手动复现时，`./topems-server` 启动 25s 后以 **退出码 137（SIGKILL）** 结束、stderr 为空；同一二进制改名成 `smokerun` 后 40s 内 `/api/server/health=200`，进程存活。结论：有另一路脚本按进程名 `topems-server` 清理残留（`pkill`/`stop-all` 一类），把冒烟进程一起杀了，脚本误判为「启动崩溃」并拉黑（`500c36ccf`、`1cd46d340` 两条都是假阳性，已移出黑名单）。
 
 对策：冒烟二进制拷成 `topems-smoke-<sha8>` 再启动，名字不含 `topems-server`，外部按名清理不会再误伤；冒烟库也按 sha 隔离。
+
+## 13. 「一天至少发一次」的三件套（2027-01-02）
+
+问题不是「发得慢」，而是「停在哪没人知道」：破坏性迁移等人工窗口、同类跳过反复出现、机器恢复后当天零发布，都只体现在 `fastlane.log` 里等人翻。三件套分别解决「开窗记忆」「陈量化告警」「每日兜底」。
+
+### 13.1 破坏性迁移开窗记忆：`ops/release-window.json`
+
+人工开过一次窗口后，同一版本在后续每轮闸门里还会再阻塞一次。把已批准的开窗写进仓库文件，闸门按版本查：
+
+```json
+{ "version": 1, "windows": [
+  { "version": "20261230092258", "ticket": "IAM-TENANT-MENU-20261230",
+    "expires": "2027-03-31", "approved_by": "air",
+    "approved_at": "2027-01-02T09:30:00+08:00",
+    "reason": "core_menus.permissions 回填 1 行" } ] }
+```
+
+- 只读查询：`node scripts/release/release-window.mjs --check --version <14位> [--print-ticket]`
+- 列出全部与状态：`--list`（ACTIVE / EXPIRED）；结构校验：`--validate`；反证：`--selftest`（14 条用例，见下）
+- **这是一张「生产破坏性变更的自动授权单」，因此按授权面管，不按普通配置文件管**：合入前必须由人工 owner（`paulwy` / `hbtykj` / `sqchc2`）亲手批准，自动化身份 `topmap163` 不对本路径投票（外部自动批准器已把该路径登记进 `governance_paths` 降级 COMMENT）
+- 闸门侧另做四重交叉校验，任一不满足一律按「未批准」fail-closed（自证 14/14）：
+  1. `approved_by` 必须在人工 owner 名单内（`topmap163` 写进去也拒绝）
+  2. `approved_at` 必须是可解析 ISO 时间且不晚于当前时间（防倒填未来时间）
+  3. `expires` 不得晚于 `approved_at + 45 天`（防 `expires: 2099-12-31` 式一劳永逸）
+  4. `ticket` 必须在该版本迁移文件的 `-- destructive-ticket:` 头里逐条对上——票据来自 `database/migrations/**`（只审不合的禁区），JSON 无法自说自话签发
+- **过期即失效**：`expires` 当天仍有效，次日失效；不延期、不改旧条目，需要就来新条目（审计可查）
+- 结构坏了（缺字段、版本非 14 位、同一版本两条）一律 fail-closed：宁可停下等人工窗口，不凭坏文件自动放行
+- 窗口仍要求 `--allow-destructive` 单版本 + 票据一致，闸门只是不再需要人守着点
+
+### 13.2 新鲜度告警：`scripts/ci/check-release-freshness.mjs`
+
+```bash
+node scripts/ci/check-release-freshness.mjs --ledger ops/release-ledger.jsonl \
+  --skip-log ~/topems-release/skip-log.jsonl --max-age-hours 24 --skip-streak 6 --json
+```
+
+- 判据一：台账最后一条 `installed_at` 距今 ≥ 24h → `RELEASE_FRESHNESS=RED`（exit 1）
+- 判据二：`skip-log.jsonl` 尾部同一 `reason` 连续 ≥ 6 次 → 也判 RED（「没变更陈旧，但流水线卡在同一条上」通常更早暴露问题）
+- 边界都自证（`--selftest`，9 条）：恰好 24h 判 RED、跳过原因交替只数尾部连续、尾部半行坏 JSON 不遮住上一条有效记录但计数上报、空台账判 RED
+- fastlane 的 `status.json` 是单条快照，不足以判「连续」；`write_status` 同步追加 `~/topems-release/skip-log.jsonl`（只留最近 200 行）
+
+### 13.3 每日兜底窗口：`scripts/release/daily-release-window.sh`
+
+launchd `com.topems.release-daily-window`（`ops/launchd/`，每天 10:00）：
+
+1. `scp` 取生产台账快照（判据只用 install-release 写的那份，不接受本机日志替代）
+2. 跑 §13.2 的判定；GREEN → 当天已发过，不重复构建（省一次 4~5 小时构建预算）
+3. RED 且无 `PAUSE` → 以 `MIN_INTERVAL=0 / MAX_PER_HOUR=99 / TIP_AGE=0` 调 `fastlane-release.sh --run`
+4. **守卫一条不绕**：迁移闸门、run.lock 双层互斥、失败拉黑、安装回滚全部照旧；放开限速是唯一差别
+5. 失败不重试同一 sha（进 `bad-shas.txt`），等新提交或次日窗口
+
+`--check` 只报不动（手工排查用）。判定失败（exit 3）明确写「本轮不做兜底发布」，不允许把「取不到台账」当成「新鲜」。
+
+**「跳过」不等于「发布成功」**：fastlane 的 `die_skip` 是 `exit 0`，所以兜底脚本不看它的 rc，而是回读 `status.json` 的 `action/reason` 打进 `daily.log`，再用生产台账重判：
+
+| 退出码 | 含义 |
+|---|---|
+| 0 | 当天已发布（本来就 GREEN，或兜底后转 GREEN） |
+| 3 | 判定不了（台账取不到 / 用法问题），明确不做兜底发布 |
+| 4 | 兜底跑过但台账仍 RED —— 未达成，需人工介入 |
+
+`status.json` 另带 `trigger` 字段（`launchd` / `daily-window`），事后可以统计「兜底到底救过几次」。
+
+### 13.4 轮询频率：仍保持 5 分钟
+
+单轮固定开销只有「读生产版本 + 合批限速」，迁移闸门重扫已由 §4 的 sha 缓存吸收；真正决定节奏的是构建耗时（冷启动 4~5 小时、热缓存数十分钟），300s 与 600s 对日发布次数没有区别，而 300s 能在构建结束后一有提交就跟上。所以调区间不是解法，把「停在哪」量化出来才是。

@@ -32,14 +32,33 @@ total=0
 # 自证标记：自证输出必须自己声明是自证，否则「静默忽略 --selftest、rc=0」的空转项
 # 会被当成通过（2026-12-07 实测 audit_menu_consistency.py 就是这么空转的）。
 SELFTEST_MARK_RE='selftest|自证|probe|探针|判红|双向'
+
+# 单项自证的硬上限（秒）。这里是 pre-push 与 CI 共用的入口，任一项挂住（等网络、等锁、
+# 死循环、npm/pip 卡在下载）都会让**整条入口**一起挂死：本地表现为「推不出去、且没有
+# 任何输出说明卡在哪」，CI 上表现为 job 级 timeout 被杀、check 记 cancelled，同样定位
+# 不到项。2027-01-02 实测：把某一项换成 `sleep 100`，只有外层 20 秒硬超时能杀掉它，
+# 日志停在那一项的 label 上、全文没有任何「超时」字样。
+# 300 秒是量出来的：全量 154 项里最慢的一项在 1 秒量级（`SECONDS` 精度下无一项超过 2 秒），
+# 留两个数量级余量给冷启动与慢宿主；真要调，用环境变量覆盖，不要改这里的默认值。
+GATE_ST_ITEM_TIMEOUT="${GATE_ST_ITEM_TIMEOUT:-300}"
 run() {
     local label="$1"
     shift
     total=$((total + 1))
     echo "── ${label}"
     local out rc
-    out=$("$@" 2>&1)
+    # --kill-after：先 SIGTERM 让常规脚本自己收尾；10 秒还不走再 SIGKILL，
+    # 免得「忽略 SIGTERM 的挂住项」把入口继续拖住。
+    out=$(timeout --kill-after=10 "$GATE_ST_ITEM_TIMEOUT" "$@" 2>&1)
     rc=$?
+    if [ $rc -eq 124 ] || [ $rc -eq 137 ]; then
+        # 超时时被杀的进程往往一个字都没写出来，所以这里不能只 tail —— 得先把「是哪一项、
+        # 超过多少秒」说清楚，否则界面与日志里都看不出卡点（本改动就是为解决这个）。
+        printf '%s\n' "$out" | tail -20
+        echo "❌ ${label} 自证超时（>${GATE_ST_ITEM_TIMEOUT}s，已强杀；被杀项可能无输出）：$*" >&2
+        fails=$((fails + 1))
+        return
+    fi
     if [ $rc -ne 0 ]; then
         printf '%s\n' "$out" | tail -60
         echo "❌ ${label} 自证失败：$*" >&2
@@ -55,6 +74,55 @@ run() {
         fails=$((fails + 1))
     fi
 }
+
+# 本入口自己的自证：四项假门禁（正常 / 非零退出 / 挂住 / 无标记），验证 run() 的四条结论。
+# 不把自己挂进下面的列表（会递归），runner 自身在 coverage 里是显式豁免项。
+selftest() {
+    # tmp 故意是全局：EXIT trap 在函数返回后才跑，`set -u` 下引用已出作用域的 local 会
+    # 直接 unbound 报错（首次实测就是这样，自证 PASS 之后又炸出一行、退出码变 1）。
+    local chk=0 t0 dt
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    printf '#!/usr/bin/env bash\necho "selftest ok：假门禁正常返回"\n' > "$tmp/ok.sh"
+    printf '#!/usr/bin/env bash\necho "selftest bad：假门禁红了"\nexit 3\n' > "$tmp/bad.sh"
+    printf '#!/usr/bin/env bash\nsleep 5\necho "selftest hang：假门禁本应被超时杀掉"\n' > "$tmp/hang.sh"
+    chmod +x "$tmp/ok.sh" "$tmp/bad.sh" "$tmp/hang.sh"
+
+    # 2 秒阈值 + sleep 5：既能触发超时，又让本自证自己只跑两秒左右。
+    GATE_ST_ITEM_TIMEOUT=2
+    fails=0; total=0
+
+    run "假门禁 A·正常（rc=0 + 有标记）" bash "$tmp/ok.sh" > "$tmp/a.log" 2>&1
+    [ "$fails" -eq 0 ] || { echo "[gate-st-selftest] FAIL A：正常项被判红" >&2; chk=$((chk+1)); }
+
+    run "假门禁 B·非零退出" bash "$tmp/bad.sh" > "$tmp/b.log" 2>&1
+    [ "$fails" -eq 1 ] || { echo "[gate-st-selftest] FAIL B：rc=3 未判红（fails=$fails）" >&2; chk=$((chk+1)); }
+    grep -q "自证失败" "$tmp/b.log" || { echo "[gate-st-selftest] FAIL B2：失败文案缺『自证失败』" >&2; chk=$((chk+1)); }
+
+    t0=$SECONDS
+    run "假门禁 C·挂住" bash "$tmp/hang.sh" > "$tmp/c.log" 2>&1
+    dt=$((SECONDS - t0))
+    [ "$fails" -eq 2 ] || { echo "[gate-st-selftest] FAIL C：挂住项未判红（fails=$fails）" >&2; chk=$((chk+1)); }
+    grep -q "自证超时" "$tmp/c.log" || { echo "[gate-st-selftest] FAIL C2：超时文案缺『自证超时』（真挂死时无法定位）" >&2; chk=$((chk+1)); }
+    [ "$dt" -le 6 ] || { echo "[gate-st-selftest] FAIL C3：超时未生效，耗时 ${dt}s" >&2; chk=$((chk+1)); }
+    grep -q "selftest hang" "$tmp/c.log" && { echo "[gate-st-selftest] FAIL C4：挂住项居然跑完了，超时阈值没起作用" >&2; chk=$((chk+1)); }
+
+    run "假门禁 D·rc=0 但无自证标记" bash -c 'echo hi' > "$tmp/d.log" 2>&1
+    [ "$fails" -eq 3 ] || { echo "[gate-st-selftest] FAIL D：空转项未判红（fails=$fails）" >&2; chk=$((chk+1)); }
+    grep -q "无标记" "$tmp/d.log" || { echo "[gate-st-selftest] FAIL D2：无标记文案缺失" >&2; chk=$((chk+1)); }
+
+    if [ "$chk" -ne 0 ]; then
+        echo "[gate-st-selftest] SELFTEST FAIL（${chk} 项）" >&2
+        return 1
+    fi
+    echo "[gate-st-selftest] SELFTEST PASS：正常放行 / 非零退出判红 / 挂住 2 秒被杀且文案含『自证超时』 / 无标记判红，四项都按判据落地"
+    return 0
+}
+
+if [ "${1:-}" = "--selftest" ]; then
+    selftest
+    exit $?
+fi
 
 run "base64 覆盖判定（判红/放行）" python3 scripts/ci/check-base64-payload.py --selftest
 run "合并绕过台账（带红合入必须留痕）" node scripts/ci/check-merge-bypass-ledger.mjs --selftest
@@ -246,6 +314,11 @@ run "前端 API 端点重复绑定尺子" node scripts/ci/check-duplicate-api-en
 # 行尾门禁：--staged 必须按索引 blob 判定（autocrlf 下「索引 LF / 工作区 CRLF」不得误判），
 # 策略与 .gitattributes 必须一致。两条都是「静默放行」高发点，夹具进 CI 才作数。
 run "行尾策略与索引语义（索引/工作区分开判）" node scripts/ci/check-eol.mjs --selftest
+
+# 发布链路两把尺子：都读「人写的台账」，判据错了只会安静放行（陈旧发布没人管 /
+# 过期开窗被自动批准），所以过期端点、重复版本、尾部坏行、交替 skip 这些边界都要自证。
+run "发布新鲜度（>24h 与连续同因跳过升级）" node scripts/ci/check-release-freshness.mjs --selftest
+run "破坏性迁移开窗记忆（过期/重复/坏结构一律拒绝）" node scripts/release/release-window.mjs --selftest
 
 # 外部 mutation 抽查：selftest 夹具与实现同源时可能一起绿；这里用独立构造的坏输入再验一遍 red 支
 run "mutation 抽查（23 类外部坏输入）" python3 scripts/ci/mutation-spot-check.py

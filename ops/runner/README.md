@@ -487,3 +487,59 @@ Node 22.23.5 + pnpm 9.15.9、`tykj` 视角 Rust `nightly-2026-07-01`。`--check`
 
 脚本**不做**发行版重建、`_work` 迁移、runner 重注册（人工停机窗口流程，见
 `docs/ops/runbooks/runner-noble-provision.md`）。钉版锚点改前先核对仓库 `rust-toolchain.toml`、根 `package.json`。
+
+## 停机窗口开关（runner-window.sh）与 lane-hold（2027-01-02）
+
+停机窗口（WSL 重建、compact、换发行版）过去只有「手工停守卫 + 手工关计划任务」一条路，
+原因是两条自动拉回都在跑：WSL 内 `runner-lane-guard.timer`（30s）+ `topems-runner-watchdog.timer`（~5min），
+Windows 侧 `TOPEMS-WSL-KeepAlive-*`（PT1M）+ `TOPEMS-WSL-KeepAlive-Watchdog`（PT10M）。
+2026-12-31 WS03 那次窗口为此停机 44 分钟、中断 7 个作业。两处结构性修补：
+
+### 1. `/etc/topems/lane-hold`：让「停某条 lane」不必停守卫、不必关 WSL
+
+`runner-lane-guard.sh` 以前**不读**这个文件（文件里那句「列入即视为有意下线，自愈不拉起」
+是死约定）。现在它被真正消费：
+
+- 文件格式：每行一个 lane 名（= runner 名，如 `topems-ws03-03`）；`#` 起为注释，空行忽略；
+  行首尾空白容忍；缺失文件不报错（视为无 hold）。
+- 命中后守卫**不 enable、不 start、不重装**该 lane 的 unit，其余 lane 照旧自愈。
+- 守卫**不主动杀**正在跑的实例：停服仍由操作者 `systemctl stop`。这样「hold 一条 lane」
+  不会掐断在跑作业，也不会因为先写 hold 后 stop 造成状态竞争。
+- 日志节流：同一 unit 每 10 分钟最多一条 `hold skip …`（`/var/log/runner-lane-guard.log`），
+  避免 30 秒一轮把日志刷满。
+- 摘掉 hold 后**不需要重启守卫**：下一轮（≤30s）自动 enable + start，即自愈恢复。
+
+### 2. `runner-window-blockers.tsv`：窗口工具不依赖任务名
+
+`/etc/topems/runner-window-blockers.tsv`（仓库源 `ops/runner/runner-window-blockers.tsv`，
+清单登记为 WS04 / 0644）是「哪台宿主的哪个任务会阻窗」的唯一事实源：
+
+```
+host  keepalive_task  watchdog_task  distro_override  note
+```
+
+- 2027-01-02 实测命名漂移：WS01/03/04/06/07/08 是 `TOPEMS-WSL-KeepAlive-S4U`，
+  WS09/WS10 是 `TOPEMS-WSL-KeepAlive-User`；但后者 `LogonType` 实测同样是 **S4U**、
+  `RunLevel=HighestAvailable`、间隔 PT1M、action 与脚本 sha 相同 —— 纯命名差异，**不改名**，
+  登记实名即可，工具按表取名字。
+- `distro_override` 记 WS03/WS07 的 `set RUNNER_WSL_DISTRO=Ubuntu-26.04`：这是必要差异
+  （这两台的默认发行版不是 runner 用的那个），清单只**记录**，不做抹平。
+- 各台残留在册但 Disabled 的历史任务（`TOPEMS-WSL-Keeper`、`WSLKeepAlive`、
+  `TOPEMS-WSL-KeepAlive`、非 WS09/10 台的同名 `-User` 等）不进表：它们不阻塞窗口。
+
+### 3. 用法
+
+```
+runner-window.sh status [--hosts WS03,WS07] [--lanes nm1,nm2]
+runner-window.sh open   [--hosts …] [--lanes …] [--stop-wsl]
+runner-window.sh close  [--hosts …] [--lanes …]
+```
+
+- `status`：逐台打印 keepalive/watchdog 任务状态 + WSL 内 active runner 数 + hold 行数。
+- `open`：按表 Disable 两个计划任务（等状态真的到 `Disabled`），`--lanes` 则写 hold 并
+  `systemctl stop` 对应 unit，`--stop-wsl` 再 `wsl --shutdown`（compact 前必需）。
+- `close`：从 hold 摘掉这些 lane（改前备份 `lane-hold.bak.<ts>`）→ Enable 计划任务 → 起发行版 → 复验。
+- 只读部分是 `status`；`open/close` 会改宿主状态，属窗口动作，别在巡检链路里调用。
+- 默认排除 WS04（控制面：无 WSL 内 lane-guard / runner-watchdog，窗口只关那两个任务）。
+- 远端 PowerShell 一律 `-EncodedCommand` 传，避免远端 shell 剥引号；SSH 循环用 `exec 3<` 读表，
+  防 `ssh` 吃 stdin。

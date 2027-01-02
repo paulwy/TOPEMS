@@ -6,10 +6,12 @@ import {
   getPluginRegistry,
   resetPluginHealthProbeStateForTest,
 } from '../registry';
+import { deploymentConfig } from '@/config/deployment';
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   warn: vi.fn(),
+  requestHandlers: [],
 }));
 
 vi.mock('axios', () => ({
@@ -17,7 +19,10 @@ vi.mock('axios', () => ({
     create: vi.fn(() => ({
       get: mocks.get,
       interceptors: {
-        request: { use: vi.fn() },
+        request: {
+          use: (handler: (config: { headers: Record<string, string> }) => void) =>
+            mocks.requestHandlers.push(handler),
+        },
       },
     })),
   },
@@ -173,5 +178,22 @@ describe('fetchAllPluginInfo', () => {
       true
     );
     expect(urls.some((url) => url.includes('/plugin-health/'))).toBe(false);
+  });
+});
+
+describe('runtime request interceptor', () => {
+  it('uses the stored tenant and falls back to the deployment default tenant', () => {
+    const handler = mocks.requestHandlers[0];
+    expect(typeof handler).toBe('function');
+
+    localStorage.clear();
+    const fallbackConfig = { headers: {} };
+    handler(fallbackConfig);
+    expect(fallbackConfig.headers['X-Tenant-ID']).toBe(deploymentConfig.defaultTenantId);
+
+    localStorage.setItem('current_tenant_id', 'tenant-stored');
+    const storedConfig = { headers: {} };
+    handler(storedConfig);
+    expect(storedConfig.headers['X-Tenant-ID']).toBe('tenant-stored');
   });
 });

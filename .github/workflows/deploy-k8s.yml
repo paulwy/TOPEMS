@@ -30,6 +30,7 @@ env:
 
 jobs:
   deploy:
+    timeout-minutes: 30
     name: Deploy to ${{ github.event.inputs.environment || 'staging' }}
     runs-on: ubuntu-latest
     # [2026-12-07] push 触发改为显式开关：本仓未配置 KUBE_CONFIG_STAGING / KUBE_CONFIG_PROD，

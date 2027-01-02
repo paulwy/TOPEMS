@@ -653,9 +653,9 @@ jobs:
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
             ELSE
-              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
             END IF;
           END
           $$;
@@ -847,9 +847,9 @@ jobs:
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
             ELSE
-              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
             END IF;
           END
           $$;
@@ -1119,9 +1119,9 @@ jobs:
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
             ELSE
-              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
             END IF;
           END
           $$;
@@ -1829,9 +1829,9 @@ jobs:
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
             ELSE
-              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
             END IF;
           END
           $$;
@@ -2046,8 +2046,12 @@ jobs:
                        AND n.nspname NOT IN ('pg_catalog','information_schema')
                        AND n.nspname NOT LIKE 'pg\_toast%'
                        AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid=c.oid AND d.deptype='e')
+                       -- 表属序列（SERIAL 的 'a' 与 IDENTITY 的 'i'）不能单独改属主：
+                       -- PG 报「cannot change owner of sequence ... is linked to table」。
+                       -- 这类序列随所属表 ALTER TABLE ... OWNER TO 自动跟随，故这里一并跳过；
+                       -- 否则 iam.tenant_permissions_id_seq（IDENTITY）会让整个 Migration 步 exit 3。
                        AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid=c.oid AND d.classid='pg_class'::regclass
-                                       AND d.refclassid='pg_class'::regclass AND d.deptype='a')
+                                       AND d.refclassid='pg_class'::regclass AND d.deptype IN ('a','i'))
             LOOP
               EXECUTE format('ALTER %s %s OWNER TO topems_owner',
                 CASE r.relkind
@@ -2157,7 +2161,7 @@ jobs:
           set -euo pipefail
           PROBE_PASS='topems_gate_onlyreads'
           # 建/改角色只有超管能做：topems_test 已于 2027-01-02 降为 NOSUPERUSER
-          # CREATEDB CREATEROLE BYPASSRLS（见 #2744），用 DATABASE_URL 做 ALTER ROLE
+          # CREATEDB BYPASSRLS（CREATEROLE 已摘，见 #2744），用 DATABASE_URL 做 ALTER ROLE
           # 会报 "permission denied to alter role" 而整步红。这里改走本机 postgres 超管。
           ADMIN_DSN='postgres://postgres:postgres@localhost:5432/postgres'
           psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c \
@@ -2219,9 +2223,9 @@ jobs:
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
             ELSE
-              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
             END IF;
           END
           $$;
@@ -2358,12 +2362,24 @@ jobs:
           persist-credentials: false
 
       - name: Judge long-running gates
+        # 汇总步必须自己永远跑：前一个 continue-on-error 的检出步失败/被跳过时，
+        # 这里仍要给出本轮结论（否则整条 Heavy Verdict 会静默缺结论）。
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.run_id }}
           REPO_SLUG: ${{ github.repository }}
+          # 上一步的检出结果必须在这里被消费，否则「base 脚本没取到」这条红会被
+          # nonblocking-aggregation 判成「被静默吞掉的非阻断步骤」（R2，实测阻断提交）。
+          BASE_GATE_SCRIPTS_OUTCOME: ${{ steps.base_gate_scripts.outcome }}
         run: |
           set -uo pipefail
+          # base 分支脚本检出失败＝基础设施红（网络/限流），不是本 PR 的代码结论：
+          # 打 title=infra-red 注解交给 pr-merge.sh 降级并触发 rerun，不在此判红。
+          if [ "${BASE_GATE_SCRIPTS_OUTCOME:-}" != "success" ]; then
+            echo "::warning::base 分支门禁脚本检出结果=${BASE_GATE_SCRIPTS_OUTCOME:-空}（.ci-base 可能不完整）"
+            echo "::error title=infra-red::base 分支门禁脚本检出未成功（outcome=${BASE_GATE_SCRIPTS_OUTCOME:-空}），归因与门禁脚本可能取不到，按基础设施红处理"
+          fi
           RESULTS="${{ needs.rust-static.result }} ${{ needs.rust-unit.result }} ${{ needs.mes-online-check.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.db-tests.result }} ${{ needs.openapi-spec-gate.result }} ${{ needs.runtime-sql-contract-gate.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }}"
           # 本轮「本该真跑」的长跑作业：changes 判定有相关改动、且没显式 skip_rust、
           # 且不是 push 到分支（push 分支上这批作业按条件整组跳过，不构成假绿）。

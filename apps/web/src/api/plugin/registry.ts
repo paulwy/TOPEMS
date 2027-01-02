@@ -3,6 +3,7 @@ import { apiLogger } from '@/utils/logger';
 import { PLUGIN_TIMEOUT } from '@topems/tokens';
 import type { PluginRuntimeInfo, SuiteInfo } from './types';
 import i18n from '@/i18n';
+import { deploymentConfig } from '@/config/deployment';
 
 export const getSuites = (): SuiteInfo[] => [
   {
@@ -159,8 +160,11 @@ runtimeAxios.interceptors.request.use((config) => {
   if (token && !config.headers['Authorization']) {
     config.headers['Authorization'] = `Bearer ${token}`;
   }
-  const tenantId = localStorage.getItem('current_tenant_id') || localStorage.getItem('tenant_id');
-  if (tenantId && !config.headers['X-Tenant-ID']) {
+  const tenantId =
+    localStorage.getItem('current_tenant_id') ||
+    localStorage.getItem('tenant_id') ||
+    deploymentConfig.defaultTenantId;
+  if (!config.headers['X-Tenant-ID']) {
     config.headers['X-Tenant-ID'] = tenantId;
   }
   return config;

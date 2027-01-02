@@ -37,8 +37,13 @@ R2  分片 workflow（HEAVY_WORKFLOWS）必须显式 `cancel-in-progress: false`
     concurrency.group 必须按 ref / head_ref 区分（否则不同分支互相排队或互相踩）。
     —— 分片的存在意义就是「不取消、只跑最新」，破这条等于白拆。
 R3  分片 workflow 里每条作业都必须声明 timeout-minutes（无界作业会一直占槽）。
-R4  INFO：未声明 timeout-minutes 的作业（GitHub 默认 360 分钟，实质是长跑），逐条提示。
-    只提示不判红——本仓多数秒级 job 也没写，避免把噪音当门禁。
+R4  任何 workflow 的每条作业都必须显式声明 timeout-minutes（整数）。未声明时 GitHub 按
+    360 分钟计，本质就是一条长跑作业，与 R1 的前提自相矛盾。历史上这里只打 INFO（理由是
+    「本仓多数秒级 job 也没写」），2027-01-02 把 11 条缺声明的作业补齐后基线归零，故收紧为
+    ERROR —— 否则一条新加的无界作业可以静默占满一个 lane 六小时。
+R5  timeout-minutes 必须是 [1, MAX_TIMEOUT] 内的整数（默认上限 240 = 本仓现有最大值）。
+    0 / 负数会被 GitHub 判为无效；≥ 360（= 默认值）等于没写。非整数字面量（如 "30"、表达式）
+    也算未声明，由 R4 报。
 
 退出码：0 = 无 ERROR（非 --strict 时 WARN 不判红）；1 = 有 ERROR；2 = 用法 / 解析错误。
 """
@@ -51,6 +56,7 @@ import tempfile
 from pathlib import Path
 
 LONG_THRESHOLD = 40
+MAX_TIMEOUT = 240
 HEAVY_WORKFLOWS = ("ci-heavy.yml",)
 
 
@@ -188,7 +194,25 @@ def scan(path: Path):
             findings.append(("ERROR", "R3", f"分片 workflow 的作业 `{n}` 缺 timeout-minutes（无界占槽）"))
     else:
         for n in untyped:
-            findings.append(("INFO", "R4", f"作业 `{n}` 未声明 timeout-minutes（GitHub 默认 360 分钟）"))
+            findings.append(
+                ("ERROR", "R4", f"作业 `{n}` 未声明 timeout-minutes（GitHub 默认 360 分钟，等于无界）")
+            )
+
+    # ── R5：值域（对所有作业，含分片）──
+    for n, j in jobs.items():
+        t = timeout_of(j)
+        if t is None:
+            continue  # 缺失/非整数由 R3/R4 报，不重复
+        if t < 1:
+            findings.append(("ERROR", "R5", f"作业 `{n}` 的 timeout-minutes={t} 非法（必须 ≥ 1）"))
+        elif t > MAX_TIMEOUT:
+            findings.append(
+                (
+                    "ERROR",
+                    "R5",
+                    f"作业 `{n}` 的 timeout-minutes={t} 超过上限 {MAX_TIMEOUT}（≥360 等于默认值/无界）",
+                )
+            )
 
     return findings, rows
 
@@ -231,9 +255,10 @@ def do_check(root: Path, strict: bool) -> int:
             print(f"  {'❌' if level == 'ERROR' else '⚠️ '} [{rule}] {name}: {msg}")
         print()
     if infos:
-        print(f"INFO: {len(infos)} 条未声明 timeout（不判红）")
+        # 兼容：R4 升 ERROR 后正常不会有 INFO，留着以便将来加纯提示类规则。
+        print(f"INFO: {len(infos)} 条")
         for name, _lvl, rule, msg in infos:
-            print(f"  ·  {name}: {msg}")
+            print(f"  ·  [{rule}] {name}: {msg}")
         print()
 
     if errors:
@@ -460,6 +485,85 @@ jobs:
         0,
         "ci-heavy.yml",
     ),
+    (
+        "plain_missing_timeout",
+        """\
+name: t
+on:
+  push:
+    branches: [main]
+concurrency:
+  group: g-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  quick:
+    runs-on: ubuntu-latest
+    steps: [{run: "true"}]
+""",
+        1,
+        0,
+        "plain_missing.yml",
+    ),
+    (
+        "plain_over_max",
+        """\
+name: t
+on:
+  push:
+    branches: [main]
+concurrency:
+  group: g-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  long:
+    timeout-minutes: 360
+    runs-on: ubuntu-latest
+    steps: [{run: "true"}]
+""",
+        1,
+        0,
+        "plain_over.yml",
+    ),
+    (
+        "plain_zero_timeout",
+        """\
+name: t
+on:
+  push:
+    branches: [main]
+concurrency:
+  group: g-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  quick:
+    timeout-minutes: 0
+    runs-on: ubuntu-latest
+    steps: [{run: "true"}]
+""",
+        1,
+        0,
+        "plain_zero.yml",
+    ),
+    (
+        "plain_string_timeout",
+        """\
+name: t
+on:
+  push:
+    branches: [main]
+concurrency:
+  group: g-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  quick:
+    timeout-minutes: "30"
+    runs-on: ubuntu-latest
+    steps: [{run: "true"}]
+""",
+        1,
+        0,
+        "plain_string.yml",
+    ),
 ]
 
 
@@ -507,7 +611,7 @@ def do_selftest() -> int:
     if fails:
         print(f"selftest: {fails}/{total} 例失败")
         return 1
-    print(f"selftest: {total}/{total} 全过（R1 分级 + R2/R3 分片 + 退出码语义）")
+    print(f"selftest: {total}/{total} 全过（R1 分级 + R2/R3 分片 + R4 缺声明判红 + R5 值域 + 退出码语义）")
     return 0
 
 
