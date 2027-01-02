@@ -49,6 +49,9 @@ MAX_ATTEMPT = int(os.environ.get("MAX_ATTEMPT", "3"))
 MAX_RUNS = int(os.environ.get("MAX_RUNS", "15"))
 MAX_FAILED_JOBS_PER_RUN = 3  # 只读前 3 个失败 job 的日志，避免拉几十 MB
 
+# 只认 PR 与 main push 两类事件：schedule / workflow_dispatch / tag 构建不重跑
+EVENTS_OK = ("pull_request", "push")
+
 # 巡检/清扫类 workflow 自身不进：它们的失败重跑没有意义，且会自我触发
 DENY_WORKFLOWS = {
     "Sweep Stale Runs",
@@ -64,7 +67,8 @@ INFRA_PATTERNS = (
     "pnpm store",
     "the runner has received a shutdown signal",
     "lost communication with the server",
-    "the operation was canceled",
+    # 「The operation was canceled」故意不收：它出现在被取消步骤的收尾里，不是 infra 的
+    # 充分特征，收进来只会抬高误判（2027-01-02 评审建议 1）。
     "job timed out",
     "the job running on runner",
     "no space left on device",
@@ -74,6 +78,10 @@ INFRA_PATTERNS = (
     "temporary failure in name resolution",
     "err_socket_timeout",
     "unable to connect to the database",
+    # 仓库自己的「基础设施故障」约定：workflow 用 `::error title=infra-red::` 显式声明
+    # 这条红不是代码结论（如 #2743 的 Migration job：宿主侧 `git fetch` 连续 3 次失败，
+    # exit 128）。少了这条，这类自报 infra 的红一条都进不来。
+    "title=infra-red",
 )
 
 
@@ -102,6 +110,16 @@ def log_of(job_id):
     return gh("run", "view", "--repo", REPO, "--job", str(job_id), "--log")
 
 
+_pr_head_cache = {}
+
+
+def pr_head_sha(number):
+    """某个 PR 当前的 head sha（同一轮里重复查询走缓存）。"""
+    if number not in _pr_head_cache:
+        _pr_head_cache[number] = api(f"repos/{REPO}/pulls/{number}")["head"]["sha"]
+    return _pr_head_cache[number]
+
+
 def infra_hit(text):
     low = text.lower()
     for p in INFRA_PATTERNS:
@@ -110,13 +128,14 @@ def infra_hit(text):
     return None
 
 
-def classify(run, jobs_fn=None, log_fn=None):
+def classify(run, jobs_fn=None, log_fn=None, pr_head_fn=None):
     """判定单条 run：返回 (action, why)，action ∈ {'rerun', 'skip'}。
 
-    jobs_fn / log_fn 只为反证注入 fixtures，默认走真实 API。
+    jobs_fn / log_fn / pr_head_fn 只为反证注入 fixtures，默认走真实 API。
     """
     jobs_fn = jobs_fn or jobs_of
     log_fn = log_fn or log_of
+    pr_head_fn = pr_head_fn or pr_head_sha
 
     if run.get("status") != "completed":
         return "skip", f"未完成（status={run.get('status')}）"
@@ -126,6 +145,10 @@ def classify(run, jobs_fn=None, log_fn=None):
     name = (run.get("name") or "").strip()
     if name in DENY_WORKFLOWS:
         return "skip", f"巡检类 workflow 自身（{name}）"
+    # 评审建议 2：schedule / workflow_dispatch / tag 构建不重跑，避免给手工与发布 run 白烧配额
+    event = run.get("event") or ""
+    if event not in EVENTS_OK:
+        return "skip", f"事件类型 {event} 不重跑（只认 pull_request / push）"
     attempt = int(run.get("run_attempt") or run.get("attempt") or 1)
     if attempt >= MAX_ATTEMPT:
         return "skip", f"已重跑 {attempt - 1} 次（attempt={attempt}），交人工"
@@ -136,6 +159,18 @@ def classify(run, jobs_fn=None, log_fn=None):
         return "skip", f"created_at 不可解析（{created}）"
     if age > WINDOW_HOURS:
         return "skip", f"超出 {WINDOW_HOURS:g}h 窗口（{age:.1f}h）"
+    # 评审建议 2：head 已被新提交取代的 PR run 不再有人看，重跑等于白烧一轮配额
+    if event == "pull_request":
+        prs = run.get("pull_requests") or []
+        if not prs:
+            return "skip", "PR 关联已消失（已合并/关闭或头分支删除）"
+        number = prs[0].get("number")
+        try:
+            head = pr_head_fn(number)
+        except Exception as e:
+            return "skip", f"读不到 PR #{number} 的当前 head（{e}）"
+        if head != run.get("head_sha"):
+            return "skip", f"head 已被新提交取代（PR #{number}）"
 
     try:
         jobs = jobs_fn(run["id"])
@@ -180,19 +215,36 @@ def candidates():
     return out
 
 
+def write_summary(lines):
+    """把本轮结论写进 Actions 的 step summary：页面上一眼看出「跳过是因为代码红还是没发现」。"""
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not path:
+        return
+    try:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+    except OSError:
+        pass
+
+
 def main():
     runs = candidates()
     if not runs:
         print("无可重跑候选（最近 100 条 run 里没有失败）")
+        write_summary(["### infra 自动重跑：无可重跑候选"])
         return 0
     print(f"候选 run {len(runs)} 条（窗口 {WINDOW_HOURS:g}h / 最多重跑 {MAX_ATTEMPT - 1} 次）")
     rc = 0
     done = 0
+    rows = []
     for r in runs:
         action, why = classify(r)
         tag = "RERUN" if action == "rerun" else "skip "
-        print(f"  [{tag}] {r['id']} {r.get('name')} · {r.get('head_branch')} "
-              f"· attempt={r.get('run_attempt') or 1} → {why}")
+        line = (f"  [{tag}] {r['id']} {r.get('name')} · {r.get('head_branch')} "
+                f"· attempt={r.get('run_attempt') or 1} → {why}")
+        print(line)
+        rows.append(f"- `{r['id']}` {r.get('name')} · {r.get('head_branch')} → "
+                    f"{'重跑' if action == 'rerun' else '跳过'}（{why}）")
         if action != "rerun":
             continue
         done += 1
@@ -212,9 +264,11 @@ def selftest():
     """反证：基础设施红必须能重跑；代码类红、超次数、超窗口、巡检自身一律不重跑。"""
     now_run = {
         "id": 1, "name": "CI", "status": "completed", "conclusion": "failure",
-        "run_attempt": 1,
+        "run_attempt": 1, "event": "pull_request", "head_sha": "aaa",
+        "pull_requests": [{"number": 7}],
         "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
+    head_ok = lambda _n: "aaa"
     jobs_fail = lambda _id: [{"id": 11, "name": "Gate ST · 门禁自证", "conclusion": "failure"}]
     log_infra = lambda _id: (
         "2027-01-01T01:35:11.0186681Z  ERR_PNPM_ENOENT  ENOENT: no such file or directory, "
@@ -273,9 +327,26 @@ def selftest():
               jobs_fn=lambda _i: [{"id": 30 + k, "name": f"Job{k}",
                                    "conclusion": "failure"} for k in range(4)],
               log_fn=lambda _i: log_infra(None)), "skip"),
+        # workflow 自报 infra-red：本仓约定（::error title=infra-red::），如 #2743 的
+        # Migration job（宿主侧 git fetch 连续 3 次失败，exit 128）
+        ("workflow 自报 infra-red 注解 → 重跑",
+         dict(run=now_run, jobs_fn=jobs_fail,
+              log_fn=lambda _i: 'echo "::error title=infra-red::[infra-red] git fetch main '
+                                '连续 3 次失败（宿主侧传输，不是代码结论）"'), "rerun"),
+        # 「The operation was canceled」不收：它是被取消步骤的收尾文案，不是充分特征
+        ("仅命中「operation was canceled」→ 不重跑",
+         dict(run=now_run, jobs_fn=jobs_fail,
+              log_fn=lambda _i: "##[error]The operation was canceled."), "skip"),
+        ("schedule / 手工 dispatch run → 不重跑",
+         dict(run={**now_run, "event": "schedule"},
+              jobs_fn=jobs_fail, log_fn=log_infra), "skip"),
+        ("PR head 已被新提交取代 → 不重跑",
+         dict(run=now_run, jobs_fn=jobs_fail, log_fn=log_infra,
+              pr_head_fn=lambda _n: "bbb"), "skip"),
     ]
     failed = 0
     for title, kwargs, want in cases:
+        kwargs.setdefault("pr_head_fn", head_ok)
         got, why = classify(**kwargs)
         ok = got == want
         if not ok:
