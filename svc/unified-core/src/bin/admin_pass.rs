@@ -7,6 +7,8 @@
 //! 安全约束：
 //! - 密码只从 stdin 读取，或由 `--generate` 在内存中生成；**绝不走 argv**。
 //! - 哈希/密码只写入 0600 文件（`--out` / `--password-out`）；**绝不写 stdout**。
+//!   0600 只在 unix 上生效（`OpenOptionsExt::mode` + `PermissionsExt::from_mode`）；
+//!   Windows 没有 POSIX 权限位，新文件继承所在目录的 ACL，故不做额外收权。
 //! - 退出前不打印任何密码或哈希内容；仅打印文件路径与校验结果到 stderr。
 //!
 //! 用法：
@@ -19,6 +21,7 @@
 use std::env;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Write};
+#[cfg(unix)]
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 
 use topems_unified_core::modules::iam::auth::{validate_password_strength, verify_password};
@@ -98,20 +101,30 @@ fn validate_password(password: &str) -> Result<(), String> {
 }
 
 fn write_secret(path: &str, content: &str) {
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
+    let mut options = OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    options.mode(0o600);
+    let mut file = options
         .open(path)
         .unwrap_or_else(|error| fail(&format!("写入 {path} 失败：{error}")));
     file.write_all(content.as_bytes())
         .unwrap_or_else(|error| fail(&format!("写入 {path} 失败：{error}")));
     file.write_all(b"\n")
         .unwrap_or_else(|error| fail(&format!("写入 {path} 失败：{error}")));
+    restrict_permissions(path);
+}
+
+/// unix：把已写入的文件权限收到 0600（与创建时的 mode 双保险）。
+#[cfg(unix)]
+fn restrict_permissions(path: &str) {
     fs::set_permissions(path, fs::Permissions::from_mode(0o600))
         .unwrap_or_else(|error| fail(&format!("设置 {path} 权限失败：{error}")));
 }
+
+/// Windows 等非 unix 平台：没有 POSIX 权限位，文件随目录 ACL，不做额外处理。
+#[cfg(not(unix))]
+fn restrict_permissions(_path: &str) {}
 
 fn generate_password() -> String {
     use rand::RngExt;
