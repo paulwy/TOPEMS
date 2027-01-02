@@ -62,21 +62,43 @@ selftest() {
     local fails=0
     local self_dir tmp bare repo fakebin seed_sha out rc t0 t1 took
     self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-    tmp="$(mktemp -d -t topems-fetch-base-selftest.XXXXXX)"
+    # 模板末尾必须是 X（BSD mktemp 用 -t 时同样要求结尾 X；GNU 也只认结尾 X）。
+    # 写成 "XXXXXX.XXXXXX" 这类中缀形态时两端都不替换，$repo 建不出来，自证会假红。
+    tmp="$(mktemp -d "${TMPDIR:-/tmp}/topems-fetch-base-selftest.XXXXXX")"
+    # 真 git 用哪个：LAN 镜像宿主上 /usr/bin/git 是 shim（真身 /usr/bin/git.real），
+    # 普通开发机/CI 上根本没有 git.real。这里优先 git.real，没有就取 PATH 上 git 的
+    # 绝对路径——测试期间 PATH 前面会插假 git，所以必须用绝对路径，不能裸写 git。
+    if [ -z "${GIT_BIN:-}" ]; then
+        if [ -x /usr/bin/git.real ]; then
+            GIT_BIN=/usr/bin/git.real
+        else
+            GIT_BIN="$(command -v git || true)"
+        fi
+    fi
+    # 导出给假 git（FAKEGIT 末尾 `exec "$GIT_BIN" "$@"` 要把非 fetch 的调用转给真 git；
+    # 不导出的话子进程里 GIT_BIN 为空，exec 一个空命令 → 全部 git 调用失败，
+    # 自证会以「rev-parse --git-dir 失联」假红收场）。
+    export GIT_BIN
+    if [ -z "$GIT_BIN" ] || [ ! -x "$GIT_BIN" ]; then
+        echo "[fetch-base-selftest] FAIL 找不到可用的真 git（GIT_BIN 未设置且 PATH 无 git）" >&2
+        rm -rf "$tmp"
+        return 1
+    fi
+
     bare="$tmp/bare.git"
     repo="$tmp/repo"
     fakebin="$tmp/bin"
 
-    /usr/bin/git.real init -q --bare "$bare" >/dev/null 2>&1
-    /usr/bin/git.real init -q -b main "$repo" >/dev/null 2>&1
+    "$GIT_BIN" init -q --bare "$bare" >/dev/null 2>&1
+    "$GIT_BIN" init -q -b main "$repo" >/dev/null 2>&1
     (
         cd "$repo" || exit 1
-        /usr/bin/git.real -c user.name=selftest -c user.email=selftest@local \
+        "$GIT_BIN" -c user.name=selftest -c user.email=selftest@local \
             commit -q --allow-empty -m seed >/dev/null 2>&1
-        /usr/bin/git.real remote add origin "$bare" >/dev/null 2>&1
-        /usr/bin/git.real push -q origin main >/dev/null 2>&1
+        "$GIT_BIN" remote add origin "$bare" >/dev/null 2>&1
+        "$GIT_BIN" push -q origin main >/dev/null 2>&1
     ) || true
-    seed_sha="$(/usr/bin/git.real -C "$repo" rev-parse main 2>/dev/null || true)"
+    seed_sha="$("$GIT_BIN" -C "$repo" rev-parse main 2>/dev/null || true)"
     if [ -z "$seed_sha" ]; then
         echo "[fetch-base-selftest] FAIL 临时仓库构造失败（无法给判据喂输入）" >&2
         rm -rf "$tmp"
@@ -89,12 +111,17 @@ selftest() {
 case "${FAKE_MODE:-}" in
     short) [ "$1" = "fetch" ] && exit 0 ;;
     fetch128) [ "$1" = "fetch" ] && exit 128 ;;
-    hang) [ "$1" = "fetch" ] && sleep 30 ;;
+    # 用 exec 顶掉假 git 自己，别再让 case 走完落到下面的 exec 真 git：
+    # ① 若不 exit，超时器打断 sleep 后 bash 还活着，会继续 exec 真 git —— 「挂住」
+    #    这一例变成「真取回成功」，判据被证伪成 rc=0（2027-01-02 macOS 实测）；
+    # ② 若只 `sleep 30; exit`，bash 等前台子进程睡完才退，TERM 打不到 sleep，
+    #    3 次重试拖成 93s（同一次实测）。exec 让 sleep 直接成为被超时的那个进程。
+    hang) if [ "$1" = "fetch" ]; then exec sleep 30; fi ;;
     gdirfail)
         [ "$1" = "rev-parse" ] && [ "$2" = "--git-dir" ] && exit 128
         ;;
 esac
-exec /usr/bin/git.real "$@"
+exec "$GIT_BIN" "$@"
 FAKEGIT
     chmod +x "$fakebin/git"
 
@@ -131,7 +158,7 @@ FAKEGIT
     }
 
     # 1) 正常路径：MIGRATION_BASE_REF 必须真的导出成 bare 的 sha（这是门禁真正吃的入口）
-    (cd "$repo" && /usr/bin/git.real update-ref -d refs/remotes/origin/main) >/dev/null 2>&1 || true
+    (cd "$repo" && "$GIT_BIN" update-ref -d refs/remotes/origin/main) >/dev/null 2>&1 || true
     rm -f "$tmp/github_env"
     expect "正常取回" "" 0 'base ref main -> ' 30
     if ! grep -q "MIGRATION_BASE_REF=${seed_sha}" "$tmp/github_env" 2>/dev/null; then
@@ -139,7 +166,7 @@ FAKEGIT
         fails=$((fails + 1))
     fi
     local got
-    got="$(/usr/bin/git.real -C "$repo" rev-parse refs/remotes/origin/main 2>/dev/null || true)"
+    got="$("$GIT_BIN" -C "$repo" rev-parse refs/remotes/origin/main 2>/dev/null || true)"
     if [ "$got" != "$seed_sha" ]; then
         echo "[fetch-base-selftest] FAIL 正常取回：兼容 ref 指向 ${got:-空}，期望 ${seed_sha}" >&2
         fails=$((fails + 1))
