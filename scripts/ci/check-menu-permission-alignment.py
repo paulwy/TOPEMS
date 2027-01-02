@@ -63,6 +63,44 @@ def classify(menu_code: str, perm: str, mp: dict) -> tuple[str, str]:
     return 'fail', f'既非 <module>:read，也不在 enforced / pending：{perm}'
 
 
+def check_fe_arrays(base_dir: str, mp: dict, perms: set[str]) -> dict:
+    """页面级 requiredPermissions 数组校验（2027-01 第一步：只锁 read/audit 类）。
+
+    ModuleGate 在 permissions 非空时会**覆盖** module/action 检查，所以这些数组是页面访问的唯一门。
+    口径：read/audit 类元素必须是 <module>:read、后端精确门（enforced）或 pending 模块的码；
+    非 read 类元素（write/admin/create…）留待第二步，仅计数为待办，不判红。
+    """
+    import glob
+    import re
+
+    read_actions = {'read', 'audit'}
+    arr_re = re.compile(r"requiredPermissions:\s*\[([^\]]*)\]", re.S)
+    fails: list[dict] = []
+    pending_mods = set(mp.get('host_map', {}))
+    arrays = 0
+    deferred: list[dict] = []
+    for path in sorted(glob.glob(os.path.join(base_dir, '*', 'config.ts'))):
+        text = open(path, encoding='utf-8').read()
+        for m in arr_re.finditer(text):
+            arrays += 1
+            line = text[:m.start()].count('\n') + 1
+            for code in re.findall(r"'([^']+)'", m.group(1)):
+                mod, action = code.split(':')[0], code.split(':')[-1]
+                if action not in read_actions:
+                    deferred.append({'file': os.path.basename(os.path.dirname(path)),
+                                     'line': line, 'code': code})
+                    continue
+                if code == f'{mod}:read' or code in mp.get('enforced', []) or mod in pending_mods:
+                    continue
+                if code not in perms:
+                    fails.append({'code': code, 'permission': code,
+                                  'reason': f'requiredPermissions 引用了不存在的权限码（{os.path.basename(os.path.dirname(path))}:{line}）'})
+                    continue
+                fails.append({'code': code, 'permission': code,
+                              'reason': f'requiredPermissions 的读码未收敛为 {mod}:read（{os.path.basename(os.path.dirname(path))}:{line}）'})
+    return {'arrays': arrays, 'fails': fails, 'deferred': deferred}
+
+
 def evaluate(menus: list[tuple[str, str]], mp: dict, perms: set[str]) -> dict:
     """menus = [(code, permission)]；返回报告（纯函数，selftest 直接调）。"""
     fails: list[dict] = []
@@ -169,13 +207,42 @@ def selftest() -> int:
     if r['passed']:
         bad.append('空权限码未置红')
 
+    # 反证：页面级 requiredPermissions —— 读码未收敛置红、模块读码/精确门/pending 放行、
+    # 非 read 只记待办、悬空码置红
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        d = os.path.join(tmp, 'probe')
+        os.makedirs(d)
+        with open(os.path.join(d, 'config.ts'), 'w', encoding='utf-8') as fh:
+            fh.write("export default {\n"
+                     "  a: { requiredPermissions: ['wms:stock:read'] },\n"
+                     "  b: { requiredPermissions: ['wms:read'] },\n"
+                     "  c: { requiredPermissions: ['finance:voucher:read'] },\n"
+                     "  d: { requiredPermissions: ['aps:dashboard:read'] },\n"
+                     "  e: { requiredPermissions: ['wms:stock:write'] },\n"
+                     "  f: { requiredPermissions: ['ghost:x:read'] },\n"
+                     "};\n")
+        fe = check_fe_arrays(tmp, {**base, 'host_map': {'aps': {'target': 'mes:read'}}}, perms)
+        got = {f['code'] for f in fe['fails']}
+        if 'wms:stock:read' not in got:
+            bad.append('requiredPermissions 里未收敛的读码未置红')
+        if 'wms:read' in got or 'finance:voucher:read' in got or 'aps:dashboard:read' in got:
+            bad.append('requiredPermissions 把模块读码/精确门/pending 码误判为红')
+        if 'ghost:x:read' not in got:
+            bad.append('requiredPermissions 的悬空码未置红')
+        if not any(x['code'] == 'wms:stock:write' for x in fe['deferred']):
+            bad.append('requiredPermissions 的非 read 元素未记为待办')
+        if fe['arrays'] != 6:
+            bad.append(f'requiredPermissions 数组计数错：{fe["arrays"]}')
+
     if bad:
         print(f'{TAG} SELFTEST FAIL', file=sys.stderr)
         for b in bad:
             print(f'  - {b}', file=sys.stderr)
         return 1
     print(f'{TAG} SELFTEST PASS：细码漏登置红 / 模块读码放行 / enforced 放行 / '
-          'pending 放行且计待确认 / 过期登记置红 / 清单幽灵码置红 / host_map 缺码置红 / 空码置红')
+          'pending 放行且计待确认 / 过期登记置红 / 清单幽灵码置红 / host_map 缺码置红 / 空码置红 / '
+          'requiredPermissions 读码未收敛置红·模块读码放行·悬空码置红·非 read 记待办')
     return 0
 
 
@@ -225,6 +292,11 @@ def main() -> int:
         return 2
 
     r = evaluate(menus, mp, perms)
+    fe = check_fe_arrays(os.path.join(ROOT, 'apps/web/src/module-configs'), mp, perms)
+    r['fails'].extend(fe['fails'])
+    r['passed'] = r['passed'] and not fe['fails']
+    r['fe_arrays'] = fe['arrays']
+    r['fe_deferred'] = len(fe['deferred'])
     r['enforced_count'] = len(mp.get('enforced', []))
     r['pending_registry'] = len(mp.get('pending', {}))
 
@@ -232,7 +304,8 @@ def main() -> int:
         print(json.dumps(r, ensure_ascii=False, indent=2))
     else:
         print(f'{TAG} 菜单 {r["menu_count"]} 条 / 后端精确门 {r["enforced_count"]} 码 / '
-              f'过渡登记 {r["pending_registry"]} 条 / 待确认命中 {len(r["pending"])} 条')
+              f'过渡登记 {r["pending_registry"]} 条 / 待确认命中 {len(r["pending"])} 条 / '
+              f'页面权限数组 {r["fe_arrays"]} 个（非 read 待办 {r["fe_deferred"]} 条）')
         for w in r.get('warns', []):
             print(f'{TAG} 待办：{w["module"]} → {w["target"]}（{w["reason"]}）')
         if r['fails']:
