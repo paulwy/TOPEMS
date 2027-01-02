@@ -1,0 +1,20 @@
+# 八台宿主的「停机窗口」阻塞项清单 —— 窗口工具只读这张表，不再猜任务名。
+# 列：host<TAB>keepalive_task<TAB>watchdog_task<TAB>distro_override<TAB>note
+#   keepalive_task : 每 1 分钟把 WSL 拉起来的计划任务；`-` = 该台没有
+#   watchdog_task  : 看门狗计划任务（PT10M）；`-` = 没有
+#   distro_override: keepalive 动作里硬写的 RUNNER_WSL_DISTRO（发行版名），`-` = 用默认发行版
+#   note           : 只写「为什么和别台不一样」，不写瞬态（Enabled/Disabled 由 status 现场读）
+#
+# 事实来源：2027-01-02 12:12 八台 Get-ScheduledTask 实测（LogonType/RunLevel 见 README §窗口）。
+# 命名漂移说明：WS09/WS10 的任务名是 `...-User`，但其 LogonType 实测为 S4U、RunLevel=HighestAvailable，
+# 与 `...-S4U` 语义一致；此处按实名登记，不做改名（改名不影响工具，工具不依赖名字）。
+# 各台残留在册但 Disabled 的历史任务（TOPEMS-WSL-Keeper / WSLKeepAlive / TOPEMS-WSL-KeepAlive /
+# TOPEMS-WSL-KeepAlive-User 等在非 WS09/WS10 台上的同名项）不进本表：它们不阻塞窗口。
+WS01	TOPEMS-WSL-KeepAlive-S4U	TOPEMS-WSL-KeepAlive-Watchdog	-	-
+WS03	TOPEMS-WSL-KeepAlive-S4U	TOPEMS-WSL-KeepAlive-Watchdog	Ubuntu-26.04	keepalive 动作前置 set RUNNER_WSL_DISTRO
+WS04	TOPEMS-WSL-KeepAlive-S4U	TOPEMS-WSL-KeepAlive-Watchdog	-	控制面宿主：无 WSL 内 lane-guard / runner-watchdog，窗口只关这两个任务
+WS06	TOPEMS-WSL-KeepAlive-S4U	TOPEMS-WSL-KeepAlive-Watchdog	-	-
+WS07	TOPEMS-WSL-KeepAlive-S4U	TOPEMS-WSL-KeepAlive-Watchdog	Ubuntu-26.04	keepalive 动作前置 set RUNNER_WSL_DISTRO
+WS08	TOPEMS-WSL-KeepAlive-S4U	TOPEMS-WSL-KeepAlive-Watchdog	-	-
+WS09	TOPEMS-WSL-KeepAlive-User	TOPEMS-WSL-KeepAlive-Watchdog	-	任务名为 -User，实测 LogonType=S4U（命名漂移）
+WS10	TOPEMS-WSL-KeepAlive-User	TOPEMS-WSL-KeepAlive-Watchdog	-	任务名为 -User，实测 LogonType=S4U（命名漂移）
