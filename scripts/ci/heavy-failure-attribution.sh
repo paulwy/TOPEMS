@@ -12,6 +12,13 @@
 #   3) `NO_STEP` 取不到时 `${NO_STEP:-0} != 0` 依然成立（空串 ≠ "0"），于是打出
 #      「有 个作业失败但没有失败 step」这种缺数字的残缺原因；
 #   4) 一个作业有多个失败 step 时逐行 `while read` 只处理到一行，归因不完整。
+#   5) **只认 `conclusion=="failure"`，漏了 `timed_out`**（2027-01-02 #2754 复核时发现）：
+#      workflow 侧 `FAILED` 是 `failure|timed_out` 都算（ci-heavy.yml 的 case 分支），但归因侧
+#      只筛 failure，于是「作业超时」这类红**根本不会出现在明细里**：
+#        · 超时作业若红在 `Set up job`（runner 掉线的典型形态：机器失联，setup 卡到超时），
+#          本该按基础设施判绿，却因为看不见 → 明细为空 → rc=2，被当成「API 读了 0 条」；
+#        · step 层同样只筛 failure，`Set up job` 的 `timed_out` 不被算进 infra 命中。
+#      现在两层都按 `failure|timed_out` 判定，并把作业级结论带进明细，超时单独标注。
 #
 # 现在的做法：**一次调用**取全部失败明细（job 名 + 失败 step 名用 `|` 连接），带退避重试，
 # 用退出码把三种结论分开，让 workflow 侧只需 case 分派：
@@ -26,7 +33,12 @@
 #   可选 SUMMARY_FILE=$GITHUB_STEP_SUMMARY（存在且全 infra 时追加人类可读段落）
 #   bash scripts/ci/heavy-failure-attribution.sh --selftest
 #
-# 维护规则：workflow 里任何长跑作业新增/改名「基础设施型」step 时，同步改下面的 INFRA_RE。
+# 维护规则：
+#   1) workflow 里任何长跑作业新增/改名「基础设施型」step 时，同步改下面的 INFRA_RE。
+#   2) `--selftest` **硬依赖宿主 jq**：假 gh 要把 `gh api --jq` 的表达式交给真 jq 执行，否则
+#      「筛子只认 failure」这类改动根本抓不到（2027-01-02 踩过：假 gh 回现成 TSV 时，把筛子
+#      回退成 failure 注入 A 仍然判绿）。缺 jq 时假 gh 会直接报错退出，不退回假绿路径。
+#      因此本脚本的自证只能跑在有 jq 的 Linux lane（topems-ci）；搬到别档位前先确认 jq。
 set -uo pipefail
 
 # 白名单刻意极窄：只认这 5 个 step，且必须**每个**失败作业都命中，一个没命中就整体判红
@@ -47,8 +59,9 @@ fetch_failures() {
     local attempt=1 out rc sleep_s
     while :; do
         out="$(gh api "repos/${REPO_SLUG}/actions/runs/${RUN_ID}/jobs?per_page=100" \
-            --jq '.jobs[] | select(.conclusion=="failure") | .name as $n
-                  | "\($n)\t\(([.steps[]? | select(.conclusion=="failure") | .name] | join("|")))"' 2>/dev/null)"
+            --jq '.jobs[] | select(.conclusion=="failure" or .conclusion=="timed_out")
+                  | .name as $n | .conclusion as $c
+                  | "\($n)\t\($c)\t\(([.steps[]? | select(.conclusion=="failure" or .conclusion=="timed_out") | .name] | join("|")))"' 2>/dev/null)"
         rc=$?
         if [ "$rc" -eq 0 ]; then
             printf '%s' "$out"
@@ -67,7 +80,7 @@ fetch_failures() {
 
 attribute() {
     local rows total=0 infra=0 non_infra=0 nostep=0
-    local jn sn detail="" joined part
+    local jn jc sn detail="" joined part
     rows="$(fetch_failures)" || rows="@@FETCH_FAILED@@"
 
     if [ "$rows" = "@@FETCH_FAILED@@" ]; then
@@ -76,16 +89,22 @@ attribute() {
     fi
 
     if [ -z "$(printf '%s' "$rows" | tr -d '[:space:]')" ]; then
-        err_infra "失败明细为空：needs 判定有作业失败，但 API 返回 0 条失败作业（run 可能仍在收尾），按 infra-red 处理，走 rerun"
+        err_infra "失败明细为空：needs 判定有作业失败，但 API 返回 0 条失败/超时作业（run 可能仍在收尾），按 infra-red 处理，走 rerun"
         return 2
     fi
 
-    while IFS=$'\t' read -r jn sn; do
+    while IFS=$'\t' read -r jn jc sn; do
         [ -n "$jn" ] || continue
         total=$((total + 1))
         if [ -z "$sn" ]; then
             nostep=$((nostep + 1))
-            detail="${detail}- ${jn} → 无失败 step（疑似 runner 掉线），无法归因"$'\n'
+            if [ "$jc" = "timed_out" ]; then
+                # 作业整体超时（job 级 timeout-minutes 到期）与「runner 掉线」是两件事：
+                # 前者说明这个作业本来就跑不完，属真红；后者是初始化阶段就没了。
+                detail="${detail}- ${jn} → 作业整体超时（无失败 step；job 级 timeout-minutes 到期，或被中断后记为 timed_out，一律按真红）"$'\n'
+            else
+                detail="${detail}- ${jn} → 无失败 step（疑似 runner 掉线），无法归因"$'\n'
+            fi
             continue
         fi
         joined=""
@@ -99,7 +118,7 @@ attribute() {
                 joined="${joined}${joined:+、}${part}（**不是**基础设施）"
             fi
         done
-        detail="${detail}- ${jn} → \`${joined}\`"$'\n'
+        detail="${detail}- ${jn}${jc:+（${jc}）} → \`${joined}\`"$'\n'
     done <<< "$rows"
 
     if [ -n "${SUMMARY_FILE:-}" ] && [ "$non_infra" -eq 0 ] && [ "$nostep" -eq 0 ] && [ "$infra" -gt 0 ]; then
@@ -130,21 +149,40 @@ selftest() {
     mkdir -p "$fakebin"
     trap 'rm -rf "$tmp"' EXIT
 
+    # 假 gh 必须**真的跑 jq**：脚本的筛子写在 `gh api --jq '...'` 里，若这里只回一段
+    # 现成的 TSV，那么「把结论筛子从 failure|timed_out 改回 failure」这类注入根本抓不到
+    # —— 2027-01-02 本轮就踩了这个假绿：注入 A 判绿，因为假 gh 绕过了 jq。
+    # 现在每个用例都喂一份 jobs JSON，表达式照原样交给真 jq 执行，链路才算打通。
     cat > "$fakebin/gh" <<'FAKE'
 #!/usr/bin/env bash
 mode="${FAKE_MODE:-ok_infra}"
 count_file="${FAKE_COUNT_FILE:-/dev/null}"
+expr=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --jq) expr="${2:-}"; shift 2 ;;
+    *)    shift ;;
+  esac
+done
 n=$(( $(cat "$count_file" 2>/dev/null || echo 0) + 1 ))
 printf '%s' "$n" > "$count_file" 2>/dev/null || true
 case "$mode" in
-  ok_infra) printf 'Rust Tests\tInitialize containers\n' ; exit 0 ;;
-  ok_mixed) printf 'Rust Tests\tInitialize containers\nGate · runtime SQL contract\tcargo build\n' ; exit 0 ;;
-  nostep)   printf 'Frontend Build & Bundle Check\t\n' ; exit 0 ;;
-  apifail)  printf 'gh: HTTP 502\n' >&2 ; exit 1 ;;
-  empty)    exit 0 ;;
-  flaky)    if [ "$n" -ge 3 ]; then printf 'Rust Audit\tSet up job\n'; exit 0; fi; exit 1 ;;
-  *)        exit 1 ;;
+  apifail) printf 'gh: HTTP 502\n' >&2 ; exit 1 ;;
+  flaky)   [ "$n" -ge 3 ] || { printf 'gh: HTTP 502\n' >&2; exit 1; } ;;
 esac
+case "$mode" in
+  ok_infra)       json='{"jobs":[{"name":"Rust Tests","conclusion":"failure","steps":[{"name":"Initialize containers","conclusion":"failure"}]}]}' ;;
+  ok_mixed)       json='{"jobs":[{"name":"Rust Tests","conclusion":"failure","steps":[{"name":"Initialize containers","conclusion":"failure"}]},{"name":"Gate · runtime SQL contract","conclusion":"failure","steps":[{"name":"cargo build","conclusion":"failure"}]}]}' ;;
+  nostep)         json='{"jobs":[{"name":"Frontend Build & Bundle Check","conclusion":"failure","steps":[{"name":"Install dependencies","conclusion":"success"}]}]}' ;;
+  flaky)          json='{"jobs":[{"name":"Rust Audit","conclusion":"failure","steps":[{"name":"Set up job","conclusion":"failure"}]}]}' ;;
+  timeout_infra)  json='{"jobs":[{"name":"OpenAPI Contract Gate（W6-C · spec）","conclusion":"timed_out","steps":[{"name":"Set up job","conclusion":"timed_out"},{"name":"Run openapi-gen","conclusion":"skipped"}]}]}' ;;
+  timeout_nostep) json='{"jobs":[{"name":"Rust Tests","conclusion":"timed_out","steps":[{"name":"Set up job","conclusion":"success"},{"name":"Run tests","conclusion":"success"}]}]}' ;;
+  empty)          json='{"jobs":[]}' ;;
+  *)              printf 'gh(fake): 未知 mode %s\n' "$mode" >&2; exit 1 ;;
+esac
+# 自证依赖真 jq 解析表达式：缺了就明着红，绝不退回「假绿」路径。
+command -v jq >/dev/null 2>&1 || { printf 'gh(fake): 自证需要 jq\n' >&2; exit 1; }
+printf '%s' "$json" | jq -r "$expr"
 FAKE
     chmod +x "$fakebin/gh"
 
@@ -175,6 +213,11 @@ FAKE
     run_case "读不到明细"         apifail  2 '::error title=infra-red::'
     run_case "明细为空"           empty    2 '::error title=infra-red::'
     run_case "重试后成功"         flaky    0 '::warning title=infra-red::'
+    # 2027-01-02 新增两条：作业 conclusion=timed_out 也必须进明细。
+    # timeout_infra 是真实形态（runner 失联 → `Set up job` 卡到超时），必须判绿；
+    # 注意若归因侧仍只筛 failure，这条会走「明细为空」→ rc=2，断言立刻炸出来。
+    run_case "作业超时·红在 Set up job" timeout_infra  0 '::warning title=infra-red::'
+    run_case "作业整体超时·无失败 step"  timeout_nostep 1 '作业整体超时'
 
     # 反面 1：把白名单退化成「永远 infra」（INFRA_RE=.*）后，同一个 ok_mixed 输入必须**翻成绿**
     #         —— 翻了才证明正例确实吃 INFRA_RE（不是空转）；没翻说明白名单没被真正读取。
@@ -205,7 +248,7 @@ FAKE
         echo "[attrib-selftest] SELFTEST FAIL（${fails} 项）" >&2
         return 1
     fi
-    echo "[attrib-selftest] SELFTEST PASS：全基础设施 / 含非基础设施 / 无失败 step / 读不到明细 / 明细为空 / 重试后成功 六条正例 + 白名单退化、重试短接 两条反例，全部按判据判红或放行"
+    echo "[attrib-selftest] SELFTEST PASS：全基础设施 / 含非基础设施 / 无失败 step / 读不到明细 / 明细为空 / 重试后成功 / 作业超时·红在 Set up job / 作业整体超时·无失败 step 八条正例 + 白名单退化、重试短接 两条反例，全部按判据判红或放行"
     return 0
 }
 
