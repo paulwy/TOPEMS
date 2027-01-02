@@ -220,6 +220,8 @@ jobs:
     runs-on: [self-hosted, Linux, X64, topems-ci]
     timeout-minutes: 10
     outputs:
+      # 本 run 的 head 是否已被同分支新提交取代（长跑作业整组跳过，槽位让给最新 sha）
+      stale: ${{ steps.stale.outputs.stale }}
       rust: ${{ steps.decide.outputs.rust }}
       frontend: ${{ steps.decide.outputs.frontend }}
       i18n: ${{ steps.decide.outputs.i18n }}
@@ -243,6 +245,38 @@ jobs:
       hrm: ${{ steps.decide.outputs.hrm }}
       desktop: ${{ steps.decide.outputs.desktop }}
     steps:
+      - name: Stale head guard
+        id: stale
+        # [2027-01-02] 被同分支新提交取代的 sha 不该再占长跑槽位。24h 实测（ci-heavy PR run
+        # 244 条 / 69 分支）：83% 的槽位分钟（137.7h / 165h）花在「不是本分支最新」的 175 条 run 上，
+        # #2768 的 head 也是排在同分支旧 sha 后面等了 37 分钟才被 GitHub 起跑。
+        # 这里在 run 落地后的第一个作业里判一次：本 run 的 head 已不是 PR 最新 → 长跑作业整组按
+        # if 跳过，verdict 直接给结论，concurrency 组立刻让给最新 sha。
+        # 判不出来（无 token / API 抖动 / 非 PR 事件）一律按「不 stale」放行：宁多跑不漏跑。
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO_SLUG: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -uo pipefail
+          echo "stale=false" >> "$GITHUB_OUTPUT"
+          if [[ "${{ github.event_name }}" != "pull_request" ]]; then
+            echo "::notice::非 PR 事件，不做 stale 判定"
+            exit 0
+          fi
+          latest=$(gh api "repos/${REPO_SLUG}/pulls/${PR_NUMBER}" --jq .head.sha 2>/dev/null || true)
+          if [[ -z "$latest" ]]; then
+            echo "::warning::读不到 PR 最新 head，按不 stale 处理（宁多跑不漏跑）"
+            exit 0
+          fi
+          if [[ "$latest" == "$HEAD_SHA" ]]; then
+            echo "::notice::head 仍是分支最新（${HEAD_SHA:0:10}），照常跑"
+            exit 0
+          fi
+          echo "stale=true" >> "$GITHUB_OUTPUT"
+          echo "::warning::本 run 的 head ${HEAD_SHA:0:10} 已被 ${latest:0:10} 取代：长跑作业整组跳过，槽位让给最新 sha"
+
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -544,7 +578,7 @@ jobs:
   rust-static:
     name: Rust Static (fmt + clippy + cargo check)
     needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.stale != 'true' && ((!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     # 75 → 90：原两条作业各 75 是「单条」口径；合并后按 fmt(1~2) + clippy(5~15) +
     # cargo check(5~20) + checkout/setup(~3) 取和值并留余量。真正的挂死仍由各步骤兜。
@@ -638,7 +672,7 @@ jobs:
   rust-unit:
     name: Rust Unit (doctest + 5-service smoke)
     needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.stale != 'true' && ((!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     # 150 = smoke(≤20) + doctest step 上限 110 + DSN/checkout/setup/收尾余量。
     # job 上限必须大于 step 上限之和，否则会重现「撞 job 上限、日志尾部只有容器收尾」。
@@ -745,7 +779,7 @@ jobs:
   mes-online-check:
     name: Gate · mes online compile (real schema snapshot)
     needs: changes
-    if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.stale != 'true' && ((((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     timeout-minutes: 55
     # [2026-12-31] 迁离 docker service 容器（原 postgres:18）：改用 runner 宿主上的 PG18
@@ -801,7 +835,7 @@ jobs:
     # （job 159606542446 / topems-ws09-03，Diagnose 实测 nproc=4、sccache 0 error）。
     # 编译正确性本来就由 Gate L（cargo check --all-targets -D warnings）与 Rust Lint
     # 在 ci 改动时兜住，这里再把整仓测试目标编一遍纯属浪费；真跑用例留给 rust 改动。
-    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    if: needs.changes.outputs.stale != 'true' && ((((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     # [2026-12-24 #2205] heavy → rust：本作业要编整仓测试目标，落 heavy 池会与长跑作业抢槽、
     # 并可能被分到 4 核 lane（job 159606542446 / ws09-03 即 4 核实测）；rust 池是从 heavy
     # 长跑里拆出来的 6 条独立 lane，避免与长跑抢槽。实际核数由宿主 cgroup CPUQuota 决定，
@@ -1106,7 +1140,7 @@ jobs:
     # ws09 日志 03:58→05:21），占 17 个槽里的 1 个整整一小时四十分钟；而 PR 每 push
     # 都会触发一次，等于把最贵的作业放在最容易重复消费的位置。正确性由 cargo-check /
     # Rust Tests / db-tests 在 PR 上守，覆盖率回归交给夜间 schedule + 手动 dispatch。
-    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))
+    if: needs.changes.outputs.stale != 'true' && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     timeout-minutes: 110
     # [2026-12-31] 迁离 docker service 容器：postgres → 宿主 PG18，redis → 宿主 redis-server
@@ -1262,7 +1296,7 @@ jobs:
     needs: [changes]
     # 2026-12-27：`ci` → `rust_policy`。安全扫描的输入是依赖锁与 deny.toml，scripts/** 改动不影响结论；
     # 改 deny.toml 仍会重跑（rust_policy 命中），改 Rust 也仍会跑（rust 命中）。
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.rust_policy == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.stale != 'true' && ((!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.rust_policy == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
     timeout-minutes: 30
     steps:
@@ -1304,7 +1338,7 @@ jobs:
     # 同上：解耦 rust-test，否则 ci-only PR 上这条安全门禁会被 needs 连带跳过。
     needs: [changes]
     # 2026-12-27：`ci` → `rust_policy`（deny.toml / Rust 依赖锁），口径同 rust-audit。
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.rust_policy == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.stale != 'true' && ((!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.rust_policy == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
     timeout-minutes: 20
     steps:
@@ -1401,7 +1435,7 @@ jobs:
   db-tests:
     name: Gate · DB integration tests (${{ matrix.group }})
     needs: changes
-    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.migration == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.stale != 'true' && ((((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.migration == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, db]
     # [2026-12-19] 75 -> 120：第 7 步是 10 次独立 cargo test（8 crate --lib + shared-auth 2 e2e），
     # 每次 feature 统一结果不同导致公共依赖重编译（crm 一轮就 35 分钟）。实测 2834 断言全绿、
@@ -1616,7 +1650,7 @@ jobs:
     # 2026-12-27：`ci` → `gate_scripts`（scripts/ci/** + 本 workflow 自身）。spec 门实跑的是
     # scripts/ci/spec-floor-check.mjs 这类脚本，以及 Rust 侧路由注解 + docs/api 契约；
     # scripts/pr-*.sh 之类的辅助脚本改动不影响它的结论（#2307 实测：只加一个运维 .sh 排上 91m37s）。
-    if: ((github.event_name != 'push' || github.ref_type != 'branch' || github.ref == 'refs/heads/main') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs_contract == 'true' || needs.changes.outputs.gate_scripts == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.stale != 'true' && (((github.event_name != 'push' || github.ref_type != 'branch' || github.ref == 'refs/heads/main') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs_contract == 'true' || needs.changes.outputs.gate_scripts == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     # 12-26 收敛：spec 改走专用标签 `spec`，每宿主仅 1 条（ws03-07 / ws04-07 / ws07-04 / ws09-06 / ws10-13，
     # 由 /etc/topems/lane-inventory.tsv 声明、topems-label-reconcile.timer 每 5 分钟维持）。原先挂 lane-2 时
     # 一台宿主会同时接 3 条 spec 门禁，同机 3 条 lane 各自从头跑 `cargo build -p topems-server --bin openapi-gen`；
@@ -1739,7 +1773,7 @@ jobs:
     needs: changes
     # 2026-12-27：`ci` → `gate_scripts`。本作业唯一消费的 scripts/ci 输入是 init-test-db.sh
     # 与同类门禁脚本，这两类都在 gate_scripts 里；辅助脚本改动不再排这条 60 分钟作业。
-    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.gate_scripts == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    if: needs.changes.outputs.stale != 'true' && ((((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.gate_scripts == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     # [2026-12-31] lane-1 → db。lane-1 是 4 条 lane、**全部在 ws09 一台宿主**，
     # 而本作业是 heavy-verdict 唯一钉 lane-1 的 PR 侧消费者 —— 于是它成了全仓合并的
     # 串行点，并两次把整个仓库卡死：① 12-30 夜间 ws09 关机 ⇒ lane-1 0/4 ⇒ 本作业
@@ -1812,7 +1846,7 @@ jobs:
     # 2026-12-27：`ci` → `gate_scripts`（它跑的 scripts/ci/check-*.mjs|py|sh 都在里面）。
     # `runs-on` 保持 main 的 `db`（#2314 拆出的 DB 长跑专用池）；本 PR 只改触发口径，
     # 不动路由——路由变更要单独 PR 由 owner 拍（评审：宿主侧 lane 台账仓内无法验证）。
-    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.gate_scripts == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.stale != 'true' && ((((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.gate_scripts == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, db]
     timeout-minutes: 45
     env:
@@ -2200,7 +2234,7 @@ jobs:
   hrm-setup-smoke:
     name: Gate · HRM setup API smoke (baseline rebuild)
     needs: changes
-    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.hrm == 'true' && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.stale != 'true' && ((((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.hrm == 'true' && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, db]
     timeout-minutes: 45
     env:
@@ -2374,6 +2408,13 @@ jobs:
           BASE_GATE_SCRIPTS_OUTCOME: ${{ steps.base_gate_scripts.outcome }}
         run: |
           set -uo pipefail
+          # head 已被同分支新提交取代时，长跑作业整组被 if 跳过：这里直接给结论并退出，
+          # 不算绿也不算红（结论以最新 head 的新 run 为准），也不占用后续步骤的时间。
+          if [[ "${{ needs.changes.outputs.stale }}" == "true" ]]; then
+            echo "::notice::本 run 的 head 已被同分支新提交取代，长跑作业整组跳过；结论以最新 head 的新 run 为准"
+            echo "### Heavy Verdict：head 已被取代，长跑未执行（未占槽位）" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+            exit 0
+          fi
           # base 分支脚本检出失败＝基础设施红（网络/限流），不是本 PR 的代码结论：
           # 打 title=infra-red 注解交给 pr-merge.sh 降级并触发 rerun，不在此判红。
           if [ "${BASE_GATE_SCRIPTS_OUTCOME:-}" != "success" ]; then
