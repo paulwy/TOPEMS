@@ -220,3 +220,23 @@
 处置：在 `config/menu-permission-map.json` 新增 `fe_fine_grained` 登记该码（含依据），
 门禁对登记项放行，并加两条反向判据——登记后页面数组不再引用它判「过期登记」，
 登记的码在 `core_permissions` 不存在判红；`--selftest` 补了对应三条反证。
+
+## 8. owner 口径确认与三处收口（2027-01-03）
+
+**可见性放宽已确认**：把 319 条菜单码从细码收敛为 `<module>:read`，等于把页面**可见性**放宽到
+「持该模块读码即可见」。接口侧本来就是模块门（`require_module_access`），**可达性没有变化**——
+放宽的只是侧边栏是否显示。这是产品口径决定，owner 于 2027-01-03 明确同意，不是缺陷。
+按此口径，本清单里的「收敛」列即最终态，后续门禁不得再要求细码，也不得为此改基线。
+
+**两处判据/接线收口**（同期）：
+
+1. `erp-general-ledger`（ERP 侧边栏里的凭证入口）落点已切到 finance 权威页
+   `FinanceVoucherPage`，后端 `/finance/vouchers` 挂的是 `require_permission("finance:voucher:read")`
+   精确门。因此该 navItem 的 `permission` 必须是 `finance:voucher:read`，不是 `erp:read`；
+   否则「菜单按 erp 码可见、路由按 finance 码鉴权」→ 可见但 403。
+   `finance:voucher:read` 本就在 `enforced` 清单里，门禁 `classify()` 直接放行，无需另开例外。
+   同一收敛迁移 `20270102093450` 的目标值同步改为 `finance:voucher:read`（该码在「未挂门 3 段
+   细码」统计的排除数组里，59 条残留断言不受影响）。
+2. `ci-heavy.yml` 的 MENU-PERM-ALIGN 步骤加 DSN 守卫：门禁在 `--gate` 下遇空 DSN 会
+   `SKIP` 退出 0（照顾离线开发），而 CI 里 DSN 由 job 自己创建，空值只可能是配置被改坏——
+   那一步现在先 `test -n "$DATABASE_URL"`，为空直接判红，避免「门禁没跑=绿」。
