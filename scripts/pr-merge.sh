@@ -23,9 +23,19 @@
 #   - infra-red 全绿，但 required context（默认 ci-fast + Heavy Verdict · 长跑汇总）上挂着 title=infra-red 的注解：
 #              那是「因基础设施故障放行、门禁在本 commit 上没有结论」的自述。绿 ≠ 跑过，
 #              按未判定处理（#2043 / #2066）。
-#   - incomplete 无失败、无未完成，但缺 required context（最常见：ci.yml 因 paths 过滤没触发，
-#               只剩 Gitleaks/Glossary 几条旁路检查）。分支保护会以 BLOCKED 拒绝合并，
-#               所以它和 empty 一样是「未判定」，不许当绿（#1468 就曾被判成 green 却合不了）
+#   - incomplete 无失败、无未完成，但缺 required context，且该 head 上**没有任何未完成的 run**
+#               可能产出它（最常见：ci.yml 因 paths 过滤没触发，只剩 Gitleaks/Glossary 几条旁路检查）。
+#               分支保护会以 BLOCKED 拒绝合并，所以它和 empty 一样是「未判定」，不许当绿
+#               （#1468 就曾被判成 green 却合不了）
+#   - pending-missing
+#               同上「必过 context 没出结论」，但该 head 上**还有 run 未完成**（queued/pending/
+#               in_progress），说明是池子排队、job 还没起跑，不是触发链断了。2027-01-02 #2768
+#               现场：`CI Heavy` run 03:32Z 创建、37 分钟仍 pending（jobs 数 0），GitHub 侧
+#               BLOCKED，而旧脚本把它报成「触发面问题」。两种都拒绝合并，但处置完全不同：
+#               pending-missing 只能等（别动 workflow、别本地替代），incomplete 才去查触发面。
+#               证据：① 该 head 未完成 run 的 job 名里就有它；② 按本地 .github/workflows 把
+#               context 反解成 workflow 显示名，与该 run 的 name 对上（run 还在队列里时 jobs=0，
+#               只能走 ②）。两条都不成立仍按 incomplete。
 #   - error     读不到 check-run（网络/鉴权失败）或返回非 JSON → 状态未知，拒绝；
 #               **不能并进 empty**：empty 是「确实没有检查」，error 是「不知道有没有」
 #   - --require-ci      → 不允许本地替代，CI 没跑完（pending/cancelled/empty）就拒绝
@@ -129,6 +139,11 @@ CI_PENDING=0
 CI_CANCELLED=0
 CI_SOURCE="api"
 CI_MISSING=""
+CI_WAITING=""
+CI_GONE=""
+CI_QUEUED_RUNS=0
+CI_QUEUED_RUN_LIST=""
+CI_QUEUED_JOB_NAMES=""
 CI_INFRA=""
 CI_AGE_MIN=-1
 
@@ -148,12 +163,72 @@ annotation_titles() { # <check_run_id> → 注解 title，一行一条；读不�
     --jq '[.[] | .title // ""] | .[]' 2>/dev/null || return 1
 }
 
+# pending-missing / incomplete 的分界取证：该 head 上是否还有「未完成的 run」可能产出必过 context。
+# ① 强证据：未完成 run 的 job 名里就有该 context（run 已展开 job 时才有）；
+# ② 弱证据：run 还在 GitHub 队列里（pending，jobs 恒为 0），用本地 .github/workflows 把 context
+#    反解成 workflow 显示名，再与 run 的 name 比对（2027-01-02 #2768 就是这种：CI Heavy pending）。
+# 离线自证用 TOPEMS_QUEUED_RUNS_FIXTURE / TOPEMS_QUEUED_RUN_NAMES_FIXTURE / TOPEMS_QUEUED_JOBS_FIXTURE。
+CI_QUEUED_RUN_NAMES=""   # 未完成 run 的显示名，逐行一条（比对用）
+queued_runs_and_jobs() {
+  CI_QUEUED_RUNS=0
+  CI_QUEUED_RUN_LIST=""
+  CI_QUEUED_RUN_NAMES=""
+  CI_QUEUED_JOB_NAMES=""
+  if [[ -n "${TOPEMS_QUEUED_RUNS_FIXTURE:-}" || -n "${TOPEMS_QUEUED_JOBS_FIXTURE:-}" ]]; then
+    CI_QUEUED_RUNS="${TOPEMS_QUEUED_RUNS_FIXTURE:-0}"
+    CI_QUEUED_RUN_LIST="${TOPEMS_QUEUED_RUN_NAMES_FIXTURE:-fixture}"
+    CI_QUEUED_RUN_NAMES="${TOPEMS_QUEUED_RUN_NAMES_FIXTURE:-}"
+    CI_QUEUED_JOB_NAMES="${TOPEMS_QUEUED_JOBS_FIXTURE:-}"
+    return 0
+  fi
+  # --from-file 离线复核、或没有 head sha 时不联网：一律按「没有排队」处理（宁严不宽）
+  [[ -n "${HEAD_SHA:-}" && "$REPO" != "fixture" ]] || return 0
+  local list ids id
+  list=$(gh api "repos/$REPO/actions/runs?head_sha=$HEAD_SHA&per_page=50" \
+    --jq '[.workflow_runs[]
+           | select(.status == "queued" or .status == "pending"
+                 or .status == "in_progress" or .status == "waiting")
+           | {id: .id, name: .name, status: .status}]' 2>/dev/null || true)
+  [[ -n "$list" ]] || return 0
+  CI_QUEUED_RUNS=$(jq -r 'length' <<<"$list" 2>/dev/null || echo 0)
+  CI_QUEUED_RUN_LIST=$(jq -r '[.[] | "\(.name)(\(.status))"] | join("，")' <<<"$list" 2>/dev/null || true)
+  CI_QUEUED_RUN_NAMES=$(jq -r '.[].name' <<<"$list" 2>/dev/null || true)
+  # 只对最近 3 条取 job：够用且不把 API 配额打满
+  ids=$(jq -r '[.[].id] | .[0:3] | .[]' <<<"$list" 2>/dev/null || true)
+  for id in $ids; do
+    CI_QUEUED_JOB_NAMES+=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" \
+      --jq '[.jobs[] | select(.status != "completed") | .name] | .[]' 2>/dev/null || true)$'\n'
+  done
+}
+
+# context → workflow 显示名：读本地克隆的 .github/workflows/*.yml（main 侧视角，够用；
+# 取不到就返回空，此时不会凭猜测判 pending-missing）
+context_workflow_name() { # <context> -> workflow 显示名，可能为空
+  local ctx="$1" f
+  [[ -d .github/workflows ]] || return 0
+  # 必过 context 是「job 显示名」，与 job id 常不同（Heavy Verdict 的 job id 是 heavy-verdict），
+  # 三种写法都要认：job 键整行、job 的 name: 整行、矩阵作业 name: 前缀（"X (${{ matrix.* }})"）。
+  f=$(awk -v k="  $ctx:" '$0 == k { print FILENAME; exit }' .github/workflows/*.yml 2>/dev/null | head -1 || true)
+  if [[ -z "$f" ]]; then
+    f=$(awk -v ctx="$ctx" '
+      /^    name: / {
+        v = $0; sub(/^    name:[ ]*/, "", v); sub(/[ ]+$/, "", v); gsub(/"/, "", v)
+        if (v == ctx) { print FILENAME; exit }
+        if (substr(v, 1, length(ctx) + 2) == ctx " (") { print FILENAME; exit }
+      }' .github/workflows/*.yml 2>/dev/null | head -1 || true)
+  fi
+  [[ -n "$f" ]] || return 0
+  awk 'NR <= 8 && /^name:/{ sub(/^name:[[:space:]]*/, ""); gsub(/"/, ""); print; exit }' "$f"
+}
+
 ci_load() {
   CI_FAILS=""
   CI_TOTAL=0
   CI_PENDING=0
   CI_CANCELLED=0
   CI_MISSING=""
+  CI_WAITING=""
+  CI_GONE=""
   CI_INFRA=""
   if [[ -n "$CI_FROM_FILE" ]]; then
     CI_SOURCE="fixture"
@@ -210,7 +285,31 @@ ci_load() {
       fi
     done < <(required_contexts)
     if [[ -n "$CI_MISSING" ]]; then
-      CI_STATE="incomplete"
+      # 缺必过 context 分两种：该 head 还有 run 在排队（等它跑完）vs 压根没 run（触发面断了）
+      queued_runs_and_jobs
+      local m wf
+      CI_WAITING=""
+      CI_GONE=""
+      if [[ "${CI_QUEUED_RUNS:-0}" -gt 0 ]]; then
+        while IFS= read -r m; do
+          [[ -n "$m" ]] || continue
+          if grep -Fxq -- "$m" <<<"$CI_QUEUED_JOB_NAMES"; then
+            CI_WAITING="${CI_WAITING:+$CI_WAITING,}$m"; continue
+          fi
+          wf=$(context_workflow_name "$m")
+          if [[ -n "$wf" ]] && grep -Fxq -- "$wf" <<<"$CI_QUEUED_RUN_NAMES"; then
+            CI_WAITING="${CI_WAITING:+$CI_WAITING,}$m"; continue
+          fi
+          CI_GONE="${CI_GONE:+$CI_GONE,}$m"
+        done <<< "$(printf '%s' "$CI_MISSING" | tr ',' '\n')"
+      else
+        CI_GONE="$CI_MISSING"
+      fi
+      if [[ -z "$CI_GONE" ]]; then
+        CI_STATE="pending-missing"
+      else
+        CI_STATE="incomplete"
+      fi
     else
       CI_STATE="green"
       # 绿了不等于跑过：required context 上挂着 infra-red 注解时降级成 infra-red。
@@ -429,6 +528,25 @@ if [[ "$SELFTEST" -eq 1 ]]; then
   st_case "ci-fast 与 Heavy Verdict 齐且绿" green \
     '[{"name":"ci-fast","status":"completed","conclusion":"success"},{"name":"Heavy Verdict · 长跑汇总","status":"completed","conclusion":"success"}]'
   TOPEMS_REQUIRED_CONTEXTS="ci-fast"
+  # 2027-01-02 #2768：必过 context 缺失要分「排队等待」与「触发面断链」，否则处置会走错方向
+  TOPEMS_REQUIRED_CONTEXTS="ci-fast,Heavy Verdict · 长跑汇总"
+  TOPEMS_QUEUED_RUNS_FIXTURE=1 TOPEMS_QUEUED_RUN_NAMES_FIXTURE="CI Heavy" \
+  st_case "缺 Heavy 但 CI Heavy 在排队" pending-missing \
+    '[{"name":"ci-fast","status":"completed","conclusion":"success"},{"name":"E2E","status":"completed","conclusion":"skipped"}]' \
+    "Heavy Verdict · 长跑汇总"
+  TOPEMS_QUEUED_RUNS_FIXTURE=0 TOPEMS_QUEUED_RUN_NAMES_FIXTURE="" \
+  TOPEMS_QUEUED_JOBS_FIXTURE="" \
+  st_case "缺 Heavy 且无任何排队 run" incomplete \
+    '[{"name":"ci-fast","status":"completed","conclusion":"success"}]' \
+    "Heavy Verdict · 长跑汇总"
+  TOPEMS_REQUIRED_CONTEXTS="ci-fast,Heavy Verdict · 长跑汇总" \
+  TOPEMS_QUEUED_RUNS_FIXTURE=1 TOPEMS_QUEUED_RUN_NAMES_FIXTURE="Glossary Gate" \
+  TOPEMS_QUEUED_JOBS_FIXTURE="Glossary Gate" \
+  st_case "排队的是别的 workflow 仍判断链" incomplete \
+    '[{"name":"ci-fast","status":"completed","conclusion":"success"}]' \
+    "Heavy Verdict · 长跑汇总"
+  unset TOPEMS_QUEUED_RUNS_FIXTURE TOPEMS_QUEUED_RUN_NAMES_FIXTURE TOPEMS_QUEUED_JOBS_FIXTURE
+  TOPEMS_REQUIRED_CONTEXTS="ci-fast"
   # 放行门禁的收紧判据（非绿态默认拒绝，本地替代要显式开关 + 满 60 分钟）
   st_gate() {  # st_gate <名称> <期望 pass|deny> <ALLOW_LOCAL> <AGE_MIN> [REQUIRE_CI]
     ALLOW_LOCAL="$3"; CI_AGE_MIN="$4"; REQUIRE_CI="${5:-0}"
@@ -532,15 +650,16 @@ if [[ "$SELFTEST" -eq 1 ]]; then
     echo "SELFTEST FAIL：CI 判据、放行门禁、审批别名集、独立评审集、评审口径或规则集通路不成立" >&2
     exit 1
   fi
-  echo "SELFTEST PASS：42 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / 缺 required / required skipped / error / infra-red 3 条 + 放行门禁 5 条 + 审批别名集 6 条（3 空集 + 3 非空集回归） + 独立评审集 5 条（3 空集 + 2 非空集回归） + 评审口径 6 条（评论不撤审批 / 同人 CR 撤销 / 双人各自成立 / CR 后批准 / 只有评论 / 他人评论） + required 回落清单 3 条（缺 Heavy Verdict / 齐了放行 / 回落口径） + 规则集通路 5 条）"
+  echo "SELFTEST PASS：45 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / 缺 required / required skipped / error / infra-red 3 条 + 放行门禁 5 条 + 审批别名集 6 条（3 空集 + 3 非空集回归） + 独立评审集 5 条（3 空集 + 2 非空集回归） + 评审口径 6 条（评论不撤审批 / 同人 CR 撤销 / 双人各自成立 / CR 后批准 / 只有评论 / 他人评论） + required 回落清单 3 条（缺 Heavy Verdict / 齐了放行 / 回落口径） + 规则集通路 5 条）"
   exit 0
 fi
 
 if [[ "$CI_STATE_ONLY" -eq 1 ]]; then
   ci_load
   # 只读 state= 字段：退出码恒 0（green/red/pending/cancelled/empty/incomplete/error 一律 0），不要拿退出码当结论
-  printf 'state=%s source=%s total=%s pending=%s cancelled=%s missing=%s fails=%s\n' \
-    "$CI_STATE" "$CI_SOURCE" "$CI_TOTAL" "$CI_PENDING" "$CI_CANCELLED" "${CI_MISSING:-none}" "${CI_FAILS:-none}"
+  printf 'state=%s source=%s total=%s pending=%s cancelled=%s missing=%s fails=%s queued_runs=%s waiting=%s gone=%s\n' \
+    "$CI_STATE" "$CI_SOURCE" "$CI_TOTAL" "$CI_PENDING" "$CI_CANCELLED" "${CI_MISSING:-none}" "${CI_FAILS:-none}" \
+    "${CI_QUEUED_RUNS:-0}" "${CI_WAITING:-none}" "${CI_GONE:-none}"
   exit 0
 fi
 
@@ -868,10 +987,20 @@ case "$CI_STATE" in
     echo "  确属需要立即放行，才走上面 §紧急放行（--admin + TOPEMS_MERGE_BYPASS 双锁）" >&2
     FAIL=1
     ;;
+  pending-missing)
+    echo "⚠ CI 检查全绿，但必过 context 还没出结论：$CI_MISSING" >&2
+    echo "  该 head 上还有 $CI_QUEUED_RUNS 条 run 未完成（$CI_QUEUED_RUN_LIST）：它在排队/运行，job 还没起跑" >&2
+    echo "  这是池子排队（heavy 单条 45~120 分钟），不是触发面缺失：等它跑完重判，别改 workflow、别走本地替代" >&2
+    FAIL=1
+    ;;
   incomplete)
     echo "✗ CI 检查全绿，但缺 required context：$CI_MISSING" >&2
-    echo "  分支保护会以 BLOCKED 拒绝合并（通常是 ci.yml 被 paths 过滤或触发链断掉，没跑起来）" >&2
+    echo "  该 head 上没有任何未完成的 run 会产出它（排除排队等待），按触发面排查" >&2
+    echo "  常见原因：ci.yml / ci-heavy.yml 的 paths 过滤没命中，或触发链断掉（workflow 改动后 on: 失效）" >&2
     echo "  不用本地门禁替代：required context 缺失是触发器问题，本地再绿也过不了保护规则" >&2
+    if [[ -n "$CI_WAITING" ]]; then
+      echo "  另有这些 context 仍在排队中：$CI_WAITING（它们不是断链，等即可）" >&2
+    fi
     FAIL=1
     ;;
   error)
