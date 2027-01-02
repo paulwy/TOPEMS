@@ -696,6 +696,54 @@ else
 fi
 printf '%s' "$anchors" > "$ANCHOR_STATE" 2>/dev/null || true
 
+# 13) 角色属性期望值比对（2027-01-02 加）
+#    背景：宿主上的角色属性是**派生状态** —— 每个 job 起手都会 ALTER ROLE，落后 base 的作业
+#    会把旧口径写回来。实测 S2 落地后 WS04/WS01/WS07/WS08 的 topems_test 又回到 SUPERUSER，
+#    而日志上没有任何红。做进体检，至少让「被写回去」有据可查。
+#    口径：只读比对、只写日志，不 ALTER 任何角色 —— 改角色会打断在跑作业（连接建立中/新连接），
+#    必须由人挑窗口处理。
+#    去重：与上一轮完全一致就静默；状态变化（含从不符合回到符合）各记一行。
+#    期望值来源：#2744 v8 + #2772（topems_test 摘 CREATEROLE）、#2746（topems_gate 走本机超管）。
+ROLE_ATTR_STATE="${RUNNER_ROLE_ATTR_STATE:-/var/lib/topems/role-attr.state}"
+ROLE_SQL="SELECT rolname||' '||rolsuper::int||rolcreatedb::int||rolcreaterole::int||rolbypassrls::int||rolcanlogin::int FROM pg_roles WHERE rolname IN ('topems_test','topems_db_test','topems_gate','topems_test_runner') ORDER BY rolname"
+role_rows=""
+if command -v psql >/dev/null 2>&1; then
+  role_rows="$(PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -Atc "$ROLE_SQL" 2>/dev/null)"
+  if [ -z "$role_rows" ] && [ "$(id -u)" -eq 0 ]; then
+    role_rows="$(runuser -u postgres -- psql -d postgres -Atc "$ROLE_SQL" 2>/dev/null)"
+  fi
+fi
+if [ -z "$role_rows" ]; then
+  log "WARN 角色属性比对跳过：取不到本机 postgres（psql 缺失 / 口令与入口不符）"
+else
+  declare -A ROLE_EXPECT=([topems_test]=01011 [topems_db_test]=01101 [topems_gate]=00001)
+  role_bad=""
+  while IFS=' ' read -r rn rv; do
+    [ -n "$rn" ] || continue
+    if [ "$rn" = "topems_test_runner" ]; then
+      # 该角色无任何消费者（仓库/宿主 0 引用），处置形态待定；这里只在它仍是超管时报一次
+      case "$rv" in
+        0*) : ;;
+        *) role_bad="${role_bad}${rn}=${rv}(期望 0****，仍 SUPERUSER、无消费者，待处置);" ;;
+      esac
+      continue
+    fi
+    exp="${ROLE_EXPECT[$rn]:-}"
+    [ -n "$exp" ] || continue     # 该台本就没有这个角色（如 WS10 无 topems_test）不算漂移
+    [ "$rv" = "$exp" ] || role_bad="${role_bad}${rn}=${rv}(期望 ${exp});"
+  done <<< "$role_rows"
+  role_now="$(printf '%s\n' "$role_rows" | tr '\n' ' ')"
+  role_prev="$(cat "$ROLE_ATTR_STATE" 2>/dev/null || echo)"
+  if [ -n "$role_bad" ]; then
+    if [ "${role_now}|${role_bad}" != "$role_prev" ]; then
+      log "WARN 角色属性与期望不符：${role_bad}（派生状态：落后 base 的作业会写回来；只报不动手）"
+    fi
+  elif [ -n "$role_prev" ] && [ "${role_now}|" != "$role_prev" ]; then
+    log "角色属性已回到期望值（上一轮曾不符）：${role_now}"
+  fi
+  printf '%s' "${role_now}|${role_bad}" > "$ROLE_ATTR_STATE" 2>/dev/null || true
+fi
+
 if [ -f "$LOG" ]; then
   n=$(wc -l < "$LOG" 2>/dev/null || echo 0)
   # 原位重写：非 root 时 /var/log 里建不了 .tmp（目录不归自己），原来那版会静默不截断
