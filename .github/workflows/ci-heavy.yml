@@ -158,6 +158,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  TOPEMS_TEST_DB_PASSWORD: ${{ secrets.TOPEMS_TEST_DB_PASSWORD }}
   # node 依赖走国内镜像（self-hosted lane 直连 registry.npmjs.org 慢）
   NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
   # node 二进制走 npmmirror：由各 setup-node 步骤的 `mirror:` 输入指定；
@@ -683,13 +684,14 @@ jobs:
       - name: Resolve DSN（宿主 PG18，固定 5432）
         run: |
           SU='postgres://postgres:postgres@localhost:5432/postgres'
-          psql "$SU" -v ON_ERROR_STOP=1 -q <<'SQL'
+          : "${TOPEMS_TEST_DB_PASSWORD:?TOPEMS_TEST_DB_PASSWORD（repo secret）未配置}"
+          psql "$SU" -v ON_ERROR_STOP=1 -v pw="$TOPEMS_TEST_DB_PASSWORD" -q <<'SQL'
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             ELSE
-              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             END IF;
           END
           $$;
@@ -702,11 +704,12 @@ jobs:
           $do$;
           GRANT topems_owner TO topems_test;
 
+          ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD :'pw';
           SQL
           DB="topems_cargo_doctest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
-          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:5432/$DB" >> "$GITHUB_ENV"
+          echo "DATABASE_URL=postgres://topems_test:${TOPEMS_TEST_DB_PASSWORD}@localhost:5432/$DB" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v5
         with:
@@ -877,13 +880,14 @@ jobs:
       - name: Resolve DSN（宿主 PG18 / Redis）
         run: |
           SU='postgres://postgres:postgres@localhost:5432/postgres'
-          psql "$SU" -v ON_ERROR_STOP=1 -q <<'SQL'
+          : "${TOPEMS_TEST_DB_PASSWORD:?TOPEMS_TEST_DB_PASSWORD（repo secret）未配置}"
+          psql "$SU" -v ON_ERROR_STOP=1 -v pw="$TOPEMS_TEST_DB_PASSWORD" -q <<'SQL'
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             ELSE
-              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             END IF;
           END
           $$;
@@ -896,11 +900,12 @@ jobs:
           $do$;
           GRANT topems_owner TO topems_test;
 
+          ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD :'pw';
           SQL
           DB="topems_rusttest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
-          DSN="postgres://topems_test:topems_test_secret@localhost:5432/$DB"
+          DSN="postgres://topems_test:${TOPEMS_TEST_DB_PASSWORD}@localhost:5432/$DB"
           IDX=$(( (GITHUB_RUN_ID + GITHUB_RUN_ATTEMPT) % 8 ))
           R0=$(( IDX * 2 )); R1=$(( IDX * 2 + 1 ))
           redis-cli -n "$R0" flushdb >/dev/null 2>&1 || true
@@ -1149,13 +1154,14 @@ jobs:
       - name: Resolve DSN（宿主 PG18 / Redis）
         run: |
           SU='postgres://postgres:postgres@localhost:5432/postgres'
-          psql "$SU" -v ON_ERROR_STOP=1 -q <<'SQL'
+          : "${TOPEMS_TEST_DB_PASSWORD:?TOPEMS_TEST_DB_PASSWORD（repo secret）未配置}"
+          psql "$SU" -v ON_ERROR_STOP=1 -v pw="$TOPEMS_TEST_DB_PASSWORD" -q <<'SQL'
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             ELSE
-              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             END IF;
           END
           $$;
@@ -1168,11 +1174,12 @@ jobs:
           $do$;
           GRANT topems_owner TO topems_test;
 
+          ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD :'pw';
           SQL
           DB="topems_covtest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
-          DSN="postgres://topems_test:topems_test_secret@localhost:5432/$DB"
+          DSN="postgres://topems_test:${TOPEMS_TEST_DB_PASSWORD}@localhost:5432/$DB"
           IDX=$(( (GITHUB_RUN_ID + GITHUB_RUN_ATTEMPT + 3) % 8 ))
           R0=$(( IDX * 2 )); R1=$(( IDX * 2 + 1 ))
           redis-cli -n "$R0" flushdb >/dev/null 2>&1 || true
@@ -1859,13 +1866,14 @@ jobs:
       - name: Resolve DSN（宿主 PG18，固定 5432）
         run: |
           SU='postgres://postgres:postgres@localhost:5432/postgres'
-          psql "$SU" -v ON_ERROR_STOP=1 -q <<'SQL'
+          : "${TOPEMS_TEST_DB_PASSWORD:?TOPEMS_TEST_DB_PASSWORD（repo secret）未配置}"
+          psql "$SU" -v ON_ERROR_STOP=1 -v pw="$TOPEMS_TEST_DB_PASSWORD" -q <<'SQL'
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             ELSE
-              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             END IF;
           END
           $$;
@@ -1878,11 +1886,12 @@ jobs:
           $do$;
           GRANT topems_owner TO topems_test;
 
+          ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD :'pw';
           SQL
           DB="topems_migtest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
-          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:5432/$DB" >> "$GITHUB_ENV"
+          echo "DATABASE_URL=postgres://topems_test:${TOPEMS_TEST_DB_PASSWORD}@localhost:5432/$DB" >> "$GITHUB_ENV"
           # 下方 up-down-up 清 schema 与 DROP/CREATE DATABASE 的裸 psql/createdb 不读
           # DATABASE_URL；导出库名与 PGPORT，让 libpq 默认连接指向同一个库/端口（#1270）。
           echo "DB_TEST_NAME=$DB" >> "$GITHUB_ENV"
@@ -2242,7 +2251,7 @@ jobs:
       RUSTC_WRAPPER: ''
       PGHOST: localhost
       PGUSER: topems_test
-      PGPASSWORD: topems_test_secret
+      PGPASSWORD: ${{ secrets.TOPEMS_TEST_DB_PASSWORD }}
       HRM_PORT: '18022'
       DEVELOPMENT_MODE: '1'
       APP_ENV: test
@@ -2253,13 +2262,14 @@ jobs:
       - name: Resolve DSN（宿主 PG18，固定 5432）
         run: |
           SU='postgres://postgres:postgres@localhost:5432/postgres'
-          psql "$SU" -v ON_ERROR_STOP=1 -q <<'SQL'
+          : "${TOPEMS_TEST_DB_PASSWORD:?TOPEMS_TEST_DB_PASSWORD（repo secret）未配置}"
+          psql "$SU" -v ON_ERROR_STOP=1 -v pw="$TOPEMS_TEST_DB_PASSWORD" -q <<'SQL'
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             ELSE
-              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS;
             END IF;
           END
           $$;
@@ -2272,11 +2282,12 @@ jobs:
           $do$;
           GRANT topems_owner TO topems_test;
 
+          ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB BYPASSRLS PASSWORD :'pw';
           SQL
           DB="topems_hrm_smoke_test_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\" OWNER topems_test"
-          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:5432/$DB" >> "$GITHUB_ENV"
+          echo "DATABASE_URL=postgres://topems_test:${TOPEMS_TEST_DB_PASSWORD}@localhost:5432/$DB" >> "$GITHUB_ENV"
           echo "DB_TEST_NAME=$DB" >> "$GITHUB_ENV"
           # rebuild-from-baseline.sh 用 `psql -h "$PGHOST"` 且不读 DATABASE_URL，需显式 PGPORT。
           echo "PGPORT=5432" >> "$GITHUB_ENV"
