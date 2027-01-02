@@ -328,6 +328,7 @@ pub async fn get_tenant_by_code(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body = CreateTenantRequest,
     path = "/tenant/create",
     tag = "Core-Tenant",
     responses((status = 200, description = "租户 create POST"), (status = 500, description = "服务内部错误")),
@@ -761,6 +762,7 @@ async fn activate_basic_modules(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body = OnboardTenantRequest,
     path = "/tenant/onboard",
     tag = "Core-Tenant",
     responses((status = 200, description = "租户 onboard POST"), (status = 500, description = "服务内部错误")),
@@ -908,6 +910,7 @@ pub async fn onboard_tenant(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body = UpdateTenantRequest,
     path = "/tenant/{id}",
     tag = "Core-Tenant",
     params(
@@ -1841,6 +1844,7 @@ fn generate_initial_password() -> String {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body = InviteMemberRequest,
     path = "/tenant/{id}/users/invite",
     tag = "Core-Tenant",
     params(
@@ -2328,6 +2332,7 @@ pub async fn remove_member(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body = UpdateMemberRoleRequest,
     path = "/tenant/{id}/users/{user_id}/role",
     tag = "Core-Tenant",
     params(
@@ -2932,6 +2937,7 @@ pub struct SwitchTenantResponse {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["iam:tenant:read", "tenant:iam:user:read", "tenant:iam:user:write"])),
+    request_body = SwitchTenantRequest,
     path = "/tenant/switch",
     tag = "Core-Tenant",
     description = "切换当前账号的默认租户。守卫是 require_any_permission，以下三个码任一即可：iam:tenant:read / tenant:iam:user:read / tenant:iam:user:write；平台管理员仍可切任意账号可见租户，普通账号只能切自己的成员关系。",
@@ -3305,6 +3311,7 @@ pub async fn get_tenant_settings(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/tenant/{id}/settings",
     tag = "Core-Tenant",
     params(
@@ -3380,6 +3387,7 @@ pub async fn get_tenant_branding(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/tenant/{id}/branding",
     tag = "Core-Tenant",
     params(
@@ -3543,6 +3551,7 @@ pub async fn get_tenant_features(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/tenant/{id}/features",
     tag = "Core-Tenant",
     params(
@@ -3751,6 +3760,7 @@ pub async fn get_tenant_domains(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/tenant/{id}/domains",
     tag = "Core-Tenant",
     params(
@@ -3891,6 +3901,7 @@ pub async fn get_tenant_email_config(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/tenant/{id}/email-config",
     tag = "Core-Tenant",
     params(
@@ -4047,6 +4058,7 @@ pub async fn list_tenant_integrations(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/tenant/{id}/integrations",
     tag = "Core-Tenant",
     params(
@@ -4119,6 +4131,7 @@ pub async fn create_tenant_integration(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/tenant/{id}/integrations/{integration_id}",
     tag = "Core-Tenant",
     params(
@@ -4285,6 +4298,7 @@ pub async fn list_tenant_webhooks(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/tenant/{id}/webhooks",
     tag = "Core-Tenant",
     params(
@@ -4345,6 +4359,7 @@ pub async fn create_tenant_webhook(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/tenant/{id}/webhooks/{webhook_id}",
     tag = "Core-Tenant",
     params(
@@ -4539,6 +4554,7 @@ pub async fn get_tenant_security(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/tenant/{id}/security",
     tag = "Core-Tenant",
     params(
@@ -4606,6 +4622,7 @@ pub async fn get_tenant_password_policy(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/tenant/{id}/security/password-policy",
     tag = "Core-Tenant",
     params(
@@ -4785,6 +4802,7 @@ pub async fn list_tenant_api_keys(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/tenant/{id}/security/generate-api-key",
     tag = "Core-Tenant",
     params(
@@ -5229,6 +5247,7 @@ pub async fn revoke_tenant_session(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/tenant/{id}/security/ip-whitelist",
     tag = "Core-Tenant",
     params(
@@ -5446,6 +5465,7 @@ pub async fn get_tenant_subscription(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/tenant/{id}/billing/plan",
     tag = "Core-Tenant",
     params(
@@ -5532,6 +5552,7 @@ pub async fn cancel_tenant_subscription(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/tenant/{id}/billing/card",
     tag = "Core-Tenant",
     params(

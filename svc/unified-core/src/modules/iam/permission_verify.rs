@@ -5,6 +5,7 @@ use axum::{extract::State, Extension, Json};
 use serde::{Deserialize, Serialize};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 fn err_json(code: u16, message: &str) -> Response {
@@ -224,7 +225,7 @@ async fn verify_user_permission(
     count > 0
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct CheckResourcePermissionRequest {
     pub resource_type: String,
     pub resource_id: Uuid,
@@ -234,6 +235,7 @@ pub struct CheckResourcePermissionRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["admin:iam:write"])),
+    request_body = CheckResourcePermissionRequest,
     path = "/iam/permissions/check-resource",
     tag = "Core-IAM",
     responses(

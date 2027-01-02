@@ -19,8 +19,9 @@ use tokio::sync::RwLock;
 use tracing::warn;
 
 use crate::AppState;
+use utoipa::ToSchema;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct AntiReplayConfig {
     pub enabled: bool,
     pub tolerance_secs: u64,

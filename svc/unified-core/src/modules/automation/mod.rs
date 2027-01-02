@@ -17,6 +17,7 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_auth::middleware::try_tenant_id_from_claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::response::PaginatedResponse;
+use utoipa::ToSchema;
 
 // ─── Models ──────────────────────────────────────────────────────────────────
 
@@ -42,7 +43,7 @@ pub struct AutomationRule {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct CreateRuleRequest {
     pub name: String,
     pub code: String,
@@ -55,7 +56,7 @@ pub struct CreateRuleRequest {
     pub status: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct UpdateRuleRequest {
     pub name: Option<String>,
     pub description: Option<String>,
@@ -102,7 +103,7 @@ pub struct AutomationVariable {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct CreateVariableRequest {
     pub key: String,
     pub value: String,
@@ -112,7 +113,7 @@ pub struct CreateVariableRequest {
     pub is_secret: Option<bool>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct UpdateVariableRequest {
     pub value: Option<String>,
     pub description: Option<String>,
@@ -120,7 +121,7 @@ pub struct UpdateVariableRequest {
     pub is_secret: Option<bool>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct BulkImportRequest {
     pub variables: Vec<CreateVariableRequest>,
 }
@@ -153,17 +154,17 @@ pub struct ResourceItem {
     pub icon: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct SaveCanvasRequest {
     pub canvas: Value,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct TriggerRequest {
     pub input_variables: Option<Value>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct PurgeRequest {
     pub before: Option<String>,
     pub status: Option<String>,
@@ -393,6 +394,7 @@ pub async fn get_rule_by_code(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:automation:write"])),
+    request_body = CreateRuleRequest,
     path = "/automation/rules",
     tag = "Core-Automation",
     responses((status = 200, description = "Core automation/rules POST"), (status = 500, description = "服务内部错误")),
@@ -458,6 +460,7 @@ pub async fn create_rule(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["system:automation:write"])),
+    request_body = UpdateRuleRequest,
     path = "/automation/rules/{id}",
     tag = "Core-Automation",
     params(
@@ -762,6 +765,7 @@ pub async fn duplicate_rule(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:automation:write"])),
+    request_body = Option<TriggerRequest>,
     path = "/automation/rules/{id}/trigger",
     tag = "Core-Automation",
     params(
@@ -1289,6 +1293,7 @@ pub async fn get_run_log_by_id(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:automation:write"])),
+    request_body = PurgeRequest,
     path = "/automation/runs/purge",
     tag = "Core-Automation",
     responses((status = 200, description = "Core automation/runs/purge POST"), (status = 500, description = "服务内部错误")),
@@ -1480,6 +1485,7 @@ pub async fn get_variable(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:automation:write"])),
+    request_body = CreateVariableRequest,
     path = "/automation/variables",
     tag = "Core-Automation",
     responses((status = 200, description = "Core automation/variables POST"), (status = 500, description = "服务内部错误")),
@@ -1549,6 +1555,7 @@ pub async fn create_variable(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["system:automation:write"])),
+    request_body = UpdateVariableRequest,
     path = "/automation/variables/{key}",
     tag = "Core-Automation",
     params(
@@ -1738,6 +1745,7 @@ pub async fn reveal_variable(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:automation:write"])),
+    request_body = BulkImportRequest,
     path = "/automation/variables/bulk-import",
     tag = "Core-Automation",
     responses((status = 200, description = "Core automation/variables/bulk-import POST"), (status = 500, description = "服务内部错误")),
@@ -2066,6 +2074,7 @@ pub async fn get_designer_canvas(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["system:automation:write"])),
+    request_body = SaveCanvasRequest,
     path = "/automation/designer/canvas/{rule_id}",
     tag = "Core-Automation",
     params(
@@ -2130,6 +2139,7 @@ pub async fn save_designer_canvas(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:automation:write"])),
+    request_body = SaveCanvasRequest,
     path = "/automation/designer/canvas/{rule_id}/validate",
     tag = "Core-Automation",
     params(

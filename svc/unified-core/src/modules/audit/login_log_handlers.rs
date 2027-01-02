@@ -21,6 +21,7 @@ use super::login_status::LoginStatus;
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:audit"])),
+    request_body = RecordLoginRequest,
     path = "/login-log/logs",
     tag = "OpenAPI-Backfill",
     responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
@@ -335,6 +336,7 @@ pub async fn delete_login_log(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:audit"])),
+    request_body = DeleteLoginLogRequest,
     path = "/login-log/logs/batch-delete",
     tag = "OpenAPI-Backfill",
     responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),

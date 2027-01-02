@@ -158,6 +158,7 @@ pub async fn get_my_permissions(
 #[utoipa::path(
     post,
     security(("BearerAuth" = [])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/iam/users/me/permissions/check",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /users/me/permissions/check"), (status = 500, description = "服务内部错误")),
@@ -209,6 +210,7 @@ pub async fn check_my_permission(
 #[utoipa::path(
     put,
     security(("BearerAuth" = [])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/iam/users/me",
     tag = "Auto-Backfill",
     responses((status = 200, description = "put /users/me"), (status = 500, description = "服务内部错误")),
@@ -414,6 +416,7 @@ pub async fn update_current_user(
 #[utoipa::path(
     post,
     security(("BearerAuth" = [])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/iam/users/me/password",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /users/me/password"), (status = 500, description = "服务内部错误")),
@@ -618,6 +621,7 @@ pub async fn change_my_password(
 #[utoipa::path(
     post,
     security(("BearerAuth" = [])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/iam/users/me/avatar",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /users/me/avatar"), (status = 500, description = "服务内部错误")),

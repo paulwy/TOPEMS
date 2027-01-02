@@ -105,6 +105,7 @@ pub async fn list_comments(
 #[utoipa::path(
     post,
     security(("BearerAuth" = [])),
+    request_body = CreateCommentRequest,
     path = "/comments",
     tag = "Core-Engagement",
     responses((status = 200, description = "/comments post"), (status = 500, description = "服务内部错误")),
@@ -185,6 +186,7 @@ pub async fn create_comment(
 #[utoipa::path(
     put,
     security(("BearerAuth" = [])),
+    request_body = UpdateCommentRequest,
     path = "/comments/{id}",
     tag = "Core-Engagement",
     params(
@@ -411,6 +413,7 @@ pub async fn list_favorites(
 #[utoipa::path(
     post,
     security(("BearerAuth" = [])),
+    request_body = AddFavoriteRequest,
     path = "/favorites",
     tag = "Core-Engagement",
     responses((status = 200, description = "/favorites post"), (status = 500, description = "服务内部错误")),

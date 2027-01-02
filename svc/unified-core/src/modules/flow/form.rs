@@ -18,6 +18,7 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use uuid::Uuid;
 
 use crate::AppState;
+use utoipa::ToSchema;
 
 fn fail(code: u16, msg: &str) -> Response {
     let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
@@ -68,7 +69,7 @@ pub struct ListQuery {
     pub workflow_id: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateBody {
     pub name: String,
     pub description: Option<String>,
@@ -80,7 +81,7 @@ pub struct CreateBody {
     pub workflow_id: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateBody {
     pub name: Option<String>,
     pub description: Option<String>,
@@ -93,17 +94,17 @@ pub struct UpdateBody {
     pub workflow_id: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CopyBody {
     pub name: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct DataBody {
     pub data: Option<Value>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ImportBody {
     pub name: String,
     pub category: Option<String>,
@@ -307,6 +308,7 @@ pub async fn forms_by_workflow(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = CreateBody,
     path = "/api/core/flow/form-definitions",
     tag = "flow",
     responses((status = 200, description = "OK", body = serde_json::Value))
@@ -399,6 +401,7 @@ pub async fn get_form_definition(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = UpdateBody,
     path = "/api/core/flow/form-definitions/{id}",
     params(("id" = String, Path, description = "表单定义 ID")),
     tag = "flow",
@@ -644,6 +647,7 @@ pub async fn publish_form(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = CopyBody,
     path = "/api/core/flow/form-definitions/{id}/copy",
     params(("id" = String, Path, description = "表单定义 ID")),
     tag = "flow",
@@ -957,6 +961,7 @@ pub async fn rollback_version(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = DataBody,
     path = "/api/core/flow/form-definitions/{id}/preview",
     params(("id" = String, Path, description = "表单定义 ID")),
     tag = "flow",
@@ -1013,6 +1018,7 @@ pub async fn preview_form(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = DataBody,
     path = "/api/core/flow/form-definitions/{id}/validate",
     params(("id" = String, Path, description = "表单定义 ID")),
     tag = "flow",
@@ -1140,6 +1146,7 @@ pub async fn export_form(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = ImportBody,
     path = "/api/core/flow/form-definitions/import",
     tag = "flow",
     responses((status = 200, description = "OK", body = serde_json::Value))

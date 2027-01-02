@@ -17,6 +17,7 @@ use std::time::Duration;
 
 use crate::shared::SseSessionManager;
 use crate::AppState;
+use utoipa::ToSchema;
 
 // ===== SSE Event Types =====
 
@@ -29,7 +30,7 @@ pub struct EndpointEventData {
 }
 
 /// Request body for `POST /api/sse/session/{session_id}`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct SseSessionRequest {
     /// Optional event type (defaults to "message").
     #[serde(default = "default_event_type")]
@@ -203,6 +204,7 @@ pub async fn sse_connect_handler(
 #[utoipa::path(
     post,
     path = "/api/sse/session/{session_id}",
+    request_body = SseSessionRequest,
     tag = "realtime",
     security(()),
     params(("session_id" = String, Path, description = "SSE 会话 ID，取自 connect 首帧 endpoint 事件")),

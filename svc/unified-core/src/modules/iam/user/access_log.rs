@@ -397,6 +397,7 @@ pub async fn get_user_access_logs(
 #[utoipa::path(
     post,
     security(("BearerAuth" = [])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/iam/access-logs",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /iam/access-logs"), (status = 500, description = "服务内部错误")),

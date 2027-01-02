@@ -194,6 +194,7 @@ pub async fn list_roles(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["iam:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/iam/roles",
     tag = "Auto-Backfill",
     responses(
@@ -476,6 +477,7 @@ pub async fn get_role(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["iam:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/iam/roles/{id}",
     tag = "Auto-Backfill",
     params(
@@ -996,6 +998,7 @@ pub async fn get_role_permissions(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["iam:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/iam/roles/{id}/permissions",
     tag = "Auto-Backfill",
     params(

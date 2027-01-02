@@ -837,6 +837,7 @@ pub async fn get_user(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["iam:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/iam/users/{id}",
     tag = "Auto-Backfill",
     params(

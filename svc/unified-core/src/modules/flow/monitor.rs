@@ -281,12 +281,12 @@ pub struct WorkflowSla {
     pub compliance_rate: f64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct SkipNodeRequest {
     pub node_id: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct ForceActionRequest {
     pub reason: Option<String>,
 }
@@ -2372,6 +2372,7 @@ async fn insert_force_audit(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = SkipNodeRequest,
     path = "/api/core/flow/monitor/instances/{id}/skip",
     tag = "Auto-Backfill",
     params(
@@ -2459,6 +2460,7 @@ pub async fn skip_node(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = Option<ForceActionRequest>,
     path = "/api/core/flow/monitor/instances/{id}/force-complete",
     tag = "Auto-Backfill",
     params(
@@ -2487,6 +2489,7 @@ pub async fn force_complete_instance(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = Option<ForceActionRequest>,
     path = "/api/core/flow/monitor/instances/{id}/complete",
     tag = "Auto-Backfill",
     params(
@@ -2573,6 +2576,7 @@ pub async fn force_complete(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = Option<ForceActionRequest>,
     path = "/api/core/flow/monitor/instances/{id}/force-terminate",
     tag = "Auto-Backfill",
     params(
@@ -2601,6 +2605,7 @@ pub async fn force_terminate_instance(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = Option<ForceActionRequest>,
     path = "/api/core/flow/monitor/instances/{id}/terminate",
     tag = "Auto-Backfill",
     params(

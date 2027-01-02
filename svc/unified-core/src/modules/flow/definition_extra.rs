@@ -233,6 +233,7 @@ pub async fn compare_versions(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/core/flow/workflows/{id}/copy",
     tag = "Flow-Definition",
     params(("id" = String, Path, description = "源流程 ID")),

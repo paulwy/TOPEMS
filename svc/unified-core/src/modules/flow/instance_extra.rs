@@ -18,6 +18,7 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use uuid::Uuid;
 
 use crate::AppState;
+use utoipa::ToSchema;
 
 fn fail(code: u16, msg: &str) -> Response {
     let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
@@ -50,7 +51,7 @@ macro_rules! with_scope {
     }};
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct TerminateBody {
     pub reason: Option<String>,
 }
@@ -143,6 +144,7 @@ pub async fn activate_instance(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = TerminateBody,
     path = "/api/core/flow/instances/{id}/terminate",
     tag = "Flow-Instance",
     params(("id" = String, Path, description = "实例 ID")),
@@ -226,6 +228,7 @@ pub async fn get_instance_variables(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/core/flow/instances/{id}/variables",
     tag = "Flow-Instance",
     params(("id" = String, Path, description = "实例 ID")),

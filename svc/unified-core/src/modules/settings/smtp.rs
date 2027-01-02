@@ -19,11 +19,12 @@ use sqlx::Row;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::{response::ApiResponse, TopemsError};
+use utoipa::ToSchema;
 
 const SMTP_CONFIG_KEY: &str = "smtp_config";
 const PASSWORD_MASK: &str = "********";
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct SmtpConfig {
     pub enabled: bool,
     pub host: String,
@@ -56,7 +57,7 @@ impl Default for SmtpConfig {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct TestEmailRequest {
     pub to: String,
     /// Optional inline config to test before saving. If omitted, the saved
@@ -150,6 +151,7 @@ pub async fn get_smtp_config(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["system:write"])),
+    request_body = SmtpConfig,
     path = "/system/settings/smtp",
     tag = "Core-System",
     params(
@@ -254,6 +256,7 @@ pub async fn update_smtp_config(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:write"])),
+    request_body = TestEmailRequest,
     path = "/system/settings/smtp/test",
     tag = "Core-System",
     params(

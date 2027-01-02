@@ -1528,6 +1528,7 @@ pub async fn logout(
 #[utoipa::path(
     post,
     security(("BearerAuth" = [])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/iam/auth/forgot-password",
     tag = "Core-IAM",
     responses(
@@ -1714,6 +1715,7 @@ pub async fn forgot_password(
 #[utoipa::path(
     post,
     security(("BearerAuth" = [])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/core/iam/auth/reset-password",
     tag = "Core",
     responses(

@@ -1471,6 +1471,7 @@ async fn publish_master_data_event(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:write"])),
+    request_body = CreateMasterDataRefRequest,
     path = "/mdm/refs",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1514,6 +1515,7 @@ pub async fn create_ref_handler(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["system:write"])),
+    request_body = UpdateMasterDataRefRequest,
     path = "/mdm/refs/{master_data_id}",
     params(("master_data_id" = String, Path, description = "master_data_id")),
     responses(
@@ -2121,6 +2123,7 @@ pub struct ReconciliationLogQuery {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:write"])),
+    request_body = CreateApprovalRequest,
     path = "/mdm/approvals",
     tag = "Core-MDM",
     responses((status = 200, description = "/mdm/approvals post"), (status = 500, description = "服务内部错误")),
@@ -2171,6 +2174,7 @@ pub async fn create_approval_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:write"])),
+    request_body = ReviewApprovalRequest,
     path = "/mdm/approvals/{approval_id}/review",
     tag = "Core-MDM",
     params(

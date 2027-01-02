@@ -7,6 +7,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 /// 通用评论（对齐前端 Comment 契约）。
@@ -32,7 +33,7 @@ pub struct Comment {
 }
 
 /// 创建评论请求（对齐 CreateCommentRequest）。
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct CreateCommentRequest {
     pub content: String,
     pub entity_type: String,
@@ -42,7 +43,7 @@ pub struct CreateCommentRequest {
 }
 
 /// 更新评论请求（仅改内容，对齐 UpdateCommentRequest）。
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct UpdateCommentRequest {
     pub content: String,
 }
@@ -68,7 +69,7 @@ pub struct Favorite {
 }
 
 /// 添加收藏请求（对齐 AddFavoriteRequest）。
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct AddFavoriteRequest {
     pub entity_type: String,
     pub entity_id: String,

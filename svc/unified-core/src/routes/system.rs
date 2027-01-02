@@ -7,8 +7,9 @@ use axum::{Json, Router};
 use crate::middleware::permission::require_permission;
 use crate::AppState;
 use topems_shared_core::response::ApiResponse;
+use utoipa::ToSchema;
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(serde::Serialize, serde::Deserialize, ToSchema)]
 pub struct SystemConfig {
     site_name: String,
     site_url: String,
@@ -27,7 +28,7 @@ pub struct SystemConfig {
     max_login_attempts: i32,
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(serde::Serialize, serde::Deserialize, ToSchema)]
 pub struct CacheConfig {
     enabled: bool,
     provider: String,
@@ -35,7 +36,7 @@ pub struct CacheConfig {
     max_size_mb: i32,
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(serde::Serialize, serde::Deserialize, ToSchema)]
 pub struct LogConfig {
     level: String,
     format: String,
@@ -47,7 +48,7 @@ pub struct LogConfig {
     enable_syslog: bool,
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(serde::Serialize, serde::Deserialize, ToSchema)]
 pub struct SystemParams {
     params: serde_json::Value,
 }
@@ -98,6 +99,7 @@ pub async fn get_system_config(State(_state): State<AppState>) -> Response {
 #[utoipa::path(
     put,
     path = "/api/core/system/config",
+    request_body = SystemConfig,
     tag = "Core-System",
     responses(
         (status = 200, description = "OK"),
@@ -139,6 +141,7 @@ pub async fn get_cache_config(State(_state): State<AppState>) -> Response {
 #[utoipa::path(
     put,
     path = "/api/core/system/cache/config",
+    request_body = CacheConfig,
     tag = "Core-System",
     responses(
         (status = 200, description = "OK"),
@@ -222,6 +225,7 @@ pub async fn get_log_config(State(_state): State<AppState>) -> Response {
 #[utoipa::path(
     put,
     path = "/api/core/system/log/config",
+    request_body = LogConfig,
     tag = "Core-System",
     responses(
         (status = 200, description = "OK"),
@@ -260,6 +264,7 @@ pub async fn get_system_params(State(_state): State<AppState>) -> Response {
 #[utoipa::path(
     put,
     path = "/api/core/system/params",
+    request_body = SystemParams,
     tag = "Core-System",
     responses(
         (status = 200, description = "OK"),
@@ -311,6 +316,7 @@ pub async fn get_cache_config_v1(State(state): State<AppState>) -> Response {
 #[utoipa::path(
     put,
     path = "/api/core/system/v1/cache/config",
+    request_body = CacheConfig,
     tag = "Core-System",
     responses(
         (status = 200, description = "OK"),
@@ -362,6 +368,7 @@ pub async fn get_system_config_v1(State(state): State<AppState>) -> Response {
 #[utoipa::path(
     put,
     path = "/api/core/system/v1/config",
+    request_body = SystemConfig,
     tag = "Core-System",
     responses(
         (status = 200, description = "OK"),
@@ -397,6 +404,7 @@ pub async fn get_log_config_v1(State(state): State<AppState>) -> Response {
 #[utoipa::path(
     put,
     path = "/api/core/system/v1/log/config",
+    request_body = LogConfig,
     tag = "Core-System",
     responses(
         (status = 200, description = "OK"),
@@ -432,6 +440,7 @@ pub async fn get_system_params_v1(State(state): State<AppState>) -> Response {
 #[utoipa::path(
     put,
     path = "/api/core/system/v1/params",
+    request_body = SystemParams,
     tag = "Core-System",
     responses(
         (status = 200, description = "OK"),
