@@ -236,6 +236,7 @@ pub async fn delete_permission(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["iam:permission:create"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/iam/permissions",
     tag = "Auto-Backfill",
     responses(

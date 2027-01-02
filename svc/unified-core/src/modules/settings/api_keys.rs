@@ -19,6 +19,7 @@ use sqlx::Row;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::{response::ApiResponse, TopemsError};
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 const API_KEY_PREFIX: &str = "api_key_";
@@ -36,7 +37,7 @@ pub struct ApiKeyEntry {
     pub last_used: Option<DateTime<Utc>>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateApiKeyRequest {
     pub name: String,
     pub key_type: String,
@@ -156,6 +157,7 @@ pub async fn list_api_keys(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:write"])),
+    request_body = CreateApiKeyRequest,
     path = "/system/api-keys",
     tag = "Core-System",
     params(
@@ -401,7 +403,7 @@ pub async fn get_api_key(
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateApiKeyRequest {
     pub name: Option<String>,
     pub key_type: Option<String>,
@@ -412,6 +414,7 @@ pub struct UpdateApiKeyRequest {
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["system:write"])),
+    request_body = UpdateApiKeyRequest,
     path = "/system/api-keys/{id}",
     tag = "Core-System",
     params(

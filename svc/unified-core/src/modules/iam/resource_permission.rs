@@ -165,7 +165,7 @@ fn resolve_grant_scope(scope: IamScope, role_tenant: Option<Uuid>) -> GrantScope
     path = "/iam/roles/{id}/resource-permissions",
     tag = "IAM-ResourceAcl",
     params(("id" = String, Path, description = "角色 ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
 
     responses(
         (status = 200, description = "角色资源授权成功"),
@@ -340,7 +340,7 @@ pub async fn grant_role_resource_permissions(
     path = "/iam/roles/{id}/resource-permissions",
     tag = "IAM-ResourceAcl",
     params(("id" = String, Path, description = "角色 ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
 
     responses(
         (status = 200, description = "角色资源权限撤销成功"),
@@ -486,7 +486,7 @@ pub async fn revoke_role_resource_permissions(
     path = "/iam/users/{user_id}/resource-permissions",
     tag = "IAM-ResourceAcl",
     params(("user_id" = String, Path, description = "用户 ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
 
     responses(
         (status = 200, description = "用户资源例外设置成功"),
@@ -686,7 +686,7 @@ pub async fn set_user_resource_exception(
     path = "/iam/users/{user_id}/resource-permissions",
     tag = "IAM-ResourceAcl",
     params(("user_id" = String, Path, description = "用户 ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
 
     responses(
         (status = 200, description = "用户资源例外移除成功"),

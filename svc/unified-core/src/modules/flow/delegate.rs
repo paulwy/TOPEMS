@@ -89,7 +89,7 @@ pub struct DelegateListQuery {
     pub user_id: Option<Uuid>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateDelegateRequest {
     pub delegator_id: Option<Uuid>,
     pub attorney_id: Uuid,
@@ -100,7 +100,7 @@ pub struct CreateDelegateRequest {
     pub reason: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateDelegateRequest {
     pub attorney_id: Option<Uuid>,
     pub workflow_id: Option<Uuid>,
@@ -254,6 +254,7 @@ pub async fn get_delegate(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = CreateDelegateRequest,
     path = "/api/core/flow/delegates",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/core/flow/delegates"), (status = 500, description = "服务内部错误")),
@@ -319,6 +320,7 @@ pub async fn create_delegate(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = UpdateDelegateRequest,
     path = "/api/core/flow/delegates/{id}",
     tag = "Auto-Backfill",
     params(

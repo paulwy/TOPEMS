@@ -64,7 +64,7 @@ pub async fn list_workspaces(
     security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/workspaces",
     tag = "Doc",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "创建成功"),
         (status = 400, description = "名称不能为空"),
@@ -137,7 +137,7 @@ pub async fn get_workspace(
     path = "/api/core/doc/workspaces/{workspace_id}",
     tag = "Doc",
     params(("workspace_id" = Uuid, Path, description = "工作区ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "更新成功"),
         (status = 404, description = "工作区不存在"),
@@ -250,7 +250,7 @@ pub async fn list_template_versions(
     path = "/api/core/doc/templates/{template_id}/versions",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "模板ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "创建成功"),
         (status = 404, description = "模板不存在"),
@@ -334,7 +334,7 @@ pub async fn get_template_version(
         ("template_id" = Uuid, Path, description = "模板ID"),
         ("version" = i32, Path, description = "版本号"),
     ),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "更新成功"),
         (status = 404, description = "版本不存在"),
@@ -459,7 +459,7 @@ pub async fn rollback_template_version(
         ("template_id" = Uuid, Path, description = "模板ID"),
         ("version" = i32, Path, description = "源版本号"),
     ),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "fork 成功"),
         (status = 404, description = "版本不存在"),
@@ -540,7 +540,7 @@ pub async fn diff_template_version(
     path = "/api/core/doc/templates/{template_id}/versions/compare",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "模板ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "对比结果"),
         (status = 400, description = "缺少 version_a / version_b"),
@@ -586,7 +586,7 @@ pub async fn compare_template_versions(
     path = "/api/core/doc/templates/{template_id}/approvals",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "模板ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "提交成功"),
         (status = 400, description = "无可提交版本 / 已有待审批单"),
@@ -638,7 +638,7 @@ pub async fn create_approval(
     path = "/api/core/doc/templates/{template_id}/submit",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "模板ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "提交成功"),
         (status = 400, description = "无可提交版本 / 已有待审批单"),
@@ -732,7 +732,7 @@ async fn decide(
     path = "/api/core/doc/templates/approvals/{approval_id}/approve",
     tag = "Doc",
     params(("approval_id" = Uuid, Path, description = "审批单ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "审批通过"),
         (status = 400, description = "审批单不在待审批状态"),
@@ -769,7 +769,7 @@ pub async fn approve_approval(
     path = "/api/core/doc/templates/approvals/{approval_id}/reject",
     tag = "Doc",
     params(("approval_id" = Uuid, Path, description = "审批单ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "已驳回"),
         (status = 400, description = "审批单不在待审批状态"),
@@ -847,7 +847,7 @@ pub async fn cancel_approval(
     path = "/api/core/doc/templates/{template_id}/assignments",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "模板ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "分配成功"),
         (status = 404, description = "模板不存在"),
@@ -926,7 +926,7 @@ pub async fn get_template_usage(
     path = "/api/core/doc/templates/{template_id}/clone",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "源模板ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "克隆成功"),
         (status = 404, description = "模板不存在"),
@@ -967,7 +967,7 @@ pub async fn clone_template(
     path = "/api/core/doc/templates/{template_id}/duplicate",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "源模板ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "复制成功"),
         (status = 404, description = "模板不存在"),
@@ -1038,7 +1038,7 @@ pub async fn export_template(
     path = "/api/core/doc/templates/{template_id}/render",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "模板ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "渲染结果"),
         (status = 404, description = "模板不存在"),
@@ -1078,7 +1078,7 @@ pub async fn render_template(
     path = "/api/core/doc/templates/{template_id}/dependencies",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "模板ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "登记成功"),
         (status = 400, description = "自依赖或循环依赖"),
@@ -1130,7 +1130,7 @@ pub async fn add_dependency(
     path = "/api/core/doc/templates/{template_id}/toggle-status",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "模板ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "状态已切换"),
         (status = 404, description = "模板不存在"),
@@ -1288,7 +1288,7 @@ pub async fn get_workspace_tree(
     path = "/api/core/doc/workspaces/{workspace_id}/move",
     tag = "Doc",
     params(("workspace_id" = Uuid, Path, description = "工作区ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "移动成功"),
         (status = 400, description = "目标文件夹是自身子目录"),
@@ -1339,7 +1339,7 @@ pub async fn move_items(
     path = "/api/core/doc/workspaces/{workspace_id}/copy",
     tag = "Doc",
     params(("workspace_id" = Uuid, Path, description = "工作区ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "复制成功"),
         (status = 404, description = "工作区或目标文件夹不存在"),
@@ -1386,7 +1386,7 @@ pub async fn copy_items(
     path = "/api/core/doc/workspaces/{workspace_id}/sort",
     tag = "Doc",
     params(("workspace_id" = Uuid, Path, description = "工作区ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "排序已写回"),
         (status = 400, description = "sort_by/order 取值不支持"),

@@ -21,6 +21,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use crate::AppState;
+use utoipa::ToSchema;
 
 fn internal<T>(what: &str, e: impl std::fmt::Display) -> ApiResponse<T> {
     tracing::error!("{}: {}", what, e);
@@ -37,7 +38,7 @@ pub struct AttachmentListQuery {
     pub offset: Option<i64>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct CreateAttachmentRequest {
     pub file_id: String,
     pub entity_type: String,
@@ -166,6 +167,7 @@ pub async fn get_attachment(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["file:write"])),
+    request_body = CreateAttachmentRequest,
     path = "/api/core/file/attachments",
     tag = "File-Attachment",
     responses((status = 200, description = "绑定附件"), (status = 404, description = "文件不存在"))

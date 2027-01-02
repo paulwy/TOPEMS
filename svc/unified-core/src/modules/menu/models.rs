@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
@@ -66,7 +67,7 @@ pub struct MenuTreeResponse {
     pub total: usize,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct CreateMenuGroupRequest {
     pub name: String,
     pub code: String,
@@ -74,7 +75,7 @@ pub struct CreateMenuGroupRequest {
     pub sort_order: Option<i32>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct UpdateMenuGroupRequest {
     pub name: Option<String>,
     pub code: Option<String>,
@@ -83,7 +84,7 @@ pub struct UpdateMenuGroupRequest {
     pub status: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct CreateMenuRequest {
     pub group_id: Uuid,
     pub parent_id: Option<Uuid>,
@@ -95,7 +96,7 @@ pub struct CreateMenuRequest {
     pub permissions: Option<serde_json::Value>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct UpdateMenuRequest {
     pub group_id: Option<Uuid>,
     pub parent_id: Option<Uuid>,

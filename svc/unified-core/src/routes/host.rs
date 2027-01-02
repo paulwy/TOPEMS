@@ -93,6 +93,7 @@ pub async fn get_registry(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/core/mf/registry",
     tag = "MF-Registry",
     responses((status = 200, description = "推送结果"), (status = 400, description = "请求体必须是数组"))
@@ -416,6 +417,7 @@ pub async fn get_registry_gateway(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/mf/registry",
     tag = "MF-Registry",
     responses((status = 200, description = "推送结果"), (status = 400, description = "请求体必须是数组"))

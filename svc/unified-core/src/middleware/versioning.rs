@@ -238,7 +238,7 @@ pub struct CreateVersionRequest {
     pub is_default: Option<bool>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct UpdateVersionStatusRequest {
     pub status: VersionStatus,
     pub deprecated_since: Option<String>,
@@ -668,6 +668,7 @@ pub async fn create_version(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["doc:write"])),
+    request_body = UpdateVersionStatusRequest,
     path = "/api/core/versions/{version}",
     tag = "Core",
     params(

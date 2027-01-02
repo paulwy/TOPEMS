@@ -18,11 +18,12 @@ use super::permission_store::{
 };
 use super::{MaxPermission, TenantPermission, TenantRole, ToolPermission};
 use crate::shared::AppState;
+use utoipa::ToSchema;
 
 // ===== Request Types =====
 
 /// Request to create or update a permission configuration.
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct PermissionRequest {
     /// Tenant ID.
     pub tenant_id: String,
@@ -48,7 +49,7 @@ fn default_active() -> bool {
 }
 
 /// Tool-specific permission override in a request.
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct ToolPermissionRequest {
     /// Tool name.
     pub tool: String,
@@ -68,7 +69,7 @@ fn default_max_permission() -> String {
 }
 
 /// Request to check if a user can perform an operation.
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct PermissionCheckRequest {
     /// Tenant ID.
     pub tenant_id: String,
@@ -251,6 +252,7 @@ fn map_store_error(err: PermissionStoreError) -> (StatusCode, Json<ErrorResponse
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:permission:write"])),
+    request_body = PermissionRequest,
     path = "/api/core/business-tools/permissions",
     tag = "Core",
     responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
@@ -338,6 +340,7 @@ pub async fn get_permission(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["system:permission:write"])),
+    request_body = PermissionRequest,
     path = "/api/core/business-tools/permissions/{tenant_id}/{user_id}",
     tag = "Core",
     params(
@@ -523,6 +526,7 @@ pub async fn list_user_permissions(
 #[utoipa::path(
     post,
     security(("BearerAuth" = [])),
+    request_body = PermissionCheckRequest,
     path = "/api/core/business-tools/permissions/check",
     tag = "Core",
     responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
@@ -583,7 +587,7 @@ pub async fn count_permissions(
 // ===== Bulk Operations (V530f) =====
 
 /// Request body for bulk create / bulk update.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct BulkPermissionRequest {
     pub permissions: Vec<PermissionRequest>,
 }
@@ -653,6 +657,7 @@ fn publish_events(state: &AppState, actions: &[PermissionChangeAction], keys: &[
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:permission:write"])),
+    request_body = BulkPermissionRequest,
     path = "/api/core/business-tools/permissions/bulk",
     tag = "Core",
     responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
@@ -711,6 +716,7 @@ pub async fn bulk_create_permissions(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["system:permission:write"])),
+    request_body = BulkPermissionRequest,
     path = "/api/core/business-tools/permissions/bulk",
     tag = "Core",
     responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),

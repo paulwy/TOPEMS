@@ -940,7 +940,7 @@ pub async fn unclaim_task(
     params(
         ("id" = String, Path, description = "审批任务ID"),
     ),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "委托成功", body = ApiResponse<ApprovalTask>),
         (status = 400, description = "参数错误"),
@@ -1071,7 +1071,7 @@ pub async fn delegate_task(
     params(
         ("id" = String, Path, description = "审批任务ID"),
     ),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "重新分配成功", body = ApiResponse<ApprovalTask>),
         (status = 400, description = "参数错误"),
@@ -1297,7 +1297,7 @@ pub async fn get_approval(
     security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/approvals",
     tag = "Flow-Approval",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "创建成功", body = ApiResponse<ApprovalTask>),
         (status = 400, description = "参数错误"),

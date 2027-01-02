@@ -110,7 +110,7 @@ impl Default for ExportQuery {
 }
 
 /// Exported permission data.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct PermissionExportData {
     /// Export version.
     pub version: String,
@@ -123,7 +123,7 @@ pub struct PermissionExportData {
 }
 
 /// A single exported permission item.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct PermissionExportItem {
     /// Tenant ID.
     pub tenant_id: String,
@@ -139,7 +139,7 @@ pub struct PermissionExportItem {
 }
 
 /// A single exported tool permission item.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct ToolPermissionExportItem {
     /// Tool name.
     pub tool: String,
@@ -156,7 +156,7 @@ pub struct ToolPermissionExportItem {
 // ===== Import Types =====
 
 /// Request for importing permissions.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct ImportRequest {
     /// Exported permission data (can be full PermissionExportData or just permissions array).
     #[serde(flatten)]
@@ -167,7 +167,7 @@ pub struct ImportRequest {
 }
 
 /// Import data (supports both full export format and bare array).
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 #[serde(untagged)]
 pub enum ImportData {
     /// Full export format with metadata.
@@ -387,6 +387,7 @@ pub async fn export_permissions(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:permission:write"])),
+    request_body = ImportRequest,
     path = "/api/core/business-tools/permissions/import",
     tag = "Core",
     responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),

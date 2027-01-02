@@ -10,6 +10,7 @@ use sqlx::FromRow;
 use uuid::Uuid;
 
 use topems_shared_event::event::MasterDataDomain;
+use utoipa::ToSchema;
 
 /// 主数据引用表（核心表）
 ///
@@ -31,7 +32,7 @@ pub struct MasterDataRef {
 }
 
 /// 创建主数据引用请求
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct CreateMasterDataRefRequest {
     pub domain: String,
     pub code: String,
@@ -42,7 +43,7 @@ pub struct CreateMasterDataRefRequest {
 }
 
 /// 更新主数据引用请求
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct UpdateMasterDataRefRequest {
     pub name: Option<String>,
     pub status: Option<String>,
@@ -368,7 +369,7 @@ pub struct MasterDataApproval {
 }
 
 /// 创建审批请求
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct CreateApprovalRequest {
     pub master_data_id: String,
     pub domain: String,
@@ -377,7 +378,7 @@ pub struct CreateApprovalRequest {
 }
 
 /// 审批请求
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct ReviewApprovalRequest {
     pub approved: bool,
     pub comment: Option<String>,

@@ -18,6 +18,7 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use uuid::Uuid;
 
 use crate::AppState;
+use utoipa::ToSchema;
 
 fn fail(code: u16, msg: &str) -> Response {
     let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
@@ -76,7 +77,8 @@ pub struct ExportInstanceQuery {
     pub format: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = FormInstanceCreateBody)]
 pub struct CreateBody {
     pub form_definition_id: String,
     pub workflow_instance_id: Option<String>,
@@ -85,14 +87,16 @@ pub struct CreateBody {
     pub status: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = FormInstanceUpdateBody)]
 pub struct UpdateBody {
     pub data: Option<Value>,
     pub status: Option<String>,
     pub workflow_task_id: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = FormInstanceDataBody)]
 pub struct DataBody {
     pub data: Option<Value>,
 }
@@ -230,6 +234,7 @@ pub async fn list_instances(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = CreateBody,
     path = "/api/core/flow/form-instances",
     tag = "flow",
     responses((status = 200, description = "OK", body = serde_json::Value))
@@ -345,6 +350,7 @@ pub async fn get_instance(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = UpdateBody,
     path = "/api/core/flow/form-instances/{id}",
     params(("id" = String, Path, description = "表单实例 ID")),
     tag = "flow",
@@ -745,6 +751,7 @@ pub async fn export_instance(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = DataBody,
     path = "/api/core/flow/form-instances/{id}/data",
     params(("id" = String, Path, description = "表单实例 ID")),
     tag = "flow",
@@ -797,6 +804,7 @@ pub async fn put_instance_data(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = DataBody,
     path = "/api/core/flow/form-instances/{id}/draft",
     params(("id" = String, Path, description = "表单实例 ID")),
     tag = "flow",
@@ -933,6 +941,7 @@ pub async fn instance_history(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = DataBody,
     path = "/api/core/flow/form-instances/{id}/submit",
     params(("id" = String, Path, description = "表单实例 ID")),
     tag = "flow",

@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 fn err_json(code: u16, message: &str) -> Response {
@@ -17,7 +18,7 @@ fn err_json(code: u16, message: &str) -> Response {
         .into_response()
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct CreatePositionRequest {
     pub code: String,
     pub name: String,
@@ -25,7 +26,7 @@ pub struct CreatePositionRequest {
     pub description: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct UpdatePositionRequest {
     pub name: Option<String>,
     pub department_id: Option<Uuid>,
@@ -95,6 +96,7 @@ pub async fn list_positions(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["admin:iam:write"])),
+    request_body = CreatePositionRequest,
     path = "/iam/positions",
     tag = "Core-IAM",
     responses((status = 200, description = "Core positions POST"), (status = 500, description = "服务内部错误")),
@@ -221,6 +223,7 @@ pub async fn get_position(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["admin:iam:write"])),
+    request_body = UpdatePositionRequest,
     path = "/iam/positions/{id}",
     tag = "Core-IAM",
     params(

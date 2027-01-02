@@ -19,6 +19,7 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use uuid::Uuid;
 
 use crate::AppState;
+use utoipa::ToSchema;
 
 fn fail(code: u16, msg: &str) -> Response {
     let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
@@ -55,7 +56,7 @@ macro_rules! with_scope {
     }};
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct AddSignBody {
     pub assignees: Vec<String>,
     pub assignee_names: Option<Vec<String>>,
@@ -63,44 +64,44 @@ pub struct AddSignBody {
     pub sign_type: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CounterSignBody {
     pub assignees: Vec<String>,
     pub comment: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ReassignBody {
     pub assignee_id: String,
     pub assignee_name: Option<String>,
     pub comment: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct TransferBody {
     pub transfer_to: String,
     pub transfer_to_name: Option<String>,
     pub comment: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct WithdrawBody {
     pub reason: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ReturnBody {
     pub target_node_id: Option<String>,
     pub comment: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct JumpBody {
     pub target_node_id: String,
     pub comment: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct FormBody {
     pub data: Option<Value>,
 }
@@ -174,6 +175,7 @@ fn parse_assignees(raw: &[String]) -> Vec<Uuid> {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = AddSignBody,
     path = "/api/core/flow/tasks/{id}/add-sign",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -256,6 +258,7 @@ pub async fn add_sign(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = CounterSignBody,
     path = "/api/core/flow/tasks/{id}/counter-sign",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -333,6 +336,7 @@ pub async fn counter_sign(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = ReassignBody,
     path = "/api/core/flow/tasks/{id}/reassign",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -392,6 +396,7 @@ pub async fn reassign(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = TransferBody,
     path = "/api/core/flow/tasks/{id}/transfer",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -453,6 +458,7 @@ pub async fn transfer(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = WithdrawBody,
     path = "/api/core/flow/tasks/{id}/withdraw",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -512,6 +518,7 @@ pub async fn withdraw(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = ReturnBody,
     path = "/api/core/flow/tasks/{id}/return",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -619,6 +626,7 @@ pub async fn return_task(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = JumpBody,
     path = "/api/core/flow/tasks/{id}/jump",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -749,6 +757,7 @@ pub async fn task_form(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = FormBody,
     path = "/api/core/flow/tasks/{id}/form",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),

@@ -113,13 +113,13 @@ pub struct VariableListQuery {
     pub page_size: Option<i64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct SetVariableRequest {
     pub value: serde_json::Value,
     pub value_type: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct SetVariablesBatchRequest {
     pub variables: std::collections::HashMap<String, serde_json::Value>,
 }
@@ -416,6 +416,7 @@ pub async fn get_instance_variable(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = SetVariableRequest,
     path = "/api/core/flow/variables/instance/{instance_id}/{key}",
     tag = "Auto-Backfill",
     params(
@@ -477,6 +478,7 @@ pub async fn set_instance_variable(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = SetVariablesBatchRequest,
     path = "/api/core/flow/variables/instance/{instance_id}",
     tag = "Auto-Backfill",
     params(
@@ -769,6 +771,7 @@ pub async fn list_task_variables(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = SetVariableRequest,
     path = "/api/core/flow/variables/task/{task_id}/{key}",
     tag = "Auto-Backfill",
     params(
@@ -885,6 +888,7 @@ pub async fn get_global_variables(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = SetVariableRequest,
     path = "/api/core/flow/variables/global/{workflow_id}/{key}",
     tag = "Auto-Backfill",
     params(

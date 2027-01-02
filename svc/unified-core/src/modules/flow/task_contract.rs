@@ -122,7 +122,7 @@ pub async fn list_task_comments(
     path = "/api/core/flow/tasks/{id}/comments",
     tag = "Flow-Task",
     params(("id" = Uuid, Path, description = "任务ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "评论已创建"),
         (status = 400, description = "内容为空"),
@@ -249,7 +249,7 @@ pub async fn list_task_attachments(
     path = "/api/core/flow/tasks/{id}/attachments",
     tag = "Flow-Task",
     params(("id" = Uuid, Path, description = "任务ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "附件已登记"),
         (status = 400, description = "缺少文件名"),
@@ -414,7 +414,7 @@ pub async fn list_task_variables(
     path = "/api/core/flow/tasks/{id}/variables",
     tag = "Flow-Task",
     params(("id" = Uuid, Path, description = "任务ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "变量已写入"),
         (status = 400, description = "参数为空"),
@@ -679,7 +679,7 @@ pub async fn get_task_timeline(
     path = "/api/core/flow/tasks/{id}/urge",
     tag = "Flow-Task",
     params(("id" = Uuid, Path, description = "任务ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "催办已记录"),
         (status = 404, description = "任务不存在"),

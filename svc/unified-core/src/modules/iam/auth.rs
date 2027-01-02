@@ -243,7 +243,7 @@ struct UserInfo {
     security(()),
     path = "/iam/auth/login",
     tag = "IAM-Auth",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "登录成功"),
         (status = 400, description = "参数错误"),
@@ -681,7 +681,7 @@ struct RegisterRequest {
     security(()),
     path = "/iam/auth/register",
     tag = "IAM-Auth",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "注册成功（账号 pending，待管理员激活）"),
         (status = 400, description = "参数错误"),
@@ -1528,6 +1528,7 @@ pub async fn logout(
 #[utoipa::path(
     post,
     security(("BearerAuth" = [])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/iam/auth/forgot-password",
     tag = "Core-IAM",
     responses(
@@ -1714,6 +1715,7 @@ pub async fn forgot_password(
 #[utoipa::path(
     post,
     security(("BearerAuth" = [])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/api/core/iam/auth/reset-password",
     tag = "Core",
     responses(
