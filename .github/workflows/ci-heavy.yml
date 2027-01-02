@@ -412,11 +412,10 @@ jobs:
               # [2027-01-02] runtime-sql-contract-gate 新增的 9 条连库门禁的真输入：
               # 其中 6 个 checker 不在 scripts/ci 下，漏登记就等于「把 checker 改弱」可以静默合入。
               # 由 check-workflow-filter-parity.py 的「门 × 真输入」判据逐条核对。
-              - 'scripts/audit-resource-read-gaps.py'
-              - 'scripts/audit-rls-coverage.py'
-              - 'scripts/audit-status-code-vs-check.py'
-              - 'scripts/audit_menu_consistency.py'
-              - 'scripts/audit_permission_consistency.py'
+              # audit-*.py：audit-resource-read-gaps / audit-rls-coverage / audit-status-code-vs-check
+              - 'scripts/audit-*.py'
+              # audit_*.py（下划线）：audit_menu_consistency / audit_permission_consistency / audit_permission_codes
+              - 'scripts/audit_*.py'
               - 'scripts/gen-status-dead-column-report.py'
               - 'scripts/migration/**'
               - 'scripts/dev/check-runtime-sql-contract.py'
@@ -2113,7 +2112,9 @@ jobs:
         run: |
           set -euo pipefail
           PW="$(openssl rand -hex 16)"
+          # 角色是 cluster 级对象、不随 per-run 库销毁：固定名 + 先删再建，保证任一时刻最多一个。
           psql "$CONTRACT_DSN" -v ON_ERROR_STOP=1 -q \
+            -c "DROP ROLE IF EXISTS topems_dbgate_ro" \
             -c "CREATE ROLE topems_dbgate_ro LOGIN PASSWORD '$PW' NOSUPERUSER" \
             -c "GRANT pg_read_all_data TO topems_dbgate_ro" \
             -c "GRANT pg_read_all_settings TO topems_dbgate_ro"
@@ -2133,6 +2134,8 @@ jobs:
           fail=0
           gate() {
             name="$1"; shift
+            # ::group:: 收拢每条的输出，避免一次红 9 条时把 step 日志刷爆
+            echo "::group::${name}"
             if "$@" >"/tmp/dbgate-${name}.log" 2>&1; then
               echo "✅ ${name}"
             else
@@ -2140,6 +2143,7 @@ jobs:
               sed -n '1,40p' "/tmp/dbgate-${name}.log"
               fail=1
             fi
+            echo "::endgroup::"
           }
           gate menu-db-verify          python3 scripts/audit_menu_consistency.py --verify-db --gate
           gate perm-3way-db            python3 scripts/audit_permission_consistency.py --verify-db --gate
@@ -2151,6 +2155,12 @@ jobs:
           gate ledger-ddl-drift        node scripts/migration/check-ledger-ddl-drift.mjs
           gate migration-immutability  python3 scripts/ci/check-migration-immutability.py
           exit "$fail"
+
+      - name: Drop read-only role for DB gates
+        # 与上一步的每条命令同批：无论每条门禁红不红都要删。角色带 pg_read_all_data（**全库**范围
+        # 的预定义授权），留在宿主上既堆角色也扩大暴露面；寿命应当等于本 run。
+        if: always()
+        run: psql "$CONTRACT_DSN" -v ON_ERROR_STOP=1 -q -c "DROP ROLE IF EXISTS topems_dbgate_ro" || true
 
       - name: Run runtime SQL contract gate (0 hard-fail assert, --all 29 crates)
         run: |
