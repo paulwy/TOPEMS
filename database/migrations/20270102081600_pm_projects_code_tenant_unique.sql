@@ -19,7 +19,7 @@
 -- 幂等：所有 DROP 均带 IF EXISTS、CREATE INDEX 带 IF NOT EXISTS，可安全重放；
 --   对「旧约束形态 / 全量索引形态 / 硬化后部分索引形态」三类历史环境逐个兜底清理。
 -- 事务：本文件不含 BEGIN/COMMIT/ROLLBACK，由 apply-forward 外层 --single-transaction 包裹。
--- 回滚：database/rollback/20261228154651_pm_projects_code_tenant_unique.rollback.sql
+-- 回滚：database/rollback/20270102081600_pm_projects_code_tenant_unique.rollback.sql
 --   （恢复 ux_projects_4b74f7_active 全局部分唯一索引；若回滚期间已产生跨租户同号活跃行，重建会失败，需先合并）。
 
 -- 1) 移除历史上同语义的全局 code 唯一对象（不同环境停留在不同迁移时点，逐个 IF EXISTS 兜底）。

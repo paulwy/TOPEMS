@@ -10,3 +10,5 @@ database/rollback/20261224150300_wms_approval_events_created_at.rollback.sql  # 
 database/migrations/20261224103258_rls_onboard_system_channel.sql  # 改号 -> 20261231181000（旧号 < 账本 max 20261229170844 落入 R2 插队区间，SQL 语义逐字未改；由 #2175 合入）
 database/migrations/20261229104405_finance_account_hierarchy_backfill.sql  # 改号 -> 20261231181001（旧号 < 账本 max 20261229170844 落入 R2 插队区间，SQL 语义逐字未改；由 #2458 合入）
 database/rollback/20261229104405_finance_account_hierarchy_backfill.rollback.sql  # 随迁移改号 -> 20261231181001_finance_account_hierarchy_backfill.rollback.sql，回滚语义逐字未改
+database/migrations/20261228154651_pm_projects_code_tenant_unique.sql  # 改号 -> 20270102081600（旧号 < 账本 max 20261229170844 落入 R2 插队区间，SQL 语义逐字未改；由 #2713 合入）
+database/rollback/20261228154651_pm_projects_code_tenant_unique.rollback.sql  # 随迁移改号 -> 20270102081600_pm_projects_code_tenant_unique.rollback.sql，回滚语义逐字未改
