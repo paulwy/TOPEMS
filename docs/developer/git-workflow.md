@@ -705,6 +705,43 @@ git push origin develop
 - **Comment**：建议修改，可以讨论
 - **Approve**：同意合并
 
+### 阻断性意见必须可落点
+
+`Request changes` 会直接把 PR 卡成 `CHANGES_REQUESTED`，因此**只有能指出具体阻断点时才用它**；说不清落点的意见一律用 `Comment`。一条合格的阻断点必须三件齐全：
+
+```
+问题：rerun 前没先确认其余失败 job 是不是代码类红
+位置：scripts/ci/rerun-infra-failures.py:144-152
+要求：每个失败 job 都必须命中 infra 特征才 rerun；补一条「同 run 混红 → 不重跑」夹具
+```
+
+只有「这里有问题」「建议再想想」这类意见时，用 `Comment`——否则作者无法判断改到什么程度才算改完，评审会在「改一版问一次」之间空转。
+
+作者复核时按清单**逐条回证据**，不回「已修」：
+
+- 改到了哪一行、哪个函数；
+- 新增或修改了哪个反证夹具（夹具名要能被 `grep` 到）；
+- 本地自证输出（如 `SELFTEST_OK 18/18`）；
+- 对评审新提出、作者不认同的判断，写明分歧点与理由，不沉默改。
+
+### CHANGES_REQUESTED 的撤回路径
+
+- **只有提出者能撤回**：作者本人、以及与本 PR 无关的第三方都不能替评审撤回评论级裁决；合并被卡住时不要去找「有没有办法绕过」，去找提出者。
+- `dismiss_stale_reviews_on_push` 生效时，推新提交会把旧裁决（含 `CHANGES_REQUESTED`）置为 `DISMISSED`（2027-01-02 #2743 实测：`dd19312112` 之后 hbtykj 的变更请求变为 `DISMISSED`、`reviewDecision` 转 `APPROVED`）。**不要把这条当撤回手段**：它会让评审痕迹看起来像被自动洗掉，团队仍应显式 re-review 并留下结论；作者也不应靠「再推一个空提交」来解卡。
+- 管理员可以用 API `PUT /repos/{owner}/{repo}/pulls/{n}/reviews/{id}/dismissals` 强制作废裁决，但这是留审计痕迹的兜底，只在「阻断点已闭环、提出者长期不在线」时使用，用前必须在 PR 上写明理由。
+- 作者不能批自己的 PR（平台硬规则）。合法路径只有两条：提出者撤回后由他人批准，或由另一位有权限的成员直接批准；`author == approver` 一定不成立，用第二个账号批也不改变这条。
+
+### 合并判据与「绿即合」自动化
+
+main 的 required 由 ruleset `main-protect` 定义：`ci-fast` + `Heavy Verdict · 长跑汇总`。自动合并（定时任务「PR 绿即合」）只在这几条同时成立时动手：
+
+1. `reviewDecision = APPROVED`，且 `mergeStateStatus` 不是 `DIRTY`；
+2. 当前 head 的 check-runs 没有未完成项，`ci-fast` 与 `Heavy Verdict · 长跑汇总` 均为 `success`；
+3. 没有任何 `failure` / `timed_out`（`cancelled` 与 `skipped` 不算失败——同一 sha 的第二条 run 被并发取消是常态，按红处理会误跳过）；
+4. 同名检查按 `started_at` 取最新一轮，否则旧 attempt 的 failure 会被算进来。
+
+合并通路唯一：`bash scripts/pr-merge.sh <PR> --squash --require-ci`。禁止 `gh pr merge` 直连、禁止 `--admin` 或任何 bypass 开关。
+
 ### 审查响应
 
 被审查者应：
