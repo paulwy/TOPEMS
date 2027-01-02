@@ -669,8 +669,13 @@ if [[ "$PR_STATE" != "open" ]]; then
 fi
 
 # 按登录名取各自最新一条**实质**评审（跳过 COMMENTED），判断是否存在「有审批、且无更晚的 CHANGES_REQUESTED」
-VERDICT=$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" \
-  --jq "$REVIEW_LAST_JQ")
+# [2027-01-02] 必须翻页：`/reviews` 按时间正序返回，只取第一页（100 条）时，
+# 评审条数超过 100 的 PR（本仓自动审批/自动评论常到 150+）最新那条永远读不到，
+# 于是「零审批」误判、PR 永久 cannot-merge（#2271 实测 174 条、#2791 同类）。
+# gh --paginate 对数组型响应会把多页拼成多个 JSON 文档，这里统一 jq -s add 归一成一条数组。
+REVIEWS_JSON=$(gh api --paginate "repos/$REPO/pulls/$PR/reviews?per_page=100" | jq -s 'add // []')
+[[ -n "$REVIEWS_JSON" ]] || REVIEWS_JSON='[]'
+VERDICT=$(printf '%s' "$REVIEWS_JSON" | jq -c "$REVIEW_LAST_JQ")
 
 APPROVERS=$(echo "$VERDICT" | jq -r '[.[] | select(.state=="APPROVED") | .login] | join(",")')
 BLOCKERS=$(echo "$VERDICT" | jq -r '[.[] | select(.state=="CHANGES_REQUESTED") | .login] | join(",")')
