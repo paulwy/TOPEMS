@@ -26,13 +26,18 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
-# PR 上同一分支新的推送取消旧的一次（门禁只关心最新提交）；
-# [K32] push 改按 sha 分组且不取消——按 ref 分组时 main 每次推送都会把上一条在跑的
-# 门禁取消（2026-12-10 实测 30 条 cancelled），main 上这条门禁长期没有结论。
+# [K32] push 不取消——按 ref 分组时 main 每次推送都会把上一条在跑的门禁取消
+# （2026-12-10 实测 30 条 cancelled），main 上这条门禁长期没有结论。
 concurrency:
   # [K42] 2026-12-11：push 从按 sha 改为按 ref，同 ref 只留最新（顶掉排队中的那条，不掐 running）。
   group: glossary-gate-${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # 2027-01-02：PR 侧由 true 改 false（排队，不再取消任何一条）。这是 required 检查，
+  # 被并发顶掉的那轮记 conclusion=cancelled：在 PR 上既显示成 failure，又让 required 结论
+  # 缺失（#2341 / #2744 实测就是 `Canceling since a higher priority waiting request ...
+  # exists`，零告警）。false 的语义是「跑完当前这条，然后只跑最新」——同组最多
+  # 1 running + 1 pending，新 run 只顶掉排队中那条（其 sha 已被取代），最新 sha 一定有结论。
+  # 本门禁冷启动约 40s，排队的额外等待可忽略（K77 担心的 pending 冷冻发生在长跑作业上）。
+  cancel-in-progress: false
 
 permissions:
   contents: read
