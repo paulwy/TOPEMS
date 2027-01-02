@@ -30,7 +30,9 @@ apply_local(){                 # apply_local <url>：在「当前这台」落地
   if sudo -n grep -q '^WEBHOOK=' /etc/topems-runner-watchdog.conf 2>/dev/null; then
     sudo -n sed -i '/^WEBHOOK=/d' /etc/topems-runner-watchdog.conf
   fi
-  sudo -n systemctl daemon-reload
+  # systemctl 写绝对路径：sudoers 白名单按路径字符串匹配（/usr/bin/systemctl、/bin/systemctl），
+  # 裸写要靠 PATH 第一个命中恰好是被白名单的那条，换台机器就可能掉进「需要密码」。
+  sudo -n /usr/bin/systemctl daemon-reload
 
   # 4) 控制面/归档侧（仅 ws04 有 ~/.config）
   if [ -d /home/tykj/.config ] && id tykj >/dev/null 2>&1; then

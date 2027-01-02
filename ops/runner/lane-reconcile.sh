@@ -9,6 +9,11 @@
 #   v5：告警落地到 GitHub Issue（ci-alert 标签），并把各机看门狗日志里的 ALERT 汇聚过来
 #       理由：飞书 webhook 一直空着，告警只落日志等于没人看。控制面本来就有 gh + PAT，
 #       issue 自带通知、时间线、可审计，且不需要往 7 台机器扩散凭据。
+#   v7（2027-01-02）：远端脚本里的 systemctl 一律写绝对路径 /usr/bin/systemctl。sudoers 白名单
+#       （ops/runner/sudoers-tykj-runner）按**路径字符串**匹配，而 sudo 走 secure_path；裸写
+#       「systemctl」能否通过取决于执行时 PATH 里第一个命中是不是 /usr/bin/systemctl ——
+#       宿主的 /usr/bin/systemctl 本身已是审计壳，将来若有人再放一个同名壳到 /usr/local/bin，
+#       裸写就会掉进「需要密码」分支，被 `2>/dev/null` 吞成静默失效。口径见 ops/runner/README.md。
 set -uo pipefail
 REPO=paulwy/TOPEMS
 STANDBY=${STANDBY:-0}
@@ -163,15 +168,15 @@ d=/opt/gh/runner-\$i
 u=actions.runner.paulwy-TOPEMS.topems-\$H-\$(printf %02d \$i).service
 nm=topems-\$H-\$(printf %02d \$i)
 cd "\$d" || { echo "DIR_MISSING"; exit 1; }
-sudo -n systemctl stop "\$u" 2>/dev/null
+sudo -n /usr/bin/systemctl stop "\$u" 2>/dev/null
 sudo -n ./svc.sh uninstall >/dev/null 2>&1
 sudo -u tykj -H ./config.sh remove --token "\$tok" >/dev/null 2>&1
 rm -f .runner .credentials .credentials_rsaparams
 out=\$(sudo -u tykj -H ./config.sh --unattended --url 'https://github.com/paulwy/TOPEMS' --token "\$tok" --name "\$nm" --labels "\$lbl" --work "_work-\$i" --replace 2>&1 | grep -aE 'Runner successfully added|Error|Failed|Cannot' | tail -2)
 echo "CONFIG=\$(printf '%s' "\$out" | tr '\n' ' ')"
 sudo -n ./svc.sh install tykj >/dev/null 2>&1
-sudo -n systemctl enable "\$u" >/dev/null 2>&1
-sudo -n systemctl start "\$u" 2>/dev/null; sleep 5
+sudo -n /usr/bin/systemctl enable "\$u" >/dev/null 2>&1
+sudo -n /usr/bin/systemctl start "\$u" 2>/dev/null; sleep 5
 echo "UNIT=\$(systemctl is-active \$u)"
 EOS
   local out
@@ -229,8 +234,8 @@ ts=\$(date +%s)
 for f in .runner .runner_migrated .credentials .credentials_rsaparams .service .env .path; do [ -e "\$f" ] && mv -f "\$f" "\$f.old.\$ts"; done
 sudo -u tykj -H ./config.sh --unattended --url 'https://github.com/paulwy/TOPEMS' --token '$TOK' --name 'topems-$H-$nn' --labels '$LBL' --work "_work-$idx" --replace 2>&1 | grep -aE 'Runner successfully added|Error|Failed|Cannot' | tail -1
 sudo ./svc.sh install tykj >/dev/null 2>&1
-sudo systemctl enable "\$u" >/dev/null 2>&1
-sudo systemctl start "\$u"; sleep 4
+sudo /usr/bin/systemctl enable "\$u" >/dev/null 2>&1
+sudo /usr/bin/systemctl start "\$u"; sleep 4
 echo "UNIT=\$(systemctl is-active \$u)"
 EOS
   timeout 90 scp $KEY -o StrictHostKeyChecking=no -o ConnectTimeout=10 /tmp/lane_add_$H.sh admin@$H:C:/Temp/ >/dev/null 2>&1
