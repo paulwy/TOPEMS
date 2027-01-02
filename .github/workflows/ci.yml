@@ -879,6 +879,21 @@ jobs:
         id: codeowners_paths
         continue-on-error: true
         run: node scripts/ci/check-codeowners-paths.mjs
+
+      # [Gate SMF] systemd 基线清单 ↔ 仓库文件一致性（2027-01-02 接入）。
+      # `ops/runner/systemd-manifest.tsv` 是 8 台 runner 宿主的 sha256 基线，但「基线本身对不对」
+      # 此前只有 pre-commit（lefthook `systemd-manifest`）+ run-gate-selftests.sh 的自证。
+      # #2684 就是反例：往清单里加了 3 行、只提交了 1 个源文件，另两行指向不存在的
+      # ops/runner/*.sh，网页端 Merge 绕过本地钩子直接进了 main，随后 main 上的门禁红、
+      # 靠 #2688 把两个脚本从宿主收仓才收口。
+      # 判据（纯静态、零依赖、毫秒级）：清单第 3 列 sha256 == 第 4 列指向的仓库文件；
+      # ops/runner 下的 unit / drop-in 必须登记（不该登记的写进脚本 NOT_REGISTERED_OK 并给理由）；
+      # 列数 / hosts / hex / mode 结构校验；清单读不到 rc=2，0 条有效记录按 FAIL（不允许判据空转）。
+      # 不加 continue-on-error：gate-static-lite 是 ci-fast 的 needs，红即真阻断（同 openapi_request_body）。
+      - name: systemd manifest ↔ repo sha consistency（sha 回填 / unit 登记）
+        id: systemd_manifest
+        run: python3 scripts/ci/check-systemd-manifest.py
+
       # [Gate SQLORD] 运行时 SQL 的 INSERT 占位符必须与列清单同序（2026-12-22，PR #2040 复盘）
       # hrm.payroll_items 的 INSERT 把 $10(tenant uuid) 填在 status 位、$9(text) 填在 tenant_id 位，
       # 只要名册上有可发薪员工，calculate 必 500。PREPARE 型契约门禁（PG 自己反推参数类型）
