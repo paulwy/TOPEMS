@@ -93,18 +93,23 @@ gh api --paginate 'repos/paulwy/TOPEMS/actions/runners?per_page=100' \
 
 判据：要么起 `services:` 容器（pg 类，见 `runner-hardening.md` 第一节），要么必须完整 `pnpm install` / browser 依赖，要么是扫描器。共同点是**重 IO、轻 CPU**，跑在 30 台带 `io` 的机器上（2026-12-30 实测），不会挤占 Rust 编译的 CPU。
 
-### 3.2 `heavy` 的 4 条
+### 3.2 `heavy` 的 5 条
 
-`rust-static`、`rust-unit`、`mes-online-check`、`rust-coverage`。
+`rust-static`、`rust-unit`、`rust-doctest`、`mes-online-check`、`rust-coverage`。
 
 **2027-01-01 合并（每 run 槽位 4→2）**：原 `rust-smoke` / `rust-lint` / `cargo-check` / `cargo-test` 四条只 `needs: changes`、彼此不依赖，因此**一条 `CI Heavy` run 的峰值会同时占 4 个 heavy 槽**——20 槽只够 5 条 run 并发，而当天实测 heavy 队列 39 个 job / 23 条 run、最久等 59 分钟，同期单个 heavy job 只有 7–30 分钟，20 台 heavy lane 一条都没进 ≥20% 限流名单：**瓶颈是「每条 run 要几个槽」，不是 CPU 配额、也不是任务失败**（24 小时 35 条 heavy run 里 `failure=0`）。合并口径：
 
 | 新作业 | 由谁合并 | 判定体 |
 | --- | --- | --- |
 | `rust-static`（`Rust Static (fmt + clippy + cargo check)`） | `rust-lint` + `cargo-check`（Gate L） | `cargo fmt --check --all`、`cargo clippy <affected> --all-targets -- -D warnings`、`RUSTFLAGS="-D warnings" SQLX_OFFLINE=true cargo check <affected> --all-targets`，三条逐字保留；job 上限 75→90 |
-| `rust-unit`（`Rust Unit (doctest + 5-service smoke)`） | `rust-smoke` + `cargo-test`（doctest） | 5-service `smoke` + scm `openapi_route_parity` 在前（<3 分钟快准入），`cargo test --workspace --doc` 在后（step 上限仍 110）；job 上限仍 150。原 `cargo-test` 的「不用 sccache」由 doctest 步骤上的 `RUSTC_WRAPPER=""` 表达 |
+| `rust-unit`（`Rust Unit (5-service smoke + route parity)`） | `rust-smoke`（2027-01-02 起只保留这一半） | 5-service `smoke` + scm `openapi_route_parity`，job 上限 45 |
+| `rust-doctest`（`Rust Doctest (workspace --doc)`） | `cargo-test` 的 doctest 半（2027-01-02 从 `rust-unit` 拆回独立作业） | `cargo test --workspace --doc`，step 上限 110、job 上限 150；**不再挂 `RUSTC_WRAPPER=""`**，改复用宿主 sccache |
 
 槽位账：合并前每条 run 约 4 槽 × 20 分钟 ≈ 80 槽·分，合并后约 2 槽 × 40 分钟 ≈ 80 槽·分——**总工作量不变，峰值并发腰斩**，因此 20 槽从「5 条 run」变成「10 条 run」并发。代价已知并接受：单 PR 的 heavy 墙钟由 ~23 分钟拉长到 ~50–60 分钟，且 fmt/clippy 红会连带挡住 `cargo check` 的结论（同一份日志里按步骤名定位）。`rust-test` / `rust-coverage` 的 `needs` 同步改成 `[changes, rust-static]`；`heavy-verdict` 的 needs / `RESULTS` / 两条 `want` / step summary 表格同步按新作业名一一对应（判据口径未变：`rust-static` 带 `NO_SKIP`，`rust-unit` 沿用原 `cargo-test` 不看 `skip_rust` 的老口径）。
+
+**2027-01-02 再拆（每 run 槽位 2 → 3）**：合并的代价在原记录里是「单 PR 的 heavy 墙钟由 ~23 分钟拉长到 ~50–60 分钟」，当天实测兑现成了阻塞——三条 PR 的 `Rust Unit` 分别在 `ws03-03` / `ws04-01` / `ws07-01` **三条不同 runner** 上同时跑到 48–52 分钟仍未收尾，`Heavy Verdict · 长跑汇总` 迟迟不能绿（它是必过 check），整条合入队列被这一个串行作业拖住；而 50 分钟的主体是 doctest 侧按老口径 `RUSTC_WRAPPER=""` 全量重编 43 个 crate。
+
+处置：把 doctest 拆回独立作业 `rust-doctest`，并把 doctest 侧改回用 sccache（`cargo-test` 的 `enable-sccache: false` 是合并前的保守默认）。效果：`rust-unit` 只需 45 分钟就够（smoke ≤20 + parity ≤5 + 余量），轻量准入的红 ~12 分钟即可见；doctest 并行占自己的槽位且编译段可命中跨 run 缓存。槽·分不再按「相加」而是「取大」，加一条槽换来更短的墙钟。
 
 `rust-test` 已于 2026-12-25（`#2205`）迁到 `rust` 档：它在 `heavy` 落 4 核 lane 时 `Build tests with nextest` 三次撞满 60 分钟 step 上限（job `159392824875` ws09-02 60m13s、`159606542446` ws09-03 60m16s、`159774532871` ws07-04 60m31s），而 `rust` 档是从 `heavy` 长跑里拆出来的 6 条独立 lane（核数由 cgroup `CPUQuota` 决定，不按机型承诺）。另有一次 `159706925628` 是 `cancelled`（51m52s，被新 run 取代），不算超时，仅作旁证。
 
