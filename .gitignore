@@ -420,6 +420,8 @@ deploy/docker/pgbouncer/userlist.txt
 
 # ops/ 运行态产物（备份/健康检查/挂载日志；由 scripts/ops 写入，不属于源码）
 ops/*.json
+# 例外：破坏性迁移的「已批准开窗」记忆是源码级授权面（要评审、要审计），不是运行态产物
+!ops/release-window.json
 ops/*.log
 ops/*.err
 ops/*.out

@@ -247,6 +247,11 @@ run "前端 API 端点重复绑定尺子" node scripts/ci/check-duplicate-api-en
 # 策略与 .gitattributes 必须一致。两条都是「静默放行」高发点，夹具进 CI 才作数。
 run "行尾策略与索引语义（索引/工作区分开判）" node scripts/ci/check-eol.mjs --selftest
 
+# 发布链路两把尺子：都读「人写的台账」，判据错了只会安静放行（陈旧发布没人管 /
+# 过期开窗被自动批准），所以过期端点、重复版本、尾部坏行、交替 skip 这些边界都要自证。
+run "发布新鲜度（>24h 与连续同因跳过升级）" node scripts/ci/check-release-freshness.mjs --selftest
+run "破坏性迁移开窗记忆（过期/重复/坏结构一律拒绝）" node scripts/release/release-window.mjs --selftest
+
 # 外部 mutation 抽查：selftest 夹具与实现同源时可能一起绿；这里用独立构造的坏输入再验一遍 red 支
 run "mutation 抽查（23 类外部坏输入）" python3 scripts/ci/mutation-spot-check.py
 

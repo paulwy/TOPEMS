@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  com.topems.release-daily-window
+  「一天至少发一次」的兜底窗口：每天 10:00 先判生产发布台账的新鲜度，
+  当天没发过（≥24h）且没有 PAUSE/阻塞，就放开限速强制发一轮。
+  判定与守卫都在 scripts/release/daily-release-window.sh 内，本 plist 只负责按时叫醒。
+  安装：cp ops/launchd/com.topems.release-daily-window.plist ~/Library/LaunchAgents/
+       launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.release-daily-window.plist
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.topems.release-daily-window</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/air/TOPEMS/scripts/release/daily-release-window.sh</string>
+    <string>--run</string>
+  </array>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/Users/air/.cargo/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>HOME</key>
+    <string>/Users/air</string>
+  </dict>
+
+  <!-- 每天 10:00 一次；不跑 RunAtLoad，避免开机时与快车道抢 run.lock -->
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>10</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+
+  <key>RunAtLoad</key>
+  <false/>
+
+  <key>Nice</key>
+  <integer>5</integer>
+
+  <key>StandardOutPath</key>
+  <string>/Users/air/topems-release/daily.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/air/topems-release/daily.err.log</string>
+</dict>
+</plist>
