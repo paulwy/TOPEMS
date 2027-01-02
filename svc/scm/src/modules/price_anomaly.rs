@@ -22,6 +22,8 @@ use axum::{
     routing::{get, post},
     Router,
 };
+use rust_decimal::prelude::ToPrimitive;
+use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use std::collections::HashMap;
@@ -49,45 +51,47 @@ pub fn create_routes() -> Router<ApiState> {
 
 // ===================== 纯判定 =====================
 
-/// 一条成交记录。
+/// 一条成交记录。价格是金额（`Decimal`），数量按契约走比率/数量豁免，保留 `f64`。
 #[derive(Debug, Clone)]
 pub struct Deal {
-    pub price: f64,
+    pub price: Decimal,
     pub quantity: f64,
 }
 
 impl Deal {
-    fn amount(&self) -> f64 {
-        self.price * self.quantity
+    fn amount(&self) -> Decimal {
+        self.price * Decimal::from_f64_retain(self.quantity).unwrap_or(Decimal::ZERO)
     }
 }
 
-/// 价格异常判定结果。
+/// 价格异常判定结果。金额 `Decimal`，比率/数量 `f64`。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Anomaly {
-    pub baseline: f64,
-    pub latest: f64,
+    pub baseline: Decimal,
+    pub latest: Decimal,
     /// 百分比，正数为涨价
     pub deviation_pct: f64,
     /// 最近一笔成交量
     pub last_quantity: f64,
     /// 这次多花（少花为负）的钱
-    pub impact: f64,
+    pub impact: Decimal,
 }
 
 /// 数量加权均价。总量为 0 时退回算术平均。
 #[must_use]
-pub fn weighted_average(deals: &[Deal]) -> Option<f64> {
+pub fn weighted_average(deals: &[Deal]) -> Option<Decimal> {
     if deals.is_empty() {
         return None;
     }
     let qty: f64 = deals.iter().map(|d| d.quantity).sum();
-    if qty.abs() < 1e-9 {
-        let sum: f64 = deals.iter().map(|d| d.price).sum();
-        return Some(sum / ratio_usize(deals.len()));
+    // 总量为 0（含 NaN/Inf 这类脏数量）时退回算术平均：此处若带着 NaN 往下走，
+    // `Decimal::from_f64_retain(NaN)` 会得 0，随后除零直接 panic。
+    if !qty.is_finite() || qty.abs() < 1e-9 {
+        let sum: Decimal = deals.iter().map(|d| d.price).sum();
+        return Some(sum / Decimal::from(deals.len()));
     }
-    let amount: f64 = deals.iter().map(Deal::amount).sum();
-    Some(amount / qty)
+    let amount: Decimal = deals.iter().map(Deal::amount).sum();
+    Some(amount / Decimal::from_f64_retain(qty).unwrap_or(Decimal::ZERO))
 }
 
 /// 判定一组按时间升序排列的成交里，最后一笔是否异常。
@@ -100,19 +104,23 @@ pub fn detect(deals: &[Deal], threshold_pct: f64) -> Option<Anomaly> {
     }
     let (latest, history) = deals.split_last()?;
     let baseline = weighted_average(history)?;
-    if baseline.abs() < 1e-9 {
+    if baseline.is_zero() {
         return None;
     }
-    let deviation = (latest.price - baseline) / baseline * 100.0;
+    // 涨跌幅是比率，按契约走 f64（分母已排除 0）
+    let deviation = ((latest.price - baseline) / baseline * Decimal::from(100))
+        .to_f64()
+        .filter(|v| v.is_finite())?;
     if deviation < threshold_pct {
         return None;
     }
+    let last_qty = Decimal::from_f64_retain(latest.quantity).unwrap_or(Decimal::ZERO);
     Some(Anomaly {
-        baseline: round4(baseline),
-        latest: round4(latest.price),
+        baseline: round4_money(baseline),
+        latest: round4_money(latest.price),
         deviation_pct: round2(deviation),
         last_quantity: latest.quantity,
-        impact: round2((latest.price - baseline) * latest.quantity),
+        impact: round2_money((latest.price - baseline) * last_qty),
     })
 }
 
@@ -126,6 +134,7 @@ pub fn severity(deviation_pct: f64, threshold_pct: f64) -> &'static str {
     }
 }
 
+/// 比率取整（`f64`，沿用原远离零语义）。
 #[must_use]
 pub fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
@@ -134,6 +143,18 @@ pub fn round2(v: f64) -> f64 {
 #[must_use]
 pub fn round4(v: f64) -> f64 {
     (v * 10000.0).round() / 10000.0
+}
+
+/// 金额取整到分；`Decimal` 默认的 `round_dp` 是银行家舍入，这里显式远离零。
+#[must_use]
+pub fn round2_money(v: Decimal) -> Decimal {
+    v.round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero)
+}
+
+/// 金额取整到 4 位（与 `round4` 同口径）。
+#[must_use]
+pub fn round4_money(v: Decimal) -> Decimal {
+    v.round_dp_with_strategy(4, RoundingStrategy::MidpointAwayFromZero)
 }
 
 // ===================== 台账 =====================
@@ -150,11 +171,11 @@ pub struct AnomalyQuery {
 pub struct AnomalyRow {
     pub item_name: String,
     pub unit: Option<String>,
-    pub baseline_price: f64,
-    pub current_price: f64,
+    pub baseline_price: Decimal,
+    pub current_price: Decimal,
     pub deviation_pct: f64,
     pub last_quantity: f64,
-    pub impact_amount: f64,
+    pub impact_amount: Decimal,
     pub supplier_id: Option<String>,
     pub supplier_name: Option<String>,
     pub last_order_no: Option<String>,
@@ -173,7 +194,7 @@ pub struct AnomalySummary {
     pub materials: i64,
     pub high_cases: i64,
     pub watch_cases: i64,
-    pub impact_amount: f64,
+    pub impact_amount: Decimal,
     pub avg_deviation_pct: f64,
     pub worst_item: Option<String>,
     pub worst_deviation_pct: Option<f64>,
@@ -201,7 +222,7 @@ async fn compute_anomalies(
         SELECT i.item_name,
                i.unit,
                to_char(po.order_date, 'YYYY-MM-DD') AS deal_date,
-               i.unit_price::float8 AS unit_price,
+               i.unit_price AS unit_price,
                i.quantity::float8 AS quantity,
                po.po_no,
                po.supplier_id::text AS supplier_id,
@@ -312,11 +333,7 @@ async fn compute_anomalies(
         items.push(row);
     }
 
-    items.sort_by(|a, b| {
-        b.impact_amount
-            .partial_cmp(&a.impact_amount)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    items.sort_by(|a, b| b.impact_amount.cmp(&a.impact_amount));
 
     let mut summary = AnomalySummary::default();
     summary.materials = count_i64(items.len());
@@ -338,7 +355,7 @@ async fn compute_anomalies(
             summary.worst_item = Some(it.item_name.clone());
         }
     }
-    summary.impact_amount = round2(summary.impact_amount);
+    summary.impact_amount = round2_money(summary.impact_amount);
     if !items.is_empty() {
         summary.avg_deviation_pct = round2(dev_sum / ratio_usize(items.len()));
     }
@@ -394,12 +411,12 @@ pub struct PriceTask {
     pub item_name: String,
     pub supplier_id: Option<String>,
     pub supplier_name: Option<String>,
-    pub baseline_price: f64,
-    pub current_price: f64,
-    pub target_price: Option<f64>,
-    pub achieved_price: Option<f64>,
+    pub baseline_price: Decimal,
+    pub current_price: Decimal,
+    pub target_price: Option<Decimal>,
+    pub achieved_price: Option<Decimal>,
     pub deviation_pct: f64,
-    pub impact_amount: f64,
+    pub impact_amount: Decimal,
     pub last_quantity: f64,
     pub status: String,
     pub owner: Option<String>,
@@ -408,7 +425,7 @@ pub struct PriceTask {
     pub created_at: Option<String>,
     /// 办结时省下的钱（仅办结接口返回）
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub saved_amount: Option<f64>,
+    pub saved_amount: Option<Decimal>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -463,12 +480,12 @@ async fn list_tasks_inner(
                 r#"
                 SELECT id::text AS id, task_no, item_name,
                        supplier_id::text AS supplier_id, supplier_name,
-                       baseline_price::float8 AS baseline_price,
-                       current_price::float8 AS current_price,
-                       target_price::float8 AS target_price,
-                       achieved_price::float8 AS achieved_price,
+                       baseline_price AS baseline_price,
+                       current_price AS current_price,
+                       target_price AS target_price,
+                       achieved_price AS achieved_price,
                        deviation_pct::float8 AS deviation_pct,
-                       impact_amount::float8 AS impact_amount,
+                       impact_amount AS impact_amount,
                        last_quantity::float8 AS last_quantity,
                        status, owner, remark,
                        to_char(resolved_at, 'YYYY-MM-DD HH24:MI') AS resolved_at,
@@ -488,12 +505,12 @@ async fn list_tasks_inner(
                 r#"
                 SELECT id::text AS id, task_no, item_name,
                        supplier_id::text AS supplier_id, supplier_name,
-                       baseline_price::float8 AS baseline_price,
-                       current_price::float8 AS current_price,
-                       target_price::float8 AS target_price,
-                       achieved_price::float8 AS achieved_price,
+                       baseline_price AS baseline_price,
+                       current_price AS current_price,
+                       target_price AS target_price,
+                       achieved_price AS achieved_price,
                        deviation_pct::float8 AS deviation_pct,
-                       impact_amount::float8 AS impact_amount,
+                       impact_amount AS impact_amount,
                        last_quantity::float8 AS last_quantity,
                        status, owner, remark,
                        to_char(resolved_at, 'YYYY-MM-DD HH24:MI') AS resolved_at,
@@ -522,8 +539,8 @@ pub struct TaskSummary {
     pub open_count: i64,
     pub resolved_count: i64,
     pub waived_count: i64,
-    pub open_impact_amount: f64,
-    pub saved_amount: f64,
+    pub open_impact_amount: Decimal,
+    pub saved_amount: Decimal,
 }
 
 #[derive(Debug, Serialize)]
@@ -541,7 +558,8 @@ fn summarize_tasks(tasks: &[PriceTask]) -> TaskSummary {
             "resolved" => {
                 s.resolved_count += 1;
                 if let Some(a) = t.achieved_price {
-                    s.saved_amount += (t.current_price - a) * t.last_quantity;
+                    let qty = Decimal::from_f64_retain(t.last_quantity).unwrap_or(Decimal::ZERO);
+                    s.saved_amount += (t.current_price - a) * qty;
                 }
             }
             "waived" => s.waived_count += 1,
@@ -551,8 +569,8 @@ fn summarize_tasks(tasks: &[PriceTask]) -> TaskSummary {
             }
         }
     }
-    s.saved_amount = round2(s.saved_amount);
-    s.open_impact_amount = round2(s.open_impact_amount);
+    s.saved_amount = round2_money(s.saved_amount);
+    s.open_impact_amount = round2_money(s.open_impact_amount);
     s
 }
 
@@ -738,7 +756,7 @@ pub async fn create_tasks(
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResolveRequest {
-    pub achieved_price: Option<f64>,
+    pub achieved_price: Option<Decimal>,
     pub remark: Option<String>,
     pub owner: Option<String>,
 }
@@ -752,12 +770,12 @@ async fn load_task(
         r#"
         SELECT id::text AS id, task_no, item_name,
                supplier_id::text AS supplier_id, supplier_name,
-               baseline_price::float8 AS baseline_price,
-               current_price::float8 AS current_price,
-               target_price::float8 AS target_price,
-               achieved_price::float8 AS achieved_price,
+               baseline_price AS baseline_price,
+               current_price AS current_price,
+               target_price AS target_price,
+               achieved_price AS achieved_price,
                deviation_pct::float8 AS deviation_pct,
-               impact_amount::float8 AS impact_amount,
+               impact_amount AS impact_amount,
                last_quantity::float8 AS last_quantity,
                status, owner, remark,
                to_char(resolved_at, 'YYYY-MM-DD HH24:MI') AS resolved_at,
@@ -820,12 +838,13 @@ pub async fn resolve_task(
     // 谈成的价：不填就按目标价（历史均价）算
     let achieved = req
         .achieved_price
-        .filter(|v| *v > 0.0)
+        .filter(|v| *v > Decimal::ZERO)
         .unwrap_or_else(|| task.target_price.unwrap_or(task.baseline_price));
-    if achieved <= 0.0 {
+    if achieved <= Decimal::ZERO {
         return ApiResponse::from(TopemsError::ValidationFailed("成交价必须大于 0".into()));
     }
-    let saved = round2((task.current_price - achieved) * task.last_quantity);
+    let last_qty = Decimal::from_f64_retain(task.last_quantity).unwrap_or(Decimal::ZERO);
+    let saved = round2_money((task.current_price - achieved) * last_qty);
 
     let updated = sqlx::query(only_own_schema_query!(
         "scm",
@@ -853,7 +872,7 @@ pub async fn resolve_task(
 
     // 新价写回该供应商的物料报价，下次下单才不会还按老价
     let mut price_written = 0_u64;
-    if achieved > 0.0 {
+    if achieved > Decimal::ZERO {
         let write = sqlx::query(only_own_schema_query!(
             "scm",
             r#"
@@ -980,66 +999,93 @@ pub async fn waive_task(
 mod tests {
     use super::*;
 
-    fn d(price: f64, qty: f64) -> Deal {
+    fn dec(s: &str) -> Decimal {
+        s.parse::<Decimal>().expect("数值字面量应可解析")
+    }
+
+    fn d(price: &str, qty: f64) -> Deal {
         Deal {
-            price,
+            price: dec(price),
             quantity: qty,
         }
     }
 
     #[test]
     fn weighted_average_uses_quantity() {
-        let deals = vec![d(100.0, 10.0), d(200.0, 30.0)];
+        let deals = vec![d("100", 10.0), d("200", 30.0)];
         // (1000 + 6000) / 40 = 175
-        assert!((weighted_average(&deals).unwrap() - 175.0).abs() < 1e-9);
+        assert_eq!(weighted_average(&deals).unwrap(), dec("175"));
     }
 
     #[test]
     fn weighted_average_falls_back_to_mean_on_zero_qty() {
-        let deals = vec![d(100.0, 0.0), d(200.0, 0.0)];
-        assert!((weighted_average(&deals).unwrap() - 150.0).abs() < 1e-9);
+        let deals = vec![d("100", 0.0), d("200", 0.0)];
+        assert_eq!(weighted_average(&deals).unwrap(), dec("150"));
         assert_eq!(weighted_average(&[]), None);
     }
 
     #[test]
     fn detect_flags_price_jump() {
         let deals = vec![
-            d(400.0, 10.0),
-            d(410.0, 10.0),
-            d(405.0, 20.0),
-            d(470.0, 5.0),
+            d("400", 10.0),
+            d("410", 10.0),
+            d("405", 20.0),
+            d("470", 5.0),
         ];
         let a = detect(&deals, 10.0).unwrap();
         // 基线 = (4000+4100+8100)/40 = 405
-        assert!(
-            (a.baseline - 405.0).abs() < 0.001,
-            "baseline={}",
-            a.baseline
-        );
+        assert_eq!(a.baseline, dec("405"));
         assert!(
             (a.deviation_pct - 16.05).abs() < 0.02,
             "pct={}",
             a.deviation_pct
         );
-        assert!((a.impact - 325.0).abs() < 0.01, "impact={}", a.impact);
+        // (470 - 405) * 5 = 325
+        assert_eq!(a.impact, dec("325"));
+    }
+
+    #[test]
+    fn weighted_average_survives_nan_quantity() {
+        // PG numeric 允许存 'NaN'，脏数量不能把请求打成 panic
+        let deals = vec![
+            Deal {
+                price: dec("100"),
+                quantity: f64::NAN,
+            },
+            Deal {
+                price: dec("200"),
+                quantity: f64::NAN,
+            },
+        ];
+        assert_eq!(weighted_average(&deals).unwrap(), dec("150"));
     }
 
     #[test]
     fn detect_ignores_small_moves() {
-        let deals = vec![d(100.0, 10.0), d(105.0, 10.0)];
+        let deals = vec![d("100", 10.0), d("105", 10.0)];
         assert!(detect(&deals, 10.0).is_none());
     }
 
     #[test]
     fn detect_needs_history() {
-        assert!(detect(&[d(100.0, 10.0)], 10.0).is_none());
+        assert!(detect(&[d("100", 10.0)], 10.0).is_none());
         assert!(detect(&[], 10.0).is_none());
     }
 
     #[test]
     fn detect_handles_price_drop_as_no_anomaly() {
-        let deals = vec![d(500.0, 10.0), d(400.0, 10.0)];
+        let deals = vec![d("500", 10.0), d("400", 10.0)];
         assert!(detect(&deals, 10.0).is_none(), "降价不该报异常");
+    }
+
+    #[test]
+    fn detect_uses_decimal_precision() {
+        // 三笔 0.1 元的成交：f64 累加会得 0.30000000000000004，Decimal 精确 0.3
+        let deals = vec![d("0.1", 1.0), d("0.1", 1.0), d("0.1", 1.0), d("0.2", 1.0)];
+        let a = detect(&deals, 10.0).unwrap();
+        assert_eq!(a.baseline, Decimal::new(1, 1));
+        assert_eq!(a.impact, Decimal::new(1, 1));
+        assert_eq!(a.deviation_pct, 100.0);
     }
 
     #[test]
@@ -1053,5 +1099,9 @@ mod tests {
     fn round_helpers_are_stable() {
         assert_eq!(round2(16.049), 16.05);
         assert_eq!(round4(405.00499), 405.005);
+        // 金额版走远离零：半分位不进银行家舍入
+        assert_eq!(round2_money(dec("16.049")), dec("16.05"));
+        assert_eq!(round2_money(dec("-0.125")), dec("-0.13"));
+        assert_eq!(round4_money(dec("405.00499")), dec("405.005"));
     }
 }
