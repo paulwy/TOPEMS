@@ -298,8 +298,13 @@ async fn main() -> anyhow::Result<()> {
                 .delete(im::remove_member),
         )
         .route("/im/rooms/{id}/read", post(im::mark_messages_read))
-        .route("/im/rooms/{id}/mute", post(im::mute_room))
-        .route("/im/rooms/{id}/pin", post(im::pin_message))
+        // mute 是幂等操作：OpenAPI spec 与 svc/server 的 communication_real_module
+        // 都按 ["post","put"] 声明，独立部署形态不能只认 PUT（否则按 spec 发 POST 会 404）。
+        .route(
+            "/im/rooms/{id}/mute",
+            post(im::mute_room).put(im::mute_room),
+        )
+        .route("/im/messages/{id}/pin", post(im::pin_message))
         .route(
             "/im/messages/{id}",
             put(im::update_message).delete(im::delete_message),

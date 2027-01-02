@@ -597,8 +597,9 @@ impl CommunicationRealModule {
                 .route("/rooms/{id}/members", delete(im::remove_member))
                 .route("/rooms/{id}/mute", post(im::mute_room))
                 .route("/rooms/{id}/mute", put(im::mute_room))
-                .route("/rooms/{id}/pin", post(im::pin_message))
-                .route("/rooms/{id}/pin", put(im::pin_message))
+                // 与独立部署 svc/communication/src/main.rs 对齐：消息置顶按消息 ID 定位，
+                // 房间维度反查在 handler 内完成（越权修复），仅 POST。
+                .route("/messages/{id}/pin", post(im::pin_message))
                 .route("/messages/{id}", put(im::update_message))
                 .route("/messages/{id}", delete(im::delete_message))
                 .route("/contacts", get(im::list_contacts))
