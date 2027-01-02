@@ -18,14 +18,15 @@
  *   否则会把领域词表误判成占位提示。
  *
  * 排除：`__tests__/`、`*.test.*`、`*.stories.*`（演示态）、`i18n/locales/`（文案原文另有一套门禁）、
- *       `api/generated/`（生成客户端）、**纯注释行**（`//` / `*` / `/*` 开头）。
+ *       `api/generated/`（生成客户端）；注释段（行注释、块注释含跨行续行、行内/行尾注释）在
+ *       扫描前由 `stripComments` 剥成空格，不参与命中。
  *
- * 为什么把注释排除掉（2026-12-31）：本门禁上线后立刻在两处**否定性说明**上判红 ——
+ * 为什么剥离注释（2026-12-31）：本门禁上线后立刻在两处**否定性说明**上判红 ——
  * `ApsSchedulingPage.tsx` 的「试算不再是『功能开发中』提示」、`ApsSimulateDialog.tsx` 的
  * 「排程模拟功能开发中，端点没有任何调用方；这里做成真实 what-if」。两处都在解释「这里
  * 已经不是占位」，是门禁想要的反例，却被关键词命中。判据要的是「用户可见」，不是「文本
- * 出现过」。仓库里已有同一口径：`check-design-tokens.mjs` 的 `collectFindings` 也跳过
- * `//` / `*` 开头的行。
+ * 出现过」。状态机逐字符识别行注释、块注释（含跨行续行）并剥成空格，字符串字面量原样保留，
+ * 注释里的措辞不再参与匹配。
  *
  * 用法：
  *   node scripts/ci/check-ui-placeholder-prompts.mjs [--json] [--root=<repo>] [--selftest]
@@ -79,10 +80,6 @@ export function scan({ root = DEFAULT_ROOT } = {}) {
     if (shouldSkip(file)) continue;
     const lines = stripComments(fs.readFileSync(file, 'utf8')).split('\n');
     lines.forEach((line, idx) => {
-      // 纯注释行不是「用户可见」：命中说明文字（尤其「这里不再是开发中」这类否定性说明）
-      // 属于假红，见文件头那条记录。
-      const trimmed = line.trim();
-      if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) return;
       const m = line.match(TOKEN_RE);
       if (!m) return;
       hits.push({
