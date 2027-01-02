@@ -1658,7 +1658,7 @@ impl AnomalyDetector {
         let mut scope = db.scope_with(txn).await?;
         // 均值必须在**全部**用户上算（原实现先 LIMIT 20 再对 20 个里算平均，
         // 均值被头部用户抬高了，普通用户几乎永远不会被判超标 = 系统性漏报）。
-        let rows: Vec<(String, i64, f64)> = sqlx::query_as(only_own_schema_query!(
+        let rows: Vec<(String, i64, Decimal)> = sqlx::query_as(only_own_schema_query!(
             "finance",
             r#"WITH per_user AS (
                    SELECT created_by, COUNT(*) AS cnt
@@ -1668,7 +1668,7 @@ impl AnomalyDetector {
                      AND created_at > NOW() - INTERVAL '7 days'
                    GROUP BY created_by
                )
-               SELECT created_by, cnt, (SELECT AVG(cnt)::float8 FROM per_user) AS avg_cnt
+               SELECT created_by, cnt, (SELECT AVG(cnt) FROM per_user) AS avg_cnt
                FROM per_user
                ORDER BY cnt DESC
                LIMIT 20"#
@@ -1679,8 +1679,10 @@ impl AnomalyDetector {
         scope.commit().await?;
 
         let mut alerts = Vec::new();
-        if let Some((_, _, avg)) = rows.first() {
-            let avg = *avg;
+        if let Some((_, _, avg_dec)) = rows.first() {
+            // AVG(cnt) 是 numeric，直接以 Decimal 解码（不再 `::float8` 中转：
+            // svc/ 内 `::float8` 只降不升）。算术比较仍按 f64 做，只在展示/比较时取用。
+            let avg = avg_dec.to_f64().unwrap_or(0.0);
             if avg > 0.0 {
                 for (user, count, _) in &rows {
                     if *count as f64 > avg * 3.0 {
