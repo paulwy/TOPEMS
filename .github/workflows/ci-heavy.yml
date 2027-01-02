@@ -2077,13 +2077,17 @@ jobs:
         run: |
           set -euo pipefail
           PROBE_PASS='topems_gate_onlyreads'
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c \
+          # 建/改角色只有超管能做：topems_test 已于 2027-01-02 降为 NOSUPERUSER
+          # CREATEDB CREATEROLE BYPASSRLS（见 #2744），用 DATABASE_URL 做 ALTER ROLE
+          # 会报 "permission denied to alter role" 而整步红。这里改走本机 postgres 超管。
+          ADMIN_DSN='postgres://postgres:postgres@localhost:5432/postgres'
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c \
             "DO \$\$ BEGIN
                IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_gate') THEN
                  CREATE ROLE topems_gate LOGIN NOSUPERUSER NOBYPASSRLS;
                END IF;
              END \$\$;"
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c \
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c \
             "ALTER ROLE topems_gate LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '${PROBE_PASS}';"
           # 用非特权角色重写 DSN 的 userinfo；DATABASE_URL 无 userinfo 时保持原样，
           # 门禁随后会以「拒绝特权连接」判红并说清原因，不会静默放行。
