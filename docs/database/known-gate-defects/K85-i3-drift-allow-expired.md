@@ -32,6 +32,11 @@
     不得回退已应用字节。
   - 续期（过渡）：改 `scripts/ci/migration-checksum-drift-allow.json` 的 `expires`，并在 `reason` 里
     写明「未核销原因 + 核销计划」；10 条同批，不要只续一条。
+  - **核销后必须给这条门禁接线**（2027-01-02 复核补充）：全仓 `.github/workflows/` 对
+    `check-migration-immutability` **零引用**，它只有两个执行点——lefthook `pre-push`（`glob` 限
+    `database/migrations/**` 等 4 类路径，且无 DSN 即 SKIP）与 `run-gate-selftests.sh` 的 `--selftest`
+    （只验判据逻辑，不连库）。所以平了账却不接线，等于让它继续隐身；接线必须带只读 DSN。
+    **顺序不能反**：先接线后平账，10 条过期会立刻把每个 PR 判红。
   - 本地复现（2027-01-02 实测）：夹具库刷到仓库 head + 只读角色，然后给 4 个 DSN 变量：
 
     ```bash
@@ -51,6 +56,11 @@
   不得为变绿去删登记或放宽 `check-migration-immutability.py`。日常发布走
   `scripts/db/apply-pending.sh`（按 version 跳过、不校验 checksum），因此不会因此中断；会在
   直接 `sqlx migrate run` 时于首个漂移版本报 `previously applied but modified`。
+
+  但**不能据此说「只影响 pre-push」**：同一份 I3 登记表被 `scripts/ci/check-prod-ledger-drift.py`
+  共用（`load_allow()` 注释即写明「与 check-migration-immutability.py 共用」）。该脚本的判据是
+  「已登记且 `expires` 未过 → 归『已登记漂移』只 WARN；**过期 → 重新判红**」（见文件头 `:43` 的
+  口径说明与 `:268` 的比较逻辑）。也就是说发布前的生产账本只读巡检同样会因此判红，不是 WARN。
 
 - **关联**：ticket `#987`；核销跟踪 issue #2800；登记文件 `scripts/ci/migration-checksum-drift-allow.json`；
   门禁 `scripts/ci/check-migration-immutability.py`（lefthook `migration-immutability`）；
