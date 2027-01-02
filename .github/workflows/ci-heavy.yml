@@ -653,12 +653,21 @@ jobs:
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
             ELSE
-              ALTER ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
             END IF;
           END
           $$;
+          DO $do$
+          BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_owner') THEN
+              CREATE ROLE topems_owner NOLOGIN;
+            END IF;
+          END
+          $do$;
+          GRANT topems_owner TO topems_test;
+
           SQL
           DB="topems_cargo_doctest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
@@ -838,12 +847,21 @@ jobs:
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
             ELSE
-              ALTER ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
             END IF;
           END
           $$;
+          DO $do$
+          BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_owner') THEN
+              CREATE ROLE topems_owner NOLOGIN;
+            END IF;
+          END
+          $do$;
+          GRANT topems_owner TO topems_test;
+
           SQL
           DB="topems_rusttest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
@@ -1101,12 +1119,21 @@ jobs:
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
             ELSE
-              ALTER ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
             END IF;
           END
           $$;
+          DO $do$
+          BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_owner') THEN
+              CREATE ROLE topems_owner NOLOGIN;
+            END IF;
+          END
+          $do$;
+          GRANT topems_owner TO topems_test;
+
           SQL
           DB="topems_covtest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
@@ -1802,12 +1829,21 @@ jobs:
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
             ELSE
-              ALTER ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
             END IF;
           END
           $$;
+          DO $do$
+          BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_owner') THEN
+              CREATE ROLE topems_owner NOLOGIN;
+            END IF;
+          END
+          $do$;
+          GRANT topems_owner TO topems_test;
+
           SQL
           DB="topems_migtest_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
@@ -1955,6 +1991,10 @@ jobs:
           set -euo pipefail
           ANCHOR="$(python3 -c "import json; d=json.load(open('database/baseline/anchors.json')); print(max(a['anchor_version'] for a in d['anchors']))")"
           echo "baseline anchor=${ANCHOR}"
+          # S2（2027-01-02）：dump 里有 CREATE EXTENSION pg_stat_statements 等非 trusted 扩展，
+          # 只有超管能建；topems_test 已降为 NOSUPERUSER，故 schema/账本/数据三段改用本机 postgres，
+          # 前向迁移仍以 topems_test 身份跑（受测路径不变）。
+          ADMIN_DSN="postgres://postgres:postgres@localhost:5432/${DB_TEST_NAME}"
           SCHEMA="database/baseline/prod_schema_${ANCHOR}.sql.gz"
           LEDGER="database/baseline/prod_ledger_${ANCHOR}.sql"
           DATA="database/baseline/baseline_${ANCHOR}_data.sql.gz"
@@ -1963,31 +2003,86 @@ jobs:
           done
 
           # 基线含多个 schema；重建整库，避免上一步 service 迁移残留造成 CREATE SCHEMA 冲突。
-          PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d postgres -v ON_ERROR_STOP=1 \
-            -c "DROP DATABASE IF EXISTS \"$DB_TEST_NAME\" WITH (FORCE);"
-          PGPASSWORD=topems_test_secret createdb -h localhost -U topems_test "$DB_TEST_NAME"
+          # S2（2027-01-02 v6/v7）：`DROP DATABASE … WITH (FORCE)` 要终止该库上的其他会话，非超管会撞
+          # `permission denied to terminate process`（v5 实测）；而且 DROP/CREATE 不能在本库自身的连接里做
+          # （v6 实测 `cannot drop the currently open database` —— ADMIN_DSN 指的就是这个库）。
+          # 故清库/建库固定走 postgres 库连接，库属主仍是 topems_test。
+          SU_DSN="postgres://postgres:postgres@localhost:5432/postgres"
+          psql "$SU_DSN" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB_TEST_NAME\" WITH (FORCE);"
+          psql "$SU_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB_TEST_NAME\" OWNER topems_test;"
           # 生产服务运行角色在 CI 测试库不存在；部分迁移直接 GRANT 给它，先建 NOLOGIN 角色。
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "SELECT 1 FROM pg_roles WHERE rolname='topems_app'" | grep -q 1 \
-            || psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE topems_app NOLOGIN;"
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "SELECT 1 FROM pg_roles WHERE rolname='topems_owner'" | grep -q 1 \
-            || psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE topems_owner NOLOGIN;"
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "SELECT 1 FROM pg_roles WHERE rolname='topems_app'" | grep -q 1 \
+            || psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE topems_app NOLOGIN;"
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "SELECT 1 FROM pg_roles WHERE rolname='topems_owner'" | grep -q 1 \
+            || psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE topems_owner NOLOGIN;"
           # 基线 dump 不含插件 schema（archive 等）且 CREATE SCHEMA 非幂等；先 bootstrap，再过滤 dump 中的建 schema。
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f database/scripts/bootstrap_schemas.sql
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -f database/scripts/bootstrap_schemas.sql
 
           # pg_dump 末尾 COMMENT ON EXTENSION 需要扩展属主；扩展由镜像预装，仅过滤该元数据。
           # 基线由 pg_dump 18 生成，PG16 服务端不识别 transaction_timeout；过滤该会话设置。
           # 2026-11-25: CREATE SCHEMA 也要过滤——schema 由上面的 bootstrap 步骤唯一创建，
           # dump 里重复的 CREATE SCHEMA 在 ON_ERROR_STOP 下会直接中止整段恢复。
-          gzip -dc "$SCHEMA" | grep -v -E '^(COMMENT ON EXTENSION |SET transaction_timeout|CREATE SCHEMA )' | psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$LEDGER"
-          gzip -dc "$DATA" | grep -v '^SET transaction_timeout' | psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q
+          gzip -dc "$SCHEMA" | grep -v -E '^(COMMENT ON EXTENSION |SET transaction_timeout|CREATE SCHEMA )' | psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -f "$LEDGER"
+          gzip -dc "$DATA" | grep -v '^SET transaction_timeout' | psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q
+          # S2（2027-01-02 v5）：dump 由 postgres 恢复，对象属主随之是 postgres，而 prod 里迁移角色是
+          # topems_owner —— topems_test 只是其成员，改不了 postgres 名下的表、也读不了
+          # _sqlx_migrations（v4 实测：apply-forward 起手 SELECT 账本就 permission denied）。
+          # 这里把 schema / 表 / 视图 / 序列 / 例程 / 枚举属主收敛到 topems_owner（排除扩展成员），
+          # 使 topems_test 拥有与 prod 等价的「改基线对象 + 读写账本」能力。
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q <<'SQL'
+          DO $do$
+          DECLARE r RECORD;
+          BEGIN
+            FOR r IN SELECT nspname FROM pg_namespace
+                     WHERE nspname NOT IN ('pg_catalog','information_schema')
+                       AND nspname NOT LIKE 'pg\_toast%' AND nspname NOT LIKE 'pg\_temp%'
+            LOOP
+              EXECUTE format('ALTER SCHEMA %I OWNER TO topems_owner', r.nspname);
+            END LOOP;
+          
+            FOR r IN SELECT c.oid::regclass AS rel, c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+                     WHERE c.relkind IN ('r','p','v','m','S','f')
+                       AND n.nspname NOT IN ('pg_catalog','information_schema')
+                       AND n.nspname NOT LIKE 'pg\_toast%'
+                       AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid=c.oid AND d.deptype='e')
+                       AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid=c.oid AND d.classid='pg_class'::regclass
+                                       AND d.refclassid='pg_class'::regclass AND d.deptype='a')
+            LOOP
+              EXECUTE format('ALTER %s %s OWNER TO topems_owner',
+                CASE r.relkind
+                  WHEN 'r' THEN 'TABLE' WHEN 'p' THEN 'TABLE' WHEN 'v' THEN 'VIEW'
+                  WHEN 'm' THEN 'MATERIALIZED VIEW' WHEN 'S' THEN 'SEQUENCE' ELSE 'FOREIGN TABLE' END, r.rel);
+            END LOOP;
+          
+            FOR r IN SELECT p.oid::regprocedure AS fn FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                     WHERE p.prokind IN ('f','p','w')
+                       AND n.nspname NOT IN ('pg_catalog','information_schema')
+                       AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid=p.oid AND d.deptype='e')
+            LOOP
+              EXECUTE format('ALTER ROUTINE %s OWNER TO topems_owner', r.fn);
+            END LOOP;
+          
+            FOR r IN SELECT t.oid::regtype AS ty FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace
+                     WHERE t.typtype IN ('e','c')
+                       AND n.nspname NOT IN ('pg_catalog','information_schema')
+                       AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid=t.oid AND d.deptype='e')
+                       AND NOT EXISTS (SELECT 1 FROM pg_class c WHERE c.oid=t.typrelid AND c.relkind<>'c')
+            LOOP
+              EXECUTE format('ALTER TYPE %s OWNER TO topems_owner', r.ty);
+            END LOOP;
+          END $do$;
+          SQL
 
           LEDGER_MAX="$(psql "$DATABASE_URL" -Atc "SELECT max(version) FROM _sqlx_migrations WHERE success")"
           test "$LEDGER_MAX" = "$ANCHOR" || { echo "FAIL: 账本 max=${LEDGER_MAX}，与锚点 ${ANCHOR} 不一致" >&2; exit 1; }
 
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "SELECT 1 FROM pg_roles WHERE rolname='topems_owner'" | grep -q 1 \
-            || psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE topems_owner NOLOGIN;"
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f database/scripts/bootstrap_schemas.sql
+          # S2（2027-01-02 v5）：属主已收敛到 topems_owner，topems_test 只是成员；bootstrap 里
+          # `ALTER SCHEMA public OWNER TO topems_owner` 需要 schema 属主权限，故这一次也走管理员。
+          # 受测路径仍是下面的 apply-forward.sh（topems_test 身份）。
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "SELECT 1 FROM pg_roles WHERE rolname='topems_owner'" | grep -q 1 \
+            || psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE topems_owner NOLOGIN;"
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -f database/scripts/bootstrap_schemas.sql
           bash scripts/migration/apply-forward.sh --dsn "$DATABASE_URL" --drill-gate-guc-auto
 
       # 体检依赖 baseline + 前向迁移后的真实表（core_tenant_users / hrm.companies）；
@@ -2053,7 +2148,7 @@ jobs:
       # 「迁移链终态的策略契约」，但此前没有任何 CI 入口读它——迁移里放宽 USING / with_check、
       # 新增或删除策略，快照文件不会红。
       # 两个前置已解除：① 门禁拒绝 superuser/BYPASSRLS（assertNonPrivileged），而本作业的
-      # DATABASE_URL 是 topems_test 超管 → 建只读非特权角色 topems_gate 从它连（pg_class /
+      # DATABASE_URL 曾是 topems_test 超管（2027-01-02 起非超管）→ 建只读非特权角色 topems_gate 从它连（pg_class /
       # pg_namespace / pg_policies 对普通角色全可读，不需要任何业务表权限，也不写任何对象）；
       # ② 跨 PG 大版本的表达式渲染差异 → 已在 PG 18.7 + baseline 快照 + 全量前向的隔离库上
       # 实测 PASS（表 926 / 策略 1017，与已提交快照逐字一致），不存在假红，故直接阻断。
@@ -2124,12 +2219,21 @@ jobs:
           DO $$
           BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_test') THEN
-              CREATE ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+              CREATE ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
             ELSE
-              ALTER ROLE topems_test LOGIN SUPERUSER PASSWORD 'topems_test_secret';
+              ALTER ROLE topems_test LOGIN NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS PASSWORD 'topems_test_secret';
             END IF;
           END
           $$;
+          DO $do$
+          BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'topems_owner') THEN
+              CREATE ROLE topems_owner NOLOGIN;
+            END IF;
+          END
+          $do$;
+          GRANT topems_owner TO topems_test;
+
           SQL
           DB="topems_hrm_smoke_test_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
           psql "$SU" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)"
