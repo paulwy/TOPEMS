@@ -989,7 +989,7 @@ case "$CI_STATE" in
     ;;
   pending-missing)
     echo "⚠ CI 检查全绿，但必过 context 还没出结论：$CI_MISSING" >&2
-    echo "  该 head 上还有 $CI_QUEUED_RUNS 条 run 未完成（$CI_QUEUED_RUN_LIST）：它在排队/运行，job 还没起跑" >&2
+    echo "  该 head 上还有 $CI_QUEUED_RUNS 条 run 未完成（${CI_QUEUED_RUN_LIST}）：它在排队/运行，job 还没起跑" >&2
     echo "  这是池子排队（heavy 单条 45~120 分钟），不是触发面缺失：等它跑完重判，别改 workflow、别走本地替代" >&2
     FAIL=1
     ;;
@@ -999,7 +999,7 @@ case "$CI_STATE" in
     echo "  常见原因：ci.yml / ci-heavy.yml 的 paths 过滤没命中，或触发链断掉（workflow 改动后 on: 失效）" >&2
     echo "  不用本地门禁替代：required context 缺失是触发器问题，本地再绿也过不了保护规则" >&2
     if [[ -n "$CI_WAITING" ]]; then
-      echo "  另有这些 context 仍在排队中：$CI_WAITING（它们不是断链，等即可）" >&2
+      echo "  另有这些 context 仍在排队中：${CI_WAITING}（它们不是断链，等即可）" >&2
     fi
     FAIL=1
     ;;
