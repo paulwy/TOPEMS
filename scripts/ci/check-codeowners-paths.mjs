@@ -7,8 +7,10 @@
  * 时悄悄退回单 owner 结构债或错配复审人：
  *
  *   1. 兜底 owner 集合：`*` pattern 必须恰好是预期的复审人集合（当前
- *      `@hbtykj @topmap163 @paulwy`；paulwy 于 2026-12-24 按 K84 审批通路入列：hbtykj
- *      作为作者的 PR 只剩 topmap163 一人可批，而 pr-merge.sh 闸门 B 拒绝自审自合）。
+ *      `@hbtykj @topmap163 @paulwy @sqchc2`；paulwy 于 2026-12-24 按 K84 审批通路入列：
+ *      hbtykj 作为作者的 PR 只剩 topmap163 一人可批，而 pr-merge.sh 闸门 B 拒绝自审自合；
+ *      sqchc2 于 2027-01-02 入列：四账号本就是「独立自然人」口径，登记位跟上即可，
+ *      且三人集在 paulwy 无批权（air 上缺私钥）时仍只剩 hbtykj 一个可批点）。
  *      单人兜底（结构上凑不齐复审）或错配成其他账号都判红。
  *   2. 样本路径 owner 集合：最后匹配的 pattern 决定 owner；断言 16 条样本（覆盖后端 / 前端 /
  *      脚本 / 部署 / DB / 配置 / 运维 / CI / 文档 / 示例）都落在兜底集合上。
@@ -104,7 +106,7 @@ function parseCodeowners(text) {
 }
 
 /** 兜底互审的预期复审人（排序后比较）。作者被剔除后仍有另一人可批，≥2 个不同账号。 */
-const EXPECTED_OWNERS = ['hbtykj', 'paulwy', 'topmap163'];
+const EXPECTED_OWNERS = ['hbtykj', 'paulwy', 'sqchc2', 'topmap163'];
 
 /** 样本断言表：路径 → 期望 owner 集合（排序后比较）。覆盖后端/前端/脚本/部署/DB/配置/运维/CI/文档/示例。 */
 const SAMPLES = [
@@ -276,23 +278,29 @@ function runAgainst(entries, mergeShText, auditYmlText) {
 }
 
 if (SELFTEST) {
-  // 夹具必须与真实 CODEOWNERS 同形：扁平兜底三人，样本表覆盖各类路径。
+  // 夹具必须与真实 CODEOWNERS 同形：扁平兜底四人，样本表覆盖各类路径。
   const goodText = [
     '# 扁平互审兜底',
-    '*  @hbtykj @topmap163 @paulwy',
+    '*  @hbtykj @topmap163 @paulwy @sqchc2',
   ].join('\n');
   const badSingleText = '*  @hbtykj';
-  const badMismatchText = '*  @hbtykj @sqchc2';
-  // 别名集取不出现在兜底 owner 的两个账号，避免「同人登记」合规用例触发相交校验。
-  const aliasOwnerText = '*  @hbtykj @sqchc2'; // sqchc2 落在别名集内，必须红
+  // 少一个 owner（旧的三人集）→ 与期望集合错配，必须红。
+  const badMismatchText = '*  @hbtykj @topmap163 @paulwy';
+  // 别名（同人双账号）夹具用**仓内不存在的合成账号**：四个真实账号现在都在 owner 位，
+  // 再拿真实账号当「同人」只会让用例同时触发「兜底错配」，红得对但不是这条例要证明的东西。
+  const SHADOW = 'shadow-alias-1';
+  const aliasOwnerText = [
+    '*  @hbtykj @topmap163 @paulwy @sqchc2',
+    `unused-dir/  @${SHADOW}`,
+  ].join('\n'); // 别名集账号落在 owner 位，必须红
   const goodSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-}"';
   const goodYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || '' }}";
-  const staleSh = "SELF_ALIAS=\"${TOPEMS_SELF_ACCOUNTS:-paulwy,sqchc2}\"";
-  const pairedSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-paulwy,sqchc2}"';
-  const pairedYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'paulwy,sqchc2' }}";
-  // 登记的是「不在 owner 位」的同人账号：只提示、不阻断（兜底三人集里没有 sqchc2）。
-  const warnSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-sqchc2}"';
-  const warnYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || 'sqchc2' }}";
+  const staleSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-paulwy,' + SHADOW + '}"';
+  const pairedSh = 'SELF_ALIAS="${TOPEMS_SELF_ACCOUNTS:-' + SHADOW + '}"';
+  const pairedYml = "SELF_ALIAS: ${{ vars.TOPEMS_SELF_ACCOUNTS || '" + SHADOW + "' }}";
+  // 登记的是「不在 owner 位」的同人账号：只提示、不阻断（兜底四人集里没有合成账号）。
+  const warnSh = pairedSh;
+  const warnYml = pairedYml;
 
   const cases = [
     ['合规扁平兜底 + 空别名默认值', goodText, goodSh, goodYml, 0],
@@ -316,7 +324,7 @@ if (SELFTEST) {
   const narrowed = parseCodeowners(['*  @hbtykj @topmap163', 'svc/hrm/  @hbtykj'].join('\n'));
   const approverCases = [
     ['交集：兜底 owner 之一批准任意路径 → 合规', flat, ['paulwy'], ['svc/hrm/src/a.rs', 'apps/web/src/App.tsx'], 0, 0],
-    ['无交集：集外账号（既非 owner 也非别名）批准 → 违规', flat, ['sqchc2'], ['svc/hrm/src/a.rs'], 1, 0],
+    ['无交集：集外账号（既非 owner 也非别名）批准 → 违规', flat, ['outsider-x'], ['svc/hrm/src/a.rs'], 1, 0],
     ['零批准 → 违规（无交集）', flat, [], ['docs/developer/git-workflow.md'], 1, 0],
     ['单 owner 路径 → exempt，不违规', single, ['topmap163'], ['svc/hrm/src/a.rs'], 0, 1],
     ['混合：一条命中兜底、一条单 owner → 合规 + 1 exempt', narrowed, ['topmap163'], ['svc/hrm/src/a.rs', 'apps/web/src/App.tsx'], 0, 1],
