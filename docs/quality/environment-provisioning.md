@@ -703,6 +703,12 @@ rls-coverage 立刻 PASS、status-catalog 只剩一条尚未应用的迁移差�
 HEAD」，不是策略或约束缺失。17/23 两库皆 PASS（锚点库 1072 条 / 待应用 87 条；
 镜像库 1160 条 / 待应用 0 条）——保留锚点库是为了这份待应用清单仍然可读。
 
+**CI 侧的现状（2027-01-02）**：上表里 9 条连库门禁已在 `.github/workflows/ci-heavy.yml` 的
+`runtime-sql-contract-gate` 里真跑——复用该作业的 head 库，另建「每 run 一次性」的只读登录角色
+（`topems_app` / `topems_owner` 是 NOLOGIN 不能当 DSN，而 `ledger-ddl-drift` 硬拒超级用户）。
+`migration-state` / `migration-order` **刻意不接**：它们的判据依赖锚点库，接到 head 库会让
+「待应用清单」永久显示 0 条，等于把判据变成摆设——这也是 §12.4 把三类库分开的原因。
+
 **纪律（踩过坑，写死）**：
 
 - **禁止手工 `INSERT INTO _sqlx_migrations` 补迁移**。2026-12-12 曾为消 16/18 的红，

@@ -388,6 +388,14 @@ jobs:
               # （它从各门作业的 steps 里取 scripts 路径，逐条对照本过滤器）。
               - 'scripts/check-*.mjs'
               - 'scripts/audit_permission_codes.py'
+              # [2027-01-02] ci-heavy 的 runtime-sql-contract-gate 新增 9 条连库门禁，其中 6 个
+              # checker 不在 scripts/ci 下；两份 workflow 的 gate_scripts 必须逐条一致
+              # （check-workflow-filter-parity.py 同时核对 parity 与「门 × 真输入」）。
+              # audit-*.py：audit-resource-read-gaps / audit-rls-coverage / audit-status-code-vs-check
+              - 'scripts/audit-*.py'
+              # audit_*.py（下划线）：audit_menu_consistency / audit_permission_consistency / audit_permission_codes
+              - 'scripts/audit_*.py'
+              - 'scripts/gen-status-dead-column-report.py'
               - 'scripts/migration/**'
               - 'scripts/dev/check-runtime-sql-contract.py'
               # 所有 workflow 都算门禁定义：openapi-aggregated.yml 等也实跑 scripts/ci 下的棘轮脚本
