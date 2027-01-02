@@ -66,6 +66,7 @@ env:
 
 jobs:
   changes:
+    timeout-minutes: 5
     name: Detect Changed Services
     runs-on: ubuntu-latest
     outputs:
@@ -238,6 +239,7 @@ jobs:
           echo "include_json=$include_json" >> "$GITHUB_OUTPUT"
 
   build-and-push:
+    timeout-minutes: 45
     name: Build ${{ matrix.service }}
     needs: changes
     # 只构建 changes 命中的服务：矩阵由 changes.include_json 计算，空则整作业跳过。
@@ -319,6 +321,7 @@ jobs:
           retention-days: 30
 
   build-frontend:
+    timeout-minutes: 30
     name: Build Frontend Image
     needs: changes
     if: ${{ needs.changes.outputs.full == 'true' || needs.changes.outputs.frontend == 'true' }}
@@ -366,6 +369,7 @@ jobs:
           cache-to: type=gha,mode=max
 
   summarize:
+    timeout-minutes: 5
     name: Docker Build Summary
     runs-on: ubuntu-latest
     needs: [build-and-push, build-frontend]

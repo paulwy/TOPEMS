@@ -73,6 +73,7 @@ concurrency:
 
 jobs:
   audit:
+    timeout-minutes: 10
     name: Audit approvals on merge
     # schedule / workflow_dispatch 没有 pull_request 载荷，不能沿用 merged==true 的守卫。
     if: github.event_name != 'pull_request' || github.event.pull_request.merged == true
