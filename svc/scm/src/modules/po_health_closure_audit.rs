@@ -33,6 +33,7 @@ use super::po_health_check::{collect, flag_label};
 use super::ApiState;
 use crate::shared::cast::count_i64;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -317,7 +318,7 @@ fn overlap_labels(before: &[String], now_codes: &[String], now_labels: &[String]
     hit.join("、")
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RunRequest {
     /// 不传则复核全部已闭环的单。
@@ -340,6 +341,7 @@ pub struct RunResult {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = RunRequest,
     path = "/purchase-orders/health-actions/closure-audit",
     operation_id = "scm_purchase_orders_health_closure_audit_run",
     responses(

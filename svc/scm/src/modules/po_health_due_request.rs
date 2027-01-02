@@ -20,6 +20,7 @@ use topems_shared_core::TopemsError;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -64,7 +65,7 @@ pub struct DueRequestBoard {
     pub hint: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CreatePayload {
     pub po_no: String,
@@ -72,7 +73,7 @@ pub struct CreatePayload {
     pub reason: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DecidePayload {
     pub id: String,
@@ -213,6 +214,7 @@ pub(crate) async fn list(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = CreatePayload,
     path = "/purchase-orders/health-due-requests",
     operation_id = "scm_po_health_due_requests_create",
     responses(
@@ -383,6 +385,7 @@ pub(crate) async fn create(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:approve"])),
+    request_body = DecidePayload,
     path = "/purchase-orders/health-due-requests/decide",
     operation_id = "scm_po_health_due_requests_decide",
     responses(

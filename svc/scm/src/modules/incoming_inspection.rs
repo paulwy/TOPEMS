@@ -369,7 +369,7 @@ pub async fn list_notices(
     }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct CreateIncomingNoticeRequest {
     pub purchase_order_id: Option<Uuid>,
     pub purchase_order_number: Option<String>,
@@ -387,6 +387,7 @@ pub struct CreateIncomingNoticeRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:incoming-notice:write"])),
+    request_body = CreateIncomingNoticeRequest,
     path = "/incoming-notices",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -645,7 +646,7 @@ pub async fn get_notice(
     }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct UpdateIncomingNoticeRequest {
     pub status: Option<String>,
     pub actual_arrival_date: Option<chrono::NaiveDate>,
@@ -655,6 +656,7 @@ pub struct UpdateIncomingNoticeRequest {
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["scm:incoming-notice:write"])),
+    request_body = UpdateIncomingNoticeRequest,
     path = "/incoming-notices/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -1047,7 +1049,7 @@ pub async fn list_inspections(
     }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct CreateInspectionRequest {
     pub notice_id: Uuid,
     pub material_code: String,
@@ -1064,6 +1066,7 @@ pub struct CreateInspectionRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:incoming-inspection:write"])),
+    request_body = CreateInspectionRequest,
     path = "/incoming-inspections",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1393,7 +1396,7 @@ pub async fn delete_inspection(
     response
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct UpdateInspectionRequest {
     pub passed_quantity: Option<f64>,
     pub failed_quantity: Option<f64>,
@@ -1405,6 +1408,7 @@ pub struct UpdateInspectionRequest {
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["scm:incoming-inspection:write"])),
+    request_body = UpdateInspectionRequest,
     path = "/incoming-inspections/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -1577,7 +1581,7 @@ pub async fn update_inspection(
     response
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct InspectionResultRequest {
     pub passed_quantity: f64,
     pub failed_quantity: Option<f64>,
@@ -1588,6 +1592,7 @@ pub struct InspectionResultRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:incoming-inspection:write"])),
+    request_body = InspectionResultRequest,
     path = "/incoming-inspections/{id}/pass",
     params(
 ("id" = String, Path, description = "id")
@@ -1754,6 +1759,7 @@ pub async fn inspection_pass(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:incoming-inspection:write"])),
+    request_body = InspectionResultRequest,
     path = "/incoming-inspections/{id}/reject",
     params(
 ("id" = String, Path, description = "id")
@@ -2097,7 +2103,7 @@ pub async fn create_inspection_record(
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateInspectionRecordRequest {
     pub item_code: Option<String>,
     pub item_name: Option<String>,
@@ -2180,6 +2186,7 @@ pub async fn get_inspection_record(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["scm:incoming-inspection:write"])),
+    request_body = UpdateInspectionRecordRequest,
     path = "/inspection-records/{id}",
     params(
         ("id" = String, Path, description = "id")

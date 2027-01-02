@@ -219,7 +219,7 @@ pub async fn get_quote_detail(
     security(("BearerAuth" = ["scm:comparison:write"])),
     path = "/sourcing/inquiry-quotes/{id}/quotes/{quote_id}/replace",
     params(("id" = uuid::Uuid, Path, description = "询价单 ID"), ("quote_id" = uuid::Uuid, Path, description = "报价 ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "报价改价（留痕）", body = serde_json::Value),
         (status = 500, description = "Internal server error")

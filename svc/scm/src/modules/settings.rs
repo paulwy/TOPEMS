@@ -17,6 +17,7 @@ use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route(
@@ -25,7 +26,7 @@ pub fn create_routes() -> Router<ApiState> {
     )
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct UpdateSettingsRequest {
     pub settings: HashMap<String, String>,
 }
@@ -120,6 +121,7 @@ pub async fn get_settings(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["scm:settings:write"])),
+    request_body = UpdateSettingsRequest,
     path = "/settings/{category}",
     params(
         ("category" = String, Path, description = "category")

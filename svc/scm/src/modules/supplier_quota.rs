@@ -40,6 +40,7 @@ use uuid::Uuid;
 use super::settings_policy::{load_quota_policy, QuotaPolicy};
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -209,14 +210,14 @@ pub struct ListQuery {
     pub multi_supplier_only: Option<bool>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AllocationInput {
     pub id: String,
     pub percentage: f64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SaveAllocationsRequest {
     pub allocations: Vec<AllocationInput>,
@@ -400,6 +401,7 @@ pub async fn list_materials(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["scm:supplier-quota:write"])),
+    request_body = SaveAllocationsRequest,
     path = "/supplier-quota/materials/{code}",
     params(
         ("code" = String, Path, description = "物料编码"),

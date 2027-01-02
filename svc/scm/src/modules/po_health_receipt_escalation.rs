@@ -28,6 +28,7 @@ use uuid::Uuid;
 use super::po_health_escalation::tier_of;
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub const ESCALATE_AFTER_DAYS: i64 = 3;
 /// 升级发出后 48 小时仍无人确认，自动上报采购负责人（T202）。
@@ -372,7 +373,7 @@ pub(crate) async fn list(
     }
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, Deserialize, ToSchema)]
 #[serde(default, rename_all = "camelCase")]
 pub struct RunPayload {
     pub note: Option<String>,
@@ -381,6 +382,7 @@ pub struct RunPayload {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = RunPayload,
     path = "/purchase-orders/health-supplier-receipts/escalations/run",
     operation_id = "scm_po_health_receipt_escalations_run",
     responses(
@@ -527,7 +529,7 @@ pub(crate) async fn run(
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AckPayload {
     pub id: String,
@@ -537,6 +539,7 @@ pub struct AckPayload {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = AckPayload,
     path = "/purchase-orders/health-supplier-receipts/escalations/ack",
     operation_id = "scm_po_health_receipt_escalations_ack",
     responses(
@@ -621,7 +624,7 @@ pub(crate) async fn ack(
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RemindPayload {
     pub id: String,
@@ -630,6 +633,7 @@ pub struct RemindPayload {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = RemindPayload,
     path = "/purchase-orders/health-supplier-receipts/escalations/remind",
     operation_id = "scm_po_health_receipt_escalations_remind",
     responses(

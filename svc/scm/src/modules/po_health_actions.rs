@@ -33,6 +33,7 @@ use super::po_health_check::collect;
 use super::ApiState;
 use crate::shared::cast::{count_i64, ratio_i64};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -348,7 +349,7 @@ pub async fn board(
     )
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SaveRequest {
     pub po_no: String,
@@ -370,6 +371,7 @@ pub struct SaveResult {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = SaveRequest,
     path = "/purchase-orders/health-actions",
     operation_id = "scm_purchase_orders_health_action_save",
     responses(

@@ -629,7 +629,7 @@ const BATCH_PLACEHOLDER_LIMIT: usize = 500;
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/purchase-orders/integrity/placeholder-lines",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "批量生成待补全占位明细（支持 dryRun）", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -808,7 +808,7 @@ pub struct PurgeShellResult {
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/purchase-orders/integrity/purge-shell-drafts",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "批量软删空草稿单（支持 dryRun）", body = serde_json::Value),
         (status = 500, description = "Internal server error")

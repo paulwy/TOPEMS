@@ -2,6 +2,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
@@ -48,7 +49,7 @@ pub struct PurchaseContractItem {
     pub created_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct CreatePurchaseContractRequest {
     pub contract_no: String,
     pub title: String,
@@ -66,7 +67,7 @@ pub struct CreatePurchaseContractRequest {
     pub items: Option<Vec<CreatePurchaseContractItemRequest>>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct CreatePurchaseContractItemRequest {
     pub product_code: Option<String>,
     pub product_name: String,
@@ -78,7 +79,7 @@ pub struct CreatePurchaseContractItemRequest {
     pub remarks: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct UpdatePurchaseContractRequest {
     pub title: Option<String>,
     pub contract_type: Option<String>,

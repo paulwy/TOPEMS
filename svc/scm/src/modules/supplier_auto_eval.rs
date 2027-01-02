@@ -41,6 +41,7 @@ use topems_shared_core::response::ApiResponse;
 use super::settings_policy::{classify_tier, TierPolicy};
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -216,7 +217,7 @@ pub struct LastRun {
     pub avg_score: Option<f64>,
 }
 
-#[derive(Debug, Deserialize, Default)]
+#[derive(Debug, Deserialize, Default, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RunRequest {
     /// 指定供应商；为空表示所有到期供应商
@@ -396,6 +397,7 @@ pub async fn eval_overview(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:evaluation:write"])),
+    request_body = RunRequest,
     path = "/supplier-eval/run",
     responses(
         (status = 200, description = "执行一轮供应商评估", body = serde_json::Value),

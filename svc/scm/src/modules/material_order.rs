@@ -23,6 +23,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/purchase-items/quick-order", post(quick_order))
@@ -63,7 +64,7 @@ pub fn block_reason(status: Option<&str>) -> Option<String> {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct QuickOrderRequest {
     pub supplier_id: Uuid,
@@ -98,6 +99,7 @@ pub struct QuickOrderReceipt {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-item:write"])),
+    request_body = QuickOrderRequest,
     path = "/purchase-items/quick-order",
     tag = "scm",
     responses((status = 200, description = "OK"))

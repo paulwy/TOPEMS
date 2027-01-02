@@ -41,7 +41,7 @@ pub struct SupplierDeliveryAppointment {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct CreateSupplierDeliveryAppointmentRequest {
     pub purchase_order_id: Option<Uuid>,
     pub purchase_order_no: Option<String>,
@@ -62,7 +62,7 @@ pub struct CreateSupplierDeliveryAppointmentRequest {
     pub remarks: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct UpdateSupplierDeliveryAppointmentRequest {
     pub purchase_order_id: Option<Uuid>,
     pub purchase_order_no: Option<String>,
@@ -87,18 +87,19 @@ pub struct ApprovalRequest {
     pub remarks: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct ArrivalConfirmRequest {
     pub actual_arrival_time: Option<DateTime<Utc>>,
     pub remarks: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
+#[schema(as = DeliveryAppointmentCompleteRequest)]
 pub struct CompleteRequest {
     pub remarks: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct CancelRequest {
     pub reason: Option<String>,
 }

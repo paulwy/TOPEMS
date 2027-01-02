@@ -22,6 +22,7 @@ use uuid::Uuid;
 use super::material_order::block_reason;
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -76,7 +77,7 @@ pub struct SupplierOptions {
     pub hint: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SwapSupplierRequest {
     pub supplier_id: Uuid,
@@ -267,6 +268,7 @@ async fn supplier_options(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = SwapSupplierRequest,
     path = "/purchase-orders/{id}/swap-supplier",
     tag = "scm",
     responses((status = 200, description = "OK"))

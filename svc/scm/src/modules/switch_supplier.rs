@@ -28,6 +28,7 @@ use uuid::Uuid;
 use super::ApiState;
 use crate::shared::cast::{clamp_i32, count_i64, ratio_i64, ratio_usize};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -244,7 +245,7 @@ pub struct CandidateBoard {
     pub shortlists: Vec<Shortlist>,
 }
 
-#[derive(Debug, Deserialize, Default)]
+#[derive(Debug, Deserialize, Default, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ShortlistRequest {
     pub note: Option<String>,
@@ -650,6 +651,7 @@ async fn load_frozen_map(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body = ShortlistRequest,
     path = "/suppliers/{id}/switch-candidates/{target}/shortlist",
     tag = "scm",
     responses((status = 200, description = "OK"))

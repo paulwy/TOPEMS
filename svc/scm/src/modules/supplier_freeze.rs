@@ -31,6 +31,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 /// 在途订单口径：还没收尾、还可能继续收货的订单。
 pub const INFLIGHT_STATUSES: [&str; 3] = ["approved", "confirmed", "pending"];
@@ -414,7 +415,7 @@ pub struct FreezeRecord {
     pub created_at: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct FreezeRequest {
     pub level: Option<String>,
@@ -423,7 +424,7 @@ pub struct FreezeRequest {
     pub expected_release: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct UnfreezeRequest {
     pub reason: Option<String>,
@@ -568,6 +569,7 @@ async fn inflight_stats(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body = FreezeRequest,
     path = "/suppliers/{id}/freeze",
     tag = "scm",
     responses((status = 200, description = "OK"))
@@ -918,6 +920,7 @@ pub async fn unfreeze_check(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body = UnfreezeRequest,
     path = "/suppliers/{id}/unfreeze",
     tag = "scm",
     responses((status = 200, description = "OK"))

@@ -35,6 +35,7 @@ use uuid::Uuid;
 use super::ApiState;
 use crate::shared::cast::{count_i64, limit_usize, ratio_usize};
 use crate::shared::permission::require_tenant_bind;
+use utoipa::ToSchema;
 
 /// 未生效订单不算成交价。
 const IGNORED_STATUSES: [&str; 4] = ["draft", "pending", "rejected", "cancelled"];
@@ -411,7 +412,7 @@ pub struct PriceTask {
     pub saved_amount: Option<f64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateTasksRequest {
     /// 指定物料；不传则把当前窗口内所有异常都立任务
     pub item_names: Option<Vec<String>>,
@@ -596,6 +597,7 @@ pub async fn list_tasks(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
+    request_body = CreateTasksRequest,
     path = "/price-anomalies/tasks",
     tag = "scm",
     responses((status = 200, description = "OK"))
@@ -735,7 +737,7 @@ pub async fn create_tasks(
     ApiResponse::success(result, "price negotiation tasks created")
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ResolveRequest {
     pub achieved_price: Option<f64>,
@@ -775,6 +777,7 @@ async fn load_task(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
+    request_body = ResolveRequest,
     path = "/price-anomalies/tasks/{id}/resolve",
     tag = "scm",
     responses((status = 200, description = "OK"))
@@ -907,6 +910,7 @@ pub async fn resolve_task(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
+    request_body = ResolveRequest,
     path = "/price-anomalies/tasks/{id}/waive",
     tag = "scm",
     responses((status = 200, description = "OK"))

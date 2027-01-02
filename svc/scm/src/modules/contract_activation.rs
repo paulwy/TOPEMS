@@ -512,7 +512,7 @@ pub struct AdvanceSummary {
     post,
     security(("BearerAuth" = ["scm:purchase-order:approve"])),
     path = "/purchase-contracts/advance-activation",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "推进合同生效状态", body = serde_json::Value),
         (status = 500, description = "Internal server error")

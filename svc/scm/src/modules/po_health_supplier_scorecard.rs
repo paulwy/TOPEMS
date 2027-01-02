@@ -19,6 +19,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 /// 考核基准响应时长（小时），低于它不扣分。
 pub const BASE_RESPOND_HOURS: i32 = 24;
@@ -175,7 +176,7 @@ pub(crate) async fn latest_verdict_for_supplier(
     Ok(row.and_then(|r| r.try_get::<String, _>("verdict").ok()))
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewPayload {
     pub supplier_name: String,
@@ -903,6 +904,7 @@ pub(crate) async fn relapse_followups(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = ReviewPayload,
     path = "/purchase-orders/health-supplier-receipts/supplier-scorecard/reviews",
     operation_id = "scm_po_health_supplier_scorecard_review",
     responses(

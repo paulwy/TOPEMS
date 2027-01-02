@@ -290,7 +290,7 @@ pub struct RenewEarlyOutcome {
     security(("BearerAuth" = ["scm:purchase-contract:write"])),
     path = "/purchase-contracts/{id}/renew-early",
     params(("id" = String, Path, description = "采购合同 id")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")

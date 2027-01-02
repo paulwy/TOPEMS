@@ -179,6 +179,7 @@ pub async fn list_items(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-item:write"])),
+    request_body = CreatePurchaseItemRequest,
     path = "/purchase-items",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -402,6 +403,7 @@ pub async fn get_item(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["scm:purchase-item:write"])),
+    request_body = UpdatePurchaseItemRequest,
     path = "/purchase-items/{id}",
     params(
         ("id" = String, Path, description = "id")

@@ -31,6 +31,7 @@ use uuid::Uuid;
 use super::supplier_mdm_sync::mdm_base_url;
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -300,7 +301,7 @@ pub struct AlignFailure {
     pub reason: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AlignBatchRequest {
     pub ids: Option<Vec<String>>,
@@ -364,6 +365,7 @@ async fn align_one(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body = AlignBatchRequest,
     path = "/suppliers/mdm-status-align-batch",
     tag = "scm",
     responses((status = 200, description = "OK"))

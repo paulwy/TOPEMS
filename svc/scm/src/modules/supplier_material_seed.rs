@@ -31,6 +31,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route(
@@ -290,7 +291,7 @@ async fn seed_board(
     )
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SeedItem {
     pub material_code: String,
@@ -301,7 +302,7 @@ pub struct SeedItem {
     pub quota_percentage: Option<f64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SeedApplyRequest {
     pub items: Vec<SeedItem>,
@@ -321,6 +322,7 @@ pub struct SeedApplyReceipt {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-item:write"])),
+    request_body = SeedApplyRequest,
     path = "/suppliers/{id}/material-seed",
     tag = "scm",
     responses((status = 200, description = "OK"))

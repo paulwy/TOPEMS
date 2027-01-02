@@ -32,6 +32,7 @@ use uuid::Uuid;
 use super::ApiState;
 use crate::modules::audit::log_audit_event;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub const SCOPE_SOURCING: &str = "sourcing_strategy";
 pub const SCOPE_QUOTA: &str = "quota_template";
@@ -164,7 +165,7 @@ pub struct PolicyBundle {
     pub persisted: Vec<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdatePolicyRequest {
     pub values: HashMap<String, String>,
@@ -749,6 +750,7 @@ pub async fn get_policy(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["scm:settings:write"])),
+    request_body = UpdatePolicyRequest,
     path = "/settings/policy/{scope}",
     params(
         ("scope" = String, Path, description = "策略范围"),

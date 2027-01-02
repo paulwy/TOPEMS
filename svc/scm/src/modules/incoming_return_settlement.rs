@@ -26,6 +26,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 /// 结算方式：退款 / 换货 / 折让扣款 / 核销。
 pub const SETTLE_MODES: [&str; 4] = ["refund", "replace", "deduct", "writeoff"];
@@ -282,7 +283,7 @@ async fn settlement_board(
     )
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SettleRequest {
     pub mode: String,
@@ -304,6 +305,7 @@ pub struct SettleReceipt {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = SettleRequest,
     path = "/incoming-returns/{id}/settle",
     tag = "scm",
     responses((status = 200, description = "OK"))

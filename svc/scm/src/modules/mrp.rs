@@ -20,6 +20,7 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_core::locale::Locale;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::response::PaginationParams;
+use utoipa::ToSchema;
 
 // =============================================================================
 // Pure functions (unit-tested via mrp_logic_tests.rs & inline tests)
@@ -174,7 +175,7 @@ pub fn create_routes() -> Router<ApiState> {
         )
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct MrpComputeRequest {
     pub forecast_days: Option<i32>,
     pub include_sales_orders: Option<bool>,
@@ -182,7 +183,7 @@ pub struct MrpComputeRequest {
     pub safety_stock_factor: Option<f64>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct UpdateMrpSuggestionRequest {
     pub suggested_quantity: Option<f64>,
     pub supplier_id: Option<Uuid>,
@@ -599,6 +600,7 @@ pub async fn get_suggestion(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["scm:mrp:write"])),
+    request_body = UpdateMrpSuggestionRequest,
     path = "/mrp/suggestions/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -753,6 +755,7 @@ pub async fn delete_suggestion(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:mrp:write"])),
+    request_body = MrpComputeRequest,
     path = "/mrp/suggestions",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -911,7 +914,7 @@ pub async fn compute_mrp(
     response
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct ConfirmSuggestionRequest {
     pub confirmed_quantity: Option<f64>,
     pub supplier_id: Option<Uuid>,
@@ -921,6 +924,7 @@ pub struct ConfirmSuggestionRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:mrp:write"])),
+    request_body = ConfirmSuggestionRequest,
     path = "/mrp/suggestions/{id}/confirm",
     params(
         ("id" = String, Path, description = "id")
@@ -1075,7 +1079,7 @@ pub async fn confirm_suggestion(
     response
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, Default)]
+#[derive(Debug, Clone, Deserialize, Serialize, Default, ToSchema)]
 pub struct RejectSuggestionRequest {
     pub remarks: Option<String>,
 }
@@ -1083,6 +1087,7 @@ pub struct RejectSuggestionRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:mrp:write"])),
+    request_body = RejectSuggestionRequest,
     path = "/mrp/suggestions/{id}/reject",
     params(
         ("id" = String, Path, description = "id")

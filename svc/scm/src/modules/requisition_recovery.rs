@@ -434,7 +434,7 @@ async fn change_status(
     post,
     security(("BearerAuth" = ["scm:purchase-requisition:write"])),
     path = "/purchase-requisitions/{id}/reopen",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     params(("id" = String, Path, description = "id")),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -456,7 +456,7 @@ async fn reopen_requisition(
     post,
     security(("BearerAuth" = ["scm:purchase-requisition:write"])),
     path = "/purchase-requisitions/{id}/terminate",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     params(("id" = String, Path, description = "id")),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),

@@ -31,6 +31,7 @@ use uuid::Uuid;
 use super::material_order::{block_reason, expected_date, quote_total};
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 /// 运算刚出来的建议是 pending，人工确认过的是 confirmed，两种都还能转单。
 const OPEN_STATUSES: [&str; 2] = ["pending", "confirmed"];
@@ -247,7 +248,7 @@ async fn order_board(
     )
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ToOrdersRequest {
     /// 只转这几颗料；不传就转全部可转的
@@ -286,6 +287,7 @@ pub struct ToOrdersReceipt {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = ToOrdersRequest,
     path = "/mrp-suggestions/to-orders",
     tag = "scm",
     responses((status = 500, description = "Internal server error"), (status = 200, description = "OK"))

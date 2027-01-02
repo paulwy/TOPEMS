@@ -28,6 +28,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -54,7 +55,7 @@ struct InvitedSupplierRow {
     quote_id: Option<Uuid>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct InviteInquirySuppliersRequest {
     #[serde(alias = "supplierIds", alias = "suppliers")]
     pub supplier_ids: Vec<Uuid>,
@@ -246,6 +247,7 @@ pub async fn list_inquiry_suppliers(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = InviteInquirySuppliersRequest,
     path = "/inquiries/{id}/suppliers",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),

@@ -549,7 +549,7 @@ pub struct ApproveSummary {
     post,
     security(("BearerAuth" = ["scm:purchase-order:approve"])),
     path = "/purchase-orders/approve-batch",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "批量审批采购订单（支持部分失败明细）", body = serde_json::Value),
         (status = 500, description = "Internal server error")

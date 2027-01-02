@@ -214,6 +214,7 @@ pub async fn list_supplier_products(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier-product:write"])),
+    request_body = CreateSupplierProductRequest,
     path = "/supplier-materials",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -444,6 +445,7 @@ pub async fn get_supplier_product(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["scm:supplier-product:write"])),
+    request_body = UpdateSupplierProductRequest,
     path = "/supplier-materials/{id}",
     params(("id" = String, Path, description = "id")),
     responses(

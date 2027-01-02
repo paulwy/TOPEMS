@@ -28,6 +28,7 @@ use uuid::Uuid;
 use super::ApiState;
 use crate::modules::po_health_supplier_scorecard::{load_scores, WATCH_SCORE};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 const LIST_LIMIT: i64 = 60;
 const STALE_AFTER_DAYS: i64 = 3;
@@ -124,7 +125,7 @@ pub struct ReceiptBoard {
     pub rows: Vec<ReceiptRow>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SendPayload {
     pub po_no: String,
@@ -133,7 +134,7 @@ pub struct SendPayload {
     pub channel: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AckPayload {
     pub id: String,
@@ -339,6 +340,7 @@ pub(crate) async fn board(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = SendPayload,
     path = "/purchase-orders/health-supplier-receipts/send",
     operation_id = "scm_po_health_supplier_receipts_send",
     responses(
@@ -479,6 +481,7 @@ pub(crate) async fn send(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = AckPayload,
     path = "/purchase-orders/health-supplier-receipts/ack",
     operation_id = "scm_po_health_supplier_receipts_ack",
     responses(

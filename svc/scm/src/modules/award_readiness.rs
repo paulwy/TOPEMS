@@ -854,7 +854,7 @@ fn fail(no: &str, quote_no: &str, supplier: Option<String>, why: &str) -> AwardR
     post,
     security(("BearerAuth" = ["scm:price-comparison:write"])),
     path = "/sourcing/award-readiness/award",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "按就绪检查结果授标", body = serde_json::Value),
         (status = 500, description = "Internal server error")

@@ -16,6 +16,7 @@ use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
+use utoipa::ToSchema;
 
 #[derive(Debug, Deserialize)]
 pub struct ListSyncRecordParams {
@@ -47,7 +48,7 @@ pub struct SyncRecord {
     pub created_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateSyncRecordRequest {
     pub source_system: String,
     pub target_system: String,
@@ -314,6 +315,7 @@ pub async fn get_sync_record(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:sync:write"])),
+    request_body = CreateSyncRecordRequest,
     path = "/sync-records",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),

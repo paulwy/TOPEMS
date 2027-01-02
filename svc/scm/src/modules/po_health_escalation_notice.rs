@@ -33,6 +33,7 @@ use uuid::Uuid;
 use super::po_health_escalation::{tier_label, tier_of};
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 /// 同一张单在这么多小时内若已有未确认的升级记录，不再重复发起。
 pub const REPEAT_WINDOW_HOURS: i64 = 24;
@@ -141,7 +142,7 @@ pub struct NoticeBoard {
     pub hint: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RaiseRequest {
     pub po_nos: Vec<String>,
@@ -159,7 +160,7 @@ pub struct RaiseResult {
     pub hint: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AckRequest {
     pub note: Option<String>,
@@ -370,6 +371,7 @@ pub async fn list(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = RaiseRequest,
     path = "/purchase-orders/health-actions/escalation-notices",
     operation_id = "scm_purchase_orders_health_actions_escalation_notices_raise",
     responses(
@@ -714,6 +716,7 @@ pub async fn sweep_now(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = AckRequest,
     path = "/purchase-orders/health-actions/escalation-notices/{id}/ack",
     operation_id = "scm_purchase_orders_health_actions_escalation_notices_ack",
     responses(

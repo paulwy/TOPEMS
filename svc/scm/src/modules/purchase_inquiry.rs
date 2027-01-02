@@ -698,6 +698,7 @@ pub async fn get_inquiry(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = CreatePurchaseInquiryRequest,
     path = "/inquiries",
     responses(
         (status = 200, description = "Created", body = serde_json::Value),
@@ -828,6 +829,7 @@ pub async fn create_inquiry(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = UpdatePurchaseInquiryRequest,
     path = "/inquiries/{id}",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),

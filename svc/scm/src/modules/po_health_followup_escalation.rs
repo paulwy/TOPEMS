@@ -27,6 +27,7 @@ use uuid::Uuid;
 use super::po_health_escalation::{tier_label, tier_of};
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 /// 逾期几天起升级。
 pub const ESCALATE_AFTER_DAYS: i64 = 2;
@@ -427,7 +428,7 @@ pub(crate) async fn run(
     ApiResponse::success(board, &format!("已升级 {created} 条逾期待办"))
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AckPayload {
     pub id: Uuid,
@@ -438,6 +439,7 @@ pub struct AckPayload {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
+    request_body = AckPayload,
     path = "/purchase-orders/health-followups/escalations/ack",
     operation_id = "scm_po_health_followup_escalations_ack",
     responses(

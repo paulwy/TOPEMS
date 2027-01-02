@@ -189,6 +189,7 @@ pub async fn list_evaluations(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:evaluation:write"])),
+    request_body = CreateSupplierEvaluationRequest,
     path = "/evaluations",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -436,6 +437,7 @@ pub async fn get_evaluation(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["scm:evaluation:write"])),
+    request_body = UpdateSupplierEvaluationRequest,
     path = "/evaluations/{id}",
     params(
         ("id" = String, Path, description = "id")

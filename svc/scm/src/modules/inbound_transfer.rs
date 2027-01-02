@@ -495,7 +495,7 @@ pub struct TransferSummary {
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/purchase-orders/transfer-batch",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "采购申请批量转采购订单", body = serde_json::Value),
         (status = 500, description = "Internal server error")

@@ -25,6 +25,7 @@ use uuid::Uuid;
 use super::ApiState;
 use crate::shared::cast::{clamp_i32, count_i32, count_i64};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
+use utoipa::ToSchema;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -214,7 +215,7 @@ pub struct SwitchCheck {
     pub hint: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ExecuteRequest {
     pub target_supplier_id: String,
@@ -692,6 +693,7 @@ async fn load_quota_pairs(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
+    request_body = ExecuteRequest,
     path = "/suppliers/{id}/switch-executions",
     tag = "scm",
     responses((status = 200, description = "OK"))

@@ -1,5 +1,6 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -20,7 +21,7 @@ pub struct SupplierQuote {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct CreateSupplierQuoteRequest {
     /// 报价挂到哪张询价单（比价页可只选供应商，故可空）
     #[serde(default)]
@@ -33,7 +34,7 @@ pub struct CreateSupplierQuoteRequest {
     pub items: Vec<CreateQuoteItemRequest>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct CreateQuoteItemRequest {
     pub inquiry_item_id: Uuid,
     pub unit_price: f64,
@@ -60,7 +61,7 @@ pub struct PriceComparison {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct CreatePriceComparisonRequest {
     pub inquiry_id: Option<Uuid>,
     pub recommended_supplier_id: Uuid,
@@ -78,7 +79,7 @@ pub struct CreatePriceComparisonRequest {
     pub supplier_scores: Vec<SupplierScoreItem>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct UpdatePriceComparisonRequest {
     pub compared_at: Option<DateTime<Utc>>,
     pub recommended_supplier_id: Option<Uuid>,
@@ -90,7 +91,7 @@ pub struct UpdatePriceComparisonRequest {
     pub remarks: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct SupplierScoreItem {
     pub supplier_id: Uuid,
     pub quote_id: Uuid,

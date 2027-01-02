@@ -309,7 +309,7 @@ async fn item_stats(txn: &mut sqlx::PgConnection, id: Uuid) -> Result<(i64, f64)
     post,
     security(("BearerAuth" = ["scm:purchase-requisition:write"])),
     path = "/purchase-requisitions/{id}/rework/resubmit",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     params(("id" = String, Path, description = "id")),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -421,7 +421,7 @@ async fn resubmit_requisition(
     post,
     security(("BearerAuth" = ["scm:purchase-requisition:write"])),
     path = "/purchase-requisitions/{id}/rework/abandon",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     params(("id" = String, Path, description = "id")),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),

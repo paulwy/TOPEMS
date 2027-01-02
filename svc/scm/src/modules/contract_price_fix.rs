@@ -76,7 +76,7 @@ struct Candidate {
     security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/purchase-orders/contract-price-fix",
     operation_id = "scm_purchase_orders_contract_price_fix",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "按合同价回填结果（dryRun 时仅试算）"),
         (status = 400, description = "入参不合法"),

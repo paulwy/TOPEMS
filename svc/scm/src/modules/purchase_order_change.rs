@@ -311,7 +311,7 @@ pub async fn change_preview(
     security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/purchase-orders/{id}/change",
     params(("id" = uuid::Uuid, Path, description = "采购订单 ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "订单变更落库（留痕）", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -676,7 +676,7 @@ pub struct TerminateRequest {
     security(("BearerAuth" = ["scm:purchase-order:approve"])),
     path = "/purchase-orders/{id}/terminate",
     params(("id" = uuid::Uuid, Path, description = "采购订单 ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "订单终止", body = serde_json::Value),
         (status = 500, description = "Internal server error")
