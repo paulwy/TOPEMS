@@ -187,6 +187,7 @@ pub async fn get_user_permissions(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["admin:iam:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/iam/user-permissions/{user_id}",
     tag = "Core-IAM",
     params(

@@ -284,6 +284,7 @@ pub async fn enable_user(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["iam:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/iam/users/{id}/password",
     tag = "Core-IAM",
     params(
@@ -474,7 +475,7 @@ pub async fn change_password(
     security(("BearerAuth" = ["admin:iam:write", "tenant:iam:user:write"])),
     path = "/iam/users/{id}/password/reset",
     tag = "Core-IAM",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     params(
         ("id" = String, Path, description = "id"),
     ),

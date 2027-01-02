@@ -212,7 +212,7 @@ pub async fn get_setting_by_key(
     params(
         ("id" = String, Path, description = "设置ID"),
     ),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "更新成功", body = serde_json::Value),
     ),
@@ -334,7 +334,7 @@ pub async fn reset_setting(
     security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/settings/batch",
     tag = "Flow-Monitor",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "批量更新成功", body = serde_json::Value),
     ),

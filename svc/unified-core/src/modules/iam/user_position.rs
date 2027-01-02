@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 fn err_json(code: u16, message: &str) -> Response {
@@ -16,12 +17,12 @@ fn err_json(code: u16, message: &str) -> Response {
         .into_response()
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct AssignPositionRequest {
     position_id: Uuid,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct BatchAssignPositionsRequest {
     pub user_ids: Vec<Uuid>,
     pub position_id: Uuid,
@@ -106,6 +107,7 @@ pub async fn get_user_positions(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["admin:iam:write"])),
+    request_body = AssignPositionRequest,
     path = "/iam/users/{user_id}/positions",
     tag = "Core-IAM",
     params(
@@ -183,6 +185,7 @@ pub async fn assign_position(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["admin:iam:write"])),
+    request_body = BatchAssignPositionsRequest,
     path = "/iam/users/batch-positions",
     tag = "Core-IAM",
     responses(

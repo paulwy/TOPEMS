@@ -12,11 +12,12 @@ use serde::{Deserialize, Serialize};
 use super::audit_retention::{CleanupResult, RetentionPolicy, RetentionStats};
 use super::permission_api::ErrorResponse;
 use crate::shared::AppState;
+use utoipa::ToSchema;
 
 // ===== Request Types =====
 
 /// Request to update the retention policy.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct UpdateRetentionPolicyRequest {
     /// Maximum age of audit logs to keep (in days).
     #[serde(default)]
@@ -36,7 +37,7 @@ pub struct UpdateRetentionPolicyRequest {
 }
 
 /// Request to trigger a manual cleanup.
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Deserialize, Default, ToSchema)]
 pub struct TriggerCleanupRequest {
     /// Override retention days for this cleanup (optional).
     #[serde(default)]
@@ -85,6 +86,7 @@ pub async fn get_retention_policy(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["system:audit-log:write"])),
+    request_body = UpdateRetentionPolicyRequest,
     path = "/api/core/business-tools/audit-logs/retention/policy",
     tag = "Core",
     responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
@@ -173,6 +175,7 @@ pub async fn update_retention_policy(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:audit-log:write"])),
+    request_body = TriggerCleanupRequest,
     path = "/api/core/business-tools/audit-logs/retention/cleanup",
     tag = "Core",
     responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),

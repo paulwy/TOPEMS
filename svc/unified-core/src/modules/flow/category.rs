@@ -80,7 +80,7 @@ pub struct CategoryListQuery {
     pub status: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateCategoryRequest {
     pub name: String,
     pub code: Option<String>,
@@ -90,7 +90,7 @@ pub struct CreateCategoryRequest {
     pub description: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateCategoryRequest {
     pub name: Option<String>,
     pub code: Option<String>,
@@ -100,7 +100,7 @@ pub struct UpdateCategoryRequest {
     pub description: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct SortCategoriesRequest {
     pub ids: Vec<Uuid>,
 }
@@ -238,6 +238,7 @@ pub async fn get_category(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = CreateCategoryRequest,
     path = "/api/core/flow/categories",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/core/flow/categories"), (status = 500, description = "服务内部错误")),
@@ -308,6 +309,7 @@ pub async fn create_category(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = UpdateCategoryRequest,
     path = "/api/core/flow/categories/{id}",
     tag = "Auto-Backfill",
     params(
@@ -572,6 +574,7 @@ pub async fn get_category_tree(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = SortCategoriesRequest,
     path = "/api/core/flow/categories/sort",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/core/flow/categories/sort"), (status = 500, description = "服务内部错误")),

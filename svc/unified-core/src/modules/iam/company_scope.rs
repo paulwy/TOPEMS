@@ -20,6 +20,7 @@ use topems_shared_db::scope::{Db, ScopedTxn};
 use uuid::Uuid;
 
 use super::tenant_scope::{self, IamScope, UserTarget};
+use utoipa::ToSchema;
 
 const ACCESS_LEVELS: [&str; 3] = ["read", "write", "consolidate"];
 
@@ -28,13 +29,13 @@ pub struct CompanyScopeQuery {
     pub tenant_id: Option<Uuid>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CompanyScopeInput {
     pub company_id: Uuid,
     pub access_level: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateCompanyScopesRequest {
     pub scopes: Vec<CompanyScopeInput>,
 }
@@ -234,6 +235,7 @@ pub async fn get_user_company_scopes(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["admin:iam:write"])),
+    request_body = UpdateCompanyScopesRequest,
     path = "/iam/users/{user_id}/company-scopes",
     tag = "IAM-CompanyScopes",
     params(

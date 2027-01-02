@@ -19,6 +19,7 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use uuid::Uuid;
 
 use crate::AppState;
+use utoipa::ToSchema;
 
 fn fail(code: u16, msg: impl AsRef<str>) -> Response {
     let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
@@ -179,7 +180,7 @@ pub async fn flow_performance_reset(
     }))
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct RuleTestBody {
     #[serde(default)]
     pub data: Value,
@@ -293,6 +294,7 @@ fn evaluate(cond: &Value, data: &Value, trace: &mut Vec<Value>) -> bool {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = RuleTestBody,
     path = "/api/core/flow/rules/{id}/test",
     tag = "Flow-Rule",
     params(("id" = String, Path, description = "规则 ID")),

@@ -109,6 +109,7 @@ pub async fn get_preferences(
 #[utoipa::path(
     put,
     security(("BearerAuth" = [])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/iam/users/me/preferences",
     tag = "Auto-Backfill",
     responses(

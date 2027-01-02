@@ -57,6 +57,7 @@ pub async fn get_rate_limit_config(State(state): State<AppState>) -> ApiResponse
 #[utoipa::path(
     put,
     path = "/iam/v1/rate-limit/config",
+    request_body = RateLimitConfig,
     tag = "Core-System",
     security(("BearerAuth" = ["system:rate-limit:write"])),
     responses(
@@ -126,6 +127,7 @@ pub async fn get_anti_replay_config(
 #[utoipa::path(
     put,
     path = "/iam/v1/rate-limit/config/anti-replay",
+    request_body = AntiReplayConfig,
     tag = "Core-System",
     security(("BearerAuth" = ["system:rate-limit:write"])),
     responses(

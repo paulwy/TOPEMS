@@ -16,6 +16,7 @@ use axum::Extension;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_auth::middleware::{BindTenantScope, TenantScope};
+use utoipa::ToSchema;
 
 #[derive(Debug, Clone, Serialize)]
 struct FileInfo {
@@ -48,13 +49,13 @@ pub struct FileQuery {
     search: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct UpdateFileRequest {
     name: Option<String>,
     folder_id: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct FilePermissionRequest {
     user_id: String,
     permission: String, // read, write, delete
@@ -475,6 +476,7 @@ pub async fn get_file(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["file:write"])),
+    request_body = UpdateFileRequest,
     path = "/file/files/{id}",
     tag = "Core-File",
     params(
@@ -930,6 +932,7 @@ pub async fn delete_file(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["file:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/file/files/{id}/move",
     tag = "Core-File",
     params(
@@ -1153,6 +1156,7 @@ pub async fn move_file(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["file:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/file/files/{id}/copy",
     tag = "Core-File",
     params(
@@ -1411,6 +1415,7 @@ pub async fn copy_file(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["file:write"])),
+    request_body = FilePermissionRequest,
     path = "/file/files/{id}/permissions",
     tag = "Core-File",
     params(
@@ -1809,6 +1814,7 @@ pub async fn get_file_stats(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["file:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/file/files/export",
     tag = "Core-File",
     responses(

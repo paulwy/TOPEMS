@@ -303,7 +303,7 @@ async fn bind_default_employee_role(
     security(("BearerAuth" = ["admin:iam:write"])),
     path = "/iam/users",
     tag = "IAM-User",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "创建用户成功"),
         (status = 400, description = "参数错误"),
@@ -837,6 +837,7 @@ pub async fn get_user(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["iam:write"])),
+    request_body(content = Object, description = "任意 JSON 请求体"),
     path = "/iam/users/{id}",
     tag = "Auto-Backfill",
     params(

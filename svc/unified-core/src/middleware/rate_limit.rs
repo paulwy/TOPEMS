@@ -13,8 +13,9 @@ use tokio::sync::RwLock;
 use topems_shared_auth::auth::Claims;
 
 use crate::AppState;
+use utoipa::ToSchema;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct RateLimitRule {
     pub requests: u32,
     pub window_secs: u64,
@@ -34,7 +35,7 @@ impl RateLimitRule {
 
 /// 多维度限流配置（与前端 admin RateLimitConfigPage 契约对齐）。
 /// 默认值保持与历史版本行为等价：user/ip 两维启用、各 500/60，tenant/global 关闭。
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct RateLimitConfig {
     pub enabled: bool,
     pub by_tenant: bool,

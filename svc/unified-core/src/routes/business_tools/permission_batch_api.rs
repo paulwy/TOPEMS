@@ -16,18 +16,19 @@ use super::permission_api::{ErrorResponse, PermissionRequest, PermissionResponse
 use super::permission_store::PermissionStore;
 use super::TenantPermission;
 use crate::shared::AppState;
+use utoipa::ToSchema;
 
 // ===== Batch Request Types =====
 
 /// Request for batch creating permissions.
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct BatchCreateRequest {
     /// List of permission configurations to create.
     pub permissions: Vec<PermissionRequest>,
 }
 
 /// Request for batch updating permissions.
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct BatchUpdateRequest {
     /// List of permission configurations to update.
     pub permissions: Vec<PermissionRequest>,
@@ -257,6 +258,7 @@ async fn execute_batch_delete(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:permission:write"])),
+    request_body = BatchCreateRequest,
     path = "/api/core/business-tools/permissions/batch",
     tag = "Core",
     responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
@@ -278,6 +280,7 @@ pub async fn batch_create_permissions(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["system:permission:write"])),
+    request_body = BatchUpdateRequest,
     path = "/api/core/business-tools/permissions/batch",
     tag = "Core",
     responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),

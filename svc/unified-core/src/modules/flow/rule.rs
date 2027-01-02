@@ -115,7 +115,7 @@ pub struct UpdateRuleRequest {
     pub description: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct BatchUpdateRulesRequest {
     pub rules: Vec<WorkflowRule>,
 }
@@ -678,6 +678,7 @@ pub async fn deactivate_rule(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["workflow:write"])),
+    request_body = BatchUpdateRulesRequest,
     path = "/flow/rules/batch-update",
     tag = "Core-Flow",
     responses((status = 200, description = "/flow/rules/batch-update post"), (status = 500, description = "服务内部错误")),

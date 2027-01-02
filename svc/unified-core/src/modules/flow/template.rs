@@ -190,7 +190,7 @@ pub async fn list_templates(
     security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/templates",
     tag = "Flow-Template",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "创建成功", body = serde_json::Value),
     ),
@@ -352,7 +352,7 @@ pub async fn get_template(
     params(
         ("id" = String, Path, description = "模板ID"),
     ),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "更新成功", body = serde_json::Value),
     ),
@@ -580,7 +580,7 @@ pub async fn copy_template(
     security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/templates/import",
     tag = "Flow-Template",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "导入成功", body = serde_json::Value),
     ),

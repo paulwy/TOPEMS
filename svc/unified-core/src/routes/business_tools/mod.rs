@@ -71,6 +71,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::modules::business_tools::{BusinessRequest, BusinessResponse};
 use crate::AppState;
+use utoipa::ToSchema;
 
 // ===== V440: Permission Control Types =====
 
@@ -259,7 +260,7 @@ pub fn perform_permission_check(role: &UserRole, operation: &str) -> PermissionC
 // ===== Request/Response Types =====
 
 /// Request to execute a business tool operation.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct ExecuteToolRequest {
     /// Operation name (e.g., "create_customer", "get_order").
     pub operation: String,
@@ -668,6 +669,7 @@ pub async fn get_tool(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:business-tool:write"])),
+    request_body = ExecuteToolRequest,
     path = "/api/core/business-tools/{tool}/execute",
     tag = "Core",
     params(

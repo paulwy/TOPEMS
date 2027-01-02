@@ -63,6 +63,7 @@ pub async fn list_services(State(_state): State<AppState>) -> axum::response::Re
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:migration"])),
+    request_body = ApplyMigrationRequest,
     path = "/api/core/api/migrations/services/{name}/apply",
     params(
         ("name" = String, Path, description = "服务名（如 topems-core）")
@@ -121,6 +122,7 @@ pub async fn apply_migration(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:migration"])),
+    request_body = RollbackMigrationRequest,
     path = "/api/core/api/migrations/services/{name}/rollback",
     params(
         ("name" = String, Path, description = "服务名（如 topems-core）")

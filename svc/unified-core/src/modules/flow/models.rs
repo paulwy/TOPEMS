@@ -171,7 +171,7 @@ pub struct WorkflowCategory {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[schema(as = CreateCategoryRequest)]
+#[schema(as = WorkflowCategoryCreateRequest)]
 pub struct CreateCategoryRequest {
     pub name: String,
     pub code: Option<String>,
@@ -197,7 +197,7 @@ pub struct WorkflowDelegate {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[schema(as = CreateDelegateRequest)]
+#[schema(as = WorkflowDelegateRequest)]
 pub struct CreateDelegateRequest {
     pub attorney_id: Uuid,
     pub attorney_name: Option<String>,
@@ -397,7 +397,7 @@ pub struct WorkflowRule {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[schema(as = CreateRuleRequest)]
+#[schema(as = WorkflowRuleCreateRequest)]
 pub struct CreateRuleRequest {
     pub name: String,
     pub rule_type: String,

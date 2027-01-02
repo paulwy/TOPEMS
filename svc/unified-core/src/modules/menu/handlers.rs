@@ -207,6 +207,7 @@ pub async fn get_group(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:write"])),
+    request_body = CreateMenuGroupRequest,
     path = "/menu/groups",
     tag = "Core-Menu",
     responses((status = 200, description = "Core menu/groups POST"), (status = 500, description = "服务内部错误")),
@@ -279,6 +280,7 @@ pub async fn create_group(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["system:write"])),
+    request_body = UpdateMenuGroupRequest,
     path = "/menu/groups/{id}",
     tag = "Core-Menu",
     params(
@@ -654,6 +656,7 @@ fn menu_code_conflict() -> ApiResponse<Menu> {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:write"])),
+    request_body = CreateMenuRequest,
     path = "/menu/menus",
     tag = "Core-Menu",
     responses((status = 200, description = "Core menu/menus POST"), (status = 409, description = "菜单 code 全局唯一冲突"), (status = 500, description = "服务内部错误")),
@@ -738,6 +741,7 @@ pub async fn create_menu(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["system:write"])),
+    request_body = UpdateMenuRequest,
     path = "/menu/menus/{id}",
     tag = "Core-Menu",
     params(

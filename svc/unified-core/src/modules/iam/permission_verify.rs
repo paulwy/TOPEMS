@@ -5,6 +5,7 @@ use axum::{extract::State, Extension, Json};
 use serde::{Deserialize, Serialize};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 fn err_json(code: u16, message: &str) -> Response {
@@ -35,7 +36,7 @@ pub struct VerifyPermissionResponse {
     security(("BearerAuth" = ["iam:permission:read"])),
     path = "/iam/permissions/verify",
     tag = "IAM-Permissions",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "权限校验结果（has_permission）"),
         (status = 400, description = "权限码或用户ID非法"),
@@ -106,7 +107,7 @@ pub struct VerifyMultiplePermissionsResponse {
     security(("BearerAuth" = ["iam:permission:read"])),
     path = "/iam/permissions/verify-multiple",
     tag = "IAM-Permissions",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "批量权限校验结果（results/all_granted/any_granted）"),
         (status = 400, description = "权限码列表非法"),
@@ -224,7 +225,7 @@ async fn verify_user_permission(
     count > 0
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct CheckResourcePermissionRequest {
     pub resource_type: String,
     pub resource_id: Uuid,
@@ -234,6 +235,7 @@ pub struct CheckResourcePermissionRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["admin:iam:write"])),
+    request_body = CheckResourcePermissionRequest,
     path = "/iam/permissions/check-resource",
     tag = "Core-IAM",
     responses(

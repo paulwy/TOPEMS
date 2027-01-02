@@ -355,7 +355,7 @@ pub async fn get_document(
     security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/documents",
     tag = "Doc",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 201, description = "创建成功"),
         (status = 500, description = "创建失败"),
@@ -391,7 +391,7 @@ pub async fn create_document(
     params(
         ("document_id" = Uuid, Path, description = "文档ID"),
     ),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "更新成功"),
         (status = 500, description = "更新失败"),
@@ -563,7 +563,7 @@ pub async fn get_template(
     security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/templates",
     tag = "Doc",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 201, description = "创建成功"),
         (status = 500, description = "创建失败"),
@@ -599,7 +599,7 @@ pub async fn create_template(
     params(
         ("template_id" = Uuid, Path, description = "模板ID"),
     ),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "更新成功"),
         (status = 500, description = "更新失败"),
@@ -736,7 +736,7 @@ pub async fn get_folder(
     security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/folders",
     tag = "Doc",
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 201, description = "创建成功"),
         (status = 500, description = "创建失败"),
@@ -772,7 +772,7 @@ pub async fn create_folder(
     params(
         ("folder_id" = Uuid, Path, description = "文件夹ID"),
     ),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "更新成功"),
         (status = 500, description = "更新失败"),
@@ -1540,7 +1540,7 @@ pub async fn list_collaborators(
     path = "/api/core/doc/documents/{document_id}/collaborators",
     tag = "Doc",
     params(("document_id" = Uuid, Path, description = "文档ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "ok"),
         (status = 404, description = "文档不存在"),
@@ -1619,7 +1619,7 @@ pub async fn add_collaborators(
         ("document_id" = Uuid, Path, description = "文档ID"),
         ("user_id" = Uuid, Path, description = "用户ID"),
     ),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "更新成功"),
         (status = 404, description = "文档不存在"),
@@ -1764,7 +1764,7 @@ pub struct CommentListQuery {
     path = "/api/core/doc/documents/{document_id}/comments",
     tag = "Doc",
     params(("document_id" = Uuid, Path, description = "文档ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "创建成功"),
         (status = 400, description = "评论内容不能为空 / 父评论不存在"),
@@ -1832,7 +1832,7 @@ pub async fn create_comment(
         ("document_id" = Uuid, Path, description = "文档ID"),
         ("comment_id" = Uuid, Path, description = "评论ID"),
     ),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "更新成功"),
         (status = 404, description = "评论不存在"),
@@ -2000,7 +2000,7 @@ pub struct ActivityListQuery {
     path = "/api/core/doc/documents/{document_id}/share",
     tag = "Doc",
     params(("document_id" = Uuid, Path, description = "文档ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "创建成功"),
         (status = 404, description = "文档不存在"),
@@ -2273,7 +2273,7 @@ pub async fn get_lock(
     path = "/api/core/doc/documents/{document_id}/lock",
     tag = "Doc",
     params(("document_id" = Uuid, Path, description = "文档ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "加锁成功"),
         (status = 404, description = "文档不存在"),
@@ -2361,7 +2361,7 @@ pub async fn release_lock(
     path = "/api/core/doc/documents/{document_id}/checkout",
     tag = "Doc",
     params(("document_id" = Uuid, Path, description = "文档ID")),
-    request_body = serde_json::Value,
+    request_body(content = Object, description = "任意 JSON 请求体"),
     responses(
         (status = 200, description = "签出成功"),
         (status = 404, description = "文档不存在"),

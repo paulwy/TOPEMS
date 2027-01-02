@@ -3,6 +3,7 @@
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
+use utoipa::ToSchema;
 
 /// Tenant type: independent database or shared database
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -175,7 +176,7 @@ fn default_module_tier() -> String {
 }
 
 /// Request to create a new tenant
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct CreateTenantRequest {
     pub name: String,
     pub code: String,
@@ -194,7 +195,7 @@ pub struct CreateTenantRequest {
 }
 
 /// Request to update tenant
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct UpdateTenantRequest {
     pub name: Option<String>,
     pub plan: Option<String>,
@@ -215,7 +216,7 @@ fn default_department_name() -> String {
 
 /// Request to onboard a new tenant with a pre-seeded admin and defaults.
 /// Backs the `POST /tenant/onboard` endpoint (P36-2 初始化向导).
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct OnboardTenantRequest {
     pub name: String,
     pub code: String,
@@ -338,14 +339,14 @@ pub struct TenantContext {
 }
 
 /// Invite member request
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct InviteMemberRequest {
     pub email: String,
     pub role: String,
 }
 
 /// Update member role request
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct UpdateMemberRoleRequest {
     pub role: String,
 }
@@ -373,7 +374,7 @@ pub struct ListTenantUsersQuery {
 }
 
 /// Switch tenant request
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct SwitchTenantRequest {
     #[serde(rename = "tenant_id")]
     pub tenant_id: String,

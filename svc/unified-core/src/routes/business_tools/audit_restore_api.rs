@@ -12,11 +12,12 @@ use serde::{Deserialize, Serialize};
 use super::audit_restorer::{AuditLogRestorer, RestoreConfig, RestoreQuery, RestoreResult};
 use super::permission_api::ErrorResponse;
 use crate::shared::AppState;
+use utoipa::ToSchema;
 
 // ===== Request Types =====
 
 /// Request to trigger an archive restore.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct RestoreRequest {
     /// Start date for restoration (YYYY-MM-DD, optional).
     #[serde(default)]
@@ -92,6 +93,7 @@ pub async fn list_restorable_files(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["system:audit-log:write"])),
+    request_body = RestoreRequest,
     path = "/api/core/business-tools/audit-logs/archives/restore",
     tag = "Core",
     responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
