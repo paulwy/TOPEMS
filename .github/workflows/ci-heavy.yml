@@ -2372,54 +2372,25 @@ jobs:
             # 「作业初始化/收尾失败」，那不是代码结论。这类红打 title=infra-red 注解并判绿，
             # 交给 pr-merge.sh 降级成 infra-red（不阻塞合并，但会触发 rerun）。
             #
-            # 白名单刻意极窄，只认下面 5 个 step，且必须**每个**失败作业都命中：
-            # 一个没命中就整体判红——宁可多跑一次，也不能让真红借 infra 的口子放行。
-            INFRA_RE='^(Initialize containers|Start containers|Fetch base branch for migration gate|Set up job|Complete job)$'
-            ALL_INFRA=true
-            DETAIL=""
-            # [2026-12-30] 下两处原先 pipe 给宿主的 `jq`。本作业从托管迁到自托管后
-            # 宿主不一定装了 jq（只有 ops/runner 的守卫脚本自己断言过），故改用 gh 内建
-            # `--jq`（同一套表达式语义），把「缺 jq」这类环境差异从必过 check 里彻底去掉。
-            JOBS_JSON=$(gh api "repos/$REPO_SLUG/actions/runs/$RUN_ID/jobs?per_page=100" 2>/dev/null) || JOBS_JSON=""
-            if [ -z "$JOBS_JSON" ]; then
-              ALL_INFRA=false
-              DETAIL="- 读不到作业列表，无法分类，按代码红处理"
-            else
-              FAIL_STEPS=$(gh api "repos/$REPO_SLUG/actions/runs/$RUN_ID/jobs?per_page=100" \
-                --jq '.jobs[] | select(.conclusion=="failure") | .name as $n | (.steps[]? | select(.conclusion=="failure") | "\($n)\t\(.name)")' 2>/dev/null) || FAIL_STEPS=""
-              while IFS=$'\t' read -r jn sn; do
-                [ -n "$jn" ] || continue
-                if printf '%s' "$sn" | grep -Eq "$INFRA_RE"; then
-                  DETAIL="${DETAIL}- ${jn} → \`${sn}\`（基础设施）"$'\n'
-                else
-                  ALL_INFRA=false
-                  DETAIL="${DETAIL}- ${jn} → \`${sn}\`（**不是**基础设施）"$'\n'
-                fi
-              done < <(printf '%s' "$FAIL_STEPS")
-              NO_STEP=$(gh api "repos/$REPO_SLUG/actions/runs/$RUN_ID/jobs?per_page=100" \
-                --jq '[.jobs[] | select(.conclusion=="failure") | select(([.steps[]?|select(.conclusion=="failure")]|length)==0)] | length' 2>/dev/null) || NO_STEP=""
-              if [ "${NO_STEP:-0}" != "0" ]; then
-                ALL_INFRA=false
-                DETAIL="${DETAIL}- 有 ${NO_STEP} 个作业失败但没有失败 step（疑似 runner 掉线），无法归因"$'\n'
-              fi
-            fi
-
-            if [ "$ALL_INFRA" = "true" ] && [ -n "$DETAIL" ]; then
-              {
-                echo ""
-                echo "### 基础设施红（不计代码结论）"
-                echo ""
-                printf '%s' "$DETAIL"
-                echo ""
-                echo "→ 处置：rerun 该作业；不要按代码红改代码。"
-              } >> "$GITHUB_STEP_SUMMARY"
-              printf '::warning title=infra-red::%s\n' "$(printf '%s' "$DETAIL" | tr '\n' ';')"
-              echo "⚠ 本轮长跑的红全部落在基础设施，不是代码结论：走 rerun" >&2
-              exit 0
-            fi
-            echo "❌ 长跑门禁有失败" >&2
-            printf '%s\n' "$DETAIL" >&2
-            exit 1
+            # [2027-01-02 #2745] 归因逻辑已抽到 scripts/ci/heavy-failure-attribution.sh：
+            #   · 原实现同一个接口连调三次且零重试，抖动/限流下三次结果会互相矛盾；
+            #   · 「读不到作业列表」时按代码红处理且不打任何注解 —— API 事件被当代码结论；
+            #   · `NO_STEP` 取不到时空串 ≠ "0"，会打出「有 个作业失败」这种缺数字的残缺原因。
+            # 现在一次调用取全明细 + 3 次退避重试，用 rc 分派三种结论（0 全 infra / 1 真红 / 2 不可归因）。
+            # 白名单 INFRA_RE 与维护规则在脚本头，`--selftest` 在 Gate ST 里每 PR 跑一遍。
+            ATTR_RC=0
+            bash scripts/ci/heavy-failure-attribution.sh || ATTR_RC=$?
+            case "$ATTR_RC" in
+              0)
+                echo "⚠ 本轮长跑的红全部落在基础设施，不是代码结论：走 rerun" >&2
+                exit 0 ;;
+              2)
+                echo "❌ 读不到失败明细（API 事件，已打 infra-red 注解）：走 rerun，不要据此改代码" >&2
+                exit 1 ;;
+              *)
+                echo "❌ 长跑门禁有失败" >&2
+                exit 1 ;;
+            esac
           fi
           if [ -n "$CORE_BAD" ]; then
             echo "❌ 核心长跑作业未成功（不能当绿）：${CORE_BAD}" >&2
