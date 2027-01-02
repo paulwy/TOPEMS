@@ -118,6 +118,10 @@ export function stripComments(text) {
         i += 2;
         continue;
       }
+      // 单/双引号字符串不能跨行：遇到换行说明前面那个引号是正文里的撇号（JSX 文本 Don't），
+      // 必须复位，否则后续的行尾/块注释会被当成字符串内容而不剥离，产生假红（2027-01-02 实测：
+      // `const A = () => <div>Don't …</div>;` 的下一行 `x; // …「功能开发中」` 被判红）。
+      if ((quote === '"' || quote === "'") && c === '\n') { quote = null; i += 1; continue; }
       if (c === quote) quote = null;
       i += 1;
       continue;
@@ -233,6 +237,17 @@ function runSelftest() {
     "const u = 'https://x.dev/即将上线';\nexport default u;\n"
   );
   ok('字符串内 // 不误判', scan({ root: tmp }).some((h) => h.file.includes('UrlString')));
+
+  // 8) JSX 正文里的撇号不能把「字符串态」带到下一行（否则下一行行尾注释不被剥 → 假红）
+  make(
+    'components/demo/AposTrail.tsx',
+    "export const A = () => <div>Don't 点这里</div>;\n" +
+      'export const B = 2; // 文案不再用「功能开发中」\n'
+  );
+  ok(
+    'JSX 撇号后的行尾注释放行',
+    scan({ root: tmp }).every((h) => !h.file.includes('AposTrail'))
+  );
 
   fs.rmSync(tmp, { recursive: true, force: true });
   const pass = results.every((r) => r.pass);
